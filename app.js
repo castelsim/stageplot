@@ -8298,6 +8298,8 @@ function paSezPerTutti(U){
   }
   return null;
 }
+/* «F1» se il finale ha il nome di serie, «F1 «Finale palco»» se l'utente gliene ha dato uno */
+function paNomeFinale(F){ var n=docTesto(dmxNome(F.it)), b=n.toLowerCase(); return (b==="finale" || b===String(TYPES.finale.nome).toLowerCase() || b===F.sigla.toLowerCase()) ? F.sigla : F.sigla+" «"+n+"»"; }
 function paCasseFlat(U){ var a=[]; U.finali.forEach(function(F){ F.canali.forEach(function(C){ C.casse.forEach(function(k){ a.push({F:F, C:C, k:k}); }); }); }); return a; }
 /* la riga del pannello: dove va questa cassa / questo finale */
 function paInfoElemento(it){
@@ -8311,7 +8313,7 @@ function paInfoElemento(it){
   if(U.senzaFinale.indexOf(it)>=0) return "Non c'è un finale a cui collegarla: aggiungine uno dal catalogo (PA e diffusione).";
   for(i=0;i<U.finali.length;i++) U.finali[i].canali.forEach(function(c){ c.casse.forEach(function(x){ if(x.it===it){ F=U.finali[i]; C=c; k=x; } }); });
   if(!k) return "";
-  return "Collegata a «"+dmxNome(F.it)+"», canale "+C.n+": "+paNum(k.lenM, 1)+" m"+(k.cut ? " (taglio "+k.cut+" m)" : "")+", "+paNum(U.sez, 1)+" mm², "+paDbTesto(k.db)+(paGrav(k.db) ? " ⚠" : "")+(k.cons && k.cons>U.sez ? ". Meglio "+paNum(k.cons, 1)+" mm²." : (k.cons==null ? ". Nemmeno 10 mm² basta: avvicina il finale." : "."));
+  return "Collegata a "+paNomeFinale(F)+", canale "+C.n+": "+paNum(k.lenM, 1)+" m"+(k.cut ? " (taglio "+k.cut+" m)" : "")+", "+paNum(U.sez, 1)+" mm², "+paDbTesto(k.db)+(paGrav(k.db) ? " ⚠" : "")+(k.cons && k.cons>U.sez ? ". Meglio "+paNum(k.cons, 1)+" mm²." : (k.cons==null ? ". Nemmeno 10 mm² basta: avvicina il finale." : "."));
 }
 /* «Cosa manca?», famiglia Audio, fuori dal voto: non fermano mai l'export */
 function cosaMancaPa(){
@@ -8615,7 +8617,7 @@ function schedaPaPdf(doc){
     if(y+22>FONDO) nuova();
     doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor("#0f766e");
     var capo=L("Finale ", "Amplifier ")+F.sigla+" · "+L("canale ", "channel ")+C.n+" · "+C.casse.length+" "+L(C.casse.length===1 ? "cassa" : "casse", C.casse.length===1 ? "speaker" : "speakers")+" · "+docNum(C.z, 1)+" ohm"+(C.stima ? " ("+L("stima", "estimate")+")" : "");
-    var nomeF=docTesto(dmxNome(F.it)); if(nomeF!==F.sigla && doc.getTextWidth(capo+" · "+nomeF)<=R-M) capo+=" · "+nomeF;
+    var nomeF=docTesto(dmxNome(F.it)); if(paNomeFinale(F)!==F.sigla && doc.getTextWidth(capo+" · "+nomeF)<=R-M) capo+=" · "+nomeF;
     doc.text(doc.splitTextToSize(capo, R-M)[0], M, y); y+=5.5;
     COLONNE(false);
     C.casse.forEach(function(k, i){

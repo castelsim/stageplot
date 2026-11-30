@@ -44699,7 +44699,7 @@ t("Uscite di potenza · chiusa di serie: spente niente cambia (nessun calcolo, n
   ok(!A.cosaManca().voci.some((v) => v.fonte === "pa"), "e «Cosa manca?» non ne sa niente");
   ok(!A.schedaPaDisponibile() && !A.window.__pdfChiaviTecniche().includes("cavipotenza") && !("cavipotenza" in A.impronteDocumenti()), "nessun foglio, nessuna pillola, impronte identiche");
   const j = A.docToJSON(); ok(!/"pa"|"ohm|"uscite"/.test(j), "nel documento salvato non c'è niente delle uscite");
-  A.state.pa = { uscite: true }; A.state.pa = undefined; delete A.state.pa;
+  A.state.pa = { uscite: false }; eq(A.paUscite().on, false, "`pa` presente ma senza uscite:true = spenta"); A.state.pa = { sez: 4 }; eq(A.paUscite().on, false, "con la sola sezione = spenta"); delete A.state.pa;
   eq(A.caviFamiglie().find((f) => f.k === "audio").n, 0, "in «Tutti i cavi» l'audio non conta i cavi speakON");
   paReset();
 });
@@ -44733,6 +44733,7 @@ t("Uscite di potenza · impedenza e minimo del finale: rosso solo se il minimo �
   const r = paScena({ casse: [["topattivo", 60, 100], ["topattivo", 140, 100], ["topattivo", 220, 100]], ch: 2 });
   const U = A.paUscite(); eq(U.finali[0].canali.map((C) => C.casse.length), [2, 1]);
   eq(paVoci("pa-ohm").length, 0, "senza minimo scritto non si controlla niente (il dato del finale non si inventa)");
+  r.casse.forEach((c) => { c.ohm = 4; }); eq([A.paUscite().finali[0].canali[0].z, paVoci("pa-ohm").length], [2, 0], "2 × 4 ohm = 2 ohm e nessun minimo scritto: nessun avviso"); r.casse.forEach((c) => { delete c.ohm; });
   r.f.ohmMin = 4; let v = paVoci("pa-ohm"); eq(v.length, 0, "2 × 8 ohm = 4 ohm: non scende sotto 4");
   r.f.ohmMin = 8; v = paVoci("pa-ohm"); eq([v.length, v[0].grav, v[0].fam, v[0].lvl], [1, "rosso", "Audio", "err"], "4 ohm sotto un minimo di 8");
   ok(/Il canale F1·1 ha un carico di 4 Ω: il minimo del finale è 8 Ω\./.test(v[0].msg), v[0].msg); eq(v[0].azioni.map((a) => a.label), ["Mostra"]);
