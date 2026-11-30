@@ -21043,6 +21043,7 @@ t("nel PDF ogni quota è scritta una volta sola", () => {
     "la condizione del doppione non è quella attesa");
   /* jsPDF scrive le sue quote (e il disegno spegne le sue) solo con l'area automatica, il palco intero e nessuno fuori
      dal palco nel disegno (14/10: con chi sta fuori le quote di jsPDF gli cadevano addosso) */
+  A.state.stage = { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] };   /* T1: la soglia a sinistra dipende dalla scritta («8 m», non «10 m») */
   const q = (custom, cropped, coperte, rMm = { x: 60, y: 60, w: 100, h: 100 }) => A.pdfQuoteFuoriDalDisegno({ A: { custom }, cropped, quoteLibere: !coperte, rMm });
   eq([q(false, false, false), q(true, false, false), q(false, true, false), q(false, false, true)], [true, false, false, false], "quando jsPDF quota il palco");
   eq([q(false, false, false, { x: 24, y: 60, w: 100, h: 100 }), q(false, false, false, { x: 60, y: 25, w: 100, h: 100 }), q(false, false, false, { x: 25.75, y: 26.25, w: 100, h: 100 })], [false, false, true], "27/11: sotto 20,75 mm a sinistra o 18,25 in alto la quota passa al disegno");
@@ -43886,7 +43887,7 @@ t("Quota 15 mm: le quote di jsPDF fuori dal palco non escono mai dall'area sicur
   for (const [w, d, paper, N] of [[1400, 900, "a4", 100], [1400, 900, "a3", 100], [2600, 600, "a2", 100], [2200, 600, "a2", 50], [3000, 800, "a3", 100], [1000, 1400, "a3", 100]]) {
     const r = prova(w, d, paper, N); ok(r.fuori === true, "palco normale " + w / 100 + "×" + d / 100 + " " + paper.toUpperCase() + " 1:" + N + ": quote fuori come sempre (invariato)"); }
   { const r = prova(2600, 600, "a2", 50); A.state.printFrame = { x: 0, y: 0, w: 2600, h: 600 }; ok(A.pdfQuoteFuoriDalDisegno(A.pdfStageBox(50, "a2", "landscape", 22)) === false, "area scelta a mano: come prima (nessuna quota fuori)"); delete A.state.printFrame; }
-  ok(/var QUOTA_X_MIN=20\.75, QUOTA_Y_MIN=18\.25;/.test(appjs) && /return !!q && q\.x-5>=QUOTA_X_MIN-1e-6 && q\.y-8>=QUOTA_Y_MIN-1e-6;/.test(appjs), "la soglia è nel sorgente (15 mm + corpo e discesa misurati nel PDF)");
+  ok(/var QUOTA_X_MIN=20\.75, QUOTA_Y_MIN=18\.25;/.test(appjs) && /return !!q && q\.x-5>=quotaXMin\(\)-1e-6 && q\.y-8>=QUOTA_Y_MIN-1e-6;/.test(appjs), "la soglia è nel sorgente (15 mm + corpo e discesa misurati nel PDF; a sinistra dipende dalla lunghezza della scritta, T1)");
   ok(/box\.quoteLibere!==false && pdfQuoteDentroMargine\(box\);/.test(appjs), "pdfQuoteFuoriDalDisegno usa la soglia");
   /* rilettura 244 (D1): i 3 punti che decidono chi scrive le quote passano TUTTI da pdfQuoteFuoriDalDisegno (nessuna condizione scritta a mano) */
   const corpo = (nome) => { const i = appjs.indexOf("function " + nome + "("); const j = appjs.indexOf("\nfunction ", i + 10); return appjs.slice(i, j < 0 ? undefined : j); };
@@ -43897,6 +43898,21 @@ t("Quota 15 mm: le quote di jsPDF fuori dal palco non escono mai dall'area sicur
     ok(!/!\w+\.A\.custom\s*&&\s*!\w+\.cropped/.test(c) && !/quoteLibere\s*!==\s*false/.test(c), nome + ": nessuna condizione sulle quote scritta a mano (A.custom / cropped / quoteLibere)");
   }
   ok(!/pdfQuoteFuoriDalDisegno\(box\)/.test(corpo("buildPdfPalcoEsterni")) && !/boxQ/.test(appjs), "palco per esterni: le quote si giudicano sul box spostato sotto la fascia (b2), non su quello senza fascia");
+});
+
+t("T1 (30/11/2026): la quota di sinistra ruotata sposta il testo di metà larghezza: la soglia dipende dalla scritta (m, m+piedi, piedi)", () => {
+  /* misure nei PDF veri (pymupdf, ricetta del tappeto: palco 25,93×5,26 m, A3 1:75): «5,26 m» a 13,7 mm, «5,26 m (17' 3")» a 8,6 mm dal bordo con la soglia fissa della #244 */
+  eq(Math.round(A.quotaTestoW("6 m") * 100) / 100, 5, "«6 m» a 8,5 pt = 5,0 mm (la calibrazione della #244)");
+  ok(Math.abs(A.quotaTestoW("5,26 m") - 9.17) < 0.1, "«5,26 m» = 9,2 mm (misurata nel PDF: 9,2)");
+  ok(Math.abs(A.quotaTestoW("5,26 m (17' 3\")") - 19.5) < 0.6, "«5,26 m (17' 3\")» ≈ 19,5 mm (misurata nel PDF: 19,5)");
+  const prova = (unita) => { A.state.titolo = "Prova quota"; A.state.stage = { w: 2593, d: 526, blocks: [{ x: 0, y: 0, w: 2593, d: 526 }] }; A.recalcStageBBox(); A.state.items = []; add("batteria", 1300, 200); delete A.state.printFrame;
+    A.docUnitaImposta(unita); const box = A.pdfStageBox(75, "a3", "landscape", A.cartHFor("", "a3", "landscape")); return { x: box.rMm.x - 5, min: A.quotaXMin(), fuori: A.pdfQuoteFuoriDalDisegno(box) }; };
+  for (const u of ["m", "both", "ft"]) { const r = prova(u);
+    ok(r.x < r.min && r.fuori === false, "A3 1:75 palco 25,93×5,26, unità «" + u + "»: la quota a " + r.x.toFixed(1) + " mm (soglia " + r.min.toFixed(1) + ") passa al disegno"); }
+  ok(prova("both").min > prova("m").min + 4, "con la doppia unità la soglia sale (scritta più lunga)");
+  { A.docUnitaImposta("both"); A.state.stage = { w: 1400, d: 900, blocks: [{ x: 0, y: 0, w: 1400, d: 900 }] }; A.recalcStageBBox(); const box = A.pdfStageBox(100, "a4", "landscape", A.cartHFor("", "a4", "landscape"));
+    ok(A.pdfQuoteFuoriDalDisegno(box) === true, "14×9 A4 1:100 anche con la doppia unità: quote fuori come sempre (invariato)"); }
+  A.docUnitaImposta("m");
 });
 
 /* ════ LINEE DMX (27/11/2026, lotto C5 dello studio cablaggi) ════
