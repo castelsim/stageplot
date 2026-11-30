@@ -7661,7 +7661,7 @@ function commitPreparedDoc(prepared){
   /* Commit atomico: nessuno stato globale cambia finché ogni variante non è stata validata e normalizzata. */
   window.__respLoadSeq=(window.__respLoadSeq||0)+1; window.__respData=null;   /* nessun contatto account attraversa il progetto */
   VARIANTS=prepared.variants; activeVar=prepared.active; DOC_EXTRA=prepared.extra||{};
-  if(typeof snapDalDocumento==="function") snapDalDocumento();   /* l'aggancio del progetto che si apre (nuovo = 25 cm) */
+  if(typeof snapDalDocumento==="function") snapDalDocumento();   /* l'aggancio del progetto che si apre (nuovo = «Oggetti») */
   venueImgCache=Object.create(null);   /* confine documento: nessuna bitmap del progetto precedente può attraversarlo */
   VARIANTS.forEach(function(v){ cacheVenueImg(v.state&&v.state.venue,v.id); });
   /* Secondo giro: le scene che dichiarano `_sameAs` riprendono la bitmap dalla scena indicata.
@@ -25811,13 +25811,13 @@ document.getElementById("pTastLeg2").addEventListener("change", function(){ mutS
    segnalazione di Simone: «quando apro il software qui non compare l'impostazione della griglia»). Prima
    stava mille righe più sotto: all'avvio valeva ancora `undefined`, nessuna opzione corrispondeva e il
    selettore nell'intestazione restava vuoto finché non lo si cambiava a mano. */
-var snapMode = "25";   /* "0"=libero · "25"/"50"/"100"=griglia cm · "obj"=oggetti */
+var snapMode = "obj";   /* "0"=libero · "25"/"50"/"100"=griglia cm · "obj"=oggetti. Di serie «Oggetti» (Simone 25/11, ribadito 30/11) */
 /* L'aggancio si salva COL PROGETTO (13/10/2026, Simone: «metto libero, ma poi dopo un tot torna a 25 cm»):
    viveva solo in memoria, e ogni ricarica — anche quella automatica dopo un aggiornamento dell'app — lo
-   rimetteva a 25. Sta fra le chiavi di servizio del documento (DOC_EXTRA.snap, assente se 25), non nello
+   rimetteva a 25. Sta fra le chiavi di servizio del documento (DOC_EXTRA.snap, assente se «Oggetti», il valore di serie dal 30/11/2026; 25 cm ora si scrive), non nello
    stato della scena: cambiarlo non è lavoro sul disegno e non deve segnare «modificato dopo l'ultimo PDF». */
 function snapValido(v){ return v==="0"||v==="1"||v==="5"||v==="10"||v==="25"||v==="50"||v==="100"||v==="obj"||!!DOC_SNAP_FT[v]; }   /* funzione, non var: va usata anche da chi apre un documento */
-function snapDalDocumento(){ var v=DOC_EXTRA && DOC_EXTRA.snap; snapMode=snapValido(v) ? v : "25"; try{ syncSnapSelects(); }catch(e){} }   /* il menu si allinea quando c'è; aprire il documento non deve mai fallire per lui */
+function snapDalDocumento(){ var v=DOC_EXTRA && DOC_EXTRA.snap; snapMode=snapValido(v) ? v : "obj"; try{ syncSnapSelects(); }catch(e){} }   /* il menu si allinea quando c'è; aprire il documento non deve mai fallire per lui */
 /* Le voci dell'aggancio seguono l'unità del documento (19/11/2026): in piedi 6", 1', 2', 3' (passi esatti, DOC_SNAP_FT), altrimenti 25 cm, 50 cm, 1 m. */
 /* Precisione al centimetro (22/11/2026): in testa i passi fini 1, 5, 10 cm (in piedi 1" e 3"); il passo di serie resta 25 cm / 1'. «Libero» = senza griglia (a cm interi nello spostamento, continuo nel ridimensionamento). */
 function snapOpzioni(){ return docUnita()==="ft" ? [["0","Libero"],["ft1","1\""],["ft3","3\""],["ft6","6\""],["ft12","1'"],["ft24","2'"],["ft36","3'"],["obj","Solo oggetti"]] : [["0","Libero"],["1","1 cm"],["5","5 cm"],["10","10 cm"],["25","25 cm"],["50","50 cm"],["100","1 m"],["obj","Solo oggetti"]]; }
@@ -25831,7 +25831,7 @@ function snapOpzioniScrivi(){
 /* cambiando unità, l'aggancio passa al passo più vicino dell'altra unità: 1→1", 5 e 10→3", 25→1', 50→2', 100→3' e ritorno (1"→1, 3"→5, 6"→25, 1'→25, 2'→50, 3'→100) */
 function snapPerUnita(v, ft){ var aFt={"1":"ft1","5":"ft3","10":"ft3","25":"ft12","50":"ft24","100":"ft36"}, aM={ft1:"1",ft3:"5",ft6:"25",ft12:"25",ft24:"50",ft36:"100"}; return ft ? (aFt[v]||v) : (aM[v]||v); }
 function snapImposta(v){ if(!snapValido(v)) return; snapMode=v; syncSnapSelects(); try{ custAggiornaGriglia(); }catch(_e){}
-  DOC_EXTRA=DOC_EXTRA||{}; if(v==="25") delete DOC_EXTRA.snap; else DOC_EXTRA.snap=v;
+  DOC_EXTRA=DOC_EXTRA||{}; if(v==="obj") delete DOC_EXTRA.snap; else DOC_EXTRA.snap=v;
   if(typeof persistLocalState==="function") persistLocalState();
   if(window.scheduleCloudAutosave) scheduleCloudAutosave(); }
 /* UN solo punto che cambia l'unità: barra in alto, Menu del telefono ed Esporta. Scrive nel progetto, porta con sé l'aggancio e ridisegna. */

@@ -8488,8 +8488,8 @@ t("un progetto che non si apre non si perde premendo Nuovo", () => {
 t("all'avvio il selettore della griglia dice l'aggancio, non resta vuoto", () => {
   /* 16/09 — segnalazione di Simone: «quando apro il software qui non compare l'impostazione della griglia».
      syncSnapSelects() gira all'avvio: se snapMode è dichiarata dopo, vale undefined e il select resta vuoto. */
-  eq(A.snapMode, "25", "si parte da 25 cm");
-  const iVar = appjs.indexOf('var snapMode = "25";'), iPrimoSync = appjs.indexOf("  syncSnapSelects();\n})();");
+  eq(A.snapMode, "obj", "si parte da «Oggetti» (default del 30/11/2026)");
+  const iVar = appjs.indexOf('var snapMode = "obj";'), iPrimoSync = appjs.indexOf("  syncSnapSelects();\n})();");
   ok(iVar > -1 && iPrimoSync > -1 && iVar < iPrimoSync, "il valore c'è prima che il selettore lo legga");
   eq((appjs.match(/var snapMode *=/g) || []).length, 1, "dichiarata una volta sola");
 });
@@ -10453,9 +10453,13 @@ t("l'aggancio alla griglia si salva col progetto, ma non conta come lavoro né c
     eq(A.snapMode, "0", "un progetto salvato su «Libero» si riapre su Libero");
     eq(A.docExtraHasWork(), false, "lo snap non rende «pieno» un progetto vuoto");
     A.DOC_EXTRA = { snap: "<x>" }; A.snapDalDocumento();
-    eq(A.snapMode, "25", "valore non valido → 25 cm");
+    eq(A.snapMode, "obj", "valore non valido → «Oggetti»");
     A.DOC_EXTRA = {}; A.snapDalDocumento();
-    eq(A.snapMode, "25", "progetto senza snap (o nuovo) → 25 cm");
+    eq(A.snapMode, "obj", "progetto senza snap (o nuovo) → «Oggetti» (default del 30/11)");
+    A.DOC_EXTRA = { snap: "25" }; A.snapDalDocumento();
+    eq(A.snapMode, "25", "progetto salvato con 25 cm → resta 25 cm");
+    A.snapImposta("25"); eq(A.DOC_EXTRA.snap, "25", "25 cm scelto: si scrive nel progetto (non è più il valore assente)");
+    A.snapImposta("obj"); eq("snap" in A.DOC_EXTRA, false, "«Oggetti»: nessuna chiave (valore di serie)");
   } finally { A.DOC_EXTRA = prima; A.snapMode = snapPrima; }
   ok(/DOC_EXTRA=prepared\.extra\|\|\{\};\s*if\(typeof snapDalDocumento==="function"\) snapDalDocumento\(\);/.test(appjs), "aprire un documento rilegge lo snap");
   ok(/function snapImposta\(v\)\{ if\(!snapValido\(v\)\) return;[\s\S]{0,200}DOC_EXTRA\.snap=v/.test(appjs), "cambiarlo lo scrive nel documento");
@@ -39869,10 +39873,9 @@ t("etichetta delle coperture: sopra e sotto (nessun gang) invariate, nome della 
 
 console.log("\nPrecisione al centimetro (22/11/2026):");
 const tplCm = readFileSync(join(root, "index.template.html"), "utf8");
-t("cm: griglia fine nel menu (1, 5, 10 cm; in piedi 1″ e 3″), valore di serie INVARIATO (25 cm), nessuna migrazione", () => {
+t("cm: griglia fine nel menu (1, 5, 10 cm; in piedi 1″ e 3″), valore di serie «Oggetti» dal 30/11 (25 cm si sceglie e si salva), nessuna migrazione", () => {
   eq(A.snapOpzioni().map((x) => x[0]), ["0", "1", "5", "10", "25", "50", "100", "obj"], "menu in metri: i passi fini davanti, quelli di sempre dopo");
-  eq(A.snapMode, "25", "si parte ancora da 25 cm");
-  ok(/var snapMode = "25";/.test(appjs) && /snapMode=snapValido\(v\) \? v : "25"/.test(appjs), "serie 25 cm e ripiego a 25 per i valori non validi");
+  ok(/var snapMode = "obj";/.test(appjs) && /snapMode=snapValido\(v\) \? v : "obj"/.test(appjs), "serie «Oggetti» e ripiego a «Oggetti» per i valori non validi");
   eq(["0", "1", "5", "10", "25", "50", "100", "obj", "ft1", "ft3", "ft6", "ft12", "ft24", "ft36"].map(A.snapValido), Array(14).fill(true), "tutti i passi validi");
   eq(["2", "3", "15", "ft2", ""].map(A.snapValido), Array(5).fill(false), "i valori che non sono nel menu no");
   const prima = A.snapMode;
