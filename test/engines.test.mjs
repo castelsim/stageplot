@@ -27577,7 +27577,7 @@ t("dopo il PDF c'è il passo successivo: mandare il link al service", () => {
   ok(/_ponte\.id="pdfPonte"/.test(dopo) && /Manda anche il link al service/.test(dopo), "c'è il pulsante del passo successivo");
   ok(/getElementById\("bShareHdr"\); if\(sh\) sh\.click\(\)/.test(dopo), "e apre la condivisione");
   ok(/_chiudi\.textContent=t\("esporta\.chiudi"\)/.test(dopo) && JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8"))["esporta.chiudi"] === "Chiudi" && /maybeLoginNudge\(\);/.test(dopo), "«Annulla» diventa «Chiudi», e il promemoria dell'accesso resta");
-  ok(/function _pdfExportModalCore\(\)\{ modal\.hidden=false; prevIdx=0;\s*var _ann=document\.getElementById\("pdfCancel"\); if\(_ann\) _ann\.textContent="Annulla";/.test(appjs), "riaprendo l'Esporta torna «Annulla»");
+  ok(/function _pdfExportModalCore\(\)\{ modal\.hidden=false; prevIdx=0;\s*var _ann=document\.getElementById\("pdfCancel"\); if\(_ann\) _ann\.textContent=t\("esporta\.annulla"\);/.test(appjs) && JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8"))["esporta.annulla"] === "Annulla", "riaprendo l'Esporta torna «Annulla»");
 });
 
 t("senza accesso: il QR dice perché non si fa e come ottenerlo, l'email non tronca il link", () => {
