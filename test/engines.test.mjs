@@ -21049,7 +21049,7 @@ t("nel PDF ogni quota è scritta una volta sola", () => {
      dal palco nel disegno (14/10: con chi sta fuori le quote di jsPDF gli cadevano addosso) */
   const q = (custom, cropped, coperte, rMm = { x: 60, y: 60, w: 100, h: 100 }) => A.pdfQuoteFuoriDalDisegno({ A: { custom }, cropped, quoteLibere: !coperte, rMm });
   eq([q(false, false, false), q(true, false, false), q(false, true, false), q(false, false, true)], [true, false, false, false], "quando jsPDF quota il palco");
-  eq([q(false, false, false, { x: 24, y: 60, w: 100, h: 100 }), q(false, false, false, { x: 60, y: 25, w: 100, h: 100 }), q(false, false, false, { x: 25.75, y: 26.25, w: 100, h: 100 })], [false, false, true], "27/11: sotto 20,75 mm a sinistra o 18,25 in alto la quota passa al disegno");
+  eq([q(false, false, false, { x: 23, y: 60, w: 100, h: 100 }), q(false, false, false, { x: 60, y: 25, w: 100, h: 100 }), q(false, false, false, { x: 23.25, y: 26.25, w: 100, h: 100 })], [false, false, true], "27/11 + T1 v2 (30/11): sotto 18,25 mm a sinistra (scritta centrata sul lato) o 18,25 in alto la quota passa al disegno");
   /* e l'anteprima deve dire le stesse cose del file che uscirà */
   const prev = src.slice(src.indexOf("function pdfPreviewSvg"), src.indexOf("function pdfPreviewSvg") + 2000);
   ok(/textK:pdfTextK\(Ng\)/.test(prev), "l'anteprima non compensa il testo come il PDF");
@@ -35350,7 +35350,7 @@ await (async () => {
     /* le quote del palco, spostate con il disegno */
     const q = box.rMm, qw = d.testi.filter((x) => x.tx === A.adattaM(800) + " m"), qd = d.testi.filter((x) => x.tx === A.adattaM(600) + " m");
     eq(qw.length, 1, "quota della larghezza"); near(qw[0].x, q.x + q.w / 2, 1e-6, "al centro del palco"); near(qw[0].y, q.y + sh - 8, 1e-6, "8 mm sopra il bordo, sceso della fascia");
-    eq(qd.length, 1, "quota della profondità"); near(qd[0].x, q.x - 5, 1e-6, "a sinistra"); near(qd[0].y, q.y + sh + q.h / 2, 1e-6, "a metà altezza, scesa della fascia"); eq(qd[0].o.angle, 90, "in verticale");
+    eq(qd.length, 1, "quota della profondità"); near(qd[0].x, q.x - 5, 1e-6, "a sinistra"); near(qd[0].y - 10 / 2, q.y + sh + q.h / 2, 1e-6, "centrata sul lato (mezza larghezza del testo, 10 nel finto, verso l'alto), scesa della fascia"); ok(!("align" in qd[0].o), "senza align (T1 v2)"); eq(qd[0].o.angle, 90, "in verticale");
     /* la barra: scala giusta, sotto il fronte del palco e dentro il foglio (7 mm di fondo, 1 di finto cartiglio) */
     const bar = chiamate.filter((c) => c.k === "barra"); eq(bar.length, 1, "una barra"); eq(bar[0].N, P.N, "alla scala del disegno");
     const fronte = box.iy + sh + (600 - box.vb.y) * box.mmPerCm;
@@ -43894,14 +43894,14 @@ t("Quota 15 mm: le quote di jsPDF fuori dal palco non escono mai dall'area sicur
   const prova = (w, d, paper, N) => { A.state.titolo = "Prova quota"; A.state.stage = { w, d, blocks: [{ x: 0, y: 0, w, d }] }; A.recalcStageBBox(); A.state.items = []; add("batteria", w / 2, d * 0.4); add("cantante", w / 2 - 150, d * 0.75); delete A.state.printFrame;   /* con gli elementi il cartiglio ha la riga dei totali, come in ogni export vero */
     const box = A.pdfStageBox(N, paper, "landscape", A.cartHFor("", paper, "landscape")); return { box, fuori: A.pdfQuoteFuoriDalDisegno(box), q: box.rMm }; };
   { const r = prova(2600, 600, "a2", 50);
-    ok(r.q.x - 5 < 20.75, "caso trovato dal Mac Studio: la quota di sinistra a " + (r.q.x - 5) + " mm sarebbe sotto l'area sicura");
+    ok(r.q.x - 5 < 18.25, "caso trovato dal Mac Studio: la quota di sinistra a " + (r.q.x - 5) + " mm sarebbe sotto l'area sicura");
     ok(r.fuori === false, "26×6 A2 1:50: le quote non le scrive più jsPDF fuori dal disegno (le scrive il disegno, attaccate al palco)");
     ok(r.box.cropped === false && Math.abs(r.box.mmPerCm - 0.2) < 1e-9, "la scala resta 1:50 (0,2 mm/cm) e il palco non viene ritagliato"); }
   { const r = prova(800, 500, "a4", 50); ok(r.q.y - 8 < 18.25 && r.fuori === false, "8×5 A4 1:50: la quota in alto (a " + (r.q.y - 8) + " mm) passa al disegno"); }
   for (const [w, d, paper, N] of [[1400, 900, "a4", 100], [1400, 900, "a3", 100], [2600, 600, "a2", 100], [2200, 600, "a2", 50], [3000, 800, "a3", 100], [1000, 1400, "a3", 100]]) {
     const r = prova(w, d, paper, N); ok(r.fuori === true, "palco normale " + w / 100 + "×" + d / 100 + " " + paper.toUpperCase() + " 1:" + N + ": quote fuori come sempre (invariato)"); }
   { const r = prova(2600, 600, "a2", 50); A.state.printFrame = { x: 0, y: 0, w: 2600, h: 600 }; ok(A.pdfQuoteFuoriDalDisegno(A.pdfStageBox(50, "a2", "landscape", 22)) === false, "area scelta a mano: come prima (nessuna quota fuori)"); delete A.state.printFrame; }
-  ok(/var QUOTA_X_MIN=20\.75, QUOTA_Y_MIN=18\.25;/.test(appjs) && /return !!q && q\.x-5>=QUOTA_X_MIN-1e-6 && q\.y-8>=QUOTA_Y_MIN-1e-6;/.test(appjs), "la soglia è nel sorgente (15 mm + corpo e discesa misurati nel PDF)");
+  ok(/var QUOTA_X_MIN=18\.25, QUOTA_Y_MIN=18\.25;/.test(appjs) && /return !!q && q\.x-5>=QUOTA_X_MIN-1e-6 && q\.y-8>=QUOTA_Y_MIN-1e-6;/.test(appjs), "la soglia è nel sorgente (15 mm + corpo e discesa misurati nel PDF)");
   ok(/box\.quoteLibere!==false && pdfQuoteDentroMargine\(box\);/.test(appjs), "pdfQuoteFuoriDalDisegno usa la soglia");
   /* rilettura 244 (D1): i 3 punti che decidono chi scrive le quote passano TUTTI da pdfQuoteFuoriDalDisegno (nessuna condizione scritta a mano) */
   const corpo = (nome) => { const i = appjs.indexOf("function " + nome + "("); const j = appjs.indexOf("\nfunction ", i + 10); return appjs.slice(i, j < 0 ? undefined : j); };
@@ -43911,6 +43911,13 @@ t("Quota 15 mm: le quote di jsPDF fuori dal palco non escono mai dall'area sicur
     ok(c.split("pdfQuoteFuoriDalDisegno(" + arg + ")").length - 1 === chiamate, nome + ": le " + chiamate + " decisioni sulle quote (scena, quote jsPDF, barra) passano da pdfQuoteFuoriDalDisegno(" + arg + ")");
     ok(!/!\w+\.A\.custom\s*&&\s*!\w+\.cropped/.test(c) && !/quoteLibere\s*!==\s*false/.test(c), nome + ": nessuna condizione sulle quote scritta a mano (A.custom / cropped / quoteLibere)");
   }
+  /* T1 v2 (30/11/2026): la quota di sinistra ruotata si scrive CENTRATA sul lato del palco e a 5 mm da esso, qualunque sia la lunghezza della scritta (prima: align:"center" + angle:90 spostava di metà larghezza in x) */
+  { const chiamate = []; const finto = { getTextWidth: (t) => 2.1 * String(t).length, text: (t, x, y, o) => chiamate.push({ t, x, y, o }) };
+    const q = { x: 40, y: 30, w: 100, h: 60 };
+    for (const t of ["5,26 m", "5,26 m (17' 3\")", "17' 3\""]) { chiamate.length = 0; A.pdfQuotaLatoSx(finto, t, q); const c = chiamate[0], w = 2.1 * t.length;
+      ok(chiamate.length === 1 && c.x === 35 && Math.abs(c.y - (60 + w / 2)) < 1e-9 && c.o && c.o.angle === 90 && !("align" in c.o), "quota di sinistra «" + t + "»: x = palco − 5 mm, centro sul lato (" + (c.y - w / 2) + " = 60), angle 90 e nessun align"); } }
+  ok(!/doc\.text\([^;\n]*align:"center", angle:90/.test(appjs), "nessuna quota ruotata con align:center (jsPDF la sposterebbe di metà larghezza in x)");
+  ok(corpo("buildPdfDoc").includes("pdfQuotaLatoSx(doc,") && corpo("buildPdfPalcoEsterni").includes("pdfQuotaLatoSx(doc,"), "la quota di sinistra si scrive con pdfQuotaLatoSx in buildPdfDoc e nel palco per esterni");
   ok(!/pdfQuoteFuoriDalDisegno\(box\)/.test(corpo("buildPdfPalcoEsterni")) && !/boxQ/.test(appjs), "palco per esterni: le quote si giudicano sul box spostato sotto la fascia (b2), non su quello senza fascia");
 });
 

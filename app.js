@@ -41192,7 +41192,11 @@ function areaConFuori(f, list, N){
    sotto i 15 mm dal bordo. Le due quote di jsPDF stanno a 5 mm (sinistra) e 8 mm (sopra) fuori dal riquadro del palco: se il disegno arriva vicino al
    foglio la loro scritta (scritta a sinistra a ≥ 20,75 mm, in alto a ≥ 18,25 mm: 15 mm + lo scarto misurato nel PDF) uscirebbe dall'area sicura. In quel caso NON si cambia scala: le
    quote le scrive il disegno attaccate al bordo del palco (stageDimsMarkup, già dentro per costruzione), come con l'area scelta a mano. */
-var QUOTA_X_MIN=20.75, QUOTA_Y_MIN=18.25;   /* misurate nei PDF veri (fitz): a sinistra il riquadro della scritta ruotata sta a 5,7 mm dal punto dato; sopra a 3,2 mm */
+/* T1 v2 (30/11/2026): jsPDF con {align:"center", angle:90} sposta la scritta ruotata di METÀ LARGHEZZA in x invece che lungo la scritta: una quota lunga
+   («5,26 m (17' 3")», 19,5 mm) usciva a 8,6 mm dal bordo e non stava al centro del lato del palco. pdfQuotaLatoSx la scrive senza align: x fisso a 5 mm dal palco,
+   centrata sul lato con getTextWidth (y + w/2, il testo ruotato di 90° va verso l'alto). Così la distanza dal bordo non dipende più dalla lunghezza e la soglia è fissa. */
+var QUOTA_X_MIN=18.25, QUOTA_Y_MIN=18.25;   /* misurate nei PDF veri (fitz): a sinistra il riquadro della scritta ruotata (senza align) sta a 3,2 mm dal punto dato; sopra a 3,2 mm */
+function pdfQuotaLatoSx(doc, testo, q){ var w=doc.getTextWidth(testo); doc.text(testo, q.x-5, q.y+q.h/2+w/2, {angle:90}); }
 function pdfQuoteDentroMargine(box){ var q=box.rMm; return !!q && q.x-5>=QUOTA_X_MIN-1e-6 && q.y-8>=QUOTA_Y_MIN-1e-6; }
 function pdfQuoteFuoriDalDisegno(box){ return !box.A.custom && !box.cropped && box.quoteLibere!==false && pdfQuoteDentroMargine(box); }
 /* IL FUOCO ALL'APERTURA DELL'ESPORTA (14/10). Il contratto delle modali lo dà al primo elemento: con l'avviso fuori
@@ -43715,7 +43719,7 @@ function scalaBarOstacoli(box, N, opz){
   (state.items||[]).forEach(function(it){ if(it && !it.rackId){ var r=ingombroStampa(it, k); mondo(r.x0, r.y0, r.x1, r.y1); } });
   if(opz.quoteJs){   /* «5 m» ruotata a sinistra del palco, a corpo fisso (buildPdfDoc): non è tagliata al disegno */
     var q=box.rMm, wq=String(docLen(state.stage.d, adattaM(state.stage.d)+" m")).length*1.7;
-    out.push({x0:q.x-5-2.3, y0:q.y+q.h/2-wq/2, x1:q.x-5+0.8, y1:q.y+q.h/2+wq/2});
+    out.push({x0:q.x-5-3.3, y0:q.y+q.h/2-wq/2, x1:q.x-5+0.8, y1:q.y+q.h/2+wq/2});
   }
   return out;
 }
@@ -45898,7 +45902,7 @@ function buildPdfDoc(paperKey, N, orient, header, foglio){   /* foglio (lotto 2)
       doc.setFont("helvetica","normal"); doc.setTextColor(107,114,128); doc.setFontSize(8.5);
       var q=box.rMm;   /* il palco, non il riquadro: con chi sta fuori dal palco non coincidono (14/10) */
       doc.text(docLen(state.stage.w, adattaM(state.stage.w)+" m"), q.x+q.w/2, q.y-8, {align:"center"});   /* «11,5 m» con la virgola, come il cartiglio (07/11) */
-      doc.text(docLen(state.stage.d, adattaM(state.stage.d)+" m"), q.x-5, q.y+q.h/2, {align:"center", angle:90});
+      pdfQuotaLatoSx(doc, docLen(state.stage.d, adattaM(state.stage.d)+" m"), q);
     }
     var barra=pdfScaleBarPosa(box, N, {blockDims:!scena.noBlockDims, quoteJs:pdfQuoteFuoriDalDisegno(box)});   /* sotto il palco, «0» sul suo bordo sinistro (10/11) */
     pdfScaleBar(doc, barra.x, barra.y, N);
@@ -46501,7 +46505,7 @@ function buildPdfPalcoEsterni(paperKey, scaleSel, orientSel){
           doc.setFont("helvetica","normal"); doc.setTextColor(107,114,128); doc.setFontSize(8.5);
           var q=b2.rMm;
           doc.text(docLen(state.stage.w, adattaM(state.stage.w)+" m"), q.x+q.w/2, q.y-8, {align:"center"});
-          doc.text(docLen(state.stage.d, adattaM(state.stage.d)+" m"), q.x-5, q.y+q.h/2, {align:"center", angle:90});
+          pdfQuotaLatoSx(doc, docLen(state.stage.d, adattaM(state.stage.d)+" m"), q);
         }
         var barra=pdfScaleBarPosa(b2, N, {blockDims:!scena.noBlockDims, quoteJs:pdfQuoteFuoriDalDisegno(b2)});
         pdfScaleBar(doc, barra.x, barra.y, N);
