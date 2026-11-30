@@ -41816,7 +41816,7 @@ function todefinePdf(shared){
     var M=16, W=210, y=PDF_Y0;
     pdfTestata(doc, "#475569", "STAGE PLOT — Criticità e aspetti da definire", dataDocumento(), M, W);
     function heading(t,col){ if(y>272){ doc.addPage(); y=PDF_TOP+5; } doc.setFont("helvetica","bold"); doc.setFontSize(10.5); doc.setTextColor(col||"#475569"); doc.text(t, M, y); y+=5.4; doc.setTextColor("#111827"); }
-    function body(t){ doc.setFont("helvetica","normal"); doc.setFontSize(9.5); var lines=doc.splitTextToSize(String(t==null||t===""?"—":t), W-2*M-2);
+    function body(t){ doc.setFont("helvetica","normal"); doc.setFontSize(9.5); var lines=pdfTxtRighe(String(t==null||t===""?"—":t), W-2*M-2, 9.5, false);   /* si va a capo sul testo TRADOTTO (30/11/2026, tappeto): in inglese la riga misurata in italiano usciva a 6 mm dal bordo */
       lines.forEach(function(ln){ if(y>274){ doc.addPage(); y=PDF_TOP+5; } doc.text(ln, M, y); y+=4.8; }); y+=2.2; }
     if(errs.length){ heading("ERRORI TECNICI","#dc2626"); errs.forEach(function(x){ body("• "+x.msg+(x.fix?(" → "+x.fix):"")); }); y+=2; }
     if(warns.length){ heading("INFORMAZIONI MANCANTI O INCOERENTI","#b45309"); warns.forEach(function(x){ body("• "+x.msg); }); y+=2; }
@@ -41878,7 +41878,7 @@ function riderPdf(shared){
     (function(){ var si=statusInfo(d.status); var sign=(d.status==="approvato" && (d.approvedBy||d.approvedAt)) ? "  ·  firmato"+(d.approvedBy?" da "+d.approvedBy:"")+(d.approvedAt?" il "+new Date(d.approvedAt).toLocaleDateString("it-IT"):"") : "";
       doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor(si.color); doc.text(si.label.toUpperCase()+sign, M, y); y+=7; doc.setTextColor("#111827"); })();
     function heading(t){ if(y>272){ doc.addPage(); y=PDF_TOP+5; } doc.setFont("helvetica","bold"); doc.setFontSize(10.5); doc.setTextColor("#4338ca"); doc.text(t, M, y); y+=5.4; doc.setTextColor("#111827"); }
-    function body(t){ doc.setFont("helvetica","normal"); doc.setFontSize(9.5); var lines=doc.splitTextToSize(String(t==null||t===""?"—":t), W-2*M-2);
+    function body(t){ doc.setFont("helvetica","normal"); doc.setFontSize(9.5); var lines=pdfTxtRighe(String(t==null||t===""?"—":t), W-2*M-2, 9.5, false);   /* si va a capo sul testo TRADOTTO (30/11/2026, tappeto): in inglese la riga misurata in italiano usciva a 6 mm dal bordo */
       lines.forEach(function(ln){ if(y>274){ doc.addPage(); y=PDF_TOP+5; } doc.text(ln, M, y); y+=4.8; }); y+=3.2; }
     var acu=eventoAcustico(), vtxt=acu?riderVideoText():"";
     if(acu) body(riderAcusticoFrase()); else if(eventoMisto()) body(riderMistoNota());   /* S6: sonorizzazione */
@@ -41974,10 +41974,14 @@ function loadListPdf(shared){
        spiega solo le parole che compaiono. */
     var _fonti={};
     pl.rows.forEach(function(r){ var wt=r.w+" W";
-      trow(r.n, r.name, wt, r.a.toFixed(1)+" A", (r.ok?r.distro+" / "+r.phase:"— senza distro")+(r.cee?" (CEE)":""), false, "#111827", r.ok?null:"#b45309");
-      var fb=wattFonteBreve(r.fonte); if(!fb) return; _fonti[fb]=1;
-      doc.setFont("helvetica","normal"); doc.setFontSize(9); var xf=cols[2]+doc.getTextWidth(wt)+1.2;
-      doc.setFontSize(7); doc.setTextColor(r.fonte==="stima"?"#b45309":"#6b7280"); doc.text(fb, xf, y-5.4); });
+      /* IL NOME LUNGO VA A CAPO NELLA SUA COLONNA (30/11/2026, tappeto del Mac Studio): «Chitarra acustica · PAR LED Chauvet SlimPAR Pro H USB»
+         è più largo dei 78 mm fra «CARICO» e «W» e finiva sopra il numero dei W. Le righe in più sono righe vuote con il solo nome. */
+      var _nm=pdfTxtRighe(String(r.name), cols[2]-cols[1]-3, 9, false);
+      trow(r.n, _nm[0], wt, r.a.toFixed(1)+" A", (r.ok?r.distro+" / "+r.phase:"— senza distro")+(r.cee?" (CEE)":""), false, "#111827", r.ok?null:"#b45309");
+      var fb=wattFonteBreve(r.fonte); if(fb){ _fonti[fb]=1;
+        doc.setFont("helvetica","normal"); doc.setFontSize(9); var xf=cols[2]+doc.getTextWidth(wt)+1.2;
+        doc.setFontSize(7); doc.setTextColor(r.fonte==="stima"?"#b45309":"#6b7280"); doc.text(fb, xf, y-5.4); }
+      for(var _k=1;_k<_nm.length;_k++) trow("", _nm[_k], "", "", "", false, "#111827", null); });
     var _leg=WATT_FONTE_LEGENDA.filter(function(l){ return _fonti[l[0]]; }).map(function(l){ return l[0]+" = "+l[1]; });
     if(_leg.length){ y+=2; if(y>274){ doc.addPage(); y=PDF_TOP+5; } doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor("#6b7280");
       var _lg=doc.splitTextToSize("W: "+_leg.join(" · "), 176); doc.text(_lg, M, y); y+=_lg.length*3.6+1; }
@@ -42586,7 +42590,7 @@ function pdfListGeneric(doc, key, shared){
     var righe=vals.map(function(v,i){ return pdfTxtRighe(v==null?"":String(v), ws[i], PT, bold); });
     var n=Math.max.apply(null, righe.map(function(r){ return r.length; }));
     if(y+(n-1)*PASSO>274){ doc.addPage(); y=PDF_TOP+5; sep=false; if(testa){ var _t=testa; testa=null; _t(); testa=_t; } }   /* la riga passa di pagina intera, con l'intestazione delle colonne */
-    if(fondo){ doc.setFillColor(fondo); doc.rect(M-1.5, y-3.8, R-M+3, 5.4+(n-1)*PASSO, "F"); doc.setFillColor("#000000"); }   /* banda delle righe di sezione (organico, 12/11): il grassetto da solo non si vede in stampa */
+    if(fondo){ doc.setFillColor(fondo); doc.rect(M-1, y-3.8, R-M+2, 5.4+(n-1)*PASSO, "F"); doc.setFillColor("#000000"); }   /* banda delle righe di sezione (organico, 12/11): il grassetto da solo non si vede in stampa */
     if(sep){ doc.setDrawColor("#e5e7eb"); doc.setLineWidth(0.2); doc.line(M, y-3.8, R, y-3.8); }
     doc.setFont("helvetica", bold?"bold":"normal"); doc.setFontSize(PT);
     righe.forEach(function(rr,i){ doc.setTextColor((colore&&colore[i])||(bold?"#0b7a70":"#111827"));

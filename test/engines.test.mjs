@@ -22088,6 +22088,21 @@ const PDF_RIGA_MAX = 84;
 const pdfTesti = (doc) => doc.pagine.flatMap((p) => p.testi);
 const pdfRigheLunghe = (doc, M = 16) => pdfTesti(doc).filter((x) => x.x === M && !x.op && x.t.length > PDF_RIGA_MAX).map((x) => x.t);
 const docACapo = () => Object.assign(jsPdfFinto()({ format: "a4", orientation: "portrait" }), { roundedRect() {} });
+
+t("Tappeto 30/11: Lista carichi, il nome lungo va a capo nella sua colonna e non copre i W; le bande di sezione stanno a 15 mm", () => {
+  reset(); A.state.elec.on = true;
+  const par = add("parslimpar", 300, 300); par.label = "Chitarra acustica"; add("wedge", 600, 600);
+  A.__elecRes = null;
+  const d = docACapo(); A.loadListPdf(d);
+  const tx = pdfTesti(d).filter((x) => Math.abs(x.x - 30) < 0.01);   /* colonna «CARICO» (M+14) */
+  ok(tx.length > 0, "ci sono nomi nella colonna CARICO");
+  ok(tx.every((x) => A.pdfTxtW(x.t, 9, false) <= 78 - 2.9), "nessun nome più largo della colonna (78 mm fino ai W): " + tx.map((x) => x.t + " " + A.pdfTxtW(x.t, 9, false).toFixed(1)).join(" | "));
+  const lungo = tx.filter((x) => /Chitarra acustica|Chauvet|SlimPAR|USB/.test(x.t)).map((x) => x.t).join(" ");
+  ok(/Chitarra acustica/.test(lungo) && /USB/.test(lungo), "il nome intero c'è, anche su due righe: " + lungo);
+  const src = readFileSync(join(root, "app.js"), "utf8");
+  ok(!/doc\.rect\(M-1\.5, y-3\.8, R-M\+3,/.test(src) && /doc\.rect\(M-1, y-3\.8, R-M\+2, 5\.4\+\(n-1\)\*PASSO, "F"\)/.test(src), "la banda di sezione di pdfListGeneric va da 15 a 195 mm (prima 14,5-195,5: la Ricoh taglia sotto 15)");
+  reset();
+});
 const FRASE_LUNGA = "Una frase che da sola non ci sta su una riga del foglio A4, perché è fatta apposta per essere molto più lunga di quello che la pagina può contenere in larghezza.";
 
 /* ═══ CARICO ELETTRICO LEGGIBILE (23/11/2026, lotto S, da una segnalazione di un utente anonimo) ═══════════════
