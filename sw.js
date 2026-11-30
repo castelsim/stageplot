@@ -37,6 +37,7 @@ var PRECACHE = [
   "/vendor/supabase.min.js",
   "/vendor/qrcode.min.js",
   "/vendor/clipper.min.js",    /* Unisci/Sottrai/Interseca di «Crea elemento» (20/10/2026): si carica al primo uso, offline dopo la prima visita */
+  "/i18n/en.json",             /* testi dell'interfaccia in inglese (30/11/2026, lotto I18N L2): si scarica solo con ?lang=en, ma c'è già per chi lavora offline. [L4: precache solo la lingua dell'utente] */
   "/favicon.svg",
   "/manifest.webmanifest"
 ];
@@ -160,7 +161,8 @@ self.addEventListener("fetch", function (e) {
      shell salvata sotto la chiave "/app/": la shell è l'app intera. */
   var isApp = (req.mode === "navigate" && (url.pathname === "/app/" || url.pathname === "/app/index.html"));
   var key = isApp ? "/app/" : req;
-  var shell = isApp || (SHELL[url.pathname] === 1 && url.pathname !== "/app/");
+  /* i testi delle altre lingue (/i18n/*.json) vanno d'accordo con l'app.js pubblicato: prima la rete, come la shell */
+  var shell = isApp || (SHELL[url.pathname] === 1 && url.pathname !== "/app/") || url.pathname.indexOf("/i18n/") === 0;
 
   e.respondWith(
     caches.open(CACHE).then(function (cache) {

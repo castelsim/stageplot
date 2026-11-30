@@ -1,0 +1,124 @@
+/* ============ I18N (lotto L2, 30/11/2026): i testi dell'interfaccia in più lingue, UNA modifica sola ============
+   Fonte unica: i18n/it.json (l'italiano). Le altre lingue sono file con le STESSE chiavi: i18n/en.json, …
+   Una chiave che manca in una lingua mostra l'italiano (mai un campo vuoto) e il test i18n la segnala.
+
+   Tre strade, un solo catalogo:
+   1. HTML: nel template si scrive ⟦chiave⟧ al posto del testo (anche dentro title, aria-label, placeholder, alt).
+      Il build mette l'italiano preso da it.json e segna l'elemento (data-t, data-t-title…). Qui sotto, in italiano
+      NON si tocca niente (zero lavoro per chi usa l'app oggi); in un'altra lingua i testi si sostituiscono, e
+      l'italiano originale resta memorizzato per tornare indietro.
+   2. JS, interfaccia: t(«chiave», {n: 3}) → testo nella lingua dell'app.
+   3. JS, documento (PDF, liste): td(«chiave», …) → stessa cosa nella lingua del DOCUMENTO (docLingua()).
+   Plurali: chiave_one / chiave_other (altre categorie secondo Intl.PluralRules) con segnaposto {n}; segnaposto {nome}.
+   Mai chiavi costruite a pezzi (t(«a.»+x)): il test cerca ogni chiave scritta per intero, tra virgolette.
+
+   Lingua dell'app (L2): solo con ?lang=en (inglese) o ?lang=xx (pseudo-lingua: ogni testo diventa «[Ŝàlvà~~~]», più
+   lungo del 35 %, per vedere subito cosa non è estratto e cosa trabocca). Nessun selettore, nessun rilevamento dal
+   browser: sono L4. La lingua dell'app è una preferenza della persona, MAI nel progetto (docLang resta quella del documento). */
+var I18N_BUILD=/*__I18N_BUILD__*/{};
+var I18N={lang:"it", dict:{it:(I18N_BUILD.it||{})}, caricando:{}, orig:(typeof WeakMap==="function"?new WeakMap():null)};
+
+/* Pseudo-lingua: lettere accentate, testo più lungo del 35 %, segnaposto {x}, tag e &entità intatti */
+function i18nPseudo(s){
+  var m={a:"à",b:"ƀ",c:"ç",d:"ď",e:"é",f:"ƒ",g:"ĝ",h:"ĥ",i:"î",j:"ĵ",k:"ķ",l:"ļ",n:"ñ",o:"ö",p:"ƥ",q:"ǫ",r:"ŕ",s:"š",t:"ţ",u:"ü",v:"ṽ",w:"ŵ",x:"ẋ",y:"ý",z:"ž"};
+  var out=String(s).replace(/(\{[A-Za-z0-9_]+\}|<[^>]*>|&[a-z#0-9]+;)|([A-Za-z])/g,function(x,tieni,l){
+    if(tieni) return tieni;
+    var u=l.toLowerCase(), r=m[u]||l; return l===u ? r : r.toUpperCase();
+  });
+  var extra=Math.ceil(String(s).length*0.35), tilde="";
+  for(var i=0;i<extra;i++) tilde+="~";
+  return "["+out+tilde+"]";
+}
+/* categoria di plurale (one / other / …) della lingua; la pseudo-lingua segue l'italiano */
+function i18nCat(lang,n){
+  try{ return new Intl.PluralRules(lang==="xx"?"it":lang).select(n); }catch(e){ return n===1?"one":"other"; }
+}
+/* il testo grezzo di una chiave in una lingua (con plurale se c'è {n}); null = non c'è */
+function i18nCerca(lang,key,p){
+  var d=I18N.dict[lang]; if(!d) return null;
+  if(p && typeof p.n==="number"){
+    var s=d[key+"_"+i18nCat(lang,p.n)];
+    if(s==null) s=d[key+"_other"];
+    if(s!=null) return s;
+  }
+  return d[key]==null ? null : d[key];
+}
+/* segnaposto {nome} → valore (un segnaposto senza valore resta com'è: si vede, non si perde) */
+function i18nSostituisci(s,p){
+  if(!p) return s;
+  return String(s).replace(/\{([A-Za-z0-9_]+)\}/g,function(m,k){ return p[k]!=null ? String(p[k]) : m; });
+}
+/* il testo di una chiave nella lingua data: lingua → italiano → la chiave stessa (si nota subito) */
+function i18nTesto(lang,key,p){
+  var s=null;
+  if(lang!=="it" && lang!=="xx") s=i18nCerca(lang,key,p);
+  if(s==null){ s=i18nCerca("it",key,p); if(s!=null && lang==="xx") s=i18nPseudo(s); }
+  if(s==null) return key;
+  return i18nSostituisci(s,p);
+}
+function t(key,p){ return i18nTesto(I18N.lang,key,p); }
+function td(key,p){ return i18nTesto((typeof docLingua==="function") ? docLingua() : "it", key, p); }
+
+/* scarica una lingua (una volta sola); il file è /i18n/<lingua>.json, nel precache del service worker */
+function i18nCarica(lang){
+  if(lang==="it" || lang==="xx" || I18N.dict[lang]) return Promise.resolve();
+  if(!I18N.caricando[lang]){
+    I18N.caricando[lang]=fetch("/i18n/"+lang+".json",{credentials:"same-origin"}).then(function(r){
+      if(!r.ok) throw new Error("i18n "+r.status);
+      return r.json();
+    }).then(function(d){ I18N.dict[lang]=d; }).catch(function(){ I18N.caricando[lang]=null; });
+  }
+  return I18N.caricando[lang];
+}
+/* i testi dell'HTML: gli slot sono il testo dell'elemento (data-t) e gli attributi (data-t-title, …) */
+var I18N_SLOT_ATTR=["title","aria-label","placeholder","alt"];
+function i18nNodoTesto(el){
+  for(var c=el.firstChild; c; c=c.nextSibling){ if(c.nodeType===3 && /\S/.test(c.nodeValue)) return c; }
+  return null;
+}
+function i18nDaSlot(lang,key,it){
+  if(lang==="it") return it;
+  var s=(lang==="xx") ? i18nPseudo(it) : i18nCerca(lang,key);
+  return s==null ? it : s;
+}
+function i18nApplica(root){
+  var lang=I18N.lang, rad=root||document;
+  var els=rad.querySelectorAll("[data-t],[data-t-title],[data-t-aria-label],[data-t-placeholder],[data-t-alt]");
+  for(var i=0;i<els.length;i++){
+    var el=els[i], o=I18N.orig ? I18N.orig.get(el) : null;
+    if(!o){ o={}; if(I18N.orig) I18N.orig.set(el,o); }
+    var kt=el.getAttribute("data-t");
+    if(kt){
+      var nodo=i18nNodoTesto(el);
+      if(nodo){
+        if(o.t==null){ var v=nodo.nodeValue, m=/^(\s*)([\s\S]*?)(\s*)$/.exec(v); o.t={lead:m[1], it:m[2], trail:m[3]}; }
+        nodo.nodeValue=o.t.lead+i18nDaSlot(lang,kt,o.t.it)+o.t.trail;
+      }
+    }
+    for(var j=0;j<I18N_SLOT_ATTR.length;j++){
+      var a=I18N_SLOT_ATTR[j], ka=el.getAttribute("data-t-"+a);
+      if(!ka) continue;
+      if(o[a]==null) o[a]=el.getAttribute(a)||"";
+      el.setAttribute(a,i18nDaSlot(lang,ka,o[a]));
+    }
+  }
+}
+/* cambia la lingua dell'app (scarica il file, poi riscrive i testi dell'HTML). Chiamata dal selettore (L4). */
+function i18nImposta(lang){
+  var ok=(lang==="it" || lang==="xx" || (I18N_BUILD.lingue||[]).indexOf(lang)>-1);
+  if(!ok) lang="it";
+  return i18nCarica(lang).then(function(){
+    I18N.lang=(lang==="it" || lang==="xx" || I18N.dict[lang]) ? lang : "it";
+    try{ document.documentElement.lang=(I18N.lang==="xx" ? "it" : I18N.lang); }catch(e){}
+    i18nApplica();
+  });
+}
+/* avvio: solo con ?lang=en / ?lang=xx. In italiano (tutti gli utenti di oggi) non succede NIENTE, nemmeno una lettura del DOM. */
+(function(){
+  var l="it";
+  try{ var m=/[?&]lang=([a-z]{2})(?:&|#|$)/.exec(location.search); if(m) l=m[1]; }catch(e){}
+  if(l==="it") return;
+  if(l==="xx") I18N.lang="xx";                         /* senza file: subito, così anche i testi costruiti da JS partono in pseudo */
+  var vai=function(){ i18nImposta(l); };
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",vai); else vai();
+})();
