@@ -9165,7 +9165,7 @@ function save(){
   dropOrphanLinks(state);  /* … e nemmeno i suoi collegamenti: un id riusato non deve ereditarli */
   /* Patch DMX (C3): gli indirizzi appena assegnati si scrivono, così un faro aggiunto dopo non sposta gli altri.
      In try/catch come in `cosaManca`: un'eccezione nella patch non deve far saltare il salvataggio e la cronologia di tutto il resto. */
-  if(dmxAttiva()){ try{ dmxFissa(); }catch(_e){} }
+  if(dmxAttiva()){ try{ dmxFissa(); }catch(_e){ try{ console.warn("dmxFissa: indirizzi DMX non scritti", _e); }catch(_e2){} } }   /* mai muto: un guasto della patch si vede in console (M2, rilettura #237) */
   if(window.scheduleCloudAutosave) scheduleCloudAutosave();   /* arma il pending durevole prima del commit locale */
   var localOk=persistLocalState();
   if(window.__consultDirty) window.__consultDirty();   /* indipendente dal debounce history e dal base64 escluso dagli snapshot undo */
@@ -10316,13 +10316,13 @@ function dmxFissa(){
   return n;
 }
 function dmxAccendi(on){
-  if(on){ state.dmx={on:true}; dmxFissa(); } else delete state.dmx;   /* spenta: i dati sugli apparecchi restano, per chi la riaccende */
+  if(on){ state.dmx={on:true}; try{ dmxFissa(); }catch(_e){ try{ console.warn("dmxFissa (accensione)", _e); }catch(_e2){} } } else delete state.dmx;   /* spenta: i dati sugli apparecchi restano, per chi la riaccende */
 }
 /* «Riassegna in ordine»: tutti quelli non scritti a mano ripartono dal primo libero, nell'ordine della patch */
 function dmxRiassegna(){
   if(!dmxAttiva()) return 0;
   (state.items||[]).forEach(function(it){ var d=dmxDati(it); if(d && d.fix!==true && (d.u!=null || d.a!=null)) dmxImposta(it, {u:null, a:null}); });
-  dmxFissa();
+  try{ dmxFissa(); }catch(_e){ try{ console.warn("dmxFissa (riassegna)", _e); }catch(_e2){} }
   return dmxPatch().righe.filter(function(r){ return !r.fix && r.u!=null; }).length;
 }
 /* «Usa per tutti»: stessa modalità (o canali, o «senza DMX») sugli apparecchi dello stesso tipo; gli indirizzi non si toccano */
@@ -10507,7 +10507,7 @@ function cosaMancaDmxLinee(){
     if(xl.length)
       voce("xlr", "dmx-xlr", "giallo", xl.length===1 ? "Cavo XLR audio su "+chi(xl[0])+": "+Math.round(xl[0].lenM)+" m, oltre i "+DMX_XLR_MAX_M+" m." : "Cavo XLR audio su "+xl.length+" linee DMX oltre i "+DMX_XLR_MAX_M+" m ("+nomi(xl)+").",
         "Il cavo microfonico (40-70 Ω) regge il DMX solo su tratte brevi, 10-15 m con pochi apparecchi: oltre dà guasti a intermittenza. Meglio un cavo DMX da 110-120 Ω.",
-        [sistema(function(){ delete state.dmx.cavo; }, "Cavo DMX da 110 Ω.")]); }
+        [sistema(function(){ delete state.dmx.cavo; }, "Userai cavo DMX da 110 Ω.")]); }
   return out;
 }
 /* le voci per «Cosa manca?» (famiglia Luci). Non entrano nel voto dell'audit e non fermano l'export, come la caduta di tensione. */
@@ -26141,6 +26141,8 @@ document.getElementById("pDxNo").addEventListener("change", function(){
       dmxCampiRiscrivi(); return;
     }
     var u=L.u, a=L.a;
+    /* lo stesso indirizzo riscritto in un'altra forma («01» al posto di «1»): non cambia niente, quindi non si fissa a mano (M4, rilettura #237) */
+    if(r0 && !r0.fix && r0.u===u && r0.a===a){ dmxCampiRiscrivi(); return; }
     dmxGesto(function(it){ if(!it) return;
       var prima={}; dmxPatch().righe.forEach(function(x){ if(x.it!==it && x.u!=null) prima[x.it.id]=dmxInd(x.u, x.a); });
       dmxImposta(it, {u:u, a:a, fix:true});
@@ -35134,6 +35136,7 @@ var PDF_TITOLO_EN={"INGRESSI":"INPUTS","MONITOR":"MONITORS","PERSONAL MONITOR":"
 function pdfTitoloVista(doc, L, t){
   doc.setFont("helvetica","bold"); doc.setFontSize(13);
   try{ doc.setLineJoin && doc.setLineJoin("round"); doc.setDrawColor(255,255,255); doc.setLineWidth(1.2); doc.text(t, L.M, PDF_TITOLO_Y, {renderingMode:"stroke"}); }catch(_e){}
+  try{ doc.setLineJoin && doc.setLineJoin("miter"); }catch(_e){}   /* l'alone usa gli spigoli arrotondati; dopo, il tratto torna quello di serie di jsPDF per chi disegna di seguito (N2, rilettura #239) */
   doc.setTextColor(17,24,39); doc.text(t, L.M, PDF_TITOLO_Y, {renderingMode:"fill"});
 }
 function titoloVistaPdf(t){ return (docEn() && PDF_TITOLO_EN.hasOwnProperty(t)) ? PDF_TITOLO_EN[t] : t; }
@@ -44077,7 +44080,7 @@ function elecReportPdf(shared){
     y=PDF_Y0;
     if(state.titolo||state.luogo) line((state.titolo||"")+(state.luogo?" — "+state.luogo:""), 12, true, null, 8);
     /* M-06 onestà tecnica: i valori sono STIME preliminari, non un progetto esecutivo. Assunzioni esplicite. */
-    (function(){ var d="STIMA PRELIMINARE — non è un progetto elettrico esecutivo. Linee calcolate sull'assorbimento tipico con assunzioni fisse (230 V, fattore di potenza 1, nessun derating, spunto, duty cycle"+(elecDropTratte(R).some(function(x){ return x.d.pct!=null; })?" o dislivello; la caduta di tensione è calcolata a parte, più sotto":", caduta di tensione o dislivello")+"); prese e generatore sul massimo (audio a 1/3 della potenza, generatore con fattore di potenza 0,8). Dimensionamento, protezioni e sicurezza vanno verificati da un elettricista qualificato. "+ELEC_DISCLAIMER_LEGGE;
+    (function(){ var d="STIMA PRELIMINARE — non è un progetto elettrico esecutivo. Linee calcolate sull'assorbimento tipico con assunzioni fisse (230 V, fattore di potenza 1, nessun derating, spunto, duty cycle"+(elecDropTratte(R).some(function(x){ return x.d.pct!=null; })?" o dislivelli del terreno; la caduta di tensione è calcolata a parte, più sotto":", caduta di tensione o dislivelli del terreno")+"); prese e generatore sul massimo (audio a 1/3 della potenza, generatore con fattore di potenza 0,8). Dimensionamento, protezioni e sicurezza vanno verificati da un elettricista qualificato. "+ELEC_DISCLAIMER_LEGGE;
       doc.setFontSize(8); doc.setFont("helvetica","italic"); var dl=doc.splitTextToSize(d, W-2*M-6), dh=dl.length*3.5+4;
       doc.setFillColor("#fff7ed"); doc.setDrawColor("#f59e0b"); doc.roundedRect(M, y-3, W-2*M, dh, 1.5, 1.5, "FD");
       doc.setTextColor("#92400e"); doc.text(dl, M+3, y+1); y+=dh+4; })();
