@@ -8231,6 +8231,134 @@ function dmxLineeAccendi(on){
   if(on){ state.dmx.linee=true; return dmxTerminatoriSistema(); }
   delete state.dmx.linee; delete state.dmx.cavo; return 0;
 }
+/* ============================ USCITE DI POTENZA AUDIO (C6, 30/11/2026) ============================
+   Cablaggi C6: dal FINALE alle CASSE PASSIVE (PA passiva, #215/#219): speakON, lunghezza, sezione, perdita in dB, carico in ohm per canale.
+   Chiuse di serie: servono una cassa passiva, un finale E `state.pa.uscite===true`. Senza, nessun calcolo, nessun disegno, nessun foglio,
+   nessuna chiave nel documento (i progetti vecchi sono identici). Fonti e formule: analisi/2026-11-30_CABLAGGI_C6/PROGETTO_C6.md (fuori dal repo)
+   e analisi/2026-11-24_STUDIO_CABLAGGI/fonti/AUDIO.md § 4 (ProSoundWeb «wire gauge», EAW «damping factor»).
+   · documento: `state.pa={uscite:true, sez?}` (sez = sezione dichiarata per tutto il progetto, assente = 2,5 mm²: l'NL4 4×2,5 è il cavo più comune);
+     `it.ohm` (4|8|16) sulla cassa passiva (assente = 8 «stima»); `it.ohmMin` (2|4|8) sul finale (assente = nessun controllo: il dato del finale non si inventa).
+   · collegamenti AUTOMATICI: ogni cassa va al finale più vicino; sul finale le casse si dividono fra i suoi canali (`it.ch`, 2 o 4) per TIPO e poi da
+     sinistra a destra, in gruppi contigui di numero simile; un cavo per cassa, a stella dal finale (non a catena fra casse).
+   · cavo: percorso DISEGNATO × 1,10 + 0,6 m (stessa funzione di ogni cavo) + salita alle casse appese; taglio commerciale come l'XLR.
+   · perdita = 20·log10(R / (R + Rcavo)), Rcavo = 2·L·ρ/S (andata e ritorno), ρ rame = 0,0178 Ω·mm²/m. Giallo oltre 0,5 dB, rosso oltre 1 dB.
+   · carico del canale = casse in parallelo; rosso solo se il minimo del finale è scritto e il carico scende sotto.
+   Pura: `paUscite()` non scrive niente. */
+var PA_RHO=0.0178, PA_SEZ=[1.5,2.5,4,6,10], PA_SEZ_STD=2.5, PA_DB_GIALLO=0.5, PA_DB_ROSSO=1, PA_OHM=[4,8,16], PA_OHM_STD=8, PA_OHM_MIN=[2,4,8];
+function paUsciteAttive(){ return !!(state && state.pa && state.pa.uscite===true); }
+function paSezione(){ var s=(state && state.pa) ? +state.pa.sez : 0; return PA_SEZ.indexOf(s)>=0 ? s : PA_SEZ_STD; }
+function paPerditaDb(zOhm, lenM, sezMm2){ var rc=2*lenM*PA_RHO/sezMm2; return -20*Math.log10(zOhm/(zOhm+rc)); }   /* dB persi (positivo) */
+function paSezConsigliata(zOhm, lenM){ for(var i=0;i<PA_SEZ.length;i++){ if(paPerditaDb(zOhm, lenM, PA_SEZ[i])<=PA_DB_GIALLO+1e-9) return PA_SEZ[i]; } return null; }
+function paOhmScritto(it){ return !!(it && PA_OHM.indexOf(+it.ohm)>=0); }
+function paOhmDi(it){ return paOhmScritto(it) ? +it.ohm : PA_OHM_STD; }
+function paMinOhm(it){ var m=it ? +it.ohmMin : 0; return PA_OHM_MIN.indexOf(m)>=0 ? m : null; }
+function paParallelo(zs){ var g=0; zs.forEach(function(z){ g+=1/z; }); return g ? 1/g : 0; }
+function paNum(v, d){ return String(Math.round(v*Math.pow(10, d))/Math.pow(10, d)).replace(".", ","); }
+function paDbTesto(db){ return "−"+paNum(db, 1)+" dB"; }
+function paOhmTesto(z){ return paNum(z, 1)+" Ω"; }
+function paGrav(db){ return db>PA_DB_ROSSO ? "rosso" : (db>PA_DB_GIALLO ? "giallo" : null); }
+/* → {on, sez, finali:[{it, sigla, nch, minOhm, canali:[{n, nome, z, stima, sotto, casse:[{it, ohm, scritto, tratta, lenM, cut, db, cons}]}]}], senzaFinale:[cassa], nCavi} */
+function paUscite(){
+  var out={on:paUsciteAttive(), sez:paSezione(), finali:[], senzaFinale:[], nCavi:0};
+  if(!out.on) return out;
+  var its=state.items||[], fin=its.filter(function(x){ return x.type==="finale"; }).sort(dmxOrdXY), pass=its.filter(isPassivo).sort(dmxOrdXY);
+  if(!pass.length) return out;
+  if(!fin.length){ out.senzaFinale=pass; return out; }
+  var OBS=obstacleRects(), per=fin.map(function(){ return []; });
+  pass.forEach(function(p){
+    var bi=0, bd=Infinity;
+    fin.forEach(function(f, i){ var d=Math.abs((f.x||0)-(p.x||0))+Math.abs((f.y||0)-(p.y||0)); if(d<bd-1e-9){ bd=d; bi=i; } });
+    per[bi].push(p);
+  });
+  fin.forEach(function(f, i){
+    var S=per[i]; if(!S.length) return;
+    S.sort(function(a, b){ return (a.type<b.type ? -1 : (a.type>b.type ? 1 : 0)) || dmxOrdXY(a, b); });
+    var nch=f.ch===4 ? 4 : 2, k=Math.min(nch, S.length), base=Math.floor(S.length/k), extra=S.length%k, pos=0;
+    var F={it:f, sigla:"F"+(i+1), nch:nch, minOhm:paMinOhm(f), canali:[]};
+    for(var c=0;c<k;c++){
+      var n=base+(c<extra ? 1 : 0), grp=S.slice(pos, pos+n); pos+=n;
+      var casse=grp.map(function(p){
+        var t=dmxTratta(f, p, OBS), z=paOhmDi(p);
+        return {it:p, ohm:z, scritto:paOhmScritto(p), tratta:t, lenM:t.lenM, cut:t.cut, db:paPerditaDb(z, t.lenM, out.sez), cons:paSezConsigliata(z, t.lenM)};
+      });
+      var z=paParallelo(casse.map(function(x){ return x.ohm; }));
+      F.canali.push({n:c+1, nome:F.sigla+"·"+(c+1), casse:casse, z:z, stima:casse.some(function(x){ return !x.scritto; }), sotto:F.minOhm!=null && z<F.minOhm-1e-9});
+      out.nCavi+=casse.length;
+    }
+    out.finali.push(F);
+  });
+  return out;
+}
+function paUsciteReali(){ return paUsciteAttive() && paUscite().nCavi>0; }
+/* la sezione più piccola che tiene TUTTI i cavi entro 0,5 dB (null = nemmeno 10 mm² basta: il finale va avvicinato) */
+function paSezPerTutti(U){
+  for(var i=0;i<PA_SEZ.length;i++){
+    var ok=true; U.finali.forEach(function(F){ F.canali.forEach(function(C){ C.casse.forEach(function(k){ if(paPerditaDb(k.ohm, k.lenM, PA_SEZ[i])>PA_DB_GIALLO+1e-9) ok=false; }); }); });
+    if(ok) return PA_SEZ[i];
+  }
+  return null;
+}
+function paCasseFlat(U){ var a=[]; U.finali.forEach(function(F){ F.canali.forEach(function(C){ C.casse.forEach(function(k){ a.push({F:F, C:C, k:k}); }); }); }); return a; }
+/* la riga del pannello: dove va questa cassa / questo finale */
+function paInfoElemento(it){
+  var U=paUscite(); if(!U.on) return "";
+  var i, F, C, k;
+  if(it.type==="finale"){
+    for(i=0;i<U.finali.length;i++) if(U.finali[i].it===it) F=U.finali[i];
+    if(!F) return "Nessuna cassa passiva collegata.";
+    return F.canali.map(function(c){ return "Canale "+c.n+": "+c.casse.length+(c.casse.length===1 ? " cassa" : " casse")+" · "+paOhmTesto(c.z)+(c.stima ? " (stima)" : "")+(c.sotto ? " — sotto il minimo di "+F.minOhm+" Ω" : ""); }).join("\n");
+  }
+  if(U.senzaFinale.indexOf(it)>=0) return "Non c'è un finale a cui collegarla: aggiungine uno dal catalogo (PA e diffusione).";
+  for(i=0;i<U.finali.length;i++) U.finali[i].canali.forEach(function(c){ c.casse.forEach(function(x){ if(x.it===it){ F=U.finali[i]; C=c; k=x; } }); });
+  if(!k) return "";
+  return "Collegata a «"+dmxNome(F.it)+"», canale "+C.n+": "+paNum(k.lenM, 1)+" m"+(k.cut ? " (taglio "+k.cut+" m)" : "")+", "+paNum(U.sez, 1)+" mm², "+paDbTesto(k.db)+(paGrav(k.db) ? " ⚠" : "")+(k.cons && k.cons>U.sez ? ". Meglio "+paNum(k.cons, 1)+" mm²." : (k.cons==null ? ". Nemmeno 10 mm² basta: avvicina il finale." : "."));
+}
+/* «Cosa manca?», famiglia Audio, fuori dal voto: non fermano mai l'export */
+function cosaMancaPa(){
+  var out=[], U=paUscite(); if(!U.on) return out;
+  function mostra(L){ return {label:"Mostra", run:function(){ auditFixMostraDoppioni(L.filter(function(it){ return (state.items||[]).indexOf(it)>=0; })); }}; }
+  function voce(id, rule, grav, msg, perche, azioni){ out.push({id:"pa:"+id, fonte:"pa", grav:grav, lvl:grav==="rosso" ? "err" : "warn", fam:"Audio", rule:rule, msg:msg, perche:perche, azioni:azioni}); }
+  if(U.senzaFinale.length){
+    var n=U.senzaFinale.length;
+    voce("finale", "pa-finale", "giallo", n===1 ? "La cassa passiva «"+dmxNome(U.senzaFinale[0])+"» non ha un finale." : n+" casse passive non hanno un finale.",
+      "Le uscite di potenza partono da un finale: aggiungine uno dal catalogo (PA e diffusione) e i cavi si disegnano da soli.", [mostra(U.senzaFinale)]);
+  }
+  var tutte=paCasseFlat(U), male=tutte.filter(function(x){ return paGrav(x.k.db); });
+  if(male.length){
+    male.sort(function(a, b){ return b.k.db-a.k.db; });
+    var peggio=male[0], rosso=male.some(function(x){ return x.k.db>PA_DB_ROSSO; }), s=paSezPerTutti(U);
+    var azioni=[mostra(male.map(function(x){ return x.k.it; }))];
+    if(s!=null && s>U.sez) azioni.push({label:"Sistema", run:function(){
+      if(typeof soloLetturaProgetto==="function" && soloLetturaProgetto()) return;
+      primaDiAgire(); if(s===PA_SEZ_STD) { if(state.pa) delete state.pa.sez; } else state.pa.sez=s; render(); save(); if(typeof renderProps==="function") renderProps();
+      if(typeof showToast==="function") showToast("Cavi speakON da "+paNum(s, 1)+" mm².", "ok"); }});
+    voce("perdita", "pa-perdita", rosso ? "rosso" : "giallo",
+      (male.length===1 ? "Un cavo speakON perde" : male.length+" cavi speakON perdono")+" più di "+paNum(rosso ? PA_DB_ROSSO : PA_DB_GIALLO, 1)+" dB con "+paNum(U.sez, 1)+" mm² (il peggiore: «"+dmxNome(peggio.k.it)+"», "+Math.round(peggio.k.lenM)+" m, "+paDbTesto(peggio.k.db)+").",
+      s!=null ? "Sopra 0,5 dB conviene un cavo più grosso: con "+paNum(s, 1)+" mm² stanno tutti sotto." : "Nemmeno un cavo da 10 mm² basta su qualche tratta: avvicina il finale alle casse (rack in palco).", azioni);
+  }
+  var sotto=[]; U.finali.forEach(function(F){ F.canali.forEach(function(C){ if(C.sotto) sotto.push({F:F, C:C}); }); });
+  if(sotto.length)
+    voce("ohm", "pa-ohm", "rosso", sotto.length===1 ? "Il canale "+sotto[0].C.nome+" ha un carico di "+paOhmTesto(sotto[0].C.z)+": il minimo del finale è "+sotto[0].F.minOhm+" Ω."
+      : sotto.length+" canali dei finali hanno un carico sotto il minimo scritto ("+sotto.map(function(x){ return x.C.nome+" "+paOhmTesto(x.C.z); }).join(", ")+").",
+      "Troppe casse in parallelo su un canale: togline o usa un altro canale o un altro finale. La verifica spetta al progettista.", [mostra(sotto.map(function(x){ return x.F.it; }))]);
+  return out;
+}
+/* i cavi disegnati (solo in «Tutti i cavi»): famiglia Audio, tratto pieno, sigla del canale sul primo cavo */
+function paUsciteMarkup(U){
+  var OBS=obstacleRects(), st=cabStyle(), s='<g class="pa-layer">';
+  U.finali.forEach(function(F){ F.canali.forEach(function(C){ C.casse.forEach(function(k, i){
+    var t=k.tratta, rp=cabRoutePts(t.pts, OBS, t.ex), d=cabDrawD(t.pts, rp, st), ep=(st==="dir" ? t.pts : orthExpand(rp));
+    s+='<g class="cabgrp" data-own="'+esc(t.da.id+' '+t.a.id)+'"><path class="pa-line" d="'+d+'"/>';
+    if(i===0 && window.__cabStatic){ var mid=cabMidpoint(ep); s+='<text class="pa-lbl" x="'+mid[0].toFixed(1)+'" y="'+(mid[1]-4).toFixed(1)+'" text-anchor="middle">'+esc(C.nome)+'</text>'; }
+    s+='</g>';
+  }); }); });
+  return s+'</g>';
+}
+function caviPaMarkup(){
+  if(!caviUnitiAttiva() || !caviFamAccesa("audio")) return '';
+  var U=null; try{ U=paUscite(); }catch(_e){ U=null; }
+  return (U && U.nCavi>0) ? paUsciteMarkup(U) : '';
+}
 /* le voci per «Cosa manca?» sulle linee (famiglia Luci). Come quelle della patch: fuori dal voto, non fermano l'export. */
 function cosaMancaDmxLinee(){
   var out=[], D=dmxLinee(); if(!D.on) return out;
@@ -8452,6 +8580,65 @@ function schedaDmxPdf(doc){
   if(av) note.push(L("Attenzione: ci sono avvisi sulle linee DMX (vedi «Cosa manca?»).","Warning: there are notes on the DMX lines (see the \"What is missing?\" panel)."));
   y+=1; doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor("#555555");
   note.forEach(function(t){ doc.splitTextToSize(t, R-M).forEach(function(r){ if(y>FONDO){ nuova(); doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor("#555555"); } doc.text(r, M, y); y+=4; }); });
+  return true;
+}
+/* SCHEDA «CAVI DI POTENZA» (C6, 30/11/2026): una pagina A4 per il service, dopo i «Cavi DMX». Solo con le uscite di potenza accese e almeno un cavo:
+   per ogni finale e canale, le casse con impedenza, lunghezza, taglio, sezione e perdita in dB. «ohm» scritto per esteso (Ω non sta nel font del PDF). */
+function schedaPaDisponibile(){ return paUsciteReali(); }
+function schedaPaPdf(doc){
+  var U=paUscite(); if(!U.on || !U.nCavi) return false;
+  var en=docEn(), L=function(it, e){ return en ? e : it; };
+  var M=16, R=194, FONDO=272, y, COL="#0d9488";
+  var cN=M, cA=M+8, cZ=M+84, cL=M+112, cT=M+136, cS=M+156, cD=R;
+  function nm(it, w){ var t=docTesto(dmxNome(it)), r=doc.splitTextToSize(t, w)[0]; while(r.length>1 && doc.getTextWidth(r)>w) r=r.slice(0, -1); return r; }
+  function lung(m){ return docLen(m*100, docNum(m, 1)+" m"); }
+  var oltre=cabOltreTxt(); if(en) oltre=oltre.replace("oltre", "over");
+  function taglio(t){ var c=cabCutTxt(t); return c || oltre; }
+  var tutte=paCasseFlat(U), totM=tutte.reduce(function(a, x){ return a+x.k.lenM; }, 0), nFin=U.finali.length;
+  doc.addPage("a4", "portrait");
+  pdfTestata(doc, COL, "STAGE PLOT — "+L("Cavi di potenza", "Power cables"), docTesto(dataDocumento()), M, 210);
+  y=PDF_Y0;
+  if(state.titolo || state.luogo){ doc.setTextColor("#111827"); doc.setFont("helvetica", "bold"); doc.setFontSize(12); y=pdfTitoloLuogo(doc, M, y, 8); }
+  function nuova(){ doc.addPage("a4", "portrait"); y=PDF_TOP+7; }
+  function riga(t, grassetto, col, passo){ doc.setFont("helvetica", grassetto ? "bold" : "normal"); doc.setFontSize(9.5); doc.setTextColor(col || "#555555");
+    doc.splitTextToSize(t, R-M).forEach(function(r){ if(y>FONDO) nuova(); doc.text(r, M, y); y+=(passo || 5); }); }
+  riga(nFin+" "+L(nFin===1 ? "finale" : "finali", nFin===1 ? "amplifier" : "amplifiers")+" · "+U.nCavi+" "+L(U.nCavi===1 ? "cavo speakON" : "cavi speakON", U.nCavi===1 ? "speakON cable" : "speakON cables")+" · "+L("totale", "total")+" "+lung(totM));
+  riga(L("Cavo: ", "Cable: ")+docNum(U.sez, 1)+" mm²"+(state.pa && state.pa.sez ? L(" (dichiarato per tutto il progetto).", " (declared for the whole project).") : L(" (di serie: l'NL4 4×2,5 è il più comune).", " (default: 4×2.5 NL4 is the most common).")));
+  riga(L("Cavi per taglio: ", "Cables by length: ")+cabTaglioTesto(_tagliConta(tutte, function(x){ return cabCutKey(x.k.tratta); }), oltre), true, "#111827");
+  y+=3;
+  var COLONNE=function(segue){
+    doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor("#0f766e");
+    doc.text("N.", cN, y); doc.text(L("CASSA", "SPEAKER")+(segue ? " ("+L("segue", "cont.")+")" : ""), cA, y); doc.text(L("IMPEDENZA", "IMPEDANCE"), cZ, y, {align:"right"}); doc.text(L("LUNGHEZZA", "LENGTH"), cL, y, {align:"right"});
+    doc.text(L("TAGLIO", "CUT"), cT, y, {align:"right"}); doc.text(L("SEZIONE", "SIZE"), cS, y, {align:"right"}); doc.text(L("PERDITA", "LOSS"), cD, y, {align:"right"});
+    doc.setDrawColor(COL); doc.setLineWidth(0.4); doc.line(M, y+1.6, R, y+1.6); y+=6; };
+  U.finali.forEach(function(F){ F.canali.forEach(function(C){
+    if(y+22>FONDO) nuova();
+    doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor("#0f766e");
+    var capo=L("Finale ", "Amplifier ")+F.sigla+" · "+L("canale ", "channel ")+C.n+" · "+C.casse.length+" "+L(C.casse.length===1 ? "cassa" : "casse", C.casse.length===1 ? "speaker" : "speakers")+" · "+docNum(C.z, 1)+" ohm"+(C.stima ? " ("+L("stima", "estimate")+")" : "");
+    var nomeF=docTesto(dmxNome(F.it)); if(nomeF!==F.sigla && doc.getTextWidth(capo+" · "+nomeF)<=R-M) capo+=" · "+nomeF;
+    doc.text(doc.splitTextToSize(capo, R-M)[0], M, y); y+=5.5;
+    COLONNE(false);
+    C.casse.forEach(function(k, i){
+      if(y>FONDO){ nuova(); COLONNE(true); }
+      doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor("#111827");
+      doc.text(String(i+1), cN, y); doc.text(nm(k.it, cZ-cA-22), cA, y);
+      doc.text(docNum(k.ohm, 0)+" ohm"+(k.scritto ? "" : "*"), cZ, y, {align:"right"}); doc.text(lung(k.lenM), cL, y, {align:"right"});
+      doc.setFont("helvetica", "bold"); doc.text(taglio(k.tratta), cT, y, {align:"right"}); doc.setFont("helvetica", "normal"); doc.text(docNum(U.sez, 1)+" mm²", cS, y, {align:"right"});
+      var g=paGrav(k.db); doc.setTextColor(g==="rosso" ? "#b91c1c" : (g ? "#b45309" : "#111827")); doc.setFont("helvetica", g ? "bold" : "normal");
+      doc.text("-"+docNum(k.db, 1)+" dB", cD, y, {align:"right"}); y+=5.2;
+      if(g){ doc.setFont("helvetica", "italic"); doc.setFontSize(8.5); doc.setTextColor(g==="rosso" ? "#b91c1c" : "#b45309");
+        doc.text(k.cons ? L("Meglio "+docNum(k.cons, 1)+" mm² per stare entro 0,5 dB.", "Better "+docNum(k.cons, 1)+" mm² to stay within 0.5 dB.") : L("Nemmeno 10 mm² basta: avvicinare il finale alle casse.", "Even 10 mm² is not enough: move the amplifier closer to the speakers."), cA, y-0.6); y+=4.6; }
+    });
+    if(C.sotto){ doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor("#b91c1c");
+      doc.text(L("Attenzione: carico sotto il minimo del finale ("+F.minOhm+" ohm).", "Warning: load below the amplifier minimum ("+F.minOhm+" ohm)."), cA, y); y+=4.6; }
+    y+=3;
+  }); });
+  var note=[L("Lunghezza = percorso disegnato × 1,10 + 0,6 m di scorta per cavo, più la salita alle casse appese o su stativo; il taglio è il più vicino sopra"+(docUnita()==="ft" ? "." : " (3, 5, 10, 15, 20, 30, 50 m)."), "Length = drawn path × 1.10 + 0.6 m slack per cable, plus the rise to hung or stand-mounted speakers; the cut is the nearest one above"+(docUnita()==="ft" ? "." : " (3, 5, 10, 15, 20, 30, 50 m).")),
+    L("Perdita = 20·log10(R / (R + Rcavo)), con Rcavo = andata e ritorno in rame (0,0178 ohm·mm²/m): giallo oltre 0,5 dB, rosso oltre 1 dB. Un cavo per cassa, a stella dal finale; connettori speakON.", "Loss = 20·log10(R / (R + Rcable)), with Rcable = copper out and back (0.0178 ohm·mm²/m): yellow above 0.5 dB, red above 1 dB. One cable per speaker, star from the amplifier; speakON connectors.")];
+  if(tutte.some(function(x){ return !x.k.scritto; })) note.push(L("* Impedenza non scritta sulla cassa: 8 ohm (stima).", "* Impedance not set on the speaker: 8 ohm (estimate)."));
+  note.push(L("Stima: la verifica di casse, finali e cavi spetta al progettista.", "Estimate: speakers, amplifiers and cables are to be checked by the designer."));
+  y+=1; doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor("#555555");
+  note.forEach(function(t){ doc.splitTextToSize(t, R-M).forEach(function(r){ if(y>FONDO){ nuova(); doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor("#555555"); } doc.text(r, M, y); y+=4; }); });
   return true;
 }
 /* VISTA A UN TOCCO: Palco · Luci e truss · Tutto. È un modo di VEDERE e di prendere, non un dato: non si
@@ -9697,6 +9884,9 @@ function normalizeState(s){
     /* PA passiva (24/11): `pass` solo true e solo sui tipi che possono essere passivi; kVA solo sui generatori (1-1000); canali del finale 2 o 4. Mai scritti a valori neutri. */
     if(it.pass!=null && !(it.pass===true && PASSIVABILE[it.type])) delete it.pass;
     if(it.kva!=null){ var _kv=+it.kva; if(GEN_KVA[it.type]!=null && isFinite(_kv) && _kv>=1 && _kv<=1000) it.kva=Math.round(_kv*10)/10; else delete it.kva; }
+    /* uscite di potenza (C6): ohm solo 4|8|16 sulle casse passive, minimo solo 2|4|8 sul finale; mai valori neutri */
+    if(it.ohm!=null && !(PA_OHM.indexOf(+it.ohm)>=0 && PASSIVABILE[it.type])) delete it.ohm; else if(it.ohm!=null) it.ohm=+it.ohm;
+    if(it.ohmMin!=null && !(PA_OHM_MIN.indexOf(+it.ohmMin)>=0 && it.type==="finale")) delete it.ohmMin; else if(it.ohmMin!=null) it.ohmMin=+it.ohmMin;
     if(it.type==="finale"){ if(it.ch!=null && it.ch!==2 && it.ch!==4) delete it.ch; } else if(it.ch!=null && it.type==="dsp") delete it.ch;
     if(it.type==="rack"){ if(!(it.rackU>=4 && it.rackU<=24)) it.rackU=12; if(!it.rackFn) it.rackFn="generico"; }
     if(cabIsBox(it)){ if(!(it.sbId>=1 && it.sbId<=64)) delete it.sbId;
@@ -9959,6 +10149,8 @@ function normalizeState(s){
     if(v.seg) o.seg=1;   /* cavo «Segmenta» del personal monitor (22/10: si perdeva) */
     if(Object.keys(o).length) mman[String(k).slice(0,ITEM_ID_MAX)]=o; }); }
   s.mond={ on:!!mb.on, visible:mb.visible!==false, opacity:Math.min(100,Math.max(15,Math.round((mb.opacity==null||mb.opacity===70)?100:mb.opacity))), locked:!!mb.locked, style:normCabStyle(mb.style), manual:mman };
+  /* uscite di potenza (C6): solo {uscite:true, sez?} con sez fra quelle ammesse e diversa da quella di serie; altro = chiave tolta */
+  if(s.pa!=null){ var pb=s.pa; if(pb && typeof pb==='object' && pb.uscite===true){ var po={uscite:true}; if(PA_SEZ.indexOf(+pb.sez)>=0 && +pb.sez!==PA_SEZ_STD) po.sez=+pb.sez; s.pa=po; } else delete s.pa; }
   if(s.printFrame){ var f=s.printFrame; s.printFrame={x:Math.round(f.x||0), y:Math.round(f.y||0), w:Math.max(50,Math.round(f.w||100)), h:Math.max(50,Math.round(f.h||100))}; }
   dropOrphanLinks(s);   /* ultimo, a mappe già ricostruite: un progetto salvato con voci rimaste senza elemento si apre già pulito, in ogni scena */
   return s;
@@ -21287,6 +21479,9 @@ function cosaManca(){
   /* la patch DMX (C3): sovrapposizioni, indirizzi fuori dall'universo, apparecchi senza canali; niente a patch spenta */
   var dx=[]; try{ dx=cosaMancaDmx(); }catch(_e){ dx=[]; }
   dx.forEach(function(v){ voci.push(v); });
+  /* le uscite di potenza (C6): perdita dei cavi speakON, carico dei canali, cassa passiva senza finale; niente a uscite spente */
+  var pa=[]; try{ pa=cosaMancaPa(); }catch(_e){ pa=[]; }
+  pa.forEach(function(v){ voci.push(v); });
   /* i controlli «Prima di esportare». La riga a mano senza microfono in consulenza la dice già l'audit, col suo rimedio: una volta sola */
   var pe=[]; try{ pe=controlliPrimaDelExport(); }catch(_e){ pe=[]; }
   var giaSenzaMic=(A.findings||[]).some(function(x){ return /senza mic\/DI assegnato/.test(x.msg||""); });
@@ -21772,7 +21967,7 @@ function connessioniVisibili(esporta){
 function overlayLayerMarkup(esporta){
   var cavi = connessioniVisibili(esporta), uni = cavi && caviUnitiAttiva();
   var cab = (cavi ? cablingMarkup()+netMarkup() : '')+rfMarkup(esporta)+(cavi ? elecMarkup()+monDigMarkup() : '');
-  if(uni) cab = '<g class="cavi-uniti">'+cab+caviDmxMarkup()+'</g>';   /* C4 «Tutti i cavi»: gli stessi cavi, colore e tratto per famiglia (CSS); la legenda è quella a pastiglie, non questa */
+  if(uni) cab = '<g class="cavi-uniti">'+cab+caviPaMarkup()+caviDmxMarkup()+'</g>';   /* C4 «Tutti i cavi»: gli stessi cavi, colore e tratto per famiglia (CSS); la legenda è quella a pastiglie, non questa */
   return cab+lightsLabelsMarkup(esporta)+(cavi && !uni ? cableLegendMarkup() : '')+sectionLegendMarkup()+stageBlocksOverlay()+frameMarkup()+portsMarkup()+mzMicHitMarkup();
 }
 /* Le etichette delle richieste luci, al posto dei cartelli scritti a mano. Seguono l'occhio
@@ -22468,6 +22663,26 @@ function renderRxPanel(it){
 }
 /* Riga di aiuto dei kVA: kVA × cosφ = kW utili (la stessa formula del motore dei carichi). */
 function kvaAiuto(kva){ return String(kva).replace(".",",")+" kVA ≈ "+elecKW(kva*1000*ELEC_COSFI)+" utili (fattore di potenza "+String(ELEC_COSFI).replace(".",",")+"). Per un generatore da 5 kW scrivi circa 6,3."; }
+/* USCITE DI POTENZA (C6): il blocco compare solo sul finale e sulle casse passive; spento è un pulsante, acceso dice dove va il cavo */
+function paUscitePannello(it){
+  var w=document.getElementById("pPaWrap"); if(!w) return;
+  var fin=!!(it && it.type==="finale"), pas=!!(it && isPassivo(it));
+  w.style.display=(fin || pas) ? "" : "none";
+  if(!(fin || pas)) return;
+  var on=paUsciteAttive(), g=function(id){ return document.getElementById(id); };
+  g("pPaOff").style.display=on ? "none" : ""; g("pPaOn").style.display=on ? "" : "none";
+  if(!on) return;
+  g("pPaOhmWrap").style.display=pas ? "" : "none"; g("pPaMinWrap").style.display=fin ? "" : "none";
+  if(pas) g("pPaOhm").value=paOhmScritto(it) ? String(+it.ohm) : "";
+  if(fin) g("pPaMin").value=paMinOhm(it)!=null ? String(paMinOhm(it)) : "";
+  g("pPaSez").value=String(paSezione());
+  var info=paInfoElemento(it); g("pPaInfo").textContent=info; g("pPaInfo").style.display=info ? "block" : "none";
+}
+function paPannelloGesto(fn){
+  if(typeof soloLetturaProgetto==="function" && soloLetturaProgetto()) return;
+  primaDiAgire(); var msg=fn(); render(); save(); if(typeof renderProps==="function") renderProps();
+  if(msg && typeof showToast==="function") showToast(msg, "ok");
+}
 function paPassivaPannello(it){
   var pw=document.getElementById("pPassWrap"), fw=document.getElementById("pFinaleChWrap"), kw=document.getElementById("pKvaWrap"), wh=document.getElementById("pWattHint");
   if(!pw||!fw||!kw) return;
@@ -22849,6 +23064,7 @@ function renderProps(){
   if(pwWrap){ var powered=hasWattItem(it); pwWrap.style.display = powered ? "block" : "none";
     if(powered) document.getElementById("pWatt").value = wattOf(it); }
   paPassivaPannello(it);
+  paUscitePannello(it);
 
   var rfWrap=document.getElementById("pRfWrap");   /* RF: frequenza + banda solo per radiomic/in-ear (#2) */
   if(rfWrap){ var isRfEl=(typeof isRf==="function") && isRf(it); rfWrap.style.display = isRfEl ? "block" : "none";
@@ -24302,6 +24518,20 @@ document.getElementById("pWatt").addEventListener("change", function(){
 });
 /* PA PASSIVA (24/11/2026): alimentazione, canali del finale, kVA del generatore. Si scrive solo il valore NON predefinito: tornare ad «Attivo» o svuotare i kVA cancella il campo. */
 document.getElementById("pPass").addEventListener("change", function(){ var p=this.value==="p"; mutSelAll(function(it){ if(!PASSIVABILE[it.type]) return; if(p) it.pass=true; else delete it.pass; }); if(typeof renderProps==="function") renderProps(); });
+document.getElementById("pPaAttiva").addEventListener("click", function(){
+  paPannelloGesto(function(){ state.pa={uscite:true}; var U=paUscite();
+    return U.nCavi ? "Uscite di potenza: "+U.nCavi+(U.nCavi===1 ? " cavo speakON" : " cavi speakON")+". Li vedi nella vista «Tutti i cavi»." : "Uscite di potenza accese: servono almeno una cassa passiva e un finale."; });
+});
+document.getElementById("pPaSpegni").addEventListener("click", function(){ paPannelloGesto(function(){ delete state.pa; return "Uscite di potenza spente."; }); });
+document.getElementById("pPaSez").addEventListener("change", function(){
+  var v=+this.value; paPannelloGesto(function(){ if(!paUsciteAttive() || PA_SEZ.indexOf(v)<0) return; if(v===PA_SEZ_STD) delete state.pa.sez; else state.pa.sez=v; });
+});
+document.getElementById("pPaOhm").addEventListener("change", function(){
+  var v=+this.value; mutSelAll(function(it){ if(!PASSIVABILE[it.type]) return; if(PA_OHM.indexOf(v)>=0) it.ohm=v; else delete it.ohm; }); if(typeof renderProps==="function") renderProps();
+});
+document.getElementById("pPaMin").addEventListener("change", function(){
+  var v=+this.value; mutSelAll(function(it){ if(it.type!=="finale") return; if(PA_OHM_MIN.indexOf(v)>=0) it.ohmMin=v; else delete it.ohmMin; }); if(typeof renderProps==="function") renderProps();
+});
 document.getElementById("pFinaleCh").addEventListener("change", function(){ var v=+this.value; mutSelAll(function(it){ if(it.type==="finale") it.ch=v; }); });
 document.getElementById("pKva").addEventListener("change", function(){ var v=kvaParse(this.value);
   if(v!==undefined) mutSelAll(function(it){ if(GEN_KVA[it.type]==null) return; if(v!==null && v!==GEN_KVA[it.type]) it.kva=v; else delete it.kva; });   /* testo non valido: resta il valore di prima (il campo si riscrive) */
@@ -25403,7 +25633,7 @@ document.getElementById("grpMirror").addEventListener("click", mirrorSel);
   group("Americana", null, ["pRigWrap"]);   /* A4: numero, trim e peso appeso, solo con «Opzioni complete» */
   group("DMX", "canali, universo e indirizzo", ["pDmxPatchWrap"]);   /* C3: la patch, solo con «Opzioni complete» */
   group("Appendimento", "carico e portata scritti", ["pPtWrap"]);   /* icone approvate 16/11: come l'americana, solo con «Opzioni complete» */
-  group("Dettagli tecnici", null, ["pIfaceWrap","pCompIfaceWrap","pModelWrap","pLocInWrap","pUsoWrap","pBmWrap","pLmWrap","pModWrap","pPassWrap","pFinaleChWrap","pKvaWrap","pWattWrap","pRfWrap","pPmWrap"]);   /* la richiesta di setup NON e' un dettaglio tecnico: e' un'azione verso una persona, e sta con la persona */
+  group("Dettagli tecnici", null, ["pIfaceWrap","pCompIfaceWrap","pModelWrap","pLocInWrap","pUsoWrap","pBmWrap","pLmWrap","pModWrap","pPassWrap","pFinaleChWrap","pPaWrap","pKvaWrap","pWattWrap","pRfWrap","pPmWrap"]);   /* la richiesta di setup NON e' un dettaglio tecnico: e' un'azione verso una persona, e sta con la persona */
   group("Nota", "quello che il disegno non dice", ["pNoMicWrap","pNoteWrap"]);   /* «Nessun microfono» scritto nel file: sempre in vista, non dietro «Mostra tutte le opzioni» */
   group("Disegno", null, ["pLookWrap","pDims","pDimSideWrap","pShapeWrap","pRugWrap","pTintaWrap","pPuntaWrap","pRotRow",
         "pLblSizeWrap","pLblSizeAll","pAlignWrap","pTxtColorWrap","pLblPosWrap"]);
@@ -33867,6 +34097,7 @@ function caviFamiglie(){
   try{ n.audio+=rfChain().links.length; }catch(_e){}
   try{ if(state.mond && state.mond.on) n.rete+=((mondResult()||{}).links||[]).length; }catch(_e){}
   try{ if(state.elec && state.elec.on){ var E=elecResult()||{}; n.corrente+=(E.feeds||[]).length+(E.uplinks||[]).length+(E.loadLinks||[]).length; } }catch(_e){}
+  try{ n.audio+=paUscite().nCavi; }catch(_e){}   /* C6: i cavi speakON dal finale alle casse passive sono cavi audio */
   try{ if(dmxLineeReali()) n.dmx=dmxNumCavi(); else if(caviDmxTratto()) n.dmx=1; }catch(_e){}   /* C5: con le linee disegnate i cavi DMX sono le tratte vere (tronchi dello splitter compresi) */
   return CAVI_FAM.map(function(f){ return {k:f[0], sigla:f[1], nome:f[2], n:n[f[0]]}; });
 }
@@ -33876,7 +34107,7 @@ function caviFamiglieConCavi(){ return caviFamiglie().filter(function(f){ return
 function caviUnitiDisponibile(){
   if(!state || !state.cab || !state.elec || !state.mond) return false;
   if(paloTemporaneoAttivo() || soloLetturaProgetto() || !connessioniVisibili(false)) return false;
-  return caviFamiglieConCavi().length>=2 || dmxLineeReali();   /* C5: le linee DMX non stanno in nessun layer: da sole bastano a offrire la vista */
+  return caviFamiglieConCavi().length>=2 || dmxLineeReali() || paUsciteReali();   /* C5: le linee DMX non stanno in nessun layer: da sole bastano a offrire la vista */
 }
 function caviUnitiImposta(on){
   var cu=caviUnitiStato();
@@ -41449,7 +41680,7 @@ function stageSceneSvgDisegna(cropVb, opts){
       else if(focus==="elec"){ layerSoloUI={elec:true}; elecCab=elecMarkup(); }
       else if(focus==="cavi"){   /* C4: tutte le famiglie nello stesso foglio, con la legenda disegnata */
         var _kf=_caviUnitiFoglio; _caviUnitiFoglio=true;
-        try{ audioCab='<g class="cavi-uniti">'+cablingMarkup()+netMarkup()+rfMarkup(true)+elecMarkup()+monDigMarkup()+caviDmxMarkup()+'</g>'+(opts.legendaFuori ? '' : caviLegendaSvg()); }   /* nel PDF la legenda è la testata (caviTestataPdf); nell'anteprima resta nel disegno */
+        try{ audioCab='<g class="cavi-uniti">'+cablingMarkup()+netMarkup()+rfMarkup(true)+elecMarkup()+monDigMarkup()+caviPaMarkup()+caviDmxMarkup()+'</g>'+(opts.legendaFuori ? '' : caviLegendaSvg()); }   /* nel PDF la legenda è la testata (caviTestataPdf); nell'anteprima resta nel disegno */
         finally { _caviUnitiFoglio=_kf; } }
       else if(focus===null || focus==="cabaudio"){ audioCab=cablingMarkup()+netMarkup()+monDigMarkup()+cableLegendMarkup(); if(focus===null) elecCab=elecMarkup(); }
     } finally { layerSoloUI=_keepSolo; }
@@ -43903,7 +44134,7 @@ function lightsList(){
    catena che costruisce il PDF (buildPdfDoc) — e le due copie erano già divergenti: la Lista luci
    usciva dopo la Lista monitor nel PDF e dopo la Lista rack in anteprima. Chi diceva al service
    «guarda a pagina 2» lo mandava sul foglio sbagliato. Chi aggiunge una pagina tocca SOLO qui. */
-var PDF_TECH_ORDER=["rider","organico","responsabilita","cambi","inputlist","monitorlist","lightslist","patchluci","cavidmx","loadlist",
+var PDF_TECH_ORDER=["rider","organico","responsabilita","cambi","inputlist","monitorlist","lightslist","patchluci","cavidmx","cavipotenza","loadlist",
   "eleclines","backline","rf","notelist","pmlist","racklist","dantepatch","netlist","outputlist",
   "cabmap","elecmap","todefine"];
 function pdfTechRank(key){ var i=PDF_TECH_ORDER.indexOf(key); return i<0?-1:i; }
@@ -45966,7 +46197,8 @@ function buildPdfDoc(paperKey, N, orient, header, foglio){   /* foglio (lotto 2)
         monitorlist:function(){ if(!window.__consultMode) monitorListPdf(doc); },
         lightslist:function(){ lightsListPdf(doc); },
         patchluci:function(){ patchLuciPdf(doc); },                 /* C3: la patch DMX, solo a patch accesa */
-        cavidmx:function(){ schedaDmxPdf(doc); },                   /* C5: la scheda cavi DMX, solo con le linee disegnate */
+        cavidmx:function(){ schedaDmxPdf(doc); },
+        cavipotenza:function(){ schedaPaPdf(doc); },                /* C6: la scheda cavi di potenza (speakON), solo con le uscite accese */                   /* C5: la scheda cavi DMX, solo con le linee disegnate */
         loadlist:function(){ loadListPdf(doc); },
         eleclines:function(){ elecLinesPdf(doc); },
         backline:function(){ backlineListPdf(doc); },
@@ -46049,7 +46281,7 @@ function riassuntoDocumento(){
 }
 /* Impronta di CIASCUN documento del pacchetto (S10, richiesta di Simone 13/11: «cambiato / invariato da vN-1» accanto a ogni file): un hash breve del
    contenuto che quel documento stampa (non del progetto intero: un'asta in più non cambia il rider). Dentro il riassunto, quindi nello storico. */
-var DOC_NOMI={stageplot:"stage plot", inputlist:"channel list", outputlist:"output list", rider:"rider", organico:"organico", backline:"backline", lightslist:"lista luci", patchluci:"patch luci", cavidmx:"cavi dmx", scaletta:"scaletta", cambi:"cambi di palco"};
+var DOC_NOMI={stageplot:"stage plot", inputlist:"channel list", outputlist:"output list", rider:"rider", organico:"organico", backline:"backline", lightslist:"lista luci", patchluci:"patch luci", cavidmx:"cavi dmx", cavipotenza:"cavi potenza", scaletta:"scaletta", cambi:"cambi di palco"};
 /* ═══ CONTROLLI DI COERENZA 2 (13/11/2026, specifica S14) ═══ «Allegati richiesti»: elenco libero (≤30 voci) con stato «ricevuto» / «da chiedere»;
    se resta qualcosa «da chiedere» lo dice «Prima di esportare». Solo se l'utente lo usa (assente di serie). */
 function allegatiPuliti(l){
@@ -46078,6 +46310,7 @@ function impronteDocumenti(){
   out.lightslist=g(function(){ return state.lights; });
   out.scaletta=g(function(){ return state.scaletta; });
   if(dmxLineeReali()) out.cavidmx=g(function(){ var D=dmxLinee(); return [D.linee.map(function(Lx){ return [Lx.nome, Lx.sp && Lx.sp.id, Lx.termInterna, Lx.term, Lx.righe.map(function(r){ return r.code; }), Lx.tratte.map(function(t){ return [t.lenM.toFixed(1), t.cut]; })]; }), D.tronchi.map(function(t){ return [t.u, t.lenM.toFixed(1), t.cut]; }), D.cavoXlr]; });   /* C5: solo con le linee disegnate — i progetti vecchi hanno impronte identiche */
+  if(paUsciteReali()) out.cavipotenza=g(function(){ var U=paUscite(); return [U.sez, U.finali.map(function(F){ return [F.sigla, F.minOhm, F.canali.map(function(C){ return [C.n, C.casse.map(function(k){ return [k.ohm, k.lenM.toFixed(1), k.cut]; })]; })]; })]; });   /* C6: solo con le uscite accese — i progetti vecchi hanno impronte identiche */
   if(dmxAttiva()) out.patchluci=g(function(){ var P=dmxPatch(); return [P.righe.map(function(r){ return [r.code, r.nome, r.modo, r.ch, r.u, r.a, r.fix]; }), P.senzaDmx.map(function(r){ return r.code; })]; });   /* C3: solo a patch accesa — i progetti vecchi hanno impronte identiche */
   if(Array.isArray(state.cambi) && state.cambi.length) out.cambi=g(function(){ return state.cambi; });   /* L3: solo se ci sono cambi — i progetti vecchi hanno impronte identiche */
   Object.keys(out).forEach(function(k){ if(!out[k]) delete out[k]; });
@@ -46299,7 +46532,7 @@ function pdfGateErrori(run){
    CRC32, nomi in UTF-8. Fase 1: solo la variante corrente (col suo nome nei file se il progetto ne ha più d'una). Il marcatore «cambiato da vN-1»
    verrà con la differenza fra versioni (S10): qui solo il punto d'aggancio, `pacchettoCostruisci(…, opz)`. Solo PDF; niente PDP, hospitality, camerini. */
 function pacchettoDocumentiTutti(){
-  return [["stageplot","stage plot"],["piantapalco","pianta palco"],["piantaluci","pianta luci"],["programmaluci","programma luci"],["patchluci","patch luci"],["cavidmx","cavi dmx"],["inputlist","channel list"],["outputlist","output list"],["rider","rider"],["organico","organico"],["backline","backline"],["lightslist","lista luci"],["scaletta","scaletta"],["cambi","cambi di palco"]];
+  return [["stageplot","stage plot"],["piantapalco","pianta palco"],["piantaluci","pianta luci"],["programmaluci","programma luci"],["patchluci","patch luci"],["cavidmx","cavi dmx"],["cavipotenza","cavi potenza"],["inputlist","channel list"],["outputlist","output list"],["rider","rider"],["organico","organico"],["backline","backline"],["lightslist","lista luci"],["scaletta","scaletta"],["cambi","cambi di palco"]];
 }
 function pacchettoDocumenti(chiaviPillole, haScaletta, haPalco, haLuci){   /* haLuci (lotto 2): fari o truss → anche i fogli «pianta palco» e «pianta luci»; senza, non escono (sarebbero doppione o vuoti) */
   var have={}; (chiaviPillole||[]).forEach(function(k){ have[k]=true; });
@@ -46371,7 +46604,7 @@ function pacchettoProduci(chiave, ctx){
       return buildPdfDoc(ctx.paper, ctx.N, ctx.orient, ctx.header, chiave==="piantapalco" ? "palco" : chiave==="piantaluci" ? "luci" : null).then(function(doc){ ripristina(); return doc; }, function(e){ ripristina(); throw e; });
     }
     var doc=new window.jspdf.jsPDF({orientation:"portrait", unit:"mm", format:"a4", compress:true});
-    var F={ programmaluci:function(){ programmaLuciPdf(doc); }, patchluci:function(){ patchLuciPdf(doc); }, cavidmx:function(){ schedaDmxPdf(doc); }, inputlist:function(){ patchListServicePdf(doc, {perPagina:ctx.perPagina===48?48:32}); }, outputlist:function(){ outputListPdf(doc); }, rider:function(){ riderPdf(doc); },
+    var F={ programmaluci:function(){ programmaLuciPdf(doc); }, patchluci:function(){ patchLuciPdf(doc); }, cavidmx:function(){ schedaDmxPdf(doc); }, cavipotenza:function(){ schedaPaPdf(doc); }, inputlist:function(){ patchListServicePdf(doc, {perPagina:ctx.perPagina===48?48:32}); }, outputlist:function(){ outputListPdf(doc); }, rider:function(){ riderPdf(doc); },
             organico:function(){ organicoPdf(doc); }, backline:function(){ backlineListPdf(doc); }, lightslist:function(){ lightsListPdf(doc); }, scaletta:function(){ scalettaPdf(doc); }, cambi:function(){ cambiFoglioPdf(doc); } };
     if(!F[chiave]) throw new Error("documento sconosciuto: "+chiave);
     F[chiave]();
@@ -47369,6 +47602,7 @@ function pdfChannelPage(doc, L, paperKey){
     if(((state.lights&&state.lights.rows)||[]).length){ pages.push({key:"lightslist", label:"Lista luci"}); }
     if(typeof patchLuciDisponibile==="function" && patchLuciDisponibile()){ pages.push({key:"patchluci", label:"Patch luci (DMX)"}); }   /* C3: solo a patch accesa; senza, nessuna pillola */
     if(typeof schedaDmxDisponibile==="function" && schedaDmxDisponibile()){ pages.push({key:"cavidmx", label:"Cavi DMX"}); }   /* C5: solo con le linee DMX disegnate */
+    if(typeof schedaPaDisponibile==="function" && schedaPaDisponibile()){ pages.push({key:"cavipotenza", label:"Cavi di potenza"}); }   /* C6: solo con le uscite di potenza accese e almeno un cavo */
     try{ var bb=Rc.boxes||[];
       if(bb.length>1 || bb.some(function(b){ return b.sbId||b.res.length||Object.keys(b.pins).length; })) pages.push({key:"dantepatch", label:"Patch stage box"});
     }catch(_e){}

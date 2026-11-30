@@ -44664,6 +44664,178 @@ t("Linee DMX · O2: intestazione del ramo con splitter dal nome lunghissimo: si 
   const d2 = docFintoPL(); A.schedaDmxPdf(d2); ok(d2.testi.some((x) => /da Splitter palco, uscita 1$/.test(x.t)), "nome normale: intero e con l'uscita");
   lnReset();
 });
+/* ════ USCITE DI POTENZA AUDIO (30/11/2026, lotto C6 dello studio cablaggi) ════
+   Dal finale alle casse passive: cavo speakON per cassa, sezione, perdita in dB, carico in ohm per canale. Chiuse di serie: servono una cassa
+   passiva, un finale E `state.pa.uscite`. Formula 20·log10(R/(R+Rcavo)) provata sulla tabella ProSoundWeb (fonti/AUDIO.md § 4, F19). */
+console.log("\nUscite di potenza (C6):");
+const paReset = () => { cuReset(); delete A.state.pa; };
+const PA_CASSE = [["sub218", 100, 100], ["sub218", 300, 100], ["topattivo", 40, 100], ["topattivo", 360, 100]];
+function paScena(o = {}) {
+  paReset();
+  const f = add("finale", o.fx == null ? 200 : o.fx, o.fy == null ? 300 : o.fy, o.ch ? { ch: o.ch } : {});
+  const casse = (o.casse || PA_CASSE).map(([tp, x, y]) => { const c = add(tp, x, y); c.pass = true; return c; });
+  if (o.on !== false) A.state.pa = { uscite: true };
+  return { f, casse };
+}
+const paVoci = (rule) => A.cosaMancaPa().filter((v) => !rule || v.rule === rule);
+t("Uscite di potenza · la formula: perdita 20·log10(R/(R+Rcavo)) e la tabella ProSoundWeb (100 ft di cavo, 4 e 8 ohm)", () => {
+  /* valori esatti */
+  ok(Math.abs(A.paPerditaDb(8, 0, 2.5)) < 1e-12, "senza cavo non si perde niente");
+  ok(Math.abs(A.paPerditaDb(8, 8 * 2.5 / (2 * 0.0178), 2.5) - 6.0206) < 1e-3, "Rcavo = R → metà tensione = −6,02 dB");
+  ok(Math.abs(A.paPerditaDb(4, 20, 2.5) - 0.597) < 0.002 && Math.abs(A.paPerditaDb(4, 20, 4) - 0.378) < 0.002, "4 ohm, 20 m: 2,5 mm² = 0,60 dB · 4 mm² = 0,38 dB");
+  ok(Math.abs(A.paPerditaDb(8, 30, 2.5) - 0.452) < 0.002, "8 ohm, 30 m, 2,5 mm² = 0,45 dB");
+  /* F19: 100 ft = 30,48 m, AWG → mm² (10: 5,26 · 12: 3,31 · 14: 2,08 · 16: 1,31 · 18: 0,82), tabella in dB */
+  const tab = { 4: { 5.26: 0.44, 3.31: 0.69, 2.08: 1.07, 1.31: 1.65, 0.82: 2.49 }, 8: { 5.26: 0.22, 3.31: 0.35, 2.08: 0.55, 1.31: 0.86, 0.82: 1.33 } };
+  for (const z of [4, 8]) for (const [mm2, db] of Object.entries(tab[z])) ok(Math.abs(A.paPerditaDb(z, 30.48, +mm2) - db) < 0.1, z + " ohm, " + mm2 + " mm²: " + A.paPerditaDb(z, 30.48, +mm2).toFixed(3) + " contro " + db + " (tabella)");
+  /* sezione consigliata: la più piccola entro 0,5 dB */
+  eq([A.paSezConsigliata(8, 10), A.paSezConsigliata(4, 10), A.paSezConsigliata(4, 20), A.paSezConsigliata(4, 39), A.paSezConsigliata(4, 100)], [1.5, 2.5, 4, 6, null], "consigliata per tratte da 10-100 m");
+  eq([A.paGrav(0.5), A.paGrav(0.51), A.paGrav(1), A.paGrav(1.01)], [null, "giallo", "giallo", "rosso"], "soglie: giallo oltre 0,5, rosso oltre 1 dB");
+  ok(Math.abs(A.paParallelo([8, 8]) - 4) < 1e-12 && Math.abs(A.paParallelo([8, 8, 8]) - 8 / 3) < 1e-12 && A.paParallelo([4, 16, 16]) < 4 && A.paParallelo([4, 16, 16]) > 2.4, "casse in parallelo: 1/Σ(1/Z)");
+});
+t("Uscite di potenza · chiusa di serie: spente niente cambia (nessun calcolo, nessuna voce, nessun foglio, nessun cavo in «Tutti i cavi», documento identico)", () => {
+  paScena({ on: false });
+  const U = A.paUscite(); eq([U.on, U.nCavi, U.finali.length], [false, 0, 0]);
+  eq(A.paUsciteReali(), false); eq(paVoci().length, 0, "nessuna voce");
+  ok(!A.cosaManca().voci.some((v) => v.fonte === "pa"), "e «Cosa manca?» non ne sa niente");
+  ok(!A.schedaPaDisponibile() && !A.window.__pdfChiaviTecniche().includes("cavipotenza") && !("cavipotenza" in A.impronteDocumenti()), "nessun foglio, nessuna pillola, impronte identiche");
+  const j = A.docToJSON(); ok(!/"pa"|"ohm|"uscite"/.test(j), "nel documento salvato non c'è niente delle uscite");
+  A.state.pa = { uscite: true }; A.state.pa = undefined; delete A.state.pa;
+  eq(A.caviFamiglie().find((f) => f.k === "audio").n, 0, "in «Tutti i cavi» l'audio non conta i cavi speakON");
+  paReset();
+});
+t("Uscite di potenza · un cavo per cassa, dal finale più vicino, con lunghezza vera (percorso × 1,10 + 0,6 m) e taglio", () => {
+  const r = paScena({ casse: [["topattivo", 100, 100], ["topattivo", 500, 100]], fx: 300, fy: 400 });
+  const U = A.paUscite(); eq([U.on, U.finali.length, U.nCavi, U.senzaFinale.length], [true, 1, 2, 0]);
+  const F = U.finali[0]; eq([F.sigla, F.nch, F.canali.length], ["F1", 2, 2], "una cassa per canale: due canali");
+  const k = F.canali[0].casse[0]; eq(k.it.id, r.casse[0].id, "il canale 1 prende la cassa a sinistra");
+  ok(k.lenM > 0.6 && Number.isFinite(k.lenM) && k.cut >= k.lenM, "lunghezza e taglio");
+  ok(Math.abs(k.lenM - (k.tratta.pathM * 1.1 + 0.6 + k.tratta.salitaM)) < 1e-9, "come ogni altro cavo: percorso × 1,10 + 0,6 m (+ salita)");
+  ok(Math.abs(k.db - A.paPerditaDb(8, k.lenM, 2.5)) < 1e-12, "perdita con la sezione di serie 2,5 mm² e 8 ohm (stima)");
+  eq([k.ohm, k.scritto, F.canali[0].stima], [8, false, true], "impedenza non scritta = 8 ohm «stima»");
+  eq(A.paUsciteReali(), true); paReset();
+});
+t("Uscite di potenza · due finali: ogni cassa va al più vicino; canali per tipo e poi da sinistra a destra", () => {
+  paReset();
+  const f1 = add("finale", 100, 700), f2 = add("finale", 900, 700);
+  const mk = (tp, x, y) => { const c = add(tp, x, y); c.pass = true; return c; };
+  const s1 = mk("sub218", 80, 100), s2 = mk("sub218", 120, 100), t1 = mk("topattivo", 60, 100), t2 = mk("topattivo", 140, 100), w = mk("wedge", 880, 100);
+  A.state.pa = { uscite: true };
+  const U = A.paUscite(); eq(U.finali.map((F) => F.sigla), ["F1", "F2"]);
+  const ids = (F) => F.canali.map((C) => C.casse.map((k) => k.it.id));
+  eq(ids(U.finali[0]), [[s1.id, s2.id], [t1.id, t2.id]], "F1: i sub su un canale, i top sull'altro, ordinati da sinistra");
+  eq(ids(U.finali[1]), [[w.id]], "F2: la cassa a destra, un solo canale usato");
+  eq(U.finali[0].canali.map((C) => C.nome), ["F1·1", "F1·2"]);
+  eq(U.finali[0].canali.map((C) => +C.z.toFixed(2)), [4, 4], "2 casse da 8 ohm in parallelo = 4 ohm");
+  f1.ch = 4; const U4 = A.paUscite(); eq(U4.finali[0].canali.map((C) => C.casse.length), [1, 1, 1, 1], "finale a 4 canali: una cassa per canale");
+  paReset();
+});
+t("Uscite di potenza · impedenza e minimo del finale: rosso solo se il minimo è scritto e il carico scende sotto", () => {
+  const r = paScena({ casse: [["topattivo", 60, 100], ["topattivo", 140, 100], ["topattivo", 220, 100]], ch: 2 });
+  const U = A.paUscite(); eq(U.finali[0].canali.map((C) => C.casse.length), [2, 1]);
+  eq(paVoci("pa-ohm").length, 0, "senza minimo scritto non si controlla niente (il dato del finale non si inventa)");
+  r.f.ohmMin = 4; let v = paVoci("pa-ohm"); eq(v.length, 0, "2 × 8 ohm = 4 ohm: non scende sotto 4");
+  r.f.ohmMin = 8; v = paVoci("pa-ohm"); eq([v.length, v[0].grav, v[0].fam, v[0].lvl], [1, "rosso", "Audio", "err"], "4 ohm sotto un minimo di 8");
+  ok(/Il canale F1·1 ha un carico di 4 Ω: il minimo del finale è 8 Ω\./.test(v[0].msg), v[0].msg); eq(v[0].azioni.map((a) => a.label), ["Mostra"]);
+  r.casse.forEach((c) => { c.ohm = 4; }); r.f.ohmMin = 4;
+  const U2 = A.paUscite(); eq([U2.finali[0].canali[0].z, U2.finali[0].canali[0].stima, U2.finali[0].canali[0].sotto], [2, false, true], "2 × 4 ohm = 2 ohm (scritti, non più stima) sotto 4");
+  r.f.ohmMin = 2; eq(paVoci("pa-ohm").length, 0, "minimo 2 ohm: a posto");
+  ok(A.paInfoElemento(r.f).includes("Canale 1: 2 casse · 2 Ω"), "il pannello del finale dice carico e casse per canale: " + A.paInfoElemento(r.f));
+  paReset();
+});
+t("Uscite di potenza · cavo troppo lungo: giallo oltre 0,5 dB, rosso oltre 1 dB, «Sistema» passa alla sezione che li tiene tutti sotto", () => {
+  const r = paScena({ casse: [["topattivo", 100, 100]], fx: 100, fy: 1900 }); r.casse[0].ohm = 4;   /* ≈ 18 m in pianta, 4 ohm */
+  const k = A.paUscite().finali[0].canali[0].casse[0]; ok(k.lenM > 15 && k.lenM < 30, "cavo di " + k.lenM.toFixed(1) + " m");
+  const g = A.paGrav(k.db); ok(g === "giallo" || g === "rosso", "con 2,5 mm² su 4 ohm questa tratta supera 0,5 dB: " + k.db.toFixed(2));
+  const v = paVoci("pa-perdita"); eq(v.length, 1); eq([v[0].fam, v[0].fonte], ["Audio", "pa"]);
+  ok(/Un cavo speakON perde più di 0,5 dB con 2,5 mm²/.test(v[0].msg) || /Un cavo speakON perde più di 1 dB con 2,5 mm²/.test(v[0].msg), v[0].msg);
+  eq(v[0].azioni.map((a) => a.label), ["Mostra", "Sistema"]);
+  const s = A.paSezPerTutti(A.paUscite()); ok(s > 2.5, "la sezione che li tiene tutti sotto è più grossa: " + s);
+  v[0].azioni[1].run(); eq(A.state.pa.sez, s, "«Sistema» scrive la sezione nel progetto");
+  eq(paVoci("pa-perdita").length, 0, "e la voce sparisce");
+  eq(A.paSezione(), s); ok(/mm²/.test(A.paInfoElemento(r.casse[0])), "la riga della cassa dice sezione e perdita: " + A.paInfoElemento(r.casse[0]));
+  /* una tratta lunghissima: nemmeno 10 mm² */
+  paReset(); const q = paScena({ casse: [["topattivo", 100, 100]], fx: 100, fy: 9000, ch: 2 }); q.casse[0].ohm = 4;
+  const w = paVoci("pa-perdita"); eq(w.length, 1); ok(/Nemmeno un cavo da 10 mm² basta/.test(w[0].perche), w[0].perche); eq(w[0].azioni.map((a) => a.label), ["Mostra"], "niente «Sistema» quando non c'è una sezione che basta");
+  paReset();
+});
+t("Uscite di potenza · cassa passiva senza finale: voce gialla; mai un cavo inventato", () => {
+  paReset(); const c = add("topattivo", 100, 100); c.pass = true; A.state.pa = { uscite: true };
+  const U = A.paUscite(); eq([U.nCavi, U.senzaFinale.length], [0, 1]);
+  const v = paVoci("pa-finale"); eq([v.length, v[0].grav, v[0].fam], [1, "giallo", "Audio"]); ok(/non ha un finale/.test(v[0].msg), v[0].msg);
+  ok(/non c'è un finale/i.test(A.paInfoElemento(c)), A.paInfoElemento(c)); eq(A.schedaPaDisponibile(), false, "senza cavi niente foglio");
+  paReset();
+});
+t("Uscite di potenza · salvataggio e caricamento: solo valori ammessi, mai valori neutri (ohm 4|8|16, minimo 2|4|8, sezione ammessa)", () => {
+  const r = paScena({ casse: [["topattivo", 100, 100]] }); r.casse[0].ohm = 4; r.f.ohmMin = 2; A.state.pa = { uscite: true, sez: 4 };
+  A.save(); const j = JSON.parse(JSON.stringify(A.state)); eq([j.pa, j.items.find((x) => x.id === r.casse[0].id).ohm, j.items.find((x) => x.id === r.f.id).ohmMin], [{ uscite: true, sez: 4 }, 4, 2]);
+  const sporco = JSON.parse(JSON.stringify(A.state)); sporco.pa = { uscite: true, sez: 2.5 }; sporco.items.find((x) => x.id === r.casse[0].id).ohm = 5; sporco.items.find((x) => x.id === r.f.id).ohmMin = 3;
+  sporco.items.push(Object.assign({}, sporco.items[0], { id: "zz1", type: Object.keys(A.TYPES).find((k) => !A.PASSIVABILE[k] && k !== "finale" && A.TYPES[k].w), ohm: 8, ohmMin: 4 }));
+  const n = A.normalizeState(sporco); eq(n.pa, { uscite: true }, "sezione di serie = chiave assente");
+  eq([n.items.find((x) => x.id === r.casse[0].id).ohm, n.items.find((x) => x.id === r.f.id).ohmMin], [undefined, undefined], "valori fuori elenco tolti");
+  ok(n.items.find((x) => x.id === "zz1") && n.items.find((x) => x.id === "zz1").ohm === undefined && n.items.find((x) => x.id === "zz1").ohmMin === undefined, "ohm e minimo solo dove hanno senso");
+  const s2 = JSON.parse(JSON.stringify(A.state)); s2.pa = { uscite: false }; eq(A.normalizeState(s2).pa, undefined, "uscite spente = nessuna chiave");
+  paReset();
+});
+t("Uscite di potenza · «Tutti i cavi»: i cavi speakON sono la famiglia Audio, la vista è offerta anche con la sola famiglia, si disegnano con la sigla del canale", () => {
+  paScena({ casse: [["topattivo", 100, 100], ["topattivo", 500, 100]], fx: 300, fy: 400 });
+  eq(A.caviFamiglie().find((f) => f.k === "audio").n, 2, "due casse = due cavi audio");
+  ok(A.caviUnitiDisponibile(), "la vista è disponibile anche con questa sola famiglia");
+  A.caviUnitiImposta(true); A.__cabStatic = true;
+  const m = A.sceneMarkup(); eq((m.match(/class="pa-line"/g) || []).length, 2, "un tratto per cassa");
+  ok(/class="pa-lbl"[^>]*>F1·1</.test(m), "con la sigla del canale sul primo cavo di ogni canale");
+  A.__cabStatic = false; A.caviUnitiImposta(false);
+  ok(!/pa-line/.test(A.sceneMarkup()), "fuori dalla vista unica non si disegnano");
+  A.caviUnitiImposta(true); A.caviFamAccesa && A.caviUnitiStato().off.audio === undefined; A.caviUnitiStato().off.audio = true;
+  ok(!/pa-line/.test(A.sceneMarkup()), "con la famiglia Audio spenta nella legenda, spariscono");
+  A.caviUnitiImposta(false); paReset();
+});
+function paFoglio() {
+  const r = paScena({ casse: [["sub218", 100, 100], ["sub218", 400, 100], ["topattivo", 60, 100], ["topattivo", 440, 100]], fx: 250, fy: 1700 });
+  r.f.label = "Finale palco"; r.casse[0].label = "Sub sinistro"; r.casse[2].ohm = 4; r.f.ohmMin = 8; return r;
+}
+t("Uscite di potenza · foglio «Cavi di potenza»: riepilogo, una sezione per canale con cassa, impedenza, lunghezza, taglio, sezione e perdita; dentro i margini, senza caratteri fuori font", () => {
+  paFoglio(); A.state.titolo = "Concerto di prova";
+  const doc = docFintoPL(); eq(A.schedaPaPdf(doc), true);
+  const tx = doc.testi.map((r) => r.t), tutto = tx.join("\n");
+  ok(/STAGE PLOT — Cavi di potenza/.test(tutto), "testata"); ok(tx.includes("Concerto di prova"), "titolo");
+  ok(tx.some((x) => /^1 finale · 4 cavi speakON · totale [\d,]+ m$/.test(x)), "riepilogo: " + tx.slice(3, 8).join(" | "));
+  ok(tx.some((x) => /^Cavo: 2,5 mm² \(di serie/.test(x)), "la sezione di serie"); ok(tx.some((x) => /^Cavi per taglio: .*\d+× \d+ m/.test(x)), "cavi per taglio");
+  ["N.", "CASSA", "IMPEDENZA", "LUNGHEZZA", "TAGLIO", "SEZIONE", "PERDITA"].forEach((h) => ok(tx.includes(h), "colonna " + h));
+  ok(tx.some((x) => /^Finale F1 · canale 1 · 2 casse · 4 ohm \(stima\) · Finale palco$/.test(x)), "intestazione del canale: " + tx.filter((x) => /^Finale F1/.test(x)).join("|"));
+  ok(tx.includes("Sub sinistro"), "nome della cassa"); ok(tx.some((x) => /^4 ohm$/.test(x)) && tx.some((x) => /^8 ohm\*$/.test(x)), "impedenze, con l'asterisco sulla stima");
+  ok(tx.some((x) => /^-\d+,\d dB$/.test(x)), "perdita in dB"); ok(tx.some((x) => /^2,5 mm²$/.test(x)), "sezione");
+  ok(tx.some((x) => /^\* Impedenza non scritta sulla cassa: 8 ohm \(stima\)\.$/.test(x)), "nota della stima");
+  ok(tx.some((x) => /Stima: la verifica di casse, finali e cavi spetta al progettista/.test(x)), "nota del progettista");
+  ok(!/[Ω≤≥→“”’]/.test(tutto), "solo caratteri del font standard del PDF");
+  ok(doc.testi.every((r) => r.x >= 15.9 && r.y <= 272.01 && r.y >= 15), "nessun testo oltre i margini (15 mm) né sotto il fondo (272)");
+  ok(doc.testi.filter((r) => r.a !== "right").every((r) => r.x <= 194) && doc.testi.filter((r) => r.a === "right").every((r) => r.x <= 195), "niente oltre il margine destro");
+  paReset();
+});
+t("Uscite di potenza · foglio in inglese e in piedi; nel Pacchetto e nelle impronte compare solo con le uscite accese", () => {
+  paFoglio(); A.state.docLang = "en";
+  try { const doc = docFintoPL(); eq(A.schedaPaPdf(doc), true); const tx = doc.testi.map((r) => r.t);
+    ok(tx.some((x) => /Power cables/.test(x)) && tx.includes("SPEAKER") && tx.includes("IMPEDANCE") && tx.includes("LOSS") && tx.some((x) => /^1 amplifier · 4 speakON cables/.test(x)), "inglese: " + tx.slice(0, 12).join("|"));
+    ok(tx.some((x) => /^\* Impedance not set on the speaker: 8 ohm \(estimate\)\.$/.test(x)), "nota in inglese");
+    ok(!tx.some((x) => /,\d dB/.test(x)), "punto decimale in inglese"); } finally { delete A.state.docLang; }
+  A.state.docUnits = "ft"; try { const d2 = docFintoPL(); eq(A.schedaPaPdf(d2), true); ok(d2.testi.some((x) => /ft/.test(x.t)), "in piedi: " + d2.testi.map((x) => x.t).filter((x) => /ft|m$/.test(x)).slice(0, 6).join("|")); } finally { delete A.state.docUnits; }
+  ok(A.schedaPaDisponibile() && A.window.__pdfChiaviTecniche().includes("cavipotenza"), "pillola del Pacchetto");
+  const a = A.impronteDocumenti(); ok("cavipotenza" in a, "impronta presente");
+  A.state.pa.sez = 6; ok(A.impronteDocumenti().cavipotenza !== a.cavipotenza, "cambiare sezione cambia l'impronta («cambiato da vN»)");
+  delete A.state.pa; ok(!("cavipotenza" in A.impronteDocumenti()), "spente: nessuna impronta"); paReset();
+});
+t("Uscite di potenza · foglio con molte casse: pagina nuova con le colonne ripetute, mai sotto il fondo né sopra i margini", () => {
+  paReset(); add("finale", 100, 700, { ch: 4 });
+  for (let i = 0; i < 40; i++) { const c = add("topattivo", 50 + (i % 20) * 40, 100 + Math.floor(i / 20) * 60); c.pass = true; }
+  A.state.pa = { uscite: true };
+  const doc = docFintoPL(); eq(A.schedaPaPdf(doc), true); ok(doc.pagine >= 2, "più pagine: " + doc.pagine);
+  ok(doc.testi.every((r) => r.x >= 15.9 && r.y <= 272.01 && r.y >= 15), "dentro i margini"); ok(doc.testi.filter((r) => r.t === "PERDITA").length >= 2, "intestazione delle colonne ripetuta");
+  paReset();
+});
+t("Uscite di potenza · il PDF e la lista dei documenti non cambiano a uscite spente (progetto con casse passive e finale)", () => {
+  paScena({ on: false });
+  ok(!A.window.__pdfChiaviTecniche().includes("cavipotenza"), "nessuna pillola"); ok(!JSON.stringify(A.impronteDocumenti()).includes("cavipotenza"), "nessuna impronta"); paReset();
+});
+
 await Promise.all(attese);   /* i test asincroni registrati dopo il primo «await» (Versioni L4) si aspettano prima del riepilogo */
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

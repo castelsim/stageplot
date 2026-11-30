@@ -4644,6 +4644,10 @@ body.cambio-vista #catalog{pointer-events:none;opacity:.55}
 .cu-dmx,.dmx-line{fill:none;stroke:#db2777;stroke-width:2.4;stroke-dasharray:1.5 5.5;stroke-linecap:round;stroke-linejoin:round}
 .dmx-line{pointer-events:none}
 /* C5: segno del terminatore da 120 Ω (barretta di traverso sull'ultimo apparecchio della linea) */
+.pa-line{fill:none;stroke:#0d9488;stroke-width:3.2;stroke-dasharray:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.pa-lbl{fill:#0f766e;font-size:10px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:2.6px;pointer-events:none}
+body.dark .pa-lbl{fill:#5eead4;stroke:#0e1214}
+body.dark .cavi-uniti .pa-lbl{fill:#0f766e;stroke:#fff}
 .dmx-term{fill:none;stroke:#db2777;stroke-width:3.6;stroke-linecap:butt;pointer-events:none}
 .dmx-lbl{fill:#be185d;font-size:10px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:2.6px;pointer-events:none}
 /* tema scuro: le pastiglie (.cu-*) stanno sul pannello scuro e usano i colori chiari; i cavi sul PALCO, che resta bianco anche nel tema scuro, tengono quelli del tema chiaro (rilettura #238, D4: il verde acqua e il giallo chiari sul bianco hanno contrasto 1,9 e 1,7) */
@@ -5668,6 +5672,23 @@ body.dark #caviLegenda{box-shadow:0 6px 20px rgba(0,0,0,.4)}
         <button type="button" data-v="4">4 canali</button>
       </div>
       <select id="pFinaleCh" hidden><option value="2">2</option><option value="4">4</option></select>
+    </div>
+    <!-- USCITE DI POTENZA (C6, 30/11/2026): chiuse di serie, un solo pulsante finché non si accendono; compaiono solo sul finale e sulle casse passive -->
+    <div id="pPaWrap" style="display:none"><label>Uscite di potenza <small class="lbl-note">— cavi speakON dal finale alle casse</small></label>
+      <div id="pPaOff">
+        <div class="prop-hint">Calcola, per ogni cassa passiva, il cavo speakON dal finale: lunghezza, sezione consigliata e quanto si perde in dB. Si vede nella vista «Tutti i cavi».</div>
+        <button type="button" class="btn" id="pPaAttiva" style="margin-top:6px">Calcola le uscite di potenza</button>
+      </div>
+      <div id="pPaOn" style="display:none">
+        <div id="pPaInfo" class="prop-hint" style="white-space:pre-line"></div>
+        <div id="pPaOhmWrap" style="margin-top:7px"><label for="pPaOhm">Impedenza della cassa</label>
+          <select id="pPaOhm"><option value="">8 Ω (stima)</option><option value="4">4 Ω</option><option value="8">8 Ω</option><option value="16">16 Ω</option></select></div>
+        <div id="pPaMinWrap" style="margin-top:7px"><label for="pPaMin">Minimo del finale</label>
+          <select id="pPaMin"><option value="">non lo so</option><option value="2">2 Ω</option><option value="4">4 Ω</option><option value="8">8 Ω</option></select></div>
+        <div style="margin-top:7px"><label for="pPaSez">Cavo speakON, per tutto il progetto</label>
+          <select id="pPaSez"><option value="1.5">1,5 mm²</option><option value="2.5">2,5 mm² (il più comune)</option><option value="4">4 mm²</option><option value="6">6 mm²</option><option value="10">10 mm²</option></select></div>
+        <button type="button" class="btn" id="pPaSpegni" style="margin-top:8px" title="Toglie le uscite da questa versione: impedenze e minimi sugli elementi restano">Spegni le uscite</button>
+      </div>
     </div>
     <div id="pKvaWrap" style="display:none"><label for="pKva">Potenza del generatore (kVA)</label>
       <input type="text" id="pKva" inputmode="decimal" autocomplete="off" list="pKvaList">
