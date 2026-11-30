@@ -2790,7 +2790,7 @@
         <span style="flex:1"></span>
         <!-- Rosso perché è l'uscita: in una finestra dove l'azione è «Scarica PDF», l'altro bottone
              chiude senza fare niente, e va distinto a colpo d'occhio. (Simone, 02/09) -->
-        <button class="btn danger" id="pdfCancel">⟦barra.annulla⟧</button>
+        <button class="btn danger" id="pdfCancel">⟦esporta.annulla⟧</button>
         <button class="btn primary" id="pdfGo">⟦esporta.scaricaPdf⟧</button>
       </div>
     </div>
@@ -25821,7 +25821,7 @@ function snapValido(v){ return v==="0"||v==="1"||v==="5"||v==="10"||v==="25"||v=
 function snapDalDocumento(){ var v=DOC_EXTRA && DOC_EXTRA.snap; snapMode=snapValido(v) ? v : "obj"; try{ syncSnapSelects(); }catch(e){} }   /* il menu si allinea quando c'è; aprire il documento non deve mai fallire per lui */
 /* Le voci dell'aggancio seguono l'unità del documento (19/11/2026): in piedi 6", 1', 2', 3' (passi esatti, DOC_SNAP_FT), altrimenti 25 cm, 50 cm, 1 m. */
 /* Precisione al centimetro (22/11/2026): in testa i passi fini 1, 5, 10 cm (in piedi 1" e 3"); il passo di serie resta 25 cm / 1'. «Libero» = senza griglia (a cm interi nello spostamento, continuo nel ridimensionamento). */
-function snapOpzioni(){ return docUnita()==="ft" ? [["0","Libero"],["ft1","1\""],["ft3","3\""],["ft6","6\""],["ft12","1'"],["ft24","2'"],["ft36","3'"],["obj","Solo oggetti"]] : [["0","Libero"],["1","1 cm"],["5","5 cm"],["10","10 cm"],["25","25 cm"],["50","50 cm"],["100","1 m"],["obj","Solo oggetti"]]; }
+function snapOpzioni(){ return docUnita()==="ft" ? [["0",t("barra.libero")],["ft1","1\""],["ft3","3\""],["ft6","6\""],["ft12","1'"],["ft24","2'"],["ft36","3'"],["obj",t("barra.soloOggetti")]] : [["0",t("barra.libero")],["1","1 cm"],["5","5 cm"],["10","10 cm"],["25","25 cm"],["50","50 cm"],["100","1 m"],["obj",t("barra.soloOggetti")]]; }
 function snapOpzioniScrivi(){
   var o=snapOpzioni(), chiave=o.map(function(x){ return x[0]; }).join(",");
   ["snapSel","snapSelM"].forEach(function(id){ var el=document.getElementById(id); if(!el || el.__snapChiave===chiave) return; el.__snapChiave=chiave;
@@ -47892,7 +47892,7 @@ function exportPdf(paperKey, scaleSel, orient, header){
     _ponte.textContent="Manda anche il link al service";
     _ponte.addEventListener("click", function(){ document.getElementById("pdfModal").hidden=true; var sh=document.getElementById("bShareHdr"); if(sh) sh.click(); });
     info.appendChild(document.createElement("br")); info.appendChild(_ponte);
-    var _chiudi=document.getElementById("pdfCancel"); if(_chiudi) _chiudi.textContent="Chiudi";
+    var _chiudi=document.getElementById("pdfCancel"); if(_chiudi) _chiudi.textContent=t("esporta.chiudi");
     if(!invitoSalvaDopoPdf()) maybeLoginNudge();   /* l'invito a salvare (una riga nel piede) prende il posto del toast */
     try{ rigaProgettoDopoPdf(); }catch(e){}         /* chi ha un account: dove resta il progetto (P2, una volta sola) */
     try{ parereSegna("pdf"); }catch(e){}            /* il primo PDF accende la domanda di parere nel box (P5) */
@@ -48898,7 +48898,7 @@ function pdfChannelPage(doc, L, paperKey){
     pdfQrGenera(giro);
   });
   function _pdfExportModalCore(){ modal.hidden=false; prevIdx=0;
-    var _ann=document.getElementById("pdfCancel"); if(_ann) _ann.textContent="Annulla";   /* dopo un export era diventato «Chiudi» */
+    var _ann=document.getElementById("pdfCancel"); if(_ann) _ann.textContent=t("esporta.annulla");   /* dopo un export era diventato «Chiudi» */
     if(window.__pdfAltriChiudi) window.__pdfAltriChiudi();   /* V1: «Altri file» parte sempre chiuso */
     invitoSalvaNascondi();   /* l'invito vale per l'export appena fatto: riaprendo la finestra non resta lì */
     rigaProgettoNascondi();  /* idem la riga «dove resta il progetto» (P2) */

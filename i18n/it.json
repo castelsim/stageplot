@@ -225,5 +225,6 @@
   "esporta.errore": "Errore: {msg}",
   "esporta.generoPdf": "Genero il PDF…",
   "esporta.generoBreve": "Genero…",
-  "esporta.pacchettoProgresso": "Genero {i} di {n}: {nome}…"
+  "esporta.pacchettoProgresso": "Genero {i} di {n}: {nome}…",
+  "esporta.annulla": "Annulla"
 }

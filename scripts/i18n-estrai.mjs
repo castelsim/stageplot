@@ -24,7 +24,8 @@ const html = readFileSync(file, "utf8");
 const toks = html.match(TOKEN_HTML);
 if (toks.join("") !== html) throw new Error("il tokenizzatore non ricopre tutto il file");
 const it = leggiJson("i18n/it.json");
-const perTesto = new Map(Object.entries(it).map(([k, v]) => [v, k]));
+/* lo stesso testo in aree diverse ha chiavi diverse (es. «Annulla» = Undo nella barra, Cancel nella finestra): un traduttore deve poterle distinguere */
+const perTesto = new Map(Object.entries(it).filter(([k]) => k.startsWith(prefisso + ".")).map(([k, v]) => [v, k]));
 
 /* offset di inizio e fine delle righe richieste */
 let off = 0, a = null, b = null;

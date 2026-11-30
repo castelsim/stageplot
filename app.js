@@ -17,7 +17,7 @@
    Lingua dell'app (L2): solo con ?lang=en (inglese) o ?lang=xx (pseudo-lingua: ogni testo diventa «[Ŝàlvà~~~]», più
    lungo del 35 %, per vedere subito cosa non è estratto e cosa trabocca). Nessun selettore, nessun rilevamento dal
    browser: sono L4. La lingua dell'app è una preferenza della persona, MAI nel progetto (docLang resta quella del documento). */
-var I18N_BUILD={"it":{"esporta.errore":"Errore: {msg}","esporta.foglioCambiScaricato_one":"✓ Foglio dei cambi scaricato ({n} pagina).","esporta.foglioCambiScaricato_other":"✓ Foglio dei cambi scaricato ({n} pagine).","esporta.foglioTeatroScaricato_one":"✓ Foglio per il teatro scaricato ({n} pagina, A4).","esporta.foglioTeatroScaricato_other":"✓ Foglio per il teatro scaricato ({n} pagine, A4).","esporta.generoBreve":"Genero…","esporta.generoFoglioCambi":"Genero il foglio dei cambi…","esporta.generoFoglioTeatro":"Genero il foglio per il teatro…","esporta.generoPalcoEsterni":"Genero il palco per esterni…","esporta.generoPdf":"Genero il PDF…","esporta.orientOrizzontale":"orizzontale","esporta.orientVerticale":"verticale","esporta.pacchettoProgresso":"Genero {i} di {n}: {nome}…","esporta.palcoEsterniScaricato":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}).","esporta.palcoEsterniScaricatoParziale":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}) — stampata solo la parte centrale che ci sta nel foglio."},"lingue":["en"]};
+var I18N_BUILD={"it":{"barra.libero":"Libero","barra.soloOggetti":"Solo oggetti","esporta.annulla":"Annulla","esporta.chiudi":"Chiudi","esporta.errore":"Errore: {msg}","esporta.foglioCambiScaricato_one":"✓ Foglio dei cambi scaricato ({n} pagina).","esporta.foglioCambiScaricato_other":"✓ Foglio dei cambi scaricato ({n} pagine).","esporta.foglioTeatroScaricato_one":"✓ Foglio per il teatro scaricato ({n} pagina, A4).","esporta.foglioTeatroScaricato_other":"✓ Foglio per il teatro scaricato ({n} pagine, A4).","esporta.generoBreve":"Genero…","esporta.generoFoglioCambi":"Genero il foglio dei cambi…","esporta.generoFoglioTeatro":"Genero il foglio per il teatro…","esporta.generoPalcoEsterni":"Genero il palco per esterni…","esporta.generoPdf":"Genero il PDF…","esporta.orientOrizzontale":"orizzontale","esporta.orientVerticale":"verticale","esporta.pacchettoProgresso":"Genero {i} di {n}: {nome}…","esporta.palcoEsterniScaricato":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}).","esporta.palcoEsterniScaricatoParziale":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}) — stampata solo la parte centrale che ci sta nel foglio."},"lingue":["en"]};
 var I18N={lang:"it", dict:{it:(I18N_BUILD.it||{})}, caricando:{}, orig:(typeof WeakMap==="function"?new WeakMap():null)};
 
 /* Pseudo-lingua: lettere accentate, testo più lungo del 35 %, segnaposto {x}, tag e &entità intatti */
@@ -93,15 +93,21 @@ function i18nApplica(root){
     if(kt){
       var nodo=i18nNodoTesto(el);
       if(nodo){
-        if(o.t==null){ var v=nodo.nodeValue, m=/^(\s*)([\s\S]*?)(\s*)$/.exec(v); o.t={lead:m[1], it:m[2], trail:m[3]}; }
-        nodo.nodeValue=o.t.lead+i18nDaSlot(lang,kt,o.t.it)+o.t.trail;
+        var v=nodo.nodeValue, m=/^(\s*)([\s\S]*?)(\s*)$/.exec(v);
+        /* primo passaggio, o il JS ha riscritto il testo dopo di noi: quello di adesso è il nuovo «italiano» di partenza */
+        if(!o.t || o.t.w==null || o.t.lead+o.t.w+o.t.trail!==v) o.t={lead:m[1], it:m[2], trail:m[3], w:null};
+        var nv=i18nDaSlot(lang,kt,o.t.it);
+        nodo.nodeValue=o.t.lead+nv+o.t.trail; o.t.w=nv;
       }
     }
     for(var j=0;j<I18N_SLOT_ATTR.length;j++){
       var a=I18N_SLOT_ATTR[j], ka=el.getAttribute("data-t-"+a);
       if(!ka) continue;
-      if(o[a]==null) o[a]=el.getAttribute(a)||"";
-      el.setAttribute(a,i18nDaSlot(lang,ka,o[a]));
+      var cur=el.getAttribute(a);
+      if(cur==null) continue;                                /* il JS ha tolto l'attributo: non lo si rimette */
+      if(!o[a] || o[a].w!==cur) o[a]={it:cur, w:null};       /* il JS l'ha cambiato dopo di noi: vale il suo */
+      var na=i18nDaSlot(lang,ka,o[a].it);
+      el.setAttribute(a,na); o[a].w=na;
     }
   }
 }
@@ -24760,7 +24766,7 @@ function snapValido(v){ return v==="0"||v==="1"||v==="5"||v==="10"||v==="25"||v=
 function snapDalDocumento(){ var v=DOC_EXTRA && DOC_EXTRA.snap; snapMode=snapValido(v) ? v : "obj"; try{ syncSnapSelects(); }catch(e){} }   /* il menu si allinea quando c'è; aprire il documento non deve mai fallire per lui */
 /* Le voci dell'aggancio seguono l'unità del documento (19/11/2026): in piedi 6", 1', 2', 3' (passi esatti, DOC_SNAP_FT), altrimenti 25 cm, 50 cm, 1 m. */
 /* Precisione al centimetro (22/11/2026): in testa i passi fini 1, 5, 10 cm (in piedi 1" e 3"); il passo di serie resta 25 cm / 1'. «Libero» = senza griglia (a cm interi nello spostamento, continuo nel ridimensionamento). */
-function snapOpzioni(){ return docUnita()==="ft" ? [["0","Libero"],["ft1","1\""],["ft3","3\""],["ft6","6\""],["ft12","1'"],["ft24","2'"],["ft36","3'"],["obj","Solo oggetti"]] : [["0","Libero"],["1","1 cm"],["5","5 cm"],["10","10 cm"],["25","25 cm"],["50","50 cm"],["100","1 m"],["obj","Solo oggetti"]]; }
+function snapOpzioni(){ return docUnita()==="ft" ? [["0",t("barra.libero")],["ft1","1\""],["ft3","3\""],["ft6","6\""],["ft12","1'"],["ft24","2'"],["ft36","3'"],["obj",t("barra.soloOggetti")]] : [["0",t("barra.libero")],["1","1 cm"],["5","5 cm"],["10","10 cm"],["25","25 cm"],["50","50 cm"],["100","1 m"],["obj",t("barra.soloOggetti")]]; }
 function snapOpzioniScrivi(){
   var o=snapOpzioni(), chiave=o.map(function(x){ return x[0]; }).join(",");
   ["snapSel","snapSelM"].forEach(function(id){ var el=document.getElementById(id); if(!el || el.__snapChiave===chiave) return; el.__snapChiave=chiave;
@@ -46831,7 +46837,7 @@ function exportPdf(paperKey, scaleSel, orient, header){
     _ponte.textContent="Manda anche il link al service";
     _ponte.addEventListener("click", function(){ document.getElementById("pdfModal").hidden=true; var sh=document.getElementById("bShareHdr"); if(sh) sh.click(); });
     info.appendChild(document.createElement("br")); info.appendChild(_ponte);
-    var _chiudi=document.getElementById("pdfCancel"); if(_chiudi) _chiudi.textContent="Chiudi";
+    var _chiudi=document.getElementById("pdfCancel"); if(_chiudi) _chiudi.textContent=t("esporta.chiudi");
     if(!invitoSalvaDopoPdf()) maybeLoginNudge();   /* l'invito a salvare (una riga nel piede) prende il posto del toast */
     try{ rigaProgettoDopoPdf(); }catch(e){}         /* chi ha un account: dove resta il progetto (P2, una volta sola) */
     try{ parereSegna("pdf"); }catch(e){}            /* il primo PDF accende la domanda di parere nel box (P5) */
@@ -47837,7 +47843,7 @@ function pdfChannelPage(doc, L, paperKey){
     pdfQrGenera(giro);
   });
   function _pdfExportModalCore(){ modal.hidden=false; prevIdx=0;
-    var _ann=document.getElementById("pdfCancel"); if(_ann) _ann.textContent="Annulla";   /* dopo un export era diventato «Chiudi» */
+    var _ann=document.getElementById("pdfCancel"); if(_ann) _ann.textContent=t("esporta.annulla");   /* dopo un export era diventato «Chiudi» */
     if(window.__pdfAltriChiudi) window.__pdfAltriChiudi();   /* V1: «Altri file» parte sempre chiuso */
     invitoSalvaNascondi();   /* l'invito vale per l'export appena fatto: riaprendo la finestra non resta lì */
     rigaProgettoNascondi();  /* idem la riga «dove resta il progetto» (P2) */

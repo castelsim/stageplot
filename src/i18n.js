@@ -91,15 +91,21 @@ function i18nApplica(root){
     if(kt){
       var nodo=i18nNodoTesto(el);
       if(nodo){
-        if(o.t==null){ var v=nodo.nodeValue, m=/^(\s*)([\s\S]*?)(\s*)$/.exec(v); o.t={lead:m[1], it:m[2], trail:m[3]}; }
-        nodo.nodeValue=o.t.lead+i18nDaSlot(lang,kt,o.t.it)+o.t.trail;
+        var v=nodo.nodeValue, m=/^(\s*)([\s\S]*?)(\s*)$/.exec(v);
+        /* primo passaggio, o il JS ha riscritto il testo dopo di noi: quello di adesso è il nuovo «italiano» di partenza */
+        if(!o.t || o.t.w==null || o.t.lead+o.t.w+o.t.trail!==v) o.t={lead:m[1], it:m[2], trail:m[3], w:null};
+        var nv=i18nDaSlot(lang,kt,o.t.it);
+        nodo.nodeValue=o.t.lead+nv+o.t.trail; o.t.w=nv;
       }
     }
     for(var j=0;j<I18N_SLOT_ATTR.length;j++){
       var a=I18N_SLOT_ATTR[j], ka=el.getAttribute("data-t-"+a);
       if(!ka) continue;
-      if(o[a]==null) o[a]=el.getAttribute(a)||"";
-      el.setAttribute(a,i18nDaSlot(lang,ka,o[a]));
+      var cur=el.getAttribute(a);
+      if(cur==null) continue;                                /* il JS ha tolto l'attributo: non lo si rimette */
+      if(!o[a] || o[a].w!==cur) o[a]={it:cur, w:null};       /* il JS l'ha cambiato dopo di noi: vale il suo */
+      var na=i18nDaSlot(lang,ka,o[a].it);
+      el.setAttribute(a,na); o[a].w=na;
     }
   }
 }

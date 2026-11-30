@@ -151,7 +151,9 @@ test("4e. ?lang=en: scarica /i18n/en.json, cambia lingua e riscrive i testi dell
   const btn = Elemento({ "data-t": "barra.esporta", "data-t-title": "barra.esportaIlPdfP", title: it["barra.esportaIlPdfP"] }, [nodo, Elemento({}, [Testo("▾")])]);
   const inp = Elemento({ "data-t-placeholder": "barra.esempioLuogo", placeholder: it["barra.esempioLuogo"] }, []);
   const senzaEn = Elemento({ "data-t": "chiave.cheNonEsisteInInglese" }, [Testo("Solo italiano")]);
-  const radiceDom = Elemento({}, [btn, inp, senzaEn]);
+  const tolto = Elemento({ "data-t-aria-label": "barra.statoDellaVersione" }, []);                       /* il JS ha tolto l'aria-label */
+  const cambiato = Elemento({ "data-t-title": "barra.annullaZ", title: it["barra.annullaZ"] }, []);       /* il JS cambia il title mentre l'app gira */
+  const radiceDom = Elemento({}, [btn, inp, senzaEn, tolto, cambiato]);
   let chiesto = null;
   const m = modulo({ search: "?lang=en", albero: radiceDom, fetchFn: (u) => { chiesto = u; return Promise.resolve({ ok: true, json: () => Promise.resolve(en) }); } });
   assert.equal(chiesto, "/i18n/en.json");
@@ -163,7 +165,12 @@ test("4e. ?lang=en: scarica /i18n/en.json, cambia lingua e riscrive i testi dell
   assert.equal(inp.attrs.placeholder, "E.g. Civic Theatre, Vicenza");
   assert.equal(senzaEn.firstChild.nodeValue, "Solo italiano", "chiave mancante in inglese: resta l'italiano");
   assert.equal(m.t("esporta.foglioCambiScaricato", { n: 3 }), "✓ Changeover sheet downloaded (3 pages).");
+  assert.equal(tolto.attrs["aria-label"], undefined, "un attributo che non c'è non si crea");
+  assert.equal(cambiato.attrs.title, "Undo (⌘Z)");
+  cambiato.attrs.title = "Annulla: 3 modifiche";       /* il JS riscrive il title dopo di noi */
   await m.i18nImposta("it");
+  assert.equal(cambiato.attrs.title, "Annulla: 3 modifiche", "il valore scritto dal JS non viene ripristinato a uno vecchio");
+  assert.equal(tolto.attrs["aria-label"], undefined, "tornando all'italiano nemmeno");
   assert.equal(nodo.nodeValue, "\n  Esporta ", "tornando all'italiano il testo è quello di prima");
   assert.equal(btn.attrs.title, it["barra.esportaIlPdfP"]);
   await m.i18nImposta("de");     /* lingua non disponibile: resta l'italiano */
