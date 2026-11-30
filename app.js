@@ -6328,7 +6328,8 @@ function projectContentSig(data,venueSig){
 /* classifica l'origine dell'evento: separa il traffico reale (prod) dallo sviluppo (localhost) nei dati */
 function analyticsEnv(h){ h=(h!=null?h:location.hostname); return /(^|\.)stageplot\.it$/.test(h)?"prod":((h==="localhost"||h==="127.0.0.1"||h==="[::1]"||!h)?"localhost":"other"); }
 function track(event, props){
-  try{ if(event==="export") exportNudgeSegna("fatto"); }catch(e){}   /* chi esporta ha trovato il pulsante: l'invito non serve più */
+  try{ if(event==="export") exportNudgeSegna("fatto"); }catch(e){}
+  if(event==="export" && window.__pdfDaBarra && props && props.format==="pdf"){ props={format:"pdf", from:"barra"}; window.__pdfDaBarra=false; }   /* PDF partito dalla barra «palco pronto» (P2, 30/11): `from` è già nell'allowlist 0035 */   /* chi esporta ha trovato il pulsante: l'invito non serve più */
   try{
     if(/[?&](view|export)=/.test(location.search) || foreignDoc()) return;
     usoConta(event, props);   /* contatore aggregato anonimo, fire-and-forget: mai un errore, mai un ritardo */
@@ -6433,7 +6434,7 @@ function exportNudgeSegna(azione){
   if(azione==="fatto" || azione==="no") exportNudgeNascondi();
 }
 function bannerCanvasVisibile(){
-  return ["funzBanner","vistaBanner","riapriBanner"].some(function(id){ var e=document.getElementById(id); return !!e && e.hidden===false; });
+  return ["funzBanner","vistaBanner","riapriBanner","pdfPronto"].some(function(id){ var e=document.getElementById(id); return !!e && e.hidden===false; });
 }
 function exportNudgeNascondi(){
   var el=document.getElementById("expNudge"); if(el) el.hidden=true;
@@ -6480,6 +6481,64 @@ function titoloSegnapostoAggiorna(){
     if(i.placeholder!==t) i.placeholder=t;
   }catch(e){}
 }
+/* «PALCO PRONTO» — PDF IN UN CLIC (30/11/2026, onboarding P2: dal palco al PDF si perde il 64 % delle sessioni attivate, mediana ~24 min).
+   Una barra in basso, fissa e piccola: «Il tuo palco è pronto · [Scarica il PDF] · Cosa c'è nel PDF ›». «Scarica il PDF» apre la finestra
+   Esporta GIÀ preimpostata (palco + scheda tecnica quando c'è, formato e scala di serie) e avvia il download: il gate sugli errori critici
+   resta quello di sempre (pdfGateErrori), la finestra resta aperta sul «✓ PDF scaricato». «Cosa c'è nel PDF ›» apre la finestra senza
+   scaricare, per chi vuole scegliere. NON è un popup: non copre il palco, non blocca, «✕» la spegne per sempre.
+   Regole: desktop (sul telefono l'Esporta è nel dock: onboarding P3); ≥3 elementi; mai su un documento altrui; si spegne da sola dopo il
+   primo PDF su questo dispositivo (stessa chiave dell'invito su Esporta: «fatto») o con «✕» («no»); una riga alla volta (aspetta i banner
+   del canvas e la finestra Esporta). Preferenza dell'interfaccia: all'uscita dall'account si tiene (come l'invito). */
+var PDFPRONTO_MIN=3;
+function pdfProntoDecidi(o){
+  if(!o || o.altrui || o.mobile) return false;
+  var s=String(o.stato==null?"":o.stato);
+  if(s==="fatto" || s==="no") return false;
+  if(o.bannerVisibile || o.finestraAperta) return false;
+  return o.elementi>=PDFPRONTO_MIN;
+}
+/* La frase dice la cosa più utile che manca, una sola: senza nome il file esce «stage-plot.pdf» e il cartiglio resta vuoto. */
+function pdfProntoTesto(o){
+  if(o && !String(o.titolo||"").trim()) return {testo:"Il tuo palco è pronto", nota:"manca il nome del palco (in alto)", daNome:true};
+  return {testo:"Il tuo palco è pronto", nota:"", daNome:false};
+}
+function pdfProntoNascondi(){ var el=document.getElementById("pdfPronto"); if(el) el.hidden=true; }
+function pdfProntoAggiorna(){
+  try{
+    var el=document.getElementById("pdfPronto");
+    var mod=document.getElementById("pdfModal"), pk=document.getElementById("pkgModal");
+    var aperta=!!((mod && !mod.hidden) || (pk && !pk.hidden) || document.body.classList.contains("area-edit") || document.body.classList.contains("export-menu") || document.querySelector(".modal:not([hidden])"));
+    var ok=pdfProntoDecidi({ altrui:foreignDoc(), mobile:isMobile(), stato:exportNudgeLeggi(), elementi:(state.items||[]).length,
+      bannerVisibile:["funzBanner","vistaBanner","riapriBanner"].some(function(id){ var e=document.getElementById(id); return !!e && e.hidden===false; }), finestraAperta:aperta });
+    var bx=document.getElementById("bExportHdr");
+    if(ok && (!bx || bx.offsetParent===null)) ok=false;   /* senza il pulsante Esporta in vista (viste speciali, editor «Crea elemento») niente scorciatoia */
+    if(!ok){ if(el) el.hidden=true; return; }
+    var t=pdfProntoTesto({titolo:state.titolo});
+    if(!el){
+      el=document.createElement("div"); el.id="pdfPronto"; el.setAttribute("role","status");
+      el.innerHTML='<span class="pp-txt"><b class="pp-t"></b><span class="pp-n"></span></span>'
+        +'<button type="button" class="pp-go" id="pdfProntoGo"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><path d="M12 15V3"/></svg>Scarica il PDF</button>'
+        +'<button type="button" class="pp-vedi" id="pdfProntoVedi">Cosa c’è nel PDF ›</button>'
+        +'<button type="button" class="pp-x" aria-label="Non mostrare più">✕</button>';
+      el.querySelector(".pp-go").addEventListener("click", function(){
+        window.__pdfDaBarra=true;   /* il prossimo evento «export» porta from:"barra" (chiave già nell'allowlist 0035: nessuna migrazione) */
+        if(typeof window.preloadRespData==="function") window.preloadRespData();
+        if(typeof window.openPdfExportModal==="function") window.openPdfExportModal();
+        var go=document.getElementById("pdfGo"); if(go && !go.disabled) go.click();
+        pdfProntoNascondi();
+      });
+      el.querySelector(".pp-vedi").addEventListener("click", function(){ var h=document.getElementById("bHdrPdf"); if(h) h.click(); pdfProntoNascondi(); });
+      el.querySelector(".pp-x").addEventListener("click", function(){ exportNudgeSegna("no"); pdfProntoNascondi(); });
+      document.body.appendChild(el);
+    }
+    var tt=el.querySelector(".pp-t"), nn=el.querySelector(".pp-n");
+    if(tt.textContent!==t.testo) tt.textContent=t.testo;
+    if(nn.textContent!==t.nota) nn.textContent=t.nota ? " · "+t.nota : "";
+    el.hidden=false;
+  }catch(e){}
+}
+window.pdfProntoAggiorna=pdfProntoAggiorna;
+try{ setInterval(pdfProntoAggiorna, 1500); window.addEventListener("resize", pdfProntoAggiorna); setTimeout(pdfProntoAggiorna, 400); }catch(e){}   /* prima dell'invito su Esporta (2,5 s): quando la barra c'è, l'invito aspetta */
 window.exportNudgeAggiorna=exportNudgeAggiorna;
 try{ setInterval(function(){ exportNudgeAggiorna(); titoloSegnapostoAggiorna(); }, 2500); window.addEventListener("resize", function(){ exportNudgeAggiorna(); titoloSegnapostoAggiorna(); }); setTimeout(titoloSegnapostoAggiorna, 300); }catch(e){}
 (function(){ try{ var b=document.getElementById("bExportHdr"); if(b) b.addEventListener("click", function(){ exportNudgeSegna("fatto"); }); }catch(e){} })();

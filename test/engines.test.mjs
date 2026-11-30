@@ -28742,6 +28742,34 @@ t("exportNudgeDecidi: chi lo vede, quando e quante volte", () => {
   ok(d({ stato: "rotto" }), "valore illeggibile = zero");
   ok(!A.exportNudgeDecidi(null), "senza dati: no");
 });
+/* «Palco pronto — PDF in un clic» (30/11/2026, onboarding P2) */
+t("pdfProntoDecidi: chi vede la barra «Scarica il PDF» e quando", () => {
+  const d = (o) => A.pdfProntoDecidi(Object.assign({ altrui: false, mobile: false, stato: null, elementi: 5, bannerVisibile: false, finestraAperta: false }, o));
+  eq(A.PDFPRONTO_MIN, 3, "soglia 3 elementi (come «attivato»)");
+  ok(d({}), "desktop, 5 elementi, mai esportato: sì");
+  ok(d({ elementi: 3 }), "esattamente 3: sì");
+  ok(!d({ elementi: 2 }) && !d({ elementi: 0 }) && !d({ elementi: undefined }), "meno di 3 o dato mancante: no");
+  ok(!d({ mobile: true }), "mai su telefono (dock, P3)");
+  ok(!d({ altrui: true }), "mai su un documento altrui o in consulenza");
+  ok(!d({ stato: "fatto" }), "dopo il primo PDF: si spegne");
+  ok(!d({ stato: "no" }), "«✕»: mai più");
+  ok(d({ stato: "2" }) && d({ stato: "3" }), "i contatori dell'invito su Esporta non la toccano");
+  ok(!d({ bannerVisibile: true }), "una riga alla volta: aspetta i banner");
+  ok(!d({ finestraAperta: true }), "con la finestra Esporta (o altra) aperta: no");
+  ok(!A.pdfProntoDecidi(null), "senza dati: no");
+});
+t("pdfProntoTesto: senza nome lo dice, con nome tace", () => {
+  ok(A.pdfProntoTesto({ titolo: "" }).daNome && /manca il nome/.test(A.pdfProntoTesto({ titolo: "  " }).nota), "titolo vuoto: nota sul nome");
+  ok(!A.pdfProntoTesto({ titolo: "Teatro Sociale v1" }).daNome && A.pdfProntoTesto({ titolo: "X" }).nota === "", "con titolo: niente nota");
+});
+t("barra «palco pronto»: sorgenti (no popup, no mobile, gate invariato, no evento nuovo)", () => {
+  ok(/#pdfPronto\{position:fixed/.test(stylesCss) && /@media \(max-width:880px\)\{ #pdfPronto\{display:none\} \}/.test(stylesCss), "fissa in basso, nascosta su telefono");
+  ok(/@media print\{ #pdfPronto\{display:none\} \}/.test(stylesCss), "mai in stampa");
+  ok(/\["funzBanner","vistaBanner","riapriBanner","pdfPronto"\]/.test(appjs), "l'invito su Esporta aspetta la barra (una riga alla volta)");
+  ok(!/track\("export_pronto"/.test(appjs), "nessun evento nuovo: l'allowlist 0035 lo rifiuterebbe");
+  ok(/from:"barra"/.test(appjs) && /props\.format==="pdf"/.test(appjs), "l'export dalla barra porta from:\"barra\" (chiave già in allowlist)");
+  ok(/pp-go[\s\S]{0,400}openPdfExportModal\(\)[\s\S]{0,120}getElementById\("pdfGo"\)/.test(appjs), "scarica passando dal bottone della finestra, quindi dal gate sugli errori critici");
+});
 t("exportNudgeStatoDopo: conta, «fatto» e «no» restano", () => {
   const f = A.exportNudgeStatoDopo;
   eq(f(null, "mostrato"), "1"); eq(f("2", "mostrato"), "3"); eq(f("x", "mostrato"), "1");
