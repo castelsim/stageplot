@@ -22103,6 +22103,66 @@ t("Tappeto 30/11: Lista carichi, il nome lungo va a capo nella sua colonna e non
   ok(!/doc\.rect\(M-1\.5, y-3\.8, R-M\+3,/.test(src) && /doc\.rect\(M-1, y-3\.8, R-M\+2, 5\.4\+\(n-1\)\*PASSO, "F"\)/.test(src), "la banda di sezione di pdfListGeneric va da 15 a 195 mm (prima 14,5-195,5: la Ricoh taglia sotto 15)");
   reset();
 });
+
+/* Rilettura PR 247 (30/11/2026), D1+D3: il Rider e le Criticità vanno a capo sul testo TRADOTTO, ma senza buttare gli a capo veri
+   (l'elenco luci del Rider, i campi scritti a mano su più righe). In italiano e in inglese; l'elenco luci si traduce intero prima di dividere. */
+t("Tappeto 30/11 (D1): il Rider conserva gli a capo (elenco luci e campi a mano), in italiano e in inglese", () => {
+  const prima = A.state.docLang;
+  try {
+    for (const lang of ["it", "en"]) {
+      reset(); A.docLinguaImposta(lang);
+      A.state.rider = { sistema: "PA stereo L/R\nSub: 4\nFront fill: 2", note: "prima riga\nseconda riga" };
+      A.state.lights = { rows: [A.lightRow({ fn: "frontale", n: 12, gear: "testa mobile", color: "" }), A.lightRow({ fn: "controluce", n: 4, gear: "sagomatore", color: "" })], blackout: null, mood: "" };
+      const d = docACapo(); A.riderPdf(d);
+      const tx = pdfTesti(d).filter((x) => x.x === 16 && !x.op).map((x) => x.t);
+      const lux = A.lightsRiderText(A.state.lights).split("\n").map((r) => A.docTesto(r));   /* il PDF traduce il testo intero e poi ogni riga */
+      ok(lux.length >= 4, lang + ": l'elenco luci ha più righe (" + lux.length + ")");
+      lux.forEach((r) => ok(tx.includes(r), lang + ": riga dell'elenco luci su una riga sua: «" + r + "» (righe: " + tx.join(" | ") + ")"));
+      ["PA stereo L/R", "Sub: 4", "Front fill: 2", "prima riga", "seconda riga"].forEach((r) => ok(tx.includes(r), lang + ": campo a mano, riga «" + r + "» a sé"));
+      ok(!tx.some((r) => /Sub: 4 Front fill/.test(r) || /prima riga seconda/.test(r)), lang + ": le righe non si fondono in un paragrafo");
+      if (lang === "en") ok(tx.includes("Front") && !tx.includes("Frontale"), "inglese: l'elenco luci è tradotto (" + lux.join(" | ") + ")");
+    }
+  } finally { if (prima === undefined) A.docLinguaImposta(""); else A.docLinguaImposta(prima); reset(); }
+});
+t("Tappeto 30/11 (D1): pdfTxtParagrafi — a capo veri conservati, riga vuota tenuta, ogni riga entro la colonna", () => {
+  eq(A.pdfTxtParagrafi("uno\ndue", 170, 9.5, false), ["uno", "due"], "due paragrafi");
+  eq(A.pdfTxtParagrafi("uno\r\n\ndue", 170, 9.5, false), ["uno", "", "due"], "riga vuota fra i paragrafi, anche con \\r\\n");
+  eq(A.pdfTxtParagrafi("", 170, 9.5, false), [""], "vuoto = una riga vuota");
+  const lungo = "Una frase che da sola non ci sta su una riga del foglio A4 perché è fatta apposta per essere molto più lunga di quello che la pagina può contenere";
+  const r = A.pdfTxtParagrafi("a\n" + lungo, 100, 9.5, false);
+  ok(r.length >= 3 && r[0] === "a" && r.slice(1).every((x) => A.pdfTxtW(x, 9.5, false) <= 100), "il paragrafo lungo va a capo dentro i 100 mm: " + r.join(" | "));
+});
+t("Tappeto 30/11 (D3): Criticità e Rider in inglese — ogni riga dentro la colonna (176 mm) e a 16 mm", () => {
+  const prima = A.state.docLang, audit0 = A.auditEngine;
+  try {
+    reset(); A.docLinguaImposta("en");
+    const FR = "The monitor mixes for the string quartet and the brass section are not assigned yet, and the distance between the stage box and the front of house position still has to be confirmed with the venue technician before the day of the show.";
+    const verifica = (nome, d) => {
+      const righe = pdfTesti(d).filter((x) => x.x === 16 && !x.op);
+      ok(righe.length > 3, nome + ": ci sono righe di corpo (" + righe.length + ")");
+      righe.forEach((x) => ok(A.pdfTxtW(x.t, 9.5, false) <= 176 + 0.01 || A.pdfTxtW(x.t, 10.5, true) <= 176 + 0.01, nome + ": riga entro 176 mm: «" + x.t + "» " + A.pdfTxtW(x.t, 9.5, false).toFixed(1)));
+    };
+    A.auditEngine = () => ({ findings: [{ lvl: "warn", msg: FR }, { lvl: "todef", msg: FR }, { lvl: "err", msg: FR, fix: FR }] });
+    const d1 = docACapo(); A.todefinePdf(d1); verifica("Criticità", d1);
+    A.auditEngine = audit0;
+    A.state.rider = { note: FR + " " + FR + "\n" + FR };
+    const d2 = docACapo(); A.riderPdf(d2); verifica("Rider", d2);
+  } finally { A.auditEngine = audit0; if (prima === undefined) A.docLinguaImposta(""); else A.docLinguaImposta(prima); reset(); }
+});
+t("Tappeto 30/11 (D3): Lista carichi — i W solo sulla prima riga del nome; le bande di sezione di pdfListGeneric misurate sui rettangoli (15–195 mm)", () => {
+  reset(); A.state.elec.on = true;
+  const par = add("parslimpar", 300, 300); par.label = "Chitarra acustica con un nome davvero molto lungo per andare a capo"; add("wedge", 600, 600);
+  A.__elecRes = null;
+  const d = docACapo(); A.loadListPdf(d);
+  const pesi = pdfTesti(d).filter((x) => /^\d+(\.\d+)? ?W$/.test(x.t));
+  const perY = new Set(pesi.map((x) => x.y.toFixed(2)));
+  eq(perY.size, pesi.length, "ogni potenza W su una riga sua: nessuna ripetuta sulle righe di continuazione del nome (" + pesi.map((x) => x.t + "@" + x.y.toFixed(1)).join(" | ") + ")");
+  s5Fix(orgFix(), { luogo: "Teatro Finto", evDate: "2026-12-01" });
+  const d3 = docACapo(); A.organicoPdf(d3);
+  const bande = d3.pagine.flatMap((pg) => pg.rett).filter((r) => r.st === "F" && r.x < 20);
+  ok(bande.length > 0, "ci sono bande di sezione nell'organico di prova: " + bande.length);
+  bande.forEach((r) => ok(r.x >= 15 - 1e-9 && r.x + r.w <= 195 + 1e-9, "banda x " + r.x + " larga " + r.w + " dentro 15–195 mm"));
+});
 const FRASE_LUNGA = "Una frase che da sola non ci sta su una riga del foglio A4, perché è fatta apposta per essere molto più lunga di quello che la pagina può contenere in larghezza.";
 
 /* ═══ CARICO ELETTRICO LEGGIBILE (23/11/2026, lotto S, da una segnalazione di un utente anonimo) ═══════════════

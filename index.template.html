@@ -43001,7 +43001,7 @@ function todefinePdf(shared){
     var M=16, W=210, y=PDF_Y0;
     pdfTestata(doc, "#475569", "STAGE PLOT — Criticità e aspetti da definire", dataDocumento(), M, W);
     function heading(t,col){ if(y>272){ doc.addPage(); y=PDF_TOP+5; } doc.setFont("helvetica","bold"); doc.setFontSize(10.5); doc.setTextColor(col||"#475569"); doc.text(t, M, y); y+=5.4; doc.setTextColor("#111827"); }
-    function body(t){ doc.setFont("helvetica","normal"); doc.setFontSize(9.5); var lines=pdfTxtRighe(String(t==null||t===""?"—":t), W-2*M-2, 9.5, false);   /* si va a capo sul testo TRADOTTO (30/11/2026, tappeto): in inglese la riga misurata in italiano usciva a 6 mm dal bordo */
+    function body(t){ doc.setFont("helvetica","normal"); doc.setFontSize(9.5); var lines=pdfTxtParagrafi(String(t==null||t===""?"—":t), W-2*M-2, 9.5, false);   /* si va a capo sul testo TRADOTTO (30/11/2026, tappeto): in inglese la riga misurata in italiano usciva a 6 mm dal bordo */
       lines.forEach(function(ln){ if(y>274){ doc.addPage(); y=PDF_TOP+5; } doc.text(ln, M, y); y+=4.8; }); y+=2.2; }
     if(errs.length){ heading("ERRORI TECNICI","#dc2626"); errs.forEach(function(x){ body("• "+x.msg+(x.fix?(" → "+x.fix):"")); }); y+=2; }
     if(warns.length){ heading("INFORMAZIONI MANCANTI O INCOERENTI","#b45309"); warns.forEach(function(x){ body("• "+x.msg); }); y+=2; }
@@ -43063,7 +43063,7 @@ function riderPdf(shared){
     (function(){ var si=statusInfo(d.status); var sign=(d.status==="approvato" && (d.approvedBy||d.approvedAt)) ? "  ·  firmato"+(d.approvedBy?" da "+d.approvedBy:"")+(d.approvedAt?" il "+new Date(d.approvedAt).toLocaleDateString("it-IT"):"") : "";
       doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor(si.color); doc.text(si.label.toUpperCase()+sign, M, y); y+=7; doc.setTextColor("#111827"); })();
     function heading(t){ if(y>272){ doc.addPage(); y=PDF_TOP+5; } doc.setFont("helvetica","bold"); doc.setFontSize(10.5); doc.setTextColor("#4338ca"); doc.text(t, M, y); y+=5.4; doc.setTextColor("#111827"); }
-    function body(t){ doc.setFont("helvetica","normal"); doc.setFontSize(9.5); var lines=pdfTxtRighe(String(t==null||t===""?"—":t), W-2*M-2, 9.5, false);   /* si va a capo sul testo TRADOTTO (30/11/2026, tappeto): in inglese la riga misurata in italiano usciva a 6 mm dal bordo */
+    function body(t){ doc.setFont("helvetica","normal"); doc.setFontSize(9.5); var lines=pdfTxtParagrafi(String(t==null||t===""?"—":t), W-2*M-2, 9.5, false);   /* si va a capo sul testo TRADOTTO (30/11/2026, tappeto): in inglese la riga misurata in italiano usciva a 6 mm dal bordo */
       lines.forEach(function(ln){ if(y>274){ doc.addPage(); y=PDF_TOP+5; } doc.text(ln, M, y); y+=4.8; }); y+=3.2; }
     var acu=eventoAcustico(), vtxt=acu?riderVideoText():"";
     if(acu) body(riderAcusticoFrase()); else if(eventoMisto()) body(riderMistoNota());   /* S6: sonorizzazione */
@@ -44736,6 +44736,16 @@ function pdfTxtRighe(s, w, pt, bold){
   /* il separatore «·» a cavallo di un a capo non serve: l'a capo separa già (e una riga che comincia con
      «·» sembra un elenco puntato) */
   out=out.map(function(x){ return x.replace(/^·\s+/,"").replace(/\s+·$/,""); }).filter(function(x, i, a){ return x!=="·" || a.length===1; });
+  return out.length ? out : [""];
+}
+/* Un testo con a capo veri («\n»: l'elenco luci del Rider, i campi scritti a mano su più righe) va a capo
+   PARAGRAFO per paragrafo: pdfTxtRighe divide su ogni spazio e butta via gli a capo (30/11/2026, rilettura PR 247 D1).
+   Si traduce il testo INTERO prima di dividere, altrimenti le righe dell'elenco restano in italiano nel PDF inglese. */
+function pdfTxtParagrafi(s, w, pt, bold){
+  var out=[]; String(docTesto(String(s==null?"":s))).split(/\r?\n/).forEach(function(par){
+    if(!par.trim()){ out.push(""); return; }
+    pdfTxtRighe(par, w, pt, bold).forEach(function(x){ out.push(x); });
+  });
   return out.length ? out : [""];
 }
 /* Un ELENCO (luogo · data · palco, i totali) va a capo fra una voce e l'altra: «5 personal mixer (1 hub)»
