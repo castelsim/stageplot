@@ -8489,7 +8489,7 @@ t("all'avvio il selettore della griglia dice l'aggancio, non resta vuoto", () =>
   /* 16/09 — segnalazione di Simone: «quando apro il software qui non compare l'impostazione della griglia».
      syncSnapSelects() gira all'avvio: se snapMode è dichiarata dopo, vale undefined e il select resta vuoto. */
   eq(A.snapMode, "obj", "si parte da «Oggetti» (default del 30/11/2026)");
-  const iVar = appjs.indexOf('var snapMode = "25";'), iPrimoSync = appjs.indexOf("  syncSnapSelects();\n})();");
+  const iVar = appjs.indexOf('var snapMode = "obj";'), iPrimoSync = appjs.indexOf("  syncSnapSelects();\n})();");
   ok(iVar > -1 && iPrimoSync > -1 && iVar < iPrimoSync, "il valore c'è prima che il selettore lo legga");
   eq((appjs.match(/var snapMode *=/g) || []).length, 1, "dichiarata una volta sola");
 });
@@ -39875,7 +39875,6 @@ console.log("\nPrecisione al centimetro (22/11/2026):");
 const tplCm = readFileSync(join(root, "index.template.html"), "utf8");
 t("cm: griglia fine nel menu (1, 5, 10 cm; in piedi 1″ e 3″), valore di serie «Oggetti» dal 30/11 (25 cm si sceglie e si salva), nessuna migrazione", () => {
   eq(A.snapOpzioni().map((x) => x[0]), ["0", "1", "5", "10", "25", "50", "100", "obj"], "menu in metri: i passi fini davanti, quelli di sempre dopo");
-  eq(A.snapMode, "obj", "si parte da «Oggetti» (dal 30/11/2026; prima 25 cm)");
   ok(/var snapMode = "obj";/.test(appjs) && /snapMode=snapValido\(v\) \? v : "obj"/.test(appjs), "serie «Oggetti» e ripiego a «Oggetti» per i valori non validi");
   eq(["0", "1", "5", "10", "25", "50", "100", "obj", "ft1", "ft3", "ft6", "ft12", "ft24", "ft36"].map(A.snapValido), Array(14).fill(true), "tutti i passi validi");
   eq(["2", "3", "15", "ft2", ""].map(A.snapValido), Array(5).fill(false), "i valori che non sono nel menu no");
