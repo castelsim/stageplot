@@ -6357,6 +6357,9 @@ function usoLingua(lingue){
 function usoNome(event,props){
   if(event==="app_open") return "editor_aperto";
   if(event==="share_created") return "progetto_condiviso";
+  if(event==="uso_elemento") return "primo_elemento";          /* tappe dell'imbuto (30/11): dall'azione dell'utente in addItem, non dalla riapertura di un progetto salvato */
+  if(event==="uso_musicista") return "primo_musicista";
+  if(event==="uso_attivato") return "progetto_attivato";   /* 3° elemento */
   if(event==="export"){
     var f=String((props&&props.format)||"");
     if(f.indexOf("pdf")===0) return "pdf_esportato";   /* pdf, pdf-palco-esterni, pdf-foglio-teatro: il PRIMO della scheda */
@@ -6399,6 +6402,16 @@ function usoConta(event,props){
   }catch(e){}
 }
 window.usoConta=usoConta;
+/* Tappe dell'imbuto (30/11/2026): chiamata da addItem DOPO l'inserimento. Una per scheda e per tappa (il dedup è in usoConta);
+   qui solo un controllo a costo zero per non rifare i conti a ogni elemento posato. Niente id, niente contenuto del palco. */
+function usoTappe(it,n){
+  try{
+    var v=(window.__usoVisti=window.__usoVisti||{});
+    if(!v.primo_elemento) usoConta("uso_elemento");
+    if(!v.primo_musicista && it && (POSTAZ[it.type]||VOCE[it.type]||DOUBLE_TYPES[it.type])) usoConta("uso_musicista");
+    if(!v.progetto_attivato && n>=3) usoConta("uso_attivato");
+  }catch(e){}
+}
 /* «Esporta si fa notare una volta sola» (14/11/2026, dai punti d'abbandono: 10 iscritti su 25 costruiscono un palco
    vero, mediana 45 elementi, e non esportano mai). È un INVITO, come il banner dei cavi: non apre niente, non copre il
    palco, non è un popup. Regole:
@@ -27451,6 +27464,7 @@ function addItem(type, over, silenzioso){   /* silenzioso (06/10/2026): crea e m
   if(MON_DIG_NODE[type] && state.mond && !state.mond.on){ state.mond.on=true; state.mond.visible=true; __mondRes=null; }   /* personal mixer/hub digitale → attiva in automatico il layer P.M. (monitoraggio) */
   addCascade=(addCascade+25)%150;
   state.items.push(it);
+  try{ usoTappe(it, state.items.length); }catch(_e){}
   /* strumenti che nascono con la microfonazione "DI" (basso, acustica, tastiere, stage piano...):
      la scatoletta compare SUBITO accanto a loro, come quando si sceglie DI a mano. Prima appariva
      solo toccando la tendina, e il pannello diceva "serve una DI" mostrando un palco senza DI. */

@@ -40497,6 +40497,7 @@ t("fogli L2 (rilettura): ordine lungo una truss ruotata, fasce di y, nomi doppi,
 {
   const appSrc = readFileSync(join(root, "app.js"), "utf8");
   const mig93 = readFileSync(join(root, "supabase/migrations/0093_uso_counters.sql"), "utf8");
+  const mig94 = readFileSync(join(root, "supabase/migrations/0094_uso_counters_tappe.sql"), "utf8");
   const tsUso = readFileSync(join(root, "supabase/functions/_shared/landing-metrics.ts"), "utf8");
   /* esegue usoConta VERA con un ambiente finto e dice cosa è partito */
   const giroUso = (event, props, amb = {}) => {
@@ -40582,11 +40583,22 @@ t("fogli L2 (rilettura): ordine lungo una truss ruotata, fasce di y, nomi doppi,
     ok(tr.indexOf("foreignDoc()") > -1 && tr.indexOf("usoConta(event, props)") > tr.indexOf("foreignDoc()"), "dopo il controllo di vista/consulenza");
     ok(/try\{ window\.usoConta\("share_created"\); \}catch/.test(appSrc), "condivisione agganciata, dentro try");
   });
+  t("misure uso: tappe dell'imbuto (0094) = stessi quattro bucket, una volta per scheda; la migrazione non apre porte", () => {
+    resetVisti(); const sess = {};
+    eq(giroUso("uso_elemento", {}, { sess, mobile: true })[0], { event: "primo_elemento", lang: "it", device: "telefono", account: "no" }, "corpo esatto");
+    eq(giroUso("uso_elemento", {}, { sess }).length, 0, "una volta per scheda");
+    eq(giroUso("uso_musicista", {}, { sess })[0].event, "primo_musicista");
+    eq(giroUso("uso_attivato", {}, { sess })[0].event, "progetto_attivato");
+    resetVisti(); eq(giroUso("uso_elemento", {}, { navigator: { doNotTrack: "1" } }), [], "DNT: niente");
+    ok(/usoTappe\(it, state\.items\.length\)/.test(appSrc), "agganciata in addItem dopo l'inserimento");
+    ok(!/create policy/i.test(mig94) && !/grant /i.test(mig94), "0094 non tocca permessi né policy");
+    ok(/drop constraint if exists uso_counters_shape/.test(mig94), "solo il CHECK");
+  });
   t("misure uso: elenchi uguali in client, validazione server e CHECK del database", () => {
-    const nomi = (src) => [...src.matchAll(/"(editor_aperto|pdf_esportato|png_esportato|progetto_condiviso)"/g)].map((m) => m[1]);
+    const nomi = (src) => [...src.matchAll(/"(editor_aperto|pdf_esportato|png_esportato|progetto_condiviso|primo_elemento|primo_musicista|progetto_attivato)"/g)].map((m) => m[1]);
     const clientEv = new Set(nomi(appSrc.slice(appSrc.indexOf("function usoNome("), appSrc.indexOf("function usoCorpo("))));
     const serverEv = new Set(nomi((tsUso.match(/EVENTI_USO = \[([^\]]*)\]/) || [])[1] || ""));
-    const dbEv = new Set([...((mig93.match(/event in \(([^)]*)\)/) || [])[1] || "").matchAll(/'(\w+)'/g)].map((m) => m[1]));
+    const dbEv = new Set([...((mig94.match(/event in \(([^)]*)\)/) || [])[1] || "").matchAll(/'(\w+)'/g)].map((m) => m[1]));
     eq([...clientEv].sort(), [...serverEv].sort(), "client = server");
     eq([...serverEv].sort(), [...dbEv].sort(), "server = database");
     const lingue = (src, re) => [...((src.match(re) || [])[1] || "").matchAll(/["'](\w+)["']/g)].map((m) => m[1]).sort();
