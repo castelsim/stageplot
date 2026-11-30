@@ -42490,7 +42490,7 @@ taPdf("caduta di tensione · Piano elettrico: la nota «caduta di tensione non c
   const testo = () => { const d = new (jsPdfCambi())({ format: "a4", orientation: "portrait" }); A.elecReportPdf(d); return d.pagine.flatMap((p) => p.testi.map((x) => x.t)).join(" ").replace(/\s+/g, " "); };
   try {
     reset(); A.state.titolo = "Prova"; add("amprack", 200, 200); A.state.elec = { on: true, mode: "manual", manual: {}, uplinks: {} }; A.__elecRes = null;   /* manuale e non collegato: nessuna linea disegnata */
-    const senza = testo(); ok(/duty cycle, caduta di tensione o dislivello\)/.test(senza) && !/Caduta di tensione \(limite/.test(senza), "senza linee: la nota resta quella di sempre e nessun blocco: " + senza.slice(0, 700));
+    const senza = testo(); ok(/duty cycle, caduta di tensione o dislivelli del terreno\)/.test(senza) && !/Caduta di tensione \(limite/.test(senza), "senza linee: la nota resta quella di sempre e nessun blocco: " + senza.slice(0, 700));
     scenaCaduta("auto"); const con = testo();
     ok(/calcolata a parte/.test(con) && /Caduta di tensione \(limite 4 %\)/.test(con), "con linee: nota nuova e blocco: " + con.slice(-400));
     ok(/Oltre il limite del 4 %|Vicina al limite del 4 %/.test(con), "e la frase cosa fare nel blocco");
@@ -43143,7 +43143,7 @@ t("Patch DMX · il salvataggio scrive gli indirizzi assegnati (solo a patch acce
   eq(A.dmxFissa(), 0, "una seconda volta non cambia niente");
   A.dmxImposta(fari[0], { ch: null }); A.save();
   eq(fari[0].dmx, undefined, "senza canali non resta un indirizzo fantasma"); eq(dxInd(fari[0]), null);
-  ok(/if\(dmxAttiva\(\)\)\{ try\{ dmxFissa\(\); \}catch\(_e\)\{\} \}/.test(appjs.slice(appjs.indexOf("function save(){"), appjs.indexOf("function save(){") + 1100)), "save() chiama dmxFissa solo a patch accesa");
+  ok(/if\(dmxAttiva\(\)\)\{ try\{ dmxFissa\(\); \}catch\(_e\)\{ try\{ console\.warn\(/.test(appjs.slice(appjs.indexOf("function save(){"), appjs.indexOf("function save(){") + 1100)), "save() chiama dmxFissa solo a patch accesa");
   A.dmxAccendi(false); eq(A.state.dmx, undefined, "«Spegni la patch» toglie la chiave"); eq(fari[1].dmx, { ch: 8, u: 1, a: 9 }, "ma non i dati");
   A.dmxAccendi(true); eq(dxInd(fari[1]), "1.009", "riaccesa: gli indirizzi sono quelli di prima");
   dxReset();
@@ -44662,6 +44662,56 @@ t("Linee DMX · O2: intestazione del ramo con splitter dal nome lunghissimo: si 
   /* un nome normale non si tocca */
   lnReset(); lnScena(40, { ch: 1, passo: 25, linee: false }); const s2 = add("dmxsplit", 100, 400); s2.dmxOut = 2; s2.label = "Splitter palco"; A.dmxLineeAccendi(true);
   const d2 = docFintoPL(); A.schedaDmxPdf(d2); ok(d2.testi.some((x) => /da Splitter palco, uscita 1$/.test(x.t)), "nome normale: intero e con l'uscita");
+  lnReset();
+});
+/* ═══ Pezzetti 2 (30/11/2026): N2, M2-M4, testi, test mancante dello stativo ═══ */
+t("Pezzetti 2 · N2: dopo l'alone del titolo il tratto torna «miter» (e l'alone resta arrotondato)", () => {
+  const chiamate = [];
+  const doc = { setFont() {}, setFontSize() {}, setDrawColor() {}, setLineWidth() {}, setTextColor() {}, text() {}, setLineJoin: (v) => chiamate.push(v) };
+  A.pdfTitoloVista(doc, { M: 16 }, "INGRESSI");
+  eq(chiamate, ["round", "miter"], "alone con spigoli arrotondati, poi il tratto di serie per chi disegna dopo");
+  const doc2 = { setFont() {}, setFontSize() {}, setDrawColor() {}, setLineWidth() {}, setTextColor() {}, text() {} };   /* jsPDF senza setLineJoin: niente errori */
+  A.pdfTitoloVista(doc2, { M: 16 }, "INGRESSI");
+});
+t("Pezzetti 2 · M2/M3: un guasto di dmxFissa si vede in console e non spezza save(), l'accensione né «Riassegna»", () => {
+  lnReset(); lnScena(40, { ch: 4, passo: 25, linee: false });
+  const avvisi = [], c0 = A.console, f0 = A.dmxFissa;
+  A.console = { log() {}, error() {}, info() {}, debug() {}, warn: (...a) => avvisi.push(a.map(String).join(" ")) };
+  try {
+    A.dmxFissa = () => { throw new Error("guasto finto"); };
+    A.dmxAccendi(true);   /* prima: l'eccezione usciva da dmxAccendi con state.dmx già acceso */
+    ok(A.dmxAttiva(), "la patch è accesa anche se dmxFissa si rompe");
+    ok(avvisi.some((x) => /accensione/.test(x) && /guasto finto/.test(x)), "accensione: avviso in console, non muto: " + avvisi.join(" | "));
+    const r = A.save(); ok(r !== undefined, "save() arriva in fondo e restituisce un esito");
+    ok(avvisi.some((x) => /indirizzi DMX non scritti/.test(x)), "save: avviso in console (M2)");
+    A.dmxRiassegna(); ok(avvisi.some((x) => /riassegna/.test(x)), "riassegna: avviso in console");
+  } finally { A.dmxFissa = f0; A.console = c0; lnReset(); }
+});
+t("Pezzetti 2 · M4: lo stesso indirizzo riscritto in un'altra forma non si fissa «a mano» (sorgente del gestore dei campi U/A)", () => {
+  const src = readFileSync(join(root, "app.js"), "utf8");
+  const i = src.indexOf('["pDxU","pDxA"].forEach'); ok(i > 0, "il gestore dei campi c'è");
+  const blocco = src.slice(i, i + 3200);
+  ok(/if\(r0 && !r0\.fix && r0\.u===u && r0\.a===a\)\{ dmxCampiRiscrivi\(\); return; \}/.test(blocco) && blocco.indexOf("r0.u===u") < blocco.indexOf("fix:true"), "prima di scrivere {fix:true}, un indirizzo uguale a quello già assegnato esce senza scrivere");
+});
+t("Pezzetti 2 · testi: «Userai cavo DMX da 110 Ω» al posto di «Cavo DMX da 110 Ω.», «dislivelli del terreno» (IT e EN)", () => {
+  lnReset(); lnScena(40, { ch: 4, passo: 25, linee: false });
+  const src = readFileSync(join(root, "app.js"), "utf8");
+  ok(/"Userai cavo DMX da 110 Ω\."/.test(src) && !/"Cavo DMX da 110 Ω\."/.test(src), "il testo nuovo c'è, il vecchio no");
+  ok(!/o dislivello[;)"]/.test(src) && /o dislivelli del terreno/.test(src), "IT: nessun «o dislivello» rimasto");
+  const doc = A.DOC_EN; const chiavi = Object.keys(doc).filter((k) => /duty cycle.{0,40}dislivell/.test(k));   /* la nota della stima elettrica (le altre frasi con «dislivelli» parlano del percorso sul palco) */
+  ok(chiavi.length >= 4 && chiavi.every((k) => /dislivelli del terreno/.test(k) && /ground level differences/.test(doc[k]) && !/elevation change/.test(doc[k])), "EN: tutte le frasi con «dislivelli del terreno» hanno «ground level differences» (" + chiavi.length + ")");
+  lnReset();
+});
+t("Pezzetti 2 · stativo alla stessa altezza e nella stessa fila di un appeso senza struttura: NON è la stessa barra → 8 m, gruppi DMX diversi (mutazioni R5/R11)", () => {
+  lnReset();
+  const s = add("parluci", 3000, 200); A.mountSet(s, { mode: "stand", h: 400 }); A.dmxImposta(s, { ch: 4 });
+  const a = d4Appeso(3300, 220, { h: 400 });
+  eq(A.cabQuotaCm(s), 400, "lo stativo ha la sua altezza scritta: 4 m"); eq(A.cabQuotaCm(a), 400, "l'appeso senza struttura: 4 m");
+  eq(A.cabSalitaM(s, a), 8, "stativo + appeso senza struttura, stessa altezza e stessa fila: giù e su (R11: la barra comune vale solo fra due appesi)");
+  const k = A.dmxGruppiChiavi([{ it: s }, { it: a }]);
+  ok(k[s.id] !== k[a.id], "e stanno in gruppi diversi (R5: lo stativo non entra nel gruppo «appesi senza struttura»): " + JSON.stringify(k));
+  const b = d4Appeso(3600, 230, { h: 400 });
+  eq(A.cabSalitaM(a, b), 0, "controllo: due appesi senza struttura nella stessa fila restano la stessa barra");
   lnReset();
 });
 await Promise.all(attese);   /* i test asincroni registrati dopo il primo «await» (Versioni L4) si aspettano prima del riepilogo */
