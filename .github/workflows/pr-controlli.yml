@@ -33,6 +33,8 @@ jobs:
         run: node build.mjs --check
       - name: Test motori frontend
         run: node --test test/engines.test.mjs
+      - name: Test dei testi dell'interfaccia in più lingue
+        run: node --test test/i18n.test.mjs
       - name: Test pagine della biglietteria
         run: node --test test/biglietteria.test.mjs test/bgl-*.test.mjs
       - name: Test del programma di sala

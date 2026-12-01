@@ -16,9 +16,16 @@ import { inflateSync } from "node:zlib";   /* il testo dei PDF pubblicati sta in
 import { execFileSync } from "node:child_process";   /* per far controllare app.js al parser vero */
 import { pdfSintetico } from "./pdf-sintetico.mjs";   /* PDF finto per le prove della planimetria da PDF */
 import { createHash } from "node:crypto";   /* lo SHA-256 delle librerie in vendor/ (booleane, 20/10/2026) */
+import { applicaMarcatori } from "../scripts/i18n-build.mjs";   /* test dei testi marcati nell'HTML (I18N L2) */
 import { datiDallaLanding } from "../ops/anteprima-social.mjs";   /* l'anteprima social si pesca dalla landing: qui si verifica che sia ancora quella */
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+/* I18N (30/11/2026): nella shell e nel template i testi dell'HTML sono marcati (data-t…, ⟦chiave⟧). I test che cercano il markup italiano di sempre
+   lo leggono da qui: shell senza data-t, template con i marcatori già sostituiti dall'italiano di i18n/it.json (identici a prima). */
+const senzaDataT = (h) => h.replace(/ data-t(?:-[a-z-]+)?="[A-Za-z0-9_.]+"/g, "");
+let _shellIt = null, _templateIt = null;   /* una volta sola: sono file grandi */
+const leggiShell = () => (_shellIt ??= senzaDataT(readFileSync(join(root, "app/index.html"), "utf8")));
+const leggiTemplate = () => (_templateIt ??= senzaDataT(applicaMarcatori(readFileSync(join(root, "index.template.html"), "utf8"), JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8"))).html));
 const appjs = readFileSync(join(root, "app.js"), "utf8");   /* l'app e' nel bundle defer app.js (build.mjs) */
 const stylesCss = readFileSync(join(root, "src/styles.css"), "utf8");   /* il CSS e' sorgente: alcuni comportamenti (lock delle pedane) vivono li' */
 
@@ -3617,7 +3624,7 @@ t("etichetta: il campo sta staccato dai bottoni in TUTTE le modalità", () => {
   /* 28/07 — il riordino B3 ha messo i bottoni Intero/Sigla/Nascosto SOPRA il campo, ma il margine di
      stacco stava sul blocco dei bottoni: con «Intero» il riquadro finiva incollato, con «Sigla» il
      margin-top di pAbbrWrap lo salvava. Lo stacco ora sta sul campo. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const mode = (html.match(/<div id="pLblModeWrap"[^>]*>/) || [""])[0];
   eq(mode.indexOf("margin-top"), -1, "niente margine inline sul blocco dei bottoni: " + mode);
   ok(stylesCss.indexOf("#props #pLabelWrap{margin-top:6px}") > -1, "lo stacco sta sul campo nome");
@@ -3629,7 +3636,7 @@ t("dimensione, rotazione e distanza fra i due: slider su una riga", () => {
      28/07 sera — stessa richiesta per la distanza della postazione a 2 («deve avere sempre lo
      slider»): era l'unica misura continua del pannello rimasta a campo numerico, e allontanare i
      due leggii si capisce guardandoli muoversi. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const size = (html.match(/<div id="pLblSizeWrap"[^>]*>/) || [""])[0];
   ok(size.indexOf('class="sldrow"') > -1, "Dimensione: etichetta, slider e valore sulla stessa riga");
   ok(html.indexOf('<input type="range" id="pLblSize"') > -1, "e resta uno slider");
@@ -3798,7 +3805,7 @@ t("Doppio clic sugli slider: il ripristino segue le strade del trascinamento (in
   } finally { A.Event = prima; }
 });
 t("Doppio clic sugli slider (sorgente): ogni cursore del pannello dichiara il valore di serie, o sta in un elenco di eccezioni", () => {
-  const html = readFileSync(join(root, "index.template.html"), "utf8");
+  const html = leggiTemplate();
   const ids = [...html.matchAll(/<input\b[^>]*\btype="range"[^>]*>/g)].map((m) => (m[0].match(/\bid="([A-Za-z0-9_]+)"/) || [])[1]).filter(Boolean);
   ok(ids.length >= 12, "trovati i cursori: " + ids.length);
   const senza = ids.filter((id) => !(id in A.SLIDER_SERIE) && !(id in A.SLIDER_SENZA_SERIE));
@@ -3868,7 +3875,7 @@ t("Scala: «Lunghezza reale» è solo nel pannello: nessun avviso dell'audit, ne
   A.scaleAdegua(); A.render && A.render();
   eq(s.d, 83, "render e motore non toccano una scala a mano");
   ok(!/pedata|lunghezza reale/i.test(av), "nessun avviso sulla pedata: " + av);
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="pScalaRealeWrap"/.test(html) && /id="bScalaReale"[^>]*>Lunghezza reale</.test(html) && /id="grpScalaRealeWrap"/.test(html) && /id="bGrpScalaReale"[^>]*>Adegua tutte le scale</.test(html), "i due pulsanti sono nella pagina");
   ok(/style="font-size:11px;margin:0 0 4px"/.test(html.slice(html.indexOf('id="pScalaRealeTxt"') - 60, html.indexOf('id="pScalaRealeTxt"') + 80)), "testo piccolo (11 px), una riga");
 });
@@ -4093,7 +4100,7 @@ t("CAT-01: «cassa» al singolare trova le casse PA", () => {
   ok(/(^|\s)cassa(\s|$)/.test(A.TYPES.sub218.alias || ""), "e sul sub");
 });
 t("A11Y-SEL: i select orfani di label visibile hanno il nome accessibile", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(html.indexOf('<select id="pMike" aria-label="Microfonazione">') > -1);
   ok(/<select id="pAscolto" aria-label="Ascolto[^"]*">/.test(html));
 });
@@ -4300,7 +4307,7 @@ t("la rotazione non salta a 0 mentre stai digitando", () => {
      "campo vuoto a metà digitazione: non deve ruotare l'elemento a 0");
 });
 t("il controllo Disegno si chiama «Seduto» · «In piedi» · «Strumento», non più «Illustrato» / «Schematico» (18/11: prima «Postazione» / «Strumento solo»)", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(html.indexOf(">Seduto</button>") > -1, "il primo bottone dice cosa disegna");
   ok(html.indexOf(">In piedi</button>") > -1, "il secondo pure");
   ok(html.indexOf(">Strumento</button>") > -1, "il terzo pure");
@@ -5206,7 +5213,7 @@ t("Differenze versioni: il confronto in dettaglio (palco solo in profondità, or
   reset();
 });
 t("Differenze versioni: il riquadro dell'Esporta (nascosto di serie, solo lettura) e «Copia testo» sono nell'HTML e collegati", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="pdfDiff"[^>]*hidden/.test(html) && ["pdfDiffT", "pdfDiffL", "pdfDiffMotivo", "pdfDiffCopia"].every((i) => html.indexOf('id="' + i + '"') > -1), "il riquadro nascosto di serie, con titolo, elenco, motivo e pulsante");
   ok(/try\{ renderDiffVersioni\(\); \}catch\(_e\)\{\}\n  try\{ renderAllegati\(\); \}catch\(_e\)\{\}\n\}/.test(appjs), "si aggiorna a ogni apertura dell'Esporta (renderPdfUltimo)");
   ok(/navigator\.clipboard\.writeText\(t\)\.then\(function\(\)\{ showToast\("Testo copiato"\); \}/.test(appjs), "«Copia testo» copia negli appunti");
@@ -5310,7 +5317,7 @@ t("Output list Service: blocchi da 16 uscite (1-16, 17-32), mai pagine vuote, «
   reset();
 });
 t("Output list Service: menu «Formato dell'output list» nell'Esporta (Semplice di serie, nascosto senza output list) e collegato all'export", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="pdfOutFmt"[^>]*hidden/.test(html) && /id="pdfOutFormato"/.test(html), "il menu c'è, nascosto finché non c'è l'output list");
   ok(/<select id="pdfOutFormato"><option value="semplice" selected>Semplice<\/option><option value="service">Service<\/option>/.test(html), "Semplice è il predefinito");
   ok(/bo\.hidden=!\(_pdfTechPages\|\|\[\]\)\.some\(function\(p\)\{ return p\.key==="outputlist"; \}\)/.test(appjs), "compare solo con l'output list fra le pagine");
@@ -5431,7 +5438,7 @@ t("Ordina come il service: servizio dello stato (normalizeState tiene solo cose 
   s0.cab.servizio = { n: 99, pins: ["k"], res: {} }; eq(A.normalizeState(s0).cab.servizio.n, 1, "n fuori range: il default (1)");
   s0.cab.servizio = { n: 1, pins: [], res: {} }; ok(!("servizio" in A.normalizeState(s0).cab) || A.normalizeState(s0).cab.servizio === null, "vuoto: nessun segno");
   s0.cab.servizio = "ciao"; ok(!A.normalizeState(s0).cab.servizio, "non un oggetto: via");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(["svcOrdModal", "svcOrdN", "svcOrdSum", "svcOrdErr", "svcOrdLista", "svcOrdAnnulla", "svcOrdGo", "svcOrdRip", "svcOrdFatto"].every((i) => html.indexOf('id="' + i + '"') > -1), "la finestra: anteprima, righe riservate, Applica, Annulla, Ripristina");
   ok(/id="svcOrdModal" hidden/.test(html), "chiusa di serie");
   ok(/so\.id="svcOrdBtn"; so\.className="btn svc-btn"; so\.textContent="Ordina come il service";/.test(appjs) && /so\.addEventListener\("click", function\(e\)\{ e\.stopPropagation\(\); servizioFinestra\(\); \}\)/.test(appjs), "il pulsante accanto a «Righe di servizio», apre la finestra");
@@ -5441,7 +5448,7 @@ t("Ordina come il service: servizio dello stato (normalizeState tiene solo cose 
 });
 t("Ordina come il service: archi = una sola riserva a fine famiglia (non dopo ogni sezione); default 1", () => {
   eq(A.SERVIZIO_N_DEFAULT, 1, "default di una riga riservata per sezione");
-  ok(/id="svcOrdN" maxlength="1" value="1"/.test(readFileSync(join(root, "app/index.html"), "utf8").replace('inputmode="numeric" ', "")), "e la finestra parte da 1");
+  ok(/id="svcOrdN" maxlength="1" value="1"/.test(leggiShell().replace('inputmode="numeric" ', "")), "e la finestra parte da 1");
   svFix(["rio3224d2"], [["bassstand", 1], ["vlnpost", 2], ["violoncello", 2], ["contrabbasso", 1], ["astamic", 2]]);
   const p = A.servizioPiano(2); ok(p.ok, p.motivo);
   eq(p.righe.filter((r) => r.tipo === "sezione").map((r) => r.nome), ["Basso", "Violini I", "Celli", "Contrabbassi", "Voci"], "sezioni d'archi separate nell'elenco");
@@ -5593,7 +5600,7 @@ t("Quota da terra: palco su palco (il più alto fra i blocchi), pedana su pedana
   reset();
 });
 t("Quota da terra: opzione nel pannello del blocco, documento (non della scena), normalizzata, collegata al disegno", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="blkDaTerra"/.test(html) && /Quote delle pedane «da terra»/.test(html), "la casella nel pannello del blocco");
   ok(/c\.addEventListener\("change", function\(\)\{\s*if\(c\.checked\) state\.quoteDaTerra=true; else delete state\.quoteDaTerra;\s*save\(\); render\(\);/.test(appjs), "accende e spegne il campo, salva e ridisegna");
   ok(/var _dt=document\.getElementById\("blkDaTerra"\); if\(_dt\) _dt\.checked=quotaDaTerraOn\(\);/.test(appjs), "la casella mostra il valore del progetto");
@@ -5641,7 +5648,7 @@ t("Coerenza 2: «Allegati richiesti» — elenco libero con stato, avviso se res
   A.state.allegatiRichiesti = [{ n: "Planimetria", s: "da chiedere" }]; eq(ccId("allegati-da-chiedere")[0].testo, "Allegato ancora da chiedere: Planimetria.", "uno da chiedere");
   A.state.allegatiRichiesti = [{ n: "Planimetria", s: "da chiedere" }, { n: "Piano luci", s: "da chiedere" }, { n: "Rider band", s: "ricevuto" }]; eq(ccId("allegati-da-chiedere")[0].testo, "2 allegati ancora da chiedere: Planimetria, Piano luci.", "due da chiedere, il ricevuto non conta");
   const st = JSON.parse(JSON.stringify(A.state)); eq(A.normalizeState(st).allegatiRichiesti.length, 3, "normalizeState li tiene"); st.allegatiRichiesti = [{ n: "", s: "x" }]; ok(!("allegatiRichiesti" in A.normalizeState(st)), "voci vuote: il campo sparisce"); st.allegatiRichiesti = "ciao"; ok(!("allegatiRichiesti" in A.normalizeState(st)), "non un elenco: via");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="pdfAllegati"/.test(html) && ["pdfAllegatiLista", "pdfAllegatiNome", "pdfAllegatiAgg"].every((i) => html.indexOf('id="' + i + '"') > -1), "l'elenco nell'Esporta: lista, nome, Aggiungi");
   ok(/l\.push\(\{n:t, s:"da chiedere"\}\)/.test(appjs) && /l\[i\]\.s=\(l\[i\]\.s==="ricevuto"\) \? "da chiedere" : "ricevuto"/.test(appjs), "si aggiunge «da chiedere» e il clic alterna lo stato");
   ok(/var CAMPI_DOCUMENTO=\[[^\]]*"allegatiRichiesti"/.test(appjs), "campo del documento"); reset();
@@ -5690,7 +5697,7 @@ t("Misure in uscita: cambiando stile cambiano INSIEME etichetta, legenda, materi
   reset();
 });
 t("Misure in uscita: il menu «Stile delle misure» nell'Esporta, il campo del progetto (solo i tre stili, mai «std»), ogni punto passa da una funzione sola", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/<select id="pdfMisStile"><option value="std" selected>[^<]*<\/option><option value="mx">12mX2mX40cm<\/option><option value="xh">12x2 H40<\/option><option value="mt">mt 12 x 2 x h 0,40<\/option>/.test(html), "il menu con i quattro stili, «come sempre» di serie");
   ok(/if\(f\.value==="mx" \|\| f\.value==="xh" \|\| f\.value==="mt"\) state\.misureStile=f\.value; else delete state\.misureStile;/.test(appjs), "scegliendo «come sempre» il campo sparisce");
   ok(/var msSel=document\.getElementById\("pdfMisStile"\); if\(msSel\) msSel\.value=misureStile\(\);/.test(appjs), "il menu mostra lo stile del progetto");
@@ -5740,7 +5747,7 @@ t("Nascondi misura pedane: salvataggio/riapertura (campo valido, sconosciuto can
   ok(/var CAMPI_DOCUMENTO=\[[^\]]*"pedMisure"/.test(appjs), "campo del documento (uguale in tutte le scene)");
   const it = { id: "q1", type: "pedana", x: 100, y: 100, w: 200, d: 100, h: 40, dimSide: "none" };
   eq(A.sanitizeItems([it])[0].dimSide, "none", "dimSide none sopravvive alla sanitizzazione");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/<select id="pdfPedMis">.*value="h".*value="none"/.test(html) && /data-v="none" id="pDimSideNone">Nessuna/.test(html), "select nell'Esporta e chip «Nessuna»");
   reset();
 });
@@ -6542,7 +6549,7 @@ t("ranking: il nome batte l'alias ('tastiera' → Tastiera prima)", () => {
 /* Revisione 25/09: la stessa lista si chiamava Input list, Lista ingressi e Channel list a seconda di
    dove la si guardava (pannello, pagine del PDF, ricerca). Un nome solo per lista. */
 t("le liste hanno un nome solo: Channel list e Monitor list", () => {
-  const vis = (appjs + "\n" + readFileSync(join(root, "app/index.html"), "utf8").replace(/<!--[\s\S]*?-->/g, "")).split("\n").map((l) => l.replace(/\/\*.*?\*\//g, "")).filter((l) => !/^\s*(\/\*|\*|\/\/)/.test(l)).filter((l) => !/^DOC_EN(_TIPI|_BASI)?=/.test(l)).join("\n");   /* il dizionario del documento in INGLESE (17/11/2026) dice «Input list», il termine dei rider USA: l'interfaccia italiana resta «Channel list» */
+  const vis = (appjs + "\n" + leggiShell().replace(/<!--[\s\S]*?-->/g, "")).split("\n").map((l) => l.replace(/\/\*.*?\*\//g, "")).filter((l) => !/^\s*(\/\*|\*|\/\/)/.test(l)).filter((l) => !/^DOC_EN(_TIPI|_BASI)?=/.test(l)).join("\n");   /* il dizionario del documento in INGLESE (17/11/2026) dice «Input list», il termine dei rider USA: l'interfaccia italiana resta «Channel list» */
   for (const vecchio of [/"[^"\n]*\bInput list\b[^"\n]*"/, /"[^"\n]*\binput list\b(?! lista)[^"\n]*"/, /"Lista ingressi"/, /"Lista monitor"/, /<b>Input list<\/b>/, /Chiudi l'input list/]) {
     const m = vis.match(vecchio);
     ok(!m || /kw:|channel list input list/.test(m[0]), "nome vecchio ancora visibile: " + (m && m[0]));
@@ -6893,7 +6900,7 @@ t("poltrona sì/no dal pannello: una sola seduta, misure che tornano", () => {
   A.voceInPoltrona(c, true); eq(c.d, d0, "il cantante con la giraffa era già più profondo: resta"); eq(c.w, 89);
   A.voceInPoltrona(c, false); eq([c.w, c.d], [70, d0]);
   const r = A.recalcItemDims, v = { type: "corista", poltrona: true, w: 70, d: 88 }; r(v); eq([v.w, v.d], [89, 91], "riaprendo il progetto l'ingombro si ricalcola");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="pPoltronaV"/.test(html), "la casella «Poltrona» nel pannello delle voci");
   ok(/pPoltronaV"\)\.addEventListener\("change"[\s\S]{0,200}voceInPoltrona\(it, on\)/.test(appjs), "la casella chiama voceInPoltrona");
 });
@@ -7344,7 +7351,7 @@ t("colore di truss, tendaggi e linea del sipario (elenco chiuso, `tinta`): solo 
   eq(A.state.items.map((x) => x.tinta), ["nero", "grigio", "nero", undefined], "round-trip esporta/importa JSON: la tinta resta, dove non c'era non compare");
   ok(!/"tinta":"argento"/.test(json), "il colore di serie non viene mai scritto nel file");
   /* 5. il pannello e il gestore (il markup sta nella shell, il codice in app.js) */
-  const shellHtml = readFileSync(join(root, "app/index.html"), "utf8");
+  const shellHtml = leggiShell();
   ok(shellHtml.includes('id="pTintaWrap"') && shellHtml.includes('id="pTintaSeg"'), "il gruppo «Colore» esiste nella shell");
   ok(appjs.includes("[data-tinta]") && appjs.includes("TINTA_ETICHETTE"), "il gestore dei pulsanti esiste");
   ok(/group\("Disegno", null, \[[^\]]*"pTintaWrap"/.test(appjs), "sta nel gruppo Disegno del pannello (su iPhone: scheda Disegno, niente scroll)");
@@ -7397,7 +7404,7 @@ t("colore per famiglia (23/11): opzione di progetto spenta di serie, alone sotto
   ok(mu.length > 0, "il faro su stativo ha il suo disegno dello stativo");
   ok(mk.indexOf('class="famcol') > -1 && mk.indexOf(mu) > -1 && mk.indexOf('class="famcol') < mk.indexOf(mu), "faro su stativo: l'alone viene PRIMA dello stativo (non lo copre)");
   /* il controllo e il CSS */
-  const shellHtml = readFileSync(join(root, "app/index.html"), "utf8");
+  const shellHtml = leggiShell();
   ok(shellHtml.includes('id="pdfFamCol"'), "il controllo «Colore per famiglia» esiste nella shell (Esporta)");
   ok(appjs.includes("state.coloreFamiglie===true) s += famColoreAlone"), "l'alone è disegnato prima dell'arte");
   const lum = (hex) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
@@ -7536,7 +7543,7 @@ t("le maniglie portano con se' il reparto, cosi' i lucchetti dei layer valgono a
    musicisti illustrati. ---- */
 console.log("\nSpecchia (azione di riga):");
 t("il comando sta nella riga di Duplica ed Elimina, non piu' in una spunta sepolta", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const riga = /<div class="btns" id="pActRow">([^]*?)<\/div>/.exec(html);
   ok(riga, "la riga azioni c'e'");
   ["pMirror", "pDup", "pDel"].forEach((id) => ok(riga[1].indexOf('id="' + id + '"') > -1, "manca " + id + " nella riga"));
@@ -7712,7 +7719,7 @@ t("Ascolti: il nome suggerito è la famiglia di chi il monitor serve, solo se è
   reset();
 });
 t("Ascolti: il suggerimento è nel pannello dell'elemento e un clic lo scrive in «Per chi»", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="pPerChiSugg"/.test(html) && html.indexOf('id="pPerChiSugg"') > html.indexOf('id="pPerChiWrap"'), "c'è la riga del suggerimento dopo «Per chi»");
   const sync = appjs.slice(appjs.indexOf("«Per chi» (A1, 03/11)"), appjs.indexOf("«Per chi» (A1, 03/11)") + 1500);
   ok(/monitorFamigliaSuggerita\(it\)/.test(sync) && /pPerChiSugg/.test(sync) && /sg\.hidden=!sf;/.test(sync), "il pannello lo calcola e lo mostra solo se c'è");
@@ -8055,10 +8062,10 @@ t("distanza leggio: si salva, si rilegge nei limiti, e Dividi lascia il leggio d
 });
 t("distanza leggio: il cursore nel pannello c'è, con «Standard» e per tutta la selezione", () => {
   reset();
-  const htmlApp = readFileSync(join(root, "app/index.html"), "utf8");
+  const htmlApp = leggiShell();
   ok(/id="pLegDist" min="-30" max="60"/.test(htmlApp) && /id="pLegDistReset"/.test(htmlApp) && /id="grpLegDist"/.test(htmlApp), "cursore singolo, reset e cursore di gruppo nel markup");
   eq(A.leggioDistScritta(0), "dallo strumento", "0 = la distanza standard");
-  { const h = readFileSync(join(root, "app/index.html"), "utf8");   /* 23/11: etichetta su una riga, «dallo strumento» non più sotto il cursore a standard */
+  { const h = leggiShell();   /* 23/11: etichetta su una riga, «dallo strumento» non più sotto il cursore a standard */
     ok(/<label for="pLegDist">Distanza leggio<\/label>/.test(h) && /id="pLegDistNota" class="prop-hint"><\/span>/.test(h), "etichetta breve e nota vuota di partenza");
     ok(/id="pLegDist"[^>]*aria-label="Distanza del leggio dal corpo dello strumento"/.test(h), "il significato sta nell'aria-label"); }
   eq(A.leggioDistScritta(-12), "più vicino allo strumento", "negativo = più vicino");
@@ -8211,7 +8218,7 @@ t("Materiali richiesti: caselle e alternativa si normalizzano, si salvano e si r
   s5Fix([{ id: "g", type: "grancoda", x: 100, y: 100, by: "Teatro", alternativa: "tastiera" }, { id: "l", type: "leggio", x: 200, y: 200 }]); A.state.rider.materiali = true; A.state.rider.luciLeggii = true;
   A.loadDoc(JSON.parse(A.docToJSON()));
   eq([A.state.rider.materiali, A.state.rider.luciLeggii, A.state.items[0].alternativa], [true, true, "tastiera"], "salva e riapri");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="rdMateriali"/.test(html) && /id="rdMaterialiCopia"/.test(html), "casella e pulsante «Copia testo per la mail» nel pannello del rider");
   ok(/id="rdLuciNoFumo"/.test(html) && /id="rdLuciSeparata"/.test(html) && /id="rdLuciLeggii"/.test(html), "le tre caselle delle luci");
   ok(/id="pAlternativa"/.test(html), "e il campo «Se non disponibile» nel pannello dell'elemento");
@@ -8376,7 +8383,7 @@ t("Acustico: i controlli «Prima di esportare» sulle liste audio tacciono; segn
   reset();
 });
 t("Sonorizzazione e orari nell'interfaccia: scelta accanto al tipo di evento, campi nel pannello rider", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="evSon"[^>]*>\s*<option value="amplificato">Amplificato<\/option><option value="acustico">Acustico<\/option><option value="misto">Misto<\/option>/.test(html), "selettore nel popover dell'evento");
   ok(/id="evSonM"/.test(html), "e nel pannello Evento (telefono)");
   ok(["rdCamerini", "rdParcheggi", "rdOrLoadIn", "rdOrAllestimento", "rdOrSoundcheck", "rdOrConcerto", "rdOrLoadOut"].every((id) => html.indexOf('id="' + id + '"') > -1), "camerini, parcheggi e i cinque orari");
@@ -8419,7 +8426,7 @@ t("Pesi (kg) nel PDF: opzione del progetto, spenta di serie", () => {
   eq(A.normalizeState({ _v: A.SCHEMA_VERSION, items: [], inputs: [], outputs: [], pdfPesi: "si" }).pdfPesi, undefined, "da un file: solo un true esplicito");
   eq(A.normalizeState({ _v: A.SCHEMA_VERSION, items: [], inputs: [], outputs: [], pdfPesi: true }).pdfPesi, true, "e il true resta");
   ok(A.CAMPI_DOCUMENTO.indexOf("pdfPesi") > -1, "vale per tutte le varianti");
-  ok(/<label class="chk" id="pdfPesiRow"><input type="checkbox" id="pdfPesi">/.test(readFileSync(join(root, "app/index.html"), "utf8")), "la casella c'è, senza «checked»");
+  ok(/<label class="chk" id="pdfPesiRow"><input type="checkbox" id="pdfPesi">/.test(leggiShell()), "la casella c'è, senza «checked»");
   eq((stylesCss.match(/body:not\(\.f-esporta\) #pdfPesiRow,/g) || []).length, 2, "sta in «Altre opzioni», su telefono e scrivania");
   ok(/A\.weightKg>0&&pdfPesiOn\(\)\?" · peso ~"/.test(appjs), "anche l'audit in PDF la rispetta");
   delete A.state.pdfPesi;
@@ -8444,7 +8451,7 @@ t("pedane coperte: il clic ripetuto passa a quello sotto, e la pedana si sposta 
      && /if\(_selSotto\) g=_selSotto;/.test(appjs), "l'elemento selezionato vince anche se coperto");
   /* «Sposta solo la pedana» (16/09) non c'è più: dal 29/09 la pedana si sposta da sola DI PARTENZA e
      l'aggancio si accende per pedana (test «pedane sganciate» più sotto). */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(!/id="pRiserSolo"/.test(html) && !/pRiserSoloWrap/.test(appjs) && !/pedanaSola\s*=/.test(appjs), "il vecchio interruttore è tolto: un solo comando per la stessa cosa");
 });
 
@@ -8508,7 +8515,7 @@ t("testo libero: dimensione molto più grande, colori rapidi, e Alt + trascina s
   eq(A.state.items.find((x) => x.id === "w1").lblSize, 34, "un'etichetta resta tagliata a 34");
   ok(/getElementById\("pLblSize"\)\.max = lblSizeMax\(it\.type\);/.test(appjs), "lo slider cambia massimo col tipo");
   /* colore */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="pTxtSwatches"/.test(html) && /var TXT_COLORI=\[/.test(appjs), "ci sono i colori rapidi");
   ok(/if\(document\.activeElement!==_ci\) _ci\.value=_tc;/.test(appjs), "il selettore aperto non viene riscritto");
   /* Alt + trascina = un passo di annulla */
@@ -8549,7 +8556,7 @@ t("gli sgabelli hanno un tipo, e il cartiglio dice quali portare", () => {
   const back = A.state.items.find((x) => x.type === "sgabello" && x.sgabTipo === "voce");
   ok(back, "sgabTipo resta dopo il salvataggio");
   /* pannello e ricerca */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="pSgabTipo"/.test(html) && /"pKeysWrap","pSgabWrap"/.test(appjs), "c'è il Tipo nel gruppo Accessori");
   ok(/if\(!it\.label \|\| it\.label===primo\) it\.label = \(v==="generico"\) \? "" : SGAB_TIPI\[v\]\.nome;/.test(appjs), "il nome segue il tipo, senza scavalcare quello scritto a mano");
   ok(/entries\.push\(\{k:"sgabello", nome:SGAB_TIPI\[k\]\.nome, over:\{sgabTipo:k, label:SGAB_TIPI\[k\]\.nome\}/.test(appjs), "cercando, lo sgabello nasce col suo tipo");
@@ -8589,7 +8596,7 @@ t("il cartiglio si alza quando c'e' la riga dei totali", () => {
   ok(pieno > vuoto, "va contata, o la scala automatica sceglie una scala che poi non entra");
 });
 t("il costruttore lavora SOLO la forma del palco", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   eq(/id="bAddPedana"/.test(html), false, "«+ Pedana» non deve stare nel costruttore");
   ok(/id="bAddBlock"/.test(html) && /id="bAddSemi"/.test(html), "blocchi e semicerchio restano");
   ok((A.__catEntries || []).some(e => e.k === "pedana"), "la pedana si prende dal catalogo");
@@ -9386,7 +9393,7 @@ t("STEREO · ricerca: le voci nuove non tolgono posto ai risultati di sempre (ri
   ok(qa("stereo").includes("DI stereo") && qa("chitarra stereo").length > 0, "le voci stereo si trovano con le loro parole");
 });
 t("STEREO · pannello: pulsante «Stereo» nella catena, voci di catalogo «· stereo» e «DI stereo», lineStereo sopravvive a salva/riapri", () => {
-  ok(/id="pChainSt"/.test(readFileSync(join(root, "index.template.html"), "utf8")), "bottone Stereo nel pannello catena");
+  ok(/id="pChainSt"/.test(leggiTemplate()), "bottone Stereo nel pannello catena");
   ok(/chainToggle\(it, what\)[\s\S]{0,900}what==="stereo"/.test(appjs), "chainToggle gestisce «stereo»");
   ok(/nome:"DI stereo", over:\{diCh:"stereo"/.test(appjs), "voce DI stereo in catalogo/ricerca");
   ok(/over:\{lineStereo:true,/.test(appjs), "voci «· stereo» per chitarre/basso");
@@ -10482,7 +10489,7 @@ t("Testo libero = forma «Solo testo»: scritta in alto a sinistra, nessuna sago
   ok(/addItem\("forma", \{shape:"testo"/.test(appjs), "con shape testo");
 });
 /* ===== Crea elemento, Tappa 2: l'interfaccia dell'editor (13/10/2026) ===== */
-const appHtml = readFileSync(join(root, "app/index.html"), "utf8");
+const appHtml = leggiShell();
 t("crea elemento: modalità rettangolo, domanda di inclusione, Esc annulla", () => {
   ok(/function custDisegnaArea\(/.test(appjs), "custDisegnaArea definita");
   ok(/Includere gli /.test(appjs), "domanda «Includere gli N elementi nell'area?»");
@@ -12629,7 +12636,7 @@ t("Solo planimetria: via «Blocco N» dal centro della pianta; in calibrazione i
   ok(/body\.venue-calib #vistaBanner\{display:none\}/.test(stylesCss), "in calibrazione non si sovrappongono");
 });
 t("Solo planimetria: il comando sta nel pannello Planimetria, con l'occhio, aria-pressed e 44 px col dito", () => {
-  const html = readFileSync(join(root, "index.template.html"), "utf8");
+  const html = leggiTemplate();
   const pannello = html.match(/<div id="venuePanel">[\s\S]*?id="venueBtnDone"/);
   ok(pannello, "pannello Planimetria non trovato");
   const m = pannello[0].match(/<button[^>]*id="venueSolo"[^>]*>[\s\S]*?<\/button>/);
@@ -13783,7 +13790,7 @@ t("Esporta: col mouse la scelta della scala si vede anche in Semplice (16/10); s
   ok(!/#pdfScaleCustomRow/.test(blocco), "la riga della scala personalizzata segue solo il suo hidden");
   ok(!/body:not\(\.f-esporta\) #pdfScaleRow,/.test(stylesCss.slice(0, stylesCss.indexOf("/* ── SEMPLICE, COL MOUSE"))), "dal 23/11 (Esporta V1) la scala sta in vista accanto al formato anche sul telefono");
   ok(!/body:not\(\.f-esporta\) #pdfScaleCustomRow/.test(stylesCss), "e la riga della personalizzata segue solo il suo hidden");
-  ok(/<div id="pdfScaleRow">[\s\S]{0,120}<select id="pdfScale">/.test(appjs + readFileSync(join(root, "app/index.html"), "utf8")), "il selettore è accanto a formato e orientamento");
+  ok(/<div id="pdfScaleRow">[\s\S]{0,120}<select id="pdfScale">/.test(appjs + leggiShell()), "il selettore è accanto a formato e orientamento");
 });
 /* 16/10 — Simone: «mi sembra che lo sgabello per timpani non ci sia». Nel disegno c'era (parts.stool!==false), nel cartiglio
    e nei conteggi no: sgabelliDi() non conosceva i timpani e countAccessori() contava solo quello della batteria. */
@@ -14396,7 +14403,7 @@ t("contorni: pannello — X/Y del punto, freccia e raggio del lato (virgola, m, 
   ok(A.custContornoCampo("raggio", "390")); eq(r6(A.custFrecciaMostrata(A.custAnelliDi(ccDi(p.id))[0], 1)), 30, "un raggio su un lato dritto: in fuori");
   eq(A.undoStack.length - passi, 6, "un passo per campo applicato e per Dritto");
   ok(/\["custCcX","x"\],\["custCcY","y"\],\["custCcFreccia","freccia"\]/.test(appjs), "i campi sono collegati");
-  ok(/<label for="custCcFreccia">/.test(appjs + readFileSync(join(root, "app/index.html"), "utf8")) && /aria-label="Punto successivo"/.test(readFileSync(join(root, "app/index.html"), "utf8")), "etichette e nomi leggibili");
+  ok(/<label for="custCcFreccia">/.test(appjs + leggiShell()) && /aria-label="Punto successivo"/.test(leggiShell()), "etichette e nomi leggibili");
 })));
 t("contorni: Arrotonda dal pannello — un angolo (raggio ridotto lo dice), tutti gli angoli, il rettangolo non convertito prende r e resta rettangolo", () => conCampi(() => conContorni(() => {
   precEditor(400, 300);
@@ -15005,7 +15012,7 @@ t("Organico: ordine delle sezioni selezionabile (Fiati prima di serie, Voci e ar
   reset();
 });
 t("Organico: l'ordine è un campo del progetto, normalizzato, scelto nell'Esporta accanto alle altre opzioni delle liste", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="pdfOrgOrd"[^>]*hidden/.test(html) && /<select id="pdfOrgOrdine"><option value="fiati" selected>[^<]*<\/option><option value="voci">[^<]*<\/option><option value="partitura">/.test(html), "il menu c'è, nascosto finché non c'è la pagina Organico, con Fiati prima di serie");
   ok(/bg\.hidden=!\(_pdfTechPages\|\|\[\]\)\.some\(function\(p\)\{ return p\.key==="organico"; \}\);\s*if\(fg\) fg\.value=organicoOrdineId\(\);/.test(appjs), "compare solo con la pagina Organico e mostra il valore del progetto");
   ok(/if\(f\.value==="voci" \|\| f\.value==="partitura"\) state\.organicoOrdine=f\.value; else delete state\.organicoOrdine;/.test(appjs), "scegliendo «Fiati prima» il campo sparisce (progetto identico a prima)");
@@ -15041,7 +15048,7 @@ t("Taglia «N + M»: nome del progetto con la taglia prima del «vN», mai doppi
   const g = A.tagliaSuggerimento(); ok(g && g.nuovo === "Gala di Natale " + g.taglia + " v2" && /^\d+\+\d+$/.test(g.taglia), "suggerisce: " + JSON.stringify(g));
   A.state.titolo = "Gala 41+9"; eq(A.tagliaSuggerimento(), null, "già nel nome: niente"); A.state.titolo = ""; eq(A.tagliaSuggerimento(), null, "nome vuoto: niente");
   s5Fix(orgFix()); A.state.titolo = "Gala"; eq(A.tagliaSuggerimento(), null, "senza voci: niente da proporre");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="pdfOrganico"/.test(html) && /id="pdfTagliaHint"[^>]*hidden/.test(html) && /id="pdfTagliaBtn"/.test(html), "casella, suggerimento nascosto di serie e pulsante nell'Esporta");
   ok(/b\.addEventListener\("click", function\(\)\{\s*var g=tagliaSuggerimento\(\); if\(!g\) return;\s*state\.titolo=g\.nuovo;/.test(appjs), "il pulsante scrive il nome (solo su clic)");
   ok(/if\(orgChk\) orgChk\.checked=pdfOrganicoOn\(\);/.test(appjs) && /if\(orgChk\.checked\) state\.pdfOrganico=true; else delete state\.pdfOrganico;/.test(appjs), "la casella è il campo del progetto");
@@ -15296,7 +15303,7 @@ t("Orari: il suffisso «(TBC)» si accetta senza avvisi e si stampa", () => {
   ok(/Concerto 21:00 \(TBC\)/.test(A.riderHtml()), "e nell'anteprima");
   eq(A.controlliPrimaDelExport().filter((x) => x.id === "segnaposto").length, 0, "nessun avviso sul TBC degli orari");
   A.loadDoc(JSON.parse(A.docToJSON())); eq(A.state.orari.concerto, "21:00 (TBC)", "salva e riapri");
-  ok(!/maxlength="5"/.test(readFileSync(join(root, "app/index.html"), "utf8").split("data-orario").slice(1).map((x) => x.slice(0, 120)).join(" ")), "i campi degli orari non tagliano a cinque caratteri");
+  ok(!/maxlength="5"/.test(leggiShell().split("data-orario").slice(1).map((x) => x.slice(0, 120)).join(" ")), "i campi degli orari non tagliano a cinque caratteri");
   reset();
 });
 /* 27/07: elemento FORMA — un tipo con l'asse `shape`, sei voci nel catalogo, testo dentro. */
@@ -15421,7 +15428,7 @@ t("ogni parola del vocabolario funziona su ENTRAMBE le ricerche", () => {
    marcava "vista": non era mai utilmente visibile, e la welcome card dice gia' le stesse cose.
    Questi test presidiano la rimozione completa: niente markup, CSS o script orfani. */
 console.log("\nStriscia value-proposition (#homePromo, rimossa):");
-const indexHtml = readFileSync(join(root, "app/index.html"), "utf8");
+const indexHtml = leggiShell();
 t("nessun residuo nell'HTML generato", () => {
   ["homePromo", "hp-text", "hp-cta", "hpStart", "hpClose", "hpSeen", "hpDismiss"].forEach(s =>
     ok(indexHtml.indexOf(s) === -1, "residuo in index.html: " + s));
@@ -16209,7 +16216,7 @@ t("sei essenziali (il kit di tutti i giorni), tre sotto «Mostra tutti»", () =>
   ["openface", "hmi", "fresnelled"].forEach((k) => ok(!A.isEss(k), k + ": set strutturato, non kit quotidiano"));
 });
 t("le misure hanno una provenienza dichiarata nel sorgente: niente numeri inventati", () => {
-  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const src = leggiTemplate();
   const blocco = src.slice(src.indexOf("LUCI VIDEO E STUDIO"), src.indexOf("strobo:"));
   ok(blocco.length > 500, "il blocco di catalogo non si trova piu'");
   [/LS 300d II/, /amaran 300c/, /Astra 6X/, /F22c/, /Titan Tube/, /Arrilite/, /M18/, /L7-C/, /SkyPanel/].forEach((rx) =>
@@ -16224,7 +16231,7 @@ console.log("\n— Le istruzioni nominano comandi che esistono —");
    Power. Un'istruzione che nomina un comando inesistente non e' un'imprecisione: manda a cercare
    una cosa che non c'e', e chi non la trova pensa di aver sbagliato lui. */
 t("l'audit manda a comandi che esistono davvero", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ["Attiva Cablaggio elettrico", "attiva Cablaggio audio"].forEach((frase) => {
     eq(appjs.indexOf(frase), -1, "l'audit nomina un comando che non esiste: «" + frase + "»");
   });
@@ -16253,7 +16260,7 @@ console.log("\n— Nomi accessibili dei campi —");
    Questo test guarda il markup STATICO: le righe generate dai motori hanno i loro aria-label
    altrove nella suite. */
 t("ogni campo raggiungibile ha un nome accessibile", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   /* CSS e JS non sono markup: un commento che nomina un <select> non e' un campo (riga 1667). */
   const bianca = (b) => b.replace(/[^\n]/g, " ");
   const markup = html.replace(/<style[\s\S]*?<\/style>/g, bianca).replace(/<script[\s\S]*?<\/script>/g, bianca);
@@ -16282,7 +16289,7 @@ t("ogni campo raggiungibile ha un nome accessibile", () => {
 t("il campo trappola anti-spam non viene annunciato", () => {
   /* fbHp e' l'honeypot: invisibile al mouse ma un lettore di schermo ci sarebbe entrato dentro
      e avrebbe invitato a compilarlo — cioe' a farsi scartare il messaggio. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const riga = html.split("\n").filter((l) => /id="fbHp"/.test(l))[0] || "";
   ok(/aria-hidden="true"/.test(riga), "l'honeypot e' ancora annunciato: " + riga.trim().slice(0, 120));
 });
@@ -16402,7 +16409,7 @@ console.log("\n— Il tasto Consulenza e' via, l'infrastruttura no —");
    header e menu del telefono — mentre pagina, backend, worker e modalita' consulenza restano
    intatti: chi ha gia' una consulenza in corso deve continuare a lavorare. */
 t("l'editor non offre piu' la consulenza", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   /* Si cerca il LINK, non il testo: il commento che spiega perche' e' stato tolto nomina il
      bottone, e un test sulla stringa lo scambierebbe per il bottone stesso.
      E si guardano i DUE punti indicati — header e menu del telefono — non tutto il file: nella
@@ -16948,7 +16955,7 @@ t("il banner della vista si disegna a ogni render", () => {
   const iRender = appjs.indexOf("function render(){");
   const iFine = appjs.indexOf("\n}", appjs.indexOf("scaleInfo", iRender));
   ok(appjs.slice(iRender, iFine).indexOf("renderVistaBanner()") > -1, "non e' dentro render(): il banner resterebbe indietro");
-  ok(/id="vistaBanner"/.test(readFileSync(join(root, "app/index.html"), "utf8")), "manca il nodo nel markup");
+  ok(/id="vistaBanner"/.test(leggiShell()), "manca il nodo nel markup");
 });
 
 t("uscire dalla vista e' un comando che si vede", () => {
@@ -17204,7 +17211,7 @@ t("un elemento solo del suo tipo non fa domande", () => {
   eq(A.lblSizeSiblings(q).length, 0);
 });
 t("la riga della domanda esiste nel pannello, accanto allo slider", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(html.indexOf('id="pLblSizeAll"') > -1, "la riga c'e'");
   ok(html.indexOf('id="pLblSizeAllYes"') > -1, "col suo comando");
   ok(/id="pLblSizeAll"[^>]*hidden/.test(html), "e nasce nascosta: compare solo dopo il gesto");
@@ -17336,7 +17343,7 @@ t("i close-obligati nascono gia' con il loro microfono, anche dentro la zona", (
   ok(A.effOwnMic(kick), "un kick dentro una panoramica tiene il suo mic: nessuno lo riprende da lontano");
 });
 t("il pannello dice cosa entra in channel list, invece di una spunta da interpretare", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(html.indexOf('id="pOwnMicMode"') > -1, "il controllo a due scelte c'e'");
   ok(html.indexOf("Solo panoramico") > -1 && html.indexOf("Mic strumento + panoramico") > -1, "coi nomi giusti");
   eq(html.indexOf('id="pOwnMic"'), -1, "la vecchia spunta e' sparita: un comando solo");
@@ -18609,7 +18616,7 @@ t("il badge non si disegna sopra il banco", () => {
 t("il capolinea si cambia dal pannello del banco, visto che il badge non c'e'", () => {
   /* Senza badge sul disegno serviva un altro accesso al menu: sta nel pannello del banco, dove si
      sta gia' guardando quando ci si chiede dove finiscono i cavi. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="pIsHomeRow"/.test(html), "la riga esiste");
   ok(/id="pHomeChange"/.test(html), "col bottone che apre il menu");
   ok(/hp\.kind==="desk" && hp\.id===it\.id/.test(appjs),
@@ -18676,7 +18683,7 @@ t("con un mixer sul palco l'audit non chiede piu' una stage box", () => {
 t("gli ingressi del mixer generico si dichiarano dal pannello", () => {
   /* Il default e' un punto di partenza, non una verita': senza il campo per correggerlo saremmo noi
      a decidere quanti ingressi ha il banco di un altro — vedi il commento del test qui sopra. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="pLocInWrap"/.test(html), "il blocco del campo esiste nel markup pubblicato");
   ok(/id="pLocIn"[\s\S]{0,400}value="32"/.test(html), "e arriva fino a 32 ingressi");
   ok(/CAB_DEST_LOCALE\[it\.type\]\)\{ it\.ch=\+this\.value/.test(appjs),
@@ -18739,7 +18746,7 @@ t("P1 Il Volo: «Nessun microfono» non produce canali dello strumento, ma tiene
   ok(g0 === 1 && chans(cant).length === 1 && !!A.isAudioSource(cant), "cantante: il canale resta e resta sorgente, come mostra il pannello");
   const gt = add("gtstand", 200, 200), c0 = chans(gt).length; gt.miking = "__nomic__";
   ok(c0 > 0 && chans(gt).length === c0 && !!A.isAudioSource(gt), "chitarra a catena: i prelievi accesi restano canali e la sorgente resta tale");
-  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const src = leggiTemplate();
   ok(/mutSel\(function\(it\)\{ if\(MIKING\[it\.type\] && !VOCE\[it\.type\] && !hasChain\(it\)\)\{ it\.miking=v;/.test(src), "la tendina applica «Nessun microfono» solo dove il pannello la mostra");
   reset();
   add("dm3", 600, 740);
@@ -19505,7 +19512,7 @@ t("ogni scheda del registro porta la sua fonte", () => {
 console.log("\n— Il nome a filo del disegno —");
 
 const ARTE_VERA = A.misuraArte;
-const TEMPLATE_29_09 = readFileSync(join(root, "index.template.html"), "utf8");
+const TEMPLATE_29_09 = leggiTemplate();
 function conArte(box, fn) {   /* il disegno «misura» box per tutta la durata di fn */
   A.misuraArte = () => box; A._arteDi = null;
   try { return fn(); } finally { A.misuraArte = ARTE_VERA; A._arteDi = null; }
@@ -20236,7 +20243,7 @@ t("alternative: un H1, il riquadro «In breve», fatti datati e FAQ dello schema
    già distribuito — ?view= al service, #p= in chat, la PWA installata — che atterra su una pagina di
    marketing invece che sul suo progetto. */
 const landing = readFileSync(join(root, "index.html"), "utf8");
-const shell = readFileSync(join(root, "app/index.html"), "utf8");
+const shell = leggiShell();
 
 t("radice e editor sono due pagine diverse, e ognuna dice di esserlo", () => {
   ok(landing.indexOf("__BUILD_SHA_PLACEHOLDER__") === -1 && landing.indexOf('src="/app.js"') === -1,
@@ -21300,7 +21307,7 @@ await (async () => {
   } catch (e) { fail++; console.log("  ✗ " + nomeT + "\n      " + e.message); }
 })();
 t("Pacchetto: pulsante e finestrella nell'Esporta, ogni documento col suo PDF, cartiglio e «1 di N», gate sugli errori condiviso", () => {
-  const h = readFileSync(join(root, "app/index.html"), "utf8"), a = readFileSync(join(root, "app.js"), "utf8");
+  const h = leggiShell(), a = readFileSync(join(root, "app.js"), "utf8");
   ok(/id="pdfAltZip"[^>]*>Pacchetto \(\.zip\)<\/button>/.test(h), "il pulsante «Pacchetto (.zip)»");
   ok(["pkgModal", "pkgNome", "pkgLista", "pkgVariante", "pkgVersioneHint", "pkgEsempio", "pkgErr", "pkgGo", "pkgAnnulla"].every((id) => h.indexOf('id="' + id + '"') > -1), "la finestrella: nome, lista, variante, suggerimento versione, esempio, errore, pulsanti");
   ok(/if\(zp\) zp\.addEventListener\("click", function\(\)\{ pacchettoApri\(\); \}\);/.test(a) && /if\(pg\) pg\.addEventListener\("click", function\(\)\{ pdfGateErrori\(pacchettoCrea\); \}\);/.test(a), "apre la finestrella; «Crea» passa dal gate sugli errori critici");
@@ -21424,7 +21431,7 @@ t("Controllo prima dell'export, regola 7: manca il luogo (titolo o data scritti,
   reset();
 });
 t("Controllo prima dell'export: la striscia sta in cima all'Esporta, non blocca e il clic seleziona l'elemento", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const lato = html.indexOf('<div class="pdf-exp-side">');
   ok(lato > 0 && html.indexOf('id="pdfPrimaDi"') > lato && html.indexOf('id="pdfPrimaDi"') < html.indexOf('id="pdfScelte"'), "#pdfPrimaDi è il primo blocco della colonna, sopra «Cosa esportare»");
   ok(typeof A.renderPrimaDelExport === "function" || /function renderPrimaDelExport\(/.test(appjs), "la funzione che la disegna c'è");
@@ -21495,7 +21502,7 @@ t("Versione: la casella dell'Esporta imposta e toglie il campo", () => {
   A.versioneImposta(" 12 "); eq(A.state.versione, 12, "spazi ignorati");
   A.versioneImposta("2.7"); eq(A.state.versione, 2, "solo la parte intera");
   ["", "abc", "0", "1000", "-4"].forEach((x) => { A.state.versione = 9; A.versioneImposta(x); ok(!("versione" in A.state), "«" + x + "» toglie il campo"); });
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/<input[^>]*id="pdfVersione"[^>]*inputmode="numeric"[^>]*maxlength="3"/.test(html), "la casella c'è, con la tastiera numerica e al massimo 3 cifre");
   ok(/id="pdfVersioneHint"/.test(html), "e il suggerimento");
   reset();
@@ -21729,7 +21736,7 @@ t("Channel list Service: dinamica e mic alternativo sono scelte del canale, si s
   reset();
 });
 t("Channel list Service: scelta nell'Esporta (Semplice di serie), popup del canale, e il formato Semplice non cambia", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="pdfListaFmt"[^>]*hidden/.test(html) && /id="pdfListaFormato"/.test(html) && /id="pdfListaPerPagina"/.test(html), "i due menu nell'Esporta, nascosti finché non c'è la channel list");
   ok(/<option value="semplice" selected>/.test(html) && /<option value="service">/.test(html), "Semplice è il predefinito");
   ok(/<option value="32" selected>/.test(html) && /<option value="48">/.test(html), "32 canali per pagina di serie, 48 configurabile");
@@ -22477,7 +22484,7 @@ t("ORC-02: il parametro ?model= si consuma dopo l'uso", () => {
    completati dalla prova nel browser fatta a mano (AGENTS.md § 4.5): qui non c'è DOM. */
 t("modelli spenti: modelliAttivi() è false, e l'interruttore sta vicino a custContorniAttivi", () => {
   eq(A.modelliAttivi(), false, "l'interruttore è spento");
-  const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+  const tpl = leggiTemplate();
   ok(tpl.indexOf("function modelliAttivi(){ return false; }") > tpl.indexOf("function custContorniAttivi()"), "definito dopo custContorniAttivi");
   ok(/si spegne con false, mai con un revert/.test(tpl.slice(tpl.indexOf("function custContorniAttivi()"), tpl.indexOf("function modelliAttivi()") + 40)), "con il perché");
   /* i dati restano: si riaccendono girando l'interruttore, senza riscrivere niente */
@@ -22562,7 +22569,7 @@ t("arrivo da un link: l'avvio consuma ?from=, mostra gli avvisi e lascia stare l
   ok(appjs.indexOf('track("app_open"') < i, "app_open conta il from prima che sparisca");
   ok(/\[\?&\]view=/.test(appjs.slice(appjs.indexOf("var allowStartupScenario="), appjs.indexOf("var allowStartupScenario=") + 90)), "?view= e link condivisi restano fuori (allowStartupScenario)");
   /* la riga */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/<div id="riapriBanner" hidden role="status">/.test(html), "l'elemento c'è, nascosto e annunciato");
   const m = appjs.slice(appjs.indexOf("function riapriMostra"), appjs.indexOf("function funzRenderAvviso"));
   ok(/>Continua</.test(m) && />Nuovo palco</.test(m), "due bottoni: Continua e Nuovo palco");
@@ -22582,7 +22589,7 @@ t("il generatore della guida microfoni non scrive più ?model=", () => {
 });
 
 t("modelli spenti: l'app non promette modelli (Guida) e nessuna pagina pubblicata ha ?model= o «Apri il modello»", () => {
-  const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+  const tpl = leggiTemplate();
   const learn = tpl.slice(tpl.indexOf('<section id="learn"'), tpl.indexOf("</section>", tpl.indexOf('<section id="learn"')));
   ok(learn.length > 1000, "pannello Guida delimitato");
   ok(!/Organici pronti|modell[oi] pront|formazion[ei] pront/i.test(learn), "la Guida non promette organici o modelli pronti");
@@ -22641,7 +22648,7 @@ t("lo snippet X32/M32 scrive solo nome e colore: mai gain (/headamp), icona o so
   const r3 = A.x32Snippet([{ n: 1, name: "Sax «solo» ♪ più", mic: "SM57" }], "x");
   ok(/\/ch\/01\/config\/name "Sax solo piu"/.test(r3.snp) && /config\/color MG/.test(r3.snp), "«» e ♪ tolti, ù → u, sax magenta: " + r3.snp.split("\n")[1]);
   /* l'interfaccia non promette ciò che il file non fa */
-  const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+  const tpl = leggiTemplate();
   const i0 = tpl.indexOf('data-fmt="x32snp"');
   const voce = tpl.slice(i0, i0 + 700);
   ok(/NON tocca guadagni, 48V/.test(voce) && !/Nomi, colori e 48V/.test(voce), "la voce del selettore dice che NON tocca gain e 48V");
@@ -22657,7 +22664,7 @@ t("lo snippet X32 rispetta i 32 canali e usa il numero FOH quando c'è", () => {
   ok(/\/ch\/17\/config\/name "Kick"/.test(r2.snp) && /\/ch\/18\/config\/name "Rullante"/.test(r2.snp), "con più box vale il canale FOH (17, 18)");
   ok(!/\/ch\/01\//.test(r2.snp), "e non il progressivo di riga");
   /* e la voce sta nel selettore dei formati */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/data-fmt="x32snp"/.test(html), "la voce «Behringer X32 / Midas M32» è nel selettore");
   ok(/fmt==="x32snp" \? exportX32Snippet\(\)/.test(appjs), "e il click la chiama");
 });
@@ -22669,7 +22676,7 @@ t("l'email personale non finisce nella LOGICA del codice", () => {
      nelle metriche, dove un id fa lo stesso lavoro. Un indirizzo dentro la logica non lo legge
      nessun umano, solo gli scraper.
      Quindi: vietato ovunque TRANNE che in un mailto o in un link a un profilo pubblico. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const landing = readFileSync(join(root, "index.html"), "utf8");
   const mail = /[a-zA-Z0-9._%+-]+@(?!stageplot\.it|esempio\.it|x\.it|example\.)[a-zA-Z0-9.-]+\.[a-z]{2,}/g;
   const dichiarata = (testo, e, i) => {
@@ -22706,7 +22713,7 @@ t("l'audit non è una card del catalogo, ma si trova cercandolo", () => {
 });
 
 t("il menu File resta essenziale, e ogni voce ha la sua azione", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const menu = html.slice(html.indexOf('id="fileMenu"'), html.indexOf('id="helpMenu"'));
   const voci = [...menu.matchAll(/data-file="([^"]+)"/g)].map(m => m[1]);
   /* Il 13/08 questo menu è passato da 17 voci a 5, e il numero era il punto. Il 18/08 Simone ha
@@ -22728,7 +22735,7 @@ t("il menu File resta essenziale, e ogni voce ha la sua azione", () => {
 });
 
 t("niente di quello che è uscito dal menu è diventato irraggiungibile", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   /* Ogni riga: cosa è uscito → dove si trova adesso. È il test che discrimina davvero — cancellare
      una voce è facile, il costo è la funzione che nessuno raggiunge più. */
   /* Produzione è tornata nel menu File (segnalazione 570478a6): il pulsante nell'header non c'è
@@ -22755,7 +22762,7 @@ t("niente di quello che è uscito dal menu è diventato irraggiungibile", () => 
 });
 
 t("«Nuovo…» non avvisa di un lavoro che non c'è (la scelta dei modelli resta dormiente)", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const picker = html.slice(html.indexOf('id="modelPicker"'), html.indexOf('id="csvPicker"'));
   ok(/Nuovo stage plot/.test(picker), "la finestra si chiama come il comando che la apre");
   ok(/Palco vuoto/.test(picker) && /id="mpMods"/.test(picker), "le due strade stanno una accanto all'altra");
@@ -23020,7 +23027,7 @@ t("audit del 15/09: il file del progetto è per chi ha l'account, e l'account di
   const landing = readFileSync(join(root, "index.html"), "utf8");
   const g = appjs.slice(appjs.indexOf("function jsonSoloCollegati(){"), appjs.indexOf("function jsonSoloCollegati(){") + 520);
   ok(/if\(C && C\.user && C\.user\(\)\) return true;/.test(g) && /getElementById\("bCloud"\)/.test(g), "da collegati passa, altrimenti porta al login");
-  const shell = readFileSync(join(root, "app/index.html"), "utf8");
+  const shell = leggiShell();
   ok(!/saveJson|viewExport|Esporta JSON|Esporta recupero/.test(shell), "nemmeno nel markup dell'app");
   ok(!/saveJson/.test(appjs) && !/Esporta JSON/.test(appjs) && !/data-j="exp"/.test(appjs), "20/11: il progetto non si scarica più (nessun pulsante, voce di ricerca o ramo del menu)");
   ok(/window\.__devEsportaProgetto=function\(\)\{/.test(appjs) && !/__devEsportaProgetto[^;]*addEventListener/.test(appjs), "la funzione di sviluppo resta, solo da console");
@@ -23073,7 +23080,7 @@ t("il pannello dei permessi non contraddice l'intro due righe sopra", () => {
      dal 06/09 (SP-14) non si mostra proprio — un comando acceso che non fa niente è peggio di un
      comando assente. Il testo del riquadro resta quello del link cloud, dove l'effetto c'è. */
   ok(/row\.style\.display = ist \? "none"/.test(f), "la casella «Crea una copia» resta a video sul link locale");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="sharePermRead"/.test(html) && /id="sharePermCopyHint"/.test(html), "le due righe hanno l'aggancio nel markup");
 });
 
@@ -23174,7 +23181,7 @@ t("la via senza finestra di consenso è scritta con la scorciatoia del sistema",
      getDisplayMedia, e non esiste impostazione che lo salti — se un sito potesse fotografare la
      scheda senza chiedere, qualunque pagina potrebbe spiare quelle accanto. Chi vuole evitarlo fa lo
      screenshot col sistema e lo incolla: quella strada c'era già, ma la riga non diceva COME (27/08). */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="fbShotHow"/.test(html), "la riga ha un id, così il testo si adatta al sistema");
   const blocco = appjs.slice(appjs.indexOf('getElementById("fbShotHow")'), appjs.indexOf('getElementById("fbShotHow")') + 700);
   ok(/⌘⇧4/.test(blocco) && /⌘V/.test(blocco), "su Mac dice la scorciatoia e come incollare");
@@ -23188,7 +23195,7 @@ t("lo screenshot si fa a schermo libero: il box si toglie e torna com'era", () =
   /* Il box restava aperto durante la cattura e finiva dentro la foto — che serve proprio a mostrare
      quello che il box copriva. Ora si chiude prima di chiedere la condivisione e torna da solo
      quando il ritaglio è finito o annullato (27/08, segnalazione con schermata). */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const btn = html.slice(html.indexOf('id="fbShotBtn"') - 90, html.indexOf('id="fbShotBtn"') + 90);
   ok(/>⛶ Screenshot</.test(btn), "il pulsante si chiama «Screenshot»: " + btn.slice(btn.indexOf(">") + 1, btn.indexOf("</")));
   /* si chiude PRIMA di chiedere la condivisione, o la foto la contiene lo stesso */
@@ -23227,7 +23234,7 @@ t("nessun comando cerca un elemento che non esiste più: il boot non deve fermar
      silenzio — niente errore in console, ma MIKING e NUMBERED_HW restavano undefined e l'app era
      inservibile. La suite era tutta verde, perché il sandbox non ha un DOM vero da cui sparire.
      Questo test guarda gli id usati senza `if(el)` e chiede che esistano nell'HTML generato. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const usatiSenzaGuardia = [...appjs.matchAll(/getElementById\("([A-Za-z][\w-]*)"\)\s*\.(addEventListener|value|checked|textContent|style)/g)]
     .map((m) => m[1]);
   /* Un id vale se sta nell'HTML generato OPPURE se il codice stesso lo crea a runtime, scrivendolo
@@ -23339,7 +23346,7 @@ t("«Fornito da» vive nella channel list, non nel pannello dell'elemento", () =
      vuole strutturato ha la colonna «forn.» riga per riga — che è dove i rider veri lo mettono.
      Il campo it.by resta LETTO dalla backline list, quindi i progetti che ce l'hanno non perdono
      niente: è la differenza fra togliere un controllo e cancellare un dato. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   eq(/id="pByWrap"/.test(html), false, "la sezione non è più nel pannello dell'elemento");
   eq(/id="pBalWrap"/.test(html), false, "né il selettore Jack/XLR");
   eq(/id="pHeadMicWrap"/.test(html), false, "né «Canta?»");
@@ -23358,7 +23365,7 @@ t("«Fornito da» vive nella channel list, non nel pannello dell'elemento", () =
 t("dopo un modello il riepilogo delle ipotesi si calcola dal palco, non è un testo fisso", () => {
   /* Un modello posa ventuno oggetti e decide quante voci ci sono, chi ha l'in-ear, quanti cori.
      Erano decisioni invisibili che finivano nel PDF con l'aria di essere requisiti verificati. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="assunzioni"/.test(html) && /id="asRows"/.test(html), "il riepilogo esiste nel markup");
   ok(/function ipotesiDelPalco\(gia\)/.test(appjs), "e le righe hanno un motore");
   const f = appjs.slice(appjs.indexOf("function ipotesiDelPalco(gia)"), appjs.indexOf("function aggiungiCorista"));
@@ -23441,7 +23448,7 @@ t("il programma posiziona senza far salire due persone sullo stesso metro quadro
 });
 
 t("ogni modello chiede il suo organico, con la stessa finestra", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="bsRuoli"/.test(html) && /id="bsTitolo"/.test(html) && /id="bsNota"/.test(html),
      "la finestra c'è, con titolo e nota che cambiano col modello");
   /* una tabella sola: aggiungere un modello è aggiungere una riga, non scrivere un'altra finestra */
@@ -23576,7 +23583,7 @@ t("Testata: il badge «Solo su questo dispositivo · Accedi» (#docState) non er
   ok(!/\n\.doc-chip svg\s*\{[^}]*color\s*:\s*var\(--accent\)/.test(stylesCss), "l'icona del badge non prende il colore dell'avviso lingua");
 });
 t("Esporta: la riga di riepilogo sta in cima, FUORI dall'area che scorre, con aria-live; si ricalcola a ogni cambio (renderPreview); solo schermo", () => {
-  const shell = readFileSync(join(root, "app/index.html"), "utf8");
+  const shell = leggiShell();
   const iRiga = shell.indexOf('id="pdfRiga"'), iBody = shell.indexOf('class="pdf-exp-body"'), iHead = shell.indexOf('class="pdf-exp-head"');
   ok(iRiga > iHead && iRiga < iBody, "la riga è dopo l'intestazione e prima di .pdf-exp-body (quello che scorre)");
   ok(/id="pdfRiga"[^>]*role="status"[^>]*aria-live="polite"/.test(shell), "role=status + aria-live=polite");
@@ -23608,7 +23615,7 @@ t("Esporta: riga di riepilogo «A3 · 1:50 · 6 pagine · v3 · 23/11/2026» (fo
 });
 /* ===== ESPORTA V1 «ANTEPRIMA SEMPRE VISIBILE» (23/11/2026, lotto A della semplificazione) =====
    Solo un riordino dei controlli esistenti: stessi id, stessi gestori, stessi PDF. Il collaudo (30 progetti, 90 hash) è la prova che nessun PDF cambia. */
-const _shellV1 = () => readFileSync(join(root, "app/index.html"), "utf8");
+const _shellV1 = () => leggiShell();
 const _modaleV1 = () => { const h = _shellV1(); const i = h.indexOf('id="pdfModal"'); return h.slice(i, h.indexOf('id="svcOrdModal"', i)); };
 const _fra = (h, da, a) => { const i = h.indexOf(da); return i < 0 ? "" : h.slice(i, a ? h.indexOf(a, i + da.length) : undefined); };
 t("Esporta V1: tre scelte in primo piano (Cosa, Formato e scala, Nome e versione) PRIMA di «Altre opzioni»; questo è un <details> CHIUSO di serie", () => {
@@ -23734,7 +23741,7 @@ t("due scelte: il riepilogo dice quante pagine e quali (nomi brevi)", () => {
 });
 
 t("due scelte: markup sempre in vista (fuori da #pdfTechBox), clic che allineano le pillole, nessun salvataggio", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const iSc = html.indexOf('id="pdfScelte"'), iBox = html.indexOf('id="pdfTechBox"');
   ok(iSc > -1 && iSc < iBox, "le due scelte stanno PRIMA e FUORI dal contenitore delle pillole");
   ok(/id="pdfScSolo"/.test(html) && /id="pdfScScheda"/.test(html) && /role="radiogroup"/.test(html), "i due bottoni radio");
@@ -23750,7 +23757,7 @@ t("due scelte: markup sempre in vista (fuori da #pdfTechBox), clic che allineano
 
 /* ===== LA SCHERMATA ALLEGATA ALLA SEGNALAZIONE (17/08) =================================== */
 t("chi segnala può allegare il ritaglio del punto che non va", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="fbShotBtn"/.test(html), "c'è il pulsante del ritaglio");
   ok(/id="fbShot"/.test(html) && /id="fbShotFile"/.test(html), "e la zona per incollare, trascinare o scegliere");
   ok(/id="fbCrop"/.test(html) && /id="fbCropCv"/.test(html), "con l'overlay di ritaglio");
@@ -23780,7 +23787,7 @@ t("quello che parte è ridotto e compresso, e l'utente vede quanto pesa", () => 
 t("il box del feedback sta dentro la colonna, e la testata è il suo interruttore", () => {
   /* Prima galleggiava sopra il contenuto: 326 px di larghezza contro i 310 della colonna, cioè per
      forza fuori. Ora è una card in fondo alle Liste (variante scelta da Simone). */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const props = html.slice(html.indexOf('<aside id="props"'), html.indexOf("</aside>", html.indexOf('<aside id="props"')));
   ok(/id="fbBox"/.test(props), "il box è dentro la colonna di destra");
   ok(/<strong>Scrivici: bug, idee<\/strong>/.test(props), "e la testata dice a cosa serve");
@@ -23879,7 +23886,7 @@ t("trascinando fuori dal rettangolo se ne disegna uno nuovo, in qualunque verso"
 });
 
 t("il ritaglio ha maniglie vere, e sul telefono sono larghe un dito", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const sel = html.slice(html.indexOf('id="fbCropSel"'), html.indexOf('id="fbCropSel"') + 700);
   for(const p of ["nw","ne","sw","se","n","s","w","e"])
     ok(new RegExp('data-p="'+p+'"').test(sel), `c'è la maniglia ${p}`);
@@ -23898,7 +23905,7 @@ t("il ritaglio ha maniglie vere, e sul telefono sono larghe un dito", () => {
 });
 
 t("su telefono il box esce dalla colonna, che lì è nascosta", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   /* `#props` sotto gli 880 px è un drawer con display:none: lasciandoci dentro il box, chi segnala
      dal telefono non lo vedrebbe mai. Esce, e chiudendosi torna al suo posto — o al giro dopo su
      desktop si troverebbe fuori dalla colonna. */
@@ -24720,7 +24727,7 @@ t("niente promette a pagamento quello che e' gratis", () => {
   /* «rider completo su consulenza» stava in uno sr-only dell'editor: lo leggono gli screen reader e
      i motori di ricerca, cioe' proprio chi non puo' verificare. Il rider PDF e' gratis; a pagamento
      c'e' solo la revisione, facoltativa. */
-  const app = readFileSync(join(root, "app/index.html"), "utf8");
+  const app = leggiShell();
   for (const [dove, testo] of [["editor", app], ["homepage", home]]) {
     ok(!/rider completo su consulenza/i.test(testo), dove + ": promette il rider a pagamento");
     ok(!/consulenza[^.<]{0,40}rider completo/i.test(testo), dove + ": lega il rider completo alla consulenza");
@@ -24818,7 +24825,7 @@ t("il riepilogo si mette dove non copre, se ci sta", () => {
 });
 
 t("il pulsante principale dice dove porta", () => {
-  const app = readFileSync(join(root, "app/index.html"), "utf8");
+  const app = leggiShell();
   ok(/id="asOk">Inizia da questo palco</.test(app), "«Va bene così» diceva cosa pensi, non cosa succede");
   /* E la scelta «Non mostrarlo più» deve essere ricordata: provata nel browser il 31/08. */
   ok(/localStorage\.setItem\("sp_noAssunzioni","1"\)/.test(appjs), "la scelta si scrive");
@@ -25060,7 +25067,7 @@ t("sul telefono il pannello mostra quello che si vede, e il resto sta dietro un 
      quelli che alimentano i motori. «Microfono» resta perche' li' dentro c'e' anche come si tiene
      il microfono (asta, palmare, archetto): e' il primo errore che si nota in un plot, non una
      questione da fonico. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   /* L'aggancio: il .pgrp nasceva senza id ne' attributi, quindi da CSS non lo si raggiungeva. */
   ok(/g\.setAttribute\("data-grp"/.test(appjs), "i gruppi portano un aggancio per il CSS");
   const coarse880 = stylesCss.slice(stylesCss.indexOf("@media(max-width:880px)"));
@@ -25171,7 +25178,7 @@ t("i fogli che salgono dal basso si chiudono trascinandoli giu'", () => {
   /* La barretta del menu era uno pseudo-elemento; con la striscia vera (`.sheet-hand`) sarebbero
      due barrette una sopra l'altra: lo pseudo-elemento se ne va. (13/09) */
   ok(!/#mActions::before\{content:""/.test(stylesCss), "una barretta sola sul menu, quella della striscia");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(!/<div class="sheet-grab"/.test(html), "e non ce n'e' una seconda");
 });
 
@@ -25194,7 +25201,7 @@ t("dal telefono spariscono le due voci che non si usano in piedi", () => {
      «neanche channel list». Caricare una pianta e allinearla in scala è lavoro da scrivania; una
      channel list a otto colonne su uno schermo stretto non si legge, e chi la guarda sta al banco
      con la console davanti. Restano nel menu File del desktop. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   /* La fine del blocco si cerca DOPO il suo inizio: `mact-consul` compare anche nel CSS inline,
      molto piu' su, e la slice veniva vuota — un test che guardava il nulla e restava verde. */
   const iMenu = html.indexOf('<div id="mActions">');
@@ -25255,7 +25262,7 @@ t("il menu del telefono e' un elenco: ogni riga fa quello che dice, e dice cosa 
      aveva un difetto che si ripeteva: il bottone rimasto solo, a mezza riga con un buco accanto.
      L'elenco non ce l'ha per costruzione. Il rischio nuovo e' un altro: una riga senza il suo ramo
      nel gestore, che si preme e non fa niente — la «promessa smentita» di questo progetto. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const iMenu = html.indexOf('<div id="mActions">');
   const iFine = html.indexOf('id="mactRichiedi"', iMenu);
   ok(iMenu > 0 && iFine > iMenu, "il menu del telefono si delimita");
@@ -25284,7 +25291,7 @@ t("la barra alta del telefono e' una riga sola, e il resto ha trovato casa", () 
   /* 13/09 — misurata 94 px con nove comandi: il titolo, la pastiglia del salvataggio, la guida,
      Accedi, larghezza e profondita', annulla, ripeti, adatta. Si usano annulla e ripeti; il resto
      si tocca una volta per progetto. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const i = html.indexOf('<div id="mTop">'), f = html.indexOf("<header>", i);
   ok(i > 0 && f > i, "la barra alta si delimita");
   const top = html.slice(i, f);
@@ -25330,7 +25337,7 @@ t("dal menu del telefono, l'area di stampa torna da dove si e' partiti", () => {
 t("i punti di ripristino si aprono dal telefono, e si chiudono", () => {
   /* 13/09 — nessuna voce del menu li apriva (solo un link dentro «I miei progetti»), e una volta
      aperti non c'era un bottone per uscire: niente «Fatto», niente maniglia, Esc solo da tastiera. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/data-act="vers"/.test(html), "c'e' la voce nel menu");
   ok(/a==="vers"\)\{ toggleVersionEdit\(\)/.test(appjs), "e apre il pannello vero");
   const vp = html.slice(html.indexOf('<div id="versPanel"'), html.indexOf("<!-- Channel list"));
@@ -25360,7 +25367,7 @@ t("l'elenco del telefono mostra quello che si puo' prendere sul palco, col nome 
 });
 
 t("l'elenco del telefono si apre dal dock, e ogni comando della barra fa quello che dice", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const dock = html.slice(html.indexOf('<nav id="mDock"'), html.indexOf("</nav>", html.indexOf('<nav id="mDock"')));
   eq([...dock.matchAll(/data-dock="([a-z]+)"/g)].map((m) => m[1]), ["add", "elementi", "export", "menu"], "il dock e' Aggiungi · Elementi · Esporta · Menu");
   ok(/data-act="share"/.test(html.slice(html.indexOf('<div id="mActions">'))), "Condividi non sparisce: e' nel Menu");
@@ -25475,7 +25482,7 @@ t("col pannello aperto, il telefono inquadra l'elemento scelto", () => {
 });
 
 t("sul telefono il pannello dell'elemento e' a schede, con una testa che resta in vista", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const peek = html.slice(html.indexOf('<div id="mPeek">'), html.indexOf("<!-- Qui stavano #fabCat"));
   ["mPeekRot", "mPeekDup", "mPeekCopy", "mPeekDel"].forEach((id) => ok(peek.includes('id="' + id + '"'), "la testa ha l'azione " + id));
   ok(/>Ruota<\/button>/.test(peek) && />Copia<\/button>/.test(peek), "le azioni hanno il nome scritto, non solo l'icona");
@@ -25601,7 +25608,7 @@ t("col pizzico la vista resta dove la si lascia, e una mappa dice dove si e'", (
     A.tieniInVista();
     eq([A.vb.x + A.vb.w / 2, A.vb.y + A.vb.h / 2], [700, -1500], "con la vista girata, al centro nelle coordinate della vista");
   } finally { A.render = r0; A.viewRot = 0; reset(); }
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="mMini"/.test(html) && /id="mRotChip"/.test(html) && /data-act="rot"/.test(html), "mappa, avviso e interruttore nel menu ci sono");
   ok(/getElementById\("mMini"\); if\(m\) m\.addEventListener\("click", function\(\)\{ fitStage\(\); \}\)/.test(appjs), "la mappa rimette tutto il palco");
   ok(/impostaVistaRuotata\(false\);/.test(appjs), "l'avviso raddrizza la vista");
@@ -25615,7 +25622,7 @@ t("un palco creato da un modello si chiama col suo nome anche nella barra del te
 t("sul telefono il primo avvio e' una schermata sola", () => {
   /* 13/09 — misurato: Benvenuto → «Chi sale sul palco?» → «Abbiamo ipotizzato questo», tre finestre
      prima di vedere il palco, e la terza lo copriva. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const iWl = html.indexOf('<div class="modal" id="welcome"');
   const wl = html.slice(iWl, html.indexOf('id="wlVuoto"', iWl) + 60);
   ok(iWl > 0 && wl.length > 500, "il benvenuto si delimita");
@@ -25668,7 +25675,7 @@ t("le versioni (ex varianti) sono schede sempre in vista, anche con una versione
   ok(/del\.hidden = VARIANTS\.length<=1;/.test(gest), "l'ultima variante non offre «Elimina»");
   ok(/addEventListener\("dblclick"[\s\S]{0,160}promptRenameVariant\(t\.getAttribute\("data-var"\)\)/.test(gest), "doppio clic rinomina");
   ok(/if\(a==="ren"\) promptRenameVariant\(activeVar\);\s*else if\(a==="new"\) nuovaVersione\(activeVar\);[\s\S]{0,160}?else if\(a==="del"\) confirmDeleteVariant\(activeVar\);/.test(gest), "i tre comandi chiamano le funzioni di sempre");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(!/id="variantSel"/.test(html), "il vecchio selettore non resta nascosto a far credere che serva");
   ok(/\.hdr-variants \.vtab\.on\{background:var\(--surface\)/.test(stylesCss), "la scheda attiva e' in rilievo");
 });
@@ -25678,7 +25685,7 @@ t("Funzioni avanzate: si parte dall'essenziale e ogni funzione si accende da Fil
      […] l'utente deve poter accedere alle complicazioni volontariamente». Poi, la sera: «il software si
      apre sempre nella versione base […] dentro file trova enable advance feature e si apre una finestra
      con funzioni da selezionare». Scelta B: interruttore generale + cinque funzioni. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(!/id="livelloSel"/.test(html) && !/hdr-livello/.test(stylesCss), "l'interruttore Base · Pro nell'intestazione non c'e' piu'");
   ok(/data-file="funzioni"><svg[^>]*>[\s\S]*?<\/svg>Funzioni avanzate…<\/button>/.test(html), "File → Funzioni avanzate…");
   ok(/"funzioni":function\(\)\{ funzApriFinestra\(\); \}/.test(appjs), "e la voce apre la finestra");
@@ -25759,7 +25766,7 @@ t("in Base, col mouse, Esporta chiede poco e le liste non ci sono", () => {
   ok(!/#progSec|#statoSec/.test(desk.slice(desk.indexOf("non ha liste"))), "stato e progetto non sono liste: restano");
   ok(!/liste-tecniche/.test(appjs), "la riga «Liste tecniche» non c'e' piu': non avrebbe dove stare");
   /* senza liste la colonna restava bianca: una riga dice cosa si fa li' e dove si accendono le liste */
-  ok(/id="semplHint">[^<]*<b>File → Funzioni avanzate<\/b>/.test(readFileSync(join(root, "app/index.html"), "utf8")), "c'e' la riga che spiega, e dice dove si accendono");
+  ok(/id="semplHint">[^<]*<b>File → Funzioni avanzate<\/b>/.test(leggiShell()), "c'e' la riga che spiega, e dice dove si accendono");
   ok(/\.sempl-hint\{display:none\}/.test(stylesCss) && desk.includes("body:not(.f-liste) #noSel .sempl-hint{display:block"), "e si vede solo a liste spente, col mouse");
   ok(/if\(prima\.liste && !dopo\.liste && typeof inListMode==="function" && inListMode\(\) && typeof exitListMode==="function"\) exitListMode\(\);/.test(appjs), "spegnendo le liste una lista aperta si chiude");
   const fi = appjs.slice(appjs.indexOf("function funzImposta(cambi, opts){"), appjs.indexOf("function funzUsateDalProgetto("));
@@ -25793,7 +25800,7 @@ t("le varianti si vedono e si gestiscono anche dal telefono", () => {
      nascosto per intero, e con lui la barra delle varianti e la voce «Nuova variante» del menu File:
      non si vedevano, non si cambiavano, non se ne creava una. Era nell'analisi mobile del 02/09
      («varianti non gestibili») e non era mai stato chiuso. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const iMenu = html.indexOf('<div id="mActions">');
   const iFine = html.indexOf('<div class="sh">App</div>', iMenu);
   ok(iMenu > 0 && iFine > iMenu, "il menu del telefono si delimita");
@@ -25862,7 +25869,7 @@ t("prima di esportare, si viene avvisati se qualcosa è fuori dal palco", () => 
      chi disegna col dito esportava un PDF con mezzo gruppo fuori dal palco senza che nessuno
      glielo dicesse. Nel progetto di un utente vero, il 01/09: palco 50×50 cm e TUTTI e 30 gli
      elementi fuori, mai segnalato. Ora l'avviso sta nell'ultimo posto prima del file. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="pdfFuoriPalco"/.test(html), "l'avviso ha il suo posto nella finestra Esporta");
   const iPn = html.indexOf('id="prodNudge"'), iFp = html.indexOf('id="pdfFuoriPalco"');
   ok(iPn > 0 && iFp > iPn && iFp - iPn < 900, "ed e' accanto all'invito del Controllo tecnico");
@@ -25944,7 +25951,7 @@ t("l'area di stampa: la forma sta nel CSS, non negli attributi style", () => {
   /* Le regole per il telefono scritte il 02/09 non hanno mai avuto effetto: nel markup c'era
      `style="grid-template-columns:1fr 1fr 1fr 1fr"`, e un inline batte qualunque foglio di stile.
      I quattro campi restavano quattro per riga anche a 390 px. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const iPa = html.indexOf('class="pa-nums"');
   ok(iPa > 0, "la griglia dei campi c'e'");
   ok(!/class="pa-nums" style=/.test(html), "e non porta piu' uno style inline");
@@ -26007,7 +26014,7 @@ t("anche i pannelli del cassetto si buttano giu'", () => {
      "e la maniglia del palco preme il «Fatto» della vista aperta");
   /* I bottoni «Fatto» devono ESISTERE, o l'aggancio non fa niente in silenzio: al primo giro
      avevo scritto «stageDone», che non esiste. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ["bEventoDone", "bStageDone", "areaDone", "venueBtnDone"].forEach((id) => {
     ok(html.indexOf('id="' + id + '"') > 0, "il bottone " + id + " esiste davvero");
     ok(blocco.indexOf(id) > 0, "ed e' quello che il gesto preme");
@@ -26047,7 +26054,7 @@ t("la forma del palco, sul telefono, chiede tre cose invece di trentatre", () =>
   ok(/body:not\(\.f-opzioni\) #stageEditPanel \.row #bAddBlock\{flex:1 1 100%\}/.test(stylesCss),
      "e il bottone rimasto solo si allarga");
   /* L'altezza dei blocchi ha un id, o dal CSS non la si raggiunge. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="blkHWrap"/.test(html), "l'altezza ha un aggancio");
   /* E l'aiuto non nomina l'altezza, che li' non c'e' piu': visto sul simulatore iPhone, diceva
      «regola misura e ALTEZZA con + / −» accanto a un pannello dove l'altezza era nascosta. */
@@ -26055,7 +26062,7 @@ t("la forma del palco, sul telefono, chiede tre cose invece di trentatre", () =>
      Visto sul simulatore iPhone il 02/09 — dal codice sembravano due cose diverse. */
   ok(/body:not\(\.f-opzioni\) #stageEditPanel #blkTitle\{display:none\}/.test(stylesCss),
      "il titolo del blocco non ripete il chip gia' selezionato");
-  const html2 = readFileSync(join(root, "app/index.html"), "utf8");
+  const html2 = leggiShell();
   const mob = (html2.match(/class="hint mob-hint"[^>]*>([^<]*)</) || ["", ""])[1];
   ok(mob && !/altezza/i.test(mob), "l'aiuto non promette l'altezza: «" + mob + "»");
   /* Col mouse resta tutto: li' lo spazio c'e'. */
@@ -26067,7 +26074,7 @@ t("la finestra Evento si legge prima di compilarla", () => {
   /* «graficamente dev'essere sistemata» (Simone, 02/09). Prima: quattro etichette in fila senz'aria,
      data e orario appiccicati, e la spiegazione in grigio chiaro da 11px SOTTO a tutto — dove la
      leggi dopo aver compilato, cioe' mai. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const sec = html.slice(html.indexOf('id="eventoSec"'), html.indexOf('id="selProps"'));
   ok(/class="ev-intro"/.test(sec), "la frase che spiega a cosa servono i campi");
   ok(sec.indexOf("ev-intro") < sec.indexOf("titoloEv"), "e sta PRIMA dei campi, non dopo");
@@ -26082,7 +26089,7 @@ t("l'area di stampa si legge anche su un telefono", () => {
   /* «controllala perché è parecchio incasinata» (Simone, 02/09). C'erano QUATTRO campi numerici
      affiancati — Larghezza, Profondità, X origine, Y origine — in `1fr 1fr 1fr 1fr`: su un telefono
      quattro caselle da novanta pixel con dentro un decimale, e l'etichetta che non ci sta. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/class="pa-nums"/.test(html), "la griglia dei campi ha un aggancio");
   ok(/class="pa-pre"/.test(html), "e la riga dei bottoni pure");
   ok(/#printAreaModal \.pa-nums\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/.test(stylesCss),
@@ -26148,7 +26155,7 @@ t("i due dati che il fonico legge non sono i piu' piccoli dell'app", () => {
 t("le icone della barra mobile hanno tutte lo stesso spessore", () => {
   /* Nella stessa riga di quattro icone, «Aggiungi» era a stroke-width 2 e le altre a 1.8. E' la
      cosa piu' visibile fra le incoerenze: quattro icone affiancate, una piu' grassa. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const i = html.indexOf('<button data-dock="add"');
   ok(i > 0, "il dock esiste");
   const dock = html.slice(i, html.indexOf("</nav>", i));
@@ -26185,7 +26192,7 @@ t("nelle finestre, le X e i contatori reggono il dito", () => {
 t("i bottoni che chiudono senza fare niente sono rossi", () => {
   /* Simone dal telefono: «su esporta il pulsante annulla dev'esser in rosso», «anche su condividi
      il bottone chiudi», «la X in alto a destra di quella finestra dev'essere rossa». */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/class="btn danger" id="pdfCancel"/.test(html), "Esporta → Annulla");
   ok(/class="btn danger" id="shareClose"/.test(html), "Condividi → Chiudi");
   ok(/class="cat-sheet-close danger"/.test(appjs), "catalogo → la X");
@@ -26203,7 +26210,7 @@ t("da telefono si possono scrivere data, ora e aggancio", () => {
      Ora ci sono due campi per lo stesso dato — header (mouse) e pannello (telefono) — che scrivono
      nello stesso posto e si riallineano a vicenda. Provato nel browser: scritti dal pannello
      mobile finiscono in `state.evDate`/`evTime` e nel chip dell'evento. */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="evDateM"/.test(html) && /id="evTimeM"/.test(html), "data e orario ci sono nel pannello Evento");
   /* Dal 13/09 l'aggancio sta nel Menu, come fila di bottoni: le stesse cinque scelte del select
      dell'header, nello stesso ordine — non una copia che diverge. */
@@ -26236,7 +26243,7 @@ t("sul telefono la finestra Esporta chiede tre cose, non trenta", () => {
   ["pdfTechBox", "pdfAreaRow", "pdfHdrRow", "pdfTechRow"].forEach((id) => {   /* la scala è uscita dalla lista col lotto A «V1» (23/11): sta in vista accanto al formato */
     ok(new RegExp("body:not\\(\\.f-esporta\\) #" + id).test(stylesCss), id + " sta dietro il bottone");
   });
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   /* I due contenitori non avevano un id: senza, dal CSS non si potevano raggiungere. */
   ok(/id="pdfScaleRow"/.test(html), "la riga della scala ha un aggancio");
   ok(/id="pdfHdrRow"/.test(html), "e quella dell'intestazione pure");
@@ -26390,7 +26397,7 @@ t("il messaggio può portare un'azione, e le chiamate di prima non cambiano", ()
   ok(/#cloudToast\{bottom:26px\}/.test(stylesCss), "la posizione è nel CSS, non inline");
   ok(/@media \(max-width:880px\)\{ #cloudToast\{bottom:calc\(var\(--dock-h,64px\) \+ 12px\)\} \}/.test(stylesCss),
      "e su telefono sta sopra il dock");
-  const app = readFileSync(join(root, "app/index.html"), "utf8");
+  const app = leggiShell();
   ok(!/id="cloudToast"[^>]*bottom:26px/.test(app), "niente più bottom inline che nessuna regola può battere");
 });
 
@@ -26436,7 +26443,7 @@ console.log("\nTipografia e controlli (02/09):");
    cambierebbe la pianta, e la pianta è in scala. */
 const SVG_LBL = ["cab-lbl", "net-lbl", "elec-lbl", "secdot-lbl"];
 t("nessun corpo del testo sta a mezzo passo", () => {
-  const tplTipo = readFileSync(join(root, "index.template.html"), "utf8");
+  const tplTipo = leggiTemplate();
   const mezzi = [];
   for (const [file, src] of [["src/styles.css", stylesCss], ["index.template.html", tplTipo]]) {
     src.split("\n").forEach((l, i) => {
@@ -26480,7 +26487,7 @@ t("i testi che spiegano hanno un'interlinea, non quella di sistema", () => {
    segno: dieci bottoni portavano il secondo. Il moltiplicatore resta dov'è il suo mestiere — le
    misure, «90×114 cm» — e i bottoni che chiudono o tolgono portano tutti ✕. */
 t("chiudere e togliere si scrivono con un segno solo", () => {
-  const tplX = readFileSync(join(root, "index.template.html"), "utf8");
+  const tplX = leggiTemplate();
   const cattivi = [];
   tplX.split("\n").forEach((l, i) => {
     if (/>×<|textContent ?= ?"×"|textContent="×"/.test(l)) cattivi.push((i + 1) + " " + l.trim().slice(0, 80));
@@ -26504,7 +26511,7 @@ t("chiudere e togliere si scrivono con un segno solo", () => {
    `grep '\.btn\.sm'`: zero regole — e nel pannello luci il rosso era pieno mentre nel pannello
    elemento lo stesso «Elimina» è rosso contornato. */
 t("un'azione che distrugge ha un aspetto solo", () => {
-  const tplD = readFileSync(join(root, "index.template.html"), "utf8");
+  const tplD = leggiTemplate();
   for (const id of ["pDel", "grpDel", "bDelBlock", "cabSelDelete", "elecSelDelete", "lcDel"]) {
     const m = tplD.match(new RegExp("<button[^>]*id=\"" + id + "\"[^>]*>|<button[^>]*id=\\\\?'?" + id + "[^>]*>"));
     ok(m, "il bottone " + id + " esiste");
@@ -26527,7 +26534,7 @@ t("un'azione che distrugge ha un aspetto solo", () => {
    li riaccendesse, e ribaditi da `#fabCat,#fabProps{display:none!important}` sotto gli 880px.
    Cercati nel JS (`getElementById`, `querySelector`, listener): zero. Bottoni fantasma. */
 t("non restano bottoni che nessuno può premere", () => {
-  const tplF = readFileSync(join(root, "index.template.html"), "utf8");
+  const tplF = leggiTemplate();
   ok(!/id="fabCat"|id="fabProps"/.test(tplF), "il markup non li dichiara più");
   ok(!/fabCat|fabProps/.test(appjs), "e il bundle non li nomina da nessuna parte");
   ok(!/^\s*\.fab\{/m.test(stylesCss), "la regola che li spegneva è sparita con loro");
@@ -26797,7 +26804,7 @@ t("in «Condividi» le tre righe dei permessi hanno la stessa forma", () => {
      quindi vince ovunque sia scritta — ma il controllo resta, perche' qui dentro una regola nuova
      ha gia' perso sette volte in due giorni. */
   ok(/\.mcard label\.share-perm/.test(stylesCss), "e con un peso che batte la regola generica");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   eq((html.match(/class="share-perm"/g) || []).length, 3, "le righe dei permessi sono tre");
   eq((html.match(/<label class="share-perm"/g) || []).length, 2, "e due di quelle sono `<label>`");
 });
@@ -26867,7 +26874,7 @@ t("da «Produzione…» si va all'organico di Orchestre col progetto cloud (il m
   ok(appjs.indexOf('sessionStorage.setItem("orcOpenProject"') > -1, "senza sessione il progetto aspetta il login");
   eq(A.orcOrganicoLink("0f0e0d0c-1b1a-4c3d-8e2f-a1b2c3d4e5f6"), "/orchestre/admin/produzioni/?p=0f0e0d0c-1b1a-4c3d-8e2f-a1b2c3d4e5f6");
   eq(A.orcOrganicoLink(null), null); eq(A.orcOrganicoLink("x"), null);
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(html.indexOf('id="prodOrc"') > -1, "il hub Produzione ha il riquadro Orchestre");
 });
 t("il link pubblico (get-shared-project) non tocca tabelle né colonne orc_", () => {
@@ -26947,7 +26954,7 @@ t("«Richiedi musicisti» nascosto ovunque (26/09, da rivedere)", () => {
   ok(/var RICHIEDI_MUSICISTI=false;/.test(appjs) && /if\(RICHIEDI_MUSICISTI\) oa\.appendChild\(mkA\(orcRichiediLink/.test(appjs), "né nel pannello Produzione");
 });
 t("«Richiedi musicisti»: il pulsante c'è e porta con sé il progetto salvato", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(html.indexOf('id="bRichiedi"') > -1, "nell'header, accanto a Consulenza");
   ok(html.indexOf('id="mactRichiedi"') > -1, "e nel menu azioni del telefono");
   ok(html.indexOf('id="prodOrc"') > -1, "il riquadro Musicisti del hub Produzione resta");
@@ -26979,7 +26986,7 @@ t("il token di condivisione nasce solo da una fonte crittografica", () => {
 t("ogni esc del progetto copre anche l'apice singolo", () => {
   /* Un attributo con apici singoli è HTML legittimo: un esc a quattro caratteri lo lascia chiudere
      da dentro. Ce n'erano due più deboli del globale (modale Cloud e pagina /richiesta/). */
-  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const src = leggiTemplate();
   const deboli = [];
   for (const m of src.matchAll(/function esc\(([^)]*)\)\s*\{([\s\S]{0,320}?)\n/g)) {
     if (m[2].indexOf("&amp;") === -1) continue;   /* un esc che non scappa niente è un altro esc: alla 17955 c'è un handler di tastiera */
@@ -27091,8 +27098,8 @@ t("la barra dell'editor ci sta sui portatili: le scritte cedono a gradini, «Esp
   const baseTema = stylesCss.indexOf("#helpMenu .mi-tema{display:none}");
   ok(baseTema > 0 && baseTema < stylesCss.indexOf("#helpMenu .mi-tema{display:flex}"),
     "la regola base viene prima del gradino, sennò vince sempre lei");
-  ok(/data-help="theme"/.test(readFileSync(join(root, "app/index.html"), "utf8")) && /else if\(a==="theme"\) proxyClick\("bTheme"\);/.test(appjs), "e la voce del menu cambia davvero il tema");
-  const appHtml = readFileSync(join(root, "app/index.html"), "utf8");
+  ok(/data-help="theme"/.test(leggiShell()) && /else if\(a==="theme"\) proxyClick\("bTheme"\);/.test(appjs), "e la voce del menu cambia davvero il tema");
+  const appHtml = leggiShell();
   ok(/<span class="hdr-lungo">Richiedi musicisti<\/span><span class="hdr-corto">Musicisti<\/span>/.test(appHtml) &&
      /aria-label="Richiedi musicisti"/.test(appHtml), "«Richiedi musicisti» si accorcia, col nome intero per lo screen reader");
   ok(/b\.innerHTML = '📅<span class="hdr-lbl"> '\+esc\(t \|\| "Data e ora"\)/.test(appjs), "la data resta icona, con il testo in un'etichetta");
@@ -27131,7 +27138,7 @@ t("il progetto sa se è una conferenza, e il PDF parla da conferenza", () => {
   eq(n.tipoEvento, "conferenza", "la scelta si salva nel progetto");
   eq(A.normalizeState({ items: [], stage: { w: 1000, d: 600 }, tipoEvento: "boh" }).tipoEvento, "concerto", "un valore strano torna concerto");
   eq(A.normalizeState({ items: [], stage: { w: 1000, d: 600 } }).tipoEvento, "concerto", "i progetti di prima restano concerti");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="evTipo"[^>]*>.*value="conferenza">Conferenza o convegno/.test(html) && /id="evTipoM"/.test(html), "si sceglie da Data e ora, e dal pannello Evento sul telefono");
   ok(/pdfTestata\(doc, "#4338ca", eventoConferenza\(\) \? "SCHEDA TECNICA EVENTO" : "STAGE PLOT — Rider tecnico"/.test(appjs), "l'intestazione del PDF");
   eq((appjs.match(/key:"rider", (title|label):nomeDocumento\(\)/g) || []).length, 2, "il nome della pagina, nell'export e nel link");
@@ -27158,7 +27165,7 @@ t("relatore e moderatore: persone con il microfono delle conferenze e il loro ca
   eq(A.cabItemInputs(m).map((c) => c.mic).join(), "SM58", "il palmare il suo");
   eq(A.cabItemInputs(tv).map((c) => c.mic).join(), "MX412", "il microfono da tavolo un collo d'oca");
   eq(A.cabItemInputs(cm).length, 0, "il confidence monitor non è un ingresso");
-  ok(/data-v="lavalier">Lavalier</.test(readFileSync(join(root, "app/index.html"), "utf8")), "il lavalier si sceglie anche per il cantante");
+  ok(/data-v="lavalier">Lavalier</.test(leggiShell()), "il lavalier si sceglie anche per il cantante");
   ok(A.__qaSearch("relatore").some((x) => x.k === "relatore") && A.__qaSearch("moderatore").some((x) => x.k === "moderatore"), "si trovano cercando");
   ok(A.__qaSearch("collo d'oca").some((x) => x.k === "mictavolo") && A.__qaSearch("confidence").some((x) => x.k === "confidence"), "anche il microfono da tavolo e il confidence monitor");
 });
@@ -27226,7 +27233,7 @@ t("Lista RF: chi lo usa e la riserva; un relatore senza microfono si segnala", (
   const cfg = A.pdfListConfig().rf;
   ok(cfg.cols.some((c) => c.h === "Chi lo usa"), "la colonna c'è nella pagina del PDF");
   ok(/trow\("DISPOSITIVO","CHI LO USA","TIPO"/.test(appjs), "e nel PDF della sola Lista RF");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="pRfChi"/.test(html) && /id="pRfRiserva"/.test(html), "si compilano dal pannello");
   reset();
   const p = add("relatore", 300, 300); p.micMode = "pano";
@@ -27257,7 +27264,7 @@ t("il kit di batteria si compone dal pannello, e i microfoni seguono i pezzi", (
   b.parts = Object.assign({}, b.parts, { toms: 0, kick2: false, hihat: true, floor: true });
   eq(mics().join(","), "Kick,Rullante top,Rullante btm,Hi-Hat,Tom floor,Overhead L,Overhead R", "kit essenziale");
   b.miking = "oh"; eq(A.cabItemInputs(b).length, 2, "le altre microfonazioni non cambiano");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="pDivide"[^>]*>⇱ Dividi in pezzi singoli</.test(html), "«Dividi» dice cosa fa");
   ok(/\["full","Completa \(un mic per pezzo\)"\]/.test(appjs), "e la microfonazione dice cosa fa");
 });
@@ -27644,8 +27651,8 @@ t("dopo il PDF c'è il passo successivo: mandare il link al service", () => {
   ok(!/setTimeout\(function\(\)\{ document\.getElementById\("pdfModal"\)\.hidden=true/.test(dopo), "la finestra non si chiude più da sola");
   ok(/_ponte\.id="pdfPonte"/.test(dopo) && /Manda anche il link al service/.test(dopo), "c'è il pulsante del passo successivo");
   ok(/getElementById\("bShareHdr"\); if\(sh\) sh\.click\(\)/.test(dopo), "e apre la condivisione");
-  ok(/_chiudi\.textContent="Chiudi"/.test(dopo) && /maybeLoginNudge\(\);/.test(dopo), "«Annulla» diventa «Chiudi», e il promemoria dell'accesso resta");
-  ok(/function _pdfExportModalCore\(\)\{ modal\.hidden=false; prevIdx=0;\s*var _ann=document\.getElementById\("pdfCancel"\); if\(_ann\) _ann\.textContent="Annulla";/.test(appjs), "riaprendo l'Esporta torna «Annulla»");
+  ok(/_chiudi\.textContent=t\("esporta\.chiudi"\)/.test(dopo) && JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8"))["esporta.chiudi"] === "Chiudi" && /maybeLoginNudge\(\);/.test(dopo), "«Annulla» diventa «Chiudi», e il promemoria dell'accesso resta");
+  ok(/function _pdfExportModalCore\(\)\{ modal\.hidden=false; prevIdx=0;\s*var _ann=document\.getElementById\("pdfCancel"\); if\(_ann\) _ann\.textContent=t\("esporta\.annulla"\);/.test(appjs) && JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8"))["esporta.annulla"] === "Annulla", "riaprendo l'Esporta torna «Annulla»");
 });
 
 t("senza accesso: il QR dice perché non si fa e come ottenerlo, l'email non tronca il link", () => {
@@ -27666,7 +27673,7 @@ t("«Condividi» è scritto nella barra quando c'è posto", () => {
   ok(stylesCss.indexOf("header.cond-si #bShareHdr .hdr-lbl") > stylesCss.indexOf("#bShareHdr .hdr-lbl, .vtab-add .hdr-lbl{display:none}"), "e viene dopo quella che la nasconde");
   ok(/function adattaCondividi\(\)\{[^}]*h\.classList\.add\("cond-si"\);\s*if\(h\.scrollWidth>h\.clientWidth\+1\) h\.classList\.remove\("cond-si"\);/.test(appjs), "si toglie solo se la barra trabocca");
   ok(/function renderVariantBar\(\)\{\s*setTimeout\(adattaCondividi, 0\);/.test(appjs), "si rimisura quando cambiano le scene");
-  ok(!/contiene anche Scarica PDF/.test(readFileSync(join(root, "app/index.html"), "utf8")), "il title non promette più «Scarica PDF»");
+  ok(!/contiene anche Scarica PDF/.test(leggiShell()), "il title non promette più «Scarica PDF»");
 });
 
 t("l'Esporta dice quando il coro non ha canali, e li aggiunge con un clic", () => {
@@ -27678,7 +27685,7 @@ t("l'Esporta dice quando il coro non ha canali, e li aggiunge con un clic", () =
   ok(hasMsg(/6 coristi in panoramica non sono ripresi/), "e l'audit li conta uguale");
   add("micchoir", 350, 420);
   eq(A.coristiSenzaRipresa().length, 0, "un microfono d'insieme davanti li riprende");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/<div id="pdfFuoriPalco" hidden><\/div>\s*<div id="pdfCoroMuto" hidden><\/div>/.test(html), "l'avviso sta nella finestra Esporta, accanto a quello degli elementi fuori dal palco");
   ok(/renderFuoriPalco\(\);\s*renderCoroMuto\(\);\s*renderPdfUltimo\(\);/.test(appjs), "si calcola a ogni apertura");
   ok(/coristi senza microfono/.test(appjs) && /nella channel list del PDF il coro non ha canali\./.test(appjs), "dice cosa succederà nel foglio");
@@ -27780,7 +27787,7 @@ function conUscitaSandbox(fn) {
 const risposta = (v) => ({ then: (f) => f(v) });
 
 t("uscita: ogni chiave che l'app scrive nel browser è classificata (cancella o tieni)", () => {
-  const src = readFileSync(join(root, "index.template.html"), "utf8") + readFileSync(join(root, "accedi/google/avvio.js"), "utf8");
+  const src = leggiTemplate() + readFileSync(join(root, "accedi/google/avvio.js"), "utf8");
   const scritte = new Set();
   for (const m of src.matchAll(/(local|session)Storage\.setItem\(\s*"([^"]+)"/g)) scritte.add(m[1] + ":" + m[2]);
   scritte.add("session:" + (/var CHIAVE = "([^"]+)"/.exec(src) || [])[1]);   /* accedi/google */
@@ -27841,7 +27848,7 @@ t("uscita: prima si salva online quello che manca; se non si può, si chiede (Re
 }));
 
 t("uscita: signOut passa da preparaUscita, pulisce e mostra l'invito (non più «il progetto resta»)", () => {
-  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const src = leggiTemplate();
   const so = src.slice(src.indexOf("  function signOut(){"), src.indexOf("  function bindInvitoAccesso(){"));
   ok(/preparaUscita\(function\(ok\)\{\s*if\(!ok\) return;/.test(so), "si esce solo dopo il via libera");
   ok(/pulisciDatiAccount\(\);\s*mostraInvitoAccesso\("uscita"\);/.test(so), "pulizia e invito");
@@ -27870,7 +27877,7 @@ t("uscita: al boot un progetto dell'account senza sessione non si mostra; quello
   eq(A.invitoAlBoot(false, false), false, "nessun invito");
   eq([A.__invitoAccesso, A.state.titolo], [null, "Palco senza account"], "progetto locale intatto");
   /* il codice di avvio lo chiama davvero, e aspetta chi torna dal login */
-  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const src = leggiTemplate();
   ok(/if\(!senzaInvito && !haChiaveSessione\(\)\) invitoAlBoot\(false, oauthReturn\);/.test(src), "subito, se la sessione non c'è proprio");
   /* senza rete supabase-js risponde session:null CON errore (token scaduto non rinnovabile): non è un'uscita,
      chi lavora in un locale senza campo deve poter continuare */
@@ -28093,7 +28100,7 @@ t("Solo pedane: chi sta sopra una pedana si disegna SOPRA la pedana, sfumato; ag
 }));
 
 t("Solo pedane: il comando c'è nei tre pannelli, con l'occhio e 44 px col dito", () => {
-  const html = readFileSync(join(root, "index.template.html"), "utf8");
+  const html = leggiTemplate();
   ["pSoloPed", "grpSoloPed", "mPeekSolo"].forEach((id) => {
     const m = html.match(new RegExp('<button[^>]*id="' + id + '"[^>]*>[\\s\\S]*?</button>'));
     ok(m && /M1 12s4-7 11-7/.test(m[0]) && /Solo pedane/.test(m[0]), id + ": occhio e «Solo pedane»");
@@ -28208,7 +28215,7 @@ t("pedane sganciate: il comando c'è solo con una pedana nella selezione, sotto 
     eq([el.grpAggWrap.style.display, el.grpAgg.checked, el.grpAgg.indeterminate], ["", false, true], "due pedane, una sola agganciata: stato misto");
   } finally { A.document = docPrima; A.selSet = {}; A.sel = null; }
   ok(/aggiornaSoloPedane\(\);[^\n]*\n\s*aggiornaAgganciaPedane\(\);/.test(appjs), "si aggiorna a ogni render, insieme a «Solo pedane»");
-  const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+  const tpl = leggiTemplate();
   ok(/id="pSoloPed"[\s\S]*?<\/button>\s*<!--[^\n]*-->\s*<div id="pAggWrap"[^>]*style="display:none"><label class="chk" title="[^"]+"><input type="checkbox" id="pAgg"> <span>Aggancia gli elementi alla pedana/.test(tpl), "pannello dell'elemento: subito sotto «Solo pedane», spento e nascosto di partenza");
   ok(/id="grpSoloPed"[\s\S]*?<\/button>\s*<div id="grpAggWrap"[^>]*style="display:none"><label class="chk" title="[^"]+"><input type="checkbox" id="grpAgg"> <span>Aggancia gli elementi alle pedane/.test(tpl), "pannello della selezione: idem");
   ok(!/snap/i.test((tpl.match(/<div id="(?:p|grp)AggWrap"[\s\S]*?<\/div>/g) || []).join("")), "niente gergo nel testo");
@@ -28410,7 +28417,7 @@ t("adatta palco: il pannello «Forma del palco» aperto si ridisegna dopo Adatta
 });
 
 t("adatta palco: il comando sta nella «Forma del palco» e la nuova scena è la scelta di partenza", () => {
-  const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+  const tpl = leggiTemplate();
   const pan = tpl.slice(tpl.indexOf('<div class="sec" id="stageEditPanel"'), tpl.indexOf('<div id="venueSec"'));
   ok(/id="bAdattaPalco"/.test(pan), "bottone nel pannello Forma del palco");
   ok(/<input type="checkbox" id="apScena" checked>/.test(tpl), "«In una nuova scena» spuntato di partenza");
@@ -28656,7 +28663,7 @@ t("postazioni a 2: la distanza nuova si vede nel disegno", () => {
 });
 
 t("postazioni a 2: il cursore sta nel pannello di gruppo, si salva al rilascio, 44 px sul telefono", () => {
-  const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+  const tpl = leggiTemplate();
   const grp = tpl.slice(tpl.indexOf('<div class="sec" id="groupProps"'), tpl.indexOf('id="grpSbWrap"'));
   ok(/<input type="range" id="grpSep" min="65" max="300" step="5"/.test(grp), "cursore come quello singolo, nel pannello di gruppo");
   ok(/<output id="grpSepVal"/.test(grp) && /id="grpSepHint"/.test(grp), "centimetri o «diversi», e la nota");
@@ -28793,7 +28800,7 @@ t("consulenzaDopoExport: su un documento altrui non dice niente", () => {
   eq(A.consulenzaDopoExport(true), null);
 });
 t("la riga esiste nel template, nascosta finché non c'è stato un export, e compare solo a export riuscito", () => {
-  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const src = leggiTemplate();
   ok(/<p class="hint" id="pdfConsulenza" hidden><\/p>/.test(src), "la riga nasce nascosta");
   ok(/p\.then\(function\(\)\{ fine\(\); pdfConsulenzaMostra\(\); \}, fine\)/.test(appjs), "si mostra dopo il then, non nel catch");
   ok(/#pdfConsulenza\{/.test(stylesCss), "ha il suo stile");
@@ -28856,7 +28863,7 @@ t("cavoInvitoListaAggiungi: ricordo per progetto, senza doppioni e con un tetto"
   const r = A.cavoInvitoListaAggiungi(lunga, "nuovo"); eq(r.length, 60, "tetto"); eq(r[r.length - 1], "nuovo"); ok(!r.includes("p0"), "i più vecchi escono");
 });
 t("invito cavi discreto: non compare subito, niente barra a tutta larghezza, ricordo e ritiro nel sorgente", () => {
-  const srcUX = readFileSync(join(root, "index.template.html"), "utf8");   /* (la costante globale più sotto non è ancora nata qui) */
+  const srcUX = leggiTemplate();   /* (la costante globale più sotto non è ancora nata qui) */
   const i0 = srcUX.indexOf("function funzRenderAvviso(){"), i1 = srcUX.indexOf("function funzApriFinestra(){");
   const render = srcUX.slice(i0, i1);
   const ramo = render.slice(render.indexOf("var zitto"));
@@ -28884,7 +28891,7 @@ t("cavoInvitoChiave/Elenco: ricordo separato per l'invito «spento», elenco dei
   eq(A.cavoInvitoElenco(["A", "B", "C"]), "A, B e C"); eq(A.cavoInvitoElenco(["Solo"]), "Solo"); eq(A.cavoInvitoElenco([]), "");
 });
 t("avviso «che hai spento» discreto: chip quieto, mai barra con due pulsanti pieni, mai in sola lettura (sorgente)", () => {
-  const srcUX = readFileSync(join(root, "index.template.html"), "utf8");
+  const srcUX = leggiTemplate();
   const render = srcUX.slice(srcUX.indexOf("function funzRenderAvviso(){"), srcUX.indexOf("function funzApriFinestra(){"));
   ok(!/, che hai spento<\/span>/.test(srcUX) && !/vb-si" id="funzAccendi">Accendi/.test(srcUX), "via la barra «che hai spento» e il pulsante pieno");
   ok(/soloLetturaProgetto\(\)/.test(render) && /foreignDoc\(\)/.test(render) && /lettura \|\|/.test(render), "in sola lettura e nei documenti altrui il render tace");
@@ -28940,7 +28947,7 @@ t("segnaposto del titolo in alto: la frase più lunga che ci sta, mai tagliata",
   ok(/window\.addEventListener\("resize", function\(\)\{ exportNudgeAggiorna\(\); titoloSegnapostoAggiorna\(\);/.test(appjs), "si riadatta quando la finestra cambia");
 });
 t("P3 «Dai un nome al palco»: segnaposto in alto (desktop e telefono) e nell'Esporta", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   for (const id of ["mTitle", "titolo", "pdfTitolo"]) ok(new RegExp('id="' + id + '"[^>]*placeholder="Dai un nome al palco"').test(html), id + ": segnaposto nuovo");
   ok(!/id="(mTitle|titolo|pdfTitolo)"[^>]*placeholder="Senza titolo"/.test(html), "il vecchio segnaposto non resta");
   ok(A.projTitle && A.projTitle.call ? true : true, "");
@@ -29003,7 +29010,7 @@ t("invitoSalvaDopoPdf: prima volta sì, poi non nella stessa sessione, alla terz
   }
 });
 t("invito a salvare: nel template nasce nascosto, sotto il piede, con le due strade; si chiama solo a PDF riuscito", () => {
-  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const src = leggiTemplate();
   const i = src.indexOf('<div id="pdfInvitoSalva" role="status" hidden>'); ok(i > 0, "la riga nasce nascosta");
   const piede = src.lastIndexOf('<div class="pdf-exp-foot">', i);
   ok(piede > 0 && src.slice(piede, i).includes('id="pdfGo"') && /<\/div>\s*<\/div>\s*<!-- Invito/.test(src.slice(piede, i + 200)), "fuori dalla fila del piede, dopo i bottoni");
@@ -29117,7 +29124,7 @@ t("L-C la ricerca capisce quello che gli utenti scrivono (dalle ricerche senza r
   ok(!chiavi("akg").length && !chiavi("neumann").length, "le marche senza modello nel catalogo NON si mappano: resta «nessun elemento» e «Non c'è? Crealo»");
 });
 t("P2 + P5: nel template nascono nascoste, nel posto giusto; l'export le chiama, l'uscita le classifica", () => {
-  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const src = leggiTemplate();
   ok(/<div id="pdfRigaProgetto" role="status" hidden>/.test(src), "P2 nasce nascosta");
   ok(src.indexOf('id="pdfRigaProgetto"') > src.indexOf('id="pdfInvitoSalva"'), "dopo l'invito a salvare");
   ok(/File → I miei progetti/.test(src.slice(src.indexOf('id="pdfRigaProgetto"'), src.indexOf('id="pdfRigaProgetto"') + 400)), "dice dove sta davvero (voce di menu esistente)");
@@ -29672,7 +29679,7 @@ t("nome leggibile: vale anche per la quota della pedana (sopra/sotto), la riga d
 t("anello: la voce è nel catalogo (si trova scrivendo «anello» o «ottofonico») e la finestra c'è", () => {
   const trova = (q) => A.__spSearch(q).some((r) => r.nome === "Anello di altoparlanti");
   ok(trova("anello"), "«anello»"); ok(trova("ottofonico"), "«ottofonico»"); ok(trova("multicanale"), "«multicanale»");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="anelloSetup"/.test(html) && /data-an-n="4"/.test(html) && /data-an-n="6"/.test(html) && /data-an-n="8"/.test(html), "finestra con 4, 6, 8");
   ok(/data-an-forma="cerchio"/.test(html) && /data-an-forma="rettangolo"/.test(html) && /id="anPre" type="text" value="G"/.test(html), "cerchio / rettangolo e prefisso G");
 });
@@ -30328,7 +30335,7 @@ ta("biglietteria (area): «Vai alla biglietteria» apre /biglietteria/gestione/?
 });
 
 t("biglietteria (area): i due pulsanti dicono «Vai alla biglietteria» e il pannello non c'è più", () => {
-  const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+  const tpl = leggiTemplate();
   for (const id of ["bPostoPren", "bGrpPostiPren"]) ok(new RegExp('id="' + id + '"[^>]*>Vai alla biglietteria</button>').test(tpl), id);
   ok(!/Prenotazioni del pubblico…/.test(tpl), "nessun «Prenotazioni del pubblico…»");
   for (const f of ["bglApriPannello", "bglVistaEvento", "bglListaIngresso", "bglCsv", "bglScriviLista", "bglInizioIso", "bglRiservatiDaTesto", "bglPiantaSvg"])
@@ -31895,7 +31902,7 @@ t("pedana-zona: il suggerimento compare con h=0 o nome «zona/area/settore», ma
   ["zona fiati", "Area coro", " SETTORE B", "zona"].forEach((n) => { const p = add("pedana", 600, 400); p.label = n; eq(A.pedanaPareZona(p), true, n); });
   ["zonale", "Arealto", "Fiati zona"].forEach((n) => { const p = add("pedana", 600, 400); p.label = n; eq(A.pedanaPareZona(p), false, n); });
   eq(A.pedanaPareZona(add("cantante", 300, 300)), false, "non pedane: no");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="pZonaWrap"/.test(html) && /pedanaPareZona\(it\) \? "block"/.test(appjs), "il pannello mostra il suggerimento");
   ok(!/function normalizeState[\s\S]{0,3000}pedanaInArea/.test(appjs), "nessuna conversione automatica all'apertura");
 });
@@ -32096,9 +32103,9 @@ t("confronto: sul progetto aperto = attiva (stato vivo) contro un'altra variante
   eq(A.cfrVaiA("i-che-non-c-e"), false, "un elemento che non c'è più non fa niente");
 });
 t("confronto: voce nei menu (desktop e telefono), solo con 2+ varianti; si calcola solo all'apertura", () => {
-  ok(/data-vm="diff">Cosa cambia rispetto a…</.test(readFileSync(join(root, "index.template.html"), "utf8")), "voce nel menu della variante");
+  ok(/data-vm="diff">Cosa cambia rispetto a…</.test(leggiTemplate()), "voce nel menu della variante");
   ok(/menu\.querySelector\('\[data-vm="diff"\]'\); if\(dif\) dif\.hidden = VARIANTS\.length<=1/.test(appjs), "nascosta con una variante sola");
-  ok(/data-act="var-diff" id="mVarDiff" hidden/.test(readFileSync(join(root, "app/index.html"), "utf8")), "bottone sul telefono, nascosto di partenza");
+  ok(/data-act="var-diff" id="mVarDiff" hidden/.test(leggiShell()), "bottone sul telefono, nascosto di partenza");
   ok(/if\(dif\) dif\.hidden=!multi/.test(appjs), "sul telefono compare con almeno due varianti");
   ok(/a==="var-diff"[^}]*apriConfrontoVarianti\(\)/.test(appjs) && /a==="diff"\) apriConfrontoVarianti\(\)/.test(appjs), "i due bottoni aprono la finestra");
   const fuori = appjs.slice(appjs.indexOf("function renderVariantBar(){"), appjs.indexOf("function promptRenameVariant("));
@@ -32848,7 +32855,7 @@ t("planimetria PDF: un PDF oltre 25 MB si rifiuta col peso nel messaggio, senza 
   try { A.venueLoadFile({ name: "grande.pdf", type: "application/pdf", size: 26 * 1024 * 1024 }); } finally { A.__toast = tp; }
   ok(msg.length === 1 && msg[0][1] === true && /troppo grande/.test(msg[0][0]) && /25,0 MB/.test(msg[0][0]), "messaggio: " + JSON.stringify(msg));
   eq(A.state.venue, null, "nessuna planimetria creata");
-  const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+  const tpl = leggiTemplate();
   ok(/if\(venueIsPdf\(file\)\) return venueLoadPdf\(file\);/.test(tpl), "venueLoadFile smista i PDF");
   ok(/accept="image\/png,image\/jpeg,image\/webp,image\/gif,application\/pdf,\.pdf"/.test(tpl), "il campo file accetta i PDF");
   ok(/\/\^image\\\/\/\.test\(f\.type\) \|\| venueIsPdf\(f\)/.test(tpl), "il trascinamento sul foglio accetta i PDF");
@@ -33082,14 +33089,14 @@ ta("planimetria PDF: la resa ha il tetto di 2000 px anche per una pagina 20000×
   const a = await B.venuePdfRender(pdf(20000, 20000), 1, 2000), b = await B.venuePdfRender(pdf(20000, 40), 1, 2000), c = await B.venuePdfRender(pdf(842, 595), 1, 160);
   eq([a.width, a.height, b.width, b.height, c.width, c.height], [2000, 2000, 2000, 4, 160, 113]);
   eq(fatti[0], ["#fff", 0, 0, 2000, 2000], "fondo bianco su tutto il canvas");
-  const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+  const tpl = leggiTemplate();
   ok(/getElementById\("venuePdfUse"\)\.addEventListener\("click", venuePdfConferma\)/.test(tpl) && /function venuePdfConferma\(\)\{[\s\S]{0,160}venuePdfUsa\(pdf,venuePdfPaginaScelta\(\),ctx\)/.test(tpl), "il bottone «Usa questa pagina» usa la pagina scelta");
 });
 
 await Promise.all(attese);
 
 t("piccole 03/11: etichetta «Stage box», ?form= sconosciuto avvisa, biglietteria con h1 statico", () => {
-  const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+  const tpl = leggiTemplate();
   ok(/defLabel:"Stage box"/.test(tpl) && !/defLabel:"STAGEBOX"/.test(tpl), "etichetta stage box non in maiuscolo");
   ok(/Il modello «"\+qForm\+"» non esiste/.test(tpl), "avviso per ?form= sconosciuto");
   const bg = readFileSync(join(root, "biglietteria/index.html"), "utf8");
@@ -33154,7 +33161,7 @@ t("caso Zuliani: «Aggiungi distro» posa un quadro libero e collega i carichi",
 
 
 t("menu del telefono: «Funzioni avanzate» dice PRIMA che connessioni e liste tecniche sono solo sul computer", () => {
-  const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+  const tpl = leggiTemplate();
   ok(/data-act="funzioni"><span class="mrow-t">Funzioni avanzate<small class="mrow-s">[^<]*solo sul computer/.test(tpl), "nota nella riga del menu");
   ok(/#mActions \.mrow-s\{/.test(stylesCss), "stile della nota");
 });
@@ -33194,7 +33201,7 @@ t("A1 «per chi»: la spia prende il nome della persona nel canale di uscita; se
   ok(!A.audioCablingEngine().mixes.some((m) => /Mario/.test(m.name)), "il campo conta solo su spie e PM");
   /* il campo sopravvive al salvataggio e alla riapertura */
   const ri = A.sanitizeItems ? null : null;
-  const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+  const tpl = leggiTemplate();
   eq((tpl.match(/"label2","perChi","podio"/g) || []).length, 2, "perChi nelle due liste dei campi conservati");
 });
 
@@ -33415,7 +33422,7 @@ t("punta verso: il comando sul gruppo gira ogni monitor verso il suo bersaglio e
   eq(its[0].rot, 0, "le persone non si toccano");
 });
 t("punta verso: il comando è nel pannello, nel gruppo Disegno, e parla da solo", () => {
-  const html = readFileSync(join(root, "index.template.html"), "utf8");
+  const html = leggiTemplate();
   ok(/id="pPuntaWrap"[\s\S]{0,300}id="pPunta"[\s\S]{0,200}id="pPuntaGo"/.test(html), "tendina e bottone nel markup");
   ok(/group\("Disegno", null, \[[^\]]*"pPuntaWrap","pRotRow"/.test(html), "accanto alla rotazione, così sul telefono resta in vista");
   ok(/id="grpPuntaRow"/.test(html) && /getElementById\("grpPunta"\)\.addEventListener/.test(html), "e il bottone per il gruppo");
@@ -33599,7 +33606,7 @@ t("monitor storti: nell'audit è una nota — niente punti tolti, azioni pronte,
   ok(/^2 monitor sono storti o non suonano verso nessuno \(SF, Spia\)\.$/.test(A.auditEngine().findings.find(x => x.rule === "monitor-direzione").msg), "più di uno: conta e nomi");
 });
 t("monitor storti: la nota si legge nel pannello ma non entra in nessun PDF e non ferma l'esportazione", () => {
-  const html = readFileSync(join(root, "index.template.html"), "utf8");
+  const html = leggiTemplate();
   /* C2 (26/11/2026): il pannello è «Cosa manca?» e legge le voci da cosaManca(); le note restano in vista (solo le «info» stanno ripiegate) */
   ok(/var probs=M\.voci\.filter\(function\(x\)\{ return x\.lvl!=="info"; \}\);/.test(html), "nel pannello sì");
   ok(/x\.lvl==="nota"\?"Nota":"Info"/.test(html), "con la parola «Nota», non «Avviso»");
@@ -33695,7 +33702,7 @@ t("giardino e corte: opzione del progetto, spenta di serie; i progetti salvati s
   A.latiTeatroImposta(false);
   ok(!("latiTeatro" in A.state), "spento: il campo sparisce"); ok(!/zone-lato/.test(A.stageLayerMarkup()), "spento: a schermo niente");
   /* la casella nel pannello Palco, non accesa di serie */
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/<input type="checkbox" id="latiTeatro">/.test(html), "la casella c'è nel pannello Palco, senza «checked»");
   const rp = appjs.slice(appjs.indexOf("function renderStagePanel(){"), appjs.indexOf("function renderStagePanel(){") + 1800);
   ok(/getElementById\("latiTeatro"\)[\s\S]{0,160}checked=\(state\.latiTeatro===true\)/.test(rp), "il pannello la riallinea allo stato");
@@ -33719,7 +33726,7 @@ t("giardino e corte: a ogni larghezza e corpo di stampa non toccano mai FONDO PA
   eq(A.latiTeatroTesti(1200, 1), ["SINISTRA (giardino)", "DESTRA (corte)"], "di norma per esteso");
 });
 t("side fill dei modelli: DX a destra e SX a sinistra guardando dalla platea (decisione del 07/11)", () => {
-  const html = readFileSync(join(root, "index.template.html"), "utf8");
+  const html = leggiTemplate();
   const sf = [...html.matchAll(/\{type:"sidefill", x:(-?\d+), [^}]*label:"Side fill (DX|SX)"/g)].map(m => [+m[1], m[2]]);
   ok(sf.length >= 10, "i side fill dei modelli sono stati trovati (" + sf.length + ")");
   sf.forEach(([x, l]) => eq(l, x > 0 ? "DX" : "SX", "x " + x + " (x>0 = destra del foglio, PUBBLICO in basso)"));
@@ -34013,7 +34020,7 @@ t("Indietro del browser: cablaggio nell'app (solo cronologia, URL e salvataggio 
    dell'editor con «Senza titolo» e «Accedi», come se chi l'apre fosse uscito dall'account. Il cartello «Sto aprendo il
    progetto…» lo mette app.js: arrivava dopo. Ora lo mette lo script in testa, che gira prima di tutto. */
 t("link ?view=: «Sto aprendo il progetto…» da subito, non l'editor vuoto con «Accedi»", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const testa = html.slice(0, html.indexOf("</head>"));
   const script = [...testa.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((x) => /\[\?&\]view=/.test(x));
   ok(script, "lo script in testa per i link ?view= c'è");
@@ -34079,7 +34086,7 @@ t("ogni cartella in radice con un index.html è nell'elenco pubblicato da pages.
 /* 11/11/2026 — segnalazione di Simone (c5cce908, da https://stageplot.it/app/ a 1490×779): «qua in alto a sinistra dovrebbe
    esserci il logo stageplot.it». Il marchio è «stageplot.it», col .it (decisione del 07/11), vettoriale come nel kit di marca. */
 t("editor: in alto a sinistra il logo stageplot.it, vettoriale, che porta alla home", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const h1 = (html.match(/<h1 class="brand">[\s\S]*?<\/h1>/) || [""])[0];
   ok(h1, "premessa: c'è il titolo del marchio");
   ok(!/>STAGE PLOT</.test(h1), "non più la scritta «STAGE PLOT»");
@@ -34139,7 +34146,7 @@ t("Distinta palco: opzione del rider spenta di serie (documenti esistenti identi
   dpFix([dpIt("pedana", 500, 400, { w: 1000, d: 300, h: 40 })], { rider: { distintaPalco: true } });
   eq(A.state.rider.distintaPalco, true, "un true esplicito sì");
   A.state.misureStile = "mx"; ok(/15 40cm/.test(A.distintaPalco().righe[0]), "segue lo stile delle misure scelto (S15): " + A.distintaPalco().righe[0]); delete A.state.misureStile;
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/<input type="checkbox" id="rdDistinta">/.test(html), "la casella c'è");
   eq((readFileSync(join(root, "app.js"), "utf8").match(/\["rdDistinta","distintaPalco"\]/g) || []).length, 2, "ed è collegata sia al salvataggio sia al ritorno dallo stato");
   dpFix([dpIt("pedana", 500, 400, { w: 1000, d: 300, h: 40 })]);
@@ -34234,7 +34241,7 @@ t("Import organico: si trova dalla ricerca («importa organico»), il menu File 
   ok(trovati("importa organico").includes("Importa organico"), "«importa organico» lo trova: " + trovati("importa organico"));
   ok(trovati("incolla").includes("Importa organico") && trovati("excel").includes("Importa organico"), "anche «incolla» e «excel»");
   eq(trovati("violino").includes("Importa organico"), false, "ma non ruba i risultati di uno strumento");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(!/data-file="orgimp"/.test(html), "niente voce nel menu File (tetto di sette, decisione di Simone)");
   const js = readFileSync(join(root, "app.js"), "utf8"), src = js.slice(js.indexOf("function orgImportParse"), js.indexOf("function orgImportApri"));
   ok(src.length > 500, "premessa: il blocco si trova");
@@ -34317,7 +34324,7 @@ t("Pedana: «misura da confermare» sopravvive a salva→riapri e c'è nel panne
   const back = A.normalizeState(JSON.parse(A.stateToJSON()));
   const q = back.items.find((x) => x.type === "pedana");
   eq(q.misuraDaConf, true, "il flag resta dopo il giro salva→riapri");
-  const appHtml = readFileSync(join(root, "app/index.html"), "utf8");
+  const appHtml = leggiShell();
   ok(/id="pPedConf"/.test(appHtml) && /Misura da confermare/.test(appHtml), "la casella è nella pagina");
   const appjs2 = readFileSync(join(root, "app.js"), "utf8");
   ok(/if\(v\) it\.misuraDaConf=true; else delete it\.misuraDaConf;/.test(appjs2), "la casella accende e SPEGNE il flag (spento = campo tolto, documento come prima)");
@@ -34325,7 +34332,7 @@ t("Pedana: «misura da confermare» sopravvive a salva→riapri e c'è nel panne
   ok(/\.ic\.riser-conf\{stroke-dasharray/.test(readFileSync(join(root, "src/styles.css"), "utf8")), "e il tratteggio nel CSS");
 });
 t("Pedana: le scorciatoie ci sono nel pannello e la scala segue l'altezza", () => {
-  const appHtml = readFileSync(join(root, "app/index.html"), "utf8"); ok(/id="pPedMis"/.test(appHtml) && /id="pPedAlt"/.test(appHtml), "i due gruppi di bottoni sono nella pagina");
+  const appHtml = leggiShell(); ok(/id="pPedMis"/.test(appHtml) && /id="pPedAlt"/.test(appHtml), "i due gruppi di bottoni sono nella pagina");
   reset();
   const p = add("pedana", 400, 300, { h: 40 }), s = add("scala", 400, 395);
   Object.assign(s, { d: 90, dAuto: 90, y: 395 });
@@ -34530,7 +34537,7 @@ t("Stato del documento: piè di pagina e cartiglio; senza stato il piè e il car
   reset();
 });
 t("Stato del documento: la casella nell'Esporta c'è, è facoltativa e segue lo stato", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/<select id="pdfStatoDoc"[^>]*><option value="">Nessuno<\/option><option value="provvisorio">Provvisorio<\/option><option value="definitivo">Definitivo<\/option><\/select>/.test(html), "select con Nessuno / Provvisorio / Definitivo");
   ok(/getElementById\("pdfStatoDoc"\);\s*if\(e\) e\.addEventListener\("change", function\(\)\{ statoDocImposta\(this\.value\); \}\)/.test(appjs), "scegliere imposta lo stato");
   ok(/_sd\.value=statoDocValore\(\)/.test(appjs), "riaprendo l'Esporta la casella segue il progetto");
@@ -34584,7 +34591,7 @@ t("S20 dotazioni: in un evento senza «Materiali richiesti» il rider non cambia
   reset(); s5Fix(s5Orch()); const L = A.countAccessori().leggii; A.state.dotazioni = { leggii: { Teatro: L - 4 } };
   eq(A.materialiRichiesti(), null, "sezione spenta: nessuna riga nel rider");
   ok(!s5Rider().some((r) => /Servono 4/.test(r)), "né nel PDF");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/<div id="rdDotazioni" hidden/.test(html), "il blocco è nascosto di serie");
   eq((html.match(/data-dot="/g) || []).length, 10, "5 materiali × Teatro/Service");
   ok(!/data-dot="[a-z]+"[^>]*value=/.test(html), "nessun valore preimpostato");
@@ -34681,7 +34688,7 @@ t("rig: etichetta a schermo solo con «Opzioni complete», sempre in export", ()
   ok(/funzOn\("opzioni"\)/.test(src) && /_lblSchermo/.test(src), "gate su Opzioni complete e su schermo/export");
   ok(/rigOf\(it\) && rigVisibile\(\)/.test(appjs), "il disegno la scrive solo se rig e visibile");
   ok(/body:not\(\.f-opzioni\) #selProps \.pgrp\[data-grp="americana"\]\{display:none !important\}/.test(stylesCss), "il gruppo del pannello è chiuso senza Opzioni complete");
-  ok(/id="pRigWrap"/.test(readFileSync(join(root, "app/index.html"), "utf8")), "il pannello c'è");
+  ok(/id="pRigWrap"/.test(leggiShell()), "il pannello c'è");
 });
 t("rig: un progetto con americane numerate chiede «Opzioni complete» nell'avviso", () => {
   reset(); const am = add("americana", 600, 300);
@@ -35246,9 +35253,9 @@ function nodiLdHome() {
   return out;
 }
 t("marchio: nell'app e nella biglietteria i testi visibili dicono «stageplot.it» (informativa, viewer, piè, Orchestre)", () => {
-  ok(/usati per migliorare stageplot\.it\. <a href="\/privacy\/">/.test(readFileSync(join(root, "app/index.html"), "utf8")) && /vengano usati per migliorare stageplot\.it\. Controlla/.test(appjs), "informativa del modulo feedback (app)");
-  ok(/class="vb-brand"[^>]*>stageplot\.it<span/.test(readFileSync(join(root, "app/index.html"), "utf8")), "testata del viewer");
-  { const ah = readFileSync(join(root, "app/index.html"), "utf8"); ok(!/Designed and built by/.test(ah) && /Progettato e realizzato da/.test(ah), "«Designed and built by» in italiano"); }
+  ok(/usati per migliorare stageplot\.it\. <a href="\/privacy\/">/.test(leggiShell()) && /vengano usati per migliorare stageplot\.it\. Controlla/.test(appjs), "informativa del modulo feedback (app)");
+  ok(/class="vb-brand"[^>]*>stageplot\.it<span/.test(leggiShell()), "testata del viewer");
+  { const ah = leggiShell(); ok(!/Designed and built by/.test(ah) && /Progettato e realizzato da/.test(ah), "«Designed and built by» in italiano"); }
   const bgl = readFileSync(join(root, "biglietteria/bgl.js"), "utf8");
   ok(/Prenotazioni con stageplot\.it/.test(bgl) && !/Prenotazioni con StagePlot/.test(bgl), "piè della biglietteria");
   ok(/PRODID:-\/\/StagePlot\/\/Biglietteria/.test(bgl), "l'identificativo tecnico del calendario NON cambia");
@@ -35289,7 +35296,7 @@ t("ricerca (D-1): le parole vecchie non cambiano primo risultato", () => {
   eq(primo("relatore"), "relatore");
 });
 t("relatore: il microfono (tonda, giraffa, in mano, archetto, lavalier, panoramico) è nel pannello di primo livello, non dietro «Mostra tutte le opzioni»", () => {
-  const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+  const tpl = leggiTemplate();
   const voce = tpl.match(/<div id="pVoce"[\s\S]*?<label class="chk"><input type="checkbox" id="pLeggioV">/);
   ok(voce && /id="pMicModeWrap"/.test(voce[0]), "la fila «Microfono» sta dentro pVoce (accessori)");
   for (const v of ["tonda", "giraffa", "mano", "archetto", "lavalier", "pano"]) ok(new RegExp('data-v="' + v + '"').test(voce[0]), "chip " + v);
@@ -35366,7 +35373,7 @@ t("Palco per esterni: il PDF è solo disegno + barra + fascia (struttura del cod
   ["pdfCartiglio", "pdfTotals", "pdfQrDisegna", "riderPdf", "scalettaPdf", "organicoPdf", "patchListPdf", "view-cabin"].forEach((x) => ok(b.indexOf(x) < 0, "non usa " + x));
   ["drawStageVector", "pdfScaleBar(", "pdfScaleBarPosa", "pdfCredit(doc)", "palcoEsterniPiano", "palcoEsterniTesti"].forEach((x) => ok(b.indexOf(x) >= 0, "usa " + x));
   ok(/areaFoglio:\{x:L\.drawX, y:L\.drawY\+sh/.test(b), "la planimetria di sfondo scende con il disegno");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="pdfEsterni"[^>]*><span><b>Palco per esterni<\/b> · PDF<\/span>/.test(html) && /Solo il disegno con titolo, luogo e versione[^<]*Scarica subito/.test(html), "la voce «Palco per esterni · PDF» (V1: nel menu «Altri file», dice che scarica subito)");
   ok(html.indexOf('id="pdfEsterni"') > html.indexOf('id="pdfScSolo"') && html.indexOf('id="pdfEsterni"') < html.indexOf('id="pdfGo"'), "sta fra le scelte del PDF completo e il bottone «Scarica PDF»");
   ok(/pdfGateErrori\(function\(\)\{\s*be\.disabled=true;[\s\S]*?exportPalcoEsterni\(/.test(appjs), "passa dal gate sugli errori critici come gli altri export");
@@ -35374,7 +35381,7 @@ t("Palco per esterni: il PDF è solo disegno + barra + fascia (struttura del cod
   const ex = appjs.slice(appjs.indexOf("function exportPalcoEsterni"), appjs.indexOf("function exportPdf(paperKey"));
   ok(/^function exportPalcoEsterni\(paperKey, scaleSel, orientSel\)\{\s*if\(paloTemporaneoAttivo\(\)\)\{ custEditorAvvisa\(\); return Promise\.resolve\(false\); \}/.test(ex), "con l'editor «Crea elemento» aperto non esporta");
   ok(/segnaPdfEsportato\(\)/.test(ex) && /track\("export",\{format:"pdf-palco-esterni"\}\)/.test(ex), "segna l'export e lo conta");
-  ok(/m\.cropped\?" warn":" ok"/.test(ex) && /parte centrale che ci sta/.test(ex), "se ritaglia lo dice, non un «✓» pulito");
+  ok(/m\.cropped\?" warn":" ok"/.test(ex) && /esporta\.palcoEsterniScaricatoParziale/.test(ex) && /parte centrale che ci sta/.test(JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8"))["esporta.palcoEsterniScaricatoParziale"]), "se ritaglia lo dice, non un «✓» pulito (il testo sta in i18n/it.json)");
   const ui = appjs.slice(appjs.indexOf('var be=document.getElementById("pdfEsterni")'), appjs.indexOf('document.getElementById("pdfGo").addEventListener'));
   ok(/if\(be\.disabled\) return;/.test(ui), "niente due export insieme");
   ok(/exportPalcoEsterni\(paper\.value, sel, /.test(ui) && /var sel=pdfScaleValue\(\)/.test(ui) && /getElementById\("pdfOrient"\)\.value/.test(ui), "stesso foglio, scala e orientamento scelti per il PDF");
@@ -35463,7 +35470,7 @@ await (async () => {
 /* ═══ Anomalie export 16/11/2026 ═══ */
 t("Anomalia B: le scale create dai modelli/organici (placeOut) nascono del motore, come quelle del catalogo", () => {
   reset();
-  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const src = leggiTemplate();
   ok(/if\(o\.type==="scala"\) it\.dAuto=\+it\.d;/.test(src), "placeOut contrassegna le scale");
 });
 t("Anomalia B (16/11): una scala SALVATA non cambia misura da sola — né a render(), né dopo il caricamento (progetto vero: 90 → 60 senza richiesta)", () => {
@@ -35792,7 +35799,7 @@ t("Inventario: pagina e area — ritorno dopo l'accesso, cablaggio (404.html, se
   const f404 = readFileSync(join(root, "404.html"), "utf8");
   ok(/\/i\/indirizzo\.js/.test(f404) && /INVIndirizzo/.test(f404), "404.html rimanda /i/<slug>/<codice>");
   ok(/"\/i\/"/.test(readFileSync(join(root, "sw.js"), "utf8")) && /"\/inventario\/"/.test(readFileSync(join(root, "sw.js"), "utf8")), "il service worker non mette in cache /i/ e /inventario/");
-  ok(/guida i img inventario/.test(readFileSync(join(root, ".github/workflows/pages.yml"), "utf8")), "il deploy pubblica le cartelle i e inventario");
+  ok(/guida i (i18n )?img inventario/.test(readFileSync(join(root, ".github/workflows/pages.yml"), "utf8")), "il deploy pubblica le cartelle i e inventario");
   ok(/id="cloudInventario"/.test(appjs) && /href="\/inventario\/"/.test(appjs), "l'editor ha il link «Inventario attrezzatura» nel pannello account (chiuso di serie)");
   for (const f of ["i/index.html", "inventario/index.html"]) ok(/<meta name="robots" content="noindex,nofollow">/.test(readFileSync(join(root, f), "utf8")), f + ": noindex");
   for (const f of ["i/inv.js", "inventario/inv-area.js", "inventario/inv-lib.js"]) ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(readFileSync(join(root, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "")), f + ": nessun innerHTML");
@@ -35925,7 +35932,7 @@ t("Inventario/modulo (migrazione 0090): colonna modulo, salvataggio solo del pro
 });
 
 /* ═══ UX lotti 6-8-9 (16/11/2026): progetti e copie, mobile rifinito, aiuto nell'app ═══ */
-const srcUX = readFileSync(join(root, "index.template.html"), "utf8");
+const srcUX = leggiTemplate();
 t("Lotto 6 (E-1): la ricerca per titolo ignora maiuscole e accenti, vuole ogni parola, e con la casella vuota lascia tutto", () => {
   const L = [{ title: "Omaggio a Ennio Morricone · Teatro Verdi" }, { title: "Concerto di Natale — copia" }, { title: "" }, { id: "x" }];
   eq(A.progettiFiltra(L, "").length, 4, "casella vuota: tutto");
@@ -36136,7 +36143,7 @@ t("Orchestre ORC16b: Importa organico — «16 violini» e «violini I e II» si
   eq(impC("Violini I 10, Violini II 8"), { v1: 10, v2: 8 }, "chi scrive I e II a parte non cambia");
   eq(impC("1 violino"), { v1: 1 }, "un violino solo: il primo");
   eq(A.orgImportParse("16 violini").violiniMeta, 16, "il conto delle persone divise a metà si segnala");
-  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const src = leggiTemplate();
   ok(/«"\+P\.violiniMeta\+" violini» senza I e II: diviso a metà/.test(src), "l'anteprima dice che li ha divisi");
   ok(/Attenzione, NON riconosciuti e quindi non creati/.test(src), "gli strumenti non riconosciuti sono un avviso in evidenza, non una riga grigia");
 });
@@ -36641,7 +36648,7 @@ t("Produzione di questo progetto: «Foglio per il teatro» (L4.1 unito) c'è nel
   ok(/typeof exportFoglioTeatro==="function"/.test(appjs), "resta il controllo difensivo sulla funzione");
 });
 t("Produzione di questo progetto: sezione CHIUSA di serie, richiusa a ogni apertura, composta solo all'apertura (mai a ogni ridisegno), nessuna rete né dati nuovi", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/<details id="prodProgetto"[^>]*>/.test(html) && !/<details id="prodProgetto"[^>]*\bopen\b/.test(html), "il <details> parte senza «open»");
   ok(/<summary id="prodProgettoSum">Produzione di questo progetto<\/summary>/.test(html), "titolo della sezione");
   ok(html.indexOf('id="prodProgetto"') > html.indexOf('id="prodOrc"') && html.indexOf('id="prodProgetto"') < html.indexOf('id="prodIndice"'), "sta dentro la finestra Produzione, fra i reparti e il link all'indice");
@@ -36663,7 +36670,7 @@ t("Orchestre ORC16d A: aprire /app/?p=<uuid> (o tornare dal login) è un'apertur
   const m = appjs.slice(appjs.indexOf("function maybeAskStageSize(explicit){"));
   ok(/if\(!explicit && window\.__orcApertura\) return;/.test(m.slice(0, 400)), "la richiesta automatica aspetta; quella esplicita («Palco») no");
   ok(/function openProject\(id\)\{\s*if\(!sb \|\| !cloudUser\) return;\s*window\.__orcApertura=false;/.test(appjs), "all'apertura la guardia si spegne");
-  ok(readFileSync(join(root, "index.template.html"), "utf8").includes("function orcAperturaInCorso("), "sta nel sorgente, non solo nel generato");
+  ok(leggiTemplate().includes("function orcAperturaInCorso("), "sta nel sorgente, non solo nel generato");
 });
 t("Orchestre ORC16d A: ricerca che perdona i refusi — solo se l'esatta non trova, parole corte mai corrette", () => {
   const rows = [{ id: 1, first_name: "Anna", last_name: "Dall'Igna", instruments: ["violino"], city: "Padova" }, { id: 2, first_name: "Luca", last_name: "Bianchi", instruments: ["fagotto"], city: "Treviso" }, { id: 3, first_name: "Ugo", last_name: "Neri", instruments: ["oboe"] }];
@@ -36767,7 +36774,7 @@ t("Foglio per il teatro: stessa fonte del rider (dal teatro e alimentazione cond
   const t0 = Date.now(); A.foglioTeatroDati(new Date()); const dt = Date.now() - t0; ok(dt < 1500, "120 elementi: " + dt + " ms"); reset();
 });
 t("Foglio per il teatro: PDF A4 vettoriale «N di M» (pdfCredit), margini ≥ 15 mm, solo testo; il pulsante è dentro «Esporta avanzato» e passa dal gate", () => {
-  const b = _ft(), html = readFileSync(join(root, "app/index.html"), "utf8");
+  const b = _ft(), html = leggiShell();
   ok(/format:"a4"/.test(b) && /orientation:"portrait"/.test(b), "A4 verticale");
   ok(/pdfCredit\(doc\)/.test(b), "«N di M · vN · data» dallo stesso pdfCredit di ogni foglio");
   ok(/var cap=ph-20/.test(b) && /M=18/.test(b), "contenuto a ≥ 18 mm dai bordi laterali e ≥ 20 mm dal fondo");
@@ -37170,7 +37177,7 @@ t("Icone pro: ogni icona di icons-pro.js ha la misura della scheda (±2 mm), SVG
   });
 });
 t("Icone pro: icons-pro.js si carica SOLO quando serve, una volta; finché non c'è resta il disegno a codice", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(!/icons-pro\.js/.test(html), "la pagina non carica icons-pro.js in partenza");
   ok(/PRO_ICONE_URL="\/icons-pro\.js"/.test(appjs), "indirizzo del file nel codice");
   const prima = A.LIB_ICONS; A.LIB_ICONS = {}; A._proIcoStato = 0;
@@ -37255,7 +37262,7 @@ t("Icone approvate: punto di appendimento, carico e portata scritti; oltre porta
   ok(/#dc2626/.test(oltre) && A.ptAppOltre({ carico: 620, portata: 500 }), "oltre portata: rosso");
   ok(!A.ptAppOltre({ carico: 620 }) && !A.ptAppOltre({ portata: 500 }), "senza uno dei due numeri: nessun allarme (mai una portata calcolata)");
   eq(A.ptAppCarico({ carico: "abc" }), 0, "valore non numerico = assente");
-  ok(/id="pPtCarico"/.test(readFileSync(join(root, "app/index.html"), "utf8")), "campi nel pannello");
+  ok(/id="pPtCarico"/.test(leggiShell()), "campi nel pannello");
   ok(/getElementById\("pPtWrap"\); if\(!pw\) return; var on=it\.type==="puntoapp";/.test(appjs), "il riquadro compare solo sul punto di appendimento");
   ok(/if\(isFinite\(v\) && v>0\) it\[key\]=Math\.min\(v,99999\); else delete it\[key\];/.test(appjs), "vuoto = tolto, tetto 99999");
   reset();
@@ -37282,7 +37289,7 @@ t("P1 palco 8×6: un progetto con elementi (palco default) chiude la finestra; i
   reset(); apriFinestraPalco();
   A.loadDoc(docP1(STAGE_1200, { items: [{ id: "n1", type: "cantante" }] }));
   ok(A.__stageSizeOpen === false, "finestra chiusa"); eq(A.state.stage.w, 1200);
-  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const src = leggiTemplate();
   ok(/function activatePreparedProject\(prepared, opts\)\{[\s\S]{0,900}commitPreparedDoc\(prepared\)/.test(src), "activatePreparedProject (import, trascinamento, cloud, elenco) → commitPreparedDoc");
   ok(/function importProject\(json, opts\)\{[\s\S]{0,500}activatePreparedProject\(prepareDoc\(importaDocumentoDaFile\(s\)\),opts\)/.test(src), "importProject → activatePreparedProject (passando da importaDocumentoDaFile: planimetria, 25/11)");
   A.loadDoc(docP1(STAGE_1200));
@@ -37305,7 +37312,7 @@ t("P1 palco 8×6: palcoIndicativoAmmesso è vero solo sul progetto nuovo e vuoto
   reset(); A.state.titolo = "X"; ok(A.palcoIndicativoAmmesso() === false, "con titolo"); reset();
 });
 t("P1 palco 8×6: «Non conosco», Esc e velo applicano 8×6 solo se ammesso (guardia in tutti e tre)", () => {
-  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const src = leggiTemplate();
   const u0 = src.indexOf('getElementById("ssUnknown").addEventListener'), unk = src.slice(u0, src.indexOf("function stageSizeSkip()", u0));
   ok(/if\(!palcoIndicativoAmmesso\(\)\)\{ closeStageSize\(\); return; \}[^\n]*\n\s*applyStageSize\(8, 6, true\)/.test(unk), "«Non conosco»");
   const skip = src.slice(src.indexOf("function stageSizeSkip()"), src.indexOf("function stageSizeSkip()") + 260);
@@ -37359,7 +37366,7 @@ t("P1 scala fissa: se non entra intero l'Esporta propone la scala o il foglio su
     eq(pa.foglio, null, "dopo A2 non c'è un foglio successivo");
     eq(A.pdfProposteSeNonEntra("a4", 0, "portrait", ""), { scala: null, foglio: null }, "senza scala nessuna proposta");
   } finally { A.state.stage = JSON.parse(s0); }
-  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const src = leggiTemplate();
   const ramo = src.slice(src.indexOf('if(box.cropped && scl.value!=="auto"){'), src.indexOf('renderFuoriPalco();   /* foglio, scala e verso'));
   ok(ramo.length > 300 && /pdfProposteSeNonEntra\(paper\.value, N, _or, header\.value\)/.test(ramo), "l'avviso nasce a scala fissa quando il disegno ritaglia");
   ok(/non entra intero nel foglio/.test(ramo) && /id="pdfToScala"/.test(ramo) && /id="pdfToFoglio"/.test(ramo), "testo e i due pulsanti");
@@ -37402,7 +37409,7 @@ t("P1 margini: sull'A4 verticale la colonna NOTE della channel list resta ≥ 19
 });
 
 t("P1 margini: l'anteprima scrive il formato alla stessa quota del PDF (y+15)", () => {
-  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const src = leggiTemplate();
   const pdf = parseFloat((src.match(/doc\.text\(_avv, L\.pw-M, y\+(\d+(?:\.\d+)?),/) || [])[1]);
   const anteprima = parseFloat((src.match(/y="'\+\(cy\+(\d+(?:\.\d+)?)\)\+'" font-size="3\.6"/) || [])[1]);
   ok(pdf > 0 && anteprima === pdf, "formato: PDF y+" + pdf + ", anteprima cy+" + anteprima);
@@ -37430,7 +37437,7 @@ t("P1 nomic UI: sui tipi senza MIKING lo stato «Nessun microfono» è visibile 
   reset();
 });
 t("P1 nomic UI: HTML, pannello e pulsante «Togli» sono collegati", () => {
-  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const src = leggiTemplate();
   ok(/id="pNoMicWrap"[\s\S]{0,400}id="pNoMicTogli">Togli «Nessun microfono»</.test(src), "il blocco c'è nell'HTML");
   ok(/_nm\.style\.display=_nmOn\?"block":"none"/.test(src), "il pannello lo mostra solo quando serve");
   ok(/group\("Nota", "quello che il disegno non dice", \["pNoMicWrap","pNoteWrap"\]\)/.test(src), "sta nel gruppo sempre in vista, non dietro «Mostra tutte le opzioni»");
@@ -37554,7 +37561,7 @@ t("Estero: in piedi quote, pedane, palco, griglia, barra di scala e cavi ai tagl
   reset();
 });
 t("Estero: Esporta (menu Lingua del documento e Unità), PDF e anteprima collegati", () => {
-  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const src = leggiTemplate();
   ok(/<select id="pdfDocLingua"><option value="" selected>Come l'app · Italiano<\/option><option value="it">Italiano<\/option><option value="en">English<\/option><\/select>/.test(src), "menu della lingua, di serie «Come l'app» (campo assente), poi Italiano e English");
   ok(/<select id="pdfDocUnita"><option value="m" selected>metri \(m\)<\/option><option value="ft">piedi e pollici \(ft-in\)<\/option><option value="both">/.test(src), "menu delle unità, di serie metri");
   ok(/_dl\.addEventListener\("change", function\(\)\{ docLinguaImposta\(_dl\.value\); docEsteroCambiato\(\); \}\)/.test(src), "la lingua si scrive nel progetto");
@@ -37573,7 +37580,7 @@ t("Estero: Esporta (menu Lingua del documento e Unità), PDF e anteprima collega
 });
 
 t("Unità nell'editor (19/11): interruttore in barra e nel Menu, un solo punto che cambia l'unità, aggancio in piedi", () => {
-  const html = readFileSync(join(root, "index.template.html"), "utf8");
+  const html = leggiTemplate();
   ok(/<select id="unitSel" aria-label="Unità delle misure">\s*<option value="m">m<\/option>\s*<option value="ft">ft-in<\/option>\s*<option value="both">m \+ ft<\/option>/.test(html), "l'interruttore è nella barra dell'editor (visibile subito), con le tre unità");
   ok(/id="unitSelM"/.test(html), "e nel Menu del telefono (la barra lì è nascosta)");
   ok(/\["unitSel","unitSelM"\]\.forEach\(function\(id\)\{ var u=document\.getElementById\(id\); if\(u\) u\.addEventListener\("change", function\(\)\{ unitaCambia\(this\.value\); \}\); \}\);/.test(html), "i due menu chiamano unitaCambia");
@@ -37618,8 +37625,8 @@ t("Unità nell'editor: ogni «N m / N cm» dei testi dell'interfaccia passa da u
     ok(/Mic 2 m/.test(A.docSvgUnita(svg)), "un nome scritto dall'utente («Mic 2 m») non si converte mai");
     A.state.items.pop();
   });
-  ok(/if\(docUnita\(\)!=="m"\) _scena=docSvgUnita\(_scena\)/.test(readFileSync(join(root, "index.template.html"), "utf8")), "render() passa il disegno da docSvgUnita");
-  ok(/ss\.textContent=uTxt\("Palco "\+misurePalco\(\)\)/.test(readFileSync(join(root, "index.template.html"), "utf8")) && /txt\("mMenuStage", uTxt\(misurePalco\(\)\)\)/.test(readFileSync(join(root, "index.template.html"), "utf8")), "la misura del palco nella riga del telefono e nel Menu passa da uTxt (rilettura #170)");
+  ok(/if\(docUnita\(\)!=="m"\) _scena=docSvgUnita\(_scena\)/.test(leggiTemplate()), "render() passa il disegno da docSvgUnita");
+  ok(/ss\.textContent=uTxt\("Palco "\+misurePalco\(\)\)/.test(leggiTemplate()) && /txt\("mMenuStage", uTxt\(misurePalco\(\)\)\)/.test(leggiTemplate()), "la misura del palco nella riga del telefono e nel Menu passa da uTxt (rilettura #170)");
 });
 
 t("Unità nell'editor: i campi del pannello in piedi (6' 7\", mai 6.562), senza arrotondare i cm esistenti", () => {
@@ -37638,7 +37645,7 @@ t("Unità nell'editor: i campi del pannello in piedi (6' 7\", mai 6.562), senza 
     [-257, -152, -284, -1121, -40].forEach((cm) => { const el2 = { value: "" }; A.docCampoPonne(el2, cm / 100, "m"); eq(Math.round(A.docCampoNativo(el2, "m") * 100), cm, "area: " + cm + " cm → «" + el2.value + "» → di nuovo " + cm); });
     eq([A.docCampoNativo({ value: "-3' 6\"" }, "m"), A.docCampoNativo({ value: "− 1'" }, "cm"), A.docCampoNativo({ value: "-2.5m" }, "m")].map((v) => +v.toFixed(4)), [-1.0668, -30.48, -2.5], "il segno meno (anche «−») vale in piedi");
   });
-  ok(/redrawSelHandles\(\); break; \}[^\n]*\n  if\(window\.__unitaUi!==docUnita\(\)\)\{ window\.__unitaUi=docUnita\(\); try\{ docEsteroSincronizza\(\); \}catch\(_e\)\{\} \}[^\n]*\n  renderProps\(\);/.test(readFileSync(join(root, "index.template.html"), "utf8")),
+  ok(/redrawSelHandles\(\); break; \}[^\n]*\n  if\(window\.__unitaUi!==docUnita\(\)\)\{ window\.__unitaUi=docUnita\(\); try\{ docEsteroSincronizza\(\); \}catch\(_e\)\{\} \}[^\n]*\n  renderProps\(\);/.test(leggiTemplate()),
      "render() riallinea interruttore, aggancio e catalogo quando l'unità del progetto cambia (apertura, Annulla/Ripeti, scena), prima del pannello");
   {   /* lo stesso, dal vivo: un progetto che arriva in piedi (apertura, Annulla) ridisegna e i menu si riallineano UNA volta */
     const orig = A.docEsteroSincronizza, prima = A.__unitaUi; let n = 0;
@@ -37664,7 +37671,7 @@ t("Unità nell'editor: i campi del pannello in piedi (6' 7\", mai 6.562), senza 
   const m = { value: "" }; A.docCampoPonne(m, 8.5, "m", "8,5"); eq(m.value, "8,5", "in metri il campo scrive il testo di sempre");
   A.docCampoPonne(m, 40, "h"); eq(m.value, 40, "e il numero di sempre");
   eq([A.docCampoNativo({ value: "8.5" }, "m"), A.docCampoNativo({ value: "" }, "cm"), A.docCampoNativo({ value: "250" }, "cm")], [8.5, 0, 250], "in metri legge +value, identico a prima");
-  const html = readFileSync(join(root, "index.template.html"), "utf8");
+  const html = leggiTemplate();
   ["frameW", "frameH", "frameX", "frameY", "blkH", "pRigH", "pMountH", "pAntH"].forEach((id) => ok(A.DOC_CAMPI_ETICHETTE && id in A.DOC_CAMPI_ETICHETTE, "il campo " + id + " cambia in piedi (testo, etichetta)"));
   ok(/docCampoPonne\("frameW"/.test(html) && /docCampoNativo\("frameW","m"\)/.test(html) && /docCampoNativo\("pMountH","cm"\)/.test(html) && /docCampoPonne\("pRigH"/.test(html) && /docCampoNativo\(this,"h"\)/.test(html), "i gestori leggono e scrivono con gli stessi due helper");
   ok(/if\(docUnita\(\)==="ft" && inp\.getAttribute\("type"\)==="text"\)/.test(html), "il pulsante +/− lavora sui piedi, non su parseFloat(\"8' 6\\\"\")");
@@ -37910,7 +37917,7 @@ t("Barra compatta «B solo quando il titolo è lungo» (18/11)", () => {
   ok(/barraApplica\(false\); adattaCondividi\(\);/.test(appjs), "misura sempre dalla forma di sempre");
   ok(/header\.bar-compatta #bShareHdr \.hdr-lbl[^{]*\{display:none\}/.test(stylesCss) && /header\.bar-compatta \.tbdiv\{display:none\}/.test(stylesCss), "CSS: Condividi solo icona, niente separatori");
   ok(/select\.hdr-status\{width:16px/.test(stylesCss), "CSS: lo stato è un pallino");
-  ok(/aria-label="Condividi" title="Condividi con un link/.test(readFileSync(join(root, "app/index.html"), "utf8")), "Condividi ha l'etichetta accessibile anche senza scritta");
+  ok(/aria-label="Condividi" title="Condividi con un link/.test(leggiShell()), "Condividi ha l'etichetta accessibile anche senza scritta");
 });
 
 t("voci Maschile/Femminile (18/11): una selezione multipla, anche di tipi misti, cambia solo la figura", () => {
@@ -37927,7 +37934,7 @@ t("voci Maschile/Femminile (18/11): una selezione multipla, anche di tipi misti,
   A.cambiaSessoSelezione(false);
   eq([c.donna, r1.donna, at.donna], [false, false, false], "e si torna indietro");
   eq(at.label, "Attore 1", "Attrice torna Attore");
-  ok(/id="pSesso"/.test(readFileSync(join(root, "app/index.html"), "utf8")) && /data-chips="pSesso"/.test(readFileSync(join(root, "app/index.html"), "utf8")), "il controllo è nel pannello");
+  ok(/id="pSesso"/.test(leggiShell()) && /data-chips="pSesso"/.test(leggiShell()), "il controllo è nel pannello");
 });
 
 /* ═══ Sax in piedi (18/11/2026): it.posa = "piedi" · tre icone nuove · nessuna sedia in piedi · progetti vecchi identici ═══ */
@@ -38025,7 +38032,7 @@ t("sax in piedi (18/11): postazione a 2 e dividi; niente sedie anche sul foglio 
   A.state.items = [b]; eq(A.countAccessori().sedie, 0, "un solo sax in piedi: zero sedie (la riga «Sedie» del foglio per il teatro e il cartiglio leggono questo conteggio)");
 }));
 t("sax in piedi (18/11): controllo Disegno a tre pulsanti (nessuna riga Posizione a parte), ricerca «sax in piedi», disegno con e senza leggio", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(!/id="pPosaWrap"/.test(html) && !/data-chips="pPosa"/.test(html) && !/<label>Posizione<\/label>/.test(html), "nessun doppione: la riga Posizione di Accessori non c'è più");
   ok(/id="pLookIll"[^>]*>Seduto</.test(html) && /id="pLookPie"[^>]*>In piedi</.test(html) && /id="pLookSch"[^>]*>Strumento</.test(html), "tre pulsanti nello stesso controllo, nell'ordine Seduto · In piedi · Strumento");
   ok(/over:\{posa:"piedi"\}[\s\S]{0,200}sax in piedi/.test(appjs), "la ricerca «sax in piedi» porta al sax con la posa");
@@ -38073,7 +38080,7 @@ t("violino in piedi (18/11): stessa posa dei sax — icone I e II pulite, ingomb
     eq([a.x, a.y, b.x, b.y, g.x, g.y, a.w, a.d], [300, 200, 500, 200, 700, 200, 100, 115], "tornando seduti tutto com'era");
     const vp = add("vlnpost", 900, 200, { vsec: 1, posa: "piedi" }); ok(vp.posa === "piedi" && vp.w === 90, "dal catalogo/da script: nasce in piedi con l'ingombro della posa");
   });
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/function addViolin\(sec, inPiedi\)\{[^}]*posa="piedi"/.test(appjs.replace(/\s+/g, " ").replace(/\{ var/g, "{ var")) || /if\(inPiedi===true\)\{ o\.sedia=false; o\.posa="piedi"; \}/.test(appjs), "«Violinista in piedi» del catalogo nasce con la posa In piedi (prima il disegno restava seduto)");
 }));
 t("Disegno: Seduto · In piedi · Strumento (18/11): esclusivi, tromba in piedi, posa che dorme in Strumento, Seduto rimette e conta la sedia, In piedi spento dove non c'è l'icona", () => conPiediTutte(() => {
@@ -38125,7 +38132,7 @@ t("Disegno: Seduto · In piedi · Strumento (18/11): esclusivi, tromba in piedi,
   const vecchi = A.sanitizeItems([{ type: "vlnpost", x: 1, y: 2 }, { type: "vlnpost", x: 1, y: 2, look: "schematico" }, { type: "violoncello", x: 1, y: 2, look: "schematico", posa: "piedi" }]);
   eq(vecchi.map(i => A.disegnoStato(i)), ["seduto", "strumento", "strumento"], "progetti salvati: stati di oggi, nessun campo aggiunto");
   ok(vecchi.every(i => i.posa === undefined), "nessuna posa dove non c'era (e scartata sui tipi senza icona)");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="pLookPie"[^>]*>In piedi</.test(html), "il pulsante In piedi c'è per tutti i tipi con il controllo");
   ok(/_bp\.disabled=!dg\.piedi/.test(appjs) && /Non ancora disponibile per questo strumento/.test(appjs), "senza icona in piedi: pulsante disabilitato, grigio, con il tooltip");
 }));
@@ -38310,7 +38317,7 @@ t("Applica a tutti (19/11): usa Seduto · In piedi · Strumento, «In piedi» so
   ok(!/Strumento solo»":"Tutto il progetto/.test(appjs) && !/«Postazione»"\)/.test(appjs), "niente più i nomi vecchi nel toast");
 });
 t("Pannello di gruppo (19/11): riga «Disegno» con Seduto · In piedi · Strumento sui selezionati", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="grpLookWrap"/.test(html) && /id="grpLookIll"[^>]*>Seduto</.test(html) && /id="grpLookPie"[^>]*>In piedi</.test(html) && /id="grpLookSch"[^>]*>Strumento</.test(html), "i tre pulsanti nel pannello di gruppo");
   ok(/getElementById\("grpLookIll"\)\.addEventListener\("click", function\(\)\{ cambiaDisegnoSelezione\("seduto"\)/.test(appjs.replace(/\s+/g, " ")) && /grpLookSch"\)\.addEventListener\("click", function\(\)\{ cambiaDisegnoSelezione\("strumento"\)/.test(appjs.replace(/\s+/g, " ")), "collegati a cambiaDisegnoSelezione");
   conIconePiedi(() => {
@@ -38326,7 +38333,7 @@ t("Pannello di gruppo (19/11): riga «Disegno» con Seduto · In piedi · Strume
 });
 /* «Applica a tutti» nel menu del progetto (19/11): Seduto · In piedi · Strumento, desktop e telefono */
 t("Menu del progetto (19/11): riga «Disegno di tutto il progetto» (menu File e menu del telefono), stato da disegnoUi, «In piedi» spento senza icona, un solo annulla, ripiego Seduto", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   const fm = html.slice(html.indexOf('id="fileMenu"'), html.indexOf('id="helpMenu"')), mm = html.slice(html.indexOf('id="mActions"'), html.indexOf('id="mActions"') + 6000);
   for (const [nome, z] of [["menu File", fm], ["menu del telefono", mm]]) ok(/Disegno di tutto il progetto/.test(z) && /data-dsg="seduto">Seduto</.test(z) && /data-dsg="piedi">In piedi</.test(z) && /data-dsg="strumento">Strumento</.test(z), nome + ": tre voci «Disegno di tutto il progetto»");
   ok(/applicaDisegnoATutti\(null, x\.getAttribute\("data-dsg"\)\)/.test(appjs.replace(/\s+/g, " ")), "le voci chiamano applicaDisegnoATutti");
@@ -38410,7 +38417,7 @@ t("split 2: sw.js (PRECACHE e SHELL), pages.yml e build.mjs conoscono icons-pied
   ok(/rsync[\s\S]*?\sicons-piedi\.js\s/.test(yml), "pages.yml: icons-piedi.js fra i file pubblicati (dimenticarlo = 404 online)");
   ok(/PIEDI_ICONE_URL="\/icons-piedi\.js"/.test(appjs), "app.js punta a /icons-piedi.js");
   ok(/\/\*__ICONE_PIEDI__\*\/[^]*?src\/icone-piedi\.js/.test(readFileSync(join(root, "build.mjs"), "utf8")), "build.mjs inietta src/icone-piedi.js");
-  ok(!/icons-piedi\.js/.test(readFileSync(join(root, "app/index.html"), "utf8")), "la pagina non carica icons-piedi.js in partenza");
+  ok(!/icons-piedi\.js/.test(leggiShell()), "la pagina non carica icons-piedi.js in partenza");
 });
 await tw("split 3: progetto senza figure in piedi → nessuna richiesta a icons-piedi.js, né all'apertura né all'export (PDF, PNG, miniatura)", async () => {
   const B = bancoPiedi();
@@ -38700,7 +38707,7 @@ t("band in piedi (L3): seduto = come ieri; in piedi = ingombro della posa, zero 
     const u = A.disegnoUi(a); eq([u.piedi, u.strumento, u.stato], [true, false, "piedi"], tp + ": il controllo mostra solo Seduto · In piedi");
   }
   A.state.items = []; const solo = add("gtstand", 100, 100); eq(A.disegnoUi(solo).strumento, true, "le chitarre hanno anche «Strumento»");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/getElementById\("pLookSch"\)\.style\.display=dg\.strumento\?"":"none"/.test(appjs) && /getElementById\("grpLookSch"\)\.style\.display=_dg\.strumento\?"":"none"/.test(appjs), "il pulsante «Strumento» si nasconde (pannello singolo e di gruppo) dove non c'è");
   ok(/id="pLookSch"/.test(html), "e il pulsante resta nel pannello");
 }));
@@ -38896,7 +38903,7 @@ t("L4: «Strumento» fa dormire la posa (stage piano, classica); la tastiera sem
   try { A.applicaDisegnoATutti({ look: "schematico" }); A.applicaDisegnoATutti({ look: "illustrato" }); [ta, cl].forEach(i => A.impostaDisegno(i, "piedi"));
     eq([ta, cl].map(i => A.inPiedi(i)), [true, true], "In piedi: anche tastiera e classica"); eq("look" in ta, false, "la tastiera non scrive mai it.look");
     const t2 = add("tastiera", 500, 100), c2 = add("musChitClassica", 600, 100); eq(["look" in t2, c2.look], [false, "schematico"], "col progetto su «Strumento»: la tastiera semplice non scrive it.look (il suo «Strumento» è com'era), la classica sì"); } finally { delete A.state.lookDefault; }
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/getElementById\("pLookIll"\)\.style\.display=dg\.seduto===false\?"none":""/.test(appjs) && /getElementById\("grpLookIll"\)\.style\.display=_dg\.seduto===false\?"none":""/.test(appjs), "il pulsante «Seduto» si nasconde (pannello singolo e di gruppo) per la tastiera semplice");
 }));
 t("L4: cambio posa con testa ferma a 0/90/180/270° — stage piano, classica (anche su sgabello), timpani: scarto dc girato; annulla = tutto com'era", () => conPiediTutte((L) => {
@@ -39081,7 +39088,7 @@ t("sgabello alto: la spunta «Su sgabello» c'è solo In piedi, per i 4 strument
   const js = readFileSync(join(root, "app.js"), "utf8");
   ok(/getElementById\("pSgabAltoWrap"\)\.style\.display=_sa\?"":"none"/.test(js) && /var _sa=sgabAltoDisp\(it\)/.test(js), "il pannello mostra la spunta solo se sgabAltoDisp(it)");
   ok(/var clP = isCl && inPiedi\(it\);/.test(js) && /getElementById\("pSedutaWrap"\)\.style\.display = \(isCl&&!clP\) \? "" : "none"/.test(js), "classica in piedi: la tendina «Seduta» (Sedia · Sgabello · Niente) resta nascosta");
-  ok(/id="pSgabAltoWrap"[^>]*>\s*<input type="checkbox" id="pSgabAlto"> Su sgabello/.test(readFileSync(join(root, "app/index.html"), "utf8")), "la spunta «Su sgabello» è nel pannello Disegna come");
+  ok(/id="pSgabAltoWrap"[^>]*>\s*<input type="checkbox" id="pSgabAlto"> Su sgabello/.test(leggiShell()), "la spunta «Su sgabello» è nel pannello Disegna come");
   ok(/getElementById\("pSgabAlto"\)\.addEventListener\("change"[\s\S]{0,700}piediPrimaDiPosa/.test(js), "la spunta aspetta il file delle figure (come il cambio di posa)");
 }));
 t("sgabello alto: retrocompatibilità — progetti senza sgab/posa identici; sgab fuori posto ripulito all'import; JSON con sgab+posa dura", () => conPiediTutte(() => {
@@ -39716,7 +39723,7 @@ t("Pedana ad arco: freccia bloccata a mezza corda anche dalle maniglie (pannello
   const san = A.sanitizeItems([{ id: "q1", type: "pedanaarco", x: 10, y: 10, w: 400, d: 900, h: 20, spess: 5000 }])[0];
   arcoNear(san.d, 200, 1e-9, "caricamento: freccia ≤ mezza corda"); arcoNear(san.spess, A.arcoGeom(400, 200, 0).sMax, 1e-9, "caricamento: spessore ≤ massimo");
   ok(/arcoNormalizza\(rzit\)/.test(appjs) && /var _nd0=nd; nd=Math\.min\(nd, nw\/2\)/.test(appjs), "le maniglie di ridimensionamento la bloccano (resize e magnete)");
-  ok(/arcoNormalizza\(it\)[^;]*; \}\); renderProps\(\); \}\);\s*\ndocument\.getElementById\("pD"\)/.test(appjs) && /id="pArcoNota"/.test(readFileSync(join(root, "app/index.html"), "utf8")), "i campi del pannello normalizzano e il pannello si aggiorna (con la nota su ingombro e spessore)");
+  ok(/arcoNormalizza\(it\)[^;]*; \}\); renderProps\(\); \}\);\s*\ndocument\.getElementById\("pD"\)/.test(appjs) && /id="pArcoNota"/.test(leggiShell()), "i campi del pannello normalizzano e il pannello si aggiorna (con la nota su ingombro e spessore)");
 });
 t("Pedana ad arco: quota «arco corda×freccia · h», fascia, unità, nascondi misura (#172), lucchetto (#171/#179)", () => {
   reset();
@@ -39781,7 +39788,7 @@ t("Pedana ad arco: salvataggio e riapertura — `spess` solo sulla pedana ad arc
   const dopo = JSON.parse(JSON.stringify(A.state)); const n = A.normalizeState(dopo); ok(n.items.some((x) => x.type === "pedanaarco" && x.spess === 90), "il progetto la ricorda dopo salva/riapri");
   reset(); add("pedana", 300, 300, { w: 400, d: 200, h: 60 }); const s0 = JSON.stringify(A.state.items);
   ok(!/spess|pedanaarco/.test(s0), "una pedana normale non guadagna campi"); eq(A.pedaneTesto(), "1 pedana 4×2 h60", "elenchi e legenda delle pedane invariati");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="pSpess"[^>]*min="0"/.test(html) && /id="pSpessWrap" style="display:none"/.test(html), "campo Spessore nel pannello, nascosto di serie");
   ok(/getElementById\("pSpess"\)\.addEventListener\("change"[^]*?delete it\.spess/.test(appjs), "il campo scrive/toglie spess");
   ok(/pSpess:\["Spessore \(cm\)","Spessore \(ft-in\)"\]/.test(readFileSync(join(root, "src/documento-estero.js"), "utf8")), "il campo segue le unità in piedi");
@@ -39947,7 +39954,7 @@ t("etichetta delle coperture: sopra e sotto (nessun gang) invariate, nome della 
 
 
 console.log("\nPrecisione al centimetro (22/11/2026):");
-const tplCm = readFileSync(join(root, "index.template.html"), "utf8");
+const tplCm = leggiTemplate();
 t("cm: griglia fine nel menu (1, 5, 10 cm; in piedi 1″ e 3″), valore di serie «Oggetti» dal 30/11 (25 cm si sceglie e si salva), nessuna migrazione", () => {
   eq(A.snapOpzioni().map((x) => x[0]), ["0", "1", "5", "10", "25", "50", "100", "obj"], "menu in metri: i passi fini davanti, quelli di sempre dopo");
   ok(/var snapMode = "obj";/.test(appjs) && /snapMode=snapValido\(v\) \? v : "obj"/.test(appjs), "serie «Oggetti» e ripiego a «Oggetti» per i valori non validi");
@@ -40238,7 +40245,7 @@ t("vista L1: la vista non entra nel progetto salvato e il selettore ha tre voci,
   A.vistaLivelli = "luci"; A.vistaImposta("palco"); A.vistaImposta("luci");
   eq(JSON.stringify(A.state), prima, "nessun campo nuovo nel progetto");
   A.vistaImposta("tutto");
-  const templ = readFileSync(join(root, "app/index.html"), "utf8");
+  const templ = leggiShell();
   ok(/id="vlSel"[^>]*hidden/.test(templ), "il selettore nasce nascosto");
   eq((templ.match(/data-vl="(palco|luci|tutto)"/g) || []).length, 3, "tre voci: Palco · Luci e truss · Tutto");
   ok(/vl-sm\{display:inline\}/.test(stylesCss) && /vl-lg\{display:none\}/.test(stylesCss), "su telefono tre parole corte");
@@ -40362,7 +40369,7 @@ t("I18N L1: docLang «it» ESPLICITO è accettato e salvato; assente = «come l'
   eq(con, senza, "etichette uguali con «it» esplicito e senza campo"); reset();
 });
 t("I18N L1: la lingua del documento si TROVA — riga nel Menu del telefono sopra le unità, selettore in barra accanto alle unità, avviso sul palco, tutto da UN punto", () => {
-  const src = readFileSync(join(root, "index.template.html"), "utf8"), css = readFileSync(join(root, "src/styles.css"), "utf8");
+  const src = leggiTemplate(), css = readFileSync(join(root, "src/styles.css"), "utf8");
   ok(src.indexOf('id="mDocLangRow"') > -1 && src.indexOf('id="mDocLangRow"') < src.indexOf('id="mUnitRow"'), "nel Menu del telefono la lingua sta SOPRA le unità");
   ok(/id="mDocLangRow"[^\n]*Lingua del documento<small class="mrow-s">Document language<\/small>[^\n]*id="docLangSelM"[^\n]*<option value="it">Italiano<\/option><option value="en">English<\/option>/.test(src), "riga «Lingua del documento / Document language» con Italiano e English");
   const iU = src.indexOf('id="unitSel"'), iL = src.indexOf('id="docLangSel"'), iS = src.indexOf('id="snapSel"');
@@ -41536,7 +41543,7 @@ t("Versioni L1 · versione chiusa: Annulla/Ripeti, tasti, trascinamenti e interf
   ok(/body\.ver-chiusa \.rot-handle[\s\S]*\.cab-endpt-hit[\s\S]*\{pointer-events:none!important\}/.test(css), "le maniglie");
   ok(/body\.ver-chiusa #props #propsGrab,body\.ver-chiusa #props #areaEditPanel input/.test(css), "restano vivi: chiudere il pannello e l'area di stampa");
   ok(!/body\.ver-chiusa #titolo/.test(stylesCss), "il titolo (campo del documento) resta modificabile");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/<div id="verBanner" role="status" hidden>[\s\S]*data-vb="nuova"[\s\S]*data-vb="bozza"/.test(html), "il banner con «Nuova versione» e «Rimetti in Bozza»");
   ok(/window\.__verChiusa=chiusa;/.test(appjs) && /cl\.toggle\("ver-chiusa", chiusa\)/.test(appjs), "la classe e il flag seguono lo stato");
 });
@@ -41572,7 +41579,7 @@ t("Versioni L1 · numeri doppi (i progetti vecchi hanno lo stesso numero in tutt
     docVersioni([{ versione: 3 }, { versione: 3 }]); A.saveVersion = () => false;
     eq(A.numeraVersioni(), false, "senza punto di ripristino non numera"); eq(A.VARIANTS.map((v) => v.state.versione), [3, 3], "numeri intatti");
   } finally { A.saveVersion = sv; }
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/data-vm="num" hidden>Numera 1, 2, 3…/.test(html) && /data-act="var-num" id="mVarNum" hidden>Numera 1, 2, 3…/.test(html), "la voce nel menu e sul telefono, nascosta finché non servono");
   reset();
 });
@@ -41609,7 +41616,7 @@ t("Versioni L1 · eliminare: una versione chiusa non si elimina finché non torn
   reset();
 }));
 t("Versioni L1 · le scritte: Variante→Versione in barra, menu, telefono, ricerca, Esporta, pacchetto, finestre, aria-label", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/id="variantBar" role="tablist" aria-label="Versioni del progetto"/.test(html), "aria-label della barra");
   ok(/data-vm="new">Nuova versione da questa<\/button>/.test(html) && /data-vm="del">Elimina versione<\/button>/.test(html) && /aria-label="Tutte le versioni"/.test(html), "menu della scheda");
   ok(/data-vm="st-revisione">Segna come Inviata/.test(html) && /id="projStatus"[^>]*aria-label="Stato della versione"/.test(html), "stato nel menu e nella barra");
@@ -41654,7 +41661,7 @@ t("Versioni L1 · invito dopo Condividi: «Segna come Inviata» solo per una Boz
   eq(A.invitoInviataTesto({ status: "bozza", versione: 3 }, true), "", "documento altrui (viewer): niente");
   ok(/invitoInviataAggiorna\(_shareIsCurrent\);/.test(appjs) && /b\.addEventListener\("click", function\(\)\{ setProjectStatus\("revisione"\); invitoInviataAggiorna\(true\); \}\)/.test(appjs), "compare quando il link è pronto; un clic, e solo quello, la segna");
   ok(!/function openShare[\s\S]{0,900}setProjectStatus\("revisione"\)/.test(appjs), "Condividi da solo non cambia lo stato");
-  ok(/<div id="shareInvitoInviata" class="share-invito" hidden>/.test(readFileSync(join(root, "app/index.html"), "utf8")), "la riga nel pannello Condividi");
+  ok(/<div id="shareInvitoInviata" class="share-invito" hidden>/.test(leggiShell()), "la riga nel pannello Condividi");
 });
 t("Versioni L1 · punti di ripristino: niente parola «versione» nelle scritte visibili; chiavi locali e dati invariati", () => {
   const sv = appjs.slice(appjs.indexOf("function saveVersion(name,includeImages){"), appjs.indexOf("function toggleVersionEdit(){"));
@@ -41663,7 +41670,7 @@ t("Versioni L1 · punti di ripristino: niente parola «versione» nelle scritte 
   ok(/name:name\|\|'Punto di ripristino'/.test(sv) && /Nessun punto di ripristino\./.test(sv) && /aria-label="Elimina il punto di ripristino"/.test(sv) && /Punto di ripristino non salvato/.test(sv) && /Punto di ripristino non valido/.test(sv), "le scritte");
   ok(/potate===1\?" punto di ripristino è stato eliminato":" punti di ripristino sono stati eliminati"/.test(sv), "il messaggio dei punti potati");
   ok(/saveVersion\("Salvato il "\+d\.getDate\(\)/.test(appjs), "il nome del salvataggio automatico");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/var VER_KEY=/.test(appjs) && /id="versPanel"/.test(html) && /function saveVersion\(name,includeImages\)/.test(appjs), "chiavi, id e funzioni restano");
   ok(/Non sono versioni \(altre disposizioni della serata\) né copie \(altri progetti\)\./.test(html), "la frase del pannello");
   ok(/"Punti di ripristino", "tornare a un punto precedente"/.test(appjs), "la voce di ricerca");
@@ -41828,7 +41835,7 @@ t("Versioni L2 · correzioni della rilettura (C1-C4): banner → nuovaVersione; 
   reset(); spegniCloud();
 }));
 t("Versioni L2 · interfaccia: voci nuove nel menu della versione, nel menu File e sul telefono; avviso nel pannello Condividi; frase dell'Esporta", () => {
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/data-vm="dup">Duplica come nuovo progetto…<\/button>/.test(html), "menu della scheda");
   ok(/data-vm="imp">Importa come nuova versione…<\/button>/.test(html) && !/data-file="import-version"/.test(html), "menu della scheda; il menu File resta a sette voci");
   ok(/data-act="var-dup"[^>]*>Duplica come nuovo progetto/.test(html) && /data-act="var-imp"[^>]*>Importa come nuova versione/.test(html), "telefono");
@@ -41887,10 +41894,10 @@ t("Snap combinato · modalità: la griglia aggancia gli oggetti, «Libero» no, 
   const prima = A.snapMode; A.__custEditor = false;
   try { for (const [m, att] of Object.entries({ "0": false, "1": true, "5": true, "10": true, "25": true, "50": true, "100": true, obj: false, ft12: true, ft1: true })) { A.snapMode = m; eq(A.snapCombinato(), att, "snapCombinato con «" + m + "»"); }
     A.snapMode = "25"; A.__custEditor = true; ok(!A.snapCombinato(), "editor «Crea elemento»: invariato"); } finally { A.snapMode = prima; A.__custEditor = false; }
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/title="Aggancio: griglia più oggetti/.test(html), "tooltip dell'aggancio dice che include gli oggetti");
   ok(/⌘\/Ctrl/.test(html.slice(html.indexOf('title="Aggancio: griglia più oggetti'), html.indexOf('title="Aggancio: griglia più oggetti') + 400)), "…e dice come sospenderlo");
-  ok(/\["obj","Solo oggetti"\]/.test(appjs) && /data-snap="obj">Solo oggetti</.test(html), "la voce «Oggetti» diventa «Solo oggetti» (il valore salvato resta obj)");
+  ok(/\["obj",t\("barra\.soloOggetti"\)\]/.test(appjs) && A.snapOpzioni().some((x) => x[0] === "obj" && x[1] === "Solo oggetti") && /data-snap="obj">Solo oggetti</.test(html), "la voce «Oggetti» diventa «Solo oggetti» (il valore salvato resta obj)");
   ok(/Aggancio: griglia \+ oggetti/.test(html), "etichetta del pannello telefono");
 });
 t("Snap combinato · cavi: il LATO si aggancia ai bordi del palco, delle pedane e degli altri elementi (x per i lati verticali, y per gli orizzontali), poi alla griglia; ⌘/Ctrl, Libero", () => {
@@ -42146,7 +42153,7 @@ t("Versioni L3 · codice: i guardiani delle scritture usano paloTemporaneoAttivo
   ok(/function snapVal\(\)\{ if\(custEditorAttivo\(\)\)/.test(appjs) && /function snapFine\(\)\{ if\(custEditorAttivo\(\)\)/.test(appjs), "la griglia fine dell'editor non si applica ai cambi");
   ok(/f\("custScheda"\)\.hidden=!custEditorAttivo\(\)/.test(appjs), "la scheda di «Crea elemento» non compare nei cambi");
   ok(/cl\.remove\("cambio-editor"\); cl\.remove\("cambio-vista"\)/.test(appjs), "spegnere il palco temporaneo toglie anche le classi dei cambi");
-  ok(/"Cambi di palco":1/.test(appjs) && /data-act="cambi"/.test(readFileSync(join(root, "index.template.html"), "utf8")), "ricerca e menu del telefono");
+  ok(/"Cambi di palco":1/.test(appjs) && /data-act="cambi"/.test(leggiTemplate()), "ricerca e menu del telefono");
   ok(/body\.cambi-edit #props/.test(stylesCss) && /#props #cambiSec\{display:none\}/.test(stylesCss), "pannello nel cassetto del telefono");
   ok(/body\.ver-chiusa #props #cambiSec button\{pointer-events:auto/.test(stylesCss), "in una versione chiusa «Vedi il palco» e «Fatto» restano cliccabili (bug trovato nel browser: il blocco dei pulsanti del pannello li spegneva)");
 });
@@ -42757,7 +42764,7 @@ t("Link fisso L2 · lettore: la chiave del link si legge e si manda alla funzion
   ok(/linkFissoMessaggio\(d\.__status, d\.code\)/.test(v), "messaggio specifico per 404/400");
   ok(/piu\.hidden = d\.piuRecente!==true/.test(appjs), "fascia solo con true");
   ok(/startSharedProject\(vt, d, vk\)/.test(v) && /copySharedToken\(token, chiave\)/.test(appjs), "«Crea una copia» passa la chiave");
-  const html = readFileSync(join(root, "app/index.html"), "utf8");
+  const html = leggiShell();
   ok(/<div id="viewPiuRecente" role="note" hidden>Esiste una versione più recente di questo stage plot\. Chiedi il link aggiornato a chi te l'ha mandato\.<\/div>/.test(html), "testo della fascia (senza numeri né nomi della versione più recente)");
 });
 t("Link fisso L2 · il QR del PDF porta la chiave della versione esportata; l'export non attiva mai la condivisione", () => {
@@ -42952,7 +42959,7 @@ t("Cosa manca · caduta di tensione: alimentazione e dorsale non dicono due volt
   A.elecResult(true); reset();
 });
 t("Cosa manca · sul telefono si apre davvero: voce nel menu, cassetto con la sola lista, chiusura dalla maniglia", () => {
-  const html = readFileSync(join(root, "index.template.html"), "utf8");
+  const html = leggiTemplate();
   ok(/data-act="manca"><span class="mrow-t">Cosa manca nel progetto<\/span><span class="mrow-v" id="mMenuManca">/.test(html), "la voce del menu, col conteggio accanto");
   ok(/if\(a==="manca"\)\{ if\(!auditActive\) toggleAuditView\(\);/.test(appjs) && /txt\("mMenuManca", cosaMancaBreve\(\)\);/.test(appjs), "apre il pannello e dice a che punto è");
   ok(/classList\.toggle\("cm-open", isMobile\(\) && typeof auditActive!=="undefined" && !!auditActive && n===0\)/.test(appjs), "il cassetto si apre col pannello (e lascia il posto all'elemento selezionato)");
@@ -42972,7 +42979,7 @@ t("Cosa manca · se un motore esplode il pannello resta in piedi con gli altri r
   reset();
 });
 t("Cosa manca · il pannello: un nome solo, la lista unica, le informazioni chiuse di serie, la gravità detta a parole", () => {
-  const html = readFileSync(join(root, "index.template.html"), "utf8");
+  const html = leggiTemplate();
   ok(/<b>Cosa manca\?<\/b><span id="auditQuante"/.test(html), "il titolo del pannello è «Cosa manca?», col numero accanto");
   ok(!/Audit progetto<\/b>/.test(html), "il vecchio nome non c'è più");
   const fn = appjs.slice(appjs.indexOf("function renderAuditPanel"), appjs.indexOf("function toggleAuditView"));
@@ -43369,7 +43376,7 @@ t("Patch DMX · Esporta e Pacchetto: la pillola e la voce ci sono solo a patch a
   dxReset();
 });
 t("Patch DMX · pannello: il gruppo «DMX» sta dietro «Opzioni complete», a patch spenta c'è un solo pulsante, ogni gesto è un passo di Annulla", () => {
-  const html = readFileSync(join(root, "index.template.html"), "utf8");
+  const html = leggiTemplate();
   ok(/<div id="pDmxPatchWrap" style="display:none">/.test(html) && /<button type="button" class="btn" id="pDxAttiva"[^>]*>Attiva la patch DMX<\/button>/.test(html), "il blocco e il pulsante");
   ok(/<div id="pDxOn" style="display:none">/.test(html), "i campi partono nascosti");
   ok(/group\("DMX", "canali, universo e indirizzo", \["pDmxPatchWrap"\]\);/.test(appjs), "un gruppo suo nel pannello");
@@ -43419,7 +43426,7 @@ t("Pezzetti · b) campo «Indirizzo»: «1.041» è universo 1 indirizzo 41, mai
     ok(r && typeof r.err === "string" && r.err.length > 20 && r.u === undefined, "«" + tu + "» / «" + ta + "» si rifiuta con un messaggio: " + JSON.stringify(r));
   }
   ok(/da 1 a 512/.test(L("1", "600", null).err) && /universo\.indirizzo \(es\. 1\.041\)/.test(L("1", "abc", null).err) && /da 1 a 999/.test(L("1000", "5", null).err), "il messaggio dice i limiti");
-  const html = readFileSync(join(root, "index.template.html"), "utf8");
+  const html = leggiTemplate();
   ok(/<input type="text" id="pDxA" inputmode="decimal"/.test(html), "il campo è testo: il browser non arrotonda né riscrive «1.041»");
   const h = appjs.slice(appjs.indexOf('["pDxU","pDxA"].forEach'), appjs.indexOf('document.getElementById("pDxLibero")'));
   ok(/dmxLeggiIndirizzo\(eu\.value, ea\.value, /.test(h) && !/Math\.round\(\+document/.test(h), "il pannello legge il testo con dmxLeggiIndirizzo, non un numero arrotondato");
@@ -43928,7 +43935,7 @@ t("Cavi uniti · legenda a pastiglie: sigla, nome, numero, acceso/spento, «Chiu
   A.caviUnitiStato().off.corrente = true; h = A.caviLegendaHtml();
   eq(past(h).map((x) => x[1]), ["true", "false", "true"], "la famiglia spenta resta in legenda, premuta = no");
   ok(/title="Mostra i cavi «Corrente»"/.test(h));
-  const html = readFileSync(join(root, "index.template.html"), "utf8");
+  const html = leggiTemplate();
   ok(/<div id="caviLegenda" role="group" aria-label="Legenda dei cavi" hidden><\/div>/.test(html), "la legenda nasce nascosta");
   ok(/<button class="mrow" data-act="cavi" role="switch" aria-checked="false" id="mCaviRow" hidden>/.test(html), "la voce del Menu nasce nascosta");
   ok(/cr\.hidden=!caviUnitiDisponibile\(\)/.test(appjs) && /if\(a==="cavi"\)\{ clearSelection\(\); caviUnitiImposta\(!caviUnitiStato\(\)\.on\); return; \}/.test(appjs), "si mostra solo se disponibile, e accende o spegne la vista");
@@ -44416,7 +44423,7 @@ t("Linee DMX · Esporta e Pacchetto: la pillola e la voce ci sono solo con le li
   lnReset();
 });
 t("Linee DMX · pannello: un solo pulsante a linee spente, ogni gesto è un passo di Annulla, i campi nuovi solo dove servono; lo splitter ha la sua spunta", () => {
-  const html = readFileSync(join(root, "index.template.html"), "utf8");
+  const html = leggiTemplate();
   ok(/<div id="pDxLineeOff">[\s\S]*?<button type="button" class="btn" id="pDxLineeAttiva"[^>]*>Disegna le linee DMX<\/button>/.test(html), "a linee spente: spiegazione e un pulsante");
   ok(/<div id="pDxLineeOn" style="display:none">/.test(html), "i campi partono nascosti");
   ok(/<label class="chk" id="pDxTermWrap" style="display:none[^"]*"[^>]*><input type="checkbox" id="pDxTerm"> Terminatore da 120 Ω su questo apparecchio<\/label>/.test(html), "spunta del terminatore");
@@ -44563,7 +44570,7 @@ t("Altezza appesi D4 · progetti vecchi: il file non cambia (nessun campo nuovo,
   reset();
 });
 t("Altezza appesi D4 · gli altri cavi non cambiano: audio, ritorni e multicore restano senza salita (la regola è solo DMX e corrente)", () => {
-  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const src = leggiTemplate();
   const quanti = (re) => (src.match(re) || []).length;
   eq(quanti(/cabSalitaM\(/g) >= 4, true, "usata dalle quattro famiglie (tratta DMX, carichi, uplink, feed)");
   const audio = src.slice(src.indexOf("function cabAllineaLunghezze"), src.indexOf("function elecAllineaLunghezze"));
