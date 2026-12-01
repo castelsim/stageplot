@@ -28891,6 +28891,8 @@ t("barra «palco pronto»: correzioni D1-D7 e mutazioni M4/M6/M7/M8/M9 (testo de
   /* tetto di 3 sessioni (01/12): la prima volta che compare conta UNA sessione sul contatore dell'invito; barra e invito non si sommano */
   ok(/if\(!pdfProntoInSessione\)\{ pdfProntoInSessione=true; if\(!exportNudgeInSessione\)\{ exportNudgeInSessione=true; exportNudgeSegna\("mostrato"\); \} \}/.test(bar) && /giaInSessione:pdfProntoInSessione/.test(bar), "tetto: conta una sola volta per sessione e passa giaInSessione");
   ok(/barraInSessione:pdfProntoInSessione/.test(appjs), "tetto: l'invito su Esporta sa se la barra è già comparsa");
+  /* R1 (01/12): quando la barra compare l'invito su Esporta si ritira subito, mai insieme */
+  ok(/exportNudgeNascondi\(\);[^\n]*\n\s*el\.hidden=false;/.test(bar), "R1: barra che compare → invito nascosto subito prima di el.hidden=false");
   /* D7: il fuoco non resta sul body */
   ok(/pdfProntoNascondi\(\);\s*try\{ var pc=document\.getElementById\("pdfCancel"\); if\(pc\) pc\.focus\(\); \}/.test(bar), "D7: dopo «Scarica» il fuoco passa alla finestra");
 });

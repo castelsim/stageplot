@@ -6689,6 +6689,7 @@ function pdfProntoAggiorna(){
     if(nn.textContent!==t.nota) nn.textContent=t.nota ? " · "+t.nota : "";
     /* centrata sull'area del palco, non sulla finestra: tra ~880 e ~1150 px i pannelli laterali stanno sotto la barra («Specchia», «In fondo», scheda «Pedana») */
     var mq=document.querySelector("main"); if(mq){ var q=mq.getBoundingClientRect(); if(q.width>0){ el.style.left=Math.round(q.left+q.width/2)+"px"; el.style.maxWidth=Math.max(0,Math.round(q.width-24))+"px"; } }
+    exportNudgeNascondi();
     el.hidden=false;
     /* area del palco stretta (~880–1000 px): se il titolo non ci sta si toglie il link secondario, «Scarica il PDF» e «✕» restano */
     el.classList.remove("pp-stretta");
