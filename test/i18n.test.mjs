@@ -1,0 +1,234 @@
+/* Test dei testi dell'interfaccia in più lingue (lotto I18N L2, 30/11/2026).
+ * Uso:  node build.mjs && node --test test/i18n.test.mjs
+ *
+ * Cosa controlla (vedi note/2026-11-22_INTERNAZIONALIZZAZIONE_L0_PROPOSTA.md § 4.3):
+ *  1. ogni chiave scritta nel codice (t / td / marcatore nell'HTML) esiste in i18n/it.json;
+ *  2. nessuna chiave orfana (in it.json ma mai usata);
+ *  3. ogni lingua: solo chiavi che esistono in italiano, stessi segnaposto, plurali completi, e TUTTE le chiavi se è «completa»;
+ *  4. il modulo runtime (t, td, plurali, pseudo-lingua, ?lang=, applicazione ai testi dell'HTML) fa quello che dice;
+ *  5. il build: marcatori → italiano identico + elemento segnato; errori chiari;
+ *  6. il cricchetto delle stringhe italiane ancora scritte a mano (può solo scendere; blocca solo se i18n/cricchetto.json dice blocca:true).
+ */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import vm from "node:vm";
+import {
+  radice, leggiJson, applicaMarcatori, chiaviJs, baseChiave, sottoinsiemeJs, scriptApp, contaSciolte, cricchettoEsito, MARC,
+} from "../scripts/i18n-build.mjs";
+
+const it = leggiJson("i18n/it.json");
+const lingue = leggiJson("i18n/lingue.json");
+const template = readFileSync(join(radice, "index.template.html"), "utf8");
+const appjs = readFileSync(join(radice, "app.js"), "utf8");
+const shell = readFileSync(join(radice, "app/index.html"), "utf8");
+const FAMIGLIA = /^(.*)_(zero|one|two|few|many|other)$/;
+const segnaposto = (s) => [...String(s).matchAll(/\{([A-Za-z0-9_]+)\}/g)].map((m) => m[1]).sort().join(",");
+
+/* le chiavi scritte nel codice dell'app: dentro i template e i moduli src/ (non i18n.js, che le definisce) */
+function sorgentiApp() {
+  const s = scriptApp(template);
+  for (const f of readdirSync(join(radice, "src"))) if (f.endsWith(".js") && f !== "i18n.js") s.push(readFileSync(join(radice, "src", f), "utf8"));
+  return s;
+}
+const usateJs = chiaviJs(sorgentiApp());
+const usateHtml = new Set([...template.matchAll(MARC)].map((m) => m[1]));
+const esiste = (k) => it[k] != null || it[k + "_other"] != null;
+
+test("it.json: chiavi ben formate e testi non vuoti", () => {
+  for (const [k, v] of Object.entries(it)) {
+    assert.match(k, /^[a-z][A-Za-z0-9]*(\.[A-Za-z0-9_]+)+$/, "chiave malformata: " + k);
+    assert.equal(typeof v, "string", k);
+    assert.ok(v.trim().length > 0, "testo vuoto: " + k);
+  }
+});
+
+test("1. ogni chiave usata nel codice esiste in it.json", () => {
+  for (const k of usateJs) assert.ok(esiste(k), "t(«" + k + "») non è in i18n/it.json");
+  for (const k of usateHtml) assert.ok(it[k] != null, "marcatore ⟦" + k + "⟧ non è in i18n/it.json");
+  assert.ok(usateJs.size > 0 && usateHtml.size > 0, "l'area campione deve avere chiavi sia da JS sia da HTML");
+});
+
+test("2. nessuna chiave orfana: ogni chiave di it.json è usata dall'HTML o da JS", () => {
+  const orfane = Object.keys(it).filter((k) => !(usateHtml.has(k) || usateJs.has(k) || usateJs.has(baseChiave(k))));
+  assert.deepEqual(orfane, [], "chiavi mai usate: " + orfane.join(", "));
+});
+
+test("2b. t()/td() solo con chiavi scritte per intero (niente t(«a.»+x))", () => {
+  for (const s of sorgentiApp()) assert.ok(!/\b(?:t|td)\(\s*["'][A-Za-z0-9_.]+["']\s*\+/.test(s), "chiave costruita a pezzi");
+});
+
+test("3. ogni lingua: chiavi note, stessi segnaposto, plurali completi, e tutte le chiavi se è «completa»", () => {
+  for (const [l, meta] of Object.entries(lingue)) {
+    if (meta.fonte) continue;
+    const f = join(radice, "i18n", l + ".json");
+    assert.ok(existsSync(f), "manca i18n/" + l + ".json");
+    const d = JSON.parse(readFileSync(f, "utf8"));
+    for (const [k, v] of Object.entries(d)) {
+      assert.ok(it[k] != null, l + ": la chiave «" + k + "» non esiste in italiano");
+      assert.equal(typeof v, "string", l + "." + k);
+      assert.equal(segnaposto(v), segnaposto(it[k]), l + ": segnaposto diversi in «" + k + "»");
+    }
+    if (meta.completa) {
+      const mancano = Object.keys(it).filter((k) => d[k] == null);
+      assert.deepEqual(mancano, [], l + " è dichiarata completa ma mancano: " + mancano.join(", "));
+    }
+    /* plurali: ogni famiglia ha le categorie che la lingua richiede (l'italiano senza «many», che vale solo per i milioni) */
+    const cat = new Set(new Intl.PluralRules(l).resolvedOptions().pluralCategories); cat.delete("many");
+    const basi = new Set(Object.keys(it).map((k) => (FAMIGLIA.exec(k) || [])[1]).filter(Boolean));
+    for (const b of basi) for (const c of cat) if (meta.completa) assert.ok(d[b + "_" + c] != null || (c === "other" && d[b + "_other"] != null), l + ": manca il plurale «" + b + "_" + c + "»");
+  }
+  const basiIt = new Set(Object.keys(it).map((k) => (FAMIGLIA.exec(k) || [])[1]).filter(Boolean));
+  for (const b of basiIt) { assert.ok(it[b + "_one"] != null && it[b + "_other"] != null, "it: la famiglia «" + b + "» vuole _one e _other"); assert.equal(it[b], undefined, "«" + b + "» esiste sia come chiave sia come famiglia"); }
+});
+
+/* ---------- il modulo runtime, da solo, in un vm ---------- */
+function Elemento(attrs, figli) {
+  const e = { nodeType: 1, attrs: { ...attrs }, childNodes: [], getAttribute(a) { return this.attrs[a] == null ? null : this.attrs[a]; }, setAttribute(a, v) { this.attrs[a] = String(v); } };
+  for (const f of figli || []) { f.parent = e; e.childNodes.push(f); }
+  Object.defineProperty(e, "firstChild", { get() { return e.childNodes[0] || null; } });
+  return e;
+}
+function Testo(v) { const n = { nodeType: 3, nodeValue: v }; Object.defineProperty(n, "nextSibling", { get() { const c = n.parent.childNodes; return c[c.indexOf(n) + 1] || null; } }); return n; }
+function tutti(e, out = []) { if (e.nodeType === 1) { out.push(e); (e.childNodes || []).forEach((c) => tutti(c, out)); } return out; }
+function modulo({ search = "", fetchFn, docLang, albero } = {}) {
+  let src = readFileSync(join(radice, "src/i18n.js"), "utf8");
+  const sub = { it: sottoinsiemeJs(it, new Set([...usateJs])), lingue: Object.keys(lingue).filter((l) => l !== "it") };
+  src = src.replace("/*__I18N_BUILD__*/{}", () => JSON.stringify(sub));
+  const doc = { readyState: "complete", documentElement: { lang: "it" }, querySelectorAll: () => tutti(albero || Elemento({}, [])).filter((e) => Object.keys(e.attrs).some((a) => /^data-t/.test(a))), addEventListener() {} };
+  const ctx = { document: doc, location: { search }, fetch: fetchFn || (() => Promise.reject(new Error("no net"))), Intl, WeakMap, Promise,
+    docLingua: () => docLang || "it" };
+  vm.createContext(ctx); vm.runInContext(src, ctx);
+  return ctx;
+}
+
+test("4a. t(): italiano, segnaposto, plurali (1 → _one, altri → _other), chiave mancante = la chiave", () => {
+  const m = modulo();
+  assert.equal(m.t("esporta.generoFoglioCambi"), "Genero il foglio dei cambi…");
+  assert.equal(m.t("esporta.foglioCambiScaricato", { n: 1 }), "✓ Foglio dei cambi scaricato (1 pagina).");
+  assert.equal(m.t("esporta.foglioCambiScaricato", { n: 3 }), "✓ Foglio dei cambi scaricato (3 pagine).");
+  assert.equal(m.t("esporta.foglioTeatroScaricato", { n: 2 }), "✓ Foglio per il teatro scaricato (2 pagine, A4).");
+  assert.equal(m.t("esporta.errore", { msg: "boom" }), "Errore: boom");
+  assert.equal(m.t("esporta.pacchettoProgresso", { i: 2, n: 5, nome: "Stage plot" }), "Genero 2 di 5: Stage plot…");
+  assert.equal(m.t("esporta.errore"), "Errore: {msg}", "segnaposto senza valore: resta visibile");
+  assert.equal(m.t("non.esiste"), "non.esiste");
+});
+
+test("4b. i testi delle frasi di Esporta tornano IDENTICI a prima (italiano)", () => {
+  const m = modulo();
+  const prima = {
+    scaricato: "Palco per esterni scaricato (A3 orizzontale, scala 1:50).",
+    parziale: "Palco per esterni scaricato (A3 verticale, scala 1:100) — stampata solo la parte centrale che ci sta nel foglio.",
+  };
+  assert.equal(m.t("esporta.palcoEsterniScaricato", { foglio: "A3", orient: m.t("esporta.orientOrizzontale"), scala: 50 }), prima.scaricato);
+  assert.equal(m.t("esporta.palcoEsterniScaricatoParziale", { foglio: "A3", orient: m.t("esporta.orientVerticale"), scala: 100 }), prima.parziale);
+});
+
+test("4c. td(): segue la lingua del DOCUMENTO e ripiega sull'italiano finché la lingua non è caricata", () => {
+  const m = modulo({ docLang: "en" });
+  assert.equal(m.td("esporta.generoFoglioCambi"), "Genero il foglio dei cambi…");
+  m.I18N.dict.en = leggiJson("i18n/en.json");
+  assert.equal(m.td("esporta.generoFoglioCambi"), "Generating the changeover sheet…");
+  assert.equal(m.td("esporta.foglioCambiScaricato", { n: 1 }), "✓ Changeover sheet downloaded (1 page).");
+  assert.equal(m.t("esporta.generoFoglioCambi"), "Genero il foglio dei cambi…", "t() resta nella lingua dell'app");
+});
+
+test("4d. pseudo-lingua: più lunga del 35 %, segnaposto e tag intatti, lettere accentate", () => {
+  const m = modulo({ search: "?lang=xx" });
+  assert.equal(m.I18N.lang, "xx", "?lang=xx vale subito, senza scaricare niente");
+  const s = m.t("esporta.pacchettoProgresso", { i: 1, n: 2, nome: "X" });
+  assert.match(s, /^\[.*\]$/); assert.ok(s.includes("1") && s.includes("2"), s);
+  const base = it["esporta.pacchettoProgresso"].length;
+  assert.ok(m.i18nPseudo(it["esporta.pacchettoProgresso"]).length >= base * 1.35, "troppo corta");
+  assert.equal(m.i18nPseudo("a <b>{n}</b> &amp;").includes("<b>{n}</b> &amp;"), true);
+  assert.ok(!/[a-z]/.test(m.i18nPseudo("casa").slice(1, 5)), "le lettere ASCII diventano accentate");
+});
+
+test("4e. ?lang=en: scarica /i18n/en.json, cambia lingua e riscrive i testi dell'HTML; in italiano tutto torna com'era", async () => {
+  const en = leggiJson("i18n/en.json");
+  const nodo = Testo("\n  Esporta ");
+  const btn = Elemento({ "data-t": "barra.esporta", "data-t-title": "barra.esportaIlPdfP", title: it["barra.esportaIlPdfP"] }, [nodo, Elemento({}, [Testo("▾")])]);
+  const inp = Elemento({ "data-t-placeholder": "barra.esempioLuogo", placeholder: it["barra.esempioLuogo"] }, []);
+  const senzaEn = Elemento({ "data-t": "chiave.cheNonEsisteInInglese" }, [Testo("Solo italiano")]);
+  const tolto = Elemento({ "data-t-aria-label": "barra.statoDellaVersione" }, []);                       /* il JS ha tolto l'aria-label */
+  const cambiato = Elemento({ "data-t-title": "barra.annullaZ", title: it["barra.annullaZ"] }, []);       /* il JS cambia il title mentre l'app gira */
+  const radiceDom = Elemento({}, [btn, inp, senzaEn, tolto, cambiato]);
+  let chiesto = null;
+  const m = modulo({ search: "?lang=en", albero: radiceDom, fetchFn: (u) => { chiesto = u; return Promise.resolve({ ok: true, json: () => Promise.resolve(en) }); } });
+  assert.equal(chiesto, "/i18n/en.json");
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(m.I18N.lang, "en");
+  assert.equal(m.document.documentElement.lang, "en");
+  assert.equal(nodo.nodeValue, "\n  Export ", "spazi attorno al testo conservati");
+  assert.equal(btn.attrs.title, "Export the PDF (⌘P)");
+  assert.equal(inp.attrs.placeholder, "E.g. Civic Theatre, Vicenza");
+  assert.equal(senzaEn.firstChild.nodeValue, "Solo italiano", "chiave mancante in inglese: resta l'italiano");
+  assert.equal(m.t("esporta.foglioCambiScaricato", { n: 3 }), "✓ Changeover sheet downloaded (3 pages).");
+  assert.equal(tolto.attrs["aria-label"], undefined, "un attributo che non c'è non si crea");
+  assert.equal(cambiato.attrs.title, "Undo (⌘Z)");
+  cambiato.attrs.title = "Annulla: 3 modifiche";       /* il JS riscrive il title dopo di noi */
+  await m.i18nImposta("it");
+  assert.equal(cambiato.attrs.title, "Annulla: 3 modifiche", "il valore scritto dal JS non viene ripristinato a uno vecchio");
+  assert.equal(tolto.attrs["aria-label"], undefined, "tornando all'italiano nemmeno");
+  assert.equal(nodo.nodeValue, "\n  Esporta ", "tornando all'italiano il testo è quello di prima");
+  assert.equal(btn.attrs.title, it["barra.esportaIlPdfP"]);
+  await m.i18nImposta("de");     /* lingua non disponibile: resta l'italiano */
+  assert.equal(m.I18N.lang, "it");
+});
+
+test("4f. in italiano il modulo non fa niente all'avvio (nemmeno una lettura del DOM) e un file che non arriva non rompe l'app", async () => {
+  let toccato = false;
+  const m = modulo({ albero: new Proxy({}, { get() { toccato = true; } }) });
+  assert.equal(toccato, false); assert.equal(m.I18N.lang, "it");
+  const m2 = modulo({ search: "?lang=en", fetchFn: () => Promise.reject(new Error("offline")) });
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(m2.I18N.lang, "it", "senza il file l'app resta in italiano");
+});
+
+/* ---------- il build ---------- */
+test("5a. build: il marcatore diventa l'italiano di it.json e l'elemento viene segnato", () => {
+  const d = { "a.x": "Esporta", "a.t": "Titolo \"x\" & <y>", "a.p": "Es. 1" };
+  const r = applicaMarcatori('<button id="b" class="c">⟦a.x⟧ <span>▾</span></button><input placeholder="⟦a.p⟧" title="⟦a.t⟧"><p>⟦a.t⟧</p>', d);
+  assert.equal(r.html, '<button id="b" class="c" data-t="a.x">Esporta <span>▾</span></button><input placeholder="Es. 1" data-t-placeholder="a.p" title="Titolo &quot;x&quot; &amp; &lt;y>" data-t-title="a.t"><p data-t="a.t">Titolo "x" &amp; &lt;y&gt;</p>');
+  assert.deepEqual([...r.usate].sort(), ["a.p", "a.t", "a.x"]);
+});
+test("5b. build: errori chiari (chiave mancante, due marcatori, testo non primo, marcatore dove non va)", () => {
+  assert.throws(() => applicaMarcatori("<b>⟦x.y⟧</b>", {}), /non è in i18n\/it\.json/);
+  assert.throws(() => applicaMarcatori("<b>⟦a⟧ e ⟦b⟧</b>", { a: "1", b: "2" }), /due marcatori/);
+  assert.throws(() => applicaMarcatori("<b>testo ⟦a⟧</b>", { a: "1" }), /tutto il testo del nodo/);
+  assert.throws(() => applicaMarcatori("<p><i>x</i>prima ok<b>y</b>⟦a⟧</p>", { a: "1" }), /primo testo/);
+  assert.throws(() => applicaMarcatori('<a href="⟦a⟧">x</a>', { a: "1" }), /posto non previsto/);
+  assert.equal(applicaMarcatori("<script data-app>var s='⟦a⟧';</script>", {}).html.includes("⟦a⟧"), true, "gli script non si toccano");
+});
+test("5c. build: la shell italiana contiene il testo di it.json per ogni marcatore (bytes dell'italiano invariati)", () => {
+  for (const k of usateHtml) {
+    const v = it[k].replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const va = it[k].replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    assert.ok(shell.includes(v) || shell.includes("=\"" + va + "\""), "nella shell non c'è il testo di «" + k + "»");
+    assert.ok(shell.includes("data-t=\"" + k + "\"") || shell.includes("data-t-title=\"" + k + "\"") || shell.includes("data-t-aria-label=\"" + k + "\"") || shell.includes("data-t-placeholder=\"" + k + "\"") || shell.includes("data-t-alt=\"" + k + "\""), "elemento non segnato per «" + k + "»");
+  }
+  assert.ok(!shell.includes("⟦"), "marcatori rimasti nella shell");
+});
+test("5d. app.js contiene SOLO le chiavi usate da JS (non i testi dell'HTML)", () => {
+  const sub = sottoinsiemeJs(it, usateJs);
+  assert.ok(appjs.includes('"esporta.foglioCambiScaricato_one"'));
+  for (const k of usateHtml) if (!usateJs.has(k)) assert.ok(!appjs.includes('"' + k + '":'), "«" + k + "» è solo HTML: non deve stare in app.js");
+  assert.equal(Object.keys(sub).every((k) => usateJs.has(k) || usateJs.has(baseChiave(k))), true);
+});
+
+/* ---------- il cricchetto ---------- */
+test("6a. cricchetto: sale = errore (se blocca), scende = si può abbassare", () => {
+  assert.equal(cricchettoEsito({ html: 11, js: 5 }, { html: 10, js: 5, blocca: true }).bloccato, true);
+  assert.equal(cricchettoEsito({ html: 11, js: 5 }, { html: 10, js: 5, blocca: false }).bloccato, false);
+  assert.deepEqual(cricchettoEsito({ html: 9, js: 5 }, { html: 10, js: 5, blocca: true }).scende, ["html 10 → 9"]);
+  assert.equal(cricchettoEsito({ html: 9, js: 5 }, { html: 10, js: 5, blocca: true }).bloccato, false);
+});
+test("6b. cricchetto: le stringhe italiane scritte a mano non superano il salvato (blocca solo se i18n/cricchetto.json dice blocca:true)", () => {
+  const salvato = leggiJson("i18n/cricchetto.json"), att = contaSciolte();
+  const e = cricchettoEsito(att, salvato);
+  console.log("  cricchetto: html " + att.html + " (salvato " + salvato.html + "), js " + att.js + " (salvato " + salvato.js + "), blocca=" + salvato.blocca);
+  if (e.scende.length) console.log("  → si può abbassare: node scripts/i18n-build.mjs --scrivi-cricchetto  (" + e.scende.join("; ") + ")");
+  if (e.sale.length) console.log("  ⚠ testo italiano nuovo fuori dal catalogo: " + e.sale.join("; ") + " — usa ⟦chiave⟧ nell'HTML o t(«chiave») in JS, con la chiave in i18n/it.json");
+  assert.equal(e.bloccato, false, "testo italiano nuovo fuori da i18n/it.json: " + e.sale.join("; "));
+});

@@ -1,0 +1,44 @@
+{
+  "seme": 166601,
+  "tipo": "dmx",
+  "titolo": "Matrimonio Rossi–Bianchi",
+  "lang": "it",
+  "unita": "m",
+  "funz": false,
+  "header": "",
+  "stage": [
+    {
+      "x": 0,
+      "y": 0,
+      "w": 305,
+      "d": 230
+    }
+  ],
+  "items": [
+    {
+      "t": "parslimpar",
+      "x": 180,
+      "y": 563,
+      "extra": {
+        "dmx": {
+          "m": "7ch"
+        }
+      },
+      "label": "Chitarra acustica"
+    }
+  ],
+  "dmx": false,
+  "carta": "a4",
+  "scala": 200,
+  "versioni": 1,
+  "attiva": 0,
+  "esporta": {
+    "tutte": true
+  },
+  "esportazioni": [
+    {
+      "carta": "a4",
+      "scala": 200
+    }
+  ]
+}

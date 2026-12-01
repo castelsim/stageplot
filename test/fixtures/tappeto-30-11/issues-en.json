@@ -1,0 +1,63 @@
+{
+  "seme": 171478,
+  "tipo": "dmx",
+  "titolo": "Quartetto Ñandú live v3",
+  "lang": "en",
+  "unita": "ft",
+  "funz": false,
+  "header": "",
+  "stage": [
+    {
+      "x": 0,
+      "y": 0,
+      "w": 295,
+      "d": 286
+    }
+  ],
+  "items": [
+    {
+      "t": "parslimpar",
+      "x": 148,
+      "y": 777,
+      "extra": {
+        "dmx": {
+          "m": "7ch"
+        }
+      }
+    },
+    {
+      "t": "parslimpar",
+      "x": 214,
+      "y": 777,
+      "extra": {
+        "dmx": {
+          "m": "7ch"
+        }
+      }
+    },
+    {
+      "t": "parslimpar",
+      "x": 15,
+      "y": 837,
+      "extra": {
+        "dmx": {
+          "m": "7ch"
+        }
+      }
+    }
+  ],
+  "dmx": false,
+  "carta": "a3",
+  "scala": "auto",
+  "versioni": 1,
+  "attiva": 0,
+  "esporta": {
+    "tutte": true
+  },
+  "esportazioni": [
+    {
+      "carta": "a3",
+      "scala": "auto"
+    }
+  ]
+}

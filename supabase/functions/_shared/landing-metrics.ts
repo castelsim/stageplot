@@ -87,9 +87,9 @@ export function validaColpo(payload: unknown): { ok: true; value: Colpo } | { ok
 // Stessa regola della landing: dal client entrano solo parole di un elenco chiuso, il giorno lo
 // mette il server, niente IP/user agent/identificatori. Contatore giornaliero per
 // evento × lingua × dispositivo × account (sì/no = c'è una sessione salvata, non chi sia).
-// Chi aggiunge un valore deve toccare anche il CHECK della migration 0093.
+// Chi aggiunge un valore deve toccare anche il CHECK (migration 0093; tappe dell'imbuto: 0094).
 
-export const EVENTI_USO = ["editor_aperto", "pdf_esportato", "png_esportato", "progetto_condiviso"] as const;
+export const EVENTI_USO = ["editor_aperto", "pdf_esportato", "png_esportato", "progetto_condiviso", "primo_elemento", "primo_musicista", "progetto_attivato"] as const;
 export const LINGUE_USO = ["it", "en", "de", "fr", "es", "altro"] as const;
 export const DISPOSITIVI_USO = ["telefono", "computer"] as const;
 export const ACCOUNT_USO = ["si", "no"] as const;
