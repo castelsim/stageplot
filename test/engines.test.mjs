@@ -28825,6 +28825,7 @@ t("exportNudgeDecidi: chi lo vede, quando e quante volte", () => {
   ok(d({ stato: "3", giaInSessione: true }), "ma nella sessione in cui è comparso resta, non sparisce da solo");
   ok(!d({ stato: "fatto", giaInSessione: true }), "esportato: mai più, nemmeno in sessione");
   ok(!d({ stato: "no", giaInSessione: true }), "«✕»: mai più, nemmeno in sessione");
+  ok(!d({ barraInSessione: true }) && !d({ stato: "1", giaInSessione: true, barraInSessione: true }), "la barra «palco pronto» è già comparsa in questa sessione: l'invito non si aggiunge (tetto unico)");
   ok(d({ stato: "rotto" }), "valore illeggibile = zero");
   ok(!A.exportNudgeDecidi(null), "senza dati: no");
 });
@@ -28839,7 +28840,11 @@ t("pdfProntoDecidi: chi vede la barra «Scarica il PDF» e quando", () => {
   ok(!d({ altrui: true }), "mai su un documento altrui o in consulenza");
   ok(!d({ stato: "fatto" }), "dopo il primo PDF: si spegne");
   ok(!d({ stato: "no" }), "«✕»: mai più");
-  ok(d({ stato: "2" }) && d({ stato: "3" }), "i contatori dell'invito su Esporta non la toccano");
+  ok(d({ stato: "2" }) && d({ stato: "1" }) && d({ stato: null }), "sotto il tetto: sì (stesso contatore dell'invito su Esporta)");
+  ok(!d({ stato: "3" }) && !d({ stato: "7" }), "tetto di 3 sessioni: dalla quarta apertura non compare più (decisione di Simone 01/12)");
+  ok(d({ stato: "3", giaInSessione: true }), "ma nella sessione in cui è comparsa resta, non sparisce da sola");
+  ok(!d({ stato: "fatto", giaInSessione: true }) && !d({ stato: "no", giaInSessione: true }), "esportata o «✕»: mai più, nemmeno in sessione");
+  ok(d({ stato: "rotto" }), "valore illeggibile = zero sessioni");
   ok(!d({ bannerVisibile: true }), "una riga alla volta: aspetta i banner");
   ok(!d({ finestraAperta: true }), "con la finestra Esporta (o altra) aperta: no");
   ok(!A.pdfProntoDecidi(null), "senza dati: no");
@@ -28883,6 +28888,9 @@ t("barra «palco pronto»: correzioni D1-D7 e mutazioni M4/M6/M7/M8/M9 (testo de
   /* D4: centrata sull'area del palco */
   ok(/document\.querySelector\("main"\)[\s\S]{0,300}el\.style\.left=[\s\S]{0,200}el\.style\.maxWidth=[\s\S]{0,120}el\.hidden=false/.test(bar), "D4: left e maxWidth dall'area del palco prima di mostrarla");
   ok(/#pdfPronto\.pp-stretta \.pp-vedi\{display:none\}/.test(stylesCss) && /classList\.add\("pp-stretta"\)/.test(bar), "D4: se il titolo non ci sta il link secondario cede (niente «Il tuo palco è pro…»)");
+  /* tetto di 3 sessioni (01/12): la prima volta che compare conta UNA sessione sul contatore dell'invito; barra e invito non si sommano */
+  ok(/if\(!pdfProntoInSessione\)\{ pdfProntoInSessione=true; if\(!exportNudgeInSessione\)\{ exportNudgeInSessione=true; exportNudgeSegna\("mostrato"\); \} \}/.test(bar) && /giaInSessione:pdfProntoInSessione/.test(bar), "tetto: conta una sola volta per sessione e passa giaInSessione");
+  ok(/barraInSessione:pdfProntoInSessione/.test(appjs), "tetto: l'invito su Esporta sa se la barra è già comparsa");
   /* D7: il fuoco non resta sul body */
   ok(/pdfProntoNascondi\(\);\s*try\{ var pc=document\.getElementById\("pdfCancel"\); if\(pc\) pc\.focus\(\); \}/.test(bar), "D7: dopo «Scarica» il fuoco passa alla finestra");
 });

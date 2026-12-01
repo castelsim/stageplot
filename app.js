@@ -6557,6 +6557,7 @@ function exportNudgeDecidi(o){
   if(!o || o.altrui || o.mobile) return false;
   var s=String(o.stato==null?"":o.stato);
   if(s==="fatto" || s==="no") return false;
+  if(o.barraInSessione) return false;   /* la barra «palco pronto» è già comparsa in questa sessione: il contatore è uno solo (3 sessioni in tutto), l'invito non si aggiunge */
   if(o.bannerVisibile) return false;   /* una riga alla volta: se un banner è a schermo (cavi, vista, «stai riaprendo») l'invito aspetta (C-3) */
   if(!(o.elementi>=EXPNUDGE_MIN)) return false;
   var n=parseInt(s,10); if(!(n>=0)) n=0;
@@ -6587,7 +6588,7 @@ function exportNudgeNascondi(){
 function exportNudgeAggiorna(){
   try{
     var b=document.getElementById("bExportHdr"); if(!b) return;
-    var ok=exportNudgeDecidi({ altrui:foreignDoc(), mobile:isMobile(), stato:exportNudgeLeggi(), elementi:(state.items||[]).length, giaInSessione:exportNudgeInSessione, bannerVisibile:bannerCanvasVisibile() });
+    var ok=exportNudgeDecidi({ altrui:foreignDoc(), mobile:isMobile(), stato:exportNudgeLeggi(), elementi:(state.items||[]).length, giaInSessione:exportNudgeInSessione, barraInSessione:pdfProntoInSessione, bannerVisibile:bannerCanvasVisibile() });
     var pdf=document.getElementById("pdfModal");
     if(ok && b.offsetParent===null) ok=false;   /* pulsante non visibile: niente invito */
     if(!ok || (pdf && !pdf.hidden)){ exportNudgeNascondi(); return; }
@@ -6638,6 +6639,8 @@ function pdfProntoDecidi(o){
   if(!o || o.altrui || o.mobile) return false;
   var s=String(o.stato==null?"":o.stato);
   if(s==="fatto" || s==="no") return false;
+  var _n=parseInt(s,10); if(!(_n>=0)) _n=0;
+  if(!(_n<EXPNUDGE_MAX || o.giaInSessione)) return false;   /* tetto unico di 3 sessioni (decisione di Simone 01/12), lo stesso contatore dell'invito su Esporta; se è già comparsa in questa sessione resta fino al clic o alla chiusura */
   if(o.bannerVisibile || o.finestraAperta || o.ingombro) return false;
   if(o.esportato) return false;   /* progetto già esportato (su un altro dispositivo o prima del 14/11, quando non c'era la chiave): niente «è pronto» a chi il PDF l'ha già fatto */
   return o.elementi>=PDFPRONTO_MIN;
@@ -6647,6 +6650,7 @@ function pdfProntoTesto(o){
   if(o && !String(o.titolo||"").trim()) return {testo:"Il tuo palco è pronto", nota:"manca il nome del palco (in alto)", daNome:true};
   return {testo:"Il tuo palco è pronto", nota:"", daNome:false};
 }
+var pdfProntoInSessione=false;
 function pdfProntoNascondi(){ var el=document.getElementById("pdfPronto"); if(el) el.hidden=true; }
 function pdfProntoAggiorna(){
   try{
@@ -6655,12 +6659,13 @@ function pdfProntoAggiorna(){
     var aperta=!!((mod && !mod.hidden) || (pk && !pk.hidden) || document.body.classList.contains("area-edit") || document.body.classList.contains("export-menu") || document.querySelector(".modal:not([hidden])"));
     /* ingombro: «Cosa manca?» aperta (la barra dice «pronto» accanto a «Palco da sistemare»), suggerimento di primo uso e messaggio in basso (si pestano con la barra) */
     var ingombro=!!((typeof auditActive!=="undefined" && auditActive) || document.getElementById("dragHint") || (function(){ var ct=document.getElementById("cloudToast"); return !!ct && ct.hidden===false; })());
-    var ok=pdfProntoDecidi({ altrui:foreignDoc(), mobile:isMobile(), stato:exportNudgeLeggi(), elementi:(state.items||[]).length, esportato:!!state.pdfEsportato, ingombro:ingombro,
+    var ok=pdfProntoDecidi({ altrui:foreignDoc(), mobile:isMobile(), stato:exportNudgeLeggi(), elementi:(state.items||[]).length, esportato:!!state.pdfEsportato, ingombro:ingombro, giaInSessione:pdfProntoInSessione,
       bannerVisibile:["funzBanner","vistaBanner","riapriBanner"].some(function(id){ var e=document.getElementById(id); return !!e && e.hidden===false; }), finestraAperta:aperta });
     var bx=document.getElementById("bExportHdr");
     if(ok && (!bx || bx.offsetParent===null)) ok=false;   /* senza il pulsante Esporta in vista (viste speciali, editor «Crea elemento») niente scorciatoia */
     if(!ok){ if(el) el.hidden=true; return; }
     var t=pdfProntoTesto({titolo:state.titolo});
+    if(!pdfProntoInSessione){ pdfProntoInSessione=true; if(!exportNudgeInSessione){ exportNudgeInSessione=true; exportNudgeSegna("mostrato"); } }   /* conta UNA sessione, la prima volta che compare (stesso contatore dell'invito) */
     if(!el){
       el=document.createElement("div"); el.id="pdfPronto"; el.setAttribute("role","status");
       el.innerHTML='<span class="pp-txt"><b class="pp-t"></b><span class="pp-n"></span></span>'

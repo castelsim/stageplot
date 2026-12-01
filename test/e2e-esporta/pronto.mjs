@@ -49,6 +49,16 @@ const pon = (p, n) => p.evaluate((n) => { state.titolo = ""; state.stage = { w: 
   await p.click("#bExportHdr"); await p.waitForTimeout(600); ok(await p.evaluate(() => window.__pdfDaBarra === false), "D2/M4: aprire Esporta azzera l'etichetta «barra»");
   const dl = p.waitForEvent("download", { timeout: 25000 }).catch(() => null); await p.click("#pdfGo"); await dl; await p.waitForTimeout(400);
   ok(await p.evaluate(() => JSON.stringify(window.__log.filter((x) => x.e === "export").map((x) => x.pr)) === '[{"format":"pdf"}]'), "D2: l'export da «Esporta» dopo un percorso interrotto esce senza from:\"barra\""); await ctx.close(); }
+// tetto di 3 sessioni (decisione di Simone 01/12): la prima volta che compare conta una sessione; alla quarta apertura non compare
+{ const { ctx, p } = await pagina(b, VISTE.pc); await p.evaluate(() => localStorage.setItem("sp_exportNudge", "2")); await pon(p, 4);
+  ok((await stato(p)).visibile, "tetto: con 2 sessioni già contate compare ancora");
+  ok(await p.evaluate(() => localStorage.getItem("sp_exportNudge")) === "3", "tetto: compare → il contatore passa a 3 (una volta sola)");
+  await stato(p); await stato(p); ok(await p.evaluate(() => localStorage.getItem("sp_exportNudge")) === "3", "tetto: ricalcoli nella stessa sessione non contano di nuovo");
+  await p.evaluate(() => { document.getElementById("pdfModal").hidden = false; }); await stato(p); await p.evaluate(() => { document.getElementById("pdfModal").hidden = true; });
+  ok((await stato(p)).visibile, "tetto: nella sessione in cui è comparsa resta anche dopo aver aperto/chiuso una finestra");
+  await ctx.close(); }
+{ const { ctx, p } = await pagina(b, VISTE.pc); await p.evaluate(() => localStorage.setItem("sp_exportNudge", "3")); await pon(p, 4);
+  ok(!(await stato(p)).visibile, "tetto: dopo 3 sessioni la barra non compare più"); await ctx.close(); }
 // telefono: mai
 { const { ctx, p } = await pagina(b, VISTE.iphone); await pon(p, 5); ok(!(await stato(p)).visibile, "telefono: barra assente"); await ctx.close(); }
 await b.close(); console.log(ko ? "\n" + ko + " KO" : "\ntutto ok"); process.exit(ko ? 1 : 0);
