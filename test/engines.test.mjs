@@ -44883,6 +44883,8 @@ t("Uscite di potenza · due finali: ogni cassa va al più vicino; canali per tip
   eq(ids(U.finali[1]), [[w.id]], "F2: la cassa a destra, un solo canale usato");
   eq(U.finali[0].canali.map((C) => C.nome), ["F1·1", "F1·2"]);
   eq(U.finali[0].canali.map((C) => +C.z.toFixed(2)), [4, 4], "2 casse da 8 ohm in parallelo = 4 ohm");
+  U.finali.forEach((F) => F.canali.forEach((C) => C.casse.forEach((k) => ok(k.tratta.da === F.it && k.tratta.a === k.it, "stella (scelta 1): ogni cavo parte dal FINALE, non dalla cassa accanto: " + C.nome))));   /* C4/M13: la catena non passa */
+  ok(U.finali[0].canali.some((C) => C.casse.length >= 2), "(il caso ha un canale con 2+ casse, altrimenti la prova sulla stella non dice niente)");
   f1.ch = 4; const U4 = A.paUscite(); eq(U4.finali[0].canali.map((C) => C.casse.length), [1, 1, 1, 1], "finale a 4 canali: una cassa per canale");
   paReset();
 });
@@ -44964,6 +44966,8 @@ t("Uscite di potenza · foglio «Cavi di potenza»: riepilogo, una sezione per c
   ok(tx.some((x) => /^-\d+,\d dB$/.test(x)), "perdita in dB"); ok(tx.some((x) => /^2,5 mm²$/.test(x)), "sezione");
   ok(tx.some((x) => /^\* Impedenza non scritta sulla cassa: 8 ohm \(stima\)\.$/.test(x)), "nota della stima");
   ok(tx.some((x) => /Stima: la verifica di casse, finali e cavi spetta al progettista/.test(x)), "nota del progettista");
+  ok(tx.some((x) => /^Le casse appese non hanno l'altezza nel disegno: per i line array appesi aggiungere l'altezza di appendimento\.$/.test(x)), "C2: la nota onesta sulle casse appese: " + tx.filter((x) => /appese/.test(x)).join("|"));
+  ok(!/salita/i.test(tutto), "C2: il foglio non promette più la salita alle casse appese");
   ok(!/[Ω≤≥→“”’]/.test(tutto), "solo caratteri del font standard del PDF");
   ok(doc.testi.every((r) => r.x >= 15.9 && r.y <= 272.01 && r.y >= 15), "nessun testo oltre i margini (15 mm) né sotto il fondo (272)");
   ok(doc.testi.filter((r) => r.a !== "right").every((r) => r.x <= 194) && doc.testi.filter((r) => r.a === "right").every((r) => r.x <= 195), "niente oltre il margine destro");
@@ -44974,6 +44978,7 @@ t("Uscite di potenza · foglio in inglese e in piedi; nel Pacchetto e nelle impr
   try { const doc = docFintoPL(); eq(A.schedaPaPdf(doc), true); const tx = doc.testi.map((r) => r.t);
     ok(tx.some((x) => /Power cables/.test(x)) && tx.includes("SPEAKER") && tx.includes("IMPEDANCE") && tx.includes("LOSS") && tx.some((x) => /^1 amplifier · 4 speakON cables/.test(x)), "inglese: " + tx.slice(0, 12).join("|"));
     ok(tx.some((x) => /^\* Impedance not set on the speaker: 8 ohm \(estimate\)\.$/.test(x)), "nota in inglese");
+    ok(tx.some((x) => /^Flown speakers have no height in the drawing: add the rigging height for flown line arrays\.$/.test(x)) && !tx.some((x) => /rise to hung/.test(x)), "C2: nota sulle casse appese in inglese");
     ok(!tx.some((x) => /,\d dB/.test(x)), "punto decimale in inglese"); } finally { delete A.state.docLang; }
   A.state.docUnits = "ft"; try { const d2 = docFintoPL(); eq(A.schedaPaPdf(d2), true); ok(d2.testi.some((x) => /ft/.test(x.t)), "in piedi: " + d2.testi.map((x) => x.t).filter((x) => /ft|m$/.test(x)).slice(0, 6).join("|")); } finally { delete A.state.docUnits; }
   ok(A.schedaPaDisponibile() && A.window.__pdfChiaviTecniche().includes("cavipotenza"), "pillola del Pacchetto");
@@ -44992,6 +44997,77 @@ t("Uscite di potenza · foglio con molte casse: pagina nuova con le colonne ripe
 t("Uscite di potenza · il PDF e la lista dei documenti non cambiano a uscite spente (progetto con casse passive e finale)", () => {
   paScena({ on: false });
   ok(!A.window.__pdfChiaviTecniche().includes("cavipotenza"), "nessuna pillola"); ok(!JSON.stringify(A.impronteDocumenti()).includes("cavipotenza"), "nessuna impronta"); paReset();
+});
+
+t("Uscite di potenza · C6 corr. C1: un canale per TIPO di cassa (mai un sub e una spia in parallelo); i canali in più al tipo con più casse", () => {
+  const ids = (F) => F.canali.map((C) => C.casse.map((k) => k.it.type));
+  const pr = (casse, o = {}) => { paScena({ casse, ...o }); return A.paUscite().finali[0]; };
+  /* il caso trovato dalla rilettura: 3 sub + 1 top su 2 canali */
+  let F = pr([["sub218", 60, 100], ["sub218", 160, 100], ["sub218", 260, 100], ["topattivo", 360, 100]]);
+  eq(ids(F), [["sub218", "sub218", "sub218"], ["topattivo"]], "3 sub + 1 top su 2 canali: i sub insieme, il top da solo");
+  ok(F.canali.every((C) => !C.misto), "nessun canale misto");
+  /* 2 sub + 2 top su 4 canali: una cassa per canale */
+  F = pr(PA_CASSE, { ch: 4 }); eq(F.canali.map((C) => C.casse.length), [1, 1, 1, 1], "2 sub + 2 top su 4 canali");
+  eq(ids(F), [["sub218"], ["sub218"], ["topattivo"], ["topattivo"]], "e per tipo, da sinistra");
+  /* 4 sub + 2 top su 4 canali: i due canali in più vanno ai sub (4 casse su 1 canale = 4 per canale); a parità (2 e 2) il primo tipo */
+  F = pr([["sub218", 40, 100], ["sub218", 80, 100], ["sub218", 120, 100], ["sub218", 160, 100], ["topattivo", 300, 100], ["topattivo", 340, 100]], { ch: 4 });
+  eq(F.canali.length, 4, "4 canali"); eq(F.canali.map((C) => C.casse.length), [2, 1, 1, 2], "i sub su 3 canali (2+1+1), i top su 1 (2)");
+  eq(F.canali.map((C) => C.casse[0].it.type), ["sub218", "sub218", "sub218", "topattivo"], "ogni canale ha UN tipo solo");
+  ok(F.canali.every((C) => new Set(C.casse.map((k) => k.it.type)).size === 1), "mai tipi diversi insieme");
+  /* mai più canali che casse: 1 sub + 1 top su 4 canali → 2 canali */
+  F = pr([["sub218", 60, 100], ["topattivo", 360, 100]], { ch: 4 }); eq(F.canali.length, 2, "2 casse = 2 canali usati, non 4");
+  /* dentro un tipo: gruppi contigui da sinistra */
+  F = pr([["sub218", 40, 100], ["sub218", 80, 100], ["sub218", 120, 100], ["sub218", 160, 100], ["sub218", 200, 100]], { ch: 2 });
+  eq(F.canali.map((C) => C.casse.map((k) => k.it.x)), [[40, 80, 120], [160, 200]], "5 sub su 2 canali: 3 + 2, contigui da sinistra");
+  /* il canale unico di un solo tipo non è «misto» e non c'è l'avviso */
+  eq(paVoci("pa-misto").length, 0); paReset();
+});
+t("Uscite di potenza · C6 corr. C1 (decisione di Simone 01/12): più tipi che canali = i tipi in più sull'ultimo canale, avviso GIALLO, l'export non si ferma", () => {
+  /* 2 canali, tre tipi: line array (top), sub e spie */
+  const r = paScena({ casse: [["topattivo", 60, 100], ["topattivo", 140, 100], ["sub218", 260, 100], ["wedge", 380, 100], ["wedge", 440, 100]], ch: 2 });
+  const F = A.paUscite().finali[0];
+  eq(F.canali.length, 2, "2 canali");
+  const tipi = (C) => [...new Set(C.casse.map((k) => k.it.type))];
+  eq(tipi(F.canali[0]), ["sub218"], "il canale 1 ha un tipo solo (il primo, ordine di oggi)"); eq(tipi(F.canali[1]).sort(), ["topattivo", "wedge"], "i tipi in più stanno insieme sull'ULTIMO canale");
+  eq(F.canali.map((C) => C.misto), [false, true], "solo l'ultimo canale è «misto»");
+  const v = paVoci("pa-misto"); eq(v.length, 1, "un avviso");
+  eq([v[0].grav, v[0].lvl, v[0].fam, v[0].fonte], ["giallo", "warn", "Audio", "pa"], "giallo, famiglia Audio");
+  eq(v[0].msg, "Casse di tipo diverso sullo stesso canale: serve un altro finale o un canale in più.", "il testo deciso da Simone");
+  ok(/F1·2/.test(v[0].perche), "dice quale canale: " + v[0].perche); eq(v[0].azioni.map((a) => a.label), ["Mostra"]);
+  ok(A.cosaManca().voci.some((x) => x.rule === "pa-misto"), "è in «Cosa manca?»");
+  ok(!A.cosaManca().voci.filter((x) => x.rule === "pa-misto").some((x) => x.lvl === "err"), "mai rosso: non blocca");
+  ok(/tipi di cassa diversi insieme/.test(A.paInfoElemento(r.f)), "il pannello del finale lo dice: " + A.paInfoElemento(r.f));
+  /* l'export non si ferma: il foglio c'è, con l'avviso (IT e EN) e dentro i margini */
+  let doc = docFintoPL(); eq(A.schedaPaPdf(doc), true);
+  ok(doc.testi.some((x) => x.t === "Attenzione: casse di tipo diverso sullo stesso canale: serve un altro finale o un canale in più."), "foglio IT");
+  ok(doc.testi.every((x) => x.x >= 15.9 && x.y <= 272.01 && x.y >= 15), "dentro i margini");
+  A.state.docLang = "en"; try { doc = docFintoPL(); A.schedaPaPdf(doc); ok(doc.testi.some((x) => x.t === "Warning: speakers of different types on the same channel: you need another amplifier or one more channel."), "foglio EN"); } finally { delete A.state.docLang; }
+  /* in inglese anche la voce di «Cosa manca?» (catalogo i18n) */
+  ok(JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8"))["pa.mistoMsg"] === "Speakers of different types on the same channel: you need another amplifier or one more channel.", "catalogo en.json");
+  /* con un canale in più (4 canali) l'avviso sparisce */
+  r.f.ch = 4; eq(paVoci("pa-misto").length, 0, "serve un canale in più: con 4 canali i tre tipi stanno separati"); paReset();
+});
+t("Uscite di potenza · C6 corr. C4: il foglio viene subito dopo i «Cavi DMX» (scelta 5) e la colonna «Sezione» segue la sezione dichiarata", () => {
+  eq(A.PDF_TECH_ORDER.indexOf("cavipotenza"), A.PDF_TECH_ORDER.indexOf("cavidmx") + 1, "M15: il foglio è subito dopo «Cavi DMX»");
+  ok(A.PDF_TECH_ORDER.indexOf("cavipotenza") < A.PDF_TECH_ORDER.indexOf("loadlist"), "e prima della lista carichi");
+  paFoglio(); A.state.pa.sez = 4;
+  const doc = docFintoPL(); eq(A.schedaPaPdf(doc), true); const tx = doc.testi.map((r) => r.t);
+  ok(tx.filter((x) => x === "4 mm²").length === 4 && !tx.includes("2,5 mm²"), "M20: la colonna dice «4 mm²» su tutte le 4 righe: " + tx.filter((x) => /mm²$/.test(x)).join("|"));
+  ok(tx.some((x) => /^Cavo: 4 mm² \(dichiarato per tutto il progetto\)/.test(x)), "e il riepilogo pure"); paReset();
+});
+t("Uscite di potenza · C6 corr. F1/F2: mai «-0 dB»; due decimali quando uno solo farebbe sembrare sbagliato il colore", () => {
+  eq(A.paDbTesto(0.01), "< 0,1 dB", "tratta cortissima: non «−0 dB»"); eq(A.paDbTesto(0.049), "< 0,1 dB"); eq(A.paDbTesto(0.06), "−0,1 dB");
+  eq(A.paDbTesto(0.45), "−0,5 dB", "0,45 è sotto soglia: un decimale basta"); eq(A.paDbTesto(0.5), "−0,5 dB", "0,5 esatto: niente avviso, un decimale");
+  eq(A.paDbTesto(0.52), "−0,52 dB", "0,52 è giallo: a un decimale sembrerebbe «−0,5»"); eq(A.paGrav(0.52), "giallo");
+  eq(A.paDbTesto(1.02), "−1,02 dB", "1,02 è rosso: a un decimale sembrerebbe «−1»"); eq(A.paDbTesto(0.96), "−1 dB", "0,96 è giallo e «−1» non contraddice la soglia");
+  /* nel foglio */
+  paReset(); add("finale", 100, 300); const c = add("topattivo", 100, 300); c.pass = true; A.state.pa = { uscite: true };
+  const doc = docFintoPL(); eq(A.schedaPaPdf(doc), true); const tx = doc.testi.map((r) => r.t);
+  ok(!tx.some((x) => /^-0 dB$/.test(x)) && tx.some((x) => /^< 0,1 dB$/.test(x)), "foglio: «< 0,1 dB» e non «-0 dB»: " + tx.filter((x) => /dB/.test(x)).join("|")); paReset();
+  /* M21: una tratta lunga sul foglio porta il suo avviso scritto (la nota sotto la riga: il colore da solo non si legge in bianco e nero) */
+  add("finale", 100, 300); const c2 = add("topattivo", 100, 300 + 3500); c2.pass = true; c2.ohm = 4; A.state.pa = { uscite: true };
+  const d2 = docFintoPL(); eq(A.schedaPaPdf(d2), true); const t2 = d2.testi.map((r) => r.t);
+  ok(t2.some((x) => /^Meglio [\d,]+ mm² per stare entro 0,5 dB\.$|^Nemmeno 10 mm² basta: avvicinare il finale alle casse\.$/.test(x)), "foglio: la tratta lunga ha la nota: " + t2.filter((x) => /dB|mm²/.test(x)).join("|")); paReset();
 });
 
 /* ═══ Pezzetti 2 (30/11/2026): N2, M2-M4, testi, test mancante dello stativo ═══ */

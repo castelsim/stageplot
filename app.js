@@ -17,7 +17,7 @@
    Lingua dell'app (L2): solo con ?lang=en (inglese) o ?lang=xx (pseudo-lingua: ogni testo diventa «[Ŝàlvà~~~]», più
    lungo del 35 %, per vedere subito cosa non è estratto e cosa trabocca). Nessun selettore, nessun rilevamento dal
    browser: sono L4. La lingua dell'app è una preferenza della persona, MAI nel progetto (docLang resta quella del documento). */
-var I18N_BUILD={"it":{"barra.libero":"Libero","barra.soloOggetti":"Solo oggetti","esporta.annulla":"Annulla","esporta.chiudi":"Chiudi","esporta.errore":"Errore: {msg}","esporta.foglioCambiScaricato_one":"✓ Foglio dei cambi scaricato ({n} pagina).","esporta.foglioCambiScaricato_other":"✓ Foglio dei cambi scaricato ({n} pagine).","esporta.foglioTeatroScaricato_one":"✓ Foglio per il teatro scaricato ({n} pagina, A4).","esporta.foglioTeatroScaricato_other":"✓ Foglio per il teatro scaricato ({n} pagine, A4).","esporta.generoBreve":"Genero…","esporta.generoFoglioCambi":"Genero il foglio dei cambi…","esporta.generoFoglioTeatro":"Genero il foglio per il teatro…","esporta.generoPalcoEsterni":"Genero il palco per esterni…","esporta.generoPdf":"Genero il PDF…","esporta.orientOrizzontale":"orizzontale","esporta.orientVerticale":"verticale","esporta.pacchettoProgresso":"Genero {i} di {n}: {nome}…","esporta.palcoEsterniScaricato":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}).","esporta.palcoEsterniScaricatoParziale":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}) — stampata solo la parte centrale che ci sta nel foglio."},"lingue":["en"]};
+var I18N_BUILD={"it":{"barra.libero":"Libero","barra.soloOggetti":"Solo oggetti","esporta.annulla":"Annulla","esporta.chiudi":"Chiudi","esporta.errore":"Errore: {msg}","esporta.foglioCambiScaricato_one":"✓ Foglio dei cambi scaricato ({n} pagina).","esporta.foglioCambiScaricato_other":"✓ Foglio dei cambi scaricato ({n} pagine).","esporta.foglioTeatroScaricato_one":"✓ Foglio per il teatro scaricato ({n} pagina, A4).","esporta.foglioTeatroScaricato_other":"✓ Foglio per il teatro scaricato ({n} pagine, A4).","esporta.generoBreve":"Genero…","esporta.generoFoglioCambi":"Genero il foglio dei cambi…","esporta.generoFoglioTeatro":"Genero il foglio per il teatro…","esporta.generoPalcoEsterni":"Genero il palco per esterni…","esporta.generoPdf":"Genero il PDF…","esporta.orientOrizzontale":"orizzontale","esporta.orientVerticale":"verticale","esporta.pacchettoProgresso":"Genero {i} di {n}: {nome}…","esporta.palcoEsterniScaricato":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}).","esporta.palcoEsterniScaricatoParziale":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}) — stampata solo la parte centrale che ci sta nel foglio.","pa.mistoMsg":"Casse di tipo diverso sullo stesso canale: serve un altro finale o un canale in più.","pa.mistoPerche":"Sub, spie e array non vanno in parallelo sullo stesso canale: hanno risposta e carico diversi. Canali interessati: {canali}. L'export non si ferma."},"lingue":["en"]};
 var I18N={lang:"it", dict:{it:(I18N_BUILD.it||{})}, caricando:{}, orig:(typeof WeakMap==="function"?new WeakMap():null)};
 
 /* Pseudo-lingua: lettere accentate, testo più lungo del 35 %, segnaposto {x}, tag e &entità intatti */
@@ -8446,7 +8446,8 @@ function dmxLineeAccendi(on){
      `it.ohm` (4|8|16) sulla cassa passiva (assente = 8 «stima»); `it.ohmMin` (2|4|8) sul finale (assente = nessun controllo: il dato del finale non si inventa).
    · collegamenti AUTOMATICI: ogni cassa va al finale più vicino; sul finale le casse si dividono fra i suoi canali (`it.ch`, 2 o 4) per TIPO e poi da
      sinistra a destra, in gruppi contigui di numero simile; un cavo per cassa, a stella dal finale (non a catena fra casse).
-   · cavo: percorso DISEGNATO × 1,10 + 0,6 m (stessa funzione di ogni cavo) + salita alle casse appese; taglio commerciale come l'XLR.
+   · cavo: percorso DISEGNATO × 1,10 + 0,6 m (stessa funzione di ogni cavo); taglio commerciale come l'XLR. NIENTE salita: le casse
+     appese non hanno l'altezza nel disegno (cabSalitaM vale solo per le luci), quindi per un line array appeso la lunghezza è per difetto e il foglio lo dice (C2, 01/12).
    · perdita = 20·log10(R / (R + Rcavo)), Rcavo = 2·L·ρ/S (andata e ritorno), ρ rame = 0,0178 Ω·mm²/m. Giallo oltre 0,5 dB, rosso oltre 1 dB.
    · carico del canale = casse in parallelo; rosso solo se il minimo del finale è scritto e il carico scende sotto.
    Pura: `paUscite()` non scrive niente. */
@@ -8460,9 +8461,38 @@ function paOhmDi(it){ return paOhmScritto(it) ? +it.ohm : PA_OHM_STD; }
 function paMinOhm(it){ var m=it ? +it.ohmMin : 0; return PA_OHM_MIN.indexOf(m)>=0 ? m : null; }
 function paParallelo(zs){ var g=0; zs.forEach(function(z){ g+=1/z; }); return g ? 1/g : 0; }
 function paNum(v, d){ return String(Math.round(v*Math.pow(10, d))/Math.pow(10, d)).replace(".", ","); }
-function paDbTesto(db){ return "−"+paNum(db, 1)+" dB"; }
+/* F1/F2 (01/12): mai «-0 dB» (sotto 0,1 dB si scrive «< 0,1 dB»); due decimali quando uno solo farebbe sembrare il colore sbagliato
+   (0,52 dB è giallo ma a un decimale sarebbe «−0,5 dB», che non supera la soglia) */
+function paDbDec(db){ var r=Math.round(db*10)/10; return ((db>PA_DB_GIALLO+1e-9 && r<=PA_DB_GIALLO+1e-9) || (db>PA_DB_ROSSO+1e-9 && r<=PA_DB_ROSSO+1e-9)) ? 2 : 1; }
+function paDbTesto(db){ return db<0.05 ? "< 0,1 dB" : "−"+paNum(db, paDbDec(db))+" dB"; }
 function paOhmTesto(z){ return paNum(z, 1)+" Ω"; }
 function paGrav(db){ return db>PA_DB_ROSSO ? "rosso" : (db>PA_DB_GIALLO ? "giallo" : null); }
+/* C1 (01/12/2026): come si dividono le casse di un finale sui suoi canali. S = casse già ordinate per tipo e poi da sinistra a destra, k = canali usati
+   (≤ canali del finale e ≤ casse). Regola: UN CANALE PER TIPO (mai una spia e un sub in parallelo); i canali che avanzano vanno, uno alla volta, al tipo
+   con più casse per canale (mai più canali che casse); dentro ogni tipo, gruppi contigui da sinistra di numero simile. Se i tipi sono PIÙ dei canali
+   (decisione di Simone, 01/12), i primi k-1 tipi hanno un canale ciascuno e quelli in più stanno insieme sull'ultimo: il canale è «misto» e «Cosa manca?»
+   lo dice (giallo, non ferma l'export). → array di k gruppi di casse. */
+function paTipiDi(L){ var t=[]; L.forEach(function(x){ if(t.indexOf(x.type)<0) t.push(x.type); }); return t; }
+function paDividiCanali(S, k){
+  var tipi=paTipiDi(S), G=tipi.map(function(t){ return S.filter(function(x){ return x.type===t; }); });
+  if(!S.length || k<1) return [];
+  if(G.length>k){   /* più tipi che canali: i primi k-1 da soli, tutti gli altri insieme sull'ultimo */
+    var out=G.slice(0, k-1), resto=[]; G.slice(k-1).forEach(function(g){ resto=resto.concat(g); });
+    out.push(resto); return out;
+  }
+  var nc=G.map(function(){ return 1; }), liberi=k-G.length;
+  while(liberi>0){   /* un canale in più al tipo con più casse per canale (a parità il primo), mai più canali che casse */
+    var best=-1, bv=-1;
+    G.forEach(function(g, j){ if(nc[j]>=g.length) return; var v=g.length/nc[j]; if(v>bv+1e-9){ bv=v; best=j; } });
+    if(best<0) break; nc[best]++; liberi--;
+  }
+  var out2=[];
+  G.forEach(function(g, j){
+    var base=Math.floor(g.length/nc[j]), extra=g.length%nc[j], pos=0;
+    for(var c=0;c<nc[j];c++){ var n=base+(c<extra ? 1 : 0); out2.push(g.slice(pos, pos+n)); pos+=n; }
+  });
+  return out2;
+}
 /* → {on, sez, finali:[{it, sigla, nch, minOhm, canali:[{n, nome, z, stima, sotto, casse:[{it, ohm, scritto, tratta, lenM, cut, db, cons}]}]}], senzaFinale:[cassa], nCavi} */
 function paUscite(){
   var out={on:paUsciteAttive(), sez:paSezione(), finali:[], senzaFinale:[], nCavi:0};
@@ -8479,16 +8509,17 @@ function paUscite(){
   fin.forEach(function(f, i){
     var S=per[i]; if(!S.length) return;
     S.sort(function(a, b){ return (a.type<b.type ? -1 : (a.type>b.type ? 1 : 0)) || dmxOrdXY(a, b); });
-    var nch=f.ch===4 ? 4 : 2, k=Math.min(nch, S.length), base=Math.floor(S.length/k), extra=S.length%k, pos=0;
+    var nch=f.ch===4 ? 4 : 2, k=Math.min(nch, S.length);
     var F={it:f, sigla:"F"+(i+1), nch:nch, minOhm:paMinOhm(f), canali:[]};
+    var gruppi=paDividiCanali(S, k);   /* C1 (01/12): un canale per tipo di cassa; tipi in più che canali = insieme sull'ultimo (avviso «misto») */
     for(var c=0;c<k;c++){
-      var n=base+(c<extra ? 1 : 0), grp=S.slice(pos, pos+n); pos+=n;
+      var grp=gruppi[c];
       var casse=grp.map(function(p){
         var t=dmxTratta(f, p, OBS), z=paOhmDi(p);
         return {it:p, ohm:z, scritto:paOhmScritto(p), tratta:t, lenM:t.lenM, cut:t.cut, db:paPerditaDb(z, t.lenM, out.sez), cons:paSezConsigliata(z, t.lenM)};
       });
       var z=paParallelo(casse.map(function(x){ return x.ohm; }));
-      F.canali.push({n:c+1, nome:F.sigla+"·"+(c+1), casse:casse, z:z, stima:casse.some(function(x){ return !x.scritto; }), sotto:F.minOhm!=null && z<F.minOhm-1e-9});
+      F.canali.push({n:c+1, nome:F.sigla+"·"+(c+1), casse:casse, z:z, stima:casse.some(function(x){ return !x.scritto; }), sotto:F.minOhm!=null && z<F.minOhm-1e-9, misto:paTipiDi(grp).length>1});
       out.nCavi+=casse.length;
     }
     out.finali.push(F);
@@ -8514,7 +8545,7 @@ function paInfoElemento(it){
   if(it.type==="finale"){
     for(i=0;i<U.finali.length;i++) if(U.finali[i].it===it) F=U.finali[i];
     if(!F) return "Nessuna cassa passiva collegata.";
-    return F.canali.map(function(c){ return "Canale "+c.n+": "+c.casse.length+(c.casse.length===1 ? " cassa" : " casse")+" · "+paOhmTesto(c.z)+(c.stima ? " (stima)" : "")+(c.sotto ? " — sotto il minimo di "+F.minOhm+" Ω" : ""); }).join("\n");
+    return F.canali.map(function(c){ return "Canale "+c.n+": "+c.casse.length+(c.casse.length===1 ? " cassa" : " casse")+" · "+paOhmTesto(c.z)+(c.stima ? " (stima)" : "")+(c.misto ? " — tipi di cassa diversi insieme" : "")+(c.sotto ? " — sotto il minimo di "+F.minOhm+" Ω" : ""); }).join("\n");
   }
   if(U.senzaFinale.indexOf(it)>=0) return "Non c'è un finale a cui collegarla: aggiungine uno dal catalogo (PA e diffusione).";
   for(i=0;i<U.finali.length;i++) U.finali[i].canali.forEach(function(c){ c.casse.forEach(function(x){ if(x.it===it){ F=U.finali[i]; C=c; k=x; } }); });
@@ -8544,6 +8575,10 @@ function cosaMancaPa(){
       (male.length===1 ? "Un cavo speakON perde" : male.length+" cavi speakON perdono")+" più di "+paNum(rosso ? PA_DB_ROSSO : PA_DB_GIALLO, 1)+" dB con "+paNum(U.sez, 1)+" mm² (il peggiore: «"+dmxNome(peggio.k.it)+"», "+Math.round(peggio.k.lenM)+" m, "+paDbTesto(peggio.k.db)+").",
       s!=null ? "Sopra 0,5 dB conviene un cavo più grosso: con "+paNum(s, 1)+" mm² stanno tutti sotto." : "Nemmeno un cavo da 10 mm² basta su qualche tratta: avvicina il finale alle casse (rack in palco).", azioni);
   }
+  var misti=[]; U.finali.forEach(function(F){ F.canali.forEach(function(C){ if(C.misto) misti.push({F:F, C:C}); }); });
+  if(misti.length)
+    voce("misto", "pa-misto", "giallo", t("pa.mistoMsg"), t("pa.mistoPerche", {canali:misti.map(function(x){ return x.C.nome; }).join(", ")}),
+      [mostra(misti.map(function(x){ return x.F.it; }))]);
   var sotto=[]; U.finali.forEach(function(F){ F.canali.forEach(function(C){ if(C.sotto) sotto.push({F:F, C:C}); }); });
   if(sotto.length)
     voce("ohm", "pa-ohm", "rosso", sotto.length===1 ? "Il canale "+sotto[0].C.nome+" ha un carico di "+paOhmTesto(sotto[0].C.z)+": il minimo del finale è "+sotto[0].F.minOhm+" Ω."
@@ -8833,15 +8868,18 @@ function schedaPaPdf(doc){
       doc.text(docNum(k.ohm, 0)+" ohm"+(k.scritto ? "" : "*"), cZ, y, {align:"right"}); doc.text(lung(k.lenM), cL, y, {align:"right"});
       doc.setFont("helvetica", "bold"); doc.text(taglio(k.tratta), cT, y, {align:"right"}); doc.setFont("helvetica", "normal"); doc.text(docNum(U.sez, 1)+" mm²", cS, y, {align:"right"});
       var g=paGrav(k.db); doc.setTextColor(g==="rosso" ? "#b91c1c" : (g ? "#b45309" : "#111827")); doc.setFont("helvetica", g ? "bold" : "normal");
-      doc.text("-"+docNum(k.db, 1)+" dB", cD, y, {align:"right"}); y+=5.2;
+      doc.text(k.db<0.05 ? "< "+docNum(0.1, 1)+" dB" : "-"+docNum(k.db, paDbDec(k.db))+" dB", cD, y, {align:"right"}); y+=5.2;
       if(g){ doc.setFont("helvetica", "italic"); doc.setFontSize(8.5); doc.setTextColor(g==="rosso" ? "#b91c1c" : "#b45309");
         doc.text(k.cons ? L("Meglio "+docNum(k.cons, 1)+" mm² per stare entro 0,5 dB.", "Better "+docNum(k.cons, 1)+" mm² to stay within 0.5 dB.") : L("Nemmeno 10 mm² basta: avvicinare il finale alle casse.", "Even 10 mm² is not enough: move the amplifier closer to the speakers."), cA, y-0.6); y+=4.6; }
     });
+    if(C.misto){ doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor("#b45309");
+      doc.text(L("Attenzione: casse di tipo diverso sullo stesso canale: serve un altro finale o un canale in più.", "Warning: speakers of different types on the same channel: you need another amplifier or one more channel."), cA, y); y+=4.6; }
     if(C.sotto){ doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor("#b91c1c");
       doc.text(L("Attenzione: carico sotto il minimo del finale ("+F.minOhm+" ohm).", "Warning: load below the amplifier minimum ("+F.minOhm+" ohm)."), cA, y); y+=4.6; }
     y+=3;
   }); });
-  var note=[L("Lunghezza = percorso disegnato × 1,10 + 0,6 m di scorta per cavo, più la salita alle casse appese o su stativo; il taglio è il più vicino sopra"+(docUnita()==="ft" ? "." : " (3, 5, 10, 15, 20, 30, 50 m)."), "Length = drawn path × 1.10 + 0.6 m slack per cable, plus the rise to hung or stand-mounted speakers; the cut is the nearest one above"+(docUnita()==="ft" ? "." : " (3, 5, 10, 15, 20, 30, 50 m).")),
+  var note=[L("Lunghezza = percorso disegnato × 1,10 + 0,6 m di scorta per cavo; il taglio è il più vicino sopra"+(docUnita()==="ft" ? "." : " (3, 5, 10, 15, 20, 30, 50 m)."), "Length = drawn path × 1.10 + 0.6 m slack per cable; the cut is the nearest one above"+(docUnita()==="ft" ? "." : " (3, 5, 10, 15, 20, 30, 50 m).")),
+    L("Le casse appese non hanno l'altezza nel disegno: per i line array appesi aggiungere l'altezza di appendimento.", "Flown speakers have no height in the drawing: add the rigging height for flown line arrays."),
     L("Perdita = 20·log10(R / (R + Rcavo)), con Rcavo = andata e ritorno in rame (0,0178 ohm·mm²/m): giallo oltre 0,5 dB, rosso oltre 1 dB. Un cavo per cassa, a stella dal finale; connettori speakON.", "Loss = 20·log10(R / (R + Rcable)), with Rcable = copper out and back (0.0178 ohm·mm²/m): yellow above 0.5 dB, red above 1 dB. One cable per speaker, star from the amplifier; speakON connectors.")];
   if(tutte.some(function(x){ return !x.k.scritto; })) note.push(L("* Impedenza non scritta sulla cassa: 8 ohm (stima).", "* Impedance not set on the speaker: 8 ohm (estimate)."));
   note.push(L("Stima: la verifica di casse, finali e cavi spetta al progettista.", "Estimate: speakers, amplifiers and cables are to be checked by the designer."));
@@ -46426,8 +46464,8 @@ function buildPdfDoc(paperKey, N, orient, header, foglio){   /* foglio (lotto 2)
         monitorlist:function(){ if(!window.__consultMode) monitorListPdf(doc); },
         lightslist:function(){ lightsListPdf(doc); },
         patchluci:function(){ patchLuciPdf(doc); },                 /* C3: la patch DMX, solo a patch accesa */
-        cavidmx:function(){ schedaDmxPdf(doc); },
-        cavipotenza:function(){ schedaPaPdf(doc); },                /* C6: la scheda cavi di potenza (speakON), solo con le uscite accese */                   /* C5: la scheda cavi DMX, solo con le linee disegnate */
+        cavidmx:function(){ schedaDmxPdf(doc); },                   /* C5: la scheda cavi DMX, solo con le linee disegnate */
+        cavipotenza:function(){ schedaPaPdf(doc); },                /* C6: la scheda cavi di potenza (speakON), solo con le uscite accese */
         loadlist:function(){ loadListPdf(doc); },
         eleclines:function(){ elecLinesPdf(doc); },
         backline:function(){ backlineListPdf(doc); },
