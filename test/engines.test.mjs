@@ -28825,8 +28825,76 @@ t("exportNudgeDecidi: chi lo vede, quando e quante volte", () => {
   ok(d({ stato: "3", giaInSessione: true }), "ma nella sessione in cui è comparso resta, non sparisce da solo");
   ok(!d({ stato: "fatto", giaInSessione: true }), "esportato: mai più, nemmeno in sessione");
   ok(!d({ stato: "no", giaInSessione: true }), "«✕»: mai più, nemmeno in sessione");
+  ok(!d({ barraInSessione: true }) && !d({ stato: "1", giaInSessione: true, barraInSessione: true }), "la barra «palco pronto» è già comparsa in questa sessione: l'invito non si aggiunge (tetto unico)");
   ok(d({ stato: "rotto" }), "valore illeggibile = zero");
   ok(!A.exportNudgeDecidi(null), "senza dati: no");
+});
+/* «Palco pronto — PDF in un clic» (30/11/2026, onboarding P2) */
+t("pdfProntoDecidi: chi vede la barra «Scarica il PDF» e quando", () => {
+  const d = (o) => A.pdfProntoDecidi(Object.assign({ altrui: false, mobile: false, stato: null, elementi: 5, bannerVisibile: false, finestraAperta: false }, o));
+  eq(A.PDFPRONTO_MIN, 3, "soglia 3 elementi (come «attivato»)");
+  ok(d({}), "desktop, 5 elementi, mai esportato: sì");
+  ok(d({ elementi: 3 }), "esattamente 3: sì");
+  ok(!d({ elementi: 2 }) && !d({ elementi: 0 }) && !d({ elementi: undefined }), "meno di 3 o dato mancante: no");
+  ok(!d({ mobile: true }), "mai su telefono (dock, P3)");
+  ok(!d({ altrui: true }), "mai su un documento altrui o in consulenza");
+  ok(!d({ stato: "fatto" }), "dopo il primo PDF: si spegne");
+  ok(!d({ stato: "no" }), "«✕»: mai più");
+  ok(d({ stato: "2" }) && d({ stato: "1" }) && d({ stato: null }), "sotto il tetto: sì (stesso contatore dell'invito su Esporta)");
+  ok(!d({ stato: "3" }) && !d({ stato: "7" }), "tetto di 3 sessioni: dalla quarta apertura non compare più (decisione di Simone 01/12)");
+  ok(d({ stato: "3", giaInSessione: true }), "ma nella sessione in cui è comparsa resta, non sparisce da sola");
+  ok(!d({ stato: "fatto", giaInSessione: true }) && !d({ stato: "no", giaInSessione: true }), "esportata o «✕»: mai più, nemmeno in sessione");
+  ok(d({ stato: "rotto" }), "valore illeggibile = zero sessioni");
+  ok(!d({ bannerVisibile: true }), "una riga alla volta: aspetta i banner");
+  ok(!d({ finestraAperta: true }), "con la finestra Esporta (o altra) aperta: no");
+  ok(!A.pdfProntoDecidi(null), "senza dati: no");
+  ok(!d({ ingombro: true }), "«Cosa manca?» aperta, suggerimento o messaggio in basso: no (D3/D5)");
+  ok(!d({ esportato: true }) && d({ esportato: false }), "progetto già esportato (altro dispositivo, prima del 14/11): niente «è pronto» (D6)");
+});
+t("pdfProntoTesto: senza nome lo dice, con nome tace", () => {
+  ok(A.pdfProntoTesto({ titolo: "" }).daNome && /manca il nome/.test(A.pdfProntoTesto({ titolo: "  " }).nota), "titolo vuoto: nota sul nome");
+  ok(!A.pdfProntoTesto({ titolo: "Teatro Sociale v1" }).daNome && A.pdfProntoTesto({ titolo: "X" }).nota === "", "con titolo: niente nota");
+});
+t("barra «palco pronto»: sorgenti (no popup, no mobile, gate invariato, no evento nuovo)", () => {
+  ok(/#pdfPronto\{position:fixed/.test(stylesCss) && /@media \(max-width:880px\)\{ #pdfPronto\{display:none\} \}/.test(stylesCss), "fissa in basso, nascosta su telefono");
+  ok(/@media print\{ #pdfPronto\{display:none\} \}/.test(stylesCss), "mai in stampa");
+  ok(/\["funzBanner","vistaBanner","riapriBanner","pdfPronto"\]/.test(appjs), "l'invito su Esporta aspetta la barra (una riga alla volta)");
+  ok(!/track\("export_pronto"/.test(appjs), "nessun evento nuovo: l'allowlist 0035 lo rifiuterebbe");
+  ok(/from:"barra"/.test(appjs) && /props\.format==="pdf"/.test(appjs), "l'export dalla barra porta from:\"barra\" (chiave già in allowlist)");
+  ok(/pp-go[\s\S]{0,400}openPdfExportModal\(\)[\s\S]{0,260}getElementById\("pdfGo"\)/.test(appjs), "scarica passando dal bottone della finestra, quindi dal gate sugli errori critici");
+});
+/* Correzioni della rilettura Opus (01/12/2026): ogni test uccide una mutazione provata (M4, M6, M7, M8, M9) o un difetto (D1-D7) */
+t("barra «palco pronto»: correzioni D1-D7 e mutazioni M4/M6/M7/M8/M9 (testo dei sorgenti)", () => {
+  const bar = appjs.slice(appjs.indexOf("function pdfProntoAggiorna"), appjs.indexOf("window.pdfProntoAggiorna=pdfProntoAggiorna"));
+  const core = appjs.slice(appjs.indexOf("function _pdfExportModalCore"), appjs.indexOf("function _pdfExportModalCore") + 3500);
+  /* D1: «Scarica il PDF» leggibile anche in scuro (bianco su #0b7a70 = 5,21:1; su --accent-strong chiaro era 1,48:1) */
+  ok(/body\.dark #pdfPronto \.pp-go\{background:#0b7a70;border-color:#0b7a70\}/.test(stylesCss) && /body\.dark #pdfPronto \.pp-go:hover\{background:#096a61;border-color:#096a61\}/.test(stylesCss), "D1: in scuro il pulsante è teal scuro, come .btn.primary");
+  /* M4 / D2: l'etichetta «barra» non sopravvive all'apertura della finestra né al gate */
+  ok(/window\.__pdfDaBarra=false;/.test(core), "M4/D2: ogni apertura di Esporta azzera __pdfDaBarra");
+  ok(/cancelText:"Apri «Cosa manca\?»"[\s\S]{0,600}window\.__pdfDaBarra=false/.test(appjs), "D2: «Apri Cosa manca?» azzera __pdfDaBarra");
+  ok(/props=\{format:"pdf", from:"barra"\}; window\.__pdfDaBarra=false;/.test(appjs), "M4: dopo l'evento l'etichetta si azzera (una volta sola)");
+  ok(bar.indexOf("openPdfExportModal()") < bar.indexOf("window.__pdfDaBarra=true"), "D2: l'etichetta si imposta DOPO l'apertura (che la azzera)");
+  /* M7: «Scarica il PDF» preme davvero il bottone della finestra */
+  ok(/var go=document\.getElementById\("pdfGo"\); if\(go && !go\.disabled\) go\.click\(\);/.test(bar), "M7: pp-go chiama go.click() sul bottone della finestra");
+  /* M9: «✕» scrive «no» */
+  ok(/\.pp-x"\)\.addEventListener\("click", function\(\)\{ exportNudgeSegna\("no"\); pdfProntoNascondi\(\); \}\)/.test(bar), "M9: ✕ salva «no» e nasconde");
+  /* M8: la finestra Esporta aperta (e quella del pacchetto) nasconde la barra */
+  ok(/var mod=document\.getElementById\("pdfModal"\), pk=document\.getElementById\("pkgModal"\);\s*var aperta=!!\(\(mod && !mod\.hidden\) \|\| \(pk && !pk\.hidden\)/.test(bar), "M8: aperta legge pdfModal e pkgModal");
+  /* M6: senza «Esporta» in vista niente scorciatoia */
+  ok(/var bx=document\.getElementById\("bExportHdr"\);\s*if\(ok && \(!bx \|\| bx\.offsetParent===null\)\) ok=false;/.test(bar), "M6: controllo del pulsante Esporta in vista");
+  /* D3/D5/D6: contesto */
+  ok(/typeof auditActive!=="undefined" && auditActive/.test(bar) && /getElementById\("dragHint"\)/.test(bar) && /getElementById\("cloudToast"\)/.test(bar), "D3/D5: «Cosa manca?», dragHint e toast fanno tacere la barra");
+  ok(/esportato:!!state\.pdfEsportato/.test(bar), "D6: il progetto già esportato non la mostra");
+  /* D4: centrata sull'area del palco */
+  ok(/document\.querySelector\("main"\)[\s\S]{0,300}el\.style\.left=[\s\S]{0,200}el\.style\.maxWidth=[\s\S]{0,120}el\.hidden=false/.test(bar), "D4: left e maxWidth dall'area del palco prima di mostrarla");
+  ok(/#pdfPronto\.pp-stretta \.pp-vedi\{display:none\}/.test(stylesCss) && /classList\.add\("pp-stretta"\)/.test(bar), "D4: se il titolo non ci sta il link secondario cede (niente «Il tuo palco è pro…»)");
+  /* tetto di 3 sessioni (01/12): la prima volta che compare conta UNA sessione sul contatore dell'invito; barra e invito non si sommano */
+  ok(/if\(!pdfProntoInSessione\)\{ pdfProntoInSessione=true; if\(!exportNudgeInSessione\)\{ exportNudgeInSessione=true; exportNudgeSegna\("mostrato"\); \} \}/.test(bar) && /giaInSessione:pdfProntoInSessione/.test(bar), "tetto: conta una sola volta per sessione e passa giaInSessione");
+  ok(/barraInSessione:pdfProntoInSessione/.test(appjs), "tetto: l'invito su Esporta sa se la barra è già comparsa");
+  /* R1 (01/12): quando la barra compare l'invito su Esporta si ritira subito, mai insieme */
+  ok(/exportNudgeNascondi\(\);[^\n]*\n\s*el\.hidden=false;/.test(bar), "R1: barra che compare → invito nascosto subito prima di el.hidden=false");
+  /* D7: il fuoco non resta sul body */
+  ok(/pdfProntoNascondi\(\);\s*try\{ var pc=document\.getElementById\("pdfCancel"\); if\(pc\) pc\.focus\(\); \}/.test(bar), "D7: dopo «Scarica» il fuoco passa alla finestra");
 });
 t("exportNudgeStatoDopo: conta, «fatto» e «no» restano", () => {
   const f = A.exportNudgeStatoDopo;
