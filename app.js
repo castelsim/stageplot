@@ -1,5 +1,136 @@
 
 "use strict";
+/* ============ I18N (lotto L2, 30/11/2026): i testi dell'interfaccia in più lingue, UNA modifica sola ============
+   Fonte unica: i18n/it.json (l'italiano). Le altre lingue sono file con le STESSE chiavi: i18n/en.json, …
+   Una chiave che manca in una lingua mostra l'italiano (mai un campo vuoto) e il test i18n la segnala.
+
+   Tre strade, un solo catalogo:
+   1. HTML: nel template si scrive ⟦chiave⟧ al posto del testo (anche dentro title, aria-label, placeholder, alt).
+      Il build mette l'italiano preso da it.json e segna l'elemento (data-t, data-t-title…). Qui sotto, in italiano
+      NON si tocca niente (zero lavoro per chi usa l'app oggi); in un'altra lingua i testi si sostituiscono, e
+      l'italiano originale resta memorizzato per tornare indietro.
+   2. JS, interfaccia: t(«chiave», {n: 3}) → testo nella lingua dell'app.
+   3. JS, documento (PDF, liste): td(«chiave», …) → stessa cosa nella lingua del DOCUMENTO (docLingua()).
+   Plurali: chiave_one / chiave_other (altre categorie secondo Intl.PluralRules) con segnaposto {n}; segnaposto {nome}.
+   Mai chiavi costruite a pezzi (t(«a.»+x)): il test cerca ogni chiave scritta per intero, tra virgolette.
+
+   Lingua dell'app (L2): solo con ?lang=en (inglese) o ?lang=xx (pseudo-lingua: ogni testo diventa «[Ŝàlvà~~~]», più
+   lungo del 35 %, per vedere subito cosa non è estratto e cosa trabocca). Nessun selettore, nessun rilevamento dal
+   browser: sono L4. La lingua dell'app è una preferenza della persona, MAI nel progetto (docLang resta quella del documento). */
+var I18N_BUILD={"it":{"barra.libero":"Libero","barra.soloOggetti":"Solo oggetti","esporta.annulla":"Annulla","esporta.chiudi":"Chiudi","esporta.errore":"Errore: {msg}","esporta.foglioCambiScaricato_one":"✓ Foglio dei cambi scaricato ({n} pagina).","esporta.foglioCambiScaricato_other":"✓ Foglio dei cambi scaricato ({n} pagine).","esporta.foglioTeatroScaricato_one":"✓ Foglio per il teatro scaricato ({n} pagina, A4).","esporta.foglioTeatroScaricato_other":"✓ Foglio per il teatro scaricato ({n} pagine, A4).","esporta.generoBreve":"Genero…","esporta.generoFoglioCambi":"Genero il foglio dei cambi…","esporta.generoFoglioTeatro":"Genero il foglio per il teatro…","esporta.generoPalcoEsterni":"Genero il palco per esterni…","esporta.generoPdf":"Genero il PDF…","esporta.orientOrizzontale":"orizzontale","esporta.orientVerticale":"verticale","esporta.pacchettoProgresso":"Genero {i} di {n}: {nome}…","esporta.palcoEsterniScaricato":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}).","esporta.palcoEsterniScaricatoParziale":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}) — stampata solo la parte centrale che ci sta nel foglio."},"lingue":["en"]};
+var I18N={lang:"it", dict:{it:(I18N_BUILD.it||{})}, caricando:{}, orig:(typeof WeakMap==="function"?new WeakMap():null)};
+
+/* Pseudo-lingua: lettere accentate, testo più lungo del 35 %, segnaposto {x}, tag e &entità intatti */
+function i18nPseudo(s){
+  var m={a:"à",b:"ƀ",c:"ç",d:"ď",e:"é",f:"ƒ",g:"ĝ",h:"ĥ",i:"î",j:"ĵ",k:"ķ",l:"ļ",n:"ñ",o:"ö",p:"ƥ",q:"ǫ",r:"ŕ",s:"š",t:"ţ",u:"ü",v:"ṽ",w:"ŵ",x:"ẋ",y:"ý",z:"ž"};
+  var out=String(s).replace(/(\{[A-Za-z0-9_]+\}|<[^>]*>|&[a-z#0-9]+;)|([A-Za-z])/g,function(x,tieni,l){
+    if(tieni) return tieni;
+    var u=l.toLowerCase(), r=m[u]||l; return l===u ? r : r.toUpperCase();
+  });
+  var extra=Math.ceil(String(s).length*0.35), tilde="";
+  for(var i=0;i<extra;i++) tilde+="~";
+  return "["+out+tilde+"]";
+}
+/* categoria di plurale (one / other / …) della lingua; la pseudo-lingua segue l'italiano */
+function i18nCat(lang,n){
+  try{ return new Intl.PluralRules(lang==="xx"?"it":lang).select(n); }catch(e){ return n===1?"one":"other"; }
+}
+/* il testo grezzo di una chiave in una lingua (con plurale se c'è {n}); null = non c'è */
+function i18nCerca(lang,key,p){
+  var d=I18N.dict[lang]; if(!d) return null;
+  if(p && typeof p.n==="number"){
+    var s=d[key+"_"+i18nCat(lang,p.n)];
+    if(s==null) s=d[key+"_other"];
+    if(s!=null) return s;
+  }
+  return d[key]==null ? null : d[key];
+}
+/* segnaposto {nome} → valore (un segnaposto senza valore resta com'è: si vede, non si perde) */
+function i18nSostituisci(s,p){
+  if(!p) return s;
+  return String(s).replace(/\{([A-Za-z0-9_]+)\}/g,function(m,k){ return p[k]!=null ? String(p[k]) : m; });
+}
+/* il testo di una chiave nella lingua data: lingua → italiano → la chiave stessa (si nota subito) */
+function i18nTesto(lang,key,p){
+  var s=null;
+  if(lang!=="it" && lang!=="xx") s=i18nCerca(lang,key,p);
+  if(s==null){ s=i18nCerca("it",key,p); if(s!=null && lang==="xx") s=i18nPseudo(s); }
+  if(s==null) return key;
+  return i18nSostituisci(s,p);
+}
+function t(key,p){ return i18nTesto(I18N.lang,key,p); }
+function td(key,p){ return i18nTesto((typeof docLingua==="function") ? docLingua() : "it", key, p); }
+
+/* scarica una lingua (una volta sola); il file è /i18n/<lingua>.json, nel precache del service worker */
+function i18nCarica(lang){
+  if(lang==="it" || lang==="xx" || I18N.dict[lang]) return Promise.resolve();
+  if(!I18N.caricando[lang]){
+    I18N.caricando[lang]=fetch("/i18n/"+lang+".json",{credentials:"same-origin"}).then(function(r){
+      if(!r.ok) throw new Error("i18n "+r.status);
+      return r.json();
+    }).then(function(d){ I18N.dict[lang]=d; }).catch(function(){ I18N.caricando[lang]=null; });
+  }
+  return I18N.caricando[lang];
+}
+/* i testi dell'HTML: gli slot sono il testo dell'elemento (data-t) e gli attributi (data-t-title, …) */
+var I18N_SLOT_ATTR=["title","aria-label","placeholder","alt"];
+function i18nNodoTesto(el){
+  for(var c=el.firstChild; c; c=c.nextSibling){ if(c.nodeType===3 && /\S/.test(c.nodeValue)) return c; }
+  return null;
+}
+function i18nDaSlot(lang,key,it){
+  if(lang==="it") return it;
+  var s=(lang==="xx") ? i18nPseudo(it) : i18nCerca(lang,key);
+  return s==null ? it : s;
+}
+function i18nApplica(root){
+  var lang=I18N.lang, rad=root||document;
+  var els=rad.querySelectorAll("[data-t],[data-t-title],[data-t-aria-label],[data-t-placeholder],[data-t-alt]");
+  for(var i=0;i<els.length;i++){
+    var el=els[i], o=I18N.orig ? I18N.orig.get(el) : null;
+    if(!o){ o={}; if(I18N.orig) I18N.orig.set(el,o); }
+    var kt=el.getAttribute("data-t");
+    if(kt){
+      var nodo=i18nNodoTesto(el);
+      if(nodo){
+        var v=nodo.nodeValue, m=/^(\s*)([\s\S]*?)(\s*)$/.exec(v);
+        /* primo passaggio, o il JS ha riscritto il testo dopo di noi: quello di adesso è il nuovo «italiano» di partenza */
+        if(!o.t || o.t.w==null || o.t.lead+o.t.w+o.t.trail!==v) o.t={lead:m[1], it:m[2], trail:m[3], w:null};
+        var nv=i18nDaSlot(lang,kt,o.t.it);
+        nodo.nodeValue=o.t.lead+nv+o.t.trail; o.t.w=nv;
+      }
+    }
+    for(var j=0;j<I18N_SLOT_ATTR.length;j++){
+      var a=I18N_SLOT_ATTR[j], ka=el.getAttribute("data-t-"+a);
+      if(!ka) continue;
+      var cur=el.getAttribute(a);
+      if(cur==null) continue;                                /* il JS ha tolto l'attributo: non lo si rimette */
+      if(!o[a] || o[a].w!==cur) o[a]={it:cur, w:null};       /* il JS l'ha cambiato dopo di noi: vale il suo */
+      var na=i18nDaSlot(lang,ka,o[a].it);
+      el.setAttribute(a,na); o[a].w=na;
+    }
+  }
+}
+/* cambia la lingua dell'app (scarica il file, poi riscrive i testi dell'HTML). Chiamata dal selettore (L4). */
+function i18nImposta(lang){
+  var ok=(lang==="it" || lang==="xx" || (I18N_BUILD.lingue||[]).indexOf(lang)>-1);
+  if(!ok) lang="it";
+  return i18nCarica(lang).then(function(){
+    I18N.lang=(lang==="it" || lang==="xx" || I18N.dict[lang]) ? lang : "it";
+    try{ document.documentElement.lang=(I18N.lang==="xx" ? "it" : I18N.lang); }catch(e){}
+    i18nApplica();
+  });
+}
+/* avvio: solo con ?lang=en / ?lang=xx. In italiano (tutti gli utenti di oggi) non succede NIENTE, nemmeno una lettura del DOM. */
+(function(){
+  var l="it";
+  try{ var m=/[?&]lang=([a-z]{2})(?:&|#|$)/.exec(location.search); if(m) l=m[1]; }catch(e){}
+  if(l==="it") return;
+  if(l==="xx") I18N.lang="xx";                         /* senza file: subito, così anche i testi costruiti da JS partono in pseudo */
+  var vai=function(){ i18nImposta(l); };
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",vai); else vai();
+})();
+
 /* ============ GRADIENTI CONDIVISI (materiali realistici) ============ */
 var DEFS='<defs>'+
 '<linearGradient id="gWood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b07a42"/><stop offset="1" stop-color="#6e4423"/></linearGradient>'+
@@ -24635,7 +24766,7 @@ function snapValido(v){ return v==="0"||v==="1"||v==="5"||v==="10"||v==="25"||v=
 function snapDalDocumento(){ var v=DOC_EXTRA && DOC_EXTRA.snap; snapMode=snapValido(v) ? v : "obj"; try{ syncSnapSelects(); }catch(e){} }   /* il menu si allinea quando c'è; aprire il documento non deve mai fallire per lui */
 /* Le voci dell'aggancio seguono l'unità del documento (19/11/2026): in piedi 6", 1', 2', 3' (passi esatti, DOC_SNAP_FT), altrimenti 25 cm, 50 cm, 1 m. */
 /* Precisione al centimetro (22/11/2026): in testa i passi fini 1, 5, 10 cm (in piedi 1" e 3"); il passo di serie resta 25 cm / 1'. «Libero» = senza griglia (a cm interi nello spostamento, continuo nel ridimensionamento). */
-function snapOpzioni(){ return docUnita()==="ft" ? [["0","Libero"],["ft1","1\""],["ft3","3\""],["ft6","6\""],["ft12","1'"],["ft24","2'"],["ft36","3'"],["obj","Solo oggetti"]] : [["0","Libero"],["1","1 cm"],["5","5 cm"],["10","10 cm"],["25","25 cm"],["50","50 cm"],["100","1 m"],["obj","Solo oggetti"]]; }
+function snapOpzioni(){ return docUnita()==="ft" ? [["0",t("barra.libero")],["ft1","1\""],["ft3","3\""],["ft6","6\""],["ft12","1'"],["ft24","2'"],["ft36","3'"],["obj",t("barra.soloOggetti")]] : [["0",t("barra.libero")],["1","1 cm"],["5","5 cm"],["10","10 cm"],["25","25 cm"],["50","50 cm"],["100","1 m"],["obj",t("barra.soloOggetti")]]; }
 function snapOpzioniScrivi(){
   var o=snapOpzioni(), chiave=o.map(function(x){ return x[0]; }).join(",");
   ["snapSel","snapSelM"].forEach(function(id){ var el=document.getElementById(id); if(!el || el.__snapChiave===chiave) return; el.__snapChiave=chiave;
@@ -41816,7 +41947,7 @@ function todefinePdf(shared){
     var M=16, W=210, y=PDF_Y0;
     pdfTestata(doc, "#475569", "STAGE PLOT — Criticità e aspetti da definire", dataDocumento(), M, W);
     function heading(t,col){ if(y>272){ doc.addPage(); y=PDF_TOP+5; } doc.setFont("helvetica","bold"); doc.setFontSize(10.5); doc.setTextColor(col||"#475569"); doc.text(t, M, y); y+=5.4; doc.setTextColor("#111827"); }
-    function body(t){ doc.setFont("helvetica","normal"); doc.setFontSize(9.5); var lines=doc.splitTextToSize(String(t==null||t===""?"—":t), W-2*M-2);
+    function body(t){ doc.setFont("helvetica","normal"); doc.setFontSize(9.5); var lines=pdfTxtParagrafi(String(t==null||t===""?"—":t), W-2*M-2, 9.5, false);   /* si va a capo sul testo TRADOTTO (30/11/2026, tappeto): in inglese la riga misurata in italiano usciva a 6 mm dal bordo */
       lines.forEach(function(ln){ if(y>274){ doc.addPage(); y=PDF_TOP+5; } doc.text(ln, M, y); y+=4.8; }); y+=2.2; }
     if(errs.length){ heading("ERRORI TECNICI","#dc2626"); errs.forEach(function(x){ body("• "+x.msg+(x.fix?(" → "+x.fix):"")); }); y+=2; }
     if(warns.length){ heading("INFORMAZIONI MANCANTI O INCOERENTI","#b45309"); warns.forEach(function(x){ body("• "+x.msg); }); y+=2; }
@@ -41878,7 +42009,7 @@ function riderPdf(shared){
     (function(){ var si=statusInfo(d.status); var sign=(d.status==="approvato" && (d.approvedBy||d.approvedAt)) ? "  ·  firmato"+(d.approvedBy?" da "+d.approvedBy:"")+(d.approvedAt?" il "+new Date(d.approvedAt).toLocaleDateString("it-IT"):"") : "";
       doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor(si.color); doc.text(si.label.toUpperCase()+sign, M, y); y+=7; doc.setTextColor("#111827"); })();
     function heading(t){ if(y>272){ doc.addPage(); y=PDF_TOP+5; } doc.setFont("helvetica","bold"); doc.setFontSize(10.5); doc.setTextColor("#4338ca"); doc.text(t, M, y); y+=5.4; doc.setTextColor("#111827"); }
-    function body(t){ doc.setFont("helvetica","normal"); doc.setFontSize(9.5); var lines=doc.splitTextToSize(String(t==null||t===""?"—":t), W-2*M-2);
+    function body(t){ doc.setFont("helvetica","normal"); doc.setFontSize(9.5); var lines=pdfTxtParagrafi(String(t==null||t===""?"—":t), W-2*M-2, 9.5, false);   /* si va a capo sul testo TRADOTTO (30/11/2026, tappeto): in inglese la riga misurata in italiano usciva a 6 mm dal bordo */
       lines.forEach(function(ln){ if(y>274){ doc.addPage(); y=PDF_TOP+5; } doc.text(ln, M, y); y+=4.8; }); y+=3.2; }
     var acu=eventoAcustico(), vtxt=acu?riderVideoText():"";
     if(acu) body(riderAcusticoFrase()); else if(eventoMisto()) body(riderMistoNota());   /* S6: sonorizzazione */
@@ -41974,10 +42105,14 @@ function loadListPdf(shared){
        spiega solo le parole che compaiono. */
     var _fonti={};
     pl.rows.forEach(function(r){ var wt=r.w+" W";
-      trow(r.n, r.name, wt, r.a.toFixed(1)+" A", (r.ok?r.distro+" / "+r.phase:"— senza distro")+(r.cee?" (CEE)":""), false, "#111827", r.ok?null:"#b45309");
-      var fb=wattFonteBreve(r.fonte); if(!fb) return; _fonti[fb]=1;
-      doc.setFont("helvetica","normal"); doc.setFontSize(9); var xf=cols[2]+doc.getTextWidth(wt)+1.2;
-      doc.setFontSize(7); doc.setTextColor(r.fonte==="stima"?"#b45309":"#6b7280"); doc.text(fb, xf, y-5.4); });
+      /* IL NOME LUNGO VA A CAPO NELLA SUA COLONNA (30/11/2026, tappeto del Mac Studio): «Chitarra acustica · PAR LED Chauvet SlimPAR Pro H USB»
+         è più largo dei 78 mm fra «CARICO» e «W» e finiva sopra il numero dei W. Le righe in più sono righe vuote con il solo nome. */
+      var _nm=pdfTxtRighe(String(r.name), cols[2]-cols[1]-3, 9, false);
+      trow(r.n, _nm[0], wt, r.a.toFixed(1)+" A", (r.ok?r.distro+" / "+r.phase:"— senza distro")+(r.cee?" (CEE)":""), false, "#111827", r.ok?null:"#b45309");
+      var fb=wattFonteBreve(r.fonte); if(fb){ _fonti[fb]=1;
+        doc.setFont("helvetica","normal"); doc.setFontSize(9); var xf=cols[2]+doc.getTextWidth(wt)+1.2;
+        doc.setFontSize(7); doc.setTextColor(r.fonte==="stima"?"#b45309":"#6b7280"); doc.text(fb, xf, y-5.4); }
+      for(var _k=1;_k<_nm.length;_k++) trow("", _nm[_k], "", "", "", false, "#111827", null); });
     var _leg=WATT_FONTE_LEGENDA.filter(function(l){ return _fonti[l[0]]; }).map(function(l){ return l[0]+" = "+l[1]; });
     if(_leg.length){ y+=2; if(y>274){ doc.addPage(); y=PDF_TOP+5; } doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor("#6b7280");
       var _lg=doc.splitTextToSize("W: "+_leg.join(" · "), 176); doc.text(_lg, M, y); y+=_lg.length*3.6+1; }
@@ -42586,7 +42721,7 @@ function pdfListGeneric(doc, key, shared){
     var righe=vals.map(function(v,i){ return pdfTxtRighe(v==null?"":String(v), ws[i], PT, bold); });
     var n=Math.max.apply(null, righe.map(function(r){ return r.length; }));
     if(y+(n-1)*PASSO>274){ doc.addPage(); y=PDF_TOP+5; sep=false; if(testa){ var _t=testa; testa=null; _t(); testa=_t; } }   /* la riga passa di pagina intera, con l'intestazione delle colonne */
-    if(fondo){ doc.setFillColor(fondo); doc.rect(M-1.5, y-3.8, R-M+3, 5.4+(n-1)*PASSO, "F"); doc.setFillColor("#000000"); }   /* banda delle righe di sezione (organico, 12/11): il grassetto da solo non si vede in stampa */
+    if(fondo){ doc.setFillColor(fondo); doc.rect(M-1, y-3.8, R-M+2, 5.4+(n-1)*PASSO, "F"); doc.setFillColor("#000000"); }   /* banda delle righe di sezione (organico, 12/11): il grassetto da solo non si vede in stampa */
     if(sep){ doc.setDrawColor("#e5e7eb"); doc.setLineWidth(0.2); doc.line(M, y-3.8, R, y-3.8); }
     doc.setFont("helvetica", bold?"bold":"normal"); doc.setFontSize(PT);
     righe.forEach(function(rr,i){ doc.setTextColor((colore&&colore[i])||(bold?"#0b7a70":"#111827"));
@@ -43547,6 +43682,16 @@ function pdfTxtRighe(s, w, pt, bold){
   /* il separatore «·» a cavallo di un a capo non serve: l'a capo separa già (e una riga che comincia con
      «·» sembra un elenco puntato) */
   out=out.map(function(x){ return x.replace(/^·\s+/,"").replace(/\s+·$/,""); }).filter(function(x, i, a){ return x!=="·" || a.length===1; });
+  return out.length ? out : [""];
+}
+/* Un testo con a capo veri («\n»: l'elenco luci del Rider, i campi scritti a mano su più righe) va a capo
+   PARAGRAFO per paragrafo: pdfTxtRighe divide su ogni spazio e butta via gli a capo (30/11/2026, rilettura PR 247 D1).
+   Si traduce il testo INTERO prima di dividere, altrimenti le righe dell'elenco restano in italiano nel PDF inglese. */
+function pdfTxtParagrafi(s, w, pt, bold){
+  var out=[]; String(docTesto(String(s==null?"":s))).split(/\r?\n/).forEach(function(par){
+    if(!par.trim()){ out.push(""); return; }
+    pdfTxtRighe(par, w, pt, bold).forEach(function(x){ out.push(x); });
+  });
   return out.length ? out : [""];
 }
 /* Un ELENCO (luogo · data · palco, i totali) va a capo fra una voce e l'altra: «5 personal mixer (1 hub)»
@@ -44737,14 +44882,14 @@ function buildPdfFoglioCambi(d, formato){
 }
 function exportFoglioCambi(){
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return Promise.resolve(false); }
-  var info=document.getElementById("pdfInfo"); info.className="mstatus"; info.textContent="Genero il foglio dei cambi…";
+  var info=document.getElementById("pdfInfo"); info.className="mstatus"; info.textContent=t("esporta.generoFoglioCambi");
   return buildPdfFoglioCambi(new Date()).then(function(doc){
     pdfSave(doc, cambiFoglioNomeFile());
     if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
-    info.className="mstatus ok"; info.textContent="✓ Foglio dei cambi scaricato ("+doc.getNumberOfPages()+(doc.getNumberOfPages()===1?" pagina":" pagine")+").";
+    info.className="mstatus ok"; info.textContent=t("esporta.foglioCambiScaricato",{n:doc.getNumberOfPages()});
     try{ track("export",{format:"pdf-cambi"}); }catch(_e){}
     return true;
-  }).catch(function(e){ info.className="mstatus err"; info.textContent="Errore: "+(e&&e.message||e); return false; });
+  }).catch(function(e){ info.className="mstatus err"; info.textContent=t("esporta.errore",{msg:(e&&e.message||e)}); return false; });
 }
 /* «Prima di esportare»: quanti elementi con un microfono entrano nei cambi senza essere nel palco base (la channel list è quella del palco base) */
 function cambiMicFuoriLista(){
@@ -46430,8 +46575,8 @@ function pacchettoCrea(){
   var N=resolveScale(paper, sel, orient, cartHFor(header, paper, orient));
   if(!N && (chiavi.indexOf("stageplot")>=0 || chiavi.indexOf("piantapalco")>=0 || chiavi.indexOf("piantaluci")>=0)){ err.textContent="Il palco non entra nemmeno a 1:500 su "+paper.toUpperCase()+": cambia foglio o area nell'Esporta."; err.hidden=false; return; }
   var ctx={paper:paper, N:N, orient:orient, header:header, perPagina:(window.__pdfListaFmt && window.__pdfListaFmt.perPagina===48) ? 48 : 32};
-  var opz=pacchettoOpzioni(); go.disabled=true; var _t=go.textContent; go.textContent="Genero…";
-  pacchettoCostruisci(voci, function(k){ return pacchettoProduci(k, ctx); }, opz, function(v, i, n){ info.hidden=false; info.textContent="Genero "+(i+1)+" di "+n+": "+v.nome+"…"; })
+  var opz=pacchettoOpzioni(); go.disabled=true; var _t=go.textContent; go.textContent=t("esporta.generoBreve");
+  pacchettoCostruisci(voci, function(k){ return pacchettoProduci(k, ctx); }, opz, function(v, i, n){ info.hidden=false; info.textContent=t("esporta.pacchettoProgresso",{i:i+1, n:n, nome:v.nome}); })
     .then(function(r){
       pacchettoScarica(r.bytes, r.nome); if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
       try{ track("export",{format:"zip"}); }catch(_e){}
@@ -46521,16 +46666,17 @@ function buildPdfPalcoEsterni(paperKey, scaleSel, orientSel){
 function exportPalcoEsterni(paperKey, scaleSel, orientSel){
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return Promise.resolve(false); }
   var info=document.getElementById("pdfInfo");
-  info.className="mstatus"; info.textContent="Genero il palco per esterni…";
+  info.className="mstatus"; info.textContent=t("esporta.generoPalcoEsterni");
   return buildPdfPalcoEsterni(paperKey, scaleSel, orientSel).then(function(doc){
     var nome=palcoEsterniNomeFile(); pdfSave(doc, nome);
     if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
     var m=doc.__palcoEsterni;
     info.className="mstatus"+(m.cropped?" warn":" ok");
-    info.textContent=(m.cropped?"⚠ ":"✓ ")+"Palco per esterni scaricato ("+paperKey.toUpperCase()+" "+(m.orient==="portrait"?"verticale":"orizzontale")+", scala 1:"+m.N+")"+(m.cropped?" — stampata solo la parte centrale che ci sta nel foglio.":".");
+    var _o=(m.orient==="portrait" ? t("esporta.orientVerticale") : t("esporta.orientOrizzontale"));
+    info.textContent=(m.cropped?"⚠ ":"✓ ")+(m.cropped ? t("esporta.palcoEsterniScaricatoParziale",{foglio:paperKey.toUpperCase(), orient:_o, scala:m.N}) : t("esporta.palcoEsterniScaricato",{foglio:paperKey.toUpperCase(), orient:_o, scala:m.N}));
     try{ track("export",{format:"pdf-palco-esterni"}); }catch(_e){}
     return true;
-  }).catch(function(e){ info.className="mstatus err"; info.textContent="Errore: "+(e&&e.message||e); return false; });
+  }).catch(function(e){ info.className="mstatus err"; info.textContent=t("esporta.errore",{msg:(e&&e.message||e)}); return false; });
 }
 /* ═══ FOGLIO PER IL TEATRO (16/11/2026, L4.1 della suite produzione) ═══
    Il foglio che il direttore di produzione manda al teatro (o al service): sedie con/senza braccioli, sgabelli, leggii, pedane per misura e
@@ -46659,14 +46805,14 @@ function buildPdfFoglioTeatro(d){
 function exportFoglioTeatro(){
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return Promise.resolve(false); }
   var info=document.getElementById("pdfInfo");
-  info.className="mstatus"; info.textContent="Genero il foglio per il teatro…";
+  info.className="mstatus"; info.textContent=t("esporta.generoFoglioTeatro");
   return buildPdfFoglioTeatro(new Date()).then(function(doc){
     pdfSave(doc, foglioTeatroNomeFile());
     if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
-    info.className="mstatus ok"; info.textContent="✓ Foglio per il teatro scaricato ("+doc.getNumberOfPages()+(doc.getNumberOfPages()===1?" pagina":" pagine")+", A4).";
+    info.className="mstatus ok"; info.textContent=t("esporta.foglioTeatroScaricato",{n:doc.getNumberOfPages()});
     try{ track("export",{format:"pdf-foglio-teatro"}); }catch(_e){}
     return true;
-  }).catch(function(e){ info.className="mstatus err"; info.textContent="Errore: "+(e&&e.message||e); return false; });
+  }).catch(function(e){ info.className="mstatus err"; info.textContent=t("esporta.errore",{msg:(e&&e.message||e)}); return false; });
 }
 function exportPdf(paperKey, scaleSel, orient, header){
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return Promise.resolve(false); }   /* editor «Crea elemento» aperto: lo stato vivo è il palco temporaneo: niente export */
@@ -46679,7 +46825,7 @@ function exportPdf(paperKey, scaleSel, orient, header){
   var aTxt=printArea().custom?"L'area di stampa":"Il palco";
   if(!N){ info.className="mstatus err"; info.textContent=aTxt+" non entra nemmeno a 1:500 su "+paperKey.toUpperCase()+" "+oTxt+". Prova un foglio più grande, l'altro orientamento o riduci l'area."; return Promise.resolve(false); }
   /* se a 1:N il disegno sfora il foglio NON è più un errore: si stampa la parte centrale che ci sta, in scala (vedi pdfStageBox) */
-  info.className="mstatus"; info.textContent="Genero il PDF…";
+  info.className="mstatus"; info.textContent=t("esporta.generoPdf");
   /* U2/U3: download AUTOMATICO del browser, niente più selettore "salva con nome" (la finestra extra) */
   var _boxChk=pdfStageBox(N, paperKey, orient, cartHFor(header, paperKey, orient));
   /* Restituisce la promessa: è l'UNICO modo per sapere quando l'export è davvero finito. Il bottone
@@ -46705,7 +46851,7 @@ function exportPdf(paperKey, scaleSel, orient, header){
     _ponte.textContent="Manda anche il link al service";
     _ponte.addEventListener("click", function(){ document.getElementById("pdfModal").hidden=true; var sh=document.getElementById("bShareHdr"); if(sh) sh.click(); });
     info.appendChild(document.createElement("br")); info.appendChild(_ponte);
-    var _chiudi=document.getElementById("pdfCancel"); if(_chiudi) _chiudi.textContent="Chiudi";
+    var _chiudi=document.getElementById("pdfCancel"); if(_chiudi) _chiudi.textContent=t("esporta.chiudi");
     if(!invitoSalvaDopoPdf()) maybeLoginNudge();   /* l'invito a salvare (una riga nel piede) prende il posto del toast */
     try{ rigaProgettoDopoPdf(); }catch(e){}         /* chi ha un account: dove resta il progetto (P2, una volta sola) */
     try{ parereSegna("pdf"); }catch(e){}            /* il primo PDF accende la domanda di parere nel box (P5) */
@@ -47711,7 +47857,7 @@ function pdfChannelPage(doc, L, paperKey){
     pdfQrGenera(giro);
   });
   function _pdfExportModalCore(){ modal.hidden=false; prevIdx=0;
-    var _ann=document.getElementById("pdfCancel"); if(_ann) _ann.textContent="Annulla";   /* dopo un export era diventato «Chiudi» */
+    var _ann=document.getElementById("pdfCancel"); if(_ann) _ann.textContent=t("esporta.annulla");   /* dopo un export era diventato «Chiudi» */
     if(window.__pdfAltriChiudi) window.__pdfAltriChiudi();   /* V1: «Altri file» parte sempre chiuso */
     invitoSalvaNascondi();   /* l'invito vale per l'export appena fatto: riaprendo la finestra non resta lì */
     rigaProgettoNascondi();  /* idem la riga «dove resta il progetto» (P2) */

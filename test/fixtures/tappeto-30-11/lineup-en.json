@@ -1,0 +1,38 @@
+{
+  "seme": 166802,
+  "tipo": "orchestra",
+  "titolo": "Coro polifonico - concerto di primavera",
+  "lang": "en",
+  "unita": "m",
+  "funz": false,
+  "header": "",
+  "stage": [
+    {
+      "x": 0,
+      "y": 0,
+      "w": 1418,
+      "d": 912
+    }
+  ],
+  "items": [
+    {
+      "t": "direttore",
+      "x": 708,
+      "y": 775
+    }
+  ],
+  "dmx": false,
+  "carta": "a3",
+  "scala": 75,
+  "versioni": 1,
+  "attiva": 0,
+  "esporta": {
+    "tutte": true
+  },
+  "esportazioni": [
+    {
+      "carta": "a3",
+      "scala": 75
+    }
+  ]
+}

@@ -21,6 +21,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { applicaMarcatori, chiaviJs, sottoinsiemeJs, jsonSicuro, scriptApp } from "./scripts/i18n-build.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const r = (p) => join(root, p);
@@ -39,6 +40,8 @@ const INJECTIONS = [
   { marker: "/*__DOCUMENTO_ESTERO_EN__*/", file: "src/documento-estero-en.js" },
   /* icone «in piedi» (19/11/2026): secondo file pigro icons-piedi.js, attesa e stop dell'export (lotto L1 dello split di icons.js) */
   { marker: "/*__ICONE_PIEDI__*/", file: "src/icone-piedi.js" },
+  /* testi dell'interfaccia in più lingue (30/11/2026, lotto I18N L2): t(), td(), applicazione ai testi dell'HTML, pseudo-lingua */
+  { marker: "/*__I18N__*/", file: "src/i18n.js" },
 ];
 const PIANTA_PUBBLICA = "biglietteria/pianta-posti.js";
 function piantaPubblica() {
@@ -57,6 +60,17 @@ function build() {
   const version = new Date().toISOString().slice(0, 10).replace(/-/g, "."); // YYYY.MM.DD
   if (!out.includes("/*__APP_VERSION__*/")) throw new Error("Marcatore mancante: /*__APP_VERSION__*/");
   out = out.replaceAll("/*__APP_VERSION__*/", version);
+
+  /* I18N (30/11/2026): i18n/it.json è la fonte dei testi. Nell'HTML ogni ⟦chiave⟧ diventa il testo italiano (e l'elemento
+     si segna per le altre lingue); dentro app.js finiscono SOLO le chiavi usate da JS con t()/td(). L'inglese è un file a parte. */
+  const it = JSON.parse(readFileSync(r("i18n/it.json"), "utf8"));
+  const lingue = JSON.parse(readFileSync(r("i18n/lingue.json"), "utf8"));
+  const usateJs = chiaviJs(scriptApp(out));
+  const mark = applicaMarcatori(out, it);
+  out = mark.html;
+  const buildI18n = { it: sottoinsiemeJs(it, usateJs), lingue: Object.keys(lingue).filter((l) => l !== "it") };
+  if (!out.includes("/*__I18N_BUILD__*/{}")) throw new Error("Marcatore mancante: /*__I18N_BUILD__*/{} (src/i18n.js)");
+  out = out.replace("/*__I18N_BUILD__*/{}", () => jsonSicuro(buildI18n));
 
   /* Estrai i blocchi <script data-app> nel bundle app.js (defer). Sono NON contigui nel template
      (in mezzo c'e' HTML: pannello SEO, feedback box) → il PRIMO diventa <script defer src="/app.js">,
