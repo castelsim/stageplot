@@ -1,0 +1,4 @@
+{
+  "it": { "nome": "Italiano", "fonte": true },
+  "en": { "nome": "English", "completa": true }
+}

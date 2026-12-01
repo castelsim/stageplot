@@ -1,0 +1,6 @@
+{
+  "html": 1271,
+  "js": 5510,
+  "blocca": false,
+  "nota": "Stringhe italiane ancora scritte a mano nel codice (conteggio euristico, scripts/i18n-build.mjs). Possono solo scendere: con blocca=true un aumento fa fallire test/i18n.test.mjs. Aggiornare con: node scripts/i18n-build.mjs --scrivi-cricchetto"
+}
