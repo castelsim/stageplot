@@ -32,6 +32,23 @@ const pon = (p, n) => p.evaluate((n) => { state.titolo = ""; state.stage = { w: 
   await p.evaluate(() => { document.getElementById("pdfModal").hidden = true; }); ok((await stato(p)).visibile, "chiusa la finestra senza esportare, la barra torna");
   await p.click("#pdfPronto .pp-x"); ok(!(await stato(p)).visibile && (await p.evaluate(() => localStorage.getItem("sp_exportNudge"))) === "no", "«✕»: sparisce e resta «no»");
   await ctx.close(); }
+// correzioni della rilettura (01/12): «Cosa manca?» aperta, progetto già esportato, misura pulita, contrasto in scuro, larghezze intermedie
+{ const { ctx, p } = await pagina(b, VISTE.pc); await p.evaluate(() => localStorage.removeItem("sp_exportNudge")); await pon(p, 4); await stato(p);
+  await p.evaluate(() => { if (!auditActive) toggleAuditView(); }); ok(!(await stato(p)).visibile, "D3: con «Cosa manca?» aperta la barra tace");
+  await p.evaluate(() => { if (auditActive) toggleAuditView(); }); ok((await stato(p)).visibile, "D3: chiusa «Cosa manca?», la barra torna");
+  await p.evaluate(() => { state.pdfEsportato = { at: "2026-10-01T10:00:00Z", firma: "x" }; }); ok(!(await stato(p)).visibile, "D6: progetto già esportato: barra assente");
+  await p.evaluate(() => { delete state.pdfEsportato; document.body.classList.add("dark"); });
+  const c = await p.evaluate(() => { const L = (x) => { const m = x.match(/[\d.]+/g).map(Number).slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]; }; const e = document.querySelector("#pdfPronto .pp-go"), cs = getComputedStyle(e); const a = L(cs.color), g = L(cs.backgroundColor); return (Math.max(a, g) + 0.05) / (Math.min(a, g) + 0.05); });
+  ok(c >= 4.5, "D1: «Scarica il PDF» in scuro leggibile (contrasto " + c.toFixed(2) + ":1)");
+  await ctx.close(); }
+{ const { ctx, p } = await pagina(b, [1024, 768, false]); await p.evaluate(() => localStorage.removeItem("sp_exportNudge")); await pon(p, 4); await stato(p);
+  const r = await p.evaluate(() => { const R = document.getElementById("pdfPronto").getBoundingClientRect(), M = document.querySelector("main").getBoundingClientRect(); return { l: R.left - M.left, r: M.right - R.right }; });
+  ok(r.l >= 0 && r.r >= 0, "D4: a 1024 px la barra sta dentro l'area del palco (margini " + Math.round(r.l) + " / " + Math.round(r.r) + " px)"); await ctx.close(); }
+{ const { ctx, p } = await pagina(b, VISTE.pc); await p.evaluate(() => { localStorage.removeItem("sp_exportNudge"); window.__log = []; const u = window.usoConta; window.usoConta = function (e, pr) { window.__log.push({ e, pr: JSON.parse(JSON.stringify(pr || {})) }); }; });
+  await pon(p, 4); await stato(p); await p.evaluate(() => { window.__pdfDaBarra = true; });   /* stato sporco lasciato da un export non partito */
+  await p.click("#bExportHdr"); await p.waitForTimeout(600); ok(await p.evaluate(() => window.__pdfDaBarra === false), "D2/M4: aprire Esporta azzera l'etichetta «barra»");
+  const dl = p.waitForEvent("download", { timeout: 25000 }).catch(() => null); await p.click("#pdfGo"); await dl; await p.waitForTimeout(400);
+  ok(await p.evaluate(() => JSON.stringify(window.__log.filter((x) => x.e === "export").map((x) => x.pr)) === '[{"format":"pdf"}]'), "D2: l'export da «Esporta» dopo un percorso interrotto esce senza from:\"barra\""); await ctx.close(); }
 // telefono: mai
 { const { ctx, p } = await pagina(b, VISTE.iphone); await pon(p, 5); ok(!(await stato(p)).visibile, "telefono: barra assente"); await ctx.close(); }
 await b.close(); console.log(ko ? "\n" + ko + " KO" : "\ntutto ok"); process.exit(ko ? 1 : 0);

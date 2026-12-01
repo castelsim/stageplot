@@ -4631,6 +4631,7 @@ body.dark #pdfPronto .pp-go{background:#0b7a70;border-color:#0b7a70}   /* in scu
 body.dark #pdfPronto .pp-go:hover{background:#096a61;border-color:#096a61}
 #pdfPronto .pp-vedi{flex:none;white-space:nowrap;border:0;background:transparent;color:var(--accent-strong);font:inherit;padding:6px 8px;border-radius:8px;cursor:pointer}
 #pdfPronto .pp-vedi:hover{background:var(--accent-tint)}
+#pdfPronto.pp-stretta .pp-vedi{display:none}   /* area del palco stretta: il titolo non si tronca, il link secondario cede */
 #pdfPronto .pp-x{flex:none;border:0;background:transparent;color:var(--text-2);font-size:14px;line-height:1;padding:6px 9px;border-radius:999px;cursor:pointer}
 #pdfPronto .pp-x:hover{background:var(--accent-tint);color:var(--text)}
 #pdfPronto button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

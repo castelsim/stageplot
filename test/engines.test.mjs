@@ -28882,6 +28882,7 @@ t("barra «palco pronto»: correzioni D1-D7 e mutazioni M4/M6/M7/M8/M9 (testo de
   ok(/esportato:!!state\.pdfEsportato/.test(bar), "D6: il progetto già esportato non la mostra");
   /* D4: centrata sull'area del palco */
   ok(/document\.querySelector\("main"\)[\s\S]{0,300}el\.style\.left=[\s\S]{0,200}el\.style\.maxWidth=[\s\S]{0,120}el\.hidden=false/.test(bar), "D4: left e maxWidth dall'area del palco prima di mostrarla");
+  ok(/#pdfPronto\.pp-stretta \.pp-vedi\{display:none\}/.test(stylesCss) && /classList\.add\("pp-stretta"\)/.test(bar), "D4: se il titolo non ci sta il link secondario cede (niente «Il tuo palco è pro…»)");
   /* D7: il fuoco non resta sul body */
   ok(/pdfProntoNascondi\(\);\s*try\{ var pc=document\.getElementById\("pdfCancel"\); if\(pc\) pc\.focus\(\); \}/.test(bar), "D7: dopo «Scarica» il fuoco passa alla finestra");
 });
