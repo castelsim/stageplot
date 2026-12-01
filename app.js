@@ -6638,7 +6638,8 @@ function pdfProntoDecidi(o){
   if(!o || o.altrui || o.mobile) return false;
   var s=String(o.stato==null?"":o.stato);
   if(s==="fatto" || s==="no") return false;
-  if(o.bannerVisibile || o.finestraAperta) return false;
+  if(o.bannerVisibile || o.finestraAperta || o.ingombro) return false;
+  if(o.esportato) return false;   /* progetto già esportato (su un altro dispositivo o prima del 14/11, quando non c'era la chiave): niente «è pronto» a chi il PDF l'ha già fatto */
   return o.elementi>=PDFPRONTO_MIN;
 }
 /* La frase dice la cosa più utile che manca, una sola: senza nome il file esce «stage-plot.pdf» e il cartiglio resta vuoto. */
@@ -6652,7 +6653,9 @@ function pdfProntoAggiorna(){
     var el=document.getElementById("pdfPronto");
     var mod=document.getElementById("pdfModal"), pk=document.getElementById("pkgModal");
     var aperta=!!((mod && !mod.hidden) || (pk && !pk.hidden) || document.body.classList.contains("area-edit") || document.body.classList.contains("export-menu") || document.querySelector(".modal:not([hidden])"));
-    var ok=pdfProntoDecidi({ altrui:foreignDoc(), mobile:isMobile(), stato:exportNudgeLeggi(), elementi:(state.items||[]).length,
+    /* ingombro: «Cosa manca?» aperta (la barra dice «pronto» accanto a «Palco da sistemare»), suggerimento di primo uso e messaggio in basso (si pestano con la barra) */
+    var ingombro=!!((typeof auditActive!=="undefined" && auditActive) || document.getElementById("dragHint") || (function(){ var ct=document.getElementById("cloudToast"); return !!ct && ct.hidden===false; })());
+    var ok=pdfProntoDecidi({ altrui:foreignDoc(), mobile:isMobile(), stato:exportNudgeLeggi(), elementi:(state.items||[]).length, esportato:!!state.pdfEsportato, ingombro:ingombro,
       bannerVisibile:["funzBanner","vistaBanner","riapriBanner"].some(function(id){ var e=document.getElementById(id); return !!e && e.hidden===false; }), finestraAperta:aperta });
     var bx=document.getElementById("bExportHdr");
     if(ok && (!bx || bx.offsetParent===null)) ok=false;   /* senza il pulsante Esporta in vista (viste speciali, editor «Crea elemento») niente scorciatoia */
@@ -6665,11 +6668,12 @@ function pdfProntoAggiorna(){
         +'<button type="button" class="pp-vedi" id="pdfProntoVedi">Cosa c’è nel PDF ›</button>'
         +'<button type="button" class="pp-x" aria-label="Non mostrare più">✕</button>';
       el.querySelector(".pp-go").addEventListener("click", function(){
-        window.__pdfDaBarra=true;   /* il prossimo evento «export» porta from:"barra" (chiave già nell'allowlist 0035: nessuna migrazione) */
         if(typeof window.preloadRespData==="function") window.preloadRespData();
         if(typeof window.openPdfExportModal==="function") window.openPdfExportModal();
+        window.__pdfDaBarra=true;   /* DOPO l'apertura (che lo azzera): il prossimo evento «export» porta from:"barra" (chiave già nell'allowlist 0035: nessuna migrazione) */
         var go=document.getElementById("pdfGo"); if(go && !go.disabled) go.click();
         pdfProntoNascondi();
+        try{ var pc=document.getElementById("pdfCancel"); if(pc) pc.focus(); }catch(_e){}   /* il pulsante sparisce: il fuoco passa alla finestra, non resta sul body */
       });
       el.querySelector(".pp-vedi").addEventListener("click", function(){ var h=document.getElementById("bHdrPdf"); if(h) h.click(); pdfProntoNascondi(); });
       el.querySelector(".pp-x").addEventListener("click", function(){ exportNudgeSegna("no"); pdfProntoNascondi(); });
@@ -6678,6 +6682,8 @@ function pdfProntoAggiorna(){
     var tt=el.querySelector(".pp-t"), nn=el.querySelector(".pp-n");
     if(tt.textContent!==t.testo) tt.textContent=t.testo;
     if(nn.textContent!==t.nota) nn.textContent=t.nota ? " · "+t.nota : "";
+    /* centrata sull'area del palco, non sulla finestra: tra ~880 e ~1150 px i pannelli laterali stanno sotto la barra («Specchia», «In fondo», scheda «Pedana») */
+    var mq=document.querySelector("main"); if(mq){ var q=mq.getBoundingClientRect(); if(q.width>0){ el.style.left=Math.round(q.left+q.width/2)+"px"; el.style.maxWidth=Math.max(0,Math.round(q.width-24))+"px"; } }
     el.hidden=false;
   }catch(e){}
 }
@@ -46497,7 +46503,7 @@ function pdfGateErrori(run){
     confirmText:"Esporta comunque", cancelText:"Apri «Cosa manca?»"
   }).then(function(ok){
     if(ok){ run(); return; }
-    var _pm=document.getElementById("pdfModal"), _pk=document.getElementById("pkgModal"); if(_pm) _pm.hidden=true; if(_pk) _pk.hidden=true; window.__pdfScope="full";
+    var _pm=document.getElementById("pdfModal"), _pk=document.getElementById("pkgModal"); if(_pm) _pm.hidden=true; if(_pk) _pk.hidden=true; window.__pdfScope="full"; window.__pdfDaBarra=false;   /* export non partito: niente etichetta «barra» sul prossimo */
     if(typeof toggleAuditView==="function" && typeof auditActive!=="undefined" && !auditActive) toggleAuditView();
     else if(typeof techAccordionOpen==="function") techAccordionOpen("audit");
   });
@@ -47925,6 +47931,7 @@ function pdfChannelPage(doc, L, paperKey){
     invitoSalvaNascondi();   /* l'invito vale per l'export appena fatto: riaprendo la finestra non resta lì */
     rigaProgettoNascondi();  /* idem la riga «dove resta il progetto» (P2) */
     pdfScalettaInit(); pdfQrInit();   /* scaletta spuntata se c'è; QR sempre spento all'apertura (10/10) */
+    window.__pdfDaBarra=false;   /* ogni apertura riparte da zero: un export da «Esporta» non eredita l'etichetta «barra» */
     /* Il nome del progetto si rilegge dallo STATO ogni volta che la finestra si apre. Un modello
        scrive state.titolo («Band pop/rock») e l'header lo mostrava, ma questo campo restava vuoto e
        la riga sotto prometteva «stage-plot.pdf»: due verità nella stessa schermata. Chi imposta il
