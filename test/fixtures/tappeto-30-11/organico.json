@@ -1,0 +1,38 @@
+{
+  "seme": 167603,
+  "tipo": "orchestra",
+  "titolo": "Orchestra giovanile — prova generale",
+  "lang": "it",
+  "unita": "m",
+  "funz": false,
+  "header": "",
+  "stage": [
+    {
+      "x": 0,
+      "y": 0,
+      "w": 431,
+      "d": 341
+    }
+  ],
+  "items": [
+    {
+      "t": "direttore",
+      "x": 215,
+      "y": 289
+    }
+  ],
+  "dmx": false,
+  "carta": "a4",
+  "scala": 250,
+  "versioni": 1,
+  "attiva": 0,
+  "esporta": {
+    "tutte": true
+  },
+  "esportazioni": [
+    {
+      "carta": "a4",
+      "scala": 250
+    }
+  ]
+}
