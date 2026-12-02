@@ -107,6 +107,9 @@ const cambi = [];
 
 for (const [, url, lastmod] of blocchi) {
   const rel = fileDi(url);
+  /* La home la gestisce `node build.mjs` (fascia «Aggiornato il…», dateModified e lastmod con la stessa data, 02/12/2026):
+     due scrittori sulla stessa data si rincorrerebbero. */
+  if (rel === "index.html") continue;
   if (!existsSync(join(root, rel))) { cambi.push([url, "FILE MANCANTE", rel, "", ""]); continue; }
   const vera = dataGit(rel);
   if (!vera) continue;
