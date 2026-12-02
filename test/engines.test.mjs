@@ -16,7 +16,8 @@ import { inflateSync } from "node:zlib";   /* il testo dei PDF pubblicati sta in
 import { execFileSync } from "node:child_process";   /* per far controllare app.js al parser vero */
 import { pdfSintetico } from "./pdf-sintetico.mjs";   /* PDF finto per le prove della planimetria da PDF */
 import { createHash } from "node:crypto";   /* lo SHA-256 delle librerie in vendor/ (booleane, 20/10/2026) */
-import { applicaMarcatori } from "../scripts/i18n-build.mjs";   /* test dei testi marcati nell'HTML (I18N L2) */
+import { applicaMarcatori } from "../scripts/i18n-build.mjs";
+import { contaModelli, costruisciFascia, applicaFascia, leggiDataModifica, leggiFascia, applicaLastmodHome, leggiLastmodHome } from "../scripts/landing-fascia.mjs";   /* fascia «Aggiornato il…» della landing (P2, 02/12) */   /* test dei testi marcati nell'HTML (I18N L2) */
 import { datiDallaLanding } from "../ops/anteprima-social.mjs";   /* l'anteprima social si pesca dalla landing: qui si verifica che sia ancora quella */
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -20650,6 +20651,7 @@ t("la description sta dentro quello che Google mostra", () => {
    che rendono la pagina citabile — e la coerenza fra i documenti che le AI leggono. */
 const ldLanding = JSON.parse((landing.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/) || [])[1]);
 const nodo = (tipo) => ldLanding["@graph"].find((n) => n["@type"] === tipo);
+const wpDateModified = () => nodo("WebPage").dateModified;
 
 t("la home dice cos'è stageplot.it, in chiaro e all'inizio", () => {
   const testo = landing.replace(/<(script|style|svg)[\s\S]*?<\/\1>/g, " ").replace(/<!--[\s\S]*?-->/g, " ")
@@ -20673,6 +20675,84 @@ t("la home dichiara quando è stata aggiornata, e lo dice una volta sola", () =>
   const lastmod = (sm.match(/<loc>https:\/\/stageplot\.it\/<\/loc>\s*<lastmod>([^<]+)</) || [])[1];
   eq(lastmod, wp.dateModified, "sitemap e schema dicono la stessa data");
   ok(wp.datePublished <= wp.dateModified, "e la pubblicazione non è successiva all'ultima modifica");
+});
+
+t("la fascia «Aggiornato il…» della home dice la data di dateModified e della sitemap, ed è scritta dal build", () => {
+  /* P2 (02/12): la fascia sotto i badge la scrive `node build.mjs`, non una persona. Se la data della fascia, quella
+     del JSON-LD e quella della sitemap divergono, una delle tre mente: qui devono essere la stessa. */
+  const idx = readFileSync(join(root, "index.html"), "utf8");
+  const sm = readFileSync(join(root, "sitemap.xml"), "utf8");
+  const dm = wpDateModified();
+  const f = leggiFascia(idx);
+  ok(f && f.iso, "la fascia c'è ed ha una data");
+  eq(f.iso, dm, "fascia e dateModified dicono lo stesso giorno");
+  eq(leggiLastmodHome(sm), dm, "e anche il lastmod della home in sitemap");
+  const [a, m, g] = dm.split("-");
+  ok(idx.includes(`<time datetime="${dm}">${g}/${m}/${a}</time>`), "il testo visibile è la stessa data, scritta GG/MM/AAAA");
+  ok(idx.includes("Di Simone Castellan, sound engineer"), "la firma c'è");
+  ok(!/Ultimo cambio/.test(idx), "«Ultimo cambio» non c'è: non esiste una fonte automatica affidabile");
+  ok(/<!--FRESCA-INIZIO[^>]*non modificare a mano\)-->/.test(idx), "il blocco dice che non si modifica a mano");
+  /* il numero dei modelli è quello del catalogo: si riconta qui, con una regola indipendente dal modulo */
+  const cat = readFileSync(join(root, "src/catalogo-pro.js"), "utf8");
+  const dati = cat.slice(cat.indexOf("/* <dati> */"), cat.indexOf("/* </dati> */"));
+  const conFonte = (dati.match(/^\s*"[^"]+":\{.*"src":"[^"]+"/gm) || []).length;
+  ok(conFonte >= 100, "il catalogo ha i suoi modelli con fonte: " + conFonte);
+  eq(f.modelli, conFonte, "«N modelli verificati» = i modelli del catalogo che hanno la fonte del costruttore");
+  eq(contaModelli(cat), conFonte, "contaModelli() conta la stessa cosa");
+});
+
+t("«Copia il messaggio per il service» nelle guide rider-tecnico e scheda-tecnica-band", () => {
+  /* P3 (02/12): un messaggio corto già scritto, pulsante Copia, un solo link «Disegna il tuo palco». Niente librerie,
+     accessibile da tastiera, conferma «Copiato». Il testo è quello di Simone: corto e umano. */
+  const MSG = "Ciao [nome], ti mando lo stage plot di [artista] per il [data] a [luogo]. Nel PDF trovi il palco in scala, la channel list e i monitor. Se qualcosa non torna con il vostro impianto dimmelo e lo sistemo. Grazie, [nome]";
+  for (const rel of ["guida/rider-tecnico/index.html", "guida/scheda-tecnica-band/index.html"]) {
+    const h = readFileSync(join(root, rel), "utf8");
+    const box = (h.match(/<div class="msg-box"[\s\S]*?<\/script>/) || [""])[0];
+    ok(box.length > 200, rel + ": il riquadro c'è");
+    ok(box.includes('<p class="msg-testo" id="msg-testo" tabindex="0" aria-labelledby="msg-label">' + MSG + "</p>"), rel + ": testo esatto");
+    ok(/<button type="button"[^>]*id="msg-copia">Copia il messaggio<\/button>/.test(box), rel + ": pulsante vero (tastiera di serie)");
+    ok(/id="msg-esito" role="status" aria-live="polite"/.test(box) && box.includes('"Copiato"'), rel + ": conferma «Copiato» annunciata");
+    eq((box.match(/<a /g) || []).length, 1, rel + ": un solo link nel riquadro");
+    ok(box.includes('<a href="/app/">Disegna il tuo palco</a>'), rel + ": il link è «Disegna il tuo palco»");
+    ok(!/<script[^>]*src=/.test(box) && !/fetch\(|XMLHttpRequest|sendBeacon|track/.test(box), rel + ": nessuna libreria, nessuna richiesta, nessun contatore");
+    ok(/navigator\.clipboard\.writeText/.test(box) && /execCommand\("copy"\)/.test(box), rel + ": copia moderna con ripiego");
+    ok(!/\bfonico\b/i.test(box), rel + ": «sound engineer», non «fonico»");
+    /* le date della pagina dicono la stessa cosa (contenuto cambiato il 02/12) */
+    ok(/"dateModified"\s*:\s*"2026-12-02"/.test(h) && /aggiornato il 02\/12\/2026/.test(h), rel + ": data di modifica aggiornata");
+  }
+  ok(/\.msg-box\{/.test(readFileSync(join(root, "guida/style.css"), "utf8")), "gli stili del riquadro ci sono");
+});
+
+t("la fascia della home: date, voce dei modelli e marcatori si comportano come dichiarato", () => {
+  const html0 = `<p>x</p>\n<!--FRESCA-INIZIO-->\n<!--FRESCA-FINE-->\n<script>{"dateModified": "2020-01-01"}</script>`;
+  const h = applicaFascia(html0, { iso: "2026-12-02", modelli: 121 });
+  eq(leggiDataModifica(h), "2026-12-02", "dateModified riscritto");
+  ok(h.includes("02/12/2026") && h.includes("<b>121</b> modelli verificati"), "data e numero nella fascia");
+  eq(leggiFascia(h).modelli, 121, "il numero si rilegge");
+  /* senza un conteggio affidabile la voce NON compare (mai un numero inventato) */
+  const h2 = applicaFascia(h, { iso: "2026-12-03", modelli: null });
+  ok(!/Catalogo/.test(h2) && /Aggiornato il <time datetime="2026-12-03">03\/12\/2026/.test(h2), "senza conteggio sparisce solo la voce dei modelli");
+  eq(leggiFascia(h2).modelli, null, "e si rilegge come assente");
+  eq(costruisciFascia({ iso: "2026-12-03", modelli: 0 }).includes("Catalogo"), false, "zero modelli = voce assente");
+  /* applicata due volte con gli stessi dati non cambia niente */
+  eq(applicaFascia(h, { iso: "2026-12-02", modelli: 121 }), h, "idempotente");
+  /* errori chiari: marcatori mancanti, data non valida, dateModified doppio */
+  let e = ""; try { applicaFascia("<p>senza marcatori</p>", { iso: "2026-12-02", modelli: 1 }); } catch (x) { e = x.message; }
+  ok(/marcatori/.test(e), "senza marcatori il build si ferma: " + e);
+  e = ""; try { costruisciFascia({ iso: "02/12/2026", modelli: 1 }); } catch (x) { e = x.message; }
+  ok(/non valida/.test(e), "data non ISO rifiutata");
+  e = ""; try { leggiDataModifica(html0 + html0); } catch (x) { e = x.message; }
+  ok(/una volta sola/.test(e), "dateModified doppio rifiutato");
+  /* catalogo: le voci senza fonte non si contano; un catalogo illeggibile dà null */
+  const finto = '/* <dati> */\nvar PRO_DB = {"a":{"src":"Manuale p.1"},"b":{"src":""},"c":{"kind":"x"},"d":{"src":"Scheda"}};\n/* </dati> */';
+  eq(contaModelli(finto), 2, "solo i modelli con `src` non vuota");
+  eq(contaModelli("niente dati"), null, "senza dati null");
+  eq(contaModelli('/* <dati> */ var PRO_DB = {"a": ; /* </dati> */'), null, "dati rotti: null, non un'eccezione");
+  /* sitemap: cambia solo la riga della home */
+  const sm = "<url><loc>https://stageplot.it/</loc><lastmod>2026-11-03</lastmod></url><url><loc>https://stageplot.it/guida/</loc><lastmod>2026-11-03</lastmod></url>";
+  const sm2 = applicaLastmodHome(sm, "2026-12-02");
+  eq(leggiLastmodHome(sm2), "2026-12-02", "lastmod della home aggiornato");
+  ok(sm2.includes("<loc>https://stageplot.it/guida/</loc><lastmod>2026-11-03"), "le altre pagine restano com'erano");
 });
 
 t("l'autore è un'entità collegabile, non un nome scritto", () => {

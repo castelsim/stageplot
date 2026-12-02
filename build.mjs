@@ -8,7 +8,9 @@
  *                    biglietteria: una sola fonte per la foto della sala (specifica area §4.2)
  *   (icons.js e' un asset statico a se', non generato qui: libreria icone caricata ASYNC)
  *
- * NB: l'editor vive su /app/, la root e' la landing di prodotto (index.html, scritta a mano, NON generata qui).
+ * NB: l'editor vive su /app/, la root e' la landing di prodotto (index.html, scritta a mano, NON generata qui):
+ *     il build ne riscrive SOLO la fascia «Aggiornato il…» (tra FRESCA-INIZIO e FRESCA-FINE), `dateModified` del JSON-LD
+ *     e il <lastmod> della home in sitemap.xml, sempre con la stessa data (scripts/landing-fascia.mjs, 02/12/2026).
  *     Gli asset dell'app restano in radice (/app.js, /icons.js, /vendor/…) e sono referenziati con path assoluti,
  *     quindi il livello di annidamento della shell non conta.
  *
@@ -22,6 +24,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { applicaMarcatori, chiaviJs, sottoinsiemeJs, jsonSicuro, scriptApp } from "./scripts/i18n-build.mjs";
+import { contaModelli, giornoLocale, leggiDataModifica, leggiFascia, applicaFascia, leggiLastmodHome, applicaLastmodHome } from "./scripts/landing-fascia.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const r = (p) => join(root, p);
@@ -104,11 +107,30 @@ if (check) {
     console.error("✗ " + PIANTA_PUBBLICA + " NON allineato a src/pianta-posti.js. Esegui: node build.mjs");
     process.exit(1);
   }
-  console.log("✓ app/index.html + app.js + biglietteria/pianta-posti.js allineati ai sorgenti.");
+  /* fascia della landing: stessa data in fascia, dateModified e sitemap; numero di modelli = quelli di PRO_DB con fonte */
+  const idx = readFileSync(r("index.html"), "utf8"), sm = readFileSync(r("sitemap.xml"), "utf8");
+  const iso = leggiDataModifica(idx);
+  if (applicaFascia(idx, { iso, modelli: contaModelli(readFileSync(r("src/catalogo-pro.js"), "utf8")) }) !== idx || leggiLastmodHome(sm) !== iso) {
+    console.error("✗ la fascia «Aggiornato il…» di index.html (o il lastmod della home in sitemap.xml) NON è allineata. Esegui: node build.mjs");
+    process.exit(1);
+  }
+  console.log("✓ app/index.html + app.js + biglietteria/pianta-posti.js + fascia della landing allineati ai sorgenti.");
 } else {
+  /* La data della fascia si sposta a «oggi» solo se il build vede una novità vera: app.js diverso (a parte la versione),
+     numero di modelli diverso o fascia ancora assente. Rilanciare il build senza novità non cambia niente. */
+  let curApp0 = "";
+  try { curApp0 = readFileSync(r("app.js"), "utf8"); } catch (e) { /* primo build */ }
+  const idx0 = readFileSync(r("index.html"), "utf8"), sm0 = readFileSync(r("sitemap.xml"), "utf8");
+  const modelli = contaModelli(readFileSync(r("src/catalogo-pro.js"), "utf8"));
+  const fasciaOra = leggiFascia(idx0);
+  const novita = stripVer(curApp0) !== stripVer(appjs) || !fasciaOra || fasciaOra.modelli !== modelli;
+  const iso = novita ? giornoLocale() : leggiDataModifica(idx0);
+  const idx1 = applicaFascia(idx0, { iso, modelli }), sm1 = applicaLastmodHome(sm0, iso);
+  if (idx1 !== idx0) writeFileSync(r("index.html"), idx1);
+  if (sm1 !== sm0) writeFileSync(r("sitemap.xml"), sm1);
   mkdirSync(r("app"), { recursive: true });
   writeFileSync(r("app/index.html"), html);
   writeFileSync(r("app.js"), appjs);
   writeFileSync(r(PIANTA_PUBBLICA), piantaPubblica());
-  console.log("✓ app/index.html + app.js + biglietteria/pianta-posti.js generati dai sorgenti.");
+  console.log("✓ app/index.html + app.js + biglietteria/pianta-posti.js generati dai sorgenti" + (idx1 !== idx0 ? " · fascia della landing aggiornata al " + iso : "") + ".");
 }
