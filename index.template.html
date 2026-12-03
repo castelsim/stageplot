@@ -5397,7 +5397,7 @@ var SEARCH_ALIAS_UX45 = {
    (48 eventi `search_no_results` di utenti veri, solo il testo cercato): parole e refusi che indicano un oggetto che ESISTE.
    Stessa regola di sempre: niente sigle di 2-3 lettere (la ricerca è a sottostringa), solo verso tipi presenti nel catalogo.
    I modelli di microfono (SM58, SM57, Beta 58, E935) sono del catalogo che non c'è: portano all'elemento che l'app usa per quel microfono (asta
-   microfono = voce, asta bassa, mic wireless: gli stessi predefiniti dell'elenco canali), e il modello si scrive a mano. Marche senza modello (AKG, Neumann) non si mappano: sarebbe far credere che il catalogo le abbia. */
+   microfono = voce, asta bassa, mic wireless: gli stessi predefiniti dell'elenco canali), e il modello si scrive a mano. Marche senza modello (AKG, Neumann) non si mappavano: sarebbe far credere che il catalogo le abbia. DAL 03/12/2026 il catalogo le ha davvero: ~30 modelli di MIC_DB come varianti dei microfoni (v. MIC_VOCI), quindi «AKG» e «Neumann» trovano i loro modelli. */
 var SEARCH_ALIAS_LC = {
   contrabbasso:"controbasso controbass contrabasso double bass",
   parluci:"parled paraled par led faretto faro par", parslimpar:"parled paraled par led faretto",
@@ -12024,6 +12024,7 @@ function normalizeLoadedItems(arr){
       else delete it.label2;
     }
     postoSanifica(it);   /* posti numerati (06/10): fila/posto/settore da file altrui → tipi e lunghezze garantiti, o via */
+    if(it.micMod!=null && (typeof it.micMod!=="string" || it.micMod.length>40)) delete it.micMod;   /* modello scelto dalla ricerca (03/12/2026): testo breve; la chiave si controlla all'uso (micModDi), così un modello tolto dal catalogo non rompe il file */
     if(it.note!=null){   /* nota dell'elemento: testo altrui in arrivo da file/link/cloud → tipo e lunghezza garantiti qui */
       var _nn=(typeof it.note==="string"||typeof it.note==="number") ? String(it.note).slice(0,NOTE_MAX).trim() : "";
       if(_nn) it.note=_nn; else delete it.note;
@@ -19406,7 +19407,7 @@ function cabItemInputs(it){
   }
   /* F3: radiomic/headset con ricevitore → 0 canali qui; il ricevitore diventa la sorgente (XLR out) */
   if(RF_TX[it.type] && rfAssign().byTx[it.id]) return [];
-  if(it.type==="rxrf"){ return (rfAssign().byRx[it.id]||[]).map(function(a){ return {name:rfTxName(a.tx), mic:(IN_SRC[a.tx.type]||"RF")}; }); }
+  if(it.type==="rxrf"){ return (rfAssign().byRx[it.id]||[]).map(function(a){ return {name:rfTxName(a.tx), mic:(micModDi(a.tx)||IN_SRC[a.tx.type]||"RF")}; }); }
   if(it.type!=="miczone" && itemInMicZone(it) && !effOwnMic(it)) return [];   /* coperto da una zona → 0 canali; effOwnMic (ownMic esplicito o default close-obligato: kick/rullante/tom/hi-hat) mantiene il mic singolo */
   if(it.type==="miczone") return [{name: micZoneLabel(it), mic: micZoneMic(it)}];   /* la zona = 1 canale mono */
   if(it.type==="direttore") return it.mic ? [{name:(it.label||TYPES.direttore.defLabel||"Direttore"), mic: dirMicLabel(it)}] : [];   /* direttore col mic = 1 canale talkback (verso tecnici/musicisti), collegabile alla stage box */
@@ -19429,7 +19430,7 @@ function cabItemInputs(it){
   var base;
   if(MIKING[it.type]) base = MIKING[it.type].chans(it.miking||MIKING[it.type].def, it).map(function(k){ return {name: k[0]?labelPrefix(it,k[0]):(it.label||TYPES[it.type].nome), mic:k[1]}; });
   else if(IN_MULTI[it.type]) base = (compChans(it)||IN_MULTI[it.type]).map(function(k){ return {name:labelPrefix(it,k[0]), mic:k[1]}; });
-  else if(IN_SRC[it.type]!=null) base = [{name:(it.label||TYPES[it.type].nome), mic:IN_SRC[it.type]}];
+  else if(IN_SRC[it.type]!=null) base = [{name:(it.label||TYPES[it.type].nome), mic:(micModDi(it)||IN_SRC[it.type])}];   /* micMod (03/12/2026): il modello scelto dalla ricerca («Shure SM58», «Neumann U 87 Ai»…) al posto del predefinito del tipo */
   else return [];
   /* postazione DOPPIA (flag): 2 musicisti su un leggio → i microfoni si raddoppiano (audit 14/07).
      Le ×2 dedicate (DOUBLE_TYPES: vln1x2…) hanno GIÀ 2 canali nel loro IN_MULTI → non raddoppiare. */
@@ -28615,7 +28616,7 @@ function ricordaRecenteCatalogo(k, nome, over){
   entries.forEach(function(e){ if(!e.k && CUST_NO_RICERCA[e.nome]) e.custNo=true; });
   function indicizza(e){   /* anche per le voci che arrivano dopo (gli elementi di questo progetto) */
     var t=e.k?TYPES[e.k]:null;
-    var strong=e.soloKw ? [e.nome, e.dim, e.kw] : [e.nome, e.dim, e.kw, e.k, t&&t.nome, t&&t.alias];   /* come l'utente chiama l'elemento; soloKw (25/11/2026): le voci «stereo» si trovano solo con le loro parole, non con ogni parola del tipo (non spostano i risultati di sempre) */
+    var strong=e.soloKw ? [e.nome, e.dimNoIdx ? "" : e.dim, e.kw] : [e.nome, e.dim, e.kw, e.k, t&&t.nome, t&&t.alias];   /* come l'utente chiama l'elemento; soloKw (25/11/2026): le voci «stereo» si trovano solo con le loro parole, non con ogni parola del tipo (non spostano i risultati di sempre) */
     e._en=e.soloKw ? "" : _deacc(qaEnNome(e.k));   /* il nome inglese (stessa fonte del documento) sta FUORI dall'indice a sottostringa: conta solo a inizio parola e in qaEnRank, così «bs» non trova «Site oBStacle» (D, 22/11) */
     var weak=e.soloKw ? [] : [t&&t.cat, t&&t.sub, e.k&&subOf(e.k)];                 /* dove sta nel catalogo */
     e._nname=_deacc(e.nome);
@@ -28677,6 +28678,19 @@ function ricordaRecenteCatalogo(k, nome, over){
     return true;
   };
   window.__catCustomAggiorna();
+  /* MICROFONI VERI (03/12/2026): il catalogo si costruisce prima che MIC_DB esista (sta più sotto nello stesso script), quindi le voci dei
+     modelli arrivano DOPO, da `catVociMicrofoni()`, con questa funzione. Solo parole proprie (nome del modello, marca, chiave, alias):
+     niente «asta», «mic», «voce» nell'indice (soloKw + dimNoIdx), così le ricerche di sempre non si riempiono di modelli. Idempotente. */
+  window.__catVociMic=function(lista){
+    for(var i=entries.length-1; i>=0; i--) if(entries[i].micVoce) entries.splice(i, 1);
+    (lista||[]).forEach(function(v){
+      var e={k:v.k, nome:v.nome, over:v.over, dim:v.dim, kw:v.kw, qaPrimo:v.qaPrimo, soloKw:true, dimNoIdx:true, micVoce:true};   /* dimNoIdx: «dinamico · cardioide» si vede ma non si cerca: «dinamico» contiene «mic» */
+      indicizza(e); entries.push(e);
+    });
+    if(typeof _qaOpts!=="undefined") _qaOpts=null;   /* la ricerca rapida rifà il suo indice */
+    try{ catRicercaRifai(); }catch(err){}
+    return (lista||[]).length;
+  };
   function searchMatches(query){
     var nq=_deacc(String(query||"").trim());
     if(!nq) return [];
@@ -29128,7 +29142,7 @@ function qaIndex(){
   _qaOpts.forEach(function(e){
     var t=e.k?TYPES[e.k]:null;
     var nome=_deacc(e.nome||"");
-    var strong=e.soloKw ? [nome, e.dim, e.kw] : [nome, e.dim, e.kw, e.k, t&&t.nome, t&&t.alias];      /* come l'utente chiama l'elemento */
+    var strong=e.soloKw ? [nome, e.dimNoIdx ? "" : e.dim, e.kw] : [nome, e.dim, e.kw, e.k, t&&t.nome, t&&t.alias];      /* come l'utente chiama l'elemento */
     _qaEn.push(e.soloKw ? "" : _deacc(qaEnNome(e.k)));   /* il nome inglese: solo a inizio parola (vedi qaEnRank) */
     var weak=e.soloKw ? [] : [t&&t.cat, t&&t.sub, e.k&&subOf(e.k)];                  /* dove sta nel catalogo */
     _qaName.push(nome);
@@ -29176,7 +29190,7 @@ function qaSearch(q){
     if(qaHaParola(_qaPrimo[i],q)) r=-1;
     hit.push({e:_qaOpts[i], n:n, r:r});
   }
-  hit.sort(function(a,b){ return ((a.e.soloKw?1:0)-(b.e.soloKw?1:0)) || (a.r-b.r) || (catW(a.e)-catW(b.e)) || a.n.localeCompare(b.n); });   /* soloKw (voci «· stereo», 25/11/2026) in coda: gli 8 posti restano ai risultati di sempre */
+  hit.sort(function(a,b){ return (((a.e.soloKw&&!(a.e.micVoce&&a.r<0))?1:0)-((b.e.soloKw&&!(b.e.micVoce&&b.r<0))?1:0)) || (a.r-b.r) || (catW(a.e)-catW(b.e)) || a.n.localeCompare(b.n); });   /* soloKw (voci «· stereo», 25/11/2026) in coda: gli 8 posti restano ai risultati di sempre; ECCETTO i modelli di microfono che hanno preso la query per nome (`qaPrimo` PROPRIO, r<0: «shure sm58» dà prima lo Shure SM58, 03/12/2026); le voci stereo ereditano un qaPrimo dal tipo e restano in coda */
   if(!hit.length){   /* niente di esatto: per somiglianza (refusi), come nella barra del catalogo */
     var ok=[]; for(var k=0;k<_qaOpts.length;k++) if(!(_qaOpts[k].custNo && custEditorAttivo())) ok.push(k);
     return ricercaPerSomiglianza(q, ok.map(function(k){ return _qaAll[k]+" "+_qaEn[k]; }), ok.map(function(k){ return _qaName[k]; })).slice(0,8).map(function(i){ return _qaOpts[ok[i]]; });
@@ -33908,6 +33922,18 @@ var STAND_SUGGEST = ["asta dritta","asta giraffa","asta gigante","asta bassa","c
 /* Quando la sorgente del canale È un'asta, l'asta la dice l'oggetto sul palco, non il modello di
    microfono: sul KM184 il default sarebbe "asta giraffa" anche montato su una gigante. Per le tre
    aste storiche il valore coincide già con quello dedotto dal mic — qui non cambia nulla. */
+/* MICROFONI VERI NEL CATALOGO (03/12/2026). Chi cerca «Shure SM58», «Neumann» o «e935» trova la VARIANTE del microfono che già esiste
+   (asta microfono, asta bassa, asta giraffa, radiomicrofono): stesso disegno, stesse misure, ma l'elemento porta `micMod` = la chiave
+   di MIC_DB del modello. Il modello va nella channel list (colonna «Mic / DI») al posto del predefinito del tipo, e da lì il rider
+   ricava asta e +48V (micInfo). Nessun elemento nuovo, nessun dato nuovo: i modelli sono quelli di MIC_DB (schede dei costruttori).
+   Vale solo per i tipi sotto: gli altri hanno un microfono loro (clip di strumento, DI, archetto…). Il «Modello reale» di
+   Equipment Intelligence (it.modelData) e il testo scritto a mano nel canale hanno la precedenza. */
+var MICMOD_TIPI = { astamic:1, astabassa:1, giraffa:1, astagigante:1, wireless:1 };
+function micModDi(it){
+  var m=it && it.micMod;
+  if(typeof m!=="string" || !MICMOD_TIPI[it.type]) return null;
+  return Object.prototype.hasOwnProperty.call(MIC_DB, m) ? m : null;   /* chiave che non c'è più nel catalogo → torna il predefinito */
+}
 var STAND_BY_TYPE = { astamic:"asta dritta", giraffa:"asta giraffa", astagigante:"asta gigante", astabassa:"asta bassa", talkback:"da tavolo" };
 var IN_SRC = {
   /* voci e microfoni */
@@ -34523,6 +34549,38 @@ function micSearch(q, max){
   return hit.slice(0, max||9).map(function(x){ return {key:x.k, mic:MIC_DB[x.k]}; });
 }
 window.__micSearch=function(q){ return micSearch(q).map(function(m){ return m.key; }); };   /* superficie pura per i test (gemella di __qaSearch) */
+/* ── MICROFONI VERI NELLA RICERCA (03/12/2026, lotto approvato da Simone il 27/11) ───────────────────────────────────────────────
+   «AKG», «Neumann», «Shure SM58», «e935»: il catalogo aveva solo microfoni generici e chi cercava una marca non trovava nulla.
+   Qui ~30 modelli dei più comuni, scelti da MIC_DB (nome di targa, tipo e direttività vengono da lì: le schede dei costruttori,
+   nessun dato scritto due volte). Ognuno è una VARIANTE di un elemento che c'è già, scelta dal supporto che dichiara MIC_DB:
+   asta dritta → Asta microfono, asta bassa → Asta bassa, asta giraffa → Asta giraffa, capsula wireless → Radiomicrofono.
+   Il modello finisce in `micMod` dell'elemento e da lì nella channel list (cabItemInputs → micModDi). I microfoni a clip di strumento
+   (DPA 4099, e904, Beta 98…) non entrano: l'elemento «microfono» che li porta non esiste, sono il microfono dello strumento.
+   Aggiungerne uno: la chiave di MIC_DB nella lista giusta (il test «supporto coerente» dice se la lista è sbagliata). */
+var MIC_VOCI = {
+  astamic:["SM58","Beta 58A","KSM9","KSM8","e835","e935","e945","D5","OM7","KMS 105","AE6100"],
+  astabassa:["SM57","Beta 57A","Beta 52A","MD421","e906","D112","D6","i5"],
+  giraffa:["U87","KM184","TLM 103","C414","C451","C214","SM81","SM7B","RE20","P170","AT4050"],
+  wireless:["MMD 935","MMD 945","KK 105 S"]
+};
+function micVociPol(p){ p=String(p||""); return p.length<=18 ? p : (/^commutabile/.test(p) ? "commutabile" : p.split(/[:(]/)[0].trim()); }
+function catVociMicrofoni(){
+  var out=[];
+  Object.keys(MIC_VOCI).forEach(function(el){
+    if(!TYPES[el]) return;
+    MIC_VOCI[el].forEach(function(k){
+      var d=MIC_DB[k]; if(!d) return;
+      var nome=d.brand+" "+d.model, flat=_micFlatKey(k), flatM=_micFlatKey(d.model);
+      /* le parole con cui lo si scrive: chiave da rider, nome di targa (spaziato e attaccato), marca+chiave, alias di MIC_DB */
+      var kw=[k, d.model, flat, flatM, d.brand+" "+k, d.brand+" "+flat, d.alias||""].join(" ");
+      var primo=[k, d.model, flat, flatM, d.brand+" "+k, d.brand+" "+d.model, d.brand+" "+flat].join("|");   /* la query ESATTA porta il modello davanti all'elemento generico */
+      out.push({k:el, nome:nome, over:{micMod:k}, dim:d.type+" · "+micVociPol(d.pol), kw:kw, qaPrimo:primo});
+    });
+  });
+  return out;
+}
+try{ if(typeof window.__catVociMic==="function") window.__catVociMic(catVociMicrofoni()); }catch(_e){ if(typeof console!=="undefined") console.warn("catVociMicrofoni", _e); }
+window.__micVoci=function(){ return catVociMicrofoni(); };   /* superficie pura per i test */
 /* Il pannellino dei suggerimenti. UNO SOLO, delegato al documento: la channel list si ricostruisce
    intera a ogni modifica (clRender rifa' la tabella in HTML), quindi un handler agganciato alla
    singola <input> lo perderemmo al primo ridisegno. Si aggancia all'ATTRIBUTO `data-micac`, e da li'

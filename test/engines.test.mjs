@@ -29265,11 +29265,84 @@ t("L-C la ricerca capisce quello che gli utenti scrivono (dalle ricerche senza r
   verso("centralina", "consolaluci"); verso("centralina", "etccs40");
   verso("gradino", "scala"); verso("traliccio", "truss"); verso("tralicci", "trussladder"); eq(chiavi("trousse").length, 0, "«trousse» resta senza risposta (decisione del 20/11)");
   verso("sm58", "astamic"); verso("shure sm58", "astamic"); verso("e935", "astamic"); verso("sm57", "astabassa"); verso("beta58", "wireless");
-  ok(!chiavi("beta58").includes("astamic") && !chiavi("sm57").includes("astamic"), "ogni modello porta all'elemento giusto, non a tutti");
+  ok(!chiavi("sm57").includes("astamic"), "ogni modello porta all'elemento giusto, non a tutti");
+  ok(chiavi("beta58").includes("wireless") && nomi("beta58").includes("Shure Beta 58A"), "«beta58»: il radiomicrofono resta raggiungibile, e dal 03/12 c'è anche il modello vero (Beta 58A su asta)");
   /* niente inquinamento: ciò che già funzionava resta com'era */
   eq(chiavi("scala")[0], "scala", "«scala» dà ancora Scala accesso per prima"); ok(chiavi("piano").includes("grancoda"), "«piano» dà ancora i pianoforti");
   ok(!chiavi("beam").includes("grancoda") && chiavi("beam").length <= 3, "«beam» non porta altro");
-  ok(!chiavi("akg").length && !chiavi("neumann").length, "le marche senza modello nel catalogo NON si mappano: resta «nessun elemento» e «Non c'è? Crealo»");
+  ok(chiavi("akg").length > 0 && chiavi("neumann").length > 0, "dal 03/12 le marche hanno i loro modelli (lotto «Microfoni veri»): «akg» e «neumann» non sono più senza risposta");
+});
+t("MICROFONI VERI (03/12): ~30 modelli di MIC_DB come varianti dei microfoni che ci sono già, cercabili e portati nella channel list", () => {
+  const voci = A.__micVoci();
+  const nomi = (q) => A.__spSearch(q).map((r) => r.nome);
+  ok(voci.length >= 30 && voci.length <= 40, "circa trenta modelli (" + voci.length + ")");
+  eq(new Set(voci.map((v) => v.nome)).size, voci.length, "nessun nome doppio");
+  /* supporto coerente: l'elemento su cui il modello si posa è quello che MIC_DB dichiara per quel microfono (asta dritta → astamic…) */
+  const ATTESO = { "asta dritta": "astamic", "asta bassa": "astabassa", "asta bassa/clip": "astabassa", "clip/asta bassa": "astabassa", "asta giraffa": "giraffa" };
+  voci.forEach((v) => {
+    const k = v.over.micMod, d = A.MIC_DB[k];
+    ok(d, "«" + k + "» esiste in MIC_DB");
+    ok(A.TYPES[v.k] && A.MICMOD_TIPI[v.k], v.nome + ": l'elemento " + v.k + " accetta un modello");
+    if (v.k === "wireless") ok(/wireless/i.test(d.uso), v.nome + ": sul radiomicrofono solo capsule wireless (uso: " + d.uso + ")");
+    else eq(ATTESO[d.stand], v.k, v.nome + ": supporto «" + d.stand + "» → " + ATTESO[d.stand] + ", non " + v.k);
+    ok(v.dim.indexOf(d.type) === 0, v.nome + ": sotto il nome c'è il tipo vero (" + v.dim + ")");
+  });
+  /* cercare per marca, per sigla da rider, per nome di targa */
+  ["AKG C414 XLS", "AKG D5", "AKG C214"].forEach((n) => ok(nomi("akg").includes(n), "«akg» trova " + n));
+  ["Neumann U 87 Ai", "Neumann KM 184", "Neumann TLM 103", "Neumann KMS 105"].forEach((n) => ok(nomi("neumann").includes(n), "«neumann» trova " + n));
+  ["Shure SM58", "Shure SM57", "Shure Beta 52A"].forEach((n) => ok(nomi("shure").includes(n), "«shure» trova " + n));
+  eq(nomi("shure sm58")[0], "Shure SM58", "«shure sm58»: il modello per primo"); eq(nomi("sm58")[0], "Shure SM58", "«sm58»: il modello prima dell'Asta microfono generica");
+  ok(nomi("sm58").includes("Asta microfono"), "…e l'elemento generico resta raggiungibile");
+  eq(nomi("e935")[0], "Sennheiser e 935", "«e935»"); eq(nomi("e 935")[0], "Sennheiser e 935", "«e 935» spaziato");
+  eq(nomi("u87")[0], "Neumann U 87 Ai", "«u87» attaccato"); eq(nomi("u 87")[0], "Neumann U 87 Ai", "«u 87» spaziato"); eq(nomi("km184")[0], "Neumann KM 184", "«km184»");
+  eq(nomi("c414")[0], "AKG C414 XLS", "«c414»"); eq(nomi("md421")[0], "Sennheiser MD 421-II", "«md421»"); eq(nomi("re20")[0], "Electro-Voice RE20", "«re20»");
+  eq(A.__qaSearch("shure sm58")[0].nome, "Shure SM58", "anche il doppio clic sul palco (quick-add)");
+  /* ogni voce posa l'elemento giusto col modello giusto */
+  const e = A.__catEntries.find((x) => x.nome === "Shure SM58");
+  eq(e.k, "astamic", "SM58 → asta microfono"); eq(e.over.micMod, "SM58", "porta il modello");
+  eq(A.__catEntries.find((x) => x.nome === "Shure SM57").k, "astabassa", "SM57 → asta bassa");
+  eq(A.__catEntries.find((x) => x.nome === "Neumann U 87 Ai").k, "giraffa", "U87 → asta giraffa");
+  eq(A.__catEntries.find((x) => x.nome === "Sennheiser MMD 935").k, "wireless", "MMD 935 → radiomicrofono");
+  /* niente inquinamento: le parole generiche non si riempiono di modelli */
+  const NOMI_VOCI = new Set(voci.map((v) => v.nome));
+  ["asta", "mic", "microfono", "voce", "cantante", "wireless", "radiomic", "giraffa", "batteria", "chitarra", "scala", "truss"].forEach((q) =>
+    ok(!nomi(q).some((n) => NOMI_VOCI.has(n)), "«" + q + "» non porta modelli (trovato: " + nomi(q).filter((n) => NOMI_VOCI.has(n)).slice(0, 3).join(", ") + ")"));
+  ok(A.__catEntries.filter((x) => x.micVoce).length === voci.length, "le voci sono una sola volta ciascuna nel catalogo");
+  ok(A.__catVociMic(A.__micVoci()) === voci.length && A.__catEntries.filter((x) => x.micVoce).length === voci.length, "rimetterle non le raddoppia (idempotente)");
+  eq(nomi("sm58")[0], "Shure SM58", "dopo aver rifatto l'indice la ricerca è quella di prima");
+});
+t("MICROFONI VERI (03/12): il modello scelto arriva nella channel list col suo supporto e il suo +48V; in tutti gli altri casi nulla cambia", () => {
+  reset();
+  const riga = (it) => A.patchList().rows.filter((r) => r.itemId === it.id)[0];
+  const a = add("astamic", 300, 300, { micMod: "e935" });
+  eq(chans(a)[0].mic, "e935", "cabItemInputs: il modello scelto"); eq(riga(a).mic, "e935", "channel list: colonna Mic / DI"); eq(riga(a).stand, "asta dritta", "l'asta resta quella dell'elemento");
+  eq(riga(a).p48, false, "e935 è dinamico: niente +48V");
+  const b = add("astabassa", 400, 300, { micMod: "Beta 52A" });
+  eq(riga(b).mic, "Beta 52A", "asta bassa col Beta 52A"); eq(riga(b).stand, "asta bassa", "asta bassa");
+  const c = add("giraffa", 500, 300, { micMod: "U87" });
+  eq(riga(c).mic, "U87", "giraffa con U87"); eq(riga(c).p48, true, "U87: il +48V di targa arriva da solo"); eq(riga(c).stand, "asta giraffa", "giraffa");
+  const d = add("astamic", 600, 300, { micMod: "KSM9" });
+  eq(riga(d).p48, true, "KSM9 a condensatore: +48V");
+  const w = add("wireless", 700, 300, { micMod: "MMD 935" });
+  eq(chans(w)[0].mic, "MMD 935", "radiomicrofono con la capsula scelta");
+  /* senza modello (tutti i progetti di prima) e casi sbagliati: come sempre */
+  const n = add("astamic", 300, 400); eq(chans(n)[0].mic, "SM58", "senza micMod: il predefinito di sempre");
+  const x = add("astamic", 400, 400, { micMod: "Modello che non esiste" }); eq(chans(x)[0].mic, "SM58", "chiave non in catalogo → predefinito (un modello tolto non rompe il progetto)");
+  const r = add("rullante", 500, 400, { micMod: "SM58" }); eq(chans(r)[0].mic, "SM57", "un tipo che non accetta il modello lo ignora");
+  const v = add("astamic", 600, 400, { micMod: 58 }); eq(chans(v)[0].mic, "SM58", "valore non testuale ignorato");
+  /* il testo scritto a mano nella channel list vince */
+  A.state.cab = A.state.cab || {}; A.state.cab.manual = A.state.cab.manual || {};
+  A.state.cab.manual[riga(a).key] = { mic: "SM58" }; A.__cabRes = null;
+  eq(riga(a).mic, "SM58", "la correzione del fonico riga per riga ha la precedenza sul modello");
+  /* il «Modello reale» (Equipment Intelligence) resta più in alto di tutto */
+  const m = add("astamic", 700, 400, { micMod: "e935" });
+  m.modelId = "x"; m.modelData = { brand: "Shure", model: "Beta 58A", category: "microfono", phantom: { value: "no", reliability: "official" } }; A.__cabRes = null;
+  eq(riga(m).mic, "Beta 58A", "col «Modello reale» assegnato vince quello");
+  /* salvataggio e riapertura: il campo regge, i valori strani no */
+  const ok1 = A.normalizeLoadedItems([{ id: "a", type: "astamic", x: 1, y: 1, micMod: "SM58" }])[0];
+  eq(ok1.micMod, "SM58", "una riapertura lo conserva");
+  eq(A.normalizeLoadedItems([{ id: "a", type: "astamic", x: 1, y: 1, micMod: { a: 1 } }])[0].micMod, undefined, "oggetto → via");
+  eq(A.normalizeLoadedItems([{ id: "a", type: "astamic", x: 1, y: 1, micMod: "x".repeat(41) }])[0].micMod, undefined, "stringa troppo lunga → via");
 });
 t("P2 + P5: nel template nascono nascoste, nel posto giusto; l'export le chiama, l'uscita le classifica", () => {
   const src = leggiTemplate();
