@@ -12595,7 +12595,11 @@ t("Solo planimetria: vive col pannello, Esc spegne solo lei, il clic sulla piant
   eq([A.anySolo(), A.pannelloPiantaAperto()], [false, true], "…e il pannello resta aperto");
   eq(A.escSpegneSoloPianta(), false, "il secondo Esc non è più suo (passa alle regole di sempre)");
   A.apriLayer("mond");
-  eq(A.clicVuotoEsceDallaVista(), true, "nelle altre viste dei Livelli il clic sul vuoto esce come sempre");
+  eq(A.clicVuotoEsceDallaVista(), false, "il clic sul vuoto non spegne il fuoco di un layer (solo resta finché non lo toglie l'utente)");
+  ["luci","mus","stage","cabin","cabout","elec","mond","cover"].forEach(function(id){
+    A.exitListMode(); A.layerSoloUI = {}; A.layerSoloUI[id] = true; A.layerSoloMode = "iso";
+    eq(A.clicVuotoEsceDallaVista(), false, "solo S su «" + id + "»: il clic sul vuoto non lo spegne");
+  });
   A.exitListMode(); A.soloPlanimetria(true);
   eq(A.venueAlternaVisibile(), true, "«Nascondi»");
   eq([A.state.venue.enabled, A.anySolo()], [false, false], "«Nascondi» spegne anche il solo, come l'occhio dei Livelli");

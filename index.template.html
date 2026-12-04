@@ -35854,8 +35854,9 @@ function escSpegneSoloPianta(){
   if(!(soloPiantaPiena() && pannelloPiantaAperto())) return false;
   soloPlanimetria(false); return true;
 }
-/* il clic fermo sul vuoto esce dalle viste dei Livelli, ma non da «Solo planimetria»: lì sotto c'è la pianta */
-function clicVuotoEsceDallaVista(){ return inListMode() && !soloPiantaPiena(); }
+/* Il clic fermo sul vuoto NON spegne più nessun solo né nessuna lista a fuoco (Simone 04/12: «il solo si disattiva da solo
+   al clic in uno spazio vuoto, vorrei eliminare quell'automazione»). Si esce dal bottone S del layer, dalla riga, dal banner o con Esc. */
+function clicVuotoEsceDallaVista(){ return false; }
 function aggiornaSoloPlanimetria(){
   var b=document.getElementById("venueSolo"); if(!b) return;
   var si=soloPlanimetriaDisponibile(), on=si && soloPiantaPiena();
