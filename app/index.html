@@ -24,7 +24,7 @@
      due release nello stesso giorno restano distinguibili in telemetria e supporto. In locale/dev
      resta il placeholder. La sentinella del VALORE è distinta dall'identificatore window.__BUILD_ID__
      così il sed della CI non tocca il nome della variabile. -->
-<script>window.__APP_VERSION__="2026.12.02";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
+<script>window.__APP_VERSION__="2026.12.04";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
 <script>/* Handler globale errori (audit R1): un'eccezione non gestita non deve lasciare l'UI muta.
   Log in console + un avviso discreto (throttled), rassicurando che il lavoro non è andato perso.
   Ignora il rumore: "Script error." cross-origin ed errori di caricamento risorse (img/script/link). */
@@ -5954,6 +5954,8 @@ body.dark #pdfPronto{box-shadow:0 6px 20px rgba(0,0,0,.4)}
       <select id="pModelSel" style="width:100%;font-size:12px"></select>
       <div id="pModelCur" style="display:none;align-items:center;gap:6px;font-size:12px;margin-top:2px"></div>
     </div>
+    <!-- Microfono scelto dalla ricerca (04/12/2026, PR #258): «Microfono: Shure SM58 ✕», solo per i tipi di MICMOD_TIPI quando l'elemento ha micMod -->
+    <div id="pMicModWrap" style="display:none;margin-top:12px;align-items:center;gap:6px;font-size:12px"></div>
     <div id="pInRack" style="display:none;font-size:12px;margin:6px 0"></div>
     <div id="pProScheda" style="display:none;font-size:11px;color:var(--text-2);margin:4px 0 6px"></div>
     <div id="pRxWrap" style="display:none">

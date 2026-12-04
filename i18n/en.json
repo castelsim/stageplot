@@ -228,5 +228,7 @@
   "esporta.pacchettoProgresso": "Generating {i} of {n}: {nome}…",
   "esporta.annulla": "Cancel",
   "pa.mistoMsg": "Speakers of different types on the same channel: you need another amplifier or one more channel.",
-  "pa.mistoPerche": "Subs, monitors and arrays should not share a channel: different response and load. Channels involved: {canali}. Export is not blocked."
+  "pa.mistoPerche": "Subs, monitors and arrays should not share a channel: different response and load. Channels involved: {canali}. Export is not blocked.",
+  "proprieta.microfono": "Microphone: {nome}",
+  "proprieta.microfonoTorna": "Back to the default microphone"
 }

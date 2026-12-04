@@ -228,5 +228,7 @@
   "esporta.pacchettoProgresso": "Genero {i} di {n}: {nome}…",
   "esporta.annulla": "Annulla",
   "pa.mistoMsg": "Casse di tipo diverso sullo stesso canale: serve un altro finale o un canale in più.",
-  "pa.mistoPerche": "Sub, spie e array non vanno in parallelo sullo stesso canale: hanno risposta e carico diversi. Canali interessati: {canali}. L'export non si ferma."
+  "pa.mistoPerche": "Sub, spie e array non vanno in parallelo sullo stesso canale: hanno risposta e carico diversi. Canali interessati: {canali}. L'export non si ferma.",
+  "proprieta.microfono": "Microfono: {nome}",
+  "proprieta.microfonoTorna": "Torna al microfono predefinito"
 }
