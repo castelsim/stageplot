@@ -17,7 +17,7 @@ for (const [nome, dark] of [["hd", false], ["iphone", false], ["iphone", true]])
     if (out && q === "parled") await p.screenshot({ path: out + "/ricerca-" + et + ".png" });
   }
   await p.fill(sel, "akg"); await p.waitForTimeout(250);
-  ok(/Nessun elemento trovato/.test(await p.evaluate(() => document.body.innerText)), et + ": «akg» resta «Nessun elemento trovato» (lacuna di catalogo, non finta)");
+  ok(/AKG C414 XLS/.test(await p.evaluate(() => document.body.innerText)), et + ": «akg» trova «AKG C414 XLS» (dal 03/12 i microfoni veri sono nel catalogo)");
   const errV = p.__err.filter((m) => !/ERR_FAILED/.test(m)); ok(errV.length === 0, et + ": nessun errore nella pagina " + errV.slice(0, 2).join(" | "));
   await ctx.close();
 }

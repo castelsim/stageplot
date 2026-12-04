@@ -29344,6 +29344,50 @@ t("MICROFONI VERI (03/12): il modello scelto arriva nella channel list col suo s
   eq(A.normalizeLoadedItems([{ id: "a", type: "astamic", x: 1, y: 1, micMod: { a: 1 } }])[0].micMod, undefined, "oggetto → via");
   eq(A.normalizeLoadedItems([{ id: "a", type: "astamic", x: 1, y: 1, micMod: "x".repeat(41) }])[0].micMod, undefined, "stringa troppo lunga → via");
 });
+t("MICROFONI VERI (04/12, rilettura PR #258 D2): il radiomicrofono col ricevitore scrive il modello; il doppio clic sul palco non si riempie di modelli", () => {
+  reset();
+  /* canale dal RICEVITORE (il caso vero dei radiomicrofoni): cabItemInputs, ramo rxrf → micModDi del trasmettitore */
+  const tx = add("wireless", 300, 200, { micMod: "KK 105 S" }); tx.label = "Voce 1";
+  const rx = add("rxrf", 600, 300);
+  const c = chans(rx);
+  eq(c.length, 1, "il ricevitore ha il canale del trasmettitore"); eq(c[0].name, "Voce 1", "il canale porta il nome del trasmettitore");
+  eq(c[0].mic, "KK 105 S", "la riga del RICEVITORE dice il modello scelto sul radiomicrofono (non «Beta 58A»)");
+  const riga = A.patchList().rows.filter((r) => /Voce 1/.test(r.name || r.label || ""))[0];
+  ok(riga && riga.mic === "KK 105 S", "channel list: colonna Mic / DI del canale del ricevitore = KK 105 S");
+  eq(riga.p48, false, "KK 105 S sul radiomicrofono: nessun +48V (lo alimenta il trasmettitore)");
+  /* senza micMod il predefinito di sempre */
+  const tx2 = add("wireless", 350, 200); tx2.label = "Voce 2";
+  eq(chans(rx)[1].mic, "Beta 58A", "senza micMod il ricevitore dice la capsula di sempre");
+  /* doppio clic sul palco (quick-add): le parole di mestiere non portano modelli */
+  const NOMI_VOCI = new Set(A.__micVoci().map((v) => v.nome));
+  ["dinamico", "condensatore"].forEach((q) => {
+    const r = A.__qaSearch(q);
+    ok(!r.some((e) => e.micVoce || NOMI_VOCI.has(e.nome)), "quick-add «" + q + "» non porta modelli (trovato: " + r.filter((e) => e.micVoce || NOMI_VOCI.has(e.nome)).map((e) => e.nome).slice(0, 4).join(", ") + ")");
+  });
+});
+t("MICROFONI VERI (04/12, rilettura PR #258 D1): il modello scelto si vede nel pannello e si toglie con ✕ (solo sorgente, senza toccare dati)", () => {
+  const src = leggiTemplate();
+  ok(/id="pMicModWrap"/.test(src), "il contenitore della riga c'è nel pannello");
+  ok(/group\("Etichetta", null, \[[^\]]*"pMicModWrap"/.test(src), "sta nel gruppo «Etichetta», sempre in vista (il gruppo «Microfono» è dietro «Mostra tutte le opzioni»)");
+  ok(/renderMicModField\(it\)/.test(src), "il pannello la ridisegna a ogni selezione");
+  ok(/delete x\.micMod/.test(src), "✕ = torna al predefinito (delete micMod) dentro mutSel: annulla e salvataggio come le altre modifiche");
+  ok(/typeof renderMicModField==="function"/.test(src), "chiamata protetta");
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+  eq(it["proprieta.microfono"], "Microfono: {nome}", "etichetta italiana"); eq(en["proprieta.microfono"], "Microphone: {nome}", "etichetta inglese");
+  ok(it["proprieta.microfonoTorna"] && en["proprieta.microfonoTorna"], "tooltip del ✕ in italiano e inglese");
+});
+t("RIDER (04/12, rilettura PR #258 N2): «4 con 48V» e «4 with 48V» non si separano a capo, a nessuna larghezza di colonna", () => {
+  ["2× SM58, 2× KM184, 1× e935 · 4 con 48V", "2× SM58, 2× KM184, 1× e935 · 4 with 48V"].forEach((s) => {
+    let andatiACapo = 0;
+    for (let w = 20; w <= 140; w += 1) {   /* ogni larghezza possibile: la rottura «4 with | 48V» capita solo a certe */
+      const r = A.pdfTxtRighe(s, w, 9.5, false);
+      if (r.length > 1) andatiACapo++;
+      ok(!r.some((x) => /^\s*48V/.test(x)) && !r.some((x) => /\b(con|with)\s*$/.test(x)), "larghezza " + w + ": «con/with» e «48V» restano insieme: " + JSON.stringify(r));
+      ok(!r.some((x) => /\b4\s*$/.test(x)), "larghezza " + w + ": il 4 non resta solo in fondo a una riga");
+    }
+    ok(andatiACapo > 20, "il test mette alla prova tante larghezze che vanno davvero a capo (" + andatiACapo + ")");
+  });
+});
 t("P2 + P5: nel template nascono nascoste, nel posto giusto; l'export le chiama, l'uscita le classifica", () => {
   const src = leggiTemplate();
   ok(/<div id="pdfRigaProgetto" role="status" hidden>/.test(src), "P2 nasce nascosta");

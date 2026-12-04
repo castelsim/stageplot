@@ -17,7 +17,7 @@
    Lingua dell'app (L2): solo con ?lang=en (inglese) o ?lang=xx (pseudo-lingua: ogni testo diventa «[Ŝàlvà~~~]», più
    lungo del 35 %, per vedere subito cosa non è estratto e cosa trabocca). Nessun selettore, nessun rilevamento dal
    browser: sono L4. La lingua dell'app è una preferenza della persona, MAI nel progetto (docLang resta quella del documento). */
-var I18N_BUILD={"it":{"barra.libero":"Libero","barra.soloOggetti":"Solo oggetti","esporta.annulla":"Annulla","esporta.chiudi":"Chiudi","esporta.errore":"Errore: {msg}","esporta.foglioCambiScaricato_one":"✓ Foglio dei cambi scaricato ({n} pagina).","esporta.foglioCambiScaricato_other":"✓ Foglio dei cambi scaricato ({n} pagine).","esporta.foglioTeatroScaricato_one":"✓ Foglio per il teatro scaricato ({n} pagina, A4).","esporta.foglioTeatroScaricato_other":"✓ Foglio per il teatro scaricato ({n} pagine, A4).","esporta.generoBreve":"Genero…","esporta.generoFoglioCambi":"Genero il foglio dei cambi…","esporta.generoFoglioTeatro":"Genero il foglio per il teatro…","esporta.generoPalcoEsterni":"Genero il palco per esterni…","esporta.generoPdf":"Genero il PDF…","esporta.orientOrizzontale":"orizzontale","esporta.orientVerticale":"verticale","esporta.pacchettoProgresso":"Genero {i} di {n}: {nome}…","esporta.palcoEsterniScaricato":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}).","esporta.palcoEsterniScaricatoParziale":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}) — stampata solo la parte centrale che ci sta nel foglio.","pa.mistoMsg":"Casse di tipo diverso sullo stesso canale: serve un altro finale o un canale in più.","pa.mistoPerche":"Sub, spie e array non vanno in parallelo sullo stesso canale: hanno risposta e carico diversi. Canali interessati: {canali}. L'export non si ferma."},"lingue":["en"]};
+var I18N_BUILD={"it":{"barra.libero":"Libero","barra.soloOggetti":"Solo oggetti","esporta.annulla":"Annulla","esporta.chiudi":"Chiudi","esporta.errore":"Errore: {msg}","esporta.foglioCambiScaricato_one":"✓ Foglio dei cambi scaricato ({n} pagina).","esporta.foglioCambiScaricato_other":"✓ Foglio dei cambi scaricato ({n} pagine).","esporta.foglioTeatroScaricato_one":"✓ Foglio per il teatro scaricato ({n} pagina, A4).","esporta.foglioTeatroScaricato_other":"✓ Foglio per il teatro scaricato ({n} pagine, A4).","esporta.generoBreve":"Genero…","esporta.generoFoglioCambi":"Genero il foglio dei cambi…","esporta.generoFoglioTeatro":"Genero il foglio per il teatro…","esporta.generoPalcoEsterni":"Genero il palco per esterni…","esporta.generoPdf":"Genero il PDF…","esporta.orientOrizzontale":"orizzontale","esporta.orientVerticale":"verticale","esporta.pacchettoProgresso":"Genero {i} di {n}: {nome}…","esporta.palcoEsterniScaricato":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}).","esporta.palcoEsterniScaricatoParziale":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}) — stampata solo la parte centrale che ci sta nel foglio.","pa.mistoMsg":"Casse di tipo diverso sullo stesso canale: serve un altro finale o un canale in più.","pa.mistoPerche":"Sub, spie e array non vanno in parallelo sullo stesso canale: hanno risposta e carico diversi. Canali interessati: {canali}. L'export non si ferma.","proprieta.microfono":"Microfono: {nome}","proprieta.microfonoTorna":"Torna al microfono predefinito"},"lingue":["en"]};
 var I18N={lang:"it", dict:{it:(I18N_BUILD.it||{})}, caricando:{}, orig:(typeof WeakMap==="function"?new WeakMap():null)};
 
 /* Pseudo-lingua: lettere accentate, testo più lungo del 35 %, segnaposto {x}, tag e &entità intatti */
@@ -24068,6 +24068,7 @@ function renderProps(){
     } else br.style.display="none"; })();
   if(typeof renderProSugg==="function") renderProSugg(it);          /* 18/11: suggerimento «scegli il modello / usa la misura di scheda» (icone nei progetti esistenti) */
   if(typeof renderModelField==="function") renderModelField(it);   /* EQUIPMENT INTELLIGENCE: campo Modello reale */
+  if(typeof renderMicModField==="function") renderMicModField(it);   /* 04/12/2026: il microfono scelto dalla ricerca (micMod) si vede e si toglie */
   if(typeof renderUsoField==="function") renderUsoField(it);       /* PRODUZIONE: utilizzo elemento regia */
   if(typeof renderSafetyInfo==="function") renderSafetyInfo(it);   /* Presidi sicurezza: info sull'elemento */
   if(typeof renderRespField==="function") renderRespField(it);     /* Decisione 4A: responsabile ereditato/eccezione */
@@ -25870,7 +25871,7 @@ document.getElementById("grpMirror").addEventListener("click", mirrorSel);
     panelTab=t.getAttribute("data-tab"); syncPanelTabs();
     var p=document.getElementById("props"); if(p) p.scrollTop=0;
   });
-  group("Etichetta", null, ["pLblModeWrap","pLabelWrap","pAbbrWrap","pLabel2Wrap"]);
+  group("Etichetta", null, ["pLblModeWrap","pLabelWrap","pAbbrWrap","pLabel2Wrap","pMicModWrap"]);   /* pMicModWrap (04/12/2026): il microfono scelto dalla ricerca sta qui, sempre in vista: il gruppo «Microfono» è dietro «Mostra tutte le opzioni» */
   /* …e una stage box non è un microfono. Modello, ingressi, uscite e porte fisiche stavano sotto
      l'intestazione «Microfono» perché il gruppo era nato per tutto ciò che riguarda la ripresa:
      ma chi legge un'intestazione la legge come una promessa sul contenuto. */
@@ -26051,6 +26052,22 @@ function renderModelField(it){
     rows.forEach(function(r){ var o=document.createElement("option"); o.value=r.id; o.textContent=(r.brand||"")+" "+(r.model||""); sel.appendChild(o); });
     sel.value="";
   });
+}
+/* MICROFONO SCELTO DALLA RICERCA (04/12/2026, rilettura PR #258, D1): chi posa «Shure SM58» deve vedere nel pannello che l'elemento
+   porta quel modello, e poterlo togliere. Una riga «Microfono: Shure SM58 ✕» sullo stile del «Modello reale», visibile di serie (gruppo
+   «Etichetta», l'unico sempre aperto che parla dell'elemento), solo per i tipi di MICMOD_TIPI e solo se l'elemento ha un micMod valido. ✕ = torna al predefinito del tipo (delete micMod,
+   con Annulla/Ripeti e salvataggio come ogni altra modifica). Se c'è un «Modello reale» (Equipment Intelligence) la riga non compare:
+   in channel list vince quello, e la riga direbbe una cosa che il foglio non scrive. Non cambia PDF né file. */
+function renderMicModField(it){
+  var w=document.getElementById("pMicModWrap"); if(!w) return;
+  var k=(it && typeof micModDi==="function") ? micModDi(it) : null;
+  if(!k || (typeof equipName==="function" && equipName(it))){ w.style.display="none"; w.innerHTML=""; return; }
+  var d=MIC_DB[k], nome=d ? (d.brand+" "+d.model) : k;
+  w.style.display="flex";
+  w.innerHTML='<span style="color:var(--accent,#0d9488);font-weight:600">'+esc(t("proprieta.microfono",{nome:nome}))+'</span>'
+    +'<button type="button" id="pMicModRm" title="'+esc(t("proprieta.microfonoTorna"))+'" aria-label="'+esc(t("proprieta.microfonoTorna"))+'" style="margin-left:auto;border:none;background:none;cursor:pointer;color:var(--text-3,#9ca3af);font-size:14px;padding:0 4px">✕</button>';
+  var rm=document.getElementById("pMicModRm");
+  if(rm) rm.onclick=function(){ mutSel(function(x){ delete x.micMod; }); renderProps(); };
 }
 /* PRODUZIONE (fase 3): tendina "Utilizzo" per gli elementi regia (ITEM_USO). "— non specificato —" =
    nessuna assunzione; il valore vive sull'item (it.uso) e alimenta regole/rider in fase 4. */
@@ -44076,6 +44093,13 @@ function pdfTxtRighe(s, w, pt, bold){
   var parole=String(s==null?"":s).trim().split(/\s+/).filter(Boolean), out=[], r="";
   /* «2× Violino»: la quantità davanti resta attaccata al nome (mai «2×» da sola in fondo a una riga: al buio si leggerebbe un violino solo) */
   parole=parole.reduce(function(a, p){ if(a.length && /^\d+×$/.test(a[a.length-1])) a[a.length-1]+=" "+p; else a.push(p); return a; }, []);
+  /* «4 con 48V» / «4 with 48V» (riga dei microfoni del rider, 04/12/2026, rilettura PR #258 N2): il numero, «con/with» e i volt non si separano mai
+     (in inglese andava a capo spezzando «4 with | 48V»). Stessa idea della quantità «2×». Vale in italiano e in inglese: le parole sono già tradotte. */
+  parole=parole.reduce(function(a, p){
+    var n=a.length;
+    if(n && /^\d+V$/.test(p) && /^(con|with)$/.test(a[n-1])){ a[n-1]+=" "+p; if(n>1 && /^\d+$/.test(a[n-2])){ a[n-2]+=" "+a.pop(); } }
+    else a.push(p);
+    return a; }, []);
   parole.forEach(function(p){
     var prova=r ? r+" "+p : p;
     if(pdfTxtW(prova, pt, bold)<=w){ r=prova; return; }
