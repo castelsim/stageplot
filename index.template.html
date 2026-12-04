@@ -11036,6 +11036,19 @@ function vistaImposta(v){
   render();
   if(typeof renderProps==="function") renderProps();
 }
+/* 04/12/2026, richiesta di Simone: su desktop il selettore sta nella colonna di destra, in basso, subito SOPRA il box «Scrivici: bug, idee»
+   (stesso nodo, stessi pulsanti, stesso stato: si sposta soltanto). Sotto gli 880 px la colonna è un cassetto chiuso: resta sul disegno,
+   in basso a destra, com'era. */
+(function(){ var box=document.getElementById("vlSel"); if(!box || !window.matchMedia) return;
+  var mq=window.matchMedia("(max-width:880px)"), home=box.parentNode, resto=box.nextSibling;
+  function posiziona(){
+    var fb=document.getElementById("fbBox");
+    if(!mq.matches && fb && fb.parentNode){ if(box.nextSibling!==fb) fb.parentNode.insertBefore(box, fb); }
+    else if(box.parentNode!==home){ home.insertBefore(box, resto && resto.parentNode===home ? resto : null); }
+  }
+  posiziona();
+  if(mq.addEventListener) mq.addEventListener("change", posiziona); else if(mq.addListener) mq.addListener(posiziona);
+})();
 (function(){ var box=document.getElementById("vlSel"); if(!box) return;
   box.addEventListener("click", function(e){ var b=e.target.closest ? e.target.closest("button[data-vl]") : null; if(!b) return; e.stopPropagation(); vistaImposta(b.getAttribute("data-vl")); });
 })();

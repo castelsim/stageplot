@@ -4331,6 +4331,11 @@ body.dark .cfm-ico.neutro{background:#12333a;color:#7dd3c8}
 .vl-sel button{border:0;background:transparent;color:var(--text);font:600 13px var(--font-ui);padding:0 12px;min-height:30px;border-radius:999px;cursor:pointer;white-space:nowrap}
 .vl-sel button.on{background:var(--accent);color:#fff}
 .vl-sel .vl-sm{display:none}
+/* Nella colonna di destra (desktop, dal 04/12): in fondo, a destra, subito sopra «Scrivici: bug, idee». Il margin-top:auto del selettore
+   prende il posto di quello del box, che resta attaccato sotto. */
+#props .vl-sel{position:static;align-self:flex-end;margin:14px 0 10px;box-shadow:none;flex:0 0 auto}
+#props .vl-sel:not([hidden]) + #fbBox{margin-top:0}
+#props .vl-sel:not([hidden]){margin-top:auto}
 @media (max-width:880px){
   .vl-sel button{min-height:44px;padding:0 10px;font-size:12px}
   .vl-sel .vl-lg{display:none}
