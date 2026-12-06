@@ -94,6 +94,22 @@ test("3. ogni lingua: chiavi note, stessi segnaposto, plurali completi, e tutte 
   for (const b of basiIt) { assert.ok(it[b + "_one"] != null && it[b + "_other"] != null, "it: la famiglia «" + b + "» vuole _one e _other"); assert.equal(it[b], undefined, "«" + b + "» esiste sia come chiave sia come famiglia"); }
 });
 
+test("3b. deploy e service worker conoscono ogni lingua: precache, rsync con le 3 esclusioni, rete-prima su /i18n/ (D3 della rilettura di #256)", () => {
+  const sw = readFileSync(join(radice, "sw.js"), "utf8");
+  const wf = readFileSync(join(radice, ".github/workflows/pages.yml"), "utf8");
+  const pre = sw.slice(sw.indexOf("var PRECACHE = ["), sw.indexOf("];", sw.indexOf("var PRECACHE = [")));
+  assert.ok(pre.includes("PRECACHE"), "premessa: c'è il PRECACHE");
+  const da = Object.entries(lingue).filter(([, meta]) => !meta.fonte).map(([l]) => l);
+  assert.ok(da.length >= 1, "premessa: almeno una lingua non fonte");
+  for (const l of da) assert.ok(pre.includes('"/i18n/' + l + '.json"'), "sw.js: «/i18n/" + l + ".json» manca dal PRECACHE (offline non si apre in quella lingua)");
+  const i = wf.indexOf("rsync -a"), j = wf.indexOf("./_site/", i);
+  assert.ok(i > -1 && j > i, "premessa: c'è il passo rsync di pages.yml");
+  const rs = wf.slice(i, j).replace(/\\\n/g, " ").split(/\s+/);
+  assert.ok(rs.includes("i18n"), "pages.yml: la cartella «i18n» non è fra quelle pubblicate (404 online sull'inglese)");
+  for (const f of ["it.json", "lingue.json", "cricchetto.json"]) assert.ok(rs.includes("--exclude='i18n/" + f + "'"), "pages.yml: i18n/" + f + " non deve essere pubblicato (--exclude mancante)");
+  assert.ok(/var shell\s*=[^;]*indexOf\("\/i18n\/"\)\s*===\s*0/.test(sw), "sw.js: /i18n/ deve essere «rete prima» (i testi vanno d'accordo con l'app.js pubblicato)");
+});
+
 /* ---------- il modulo runtime, da solo, in un vm ---------- */
 function Elemento(attrs, figli) {
   const e = { nodeType: 1, attrs: { ...attrs }, childNodes: [], getAttribute(a) { return this.attrs[a] == null ? null : this.attrs[a]; }, setAttribute(a, v) { this.attrs[a] = String(v); } };
