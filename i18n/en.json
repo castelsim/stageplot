@@ -239,5 +239,9 @@
   "primoPasso.basso": "Bass",
   "primoPasso.tastiera": "Keys",
   "primoPasso.altro": "Search for more ›",
-  "primoPasso.nota": "One item at a time, drawn to real scale."
+  "primoPasso.nota": "One item at a time, drawn to real scale.",
+  "primoPasso2.gruppo": "Add more items to the stage",
+  "primoPasso2.titolo": "What's next?",
+  "primoPasso2.altro": "More ›",
+  "primoPasso2.chiudi": "Don't show again"
 }
