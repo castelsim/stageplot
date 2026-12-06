@@ -40743,7 +40743,7 @@ t("I18N L3.0: Esporta — la prima voce dice «Come l'app · Italiano» o «· E
   const src = leggiTemplate(), it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
   eq(it["esporta.docComeApp"], "Come l'app · {lingua}", "italiano identico a prima («Come l'app · Italiano»)"); eq(en["esporta.docComeApp"], "Same as the app · {lingua}");
   ok(src.indexOf('<option value="" selected>Come l\'app · Italiano</option>') > -1, "il testo di partenza dell'HTML è quello di sempre");
-  ok(/l\.options\[0\]\.textContent=uiT\("esporta\.docComeApp",\{lingua: \(typeof I18N!=="undefined" && I18N\.lang==="en"\) \? "English" : "Italiano"\}\)/.test(src), "la voce segue la lingua dell'app (non quella del documento)");
+  ok(/l\.options && l\.options\[0\] && l\.options\[0\]\.value===""\) l\.options\[0\]\.textContent=uiT\("esporta\.docComeApp",\{lingua: \(typeof I18N!=="undefined" && I18N\.lang==="en"\) \? "English" : "Italiano"\}\)/.test(src), "la voce segue la lingua dell'app (non quella del documento)");
   ok(/function i18nLinguaCambiata\(\)\{[\s\S]*?docEsteroSincronizza\(\);\s*if\(docLinguaScelta\(\)===""\)\{ render\(\);/.test(src), "se il progetto non ha scelta, palco e pannelli si ridisegnano");
   ok(/i18nApplica\(\);\s*try\{ if\(typeof i18nLinguaCambiata==="function"\) i18nLinguaCambiata\(\); \}catch\(e\)\{\}/.test(readFileSync(join(root, "src/i18n.js"), "utf8")), "i18nImposta avvisa l'app dopo aver cambiato i testi");
   /* a runtime: con l'app in inglese e nessuna scelta la funzione riallinea il menu e il badge (DOM finto del loader: basta che non lanci e non salvi) */

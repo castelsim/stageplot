@@ -47990,7 +47990,7 @@ function i18nLinguaCambiata(){
 function docEsteroSincronizza(){
   var l=document.getElementById("pdfDocLingua"), u=document.getElementById("pdfDocUnita"), h=document.getElementById("pdfDocUnitaHint");
   if(l) l.value=docLinguaScelta(); if(u) u.value=docUnita();   /* Esporta: «come l'app» (assente) / Italiano / English */
-  if(l && l.options[0] && l.options[0].value==="") l.options[0].textContent=uiT("esporta.docComeApp",{lingua: (typeof I18N!=="undefined" && I18N.lang==="en") ? "English" : "Italiano"});   /* «Come l'app · English» con l'app in inglese, «· Italiano» altrimenti (anche in pseudo-lingua) */
+  if(l && l.options && l.options[0] && l.options[0].value==="") l.options[0].textContent=uiT("esporta.docComeApp",{lingua: (typeof I18N!=="undefined" && I18N.lang==="en") ? "English" : "Italiano"});   /* «Come l'app · English» con l'app in inglese, «· Italiano» altrimenti (anche in pseudo-lingua) */
   ["docLangSel","docLangSelM"].forEach(function(id){ var e=document.getElementById(id); if(e) e.value=docLingua(); });   /* barra in alto e Menu del telefono */
   var _ch=document.getElementById("docChip"); if(_ch) _ch.hidden=!docEn();   /* avviso sul palco: solo se il documento non è italiano */
   ["unitSel","unitSelM"].forEach(function(id){ var e=document.getElementById(id); if(e) e.value=docUnita(); });   /* barra in alto e Menu del telefono */
