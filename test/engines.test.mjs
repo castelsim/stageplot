@@ -28935,6 +28935,36 @@ t("pdfProntoDecidi: chi vede la barra «Scarica il PDF» e quando", () => {
   ok(!d({ ingombro: true }), "«Cosa manca?» aperta, suggerimento o messaggio in basso: no (D3/D5)");
   ok(!d({ esportato: true }) && d({ esportato: false }), "progetto già esportato (altro dispositivo, prima del 14/11): niente «è pronto» (D6)");
 });
+/* «Cosa suona sul tuo palco?» — il primo elemento in un tocco (06/12/2026, onboarding) */
+t("primoPassoDecidi: chi vede la scheda del primo elemento e quando", () => {
+  const d = (o) => A.primoPassoDecidi(Object.assign({ altrui: false, bloccato: false, editorElemento: false, onboarded: false, deep: false, elementi: 0 }, o));
+  ok(d({}), "palco vuoto, mai posato niente su questo dispositivo: sì");
+  ok(!d({ elementi: 1 }), "col primo elemento sparisce (anche posato dal catalogo)");
+  ok(!d({ onboarded: true }), "chi ha già posato un elemento in passato non la vede mai più (sp_onboarded)");
+  ok(!d({ altrui: true }), "mai su un documento altrui, in sola lettura o nel PDF");
+  ok(!d({ bloccato: true }), "mai su un progetto o una versione bloccati");
+  ok(!d({ editorElemento: true }), "mai dentro «Crea elemento»");
+  ok(!d({ deep: true }), "mai nelle viste di prova/QA (?view=, ?export=…)");
+  ok(!A.primoPassoDecidi(null) && !A.primoPassoDecidi(undefined), "senza dati: no");
+});
+t("primo elemento in un tocco: sorgenti (5 tipi veri del catalogo, stesso gesto del catalogo, non blocca, mai nel PDF, riga SVG cede)", () => {
+  const blocco = appjs.slice(appjs.indexOf("var PRIMOPASSO_TIPI"), appjs.indexOf("window.primoPassoAggiorna=primoPassoAggiorna"));
+  ok(blocco.length > 500, "il blocco c'è");
+  const tipi = JSON.parse(blocco.match(/var PRIMOPASSO_TIPI=(\[[^\]]*\])/)[1]);
+  ok(tipi.length === 5 && tipi.every((k) => A.TYPES[k]), "cinque tipi che esistono nel catalogo: " + tipi.join(","));
+  ok(["Cantante", "Batteria", "Chitarra elettrica", "Basso elettrico", "Tastiera"].every((n, i) => A.TYPES[tipi[i]].nome === n), "voce, batteria, chitarra elettrica, basso elettrico, tastiera");
+  ok(/addItem\(tipo, rotPosaCatalogo\(tipo\)\)/.test(blocco), "stesso gesto del clic sul catalogo");
+  ok(/localStorage\.getItem\("sp_onboarded"\)/.test(blocco) && !/localStorage\.setItem/.test(blocco), "legge sp_onboarded, non scrive niente");
+  ok(!/\.focus\(\)/.test(blocco.replace(/var q=document\.getElementById\("catSearch"\); if\(q\) try\{ q\.focus\(\); \}catch\(_e\)\{\}/, "")), "non prende mai il fuoco da sola (solo «Cerca altro» lo porta sulla ricerca)");
+  ok(/\.modal:not\(\[hidden\]\)/.test(blocco) && /#catalog\.open, #mList\.open, #mSheet\.open/.test(blocco), "finestre e cassetti del telefono la nascondono");
+  ok(/#primoPasso\{[^}]*pointer-events:none/.test(stylesCss) && /#primoPasso \.pp1-chip\{pointer-events:auto/.test(stylesCss), "il contenitore non ruba i clic al palco, solo i tasti");
+  ok(/@media print\{ #primoPasso\{display:none\} \}/.test(stylesCss) && /@media \(max-width:880px\)\{[^}]*min-height:44px/.test(stylesCss), "mai in stampa; su telefono tasti da 44 px");
+  ok(/appendChild\(el\)/.test(blocco) && !/#svg|stageLayer|__cabStatic\s*=/.test(blocco.replace(/window\.__cabStatic/, "")), "HTML fuori dal disegno: non entra nel PDF né nel PNG");
+  const fn = appjs.slice(appjs.indexOf("function stageEmptyHintMarkup"), appjs.indexOf("var PRIMOPASSO_TIPI"));
+  ok(/primoPassoDecidi\(primoPassoDati\(\)\)\) return '';/.test(fn), "la riga grigia del palco vuoto cede alla scheda per chi è nuovo");
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+  for (const k of ["gruppo", "titolo", "voce", "batteria", "chitarra", "basso", "tastiera", "altro", "nota"]) ok(it["primoPasso." + k] && en["primoPasso." + k], "testo " + k + " in italiano e inglese");
+});
 t("pdfProntoTesto: senza nome lo dice, con nome tace", () => {
   ok(A.pdfProntoTesto({ titolo: "" }).daNome && /manca il nome/.test(A.pdfProntoTesto({ titolo: "  " }).nota), "titolo vuoto: nota sul nome");
   ok(!A.pdfProntoTesto({ titolo: "Teatro Sociale v1" }).daNome && A.pdfProntoTesto({ titolo: "X" }).nota === "", "con titolo: niente nota");
@@ -33714,9 +33744,9 @@ t("posati dal catalogo, tastiere/pad/computer/pedaliera/asta nascono col musicis
   eq(A.rotPosaCatalogo("tastiera", { rot: 90 }).rot, 90, "una rotazione già decisa (es. aggancio) resta");
   ok(A.rotPosaCatalogo("tastiera", undefined).rot == null && A.rotPosaCatalogo("tastiera", undefined).fig === true, "la Tastiera dal catalogo (20/11/2026) nasce col tastierista: nessun giro, tasti verso il pubblico (vedi test «TASTIERISTA»)");
   eq(A.rotPosaCatalogo("tastiera", { look: "schematico" }).rot, 180, "Tastiera «Strumento»: girata, i tasti verso chi suona");
-  /* i quattro punti di posa dal catalogo: clic, recenti, ricerca veloce, trascinamento */
+  /* i punti di posa dal catalogo: clic, recenti, ricerca veloce, trascinamento + i cinque tasti del palco vuoto */
   const usi = appjs.match(/addItem\([a-z.]+, *rotPosaCatalogo\(/g) || [];
-  eq(usi.length, 4, "clic, recenti, ricerca veloce e trascinamento passano da rotPosaCatalogo");
+  eq(usi.length, 5, "clic, recenti, ricerca veloce, trascinamento e la scheda «Cosa suona sul tuo palco?» (06/12) passano da rotPosaCatalogo");
   ok(/rotazione:"rot in gradi, senso orario; 0 = elemento rivolto verso il pubblico; eccezione: tastiere[^"]*a 180/.test(appjs), "la spiegazione per l'IA dice l'eccezione");
 });
 t("Postazione ↔ Strumento solo: lo stage piano tiene il musicista dalla stessa parte", () => {

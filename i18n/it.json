@@ -230,5 +230,14 @@
   "pa.mistoMsg": "Casse di tipo diverso sullo stesso canale: serve un altro finale o un canale in più.",
   "pa.mistoPerche": "Sub, spie e array non vanno in parallelo sullo stesso canale: hanno risposta e carico diversi. Canali interessati: {canali}. L'export non si ferma.",
   "proprieta.microfono": "Microfono: {nome}",
-  "proprieta.microfonoTorna": "Torna al microfono predefinito"
+  "proprieta.microfonoTorna": "Torna al microfono predefinito",
+  "primoPasso.gruppo": "Metti il primo elemento sul palco",
+  "primoPasso.titolo": "Cosa suona sul tuo palco?",
+  "primoPasso.voce": "Voce",
+  "primoPasso.batteria": "Batteria",
+  "primoPasso.chitarra": "Chitarra",
+  "primoPasso.basso": "Basso",
+  "primoPasso.tastiera": "Tastiera",
+  "primoPasso.altro": "Cerca altro ›",
+  "primoPasso.nota": "Un elemento alla volta, in scala reale."
 }

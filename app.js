@@ -17,7 +17,7 @@
    Lingua dell'app (L2): solo con ?lang=en (inglese) o ?lang=xx (pseudo-lingua: ogni testo diventa «[Ŝàlvà~~~]», più
    lungo del 35 %, per vedere subito cosa non è estratto e cosa trabocca). Nessun selettore, nessun rilevamento dal
    browser: sono L4. La lingua dell'app è una preferenza della persona, MAI nel progetto (docLang resta quella del documento). */
-var I18N_BUILD={"it":{"barra.libero":"Libero","barra.soloOggetti":"Solo oggetti","esporta.annulla":"Annulla","esporta.chiudi":"Chiudi","esporta.errore":"Errore: {msg}","esporta.foglioCambiScaricato_one":"✓ Foglio dei cambi scaricato ({n} pagina).","esporta.foglioCambiScaricato_other":"✓ Foglio dei cambi scaricato ({n} pagine).","esporta.foglioTeatroScaricato_one":"✓ Foglio per il teatro scaricato ({n} pagina, A4).","esporta.foglioTeatroScaricato_other":"✓ Foglio per il teatro scaricato ({n} pagine, A4).","esporta.generoBreve":"Genero…","esporta.generoFoglioCambi":"Genero il foglio dei cambi…","esporta.generoFoglioTeatro":"Genero il foglio per il teatro…","esporta.generoPalcoEsterni":"Genero il palco per esterni…","esporta.generoPdf":"Genero il PDF…","esporta.orientOrizzontale":"orizzontale","esporta.orientVerticale":"verticale","esporta.pacchettoProgresso":"Genero {i} di {n}: {nome}…","esporta.palcoEsterniScaricato":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}).","esporta.palcoEsterniScaricatoParziale":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}) — stampata solo la parte centrale che ci sta nel foglio.","pa.mistoMsg":"Casse di tipo diverso sullo stesso canale: serve un altro finale o un canale in più.","pa.mistoPerche":"Sub, spie e array non vanno in parallelo sullo stesso canale: hanno risposta e carico diversi. Canali interessati: {canali}. L'export non si ferma.","proprieta.microfono":"Microfono: {nome}","proprieta.microfonoTorna":"Torna al microfono predefinito"},"lingue":["en"]};
+var I18N_BUILD={"it":{"barra.libero":"Libero","barra.soloOggetti":"Solo oggetti","esporta.annulla":"Annulla","esporta.chiudi":"Chiudi","esporta.errore":"Errore: {msg}","esporta.foglioCambiScaricato_one":"✓ Foglio dei cambi scaricato ({n} pagina).","esporta.foglioCambiScaricato_other":"✓ Foglio dei cambi scaricato ({n} pagine).","esporta.foglioTeatroScaricato_one":"✓ Foglio per il teatro scaricato ({n} pagina, A4).","esporta.foglioTeatroScaricato_other":"✓ Foglio per il teatro scaricato ({n} pagine, A4).","esporta.generoBreve":"Genero…","esporta.generoFoglioCambi":"Genero il foglio dei cambi…","esporta.generoFoglioTeatro":"Genero il foglio per il teatro…","esporta.generoPalcoEsterni":"Genero il palco per esterni…","esporta.generoPdf":"Genero il PDF…","esporta.orientOrizzontale":"orizzontale","esporta.orientVerticale":"verticale","esporta.pacchettoProgresso":"Genero {i} di {n}: {nome}…","esporta.palcoEsterniScaricato":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}).","esporta.palcoEsterniScaricatoParziale":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}) — stampata solo la parte centrale che ci sta nel foglio.","pa.mistoMsg":"Casse di tipo diverso sullo stesso canale: serve un altro finale o un canale in più.","pa.mistoPerche":"Sub, spie e array non vanno in parallelo sullo stesso canale: hanno risposta e carico diversi. Canali interessati: {canali}. L'export non si ferma.","primoPasso.altro":"Cerca altro ›","primoPasso.basso":"Basso","primoPasso.batteria":"Batteria","primoPasso.chitarra":"Chitarra","primoPasso.gruppo":"Metti il primo elemento sul palco","primoPasso.nota":"Un elemento alla volta, in scala reale.","primoPasso.tastiera":"Tastiera","primoPasso.titolo":"Cosa suona sul tuo palco?","primoPasso.voce":"Voce","proprieta.microfono":"Microfono: {nome}","proprieta.microfonoTorna":"Torna al microfono predefinito"},"lingue":["en"]};
 var I18N={lang:"it", dict:{it:(I18N_BUILD.it||{})}, caricando:{}, orig:(typeof WeakMap==="function"?new WeakMap():null)};
 
 /* Pseudo-lingua: lettere accentate, testo più lungo del 35 %, segnaposto {x}, tag e &entità intatti */
@@ -21836,12 +21836,72 @@ function auditFixOpenChan(){ var b=document.getElementById("bChanList"); if(b) b
 function stageEmptyHintMarkup(){
   if((state.items||[]).length) return '';
   if(window.__cabStatic || document.body.classList.contains("viewmode")) return '';   /* mai nel PDF ne' in sola lettura */
+  if(primoPassoDecidi(primoPassoDati())) return '';   /* chi non ha mai posato niente ha la scheda «Cosa suona sul tuo palco?» (sotto): una frase sola, non due */
   var W=state.stage.w, D=state.stage.d;
   var testo = (typeof isMobile==="function" && isMobile())
     ? 'Tocca «Aggiungi» qui sotto per mettere il primo elemento'
     : 'Cerca o apri una categoria nel catalogo a sinistra: un clic posa l\'elemento sul palco';
   return '<text class="stage-empty-hint" x="'+(W/2)+'" y="'+(D/2)+'" text-anchor="middle" dominant-baseline="middle">'+esc(testo)+'</text>';
 }
+/* «COSA SUONA SUL TUO PALCO?» — IL PRIMO ELEMENTO IN UN TOCCO (06/12/2026, onboarding).
+   Misura anonima 30/11–06/12: delle schede che aprono l'editor solo il 52 % posa un elemento (telefono 39 %, computer 60 %); dopo il
+   primo elemento l'86 % prosegue. Il punto che perde è il foglio bianco: una riga grigia (sul telefono ruotata di 90°) non dice cosa fare.
+   Una scheda piccola al centro dell'area del palco, SOLO per chi non ha mai posato un elemento su questo dispositivo (`sp_onboarded`
+   assente) e a palco vuoto: «Voce · Batteria · Chitarra · Basso · Tastiera · Cerca altro ›». Un tocco = lo stesso gesto del clic sul
+   catalogo (stessa posa, stessi nomi). NON è un popup: non blocca, non prende il fuoco, sparisce al primo elemento (anche
+   posato dal catalogo) e non ha niente da spegnere; è HTML fuori dal disegno, quindi mai nel PDF né nel PNG. Non sono modelli
+   (restano spenti, `modelliAttivi()`): sono cinque elementi singoli. Nessun evento nuovo: si misura con `primo_elemento`/`editor_aperto`. */
+var PRIMOPASSO_TIPI=["cantante","batteria","gtstand","bassstand","tastiera"];   /* Voce · Batteria · Chitarra elettrica · Basso elettrico · Tastiera (gli id del catalogo) */
+function primoPassoDecidi(o){
+  if(!o || o.altrui || o.bloccato || o.editorElemento || o.onboarded || o.deep) return false;
+  return o.elementi===0;
+}
+function primoPassoDati(){
+  var onb=false; try{ onb=!!localStorage.getItem("sp_onboarded"); }catch(_e){}
+  return { altrui:foreignDoc() || !!window.__cabStatic, bloccato:!!(window.__projLocked || window.__verChiusa), editorElemento:custEditorAttivo(),
+    onboarded:onb, elementi:(state.items||[]).length,
+    deep:/[?&](view|export|form|demo|orch|strings|inputaudit|pdfui|pdfgen|shapeqa|rotqa|icone|json)=/.test(location.search) };
+}
+function primoPassoInterrotto(){   /* una cosa alla volta: finestre, cassetti del telefono, modifica d'area, «Cosa manca?», ricerca in corso */
+  var cm=document.getElementById("cloudModal");
+  return !!(document.querySelector(".modal:not([hidden])") || (cm && cm.style.display && cm.style.display!=="none")
+    || document.querySelector("#catalog.open, #mList.open, #mSheet.open") || document.body.classList.contains("area-edit")
+    || (typeof auditActive!=="undefined" && auditActive) || (typeof catSearching==="function" && catSearching()));
+}
+function primoPassoAggiorna(){
+  try{
+    var el=document.getElementById("primoPasso");
+    var ok=primoPassoDecidi(primoPassoDati()) && !primoPassoInterrotto();
+    var mq=document.querySelector("main");
+    if(ok && (!mq || !mq.getClientRects().length)) ok=false;   /* main è fixed: offsetParent è sempre null, si guardano i rettangoli */
+    if(!ok){ if(el && !el.hidden) el.hidden=true; return; }
+    if(!el){
+      el=document.createElement("div"); el.id="primoPasso"; el.setAttribute("role","group"); el.setAttribute("aria-label", t("primoPasso.gruppo"));
+      var h='<p class="pp1-t">'+esc(t("primoPasso.titolo"))+'</p><div class="pp1-chips">';
+      var et={ cantante:t("primoPasso.voce"), batteria:t("primoPasso.batteria"), gtstand:t("primoPasso.chitarra"), bassstand:t("primoPasso.basso"), tastiera:t("primoPasso.tastiera") };
+      PRIMOPASSO_TIPI.forEach(function(k){ h+='<button type="button" class="pp1-chip" data-tipo="'+k+'">'+esc(et[k])+'</button>'; });
+      h+='<button type="button" class="pp1-chip pp1-altro" data-tipo="">'+esc(t("primoPasso.altro"))+'</button></div><p class="pp1-n">'+esc(t("primoPasso.nota"))+'</p>';
+      el.innerHTML=h;
+      el.addEventListener("click", function(e){
+        var b=e.target.closest ? e.target.closest(".pp1-chip") : null; if(!b) return;
+        var tipo=b.getAttribute("data-tipo");
+        if(!tipo){   /* «Cerca altro»: telefono = cassetto «Aggiungi»; computer = il fuoco sulla ricerca del catalogo */
+          if(isMobile()){ if(window.openDrawer) window.openDrawer("cat"); }
+          else { var q=document.getElementById("catSearch"); if(q) try{ q.focus(); }catch(_e){} }
+          primoPassoAggiorna(); return;
+        }
+        if(TYPES[tipo]) addItem(tipo, rotPosaCatalogo(tipo));
+        primoPassoAggiorna();
+      });
+      document.body.appendChild(el);
+    }
+    var q2=mq.getBoundingClientRect();
+    if(q2.width>0){ el.style.left=Math.round(q2.left+q2.width/2)+"px"; el.style.top=Math.round(q2.top+q2.height/2)+"px"; el.style.maxWidth=Math.max(0,Math.round(q2.width-32))+"px"; }
+    el.hidden=false;
+  }catch(e){}
+}
+window.primoPassoAggiorna=primoPassoAggiorna;
+try{ setInterval(primoPassoAggiorna, 500); window.addEventListener("resize", primoPassoAggiorna); setTimeout(primoPassoAggiorna, 300); }catch(e){}
 function stageLayerMarkup(){
   var W=state.stage.w, zy=zonaYSchermo();   /* mai sopra un nome (25/11) */
   return stageFloorMarkup()+stageDimsMarkup()
