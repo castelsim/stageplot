@@ -2120,7 +2120,7 @@ svg.names-hidden .orc-name{display:none}
     body{display:block;height:100%}
     #mTop{display:block}
     /* A′: bande = barra alta (titolo+chip+? · palco+↶↷⤢) | palco a tutta altezza | dock */
-    main{position:fixed;top:56px;left:0;right:0;bottom:calc(53px + env(safe-area-inset-bottom,0px));background:var(--canvas-bg)}
+    main{position:fixed;top:56px;left:0;right:0;bottom:calc(53px + var(--pp2-h,0px) + env(safe-area-inset-bottom,0px));background:var(--canvas-bg)}   /* --pp2-h: fascia di «E poi?» (onboarding L2), 0 quando non c'è */
     /* PANNELLO-HUB: nascosto di default (canvas pieno); appare con selezione o pannelli (palco/evento/channel list) */
     /* `body #props` e non `#props`: più in basso nel file c'è `#props{display:flex}` (riga ~2310),
        senza media query e con la stessa specificità — e a parità vince l'ultima scritta. Risultato:
@@ -2152,7 +2152,7 @@ svg.names-hidden .orc-name{display:none}
        Resta in vista anche col pannello aperto, appoggiata sopra di lui. Altezze in due token, così
        palco, testa e cassetto fanno i conti con lo stesso numero. */
     :root{--peek-h:118px;--drawer-h:42vh}
-    body.m-has-sel:not(.props-expanded) main{bottom:calc(var(--peek-h) + 53px + env(safe-area-inset-bottom,0px))}
+    body.m-has-sel:not(.props-expanded) main{bottom:calc(var(--peek-h) + 53px + var(--pp2-h,0px) + env(safe-area-inset-bottom,0px))}
     #mPeek{display:none;position:fixed;left:0;right:0;top:auto;bottom:calc(53px + env(safe-area-inset-bottom,0px));z-index:31;height:var(--peek-h);box-sizing:border-box;
       flex-direction:column;gap:6px;padding:4px 12px 10px;background:var(--surface);border-top:1px solid var(--border);border-radius:16px 16px 0 0;box-shadow:0 -6px 20px rgba(0,0,0,.1)}
     body.m-has-sel #mPeek{display:flex}
@@ -4662,3 +4662,21 @@ body.dark #pdfPronto{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 @media (max-width:880px){ #primoPasso{padding:14px 14px 12px} #primoPasso .pp1-chip{min-height:44px;font-size:15px;padding:0 18px} }
 @media print{ #primoPasso{display:none} }
+/* «E poi?» (onboarding L2, 06/12/2026): una riga bassa sul telefono, in una fascia sua sopra il foglio dell'elemento (o sopra il dock).
+   `main` cede la stessa altezza (--pp2-h) finché la riga c'è: non copre né il palco né i comandi. Stessi tasti e stesso stile di #primoPasso. */
+#primoPasso2{display:none}
+@media (max-width:880px){
+  body.pp2-on{--pp2-h:44px}
+  #primoPasso2:not([hidden]){display:flex;align-items:center;gap:8px;position:fixed;left:0;right:0;bottom:calc(53px + env(safe-area-inset-bottom,0px));height:var(--pp2-h,44px);box-sizing:border-box;padding:0 4px 0 12px;z-index:29;background:var(--surface,#fff);border-top:1px solid var(--border);color:var(--text)}
+  body.m-has-sel:not(.props-expanded) #primoPasso2{bottom:calc(var(--peek-h) + 53px + env(safe-area-inset-bottom,0px))}
+  body.props-expanded #primoPasso2,body.stage-edit #primoPasso2,body.evento-edit #primoPasso2,body.scaletta-edit #primoPasso2,body.cambi-edit #primoPasso2,body.chan-edit #primoPasso2,body.tech-open #primoPasso2,body.cm-open #primoPasso2,body.area-edit #primoPasso2,body.vers-edit #primoPasso2,body.viewmode #primoPasso2{display:none}
+  #primoPasso2 .pp2-t{flex:0 0 auto;font-size:13px;font-weight:700;color:var(--text-2)}
+  #primoPasso2 .pp2-chips{flex:1 1 auto;min-width:0;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  #primoPasso2 .pp2-chips::-webkit-scrollbar{display:none}
+  #primoPasso2 .pp2-chip{flex:0 0 auto;height:36px;border:1px solid var(--border);background:var(--surface,#fff);color:var(--text);font:inherit;font-size:14px;font-weight:600;line-height:1;padding:0 14px;border-radius:999px;cursor:pointer}
+  #primoPasso2 .pp2-chip:active{background:var(--accent-tint);border-color:var(--accent-soft)}
+  #primoPasso2 .pp2-altro{border-style:dashed;color:var(--accent-strong);font-weight:500}
+  #primoPasso2 .pp2-x{flex:0 0 auto;width:44px;height:44px;border:none;background:none;color:var(--text-2);font-size:16px;line-height:1;cursor:pointer}
+  #primoPasso2 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+}
+@media print{ #primoPasso2{display:none} }

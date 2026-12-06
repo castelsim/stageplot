@@ -239,5 +239,9 @@
   "primoPasso.basso": "Basso",
   "primoPasso.tastiera": "Tastiera",
   "primoPasso.altro": "Cerca altro ›",
-  "primoPasso.nota": "Un elemento alla volta, in scala reale."
+  "primoPasso.nota": "Un elemento alla volta, in scala reale.",
+  "primoPasso2.gruppo": "Aggiungi altri elementi al palco",
+  "primoPasso2.titolo": "E poi?",
+  "primoPasso2.altro": "Altro ›",
+  "primoPasso2.chiudi": "Non mostrare più"
 }

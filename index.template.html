@@ -8934,6 +8934,7 @@ window.addEventListener("storage",function(e){
    | sp_invitoSalva                          | local   | tieni      | invito a salvare dopo il PDF: volte mostrato, «no», «accesso»
    | stageplot_theme                         | local   | tieni      | tema chiaro/scuro
    | sp_welcome, sp_onboarded, sp_dragHint   | local   | tieni      | benvenuto e suggerimenti già visti
+   | sp_pp2                                  | local   | tieni      | «E poi?» (onboarding L2): "1" = ha visto la scheda del primo elemento, "0" = spenta o finita
    | sp_funzioni (+ vecchia sp_props_pro)    | local   | tieni      | funzioni avanzate (preferenza, sta anche nell'account)
    | sp_catRecenti                           | local   | tieni      | recenti del catalogo: nomi di strumenti, non progetti
    | sp_advListe, sp_assPos, sp_noAssunzioni,| local   | tieni      | preferenze di pannelli e viste
@@ -8941,7 +8942,7 @@ window.addEventListener("storage",function(e){
    La rubrica NON è nel browser: sta nell'account (window.__cloud.rubrica, cache solo in memoria).
    Una chiave nuova va aggiunta qui: il test «ogni chiave scritta dall'app è classificata» la cerca. */
 var USCITA_SEGNALE="sp_uscita";
-var USCITA_TIENI_LOCAL={stageplot_theme:1, sp_welcome:1, sp_onboarded:1, sp_dragHint:1, sp_funzioni:1, sp_props_pro:1,
+var USCITA_TIENI_LOCAL={stageplot_theme:1, sp_welcome:1, sp_onboarded:1, sp_dragHint:1, sp_pp2:1, sp_funzioni:1, sp_props_pro:1,
   sp_exportNudge:1, sp_rigaProgetto:1, sp_parere:1, sp_catRecenti:1, sp_advListe:1, sp_assPos:1, sp_noAssunzioni:1, sp_rail:1, sp_vistaRuotata:1, sp_unitaCA:1};
 var USCITA_TIENI_SESSION={sp_loginPrompt:1};
 function uscitaChiaveDaCancellare(k, area){
@@ -22930,6 +22931,7 @@ function primoPassoDecidi(o){
   if(!o || o.altrui || o.bloccato || o.editorElemento || o.onboarded || o.deep) return false;
   return o.elementi===0;
 }
+function primoPassoPosa(tipo){ if(TYPES[tipo]) addItem(tipo, rotPosaCatalogo(tipo)); }   /* l'unico punto in cui i tasti posano: stesso gesto del clic sul catalogo (usato anche da «E poi?», sotto) */
 function primoPassoDati(){
   var onb=false; try{ onb=!!localStorage.getItem("sp_onboarded"); }catch(_e){}
   return { altrui:foreignDoc() || !!window.__cabStatic, bloccato:!!(window.__projLocked || window.__verChiusa), editorElemento:custEditorAttivo(),
@@ -22964,7 +22966,7 @@ function primoPassoAggiorna(){
           else { var q=document.getElementById("catSearch"); if(q) try{ q.focus(); }catch(_e){} }
           primoPassoAggiorna(); return;
         }
-        if(TYPES[tipo]) addItem(tipo, rotPosaCatalogo(tipo));
+        primoPassoPosa(tipo);
         primoPassoAggiorna();
       });
       document.body.appendChild(el);
@@ -22976,6 +22978,77 @@ function primoPassoAggiorna(){
 }
 window.primoPassoAggiorna=primoPassoAggiorna;
 try{ setInterval(primoPassoAggiorna, 500); window.addEventListener("resize", primoPassoAggiorna); setTimeout(primoPassoAggiorna, 300); }catch(e){}
+/* «E POI?» — L2 DELL'ONBOARDING (06/12/2026). Dopo il primo elemento, sul telefono, 7 schede su 18 si fermano (attivati/primo elemento
+   61 %; computer 98 %): il cassetto «Aggiungi» è l'unica via e non dice cosa mettere dopo. Finché i posati sono 1 o 2, e solo per chi
+   ha visto la scheda del primo elemento su questo telefono, una riga bassa e sottile sopra il foglio dell'elemento: «E poi?» +
+   i tasti non ancora posati (gli stessi cinque di «Cosa suona sul tuo palco?») + «Altro ›» + ✕ che la spegne per sempre. Sparisce
+   al 3° elemento. Occupa una fascia sua (riserva l'altezza a `main`, `--pp2-h`): non copre il disegno né i comandi. Solo telefono
+   (il computer arriva già al 98 %: niente da aggiungere per chi non ne ha bisogno). HTML fuori dal disegno: mai nel PDF né nel PNG né
+   nel progetto salvato. Memoria locale: UNA chiave di interfaccia, `sp_pp2` ("1" = ha visto la scheda del primo elemento su questo
+   telefono; "0" = spenta con ✕ o finita a 3 elementi), come `sp_onboarded`: nessun dato del progetto, nessun evento, nessuna migrazione. */
+function primoPasso2Decidi(o){   /* → i tasti da proporre (tipi non ancora posati), oppure null = niente riga */
+  if(!o || !o.mobile || o.altrui || o.bloccato || o.editorElemento || o.deep || o.stato!=="1") return null;
+  var n=o.elementi|0; if(n<1 || n>2) return null;
+  var posati=o.tipi||[], r=PRIMOPASSO_TIPI.filter(function(k){ return posati.indexOf(k)<0; });
+  return r.length ? r : null;
+}
+function primoPasso2Dati(){
+  var st=null; try{ st=localStorage.getItem("sp_pp2"); }catch(_e){}
+  var o=primoPassoDati();
+  return { mobile:isMobile() && window.innerHeight>=500, altrui:o.altrui, bloccato:o.bloccato, editorElemento:o.editorElemento, deep:o.deep,
+    stato:st, elementi:(state.items||[]).length, tipi:(state.items||[]).map(function(i){ return i.type; }) };
+}
+function primoPasso2Interrotto(){   /* una cosa alla volta: finestre e pannelli grandi. I cassetti «Aggiungi»/«Elementi» stanno SOPRA la riga e non la tolgono */
+  var cm=document.getElementById("cloudModal"), b=document.body;
+  return !!(document.querySelector(".modal:not([hidden])") || (cm && cm.style.display && cm.style.display!=="none")
+    || b.classList.contains("props-expanded") || b.classList.contains("area-edit") || b.classList.contains("viewmode")
+    || (typeof auditActive!=="undefined" && auditActive));
+}
+function primoPasso2Segna(v){ try{ if(localStorage.getItem("sp_pp2")!==v) localStorage.setItem("sp_pp2",v); }catch(_e){} }
+function primoPasso2Aggiorna(){
+  try{
+    var d=primoPasso2Dati(), l1=document.getElementById("primoPasso");
+    if(d.stato===null && d.mobile && l1 && !l1.hidden && l1.getClientRects().length){ primoPasso2Segna("1"); d.stato="1"; }   /* ha visto la scheda del primo elemento: è nuovo */
+    if(d.stato==="1" && d.elementi>=3){ primoPasso2Segna("0"); d.stato="0"; }   /* finita: a 3 elementi non torna più, nemmeno se poi ne toglie */
+    var tipi=primoPasso2Decidi(d), vis=!!tipi && !primoPasso2Interrotto(), mq=document.querySelector("main");
+    if(vis && (!mq || !mq.getClientRects().length)) vis=false;
+    var el=document.getElementById("primoPasso2");
+    document.body.classList.toggle("pp2-on", vis);   /* la fascia è riservata a `main` solo mentre la riga c'è */
+    if(!vis){ if(el && !el.hidden) el.hidden=true; return; }
+    if(!el){
+      el=document.createElement("div"); el.id="primoPasso2"; el.setAttribute("role","group"); el.setAttribute("aria-label", t("primoPasso2.gruppo"));
+      el.addEventListener("click", function(e){
+        var b=e.target.closest ? e.target.closest("button") : null; if(!b) return;
+        if(b.classList.contains("pp2-x")){ primoPasso2Segna("0"); primoPasso2Aggiorna(); return; }
+        var tipo=b.getAttribute("data-tipo");
+        if(!tipo){ if(window.openDrawer) window.openDrawer("cat"); return; }   /* «Altro»: il cassetto «Aggiungi» */
+        primoPassoPosa(tipo); primoPasso2Aggiorna();
+      });
+      document.body.appendChild(el);
+    }
+    var k=tipi.join(",");
+    if(el.getAttribute("data-k")!==k){
+      var et={ cantante:t("primoPasso.voce"), batteria:t("primoPasso.batteria"), gtstand:t("primoPasso.chitarra"), bassstand:t("primoPasso.basso"), tastiera:t("primoPasso.tastiera") };
+      var h='<span class="pp2-t">'+esc(t("primoPasso2.titolo"))+'</span><div class="pp2-chips">';
+      tipi.forEach(function(x){ h+='<button type="button" class="pp2-chip" data-tipo="'+x+'">'+esc(et[x])+'</button>'; });
+      h+='<button type="button" class="pp2-chip pp2-altro" data-tipo="">'+esc(t("primoPasso2.altro"))+'</button></div>'
+        +'<button type="button" class="pp2-x" aria-label="'+esc(t("primoPasso2.chiudi"))+'" title="'+esc(t("primoPasso2.chiudi"))+'">✕</button>';
+      el.innerHTML=h; el.setAttribute("data-k",k);
+    }
+    el.hidden=false;
+  }catch(e){}
+}
+window.primoPasso2Aggiorna=primoPasso2Aggiorna;
+try{
+  /* chi tocca un tasto della scheda del primo elemento è nuovo anche se la riga di controllo non l'ha ancora vista comparire */
+  document.addEventListener("click", function(e){
+    try{
+      var c=e.target && e.target.closest ? e.target.closest("#primoPasso .pp1-chip") : null;
+      if(c && isMobile() && !localStorage.getItem("sp_pp2")) localStorage.setItem("sp_pp2","1");
+    }catch(_e){}
+  }, true);
+  setInterval(primoPasso2Aggiorna, 500); window.addEventListener("resize", primoPasso2Aggiorna); setTimeout(primoPasso2Aggiorna, 400);
+}catch(e){}
 function stageLayerMarkup(){
   var W=state.stage.w, zy=zonaYSchermo();   /* mai sopra un nome (25/11) */
   return stageFloorMarkup()+stageDimsMarkup()

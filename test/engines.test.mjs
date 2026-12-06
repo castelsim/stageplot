@@ -28965,6 +28965,44 @@ t("primo elemento in un tocco: sorgenti (5 tipi veri del catalogo, stesso gesto 
   const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
   for (const k of ["gruppo", "titolo", "voce", "batteria", "chitarra", "basso", "tastiera", "altro", "nota"]) ok(it["primoPasso." + k] && en["primoPasso." + k], "testo " + k + " in italiano e inglese");
 });
+/* «E poi?» — L2 dell'onboarding (06/12/2026) */
+t("primoPasso2Decidi: chi vede la riga «E poi?» e con quali tasti", () => {
+  const base = { mobile: true, altrui: false, bloccato: false, editorElemento: false, deep: false, stato: "1", elementi: 1, tipi: ["cantante"] };
+  const d = (o) => A.primoPasso2Decidi(Object.assign({}, base, o));
+  eq(d({}), ["batteria", "gtstand", "bassstand", "tastiera"], "1 elemento (Voce): i quattro non ancora posati, nell'ordine della scheda del primo elemento");
+  eq(d({ elementi: 2, tipi: ["cantante", "batteria"] }), ["gtstand", "bassstand", "tastiera"], "2 elementi: sparisce anche il tasto di quello posato");
+  eq(d({ elementi: 2, tipi: ["batteria", "di"] }), ["cantante", "gtstand", "bassstand", "tastiera"], "un elemento che non è uno dei cinque (es. DI) non toglie tasti");
+  ok(d({ elementi: 3, tipi: ["cantante", "batteria", "gtstand"] }) === null, "a 3 elementi sparisce (sono gli «attivati»)");
+  ok(d({ elementi: 0, tipi: [] }) === null, "palco vuoto: c'è la scheda del primo elemento, non questa riga");
+  ok(d({ mobile: false }) === null, "sul computer niente (arriva già al 98 %: zero attrito per chi non ne ha bisogno)");
+  ok(d({ stato: null }) === null && d({ stato: "0" }) === null, "solo chi ha visto la scheda del primo elemento su questo telefono; spenta (✕ o 3 elementi) = mai più");
+  ok(d({ altrui: true }) === null && d({ bloccato: true }) === null && d({ editorElemento: true }) === null && d({ deep: true }) === null, "mai su documenti altrui/sola lettura/PDF, progetti bloccati, «Crea elemento», viste di prova");
+  ok(d({ elementi: 2, tipi: ["cantante", "batteria", "gtstand", "bassstand", "tastiera"] }) === null, "se i cinque tasti sono già tutti posati: niente riga vuota");
+  ok(A.primoPasso2Decidi(null) === null && A.primoPasso2Decidi(undefined) === null, "senza dati: no");
+});
+t("«E poi?»: sorgenti (stessi tasti e stesso gesto, una chiave di interfaccia, fascia riservata, mai nel PDF, nessun evento)", () => {
+  const i0 = appjs.indexOf("function primoPasso2Decidi"), i1 = appjs.indexOf("function stageLayerMarkup");
+  const blocco = appjs.slice(i0, i1);
+  ok(i0 > 0 && blocco.length > 1500, "il blocco c'è");
+  ok(/primoPassoPosa\(tipo\)/.test(blocco) && !/addItem\(/.test(blocco), "i tasti posano con lo STESSO gesto di «Cosa suona sul tuo palco?» (primoPassoPosa → catalogo): nessun secondo punto di posa");
+  ok(/PRIMOPASSO_TIPI\.filter/.test(blocco), "i tasti sono quelli della scheda del primo elemento, tolti i posati");
+  const scritte = [...blocco.matchAll(/localStorage\.setItem\(\s*"([^"]+)"/g)].map((m) => m[1]);
+  ok(scritte.length >= 2 && scritte.every((k) => k === "sp_pp2"), "l'unica cosa che scrive è la chiave di interfaccia sp_pp2 (" + scritte.join(",") + ")");
+  ok(A.USCITA_TIENI_LOCAL.sp_pp2, "sp_pp2 è una preferenza dell'interfaccia: resta all'uscita dall'account");
+  ok(!/usoConta\(|fetch\(|__cloud|track\(|gtag|navigator\.sendBeacon|state\.[a-zA-Z_]+\s*=[^=]/.test(blocco), "nessun evento, nessuna rete, nessuna scrittura nel progetto");
+  ok(!/\.focus\(\)/.test(blocco), "non prende mai il fuoco");
+  ok(/body\.classList\.toggle\("pp2-on", vis\)/.test(blocco) && /appendChild\(el\)/.test(blocco) && !/#svg|stageLayer|__cabStatic\s*=/.test(blocco), "HTML fuori dal disegno: non entra nel PDF né nel PNG né nel progetto");
+  ok(/if\(n<1 \|\| n>2\) return null/.test(blocco) && /elementi>=3\)\{ primoPasso2Segna\("0"\)/.test(blocco), "1-2 elementi; al terzo si spegne per sempre");
+  ok(/primoPasso2Interrotto/.test(blocco) && /props-expanded/.test(blocco) && /\.modal:not\(\[hidden\]\)/.test(blocco), "finestre e pannello grande la nascondono");
+  ok(/main\{position:fixed;top:56px;left:0;right:0;bottom:calc\(53px \+ var\(--pp2-h,0px\)/.test(stylesCss) && /body\.m-has-sel:not\(\.props-expanded\) main\{bottom:calc\(var\(--peek-h\) \+ 53px \+ var\(--pp2-h,0px\)/.test(stylesCss), "`main` cede la fascia (senza e con il foglio dell'elemento): la riga non copre il palco");
+  ok(/body\.pp2-on\{--pp2-h:44px\}/.test(stylesCss) && /#primoPasso2:not\(\[hidden\]\)\{display:flex[^}]*height:var\(--pp2-h,44px\)/.test(stylesCss), "la fascia è alta quanto lo spazio riservato");
+  ok(/#primoPasso2\{display:none\}/.test(stylesCss) && /@media print\{ #primoPasso2\{display:none\} \}/.test(stylesCss), "fuori dal telefono e in stampa non si vede");
+  ok(/body\.m-has-sel:not\(\.props-expanded\) #primoPasso2\{bottom:calc\(var\(--peek-h\)/.test(stylesCss), "con un elemento selezionato sta sopra il suo foglio, senza sopra il dock");
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+  for (const k of ["gruppo", "titolo", "altro", "chiudi"]) ok(it["primoPasso2." + k] && en["primoPasso2." + k], "testo " + k + " in italiano e inglese");
+  const fn = appjs.slice(appjs.indexOf("var PRIMOPASSO_TIPI"), appjs.indexOf("window.primoPassoAggiorna=primoPassoAggiorna"));
+  ok(/function primoPassoPosa\(tipo\)\{ if\(TYPES\[tipo\]\) addItem\(tipo, rotPosaCatalogo\(tipo\)\); \}/.test(fn) && !/localStorage\.setItem/.test(fn), "la scheda del primo elemento resta com'era: legge, non scrive; posa col helper condiviso");
+});
 t("pdfProntoTesto: senza nome lo dice, con nome tace", () => {
   ok(A.pdfProntoTesto({ titolo: "" }).daNome && /manca il nome/.test(A.pdfProntoTesto({ titolo: "  " }).nota), "titolo vuoto: nota sul nome");
   ok(!A.pdfProntoTesto({ titolo: "Teatro Sociale v1" }).daNome && A.pdfProntoTesto({ titolo: "X" }).nota === "", "con titolo: niente nota");
