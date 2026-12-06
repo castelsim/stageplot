@@ -27735,8 +27735,8 @@ t("dopo il PDF c'è il passo successivo: mandare il link al service", () => {
   ok(!/setTimeout\(function\(\)\{ document\.getElementById\("pdfModal"\)\.hidden=true/.test(dopo), "la finestra non si chiude più da sola");
   ok(/_ponte\.id="pdfPonte"/.test(dopo) && /Manda anche il link al service/.test(dopo), "c'è il pulsante del passo successivo");
   ok(/getElementById\("bShareHdr"\); if\(sh\) sh\.click\(\)/.test(dopo), "e apre la condivisione");
-  ok(/_chiudi\.textContent=t\("esporta\.chiudi"\)/.test(dopo) && JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8"))["esporta.chiudi"] === "Chiudi" && /maybeLoginNudge\(\);/.test(dopo), "«Annulla» diventa «Chiudi», e il promemoria dell'accesso resta");
-  ok(/function _pdfExportModalCore\(\)\{ modal\.hidden=false; prevIdx=0;\s*var _ann=document\.getElementById\("pdfCancel"\); if\(_ann\) _ann\.textContent=t\("esporta\.annulla"\);/.test(appjs) && JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8"))["esporta.annulla"] === "Annulla", "riaprendo l'Esporta torna «Annulla»");
+  ok(/_chiudi\.textContent=uiT\("esporta\.chiudi"\)/.test(dopo) && JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8"))["esporta.chiudi"] === "Chiudi" && /maybeLoginNudge\(\);/.test(dopo), "«Annulla» diventa «Chiudi», e il promemoria dell'accesso resta");
+  ok(/function _pdfExportModalCore\(\)\{ modal\.hidden=false; prevIdx=0;\s*var _ann=document\.getElementById\("pdfCancel"\); if\(_ann\) _ann\.textContent=uiT\("esporta\.annulla"\);/.test(appjs) && JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8"))["esporta.annulla"] === "Annulla", "riaprendo l'Esporta torna «Annulla»");
 });
 
 t("senza accesso: il QR dice perché non si fa e come ottenerlo, l'email non tronca il link", () => {
@@ -42234,7 +42234,7 @@ t("Snap combinato · modalità: la griglia aggancia gli oggetti, «Libero» no, 
   const html = leggiShell();
   ok(/title="Aggancio: griglia più oggetti/.test(html), "tooltip dell'aggancio dice che include gli oggetti");
   ok(/⌘\/Ctrl/.test(html.slice(html.indexOf('title="Aggancio: griglia più oggetti'), html.indexOf('title="Aggancio: griglia più oggetti') + 400)), "…e dice come sospenderlo");
-  ok(/\["obj",t\("barra\.soloOggetti"\)\]/.test(appjs) && A.snapOpzioni().some((x) => x[0] === "obj" && x[1] === "Solo oggetti") && /data-snap="obj">Solo oggetti</.test(html), "la voce «Oggetti» diventa «Solo oggetti» (il valore salvato resta obj)");
+  ok(/\["obj",uiT\("barra\.soloOggetti"\)\]/.test(appjs) && A.snapOpzioni().some((x) => x[0] === "obj" && x[1] === "Solo oggetti") && /data-snap="obj">Solo oggetti</.test(html), "la voce «Oggetti» diventa «Solo oggetti» (il valore salvato resta obj)");
   ok(/Aggancio: griglia \+ oggetti/.test(html), "etichetta del pannello telefono");
 });
 t("Snap combinato · cavi: il LATO si aggancia ai bordi del palco, delle pedane e degli altri elementi (x per i lati verticali, y per gli orizzontali), poi alla griglia; ⌘/Ctrl, Libero", () => {

@@ -9,10 +9,12 @@
       Il build mette l'italiano preso da it.json e segna l'elemento (data-t, data-t-title…). Qui sotto, in italiano
       NON si tocca niente (zero lavoro per chi usa l'app oggi); in un'altra lingua i testi si sostituiscono, e
       l'italiano originale resta memorizzato per tornare indietro.
-   2. JS, interfaccia: t(«chiave», {n: 3}) → testo nella lingua dell'app.
-   3. JS, documento (PDF, liste): td(«chiave», …) → stessa cosa nella lingua del DOCUMENTO (docLingua()).
+   2. JS, interfaccia: uiT(«chiave», {n: 3}) → testo nella lingua dell'app.
+   3. JS, documento (PDF, liste): docT(«chiave», …) → stessa cosa nella lingua del DOCUMENTO (docLingua()).
+   Perché uiT/docT e non t/td (L3.0, 06/12/2026): «t» è già una variabile locale in 380 funzioni del bundle; una chiamata t(«…») dentro una di
+   quelle darebbe «t is not a function» solo su quel percorso. uiT e docT non sono dichiarati da nessun'altra parte (lo controlla il test).
    Plurali: chiave_one / chiave_other (altre categorie secondo Intl.PluralRules) con segnaposto {n}; segnaposto {nome}.
-   Mai chiavi costruite a pezzi (t(«a.»+x)): il test cerca ogni chiave scritta per intero, tra virgolette.
+   Mai chiavi costruite a pezzi (uiT(«a.»+x)): il test cerca ogni chiave scritta per intero, tra virgolette.
 
    Lingua dell'app (L2): solo con ?lang=en (inglese) o ?lang=xx (pseudo-lingua: ogni testo diventa «[Ŝàlvà~~~]», più
    lungo del 35 %, per vedere subito cosa non è estratto e cosa trabocca). Nessun selettore, nessun rilevamento dal
@@ -58,8 +60,8 @@ function i18nTesto(lang,key,p){
   if(s==null) return key;
   return i18nSostituisci(s,p);
 }
-function t(key,p){ return i18nTesto(I18N.lang,key,p); }
-function td(key,p){ return i18nTesto((typeof docLingua==="function") ? docLingua() : "it", key, p); }
+function uiT(key,p){ return i18nTesto(I18N.lang,key,p); }
+function docT(key,p){ return i18nTesto((typeof docLingua==="function") ? docLingua() : "it", key, p); }
 
 /* scarica una lingua (una volta sola); il file è /i18n/<lingua>.json, nel precache del service worker */
 function i18nCarica(lang){
@@ -8578,7 +8580,7 @@ function cosaMancaPa(){
   }
   var misti=[]; U.finali.forEach(function(F){ F.canali.forEach(function(C){ if(C.misto) misti.push({F:F, C:C}); }); });
   if(misti.length)
-    voce("misto", "pa-misto", "giallo", t("pa.mistoMsg"), t("pa.mistoPerche", {canali:misti.map(function(x){ return x.C.nome; }).join(", ")}),
+    voce("misto", "pa-misto", "giallo", uiT("pa.mistoMsg"), uiT("pa.mistoPerche", {canali:misti.map(function(x){ return x.C.nome; }).join(", ")}),
       [mostra(misti.map(function(x){ return x.F.it; }))]);
   var sotto=[]; U.finali.forEach(function(F){ F.canali.forEach(function(C){ if(C.sotto) sotto.push({F:F, C:C}); }); });
   if(sotto.length)
@@ -21878,11 +21880,11 @@ function primoPassoAggiorna(){
     if(ok && (!mq || !mq.getClientRects().length)) ok=false;   /* main è fixed: offsetParent è sempre null, si guardano i rettangoli */
     if(!ok){ if(el && !el.hidden) el.hidden=true; return; }
     if(!el){
-      el=document.createElement("div"); el.id="primoPasso"; el.setAttribute("role","group"); el.setAttribute("aria-label", t("primoPasso.gruppo"));
-      var h='<p class="pp1-t">'+esc(t("primoPasso.titolo"))+'</p><div class="pp1-chips">';
-      var et={ cantante:t("primoPasso.voce"), batteria:t("primoPasso.batteria"), gtstand:t("primoPasso.chitarra"), bassstand:t("primoPasso.basso"), tastiera:t("primoPasso.tastiera") };
+      el=document.createElement("div"); el.id="primoPasso"; el.setAttribute("role","group"); el.setAttribute("aria-label", uiT("primoPasso.gruppo"));
+      var h='<p class="pp1-t">'+esc(uiT("primoPasso.titolo"))+'</p><div class="pp1-chips">';
+      var et={ cantante:uiT("primoPasso.voce"), batteria:uiT("primoPasso.batteria"), gtstand:uiT("primoPasso.chitarra"), bassstand:uiT("primoPasso.basso"), tastiera:uiT("primoPasso.tastiera") };
       PRIMOPASSO_TIPI.forEach(function(k){ h+='<button type="button" class="pp1-chip" data-tipo="'+k+'">'+esc(et[k])+'</button>'; });
-      h+='<button type="button" class="pp1-chip pp1-altro" data-tipo="">'+esc(t("primoPasso.altro"))+'</button></div><p class="pp1-n">'+esc(t("primoPasso.nota"))+'</p>';
+      h+='<button type="button" class="pp1-chip pp1-altro" data-tipo="">'+esc(uiT("primoPasso.altro"))+'</button></div><p class="pp1-n">'+esc(uiT("primoPasso.nota"))+'</p>';
       el.innerHTML=h;
       el.addEventListener("click", function(e){
         var b=e.target.closest ? e.target.closest(".pp1-chip") : null; if(!b) return;
@@ -21942,7 +21944,7 @@ function primoPasso2Aggiorna(){
     document.body.classList.toggle("pp2-on", vis);   /* la fascia è riservata a `main` solo mentre la riga c'è */
     if(!vis){ if(el && !el.hidden) el.hidden=true; return; }
     if(!el){
-      el=document.createElement("div"); el.id="primoPasso2"; el.setAttribute("role","group"); el.setAttribute("aria-label", t("primoPasso2.gruppo"));
+      el=document.createElement("div"); el.id="primoPasso2"; el.setAttribute("role","group"); el.setAttribute("aria-label", uiT("primoPasso2.gruppo"));
       el.addEventListener("click", function(e){
         var b=e.target.closest ? e.target.closest("button") : null; if(!b) return;
         if(b.classList.contains("pp2-x")){ primoPasso2Segna("0"); primoPasso2Aggiorna(); return; }
@@ -21954,11 +21956,11 @@ function primoPasso2Aggiorna(){
     }
     var k=tipi.join(",");
     if(el.getAttribute("data-k")!==k){
-      var et={ cantante:t("primoPasso.voce"), batteria:t("primoPasso.batteria"), gtstand:t("primoPasso.chitarra"), bassstand:t("primoPasso.basso"), tastiera:t("primoPasso.tastiera") };
-      var h='<span class="pp2-t">'+esc(t("primoPasso2.titolo"))+'</span><div class="pp2-chips">';
+      var et={ cantante:uiT("primoPasso.voce"), batteria:uiT("primoPasso.batteria"), gtstand:uiT("primoPasso.chitarra"), bassstand:uiT("primoPasso.basso"), tastiera:uiT("primoPasso.tastiera") };
+      var h='<span class="pp2-t">'+esc(uiT("primoPasso2.titolo"))+'</span><div class="pp2-chips">';
       tipi.forEach(function(x){ h+='<button type="button" class="pp2-chip" data-tipo="'+x+'">'+esc(et[x])+'</button>'; });
-      h+='<button type="button" class="pp2-chip pp2-altro" data-tipo="">'+esc(t("primoPasso2.altro"))+'</button></div>'
-        +'<button type="button" class="pp2-x" aria-label="'+esc(t("primoPasso2.chiudi"))+'" title="'+esc(t("primoPasso2.chiudi"))+'">✕</button>';
+      h+='<button type="button" class="pp2-chip pp2-altro" data-tipo="">'+esc(uiT("primoPasso2.altro"))+'</button></div>'
+        +'<button type="button" class="pp2-x" aria-label="'+esc(uiT("primoPasso2.chiudi"))+'" title="'+esc(uiT("primoPasso2.chiudi"))+'">✕</button>';
       el.innerHTML=h; el.setAttribute("data-k",k);
     }
     el.hidden=false;
@@ -25259,7 +25261,7 @@ function snapValido(v){ return v==="0"||v==="1"||v==="5"||v==="10"||v==="25"||v=
 function snapDalDocumento(){ var v=DOC_EXTRA && DOC_EXTRA.snap; snapMode=snapValido(v) ? v : "obj"; try{ syncSnapSelects(); }catch(e){} }   /* il menu si allinea quando c'è; aprire il documento non deve mai fallire per lui */
 /* Le voci dell'aggancio seguono l'unità del documento (19/11/2026): in piedi 6", 1', 2', 3' (passi esatti, DOC_SNAP_FT), altrimenti 25 cm, 50 cm, 1 m. */
 /* Precisione al centimetro (22/11/2026): in testa i passi fini 1, 5, 10 cm (in piedi 1" e 3"); il passo di serie resta 25 cm / 1'. «Libero» = senza griglia (a cm interi nello spostamento, continuo nel ridimensionamento). */
-function snapOpzioni(){ return docUnita()==="ft" ? [["0",t("barra.libero")],["ft1","1\""],["ft3","3\""],["ft6","6\""],["ft12","1'"],["ft24","2'"],["ft36","3'"],["obj",t("barra.soloOggetti")]] : [["0",t("barra.libero")],["1","1 cm"],["5","5 cm"],["10","10 cm"],["25","25 cm"],["50","50 cm"],["100","1 m"],["obj",t("barra.soloOggetti")]]; }
+function snapOpzioni(){ return docUnita()==="ft" ? [["0",uiT("barra.libero")],["ft1","1\""],["ft3","3\""],["ft6","6\""],["ft12","1'"],["ft24","2'"],["ft36","3'"],["obj",uiT("barra.soloOggetti")]] : [["0",uiT("barra.libero")],["1","1 cm"],["5","5 cm"],["10","10 cm"],["25","25 cm"],["50","50 cm"],["100","1 m"],["obj",uiT("barra.soloOggetti")]]; }
 function snapOpzioniScrivi(){
   var o=snapOpzioni(), chiave=o.map(function(x){ return x[0]; }).join(",");
   ["snapSel","snapSelM"].forEach(function(id){ var el=document.getElementById(id); if(!el || el.__snapChiave===chiave) return; el.__snapChiave=chiave;
@@ -26210,8 +26212,8 @@ function renderMicModField(it){
   if(!k || (typeof equipName==="function" && equipName(it))){ w.style.display="none"; w.innerHTML=""; return; }
   var d=MIC_DB[k], nome=d ? (d.brand+" "+d.model) : k;
   w.style.display="flex";
-  w.innerHTML='<span style="color:var(--accent,#0d9488);font-weight:600">'+esc(t("proprieta.microfono",{nome:nome}))+'</span>'
-    +'<button type="button" id="pMicModRm" title="'+esc(t("proprieta.microfonoTorna"))+'" aria-label="'+esc(t("proprieta.microfonoTorna"))+'" style="margin-left:auto;border:none;background:none;cursor:pointer;color:var(--text-3,#9ca3af);font-size:14px;padding:0 4px">✕</button>';
+  w.innerHTML='<span style="color:var(--accent,#0d9488);font-weight:600">'+esc(uiT("proprieta.microfono",{nome:nome}))+'</span>'
+    +'<button type="button" id="pMicModRm" title="'+esc(uiT("proprieta.microfonoTorna"))+'" aria-label="'+esc(uiT("proprieta.microfonoTorna"))+'" style="margin-left:auto;border:none;background:none;cursor:pointer;color:var(--text-3,#9ca3af);font-size:14px;padding:0 4px">✕</button>';
   var rm=document.getElementById("pMicModRm");
   if(rm) rm.onclick=function(){ mutSel(function(x){ delete x.micMod; }); renderProps(); };
 }
@@ -45461,14 +45463,14 @@ function buildPdfFoglioCambi(d, formato){
 }
 function exportFoglioCambi(){
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return Promise.resolve(false); }
-  var info=document.getElementById("pdfInfo"); info.className="mstatus"; info.textContent=t("esporta.generoFoglioCambi");
+  var info=document.getElementById("pdfInfo"); info.className="mstatus"; info.textContent=uiT("esporta.generoFoglioCambi");
   return buildPdfFoglioCambi(new Date()).then(function(doc){
     pdfSave(doc, cambiFoglioNomeFile());
     if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
-    info.className="mstatus ok"; info.textContent=t("esporta.foglioCambiScaricato",{n:doc.getNumberOfPages()});
+    info.className="mstatus ok"; info.textContent=uiT("esporta.foglioCambiScaricato",{n:doc.getNumberOfPages()});
     try{ track("export",{format:"pdf-cambi"}); }catch(_e){}
     return true;
-  }).catch(function(e){ info.className="mstatus err"; info.textContent=t("esporta.errore",{msg:(e&&e.message||e)}); return false; });
+  }).catch(function(e){ info.className="mstatus err"; info.textContent=uiT("esporta.errore",{msg:(e&&e.message||e)}); return false; });
 }
 /* «Prima di esportare»: quanti elementi con un microfono entrano nei cambi senza essere nel palco base (la channel list è quella del palco base) */
 function cambiMicFuoriLista(){
@@ -47156,8 +47158,8 @@ function pacchettoCrea(){
   var N=resolveScale(paper, sel, orient, cartHFor(header, paper, orient));
   if(!N && (chiavi.indexOf("stageplot")>=0 || chiavi.indexOf("piantapalco")>=0 || chiavi.indexOf("piantaluci")>=0)){ err.textContent="Il palco non entra nemmeno a 1:500 su "+paper.toUpperCase()+": cambia foglio o area nell'Esporta."; err.hidden=false; return; }
   var ctx={paper:paper, N:N, orient:orient, header:header, perPagina:(window.__pdfListaFmt && window.__pdfListaFmt.perPagina===48) ? 48 : 32};
-  var opz=pacchettoOpzioni(); go.disabled=true; var _t=go.textContent; go.textContent=t("esporta.generoBreve");
-  pacchettoCostruisci(voci, function(k){ return pacchettoProduci(k, ctx); }, opz, function(v, i, n){ info.hidden=false; info.textContent=t("esporta.pacchettoProgresso",{i:i+1, n:n, nome:v.nome}); })
+  var opz=pacchettoOpzioni(); go.disabled=true; var _t=go.textContent; go.textContent=uiT("esporta.generoBreve");
+  pacchettoCostruisci(voci, function(k){ return pacchettoProduci(k, ctx); }, opz, function(v, i, n){ info.hidden=false; info.textContent=uiT("esporta.pacchettoProgresso",{i:i+1, n:n, nome:v.nome}); })
     .then(function(r){
       pacchettoScarica(r.bytes, r.nome); if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
       try{ track("export",{format:"zip"}); }catch(_e){}
@@ -47247,17 +47249,17 @@ function buildPdfPalcoEsterni(paperKey, scaleSel, orientSel){
 function exportPalcoEsterni(paperKey, scaleSel, orientSel){
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return Promise.resolve(false); }
   var info=document.getElementById("pdfInfo");
-  info.className="mstatus"; info.textContent=t("esporta.generoPalcoEsterni");
+  info.className="mstatus"; info.textContent=uiT("esporta.generoPalcoEsterni");
   return buildPdfPalcoEsterni(paperKey, scaleSel, orientSel).then(function(doc){
     var nome=palcoEsterniNomeFile(); pdfSave(doc, nome);
     if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
     var m=doc.__palcoEsterni;
     info.className="mstatus"+(m.cropped?" warn":" ok");
-    var _o=(m.orient==="portrait" ? t("esporta.orientVerticale") : t("esporta.orientOrizzontale"));
-    info.textContent=(m.cropped?"⚠ ":"✓ ")+(m.cropped ? t("esporta.palcoEsterniScaricatoParziale",{foglio:paperKey.toUpperCase(), orient:_o, scala:m.N}) : t("esporta.palcoEsterniScaricato",{foglio:paperKey.toUpperCase(), orient:_o, scala:m.N}));
+    var _o=(m.orient==="portrait" ? uiT("esporta.orientVerticale") : uiT("esporta.orientOrizzontale"));
+    info.textContent=(m.cropped?"⚠ ":"✓ ")+(m.cropped ? uiT("esporta.palcoEsterniScaricatoParziale",{foglio:paperKey.toUpperCase(), orient:_o, scala:m.N}) : uiT("esporta.palcoEsterniScaricato",{foglio:paperKey.toUpperCase(), orient:_o, scala:m.N}));
     try{ track("export",{format:"pdf-palco-esterni"}); }catch(_e){}
     return true;
-  }).catch(function(e){ info.className="mstatus err"; info.textContent=t("esporta.errore",{msg:(e&&e.message||e)}); return false; });
+  }).catch(function(e){ info.className="mstatus err"; info.textContent=uiT("esporta.errore",{msg:(e&&e.message||e)}); return false; });
 }
 /* ═══ FOGLIO PER IL TEATRO (16/11/2026, L4.1 della suite produzione) ═══
    Il foglio che il direttore di produzione manda al teatro (o al service): sedie con/senza braccioli, sgabelli, leggii, pedane per misura e
@@ -47386,14 +47388,14 @@ function buildPdfFoglioTeatro(d){
 function exportFoglioTeatro(){
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return Promise.resolve(false); }
   var info=document.getElementById("pdfInfo");
-  info.className="mstatus"; info.textContent=t("esporta.generoFoglioTeatro");
+  info.className="mstatus"; info.textContent=uiT("esporta.generoFoglioTeatro");
   return buildPdfFoglioTeatro(new Date()).then(function(doc){
     pdfSave(doc, foglioTeatroNomeFile());
     if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
-    info.className="mstatus ok"; info.textContent=t("esporta.foglioTeatroScaricato",{n:doc.getNumberOfPages()});
+    info.className="mstatus ok"; info.textContent=uiT("esporta.foglioTeatroScaricato",{n:doc.getNumberOfPages()});
     try{ track("export",{format:"pdf-foglio-teatro"}); }catch(_e){}
     return true;
-  }).catch(function(e){ info.className="mstatus err"; info.textContent=t("esporta.errore",{msg:(e&&e.message||e)}); return false; });
+  }).catch(function(e){ info.className="mstatus err"; info.textContent=uiT("esporta.errore",{msg:(e&&e.message||e)}); return false; });
 }
 function exportPdf(paperKey, scaleSel, orient, header){
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return Promise.resolve(false); }   /* editor «Crea elemento» aperto: lo stato vivo è il palco temporaneo: niente export */
@@ -47406,7 +47408,7 @@ function exportPdf(paperKey, scaleSel, orient, header){
   var aTxt=printArea().custom?"L'area di stampa":"Il palco";
   if(!N){ info.className="mstatus err"; info.textContent=aTxt+" non entra nemmeno a 1:500 su "+paperKey.toUpperCase()+" "+oTxt+". Prova un foglio più grande, l'altro orientamento o riduci l'area."; return Promise.resolve(false); }
   /* se a 1:N il disegno sfora il foglio NON è più un errore: si stampa la parte centrale che ci sta, in scala (vedi pdfStageBox) */
-  info.className="mstatus"; info.textContent=t("esporta.generoPdf");
+  info.className="mstatus"; info.textContent=uiT("esporta.generoPdf");
   /* U2/U3: download AUTOMATICO del browser, niente più selettore "salva con nome" (la finestra extra) */
   var _boxChk=pdfStageBox(N, paperKey, orient, cartHFor(header, paperKey, orient));
   /* Restituisce la promessa: è l'UNICO modo per sapere quando l'export è davvero finito. Il bottone
@@ -47432,7 +47434,7 @@ function exportPdf(paperKey, scaleSel, orient, header){
     _ponte.textContent="Manda anche il link al service";
     _ponte.addEventListener("click", function(){ document.getElementById("pdfModal").hidden=true; var sh=document.getElementById("bShareHdr"); if(sh) sh.click(); });
     info.appendChild(document.createElement("br")); info.appendChild(_ponte);
-    var _chiudi=document.getElementById("pdfCancel"); if(_chiudi) _chiudi.textContent=t("esporta.chiudi");
+    var _chiudi=document.getElementById("pdfCancel"); if(_chiudi) _chiudi.textContent=uiT("esporta.chiudi");
     if(!invitoSalvaDopoPdf()) maybeLoginNudge();   /* l'invito a salvare (una riga nel piede) prende il posto del toast */
     try{ rigaProgettoDopoPdf(); }catch(e){}         /* chi ha un account: dove resta il progetto (P2, una volta sola) */
     try{ parereSegna("pdf"); }catch(e){}            /* il primo PDF accende la domanda di parere nel box (P5) */
@@ -48439,7 +48441,7 @@ function pdfChannelPage(doc, L, paperKey){
     pdfQrGenera(giro);
   });
   function _pdfExportModalCore(){ modal.hidden=false; prevIdx=0;
-    var _ann=document.getElementById("pdfCancel"); if(_ann) _ann.textContent=t("esporta.annulla");   /* dopo un export era diventato «Chiudi» */
+    var _ann=document.getElementById("pdfCancel"); if(_ann) _ann.textContent=uiT("esporta.annulla");   /* dopo un export era diventato «Chiudi» */
     if(window.__pdfAltriChiudi) window.__pdfAltriChiudi();   /* V1: «Altri file» parte sempre chiuso */
     invitoSalvaNascondi();   /* l'invito vale per l'export appena fatto: riaprendo la finestra non resta lì */
     rigaProgettoNascondi();  /* idem la riga «dove resta il progetto» (P2) */

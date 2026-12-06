@@ -7,10 +7,12 @@
       Il build mette l'italiano preso da it.json e segna l'elemento (data-t, data-t-title…). Qui sotto, in italiano
       NON si tocca niente (zero lavoro per chi usa l'app oggi); in un'altra lingua i testi si sostituiscono, e
       l'italiano originale resta memorizzato per tornare indietro.
-   2. JS, interfaccia: t(«chiave», {n: 3}) → testo nella lingua dell'app.
-   3. JS, documento (PDF, liste): td(«chiave», …) → stessa cosa nella lingua del DOCUMENTO (docLingua()).
+   2. JS, interfaccia: uiT(«chiave», {n: 3}) → testo nella lingua dell'app.
+   3. JS, documento (PDF, liste): docT(«chiave», …) → stessa cosa nella lingua del DOCUMENTO (docLingua()).
+   Perché uiT/docT e non t/td (L3.0, 06/12/2026): «t» è già una variabile locale in 380 funzioni del bundle; una chiamata t(«…») dentro una di
+   quelle darebbe «t is not a function» solo su quel percorso. uiT e docT non sono dichiarati da nessun'altra parte (lo controlla il test).
    Plurali: chiave_one / chiave_other (altre categorie secondo Intl.PluralRules) con segnaposto {n}; segnaposto {nome}.
-   Mai chiavi costruite a pezzi (t(«a.»+x)): il test cerca ogni chiave scritta per intero, tra virgolette.
+   Mai chiavi costruite a pezzi (uiT(«a.»+x)): il test cerca ogni chiave scritta per intero, tra virgolette.
 
    Lingua dell'app (L2): solo con ?lang=en (inglese) o ?lang=xx (pseudo-lingua: ogni testo diventa «[Ŝàlvà~~~]», più
    lungo del 35 %, per vedere subito cosa non è estratto e cosa trabocca). Nessun selettore, nessun rilevamento dal
@@ -56,8 +58,8 @@ function i18nTesto(lang,key,p){
   if(s==null) return key;
   return i18nSostituisci(s,p);
 }
-function t(key,p){ return i18nTesto(I18N.lang,key,p); }
-function td(key,p){ return i18nTesto((typeof docLingua==="function") ? docLingua() : "it", key, p); }
+function uiT(key,p){ return i18nTesto(I18N.lang,key,p); }
+function docT(key,p){ return i18nTesto((typeof docLingua==="function") ? docLingua() : "it", key, p); }
 
 /* scarica una lingua (una volta sola); il file è /i18n/<lingua>.json, nel precache del service worker */
 function i18nCarica(lang){

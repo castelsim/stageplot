@@ -3,7 +3,7 @@
  * - applicaMarcatori(): nel template HTML ogni ⟦chiave⟧ diventa il testo italiano di i18n/it.json e l'elemento
  *   riceve data-t / data-t-title / data-t-aria-label / data-t-placeholder / data-t-alt (a runtime servono per
  *   le altre lingue; in italiano non fanno niente).
- * - chiaviJs(): le chiavi usate da JS (t("…") / td("…")): solo queste finiscono dentro app.js.
+ * - chiaviJs(): le chiavi usate da JS (uiT("…") / docT("…")): solo queste finiscono dentro app.js.
  * - contaSciolte(): quante stringhe italiane «a mano» restano nel codice (il cricchetto può solo scendere).
  *
  * Uso da riga di comando:  node scripts/i18n-build.mjs --scrivi-cricchetto   (riscrive i18n/cricchetto.json con i numeri di oggi)
@@ -85,10 +85,10 @@ export function applicaMarcatori(html, it) {
 }
 
 /* ---------- JS ---------- */
-/* chiavi scritte per intero: t("a.b") / td("a.b") (la convenzione è il doppio apice, ma si accetta anche il singolo) */
+/* chiavi scritte per intero: uiT("a.b") / docT("a.b") (la convenzione è il doppio apice, ma si accetta anche il singolo) */
 export function chiaviJs(testi) {
   const k = new Set();
-  for (const s of testi) for (const m of s.matchAll(/\b(?:t|td)\(\s*(["'])([A-Za-z0-9_.]+)\1/g)) k.add(m[2]);
+  for (const s of testi) for (const m of s.matchAll(/\b(?:uiT|docT)\(\s*(["'])([A-Za-z0-9_.]+)\1/g)) k.add(m[2]);
   return k;
 }
 export const baseChiave = (k) => k.replace(/_(zero|one|two|few|many|other)$/, "");
