@@ -16,9 +16,9 @@
    Plurali: chiave_one / chiave_other (altre categorie secondo Intl.PluralRules) con segnaposto {n}; segnaposto {nome}.
    Mai chiavi costruite a pezzi (uiT(«a.»+x)): il test cerca ogni chiave scritta per intero, tra virgolette.
 
-   Lingua dell'app (L2): solo con ?lang=en (inglese) o ?lang=xx (pseudo-lingua: ogni testo diventa «[Ŝàlvà~~~]», più
-   lungo del 35 %, per vedere subito cosa non è estratto e cosa trabocca). Nessun selettore, nessun rilevamento dal
-   browser: sono L4. La lingua dell'app è una preferenza della persona, MAI nel progetto (docLang resta quella del documento). */
+   Lingua dell'app: con ?lang=en (inglese, si ricorda: vedi più sotto) o ?lang=xx (pseudo-lingua: ogni testo diventa «[Ŝàlvà~~~]», più
+   lungo del 35 %, per vedere subito cosa non è estratto e cosa trabocca; non si ricorda mai). Nessun selettore, nessun rilevamento dal
+   browser: sono L3.5. La lingua dell'app è una preferenza della persona, MAI nel progetto (docLang resta quella del documento). */
 var I18N_BUILD={"it":{"barra.libero":"Libero","barra.soloOggetti":"Solo oggetti","esporta.annulla":"Annulla","esporta.chiudi":"Chiudi","esporta.errore":"Errore: {msg}","esporta.foglioCambiScaricato_one":"✓ Foglio dei cambi scaricato ({n} pagina).","esporta.foglioCambiScaricato_other":"✓ Foglio dei cambi scaricato ({n} pagine).","esporta.foglioTeatroScaricato_one":"✓ Foglio per il teatro scaricato ({n} pagina, A4).","esporta.foglioTeatroScaricato_other":"✓ Foglio per il teatro scaricato ({n} pagine, A4).","esporta.generoBreve":"Genero…","esporta.generoFoglioCambi":"Genero il foglio dei cambi…","esporta.generoFoglioTeatro":"Genero il foglio per il teatro…","esporta.generoPalcoEsterni":"Genero il palco per esterni…","esporta.generoPdf":"Genero il PDF…","esporta.orientOrizzontale":"orizzontale","esporta.orientVerticale":"verticale","esporta.pacchettoProgresso":"Genero {i} di {n}: {nome}…","esporta.palcoEsterniScaricato":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}).","esporta.palcoEsterniScaricatoParziale":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}) — stampata solo la parte centrale che ci sta nel foglio.","pa.mistoMsg":"Casse di tipo diverso sullo stesso canale: serve un altro finale o un canale in più.","pa.mistoPerche":"Sub, spie e array non vanno in parallelo sullo stesso canale: hanno risposta e carico diversi. Canali interessati: {canali}. L'export non si ferma.","primoPasso.altro":"Cerca altro ›","primoPasso.basso":"Basso","primoPasso.batteria":"Batteria","primoPasso.chitarra":"Chitarra","primoPasso.gruppo":"Metti il primo elemento sul palco","primoPasso.nota":"Un elemento alla volta, in scala reale.","primoPasso.tastiera":"Tastiera","primoPasso.titolo":"Cosa suona sul tuo palco?","primoPasso.voce":"Voce","primoPasso2.altro":"Altro ›","primoPasso2.chiudi":"Non mostrare più","primoPasso2.gruppo":"Aggiungi altri elementi al palco","primoPasso2.titolo":"E poi?","proprieta.microfono":"Microfono: {nome}","proprieta.microfonoTorna":"Torna al microfono predefinito"},"lingue":["en"]};
 var I18N={lang:"it", dict:{it:(I18N_BUILD.it||{})}, caricando:{}, orig:(typeof WeakMap==="function"?new WeakMap():null)};
 
@@ -123,13 +123,37 @@ function i18nImposta(lang){
     i18nApplica();
   });
 }
-/* avvio: solo con ?lang=en / ?lang=xx. In italiano (tutti gli utenti di oggi) non succede NIENTE, nemmeno una lettura del DOM. */
+/* La lingua scelta si ricorda (L3.0, 06/12/2026): localStorage["sp_lang"] è una preferenza della PERSONA su questo browser, mai del progetto.
+   Ordine all'avvio: ?lang= dell'URL → sp_lang → italiano. ?lang=en la salva; ?lang=it la cancella; ?lang=xx (pseudo) non si salva mai.
+   Una lingua che non c'è in lingue.json o il cui file non si scarica = italiano, e la chiave si cancella. localStorage sempre in try/catch
+   (Safari privato, sandbox): senza, l'app resta com'è, in italiano. */
+function i18nRicorda(lang){
+  try{
+    if(lang==="it") localStorage.removeItem("sp_lang");
+    else if(lang!=="xx") localStorage.setItem("sp_lang",lang);
+  }catch(e){}
+}
+/* avvio: in italiano senza ?lang= e senza sp_lang (tutti gli utenti di oggi) non succede NIENTE, nemmeno una lettura del DOM. */
 (function(){
-  var l="it";
-  try{ var m=/[?&]lang=([a-z]{2})(?:&|#|$)/.exec(location.search); if(m) l=m[1]; }catch(e){}
-  if(l==="it") return;
-  if(l==="xx") I18N.lang="xx";                         /* senza file: subito, così anche i testi costruiti da JS partono in pseudo */
-  var vai=function(){ i18nImposta(l); };
+  var l="it", dalUrl=false;
+  try{ var m=/[?&]lang=([a-z]{2})(?:&|#|$)/.exec(location.search); if(m){ l=m[1]; dalUrl=true; } }catch(e){}
+  if(!dalUrl){
+    var salvata=null;
+    try{ salvata=localStorage.getItem("sp_lang"); }catch(e){}
+    if(salvata==null) return;                            /* nessuna scelta: italiano, e non si tocca niente */
+    l=salvata;
+  }
+  var nota=((l==="xx" && dalUrl) || (I18N_BUILD.lingue||[]).indexOf(l)>-1);   /* «xx» vale solo dall'URL: nello storage non si accende */
+  if(l==="it" || !nota){                                 /* italiano scelto, o lingua che non c'è (anche una chiave vecchia o sporca) */
+    i18nRicorda("it");
+    return;
+  }
+  if(l==="xx") I18N.lang="xx";                           /* senza file: subito, così anche i testi costruiti da JS partono in pseudo */
+  var vai=function(){
+    i18nImposta(l).then(function(){
+      if(l!=="xx") i18nRicorda(I18N.lang===l ? l : "it");  /* il file non è arrivato: italiano e chiave cancellata */
+    });
+  };
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",vai); else vai();
 })();
 

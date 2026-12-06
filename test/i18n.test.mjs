@@ -119,13 +119,14 @@ function Elemento(attrs, figli) {
 }
 function Testo(v) { const n = { nodeType: 3, nodeValue: v }; Object.defineProperty(n, "nextSibling", { get() { const c = n.parent.childNodes; return c[c.indexOf(n) + 1] || null; } }); return n; }
 function tutti(e, out = []) { if (e.nodeType === 1) { out.push(e); (e.childNodes || []).forEach((c) => tutti(c, out)); } return out; }
-function modulo({ search = "", fetchFn, docLang, albero } = {}) {
+function modulo({ search = "", fetchFn, docLang, albero, storage } = {}) {
   let src = readFileSync(join(radice, "src/i18n.js"), "utf8");
   const sub = { it: sottoinsiemeJs(it, new Set([...usateJs])), lingue: Object.keys(lingue).filter((l) => l !== "it") };
   src = src.replace("/*__I18N_BUILD__*/{}", () => JSON.stringify(sub));
   const doc = { readyState: "complete", documentElement: { lang: "it" }, querySelectorAll: () => tutti(albero || Elemento({}, [])).filter((e) => Object.keys(e.attrs).some((a) => /^data-t/.test(a))), addEventListener() {} };
   const ctx = { document: doc, location: { search }, fetch: fetchFn || (() => Promise.reject(new Error("no net"))), Intl, WeakMap, Promise,
     docLingua: () => docLang || "it" };
+  if (storage) ctx.localStorage = storage;
   vm.createContext(ctx); vm.runInContext(src, ctx);
   return ctx;
 }
@@ -261,4 +262,88 @@ test("6b. cricchetto: le stringhe italiane scritte a mano non superano il salvat
   if (e.scende.length) console.log("  → si può abbassare: node scripts/i18n-build.mjs --scrivi-cricchetto  (" + e.scende.join("; ") + ")");
   if (e.sale.length) console.log("  ⚠ testo italiano nuovo fuori dal catalogo: " + e.sale.join("; ") + " — usa ⟦chiave⟧ nell'HTML o uiT(«chiave») in JS, con la chiave in i18n/it.json");
   assert.equal(e.bloccato, false, "testo italiano nuovo fuori da i18n/it.json: " + e.sale.join("; "));
+});
+
+/* ---------- la lingua scelta si ricorda (L3.0, 06/12/2026) ---------- */
+/* localStorage finto: registra ogni chiamata; con lancia:true ogni accesso lancia (Safari privato) */
+function memoria(init = {}, { lancia = false } = {}) {
+  const d = { ...init }, log = [];
+  const f = (nome, fn) => (...a) => { log.push(nome + (a.length ? ":" + a.join("=") : "")); if (lancia) throw new Error("SecurityError"); return fn(...a); };
+  return { d, log, getItem: f("get", (k) => (k in d ? d[k] : null)), setItem: f("set", (k, v) => { d[k] = String(v); }), removeItem: f("del", (k) => { delete d[k]; }) };
+}
+const rete = (en, chiesti = []) => (u) => { chiesti.push(u); return Promise.resolve({ ok: true, json: () => Promise.resolve(en) }); };
+const attesa = () => new Promise((r) => setTimeout(r, 5));
+
+test("4g. ?lang=en si ricorda: sp_lang=«en», e alla visita dopo (senza parametro) l'app parte in inglese con <html lang=en>", async () => {
+  const en = leggiJson("i18n/en.json"), chiesti = [];
+  const st = memoria();
+  const m1 = modulo({ search: "?lang=en", storage: st, fetchFn: rete(en, chiesti) });
+  await attesa();
+  assert.equal(m1.I18N.lang, "en"); assert.equal(st.d.sp_lang, "en", "?lang=en salva la scelta");
+  /* visita dopo: nessun parametro, la chiave c'è */
+  const nodo = Testo("Esporta");
+  const btn = Elemento({ "data-t": "barra.esporta" }, [nodo]);
+  const m2 = modulo({ storage: st, albero: Elemento({}, [btn]), fetchFn: rete(en, chiesti) });
+  await attesa();
+  assert.equal(m2.I18N.lang, "en", "senza parametro, dalla chiave"); assert.equal(m2.document.documentElement.lang, "en", "<html lang> segue la lingua ricordata");
+  assert.equal(nodo.nodeValue, "Export"); assert.equal(chiesti.filter((u) => u === "/i18n/en.json").length, 2);
+});
+
+test("4h. ordine ?lang= → sp_lang → it: ?lang=it cancella la chiave e vince su di lei; ?lang=xx non si salva e non tocca la chiave", async () => {
+  const en = leggiJson("i18n/en.json"), chiesti = [];
+  const st = memoria({ sp_lang: "en" });
+  const m = modulo({ search: "?lang=it", storage: st, fetchFn: rete(en, chiesti) });
+  await attesa();
+  assert.equal(m.I18N.lang, "it"); assert.ok(!("sp_lang" in st.d), "?lang=it cancella sp_lang"); assert.deepEqual(chiesti, [], "in italiano non si scarica niente");
+  const st2 = memoria({ sp_lang: "en" });
+  const x = modulo({ search: "?lang=xx", storage: st2, fetchFn: rete(en, chiesti) });
+  await attesa();
+  assert.equal(x.I18N.lang, "xx"); assert.equal(st2.d.sp_lang, "en", "xx non cancella la lingua ricordata");
+  const st3 = memoria();
+  modulo({ search: "?lang=xx", storage: st3 }); await attesa();
+  assert.deepEqual(st3.log, [], "xx non scrive niente (nemmeno legge: l'URL vince)");
+  assert.ok(!("sp_lang" in st3.d), "xx non si salva mai");
+  const st4 = memoria({ sp_lang: "en" });
+  const p = modulo({ search: "?lang=en&x=1", storage: st4, fetchFn: rete(en, chiesti) }); await attesa();
+  assert.equal(p.I18N.lang, "en"); assert.equal(st4.d.sp_lang, "en");
+});
+
+test("4i. chiave sporca o lingua che non c'è: italiano, nessun download, chiave cancellata (anche «xx» trovato nello storage)", async () => {
+  const chiesti = [];
+  for (const v of ["xx", "de", "EN", "english", "", "it"]) {
+    const st = memoria({ sp_lang: v });
+    const m = modulo({ storage: st, fetchFn: rete({}, chiesti) }); await attesa();
+    assert.equal(m.I18N.lang, "it", "sp_lang=«" + v + "»"); assert.ok(!("sp_lang" in st.d), "sp_lang=«" + v + "» va cancellata");
+  }
+  const st5 = memoria();
+  const m5 = modulo({ search: "?lang=de", storage: st5, fetchFn: rete({}, chiesti) }); await attesa();
+  assert.equal(m5.I18N.lang, "it"); assert.ok(!("sp_lang" in st5.d)); assert.deepEqual(chiesti, [], "mai scaricato niente");
+});
+
+test("4j. il file che non arriva: italiano e sp_lang cancellata (non resta una preferenza che non funziona)", async () => {
+  const st = memoria({ sp_lang: "en" });
+  const m = modulo({ storage: st, fetchFn: () => Promise.reject(new Error("offline")) }); await attesa();
+  assert.equal(m.I18N.lang, "it"); assert.ok(!("sp_lang" in st.d));
+  const st2 = memoria();
+  const m2 = modulo({ search: "?lang=en", storage: st2, fetchFn: () => Promise.resolve({ ok: false, status: 404 }) }); await attesa();
+  assert.equal(m2.I18N.lang, "it"); assert.ok(!("sp_lang" in st2.d), "con 404 non si salva niente");
+});
+
+test("4k. localStorage che lancia (Safari privato) o assente: nessun errore, ?lang=en funziona per quella pagina, senza parametro italiano", async () => {
+  const en = leggiJson("i18n/en.json");
+  const m = modulo({ search: "?lang=en", storage: memoria({}, { lancia: true }), fetchFn: rete(en) }); await attesa();
+  assert.equal(m.I18N.lang, "en");
+  const m2 = modulo({ storage: memoria({}, { lancia: true }) }); await attesa();
+  assert.equal(m2.I18N.lang, "it");
+  const m3 = modulo({ search: "?lang=it", storage: memoria({}, { lancia: true }) }); await attesa();
+  assert.equal(m3.I18N.lang, "it");
+  const m4 = modulo({ search: "?lang=en", fetchFn: rete(en) }); await attesa();       /* nessun localStorage nel contesto */
+  assert.equal(m4.I18N.lang, "en");
+});
+
+test("4l. in italiano senza chiave: nessuna scrittura, nessun download, nessun DOM (solo la lettura della chiave)", async () => {
+  const st = memoria(); let toccato = false; const chiesti = [];
+  const m = modulo({ storage: st, albero: new Proxy({}, { get() { toccato = true; } }), fetchFn: rete({}, chiesti) }); await attesa();
+  assert.equal(m.I18N.lang, "it"); assert.equal(toccato, false); assert.deepEqual(chiesti, []);
+  assert.deepEqual(st.log, ["get:sp_lang"], "l'unica cosa che fa è leggere la chiave");
 });
