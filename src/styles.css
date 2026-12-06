@@ -4647,3 +4647,18 @@ body.dark #pdfPronto .pp-go:hover{background:#096a61;border-color:#096a61}
 body.dark #pdfPronto{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 @media (max-width:880px){ #pdfPronto{display:none} }
 @media print{ #pdfPronto{display:none} }
+/* «Cosa suona sul tuo palco?» (06/12/2026, onboarding): il primo elemento in un tocco, solo a palco vuoto e per chi non ha mai posato niente.
+   Al centro dell'area del palco, non blocca (il contenitore non intercetta i clic, solo i tasti), mai nel PDF (è HTML fuori dal disegno). */
+#primoPasso{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;display:flex;flex-direction:column;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 32px);padding:16px 18px 14px;border:1px solid var(--accent-soft);border-radius:16px;background:var(--surface,#fff);color:var(--text);text-align:center;box-shadow:0 6px 20px rgba(38,33,24,.14);pointer-events:none}
+#primoPasso[hidden]{display:none}
+#primoPasso .pp1-t{margin:0;font-size:16px;font-weight:700;line-height:1.3}
+#primoPasso .pp1-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+#primoPasso .pp1-chip{pointer-events:auto;border:1px solid var(--border);background:var(--surface,#fff);color:var(--text);font:inherit;font-size:14px;font-weight:600;line-height:1;padding:10px 16px;border-radius:999px;cursor:pointer}
+#primoPasso .pp1-chip:hover{background:var(--accent-tint);border-color:var(--accent-soft)}
+#primoPasso .pp1-chip:active{background:var(--accent-tint)}
+#primoPasso .pp1-altro{border-style:dashed;color:var(--accent-strong);font-weight:500}
+#primoPasso .pp1-n{margin:0;font-size:13px;line-height:1.35;color:var(--text-2)}
+#primoPasso button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
+@media (max-width:880px){ #primoPasso{padding:14px 14px 12px} #primoPasso .pp1-chip{min-height:44px;font-size:15px;padding:0 18px} }
+@media print{ #primoPasso{display:none} }

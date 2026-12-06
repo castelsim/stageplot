@@ -230,5 +230,14 @@
   "pa.mistoMsg": "Speakers of different types on the same channel: you need another amplifier or one more channel.",
   "pa.mistoPerche": "Subs, monitors and arrays should not share a channel: different response and load. Channels involved: {canali}. Export is not blocked.",
   "proprieta.microfono": "Microphone: {nome}",
-  "proprieta.microfonoTorna": "Back to the default microphone"
+  "proprieta.microfonoTorna": "Back to the default microphone",
+  "primoPasso.gruppo": "Put the first item on the stage",
+  "primoPasso.titolo": "Who is playing on your stage?",
+  "primoPasso.voce": "Vocals",
+  "primoPasso.batteria": "Drums",
+  "primoPasso.chitarra": "Guitar",
+  "primoPasso.basso": "Bass",
+  "primoPasso.tastiera": "Keys",
+  "primoPasso.altro": "Search for more ›",
+  "primoPasso.nota": "One item at a time, drawn to real scale."
 }
