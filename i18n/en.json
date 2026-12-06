@@ -243,5 +243,6 @@
   "primoPasso2.gruppo": "Add more items to the stage",
   "primoPasso2.titolo": "What's next?",
   "primoPasso2.altro": "More ›",
-  "primoPasso2.chiudi": "Don't show again"
+  "primoPasso2.chiudi": "Don't show again",
+  "esporta.docComeApp": "Same as the app · {lingua}"
 }

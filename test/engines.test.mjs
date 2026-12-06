@@ -40705,6 +40705,52 @@ t("I18N L1: docLang «it» ESPLICITO è accettato e salvato; assente = «come l'
   A.docLinguaImposta("it"); const con = nomi.map((n) => A.docEtichetta ? A.docEtichetta(n) : n);
   eq(con, senza, "etichette uguali con «it» esplicito e senza campo"); reset();
 });
+t("I18N L3.0: documento «come l'app» — progetto senza scelta + app in inglese = palco, PDF e nomi dei file in inglese; app italiana = come sempre; il progetto salva solo la scelta esplicita", () => {
+  reset();
+  const lingua0 = A.I18N.lang;
+  try {
+    A.I18N.lang = "it";
+    eq([A.docLingua(), A.docEn(), A.docAttivo()], ["it", false, false], "app italiana, nessuna scelta: italiano (com'è sempre stato)");
+    const idIt = JSON.stringify(JSON.parse(A.docToJSON()), (k, v) => (k === "id" || k === "savedAt" ? undefined : v));
+    A.I18N.lang = "en";
+    eq([A.docLingua(), A.docEn(), A.docAttivo(), A.docLinguaScelta()], ["en", true, true, ""], "app inglese, nessuna scelta: il documento è inglese ma la scelta salvata resta VUOTA");
+    const idEn = JSON.stringify(JSON.parse(A.docToJSON()), (k, v) => (k === "id" || k === "savedAt" ? undefined : v));
+    eq(idEn, idIt, "il progetto salvato è identico con l'app in inglese o in italiano (nessun docLang scritto)");
+    ok(!("docLang" in A.state), "nessun campo scritto nello stato");
+    A.state.docLang = "it"; eq(A.docLingua(), "it", "scelta esplicita «Italiano» vince sull'app in inglese"); eq(A.docNomeFile("Palco - v3 del 12-11-2026 - A3 orizz 1-50.pdf"), "Palco - v3 del 12-11-2026 - A3 orizz 1-50.pdf", "e il nome del file resta italiano");
+    A.I18N.lang = "it"; A.state.docLang = "en"; eq(A.docLingua(), "en", "scelta esplicita «English» vince sull'app italiana"); delete A.state.docLang;
+    A.I18N.lang = "xx"; eq(A.docLingua(), "it", "la pseudo-lingua vale italiano");
+    A.I18N.lang = "en";
+    eq(A.docNomeFile("Palco - v3 del 12-11-2026 - A3 orizz 1-50.pdf"), "Palco - v3 of 12-11-2026 - A3 landscape 1-50.pdf", "nome del file inglese con l'app in inglese");
+    ok(A.docTesto("Aste: 3× asta giraffa").indexOf("boom stands") > -1, "il traduttore dei PDF parte con l'app in inglese e il progetto senza scelta");
+    A.I18N.lang = "it";
+    eq(A.docTesto("Aste: 3× asta giraffa"), "Aste: 3× asta giraffa", "…e non parte con l'app in italiano");
+  } finally { A.I18N.lang = lingua0; delete A.state.docLang; reset(); }
+});
+t("I18N L3.0: nessuna lettura diretta di state.docLang fuori da docLingua/docLinguaScelta/docLinguaImposta (altrimenti palco e PDF divergono)", () => {
+  const letture = [];
+  for (const [nome, testo] of [["index.template.html", readFileSync(join(root, "index.template.html"), "utf8")], ...readdirSync(join(root, "src")).filter((f) => f.endsWith(".js")).map((f) => ["src/" + f, readFileSync(join(root, "src", f), "utf8")])]) {
+    const senza = testo.replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const m of senza.matchAll(/[A-Za-z_$][\w$]*\.docLang\b/g)) letture.push(nome + ":" + m[0]);
+  }
+  const attese = ["index.template.html:s.docLang", "index.template.html:s.docLang", "index.template.html:s.docLang", "src/documento-estero.js:state.docLang", "src/documento-estero.js:state.docLang", "src/documento-estero.js:state.docLang", "src/documento-estero.js:state.docLang"].sort();
+  eq(letture.sort(), attese, "solo normalizeState (pulizia del valore) e le tre funzioni di documento-estero.js");
+  const src = readFileSync(join(root, "src/documento-estero.js"), "utf8");
+  ok(/function docLingua\(\)\{[\s\S]*?typeof I18N!=="undefined" && I18N && I18N\.lang==="en"[\s\S]*?\}/.test(src), "docLingua guarda l'app solo se I18N esiste");
+  ok(/function docLinguaScelta\(\)\{ var v=\(typeof state!=="undefined" && state\) \? state\.docLang : null; return \(v==="en" \|\| v==="it"\) \? v : ""; \}/.test(src) && /function docLinguaImposta\(v\)\{ if\(v==="en" \|\| v==="it"\) state\.docLang=v; else delete state\.docLang; \}/.test(src), "docLinguaScelta e docLinguaImposta non sono cambiate");
+});
+t("I18N L3.0: Esporta — la prima voce dice «Come l'app · Italiano» o «· English» secondo l'app; il palco si rifà quando la lingua dell'app arriva dopo l'avvio", () => {
+  const src = leggiTemplate(), it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+  eq(it["esporta.docComeApp"], "Come l'app · {lingua}", "italiano identico a prima («Come l'app · Italiano»)"); eq(en["esporta.docComeApp"], "Same as the app · {lingua}");
+  ok(src.indexOf('<option value="" selected>Come l\'app · Italiano</option>') > -1, "il testo di partenza dell'HTML è quello di sempre");
+  ok(/l\.options\[0\]\.textContent=uiT\("esporta\.docComeApp",\{lingua: \(typeof I18N!=="undefined" && I18N\.lang==="en"\) \? "English" : "Italiano"\}\)/.test(src), "la voce segue la lingua dell'app (non quella del documento)");
+  ok(/function i18nLinguaCambiata\(\)\{[\s\S]*?docEsteroSincronizza\(\);\s*if\(docLinguaScelta\(\)===""\)\{ render\(\);/.test(src), "se il progetto non ha scelta, palco e pannelli si ridisegnano");
+  ok(/i18nApplica\(\);\s*try\{ if\(typeof i18nLinguaCambiata==="function"\) i18nLinguaCambiata\(\); \}catch\(e\)\{\}/.test(readFileSync(join(root, "src/i18n.js"), "utf8")), "i18nImposta avvisa l'app dopo aver cambiato i testi");
+  /* a runtime: con l'app in inglese e nessuna scelta la funzione riallinea il menu e il badge (DOM finto del loader: basta che non lanci e non salvi) */
+  const l0 = A.I18N.lang; reset();
+  try { A.I18N.lang = "en"; A.i18nLinguaCambiata(); ok(!("docLang" in A.state), "non scrive nulla nel progetto"); A.I18N.lang = "it"; A.i18nLinguaCambiata(); } finally { A.I18N.lang = l0; reset(); }
+});
+
 t("I18N L1: la lingua del documento si TROVA — riga nel Menu del telefono sopra le unità, selettore in barra accanto alle unità, avviso sul palco, tutto da UN punto", () => {
   const src = leggiTemplate(), css = readFileSync(join(root, "src/styles.css"), "utf8");
   ok(src.indexOf('id="mDocLangRow"') > -1 && src.indexOf('id="mDocLangRow"') < src.indexOf('id="mUnitRow"'), "nel Menu del telefono la lingua sta SOPRA le unità");

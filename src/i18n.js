@@ -119,6 +119,7 @@ function i18nImposta(lang){
     I18N.lang=(lang==="it" || lang==="xx" || I18N.dict[lang]) ? lang : "it";
     try{ document.documentElement.lang=(I18N.lang==="xx" ? "it" : I18N.lang); }catch(e){}
     i18nApplica();
+    try{ if(typeof i18nLinguaCambiata==="function") i18nLinguaCambiata(); }catch(e){}   /* palco, badge e Esporta seguono l'app se il progetto non ha scelto */
   });
 }
 /* La lingua scelta si ricorda (L3.0, 06/12/2026): localStorage["sp_lang"] è una preferenza della PERSONA su questo browser, mai del progetto.

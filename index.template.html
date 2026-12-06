@@ -47977,10 +47977,20 @@ function renderDiffVersioni(){
     save(); render();
   });
 })();
+/* La lingua dell'app è cambiata dopo l'avvio (carica en.json in ritardo, o il selettore di L3.5): un progetto senza scelta esplicita segue l'app,
+   quindi palco, nomi, badge «Doc IT/EN» ed Esporta si rifanno. Mai nel progetto: non salva niente. */
+function i18nLinguaCambiata(){
+  try{
+    if(typeof state==="undefined" || !state) return;
+    docEsteroSincronizza();
+    if(docLinguaScelta()===""){ render(); if(typeof renderProps==="function") renderProps(); }
+  }catch(_e){}
+}
 /* lingua e unità del documento (17/11/2026): il menu scrive nel progetto; English PROPONE i piedi, non li impone */
 function docEsteroSincronizza(){
   var l=document.getElementById("pdfDocLingua"), u=document.getElementById("pdfDocUnita"), h=document.getElementById("pdfDocUnitaHint");
   if(l) l.value=docLinguaScelta(); if(u) u.value=docUnita();   /* Esporta: «come l'app» (assente) / Italiano / English */
+  if(l && l.options[0] && l.options[0].value==="") l.options[0].textContent=uiT("esporta.docComeApp",{lingua: (typeof I18N!=="undefined" && I18N.lang==="en") ? "English" : "Italiano"});   /* «Come l'app · English» con l'app in inglese, «· Italiano» altrimenti (anche in pseudo-lingua) */
   ["docLangSel","docLangSelM"].forEach(function(id){ var e=document.getElementById(id); if(e) e.value=docLingua(); });   /* barra in alto e Menu del telefono */
   var _ch=document.getElementById("docChip"); if(_ch) _ch.hidden=!docEn();   /* avviso sul palco: solo se il documento non è italiano */
   ["unitSel","unitSelM"].forEach(function(id){ var e=document.getElementById(id); if(e) e.value=docUnita(); });   /* barra in alto e Menu del telefono */

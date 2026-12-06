@@ -19,7 +19,7 @@
    Lingua dell'app: con ?lang=en (inglese, si ricorda: vedi più sotto) o ?lang=xx (pseudo-lingua: ogni testo diventa «[Ŝàlvà~~~]», più
    lungo del 35 %, per vedere subito cosa non è estratto e cosa trabocca; non si ricorda mai). Nessun selettore, nessun rilevamento dal
    browser: sono L3.5. La lingua dell'app è una preferenza della persona, MAI nel progetto (docLang resta quella del documento). */
-var I18N_BUILD={"it":{"barra.libero":"Libero","barra.soloOggetti":"Solo oggetti","esporta.annulla":"Annulla","esporta.chiudi":"Chiudi","esporta.errore":"Errore: {msg}","esporta.foglioCambiScaricato_one":"✓ Foglio dei cambi scaricato ({n} pagina).","esporta.foglioCambiScaricato_other":"✓ Foglio dei cambi scaricato ({n} pagine).","esporta.foglioTeatroScaricato_one":"✓ Foglio per il teatro scaricato ({n} pagina, A4).","esporta.foglioTeatroScaricato_other":"✓ Foglio per il teatro scaricato ({n} pagine, A4).","esporta.generoBreve":"Genero…","esporta.generoFoglioCambi":"Genero il foglio dei cambi…","esporta.generoFoglioTeatro":"Genero il foglio per il teatro…","esporta.generoPalcoEsterni":"Genero il palco per esterni…","esporta.generoPdf":"Genero il PDF…","esporta.orientOrizzontale":"orizzontale","esporta.orientVerticale":"verticale","esporta.pacchettoProgresso":"Genero {i} di {n}: {nome}…","esporta.palcoEsterniScaricato":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}).","esporta.palcoEsterniScaricatoParziale":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}) — stampata solo la parte centrale che ci sta nel foglio.","pa.mistoMsg":"Casse di tipo diverso sullo stesso canale: serve un altro finale o un canale in più.","pa.mistoPerche":"Sub, spie e array non vanno in parallelo sullo stesso canale: hanno risposta e carico diversi. Canali interessati: {canali}. L'export non si ferma.","primoPasso.altro":"Cerca altro ›","primoPasso.basso":"Basso","primoPasso.batteria":"Batteria","primoPasso.chitarra":"Chitarra","primoPasso.gruppo":"Metti il primo elemento sul palco","primoPasso.nota":"Un elemento alla volta, in scala reale.","primoPasso.tastiera":"Tastiera","primoPasso.titolo":"Cosa suona sul tuo palco?","primoPasso.voce":"Voce","primoPasso2.altro":"Altro ›","primoPasso2.chiudi":"Non mostrare più","primoPasso2.gruppo":"Aggiungi altri elementi al palco","primoPasso2.titolo":"E poi?","proprieta.microfono":"Microfono: {nome}","proprieta.microfonoTorna":"Torna al microfono predefinito"},"lingue":["en"]};
+var I18N_BUILD={"it":{"barra.libero":"Libero","barra.soloOggetti":"Solo oggetti","esporta.annulla":"Annulla","esporta.chiudi":"Chiudi","esporta.docComeApp":"Come l'app · {lingua}","esporta.errore":"Errore: {msg}","esporta.foglioCambiScaricato_one":"✓ Foglio dei cambi scaricato ({n} pagina).","esporta.foglioCambiScaricato_other":"✓ Foglio dei cambi scaricato ({n} pagine).","esporta.foglioTeatroScaricato_one":"✓ Foglio per il teatro scaricato ({n} pagina, A4).","esporta.foglioTeatroScaricato_other":"✓ Foglio per il teatro scaricato ({n} pagine, A4).","esporta.generoBreve":"Genero…","esporta.generoFoglioCambi":"Genero il foglio dei cambi…","esporta.generoFoglioTeatro":"Genero il foglio per il teatro…","esporta.generoPalcoEsterni":"Genero il palco per esterni…","esporta.generoPdf":"Genero il PDF…","esporta.orientOrizzontale":"orizzontale","esporta.orientVerticale":"verticale","esporta.pacchettoProgresso":"Genero {i} di {n}: {nome}…","esporta.palcoEsterniScaricato":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}).","esporta.palcoEsterniScaricatoParziale":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}) — stampata solo la parte centrale che ci sta nel foglio.","pa.mistoMsg":"Casse di tipo diverso sullo stesso canale: serve un altro finale o un canale in più.","pa.mistoPerche":"Sub, spie e array non vanno in parallelo sullo stesso canale: hanno risposta e carico diversi. Canali interessati: {canali}. L'export non si ferma.","primoPasso.altro":"Cerca altro ›","primoPasso.basso":"Basso","primoPasso.batteria":"Batteria","primoPasso.chitarra":"Chitarra","primoPasso.gruppo":"Metti il primo elemento sul palco","primoPasso.nota":"Un elemento alla volta, in scala reale.","primoPasso.tastiera":"Tastiera","primoPasso.titolo":"Cosa suona sul tuo palco?","primoPasso.voce":"Voce","primoPasso2.altro":"Altro ›","primoPasso2.chiudi":"Non mostrare più","primoPasso2.gruppo":"Aggiungi altri elementi al palco","primoPasso2.titolo":"E poi?","proprieta.microfono":"Microfono: {nome}","proprieta.microfonoTorna":"Torna al microfono predefinito"},"lingue":["en"]};
 var I18N={lang:"it", dict:{it:(I18N_BUILD.it||{})}, caricando:{}, orig:(typeof WeakMap==="function"?new WeakMap():null)};
 
 /* Pseudo-lingua: lettere accentate, testo più lungo del 35 %, segnaposto {x}, tag e &entità intatti */
@@ -121,6 +121,7 @@ function i18nImposta(lang){
     I18N.lang=(lang==="it" || lang==="xx" || I18N.dict[lang]) ? lang : "it";
     try{ document.documentElement.lang=(I18N.lang==="xx" ? "it" : I18N.lang); }catch(e){}
     i18nApplica();
+    try{ if(typeof i18nLinguaCambiata==="function") i18nLinguaCambiata(); }catch(e){}   /* palco, badge e Esporta seguono l'app se il progetto non ha scelto */
   });
 }
 /* La lingua scelta si ricorda (L3.0, 06/12/2026): localStorage["sp_lang"] è una preferenza della PERSONA su questo browser, mai del progetto.
@@ -5008,7 +5009,7 @@ function nextVariantName(){ return "Versione "+versioneNumeroNuovo(); }
    nelle altre. */
 /* ═══ DOCUMENTO PER L'ESTERO (17/11/2026, lotto «estero»: lacune P1 n. 5 e 6 dal caso di uno stage manager in tour negli USA) ═══
    Due scelte del PROGETTO (non dell'interfaccia), salvate nel documento e uguali in tutte le scene (CAMPI_DOCUMENTO):
-   - state.docLang  : "en" = documento in inglese; "it" = italiano scelto a mano (22/11/2026, L1); assente = «come l'app», che oggi è italiano, com'è sempre stato.
+   - state.docLang  : "en" = documento in inglese; "it" = italiano scelto a mano (22/11/2026, L1); assente = «come l'app»: italiano, tranne con l'app in inglese (docLingua(), L3.0).
    - state.docUnits : "ft" = piedi e pollici, "both" = metri e piedi. Assente = metri, com'è sempre stato.
    Un progetto che non le ha esce identico a prima: ogni funzione qui restituisce il testo di sempre se docLang/docUnits mancano.
 
@@ -5028,7 +5029,15 @@ function nextVariantName(){ return "Versione "+versioneNumeroNuovo(); }
    COWORK/STAGEPLOT/CONOSCENZA/GLOSSARIO_IT_EN.md (fuori dal repo). */
 var DOC_LINGUE={it:"Italiano", en:"English"};
 var DOC_UNITA={m:"metri", ft:"piedi e pollici (ft-in)", both:"metri e piedi"};
-function docLingua(){ return (typeof state!=="undefined" && state && state.docLang==="en") ? "en" : "it"; }
+/* La lingua del documento che CONTA (L3.0, 06/12/2026): scelta esplicita del progetto ("en" / "it"); se manca, «come l'app»: inglese solo se l'app è
+   in inglese, altrimenti italiano (la pseudo-lingua «xx» vale italiano). Così con l'app in inglese un progetto senza scelta mostra palco, nomi,
+   PDF e nomi dei file in inglese; con l'app in italiano tutto è come è sempre stato. Il progetto continua a salvare SOLO una scelta esplicita
+   (docLinguaScelta / docLinguaImposta non cambiano). */
+function docLingua(){
+  var v=(typeof state!=="undefined" && state) ? state.docLang : null;
+  if(v==="en" || v==="it") return v;
+  return (typeof I18N!=="undefined" && I18N && I18N.lang==="en") ? "en" : "it";
+}
 function docUnita(){ var u=(typeof state!=="undefined" && state) ? state.docUnits : null; return (u==="ft" || u==="both") ? u : "m"; }
 function docEn(){ return docLingua()==="en"; }
 function docAttivo(){ return docEn() || docUnita()!=="m"; }
@@ -46929,10 +46938,20 @@ function renderDiffVersioni(){
     save(); render();
   });
 })();
+/* La lingua dell'app è cambiata dopo l'avvio (carica en.json in ritardo, o il selettore di L3.5): un progetto senza scelta esplicita segue l'app,
+   quindi palco, nomi, badge «Doc IT/EN» ed Esporta si rifanno. Mai nel progetto: non salva niente. */
+function i18nLinguaCambiata(){
+  try{
+    if(typeof state==="undefined" || !state) return;
+    docEsteroSincronizza();
+    if(docLinguaScelta()===""){ render(); if(typeof renderProps==="function") renderProps(); }
+  }catch(_e){}
+}
 /* lingua e unità del documento (17/11/2026): il menu scrive nel progetto; English PROPONE i piedi, non li impone */
 function docEsteroSincronizza(){
   var l=document.getElementById("pdfDocLingua"), u=document.getElementById("pdfDocUnita"), h=document.getElementById("pdfDocUnitaHint");
   if(l) l.value=docLinguaScelta(); if(u) u.value=docUnita();   /* Esporta: «come l'app» (assente) / Italiano / English */
+  if(l && l.options[0] && l.options[0].value==="") l.options[0].textContent=uiT("esporta.docComeApp",{lingua: (typeof I18N!=="undefined" && I18N.lang==="en") ? "English" : "Italiano"});   /* «Come l'app · English» con l'app in inglese, «· Italiano» altrimenti (anche in pseudo-lingua) */
   ["docLangSel","docLangSelM"].forEach(function(id){ var e=document.getElementById(id); if(e) e.value=docLingua(); });   /* barra in alto e Menu del telefono */
   var _ch=document.getElementById("docChip"); if(_ch) _ch.hidden=!docEn();   /* avviso sul palco: solo se il documento non è italiano */
   ["unitSel","unitSelM"].forEach(function(id){ var e=document.getElementById(id); if(e) e.value=docUnita(); });   /* barra in alto e Menu del telefono */
