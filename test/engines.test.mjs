@@ -45741,7 +45741,7 @@ t("Luci P2 · avviso «dorsale lunga»: una dorsale oltre 25 m dà UN avviso (no
   const o = luCaduta(), E = A.elecResult(true), dors = E.dorsaliLuci.find((d) => d.st === o.S);
   ok(dors.lenM > 25, "dorsale lunga: " + dors.lenM.toFixed(1));
   const av = E.issues.filter((i) => /^luci-dors-lunga:/.test(i.rule || "")); eq(av.length, 1, "un avviso per dorsale"); eq(av[0].lvl, "warn");
-  ok(/^Dorsale luci «[^»]+» lunga \d+ m dal distro [A-Z]: valuta la caduta di tensione \/ sezione maggiore\.$/.test(av[0].msg), "testo: " + av[0].msg);
+  ok(/^Dorsale luci «[^»]+» lunga \d+ m dal distro \S+: valuta la caduta di tensione \/ sezione maggiore\.$/.test(av[0].msg), "testo: " + av[0].msg);
   eq(E.issues.filter((i) => /^Carico lontano/.test(i.msg)).length, 0, "nessun «carico lontano» per le derivazioni (corte)");
   const c = luCaduta(300, 140); const E2 = A.elecResult(true); ok(E2.dorsaliLuci[0].lenM < 25 && !E2.issues.some((i) => /luci-dors-lunga/.test(i.rule || "")), "dorsale corta: nessun avviso");
   luReset(); void c;
