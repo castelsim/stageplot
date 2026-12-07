@@ -45789,7 +45789,7 @@ t("Luci P2 · peso cavi: 10 m d'asse di dorsale 5G2,5 → 3,1 kg; derivazioni 3G
   const r = P.righe.find((x) => x.cavo === "5G2,5" && !x.calata); ok(r && luVicino(r.metri, 10, 1e-9) && luVicino(r.kg, 3.1, 1e-9) && r.kgm === 0.31, "asse 10 m × 0,31 = 3,1 kg: " + JSON.stringify(r));
   const d = P.righe.find((x) => x.cavo === "3G1,5"); ok(d && d.kgm === 0.155 && luVicino(P.righe.filter((x) => x.cavo === "3G1,5").reduce((s, x) => s + x.metri, 0), 1.8, 1e-9), "derivazioni 3G1,5: 3 × 0,6 m");
   const c = P.righe.find((x) => x.calata); ok(c && luVicino(c.metri, 5, 1e-9) && luVicino(c.kg, 5 * 0.31, 1e-9), "calata: salita 5 m (trim 500) a sbalzo");
-  ok(luVicino(P.kg, P.kgAsse + P.kgCalata, 1e-9) && P.kgCalata > 0 && eq(P.estremi, ["a"]) === undefined || true, "kg = asse + calata");
+  ok(luVicino(P.kgCalata, 5 * 0.31, 1e-9) && luVicino(P.kg, P.kgAsse + P.kgCalata, 1e-9) && P.kg > P.kgAsse + 1, "kg = asse + calata (la salita della calata pesa 5 m × 0,31 e sta nel totale): " + P.kgCalata);
   eq(P.estremi, ["a"]); ok(/^Cavi \(stima\): \d+(,\d)? kg — \d+ m sulla struttura, calata 5 m a sbalzo sull'estremo a\. Fattore dinamico 1,2–1,4 per l'alzata: lo applica chi calcola\.$/.test(A.luciPesoCaviTesto(S)), "testo: " + A.luciPesoCaviTesto(S));
   eq(A.rigEtichetta(S), et0); ok(!/cavi/i.test(et0) && et0 === "A1 · +5,00 m · " + Math.round(A.rigPesoKg(S)) + " kg", "etichetta: " + et0);
   A.luciSospesoAccendi(false); A.__elecRes = null; eq(A.rigEtichetta(S), et0, "identica anche a interruttore spento"); luReset();
