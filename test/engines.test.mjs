@@ -45871,6 +45871,37 @@ t("Luci P2 · impronta: «alimluci» solo con dorsali luci e cambia con asola e 
   A.rigImposta(S, { mot: true, corsa: 300 }); A.__elecRes = null; ok(A.impronteDocumenti().alimluci !== h1, "cambia con l'asola"); luReset();
 });
 /*P2_FINE*/
+/* ── LUCI P3 · correzioni C1–C6 dalla rilettura delle due PR (07/12/2026) ── */
+console.log("\nLuci P3 (correzioni):");
+/* jsPDF VERO (larghezze reali di Helvetica), in un contesto a parte: non tocca `A.jspdf` degli altri test */
+let luJs = null;
+const luPdfVero = () => {
+  if (!luJs) { luJs = { console, setTimeout, clearTimeout, atob, btoa }; luJs.window = luJs; luJs.self = luJs; luJs.navigator = { userAgent: "node" }; vm.createContext(luJs); vm.runInContext(readFileSync(join(root, "vendor/pdf.min.js"), "utf8"), luJs); }
+  const d = new luJs.jspdf.jsPDF({ unit: "mm", format: "a4" }), testi = [], scrivi = d.text.bind(d);
+  d.text = (t, x, y, o) => { const dx = o && o.align === "right"; [].concat(t).forEach((r) => { const w = d.getTextWidth(String(r)); testi.push({ p: d.getCurrentPageInfo().pageNumber, y, t: String(r), x0: dx ? x - w : x, x1: dx ? x : x + w }); }); return scrivi(t, x, y, o); };
+  d.testi = testi; return d;
+};
+/* coppie di testi sulla stessa riga che si toccano (meno di 1 mm di spazio) */
+const luSovrapposti = (testi) => { const righe = {}, out = []; testi.forEach((x) => { (righe[x.p + "@" + x.y.toFixed(2)] = righe[x.p + "@" + x.y.toFixed(2)] || []).push(x); });
+  Object.values(righe).forEach((r) => { r.sort((a, b) => a.x0 - b.x0); for (let i = 1; i < r.length; i++) if (r[i].x0 < r[i - 1].x1 + 1) out.push("«" + r[i - 1].t + "» (fino a " + r[i - 1].x1.toFixed(1) + ") / «" + r[i].t + "» (da " + r[i].x0.toFixed(1) + ")"); });
+  return out; };
+t("Luci P3 · C1: foglio «Cavi DMX» acceso — nessun testo sopra un altro né fuori dai margini (nomi lunghi; metri, piedi, inglese; con e senza asola)", () => {
+  const prova = (nome, lingua, unita, mot) => {
+    luReset(); add("consolaluci", 600, 760); A.state.items[0].label = "Console luci della regia di sala con un nome molto lungo";
+    const S1 = luStr("americana", 600, 250, 1000, { rig: Object.assign({ h: 700, calate: ["a"] }, mot ? { mot: true, corsa: 400 } : {}) }), S2 = luStr("truss", 600, 520, 800, { rig: { h: 550 } });
+    [-450, -150, 150, 450].forEach((s) => { luFaro(S1, s).label = "Wash LED RGBW zoom 19x15W Extralungoparolaunicasenzaspazi"; }); [-300, 300].forEach((s) => { luFaro(S2, s).label = "Profilo LED 300W con zoom 15-30°"; });
+    luDmx(); A.state.docLang = lingua; A.state.docUnits = unita;
+    const d = luPdfVero(); ok(A.schedaDmxPdf(d), nome + ": il foglio c'è");
+    ok(d.testi.some((x) => x.t === (lingua === "en" ? "TOTAL" : "TOTALE")) && d.testi.some((x) => x.t === (lingua === "en" ? "CUT" : "TAGLIO")), nome + ": intestazioni");
+    ok(d.testi.some((x) => x.t === (lingua === "en" ? "LOOP" : "ASOLA")) === mot, nome + ": colonna asola solo con la motorizzata");
+    const sov = luSovrapposti(d.testi); ok(!sov.length, nome + ": " + sov.length + " sovrapposizioni, p.es. " + sov.slice(0, 3).join(" · "));
+    const fuori = d.testi.filter((x) => x.x0 < 15.9 || x.x1 > 194.1); ok(!fuori.length, nome + ": fuori dai margini " + JSON.stringify(fuori.slice(0, 3)));
+    ok(d.testi.some((x) => /^A\d\.\d · /.test(x.t)), nome + ": i nomi ci sono ancora");
+  };
+  try { for (const mot of [false, true]) { prova("metri" + (mot ? " asola" : ""), "it", "m", mot); prova("piedi" + (mot ? " asola" : ""), "it", "ft", mot); prova("inglese ft" + (mot ? " asola" : ""), "en", "ft", mot); prova("inglese m" + (mot ? " asola" : ""), "en", "m", mot); } }
+  finally { delete A.state.docLang; delete A.state.docUnits; luReset(); }
+});
+/*P3_FINE*/
 await Promise.all(attese);   /* i test asincroni registrati dopo il primo «await» (Versioni L4) si aspettano prima del riepilogo */
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

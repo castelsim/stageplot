@@ -10951,7 +10951,6 @@ function schedaDmxPdf(doc){
   /* luci sospese (P1): con l'interruttore acceso ogni tratta mostra le sue parti (terra · salita · asse · scorta) e il totale: la somma torna. Senza, la scheda è quella di sempre. */
   var sosp=luciSospeso(), cTe=0, cSa=0, cAs=0, cSc=0, cAo=0, conAsola=false;
   tutte.forEach(function(t){ if(t.seg && t.seg.asolaM>0) conAsola=true; });   /* P2: la colonna «asola» c'è solo se almeno una tratta ce l'ha (altrimenti il foglio è quello di P1) */
-  if(sosp){ cDa=M+7; cA=M+45; cTe=M+114; cSa=M+129; cAs=M+144; cSc=M+159; cL=M+176; if(conAsola){ cTe=M+107; cSa=M+120; cAo=M+133; cAs=M+146; cSc=M+159; cL=M+177; } }
   function parti(t){ var sg=t.seg || {terraM:t.pathM, salitaM:t.salitaM, asseM:0, scortaM:CAB_LEN_SCORTA}, r2=function(v){ return Math.round(v*100)/100; };
     var te=r2(sg.terraM*CAB_LEN_K), sa=r2(sg.salitaM), ao=r2(sg.asolaM||0), as=r2(sg.asseM), sc=r2(sg.scortaM); return {te:te, sa:sa, ao:ao, as:as, sc:sc, tot:r2(te+sa+ao+as+sc)}; }
   function unita(v){ var s2=v.toFixed(2).replace(".", ","); return docUnita()==="m" ? s2 : docLen(v*100, s2+" m"); }   /* P2: con il documento in piedi le colonne nuove usano la stessa funzione d'unità del resto del foglio (in metri restano quelle di P1) */   /* il totale mostrato è la somma di ciò che si vede (due decimali) */
@@ -10960,7 +10959,20 @@ function schedaDmxPdf(doc){
   /* larghezza della colonna «A»: dalla sua partenza fino a 3 mm prima della lunghezza più lunga (misurata, non stimata): il nome non finisce mai sopra «LUNGHEZZA» */
   doc.setFont("helvetica","normal"); doc.setFontSize(9.5);
   var maxLW=0; tutte.forEach(function(t){ maxLW=Math.max(maxLW, doc.getTextWidth(lung(t.lenM))); });
-  var wA=sosp ? 36 : Math.max(30, cL-maxLW-3-cA);
+  function totale(t){ var q=parti(t); return docUnita()==="m" ? unita(q.tot)+" m" : unita(q.tot); }
+  var wDa=60, wA;
+  if(sosp){   /* P3 (C1): colonne MISURATE da destra (intestazione e valore più largo, in ogni unità e lingua); lo spazio che resta si divide a metà fra «DA» e «A» */
+    var GAP=2.4, larga=function(testa, valori, grassetto){ doc.setFont("helvetica","bold"); doc.setFontSize(8.5); var w=doc.getTextWidth(testa); doc.setFont("helvetica", grassetto ? "bold" : "normal"); doc.setFontSize(9.5); valori.forEach(function(v){ w=Math.max(w, doc.getTextWidth(v)); }); return w; };
+    var col=function(k){ return tutte.map(function(t){ return unita(parti(t)[k]); }); };
+    cL=cT-larga(L("TAGLIO","CUT"), tutte.map(taglio), true)-GAP;
+    cSc=cL-larga(L("TOTALE","TOTAL"), tutte.map(totale))-GAP;
+    cAs=cSc-larga(L("SCORTA","SLACK"), col("sc"))-GAP;
+    var x=cAs-larga(L("ASSE","TRUSS"), col("as"))-GAP;
+    if(conAsola){ cAo=x; x=cAo-larga(L("ASOLA","LOOP"), col("ao"))-GAP; }
+    cSa=x; cTe=cSa-larga(L("SALITA","RISE"), col("sa"))-GAP;
+    var sin=cTe-larga(L("TERRA","GROUND"), col("te"))-GAP;
+    cDa=M+7; wDa=wA=(sin-cDa-GAP)/2; cA=cDa+wDa+GAP;
+  } else wA=Math.max(30, cL-maxLW-3-cA);
   doc.addPage("a4","portrait");
   pdfTestata(doc, COL, "STAGE PLOT — "+L("Cavi DMX","DMX cables"), docTesto(dataDocumento()), M, 210);
   y=PDF_Y0;
@@ -10983,10 +10995,10 @@ function schedaDmxPdf(doc){
   function tratta(n, t, nota, segui){
     if(y+(nota ? 4.6 : 0)>FONDO){ nuova(); COLONNE(true); }
     doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor("#111827");
-    doc.text(String(n), cN, y); doc.text(t.da===desk ? doc.splitTextToSize(docTesto(dmxNome(t.da)), 60)[0] : nm(t.da, 60), cDa, y);
+    doc.text(String(n), cN, y); doc.text(t.da===desk ? doc.splitTextToSize(docTesto(dmxNome(t.da)), wDa)[0] : nm(t.da, wDa), cDa, y);
     doc.text(nm(t.a, wA), cA, y);
     if(sosp){ var q=parti(t), f2=unita;
-      doc.text(f2(q.te), cTe, y, {align:"right"}); doc.text(f2(q.sa), cSa, y, {align:"right"}); if(conAsola) doc.text(f2(q.ao), cAo, y, {align:"right"}); doc.text(f2(q.as), cAs, y, {align:"right"}); doc.text(f2(q.sc), cSc, y, {align:"right"}); doc.text(docUnita()==="m" ? f2(q.tot)+" m" : f2(q.tot), cL, y, {align:"right"}); }
+      doc.text(f2(q.te), cTe, y, {align:"right"}); doc.text(f2(q.sa), cSa, y, {align:"right"}); if(conAsola) doc.text(f2(q.ao), cAo, y, {align:"right"}); doc.text(f2(q.as), cAs, y, {align:"right"}); doc.text(f2(q.sc), cSc, y, {align:"right"}); doc.text(totale(t), cL, y, {align:"right"}); }
     else doc.text(lung(t.lenM), cL, y, {align:"right"});
     doc.setFont("helvetica","bold"); doc.text(taglio(t), cT, y, {align:"right"}); y+=5.2;
     if(nota){   /* il terminatore sta su una riga sua, sotto il nome: il nome non si accorcia e niente si sovrappone */
