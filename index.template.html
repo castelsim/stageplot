@@ -7062,7 +7062,8 @@ var SCHEMA_VERSION = 5;
 var LS_KEY_VENUE = LS_KEY + "_venue";   /* immagine planimetria: chiave separata, scritta solo quando cambia (vedi persistVenueImg) */
 var state = { titolo:"", luogo:"", versione:1, stage:{w:1200,d:800,blocks:[{x:0,y:0,w:1200,d:800}]}, items:[], inputs:[], outputs:[], zones:[], layerAudio:false, layerPower:false, cab:{on:false,opacity:100,auto:true,mode:"manual",labelMode:"hover",margin:30,mixer:"",home:null,showLabels:true,showLengths:true,showChannels:true,showInputs:true,showReturns:true,showNet:true,looms:true,lockIn:false,lockOut:false,manual:{}},
   elec:{on:false,visible:true,opacity:100,auto:true,mode:"manual",labelMode:"hover",supply:null,phase3:true,showLabels:true,showLengths:true,manual:{},uplinks:{}},
-  mond:{on:false,visible:true,opacity:100,manual:{}} };
+  mond:{on:false,visible:true,opacity:100,manual:{}},
+  luci:{sospeso:true} };   /* P4: un progetto NUOVO nasce con i cavi delle luci lungo le strutture; un progetto caricato porta solo ciò che ha scritto (senza chiave = spento) */
 var stageEdit=false, selBlock=null;   /* modalità "Modifica palco" e blocco selezionato */
 var stagePanelView="palco";   /* quale sezione mostra il pannello palco: "palco" (blocchi) | "planimetria" */
 var eventoEdit=false;                 /* modalità "Evento" (titolo/luogo dietro al bottone) */
@@ -8986,7 +8987,7 @@ function azzeraMemoriaDocumento(){
      quello dell'account appena uscito: rimetterlo (Annulla, o Salva) lo riporterebbe nel browser anonimo. */
   var _custEraAperto=paloTemporaneoAttivo();
   if(_custEraAperto){ window.__custEditor=null; __custVersioneRinviata=null; custEditorClasse(false); }
-  commitPreparedDoc(prepareDoc({titolo:"",luogo:"",stage:{w:1200,d:800,blocks:[{x:0,y:0,w:1200,d:800}]},items:[],inputs:[],outputs:[]}));
+  commitPreparedDoc(prepareDoc({titolo:"",luogo:"",stage:{w:1200,d:800,blocks:[{x:0,y:0,w:1200,d:800}]},items:[],inputs:[],outputs:[],luci:{sospeso:true}}));   /* palco vuoto nuovo: come ogni progetto nuovo (P4) */
   window.__docLoadBlocked=null; window.__docLoadBlockedRaw=null;
   window.__localConflict=false; localConflictWarned=false;
   detachCloudDoc(true);
@@ -11246,7 +11247,7 @@ function rigPulita(r){
   return o;
 }
 /* ═══ LUCI SOSPESE (LU-LOTTO, passo P1, 07/12/2026) — i cavi delle luci appese corrono SULL'AMERICANA e scendono a terra in un punto solo: la CALATA ═══
-   Interruttore unico `state.luci={sospeso:true}`, SPENTO di serie (chiave assente = comportamento di sempre, byte per byte: DMX, corrente, tagli, disegno, PDF).
+   Interruttore unico `state.luci={sospeso:true}`: ACCESO di serie nei progetti NUOVI (P4, 07/12/2026); chiave assente = comportamento di sempre, byte per byte (DMX, corrente, tagli, disegno, PDF).
    Con l'interruttore acceso, per i fari appesi a una struttura (americana · truss · tiro, `hangSupportOf`):
    · calata = l'estremo `a` (−w/2 dell'asse locale) o `b` (+w/2) della struttura: `rig.calate=["a"|"b"|"a","b"]` la dichiara, altrimenti l'estremo più vicino (Manhattan)
      alla distro dei carichi di quella struttura (corrente accesa) o all'origine del DMX (console/splitter). Una sola calata per struttura: corrente e DMX scendono nello stesso punto.
@@ -11313,7 +11314,32 @@ function luciMotSenzaCorsaMsg(st){ return "Struttura "+luciNomeStr(st)+" motoriz
    DMX 2×2×0,22 110 Ω: Kabeltronik DigiTwo Mobil PURFlex · 79 · DigiTwo · 73 · Helukabel 400034 · ~76 → 0,079 */
 var LUCI_KGM={"5G2,5":0.31, "3G2,5":0.235, "5G6":0.76, "dmx":0.079, "3G1,5":0.165, "3G6":0.36, "5G16":1.68, "5G35":2.81, "5G70":5.48};
 function luciKgm(cavo){ return Object.prototype.hasOwnProperty.call(LUCI_KGM, cavo) ? LUCI_KGM[cavo] : null; }
-function luciCavoDorsale(dl){ return (dl.tri ? "5G" : "3G")+String(dl.section||"").replace(/\s*mm².*$/, ""); }
+function luciCavoDorsale(dl){ if(dl.dimmer) return "multicavo "+dl.carichi.length+" circuiti"; return (dl.tri ? "5G" : "3G")+String(dl.section||"").replace(/\s*mm².*$/, ""); }
+/* P4 · DECISIONE di Simone (07/12/2026): la dorsale lungo l'americana = UN SOLO CIRCUITO DEL QUADRO (non un multicavo). Il connettore, e con lui la protezione, si sceglie
+   sulla corrente della fase più carica: monofase fino a 16 A Schuko/PowerCON, trifase CEE 5 poli, oltre CEE più grandi. `a` = portata in ampere, null oltre 125 A. */
+var LUCI_PRESE=[16, 32, 63, 125];
+function luciConnCircuito(tri, Imax){
+  var a=null; for(var i=0;i<LUCI_PRESE.length;i++){ if(Imax<=LUCI_PRESE[i]){ a=LUCI_PRESE[i]; break; } }
+  if(a==null) return {a:null, label:"oltre 125 A"};
+  if(!tri && a===16) return {a:16, label:"Schuko/PowerCON"};
+  return {a:a, label:"CEE "+a+" A "+(tri ? "5p" : "3p")};
+}
+/* P4 · numeri di linea con una dorsale = un circuito: sul quadro contano i carichi a terra e le dorsali, non i singoli fari appesi (che prendono il numero della loro dorsale).
+   Un numero scelto a mano su un faro vale per la sua dorsale. I DIMMER non si fondono: ogni faro è un canale da comandare a parte. */
+function luciNumeraCircuiti(distros, loadLinks, dorsali, eman){
+  var di={}; dorsali.forEach(function(dl){ if(!dl.dimmer) di[dl.key]=dl; });
+  distros.forEach(function(d){
+    var unita=[], viste={}, presi={};
+    loadLinks.forEach(function(l){ if(l.distro!==d) return;
+      var dl=l.deriv && di[l.dorsale];
+      if(!dl) unita.push({u:l, links:[l]});
+      else if(!viste[dl.key]){ viste[dl.key]=1; unita.push({u:dl, links:dl.carichi}); } });
+    unita.forEach(function(x){ x.n=0; x.links.some(function(l){ var n=(eman[l.key]||{}).line; if(n>=1 && n<=64 && !presi[n]){ x.n=n; presi[n]=1; return true; } return false; }); x.fisso=!!x.n; });
+    var nx=1; unita.forEach(function(x){ if(x.n) return; while(presi[nx]) nx++; x.n=nx; presi[nx]=1; });
+    unita.forEach(function(x){ x.u.line=x.n; x.u.linePinned=x.fisso; x.links.forEach(function(l){ l.line=x.n; l.linePinned=x.fisso; }); });
+    d.nLines=unita.length; d.maxLine=unita.reduce(function(m, x){ return Math.max(m, x.n); }, 0);
+  });
+}
 function luciNumTesto(v){ return (v>=10 ? String(Math.round(v)) : String(Math.round(v*10)/10)).replace(".", ","); }
 /* cavi che stanno sulla struttura `st`: asse di dorsali, derivazioni e DMX + la CALATA (salita sulla struttura + asola di ogni cavo che scende lì), a parte come carico a sbalzo.
    → {righe:[{cavo, metri, kgm, kg, calata}], kg, kgAsse, kgCalata, metriAsse, calataM, estremi:["a","b"], daDichiarare:[…], mot}. Pura: non scrive niente. */
@@ -21047,7 +21073,7 @@ function elecDropTratte(R){
   var en=docEn();   /* nei fogli la freccia è «  ->  » (l'Helvetica non ha «→») e il traduttore spezza lì */
   (R.feeds||[]).forEach(function(f){ if(f.drop) out.push({n:(en?"Feed: input":"Alimentazione: ingresso")+"  ->  "+(f.distro.letter||(en?"board":"quadro")), d:f.drop}); });
   (R.uplinks||[]).forEach(function(u){ if(u.drop) out.push({n:(en?"Feeder ":"Dorsale ")+(u.from.letter||"?")+"  ->  "+((u.to&&u.to.letter)||"?"), d:u.drop}); });
-  (R.dorsaliLuci||[]).forEach(function(dl){ if(dl.drop) out.push({n:(en?"Lighting feeder ":"Dorsale luci ")+luciNomeStr(dl.st)+" ("+(en?"drop ":"calata ")+dl.calata.e+")  ->  "+(dl.distro.letter||(en?"board":"quadro")), d:dl.drop}); });   /* P2: solo con l'interruttore (senza, R.dorsaliLuci non esiste) */
+  (R.dorsaliLuci||[]).forEach(function(dl){ if(dl.drop) out.push({n:(en?"Lighting feeder ":"Dorsale luci ")+luciNomeStr(dl.st)+" ("+(en?"drop ":"calata ")+dl.calata.e+(dl.tri ? (en?", 3 phases":", 3 fasi") : "")+")  ->  "+(dl.distro.letter||(en?"board":"quadro")), d:dl.drop}); });   /* P2: solo con l'interruttore (senza, R.dorsaliLuci non esiste) */
   (R.loadLinks||[]).forEach(function(l){ if(l.drop) out.push({n:loadName(l.load.it)+"  ->  "+(l.distro.letter||(en?"board":"quadro")), d:l.drop}); });
   return out;
 }
@@ -21311,7 +21337,7 @@ function elecMarkup(){
     var isCiab=d.it && d.it.type==="ciabatta";   /* multipresa: mostra prese occupate/disponibili, non kW/A */
     var isDim=d.it && DIMMER_DEF[d.it.type];   /* dimmer: canali occupati, non kW — e' cosi' che lo si legge */
     var bt=isDim ? (d.letter+' · '+(d.nLoads||0)+'/'+((d.it&&d.it.prese)||DIMMER_DEF[d.it.type])+' canali')
-      : isCiab ? (d.letter+' · '+(d.nLoads||0)+'/'+((d.it&&d.it.prese)||6)+' prese')
+      : isCiab ? (d.letter+' · '+(d.nLines||0)+'/'+((d.it&&d.it.prese)||6)+' prese')
                   : (d.letter+' · '+(d.loadW/1000).toFixed(1).replace(".",",")+'kW · '+Math.max.apply(null,d.phLoad.slice(0,d.ph)).toFixed(0)+'/'+d.a+'A');
     var bw=Math.max(58,8+bt.length*4.6);
     /* Il badge si appoggia al BORDO dell'elemento, non a 40 cm fissi dal centro: su una ciabatta
@@ -21397,6 +21423,7 @@ function elecSospeso(res){
     var IN=tri ? Math.sqrt(Math.max(0, ph[0]*ph[0]+ph[1]*ph[1]+ph[2]*ph[2]-ph[0]*ph[1]-ph[1]*ph[2]-ph[2]*ph[0])) : 0;
     var dors={key:"dl:"+st.id+":"+(d.letter||"?")+(g.due ? ":"+c.e : ""), st:st, distro:d, carichi:g.links, a:amps, section:elecSection(Math.max(16, Math.ceil(Imax))), seg:seg, lenM:lenM, cut:cabCut(lenM), calata:c, fasi:ph, tri:tri,
       disegno:[{k:"terra", pts:pts, ex:ex}, {k:"asse", pts:[{x:c.x, y:c.y}, strPunto(st, c.s, LUCI_OFF_DORSALE), strPunto(st, sMax, LUCI_OFF_DORSALE)]}]};
+    dors.dimmer=!!(d.it && DIMMER_DEF[d.it.type]); dors.imax=Imax; dors.conn=dors.dimmer ? null : luciConnCircuito(tri, Imax);   /* P4: un circuito per dorsale (il dimmer no: un canale per faro) */
     dors.drop=elecDropCalcola({I:Imax, IN:IN, L:lenM, S:elecSezNum(dors.section), tri:tri}); dors.drop.peggiore=null;   /* P2: la dorsale ha la sua caduta di tensione */
     dorsali.push(dors);
     g.links.forEach(function(l){
@@ -21597,10 +21624,11 @@ function electricEngine(){
   });
   loadLinks.forEach(function(l){ if(l.cee) issues.push({lvl:"warn", msg:"«"+(l.load.it.label||TYPES[l.load.it.type].nome)+"» "+l.load.a.toFixed(0)+" A: serve una linea dedicata (CEE), non una Schuko."}); });
   elecAllineaLunghezze(loadLinks, uplinks, feeds);   /* L6: lunghezza = percorso disegnato */
-  var luciRes=null; if(luciSospeso()){ try{ luciRes=elecSospeso({distros:distros, loadLinks:loadLinks}); }catch(_e){ luciRes=null; try{ console.warn("elecSospeso", _e); }catch(_e2){} } }   /* luci sospese (P1): dorsali e derivazioni, dopo le lunghezze di sempre */
+  var luciRes=null; if(luciSospeso()){ try{ luciRes=elecSospeso({distros:distros, loadLinks:loadLinks}); luciNumeraCircuiti(distros, loadLinks, luciRes.dorsali, eman); }catch(_e){ luciRes=null; try{ console.warn("elecSospeso", _e); }catch(_e2){} } }   /* luci sospese (P1): dorsali e derivazioni, dopo le lunghezze di sempre */
   loadLinks.forEach(function(l){ if(l.lenM>25) issues.push({lvl:"warn", msg:"Carico lontano dal distro ("+(l.load.it.label||TYPES[l.load.it.type].nome)+", "+l.lenM.toFixed(0)+" m): valuta la caduta di tensione / sezione maggiore."}); });
   if(luciRes){   /* luci sospese (P2): avvisi sulla dorsale (uno per dorsale, non per faro), sulle strutture motorizzate senza corsa, sui percorsi a mano ignorati */
     luciRes.dorsali.forEach(function(dl){ if(dl.lenM>25) issues.push({lvl:"warn", rule:"luci-dors-lunga:"+dl.key, msg:"Dorsale luci «"+luciNomeStr(dl.st)+"» lunga "+dl.lenM.toFixed(0)+" m dal distro "+(dl.distro.letter||"?")+": valuta la caduta di tensione / sezione maggiore."}); });
+    luciRes.dorsali.forEach(function(dl){ if(!dl.dimmer && dl.imax>16) issues.push({lvl:"warn", rule:"luci-dors-16a:"+dl.key, msg:"Dorsale luci «"+luciNomeStr(dl.st)+"»: "+dl.imax.toFixed(1).replace(".",",")+" A sulla fase più carica, oltre i 16 A. È un solo circuito: servono prese CEE più grandi e protezioni a 16 A sulla struttura, oppure due calate."}); });
     luciMotSenzaCorsa().forEach(function(st){ issues.push({lvl:"warn", rule:"luci-mot-corsa:"+st.id, msg:luciMotSenzaCorsaMsg(st)}); });
     luciCalateSuPassaggi(luciRes.calate).forEach(function(q){ issues.push({lvl:"warn", rule:"luci-calata-passaggio:"+q.st.id+":"+q.e, msg:luciCalataPassaggioMsg(q)}); });
     if(loadLinks.some(function(l){ return l.manualeIgnorato; })) issues.push({lvl:"info", rule:"luci-manuale-ignorato", msg:"Percorso a mano ignorato per i fari sulle strutture: il cavo segue l'americana."});
@@ -33670,6 +33698,8 @@ function beginNewDocument(initialState,options){
      scene, resta com'è. */
   var _nuovo=initialState||{titolo:"",luogo:"",stage:{w:1200,d:800,blocks:[{x:0,y:0,w:1200,d:800}]},items:[],inputs:[],outputs:[]};
   if(_nuovo && typeof _nuovo==="object" && !_nuovo._doc && !Array.isArray(_nuovo.variants) && _nuovo.versione===undefined) _nuovo=Object.assign({}, _nuovo, {versione:1});
+  /* P4 (07/12/2026, decisione di Simone del 06/12): i progetti NUOVI (vuoto, modello, formazione) hanno le luci lungo le strutture; un documento passato intero resta com'è */
+  if(_nuovo && typeof _nuovo==="object" && !_nuovo._doc && !Array.isArray(_nuovo.variants) && _nuovo.luci===undefined) _nuovo=Object.assign({}, _nuovo, {luci:{sospeso:true}});
   commitPreparedDoc(prepareDoc(_nuovo));
   window.__docLoadBlocked=null;
   detachCloudDoc(true);   /* commitPreparedDoc ha già invalidato tutte le callback del documento precedente */
@@ -40091,6 +40121,22 @@ function renderLoadPanel(){
     host.appendChild(row);
   });
 }
+/* F4: scrive numero di linea e connettore di un carico. P4: un faro appeso sta sul circuito della sua dorsale, quindi il NUMERO si scrive (e si toglie) su tutti i fari di quella dorsale; il connettore resta del faro. */
+function luciCircuitoDi(loadId){
+  if(!luciSospeso()) return null;
+  var E=elecResult(), l=(E.loadLinks||[]).filter(function(k){ return k.key===loadId; })[0];
+  return (l && l.deriv && (E.dorsaliLuci||[]).filter(function(d){ return d.key===l.dorsale && !d.dimmer; })[0]) || null;
+}
+function elecLineaScrivi(loadId, n, conn){
+  var dl=luciCircuitoDi(loadId), ids=dl ? dl.carichi.map(function(c){ return c.key; }) : [loadId];
+  ids.forEach(function(id){
+    var m=elecManual(id);
+    if(n) m.line=n; else delete m.line;
+    if(id===loadId){ if(conn) m.conn=conn; else delete m.conn; }
+    if(!Object.keys(m).length) delete state.elec.manual[id];
+  });
+  __elecRes=null;
+}
 /* F4: popover linea (numero) + connettore per un carico */
 function openLinePop(ev, loadId){
   var old=document.getElementById("linePop"); if(old) old.remove();
@@ -40098,8 +40144,9 @@ function openLinePop(ev, loadId){
   var maxL=Math.max(ll.distro.maxLine||1, 12);
   var pop=document.createElement("div"); pop.id="linePop"; pop.className="port-pop";
   var man=(state.elec.manual||{})[loadId]||{};
-  var h='<label for="lpNum">Numero linea su '+esc(ll.distro.letter||"quadro")+'</label><select id="lpNum"><option value="">Automatico (ora #'+ll.line+')</option>';
-  for(var pn=1;pn<=maxL;pn++){ h+='<option value="'+pn+'"'+(man.line===pn?' selected':'')+'>#'+pn+'</option>'; }
+  var circ=luciCircuitoDi(loadId), fissa=circ ? (circ.linePinned ? circ.line : 0) : man.line;   /* P4: il numero fisso è quello del circuito, anche se scelto da un altro faro */
+  var h='<label for="lpNum">Numero linea su '+esc(ll.distro.letter||"quadro")+(circ ? esc(" · circuito della dorsale "+(luciCalataEtichetta(circ.st)||"")+", vale per i suoi "+circ.carichi.length+" fari") : '')+'</label><select id="lpNum"><option value="">Automatico (ora #'+ll.line+')</option>';
+  for(var pn=1;pn<=maxL;pn++){ h+='<option value="'+pn+'"'+(fissa===pn?' selected':'')+'>#'+pn+'</option>'; }
   h+='</select><label for="lpConn">Connettore</label><select id="lpConn">'+
      '<option value=""'+(!man.conn?' selected':'')+'>Automatico ('+((ll.conn&&ll.conn.label)||"Schuko")+')</option>'+
      '<option value="schuko"'+(man.conn==="schuko"?' selected':'')+'>Schuko</option>'+
@@ -40110,12 +40157,9 @@ function openLinePop(ev, loadId){
   pop.style.left=Math.min(ev.clientX, window.innerWidth-pop.offsetWidth-10)+"px";
   pop.style.top=Math.min(ev.clientY+8, window.innerHeight-pop.offsetHeight-10)+"px";
   function commit(){
-    var m=elecManual(loadId);
     var nv=document.getElementById("lpNum").value, cv=document.getElementById("lpConn").value;
-    if(nv) m.line=+nv; else delete m.line;
-    if(cv) m.conn=cv; else delete m.conn;
-    if(!Object.keys(m).length) delete state.elec.manual[loadId];
-    __elecRes=null; save(); render();
+    elecLineaScrivi(loadId, nv ? +nv : 0, cv);
+    save(); render();
   }
   pop.addEventListener("click", function(e){ e.stopPropagation(); });
   document.getElementById("lpNum").addEventListener("change", commit);
@@ -44428,6 +44472,9 @@ function elecDropBloccoPdf(doc, R, M, getY, setY){
   var nota=doc.splitTextToSize(en
     ? "Calculation: copper, power factor 0,9, R = 25/S ohm/km, X = 0,1 ohm/km (conservative values: about +/-3,5 % from the CEI UNEL tables). Limit 4 % from the supply point to the load (CEI 64-8), yellow above 3 %. m = cable length"+(docUnita()==="ft" ? " in metres" : "")+": drawn path × 1.10 + 0.6 m slack, plus the rise to hung or stand-mounted fixtures (declared height; hung without one: 4 m by default). Current (A) = estimated connected load on the most loaded phase, not the board rating; loads still to be connected and loads without power are left out; three-phase boards with single-phase loads: neutral included. \u2020 = size estimated from the current (1,5 mm2 up to 16 A, 4 mm2 up to 32 A): load cables have no size written in the project."+(incompleto?" ° = run up to "+elecDropQuadriTesta(T,true)+": the run from the supply is not calculated (supply not set or manual mode).":"")+" Estimate: to be verified by the designer."
     : "Calcolo: rame, fattore di potenza 0,9, R = 25/S ohm/km, X = 0,1 ohm/km (valori prudenti: scarto di circa ±3,5 % dalle tabelle CEI UNEL). Limite 4 % dal punto di consegna al carico (CEI 64-8), giallo oltre il 3 %. m = lunghezza del cavo: percorso disegnato × 1,10 + 0,6 m di scorta, più la salita agli apparecchi appesi o su stativo (altezza dichiarata; appesi senza altezza: 4 m di serie). Corrente (A) = carico stimato collegato sulla fase più carica, non la portata del quadro; esclusi i carichi da collegare e quelli senza potenza; quadri trifase con carichi monofase: neutro compreso. \u2020 = sezione stimata dalla corrente (1,5 mm² fino a 16 A, 4 mm² fino a 32 A): i cavi dei carichi non hanno una sezione scritta nel progetto."+(incompleto?" ° = percorso fino "+elecDropQuadriTesta(T,false)+": tratta dall'ingresso non calcolata (ingresso non definito o modalità manuale).":"")+" Stima: la verifica spetta al progettista.", 176);
+  if((R.dorsaliLuci||[]).some(function(dl){ return dl.tri; })) nota=nota.concat(doc.splitTextToSize(en   /* P4 (D2): sopra c'è il totale, qui la fase più carica */
+    ? "Three-phase lighting feeder: A = current on the most loaded phase, not the sum of the three phases (the total is under «Light cables along the structures»)."
+    : "Dorsale luci trifase: A = corrente della fase più carica, non la somma delle tre fasi (il totale è nel blocco «Cavi luci lungo le strutture»).", 176));
   if(y+nota.length*3.4>280){ doc.addPage(); y=22; }
   doc.text(nota, M, y); y+=nota.length*3.4+2;
   setY(y);
@@ -44442,6 +44489,29 @@ function elecLinesPdf(shared){
     pdfTestata(doc, "#d97706", "STAGE PLOT — Alimentazioni", dataDocumento(), M, 210);
     if(state.titolo||state.luogo){ doc.setTextColor("#111827"); doc.setFont("helvetica","bold"); doc.setFontSize(12); y=pdfTitoloLuogo(doc, M, y, 8); }
     function trow(a,b,c,d,e,bold,color){ if(y>274){ doc.addPage(); y=PDF_TOP+5; } doc.setFont("helvetica", bold?"bold":"normal"); doc.setFontSize(9); doc.setTextColor(color||"#111827"); doc.text(String(a),cols[0],y); doc.text(String(b),cols[1],y); doc.text(String(c),cols[2],y); doc.text(String(d),cols[3],y); doc.text(String(e),cols[4],y); y+=5.4; }
+    /* luci sospese (P4): una dorsale = un circuito del quadro. Una riga per la dorsale, sotto i suoi fari (senza numero). Senza dorsali il foglio è quello di sempre. */
+    var circ={}, nCirc=0, enC=docEn(); (R.dorsaliLuci||[]).forEach(function(dl){ if(!dl.dimmer){ circ[dl.key]=dl; nCirc++; } });
+    var conLuci=!!(R.dorsaliLuci && R.dorsaliLuci.length);
+    function stretto(t, w){ t=String(t); if(!conLuci || doc.getTextWidth(t)<=w) return t; while(t.length>1 && doc.getTextWidth(t+"…")>w) t=t.slice(0,-1); return t+"…"; }   /* a interruttore acceso i nomi lunghi non finiscono sulla potenza */
+    function nomeCarico(l){ var n=(l.load.it.label||TYPES[l.load.it.type].nome).slice(0,52); doc.setFont("helvetica","normal"); doc.setFontSize(9); return stretto(n, cols[4]-cols[3]-3); }
+    function rigaCircuito(dl, fari){
+      if(y+5.4*Math.min(fari.length+1, 4)>274){ doc.addPage(); y=PDF_TOP+5; }   /* la dorsale non resta sola in fondo alla pagina */
+      var fasi=[0,1,2].filter(function(i){ return dl.fasi[i]>1e-9; }).map(function(i){ return "L"+(i+1); }).join("+");
+      var prot=dl.conn.a ? (enC ? dl.conn.a+" A protection" : "protezione "+dl.conn.a+" A") : (enC ? "protection to be sized" : "protezione da dimensionare");
+      var txt=(enC ? "Lighting feeder " : "Dorsale luci ")+(luciCalataEtichetta(dl.st)||"·")+" ("+(enC ? "drop " : "calata ")+dl.calata.e+") · "+fari.length+(enC ? (fari.length===1 ? " fixture" : " fixtures") : (fari.length===1 ? " faro" : " fari"))+" · "+prot;
+      doc.setFont("helvetica","bold"); doc.setTextColor("#111827");
+      var fs=9; doc.setFontSize(fs); while(fs>7.5 && doc.getTextWidth(txt)>cols[4]-cols[3]-3){ fs-=0.25; doc.setFontSize(fs); }
+      doc.text(txt, cols[3], y);
+      doc.setFontSize(9); doc.text("#"+dl.line+(dl.linePinned?" *":""), cols[0], y); doc.text(dl.conn.a ? dl.conn.label : (enC ? "over 125 A" : dl.conn.label), cols[1], y); doc.text(fasi, cols[2], y);
+      doc.text(elecKW(fari.reduce(function(s,l){ return s+l.load.w; },0)), cols[4], y); y+=5.4;
+      fari.forEach(function(l){
+        if(y>274){ doc.addPage(); y=PDF_TOP+5; }
+        doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor("#555555");
+        doc.text((l.conn&&l.conn.label)||"Schuko", cols[1], y); doc.text("L"+(l.phase+1), cols[2], y);
+        doc.text("· "+stretto((l.load.it.label||TYPES[l.load.it.type].nome).slice(0,52), cols[4]-cols[3]-6), cols[3], y); doc.text(elecKW(l.load.w), cols[4], y); y+=4.6;
+      });
+      y+=0.8;
+    }
     distros.forEach(function(d){
       if(y>268){ doc.addPage(); y=PDF_TOP+5; }
       var mine=(R.loadLinks||[]).filter(function(l){ return l.distro===d; }).sort(function(a,b){ return a.line-b.line; });
@@ -44450,8 +44520,11 @@ function elecLinesPdf(shared){
       doc.text((d.letter||"Q")+" — "+(d.name||"Distro")+" · "+(d.loadW/ELEC_VOLT).toFixed(0)+" A · L1/L2/L3 = "+phTxt+" A", M, y); y+=6;
       doc.setDrawColor("#d97706"); doc.setLineWidth(0.4); doc.line(M, y-3.5, 194, y-3.5);
       trow("LINEA","CONN.","FASE","CARICO","POT.", true, "#b45309");
+      var fatte={};
       mine.forEach(function(l){
-        trow("#"+l.line+(l.linePinned?" *":""), (l.conn&&l.conn.label)||"Schuko", "L"+(l.phase+1), (l.load.it.label||TYPES[l.load.it.type].nome).slice(0,52), elecKW(l.load.w), false, "#111827");
+        var dl=l.deriv && circ[l.dorsale];
+        if(dl){ if(!fatte[dl.key]){ fatte[dl.key]=1; rigaCircuito(dl, mine.filter(function(x){ return x.dorsale===dl.key; })); } return; }
+        trow("#"+l.line+(l.linePinned?" *":""), (l.conn&&l.conn.label)||"Schuko", "L"+(l.phase+1), nomeCarico(l), elecKW(l.load.w), false, "#111827");
       });
       y+=4;
     });
@@ -44464,21 +44537,26 @@ function elecLinesPdf(shared){
         if(y>262){ doc.addPage(); y=PDF_TOP+5; }
         var sg=dl.seg, te=r2(sg.terraM*CAB_LEN_K), sa=r2(sg.salitaM), ao=r2(sg.asolaM||0), as=r2(sg.asseM), sc=r2(sg.scortaM), f2=function(v){ var s2=v.toFixed(2).replace(".", ","); return docUnita()==="m" ? s2 : docLen(v*100, s2+" m"); }, mU=docUnita()==="m" ? " m" : "";   /* P2: unità del documento; «+ asola» solo se c'è */
         doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor("#111827");
-        doc.text((luciCalataEtichetta(dl.st)||"·")+": "+(en2 ? "board " : "distro ")+(dl.distro.letter||"Q")+" → "+(en2 ? "drop " : "calata ")+dl.calata.e+" → "+dl.carichi.length+(en2 ? (dl.carichi.length===1 ? " fixture" : " fixtures") : (dl.carichi.length===1 ? " faro" : " fari"))+" · "+docNum(dl.a, 1)+" A · "+dl.section+" · "+(dl.cut ? dl.cut+" m" : (en2 ? "over 50 m" : "oltre 50 m")), M, y); y+=4.8;
+        /* P4 (D2): cavo e connettore nella riga; le correnti sotto, ognuna col suo nome */
+        var cavo=dl.dimmer ? (en2 ? "multicore "+dl.carichi.length+" circuits" : luciCavoDorsale(dl)) : luciCavoDorsale(dl)+" · "+(dl.conn.a ? dl.conn.label : (en2 ? "over 125 A" : dl.conn.label));
+        doc.text((luciCalataEtichetta(dl.st)||"·")+": "+(en2 ? "board " : "distro ")+(dl.distro.letter||"Q")+(dl.dimmer ? "" : " #"+dl.line)+" → "+(en2 ? "drop " : "calata ")+dl.calata.e+" → "+dl.carichi.length+(en2 ? (dl.carichi.length===1 ? " fixture" : " fixtures") : (dl.carichi.length===1 ? " faro" : " fari"))+" · "+cavo+" · "+(dl.cut ? dl.cut+" m" : (en2 ? "over 50 m" : "oltre 50 m")), M, y); y+=4.4;
         doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor("#555555");
+        doc.text(dl.tri ? (en2 ? "current: most loaded phase "+docNum(dl.imax, 1)+" A · total "+docNum(dl.a, 1)+" A over three phases" : "corrente: fase più carica "+docNum(dl.imax, 1)+" A · totale "+docNum(dl.a, 1)+" A sulle tre fasi") : (en2 ? "current: " : "corrente: ")+docNum(dl.a, 1)+" A", M+4, y); y+=4;
         doc.text((en2 ? "ground " : "terra ")+f2(te)+" + "+(en2 ? "rise " : "salita ")+f2(sa)+(ao>0 ? " + "+(en2 ? "loop " : "asola ")+f2(ao) : "")+" + "+(en2 ? "truss " : "asse ")+f2(as)+" + "+(en2 ? "slack " : "scorta ")+f2(sc)+" = "+f2(r2(te+sa+ao+as+sc))+mU+"  ·  "+(en2 ? "each fixture: 0.6 m + offset from the axis" : "ogni faro: derivazione 0,6 m + scostamento dall'asse"), M+4, y); y+=6;
       });
       var viste={}; R.dorsaliLuci.forEach(function(dl){   /* P2: peso dei cavi per struttura (stima, riga a parte: non si somma al peso appeso) */
         if(viste[dl.st.id]) return; viste[dl.st.id]=1; var pt=luciPesoCaviTesto(dl.st); if(!pt) return;
         doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor("#555555");
-        doc.splitTextToSize((luciCalataEtichetta(dl.st)||"·")+": "+pt, 180).forEach(function(r){ if(y>270){ doc.addPage(); y=PDF_TOP+5; } doc.text(r, M, y); y+=4; }); });
+        doc.splitTextToSize((luciCalataEtichetta(dl.st)||"·")+": "+pt, 178).forEach(function(r){ if(y>270){ doc.addPage(); y=PDF_TOP+5; } doc.text(r, M, y); y+=4; }); });
       var eqp=luciEquipotenziale();
-      if(eqp){ y+=1; doc.setFont("helvetica","italic"); doc.setFontSize(8.5); doc.setTextColor("#555555"); doc.splitTextToSize(eqp.testo, 180).forEach(function(r){ if(y>270){ doc.addPage(); y=PDF_TOP+5; } doc.text(r, M, y); y+=4; }); }
+      if(eqp){ y+=1; doc.setFont("helvetica","italic"); doc.setFontSize(8.5); doc.setTextColor("#555555"); doc.splitTextToSize(eqp.testo, 178).forEach(function(r){ if(y>270){ doc.addPage(); y=PDF_TOP+5; } doc.text(r, M, y); y+=4; }); }
       y+=2;
     }
     elecDropBloccoPdf(doc, R, M, function(){ return y; }, function(v){ y=v; });   /* C1: blocco in coda, le righe sopra restano quelle di sempre */
     doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor("#9a948b");
-    if(y>274){ doc.addPage(); y=PDF_TOP+5; }
+    if(y>(conLuci?268:274)){ doc.addPage(); y=PDF_TOP+5; }
+    if(nCirc){ doc.text(docEn() ? "One lighting feeder = one circuit of the board; underneath, the fixtures it feeds." : "Una dorsale luci = un solo circuito del quadro; sotto, i fari che alimenta.", M, y); y+=4; }
+    if(conLuci && R.dorsaliLuci.some(function(dl){ return dl.dimmer; })){ doc.text(docEn() ? "Dimmer: one channel per fixture, carried by a multicore along the structure." : "Dimmer: un canale per faro, con un multicavo lungo la struttura.", M, y); y+=4; }
     doc.text(docEn() ? "* = line number chosen by hand. Breakers and RCDs = board nameplate data." : "* = numero linea scelto a mano. Magnetotermici e differenziali = dati di targa del quadro.", M, y);
     if(shared) return;
     pdfCredit(doc);
@@ -48290,7 +48368,7 @@ function impronteDocumenti(){
   if(paUsciteReali()) out.cavipotenza=g(function(){ var U=paUscite(); return [U.sez, U.finali.map(function(F){ return [F.sigla, F.minOhm, F.canali.map(function(C){ return [C.n, C.casse.map(function(k){ return [k.ohm, k.lenM.toFixed(1), k.cut]; })]; })]; })]; });   /* C6: solo con le uscite accese — i progetti vecchi hanno impronte identiche */
   if(dmxAttiva()) out.patchluci=g(function(){ var P=dmxPatch(); return [P.righe.map(function(r){ return [r.code, r.nome, r.modo, r.ch, r.u, r.a, r.fix]; }), P.senzaDmx.map(function(r){ return r.code; })]; });   /* C3: solo a patch accesa — i progetti vecchi hanno impronte identiche */
   var _dlu=null; if(luciSospeso() && state.elec && state.elec.on){ try{ _dlu=elecResult().dorsaliLuci; }catch(_e){ _dlu=null; } }
-  if(_dlu && _dlu.length) out.alimluci=g(function(){ return _dlu.map(function(d){ return [d.key, d.distro.letter, d.calata.e, d.carichi.map(function(l){ return l.load.it.type; }), d.lenM.toFixed(1), d.cut, d.seg.asolaM, luciPesoCavi(d.st).kg]; }); });   /* luci sospese (P2): solo con dorsali — i progetti vecchi hanno impronte identiche */
+  if(_dlu && _dlu.length) out.alimluci=g(function(){ return _dlu.map(function(d){ return [d.key, d.distro.letter, d.calata.e, d.carichi.map(function(l){ return l.load.it.type; }), d.lenM.toFixed(1), d.cut, d.seg.asolaM, luciPesoCavi(d.st).kg, d.line||0, d.conn ? d.conn.label : ""]; }); });   /* luci sospese (P2): solo con dorsali — i progetti vecchi hanno impronte identiche */
   if(Array.isArray(state.cambi) && state.cambi.length) out.cambi=g(function(){ return state.cambi; });   /* L3: solo se ci sono cambi — i progetti vecchi hanno impronte identiche */
   Object.keys(out).forEach(function(k){ if(!out[k]) delete out[k]; });
   return out;
