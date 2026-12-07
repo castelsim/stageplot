@@ -26,7 +26,7 @@
 -- 4. Due funzioni trigger non eseguibili da nessuno come RPC (punto 6 dell'audit).
 -- 5. `search_path` fisso sulle 15 funzioni normali/trigger che non lo avevano (punto 7 dell'audit).
 --
--- Idempotente: si può ripassare senza effetti. Prova: `test/db-difese-anon.test.mjs` (con Supabase locale), girata da
+-- Idempotente: si può ripassare senza effetti. Prova: `orchestre/test/rls-difese-anon.test.mjs` (con Supabase locale), girata da
 -- `.github/workflows/orchestre-rls.yml` (le migrazioni cambiano → il workflow parte).
 
 -- ───────────────────────────────────────────────────────────────────── 1. tabelle private: via `anon`
