@@ -46142,9 +46142,10 @@ const luPdfApp = () => A.pdfTestoWinAnsiDoc(luPdfVero());
 t("Luci P4 · cavi dentro il foglio (segnalazione Mac Studio, 07/12): nel foglio «Alimentazioni» nessuna riga passa il margine destro, con ogni lingua e unità, asola, percorsi lunghi e molte strutture", () => {
   try {
     const guai = [];
-    [["it", "m"], ["it", "ft"], ["en", "m"], ["en", "ft"]].forEach(([lingua, unita]) => [false, true].forEach((mot) => [100, 2600].forEach((xq) => {
+    [["it", "m"], ["it", "ft"], ["en", "m"], ["en", "ft"]].forEach(([lingua, unita]) => [false, true].forEach((mot) => [100, 2600, 9500].forEach((xq) => {
       const o = luP4({ n: 6, rig: mot ? { mot: true, corsa: 1200 } : {} }); o.q.x = xq;
       const S2 = luStr("truss", 600, 620, 1000, { rig: Object.assign({ h: 1500, calate: ["a", "b"] }, mot ? { mot: true, corsa: 1200 } : {}) }); [-400, 400].forEach((s) => luFaro(S2, s));
+      const S3 = luStr("truss", 600, 760, 2400, { rig: Object.assign({ h: 1500, calate: ["a"] }, mot ? { mot: true, corsa: 1200 } : {}) }); luFaro(S3, 1150);   /* asse a due cifre */
       A.state.docLang = lingua; A.state.docUnits = unita; A.__elecRes = null; A.__cabRes = null;
       const d = luPdfApp(); A.elecLinesPdf(d);
       d.testi.filter((x) => x.y > 20 && (x.x1 > 194.2 || x.x0 < 15.9 || x.y > 282)).forEach((x) => guai.push([lingua, unita, mot ? "asola" : "", xq, Math.round(x.x1), x.t.slice(0, 60)].join(" ")));
