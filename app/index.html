@@ -5785,6 +5785,7 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
         <label style="margin-top:6px">Lunghezza <small class="lbl-note">— metri</small></label>
         <div class="seg" id="pRigLen" role="group" aria-label="Lunghezze standard"></div>
         <div id="pRigPeso" class="prop-hint" style="margin-top:6px"></div>
+        <div id="pRigCavi" class="prop-hint" style="display:none;margin-top:4px"></div>
         <button type="button" class="btn" id="pRigTutte" style="margin-top:6px">Numera tutte le americane</button>
       </div>
       <div id="pRigCalataWrap" style="display:none;margin-top:8px"><label>Calata <small class="lbl-note">— dove i cavi delle luci scendono a terra</small></label>
@@ -5794,6 +5795,10 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
           <button type="button" class="adv-btn" data-cal="b" title="Estremo destro della struttura">Destro</button>
           <button type="button" class="adv-btn" data-cal="ab" title="Calata a tutti e due gli estremi">Tutti e due</button>
         </div>
+      </div>
+      <div id="pRigMotWrap" style="display:none;margin-top:8px"><label class="chk"><input type="checkbox" id="pRigMot"> Motorizzata (sale e scende)</label>
+        <div id="pRigCorsaWrap" style="display:none;margin-top:6px"><label for="pRigCorsa">Corsa (cm)</label><input type="number" id="pRigCorsa" min="0" max="3000" step="10" inputmode="numeric" placeholder="es. 300"></div>
+        <div class="prop-hint" style="margin-top:6px">Il cavo alla calata ha un'asola pari alla corsa + 0,6 m; regola da confermare col rigger del luogo.</div>
       </div>
     </div>
     <!-- PATCH DMX (C3, 26/11/2026): gruppo «DMX» del pannello, solo con «Opzioni complete». A patch spenta c'è un solo pulsante. -->
