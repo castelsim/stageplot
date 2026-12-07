@@ -8474,7 +8474,7 @@ function dmxLinee(){
   var OBS=obstacleRects(), idx=0, mappa={};
   var sosp=luciSospeso(), Esp=null, calMemo={}, orgCal=null;   /* luci sospese (P1): una calata per struttura, la stessa della corrente */
   if(sosp && state.elec && state.elec.on){ try{ Esp=elecResult(); }catch(_e){ Esp=null; } }
-  function calata(st){ if(!calMemo[st.id]){ var cs=strCalate(st, luciOrigineCalata(st, Esp, orgCal)); calMemo[st.id]={st:st, c:cs[0], u:cs[1]||null}; } return calMemo[st.id]; }   /* c = ingresso, u = uscita (solo con due calate) */
+  function calata(st){ if(!calMemo[st.id]){ var cs=strCalate(st, luciDueCalate(st) ? orgCal : luciOrigineCalata(st, Esp, orgCal)); calMemo[st.id]={st:st, c:cs[0], u:cs[1]||null}; } return calMemo[st.id]; }   /* c = ingresso, u = uscita (solo con due calate). P3 (C2): con due calate il DMX entra dal lato della SUA origine (console o splitter), non da quello del quadro */
   dmxSplitterList().forEach(function(sp){   /* gli ingressi dello splitter prendono gli universi in ordine */
     var nIn=Math.max(1, Math.min(4, Math.round(sp.dmxIn||1))), nOut=Math.max(1, Math.min(16, Math.round(sp.dmxOut||8)));
     var mine=[]; while(mine.length<Math.min(nIn, nOut) && idx<us.length) mine.push(us[idx++]);
@@ -9189,9 +9189,9 @@ function strCalata(st, origine){
 }
 /* P2 · calate «tutti e due» (`rig.calate=["a","b"]`): [calata d'ingresso, calata d'uscita]; con una calata sola [strCalata]. Ingresso = la più vicina in Manhattan a `origine`, a parità «a».
    Il DMX entra dall'ingresso, serve i fari in ordine di `s` ed esce dall'altra (niente asse di ritorno); la corrente manda ogni faro alla calata più vicina lungo l'asse. */
+function luciDueCalate(st){ var r=rigOf(st), dich=r ? rigPulita({calate:r.calate}).calate : null; return !!(dich && dich.length>1); }   /* «tutti e due» dichiarato */
 function strCalate(st, origine){
-  var r=rigOf(st), dich=r ? rigPulita({calate:r.calate}).calate : null;
-  if(!dich || dich.length<2) return [strCalata(st, origine)];
+  if(!luciDueCalate(st)) return [strCalata(st, origine)];
   var mk=function(e){ var p=strEstremo(st, e); return {c:{e:e, x:p.x, y:p.y, s:p.s, dichiarata:true, torre:p.torre}, d:origine ? Math.abs(p.x-origine.x)+Math.abs(p.y-origine.y) : 0}; };
   var a=mk("a"), b=mk("b");
   return b.d<a.d-1e-9 ? [b.c, a.c] : [a.c, b.c];

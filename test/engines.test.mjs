@@ -45901,6 +45901,20 @@ t("Luci P3 · C1: foglio «Cavi DMX» acceso — nessun testo sopra un altro né
   try { for (const mot of [false, true]) { prova("metri" + (mot ? " asola" : ""), "it", "m", mot); prova("piedi" + (mot ? " asola" : ""), "it", "ft", mot); prova("inglese ft" + (mot ? " asola" : ""), "en", "ft", mot); prova("inglese m" + (mot ? " asola" : ""), "en", "m", mot); } }
   finally { delete A.state.docLang; delete A.state.docUnits; luReset(); }
 });
+t("Luci P3 · C2: DMX con «tutti e due» entra dalla calata vicina alla CONSOLE anche se il quadro è dall'altra parte; con una calata sola resta «vicino al quadro»", () => {
+  const scena = (calate, corrente) => {
+    luReset(); const o = {}; o.desk = add("consolaluci", 100, 700); if (corrente) { A.state.elec.on = true; A.state.elec.mode = "auto"; add("distro32", 1150, 80); }
+    o.S = luStr("americana", 600, 300, 800, { rig: calate ? { h: 500, calate } : { h: 500 } }); o.fari = [-300, -100, 100, 300].map((s) => luFaro(o.S, s));
+    o.T = luDmx().linee[0].tratte; return o;
+  };
+  const spenta = scena(["a", "b"], false), accesa = scena(["a", "b"], true);
+  eq(spenta.T[0].seg.eA, "a", "corrente spenta: entra da a (la console è a sinistra)");
+  eq(accesa.T[0].seg.eA, "a", "corrente accesa col quadro a destra: entra ancora da a");
+  ok(luVicino(accesa.T[0].lenM, spenta.T[0].lenM), "stessa lunghezza dalla console: " + accesa.T[0].lenM.toFixed(1) + " vs " + spenta.T[0].lenM.toFixed(1));
+  eq(accesa.T[0].a, accesa.fari[0], "il primo faro è quello vicino alla calata a");
+  const una = scena(null, true); eq(una.T[0].seg.eA, "b", "calata non dichiarata (una sola): quella vicina al quadro, la stessa della corrente");
+  luReset();
+});
 /*P3_FINE*/
 await Promise.all(attese);   /* i test asincroni registrati dopo il primo «await» (Versioni L4) si aspettano prima del riepilogo */
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
