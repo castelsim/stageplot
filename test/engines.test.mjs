@@ -2474,6 +2474,10 @@ t("una funzione SQL a cui si toglie l'execute lo ridà alla service_role", () =>
       eTrigger[d[1]] = d[2].toLowerCase() === "trigger";
     }
   }
+  /* Funzioni di EVENT TRIGGER create dalla piattaforma Supabase, non da una nostra migrazione (quindi nessun `create function`
+     qui sopra le dichiara): la 0095 le chiude ad anon/authenticated/public. Nessuno le chiama come RPC e service_role tiene il
+     suo permesso di serie, quindi il grant a service_role non serve. */
+  eTrigger["public.rls_auto_enable"] = true;
   for (const f of file) {
     const sql = readFileSync(join(dir, f), "utf8");
     /* i nomi delle funzioni a cui questa migrazione toglie l'execute */
