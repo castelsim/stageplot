@@ -78,67 +78,68 @@ Librerie per l'export PDF, **estratte dal monolite** (erano inline in `index.htm
 a ogni avvio) e caricate **on-demand al primo export** da `loadJsPDF()` (audit P1). Bundle unico:
 jsPDF prima, svg2pdf.js dopo (dipende da jsPDF).
 
-- **Pacchetti:** `jspdf` 2.5.1 + `svg2pdf.js` 2.2.3 (concatenati)
-- **Origine:** erano già incorporati nel repo; estratti da `index.template.html` il 2026-07-02
-- **SHA-256:** `49c9f301b49b5bf97fef357bfcec5dbd7f8b5b3f2fcf9b2e0d97efefea1ccc82`
+- **Pacchetti:** `jspdf` 4.2.1 (MIT) + `svg2pdf.js` 2.9.0 (MIT) (concatenati)
+- **Fonte:** `npm pack` → `dist/jspdf.umd.min.js` e `dist/svg2pdf.umd.min.js`. Tolte le righe `sourceMappingURL`
+  (puntavano a file che non pubblichiamo); davanti a svg2pdf è **rimessa la licenza** del pacchetto, che il file
+  minificato 2.9.0 non porta.
+- **Aggiornato:** 2026-12-07 (prima: jsPDF 2.5.1 + svg2pdf.js 2.2.3)
+- **SHA-256:** `1efef1d37b992c95f1cbc6e0c95f0f96ece1b39000d64b306d677a395dba710b`
 
-> Nota: l'export PDF ora richiede che `/vendor/pdf.min.js` sia raggiungibile (lo è su stageplot.it).
+> Nota: l'export PDF richiede che `/vendor/pdf.min.js` sia raggiungibile (lo è su stageplot.it).
 > Un `index.html` aperto isolato da `file://` offline non potrà esportare in PDF (l'editing sì).
 
 ### Come aggiornare
 
 ```
-# scaricare le build UMD desiderate e concatenarle (jspdf poi svg2pdf.js), rigenerare l'hash:
-shasum -a 256 vendor/pdf.min.js
+npm pack jspdf@<NUOVA> svg2pdf.js@<NUOVA>      # in una cartella vuota, poi scompattare ognuno nella sua
+{ echo '/* jsPDF <V> + svg2pdf.js <V> — self-hosted, caricato on-demand al primo export (audit P1). Vedi vendor/README.md */'
+  grep -v '^//# sourceMappingURL=' <jspdf>/package/dist/jspdf.umd.min.js; echo
+  echo '/**'; echo ' * svg2pdf.js <V>'; sed 's/^/ * /; s/ *$//' <svg2pdf>/package/LICENSE; echo ' */'
+  grep -v '^//# sourceMappingURL=' <svg2pdf>/package/dist/svg2pdf.umd.min.js; } > vendor/pdf.min.js
+shasum -a 256 vendor/pdf.min.js   # aggiorna l'hash qui sopra (il test di engines lo confronta)
 ```
 
-Dopo: ritestare l'export PDF (vettoriale e raster) nel browser.
+Dopo: `node test/engines.test.mjs`, **confronto dei PDF prima/dopo** nel browser (disegno, liste, palco per esterni,
+planimetria, ripiego raster) e bump della cache in `sw.js` se è un aggiornamento di sicurezza.
 
-### Vulnerabilità nota — jsPDF 2.5.1 (audit M-11)
+### Vulnerabilità chiuse il 2026-12-07
 
-`jspdf` 2.5.1 è affetto da **CVE-2025-29907 / GHSA-w532-jxjh-hjhj** (ReDoS: un URL immagine
-malformato può innescare backtracking catastrofico nel parser, corretto in jsPDF **3.0.1**).
+jsPDF 4.2.1 chiude gli avvisi pubblicati dal 2023 al 2026-12-07 per `jspdf` (elenco: https://github.com/parallax/jsPDF/security/advisories),
+fra cui CVE-2025-29907 (ReDoS da data-URL, l'unica già annotata qui), CVE-2025-57810, CVE-2026-24133 e CVE-2026-25535
+(blocco da immagini preparate). L'app usa solo `addImage` e `output`/`save`: non usa `addJS`, AcroForm, annotazioni,
+`html()` né le opzioni `*newwindow` degli altri avvisi.
 
-- **Tipo di rischio:** denial-of-service **lato client** (blocca la scheda di chi esporta), non
-  esecuzione di codice né esfiltrazione. Nessun jsPDF gira lato server.
-- **Raggiungibilità:** l'unico dato non generato dall'app che raggiunge jsPDF è **l'immagine
-  planimetria** (venue). Vettore teorico = un progetto condiviso con un data-URL immagine ostile.
-- **Già mitigato in-app (di fatto non sfruttabile):** ① il `_dataUrl` della venue è **sempre**
-  prodotto da `canvas.toDataURL` (import PDF/immagine e re-encode in export → PNG/JPEG puliti),
-  mai il byte grezzo dell'utente; ② `safeVenueDataUrl` impone una **allowlist regex stretta e
-  ReDoS-safe** — `^data:image/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$` (classe singola,
-  nessun quantificatore annidato) — applicata in serializzazione **e** al render (seconda
-  barriera). A jsPDF arrivano quindi solo data-URL base64 ben formati: l'input malformato che
-  innescherebbe il backtracking catastrofico **non è costruibile**.
-- **Perché non aggiorniamo (ancora):** è un **bundle custom** (jspdf+svg2pdf concatenati); il salto
-  a 3.x è major, ad alto rischio di regressione su una funzione molto usata, **senza golden test
-  PDF**. Con il rischio già neutralizzato a monte, il bump è **igiene rimandabile**, non urgente.
-- **Se/quando si aggiorna:** pianificarlo separatamente con suite di regressione PDF (vettoriale +
-  raster, multipagina, cartiglio, planimetria) prima del merge, e mantenere comunque le due
-  barriere sopra (difesa in profondità).
+Restano comunque le due barriere sulla planimetria (difesa in profondità): il `_dataUrl` è sempre prodotto da
+`canvas.toDataURL`, e `safeVenueDataUrl` impone l'allowlist `^data:image/(png|jpe?g|webp|gif);base64,…`.
 
-## pdfjs/ (pdf.min.js + pdf.worker.min.js)
+## pdfjs/ (pdf.min.mjs + pdf.worker.min.mjs)
 
 Importa un **PDF come sfondo della Planimetria** (19/11/2026): la pagina scelta si disegna in un canvas e da lì
 segue la strada delle immagini (ricompressione, scala a 2 punti, opacità, rotazione). Il PDF **non** viene salvato
 né caricato altrove: resta nel browser, nel progetto entra solo l'immagine. Caricata **on-demand** al primo PDF
-da `venueCaricaPdfJs()`; non è nel precache (1,4 MB): il service worker la tiene dopo il primo uso, offline da lì.
-La CSP non cambia: lo script e il worker sono di `'self'` (`worker-src` ricade su `script-src`); `isEvalSupported:false`
-perché la CSP non ha `'unsafe-eval'`.
+da `venueCaricaPdfJs()` (`<script type="module">`: si pubblica su `globalThis.pdfjsLib`); non è nel precache (1,8 MB):
+il service worker la tiene dopo il primo uso, offline da lì. La CSP non cambia: script e worker (modulo) sono di
+`'self'` (`worker-src` ricade su `script-src`); `isEvalSupported:false` resta, perché la CSP non ha `'unsafe-eval'`.
 
 - **Pacchetto:** `pdfjs-dist` (Mozilla, Apache License 2.0; testo in `vendor/pdfjs/LICENSE.txt`)
-- **Versione:** 3.11.174 (ultima con build UMD classica; dalla 4.x i file sono moduli ES `.mjs`)
-- **Fonte:** `npm pack pdfjs-dist@3.11.174` → `build/pdf.min.js` e `build/pdf.worker.min.js`, senza modifiche
-- **Scaricato:** 2026-11-19
-- **SHA-256 `pdf.min.js`:** `5b5799e6f8c680663207ac5b42ee14eed2a406fa7af48f50c154f0c0b1566946`
-- **SHA-256 `pdf.worker.min.js`:** `feabdf309770ed24bba31a5467836cdc8cf639c705af27d52b585b041bb8527b`
+- **Versione:** 4.10.38, build **legacy** (per i browser non recentissimi)
+- **Fonte:** `npm pack pdfjs-dist@4.10.38` → `legacy/build/pdf.min.mjs` e `legacy/build/pdf.worker.min.mjs`, senza modifiche
+- **Aggiornato:** 2026-12-07 (prima: 3.11.174)
+- **SHA-256 `pdf.min.mjs`:** `44ec6f011027ee77791386b66c14876a5fc29e20bf0433c07c6726fff7212b72`
+- **SHA-256 `pdf.worker.min.mjs`:** `bd88805178a26c729db8c0107a5b630cb900ec070f4d8c7529a3e45530afd41d`
+- **Avvisi:** chiude CVE-2024-4367 (GHSA-wgrm-67xf-hhpq, corretta dalla 4.2.67). CVE-2026-16633 (GHSA-hq66-cqwq-w95j)
+  riguarda le versioni **dalla 5.6.83** alla 6.2.107: la 4.x ne è fuori.
+- **Perché non la 6.x:** chiede Chrome 125 / Safari 18 anche nella build legacy (FAQ di pdf.js), e toglie `destroy()`
+  sul documento. Salendo di ramo, andare **almeno alla 6.2.108**.
 
 ### Come aggiornare
 
 ```
-npm pack pdfjs-dist@3.11.<NUOVA> && tar xzf pdfjs-dist-*.tgz package/build package/LICENSE
-cp package/build/pdf.min.js package/build/pdf.worker.min.js vendor/pdfjs/ && cp package/LICENSE vendor/pdfjs/LICENSE.txt
-shasum -a 256 vendor/pdfjs/*.js   # aggiorna gli hash qui sopra
+npm pack pdfjs-dist@<NUOVA>      # in una cartella vuota
+cp package/legacy/build/pdf.min.mjs package/legacy/build/pdf.worker.min.mjs vendor/pdfjs/ && cp package/LICENSE vendor/pdfjs/LICENSE.txt
+shasum -a 256 vendor/pdfjs/*.mjs   # aggiorna gli hash qui sopra
 ```
 
-Dopo: provare nel browser un PDF a una pagina, uno a più pagine, uno con password.
+Libreria e worker devono essere **la stessa versione**; i nomi dei file sono gli stessi fra una versione e l'altra,
+quindi va alzata la cache in `sw.js` (se no può uscire libreria nuova con worker vecchio). Dopo: provare nel browser
+un PDF a una pagina, uno a più pagine, uno con password.
