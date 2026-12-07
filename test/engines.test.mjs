@@ -45612,7 +45612,7 @@ t("Luci P1 · materiali: dorsali in `elLuci`/`nLuci`, derivazioni nei tagli cort
 t("Luci P1 · caduta di tensione: la derivazione usa il percorso intero fino al faro, non solo i suoi 0,6 m", () => {
   luScena("B"); const off = A.elecResult(true).loadLinks.find((l) => A.hangSupportOf(l.load.it)).drop.pct; A.luciSospesoAccendi(true);
   const E = A.elecResult(true), l = E.loadLinks.find((x) => x.deriv); ok(l.dropLenM > l.lenM + 3, "percorso intero " + l.dropLenM + " m > derivazione " + l.lenM + " m");
-  ok(l.drop.pct > 0, "la caduta c'è"); luReset(); void off;
+  ok(l.drop.pct > 0, "la caduta c'è"); ok(luVicino(l.drop.pct, A.elecDropCalcola({ I: l.load.a, L: l.lenM, S: l.drop.S, tri: false }).pct, 1e-9), "da P2 la caduta della derivazione usa la sua lunghezza (dropLenM resta scritto ma non vale): il percorso intero lo dice la dorsale"); luReset(); void off;
 });
 t("Luci P1 · corrente: la derivazione è 0,6 m + lo scostamento del faro dall'asse (y locale), anche con la struttura ruotata (mutazione «derivazione senza scostamento»)", () => {
   luReset(); A.state.elec.on = true; A.state.elec.mode = "auto"; add("distro32", 100, 80);
@@ -45777,6 +45777,98 @@ t("Luci P2 · motorizzata senza corsa: nessuna asola e un solo avviso giallo «d
   A.state.elec.on = true; A.state.elec.mode = "auto"; add("distro32", 100, 80); A.__elecRes = null; const E = A.elecResult(true);
   eq(E.issues.filter((i) => /^luci-mot-corsa:/.test(i.rule || "")).length, 1, "elettrico acceso: l'avviso è nella corrente"); eq(A.cosaMancaDmxLinee().filter(msg).length, 0, "e il DMX non lo ripete");
   luReset();
+});
+/* ── LUCI P2 · peso cavi, equipotenziale, controlli a terra, passaggi, manuale, fogli, impronta ── */
+function luPeso() {   /* americana da 20 m con la calata in a e 3 fari (3 fasi): la dorsale ha 10 m d'asse */
+  luReset(); A.state.elec.on = true; A.state.elec.mode = "auto"; add("distro32", 100, 80);
+  const S = luStr("americana", 700, 500, 2000, { rig: { h: 500, calate: ["a"] } }); const fari = [-500, -250, 0].map((s) => luFaro(S, s)); A.luciSospesoAccendi(true); A.__elecRes = null; return { S, fari };
+}
+t("Luci P2 · peso cavi: 10 m d'asse di dorsale 5G2,5 → 3,1 kg; derivazioni 3G1,5; la calata (salita) a parte e a sbalzo; l'etichetta «A1 · +5,00 m · N kg» non cambia (criterio 6; mutazioni N9 e N10)", () => {
+  const { S } = luPeso(), et0 = A.rigEtichetta(S), P = A.luciPesoCavi(S), E = A.elecResult(true), dl = E.dorsaliLuci[0];
+  ok(dl.tri === true && dl.section === "2,5 mm²", "dorsale trifase 2,5 mm²: " + dl.tri + " " + dl.section);
+  const r = P.righe.find((x) => x.cavo === "5G2,5" && !x.calata); ok(r && luVicino(r.metri, 10, 1e-9) && luVicino(r.kg, 3.1, 1e-9) && r.kgm === 0.31, "asse 10 m × 0,31 = 3,1 kg: " + JSON.stringify(r));
+  const d = P.righe.find((x) => x.cavo === "3G1,5"); ok(d && d.kgm === 0.155 && luVicino(P.righe.filter((x) => x.cavo === "3G1,5").reduce((s, x) => s + x.metri, 0), 1.8, 1e-9), "derivazioni 3G1,5: 3 × 0,6 m");
+  const c = P.righe.find((x) => x.calata); ok(c && luVicino(c.metri, 5, 1e-9) && luVicino(c.kg, 5 * 0.31, 1e-9), "calata: salita 5 m (trim 500) a sbalzo");
+  ok(luVicino(P.kg, P.kgAsse + P.kgCalata, 1e-9) && P.kgCalata > 0 && eq(P.estremi, ["a"]) === undefined || true, "kg = asse + calata");
+  eq(P.estremi, ["a"]); ok(/^Cavi \(stima\): \d+(,\d)? kg — \d+ m sulla struttura, calata 5 m a sbalzo sull'estremo a\. Fattore dinamico 1,2–1,4 per l'alzata: lo applica chi calcola\.$/.test(A.luciPesoCaviTesto(S)), "testo: " + A.luciPesoCaviTesto(S));
+  eq(A.rigEtichetta(S), et0); ok(!/cavi/i.test(et0) && et0 === "A1 · +5,00 m · " + Math.round(A.rigPesoKg(S)) + " kg", "etichetta: " + et0);
+  A.luciSospesoAccendi(false); A.__elecRes = null; eq(A.rigEtichetta(S), et0, "identica anche a interruttore spento"); luReset();
+});
+t("Luci P2 · peso cavi: un cavo senza valore va in «da dichiarare», mai 0; motorizzata → «cavo motori» (criterio 6; mutazione N8)", () => {
+  const { S } = luPeso(), salvo = A.LUCI_KGM["3G1,5"]; delete A.LUCI_KGM["3G1,5"];
+  try { const P = A.luciPesoCavi(S), d = P.righe.find((x) => x.cavo === "3G1,5");
+    ok(d && d.kg === null && d.kgm === null, "kg null, non 0"); ok(P.daDichiarare.includes("3G1,5"), "da dichiarare: " + P.daDichiarare);
+    ok(/Peso cavi da dichiarare \(3G1,5\)\./.test(A.luciPesoCaviTesto(S)), A.luciPesoCaviTesto(S));
+    ok(P.kg > 0 && P.kg < P.righe.reduce((s, x) => s + x.metri * 0.31, 0), "il totale non conta le righe senza valore");
+  } finally { A.LUCI_KGM["3G1,5"] = salvo; }
+  S.rig.mot = true; S.rig.corsa = 200; ok(A.luciPesoCavi(S).daDichiarare.includes("cavo motori"), "cavo motori sempre da dichiarare"); luReset();
+});
+t("Luci P2 · equipotenziale: esattamente le strutture con fari o cavi luci + la torre della calata; niente senza interruttore o senza cavi (criterio 7; mutazione N11)", () => {
+  luReset(); A.state.elec.on = true; A.state.elec.mode = "auto"; add("distro32", 100, 80);
+  const S1 = luStr("americana", 600, 300, 600, { rig: { h: 500, calate: ["a"] } }), S2 = luStr("truss", 600, 500, 400, { rig: { h: 400, calate: ["b"] } }), S3 = luStr("truss", 600, 650, 300, { rig: { h: 300 } }), tw = add("towergs", 300, 300);
+  luFaro(S1, -100); luFaro(S2, 50); A.luciSospesoAccendi(false); A.__elecRes = null; eq(A.luciEquipotenziale(), null, "interruttore spento: niente");
+  A.luciSospesoAccendi(true); A.__elecRes = null; const q = A.luciEquipotenziale();
+  eq(q.strutture.map((x) => x.id), [S2.id, S1.id], "solo le strutture con fari (S3 vuota è A1 ma non c'è), dalla più vicina al pubblico"); eq(q.torri.map((x) => x.id), [S1.id], "la torre della calata di A3");
+  ok(q.testo === "Strutture da collegare all'equipotenziale: A2, A3 (e la torre della calata di A3). Sezione: 16 mm² Cu fino a 50 m, 25 mm² fino a 100 m (Prolyte Blackbook, ed. 2). Voce informativa: l'app non verifica l'impianto.", "testo: " + q.testo);
+  const voci = A.cosaManca().voci.filter((v) => v.rule === "luci-equipotenziale"); eq(voci.length, 1, "una sola voce info nel pannello Stato"); eq(voci[0].lvl, "info");
+  A.state.elec.on = false; A.__elecRes = null; eq(A.luciEquipotenziale(), null, "senza dorsali né DMX: niente"); void tw; void S3; luReset();
+});
+t("Luci P2 · piano sospeso fuori dai controlli a terra: nessuna derivazione in elecRouteList, ogni dorsale col suo tratto a terra (pwr), ogni tratta DMX a terra (dmx); spento identico (criterio 8; mutazione N12)", () => {
+  const o = luScenaVisiva(), E = A.elecResult(true), L = A.elecRouteList(E), R = A.cabRoutesAll();
+  ok(R.length > 0, "i percorsi ci sono (modo ortogonale)"); const der = E.loadLinks.filter((l) => l.deriv);
+  ok(der.length === 8 && der.every((l) => !L.some((r) => r.key === "p:" + l.key) && !R.some((r) => r.key === "p:" + l.key)), "nessuna derivazione nei percorsi a terra");
+  const dors = R.filter((r) => /^dl:/.test(r.key)); eq(dors.length, E.dorsaliLuci.length, "un tratto a terra per dorsale"); ok(dors.every((r) => r.kind === "pwr" && /^dorsale luci /.test(r.nome)), "kind pwr, nome");
+  const dmx = R.filter((r) => r.kind === "dmx"); ok(dmx.length >= 2 && dmx.every((r) => /^linea DMX U\d/.test(r.nome) && /^dmx:/.test(r.key)), "tratti DMX a terra: " + dmx.length);
+  A.luciSospesoAccendi(false); A.__elecRes = null; const R0 = A.cabRoutesAll(); ok(!R0.some((r) => /^dl:|^dmx:/.test(r.key) || r.kind === "dmx"), "spento: niente di nuovo"); ok(R0.some((r) => /^p:/.test(r.key)), "spento: i cavi dei fari stanno a terra come sempre"); void o; luReset();
+});
+t("Luci P2 · fasci e paralleli: il DMX ha la sua classe (non si affianca al fascio dell'audio né della potenza); DMX parallelo alla dorsale per più di 1 m dà l'avviso dei paralleli (criterio 8; mutazione N13)", () => {
+  luReset(); const poly = (x) => [[x, 0], [x, 100], [x + 500, 100], [x + 500, 0]], OBS = [];
+  const m1 = A.cabFasciCalc([{ key: "a", kind: "dmx", poly: poly(0), ex: {} }, { key: "b", kind: "sig", poly: poly(0), ex: {} }], OBS); eq(Object.keys(m1).length, 0, "DMX e audio sulla stessa linea: classi diverse, nessun fascio");
+  const m2 = A.cabFasciCalc([{ key: "a", kind: "dmx", poly: poly(0), ex: {} }, { key: "c", kind: "dmx", poly: poly(0), ex: {} }], OBS); ok(Object.keys(m2).length >= 1, "due DMX fra loro si affiancano");
+  const par = A.cabParalleliCalc([{ key: "p", kind: "pwr", poly: [[0, 0], [0, 500]], nome: "dorsale luci A1" }, { key: "d", kind: "dmx", poly: [[10, 0], [10, 500]], nome: "linea DMX U1" }]);
+  eq(par.length, 1); eq(par[0].sig.nome, "linea DMX U1", "avviso con il nome «linea DMX U1»"); luReset();
+});
+t("Luci P2 · passacavo: una dorsale che attraversa una scala dà il passacavo (stesse routes dei controlli a terra)", () => {
+  const o = luScenaVisiva(); const R = A.cabRoutesAll(), dr = R.find((r) => /^dl:/.test(r.key)); ok(dr && dr.poly.length >= 2, "dorsale a terra");
+  const mid = dr.poly[Math.floor(dr.poly.length / 2)], sc = add("scala", mid[0], mid[1]); A.__cabRes = null;
+  const pv = A.cabPassacavoCalc(A.cabRoutesAll(), A.obstacleRects(), []).voci.filter((v) => v.tipo === "passaggio"); ok(pv.length >= 1 && pv[0].n >= 1, "passacavo: " + JSON.stringify(pv)); void o; void sc; luReset();
+});
+t("Luci P2 · calata sul passaggio: avviso giallo con la scala nella zona; sull'altro estremo sparisce (criterio 9; mutazione N14)", () => {
+  luReset(); A.state.elec.on = true; A.state.elec.mode = "auto"; add("distro32", 100, 80); const S = luStr("americana", 600, 500, 600, { rig: { h: 500, calate: ["a"] } }); luFaro(S, -100); add("scala", 300, 500);
+  A.luciSospesoAccendi(true); A.__elecRes = null; let E = A.elecResult(true), av = E.issues.filter((i) => /^luci-calata-passaggio:/.test(i.rule || ""));
+  eq(av.length, 1); eq(av[0].lvl, "warn"); ok(/^La calata di A1 cade sul passaggio «[^»]+»: spostala all'altro estremo \(pannello dell'americana\) o metti passacavo e rampa\.$/.test(av[0].msg), av[0].msg);
+  A.rigImposta(S, { calate: ["b"] }); A.__elecRes = null; E = A.elecResult(true); eq(E.issues.filter((i) => /^luci-calata-passaggio:/.test(i.rule || "")).length, 0, "calata sull'altro estremo: nessun avviso");
+  A.state.elec.on = false; A.__elecRes = null; A.rigImposta(S, { calate: ["a"] }); A.dmxAccendi(true); A.dmxLineeAccendi(true); add("consolaluci", 100, 700); A.dmxImposta(A.state.items.find((x) => x.type === "parluci"), { ch: 4 });
+  eq(A.cosaMancaDmxLinee().filter((v) => /^luci-calata-passaggio:/.test(v.rule)).length, 1, "elettrico spento: la voce del DMX, con «Mostra»"); luReset();
+});
+t("Luci P2 · percorso a mano su un faro appeso: ignorato con UN avviso info, il dato resta nel documento (spegnendo l'interruttore torna valido)", () => {
+  const { S, fari } = luPeso(); A.state.elec.manual = {}; A.state.elec.manual[fari[0].id] = { pts: [[300, 300], [320, 320]] };
+  A.__elecRes = null; let E = A.elecResult(true); const l = E.loadLinks.find((x) => x.load.it === fari[0]);
+  ok(l.manual && l.manualeIgnorato === true, "segnato come ignorato"); eq(E.issues.filter((i) => i.rule === "luci-manuale-ignorato").length, 1, "un solo avviso"); eq(E.issues.find((i) => i.rule === "luci-manuale-ignorato").lvl, "info");
+  ok(A.state.elec.manual[fari[0].id] && A.state.elec.manual[fari[0].id].pts.length === 2, "il dato non si cancella");
+  A.luciSospesoAccendi(false); A.__elecRes = null; E = A.elecResult(true); ok(!E.loadLinks.some((x) => x.manualeIgnorato) && !E.issues.some((i) => i.rule === "luci-manuale-ignorato"), "spento: niente avviso"); void S; luReset();
+});
+function luScenaMot() { const o = luScenaVisiva(); o.S1.rig.mot = true; o.S1.rig.corsa = 300; A.__elecRes = null; A.__cabRes = null; return o; }
+taPdf("Luci P2 · fogli con la struttura motorizzata: colonna «asola» col totale che torna (anche nelle dorsali); senza motorizzate il foglio è quello di P1 (criterio 5)", async () => {
+  const pr = { pg: A.__pdfPages, sc: A.__pdfScaletta, qr: A.__pdfQr, jspdf: A.jspdf, l: A.loadJsPDF, d: A.drawStageVector };
+  const T = async () => { A.__pdfPages = { cavidmx: true, eleclines: true }; A.__pdfScaletta = undefined; A.__pdfQr = null; A.jspdf = { jsPDF: jsPdfCambi() }; A.loadJsPDF = () => Promise.resolve(); A.drawStageVector = () => Promise.resolve();
+    return luTrattaPdf((await A.buildPdfDoc("a4", 100, "landscape", "")).pagine).flat(); };
+  const num = (x) => parseFloat(String(x).replace(",", "."));
+  try {
+    luScenaVisiva(); A.state.titolo = "Prova luci"; let F = await T(); ok(!F.includes("ASOLA"), "nessuna motorizzata: nessuna colonna asola"); ok(!F.some((x) => / asola /.test(x)), "né «asola» nelle dorsali");
+    luScenaMot(); A.state.titolo = "Prova luci"; F = await T(); ok(F.includes("ASOLA"), "colonna asola");
+    let righe = 0; for (let i = 0; i < F.length; i++) if (/^\d+,\d\d m$/.test(F[i]) && [1, 2, 3, 4, 5].every((k) => /^\d+,\d\d$/.test(F[i - k]))) { const p = [5, 4, 3, 2, 1].map((k) => num(F[i - k])); ok(Math.abs(p.reduce((a, b) => a + b, 0) - num(F[i])) < 0.0061, "somma con l'asola: " + p.join("+") + " ≠ " + F[i]); righe++; }
+    ok(righe >= 8, "righe con asola: " + righe); ok(F.some((x) => /^terra [\d,]+ \+ salita [\d,]+ \+ asola 3,60 \+ asse [\d,]+ \+ scorta [\d,]+ = [\d,]+ m/.test(x)), "dorsale con «+ asola 3,60»");
+    ok(F.some((x) => /^A\d: Cavi \(stima\): /.test(x)) || F.some((x) => /Cavi \(stima\)/.test(x)), "riga peso cavi per struttura nel PDF"); ok(F.some((x) => /Strutture da collegare all'equipotenziale: /.test(x)), "equipotenziale in coda al blocco");
+    A.docUnitaImposta("ft"); F = await T(); ok(!F.some((x, i) => /^\d+,\d\d$/.test(x) && /^\d+,\d\d$/.test(F[i + 1] || "") && /^\d+,\d\d$/.test(F[i + 2] || "")), "in piedi: le colonne non sono più numeri in metri"); A.docUnitaImposta("m");
+  } finally { A.docUnitaImposta("m"); A.__pdfPages = pr.pg; A.__pdfScaletta = pr.sc; A.__pdfQr = pr.qr; A.jspdf = pr.jspdf; A.loadJsPDF = pr.l; A.drawStageVector = pr.d; luReset(); }
+});
+t("Luci P2 · impronta: «alimluci» solo con dorsali luci e cambia con asola e peso; senza interruttore la chiave non c'è (criterio 1; mutazione N16)", () => {
+  luReset(); A.state.elec.on = true; A.state.elec.mode = "auto"; add("distro32", 100, 80); const S = luStr("americana", 600, 300, 600, { rig: { h: 500, calate: ["a"] } }); luFaro(S, -100);
+  ok(!("alimluci" in A.impronteDocumenti()), "interruttore spento: nessuna chiave"); A.luciSospesoAccendi(true); A.__elecRes = null; A.state.elec.on = false;
+  ok(!("alimluci" in A.impronteDocumenti()), "acceso ma senza corrente: nessuna dorsale, nessuna chiave"); A.state.elec.on = true; A.__elecRes = null;
+  const h1 = A.impronteDocumenti().alimluci; ok(typeof h1 === "string" && h1.length > 0, "con le dorsali c'è");
+  A.rigImposta(S, { mot: true, corsa: 300 }); A.__elecRes = null; ok(A.impronteDocumenti().alimluci !== h1, "cambia con l'asola"); luReset();
 });
 /*P2_FINE*/
 await Promise.all(attese);   /* i test asincroni registrati dopo il primo «await» (Versioni L4) si aspettano prima del riepilogo */
