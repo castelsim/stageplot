@@ -45787,7 +45787,7 @@ t("Luci P2 · peso cavi: 10 m d'asse di dorsale 5G2,5 → 3,1 kg; derivazioni 3G
   const { S } = luPeso(), et0 = A.rigEtichetta(S), P = A.luciPesoCavi(S), E = A.elecResult(true), dl = E.dorsaliLuci[0];
   ok(dl.tri === true && dl.section === "2,5 mm²", "dorsale trifase 2,5 mm²: " + dl.tri + " " + dl.section);
   const r = P.righe.find((x) => x.cavo === "5G2,5" && !x.calata); ok(r && luVicino(r.metri, 10, 1e-9) && luVicino(r.kg, 3.1, 1e-9) && r.kgm === 0.31, "asse 10 m × 0,31 = 3,1 kg: " + JSON.stringify(r));
-  const d = P.righe.find((x) => x.cavo === "3G1,5"); ok(d && d.kgm === 0.155 && luVicino(P.righe.filter((x) => x.cavo === "3G1,5").reduce((s, x) => s + x.metri, 0), 1.8, 1e-9), "derivazioni 3G1,5: 3 × 0,6 m");
+  const d = P.righe.find((x) => x.cavo === "3G1,5"); ok(d && d.kgm === 0.165 && luVicino(P.righe.filter((x) => x.cavo === "3G1,5").reduce((s, x) => s + x.metri, 0), 1.8, 1e-9), "derivazioni 3G1,5: 3 × 0,6 m");
   const c = P.righe.find((x) => x.calata); ok(c && luVicino(c.metri, 5, 1e-9) && luVicino(c.kg, 5 * 0.31, 1e-9), "calata: salita 5 m (trim 500) a sbalzo");
   ok(luVicino(P.kgCalata, 5 * 0.31, 1e-9) && luVicino(P.kg, P.kgAsse + P.kgCalata, 1e-9) && P.kg > P.kgAsse + 1, "kg = asse + calata (la salita della calata pesa 5 m × 0,31 e sta nel totale): " + P.kgCalata);
   eq(P.estremi, ["a"]); ok(/^Cavi \(stima\): \d+(,\d)? kg — \d+ m sulla struttura, calata 5 m a sbalzo sull'estremo a\. Fattore dinamico 1,2–1,4 per l'alzata: lo applica chi calcola\.$/.test(A.luciPesoCaviTesto(S)), "testo: " + A.luciPesoCaviTesto(S));
@@ -45931,6 +45931,9 @@ t("Luci P3 · C3: la sezione della dorsale trifase si sceglie sulla corrente del
     const mono = scena(6, 900, false).dl; ok(!mono.tri && mono.a > 16, "monofase: " + mono.a.toFixed(1) + " A"); eq(mono.section, A.elecSection(Math.ceil(mono.a)), "monofase: sulla corrente totale, come prima");
     void S;
   } finally { delete A.state.elec.phase3; luReset(); }
+});
+t("Luci P3 · C4: pesi kg/m = quelli delle schede riaperte in rilettura (3G1,5, 3G6, 5G35, 5G70 cambiati; gli altri confermati)", () => {
+  eq(Object.fromEntries(Object.keys(A.LUCI_KGM).sort().map((k) => [k, A.LUCI_KGM[k]])), { "3G1,5": 0.165, "3G2,5": 0.235, "3G6": 0.36, "5G16": 1.68, "5G2,5": 0.31, "5G35": 2.81, "5G6": 0.76, "5G70": 5.48, dmx: 0.079 });
 });
 /*P3_FINE*/
 await Promise.all(attese);   /* i test asincroni registrati dopo il primo «await» (Versioni L4) si aspettano prima del riepilogo */

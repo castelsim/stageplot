@@ -11298,17 +11298,18 @@ function luciMotSenzaCorsa(){ return (state.items||[]).filter(function(x){ var r
 function luciMotSenzaCorsaMsg(st){ return "Struttura "+luciNomeStr(st)+" motorizzata: asola della calata da dichiarare (corsa in cm)."; }
 /* P2 · PESO DEI CAVI (LU-6): kg/m SOLO letti su schede, ognuno con la sua fonte; fra più schede si prende la PIÙ ALTA (prudente). Cavo senza valore → «da dichiarare», mai 0 né stima.
    Chiave = «3G»/«5G» + sezione (5G se la dorsale ha carichi su più fasi), «3G1,5» per le derivazioni, «dmx».
-   H07RN-F 5G2,5 305–310 kg/km: RS Components docs.rs-online.com/94f8/A700000013328966.pdf · Hedengren (file 737312) → 0,31
-   H07RN-F 3G2,5 235 kg/km (Lapp 1600118): elektroimportoren.no/docs/lib/1023782-FDV-1.pdf → 0,235
-   H07RN-F 5G6 640–760 kg/km: stessa fonte e Titanex (acdcshop.gr/content/Titanex-EN.pdf) → 0,76
-   DMX 2×2×0,22 110 Ω 76–79 kg/km: Helukabel 400034 · Kabeltronik DigiTwo Mobil Flex → 0,079
-   H07RN-F 3G1,5 130–155 kg/km: Ahlsell/RDOE 130 · Nexans 134 · Titanex 139 · Kabeltronik 145 · Letronic (h07rn-f-3adrig.pdf) 155 → 0,155 (il 170 di Caledonian è un cavo da miniera: escluso)
-   H07RN-F 3G6 360 kg/km (Lapp 1600120) e 407 kg/km (Elektroimportoren 59332-Teknisk Datablad-27.pdf) → 0,407
-   H07RN-F 5G16 1680 kg/km (Elektroimportoren, art. 1023785; Nassau National Cable) → 1,68
-   H07RN-F 5G35 2716 kg/km (Nexans Titanex 20074498-901-00, Ahlsell) e 2900 (Nassau National Cable) → 2,9
-   H07RN-F 5G70 4760 kg/km (Nexans Triflex), 4893 (Klaus Faber 2013, Mercateo) e 4900 (Nassau National Cable) → 4,9
-   Le ultime cinque righe sono state lette nei risultati di ricerca del 07/12/2026 (distributori e schede), non sulle schede riaperte una a una: da riaprire in P3. */
-var LUCI_KGM={"5G2,5":0.31, "3G2,5":0.235, "5G6":0.76, "dmx":0.079, "3G1,5":0.155, "3G6":0.407, "5G16":1.68, "5G35":2.9, "5G70":4.9};
+   Schede riaperte il 07/12/2026 (kg/km). «Lapp» = tabella H07RN-F di products.lappgroup.com (…/rubber-cables/h07rn-f.html); «Kabeltronik» = docs.rs-online.com/94f8/A700000013328966.pdf
+   (codici 6723…/6725…); «Titanex» = acdcshop.gr/content/Titanex-EN.pdf.
+   3G1,5: Lapp 1600103 · 165 · Kabeltronik 672315000 · 145 · Titanex 37028T · 134 → 0,165
+   3G2,5: Lapp 1600118 · 235 · Kabeltronik 672325000 · 205 · Titanex 37029T · 195 → 0,235
+   3G6:   Lapp 1600120 · 360 · Titanex 37031T · 346 → 0,36
+   5G2,5: Kabeltronik 672525000 · 305 · Titanex 37062T · 297 · Lapp 16001293 · 294 · Hedengren (distributore) 310 → 0,31
+   5G6:   Lapp 16001313 · 760 · Titanex 37064T · 557 → 0,76
+   5G16:  Lapp 16001113 · 1680 · Titanex 37066T · 1430 → 1,68
+   5G35:  Lapp 16001363 · 2810 · Titanex 37068T · 2750 → 2,81
+   5G70:  Titanex 00488T · 5480 (una sola scheda: Lapp non ha il 5G70) → 5,48
+   DMX 2×2×0,22 110 Ω: Kabeltronik DigiTwo Mobil PURFlex · 79 · DigiTwo · 73 · Helukabel 400034 · ~76 → 0,079 */
+var LUCI_KGM={"5G2,5":0.31, "3G2,5":0.235, "5G6":0.76, "dmx":0.079, "3G1,5":0.165, "3G6":0.36, "5G16":1.68, "5G35":2.81, "5G70":5.48};
 function luciKgm(cavo){ return Object.prototype.hasOwnProperty.call(LUCI_KGM, cavo) ? LUCI_KGM[cavo] : null; }
 function luciCavoDorsale(dl){ return (dl.tri ? "5G" : "3G")+String(dl.section||"").replace(/\s*mm².*$/, ""); }
 function luciNumTesto(v){ return (v>=10 ? String(Math.round(v)) : String(Math.round(v*10)/10)).replace(".", ","); }
