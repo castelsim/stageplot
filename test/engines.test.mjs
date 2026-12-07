@@ -45612,7 +45612,7 @@ t("Luci P1 · materiali: dorsali in `elLuci`/`nLuci`, derivazioni nei tagli cort
 t("Luci P1 · caduta di tensione: la derivazione usa il percorso intero fino al faro, non solo i suoi 0,6 m", () => {
   luScena("B"); const off = A.elecResult(true).loadLinks.find((l) => A.hangSupportOf(l.load.it)).drop.pct; A.luciSospesoAccendi(true);
   const E = A.elecResult(true), l = E.loadLinks.find((x) => x.deriv); ok(l.dropLenM > l.lenM + 3, "percorso intero " + l.dropLenM + " m > derivazione " + l.lenM + " m");
-  ok(l.drop.pct > 0, "la caduta c'è"); luReset(); void off;
+  ok(l.drop.pct > 0, "la caduta c'è"); ok(luVicino(l.drop.pct, A.elecDropCalcola({ I: l.load.a, L: l.lenM, S: l.drop.S, tri: false }).pct, 1e-9), "da P2 la caduta della derivazione usa la sua lunghezza (dropLenM resta scritto ma non vale): il percorso intero lo dice la dorsale"); luReset(); void off;
 });
 t("Luci P1 · corrente: la derivazione è 0,6 m + lo scostamento del faro dall'asse (y locale), anche con la struttura ruotata (mutazione «derivazione senza scostamento»)", () => {
   luReset(); A.state.elec.on = true; A.state.elec.mode = "auto"; add("distro32", 100, 80);
@@ -45673,6 +45673,305 @@ taPdf("Luci P1 · flag spento: documento, DMX, corrente, tagli, disegno e PDF ID
   }
   luReset();
 });
+/*P2_INIZIO*/
+/* ════ LUCI P2 (07/12/2026) — peso cavi, asola motori, equipotenziale, calate doppie, caduta della dorsale, controlli a terra: sempre dietro `state.luci.sospeso` ════
+   Specifica: analisi/2026-12-06_LUCI_CAVI/P2_SPEC.md (fuori dal repo). Senza interruttore tutto è identico a main (istantanea di P1 invariata). */
+console.log("\nLuci P2 (calate doppie, caduta e avviso della dorsale, motorizzata e asola):");
+/* scena: console a sinistra, americana S1 da 8 m (x 200…1000, y 300) con «tutti e due» e 4 fari, seconda struttura S2 a destra con la sola calata a */
+function luDue() {
+  luReset(); const o = {}; o.desk = add("consolaluci", 100, 400);
+  o.S1 = luStr("americana", 600, 300, 800, { rig: { h: 500, calate: ["a", "b"] } }); o.S2 = luStr("truss", 1200, 500, 400, { rig: { h: 300, calate: ["a"] } });
+  o.fari = [-300, -100, 100, 300].map((s) => luFaro(o.S1, s)); o.f2 = luFaro(o.S2, -100);
+  return o;
+}
+t("Luci P2 · due calate, DMX: entra da a, serve i fari in ordine di s, ESCE da b; la tratta verso la struttura dopo parte da b, senza asse di ritorno (criterio 3; mutazione N1)", () => {
+  const o = luDue(), L = luDmx().linee[0], T = L.tratte, ids = L.righe.map((r) => r.it.id);
+  eq(ids.slice(0, 4), o.fari.map((f) => f.id), "ordine di s crescente dalla calata d'ingresso a");
+  eq(T.length, 5, "5 tratte");
+  const t0 = T[0]; ok(luVicino(t0.seg.asseM, 1, 1e-9), "prima tratta: salita in a, 1 m d'asse fino al primo faro (" + t0.seg.asseM + ")");
+  const tra = T[4]; ok(A.hangSupportOf(tra.da) === o.S1 && A.hangSupportOf(tra.a) === o.S2, "l'ultima tratta va da S1 a S2");
+  ok(luVicino(tra.seg.asseM, 1 + 1, 1e-9), "asse = 1 m dall'ultimo faro alla calata d'uscita b + 1 m dalla calata di S2 al suo faro: " + tra.seg.asseM);
+  ok(luVicino(tra.seg.terraM, 2, 1e-9), "terra da b (1000,300) alla calata di S2 (1000,500): 2 m");
+  ok(luVicino(tra.lenM, tra.seg.terraM * 1.1 + tra.seg.salitaM + tra.seg.asolaM + tra.seg.asseM + tra.seg.scortaM), "la lunghezza è la somma dei segmenti");
+  const D = A.dmxLinee(); eq(D.calate.filter((k) => k.st === o.S1).map((k) => k.c.e).sort(), ["a", "b"], "due segni di calata su S1, uno su S2");
+  eq(D.calate.filter((k) => k.st === o.S2).length, 1);
+  luReset();
+});
+t("Luci P2 · due calate, corrente: una dorsale per lato, ogni faro alla calata più vicina lungo l'asse, Σ ampere = Σ carichi; con una calata la chiave resta quella di P1 (criterio 3; mutazione N2)", () => {
+  luReset(); A.state.elec.on = true; A.state.elec.mode = "auto"; const q = add("distro32", 100, 80);
+  const S1 = luStr("americana", 600, 300, 800, { rig: { h: 500, calate: ["a", "b"] } }), fari = [-300, -100, 100, 300].map((s) => luFaro(S1, s)), S2 = luStr("truss", 600, 560, 400, { rig: { h: 300 } }), g = luFaro(S2, 50);
+  A.luciSospesoAccendi(true); const E = A.elecResult(true), D = E.dorsaliLuci, d1 = D.filter((d) => d.st === S1);
+  eq(d1.length, 2, "due dorsali su S1 (una per calata)"); eq(d1.map((d) => d.key.split(":").pop()).sort(), ["a", "b"], "chiave con la lettera della calata");
+  const per = (e) => d1.find((d) => d.calata.e === e);
+  eq(per("a").carichi.map((l) => l.load.it.id).sort(), [fari[0].id, fari[1].id].sort(), "i due fari di sinistra alla calata a");
+  eq(per("b").carichi.map((l) => l.load.it.id).sort(), [fari[2].id, fari[3].id].sort(), "i due di destra alla calata b");
+  ok(luVicino(d1.reduce((s, d) => s + d.a, 0), E.loadLinks.filter((l) => A.hangSupportOf(l.load.it) === S1).reduce((s, l) => s + l.load.a, 0), 1e-9), "Σ ampere delle dorsali = Σ carichi");
+  const d2 = D.filter((d) => d.st === S2); eq(d2.length, 1, "la struttura con una calata: una dorsale"); ok(/^dl:[^:]+:[^:]+$/.test(d2[0].key), "chiave di P1 (senza lettera della calata): " + d2[0].key);
+  ok(luVicino(per("a").seg.asseM, 3, 1e-9) && luVicino(per("b").seg.asseM, 3, 1e-9), "asse: ogni dorsale arriva fino al suo faro più lontano (3 m dalla sua calata, non 7 m fino all'altro estremo)");
+  void q; void g; luReset();
+});
+t("Luci P2 · due calate con un lato vuoto: quella dorsale non esiste", () => {
+  luReset(); A.state.elec.on = true; A.state.elec.mode = "auto"; add("distro32", 100, 80);
+  const S1 = luStr("americana", 600, 300, 800, { rig: { h: 500, calate: ["a", "b"] } }); luFaro(S1, -300); luFaro(S1, -100);
+  A.luciSospesoAccendi(true); const E = A.elecResult(true), d = E.dorsaliLuci.filter((x) => x.st === S1);
+  eq(d.length, 1, "una sola dorsale"); eq(d[0].calata.e, "a"); eq(E.calateLuci.filter((k) => k.st === S1).length, 2, "ma il segno di calata è su tutti e due gli estremi");
+  luReset();
+});
+/* scena per la caduta: distro in un angolo, un'americana con 4 fari uguali (le fasi le assegna il motore: 2+1+1) */
+function luCaduta(x = 1000, y = 780) {
+  luReset(); A.state.elec.on = true; A.state.elec.mode = "auto"; const o = {}; o.q = add("distro32", 100, 80);
+  o.S = luStr("americana", x, y, 600, { rig: { h: 800 } }); o.fari = [-200, -70, 70, 200].map((s) => luFaro(o.S, s)); A.luciSospesoAccendi(true); return o;
+}
+t("Luci P2 · caduta della dorsale: I = fase più carica, tri se più fasi, neutro; il faro somma derivazione + dorsale + tratte a monte (criterio 4; mutazioni N3 e N4)", () => {
+  const o = luCaduta(), E = A.elecResult(true), dors = E.dorsaliLuci.find((d) => d.st === o.S);
+  const ph = [0, 0, 0]; dors.carichi.forEach((l) => { ph[l.phase] += l.load.a; });
+  ok(ph.filter((v) => v > 0).length >= 2, "scena: carichi su più fasi " + JSON.stringify(ph));
+  ok(luVicino(dors.drop.I, Math.max(...ph), 1e-9) && dors.drop.I < dors.a - 1e-9, "I = fase più carica (" + dors.drop.I + "), non la somma (" + dors.a + ")");
+  ok(dors.drop.tri === true && dors.drop.IN > 0, "trifase con neutro: IN = " + dors.drop.IN);
+  ok(luVicino(dors.drop.L, dors.lenM) && dors.drop.S === A.elecSezNum(dors.section), "lunghezza e sezione della dorsale");
+  const l = E.loadLinks.find((x) => x.deriv), feed = E.feeds.find((f) => f.distro === l.distro), amonte = feed && feed.drop.pct != null ? feed.drop.pct : 0;
+  ok(luVicino(l.drop.pct, A.elecDropCalcola({ I: l.load.a, L: l.lenM, S: l.drop.S, tri: false }).pct, 1e-9), "la derivazione usa la sua lunghezza, non il percorso intero");
+  ok(luVicino(l.drop.tot, l.drop.pct + dors.drop.pct + amonte, 1e-9), "tot = derivazione + dorsale + tratte a monte: " + l.drop.tot + " vs " + (l.drop.pct + dors.drop.pct + amonte));
+  ok(dors.drop.tot != null && dors.drop.tot >= dors.drop.pct && dors.drop.completo !== undefined, "la dorsale ha tot e completo come gli uplink");
+  const tr = A.elecDropTratte(E).map((x) => x.n); ok(tr.some((n) => /^Dorsale luci .+\(calata [ab]\)  ->  Q?[A-Z]/.test(n)), "riga «Dorsale luci …» nel foglio: " + JSON.stringify(tr));
+  const iD = tr.findIndex((n) => /^Dorsale luci/.test(n)), iL = tr.findIndex((n) => /-> {2}/.test(n) && !/^Dorsale|^Aliment|^Feed/.test(n)); ok(iD >= 0 && iD < iL, "fra le dorsali e i carichi");
+  luReset();
+});
+t("Luci P2 · avviso «dorsale lunga»: una dorsale oltre 25 m dà UN avviso (non uno per faro); le derivazioni non lo fanno scattare (criterio 4; mutazione N5)", () => {
+  const o = luCaduta(), E = A.elecResult(true), dors = E.dorsaliLuci.find((d) => d.st === o.S);
+  ok(dors.lenM > 25, "dorsale lunga: " + dors.lenM.toFixed(1));
+  const av = E.issues.filter((i) => /^luci-dors-lunga:/.test(i.rule || "")); eq(av.length, 1, "un avviso per dorsale"); eq(av[0].lvl, "warn");
+  ok(/^Dorsale luci «[^»]+» lunga \d+ m dal distro \S+: valuta la caduta di tensione \/ sezione maggiore\.$/.test(av[0].msg), "testo: " + av[0].msg);
+  eq(E.issues.filter((i) => /^Carico lontano/.test(i.msg)).length, 0, "nessun «carico lontano» per le derivazioni (corte)");
+  const c = luCaduta(300, 140); const E2 = A.elecResult(true); ok(E2.dorsaliLuci[0].lenM < 25 && !E2.issues.some((i) => /luci-dors-lunga/.test(i.rule || "")), "dorsale corta: nessun avviso");
+  luReset(); void c;
+});
+t("Luci P2 · motorizzata: rigPulita tiene mot/corsa puliti e scarta mot:false, corsa senza mot, negativa o non numerica; anche al caricamento (criterio 5; mutazione N7)", () => {
+  const P = (r) => A.rigPulita(r);
+  eq(P({ mot: true, corsa: 300 }), { mot: true, corsa: 300 }); eq(P({ mot: true }), { mot: true }, "mot senza corsa");
+  eq(P({ mot: false, corsa: 300 }), {}, "mot:false non si scrive mai, e senza mot la corsa non vale"); eq(P({ corsa: 300 }), {}, "corsa senza mot");
+  eq(P({ mot: true, corsa: -50 }), { mot: true }, "corsa negativa"); eq(P({ mot: true, corsa: "ab" }), { mot: true }, "non numerica"); eq(P({ mot: "si", corsa: 300 }), {}, "mot diverso da true");
+  eq(P({ mot: true, corsa: 99999 }), { mot: true, corsa: 3000 }, "tetto RIG_H_MAX"); eq(P({ h: 500, mot: true, corsa: 250.4, calate: ["b"] }), { h: 500, calate: ["b"], mot: true, corsa: 250 });
+  luReset(); const st = luStr("truss", 500, 100, 400); A.rigImposta(st, { mot: true, corsa: 200 }); eq(st.rig, { mot: true, corsa: 200 }); A.rigImposta(st, { mot: false }); eq(st.rig, {}, "togliere mot toglie anche la corsa");
+  A.loadDoc({ titolo: "x", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, inputs: [], outputs: [], items: [{ id: "t1", type: "truss", x: 500, y: 100, rot: 0, w: 400, d: 30, rig: { mot: false, corsa: 300 } }, { id: "t2", type: "truss", x: 500, y: 300, rot: 0, w: 400, d: 30, rig: { mot: true, corsa: "x" } }] });
+  eq(A.state.items[0].rig, {}, "al caricamento: ripulita"); eq(A.state.items[1].rig, { mot: true }); luReset();
+});
+t("Luci P2 · asola: struttura motorizzata con corsa 300 → la tratta che attraversa la calata ha asolaM = 3,6 e lenM = terra×1,10 + salita + asola + asse + scorta; fra due fari della stessa struttura 0; fra due strutture motorizzate le due asole (criterio 5; mutazione N6)", () => {
+  luReset(); add("consolaluci", 100, 700); const S1 = luStr("americana", 500, 200, 600, { rig: { h: 500, calate: ["a"], mot: true, corsa: 300 } }), S2 = luStr("truss", 500, 420, 300, { rig: { h: 300, calate: ["a"], mot: true, corsa: 150 } });
+  const f1 = luFaro(S1, -100), f2 = luFaro(S1, 100), g1 = luFaro(S2, -50);
+  const T = luDmx().linee[0].tratte, somma = (x) => x.seg.terraM * 1.1 + x.seg.salitaM + x.seg.asolaM + x.seg.asseM + x.seg.scortaM;
+  T.forEach((x) => ok(luVicino(x.lenM, somma(x)), "lenM = somma dei segmenti con l'asola"));
+  const per = (da, a) => T.find((x) => x.da === da && x.a === a);
+  const tra = T.find((x) => A.hangSupportOf(x.da) === S2 && A.hangSupportOf(x.a) === S1) || T.find((x) => A.hangSupportOf(x.da) === S1 && A.hangSupportOf(x.a) === S2);
+  ok(luVicino(T[0].seg.asolaM, A.luciAsolaM(A.hangSupportOf(T[0].a)), 1e-9), "dalla console alla prima struttura: l'asola di quella");
+  ok(tra && luVicino(tra.seg.asolaM, 3.6 + 2.1, 1e-9), "fra le due strutture motorizzate: 3,6 + 2,1 (corsa 150 + 0,6): " + (tra && tra.seg.asolaM));
+  const stessa = T.find((x) => A.hangSupportOf(x.da) && A.hangSupportOf(x.da) === A.hangSupportOf(x.a)); ok(stessa && stessa.seg.asolaM === 0, "fra due fari della stessa struttura: 0");
+  ok(luVicino(A.luciAsolaM(S1), 3.6, 1e-9) && A.luciAsolaM(S1) === 3.6 || luVicino(A.luciAsolaM(S1), 3.6), "luciAsolaM = corsa/100 + 0,6");
+  void f1; void f2; void g1; void per; luReset();
+});
+t("Luci P2 · motorizzata senza corsa: nessuna asola e un solo avviso giallo «da dichiarare» (nella corrente se è accesa, altrimenti nelle voci del DMX; mai due volte)", () => {
+  luReset(); add("consolaluci", 100, 700); const S1 = luStr("americana", 500, 200, 600, { rig: { h: 500, calate: ["a"], mot: true } }); luFaro(S1, -100);
+  const T = luDmx().linee[0].tratte; ok(T.every((x) => x.seg.asolaM === 0), "nessuna asola senza corsa");
+  const msg = (v) => /Struttura .+ motorizzata: asola della calata da dichiarare \(corsa in cm\)\./.test(v.msg);
+  eq(A.cosaMancaDmxLinee().filter(msg).length, 1, "elettrico spento: la voce del DMX");
+  A.state.elec.on = true; A.state.elec.mode = "auto"; add("distro32", 100, 80); A.__elecRes = null; const E = A.elecResult(true);
+  eq(E.issues.filter((i) => /^luci-mot-corsa:/.test(i.rule || "")).length, 1, "elettrico acceso: l'avviso è nella corrente"); eq(A.cosaMancaDmxLinee().filter(msg).length, 0, "e il DMX non lo ripete");
+  luReset();
+});
+/* ── LUCI P2 · peso cavi, equipotenziale, controlli a terra, passaggi, manuale, fogli, impronta ── */
+function luPeso() {   /* americana da 20 m con la calata in a e 3 fari (3 fasi): la dorsale ha 10 m d'asse */
+  luReset(); A.state.elec.on = true; A.state.elec.mode = "auto"; add("distro32", 100, 80);
+  const S = luStr("americana", 700, 500, 2000, { rig: { h: 500, calate: ["a"] } }); const fari = [-500, -250, 0].map((s) => luFaro(S, s)); A.luciSospesoAccendi(true); A.__elecRes = null; return { S, fari };
+}
+t("Luci P2 · peso cavi: 10 m d'asse di dorsale 5G2,5 → 3,1 kg; derivazioni 3G1,5; la calata (salita) a parte e a sbalzo; l'etichetta «A1 · +5,00 m · N kg» non cambia (criterio 6; mutazioni N9 e N10)", () => {
+  const { S } = luPeso(), et0 = A.rigEtichetta(S), P = A.luciPesoCavi(S), E = A.elecResult(true), dl = E.dorsaliLuci[0];
+  ok(dl.tri === true && dl.section === "2,5 mm²", "dorsale trifase 2,5 mm²: " + dl.tri + " " + dl.section);
+  const r = P.righe.find((x) => x.cavo === "5G2,5" && !x.calata); ok(r && luVicino(r.metri, 10, 1e-9) && luVicino(r.kg, 3.1, 1e-9) && r.kgm === 0.31, "asse 10 m × 0,31 = 3,1 kg: " + JSON.stringify(r));
+  const d = P.righe.find((x) => x.cavo === "3G1,5"); ok(d && d.kgm === 0.165 && luVicino(P.righe.filter((x) => x.cavo === "3G1,5").reduce((s, x) => s + x.metri, 0), 1.8, 1e-9), "derivazioni 3G1,5: 3 × 0,6 m");
+  const c = P.righe.find((x) => x.calata); ok(c && luVicino(c.metri, 5, 1e-9) && luVicino(c.kg, 5 * 0.31, 1e-9), "calata: salita 5 m (trim 500) a sbalzo");
+  ok(luVicino(P.kgCalata, 5 * 0.31, 1e-9) && luVicino(P.kg, P.kgAsse + P.kgCalata, 1e-9) && P.kg > P.kgAsse + 1, "kg = asse + calata (la salita della calata pesa 5 m × 0,31 e sta nel totale): " + P.kgCalata);
+  eq(P.estremi, ["a"]); ok(/^Cavi \(stima\): \d+(,\d)? kg — \d+ m sulla struttura, calata: 1 cavo, 1,6 kg a sbalzo sull'estremo a\. Fattore dinamico 1,2–1,4 per l'alzata: lo applica chi calcola\.$/.test(A.luciPesoCaviTesto(S)), "testo: " + A.luciPesoCaviTesto(S));
+  eq(A.rigEtichetta(S), et0); ok(!/cavi/i.test(et0) && et0 === "A1 · +5,00 m · " + Math.round(A.rigPesoKg(S)) + " kg", "etichetta: " + et0);
+  A.luciSospesoAccendi(false); A.__elecRes = null; eq(A.rigEtichetta(S), et0, "identica anche a interruttore spento"); luReset();
+});
+t("Luci P2 · peso cavi: un cavo senza valore va in «da dichiarare», mai 0; motorizzata → «cavo motori» (criterio 6; mutazione N8)", () => {
+  const { S } = luPeso(), salvo = A.LUCI_KGM["3G1,5"]; delete A.LUCI_KGM["3G1,5"];
+  try { const P = A.luciPesoCavi(S), d = P.righe.find((x) => x.cavo === "3G1,5");
+    ok(d && d.kg === null && d.kgm === null, "kg null, non 0"); ok(P.daDichiarare.includes("3G1,5"), "da dichiarare: " + P.daDichiarare);
+    ok(/Peso cavi da dichiarare \(3G1,5\)\./.test(A.luciPesoCaviTesto(S)), A.luciPesoCaviTesto(S));
+    ok(P.kg > 0 && P.kg < P.righe.reduce((s, x) => s + x.metri * 0.31, 0), "il totale non conta le righe senza valore");
+  } finally { A.LUCI_KGM["3G1,5"] = salvo; }
+  S.rig.mot = true; S.rig.corsa = 200; ok(A.luciPesoCavi(S).daDichiarare.includes("cavo motori"), "cavo motori sempre da dichiarare"); luReset();
+});
+t("Luci P2 · equipotenziale: esattamente le strutture con fari o cavi luci + la torre della calata; niente senza interruttore o senza cavi (criterio 7; mutazione N11)", () => {
+  luReset(); A.state.elec.on = true; A.state.elec.mode = "auto"; add("distro32", 100, 80);
+  const S1 = luStr("americana", 600, 300, 600, { rig: { h: 500, calate: ["a"] } }), S2 = luStr("truss", 600, 500, 400, { rig: { h: 400, calate: ["b"] } }), S3 = luStr("truss", 600, 650, 300, { rig: { h: 300 } }), tw = add("towergs", 300, 300);
+  luFaro(S1, -100); luFaro(S2, 50); A.luciSospesoAccendi(false); A.__elecRes = null; eq(A.luciEquipotenziale(), null, "interruttore spento: niente");
+  A.luciSospesoAccendi(true); A.__elecRes = null; const q = A.luciEquipotenziale();
+  eq(q.strutture.map((x) => x.id), [S2.id, S1.id], "solo le strutture con fari (S3 vuota è A1 ma non c'è), dalla più vicina al pubblico"); eq(q.torri.map((x) => x.id), [S1.id], "la torre della calata di A3");
+  ok(q.testo === "Strutture da collegare all'equipotenziale: A2, A3 (e la torre della calata di A3). Sezione: 16 mm² Cu fino a 50 m, 25 mm² fino a 100 m (Prolyte Blackbook, ed. 2). Voce informativa: l'app non verifica l'impianto.", "testo: " + q.testo);
+  const voci = A.cosaManca().voci.filter((v) => v.rule === "luci-equipotenziale"); eq(voci.length, 1, "una sola voce info nel pannello Stato"); eq(voci[0].lvl, "info");
+  A.state.elec.on = false; A.__elecRes = null; eq(A.luciEquipotenziale(), null, "senza dorsali né DMX: niente"); void tw; void S3; luReset();
+});
+t("Luci P2 · piano sospeso fuori dai controlli a terra: nessuna derivazione in elecRouteList, ogni dorsale col suo tratto a terra (pwr), ogni tratta DMX a terra (dmx); spento identico (criterio 8; mutazione N12)", () => {
+  const o = luScenaVisiva(), E = A.elecResult(true), L = A.elecRouteList(E), R = A.cabRoutesAll();
+  ok(R.length > 0, "i percorsi ci sono (modo ortogonale)"); const der = E.loadLinks.filter((l) => l.deriv);
+  ok(der.length === 8 && der.every((l) => !L.some((r) => r.key === "p:" + l.key) && !R.some((r) => r.key === "p:" + l.key)), "nessuna derivazione nei percorsi a terra");
+  const dors = R.filter((r) => /^dl:/.test(r.key)); eq(dors.length, E.dorsaliLuci.length, "un tratto a terra per dorsale"); ok(dors.every((r) => r.kind === "pwr" && /^dorsale luci /.test(r.nome)), "kind pwr, nome");
+  const dmx = R.filter((r) => r.kind === "dmx"); ok(dmx.length >= 2 && dmx.every((r) => /^linea DMX U\d/.test(r.nome) && /^dmx:/.test(r.key)), "tratti DMX a terra: " + dmx.length);
+  A.luciSospesoAccendi(false); A.__elecRes = null; const R0 = A.cabRoutesAll(); ok(!R0.some((r) => /^dl:|^dmx:/.test(r.key) || r.kind === "dmx"), "spento: niente di nuovo"); ok(R0.some((r) => /^p:/.test(r.key)), "spento: i cavi dei fari stanno a terra come sempre"); void o; luReset();
+});
+t("Luci P2 · fasci e paralleli: il DMX ha la sua classe (non si affianca al fascio dell'audio né della potenza); DMX parallelo alla dorsale per più di 1 m dà l'avviso dei paralleli (criterio 8; mutazione N13)", () => {
+  luReset(); const poly = (x) => [[x, 0], [x, 100], [x + 500, 100], [x + 500, 0]], OBS = [];
+  const m1 = A.cabFasciCalc([{ key: "a", kind: "dmx", poly: poly(0), ex: {} }, { key: "b", kind: "sig", poly: poly(0), ex: {} }], OBS); eq(Object.keys(m1).length, 0, "DMX e audio sulla stessa linea: classi diverse, nessun fascio");
+  const m2 = A.cabFasciCalc([{ key: "a", kind: "dmx", poly: poly(0), ex: {} }, { key: "c", kind: "dmx", poly: poly(0), ex: {} }], OBS); ok(Object.keys(m2).length >= 1, "due DMX fra loro si affiancano");
+  const par = A.cabParalleliCalc([{ key: "p", kind: "pwr", poly: [[0, 0], [0, 500]], nome: "dorsale luci A1" }, { key: "d", kind: "dmx", poly: [[10, 0], [10, 500]], nome: "linea DMX U1" }]);
+  eq(par.length, 1); eq(par[0].sig.nome, "linea DMX U1", "avviso con il nome «linea DMX U1»"); luReset();
+});
+t("Luci P2 · passacavo: una dorsale che attraversa una scala dà il passacavo (stesse routes dei controlli a terra)", () => {
+  const o = luScenaVisiva(); const R = A.cabRoutesAll(), dr = R.find((r) => /^dl:/.test(r.key)); ok(dr && dr.poly.length >= 2, "dorsale a terra");
+  const mid = dr.poly[Math.floor(dr.poly.length / 2)], sc = add("scala", mid[0], mid[1]); A.__cabRes = null;
+  const pv = A.cabPassacavoCalc(A.cabRoutesAll(), A.obstacleRects(), []).voci.filter((v) => v.tipo === "passaggio"); ok(pv.length >= 1 && pv[0].n >= 1, "passacavo: " + JSON.stringify(pv)); void o; void sc; luReset();
+});
+t("Luci P2 · calata sul passaggio: avviso giallo con la scala nella zona; sull'altro estremo sparisce (criterio 9; mutazione N14)", () => {
+  luReset(); A.state.elec.on = true; A.state.elec.mode = "auto"; add("distro32", 100, 80); const S = luStr("americana", 600, 500, 600, { rig: { h: 500, calate: ["a"] } }); luFaro(S, -100); add("scala", 300, 500);
+  A.luciSospesoAccendi(true); A.__elecRes = null; let E = A.elecResult(true), av = E.issues.filter((i) => /^luci-calata-passaggio:/.test(i.rule || ""));
+  eq(av.length, 1); eq(av[0].lvl, "warn"); ok(/^La calata di A1 cade sul passaggio «[^»]+»: spostala all'altro estremo \(pannello dell'americana\) o metti passacavo e rampa\.$/.test(av[0].msg), av[0].msg);
+  A.rigImposta(S, { calate: ["b"] }); A.__elecRes = null; E = A.elecResult(true); eq(E.issues.filter((i) => /^luci-calata-passaggio:/.test(i.rule || "")).length, 0, "calata sull'altro estremo: nessun avviso");
+  A.state.elec.on = false; A.__elecRes = null; A.rigImposta(S, { calate: ["a"] }); A.dmxAccendi(true); A.dmxLineeAccendi(true); add("consolaluci", 100, 700); A.dmxImposta(A.state.items.find((x) => x.type === "parluci"), { ch: 4 });
+  eq(A.cosaMancaDmxLinee().filter((v) => /^luci-calata-passaggio:/.test(v.rule)).length, 1, "elettrico spento: la voce del DMX, con «Mostra»"); luReset();
+});
+t("Luci P2 · percorso a mano su un faro appeso: ignorato con UN avviso info, il dato resta nel documento (spegnendo l'interruttore torna valido)", () => {
+  const { S, fari } = luPeso(); A.state.elec.manual = {}; A.state.elec.manual[fari[0].id] = { pts: [[300, 300], [320, 320]] };
+  A.__elecRes = null; let E = A.elecResult(true); const l = E.loadLinks.find((x) => x.load.it === fari[0]);
+  ok(l.manual && l.manualeIgnorato === true, "segnato come ignorato"); eq(E.issues.filter((i) => i.rule === "luci-manuale-ignorato").length, 1, "un solo avviso"); eq(E.issues.find((i) => i.rule === "luci-manuale-ignorato").lvl, "info");
+  ok(A.state.elec.manual[fari[0].id] && A.state.elec.manual[fari[0].id].pts.length === 2, "il dato non si cancella");
+  A.luciSospesoAccendi(false); A.__elecRes = null; E = A.elecResult(true); ok(!E.loadLinks.some((x) => x.manualeIgnorato) && !E.issues.some((i) => i.rule === "luci-manuale-ignorato"), "spento: niente avviso"); void S; luReset();
+});
+function luScenaMot() { const o = luScenaVisiva(); o.S1.rig.mot = true; o.S1.rig.corsa = 300; A.__elecRes = null; A.__cabRes = null; return o; }
+taPdf("Luci P2 · fogli con la struttura motorizzata: colonna «asola» col totale che torna (anche nelle dorsali); senza motorizzate il foglio è quello di P1 (criterio 5)", async () => {
+  const pr = { pg: A.__pdfPages, sc: A.__pdfScaletta, qr: A.__pdfQr, jspdf: A.jspdf, l: A.loadJsPDF, d: A.drawStageVector };
+  const T = async () => { A.__pdfPages = { cavidmx: true, eleclines: true }; A.__pdfScaletta = undefined; A.__pdfQr = null; A.jspdf = { jsPDF: jsPdfCambi() }; A.loadJsPDF = () => Promise.resolve(); A.drawStageVector = () => Promise.resolve();
+    return luTrattaPdf((await A.buildPdfDoc("a4", 100, "landscape", "")).pagine).flat(); };
+  const num = (x) => parseFloat(String(x).replace(",", "."));
+  try {
+    luScenaVisiva(); A.state.titolo = "Prova luci"; let F = await T(); ok(!F.includes("ASOLA"), "nessuna motorizzata: nessuna colonna asola"); ok(!F.some((x) => / asola /.test(x)), "né «asola» nelle dorsali");
+    luScenaMot(); A.state.titolo = "Prova luci"; F = await T(); ok(F.includes("ASOLA"), "colonna asola");
+    let righe = 0; for (let i = 0; i < F.length; i++) if (/^\d+,\d\d m$/.test(F[i]) && [1, 2, 3, 4, 5].every((k) => /^\d+,\d\d$/.test(F[i - k]))) { const p = [5, 4, 3, 2, 1].map((k) => num(F[i - k])); ok(Math.abs(p.reduce((a, b) => a + b, 0) - num(F[i])) < 0.0061, "somma con l'asola: " + p.join("+") + " ≠ " + F[i]); righe++; }
+    ok(righe >= 8, "righe con asola: " + righe); ok(F.some((x) => /^terra [\d,]+ \+ salita [\d,]+ \+ asola 3,60 \+ asse [\d,]+ \+ scorta [\d,]+ = [\d,]+ m/.test(x)), "dorsale con «+ asola 3,60»");
+    ok(F.some((x) => /^A\d: Cavi \(stima\): /.test(x)) || F.some((x) => /Cavi \(stima\)/.test(x)), "riga peso cavi per struttura nel PDF"); ok(F.some((x) => /Strutture da collegare all'equipotenziale: /.test(x)), "equipotenziale in coda al blocco");
+    A.docUnitaImposta("ft"); F = await T(); ok(!F.some((x, i) => /^\d+,\d\d$/.test(x) && /^\d+,\d\d$/.test(F[i + 1] || "") && /^\d+,\d\d$/.test(F[i + 2] || "")), "in piedi: le colonne non sono più numeri in metri"); A.docUnitaImposta("m");
+  } finally { A.docUnitaImposta("m"); A.__pdfPages = pr.pg; A.__pdfScaletta = pr.sc; A.__pdfQr = pr.qr; A.jspdf = pr.jspdf; A.loadJsPDF = pr.l; A.drawStageVector = pr.d; luReset(); }
+});
+t("Luci P2 · impronta: «alimluci» solo con dorsali luci e cambia con asola e peso; senza interruttore la chiave non c'è (criterio 1; mutazione N16)", () => {
+  luReset(); A.state.elec.on = true; A.state.elec.mode = "auto"; add("distro32", 100, 80); const S = luStr("americana", 600, 300, 600, { rig: { h: 500, calate: ["a"] } }); luFaro(S, -100);
+  ok(!("alimluci" in A.impronteDocumenti()), "interruttore spento: nessuna chiave"); A.luciSospesoAccendi(true); A.__elecRes = null; A.state.elec.on = false;
+  ok(!("alimluci" in A.impronteDocumenti()), "acceso ma senza corrente: nessuna dorsale, nessuna chiave"); A.state.elec.on = true; A.__elecRes = null;
+  const h1 = A.impronteDocumenti().alimluci; ok(typeof h1 === "string" && h1.length > 0, "con le dorsali c'è");
+  A.rigImposta(S, { mot: true, corsa: 300 }); A.__elecRes = null; ok(A.impronteDocumenti().alimluci !== h1, "cambia con l'asola"); luReset();
+});
+/*P2_FINE*/
+/* ── LUCI P3 · correzioni C1–C6 dalla rilettura delle due PR (07/12/2026) ── */
+console.log("\nLuci P3 (correzioni):");
+/* jsPDF VERO (larghezze reali di Helvetica), in un contesto a parte: non tocca `A.jspdf` degli altri test */
+let luJs = null;
+const luPdfVero = () => {
+  if (!luJs) { luJs = { console, setTimeout, clearTimeout, atob, btoa }; luJs.window = luJs; luJs.self = luJs; luJs.navigator = { userAgent: "node" }; vm.createContext(luJs); vm.runInContext(readFileSync(join(root, "vendor/pdf.min.js"), "utf8"), luJs); }
+  const d = new luJs.jspdf.jsPDF({ unit: "mm", format: "a4" }), testi = [], scrivi = d.text.bind(d);
+  d.text = (t, x, y, o) => { const dx = o && o.align === "right"; [].concat(t).forEach((r) => { const w = d.getTextWidth(String(r)); testi.push({ p: d.getCurrentPageInfo().pageNumber, y, t: String(r), x0: dx ? x - w : x, x1: dx ? x : x + w }); }); return scrivi(t, x, y, o); };
+  d.testi = testi; return d;
+};
+/* coppie di testi sulla stessa riga che si toccano (meno di 1 mm di spazio) */
+const luSovrapposti = (testi) => { const righe = {}, out = []; testi.forEach((x) => { (righe[x.p + "@" + x.y.toFixed(2)] = righe[x.p + "@" + x.y.toFixed(2)] || []).push(x); });
+  Object.values(righe).forEach((r) => { r.sort((a, b) => a.x0 - b.x0); for (let i = 1; i < r.length; i++) if (r[i].x0 < r[i - 1].x1 + 1) out.push("«" + r[i - 1].t + "» (fino a " + r[i - 1].x1.toFixed(1) + ") / «" + r[i].t + "» (da " + r[i].x0.toFixed(1) + ")"); });
+  return out; };
+t("Luci P3 · C1: foglio «Cavi DMX» acceso — nessun testo sopra un altro né fuori dai margini (nomi lunghi; metri, piedi, inglese; con e senza asola)", () => {
+  const prova = (nome, lingua, unita, mot) => {
+    luReset(); add("consolaluci", 600, 760); A.state.items[0].label = "Console luci della regia di sala con un nome molto lungo";
+    const S1 = luStr("americana", 600, 250, 1000, { rig: Object.assign({ h: 700, calate: ["a"] }, mot ? { mot: true, corsa: 400 } : {}) }), S2 = luStr("truss", 600, 520, 800, { rig: { h: 550 } });
+    [-450, -150, 150, 450].forEach((s) => { luFaro(S1, s).label = "Wash LED RGBW zoom 19x15W Extralungoparolaunicasenzaspazi"; }); [-300, 300].forEach((s) => { luFaro(S2, s).label = "Profilo LED 300W con zoom 15-30°"; });
+    luDmx(); A.state.docLang = lingua; A.state.docUnits = unita;
+    const d = luPdfVero(); ok(A.schedaDmxPdf(d), nome + ": il foglio c'è");
+    ok(d.testi.some((x) => x.t === (lingua === "en" ? "TOTAL" : "TOTALE")) && d.testi.some((x) => x.t === (lingua === "en" ? "CUT" : "TAGLIO")), nome + ": intestazioni");
+    ok(d.testi.some((x) => x.t === (lingua === "en" ? "LOOP" : "ASOLA")) === mot, nome + ": colonna asola solo con la motorizzata");
+    const sov = luSovrapposti(d.testi); ok(!sov.length, nome + ": " + sov.length + " sovrapposizioni, p.es. " + sov.slice(0, 3).join(" · "));
+    const fuori = d.testi.filter((x) => x.x0 < 15.9 || x.x1 > 194.1); ok(!fuori.length, nome + ": fuori dai margini " + JSON.stringify(fuori.slice(0, 3)));
+    ok(d.testi.some((x) => /^A\d\.\d · /.test(x.t)), nome + ": i nomi ci sono ancora");
+  };
+  try { for (const mot of [false, true]) { prova("metri" + (mot ? " asola" : ""), "it", "m", mot); prova("piedi" + (mot ? " asola" : ""), "it", "ft", mot); prova("inglese ft" + (mot ? " asola" : ""), "en", "ft", mot); prova("inglese m" + (mot ? " asola" : ""), "en", "m", mot); } }
+  finally { delete A.state.docLang; delete A.state.docUnits; luReset(); }
+});
+t("Luci P3 · C2: DMX con «tutti e due» entra dalla calata vicina alla CONSOLE anche se il quadro è dall'altra parte; con una calata sola resta «vicino al quadro»", () => {
+  const scena = (calate, corrente) => {
+    luReset(); const o = {}; o.desk = add("consolaluci", 100, 700); if (corrente) { A.state.elec.on = true; A.state.elec.mode = "auto"; add("distro32", 1150, 80); }
+    o.S = luStr("americana", 600, 300, 800, { rig: calate ? { h: 500, calate } : { h: 500 } }); o.fari = [-300, -100, 100, 300].map((s) => luFaro(o.S, s));
+    o.T = luDmx().linee[0].tratte; return o;
+  };
+  const spenta = scena(["a", "b"], false), accesa = scena(["a", "b"], true);
+  eq(spenta.T[0].seg.eA, "a", "corrente spenta: entra da a (la console è a sinistra)");
+  eq(accesa.T[0].seg.eA, "a", "corrente accesa col quadro a destra: entra ancora da a");
+  ok(luVicino(accesa.T[0].lenM, spenta.T[0].lenM), "stessa lunghezza dalla console: " + accesa.T[0].lenM.toFixed(1) + " vs " + spenta.T[0].lenM.toFixed(1));
+  eq(accesa.T[0].a, accesa.fari[0], "il primo faro è quello vicino alla calata a");
+  const una = scena(null, true); eq(una.T[0].seg.eA, "b", "calata non dichiarata (una sola): quella vicina al quadro, la stessa della corrente");
+  luReset();
+});
+t("Luci P3 · C3: la sezione della dorsale trifase si sceglie sulla corrente della fase più carica, non sulla somma delle fasi; monofase invariata", () => {
+  const scena = (n, watt, trifase) => {
+    luReset(); A.state.elec.on = true; A.state.elec.mode = "auto"; A.state.elec.phase3 = trifase; add("distro63", 100, 80);
+    const S = luStr("americana", 600, 300, 1000, { rig: { h: 800, calate: ["a"] } }); for (let i = 0; i < n; i++) luFaro(S, -450 + i * 80).watt = watt;
+    A.luciSospesoAccendi(true); A.__elecRes = null; return { S, dl: A.elecResult(true).dorsaliLuci[0] };
+  };
+  try {
+    const { S, dl } = scena(12, 900, true), max = Math.max(...dl.fasi);
+    ok(dl.tri && max <= 16 && dl.a > 40, "scena: " + dl.a.toFixed(1) + " A in tutto, " + max.toFixed(1) + " A sulla fase più carica");
+    eq(dl.section, "2,5 mm²", "sezione sulla fase più carica");
+    eq(A.luciCavoDorsale(dl), "5G2,5", "e il cavo che si pesa è quello");
+    const forte = scena(12, 1200, true).dl, mf = Math.max(...forte.fasi);
+    ok(mf > 16 && mf < 32, "scena forte: " + mf.toFixed(1) + " A per fase"); eq(forte.section, A.elecSection(Math.ceil(mf)), "sopra i 16 A per fase la sezione cresce con la fase, non con la somma");
+    const mono = scena(6, 900, false).dl; ok(!mono.tri && mono.a > 16, "monofase: " + mono.a.toFixed(1) + " A"); eq(mono.section, A.elecSection(Math.ceil(mono.a)), "monofase: sulla corrente totale, come prima");
+    void S;
+  } finally { delete A.state.elec.phase3; luReset(); }
+});
+t("Luci P3 · C4: pesi kg/m = quelli delle schede riaperte in rilettura (3G1,5, 3G6, 5G35, 5G70 cambiati; gli altri confermati)", () => {
+  eq(Object.fromEntries(Object.keys(A.LUCI_KGM).sort().map((k) => [k, A.LUCI_KGM[k]])), { "3G1,5": 0.165, "3G2,5": 0.235, "3G6": 0.36, "5G16": 1.68, "5G2,5": 0.31, "5G35": 2.81, "5G6": 0.76, "5G70": 5.48, dmx: 0.079 });
+});
+t("Luci P3 · C5: il testo del peso dice cavi e KG della calata (non i metri sommati) e nella nota inglese del foglio DMX c'è l'asola («+ loop»)", () => {
+  luReset(); add("consolaluci", 100, 760); A.state.elec.on = true; A.state.elec.mode = "auto"; add("distro32", 100, 80);
+  const S = luStr("americana", 700, 500, 800, { rig: { h: 700, calate: ["a"], mot: true, corsa: 400 } }); [-300, 0, 300].forEach((s) => luFaro(S, s)); luDmx(); A.__elecRes = null;
+  const P = A.luciPesoCavi(S), n = P.righe.filter((r) => r.calata).length, tx = A.luciPesoCaviTesto(S);
+  ok(n === 2 && P.calataM > 20, "scena: dorsale + DMX scendono in a, " + n + " cavi, " + P.calataM.toFixed(1) + " m in tutto");
+  ok(tx.includes(", calata: " + n + " cavi, " + A.luciNumTesto(P.kgCalata) + " kg a sbalzo sull'estremo a."), "testo: " + tx);
+  ok(!/calata \d+ m/.test(tx), "mai più i metri sommati come se fosse una calata sola");
+  A.state.docLang = "en";
+  try { const d = luPdfVero(); A.schedaDmxPdf(d); const note = d.testi.map((x) => x.t).join(" "); ok(/Total = ground \+ rise \+ loop \(motor travel \+ 0\.6 m\) \+ truss \+ slack/.test(note), "nota EN con l'asola: " + note.slice(note.indexOf("Cables along"), note.indexOf("Cables along") + 260));
+    delete S.rig.mot; delete S.rig.corsa; A.__elecRes = null; const d2 = luPdfVero(); A.schedaDmxPdf(d2); ok(/Total = ground \+ rise \+ truss \+ slack/.test(d2.testi.map((x) => x.t).join(" ")), "senza motorizzate niente «loop»"); }
+  finally { delete A.state.docLang; luReset(); }
+});
+t("Luci P3 · C5: due calate e un cavo senza peso — «sugli estremi a e b», e mai «0 kg» per ciò che non ha un valore", () => {
+  luReset(); add("consolaluci", 100, 760); const S = luStr("americana", 700, 500, 800, { rig: { h: 700, calate: ["a", "b"] } }), S2 = luStr("truss", 700, 650, 300, { rig: { h: 300, calate: ["a"] } }); [-300, 300].forEach((s) => luFaro(S, s)); luFaro(S2, 0); luDmx();
+  ok(/, calata: 2 cavi, [\d,]+ kg a sbalzo sugli estremi a e b\./.test(A.luciPesoCaviTesto(S)), A.luciPesoCaviTesto(S));
+  ok(/, calata: 1 cavo, [\d,]+ kg a sbalzo sull'estremo a\./.test(A.luciPesoCaviTesto(S2)), "singolare: " + A.luciPesoCaviTesto(S2));
+  const salvo = A.LUCI_KGM.dmx; delete A.LUCI_KGM.dmx;
+  try { const tx = A.luciPesoCaviTesto(S2); ok(tx.includes(", calata: 1 cavo a sbalzo sull'estremo a.") && tx.includes("Peso cavi da dichiarare (dmx)."), tx); }
+  finally { A.LUCI_KGM.dmx = salvo; luReset(); }
+});
+t("Luci P3 · C6: calata sul passaggio segnalata anche con la corrente accesa SENZA dorsale (modo manuale, fari senza watt); una sola voce per struttura ed estremo", () => {
+  const scena = (modo, watt) => {
+    luReset(); add("consolaluci", 100, 760); A.state.elec.on = true; A.state.elec.mode = modo; add("distro32", 100, 80);
+    const S = luStr("americana", 600, 500, 600, { rig: { h: 500, calate: ["a"] } }), f = luFaro(S, -100); if (watt != null) f.watt = watt; add("scala", 300, 500); luDmx(); A.__elecRes = null; return S;
+  };
+  const conta = () => A.cosaManca().voci.filter((v) => /^La calata di .+ cade sul passaggio/.test(v.msg)).length;   /* per testo: gli avvisi della corrente arrivano al pannello senza `rule` */
+  const dmx = () => A.cosaMancaDmxLinee().filter((v) => /^luci-calata-passaggio:/.test(v.rule)).length;
+  try {
+    scena("manual"); eq((A.elecResult(true).dorsaliLuci || []).length, 0, "scena: corrente accesa, modo manuale, nessuna dorsale"); eq(dmx(), 1, "modo manuale: lo dice il DMX"); eq(conta(), 1, "una voce nel pannello");
+    scena("auto", 0); eq((A.elecResult(true).dorsaliLuci || []).length, 0, "scena: faro senza watt, nessuna dorsale"); eq(dmx(), 1, "senza watt: lo dice il DMX"); eq(conta(), 1);
+    scena("auto"); ok(A.elecResult(true).dorsaliLuci.length === 1, "scena: con la dorsale"); eq(A.elecResult().issues.filter((i) => /^luci-calata-passaggio:/.test(i.rule || "")).length, 1, "lo dice la corrente"); eq(dmx(), 0, "e il DMX non lo ripete"); eq(conta(), 1, "una voce sola nel pannello");
+    /* due strutture, una con la dorsale e una senza: ognuna detta una volta */
+    scena("auto"); const S2 = luStr("truss", 600, 650, 600, { rig: { h: 400, calate: ["a"] } }); luFaro(S2, -100).watt = 0; add("scala", 300, 650); A.__elecRes = null; A.__cabRes = null;
+    eq((A.elecResult(true).dorsaliLuci || []).length, 1, "scena: una sola dorsale"); eq(dmx(), 1, "il DMX dice solo la calata che la corrente non ha"); eq(conta(), 2, "due calate, due voci");
+  } finally { luReset(); }
+});
+/*P3_FINE*/
 await Promise.all(attese);   /* i test asincroni registrati dopo il primo «await» (Versioni L4) si aspettano prima del riepilogo */
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
