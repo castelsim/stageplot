@@ -46104,11 +46104,13 @@ t("Luci P4 · D3: l'equipotenziale elenca anche una struttura con soli fari appe
   } finally { luFine(); }
 });
 /* ── accensione di serie ── */
+/* detachCloudDoc nello stub DOM gira a vuoto se non c'è un cloud finto: i test «accensione» non devono dipendere da chi è passato prima */
+const luSenzaCloud = () => { A.__cloud = { setCurrentId: () => {}, currentId: () => null, currentRev: () => null }; };
 const luDocVecchio = (extra) => JSON.stringify(Object.assign({ titolo: "Progetto di prima", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, inputs: [], outputs: [], items: [] }, extra || {}));
 t("Luci P4 · accensione: un progetto NUOVO nasce con le luci lungo le strutture (avvio a freddo, Nuovo/modelli, uscita dall'account)", () => {
   try {
     const B = loadApp(); eq(B.state.luci, { sospeso: true }, "avvio senza niente di salvato"); ok(/"luci":\{"sospeso":true\}/.test(B.docToJSON()), "e si salva col progetto");
-    luReset(); ok(A.beginNewDocument(), "nuovo senza argomenti"); eq(A.state.luci, { sospeso: true });
+    luReset(); luSenzaCloud(); ok(A.beginNewDocument(), "nuovo senza argomenti"); eq(A.state.luci, { sospeso: true });
     delete A.state.luci; A.beginNewDocument({ titolo: "Da modello", stage: { w: 900, d: 600, blocks: [{ x: 0, y: 0, w: 900, d: 600 }] }, items: [], inputs: [], outputs: [] }, { skipRecovery: true });
     eq(A.state.luci, { sospeso: true }, "da modello o formazione"); ok(!A.hasMeaningfulDocument(true) || A.state.titolo, "l'interruttore non conta come lavoro");
     delete A.state.luci; A.azzeraMemoriaDocumento(); eq(A.state.luci, { sospeso: true }, "dopo l'uscita dall'account");
@@ -46117,6 +46119,7 @@ t("Luci P4 · accensione: un progetto NUOVO nasce con le luci lungo le strutture
 });
 t("Luci P4 · accensione: i progetti ESISTENTI restano come sono (senza la chiave = spento): salvato sul dispositivo, aperto da file o link, nuova versione, spento a mano", () => {
   try {
+    luSenzaCloud();
     const salvato = { getItem: (k) => (k === "stageplot_v1" ? luDocVecchio() : null), setItem: () => {}, removeItem: () => {} };
     const B = loadApp(salvato); eq(B.state.titolo, "Progetto di prima", "scena: il salvato si è aperto"); ok(B.state.luci === undefined, "all'avvio non si accende"); ok(!/"luci":\{"sospeso"/.test(B.docToJSON()), "e non lo scrive");
     A.loadDoc(JSON.parse(luDocVecchio())); ok(A.state.luci === undefined, "documento caricato (file, link, cloud, collaudo)");
@@ -46133,6 +46136,23 @@ t("Luci P4 · accensione: in un progetto nuovo SENZA fari su struttura non cambi
     luReset(); A.state.elec.on = true; A.state.elec.mode = "auto"; add("distro32", 100, 80); add("consolaluci", 100, 700); [0, 1, 2].forEach((i) => A.dmxImposta(add("parluci", 300 + i * 150, 400), { ch: 4 })); add("comboamp", 800, 600); add("americana", 600, 200, { w: 600 }); A.dmxAccendi(true); A.dmxLineeAccendi(true);
     const spento = prendi(); A.luciSospesoAccendi(true); eq(prendi(), spento);
   } finally { luReset(); }
+});
+/* il PDF come lo scrive l'app: jsPDF vero + la pulizia dei caratteri fuori font (le frecce diventano «>») */
+const luPdfApp = () => A.pdfTestoWinAnsiDoc(luPdfVero());
+t("Luci P4 · cavi dentro il foglio (segnalazione Mac Studio, 07/12): nel foglio «Alimentazioni» nessuna riga passa il margine destro, con ogni lingua e unità, asola, percorsi lunghi e molte strutture", () => {
+  try {
+    const guai = [];
+    [["it", "m"], ["it", "ft"], ["en", "m"], ["en", "ft"]].forEach(([lingua, unita]) => [false, true].forEach((mot) => [100, 2600].forEach((xq) => {
+      const o = luP4({ n: 6, rig: mot ? { mot: true, corsa: 1200 } : {} }); o.q.x = xq;
+      const S2 = luStr("truss", 600, 620, 1000, { rig: Object.assign({ h: 1500, calate: ["a", "b"] }, mot ? { mot: true, corsa: 1200 } : {}) }); [-400, 400].forEach((s) => luFaro(S2, s));
+      A.state.docLang = lingua; A.state.docUnits = unita; A.__elecRes = null; A.__cabRes = null;
+      const d = luPdfApp(); A.elecLinesPdf(d);
+      d.testi.filter((x) => x.y > 20 && (x.x1 > 194.2 || x.x0 < 15.9 || x.y > 282)).forEach((x) => guai.push([lingua, unita, mot ? "asola" : "", xq, Math.round(x.x1), x.t.slice(0, 60)].join(" ")));
+      ok(d.testi.some((x) => /= .*\d/.test(x.t) && /(terra|ground) /.test(x.t)), "scena: la riga delle lunghezze c'è");
+      ok(d.testi.map((x) => x.t).join(" ").includes(lingua === "en" ? "offset from the axis" : "scostamento dall'asse"), "la parte «ogni faro» resta, anche se va a capo");
+    })));
+    ok(!guai.length, guai.length + " righe fuori, p.es. " + [...new Set(guai)].slice(0, 4).join(" | "));
+  } finally { luFine(); }
 });
 /*P4_FINE*/
 await Promise.all(attese);   /* i test asincroni registrati dopo il primo «await» (Versioni L4) si aspettano prima del riepilogo */
