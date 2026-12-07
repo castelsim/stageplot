@@ -45443,7 +45443,7 @@ t("Pezzetti 2 · stativo alla stessa altezza e nella stessa fila di un appeso se
    Interruttore unico, spento di serie: senza, ogni risultato deve essere IDENTICO a `main` (istantanea di `main` in test/luci-main.snapshot.json,
    scritta una volta con `LUCI_SNAPSHOT=scrivi node test/engines.test.mjs` sul codice di main). Progetto: analisi/2026-12-06_LUCI_CAVI/P0_PROGETTO.md (fuori dal repo). */
 console.log("\nLuci P1 (cavi luci lungo le strutture):");
-const luReset = () => { cuReset(); delete A.state.luci; A.__cabRes = null; A.__elecRes = null; };
+const luReset = () => { cuReset(); delete A.state.luci; A.state.elec.supply = null;  A.state.cab.route = undefined; delete A.state.cab.route; A.__cabRes = null; A.__elecRes = null; };   /* punto «rete» e modo dei cavi tornano quelli di un progetto nuovo: i risultati non dipendono dai test prima */
 /* tre scene di prova, nessun dato reale: A = DMX con splitter · B = corrente con appesi · C = nessuna luce */
 function luScena(k) {
   luReset();
@@ -45463,6 +45463,7 @@ function luScena(k) {
     o.combo = add("comboamp", 600, 500);
     A.dmxAccendi(true);
   } else { o.voce = add("cantante", 500, 500); o.spia = add("wedge", 500, 650); o.box = add("stagebox", 900, 150); A.state.cab.on = true; A.state.cab.mode = "auto"; }
+  A.docLinguaImposta("it"); A.state.titolo = "Prova luci"; A.state.luogo = "Luogo di prova"; A.state.evDate = "2026-12-10";   /* lingua, titolo e data fissi: il PDF non dipende da quando e dopo quali test gira */
   A.__cabRes = null; A.__elecRes = null;
   return o;
 }
@@ -45470,26 +45471,43 @@ const luArr = (v, n = 6) => (typeof v === "number" ? Math.round(v * 10 ** n) / 1
 /* tutto ciò che il flag spento NON deve cambiare, in forma confrontabile (senza id: dipendono dall'ordine dei test) */
 async function luIstantanea() {
   const R = {};
-  A.save(); R.doc = A.docToJSON().replace(/"id":"[^"]*"/g, '"id":"_"');
+  /* il documento si confronta in forma canonica: chiavi in ordine, senza id e senza ciò che dipende dalla storia dei test prima di questo (id della variante, data, punto «rete») */
+  A.save(); const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
+  const dj = JSON.parse(A.docToJSON().replace(/"id":"[^"]*"/g, '"id":"_"')); delete dj.active; dj.variants.forEach((v) => { delete v.state.evTime; if (v.state.elec) delete v.state.elec.supply; });
+  R.doc = JSON.stringify(canon(dj));
   const lett = (it) => (it ? it.type + "@" + it.x + "," + it.y : "-");
   try { const D = A.dmxLinee(); R.dmx = { on: D.on, tronchi: D.tronchi.length, linee: D.linee.map((L) => ({ nome: L.nome, n: L.n, lenM: luArr(L.lenM), tratte: L.tratte.map((t) => [lett(t.da), lett(t.a), luArr(t.pathM), luArr(t.salitaM), luArr(t.lenM), t.cut]) })) }; } catch (e) { R.dmx = "ERR " + e.message; }
   try { const E = A.elecResult(true);
     R.elec = { loadLinks: E.loadLinks.map((l) => [lett(l.load.it), l.distro.letter, l.phase, luArr(l.pathM), luArr(l.salitaM), luArr(l.lenM), l.cut, l.line, l.pts.map((p) => p.map((q) => luArr(q))), l.drop && luArr(l.drop.pct)]),
       uplinks: E.uplinks.length, feeds: E.feeds.map((f) => [f.distro.letter, luArr(f.lenM), f.section]), distros: E.distros.map((d) => [d.letter, d.phLoad.map((q) => luArr(q)), luArr(d.loadW)]), issues: E.issues.map((x) => x.msg), chiavi: Object.keys(E).sort() }; } catch (e) { R.elec = "ERR " + e.message; }
   try { const M = A.cabMateriali(); R.mat = JSON.parse(JSON.stringify(M, (k, v) => (k === "links" || k === "returnLinks" || k === "snakes" ? undefined : v))); } catch (e) { R.mat = "ERR " + e.message; }
-  try { A.caviUnitiImposta(true); R.svg = createHash("sha256").update(A.sceneMarkup()).digest("hex"); A.caviUnitiImposta(false); R.svg2 = createHash("sha256").update(A.sceneMarkup()).digest("hex"); } catch (e) { R.svg = "ERR " + e.message; }
-  try { const d = await pdfFinto({ pagine: { cavidmx: true, eleclines: true, loadlist: true, elecmap: true, "view-elec": true, "view-cavi": true } });
-    R.pdf = createHash("sha256").update(JSON.stringify(d.pagine.map((p) => p.testi.map((x) => x.t)))).digest("hex"); R.pdfPagine = d.pagine.length; }
+  try { A.caviUnitiImposta(true); const mk = A.sceneMarkup(); if (process.env.LUCI_DUMP) writeFileSync(process.env.LUCI_DUMP + "/svg_" + (luIstantanea.n = (luIstantanea.n || 0) + 1) + ".svg", mk); const senzaId = (m) => createHash("sha256").update(m.replace(/\bi\d+\b/g, "iN")).digest("hex"); R.svg = senzaId(mk); A.caviUnitiImposta(false); R.svg2 = senzaId(A.sceneMarkup());   /* gli id degli elementi (i43…) dipendono dall'ordine dei test */ } catch (e) { R.svg = "ERR " + e.message; }
+  const pr = { pg: A.__pdfPages, sc: A.__pdfScaletta, qr: A.__pdfQr, jspdf: A.jspdf, l: A.loadJsPDF, d: A.drawStageVector };
+  A.__pdfPages = { cavidmx: true, eleclines: true, loadlist: true, elecmap: true, "view-elec": true, "view-cavi": true }; A.__pdfScaletta = undefined; A.__pdfQr = null;
+  A.jspdf = { jsPDF: jsPdfCambi() }; A.loadJsPDF = () => Promise.resolve(); A.drawStageVector = () => Promise.resolve();
+  try { const d = await A.buildPdfDoc("a4", 100, "landscape", "");
+    const tp = JSON.stringify(d.pagine.map((p) => p.testi.map((x) => x.t))); if (process.env.LUCI_DUMP) writeFileSync(process.env.LUCI_DUMP + "/pdf_" + (luIstantanea.n || 0) + ".json", tp);
+    R.pdf = createHash("sha256").update(tp).digest("hex"); R.pdfPagine = d.pagine.length; }
   catch (e) { R.pdf = "ERR " + e.message; }
+  finally { A.__pdfPages = pr.pg; A.__pdfScaletta = pr.sc; A.__pdfQr = pr.qr; A.jspdf = pr.jspdf; A.loadJsPDF = pr.l; A.drawStageVector = pr.d; }
   return R;
 }
 const LU_SNAP = join(root, "test/luci-main.snapshot.json");
 const luScene = ["A", "B", "C"];
-if (process.env.LUCI_SNAPSHOT === "scrivi") {
-  const S = {}; for (const k of luScene) { luScena(k); S[k] = await luIstantanea(); }
-  writeFileSync(LU_SNAP, JSON.stringify(S, null, 1)); console.log("  · istantanea di main scritta: " + LU_SNAP); luReset();
-}
 
+taPdf("Luci P1 · flag spento: documento, DMX, corrente, tagli, disegno e PDF IDENTICI a main su 3 scene (DMX con splitter, corrente con appesi, nessuna luce)", async () => {
+  if (process.env.LUCI_SNAPSHOT === "scrivi") {   /* istantanea di main: si scrive UNA volta, sul codice di main (git checkout <main> -- app.js app/index.html), poi si rimette il lavoro */
+    const S = {}; for (const k of luScene) { luScena(k); S[k] = await luIstantanea(); }
+    writeFileSync(LU_SNAP, JSON.stringify(S, null, 1)); luReset(); return;
+  }
+  const S = JSON.parse(readFileSync(LU_SNAP, "utf8"));
+  for (const k of luScene) {
+    luScena(k); ok(!A.luciSospeso(), "scena " + k + ": flag spento di serie");
+    const R = await luIstantanea();
+    for (const parte of Object.keys(S[k])) eq(R[parte], S[k][parte], "scena " + k + " · «" + parte + "» non è più quello di main");
+  }
+  luReset();
+});
 await Promise.all(attese);   /* i test asincroni registrati dopo il primo «await» (Versioni L4) si aspettano prima del riepilogo */
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
