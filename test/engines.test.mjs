@@ -45790,7 +45790,7 @@ t("Luci P2 · peso cavi: 10 m d'asse di dorsale 5G2,5 → 3,1 kg; derivazioni 3G
   const d = P.righe.find((x) => x.cavo === "3G1,5"); ok(d && d.kgm === 0.165 && luVicino(P.righe.filter((x) => x.cavo === "3G1,5").reduce((s, x) => s + x.metri, 0), 1.8, 1e-9), "derivazioni 3G1,5: 3 × 0,6 m");
   const c = P.righe.find((x) => x.calata); ok(c && luVicino(c.metri, 5, 1e-9) && luVicino(c.kg, 5 * 0.31, 1e-9), "calata: salita 5 m (trim 500) a sbalzo");
   ok(luVicino(P.kgCalata, 5 * 0.31, 1e-9) && luVicino(P.kg, P.kgAsse + P.kgCalata, 1e-9) && P.kg > P.kgAsse + 1, "kg = asse + calata (la salita della calata pesa 5 m × 0,31 e sta nel totale): " + P.kgCalata);
-  eq(P.estremi, ["a"]); ok(/^Cavi \(stima\): \d+(,\d)? kg — \d+ m sulla struttura, calata 5 m a sbalzo sull'estremo a\. Fattore dinamico 1,2–1,4 per l'alzata: lo applica chi calcola\.$/.test(A.luciPesoCaviTesto(S)), "testo: " + A.luciPesoCaviTesto(S));
+  eq(P.estremi, ["a"]); ok(/^Cavi \(stima\): \d+(,\d)? kg — \d+ m sulla struttura, calata: 1 cavo, 1,6 kg a sbalzo sull'estremo a\. Fattore dinamico 1,2–1,4 per l'alzata: lo applica chi calcola\.$/.test(A.luciPesoCaviTesto(S)), "testo: " + A.luciPesoCaviTesto(S));
   eq(A.rigEtichetta(S), et0); ok(!/cavi/i.test(et0) && et0 === "A1 · +5,00 m · " + Math.round(A.rigPesoKg(S)) + " kg", "etichetta: " + et0);
   A.luciSospesoAccendi(false); A.__elecRes = null; eq(A.rigEtichetta(S), et0, "identica anche a interruttore spento"); luReset();
 });
@@ -45934,6 +45934,26 @@ t("Luci P3 · C3: la sezione della dorsale trifase si sceglie sulla corrente del
 });
 t("Luci P3 · C4: pesi kg/m = quelli delle schede riaperte in rilettura (3G1,5, 3G6, 5G35, 5G70 cambiati; gli altri confermati)", () => {
   eq(Object.fromEntries(Object.keys(A.LUCI_KGM).sort().map((k) => [k, A.LUCI_KGM[k]])), { "3G1,5": 0.165, "3G2,5": 0.235, "3G6": 0.36, "5G16": 1.68, "5G2,5": 0.31, "5G35": 2.81, "5G6": 0.76, "5G70": 5.48, dmx: 0.079 });
+});
+t("Luci P3 · C5: il testo del peso dice cavi e KG della calata (non i metri sommati) e nella nota inglese del foglio DMX c'è l'asola («+ loop»)", () => {
+  luReset(); add("consolaluci", 100, 760); A.state.elec.on = true; A.state.elec.mode = "auto"; add("distro32", 100, 80);
+  const S = luStr("americana", 700, 500, 800, { rig: { h: 700, calate: ["a"], mot: true, corsa: 400 } }); [-300, 0, 300].forEach((s) => luFaro(S, s)); luDmx(); A.__elecRes = null;
+  const P = A.luciPesoCavi(S), n = P.righe.filter((r) => r.calata).length, tx = A.luciPesoCaviTesto(S);
+  ok(n === 2 && P.calataM > 20, "scena: dorsale + DMX scendono in a, " + n + " cavi, " + P.calataM.toFixed(1) + " m in tutto");
+  ok(tx.includes(", calata: " + n + " cavi, " + A.luciNumTesto(P.kgCalata) + " kg a sbalzo sull'estremo a."), "testo: " + tx);
+  ok(!/calata \d+ m/.test(tx), "mai più i metri sommati come se fosse una calata sola");
+  A.state.docLang = "en";
+  try { const d = luPdfVero(); A.schedaDmxPdf(d); const note = d.testi.map((x) => x.t).join(" "); ok(/Total = ground \+ rise \+ loop \(motor travel \+ 0\.6 m\) \+ truss \+ slack/.test(note), "nota EN con l'asola: " + note.slice(note.indexOf("Cables along"), note.indexOf("Cables along") + 260));
+    delete S.rig.mot; delete S.rig.corsa; A.__elecRes = null; const d2 = luPdfVero(); A.schedaDmxPdf(d2); ok(/Total = ground \+ rise \+ truss \+ slack/.test(d2.testi.map((x) => x.t).join(" ")), "senza motorizzate niente «loop»"); }
+  finally { delete A.state.docLang; luReset(); }
+});
+t("Luci P3 · C5: due calate e un cavo senza peso — «sugli estremi a e b», e mai «0 kg» per ciò che non ha un valore", () => {
+  luReset(); add("consolaluci", 100, 760); const S = luStr("americana", 700, 500, 800, { rig: { h: 700, calate: ["a", "b"] } }), S2 = luStr("truss", 700, 650, 300, { rig: { h: 300, calate: ["a"] } }); [-300, 300].forEach((s) => luFaro(S, s)); luFaro(S2, 0); luDmx();
+  ok(/, calata: 2 cavi, [\d,]+ kg a sbalzo sugli estremi a e b\./.test(A.luciPesoCaviTesto(S)), A.luciPesoCaviTesto(S));
+  ok(/, calata: 1 cavo, [\d,]+ kg a sbalzo sull'estremo a\./.test(A.luciPesoCaviTesto(S2)), "singolare: " + A.luciPesoCaviTesto(S2));
+  const salvo = A.LUCI_KGM.dmx; delete A.LUCI_KGM.dmx;
+  try { const tx = A.luciPesoCaviTesto(S2); ok(tx.includes(", calata: 1 cavo a sbalzo sull'estremo a.") && tx.includes("Peso cavi da dichiarare (dmx)."), tx); }
+  finally { A.LUCI_KGM.dmx = salvo; luReset(); }
 });
 /*P3_FINE*/
 await Promise.all(attese);   /* i test asincroni registrati dopo il primo «await» (Versioni L4) si aspettano prima del riepilogo */
