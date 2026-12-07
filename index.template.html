@@ -21389,10 +21389,11 @@ function elecSospeso(res){
     var seg={terraM:terra, salitaM:salita, asolaM:asola, asseM:asseMax, scortaM:CAB_LEN_SCORTA}, lenM=seg.terraM*CAB_LEN_K+seg.salitaM+seg.asolaM+seg.asseM+seg.scortaM;
     var sMax=g.links.reduce(function(m, l){ var s=strS(st, l.load.it); return Math.abs(s-c.s)>Math.abs(m-c.s) ? s : m; }, c.s);
     var nFasi=ph.filter(function(v){ return v>1e-9; }).length, tri=nFasi>1;   /* dorsale trifase = carichi su più di una fase: cavo 5G, caduta sulla fase più carica + neutro (formula di elecDropAnnota) */
+    var Imax=Math.max(ph[0], ph[1], ph[2]);   /* P3 (C3): sezione e caduta sulla fase più carica (in monofase è il totale), mai sulla somma delle fasi */
     var IN=tri ? Math.sqrt(Math.max(0, ph[0]*ph[0]+ph[1]*ph[1]+ph[2]*ph[2]-ph[0]*ph[1]-ph[1]*ph[2]-ph[2]*ph[0])) : 0;
-    var dors={key:"dl:"+st.id+":"+(d.letter||"?")+(g.due ? ":"+c.e : ""), st:st, distro:d, carichi:g.links, a:amps, section:elecSection(Math.max(16, Math.ceil(amps))), seg:seg, lenM:lenM, cut:cabCut(lenM), calata:c, fasi:ph, tri:tri,
+    var dors={key:"dl:"+st.id+":"+(d.letter||"?")+(g.due ? ":"+c.e : ""), st:st, distro:d, carichi:g.links, a:amps, section:elecSection(Math.max(16, Math.ceil(Imax))), seg:seg, lenM:lenM, cut:cabCut(lenM), calata:c, fasi:ph, tri:tri,
       disegno:[{k:"terra", pts:pts, ex:ex}, {k:"asse", pts:[{x:c.x, y:c.y}, strPunto(st, c.s, LUCI_OFF_DORSALE), strPunto(st, sMax, LUCI_OFF_DORSALE)]}]};
-    dors.drop=elecDropCalcola({I:Math.max(ph[0], ph[1], ph[2]), IN:IN, L:lenM, S:elecSezNum(dors.section), tri:tri}); dors.drop.peggiore=null;   /* P2: la dorsale ha la sua caduta di tensione */
+    dors.drop=elecDropCalcola({I:Imax, IN:IN, L:lenM, S:elecSezNum(dors.section), tri:tri}); dors.drop.peggiore=null;   /* P2: la dorsale ha la sua caduta di tensione */
     dorsali.push(dors);
     g.links.forEach(function(l){
       var it=l.load.it, y=Math.abs(strY(st, it)), s=strS(st, it);

@@ -45915,6 +45915,23 @@ t("Luci P3 · C2: DMX con «tutti e due» entra dalla calata vicina alla CONSOLE
   const una = scena(null, true); eq(una.T[0].seg.eA, "b", "calata non dichiarata (una sola): quella vicina al quadro, la stessa della corrente");
   luReset();
 });
+t("Luci P3 · C3: la sezione della dorsale trifase si sceglie sulla corrente della fase più carica, non sulla somma delle fasi; monofase invariata", () => {
+  const scena = (n, watt, trifase) => {
+    luReset(); A.state.elec.on = true; A.state.elec.mode = "auto"; A.state.elec.phase3 = trifase; add("distro63", 100, 80);
+    const S = luStr("americana", 600, 300, 1000, { rig: { h: 800, calate: ["a"] } }); for (let i = 0; i < n; i++) luFaro(S, -450 + i * 80).watt = watt;
+    A.luciSospesoAccendi(true); A.__elecRes = null; return { S, dl: A.elecResult(true).dorsaliLuci[0] };
+  };
+  try {
+    const { S, dl } = scena(12, 900, true), max = Math.max(...dl.fasi);
+    ok(dl.tri && max <= 16 && dl.a > 40, "scena: " + dl.a.toFixed(1) + " A in tutto, " + max.toFixed(1) + " A sulla fase più carica");
+    eq(dl.section, "2,5 mm²", "sezione sulla fase più carica");
+    eq(A.luciCavoDorsale(dl), "5G2,5", "e il cavo che si pesa è quello");
+    const forte = scena(12, 1200, true).dl, mf = Math.max(...forte.fasi);
+    ok(mf > 16 && mf < 32, "scena forte: " + mf.toFixed(1) + " A per fase"); eq(forte.section, A.elecSection(Math.ceil(mf)), "sopra i 16 A per fase la sezione cresce con la fase, non con la somma");
+    const mono = scena(6, 900, false).dl; ok(!mono.tri && mono.a > 16, "monofase: " + mono.a.toFixed(1) + " A"); eq(mono.section, A.elecSection(Math.ceil(mono.a)), "monofase: sulla corrente totale, come prima");
+    void S;
+  } finally { delete A.state.elec.phase3; luReset(); }
+});
 /*P3_FINE*/
 await Promise.all(attese);   /* i test asincroni registrati dopo il primo «await» (Versioni L4) si aspettano prima del riepilogo */
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
