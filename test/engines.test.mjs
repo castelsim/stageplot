@@ -46158,6 +46158,33 @@ t("Luci P4 · cavi dentro il foglio (segnalazione Mac Studio, 07/12): nel foglio
     ok(!guai.length, guai.length + " righe fuori, p.es. " + [...new Set(guai)].slice(0, 4).join(" | "));
   } finally { luFine(); }
 });
+t("Luci P4 · C7: foglio «Alimentazioni» — un circuito oltre 16 A dice dei magnetotermici da 16 A sulla struttura (it/en); fino a 16 A niente", () => {
+  const testo = (o, lingua) => { luP4(Object.assign({ terra: false }, o)); A.state.docLang = lingua; A.__elecRes = null; const d = luPdfVero(); A.elecLinesPdf(d); return d; };
+  try {
+    const forte = { n: 12, watt: 1200, distro: "distro63" };
+    let d = testo(forte, "it"), R = luRighe(d), i = R.findIndex((r) => /^Dorsale luci A1 .* protezione 32 A$/.test(r[3] || "")); ok(i >= 0, "scena: circuito da 32 A");
+    eq(R[i + 1], ["oltre 16 A: sulla struttura un sotto-quadro con magnetotermici da 16 A prima delle prese dei fari"], "subito sotto la riga del circuito");
+    eq(R[i + 2][0], "Schuko", "poi i fari"); eq(luSovrapposti(d.testi), []); ok(d.testi.every((x) => x.y <= 20 || (x.x0 >= 15.9 && x.x1 <= 195.1)), "dentro i margini");
+    d = testo(forte, "en"); ok(d.testi.some((x) => x.t === "over 16 A: a sub-distro with 16 A breakers on the structure before the fixture outlets"), "inglese");
+    ok(!testo({ n: 6, watt: 200 }, "it").testi.some((x) => /oltre 16 A/.test(x.t)), "16 A: nessuna riga");
+    ok(!testo({ n: 6, watt: 200 }, "en").testi.some((x) => /over 16 A/.test(x.t)), "16 A, inglese: nessuna riga");
+  } finally { luFine(); }
+});
+t("Luci P4 · C8: foglio «Alimentazioni» in inglese — peso dei cavi ed equipotenziale in inglese; pannello e «cosa manca» dell'app restano come prima", () => {
+  const foglio = () => { A.__elecRes = null; const d = luPdfVero(); A.elecLinesPdf(d); return d.testi.map((x) => x.t).join(" "); };
+  try {
+    let o = luP4({ rig: { mot: true, corsa: 400, calate: ["a", "b"] }, n: 8 }); const app = A.luciPesoCaviTesto(o.S), eqApp = A.luciEquipotenziale().testo;
+    A.state.docLang = "en"; let T = foglio();
+    ok(/A1: Cables \(est\.\): [\d.]+ kg — \d+ m on the structure, drop: \d+ cables, [\d.]+ kg cantilevered at ends a and b\. Dynamic factor 1\.2–1\.4 for hoisting: applied by whoever does the load calculation\./.test(T), "peso: " + T);
+    ok(/Cable weight to be declared \(motor cable\)\./.test(T), "da dichiarare: " + T);
+    ok(/Structures to be bonded \(equipotential\): A1.*\. Cross-section: 16 mm² Cu up to 50 m, 25 mm² up to 100 m \(Prolyte Blackbook, ed\. 2\)\. For information only: the app does not check the installation\./.test(T), "equipotenziale: " + T);
+    ok(!/sulla struttura|calata|equipotenziale|Vocal|Cavi \(stima\)|Peso cavi|Fattore|Sezione|cavo motori/i.test(T), "niente italiano: " + T);
+    eq([A.luciPesoCaviTesto(o.S), A.luciEquipotenziale().testo], [app, eqApp], "i testi dell'app non seguono la lingua del documento");
+    o = luP4({ distro: "dimmerluci", terra: false }); A.state.docLang = "en"; T = foglio();
+    ok(/Cable weight to be declared \(multicore 4 circuits\)\./.test(T) && /cantilevered at end a\./.test(T) && !/multicavo|circuiti/.test(T), "dimmer: " + T);
+    luP4(); T = foglio(); ok(/A1: Cavi \(stima\): .* sulla struttura/.test(T) && /Strutture da collegare all'equipotenziale: A1/.test(T), "italiano invariato");
+  } finally { luFine(); }
+});
 /*P4_FINE*/
 await Promise.all(attese);   /* i test asincroni registrati dopo il primo «await» (Versioni L4) si aspettano prima del riepilogo */
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");

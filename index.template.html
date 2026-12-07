@@ -11364,15 +11364,18 @@ function luciPesoCavi(st){
   return {righe:righe, kg:kgA+kgC, kgAsse:kgA, kgCalata:kgC, metriAsse:asseM, calataM:calataM, estremi:Object.keys(est).sort(), daDichiarare:da, mot:mot};
 }
 /* la riga di testo (pannello dell'americana e PDF «Alimentazioni»). Il peso dei cavi NON si somma a «Peso appeso» né all'etichetta della struttura. */
-function luciPesoCaviTesto(st){
+function luciPesoCaviTesto(st, en){
   var P=luciPesoCavi(st); if(!P.righe.length) return "";
   var nCal=P.righe.filter(function(r){ return r.calata; }).length;   /* P3 (C5): quanti cavi scendono e quanto pesano; i metri sommati si leggevano come una calata sola */
-  var t="Cavi (stima): "+luciNumTesto(P.kg)+" kg — "+Math.round(P.metriAsse)+" m sulla struttura"+(nCal ? ", calata: "+nCal+(nCal===1 ? " cavo" : " cavi")+(P.kgCalata>0 ? ", "+luciNumTesto(P.kgCalata)+" kg" : "")+" a sbalzo "+(P.estremi.length>1 ? "sugli estremi " : "sull'estremo ")+P.estremi.join(" e ") : "")+". Fattore dinamico 1,2–1,4 per l'alzata: lo applica chi calcola.";
-  if(P.daDichiarare.length) t+=" Peso cavi da dichiarare ("+P.daDichiarare.join(", ")+").";
+  var num=function(v){ return en ? luciNumTesto(v).replace(",", ".") : luciNumTesto(v); };   /* P4 (C8): `en` lo passa solo il PDF (docEn); il pannello segue la lingua dell'app */
+  var t=(en ? "Cables (est.): " : "Cavi (stima): ")+num(P.kg)+" kg — "+Math.round(P.metriAsse)+(en ? " m on the structure" : " m sulla struttura")+(nCal ? (en ? ", drop: " : ", calata: ")+nCal+(en ? (nCal===1 ? " cable" : " cables") : (nCal===1 ? " cavo" : " cavi"))+(P.kgCalata>0 ? ", "+num(P.kgCalata)+" kg" : "")+(en ? " cantilevered at "+(P.estremi.length>1 ? "ends " : "end ") : " a sbalzo "+(P.estremi.length>1 ? "sugli estremi " : "sull'estremo "))+P.estremi.join(en ? " and " : " e ") : "")+(en ? ". Dynamic factor 1.2–1.4 for hoisting: applied by whoever does the load calculation." : ". Fattore dinamico 1,2–1,4 per l'alzata: lo applica chi calcola.");
+  if(P.daDichiarare.length){
+    var voci=en ? P.daDichiarare.map(function(v){ return v.replace("cavo motori", "motor cable").replace(/^multicavo (\d+) circuiti$/, "multicore $1 circuits"); }) : P.daDichiarare;
+    t+=(en ? " Cable weight to be declared (" : " Peso cavi da dichiarare (")+voci.join(", ")+")."; }
   return t;
 }
 /* P2 · EQUIPOTENZIALE (LU-8): strutture con fari appesi o cavi luci, più la torre di ogni calata. Solo con l'interruttore e con dorsali o DMX sulle strutture. Voce informativa. */
-function luciEquipotenziale(){
+function luciEquipotenziale(en){
   if(!luciSospeso()) return null;
   var st={}, tor={}, cal=[], E=null, D=null;
   try{ if(state.elec && state.elec.on) E=elecResult(); }catch(_e){ E=null; }
@@ -11384,7 +11387,7 @@ function luciEquipotenziale(){
   cal.forEach(function(k){ if(k.c && k.c.torre) tor[k.st.id]=k.st; });
   var ord=function(m){ var ix=rigMembri(); return Object.keys(m).map(function(k){ return m[k]; }).sort(function(a, b){ var ia=ix.indexOf(a), ib=ix.indexOf(b); return ((ia<0 ? 999 : ia)-(ib<0 ? 999 : ib)) || (String(a.id)<String(b.id) ? -1 : 1); }); };
   var S=ord(st), T=ord(tor), nomi=function(l){ return l.map(luciNomeStr).join(", "); };
-  var testo="Strutture da collegare all'equipotenziale: "+nomi(S)+(T.length ? " (e "+(T.length===1 ? "la torre della calata di " : "le torri delle calate di ")+nomi(T)+")" : "")+". Sezione: 16 mm² Cu fino a 50 m, 25 mm² fino a 100 m (Prolyte Blackbook, ed. 2). Voce informativa: l'app non verifica l'impianto.";
+  var testo=(en ? "Structures to be bonded (equipotential): " : "Strutture da collegare all'equipotenziale: ")+nomi(S)+(T.length ? (en ? " (and the "+(T.length===1 ? "tower of the drop of " : "towers of the drops of ") : " (e "+(T.length===1 ? "la torre della calata di " : "le torri delle calate di "))+nomi(T)+")" : "")+(en ? ". Cross-section: 16 mm² Cu up to 50 m, 25 mm² up to 100 m (Prolyte Blackbook, ed. 2). For information only: the app does not check the installation." : ". Sezione: 16 mm² Cu fino a 50 m, 25 mm² fino a 100 m (Prolyte Blackbook, ed. 2). Voce informativa: l'app non verifica l'impianto.");
   return {strutture:S, torri:T, testo:testo};
 }
 /* P2 · CALATE SUI PASSAGGI (LU-9): una calata dentro la zona di una scala o rampa (±CAB_PASS_ZONA). `lista` = [{st, c}]. I tratti a terra che attraversano un passaggio li dice già il passacavo. */
@@ -44504,6 +44507,10 @@ function elecLinesPdf(shared){
       doc.text(txt, cols[3], y);
       doc.setFontSize(9); doc.text("#"+dl.line+(dl.linePinned?" *":""), cols[0], y); doc.text(dl.conn.a ? dl.conn.label : (enC ? "over 125 A" : dl.conn.label), cols[1], y); doc.text(fasi, cols[2], y);
       doc.text(elecKW(fari.reduce(function(s,l){ return s+l.load.w; },0)), cols[4], y); y+=5.4;
+      if(dl.imax>16){   /* P4 (C7): come l'avviso `luci-dors-16a` dell'app, scritto sul foglio che va al service: le prese dei fari sono da 16 A */
+        doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor("#555555"); y-=0.8;
+        doc.text(enC ? "over 16 A: a sub-distro with 16 A breakers on the structure before the fixture outlets" : "oltre 16 A: sulla struttura un sotto-quadro con magnetotermici da 16 A prima delle prese dei fari", cols[1], y); y+=4.8;
+      }
       fari.forEach(function(l){
         if(y>274){ doc.addPage(); y=PDF_TOP+5; }
         doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor("#555555");
@@ -44547,10 +44554,10 @@ function elecLinesPdf(shared){
         (doc.getTextWidth(intera)<=174 ? [intera] : [].concat(doc.splitTextToSize(somma, 174), faro)).forEach(function(r){ doc.text(r, M+4, y); y+=4; }); y+=2;
       });
       var viste={}; R.dorsaliLuci.forEach(function(dl){   /* P2: peso dei cavi per struttura (stima, riga a parte: non si somma al peso appeso) */
-        if(viste[dl.st.id]) return; viste[dl.st.id]=1; var pt=luciPesoCaviTesto(dl.st); if(!pt) return;
+        if(viste[dl.st.id]) return; viste[dl.st.id]=1; var pt=luciPesoCaviTesto(dl.st, en2); if(!pt) return;
         doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor("#555555");
         doc.splitTextToSize((luciCalataEtichetta(dl.st)||"·")+": "+pt, 178).forEach(function(r){ if(y>270){ doc.addPage(); y=PDF_TOP+5; } doc.text(r, M, y); y+=4; }); });
-      var eqp=luciEquipotenziale();
+      var eqp=luciEquipotenziale(en2);
       if(eqp){ y+=1; doc.setFont("helvetica","italic"); doc.setFontSize(8.5); doc.setTextColor("#555555"); doc.splitTextToSize(eqp.testo, 178).forEach(function(r){ if(y>270){ doc.addPage(); y=PDF_TOP+5; } doc.text(r, M, y); y+=4; }); }
       y+=2;
     }
