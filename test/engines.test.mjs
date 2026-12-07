@@ -33191,6 +33191,31 @@ t("escape: ogni esc() pubblicata converte i cinque caratteri, apice singolo comp
   }
   for (const p of ["consulenza/index.html", "richiesta/index.html", "biglietteria/bgl.js", "orchestre/src/ui.js", "index.template.html"]) ok(trovate.includes(p), "controllata la esc di " + p);
 });
+t("escape: /richiesta/ — la risposta di una domanda numerica, che arriva dal database, entra nella pagina come testo", () => {
+  const s = readFileSync(join(root, "richiesta/index.html"), "utf8");
+  const funzione = (nome) => { const da = s.indexOf("function " + nome + "("); ok(da > -1, nome + " c'è"); let i = s.indexOf("{", da), n = 0; for (; i < s.length; i++) { if (s[i] === "{") n++; else if (s[i] === "}" && --n === 0) break; } return s.slice(da, i + 1); };
+  const body = vm.runInNewContext(funzione("esc") + funzione("body") + ";(function(v){ S.answers.q = v; return body({ key: 'q', type: 'number', min: 1 }); })", { S: { answers: {} } });
+  const html = body('<img src=x onerror="alert(1)">');
+  eq(html.indexOf("<img"), -1, "nessun elemento nuovo: " + html);
+  ok(html.indexOf("&lt;img") > -1, "si vede come testo");
+  ok(body(3).indexOf('id="numv">3<') > -1 && body(undefined).indexOf('id="numv">1<') > -1, "i numeri e il minimo restano come prima");
+});
+t("escape: trascinamento sul palco — i campi dell'elemento valgono solo per il pacchetto creato da questa pagina; un contenuto estraneo non porta campi", () => {
+  const nostro = JSON.stringify({ sp: 1, k: "wedge", over: { w: 70, label: "Spia" } });
+  const estraneo = JSON.stringify({ sp: 1, k: "wedge", over: { rot: '0)"></g><image href="x:" onerror="alert(1)"/><g transform="rotate(0' } });
+  const prima = A.catDragPayload;
+  try {
+    A.catDragPayload = nostro;
+    eq(A.catDropOver(nostro, JSON.parse(nostro)), { w: 70, label: "Spia" }, "dal catalogo: come prima");
+    eq(A.catDropOver(estraneo, JSON.parse(estraneo)), {}, "da fuori: niente campi");
+    A.catDragPayload = null;
+    eq(A.catDropOver(nostro, JSON.parse(nostro)), {}, "senza un trascinamento partito da qui: niente campi");
+  } finally { A.catDragPayload = prima; }
+  const tpl = leggiTemplate();
+  ok(/catDragPayload=payload;/.test(tpl), "il dragstart del catalogo registra il pacchetto");
+  ok(/var p=svgPoint\(e\), over=catDropOver\(raw, data\);/.test(tpl), "il rilascio sul palco passa dal filtro");
+  eq((tpl.match(/data\.over/g) || []).length, 1, "data.over si legge solo dentro catDropOver");
+});
 
 /* ===== Planimetria da PDF (19/11/2026): pdf.js self-hosted, pagina → canvas → PNG → stessa strada delle immagini ===== */
 t("planimetria PDF: pdf.js 4.10.38 (CVE-2024-4367 chiusa dalla 4.2.67; fuori da CVE-2026-16633, dalla 5.6.83) è in vendor/pdfjs con licenza Apache-2.0, SHA-256 nel README, senza sourceMappingURL; NON nel precache (1,4 MB)", () => {

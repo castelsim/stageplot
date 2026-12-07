@@ -28666,6 +28666,7 @@ function ricordaRecenteCatalogo(k, nome, over){
     b.addEventListener("dragstart", function(e){
       catIdleCancel();   /* mai richiudere il catalogo a metà drag: Chrome abortirebbe il trascinamento */
       var payload=JSON.stringify({sp:1, k:k, over:over||null});
+      catDragPayload=payload;
       e.dataTransfer.setData("text/sp-item", payload);
       e.dataTransfer.setData("text/plain", payload);   /* fallback Safari */
       e.dataTransfer.effectAllowed="copy";
@@ -31460,6 +31461,10 @@ svg.addEventListener("wheel", function(e){
   vistaUtente=true; syncMinimap(); aderisciSelezionePresto();
 }, {passive:false});
 /* drag-and-drop dal catalogo: rilascia l'elemento dove vuoi sul palco (desktop) */
+/* Il rilascio accetta anche contenuti trascinati da fuori (un'altra finestra, un altro sito): i campi dell'elemento
+   (`over`, che finiscono nel disegno) valgono solo se il pacchetto è quello che QUESTA pagina ha messo nel dragstart. */
+var catDragPayload=null;
+function catDropOver(raw, data){ var o=data.over; return (raw===catDragPayload && o) ? JSON.parse(JSON.stringify(o)) : {}; }
 svg.addEventListener("dragover", function(e){
   if(!e.dataTransfer) return;
   var ts=e.dataTransfer.types;
@@ -31474,7 +31479,7 @@ svg.addEventListener("drop", function(e){
   var data; try{ data=JSON.parse(raw); }catch(err){ return; }
   if(!data || !data.sp || !data.k || !TYPES[data.k]) return;   /* ignora drop estranei */
   e.preventDefault(); svg.classList.remove("drop-target");
-  var p=svgPoint(e), over=data.over?JSON.parse(JSON.stringify(data.over)):{};
+  var p=svgPoint(e), over=catDropOver(raw, data);
   over.x=placeCoord(p.x,e); over.y=placeCoord(p.y,e);
   var _posa={type:data.k, x:over.x, y:over.y, rot:0};
   if(monAggancioPosa(_posa)){ over.x=_posa.x; over.y=_posa.y; over.rot=_posa.rot; }

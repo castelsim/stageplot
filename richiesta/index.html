@@ -173,9 +173,9 @@
   function body(q){
     var v = S.answers[q.key];
     if(q.type==="number"){
-      var cur = (v===undefined? (q.min||0) : v);
+      var cur = (v===undefined? (q.min||0) : v);   /* v arriva dal database: nella pagina entra solo con esc() */
       return '<div class="num"><button type="button" data-num="-1" aria-label="meno">−</button>'+
-        '<div class="v" id="numv">'+cur+'</div>'+
+        '<div class="v" id="numv">'+esc(cur)+'</div>'+
         '<button type="button" data-num="1" aria-label="più">+</button></div>';
     }
     if(q.type==="text"){
