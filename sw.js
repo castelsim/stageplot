@@ -27,7 +27,9 @@
 var CACHE_PREFIX = "stageplot-";
 /* v3: l'editor è passato da "/" a "/app/". Il bump è OBBLIGATORIO, non cosmetico — senza, la cache v2
    continuerebbe a servire la vecchia shell dell'app sotto la chiave "/", dove ora c'è la landing. */
-var CACHE = CACHE_PREFIX + "v3";
+/* v4 (07/12/2026): librerie PDF aggiornate per sicurezza (jsPDF 4.2.1, pdf.js 4.10.38). vendor/ è stale-while-revalidate:
+   senza il bump chi torna esporterebbe una volta ancora con la libreria vecchia, e la pdf.js di prima resterebbe in cache. */
+var CACHE = CACHE_PREFIX + "v4";
 var PRECACHE = [
   "/app/",                     /* shell dell'editor (la root è la landing, servita dalla rete) */
   "/app.js",                   /* bundle JS dell'app (caricato defer) — serve offline */

@@ -33154,20 +33154,60 @@ taPdf("Estero: PDF in inglese e piedi — piè «1 of N», data in inglese, ness
   reset();
 });
 
+/* ===== Librerie ed escape (audit di sicurezza del 06/12/2026, punti 3, 4, 8) ===== */
+t("librerie PDF: vendor/pdf.min.js è jsPDF 4.2.1 + svg2pdf.js 2.9.0, caricabili davvero, con licenze, SHA-256 nel README e senza sourceMappingURL", () => {
+  const buf = readFileSync(join(root, "vendor/pdf.min.js")), js = buf.toString("utf8");
+  const c = { console, setTimeout, clearTimeout, atob, btoa, TextEncoder, TextDecoder }; c.window = c; c.self = c; c.navigator = { userAgent: "node" }; vm.createContext(c); vm.runInContext(js, c);
+  eq(c.jspdf.jsPDF.version, "4.2.1", "gli avvisi di jsPDF noti al 07/12/2026 sono chiusi tutti dalla 4.2.1");
+  eq([typeof c.jspdf.jsPDF.API.svg, typeof c.svg2pdf.svg2pdf], ["function", "function"], "svg2pdf agganciato a questo jsPDF");
+  ok(/jsPDF 4\.2\.1 \+ svg2pdf\.js 2\.9\.0/.test(js.slice(0, 200)), "intestazione del bundle");
+  ok(/The MIT License[\s\S]{0,200}yWorks GmbH/.test(js), "la licenza di svg2pdf (il file minificato 2.9.0 non la porta: va rimessa)");
+  ok(!/sourceMappingURL/.test(js), "niente sourceMappingURL verso terzi");
+  const rd = readFileSync(join(root, "vendor/README.md"), "utf8"), sez = rd.slice(rd.indexOf("## pdf.min.js"), rd.indexOf("## pdfjs/"));
+  ok(/jspdf` 4\.2\.1/.test(sez) && /svg2pdf\.js` 2\.9\.0/.test(sez), "versioni nel README");
+  const sha = createHash("sha256").update(buf).digest("hex");
+  ok(sez.indexOf(sha) > -1, "lo SHA-256 del bundle nel README: " + sha);
+  ok(!/jsPDF 2\.5\.1/.test(leggiTemplate()), "il commento dell'editor non dice più la versione vecchia");
+});
+t("librerie PDF: la cache del service worker è v4, così chi torna non esporta con la libreria salvata di prima", () => {
+  const sw = readFileSync(join(root, "sw.js"), "utf8");
+  ok(/var CACHE = CACHE_PREFIX \+ "v4";/.test(sw), "il resto (vendor compreso) è stale-while-revalidate: senza il cambio di cache il primo export dopo il rilascio userebbe jsPDF 2.5.1");
+});
+t("escape: ogni esc() pubblicata converte i cinque caratteri, apice singolo compreso (testo e attributi)", () => {
+  const funzione = (testo, da) => { let i = testo.indexOf("{", da), n = 0; for (; i < testo.length; i++) { if (testo[i] === "{") n++; else if (testo[i] === "}" && --n === 0) return testo.slice(da, i + 1); } throw new Error("funzione non chiusa"); };
+  const salta = new Set(["node_modules", "test", "vendor", "scripts", "ops", "supabase", "docs", "app", ".git", ".claude", ".github"]);
+  const file = [];
+  const giro = (d) => { for (const n of readdirSync(join(root, d))) { const p = d ? d + "/" + n : n; if (statSync(join(root, p)).isDirectory()) { if (!salta.has(n)) giro(p); } else if (/\.(html|js|mjs)$/.test(n) && p !== "app.js") file.push(p); } };
+  giro("");
+  const trovate = [];
+  for (const p of file) {
+    const s = readFileSync(join(root, p), "utf8");
+    for (const m of s.matchAll(/\bfunction esc\(/g)) {
+      if (!/\.replace\(/.test(funzione(s, m.index))) continue;   /* «esc» è anche il nome di un gestore del tasto Esc */
+      const esc = vm.runInNewContext("(" + funzione(s, m.index) + ")");
+      eq(esc("a&<>\"'z"), "a&amp;&lt;&gt;&quot;&#39;z", p + ": " + funzione(s, m.index).slice(0, 80));
+      trovate.push(p);
+    }
+  }
+  for (const p of ["consulenza/index.html", "richiesta/index.html", "biglietteria/bgl.js", "orchestre/src/ui.js", "index.template.html"]) ok(trovate.includes(p), "controllata la esc di " + p);
+});
+
 /* ===== Planimetria da PDF (19/11/2026): pdf.js self-hosted, pagina → canvas → PNG → stessa strada delle immagini ===== */
-t("planimetria PDF: pdf.js 3.11.174 è in vendor/pdfjs con licenza Apache-2.0, SHA-256 nel README, senza sourceMappingURL; NON nel precache (1,4 MB)", () => {
+t("planimetria PDF: pdf.js 4.10.38 (CVE-2024-4367 chiusa dalla 4.2.67; fuori da CVE-2026-16633, dalla 5.6.83) è in vendor/pdfjs con licenza Apache-2.0, SHA-256 nel README, senza sourceMappingURL; NON nel precache (1,4 MB)", () => {
   const f = (n) => readFileSync(join(root, "vendor/pdfjs/" + n));
-  const lib = f("pdf.min.js"), wk = f("pdf.worker.min.js");
+  const lib = f("pdf.min.mjs"), wk = f("pdf.worker.min.mjs");
+  eq([existsSync(join(root, "vendor/pdfjs/pdf.min.js")), existsSync(join(root, "vendor/pdfjs/pdf.worker.min.js"))], [false, false], "la 3.11.174 non si pubblica più");
   ok(lib.length > 250000 && wk.length > 900000, "i due file ci sono");
   ok(/Apache License, Version 2\.0/.test(lib.toString("utf8", 0, 1200)) && /Apache License/.test(f("LICENSE.txt").toString("utf8", 0, 400)), "intestazione e licenza");
   ok(!/sourceMappingURL/.test(lib.toString("utf8")) && !/sourceMappingURL/.test(wk.toString("utf8")), "niente sourceMappingURL verso terzi");
   const rd = readFileSync(join(root, "vendor/README.md"), "utf8"), sez = rd.slice(rd.indexOf("## pdfjs/"));
-  ok(rd.indexOf("## pdfjs/") > -1 && /3\.11\.174/.test(sez) && /Apache/.test(sez), "versione e licenza nel README");
-  for (const [n, b] of [["pdf.min.js", lib], ["pdf.worker.min.js", wk]]) {
+  ok(rd.indexOf("## pdfjs/") > -1 && /4\.10\.38/.test(sez) && /Apache/.test(sez), "versione e licenza nel README");
+  for (const [n, b] of [["pdf.min.mjs", lib], ["pdf.worker.min.mjs", wk]]) {
     const sha = createHash("sha256").update(b).digest("hex");
     ok(sez.indexOf(sha) > -1, "lo SHA-256 di " + n + " nel README: " + sha);
   }
-  ok(/PDF\.js\s*v?3\.11\.174|3\.11\.174/.test(lib.toString("utf8")), "la versione dichiarata è quella del file");
+  ok(/apiVersion:"4\.10\.38"/.test(lib.toString("utf8")) && /"4\.10\.38"/.test(wk.toString("utf8")), "libreria e worker sono la stessa versione dichiarata (pdf.js rifiuta le coppie miste)");
+  ok(/globalThis\.pdfjsLib\s*=/.test(lib.toString("utf8")), "il modulo si pubblica su globalThis.pdfjsLib: è così che l'app lo ritrova");
   const sw = readFileSync(join(root, "sw.js"), "utf8"), pre = sw.slice(sw.indexOf("var PRECACHE = ["), sw.indexOf("];", sw.indexOf("var PRECACHE = [")));
   eq(pre.indexOf("pdfjs") > -1, false, "non nel precache: il service worker la tiene dopo il primo uso");
 });
@@ -33207,12 +33247,13 @@ ta("planimetria PDF: venueCaricaPdfJs — un solo script da /vendor/pdfjs/, il w
     A.document = { createElement: () => ({}), head: { appendChild: (s) => script.push(s) } };
     A.pdfjsLib = undefined; A.venuePdfPromessa = null;
     const p1 = A.venueCaricaPdfJs(); eq(A.venueCaricaPdfJs(), p1, "una promessa sola finché si aspetta"); eq(script.length, 1);
-    eq(script[0].src, "/vendor/pdfjs/pdf.min.js");
+    eq([script[0].src, script[0].type], ["/vendor/pdfjs/pdf.min.mjs", "module"], "dalla 4.x la libreria è un modulo ES");
     script[0].onload(); eq(A.venuePdfPromessa, null, "caricato ma senza pdfjsLib: azzerata"); esiti.push(p1.then(() => "risolta", (e) => e.message));
     const p2 = A.venueCaricaPdfJs(); script[1].onerror(); eq(A.venuePdfPromessa, null); esiti.push(p2.then(() => "risolta", (e) => e.message));
     const p3 = A.venueCaricaPdfJs(); const lib = { GlobalWorkerOptions: {} }; A.pdfjsLib = lib; script[2].onload();
-    esiti.push(p3.then((L) => (L === lib && lib.GlobalWorkerOptions.workerSrc === "/vendor/pdfjs/pdf.worker.min.js" ? "risolta" : "altro")));
-  } finally { A.document = d0; A.pdfjsLib = L0; A.venuePdfPromessa = null; }
+    ok(script[2].src !== script[1].src && script[2].src.indexOf("/vendor/pdfjs/pdf.min.mjs?") === 0, "dopo un errore l'indirizzo cambia: il browser ricorda i moduli falliti (" + script[2].src + ")");
+    esiti.push(p3.then((L) => (L === lib && lib.GlobalWorkerOptions.workerSrc === "/vendor/pdfjs/pdf.worker.min.mjs" ? "risolta" : "altro")));
+  } finally { A.document = d0; A.pdfjsLib = L0; A.venuePdfPromessa = null; A.venuePdfTentativo = 0; }
   return Promise.all(esiti).then((v) => { ok(/non disponibile/.test(v[0]) && /Impossibile caricare/.test(v[1]), JSON.stringify(v)); eq(v[2], "risolta"); });
 });
 t("planimetria da PDF (20/11): scala fino a 4096 px con tetto d'area, limiti separati per le immagini", () => {
@@ -45876,7 +45917,7 @@ console.log("\nLuci P3 (correzioni):");
 /* jsPDF VERO (larghezze reali di Helvetica), in un contesto a parte: non tocca `A.jspdf` degli altri test */
 let luJs = null;
 const luPdfVero = () => {
-  if (!luJs) { luJs = { console, setTimeout, clearTimeout, atob, btoa }; luJs.window = luJs; luJs.self = luJs; luJs.navigator = { userAgent: "node" }; vm.createContext(luJs); vm.runInContext(readFileSync(join(root, "vendor/pdf.min.js"), "utf8"), luJs); }
+  if (!luJs) { luJs = { console, setTimeout, clearTimeout, atob, btoa, TextEncoder, TextDecoder }; luJs.window = luJs; luJs.self = luJs; luJs.navigator = { userAgent: "node" }; vm.createContext(luJs); vm.runInContext(readFileSync(join(root, "vendor/pdf.min.js"), "utf8"), luJs); }
   const d = new luJs.jspdf.jsPDF({ unit: "mm", format: "a4" }), testi = [], scrivi = d.text.bind(d);
   d.text = (t, x, y, o) => { const dx = o && o.align === "right"; [].concat(t).forEach((r) => { const w = d.getTextWidth(String(r)); testi.push({ p: d.getCurrentPageInfo().pageNumber, y, t: String(r), x0: dx ? x - w : x, x1: dx ? x : x + w }); }); return scrivi(t, x, y, o); };
   d.testi = testi; return d;

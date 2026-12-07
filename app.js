@@ -39915,7 +39915,7 @@ function venueLoadFile(file,lim){
    immagine — stessa ricompressione, stessa scala a 2 punti, stesso salvataggio. Nessuna modifica
    allo schema dei dati, a cloud, export o stampa. Il file non esce dal browser. */
 var VENUE_PDF_MAXBYTES=25*1024*1024;
-var venuePdfPromessa=null, venuePdfSeq=0, venuePdfDoc=null, venuePdfCtx=null, venuePdfThumbSeq=0, venuePdfTask=null;
+var venuePdfPromessa=null, venuePdfTentativo=0, venuePdfSeq=0, venuePdfDoc=null, venuePdfCtx=null, venuePdfThumbSeq=0, venuePdfTask=null;
 var VENUE_PDF_PREVIEWSIDE=1100;   /* anteprima grande: basta meno del tetto dell'import (2000) */
 function venueIsPdf(file){
   if(!file) return false;
@@ -39957,13 +39957,15 @@ function venueCaricaPdfJs(){
   if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
   if(venuePdfPromessa) return venuePdfPromessa;
   venuePdfPromessa=new Promise(function(res,rej){
-    var s=document.createElement("script"); s.src="/vendor/pdfjs/pdf.min.js"; s.async=true;
+    /* dalla 4.x pdf.js è un modulo ES (si pubblica su globalThis.pdfjsLib). Un modulo che non si è caricato il browser lo
+       ricorda per tutta la pagina: al tentativo dopo l'indirizzo cambia, altrimenti «riprova» non riproverebbe niente. */
+    var s=document.createElement("script"); s.type="module"; s.src="/vendor/pdfjs/pdf.min.mjs"+(venuePdfTentativo?"?riprova="+venuePdfTentativo:""); s.async=true;
     s.onload=function(){
       var L=window.pdfjsLib;
-      if(L && L.GlobalWorkerOptions){ L.GlobalWorkerOptions.workerSrc="/vendor/pdfjs/pdf.worker.min.js"; res(L); }
-      else { venuePdfPromessa=null; rej(new Error("Libreria PDF non disponibile dopo il caricamento")); }
+      if(L && L.GlobalWorkerOptions){ L.GlobalWorkerOptions.workerSrc="/vendor/pdfjs/pdf.worker.min.mjs"; res(L); }
+      else { venuePdfPromessa=null; venuePdfTentativo++; rej(new Error("Libreria PDF non disponibile dopo il caricamento")); }
     };
-    s.onerror=function(){ venuePdfPromessa=null; rej(new Error("Impossibile caricare la libreria PDF")); };
+    s.onerror=function(){ venuePdfPromessa=null; venuePdfTentativo++; rej(new Error("Impossibile caricare la libreria PDF")); };
     document.head.appendChild(s);
   });
   return venuePdfPromessa;
