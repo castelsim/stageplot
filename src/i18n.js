@@ -7,14 +7,16 @@
       Il build mette l'italiano preso da it.json e segna l'elemento (data-t, data-t-title…). Qui sotto, in italiano
       NON si tocca niente (zero lavoro per chi usa l'app oggi); in un'altra lingua i testi si sostituiscono, e
       l'italiano originale resta memorizzato per tornare indietro.
-   2. JS, interfaccia: t(«chiave», {n: 3}) → testo nella lingua dell'app.
-   3. JS, documento (PDF, liste): td(«chiave», …) → stessa cosa nella lingua del DOCUMENTO (docLingua()).
+   2. JS, interfaccia: uiT(«chiave», {n: 3}) → testo nella lingua dell'app.
+   3. JS, documento (PDF, liste): docT(«chiave», …) → stessa cosa nella lingua del DOCUMENTO (docLingua()).
+   Perché uiT/docT e non t/td (L3.0, 06/12/2026): «t» è già una variabile locale in 380 funzioni del bundle; una chiamata t(«…») dentro una di
+   quelle darebbe «t is not a function» solo su quel percorso. uiT e docT non sono dichiarati da nessun'altra parte (lo controlla il test).
    Plurali: chiave_one / chiave_other (altre categorie secondo Intl.PluralRules) con segnaposto {n}; segnaposto {nome}.
-   Mai chiavi costruite a pezzi (t(«a.»+x)): il test cerca ogni chiave scritta per intero, tra virgolette.
+   Mai chiavi costruite a pezzi (uiT(«a.»+x)): il test cerca ogni chiave scritta per intero, tra virgolette.
 
-   Lingua dell'app (L2): solo con ?lang=en (inglese) o ?lang=xx (pseudo-lingua: ogni testo diventa «[Ŝàlvà~~~]», più
-   lungo del 35 %, per vedere subito cosa non è estratto e cosa trabocca). Nessun selettore, nessun rilevamento dal
-   browser: sono L4. La lingua dell'app è una preferenza della persona, MAI nel progetto (docLang resta quella del documento). */
+   Lingua dell'app: con ?lang=en (inglese, si ricorda: vedi più sotto) o ?lang=xx (pseudo-lingua: ogni testo diventa «[Ŝàlvà~~~]», più
+   lungo del 35 %, per vedere subito cosa non è estratto e cosa trabocca; non si ricorda mai). Nessun selettore, nessun rilevamento dal
+   browser: sono L3.5. La lingua dell'app è una preferenza della persona, MAI nel progetto (docLang resta quella del documento). */
 var I18N_BUILD=/*__I18N_BUILD__*/{};
 var I18N={lang:"it", dict:{it:(I18N_BUILD.it||{})}, caricando:{}, orig:(typeof WeakMap==="function"?new WeakMap():null)};
 
@@ -56,8 +58,8 @@ function i18nTesto(lang,key,p){
   if(s==null) return key;
   return i18nSostituisci(s,p);
 }
-function t(key,p){ return i18nTesto(I18N.lang,key,p); }
-function td(key,p){ return i18nTesto((typeof docLingua==="function") ? docLingua() : "it", key, p); }
+function uiT(key,p){ return i18nTesto(I18N.lang,key,p); }
+function docT(key,p){ return i18nTesto((typeof docLingua==="function") ? docLingua() : "it", key, p); }
 
 /* scarica una lingua (una volta sola); il file è /i18n/<lingua>.json, nel precache del service worker */
 function i18nCarica(lang){
@@ -117,14 +119,39 @@ function i18nImposta(lang){
     I18N.lang=(lang==="it" || lang==="xx" || I18N.dict[lang]) ? lang : "it";
     try{ document.documentElement.lang=(I18N.lang==="xx" ? "it" : I18N.lang); }catch(e){}
     i18nApplica();
+    try{ if(typeof i18nLinguaCambiata==="function") i18nLinguaCambiata(); }catch(e){}   /* palco, badge e Esporta seguono l'app se il progetto non ha scelto */
   });
 }
-/* avvio: solo con ?lang=en / ?lang=xx. In italiano (tutti gli utenti di oggi) non succede NIENTE, nemmeno una lettura del DOM. */
+/* La lingua scelta si ricorda (L3.0, 06/12/2026): localStorage["sp_lang"] è una preferenza della PERSONA su questo browser, mai del progetto.
+   Ordine all'avvio: ?lang= dell'URL → sp_lang → italiano. ?lang=en la salva; ?lang=it la cancella; ?lang=xx (pseudo) non si salva mai.
+   Una lingua che non c'è in lingue.json o il cui file non si scarica = italiano, e la chiave si cancella. localStorage sempre in try/catch
+   (Safari privato, sandbox): senza, l'app resta com'è, in italiano. */
+function i18nRicorda(lang){
+  try{
+    if(lang==="it") localStorage.removeItem("sp_lang");
+    else if(lang!=="xx") localStorage.setItem("sp_lang",lang);
+  }catch(e){}
+}
+/* avvio: in italiano senza ?lang= e senza sp_lang (tutti gli utenti di oggi) non succede NIENTE, nemmeno una lettura del DOM. */
 (function(){
-  var l="it";
-  try{ var m=/[?&]lang=([a-z]{2})(?:&|#|$)/.exec(location.search); if(m) l=m[1]; }catch(e){}
-  if(l==="it") return;
-  if(l==="xx") I18N.lang="xx";                         /* senza file: subito, così anche i testi costruiti da JS partono in pseudo */
-  var vai=function(){ i18nImposta(l); };
+  var l="it", dalUrl=false;
+  try{ var m=/[?&]lang=([a-z]{2})(?:&|#|$)/.exec(location.search); if(m){ l=m[1]; dalUrl=true; } }catch(e){}
+  if(!dalUrl){
+    var salvata=null;
+    try{ salvata=localStorage.getItem("sp_lang"); }catch(e){}
+    if(salvata==null) return;                            /* nessuna scelta: italiano, e non si tocca niente */
+    l=salvata;
+  }
+  var nota=((l==="xx" && dalUrl) || (I18N_BUILD.lingue||[]).indexOf(l)>-1);   /* «xx» vale solo dall'URL: nello storage non si accende */
+  if(l==="it" || !nota){                                 /* italiano scelto, o lingua che non c'è (anche una chiave vecchia o sporca) */
+    i18nRicorda("it");
+    return;
+  }
+  if(l==="xx") I18N.lang="xx";                           /* senza file: subito, così anche i testi costruiti da JS partono in pseudo */
+  var vai=function(){
+    i18nImposta(l).then(function(){
+      if(l!=="xx") i18nRicorda(I18N.lang===l ? l : "it");  /* il file non è arrivato: italiano e chiave cancellata */
+    });
+  };
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",vai); else vai();
 })();

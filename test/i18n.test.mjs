@@ -2,10 +2,10 @@
  * Uso:  node build.mjs && node --test test/i18n.test.mjs
  *
  * Cosa controlla (vedi note/2026-11-22_INTERNAZIONALIZZAZIONE_L0_PROPOSTA.md § 4.3):
- *  1. ogni chiave scritta nel codice (t / td / marcatore nell'HTML) esiste in i18n/it.json;
+ *  1. ogni chiave scritta nel codice (uiT / docT / marcatore nell'HTML) esiste in i18n/it.json;
  *  2. nessuna chiave orfana (in it.json ma mai usata);
  *  3. ogni lingua: solo chiavi che esistono in italiano, stessi segnaposto, plurali completi, e TUTTE le chiavi se è «completa»;
- *  4. il modulo runtime (t, td, plurali, pseudo-lingua, ?lang=, applicazione ai testi dell'HTML) fa quello che dice;
+ *  4. il modulo runtime (uiT, docT, plurali, pseudo-lingua, ?lang=, applicazione ai testi dell'HTML) fa quello che dice;
  *  5. il build: marcatori → italiano identico + elemento segnato; errori chiari;
  *  6. il cricchetto delle stringhe italiane ancora scritte a mano (può solo scendere; blocca solo se i18n/cricchetto.json dice blocca:true).
  */
@@ -45,7 +45,7 @@ test("it.json: chiavi ben formate e testi non vuoti", () => {
 });
 
 test("1. ogni chiave usata nel codice esiste in it.json", () => {
-  for (const k of usateJs) assert.ok(esiste(k), "t(«" + k + "») non è in i18n/it.json");
+  for (const k of usateJs) assert.ok(esiste(k), "uiT/docT(«" + k + "») non è in i18n/it.json");
   for (const k of usateHtml) assert.ok(it[k] != null, "marcatore ⟦" + k + "⟧ non è in i18n/it.json");
   assert.ok(usateJs.size > 0 && usateHtml.size > 0, "l'area campione deve avere chiavi sia da JS sia da HTML");
 });
@@ -55,8 +55,19 @@ test("2. nessuna chiave orfana: ogni chiave di it.json è usata dall'HTML o da J
   assert.deepEqual(orfane, [], "chiavi mai usate: " + orfane.join(", "));
 });
 
-test("2b. t()/td() solo con chiavi scritte per intero (niente t(«a.»+x))", () => {
-  for (const s of sorgentiApp()) assert.ok(!/\b(?:t|td)\(\s*["'][A-Za-z0-9_.]+["']\s*\+/.test(s), "chiave costruita a pezzi");
+test("2b. uiT()/docT() solo con chiavi scritte per intero (niente uiT(«a.»+x))", () => {
+  for (const s of sorgentiApp()) assert.ok(!/\b(?:uiT|docT)\(\s*["'][A-Za-z0-9_.]+["']\s*\+/.test(s), "chiave costruita a pezzi");
+});
+
+test("2c. uiT/docT sono SOLO chiamate: nessuna dichiarazione locale, nessun parametro, e nessun t(«chiave») / td(«chiave») rimasto", () => {
+  /* L3.0 (06/12/2026, D1 della rilettura di #256): «t» è una variabile locale in 380 funzioni del bundle; uiT/docT no, e devono restare così. */
+  for (const s of sorgentiApp()) {
+    const testo = s.replace(/\/\*[\s\S]*?\*\//g, "");           /* i commenti possono nominarle */
+    for (const m of testo.matchAll(/\b(uiT|docT)\b(?!\s*\()/g)) assert.fail("«" + m[1] + "» usato senza chiamata (dichiarazione, parametro o assegnazione): …" + testo.slice(Math.max(0, m.index - 40), m.index + 30).replace(/\s+/g, " ") + "…");
+    const vecchia = testo.match(/(?:^|[^A-Za-z0-9_$.])(td?)\(\s*(["'])[a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9_]+)+\2/);
+    assert.equal(vecchia, null, "chiamata alla vecchia t()/td() con una chiave: " + (vecchia && vecchia[0]));
+  }
+  assert.ok(usateJs.size > 0);
 });
 
 test("3. ogni lingua: chiavi note, stessi segnaposto, plurali completi, e tutte le chiavi se è «completa»", () => {
@@ -83,6 +94,22 @@ test("3. ogni lingua: chiavi note, stessi segnaposto, plurali completi, e tutte 
   for (const b of basiIt) { assert.ok(it[b + "_one"] != null && it[b + "_other"] != null, "it: la famiglia «" + b + "» vuole _one e _other"); assert.equal(it[b], undefined, "«" + b + "» esiste sia come chiave sia come famiglia"); }
 });
 
+test("3b. deploy e service worker conoscono ogni lingua: precache, rsync con le 3 esclusioni, rete-prima su /i18n/ (D3 della rilettura di #256)", () => {
+  const sw = readFileSync(join(radice, "sw.js"), "utf8");
+  const wf = readFileSync(join(radice, ".github/workflows/pages.yml"), "utf8");
+  const pre = sw.slice(sw.indexOf("var PRECACHE = ["), sw.indexOf("];", sw.indexOf("var PRECACHE = [")));
+  assert.ok(pre.includes("PRECACHE"), "premessa: c'è il PRECACHE");
+  const da = Object.entries(lingue).filter(([, meta]) => !meta.fonte).map(([l]) => l);
+  assert.ok(da.length >= 1, "premessa: almeno una lingua non fonte");
+  for (const l of da) assert.ok(pre.includes('"/i18n/' + l + '.json"'), "sw.js: «/i18n/" + l + ".json» manca dal PRECACHE (offline non si apre in quella lingua)");
+  const i = wf.indexOf("rsync -a"), j = wf.indexOf("./_site/", i);
+  assert.ok(i > -1 && j > i, "premessa: c'è il passo rsync di pages.yml");
+  const rs = wf.slice(i, j).replace(/\\\n/g, " ").split(/\s+/);
+  assert.ok(rs.includes("i18n"), "pages.yml: la cartella «i18n» non è fra quelle pubblicate (404 online sull'inglese)");
+  for (const f of ["it.json", "lingue.json", "cricchetto.json"]) assert.ok(rs.includes("--exclude='i18n/" + f + "'"), "pages.yml: i18n/" + f + " non deve essere pubblicato (--exclude mancante)");
+  assert.ok(/var shell\s*=[^;]*indexOf\("\/i18n\/"\)\s*===\s*0/.test(sw), "sw.js: /i18n/ deve essere «rete prima» (i testi vanno d'accordo con l'app.js pubblicato)");
+});
+
 /* ---------- il modulo runtime, da solo, in un vm ---------- */
 function Elemento(attrs, figli) {
   const e = { nodeType: 1, attrs: { ...attrs }, childNodes: [], getAttribute(a) { return this.attrs[a] == null ? null : this.attrs[a]; }, setAttribute(a, v) { this.attrs[a] = String(v); } };
@@ -92,27 +119,30 @@ function Elemento(attrs, figli) {
 }
 function Testo(v) { const n = { nodeType: 3, nodeValue: v }; Object.defineProperty(n, "nextSibling", { get() { const c = n.parent.childNodes; return c[c.indexOf(n) + 1] || null; } }); return n; }
 function tutti(e, out = []) { if (e.nodeType === 1) { out.push(e); (e.childNodes || []).forEach((c) => tutti(c, out)); } return out; }
-function modulo({ search = "", fetchFn, docLang, albero } = {}) {
+function modulo({ search = "", fetchFn, docLang, albero, storage } = {}) {
   let src = readFileSync(join(radice, "src/i18n.js"), "utf8");
   const sub = { it: sottoinsiemeJs(it, new Set([...usateJs])), lingue: Object.keys(lingue).filter((l) => l !== "it") };
   src = src.replace("/*__I18N_BUILD__*/{}", () => JSON.stringify(sub));
   const doc = { readyState: "complete", documentElement: { lang: "it" }, querySelectorAll: () => tutti(albero || Elemento({}, [])).filter((e) => Object.keys(e.attrs).some((a) => /^data-t/.test(a))), addEventListener() {} };
   const ctx = { document: doc, location: { search }, fetch: fetchFn || (() => Promise.reject(new Error("no net"))), Intl, WeakMap, Promise,
     docLingua: () => docLang || "it" };
+  if (storage) ctx.localStorage = storage;
   vm.createContext(ctx); vm.runInContext(src, ctx);
   return ctx;
 }
 
-test("4a. t(): italiano, segnaposto, plurali (1 → _one, altri → _other), chiave mancante = la chiave", () => {
+test("4a. uiT(): italiano, segnaposto, plurali (1 → _one, altri → _other), chiave mancante = la chiave", () => {
   const m = modulo();
-  assert.equal(m.t("esporta.generoFoglioCambi"), "Genero il foglio dei cambi…");
-  assert.equal(m.t("esporta.foglioCambiScaricato", { n: 1 }), "✓ Foglio dei cambi scaricato (1 pagina).");
-  assert.equal(m.t("esporta.foglioCambiScaricato", { n: 3 }), "✓ Foglio dei cambi scaricato (3 pagine).");
-  assert.equal(m.t("esporta.foglioTeatroScaricato", { n: 2 }), "✓ Foglio per il teatro scaricato (2 pagine, A4).");
-  assert.equal(m.t("esporta.errore", { msg: "boom" }), "Errore: boom");
-  assert.equal(m.t("esporta.pacchettoProgresso", { i: 2, n: 5, nome: "Stage plot" }), "Genero 2 di 5: Stage plot…");
-  assert.equal(m.t("esporta.errore"), "Errore: {msg}", "segnaposto senza valore: resta visibile");
-  assert.equal(m.t("non.esiste"), "non.esiste");
+  assert.equal(m.uiT("esporta.generoFoglioCambi"), "Genero il foglio dei cambi…");
+  assert.equal(m.uiT("esporta.foglioCambiScaricato", { n: 1 }), "✓ Foglio dei cambi scaricato (1 pagina).");
+  assert.equal(m.uiT("esporta.foglioCambiScaricato", { n: 3 }), "✓ Foglio dei cambi scaricato (3 pagine).");
+  assert.equal(m.uiT("esporta.foglioTeatroScaricato", { n: 2 }), "✓ Foglio per il teatro scaricato (2 pagine, A4).");
+  assert.equal(m.uiT("esporta.errore", { msg: "boom" }), "Errore: boom");
+  assert.equal(m.uiT("esporta.pacchettoProgresso", { i: 2, n: 5, nome: "Stage plot" }), "Genero 2 di 5: Stage plot…");
+  assert.equal(m.uiT("esporta.errore"), "Errore: {msg}", "segnaposto senza valore: resta visibile");
+  assert.equal(m.uiT("esporta.foglioCambiScaricato", { n: 0 }), "✓ Foglio dei cambi scaricato (0 pagine).", "il valore 0 è un valore (non «manca»)");
+  assert.equal(m.uiT("esporta.errore", { msg: 0 }), "Errore: 0");
+  assert.equal(m.uiT("non.esiste"), "non.esiste");
 });
 
 test("4b. i testi delle frasi di Esporta tornano IDENTICI a prima (italiano)", () => {
@@ -121,23 +151,23 @@ test("4b. i testi delle frasi di Esporta tornano IDENTICI a prima (italiano)", (
     scaricato: "Palco per esterni scaricato (A3 orizzontale, scala 1:50).",
     parziale: "Palco per esterni scaricato (A3 verticale, scala 1:100) — stampata solo la parte centrale che ci sta nel foglio.",
   };
-  assert.equal(m.t("esporta.palcoEsterniScaricato", { foglio: "A3", orient: m.t("esporta.orientOrizzontale"), scala: 50 }), prima.scaricato);
-  assert.equal(m.t("esporta.palcoEsterniScaricatoParziale", { foglio: "A3", orient: m.t("esporta.orientVerticale"), scala: 100 }), prima.parziale);
+  assert.equal(m.uiT("esporta.palcoEsterniScaricato", { foglio: "A3", orient: m.uiT("esporta.orientOrizzontale"), scala: 50 }), prima.scaricato);
+  assert.equal(m.uiT("esporta.palcoEsterniScaricatoParziale", { foglio: "A3", orient: m.uiT("esporta.orientVerticale"), scala: 100 }), prima.parziale);
 });
 
-test("4c. td(): segue la lingua del DOCUMENTO e ripiega sull'italiano finché la lingua non è caricata", () => {
+test("4c. docT(): segue la lingua del DOCUMENTO e ripiega sull'italiano finché la lingua non è caricata", () => {
   const m = modulo({ docLang: "en" });
-  assert.equal(m.td("esporta.generoFoglioCambi"), "Genero il foglio dei cambi…");
+  assert.equal(m.docT("esporta.generoFoglioCambi"), "Genero il foglio dei cambi…");
   m.I18N.dict.en = leggiJson("i18n/en.json");
-  assert.equal(m.td("esporta.generoFoglioCambi"), "Generating the changeover sheet…");
-  assert.equal(m.td("esporta.foglioCambiScaricato", { n: 1 }), "✓ Changeover sheet downloaded (1 page).");
-  assert.equal(m.t("esporta.generoFoglioCambi"), "Genero il foglio dei cambi…", "t() resta nella lingua dell'app");
+  assert.equal(m.docT("esporta.generoFoglioCambi"), "Generating the changeover sheet…");
+  assert.equal(m.docT("esporta.foglioCambiScaricato", { n: 1 }), "✓ Changeover sheet downloaded (1 page).");
+  assert.equal(m.uiT("esporta.generoFoglioCambi"), "Genero il foglio dei cambi…", "uiT() resta nella lingua dell'app");
 });
 
 test("4d. pseudo-lingua: più lunga del 35 %, segnaposto e tag intatti, lettere accentate", () => {
   const m = modulo({ search: "?lang=xx" });
   assert.equal(m.I18N.lang, "xx", "?lang=xx vale subito, senza scaricare niente");
-  const s = m.t("esporta.pacchettoProgresso", { i: 1, n: 2, nome: "X" });
+  const s = m.uiT("esporta.pacchettoProgresso", { i: 1, n: 2, nome: "X" });
   assert.match(s, /^\[.*\]$/); assert.ok(s.includes("1") && s.includes("2"), s);
   const base = it["esporta.pacchettoProgresso"].length;
   assert.ok(m.i18nPseudo(it["esporta.pacchettoProgresso"]).length >= base * 1.35, "troppo corta");
@@ -164,7 +194,7 @@ test("4e. ?lang=en: scarica /i18n/en.json, cambia lingua e riscrive i testi dell
   assert.equal(btn.attrs.title, "Export the PDF (⌘P)");
   assert.equal(inp.attrs.placeholder, "E.g. Civic Theatre, Vicenza");
   assert.equal(senzaEn.firstChild.nodeValue, "Solo italiano", "chiave mancante in inglese: resta l'italiano");
-  assert.equal(m.t("esporta.foglioCambiScaricato", { n: 3 }), "✓ Changeover sheet downloaded (3 pages).");
+  assert.equal(m.uiT("esporta.foglioCambiScaricato", { n: 3 }), "✓ Changeover sheet downloaded (3 pages).");
   assert.equal(tolto.attrs["aria-label"], undefined, "un attributo che non c'è non si crea");
   assert.equal(cambiato.attrs.title, "Undo (⌘Z)");
   cambiato.attrs.title = "Annulla: 3 modifiche";       /* il JS riscrive il title dopo di noi */
@@ -180,6 +210,7 @@ test("4e. ?lang=en: scarica /i18n/en.json, cambia lingua e riscrive i testi dell
 test("4f. in italiano il modulo non fa niente all'avvio (nemmeno una lettura del DOM) e un file che non arriva non rompe l'app", async () => {
   let toccato = false;
   const m = modulo({ albero: new Proxy({}, { get() { toccato = true; } }) });
+  await new Promise((r) => setTimeout(r, 5));          /* D2: l'avvio parte in un microtask; senza attesa il test non vedrebbe un avvio sbagliato */
   assert.equal(toccato, false); assert.equal(m.I18N.lang, "it");
   const m2 = modulo({ search: "?lang=en", fetchFn: () => Promise.reject(new Error("offline")) });
   await new Promise((r) => setTimeout(r, 5));
@@ -229,6 +260,90 @@ test("6b. cricchetto: le stringhe italiane scritte a mano non superano il salvat
   const e = cricchettoEsito(att, salvato);
   console.log("  cricchetto: html " + att.html + " (salvato " + salvato.html + "), js " + att.js + " (salvato " + salvato.js + "), blocca=" + salvato.blocca);
   if (e.scende.length) console.log("  → si può abbassare: node scripts/i18n-build.mjs --scrivi-cricchetto  (" + e.scende.join("; ") + ")");
-  if (e.sale.length) console.log("  ⚠ testo italiano nuovo fuori dal catalogo: " + e.sale.join("; ") + " — usa ⟦chiave⟧ nell'HTML o t(«chiave») in JS, con la chiave in i18n/it.json");
+  if (e.sale.length) console.log("  ⚠ testo italiano nuovo fuori dal catalogo: " + e.sale.join("; ") + " — usa ⟦chiave⟧ nell'HTML o uiT(«chiave») in JS, con la chiave in i18n/it.json");
   assert.equal(e.bloccato, false, "testo italiano nuovo fuori da i18n/it.json: " + e.sale.join("; "));
+});
+
+/* ---------- la lingua scelta si ricorda (L3.0, 06/12/2026) ---------- */
+/* localStorage finto: registra ogni chiamata; con lancia:true ogni accesso lancia (Safari privato) */
+function memoria(init = {}, { lancia = false } = {}) {
+  const d = { ...init }, log = [];
+  const f = (nome, fn) => (...a) => { log.push(nome + (a.length ? ":" + a.join("=") : "")); if (lancia) throw new Error("SecurityError"); return fn(...a); };
+  return { d, log, getItem: f("get", (k) => (k in d ? d[k] : null)), setItem: f("set", (k, v) => { d[k] = String(v); }), removeItem: f("del", (k) => { delete d[k]; }) };
+}
+const rete = (en, chiesti = []) => (u) => { chiesti.push(u); return Promise.resolve({ ok: true, json: () => Promise.resolve(en) }); };
+const attesa = () => new Promise((r) => setTimeout(r, 5));
+
+test("4g. ?lang=en si ricorda: sp_lang=«en», e alla visita dopo (senza parametro) l'app parte in inglese con <html lang=en>", async () => {
+  const en = leggiJson("i18n/en.json"), chiesti = [];
+  const st = memoria();
+  const m1 = modulo({ search: "?lang=en", storage: st, fetchFn: rete(en, chiesti) });
+  await attesa();
+  assert.equal(m1.I18N.lang, "en"); assert.equal(st.d.sp_lang, "en", "?lang=en salva la scelta");
+  /* visita dopo: nessun parametro, la chiave c'è */
+  const nodo = Testo("Esporta");
+  const btn = Elemento({ "data-t": "barra.esporta" }, [nodo]);
+  const m2 = modulo({ storage: st, albero: Elemento({}, [btn]), fetchFn: rete(en, chiesti) });
+  await attesa();
+  assert.equal(m2.I18N.lang, "en", "senza parametro, dalla chiave"); assert.equal(m2.document.documentElement.lang, "en", "<html lang> segue la lingua ricordata");
+  assert.equal(nodo.nodeValue, "Export"); assert.equal(chiesti.filter((u) => u === "/i18n/en.json").length, 2);
+});
+
+test("4h. ordine ?lang= → sp_lang → it: ?lang=it cancella la chiave e vince su di lei; ?lang=xx non si salva e non tocca la chiave", async () => {
+  const en = leggiJson("i18n/en.json"), chiesti = [];
+  const st = memoria({ sp_lang: "en" });
+  const m = modulo({ search: "?lang=it", storage: st, fetchFn: rete(en, chiesti) });
+  await attesa();
+  assert.equal(m.I18N.lang, "it"); assert.ok(!("sp_lang" in st.d), "?lang=it cancella sp_lang"); assert.deepEqual(chiesti, [], "in italiano non si scarica niente");
+  const st2 = memoria({ sp_lang: "en" });
+  const x = modulo({ search: "?lang=xx", storage: st2, fetchFn: rete(en, chiesti) });
+  await attesa();
+  assert.equal(x.I18N.lang, "xx"); assert.equal(st2.d.sp_lang, "en", "xx non cancella la lingua ricordata");
+  const st3 = memoria();
+  modulo({ search: "?lang=xx", storage: st3 }); await attesa();
+  assert.deepEqual(st3.log, [], "xx non scrive niente (nemmeno legge: l'URL vince)");
+  assert.ok(!("sp_lang" in st3.d), "xx non si salva mai");
+  const st4 = memoria({ sp_lang: "en" });
+  const p = modulo({ search: "?lang=en&x=1", storage: st4, fetchFn: rete(en, chiesti) }); await attesa();
+  assert.equal(p.I18N.lang, "en"); assert.equal(st4.d.sp_lang, "en");
+});
+
+test("4i. chiave sporca o lingua che non c'è: italiano, nessun download, chiave cancellata (anche «xx» trovato nello storage)", async () => {
+  const chiesti = [];
+  for (const v of ["xx", "de", "EN", "english", "", "it"]) {
+    const st = memoria({ sp_lang: v });
+    const m = modulo({ storage: st, fetchFn: rete({}, chiesti) }); await attesa();
+    assert.equal(m.I18N.lang, "it", "sp_lang=«" + v + "»"); assert.ok(!("sp_lang" in st.d), "sp_lang=«" + v + "» va cancellata");
+  }
+  const st5 = memoria();
+  const m5 = modulo({ search: "?lang=de", storage: st5, fetchFn: rete({}, chiesti) }); await attesa();
+  assert.equal(m5.I18N.lang, "it"); assert.ok(!("sp_lang" in st5.d)); assert.deepEqual(chiesti, [], "mai scaricato niente");
+});
+
+test("4j. il file che non arriva: italiano e sp_lang cancellata (non resta una preferenza che non funziona)", async () => {
+  const st = memoria({ sp_lang: "en" });
+  const m = modulo({ storage: st, fetchFn: () => Promise.reject(new Error("offline")) }); await attesa();
+  assert.equal(m.I18N.lang, "it"); assert.ok(!("sp_lang" in st.d));
+  const st2 = memoria();
+  const m2 = modulo({ search: "?lang=en", storage: st2, fetchFn: () => Promise.resolve({ ok: false, status: 404 }) }); await attesa();
+  assert.equal(m2.I18N.lang, "it"); assert.ok(!("sp_lang" in st2.d), "con 404 non si salva niente");
+});
+
+test("4k. localStorage che lancia (Safari privato) o assente: nessun errore, ?lang=en funziona per quella pagina, senza parametro italiano", async () => {
+  const en = leggiJson("i18n/en.json");
+  const m = modulo({ search: "?lang=en", storage: memoria({}, { lancia: true }), fetchFn: rete(en) }); await attesa();
+  assert.equal(m.I18N.lang, "en");
+  const m2 = modulo({ storage: memoria({}, { lancia: true }) }); await attesa();
+  assert.equal(m2.I18N.lang, "it");
+  const m3 = modulo({ search: "?lang=it", storage: memoria({}, { lancia: true }) }); await attesa();
+  assert.equal(m3.I18N.lang, "it");
+  const m4 = modulo({ search: "?lang=en", fetchFn: rete(en) }); await attesa();       /* nessun localStorage nel contesto */
+  assert.equal(m4.I18N.lang, "en");
+});
+
+test("4l. in italiano senza chiave: nessuna scrittura, nessun download, nessun DOM (solo la lettura della chiave)", async () => {
+  const st = memoria(); let toccato = false; const chiesti = [];
+  const m = modulo({ storage: st, albero: new Proxy({}, { get() { toccato = true; } }), fetchFn: rete({}, chiesti) }); await attesa();
+  assert.equal(m.I18N.lang, "it"); assert.equal(toccato, false); assert.deepEqual(chiesti, []);
+  assert.deepEqual(st.log, ["get:sp_lang"], "l'unica cosa che fa è leggere la chiave");
 });

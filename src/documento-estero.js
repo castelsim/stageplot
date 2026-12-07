@@ -1,6 +1,6 @@
 /* ═══ DOCUMENTO PER L'ESTERO (17/11/2026, lotto «estero»: lacune P1 n. 5 e 6 dal caso di uno stage manager in tour negli USA) ═══
    Due scelte del PROGETTO (non dell'interfaccia), salvate nel documento e uguali in tutte le scene (CAMPI_DOCUMENTO):
-   - state.docLang  : "en" = documento in inglese; "it" = italiano scelto a mano (22/11/2026, L1); assente = «come l'app», che oggi è italiano, com'è sempre stato.
+   - state.docLang  : "en" = documento in inglese; "it" = italiano scelto a mano (22/11/2026, L1); assente = «come l'app»: italiano, tranne con l'app in inglese (docLingua(), L3.0).
    - state.docUnits : "ft" = piedi e pollici, "both" = metri e piedi. Assente = metri, com'è sempre stato.
    Un progetto che non le ha esce identico a prima: ogni funzione qui restituisce il testo di sempre se docLang/docUnits mancano.
 
@@ -20,7 +20,15 @@
    COWORK/STAGEPLOT/CONOSCENZA/GLOSSARIO_IT_EN.md (fuori dal repo). */
 var DOC_LINGUE={it:"Italiano", en:"English"};
 var DOC_UNITA={m:"metri", ft:"piedi e pollici (ft-in)", both:"metri e piedi"};
-function docLingua(){ return (typeof state!=="undefined" && state && state.docLang==="en") ? "en" : "it"; }
+/* La lingua del documento che CONTA (L3.0, 06/12/2026): scelta esplicita del progetto ("en" / "it"); se manca, «come l'app»: inglese solo se l'app è
+   in inglese, altrimenti italiano (la pseudo-lingua «xx» vale italiano). Così con l'app in inglese un progetto senza scelta mostra palco, nomi,
+   PDF e nomi dei file in inglese; con l'app in italiano tutto è come è sempre stato. Il progetto continua a salvare SOLO una scelta esplicita
+   (docLinguaScelta / docLinguaImposta non cambiano). */
+function docLingua(){
+  var v=(typeof state!=="undefined" && state) ? state.docLang : null;
+  if(v==="en" || v==="it") return v;
+  return (typeof I18N!=="undefined" && I18N && I18N.lang==="en") ? "en" : "it";
+}
 function docUnita(){ var u=(typeof state!=="undefined" && state) ? state.docUnits : null; return (u==="ft" || u==="both") ? u : "m"; }
 function docEn(){ return docLingua()==="en"; }
 function docAttivo(){ return docEn() || docUnita()!=="m"; }
