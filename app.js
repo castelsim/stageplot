@@ -8705,7 +8705,9 @@ function cosaMancaDmxLinee(){
                       : "Aggiungila dal catalogo (Console luci): da lì si disegna il cavo di ogni universo fino all'ultimo apparecchio.", []);
   if(luciSospeso() && !(state.elec && state.elec.on)) luciMotSenzaCorsa().forEach(function(st){   /* P2: con la corrente accesa lo dice già il suo avviso (stessa rule): una voce sola */
     voce("luci-mot:"+st.id, "luci-mot-corsa:"+st.id, "giallo", luciMotSenzaCorsaMsg(st), "Il cavo alla calata di una struttura che sale e scende ha un'asola pari alla corsa: scrivila nel pannello dell'americana (Motorizzata, corsa in cm).", [mostra([st])]); });
-  if(luciSospeso() && !(state.elec && state.elec.on) && D.calate) luciCalateSuPassaggi(D.calate).forEach(function(q){
+  /* P3 (C6): unione delle calate DMX e corrente, una voce per (struttura, estremo). Quelle della corrente le dice il suo avviso; qui le altre, anche a corrente accesa (struttura senza dorsale) */
+  var dettePass={}; if(luciSospeso() && state.elec && state.elec.on){ try{ ((elecResult()||{}).calateLuci||[]).forEach(function(k){ dettePass[k.st.id+":"+k.c.e]=1; }); }catch(_e){} }
+  if(luciSospeso() && D.calate) luciCalateSuPassaggi(D.calate.filter(function(k){ return !dettePass[k.st.id+":"+k.c.e]; })).forEach(function(q){
     voce("luci-pass:"+q.st.id+":"+q.e, "luci-calata-passaggio:"+q.st.id+":"+q.e, "giallo", luciCalataPassaggioMsg(q), "Dove si cammina il cavo che scende è un rischio d'inciampo: l'altro estremo della struttura, o un passacavo rampato.", [mostra([q.st])]); });
   var troppe=D.linee.filter(function(L){ return L.n>DMX_LINEA_MAX; });
   troppe.slice(0, DMX_MANCA_MAX).forEach(function(L){

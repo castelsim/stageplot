@@ -45955,6 +45955,22 @@ t("Luci P3 · C5: due calate e un cavo senza peso — «sugli estremi a e b», e
   try { const tx = A.luciPesoCaviTesto(S2); ok(tx.includes(", calata: 1 cavo a sbalzo sull'estremo a.") && tx.includes("Peso cavi da dichiarare (dmx)."), tx); }
   finally { A.LUCI_KGM.dmx = salvo; luReset(); }
 });
+t("Luci P3 · C6: calata sul passaggio segnalata anche con la corrente accesa SENZA dorsale (modo manuale, fari senza watt); una sola voce per struttura ed estremo", () => {
+  const scena = (modo, watt) => {
+    luReset(); add("consolaluci", 100, 760); A.state.elec.on = true; A.state.elec.mode = modo; add("distro32", 100, 80);
+    const S = luStr("americana", 600, 500, 600, { rig: { h: 500, calate: ["a"] } }), f = luFaro(S, -100); if (watt != null) f.watt = watt; add("scala", 300, 500); luDmx(); A.__elecRes = null; return S;
+  };
+  const conta = () => A.cosaManca().voci.filter((v) => /^La calata di .+ cade sul passaggio/.test(v.msg)).length;   /* per testo: gli avvisi della corrente arrivano al pannello senza `rule` */
+  const dmx = () => A.cosaMancaDmxLinee().filter((v) => /^luci-calata-passaggio:/.test(v.rule)).length;
+  try {
+    scena("manual"); eq((A.elecResult(true).dorsaliLuci || []).length, 0, "scena: corrente accesa, modo manuale, nessuna dorsale"); eq(dmx(), 1, "modo manuale: lo dice il DMX"); eq(conta(), 1, "una voce nel pannello");
+    scena("auto", 0); eq((A.elecResult(true).dorsaliLuci || []).length, 0, "scena: faro senza watt, nessuna dorsale"); eq(dmx(), 1, "senza watt: lo dice il DMX"); eq(conta(), 1);
+    scena("auto"); ok(A.elecResult(true).dorsaliLuci.length === 1, "scena: con la dorsale"); eq(A.elecResult().issues.filter((i) => /^luci-calata-passaggio:/.test(i.rule || "")).length, 1, "lo dice la corrente"); eq(dmx(), 0, "e il DMX non lo ripete"); eq(conta(), 1, "una voce sola nel pannello");
+    /* due strutture, una con la dorsale e una senza: ognuna detta una volta */
+    scena("auto"); const S2 = luStr("truss", 600, 650, 600, { rig: { h: 400, calate: ["a"] } }); luFaro(S2, -100).watt = 0; add("scala", 300, 650); A.__elecRes = null; A.__cabRes = null;
+    eq((A.elecResult(true).dorsaliLuci || []).length, 1, "scena: una sola dorsale"); eq(dmx(), 1, "il DMX dice solo la calata che la corrente non ha"); eq(conta(), 2, "due calate, due voci");
+  } finally { luReset(); }
+});
 /*P3_FINE*/
 await Promise.all(attese);   /* i test asincroni registrati dopo il primo «await» (Versioni L4) si aspettano prima del riepilogo */
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
