@@ -46069,6 +46069,9 @@ t("Luci P4 · D2: riga della dorsale con cavo e connettore e le due correnti det
     luP4(); let d = luPdfVero(); A.elecLinesPdf(d); let T = d.testi.map((x) => x.t);
     ok(T.some((x) => /^A1: distro Q1 #\d+ → calata a → 4 fari · 5G2,5 · CEE 16 A 5p · \d+ m$/.test(x)), "riga: " + JSON.stringify(T.filter((x) => /^A1:/.test(x))));
     ok(T.some((x) => /^corrente: fase più carica [\d,]+ A · totale [\d,]+ A sulle tre fasi$/.test(x)), "le due correnti");
+    { const dl = A.elecResult().dorsaliLuci[0], v = (n) => n.toFixed(1).replace(".", ",");   /* i numeri, non solo la forma della frase */
+      ok(v(dl.imax) !== v(dl.a), "scena: la fase più carica non è il totale");
+      ok(T.includes("corrente: fase più carica " + v(dl.imax) + " A · totale " + v(dl.a) + " A sulle tre fasi"), "attesi " + v(dl.imax) + " e " + v(dl.a) + ": " + JSON.stringify(T.filter((x) => /^corrente/.test(x)))); }
     ok(T.some((x) => /^Dorsale luci A1 \(calata a, 3 fasi\)/.test(x)), "caduta: " + JSON.stringify(T.filter((x) => /^Dorsale luci/.test(x))));
     ok(T.join(" ").includes("Dorsale luci trifase: A = corrente della fase più carica"), "nota della caduta");
     luP4({ phase3: false, terra: false }); d = luPdfVero(); A.elecLinesPdf(d); T = d.testi.map((x) => x.t);
