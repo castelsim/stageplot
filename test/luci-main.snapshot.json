@@ -1,0 +1,623 @@
+{
+ "A": {
+  "doc": "{\"_doc\":1,\"variants\":[{\"id\":\"_\",\"name\":\"Variante 1\",\"state\":{\"_v\":5,\"approval\":{\"at\":\"\",\"by\":\"\"},\"buses\":[],\"cab\":{\"auto\":true,\"home\":null,\"lockIn\":false,\"lockOut\":false,\"looms\":true,\"manual\":{},\"margin\":30,\"mode\":\"manual\",\"monOrder\":null,\"on\":false,\"opacity\":100,\"order\":null,\"servizio\":null,\"showChannels\":true,\"showLabels\":true,\"showLengths\":true,\"style\":\"dir\",\"styleOut\":\"dir\"},\"contacts\":[],\"dmx\":{\"linee\":true,\"on\":true},\"docLang\":\"it\",\"elec\":{\"auto\":true,\"labelMode\":\"hover\",\"manual\":{},\"mode\":\"auto\",\"on\":true,\"opacity\":100,\"phase3\":true,\"showLabels\":true,\"showLengths\":true,\"style\":\"dir\",\"uplinks\":{}},\"evDate\":\"2026-12-10\",\"inputs\":[],\"items\":[{\"d\":30,\"id\":\"_\",\"label\":\"Distro 1\",\"rot\":0,\"type\":\"distro32\",\"w\":40,\"x\":60,\"y\":60},{\"d\":60,\"id\":\"_\",\"label\":\"Console luci\",\"rot\":0,\"type\":\"consolaluci\",\"w\":100,\"x\":100,\"y\":700},{\"d\":15,\"dmxOut\":4,\"id\":\"_\",\"label\":\"SPLIT DMX\",\"rot\":0,\"type\":\"dmxsplit\",\"w\":48,\"x\":100,\"y\":400},{\"d\":30,\"id\":\"_\",\"label\":\"Truss\",\"rig\":{\"h\":500},\"rot\":0,\"type\":\"truss\",\"w\":600,\"x\":400,\"y\":100},{\"d\":22,\"dmx\":{\"a\":1,\"ch\":4,\"u\":1},\"id\":\"_\",\"label\":\"PAR / Wash\",\"mount\":{\"h\":500,\"mode\":\"hung\"},\"rot\":0,\"type\":\"parluci\",\"w\":22,\"x\":200,\"y\":100},{\"d\":22,\"dmx\":{\"a\":5,\"ch\":4,\"u\":1},\"id\":\"_\",\"label\":\"PAR / Wash\",\"mount\":{\"h\":500,\"mode\":\"hung\"},\"rot\":0,\"type\":\"parluci\",\"w\":22,\"x\":300,\"y\":100},{\"d\":22,\"dmx\":{\"a\":9,\"ch\":4,\"u\":1},\"id\":\"_\",\"label\":\"PAR / Wash\",\"mount\":{\"h\":500,\"mode\":\"hung\"},\"rot\":0,\"type\":\"parluci\",\"w\":22,\"x\":400,\"y\":100},{\"d\":22,\"dmx\":{\"a\":13,\"ch\":4,\"u\":1},\"id\":\"_\",\"label\":\"PAR / Wash\",\"mount\":{\"h\":500,\"mode\":\"hung\"},\"rot\":0,\"type\":\"parluci\",\"w\":22,\"x\":500,\"y\":100},{\"d\":22,\"dmx\":{\"a\":17,\"ch\":4,\"u\":1},\"id\":\"_\",\"label\":\"PAR / Wash\",\"rot\":0,\"type\":\"parluci\",\"w\":22,\"x\":800,\"y\":300},{\"d\":22,\"dmx\":{\"a\":21,\"ch\":4,\"t\":true,\"u\":1},\"id\":\"_\",\"label\":\"PAR / Wash\",\"rot\":0,\"type\":\"parluci\",\"w\":22,\"x\":800,\"y\":380}],\"layerAudio\":false,\"layerPower\":false,\"lights\":{\"blackout\":null,\"mood\":\"\",\"rows\":[]},\"lookDefault\":\"illustrato\",\"luogo\":\"Luogo di prova\",\"mond\":{\"locked\":false,\"manual\":{},\"on\":false,\"opacity\":100,\"style\":\"dir\"},\"namesMode\":\"auto\",\"outputs\":[],\"pdfHeader\":\"\",\"printFrame\":null,\"production\":{\"asked\":false,\"depts\":[],\"systems\":{\"luci\":{\"ans\":null,\"note\":\"\"},\"playback\":{\"ans\":null,\"note\":\"\"},\"recaudio\":{\"ans\":null,\"note\":\"\"},\"recvideo\":{\"ans\":null,\"note\":\"\"},\"streaming\":{\"ans\":null,\"note\":\"\"},\"video\":{\"ans\":null,\"note\":\"\"}}},\"rider\":{},\"shareOpts\":{\"contacts\":false,\"copy\":true},\"stage\":{\"blocks\":[{\"d\":800,\"w\":1200,\"x\":0,\"y\":0}],\"d\":800,\"w\":1200},\"status\":\"bozza\",\"techContact\":\"\",\"tipoEvento\":\"concerto\",\"titolo\":\"Prova luci\",\"venue\":null,\"zones\":[]}}]}",
+  "dmx": {
+   "on": true,
+   "tronchi": 1,
+   "linee": [
+    {
+     "nome": "U1",
+     "n": 6,
+     "lenM": 31.58,
+     "tratte": [
+      [
+       "dmxsplit@100,400",
+       "parluci@200,100",
+       4,
+       5,
+       10,
+       10
+      ],
+      [
+       "parluci@200,100",
+       "parluci@300,100",
+       1,
+       0,
+       1.7,
+       3
+      ],
+      [
+       "parluci@300,100",
+       "parluci@400,100",
+       1,
+       0,
+       1.7,
+       3
+      ],
+      [
+       "parluci@400,100",
+       "parluci@500,100",
+       1,
+       0,
+       1.7,
+       3
+      ],
+      [
+       "parluci@500,100",
+       "parluci@800,300",
+       5,
+       5,
+       11.1,
+       15
+      ],
+      [
+       "parluci@800,300",
+       "parluci@800,380",
+       0.8,
+       0,
+       1.48,
+       3
+      ]
+     ]
+    }
+   ]
+  },
+  "elec": {
+   "loadLinks": [
+    [
+     "parluci@200,100",
+     "Q1",
+     0,
+     1.8,
+     5,
+     7.58,
+     10,
+     1,
+     [
+      [
+       60,
+       60
+      ],
+      [
+       200,
+       100
+      ]
+     ],
+     0.064668
+    ],
+    [
+     "parluci@300,100",
+     "Q1",
+     1,
+     2.8,
+     5,
+     8.68,
+     10,
+     2,
+     [
+      [
+       60,
+       60
+      ],
+      [
+       300,
+       100
+      ]
+     ],
+     0.074052
+    ],
+    [
+     "parluci@400,100",
+     "Q1",
+     2,
+     3.8,
+     5,
+     9.78,
+     10,
+     3,
+     [
+      [
+       60,
+       60
+      ],
+      [
+       400,
+       100
+      ]
+     ],
+     0.083436
+    ],
+    [
+     "parluci@500,100",
+     "Q1",
+     0,
+     4.8,
+     5,
+     10.88,
+     15,
+     4,
+     [
+      [
+       60,
+       60
+      ],
+      [
+       500,
+       100
+      ]
+     ],
+     0.092821
+    ],
+    [
+     "parluci@800,300",
+     "Q1",
+     1,
+     9.8,
+     0,
+     11.38,
+     15,
+     5,
+     [
+      [
+       60,
+       60
+      ],
+      [
+       800,
+       300
+      ]
+     ],
+     0.097087
+    ],
+    [
+     "parluci@800,380",
+     "Q1",
+     2,
+     10.6,
+     0,
+     12.26,
+     15,
+     6,
+     [
+      [
+       60,
+       60
+      ],
+      [
+       800,
+       380
+      ]
+     ],
+     0.104594
+    ],
+    [
+     "consolaluci@100,700",
+     "Q1",
+     0,
+     6.8,
+     0,
+     8.08,
+     10,
+     7,
+     [
+      [
+       60,
+       60
+      ],
+      [
+       100,
+       700
+      ]
+     ],
+     0.045955
+    ],
+    [
+     "dmxsplit@100,400",
+     "Q1",
+     1,
+     3.8,
+     0,
+     4.78,
+     5,
+     8,
+     [
+      [
+       60,
+       60
+      ],
+      [
+       100,
+       400
+      ]
+     ],
+     0.001359
+    ]
+   ],
+   "uplinks": 0,
+   "feeds": [],
+   "distros": [
+    [
+     "Q1",
+     [
+      1.73913,
+      1.326087,
+      1.304348
+     ],
+     1005
+    ]
+   ],
+   "issues": [],
+   "chiavi": [
+    "capW",
+    "distros",
+    "feeds",
+    "issues",
+    "loadLinks",
+    "loads",
+    "pending",
+    "phase3",
+    "senzaW",
+    "supply",
+    "totA",
+    "totW",
+    "unassigned",
+    "upPend",
+    "uplinks"
+   ]
+  },
+  "mat": {
+   "xlr": {},
+   "ret": {},
+   "xlrTot": {},
+   "mc": {},
+   "el": {
+    "5": 1,
+    "10": 4,
+    "15": 3
+   },
+   "elCee": {},
+   "elDor": {},
+   "nXlr": 0,
+   "nMc": 0,
+   "nEl": 8,
+   "nDor": 0,
+   "metriXlr": 0,
+   "metriMc": 0,
+   "testo": {
+    "xlr": "",
+    "mc": "",
+    "el": "1× 5 m · 4× 10 m · 3× 15 m",
+    "elCee": "",
+    "elDor": ""
+   }
+  },
+  "svg": "d7c947686b0b43140daf38e603ba4e5eac5b22940dca09041de40701e2ad176d",
+  "svg2": "9e69e31ee71c675c6297877ccc37946cba717bfa00ae38baaa664708b30d357e",
+  "pdf": "3c9876ffeca47b2bba82b715c797cee3d9908987819689570b077b14af3a0ff6",
+  "pdfPagine": 7
+ },
+ "B": {
+  "doc": "{\"_doc\":1,\"variants\":[{\"id\":\"_\",\"name\":\"Variante 1\",\"state\":{\"_v\":5,\"approval\":{\"at\":\"\",\"by\":\"\"},\"buses\":[],\"cab\":{\"auto\":true,\"home\":null,\"lockIn\":false,\"lockOut\":false,\"looms\":true,\"manual\":{},\"margin\":30,\"mode\":\"auto\",\"monOrder\":null,\"on\":true,\"opacity\":100,\"order\":null,\"servizio\":null,\"showChannels\":true,\"showLabels\":true,\"showLengths\":true,\"style\":\"dir\",\"styleOut\":\"dir\"},\"contacts\":[],\"dmx\":{\"on\":true},\"docLang\":\"it\",\"elec\":{\"auto\":true,\"labelMode\":\"hover\",\"manual\":{},\"mode\":\"auto\",\"on\":true,\"opacity\":100,\"phase3\":true,\"showLabels\":true,\"showLengths\":true,\"style\":\"dir\",\"uplinks\":{}},\"evDate\":\"2026-12-10\",\"inputs\":[],\"items\":[{\"d\":30,\"id\":\"_\",\"label\":\"Distro 1\",\"rot\":0,\"type\":\"distro32\",\"w\":40,\"x\":100,\"y\":80},{\"d\":30,\"id\":\"_\",\"label\":\"Distro 2\",\"rot\":0,\"type\":\"distro32\",\"w\":40,\"x\":1000,\"y\":80},{\"d\":60,\"id\":\"_\",\"label\":\"Console luci\",\"rot\":0,\"type\":\"consolaluci\",\"w\":100,\"x\":600,\"y\":700},{\"d\":30,\"id\":\"_\",\"label\":\"Truss\",\"rig\":{\"h\":450},\"rot\":0,\"type\":\"truss\",\"w\":800,\"x\":600,\"y\":250},{\"d\":22,\"dmx\":{\"a\":1,\"ch\":4,\"u\":1},\"id\":\"_\",\"label\":\"PAR / Wash\",\"mount\":{\"h\":450,\"mode\":\"hung\"},\"rot\":0,\"type\":\"parluci\",\"w\":22,\"x\":300,\"y\":250},{\"d\":22,\"dmx\":{\"a\":5,\"ch\":4,\"u\":1},\"id\":\"_\",\"label\":\"PAR / Wash\",\"mount\":{\"h\":450,\"mode\":\"hung\"},\"rot\":0,\"type\":\"parluci\",\"w\":22,\"x\":420,\"y\":250},{\"d\":22,\"dmx\":{\"a\":9,\"ch\":4,\"u\":1},\"id\":\"_\",\"label\":\"PAR / Wash\",\"mount\":{\"h\":450,\"mode\":\"hung\"},\"rot\":0,\"type\":\"parluci\",\"w\":22,\"x\":540,\"y\":250},{\"d\":22,\"dmx\":{\"a\":13,\"ch\":4,\"u\":1},\"id\":\"_\",\"label\":\"PAR / Wash\",\"mount\":{\"h\":450,\"mode\":\"hung\"},\"rot\":0,\"type\":\"parluci\",\"w\":22,\"x\":660,\"y\":250},{\"d\":22,\"dmx\":{\"a\":17,\"ch\":4,\"u\":1},\"id\":\"_\",\"label\":\"PAR / Wash\",\"mount\":{\"h\":450,\"mode\":\"hung\"},\"rot\":0,\"type\":\"parluci\",\"w\":22,\"x\":780,\"y\":250},{\"d\":22,\"dmx\":{\"a\":21,\"ch\":4,\"u\":1},\"id\":\"_\",\"label\":\"PAR / Wash\",\"mount\":{\"h\":450,\"mode\":\"hung\"},\"rot\":0,\"type\":\"parluci\",\"w\":22,\"x\":900,\"y\":250},{\"d\":28,\"id\":\"_\",\"label\":\"Ampli chitarra 1\",\"rot\":0,\"type\":\"comboamp\",\"w\":66,\"x\":600,\"y\":500}],\"layerAudio\":false,\"layerPower\":false,\"lights\":{\"blackout\":null,\"mood\":\"\",\"rows\":[]},\"lookDefault\":\"illustrato\",\"luogo\":\"Luogo di prova\",\"mond\":{\"locked\":false,\"manual\":{},\"on\":false,\"opacity\":100,\"style\":\"dir\"},\"namesMode\":\"auto\",\"outputs\":[],\"pdfHeader\":\"\",\"printFrame\":null,\"production\":{\"asked\":false,\"depts\":[],\"systems\":{\"luci\":{\"ans\":null,\"note\":\"\"},\"playback\":{\"ans\":null,\"note\":\"\"},\"recaudio\":{\"ans\":null,\"note\":\"\"},\"recvideo\":{\"ans\":null,\"note\":\"\"},\"streaming\":{\"ans\":null,\"note\":\"\"},\"video\":{\"ans\":null,\"note\":\"\"}}},\"rider\":{},\"shareOpts\":{\"contacts\":false,\"copy\":true},\"stage\":{\"blocks\":[{\"d\":800,\"w\":1200,\"x\":0,\"y\":0}],\"d\":800,\"w\":1200},\"status\":\"bozza\",\"techContact\":\"\",\"tipoEvento\":\"concerto\",\"titolo\":\"Prova luci\",\"venue\":null,\"zones\":[]}}]}",
+  "dmx": {
+   "on": false,
+   "tronchi": 0,
+   "linee": []
+  },
+  "elec": {
+   "loadLinks": [
+    [
+     "parluci@300,250",
+     "Q1",
+     0,
+     3.7,
+     4.5,
+     9.17,
+     10,
+     1,
+     [
+      [
+       100,
+       80
+      ],
+      [
+       300,
+       250
+      ]
+     ],
+     0.078232
+    ],
+    [
+     "parluci@420,250",
+     "Q1",
+     1,
+     4.9,
+     4.5,
+     10.49,
+     15,
+     2,
+     [
+      [
+       100,
+       80
+      ],
+      [
+       420,
+       250
+      ]
+     ],
+     0.089494
+    ],
+    [
+     "parluci@540,250",
+     "Q1",
+     2,
+     6.1,
+     4.5,
+     11.81,
+     15,
+     3,
+     [
+      [
+       100,
+       80
+      ],
+      [
+       540,
+       250
+      ]
+     ],
+     0.100755
+    ],
+    [
+     "parluci@660,250",
+     "Q2",
+     0,
+     5.1,
+     4.5,
+     10.71,
+     15,
+     1,
+     [
+      [
+       1000,
+       80
+      ],
+      [
+       660,
+       250
+      ]
+     ],
+     0.091371
+    ],
+    [
+     "parluci@780,250",
+     "Q2",
+     1,
+     3.9,
+     4.5,
+     9.39,
+     10,
+     2,
+     [
+      [
+       1000,
+       80
+      ],
+      [
+       780,
+       250
+      ]
+     ],
+     0.080109
+    ],
+    [
+     "parluci@900,250",
+     "Q2",
+     2,
+     2.7,
+     4.5,
+     8.07,
+     10,
+     3,
+     [
+      [
+       1000,
+       80
+      ],
+      [
+       900,
+       250
+      ]
+     ],
+     0.068848
+    ],
+    [
+     "comboamp@600,500",
+     "Q2",
+     0,
+     15.8,
+     0,
+     17.98,
+     20,
+     4,
+     [
+      [
+       1000,
+       80
+      ],
+      [
+       600,
+       500
+      ]
+     ],
+     0.153393
+    ],
+    [
+     "consolaluci@600,700",
+     "Q2",
+     1,
+     13.8,
+     0,
+     15.78,
+     20,
+     5,
+     [
+      [
+       1000,
+       80
+      ],
+      [
+       600,
+       700
+      ]
+     ],
+     0.08975
+    ]
+   ],
+   "uplinks": 0,
+   "feeds": [],
+   "distros": [
+    [
+     "Q1",
+     [
+      0.652174,
+      0.652174,
+      0.652174
+     ],
+     450
+    ],
+    [
+     "Q2",
+     [
+      1.304348,
+      1.086957,
+      0.652174
+     ],
+     700
+    ]
+   ],
+   "issues": [],
+   "chiavi": [
+    "capW",
+    "distros",
+    "feeds",
+    "issues",
+    "loadLinks",
+    "loads",
+    "pending",
+    "phase3",
+    "senzaW",
+    "supply",
+    "totA",
+    "totW",
+    "unassigned",
+    "upPend",
+    "uplinks"
+   ]
+  },
+  "mat": {
+   "xlr": {
+    "5": 1
+   },
+   "ret": {},
+   "xlrTot": {
+    "5": 1
+   },
+   "mc": {
+    "15": 1
+   },
+   "el": {
+    "10": 3,
+    "15": 3,
+    "20": 2
+   },
+   "elCee": {},
+   "elDor": {},
+   "nXlr": 1,
+   "nMc": 1,
+   "nEl": 8,
+   "nDor": 0,
+   "metriXlr": 5,
+   "metriMc": 15,
+   "testo": {
+    "xlr": "1× 5 m",
+    "mc": "1× 15 m",
+    "el": "3× 10 m · 3× 15 m · 2× 20 m",
+    "elCee": "",
+    "elDor": ""
+   }
+  },
+  "svg": "bab609584fd3b16afefb9ccb0c6d06241cb43e3122112cb0d77e7a66d6d9d055",
+  "svg2": "6fe2f5c90d806de768700d4126862a97105d66ef45fcb9a6c80a1683caeba7b1",
+  "pdf": "e5137d31bf3b75b5599503146d93866e8f8656e9d784277a938f198e88326eb5",
+  "pdfPagine": 6
+ },
+ "C": {
+  "doc": "{\"_doc\":1,\"variants\":[{\"id\":\"_\",\"name\":\"Variante 1\",\"state\":{\"_v\":5,\"approval\":{\"at\":\"\",\"by\":\"\"},\"buses\":[],\"cab\":{\"auto\":true,\"home\":null,\"lockIn\":false,\"lockOut\":false,\"looms\":true,\"manual\":{},\"margin\":30,\"mode\":\"auto\",\"monOrder\":null,\"on\":true,\"opacity\":100,\"order\":null,\"servizio\":null,\"showChannels\":true,\"showLabels\":true,\"showLengths\":true,\"style\":\"dir\",\"styleOut\":\"dir\"},\"contacts\":[],\"docLang\":\"it\",\"elec\":{\"auto\":true,\"labelMode\":\"hover\",\"manual\":{},\"on\":false,\"opacity\":100,\"phase3\":true,\"showLabels\":true,\"showLengths\":true,\"style\":\"dir\",\"uplinks\":{}},\"evDate\":\"2026-12-10\",\"inputs\":[],\"items\":[{\"d\":120,\"donna\":false,\"id\":\"_\",\"label\":\"Cantante 1\",\"leggio\":false,\"mano\":false,\"rot\":0,\"type\":\"cantante\",\"w\":70,\"x\":500,\"y\":500},{\"d\":52,\"id\":\"_\",\"label\":\"Wedge 1\",\"rot\":0,\"type\":\"wedge\",\"w\":60,\"x\":500,\"y\":650},{\"d\":17,\"id\":\"_\",\"label\":\"STAGEBOX\",\"rot\":0,\"type\":\"stagebox\",\"w\":33,\"x\":900,\"y\":150}],\"layerAudio\":false,\"layerPower\":false,\"lights\":{\"blackout\":null,\"mood\":\"\",\"rows\":[]},\"lookDefault\":\"illustrato\",\"luogo\":\"Luogo di prova\",\"mond\":{\"locked\":false,\"manual\":{},\"on\":false,\"opacity\":100,\"style\":\"dir\"},\"namesMode\":\"auto\",\"outputs\":[],\"pdfHeader\":\"\",\"printFrame\":null,\"production\":{\"asked\":false,\"depts\":[],\"systems\":{\"luci\":{\"ans\":null,\"note\":\"\"},\"playback\":{\"ans\":null,\"note\":\"\"},\"recaudio\":{\"ans\":null,\"note\":\"\"},\"recvideo\":{\"ans\":null,\"note\":\"\"},\"streaming\":{\"ans\":null,\"note\":\"\"},\"video\":{\"ans\":null,\"note\":\"\"}}},\"rider\":{},\"shareOpts\":{\"contacts\":false,\"copy\":true},\"stage\":{\"blocks\":[{\"d\":800,\"w\":1200,\"x\":0,\"y\":0}],\"d\":800,\"w\":1200},\"status\":\"bozza\",\"techContact\":\"\",\"tipoEvento\":\"concerto\",\"titolo\":\"Prova luci\",\"venue\":null,\"zones\":[]}}]}",
+  "dmx": {
+   "on": false,
+   "tronchi": 0,
+   "linee": []
+  },
+  "elec": {
+   "loadLinks": [],
+   "uplinks": 0,
+   "feeds": [],
+   "distros": [],
+   "issues": [
+    "1 carichi da collegare: seleziona l'elemento e trascina dal pallino ambra a un distro."
+   ],
+   "chiavi": [
+    "capW",
+    "distros",
+    "feeds",
+    "issues",
+    "loadLinks",
+    "loads",
+    "pending",
+    "phase3",
+    "senzaW",
+    "supply",
+    "totA",
+    "totW",
+    "unassigned",
+    "upPend",
+    "uplinks"
+   ]
+  },
+  "mat": {
+   "xlr": {
+    "15": 1
+   },
+   "ret": {
+    "15": 1
+   },
+   "xlrTot": {
+    "15": 2
+   },
+   "mc": {
+    "15": 1
+   },
+   "el": {},
+   "elCee": {},
+   "elDor": {},
+   "nXlr": 2,
+   "nMc": 1,
+   "nEl": 0,
+   "nDor": 0,
+   "metriXlr": 30,
+   "metriMc": 15,
+   "testo": {
+    "xlr": "2× 15 m",
+    "mc": "1× 15 m",
+    "el": "",
+    "elCee": "",
+    "elDor": ""
+   }
+  },
+  "svg": "2bfb9017e6a6b4b46d10da6e7c91c0903d82da7b96c46cc9c543754feee5d15f",
+  "svg2": "2bfb9017e6a6b4b46d10da6e7c91c0903d82da7b96c46cc9c543754feee5d15f",
+  "pdf": "1daa42bfe35741b8be1866709ef54f76d4e8facb51daf1e8666da79d3caa6165",
+  "pdfPagine": 4
+ }
+}

@@ -1105,6 +1105,14 @@
         <div id="pRigPeso" class="prop-hint" style="margin-top:6px"></div>
         <button type="button" class="btn" id="pRigTutte" style="margin-top:6px">Numera tutte le americane</button>
       </div>
+      <div id="pRigCalataWrap" style="display:none;margin-top:8px"><label>Calata <small class="lbl-note">— dove i cavi delle luci scendono a terra</small></label>
+        <div class="seg" id="pRigCalata" role="group" aria-label="Calata dei cavi luci">
+          <button type="button" class="adv-btn" data-cal="auto" title="La più vicina al quadro o alla console">Automatica</button>
+          <button type="button" class="adv-btn" data-cal="a" title="Estremo sinistro della struttura">Sinistro</button>
+          <button type="button" class="adv-btn" data-cal="b" title="Estremo destro della struttura">Destro</button>
+          <button type="button" class="adv-btn" data-cal="ab" title="Calata a tutti e due gli estremi">Tutti e due</button>
+        </div>
+      </div>
     </div>
     <!-- PATCH DMX (C3, 26/11/2026): gruppo «DMX» del pannello, solo con «Opzioni complete». A patch spenta c'è un solo pulsante. -->
     <div id="pDmxPatchWrap" style="display:none"><label>DMX <small class="lbl-note">— canali, universo e indirizzo</small></label>
@@ -1151,6 +1159,9 @@
               <select id="pDxCavo"><option value="dmx">Cavo DMX 110 Ω (schermato)</option><option value="xlr">XLR microfonico</option></select></div>
             <button type="button" class="btn" id="pDxLineeSpegni" style="margin-top:8px" title="Toglie le linee da questa versione: i terminatori sugli apparecchi restano, per riaccenderle">Spegni le linee</button>
           </div>
+          <!-- LUCI SOSPESE (P1, 07/12/2026): lo stesso interruttore sta anche nel layer Elettrico -->
+          <label class="chk" id="pLuciSospWrap" style="margin-top:10px" title="Cavi DMX e di corrente delle luci appese: lungo l'americana, con una calata a terra per struttura"><input type="checkbox" id="pLuciSosp"> Cavi luci lungo le strutture (calate)</label>
+          <div class="prop-hint">I cavi delle luci appese corrono sull'americana e scendono a terra in un punto solo.</div>
         </div>
       </div>
     </div>
@@ -10492,6 +10503,48 @@ function dmxTratta(da, a, OBS){
   var cm=_cabDisegnata(pts, OBS, ex), salita=cabSalitaM(da, a), lenM=cabLenFinale(cm, salita);   /* D4: + salita/discesa dei fari appesi */
   return {da:da, a:a, pts:pts, ex:ex, pathM:cm/100, salitaM:salita, lenM:lenM, cut:cabCut(lenM)};
 }
+/* ── LUCI SOSPESE · DMX (P1): catena per struttura dalla calata, in ordine di `s`; stesse tratte `{da, a, pts, ex, pathM, salitaM, lenM, cut}` di sempre + `sosp`, `seg`, `disegno`.
+   Chiamate solo con `luciSospeso()`; senza, nessuna di queste funzioni gira. `calata(st)` = {st, c} (una per struttura, la stessa della corrente). */
+function dmxOrdinaSosp(da, righe, calata){
+  var left=righe.slice(), cx=da.x, cy=da.y, out=[], key=dmxGruppiChiavi(righe), sup={};
+  righe.forEach(function(r){ var s=hangSupportOf(r.it); if(s) sup[r.it.id]=s; });
+  function dist(r){ var s=sup[r.it.id], x=r.it.x, y=r.it.y; if(s){ var c=calata(s).c; x=c.x; y=c.y; } return Math.abs(x-cx)+Math.abs(y-cy); }   /* un faro su struttura «sta» alla sua calata: è lì che si arriva da terra */
+  function piuVicino(l){ var bi=0, bd=Infinity; for(var i=0;i<l.length;i++){ var d=dist(l[i]); if(d<bd-1e-9){ bd=d; bi=i; } } return bi; }
+  while(left.length){
+    var k=key[left[piuVicino(left)].it.id], grp=left.filter(function(r){ return key[r.it.id]===k; });
+    left=left.filter(function(r){ return key[r.it.id]!==k; });
+    var s0=sup[grp[0].it.id];
+    if(s0){   /* una struttura si percorre tutta, in ordine di `s` a partire dalla calata; poi si torna alla calata */
+      var c=calata(s0).c;
+      grp.sort(function(a, b){ return (Math.abs(strS(s0, a.it)-c.s)-Math.abs(strS(s0, b.it)-c.s)) || dmxOrdXY(a.it, b.it); });
+      grp.forEach(function(r){ out.push(r); }); cx=c.x; cy=c.y;
+    } else { while(grp.length){ var r=grp.splice(piuVicino(grp), 1)[0]; out.push(r); cx=r.it.x; cy=r.it.y; } }
+  }
+  return out;
+}
+/* una tratta fra `da` e `a` (apparecchi o l'origine). Nessuno dei due su una struttura → la tratta di sempre (dmxTratta). */
+function dmxTrattaSosp(da, a, OBS, calata){
+  var sa=hangSupportOf(da), sb=hangSupportOf(a);
+  if(!sa && !sb) return dmxTratta(da, a, OBS);
+  var ca=sa ? calata(sa).c : null, cb=sb ? calata(sb).c : null, sA=sa ? strS(sa, da) : 0, sB=sb ? strS(sb, a) : 0, seg, disegno=[], pts, ex={};
+  ex[da.id]=1; ex[a.id]=1;
+  if(sa && sa===sb){   /* stessa struttura: il cavo corre sull'asse, niente terra né salita */
+    seg={terraM:0, salitaM:0, asseM:Math.abs(sA-sB)/100, scortaM:CAB_LEN_SCORTA};
+    pts=[[Math.round(da.x), Math.round(da.y)], [Math.round(a.x), Math.round(a.y)]];
+    disegno.push({k:"asse", pts:[strPunto(sa, sA, LUCI_OFF_DMX), strPunto(sa, sB, LUCI_OFF_DMX)]});
+  } else {
+    var pa=ca ? [Math.round(ca.x), Math.round(ca.y)] : [Math.round(da.x), Math.round(da.y)], pb=cb ? [Math.round(cb.x), Math.round(cb.y)] : [Math.round(a.x), Math.round(a.y)];
+    if(sa) luciCalataEsclusi(ex, sa, ca); if(sb) luciCalataEsclusi(ex, sb, cb);
+    pts=[pa, pb];
+    var cm=_cabDisegnata(pts, OBS, ex), qa=sa ? strQuotaCm(sa) : cabQuotaCm(da), qb=sb ? strQuotaCm(sb) : cabQuotaCm(a);
+    seg={terraM:cm/100, salitaM:(qa+qb)/100, asseM:((sa ? Math.abs(sA-ca.s) : 0)+(sb ? Math.abs(sB-cb.s) : 0))/100, scortaM:CAB_LEN_SCORTA};
+    if(sa) disegno.push({k:"asse", pts:[strPunto(sa, sA, LUCI_OFF_DMX), strPunto(sa, ca.s, LUCI_OFF_DMX), {x:ca.x, y:ca.y}]});
+    disegno.push({k:"terra", pts:pts, ex:ex});
+    if(sb) disegno.push({k:"asse", pts:[{x:cb.x, y:cb.y}, strPunto(sb, cb.s, LUCI_OFF_DMX), strPunto(sb, sB, LUCI_OFF_DMX)]});
+  }
+  var lenM=seg.terraM*CAB_LEN_K+seg.salitaM+seg.asseM+seg.scortaM;   /* LU-4: la lunghezza è la somma dei segmenti, e il foglio mostra la stessa somma */
+  return {da:da, a:a, pts:pts, ex:ex, pathM:seg.terraM, salitaM:seg.salitaM, lenM:lenM, cut:cabCut(lenM), sosp:true, seg:seg, disegno:disegno};
+}
 /* → {on, senzaConsole, cavoXlr, tronchi:[tratta + u], splitter:[{it, universi, uscite, perUniverso, termInterna}],
       linee:[{key, nome, u, ramo, sp, tronco, righe, tratte, n, lenM, ultimo, term, termInterna, termMezzo:[riga]}]}
    Una linea per universo (con apparecchi che hanno universo e canali); con lo splitter un ramo per uscita usata. */
@@ -10505,6 +10558,9 @@ function dmxLinee(){
   us.sort(function(a, b){ return a-b; });
   var desk=dmxConsole(); if(!desk){ out.senzaConsole=true; out.consoleInRack=dmxConsoleInRack(); return out; }
   var OBS=obstacleRects(), idx=0, mappa={};
+  var sosp=luciSospeso(), Esp=null, calMemo={}, orgCal=null;   /* luci sospese (P1): una calata per struttura, la stessa della corrente */
+  if(sosp && state.elec && state.elec.on){ try{ Esp=elecResult(); }catch(_e){ Esp=null; } }
+  function calata(st){ if(!calMemo[st.id]) calMemo[st.id]={st:st, c:strCalata(st, luciOrigineCalata(st, Esp, orgCal))}; return calMemo[st.id]; }
   dmxSplitterList().forEach(function(sp){   /* gli ingressi dello splitter prendono gli universi in ordine */
     var nIn=Math.max(1, Math.min(4, Math.round(sp.dmxIn||1))), nOut=Math.max(1, Math.min(16, Math.round(sp.dmxOut||8)));
     var mine=[]; while(mine.length<Math.min(nIn, nOut) && idx<us.length) mine.push(us[idx++]);
@@ -10516,13 +10572,14 @@ function dmxLinee(){
   us.forEach(function(u){
     var righe=per[u], m=mappa[u], origine=m ? m.sp : desk, tronco=null;
     if(m){ tronco=dmxTratta(desk, m.sp, OBS); tronco.u=u; out.tronchi.push(tronco); }
-    var catena=dmxOrdina(origine, righe);
+    orgCal=origine;
+    var catena=sosp ? dmxOrdinaSosp(origine, righe, calata) : dmxOrdina(origine, righe);
     var b=m ? Math.min(m.k, Math.max(1, Math.ceil(righe.length/DMX_LINEA_MAX))) : 1, dim=Math.ceil(catena.length/b);
     for(var i=0;i<b;i++){
       var seg=catena.slice(i*dim, (i+1)*dim); if(!seg.length) continue;
-      if(b>1) seg=dmxOrdina(origine, seg);   /* ogni ramo parte dal SUO apparecchio più vicino allo splitter, non da dove finiva il ramo prima */
+      if(b>1) seg=sosp ? dmxOrdinaSosp(origine, seg, calata) : dmxOrdina(origine, seg);   /* ogni ramo parte dal SUO apparecchio più vicino allo splitter, non da dove finiva il ramo prima */
       var ramo=b>1 ? i+1 : null, L={key:"u"+u+(ramo ? "b"+ramo : ""), nome:"U"+u+(ramo ? "·"+ramo : ""), u:u, ramo:ramo, sp:m ? m.sp : null, tronco:tronco, righe:seg, tratte:[], n:seg.length};
-      var prev=origine; seg.forEach(function(r){ L.tratte.push(dmxTratta(prev, r.it, OBS)); prev=r.it; });
+      var prev=origine; seg.forEach(function(r){ L.tratte.push(sosp ? dmxTrattaSosp(prev, r.it, OBS, calata) : dmxTratta(prev, r.it, OBS)); prev=r.it; });
       L.lenM=(tronco ? tronco.lenM : 0)+L.tratte.reduce(function(s, t){ return s+t.lenM; }, 0);
       L.ultimo=seg[seg.length-1];
       L.term=!!(dmxDati(L.ultimo.it) && dmxDati(L.ultimo.it).t===true);
@@ -10531,6 +10588,7 @@ function dmxLinee(){
       out.linee.push(L);
     }
   });
+  if(sosp) out.calate=Object.keys(calMemo).map(function(k){ return calMemo[k]; });
   return out;
 }
 function dmxNumCavi(D){ D=D||dmxLinee(); return D.tronchi.length+D.linee.reduce(function(s, L){ return s+L.tratte.length; }, 0); }
@@ -10879,12 +10937,17 @@ function schedaDmxPdf(doc){
   var oltre=cabOltreTxt(); if(en) oltre=oltre.replace("oltre","over");
   function taglio(t){ var c=cabCutTxt(t); return c || oltre; }
   var tutte=D.tronchi.slice(); D.linee.forEach(function(Lx){ tutte=tutte.concat(Lx.tratte); });
+  /* luci sospese (P1): con l'interruttore acceso ogni tratta mostra le sue parti (terra · salita · asse · scorta) e il totale: la somma torna. Senza, la scheda è quella di sempre. */
+  var sosp=luciSospeso(), cTe=0, cSa=0, cAs=0, cSc=0;
+  if(sosp){ cDa=M+7; cA=M+45; cTe=M+114; cSa=M+129; cAs=M+144; cSc=M+159; cL=M+176; }
+  function parti(t){ var sg=t.seg || {terraM:t.pathM, salitaM:t.salitaM, asseM:0, scortaM:CAB_LEN_SCORTA}, r2=function(v){ return Math.round(v*100)/100; };
+    var te=r2(sg.terraM*CAB_LEN_K), sa=r2(sg.salitaM), as=r2(sg.asseM), sc=r2(sg.scortaM); return {te:te, sa:sa, as:as, sc:sc, tot:r2(te+sa+as+sc)}; }   /* il totale mostrato è la somma di ciò che si vede (due decimali) */
   var nApp=D.linee.reduce(function(a, Lx){ return a+Lx.n; }, 0), totM=tutte.reduce(function(a, t){ return a+t.lenM; }, 0);
   var nTerm=D.linee.filter(function(Lx){ return !Lx.termInterna; }).length;
   /* larghezza della colonna «A»: dalla sua partenza fino a 3 mm prima della lunghezza più lunga (misurata, non stimata): il nome non finisce mai sopra «LUNGHEZZA» */
   doc.setFont("helvetica","normal"); doc.setFontSize(9.5);
   var maxLW=0; tutte.forEach(function(t){ maxLW=Math.max(maxLW, doc.getTextWidth(lung(t.lenM))); });
-  var wA=Math.max(30, cL-maxLW-3-cA);
+  var wA=sosp ? 36 : Math.max(30, cL-maxLW-3-cA);
   doc.addPage("a4","portrait");
   pdfTestata(doc, COL, "STAGE PLOT — "+L("Cavi DMX","DMX cables"), docTesto(dataDocumento()), M, 210);
   y=PDF_Y0;
@@ -10899,14 +10962,20 @@ function schedaDmxPdf(doc){
   y+=3;
   var COLONNE=function(segue){
     doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.setTextColor("#9d174d");
-    doc.text("N.", cN, y); doc.text(L("DA","FROM")+(segue ? " ("+L("segue","cont.")+")" : ""), cDa, y); doc.text(L("A","TO"), cA, y); doc.text(L("LUNGHEZZA","LENGTH"), cL, y, {align:"right"}); doc.text(L("TAGLIO","CUT"), cT, y, {align:"right"});
+    doc.text("N.", cN, y); doc.text(L("DA","FROM")+(segue ? " ("+L("segue","cont.")+")" : ""), cDa, y); doc.text(L("A","TO"), cA, y);
+    if(sosp){ doc.text(L("TERRA","GROUND"), cTe, y, {align:"right"}); doc.text(L("SALITA","RISE"), cSa, y, {align:"right"}); doc.text(L("ASSE","TRUSS"), cAs, y, {align:"right"}); doc.text(L("SCORTA","SLACK"), cSc, y, {align:"right"}); doc.text(L("TOTALE","TOTAL"), cL, y, {align:"right"}); }
+    else doc.text(L("LUNGHEZZA","LENGTH"), cL, y, {align:"right"});
+    doc.text(L("TAGLIO","CUT"), cT, y, {align:"right"});
     doc.setDrawColor(COL); doc.setLineWidth(0.4); doc.line(M, y+1.6, R, y+1.6); y+=6; };
   function tratta(n, t, nota, segui){
     if(y+(nota ? 4.6 : 0)>FONDO){ nuova(); COLONNE(true); }
     doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor("#111827");
     doc.text(String(n), cN, y); doc.text(t.da===desk ? doc.splitTextToSize(docTesto(dmxNome(t.da)), 60)[0] : nm(t.da, 60), cDa, y);
     doc.text(nm(t.a, wA), cA, y);
-    doc.text(lung(t.lenM), cL, y, {align:"right"}); doc.setFont("helvetica","bold"); doc.text(taglio(t), cT, y, {align:"right"}); y+=5.2;
+    if(sosp){ var q=parti(t), f2=function(v){ return v.toFixed(2).replace(".", ","); };
+      doc.text(f2(q.te), cTe, y, {align:"right"}); doc.text(f2(q.sa), cSa, y, {align:"right"}); doc.text(f2(q.as), cAs, y, {align:"right"}); doc.text(f2(q.sc), cSc, y, {align:"right"}); doc.text(f2(q.tot)+" m", cL, y, {align:"right"}); }
+    else doc.text(lung(t.lenM), cL, y, {align:"right"});
+    doc.setFont("helvetica","bold"); doc.text(taglio(t), cT, y, {align:"right"}); y+=5.2;
     if(nota){   /* il terminatore sta su una riga sua, sotto il nome: il nome non si accorcia e niente si sovrappone */
       doc.setFont("helvetica","italic"); doc.setFontSize(8.5); doc.setTextColor("#db2777"); doc.text(nota, cA, y-0.6); y+=4.6; } }
   if(D.tronchi.length){
@@ -10932,6 +11001,7 @@ function schedaDmxPdf(doc){
   });
   var note=[L("Lunghezza = percorso disegnato × 1,10 + 0,6 m di scorta per cavo, più la salita agli apparecchi appesi o su stativo (altezza dichiarata; appesi senza altezza: 4 m di serie; fra americane diverse, discesa e risalita); il taglio è il più vicino sopra"+(docUnita()==="ft" ? "." : " (3, 5, 10, 15, 20, 30, 50 m)."),"Length = drawn path × 1.10 + 0.6 m slack per cable, plus the rise to hung or stand-mounted fixtures (declared height; hung without one: 4 m by default; between different trusses, down and up again); the cut is the nearest size above"+(docUnita()==="ft" ? "." : " (3, 5, 10, 15, 20, 30, 50 m)."))];
   note.push(L("Una linea DMX regge "+DMX_LINEA_MAX+" apparecchi in catena, senza Y; terminatore da 120 ohm sull'ultimo apparecchio di ogni linea o ramo; connettori XLR a 5 poli (3 poli solo se l'apparecchio lo prevede).","One DMX line carries "+DMX_LINEA_MAX+" fixtures in a daisy chain, no Y splits; 120 ohm terminator on the last fixture of every line or branch; 5-pin XLR connectors (3-pin only if the fixture needs it)."));
+  if(sosp) note.push(L("Cavi luci lungo le strutture: terra = percorso × 1,10 fino alla calata; salita = trim della struttura (400 cm se non scritto); asse = distanza lungo la struttura; scorta 0,6 m per cavo. Totale = terra + salita + asse + scorta; il taglio è il più vicino sopra.","Cables along the trusses: ground = path × 1.10 to the drop point; rise = truss trim (400 cm if not set); truss = distance along the structure; slack 0.6 m per cable. Total = ground + rise + truss + slack; the cut is the nearest above."));
   var av=0; try{ av=cosaMancaDmxLinee().length; }catch(_e){ av=0; }
   if(av) note.push(L("Attenzione: ci sono avvisi sulle linee DMX (vedi «Cosa manca?»).","Warning: there are notes on the DMX lines (see the \"What is missing?\" panel)."));
   y+=1; doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor("#555555");
@@ -11143,8 +11213,56 @@ function rigPulita(r){
   if(!r || typeof r!=="object") return null;
   var o={}, h=rigHPulita(r.h), n=rigNPulito(r.n);
   if(h) o.h=h; if(n) o.n=n;
+  var cal=[]; if(Array.isArray(r.calate)) ["a","b"].forEach(function(e){ if(r.calate.indexOf(e)>=0) cal.push(e); });   /* calate (luci sospese, P1): solo «a»/«b», senza doppioni, in ordine; vuoto = chiave assente */
+  if(cal.length) o.calate=cal;
   return o;
 }
+/* ═══ LUCI SOSPESE (LU-LOTTO, passo P1, 07/12/2026) — i cavi delle luci appese corrono SULL'AMERICANA e scendono a terra in un punto solo: la CALATA ═══
+   Interruttore unico `state.luci={sospeso:true}`, SPENTO di serie (chiave assente = comportamento di sempre, byte per byte: DMX, corrente, tagli, disegno, PDF).
+   Con l'interruttore acceso, per i fari appesi a una struttura (americana · truss · tiro, `hangSupportOf`):
+   · calata = l'estremo `a` (−w/2 dell'asse locale) o `b` (+w/2) della struttura: `rig.calate=["a"|"b"|"a","b"]` la dichiara, altrimenti l'estremo più vicino (Manhattan)
+     alla distro dei carichi di quella struttura (corrente accesa) o all'origine del DMX (console/splitter). Una sola calata per struttura: corrente e DMX scendono nello stesso punto.
+     Una `towergs` entro 50 cm dall'estremo: la calata è il suo centro (la discesa sta dentro la torre).
+   · lunghezza di una tratta = terra×1,10 + salita + asse + scorta 0,6 m (salita = trim `rig.h`, 400 cm di serie; asse = distanza lungo la struttura, senza margine).
+   · DMX: i fari della struttura si servono in ordine di `s` (posizione sull'asse) a partire dalla calata, mai a vicino-più-vicino in pianta; fra due strutture: una discesa e una salita.
+   · corrente: UNA dorsale per (struttura, distro); ogni faro ha una derivazione di 0,6 m + scostamento dall'asse. Fasi, ampere e distro NON cambiano (il motore di assegnazione è quello di sempre).
+   Funzioni pure: non scrivono nel progetto. Progetto e prove: analisi/2026-12-06_LUCI_CAVI/ (fuori dal repo). */
+function luciSospeso(){ return !!(state && state.luci && state.luci.sospeso===true); }
+function luciSospesoAccendi(on){ if(on) state.luci={sospeso:true}; else delete state.luci; __elecRes=null; }
+var LUCI_OFF_DORSALE=4, LUCI_OFF_DMX=-4, LUCI_TORRE_CM=50;   /* cm di scostamento sull'asse locale (y): corrente verso il pubblico, DMX verso il fondale */
+function strAsse(st){ var r=(st.rot||0)*Math.PI/180, c=Math.cos(r), s=Math.sin(r); return {cx:st.x, cy:st.y, ux:c, uy:s, vx:-s, vy:c, half:(st.w||0)/2}; }
+function strS(st, it){ var A=strAsse(st); return (it.x-A.cx)*A.ux+(it.y-A.cy)*A.uy; }   /* posizione del faro sull'asse (cm, −w/2…+w/2) */
+function strY(st, it){ var A=strAsse(st); return (it.x-A.cx)*A.vx+(it.y-A.cy)*A.vy; }   /* scostamento dall'asse (cm) */
+function strPunto(st, s, off){ var A=strAsse(st); return {x:A.cx+s*A.ux+(off||0)*A.vx, y:A.cy+s*A.uy+(off||0)*A.vy}; }
+function strEstremo(st, e){
+  var A=strAsse(st), s=(e==="b" ? 1 : -1)*A.half, p=strPunto(st, s, 0), torre=null, best=Infinity;
+  (state.items||[]).forEach(function(t){
+    if(t.type!=="towergs") return;
+    var r=(t.rot||0)*Math.PI/180, dx=p.x-t.x, dy=p.y-t.y, lx=dx*Math.cos(r)+dy*Math.sin(r), ly=-dx*Math.sin(r)+dy*Math.cos(r);
+    if(Math.abs(lx)<=(t.w||100)/2+LUCI_TORRE_CM && Math.abs(ly)<=(t.d||100)/2+LUCI_TORRE_CM){ var d=Math.abs(dx)+Math.abs(dy); if(d<best){ best=d; torre=t; } }
+  });
+  return torre ? {x:torre.x, y:torre.y, s:s, torre:torre} : {x:p.x, y:p.y, s:s, torre:null};
+}
+/* trim della struttura in cm: `rig.h`, altrimenti i 4 m di serie degli appesi (come cabQuotaCm) */
+function strQuotaCm(st){ var r=rigOf(st), h=r ? rigHPulita(r.h) : 0; return h || MOUNT_H_DEF.hung; }
+/* la calata: {e, x, y, s, dichiarata, torre}. Dichiarata (`rig.calate`) → fra quelle; altrimenti fra a e b. A parità vince «a». `origine` = {x,y} da cui si arriva. */
+function strCalata(st, origine){
+  var r=rigOf(st), dich=r ? rigPulita({calate:r.calate}).calate : null, best=null;   /* anche in memoria: mai fidarsi di un rig scritto da fuori */
+  (dich || ["a", "b"]).forEach(function(e){
+    var p=strEstremo(st, e), d=origine ? Math.abs(p.x-origine.x)+Math.abs(p.y-origine.y) : 0;
+    if(!best || d<best.d-1e-9) best={e:e, x:p.x, y:p.y, s:p.s, d:d, torre:p.torre};
+  });
+  return {e:best.e, x:best.x, y:best.y, s:best.s, dichiarata:!!dich, torre:best.torre};
+}
+/* da dove si arriva alla calata di `st`: la distro con più carichi di quella struttura (corrente accesa, `E` = risultato con i loadLinks), altrimenti `fallback` (l'origine DMX) */
+function luciOrigineCalata(st, E, fallback){
+  var cnt={}, best=null;
+  ((E && E.loadLinks) || []).forEach(function(l){ if(!l.distro || !l.load || hangSupportOf(l.load.it)!==st) return; var k=l.distro.letter||"?"; (cnt[k]=cnt[k]||{d:l.distro, n:0}).n++; });
+  Object.keys(cnt).sort().forEach(function(k){ if(!best || cnt[k].n>best.n) best=cnt[k]; });
+  if(best) return {x:best.d.x, y:best.d.y};
+  return fallback ? {x:fallback.x, y:fallback.y} : null;
+}
+function luciCalataEsclusi(ex, st, cal){ if(st) ex[st.id]=1; if(cal && cal.torre) ex[cal.torre.id]=1; return ex; }
 function rigMembri(){
   return (state.items||[]).filter(function(x){ return !!rigOf(x); }).sort(function(a,b){
     return ((b.y||0)-(a.y||0)) || ((a.x||0)-(b.x||0)) || (String(a.id)<String(b.id)?-1:1); });
@@ -12076,6 +12194,7 @@ function normalizeLoadedItems(arr){
     if(it.zcol!=null && !/^#[0-9a-f]{6}$/i.test(String(it.zcol))) delete it.zcol;
     if(it.txtColor!=null && !/^#[0-9a-f]{6}$/i.test(String(it.txtColor))) delete it.txtColor;
     if(it.align!=null && it.align!=="left" && it.align!=="center" && it.align!=="right") delete it.align;
+    if(isHangStruct(it) && it.rig && typeof it.rig==="object" && it.rig.calate!==undefined){ var _cc=rigPulita({calate:it.rig.calate}).calate; if(_cc) it.rig.calate=_cc; else delete it.rig.calate; }   /* calate (luci sospese, P1): solo «a»/«b»; solo questa chiave si tocca, un rig vecchio resta com'è */
     if(it.mount!=null){   /* MONTAGGIO: modo dall'elenco, altezza nei limiti, stato del cavo di sicurezza */
       if(typeof it.mount!=="object" || Array.isArray(it.mount)) delete it.mount;
       else {
@@ -12524,6 +12643,8 @@ function normalizeState(s){
   s.mond={ on:!!mb.on, visible:mb.visible!==false, opacity:Math.min(100,Math.max(15,Math.round((mb.opacity==null||mb.opacity===70)?100:mb.opacity))), locked:!!mb.locked, style:normCabStyle(mb.style), manual:mman };
   /* uscite di potenza (C6): solo {uscite:true, sez?} con sez fra quelle ammesse e diversa da quella di serie; altro = chiave tolta */
   if(s.pa!=null){ var pb=s.pa; if(pb && typeof pb==='object' && pb.uscite===true){ var po={uscite:true}; if(PA_SEZ.indexOf(+pb.sez)>=0 && +pb.sez!==PA_SEZ_STD) po.sez=+pb.sez; s.pa=po; } else delete s.pa; }
+  /* luci sospese (P1): solo {sospeso:true}; altro = chiave tolta */
+  if(s.luci!=null){ if(s.luci && typeof s.luci==='object' && s.luci.sospeso===true) s.luci={sospeso:true}; else delete s.luci; }
   if(s.printFrame){ var f=s.printFrame; s.printFrame={x:Math.round(f.x||0), y:Math.round(f.y||0), w:Math.max(50,Math.round(f.w||100)), h:Math.max(50,Math.round(f.h||100))}; }
   dropOrphanLinks(s);   /* ultimo, a mappe già ricostruite: un progetto salvato con voci rimaste senza elemento si apre già pulito, in ogni scena */
   return s;
@@ -19235,7 +19356,7 @@ function cabAllineaLunghezze(links, returnLinks, snakes){
 }
 function elecAllineaLunghezze(loadLinks, uplinks, feeds){
   var orto=!!(state.cab && state.cab.on && cabRouteMode()==="orto"), OBS=orto?obstacleRects():null;
-  (loadLinks||[]).forEach(function(l){ var ex={}; if(l.load&&l.load.it) ex[l.load.it.id]=1; if(l.distro&&l.distro.it) ex[l.distro.it.id]=1;
+  (loadLinks||[]).forEach(function(l){ if(l.deriv) return; var ex={}; if(l.load&&l.load.it) ex[l.load.it.id]=1; if(l.distro&&l.distro.it) ex[l.distro.it.id]=1;   /* luci sospese: la derivazione ha la sua lunghezza (elecSospeso) */
     var cm=_cabDisegnata(l.pts, OBS, ex, "pwr"); l.pathM=cm/100; l.salitaM=cabSalitaM(l.distro&&l.distro.it, l.load&&l.load.it); l.lenM=cabLenFinale(cm, l.salitaM); l.cut=cabCut(l.lenM); });   /* D4: + salita dei carichi appesi */
   (uplinks||[]).forEach(function(u){ var ex={}; if(u.from&&u.from.it) ex[u.from.it.id]=1; if(u.to&&u.to.it) ex[u.to.it.id]=1;
     var cm=_cabDisegnata(u.pts, OBS, ex, "pwr"); u.pathM=cm/100; u.salitaM=cabSalitaM(u.from&&u.from.it, u.to&&u.to.it); u.lenM=cabLenFinale(cm, u.salitaM); u.cut=cabCut(u.lenM); });
@@ -19261,10 +19382,14 @@ function cabMateriali(){
   var elCee=_tagliConta(elLoad.filter(function(l){ return l.cee; }), K);
   var elDor=_tagliConta(elUp, K);
   var metri=function(arr){ return arr.reduce(function(a,l){ return a+(l.cut||l.lenM||0); }, 0); };
-  return {xlr:xlr, ret:ret, xlrTot:xlrTot, mc:mc, el:el, elCee:elCee, elDor:elDor,
+  var out={xlr:xlr, ret:ret, xlrTot:xlrTot, mc:mc, el:el, elCee:elCee, elDor:elDor,
     nXlr:ln.length+rt.length, nMc:sn.length, nEl:elLoad.length, nDor:elUp.length,
     metriXlr:metri(ln.concat(rt)), metriMc:metri(sn), links:ln, returnLinks:rt, snakes:sn,
     testo:{ xlr:cabTaglioTesto(xlrTot), mc:cabTaglioTesto(mc,cabOltreTxt(true)), el:cabTaglioTesto(el), elCee:cabTaglioTesto(elCee), elDor:cabTaglioTesto(elDor) }};
+  /* luci sospese (P1): le dorsali sulle strutture sono cavi di corrente a sé (tagli a parte, accanto alle dorsali dei quadri); le derivazioni sono già in `el`, col loro taglio corto.
+     Senza il flag NESSUNA chiave nuova: l'oggetto è quello di sempre. */
+  if(E && E.dorsaliLuci && E.dorsaliLuci.length){ var elLuci=_tagliConta(E.dorsaliLuci, K); out.elLuci=elLuci; out.nLuci=E.dorsaliLuci.length; out.testo.elLuci=cabTaglioTesto(elLuci); }
+  return out;
 }
 /* Fasci (R10/R11): cavi dello stesso tipo che corrono sulla stessa linea si distribuiscono a 4 cm l'uno dall'altro (al massimo ±12 cm), per vederli uno per uno.
    Si spostano solo i tratti interni (gli estremi restano sul capo); se lo spostamento entra in un ingombro, esce dal palco o inverte un tratto, quel cavo resta com'era. */
@@ -20757,7 +20882,7 @@ function elecDropAnnota(loadLinks, uplinks, feeds){
   function neutro(d){ if(!(d.ph>1)) return 0; var a=(d.phLoad&&d.phLoad[0])||0, b=(d.phLoad&&d.phLoad[1])||0, c=(d.phLoad&&d.phLoad[2])||0; return Math.sqrt(Math.max(0, a*a+b*b+c*c-a*b-b*c-c*a)); }
   /* sezione STIMATA dei carichi (prudenza: il cavo più sottile tra i comuni): 1,5 mm² fino a 16 A (prolunga 3G1,5), 4 mm² fino a 32 A (CEE 5G4), poi la tabella delle dorsali */
   function sezCarico(a){ return a<=16 ? 1.5 : (a<=32 ? 4 : elecSezNum(elecSection(Math.ceil(a)))); }
-  loadLinks.forEach(function(l){ l.drop=elecDropCalcola({I:l.load.a, L:l.lenM, S:sezCarico(l.load.a), tri:false, stim:true}); });
+  loadLinks.forEach(function(l){ l.drop=elecDropCalcola({I:l.load.a, L:(l.dropLenM||l.lenM), S:sezCarico(l.load.a), tri:false, stim:true}); });
   uplinks.forEach(function(u){ u.drop=elecDropCalcola({I:corrente(u.from), IN:neutro(u.from), L:u.lenM, S:elecSezNum(u.section), tri:u.from.ph>1}); u.drop.peggiore=null; });
   feeds.forEach(function(f){ f.drop=elecDropCalcola({I:corrente(f.distro), IN:neutro(f.distro), L:f.lenM, S:elecSezNum(f.section), tri:f.distro.ph>1}); f.drop.peggiore=null; });
   /* il percorso arriva davvero a un'alimentazione? (modalità manuale o senza ingresso: no → «percorso intero» sarebbe falso) */
@@ -20964,6 +21089,20 @@ function elecDeleteKey(key){
 }
 /* Cestino sulla riga della lista Elettrico: scollega UN carico e libera la sua linea sul quadro. */
 function elecUnlinkOne(loadId){ if(!elecDeleteKey(loadId)) return 0; save(); render(); return 1; }
+/* LUCI SOSPESE (P1): il segno della calata, UNO per struttura — cerchio con la freccia in giù (disegnata, non un glifo: l'Helvetica del PDF non ha «↓») e il numero della struttura.
+   `lista` = [{st, c:{x,y,e}}]; `salta` = id delle strutture già segnate da un altro strato (corrente e DMX scendono nello stesso punto: un segno solo). */
+function luciCalataEtichetta(st){ var n=rigNumero(st); if(!n) return ""; return /^\d+$/.test(n) ? (st.type==="tiro" ? "T" : "A")+n : n; }
+function luciCalateMarkup(lista, salta){
+  var s='';
+  (lista||[]).forEach(function(k){
+    if(salta && salta[k.st.id]) return;
+    var x=k.c.x.toFixed(1), y=k.c.y.toFixed(1), et=luciCalataEtichetta(k.st);
+    s+='<g class="luci-calata" data-own="'+esc(k.st.id)+'"><circle cx="'+x+'" cy="'+y+'" r="8" fill="#ffffff" stroke="#374151" stroke-width="1.6"/>'
+      +'<path d="M '+x+' '+(k.c.y-4.5).toFixed(1)+' L '+x+' '+(k.c.y+3).toFixed(1)+' M '+(k.c.x-3).toFixed(1)+' '+(k.c.y+0.5).toFixed(1)+' L '+x+' '+(k.c.y+3.6).toFixed(1)+' L '+(k.c.x+3).toFixed(1)+' '+(k.c.y+0.5).toFixed(1)+'" fill="none" stroke="#374151" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'
+      +(et ? '<text class="elec-lbl" x="'+(k.c.x+11).toFixed(1)+'" y="'+(k.c.y+3.5).toFixed(1)+'" text-anchor="start">'+esc(et)+'</text>' : '')+'</g>';
+  });
+  return s;
+}
 function elecMarkup(){
   if(!state.elec || !state.elec.on || !layerShown("elec")) return '';
   if(!cabLayerLive("elec")) return '';   /* vista attiva su un altro layer → i cavi power si tolgono di mezzo */
@@ -21004,6 +21143,19 @@ function elecMarkup(){
       li+='<text class="elec-lbl" x="'+mid[0].toFixed(1)+'" y="'+(mid[1]-4).toFixed(1)+'" text-anchor="middle">'+esc('L'+(l.phase+1)+(sg!==false?' · '+(l.cut?l.cut+' m':'>50 m'):''))+'</text>'; }
     s+='<g class="cabgrp" data-own="'+esc((l.load&&l.load.it&&l.load.it.id||'')+(l.distro&&l.distro.it?' '+l.distro.it.id:''))+'">'+li+'</g>';
   });
+  /* luci sospese (P1): le dorsali sulle strutture (a +4 cm dall'asse, il DMX sta a −4 cm) e le calate; senza il flag R non ha queste chiavi e non si disegna niente */
+  (R.dorsaliLuci||[]).forEach(function(dl){
+    var parts=[], ep=[], sty=elecStyle();
+    dl.disegno.forEach(function(p){
+      if(p.k==="terra"){ var rp=cabRoutePts(p.pts, OBS, p.ex, "pwr"); parts.push(cabDrawD(p.pts, rp, sty)); ep=ep.concat(sty==="dir" ? p.pts : orthExpand(rp)); }
+      else { var q=p.pts.map(function(z){ return [z.x, z.y]; }); parts.push('M '+q.map(function(z){ return z[0].toFixed(1)+' '+z[1].toFixed(1); }).join(' L ')); ep=ep.concat(q); }
+    });
+    var di='<path class="elec-line elec-cee" d="'+parts.join(' ')+'"/>';
+    if(LBLE){ var ax=dl.disegno[dl.disegno.length-1].pts, mid=cabMidpoint(ax.map(function(z){ return [z.x, z.y]; }));
+      di+='<text class="elec-lbl elec-lbl-feed" x="'+mid[0].toFixed(1)+'" y="'+(mid[1]-4).toFixed(1)+'" text-anchor="middle">'+esc((luciCalataEtichetta(dl.st)||"·")+' · '+dl.distro.letter+' → '+dl.calata.e+' · '+dl.a.toFixed(1).replace(".",",")+' A · '+dl.section+(sg!==false ? ' · '+(dl.cut ? dl.cut+' m' : '>50 m') : ''))+'</text>'; }
+    s+='<g class="cabgrp" data-own="'+esc((dl.distro.it ? dl.distro.it.id+' ' : '')+dl.st.id)+'">'+di+'</g>';
+  });
+  if(R.calateLuci) s+=luciCalateMarkup(R.calateLuci);
   /* linea selezionata: lati trascinabili + maniglie ai due capi (parità con l'audio)
      DIRITTA = niente lati: l'espansione ortogonale disegnava un SECONDO cavo ad angolo retto sopra
      quello inclinato, e selezionando una linea se ne vedevano due (Simone 29/07). È lo stesso difetto
@@ -21087,6 +21239,43 @@ function monDigMarkup(){
         s+='<circle class="mond-endpt" data-mond="'+esc(selMond)+'" data-mend="'+ec[0]+'" cx="'+ec[1][0].toFixed(1)+'" cy="'+ec[1][1].toFixed(1)+'" r="8"/>'
           +'<circle class="mond-endpt mond-endpt-hit" data-mond="'+esc(selMond)+'" data-mend="'+ec[0]+'" cx="'+ec[1][0].toFixed(1)+'" cy="'+ec[1][1].toFixed(1)+'" r="17"/>'; }); } }
   s+='</g>'; return s;
+}
+/* ── LUCI SOSPESE · corrente (P1): dopo l'assegnazione di fasi e distro (che NON cambia) i cavi dei fari appesi a una struttura diventano
+   DERIVAZIONI di una DORSALE per (struttura, distro). Chiamata solo con `luciSospeso()`, a lunghezze già calcolate (elecAllineaLunghezze).
+   → {dorsali:[{key, st, distro, carichi, a, section, seg, lenM, cut, calata, disegno}], calate:[{st, c}]}. I `loadLinks` di quei fari ricevono
+   `deriv:true`, `lenM = 0,6 + |scostamento|/100`, `cut`, `dropLenM` (percorso intero fino al faro, solo per la caduta di tensione). */
+function elecSospeso(res){
+  var orto=!!(state.cab && state.cab.on && cabRouteMode()==="orto"), OBS=orto ? obstacleRects() : null;
+  var perSt={}, ordine=[], calMemo={};
+  res.loadLinks.forEach(function(l){
+    if(!l.distro || !l.load) return;
+    var st=hangSupportOf(l.load.it); if(!st) return;   /* a terra, su stativo, appesi senza struttura: come oggi */
+    var k=st.id+"|"+(l.distro.letter||"?"), g=perSt[k];
+    if(!g){ g=perSt[k]={st:st, distro:l.distro, links:[]}; ordine.push(k); }
+    g.links.push(l);
+  });
+  function calata(st){ if(!calMemo[st.id]) calMemo[st.id]={st:st, c:strCalata(st, luciOrigineCalata(st, res, null))}; return calMemo[st.id]; }
+  var dorsali=[];
+  ordine.forEach(function(k){
+    var g=perSt[k], st=g.st, d=g.distro, c=calata(st).c, ex={}, pts=[[Math.round(d.x), Math.round(d.y)], [Math.round(c.x), Math.round(c.y)]];
+    if(d.it) ex[d.it.id]=1; luciCalataEsclusi(ex, st, c);
+    var terra=_cabDisegnata(pts, OBS, ex, "pwr")/100, amps=0, asseMax=0, salita=((d.it ? cabQuotaCm(d.it) : 0)+strQuotaCm(st))/100;
+    g.links.forEach(function(l){ amps+=l.load.a; asseMax=Math.max(asseMax, Math.abs(strS(st, l.load.it)-c.s)/100); });
+    var seg={terraM:terra, salitaM:salita, asseM:asseMax, scortaM:CAB_LEN_SCORTA}, lenM=seg.terraM*CAB_LEN_K+seg.salitaM+seg.asseM+seg.scortaM;
+    var sMax=g.links.reduce(function(m, l){ var s=strS(st, l.load.it); return Math.abs(s-c.s)>Math.abs(m-c.s) ? s : m; }, c.s);
+    var dors={key:"dl:"+st.id+":"+(d.letter||"?"), st:st, distro:d, carichi:g.links, a:amps, section:elecSection(Math.max(16, Math.ceil(amps))), seg:seg, lenM:lenM, cut:cabCut(lenM), calata:c,
+      disegno:[{k:"terra", pts:pts, ex:ex}, {k:"asse", pts:[{x:c.x, y:c.y}, strPunto(st, c.s, LUCI_OFF_DORSALE), strPunto(st, sMax, LUCI_OFF_DORSALE)]}]};
+    dorsali.push(dors);
+    g.links.forEach(function(l){
+      var it=l.load.it, y=Math.abs(strY(st, it)), s=strS(st, it);
+      l.deriv=true; l.dorsale=dors.key; l.pathM=y/100; l.salitaM=0; l.lenM=CAB_LEN_SCORTA+y/100; l.cut=cabCut(l.lenM);
+      l.seg={terraM:0, salitaM:0, asseM:y/100, scortaM:CAB_LEN_SCORTA};
+      l.dropLenM=terra*CAB_LEN_K+salita+Math.abs(s-c.s)/100+l.lenM;
+      var p0=strPunto(st, s, LUCI_OFF_DORSALE), anc=portAnchor(it, "pow");
+      l.pts=[[p0.x, p0.y], anc];
+    });
+  });
+  return {dorsali:dorsali, calate:Object.keys(calMemo).map(function(k){ return calMemo[k]; })};
 }
 function electricEngine(){
   var ph3=state.elec.phase3!==false, issues=[];
@@ -21273,6 +21462,7 @@ function electricEngine(){
   });
   loadLinks.forEach(function(l){ if(l.cee) issues.push({lvl:"warn", msg:"«"+(l.load.it.label||TYPES[l.load.it.type].nome)+"» "+l.load.a.toFixed(0)+" A: serve una linea dedicata (CEE), non una Schuko."}); });
   elecAllineaLunghezze(loadLinks, uplinks, feeds);   /* L6: lunghezza = percorso disegnato */
+  var luciRes=null; if(luciSospeso()){ try{ luciRes=elecSospeso({distros:distros, loadLinks:loadLinks}); }catch(_e){ luciRes=null; try{ console.warn("elecSospeso", _e); }catch(_e2){} } }   /* luci sospese (P1): dorsali e derivazioni, dopo le lunghezze di sempre */
   loadLinks.forEach(function(l){ if(l.lenM>25) issues.push({lvl:"warn", msg:"Carico lontano dal distro ("+(l.load.it.label||TYPES[l.load.it.type].nome)+", "+l.lenM.toFixed(0)+" m): valuta la caduta di tensione / sezione maggiore."}); });
   /* Il generatore si dimensiona sul MASSIMO (audio a 1/3 della potenza) e in kVA, con cosφ 0,8 (A1, 07/11):
      prima il confronto era col tipico e cosφ 0,9, e un 20 kVA «bastava» a una PA che nel caso peggiore
@@ -21296,9 +21486,11 @@ function electricEngine(){
   elecDropAnnota(loadLinks, uplinks, feeds);   /* caduta di tensione: solo un numero in più su ogni linea, mai in `issues` (C1, 25/11) */
   /* attivi senza consumo noto: fuori dai totali, ma si dicono (23/11/2026) */
   var senzaW=(state.items||[]).filter(function(it){ return ELEC_SENZA_W[it.type] && !elecIsDistro(it) && !elecIsGen(it) && !(wattOf(it)>0); });
-  return {loads:loads, distros:distros, loadLinks:loadLinks, feeds:feeds, uplinks:uplinks, unassigned:unassigned, pending:pendingE, supply:supply, senzaW:senzaW,
+  var outE={loads:loads, distros:distros, loadLinks:loadLinks, feeds:feeds, uplinks:uplinks, unassigned:unassigned, pending:pendingE, supply:supply, senzaW:senzaW,
           upPend:upPend,   /* ciabatte/distro con carico ma senza linea verso il quadro: la lista deve dirlo (31/07) */
           totW:totW, totA:totA, capW:capW, phase3:ph3, issues:issues};
+  if(luciRes){ outE.dorsaliLuci=luciRes.dorsali; outE.calateLuci=luciRes.calate; }   /* chiavi nuove SOLO a flag acceso */
+  return outE;
 }
 var __elecRes=null;
 function elecResult(force){ if(force || state.elec.auto || !__elecRes) __elecRes=electricEngine(); return __elecRes; }
@@ -24964,6 +25156,10 @@ function renderProps(){
         var kg=rigPesoKg(it), nf=hangItemsOf(it).length;
         document.getElementById("pRigPeso").textContent = (kg>0 ? "Peso appeso: "+Math.round(kg)+" kg" : "Peso appeso: nessun dato")+" — "+nf+(nf===1?" faro":" fari")+" sotto. Somma dei pesi di catalogo: non è una portata.";
       }
+      var rcw=document.getElementById("pRigCalataWrap");   /* luci sospese (P1): la scelta della calata c'è solo con l'interruttore acceso */
+      if(rcw){ rcw.style.display=luciSospeso() ? "block" : "none";
+        if(luciSospeso()){ var cl=(rg && rg.calate) ? rg.calate.join("") : "auto"; if(!cl) cl="auto";
+          Array.prototype.forEach.call(document.querySelectorAll("#pRigCalata [data-cal]"), function(b){ var on=(b.getAttribute("data-cal")===cl); b.className="adv-btn"+(on?" on":""); b.setAttribute("aria-pressed", on?"true":"false"); }); } }
     } }
   var mirb=document.getElementById("pMirror");   /* Specchia: azione, accanto a Duplica ed Elimina */
   if(mirb){ var canM=canMirror(it); mirb.style.display=canM?"":"none";
@@ -26598,6 +26794,7 @@ function dmxRenderPannello(it){
 /* il blocco «linee» del pannello: un pulsante finché sono spente; accese, il terminatore di questo apparecchio (e dove sta nella linea), il cavo, «Spegni» */
 function dmxLineeRenderPannello(it, senza){
   var g=function(id){ return document.getElementById(id); }, on=dmxLineeAttive();
+  var lsw=g("pLuciSosp"); if(lsw) lsw.checked=luciSospeso();   /* luci sospese (P1): lo stesso interruttore del layer Elettrico */
   g("pDxLineeOff").style.display=on?"none":"block"; g("pDxLineeOn").style.display=on?"block":"none";
   if(!on) return;
   var D=dmxLinee(), Lx=null; D.linee.forEach(function(x){ if(x.righe.some(function(r){ return r.it===it; })) Lx=x; });
@@ -26679,6 +26876,14 @@ document.getElementById("pDxLineeAttiva").addEventListener("click", function(){
     if(D.senzaConsole) return "Linee DMX accese, ma manca la console luci: le linee partono da lei.";
     return D.linee.length ? "Linee DMX: "+D.linee.length+(D.linee.length===1 ? " linea" : " linee")+", con il terminatore sull'ultimo apparecchio. Le vedi nella vista «Tutti i cavi»." : "Linee DMX accese: appena ci sono apparecchi con indirizzo, si disegnano."; });
 });
+/* luci sospese (P1): un solo gesto, da ogni punto dove sta l'interruttore (pannello DMX, layer Elettrico) */
+function luciSospesoGesto(on){
+  if(typeof soloLetturaProgetto==="function" && soloLetturaProgetto()) return;
+  primaDiAgire(); luciSospesoAccendi(on); __cabRes=null; save(); render();
+  try{ renderProps(); }catch(_e){} try{ renderLayerManager(); }catch(_e2){}
+  if(typeof showToast==="function") showToast(on ? "Cavi luci lungo le strutture: acceso. Ogni struttura ha la sua calata." : "Cavi luci lungo le strutture: spento. Tutto come prima.", "ok");
+}
+document.getElementById("pLuciSosp").addEventListener("change", function(){ luciSospesoGesto(document.getElementById("pLuciSosp").checked); });
 document.getElementById("pDxLineeSpegni").addEventListener("click", function(){
   dmxGesto(function(){ dmxLineeAccendi(false); return "Linee DMX spente. I terminatori sugli apparecchi restano: puoi riaccenderle."; });
 });
@@ -26709,6 +26914,12 @@ document.getElementById("pRigN").addEventListener("change", function(){
   var v=document.getElementById("pRigN").value;
   mutSel(function(it){ if(rigOf(it)) rigImposta(it, {n:v}); });
   renderProps();
+});
+document.getElementById("pRigCalata").addEventListener("click", function(e){
+  var b=e.target.closest("button[data-cal]"); if(!b) return;
+  var v=b.getAttribute("data-cal"), cal=(v==="a" ? ["a"] : (v==="b" ? ["b"] : (v==="ab" ? ["a","b"] : [])));
+  mutSel(function(it){ if(!isHangStruct(it)) return; if(!it.rig) it.rig={}; rigImposta(it, {calate:cal}); });   /* dichiarare una calata numera la struttura (rig presente = numerata) */
+  __elecRes=null; renderProps();
 });
 document.getElementById("pRigH").addEventListener("change", function(){
   var v=document.getElementById("pRigH").value;
@@ -35666,7 +35877,15 @@ function caviUnitiSync(){ var cu=caviUnitiStato(); if(cu.on && (inListMode() || 
 function dmxLineeMarkup(D){
   var OBS=obstacleRects(), st=cabStyle(), s='<g class="dmx-layer dmx-linee">';
   function tratta(t, nome, term){
-    var rp=cabRoutePts(t.pts, OBS, t.ex), d=cabDrawD(t.pts, rp, st), ep=(st==="dir" ? t.pts : orthExpand(rp));
+    var rp, d, ep;
+    if(t.sosp && t.disegno){   /* luci sospese (P1): terra instradata come sempre, sull'asse in linea retta a −4 cm */
+      var parts=[]; ep=[];
+      t.disegno.forEach(function(p){
+        if(p.k==="terra"){ var r2=cabRoutePts(p.pts, OBS, p.ex); parts.push(cabDrawD(p.pts, r2, st)); ep=ep.concat(st==="dir" ? p.pts : orthExpand(r2)); }
+        else { var q=p.pts.map(function(z){ return [z.x, z.y]; }); parts.push('M '+q.map(function(z){ return z[0].toFixed(1)+' '+z[1].toFixed(1); }).join(' L ')); ep=ep.concat(q); }
+      });
+      d=parts.join(' ');
+    } else { rp=cabRoutePts(t.pts, OBS, t.ex); d=cabDrawD(t.pts, rp, st); ep=(st==="dir" ? t.pts : orthExpand(rp)); }
     var g='<g class="cabgrp" data-own="'+esc(t.da.id+' '+t.a.id)+'"><path class="dmx-line" d="'+d+'"/>';
     if(nome && window.__cabStatic){ var mid=cabMidpoint(ep); g+='<text class="dmx-lbl" x="'+mid[0].toFixed(1)+'" y="'+(mid[1]-4).toFixed(1)+'" text-anchor="middle">'+esc(nome)+'</text>'; }
     if(term && ep.length>=2){
@@ -35676,6 +35895,10 @@ function dmxLineeMarkup(D){
   }
   D.tronchi.forEach(function(t){ s+=tratta(t, "U"+t.u, false); });
   D.linee.forEach(function(L){ L.tratte.forEach(function(t, i){ s+=tratta(t, (i===0 && (!L.sp || L.ramo)) ? L.nome : null, i===L.tratte.length-1 && L.term); }); });
+  if(D.calate && D.calate.length){   /* le calate già segnate dallo strato della corrente non si ripetono */
+    var gia={}; if(state.elec && state.elec.on){ try{ ((elecResult()||{}).calateLuci||[]).forEach(function(k){ gia[k.st.id]=1; }); }catch(_e){} }
+    s+=luciCalateMarkup(D.calate, gia);
+  }
   return s+'</g>';
 }
 function caviDmxMarkup(){
@@ -36287,7 +36510,13 @@ function renderLayerRow(L, container){
       if(typeof layerShown==="function" && layerShown("cabin")) righeLg.push(["lg-box","Stagebox suggerito (cavi audio)"]);
       righeLg.forEach(function(r){ var row=document.createElement("div"); row.className="lg-row"; var sw=document.createElement("span"); sw.className="lg-sw "+r[0]; sw.setAttribute("aria-hidden","true");
         var tx=document.createElement("span"); tx.textContent=r[1]; row.appendChild(sw); row.appendChild(tx); lg.appendChild(row); });
-      body.appendChild(lg); }
+      body.appendChild(lg);
+      /* luci sospese (P1): l'interruttore sta anche qui, accanto ai cavi di corrente */
+      var lsw2=document.createElement("label"); lsw2.className="layer-adv chk"; lsw2.style.cssText="display:block;margin-top:8px"; lsw2.title="Cavi DMX e di corrente delle luci appese: lungo l'americana, con una calata a terra per struttura";
+      var lcb=document.createElement("input"); lcb.type="checkbox"; lcb.id="layLuciSosp"; lcb.checked=luciSospeso();
+      lcb.addEventListener("click", function(e){ e.stopPropagation(); }); lcb.addEventListener("change", function(){ luciSospesoGesto(lcb.checked); });
+      lsw2.appendChild(lcb); lsw2.appendChild(document.createTextNode(" Cavi luci lungo le strutture (calate)")); body.appendChild(lsw2);
+      var lh2=document.createElement("div"); lh2.className="layer-adv prop-hint"; lh2.textContent="I cavi delle luci appese corrono sull'americana e scendono a terra in un punto solo."; body.appendChild(lh2); }
     var secEl=accKey?document.getElementById(accKey):null;
     if(secEl) body.appendChild(secEl);
     _mkReset();   /* l'azzeramento chiude il corpo: è l'ultima cosa, e chiede conferma */
@@ -44069,6 +44298,21 @@ function elecLinesPdf(shared){
       });
       y+=4;
     });
+    if(R.dorsaliLuci && R.dorsaliLuci.length){   /* luci sospese (P1): una dorsale per struttura e distro, con le sue parti; senza l'interruttore questo blocco non esiste */
+      var en2=docEn(), r2=function(v){ return Math.round(v*100)/100; };
+      if(y>252){ doc.addPage(); y=PDF_TOP+5; }
+      doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.setTextColor("#b45309"); doc.text(en2 ? "Light cables along the structures" : "Cavi luci lungo le strutture", M, y); y+=6;
+      doc.setDrawColor("#d97706"); doc.setLineWidth(0.4); doc.line(M, y-3.5, 194, y-3.5);
+      R.dorsaliLuci.forEach(function(dl){
+        if(y>262){ doc.addPage(); y=PDF_TOP+5; }
+        var sg=dl.seg, te=r2(sg.terraM*CAB_LEN_K), sa=r2(sg.salitaM), as=r2(sg.asseM), sc=r2(sg.scortaM), f2=function(v){ return v.toFixed(2).replace(".", ","); };
+        doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor("#111827");
+        doc.text((luciCalataEtichetta(dl.st)||"·")+": "+(en2 ? "board " : "distro ")+(dl.distro.letter||"Q")+" → "+(en2 ? "drop " : "calata ")+dl.calata.e+" → "+dl.carichi.length+(en2 ? (dl.carichi.length===1 ? " fixture" : " fixtures") : (dl.carichi.length===1 ? " faro" : " fari"))+" · "+docNum(dl.a, 1)+" A · "+dl.section+" · "+(dl.cut ? dl.cut+" m" : (en2 ? "over 50 m" : "oltre 50 m")), M, y); y+=4.8;
+        doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor("#555555");
+        doc.text((en2 ? "ground " : "terra ")+f2(te)+" + "+(en2 ? "rise " : "salita ")+f2(sa)+" + "+(en2 ? "truss " : "asse ")+f2(as)+" + "+(en2 ? "slack " : "scorta ")+f2(sc)+" = "+f2(r2(te+sa+as+sc))+" m  ·  "+(en2 ? "each fixture: 0.6 m + offset from the axis" : "ogni faro: derivazione 0,6 m + scostamento dall'asse"), M+4, y); y+=6;
+      });
+      y+=2;
+    }
     elecDropBloccoPdf(doc, R, M, function(){ return y; }, function(v){ y=v; });   /* C1: blocco in coda, le righe sopra restano quelle di sempre */
     doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor("#9a948b");
     if(y>274){ doc.addPage(); y=PDF_TOP+5; }

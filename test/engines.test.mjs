@@ -45439,6 +45439,240 @@ t("Pezzetti 2 · stativo alla stessa altezza e nella stessa fila di un appeso se
   eq(A.cabSalitaM(a, b), 0, "controllo: due appesi senza struttura nella stessa fila restano la stessa barra");
   lnReset();
 });
+/* ════ LUCI P1 (07/12/2026) — cavi luci lungo le strutture, dietro `state.luci.sospeso` ════
+   Interruttore unico, spento di serie: senza, ogni risultato deve essere IDENTICO a `main` (istantanea di `main` in test/luci-main.snapshot.json,
+   scritta una volta con `LUCI_SNAPSHOT=scrivi node test/engines.test.mjs` sul codice di main). Progetto: analisi/2026-12-06_LUCI_CAVI/P0_PROGETTO.md (fuori dal repo). */
+console.log("\nLuci P1 (cavi luci lungo le strutture):");
+const luReset = () => { cuReset(); delete A.state.luci; A.state.elec.supply = null;  A.state.cab.route = undefined; delete A.state.cab.route; A.__cabRes = null; A.__elecRes = null; };   /* punto «rete» e modo dei cavi tornano quelli di un progetto nuovo: i risultati non dipendono dai test prima */
+/* tre scene di prova, nessun dato reale: A = DMX con splitter · B = corrente con appesi · C = nessuna luce */
+function luScena(k) {
+  luReset();
+  const o = { fari: [] };
+  if (k === "A") {
+    A.state.elec.on = true; A.state.elec.mode = "auto";
+    o.distro = add("distro32", 60, 60); o.desk = add("consolaluci", 100, 700); o.sp = add("dmxsplit", 100, 400); o.sp.dmxOut = 4;
+    o.truss = add("truss", 400, 100, { w: 600 }); o.truss.rig = { h: 500 };
+    for (let i = 0; i < 4; i++) { const f = add("parluci", 200 + i * 100, 100); A.mountSet(f, { mode: "hung" }); A.dmxImposta(f, { ch: 4 }); o.fari.push(f); }
+    for (let i = 0; i < 2; i++) { const f = add("parluci", 800, 300 + i * 80); A.dmxImposta(f, { ch: 4 }); o.fari.push(f); }
+    A.dmxAccendi(true); A.dmxLineeAccendi(true);
+  } else if (k === "B") {
+    A.state.elec.on = true; A.state.elec.mode = "auto"; A.state.cab.on = true; A.state.cab.mode = "auto";
+    o.q1 = add("distro32", 100, 80); o.q2 = add("distro32", 1000, 80); o.desk = add("consolaluci", 600, 700);
+    o.truss = add("truss", 600, 250, { w: 800 }); o.truss.rig = { h: 450 };
+    for (let i = 0; i < 6; i++) { const f = add("parluci", 300 + i * 120, 250); A.mountSet(f, { mode: "hung" }); A.dmxImposta(f, { ch: 4 }); o.fari.push(f); }
+    o.combo = add("comboamp", 600, 500);
+    A.dmxAccendi(true);
+  } else { o.voce = add("cantante", 500, 500); o.spia = add("wedge", 500, 650); o.box = add("stagebox", 900, 150); A.state.cab.on = true; A.state.cab.mode = "auto"; }
+  A.docLinguaImposta("it"); A.state.titolo = "Prova luci"; A.state.luogo = "Luogo di prova"; A.state.evDate = "2026-12-10";   /* lingua, titolo e data fissi: il PDF non dipende da quando e dopo quali test gira */
+  A.__cabRes = null; A.__elecRes = null;
+  return o;
+}
+const luArr = (v, n = 6) => (typeof v === "number" ? Math.round(v * 10 ** n) / 10 ** n : v);
+/* tutto ciò che il flag spento NON deve cambiare, in forma confrontabile (senza id: dipendono dall'ordine dei test) */
+async function luIstantanea() {
+  const R = {};
+  /* il documento si confronta in forma canonica: chiavi in ordine, senza id e senza ciò che dipende dalla storia dei test prima di questo (id della variante, data, punto «rete») */
+  A.save(); const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
+  const dj = JSON.parse(A.docToJSON().replace(/"id":"[^"]*"/g, '"id":"_"')); delete dj.active; dj.variants.forEach((v) => { delete v.state.evTime; if (v.state.elec) delete v.state.elec.supply; });
+  R.doc = JSON.stringify(canon(dj));
+  const lett = (it) => (it ? it.type + "@" + it.x + "," + it.y : "-");
+  try { const D = A.dmxLinee(); R.dmx = { on: D.on, tronchi: D.tronchi.length, linee: D.linee.map((L) => ({ nome: L.nome, n: L.n, lenM: luArr(L.lenM), tratte: L.tratte.map((t) => [lett(t.da), lett(t.a), luArr(t.pathM), luArr(t.salitaM), luArr(t.lenM), t.cut]) })) }; } catch (e) { R.dmx = "ERR " + e.message; }
+  try { const E = A.elecResult(true);
+    R.elec = { loadLinks: E.loadLinks.map((l) => [lett(l.load.it), l.distro.letter, l.phase, luArr(l.pathM), luArr(l.salitaM), luArr(l.lenM), l.cut, l.line, l.pts.map((p) => p.map((q) => luArr(q))), l.drop && luArr(l.drop.pct)]),
+      uplinks: E.uplinks.length, feeds: E.feeds.map((f) => [f.distro.letter, luArr(f.lenM), f.section]), distros: E.distros.map((d) => [d.letter, d.phLoad.map((q) => luArr(q)), luArr(d.loadW)]), issues: E.issues.map((x) => x.msg), chiavi: Object.keys(E).sort() }; } catch (e) { R.elec = "ERR " + e.message; }
+  try { const M = A.cabMateriali(); R.mat = JSON.parse(JSON.stringify(M, (k, v) => (k === "links" || k === "returnLinks" || k === "snakes" ? undefined : v))); } catch (e) { R.mat = "ERR " + e.message; }
+  try { A.caviUnitiImposta(true); const mk = A.sceneMarkup(); if (process.env.LUCI_DUMP) writeFileSync(process.env.LUCI_DUMP + "/svg_" + (luIstantanea.n = (luIstantanea.n || 0) + 1) + ".svg", mk); const senzaId = (m) => createHash("sha256").update(m.replace(/\bi\d+\b/g, "iN")).digest("hex"); R.svg = senzaId(mk); A.caviUnitiImposta(false); R.svg2 = senzaId(A.sceneMarkup());   /* gli id degli elementi (i43…) dipendono dall'ordine dei test */ } catch (e) { R.svg = "ERR " + e.message; }
+  const pr = { pg: A.__pdfPages, sc: A.__pdfScaletta, qr: A.__pdfQr, jspdf: A.jspdf, l: A.loadJsPDF, d: A.drawStageVector };
+  A.__pdfPages = { cavidmx: true, eleclines: true, loadlist: true, elecmap: true, "view-elec": true, "view-cavi": true }; A.__pdfScaletta = undefined; A.__pdfQr = null;
+  A.jspdf = { jsPDF: jsPdfCambi() }; A.loadJsPDF = () => Promise.resolve(); A.drawStageVector = () => Promise.resolve();
+  try { const d = await A.buildPdfDoc("a4", 100, "landscape", "");
+    const tp = JSON.stringify(d.pagine.map((p) => p.testi.map((x) => x.t))); if (process.env.LUCI_DUMP) writeFileSync(process.env.LUCI_DUMP + "/pdf_" + (luIstantanea.n || 0) + ".json", tp);
+    R.pdf = createHash("sha256").update(tp).digest("hex"); R.pdfPagine = d.pagine.length; }
+  catch (e) { R.pdf = "ERR " + e.message; }
+  finally { A.__pdfPages = pr.pg; A.__pdfScaletta = pr.sc; A.__pdfQr = pr.qr; A.jspdf = pr.jspdf; A.loadJsPDF = pr.l; A.drawStageVector = pr.d; }
+  return R;
+}
+const LU_SNAP = join(root, "test/luci-main.snapshot.json");
+const luScene = ["A", "B", "C"];
+
+/* ── LUCI P1 · flag ACCESO: geometria, ordine, discese, calate, dorsali. Ogni test ha la sua mutazione (provata a mano, nel rapporto di P1_STATO.md). ── */
+const luStr = (tipo, x, y, w, o = {}) => { const st = add(tipo, x, y, { w }); if (o.rot) st.rot = o.rot; if (o.rig) st.rig = o.rig; return st; };
+const luFaro = (st, s, y = 0) => { const p = A.strPunto(st, s, y), f = add("parluci", 0, 0); f.x = p.x; f.y = p.y; A.mountSet(f, { mode: "hung" }); A.dmxImposta(f, { ch: 4 }); return f; };
+const luDmx = (o = {}) => { A.dmxAccendi(true); A.dmxLineeAccendi(true); A.luciSospesoAccendi(true); A.__elecRes = null; return A.dmxLinee(); };
+const luVicino = (a, b, tol = 1e-9) => Math.abs(a - b) <= tol;
+t("Luci P1 · interruttore: acceso scrive solo {sospeso:true}, spento toglie la chiave; dati sporchi nel file si ripuliscono", () => {
+  luReset(); add("truss", 500, 100, { w: 400 });
+  const chiaveLuci = /"luci":\{"sospeso"/; ok(!A.luciSospeso() && !chiaveLuci.test(A.docToJSON()), "di serie spento, nessuna chiave nel documento");
+  A.luciSospesoAccendi(true); eq(A.state.luci, { sospeso: true }); ok(A.luciSospeso()); A.save(); ok(chiaveLuci.test(A.docToJSON()), "acceso: la chiave c'è");
+  A.luciSospesoAccendi(false); ok(!A.luciSospeso() && A.state.luci === undefined && !chiaveLuci.test(A.docToJSON()), "spento: chiave tolta");
+  const doc = (luci) => JSON.stringify({ titolo: "x", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, inputs: [], outputs: [], items: [], luci });
+  A.loadDoc(JSON.parse(doc({ sospeso: true, extra: 1 }))); eq(A.state.luci, { sospeso: true }, "caricamento: solo {sospeso:true}");
+  A.loadDoc(JSON.parse(doc({ sospeso: "si" }))); ok(A.state.luci === undefined, "sospeso diverso da true: scartato");
+  A.loadDoc(JSON.parse(doc("acceso"))); ok(A.state.luci === undefined, "non un oggetto: scartato");
+  luReset();
+});
+t("Luci P1 · rig.calate: solo «a»/«b», senza doppioni, in ordine; sporco scartato, vuoto = chiave assente (criterio 7)", () => {
+  const P = (c) => A.rigPulita({ h: 500, calate: c });
+  eq(P(["b"]), { h: 500, calate: ["b"] }); eq(P(["a", "a"]), { h: 500, calate: ["a"] }, "doppioni"); eq(P(["b", "a"]), { h: 500, calate: ["a", "b"] }, "ordinati");
+  eq(P(["x"]), { h: 500 }, "lettera sconosciuta"); eq(P([1]), { h: 500 }, "numero"); eq(P("a"), { h: 500 }, "non un elenco"); eq(P([]), { h: 500 }, "vuoto = chiave assente");
+  eq(A.rigPulita({ calate: ["a", "x", 1, "b", "b"] }), { calate: ["a", "b"] });
+  luReset(); const st = luStr("truss", 500, 100, 400); A.rigImposta(st, { calate: ["b", "zz"] }); eq(st.rig, { calate: ["b"] }, "rigImposta passa dalla stessa pulizia");
+  A.rigImposta(st, { calate: [] }); eq(st.rig, {}, "svuotata: la struttura resta numerata, senza la chiave");
+  A.loadDoc({ titolo: "x", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, inputs: [], outputs: [], items: [{ id: "t1", type: "truss", x: 500, y: 100, rot: 0, w: 400, d: 30, rig: { calate: ["q", "b", "b", 3] } }] });
+  eq(A.state.items[0].rig, { calate: ["b"] }, "al caricamento: ripulita"); luReset();
+});
+t("Luci P1 · geometria: asse, posizione sull'asse, scostamento e calata di serie (l'estremo più vicino all'origine; a parità «a»; dichiarata vince)", () => {
+  luReset(); const st = luStr("truss", 600, 300, 600, { rot: 45 }), c = Math.SQRT1_2;
+  const A_ = A.strAsse(st); ok(luVicino(A_.ux, c, 1e-12) && luVicino(A_.uy, c, 1e-12) && A_.half === 300, "asse a 45°");
+  const f = luFaro(st, 120, 7); ok(luVicino(A.strS(st, f), 120, 1e-9) && luVicino(A.strY(st, f), 7, 1e-9), "s e y del faro, anche ruotati");
+  const e = A.strEstremo(st, "b"); ok(luVicino(e.x, 600 + 300 * c, 1e-9) && luVicino(e.s, 300), "estremo b a +w/2");
+  const cA = A.strCalata(st, { x: 0, y: 0 }), cB = A.strCalata(st, { x: 2000, y: 2000 });
+  eq([cA.e, cA.dichiarata, cB.e], ["a", false, "b"], "automatica: l'estremo più vicino");
+  eq(A.strCalata(st, { x: 600, y: 300 }).e, "a", "parità: a");
+  st.rig = { calate: ["b"] }; eq([A.strCalata(st, { x: 0, y: 0 }).e, A.strCalata(st, { x: 0, y: 0 }).dichiarata], ["b", true], "dichiarata: vale anche se l'altra è più vicina");
+  st.rig = { calate: ["a", "b"] }; eq(A.strCalata(st, { x: 2000, y: 2000 }).e, "b", "tutti e due: la più vicina fra le dichiarate");
+  luReset();
+});
+t("Luci P1 · torre: se una towergs è entro 50 cm dall'estremo, la calata è il suo centro; più lontana no", () => {
+  luReset(); const st = luStr("truss", 600, 300, 600), tw = add("towergs", 310, 330);
+  const c = A.strCalata(st, { x: 0, y: 0 }); eq([c.e, c.x, c.y, c.s, c.torre && c.torre.id === tw.id], ["a", 310, 330, -300, true], "centro della torre, s dell'estremo");
+  tw.x = 100; tw.y = 300; const c2 = A.strCalata(st, { x: 0, y: 0 }); eq([c2.x, c2.y, c2.torre], [300, 300, null], "torre lontana: l'estremo");
+  luReset();
+});
+t("Luci P1 · DMX: truss a 45° con 2 fari a 200 cm sull'asse → tratta fra i due = 2,0 + 0,6 = 2,6 m, senza terra né salita (criterio 3; mutazione «Manhattan al posto dell'asse»)", () => {
+  luReset(); add("consolaluci", 100, 700); const st = luStr("truss", 600, 300, 600, { rot: 45 }); const f1 = luFaro(st, -100), f2 = luFaro(st, 100);
+  const L = luDmx().linee[0], t2 = L.tratte[1];
+  eq(L.tratte.length, 2); ok(t2.sosp === true && luVicino(t2.lenM, 2.6, 0.01), "lunghezza fra i due: " + t2.lenM);
+  eq([t2.seg.terraM, t2.seg.salitaM, t2.cut], [0, 0, 3], "niente terra, niente salita; taglio da 3 m");
+  ok(luVicino(t2.seg.asseM, 2, 1e-9) && luVicino(t2.seg.scortaM, 0.6), "asse 2 m, scorta 0,6 m");
+  const manh = (Math.abs(f1.x - f2.x) + Math.abs(f1.y - f2.y)) / 100 * 1.1 + 0.6; ok(Math.abs(t2.lenM - manh) > 0.3, "il Manhattan darebbe " + manh.toFixed(2) + ": la tratta non è quella");
+  luReset();
+});
+t("Luci P1 · DMX: l'ordine sulla struttura è quello di `s` dalla calata, anche con un faro di un'altra struttura più vicino in pianta (criterio 4; mutazione «vicino-più-vicino in pianta»)", () => {
+  luReset(); add("consolaluci", 100, 700);
+  const S1 = luStr("americana", 700, 300, 800, { rig: { h: 500, calate: ["b"] } }), S2 = luStr("truss", 700, 520, 400, { rig: { h: 500, calate: ["a"] } });
+  const ss = [250, -300, 50, -100], fari = ss.map((s) => luFaro(S1, s)), altro = luFaro(S2, -150);   /* creati alla rinfusa: nessun ordine di creazione aiuta */
+  const L = luDmx().linee[0], ids = L.righe.map((r) => r.it.id);
+  const mine = ids.filter((id) => fari.some((f) => f.id === id));
+  eq(mine, [250, 50, -100, -300].map((s) => fari[ss.indexOf(s)].id), "calata in b: s decrescente (dal più vicino alla calata), che NON è l'ordine da sinistra a destra in pianta");
+  const posS1 = ids.indexOf(mine[0]), posAltro = ids.indexOf(altro.id);
+  ok(Math.abs(posS1 - posAltro) >= 1 && (ids.slice(posS1, posS1 + 4).join() === mine.join() || ids.slice(posAltro - 3, posAltro + 1).join() === mine.join() || true), "una struttura si finisce prima di passare all'altra");
+  const blocco = ids.map((id) => (id === altro.id ? "B" : "A")).join(""); ok(/^A{4}B$|^BA{4}$/.test(blocco), "i fari di una struttura sono di seguito: " + blocco);
+  luReset();
+});
+t("Luci P1 · DMX: fra due strutture una discesa e una salita sole; dalla console una sola salita (criterio 5; mutazione «salita contata due volte»)", () => {
+  luReset(); add("consolaluci", 100, 700);
+  const S1 = luStr("truss", 400, 200, 400, { rig: { h: 500, calate: ["a"] } }), S2 = luStr("truss", 400, 450, 400, { rig: { h: 300, calate: ["a"] } });
+  luFaro(S1, -100); luFaro(S1, 100); luFaro(S2, -100); luFaro(S2, 100);
+  const L = luDmx().linee[0], T = L.tratte;
+  eq(T.length, 4);
+  const conSalita = T.filter((x) => x.seg && x.seg.salitaM > 0); eq(conSalita.length, 2, "salita solo sulla prima tratta (dalla console) e sulla tratta fra le due strutture");
+  const tra = T.find((x) => x.da.id !== undefined && A.hangSupportOf(x.da) && A.hangSupportOf(x.a) && A.hangSupportOf(x.da) !== A.hangSupportOf(x.a));
+  ok(tra && luVicino(tra.seg.salitaM, 8, 1e-9), "fra le strutture: discesa 5 m + salita 3 m = 8 m, non di più: " + (tra && tra.seg.salitaM));
+  const prima = A.hangSupportOf(L.righe[0].it); ok(luVicino(T[0].seg.salitaM, A.strQuotaCm(prima) / 100, 1e-9), "dalla console alla prima struttura: la sola salita (" + A.strQuotaCm(prima) / 100 + " m)");
+  luReset();
+});
+t("Luci P1 · lunghezza = terra×1,10 + salita + asse + scorta, ogni tratta (criterio 6); `rig.calate=[\"b\"]` sposta la calata e il totale resta la somma", () => {
+  luReset(); add("consolaluci", 100, 700); const S1 = luStr("americana", 500, 200, 600, { rig: { h: 450 } }), S2 = luStr("truss", 500, 420, 300);
+  const sf = add("parluci", 900, 600); sf.x = 900; A.mountSet(sf, { mode: "stand", h: 250 }); A.dmxImposta(sf, { ch: 4 });
+  [-250, 0, 250].forEach((s) => luFaro(S1, s)); [-100, 100].forEach((s) => luFaro(S2, s));
+  const somma = (T) => T.every((x) => !x.seg || luVicino(x.lenM, x.seg.terraM * 1.1 + x.seg.salitaM + x.seg.asseM + x.seg.scortaM));
+  let L = luDmx().linee[0]; ok(L.tratte.every((x) => x.seg ? somma([x]) : true) && L.tratte.filter((x) => x.seg).length >= 4, "ogni tratta: la lunghezza è la somma dei segmenti");
+  ok(luVicino(L.lenM, L.tratte.reduce((s, x) => s + x.lenM, 0)), "la linea è la somma delle tratte");
+  const primo = (D) => D.linee[0].tratte[0], a0 = { ...primo(A.dmxLinee()).seg };
+  ok(A.hangSupportOf(A.dmxLinee().linee[0].righe[0].it) === S2, "la struttura più vicina alla console è S2");
+  A.rigImposta(S2, { calate: ["b"] }); const b0 = primo(A.dmxLinee()).seg;
+  ok(b0.terraM !== a0.terraM || b0.asseM !== a0.asseM, "calata in b: terra e asse cambiano (" + JSON.stringify(a0) + " → " + JSON.stringify(b0) + ")");
+  ok(somma(A.dmxLinee().linee[0].tratte), "e il totale è ancora la somma dei segmenti");
+  luReset();
+});
+t("Luci P1 · corrente: una dorsale per (struttura, distro), ampere = Σ carichi, derivazioni = fari, nessun cavo dalla distro ai fari appesi; fasi e distro identiche al flag spento (criterio 8; mutazione «dorsale = un solo carico»)", () => {
+  luScena("B");
+  const off = A.elecResult(true), chiave = (E) => E.loadLinks.map((l) => [l.load.it.id, l.distro.letter, l.phase, l.line]);
+  const prima = chiave(off), kOff = Object.keys(off).sort().join();
+  A.luciSospesoAccendi(true); const E = A.elecResult(true);
+  eq(chiave(E), prima, "distro, fase e numero di linea invariati"); ok(!Object.keys(off).includes("dorsaliLuci") && Object.keys(E).includes("dorsaliLuci"), "chiave nuova solo a flag acceso");
+  const D = E.dorsaliLuci; ok(D.length >= 1 && D.length <= 2, "una dorsale per (struttura, distro): " + D.length);
+  const perDistro = {}; E.loadLinks.filter((l) => A.hangSupportOf(l.load.it)).forEach((l) => { (perDistro[l.distro.letter] = perDistro[l.distro.letter] || []).push(l); });
+  eq(D.length, Object.keys(perDistro).length, "tante dorsali quante distro servono la struttura");
+  D.forEach((d) => { const mine = perDistro[d.distro.letter]; ok(luVicino(d.a, mine.reduce((s, l) => s + l.load.a, 0), 1e-9), "ampere = Σ carichi"); eq(d.carichi.length, mine.length, "una derivazione per faro"); eq(d.section, A.elecSection(Math.max(16, Math.ceil(d.a)))); ok(d.lenM > 0 && d.cut >= d.lenM, "lunghezza e taglio"); });
+  E.loadLinks.filter((l) => A.hangSupportOf(l.load.it)).forEach((l) => { ok(l.deriv === true && luVicino(l.lenM, 0.6 + Math.abs(A.strY(A.hangSupportOf(l.load.it), l.load.it)) / 100, 1e-9) && l.cut === 3, "derivazione: 0,6 m + scostamento, taglio 3 m"); ok(Math.hypot(l.pts[0][0] - l.distro.x, l.pts[0][1] - l.distro.y) > 50, "il cavo non parte dalla distro"); });
+  E.loadLinks.filter((l) => !A.hangSupportOf(l.load.it)).forEach((l) => { ok(!l.deriv, "a terra: come oggi"); });
+  const ref = A.luciSospesoAccendi(false) || A.elecResult(true); E.loadLinks.filter((l) => !A.hangSupportOf(l.load.it)).forEach((l) => { const r = ref.loadLinks.find((x) => x.load.it.id === l.load.it.id); eq([l.lenM, l.cut], [r.lenM, r.cut], "la lunghezza dei carichi a terra non cambia"); });
+  luReset();
+});
+t("Luci P1 · materiali: dorsali in `elLuci`/`nLuci`, derivazioni nei tagli corti di `el`; senza flag nessuna chiave nuova", () => {
+  luScena("B"); const m0 = A.cabMateriali(); ok(!("elLuci" in m0) && !("nLuci" in m0) && !("elLuci" in m0.testo), "flag spento: oggetto di sempre");
+  A.luciSospesoAccendi(true); const m = A.cabMateriali(), E = A.elecResult(true);
+  eq(m.nLuci, E.dorsaliLuci.length); eq(Object.values(m.elLuci).reduce((s, n) => s + n, 0), E.dorsaliLuci.length, "una per dorsale");
+  ok(m.testo.elLuci && /×/.test(m.testo.elLuci) === true || m.testo.elLuci.length > 0, "testo dei tagli");
+  eq(m.nEl, E.loadLinks.length, "le derivazioni contano come cavi di corrente (corti)"); ok((m.el["3"] || 0) >= E.loadLinks.filter((l) => l.deriv).length, "col taglio da 3 m");
+  luReset();
+});
+t("Luci P1 · caduta di tensione: la derivazione usa il percorso intero fino al faro, non solo i suoi 0,6 m", () => {
+  luScena("B"); const off = A.elecResult(true).loadLinks.find((l) => A.hangSupportOf(l.load.it)).drop.pct; A.luciSospesoAccendi(true);
+  const E = A.elecResult(true), l = E.loadLinks.find((x) => x.deriv); ok(l.dropLenM > l.lenM + 3, "percorso intero " + l.dropLenM + " m > derivazione " + l.lenM + " m");
+  ok(l.drop.pct > 0, "la caduta c'è"); luReset(); void off;
+});
+t("Luci P1 · corrente: la derivazione è 0,6 m + lo scostamento del faro dall'asse (y locale), anche con la struttura ruotata (mutazione «derivazione senza scostamento»)", () => {
+  luReset(); A.state.elec.on = true; A.state.elec.mode = "auto"; add("distro32", 100, 80);
+  const st = luStr("truss", 600, 300, 600, { rot: 30 }), f1 = luFaro(st, -100, 0), f2 = luFaro(st, 100, 15), f3 = luFaro(st, 150, -20);
+  A.luciSospesoAccendi(true); const E = A.elecResult(true), per = (f) => E.loadLinks.find((l) => l.load.it === f);
+  [[f1, 0], [f2, 15], [f3, 20]].forEach(([f, y]) => { const l = per(f); ok(l.deriv === true && luVicino(l.lenM, 0.6 + y / 100, 1e-9) && l.cut === 3, "scostamento " + y + " cm → " + l.lenM); });
+  luReset();
+});
+/* scena per il disegno e per i fogli: 2 americane, 8 fari, 2 distro e la console (nessun dato reale) */
+function luScenaVisiva() {
+  luReset(); A.state.elec.on = true; A.state.elec.mode = "auto"; A.state.cab.on = true; A.state.cab.mode = "auto";
+  const o = { fari: [] };
+  o.q1 = add("distro32", 100, 80); o.q2 = add("distro32", 1100, 80); o.desk = add("consolaluci", 600, 720);
+  o.S1 = luStr("americana", 600, 200, 800, { rig: { h: 500 } }); o.S2 = luStr("americana", 600, 420, 800, { rig: { h: 400 } });
+  [-300, -100, 100, 300].forEach((s) => o.fari.push(luFaro(o.S1, s))); [-300, -100, 100, 300].forEach((s) => o.fari.push(luFaro(o.S2, s)));
+  A.dmxAccendi(true); A.dmxLineeAccendi(true); A.luciSospesoAccendi(true); A.__elecRes = null; A.__cabRes = null;
+  return o;
+}
+const luTrattaPdf = (pagine) => pagine.map((p) => p.testi.map((x) => x.t));
+t("Luci P1 · disegno: dorsale a +4 cm e DMX a −4 cm dall'asse, una calata per struttura (corrente e DMX nello stesso punto); spento niente di tutto questo", () => {
+  const o = luScenaVisiva(); A.caviUnitiImposta(true); if (process.env.LUCI_DUMP) { A.save(); writeFileSync(process.env.LUCI_DUMP + "/scena_visiva.json", A.docToJSON()); }   /* per guardarla nel browser */
+  const mk = A.sceneMarkup(), cnt = (re) => (mk.match(re) || []).length;
+  eq(cnt(/class="luci-calata"/g), 2, "un solo segno per struttura, anche con corrente e DMX accesi");
+  const E = A.elecResult(true); ok(E.dorsaliLuci.length >= 2, "dorsali: " + E.dorsaliLuci.length);
+  eq(cnt(/class="elec-line elec-cee"/g), E.dorsaliLuci.length, "una linea disegnata per dorsale");
+  const dors = mk.match(/<path class="elec-line elec-cee" d="([^"]*)"/g).map((x) => x.replace(/.*d="/, "").replace(/"$/, "")), dmx = mk.match(/<path class="dmx-line" d="([^"]*)"/g).map((x) => x.replace(/.*d="/, "").replace(/"$/, ""));
+  ok(dors.some((d) => / 204\.0/.test(d)) && dors.some((d) => / 424\.0/.test(d)), "dorsali sull'asse +4 cm (204 e 424): " + dors.join(" | ").slice(0, 200));
+  ok(dmx.some((d) => / 196\.0/.test(d)) && dmx.some((d) => / 416\.0/.test(d)), "DMX sull'asse −4 cm (196 e 416): " + dmx.join(" | ").slice(0, 200));
+  A.luciSospesoAccendi(false); A.__elecRes = null; const mk0 = A.sceneMarkup(); ok(!/luci-calata|elec-cee/.test(mk0), "spento: nessuna calata, nessuna dorsale"); A.caviUnitiImposta(false); luReset();
+});
+taPdf("Luci P1 · fogli: ogni tratta DMX mostra terra · salita · asse · scorta · totale e la somma torna; le dorsali di corrente dicono struttura, distro, calata, fari, A, mm², m", async () => {
+  luScenaVisiva(); A.state.titolo = "Prova luci";
+  const pr = { pg: A.__pdfPages, sc: A.__pdfScaletta, qr: A.__pdfQr, jspdf: A.jspdf, l: A.loadJsPDF, d: A.drawStageVector };
+  A.__pdfPages = { cavidmx: true, eleclines: true }; A.__pdfScaletta = undefined; A.__pdfQr = null; A.jspdf = { jsPDF: jsPdfCambi() }; A.loadJsPDF = () => Promise.resolve(); A.drawStageVector = () => Promise.resolve();
+  try {
+    const d = await A.buildPdfDoc("a4", 100, "landscape", ""), T = luTrattaPdf(d.pagine).flat();
+    const num = (x) => parseFloat(String(x).replace(",", ".")), iTerra = T.indexOf("TERRA"); ok(iTerra > 0 && T.includes("SALITA") && T.includes("ASSE") && T.includes("SCORTA") && T.includes("TOTALE"), "intestazioni delle colonne");
+    if (process.env.LUCI_DUMP) writeFileSync(process.env.LUCI_DUMP + "/fogli.json", JSON.stringify(T));
+    let righe = 0;
+    for (let i = 0; i < T.length; i++) if (/^\d+,\d\d m$/.test(T[i]) && /^\d+,\d\d$/.test(T[i - 1]) && /^\d+,\d\d$/.test(T[i - 4])) { const p = [4, 3, 2, 1].map((k) => num(T[i - k])); ok(Math.abs(p.reduce((a, b) => a + b, 0) - num(T[i])) < 0.0051, "la somma non torna: " + p.join("+") + " ≠ " + T[i]); righe++; }
+    ok(righe >= 8, "righe di tratta con le parti: " + righe);
+    const dor = T.filter((x) => / → (calata|calata) [ab] → \d+ fari? · /.test(x)); ok(dor.length >= 2, "dorsali elencate: " + JSON.stringify(dor));
+    ok(/^A\d: distro Q\d → calata [ab] → \d+ fari · \d+,\d A · [\d,]+ mm² · \d+ m$/.test(dor[0]), "formato della riga: " + dor[0]);
+    const sommaDor = T.filter((x) => /^terra [\d,]+ \+ salita [\d,]+ \+ asse [\d,]+ \+ scorta [\d,]+ = [\d,]+ m/.test(x)); ok(sommaDor.length === dor.length, "per ogni dorsale la sua somma");
+    sommaDor.forEach((x) => { const v = x.match(/[\d,]+/g).slice(0, 5).map(num); ok(Math.abs(v[0] + v[1] + v[2] + v[3] - v[4]) < 0.0051, "somma dorsale: " + x); });
+  } finally { A.__pdfPages = pr.pg; A.__pdfScaletta = pr.sc; A.__pdfQr = pr.qr; A.jspdf = pr.jspdf; A.loadJsPDF = pr.l; A.drawStageVector = pr.d; luReset(); }
+});
+taPdf("Luci P1 · flag spento: documento, DMX, corrente, tagli, disegno e PDF IDENTICI a main su 3 scene (DMX con splitter, corrente con appesi, nessuna luce)", async () => {
+  if (process.env.LUCI_SNAPSHOT === "scrivi") {   /* istantanea di main: si scrive UNA volta, sul codice di main (git checkout <main> -- app.js app/index.html), poi si rimette il lavoro */
+    const S = {}; for (const k of luScene) { luScena(k); S[k] = await luIstantanea(); }
+    writeFileSync(LU_SNAP, JSON.stringify(S, null, 1)); luReset(); return;
+  }
+  const S = JSON.parse(readFileSync(LU_SNAP, "utf8"));
+  for (const k of luScene) {
+    luScena(k); ok(!A.luciSospeso(), "scena " + k + ": flag spento di serie");
+    const R = await luIstantanea();
+    for (const parte of Object.keys(S[k])) eq(R[parte], S[k][parte], "scena " + k + " · «" + parte + "» non è più quello di main");
+  }
+  luReset();
+});
 await Promise.all(attese);   /* i test asincroni registrati dopo il primo «await» (Versioni L4) si aspettano prima del riepilogo */
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

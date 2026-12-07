@@ -24,7 +24,7 @@
      due release nello stesso giorno restano distinguibili in telemetria e supporto. In locale/dev
      resta il placeholder. La sentinella del VALORE è distinta dall'identificatore window.__BUILD_ID__
      così il sed della CI non tocca il nome della variabile. -->
-<script>window.__APP_VERSION__="2026.12.06";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
+<script>window.__APP_VERSION__="2026.12.07";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
 <script>/* Handler globale errori (audit R1): un'eccezione non gestita non deve lasciare l'UI muta.
   Log in console + un avviso discreto (throttled), rassicurando che il lavoro non è andato perso.
   Ignora il rumore: "Script error." cross-origin ed errori di caricamento risorse (img/script/link). */
@@ -5787,6 +5787,14 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
         <div id="pRigPeso" class="prop-hint" style="margin-top:6px"></div>
         <button type="button" class="btn" id="pRigTutte" style="margin-top:6px">Numera tutte le americane</button>
       </div>
+      <div id="pRigCalataWrap" style="display:none;margin-top:8px"><label>Calata <small class="lbl-note">— dove i cavi delle luci scendono a terra</small></label>
+        <div class="seg" id="pRigCalata" role="group" aria-label="Calata dei cavi luci">
+          <button type="button" class="adv-btn" data-cal="auto" title="La più vicina al quadro o alla console">Automatica</button>
+          <button type="button" class="adv-btn" data-cal="a" title="Estremo sinistro della struttura">Sinistro</button>
+          <button type="button" class="adv-btn" data-cal="b" title="Estremo destro della struttura">Destro</button>
+          <button type="button" class="adv-btn" data-cal="ab" title="Calata a tutti e due gli estremi">Tutti e due</button>
+        </div>
+      </div>
     </div>
     <!-- PATCH DMX (C3, 26/11/2026): gruppo «DMX» del pannello, solo con «Opzioni complete». A patch spenta c'è un solo pulsante. -->
     <div id="pDmxPatchWrap" style="display:none"><label>DMX <small class="lbl-note">— canali, universo e indirizzo</small></label>
@@ -5833,6 +5841,9 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
               <select id="pDxCavo"><option value="dmx">Cavo DMX 110 Ω (schermato)</option><option value="xlr">XLR microfonico</option></select></div>
             <button type="button" class="btn" id="pDxLineeSpegni" style="margin-top:8px" title="Toglie le linee da questa versione: i terminatori sugli apparecchi restano, per riaccenderle">Spegni le linee</button>
           </div>
+          <!-- LUCI SOSPESE (P1, 07/12/2026): lo stesso interruttore sta anche nel layer Elettrico -->
+          <label class="chk" id="pLuciSospWrap" style="margin-top:10px" title="Cavi DMX e di corrente delle luci appese: lungo l'americana, con una calata a terra per struttura"><input type="checkbox" id="pLuciSosp"> Cavi luci lungo le strutture (calate)</label>
+          <div class="prop-hint">I cavi delle luci appese corrono sull'americana e scendono a terra in un punto solo.</div>
         </div>
       </div>
     </div>
