@@ -45614,6 +45614,45 @@ t("Luci P1 · caduta di tensione: la derivazione usa il percorso intero fino al 
   const E = A.elecResult(true), l = E.loadLinks.find((x) => x.deriv); ok(l.dropLenM > l.lenM + 3, "percorso intero " + l.dropLenM + " m > derivazione " + l.lenM + " m");
   ok(l.drop.pct > 0, "la caduta c'è"); luReset(); void off;
 });
+/* scena per il disegno e per i fogli: 2 americane, 8 fari, 2 distro e la console (nessun dato reale) */
+function luScenaVisiva() {
+  luReset(); A.state.elec.on = true; A.state.elec.mode = "auto"; A.state.cab.on = true; A.state.cab.mode = "auto";
+  const o = { fari: [] };
+  o.q1 = add("distro32", 100, 80); o.q2 = add("distro32", 1100, 80); o.desk = add("consolaluci", 600, 720);
+  o.S1 = luStr("americana", 600, 200, 800, { rig: { h: 500 } }); o.S2 = luStr("americana", 600, 420, 800, { rig: { h: 400 } });
+  [-300, -100, 100, 300].forEach((s) => o.fari.push(luFaro(o.S1, s))); [-300, -100, 100, 300].forEach((s) => o.fari.push(luFaro(o.S2, s)));
+  A.dmxAccendi(true); A.dmxLineeAccendi(true); A.luciSospesoAccendi(true); A.__elecRes = null; A.__cabRes = null;
+  return o;
+}
+const luTrattaPdf = (pagine) => pagine.map((p) => p.testi.map((x) => x.t));
+t("Luci P1 · disegno: dorsale a +4 cm e DMX a −4 cm dall'asse, una calata per struttura (corrente e DMX nello stesso punto); spento niente di tutto questo", () => {
+  const o = luScenaVisiva(); A.caviUnitiImposta(true);
+  const mk = A.sceneMarkup(), cnt = (re) => (mk.match(re) || []).length;
+  eq(cnt(/class="luci-calata"/g), 2, "un solo segno per struttura, anche con corrente e DMX accesi");
+  const E = A.elecResult(true); ok(E.dorsaliLuci.length >= 2, "dorsali: " + E.dorsaliLuci.length);
+  eq(cnt(/class="elec-line elec-cee"/g), E.dorsaliLuci.length, "una linea disegnata per dorsale");
+  const dors = mk.match(/<path class="elec-line elec-cee" d="([^"]*)"/g).map((x) => x.replace(/.*d="/, "").replace(/"$/, "")), dmx = mk.match(/<path class="dmx-line" d="([^"]*)"/g).map((x) => x.replace(/.*d="/, "").replace(/"$/, ""));
+  ok(dors.some((d) => / 204\.0/.test(d)) && dors.some((d) => / 424\.0/.test(d)), "dorsali sull'asse +4 cm (204 e 424): " + dors.join(" | ").slice(0, 200));
+  ok(dmx.some((d) => / 196\.0/.test(d)) && dmx.some((d) => / 416\.0/.test(d)), "DMX sull'asse −4 cm (196 e 416): " + dmx.join(" | ").slice(0, 200));
+  A.luciSospesoAccendi(false); A.__elecRes = null; const mk0 = A.sceneMarkup(); ok(!/luci-calata|elec-cee/.test(mk0), "spento: nessuna calata, nessuna dorsale"); A.caviUnitiImposta(false); luReset();
+});
+taPdf("Luci P1 · fogli: ogni tratta DMX mostra terra · salita · asse · scorta · totale e la somma torna; le dorsali di corrente dicono struttura, distro, calata, fari, A, mm², m", async () => {
+  luScenaVisiva(); A.state.titolo = "Prova luci";
+  const pr = { pg: A.__pdfPages, sc: A.__pdfScaletta, qr: A.__pdfQr, jspdf: A.jspdf, l: A.loadJsPDF, d: A.drawStageVector };
+  A.__pdfPages = { cavidmx: true, eleclines: true }; A.__pdfScaletta = undefined; A.__pdfQr = null; A.jspdf = { jsPDF: jsPdfCambi() }; A.loadJsPDF = () => Promise.resolve(); A.drawStageVector = () => Promise.resolve();
+  try {
+    const d = await A.buildPdfDoc("a4", 100, "landscape", ""), T = luTrattaPdf(d.pagine).flat();
+    const num = (x) => parseFloat(String(x).replace(",", ".")), iTerra = T.indexOf("TERRA"); ok(iTerra > 0 && T.includes("SALITA") && T.includes("ASSE") && T.includes("SCORTA") && T.includes("TOTALE"), "intestazioni delle colonne");
+    if (process.env.LUCI_DUMP) writeFileSync(process.env.LUCI_DUMP + "/fogli.json", JSON.stringify(T));
+    let righe = 0;
+    for (let i = 0; i < T.length; i++) if (/^\d+,\d\d m$/.test(T[i]) && /^\d+,\d\d$/.test(T[i - 1]) && /^\d+,\d\d$/.test(T[i - 4])) { const p = [4, 3, 2, 1].map((k) => num(T[i - k])); ok(Math.abs(p.reduce((a, b) => a + b, 0) - num(T[i])) < 0.0051, "la somma non torna: " + p.join("+") + " ≠ " + T[i]); righe++; }
+    ok(righe >= 8, "righe di tratta con le parti: " + righe);
+    const dor = T.filter((x) => / → (calata|calata) [ab] → \d+ fari? · /.test(x)); ok(dor.length >= 2, "dorsali elencate: " + JSON.stringify(dor));
+    ok(/^A\d: distro Q\d → calata [ab] → \d+ fari · \d+,\d A · [\d,]+ mm² · \d+ m$/.test(dor[0]), "formato della riga: " + dor[0]);
+    const sommaDor = T.filter((x) => /^terra [\d,]+ \+ salita [\d,]+ \+ asse [\d,]+ \+ scorta [\d,]+ = [\d,]+ m/.test(x)); ok(sommaDor.length === dor.length, "per ogni dorsale la sua somma");
+    sommaDor.forEach((x) => { const v = x.match(/[\d,]+/g).slice(0, 5).map(num); ok(Math.abs(v[0] + v[1] + v[2] + v[3] - v[4]) < 0.0051, "somma dorsale: " + x); });
+  } finally { A.__pdfPages = pr.pg; A.__pdfScaletta = pr.sc; A.__pdfQr = pr.qr; A.jspdf = pr.jspdf; A.loadJsPDF = pr.l; A.drawStageVector = pr.d; luReset(); }
+});
 taPdf("Luci P1 · flag spento: documento, DMX, corrente, tagli, disegno e PDF IDENTICI a main su 3 scene (DMX con splitter, corrente con appesi, nessuna luce)", async () => {
   if (process.env.LUCI_SNAPSHOT === "scrivi") {   /* istantanea di main: si scrive UNA volta, sul codice di main (git checkout <main> -- app.js app/index.html), poi si rimette il lavoro */
     const S = {}; for (const k of luScene) { luScena(k); S[k] = await luIstantanea(); }
