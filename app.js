@@ -9147,7 +9147,7 @@ function strEstremo(st, e){
 function strQuotaCm(st){ var r=rigOf(st), h=r ? rigHPulita(r.h) : 0; return h || MOUNT_H_DEF.hung; }
 /* la calata: {e, x, y, s, dichiarata, torre}. Dichiarata (`rig.calate`) → fra quelle; altrimenti fra a e b. A parità vince «a». `origine` = {x,y} da cui si arriva. */
 function strCalata(st, origine){
-  var r=rigOf(st), dich=(r && r.calate && r.calate.length) ? r.calate : null, best=null;
+  var r=rigOf(st), dich=r ? rigPulita({calate:r.calate}).calate : null, best=null;   /* anche in memoria: mai fidarsi di un rig scritto da fuori */
   (dich || ["a", "b"]).forEach(function(e){
     var p=strEstremo(st, e), d=origine ? Math.abs(p.x-origine.x)+Math.abs(p.y-origine.y) : 0;
     if(!best || d<best.d-1e-9) best={e:e, x:p.x, y:p.y, s:p.s, d:d, torre:p.torre};
@@ -10094,6 +10094,7 @@ function normalizeLoadedItems(arr){
     if(it.zcol!=null && !/^#[0-9a-f]{6}$/i.test(String(it.zcol))) delete it.zcol;
     if(it.txtColor!=null && !/^#[0-9a-f]{6}$/i.test(String(it.txtColor))) delete it.txtColor;
     if(it.align!=null && it.align!=="left" && it.align!=="center" && it.align!=="right") delete it.align;
+    if(isHangStruct(it) && it.rig && typeof it.rig==="object" && it.rig.calate!==undefined){ var _cc=rigPulita({calate:it.rig.calate}).calate; if(_cc) it.rig.calate=_cc; else delete it.rig.calate; }   /* calate (luci sospese, P1): solo «a»/«b»; solo questa chiave si tocca, un rig vecchio resta com'è */
     if(it.mount!=null){   /* MONTAGGIO: modo dall'elenco, altezza nei limiti, stato del cavo di sicurezza */
       if(typeof it.mount!=="object" || Array.isArray(it.mount)) delete it.mount;
       else {
