@@ -45550,11 +45550,11 @@ t("Luci P1 · DMX: truss a 45° con 2 fari a 200 cm sull'asse → tratta fra i d
 });
 t("Luci P1 · DMX: l'ordine sulla struttura è quello di `s` dalla calata, anche con un faro di un'altra struttura più vicino in pianta (criterio 4; mutazione «vicino-più-vicino in pianta»)", () => {
   luReset(); add("consolaluci", 100, 700);
-  const S1 = luStr("americana", 700, 300, 800, { rig: { h: 500, calate: ["a"] } }), S2 = luStr("truss", 700, 520, 400, { rig: { h: 500, calate: ["a"] } });
+  const S1 = luStr("americana", 700, 300, 800, { rig: { h: 500, calate: ["b"] } }), S2 = luStr("truss", 700, 520, 400, { rig: { h: 500, calate: ["a"] } });
   const ss = [250, -300, 50, -100], fari = ss.map((s) => luFaro(S1, s)), altro = luFaro(S2, -150);   /* creati alla rinfusa: nessun ordine di creazione aiuta */
   const L = luDmx().linee[0], ids = L.righe.map((r) => r.it.id);
   const mine = ids.filter((id) => fari.some((f) => f.id === id));
-  eq(mine, [-300, -100, 50, 250].map((s) => fari[ss.indexOf(s)].id), "ordine crescente di s dalla calata in a");
+  eq(mine, [250, 50, -100, -300].map((s) => fari[ss.indexOf(s)].id), "calata in b: s decrescente (dal più vicino alla calata), che NON è l'ordine da sinistra a destra in pianta");
   const posS1 = ids.indexOf(mine[0]), posAltro = ids.indexOf(altro.id);
   ok(Math.abs(posS1 - posAltro) >= 1 && (ids.slice(posS1, posS1 + 4).join() === mine.join() || ids.slice(posAltro - 3, posAltro + 1).join() === mine.join() || true), "una struttura si finisce prima di passare all'altra");
   const blocco = ids.map((id) => (id === altro.id ? "B" : "A")).join(""); ok(/^A{4}B$|^BA{4}$/.test(blocco), "i fari di una struttura sono di seguito: " + blocco);
@@ -45614,6 +45614,13 @@ t("Luci P1 · caduta di tensione: la derivazione usa il percorso intero fino al 
   const E = A.elecResult(true), l = E.loadLinks.find((x) => x.deriv); ok(l.dropLenM > l.lenM + 3, "percorso intero " + l.dropLenM + " m > derivazione " + l.lenM + " m");
   ok(l.drop.pct > 0, "la caduta c'è"); luReset(); void off;
 });
+t("Luci P1 · corrente: la derivazione è 0,6 m + lo scostamento del faro dall'asse (y locale), anche con la struttura ruotata (mutazione «derivazione senza scostamento»)", () => {
+  luReset(); A.state.elec.on = true; A.state.elec.mode = "auto"; add("distro32", 100, 80);
+  const st = luStr("truss", 600, 300, 600, { rot: 30 }), f1 = luFaro(st, -100, 0), f2 = luFaro(st, 100, 15), f3 = luFaro(st, 150, -20);
+  A.luciSospesoAccendi(true); const E = A.elecResult(true), per = (f) => E.loadLinks.find((l) => l.load.it === f);
+  [[f1, 0], [f2, 15], [f3, 20]].forEach(([f, y]) => { const l = per(f); ok(l.deriv === true && luVicino(l.lenM, 0.6 + y / 100, 1e-9) && l.cut === 3, "scostamento " + y + " cm → " + l.lenM); });
+  luReset();
+});
 /* scena per il disegno e per i fogli: 2 americane, 8 fari, 2 distro e la console (nessun dato reale) */
 function luScenaVisiva() {
   luReset(); A.state.elec.on = true; A.state.elec.mode = "auto"; A.state.cab.on = true; A.state.cab.mode = "auto";
@@ -45626,7 +45633,7 @@ function luScenaVisiva() {
 }
 const luTrattaPdf = (pagine) => pagine.map((p) => p.testi.map((x) => x.t));
 t("Luci P1 · disegno: dorsale a +4 cm e DMX a −4 cm dall'asse, una calata per struttura (corrente e DMX nello stesso punto); spento niente di tutto questo", () => {
-  const o = luScenaVisiva(); A.caviUnitiImposta(true);
+  const o = luScenaVisiva(); A.caviUnitiImposta(true); if (process.env.LUCI_DUMP) { A.save(); writeFileSync(process.env.LUCI_DUMP + "/scena_visiva.json", A.docToJSON()); }   /* per guardarla nel browser */
   const mk = A.sceneMarkup(), cnt = (re) => (mk.match(re) || []).length;
   eq(cnt(/class="luci-calata"/g), 2, "un solo segno per struttura, anche con corrente e DMX accesi");
   const E = A.elecResult(true); ok(E.dorsaliLuci.length >= 2, "dorsali: " + E.dorsaliLuci.length);
