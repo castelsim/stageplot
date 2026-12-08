@@ -259,5 +259,22 @@
   "cosaManca.nessunAvviso": "No warnings",
   "cosaManca.nessunAvvisoBreve": "no warnings",
   "cosaManca.nessunAvvisoDisegno": "No warnings on the drawing.",
-  "cosaManca.nessunaCriticitaDisegno": "No issues found on the drawing."
+  "cosaManca.nessunaCriticitaDisegno": "No issues found on the drawing.",
+  "cosaManca.sicFamiglia": "Safety",
+  "cosaManca.sicMostra": "Show",
+  "cosaManca.sicUsciteNessuna": "Audience: {posti} seats. The drawing has no emergency exit.",
+  "cosaManca.sicUscite_one": "Audience: {posti} seats. The drawing has {n} emergency exit.",
+  "cosaManca.sicUscite_other": "Audience: {posti} seats. The drawing has {n} emergency exits.",
+  "cosaManca.sicUscitePerche": "For a venue with more than 150 people, Italian DM 19/08/1996 (4.3.2) requires at least 3, in reasonably opposite positions. Whoever signs off on the venue checks it.",
+  "cosaManca.sicEstintori": "There is no fire extinguisher in the drawing.",
+  "cosaManca.sicEstintoriPerche": "Italian DM 19/08/1996 (15.2) requires one every 200 m² of floor, at least 2 per floor. If they are there but not drawn, the app cannot know: whoever signs off checks it.",
+  "cosaManca.sicPalco": "The front row of audience seats is {dist} from the stage.",
+  "cosaManca.sicPalcoTocca": "The front row of audience seats touches the stage.",
+  "cosaManca.sicPalcoPerche": "Italian DM 19/08/1996 (5.3) requires at least 2 m between audience and stage when the stage is part of the hall: whether it applies to your stage is to be checked with the safety commission.",
+  "cosaManca.sicFile": "Seating block: rows of {fila} seats in a run.",
+  "cosaManca.sicFilePiu": "{blocchi} seating blocks have rows of more than 10 seats in a run (up to {fila}).",
+  "cosaManca.sicFilePerche": "If these are temporary chairs, Italian DM 19/08/1996 (3.2) wants them rigidly linked in rows, in groups of at most 10 seats per row and 10 rows. Whether this applies is to be checked with the safety commission.",
+  "cosaManca.sicLuce_one": "{n} exit with no emergency light drawn nearby.",
+  "cosaManca.sicLuce_other": "{n} exits with no emergency light drawn nearby.",
+  "cosaManca.sicLucePerche": "Italian DM 19/08/1996 (Title XIII) requires safety lighting along the exit routes. The app only checks for a light drawn within 5 m, it does not measure lux: whoever certifies the installation checks it."
 }

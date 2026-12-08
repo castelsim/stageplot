@@ -259,5 +259,22 @@
   "cosaManca.nessunAvviso": "Nessun avviso",
   "cosaManca.nessunAvvisoBreve": "nessun avviso",
   "cosaManca.nessunAvvisoDisegno": "Nessun avviso sul disegno.",
-  "cosaManca.nessunaCriticitaDisegno": "Nessuna criticità rilevata sul disegno."
+  "cosaManca.nessunaCriticitaDisegno": "Nessuna criticità rilevata sul disegno.",
+  "cosaManca.sicFamiglia": "Sicurezza",
+  "cosaManca.sicMostra": "Mostra",
+  "cosaManca.sicUsciteNessuna": "Pubblico: {posti} posti a sedere. Nel disegno non c'è nessuna uscita di sicurezza.",
+  "cosaManca.sicUscite_one": "Pubblico: {posti} posti a sedere. Nel disegno c'è {n} uscita di sicurezza.",
+  "cosaManca.sicUscite_other": "Pubblico: {posti} posti a sedere. Nel disegno ci sono {n} uscite di sicurezza.",
+  "cosaManca.sicUscitePerche": "Per un locale con più di 150 persone il DM 19/08/1996 (4.3.2) ne chiede almeno 3, in posizioni ragionevolmente contrapposte. Lo verifica chi firma l'agibilità.",
+  "cosaManca.sicEstintori": "Nel disegno non c'è nessun estintore.",
+  "cosaManca.sicEstintoriPerche": "Il DM 19/08/1996 (15.2) ne chiede uno ogni 200 m² di pavimento, almeno 2 per piano. Se ci sono ma non sono disegnati, l'app non lo sa: lo verifica chi firma.",
+  "cosaManca.sicPalco": "La prima fila di sedie del pubblico è a {dist} dal palco.",
+  "cosaManca.sicPalcoTocca": "La prima fila di sedie del pubblico tocca il palco.",
+  "cosaManca.sicPalcoPerche": "Il DM 19/08/1996 (5.3) chiede almeno 2 m tra pubblico e scena quando la scena è integrata nella sala: se vale per il tuo palco è da verificare con la Commissione.",
+  "cosaManca.sicFile": "Platea: file di {fila} sedie di seguito.",
+  "cosaManca.sicFilePiu": "{blocchi} blocchi di platea hanno file con più di 10 sedie di seguito (fino a {fila}).",
+  "cosaManca.sicFilePerche": "Se sono sedie temporanee, il DM 19/08/1996 (3.2) le vuole collegate rigidamente in file, a gruppi di al massimo 10 sedie per fila e 10 file. Applicabilità da verificare con la Commissione.",
+  "cosaManca.sicLuce_one": "{n} uscita senza una luce di emergenza disegnata vicino.",
+  "cosaManca.sicLuce_other": "{n} uscite senza una luce di emergenza disegnata vicino.",
+  "cosaManca.sicLucePerche": "Il DM 19/08/1996 (Titolo XIII) vuole l'illuminazione di sicurezza lungo le vie di uscita. L'app guarda solo se c'è una luce disegnata entro 5 m, non misura i lux: lo verifica chi firma l'impianto."
 }
