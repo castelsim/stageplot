@@ -46342,6 +46342,8 @@ t("Art-Net · materiali e impronta: il cavo di rete sta fra i materiali come ret
   const a = A.impronteDocumenti().cavidmx; ok(a, "il foglio c'è");
   r.desk.x = 2100; const b = A.impronteDocumenti().cavidmx; ok(a !== b, "cambia solo il cavo di rete, ma il foglio è diverso");
   r.desk.x = 100; eq(A.impronteDocumenti().cavidmx, a, "e torna uguale");
+  r.desk.x = 3600; const t = A.dmxLinee().nodi[0].tratta; ok(t.lenM > 30 && t.lenM < 40, "premessa: " + t.lenM);
+  eq([t.cut, A.cabMateriali().testo.reteLuci], [40, "1× 40 m"], "tagli da cavo di rete (40 m), non da XLR (che salta a 50)");
   lnReset();
 });
 t("Art-Net · disegno: il cavo di rete ha lo stile «Rete», la sua famiglia e la sigla LAN sul foglio; le tratte DMX restano DMX", () => {
