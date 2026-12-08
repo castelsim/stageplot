@@ -3664,7 +3664,7 @@ t("dimensione, rotazione e distanza fra i due: slider su una riga", () => {
 /* Pannello layer (27/07): la riga chiusa dice quanto contiene, e il cestino esce dalla riga. */
 /* ===== Regressioni della review 27-28/07 (harness Playwright in COWORK/STAGEPLOT/review/) ===== */
 /* ============ A2 avvisi sulle pedane (07/11/2026, ok di Simone): 1 m protezione e accesso, 2 m Decreto Palchi ============ */
-const L1_PALCHI = "Vale per pedane oltre 2 m o connesse ad altre strutture (copertura, americane), e per americane oltre 6 m su stativi o 8 m su torri (D.I. 22/07/2014, art. 1 c. 3; Circolare 35): verifica con chi monta.";
+const L1_PALCHI = "Ne sono esclusi (D.I. 22/07/2014, art. 1 c. 3; Circolare 35/2014): pedane fino a 2 m non collegate ad altre strutture e che non ne sostengono; americane montate a terra o sul palco e alzate su stativi fino a 6 m o su torri fino a 8 m (o da punti fissi di teatri e palazzetti); strutture prefabbricate di un solo fabbricante, montate secondo le sue istruzioni, alte in tutto fino a 7 m compresa la copertura. Verifica con chi monta.";
 const pedRilievi = () => A.auditEngine().findings.filter((f) => /^(pedana-alta|pedana-decreto|palco-decreto)$/.test(f.rule));
 t("A2: una pedana da 1 m senza parapetto né scala ha un avviso; sotto 1 m niente", () => {
   reset();
@@ -3677,7 +3677,7 @@ t("A2: una pedana da 1 m senza parapetto né scala ha un avviso; sotto 1 m nient
   eq([r[0].lvl, r[0].cat, r[0].rule], ["warn", "Palco", "pedana-alta"], "Avviso (non Errore: non blocca l'esportazione), Palco");
   eq(r[0].msg, "Pedana alta 1 m senza parapetto né scala: sopra 1 m si consigliano una protezione dalle cadute e un accesso.", "testo");
   ok(/Verifica con chi monta il palco/.test(r[0].fix) && !/a norma|obbligatori/i.test(r[0].msg + r[0].fix), "«verifica», mai «a norma» né «obbligatorio»");
-  ok(/buona pratica, non norma italiana/.test(r[0].fix), "dice che è buona pratica, non norma italiana");
+  ok(/All\. IV, 1\.7\.3/.test(r[0].fix) && !/non norma italiana|non è norma/i.test(r[0].fix), "cita il D.Lgs. 81/08 e non nega che ci sia una norma italiana");
   ok(r[0].act && r[0].act.label === "Mostra", "«Mostra» seleziona le pedane");
   reset();
 });
@@ -4039,12 +4039,12 @@ t("A2: oltre 2 m il Decreto Palchi, per la pedana e per il palco", () => {
   A.state.items.find((x) => x.type === "pedana").h = 220;
   const d = pedRilievi().find((f) => f.rule === "pedana-decreto");
   ok(d && d.lvl === "warn", "Avviso");
-  eq(d.msg, "Pedana alta 2,2 m: il montaggio rientra nel Decreto Palchi. " + L1_PALCHI, "testo");
+  eq(d.msg, "Pedana alta 2,2 m: il montaggio rientra nel Decreto Palchi, salvo esclusioni. " + L1_PALCHI, "testo");
   eq(d.fix, "Il montaggio si gestisce come un cantiere (D.Lgs. 81/08, Titolo IV).", "cantiere");
   reset();
   A.state.stage.blocks = [{ x: 0, y: 0, w: 1200, d: 800, h: 250 }];
   const pd = pedRilievi().find((f) => f.rule === "palco-decreto");
-  ok(pd && pd.lvl === "warn" && pd.msg === "Palco alto 2,5 m: se è montato per l'evento, il montaggio rientra nel Decreto Palchi. " + L1_PALCHI, "palco: " + (pd && pd.msg));
+  ok(pd && pd.lvl === "warn" && pd.msg === "Palco alto 2,5 m: se è montato per l'evento, il montaggio rientra nel Decreto Palchi, salvo esclusioni. " + L1_PALCHI, "palco: " + (pd && pd.msg));
   A.state.stage.blocks = [{ x: 0, y: 0, w: 1200, d: 800, h: 120 }];
   eq(pedRilievi().length, 0, "palco da 1,2 m: niente (il fronte è il bordo di esibizione)");
   reset();
@@ -43404,7 +43404,7 @@ t("Cosa manca · la frase breve (riga di stato e menu del telefono): tre stati, 
 });
 
 /* ============ SICUREZZA L1 «testi onesti» (08/12/2026, ok di Simone): le frasi che rassicuravano o citavano fonti estere. Nessun comportamento nuovo ============ */
-const L1_PARAPETTI = "Parapetto verso fondo e quinte e una scala d'accesso: buona pratica, non norma italiana (prassi inglese nella guida INAIL 2017 § 2.7; soglia di 1 m dalla DGUV V17 tedesca). Verifica con chi monta il palco.";
+const L1_PARAPETTI = "Parapetto verso fondo e quinte e una scala d'accesso. Il D.Lgs. 81/08 (All. IV, 1.7.3) chiede parapetti sui lati aperti dei posti di lavoro sopraelevati: come si applica al palco lo decide chi monta e chi firma. La soglia di 1 m viene dalla DGUV V17 tedesca, la prassi «parapetti ovunque tranne dove si fa lo show» dalla guida INAIL 2017 § 2.7 (Regno Unito). Verifica con chi monta il palco.";
 const L1_NON_VERIFICA = "L'app non verifica vie di esodo, carichi sospesi e impianti: li verifica chi firma.";
 const L1_PRESIDI = ["platea", "sediapubblico", "mojobar", "njersey", "transenna", "ambulanza", "pma", "metaldet", "tornello", "estcarr", "estport", "uscemerg", "uscitafig", "uscitafigsx", "uscitafigbn", "puntoracc", "primsocc", "idrante", "lucemerg", "segnalet"];
 const L1_FUORI = ["wcchim", "wcpmr", "ostacolo", "foodtruck", "gazebo33", "tenda63", "container10", "cabregia"];   /* nella categoria «Sicurezza e site» ma non dicono che c'è un pubblico */
@@ -43422,12 +43422,12 @@ function l1Pannello() {
     return { esiti: per.auditFindings, testo: tutto(per.auditFindings), verdetto: per.auditScore._html, stato: righe.children[0] };
   } finally { A.document = prima; A.auditActive = false; }
 }
-t("L1 sicurezza · R2: il Decreto Palchi non dice solo «oltre 2 m» (più pedane)", () => {
+t("L1 sicurezza · R2: il Decreto Palchi dice le esclusioni dell'art. 1 c. 3, non solo «oltre 2 m» (più pedane)", () => {
   reset(); add("pedana", 300, 300, { h: 220 }); add("pedana", 900, 300, { h: 240 });
-  eq(pedRilievi().find((f) => f.rule === "pedana-decreto").msg, "2 pedane alte più di 2 m: il montaggio rientra nel Decreto Palchi. " + L1_PALCHI);
+  eq(pedRilievi().find((f) => f.rule === "pedana-decreto").msg, "2 pedane alte più di 2 m: il montaggio rientra nel Decreto Palchi, salvo esclusioni. " + L1_PALCHI);
   reset();
 });
-t("L1 sicurezza · R4: i parapetti dicono da dove viene la prassi (inglese in INAIL § 2.7, soglia tedesca)", () => {
+t("L1 sicurezza · R4: i parapetti citano il D.Lgs. 81/08 e dicono da dove vengono prassi (inglese, INAIL § 2.7) e soglia (tedesca)", () => {
   reset(); add("pedana", 300, 300, { h: 120 });
   eq(pedRilievi()[0].fix, L1_PARAPETTI);
   reset();
@@ -43508,18 +43508,18 @@ t("L1 sicurezza · in inglese: Decreto Palchi, parapetti, rider e righe nuove no
   const prima = A.state.docLang;
   try {
     reset(); A.docLinguaImposta("en");
-    const EN = "It applies to platforms higher than 2 m or connected to other structures (roof, lighting trusses), and to trusses above 6 m on lifting stands or 8 m on towers (D.I. Jul 22, 2014, art. 1 c. 3; Circolare 35): check with whoever builds it.";
+    const EN = "Excluded (D.I. Jul 22, 2014, art. 1 c. 3; Labour Ministry Circular 35/2014): platforms up to 2 m not connected to or supporting other structures; trusses assembled on the ground or on the deck and raised on lifting stands up to 6 m or towers up to 8 m (or from fixed points in theatres and arenas); prefabricated structures from a single manufacturer, built to its instructions, up to 7 m overall including the roof. Check with whoever builds it.";
     add("pedana", 300, 300, { h: 220 });
     let f = pedRilievi().find((x) => x.rule === "pedana-decreto");
-    eq(A.docTesto("• " + f.msg), "• Riser 2.2 m high: its assembly falls under the Italian stage decree. " + EN, "una pedana");
+    eq(A.docTesto("• " + f.msg), "• Riser 2.2 m high: its assembly falls under the Italian stage decree, unless excluded. " + EN, "una pedana");
     eq(A.docTesto(f.fix), "Assembly is managed as a construction site (D.Lgs. 81/08, Title IV).", "cantiere");
-    eq(A.docTesto(pedRilievi().find((x) => x.rule === "pedana-alta").fix), "Guard rail upstage and at the wings, plus access stairs: good practice, not an Italian legal requirement (UK practice described in the 2017 INAIL guide, § 2.7; 1 m threshold from the German DGUV V17). Check with whoever builds the stage.", "parapetti");
+    eq(A.docTesto(pedRilievi().find((x) => x.rule === "pedana-alta").fix), "Guard rail upstage and at the wings, plus access stairs. Italian D.Lgs. 81/08 (Annex IV, 1.7.3) requires guard rails on the open sides of raised workplaces: how it applies to the stage is up to whoever builds and signs off on it. The 1 m threshold comes from the German DGUV V17, the “guard rails everywhere except the performance edge” practice from the 2017 INAIL guide § 2.7 (UK). Check with whoever builds the stage.", "parapetti");
     add("pedana", 900, 300, { h: 240 });
     f = pedRilievi().find((x) => x.rule === "pedana-decreto");
-    eq(A.docTesto("• " + f.msg), "• 2 risers higher than 2 m: their assembly falls under the Italian stage decree. " + EN, "due pedane");
+    eq(A.docTesto("• " + f.msg), "• 2 risers higher than 2 m: their assembly falls under the Italian stage decree, unless excluded. " + EN, "due pedane");
     reset(); A.docLinguaImposta("en"); A.state.stage.blocks = [{ x: 0, y: 0, w: 1200, d: 800, h: 250 }];
     f = pedRilievi().find((x) => x.rule === "palco-decreto");
-    eq(A.docTesto("• " + f.msg), "• Stage 2.5 m high: if it is built for the event, its assembly falls under the Italian stage decree. " + EN, "palco");
+    eq(A.docTesto("• " + f.msg), "• Stage 2.5 m high: if it is built for the event, its assembly falls under the Italian stage decree, unless excluded. " + EN, "palco");
     const r = A.docTesto(A.riderAlimentazioneText({ w: 2600, a: 11.3, distro: ["A 32A"], fasi: false }));
     ok(r.includes("All stage lines protected by a 30 mA RCD (GFCI) (HSE GS50 practice; CEI 64-8 section 740: check against the installation), extension cords fully uncoiled, multi-outlet power strips rather than multiple adapters."), r);
     eq(A.docTesto(L1_NON_VERIFICA), "The app does not check escape routes, suspended loads or installations: whoever signs off does.", "riga fissa");
