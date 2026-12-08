@@ -19,7 +19,7 @@
    Lingua dell'app: con ?lang=en (inglese, si ricorda: vedi più sotto) o ?lang=xx (pseudo-lingua: ogni testo diventa «[Ŝàlvà~~~]», più
    lungo del 35 %, per vedere subito cosa non è estratto e cosa trabocca; non si ricorda mai). Nessun selettore, nessun rilevamento dal
    browser: sono L3.5. La lingua dell'app è una preferenza della persona, MAI nel progetto (docLang resta quella del documento). */
-var I18N_BUILD={"it":{"barra.libero":"Libero","barra.soloOggetti":"Solo oggetti","cosaManca.nessunAvviso":"Nessun avviso","cosaManca.nessunAvvisoBreve":"nessun avviso","cosaManca.nessunAvvisoDisegno":"Nessun avviso sul disegno.","cosaManca.nessunaCriticitaDisegno":"Nessuna criticità rilevata sul disegno.","cosaManca.nonVerifica":"L'app non verifica vie di esodo, carichi sospesi e impianti: li verifica chi firma.","esporta.annulla":"Annulla","esporta.chiudi":"Chiudi","esporta.docComeApp":"Come l'app · {lingua}","esporta.errore":"Errore: {msg}","esporta.foglioCambiScaricato_one":"✓ Foglio dei cambi scaricato ({n} pagina).","esporta.foglioCambiScaricato_other":"✓ Foglio dei cambi scaricato ({n} pagine).","esporta.foglioTeatroScaricato_one":"✓ Foglio per il teatro scaricato ({n} pagina, A4).","esporta.foglioTeatroScaricato_other":"✓ Foglio per il teatro scaricato ({n} pagine, A4).","esporta.generoBreve":"Genero…","esporta.generoFoglioCambi":"Genero il foglio dei cambi…","esporta.generoFoglioTeatro":"Genero il foglio per il teatro…","esporta.generoPalcoEsterni":"Genero il palco per esterni…","esporta.generoPdf":"Genero il PDF…","esporta.orientOrizzontale":"orizzontale","esporta.orientVerticale":"verticale","esporta.pacchettoProgresso":"Genero {i} di {n}: {nome}…","esporta.palcoEsterniScaricato":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}).","esporta.palcoEsterniScaricatoParziale":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}) — stampata solo la parte centrale che ci sta nel foglio.","nodo.info":"Universi: {universi}. Cavo di rete dalla console: {m} m (taglio {taglio}).","nodo.lineeSpente":"Accendi le Linee DMX (pannello di un faro, parte DMX): partiranno dalle porte di questo nodo, con un cavo di rete dalla console.","nodo.nessunUniverso":"Nessun universo su questo nodo: bastano le porte degli altri nodi, o la patch non ha ancora universi.","nodo.porta":"porta {n}","nodo.reteMsg":"Cavo di rete dalla console a «{nome}»: {m} m, oltre i 100 m di un tratto in rame.","nodo.retePerche":"Un cavo Cat5e o Cat6 regge 100 m per tratto: metti uno switch a metà strada (da lì si riparte) o passa in fibra.","nodo.senzaConsole":"Manca la console luci fuori dal rack: il cavo di rete parte da lei.","pa.mistoMsg":"Casse di tipo diverso sullo stesso canale: serve un altro finale o un canale in più.","pa.mistoPerche":"Sub, spie e array non vanno in parallelo sullo stesso canale: hanno risposta e carico diversi. Canali interessati: {canali}. L'export non si ferma.","primoPasso.altro":"Cerca altro ›","primoPasso.basso":"Basso","primoPasso.batteria":"Batteria","primoPasso.chitarra":"Chitarra","primoPasso.gruppo":"Metti il primo elemento sul palco","primoPasso.nota":"Un elemento alla volta, in scala reale.","primoPasso.tastiera":"Tastiera","primoPasso.titolo":"Cosa suona sul tuo palco?","primoPasso.voce":"Voce","primoPasso2.altro":"Altro ›","primoPasso2.chiudi":"Non mostrare più","primoPasso2.gruppo":"Aggiungi altri elementi al palco","primoPasso2.titolo":"E poi?","proprieta.microfono":"Microfono: {nome}","proprieta.microfonoTorna":"Torna al microfono predefinito"},"lingue":["en"]};
+var I18N_BUILD={"it":{"barra.libero":"Libero","barra.soloOggetti":"Solo oggetti","cosaManca.nessunAvviso":"Nessun avviso","cosaManca.nessunAvvisoBreve":"nessun avviso","cosaManca.nessunAvvisoDisegno":"Nessun avviso sul disegno.","cosaManca.nessunaCriticitaDisegno":"Nessuna criticità rilevata sul disegno.","cosaManca.nonVerifica":"L'app non verifica vie di esodo, carichi sospesi e impianti: li verifica chi firma.","cosaManca.sicEstintori":"Nel disegno non c'è nessun estintore.","cosaManca.sicEstintoriPerche":"Per un locale di pubblico spettacolo il DM 19/08/1996 (15.2) ne chiede uno ogni 200 m² di pavimento, almeno 2 per piano. Se ci sono ma non sono disegnati, l'app non lo sa: lo verifica chi firma.","cosaManca.sicFamiglia":"Sicurezza","cosaManca.sicFile":"Platea: file di {fila} sedie di seguito.","cosaManca.sicFilePerche":"Se sono sedie temporanee, il DM 19/08/1996 (3.2) le vuole collegate rigidamente in file, a gruppi di al massimo 10 sedie per fila e 10 file. Applicabilità da verificare con la Commissione.","cosaManca.sicFilePiu":"{blocchi} blocchi di platea hanno file con più di 10 sedie di seguito (fino a {fila}).","cosaManca.sicLucePerche":"Il DM 19/08/1996 (Titolo XIII) vuole l'illuminazione di sicurezza lungo le vie di uscita. L'app guarda solo se c'è una luce disegnata entro 5 m, non misura i lux: lo verifica chi firma l'impianto.","cosaManca.sicLuce_one":"{n} uscita senza una luce di emergenza disegnata vicino.","cosaManca.sicLuce_other":"{n} uscite senza una luce di emergenza disegnata vicino.","cosaManca.sicMostra":"Mostra","cosaManca.sicPalco":"La prima fila di sedie del pubblico è a {dist} dal palco.","cosaManca.sicPalcoPerche":"Il DM 19/08/1996 (5.3) chiede almeno 2 m tra pubblico e scena quando la scena è integrata nella sala: se vale per il tuo palco è da verificare con la Commissione.","cosaManca.sicPalcoTocca":"La prima fila di sedie del pubblico tocca il palco.","cosaManca.sicUsciteNessuna":"Pubblico: {posti} posti a sedere. Nel disegno non c'è nessuna uscita di sicurezza.","cosaManca.sicUscitePerche":"Per un locale con più di 150 persone il DM 19/08/1996 (4.3.2) ne chiede almeno 3, in posizioni ragionevolmente contrapposte. Lo verifica chi firma l'agibilità.","cosaManca.sicUscite_one":"Pubblico: {posti} posti a sedere. Nel disegno c'è {n} uscita di sicurezza.","cosaManca.sicUscite_other":"Pubblico: {posti} posti a sedere. Nel disegno ci sono {n} uscite di sicurezza.","esporta.annulla":"Annulla","esporta.chiudi":"Chiudi","esporta.docComeApp":"Come l'app · {lingua}","esporta.errore":"Errore: {msg}","esporta.foglioCambiScaricato_one":"✓ Foglio dei cambi scaricato ({n} pagina).","esporta.foglioCambiScaricato_other":"✓ Foglio dei cambi scaricato ({n} pagine).","esporta.foglioTeatroScaricato_one":"✓ Foglio per il teatro scaricato ({n} pagina, A4).","esporta.foglioTeatroScaricato_other":"✓ Foglio per il teatro scaricato ({n} pagine, A4).","esporta.generoBreve":"Genero…","esporta.generoFoglioCambi":"Genero il foglio dei cambi…","esporta.generoFoglioTeatro":"Genero il foglio per il teatro…","esporta.generoPalcoEsterni":"Genero il palco per esterni…","esporta.generoPdf":"Genero il PDF…","esporta.orientOrizzontale":"orizzontale","esporta.orientVerticale":"verticale","esporta.pacchettoProgresso":"Genero {i} di {n}: {nome}…","esporta.palcoEsterniScaricato":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}).","esporta.palcoEsterniScaricatoParziale":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}) — stampata solo la parte centrale che ci sta nel foglio.","nodo.info":"Universi: {universi}. Cavo di rete dalla console: {m} m (taglio {taglio}).","nodo.lineeSpente":"Accendi le Linee DMX (pannello di un faro, parte DMX): partiranno dalle porte di questo nodo, con un cavo di rete dalla console.","nodo.nessunUniverso":"Nessun universo su questo nodo: bastano le porte degli altri nodi, o la patch non ha ancora universi.","nodo.porta":"porta {n}","nodo.reteMsg":"Cavo di rete dalla console a «{nome}»: {m} m, oltre i 100 m di un tratto in rame.","nodo.retePerche":"Un cavo Cat5e o Cat6 regge 100 m per tratto: metti uno switch a metà strada (da lì si riparte) o passa in fibra.","nodo.senzaConsole":"Manca la console luci fuori dal rack: il cavo di rete parte da lei.","pa.mistoMsg":"Casse di tipo diverso sullo stesso canale: serve un altro finale o un canale in più.","pa.mistoPerche":"Sub, spie e array non vanno in parallelo sullo stesso canale: hanno risposta e carico diversi. Canali interessati: {canali}. L'export non si ferma.","primoPasso.altro":"Cerca altro ›","primoPasso.basso":"Basso","primoPasso.batteria":"Batteria","primoPasso.chitarra":"Chitarra","primoPasso.gruppo":"Metti il primo elemento sul palco","primoPasso.nota":"Un elemento alla volta, in scala reale.","primoPasso.tastiera":"Tastiera","primoPasso.titolo":"Cosa suona sul tuo palco?","primoPasso.voce":"Voce","primoPasso2.altro":"Altro ›","primoPasso2.chiudi":"Non mostrare più","primoPasso2.gruppo":"Aggiungi altri elementi al palco","primoPasso2.titolo":"E poi?","proprieta.microfono":"Microfono: {nome}","proprieta.microfonoTorna":"Torna al microfono predefinito"},"lingue":["en"]};
 var I18N={lang:"it", dict:{it:(I18N_BUILD.it||{})}, caricando:{}, orig:(typeof WeakMap==="function"?new WeakMap():null)};
 
 /* Pseudo-lingua: lettere accentate, testo più lungo del 35 %, segnaposto {x}, tag e &entità intatti */
@@ -5445,6 +5445,14 @@ DOC_EN["Assorbimento tipico # kW · massimo # kW (audio a piena potenza) · quad
 DOC_EN["Assorbimento tipico # kW · massimo # kW (audio a piena potenza) · quadri: Q# #A, Q# #A, Q# #A · # multiprese · distribuzione trifase. Servono # presa CEE # A trifase # poli per il quadro Q#, a uso esclusivo e a non più di # m dal palco. Con un generatore: almeno # kVA, da confermare con il noleggiatore. Tutte le linee di palco protette da interruttore differenziale # mA (prassi HSE GS#; CEI #-# sez. #: verificare con l'impianto), prolunghe completamente svolte, ciabatte multipresa e non adattatori multipli. Stima per il service: non sostituisce il progetto né la dichiarazione di un tecnico abilitato (spazi all'aperto: DM #/#/#, Titolo IX)."]="Typical draw # kW · maximum # kW (audio at full power) · distros: Q# #A, Q# #A, Q# #A · # power strips · three-phase distribution. Required: # × CEE # A three-phase #-pole outlet for distro Q#, dedicated and within # m of the stage. With a generator: at least # kVA, to be confirmed with the rental company. All stage lines protected by a # mA RCD (GFCI) (HSE GS# practice; CEI #-# section #: check against the installation), extension cords fully uncoiled, multi-outlet power strips rather than multiple adapters. Estimate for the sound company: not a substitute for the design or the certification of a licensed technician (outdoor venues, Italy: DM #/#/#, Title IX).";
 DOC_EN["Assorbimento tipico # kW · massimo # kW (audio a piena potenza). Servono # presa # A monofase, a uso esclusivo e a non più di # m dal palco. Quadro da confermare · responsabile da assegnare. Tutte le linee di palco protette da interruttore differenziale # mA (prassi HSE GS#; CEI #-# sez. #: verificare con l'impianto), prolunghe completamente svolte, ciabatte multipresa e non adattatori multipli. Stima per il service: non sostituisce il progetto né la dichiarazione di un tecnico abilitato (spazi all'aperto: DM #/#/#, Titolo IX)."]="Typical draw # kW · maximum # kW (audio at full power). Required: # × # A single-phase outlet, dedicated and within # m of the stage. Power distro TBC · person in charge TBD. All stage lines protected by a # mA RCD (GFCI) (HSE GS# practice; CEI #-# section #: check against the installation), extension cords fully uncoiled, multi-outlet power strips rather than multiple adapters. Estimate for the sound company: not a substitute for the design or the certification of a licensed technician (outdoor venues, Italy: DM #/#/#, Title IX).";
 DOC_EN["Assorbimento tipico # kW · massimo # kW (audio a piena potenza). Servono # presa CEE # A trifase # poli, a uso esclusivo e a non più di # m dal palco. Con un generatore: almeno # kVA, da confermare con il noleggiatore. Quadro da confermare · responsabile da assegnare. Tutte le linee di palco protette da interruttore differenziale # mA (prassi HSE GS#; CEI #-# sez. #: verificare con l'impianto), prolunghe completamente svolte, ciabatte multipresa e non adattatori multipli. Stima per il service: non sostituisce il progetto né la dichiarazione di un tecnico abilitato (spazi all'aperto: DM #/#/#, Titolo IX)."]="Typical draw # kW · maximum # kW (audio at full power). Required: # × CEE # A three-phase #-pole outlet, dedicated and within # m of the stage. With a generator: at least # kVA, to be confirmed with the rental company. Power distro TBC · person in charge TBD. All stage lines protected by a # mA RCD (GFCI) (HSE GS# practice; CEI #-# section #: check against the installation), extension cords fully uncoiled, multi-outlet power strips rather than multiple adapters. Estimate for the sound company: not a substitute for the design or the certification of a licensed technician (outdoor venues, Italy: DM #/#/#, Title IX).";
+/* sicurezza L2 (08/12/2026): le voci sul pubblico che entrano nel report di «Cosa manca?» (aggiunte a mano come quelle di L1) */
+DOC_EN["Pubblico: # posti a sedere. Nel disegno non c'è nessuna uscita di sicurezza."]="Audience: # seats. The drawing has no emergency exit.";
+DOC_EN["Pubblico: # posti a sedere. Nel disegno c'è # uscita di sicurezza."]="Audience: # seats. The drawing has # emergency exit.";
+DOC_EN["Pubblico: # posti a sedere. Nel disegno ci sono # uscite di sicurezza."]="Audience: # seats. The drawing has # emergency exits.";
+DOC_EN["Per un locale con più di # persone il DM #/#/# (#.#) ne chiede almeno #, in posizioni ragionevolmente contrapposte. Lo verifica chi firma l'agibilità."]="For a venue with more than # people, Italian DM #/#/# (#.#) requires at least #, in reasonably opposite positions. Whoever signs off on the venue checks it.";
+DOC_EN["Nel disegno non c'è nessun estintore."]="There is no fire extinguisher in the drawing.";
+DOC_EN["Per un locale di pubblico spettacolo il DM #/#/# (#) ne chiede uno ogni # m² di pavimento, almeno # per piano. Se ci sono ma non sono disegnati, l'app non lo sa: lo verifica chi firma."]="For a public entertainment venue, Italian DM #/#/# (#) requires one every # m² of floor, at least # per floor. If they are there but not drawn, the app cannot know: whoever signs off checks it.";
+DOC_EN["Sicurezza"]="Safety";
 
 DOC_EN["BACKDROP · ROSSO"]="BACKDROP · RED"; DOC_EN["BACKDROP · GRIGIO"]="BACKDROP · GREY"; DOC_EN["BACKDROP · BIANCO"]="BACKDROP · WHITE";   /* colore del fondale (18/11): il dizionario generato non lo conosce */
 var CAMPI_DOCUMENTO=["docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
@@ -22162,10 +22170,115 @@ function cosaMancaMostraLinea(key){
 /* SICUREZZA L1 (08/12/2026): se nel disegno c'è un pubblico (platea, sedie del pubblico) o un presidio di sito, l'app non può dire «Rider pronto»:
    vie di esodo, carichi sospesi e impianti non li guarda. Lì «Cosa manca?» ha una riga fissa (non è una voce: non si conta). Fuori di proposito
    parapetto, ostacolo, bagni, gazebo, tende, container, food truck e cabina regia: da soli non dicono che c'è un pubblico. */
+var SIC_PRESIDI={mojobar:1, njersey:1, transenna:1, ambulanza:1, pma:1, metaldet:1, tornello:1, estcarr:1, estport:1,
+  uscemerg:1, uscitafig:1, uscitafigsx:1, uscitafigbn:1, puntoracc:1, primsocc:1, idrante:1, lucemerg:1, segnalet:1};
 function cosaMancaFirma(){
-  var T={platea:1, sediapubblico:1, mojobar:1, njersey:1, transenna:1, ambulanza:1, pma:1, metaldet:1, tornello:1, estcarr:1, estport:1,
-    uscemerg:1, uscitafig:1, uscitafigsx:1, uscitafigbn:1, puntoracc:1, primsocc:1, idrante:1, lucemerg:1, segnalet:1};
-  return (state.items||[]).some(function(it){ return T[it.type]===1; });
+  return (state.items||[]).some(function(it){ return it.type==="platea" || it.type==="sediapubblico" || SIC_PRESIDI[it.type]===1; })
+    || sicPostiPubblico()>SIC_POSTI;   /* L2: anche una sala fatta di sole sedie bianche */
+}
+/* SICUREZZA L2 (08/12/2026, ok di Simone con il lotto 2): cinque voci INFORMATIVE sul pubblico, solo con più di 150 posti a sedere o con un
+   presidio di sito disegnato. Mai rosso, mai verde, mai un verdetto: le parole della norma e chi verifica. Dove l'app non sa misurare tace.
+   NON sono rilievi dell'audit: voto, finestra «errori critici» e rider restano quelli. Non dipendono da «Controllo tecnico» (come la riga fissa).
+   Le soglie sono in kb/proposte/2026-12-08_sicurezza_pubblico_soglie.md. */
+var SIC_POSTI=150;        /* DM 19/08/1996 4.3.2: fino a 150 persone bastano due uscite */
+var SIC_USCITE_MIN=3;     /* 4.3.2 */
+var SIC_FILA=10;          /* 3.2: sedie temporanee */
+var SIC_PALCO_CM=200;     /* 5.3 */
+var SIC_LUCE_CM=500;      /* promemoria dell'app, non una misura di norma */
+var SIC_USCITE={uscemerg:1, uscitafig:1, uscitafigsx:1, uscitafigbn:1};
+/* i blocchi del palco come poligoni (il fronte curvo è una mezza ellisse, non il suo rettangolo) */
+function sicPalcoPoligoni(){
+  return stageBlocks().map(function(r){
+    if(r.shape!=="semi") return blockCorners(r);
+    var f=r.flat||"top", P=[];
+    for(var i=0;i<=24;i++){ var a=Math.PI*i/24, c=Math.cos(a), n=Math.sin(a);
+      if(f==="top") P.push([r.x+r.w/2+r.w/2*c, r.y+r.d*n]);
+      else if(f==="bottom") P.push([r.x+r.w/2+r.w/2*c, r.y+r.d-r.d*n]);
+      else if(f==="left") P.push([r.x+r.w*n, r.y+r.d/2+r.d/2*c]);
+      else P.push([r.x+r.w-r.w*n, r.y+r.d/2+r.d/2*c]);
+    }
+    return P;
+  });
+}
+function sicSulPalco(x, y, P){ return P.some(function(q){ return pointInPoly(x, y, q); }); }
+/* le sedie di un elemento in coordinate del palco: centro e quattro spigoli */
+function sicSedie(it){
+  var a=(it.rot||0)*Math.PI/180, c=Math.cos(a), s=Math.sin(a), t=TYPES[it.type]||{};
+  var hw=25, hd=26, posti=[{x:0,y:0}];
+  if(it.type==="platea") posti=plateaPostiXY(it);
+  else { hw=(it.w||t.w)/2; hd=(it.d||t.d)/2; }
+  return posti.map(function(p){
+    function w(dx, dy){ var x=p.x+dx, y=p.y+dy; return [it.x+x*c-y*s, it.y+x*s+y*c]; }
+    return { c:w(0,0), q:[w(-hw,-hd), w(hw,-hd), w(hw,hd), w(-hw,hd)] };
+  });
+}
+/* Posti a sedere del pubblico: platee, sedie del pubblico e sedie bianche FUORI dal palco (sopra il palco sono dei musicisti) */
+function sicPostiPubblico(){
+  var P=null, n=0;
+  (state.items||[]).forEach(function(it){
+    if(it.rackId) return;
+    if(it.type==="platea") n+=plateaPosti(it);
+    else if(it.type==="sediapubblico") n+=1;
+    else if(it.type==="sediabianca"){ P=P||sicPalcoPoligoni(); if(!sicSulPalco(it.x, it.y, P)) n+=1; }
+  });
+  return n;
+}
+function sicDistSeg(p, a, b){
+  var dx=b[0]-a[0], dy=b[1]-a[1], l=dx*dx+dy*dy, t=l ? Math.max(0, Math.min(1, ((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l)) : 0;
+  return Math.hypot(p[0]-a[0]-t*dx, p[1]-a[1]-t*dy);
+}
+/* distanza (cm) fra la sedia più vicina e il bordo del palco; null se una sedia sta SOPRA il «palco»: lì il rettangolo può essere la sala
+   intera, e la distanza non vuol dire niente. */
+function sicDistanzaDalPalco(it, P){
+  var S=sicSedie(it), min=Infinity;
+  if(S.some(function(x){ return sicSulPalco(x.c[0], x.c[1], P); })) return null;
+  function lati(punti, poli){ punti.forEach(function(p){ poli.forEach(function(a, i){ var d=sicDistSeg(p, a, poli[(i+1)%poli.length]); if(d<min) min=d; }); }); }
+  S.forEach(function(x){ P.forEach(function(q){ lati(x.q, q); lati(q, x.q); }); });
+  return isFinite(min) ? Math.round(min*10)/10 : null;
+}
+function cosaMancaPubblico(){
+  var items=(state.items||[]).filter(function(it){ return !it.rackId; });
+  var posti=sicPostiPubblico(), out=[];
+  if(!(posti>SIC_POSTI || items.some(function(it){ return SIC_PRESIDI[it.type]===1; }))) return out;
+  function voce(rule, lvl, msg, perche, chi){
+    var v={id:"sicurezza:"+rule, fonte:"sicurezza", grav:lvl==="warn"?"giallo":"info", lvl:lvl, fam:"Sicurezza", msg:msg, perche:perche, rule:rule, azioni:[]};
+    if(chi && chi.length) v.azioni.push({label:uiT("cosaManca.sicMostra"), run:function(){ auditFixMostraDoppioni(chi); }});
+    out.push(v); return v;
+  }
+  var uscite=items.filter(function(it){ return SIC_USCITE[it.type]===1; });
+  /* msgDoc/percheDoc: il testo per il PDF, nella lingua del documento (le sole voci gialle entrano nel report) */
+  if(posti>SIC_POSTI && uscite.length<SIC_USCITE_MIN){
+    var pu={posti:posti, n:uscite.length};
+    var u=voce("sic-uscite", "warn", uscite.length ? uiT("cosaManca.sicUscite", pu) : uiT("cosaManca.sicUsciteNessuna", pu), uiT("cosaManca.sicUscitePerche"), uscite);
+    u.msgDoc=uscite.length ? docT("cosaManca.sicUscite", pu) : docT("cosaManca.sicUsciteNessuna", pu); u.percheDoc=docT("cosaManca.sicUscitePerche");
+  }
+  if(!items.some(function(it){ return it.type==="estport" || it.type==="estcarr"; })){
+    var e=voce("sic-estintori", "warn", uiT("cosaManca.sicEstintori"), uiT("cosaManca.sicEstintoriPerche"));
+    e.msgDoc=docT("cosaManca.sicEstintori"); e.percheDoc=docT("cosaManca.sicEstintoriPerche");
+  }
+  /* (d) solo platee e sedie del pubblico: una sedia bianca accanto al palco può essere di chiunque */
+  var P=sicPalcoPoligoni(), vicini=[], min=Infinity;
+  items.forEach(function(it){
+    if(it.type!=="platea" && it.type!=="sediapubblico") return;
+    var d=sicDistanzaDalPalco(it, P); if(d==null || d>=SIC_PALCO_CM) return;
+    vicini.push(it); if(d<min) min=d;
+  });
+  if(vicini.length){
+    var giu=Math.floor(min/10)*10;   /* per difetto: mai «a 2 m» in un avviso sui 2 m */
+    voce("sic-palco", "info", giu>0 ? uiT("cosaManca.sicPalco", {dist:fmtM(giu)}) : uiT("cosaManca.sicPalcoTocca"), uiT("cosaManca.sicPalcoPerche"), vicini);
+  }
+  /* (b) solo dentro un blocco di platea; il corridoio spezza la fila */
+  var lunghe=[], fila=0;
+  items.forEach(function(it){
+    if(it.type!=="platea") return;
+    var c=plateaCfg(it), n=c.corridoio ? Math.ceil(c.sedie/2) : c.sedie;
+    if(n>SIC_FILA){ lunghe.push(it); fila=Math.max(fila, n); }
+  });
+  if(lunghe.length) voce("sic-file", "info", lunghe.length===1 ? uiT("cosaManca.sicFile", {fila:fila}) : uiT("cosaManca.sicFilePiu", {blocchi:lunghe.length, fila:fila}), uiT("cosaManca.sicFilePerche"), lunghe);
+  var luci=items.filter(function(it){ return it.type==="lucemerg"; });
+  var buie=uscite.filter(function(x){ return !luci.some(function(l){ return Math.hypot(l.x-x.x, l.y-x.y)<=SIC_LUCE_CM; }); });
+  if(buie.length) voce("sic-luce-uscite", "info", uiT("cosaManca.sicLuce", {n:buie.length}), uiT("cosaManca.sicLucePerche"), buie);
+  return out;
 }
 /* la frase breve della riga di stato e del menu del telefono: tre stati, tre testi (si capisce anche senza il colore del pallino) */
 function cosaMancaFrase(M){
@@ -22227,6 +22340,9 @@ function cosaManca(){
   /* le uscite di potenza (C6): perdita dei cavi speakON, carico dei canali, cassa passiva senza finale; niente a uscite spente */
   var pa=[]; try{ pa=cosaMancaPa(); }catch(_e){ pa=[]; }
   pa.forEach(function(v){ voci.push(v); });
+  /* sicurezza del pubblico (L2): informazioni, non rilievi dell'audit */
+  var sic=[]; try{ sic=cosaMancaPubblico(); }catch(_e){ sic=[]; }
+  sic.forEach(function(v){ voci.push(v); });
   /* i controlli «Prima di esportare». La riga a mano senza microfono in consulenza la dice già l'audit, col suo rimedio: una volta sola */
   var pe=[]; try{ pe=controlliPrimaDelExport(); }catch(_e){ pe=[]; }
   var giaSenzaMic=(A.findings||[]).some(function(x){ return /senza mic\/DI assegnato/.test(x.msg||""); });
@@ -44302,6 +44418,8 @@ function auditReportPdf(shared){
   var A=auditEngine();
   if(!state.items.length){ if(!shared) alert("Palco vuoto: niente da analizzare."); return; }
   var col = A.grade==="Pronto"?"#0d9488" : A.grade==="Da rivedere"?"#b45309" : "#dc2626";
+  var sic=[]; try{ sic=cosaMancaPubblico().filter(function(v){ return v.lvl==="warn"; }); }catch(_e){ sic=[]; }   /* sicurezza L2 */
+  if(sic.length && A.grade==="Pronto") col="#374151";   /* con una voce di sicurezza niente verde */
   var run=function(doc){
     if(shared) doc.addPage("a4","portrait");
     var W=210, M=16, y=0;
@@ -44311,16 +44429,19 @@ function auditReportPdf(shared){
     if(state.titolo||state.luogo) line((state.titolo||"")+(state.luogo?" — "+state.luogo:""), 12, true, null, 8);
     var firma=cosaMancaFirma(), muto=firma && A.grade==="Pronto";   /* sicurezza L1: con un pubblico o un presidio niente «Pronto» */
     line("Prontezza: "+A.score+"/100"+(muto ? "" : "  —  "+A.grade), 15, true, muto ? "#374151" : col, 8);
-    line(A.errs+" errori · "+A.warns+" avvisi    ·    "+A.audioSrc+" ingressi · "+A.monitors+" mix monitor · "+(A.totW/1000).toFixed(1).replace(".",",")+" kW · cavo ~"+A.totCableM.toFixed(0)+" m"
+    line(A.errs+" errori · "+(A.warns+sic.length)+" avvisi    ·    "+A.audioSrc+" ingressi · "+A.monitors+" mix monitor · "+(A.totW/1000).toFixed(1).replace(".",",")+" kW · cavo ~"+A.totCableM.toFixed(0)+" m"
       +(A.weightKg>0&&pdfPesiOn()?" · peso ~"+fmtKg(A.weightKg):"")+(A.rackU>0?" · rack "+A.rackU+" U":""), 9.5, false, "#555555", 9);
     if(firma){ line(docT("cosaManca.nonVerifica"), 9.5, false, "#1f2937", 5); y+=3; }
     line("Criticità e suggerimenti", 12, true, col, 6);
     var probs=A.findings.filter(function(x){ return x.lvl==="err"||x.lvl==="warn"; });
-    if(!probs.length) line(firma ? docT("cosaManca.nessunaCriticitaDisegno") : "Nessuna criticità rilevata: il rider sembra pronto.", 10, false, firma ? "#374151" : "#0d9488", 5);
+    if(!probs.length && !sic.length) line(firma ? docT("cosaManca.nessunaCriticitaDisegno") : "Nessuna criticità rilevata: il rider sembra pronto.", 10, false, firma ? "#374151" : "#0d9488", 5);
     else { probs.sort(function(a,b){ return (a.lvl==="err"?0:1)-(b.lvl==="err"?0:1); });
       probs.forEach(function(x){ var c=x.lvl==="err"?"#dc2626":"#b45309";
         line((x.lvl==="err"?"X  ":"•  ")+"["+x.cat+"] "+x.msg, 9, x.lvl==="err", c, x.fix?4.4:5.2);
         if(x.fix) line("      -> "+x.fix, 8.5, false, "#6b7280", 5.4); }); }
+    sic.forEach(function(v){   /* tradotti a pezzi prima di comporli: la riga intera nel dizionario non c'è */
+      line("•  ["+docTesto(docT("cosaManca.sicFamiglia"))+"] "+docTesto(v.msgDoc), 9, false, "#b45309", 4.4);
+      line("      -> "+docTesto(v.percheDoc), 8.5, false, "#6b7280", 5.4); });
     if(shared) return;
     pdfCredit(doc);
     if(window.__auditPdfTest){ window.__auditPdfTest={name:fileName()+"-audit.pdf", pages:doc.getNumberOfPages()}; return; }

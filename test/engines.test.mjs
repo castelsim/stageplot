@@ -46533,6 +46533,172 @@ t("Art-Net · porte: pulite al caricamento (1–16) e salvate nel progetto", () 
   anScena([8]); A.save(); ok(/"type":"nodoartnet"[^}]*"dmxOut":8/.test(A.docToJSON()), "nel documento");
   lnReset();
 });
+/* ============ SICUREZZA L2 «pubblico» (08/12/2026, ok di Simone): cinque voci INFORMATIVE in «Cosa manca?», solo con più di 150 posti a sedere o con presidi di sito ============ */
+const l2Voci = () => A.cosaManca().voci.filter((v) => v.fonte === "sicurezza");
+const l2Regole = () => l2Voci().map((v) => v.rule).sort();
+const l2Voce = (rule) => l2Voci().find((v) => v.rule === rule);
+function l2Platea(file, sedie, x, y, corridoio) { const p = add("platea", x, y); A.plateaImposta(p, { file, sedie, corridoio: corridoio || 0 }); p.x = x; p.y = y; return p; }
+/* la platea con la prima fila a «cm» dal bordo pubblico del palco 12×8 (la sedia sporge 26 cm davanti al suo centro) */
+const l2A = (file, sedie, cm, corridoio) => l2Platea(file, sedie, 600, 800 + cm + 26 + file * 45 - 45, corridoio);
+const l2Metti = (tipo, x, y) => { const it = add(tipo, x, y); it.x = x; it.y = y; return it; };
+t("L2 sicurezza · senza pubblico né presidi non compare niente, e 150 posti esatti non bastano", () => {
+  reset(); eq(l2Regole(), [], "palco vuoto");
+  add("cantante", 300, 300); add("pedana", 600, 300, { h: 220 }); eq(l2Regole(), [], "un palco normale");
+  l2A(15, 10, 50); eq(A.plateaPosti(A.state.items[A.state.items.length - 1]), 150); eq(l2Regole(), [], "150 posti attaccati al palco, senza uscite né estintori: niente");
+  l2Metti("sediapubblico", 1500, 1500); eq(l2Regole(), ["sic-estintori", "sic-palco", "sic-uscite"], "151: entrano");
+  reset();
+});
+t("L2 sicurezza · i posti: platea + sedie del pubblico + sedie bianche FUORI dal palco (quelle sopra il palco no)", () => {
+  reset(); l2Platea(10, 10, 600, 1800);
+  for (let i = 0; i < 40; i++) l2Metti("sediapubblico", 100 + i * 20, 2600);
+  for (let i = 0; i < 10; i++) l2Metti("sediabianca", 100 + i * 60, 2800);
+  for (let i = 0; i < 20; i++) l2Metti("sediabianca", 100 + i * 50, 400);   /* sul palco: sono dei musicisti */
+  eq(A.sicPostiPubblico(), 150);
+  eq(l2Regole(), [], "150");
+  l2Metti("sediabianca", 900, 2800); eq(A.sicPostiPubblico(), 151);
+  ok(l2Regole().includes("sic-uscite"), l2Regole().join());
+  reset(); for (let i = 0; i < 151; i++) l2Metti("sediabianca", 20 + i * 8, 1500);
+  eq([A.cosaManca().firma, l2Regole().includes("sic-uscite")], [true, true], "con 151 sedie bianche in sala c'è anche la riga fissa");
+  reset();
+});
+t("L2 sicurezza · (a) uscite: 0, 1 e 2 compaiono, con 3 no; ogni tipo di uscita conta; con 150 posti no", () => {
+  reset(); l2A(16, 10, 400);
+  eq(l2Voce("sic-uscite").msg, "Pubblico: 160 posti a sedere. Nel disegno non c'è nessuna uscita di sicurezza.");
+  l2Metti("uscemerg", 100, 1500); eq(l2Voce("sic-uscite").msg, "Pubblico: 160 posti a sedere. Nel disegno c'è 1 uscita di sicurezza.");
+  l2Metti("uscitafig", 1100, 1500); eq(l2Voce("sic-uscite").msg, "Pubblico: 160 posti a sedere. Nel disegno ci sono 2 uscite di sicurezza.");
+  eq(l2Voce("sic-uscite").perche, "Per un locale con più di 150 persone il DM 19/08/1996 (4.3.2) ne chiede almeno 3, in posizioni ragionevolmente contrapposte. Lo verifica chi firma l'agibilità.");
+  const u = l2Metti("uscitafigsx", 600, 2400); eq(l2Voce("sic-uscite"), undefined, "con 3 no");
+  A.state.items = A.state.items.filter((i) => i !== u); l2Metti("uscitafigbn", 600, 2400); eq(l2Voce("sic-uscite"), undefined, "anche in bianco e nero");
+  reset(); l2A(15, 10, 400); l2Metti("uscemerg", 100, 1500); eq(l2Voce("sic-uscite"), undefined, "150 posti con 1 uscita: ne bastano due, e l'app non ha di che dire");
+  reset(); l2Metti("uscemerg", 100, 1500); eq(l2Voce("sic-uscite"), undefined, "solo presidi: l'app non sa quanta gente c'è");
+  reset();
+});
+t("L2 sicurezza · (b) file: 10 sedie di seguito no, 11 sì; il corridoio spezza la fila", () => {
+  const con = (sedie, corr) => { reset(); l2A(Math.ceil(151 / sedie), sedie, 400, corr); return l2Voce("sic-file"); };
+  eq(con(10), undefined, "10");
+  eq(con(11).msg, "Platea: file di 11 sedie di seguito.");
+  eq(con(20, 120), undefined, "20 con corridoio = 10 + 10");
+  eq(con(21, 120).msg, "Platea: file di 11 sedie di seguito.", "21 con corridoio = 11 + 10");
+  eq(con(24).perche, "Se sono sedie temporanee, il DM 19/08/1996 (3.2) le vuole collegate rigidamente in file, a gruppi di al massimo 10 sedie per fila e 10 file. Applicabilità da verificare con la Commissione.");
+  l2A(2, 30, 1900); eq(l2Voce("sic-file").msg, "2 blocchi di platea hanno file con più di 10 sedie di seguito (fino a 30).");
+  reset(); l2A(2, 24, 400); eq(l2Voce("sic-file"), undefined, "48 posti senza presidi: fuori dal lotto");
+  l2Metti("estport", 100, 100); ok(l2Voce("sic-file"), "con un presidio disegnato sì");
+  reset();
+});
+t("L2 sicurezza · (c) estintori: manca solo se non ce n'è nessuno, e solo con pubblico oltre 150 o presidi", () => {
+  reset(); l2A(16, 10, 400);
+  eq(l2Voce("sic-estintori").msg, "Nel disegno non c'è nessun estintore.");
+  /* il 15.2 vale per i locali, non per ogni evento: in piazza il rider non deve dire che il DM lo chiede */
+  eq(l2Voce("sic-estintori").perche, "Per un locale di pubblico spettacolo il DM 19/08/1996 (15.2) ne chiede uno ogni 200 m² di pavimento, almeno 2 per piano. Se ci sono ma non sono disegnati, l'app non lo sa: lo verifica chi firma.");
+  for (const tipo of ["estport", "estcarr"]) { const e = l2Metti(tipo, 100, 1500); eq(l2Voce("sic-estintori"), undefined, tipo); A.state.items = A.state.items.filter((i) => i !== e); }
+  reset(); l2Metti("uscemerg", 100, 1500); ok(l2Voce("sic-estintori"), "un presidio disegnato e nessun estintore");
+  reset(); l2A(6, 10, 400); eq(l2Voce("sic-estintori"), undefined, "60 posti e nient'altro: niente");
+  reset();
+});
+t("L2 sicurezza · (d) prima fila: a 1,9 m compare, a 2,1 m no (e a 2 m esatti no)", () => {
+  const con = (cm) => { reset(); l2A(16, 10, cm); return l2Voce("sic-palco"); };
+  eq(con(190).msg, "La prima fila di sedie del pubblico è a " + A.fmtM(190) + " dal palco.");
+  eq(con(199).msg, "La prima fila di sedie del pubblico è a " + A.fmtM(190) + " dal palco.", "si arrotonda per difetto: mai «a 2 m»");
+  eq(con(200), undefined); eq(con(210), undefined);
+  eq(con(0).msg, "La prima fila di sedie del pubblico tocca il palco.");
+  eq(con(150).perche, "Il DM 19/08/1996 (5.3) chiede almeno 2 m tra pubblico e scena quando la scena è integrata nella sala: se vale per il tuo palco è da verificare con la Commissione.");
+  reset();
+});
+t("L2 sicurezza · (d) dove l'app non sa misurare tace: sedie sopra il «palco» (sala disegnata come palco); misura giusta con platea girata, sedie singole e palco tondo", () => {
+  reset(); l2Platea(16, 10, 600, 600); l2Metti("estport", 100, 100); eq(l2Voce("sic-palco"), undefined, "la platea sta sul rettangolo del palco: forse è la sala");
+  reset(); const p = l2Platea(16, 10, 600, 760); l2Metti("estport", 100, 100); eq(l2Voce("sic-palco"), undefined, "a cavallo del bordo: " + p.y);
+  /* girata di 90°: il fronte è il lato sinistro, e guarda il fianco destro del palco */
+  reset(); const q = l2Platea(10, 16, 0, 400); q.rot = -90; q.x = 1200 + 190 + 26 + 10 * 45 - 45; eq(l2Voce("sic-palco") && l2Voce("sic-palco").msg, "La prima fila di sedie del pubblico è a " + A.fmtM(190) + " dal palco.", "girata");
+  q.x += 20; eq(l2Voce("sic-palco"), undefined, "girata, a 2,1 m");
+  reset(); l2A(16, 10, 500); l2Metti("sediapubblico", 600, 800 + 150 + 27); ok(l2Voce("sic-palco"), "una sedia singola davanti conta");
+  /* fronte curvo: sotto lo spigolo del semicerchio il palco non c'è */
+  reset(); A.state.stage = { w: 1200, d: 1100, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }, { x: 0, y: 800, w: 1200, d: 300, shape: "semi", flat: "top" }] };
+  l2Metti("estport", 100, 100); const s = l2Metti("sediapubblico", 0, 1200); eq(l2Voce("sic-palco"), undefined, "73 cm dal rettangolo che contiene la curva, 2,1 m dalla curva vera");
+  s.x = 600; s.y = 1100 + 100 + 27; ok(l2Voce("sic-palco"), "davanti al colmo della curva, a 1 m");
+  reset();
+});
+t("L2 sicurezza · (e) uscita senza luce di emergenza vicino: entro 5 m tace, oltre compare", () => {
+  reset(); l2Metti("uscemerg", 100, 1500); const l = l2Metti("lucemerg", 590, 1500);
+  eq(l2Voce("sic-luce-uscite"), undefined, "a 4,9 m");
+  l.x = 610; eq(l2Voce("sic-luce-uscite").msg, "1 uscita senza una luce di emergenza disegnata vicino.", "a 5,1 m");
+  l2Metti("uscitafig", 2000, 1500); eq(l2Voce("sic-luce-uscite").msg, "2 uscite senza una luce di emergenza disegnata vicino.");
+  eq(l2Voce("sic-luce-uscite").perche, "Il DM 19/08/1996 (Titolo XIII) vuole l'illuminazione di sicurezza lungo le vie di uscita. L'app guarda solo se c'è una luce disegnata entro 5 m, non misura i lux: lo verifica chi firma l'impianto.");
+  l.x = 100; eq(l2Voce("sic-luce-uscite").msg, "1 uscita senza una luce di emergenza disegnata vicino.");
+  reset();
+});
+t("L2 sicurezza · sono informazioni: mai rosso, mai verde; il voto e i rilievi dell'audit non cambiano", () => {
+  reset(); A.state.titolo = "Prova"; A.state.luogo = "Sala"; l2A(16, 12, 100); l2Metti("uscemerg", 100, 1900);
+  const au = A.auditEngine(), M = A.cosaManca();
+  eq(l2Voci().map((v) => [v.rule, v.grav, v.lvl, v.fam]).sort(), [["sic-estintori", "giallo", "warn", "Sicurezza"], ["sic-file", "info", "info", "Sicurezza"], ["sic-luce-uscite", "info", "info", "Sicurezza"], ["sic-palco", "info", "info", "Sicurezza"], ["sic-uscite", "giallo", "warn", "Sicurezza"]]);
+  eq([M.rossi, M.gialli, M.firma, M.audit.score, au.findings.filter((f) => /^sic-/.test(f.rule)).length], [0, 2, true, au.score, 0]);
+  eq(A.cosaMancaFrase(M), "2 cose da guardare");
+  ok(/Sicurezza da guardare/.test(M.verdetto), M.verdetto);
+  ok(l2Voci().every((v) => /chi firma|Commissione/.test(v.perche)), "ognuna dice chi verifica");
+  ok(l2Voci().every((v) => !/a norma|non conforme|sicuro|regge|obbligatori/i.test(v.msg + " " + v.perche)), "mai un verdetto");
+  eq(l2Voci().map((v) => v.rule + ":" + v.azioni.map((a) => a.label).join()).sort(), ["sic-estintori:", "sic-file:Mostra", "sic-luce-uscite:Mostra", "sic-palco:Mostra", "sic-uscite:Mostra"], "«Mostra» dove c'è qualcosa da selezionare");
+  reset();
+});
+t("L2 sicurezza · «Mostra» seleziona ciò di cui parla", () => {
+  reset(); const p = l2A(16, 12, 100), u = l2Metti("uscemerg", 100, 1900), vero = A.auditFixMostraDoppioni, presi = [];
+  try { A.auditFixMostraDoppioni = (L) => presi.push(L.map((i) => i.id)); l2Voci().forEach((v) => v.azioni.forEach((a) => a.run())); }
+  finally { A.auditFixMostraDoppioni = vero; }
+  eq(presi.map((x) => x.join()).sort(), [String(p.id), String(p.id), String(u.id), String(u.id)].sort());
+  reset();
+});
+t("L2 sicurezza · pannello: le voci si vedono con «Controllo tecnico» spento come acceso; senza pubblico com'era", () => {
+  const orig = A.funzOn;
+  try {
+    for (const acceso of [false, true]) {
+      A.funzOn = (id) => (id === "controllo" ? acceso : orig(id));
+      reset(); A.state.titolo = "Prova"; A.state.luogo = "Sala"; l2A(16, 10, 400);
+      const p = l1Pannello();
+      ok(p.testo.includes(L1_NON_VERIFICA) && p.testo.includes("nessun estintore.") && p.testo.includes("nessuna uscita di sicurezza"), "controllo " + acceso + ": " + p.testo);
+      eq(p.stato.classList.l, ["sr-warn"], "giallo, mai verde");
+    }
+  } finally { A.funzOn = orig; }
+  l1Base(); const p = l1Pannello(); ok(p.testo.includes("✓ Nessuna criticità") && !/estintore|uscita/.test(p.testo), p.testo);
+  reset();
+});
+const l2Pdf = () => { const d = A.pdfLinguaDoc(docACapo()), colori = [];   /* col traduttore dei documenti, come nell'app */ const fc = d.setFillColor; d.setFillColor = function (c) { colori.push(c); return fc.apply(this, arguments); }; A.auditReportPdf(d); return { s: pdfTesti(d).map((x) => x.t).join(" ").replace(/\s+/g, " "), colori }; };
+t("L2 sicurezza · nel PDF di «Cosa manca?» entrano le sole voci gialle, con il conteggio e senza verde", () => {
+  reset(); A.state.titolo = "Prova"; A.state.luogo = "Sala"; add("pedana", 300, 300, { h: 40 }); l2A(16, 12, 100); l2Metti("uscemerg", 100, 1900);
+  const { s, colori } = l2Pdf();
+  ok(s.includes("[Sicurezza] Pubblico: 192 posti a sedere. Nel disegno c'è 1 uscita di sicurezza."), s);
+  ok(s.includes("-> Per un locale con più di 150 persone il DM 19/08/1996 (4.3.2)"), s);
+  ok(s.includes("[Sicurezza] Nel disegno non c'è nessun estintore."), s);
+  ok(!/sedie di seguito|prima fila|luce di emergenza disegnata/.test(s), "le informazioni restano nel pannello: " + s);
+  ok(/0 errori · 2 avvisi/.test(s), "il conteggio le comprende: " + s);
+  ok(!s.includes("Nessuna criticità rilevata") && !/Pronto\b/.test(s), s);
+  ok(!colori.includes("#0d9488") && colori.includes("#374151"), "testata neutra: " + colori.join());
+  reset(); A.state.titolo = "Prova"; A.state.luogo = "Sala"; add("pedana", 300, 300, { h: 40 }); l2Metti("estport", 100, 1500);
+  const dopo = l2Pdf(); ok(dopo.s.includes("Nessuna criticità rilevata sul disegno.") && !dopo.s.includes("[Sicurezza]"), "senza voci nuove il PDF resta quello del lotto 1: " + dopo.s);
+  ok(dopo.colori.includes("#0d9488"), "testata com'era");
+  reset();
+});
+t("L2 sicurezza · in inglese: pannello e PDF senza italiano", () => {
+  const prima = A.state.docLang, lingua = A.I18N.lang, dizio = A.I18N.dict.en;
+  try {
+    A.I18N.dict.en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8")); A.I18N.lang = "en";
+    reset(); l2A(16, 12, 100); l2Metti("uscemerg", 100, 1900);
+    const testi = l2Voci().map((v) => v.msg + " " + v.perche + " " + v.azioni.map((a) => a.label).join(" "));
+    eq(testi.length, 5);
+    ok(testi.every((x) => !/uscit|estintor|sedie|palco|pubblico|disegn|Commissione di|chi firma|Mostra|cosaManca/i.test(x)), testi.join(" | "));
+    ok(testi.some((x) => /Audience: 192 seats\. The drawing has 1 emergency exit\./.test(x)), testi.join(" | "));
+    ok(testi.some((x) => /There is no fire extinguisher in the drawing\. For a public entertainment venue, Italian DM 19\/08\/1996 \(15\.2\) requires one every 200 m²/.test(x)), testi.join(" | "));
+    /* la strada vera: app in italiano, documento in inglese, dizionario dell'app mai scaricato: traduce il dizionario dei documenti */
+    A.I18N.lang = "it"; delete A.I18N.dict.en; A.docLinguaImposta("en");
+    let s = l2Pdf().s;
+    ok(s.includes("[Safety] Audience: 192 seats. The drawing has 1 emergency exit.") && s.includes("[Safety] There is no fire extinguisher in the drawing."), s);
+    ok(!/estintore|uscita di sicurezza|\[Sicurezza\]|chi firma|cosaManca|ne chiede|di pavimento/.test(s), s);
+    ok(s.includes("For a venue with more than 150 people, Italian DM Aug 19, 1996 (4.3.2) requires at least 3, in reasonably opposite positions.") && s.includes("For a public entertainment venue, Italian DM Aug 19, 1996 (15.2) requires one every 200 m² of floor, at least 2 per floor."), s);
+    for (const [n, frase] of [[0, "The drawing has no emergency exit."], [2, "The drawing has 2 emergency exits."]]) {
+      A.state.items = A.state.items.filter((i) => i.type === "platea"); for (let k = 0; k < n; k++) l2Metti("uscemerg", 100 + k * 400, 2500);
+      s = l2Pdf().s; ok(s.includes("[Safety] Audience: 192 seats. " + frase), s);
+    }
+    A.state.docUnits = "ft"; s = l2Pdf().s; ok(s.includes("one every 200 m² of floor"), "i metri quadri non diventano piedi: " + s);
+    delete A.state.docUnits;
+  } finally { A.I18N.lang = lingua; A.I18N.dict.en = dizio; if (prima === undefined) delete A.state.docLang; else A.state.docLang = prima; reset(); }
+});
 await Promise.all(attese);   /* i test asincroni registrati dopo il primo «await» (Versioni L4) si aspettano prima del riepilogo */
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
