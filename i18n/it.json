@@ -244,5 +244,10 @@
   "primoPasso2.titolo": "E poi?",
   "primoPasso2.altro": "Altro ›",
   "primoPasso2.chiudi": "Non mostrare più",
-  "esporta.docComeApp": "Come l'app · {lingua}"
+  "esporta.docComeApp": "Come l'app · {lingua}",
+  "cosaManca.nonVerifica": "L'app non verifica vie di esodo, carichi sospesi e impianti: li verifica chi firma.",
+  "cosaManca.nessunAvviso": "Nessun avviso",
+  "cosaManca.nessunAvvisoBreve": "nessun avviso",
+  "cosaManca.nessunAvvisoDisegno": "Nessun avviso sul disegno.",
+  "cosaManca.nessunaCriticitaDisegno": "Nessuna criticità rilevata sul disegno."
 }

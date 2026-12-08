@@ -24,7 +24,7 @@
      due release nello stesso giorno restano distinguibili in telemetria e supporto. In locale/dev
      resta il placeholder. La sentinella del VALORE è distinta dall'identificatore window.__BUILD_ID__
      così il sed della CI non tocca il nome della variabile. -->
-<script>window.__APP_VERSION__="2026.12.07";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
+<script>window.__APP_VERSION__="2026.12.08";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
 <script>/* Handler globale errori (audit R1): un'eccezione non gestita non deve lasciare l'UI muta.
   Log in console + un avviso discreto (throttled), rassicurando che il lavoro non è andato perso.
   Ignora il rumore: "Script error." cross-origin ed errori di caricamento risorse (img/script/link). */
@@ -1194,6 +1194,7 @@
   .stato-rider .sr-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .stato-rider .sr-score{font-variant-numeric:tabular-nums;font-weight:700;color:var(--text-3)}
   .sr-ok .sr-pallino{background:var(--success,#15803d)}
+  .sr-neutro .sr-pallino{background:var(--text-3)}
   .sr-warn .sr-pallino{background:#b45309}
   .sr-err .sr-pallino{background:var(--danger,#dc2626)}
   .sr-ok .sr-score{color:var(--success,#15803d)}
@@ -1270,6 +1271,7 @@
   .cm-quante{font-weight:600;color:var(--text-3)}
   .cm-verdetto{font-weight:700;font-size:13px;line-height:1.35}
   .cm-conta{font-size:12px;color:var(--text-3);margin-top:2px}
+  .cm-firma{font-size:12px;line-height:1.4;color:var(--text-2);border:1px solid var(--border);border-radius:6px;padding:6px 8px;margin-bottom:8px}
   .cm-fam{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-2);
     border:1px solid var(--border);border-radius:4px;padding:0 4px;line-height:1.5;vertical-align:1px}
   .cm-altre{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--border);padding:8px 0 6px;margin-top:4px;

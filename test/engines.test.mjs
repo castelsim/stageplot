@@ -3664,6 +3664,7 @@ t("dimensione, rotazione e distanza fra i due: slider su una riga", () => {
 /* Pannello layer (27/07): la riga chiusa dice quanto contiene, e il cestino esce dalla riga. */
 /* ===== Regressioni della review 27-28/07 (harness Playwright in COWORK/STAGEPLOT/review/) ===== */
 /* ============ A2 avvisi sulle pedane (07/11/2026, ok di Simone): 1 m protezione e accesso, 2 m Decreto Palchi ============ */
+const L1_PALCHI = "Vale per pedane oltre 2 m o connesse ad altre strutture (copertura, americane), e per americane oltre 6 m su stativi o 8 m su torri (D.I. 22/07/2014, art. 1 c. 3; Circolare 35): verifica con chi monta.";
 const pedRilievi = () => A.auditEngine().findings.filter((f) => /^(pedana-alta|pedana-decreto|palco-decreto)$/.test(f.rule));
 t("A2: una pedana da 1 m senza parapetto né scala ha un avviso; sotto 1 m niente", () => {
   reset();
@@ -3676,7 +3677,7 @@ t("A2: una pedana da 1 m senza parapetto né scala ha un avviso; sotto 1 m nient
   eq([r[0].lvl, r[0].cat, r[0].rule], ["warn", "Palco", "pedana-alta"], "Avviso (non Errore: non blocca l'esportazione), Palco");
   eq(r[0].msg, "Pedana alta 1 m senza parapetto né scala: sopra 1 m si consigliano una protezione dalle cadute e un accesso.", "testo");
   ok(/Verifica con chi monta il palco/.test(r[0].fix) && !/a norma|obbligatori/i.test(r[0].msg + r[0].fix), "«verifica», mai «a norma» né «obbligatorio»");
-  ok(/Buona pratica \(INAIL/.test(r[0].fix), "dice da dove viene: buona pratica, non legge italiana");
+  ok(/buona pratica, non norma italiana/.test(r[0].fix), "dice che è buona pratica, non norma italiana");
   ok(r[0].act && r[0].act.label === "Mostra", "«Mostra» seleziona le pedane");
   reset();
 });
@@ -4038,12 +4039,12 @@ t("A2: oltre 2 m il Decreto Palchi, per la pedana e per il palco", () => {
   A.state.items.find((x) => x.type === "pedana").h = 220;
   const d = pedRilievi().find((f) => f.rule === "pedana-decreto");
   ok(d && d.lvl === "warn", "Avviso");
-  eq(d.msg, "Pedana alta 2,2 m: oltre 2 m il montaggio rientra nel Decreto Palchi (D.I. 22/07/2014).", "testo");
-  ok(/D\.Lgs\. 81\/08, Titolo IV\): verifica con il service/.test(d.fix), "cantiere e verifica: " + d.fix);
+  eq(d.msg, "Pedana alta 2,2 m: il montaggio rientra nel Decreto Palchi. " + L1_PALCHI, "testo");
+  eq(d.fix, "Il montaggio si gestisce come un cantiere (D.Lgs. 81/08, Titolo IV).", "cantiere");
   reset();
   A.state.stage.blocks = [{ x: 0, y: 0, w: 1200, d: 800, h: 250 }];
   const pd = pedRilievi().find((f) => f.rule === "palco-decreto");
-  ok(pd && pd.lvl === "warn" && pd.msg === "Palco alto 2,5 m: se è montato per l'evento, oltre 2 m rientra nel Decreto Palchi (D.I. 22/07/2014).", "palco: " + (pd && pd.msg));
+  ok(pd && pd.lvl === "warn" && pd.msg === "Palco alto 2,5 m: se è montato per l'evento, il montaggio rientra nel Decreto Palchi. " + L1_PALCHI, "palco: " + (pd && pd.msg));
   A.state.stage.blocks = [{ x: 0, y: 0, w: 1200, d: 800, h: 120 }];
   eq(pedRilievi().length, 0, "palco da 1,2 m: niente (il fronte è il bordo di esibizione)");
   reset();
@@ -43401,6 +43402,127 @@ t("Cosa manca · la frase breve (riga di stato e menu del telefono): tre stati, 
   eq(A.cosaMancaFrase(M), M.rossi === 1 ? "1 cosa da sistemare" : M.rossi + " cose da sistemare", "e la riga di stato pure");
   reset();
 });
+
+/* ============ SICUREZZA L1 «testi onesti» (08/12/2026, ok di Simone): le frasi che rassicuravano o citavano fonti estere. Nessun comportamento nuovo ============ */
+const L1_PARAPETTI = "Parapetto verso fondo e quinte e una scala d'accesso: buona pratica, non norma italiana (prassi inglese nella guida INAIL 2017 § 2.7; soglia di 1 m dalla DGUV V17 tedesca). Verifica con chi monta il palco.";
+const L1_NON_VERIFICA = "L'app non verifica vie di esodo, carichi sospesi e impianti: li verifica chi firma.";
+const L1_PRESIDI = ["platea", "sediapubblico", "mojobar", "njersey", "transenna", "ambulanza", "pma", "metaldet", "tornello", "estcarr", "estport", "uscemerg", "uscitafig", "uscitafigsx", "uscitafigbn", "puntoracc", "primsocc", "idrante", "lucemerg", "segnalet"];
+const L1_FUORI = ["wcchim", "wcpmr", "ostacolo", "foodtruck", "gazebo33", "tenda63", "container10", "cabregia"];   /* nella categoria «Sicurezza e site» ma non dicono che c'è un pubblico */
+/* un DOM piccolo che si ricorda cosa ci si scrive (quello del sandbox ingoia tutto) */
+function l1Nodo() { return { style: {}, children: [], className: "", textContent: "", id: "", type: "", title: "", _html: "", classList: { add(c) { this.l.push(c); }, l: [] },
+  set innerHTML(v) { this._html = v; this.children.length = 0; }, get innerHTML() { return this._html; }, appendChild(c) { this.children.push(c); return c; }, addEventListener() {}, setAttribute() {} }; }
+const l1Base = () => { reset(); A.state.titolo = "Prova"; A.state.luogo = "Sala"; add("pedana", 300, 300, { h: 40 }); };   /* un progetto senza niente da segnalare */
+function l1Pannello() {
+  const prima = A.document, per = {};
+  A.document = { getElementById: (id) => (/^audit/.test(id) ? (per[id] = per[id] || l1Nodo()) : prima.getElementById(id)), createElement: () => l1Nodo(), querySelector: (x) => prima.querySelector(x), querySelectorAll: () => [], body: prima.body };
+  const tutto = (n) => (n._html || "") + " " + (n.textContent || "") + " " + n.children.map(tutto).join(" ");
+  try {
+    A.auditActive = true; A.auditOpen = true; A.renderAuditPanel();
+    const righe = l1Nodo(); A.renderStatoRider(righe);
+    return { esiti: per.auditFindings, testo: tutto(per.auditFindings), verdetto: per.auditScore._html, stato: righe.children[0] };
+  } finally { A.document = prima; A.auditActive = false; }
+}
+t("L1 sicurezza · R2: il Decreto Palchi non dice solo «oltre 2 m» (più pedane)", () => {
+  reset(); add("pedana", 300, 300, { h: 220 }); add("pedana", 900, 300, { h: 240 });
+  eq(pedRilievi().find((f) => f.rule === "pedana-decreto").msg, "2 pedane alte più di 2 m: il montaggio rientra nel Decreto Palchi. " + L1_PALCHI);
+  reset();
+});
+t("L1 sicurezza · R4: i parapetti dicono da dove viene la prassi (inglese in INAIL § 2.7, soglia tedesca)", () => {
+  reset(); add("pedana", 300, 300, { h: 120 });
+  eq(pedRilievi()[0].fix, L1_PARAPETTI);
+  reset();
+});
+t("L1 sicurezza · R5: il rider cita le fonti per quello che sono", () => {
+  const r = A.riderAlimentazioneText({ w: 2600, a: 11.3, distro: ["A 32A"], fasi: false });
+  ok(r.includes("Tutte le linee di palco protette da interruttore differenziale 30 mA (prassi HSE GS50; CEI 64-8 sez. 740: verificare con l'impianto), prolunghe completamente svolte"), r);
+  ok(!/HSE GS50 \/ CEI/.test(r), "la citazione vecchia non c'è più");
+});
+t("L1 sicurezza · R3: «c'è un pubblico o un presidio» solo con platea, sedie del pubblico o presidi di sito", () => {
+  reset(); eq(A.cosaManca().firma, false, "palco vuoto");
+  for (const tipo of L1_PRESIDI) { reset(); add(tipo, 300, 300); eq(A.cosaManca().firma, true, tipo); }
+  for (const tipo of L1_FUORI.concat(["pedana", "parapetto", "cantante", "sediaorch", "poltrona", "wedge"])) { reset(); add(tipo, 300, 300); eq(A.cosaManca().firma, false, tipo); }
+  const site = Object.keys(A.TYPES).filter((k) => A.TYPES[k].cat === "Sicurezza e site");
+  eq(site.filter((k) => !L1_PRESIDI.includes(k) && !L1_FUORI.includes(k)), [], "un tipo nuovo di «Sicurezza e site» va deciso: dentro o fuori");
+  reset();
+});
+t("L1 sicurezza · R3: con pubblico o presidi mai «Rider pronto» né «a posto»; rossi e gialli restano come prima", () => {
+  const F = (rossi, gialli, firma) => A.cosaMancaFrase({ rossi, gialli, voci: [], firma });
+  eq([F(0, 0, false), F(0, 0, true), F(1, 0, true), F(0, 2, true)], ["Rider pronto", "Nessun avviso", "1 cosa da sistemare", "2 cose da guardare"]);
+  l1Base();
+  eq([A.cosaMancaBreve(), A.cosaMancaFrase(A.cosaManca())], ["a posto", "Rider pronto"], "senza pubblico: come prima");
+  add("platea", 900, 900);
+  eq([A.cosaMancaBreve(), A.cosaMancaFrase(A.cosaManca())], ["nessun avviso", "Nessun avviso"], "con la platea");
+  const M = A.cosaManca(); eq([M.rossi, M.gialli, M.voci.length], [0, 0, A.cosaManca().voci.length], "la riga fissa non è una voce");
+  ok(!M.voci.some((v) => v.msg === L1_NON_VERIFICA), "non conta fra le voci");
+  reset();
+});
+t("L1 sicurezza · R3: il pannello «Cosa manca?» ha la riga fissa e niente verde; senza pubblico resta com'era", () => {
+  l1Base();
+  let p = l1Pannello();
+  ok(!p.testo.includes("L'app non verifica"), "senza pubblico: niente riga");
+  ok(p.testo.includes("✓ Nessuna criticità: il rider sembra pronto."), "senza pubblico: la frase di sempre — " + p.testo);
+  eq(p.stato.classList.l, ["sr-ok"], "senza pubblico: pallino verde come prima");
+  add("platea", 900, 900);
+  p = l1Pannello();
+  eq(p.testo.split(L1_NON_VERIFICA).length - 1, 1, "una riga sola — " + p.testo);
+  ok(!/sembra pront|✓/.test(p.testo), "niente «sembra pronto» né spunta — " + p.testo);
+  ok(p.testo.includes("Nessun avviso sul disegno."), p.testo);
+  ok(p.esiti.children.every((c) => !/accent-strong|success/.test((c.style.cssText || "") + c.className)), "niente verde");
+  eq(p.stato.classList.l, ["sr-neutro"], "pallino neutro");
+  ok(/\.sr-neutro \.sr-pallino\{background:var\(--text-3\)\}/.test(stylesCss), "il neutro è grigio");
+  add("pedana", 1500, 300, { h: 220 });
+  p = l1Pannello();
+  ok(p.testo.includes(L1_NON_VERIFICA), "la riga fissa c'è anche quando ci sono avvisi");
+  eq(p.stato.classList.l, ["sr-warn"], "con avvisi resta giallo");
+  /* solo note: il verdetto in testa non deve restare il verde «Niente da sistemare» */
+  const vero = A.cosaManca;
+  try {
+    for (const firma of [true, false]) {
+      A.cosaManca = () => Object.assign(vero(), { voci: [], rossi: 0, gialli: 0, note: 1, verdetto: "", firma });
+      const v = l1Pannello().verdetto;
+      ok(firma ? (v.includes("Nessun avviso") && !v.includes("accent-strong")) : (v.includes("Niente da sistemare") && v.includes("accent-strong")), "verdetto firma=" + firma + ": " + v);
+    }
+  } finally { A.cosaManca = vero; }
+  reset();
+});
+t("L1 sicurezza · R3: nel PDF di «Cosa manca?» (audit), con il pubblico, niente «Pronto» né «sembra pronto»", () => {
+  const testo = () => { const d = docACapo(); A.auditReportPdf(d); return pdfTesti(d).map((x) => x.t).join(" ").replace(/\s+/g, " "); };
+  l1Base();
+  let s = testo();
+  ok(/Prontezza: 100\/100 — Pronto/.test(s) && s.includes("Nessuna criticità rilevata: il rider sembra pronto.") && !s.includes("L'app non verifica"), "senza pubblico come prima: " + s);
+  add("platea", 900, 900);
+  s = testo();
+  ok(s.includes(L1_NON_VERIFICA), "riga fissa: " + s);
+  ok(/Prontezza: 100\/100/.test(s) && !/Pronto\b|sembra pronto/.test(s), "niente «Pronto»: " + s);
+  ok(s.includes("Nessuna criticità rilevata sul disegno."), s);
+  reset();
+});
+t("L1 sicurezza · in inglese: Decreto Palchi, parapetti, rider e righe nuove non restano in italiano", () => {
+  const prima = A.state.docLang;
+  try {
+    reset(); A.docLinguaImposta("en");
+    const EN = "It applies to platforms higher than 2 m or connected to other structures (roof, lighting trusses), and to trusses above 6 m on lifting stands or 8 m on towers (D.I. Jul 22, 2014, art. 1 c. 3; Circolare 35): check with whoever builds it.";
+    add("pedana", 300, 300, { h: 220 });
+    let f = pedRilievi().find((x) => x.rule === "pedana-decreto");
+    eq(A.docTesto("• " + f.msg), "• Riser 2.2 m high: its assembly falls under the Italian stage decree. " + EN, "una pedana");
+    eq(A.docTesto(f.fix), "Assembly is managed as a construction site (D.Lgs. 81/08, Title IV).", "cantiere");
+    eq(A.docTesto(pedRilievi().find((x) => x.rule === "pedana-alta").fix), "Guard rail upstage and at the wings, plus access stairs: good practice, not an Italian legal requirement (UK practice described in the 2017 INAIL guide, § 2.7; 1 m threshold from the German DGUV V17). Check with whoever builds the stage.", "parapetti");
+    add("pedana", 900, 300, { h: 240 });
+    f = pedRilievi().find((x) => x.rule === "pedana-decreto");
+    eq(A.docTesto("• " + f.msg), "• 2 risers higher than 2 m: their assembly falls under the Italian stage decree. " + EN, "due pedane");
+    reset(); A.docLinguaImposta("en"); A.state.stage.blocks = [{ x: 0, y: 0, w: 1200, d: 800, h: 250 }];
+    f = pedRilievi().find((x) => x.rule === "palco-decreto");
+    eq(A.docTesto("• " + f.msg), "• Stage 2.5 m high: if it is built for the event, its assembly falls under the Italian stage decree. " + EN, "palco");
+    const r = A.docTesto(A.riderAlimentazioneText({ w: 2600, a: 11.3, distro: ["A 32A"], fasi: false }));
+    ok(r.includes("All stage lines protected by a 30 mA RCD (GFCI) (HSE GS50 practice; CEI 64-8 section 740: check against the installation), extension cords fully uncoiled, multi-outlet power strips rather than multiple adapters."), r);
+    eq(A.docTesto(L1_NON_VERIFICA), "The app does not check escape routes, suspended loads or installations: whoever signs off does.", "riga fissa");
+    eq(A.docTesto("Nessuna criticità rilevata sul disegno."), "No issues found on the drawing.", "pdf");
+  } finally { if (prima === undefined) A.docLinguaImposta(""); else A.docLinguaImposta(prima); reset(); }
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+  for (const [k, a, b] of [["cosaManca.nonVerifica", L1_NON_VERIFICA, "The app does not check escape routes, suspended loads or installations: whoever signs off does."],
+    ["cosaManca.nessunAvviso", "Nessun avviso", "No warnings"], ["cosaManca.nessunAvvisoBreve", "nessun avviso", "no warnings"],
+    ["cosaManca.nessunAvvisoDisegno", "Nessun avviso sul disegno.", "No warnings on the drawing."], ["cosaManca.nessunaCriticitaDisegno", "Nessuna criticità rilevata sul disegno.", "No issues found on the drawing."]]) eq([it[k], en[k]], [a, b], k);
+});
 t("Cosa manca · caduta di tensione: alimentazione e dorsale non dicono due volte lo stesso guasto (ha la riga solo la tratta da sistemare)", () => {
   const R = scenaCaduta("auto"), f = R.feeds[0], u = R.uplinks[0], cad = A.cosaManca().voci.filter((v) => v.fonte === "caduta");
   ok(f.drop.lvl === "err" && f.drop.colpa && !f.drop.colpa.self && f.drop.colpa.pct > f.drop.pct + 0.05, "scena: l'alimentazione è rossa solo perché a valle c'è la dorsale lunga");
@@ -43446,7 +43568,7 @@ t("Cosa manca · il pannello: un nome solo, la lista unica, le informazioni chiu
 });
 t("Cosa manca · la riga di stato conta ciò che il pannello mostra (anche la caduta di tensione), e l'Esporta ci rimanda col suo nome", () => {
   const fn = appjs.slice(appjs.indexOf("function renderStatoRider"), appjs.indexOf("function renderStatoRider") + 1900);
-  ok(/var stato = M\.rossi>0 \? "err" : \(quante>0 \? "warn" : "ok"\);/.test(fn), "rosso se c'è qualcosa da sistemare, giallo se c'è da guardare");
+  ok(/var stato = M\.rossi>0 \? "err" : \(quante>0 \? "warn" : \(M\.firma \? "neutro" : "ok"\)\);/.test(fn), "rosso se c'è qualcosa da sistemare, giallo se c'è da guardare; neutro (non verde) con un pubblico");
   ok(/var quante=M\.gialli\+/.test(fn) && /var quante=M\.gialli\+/.test(appjs.slice(appjs.indexOf("function cosaMancaFrase"), appjs.indexOf("function cosaMancaBreve"))), "il giallo conta tutte le voci gialle, da qualunque fonte");
   ok(/cancelText:"Apri «Cosa manca\?»"/.test(appjs) && !/Vai all'Audit/.test(appjs), "la finestra degli errori critici usa il nome nuovo");
   ok(/_A\.errs>0/.test(appjs.slice(appjs.indexOf('title:(_A.errs>1 ? "Ci sono "') - 400, appjs.indexOf('title:(_A.errs>1 ? "Ci sono "'))), "e si ferma ancora solo sugli errori dell'audit: la caduta di tensione non blocca l'export");

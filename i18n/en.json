@@ -244,5 +244,10 @@
   "primoPasso2.titolo": "What's next?",
   "primoPasso2.altro": "More ›",
   "primoPasso2.chiudi": "Don't show again",
-  "esporta.docComeApp": "Same as the app · {lingua}"
+  "esporta.docComeApp": "Same as the app · {lingua}",
+  "cosaManca.nonVerifica": "The app does not check escape routes, suspended loads or installations: whoever signs off does.",
+  "cosaManca.nessunAvviso": "No warnings",
+  "cosaManca.nessunAvvisoBreve": "no warnings",
+  "cosaManca.nessunAvvisoDisegno": "No warnings on the drawing.",
+  "cosaManca.nessunaCriticitaDisegno": "No issues found on the drawing."
 }
