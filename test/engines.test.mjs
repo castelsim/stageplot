@@ -46252,6 +46252,158 @@ t("Luci P4 · C8: foglio «Alimentazioni» in inglese — peso dei cavi ed equip
   } finally { luFine(); }
 });
 /*P4_FINE*/
+/* ════ NODO ART-NET / sACN (08/12/2026, LU-10) ════
+   Il nodo riceve la rete dalla console (un cavo solo, per tutti i suoi universi) e dà una uscita DMX per porta: le linee partono da lì.
+   Il tratto console → nodo è un cavo di RETE (Cat, 100 m per tratto), mai un cavo DMX. Senza un nodo nel disegno, tutto è come prima. */
+console.log("\nArt-Net (nodo DMX):");
+/* 6 PAR da 256 canali = 3 universi (U1, U2, U3: due apparecchi ciascuno); `porte` per ogni nodo, messi a (600+i·100, 600) */
+function anScena(porte = [2], o = {}) {
+  const r = lnScena(o.n || 6, { ch: o.ch || 256, linee: false });
+  r.nodi = porte.map((p, i) => { const k = add("nodoartnet", 600 + i * 100, 600); k.dmxOut = p; return k; });
+  if (o.splitter) { r.sp = add("dmxsplit", 300, 400); r.sp.dmxOut = 4; }
+  if (o.linee !== false) A.dmxLineeAccendi(true);
+  return r;
+}
+t("Art-Net · catalogo: tipo, ingombro e targa della scheda, nome inglese, non è un apparecchio da chiedere nel rider", () => {
+  const T = A.TYPES.nodoartnet; ok(T, "manca il tipo");
+  eq([T.nome, T.cat, T.w, T.d, T.defLabel], ["Nodo Art-Net / sACN", "Cablaggio e segnale", 22, 15, "NODO DMX"]);
+  ok(!A.lightsIsGear("nodoartnet"), "è cablaggio, non un faro");
+  reset(); eq(A.wattOf(add("nodoartnet", 300, 300)), 4, "4 W (ADJ NET 4)"); eq(A.WEIGHT.nodoartnet, 1.4, "1,4 kg");
+  eq(A.DOC_EN_TIPI.nodoartnet && A.DOC_EN_TIPI.nodoartnet.nome, "Art-Net / sACN node");
+  const porte = (it) => (T.draw(it).match(/class="an-porta"/g) || []).length;
+  eq([porte({ w: 22, d: 15 }), porte({ w: 22, d: 15, dmxOut: 8 }), porte({ w: 22, d: 15, dmxOut: 99 })], [4, 8, 16], "nell'icona una presa per porta: 4 di serie, al massimo 16");
+  eq((T.draw({ w: 22, d: 15 }).match(/class="an-rete"/g) || []).length, 1, "e la presa di rete, una");
+  ok(!/<text|NaN|undefined/.test(T.draw({ w: 22, d: 15 })), "niente scritte né valori rotti");
+});
+t("Art-Net · ricerca: «art-net», «artnet», «sacn», «nodo dmx» trovano il nodo, in barra e in finestrella; «splitter dmx» e «switch» restano i loro", () => {
+  for (const q of ["art-net", "artnet", "sacn", "nodo dmx", "e1.31"]) {
+    ok(A.__spSearch(q).some((r) => r.k === "nodoartnet"), "barra «" + q + "»: " + JSON.stringify(A.__spSearch(q).map((r) => r.k)));
+    ok(A.__qaSearch(q).some((r) => r.k === "nodoartnet"), "finestrella «" + q + "»");
+  }
+  eq(A.__spSearch("splitter dmx")[0].k, "dmxsplit"); eq(A.__spSearch("switch")[0].k, "netswitch");
+});
+t("Art-Net · senza nodo, o a linee spente, niente di nuovo: nessuna chiave nelle linee, nei materiali, nel disegno", () => {
+  lnScena(6, { ch: 256 }); delete A.state.luci;   /* senza luci sospese (la scena nasce accesa dalla P4): le chiavi di sempre */
+  const D = A.dmxLinee(); eq(Object.keys(D).sort(), ["cavoXlr", "linee", "on", "senzaConsole", "splitter", "tronchi"], "stesse chiavi di prima");
+  ok(D.linee.every((L) => !("nodo" in L) && !("porta" in L)), "le linee non hanno chiavi nuove");
+  ok(!("reteLuci" in A.cabMateriali()), "materiali come prima");
+  eq(A.caviFamiglie().find((f) => f.k === "rete").n, 0, "nessun cavo di rete");
+  A.caviUnitiImposta(true); eq(A.caviReteLuciMarkup(), "", "niente da disegnare"); A.caviUnitiImposta(false);
+  anScena([2], { linee: false }); const S = A.dmxLinee();
+  eq([S.on, "nodi" in S], [false, false], "linee spente: il nodo è solo un oggetto sul palco");
+  eq([A.caviFamiglie().find((f) => f.k === "rete").n, "reteLuci" in A.cabMateriali()], [0, false]);
+  lnReset();
+});
+t("Art-Net · un universo per porta, in ordine: le linee partono dal nodo, il resto dalla console; un solo cavo di rete che non è DMX", () => {
+  const r = anScena([2]); const D = A.dmxLinee(), k = r.nodi[0];
+  eq(D.nodi.length, 1); eq([D.nodi[0].it.id, D.nodi[0].universi, D.nodi[0].porte], [k.id, [1, 2], 2]);
+  eq([D.nodi[0].tratta.da.id, D.nodi[0].tratta.a.id], [r.desk.id, k.id], "il cavo di rete va dalla console al nodo");
+  eq(D.nodi[0].tratta.cut, 10, "taglio da cavo di rete (10, 15, 20 … 100 m)");
+  eq(D.tronchi.length, 0, "non è un tronco DMX");
+  eq(D.linee.map((L) => [L.u, L.nodo ? L.nodo.id : null, L.porta || null, L.tratte[0].da.id]),
+    [[1, k.id, 1, k.id], [2, k.id, 2, k.id], [3, null, null, r.desk.id]], "U1 e U2 dalle porte 1 e 2, U3 dalla console");
+  eq(A.dmxNumCavi(D), 6, "sei cavi DMX: quello di rete non si conta");
+  D.linee.forEach((L) => ok(Math.abs(L.lenM - L.tratte.reduce((s, t) => s + t.lenM, 0)) < 1e-9, L.nome + ": la lunghezza della linea è solo DMX"));
+  eq([A.caviFamiglie().find((f) => f.k === "dmx").n, A.caviFamiglie().find((f) => f.k === "rete").n], [6, 1], "«Tutti i cavi»: 6 DMX e 1 di rete");
+  lnReset();
+});
+t("Art-Net · due nodi: gli universi vanno al primo (da sinistra) finché ha porte, poi al secondo; un nodo senza universi non ha cavo", () => {
+  const r = anScena([2, 2]); let D = A.dmxLinee();
+  eq(D.nodi.map((n) => [n.it.id, n.universi]), [[r.nodi[0].id, [1, 2]], [r.nodi[1].id, [3]]]);
+  eq(D.linee.map((L) => [L.u, L.porta]), [[1, 1], [2, 2], [3, 1]], "la porta riparte da 1 su ogni nodo");
+  r.nodi[0].dmxOut = 4; D = A.dmxLinee();
+  eq(D.nodi.map((n) => n.it.id), [r.nodi[0].id], "il secondo non serve: nessun cavo");
+  lnReset();
+});
+t("Art-Net · splitter e nodo: il DMX allo splitter parte dal nodo, non dalla console", () => {
+  const r = anScena([1], { splitter: true }); const D = A.dmxLinee(), k = r.nodi[0];
+  eq(D.tronchi.map((t) => [t.u, t.da.id, t.a.id]), [[1, k.id, r.sp.id]], "tronco DMX nodo → splitter");
+  eq([D.nodi[0].tratta.da.id, D.nodi[0].tratta.a.id], [r.desk.id, k.id]);
+  const u1 = D.linee.filter((L) => L.u === 1); ok(u1.length && u1.every((L) => L.sp === r.sp && L.nodo === k && L.porta === 1), "il ramo sa da che porta viene");
+  eq(u1[0].tratte[0].da.id, r.sp.id, "e parte dallo splitter");
+  ok(Math.abs(u1[0].lenM - (D.tronchi[0].lenM + u1[0].tratte.reduce((s, t) => s + t.lenM, 0))) < 1e-9, "linea = tronco DMX + tratte, senza la rete");
+  lnReset();
+});
+t("Art-Net · rete oltre 100 m: un avviso giallo (switch o fibra); sotto, niente; la rete non fa diventare «lunga» la linea DMX", () => {
+  const r = anScena([4]);
+  eq(lnVoci("dmx-nodo-rete").length, 0, "console vicina: niente");
+  r.desk.x = 12500; const D = A.dmxLinee(); ok(D.nodi[0].tratta.lenM > 100, "premessa: " + D.nodi[0].tratta.lenM);
+  const v = lnVoci("dmx-nodo-rete"); eq(v.length, 1); eq([v[0].grav, v[0].fam], ["giallo", "Luci"]);
+  ok(v[0].msg.includes(Math.round(D.nodi[0].tratta.lenM) + " m") && /100 m/.test(v[0].msg) && /switch/.test(v[0].msg + v[0].perche) && /fibra/.test(v[0].msg + v[0].perche), v[0].msg + " | " + v[0].perche);
+  eq(v[0].azioni.map((a) => a.label), ["Mostra"]);
+  eq(lnVoci("dmx-lunga").length, 0, "le linee DMX partono dal nodo: corte");
+  eq(D.nodi[0].tratta.cut, null, "oltre i tagli: si dice «oltre», non si inventa");
+  r.desk.x = 100; eq(lnVoci("dmx-nodo-rete").length, 0);
+  lnReset();
+});
+t("Art-Net · materiali e impronta: il cavo di rete sta fra i materiali come rete, e spostare la console cambia il foglio «Cavi DMX»", () => {
+  const r = anScena([4]); const M = A.cabMateriali();
+  eq([M.nReteLuci, M.testo.reteLuci], [1, "1× 10 m"]);
+  const a = A.impronteDocumenti().cavidmx; ok(a, "il foglio c'è");
+  r.desk.x = 2100; const b = A.impronteDocumenti().cavidmx; ok(a !== b, "cambia solo il cavo di rete, ma il foglio è diverso");
+  r.desk.x = 100; eq(A.impronteDocumenti().cavidmx, a, "e torna uguale");
+  r.desk.x = 3600; const t = A.dmxLinee().nodi[0].tratta; ok(t.lenM > 30 && t.lenM < 40, "premessa: " + t.lenM);
+  eq([t.cut, A.cabMateriali().testo.reteLuci], [40, "1× 40 m"], "tagli da cavo di rete (40 m), non da XLR (che salta a 50)");
+  lnReset();
+});
+t("Art-Net · disegno: il cavo di rete ha lo stile «Rete», la sua famiglia e la sigla LAN sul foglio; le tratte DMX restano DMX", () => {
+  const r = anScena([4]); A.caviUnitiImposta(true);
+  try {
+    let m = A.caviReteLuciMarkup();
+    eq([cuConta(m, /class="net-line"/g), cuConta(m, /dmx-line/g), cuConta(m, /net-luci-lbl/g)], [1, 0, 0], "a schermo: un cavo di rete");
+    ok(m.includes('data-own="' + r.desk.id + " " + r.nodi[0].id + '"'), "sfuma con i suoi capi");
+    ok(!/net-line/.test(A.caviDmxMarkup()), "lo strato DMX non lo disegna");
+    A.__cabStatic = true; try { m = A.caviReteLuciMarkup(); } finally { A.__cabStatic = false; }
+    ok(/<text class="net-luci-lbl"[^>]*>LAN<\/text>/.test(m), "sul foglio: LAN");
+    A.caviUnitiStato().off = { rete: true }; eq(A.caviReteLuciMarkup(), "", "la pastiglia Rete lo spegne"); ok(/dmx-line/.test(A.caviDmxMarkup()), "il DMX resta");
+    A.caviUnitiStato().off = { dmx: true }; ok(/net-line/.test(A.caviReteLuciMarkup()), "la pastiglia DMX non spegne la rete");
+    A.caviUnitiStato().off = {};
+    ok(/net-line/.test(A.sceneMarkup()), "a schermo, nella vista «Tutti i cavi»");
+    ok(/net-line/.test(A.stageSceneSvg(null, { focus: "cavi" })), "e nel suo foglio");
+  } finally { A.caviUnitiImposta(false); lnReset(); }
+});
+t("Art-Net · foglio «Cavi DMX»: sezione dei cavi di rete con porta → universo, le linee dicono da che porta, nota dei 100 m; dentro i margini", () => {
+  const r = anScena([2]); r.nodi[0].label = "Nodo palco";
+  const doc = docFintoPL(); eq(A.schedaDmxPdf(doc), true); const tx = doc.testi.map((x) => x.t), tutto = tx.join("\n");
+  ok(tx.some((x) => /^3 linee · 6 apparecchi · 6 cavi · totale [\d,]+ m$/.test(x)), "il riepilogo conta i soli cavi DMX: " + tx.slice(2, 8).join(" | "));
+  ok(tx.includes("Cavi di rete (console - nodi): 1× 10 m"), "riepilogo rete: " + tx.filter((x) => /rete/i.test(x)).join(" | "));
+  ok(tx.includes("Dalla console ai nodi (cavo di rete)"), "sezione");
+  ok(tx.includes("porta 1: U1 · porta 2: U2"), "porte: " + tx.filter((x) => /porta/.test(x)).join(" | "));
+  ok(tx.some((x) => /^Linea U1 · 2 apparecchi · [\d,]+ m · da Nodo palco, porta 1$/.test(x)), "linea: " + tx.filter((x) => /^Linea/.test(x)).join(" | "));
+  ok(tx.some((x) => /^Linea U3 · 2 apparecchi · [\d,]+ m$/.test(x)), "quella dalla console resta com'era");
+  ok(/Cavo di rete: Cat5e o Cat6, al massimo 100 m per tratto; oltre serve uno switch o la fibra\./.test(tutto.replace(/\n/g, " ")), "nota");
+  ok(!/[Ω≤≥→“”’]/.test(tutto), "solo caratteri del font standard");
+  ok(doc.testi.every((x) => x.x >= 15.9 && x.y <= 272.01 && x.y >= 15), "dentro i margini");
+  A.state.docLang = "en";
+  try {
+    const d = docFintoPL(); A.schedaDmxPdf(d); const en = d.testi.map((x) => x.t).join("\n");
+    ok(/Network cables \(console - nodes\): 1× 10 m/.test(en) && /From the console to the nodes \(network cable\)/.test(en) && /port 1: U1 · port 2: U2/.test(en) && /Line U1 · 2 fixtures · [\d.]+ m · from Nodo palco, port 1/.test(en), en.slice(0, 600));
+    ok(/Network cable: Cat5e or Cat6, 100 m at most per run; beyond that use a switch or fibre\./.test(en.replace(/\n/g, " ")), "nota EN");
+    ok(!/porta|rete|nodi|fibra|Dalla/.test(en.replace(/Nodo palco/g, "")), "nessuna parola italiana: " + en);
+  } finally { A.state.docLang = ""; lnReset(); }
+});
+t("Art-Net · foglio con splitter alimentato dal nodo: la sezione si chiama «Verso gli splitter» e dice da dove", () => {
+  const r = anScena([1], { splitter: true }); r.nodi[0].label = "Nodo palco"; r.sp.label = "Splitter A";
+  const doc = docFintoPL(); A.schedaDmxPdf(doc); const tx = doc.testi.map((x) => x.t);
+  ok(tx.includes("Verso gli splitter") && !tx.includes("Dalla console agli splitter"), tx.filter((x) => /splitter/i.test(x)).join(" | "));
+  const u = doc.testi.find((x) => x.t === "U1" && x.x < 20); ok(doc.testi.filter((x) => x.p === u.p && x.y === u.y).some((x) => x.t === "Nodo palco"), "riga del tronco: DA il nodo");
+  lnReset();
+});
+t("Art-Net · pannello: la riga dice quali universi serve e quanto è il cavo di rete; a linee spente come si accendono", () => {
+  let r = anScena([2]); eq(A.dmxNodoInfo(r.nodi[0]), "Universi: U1 (porta 1), U2 (porta 2). Cavo di rete dalla console: 7 m (taglio 10 m).");
+  r = anScena([4, 4]); ok(/Nessun universo/.test(A.dmxNodoInfo(r.nodi[1])), A.dmxNodoInfo(r.nodi[1]));
+  r = anScena([2], { linee: false }); ok(/Linee DMX/.test(A.dmxNodoInfo(r.nodi[0])), A.dmxNodoInfo(r.nodi[0]));
+  r = anScena([2]); r.desk.rackId = "rack-prova"; ok(/console/.test(A.dmxNodoInfo(r.nodi[0])), "senza console fuori dal rack lo dice");
+  ok(/id="pNodoWrap"/.test(leggiShell()) && /id="pNodoPortePlus"/.test(leggiShell()), "il blocco nel pannello");
+  ok(/it\.type!=="nodoartnet"/.test(appjs), "i pulsanti scrivono solo sul nodo");
+  lnReset();
+});
+t("Art-Net · porte: pulite al caricamento (1–16) e salvate nel progetto", () => {
+  const n = (v) => A.normalizeState({ stage: { w: 1200, d: 800 }, items: [{ id: "n1", type: "nodoartnet", x: 100, y: 100, dmxOut: v, dmxT: true }] }).items[0];
+  eq([n(0).dmxOut, n(99).dmxOut, n(2.4).dmxOut], [1, 16, 2]); eq(n(4).dmxT, undefined, "la spunta dello splitter qui non vale");
+  anScena([8]); A.save(); ok(/"type":"nodoartnet"[^}]*"dmxOut":8/.test(A.docToJSON()), "nel documento");
+  lnReset();
+});
 await Promise.all(attese);   /* i test asincroni registrati dopo il primo «await» (Versioni L4) si aspettano prima del riepilogo */
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
