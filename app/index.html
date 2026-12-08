@@ -24,7 +24,7 @@
      due release nello stesso giorno restano distinguibili in telemetria e supporto. In locale/dev
      resta il placeholder. La sentinella del VALORE è distinta dall'identificatore window.__BUILD_ID__
      così il sed della CI non tocca il nome della variabile. -->
-<script>window.__APP_VERSION__="2026.12.07";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
+<script>window.__APP_VERSION__="2026.12.08";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
 <script>/* Handler globale errori (audit R1): un'eccezione non gestita non deve lasciare l'UI muta.
   Log in console + un avviso discreto (throttled), rassicurando che il lavoro non è andato perso.
   Ignora il rumore: "Script error." cross-origin ed errori di caricamento risorse (img/script/link). */
@@ -4671,6 +4671,10 @@ body.dark .cavi-uniti .elec-line,body.dark .cavi-uniti .elec-line.elec-cee,body.
 body.dark .cavi-uniti .dmx-line{stroke:#db2777}
 body.dark .cavi-uniti .dmx-lbl{fill:#be185d;stroke:#fff}
 body.dark .dmx-lbl{fill:#f9a8d4;stroke:#0e1214}
+/* nodo Art-Net (LU-10): la sigla del cavo di rete console → nodo, viola come la famiglia Rete */
+.net-luci-lbl{fill:#4338ca;font-size:10px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:2.6px;pointer-events:none}
+body.dark .net-luci-lbl{fill:#a5b4fc;stroke:#0e1214}
+body.dark .cavi-uniti .net-luci-lbl{fill:#4338ca;stroke:#fff}
 /* la legenda a pastiglie, sopra il disegno in basso a sinistra */
 #caviLegenda{position:absolute;left:12px;bottom:12px;z-index:28;display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:calc(100% - 24px);box-sizing:border-box;
   background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:16px;padding:6px 8px;font-size:12px;line-height:1.3;box-shadow:0 6px 20px rgba(38,33,24,.16)}
@@ -5597,6 +5601,11 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
       <label>Uscite DMX</label>
       <div class="cnt-row"><button class="btn cnt-b" id="pDmxOutMinus" type="button" aria-label="Un'uscita in meno">−</button><span class="cnt-v" id="pDmxOutVal">8</span><button class="btn cnt-b" id="pDmxOutPlus" type="button" aria-label="Un'uscita in più">+</button></div>
       <label class="chk" id="pDmxTermWrap" style="display:none;margin-top:6px" title="Alcuni splitter terminano da soli le uscite (lo dice il manuale), altri no. Se sì, i suoi rami non chiedono il terminatore."><input type="checkbox" id="pDmxTerm"> Le uscite terminano da sole</label>
+    </div>
+    <div id="pNodoWrap" style="display:none">
+      <label data-t="nodo.porte">Porte DMX</label>
+      <div class="cnt-row"><button class="btn cnt-b" id="pNodoPorteMinus" type="button" aria-label="Una porta in meno" data-t-aria-label="nodo.portaMeno">−</button><span class="cnt-v" id="pNodoPorteVal">4</span><button class="btn cnt-b" id="pNodoPortePlus" type="button" aria-label="Una porta in più" data-t-aria-label="nodo.portaPiu">+</button></div>
+      <div id="pNodoInfo" class="prop-hint"></div>
     </div>
     <div class="row" id="pDims">
       <span><label for="pW">L (cm)</label><input type="number" id="pW" min="10" step="1"></span>
