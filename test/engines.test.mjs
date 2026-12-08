@@ -43497,6 +43497,13 @@ t("L1 sicurezza · R3: nel PDF di «Cosa manca?» (audit), con il pubblico, nien
   ok(s.includes("Nessuna criticità rilevata sul disegno."), s);
   reset();
 });
+t("L1 sicurezza · in inglese: il paragrafo intero della corrente resta tradotto come prima, cambia solo la parentesi", () => {
+  const VECCHIA = "(HSE GS# / CEI #-#)", NUOVA = "(prassi HSE GS#; CEI #-# sez. #: verificare con l'impianto)", EN = "(HSE GS# practice; CEI #-# section #: check against the installation)";
+  const paragrafi = Object.keys(A.DOC_EN).filter((k) => k.includes(VECCHIA) && /Stima per il service/.test(k));
+  ok(paragrafi.length >= 6, "i paragrafi interi del dizionario: " + paragrafi.length);
+  const mancano = paragrafi.filter((k) => A.DOC_EN[k.replace(VECCHIA, NUOVA)] !== A.DOC_EN[k].replace(VECCHIA, EN));
+  eq(mancano.map((k) => k.slice(0, 80)), [], "paragrafi che con la frase nuova si ritraducono a pezzi");
+});
 t("L1 sicurezza · in inglese: Decreto Palchi, parapetti, rider e righe nuove non restano in italiano", () => {
   const prima = A.state.docLang;
   try {
