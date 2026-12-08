@@ -39,7 +39,7 @@ const stylesCss = readFileSync(join(root, "src/styles.css"), "utf8");   /* il CS
 const pubblicata = (rel) => !/(^|[\\/])\.[^\\/]+[\\/]|[\\/]node_modules[\\/]/.test(rel);
 
 /* ---- sandbox: carica gli <script> inline reali con uno stub DOM che ingoia tutto ---- */
-function loadApp() {
+function loadApp(memoria) {   /* `memoria` = localStorage finto per provare l'avvio con un progetto salvato (Luci P4) */
   const mkU = () => { const f = function () { return U; }; const U = new Proxy(f, {
     get: (t, k) => { if (k === Symbol.toPrimitive) return () => 0; if (k === "length") return 0; return U; },
     apply: () => U, construct: () => U, set: () => true, has: () => true }); return U; };
@@ -47,7 +47,7 @@ function loadApp() {
   const ctx = {
     console,
     navigator: { serviceWorker: { register: () => ({ then: () => ({ catch: () => {} }) }) }, userAgent: "node" },
-    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    localStorage: memoria || { getItem: () => null, setItem: () => {}, removeItem: () => {} },
     matchMedia: () => ({ matches: false, addEventListener: () => {}, addListener: () => {} }),
     setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {}, requestAnimationFrame: () => 0,
     addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => true,
@@ -45568,7 +45568,7 @@ const luDmx = (o = {}) => { A.dmxAccendi(true); A.dmxLineeAccendi(true); A.luciS
 const luVicino = (a, b, tol = 1e-9) => Math.abs(a - b) <= tol;
 t("Luci P1 · interruttore: acceso scrive solo {sospeso:true}, spento toglie la chiave; dati sporchi nel file si ripuliscono", () => {
   luReset(); add("truss", 500, 100, { w: 400 });
-  const chiaveLuci = /"luci":\{"sospeso"/; ok(!A.luciSospeso() && !chiaveLuci.test(A.docToJSON()), "di serie spento, nessuna chiave nel documento");
+  const chiaveLuci = /"luci":\{"sospeso"/; ok(!A.luciSospeso() && !chiaveLuci.test(A.docToJSON()), "senza chiave: spento, e non la si scrive");
   A.luciSospesoAccendi(true); eq(A.state.luci, { sospeso: true }); ok(A.luciSospeso()); A.save(); ok(chiaveLuci.test(A.docToJSON()), "acceso: la chiave c'è");
   A.luciSospesoAccendi(false); ok(!A.luciSospeso() && A.state.luci === undefined && !chiaveLuci.test(A.docToJSON()), "spento: chiave tolta");
   const doc = (luci) => JSON.stringify({ titolo: "x", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, inputs: [], outputs: [], items: [], luci });
@@ -45657,7 +45657,7 @@ t("Luci P1 · corrente: una dorsale per (struttura, distro), ampere = Σ carichi
   const off = A.elecResult(true), chiave = (E) => E.loadLinks.map((l) => [l.load.it.id, l.distro.letter, l.phase, l.line]);
   const prima = chiave(off), kOff = Object.keys(off).sort().join();
   A.luciSospesoAccendi(true); const E = A.elecResult(true);
-  eq(chiave(E), prima, "distro, fase e numero di linea invariati"); ok(!Object.keys(off).includes("dorsaliLuci") && Object.keys(E).includes("dorsaliLuci"), "chiave nuova solo a flag acceso");
+  eq(chiave(E).map((x) => x.slice(0, 3)), prima.map((x) => x.slice(0, 3)), "distro e fase invariate (il numero di linea da P4 è quello del circuito)"); ok(!Object.keys(off).includes("dorsaliLuci") && Object.keys(E).includes("dorsaliLuci"), "chiave nuova solo a flag acceso");
   const D = E.dorsaliLuci; ok(D.length >= 1 && D.length <= 2, "una dorsale per (struttura, distro): " + D.length);
   const perDistro = {}; E.loadLinks.filter((l) => A.hangSupportOf(l.load.it)).forEach((l) => { (perDistro[l.distro.letter] = perDistro[l.distro.letter] || []).push(l); });
   eq(D.length, Object.keys(perDistro).length, "tante dorsali quante distro servono la struttura");
@@ -45720,8 +45720,8 @@ taPdf("Luci P1 · fogli: ogni tratta DMX mostra terra · salita · asse · scort
     let righe = 0;
     for (let i = 0; i < T.length; i++) if (/^\d+,\d\d m$/.test(T[i]) && /^\d+,\d\d$/.test(T[i - 1]) && /^\d+,\d\d$/.test(T[i - 4])) { const p = [4, 3, 2, 1].map((k) => num(T[i - k])); ok(Math.abs(p.reduce((a, b) => a + b, 0) - num(T[i])) < 0.0051, "la somma non torna: " + p.join("+") + " ≠ " + T[i]); righe++; }
     ok(righe >= 8, "righe di tratta con le parti: " + righe);
-    const dor = T.filter((x) => / → (calata|calata) [ab] → \d+ fari? · /.test(x)); ok(dor.length >= 2, "dorsali elencate: " + JSON.stringify(dor));
-    ok(/^A\d: distro Q\d → calata [ab] → \d+ fari · \d+,\d A · [\d,]+ mm² · \d+ m$/.test(dor[0]), "formato della riga: " + dor[0]);
+    const dor = T.filter((x) => / → calata [ab] → \d+ fari? · /.test(x)); ok(dor.length >= 2, "dorsali elencate: " + JSON.stringify(dor));
+    ok(/^A\d: distro Q\d #\d+ → calata [ab] → \d+ fari · [35]G[\d,]+ · (Schuko\/PowerCON|CEE \d+ A [35]p) · \d+ m$/.test(dor[0]), "formato della riga: " + dor[0]);
     const sommaDor = T.filter((x) => /^terra [\d,]+ \+ salita [\d,]+ \+ asse [\d,]+ \+ scorta [\d,]+ = [\d,]+ m/.test(x)); ok(sommaDor.length === dor.length, "per ogni dorsale la sua somma");
     sommaDor.forEach((x) => { const v = x.match(/[\d,]+/g).slice(0, 5).map(num); ok(Math.abs(v[0] + v[1] + v[2] + v[3] - v[4]) < 0.0051, "somma dorsale: " + x); });
   } finally { A.__pdfPages = pr.pg; A.__pdfScaletta = pr.sc; A.__pdfQr = pr.qr; A.jspdf = pr.jspdf; A.loadJsPDF = pr.l; A.drawStageVector = pr.d; luReset(); }
@@ -45799,7 +45799,7 @@ t("Luci P2 · caduta della dorsale: I = fase più carica, tri se più fasi, neut
   ok(luVicino(l.drop.pct, A.elecDropCalcola({ I: l.load.a, L: l.lenM, S: l.drop.S, tri: false }).pct, 1e-9), "la derivazione usa la sua lunghezza, non il percorso intero");
   ok(luVicino(l.drop.tot, l.drop.pct + dors.drop.pct + amonte, 1e-9), "tot = derivazione + dorsale + tratte a monte: " + l.drop.tot + " vs " + (l.drop.pct + dors.drop.pct + amonte));
   ok(dors.drop.tot != null && dors.drop.tot >= dors.drop.pct && dors.drop.completo !== undefined, "la dorsale ha tot e completo come gli uplink");
-  const tr = A.elecDropTratte(E).map((x) => x.n); ok(tr.some((n) => /^Dorsale luci .+\(calata [ab]\)  ->  Q?[A-Z]/.test(n)), "riga «Dorsale luci …» nel foglio: " + JSON.stringify(tr));
+  const tr = A.elecDropTratte(E).map((x) => x.n); ok(tr.some((n) => /^Dorsale luci .+\(calata [ab], 3 fasi\)  ->  Q?[A-Z]/.test(n)), "riga «Dorsale luci …» nel foglio: " + JSON.stringify(tr));
   const iD = tr.findIndex((n) => /^Dorsale luci/.test(n)), iL = tr.findIndex((n) => /-> {2}/.test(n) && !/^Dorsale|^Aliment|^Feed/.test(n)); ok(iD >= 0 && iD < iL, "fra le dorsali e i carichi");
   luReset();
 });
@@ -45944,7 +45944,7 @@ let luJs = null;
 const luPdfVero = () => {
   if (!luJs) { luJs = { console, setTimeout, clearTimeout, atob, btoa, TextEncoder, TextDecoder }; luJs.window = luJs; luJs.self = luJs; luJs.navigator = { userAgent: "node" }; vm.createContext(luJs); vm.runInContext(readFileSync(join(root, "vendor/pdf.min.js"), "utf8"), luJs); }
   const d = new luJs.jspdf.jsPDF({ unit: "mm", format: "a4" }), testi = [], scrivi = d.text.bind(d);
-  d.text = (t, x, y, o) => { const dx = o && o.align === "right"; [].concat(t).forEach((r) => { const w = d.getTextWidth(String(r)); testi.push({ p: d.getCurrentPageInfo().pageNumber, y, t: String(r), x0: dx ? x - w : x, x1: dx ? x : x + w }); }); return scrivi(t, x, y, o); };
+  d.text = (t, x, y, o) => { const dx = o && o.align === "right"; const passo = d.getFontSize() * 1.15 * 25.4 / 72; [].concat(t).forEach((r, i) => { const w = d.getTextWidth(String(r)); testi.push({ p: d.getCurrentPageInfo().pageNumber, y: y + i * passo, t: String(r),   /* un paragrafo = righe una sotto l'altra, come le disegna jsPDF */ x0: dx ? x - w : x, x1: dx ? x : x + w }); }); return scrivi(t, x, y, o); };
   d.testi = testi; return d;
 };
 /* coppie di testi sulla stessa riga che si toccano (meno di 1 mm di spazio) */
@@ -46038,6 +46038,220 @@ t("Luci P3 · C6: calata sul passaggio segnalata anche con la corrente accesa SE
   } finally { luReset(); }
 });
 /*P3_FINE*/
+/* ════ LUCI P4 (07/12/2026) — decisione di Simone: la dorsale lungo l'americana = UN SOLO CIRCUITO DEL QUADRO; poi l'interruttore acceso di serie nei progetti NUOVI ════ */
+console.log("\nLuci P4 (un circuito per dorsale, acceso di serie nei progetti nuovi):");
+/* un quadro, un'americana con `n` fari appesi (calata a) e, a terra, due fari e un ampli: etichette inventate */
+function luP4(o = {}) {
+  luReset(); A.state.elec.on = true; A.state.elec.mode = "auto"; A.state.elec.phase3 = o.phase3 !== false;
+  const r = {}; r.q = add(o.distro || "distro32", 100, 80);
+  r.S = luStr("americana", 600, 300, 1000, { rig: Object.assign({ h: 500, calate: ["a"] }, o.rig || {}) });
+  r.fari = []; for (let i = 0; i < (o.n || 4); i++) { const f = luFaro(r.S, -450 + i * 70); f.label = "Appeso " + (i + 1); if (o.watt != null) f.watt = o.watt; r.fari.push(f); }
+  r.terra = []; if (o.terra !== false) { [0, 1].forEach((i) => { const f = add("parluci", 300 + i * 200, 650); f.label = "Terra " + (i + 1); r.terra.push(f); }); r.amp = add("comboamp", 800, 600); r.amp.label = "Ampli"; r.terra.push(r.amp); }
+  A.luciSospesoAccendi(true); A.__elecRes = null; A.__cabRes = null;
+  A.docLinguaImposta("it"); A.state.titolo = "Prova luci"; A.state.luogo = "Luogo di prova"; A.state.evDate = "2026-12-10";
+  r.E = () => { A.__elecRes = null; return A.elecResult(true); };
+  return r;
+}
+const luLink = (E, it) => E.loadLinks.find((l) => l.load.it === it);
+const luFine = () => { delete A.state.elec.phase3; delete A.state.docLang; delete A.state.docUnits; luReset(); };
+t("Luci P4 · D1: una dorsale = UN circuito del quadro — i fari appesi hanno il numero della dorsale, i carichi a terra il loro; numeri senza buchi né doppioni", () => {
+  try {
+    const o = luP4(), E = o.E(), dl = E.dorsaliLuci[0];
+    eq(E.dorsaliLuci.length, 1, "scena: una dorsale"); ok(Number.isInteger(dl.line) && dl.line >= 1, "la dorsale ha il suo numero di linea: " + dl.line);
+    eq(o.fari.map((f) => luLink(E, f).line), o.fari.map(() => dl.line), "tutti i fari appesi stanno su quel circuito");
+    const numeri = o.terra.map((f) => luLink(E, f).line).concat(dl.line).sort((a, b) => a - b);
+    eq(numeri, [1, 2, 3, 4], "3 carichi a terra + 1 dorsale = linee 1..4");
+    eq([dl.distro.nLines, dl.distro.maxLine], [4, 4], "il quadro conta 4 linee, non 7");
+    o.terra.forEach((f) => ok(!luLink(E, f).deriv, "a terra: nessuna derivazione"));
+    A.luciSospesoAccendi(false); const E0 = o.E(); eq(E0.loadLinks.map((l) => l.line).sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7], "spento: una linea per carico, come prima"); eq(E0.distros[0].nLines, 7);
+  } finally { luFine(); }
+});
+t("Luci P4 · D1/D2: connettore del circuito dalla fase più carica — trifase CEE 5p, monofase fino a 16 A Schuko/PowerCON, oltre CEE 3p", () => {
+  const caso = (o) => { const r = luP4(Object.assign({ terra: false }, o)), dl = r.E().dorsaliLuci[0]; return [dl.tri, dl.conn.label, A.luciCavoDorsale(dl)]; };
+  try {
+    eq(caso({ n: 6, watt: 200 }), [true, "CEE 16 A 5p", "5G2,5"]);
+    eq(caso({ n: 12, watt: 1200, distro: "distro63" }), [true, "CEE 32 A 5p", "5G6"]);
+    eq(caso({ n: 4, watt: 200, phase3: false }), [false, "Schuko/PowerCON", "3G2,5"]);
+    eq(caso({ n: 6, watt: 900, phase3: false, distro: "distro63" }), [false, "CEE 32 A 3p", "3G6"]);
+    eq(caso({ n: 10, watt: 900, phase3: false, distro: "distro63" }), [false, "CEE 63 A 3p", "3G16"]);
+    eq(caso({ n: 1, watt: 200 }), [false, "Schuko/PowerCON", "3G2,5"], "un faro solo in un quadro trifase: la dorsale è monofase");
+  } finally { luFine(); }
+});
+t("Luci P4 · D1: oltre 16 A sulla fase più carica la dorsale avvisa (un solo circuito non basta con Schuko/PowerCON); sotto, niente", () => {
+  const avvisi = (E) => E.issues.filter((i) => /^luci-dors-16a:/.test(i.rule || ""));
+  try {
+    const forte = luP4({ terra: false, n: 12, watt: 1200, distro: "distro63" }).E(); eq(avvisi(forte).length, 1, "un avviso per dorsale, non per faro");
+    ok(/20,9 A/.test(avvisi(forte)[0].msg) && avvisi(forte)[0].lvl === "warn", avvisi(forte)[0].msg);
+    eq(avvisi(luP4({ terra: false, n: 6, watt: 200 }).E()).length, 0);
+  } finally { luFine(); }
+});
+t("Luci P4 · D1: numero scelto a mano — su un faro appeso vale per tutta la dorsale; un numero già preso non si ripete", () => {
+  try {
+    const o = luP4();
+    A.state.elec.manual = { [o.fari[2].id]: { line: 3 } }; let E = o.E(), dl = E.dorsaliLuci[0];
+    eq([dl.line, dl.linePinned], [3, true]); eq(o.fari.map((f) => [luLink(E, f).line, luLink(E, f).linePinned]), o.fari.map(() => [3, true]));
+    eq(o.terra.map((f) => luLink(E, f).line).sort(), [1, 2, 4], "i carichi a terra girano attorno");
+    A.state.elec.manual = { [o.amp.id]: { line: 2 }, [o.fari[0].id]: { line: 2 } }; E = o.E(); dl = E.dorsaliLuci[0];
+    const tutti = o.terra.map((f) => luLink(E, f).line).concat(dl.line).sort(); eq(tutti, [1, 2, 3, 4], "mai due circuiti con lo stesso numero: " + tutti);
+  } finally { luFine(); }
+});
+t("Luci P4 · D1: la finestra «numero di linea» di un faro appeso scrive il circuito su tutta la dorsale (e «Automatico» lo toglie da tutta); il connettore resta del faro", () => {
+  try {
+    const o = luP4();
+    A.state.elec.manual = {}; A.elecLineaScrivi(o.fari[1].id, 4, "powercon"); let E = o.E();
+    eq(o.fari.map((f) => (A.state.elec.manual[f.id] || {}).line), [4, 4, 4, 4]); eq(o.fari.map((f) => (A.state.elec.manual[f.id] || {}).conn), [undefined, "powercon", undefined, undefined]);
+    eq(E.dorsaliLuci[0].line, 4);
+    A.elecLineaScrivi(o.fari[3].id, 2, ""); E = o.E(); eq(E.dorsaliLuci[0].line, 2, "cambiato da un altro faro della stessa dorsale: vale subito");
+    A.elecLineaScrivi(o.fari[0].id, 0, ""); ok(o.fari.every((f) => !(A.state.elec.manual[f.id] || {}).line), "Automatico: nessun numero fisso resta");
+    eq((A.state.elec.manual[o.fari[1].id] || {}).conn, "powercon", "il connettore degli altri non si tocca");
+    A.elecLineaScrivi(o.amp.id, 3, "cee"); eq(A.state.elec.manual[o.amp.id], { line: 3, conn: "cee" }, "carico a terra: come sempre"); ok(o.fari.every((f) => !(A.state.elec.manual[f.id] || {}).line));
+    A.elecLineaScrivi(o.amp.id, 0, ""); ok(!(o.amp.id in A.state.elec.manual), "voce vuota: tolta");
+  } finally { luFine(); }
+});
+t("Luci P4 · D1: il dimmer non si fonde — resta un canale per faro, la dorsale è un multicavo e il suo peso è «da dichiarare»", () => {
+  try {
+    const o = luP4({ distro: "dimmerluci", terra: false }), E = o.E(), dl = E.dorsaliLuci[0];
+    ok(dl.dimmer === true, "riconosciuta"); eq(o.fari.map((f) => luLink(E, f).line).sort(), [1, 2, 3, 4], "un canale per faro"); eq(dl.distro.nLines, 4);
+    ok(/multicavo/.test(A.luciCavoDorsale(dl)), A.luciCavoDorsale(dl)); ok(A.luciPesoCavi(o.S).daDichiarare.some((x) => /multicavo/.test(x)), "mai pesato come un 3G2,5");
+  } finally { luFine(); }
+});
+/* righe del PDF: i testi della stessa riga, da sinistra a destra */
+const luRighe = (d) => { const m = new Map(); d.testi.forEach((x) => { const k = x.p + "@" + x.y.toFixed(2); (m.get(k) || m.set(k, []).get(k)).push(x); }); return [...m.values()].map((r) => r.sort((a, b) => a.x0 - b.x0).map((x) => x.t)); };
+t("Luci P4 · D1: foglio «Alimentazioni» — una riga per circuito (la dorsale con connettore, fasi e protezione), i fari appesi sotto senza numero; carichi a terra come prima", () => {
+  try {
+    luP4(); const d = luPdfVero(); A.elecLinesPdf(d); const R = luRighe(d), conNum = R.filter((r) => /^#\d+/.test(r[0]));
+    eq(conNum.length, 4, "4 linee sul quadro, non 7: " + JSON.stringify(conNum));
+    const dor = conNum.filter((r) => /^Dorsale luci /.test(r[3] || "")); eq(dor.length, 1);
+    eq([dor[0][1], dor[0][2]], ["CEE 16 A 5p", "L1+L2+L3"]); ok(/^Dorsale luci A1 \(calata a\) · 4 fari · protezione 16 A$/.test(dor[0][3]), dor[0][3]);
+    const iD = R.indexOf(dor[0]), sotto = R.slice(iD + 1, iD + 5);
+    eq(sotto.map((r) => r[2].replace(/^· /, "")).sort(), ["Appeso 1", "Appeso 2", "Appeso 3", "Appeso 4"], "i 4 fari subito sotto la loro dorsale: " + JSON.stringify(sotto));
+    ok(sotto.every((r) => !/^#/.test(r[0]) && /^L[123]$/.test(r[1]) && /kW$/.test(r[3])), "senza numero, con fase e potenza: " + JSON.stringify(sotto));
+    ["Terra 1", "Terra 2", "Ampli"].forEach((n) => ok(conNum.some((r) => r[3] === n), n + " ha la sua linea"));
+    ok(d.testi.some((x) => /Una dorsale luci = un solo circuito del quadro/.test(x.t)), "la nota lo dice");
+  } finally { luFine(); }
+});
+t("Luci P4 · D2: riga della dorsale con cavo e connettore e le due correnti dette per nome; nella caduta di tensione la dorsale trifase dice «fase più carica»", () => {
+  try {
+    luP4(); let d = luPdfVero(); A.elecLinesPdf(d); let T = d.testi.map((x) => x.t);
+    ok(T.some((x) => /^A1: distro Q1 #\d+ → calata a → 4 fari · 5G2,5 · CEE 16 A 5p · \d+ m$/.test(x)), "riga: " + JSON.stringify(T.filter((x) => /^A1:/.test(x))));
+    ok(T.some((x) => /^corrente: fase più carica [\d,]+ A · totale [\d,]+ A sulle tre fasi$/.test(x)), "le due correnti");
+    { const dl = A.elecResult().dorsaliLuci[0], v = (n) => n.toFixed(1).replace(".", ",");   /* i numeri, non solo la forma della frase */
+      ok(v(dl.imax) !== v(dl.a), "scena: la fase più carica non è il totale");
+      ok(T.includes("corrente: fase più carica " + v(dl.imax) + " A · totale " + v(dl.a) + " A sulle tre fasi"), "attesi " + v(dl.imax) + " e " + v(dl.a) + ": " + JSON.stringify(T.filter((x) => /^corrente/.test(x)))); }
+    ok(T.some((x) => /^Dorsale luci A1 \(calata a, 3 fasi\)/.test(x)), "caduta: " + JSON.stringify(T.filter((x) => /^Dorsale luci/.test(x))));
+    ok(T.join(" ").includes("Dorsale luci trifase: A = corrente della fase più carica"), "nota della caduta");
+    luP4({ phase3: false, terra: false }); d = luPdfVero(); A.elecLinesPdf(d); T = d.testi.map((x) => x.t);
+    ok(T.some((x) => /^A1: distro Q1 #1 → calata a → 4 fari · 3G2,5 · Schuko\/PowerCON · \d+ m$/.test(x)), "monofase: " + JSON.stringify(T.filter((x) => /^A1:/.test(x))));
+    ok(T.some((x) => /^corrente: [\d,]+ A$/.test(x)) && !T.join(" ").includes("Dorsale luci trifase"), "monofase: una corrente sola, niente nota trifase");
+    luP4(); A.state.docLang = "en"; d = luPdfVero(); A.elecLinesPdf(d); T = d.testi.map((x) => x.t);
+    ok(T.some((x) => /^A1: board Q1 #\d+ → drop a → 4 fixtures · 5G2,5 · CEE 16 A 5p · \d+ m$/.test(x)) && T.some((x) => /^current: most loaded phase [\d.,]+ A · total [\d.,]+ A over three phases$/.test(x)), "inglese: " + JSON.stringify(T.filter((x) => /^(A1:|current)/.test(x))));
+    ok(T.some((x) => /^Lighting feeder A1 \(drop a\) · 4 fixtures · 16 A protection$/.test(x)), "riga del circuito in inglese");
+  } finally { luFine(); }
+});
+t("Luci P4 · D3: foglio «Alimentazioni» acceso — nessun testo sopra un altro né fuori dai margini (nomi lunghi, piedi, inglese, asola, due calate, dimmer, molti fari)", () => {
+  const prova = (nome, o, lingua, unita) => {
+    const r = luP4(o); r.fari.forEach((f) => { f.label = "Wash LED RGBW zoom 19x15W Extralungoparolaunicasenzaspazi"; }); A.state.docLang = lingua; A.state.docUnits = unita; A.__elecRes = null;
+    const d = luPdfVero(); A.elecLinesPdf(d);
+    const sov = luSovrapposti(d.testi); ok(!sov.length, nome + ": " + sov.length + " sovrapposizioni, p.es. " + sov.slice(0, 3).join(" · "));
+    const fuori = d.testi.filter((x) => (x.x0 < 15.9 || x.x1 > 195.1 || x.y > 282) && x.y > 20); ok(!fuori.length, nome + ": fuori dai margini " + JSON.stringify(fuori.slice(0, 3)));
+  };
+  try {
+    prova("trifase", { n: 12, watt: 900, distro: "distro63" }, "it", "m"); prova("inglese ft asola", { rig: { mot: true, corsa: 400 } }, "en", "ft");
+    prova("due calate mono", { phase3: false, rig: { calate: ["a", "b"] }, n: 8 }, "it", "ft"); prova("dimmer", { distro: "dimmerluci" }, "it", "m"); prova("lungo", { n: 14, watt: 150 }, "en", "m");
+  } finally { luFine(); }
+});
+t("Luci P4 · impronta: «alimluci» cambia se cambia il numero del circuito (il foglio è diverso)", () => {
+  try {
+    const o = luP4(), prima = A.impronteDocumenti().alimluci; A.state.elec.manual = { [o.fari[0].id]: { line: 4 } }; A.__elecRes = null;
+    ok(prima && A.impronteDocumenti().alimluci !== prima, "impronta diversa");
+  } finally { luFine(); }
+});
+t("Luci P4 · D3: l'equipotenziale elenca anche una struttura con soli fari appesi (senza dorsale né DMX)", () => {
+  try {
+    const o = luP4({ terra: false }); const S2 = luStr("truss", 600, 600, 400, { rig: { h: 300 } }); luFaro(S2, 0).watt = 0; A.__elecRes = null;
+    const eqp = A.luciEquipotenziale(); ok(eqp && eqp.strutture.includes(S2) && eqp.strutture.includes(o.S), JSON.stringify(eqp && eqp.strutture.length));
+  } finally { luFine(); }
+});
+/* ── accensione di serie ── */
+/* detachCloudDoc nello stub DOM gira a vuoto se non c'è un cloud finto: i test «accensione» non devono dipendere da chi è passato prima */
+const luSenzaCloud = () => { A.__cloud = { setCurrentId: () => {}, currentId: () => null, currentRev: () => null }; };
+const luDocVecchio = (extra) => JSON.stringify(Object.assign({ titolo: "Progetto di prima", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, inputs: [], outputs: [], items: [] }, extra || {}));
+t("Luci P4 · accensione: un progetto NUOVO nasce con le luci lungo le strutture (avvio a freddo, Nuovo/modelli, uscita dall'account)", () => {
+  try {
+    const B = loadApp(); eq(B.state.luci, { sospeso: true }, "avvio senza niente di salvato"); ok(/"luci":\{"sospeso":true\}/.test(B.docToJSON()), "e si salva col progetto");
+    luReset(); luSenzaCloud(); ok(A.beginNewDocument(), "nuovo senza argomenti"); eq(A.state.luci, { sospeso: true });
+    delete A.state.luci; A.beginNewDocument({ titolo: "Da modello", stage: { w: 900, d: 600, blocks: [{ x: 0, y: 0, w: 900, d: 600 }] }, items: [], inputs: [], outputs: [] }, { skipRecovery: true });
+    eq(A.state.luci, { sospeso: true }, "da modello o formazione"); ok(!A.hasMeaningfulDocument(true) || A.state.titolo, "l'interruttore non conta come lavoro");
+    delete A.state.luci; A.azzeraMemoriaDocumento(); eq(A.state.luci, { sospeso: true }, "dopo l'uscita dall'account");
+    ok(!A.hasMeaningfulDocument(), "palco vuoto nuovo: niente da proteggere");
+  } finally { luReset(); }
+});
+t("Luci P4 · accensione: i progetti ESISTENTI restano come sono (senza la chiave = spento): salvato sul dispositivo, aperto da file o link, nuova versione, spento a mano", () => {
+  try {
+    luSenzaCloud();
+    const salvato = { getItem: (k) => (k === "stageplot_v1" ? luDocVecchio() : null), setItem: () => {}, removeItem: () => {} };
+    const B = loadApp(salvato); eq(B.state.titolo, "Progetto di prima", "scena: il salvato si è aperto"); ok(B.state.luci === undefined, "all'avvio non si accende"); ok(!/"luci":\{"sospeso"/.test(B.docToJSON()), "e non lo scrive");
+    A.loadDoc(JSON.parse(luDocVecchio())); ok(A.state.luci === undefined, "documento caricato (file, link, cloud, collaudo)");
+    A.createVariant("Copia"); ok(A.state.luci === undefined, "la versione nuova di un progetto vecchio resta spenta");
+    A.beginNewDocument(JSON.parse(JSON.stringify({ _doc: 1, active: "v1", variants: [{ id: "v1", name: "Versione 1", state: JSON.parse(luDocVecchio()) }] })), { skipRecovery: true });
+    ok(A.state.luci === undefined, "un documento intero passato da fuori non si tocca");
+    A.beginNewDocument(); A.luciSospesoAccendi(false); A.save(); A.loadDoc(JSON.parse(A.docToJSON())); ok(A.state.luci === undefined, "spento a mano resta spento alla riapertura");
+  } finally { luReset(); }
+});
+t("Luci P4 · accensione: in un progetto nuovo SENZA fari su struttura non cambia niente (DMX, corrente, materiali, fogli)", () => {
+  try {
+    const prendi = () => { A.__elecRes = null; A.__cabRes = null; const E = A.elecResult(true), d = luPdfVero(); A.elecLinesPdf(d);
+      return JSON.stringify({ ll: E.loadLinks.map((l) => [l.line, l.phase, l.lenM, l.cut]), iss: E.issues.map((i) => i.msg), dmx: A.dmxLinee().linee.map((L) => L.tratte.map((t) => [t.lenM, t.cut])), mat: A.cabMateriali().testo, pdf: d.testi.map((x) => x.t), imp: A.impronteDocumenti(), manca: A.cosaManca().voci.map((v) => v.msg) }); };
+    luReset(); A.state.elec.on = true; A.state.elec.mode = "auto"; add("distro32", 100, 80); add("consolaluci", 100, 700); [0, 1, 2].forEach((i) => A.dmxImposta(add("parluci", 300 + i * 150, 400), { ch: 4 })); add("comboamp", 800, 600); add("americana", 600, 200, { w: 600 }); A.dmxAccendi(true); A.dmxLineeAccendi(true);
+    const spento = prendi(); A.luciSospesoAccendi(true); eq(prendi(), spento);
+  } finally { luReset(); }
+});
+/* il PDF come lo scrive l'app: jsPDF vero + la pulizia dei caratteri fuori font (le frecce diventano «>») */
+const luPdfApp = () => A.pdfTestoWinAnsiDoc(luPdfVero());
+t("Luci P4 · cavi dentro il foglio (segnalazione Mac Studio, 07/12): nel foglio «Alimentazioni» nessuna riga passa il margine destro, con ogni lingua e unità, asola, percorsi lunghi e molte strutture", () => {
+  try {
+    const guai = [];
+    [["it", "m"], ["it", "ft"], ["en", "m"], ["en", "ft"]].forEach(([lingua, unita]) => [false, true].forEach((mot) => [100, 2600, 9500].forEach((xq) => {
+      const o = luP4({ n: 6, rig: mot ? { mot: true, corsa: 1200 } : {} }); o.q.x = xq;
+      const S2 = luStr("truss", 600, 620, 1000, { rig: Object.assign({ h: 1500, calate: ["a", "b"] }, mot ? { mot: true, corsa: 1200 } : {}) }); [-400, 400].forEach((s) => luFaro(S2, s));
+      const S3 = luStr("truss", 600, 760, 2400, { rig: Object.assign({ h: 1500, calate: ["a"] }, mot ? { mot: true, corsa: 1200 } : {}) }); luFaro(S3, 1150);   /* asse a due cifre */
+      A.state.docLang = lingua; A.state.docUnits = unita; A.__elecRes = null; A.__cabRes = null;
+      const d = luPdfApp(); A.elecLinesPdf(d);
+      d.testi.filter((x) => x.y > 20 && (x.x1 > 194.2 || x.x0 < 15.9 || x.y > 282)).forEach((x) => guai.push([lingua, unita, mot ? "asola" : "", xq, Math.round(x.x1), x.t.slice(0, 60)].join(" ")));
+      ok(d.testi.some((x) => /= .*\d/.test(x.t) && /(terra|ground) /.test(x.t)), "scena: la riga delle lunghezze c'è");
+      ok(d.testi.map((x) => x.t).join(" ").includes(lingua === "en" ? "offset from the axis" : "scostamento dall'asse"), "la parte «ogni faro» resta, anche se va a capo");
+    })));
+    ok(!guai.length, guai.length + " righe fuori, p.es. " + [...new Set(guai)].slice(0, 4).join(" | "));
+  } finally { luFine(); }
+});
+t("Luci P4 · C7: foglio «Alimentazioni» — un circuito oltre 16 A dice dei magnetotermici da 16 A sulla struttura (it/en); fino a 16 A niente", () => {
+  const testo = (o, lingua) => { luP4(Object.assign({ terra: false }, o)); A.state.docLang = lingua; A.__elecRes = null; const d = luPdfVero(); A.elecLinesPdf(d); return d; };
+  try {
+    const forte = { n: 12, watt: 1200, distro: "distro63" };
+    let d = testo(forte, "it"), R = luRighe(d), i = R.findIndex((r) => /^Dorsale luci A1 .* protezione 32 A$/.test(r[3] || "")); ok(i >= 0, "scena: circuito da 32 A");
+    eq(R[i + 1], ["oltre 16 A: sulla struttura un sotto-quadro con magnetotermici da 16 A prima delle prese dei fari"], "subito sotto la riga del circuito");
+    eq(R[i + 2][0], "Schuko", "poi i fari"); eq(luSovrapposti(d.testi), []); ok(d.testi.every((x) => x.y <= 20 || (x.x0 >= 15.9 && x.x1 <= 195.1)), "dentro i margini");
+    d = testo(forte, "en"); ok(d.testi.some((x) => x.t === "over 16 A: a sub-distro with 16 A breakers on the structure before the fixture outlets"), "inglese");
+    ok(!testo({ n: 6, watt: 200 }, "it").testi.some((x) => /oltre 16 A/.test(x.t)), "16 A: nessuna riga");
+    ok(!testo({ n: 6, watt: 200 }, "en").testi.some((x) => /over 16 A/.test(x.t)), "16 A, inglese: nessuna riga");
+  } finally { luFine(); }
+});
+t("Luci P4 · C8: foglio «Alimentazioni» in inglese — peso dei cavi ed equipotenziale in inglese; pannello e «cosa manca» dell'app restano come prima", () => {
+  const foglio = () => { A.__elecRes = null; const d = luPdfVero(); A.elecLinesPdf(d); return d.testi.map((x) => x.t).join(" "); };
+  try {
+    let o = luP4({ rig: { mot: true, corsa: 400, calate: ["a", "b"] }, n: 8 }); const app = A.luciPesoCaviTesto(o.S), eqApp = A.luciEquipotenziale().testo;
+    A.state.docLang = "en"; let T = foglio();
+    ok(/A1: Cables \(est\.\): [\d.]+ kg — \d+ m on the structure, drop: \d+ cables, [\d.]+ kg cantilevered at ends a and b\. Dynamic factor 1\.2–1\.4 for hoisting: applied by whoever does the load calculation\./.test(T), "peso: " + T);
+    ok(/Cable weight to be declared \(motor cable\)\./.test(T), "da dichiarare: " + T);
+    ok(/Structures to be bonded \(equipotential\): A1.*\. Cross-section: 16 mm² Cu up to 50 m, 25 mm² up to 100 m \(Prolyte Blackbook, ed\. 2\)\. For information only: the app does not check the installation\./.test(T), "equipotenziale: " + T);
+    ok(!/sulla struttura|calata|equipotenziale|Vocal|Cavi \(stima\)|Peso cavi|Fattore|Sezione|cavo motori/i.test(T), "niente italiano: " + T);
+    eq([A.luciPesoCaviTesto(o.S), A.luciEquipotenziale().testo], [app, eqApp], "i testi dell'app non seguono la lingua del documento");
+    o = luP4({ distro: "dimmerluci", terra: false }); A.state.docLang = "en"; T = foglio();
+    ok(/Cable weight to be declared \(multicore 4 circuits\)\./.test(T) && /cantilevered at end a\./.test(T) && !/multicavo|circuiti/.test(T), "dimmer: " + T);
+    luP4(); T = foglio(); ok(/A1: Cavi \(stima\): .* sulla struttura/.test(T) && /Strutture da collegare all'equipotenziale: A1/.test(T), "italiano invariato");
+  } finally { luFine(); }
+});
+/*P4_FINE*/
 await Promise.all(attese);   /* i test asincroni registrati dopo il primo «await» (Versioni L4) si aspettano prima del riepilogo */
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
