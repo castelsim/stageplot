@@ -22169,8 +22169,9 @@ function cosaMancaMostraLinea(key){
 }
 /* SICUREZZA L1 (08/12/2026): se nel disegno c'è un pubblico (platea, sedie del pubblico) o un presidio di sito, l'app non può dire «Rider pronto»:
    vie di esodo, carichi sospesi e impianti non li guarda. Lì «Cosa manca?» ha una riga fissa (non è una voce: non si conta). Fuori di proposito
-   parapetto, ostacolo, bagni, gazebo, tende, container, food truck e cabina regia: da soli non dicono che c'è un pubblico. */
-var SIC_PRESIDI={mojobar:1, njersey:1, transenna:1, ambulanza:1, pma:1, metaldet:1, tornello:1, estcarr:1, estport:1,
+   parapetto, ostacolo, bagni, gazebo, tende, container, food truck, cabina regia e transenna (decisione di Simone 08/12: chiude anche la regia o il
+   retropalco): da soli non dicono che c'è un pubblico. */
+var SIC_PRESIDI={mojobar:1, njersey:1, ambulanza:1, pma:1, metaldet:1, tornello:1, estcarr:1, estport:1,
   uscemerg:1, uscitafig:1, uscitafigsx:1, uscitafigbn:1, puntoracc:1, primsocc:1, idrante:1, lucemerg:1, segnalet:1};
 function cosaMancaFirma(){
   return (state.items||[]).some(function(it){ return it.type==="platea" || it.type==="sediapubblico" || SIC_PRESIDI[it.type]===1; })
