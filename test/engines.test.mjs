@@ -43406,8 +43406,8 @@ t("Cosa manca · la frase breve (riga di stato e menu del telefono): tre stati, 
 /* ============ SICUREZZA L1 «testi onesti» (08/12/2026, ok di Simone): le frasi che rassicuravano o citavano fonti estere. Nessun comportamento nuovo ============ */
 const L1_PARAPETTI = "Parapetto verso fondo e quinte e una scala d'accesso. Il D.Lgs. 81/08 (All. IV, 1.7.3) chiede parapetti sui lati aperti dei posti di lavoro sopraelevati: come si applica al palco lo decide chi monta e chi firma. La soglia di 1 m viene dalla DGUV V17 tedesca, la prassi «parapetti ovunque tranne dove si fa lo show» dalla guida INAIL 2017 § 2.7 (Regno Unito). Verifica con chi monta il palco.";
 const L1_NON_VERIFICA = "L'app non verifica vie di esodo, carichi sospesi e impianti: li verifica chi firma.";
-const L1_PRESIDI = ["platea", "sediapubblico", "mojobar", "njersey", "transenna", "ambulanza", "pma", "metaldet", "tornello", "estcarr", "estport", "uscemerg", "uscitafig", "uscitafigsx", "uscitafigbn", "puntoracc", "primsocc", "idrante", "lucemerg", "segnalet"];
-const L1_FUORI = ["wcchim", "wcpmr", "ostacolo", "foodtruck", "gazebo33", "tenda63", "container10", "cabregia"];   /* nella categoria «Sicurezza e site» ma non dicono che c'è un pubblico */
+const L1_PRESIDI = ["platea", "sediapubblico", "mojobar", "njersey", "ambulanza", "pma", "metaldet", "tornello", "estcarr", "estport", "uscemerg", "uscitafig", "uscitafigsx", "uscitafigbn", "puntoracc", "primsocc", "idrante", "lucemerg", "segnalet"];
+const L1_FUORI = ["wcchim", "wcpmr", "ostacolo", "foodtruck", "gazebo33", "tenda63", "container10", "cabregia", "transenna"];   /* non dicono che c'è un pubblico (la transenna: decisione di Simone 08/12) */
 /* un DOM piccolo che si ricorda cosa ci si scrive (quello del sandbox ingoia tutto) */
 function l1Nodo() { return { style: {}, children: [], className: "", textContent: "", id: "", type: "", title: "", _html: "", classList: { add(c) { this.l.push(c); }, l: [] },
   set innerHTML(v) { this._html = v; this.children.length = 0; }, get innerHTML() { return this._html; }, appendChild(c) { this.children.push(c); return c; }, addEventListener() {}, setAttribute() {} }; }
@@ -46546,6 +46546,18 @@ t("L2 sicurezza · senza pubblico né presidi non compare niente, e 150 posti es
   add("cantante", 300, 300); add("pedana", 600, 300, { h: 220 }); eq(l2Regole(), [], "un palco normale");
   l2A(15, 10, 50); eq(A.plateaPosti(A.state.items[A.state.items.length - 1]), 150); eq(l2Regole(), [], "150 posti attaccati al palco, senza uscite né estintori: niente");
   l2Metti("sediapubblico", 1500, 1500); eq(l2Regole(), ["sic-estintori", "sic-palco", "sic-uscite"], "151: entrano");
+  reset();
+});
+t("L2 sicurezza · la sola transenna non accende niente (né voci né riga fissa); con un estintore, un presidio o più di 150 posti tutto come prima", () => {
+  l1Base(); l2Metti("transenna", 600, 1500); l2Metti("transenna", 900, 1500);
+  eq([l2Regole(), A.cosaManca().firma, A.cosaMancaFrase(A.cosaManca())], [[], false, "Rider pronto"], "solo transenne");
+  l2A(15, 10, 50); eq([l2Regole(), A.cosaManca().firma], [[], true], "150 posti e transenne: la riga fissa è per la platea, nessuna voce");
+  l2Metti("sediapubblico", 1500, 1500); eq(l2Regole(), ["sic-estintori", "sic-palco", "sic-uscite"], "151 posti: entrano");
+  reset(); l2Metti("transenna", 600, 1500); l2Metti("estport", 100, 1500);
+  eq([l2Regole(), A.cosaManca().firma], [[], true], "con l'estintore: c'è un presidio e l'estintore non manca");
+  l2Metti("uscemerg", 1100, 1500); eq(l2Regole(), ["sic-luce-uscite"], "transenna + estintore + uscita: la luce all'uscita");
+  reset(); l2Metti("transenna", 600, 1500); l2Metti("mojobar", 900, 1500);
+  eq([l2Regole(), A.cosaManca().firma], [["sic-estintori"], true], "transenna + barriera antipanico");
   reset();
 });
 t("L2 sicurezza · i posti: platea + sedie del pubblico + sedie bianche FUORI dal palco (quelle sopra il palco no)", () => {
