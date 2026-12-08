@@ -916,6 +916,11 @@
       <div class="cnt-row"><button class="btn cnt-b" id="pDmxOutMinus" type="button" aria-label="Un'uscita in meno">−</button><span class="cnt-v" id="pDmxOutVal">8</span><button class="btn cnt-b" id="pDmxOutPlus" type="button" aria-label="Un'uscita in più">+</button></div>
       <label class="chk" id="pDmxTermWrap" style="display:none;margin-top:6px" title="Alcuni splitter terminano da soli le uscite (lo dice il manuale), altri no. Se sì, i suoi rami non chiedono il terminatore."><input type="checkbox" id="pDmxTerm"> Le uscite terminano da sole</label>
     </div>
+    <div id="pNodoWrap" style="display:none">
+      <label>⟦nodo.porte⟧</label>
+      <div class="cnt-row"><button class="btn cnt-b" id="pNodoPorteMinus" type="button" aria-label="⟦nodo.portaMeno⟧">−</button><span class="cnt-v" id="pNodoPorteVal">4</span><button class="btn cnt-b" id="pNodoPortePlus" type="button" aria-label="⟦nodo.portaPiu⟧">+</button></div>
+      <div id="pNodoInfo" class="prop-hint"></div>
+    </div>
     <div class="row" id="pDims">
       <span><label for="pW">L (cm)</label><input type="number" id="pW" min="10" step="1"></span>
       <span><label for="pD">P (cm)</label><input type="number" id="pD" min="10" step="1"></span>
@@ -3143,6 +3148,19 @@ function dmxSplitSvg(it){
   for(i2=0;i2<nIn;i2++) s2+='<circle cx="'+r2(-body/2+2.2+i2*2.6)+'" cy="'+r2(-D/2+0.3)+'" r="0.75" fill="#0c0d0e" stroke="#14b8a6" stroke-width="0.14"/>';
   return s2;
 }
+/* NODO ART-NET / sACN (LU-10, 08/12/2026): da rete a DMX. Box da mezzo rack; riferimento: ADJ NET 4, 215,3×150,5×42 mm, 1,43 kg, 4 porte
+   (scheda del produttore). In pianta, come lo splitter: le uscite DMX sul bordo davanti (una per porta), la presa di rete dietro (viola come
+   i cavi di rete). Porte = it.dmxOut (1–16, di serie 4). Colori in attributi, niente scritte. Fronte = +y. */
+var NODO_PORTE_STD=4;
+function nodoPorte(it){ var n=Math.round(+(it && it.dmxOut)); return isFinite(n) && n>0 ? Math.max(1, Math.min(16, n)) : NODO_PORTE_STD; }
+function nodoArtnetSvg(it){
+  var W=Math.max(16,it.w||22), D=Math.max(10,it.d||15), r2=function(v){ return Math.round(v*100)/100; }, n=nodoPorte(it), po=(W-2)/n, ro=Math.min(1.5,po*0.38), i;
+  var s='<rect x="'+r2(-W/2)+'" y="'+r2(-D/2)+'" width="'+r2(W)+'" height="'+r2(D)+'" rx="1.2" fill="#2c2e32" stroke="#0f1012" stroke-width="0.14"/>'
+    +'<rect x="'+r2(-W*0.22)+'" y="'+r2(-D*0.2)+'" width="'+r2(W*0.44)+'" height="'+r2(D*0.3)+'" rx="0.5" fill="#0f1012" stroke="#6c7a84" stroke-width="0.12"/>'
+    +'<rect class="an-rete" x="-1.9" y="'+r2(-D/2+0.4)+'" width="3.8" height="2.6" rx="0.3" fill="#0c0d0e" stroke="#4f46e5" stroke-width="0.4"/>';
+  for(i=0;i<n;i++) s+='<circle class="an-porta" cx="'+r2(-W/2+1+po*(i+0.5))+'" cy="'+r2(D/2-ro-0.4)+'" r="'+r2(ro)+'" fill="#0c0d0e" stroke="#9aa0a6" stroke-width="'+(n>8 ? "0.12" : "0.25")+'"/>';
+  return s;
+}
 /* ===== LUCE CONTINUA DA STUDIO/VIDEO — pezzi di disegno comuni (Simone 29/07) =====
    Stessa famiglia grafica dei fari da palco (corpo .ic fGrey, ottica bianca, tratti .ic thin) e stessa
    convenzione: il FRONTE è +y (verso il basso), il fascio esce da lì. Le coordinate sono in cm reali:
@@ -5233,6 +5251,10 @@ var TYPES = {
   dmxsplit: {nome:"Splitter DMX", dim:"rack 1U · 1→8", cat:"Cablaggio e segnale", w:48,d:15, defLabel:"SPLIT DMX",
     alias:"splitter dmx booster dmx ripartitore dmx distributore dmx split 4 split 8 luci dmx",
     draw:function(it){ return dmxSplitSvg(it); }},
+  /* Nodo Art-Net / sACN (LU-10, deciso da Simone l'08/12/2026: nel catalogo per tutti): la console parla in rete, il nodo dà il DMX. Misure ADJ NET 4. */
+  nodoartnet: {nome:"Nodo Art-Net / sACN", dim:"rete → DMX · 4 porte", cat:"Cablaggio e segnale", w:22,d:15, defLabel:"NODO DMX",
+    alias:"nodo artnet art net sacn e1.31 nodo dmx nodo luci node dmx ethernet dmx da rete a dmx convertitore luci",
+    draw:function(it){ return nodoArtnetSvg(it); }},
   splitrack: {nome:"Splitter rack", dim:"60×70", cat:"Cablaggio e segnale", w:60,d:70,
     draw:function(it){ return drawLibFit("splitrack",it,60,70); }},
   mcorereel: {nome:"Bobina multicore", dim:"Ø45", cat:"Cablaggio e segnale", w:45,d:45,
@@ -5516,7 +5538,7 @@ var WATT = {
   amprack:2500,
   finale:1000, dsp:30,   /* PA passiva (24/11): stime tipiche dichiarate come tali, modificabili con la targa vera */
   consolaluci:100, testamobile:350, parluci:150, sagomatore:400,   /* il dimmer NON e' qui: assorbe quello che porta, e lo somma il motore (29/07) */
-  pcled:200, bttheatre200:105, catenaled:5, ribaltaled:242, barraled:24, dmxsplit:5, fumoz1500:1500, hazerhz400:470,
+  pcled:200, bttheatre200:105, catenaled:5, ribaltaled:242, barraled:24, dmxsplit:5, nodoartnet:4, fumoz1500:1500, hazerhz400:470,
   lucciola:30, sagomatoreled:200, ribaltaalogena:2000, stroboatomic:740, parslimpar:96, testaspot360x:211, followroxie:286,
     /* da scheda tecnica: PC HY LED 200 = 200 W, Solo Edge 3 = 242 W, LED BAR-12 = 24 W, DMX Split 8X = 5 W */
   farope:500, fresnel:500,   /* alogeni: lampada 300/500 W, il default e' il massimo — si abbassa dal pannello */
@@ -5937,7 +5959,7 @@ var WEIGHT = {
   stagebox:9, splitter:10, multicore:12, rack2u:15, rack4u:25, amprack:60, finale:12, dsp:3,
   /* luci */
   consolaluci:12, dimmerluci:40, testamobile:25, parluci:8, sagomatore:15, followspot:30, farope:6, fresnel:6,
-  dimmerport:2, pcled:7.5, bttheatre200:7.25, ribaltaled:10, barraled:2.85, dmxsplit:2.2, etccs40:4.33, fumoz1500:13.3, hazerhz400:18.5, sagomatoreled:11.5, ribaltaalogena:5.35, dimmerddp610:12, stroboatomic:7.8, parslimpar:3.3, testaspot360x:11.4, followroxie:28.5,   /* kg di targa: DDS-405 2, PC HY LED 200 7,5, Solo Edge 3 10, LED BAR-12 2,85, Split 8X 2,22 */
+  dimmerport:2, pcled:7.5, bttheatre200:7.25, ribaltaled:10, barraled:2.85, dmxsplit:2.2, nodoartnet:1.4, etccs40:4.33, fumoz1500:13.3, hazerhz400:18.5, sagomatoreled:11.5, ribaltaalogena:5.35, dimmerddp610:12, stroboatomic:7.8, parslimpar:3.3, testaspot360x:11.4, followroxie:28.5,   /* kg di targa: DDS-405 2, PC HY LED 200 7,5, Solo Edge 3 10, LED BAR-12 2,85, Split 8X 2,22 */
   strobo:8, fumomachine:15, hazer:12, torrefaro:60,
   /* luce continua studio/video: peso dell'apparecchio di riferimento della categoria, arrotondato
      (LS 300d II testa ~3,2 · amaran 300c ~2,9 · Astra 6X ~3,2 · F22c telo+driver ~2 · Titan Tube 1,35 ·
@@ -10470,6 +10492,21 @@ function dmxConsole(){ var L=(state.items||[]).filter(function(x){ return LIGHT_
 /* console luci che ci sono ma stanno solo dentro un rack: le linee non partono da lì (le voci lo dicono, non dicono «non c'è») */
 function dmxConsoleInRack(){ return (state.items||[]).some(function(x){ return LIGHT_DESKS[x.type] && x.rackId; }); }
 function dmxSplitterList(){ return (state.items||[]).filter(function(x){ return x.type==="dmxsplit"; }).sort(dmxOrdXY); }
+/* NODO ART-NET / sACN (LU-10, 08/12/2026): la console parla in rete, il nodo dà il DMX. I nodi (da sinistra) prendono gli universi in
+   ordine, uno per porta (`it.dmxOut`); le loro linee — e gli splitter su quegli universi — partono dal nodo. Console → nodo è UN cavo di rete
+   per nodo (porta tutti i suoi universi): sta in `D.nodi[].tratta`, non nei tronchi DMX, non nella lunghezza della linea; tagli da cavo di rete,
+   100 m per tratto in rame (oltre: switch o fibra). La chiave `nodi` c'è solo se un nodo serve qualcosa: senza, tutto è come prima. */
+var NODO_RETE_MAX_M=100;
+function dmxNodiList(){ return (state.items||[]).filter(function(x){ return x.type==="nodoartnet"; }).sort(dmxOrdXY); }
+/* i nodi in servizio (con il loro cavo di rete): niente calcolo se sul palco non ce n'è nessuno */
+function dmxNodiLinee(){ if(!dmxLineeAttive() || !dmxNodiList().length) return []; try{ return dmxLinee().nodi||[]; }catch(_e){ return []; } }
+/* la riga del pannello del nodo */
+function dmxNodoInfo(it){
+  if(!dmxLineeAttive()) return uiT("nodo.lineeSpente");
+  var D=dmxLinee(); if(D.senzaConsole) return uiT("nodo.senzaConsole");
+  var N=(D.nodi||[]).filter(function(x){ return x.it===it; })[0]; if(!N) return uiT("nodo.nessunUniverso");
+  return uiT("nodo.info", {universi:N.universi.map(function(u, i){ return "U"+u+" ("+uiT("nodo.porta", {n:i+1})+")"; }).join(", "), m:Math.round(N.tratta.lenM), taglio:cabCutTxt(N.tratta, true) || cabOltreTxt(true)});
+}
 /* catena a vicino più vicino da `da` (distanza Manhattan, come i cavi): a parità vince chi viene prima nella patch.
    D2 (28/11): un GRUPPO alla volta, perché la lunghezza ora comprende la salita: struttura · fila di appesi senza struttura (stessa altezza, |Δy| ≤ 50 cm) · a terra/stativo.
    Si entra nel gruppo col faro più vicino e lo si percorre tutto, sempre dal più vicino, poi si passa al gruppo del faro più vicino fra quelli rimasti:
@@ -10577,9 +10614,17 @@ function dmxLinee(){
     out.splitter.push({it:sp, universi:mine, uscite:nOut, perUniverso:per1, termInterna:sp.dmxT===true});
     mine.forEach(function(u){ mappa[u]={sp:sp, k:per1}; });
   });
+  var mappaN={}, iN=0;
+  dmxNodiList().forEach(function(nd){   /* LU-10: un universo per porta, in ordine; un nodo che non serve niente non ha cavo */
+    var porte=nodoPorte(nd), mine=[]; while(mine.length<porte && iN<us.length) mine.push(us[iN++]);
+    if(!mine.length) return;
+    var tr=dmxTratta(desk, nd, OBS); tr.cut=cabCutMc(tr.lenM);   /* cavo di rete: tagli lunghi (10 … 100 m) */
+    (out.nodi=out.nodi||[]).push({it:nd, universi:mine, porte:porte, tratta:tr});
+    mine.forEach(function(u, i){ mappaN[u]={it:nd, porta:i+1}; });
+  });
   us.forEach(function(u){
-    var righe=per[u], m=mappa[u], origine=m ? m.sp : desk, tronco=null;
-    if(m){ tronco=dmxTratta(desk, m.sp, OBS); tronco.u=u; out.tronchi.push(tronco); }
+    var righe=per[u], m=mappa[u], nd=mappaN[u], capo=nd ? nd.it : desk, origine=m ? m.sp : capo, tronco=null;
+    if(m){ tronco=dmxTratta(capo, m.sp, OBS); tronco.u=u; out.tronchi.push(tronco); }
     orgCal=origine;
     var catena=sosp ? dmxOrdinaSosp(origine, righe, calata) : dmxOrdina(origine, righe);
     var b=m ? Math.min(m.k, Math.max(1, Math.ceil(righe.length/DMX_LINEA_MAX))) : 1, dim=Math.ceil(catena.length/b);
@@ -10587,6 +10632,7 @@ function dmxLinee(){
       var seg=catena.slice(i*dim, (i+1)*dim); if(!seg.length) continue;
       if(b>1) seg=sosp ? dmxOrdinaSosp(origine, seg, calata) : dmxOrdina(origine, seg);   /* ogni ramo parte dal SUO apparecchio più vicino allo splitter, non da dove finiva il ramo prima */
       var ramo=b>1 ? i+1 : null, L={key:"u"+u+(ramo ? "b"+ramo : ""), nome:"U"+u+(ramo ? "·"+ramo : ""), u:u, ramo:ramo, sp:m ? m.sp : null, tronco:tronco, righe:seg, tratte:[], n:seg.length};
+      if(nd){ L.nodo=nd.it; L.porta=nd.porta; }
       var prev=origine; seg.forEach(function(r){ L.tratte.push(sosp ? dmxTrattaSosp(prev, r.it, OBS, calata) : dmxTratta(prev, r.it, OBS)); prev=r.it; });
       L.lenM=(tronco ? tronco.lenM : 0)+L.tratte.reduce(function(s, t){ return s+t.lenM; }, 0);
       L.ultimo=seg[seg.length-1];
@@ -10803,6 +10849,8 @@ function cosaMancaDmxLinee(){
   var dettePass={}; if(luciSospeso() && state.elec && state.elec.on){ try{ ((elecResult()||{}).calateLuci||[]).forEach(function(k){ dettePass[k.st.id+":"+k.c.e]=1; }); }catch(_e){} }
   if(luciSospeso() && D.calate) luciCalateSuPassaggi(D.calate.filter(function(k){ return !dettePass[k.st.id+":"+k.c.e]; })).forEach(function(q){
     voce("luci-pass:"+q.st.id+":"+q.e, "luci-calata-passaggio:"+q.st.id+":"+q.e, "giallo", luciCalataPassaggioMsg(q), "Dove si cammina il cavo che scende è un rischio d'inciampo: l'altro estremo della struttura, o un passacavo rampato.", [mostra([q.st])]); });
+  (D.nodi||[]).forEach(function(N){ if(N.tratta.lenM<=NODO_RETE_MAX_M) return;
+    voce("nodo-rete:"+N.it.id, "dmx-nodo-rete", "giallo", uiT("nodo.reteMsg", {nome:dmxNome(N.it), m:Math.round(N.tratta.lenM)}), uiT("nodo.retePerche"), [mostra([N.it])]); });
   var troppe=D.linee.filter(function(L){ return L.n>DMX_LINEA_MAX; });
   troppe.slice(0, DMX_MANCA_MAX).forEach(function(L){
     voce("oltre:"+L.key, "dmx-linea", "giallo", chi(L).charAt(0).toUpperCase()+chi(L).slice(1)+": "+L.n+" apparecchi. Una linea DMX ne regge "+DMX_LINEA_MAX+".",
@@ -10951,6 +10999,10 @@ function schedaDmxPdf(doc){
   var oltre=cabOltreTxt(); if(en) oltre=oltre.replace("oltre","over");
   function taglio(t){ var c=cabCutTxt(t); return c || oltre; }
   var tutte=D.tronchi.slice(); D.linee.forEach(function(Lx){ tutte=tutte.concat(Lx.tratte); });
+  /* LU-10: i cavi di rete console → nodi non sono cavi DMX (conti e taglio a parte); servono solo a misurare le colonne */
+  var nodi=D.nodi||[], rete=nodi.map(function(N){ return N.tratta; }), misura=tutte.concat(rete), oltreRete=cabOltreTxt(true); if(en) oltreRete=oltreRete.replace("oltre","over");
+  function taglioRete(t){ return cabCutTxt(t, true) || oltreRete; }
+  function tagli(){ return tutte.map(taglio).concat(rete.map(taglioRete)); }
   /* luci sospese (P1): con l'interruttore acceso ogni tratta mostra le sue parti (terra · salita · asse · scorta) e il totale: la somma torna. Senza, la scheda è quella di sempre. */
   var sosp=luciSospeso(), cTe=0, cSa=0, cAs=0, cSc=0, cAo=0, conAsola=false;
   tutte.forEach(function(t){ if(t.seg && t.seg.asolaM>0) conAsola=true; });   /* P2: la colonna «asola» c'è solo se almeno una tratta ce l'ha (altrimenti il foglio è quello di P1) */
@@ -10961,14 +11013,14 @@ function schedaDmxPdf(doc){
   var nTerm=D.linee.filter(function(Lx){ return !Lx.termInterna; }).length;
   /* larghezza della colonna «A»: dalla sua partenza fino a 3 mm prima della lunghezza più lunga (misurata, non stimata): il nome non finisce mai sopra «LUNGHEZZA» */
   doc.setFont("helvetica","normal"); doc.setFontSize(9.5);
-  var maxLW=0; tutte.forEach(function(t){ maxLW=Math.max(maxLW, doc.getTextWidth(lung(t.lenM))); });
+  var maxLW=0; misura.forEach(function(t){ maxLW=Math.max(maxLW, doc.getTextWidth(lung(t.lenM))); });
   function totale(t){ var q=parti(t); return docUnita()==="m" ? unita(q.tot)+" m" : unita(q.tot); }
   var wDa=60, wA;
   if(sosp){   /* P3 (C1): colonne MISURATE da destra (intestazione e valore più largo, in ogni unità e lingua); lo spazio che resta si divide a metà fra «DA» e «A» */
     var GAP=2.4, larga=function(testa, valori, grassetto){ doc.setFont("helvetica","bold"); doc.setFontSize(8.5); var w=doc.getTextWidth(testa); doc.setFont("helvetica", grassetto ? "bold" : "normal"); doc.setFontSize(9.5); valori.forEach(function(v){ w=Math.max(w, doc.getTextWidth(v)); }); return w; };
-    var col=function(k){ return tutte.map(function(t){ return unita(parti(t)[k]); }); };
-    cL=cT-larga(L("TAGLIO","CUT"), tutte.map(taglio), true)-GAP;
-    cSc=cL-larga(L("TOTALE","TOTAL"), tutte.map(totale))-GAP;
+    var col=function(k){ return misura.map(function(t){ return unita(parti(t)[k]); }); };
+    cL=cT-larga(L("TAGLIO","CUT"), tagli(), true)-GAP;
+    cSc=cL-larga(L("TOTALE","TOTAL"), misura.map(totale))-GAP;
     cAs=cSc-larga(L("SCORTA","SLACK"), col("sc"))-GAP;
     var x=cAs-larga(L("ASSE","TRUSS"), col("as"))-GAP;
     if(conAsola){ cAo=x; x=cAo-larga(L("ASOLA","LOOP"), col("ao"))-GAP; }
@@ -10987,6 +11039,7 @@ function schedaDmxPdf(doc){
   riga(D.cavoXlr ? L("Cavo dichiarato: XLR microfonico (regge solo tratte brevi, 10-15 m).","Declared cable: XLR microphone cable (short runs only, 10-15 m).") : L("Cavo: DMX da 110-120 ohm schermato, non microfonico.","Cable: shielded 110-120 ohm DMX cable, not a microphone cable."));
   riga(L("Terminatori da 120 ohm: ","120 ohm terminators: ")+nTerm+(D.splitter.length ? " · "+L("splitter","splitters")+": "+D.splitter.map(function(sp){ return docTesto(dmxNome(sp.it))+" ("+sp.uscite+" "+L("uscite","outputs")+(sp.termInterna ? ", "+L("terminano da sole","self-terminating") : "")+")"; }).join(", ") : ""));
   riga(L("Cavi per taglio: ","Cables by length: ")+cabTaglioTesto(_tagliConta(tutte, function(t){ return cabCutKey(t); }), oltre), true, "#111827");
+  if(nodi.length) riga(L("Cavi di rete (console - nodi): ","Network cables (console - nodes): ")+cabTaglioTesto(_tagliConta(rete, function(t){ return cabCutKey(t, true); }), oltreRete), true, "#111827");
   y+=3;
   var COLONNE=function(segue){
     doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.setTextColor("#9d174d");
@@ -10995,7 +11048,7 @@ function schedaDmxPdf(doc){
     else doc.text(L("LUNGHEZZA","LENGTH"), cL, y, {align:"right"});
     doc.text(L("TAGLIO","CUT"), cT, y, {align:"right"});
     doc.setDrawColor(COL); doc.setLineWidth(0.4); doc.line(M, y+1.6, R, y+1.6); y+=6; };
-  function tratta(n, t, nota, segui){
+  function tratta(n, t, nota, segui, tg){
     if(y+(nota ? 4.6 : 0)>FONDO){ nuova(); COLONNE(true); }
     doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor("#111827");
     doc.text(String(n), cN, y); doc.text(t.da===desk ? doc.splitTextToSize(docTesto(dmxNome(t.da)), wDa)[0] : nm(t.da, wDa), cDa, y);
@@ -11003,19 +11056,35 @@ function schedaDmxPdf(doc){
     if(sosp){ var q=parti(t), f2=unita;
       doc.text(f2(q.te), cTe, y, {align:"right"}); doc.text(f2(q.sa), cSa, y, {align:"right"}); if(conAsola) doc.text(f2(q.ao), cAo, y, {align:"right"}); doc.text(f2(q.as), cAs, y, {align:"right"}); doc.text(f2(q.sc), cSc, y, {align:"right"}); doc.text(totale(t), cL, y, {align:"right"}); }
     else doc.text(lung(t.lenM), cL, y, {align:"right"});
-    doc.setFont("helvetica","bold"); doc.text(taglio(t), cT, y, {align:"right"}); y+=5.2;
+    doc.setFont("helvetica","bold"); doc.text((tg||taglio)(t), cT, y, {align:"right"}); y+=5.2;
     if(nota){   /* il terminatore sta su una riga sua, sotto il nome: il nome non si accorcia e niente si sovrappone */
       doc.setFont("helvetica","italic"); doc.setFontSize(8.5); doc.setTextColor("#db2777"); doc.text(nota, cA, y-0.6); y+=4.6; } }
+  if(nodi.length){   /* LU-10: prima i cavi di rete, con la porta di ogni universo sotto la riga del suo nodo */
+    if(y+18>FONDO) nuova();
+    doc.setFont("helvetica","bold"); doc.setFontSize(10.5); doc.setTextColor("#4338ca"); doc.text(L("Dalla console ai nodi (cavo di rete)","From the console to the nodes (network cable)"), M, y); y+=5.5;
+    COLONNE(false);
+    nodi.forEach(function(N, i){
+      doc.setFont("helvetica","italic"); doc.setFontSize(8.5);
+      var porte=doc.splitTextToSize(N.universi.map(function(u, j){ return L("porta ","port ")+(j+1)+": U"+u; }).join(" · "), R-cA);
+      if(y+porte.length*4.2>FONDO){ nuova(); COLONNE(true); }
+      tratta(i+1, N.tratta, "", false, taglioRete);
+      doc.setFont("helvetica","italic"); doc.setFontSize(8.5); doc.setTextColor("#4338ca");
+      porte.forEach(function(r){ doc.text(r, cA, y-0.6); y+=4.2; }); y+=0.4;
+    });
+    y+=3;
+  }
   if(D.tronchi.length){
     if(y+14>FONDO) nuova();
-    doc.setFont("helvetica","bold"); doc.setFontSize(10.5); doc.setTextColor("#9d174d"); doc.text(L("Dalla console agli splitter","From the console to the splitters"), M, y); y+=5.5;
+    var daNodo=D.tronchi.some(function(t){ return t.da!==desk; });   /* LU-10: uno splitter alimentato da un nodo */
+    doc.setFont("helvetica","bold"); doc.setFontSize(10.5); doc.setTextColor("#9d174d"); doc.text(daNodo ? L("Verso gli splitter","To the splitters") : L("Dalla console agli splitter","From the console to the splitters"), M, y); y+=5.5;
     COLONNE(false);
     D.tronchi.forEach(function(t, i){ tratta("U"+t.u, t, "", false); });
     y+=3;
   }
   D.linee.forEach(function(Lx){
+    var da=Lx.sp || Lx.nodo || null;   /* LU-10: una linea diretta di un nodo dice nodo e porta */
     var capo=(Lx.sp ? L("Ramo","Branch") : L("Linea","Line"))+" "+Lx.nome+" · "+Lx.n+" "+L(Lx.n===1?"apparecchio":"apparecchi", Lx.n===1?"fixture":"fixtures")+" · "+lung(Lx.lenM)
-      +(Lx.sp ? " · "+L("da","from")+" " : ""), nomeSp=Lx.sp ? docTesto(dmxNome(Lx.sp)) : "", coda=(Lx.sp && Lx.ramo) ? ", "+L("uscita","output")+" "+Lx.ramo : "";
+      +(da ? " · "+L("da","from")+" " : ""), nomeSp=da ? docTesto(dmxNome(da)) : "", coda=Lx.sp ? (Lx.ramo ? ", "+L("uscita","output")+" "+Lx.ramo : "") : (Lx.nodo ? ", "+L("porta","port")+" "+Lx.porta : "");
     if(y+22>FONDO) nuova();
     doc.setFont("helvetica","bold"); doc.setFontSize(10.5); doc.setTextColor("#9d174d");
     /* O2 (28/11): se la riga non sta si accorcia il NOME dello splitter, mai «, uscita N» in fondo (prima splitTextToSize(...)[0] la perdeva) */
@@ -11030,6 +11099,7 @@ function schedaDmxPdf(doc){
   var note=[L("Lunghezza = percorso disegnato × 1,10 + 0,6 m di scorta per cavo, più la salita agli apparecchi appesi o su stativo (altezza dichiarata; appesi senza altezza: 4 m di serie; fra americane diverse, discesa e risalita); il taglio è il più vicino sopra"+(docUnita()==="ft" ? "." : " (3, 5, 10, 15, 20, 30, 50 m)."),"Length = drawn path × 1.10 + 0.6 m slack per cable, plus the rise to hung or stand-mounted fixtures (declared height; hung without one: 4 m by default; between different trusses, down and up again); the cut is the nearest size above"+(docUnita()==="ft" ? "." : " (3, 5, 10, 15, 20, 30, 50 m)."))];
   note.push(L("Una linea DMX regge "+DMX_LINEA_MAX+" apparecchi in catena, senza Y; terminatore da 120 ohm sull'ultimo apparecchio di ogni linea o ramo; connettori XLR a 5 poli (3 poli solo se l'apparecchio lo prevede).","One DMX line carries "+DMX_LINEA_MAX+" fixtures in a daisy chain, no Y splits; 120 ohm terminator on the last fixture of every line or branch; 5-pin XLR connectors (3-pin only if the fixture needs it)."));
   if(sosp) note.push(L("Cavi luci lungo le strutture: terra = percorso × 1,10 fino alla calata; salita = trim della struttura (400 cm se non scritto); asse = distanza lungo la struttura; scorta 0,6 m per cavo. Totale = terra + salita"+(conAsola ? " + asola (corsa dei motori + 0,6 m)" : "")+" + asse + scorta; il taglio è il più vicino sopra.","Cables along the trusses: ground = path × 1.10 to the drop point; rise = truss trim (400 cm if not set); truss = distance along the structure; slack 0.6 m per cable. Total = ground + rise"+(conAsola ? " + loop (motor travel + 0.6 m)" : "")+" + truss + slack; the cut is the nearest above."));
+  if(nodi.length) note.push(L("Cavo di rete: Cat5e o Cat6, al massimo "+NODO_RETE_MAX_M+" m per tratto; oltre serve uno switch o la fibra.","Network cable: Cat5e or Cat6, "+NODO_RETE_MAX_M+" m at most per run; beyond that use a switch or fibre."));
   var av=0; try{ av=cosaMancaDmxLinee().length; }catch(_e){ av=0; }
   if(av) note.push(L("Attenzione: ci sono avvisi sulle linee DMX (vedi «Cosa manca?»).","Warning: there are notes on the DMX lines (see the \"What is missing?\" panel)."));
   y+=1; doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor("#555555");
@@ -12564,6 +12634,7 @@ function normalizeState(s){
     if(it.type==="testo" && (+it.w||0)<=20){ it.w=200; it.d=70; }   /* 11/07: il testo libero è diventato un box (era un punto 10×10) */
     if((it.type==="ciabatta"||DIMMER_DEF[it.type]) && it.prese!=null) it.prese=Math.max(1,Math.min(48,Math.round(it.prese)));   /* prese della multipresa / canali del dimmer */
     if(it.type==="dmxsplit"){ if(it.dmxIn!=null) it.dmxIn=Math.max(1,Math.min(4,Math.round(it.dmxIn))); if(it.dmxOut!=null) it.dmxOut=Math.max(1,Math.min(16,Math.round(it.dmxOut))); }   /* ingressi/uscite DMX dello splitter */
+    if(it.type==="nodoartnet" && it.dmxOut!=null) it.dmxOut=Math.max(1,Math.min(16,Math.round(it.dmxOut)||1));   /* LU-10: porte del nodo */
     if(it.dmxT!=null && !(it.type==="dmxsplit" && it.dmxT===true)) delete it.dmxT;   /* C5: «le uscite terminano da sole», solo sullo splitter e solo se vero */
   });
   if(s.elec && s.elec.manual && typeof s.elec.manual==="object"){   /* F4: linea/connettore sanificati */
@@ -19539,6 +19610,9 @@ function cabMateriali(){
   /* luci sospese (P1): le dorsali sulle strutture sono cavi di corrente a sé (tagli a parte, accanto alle dorsali dei quadri); le derivazioni sono già in `el`, col loro taglio corto.
      Senza il flag NESSUNA chiave nuova: l'oggetto è quello di sempre. */
   if(E && E.dorsaliLuci && E.dorsaliLuci.length){ var elLuci=_tagliConta(E.dorsaliLuci, K); out.elLuci=elLuci; out.nLuci=E.dorsaliLuci.length; out.testo.elLuci=cabTaglioTesto(elLuci); }
+  /* LU-10: i cavi di rete console → nodi (non DMX). Solo con un nodo in servizio: senza, nessuna chiave nuova */
+  var NL=dmxNodiLinee();
+  if(NL.length){ out.reteLuci=_tagliConta(NL, function(N){ return cabCutKey(N.tratta, true); }); out.nReteLuci=NL.length; out.testo.reteLuci=cabTaglioTesto(out.reteLuci, cabOltreTxt(true)); }
   return out;
 }
 /* Fasci (R10/R11): cavi dello stesso tipo che corrono sulla stessa linea si distribuiscono a 4 cm l'uno dall'altro (al massimo ±12 cm), per vederli uno per uno.
@@ -23812,7 +23886,7 @@ function connessioniVisibili(esporta){
 function overlayLayerMarkup(esporta){
   var cavi = connessioniVisibili(esporta), uni = cavi && caviUnitiAttiva();
   var cab = (cavi ? cablingMarkup()+netMarkup() : '')+rfMarkup(esporta)+(cavi ? elecMarkup()+monDigMarkup() : '');
-  if(uni) cab = '<g class="cavi-uniti">'+cab+caviPaMarkup()+caviDmxMarkup()+'</g>';   /* C4 «Tutti i cavi»: gli stessi cavi, colore e tratto per famiglia (CSS); la legenda è quella a pastiglie, non questa */
+  if(uni) cab = '<g class="cavi-uniti">'+cab+caviPaMarkup()+caviReteLuciMarkup()+caviDmxMarkup()+'</g>';   /* C4 «Tutti i cavi»: gli stessi cavi, colore e tratto per famiglia (CSS); la legenda è quella a pastiglie, non questa */
   return cab+lightsLabelsMarkup(esporta)+(cavi && !uni ? cableLegendMarkup() : '')+sectionLegendMarkup()+stageBlocksOverlay()+frameMarkup()+portsMarkup()+mzMicHitMarkup();
 }
 /* Le etichette delle richieste luci, al posto dei cartelli scritti a mano. Seguono l'occhio
@@ -25302,6 +25376,9 @@ function renderProps(){
     var _pl=mpw.querySelector("label"); if(_pl) _pl.textContent="Canali del dimmer";
     document.getElementById("pPreseVal").textContent=(it.prese||DIMMER_DEF[it.type]); }
   else if(mpw && it.type==="ciabatta"){ var _pl2=mpw.querySelector("label"); if(_pl2) _pl2.textContent="Prese"; }
+  var ndw=document.getElementById("pNodoWrap");   /* nodo Art-Net: porte e dove va */
+  if(ndw){ var isNd=it.type==="nodoartnet"; ndw.style.display=isNd?"block":"none";
+    if(isNd){ document.getElementById("pNodoPorteVal").textContent=nodoPorte(it); document.getElementById("pNodoInfo").textContent=dmxNodoInfo(it); } }
   var dxw=document.getElementById("pDmxWrap");   /* splitter DMX: quanti ingressi e quante uscite */
   if(dxw){ var isDx=it.type==="dmxsplit"; dxw.style.display=isDx?"block":"none";
     if(isDx){ document.getElementById("pDmxInVal").textContent=(it.dmxIn||1); document.getElementById("pDmxOutVal").textContent=(it.dmxOut||8);
@@ -26025,6 +26102,10 @@ document.getElementById("pNote").addEventListener("change", function(){ mutSelSo
   save(); render(); if(dim && dmxAttiva()) renderProps(); }
   var mm=document.getElementById("pPreseMinus"), mp=document.getElementById("pPresePlus");
   if(mm) mm.addEventListener("click", function(){ setPrese(-1); }); if(mp) mp.addEventListener("click", function(){ setPrese(1); }); })();
+(function(){ [["pNodoPorteMinus",-1],["pNodoPortePlus",1]].forEach(function(a){ var b=document.getElementById(a[0]); if(b) b.addEventListener("click", function(){
+  var it=getSel(); if(!it || it.type!=="nodoartnet") return;
+  var n=Math.max(1, Math.min(16, nodoPorte(it)+a[1])); if(n===nodoPorte(it)) return;
+  dmxGesto(function(){ it.dmxOut=n; }); }); }); })();
 (function(){ function setDmx(k,d){ var it=getSel(); if(!it||it.type!=="dmxsplit") return;
   var lim=k==="dmxIn"?[1,4,1]:[1,16,8]; it[k]=Math.max(lim[0],Math.min(lim[1],(it[k]||lim[2])+d));
   document.getElementById(k==="dmxIn"?"pDmxInVal":"pDmxOutVal").textContent=it[k]; save(); render(); }
@@ -27510,7 +27591,7 @@ document.getElementById("grpMirror").addEventListener("click", mirrorSel);
   group("Microfono", null, ["pOutCard","pStereoWrap","pOwnMicWrap","pZoneWrap"]);
   group("Stage box", null, ["pSbChWrap"]);
   group("Ascolto", "cosa usa per sentirsi", ["pAscoltoWrap"]);
-  group("Accessori", null, ["pPostaz","pVoce","pGtr","pDir","pTastiera","pComp","pKeysWrap","pSgabWrap","pLeggioGenWrap","pLucettaWrap","pLegDistWrap","pRampWrap","pGazWrap","pPreseWrap","pDmxWrap"]);
+  group("Accessori", null, ["pPostaz","pVoce","pGtr","pDir","pTastiera","pComp","pKeysWrap","pSgabWrap","pLeggioGenWrap","pLucettaWrap","pLegDistWrap","pRampWrap","pGazWrap","pPreseWrap","pDmxWrap","pNodoWrap"]);
   group("Installazione", null, ["pMountWrap"]);
   group("Americana", null, ["pRigWrap"]);   /* A4: numero, trim e peso appeso, solo con «Opzioni complete» */
   group("DMX", "canali, universo e indirizzo", ["pDmxPatchWrap"]);   /* C3: la patch, solo con «Opzioni complete» */
@@ -36059,6 +36140,7 @@ function caviFamiglie(){
   try{ n.audio+=rfChain().links.length; }catch(_e){}
   try{ if(state.mond && state.mond.on) n.rete+=((mondResult()||{}).links||[]).length; }catch(_e){}
   try{ if(state.elec && state.elec.on){ var E=elecResult()||{}; n.corrente+=(E.feeds||[]).length+(E.uplinks||[]).length+(E.loadLinks||[]).length; } }catch(_e){}
+  try{ n.rete+=dmxNodiLinee().length; }catch(_e){}   /* LU-10: console → nodo Art-Net è un cavo di rete */
   try{ n.audio+=paUscite().nCavi; }catch(_e){}   /* C6: i cavi speakON dal finale alle casse passive sono cavi audio */
   try{ if(dmxLineeReali()) n.dmx=dmxNumCavi(); else if(caviDmxTratto()) n.dmx=1; }catch(_e){}   /* C5: con le linee disegnate i cavi DMX sono le tratte vere (tronchi dello splitter compresi) */
   return CAVI_FAM.map(function(f){ return {k:f[0], sigla:f[1], nome:f[2], n:n[f[0]]}; });
@@ -36107,6 +36189,19 @@ function dmxLineeMarkup(D){
     var gia={}; if(state.elec && state.elec.on){ try{ ((elecResult()||{}).calateLuci||[]).forEach(function(k){ gia[k.st.id+":"+k.c.e]=1; }); }catch(_e){} }
     s+=luciCalateMarkup(D.calate, gia);
   }
+  return s+'</g>';
+}
+/* LU-10: il cavo console → nodo, con lo stile e la famiglia «Rete»; sul foglio la sigla LAN */
+function caviReteLuciMarkup(){
+  if(!caviUnitiAttiva() || !caviFamAccesa("rete")) return '';
+  var N=dmxNodiLinee(); if(!N.length) return '';
+  var OBS=obstacleRects(), st=cabStyle(), s='<g class="net-luci-layer">';
+  N.forEach(function(x){
+    var t=x.tratta, rp=cabRoutePts(t.pts, OBS, t.ex), d=cabDrawD(t.pts, rp, st), ep=(st==="dir" ? t.pts : orthExpand(rp));
+    s+='<g class="cabgrp" data-own="'+esc(t.da.id+' '+t.a.id)+'"><path class="net-line" d="'+d+'"/>';
+    if(window.__cabStatic){ var mid=cabMidpoint(ep); s+='<text class="net-luci-lbl" x="'+mid[0].toFixed(1)+'" y="'+(mid[1]-4).toFixed(1)+'" text-anchor="middle">LAN</text>'; }
+    s+='</g>';
+  });
   return s+'</g>';
 }
 function caviDmxMarkup(){
@@ -40378,6 +40473,7 @@ function renderInspectorB(){
     if(_mat && _mat.nMc) s+=ir(((R.snakes||[]).every(function(k){ return k.box&&k.box.digital; })?"Cavi di rete":"Multicore"), _mat.testo.mc);
     if(elc) s+=ir("Cavi elettrici", elc);
     if(_mat && _mat.nDor) s+=ir("Linee di alimentazione", _mat.testo.elDor);
+    if(_mat && _mat.nReteLuci) s+=ir("Rete luci (Art-Net/sACN)", _mat.testo.reteLuci);
     /* L5: passacavo rampato nella lista dei materiali (uscita multicore + ogni passaggio attraversato) */
     var _pc=null; try{ _pc=cabPassacavoTesto(); }catch(_e){}
     if(_pc) s+=ir("Passacavo rampato", _pc.testo, _pc.attraversa?"insp-over":"");
@@ -43685,7 +43781,7 @@ function stageSceneSvgDisegna(cropVb, opts){
       else if(focus==="elec"){ layerSoloUI={elec:true}; elecCab=elecMarkup(); }
       else if(focus==="cavi"){   /* C4: tutte le famiglie nello stesso foglio, con la legenda disegnata */
         var _kf=_caviUnitiFoglio; _caviUnitiFoglio=true;
-        try{ audioCab='<g class="cavi-uniti">'+cablingMarkup()+netMarkup()+rfMarkup(true)+elecMarkup()+monDigMarkup()+caviPaMarkup()+caviDmxMarkup()+'</g>'+(opts.legendaFuori ? '' : caviLegendaSvg()); }   /* nel PDF la legenda è la testata (caviTestataPdf); nell'anteprima resta nel disegno */
+        try{ audioCab='<g class="cavi-uniti">'+cablingMarkup()+netMarkup()+rfMarkup(true)+elecMarkup()+monDigMarkup()+caviPaMarkup()+caviReteLuciMarkup()+caviDmxMarkup()+'</g>'+(opts.legendaFuori ? '' : caviLegendaSvg()); }   /* nel PDF la legenda è la testata (caviTestataPdf); nell'anteprima resta nel disegno */
         finally { _caviUnitiFoglio=_kf; } }
       else if(focus===null || focus==="cabaudio"){ audioCab=cablingMarkup()+netMarkup()+monDigMarkup()+cableLegendMarkup(); if(focus===null) elecCab=elecMarkup(); }
     } finally { layerSoloUI=_keepSolo; }
@@ -43917,6 +44013,7 @@ function cabReportPdf(shared){
       if(MAT.nMc) line((R.snakes.every(function(k){ return k.box&&k.box.digital; })?"Cavi di rete":"Multicore")+": "+MAT.testo.mc, 10, false, null, 5);
       if(MAT.nEl) line("Cavi di corrente: "+[MAT.testo.el, MAT.testo.elCee?MAT.testo.elCee+" (CEE)":""].filter(Boolean).join(" · "), 10, false, null, 5);
       if(MAT.nDor) line("Linee di alimentazione: "+MAT.testo.elDor, 10, false, null, 5);
+      if(MAT.nReteLuci) line((docEn() ? "Lighting network (Art-Net/sACN): " : "Rete luci (Art-Net/sACN): ")+MAT.testo.reteLuci, 10, false, null, 5);
     }
     try{ cabMaterialiL7(R).forEach(function(r){ line(r[0]+": "+r[1], 10, false, null, 5); }); }catch(_e){}   /* L7 */
     if(R.diMono||R.diStereo) line("DI da prevedere: "+(R.diMono?R.diMono+" mono":"")+(R.diMono&&R.diStereo?" + ":"")+(R.diStereo?R.diStereo+" stereo":""), 10, false, null, 5);
@@ -43949,7 +44046,7 @@ function cabReportPdf(shared){
     if(_crit.length) _crit.forEach(function(i){ line("• "+i.msg, 9, i.lvl==="err", i.lvl==="err"?"#dc2626":(i.lvl==="warn"?"#b45309":"#6b7280"), 4.6); });
     else line("Nessuna criticità rilevata.", 10, false, "#0d9488", 5);
     /* L6 — Scheda cavi per il service: una pagina a sé, per box (zona), con colore del nastro, numero del cavo, lunghezza disegnata e taglio da prendere (R22) */
-    try{ if(MAT && (MAT.nXlr||MAT.nMc||MAT.nEl)){
+    try{ if(MAT && (MAT.nXlr||MAT.nMc||MAT.nEl||MAT.nReteLuci)){
       doc.addPage("a4","portrait"); y=PDF_Y0;
       pdfTestata(doc, "#0d9488", "STAGE PLOT — Scheda cavi per il service", dataDocumento(), M, W);
       if(state.titolo || state.luogo) line((state.titolo||"")+(state.luogo?" — "+state.luogo:""), 12, true, null, 8);
@@ -43960,6 +44057,7 @@ function cabReportPdf(shared){
       if(MAT.nMc) riga(((R.snakes||[]).every(function(k){ return k.box&&k.box.digital; })?"Cavi di rete: ":"Multicore: ")+MAT.testo.mc, false);
       if(MAT.nEl) riga("Corrente: "+[MAT.testo.el, MAT.testo.elCee?MAT.testo.elCee+" (CEE)":""].filter(Boolean).join(" · "), false);
       if(MAT.nDor) riga("Linee di alimentazione: "+MAT.testo.elDor, false);
+      if(MAT.nReteLuci) riga((docEn() ? "Lighting network (Art-Net/sACN): " : "Rete luci (Art-Net/sACN): ")+MAT.testo.reteLuci, false);
       try{ var _pcs=cabPassacavoTesto(); if(_pcs) riga("Passacavo rampato: "+_pcs.testo, false); }catch(_e){}
       y+=3; line("Per box (un colore di nastro per zona, uguale sulla box e sui suoi cavi)", 12, true, "#0d9488", 6);
       R.boxes.forEach(function(b){
@@ -48399,7 +48497,7 @@ function impronteDocumenti(){
   out.backline=g(function(){ return backlineList().rows; });
   out.lightslist=g(function(){ return state.lights; });
   out.scaletta=g(function(){ return state.scaletta; });
-  if(dmxLineeReali()) out.cavidmx=g(function(){ var D=dmxLinee(); return [D.linee.map(function(Lx){ return [Lx.nome, Lx.sp && Lx.sp.id, Lx.termInterna, Lx.term, Lx.righe.map(function(r){ return r.code; }), Lx.tratte.map(function(t){ return [t.lenM.toFixed(1), t.cut]; })]; }), D.tronchi.map(function(t){ return [t.u, t.lenM.toFixed(1), t.cut]; }), D.cavoXlr]; });   /* C5: solo con le linee disegnate — i progetti vecchi hanno impronte identiche */
+  if(dmxLineeReali()) out.cavidmx=g(function(){ var D=dmxLinee(); return [D.linee.map(function(Lx){ return [Lx.nome, Lx.sp && Lx.sp.id, Lx.termInterna, Lx.term, Lx.righe.map(function(r){ return r.code; }), Lx.tratte.map(function(t){ return [t.lenM.toFixed(1), t.cut]; })]; }), D.tronchi.map(function(t){ return [t.u, t.lenM.toFixed(1), t.cut]; }), D.cavoXlr].concat(D.nodi ? [D.nodi.map(function(N){ return [N.it.id, N.porte, N.universi, N.tratta.lenM.toFixed(1), N.tratta.cut]; })] : []); });   /* C5: solo con le linee disegnate — i progetti vecchi hanno impronte identiche */
   if(paUsciteReali()) out.cavipotenza=g(function(){ var U=paUscite(); return [U.sez, U.finali.map(function(F){ return [F.sigla, F.minOhm, F.canali.map(function(C){ return [C.n, C.casse.map(function(k){ return [k.ohm, k.lenM.toFixed(1), k.cut]; })]; })]; })]; });   /* C6: solo con le uscite accese — i progetti vecchi hanno impronte identiche */
   if(dmxAttiva()) out.patchluci=g(function(){ var P=dmxPatch(); return [P.righe.map(function(r){ return [r.code, r.nome, r.modo, r.ch, r.u, r.a, r.fix]; }), P.senzaDmx.map(function(r){ return r.code; })]; });   /* C3: solo a patch accesa — i progetti vecchi hanno impronte identiche */
   var _dlu=null; if(luciSospeso() && state.elec && state.elec.on){ try{ _dlu=elecResult().dorsaliLuci; }catch(_e){ _dlu=null; } }
