@@ -46588,7 +46588,8 @@ t("L2 sicurezza · (b) file: 10 sedie di seguito no, 11 sì; il corridoio spezza
 t("L2 sicurezza · (c) estintori: manca solo se non ce n'è nessuno, e solo con pubblico oltre 150 o presidi", () => {
   reset(); l2A(16, 10, 400);
   eq(l2Voce("sic-estintori").msg, "Nel disegno non c'è nessun estintore.");
-  eq(l2Voce("sic-estintori").perche, "Il DM 19/08/1996 (15.2) ne chiede uno ogni 200 m² di pavimento, almeno 2 per piano. Se ci sono ma non sono disegnati, l'app non lo sa: lo verifica chi firma.");
+  /* il 15.2 vale per i locali, non per ogni evento: in piazza il rider non deve dire che il DM lo chiede */
+  eq(l2Voce("sic-estintori").perche, "Per un locale di pubblico spettacolo il DM 19/08/1996 (15.2) ne chiede uno ogni 200 m² di pavimento, almeno 2 per piano. Se ci sono ma non sono disegnati, l'app non lo sa: lo verifica chi firma.");
   for (const tipo of ["estport", "estcarr"]) { const e = l2Metti(tipo, 100, 1500); eq(l2Voce("sic-estintori"), undefined, tipo); A.state.items = A.state.items.filter((i) => i !== e); }
   reset(); l2Metti("uscemerg", 100, 1500); ok(l2Voce("sic-estintori"), "un presidio disegnato e nessun estintore");
   reset(); l2A(6, 10, 400); eq(l2Voce("sic-estintori"), undefined, "60 posti e nient'altro: niente");
@@ -46683,13 +46684,13 @@ t("L2 sicurezza · in inglese: pannello e PDF senza italiano", () => {
     eq(testi.length, 5);
     ok(testi.every((x) => !/uscit|estintor|sedie|palco|pubblico|disegn|Commissione di|chi firma|Mostra|cosaManca/i.test(x)), testi.join(" | "));
     ok(testi.some((x) => /Audience: 192 seats\. The drawing has 1 emergency exit\./.test(x)), testi.join(" | "));
-    ok(testi.some((x) => /There is no fire extinguisher in the drawing\./.test(x)), testi.join(" | "));
+    ok(testi.some((x) => /There is no fire extinguisher in the drawing\. For a public entertainment venue, Italian DM 19\/08\/1996 \(15\.2\) requires one every 200 m²/.test(x)), testi.join(" | "));
     /* la strada vera: app in italiano, documento in inglese, dizionario dell'app mai scaricato: traduce il dizionario dei documenti */
     A.I18N.lang = "it"; delete A.I18N.dict.en; A.docLinguaImposta("en");
     let s = l2Pdf().s;
     ok(s.includes("[Safety] Audience: 192 seats. The drawing has 1 emergency exit.") && s.includes("[Safety] There is no fire extinguisher in the drawing."), s);
     ok(!/estintore|uscita di sicurezza|\[Sicurezza\]|chi firma|cosaManca|ne chiede|di pavimento/.test(s), s);
-    ok(s.includes("For a venue with more than 150 people, Italian DM Aug 19, 1996 (4.3.2) requires at least 3, in reasonably opposite positions.") && s.includes("(15.2) requires one every 200 m² of floor, at least 2 per floor."), s);
+    ok(s.includes("For a venue with more than 150 people, Italian DM Aug 19, 1996 (4.3.2) requires at least 3, in reasonably opposite positions.") && s.includes("For a public entertainment venue, Italian DM Aug 19, 1996 (15.2) requires one every 200 m² of floor, at least 2 per floor."), s);
     for (const [n, frase] of [[0, "The drawing has no emergency exit."], [2, "The drawing has 2 emergency exits."]]) {
       A.state.items = A.state.items.filter((i) => i.type === "platea"); for (let k = 0; k < n; k++) l2Metti("uscemerg", 100 + k * 400, 2500);
       s = l2Pdf().s; ok(s.includes("[Safety] Audience: 192 seats. " + frase), s);

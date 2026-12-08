@@ -267,7 +267,7 @@
   "cosaManca.sicUscite_other": "Pubblico: {posti} posti a sedere. Nel disegno ci sono {n} uscite di sicurezza.",
   "cosaManca.sicUscitePerche": "Per un locale con più di 150 persone il DM 19/08/1996 (4.3.2) ne chiede almeno 3, in posizioni ragionevolmente contrapposte. Lo verifica chi firma l'agibilità.",
   "cosaManca.sicEstintori": "Nel disegno non c'è nessun estintore.",
-  "cosaManca.sicEstintoriPerche": "Il DM 19/08/1996 (15.2) ne chiede uno ogni 200 m² di pavimento, almeno 2 per piano. Se ci sono ma non sono disegnati, l'app non lo sa: lo verifica chi firma.",
+  "cosaManca.sicEstintoriPerche": "Per un locale di pubblico spettacolo il DM 19/08/1996 (15.2) ne chiede uno ogni 200 m² di pavimento, almeno 2 per piano. Se ci sono ma non sono disegnati, l'app non lo sa: lo verifica chi firma.",
   "cosaManca.sicPalco": "La prima fila di sedie del pubblico è a {dist} dal palco.",
   "cosaManca.sicPalcoTocca": "La prima fila di sedie del pubblico tocca il palco.",
   "cosaManca.sicPalcoPerche": "Il DM 19/08/1996 (5.3) chiede almeno 2 m tra pubblico e scena quando la scena è integrata nella sala: se vale per il tuo palco è da verificare con la Commissione.",
