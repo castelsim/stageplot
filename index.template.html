@@ -22170,6 +22170,12 @@ function auditFixVoceSoloMicPosato(list){
    parapetto o una scala/rampa che la toccano contano; una pedana più bassa accanto, al massimo 40 cm
    sotto, è un gradino, cioè un accesso (le gradinate d'orchestra salgono così). */
 var PEDANA_PROTEZIONE_CM=100, PEDANA_DECRETO_CM=200, PEDANA_GRADINO_CM=40;
+/* SICUREZZA L1 (08/12/2026): «oltre 2 m» da solo faceva credere che sotto i 2 m non ci fosse nulla. La regola intera sta nel MESSAGGIO perché
+   nel PDF «Criticità e aspetti da definire» degli avvisi si stampa solo quello. D.I. 22/07/2014 art. 1 c. 3: fuori solo le pedane fino a 2 m
+   «non connesse ad altre strutture o supportanti altre strutture» (b), le travi montate a terra o sul palco e alzate su stativi fino a 6 m o torri
+   fino a 8 m (c; per la Circolare 35/2014 anche da punti fissi) e i prefabbricati di un solo fabbricante fino a 7 m con la copertura (d).
+   Si dicono come ESCLUSIONI: capovolte in «vale per…» diventano false (rilettura Opus 08/12). */
+var PEDANA_DECRETO_REGOLA="Ne sono esclusi (D.I. 22/07/2014, art. 1 c. 3; Circolare 35/2014): pedane fino a 2 m non collegate ad altre strutture e che non ne sostengono; americane montate a terra o sul palco e alzate su stativi fino a 6 m o su torri fino a 8 m (o da punti fissi di teatri e palazzetti); strutture prefabbricate di un solo fabbricante, montate secondo le sue istruzioni, alte in tutto fino a 7 m compresa la copertura. Verifica con chi monta.";
 function pedanaH(it){ var T=TYPES[it.type]||{}; return (it.h!=null && isFinite(+it.h)) ? +it.h : (T.h||40); }
 /* LEGENDA DELLE PEDANE (12/11/2026, dalle mail di produzione): la sigla «LxP hH» (es. «4×2 h60») è la convenzione di tutti i
    plot dei service. Ogni pedana ha già la sua quota di lato; qui si raggruppano per misura e altezza per il cartiglio.
@@ -22636,18 +22642,18 @@ function auditEngine(){
             ") senza parapetto o scala: sopra 1 m si consigliano una protezione dalle cadute e un accesso.";
       }
       add("warn", msg, "Palco",
-          "Buona pratica (INAIL, palchi 2017): parapetto verso fondo e quinte e una scala d'accesso. Verifica con chi monta il palco.",   /* corto: il PDF dell'audit non va a capo */
+          "Parapetto verso fondo e quinte e una scala d'accesso. Il D.Lgs. 81/08 (All. IV, 1.7.3) chiede parapetti sui lati aperti dei posti di lavoro sopraelevati: come si applica al palco lo decide chi monta e chi firma. La soglia di 1 m viene dalla DGUV V17 tedesca, la prassi «parapetti ovunque tranne dove si fa lo show» dalla guida INAIL 2017 § 2.7 (Regno Unito). Verifica con chi monta il palco.",
           {label:"Mostra", run:function(){ auditFixMostraDoppioni(tutte); }}, "pedana-alta");
     }
     if(S.decreto.length){
       var d0=S.decreto;
-      add("warn", (d0.length===1 ? "Pedana alta "+fmtM(pedanaH(d0[0])) : d0.length+" pedane alte più di 2 m")+": oltre 2 m il montaggio rientra nel Decreto Palchi (D.I. 22/07/2014).",
-          "Palco", "Il montaggio si gestisce come un cantiere (D.Lgs. 81/08, Titolo IV): verifica con il service.",
+      add("warn", (d0.length===1 ? "Pedana alta "+fmtM(pedanaH(d0[0])) : d0.length+" pedane alte più di 2 m")+": il montaggio rientra nel Decreto Palchi, salvo esclusioni. "+PEDANA_DECRETO_REGOLA,
+          "Palco", "Il montaggio si gestisce come un cantiere (D.Lgs. 81/08, Titolo IV).",
           {label:"Mostra", run:function(){ auditFixMostraDoppioni(d0); }}, "pedana-decreto");
     }
     if(S.palcoH>PEDANA_DECRETO_CM)
-      add("warn", "Palco alto "+fmtM(S.palcoH)+": se è montato per l'evento, oltre 2 m rientra nel Decreto Palchi (D.I. 22/07/2014).",
-          "Palco", "Il montaggio si gestisce come un cantiere (D.Lgs. 81/08, Titolo IV): verifica con il service.", null, "palco-decreto");
+      add("warn", "Palco alto "+fmtM(S.palcoH)+": se è montato per l'evento, il montaggio rientra nel Decreto Palchi, salvo esclusioni. "+PEDANA_DECRETO_REGOLA,
+          "Palco", "Il montaggio si gestisce come un cantiere (D.Lgs. 81/08, Titolo IV).", null, "palco-decreto");
   })();
   /* VOCE RIPRESA DUE VOLTE (20/10): un avviso solo, coi nomi della voce e del microfono posato accanto. */
   (function(){
@@ -23197,18 +23203,27 @@ function cosaMancaMostraLinea(key){
   if(typeof clearSelection==="function") clearSelection();
   render(); if(typeof renderProps==="function") renderProps();
 }
+/* SICUREZZA L1 (08/12/2026): se nel disegno c'è un pubblico (platea, sedie del pubblico) o un presidio di sito, l'app non può dire «Rider pronto»:
+   vie di esodo, carichi sospesi e impianti non li guarda. Lì «Cosa manca?» ha una riga fissa (non è una voce: non si conta). Fuori di proposito
+   parapetto, ostacolo, bagni, gazebo, tende, container, food truck e cabina regia: da soli non dicono che c'è un pubblico. */
+function cosaMancaFirma(){
+  var T={platea:1, sediapubblico:1, mojobar:1, njersey:1, transenna:1, ambulanza:1, pma:1, metaldet:1, tornello:1, estcarr:1, estport:1,
+    uscemerg:1, uscitafig:1, uscitafigsx:1, uscitafigbn:1, puntoracc:1, primsocc:1, idrante:1, lucemerg:1, segnalet:1};
+  return (state.items||[]).some(function(it){ return T[it.type]===1; });
+}
 /* la frase breve della riga di stato e del menu del telefono: tre stati, tre testi (si capisce anche senza il colore del pallino) */
 function cosaMancaFrase(M){
   var quante=M.gialli+M.voci.filter(function(x){ return x.rule==="orientamento"; }).length;
   return M.rossi>0 ? (M.rossi===1 ? "1 cosa da sistemare" : M.rossi+" cose da sistemare")
     : (quante>0 ? (quante===1 ? "1 cosa da guardare" : quante+" cose da guardare")
-    : (eventoConferenza() ? "Scheda pronta" : "Rider pronto"));   /* revisione 25/09: in conferenza il documento è la scheda tecnica */
+    : (M.firma ? uiT("cosaManca.nessunAvviso")
+    : (eventoConferenza() ? "Scheda pronta" : "Rider pronto")));   /* revisione 25/09: in conferenza il documento è la scheda tecnica */
 }
 /* la stessa cosa in due parole, per la riga del menu del telefono (che è stretta) */
 function cosaMancaBreve(){
   if(!(state.items||[]).length) return "";
   try{ var M=cosaManca(), quante=M.gialli+M.voci.filter(function(x){ return x.rule==="orientamento"; }).length;
-    return M.rossi>0 ? M.rossi+" da sistemare" : (quante>0 ? quante+" da guardare" : "a posto"); }catch(_e){ return ""; }
+    return M.rossi>0 ? M.rossi+" da sistemare" : (quante>0 ? quante+" da guardare" : (M.firma ? uiT("cosaManca.nessunAvvisoBreve") : "a posto")); }catch(_e){ return ""; }
 }
 function cosaMancaFamiglia(fam){ return (fam==="Rider" && eventoConferenza()) ? "Scheda" : (fam||"Generale"); }
 /* «Elettrico e Luci da sistemare · Audio da guardare»: mai «tutto ok» se manca qualcosa; una famiglia col rosso non si ripete nel giallo */
@@ -23278,7 +23293,7 @@ function cosaManca(){
   voci.sort(function(a,b){ var d=(ORD[a.lvl]!=null?ORD[a.lvl]:4)-(ORD[b.lvl]!=null?ORD[b.lvl]:4); return d || (a._i-b._i); });
   voci.forEach(function(v){ delete v._i; });
   function quante(f){ return voci.filter(f).length; }
-  return { voci:voci, audit:A,
+  return { voci:voci, audit:A, firma:cosaMancaFirma(),
     rossi:quante(function(v){ return v.grav==="rosso"; }), gialli:quante(function(v){ return v.grav==="giallo"; }),
     note:quante(function(v){ return v.lvl==="todef" || v.lvl==="nota"; }), info:quante(function(v){ return v.lvl==="info"; }),
     verdetto:cosaMancaVerdetto(voci) };
@@ -36912,7 +36927,7 @@ function renderStatoRider(rows){
   var b=document.createElement("button");
   b.type="button"; b.className="stato-rider";
   var quante=M.gialli+M.voci.filter(function(x){ return x.rule==="orientamento"; }).length;   /* la domanda sull'orientamento (15/11) si vede anche qui, senza aprire niente */
-  var stato = M.rossi>0 ? "err" : (quante>0 ? "warn" : "ok");
+  var stato = M.rossi>0 ? "err" : (quante>0 ? "warn" : (M.firma ? "neutro" : "ok"));
   b.classList.add("sr-"+stato);
   var testo = cosaMancaFrase(M);
   b.innerHTML='<span class="sr-pallino" aria-hidden="true"></span><span class="sr-txt">'+esc(testo)+'</span>'+
@@ -40311,7 +40326,8 @@ function renderAuditPanel(){
   if(M.note) conta.push(M.note+(M.note===1?" nota":" note"));
   /* ogni metà del verdetto ha il suo colore: «da sistemare» rosso, «da guardare» ambra (e lo dicono anche le parole) */
   var verd=M.verdetto ? M.verdetto.split(" · ").map(function(t){ return '<span style="color:'+(/da sistemare$/.test(t)?"var(--danger)":"var(--warning)")+'">'+esc(t)+'</span>'; }).join(" · ")
-                      : '<span style="color:var(--accent-strong)">Niente da sistemare</span>';
+                      : (M.firma ? '<span style="color:var(--text-2)">'+esc(uiT("cosaManca.nessunAvviso"))+'</span>'
+                                 : '<span style="color:var(--accent-strong)">Niente da sistemare</span>');
   document.getElementById("auditScore").innerHTML = (M.verdetto || conta.length)
     ? '<div class="cm-verdetto">'+verd+'</div>'+(conta.length?'<div class="cm-conta">'+esc(conta.join(" · "))+'</div>':'')
     : '';
@@ -40323,7 +40339,9 @@ function renderAuditPanel(){
   var infos=M.voci.filter(function(x){ return x.lvl==="info"; });
   /* palco vuoto: «il rider sembra pronto» sotto un voto «Vuoto · 0» era il contrario del vero (revisione 25/09) */
   if(!probs.length && !(state.items||[]).length){ host.innerHTML='<div style="color:var(--text-2);font-size:12px">Palco vuoto: aggiungi strumenti, voci o microfoni dal catalogo, poi torna qui.</div>'; return; }
-  if(!probs.length){ var okd=document.createElement("div"); okd.style.cssText="color:var(--accent-strong);font-size:12px"; okd.textContent="✓ Nessuna criticità: "+(eventoConferenza()?"la scheda sembra pronta.":"il rider sembra pronto."); host.appendChild(okd); }
+  if(M.firma){ var fm=document.createElement("div"); fm.className="cm-firma"; fm.textContent=uiT("cosaManca.nonVerifica"); host.appendChild(fm); }
+  if(!probs.length){ var okd=document.createElement("div"); okd.style.cssText="color:var("+(M.firma?"--text-2":"--accent-strong")+");font-size:12px";
+    okd.textContent=M.firma ? uiT("cosaManca.nessunAvvisoDisegno") : "✓ Nessuna criticità: "+(eventoConferenza()?"la scheda sembra pronta.":"il rider sembra pronto."); host.appendChild(okd); }
   function riga(x, dove){
     /* i colori vengono dai token: gli esadecimali scritti a mano restavano quelli del tema chiaro anche in scuro (3,1–3,3:1) — revisione 25/09 */
     var c=x.lvl==="err"?"var(--danger)":(x.lvl==="warn"?"var(--warning)":(x.lvl==="todef"?"var(--info)":"var(--text-2)"));
@@ -45335,12 +45353,14 @@ function auditReportPdf(shared){
     pdfTestata(doc, col, "STAGE PLOT — Audit progetto", dataDocumento(), M, W);
     y=PDF_Y0;
     if(state.titolo||state.luogo) line((state.titolo||"")+(state.luogo?" — "+state.luogo:""), 12, true, null, 8);
-    line("Prontezza: "+A.score+"/100  —  "+A.grade, 15, true, col, 8);
+    var firma=cosaMancaFirma(), muto=firma && A.grade==="Pronto";   /* sicurezza L1: con un pubblico o un presidio niente «Pronto» */
+    line("Prontezza: "+A.score+"/100"+(muto ? "" : "  —  "+A.grade), 15, true, muto ? "#374151" : col, 8);
     line(A.errs+" errori · "+A.warns+" avvisi    ·    "+A.audioSrc+" ingressi · "+A.monitors+" mix monitor · "+(A.totW/1000).toFixed(1).replace(".",",")+" kW · cavo ~"+A.totCableM.toFixed(0)+" m"
       +(A.weightKg>0&&pdfPesiOn()?" · peso ~"+fmtKg(A.weightKg):"")+(A.rackU>0?" · rack "+A.rackU+" U":""), 9.5, false, "#555555", 9);
+    if(firma){ line(docT("cosaManca.nonVerifica"), 9.5, false, "#1f2937", 5); y+=3; }
     line("Criticità e suggerimenti", 12, true, col, 6);
     var probs=A.findings.filter(function(x){ return x.lvl==="err"||x.lvl==="warn"; });
-    if(!probs.length) line("Nessuna criticità rilevata: il rider sembra pronto.", 10, false, "#0d9488", 5);
+    if(!probs.length) line(firma ? docT("cosaManca.nessunaCriticitaDisegno") : "Nessuna criticità rilevata: il rider sembra pronto.", 10, false, firma ? "#374151" : "#0d9488", 5);
     else { probs.sort(function(a,b){ return (a.lvl==="err"?0:1)-(b.lvl==="err"?0:1); });
       probs.forEach(function(x){ var c=x.lvl==="err"?"#dc2626":"#b45309";
         line((x.lvl==="err"?"X  ":"•  ")+"["+x.cat+"] "+x.msg, 9, x.lvl==="err", c, x.fix?4.4:5.2);
@@ -47457,7 +47477,8 @@ function riderDotazione(rows){
    sezione: il documento che si consegna non diceva quanta corrente serve, mentre l'anteprima sì).
    Il differenziale 30 mA, le prolunghe svolte e le ciabatte al posto degli adattatori vengono da
    HSE GS50 «Electrical safety at places of entertainment» (2017): sono le tre cose che ogni
-   elettricista di palco dà per scontate e che nessun rider dovrebbe tacere. */
+   elettricista di palco dà per scontate e che nessun rider dovrebbe tacere. HSE è britannica e la
+   CEI 64-8 sez. 740 non è stata letta (08/12/2026): la citazione lo dice, senza spacciarle per norma verificata. */
 /* Il campo «sedie» del rider: un numero diventa «N sedie da orchestra senza braccioli»; un testo esce com'è scritto
    (11/11/2026: «Sgabelli per batteria… tutti gli altri in piedi» usciva con la frase delle sedie da orchestra attaccata). */
 function riderSedieText(v){ var t=String(v==null?"":v).trim(); if(!t) return "";
@@ -47477,7 +47498,7 @@ function riderAlimentazioneText(e){
     (e.oltreTxt ? e.oltreTxt+" " : "")+
     (!e.genTxt && e.genKva ? "Con un generatore: almeno "+e.genKva+" kVA, da confermare con il noleggiatore. " : "")+
     (e.senzaWTxt ? e.senzaWTxt+". " : "")+
-    (_quadro?_quadro+". ":"")+"Tutte le linee di palco protette da interruttore differenziale 30 mA (HSE GS50 / CEI 64-8), prolunghe completamente svolte, ciabatte multipresa e non adattatori multipli. "+
+    (_quadro?_quadro+". ":"")+"Tutte le linee di palco protette da interruttore differenziale 30 mA (prassi HSE GS50; CEI 64-8 sez. 740: verificare con l'impianto), prolunghe completamente svolte, ciabatte multipresa e non adattatori multipli. "+
     elecDisclaimer(e.ambiente);   /* e.ambiente: dal luogo del progetto (assente = non noto, frase di prima) */
 }
 function riderMonitorText(m){

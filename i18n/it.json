@@ -254,5 +254,10 @@
   "nodo.senzaConsole": "Manca la console luci fuori dal rack: il cavo di rete parte da lei.",
   "nodo.nessunUniverso": "Nessun universo su questo nodo: bastano le porte degli altri nodi, o la patch non ha ancora universi.",
   "nodo.reteMsg": "Cavo di rete dalla console a «{nome}»: {m} m, oltre i 100 m di un tratto in rame.",
-  "nodo.retePerche": "Un cavo Cat5e o Cat6 regge 100 m per tratto: metti uno switch a metà strada (da lì si riparte) o passa in fibra."
+  "nodo.retePerche": "Un cavo Cat5e o Cat6 regge 100 m per tratto: metti uno switch a metà strada (da lì si riparte) o passa in fibra.",
+  "cosaManca.nonVerifica": "L'app non verifica vie di esodo, carichi sospesi e impianti: li verifica chi firma.",
+  "cosaManca.nessunAvviso": "Nessun avviso",
+  "cosaManca.nessunAvvisoBreve": "nessun avviso",
+  "cosaManca.nessunAvvisoDisegno": "Nessun avviso sul disegno.",
+  "cosaManca.nessunaCriticitaDisegno": "Nessuna criticità rilevata sul disegno."
 }
