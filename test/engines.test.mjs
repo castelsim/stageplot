@@ -4680,6 +4680,19 @@ t("pdfSuggestedKeys: l'elettrico con carichi veri e' suggerito (vista + lista), 
   eq(A.pdfRiepilogoPagine(["Palco"].concat(sc.sugg.map((k)=>k==="view-elec"?"Elettrico":"Lista carichi elettrici"))), "3 pagine: palco \u00b7 elettrico \u00b7 lista carichi elettrici");
 });
 
+t("M1 Esporta da telefono: «Solo palco» di serie da telefono, «Palco e scheda tecnica» di serie dal computer", () => {
+  const conCarichi = [{key:"view-elec",kw:1},{key:"loadlist"},{key:"inputlist"},{key:"rider"}];
+  const pc = A.pdfScelteEsporta(conCarichi), tel = A.pdfScelteEsporta(conCarichi, true);
+  eq(pc.preselezione, "scheda", "dal computer non cambia niente");
+  eq(A.pdfScelteEsporta(conCarichi, false).preselezione, "scheda");
+  eq(tel.preselezione, "solo", "da telefono si parte da Solo palco");
+  eq(tel.schedaDisponibile, pc.schedaDisponibile, "la scheda tecnica resta disponibile a un tocco");
+  eq(JSON.stringify(tel.sugg), JSON.stringify(pc.sugg), "le pagine suggerite sono le stesse");
+  eq(A.pdfScelteEsporta([], true).preselezione, "solo", "senza pagine da allegare: solo palco in ogni caso");
+  eq(A.pdfScelteEsporta([], true).schedaDisponibile, false);
+  const ap = appjs.slice(appjs.indexOf("DUE SCELTE ALL'APERTURA"), appjs.indexOf("DUE SCELTE ALL'APERTURA") + 2400);
+  ok(/isMobile\(\)/.test(ap) && /pdfScelteEsporta\(_pdfTechPages,_tel\)/.test(ap), "l'apertura passa il telefono a pdfScelteEsporta");
+});
 t("pdfSuggestedKeys: suggerite tra le disponibili, mai le neutre", () => {
   const pages=[{key:"view-cabin"},{key:"rider"},{key:"pmlist"},{key:"cabmap"},{key:"todefine"}];
   eq(JSON.stringify(A.pdfSuggestedKeys(pages)), JSON.stringify(["view-cabin","pmlist","todefine"]));
@@ -23626,8 +23639,8 @@ t("l'export si apre con DUE SCELTE: «Palco e scheda tecnica» preselezionata se
   const ap = appjs.slice(iInit, iInit + 1800);
   ok(/_pdfPillSel=\{\};/.test(ap), "l'inizializzazione riparte da zero (niente ripescaggio)");
   eq(/state\.pdfPages/.test(ap), false, "l'apertura ripesca ancora le pagine scelte la volta prima");
-  ok(/pdfScelteEsporta\(_pdfTechPages\)\.preselezione==="scheda"/.test(ap) && /\.sugg\.forEach\(function\(k\)\{ _pdfPillSel\[k\]=true/.test(ap),
-     "con pagine suggerite si preseleziona «Palco e scheda tecnica»");
+  ok(/pdfScelteEsporta\(_pdfTechPages,_tel\)\.preselezione==="scheda"/.test(ap) && /\.sugg\.forEach\(function\(k\)\{ _pdfPillSel\[k\]=true/.test(ap),
+     "con pagine suggerite si preseleziona «Palco e scheda tecnica» (da telefono M1: Solo palco)");
   /* il suggerimento dev'essere ancora visibile nelle pillole */
   ok(/pdfSuggestedKeys/.test(appjs.slice(appjs.indexOf("function pdfRenderPills"), appjs.indexOf("function pdfRenderPills") + 900)),
      "le pillole sanno ancora quali pagine sono suggerite");

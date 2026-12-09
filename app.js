@@ -10203,9 +10203,11 @@ function pdfSuggestedKeys(pages){
    sono due scelte sempre in vista: «Solo palco» (una pagina) e «Palco e scheda tecnica» (il palco più le
    pagine SUGGERITE dal progetto), con la seconda preselezionata quando il progetto ne ha. Funzioni pure,
    senza DOM: la scelta non e' un campo del progetto e non si salva (10/09: niente memoria delle pagine). */
-function pdfScelteEsporta(pages){
+function pdfScelteEsporta(pages, telefono){
   var sugg=pdfSuggestedKeys(pages);
-  return { sugg:sugg, schedaDisponibile:sugg.length>0, preselezione:sugg.length>0?"scheda":"solo" };
+  /* TELEFONO (M1, decisione di Simone 09/12/2026): da telefono il PDF di serie e' «Solo palco» (la scheda tecnica non si vede ne' si modifica dal
+     telefono); «Palco e scheda tecnica» resta a un tocco dentro «Opzioni». Dal computer non cambia niente. */
+  return { sugg:sugg, schedaDisponibile:sugg.length>0, preselezione:(sugg.length>0 && !telefono)?"scheda":"solo" };
 }
 /* Quale delle due scelte descrive la selezione corrente: «solo» (nessuna pagina tecnica), «scheda» (esattamente
    le suggerite) oppure «custom» (ritoccata a mano dalle pillole: nessuna delle due si evidenzia). */
@@ -48721,6 +48723,36 @@ function pdfChannelPage(doc, L, paperKey){
     }, true);
   }
   pdfAltriInit();
+  /* ESPORTA DA TELEFONO (M1, 09/12/2026). Su telefono il foglio mostra: anteprima piccola, «Scarica PDF» e «Scarica immagine» grandi e un solo
+     tasto «Opzioni» che apre tutto il resto (contenuto del PDF, formato, scala, nome, versione, stato, Altri file). Stessi controlli, stessi id, stessi
+     gestori: cambia solo cosa si vede (classe `m1` / `m1-opz` sulla scheda, CSS in styles.css). Il PDF e il PNG che escono non cambiano. Sopra la soglia nulla. */
+  var M1_Q="(max-width:720px), (max-width:880px) and (max-height:500px)";
+  function m1Attivo(){ try{ return !!window.matchMedia(M1_Q).matches; }catch(_e){ return false; } }
+  function m1Apri(su, senzaAnteprima){
+    var card=modal.querySelector(".pdf-export"), btn=document.getElementById("m1OpzBtn"); if(!card||!btn) return;
+    card.classList.toggle("m1-opz", !!su); btn.setAttribute("aria-expanded", su?"true":"false");
+    var fr=btn.querySelector("span"); if(fr) fr.textContent=su?"\u25b4":"\u25be";
+    var det=document.getElementById("pdfAltre"); if(det && su) det.open=true;   /* dentro «Opzioni» le opzioni sono gia' aperte */
+    var body=card.querySelector(".pdf-exp-body"); if(body) body.scrollTop=0;
+    if(!senzaAnteprima){ try{ renderPreview(); }catch(_e){} }
+  }
+  function m1Applica(){
+    var card=modal.querySelector(".pdf-export"), btn=document.getElementById("m1OpzBtn"); if(!card||!btn) return;
+    var on=m1Attivo(); card.classList.toggle("m1", on); btn.hidden=!on;
+    var altri=modal.querySelector(".pdf-altri"), host=document.getElementById("m1AltriHost"), act=modal.querySelector(".pdf-exp-actions");
+    if(altri && host && act){
+      if(on && altri.parentNode!==host) host.appendChild(altri);
+      else if(!on && altri.parentNode===host) act.insertBefore(altri, act.firstChild);
+    }
+    if(!on) m1Apri(false, true);
+  }
+  window.__m1Applica=m1Applica;
+  (function(){
+    var b=document.getElementById("m1OpzBtn"); if(!b) return;
+    b.addEventListener("click", function(){ m1Apri(b.getAttribute("aria-expanded")!=="true"); });
+    try{ var mq=window.matchMedia(M1_Q); if(mq.addEventListener) mq.addEventListener("change", m1Applica); else if(mq.addListener) mq.addListener(m1Applica); }catch(_e){}
+    window.addEventListener("resize", m1Applica);
+  })();
   function renderPreview(){
     var host=document.getElementById("pdfPreview"); if(!host) return;
     pdfRenderScelte();   /* riepilogo e scelta seguono ogni cambio (pillole, scaletta, avviso «Aggiungi») */
@@ -49380,6 +49412,7 @@ function pdfChannelPage(doc, L, paperKey){
     if(window.__pdfAltriChiudi) window.__pdfAltriChiudi();   /* V1: «Altri file» parte sempre chiuso */
     invitoSalvaNascondi();   /* l'invito vale per l'export appena fatto: riaprendo la finestra non resta lì */
     rigaProgettoNascondi();  /* idem la riga «dove resta il progetto» (P2) */
+    m1Applica(); m1Apri(false, true);   /* telefono: sempre a «Opzioni» chiuse (M1) */
     pdfScalettaInit(); pdfQrInit();   /* scaletta spuntata se c'è; QR sempre spento all'apertura (10/10) */
     window.__pdfDaBarra=false;   /* ogni apertura riparte da zero: un export da «Esporta» non eredita l'etichetta «barra» */
     /* Il nome del progetto si rilegge dallo STATO ogni volta che la finestra si apre. Un modello
@@ -49399,7 +49432,8 @@ function pdfChannelPage(doc, L, paperKey){
        `pdfPages`): vive quanto la finestra, e alla riapertura si riparte da qui. */
     window.__pdfListaFmt={formato:"semplice", perPagina:32, outFormato:"semplice"}; window.__pdfListaFmt.cambiFormato="b"; renderListaFormato();   /* formato della channel list: a ogni apertura da Semplice (12/11) */
     _pdfPillSel={};
-    if(pdfScelteEsporta(_pdfTechPages).preselezione==="scheda") pdfScelteEsporta(_pdfTechPages).sugg.forEach(function(k){ _pdfPillSel[k]=true; });
+    var _tel=false; try{ _tel=isMobile(); }catch(_e){}   /* M1: da telefono «Solo palco» di serie */
+    if(pdfScelteEsporta(_pdfTechPages,_tel).preselezione==="scheda") pdfScelteEsporta(_pdfTechPages,_tel).sugg.forEach(function(k){ _pdfPillSel[k]=true; });
     _prodOpen=false;
     pdfRenderPills();
     renderProdInline();
