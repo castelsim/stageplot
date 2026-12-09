@@ -63,7 +63,7 @@ test("ciò che la pagina dice «nell'editor» esiste nel codice dell'editor", ()
     "Palco per esterni": /id="pdfEsterni"/,
     "Provvisorio / Definitivo": /id="pdfStatoDoc"/,
     "Importa l'organico": /function orgImportApri\(/,
-    "Richiedi setup al musicista": /id="pReqBtn"[^>]*>[^<]*Richiedi setup al musicista/,
+    "Richiedi setup al musicista": /id="pReqBtn"[^>]*>(?:[^<]*Richiedi setup al musicista|⟦pan\.richiediSetup⟧)/,
     "Produzione — reparti": /<h2[^>]*>Produzione — reparti<\/h2>/,
     "distinta del palco": /function distintaPalco\(/,
     "monitor list": /function renderMonitorPanel\(/,
