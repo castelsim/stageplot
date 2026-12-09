@@ -8416,6 +8416,98 @@ function invitoSalvaDopoPdf(){
   return true;
 }
 function invitoSalvaNascondi(){ var el=document.getElementById("pdfInvitoSalva"); if(el) el.hidden=true; }
+/* «IL PROGETTO NON SI PERDE» — M2 del progetto mobile (09/12/2026). Dal telefono il progetto vive solo nella memoria del browser, e
+   Safari cancella i dati dei siti non aperti da 7 giorni (le app aggiunte alla Home ne sono esentate): chi disegna oggi e torna dopo una
+   settimana trova il palco vuoto. Due rimedi, nessuna funzione nuova e nessun pannello:
+   (a) `navigator.storage.persist()` alla prima interazione, in silenzio (solo telefono, mai su Firefox: lì apre una domanda);
+   (b) UN invito, una volta sola, in una riga bassa nella fascia di «E poi?» (`--pp2-h`): su iPhone/Safari «Condividi → Aggiungi alla
+       schermata Home» in due passi disegnati, su Android il tasto «Installa» (beforeinstallprompt). Compare dopo il 3° elemento o dopo il
+       primo export; mai con l'app già installata (standalone), mai col computer, mai con un account (il progetto è già online), mai in sola
+       lettura, mai insieme a «E poi?» o a una finestra aperta. «Oppure accedi» è nella stessa riga; ✕ la spegne per sempre.
+   Memoria locale: UNA chiave di interfaccia, `sp_invitoCasa` ("1" = mostrato, "no" = spento o fatto), tenuta all'uscita dall'account.
+   HTML fuori dal disegno: mai nel PDF, nel PNG, nel progetto salvato. Nessun evento, nessuna rete. */
+var INVITO_CASA_KEY="sp_invitoCasa";
+function invitoCasaDecidi(o){   /* → "ios" | "android" | null */
+  if(!o || !o.mobile || o.standalone || o.utente || o.altrui || o.bloccato || o.pp2 || o.interrotto || o.gia) return null;
+  var n=o.elementi|0;
+  if(!(n>=3 || (o.esportato && n>=1))) return null;
+  if(o.ios) return "ios";
+  if(o.android) return "android";
+  return null;
+}
+var invitoCasaPrompt=null, invitoCasaEsportato=false, invitoCasaInSessione=false, invitoCasaPersistFatto=false;
+function invitoCasaLeggi(){ try{ return localStorage.getItem(INVITO_CASA_KEY); }catch(e){ return null; } }
+function invitoCasaScrivi(v){ try{ localStorage.setItem("sp_invitoCasa", v); }catch(e){} }   /* chiave scritta per esteso: la cerca il test dell'uscita */
+function invitoCasaAmbiente(){
+  var ua=navigator.userAgent||"", pf=navigator.platform||"", ios=/iPhone|iPad|iPod/.test(ua) || (pf==="MacIntel" && (navigator.maxTouchPoints|0)>1);
+  /* «Aggiungi alla schermata Home» c'è nel Safari di iOS; nei browser incorporati (Instagram, WhatsApp…) e negli altri no: lì niente invito */
+  var safari=ios && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA|FBAN|FBAV|Instagram|Line\/|Snapchat|MicroMessenger|Twitter|WhatsApp/.test(ua);
+  var standalone=false; try{ standalone=!!(navigator.standalone || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches)); }catch(e){}
+  return { ios:safari, android:!!invitoCasaPrompt, standalone:standalone };
+}
+function invitoCasaDati(){
+  var amb=invitoCasaAmbiente(), C=window.__cloud, st=invitoCasaLeggi();
+  return { mobile:isMobile() && window.innerHeight>=500, standalone:amb.standalone, ios:amb.ios, android:amb.android,
+    utente:!!(C && C.user && C.user()), altrui:foreignDoc(), bloccato:!!window.__projLocked,
+    pp2:document.body.classList.contains("pp2-on"), interrotto:primoPasso2Interrotto(),
+    gia:(st==="no") || (st==="1" && !invitoCasaInSessione), elementi:(state.items||[]).length, esportato:invitoCasaEsportato };
+}
+var INVITO_CASA_SVG={
+  condividi:'<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10V2M5.2 4.6L8 1.8l2.8 2.8M4.5 6.5H3.8v7.2h8.4V6.5h-.7"/></svg>',
+  chiudi:'<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>',
+  aggiungi:'<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2.5"/><path d="M8 5v6M5 8h6"/></svg>' };
+function invitoCasaNascondi(){ var el=document.getElementById("invitoCasa"); if(el && !el.hidden) el.hidden=true; document.body.classList.remove("casa-on"); }
+function invitoCasaAggiorna(){
+  try{
+    var tipo=invitoCasaDecidi(invitoCasaDati()), mq=document.querySelector("main");
+    if(tipo && (!mq || !mq.getClientRects().length)) tipo=null;
+    var el=document.getElementById("invitoCasa");
+    if(!tipo){ invitoCasaNascondi(); return; }
+    if(!el){
+      el=document.createElement("div"); el.id="invitoCasa"; el.setAttribute("role","group"); el.setAttribute("aria-label", uiT("invitoCasa.gruppo"));
+      el.addEventListener("click", function(e){
+        var b=e.target.closest ? e.target.closest("button") : null; if(!b) return;
+        if(b.classList.contains("ic-x")){ invitoCasaScrivi("no"); invitoCasaInSessione=false; invitoCasaNascondi(); return; }
+        if(b.classList.contains("ic-accedi")){
+          invitoCasaScrivi("no"); invitoCasaInSessione=false; invitoCasaNascondi();
+          try{ if(window.__cloud && window.__cloud.signIn) window.__cloud.signIn(); else if(window.proxyClick) window.proxyClick("bCloud"); }catch(_e){}
+          return;
+        }
+        if(b.classList.contains("ic-installa") && invitoCasaPrompt){
+          var pr=invitoCasaPrompt; invitoCasaPrompt=null;
+          try{ pr.prompt(); if(pr.userChoice && pr.userChoice.then) pr.userChoice.then(function(){}, function(){}); }catch(_e){}
+          invitoCasaScrivi("no"); invitoCasaInSessione=false; invitoCasaNascondi();
+        }
+      });
+      document.body.appendChild(el);
+    }
+    var k=tipo+"|"+I18N.lang;
+    if(el.getAttribute("data-k")!==k){
+      var h='<div class="ic-testo"><div class="ic-r1"><span class="ic-t">'+esc(uiT("invitoCasa.titolo"))+'</span>'
+        +'<button type="button" class="ic-accedi">'+esc(uiT("invitoCasa.accedi"))+'</button></div><div class="ic-r2">';
+      if(tipo==="ios") h+='<span class="ic-p"><b>1</b>'+INVITO_CASA_SVG.condividi+esc(uiT("invitoCasa.condividi"))+'</span><span class="ic-p"><b>2</b>'+INVITO_CASA_SVG.aggiungi+esc(uiT("invitoCasa.aggiungi"))+'</span>';
+      else h+='<button type="button" class="ic-installa">'+esc(uiT("invitoCasa.installa"))+'</button>';
+      h+='</div></div><button type="button" class="ic-x" aria-label="'+esc(uiT("invitoCasa.chiudi"))+'" title="'+esc(uiT("invitoCasa.chiudi"))+'">'+INVITO_CASA_SVG.chiudi+'</button>';
+      el.innerHTML=h; el.setAttribute("data-k",k);
+    }
+    if(!invitoCasaInSessione){ invitoCasaInSessione=true; invitoCasaScrivi("1"); }   /* mostrato: «una volta sola» */
+    document.body.classList.add("casa-on"); el.hidden=false;
+  }catch(e){}
+}
+window.invitoCasaAggiorna=invitoCasaAggiorna;
+function invitoCasaPersisti(){
+  if(invitoCasaPersistFatto) return; invitoCasaPersistFatto=true;
+  try{
+    if(!isMobile() || /Firefox|FxiOS/.test(navigator.userAgent||"")) return;   /* Firefox chiede un permesso: niente domande a sorpresa */
+    if(navigator.storage && navigator.storage.persist){ var q=navigator.storage.persist(); if(q && q.catch) q.catch(function(){}); }
+  }catch(e){}
+}
+try{
+  window.addEventListener("beforeinstallprompt", function(e){ try{ e.preventDefault(); }catch(_e){} invitoCasaPrompt=e; });
+  window.addEventListener("appinstalled", function(){ invitoCasaPrompt=null; invitoCasaScrivi("no"); invitoCasaNascondi(); });
+  document.addEventListener("pointerdown", invitoCasaPersisti, {once:true, capture:true});
+  setInterval(invitoCasaAggiorna, 700); window.addEventListener("resize", invitoCasaAggiorna);
+}catch(e){}
 /* DOPO IL PRIMO PDF: DOVE RESTA IL PROGETTO (15/11/2026, P2 di analisi/2026-11-14_punti_abbandono). Chi ha un
    account e ha appena esportato legge una riga: il progetto è già nel suo account (File → I miei progetti) e
    «Condividi» tiene il link aggiornato. È il motivo per tornare, detto una volta sola.
@@ -8613,6 +8705,7 @@ function projectContentSig(data,venueSig){
 function analyticsEnv(h){ h=(h!=null?h:location.hostname); return /(^|\.)stageplot\.it$/.test(h)?"prod":((h==="localhost"||h==="127.0.0.1"||h==="[::1]"||!h)?"localhost":"other"); }
 function track(event, props){
   try{ if(event==="export") exportNudgeSegna("fatto"); }catch(e){}
+  if(event==="export") invitoCasaEsportato=true;   /* M2: dopo il primo export può comparire l'invito «non perdere il palco» */
   if(event==="export" && window.__pdfDaBarra && props && props.format==="pdf"){ props={format:"pdf", from:"barra"}; window.__pdfDaBarra=false; }   /* PDF partito dalla barra «palco pronto» (P2, 30/11): `from` è già nell'allowlist 0035 */   /* chi esporta ha trovato il pulsante: l'invito non serve più */
   try{
     if(/[?&](view|export)=/.test(location.search) || foreignDoc()) return;
@@ -8973,6 +9066,7 @@ window.addEventListener("storage",function(e){
    | sp_loginPrompt                          | session | tieni      | «invito già mostrato in questa sessione»: interfaccia
    | sp_accessoDa                            | session | tieni      | da dove è partito l'accesso (es. invito-pdf): si toglie al ritorno
    | sp_invitoSalva                          | local   | tieni      | invito a salvare dopo il PDF: volte mostrato, «no», «accesso»
+   | sp_invitoCasa                           | local   | tieni      | invito «aggiungi alla Home» (telefono): "1" = mostrato, "no" = spento o fatto
    | stageplot_theme                         | local   | tieni      | tema chiaro/scuro
    | sp_welcome, sp_onboarded, sp_dragHint   | local   | tieni      | benvenuto e suggerimenti già visti
    | sp_pp2                                  | local   | tieni      | «E poi?» (onboarding L2): "1" = ha visto la scheda del primo elemento, "0" = spenta o finita
@@ -9004,6 +9098,7 @@ function uscitaChiavi(st){
 /* Invito a salvare dopo il PDF (09/11/2026): due chiavi da tenere. Aggiunte qui e non nelle righe sopra, che
    altre PR aperte toccano: così i rami si uniscono senza conflitti. */
 USCITA_TIENI_LOCAL.sp_invitoSalva=1; USCITA_TIENI_SESSION.sp_accessoDa=1;
+USCITA_TIENI_LOCAL.sp_invitoCasa=1;   /* M2 mobile: invito «aggiungi alla Home», una volta sola */
 /* Lo stato in memoria torna quello di un progetto vuoto, senza passare da save(): niente punto di
    ripristino (conterrebbe il progetto che si sta togliendo) e niente scrittura locale. */
 function azzeraMemoriaDocumento(){
@@ -9353,7 +9448,7 @@ function setDocState(mode){
   var cls="doc-chip", html="", htmlM="", tip="";   /* mobile: testi più corti (spazio ridotto, evita troncamenti) */
   if(mode==="online"){ cls+=" on"; var d=new Date(), hh=String(d.getHours()).padStart(2,"0"), mm=String(d.getMinutes()).padStart(2,"0"); html=CHIP_SVG.cloud+"Salvato online · \u0001"+hh+":"+mm; htmlM=CHIP_SVG.cloud+"Online · "+hh+":"+mm; }
   else if(mode==="saving"){ html="Salvataggio…"; htmlM="Salvataggio…"; }
-  else if(mode==="offline-warn"){ cls+=" invito"; html=CHIP_SVG.ok+"Solo su questo dispositivo · Accedi"; htmlM=CHIP_SVG.ok+"Su questo dispositivo"; tip="Salvato su questo dispositivo. Accedi per ritrovarlo ovunque."; }   /* non loggato: dire la verità (è salvato in locale), non allarmare — nudge soft (ciclo #3, A) */
+  else if(mode==="offline-warn"){ cls+=" invito"; html=CHIP_SVG.ok+"Solo su questo dispositivo · Accedi"; htmlM=CHIP_SVG.ok+"Su questo dispositivo"; tip=uiT("docState.tipLocale"); }   /* non loggato: dire la verità (è salvato in locale), non allarmare — nudge soft (ciclo #3, A) */
   else if(mode==="blocked"){ cls+=" warn"; html=CHIP_SVG.warn+"Documento incompatibile — salvataggio sospeso"; htmlM=CHIP_SVG.warn+"Salvataggio sospeso"; }
   else if(mode==="local-error"){ cls+=" warn"; html=CHIP_SVG.warn+"Salvataggio sul dispositivo non disponibile"; htmlM=CHIP_SVG.warn+"Memoria non disponibile"; }
   else if(mode==="error"){ cls+=" warn"; html=CHIP_SVG.warn+"Salvataggio interrotto — riprovo da solo"; htmlM=CHIP_SVG.warn+"Riprovo…"; }   /* ciclo 12: ora il retry avviene davvero */
@@ -9376,7 +9471,7 @@ function setDocState(mode){
       if(el.style) el.style.minWidth=(/\bdc-min\b/.test(el.className) && dcMinPx) ? dcMinPx+"px" : "";
     }catch(_e){}
     el.title=tip||el.textContent||""; }   /* la pastiglia ha una larghezza massima: la frase intera sta nel title */
-  if(elM){ elM.className=cls+" doc-chip-m"; elM.innerHTML=htmlM; elM.hidden=false; }
+  if(elM){ elM.className=cls+" doc-chip-m"; elM.innerHTML=htmlM; elM.hidden=false; elM.title=(mode==="offline-warn") ? uiT("docState.tipLocaleTel") : ""; }
 }
 window.setDocState=setDocState;
 /* Che cosa dice la pastiglia quando il progetto è bloccato (lucchetto messo qui o da un altro
