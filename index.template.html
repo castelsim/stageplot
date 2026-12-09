@@ -23273,6 +23273,41 @@ function sicDistanzaDalPalco(it, P){
   S.forEach(function(x){ P.forEach(function(q){ lati(x.q, q); lati(q, x.q); }); });
   return isFinite(min) ? Math.round(min*10)/10 : null;
 }
+/* DI DOPPIA (09/12/2026, ok di Simone 08/12 «sì 1» alla lettura del 07/12): una DI del catalogo posata accanto a uno strumento che porta GIÀ la sua DI
+   è con ogni probabilità un canale di troppo, che arriva fino al service nella channel list (3 casi in 2 settimane nelle letture dei progetti).
+   Voce INFORMATIVA di «Cosa manca?»: mai rosso né giallo, fuori dal voto, dal verdetto e dal PDF, non ferma l'export; nessun rimedio automatico
+   (togliere un canale è una scelta dell'utente: c'è solo «Mostra»). Scatta solo se TUTTE vere:
+   1. è una DI del catalogo (dimono/distereo) libera: senza `diFor` (quelle generate o associate sono la DI dello strumento, non un doppione), fuori da un rack,
+      e dichiara canali (sotto una zona microfonica ne dichiara 0: niente canale di troppo);
+   2. lo strumento PIÙ VICINO, scartati accessori, DI, zone e pedane, sta entro 3 m (come la lettura che ha fatto emergere il caso);
+   3. quello strumento è un basso con postazione, un ampli basso o uno stage piano E ha già un canale DI suo (cabItemInputs): un basso con la sola
+      ripresa dell'ampli ha bisogno della DI accanto (è il caso della «di-orfana», non un doppione).
+   NON scatta: DI associata allo strumento; strumento più vicino di un altro tipo (una chitarra acustica con una DI in più resta «legittima», decisione
+   della regola di-orfana); DI oltre 3 m; DI sotto zona microfonica; basso senza DI propria. */
+var DI_DOPPIA_CM=300;
+var DI_DOPPIA_SRC={ bassstand:1, bassamp:1, stagepiano:1 };
+/* ciò che sta accanto a uno strumento senza esserne la sorgente: non conta per capire a chi serve la DI */
+var DI_DOPPIA_ACCESSORI={ dimono:1, distereo:1, ciabatta:1, corrente:1, wedge:1, sidefill:1, stagebox:1, iem:1, cuffie:1, hearback:1, pedaliera:1,
+  mixer:1, miczone:1, pedana:1, pedanacoro:1, transenna:1, metro:1, forma:1, tappeto:1, testo:1, custshape:1, platea:1, area:1 };
+function cosaMancaDiDoppia(){
+  var items=(state.items||[]).filter(function(it){ return it && !it.rackId; }), out=[];
+  items.forEach(function(di){
+    if((di.type!=="dimono" && di.type!=="distereo") || di.diFor) return;
+    if(!(itemChannels(di)>0)) return;
+    var best=null, bd=Infinity;
+    items.forEach(function(s){
+      if(s===di || s.diFor || DI_DOPPIA_ACCESSORI[s.type]) return;
+      var d=Math.hypot((s.x||0)-(di.x||0), (s.y||0)-(di.y||0)); if(d<bd){ bd=d; best=s; }
+    });
+    if(!best || bd>DI_DOPPIA_CM || !DI_DOPPIA_SRC[best.type]) return;
+    if(!cabItemInputs(best).some(function(c){ return c && c.mic==="DI"; })) return;
+    var src=best, nome=((src.label||"").trim() || (TYPES[src.type]||{}).nome || src.type);
+    out.push({id:"audio:di-doppia:"+di.id, fonte:"audio", grav:"info", lvl:"info", fam:"Audio", rule:"di-doppia",
+      msg:uiT("cosaManca.diDoppia", {nome:nome}), perche:uiT("cosaManca.diDoppiaPerche"),
+      azioni:[{label:uiT("cosaManca.sicMostra"), run:function(){ auditFixMostraDoppioni([di, src].filter(function(it){ return (state.items||[]).indexOf(it)>=0; })); }}]});
+  });
+  return out;
+}
 function cosaMancaPubblico(){
   var items=(state.items||[]).filter(function(it){ return !it.rackId; });
   var posti=sicPostiPubblico(), out=[];
@@ -23380,6 +23415,9 @@ function cosaManca(){
   /* sicurezza del pubblico (L2): informazioni, non rilievi dell'audit */
   var sic=[]; try{ sic=cosaMancaPubblico(); }catch(_e){ sic=[]; }
   sic.forEach(function(v){ voci.push(v); });
+  /* DI doppia (09/12): informazione sull'audio, fuori dall'audit */
+  var dd=[]; try{ dd=cosaMancaDiDoppia(); }catch(_e){ dd=[]; }
+  dd.forEach(function(v){ voci.push(v); });
   /* i controlli «Prima di esportare». La riga a mano senza microfono in consulenza la dice già l'audit, col suo rimedio: una volta sola */
   var pe=[]; try{ pe=controlliPrimaDelExport(); }catch(_e){ pe=[]; }
   var giaSenzaMic=(A.findings||[]).some(function(x){ return /senza mic\/DI assegnato/.test(x.msg||""); });
