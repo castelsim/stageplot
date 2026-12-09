@@ -4412,6 +4412,7 @@ body:not(.f-esporta) #pdfAltriMenu #pdfTeatroBox{display:none !important}
 .pdf-export .pdf-exp-foot .mstatus{font-size:13px;line-height:1.35}
 .pdf-export .pdf-exp-foot .mstatus.warn{color:#78350f;background:var(--warning-bg);border:1px solid var(--warning-border);border-radius:var(--r-md);padding:6px 10px}
 #pdfGo{min-height:40px;padding:0 18px;font-weight:700}
+#pdfPngBtn{min-height:40px;padding:0 14px;font-weight:600;white-space:nowrap}
 body.dark #pdfAltre{background:#1b2328;border-color:#2c363d}
 body.dark .px-dove{background:#16302d;color:#6fd3c6}
 body.dark .pdf-altri-menu{background:#20292e;border-color:#2c363d}
@@ -4432,6 +4433,11 @@ body.dark .pdf-export .pdf-exp-foot .mstatus.warn{background:#2a2412;border-colo
   .pdf-altri-menu{left:0;right:auto;width:min(300px,86vw)}
   .pdf-export .pdf-exp-actions{flex-wrap:nowrap}
   .pdf-export .pdf-exp-actions>span{flex:1 1 0;min-width:0}
+  /* 09/12/2026: con «Scarica immagine (PNG)» i bottoni non stanno più in una riga a 390 px («Annulla» e «Altri file» uscivano a sinistra):
+     «Altri file» e «Annulla» restano in alto, PNG e PDF sotto, a metà larghezza ciascuno e comodi da toccare. */
+  .pdf-export .pdf-exp-actions{flex-wrap:wrap;gap:8px}
+  .pdf-export .pdf-exp-actions>span{flex:1 1 20px;min-width:20px}
+  .pdf-export #pdfPngBtn,.pdf-export #pdfGo{flex:1 1 calc(50% - 4px);min-height:44px;padding:0 10px}
 }
 
 /* compattezza V1: tutto ciò che serve per il PDF di sempre sta sopra la piega (1440×800 e 390×844) */

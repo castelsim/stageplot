@@ -2831,6 +2831,8 @@
         <!-- Rosso perché è l'uscita: in una finestra dove l'azione è «Scarica PDF», l'altro bottone
              chiude senza fare niente, e va distinto a colpo d'occhio. (Simone, 02/09) -->
         <button class="btn danger" id="pdfCancel">⟦esporta.annulla⟧</button>
+        <!-- Immagine semplice del palco (09/12/2026): stessa esportazione di «Altri file → Immagine PNG» (exportPng), ma in vista accanto al PDF. Secondario: il primario resta uno solo. -->
+        <button class="btn" id="pdfPngBtn" type="button" title="⟦esporta.immagineDelPalcoPer⟧">⟦esporta.scaricaImmaginePng⟧</button>
         <button class="btn primary" id="pdfGo">⟦esporta.scaricaPdf⟧</button>
       </div>
     </div>
@@ -49396,19 +49398,36 @@ function exportPngCorpo(fine){
     URL.revokeObjectURL(url);
     /* finally: se il canvas esplode (memoria, tainted) l'attesa deve chiudersi lo stesso, altrimenti
        il bottone resta spento per sempre e l'app sembra rotta senza dire perché. */
+    var _share=false;
     try{
       var c=document.createElement("canvas"); c.width=pxW; c.height=pxH;
       var ctx=c.getContext("2d");
       ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,pxW,pxH);
       ctx.drawImage(img,0,0,pxW,pxH);
-      var a=document.createElement("a");
-      var _pngNome=nomeConStato(fileName()+".png");
-      a.download=_pngNome; a.href=c.toDataURL("image/png"); a.click();   /* audit L-01: nome canonico (= titolo progetto, come i PDF), non il legacy state.nome */
-      toastDownloaded(_pngNome);
-      track("export",{format:"png"});
+      var _pngNome=nomeConStato(fileName()+".png");   /* audit L-01: nome canonico (= titolo progetto, come i PDF), non il legacy state.nome */
+      function scarica(){
+        var a=document.createElement("a");
+        a.download=_pngNome; a.href=c.toDataURL("image/png"); a.click();
+        toastDownloaded(_pngNome);
+        track("export",{format:"png"});
+      }
+      /* 09/12/2026: su telefono (touch) Safari con un download apre solo l'immagine in una scheda: si passa dal foglio di
+         condivisione di sistema col file PNG («Salva immagine», Foto, WhatsApp). Altrove, o se la condivisione non c'è
+         o fallisce (non solo se l'utente annulla), il download di sempre. */
+      try{ _share=!!(navigator.share && navigator.canShare && window.matchMedia && matchMedia("(pointer:coarse)").matches && c.toBlob && typeof File==="function"); }catch(_e){ _share=false; }
+      if(_share){
+        c.toBlob(function(bl){
+          var f=null; try{ f=bl ? new File([bl], _pngNome, {type:"image/png"}) : null; }catch(_e){ f=null; }
+          if(!f || !navigator.canShare({files:[f]})){ scarica(); fine(); maybeLoginNudge(); return; }
+          navigator.share({files:[f], title:_pngNome}).then(function(){ track("export",{format:"png",via:"share"}); },
+            function(e){ if(!e || e.name!=="AbortError") scarica(); }).then(function(){ fine(); maybeLoginNudge(); });
+        }, "image/png");
+        return;
+      }
+      scarica();
     }
-    finally{ fine(); }
-    maybeLoginNudge();
+    finally{ if(!_share) fine(); }
+    if(!_share) maybeLoginNudge();
   };
   img.onerror=function(){ URL.revokeObjectURL(url); fine(); showToast("PNG non generato: riprova.","err"); };
   img.src=url;
@@ -50203,13 +50222,16 @@ function pdfChannelPage(doc, L, paperKey){
     var pg=document.getElementById("pdfAltPng");
     /* Come il bottone del PDF: spento e con l'etichetta cambiata finché il file non è pronto. Qui la
        finestra resta aperta, quindi il bottone è il posto giusto dove far vedere l'attesa. */
-    if(pg) pg.addEventListener("click", function(){
+    function pngClick(){
       var b=this; if(b.disabled) return;
       ensurePrintFrame();
       var _t=b.textContent; b.disabled=true; b.textContent="Genero…";
       function fine(){ b.disabled=false; b.textContent=_t; }
       if(exportPng(fine)===false) fine();
-    });
+    }
+    if(pg) pg.addEventListener("click", pngClick);
+    var pgV=document.getElementById("pdfPngBtn");   /* il bottone in vista accanto a «Scarica PDF»: stesso gestore, stessa immagine */
+    if(pgV) pgV.addEventListener("click", pngClick);
     var cs=document.getElementById("pdfAltCsv");
     if(cs) cs.addEventListener("click", function(){ if(window.openCsvExport){ modal.hidden=true; window.openCsvExport(); } });
     var zp=document.getElementById("pdfAltZip");   /* pacchetto per data (12/11): resta aperta l'Esporta dietro, come per i controlli */
