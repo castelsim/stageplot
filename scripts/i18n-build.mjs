@@ -179,7 +179,9 @@ export function contaSciolte() {
   const sorgenti = scriptApp(template).slice();
   for (const f of readdirSync(join(radice, "src"))) { const rel = "src/" + f; if (f.endsWith(".js") && !SRC_ESCLUSI.includes(rel)) sorgenti.push(readFileSync(join(radice, rel), "utf8")); }
   const js = new Set();
-  for (const s of sorgenti) for (const x of stringheJs(s)) if (eTestoUtente(x)) js.add(x);
+  /* le tabelle di ricerca «italiano → chiave» (CAT_I18N, PAN_I18N, L3.1): la chiave in italiano è il punto di partenza di una traduzione, non testo scritto a mano */
+  const TABELLA = /(["'])(?:(?!\1)[^\\\n]|\\.)*\1(?=:function\(\)\{ return uiT\()/g;
+  for (const s of sorgenti) for (const x of stringheJs(s.replace(TABELLA, '""'))) if (eTestoUtente(x)) js.add(x);
   return { html, js: js.size };
 }
 
