@@ -5930,7 +5930,7 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
     </div>
     <div id="pPostaz" style="display:none;border-top:1px solid #eef0f2;margin-top:10px;padding-top:8px">
       <div id="pFlags">
-        <label class="chk" id="pSediaLbl"><input type="checkbox" id="pSedia"> Sedia</label>
+        <label class="chk" id="pSediaLbl" data-t="pan.sedia"><input type="checkbox" id="pSedia"> Sedia</label>
         <label class="chk" data-t="pan.leggio"><input type="checkbox" id="pLeggioCfg"> Leggio</label>
         <label class="chk" title="2 strumenti + 1 leggio nella stessa postazione"><input type="checkbox" id="pDoppia"> Postazione a 2</label>
       </div>
@@ -5944,50 +5944,50 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
       </div>
     </div>
     <div id="pVoce" style="display:none;border-top:1px solid #eef0f2;margin-top:10px;padding-top:8px">
-      <div class="stpr-f" id="pSessoWrap"><label>Figura</label>
+      <div class="stpr-f" id="pSessoWrap"><label data-t="pan.figura">Figura</label>
         <div class="chips" data-chips="pSesso">
-          <button type="button" data-v="m" title="Figura maschile (maglietta blu)">Maschile</button>
-          <button type="button" data-v="f" title="Figura femminile (maglietta rosa)">Femminile</button>
+          <button type="button" data-v="m" title="Figura maschile (maglietta blu)" data-t-title="pan.tipMaschile" data-t="pan.maschile">Maschile</button>
+          <button type="button" data-v="f" title="Figura femminile (maglietta rosa)" data-t-title="pan.tipFemminile" data-t="pan.femminile">Femminile</button>
         </div>
         <select id="pSesso" hidden><option value="m">maschile</option><option value="f">femminile</option></select>
       </div>
       <div class="stpr-f" id="pMicModeWrap"><label data-t="pan.microfono">Microfono</label>
         <div class="chips" data-chips="pMicMode">
-          <button type="button" data-v="tonda">Base tonda</button>
-          <button type="button" data-v="giraffa">Giraffa</button>
-          <button type="button" title="Microfono a mano (palmare, handheld)" data-v="mano">In mano</button>
-          <button type="button" title="Microfono ad archetto (headset)" data-v="archetto">Archetto</button>
-          <button type="button" title="Microfono a clip sul petto (lavalier, cravatta)" data-v="lavalier">Lavalier</button>
-          <button type="button" data-v="pano">Panoramico</button>
+          <button type="button" data-v="tonda" data-t="pan.baseTonda">Base tonda</button>
+          <button type="button" data-v="giraffa" data-t="pan.giraffa">Giraffa</button>
+          <button type="button" title="Microfono a mano (palmare, handheld)" data-t-title="pan.tipMano" data-v="mano" data-t="pan.inMano">In mano</button>
+          <button type="button" title="Microfono ad archetto (headset)" data-t-title="pan.tipArchetto" data-v="archetto" data-t="pan.archetto">Archetto</button>
+          <button type="button" title="Microfono a clip sul petto (lavalier, cravatta)" data-t-title="pan.tipLavalier" data-v="lavalier" data-t="pan.lavalier">Lavalier</button>
+          <button type="button" data-v="pano" data-t="pan.panoramico">Panoramico</button>
         </div>
         <select id="pMicMode" hidden><option value="tonda">tonda</option><option value="giraffa">giraffa</option><option value="mano">mano</option><option value="archetto">archetto</option><option value="lavalier">lavalier</option><option value="pano">panoramico</option></select>
       </div>
       <label class="chk" data-t="pan.leggio"><input type="checkbox" id="pLeggioV"> Leggio</label>
-      <label class="chk" id="pSediaVWrap"><input type="checkbox" id="pSediaV"> Sedia</label>
-      <label class="chk" id="pPoltronaVWrap"><input type="checkbox" id="pPoltronaV"> Poltrona</label>
+      <label class="chk" id="pSediaVWrap" data-t="pan.sedia"><input type="checkbox" id="pSediaV"> Sedia</label>
+      <label class="chk" id="pPoltronaVWrap" data-t="pan.poltrona"><input type="checkbox" id="pPoltronaV"> Poltrona</label>
     </div>
     <div id="pGtr" style="display:none;border-top:1px solid #eef0f2;margin-top:10px;padding-top:8px">
-      <div class="stpr-f" id="pSedutaWrap" style="display:none"><label>Seduta</label>
+      <div class="stpr-f" id="pSedutaWrap" style="display:none"><label data-t="pan.seduta">Seduta</label>
         <div class="chips" data-chips="pSeduta">
-          <button type="button" data-v="sedia">Sedia</button>
+          <button type="button" data-v="sedia" data-t="pan.sedia">Sedia</button>
           <button type="button" data-v="sgabello" data-t="pan.sgabello">Sgabello</button>
-          <button type="button" data-v="niente" id="pSedutaNiente">Niente</button>
+          <button type="button" data-v="niente" id="pSedutaNiente" data-t="pan.niente">Niente</button>
         </div>
         <select id="pSeduta" hidden><option value="sedia">sedia</option><option value="sgabello">sgabello</option><option value="niente">niente</option></select>
       </div>
-      <label class="chk" id="pGtrSediaLbl"><input type="checkbox" id="pGtrSedia"> Sedia</label>
+      <label class="chk" id="pGtrSediaLbl" data-t="pan.sedia"><input type="checkbox" id="pGtrSedia"> Sedia</label>
       <label class="chk" id="pGtrLeggioLbl" data-t="pan.leggio"><input type="checkbox" id="pGtrLeggio"> Leggio</label>
       <label class="chk" id="pGtrAmpLbl" data-t="pan.ampli"><input type="checkbox" id="pGtrAmp"> Ampli</label>
       <label class="chk" id="pGtrPedalLbl" data-t="pan.pedaliera"><input type="checkbox" id="pGtrPedal"> Pedaliera</label>
-      <button class="btn" id="pGtrSplit" style="display:none">⇱ Dividi in elementi</button>
+      <button class="btn" id="pGtrSplit" style="display:none" data-t="pan.dividi">⇱ Dividi in elementi</button>
     </div>
     <div id="pDir" style="display:none;border-top:1px solid #eef0f2;margin-top:10px;padding-top:8px">
-      <label class="chk"><input type="checkbox" id="pDirPodio"> Podio</label>
+      <label class="chk" data-t="pan.podio"><input type="checkbox" id="pDirPodio"> Podio</label>
       <label class="chk" data-t="pan.leggio"><input type="checkbox" id="pDirLeggio"> Leggio</label>
       <label class="chk" data-t="pan.sgabello"><input type="checkbox" id="pDirSgab"> Sgabello</label>
-      <label class="chk"><input type="checkbox" id="pDirMic"> Microfono talkback (parla a tecnici e musicisti)</label>
+      <label class="chk" data-t="pan.talkback"><input type="checkbox" id="pDirMic"> Microfono talkback (parla a tecnici e musicisti)</label>
       <div id="pDirMicWrap" style="display:none;margin-top:5px">
-        <label for="pDirMicType" style="font-size:11px;color:var(--text-3)">Tipo microfono</label>
+        <label for="pDirMicType" style="font-size:11px;color:var(--text-3)" data-t="pan.tipoMicrofono">Tipo microfono</label>
         <select id="pDirMicType" style="width:100%">
           <option value="palmare">Palmare con interruttore (gelato) — es. SM58S</option>
           <option value="collodoca">Collo d'oca talkback da podio — es. ATR3M</option>

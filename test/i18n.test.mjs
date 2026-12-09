@@ -369,7 +369,7 @@ test("4m. L3.1 telefono: dock, Menu, elenco «Sul palco», barra in alto e «Nuo
 
 test("4n. L3.1 le chiavi del telefono, del catalogo e del pannello esistono in italiano e in inglese con gli stessi segnaposto; l'inglese non è l'italiano (salvo i nomi uguali)", () => {
   const en = leggiJson("i18n/en.json");
-  const SAME = new Set(["Backline", "Audio", "DMX", "DI", "Menu", "Rigging", "Video", "Yamaha", "Allen & Heath", "DiGiCo · Midas", "Mallets", "Stage box", "Mono", "Stereo", "Account", "App", "Standard", "standard", "Personal mixer", "In-ear (bodypack)", "es. KM184", "Area", "Monitor list", "Channel list", "Palco 12 m", "Etichetta", "Online · "]);
+  const SAME = new Set(["Backline", "Audio", "DMX", "DI", "Menu", "Rigging", "Video", "Yamaha", "Allen & Heath", "DiGiCo · Midas", "Mallets", "Stage box", "Mono", "Stereo", "Account", "App", "Standard", "standard", "Personal mixer", "In-ear (bodypack)", "es. KM184", "Area", "Monitor list", "Channel list", "Palco 12 m", "Etichetta", "Online · ", "Lavalier", "Account"]);
   const chiavi = Object.keys(it).filter((k) => /^(tel|cat|pan|palco)\./.test(k));
   assert.ok(chiavi.length > 300, "ci sono (" + chiavi.length + ")");
   for (const k of chiavi) {
