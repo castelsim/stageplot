@@ -4691,7 +4691,7 @@ t("M1 Esporta da telefono: «Solo palco» di serie da telefono, «Palco e scheda
   eq(A.pdfScelteEsporta([], true).preselezione, "solo", "senza pagine da allegare: solo palco in ogni caso");
   eq(A.pdfScelteEsporta([], true).schedaDisponibile, false);
   const ap = appjs.slice(appjs.indexOf("DUE SCELTE ALL'APERTURA"), appjs.indexOf("DUE SCELTE ALL'APERTURA") + 2400);
-  ok(/isMobile\(\)/.test(ap) && /pdfScelteEsporta\(_pdfTechPages,_tel\)/.test(ap), "l'apertura passa il telefono a pdfScelteEsporta");
+  ok(/m1Attivo\(\)/.test(ap) && !/_tel=isMobile\(\)/.test(ap) && /pdfScelteEsporta\(_pdfTechPages,_tel\)/.test(ap), "l'apertura passa il layout telefono di M1 (non isMobile: iPad = computer) a pdfScelteEsporta");
 });
 t("pdfSuggestedKeys: suggerite tra le disponibili, mai le neutre", () => {
   const pages=[{key:"view-cabin"},{key:"rider"},{key:"pmlist"},{key:"cabmap"},{key:"todefine"}];
@@ -6574,6 +6574,23 @@ t("le liste hanno un nome solo: Channel list e Monitor list", () => {
     ok(!m || /kw:|channel list input list/.test(m[0]), "nome vecchio ancora visibile: " + (m && m[0]));
   }
   ok(/pages\.push\(\{key:"inputlist", label:"Channel list"\}\)/.test(appjs) && /pages\.push\(\{key:"monitorlist", label:"Monitor list"\}\)/.test(appjs), "pagine del PDF");
+});
+/* 09/12/2026 (segnalazione anonima «lista microfoni?»): le parole dell'utente portano alla Channel list, non solo il nome da tecnico. */
+t("ricerca rapida: «lista microfoni» e simili portano alla Channel list", () => {
+  const m = appjs.match(/entries\.push\(\{nome:"Channel list"[\s\S]{0,400}?kw:"([^"]*)"/);
+  ok(m, "voce Channel list trovata");
+  for (const parola of ["lista microfoni", "elenco microfoni", "lista mic", "mic list", "microphone list", "channel list", "lista ingressi"]) ok(m[1].indexOf(parola) > -1, "alias mancante: " + parola);
+  ok(!/entries\.push\(\{nome:"Monitor list"[\s\S]{0,400}?kw:"[^"]*microfoni/.test(appjs), "la Monitor list non prende «microfoni»");
+});
+/* 09/12/2026 (QA-BOT 27/11): a 1280-1366 px la tendina «Solo oggetti» finiva sotto «Esporta». Cede la zona centrale (titolo, versioni, stato). */
+t("intestazione 881-1700 px: titolo, versioni e stato cedono prima del gruppo Esporta", () => {
+  const css = readFileSync(join(root, "src/styles.css"), "utf8");
+  const i = css.indexOf("INTESTAZIONE: NIENTE SOTTO");
+  ok(i > -1, "blocco presente");
+  const blk = css.slice(i, i + 1800);
+  ok(/@media \(min-width:881px\) and \(max-width:1700px\)\{\s*header input#titolo\{min-width:64px\}\s*header \.hdr-variants\{flex:0 \.2 auto;min-width:96px\}\s*header select\.hdr-status\{flex:0 \.5 auto;min-width:56px\}/.test(blk), "regole di cessione");
+  ok(/max-width:1100px\)\{ header \.hdr-variants\{min-width:72px\}/.test(blk), "gradino 1100");
+  ok(!/@media[^{]*max-width:880px[^{]*\{[^}]*#snapSel/.test(blk), "sotto 881 px non si tocca");
 });
 /* Revisione 25/09: col corpo minimo via CSS (origine al centro del testo) i nomi ruotati con
    rotate(a cx cy) giravano attorno a un punto spostato: nella vista girata del telefono finivano lontani. */

@@ -240,6 +240,16 @@
     #bTheme{display:none} #helpMenu .mi-tema{display:flex} }   /* il tema passa nel menu «?» */
   @media (min-width:881px) and (max-width:1210px){ header{gap:4px} header input#titolo{flex-basis:90px}
     header .hdr-variants .vtab{max-width:100px;overflow:hidden;text-overflow:ellipsis} }
+  /* INTESTAZIONE: NIENTE SOTTO «ESPORTA» (09/12/2026, QA-BOT: la tendina «Solo oggetti» finiva sotto «Esporta» a 1280-1366 px; misurato fino a 1024 e con piu' versioni).
+     Il gruppo Esporta/Condividi/Accedi e' agganciato a destra: se il resto trabocca, i controlli centrali scorrono SOTTO di lui. Ora cede prima la zona centrale:
+     il titolo scende a 64 px e le schede delle versioni si stringono (scorrono dentro la loro pastiglia), cosi' la riga non scorre. Solo layout, solo 881-1700 px
+     (iPad in orizzontale 1180/1194 incluso: conta come computer); sotto 881 px l'intestazione ha un'altra logica. Prova: test/e2e-esporta/intestazione.mjs. */
+  @media (min-width:881px) and (max-width:1700px){
+    header input#titolo{min-width:64px}
+    header .hdr-variants{flex:0 .2 auto;min-width:96px}
+    header select.hdr-status{flex:0 .5 auto;min-width:56px}
+  }
+  @media (min-width:881px) and (max-width:1100px){ header .hdr-variants{min-width:72px} header select.hdr-status{min-width:44px} header input#titolo{min-width:56px} }
   /* BARRA COMPATTA (18/11): la mette barraCompattaAggiorna SOLO quando il titolo non ci sta nel campo; con un titolo che ci sta la barra è quella di sempre.
      Scritta dopo i gradini @media di sopra: a parità di specificità vince l'ultima. */
   header.bar-compatta{gap:4px}
