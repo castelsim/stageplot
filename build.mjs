@@ -43,7 +43,7 @@ const INJECTIONS = [
   { marker: "/*__DOCUMENTO_ESTERO_EN__*/", file: "src/documento-estero-en.js" },
   /* icone «in piedi» (19/11/2026): secondo file pigro icons-piedi.js, attesa e stop dell'export (lotto L1 dello split di icons.js) */
   { marker: "/*__ICONE_PIEDI__*/", file: "src/icone-piedi.js" },
-  /* testi dell'interfaccia in più lingue (30/11/2026, lotto I18N L2): t(), td(), applicazione ai testi dell'HTML, pseudo-lingua */
+  /* testi dell'interfaccia in più lingue (30/11/2026, lotto I18N L2): uiT(), docT(), applicazione ai testi dell'HTML, pseudo-lingua */
   { marker: "/*__I18N__*/", file: "src/i18n.js" },
 ];
 const PIANTA_PUBBLICA = "biglietteria/pianta-posti.js";
@@ -65,7 +65,7 @@ function build() {
   out = out.replaceAll("/*__APP_VERSION__*/", version);
 
   /* I18N (30/11/2026): i18n/it.json è la fonte dei testi. Nell'HTML ogni ⟦chiave⟧ diventa il testo italiano (e l'elemento
-     si segna per le altre lingue); dentro app.js finiscono SOLO le chiavi usate da JS con t()/td(). L'inglese è un file a parte. */
+     si segna per le altre lingue); dentro app.js finiscono SOLO le chiavi usate da JS con uiT()/docT(). L'inglese è un file a parte. */
   const it = JSON.parse(readFileSync(r("i18n/it.json"), "utf8"));
   const lingue = JSON.parse(readFileSync(r("i18n/lingue.json"), "utf8"));
   const usateJs = chiaviJs(scriptApp(out));
