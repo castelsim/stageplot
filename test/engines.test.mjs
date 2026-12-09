@@ -23737,6 +23737,19 @@ t("Esporta V1: un solo bottone primario («Scarica PDF»); le altre uscite stann
   ok(/Palco per esterni[\s\S]{0,260}PDF/.test(menu), "«Palco per esterni» dice che scarica un PDF");
   ok(!/id="pdfEsterniBox"/.test(_fra(m, 'class="pdf-exp-side"', 'id="pdfAltre"')), "«Palco per esterni» non sta più in mezzo alle scelte");
 });
+t("Esporta: «Scarica immagine (PNG)» sta in vista accanto a «Scarica PDF», secondario, stesso gestore del PNG di sempre", () => {
+  const m = _modaleV1(), foot = _fra(m, 'class="pdf-exp-foot"', 'id="pdfInvitoSalva"');
+  const itJson = readFileSync(join(root, "i18n/it.json"), "utf8"), enJson = readFileSync(join(root, "i18n/en.json"), "utf8");
+  const iPng = foot.indexOf('id="pdfPngBtn"'), iGo = foot.indexOf('id="pdfGo"');
+  ok(iPng > -1 && iGo > -1 && iPng < iGo, "il bottone PNG precede «Scarica PDF» nel piede");
+  ok(foot.indexOf('id="pdfAltriMenu"') < iPng, "e sta fuori dal menu «Altri file»");
+  ok(!/class="btn primary"[^>]*id="pdfPngBtn"/.test(foot) && (foot.match(/class="btn primary"/g) || []).length === 1, "è secondario: il primario resta solo il PDF");
+  ok(/>Scarica immagine \(PNG\)</.test(foot), "l'etichetta in pagina è quella italiana");
+  ok(/Scarica immagine \(PNG\)/.test(itJson) && /Download image \(PNG\)/.test(enJson), "etichetta in italiano e in inglese");
+  const h = appjs.slice(appjs.indexOf("function pngClick"), appjs.indexOf('var cs=document.getElementById("pdfAltCsv");'));
+  ok(/getElementById\("pdfPngBtn"\)[\s\S]*addEventListener\("click", pngClick\)/.test(h) && /exportPng\(fine\)/.test(h), "il bottone in vista chiama exportPng come quello del menu");
+  ok(/#pdfPngBtn\{/.test(stylesCss), "ha il suo stile");
+});
 t("Esporta V1: il menu «Altri file» si apre/chiude, Esc lo chiude PRIMA della finestra, un clic su una voce lo chiude; chiuso a ogni apertura", () => {
   const i = appjs.indexOf("function pdfAltriInit");
   ok(i > -1, "esiste pdfAltriInit");
