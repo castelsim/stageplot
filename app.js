@@ -19,7 +19,7 @@
    Lingua dell'app: con ?lang=en (inglese, si ricorda: vedi più sotto) o ?lang=xx (pseudo-lingua: ogni testo diventa «[Ŝàlvà~~~]», più
    lungo del 35 %, per vedere subito cosa non è estratto e cosa trabocca; non si ricorda mai). Nessun selettore, nessun rilevamento dal
    browser: sono L3.5. La lingua dell'app è una preferenza della persona, MAI nel progetto (docLang resta quella del documento). */
-var I18N_BUILD={"it":{"barra.libero":"Libero","barra.soloOggetti":"Solo oggetti","cosaManca.diDoppia":"DI doppia: «{nome}» porta già la sua DI, probabile canale in più.","cosaManca.diDoppiaPerche":"Accanto a questo strumento c'è anche una DI del catalogo: nella channel list arrivano due canali dove ne basta uno. Se la DI serve davvero (per esempio per una seconda uscita), lascia tutto com'è; altrimenti toglila.","cosaManca.nessunAvviso":"Nessun avviso","cosaManca.nessunAvvisoBreve":"nessun avviso","cosaManca.nessunAvvisoDisegno":"Nessun avviso sul disegno.","cosaManca.nessunaCriticitaDisegno":"Nessuna criticità rilevata sul disegno.","cosaManca.nonVerifica":"L'app non verifica vie di esodo, carichi sospesi e impianti: li verifica chi firma.","cosaManca.sicEstintori":"Nel disegno non c'è nessun estintore.","cosaManca.sicEstintoriPerche":"Per un locale di pubblico spettacolo il DM 19/08/1996 (15.2) ne chiede uno ogni 200 m² di pavimento, almeno 2 per piano. Se ci sono ma non sono disegnati, l'app non lo sa: lo verifica chi firma.","cosaManca.sicFamiglia":"Sicurezza","cosaManca.sicFile":"Platea: file di {fila} sedie di seguito.","cosaManca.sicFilePerche":"Se sono sedie temporanee, il DM 19/08/1996 (3.2) le vuole collegate rigidamente in file, a gruppi di al massimo 10 sedie per fila e 10 file. Applicabilità da verificare con la Commissione.","cosaManca.sicFilePiu":"{blocchi} blocchi di platea hanno file con più di 10 sedie di seguito (fino a {fila}).","cosaManca.sicLucePerche":"Il DM 19/08/1996 (Titolo XIII) vuole l'illuminazione di sicurezza lungo le vie di uscita. L'app guarda solo se c'è una luce disegnata entro 5 m, non misura i lux: lo verifica chi firma l'impianto.","cosaManca.sicLuce_one":"{n} uscita senza una luce di emergenza disegnata vicino.","cosaManca.sicLuce_other":"{n} uscite senza una luce di emergenza disegnata vicino.","cosaManca.sicMostra":"Mostra","cosaManca.sicPalco":"La prima fila di sedie del pubblico è a {dist} dal palco.","cosaManca.sicPalcoPerche":"Il DM 19/08/1996 (5.3) chiede almeno 2 m tra pubblico e scena quando la scena è integrata nella sala: se vale per il tuo palco è da verificare con la Commissione.","cosaManca.sicPalcoTocca":"La prima fila di sedie del pubblico tocca il palco.","cosaManca.sicUsciteNessuna":"Pubblico: {posti} posti a sedere. Nel disegno non c'è nessuna uscita di sicurezza.","cosaManca.sicUscitePerche":"Per un locale con più di 150 persone il DM 19/08/1996 (4.3.2) ne chiede almeno 3, in posizioni ragionevolmente contrapposte. Lo verifica chi firma l'agibilità.","cosaManca.sicUscite_one":"Pubblico: {posti} posti a sedere. Nel disegno c'è {n} uscita di sicurezza.","cosaManca.sicUscite_other":"Pubblico: {posti} posti a sedere. Nel disegno ci sono {n} uscite di sicurezza.","esporta.annulla":"Annulla","esporta.chiudi":"Chiudi","esporta.docComeApp":"Come l'app · {lingua}","esporta.errore":"Errore: {msg}","esporta.foglioCambiScaricato_one":"✓ Foglio dei cambi scaricato ({n} pagina).","esporta.foglioCambiScaricato_other":"✓ Foglio dei cambi scaricato ({n} pagine).","esporta.foglioTeatroScaricato_one":"✓ Foglio per il teatro scaricato ({n} pagina, A4).","esporta.foglioTeatroScaricato_other":"✓ Foglio per il teatro scaricato ({n} pagine, A4).","esporta.generoBreve":"Genero…","esporta.generoFoglioCambi":"Genero il foglio dei cambi…","esporta.generoFoglioTeatro":"Genero il foglio per il teatro…","esporta.generoPalcoEsterni":"Genero il palco per esterni…","esporta.generoPdf":"Genero il PDF…","esporta.orientOrizzontale":"orizzontale","esporta.orientVerticale":"verticale","esporta.pacchettoProgresso":"Genero {i} di {n}: {nome}…","esporta.palcoEsterniScaricato":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}).","esporta.palcoEsterniScaricatoParziale":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}) — stampata solo la parte centrale che ci sta nel foglio.","nodo.info":"Universi: {universi}. Cavo di rete dalla console: {m} m (taglio {taglio}).","nodo.lineeSpente":"Accendi le Linee DMX (pannello di un faro, parte DMX): partiranno dalle porte di questo nodo, con un cavo di rete dalla console.","nodo.nessunUniverso":"Nessun universo su questo nodo: bastano le porte degli altri nodi, o la patch non ha ancora universi.","nodo.porta":"porta {n}","nodo.reteMsg":"Cavo di rete dalla console a «{nome}»: {m} m, oltre i 100 m di un tratto in rame.","nodo.retePerche":"Un cavo Cat5e o Cat6 regge 100 m per tratto: metti uno switch a metà strada (da lì si riparte) o passa in fibra.","nodo.senzaConsole":"Manca la console luci fuori dal rack: il cavo di rete parte da lei.","pa.mistoMsg":"Casse di tipo diverso sullo stesso canale: serve un altro finale o un canale in più.","pa.mistoPerche":"Sub, spie e array non vanno in parallelo sullo stesso canale: hanno risposta e carico diversi. Canali interessati: {canali}. L'export non si ferma.","primoPasso.altro":"Cerca altro ›","primoPasso.basso":"Basso","primoPasso.batteria":"Batteria","primoPasso.chitarra":"Chitarra","primoPasso.gruppo":"Metti il primo elemento sul palco","primoPasso.nota":"Un elemento alla volta, in scala reale.","primoPasso.tastiera":"Tastiera","primoPasso.titolo":"Cosa suona sul tuo palco?","primoPasso.voce":"Voce","primoPasso2.altro":"Altro ›","primoPasso2.chiudi":"Non mostrare più","primoPasso2.gruppo":"Aggiungi altri elementi al palco","primoPasso2.titolo":"E poi?","proprieta.microfono":"Microfono: {nome}","proprieta.microfonoTorna":"Torna al microfono predefinito"},"lingue":["en"]};
+var I18N_BUILD={"it":{"barra.libero":"Libero","barra.soloOggetti":"Solo oggetti","cat.accessi":"Accessi","cat.accessori":"Accessori","cat.allenHeath":"Allen & Heath","cat.allestimento":"Allestimento","cat.antenneModelli":"Antenne · modelli","cat.antenneSplitter":"Antenne · splitter e combiner","cat.archi":"Archi","cat.arpaCelesta":"Arpa e celesta","cat.arraySub":"Array e sub","cat.arredoLeggii":"Arredo e leggii","cat.asteMicrofoni":"Aste e microfoni","cat.audio":"Audio","cat.az.anello":"Anello di altoparlanti","cat.az.anelloDim":"4, 6 o 8 casse attorno al pubblico","cat.az.areaStampa":"Area di stampa","cat.az.areaStampaDim":"quale parte del palco esce sul foglio","cat.az.cambiPalco":"Cambi di palco","cat.az.cambiPalcoDim":"chi esce, entra o si sposta durante lo spettacolo","cat.az.channelList":"Channel list","cat.az.channelListDim":"gli ingressi, per il service","cat.az.condividi":"Condividi","cat.az.condividiDim":"un link: chi lo apre vede il palco e le liste","cat.az.coro":"Coro","cat.az.coroDim":"quante voci per sezione, su gradoni, con pianoforte","cat.az.cosaManca":"Cosa manca?","cat.az.cosaMancaDim":"controlla il progetto","cat.az.creaElemento":"Crea elemento","cat.az.creaElementoDim":"disegna o componi, in scala","cat.az.dalComputer":"disponibile dal computer","cat.az.esporta":"Esporta","cat.az.esportaDim":"PDF, PNG, CSV per la console","cat.az.forma":"Forma","cat.az.formaDim":"rettangolo, cerchio, freccia… con colore e testo","cat.az.frequenzeRf":"Frequenze radio (RF)","cat.az.frequenzeRfDim":"si scrivono su ogni radiomic e in-ear","cat.az.funzionePrefisso":"Funzione · ","cat.az.funzioniAvanzate":"Funzioni avanzate","cat.az.funzioniAvanzateDim":"connessioni e liste tecniche: input, cavi, corrente","cat.az.guida":"Guida","cat.az.guidaDim":"cos'è uno stage plot e come si usa","cat.az.importaOrganico":"Importa organico","cat.az.importaOrganicoDim":"da una riga o da Excel, con anteprima","cat.az.luogoDataOra":"Luogo, data e ora","cat.az.luogoDataOraDim":"i dati dell'evento","cat.az.monitorList":"Monitor list","cat.az.monitorListDim":"le mandate degli ascolti","cat.az.nuovaVersione":"Nuova versione","cat.az.nuovaVersioneDim":"copia dell'ultima versione, da cambiare","cat.az.nuovoProgetto":"Nuovo progetto","cat.az.nuovoProgettoDim":"un palco vuoto o da un modello","cat.az.palco":"Palco","cat.az.palcoDim":"blocchi, misure e altezze","cat.az.pedana":"Pedana","cat.az.pedanaDim":"2×1 m · si allunga e ruota","cat.az.planimetria":"Planimetria","cat.az.planimetriaDim":"immagine di sfondo","cat.az.puntiRipristino":"Punti di ripristino","cat.az.puntiRipristinoDim":"tornare a un punto precedente","cat.az.salvaAccedi":"Salva e accedi","cat.az.salvaAccediDim":"I miei progetti, salvataggio online con Google","cat.az.scaletta":"Scaletta","cat.az.scalettaDim":"brani in ordine, con le durate","cat.az.tema":"Tema chiaro / scuro","cat.az.temaDim":"cambia l'aspetto dell'editor","cat.az.testoLibero":"Testo libero","cat.az.testoLiberoDim":"box di testo","cat.az.unitaMisura":"Unità di misura","cat.az.unitaMisuraDim":"metri ⇄ piedi e pollici","cat.backline":"Backline","cat.batteria":"Batteria","cat.chitarreBassi":"Chitarre e bassi","cat.consoleModelli":"Console digitali · modelli","cat.di":"DI","cat.digicoMidas":"DiGiCo · Midas","cat.dispositivi":"Dispositivi","cat.distribuzione":"Distribuzione","cat.djElettronica":"DJ ed elettronica","cat.elettrico":"Elettrico","cat.fillRack":"Fill e rack","cat.formeNote":"Forme e note","cat.generatori":"Generatori","cat.illuminazioneServizio":"Illuminazione di servizio","cat.impiantoPiccolo":"Impianto piccolo","cat.inEarTrasmettitori":"In-ear · trasmettitori","cat.legni":"Legni","cat.luci":"Luci","cat.luciVideo":"Luci e video","cat.mallets":"Mallets","cat.microfoniDi":"Microfoni e DI","cat.monitor":"Monitor","cat.organoClavicembalo":"Organo e clavicembalo","cat.ottoni":"Ottoni","cat.palcoPedane":"Palco e pedane","cat.pedaneGradoni":"Pedane e gradoni","cat.percorsiCavi":"Percorsi cavi","cat.percussioni":"Percussioni","cat.persone":"Persone","cat.postazioniRegia":"Postazioni regia","cat.prese":"Prese","cat.radioRicevitori":"Radiomicrofoni · ricevitori","cat.reteFibra":"Rete · fibra","cat.reteSwitch":"Rete · switch","cat.rigging":"Rigging","cat.scenografia":"Scenografia","cat.sicurezza":"Sicurezza","cat.stageboxCablaggio":"Stagebox e cablaggio","cat.stageboxRackModelli":"Stage box e rack · modelli","cat.strumenti":"Strumenti","cat.subSnake":"Sub-snake analogici · modelli","cat.tastierePiani":"Tastiere e piani","cat.teatro":"Teatro","cat.torri":"Torri","cat.video":"Video","cat.videoStudio":"Video e studio","cat.yamaha":"Yamaha","cosaManca.diDoppia":"DI doppia: «{nome}» porta già la sua DI, probabile canale in più.","cosaManca.diDoppiaPerche":"Accanto a questo strumento c'è anche una DI del catalogo: nella channel list arrivano due canali dove ne basta uno. Se la DI serve davvero (per esempio per una seconda uscita), lascia tutto com'è; altrimenti toglila.","cosaManca.nessunAvviso":"Nessun avviso","cosaManca.nessunAvvisoBreve":"nessun avviso","cosaManca.nessunAvvisoDisegno":"Nessun avviso sul disegno.","cosaManca.nessunaCriticitaDisegno":"Nessuna criticità rilevata sul disegno.","cosaManca.nonVerifica":"L'app non verifica vie di esodo, carichi sospesi e impianti: li verifica chi firma.","cosaManca.sicEstintori":"Nel disegno non c'è nessun estintore.","cosaManca.sicEstintoriPerche":"Per un locale di pubblico spettacolo il DM 19/08/1996 (15.2) ne chiede uno ogni 200 m² di pavimento, almeno 2 per piano. Se ci sono ma non sono disegnati, l'app non lo sa: lo verifica chi firma.","cosaManca.sicFamiglia":"Sicurezza","cosaManca.sicFile":"Platea: file di {fila} sedie di seguito.","cosaManca.sicFilePerche":"Se sono sedie temporanee, il DM 19/08/1996 (3.2) le vuole collegate rigidamente in file, a gruppi di al massimo 10 sedie per fila e 10 file. Applicabilità da verificare con la Commissione.","cosaManca.sicFilePiu":"{blocchi} blocchi di platea hanno file con più di 10 sedie di seguito (fino a {fila}).","cosaManca.sicLucePerche":"Il DM 19/08/1996 (Titolo XIII) vuole l'illuminazione di sicurezza lungo le vie di uscita. L'app guarda solo se c'è una luce disegnata entro 5 m, non misura i lux: lo verifica chi firma l'impianto.","cosaManca.sicLuce_one":"{n} uscita senza una luce di emergenza disegnata vicino.","cosaManca.sicLuce_other":"{n} uscite senza una luce di emergenza disegnata vicino.","cosaManca.sicMostra":"Mostra","cosaManca.sicPalco":"La prima fila di sedie del pubblico è a {dist} dal palco.","cosaManca.sicPalcoPerche":"Il DM 19/08/1996 (5.3) chiede almeno 2 m tra pubblico e scena quando la scena è integrata nella sala: se vale per il tuo palco è da verificare con la Commissione.","cosaManca.sicPalcoTocca":"La prima fila di sedie del pubblico tocca il palco.","cosaManca.sicUsciteNessuna":"Pubblico: {posti} posti a sedere. Nel disegno non c'è nessuna uscita di sicurezza.","cosaManca.sicUscitePerche":"Per un locale con più di 150 persone il DM 19/08/1996 (4.3.2) ne chiede almeno 3, in posizioni ragionevolmente contrapposte. Lo verifica chi firma l'agibilità.","cosaManca.sicUscite_one":"Pubblico: {posti} posti a sedere. Nel disegno c'è {n} uscita di sicurezza.","cosaManca.sicUscite_other":"Pubblico: {posti} posti a sedere. Nel disegno ci sono {n} uscite di sicurezza.","esporta.annulla":"Annulla","esporta.chiudi":"Chiudi","esporta.docComeApp":"Come l'app · {lingua}","esporta.errore":"Errore: {msg}","esporta.foglioCambiScaricato_one":"✓ Foglio dei cambi scaricato ({n} pagina).","esporta.foglioCambiScaricato_other":"✓ Foglio dei cambi scaricato ({n} pagine).","esporta.foglioTeatroScaricato_one":"✓ Foglio per il teatro scaricato ({n} pagina, A4).","esporta.foglioTeatroScaricato_other":"✓ Foglio per il teatro scaricato ({n} pagine, A4).","esporta.generoBreve":"Genero…","esporta.generoFoglioCambi":"Genero il foglio dei cambi…","esporta.generoFoglioTeatro":"Genero il foglio per il teatro…","esporta.generoPalcoEsterni":"Genero il palco per esterni…","esporta.generoPdf":"Genero il PDF…","esporta.orientOrizzontale":"orizzontale","esporta.orientVerticale":"verticale","esporta.pacchettoProgresso":"Genero {i} di {n}: {nome}…","esporta.palcoEsterniScaricato":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}).","esporta.palcoEsterniScaricatoParziale":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}) — stampata solo la parte centrale che ci sta nel foglio.","nodo.info":"Universi: {universi}. Cavo di rete dalla console: {m} m (taglio {taglio}).","nodo.lineeSpente":"Accendi le Linee DMX (pannello di un faro, parte DMX): partiranno dalle porte di questo nodo, con un cavo di rete dalla console.","nodo.nessunUniverso":"Nessun universo su questo nodo: bastano le porte degli altri nodi, o la patch non ha ancora universi.","nodo.porta":"porta {n}","nodo.reteMsg":"Cavo di rete dalla console a «{nome}»: {m} m, oltre i 100 m di un tratto in rame.","nodo.retePerche":"Un cavo Cat5e o Cat6 regge 100 m per tratto: metti uno switch a metà strada (da lì si riparte) o passa in fibra.","nodo.senzaConsole":"Manca la console luci fuori dal rack: il cavo di rete parte da lei.","pa.mistoMsg":"Casse di tipo diverso sullo stesso canale: serve un altro finale o un canale in più.","pa.mistoPerche":"Sub, spie e array non vanno in parallelo sullo stesso canale: hanno risposta e carico diversi. Canali interessati: {canali}. L'export non si ferma.","primoPasso.altro":"Cerca altro ›","primoPasso.basso":"Basso","primoPasso.batteria":"Batteria","primoPasso.chitarra":"Chitarra","primoPasso.gruppo":"Metti il primo elemento sul palco","primoPasso.nota":"Un elemento alla volta, in scala reale.","primoPasso.tastiera":"Tastiera","primoPasso.titolo":"Cosa suona sul tuo palco?","primoPasso.voce":"Voce","primoPasso2.altro":"Altro ›","primoPasso2.chiudi":"Non mostrare più","primoPasso2.gruppo":"Aggiungi altri elementi al palco","primoPasso2.titolo":"E poi?","proprieta.microfono":"Microfono: {nome}","proprieta.microfonoTorna":"Torna al microfono predefinito","tel.cat.aggiungi":"Aggiungi","tel.cat.cerca":"Cerca: chitarra, wedge, cassa attiva…","tel.cat.cercaAria":"Cerca elemento nel catalogo","tel.cat.chiudi":"Chiudi","tel.cat.elementiProgetto":"Elementi di questo progetto","tel.cat.incolla":"Incolla ({n})","tel.cat.mostraTutti":"Mostra tutti (+{n})","tel.cat.nessunElemento":"Nessun elemento trovato","tel.cat.recenti":"Usati di recente","tel.cat.simili":"Nessun risultato esatto per «{q}»: ecco i più simili","tel.lista.nessuno":"Nessuno","tel.lista.scegli":"Scegli {nome}","tel.lista.selezionato_one":"{n} selezionato","tel.lista.selezionato_other":"{n} selezionati","tel.lista.tutti":"Tutti","tel.lista.vuoto":"Il palco è vuoto: premi «Aggiungi» per mettere il primo elemento.","tel.menu.aPosto":"a posto","tel.menu.brano_one":"{n} brano","tel.menu.brano_other":"{n} brani","tel.menu.cambio_one":"{n} cambio","tel.menu.cambio_other":"{n} cambi","tel.menu.daGuardare":"{n} da guardare","tel.menu.daScrivere":"da scrivere","tel.menu.daSistemare":"{n} da sistemare","tel.menu.diTot":"{n} di {tot}","tel.menu.nessuno":"nessuno","tel.menu.spente":"spente","tel.menu.tutteAccese":"tutte accese","tel.palco.misure":"Palco {m}"},"lingue":["en"]};
 var I18N={lang:"it", dict:{it:(I18N_BUILD.it||{})}, caricando:{}, orig:(typeof WeakMap==="function"?new WeakMap():null)};
 
 /* Pseudo-lingua: lettere accentate, testo più lungo del 35 %, segnaposto {x}, tag e &entità intatti */
@@ -22328,7 +22328,7 @@ function cosaMancaFrase(M){
 function cosaMancaBreve(){
   if(!(state.items||[]).length) return "";
   try{ var M=cosaManca(), quante=M.gialli+M.voci.filter(function(x){ return x.rule==="orientamento"; }).length;
-    return M.rossi>0 ? M.rossi+" da sistemare" : (quante>0 ? quante+" da guardare" : (M.firma ? uiT("cosaManca.nessunAvvisoBreve") : "a posto")); }catch(_e){ return ""; }
+    return M.rossi>0 ? uiT("tel.menu.daSistemare",{n:M.rossi}) : (quante>0 ? uiT("tel.menu.daGuardare",{n:quante}) : (M.firma ? uiT("cosaManca.nessunAvvisoBreve") : uiT("tel.menu.aPosto"))); }catch(_e){ return ""; }
 }
 function cosaMancaFamiglia(fam){ return (fam==="Rider" && eventoConferenza()) ? "Scheda" : (fam||"Generale"); }
 /* «Elettrico e Luci da sistemare · Audio da guardare»: mai «tutto ok» se manca qualcosa; una famiglia col rosso non si ripete nel giallo */
@@ -27367,7 +27367,7 @@ function updateHeaderStage(){
   var b0=stageBlocks()[0];
   ["stW","mW"].forEach(function(id){ var e=document.getElementById(id); if(e && document.activeElement!==e) e.value=b0.w/100; });
   ["stD","mD"].forEach(function(id){ var e=document.getElementById(id); if(e && document.activeElement!==e) e.value=b0.d/100; });
-  var ss=document.getElementById("mStageSum"); if(ss) ss.textContent=uTxt("Palco "+misurePalco());   /* in piedi anche la riga del telefono (rilettura #170) */
+  var ss=document.getElementById("mStageSum"); if(ss) ss.textContent=uTxt(uiT("tel.palco.misure",{m:misurePalco()}));   /* in piedi anche la riga del telefono (rilettura #170) */
 }
 /* «16 × 6,5 m»: le misure dell'ingombro totale, con l'unità una volta sola (barra alta e menu del telefono) */
 function misurePalco(w, d){
@@ -27391,7 +27391,7 @@ function dataEventoBreve(){
   if(!state.evDate) return state.evTime||"";
   var d=new Date(state.evDate+"T12:00:00");
   if(!isFinite(d.getTime())) return state.evDate;
-  var s=d.toLocaleDateString("it-IT",{weekday:"short",day:"numeric",month:"short"});
+  var s=d.toLocaleDateString(I18N.lang==="en" ? "en-GB" : "it-IT",{weekday:"short",day:"numeric",month:"short"});
   return s+(state.evTime ? " · "+state.evTime : "");
 }
 /* Titolo/Luogo: campi nell'header (desktop) + pannello Evento (mobile), sincronizzati con lo stato */
@@ -27888,6 +27888,154 @@ function ricordaRecenteCatalogo(k, nome, over){
   a.unshift({k:k, nome:String(nome||TYPES[k].nome), over:over||null});
   try{ localStorage.setItem(CAT_RECENTI_KEY, JSON.stringify(a.slice(0,6))); }catch(e){}
 }
+/* CATALOGO tradotto (L3.1, 09/12/2026). Categorie, sottocategorie e voci fisse: italiano → testo nella lingua dell'app. Le voci del catalogo
+   (strumenti, microfoni…) usano i nomi inglesi già scritti per i PDF (docEnEtichette); chi non ce l'ha resta com'è. Il testo di una voce si riscrive
+   al cambio di lingua (catRilingua), perché il catalogo si costruisce una volta sola all'avvio, in italiano. */
+var CAT_I18N={
+  "Strumenti":function(){ return uiT("cat.strumenti"); },
+  "Persone":function(){ return uiT("cat.persone"); },
+  "Backline":function(){ return uiT("cat.backline"); },
+  "Microfoni e DI":function(){ return uiT("cat.microfoniDi"); },
+  "Monitor":function(){ return uiT("cat.monitor"); },
+  "Audio":function(){ return uiT("cat.audio"); },
+  "Luci e video":function(){ return uiT("cat.luciVideo"); },
+  "Elettrico":function(){ return uiT("cat.elettrico"); },
+  "Palco e pedane":function(){ return uiT("cat.palcoPedane"); },
+  "Dispositivi":function(){ return uiT("cat.dispositivi"); },
+  "Allestimento":function(){ return uiT("cat.allestimento"); },
+  "Archi":function(){ return uiT("cat.archi"); },
+  "DJ ed elettronica":function(){ return uiT("cat.djElettronica"); },
+  "Percussioni":function(){ return uiT("cat.percussioni"); },
+  "Organo e clavicembalo":function(){ return uiT("cat.organoClavicembalo"); },
+  "Tastiere e piani":function(){ return uiT("cat.tastierePiani"); },
+  "Ottoni":function(){ return uiT("cat.ottoni"); },
+  "Legni":function(){ return uiT("cat.legni"); },
+  "Batteria":function(){ return uiT("cat.batteria"); },
+  "Mallets":function(){ return uiT("cat.mallets"); },
+  "Arpa e celesta":function(){ return uiT("cat.arpaCelesta"); },
+  "Chitarre e bassi":function(){ return uiT("cat.chitarreBassi"); },
+  "Aste e microfoni":function(){ return uiT("cat.asteMicrofoni"); },
+  "DI":function(){ return uiT("cat.di"); },
+  "Stagebox e cablaggio":function(){ return uiT("cat.stageboxCablaggio"); },
+  "Stage box e rack · modelli":function(){ return uiT("cat.stageboxRackModelli"); },
+  "Console digitali · modelli":function(){ return uiT("cat.consoleModelli"); },
+  "Radiomicrofoni · ricevitori":function(){ return uiT("cat.radioRicevitori"); },
+  "In-ear · trasmettitori":function(){ return uiT("cat.inEarTrasmettitori"); },
+  "Antenne · splitter e combiner":function(){ return uiT("cat.antenneSplitter"); },
+  "Antenne · modelli":function(){ return uiT("cat.antenneModelli"); },
+  "Rete · switch":function(){ return uiT("cat.reteSwitch"); },
+  "Rete · fibra":function(){ return uiT("cat.reteFibra"); },
+  "Sub-snake analogici · modelli":function(){ return uiT("cat.subSnake"); },
+  "Postazioni regia":function(){ return uiT("cat.postazioniRegia"); },
+  "Yamaha":function(){ return uiT("cat.yamaha"); },
+  "Allen & Heath":function(){ return uiT("cat.allenHeath"); },
+  "DiGiCo · Midas":function(){ return uiT("cat.digicoMidas"); },
+  "Array e sub":function(){ return uiT("cat.arraySub"); },
+  "Fill e rack":function(){ return uiT("cat.fillRack"); },
+  "Impianto piccolo":function(){ return uiT("cat.impiantoPiccolo"); },
+  "Torri":function(){ return uiT("cat.torri"); },
+  "Video":function(){ return uiT("cat.video"); },
+  "Luci":function(){ return uiT("cat.luci"); },
+  "Video e studio":function(){ return uiT("cat.videoStudio"); },
+  "Distribuzione":function(){ return uiT("cat.distribuzione"); },
+  "Generatori":function(){ return uiT("cat.generatori"); },
+  "Percorsi cavi":function(){ return uiT("cat.percorsiCavi"); },
+  "Illuminazione di servizio":function(){ return uiT("cat.illuminazioneServizio"); },
+  "Prese":function(){ return uiT("cat.prese"); },
+  "Pedane e gradoni":function(){ return uiT("cat.pedaneGradoni"); },
+  "Forme e note":function(){ return uiT("cat.formeNote"); },
+  "Accessi":function(){ return uiT("cat.accessi"); },
+  "Scenografia":function(){ return uiT("cat.scenografia"); },
+  "Teatro":function(){ return uiT("cat.teatro"); },
+  "Arredo e leggii":function(){ return uiT("cat.arredoLeggii"); },
+  "Accessori":function(){ return uiT("cat.accessori"); },
+  "Sicurezza":function(){ return uiT("cat.sicurezza"); },
+  "Rigging":function(){ return uiT("cat.rigging"); },
+  "Palco":function(){ return uiT("cat.az.palco"); },
+  "blocchi, misure e altezze":function(){ return uiT("cat.az.palcoDim"); },
+  "Forma":function(){ return uiT("cat.az.forma"); },
+  "rettangolo, cerchio, freccia… con colore e testo":function(){ return uiT("cat.az.formaDim"); },
+  "Pedana":function(){ return uiT("cat.az.pedana"); },
+  "2×1 m · si allunga e ruota":function(){ return uiT("cat.az.pedanaDim"); },
+  "Planimetria":function(){ return uiT("cat.az.planimetria"); },
+  "immagine di sfondo":function(){ return uiT("cat.az.planimetriaDim"); },
+  "Testo libero":function(){ return uiT("cat.az.testoLibero"); },
+  "box di testo":function(){ return uiT("cat.az.testoLiberoDim"); },
+  "Crea elemento":function(){ return uiT("cat.az.creaElemento"); },
+  "disegna o componi, in scala":function(){ return uiT("cat.az.creaElementoDim"); },
+  "disponibile dal computer":function(){ return uiT("cat.az.dalComputer"); },
+  "Cosa manca?":function(){ return uiT("cat.az.cosaManca"); },
+  "controlla il progetto":function(){ return uiT("cat.az.cosaMancaDim"); },
+  "Esporta":function(){ return uiT("cat.az.esporta"); },
+  "PDF, PNG, CSV per la console":function(){ return uiT("cat.az.esportaDim"); },
+  "Channel list":function(){ return uiT("cat.az.channelList"); },
+  "gli ingressi, per il service":function(){ return uiT("cat.az.channelListDim"); },
+  "Monitor list":function(){ return uiT("cat.az.monitorList"); },
+  "le mandate degli ascolti":function(){ return uiT("cat.az.monitorListDim"); },
+  "Scaletta":function(){ return uiT("cat.az.scaletta"); },
+  "brani in ordine, con le durate":function(){ return uiT("cat.az.scalettaDim"); },
+  "Cambi di palco":function(){ return uiT("cat.az.cambiPalco"); },
+  "chi esce, entra o si sposta durante lo spettacolo":function(){ return uiT("cat.az.cambiPalcoDim"); },
+  "Nuova versione":function(){ return uiT("cat.az.nuovaVersione"); },
+  "copia dell'ultima versione, da cambiare":function(){ return uiT("cat.az.nuovaVersioneDim"); },
+  "Importa organico":function(){ return uiT("cat.az.importaOrganico"); },
+  "da una riga o da Excel, con anteprima":function(){ return uiT("cat.az.importaOrganicoDim"); },
+  "Coro":function(){ return uiT("cat.az.coro"); },
+  "quante voci per sezione, su gradoni, con pianoforte":function(){ return uiT("cat.az.coroDim"); },
+  "Frequenze radio (RF)":function(){ return uiT("cat.az.frequenzeRf"); },
+  "si scrivono su ogni radiomic e in-ear":function(){ return uiT("cat.az.frequenzeRfDim"); },
+  "Unità di misura":function(){ return uiT("cat.az.unitaMisura"); },
+  "metri ⇄ piedi e pollici":function(){ return uiT("cat.az.unitaMisuraDim"); },
+  "Salva e accedi":function(){ return uiT("cat.az.salvaAccedi"); },
+  "I miei progetti, salvataggio online con Google":function(){ return uiT("cat.az.salvaAccediDim"); },
+  "Condividi":function(){ return uiT("cat.az.condividi"); },
+  "un link: chi lo apre vede il palco e le liste":function(){ return uiT("cat.az.condividiDim"); },
+  "Luogo, data e ora":function(){ return uiT("cat.az.luogoDataOra"); },
+  "i dati dell'evento":function(){ return uiT("cat.az.luogoDataOraDim"); },
+  "Punti di ripristino":function(){ return uiT("cat.az.puntiRipristino"); },
+  "tornare a un punto precedente":function(){ return uiT("cat.az.puntiRipristinoDim"); },
+  "Area di stampa":function(){ return uiT("cat.az.areaStampa"); },
+  "quale parte del palco esce sul foglio":function(){ return uiT("cat.az.areaStampaDim"); },
+  "Funzioni avanzate":function(){ return uiT("cat.az.funzioniAvanzate"); },
+  "connessioni e liste tecniche: input, cavi, corrente":function(){ return uiT("cat.az.funzioniAvanzateDim"); },
+  "Nuovo progetto":function(){ return uiT("cat.az.nuovoProgetto"); },
+  "un palco vuoto o da un modello":function(){ return uiT("cat.az.nuovoProgettoDim"); },
+  "Guida":function(){ return uiT("cat.az.guida"); },
+  "cos'è uno stage plot e come si usa":function(){ return uiT("cat.az.guidaDim"); },
+  "Tema chiaro / scuro":function(){ return uiT("cat.az.tema"); },
+  "cambia l'aspetto dell'editor":function(){ return uiT("cat.az.temaDim"); },
+  "Anello di altoparlanti":function(){ return uiT("cat.az.anello"); },
+  "4, 6 o 8 casse attorno al pubblico":function(){ return uiT("cat.az.anelloDim"); },
+  "Funzione · ":function(){ return uiT("cat.az.funzionePrefisso"); }
+};
+function catTr(s){
+  var f=CAT_I18N.hasOwnProperty(s) ? CAT_I18N[s] : null; if(f) return f();
+  if(I18N.lang==="en" && typeof docEnEtichette==="function"){ try{ var e=docEnEtichette(s); if(e!=null) return e; }catch(_e){} }
+  return s;
+}
+/* il sottotitolo di una voce fissa («Funzione · …» davanti alle funzioni cercabili) */
+function catDimTr(d){
+  var p="Funzione · "; if(d && d.indexOf(p)===0) return catTr(p)+catTr(d.slice(p.length));
+  return catTr(d);
+}
+/* riscrive i testi del catalogo già costruito (cambio lingua) */
+function catRilingua(){
+  var root=document.getElementById("catalog"); if(!root) return;
+  Array.prototype.forEach.call(root.querySelectorAll("[data-cn]"), function(e){
+    var it=e.getAttribute("data-cn"), v=catTr(it);
+    if(e.tagName==="BUTTON"){ var sp=e.lastElementChild; if(!sp) return; for(var c=sp.firstChild; c; c=c.nextSibling){ if(c.nodeType===3){ c.nodeValue=v; break; } } }
+    else e.textContent=v;
+  });
+  Array.prototype.forEach.call(root.querySelectorAll("button[data-cd]"), function(b){
+    var sm=b.querySelector("small[data-u0]"); if(!sm) return;
+    var d=catDimTr(b.getAttribute("data-cd")); sm.setAttribute("data-u0", d); sm.textContent=uTxt(d);
+  });
+  Array.prototype.forEach.call(root.querySelectorAll(".cat-more"), function(m){ m.textContent=uiT("tel.cat.mostraTutti",{n:m.getAttribute("data-n")}); });
+  var mh=root.querySelector(".cat-sheet-head .cat-sheet-close"); if(mh) mh.setAttribute("aria-label", uiT("tel.cat.chiudi"));
+  var mt=root.querySelector(".cat-sheet-title"); if(mt) mt.textContent=uiT("tel.cat.aggiungi");
+  var se=document.getElementById("catSearch"); if(se){ se.placeholder=uiT("tel.cat.cerca"); se.setAttribute("aria-label", uiT("tel.cat.cercaAria")); }
+  if(window.__renderRecenti) try{ window.__renderRecenti(); }catch(_e){}
+}
 (function buildCatalog(){
   var el = document.getElementById("catalog"), cats={};
   CAT_ORDER.forEach(function(c){ cats[c]=[]; });
@@ -27898,7 +28046,8 @@ function ricordaRecenteCatalogo(k, nome, over){
     var shownDim = dim || TYPES[k].dim;
     b.dataset.miniK=k;                                            /* per rigenerare l'anteprima quando arrivano le illustrazioni */
     if(over) b.dataset.miniOver=JSON.stringify(over);
-    b.innerHTML = miniSvg(k, over)+'<span>'+esc(nome)+(shownDim?'<small data-u0="'+esc(shownDim)+'">'+esc(uTxt(shownDim))+'</small>':'')+'</span>';
+    b.dataset.cn=nome;                                            /* L3.1: l'italiano di partenza, per riscrivere il testo al cambio di lingua */
+    b.innerHTML = miniSvg(k, over)+'<span>'+esc(catTr(nome))+(shownDim?'<small data-u0="'+esc(shownDim)+'">'+esc(uTxt(shownDim))+'</small>':'')+'</span>';
     b.addEventListener("click", function(){ addItem(k, rotPosaCatalogo(k, over?JSON.parse(JSON.stringify(over)):undefined)); ricordaRecenteCatalogo(k, nome, over); renderRecenti(); catCompactSoon(); });
     b.draggable=true;   /* desktop: trascina sul palco per posizionarlo dove vuoi */
     b.addEventListener("dragstart", function(e){
@@ -27914,14 +28063,15 @@ function ricordaRecenteCatalogo(k, nome, over){
   function makeActionBtn(nome, dim, iconType, action, iconHtml){
     var b=document.createElement("button");
     b.dataset.ess="1";   /* le azioni (Violino I/II, Blocco palco, liste…) sono sempre essenziali */
-    b.innerHTML = (iconHtml||miniSvg(iconType||"vln1x2"))+'<span>'+esc(nome)+(dim?'<small data-u0="'+esc(dim)+'">'+esc(uTxt(dim))+'</small>':'')+'</span>';
+    b.dataset.cn=nome; if(dim) b.dataset.cd=dim;                  /* L3.1: italiano di partenza (nome e sottotitolo) */
+    b.innerHTML = (iconHtml||miniSvg(iconType||"vln1x2"))+'<span>'+esc(catTr(nome))+(dim?'<small data-u0="'+esc(catDimTr(dim))+'">'+esc(uTxt(catDimTr(dim)))+'</small>':'')+'</span>';
     b.addEventListener("click", function(){ closeMobileDrawers(); action(); });   /* mobile: chiudi il catalogo, poi mostra il modale/azione */
     return b;
   }
 
   /* mobile: intestazione sticky del bottom-sheet (titolo + chiudi) */
   var mHead=document.createElement("div"); mHead.className="cat-sheet-head";
-  mHead.innerHTML='<span class="cat-sheet-title">Aggiungi</span><button type="button" class="cat-sheet-close danger" aria-label="Chiudi">✕</button>';
+  mHead.innerHTML='<span class="cat-sheet-title">'+esc(uiT("tel.cat.aggiungi"))+'</span><button type="button" class="cat-sheet-close danger" aria-label="'+esc(uiT("tel.cat.chiudi"))+'">✕</button>';
   el.appendChild(mHead);
   mHead.querySelector(".cat-sheet-close").addEventListener("click", closeMobileDrawers);
   chiudiTrascinando(document.getElementById("catalog"), mHead, closeMobileDrawers, ".cat-sheet-close");
@@ -27929,8 +28079,8 @@ function ricordaRecenteCatalogo(k, nome, over){
 
   // campo di ricerca + contenitori (accordion / risultati)
   var search=document.createElement("input");
-  search.type="search"; search.id="catSearch"; search.placeholder="Cerca: chitarra, wedge, cassa attiva…";
-  search.setAttribute("aria-label","Cerca elemento nel catalogo");
+  search.type="search"; search.id="catSearch"; search.placeholder=uiT("tel.cat.cerca");
+  search.setAttribute("aria-label",uiT("tel.cat.cercaAria"));
   el.appendChild(search);
   /* USATI DI RECENTE (13/09, telefono). Chi disegna una band mette quattro wedge e due voci: rifare
      ogni volta categoria → sottocategoria → elemento sono tre tocchi su bersagli da cercare. Qui gli
@@ -27940,9 +28090,9 @@ function ricordaRecenteCatalogo(k, nome, over){
     var rr=catalogRecenti();
     var paste=(typeof clipboard!=="undefined" && clipboard.length) ? clipboard.length : 0;
     rec.hidden = !rr.length && !paste;
-    rec.innerHTML = rec.hidden ? "" : '<div class="cat-rec-h">Usati di recente</div><div class="cat-rec">'
-      + (paste ? '<button type="button" class="cat-rec-paste" data-paste="1">Incolla ('+paste+')</button>' : '')
-      + rr.map(function(r, i){ return '<button type="button" data-rec="'+i+'">'+esc(r.nome)+'</button>'; }).join("") + '</div>';
+    rec.innerHTML = rec.hidden ? "" : '<div class="cat-rec-h">'+esc(uiT("tel.cat.recenti"))+'</div><div class="cat-rec">'
+      + (paste ? '<button type="button" class="cat-rec-paste" data-paste="1">'+esc(uiT("tel.cat.incolla",{n:paste}))+'</button>' : '')
+      + rr.map(function(r, i){ return '<button type="button" data-rec="'+i+'">'+esc(catTr(r.nome))+'</button>'; }).join("") + '</div>';
   }
   rec.addEventListener("click", function(e){
     var p=e.target.closest("[data-paste]"); if(p){ closeMobileDrawers(); pasteClip(); return; }
@@ -27988,7 +28138,7 @@ function ricordaRecenteCatalogo(k, nome, over){
       return subMap[sub];
     }
     function addToGroup(sub, btn){ var g=rhythmGroup(sub); g.count++;
-      g.head.innerHTML='<span class="caret">▸</span><span>'+esc(sub)+'</span><span class="count">'+g.count+'</span>';
+      g.head.innerHTML='<span class="caret">▸</span><span data-cn="'+esc(sub)+'">'+esc(catTr(sub))+'</span><span class="count">'+g.count+'</span>';
       g.body.appendChild(btn); n++; }
     if(c==="Palco e pedane"){
       /* La PEDANA sta di nuovo fra gli elementi (Simone 27/07, dopo la prova sul campo): serve anche
@@ -28241,16 +28391,16 @@ function ricordaRecenteCatalogo(k, nome, over){
         });
         var left=g.body.querySelectorAll("button").length;
         if(left===0){ g.head.style.display="none"; g.body.style.display="none"; }
-        else g.head.innerHTML='<span class="caret">▸</span><span>'+esc(g.name)+'</span><span class="count">'+left+'</span>';
+        else g.head.innerHTML='<span class="caret">▸</span><span data-cn="'+esc(g.name)+'">'+esc(catTr(g.name))+'</span><span class="count">'+left+'</span>';
       });
       if(restN){
-        var more=document.createElement("button"); more.type="button"; more.className="cat-more"; more.textContent="Mostra tutti (+"+restN+")";
+        var more=document.createElement("button"); more.type="button"; more.className="cat-more"; more.setAttribute("data-n",restN); more.textContent=uiT("tel.cat.mostraTutti",{n:restN});
         more.addEventListener("click", function(e){ e.stopPropagation(); rest.classList.add("open"); more.style.display="none"; });
         body.appendChild(more); body.appendChild(rest);
       }
     }
     head.innerHTML='<span class="caret">▸</span>'
-      +'<span class="cat-name">'+esc(c)+'</span>'
+      +'<span class="cat-name" data-cn="'+esc(c)+'">'+esc(catTr(c))+'</span>'
       +'<span class="count">'+n+'</span>';
     head.addEventListener("click", function(){
       var willOpen = !body.classList.contains("open");
@@ -28371,7 +28521,7 @@ function ricordaRecenteCatalogo(k, nome, over){
   var CUST_ICON='<svg class="mini" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect x="5.5" y="8" width="21" height="16" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3.5 2.5"/><path d="M16 12.5v7M12.5 16h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   function creaElemento(){ custDisegnaArea(""); }
   /* il sottotitolo del telefono: dove si fa (il CSS mostra .cust-pc o .cust-tel). Anche nei risultati della ricerca (telDim) */
-  function telefonoDice(b, testo){ var sm=b && b.querySelector("small"); if(!sm) return b; sm.classList.add("cust-pc"); sm.insertAdjacentHTML("afterend", '<small class="cust-tel">'+esc(testo)+'</small>'); return b; }
+  function telefonoDice(b, testo){ var sm=b && b.querySelector("small"); if(!sm) return b; sm.classList.add("cust-pc"); sm.insertAdjacentHTML("afterend", '<small class="cust-tel" data-cn="'+esc(testo)+'">'+esc(catTr(testo))+'</small>'); return b; }
   pin.appendChild(telefonoDice(makeActionBtn("Crea elemento","disegna o componi, in scala", null, creaElemento, CUST_ICON), "disponibile dal computer"));
   pin.lastChild.classList.add("cust-no", "cust-crea");
   var creaBtn=pin.lastChild;   /* si nasconde/mostra secondo custIngressiAttivi() (vedi __catCustomAggiorna) */
@@ -28426,7 +28576,7 @@ function ricordaRecenteCatalogo(k, nome, over){
     var firma=JSON.stringify(L.map(function(m){ return [m.id, m.nome, m.w, m.d, (m.membri||[]).length, (m.shapes||[]).length]; }));
     if(firma===ccFirma && ccRif.length===L.length && L.every(function(m, i){ return m===ccRif[i]; })) return false;
     ccFirma=firma; ccRif=L.slice();
-    cc.innerHTML=L.length ? '<h4>Elementi di questo progetto</h4>' : "";
+    cc.innerHTML=L.length ? '<h4>'+esc(uiT("tel.cat.elementiProgetto"))+'</h4>' : "";
     for(var i=entries.length-1; i>=0; i--) if(entries[i].custModello) entries.splice(i, 1);
     L.forEach(function(m){
       var np=(m.membri||[]).length, dim=custMisura(m.w, m.d)+(np ? " · con "+(np===1 ? "1 elemento" : np+" elementi") : "");
@@ -28519,11 +28669,11 @@ function ricordaRecenteCatalogo(k, nome, over){
     }
     var matched=searchMatches(q);   /* match permissivo su nome+categoria+alias, senza accenti, priorità al nome */
     var cerca=this.value;   /* il testo com'è scritto (q è in minuscolo): diventa il nome proposto */
-    if(!matched.length){ results.innerHTML='<div class="nores">Nessun elemento trovato</div>';
+    if(!matched.length){ results.innerHTML='<div class="nores">'+esc(uiT("tel.cat.nessunElemento"))+'</div>';
       crealoBtn(results, cerca, false);
       if(q.length>=2 && q!==__lastNoRes){ __noResTimer=setTimeout(function(){ __lastNoRes=q; try{ track("search_no_results",{q:q.slice(0,40)}); }catch(e){} }, 900); }   /* cosa cercano gli utenti e non trovano (segnale per il catalogo) */
       return; }
-    if(matched.simili){ var nota=document.createElement("div"); nota.className="simili-nota"; nota.textContent="Nessun risultato esatto per «"+cerca.trim()+"»: ecco i più simili"; results.appendChild(nota); }
+    if(matched.simili){ var nota=document.createElement("div"); nota.className="simili-nota"; nota.textContent=uiT("tel.cat.simili",{q:cerca.trim()}); results.appendChild(nota); }
     if(matched.tipo==="parziale" && q.length>=2 && q!==__lastNoRes){ __noResTimer=setTimeout(function(){ __lastNoRes=q; try{ track("search_no_results",{q:q.slice(0,40), from:"parziale"}); }catch(e){} }, 900); }   /* trovato solo per una parte delle parole: la parte che manca è una lacuna vera (la colonna `from` la distingue dai refusi, che non si registrano: hanno trovato) */   /* refuso: non è la stessa cosa di una ricerca che trova */
     matched.forEach(function(e){
       var b=e.action ? makeActionBtn(e.nome, e.fn ? "Funzione · "+e.dim : e.dim, e.icon||"vln1x2", e.action, e.iconHtml) : makeBtn(e.k, e.nome, e.over, e.dim);
@@ -29432,14 +29582,14 @@ function renderMobileList(){
   var cnt=document.getElementById("mListCount"); if(cnt) cnt.textContent=rows.length;
   body.innerHTML = rows.length ? rows.map(function(r){
     return '<div class="ml-row'+(r.scelto?' on':'')+'">'+
-      '<button type="button" class="ml-chk" role="checkbox" aria-checked="'+(r.scelto?'true':'false')+'" aria-label="Scegli '+esc(r.nome)+'" data-chk="'+esc(r.id)+'"></button>'+
+      '<button type="button" class="ml-chk" role="checkbox" aria-checked="'+(r.scelto?'true':'false')+'" aria-label="'+esc(uiT("tel.lista.scegli",{nome:r.nome}))+'" data-chk="'+esc(r.id)+'"></button>'+
       '<button type="button" class="ml-main" data-go="'+esc(r.id)+'"><span class="ml-nome">'+esc(r.nome)+'</span>'+(r.sub?'<span class="ml-sub">'+esc(r.sub)+'</span>':'')+'</button></div>';
-  }).join("") : '<p class="ml-vuoto">Il palco è vuoto: premi «Aggiungi» per mettere il primo elemento.</p>';
+  }).join("") : '<p class="ml-vuoto">'+esc(uiT("tel.lista.vuoto"))+'</p>';
   var bar=document.getElementById("mListBar"); if(bar) bar.hidden = n===0;
-  var bn=document.getElementById("mListSelN"); if(bn) bn.textContent = n===1 ? "1 selezionato" : n+" selezionati";
+  var bn=document.getElementById("mListSelN"); if(bn) bn.textContent = uiT("tel.lista.selezionato",{n:n});
   var al=document.getElementById("mListAlign"); if(al) al.disabled = n<2;   /* in fila si mette almeno una coppia */
-  var inc=document.getElementById("mListPaste"); if(inc){ inc.hidden = !clipboard.length; inc.textContent = "Incolla ("+clipboard.length+")"; }
-  var tutti=document.getElementById("mListAll"); if(tutti) tutti.textContent = (rows.length && n>=rows.length) ? "Nessuno" : "Tutti";
+  var inc=document.getElementById("mListPaste"); if(inc){ inc.hidden = !clipboard.length; inc.textContent = uiT("tel.cat.incolla",{n:clipboard.length}); }
+  var tutti=document.getElementById("mListAll"); if(tutti) tutti.textContent = (rows.length && n>=rows.length) ? uiT("tel.lista.nessuno") : uiT("tel.lista.tutti");
 }
 (function(){
   var cat=document.getElementById("catalog"), bd=document.getElementById("mobBackdrop");
@@ -29496,14 +29646,14 @@ function renderMobileList(){
      volta che il menu si apre, così non serve ricordarsi di aggiornarle da venti punti diversi. */
   function renderMobileMenu(){
     function txt(id, v){ var e=document.getElementById(id); if(e) e.textContent=v; }
-    txt("mMenuLuogo", state.luogo || "da scrivere");
-    txt("mMenuData", dataEventoBreve() || "da scrivere");
-    txt("mMenuScaletta", scalettaRigaBreve() || "da scrivere");
-    txt("mMenuCambi", cambiRigaBreve() || "nessuno");
+    txt("mMenuLuogo", state.luogo || uiT("tel.menu.daScrivere"));
+    txt("mMenuData", dataEventoBreve() || uiT("tel.menu.daScrivere"));
+    txt("mMenuScaletta", scalettaRigaBreve() || uiT("tel.menu.daScrivere"));
+    txt("mMenuCambi", cambiRigaBreve() || uiT("tel.menu.nessuno"));
     txt("mMenuManca", cosaMancaBreve());
     txt("mMenuStage", uTxt(misurePalco()));
     var nf=FUNZIONI.filter(function(f){ return funzOn(f.id); }).length;
-    txt("mMenuFunz", nf===0 ? "spente" : nf===FUNZIONI.length ? "tutte accese" : (nf+" di "+FUNZIONI.length));
+    txt("mMenuFunz", nf===0 ? uiT("tel.menu.spente") : nf===FUNZIONI.length ? uiT("tel.menu.tutteAccese") : uiT("tel.menu.diTot",{n:nf,tot:FUNZIONI.length}));
     var th=document.getElementById("mThemeRow");
     if(th) th.setAttribute("aria-checked", document.body.classList.contains("dark") ? "true" : "false");
     var rr=document.getElementById("mRotRow");
@@ -30964,7 +31114,7 @@ var _scFirma=null;
 function scalettaVoci(){ return Array.isArray(state.scaletta) ? state.scaletta : []; }
 function scalettaRigaBreve(){
   var d=scalettaList(); if(!d.count) return "";
-  return (d.brani===1 ? "1 brano" : d.brani+" brani")+(d.tot ? " · "+d.totTxt : "");
+  return uiT("tel.menu.brano",{n:d.brani})+(d.tot ? " · "+d.totTxt : "");
 }
 function renderScalettaPanel(){
   document.body.classList.toggle("scaletta-edit", scalettaEdit);
@@ -46364,7 +46514,7 @@ function cambioBannerAggiorna(){
 
 /* ───── il pannello «Cambi di palco» (come Scaletta: si apre dalle Liste, dal menu del telefono, dalla ricerca) ───── */
 var _cbFirma=null;
-function cambiRigaBreve(){ var n=cambiLista().length; return n ? (n===1 ? "1 cambio" : n+" cambi") : ""; }
+function cambiRigaBreve(){ var n=cambiLista().length; return n ? uiT("tel.menu.cambio",{n:n}) : ""; }
 function cambiSolaLettura(){ return !!(window.__projLocked || window.__verChiusa || foreignDoc() || document.body.classList.contains("consult-viewer")); }
 function renderCambiPanel(){
   document.body.classList.toggle("cambi-edit", cambiEdit);
@@ -47721,6 +47871,7 @@ function i18nLinguaCambiata(){
   try{
     if(typeof state==="undefined" || !state) return;
     docEsteroSincronizza();
+    try{ catRilingua(); updateHeaderStage(); if(typeof renderMobileMenu==="function") renderMobileMenu(); if(typeof renderMobileList==="function") renderMobileList(); }catch(_e){}   /* L3.1: catalogo, riga delle misure, Menu ed elenco del telefono */
     if(docLinguaScelta()===""){ render(); if(typeof renderProps==="function") renderProps(); }
   }catch(_e){}
 }

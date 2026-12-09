@@ -10835,7 +10835,7 @@ t("crea elemento: ingressi dal catalogo e dalla ricerca senza risultati", () => 
   ok(/nome:"Crea elemento"[\s\S]{0,200}noQuick:true/.test(appjs), "anche nella ricerca");
   ok(/Non c'è\? <b>Crealo<\/b>|Non c'è\? Crealo/.test(appjs), "«Non c'è? Crealo» in fondo alla ricerca");
   ok(/makeActionBtn\("Testo libero"[\s\S]{0,1500}makeActionBtn\("Crea elemento"/.test(appjs), "subito dopo Testo libero, ultimo del blocco");
-  ok(/nome:"Testo libero"[\s\S]{0,1500}nome:"Crea elemento"/.test(appjs), "e nella ricerca accanto a Testo libero");
+  ok(/nome:"Testo libero"[\s\S]{0,1800}nome:"Crea elemento"/.test(appjs), "e nella ricerca accanto a Testo libero");
   ok(/cust-crealo cust-crealo-fondo/.test(appjs), "anche in fondo ai risultati non vuoti");
   const voce = A.__catEntries.find(e => e.nome === "Crea elemento");
   ok(voce && voce.noQuick && voce.custNo, "fuori dalla ricerca rapida e dall'editor aperto");
@@ -38102,7 +38102,7 @@ t("Unità nell'editor: ogni «N m / N cm» dei testi dell'interfaccia passa da u
     A.state.items.pop();
   });
   ok(/if\(docUnita\(\)!=="m"\) _scena=docSvgUnita\(_scena\)/.test(leggiTemplate()), "render() passa il disegno da docSvgUnita");
-  ok(/ss\.textContent=uTxt\("Palco "\+misurePalco\(\)\)/.test(leggiTemplate()) && /txt\("mMenuStage", uTxt\(misurePalco\(\)\)\)/.test(leggiTemplate()), "la misura del palco nella riga del telefono e nel Menu passa da uTxt (rilettura #170)");
+  ok(/ss\.textContent=uTxt\(uiT\("tel\.palco\.misure",\{m:misurePalco\(\)\}\)\)/.test(leggiTemplate()) && /txt\("mMenuStage", uTxt\(misurePalco\(\)\)\)/.test(leggiTemplate()), "la misura del palco nella riga del telefono e nel Menu passa da uTxt (rilettura #170)");
 });
 
 t("Unità nell'editor: i campi del pannello in piedi (6' 7\", mai 6.562), senza arrotondare i cm esistenti", () => {
@@ -40883,7 +40883,7 @@ t("I18N L3.0: Esporta — la prima voce dice «Come l'app · Italiano» o «· E
   eq(it["esporta.docComeApp"], "Come l'app · {lingua}", "italiano identico a prima («Come l'app · Italiano»)"); eq(en["esporta.docComeApp"], "Same as the app · {lingua}");
   ok(src.indexOf('<option value="" selected>Come l\'app · Italiano</option>') > -1, "il testo di partenza dell'HTML è quello di sempre");
   ok(/l\.options && l\.options\[0\] && l\.options\[0\]\.value===""\) l\.options\[0\]\.textContent=uiT\("esporta\.docComeApp",\{lingua: \(typeof I18N!=="undefined" && I18N\.lang==="en"\) \? "English" : "Italiano"\}\)/.test(src), "la voce segue la lingua dell'app (non quella del documento)");
-  ok(/function i18nLinguaCambiata\(\)\{[\s\S]*?docEsteroSincronizza\(\);\s*if\(docLinguaScelta\(\)===""\)\{ render\(\);/.test(src), "se il progetto non ha scelta, palco e pannelli si ridisegnano");
+  ok(/function i18nLinguaCambiata\(\)\{[\s\S]*?docEsteroSincronizza\(\);[\s\S]{0,400}?if\(docLinguaScelta\(\)===""\)\{ render\(\);/.test(src), "se il progetto non ha scelta, palco e pannelli si ridisegnano");
   ok(/i18nApplica\(\);\s*try\{ if\(typeof i18nLinguaCambiata==="function"\) i18nLinguaCambiata\(\); \}catch\(e\)\{\}/.test(readFileSync(join(root, "src/i18n.js"), "utf8")), "i18nImposta avvisa l'app dopo aver cambiato i testi");
   /* a runtime: con l'app in inglese e nessuna scelta la funzione riallinea il menu e il badge (DOM finto del loader: basta che non lanci e non salvi) */
   const l0 = A.I18N.lang; reset();
