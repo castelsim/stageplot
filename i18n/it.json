@@ -266,6 +266,8 @@
   "cosaManca.sicUscite_one": "Pubblico: {posti} posti a sedere. Nel disegno c'è {n} uscita di sicurezza.",
   "cosaManca.sicUscite_other": "Pubblico: {posti} posti a sedere. Nel disegno ci sono {n} uscite di sicurezza.",
   "cosaManca.sicUscitePerche": "Per un locale con più di 150 persone il DM 19/08/1996 (4.3.2) ne chiede almeno 3, in posizioni ragionevolmente contrapposte. Lo verifica chi firma l'agibilità.",
+  "cosaManca.diDoppia": "DI doppia: «{nome}» porta già la sua DI, probabile canale in più.",
+  "cosaManca.diDoppiaPerche": "Accanto a questo strumento c'è anche una DI del catalogo: nella channel list arrivano due canali dove ne basta uno. Se la DI serve davvero (per esempio per una seconda uscita), lascia tutto com'è; altrimenti toglila.",
   "cosaManca.sicEstintori": "Nel disegno non c'è nessun estintore.",
   "cosaManca.sicEstintoriPerche": "Per un locale di pubblico spettacolo il DM 19/08/1996 (15.2) ne chiede uno ogni 200 m² di pavimento, almeno 2 per piano. Se ci sono ma non sono disegnati, l'app non lo sa: lo verifica chi firma.",
   "cosaManca.sicPalco": "La prima fila di sedie del pubblico è a {dist} dal palco.",

@@ -31232,7 +31232,62 @@ ta("service worker: i file che non sono l'editor restano «prima la copia» (ven
 
 ta("service worker: il precache dell'installazione scarica dal server, non dalla cache HTTP", async () => {
   const B = swBanco({ rete: (v) => Promise.resolve(v("x")) });
-  const attese = []; B.handlers.install({ waitUntil: (p) => attese.push(p) }); await Promise.all(attese);
+  const attese = []; B.handlers.install({ waitUntil: (p) => attese.push(p) }); 
+/* ============ DI DOPPIA (09/12/2026, ok di Simone 08/12): voce INFORMATIVA di «Cosa manca?», una DI del catalogo accanto a uno strumento che ha già la sua ============ */
+const ddVoci = () => A.cosaManca().voci.filter((v) => v.rule === "di-doppia");
+const ddLibera = (tipo, x, y) => { const d = add(tipo || "dimono", x, y); d.x = x; d.y = y; delete d.diFor; A.__cabRes = null; return d; };
+t("DI doppia · DI del catalogo accanto a stage piano, ampli basso o basso con postazione: una voce informativa, mai gialla", () => {
+  for (const tipo of ["stagepiano", "bassamp", "bassstand"]) {
+    for (const di of ["dimono", "distereo"]) {
+      reset(); const s = add(tipo, 300, 300); s.x = 300; s.y = 300; ddLibera(di, 400, 300);
+      const v = ddVoci(); eq(v.length, 1, tipo + "/" + di);
+      eq([v[0].grav, v[0].lvl, v[0].fam, v[0].fonte], ["info", "info", "Audio", "audio"], "mai rosso né giallo");
+      eq(v[0].msg, "DI doppia: «" + s.label + "» porta già la sua DI, probabile canale in più.");
+      ok(s.label, "lo strumento ha un nome (etichetta automatica)");
+      eq(v[0].azioni.map((x) => x.label), ["Mostra"], "solo «Mostra»: togliere il canale resta all'utente");
+    }
+  }
+  reset(); const p = add("stagepiano", 300, 300); p.label = "Tasti Anna"; ddLibera("dimono", 350, 300);
+  ok(ddVoci()[0].msg.includes("«Tasti Anna»"), "il nome scelto dall'utente");
+});
+t("DI doppia · non cambia voto, verdetto, riga «Rider pronto», conteggi né il report PDF (la voce è sola informazione)", () => {
+  reset(); const s = add("stagepiano", 300, 300); s.x = 300; s.y = 300; A.__cabRes = null;
+  const prima = A.cosaManca(), fr0 = A.cosaMancaFrase(prima), sc0 = A.auditEngine().score, f0 = A.auditEngine().findings.length;
+  ddLibera("dimono", 400, 300);
+  const dopo = A.cosaManca(); ok(ddVoci().length === 1);
+  eq([dopo.rossi, dopo.gialli, dopo.verdetto, A.cosaMancaFrase(dopo)], [prima.rossi, prima.gialli, prima.verdetto, fr0], "stessi conteggi e stessa frase");
+  eq([A.auditEngine().score, A.auditEngine().findings.length], [sc0, f0], "il voto dell'audit non si muove");
+  ok(dopo.info === prima.info + 1, "solo il conteggio delle informazioni sale");
+  ok(!A.cosaManca().voci.some((v) => v.rule === "di-doppia" && v.fonte === "sicurezza"), "non è una voce del blocco «Sicurezza», l'unico che entra nel PDF");
+  eq(ddVoci()[0].msgDoc, undefined, "nessun testo per il documento: il PDF non la riporta");
+});
+t("DI doppia · NON scatta: DI associata, DI lontana, altro strumento più vicino, basso senza DI propria, DI sotto zona, DI in rack", () => {
+  reset(); add("stagepiano", 300, 300);
+  eq(ddVoci().length, 0, "la DI generata dello strumento (diFor) non è un doppione");
+  reset(); { const s = add("stagepiano", 300, 300); s.x = 300; s.y = 300; ddLibera("dimono", 300 + 301, 300); eq(ddVoci().length, 0, "301 cm: oltre i 3 m"); }
+  reset(); { const s = add("stagepiano", 300, 300); s.x = 300; s.y = 300; ddLibera("dimono", 300 + 300, 300); eq(ddVoci().length, 1, "300 cm esatti: dentro"); }
+  reset(); { const s = add("stagepiano", 300, 300); s.x = 300; s.y = 300; ddLibera("dimono", 300, 300 + 301); eq(ddVoci().length, 0, "301 cm in verticale: la distanza è in due dimensioni"); }
+  reset(); { const s = add("stagepiano", 300, 300); s.x = 300; s.y = 300; ddLibera("dimono", 300 + 215, 300 + 215); eq(ddVoci().length, 0, "diagonale 215+215: 304 cm veri, fuori"); }
+  reset(); { const s = add("stagepiano", 300, 300); s.x = 300; s.y = 300; ddLibera("dimono", 400, 300); const c = add("cantante", 430, 300); c.x = 430; c.y = 300; A.__cabRes = null; eq(ddVoci().length, 0, "un cantante più vicino: la DI può essere sua, nel dubbio si tace"); }
+  reset(); { const s = add("gtacustica", 300, 300); s.x = 300; s.y = 300; ddLibera("dimono", 400, 300); eq(ddVoci().length, 0, "chitarra acustica con una DI in più: resta «legittima» (regola di-orfana)"); }
+  reset(); { const s = add("bassstand", 300, 300); s.x = 300; s.y = 300; s.tapLine = false; s.ampli = true; s.ampMic = true; A.__cabRes = null;
+    ok(!A.cabItemInputs(s).some((c) => c.mic === "DI"), "preparazione: basso con la sola ripresa dell'ampli");
+    ddLibera("dimono", 400, 300); eq(ddVoci().length, 0, "il basso senza DI propria ha bisogno di quella accanto"); }
+  reset(); { const s = add("stagepiano", 300, 300); s.x = 300; s.y = 300; const d = ddLibera("dimono", 400, 300); d.ownMic = false; const z = add("miczone", 360, 300); z.w = 600; z.d = 400; A.__cabRes = null;
+    eq(A.itemChannels(d), 0, "preparazione: sotto la zona la DI non ha canali"); eq(ddVoci().length, 0, "nessun canale di troppo"); }
+  reset(); { const s = add("stagepiano", 300, 300); s.x = 300; s.y = 300; const d = ddLibera("dimono", 400, 300); d.rackId = "r1"; eq(ddVoci().length, 0, "DI dentro un rack"); }
+  reset(); eq(ddVoci().length, 0, "palco vuoto"); ddLibera("dimono", 400, 300); eq(ddVoci().length, 0, "una DI da sola (playback) è una scelta");
+});
+t("DI doppia · il più vicino decide; due DI doppie = due voci; «Mostra» seleziona DI e strumento; in inglese", () => {
+  reset(); const s = add("stagepiano", 300, 300); s.x = 300; s.y = 300; const k = add("tastiera", 1000, 300); k.x = 1000; k.y = 300;
+  const d1 = ddLibera("dimono", 400, 300), d2 = ddLibera("distereo", 500, 300);
+  eq(ddVoci().length, 2, "una voce per DI"); eq(new Set(ddVoci().map((v) => v.id)).size, 2, "id distinti");
+  const lingua = A.I18N.lang, dizio = A.I18N.dict.en;
+  try { A.I18N.dict.en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8")); A.I18N.lang = "en"; ok(ddVoci()[0].msg.startsWith("Double DI: \"" + s.label + "\""), ddVoci()[0].msg); } finally { A.I18N.lang = lingua; A.I18N.dict.en = dizio; }
+  ok(/DI doppia/.test(ddVoci()[0].msg), "in italiano di serie");
+  reset();   /* i test asincroni in coda (planimetria PDF) leggono lo stato alla fine: non si lascia niente sul palco */
+});
+await Promise.all(attese);
   ok(B.cache.precache && B.cache.precache.length >= 3, "precache fatto");
   ok(B.cache.precache.every((r) => r.cache === "reload"), "ogni file con cache:reload");
   ok(B.cache.precache.some((r) => r.url === "/app.js"), "fra cui app.js");
