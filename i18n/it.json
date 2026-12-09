@@ -701,5 +701,6 @@
   "pan.dividi": "⇱ Dividi in elementi",
   "pan.podio": "Podio",
   "pan.talkback": "Microfono talkback (parla a tecnici e musicisti)",
-  "pan.tipoMicrofono": "Tipo microfono"
+  "pan.tipoMicrofono": "Tipo microfono",
+  "esporta.scaricaPng": "Scarica immagine (PNG)"
 }

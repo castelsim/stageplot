@@ -701,5 +701,6 @@
   "pan.dividi": "⇱ Split into items",
   "pan.podio": "Podium",
   "pan.talkback": "Talkback microphone (speaks to the crew and the musicians)",
-  "pan.tipoMicrofono": "Microphone type"
+  "pan.tipoMicrofono": "Microphone type",
+  "esporta.scaricaPng": "Download image (PNG)"
 }
