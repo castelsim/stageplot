@@ -29011,6 +29011,42 @@ t("primoPasso2Decidi: chi vede la riga «E poi?» e con quali tasti", () => {
   ok(d({ elementi: 2, tipi: ["cantante", "batteria", "gtstand", "bassstand", "tastiera"] }) === null, "se i cinque tasti sono già tutti posati: niente riga vuota");
   ok(A.primoPasso2Decidi(null) === null && A.primoPasso2Decidi(undefined) === null, "senza dati: no");
 });
+t("invitoCasaDecidi: quando compare l'invito «non perdere il palco» (M2 mobile)", () => {
+  const base = { mobile: true, standalone: false, utente: false, altrui: false, bloccato: false, pp2: false, interrotto: false, gia: false, ios: true, android: false, elementi: 3, esportato: false };
+  const d = (o) => A.invitoCasaDecidi(Object.assign({}, base, o));
+  ok(d({}) === "ios", "iPhone in Safari, 3° elemento: invito iOS (due passi)");
+  ok(d({ ios: false, android: true }) === "android", "Android con beforeinstallprompt: invito «Installa»");
+  ok(d({ ios: true, android: true }) === "ios", "se per assurdo fossero veri entrambi: iOS (ordine fisso)");
+  ok(d({ ios: false, android: false }) === null, "né iOS-Safari né Android installabile (Chrome iOS, Instagram, Firefox…): niente invito");
+  ok(d({ elementi: 2 }) === null && d({ elementi: 1 }) === null && d({ elementi: 0 }) === null, "sotto 3 elementi e senza export: niente");
+  ok(d({ elementi: 2, esportato: true }) === "ios" && d({ elementi: 1, esportato: true }) === "ios", "dopo il primo export compare anche con 1-2 elementi");
+  ok(d({ elementi: 0, esportato: true }) === null, "export con palco vuoto: niente");
+  ok(d({ elementi: 40 }) === "ios", "oltre il 3° resta valido");
+  ok(d({ mobile: false }) === null, "sul computer mai");
+  ok(d({ standalone: true }) === null, "app già aggiunta alla Home (display-mode standalone): mai");
+  ok(d({ utente: true }) === null, "con un account il progetto è già online: mai");
+  ok(d({ altrui: true }) === null && d({ bloccato: true }) === null, "mai in sola lettura/documento altrui né a progetto bloccato");
+  ok(d({ pp2: true }) === null, "non convive con la riga «E poi?»: se c'è, aspetta");
+  ok(d({ interrotto: true }) === null, "non sopra finestre e pannelli aperti");
+  ok(d({ gia: true }) === null, "già mostrato/spento (✕, Installa, Accedi): una volta sola");
+  ok(A.invitoCasaDecidi(null) === null && A.invitoCasaDecidi(undefined) === null && A.invitoCasaDecidi({}) === null, "senza dati: no");
+  ok(d({ elementi: "3" }) === "ios", "elementi come testo: contati comunque");
+});
+t("invito «non perdere il palco»: sorgenti (una chiave di interfaccia, mai nel PDF/progetto, persist silenzioso, tooltip del chip)", () => {
+  const i0 = appjs.indexOf("var INVITO_CASA_KEY"), i1 = appjs.indexOf("invitoCasaPersisti, {once:true");
+  const blocco = appjs.slice(i0, i1 + 120);
+  ok(i0 > 0 && i1 > i0 && blocco.length > 2500, "il blocco c'è");
+  const scritte = [...blocco.matchAll(/localStorage\.setItem\(\s*"([^"]+)"/g)].map((m) => m[1]);
+  ok(scritte.length >= 1 && scritte.every((k) => k === "sp_invitoCasa"), "l'unica cosa che scrive è la chiave di interfaccia sp_invitoCasa (" + scritte.join(",") + ")");
+  ok(A.USCITA_TIENI_LOCAL.sp_invitoCasa, "sp_invitoCasa resta all'uscita dall'account");
+  ok(!/usoConta\(|fetch\(|track\(|gtag|sendBeacon|state\.[a-zA-Z_]+\s*=[^=]/.test(blocco), "nessun evento, nessuna rete, nessuna scrittura nel progetto");
+  ok(/navigator\.storage\.persist\(\)/.test(appjs) && /Firefox\|FxiOS/.test(blocco), "persist() silenzioso, non su Firefox (lì apre una domanda)");
+  ok(/beforeinstallprompt/.test(blocco) && /display-mode: standalone/.test(blocco) && /navigator\.standalone/.test(blocco), "Android da beforeinstallprompt; standalone riconosciuto su iOS e Android");
+  ok(/CriOS\|FxiOS/.test(blocco) && /Instagram/.test(blocco), "iOS: solo Safari vero (non Chrome/Firefox/Instagram)");
+  ok(/invitoCasaEsportato=true/.test(appjs), "l'export (track) accende «dopo il primo export»");
+  ok(/uiT\("docState\.tipLocaleTel"\)/.test(appjs), "il chip «Su questo dispositivo» dice la cosa vera in una frase");
+  ok(!/invitoCasa|sp_invitoCasa/.test(appjs.slice(appjs.indexOf("function stageSceneSvg"), appjs.indexOf("function stageSceneSvg") + 20000)), "niente nel disegno (stageSceneSvg)");
+});
 t("«E poi?»: sorgenti (stessi tasti e stesso gesto, una chiave di interfaccia, fascia riservata, mai nel PDF, nessun evento)", () => {
   const i0 = appjs.indexOf("function primoPasso2Decidi"), i1 = appjs.indexOf("function stageLayerMarkup");
   const blocco = appjs.slice(i0, i1);
