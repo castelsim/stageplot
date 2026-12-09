@@ -29646,7 +29646,7 @@ function catRilingua(){
   var LISTA_ICON='<svg class="mini" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M11 9h14M11 16h14M11 23h14"/><circle cx="6.5" cy="9" r="1.2"/><circle cx="6.5" cy="16" r="1.2"/><circle cx="6.5" cy="23" r="1.2"/></svg>';
   var VAR_ICON='<svg class="mini" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="10" height="10" rx="1.5"/><rect x="18" y="4" width="10" height="10" rx="1.5"/><rect x="11" y="18" width="10" height="10" rx="1.5"/></svg>';
   entries.push({nome:"Channel list", fn:true, dim:"gli ingressi, per il service", noQuick:true, iconHtml:LISTA_ICON, action:function(){ apriListaDaRicerca("cabin"); },
-                kw:"channel list input list lista canali lista ingressi ingressi canali patch list"});
+                kw:"channel list input list lista canali lista ingressi ingressi canali patch list lista microfoni elenco microfoni lista mic elenco mic mic list microphone list"});
   entries.push({nome:"Monitor list", fn:true, dim:"le mandate degli ascolti", noQuick:true, iconHtml:LISTA_ICON, action:function(){ apriListaDaRicerca("cabout"); },
                 kw:"monitor list output list lista monitor lista uscite mandate mix ascolti", qaCede:"monitor"});
   entries.push({nome:"Scaletta", fn:true, dim:"brani in ordine, con le durate", noQuick:true, iconHtml:LISTA_ICON, action:function(){ if(!scalettaEdit) toggleScaletta(); },
@@ -50670,7 +50670,7 @@ function pdfChannelPage(doc, L, paperKey){
        `pdfPages`): vive quanto la finestra, e alla riapertura si riparte da qui. */
     window.__pdfListaFmt={formato:"semplice", perPagina:32, outFormato:"semplice"}; window.__pdfListaFmt.cambiFormato="b"; renderListaFormato();   /* formato della channel list: a ogni apertura da Semplice (12/11) */
     _pdfPillSel={};
-    var _tel=false; try{ _tel=isMobile(); }catch(_e){}   /* M1: da telefono «Solo palco» di serie */
+    var _tel=false; try{ _tel=m1Attivo(); }catch(_e){}   /* M1: «Solo palco» di serie solo con il layout telefono di M1 (≤720 px o ≤880 px in orizzontale basso); iPad = computer (Simone 09/12) */
     if(pdfScelteEsporta(_pdfTechPages,_tel).preselezione==="scheda") pdfScelteEsporta(_pdfTechPages,_tel).sugg.forEach(function(k){ _pdfPillSel[k]=true; });
     _prodOpen=false;
     pdfRenderPills();

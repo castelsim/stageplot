@@ -1,0 +1,33 @@
+/* Banco di prova nel browser dell'INTESTAZIONE (lotto «piccoli» 09/12/2026), FUORI dalla CI come gli altri e2e-esporta.
+   Criterio: da 1024 a 1920 px (con 1180/1194 = iPad in orizzontale, che conta come computer) nessun controllo della riga alta
+   (BUTTON/SELECT/A/INPUT) si sovrappone a un altro, in particolare nulla finisce sotto il gruppo «Esporta / Condividi / Accedi»;
+   la riga non scorre in orizzontale. Con 1 e 3 versioni, funzioni di base e «tutte le funzioni».
+   Uso: node test/e2e-esporta/intestazione.mjs [cartella-foto] */
+import { chromium, pagina } from "./comune.mjs";
+import { mkdirSync } from "node:fs"; import { join } from "node:path";
+const OUT = process.argv[2]; if (OUT) mkdirSync(OUT, { recursive: true });
+let n = 0, ko = 0; const ok = (c, m) => { n++; if (!c) { ko++; console.log("  ✗", m); } else console.log("  ✓", m); };
+const b = await chromium.launch();
+const misura = (p) => p.evaluate(() => {
+  const hdr = document.querySelector("header");
+  const els = [...hdr.querySelectorAll("button,select,a,input")].filter((e) => { const q = e.getBoundingClientRect(); const cs = getComputedStyle(e);
+    return q.width > 8 && q.height > 8 && q.top < 70 && cs.visibility !== "hidden" && cs.display !== "none" && !e.hidden && cs.opacity !== "0" && e.type !== "hidden" && !e.closest(".hdr-variants > *"); });   /* le schede delle versioni scorrono DENTRO la loro pastiglia (variantBar, misurata): non sono controlli liberi */
+  const r = els.map((e) => { const q = e.getBoundingClientRect(); return { t: (e.id || e.className || e.textContent || e.tagName).toString().trim().slice(0, 18), l: Math.round(q.left), r: Math.round(q.right) }; });
+  const ov = [];
+  for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) { const a = r[i], c = r[j];
+    if (c.l < a.r - 1 && c.r > a.l + 1) ov.push(a.t + " " + a.l + "-" + a.r + " × " + c.t + " " + c.l + "-" + c.r); }
+  return { ov: ov.slice(0, 5), scroll: hdr.scrollWidth - hdr.clientWidth };
+});
+for (const w of [1024, 1100, 1180, 1194, 1280, 1366, 1440, 1536, 1680, 1920]) for (const tutte of [0, 1]) for (const vers of [1, 3]) {
+  const { ctx, p } = await pagina(b, [w, 800, false]);
+  await p.evaluate(([tutte, vers]) => {
+    if (tutte) { const c = document.getElementById("funzTutte"); if (c) { c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); } }
+    for (let i = 1; i < vers; i++) { try { window.nuovaVersione ? window.nuovaVersione() : document.querySelector(".vtab-add").click(); } catch (e) {} }
+  }, [tutte, vers]);
+  await p.waitForTimeout(700);
+  const m = await misura(p);
+  ok(m.ov.length === 0 && m.scroll <= 1, w + " px, " + (tutte ? "tutte le funzioni" : "funzioni di base") + ", " + vers + " versioni: nessuna sovrapposizione" + (m.ov.length ? " — " + m.ov.join(" | ") : "") + (m.scroll > 1 ? " — scorre di " + m.scroll : ""));
+  if (OUT && vers === 3 && tutte) await p.screenshot({ path: join(OUT, `intestazione_${w}.png`), clip: { x: 0, y: 0, width: w, height: 70 } });
+  await ctx.close();
+}
+await b.close(); console.log(`\n${n - ko}/${n} ok`); process.exit(ko ? 1 : 0);

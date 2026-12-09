@@ -95,11 +95,12 @@ console.log("== computer (1280×800): niente cambia");
   await ctx.close();
 }
 
-console.log("== tablet in verticale (810×1080): resta il foglio del computer");
-{
-  const { ctx, p } = await apri([810, 1080, true]);
+for (const [nome, vista] of [["iPad mini", [744, 1133, true]], ["tablet 810", [810, 1080, true]], ["iPad Air", [820, 1180, true]], ["iPad Pro 11", [834, 1194, true]]]) {
+  console.log("== " + nome + " in verticale (" + vista[0] + "×" + vista[1] + "): iPad = computer (Simone 09/12)");
+  const { ctx, p } = await apri(vista);
   const m = await misura(p);
-  ok(!m.classi.includes("m1") && !m.opz && m.formato, "810 px in verticale: nessun cambio di layout");
+  ok(!m.classi.includes("m1") && !m.opz && m.formato, "nessun cambio di layout");
+  ok(m.scheda === "true" && m.solo === "false", "il PDF di serie e' «Palco e scheda tecnica», come sul computer");
   await ctx.close();
 }
 
