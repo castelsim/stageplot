@@ -347,3 +347,46 @@ test("4l. in italiano senza chiave: nessuna scrittura, nessun download, nessun D
   assert.equal(m.I18N.lang, "it"); assert.equal(toccato, false); assert.deepEqual(chiesti, []);
   assert.deepEqual(st.log, ["get:sp_lang"], "l'unica cosa che fa è leggere la chiave");
 });
+
+/* ---------- L3.1 (09/12/2026): telefono, catalogo e pannello dell'elemento ---------- */
+test("4m. L3.1 telefono: dock, Menu, elenco «Sul palco», barra in alto e «Nuovo palco» non hanno testo italiano senza marcatore", () => {
+  const a = template.indexOf('<nav id="mDock"'), b = template.indexOf("<!-- pannello Esporta");
+  const c = template.indexOf('<div class="modal" id="stageSize"'), d = template.indexOf("<!-- Adatta a un palco di misura diversa");
+  const e = template.indexOf('<div id="mTop">'), f = template.indexOf("<header>", e);
+  assert.ok(a > 0 && b > a && c > 0 && d > c && e > 0 && f > e, "le zone esistono");
+  const TOKEN = /<!--[\s\S]*?-->|<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>|<[^>]*>|[^<]+/g;
+  const AMMESSI = new Set(["Italiano", "English", "m", "cm", "25 cm", "50 cm", "1 m", "Richiedi musicisti →", "m + ft-in"]);   /* nomi di lingua, unità e il link a Orchestre (non tradotto: strategia § 3) */
+  const resto = [];
+  for (const zona of [template.slice(a, b), template.slice(c, d), template.slice(e, f)]) {
+    for (const tok of zona.match(TOKEN) || []) {
+      if (tok[0] !== "<") { const t = tok.replace(MARC, "").replace(/\s+/g, " ").trim(); if (t && /[A-Za-zÀ-ÿ]{2}/.test(t) && !AMMESSI.has(t)) resto.push("T:" + t); continue; }
+      if (/^<(!--|script|style)/i.test(tok)) continue;
+      for (const m of tok.matchAll(/\s(title|aria-label|placeholder)="([^"]*)"/g)) if (!m[2].includes("⟦") && /[A-Za-zÀ-ÿ]{2}/.test(m[2])) resto.push("A:" + m[2]);
+    }
+  }
+  assert.deepEqual(resto, [], "testi italiani senza marcatore nel telefono: " + resto.slice(0, 5).join(" | "));
+});
+
+test("4n. L3.1 le chiavi del telefono, del catalogo e del pannello esistono in italiano e in inglese con gli stessi segnaposto; l'inglese non è l'italiano (salvo i nomi uguali)", () => {
+  const en = leggiJson("i18n/en.json");
+  const SAME = new Set(["Backline", "Audio", "DMX", "DI", "Menu", "Rigging", "Video", "Yamaha", "Allen & Heath", "DiGiCo · Midas", "Mallets", "Stage box", "Mono", "Stereo", "Account", "App", "Standard", "standard", "Personal mixer", "In-ear (bodypack)", "es. KM184", "Area", "Monitor list", "Channel list", "Palco 12 m", "Etichetta", "Online · ", "Lavalier", "Account"]);
+  const chiavi = Object.keys(it).filter((k) => /^(tel|cat|pan|palco)\./.test(k));
+  assert.ok(chiavi.length > 300, "ci sono (" + chiavi.length + ")");
+  for (const k of chiavi) {
+    assert.ok(en[k] != null && en[k] !== "", "manca in inglese: " + k);
+    assert.equal(segnaposto(en[k]), segnaposto(it[k]), "segnaposto diversi: " + k);
+    if (!SAME.has(it[k])) assert.notEqual(en[k], it[k], "inglese uguale all'italiano: " + k + " «" + it[k] + "»");
+  }
+});
+
+test("4o. L3.1 il catalogo e il pannello riscrivono i testi al cambio di lingua: catRilingua e panRilingua partono da i18nLinguaCambiata, e ogni voce della mappa chiama uiT con la sua chiave", () => {
+  const hook = template.slice(template.indexOf("function i18nLinguaCambiata(){"), template.indexOf("function docEsteroSincronizza()"));
+  assert.match(hook, /catRilingua\(\);\s*panRilingua\(\);/);
+  assert.match(hook, /renderMobileMenu/); assert.match(hook, /renderMobileList/); assert.match(hook, /setDocState\(window\.__docStateUltimo\)/);
+  for (const nome of ["CAT_I18N", "PAN_I18N"]) {
+    const i = template.indexOf("var " + nome + "={"), j = template.indexOf("\n};", i);
+    const righe = template.slice(i, j).split("\n").slice(1).filter((r) => r.trim());
+    assert.ok(righe.length > 50 || nome === "PAN_I18N", nome + " ha le sue voci");
+    for (const r of righe) { const m = /function\(\)\{ return uiT\("([A-Za-z0-9_.]+)"\); \}/.exec(r); assert.ok(m && it[m[1]] != null, nome + ": riga senza chiave valida: " + r.slice(0, 60)); }
+  }
+});

@@ -10848,7 +10848,7 @@ t("crea elemento: ingressi dal catalogo e dalla ricerca senza risultati", () => 
   ok(/nome:"Crea elemento"[\s\S]{0,200}noQuick:true/.test(appjs), "anche nella ricerca");
   ok(/Non c'è\? <b>Crealo<\/b>|Non c'è\? Crealo/.test(appjs), "«Non c'è? Crealo» in fondo alla ricerca");
   ok(/makeActionBtn\("Testo libero"[\s\S]{0,1500}makeActionBtn\("Crea elemento"/.test(appjs), "subito dopo Testo libero, ultimo del blocco");
-  ok(/nome:"Testo libero"[\s\S]{0,1500}nome:"Crea elemento"/.test(appjs), "e nella ricerca accanto a Testo libero");
+  ok(/nome:"Testo libero"[\s\S]{0,1800}nome:"Crea elemento"/.test(appjs), "e nella ricerca accanto a Testo libero");
   ok(/cust-crealo cust-crealo-fondo/.test(appjs), "anche in fondo ai risultati non vuoti");
   const voce = A.__catEntries.find(e => e.nome === "Crea elemento");
   ok(voce && voce.noQuick && voce.custNo, "fuori dalla ricerca rapida e dall'editor aperto");
@@ -23249,10 +23249,12 @@ t("l'aiuto non manda a cercare un pannello che su quello schermo non c'è", () =
      Là si dice la cosa che serve subito; il resto si scopre toccando. */
   const h = appjs.slice(appjs.indexOf('t.id="dragHint"'), appjs.indexOf('t.id="dragHint"') + 900);
   ok(/isMobile\(\)/.test(h), "l'aiuto guarda che schermo è");
-  ok(/pannello a destra/.test(h), "col mouse dice dov'e' il pannello");
-  ok(/Toccalo per il nome/.test(h), "col dito dice cosa fare, senza nominare pannelli");
+  /* dal 09/12 (I18N L3.1) i due testi stanno in i18n/it.json: il sorgente chiama uiT("tel.peek.trascina") / uiT("tel.peek.trascinaPc") */
+  const itj = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8"));
+  ok(/uiT\("tel\.peek\.trascinaPc"\)/.test(h) && /pannello a destra/.test(itj["tel.peek.trascinaPc"]), "col mouse dice dov'e' il pannello");
+  ok(/uiT\("tel\.peek\.trascina"\)/.test(h) && /Toccalo per il nome/.test(itj["tel.peek.trascina"]), "col dito dice cosa fare, senza nominare pannelli");
   /* E il testo del telefono dev'essere corto, o torna a coprire il palco. */
-  const mob = (h.match(/\? "([^"]+)"/) || ["", ""])[1];
+  const mob = itj["tel.peek.trascina"];
   ok(mob.length > 0 && mob.length < 70, "e sta in due righe: " + mob.length + " caratteri — «" + mob + "»");
   ok(!/pannello in basso/.test(h), "su telefono non si manda a cercare un pannello");
 });
@@ -38151,7 +38153,7 @@ t("Unità nell'editor: ogni «N m / N cm» dei testi dell'interfaccia passa da u
     A.state.items.pop();
   });
   ok(/if\(docUnita\(\)!=="m"\) _scena=docSvgUnita\(_scena\)/.test(leggiTemplate()), "render() passa il disegno da docSvgUnita");
-  ok(/ss\.textContent=uTxt\("Palco "\+misurePalco\(\)\)/.test(leggiTemplate()) && /txt\("mMenuStage", uTxt\(misurePalco\(\)\)\)/.test(leggiTemplate()), "la misura del palco nella riga del telefono e nel Menu passa da uTxt (rilettura #170)");
+  ok(/ss\.textContent=uTxt\(uiT\("tel\.palco\.misure",\{m:misurePalco\(\)\}\)\)/.test(leggiTemplate()) && /txt\("mMenuStage", uTxt\(misurePalco\(\)\)\)/.test(leggiTemplate()), "la misura del palco nella riga del telefono e nel Menu passa da uTxt (rilettura #170)");
 });
 
 t("Unità nell'editor: i campi del pannello in piedi (6' 7\", mai 6.562), senza arrotondare i cm esistenti", () => {
@@ -40932,7 +40934,7 @@ t("I18N L3.0: Esporta — la prima voce dice «Come l'app · Italiano» o «· E
   eq(it["esporta.docComeApp"], "Come l'app · {lingua}", "italiano identico a prima («Come l'app · Italiano»)"); eq(en["esporta.docComeApp"], "Same as the app · {lingua}");
   ok(src.indexOf('<option value="" selected>Come l\'app · Italiano</option>') > -1, "il testo di partenza dell'HTML è quello di sempre");
   ok(/l\.options && l\.options\[0\] && l\.options\[0\]\.value===""\) l\.options\[0\]\.textContent=uiT\("esporta\.docComeApp",\{lingua: \(typeof I18N!=="undefined" && I18N\.lang==="en"\) \? "English" : "Italiano"\}\)/.test(src), "la voce segue la lingua dell'app (non quella del documento)");
-  ok(/function i18nLinguaCambiata\(\)\{[\s\S]*?docEsteroSincronizza\(\);\s*if\(docLinguaScelta\(\)===""\)\{ render\(\);/.test(src), "se il progetto non ha scelta, palco e pannelli si ridisegnano");
+  ok(/function i18nLinguaCambiata\(\)\{[\s\S]*?docEsteroSincronizza\(\);[\s\S]{0,900}?if\(docLinguaScelta\(\)===""\)\{ render\(\);/.test(src), "se il progetto non ha scelta, palco e pannelli si ridisegnano");
   ok(/i18nApplica\(\);\s*try\{ if\(typeof i18nLinguaCambiata==="function"\) i18nLinguaCambiata\(\); \}catch\(e\)\{\}/.test(readFileSync(join(root, "src/i18n.js"), "utf8")), "i18nImposta avvisa l'app dopo aver cambiato i testi");
   /* a runtime: con l'app in inglese e nessuna scelta la funzione riallinea il menu e il badge (DOM finto del loader: basta che non lanci e non salvi) */
   const l0 = A.I18N.lang; reset();
@@ -46829,5 +46831,22 @@ t("L2 sicurezza · in inglese: pannello e PDF senza italiano", () => {
   } finally { A.I18N.lang = lingua; A.I18N.dict.en = dizio; if (prima === undefined) delete A.state.docLang; else A.state.docLang = prima; reset(); }
 });
 await Promise.all(attese);   /* i test asincroni registrati dopo il primo «await» (Versioni L4) si aspettano prima del riepilogo */
+t("I18N L3.1: catalogo e pannello dell'elemento seguono la lingua dell'app (categorie, sottocategorie, voci fisse, plurali del telefono); in italiano restano com'erano", () => {
+  const en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+  const l0 = A.I18N.lang, d0 = A.I18N.dict.en;
+  try {
+    A.I18N.dict.en = en; A.I18N.lang = "en";
+    eq(A.catTr("Strumenti"), "Instruments", "categoria"); eq(A.catTr("Percussioni"), "Percussion", "sottocategoria"); eq(A.catTr("Palco"), "Stage", "voce fissa");
+    eq(A.catDimTr("Funzione · salvataggio"), "Feature · salvataggio", "il prefisso delle funzioni cercabili"); eq(A.catDimTr("box di testo"), "text box", "sottotitolo");
+    eq(A.catTr("Nome che non c'è"), "Nome che non c'è", "una voce sconosciuta resta com'è, mai vuota"); eq(A.catTr("Chitarra elettrica"), "Electric guitar", "un elemento del catalogo usa il nome inglese già scritto per i PDF"); eq(A.catTr("Violino"), "Violin");
+    eq(A.panTr("Disegno"), "Drawing", "gruppo del pannello"); eq(A.panTr("Opzioni tecniche"), "Technical options"); eq(A.panTr("Titolo mai visto"), "Titolo mai visto");
+    eq(A.uiT("tel.lista.selezionato", { n: 1 }), "1 selected"); eq(A.uiT("tel.menu.cambio", { n: 2 }), "2 changeovers"); eq(A.uiT("tel.menu.brano", { n: 1 }), "1 song");
+    A.I18N.lang = "it";
+    eq(A.catTr("Strumenti"), "Strumenti"); eq(A.catTr("Palco"), "Palco"); eq(A.catTr("Chitarra elettrica"), "Chitarra elettrica", "in italiano i nomi restano quelli di sempre"); eq(A.catDimTr("Funzione · x"), "Funzione · x"); eq(A.panTr("Disegno"), "Disegno");
+    eq(A.uiT("tel.lista.selezionato", { n: 1 }), "1 selezionato"); eq(A.uiT("tel.lista.selezionato", { n: 3 }), "3 selezionati"); eq(A.uiT("tel.menu.cambio", { n: 1 }), "1 cambio"); eq(A.uiT("tel.menu.brano", { n: 4 }), "4 brani");
+    eq(A.uiT("tel.palco.misure", { m: "12 × 8 m" }), "Palco 12 × 8 m", "la riga del telefono è identica a prima");
+  } finally { A.I18N.lang = l0; if (d0) A.I18N.dict.en = d0; else delete A.I18N.dict.en; }
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
