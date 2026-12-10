@@ -23802,6 +23802,10 @@ t("Esporta rifiniture: avvisi compatti (titolo sempre, «Dettagli» da 2 avvisi 
   ok(/\.px-compatti \.px-det:not\(\.aperto\)\{display:none\}/.test(stylesCss), "in modo compatto i dettagli si nascondono, salvo aperti");
   ok(!/\.px-compatti[^{]*\{[^}]*display:none[^}]*\}/.test(stylesCss.replace(/\.px-compatti \.px-det:not\(\.aperto\)\{display:none\}/, "")), "e niente altro viene nascosto dal modo compatto (nessun avviso perso)");
   ok(/\.px-compatti #pdfFileName\{[^}]*white-space:nowrap[^}]*text-overflow:ellipsis[^}]*\}/.test(stylesCss) && (appjs.match(/_(?:fn|nf)\.title=_(?:fn|nf)\.textContent/g) || []).length === 2, "27/11: in modo compatto il nome del file sta su una riga (con una versione andava a capo e la finestra scorreva), intero nel tooltip");
+  { // 10/12: schermi bassi (1280×720): da #274 il piede ha anche «Scarica immagine (PNG)» e il corpo dell'Esporta scorreva (12 px con 2 avvisi, 56 con 0)
+    const m = stylesCss.match(/@media\(min-width:721px\) and \(max-height:820px\)\{([^@]*?)\n\}/), r = m ? m[1] : "";
+    ok(/\.mcard\.pdf-export:not\(\.m1\)\{max-height:calc\(100vh - 32px\);max-height:calc\(100dvh - 32px\)\}/.test(r) && /\.pdf-export:not\(\.m1\) \.pdf-sheet\{--px-prev-h:calc\(54vh - 32px\)\}/.test(r),
+      "10/12: sotto gli 820 px di altezza la finestra Esporta (non quella del telefono M1) usa lo schermo fino a 16 px dai bordi e l'anteprima scende a 54vh-32px: a 1280×720 il corpo non scorre (prova nel browser: test/e2e-esporta/schermi.mjs)"); }
   ok(/class="px-fuori"/.test(appjs) && /\.px-fuori::before\{content:" \\00b7/.test(stylesCss), "il piè mette il «·» come stile sul solo desktop");
   eq(A.pdfInfoFuori.length >= 0, true, "pdfInfoFuori resta com'era (il separatore lo toglie il chiamante)");
 });
