@@ -26881,8 +26881,8 @@ t("il bottone del PDF torna vivo alla fine dell'export, non a cronometro", () =>
   ok(!/setTimeout\(function\(\)\{ b\.disabled=false; b\.textContent=_t; \}, 2500\)/.test(appjs),
      "sparito il cronometro da 2500 ms");
   const h = appjs.slice(appjs.indexOf("function run(){\n      b.disabled=true;"), appjs.indexOf("function run(){\n      b.disabled=true;") + 800);
-  /* 01/10: a export riuscito compare anche la riga verso la consulenza; `fine` resta in entrambi i rami */
-  ok(/p\.then\(function\(\)\{ fine\(\); pdfConsulenzaMostra\(\); \}, fine\)/.test(h), "il bottone si riaccende quando l'export ha finito");
+  /* 10/12: tolta la riga verso la consulenza; `fine` resta in entrambi i rami */
+  ok(/p\.then\(fine, fine\)/.test(h), "il bottone si riaccende quando l'export ha finito");
   ok(/if\(b\.disabled\) return;/.test(appjs), "e finché è spento non riparte");
   /* Il ramo d'errore («non entra nemmeno a 1:500») esce presto: se tornasse undefined il bottone
      resterebbe spento per sempre. Deve rispondere un thenable anche lì. */
@@ -28924,24 +28924,29 @@ t("fornito da nel PDF della channel list: segni, legende e il riquadro «Chi for
   reset();
 });
 
-console.log("\n— Dopo l'export: una riga verso la consulenza (01/10/2026) —");
+console.log("\n— Dopo l'export niente più invito alla revisione a 29 € (10/12/2026) —");
 
-/* Il momento in cui chi ha disegnato si chiede se il documento regge davanti al service è subito dopo
-   l'export. Una riga, non un popup; mai su un documento altrui (viewer o sessione consulenza), dove
-   l'invito sarebbe rivolto alla persona sbagliata. */
-t("consulenzaDopoExport: sul proprio documento propone la revisione, con il link alla pagina", () => {
-  const txt = A.consulenzaDopoExport(false);
-  ok(typeof txt === "string" && /href="\/consulenza\/"/.test(txt), "manca il link a /consulenza/");
-  ok(/29 €/.test(txt), "dice da quanto si parte");
-});
-t("consulenzaDopoExport: su un documento altrui non dice niente", () => {
-  eq(A.consulenzaDopoExport(true), null);
-});
-t("la riga esiste nel template, nascosta finché non c'è stato un export, e compare solo a export riuscito", () => {
+/* La riga «Vuoi che lo controlli un tecnico prima di mandarlo? Revisione da 29 €» (01/10/2026) è stata tolta
+   per decisione del proprietario: niente invito a pagamento dentro l'app. Tolta per intero: funzione,
+   elemento, stile, chiamate; e con lei il link «Consulenza tecnica →» della finestra cloud e i rimandi
+   alla revisione a pagamento nella scheda Guida. La modalità consulenza (?view=) resta: serve ad altro. */
+t("dopo l'export non c'è più la riga verso la revisione a pagamento", () => {
+  const shell = leggiShell();
   const src = leggiTemplate();
-  ok(/<p class="hint" id="pdfConsulenza" hidden><\/p>/.test(src), "la riga nasce nascosta");
-  ok(/p\.then\(function\(\)\{ fine\(\); pdfConsulenzaMostra\(\); \}, fine\)/.test(appjs), "si mostra dopo il then, non nel catch");
-  ok(/#pdfConsulenza\{/.test(stylesCss), "ha il suo stile");
+  for (const [dove, testo] of [["template", src], ["app.js", appjs], ["shell", shell], ["styles.css", stylesCss]]) {
+    ok(!/pdfConsulenza/.test(testo), dove + ": resta un riferimento a #pdfConsulenza");
+    ok(!/consulenzaDopoExport/.test(testo), dove + ": resta consulenzaDopoExport");
+    ok(!/Revisione da 29/.test(testo), dove + ": resta l'invito «Revisione da 29 €»");
+  }
+  eq(typeof A.consulenzaDopoExport, "undefined", "la funzione esiste ancora nel sandbox");
+  ok(/p\.then\(fine, fine\); else fine\(\);/.test(appjs), "il bottone si riaccende comunque a export finito, in entrambi i rami");
+});
+t("nell'app nessun altro link verso la consulenza a pagamento", () => {
+  const shell = leggiShell();
+  const tutto = shell + "\n" + appjs;
+  ok(!/href="\/consulenza\/"/.test(tutto), "c'è ancora un link a /consulenza/ nell'app");
+  ok(!/Consulenza tecnica →/.test(appjs), "resta il link della finestra cloud");
+  ok(/__consultMode/.test(appjs), "ma la modalità consulenza (?view=) resta");
 });
 
 console.log("\n— Esporta si fa notare una volta sola + «Dai un nome al palco» (14/11/2026) —");

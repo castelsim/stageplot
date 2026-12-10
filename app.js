@@ -6246,20 +6246,6 @@ function confirmDeleteVariant(id){
    non deve toccare il localStorage, che il boot ripristina come documento dell'utente (altrimenti al
    ritorno sulla home ci si ritrova il progetto altrui come proprio, e l'autosave ne creerebbe una copia cloud). */
 function foreignDoc(){ return !!window.__consultMode || document.body.classList.contains("viewmode"); }
-/* Dopo l'export del PDF: il momento in cui chi ha disegnato si chiede se il documento regge davanti al
-   service. Una riga verso la consulenza, mai su un documento altrui (viewer, sessione consulenza).
-   `foreign` esplicito per i test: nel sandbox il DOM finto rende foreignDoc() sempre vero. */
-function consulenzaDopoExport(foreign){
-  if(foreign===undefined) foreign=foreignDoc();
-  if(foreign) return null;
-  return 'Vuoi che lo controlli un tecnico prima di mandarlo? <a href="/consulenza/" target="_blank" rel="noopener">Revisione da 29 €</a>.';
-}
-function pdfConsulenzaMostra(){
-  var el=document.getElementById("pdfConsulenza"); if(!el) return;
-  var t=consulenzaDopoExport();
-  if(t===null){ el.hidden=true; return; }
-  el.innerHTML=t; el.hidden=false;
-}
 /* ===== BLOCCO PROGETTI: sola-lettura del progetto cloud bloccato (spec 13/07) =====
    window.__projLocked = il progetto cloud APERTO è bloccato → editor sola-lettura.
    Difesa in profondità: (1) guardie di persistenza (persist/autosave/save no-op), (2) CSS body.proj-ro
@@ -49713,7 +49699,7 @@ document.getElementById("bPdf").addEventListener("click", function(){ if(window.
       var p=null;
       try{ p=exportPdf(paper.value, pdfScaleValue(), pdfOrientValue(paper.value, pdfScaleValue(), header.value), header.value); }
       catch(e){ fine(); throw e; }
-      if(p && typeof p.then==="function") p.then(function(){ fine(); pdfConsulenzaMostra(); }, fine); else { fine(); pdfConsulenzaMostra(); }
+      if(p && typeof p.then==="function") p.then(fine, fine); else fine();   /* 10/12/2026: tolta la riga verso la revisione a pagamento dopo l'export (decisione del proprietario) */
     }
     pdfGateErrori(run);   /* il gate sugli errori critici (M-04) è una funzione sola: lo usano anche il pacchetto e l'export */
   });
@@ -51111,8 +51097,7 @@ function maybeAskStageSize(explicit){
       '<a href="#" id="cloudRubrica" style="display:block;margin-top:12px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">La mia rubrica…</a>'+
       '<a href="#" id="cloudVersioni" style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">Punti di ripristino…</a>'+
       /* Inventario (16/11): attrezzatura numerata con QR. Solo un link: la sezione sta in /inventario/ e non tocca chi fa stage plot. */
-      '<a href="/inventario/" target="_blank" rel="noopener" id="cloudInventario" style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">Inventario attrezzatura (con QR)…</a>'+
-      '<a href="/consulenza/" target="_blank" rel="noopener" style="display:block;margin-top:6px;text-align:center;color:var(--accent);font-weight:600;text-decoration:none;font-size:13px;padding:6px">Consulenza tecnica →</a>';
+      '<a href="/inventario/" target="_blank" rel="noopener" id="cloudInventario" style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">Inventario attrezzatura (con QR)…</a>';
     document.getElementById("cloudSignout").addEventListener("click", signOut);
     var cercaEl=document.getElementById("cloudCerca");
     if(cercaEl) cercaEl.addEventListener("input", function(){
