@@ -24,7 +24,7 @@
      due release nello stesso giorno restano distinguibili in telemetria e supporto. In locale/dev
      resta il placeholder. La sentinella del VALORE è distinta dall'identificatore window.__BUILD_ID__
      così il sed della CI non tocca il nome della variabile. -->
-<script>window.__APP_VERSION__="2026.12.09";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
+<script>window.__APP_VERSION__="2026.12.10";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
 <script>/* Handler globale errori (audit R1): un'eccezione non gestita non deve lasciare l'UI muta.
   Log in console + un avviso discreto (throttled), rassicurando che il lavoro non è andato perso.
   Ignora il rumore: "Script error." cross-origin ed errori di caricamento risorse (img/script/link). */
@@ -4596,6 +4596,14 @@ body.dark .pdf-export .px-det-b{color:#6fd3c6}
 .pdf-export.px-compatti .pdf-exp-side{gap:6px}
 /* il nome del file è una riga sola (27/11): con una versione («Stage plot - v1 del 27-11-2026 - A4 orizz 1-200.pdf») andava a capo e la finestra eccedeva di 5 px; intero nel tooltip */
 .pdf-export.px-compatti #pdfFileName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* SCHERMI BASSI (10/12/2026): da #274 il piede ha anche «Scarica immagine (PNG)», la riga di stato va su 3 righe e a 1280×720 con 2 avvisi
+   il corpo scorreva di 12 px («Altre opzioni» tagliata). Sotto gli 820 px di altezza la finestra può usare lo schermo fino a 16 px dai bordi
+   (88vh lasciava 86 px vuoti) e a 720 px l'anteprima scende di 15 px: con 0 avvisi il piede può avere anche il consiglio «Passa ad A3» (110 px).
+   Il telefono (M1) ha le sue regole. */
+@media(min-width:721px) and (max-height:820px){
+  .modal .mcard.pdf-export:not(.m1){max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px)}
+  .pdf-export:not(.m1) .pdf-sheet{--px-prev-h:calc(54vh - 32px)}   /* a 720 px: 357 invece di 372 (lo limita la larghezza); da ~750 px in su non cambia */
+}
 
 /* ── CAMBI DI PALCO (Versioni L3, 25/11/2026) ───────────────────────────────────────────────────
    Pannello come «Scaletta»: con i cambi aperti la colonna (o il cassetto del telefono) mostra solo lui. */
