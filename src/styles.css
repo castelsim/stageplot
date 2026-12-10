@@ -2474,14 +2474,10 @@ svg.names-hidden .orc-name{display:none}
   .learn-card .learn-cta{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:24px}
   .learn-card .learn-cta .primary{display:inline-flex;align-items:center;gap:6px;border-radius:var(--r-md);padding:11px 20px;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;border:1px solid var(--accent);background:var(--accent);color:#fff}
   .learn-card .learn-cta .primary:hover{background:var(--accent-strong);border-color:var(--accent-strong)}
-  .learn-card .learn-cta .consul{display:inline-flex;align-items:center;font-size:14px;font-weight:700;color:var(--accent);text-decoration:none;background:none;border:none;cursor:pointer;padding:6px 2px}
-  .learn-card .learn-cta .consul::after{content:" →";font-weight:700;margin-left:4px}
-  .learn-card .learn-cta .consul:hover{text-decoration:underline}
   body.dark .learn-card{background:#1b2327;color:#e5e7eb}
   body.dark .learn-card p,body.dark .learn-card ul,body.dark .learn-card ol{color:#cbd5e1}
   body.dark .learn-card .learn-close{background:#222b38;color:#e5e7eb}
   body.dark .learn-card .learn-faq details{border-color:#314046}
-  body.dark .learn-card .learn-cta .consul{color:var(--accent-bright)}   /* link leggibile su scuro; il primario resta teal dalla base */
 /* Modalità sola-lettura (link "vivo" della consulenza): /?view={token} */
 body.viewmode > header,
 body.viewmode #mTop,
@@ -3910,10 +3906,6 @@ body.accesso-invito > :not(.modal):not(#cloudModal):not(#cloudToast){visibility:
    centimetri dice «diversi»; sul telefono il cursore è un bersaglio da 44 px. */
 #props #groupProps #grpSep.misto{opacity:.45}
 @media (max-width:880px){ #props #groupProps #grpSep{min-height:44px} }
-
-/* Riga verso la consulenza dopo l'export (01/10/2026): discreta, sopra i bottoni della finestra PDF */
-#pdfConsulenza{margin:0 0 8px;font-size:12px;color:var(--text-2)}
-#pdfConsulenza a{color:var(--accent);font-weight:600}
 
 /* Invito a salvare dopo il PDF (09/11/2026): riga SOTTO il piede della finestra, fuori dalla sua fila (dentro,
    mandandola a capo, spezzava «✓ PDF scaricato» e i bottoni su due righe). Fondo tenue, mai un popup.
