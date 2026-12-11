@@ -1648,6 +1648,11 @@ svg.names-hidden .orc-name{display:none}
   .txtbox-line{font-weight:500;paint-order:stroke;stroke:#fff;stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
   svg.names-hidden .item .txtbox-line{display:inline}
   .hit{fill:rgba(0,0,0,0);stroke:none}
+  /* area di clic dell'ingombro vero (11/12/2026): bordino di 8 px (4 per lato) che non si scala con lo zoom; col dito 24 px (12 per lato).
+     .hit-min = punto di 24 px al centro degli oggetti minuscoli (44 col dito): un tratto lungo zero con estremi tondi, sempre dello stesso diametro a schermo */
+  .hit-ing{fill:rgba(0,0,0,0);stroke:rgba(0,0,0,0);stroke-width:8px;vector-effect:non-scaling-stroke;pointer-events:all}
+  .hit-min{fill:none;stroke:rgba(0,0,0,0);stroke-width:24px;stroke-linecap:round;vector-effect:non-scaling-stroke;pointer-events:stroke}
+  @media (pointer:coarse){ .hit-ing{stroke-width:24px} .hit-min{stroke-width:44px} }
   .selbox{fill:none;stroke:none;pointer-events:none}
   .item{cursor:move}
   .item:hover:not(.selected) .selbox{stroke:#9aa3af;stroke-width:1.2;stroke-dasharray:6 4;fill:var(--select-fill)}
@@ -3097,6 +3102,12 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
   #pDivide:hover,#pGtrSplit:hover,#pCompSplit:hover,#pSplit:hover,#grpUngroup:hover{background:var(--accent-strong)}
   /* Selezione canvas: outline piena, staccata (il rect è espanso via JS) */
   .item.selected .selbox{stroke:var(--accent);stroke-width:2;stroke-dasharray:none;fill:none}
+  /* sagoma dipinta (11/12/2026): niente rettangolo, il segno è il contorno dell'area prendibile (filtri #sagC / #sagH) */
+  .item.sag .selbox{display:none!important}
+  .item .sag-cont{display:none;pointer-events:none}
+  .item.sag:hover:not(.selected) .sag-cont{display:inline;filter:url(#sagH)}
+  .item.sag.selected .sag-cont{display:inline;filter:url(#sagC)}
+  svg.sag-muovendo .item.sag.selected .sag-cont{display:none}
   .selbox{vector-effect:non-scaling-stroke}   /* 26/09: il tratto della selezione resta 2 px a ogni zoom */
 
   /* ═══ Panel refine (04/07): configuratore in alto per i COMP, stepper compatti, respiro ═══ */

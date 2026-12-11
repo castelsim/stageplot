@@ -178,6 +178,20 @@ var DEFS='<defs>'+
 /* DEFS UNICO nel documento: iniettato in un SVG nascosto.
    Tutti gli altri SVG (editor, tavola, anteprime) referenziano questi ID — niente più ID duplicati. */
 (function(){ var m=document.getElementById("defs-master"); if(m) m.innerHTML=DEFS; })();
+/* Filtri del contorno della sagoma (vedi itemMarkup): il raggio è in unità del palco e si riallinea ai pixel a ogni zoom (sagomaFiltri). */
+(function(){ var m=document.getElementById("defs-master"); if(!m) return;
+  var F=function(id,col,op){ return '<filter id="'+id+'" x="-0.15" y="-0.15" width="1.3" height="1.3" color-interpolation-filters="sRGB">'+
+    '<feMorphology in="SourceAlpha" operator="dilate" radius="4" result="A"/><feMorphology in="A" operator="erode" radius="1.5" result="E"/>'+
+    '<feComposite in="A" in2="E" operator="out" result="R"/><feFlood style="flood-color:'+col+'" flood-opacity="'+op+'" result="F"/><feComposite in="F" in2="R" operator="in"/></filter>'; };
+  m.insertAdjacentHTML("beforeend", F("sagC","var(--accent)",1)+F("sagH","#9aa3af",1));
+})();
+function sagomaFiltri(){
+  var r=(window.matchMedia && matchMedia("(pointer:coarse)").matches) ? 12 : 4, k=hSize(1);
+  ["sagC","sagH"].forEach(function(id){ var f=document.getElementById(id); if(!f) return;
+    var m=f.querySelectorAll("feMorphology"), v=(r*k).toFixed(3), w=(1.5*k).toFixed(3);
+    if(m[0]&&m[0].getAttribute("radius")!==v) m[0].setAttribute("radius",v);
+    if(m[1]&&m[1].getAttribute("radius")!==w) m[1].setAttribute("radius",w); });
+}
 /* ===== Libreria icone realistiche (vettoriali, scala reale 1u=1cm) ===== */
 /* ===== Libreria icone: estratta in /icons.js, caricata ASYNC per l'LCP (era ~1,7 MB inline).
    LIB_ICONS e' il global condiviso; icons.js lo popola quando arriva e chiama __onIconsReady -> re-render. ===== */
@@ -3991,7 +4005,7 @@ function hSize(px){ return px*cmPerPx(); }
 /* aria fra l'ingombro e il riquadro di selezione (e le sue maniglie): 6 cm sul palco; per le forme dell'editor 4 px a
    qualunque zoom oltre la metà della linea, così le maniglie restano attaccate al disegno anche su una superficie piccola
    e ingrandita, e non finiscono SOPRA una linea spessa */
-function selMargine(it){ return (it && it.type==="custshape") ? hSize(4)+((it.k!=="text" && +it.sw>0) ? +it.sw/2 : 0) : 6; }   /* forme: anche mezza linea, che sporge dal bordo geometrico */
+function selMargine(it){ return (it && it.type==="custshape") ? hSize(2)+((it.k!=="text" && +it.sw>0) ? +it.sw/2 : 0) : 6; }   /* forme: anche mezza linea, che sporge dal bordo geometrico */
 function sbLod(it){   /* 2 = XLR con pin · 1 = pastiglie · 0 = barre di riempimento */
   if(window.__scenePrint || window.__cabStatic) return 2;   /* export PDF/PNG: risoluzione alta, dettaglio pieno */
   if(window.__sbMiniLod===true) return 1;   /* anteprima del catalogo: pastiglie, per distinguere 8 / 16 / 24 canali */
@@ -4673,6 +4687,31 @@ function pedanaSottoPunto(items, x, y){
     var a=(r.rot||0)*Math.PI/180, c=Math.cos(-a), s=Math.sin(-a), dx=x-r.x, dy=y-r.y;
     var lx=dx*c-dy*s, ly=dx*s+dy*c;   /* stesso riferimento di itemsOnRiser */
     if(Math.abs(lx)<=(r.w||0)/2 && Math.abs(ly)<=(r.d||0)/2) return r;
+  }
+  return null;
+}
+/* TOLLERANZA DELLA SAGOMA (11/12/2026): i musicisti non hanno più il rettangolo di clic, si prendono dove il disegno è dipinto. Un bordino di
+   4 px (mouse) o 12 px (dito/penna), in PIXEL di schermo a qualunque zoom, tiene prendibili leggii sottili, archetti e gambe: se il clic non
+   cade su una sagoma, si guarda in cerchio attorno al punto — prima a metà raggio, poi al raggio pieno — e vince la sagoma più vicina.
+   Un oggetto che non è una pedana e sta proprio sotto il puntatore resta suo (chi sta sopra vince); una pedana o il palco cedono alla sagoma. */
+function sagomaRaggioPx(e){ return (e && e.pointerType && e.pointerType!=="mouse") ? 12 : 4; }
+function sagomaDelClic(e){
+  if(!e || !e.target || !e.target.closest || !document.elementFromPoint) return null;
+  var g0=e.target.closest(".item");
+  if(g0){
+    if(g0.classList && g0.classList.contains("sag")) return null;   /* già sulla sagoma */
+    var id0=g0.getAttribute("data-id"), it0=(state.items||[]).filter(function(x){ return x.id===id0; })[0];
+    if(it0 && !isRiser(it0)) return null;   /* un altro oggetto proprio sotto il puntatore */
+  } else if(e.target.closest(".sel-handles,.rot-handle,.lock-handle,.cab-hit,.cab-seg-hit,.cab-endpt,.cab-homehit,.elec-hit,.elec-seg-hit,.elec-endpt,.port-hit,.mz-item")) return null;   /* maniglie, cavi e porte hanno già il loro bersaglio */
+  var r=sagomaRaggioPx(e), ang=[0,45,90,135,180,225,270,315], raggi=[r/2, r];
+  for(var ri=0; ri<raggi.length; ri++){
+    for(var ai=0; ai<ang.length; ai++){
+      var rad=ang[ai]*Math.PI/180, el=document.elementFromPoint(e.clientX+raggi[ri]*Math.cos(rad), e.clientY+raggi[ri]*Math.sin(rad));
+      var g=el && el.closest ? el.closest("#svg .item.sag") : null;
+      if(!g) continue;
+      var gid=g.getAttribute("data-id"), it=(state.items||[]).filter(function(x){ return x.id===gid; })[0];
+      if(it && itemPickable(it)) return g;
+    }
   }
   return null;
 }
@@ -16035,6 +16074,16 @@ function postoMarkup(it){
   }
   return out;
 }
+/* AREA DI CLIC = L'OGGETTO (11/12/2026, Simone: «l'area intorno alle icone, quella per cliccare, spostare, le pedane, cliccare gli angoli,
+   deve essere estremamente precisa con l'icona stessa… anche i musicisti, non può esserci un quadrato così grossolano»; sul disegno dei
+   musicisti la «sagoma dipinta»: «la seconda opzione, se possibile»).
+   · MUSICISTI E POSTAZIONI (famiglie sotto): nessun rettangolo — si prende l'oggetto solo dove il disegno è dipinto (sedia, persona, strumento,
+     leggio); i vuoti in mezzo restano pedana o palco. La tolleranza (4 px col mouse, 12 col dito) la dà `sagomaDelClic`, in PIXEL di schermo.
+   · TUTTI GLI ALTRI: il rettangolo dell'ingombro VERO, senza margine in cm, più un bordino in pixel non scalabile (.hit-ing) e, per gli
+     oggetti minuscoli, un punto di 24 px al centro (.hit-min): alla scala del palco una DI o un'asta sarebbero impossibili da prendere.
+   Nel PDF, nel PNG e nelle anteprime la scena è quella di sempre (area invisibile compresa): cambia solo l'interazione a schermo. */
+var SAGOMA_CAT={"Batteria e percussioni":1,"Orchestra":1,"Band e backline":1,"Persone e voci":1};
+function sagomaDipinta(it, t){ return !!(it && t && SAGOMA_CAT[t.cat]===1 && it.type!=="custshape" && !t.riser); }
 function itemMarkup(it){
   var t = itemTypeDef(it); if(!t) return '';
   var lb='';   /* i NOMI: nella scena vanno nel livello sopra tutto (#layLbl), vedi _lblSink */
@@ -16047,10 +16096,17 @@ function itemMarkup(it){
   var isOut = isOutsideStage(it);
   var attrId=esc(it.id);
   var _arcoG = it.type==="pedanaarco" ? arcoGeom(it.w, it.d, it.spess) : null, _arcoB = _arcoG ? arcoBoxLocale(_arcoG) : null;   /* arco: riquadro e clic sulla figura vera */
-  var s = '<g class="item'+(isOut?' nofloor':'')+(selSet[it.id]?' selected':'')+'" data-id="'+attrId+'" transform="translate('+it.x+' '+it.y+')">';
+  var _stampaHit = (window.__scenePrint===true || window.__cabStatic===true);   /* PDF/PNG: la scena resta com'era, area invisibile compresa */
+  var _sag = !_stampaHit && !_arcoG && sagomaDipinta(it, t);
+  var s = '<g class="item'+(isOut?' nofloor':'')+(_sag?' sag':'')+(selSet[it.id]?' selected':'')+'" data-id="'+attrId+'" transform="translate('+it.x+' '+it.y+')">';
   s += '<g transform="rotate('+(it.rot||0)+')">';
   if(_arcoG) s += '<path class="hit" d="'+arcoPath(_arcoG)+'" style="stroke:rgba(0,0,0,0);stroke-width:16px;stroke-linejoin:round"/>';   /* clic sulla pedana (anche sulla fascia), non sul rettangolo che la contiene; vuoto = passa a ciò che sta sotto */
-  else s += '<rect class="hit" x="'+(-hw)+'" y="'+(-hd)+'" width="'+(2*hw)+'" height="'+(2*hd)+'"/>';
+  else if(_stampaHit || _cs) s += '<rect class="hit" x="'+(-hw)+'" y="'+(-hd)+'" width="'+(2*hw)+'" height="'+(2*hd)+'"/>';
+  else if(_sag){ /* sagoma dipinta: niente rettangolo, il bersaglio è il disegno stesso */ }
+  else {
+    s += '<rect class="hit hit-ing" x="'+(-_pv.w/2)+'" y="'+(-_pv.d/2)+'" width="'+_pv.w+'" height="'+_pv.d+'"/>';   /* ingombro vero + bordino in pixel (CSS) */
+    if(!t.riser && Math.min(_pv.w,_pv.d)<=60) s += '<path class="hit hit-min" d="M0 0h0"/>';   /* oggetto minuscolo: almeno 24 px a schermo (punto con stroke non scalabile) */
+  }
   /* data-fitpad: la mezza linea delle forme dell'editor, che getBBox non conta (aderisciRiquadro la aggiunge) */
   if(_arcoB) s += '<rect class="selbox" x="'+(_arcoB.x0-selMargine(it)-3)+'" y="'+(_arcoB.y0-selMargine(it)-3)+'" width="'+(_arcoB.x1-_arcoB.x0+2*selMargine(it)+6)+'" height="'+(_arcoB.y1-_arcoB.y0+2*selMargine(it)+6)+'" rx="10"/>';
   else if(it.type!=="miczone") s += '<rect class="selbox" x="'+(-bw-3)+'" y="'+(-bh-3)+'" width="'+(2*bw+6)+'" height="'+(2*bh+6)+'" rx="10"'+((_cs && it.k!=="text" && +it.sw>0) ? ' data-fitpad="'+(+it.sw/2)+'"' : '')+'/>';
@@ -16068,7 +16124,7 @@ function itemMarkup(it){
   var _bi=_md?_md.it:it, _drawn=_la?libIconScene(_la):t.draw(_pm?Object.assign({},_bi,{sedia:false}):_bi);   /* Fase 2: aspetto illustrato → illustrazione musicista invece dello schema */
   if(_md) _drawn='<g transform="translate(0 '+_md.dy.toFixed(1)+')">'+_drawn+'</g>';
   s += it.mir ? '<g transform="scale(-1,1)">'+_drawn+'</g>' : _drawn;   /* specchia SOLO l'arte (hit/selbox/etichetta restano) */
-  if(tastFig(it)){ var _tfg=tastFigGeom(it); s += tastFigSvg(it) + '<rect class="hit" x="'+(-TAST_FIG_LARG/2)+'" y="'+(_tfg.lato>0?0:-_tfg.far.toFixed(1))+'" width="'+TAST_FIG_LARG+'" height="'+_tfg.far.toFixed(1)+'"/>'; }   /* tastierista in piedi dietro lo strumento: sopra l'arte (mani sui tasti) e area di clic */
+  if(tastFig(it)){ var _tfg=tastFigGeom(it); s += tastFigSvg(it) + (_sag ? '' : '<rect class="hit" x="'+(-TAST_FIG_LARG/2)+'" y="'+(_tfg.lato>0?0:-_tfg.far.toFixed(1))+'" width="'+TAST_FIG_LARG+'" height="'+_tfg.far.toFixed(1)+'"/>'); }   /* tastierista in piedi dietro lo strumento: sopra l'arte (mani sui tasti) e area di clic */
   if(_md) s += '<g transform="translate(0 '+_md.modY.toFixed(1)+')">'+modOverSvg(it)+'</g>';   /* il softbox davanti: simmetrico, non lo tocca lo specchio */
   if(it.locked===true && isLockable(it) && !LOCK_GLYPH_SELF[it.type] && (!LOCK_GLYPH_SCHERMO[it.type] || _lblSchermo)){
     /* La soglia di riserLockGlyph (70×50) nasce per le pedane piccole, dove il lucchetto finirebbe
@@ -16232,6 +16288,12 @@ function itemMarkup(it){
   /* POSTI NUMERATI (06/10): numero nella sedia, lettera della fila ai capi, legenda — nel disegno
      dell'elemento, dopo il nome (misuraArte ha già misurato l'arte senza queste scritte) */
   if(postoTipo(it)) s += postoMarkup(it);
+  /* CONTORNO DELLA SAGOMA (11/12/2026, Simone: «il rettangolo adesso dovrebbe non essere più un rettangolo ma il contorno dell'area selezionabile
+     precisa»): a schermo l'arte dei musicisti sta in un gruppo con id e un <use> filtrato (filtri #sagC / #sagH: dilata di 4 px, sottrae il dilatato
+     eroso di 2 px) ne disegna il bordo; appare da selezionato o in hover (CSS). Solo nella scena (_lblSink), mai in stampa né in miniatura. */
+  if(_sag && _lblSink){
+    s = s.slice(0,_arteDa)+'<g id="sa-'+attrId+'" class="sag-art">'+s.slice(_arteDa)+'</g><use class="sag-cont" href="#sa-'+attrId+'"/>';
+  }
   /* Le MANIGLIE dell'elemento selezionato NON stanno qui: vivono nel layer sopra tutto
      (selHandlesMarkup / layHandles). Dentro il gruppo dell'elemento finivano sotto al disegno
      di chi viene dopo nell'ordine — due pedane vicine e il lucchetto di quella «sotto» spariva. */
@@ -16284,9 +16346,13 @@ function selHandlesMarkup(){
   if(window.__custContorno && window.__custContorno.id===it.id) return custContornoMarkup(it);   /* Contorni: punti, tondi e lati al posto delle maniglie */
   var attrId=esc(it.id);
   var _pv = (typeof proVista==="function") ? proVista(it) : it;   /* 18/11: misura disegnata (modello certo con misura di scheda) */
-  var bw = _pv.w/2 + selMargine(it), bh = _pv.d/2 + selMargine(it);   /* stesso riquadro aderente del selbox: le maniglie ci stanno sopra */
+  var bw = _pv.w/2 + selMargine(it), bh = _pv.d/2 + selMargine(it);   /* stesso riquadro aderente del selbox: la maniglia di rotazione ci sta sopra */
+  /* MANIGLIE SUGLI ANGOLI E SUI LATI VERI (11/12/2026, Simone: «cliccare gli angoli… estremamente precisa con l'icona stessa»): margine 0, la
+     stessa misura di sempre per il quadratino e per l'area di presa; le forme dell'editor restano sul loro riquadro (linea compresa) */
+  var bw0 = _pv.w/2 + (it.type==="custshape" ? selMargine(it) : 0), bh0 = _pv.d/2 + (it.type==="custshape" ? selMargine(it) : 0);
   var _fit=_selFit[it.id], topY=_fit ? _fit.y1 : -bh;     /* bordo alto del riquadro misurato sul disegno (26/09) */
   if(it.type==="pedanaarco" && !_fit){ var _ab2=arcoBoxLocale(arcoGeom(it.w, it.d, it.spess)); topY=_ab2.y0-selMargine(it); }   /* arco: la maniglia di rotazione sopra la figura vera (la fascia sporge) */
+  if(_fit && sagomaDipinta(it,t)) topY=_fit.y1-hSize(4);   /* sagoma: il contorno sporge di 4 px dal disegno, la maniglia ci sta sopra */
   topY=selCimaManiglie(it, t, topY, bh);
   var s='';
   /* maniglia di rotazione: appare sopra l'elemento quando è l'unico selezionato */
@@ -16328,7 +16394,7 @@ function selHandlesMarkup(){
       });
     } else {                                    /* rettangolo: angoli di ridimensionamento (uniforme), i lati restano ai "+" */
       var mhs=hSize(3.25), mhg=hSize(7.5);   /* stessa misura fissa delle altre maniglie (variante A) */
-      [["tl",-bw,-bh],["tr",bw,-bh],["bl",-bw,bh],["br",bw,bh]].forEach(function(p){
+      [["tl",-bw0,-bh0],["tr",bw0,-bh0],["bl",-bw0,bh0],["br",bw0,bh0]].forEach(function(p){
         s += '<rect class="rs-grab" data-id="'+attrId+'" data-edge="'+p[0]+'" x="'+(p[1]-mhg)+'" y="'+(p[2]-mhg)+'" width="'+(2*mhg)+'" height="'+(2*mhg)+'"/>';
         s += '<rect class="rs-handle rs-'+p[0]+'" data-id="'+attrId+'" data-edge="'+p[0]+'" x="'+(p[1]-mhs)+'" y="'+(p[2]-mhs)+'" width="'+(2*mhs)+'" height="'+(2*mhs)+'" rx="'+hSize(1.2)+'" stroke-width="1.4"/>';
       });
@@ -16346,9 +16412,9 @@ function selHandlesMarkup(){
       hpts=[["p1",_l1[0]*_lw,_l1[1]*_ld],["p2",_l2[0]*_lw,_l2[1]*_ld]];
     } else if(it.type==="parapetto"){
       /* parapetto pedana: si estende solo in lunghezza → solo maniglie l/r (spessore fisso 8 cm) */
-      hpts=[["l",-bw,0],["r",bw,0]];
+      hpts=[["l",-bw0,0],["r",bw0,0]];
     } else {
-      hpts=[["l",-bw,0],["r",bw,0],["t",0,-bh],["b",0,bh],["tl",-bw,-bh],["tr",bw,-bh],["bl",-bw,bh],["br",bw,bh]];
+      hpts=[["l",-bw0,0],["r",bw0,0],["t",0,-bh0],["b",0,bh0],["tl",-bw0,-bh0],["tr",bw0,-bh0],["bl",-bw0,bh0],["br",bw0,bh0]];
     }
     /* variante A: quadratino da 6,5 px SEMPRE, con sotto un'area di presa invisibile da 15 px —
        piccolo da vedere, facile da afferrare col mouse e col dito (come negli editor vettoriali). */
@@ -23309,17 +23375,17 @@ var _selFit=Object.create(null);
 /* Stringe il riquadro di un elemento sul suo disegno. Restituisce il riquadro misurato, o null. */
 function aderisciRiquadro(node){
   var rg=node && node.firstElementChild; if(!rg) return null;
-  var box=null, hit=null;
+  var box=null, hits=[];   /* le aree di clic (.hit, .hit-ing, .hit-min) non sono disegno: fuori dalla misura */
   var ch=rg.children||[], nc=Math.min(ch.length|0, 400);   /* per indice, con tetto: mai un ciclo aperto */
-  for(var ci=0;ci<nc;ci++){ var c=ch[ci], cl=(c&&c.getAttribute&&c.getAttribute("class"))||""; if(cl==="selbox") box=c; else if(cl==="hit") hit=c; }
+  for(var ci=0;ci<nc;ci++){ var c=ch[ci], cl=(c&&c.getAttribute&&c.getAttribute("class"))||""; if(cl==="selbox") box=c; else if(cl==="hit" || cl.indexOf("hit ")===0) hits.push([c, c.getAttribute("display")]); }
   if(!box) return null;
-  var dh=hit&&hit.getAttribute("display"), db=box.getAttribute("display"), b=null;
-  if(hit) hit.setAttribute("display","none"); box.setAttribute("display","none");
+  var db=box.getAttribute("display"), b=null;
+  hits.forEach(function(h){ h[0].setAttribute("display","none"); }); box.setAttribute("display","none");
   try{ b=rg.getBBox(); }catch(e){ b=null; }
-  if(hit){ if(dh==null) hit.removeAttribute("display"); else hit.setAttribute("display",dh); }
+  hits.forEach(function(h){ if(h[1]==null) h[0].removeAttribute("display"); else h[0].setAttribute("display",h[1]); });
   if(db==null) box.removeAttribute("display"); else box.setAttribute("display",db);
   if(!b || !(b.width>0) || !(b.height>0)) return null;
-  var pad=hSize(4)+(+box.getAttribute("data-fitpad")||0), f={x1:b.x-pad, y1:b.y-pad, x2:b.x+b.width+pad, y2:b.y+b.height+pad};
+  var pad=hSize(2)+(+box.getAttribute("data-fitpad")||0), f={x1:b.x-pad, y1:b.y-pad, x2:b.x+b.width+pad, y2:b.y+b.height+pad};
   /* NOME SCRITTO SOPRA (elemento personalizzato, postazione con sedia): il bordo alto del riquadro resta SOTTO le lettere,
      come per i nomi scritti sotto, che stanno fuori dal riquadro. Fra disegno e nome c'è lo stacco: il bordo sta lì,
      2 px sotto le lettere, e al massimo attaccato al disegno. */
@@ -23332,6 +23398,8 @@ function aderisciRiquadro(node){
   return f;
 }
 function aderisciSelezione(){
+  sagomaFiltri();
+  svg.classList.toggle("sag-molti", Object.keys(selSet||{}).filter(function(k){ return selSet[k]; }).length>8);
   var ids=Object.keys(selSet||{}).filter(function(k){ return selSet[k]; });
   var nuovo=Object.create(null);
   if(ids.length && ids.length<=40){
@@ -23348,7 +23416,11 @@ if(typeof svg!=="undefined" && svg && svg.addEventListener) svg.addEventListener
   if(n && n.getAttribute("data-fit")!=="1") aderisciRiquadro(n);
 });
 var _refitRaf=0;
+var _sagMuovTo=0;
 function aderisciSelezionePresto(){   /* dopo zoom e pizzico, che cambiano la scala senza ridisegnare */
+  /* molti musicisti selezionati (> 8): il filtro del contorno costa ~1 ms l'uno a ogni fotogramma di zoom/spostamento, quindi durante il gesto
+     i contorni si spengono e tornano 180 ms dopo l'ultimo movimento (con pochi selezionati restano sempre accesi) */
+  if(svg && svg.classList && svg.classList.contains("sag-molti")){ svg.classList.add("sag-muovendo"); clearTimeout(_sagMuovTo); _sagMuovTo=setTimeout(function(){ svg.classList.remove("sag-muovendo"); }, 180); }
   if(_refitRaf) return;
   _refitRaf=requestAnimationFrame(function(){ _refitRaf=0; aderisciSelezione(); redrawSelHandles(); });
 }
@@ -30042,7 +30114,7 @@ svg.addEventListener("pointerdown", function(e){
   if(window.__custDraw && custPointerDown(e)) return;
   if(window.__custContorno && custContornoDown(e)) return;   /* Contorni: punti, tondi e lati (prima del doppio clic e delle maniglie) */
   /* doppio-click manuale: robusto al re-render dell'SVG (il dblclick nativo si perde perché render() ricrea il bersaglio) */
-  var _gPed = pedanaDelClic(e);   /* «Solo pedane»: dentro una pedana il clic è della pedana, non di chi ci sta sopra (13/10) */
+  var _gPed = pedanaDelClic(e) || sagomaDelClic(e);   /* «Solo pedane»: dentro una pedana il clic è della pedana, non di chi ci sta sopra (13/10) */
   var dcG = _gPed || (e.target.closest ? e.target.closest(".item") : null);
   var dcId = dcG ? dcG.getAttribute("data-id") : null;
   var _onCabEl = state.cab && state.cab.on && e.target.closest && e.target.closest(".cab-hit,.cab-seg-hit,.cab-endpt,.cab-homehit");
