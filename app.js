@@ -16082,8 +16082,14 @@ function postoMarkup(it){
    · TUTTI GLI ALTRI: il rettangolo dell'ingombro VERO, senza margine in cm, più un bordino in pixel non scalabile (.hit-ing) e, per gli
      oggetti minuscoli, un punto di 24 px al centro (.hit-min): alla scala del palco una DI o un'asta sarebbero impossibili da prendere.
    Nel PDF, nel PNG e nelle anteprime la scena è quella di sempre (area invisibile compresa): cambia solo l'interazione a schermo. */
-var SAGOMA_CAT={"Batteria e percussioni":1,"Orchestra":1,"Band e backline":1,"Persone e voci":1};
-function sagomaDipinta(it, t){ return !!(it && t && SAGOMA_CAT[t.cat]===1 && it.type!=="custshape" && !t.riser); }
+/* ESTESA A TUTTE LE ICONE (11/12/2026 ~20:00, Simone dopo aver provato i musicisti: «funziona bene, chiaramente va fatto per tutte le icone»): ogni oggetto
+   disegnato con un'icona (strumenti, backline, microfoni e DI, monitor, audio, luci, video, elettrico, dispositivi, allestimento, persone) si prende dove è
+   dipinto e il suo segno è il contorno. RESTANO sul rettangolo (la loro sagoma È il rettangolo o un'area, non un disegno): pedane (riser), forme dell'editor,
+   testo libero, metro, «Forma»/«Elemento personalizzato», linee guida del palco, zone microfono, e le coperture/tende dipinte solo a contorno
+   (clic nel vuoto interno = la copertura, come un'area). Elenco ricavato misurando la superficie dipinta di ogni tipo del catalogo. */
+var SAGOMA_RETT={custshape:1,custom:1,forma:1,testo:1,metro:1,miczone:1,boccascena:1,lineacentro:1,
+  pma:1,gazebo33:1,tenda63:1,roof86:1,roof108:1,roof1210:1,telo:1,ptbridle:1};
+function sagomaDipinta(it, t){ return !!(it && t && typeof t==="object" && !SAGOMA_RETT[it.type] && !t.riser); }
 function itemMarkup(it){
   var t = itemTypeDef(it); if(!t) return '';
   var lb='';   /* i NOMI: nella scena vanno nel livello sopra tutto (#layLbl), vedi _lblSink */
@@ -16102,7 +16108,9 @@ function itemMarkup(it){
   s += '<g transform="rotate('+(it.rot||0)+')">';
   if(_arcoG) s += '<path class="hit" d="'+arcoPath(_arcoG)+'" style="stroke:rgba(0,0,0,0);stroke-width:16px;stroke-linejoin:round"/>';   /* clic sulla pedana (anche sulla fascia), non sul rettangolo che la contiene; vuoto = passa a ciò che sta sotto */
   else if(_stampaHit || _cs) s += '<rect class="hit" x="'+(-hw)+'" y="'+(-hd)+'" width="'+(2*hw)+'" height="'+(2*hd)+'"/>';
-  else if(_sag){ /* sagoma dipinta: niente rettangolo, il bersaglio è il disegno stesso */ }
+  else if(_sag){ /* sagoma dipinta: niente rettangolo, il bersaglio è il disegno stesso; oggetto minuscolo (≤60 cm): almeno 24 px a schermo */
+    if(Math.min(_pv.w,_pv.d)<=60) s += '<path class="hit hit-min" d="M0 0h0"/>';
+  }
   else {
     s += '<rect class="hit hit-ing" x="'+(-_pv.w/2)+'" y="'+(-_pv.d/2)+'" width="'+_pv.w+'" height="'+_pv.d+'"/>';   /* ingombro vero + bordino in pixel (CSS) */
     if(!t.riser && Math.min(_pv.w,_pv.d)<=60) s += '<path class="hit hit-min" d="M0 0h0"/>';   /* oggetto minuscolo: almeno 24 px a schermo (punto con stroke non scalabile) */

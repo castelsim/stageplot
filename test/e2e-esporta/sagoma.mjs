@@ -46,6 +46,8 @@ async function mappa(id) {
     return { r: [r.left, r.top, r.right, r.bottom], pts };
   }, id);
 }
+/* campionamento a 1 px attorno a un punto: nessun pixel dell'oggetto entro r px (il campionamento a 2 px di «mappa» perde scritte e tratti sottili) */
+const liberoFine = (id, x, y, r) => p.evaluate(([id, x, y, r]) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (dx * dx + dy * dy > r * r) continue; const e = document.elementFromPoint(x + dx, y + dy), g = e && e.closest ? e.closest("#svg .item") : null; if (g && g.getAttribute("data-id") === id) return false; } return true; }, [id, x, y, r]);
 const dist = (pts, x, y) => pts.reduce((m, q) => Math.min(m, Math.hypot(q[0] - x, q[1] - y)), 1e9);
 
 for (const [nome, larg] of [["50%", 1700], ["100%", 850], ["200%", 420]]) {
@@ -152,11 +154,72 @@ for (const [nome, larg] of [["50%", 1700], ["100%", 850], ["200%", 420]]) {
   const hv = await p.evaluate((id) => { const u = svg.querySelector('#layItems .item[data-id="' + id + '"] .sag-cont'); return u ? getComputedStyle(u).filter + "|" + getComputedStyle(u).display : "assente"; }, ids.vln);
   ok(/sagH/.test(hv) && !/none$/.test(hv), nome + ": in hover il contorno è quello grigio (" + hv + ")");
 }
+/* ── TUTTE LE ICONE (11/12/2026 ~20:00): ogni famiglia ha sagoma dipinta + contorno; pedane, forme, testo e metro restano sul rettangolo ── */
+console.log("== tutte le famiglie: un oggetto per famiglia su una pedana, a due zoom");
+const FAMIGLIE = [
+  ["strumenti", "tastiera"], ["strumenti", "contrabbasso"], ["strumenti", "arpa"], ["backline", "stagepiano"], ["microfoni", "astamic"], ["microfoni", "giraffa"], ["microfoni", "dimono"], ["microfoni", "wireless"],
+  ["monitor", "wedge"], ["audio", "mixer"], ["audio", "stagebox"], ["audio", "foh"], ["luci", "parluci"], ["luci", "followspot"], ["luci", "americana"], ["video", "camera"], ["video", "schermo"],
+  ["elettrico", "torrefaro"], ["dispositivi", "flightcase"], ["allestimento", "scala"], ["allestimento", "sedia"], ["allestimento", "leggio"], ["allestimento", "transenna"], ["allestimento", "fondale"],
+  ["allestimento", "cabregia"], ["persone", "relatore"], ["persone", "cantante"],
+];
+const RETTANGOLO = [["pedana", "pedana"], ["allestimento", "tenda63"], ["testo", "testo"], ["metro", "metro"], ["forma", "forma"]];
+const mettiSolo = (k) => p.evaluate((k) => {
+  state.items = []; selSet = {}; sel = null;
+  const ped = addItem("pedana", { x: 700, y: 450 }, true); Object.assign(ped, { x: 700, y: 450, w: 900, d: 600 });
+  const it = addItem(k, { x: 700, y: 450 }, true); Object.assign(it, { x: 700, y: 450 });
+  render(); return { ped: ped.id, id: it.id, w: it.w, d: it.d };
+}, k);
+const vedi = (id) => p.evaluate((id) => { const g = svg.querySelector('#layItems .item[data-id="' + id + '"]'); return g ? { sag: g.classList.contains("sag"), rect: g.querySelectorAll("rect.hit:not(.hit-min)").length, min: g.querySelectorAll(".hit-min").length } : null; }, id);
+for (const [fam, k] of FAMIGLIE) {
+  const o = await mettiSolo(k); const larg = Math.max(180, Math.max(o.w, o.d) * 2.4);
+  for (const [nome, W] of [["zoom largo", larg * 2], ["zoom stretto", larg]]) {
+    await p.evaluate((W) => fitTo(700 - W / 2, 450 - W * 0.31, 700 + W / 2, 450 + W * 0.31), W); await p.waitForTimeout(250);
+    await p.evaluate(() => { sel = null; selSet = {}; render(); }); await p.mouse.move(5, 5); await p.waitForTimeout(80);   /* senza selezione: le maniglie di un giro prima coprirebbero i punti campionati */
+    const v = await vedi(o.id);
+    ok(v && v.sag && v.rect === 0, fam + " / " + k + " (" + nome + "): sagoma dipinta, nessun rettangolo di clic");
+    const m = await mappa(o.id);
+    if (!m.pts.length) { ok(false, fam + " / " + k + ": nessun punto prendibile"); continue; }
+    const cx = (m.r[0] + m.r[2]) / 2, cy = (m.r[1] + m.r[3]) / 2;
+    const dentro = m.pts.slice().sort((a, c) => Math.hypot(a[0] - cx, a[1] - cy) - Math.hypot(c[0] - cx, c[1] - cy))[0];
+    eqq(await clic(dentro[0], dentro[1]), o.id, fam + " / " + k + " (" + nome + "): clic sul disegno → l'oggetto");
+    let bordo = null;
+    for (const q of m.pts) { if (dist(m.pts, q[0] - 3, q[1]) > 2.5 && Math.abs(dist(m.pts, q[0] - 3, q[1]) - 3) < 2.2 && dist(m.pts, q[0] - 9, q[1]) > 6 && await liberoFine(o.id, q[0] - 9, q[1], 6)) { bordo = q; break; } }
+    if (bordo) {
+      eqq(await clic(bordo[0] - 3, bordo[1]), o.id, fam + " / " + k + " (" + nome + "): a 3 px dal disegno → l'oggetto");
+      const l = await clic(bordo[0] - 9, bordo[1]); ok(l !== o.id, fam + " / " + k + " (" + nome + "): a 9 px dal disegno → non l'oggetto (preso: " + (l === o.ped ? "pedana" : l) + ", bersaglio " + await p.evaluate(() => window.__ult) + ", punto " + Math.round(bordo[0] - 9) + "," + Math.round(bordo[1]) + ")");
+    }
+    let vuoto = null;
+    for (let y = m.r[1] + 4; y < m.r[3] - 4 && !vuoto; y += 2) for (let x = m.r[0] + 4; x < m.r[2] - 4; x += 2) if (dist(m.pts, x, y) >= 9) { vuoto = [x, y]; break; }
+    if (vuoto) { const c = await clic(vuoto[0], vuoto[1]); ok(c === o.ped, fam + " / " + k + " (" + nome + "): vuoto dentro il vecchio rettangolo → la pedana (preso: " + (c === o.ped ? "pedana" : c) + ")"); }
+    if (Math.min(o.w, o.d) <= 60) {
+      const [qx, qy] = await sch(700, 450);   /* il punto minimo sta nell'origine dell'oggetto, non al centro del riquadro (che comprende nomi e accessori) */
+      eqq(await clic(qx + 10, qy), o.id, fam + " / " + k + " (" + nome + "): oggetto minuscolo, a 10 px dal centro → l'oggetto (area minima 24 px)");
+    }
+  }
+  /* segno di selezione: contorno verde al posto del rettangolo; in hover grigio */
+  await p.evaluate(() => fitTo(700 - 450, 450 - 280, 700 + 450, 450 + 280)); await p.waitForTimeout(150);
+  await p.evaluate((id) => { sel = id; selSet = {}; selSet[id] = true; render(); aderisciSelezione(); }, o.id); await p.mouse.move(5, 5); await p.waitForTimeout(150);
+  const st = await p.evaluate((id) => { const g = svg.querySelector('#layItems .item[data-id="' + id + '"]'), sb = g.querySelector(".selbox"), u = g.querySelector(".sag-cont"); return { sb: sb ? getComputedStyle(sb).display : "assente", f: u ? getComputedStyle(u).filter + "|" + getComputedStyle(u).display : "assente" }; }, o.id);
+  ok(st.sb === "none" && /sagC/.test(st.f) && !/none$/.test(st.f), fam + " / " + k + ": selezionato = contorno verde, nessun rettangolo (" + st.f + ")");
+}
+for (const [fam, k] of RETTANGOLO) {
+  const o = await mettiSolo(k);
+  await p.evaluate(() => fitTo(700 - 700, 450 - 430, 700 + 700, 450 + 430)); await p.waitForTimeout(200);
+  const v = await vedi(o.id);
+  ok(v && !v.sag, fam + " / " + k + ": resta sul rettangolo (nessuna sagoma)");
+  await p.evaluate((id) => { sel = id; selSet = {}; selSet[id] = true; render(); aderisciSelezione(); }, o.id); await p.mouse.move(5, 5); await p.waitForTimeout(150);
+  const st = await p.evaluate((id) => { const g = svg.querySelector('#layItems .item[data-id="' + id + '"]'), sb = g.querySelector(".selbox"); return { sb: sb ? getComputedStyle(sb).display : "assente", u: g.querySelectorAll(".sag-cont").length }; }, o.id);
+  ok(st.sb !== "none" && st.u === 0, fam + " / " + k + ": selezionato = rettangolo, nessun contorno di sagoma (selbox " + st.sb + ")");
+  if (k !== "pedana") { const [cx2, cy2] = await sch(700, 450); eqq(await clic(cx2, cy2), o.id, fam + " / " + k + ": clic al centro dell'ingombro → l'oggetto"); }
+}
+
 /* prestazioni: 60 musicisti selezionati (Seleziona tutto) */
-console.log("== prestazioni con 60 musicisti selezionati");
+console.log("== prestazioni con 60 musicisti + 80 oggetti selezionati");
 await p.evaluate(() => {
   state.items = []; const tipi = ["vlnpost", "cantante", "batteria"];
   for (let i = 0; i < 60; i++) { const it = addItem(tipi[i % tipi.length], { x: 150 + (i % 10) * 110, y: 150 + Math.floor(i / 10) * 110 }, true); if (it) { it.x = 150 + (i % 10) * 110; it.y = 150 + Math.floor(i / 10) * 110; } }
+  const altri = ["wedge", "mixer", "parluci", "astamic", "flightcase", "stagebox", "dimono", "americana"];
+  for (let i = 0; i < 80; i++) { const x = 100 + (i % 16) * 80, y = 760 + Math.floor(i / 16) * 18, it = addItem(altri[i % altri.length], { x, y }, true); if (it) { it.x = x; it.y = y; } }
   fit(); render(); sel = null; selSet = {};
 });
 await p.waitForTimeout(500);
@@ -178,7 +241,7 @@ const nm = await p.evaluate(() => svg.querySelectorAll("#layItems .item.sag.sele
 const acc = await p.evaluate(() => [...svg.querySelectorAll("#layItems .item.sag.selected .sag-cont")].filter((u) => getComputedStyle(u).display !== "none").length);
 ok(acc === nm, "a riposo tutti i " + nm + " contorni sono accesi (" + acc + ")");
 console.log("   60 musicisti: " + nm + " con contorno · per fotogramma di zoom (render+misura): " + t0m.toFixed(1) + " ms senza selezione, " + t1m.toFixed(1) + " ms tutti selezionati");
-ok(nm >= 50, "Seleziona tutto: " + nm + " musicisti con il contorno");
+ok(nm >= 130, "Seleziona tutto: " + nm + " oggetti con il contorno (60 musicisti + 80 altri)");
 ok(t1m < t0m * 1.25, "con 60 contorni lo zoom non rallenta in modo visibile (" + t1m.toFixed(1) + " ms contro " + t0m.toFixed(1) + " ms senza selezione; soglia +25 %)");
 const tSel = await p.evaluate(async () => { const raf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); sel = null; selSet = {}; render(); await raf();
   const t = performance.now(); state.items.forEach((x) => (selSet[x.id] = true)); sel = state.items[0].id; render(); await raf(); return performance.now() - t; });
