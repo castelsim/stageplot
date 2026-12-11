@@ -2676,7 +2676,7 @@
         <!-- ALTRE OPZIONI (23/11/2026, lotto A «V1»): tutto ciò che prima stava sparso nella colonna, raggruppato e CHIUSO di serie. Stessi controlli, stessi id, stessi gestori:
              cambia solo dove stanno. Il contatore dice quante opzioni sono diverse dal valore di serie. -->
         <details id="pdfAltre" class="px-altre">
-          <summary><span>⟦esporta.altreOpzioni⟧</span><span class="px-n" id="pdfAltreN" hidden></span></summary>
+          <summary><span>⟦esporta.altreOpzioni⟧</span><small class="px-altre-sub">⟦esporta.altreOpzioniSub⟧</small><span class="px-n" id="pdfAltreN" hidden></span></summary>
           <div class="px-altre-in">
             <div class="px-g">⟦esporta.documento⟧</div>
         <!-- STATO DEL DOCUMENTO (15/11/2026, S22 parte 1; dicitura scelta da Simone): «Provvisorio» / «Definitivo», facoltativo.
@@ -50087,7 +50087,7 @@ function pdfChannelPage(doc, L, paperKey){
       var _o=pdfOrientValue(paper.value, pdfScaleValue(), header.value);
       var _N=resolveScale(paper.value, pdfScaleValue(), _o, cartHFor(header.value, paper.value, _o));
       var _c=false; try{ _c=!!(window.matchMedia && window.matchMedia("(max-width:480px)").matches); }catch(_e){}
-      txt=pdfRigaRiepilogo(paper.value, _N, previewPages().length, new Date(), _c);
+      txt=(_c ? "" : uiT("esporta.usciraUnPdf")+" ")+pdfRigaRiepilogo(paper.value, _N, previewPages().length, new Date(), _c);
     }catch(_e){}
     if(el.textContent!==txt) el.textContent=txt;
     el.hidden=!txt;
@@ -50105,6 +50105,39 @@ function pdfChannelPage(doc, L, paperKey){
     }catch(_e){}
     n.textContent=cnt ? (cnt===1 ? "1 cambiata" : cnt+" cambiate") : ""; n.hidden=!cnt;
   }
+  /* «Altre opzioni» A SCHEDE (11/12/2026, «Esporta semplice»): le tre famiglie (Documento · Disegno · Pagine e allegati) non si impilano più in una colonna
+     che scorre: ognuna è una scheda, una per volta. Stessi controlli, stessi id, stessi gestori: cambia solo quali righe si vedono (attributo sul contenitore,
+     mai `hidden`, che i gestori delle righe usano per conto loro). Sul computer il pannello prende il posto dell'anteprima finché è aperto. */
+  (function(){
+    var det=document.getElementById("pdfAltre"), card=document.querySelector("#pdfModal .pdf-export"); if(!det || !card) return;
+    var inn=det.querySelector(".px-altre-in"); if(!inn) return;
+    var bar=document.createElement("div"); bar.className="px-tabs"; bar.setAttribute("role","tablist");
+    inn.insertBefore(bar, inn.firstChild);
+    function etichette(){ return [].slice.call(inn.querySelectorAll(":scope>.px-g")).map(function(h){ return h.textContent.trim(); }); }
+    function assegna(){ var g=-1; [].forEach.call(inn.children, function(c){ if(c===bar) return; if(c.classList.contains("px-g")){ g++; } c.setAttribute("data-tab", String(Math.max(g,0))); }); }
+    function scegli(i){
+      inn.setAttribute("data-att", String(i));
+      [].forEach.call(bar.querySelectorAll("[role=tab]"), function(b,k){ b.setAttribute("aria-selected", k===i ? "true":"false"); b.tabIndex = k===i ? 0 : -1; });
+    }
+    function costruisci(){
+      assegna(); bar.textContent="";
+      etichette().forEach(function(t,i){
+        var b=document.createElement("button"); b.type="button"; b.setAttribute("role","tab"); b.textContent=t;
+        b.addEventListener("click", function(){ scegli(i); });
+        b.addEventListener("keydown", function(ev){ var n=etichette().length, k=ev.key==="ArrowRight" ? 1 : ev.key==="ArrowLeft" ? -1 : 0; if(!k) return; ev.preventDefault(); var j=(i+k+n)%n; scegli(j); var t2=bar.querySelectorAll("[role=tab]")[j]; if(t2) t2.focus(); });
+        bar.appendChild(b);
+      });
+      var f=document.createElement("button"); f.type="button"; f.className="px-tabs-fatto"; f.textContent=uiT("esporta.opzioniFatto");
+      f.addEventListener("click", function(){ det.open=false; var s=det.querySelector("summary"); if(s) s.focus({preventScroll:true}); });
+      bar.appendChild(f);
+      scegli(+inn.getAttribute("data-att")||0);
+    }
+    det.addEventListener("toggle", function(){
+      card.classList.toggle("px-opz", det.open);
+      if(det.open) costruisci();
+    });
+    if(det.open) costruisci();
+  })();
   /* «Altri file» (V1, 23/11): il menu delle uscite secondarie. Si apre dal bottone, si chiude con un clic fuori o su una voce, con Esc
      (PRIMA della finestra: la finestra resta aperta) e a ogni apertura dell'Esporta. Le voci hanno i gestori di sempre. */
   function pdfAltriInit(){
