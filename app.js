@@ -3991,6 +3991,7 @@ function hSize(px){ return px*cmPerPx(); }
 /* aria fra l'ingombro e il riquadro di selezione (e le sue maniglie): 6 cm sul palco; per le forme dell'editor 4 px a
    qualunque zoom oltre la metà della linea, così le maniglie restano attaccate al disegno anche su una superficie piccola
    e ingrandita, e non finiscono SOPRA una linea spessa */
+var HIT_ARIA_CM=3, HIT_MIN_CM=30;   /* area di clic: disegno + 3 cm per lato, mai meno di 30 cm per lato (11/12/2026, vedi itemMarkup) */
 function selMargine(it){ return (it && it.type==="custshape") ? hSize(4)+((it.k!=="text" && +it.sw>0) ? +it.sw/2 : 0) : 6; }   /* forme: anche mezza linea, che sporge dal bordo geometrico */
 function sbLod(it){   /* 2 = XLR con pin · 1 = pastiglie · 0 = barre di riempimento */
   if(window.__scenePrint || window.__cabStatic) return 2;   /* export PDF/PNG: risoluzione alta, dettaglio pieno */
@@ -16042,7 +16043,12 @@ function itemMarkup(it){
   _leggioDistOn = leggioDistSupported(it) ? leggioDist(it) : 0;   /* distanza del leggio regolata (05/11/2026): torna a 0 dopo gli accessori */
   var _cs = it.type==="custshape";   /* forme dell'editor: margini in PIXEL — su una superficie di 20 cm, 8 cm d'aria coprivano le forme vicine */
   var _pv = (!_cs && typeof proVista==="function") ? proVista(it) : it;   /* 18/11: modello certo con misura di scheda → area di clic e riquadro sulla misura DISEGNATA */
-  var hw = _cs ? it.w/2 + hSize(6) : Math.max(_pv.w,70)/2 + 8, hd = _cs ? it.d/2 + hSize(6) : Math.max(_pv.d,30)/2 + 8;   /* area di click generosa */
+  /* AREA DI CLIC ADERENTE (11/12/2026, segnalazione di Simone: «lo scalino si aggancia con il click del mouse troppo fuori
+     la sua area di pertinenza»). Prima era almeno 70×30 cm più 8 cm per lato: una scala 60×90 si prendeva in 86×106 cm,
+     un'asta o una DI in 86×46, e cliccando accanto a un elemento piccolo si agganciava lui invece del palco o del vicino.
+     Ora: il disegno più HIT_ARIA_CM per lato, e un minimo di HIT_MIN_CM per lato perché gli oggetti minuscoli
+     (DI, pedali) restino prendibili. In centimetri e non in pixel: rotella e pizzico non ridisegnano gli elementi. */
+  var hw = _cs ? it.w/2 + hSize(6) : Math.max(_pv.w/2 + HIT_ARIA_CM, HIT_MIN_CM/2), hd = _cs ? it.d/2 + hSize(6) : Math.max(_pv.d/2 + HIT_ARIA_CM, HIT_MIN_CM/2);
   var bw = _pv.w/2 + selMargine(it), bh = _pv.d/2 + selMargine(it);   /* riquadro selezione aderente all'ingombro reale */
   var isOut = isOutsideStage(it);
   var attrId=esc(it.id);
@@ -31611,6 +31617,10 @@ function finestraProgettiAperta(){
    nessuna parte (dopo un clic sull'immagine va sulla pagina), no se si scrive in un campo o se sopra c'è un'altra finestra
    (la conferma di Elimina, il nome nuovo di Rinomina). */
 function contaAnteprimaTxt(i, n){ return (i+1)+" di "+n; }
+/* nome scritto dei pulsanti in fondo all'anteprima (11/12/2026): corto, come sul pulsante, non la frase del title */
+function etichettaAnteprima(cls, bloccato){
+  return ({cloudRename:"Rinomina", cloudDup:"Duplica", cloudShareRow:"Link", cloudLock:(bloccato?"Sblocca":"Blocca"), cloudDel:"Elimina"})[cls] || "";
+}
 function anteprimaPrendeTasto(t, ov){
   if(!t) return true;
   var tag=String(t.tagName||"").toUpperCase();
@@ -36047,7 +36057,10 @@ function layerSummary(L){
        insieme appena si clicca sulla misura. */
     if(L.id==="stage"){ var s=state.stage||{};
       return fmtM(s.w||0).replace(" m","")+" × "+fmtM(s.d||0); }
-    if(L.id==="mus"){ var n=(state.items||[]).filter(function(x){ return musLayerItem(x.type); }).length; return n?String(n):""; }
+    /* «Musicisti» = PERSONE (11/12/2026): un leggio degli archi a due sono 2 musicisti. Prima contava gli oggetti del layer:
+       45 persone diventavano «35». Se nessun oggetto è una persona (solo strumenti) resta il numero degli oggetti. */
+    if(L.id==="mus"){ var _mf=musicistiFamiglie(); if(_mf.tot) return String(_mf.tot);
+      var n=(state.items||[]).filter(function(x){ return musLayerItem(x.type); }).length; return n?String(n):""; }
     /* Sotto un layer che si chiama «Input» il numero nudo basta: scrivere «11 canali» rubava spazio
        al nome, che finiva troncato in «Out…». L'unità resta dove non è deducibile (kW, metri). */
     if(L.id==="cabin"){ var R=cabResult(); var c=R&&R.totIn||0; return c?String(c):""; }
@@ -36154,6 +36167,11 @@ function renderLayerRow(L, container){
      dall'occhio. Ora è in fondo al corpo del layer aperto, con l'etichetta che dice cosa fa. */
   row.appendChild(slots);
   container.appendChild(row);
+  /* Riepilogo per famiglie sotto la riga «Musicisti» (11/12/2026, Simone: «in modo molto facile e diretto»):
+     «Archi 24 · Legni 8 · Ottoni 9 · … · Totale 47». Stessi conteggi del numero della riga, quindi tornano. */
+  if(L.id==="mus"){ var _mfR=musicistiFamiglie();
+    if(_mfR.famiglie.length){ var fr=document.createElement("div"); fr.className="layer-famiglie"; fr.textContent=_mfR.testo;
+      row.title=_mfR.testo+" — "+row.title; container.appendChild(fr); } }
   if(focus){
     var body=document.createElement("div"); body.className="layer-accbody";
     var _mkReset=function(){
@@ -45848,6 +45866,30 @@ function organicoGruppoDi(it){
   return null;
 }
 function organicoPosti(it){ return (DOUBLE_TYPES[it.type] || (POSTAZ[it.type] && it.doppia===true)) ? 2 : 1; }
+/* MUSICISTI PER FAMIGLIE (11/12/2026, segnalazione di Simone «perché segna 35 musicisti? mi sembra siano di più»:
+   il numero del livello «Musicisti» contava gli OGGETTI, e un leggio degli archi a due valeva 1; e, alla regia: «la lista
+   musicisti dovrebbe indicarmi in modo molto semplice quanti sono gli archi, i legni, gli ottoni, i cantanti, il direttore, il coro»).
+   Si contano le PERSONE con le stesse regole della pagina Organico (organicoGruppoDi + organicoPosti: leggio a 2 = 2 musicisti),
+   per famiglia; il totale è la somma delle famiglie, direttore compreso (è una persona sul palco). Le famiglie vuote non ci sono.
+   Gli strumenti senza esecutore proprio (gran cassa, piatti, ampli) non sono persone; una persona che non si sa classificare va in «Altri». */
+var MUS_FAMIGLIE=[["archi","Archi"],["legni","Legni"],["ottoni","Ottoni"],["perc","Percussioni"],["arpa","Arpa"],["tast","Tastiere"],["chit","Chitarre e bassi"],["altri","Altri"],["cant","Cantanti"],["coro","Coro"],["dir","Direttore"]];
+var MUS_FAM_DI_GRUPPO={cor:"ottoni",tr:"ottoni",tbn:"ottoni",tba:"ottoni", fl:"legni",ob:"legni",cl:"legni",fg:"legni",sxa:"legni",sxt:"legni",sxb:"legni",
+  bat:"perc",tim:"perc",perc:"perc", pf:"tast",tas:"tast",cel:"tast", chi:"chit",bas:"chit", arp:"arpa",
+  v1:"archi",v2:"archi",vg:"archi",vle:"archi",vc:"archi",cb:"archi", cant:"cant", cori:"coro"};
+function musicistiFamiglie(items){
+  var conta={}, tot=0;
+  (items||state.items||[]).forEach(function(it){
+    if(!it) return;
+    var f=null, n=1;
+    if(it.type==="direttore") f="dir";
+    else { var g=organicoGruppoDi(it); if(g && MUS_FAM_DI_GRUPPO[g]){ f=MUS_FAM_DI_GRUPPO[g]; n=organicoPosti(it); }
+      else if(contactEligible(it.type) || (TYPES[it.type]&&TYPES[it.type].gtr) || (typeof ANTEPRIMA_PERSONA!=="undefined" && ANTEPRIMA_PERSONA[it.type] && !(it.parts && it.parts.mus===false))){ f="altri"; n=organicoPosti(it); } }
+    if(!f) return;
+    conta[f]=(conta[f]||0)+n; tot+=n;
+  });
+  var fam=MUS_FAMIGLIE.filter(function(x){ return conta[x[0]]>0; }).map(function(x){ return {id:x[0], nome:x[1], n:conta[x[0]]}; });
+  return {famiglie:fam, tot:tot, testo:fam.length ? fam.map(function(x){ return x.nome+" "+x.n; }).join(" · ")+" · Totale "+tot : ""};
+}
 function organicoOspite(it){ return /\bospit[ei]\b|\bguest\b/i.test(String(it.label||"")); }
 function organicoSecondario(it){ var m=/^[^\/]+\/\s*([^\/]+?)\s*$/.exec(String(it.label||"")); return m ? m[1].slice(0,24) : ""; }
 function organicoDati(){
@@ -51223,6 +51265,14 @@ function maybeAskStageSize(explicit){
     ["cloudRename","cloudDup","cloudShareRow","cloudLock","cloudDel"].forEach(function(cls){
       var vero=bodyEl && bodyEl.querySelector("."+cls+'[data-id="'+id+'"]'); if(!vero) return;
       var copia=vero.cloneNode(true); copia.classList.remove(cls); copia.classList.add("cp-az-ico"); copia.removeAttribute("data-id");
+      /* ETICHETTE SCRITTE, NIENTE SUGGERIMENTI (11/12/2026, Simone: «passando il mouse compaiono i suggerimenti… il cursore
+         non è preciso sul click, come mai?»). Le copie portavano il title della riga, e il suggerimento del browser compare
+         sotto il cursore, sopra la riga dell'elenco: sembrava di puntare i pulsanti dell'elenco. Il clic andava già al progetto
+         MOSTRATO (si preme il pulsante vero per id). Ora il nome sta scritto accanto all'icona e il title resta solo dove
+         dice qualcosa in più (progetto bloccato). */
+      var _bl=(cls==="cloudLock" && vero.getAttribute("data-locked")==="1") || (cls==="cloudDel" && /bloccat/i.test(vero.getAttribute("title")||""));
+      if(!_bl) copia.removeAttribute("title");
+      var _lb=document.createElement("span"); _lb.className="cp-az-lbl"; _lb.textContent=etichettaAnteprima(cls, vero.getAttribute("data-locked")==="1"); copia.appendChild(_lb);
       copia.addEventListener("click", function(){
         var ancora=bodyEl && bodyEl.querySelector("."+cls+'[data-id="'+id+'"]');
         /* Blocca/Sblocca resta qui (26/09, Simone): la conferma sta sopra l'anteprima (#confirmModal

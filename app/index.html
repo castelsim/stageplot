@@ -24,7 +24,7 @@
      due release nello stesso giorno restano distinguibili in telemetria e supporto. In locale/dev
      resta il placeholder. La sentinella del VALORE è distinta dall'identificatore window.__BUILD_ID__
      così il sed della CI non tocca il nome della variabile. -->
-<script>window.__APP_VERSION__="2026.12.10";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
+<script>window.__APP_VERSION__="2026.12.11";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
 <script>/* Handler globale errori (audit R1): un'eccezione non gestita non deve lasciare l'UI muta.
   Log in console + un avviso discreto (throttled), rassicurando che il lavoro non è andato perso.
   Ignora il rumore: "Script error." cross-origin ed errori di caricamento risorse (img/script/link). */
@@ -1152,6 +1152,7 @@
   .layer-cnt{flex:0 0 auto;font-size:11px;color:var(--text-3);font-variant-numeric:tabular-nums;
     margin-left:auto;padding-right:7px;white-space:nowrap;max-width:56px;overflow:hidden;text-overflow:ellipsis}
   .layer-row.focus .layer-cnt{color:var(--accent-strong)}
+  .layer-famiglie{font-size:11px;line-height:1.35;color:var(--text-3);padding:0 10px 4px 34px;font-variant-numeric:tabular-nums}   /* 11/12/2026: «Archi 24 · Legni 8 · … · Totale 47» sotto la riga Musicisti */
   /* Azzera i percorsi: in fondo al corpo del layer, non più un cestino accanto all'occhio */
   /* 28/07: non è un bottone pieno come «Apri la channel list» — cancella tutti i percorsi disegnati a
      mano, ma è un'azione rara: comando testuale discreto, allineato a sinistra sotto la lista. */
@@ -3967,6 +3968,10 @@ body:not(.f-esporta) #pdfTeatroBox{display:none !important}
 #cloudPrev .cp-azioni{flex:0 0 auto;display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
 #cloudPrev .cp-icone{display:inline-flex;align-items:center;gap:4px}
 #cloudPrev .cp-az-ico{min-width:36px;min-height:36px;justify-content:center}
+#cloudPrev .cp-az-ico{gap:5px;padding:4px 8px!important;border-radius:8px}
+#cloudPrev .cp-az-ico:hover{background:var(--surface-2, #f1f5f9)!important}
+#cloudPrev .cp-az-lbl{font-size:13px;line-height:1;white-space:nowrap}   /* 11/12/2026: il nome scritto al posto del suggerimento */
+@media (max-width:640px){ #cloudPrev .cp-az-lbl{display:none} #cloudPrev .cp-az-ico{padding:4px!important} }
 /* Telefono: miniatura + titolo sulla prima riga, i comandi sotto a destra. Tutti insieme su 390 px
    lasciavano al titolo tre lettere («Cor o…») e la data finiva sotto il pulsante Apri. */
 @media (max-width:560px){
