@@ -40207,9 +40207,28 @@ t("PNG centrato (f): palco 1250×1335 non quadrato, area con origine non zero e 
   reset();
 });
 t("PNG centrato (g): exportPngCorpo usa il riquadro centrato (desktop e iPhone: stessa funzione)", () => {
-  ok(/var vbP=pngVbCentrato\(\)/.test(appjs) && /stageSceneSvg\(vbP\)/.test(appjs), "l'export PNG parte da pngVbCentrato");
+  ok(/var vbP=pngVbCentrato\(\)/.test(appjs) && /pngSceneSvg\(vbP\)/.test(appjs), "l'export PNG parte da pngVbCentrato");
   ok(!/stageSceneSvg\(vbP \|\| undefined\)/.test(appjs), "non resta la vecchia strada decentrata");
   ok((appjs.match(/exportPngCorpo\(/g) || []).length === 3, "un solo corpo dell'export, chiamato da exportPng (due rami): " + (appjs.match(/exportPngCorpo\(/g) || []).length);
+});
+
+/* PNG «solo palco» senza cablaggio (11/12/2026): con i motori dei cavi e dell'elettrico accesi il PNG mostrava pallini di
+   collegamento sui musicisti, legenda «Audio — ingressi», «Uscita multicore» e linee. Il PNG è solo palco e musicisti. */
+t("PNG solo palco: niente cavi, pallini, legenda, uscita multicore né elettrico, anche con cab.on ed elec.on", () => {
+  palcoConCavi(); A.state.cab.labelMode = "always";
+  const pieno = A.stageSceneSvg(null, {});
+  ["cab-line", "cab-srcdot", "cab-legend", "elec-line"].forEach((c) =>
+    ok(pieno.indexOf(c) >= 0, "controllo: la scena con focus nullo ha «" + c + "»"));
+  const png = A.pngSceneSvg(null);
+  ["cab-layer", "cab-line", "cab-srcdot", "cab-boxdot", "cab-legend", "cab-home", "cab-loom", "cab-lbl", "net-line", "mond-line", "cab-return", "elec-line", "elec-badge", "elec-lbl"].forEach((c) =>
+    ok(!new RegExp('class="(?:[^"]* )?' + c + '[" ]').test(png), "nel PNG non c'è «" + c + "»"));
+  ok(!new RegExp('class="[^"]*\\bcab-').test(png) && !new RegExp('class="[^"]*\\belec-').test(png), "nessun elemento del cablaggio nel PNG");
+  ok(png.indexOf("Audio — ingressi") < 0 && png.indexOf("Uscita multicore") < 0, "né le scritte della legenda e del multicore");
+  ok(png.indexOf('id="layItems"') >= 0 || /data-id="/.test(png), "gli elementi del palco restano");
+  eq(png, A.stageSceneSvg(null, { focus: "clean" }), "uguale alla scena «pulita» del PDF del palco (senza zone mic)");
+  eq([A.state.cab.on, A.state.elec.on], [true, true], "i motori restano accesi: cambia solo il PNG");
+  ok(/function exportPngCorpo[\s\S]{0,800}pngSceneSvg\(vbP\)/.test(appjs), "exportPngCorpo usa pngSceneSvg");
+  reset();
 });
 
 /* PNG con la riga «vN · data» in basso a destra (20/11/2026): la riga sta in una fascia nuova, il riquadro cresce simmetrico, il palco resta al centro */
@@ -40248,7 +40267,7 @@ t("PNG riga versione (c): il centro del palco resta al centro (±0,5 px) anche c
 t("PNG riga versione (d): sceneVbDefault e pngVbCentrato non cambiano con la versione; exportPngCorpo usa la riga", () => {
   palcoPng(800, 500); const a = A.sceneVbDefault(), b = A.pngVbCentrato(); A.state.versione = 4;
   eq(A.sceneVbDefault(), a, "sceneVbDefault invariata"); eq(A.pngVbCentrato(), b, "pngVbCentrato invariata"); reset();
-  ok(/riga=pngRigaVersione\(\)/.test(appjs) && /pngVbConRiga\(vbP, riga\)/.test(appjs) && /pngSvgConRiga\(stageSceneSvg\(vbP\), vbBase, vbP, riga\)/.test(appjs), "l'export PNG usa la riga (desktop e iPhone: stessa funzione)");
+  ok(/riga=pngRigaVersione\(\)/.test(appjs) && /pngVbConRiga\(vbP, riga\)/.test(appjs) && /pngSvgConRiga\(pngSceneSvg\(vbP\), vbBase, vbP, riga\)/.test(appjs), "l'export PNG usa la riga (desktop e iPhone: stessa funzione)");
 });
 const arcoNear = (a, b, e, m) => ok(Math.abs(a - b) <= e, (m || "") + ": " + a + " ≈ " + b);
 /* ═══ PEDANA AD ARCO (20/11/2026) — correzioni dopo la rilettura: ingombro VERO della fascia (scelta B di Simone), rider, pianta posti ═══ */

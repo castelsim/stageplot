@@ -43221,7 +43221,11 @@ function stageSceneSvgDisegna(cropVb, opts){
      ed elettrico separati, così ogni pagina-vista mostra SOLO il proprio layer a piena opacità */
   var _keepCab=selCab, _keepStatic=window.__cabStatic; selCab=null; window.__cabStatic=true;
   var audioCab='', elecCab='';
-  try{
+  /* PNG «SOLO PALCO» SENZA CABLAGGIO (11/12/2026, Simone: «voglio che sia solo palco e musicisti, non la parte tecnica di
+     cablaggio»). Il PNG chiedeva la scena con focus nullo, che aggiunge cavi, pallini di collegamento, legenda «Audio —
+     ingressi», «Uscita multicore», rete, P.M. ed elettrico quando i motori sono accesi. opts.senzaCavi li toglie tutti,
+     qualunque sia cab.on; il resto della scena (zone, planimetria, nomi) è identico. Le pagine tecniche non lo passano. */
+  if(!opts.senzaCavi) try{
     /* 1 pagina per layer (17/07): il SOLO temporaneo riusa il meccanismo del canvas — layerShown segue
        la mappa layerSoloUI e i markup emettono SOLO il layer a fuoco, a piena opacità (op=1 in solo).
        Solo attorno agli overlay: gli item sono già classificati sopra (fg/bg). */
@@ -48684,6 +48688,8 @@ function pngSvgConRiga(svgStr, vbBase, vbFinale, riga){
   var t='<text x="'+x.toFixed(2)+'" y="'+y.toFixed(2)+'" text-anchor="end" font-size="'+m.th.toFixed(2)+'" fill="#1c1c1c" font-family="-apple-system,Segoe UI,sans-serif" data-png-versione="1">'+esc(riga)+'</text>';
   return svgStr.replace(/<\/svg>\s*$/, t+'</svg>');
 }
+/* La scena del PNG: il palco e chi ci sta sopra, senza il livello tecnico dei cavi (11/12/2026, vedi stageSceneSvgDisegna) */
+function pngSceneSvg(vb){ return stageSceneSvg(vb, {senzaCavi:true}); }
 function exportPng(fatto){
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return false; }   /* editor «Crea elemento» aperto: lo stato vivo è il palco temporaneo: niente export */
   function fine(){ _pngInCorso=false; if(typeof fatto==="function") fatto(); }
@@ -48704,7 +48710,7 @@ function exportPngCorpo(fine){
   var dimP=vbP;   /* le proporzioni del riquadro disegnato (area + scritte del palco + pianta), non della sola area */
   var sc=PX/Math.max(dimP.w,dimP.h);
   var pxW=Math.round(dimP.w*sc), pxH=Math.round(dimP.h*sc);
-  var svgStr=pngSvgConRiga(stageSceneSvg(vbP), vbBase, vbP, riga);
+  var svgStr=pngSvgConRiga(pngSceneSvg(vbP), vbBase, vbP, riga);   /* solo palco: mai il cablaggio (11/12) */
   svgStr=svgStr.replace(/^<svg /,'<svg width="'+pxW+'" height="'+pxH+'" ');
   var host=document.createElement("div");
   host.style.cssText="position:fixed;left:-99999px;top:0;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none";
