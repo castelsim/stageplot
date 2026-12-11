@@ -6675,6 +6675,10 @@ t("anteprima dei progetti: i pulsanti in fondo hanno il nome scritto, niente sug
   ok(appjs.indexOf('if(!_bl) copia.removeAttribute("title")') > -1, "la copia perde il title (resta solo per spiegare un blocco)");
   ok(appjs.indexOf('_lb.className="cp-az-lbl"') > -1 && stylesCss.indexOf("#cloudPrev .cp-az-lbl{") > -1, "il nome sta accanto all'icona");
   ok(/var ancora=bodyEl && bodyEl\.querySelector\("\."\+cls\+'\[data-id="'\+id\+'"\]'\)/.test(appjs), "il clic preme il pulsante vero del progetto MOSTRATO (per id)");
+  /* 11/12/2026, Simone: «non c'è precisione del cursore sopra il simbolo Duplica». Area e icona coincidevano (sonda con
+     elementFromPoint a zoom 90/100/110 %), ma i pulsanti erano 24×24 a 2 px l'uno dall'altro e senza segno al passaggio. */
+  ok(stylesCss.indexOf(".cloudAzioni>button:not(.cloudOpen), #cloudPrev .cp-az-ico{min-width:32px;min-height:32px") > -1, "pulsanti icona della lista e dell'anteprima: almeno 32×32");
+  ok(/\.cloudAzioni>button:not\(\.cloudOpen\):hover[^{]*\{background:/.test(stylesCss), "al passaggio del mouse il pulsante si colora: si vede su quale si sta");
 });
 /* 11/11/2026 — Simone (segnalazione delle 16:47): «quando siamo in questa finestra ci sono ancora grosse difficoltà ad andare
    avanti e indietro nei progetti». Le frecce erano piccole in basso a sinistra, i tasti ← → funzionavano solo col fuoco

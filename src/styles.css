@@ -2918,6 +2918,14 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
 
 /* Icona "Condividi con un link" nelle righe del modale Cloud: ghost, grigia a riposo → teal all'hover; teal + pallino "acceso" quando il progetto è già condiviso */
 .cloudShareRow{color:var(--text-3);transition:color var(--dur-fast) var(--ease)}
+/* PULSANTI ICONA DI «I TUOI PROGETTI» (11/12/2026, Simone: «non c'è precisione del cursore sopra il simbolo Duplica, sembra
+   che quello che vedo non sia il layer di selezione»). L'area di clic coincideva già con l'icona (prova con elementFromPoint a
+   zoom 90/100/110 %), ma era di 24×24 px, a 2 px dalla vicina, e senza nessun segno al passaggio del mouse: non si vedeva su
+   quale pulsante si stava, e il suggerimento del browser compare sotto il cursore. Ora 32×32, e sfondo al passaggio e al fuoco
+   (anche nell'anteprima grande, dove i pulsanti sono le stesse copie). */
+.cloudAzioni>button:not(.cloudOpen), #cloudPrev .cp-az-ico{min-width:32px;min-height:32px;justify-content:center;border-radius:8px!important;transition:background-color var(--dur-fast) var(--ease)}
+.cloudAzioni>button:not(.cloudOpen):hover, .cloudAzioni>button:not(.cloudOpen):focus-visible, #cloudPrev .cp-az-ico:hover, #cloudPrev .cp-az-ico:focus-visible{background:var(--accent-soft, #e6f6f4)!important}
+.cloudAzioni>button:not(.cloudOpen):active, #cloudPrev .cp-az-ico:active{background:var(--border, #e2e8f0)!important}
 .cloudShareRow:hover{color:var(--accent)}
 .cloudShareRow.is-shared{color:var(--accent)}
 .cloudShareRow.is-shared::after{content:"";position:absolute;top:2px;right:2px;width:7px;height:7px;border-radius:50%;background:var(--accent);border:1.5px solid var(--surface)}
@@ -3891,7 +3899,6 @@ body:not(.f-esporta) #pdfTeatroBox{display:none !important}
 #cloudPrev .cp-icone{display:inline-flex;align-items:center;gap:4px}
 #cloudPrev .cp-az-ico{min-width:36px;min-height:36px;justify-content:center}
 #cloudPrev .cp-az-ico{gap:5px;padding:4px 8px!important;border-radius:8px}
-#cloudPrev .cp-az-ico:hover{background:var(--surface-2, #f1f5f9)!important}
 #cloudPrev .cp-az-lbl{font-size:13px;line-height:1;white-space:nowrap}   /* 11/12/2026: il nome scritto al posto del suggerimento */
 @media (max-width:640px){ #cloudPrev .cp-az-lbl{display:none} #cloudPrev .cp-az-ico{padding:4px!important} }
 /* Telefono: miniatura + titolo sulla prima riga, i comandi sotto a destra. Tutti insieme su 390 px
