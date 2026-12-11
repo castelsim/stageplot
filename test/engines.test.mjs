@@ -11395,11 +11395,11 @@ t("rifinitura 13–14: il modello nasce solo da un elemento personalizzato; l'id
   const m2 = A.custModelDaAgglomerato(base);
   ok(m2.id !== A.state.customModels[0].id && !A.state.customModels.some(q => q.id === m2.id), "id libero: " + m2.id);
 }));
-t("rifinitura 15: le maniglie delle forme dell'editor stanno a 4 px dal disegno, a qualunque zoom", () => {
+t("rifinitura 15: le maniglie delle forme dell'editor stanno a 2 px dal disegno (11/12: erano 4), a qualunque zoom", () => {
   const px = A.hSize(1);
-  eq(A.selMargine({ type: "custshape", k: "rect", sw: 0 }), 4 * px, "forma senza linea: 4 px");
-  eq(A.selMargine({ type: "custshape", k: "rect", sw: 2 }), 4 * px + 1, "con una linea di 2 cm: 4 px oltre la mezza linea (le maniglie non stanno sulla linea)");
-  eq(A.selMargine({ type: "custshape", k: "text", sw: 2 }), 4 * px, "il testo non ha linea");
+  eq(A.selMargine({ type: "custshape", k: "rect", sw: 0 }), 2 * px, "forma senza linea: 2 px");
+  eq(A.selMargine({ type: "custshape", k: "rect", sw: 2 }), 2 * px + 1, "con una linea di 2 cm: 2 px oltre la mezza linea (le maniglie non stanno sulla linea)");
+  eq(A.selMargine({ type: "custshape", k: "text", sw: 2 }), 2 * px, "il testo non ha linea");
   eq(A.selMargine({ type: "cantante" }), 6, "sul palco come sempre");
   /* il riquadro e le maniglie vengono dalla stessa regola: le maniglie di destra stanno a w/2 + margine */
   reset();
@@ -11671,12 +11671,12 @@ t("rifinitura v3: maniglie dell'editor visibili, gambo sopra la maniglia alta, r
     return { firstElementChild: rg, getAttribute: (k) => (k === "data-id" ? id : null), setAttribute() {}, box: att };
   };
   const fr = A.aderisciRiquadro(nodo("nessuno", { x: -10, y: -5, width: 20, height: 10 }, 1));
-  ok(Math.abs(fr.y1 - (-5 - A.hSize(4) - 1)) < 1e-9, "forma con linea di 2 cm: 4 px oltre la mezza linea");
+  ok(Math.abs(fr.y1 - (-5 - A.hSize(2) - 1)) < 1e-9, "forma con linea di 2 cm: 2 px oltre la mezza linea");
   const b = add("custom", 400, 400, { w: 160, d: 80, cust: { nome: "Banco luci", shapes: [] } }); A.custNorm(b);
   const ks = A._lblSchermo; A._lblSchermo = true; try { A.itemMarkup(b); } finally { A._lblSchermo = ks; }
   const lc = A._lblCima[b.id]; ok(lc && lc.b > lc.y, "la cima e il fondo del nome sono annotati");
   const fb = A.aderisciRiquadro(nodo(b.id, { x: -80, y: -40, width: 160, height: 80 }));
-  const atteso = Math.max(-40 - A.hSize(4), Math.min(lc.b + A.hSize(2), -40 - A.hSize(1)));
+  const atteso = Math.max(-40 - A.hSize(2), Math.min(lc.b + A.hSize(2), -40 - A.hSize(1)));
   ok(Math.abs(fb.y1 - atteso) < 1e-9 && fb.y1 >= Math.min(lc.b, -40 - A.hSize(1)) - 1e-9, "il bordo alto del riquadro non taglia le lettere (" + fb.y1 + ", nome fino a " + lc.b + ")");
 });
 t("rifinitura 17: pannello singolo — la riga dell'elemento in cima, potenza solo nella scheda", () => {
@@ -12372,7 +12372,7 @@ t("Solo pedane: il clic su un elemento sopra una pedana va alla pedana; fuori da
     eq(A.pedanaDelClic(ev(p1.id, 300, 300)), null, "clic sulla pedana stessa: nessun dirottamento serve");
   } finally { A.svg = svg0; A.svgPoint = pt0; }
   /* il gesto vero (mouse e dito, stesso pointerdown) passa di qui sia per il clic sia per il doppio clic */
-  ok(/var _gPed = pedanaDelClic\(e\);[^\n]*\n\s*var dcG = _gPed \|\| \(e\.target\.closest/.test(appjs), "pointerdown: il doppio clic usa la pedana");
+  ok(/var _gPed = pedanaDelClic\(e\) \|\| sagomaDelClic\(e\);[^\n]*\n\s*var dcG = _gPed \|\| \(e\.target\.closest/.test(appjs), "pointerdown: il doppio clic usa la pedana");
   ok(/var g = _gPed \|\| \(e\.target\.closest \? e\.target\.closest\("\.item"\)/.test(appjs), "pointerdown: selezione e trascinamento usano la pedana");
   ok(/function pedanaDelClic\(e\)\{\s*if\(!soloOn\("pedane"\)/.test(appjs), "solo con «Solo pedane» accesa");
   ok(/pedanaSottoPunto\(sortedItems\(\)\.filter\(function\(x\)\{ return itemPickable\(x\); \}\)/.test(appjs), "ordine di disegno e sole pedane visibili");
@@ -27579,8 +27579,8 @@ t("il riquadro di selezione sta sul disegno vero, con il tratto costante a scher
   /* 26/09 — Simone: «il contorno verde dovrebbe adattarsi in modo dinamico allo zoom ed essere il più aderente possibile» */
   ok(/\.selbox\{vector-effect:non-scaling-stroke\}/.test(stylesCss), "tratto costante a ogni zoom");
   const f = appjs.slice(appjs.indexOf("function aderisciRiquadro(node){"), appjs.indexOf("function aderisciSelezionePresto"));
-  ok(/rg\.getBBox\(\)/.test(f) && /var pad=hSize\(4\)/.test(f), "misura il disegno e gli sta a 4 px di schermo");
-  ok(/hit\.setAttribute\("display","none"\); box\.setAttribute\("display","none"\);/.test(f), "senza contare l'area di clic e il riquadro stesso");
+  ok(/rg\.getBBox\(\)/.test(f) && /var pad=hSize\(2\)/.test(f), "misura il disegno e gli sta a 2 px di schermo (11/12: erano 4)");
+  ok(/h\[0\]\.setAttribute\("display","none"\); \}\); box\.setAttribute\("display","none"\);/.test(f), "senza contare le aree di clic (.hit, .hit-ing, .hit-min) e il riquadro stesso");
   ok(/for\(var ci=0;ci<nc;ci\+\+\)/.test(f), "scorre i figli con un tetto (nel DOM finto dei test un ciclo aperto non finiva)");
   const r = appjs.slice(appjs.indexOf("function render(){"), appjs.indexOf("function render(){") + 1500);
   ok(/reindexItemNodes\(\);\s*aderisciSelezione\(\);/.test(r), "dopo ogni ridisegno");
@@ -38515,7 +38515,7 @@ t("Icone esistenti 11: il suggerimento sta dietro «Opzioni complete» per le st
 
 t("Icone esistenti 12: misura fissata dalla scheda → area di clic e riquadro sulla misura disegnata, niente maniglie né L/P; interruttore spento = come prima", () => {
   const S = { items: A.state.items, sel: A.sel, selSet: A.selSet };
-  const hit = (m) => { const r = /class="hit" x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/.exec(m); return r ? [+r[3], +r[4]] : null; };
+  const hit = (m) => { const r = /class="hit hit-ing" x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/.exec(m); return r ? [+r[3], +r[4]] : null; };
   const maniglie = () => (A.selHandlesMarkup().match(/class="rs-handle/g) || []).length;
   const cq = { id: "t12a", type: "mixer", hw: "cq18t", pro: 1, w: 125, d: 150, x: 500, y: 300, rot: 0 };
   const gen = { id: "t12b", type: "mixer", w: 120, d: 70, x: 200, y: 300, rot: 0 };
@@ -38524,8 +38524,8 @@ t("Icone esistenti 12: misura fissata dalla scheda → area di clic e riquadro s
     A.state.items = [cq, gen];
     eq(A.proMisuraFissa(cq), true, "CQ-18T pro:1 125×150: misura fissata dalla scheda");
     eq(A.proMisuraFissa(gen), false, "mixer generico senza modello: misura libera");
-    eq(JSON.stringify(hit(A.itemMarkup(cq))), JSON.stringify([86, 46]), "area di clic sulla misura disegnata 34,6×24,2 (minimi 70×30 + 8), non 141×166");
-    eq(JSON.stringify(hit(A.itemMarkup(gen))), JSON.stringify([136, 86]), "generico: area di clic di sempre");
+    eq(JSON.stringify(hit(A.itemMarkup(cq))), JSON.stringify([34.6, 24.2]), "area di clic sulla misura disegnata 34,6×24,2 (11/12: ingombro vero, niente minimi né margini), non 141×166");
+    eq(JSON.stringify(hit(A.itemMarkup(gen))), JSON.stringify([120, 70]), "generico: l'ingombro vero 120×70");
     A.sel = "t12a"; A.selSet = { t12a: true };
     const hs = A.selHandlesMarkup();
     eq(maniglie(), 0, "CQ-18T: nessuna maniglia di ridimensionamento (non cambierebbe il disegno)");
@@ -38538,7 +38538,7 @@ t("Icone esistenti 12: misura fissata dalla scheda → area di clic e riquadro s
     A.PRO_MISURE_DI_SCHEDA = false;
     try {
       eq(A.proMisuraFissa(cq), false, "interruttore spento: misura libera");
-      eq(JSON.stringify(hit(A.itemMarkup(cq))), JSON.stringify([141, 166]), "interruttore spento: area di clic della misura salvata");
+      eq(JSON.stringify(hit(A.itemMarkup(cq))), JSON.stringify([125, 150]), "interruttore spento: area di clic = ingombro della misura salvata");
       A.sel = "t12a"; A.selSet = { t12a: true };
       eq(maniglie(), 8, "interruttore spento: tornano le 8 maniglie");
       const giusto = { id: "t12c", type: "mixer", hw: "cq18t", pro: 1, w: 34.6, d: 24.2, x: 800, y: 300, rot: 0 };
@@ -40393,8 +40393,84 @@ t("Pedana ad arco: tutto ciò che usa l'ingombro usa la forma VERA — contentBo
   ok(mk.indexOf('<path class="hit" d="' + d + '"') > -1 && !/<rect class="hit"/.test(mk), "area di clic = il contorno vero (pieno e fascia), non il rettangolo");
   const sb = mk.match(/<rect class="selbox" x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/), L = A.arcoBoxLocale(A.arcoGeom(760, 229.3, 120));
   ok(sb && +sb[1] <= L.x0 && +sb[2] <= L.y0 - 3 && +sb[1] + +sb[3] >= L.x1 && +sb[2] + +sb[4] >= L.y1, "riquadro di selezione: contiene il bbox vero, fascia compresa");
-  ok(/<rect class="hit"/.test(A.itemMarkup(add("pedana", 100, 100, { w: 200, d: 100 }))), "una pedana normale: area di clic rettangolare come sempre");
+  ok(/<rect class="hit hit-ing" x="-100" y="-50" width="200" height="100"/.test(A.itemMarkup(add("pedana", 100, 100, { w: 200, d: 100 }))), "una pedana normale: area di clic rettangolare sull'ingombro vero (200×100), senza margine");
 });
+/* ═══ SAGOMA DIPINTA E AREA DI CLIC SULL'OGGETTO VERO (11/12/2026, segnalazione 85295deb + Simone: «estremamente precisa con l'icona stessa») ═══ */
+t("Sagoma dipinta: musicisti e postazioni senza rettangolo di clic; gli altri oggetti sull'ingombro vero + bordino in pixel", () => {
+  reset();
+  const T = A.TYPES;
+  ["cantante", "batteria", "vlnpost", "direttore"].forEach((k) => ok(A.sagomaDipinta({ type: k }, T[k]), k + ": sagoma dipinta"));
+  ["pedana", "wedge", "mixer", "dimono", "scala", "stagebox", "astamic"].forEach((k) => ok(!A.sagomaDipinta({ type: k }, T[k]), k + ": ingombro vero"));
+  ok(!A.sagomaDipinta({ type: "custshape" }, T.custshape), "le forme dell'editor restano sul loro riquadro");
+  /* musicista: né rettangolo né gruppo con area, e il gruppo porta la classe «sag» (serve alla tolleranza) */
+  const mk = A.itemMarkup(add("cantante", 500, 500));
+  ok(!/class="hit/.test(mk), "cantante: nessuna area di clic invisibile");
+  ok(/<g class="item sag[ "]/.test(mk), "il gruppo è marcato «sag»");
+  /* pedana: l'ingombro vero, nessun +8 né minimo 70×30; una pedana grande non ha il punto minimo */
+  const pm = A.itemMarkup(add("pedana", 100, 100, { w: 60, d: 90 }));
+  ok(/<rect class="hit hit-ing" x="-30" y="-45" width="60" height="90"/.test(pm), "pedana 60×90: area 60×90 (prima 86×106)");
+  ok(!/hit-min/.test(pm), "una pedana non ha il punto minimo");
+  /* oggetto minuscolo: ingombro vero + punto minimo di 24 px */
+  const di = add("dimono", 300, 300), dm = A.itemMarkup(di);
+  ok(new RegExp('<rect class="hit hit-ing" x="' + (-di.w / 2) + '" y="' + (-di.d / 2) + '" width="' + di.w + '" height="' + di.d + '"').test(dm), "DI: area = ingombro " + di.w + "×" + di.d + " (prima almeno 86×46)");
+  ok(/<path class="hit hit-min" d="M0 0h0"\/>/.test(dm), "DI: punto minimo di 24 px al centro");
+  /* PDF e PNG: la scena è quella di sempre, area invisibile compresa (identica a main) */
+  A.__scenePrint = true;
+  try {
+    const st = A.itemMarkup(add("cantante", 700, 700)), sp = A.itemMarkup(add("pedana", 100, 100, { w: 60, d: 90 }));
+    ok(/<rect class="hit" x="-43" y="-23" width="86" height="46"/.test(st) || /<rect class="hit" x="-\d/.test(st), "in stampa il musicista conserva il suo rettangolo");
+    ok(/<rect class="hit" x="-38" y="-53" width="76" height="106"/.test(sp) || /<rect class="hit" x="-43" y="-53" width="86" height="106"/.test(sp), "in stampa la pedana conserva area e minimi di sempre: " + (sp.match(/<rect class="hit"[^>]*>/) || [""])[0]);
+    ok(!/hit-ing|hit-min|class="item sag"/.test(st + sp), "in stampa niente classi nuove");
+  } finally { A.__scenePrint = false; }
+  /* CSS: bordino in pixel che non si scala, punto con estremi tondi, dito più largo */
+  ok(/\.hit-ing\{[^}]*stroke-width:8px;[^}]*vector-effect:non-scaling-stroke;[^}]*pointer-events:all\}/.test(stylesCss), "CSS: .hit-ing 8 px non scalabili");
+  ok(/\.hit-min\{[^}]*stroke-width:24px;stroke-linecap:round;vector-effect:non-scaling-stroke;pointer-events:stroke\}/.test(stylesCss), "CSS: .hit-min 24 px, estremi tondi");
+  ok(/@media \(pointer:coarse\)\{ \.hit-ing\{stroke-width:24px\} \.hit-min\{stroke-width:44px\} \}/.test(stylesCss), "CSS: col dito 24 e 44 px");
+});
+t("Maniglie di pedane e oggetti sugli angoli e sui lati veri (margine 0), stessa misura di prima; riquadro a 2 px", () => {
+  reset();
+  const pd = add("pedana", 400, 400, { w: 200, d: 100 }), hs = A.hSize(3.25), hg = A.hSize(7.5);
+  A.sel = pd.id; A.selSet = { [pd.id]: true };
+  try {
+    const mk = A.selHandlesMarkup(), num = (re) => { const m = mk.match(re); return m ? +m[1] : NaN; };
+    ok(Math.abs(num(/class="rs-handle rs-r"[^>]*\sx="(-?[\d.e-]+)"/) - (100 - hs)) < 1e-9, "lato destro a w/2 esatti (prima +6 cm)");
+    ok(Math.abs(num(/class="rs-handle rs-bl"[^>]*\sy="(-?[\d.e-]+)"/) - (50 - hs)) < 1e-9, "angolo in basso: a d/2 esatti");
+    ok(Math.abs(num(/class="rs-handle rs-tl"[^>]*\sx="(-?[\d.e-]+)"/) - (-100 - hs)) < 1e-9, "angolo in alto a sinistra: a -w/2 esatti");
+    ok(Math.abs(num(/class="rs-grab"[^>]*data-edge="r"[^>]*\swidth="(-?[\d.e-]+)"/) - 2 * hg) < 1e-9, "area di presa della maniglia: la stessa di sempre (15 px)");
+    ok(Math.abs(num(/class="rs-handle rs-r"[^>]*\swidth="(-?[\d.e-]+)"/) - 2 * hs) < 1e-9, "quadratino: la stessa misura di sempre (6,5 px)");
+  } finally { A.sel = null; A.selSet = {}; reset(); }
+});
+t("sagomaDelClic: tolleranza in pixel attorno al disegno, la sagoma batte pedana e palco, un oggetto sopra batte la sagoma", () => {
+  reset();
+  const mus = add("cantante", 500, 500), ped = add("pedana", 500, 500, { w: 300, d: 200 }), dii = add("dimono", 800, 800);
+  const gEl = (it, cls) => ({ getAttribute: (k) => (k === "data-id" ? it.id : null), classList: { contains: (c) => cls.includes(c) }, closest(q) { return /\.item\.sag/.test(q) ? (cls.includes("sag") ? this : null) : /\.item/.test(q) ? this : null; } });
+  const gM = gEl(mus, ["item", "sag"]), gP = gEl(ped, ["item"]), gD = gEl(dii, ["item"]);
+  const el = (g) => g ? { closest: (q) => g.closest(q) } : null;
+  const ev = (g, pt, tipo) => ({ clientX: 100, clientY: 100, pointerType: tipo || "mouse", target: { closest: (q) => (q === ".item" ? g : null) } });
+  const doc0 = A.document;
+  /* la sagoma dipinta occupa tutto ciò che sta oltre d px dal puntatore (verso destra): il resto è vuoto */
+  const dipinta = (d, g) => { A.document = { elementFromPoint: (x) => ((x - 100) >= d - 1e-9 ? el(g) : null) }; };
+  try {
+    dipinta(3, gM);
+    eq(A.sagomaDelClic(ev(null)), gM, "clic nel vuoto a 3 px dalla sagoma: la prende");
+    dipinta(4, gM);
+    eq(A.sagomaDelClic(ev(null)), gM, "a 4 px (raggio pieno, mouse): la prende");
+    dipinta(5.5, gM);
+    eq(A.sagomaDelClic(ev(null)), null, "a oltre 4 px col mouse: no");
+    dipinta(9, gM);
+    eq(A.sagomaDelClic(ev(null)), null, "a 9 px col mouse: no");
+    eq(A.sagomaDelClic(ev(null, 0, "touch")), gM, "a 9 px col dito (12 px): sì");
+    dipinta(13, gM);
+    eq(A.sagomaDelClic(ev(null, 0, "touch")), null, "a 13 px anche col dito: no");
+    dipinta(3, gM);
+    eq(A.sagomaDelClic(ev(gP)), gM, "il clic cade sulla pedana a 3 px dal musicista: vince il musicista");
+    eq(A.sagomaDelClic(ev(gM)), null, "il clic cade già sulla sagoma: nessun dirottamento");
+    eq(A.sagomaDelClic(ev(gD)), null, "il clic cade su un altro oggetto (non pedana): resta suo");
+    const evMan = { clientX: 100, clientY: 100, pointerType: "mouse", target: { closest: (q) => (q === ".item" ? null : /sel-handles/.test(q) ? {} : null) } };
+    eq(A.sagomaDelClic(evMan), null, "maniglia di ridimensionamento sotto il puntatore: niente tolleranza");
+  } finally { A.document = doc0; reset(); }
+});
+
 t("Pedana ad arco: freccia bloccata a mezza corda anche dalle maniglie (pannello, resize, caricamento)", () => {
   reset();
   const a = add("pedanaarco", 800, 500, { w: 600, d: 150 });
