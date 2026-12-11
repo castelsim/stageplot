@@ -1152,6 +1152,7 @@
   .layer-cnt{flex:0 0 auto;font-size:11px;color:var(--text-3);font-variant-numeric:tabular-nums;
     margin-left:auto;padding-right:7px;white-space:nowrap;max-width:56px;overflow:hidden;text-overflow:ellipsis}
   .layer-row.focus .layer-cnt{color:var(--accent-strong)}
+  .layer-famiglie{font-size:11px;line-height:1.35;color:var(--text-3);padding:0 10px 4px 34px;font-variant-numeric:tabular-nums}   /* 11/12/2026: «Archi 24 · Legni 8 · … · Totale 47» sotto la riga Musicisti */
   /* Azzera i percorsi: in fondo al corpo del layer, non più un cestino accanto all'occhio */
   /* 28/07: non è un bottone pieno come «Apri la channel list» — cancella tutti i percorsi disegnati a
      mano, ma è un'azione rara: comando testuale discreto, allineato a sinistra sotto la lista. */
@@ -2995,6 +2996,14 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
 
 /* Icona "Condividi con un link" nelle righe del modale Cloud: ghost, grigia a riposo → teal all'hover; teal + pallino "acceso" quando il progetto è già condiviso */
 .cloudShareRow{color:var(--text-3);transition:color var(--dur-fast) var(--ease)}
+/* PULSANTI ICONA DI «I TUOI PROGETTI» (11/12/2026, Simone: «non c'è precisione del cursore sopra il simbolo Duplica, sembra
+   che quello che vedo non sia il layer di selezione»). L'area di clic coincideva già con l'icona (prova con elementFromPoint a
+   zoom 90/100/110 %), ma era di 24×24 px, a 2 px dalla vicina, e senza nessun segno al passaggio del mouse: non si vedeva su
+   quale pulsante si stava, e il suggerimento del browser compare sotto il cursore. Ora 32×32, e sfondo al passaggio e al fuoco
+   (anche nell'anteprima grande, dove i pulsanti sono le stesse copie). */
+.cloudAzioni>button:not(.cloudOpen), #cloudPrev .cp-az-ico{min-width:32px;min-height:32px;justify-content:center;border-radius:8px!important;transition:background-color var(--dur-fast) var(--ease)}
+.cloudAzioni>button:not(.cloudOpen):hover, .cloudAzioni>button:not(.cloudOpen):focus-visible, #cloudPrev .cp-az-ico:hover, #cloudPrev .cp-az-ico:focus-visible{background:var(--accent-soft, #e6f6f4)!important}
+.cloudAzioni>button:not(.cloudOpen):active, #cloudPrev .cp-az-ico:active{background:var(--border, #e2e8f0)!important}
 .cloudShareRow:hover{color:var(--accent)}
 .cloudShareRow.is-shared{color:var(--accent)}
 .cloudShareRow.is-shared::after{content:"";position:absolute;top:2px;right:2px;width:7px;height:7px;border-radius:50%;background:var(--accent);border:1.5px solid var(--surface)}
@@ -3967,6 +3976,9 @@ body:not(.f-esporta) #pdfTeatroBox{display:none !important}
 #cloudPrev .cp-azioni{flex:0 0 auto;display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
 #cloudPrev .cp-icone{display:inline-flex;align-items:center;gap:4px}
 #cloudPrev .cp-az-ico{min-width:36px;min-height:36px;justify-content:center}
+#cloudPrev .cp-az-ico{gap:5px;padding:4px 8px!important;border-radius:8px}
+#cloudPrev .cp-az-lbl{font-size:13px;line-height:1;white-space:nowrap}   /* 11/12/2026: il nome scritto al posto del suggerimento */
+@media (max-width:640px){ #cloudPrev .cp-az-lbl{display:none} #cloudPrev .cp-az-ico{padding:4px!important} }
 /* Telefono: miniatura + titolo sulla prima riga, i comandi sotto a destra. Tutti insieme su 390 px
    lasciavano al titolo tre lettere («Cor o…») e la data finiva sotto il pulsante Apri. */
 @media (max-width:560px){

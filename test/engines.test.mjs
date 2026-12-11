@@ -4280,6 +4280,31 @@ t("la riga del layer porta il suo numero", () => {
   reset();
   eq(A.layerSummary(by("mus")), "", "niente musicisti: nessun numero, non uno zero");
 });
+t("segnalazione di Simone 11/12: il layer Musicisti conta le PERSONE (leggio degli archi a due = 2) e le divide per famiglie", () => {
+  /* Il progetto «orchestra 45» (Lora, 11/12/2026): il layer diceva 35, cioè gli OGGETTI (44 meno 8 pedane e lo schermo). */
+  reset();
+  const L = A.layerRegistry(), by = (id) => L.filter((x) => x.id === id)[0];
+  const tanti = (type, n, opts) => { for (let i = 0; i < n; i++) add(type, 100 + i * 10, 300, opts); };
+  tanti("vlnpost", 7, { doppia: true }); tanti("violapost", 2, { doppia: true }); tanti("violoncello", 2, { doppia: true }); tanti("contrabbasso", 1, { doppia: true });
+  tanti("flauto", 2); tanti("oboe", 2); tanti("clarinetto", 2); tanti("fagotto", 2);
+  tanti("corno", 4); tanti("tromba", 2); tanti("trombone", 3);
+  tanti("timpani", 1); tanti("arpa", 1); tanti("direttore", 1); tanti("cantante", 3);
+  tanti("pedana", 8); tanti("schermo", 1);
+  const F = A.musicistiFamiglie();
+  eq(F.testo, "Archi 24 · Legni 8 · Ottoni 9 · Percussioni 1 · Arpa 1 · Cantanti 3 · Direttore 1 · Totale 47", "famiglie nell'ordine della partitura, poi voci e direttore");
+  eq(F.famiglie.reduce((a, f) => a + f.n, 0), F.tot, "il totale è la somma delle famiglie");
+  eq(A.layerSummary(by("mus")), "47", "il numero del layer è quello delle persone, non degli oggetti (era 35)");
+  const O = A.organicoList();
+  eq(O.strumentisti + O.voci + 1, F.tot, "torna con la pagina Organico (43 + 3) più il direttore");
+  reset();
+  add("cbx2", 300, 300); add("cantante", 500, 300); add("corista", 600, 300); add("corista", 650, 300); add("grancassa", 800, 300);
+  eq(A.musicistiFamiglie().testo, "Archi 2 · Cantanti 1 · Coro 2 · Totale 5", "famiglie vuote assenti; la gran cassa è uno strumento, non una persona");
+  reset();
+  add("grancassa", 300, 300);
+  eq(A.layerSummary(by("mus")), "1", "solo strumenti senza persone: resta il numero degli oggetti");
+  eq(A.musicistiFamiglie().testo, "", "e nessuna riga di riepilogo");
+  ok(appjs.indexOf('fr.className="layer-famiglie"') > -1 && stylesCss.indexOf(".layer-famiglie{") > -1, "la riga di riepilogo sta sotto la riga del layer");
+});
 t("il cestino non sta più accanto all'occhio", () => {
   eq(appjs.indexOf('tr.className="layer-ico layer-trash"'), -1,
      "azzerava tutti i percorsi a due pixel dall'occhio");
@@ -6629,6 +6654,20 @@ t("anteprima grande: le stesse azioni della riga, che premono quelle vere", () =
   ok(/vero\.cloneNode\(true\)/.test(g) && /copia\.removeAttribute\("data-id"\)/.test(g), "copia del pulsante della riga, senza farne un secondo bersaglio per i gestori della lista");
   ok(/\} else if\(cls!=="cloudLock"\) chiudiAnteprima\(true\);\s*if\(ancora\) ancora\.click\(\);/.test(g), "preme il pulsante vero (stesse conferme); chiude l'anteprima tranne per Blocca ed Elimina, la cui conferma sta sopra");
   ok(/class="cp-azioni"><button type="button" class="btn primary cp-apri">Apri<\/button><span class="cp-icone"><\/span>/.test(appjs), "Apri e icone nello stesso ordine della riga");
+});
+/* 11/12/2026 — Simone: nell'anteprima grande «passando il mouse compaiono i suggerimenti (Blocca progetto, Duplica)… il cursore
+   non è preciso sul click». Le copie dei pulsanti portavano il title della riga, e il suggerimento del browser compariva sotto
+   il cursore, sopra l'elenco. Il clic andava già al progetto mostrato (pulsante vero cercato per id): ora il nome è scritto. */
+t("anteprima dei progetti: i pulsanti in fondo hanno il nome scritto, niente suggerimenti che sembrano dell'elenco", () => {
+  eq(["cloudRename", "cloudDup", "cloudShareRow", "cloudLock", "cloudDel"].map((c) => A.etichettaAnteprima(c, false)).join(","), "Rinomina,Duplica,Link,Blocca,Elimina", "i cinque nomi");
+  eq(A.etichettaAnteprima("cloudLock", true), "Sblocca", "progetto bloccato: Sblocca");
+  ok(appjs.indexOf('if(!_bl) copia.removeAttribute("title")') > -1, "la copia perde il title (resta solo per spiegare un blocco)");
+  ok(appjs.indexOf('_lb.className="cp-az-lbl"') > -1 && stylesCss.indexOf("#cloudPrev .cp-az-lbl{") > -1, "il nome sta accanto all'icona");
+  ok(/var ancora=bodyEl && bodyEl\.querySelector\("\."\+cls\+'\[data-id="'\+id\+'"\]'\)/.test(appjs), "il clic preme il pulsante vero del progetto MOSTRATO (per id)");
+  /* 11/12/2026, Simone: «non c'è precisione del cursore sopra il simbolo Duplica». Area e icona coincidevano (sonda con
+     elementFromPoint a zoom 90/100/110 %), ma i pulsanti erano 24×24 a 2 px l'uno dall'altro e senza segno al passaggio. */
+  ok(stylesCss.indexOf(".cloudAzioni>button:not(.cloudOpen), #cloudPrev .cp-az-ico{min-width:32px;min-height:32px") > -1, "pulsanti icona della lista e dell'anteprima: almeno 32×32");
+  ok(/\.cloudAzioni>button:not\(\.cloudOpen\):hover[^{]*\{background:/.test(stylesCss), "al passaggio del mouse il pulsante si colora: si vede su quale si sta");
 });
 /* 11/11/2026 — Simone (segnalazione delle 16:47): «quando siamo in questa finestra ci sono ancora grosse difficoltà ad andare
    avanti e indietro nei progetti». Le frecce erano piccole in basso a sinistra, i tasti ← → funzionavano solo col fuoco
