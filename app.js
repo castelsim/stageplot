@@ -3991,7 +3991,6 @@ function hSize(px){ return px*cmPerPx(); }
 /* aria fra l'ingombro e il riquadro di selezione (e le sue maniglie): 6 cm sul palco; per le forme dell'editor 4 px a
    qualunque zoom oltre la metà della linea, così le maniglie restano attaccate al disegno anche su una superficie piccola
    e ingrandita, e non finiscono SOPRA una linea spessa */
-var HIT_ARIA_CM=3, HIT_MIN_CM=30;   /* area di clic: disegno + 3 cm per lato, mai meno di 30 cm per lato (11/12/2026, vedi itemMarkup) */
 function selMargine(it){ return (it && it.type==="custshape") ? hSize(4)+((it.k!=="text" && +it.sw>0) ? +it.sw/2 : 0) : 6; }   /* forme: anche mezza linea, che sporge dal bordo geometrico */
 function sbLod(it){   /* 2 = XLR con pin · 1 = pastiglie · 0 = barre di riempimento */
   if(window.__scenePrint || window.__cabStatic) return 2;   /* export PDF/PNG: risoluzione alta, dettaglio pieno */
@@ -16043,12 +16042,7 @@ function itemMarkup(it){
   _leggioDistOn = leggioDistSupported(it) ? leggioDist(it) : 0;   /* distanza del leggio regolata (05/11/2026): torna a 0 dopo gli accessori */
   var _cs = it.type==="custshape";   /* forme dell'editor: margini in PIXEL — su una superficie di 20 cm, 8 cm d'aria coprivano le forme vicine */
   var _pv = (!_cs && typeof proVista==="function") ? proVista(it) : it;   /* 18/11: modello certo con misura di scheda → area di clic e riquadro sulla misura DISEGNATA */
-  /* AREA DI CLIC ADERENTE (11/12/2026, segnalazione di Simone: «lo scalino si aggancia con il click del mouse troppo fuori
-     la sua area di pertinenza»). Prima era almeno 70×30 cm più 8 cm per lato: una scala 60×90 si prendeva in 86×106 cm,
-     un'asta o una DI in 86×46, e cliccando accanto a un elemento piccolo si agganciava lui invece del palco o del vicino.
-     Ora: il disegno più HIT_ARIA_CM per lato, e un minimo di HIT_MIN_CM per lato perché gli oggetti minuscoli
-     (DI, pedali) restino prendibili. In centimetri e non in pixel: rotella e pizzico non ridisegnano gli elementi. */
-  var hw = _cs ? it.w/2 + hSize(6) : Math.max(_pv.w/2 + HIT_ARIA_CM, HIT_MIN_CM/2), hd = _cs ? it.d/2 + hSize(6) : Math.max(_pv.d/2 + HIT_ARIA_CM, HIT_MIN_CM/2);
+  var hw = _cs ? it.w/2 + hSize(6) : Math.max(_pv.w,70)/2 + 8, hd = _cs ? it.d/2 + hSize(6) : Math.max(_pv.d,30)/2 + 8;   /* area di click generosa */
   var bw = _pv.w/2 + selMargine(it), bh = _pv.d/2 + selMargine(it);   /* riquadro selezione aderente all'ingombro reale */
   var isOut = isOutsideStage(it);
   var attrId=esc(it.id);

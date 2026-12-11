@@ -4305,17 +4305,6 @@ t("segnalazione di Simone 11/12: il layer Musicisti conta le PERSONE (leggio deg
   eq(A.musicistiFamiglie().testo, "", "e nessuna riga di riepilogo");
   ok(appjs.indexOf('fr.className="layer-famiglie"') > -1 && stylesCss.indexOf(".layer-famiglie{") > -1, "la riga di riepilogo sta sotto la riga del layer");
 });
-t("segnalazione di Simone 10/12: l'area di clic sta sul disegno (scala 60×90: non più 86×106)", () => {
-  reset();
-  const hit = (it) => { const m = /<rect class="hit" x="([-\d.]+)" y="([-\d.]+)" width="([\d.]+)" height="([\d.]+)"/.exec(A.itemMarkup(it)); return m ? [+m[3], +m[4]] : null; };
-  const sc = add("scala", 400, 400); sc.w = 60; sc.d = 90;
-  eq(JSON.stringify(hit(sc)), JSON.stringify([60 + 2 * A.HIT_ARIA_CM, 90 + 2 * A.HIT_ARIA_CM]), "il disegno più 3 cm per lato");
-  const di = add("dimono", 600, 400);
-  const h = hit(di);
-  ok(h[0] >= A.HIT_MIN_CM && h[1] >= A.HIT_MIN_CM, "un oggetto minuscolo resta prendibile: almeno 30 cm per lato (" + h + ")");
-  const pd = add("pedana", 800, 400); pd.w = 200; pd.d = 100;
-  eq(JSON.stringify(hit(pd)), JSON.stringify([206, 106]), "la pedana come prima, aderente");
-});
 t("il cestino non sta più accanto all'occhio", () => {
   eq(appjs.indexOf('tr.className="layer-ico layer-trash"'), -1,
      "azzerava tutti i percorsi a due pixel dall'occhio");
@@ -38465,8 +38454,8 @@ t("Icone esistenti 12: misura fissata dalla scheda → area di clic e riquadro s
     A.state.items = [cq, gen];
     eq(A.proMisuraFissa(cq), true, "CQ-18T pro:1 125×150: misura fissata dalla scheda");
     eq(A.proMisuraFissa(gen), false, "mixer generico senza modello: misura libera");
-    eq(JSON.stringify(hit(A.itemMarkup(cq))), JSON.stringify([40.6, 30.2]), "area di clic sulla misura disegnata 34,6×24,2 (+3 cm per lato, minimo 30: regola dell'11/12/2026), non 141×166");
-    eq(JSON.stringify(hit(A.itemMarkup(gen))), JSON.stringify([126, 76]), "generico: area di clic sulla misura di catalogo + 3 cm per lato");
+    eq(JSON.stringify(hit(A.itemMarkup(cq))), JSON.stringify([86, 46]), "area di clic sulla misura disegnata 34,6×24,2 (minimi 70×30 + 8), non 141×166");
+    eq(JSON.stringify(hit(A.itemMarkup(gen))), JSON.stringify([136, 86]), "generico: area di clic di sempre");
     A.sel = "t12a"; A.selSet = { t12a: true };
     const hs = A.selHandlesMarkup();
     eq(maniglie(), 0, "CQ-18T: nessuna maniglia di ridimensionamento (non cambierebbe il disegno)");
@@ -38479,7 +38468,7 @@ t("Icone esistenti 12: misura fissata dalla scheda → area di clic e riquadro s
     A.PRO_MISURE_DI_SCHEDA = false;
     try {
       eq(A.proMisuraFissa(cq), false, "interruttore spento: misura libera");
-      eq(JSON.stringify(hit(A.itemMarkup(cq))), JSON.stringify([131, 156]), "interruttore spento: area di clic della misura salvata (+3 cm per lato)");
+      eq(JSON.stringify(hit(A.itemMarkup(cq))), JSON.stringify([141, 166]), "interruttore spento: area di clic della misura salvata");
       A.sel = "t12a"; A.selSet = { t12a: true };
       eq(maniglie(), 8, "interruttore spento: tornano le 8 maniglie");
       const giusto = { id: "t12c", type: "mixer", hw: "cq18t", pro: 1, w: 34.6, d: 24.2, x: 800, y: 300, rot: 0 };
