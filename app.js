@@ -25964,13 +25964,18 @@ function renderVoceMod(it){
   sel.value=(cur && cur!==def) ? cur : "";   /* micMod uguale al predefinito = stessa riga «predefinito» */
   w.style.display="";
 }
+/* Applica la scelta della tendina a UNA persona (rilettura Opus PR #281): in una selezione multipla tocca solo chi ha la STESSA modalità
+   della persona mostrata nel pannello, in entrambi i rami — «predefinito» non deve togliere il DPA 4060 a un relatore col lavalier
+   mentre il pannello mostra un attore con l'archetto. */
+function voceModApplica(it, v, mode){
+  if(!it || !VOCE[it.type] || micModeOf(it)!==mode) return;
+  if(!v){ delete it.micMod; return; }
+  var vm=VOCE_MODELLI[mode];
+  if(vm && Object.prototype.hasOwnProperty.call(MIC_DB,v) && vm.ok(MIC_DB[v])) it.micMod=v;
+}
 document.getElementById("pVoceMod").addEventListener("change", function(){
-  var v=this.value;
-  mutSelAll(function(it){
-    if(!v){ delete it.micMod; return; }
-    var vm=VOCE_MODELLI[micModeOf(it)];
-    if(vm && Object.prototype.hasOwnProperty.call(MIC_DB,v) && vm.ok(MIC_DB[v])) it.micMod=v;   /* in una selezione multipla solo chi ha la stessa modalità */
-  });
+  var v=this.value, s=getSel(), mode=s ? micModeOf(s) : null;
+  mutSelAll(function(it){ voceModApplica(it, v, mode); });
   __cabRes=null; render();
 });
 document.getElementById("pMicMode").addEventListener("change", function(){ var v=this.value; mutSelAll(function(it){ it.micMode=v; delete it.mano; delete it.nomic; if(it.type==="cantante"||it.poltrona===true){ var vm=voceMisure(it); it.w=vm[0]; it.d=vm[1]; } }); __cabRes=null; render(); });

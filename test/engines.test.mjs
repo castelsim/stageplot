@@ -29594,7 +29594,17 @@ t("MICROFONO PERSONE (11/12): elenco dei modelli per archetto e lavalier, tendin
   ok(/<div id="pVoce"[\s\S]*?id="pMicModeWrap"[\s\S]*?id="pVoceModWrap"[\s\S]*?id="pLeggioV"/.test(src), "la tendina sta sotto la modalità, nel blocco della persona");
   ok(/renderVoceMod\(it\);/.test(src), "il pannello la riempie a ogni selezione");
   ok(/getElementById\("pVoceMod"\)\.addEventListener\("change", function\(\)\{[\s\S]{0,200}mutSelAll\(/.test(src), "cambio con mutSelAll: Annulla/Ripeti e salvataggio come ogni modifica");
-  ok(/if\(!v\)\{ delete it\.micMod; return; \}/.test(src), "«predefinito» toglie il modello");
+  ok(/mutSelAll\(function\(it\)\{ voceModApplica\(it, v, mode\); \}\)/.test(src), "la tendina passa da voceModApplica con la modalità della persona mostrata");
+  /* selezione multipla (rilettura Opus PR #281): si tocca solo chi ha la stessa modalità, in entrambi i rami */
+  const att = { type: "attore", micMode: "archetto", micMod: "ME 3" }, rel = { type: "relatore", micMode: "lavalier", micMod: "DPA 4060" };
+  [att, rel].forEach((x) => A.voceModApplica(x, "", "archetto"));
+  eq(att.micMod, undefined, "«predefinito» toglie il modello a chi ha la modalità mostrata");
+  eq(rel.micMod, "DPA 4060", "…ma non a chi ha un'altra modalità (il DPA 4060 del lavalier resta)");
+  [att, rel].forEach((x) => A.voceModApplica(x, "ATM75", "archetto"));
+  eq(att.micMod, "ATM75", "scelta di un modello: applicato a chi ha la stessa modalità");
+  eq(rel.micMod, "DPA 4060", "…non a chi ha un'altra modalità");
+  const rel2 = { type: "relatore", micMode: "lavalier" }; A.voceModApplica(rel2, "ME 3", "lavalier");
+  eq(rel2.micMod, undefined, "un modello non adatto alla modalità non si scrive");
   ok(/!k \|\| VOCE\[it\.type\]/.test(src), "per le voci niente doppia riga «Microfono: … ✕»");
   const lingue = JSON.parse(readFileSync(join(root, "i18n/lingue.json"), "utf8"));
   Object.keys(lingue).forEach((lg) => {
