@@ -29543,6 +29543,66 @@ t("MICROFONI VERI (04/12, rilettura PR #258 D1): il modello scelto si vede nel p
   eq(it["proprieta.microfono"], "Microfono: {nome}", "etichetta italiana"); eq(en["proprieta.microfono"], "Microphone: {nome}", "etichetta inglese");
   ok(it["proprieta.microfonoTorna"] && en["proprieta.microfonoTorna"], "tooltip del ✕ in italiano e inglese");
 });
+t("MICROFONO PERSONE (11/12): con archetto o lavalier la persona voce porta il modello scelto in channel list e rider; negli altri casi nulla cambia", () => {
+  reset();
+  const riga = (it) => A.patchList().rows.filter((r) => r.itemId === it.id)[0];
+  /* (c) archetto senza modello: il predefinito di sempre */
+  const c = add("attore", 300, 300, { micMode: "archetto" });
+  eq(chans(c)[0].mic, "DPA 4088", "archetto senza micMod → DPA 4088 come prima");
+  const standArchetto = riga(c).stand;
+  /* (a) archetto + ME 3 */
+  const a = add("attore", 400, 300, { micMode: "archetto", micMod: "ME 3" });
+  eq(chans(a)[0].mic, "ME 3", "cabItemInputs: il modello scelto"); eq(riga(a).mic, "ME 3", "channel list: colonna Mic / DI");
+  /* (f) +48V e asta dal catalogo (micInfo) */
+  eq(riga(a).p48, false, "ME 3: niente +48V (scheda MIC_DB)"); eq(riga(a).stand, standArchetto, "supporto uguale a quello dell'archetto predefinito");
+  const atm = add("cantante", 500, 300, { micMode: "archetto", micMod: "ATM75" });
+  eq(riga(atm).mic, "ATM75", "cantante con archetto ATM75"); eq(riga(atm).p48, true, "ATM75: +48V di targa");
+  /* (b) stessa persona in mano: modello ignorato, ma resta nel file */
+  a.micMode = "mano"; A.__cabRes = null;
+  eq(chans(a)[0].mic, "SM58", "in mano → SM58, micMod ignorato"); eq(a.micMod, "ME 3", "micMod non si cancella");
+  a.micMode = "archetto"; A.__cabRes = null;
+  eq(chans(a)[0].mic, "ME 3", "tornando all'archetto il modello torna valido");
+  ["tonda", "giraffa"].forEach((m) => { a.micMode = m; A.__cabRes = null; eq(chans(a)[0].mic, "SM58", m + " → SM58"); });
+  a.micMode = "pano"; A.__cabRes = null; eq(chans(a).length, 0, "panoramico: nessun canale, come prima");
+  /* (d) modello incompatibile con la modalità → predefinito */
+  eq(chans(add("attore", 300, 400, { micMode: "archetto", micMod: "TL47" }))[0].mic, "DPA 4088", "un lavalier su un archetto → predefinito");
+  eq(chans(add("attore", 350, 400, { micMode: "archetto", micMod: "SM58" }))[0].mic, "DPA 4088", "un palmare su un archetto → predefinito");
+  eq(chans(add("attore", 400, 400, { micMode: "lavalier", micMod: "ME 3" }))[0].mic, "TL47", "un archetto su un lavalier → predefinito");
+  eq(chans(add("attore", 450, 400, { micMode: "archetto", micMod: "Modello che non esiste" }))[0].mic, "DPA 4088", "chiave non in catalogo → predefinito");
+  eq(chans(add("attore", 500, 400, { micMode: "archetto", micMod: 4088 }))[0].mic, "DPA 4088", "valore non testuale ignorato");
+  const l = add("relatore", 550, 400, { micMode: "lavalier", micMod: "DPA 4060" });
+  eq(chans(l)[0].mic, "DPA 4060", "relatore col lavalier DPA 4060"); eq(riga(l).p48, true, "DPA 4060: +48V di targa");
+  eq(chans(add("relatore", 600, 400, { micMode: "lavalier" }))[0].mic, "TL47", "lavalier senza micMod → TL47 come prima");
+  ["cantante", "corista", "moderatore"].forEach((tp, i) => eq(chans(add(tp, 300 + i * 60, 500, { micMode: "archetto", micMod: "DPA 4066" }))[0].mic, "DPA 4066", tp + ": il campo vale per tutte le persone voce"));
+  /* (e) salvataggio e riapertura */
+  const r = A.normalizeLoadedItems([{ id: "p", type: "attore", x: 1, y: 1, micMode: "archetto", micMod: "E6" }])[0];
+  eq(r.micMod, "E6", "la riapertura conserva il modello della persona"); eq(A.micModDi(r), "E6", "e resta valido");
+  /* le aste di prima non cambiano */
+  eq(chans(add("astamic", 700, 300, { micMod: "e935" }))[0].mic, "e935", "asta microfono col modello: come prima");
+  eq(chans(add("rullante", 700, 400, { micMod: "ME 3" }))[0].mic, "SM57", "un tipo che non accetta il modello lo ignora ancora");
+});
+t("MICROFONO PERSONE (11/12): elenco dei modelli per archetto e lavalier, tendina nel pannello e testi in tutte le lingue", () => {
+  const arc = A.voceModelli("archetto"), lav = A.voceModelli("lavalier");
+  eq(arc[0], "DPA 4088", "archetto: prima il predefinito"); eq(lav[0], "TL47", "lavalier: prima il predefinito");
+  ["DPA 4066", "ME 3", "C555 L", "ATM75", "E6"].forEach((k) => ok(arc.includes(k), "archetto: " + k));
+  ["DPA 4060", "ME 2", "B3", "B6"].forEach((k) => ok(lav.includes(k), "lavalier: " + k));
+  ok(arc.every((k) => A.MIC_DB[k].stand === "headset"), "archetto: solo modelli headset");
+  ok(lav.every((k) => A.MIC_DB[k].stand !== "headset" && /lavalier/i.test(A.MIC_DB[k].uso)), "lavalier: solo modelli da lavalier");
+  eq(new Set(arc).size, arc.length, "nessun doppione");
+  ["mano", "tonda", "giraffa", "pano", undefined].forEach((m) => eq(A.voceModelli(m).length, 0, "nessun modello per " + m));
+  const src = leggiTemplate();
+  ok(/<div id="pVoce"[\s\S]*?id="pMicModeWrap"[\s\S]*?id="pVoceModWrap"[\s\S]*?id="pLeggioV"/.test(src), "la tendina sta sotto la modalità, nel blocco della persona");
+  ok(/renderVoceMod\(it\);/.test(src), "il pannello la riempie a ogni selezione");
+  ok(/getElementById\("pVoceMod"\)\.addEventListener\("change", function\(\)\{[\s\S]{0,200}mutSelAll\(/.test(src), "cambio con mutSelAll: Annulla/Ripeti e salvataggio come ogni modifica");
+  ok(/if\(!v\)\{ delete it\.micMod; return; \}/.test(src), "«predefinito» toglie il modello");
+  ok(/!k \|\| VOCE\[it\.type\]/.test(src), "per le voci niente doppia riga «Microfono: … ✕»");
+  const lingue = JSON.parse(readFileSync(join(root, "i18n/lingue.json"), "utf8"));
+  Object.keys(lingue).forEach((lg) => {
+    const j = JSON.parse(readFileSync(join(root, "i18n/" + lg + ".json"), "utf8"));
+    ["pan.modelloMic", "pan.modelloMicNota"].forEach((k) => ok(j[k], lg + ": " + k));
+    ok(/\{nome\}/.test(j["pan.modelloMicPredef"] || ""), lg + ": pan.modelloMicPredef con {nome}");
+  });
+});
 t("RIDER (04/12, rilettura PR #258 N2): «4 con 48V» e «4 with 48V» non si separano a capo, a nessuna larghezza di colonna", () => {
   ["2× SM58, 2× KM184, 1× e935 · 4 con 48V", "2× SM58, 2× KM184, 1× e935 · 4 with 48V"].forEach((s) => {
     let andatiACapo = 0;

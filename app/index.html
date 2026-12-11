@@ -24,7 +24,7 @@
      due release nello stesso giorno restano distinguibili in telemetria e supporto. In locale/dev
      resta il placeholder. La sentinella del VALORE è distinta dall'identificatore window.__BUILD_ID__
      così il sed della CI non tocca il nome della variabile. -->
-<script>window.__APP_VERSION__="2026.12.10";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
+<script>window.__APP_VERSION__="2026.12.11";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
 <script>/* Handler globale errori (audit R1): un'eccezione non gestita non deve lasciare l'UI muta.
   Log in console + un avviso discreto (throttled), rassicurando che il lavoro non è andato perso.
   Ignora il rumore: "Script error." cross-origin ed errori di caricamento risorse (img/script/link). */
@@ -6070,6 +6070,11 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
           <button type="button" data-v="pano" data-t="pan.panoramico">Panoramico</button>
         </div>
         <select id="pMicMode" hidden><option value="tonda">tonda</option><option value="giraffa">giraffa</option><option value="mano">mano</option><option value="archetto">archetto</option><option value="lavalier">lavalier</option><option value="pano">panoramico</option></select>
+      </div>
+      <!-- Modello del microfono della persona (11/12/2026): solo con archetto o lavalier; le opzioni le scrive renderProps (voceModelli) -->
+      <div class="stpr-f" id="pVoceModWrap" style="display:none"><label for="pVoceMod" data-t="pan.modelloMic">Modello</label>
+        <select id="pVoceMod" style="width:100%;font-size:12px"></select>
+        <small style="display:block;color:var(--text-3,#9ca3af);font-size:11px;margin-top:3px" data-t="pan.modelloMicNota">Va nella channel list e nel rider. Un modello che non c'è si scrive nella channel list.</small>
       </div>
       <label class="chk" data-t="pan.leggio"><input type="checkbox" id="pLeggioV"> Leggio</label>
       <label class="chk" id="pSediaVWrap" data-t="pan.sedia"><input type="checkbox" id="pSediaV"> Sedia</label>
