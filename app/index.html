@@ -4902,6 +4902,38 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 }
 @media print{ #invitoCasa{display:none} }
 
+
+/* ============ ESPORTA SEMPLICE (11/12/2026) ============
+   «Altre opzioni» a schede: una famiglia per volta (Documento · Disegno · Pagine e allegati), mai una colonna che scorre.
+   Computer: il pannello prende il posto dell'anteprima finché è aperto (la colonna di sinistra resta com'è e il tasto «Fatto» lo richiude).
+   Telefono (m1): stesse schede dentro la pagina «Opzioni». Le righe non attive si nascondono con una classe-attributo, non con `hidden`. */
+#pdfAltre>summary>span:first-child{white-space:nowrap}
+#pdfAltre .px-altre-sub{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:500;color:var(--text-3)}
+#pdfAltre .px-n{white-space:nowrap}
+.pdf-export:not(.m1) #pdfAltre .px-g{display:none}
+.pdf-export.m1 .px-tabs,.pdf-export.m1 #pdfAltre .px-altre-sub{display:none}
+.px-tabs{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:0 0 4px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.px-tabs [role=tab]{font:inherit;font-size:13px;font-weight:600;min-height:34px;padding:0 12px;border-radius:var(--r-pill);border:1px solid var(--border);background:var(--surface);color:var(--text-2);cursor:pointer}
+.px-tabs [role=tab][aria-selected=true]{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff}
+.px-tabs [role=tab]:focus-visible,.px-tabs-fatto:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.px-tabs-fatto{margin-left:auto;font:inherit;font-size:13px;font-weight:600;min-height:34px;padding:0 12px;border-radius:var(--r-md);border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer}
+.pdf-export:not(.m1) #pdfAltre .px-altre-in[data-att="0"]>[data-tab]:not([data-tab="0"]),
+.pdf-export:not(.m1) #pdfAltre .px-altre-in[data-att="1"]>[data-tab]:not([data-tab="1"]),
+.pdf-export:not(.m1) #pdfAltre .px-altre-in[data-att="2"]>[data-tab]:not([data-tab="2"]){display:none !important}
+@media (min-width:881px), (min-width:721px) and (min-height:501px){
+  .pdf-export:not(.m1) .pdf-exp-grid{position:relative}
+  .pdf-export:not(.m1).px-opz .pdf-exp-main{visibility:hidden}
+  .pdf-export:not(.m1) #pdfAltre[open] .px-altre-in{position:absolute;top:0;bottom:0;right:0;left:362px;z-index:3;overflow-y:auto;box-sizing:border-box;padding:12px 14px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-raised)}
+  .pdf-export:not(.m1) #pdfAltre[open]>summary{background:var(--accent-tint);border-radius:var(--r-md)}
+  /* due colonne nel pannello: la scheda «Disegno» (la più lunga) sta intera anche con le righe che compaiono solo a volte */
+  .pdf-export:not(.m1) #pdfAltre[open] .px-altre-in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 16px;align-content:start}
+  .pdf-export:not(.m1) #pdfAltre .px-altre-in>:is(.px-tabs,#pdfAllegati,#pdfTechBox,#pdfProBtn,#pdfTechRow,#pdfAreaRow,#pdfDocUnitaHint,#pdfVersioneFrase,#pdfQrRow,#pdfHdrRow,#m1AltriHost,#pdfListaFmt,#pdfCambiFmt,#pdfOrgOrd,#pdfOutFmt){grid-column:1 / -1}
+}
+/* la nota di scala nel piede ripeteva la riga in alto («A4 · 1:100 · N pagine»): resta solo ciò che richiede una scelta (non entra, nomi piccoli) */
+.pdf-export .pdf-exp-foot .mstatus .px-scala{display:none}
+.pdf-export .pdf-exp-foot .mstatus .px-scala+br{display:none}
+body.dark .px-tabs [role=tab]{background:#20292e;border-color:#2c363d}
+body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
 </style>
 <!-- Libreria icone SVG (~1,7 MB) estratta dal monolite e caricata ASYNC per l'LCP: non blocca il primo render; popola LIB_ICONS e fa re-render quando arriva -->
 <script async src="/icons.js"></script>
@@ -7502,7 +7534,7 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
         <!-- ALTRE OPZIONI (23/11/2026, lotto A «V1»): tutto ciò che prima stava sparso nella colonna, raggruppato e CHIUSO di serie. Stessi controlli, stessi id, stessi gestori:
              cambia solo dove stanno. Il contatore dice quante opzioni sono diverse dal valore di serie. -->
         <details id="pdfAltre" class="px-altre">
-          <summary><span data-t="esporta.altreOpzioni">Altre opzioni</span><span class="px-n" id="pdfAltreN" hidden></span></summary>
+          <summary><span data-t="esporta.altreOpzioni">Altre opzioni</span><small class="px-altre-sub" data-t="esporta.altreOpzioniSub">documento, disegno, pagine</small><span class="px-n" id="pdfAltreN" hidden></span></summary>
           <div class="px-altre-in">
             <div class="px-g" data-t="esporta.documento">Documento</div>
         <!-- STATO DEL DOCUMENTO (15/11/2026, S22 parte 1; dicitura scelta da Simone): «Provvisorio» / «Definitivo», facoltativo.
