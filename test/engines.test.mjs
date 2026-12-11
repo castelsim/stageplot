@@ -38516,7 +38516,10 @@ t("Icone esistenti 11: il suggerimento sta dietro «Opzioni complete» per le st
 
 t("Icone esistenti 12: misura fissata dalla scheda → area di clic e riquadro sulla misura disegnata, niente maniglie né L/P; interruttore spento = come prima", () => {
   const S = { items: A.state.items, sel: A.sel, selSet: A.selSet };
-  const hit = (m) => { const r = /class="hit hit-ing" x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/.exec(m); return r ? [+r[3], +r[4]] : null; };
+  /* misura disegnata dell'area di clic: il rettangolo .hit-ing, oppure (dall'11/12 ~20:00 tutte le icone sono sagome dipinte: nessun rettangolo)
+     la misura su cui è calcolato il riquadro di selezione, che nasce da proVista(it) come l'area di clic di prima */
+  const hit = (m, it) => { const r = /class="hit hit-ing" x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/.exec(m); if (r) return [+r[3], +r[4]];
+    const q = /class="selbox" x="[^"]+" y="[^"]+" width="([^"]+)" height="([^"]+)"/.exec(m); if (!q || !/class="item sag/.test(m)) return null; const g = 2 * A.selMargine(it) + 6; return [+(+q[1] - g).toFixed(1), +(+q[2] - g).toFixed(1)]; };
   const maniglie = () => (A.selHandlesMarkup().match(/class="rs-handle/g) || []).length;
   const cq = { id: "t12a", type: "mixer", hw: "cq18t", pro: 1, w: 125, d: 150, x: 500, y: 300, rot: 0 };
   const gen = { id: "t12b", type: "mixer", w: 120, d: 70, x: 200, y: 300, rot: 0 };
@@ -38525,8 +38528,8 @@ t("Icone esistenti 12: misura fissata dalla scheda → area di clic e riquadro s
     A.state.items = [cq, gen];
     eq(A.proMisuraFissa(cq), true, "CQ-18T pro:1 125×150: misura fissata dalla scheda");
     eq(A.proMisuraFissa(gen), false, "mixer generico senza modello: misura libera");
-    eq(JSON.stringify(hit(A.itemMarkup(cq))), JSON.stringify([34.6, 24.2]), "area di clic sulla misura disegnata 34,6×24,2 (11/12: ingombro vero, niente minimi né margini), non 141×166");
-    eq(JSON.stringify(hit(A.itemMarkup(gen))), JSON.stringify([120, 70]), "generico: l'ingombro vero 120×70");
+    eq(JSON.stringify(hit(A.itemMarkup(cq), cq)), JSON.stringify([34.6, 24.2]), "area di clic sulla misura disegnata 34,6×24,2 (11/12: ingombro vero, niente minimi né margini), non 141×166");
+    eq(JSON.stringify(hit(A.itemMarkup(gen), gen)), JSON.stringify([120, 70]), "generico: l'ingombro vero 120×70");
     A.sel = "t12a"; A.selSet = { t12a: true };
     const hs = A.selHandlesMarkup();
     eq(maniglie(), 0, "CQ-18T: nessuna maniglia di ridimensionamento (non cambierebbe il disegno)");
@@ -38539,7 +38542,7 @@ t("Icone esistenti 12: misura fissata dalla scheda → area di clic e riquadro s
     A.PRO_MISURE_DI_SCHEDA = false;
     try {
       eq(A.proMisuraFissa(cq), false, "interruttore spento: misura libera");
-      eq(JSON.stringify(hit(A.itemMarkup(cq))), JSON.stringify([125, 150]), "interruttore spento: area di clic = ingombro della misura salvata");
+      eq(JSON.stringify(hit(A.itemMarkup(cq), cq)), JSON.stringify([125, 150]), "interruttore spento: area di clic = ingombro della misura salvata");
       A.sel = "t12a"; A.selSet = { t12a: true };
       eq(maniglie(), 8, "interruttore spento: tornano le 8 maniglie");
       const giusto = { id: "t12c", type: "mixer", hw: "cq18t", pro: 1, w: 34.6, d: 24.2, x: 800, y: 300, rot: 0 };
@@ -40400,9 +40403,16 @@ t("Pedana ad arco: tutto ciò che usa l'ingombro usa la forma VERA — contentBo
 t("Sagoma dipinta: musicisti e postazioni senza rettangolo di clic; gli altri oggetti sull'ingombro vero + bordino in pixel", () => {
   reset();
   const T = A.TYPES;
-  ["cantante", "batteria", "vlnpost", "direttore"].forEach((k) => ok(A.sagomaDipinta({ type: k }, T[k]), k + ": sagoma dipinta"));
-  ["pedana", "wedge", "mixer", "dimono", "scala", "stagebox", "astamic"].forEach((k) => ok(!A.sagomaDipinta({ type: k }, T[k]), k + ": ingombro vero"));
+  /* estesa a tutte le icone (11/12 ~20:00): una per famiglia */
+  const FAM = { musicisti: ["cantante", "batteria", "vlnpost", "direttore"], strumenti: ["tastiera", "contrabbasso"], backline: ["stagepiano"], microfoni: ["astamic", "dimono", "wireless"],
+    monitor: ["wedge"], audio: ["mixer", "stagebox", "foh"], luci: ["parluci", "followspot", "americana"], video: ["camera", "schermo"], elettrico: ["torrefaro"], dispositivi: ["flightcase"], allestimento: ["scala", "sedia", "leggio", "tavolo", "transenna", "fondale", "truss", "camriser", "cabregia"] };
+  Object.keys(FAM).forEach((f) => FAM[f].forEach((k) => { if (!T[k]) return; ok(A.sagomaDipinta({ type: k }, T[k]), f + " / " + k + ": sagoma dipinta"); }));
+  /* restano sul rettangolo: pedane, forme dell'editor, testo, metro, aree dipinte a contorno */
+  ["pedana", "pedanacoro", "pedanaarco", "custshape", "custom", "forma", "testo", "metro", "tenda63", "gazebo33", "pma", "roof86", "roof108", "roof1210", "telo", "boccascena", "lineacentro", "ptbridle", "miczone"].forEach((k) => { if (T[k]) ok(!A.sagomaDipinta({ type: k }, T[k]), k + ": resta sul rettangolo"); });
   ok(!A.sagomaDipinta({ type: "custshape" }, T.custshape), "le forme dell'editor restano sul loro riquadro");
+  /* nessun tipo del catalogo con la funzione di disegno resta fuori per caso: i soli tipi sul rettangolo sono quelli elencati (riser compresi) */
+  const RETT = Object.keys(T).filter((k) => T[k].draw && !A.sagomaDipinta({ type: k }, T[k])).sort();
+  eq(RETT, ["boccascena", "custom", "custshape", "forma", "gazebo33", "lineacentro", "metro", "miczone", "pedana", "pedanaarco", "pedanacoro", "pma", "ptbridle", "roof108", "roof1210", "roof86", "tenda63", "testo", "telo"].sort(), "elenco dei tipi sul rettangolo");
   /* musicista: né rettangolo né gruppo con area, e il gruppo porta la classe «sag» (serve alla tolleranza) */
   const mk = A.itemMarkup(add("cantante", 500, 500));
   ok(!/class="hit/.test(mk), "cantante: nessuna area di clic invisibile");
@@ -40411,10 +40421,14 @@ t("Sagoma dipinta: musicisti e postazioni senza rettangolo di clic; gli altri og
   const pm = A.itemMarkup(add("pedana", 100, 100, { w: 60, d: 90 }));
   ok(/<rect class="hit hit-ing" x="-30" y="-45" width="60" height="90"/.test(pm), "pedana 60×90: area 60×90 (prima 86×106)");
   ok(!/hit-min/.test(pm), "una pedana non ha il punto minimo");
-  /* oggetto minuscolo: ingombro vero + punto minimo di 24 px */
+  /* oggetto minuscolo: sagoma dipinta (nessun rettangolo) + punto minimo di 24 px */
   const di = add("dimono", 300, 300), dm = A.itemMarkup(di);
-  ok(new RegExp('<rect class="hit hit-ing" x="' + (-di.w / 2) + '" y="' + (-di.d / 2) + '" width="' + di.w + '" height="' + di.d + '"').test(dm), "DI: area = ingombro " + di.w + "×" + di.d + " (prima almeno 86×46)");
+  ok(!/hit-ing/.test(dm) && !/<rect class="hit/.test(dm), "DI: nessun rettangolo di clic (sagoma dipinta)");
   ok(/<path class="hit hit-min" d="M0 0h0"\/>/.test(dm), "DI: punto minimo di 24 px al centro");
+  /* mixer (non minuscolo): sagoma dipinta, niente punto minimo; area minuscola solo per ≤ 60 cm */
+  const mxm = A.itemMarkup(add("mixer", 400, 400)); ok(/class="item sag/.test(mxm) && !/hit-min/.test(mxm), "mixer: sagoma dipinta, nessun punto minimo");
+  /* la tenda 6×3 e il testo libero: rettangolo come prima */
+  const tm = A.itemMarkup(add("tenda63", 500, 500)); ok(/class="hit hit-ing"/.test(tm) && !/class="item sag/.test(tm), "tenda 6×3: ingombro vero, nessuna sagoma");
   /* PDF e PNG: la scena è quella di sempre, area invisibile compresa (identica a main) */
   A.__scenePrint = true;
   try {
