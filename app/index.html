@@ -6083,6 +6083,11 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
         </div>
         <select id="pMicMode" hidden><option value="tonda">tonda</option><option value="giraffa">giraffa</option><option value="mano">mano</option><option value="archetto">archetto</option><option value="lavalier">lavalier</option><option value="pano">panoramico</option></select>
       </div>
+      <!-- Modello del microfono della persona (11/12/2026): solo con archetto o lavalier; le opzioni le scrive renderProps (voceModelli) -->
+      <div class="stpr-f" id="pVoceModWrap" style="display:none"><label for="pVoceMod" data-t="pan.modelloMic">Modello</label>
+        <select id="pVoceMod" style="width:100%;font-size:12px"></select>
+        <small style="display:block;color:var(--text-3,#9ca3af);font-size:11px;margin-top:3px" data-t="pan.modelloMicNota">Va nella channel list e nel rider. Un modello che non c'è si scrive nella channel list.</small>
+      </div>
       <label class="chk" data-t="pan.leggio"><input type="checkbox" id="pLeggioV"> Leggio</label>
       <label class="chk" id="pSediaVWrap" data-t="pan.sedia"><input type="checkbox" id="pSediaV"> Sedia</label>
       <label class="chk" id="pPoltronaVWrap" data-t="pan.poltrona"><input type="checkbox" id="pPoltronaV"> Poltrona</label>

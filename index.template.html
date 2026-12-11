@@ -1268,6 +1268,11 @@
         </div>
         <select id="pMicMode" hidden><option value="tonda">tonda</option><option value="giraffa">giraffa</option><option value="mano">mano</option><option value="archetto">archetto</option><option value="lavalier">lavalier</option><option value="pano">panoramico</option></select>
       </div>
+      <!-- Modello del microfono della persona (11/12/2026): solo con archetto o lavalier; le opzioni le scrive renderProps (voceModelli) -->
+      <div class="stpr-f" id="pVoceModWrap" style="display:none"><label for="pVoceMod">⟦pan.modelloMic⟧</label>
+        <select id="pVoceMod" style="width:100%;font-size:12px"></select>
+        <small style="display:block;color:var(--text-3,#9ca3af);font-size:11px;margin-top:3px">⟦pan.modelloMicNota⟧</small>
+      </div>
       <label class="chk"><input type="checkbox" id="pLeggioV"> ⟦pan.leggio⟧</label>
       <label class="chk" id="pSediaVWrap"><input type="checkbox" id="pSediaV"> ⟦pan.sedia⟧</label>
       <label class="chk" id="pPoltronaVWrap"><input type="checkbox" id="pPoltronaV"> ⟦pan.poltrona⟧</label>
@@ -19856,7 +19861,7 @@ function cabItemInputs(it){
   if(VOCE[it.type]){   /* voci (cantante/corista): il canale lo decide la modalità mic — panoramico = 0 (coperto dal mic di sezione) */
     var _vm=micModeOf(it);
     if(_vm==="pano") return [];
-    return [{name:(it.label||TYPES[it.type].defLabel||TYPES[it.type].nome), mic:(_vm==="archetto"?"DPA 4088":(_vm==="lavalier"?"TL47":"SM58"))}];
+    return [{name:(it.label||TYPES[it.type].defLabel||TYPES[it.type].nome), mic:(micModDi(it)||(_vm==="archetto"?"DPA 4088":(_vm==="lavalier"?"TL47":"SM58")))}];   /* micMod (11/12/2026): il modello scelto nel pannello della persona, solo con archetto/lavalier */
   }
   /* F3: radiomic/headset con ricevitore → 0 canali qui; il ricevitore diventa la sorgente (XLR out) */
   if(RF_TX[it.type] && rfAssign().byTx[it.id]) return [];
@@ -25819,6 +25824,7 @@ function renderProps(){
     var _sx=document.getElementById("pSesso"); _sx.value = it.donna===true ? "f" : "m"; try{ _sx.dispatchEvent(new Event("chips-sync")); }catch(e){}
     var _mmw=document.getElementById("pMicModeWrap"); if(_mmw) _mmw.style.display = "";
     var _mm=document.getElementById("pMicMode"); if(_mm){ _mm.value = micModeOf(it); try{ _mm.dispatchEvent(new Event("chips-sync")); }catch(e){} }
+    renderVoceMod(it);   /* 11/12/2026: modello del microfono con archetto/lavalier */
     document.getElementById("pLeggioV").checked = it.leggio!==false;
     document.getElementById("pSediaVWrap").style.display = (it.type==="corista") ? "" : "none";   /* sedia solo per le voci — "" e non "block", che rompeva l'allineamento del toggle (audit 27/07) */
     document.getElementById("pSediaV").checked = it.sedia===true && it.poltrona!==true;
@@ -26989,6 +26995,34 @@ function cambiaSessoSelezione(donna){
   render(); save();
 }
 document.getElementById("pSesso").addEventListener("change", function(){ cambiaSessoSelezione(this.value==="f"); });
+/* MODELLO DEL MICROFONO DELLA PERSONA (11/12/2026): tendina sotto la modalità, solo con archetto o lavalier. Prima voce = il predefinito
+   di sempre (nessun micMod); le altre = voceModelli(modalità). Scegliere il predefinito toglie micMod. Altri modelli si scrivono a mano
+   nella channel list (testo libero, ha la precedenza). */
+function renderVoceMod(it){
+  var w=document.getElementById("pVoceModWrap"), sel=document.getElementById("pVoceMod"); if(!w || !sel) return;
+  var mode=(it && VOCE[it.type]) ? micModeOf(it) : null, keys=mode ? voceModelli(mode) : [];
+  if(!keys.length){ w.style.display="none"; sel.innerHTML=""; return; }
+  var def=(mode==="archetto") ? "DPA 4088" : "TL47", cur=micModDi(it);
+  var nome=function(k){ var d=MIC_DB[k]; return d ? (d.brand+" "+d.model) : k; };
+  sel.innerHTML='<option value="">'+esc(uiT("pan.modelloMicPredef",{nome:nome(def)}))+'</option>'
+    +keys.filter(function(k){ return k!==def; }).map(function(k){ return '<option value="'+esc(k)+'">'+esc(nome(k))+'</option>'; }).join("");
+  sel.value=(cur && cur!==def) ? cur : "";   /* micMod uguale al predefinito = stessa riga «predefinito» */
+  w.style.display="";
+}
+/* Applica la scelta della tendina a UNA persona (rilettura Opus PR #281): in una selezione multipla tocca solo chi ha la STESSA modalità
+   della persona mostrata nel pannello, in entrambi i rami — «predefinito» non deve togliere il DPA 4060 a un relatore col lavalier
+   mentre il pannello mostra un attore con l'archetto. */
+function voceModApplica(it, v, mode){
+  if(!it || !VOCE[it.type] || micModeOf(it)!==mode) return;
+  if(!v){ delete it.micMod; return; }
+  var vm=VOCE_MODELLI[mode];
+  if(vm && Object.prototype.hasOwnProperty.call(MIC_DB,v) && vm.ok(MIC_DB[v])) it.micMod=v;
+}
+document.getElementById("pVoceMod").addEventListener("change", function(){
+  var v=this.value, s=getSel(), mode=s ? micModeOf(s) : null;
+  mutSelAll(function(it){ voceModApplica(it, v, mode); });
+  __cabRes=null; render();
+});
 document.getElementById("pMicMode").addEventListener("change", function(){ var v=this.value; mutSelAll(function(it){ it.micMode=v; delete it.mano; delete it.nomic; if(it.type==="cantante"||it.poltrona===true){ var vm=voceMisure(it); it.w=vm[0]; it.d=vm[1]; } }); __cabRes=null; render(); });
 document.getElementById("pLeggioV").addEventListener("change", function(){ mutSel(function(it){
   it.leggio=document.getElementById("pLeggioV").checked;
@@ -28053,7 +28087,7 @@ function renderModelField(it){
 function renderMicModField(it){
   var w=document.getElementById("pMicModWrap"); if(!w) return;
   var k=(it && typeof micModDi==="function") ? micModDi(it) : null;
-  if(!k || (typeof equipName==="function" && equipName(it))){ w.style.display="none"; w.innerHTML=""; return; }
+  if(!k || VOCE[it.type] || (typeof equipName==="function" && equipName(it))){ w.style.display="none"; w.innerHTML=""; return; }   /* voci (11/12/2026): il modello lo mostra la tendina «Modello» sotto la modalità */
   var d=MIC_DB[k], nome=d ? (d.brand+" "+d.model) : k;
   w.style.display="flex";
   w.innerHTML='<span style="color:var(--accent,#0d9488);font-weight:600">'+esc(uiT("proprieta.microfono",{nome:nome}))+'</span>'
@@ -35029,10 +35063,30 @@ var STAND_SUGGEST = ["asta dritta","asta giraffa","asta gigante","asta bassa","c
    Vale solo per i tipi sotto: gli altri hanno un microfono loro (clip di strumento, DI, archetto…). Il «Modello reale» di
    Equipment Intelligence (it.modelData) e il testo scritto a mano nel canale hanno la precedenza. */
 var MICMOD_TIPI = { astamic:1, astabassa:1, giraffa:1, astagigante:1, wireless:1 };
+/* MODELLO SULLE PERSONE VOCE (11/12/2026, richiesta di un utente di teatro: «ho messo l'archetto a un attore ma non riesco a scrivere
+   il modello»). Attore, cantante, corista, relatore… con microfono ad ARCHETTO o LAVALIER possono portare `micMod` come le aste: solo
+   modelli di MIC_DB adatti alla modalità (archetto = stand «headset»; lavalier = uso «lavalier», non headset). Con mano / base tonda /
+   giraffa / panoramico il modello non vale (il predefinito resta quello di sempre). Cambiando modalità un micMod incompatibile si
+   IGNORA ma resta nel file: tornando alla modalità di prima ritorna valido. Il disegno e l'etichetta non cambiano. */
+var VOCE_MODELLI = {
+  archetto: { ok:function(d){ return d.stand==="headset"; }, primi:["DPA 4088","DPA 4066","ME 3","C555 L","ATM75"] },
+  lavalier: { ok:function(d){ return d.stand!=="headset" && /lavalier/i.test(d.uso||""); }, primi:["TL47","DPA 4060","ME 2"] }
+};
+/* chiavi di MIC_DB adatte a una modalità della voce: prima la lista breve (i più comuni sul palco), poi gli altri in ordine di marca e modello */
+function voceModelli(mode){
+  var vm=VOCE_MODELLI[mode]; if(!vm) return [];
+  var ok=function(k){ return Object.prototype.hasOwnProperty.call(MIC_DB,k) && vm.ok(MIC_DB[k]); };
+  var primi=vm.primi.filter(ok);
+  var altri=Object.keys(MIC_DB).filter(function(k){ return ok(k) && primi.indexOf(k)<0; })
+    .sort(function(a,b){ var x=MIC_DB[a].brand+" "+MIC_DB[a].model, y=MIC_DB[b].brand+" "+MIC_DB[b].model; return x<y?-1:(x>y?1:0); });
+  return primi.concat(altri);
+}
 function micModDi(it){
   var m=it && it.micMod;
-  if(typeof m!=="string" || !MICMOD_TIPI[it.type]) return null;
-  return Object.prototype.hasOwnProperty.call(MIC_DB, m) ? m : null;   /* chiave che non c'è più nel catalogo → torna il predefinito */
+  if(typeof m!=="string" || !Object.prototype.hasOwnProperty.call(MIC_DB, m)) return null;   /* chiave che non c'è più nel catalogo → torna il predefinito */
+  if(MICMOD_TIPI[it.type]) return m;
+  if(VOCE[it.type]){ var vm=VOCE_MODELLI[micModeOf(it)]; return (vm && vm.ok(MIC_DB[m])) ? m : null; }   /* voci: solo archetto/lavalier e solo un modello adatto */
+  return null;
 }
 var STAND_BY_TYPE = { astamic:"asta dritta", giraffa:"asta giraffa", astagigante:"asta gigante", astabassa:"asta bassa", talkback:"da tavolo" };
 var IN_SRC = {
