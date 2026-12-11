@@ -106,6 +106,84 @@ for (const [nome, larg] of [["50%", 1700], ["100%", 850], ["200%", 420]]) {
   ok(g.box && Math.abs(g.art[0] - g.box[0]) <= 4 && Math.abs(g.box[2] - g.art[2]) <= 4, "riquadro verde a ~2 px dal disegno (scarti " + (g.box ? (g.art[0] - g.box[0]).toFixed(1) + " / " + (g.box[2] - g.art[2]).toFixed(1) : "?") + " px, tratto compreso)");
   if (OUT) await p.screenshot({ path: join(OUT, "sagoma_" + nome.replace("%", "") + ".png") });
 }
+
+/* ── CONTORNO al posto del rettangolo (11/12/2026, 19:19): il segno di selezione dei musicisti è il bordo dell'area prendibile ── */
+console.log("== contorno della sagoma (violinista ruotato 30° e specchiato, pedana selezionata)");
+await p.evaluate((id) => { const it = state.items.find((x) => x.id === id); it.rot = 30; it.mir = true; render(); }, ids.vln);
+const accento = await p.evaluate(() => { const c = document.createElement("canvas").getContext("2d"); c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#2563eb"; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); });
+for (const [nome, larg] of [["50%", 1700], ["100%", 850], ["200%", 420]]) {
+  await zoomA(larg);
+  const m = await mappa(ids.vln);
+  await clic((m.r[0] + m.r[2]) / 2, (m.r[1] + m.r[3]) / 2);   /* può cadere nel vuoto: seleziona comunque dal modello */
+  await p.evaluate((id) => { sel = id; selSet = {}; selSet[id] = true; render(); aderisciSelezione(); const h = document.getElementById("layHandles"); if (h) h.style.display = "none"; }, ids.vln);
+  await p.mouse.move(5, 5); await p.waitForTimeout(300);
+  const st = await p.evaluate((id) => {
+    const g = svg.querySelector('#layItems .item[data-id="' + id + '"]'), sb = g.querySelector(".selbox"), u = g.querySelector(".sag-cont");
+    return { sb: sb ? getComputedStyle(sb).display : "assente", u: u ? getComputedStyle(u).display : "assente", f: u ? getComputedStyle(u).filter : "", rect: g.querySelectorAll("rect.selbox").length };
+  }, ids.vln);
+  ok(st.sb === "none", nome + ": nessun rettangolo di selezione sul musicista (selbox " + st.sb + ")");
+  ok(st.u !== "none" && /sagC/.test(st.f), nome + ": il contorno è acceso col filtro verde (" + st.f + ")");
+  const m2 = await mappa(ids.vln);
+  const x0 = Math.max(0, Math.floor(m2.r[0]) - 16), y0 = Math.max(0, Math.floor(m2.r[1]) - 16), w = Math.ceil(m2.r[2] - m2.r[0]) + 32, h = Math.ceil(m2.r[3] - m2.r[1]) + 32;
+  const png = (await p.screenshot({ clip: { x: x0, y: y0, width: w, height: h } })).toString("base64");
+  const px = await p.evaluate(async ([b64, acc]) => {
+    const bm = await new Promise((r) => { const im = new Image(); im.onload = () => r(im); im.src = "data:image/png;base64," + b64; }), c = document.createElement("canvas"); c.width = bm.naturalWidth; c.height = bm.naturalHeight;
+    const cx = c.getContext("2d"); cx.drawImage(bm, 0, 0); const d = cx.getImageData(0, 0, c.width, c.height).data, out = [];
+    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - acc[0]) + Math.abs(d[i + 1] - acc[1]) + Math.abs(d[i + 2] - acc[2]) < 60) { const k = i / 4; out.push([k % c.width, Math.floor(k / c.width)]); }
+    return { out };
+  }, [png, accento]);
+  const pts = m2.pts.map((q) => [q[0] - x0, q[1] - y0]);
+  ok(px.out.length >= 40, nome + ": pixel del contorno trovati (" + px.out.length + ")");
+  const dd = px.out.map((q) => dist(pts, q[0], q[1])).sort((a, c) => a - c);
+  const q5 = dd[Math.floor(dd.length * 0.05)], q95 = dd[Math.floor(dd.length * 0.95)];
+  ok(q5 >= 1.0 && q95 <= 7, nome + ": il contorno sta a " + q5.toFixed(1) + "–" + q95.toFixed(1) + " px dal disegno (5°–95° percentile; ammesso 1–7, bordino di 4 px)");
+  /* e non è un rettangolo: la maggior parte dei pixel NON sta sul perimetro del riquadro del disegno */
+  const rw = m2.r[2] - m2.r[0], rh = m2.r[3] - m2.r[1], sulPer = px.out.filter((q) => { const X = q[0] - (m2.r[0] - x0), Y = q[1] - (m2.r[1] - y0); return Math.min(Math.abs(X), Math.abs(X - rw), Math.abs(Y), Math.abs(Y - rh)) < 6 && X > -8 && X < rw + 8 && Y > -8 && Y < rh + 8; }).length;
+  ok(sulPer < px.out.length * 0.7, nome + ": non è un rettangolo (" + Math.round(100 * sulPer / px.out.length) + " % dei pixel vicino al perimetro del riquadro)");
+  if (OUT) await p.screenshot({ path: join(OUT, "contorno_" + nome.replace("%", "") + ".png"), clip: { x: x0, y: y0, width: w, height: h } });
+  /* pedana selezionata: rettangolo come prima, nessun contorno di sagoma */
+  await p.evaluate((id) => { sel = id; selSet = {}; selSet[id] = true; render(); aderisciSelezione(); }, ids.ped);
+  const sp = await p.evaluate((id) => { const g = svg.querySelector('#layItems .item[data-id="' + id + '"]'), sb = g.querySelector(".selbox"); return { sb: sb ? getComputedStyle(sb).display : "assente", u: g.querySelectorAll(".sag-cont").length, st: sb ? getComputedStyle(sb).stroke : "" }; }, ids.ped);
+  ok(sp.sb !== "none" && sp.u === 0, nome + ": la pedana ha ancora il suo rettangolo e nessun contorno di sagoma (selbox " + sp.sb + ")");
+  /* hover: nessuna selezione, mouse sul musicista → contorno grigio */
+  await p.evaluate(() => { sel = null; selSet = {}; render(); });
+  const dentro = m2.pts.slice().sort((a, c) => Math.hypot(a[0] - (m2.r[0] + m2.r[2]) / 2, a[1] - (m2.r[1] + m2.r[3]) / 2) - Math.hypot(c[0] - (m2.r[0] + m2.r[2]) / 2, c[1] - (m2.r[1] + m2.r[3]) / 2))[0];
+  await p.mouse.move(dentro[0], dentro[1]); await p.waitForTimeout(200);
+  const hv = await p.evaluate((id) => { const u = svg.querySelector('#layItems .item[data-id="' + id + '"] .sag-cont'); return u ? getComputedStyle(u).filter + "|" + getComputedStyle(u).display : "assente"; }, ids.vln);
+  ok(/sagH/.test(hv) && !/none$/.test(hv), nome + ": in hover il contorno è quello grigio (" + hv + ")");
+}
+/* prestazioni: 60 musicisti selezionati (Seleziona tutto) */
+console.log("== prestazioni con 60 musicisti selezionati");
+await p.evaluate(() => {
+  state.items = []; const tipi = ["vlnpost", "cantante", "batteria"];
+  for (let i = 0; i < 60; i++) { const it = addItem(tipi[i % tipi.length], { x: 150 + (i % 10) * 110, y: 150 + Math.floor(i / 10) * 110 }, true); if (it) { it.x = 150 + (i % 10) * 110; it.y = 150 + Math.floor(i / 10) * 110; } }
+  fit(); render(); sel = null; selSet = {};
+});
+await p.waitForTimeout(500);
+const tempo = async (sel1) => p.evaluate(async (sel1) => {
+  const raf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  if (sel1) { state.items.forEach((x) => (selSet[x.id] = true)); sel = state.items[0].id; } else { sel = null; selSet = {}; }
+  render(); await raf();
+  const t0 = performance.now(), N = 10;
+  for (let i = 0; i < N; i++) { const w = 1200 + (i % 2) * 200; fitTo(700 - w / 2, 450 - w * 0.31, 700 + w / 2, 450 + w * 0.31); aderisciSelezionePresto(); await raf(); }
+  return (performance.now() - t0) / N;
+}, sel1);
+const t0m = await tempo(false), t1m = await tempo(true);
+await p.addStyleTag({ content: ".sag-cont{display:none!important}", id: "sp-test-nocont" }).then(() => p.waitForTimeout(100));
+const t2m = await tempo(true);   /* stessi 60 selezionati, filtro spento: quanto pesa il solo contorno */
+await p.evaluate(() => document.querySelectorAll("style").forEach((s) => { if (s.textContent === ".sag-cont{display:none!important}") s.remove(); }));
+console.log("   (stessi 60 selezionati col filtro sempre spento: " + t2m.toFixed(1) + " ms → il contorno costa " + (t1m - t2m).toFixed(1) + " ms a fotogramma di zoom in Chromium headless senza GPU)");
+await p.waitForTimeout(400);   /* a riposo i contorni sono tornati */
+const nm = await p.evaluate(() => svg.querySelectorAll("#layItems .item.sag.selected").length);
+const acc = await p.evaluate(() => [...svg.querySelectorAll("#layItems .item.sag.selected .sag-cont")].filter((u) => getComputedStyle(u).display !== "none").length);
+ok(acc === nm, "a riposo tutti i " + nm + " contorni sono accesi (" + acc + ")");
+console.log("   60 musicisti: " + nm + " con contorno · per fotogramma di zoom (render+misura): " + t0m.toFixed(1) + " ms senza selezione, " + t1m.toFixed(1) + " ms tutti selezionati");
+ok(nm >= 50, "Seleziona tutto: " + nm + " musicisti con il contorno");
+ok(t1m < t0m * 1.25, "con 60 contorni lo zoom non rallenta in modo visibile (" + t1m.toFixed(1) + " ms contro " + t0m.toFixed(1) + " ms senza selezione; soglia +25 %)");
+const tSel = await p.evaluate(async () => { const raf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); sel = null; selSet = {}; render(); await raf();
+  const t = performance.now(); state.items.forEach((x) => (selSet[x.id] = true)); sel = state.items[0].id; render(); await raf(); return performance.now() - t; });
+console.log("   «Seleziona tutto» a riposo (render + 2 fotogrammi con 60 filtri): " + tSel.toFixed(0) + " ms");
+ok(tSel < 1500, "Seleziona tutto con 60 musicisti: " + tSel.toFixed(0) + " ms (soglia 1500 ms)");
 function eqq(a, e, m) { ok(a === e, m + (a === e ? "" : " (preso: " + a + ", atteso: " + e + ")")); }
 const errori = p.__err.filter((e) => !/Failed to load resource/.test(e));   /* le risorse esterne il banco le blocca di proposito */
 ok(errori.length === 0, "nessun errore in console" + (errori.length ? ": " + errori.slice(0, 3).join(" | ") : ""));

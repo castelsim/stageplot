@@ -27596,8 +27596,9 @@ t("il riquadro di selezione sta sul disegno vero, con il tratto costante a scher
       return { y1: +mk.match(/class="rh-line" x1="0" y1="(-?[\d.e-]+)"/)[1], ky: +mk.match(/class="rh-knob" cx="0" cy="(-?[\d.e-]+)"/)[1] }; };
     A._selFit = Object.create(null); A._selFit[it.id] = { x1: -20, y1: -37, x2: 20, y2: 30 };
     const conFit = leggi();
-    eq(conFit.y1, -37, "il gambo parte dal bordo alto del riquadro misurato");
-    ok(Math.abs(conFit.ky - (-37 - A.hSize(22))) < 1e-9, "il pomello 22 px sopra quel bordo: " + conFit.ky);
+    /* il cantante è una sagoma dipinta (11/12, 19:19): il suo segno è il contorno, che sporge di 4 px dal disegno, e il gambo parte da lì */
+    ok(Math.abs(conFit.y1 - (-37 - A.hSize(4))) < 1e-9, "il gambo parte 4 px sopra il bordo misurato (cima del contorno): " + conFit.y1);
+    ok(Math.abs(conFit.ky - (-37 - A.hSize(4) - A.hSize(22))) < 1e-9, "il pomello 22 px sopra quel punto: " + conFit.ky);
     A._selFit = Object.create(null);
     const senza = leggi(), bh = it.d / 2 + A.selMargine(it);
     ok(Math.abs(senza.y1 - (-bh)) < 1e-9, "senza misura, dal bordo del riquadro di calcolo: " + senza.y1 + " contro " + (-bh));
@@ -40426,6 +40427,25 @@ t("Sagoma dipinta: musicisti e postazioni senza rettangolo di clic; gli altri og
   ok(/\.hit-ing\{[^}]*stroke-width:8px;[^}]*vector-effect:non-scaling-stroke;[^}]*pointer-events:all\}/.test(stylesCss), "CSS: .hit-ing 8 px non scalabili");
   ok(/\.hit-min\{[^}]*stroke-width:24px;stroke-linecap:round;vector-effect:non-scaling-stroke;pointer-events:stroke\}/.test(stylesCss), "CSS: .hit-min 24 px, estremi tondi");
   ok(/@media \(pointer:coarse\)\{ \.hit-ing\{stroke-width:24px\} \.hit-min\{stroke-width:44px\} \}/.test(stylesCss), "CSS: col dito 24 e 44 px");
+});
+t("Contorno della sagoma al posto del rettangolo (11/12 19:19): <use> filtrato nella scena per i musicisti, rect per gli altri, niente in stampa", () => {
+  reset();
+  const mus = add("cantante", 500, 500), ped = add("pedana", 300, 300, { w: 200, d: 120 });
+  const sc = A.sceneMarkup();
+  const gm = sc.slice(sc.indexOf('data-id="' + mus.id + '"')), gp = sc.slice(sc.indexOf('data-id="' + ped.id + '"'));
+  ok(new RegExp('<g id="sa-' + mus.id + '" class="sag-art">').test(sc) && new RegExp('<use class="sag-cont" href="#sa-' + mus.id + '"/>').test(sc), "scena: il musicista ha il gruppo dell'arte e il <use> del contorno");
+  ok(!/sag-cont|sag-art/.test(gp.slice(0, gp.indexOf("</g></g>") > 0 ? gp.indexOf("</g></g>") : 400)), "scena: la pedana non ha il contorno di sagoma");
+  ok(/<rect class="selbox"/.test(gp), "scena: la pedana ha ancora il suo rettangolo di selezione");
+  /* fuori dalla scena (miniature, anteprime) e in stampa: nessun id duplicato, nessun <use> */
+  ok(!/sag-cont|sag-art/.test(A.itemMarkup(mus)), "fuori scena: niente <use> né gruppo con id (evita id doppi nel documento)");
+  A.__scenePrint = true;
+  try { ok(!/sag-cont|sag-art|class="item sag/.test(A.sceneMarkup()), "in stampa: scena identica a prima, nessun contorno"); } finally { A.__scenePrint = false; }
+  /* CSS e filtri */
+  ok(/\.item\.sag \.selbox\{display:none!important\}/.test(stylesCss), "CSS: il rettangolo dei musicisti non si vede mai");
+  ok(/\.item\.sag\.selected \.sag-cont\{display:inline;filter:url\(#sagC\)\}/.test(stylesCss) && /\.item\.sag:hover:not\(\.selected\) \.sag-cont\{display:inline;filter:url\(#sagH\)\}/.test(stylesCss), "CSS: contorno verde da selezionato, grigio in hover");
+  ok(/svg\.sag-muovendo \.item\.sag\.selected \.sag-cont\{display:none\}/.test(stylesCss), "CSS: con molti selezionati il contorno si spegne durante zoom e pan");
+  ok(/F\("sagC",/.test(appjs) && /F\("sagH",/.test(appjs) && /operator="dilate"/.test(appjs) && /operator="erode"/.test(appjs), "filtri #sagC e #sagH: dilata, erodi, bordo = dilatato − eroso");
+  ok(typeof A.sagomaFiltri === "function", "sagomaFiltri: il raggio si riallinea ai pixel a ogni zoom");
 });
 t("Maniglie di pedane e oggetti sugli angoli e sui lati veri (margine 0), stessa misura di prima; riquadro a 2 px", () => {
   reset();

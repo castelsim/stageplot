@@ -2933,6 +2933,20 @@ var DEFS='<defs>'+
 /* DEFS UNICO nel documento: iniettato in un SVG nascosto.
    Tutti gli altri SVG (editor, tavola, anteprime) referenziano questi ID — niente più ID duplicati. */
 (function(){ var m=document.getElementById("defs-master"); if(m) m.innerHTML=DEFS; })();
+/* Filtri del contorno della sagoma (vedi itemMarkup): il raggio è in unità del palco e si riallinea ai pixel a ogni zoom (sagomaFiltri). */
+(function(){ var m=document.getElementById("defs-master"); if(!m) return;
+  var F=function(id,col,op){ return '<filter id="'+id+'" x="-0.15" y="-0.15" width="1.3" height="1.3" color-interpolation-filters="sRGB">'+
+    '<feMorphology in="SourceAlpha" operator="dilate" radius="4" result="A"/><feMorphology in="A" operator="erode" radius="1.5" result="E"/>'+
+    '<feComposite in="A" in2="E" operator="out" result="R"/><feFlood style="flood-color:'+col+'" flood-opacity="'+op+'" result="F"/><feComposite in="F" in2="R" operator="in"/></filter>'; };
+  m.insertAdjacentHTML("beforeend", F("sagC","var(--accent)",1)+F("sagH","#9aa3af",1));
+})();
+function sagomaFiltri(){
+  var r=(window.matchMedia && matchMedia("(pointer:coarse)").matches) ? 12 : 4, k=hSize(1);
+  ["sagC","sagH"].forEach(function(id){ var f=document.getElementById(id); if(!f) return;
+    var m=f.querySelectorAll("feMorphology"), v=(r*k).toFixed(3), w=(1.5*k).toFixed(3);
+    if(m[0]&&m[0].getAttribute("radius")!==v) m[0].setAttribute("radius",v);
+    if(m[1]&&m[1].getAttribute("radius")!==w) m[1].setAttribute("radius",w); });
+}
 /* ===== Libreria icone realistiche (vettoriali, scala reale 1u=1cm) ===== */
 /* ===== Libreria icone: estratta in /icons.js, caricata ASYNC per l'LCP (era ~1,7 MB inline).
    LIB_ICONS e' il global condiviso; icons.js lo popola quando arriva e chiama __onIconsReady -> re-render. ===== */
@@ -18043,6 +18057,12 @@ function itemMarkup(it){
   /* POSTI NUMERATI (06/10): numero nella sedia, lettera della fila ai capi, legenda — nel disegno
      dell'elemento, dopo il nome (misuraArte ha già misurato l'arte senza queste scritte) */
   if(postoTipo(it)) s += postoMarkup(it);
+  /* CONTORNO DELLA SAGOMA (11/12/2026, Simone: «il rettangolo adesso dovrebbe non essere più un rettangolo ma il contorno dell'area selezionabile
+     precisa»): a schermo l'arte dei musicisti sta in un gruppo con id e un <use> filtrato (filtri #sagC / #sagH: dilata di 4 px, sottrae il dilatato
+     eroso di 2 px) ne disegna il bordo; appare da selezionato o in hover (CSS). Solo nella scena (_lblSink), mai in stampa né in miniatura. */
+  if(_sag && _lblSink){
+    s = s.slice(0,_arteDa)+'<g id="sa-'+attrId+'" class="sag-art">'+s.slice(_arteDa)+'</g><use class="sag-cont" href="#sa-'+attrId+'"/>';
+  }
   /* Le MANIGLIE dell'elemento selezionato NON stanno qui: vivono nel layer sopra tutto
      (selHandlesMarkup / layHandles). Dentro il gruppo dell'elemento finivano sotto al disegno
      di chi viene dopo nell'ordine — due pedane vicine e il lucchetto di quella «sotto» spariva. */
@@ -18101,6 +18121,7 @@ function selHandlesMarkup(){
   var bw0 = _pv.w/2 + (it.type==="custshape" ? selMargine(it) : 0), bh0 = _pv.d/2 + (it.type==="custshape" ? selMargine(it) : 0);
   var _fit=_selFit[it.id], topY=_fit ? _fit.y1 : -bh;     /* bordo alto del riquadro misurato sul disegno (26/09) */
   if(it.type==="pedanaarco" && !_fit){ var _ab2=arcoBoxLocale(arcoGeom(it.w, it.d, it.spess)); topY=_ab2.y0-selMargine(it); }   /* arco: la maniglia di rotazione sopra la figura vera (la fascia sporge) */
+  if(_fit && sagomaDipinta(it,t)) topY=_fit.y1-hSize(4);   /* sagoma: il contorno sporge di 4 px dal disegno, la maniglia ci sta sopra */
   topY=selCimaManiglie(it, t, topY, bh);
   var s='';
   /* maniglia di rotazione: appare sopra l'elemento quando è l'unico selezionato */
@@ -24422,6 +24443,8 @@ function aderisciRiquadro(node){
   return f;
 }
 function aderisciSelezione(){
+  sagomaFiltri();
+  svg.classList.toggle("sag-molti", Object.keys(selSet||{}).filter(function(k){ return selSet[k]; }).length>8);
   var ids=Object.keys(selSet||{}).filter(function(k){ return selSet[k]; });
   var nuovo=Object.create(null);
   if(ids.length && ids.length<=40){
@@ -24438,7 +24461,11 @@ if(typeof svg!=="undefined" && svg && svg.addEventListener) svg.addEventListener
   if(n && n.getAttribute("data-fit")!=="1") aderisciRiquadro(n);
 });
 var _refitRaf=0;
+var _sagMuovTo=0;
 function aderisciSelezionePresto(){   /* dopo zoom e pizzico, che cambiano la scala senza ridisegnare */
+  /* molti musicisti selezionati (> 8): il filtro del contorno costa ~1 ms l'uno a ogni fotogramma di zoom/spostamento, quindi durante il gesto
+     i contorni si spengono e tornano 180 ms dopo l'ultimo movimento (con pochi selezionati restano sempre accesi) */
+  if(svg && svg.classList && svg.classList.contains("sag-molti")){ svg.classList.add("sag-muovendo"); clearTimeout(_sagMuovTo); _sagMuovTo=setTimeout(function(){ svg.classList.remove("sag-muovendo"); }, 180); }
   if(_refitRaf) return;
   _refitRaf=requestAnimationFrame(function(){ _refitRaf=0; aderisciSelezione(); redrawSelHandles(); });
 }
