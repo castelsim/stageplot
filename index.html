@@ -273,14 +273,26 @@ addEventListener("hashchange", go);})();</script>
   details p{color:var(--mut);margin:8px 0 0;max-width:62ch;font-size:15px}
   details p a{color:var(--text);text-underline-offset:3px}
   .finale{border-bottom:0}
-  .dicono-griglia{display:grid;gap:22px;margin:22px 0 0;grid-template-columns:1fr}
-  .dicono{margin:0}
+  .slider{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"prev pista next" ". stato .";column-gap:14px;row-gap:12px;align-items:center;margin:22px 0 0}
+  .sl-pista{grid-area:pista;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;border-radius:12px}
+  .sl-pista::-webkit-scrollbar{display:none}
+  .sl-pista:focus-visible{outline:2px solid var(--teal-l);outline-offset:4px}
+  .dicono{margin:0;flex:0 0 100%;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:center;padding:6px 4px}
   .dicono blockquote{margin:0;border-left:2px solid var(--teal);padding:2px 0 2px 18px}
-  .dicono blockquote p{margin:0;font-size:clamp(16px,2vw,19px);line-height:1.5;color:var(--text);text-wrap:pretty}
-  .dicono figcaption{margin:10px 0 0 20px;font-size:13.5px;color:var(--mut)}
+  .dicono blockquote p{margin:0;font-size:clamp(17px,2.2vw,22px);line-height:1.5;color:var(--text);text-wrap:pretty}
+  .dicono figcaption{margin:12px 0 0 20px;font-size:14px;color:var(--mut)}
   .dicono figcaption b{color:var(--text);font-weight:600}
+  .sl-frec{width:52px;height:52px;border-radius:50%;border:1px solid var(--line2);background:var(--panel);color:var(--teal-l);display:grid;place-items:center;cursor:pointer;padding:0;transition:background .15s ease,opacity .15s ease}
+  .sl-frec:hover{background:var(--line)}
+  .sl-frec:focus-visible{outline:2px solid var(--teal-l);outline-offset:3px}
+  .sl-frec[aria-disabled="true"]{opacity:.3;cursor:default}
+  .sl-frec svg{width:24px;height:24px}
+  .sl-prev{grid-area:prev}.sl-next{grid-area:next}
+  .sl-stato{grid-area:stato;margin:0;text-align:center;font:13px/1.4 var(--mono);color:var(--mut)}
   .dicono-nota{margin:20px 0 0;font-size:13px;color:var(--mut)}
-  @media (min-width:800px){.dicono-griglia{grid-template-columns:repeat(2,1fr)}.dicono.larga{grid-column:1/-1;max-width:720px}}
+  @media (max-width:760px){
+    .slider{grid-template-columns:52px minmax(0,1fr) 52px;grid-template-areas:"pista pista pista" "prev stato next";row-gap:14px}
+  }
   footer{padding-block:28px 40px;color:var(--mut);font-size:13.5px;border-top:1px solid var(--line)}
   footer .wrap{display:grid;gap:18px}
   footer .gruppo{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline}
@@ -435,25 +447,30 @@ addEventListener("hashchange", go);})();</script>
   <section id="dicono">
     <div class="wrap">
       <h2>Dicono di noi</h2>
-      <div class="dicono-griglia">
-        <figure class="dicono larga">
-          <blockquote>
-            <p>«La tournée è stata un successo, sold out in tutti i teatri e standing ovations in tutte le repliche. Grazie alla mappa fatta su stageplot.it ho potuto collaborare con efficienza in anticipo con i colleghi in Lazio ed in Toscana.»</p>
-          </blockquote>
-          <figcaption><b>Andrea Monopoli</b></figcaption>
-        </figure>
-        <figure class="dicono">
-          <blockquote>
-            <p>«ho dovuto preparare per piano di studi uno stage plot per il palco delle lauree pop al conservatorio Verdi di Milano. In generale potrebbe servirmi per qualsiasi altro tipo di situazione, anche come plot personale del mio strumento! […] continuate così»</p>
-          </blockquote>
-          <figcaption><b>Davide Di Giuseppe</b> · studente del Conservatorio «G. Verdi» di Milano</figcaption>
-        </figure>
-        <figure class="dicono">
-          <blockquote>
-            <p>«abbastanza intuitivo per chi lo compone e per chi lo ha usato come guida per il palco»</p>
-          </blockquote>
-          <figcaption><b>Mario</b> · utente</figcaption>
-        </figure>
+      <div class="slider" role="region" aria-roledescription="carosello" aria-label="Pareri di chi usa stageplot.it">
+        <button type="button" class="sl-frec sl-prev" aria-label="Parere precedente" aria-disabled="true" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+        <div class="sl-pista" tabindex="0" aria-label="Pareri, scorri di lato">
+          <figure class="dicono">
+            <blockquote>
+              <p>«La tournée è stata un successo, sold out in tutti i teatri e standing ovations in tutte le repliche. Grazie alla mappa fatta su stageplot.it ho potuto collaborare con efficienza in anticipo con i colleghi in Lazio ed in Toscana.»</p>
+            </blockquote>
+            <figcaption><b>Andrea Monopoli</b></figcaption>
+          </figure>
+          <figure class="dicono">
+            <blockquote>
+              <p>«ho dovuto preparare per piano di studi uno stage plot per il palco delle lauree pop al conservatorio Verdi di Milano. In generale potrebbe servirmi per qualsiasi altro tipo di situazione, anche come plot personale del mio strumento! […] continuate così»</p>
+            </blockquote>
+            <figcaption><b>Davide Di Giuseppe</b> · studente del Conservatorio «G. Verdi» di Milano</figcaption>
+          </figure>
+          <figure class="dicono">
+            <blockquote>
+              <p>«abbastanza intuitivo per chi lo compone e per chi lo ha usato come guida per il palco»</p>
+            </blockquote>
+            <figcaption><b>Mario</b> · utente</figcaption>
+          </figure>
+        </div>
+        <button type="button" class="sl-frec sl-next" aria-label="Parere successivo" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+        <p class="sl-stato" aria-live="polite">1 di 3</p>
       </div>
       <p class="dicono-nota">Frasi pubblicate con il permesso di chi le ha scritte.</p>
     </div>
@@ -590,6 +607,22 @@ addEventListener("hashchange", go);})();</script>
     if(m[x.target.id])m[x.target.id].setAttribute('aria-current','true');
   })},{rootMargin:'-35% 0px -60% 0px'});
   Object.keys(m).forEach(function(id){io.observe(document.getElementById(id))});
+})();
+</script>
+<script>
+/* Slider dei pareri: frecce, «1 di N» e scorrimento col dito (scroll-snap). Nessuno scorrimento automatico. */
+(function(){
+  var r=document.querySelector('.slider');if(!r)return;
+  var p=r.querySelector('.sl-pista'),sl=p.children,n=sl.length,pv=r.querySelector('.sl-prev'),nx=r.querySelector('.sl-next'),st=r.querySelector('.sl-stato'),i=0,t;
+  var rid=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)');
+  pv.hidden=nx.hidden=false;
+  function agg(){pv.setAttribute('aria-disabled',i<=0);nx.setAttribute('aria-disabled',i>=n-1);st.textContent=(i+1)+' di '+n}
+  function vai(k){k=Math.max(0,Math.min(n-1,k));p.scrollTo({left:k*p.clientWidth,behavior:rid&&rid.matches?'auto':'smooth'})}
+  pv.addEventListener('click',function(){vai(i-1)});
+  nx.addEventListener('click',function(){vai(i+1)});
+  p.addEventListener('scroll',function(){clearTimeout(t);t=setTimeout(function(){i=Math.round(p.scrollLeft/p.clientWidth);agg()},60)},{passive:true});
+  window.addEventListener('resize',function(){p.scrollLeft=i*p.clientWidth});
+  agg();
 })();
 </script>
 </body>
