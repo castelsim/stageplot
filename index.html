@@ -213,7 +213,12 @@ addEventListener("hashchange", go);})();</script>
   .btn-s{font-size:13.5px;padding:8px 14px;background:var(--teal);color:var(--ink)}
   .btn-l{font-size:15.5px;padding:13px 22px;background:var(--teal);color:var(--ink)}
   .btn:hover{transform:translateY(-1px);background:var(--teal-l)}
-  section{padding-block:56px;border-bottom:1px solid var(--line);scroll-margin-top:56px}
+  section{padding-block:56px;border-bottom:1px solid var(--line);scroll-margin-top:var(--hh,64px)}
+  .menu{display:flex;gap:2px;margin-inline:auto;padding-inline:16px}
+  .menu a{font-size:14px;color:var(--mut);text-decoration:none;padding:8px 12px;border-radius:8px;white-space:nowrap;transition:color .15s ease,background .15s ease}
+  .menu a:hover{color:var(--text);background:var(--panel)}
+  .menu a[aria-current="true"]{color:var(--teal-l);background:var(--panel)}
+  .menu a:focus-visible{outline:2px solid var(--teal-l);outline-offset:-2px}
   .eyebrow{font:12px/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--teal-l);margin:0 0 14px}
   h1,h2,h3{text-wrap:balance;letter-spacing:-.02em;margin:0}
   h1{font-size:clamp(30px,5.2vw,48px);line-height:1.08;font-weight:750}
@@ -284,6 +289,12 @@ addEventListener("hashchange", go);})();</script>
   footer a:hover{color:var(--text);text-decoration:underline}
   footer .firma{font-size:12.5px}
   @media (max-width:760px){
+    :root{--hh:104px}
+    header .wrap{flex-wrap:wrap;row-gap:0;padding-bottom:4px}
+    .menu{order:3;flex:0 0 calc(100% + 32px);margin:0 -16px;padding:0 12px;overflow-x:auto;scrollbar-width:none;gap:0}
+    .menu::-webkit-scrollbar{display:none}
+    .solo-pc{display:none}
+    .menu a{font-size:13.5px;padding:10px 7px;min-height:40px;display:inline-flex;align-items:center}
     section{padding-block:36px}
     .hero{padding-top:24px}
     .foglio{margin-top:24px;padding:10px 10px 8px}
@@ -309,6 +320,13 @@ addEventListener("hashchange", go);})();</script>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2" stroke="#14b8a6" stroke-width="2"/><circle cx="9" cy="10" r="2" fill="#14b8a6"/><path d="M14 14h4" stroke="#14b8a6" stroke-width="2" stroke-linecap="round"/></svg>
       stageplot.it
     </a>
+    <nav class="menu" aria-label="Sezioni della pagina">
+      <a href="#come-funziona">Come funziona</a>
+      <a href="#rider">Il rider</a>
+      <a href="#per-chi">Per chi</a>
+      <a href="#dicono">Dicono<span class="solo-pc"> di noi</span></a>
+      <a href="#domande">Domande</a>
+    </nav>
     <a class="btn btn-s" href="/app/?from=nav">Apri l'editor</a>
   </div>
 </header>
@@ -340,7 +358,7 @@ addEventListener("hashchange", go);})();</script>
   </section>
 
   <!-- 2. TRE PASSI. «Palco di 12 × 8 m» = stage di partenza dell'editor (1200×800 cm). -->
-  <section>
+  <section id="come-funziona">
     <div class="wrap">
       <h2>Tre passi, dal palco vuoto al PDF.</h2>
       <p class="sub">Si parte da un palco vuoto di 12 × 8 m: se le misure le sai, le cambi; se no cominci a disegnare.</p>
@@ -386,7 +404,7 @@ addEventListener("hashchange", go);})();</script>
   </section>
 
   <!-- 4. PER CHI -->
-  <section>
+  <section id="per-chi">
     <div class="wrap">
       <h2>Per chi sale sul palco e per chi lo monta.</h2>
       <div class="chi">
@@ -398,7 +416,7 @@ addEventListener("hashchange", go);})();</script>
   </section>
 
   <!-- 5. CHI LO FA. Le quattro regole sono quelle approvate da Simone per i suoi palchi (stageplot-assistant/kb/conventions). -->
-  <section>
+  <section id="regole">
     <div class="wrap regole">
       <div>
         <h2>Lo scrive un sound engineer, sui suoi palchi.</h2>
@@ -560,5 +578,19 @@ addEventListener("hashchange", go);})();</script>
 })();
 </script>
 
+<script>
+/* Menu della home: evidenzia la sezione che si sta leggendo (aria-current). Senza JS i link funzionano comunque. */
+(function(){
+  var l=document.querySelectorAll('.menu a[href^="#"]');
+  if(!l.length||!('IntersectionObserver' in window))return;
+  var m={};l.forEach(function(a){var s=document.getElementById(a.getAttribute('href').slice(1));if(s)m[s.id]=a});
+  var io=new IntersectionObserver(function(e){e.forEach(function(x){
+    if(!x.isIntersecting)return;
+    l.forEach(function(a){a.removeAttribute('aria-current')});
+    if(m[x.target.id])m[x.target.id].setAttribute('aria-current','true');
+  })},{rootMargin:'-35% 0px -60% 0px'});
+  Object.keys(m).forEach(function(id){io.observe(document.getElementById(id))});
+})();
+</script>
 </body>
 </html>
