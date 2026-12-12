@@ -268,11 +268,14 @@ addEventListener("hashchange", go);})();</script>
   details p{color:var(--mut);margin:8px 0 0;max-width:62ch;font-size:15px}
   details p a{color:var(--text);text-underline-offset:3px}
   .finale{border-bottom:0}
-  .dicono{margin:22px 0 0;max-width:720px}
+  .dicono-griglia{display:grid;gap:22px;margin:22px 0 0;grid-template-columns:1fr}
+  .dicono{margin:0}
   .dicono blockquote{margin:0;border-left:2px solid var(--teal);padding:2px 0 2px 18px}
-  .dicono blockquote p{margin:0;font-size:clamp(17px,2.2vw,20px);line-height:1.5;color:var(--text);text-wrap:pretty}
+  .dicono blockquote p{margin:0;font-size:clamp(16px,2vw,19px);line-height:1.5;color:var(--text);text-wrap:pretty}
   .dicono figcaption{margin:10px 0 0 20px;font-size:13.5px;color:var(--mut)}
   .dicono figcaption b{color:var(--text);font-weight:600}
+  .dicono-nota{margin:20px 0 0;font-size:13px;color:var(--mut)}
+  @media (min-width:800px){.dicono-griglia{grid-template-columns:repeat(2,1fr)}.dicono.larga{grid-column:1/-1;max-width:720px}}
   footer{padding-block:28px 40px;color:var(--mut);font-size:13.5px;border-top:1px solid var(--line)}
   footer .wrap{display:grid;gap:18px}
   footer .gruppo{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline}
@@ -410,16 +413,31 @@ addEventListener("hashchange", go);})();</script>
     </div>
   </section>
 
-  <!-- 5b. DICONO DI NOI. Testimonianza con permesso scritto (mail del 25/11/2026), parole esatte; nessun dato strutturato: una sola voce non fa un rating. -->
+  <!-- 5b. DICONO DI NOI. Tre pareri con permesso scritto, parole esatte (Monopoli mail 25/11/2026, Di Giuseppe 10/11/2026, Mario 25/11/2026, solo il nome); nessun dato strutturato: tre voci non fanno un rating. -->
   <section id="dicono">
     <div class="wrap">
       <h2>Dicono di noi</h2>
-      <figure class="dicono">
-        <blockquote>
-          <p>«La tournée è stata un successo, sold out in tutti i teatri e standing ovations in tutte le repliche. Grazie alla mappa fatta su stageplot.it ho potuto collaborare con efficienza in anticipo con i colleghi in Lazio ed in Toscana.»</p>
-        </blockquote>
-        <figcaption><b>Andrea Monopoli</b></figcaption>
-      </figure>
+      <div class="dicono-griglia">
+        <figure class="dicono larga">
+          <blockquote>
+            <p>«La tournée è stata un successo, sold out in tutti i teatri e standing ovations in tutte le repliche. Grazie alla mappa fatta su stageplot.it ho potuto collaborare con efficienza in anticipo con i colleghi in Lazio ed in Toscana.»</p>
+          </blockquote>
+          <figcaption><b>Andrea Monopoli</b></figcaption>
+        </figure>
+        <figure class="dicono">
+          <blockquote>
+            <p>«ho dovuto preparare per piano di studi uno stage plot per il palco delle lauree pop al conservatorio Verdi di Milano. In generale potrebbe servirmi per qualsiasi altro tipo di situazione, anche come plot personale del mio strumento! […] continuate così»</p>
+          </blockquote>
+          <figcaption><b>Davide Di Giuseppe</b> · studente del Conservatorio «G. Verdi» di Milano</figcaption>
+        </figure>
+        <figure class="dicono">
+          <blockquote>
+            <p>«abbastanza intuitivo per chi lo compone e per chi lo ha usato come guida per il palco»</p>
+          </blockquote>
+          <figcaption><b>Mario</b> · utente</figcaption>
+        </figure>
+      </div>
+      <p class="dicono-nota">Frasi pubblicate con il permesso di chi le ha scritte.</p>
     </div>
   </section>
 
