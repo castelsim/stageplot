@@ -49097,11 +49097,15 @@ function pdfChannelPage(doc, L, paperKey){
     var c=function(id){ var e=document.getElementById(id); return !!(e && e.checked); };
     var ar=document.getElementById("pdfAreaRow");
     var cnt=0; try{
-      cnt=pdfAltreCambiate({ stato:v("pdfStatoDoc"), lingua:docLingua(), unita:docUnita(), orient:v("pdfOrient"), stile:v("pdfMisStile"), famCol:c("pdfFamCol"), pedMis:v("pdfPedMis"),
-        organico:c("pdfOrganico"), pesi:c("pdfPesi"), header:v("pdfHeader"), area:!!(ar && ar.classList.contains("in-uso")),
+      cnt=pdfAltreCambiate({ stato:"", lingua:docLingua(), unita:docUnita(), orient:"auto", stile:v("pdfMisStile"), famCol:c("pdfFamCol"), pedMis:v("pdfPedMis"),
+        organico:c("pdfOrganico"), pesi:c("pdfPesi"), header:v("pdfHeader"), area:false,
         scaletta:c("pdfScaletta"), qr:c("pdfQr"), allegati:document.querySelectorAll("#pdfAllegatiLista li").length });
     }catch(_e){}
     n.textContent=cnt ? (cnt===1 ? "1 cambiata" : cnt+" cambiate") : ""; n.hidden=!cnt;
+    /* lotto 2: ciò che è passato nei due pulsanti (verso, area stampata; stato) ha il suo segno sul pulsante */
+    var _b=function(id, k){ var e=document.getElementById(id); if(!e) return; e.textContent=k ? (k===1 ? "1 cambiata" : k+" cambiate") : ""; e.hidden=!k; };
+    _b("pxFormatoN", (v("pdfOrient") && v("pdfOrient")!=="auto" ? 1 : 0)+((ar && ar.classList.contains("in-uso")) ? 1 : 0));
+    _b("pxNomeVerN", v("pdfStatoDoc") ? 1 : 0);
   }
   /* «Altre opzioni» A SCHEDE (11/12/2026, «Esporta semplice»): le tre famiglie (Documento · Disegno · Pagine e allegati) non si impilano più in una colonna
      che scorre: ognuna è una scheda, una per volta. Stessi controlli, stessi id, stessi gestori: cambia solo quali righe si vedono (attributo sul contenitore,
@@ -49147,9 +49151,12 @@ function pdfChannelPage(doc, L, paperKey){
     function riassunto(d){ return d.querySelector(":scope>summary"); }
     function chiudiTutti(){ dets.forEach(function(d){ if(d.open) d.open=false; }); }
     window.__pxPannelliChiudi=chiudiTutti;
+    function misuraCorto(d){ var inn=d.querySelector(".px-altre-in"); if(inn) card.style.setProperty("--px-pan-h", (inn.offsetHeight+10)+"px"); }
+    window.addEventListener("resize", function(){ var a=aperto(); if(a && a.classList.contains("px-corto") && !m1()) misuraCorto(a); });
+    if(window.ResizeObserver) dets.forEach(function(d){ if(!d.classList.contains("px-corto")) return; var inn=d.querySelector(".px-altre-in"); if(inn) new ResizeObserver(function(){ if(d.open && !m1()) misuraCorto(d); }).observe(inn); });   /* la riga «1:» compare e scompare: l'anteprima segue */
     function fuocoIn(d){
       var inn=d.querySelector(".px-altre-in"); if(!inn) return;
-      var c=[].slice.call(inn.querySelectorAll("[role=tab][aria-selected=true], #pdfDiffMotivo, .pdf-altri-voce>button")).filter(function(e){ return e.offsetParent!==null && !e.disabled; })[0];
+      var c=[].slice.call(inn.querySelectorAll("[role=tab][aria-selected=true], #pdfDiffMotivo, .pdf-altri-voce>button, #pxFormato .chips[data-chips=pdfPaper] button.on, #pdfTitolo")).filter(function(e){ return e.offsetParent!==null && !e.disabled; })[0];
       if(c){ try{ c.focus({preventScroll:true}); }catch(_e){} }
     }
     dets.forEach(function(det){
@@ -49164,7 +49171,10 @@ function pdfChannelPage(doc, L, paperKey){
       det.addEventListener("toggle", function(){
         if(m1()) return;
         if(det.open){ dets.forEach(function(o){ if(o!==det && o.open) o.open=false; }); }
-        card.classList.toggle("px-opz", !!aperto());
+        var a=aperto(), corto=!!(a && a.classList.contains("px-corto"));
+        card.classList.toggle("px-opz", !!a && !corto);   /* pannello alto: copre l'anteprima */
+        card.classList.toggle("px-corto-on", corto);      /* pannello corto: l'anteprima resta sotto, più piccola */
+        if(corto) misuraCorto(a); else card.style.removeProperty("--px-pan-h");
         if(det.open) fuocoIn(det);
       });
     });

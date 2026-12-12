@@ -2600,7 +2600,10 @@
           <div class="pdf-sc-riep" id="pdfScRiepilogo" role="status" aria-live="polite"></div>
           <div class="pdf-sc-nota" id="pdfScNota" hidden></div>
         </div>
-        <div class="px-sez" id="pxFormato">
+        <!-- ESPORTA A PULSANTI, lotto 2 (12/12/2026): «Formato e scala» e «Nome e versione» sono pulsanti con un pannello CORTO a destra; l'anteprima resta sotto, più piccola. Stessi id e gestori. In «Formato e scala» entrano anche il verso del foglio e l'area stampata (prima in «Altre opzioni → Disegno»). -->
+        <details class="px-altre px-corto" id="pxFormato">
+          <summary><span>⟦esporta.formatoEScala⟧</span><span class="px-n" id="pxFormatoN" hidden></span></summary>
+          <div class="px-altre-in px-sez">
           <div class="px-riga">
             <div class="px-col">
 <div>
@@ -2637,8 +2640,40 @@
           <input aria-label="⟦esporta.scalaPersonalizzata⟧" type="number" id="pdfScaleCustom" min="10" max="500" step="1" value="75" style="width:82px" inputmode="numeric">
           <span style="font-size:12px;color:var(--text-3)">(10–500)</span>
         </div>
-        </div>
-        <div class="px-sez" id="pxNomeVer">
+          <div class="px-riga px-riga-top">
+        <div class="px-col" id="pdfOrientCol">
+<div>
+              <label>⟦esporta.orientamento⟧ <span class="px-dove">⟦esporta.sulFoglio⟧</span></label>
+              <!-- «Auto» è il default: sceglie il verso del foglio che stampa il palco più grande, e lo
+                   dichiara nella riga di stato qui sotto. I due chip restano, e vincono sempre. -->
+              <select id="pdfOrient" hidden>
+                <option value="auto" selected>⟦esporta.automatico⟧</option>
+                <option value="landscape">⟦esporta.orizzontale⟧</option>
+                <option value="portrait">⟦esporta.verticale⟧</option>
+              </select>
+              <div class="chips" data-chips="pdfOrient">
+                <button type="button" data-v="auto" class="on">⟦esporta.auto⟧</button>
+                <button type="button" data-v="landscape">⟦esporta.orizz⟧</button>
+                <button type="button" data-v="portrait">⟦esporta.vert⟧</button>
+              </div>
+            </div>
+          </div>
+          <!-- AREA DI STAMPA (31/07): era il passaggio precedente, una finestra a sé che si attraversava
+               per arrivare qui. Ora è una riga di questa: si legge cosa verrà stampato e si cambia se
+               serve, senza uscire. -->
+          <div class="pdf-optrow" id="pdfAreaRow">
+            <div style="flex:1">
+              <label>⟦esporta.areaStampata⟧</label>
+              <div class="pdf-area-line"><b id="pdfAreaTxt">⟦esporta.tuttoIlPalco⟧</b>
+                <button type="button" class="btn" id="pdfAreaBtn">⟦esporta.cambia⟧</button></div>
+            </div>
+          </div>
+          </div>
+          </div>
+        </details>
+        <details class="px-altre px-corto" id="pxNomeVer">
+          <summary><span>⟦esporta.nomeEVersione⟧</span><span class="px-n" id="pxNomeVerN" hidden></span></summary>
+          <div class="px-altre-in px-sez">
           <div class="px-riga">
             <div class="px-col px-grow">
               <!-- NOME DEL PROGETTO (11/08): senza nome il file usciva `stage-plot.pdf` e un service che riceve tre rider in una sera si ritrova tre file con lo stesso nome.
@@ -2656,7 +2691,12 @@
           <div class="hdr-saved" id="pdfFileName"></div>
           <div class="hdr-saved" id="pdfUltimo" hidden></div>
         <div class="hdr-saved" id="pdfTagliaHint" hidden><span id="pdfTagliaTesto"></span> <button type="button" class="btn" id="pdfTagliaBtn">⟦esporta.aggiungiAlNome⟧</button></div>
-        </div>
+        <!-- STATO DEL DOCUMENTO (15/11/2026, S22 parte 1; dicitura scelta da Simone): «Provvisorio» / «Definitivo», facoltativo.
+             Nessuno = documento e nome del file identici a prima. In PRODUZIONE vanno solo i definitivi (regola di Diego, 23/01/2025). -->
+        <label for="pdfStatoDoc">⟦esporta.statoDelDocumento⟧ <span class="px-dove">⟦esporta.nelPieENel⟧</span></label>
+        <select id="pdfStatoDoc"><option value="">⟦esporta.nessuno⟧</option><option value="provvisorio">⟦esporta.provvisorio⟧</option><option value="definitivo">⟦esporta.definitivo⟧</option></select>
+          </div>
+        </details>
         <div id="prodNudge"></div>
         <div id="prodInline" hidden></div>
         <!-- ELEMENTI FUORI DAL PALCO, DETTO DOVE SERVE (02/09). L'audit lo dice da sempre, ma
@@ -2684,10 +2724,6 @@
           <summary><span>⟦esporta.altreOpzioni⟧</span><small class="px-altre-sub">⟦esporta.altreOpzioniSub⟧</small><span class="px-n" id="pdfAltreN" hidden></span></summary>
           <div class="px-altre-in">
             <div class="px-g">⟦esporta.documento⟧</div>
-        <!-- STATO DEL DOCUMENTO (15/11/2026, S22 parte 1; dicitura scelta da Simone): «Provvisorio» / «Definitivo», facoltativo.
-             Nessuno = documento e nome del file identici a prima. In PRODUZIONE vanno solo i definitivi (regola di Diego, 23/01/2025). -->
-        <label for="pdfStatoDoc">⟦esporta.statoDelDocumento⟧ <span class="px-dove">⟦esporta.nelPieENel⟧</span></label>
-        <select id="pdfStatoDoc"><option value="">⟦esporta.nessuno⟧</option><option value="provvisorio">⟦esporta.provvisorio⟧</option><option value="definitivo">⟦esporta.definitivo⟧</option></select>
         <div class="hdr-saved" id="pdfVersioneFrase">⟦esporta.versioneIlNumeroV1⟧</div>
         <!-- FORMATO DELLA CHANNEL LIST (12/11/2026): Semplice (di sempre) o Service (pagine da 32/48, A4 orizzontale). Impostazione dell'export, non del progetto. -->
         <div id="pdfListaFmt" hidden>
@@ -2712,33 +2748,6 @@
           <select id="pdfOutFormato"><option value="semplice" selected>⟦esporta.semplice⟧</option><option value="service">⟦esporta.service⟧</option></select>
         </div>
             <div class="px-g">⟦esporta.disegno⟧</div>
-        <div class="px-col" id="pdfOrientCol">
-<div>
-            <label>⟦esporta.orientamento⟧ <span class="px-dove">⟦esporta.sulFoglio⟧</span></label>
-            <!-- «Auto» è il default: sceglie il verso del foglio che stampa il palco più grande, e lo
-                 dichiara nella riga di stato qui sotto. I due chip restano, e vincono sempre. -->
-            <select id="pdfOrient" hidden>
-              <option value="auto" selected>⟦esporta.automatico⟧</option>
-              <option value="landscape">⟦esporta.orizzontale⟧</option>
-              <option value="portrait">⟦esporta.verticale⟧</option>
-            </select>
-            <div class="chips" data-chips="pdfOrient">
-              <button type="button" data-v="auto" class="on">⟦esporta.auto⟧</button>
-              <button type="button" data-v="landscape">⟦esporta.orizz⟧</button>
-              <button type="button" data-v="portrait">⟦esporta.vert⟧</button>
-            </div>
-          </div>
-        </div>
-        <!-- AREA DI STAMPA (31/07): era il passaggio precedente, una finestra a sé che si attraversava
-             per arrivare qui. Ora è una riga di questa: si legge cosa verrà stampato e si cambia se
-             serve, senza uscire. -->
-        <div class="pdf-optrow" id="pdfAreaRow">
-          <div style="flex:1">
-            <label>⟦esporta.areaStampata⟧</label>
-            <div class="pdf-area-line"><b id="pdfAreaTxt">⟦esporta.tuttoIlPalco⟧</b>
-              <button type="button" class="btn" id="pdfAreaBtn">⟦esporta.cambia⟧</button></div>
-          </div>
-        </div>
         <div id="pdfMisStileRow"><label for="pdfMisStile">⟦esporta.stileDelleMisure⟧ <small class="lbl-note">⟦esporta.pedaneQuoteEPalco⟧</small></label>
           <select id="pdfMisStile"><option value="std" selected>⟦esporta.stileMisuraEsteso⟧</option><option value="mx">⟦esporta.stileMisuraCompatto⟧</option><option value="xh">12x2 H40</option><option value="mt">⟦esporta.stileMisuraTesto⟧</option></select></div>
         <label class="chk" id="pdfFamColRow" title="⟦esporta.sottoFariSpieE⟧"><input type="checkbox" id="pdfFamCol"> ⟦esporta.colorePerFamiglia⟧ <small class="lbl-note">⟦esporta.fariSpieStageBox⟧</small></label>
@@ -50153,11 +50162,15 @@ function pdfChannelPage(doc, L, paperKey){
     var c=function(id){ var e=document.getElementById(id); return !!(e && e.checked); };
     var ar=document.getElementById("pdfAreaRow");
     var cnt=0; try{
-      cnt=pdfAltreCambiate({ stato:v("pdfStatoDoc"), lingua:docLingua(), unita:docUnita(), orient:v("pdfOrient"), stile:v("pdfMisStile"), famCol:c("pdfFamCol"), pedMis:v("pdfPedMis"),
-        organico:c("pdfOrganico"), pesi:c("pdfPesi"), header:v("pdfHeader"), area:!!(ar && ar.classList.contains("in-uso")),
+      cnt=pdfAltreCambiate({ stato:"", lingua:docLingua(), unita:docUnita(), orient:"auto", stile:v("pdfMisStile"), famCol:c("pdfFamCol"), pedMis:v("pdfPedMis"),
+        organico:c("pdfOrganico"), pesi:c("pdfPesi"), header:v("pdfHeader"), area:false,
         scaletta:c("pdfScaletta"), qr:c("pdfQr"), allegati:document.querySelectorAll("#pdfAllegatiLista li").length });
     }catch(_e){}
     n.textContent=cnt ? (cnt===1 ? "1 cambiata" : cnt+" cambiate") : ""; n.hidden=!cnt;
+    /* lotto 2: ciò che è passato nei due pulsanti (verso, area stampata; stato) ha il suo segno sul pulsante */
+    var _b=function(id, k){ var e=document.getElementById(id); if(!e) return; e.textContent=k ? (k===1 ? "1 cambiata" : k+" cambiate") : ""; e.hidden=!k; };
+    _b("pxFormatoN", (v("pdfOrient") && v("pdfOrient")!=="auto" ? 1 : 0)+((ar && ar.classList.contains("in-uso")) ? 1 : 0));
+    _b("pxNomeVerN", v("pdfStatoDoc") ? 1 : 0);
   }
   /* «Altre opzioni» A SCHEDE (11/12/2026, «Esporta semplice»): le tre famiglie (Documento · Disegno · Pagine e allegati) non si impilano più in una colonna
      che scorre: ognuna è una scheda, una per volta. Stessi controlli, stessi id, stessi gestori: cambia solo quali righe si vedono (attributo sul contenitore,
@@ -50203,9 +50216,12 @@ function pdfChannelPage(doc, L, paperKey){
     function riassunto(d){ return d.querySelector(":scope>summary"); }
     function chiudiTutti(){ dets.forEach(function(d){ if(d.open) d.open=false; }); }
     window.__pxPannelliChiudi=chiudiTutti;
+    function misuraCorto(d){ var inn=d.querySelector(".px-altre-in"); if(inn) card.style.setProperty("--px-pan-h", (inn.offsetHeight+10)+"px"); }
+    window.addEventListener("resize", function(){ var a=aperto(); if(a && a.classList.contains("px-corto") && !m1()) misuraCorto(a); });
+    if(window.ResizeObserver) dets.forEach(function(d){ if(!d.classList.contains("px-corto")) return; var inn=d.querySelector(".px-altre-in"); if(inn) new ResizeObserver(function(){ if(d.open && !m1()) misuraCorto(d); }).observe(inn); });   /* la riga «1:» compare e scompare: l'anteprima segue */
     function fuocoIn(d){
       var inn=d.querySelector(".px-altre-in"); if(!inn) return;
-      var c=[].slice.call(inn.querySelectorAll("[role=tab][aria-selected=true], #pdfDiffMotivo, .pdf-altri-voce>button")).filter(function(e){ return e.offsetParent!==null && !e.disabled; })[0];
+      var c=[].slice.call(inn.querySelectorAll("[role=tab][aria-selected=true], #pdfDiffMotivo, .pdf-altri-voce>button, #pxFormato .chips[data-chips=pdfPaper] button.on, #pdfTitolo")).filter(function(e){ return e.offsetParent!==null && !e.disabled; })[0];
       if(c){ try{ c.focus({preventScroll:true}); }catch(_e){} }
     }
     dets.forEach(function(det){
@@ -50220,7 +50236,10 @@ function pdfChannelPage(doc, L, paperKey){
       det.addEventListener("toggle", function(){
         if(m1()) return;
         if(det.open){ dets.forEach(function(o){ if(o!==det && o.open) o.open=false; }); }
-        card.classList.toggle("px-opz", !!aperto());
+        var a=aperto(), corto=!!(a && a.classList.contains("px-corto"));
+        card.classList.toggle("px-opz", !!a && !corto);   /* pannello alto: copre l'anteprima */
+        card.classList.toggle("px-corto-on", corto);      /* pannello corto: l'anteprima resta sotto, più piccola */
+        if(corto) misuraCorto(a); else card.style.removeProperty("--px-pan-h");
         if(det.open) fuocoIn(det);
       });
     });

@@ -4866,7 +4866,7 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
    «Cosa cambia» e «Altri file» seguono il modello di «Altre opzioni»: pulsante a sinistra, pannello a destra, «Fatto». */
 #pdfDiff.px-altre{margin:0;padding:0}
 #pdfDiff.px-altre[hidden]{display:none}
-#pdfDiff.px-altre>summary,#pdfAltriFile>summary{min-height:44px;font-size:15px}
+#pdfDiff.px-altre>summary,#pdfAltriFile>summary,#pxFormato>summary,#pxNomeVer>summary{min-height:44px;font-size:15px}
 .px-bar{margin:0 0 4px}
 /* sul computer il gruppo «Altri file» vive nel suo pannello: il bottone del piede e la voce PNG (già in vista nel piede) non servono */
 .pdf-export:not(.m1) .pdf-exp-actions>.pdf-altri{display:none}
@@ -4878,3 +4878,19 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
 .pdf-export:not(.m1) .px-pulsanti>.px-altre{flex:1 1 0;min-width:0}
 .pdf-export:not(.m1) #pdfAltre .px-altre-sub{display:none}
 .pdf-export:not(.m1) .px-pulsanti>.px-altre>summary{height:100%;box-sizing:border-box}
+
+/* ============ ESPORTA A PULSANTI, lotto 2 (12/12/2026) ============
+   «Formato e scala» e «Nome e versione»: pannello CORTO in alto a destra; l'anteprima resta sotto, più piccola (la misura del pannello la mette JS in --px-pan-h). */
+.px-riga-top{align-items:flex-start}
+.px-riga-top>.px-col{flex:0 0 auto}
+.px-riga-top>.pdf-optrow{flex:1 1 0;min-width:0}
+.px-altre-in.px-sez{gap:8px}
+@media (min-width:881px), (min-width:721px) and (min-height:501px){
+  .pdf-export:not(.m1) .px-corto[open] .px-altre-in{bottom:auto;height:auto;max-height:100%;display:flex;flex-direction:column}
+  .pdf-export:not(.m1).px-corto-on .pdf-exp-main{padding-top:var(--px-pan-h,0px);box-sizing:border-box}
+  .pdf-export:not(.m1).px-corto-on .pdf-sheet{min-height:0;--px-prev-h:max(120px,calc(54vh - 32px - var(--px-pan-h,0px)))}
+}
+@media (max-width:720px), (max-width:880px) and (max-height:500px){
+  /* telefono: gli stessi pannelli restano elenchi dentro «Opzioni», come le righe di prima */
+  .pdf-export.m1 .px-altre .px-altre-in.px-sez{display:flex;flex-direction:column;gap:6px}
+}
