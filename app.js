@@ -48176,6 +48176,8 @@ function renderDiffVersioni(){
   var box=document.getElementById("pdfDiff"); if(!box) return;
   var dati=diffVersioniDati(); box.hidden=!dati; if(!dati) return;
   document.getElementById("pdfDiffT").textContent="Cosa cambia da v"+dati.da+" a v"+dati.a;
+  var _s=document.getElementById("pdfDiffS"); if(_s) _s.textContent="Cosa cambia da v"+dati.da+" a v"+dati.a;
+  var _n=document.getElementById("pdfDiffN"); if(_n){ var _c=dati.righe.length; _n.textContent=_c ? String(_c) : ""; _n.hidden=!_c; }
   var ul=document.getElementById("pdfDiffL"); ul.innerHTML="";
   (dati.righe.length ? dati.righe : ["Nessuna differenza nei dati confrontati (elementi, pedane, palco, canali, mix, microfoni)."]).forEach(function(r){ var li=document.createElement("li"); li.textContent=r; ul.appendChild(li); });
 }
@@ -49129,11 +49131,62 @@ function pdfChannelPage(doc, L, paperKey){
       scegli(+inn.getAttribute("data-att")||0);
     }
     det.addEventListener("toggle", function(){
-      card.classList.toggle("px-opz", det.open);
-      if(det.open) costruisci();
+      if(det.open) costruisci();   /* la classe `px-opz` e «uno alla volta» li gestisce pxPannelli */
     });
     if(det.open) costruisci();
   })();
+  /* PANNELLI A PULSANTE (12/12/2026, «Esporta a pulsanti» lotto 1): il modello di «Altre opzioni» vale per ogni <details class="px-altre"> della colonna
+     (oggi «Cosa cambia da vN a vM», «Altre opzioni», «Altri file»): pulsante grande → il suo pannello a destra, al posto dell'anteprima → «Fatto».
+     Uno solo aperto alla volta; Esc chiude PRIMA il pannello e poi la finestra; il fuoco entra nel pannello e torna al pulsante. Solo sul computer:
+     sul telefono (classe `m1`) i riquadri restano elenchi dentro «Opzioni». Nessun controllo cambia id o gestore. */
+  function pxPannelli(){
+    var card=document.querySelector("#pdfModal .pdf-export"), pm=document.getElementById("pdfModal"); if(!card || !pm) return;
+    var dets=[].slice.call(card.querySelectorAll("details.px-altre"));
+    function m1(){ return card.classList.contains("m1"); }
+    function aperto(){ for(var i=0;i<dets.length;i++) if(dets[i].open) return dets[i]; return null; }
+    function riassunto(d){ return d.querySelector(":scope>summary"); }
+    function chiudiTutti(){ dets.forEach(function(d){ if(d.open) d.open=false; }); }
+    window.__pxPannelliChiudi=chiudiTutti;
+    function fuocoIn(d){
+      var inn=d.querySelector(".px-altre-in"); if(!inn) return;
+      var c=[].slice.call(inn.querySelectorAll("[role=tab][aria-selected=true], #pdfDiffMotivo, .pdf-altri-voce>button")).filter(function(e){ return e.offsetParent!==null && !e.disabled; })[0];
+      if(c){ try{ c.focus({preventScroll:true}); }catch(_e){} }
+    }
+    dets.forEach(function(det){
+      var inn=det.querySelector(".px-altre-in"); if(!inn) return;
+      if(!inn.querySelector(".px-tabs")){   /* «Altre opzioni» ha già la sua barra con «Fatto» (schede) */
+        var bar=document.createElement("div"); bar.className="px-bar";
+        if(det.hasAttribute("data-px-bar-titolo")){ var t=document.createElement("span"); t.className="px-bar-t"; var sp=riassunto(det).querySelector("span"); t.textContent=sp ? sp.textContent : ""; bar.appendChild(t); }
+        var f=document.createElement("button"); f.type="button"; f.className="px-tabs-fatto"; f.textContent=uiT("esporta.opzioniFatto");
+        f.addEventListener("click", function(){ det.open=false; var s=riassunto(det); if(s) s.focus({preventScroll:true}); });
+        bar.appendChild(f); inn.insertBefore(bar, inn.firstChild);
+      }
+      det.addEventListener("toggle", function(){
+        if(m1()) return;
+        if(det.open){ dets.forEach(function(o){ if(o!==det && o.open) o.open=false; }); }
+        card.classList.toggle("px-opz", !!aperto());
+        if(det.open) fuocoIn(det);
+      });
+    });
+    var pan=document.getElementById("pdfAltriPannello");
+    if(pan) pan.addEventListener("click", function(ev){   /* una voce di «Altri file» scarica e il pannello si richiude, come il vecchio menu */
+      var b=ev.target.closest && ev.target.closest("button"); if(!b || m1()) return;
+      var d=document.getElementById("pdfAltriFile"); setTimeout(function(){ if(d) d.open=false; }, 0);
+    });
+    pm.addEventListener("keydown", function(ev){
+      if(ev.key!=="Escape" || m1()) return;
+      var d=aperto(); if(!d) return;
+      ev.stopPropagation(); ev.preventDefault(); d.open=false; var s=riassunto(d); if(s){ try{ s.focus({preventScroll:true}); }catch(_e){} }
+    }, true);
+  }
+  pxPannelli();
+  /* Dove sta il gruppo «Altri file»: sul computer dentro il suo pannello, sul telefono (m1) dentro `.pdf-altri` (poi lo porta in «Opzioni» m1Applica). */
+  function pxAltriDove(){
+    var card=document.querySelector("#pdfModal .pdf-export"), menu=document.getElementById("pdfAltriMenu"), pan=document.getElementById("pdfAltriPannello"), altri=document.querySelector("#pdfModal .pdf-altri");
+    if(!card || !menu || !pan || !altri) return;
+    if(card.classList.contains("m1")){ if(menu.parentNode!==altri) altri.appendChild(menu); }
+    else if(menu.parentNode!==pan){ pan.appendChild(menu); menu.hidden=true; }
+  }
   /* «Altri file» (V1, 23/11): il menu delle uscite secondarie. Si apre dal bottone, si chiude con un clic fuori o su una voce, con Esc
      (PRIMA della finestra: la finestra resta aperta) e a ogni apertura dell'Esporta. Le voci hanno i gestori di sempre. */
   function pdfAltriInit(){
@@ -49159,21 +49212,26 @@ function pdfChannelPage(doc, L, paperKey){
     var card=modal.querySelector(".pdf-export"), btn=document.getElementById("m1OpzBtn"); if(!card||!btn) return;
     card.classList.toggle("m1-opz", !!su); btn.setAttribute("aria-expanded", su?"true":"false");
     var fr=btn.querySelector("span"); if(fr) fr.textContent=su?"\u25b4":"\u25be";
-    var det=document.getElementById("pdfAltre"); if(det && su) det.open=true;   /* dentro «Opzioni» le opzioni sono gia' aperte */
+    if(su) [].forEach.call(card.querySelectorAll("details.px-altre:not(#pdfAltriFile)"), function(d){ d.open=true; });   /* dentro «Opzioni» le opzioni sono gia' aperte */
     var body=card.querySelector(".pdf-exp-body"); if(body) body.scrollTop=0;
     if(!senzaAnteprima){ try{ renderPreview(); }catch(_e){} }
   }
   function m1Applica(){
     var card=modal.querySelector(".pdf-export"), btn=document.getElementById("m1OpzBtn"); if(!card||!btn) return;
-    var on=m1Attivo(); card.classList.toggle("m1", on); btn.hidden=!on;
+    var on=m1Attivo(), era=card.classList.contains("m1"); card.classList.toggle("m1", on); btn.hidden=!on;
+    if(era && !on) [].forEach.call(card.querySelectorAll("details.px-altre"), function(d){ d.open=false; });   /* di nuovo computer: nessun pannello rimasto aperto */
+    if(!era && on) card.classList.remove("px-opz");
+    pxAltriDove();
     var altri=modal.querySelector(".pdf-altri"), host=document.getElementById("m1AltriHost"), act=modal.querySelector(".pdf-exp-actions");
     if(altri && host && act){
       if(on && altri.parentNode!==host) host.appendChild(altri);
       else if(!on && altri.parentNode===host) act.insertBefore(altri, act.firstChild);
     }
     if(!on) m1Apri(false, true);
+    pxAltriDove();
   }
   window.__m1Applica=m1Applica;
+  pxAltriDove();
   (function(){
     var b=document.getElementById("m1OpzBtn"); if(!b) return;
     b.addEventListener("click", function(){ m1Apri(b.getAttribute("aria-expanded")!=="true"); });
@@ -49839,6 +49897,7 @@ function pdfChannelPage(doc, L, paperKey){
     if(window.__pdfAltriChiudi) window.__pdfAltriChiudi();   /* V1: «Altri file» parte sempre chiuso */
     invitoSalvaNascondi();   /* l'invito vale per l'export appena fatto: riaprendo la finestra non resta lì */
     rigaProgettoNascondi();  /* idem la riga «dove resta il progetto» (P2) */
+    if(window.__pxPannelliChiudi) window.__pxPannelliChiudi();   /* i pannelli a pulsante (Cosa cambia, Altre opzioni, Altri file) partono chiusi */
     m1Applica(); m1Apri(false, true);   /* telefono: sempre a «Opzioni» chiuse (M1) */
     pdfScalettaInit(); pdfQrInit();   /* scaletta spuntata se c'è; QR sempre spento all'apertura (10/10) */
     window.__pdfDaBarra=false;   /* ogni apertura riparte da zero: un export da «Esporta» non eredita l'etichetta «barra» */
