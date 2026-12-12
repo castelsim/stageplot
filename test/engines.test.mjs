@@ -3973,13 +3973,13 @@ t("Scala: il disegno ha tanti riquadri quanti i gradini (h40 → 2, h60 → 3), 
   A._lblSink = []; A.itemMarkup(s); const lb = A._lblSink.join(""); A._lblSink = null;
   ok(/h100 · 6 gradini/.test(lb), "quota della scala: " + lb.slice(0, 300));
   /* di lato, ruotata: dalla parte con più spazio (la scala a x 400 su un palco di 1200 ha più spazio a destra) */
-  const quotaLato = (m) => (m.match(/<text class="lbl sub" x="(-?[\d.]+)" y="0"[^>]*>h\d+ · /) || [])[1];
-  eq(+quotaLato(lb), 30 + 12, "di serie a destra: mezza larghezza 30 + 12");
+  const quotaLato = (m) => (m.match(/<text class="lbl sub" x="(-?[\d.]+)" y="-?[\d.]+"[^>]*>h\d+ · /) || [])[1];
+  eq(+quotaLato(lb), 30 + 16, "di serie a destra: mezza larghezza 30 + 16 (rifiniture 12/12: 16 cm dal lato)");
   ok(/rotate\(90\)|rotate\(-90\)/.test(lb.match(/<text class="lbl sub"[^>]*>h\d+ · /)[0]) || /transform=/.test(lb.match(/<text class="lbl sub"[^>]*>h\d+ · /)[0]), "ruotata sul lato");
   s.x = 1000; A._lblSink = []; A.itemMarkup(s); const lbL = A._lblSink.join(""); A._lblSink = null;
-  eq(+quotaLato(lbL), -(30 + 12), "vicino al bordo destro: va a sinistra");
+  eq(+quotaLato(lbL), -(30 + 16), "vicino al bordo destro: va a sinistra");
   s.x = 400; s.dimSide = "left"; A._lblSink = []; A.itemMarkup(s); const lbS = A._lblSink.join(""); A._lblSink = null;
-  eq(+quotaLato(lbS), -(30 + 12), "col lato scelto («sinistra») vince la scelta");
+  eq(+quotaLato(lbS), -(30 + 16), "col lato scelto («sinistra») vince la scelta");
   delete s.dimSide;
   pd.h = 20; A._lblSink = []; A.itemMarkup(s); const lb1 = A._lblSink.join(""); A._lblSink = null;
   ok(/h20 · 1 gradino</.test(lb1), "singolare: " + lb1.slice(0, 300));
@@ -4085,7 +4085,7 @@ t("Scale rifiniture: h20 — la quota non contraddice il disegno (1 pedata minim
 });
 t("Scale rifiniture: unità del documento — alzata e altezza della scala in piedi / metri+piedi / inglese, mai «cm» fisso (descrizione, distinta palco, foglio teatro)", () => {
   const mk = (h) => { reset(); add("pedana", 400, 300, { h, w: 600 }); const s = add("scala", 400, 395); A.render(); return s; };
-  const dist = () => JSON.stringify(A.distintaPalco(A.state.items)), teatro = () => JSON.stringify(A.foglioTeatroDati({}));
+  const dist = () => JSON.stringify(A.distintaPalco(A.state.items)), teatro = () => JSON.stringify(A.foglioTeatroDati(new Date()));
   let s = mk(60);
   eq(A.scalaDescrizione(s), "2 gradini + pedana, 3 alzate da 20 cm, corrimano consigliato", "metri: come prima");
   ok(/1 × scala h60 \(2 gradini \+ pedana, 3 alzate da 20 cm, corrimano consigliato\)/.test(dist()), "distinta in metri invariata: " + dist().slice(0, 300));
