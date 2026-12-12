@@ -4350,8 +4350,8 @@ var TYPES = {
   /* --- pedane / strutture --- */
   pedana:   {nome:"Pedana", dim:"2×1 m", cat:"Palco e strutture", w:200,d:100,h:40, resizable:true, z:0, riser:true,
              draw:function(it){ return riserSvg(it.w,it.d,it.locked===true,it.misuraDaConf===true); }},
-  scala:    {nome:"Scala accesso", dim:"60×90", cat:"Palco e strutture", w:60,d:90, resizable:true, z:1,
-             draw:function(it){ var s=rectSvg(it.w,it.d,'ic fFloor',2), n=scalaGradini(scalaH(it));   /* tanti riquadri quanti i gradini dell'altezza della pedana (11/11) */
+  scala:    {nome:"Scala accesso", dim:"80×60", cat:"Palco e strutture", w:80,d:60, resizable:true, z:1,
+             draw:function(it){ var s=rectSvg(it.w,it.d,'ic fFloor',2), n=scalaPedate(it);   /* tanti riquadri quanti i gradini dell'altezza della pedana (11/11) */
                for(var i=1;i<n;i++){ s+=lin(-it.w/2,-it.d/2+i*it.d/n,it.w/2,-it.d/2+i*it.d/n,'ic thin'); }
                if(it.d>=50){ var ay1=it.d/2-12,ay2=-it.d/2+12; s+=lin(0,ay1,0,ay2,'ic thin')+'<path class="ic thin" fill="none" d="M -6,'+(ay2+8)+' L 0,'+ay2+' L 6,'+(ay2+8)+'"/>'; }
                return s; }},
@@ -13157,12 +13157,13 @@ function sanitizeItems(arr){
     used[oid]=true;
     var it={ id:oid, type:o.type, x:Math.round(+o.x||0), y:Math.round(+o.y||0), rot:Math.round(+o.rot||0),
              w:+o.w||t.w, d:+o.d||t.d, label:(o.label!=null?o.label:defaultLabel(o.type)) };
+    if(o.type==="scala" && o.gv==null){ if(!(+o.w>0)) it.w=60; if(!(+o.d>0)) it.d=90; }   /* scala storica senza misure: quelle di serie di allora (60×90), non le nuove 80×60 (12/12/2026) */
     if(t.riser) it.h=(o.h!=null?+o.h:(t.h||40));
     else if(isCover(it) && o.h!=null) it.h=+o.h;   /* coperture: h opzionale (luce sotto); se assente = default coverH() */
     else if(o.type==="ostacolo" && ostacoloHPulita(o.h)) it.h=ostacoloHPulita(o.h);   /* ostacolo: quota opzionale */
     if(isHangStruct(it) && o.rig && typeof o.rig==="object") it.rig=rigPulita(o.rig);   /* americana/truss numerata (A4): {n?, h?} ripulito */
     if(Object.prototype.hasOwnProperty.call(COMP,o.type)) it.parts=o.parts?compClone(o.parts):compClone(COMP[o.type].defParts);
-    ["sedia","leggio","doppia","sep","ampli","pedaliera","donna","mano","nomic","micMode","z","vsec","label2","perChi","podio","sgab","grp","distOf","distType","aggancia","dimSide","lblSize","plCh","dvsPro","dvsNet","dvsSr","dvsLat","ifaceId","panca","flat","lblAbove","labelMode","abbr","opacity","zoneMic","zoneName","look","mir","rampType","stereo","miking","mic","micType","lucetta","leggioDist","poltrona","diCh","lineStereo","diType","diSchema","diMultiCh","diLook","micPos","balOut","pedXlr","ampMic","ampDi","strMic","tapLine","_chain","shape","shapeStyle","fill","align","headMic","platea","fila","posto","settore","orOk","dAuto","fig","posa","spess"].forEach(function(k){ if(o[k]!=null) it[k]=o[k]; });
+    ["sedia","leggio","doppia","sep","ampli","pedaliera","donna","mano","nomic","micMode","z","vsec","label2","perChi","podio","sgab","grp","distOf","distType","aggancia","dimSide","lblSize","plCh","dvsPro","dvsNet","dvsSr","dvsLat","ifaceId","panca","flat","lblAbove","labelMode","abbr","opacity","zoneMic","zoneName","look","mir","rampType","stereo","miking","mic","micType","lucetta","leggioDist","poltrona","diCh","lineStereo","diType","diSchema","diMultiCh","diLook","micPos","balOut","pedXlr","ampMic","ampDi","strMic","tapLine","_chain","shape","shapeStyle","fill","align","headMic","platea","fila","posto","settore","orOk","dAuto","gv","fig","posa","spess"].forEach(function(k){ if(o[k]!=null) it[k]=o[k]; });
     if(it.spess!=null){ var _sp=Math.round((+it.spess)*100)/100; if(it.type==="pedanaarco" && isFinite(_sp) && _sp>0) it.spess=_sp; else delete it.spess; }   /* spessore della fascia ad arco (20/11/2026): solo sulla pedana ad arco, > 0; assente = pieno */
     if(it.type==="pedanaarco") arcoNormalizza(it);   /* freccia ≤ mezza corda, spessore ≤ massimo: anche per i file scritti a mano */
     if(it.type!=="tastiera" || it.fig!==true) delete it.fig;   /* fig: solo la Tastiera nata col tastierista (20/11/2026) */
@@ -22421,6 +22422,20 @@ var SCALA_ALZATA_CM=18, SCALA_GRADINI_MAX=12;
    Si adegua da sola a ogni render (altezza della pedana cambiata → lunghezza nuova), senza scrivere sul cloud finché non si salva. */
 var SCALA_PEDATA_CM=30;
 function scalaLunghezza(h){ return scalaGradini(h)*SCALA_PEDATA_CM; }
+/* GRADINI = ALZATE − 1: LA PEDANA È L'ULTIMO GRADINO (12/12/2026; Simone: «per h60 bastano 2 gradini, per h40 1… i gradini sono di
+   fatto delle piccole pedane, le pedane sono alte 20, 40, 60»; studio `STAGEPLOT/analisi/2026-12-12_SCALE_PEDANE/STUDIO.md`: Prolyte
+   StageDex e Stairville hanno unità da 20 cm, una per h40 e due per h60). Alzata massima 20 cm: alzate = ceil(h/20); pedate disegnate
+   = alzate − 1; lunghezza = pedate × 30. h20 = 0 pedate (si sale con un'alzata sola): se l'utente mette lo stesso la scala, resta 1 pedata.
+   COMPATIBILITÀ (regola del 16/11, «mai cambiare una misura salvata»): la formula nuova vale SOLO per le scale col marcatore `gv:2`,
+   scritto alla nascita. Le scale senza `gv` (progetti già salvati) restano con la formula storica (round(h/18), `scalaGradini`) in
+   disegno, quota e lunghezza; passano alla nuova solo col pulsante «Lunghezza reale», a scelta dell'utente. */
+var SCALA_ALZATA_MAX_CM=20, SCALA_ALZATE_MAX=SCALA_GRADINI_MAX+1;
+function scalaV2(it){ return !!(it && +it.gv>=2); }
+function scalaAlzate(h){ h=+h; if(!isFinite(h)) h=40; return Math.max(1, Math.min(SCALA_ALZATE_MAX, Math.ceil(h/SCALA_ALZATA_MAX_CM-1e-9))); }
+function scalaPedateV2(h){ return Math.max(0, scalaAlzate(h)-1); }
+/* pedate DISEGNATE della scala `it` (minimo 1: la scala resta visibile anche a h20) con la formula della sua versione */
+function scalaPedate(it){ var h=scalaH(it); return scalaV2(it) ? Math.max(1, scalaPedateV2(h)) : scalaGradini(h); }
+function scalaLungh(it){ return scalaPedate(it)*SCALA_PEDATA_CM; }
 /* PEDANA: misure e altezze con un clic (14/11/2026, lotto A3 di MIGLIORARE_STAGEPLOT). Il modulo europeo è 2×1 m, ma per
    avere 1×1, 2×0,5 o 2×2 servivano più gesti sui campi L e P. Le scorciatoie scrivono SOLO w, d e h: stessi dati di prima,
    nessun campo nuovo. Valgono per la pedana semplice; le pedane con forma propria (coro a gradoni…) hanno le loro misure. */
@@ -22455,7 +22470,7 @@ function pedanaApplicaRapida(it, m){
    l'utente) o manca `dAuto` (progetto salvato prima), la scala non si tocca mai. */
 function scalaAdegua(it){
   if(it.dAuto==null || !isFinite(+it.dAuto)) return false;   /* scala non creata dal motore: la misura è dell'utente */
-  var L=scalaLunghezza(scalaH(it)), d=+it.d||(TYPES.scala&&TYPES.scala.d)||90;   /* senza `d` nel documento vale la misura di serie */
+  var L=scalaLungh(it), d=+it.d||(scalaV2(it) ? (TYPES.scala&&TYPES.scala.d) : 90)||90;   /* senza `d` nel documento vale la misura di serie */
   if(it.d!=null && Math.abs(+it.d-(+it.dAuto))>0.5) return false;   /* l'utente l'ha cambiata a mano: vince lui */
   if(Math.abs(d-L)<0.5){ it.dAuto=L; return false; }
   scalaImpostaLunghezza(it, L, d);
@@ -22475,16 +22490,18 @@ function scalaImpostaLunghezza(it, L, d){
 var SCALA_REALE_SOGLIA=0.10;
 function scalaReale(it){
   if(!it || it.type!=="scala" || it.locked) return null;
-  var n=scalaGradini(scalaH(it)), L=n*SCALA_PEDATA_CM, d=+it.d||(TYPES.scala&&TYPES.scala.d)||90;
-  if(Math.abs(d-L)<=L*SCALA_REALE_SOGLIA) return null;
-  return { n:n, L:L, d:d, pedata:d/n };
+  var h=scalaH(it), v2=scalaV2(it), nNew=Math.max(1, scalaPedateV2(h)), L=nNew*SCALA_PEDATA_CM, d=+it.d||(v2 ? (TYPES.scala&&TYPES.scala.d) : 90)||90;
+  var nAtt=scalaPedate(it);   /* pedate che la scala ha adesso (formula della sua versione) */
+  /* scala storica: il pulsante c'è anche se la lunghezza è giusta ma il disegno ha più pedate di quelle vere (12/12/2026) */
+  if(Math.abs(d-L)<=L*SCALA_REALE_SOGLIA && (v2 || nAtt===nNew)) return null;
+  return { n:nNew, L:L, d:d, pedata:d/nAtt, alzate:scalaAlzate(h), v2:v2 };
 }
 function scalaRealeApplica(its){   /* → quante scale ha cambiato; chi chiama fa primaDiAgire() prima e render()+save() dopo (un solo Annulla) */
-  var c=0; (its||[]).forEach(function(it){ var r=scalaReale(it); if(!r) return; scalaImpostaLunghezza(it, r.L, r.d); c++; }); return c;
+  var c=0; (its||[]).forEach(function(it){ var r=scalaReale(it); if(!r) return; it.gv=2; scalaImpostaLunghezza(it, r.L, r.d); c++; }); return c;
 }
 function scalaRealeTesto(r){
   var L=function(cm){ return docLen(cm, misN(cm)+" m"); };
-  return r.n+(r.n===1?" gradino":" gradini")+" da "+L(SCALA_PEDATA_CM)+" = "+L(r.L)+"; questa è "+L(r.d)+" (pedata "+L(r.pedata)+")";
+  return r.n+(r.n===1?" gradino":" gradini")+" + pedana, da "+L(SCALA_PEDATA_CM)+" = "+L(r.L)+"; questa è "+L(r.d)+" (pedata "+L(r.pedata)+")";
 }
 function scaleAdegua(){ var n=0; (state.items||[]).forEach(function(it){ if(it.type==="scala" && !it.locked && scalaAdegua(it)) n++; }); return n; }
 function scalaGradini(h){ h=+h; if(!isFinite(h)) h=40; return Math.max(1, Math.min(SCALA_GRADINI_MAX, Math.round(h/SCALA_ALZATA_CM))); }
@@ -22509,7 +22526,17 @@ function scalaDimSide(it){
   if(it.dimSide && it.dimSide!=="auto") return it.dimSide;
   return (state.stage.w-(it.x+it.w/2)) >= (it.x-it.w/2) ? "right" : "left";
 }
-function scalaQuota(it){ var h=scalaH(it), n=scalaGradini(h); return misQuota(h, 'h'+h)+' · '+n+(n===1?' gradino':' gradini'); }
+function scalaQuota(it){
+  var h=scalaH(it);
+  if(scalaV2(it)){ var p=scalaPedateV2(h); return misQuota(h, 'h'+h)+' · '+(p===0 ? 'nessun gradino' : p+(p===1?' gradino':' gradini')+' + pedana'); }
+  var n=scalaGradini(h); return misQuota(h, 'h'+h)+' · '+n+(n===1?' gradino':' gradini'); }
+/* testo per il service: entrambe le convenzioni dei cataloghi («2 gradini + pedana» = «3 alzate da 20 cm»; Svelt: la piattaforma è gradino) */
+function scalaDescrizione(it){
+  var h=scalaH(it);
+  if(!scalaV2(it)){ var n=scalaGradini(h); return n+(n===1?" gradino":" gradini"); }
+  var p=scalaPedateV2(h), a=scalaAlzate(h), al=Math.round(h/a*10)/10;
+  return (p===0 ? "nessun gradino" : p+(p===1?" gradino":" gradini")+" + pedana")+", "+a+(a===1?" alzata":" alzate")+" da "+String(al).replace(".",",")+" cm"+(a>=3?", corrimano consigliato":"");
+}
 function itemAabb(it, pad){
   if(it.type==="pedanaarco") return arcoAabb(it, pad||0);   /* ingombro VERO della figura (fascia compresa), non il rettangolo corda×freccia */
   var T=TYPES[it.type]||{}, w=+(it.w||T.w||0), d=+(it.d||T.d||0), r=((+it.rot||0)%360)*Math.PI/180;
@@ -22821,6 +22848,16 @@ function auditEngine(){
     if(S.palcoH>PEDANA_DECRETO_CM)
       add("warn", "Palco alto "+fmtM(S.palcoH)+": se è montato per l'evento, il montaggio rientra nel Decreto Palchi, salvo esclusioni. "+PEDANA_DECRETO_REGOLA,
           "Palco", "Il montaggio si gestisce come un cantiere (D.Lgs. 81/08, Titolo IV).", null, "palco-decreto");
+  })();
+  /* CORRIMANO sulle scale NUOVE (12/12/2026; studio scale: nei cataloghi è sempre un accessorio a parte, la prassi — BGN ASI 4.06 — è un corrimano
+     oltre i 2 gradini): promemoria non bloccante dalle 3 alzate (h50 in su), niente disegno automatico. Le scale storiche non cambiano. */
+  (function(){
+    var sc=items.filter(function(x){ return x.type==="scala" && scalaV2(x) && scalaAlzate(scalaH(x))>=3; });
+    var parap=items.filter(function(x){ return x.type==="parapetto"; });
+    sc=sc.filter(function(x){ var a=itemAabb(x,15); return !parap.some(function(p){ return aabbTocca(a,itemAabb(p,0)); }); });
+    if(!sc.length) return;
+    add("nota", sc.length===1 ? "Scala h"+scalaH(sc[0])+" ("+scalaAlzate(scalaH(sc[0]))+" alzate): prevedere un corrimano." : sc.length+" scale con 3 alzate o più: prevedere il corrimano.",
+        "Palco", "Nei cataloghi il corrimano è un accessorio a parte; la prassi lo vuole oltre i 2 gradini. Se non serve, ignora.", {label:"Mostra", run:function(){ auditFixMostraDoppioni(sc); }}, "scala-corrimano");
   })();
   /* VOCE RIPRESA DUE VOLTE (20/10): un avviso solo, coi nomi della voce e del microfono posato accanto. */
   (function(){
@@ -30217,6 +30254,7 @@ function addItem(type, over, silenzioso){   /* silenzioso (06/10/2026): crea e m
   if(over && over.posa==="piedi" && hasLookToggle(it)){ delete it.look; if(POSTAZ[type]) it.leggio=true; }   /* «Tromba · in piedi» vince sul predefinito «Strumento» del progetto: nasce in piedi, con la figura (la sedia non conta in piedi) */
   if(over) Object.keys(over).forEach(function(k){ it[k]=over[k]; });
   if(it.posa!=null){ if(inPiedi(it)) recalcItemDims(it); else if(!(TAST_FIG[it.type] && it.posa==="piedi")) delete it.posa; }   /* sax in piedi dal catalogo/ricerca: ingombro della posa */
+  if(type==="scala" && it.gv==null) it.gv=2;   /* scala NUOVA: formula «gradini = alzate − 1» (12/12/2026); chi passa `gv` (copia di una vecchia) lo tiene */
   if(type==="scala" && !(over && over.d!=null)) it.dAuto=+it.d;   /* nasce dal motore: la lunghezza segue i gradini finché l'utente non la cambia (16/11) */
   if(t.nomeF && it.donna===true && !(over && over.label!=null)){   /* Attrice, Tecnica: si numerano con la loro parola, non «Attore 3» */
     var _nF=(state.items||[]).reduce(function(m,o){ return (o.type===type && etichettaFemminile(o)) ? Math.max(m, +o.label.slice(t.nomeF.length+1)) : m; }, 0);
@@ -33352,7 +33390,7 @@ function placeOut(out, fitStage, clearFirst, force){
     ["donna","hair","mano","leggio","sedia","doppia","sep","ampli","pedaliera","vsec","label2","perChi","podio","nomic","micMode","hw","ch","outCh","dimSide","rfChi","poltrona","posa"].forEach(function(k){ if(o[k]!=null) it[k]=o[k]; });
     if(it.posa!=="piedi" || !(POSA_PIEDI[it.type] || TAST_FIG[it.type])) delete it.posa; else if(POSA_PIEDI[it.type]) recalcItemDims(it);   /* flag opzionali dal generatore (hw/ch/outCh = capacità stage box; dimSide = lato della misura pedana) */
     if(LEGGIO_DI_SERIE[o.type] && o.leggio==null) it.leggio=true;   /* modelli e organico: come dal catalogo */
-    if(o.type==="scala") it.dAuto=+it.d;   /* nata dal motore, come da addItem (16/11) */
+    if(o.type==="scala"){ it.gv=2; it.dAuto=+it.d; }   /* nata dal motore, come da addItem (16/11) */
     return it;
   });
   if(!clearFirst && state.items.length) avoidGroupOverlap(news);   /* non sovrapporsi a ciò che è già sul palco */
@@ -48184,8 +48222,9 @@ function distintaPalco(items){
   if(nArco) righe.push(nArco+(nArco===1?" pedana ad arco":" pedane ad arco")+": forma curva, fuori dai moduli 2×1.");
   var acc=[], sc=items.filter(function(x){ return x.type==="scala"; });
   if(sc.length){
-    var gg={}; sc.forEach(function(x){ var n=scalaGradini(scalaH(x)); gg[n]=(gg[n]||0)+1; });
-    acc.push((sc.length===1?"1 scaletta":sc.length+" scalette")+" ("+Object.keys(gg).map(Number).sort(function(a,b){ return a-b; }).map(function(n){ return gg[n]+" da "+n+(n===1?" gradino":" gradini"); }).join(", ")+")");
+    var gg={}, gk=[]; sc.forEach(function(x){ var k=scalaDescrizione(x), h=scalaH(x); if(!gg[k]){ gg[k]={n:0, h:h, p:scalaPedate(x), k:k, v2:scalaV2(x)}; gk.push(k); } gg[k].n++; });
+    gk.sort(function(a,b){ return (gg[a].h-gg[b].h) || (gg[a].p-gg[b].p) || (a<b?-1:1); });
+    acc.push((sc.length===1?"1 scaletta":sc.length+" scalette")+" ("+gk.map(function(k){ var g=gg[k]; return g.v2 ? g.n+" × scala h"+g.h+" ("+k+")" : g.n+" da "+k; }).join(", ")+")");
   }
   var pa=items.filter(function(x){ return x.type==="parapetto"; });
   if(pa.length){ var cm=0; pa.forEach(function(x){ cm+=Math.max(+x.w||0,+x.d||0); }); acc.push("parapetto "+mCm(cm)+" m ("+pa.length+(pa.length===1?" elemento":" elementi")+")"); }
@@ -49629,8 +49668,10 @@ function foglioTeatroDati(d){
   var dc=resto.filter(function(x){ return x.type==="pedana" && x.misuraDaConf===true; }).length;
   if(dc) p.push(["Da confermare", dc+(dc===1?" pedana con misura":" pedane con misura")+" da verificare al sopralluogo"]);
   var scr=[], scale=items.filter(function(x){ return x.type==="scala"; });
-  if(scale.length){ var gg={}; scale.forEach(function(x){ var k=scalaGradini(scalaH(x)); gg[k]=(gg[k]||0)+1; });
-    Object.keys(gg).map(Number).sort(function(a,b){ return a-b; }).forEach(function(k){ scr.push(gg[k]+(gg[k]===1?" scaletta":" scalette")+" da "+k+(k===1?" gradino":" gradini")); }); }
+  if(scale.length){ var gg={}, gh={}, gp={};
+    scale.forEach(function(x){ var k=scalaDescrizione(x); gg[k]=(gg[k]||0)+1; gh[k]=scalaH(x); gp[k]=scalaPedate(x); });
+    Object.keys(gg).sort(function(a,b){ return (gh[a]-gh[b]) || (gp[a]-gp[b]) || (a<b?-1:1); }).forEach(function(k){
+      scr.push(/ alzat[ae] da /.test(k) ? gg[k]+(gg[k]===1?" scala":" scale")+" h"+gh[k]+": "+k : gg[k]+(gg[k]===1?" scaletta":" scalette")+" da "+k); }); }
   if(grad.length){
     var hs={}; grad.forEach(function(x){ var h=pedanaH(x); hs[h]=(hs[h]||0)+1; });
     var ks=Object.keys(hs).map(Number).sort(function(a,b){ return a-b; }), uguali=ks.every(function(h){ return hs[h]===hs[ks[0]]; });

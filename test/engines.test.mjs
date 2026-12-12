@@ -131,6 +131,8 @@ function reset() {
      (hasMeaningfulDocument → isFreshBlankProject). */
   A.VARIANTS = []; A.activeVar = null; A.DOC_EXTRA = {}; A.ensureVariants();
 }
+/* scala «storica»: come in un progetto salvato prima del 12/12/2026 (niente `gv`, formula round(h/18), larghezza 60) */
+function addV1(x, y, opts) { const s = add("scala", x, y, Object.assign({ w: 60 }, opts || {})); delete s.gv; return s; }
 function add(type, x, y, opts) { return A.addItem(type, Object.assign({ x, y }, opts || {})) || A.state.items[A.state.items.length - 1]; }   /* addItem puo' creare anche la DI: vale il valore restituito */
 function chans(it) { return A.cabItemInputs(it); }
 
@@ -3736,8 +3738,10 @@ t("Scala: appoggiata al bordo di un palco con altezza, sale quanto il palco (145
   reset();
   conPalco([{ x: 0, y: 0, w: 1250, d: 1005, h: 145 }, { x: 298, y: 1005, w: 655, d: 100, h: 145 }, { x: 298, y: 1105, w: 655, d: 230 }], () => {
     const s = add("scala", 913, 1220, { w: 75, d: 230 });   /* il caso di Simone: sotto il bordo del blocco alto 145, dentro il blocco senza altezza */
-    eq(A.scalaH(s), 145, "altezza del palco"); eq(A.scalaGradini(A.scalaH(s)), 8, "145/18 → 8 gradini (alzata 18,1 cm)");
-    eq(A.scalaQuota(s), "h145 · 8 gradini", "la quota dice altezza e gradini");
+    eq(A.scalaH(s), 145, "altezza del palco"); eq(A.scalaGradini(A.scalaH(s)), 8, "145/18 → 8 gradini (formula storica, alzata 18,1 cm)");
+    eq([A.scalaAlzate(145), A.scalaPedate(s)], [8, 7], "scala nuova: 8 alzate da 18,1 cm, 7 pedate + la pedana (12/12)");
+    eq(A.scalaQuota(s), "h145 · 7 gradini + pedana", "la quota dice altezza, gradini e pedana");
+    delete s.gv; eq(A.scalaQuota(s), "h145 · 8 gradini", "scala storica (senza gv): la quota di sempre");
   });
 });
 t("Scala: il palco conta solo se la scala gli sta FUORI e lo tocca; blocco senza altezza, lontananza e pedana più alta", () => {
@@ -3824,26 +3828,27 @@ t("Doppio clic sugli slider (sorgente): ogni cursore del pannello dichiara il va
    lunga 83 cm con 6 gradini ha pedate di 14 cm. Niente cambia da solo (mai una misura salvata): il pannello lo dice oltre il 10 % di scarto
    da gradini × 30 cm e un pulsante scrive la lunghezza vera, con la stessa formula del motore. ═══ */
 const estremoPedana = (s) => { const r = ((+s.rot || 0) % 360) * Math.PI / 180; return [s.x + Math.sin(r) * s.d / 2, s.y - Math.cos(r) * s.d / 2]; };   /* il lato −y locale */
-t("Scala: «Lunghezza reale» compare solo oltre il 10 % di scarto da gradini × 30 cm", () => {
+t("Scala: «Lunghezza reale» compare solo oltre il 10 % di scarto da pedate × 30 cm (scala nuova, gradini = alzate − 1)", () => {
   reset();
-  add("pedana", 400, 300, { h: 40 });                      /* x 300-500, y 250-350 */
-  const s = add("scala", 400, 395); delete s.dAuto;        /* scala «salvata»: la misura è dell'utente */
-  eq(A.scalaGradini(A.scalaH(s)), 2, "h40: 2 gradini, lunghezza giusta 60");
-  [60, 63, 66].forEach((d) => { s.d = d; eq(A.scalaReale(s), null, d + " cm: entro il 10 % (66 = limite), niente riga"); });
-  s.d = 67; ok(A.scalaReale(s) && A.scalaReale(s).L === 60, "67 cm: oltre il 10 %, la riga c'è");
-  s.d = 54; eq(A.scalaReale(s), null, "54 cm = −10 %: limite"); s.d = 53; ok(A.scalaReale(s), "53 cm: la riga c'è");
-  s.d = 90; const r = A.scalaReale(s); eq([r.n, r.L, r.d, r.pedata], [2, 60, 90, 45], "90 cm per 2 gradini: pedata 45");
-  ok(/2 gradini da .*= .*; questa è .*\(pedata .*\)/.test(A.scalaRealeTesto(r)), "testo: " + A.scalaRealeTesto(r));
+  add("pedana", 400, 300, { h: 60 });                      /* x 300-500, y 250-350 */
+  const s = add("scala", 400, 395); delete s.dAuto;        /* scala con la misura dell'utente */
+  eq(A.scalaPedate(s), 2, "h60: 3 alzate, 2 gradini + pedana, lunghezza giusta 60");
+  const metti = (d) => { s.d = d; s.y = 350 + d / 2; };   /* sempre appoggiata alla pedana */
+  [60, 63, 66].forEach((d) => { metti(d); eq(A.scalaReale(s), null, d + " cm: entro il 10 % (66 = limite), niente riga"); });
+  metti(67); ok(A.scalaReale(s) && A.scalaReale(s).L === 60, "67 cm: oltre il 10 %, la riga c'è");
+  metti(54); eq(A.scalaReale(s), null, "54 cm = −10 %: limite"); metti(53); ok(A.scalaReale(s), "53 cm: la riga c'è");
+  metti(90); const r = A.scalaReale(s); eq([r.n, r.L, r.d, r.pedata], [2, 60, 90, 45], "90 cm per 2 gradini: pedata 45");
+  ok(/2 gradini \+ pedana, da .*= .*; questa è .*\(pedata .*\)/.test(A.scalaRealeTesto(r)), "testo: " + A.scalaRealeTesto(r));
   eq(A.scalaReale(add("pedana", 900, 900, {})), null, "non è una scala: niente riga");
 });
 t("Scala: «Lunghezza reale» scrive n × 30 col lato pedana FERMO (a 0°, 90°, 35°), mette dAuto e da lì segue l'altezza", () => {
   [0, 90, 270, 35].forEach((rot) => {
     reset();
-    const ped = add("pedana", 400, 300, { h: 100 });       /* h100 → 6 gradini → 180 cm */
+    const ped = add("pedana", 400, 300, { h: 100 });       /* h100 → 5 alzate → 4 gradini + pedana → 120 cm */
     const s = add("scala", 400, 395, { w: 80 }); delete s.dAuto; Object.assign(s, { d: 83.2, rot, x: 400, y: 395 });
     if (A.scalaH(s) !== 100) { s.x = 400 + (rot === 90 ? 110 : rot === 270 ? -110 : 0); s.y = rot === 90 || rot === 270 ? 300 : 395; }   /* appoggiata alla pedana comunque */
     const h = A.scalaH(s);
-    const prima = estremoPedana(s), n = A.scalaGradini(h);
+    const prima = estremoPedana(s), n = Math.max(1, A.scalaPedateV2(h));
     eq(A.scalaRealeApplica([s]), 1, "una scala cambiata (rot " + rot + ", h" + h + ")");
     eq(s.d, n * 30, "lunghezza = n × 30"); eq(s.dAuto, n * 30, "dAuto = la lunghezza scritta (da qui segue i gradini)");
     const dopo = estremoPedana(s); ok(Math.abs(prima[0] - dopo[0]) < 0.05 && Math.abs(prima[1] - dopo[1]) < 0.05, "il lato pedana resta fermo a rot " + rot + ": " + prima + " → " + dopo);
@@ -3851,7 +3856,7 @@ t("Scala: «Lunghezza reale» scrive n × 30 col lato pedana FERMO (a 0°, 90°,
   });
   reset();
   const ped = add("pedana", 400, 300, { h: 100 }), s = add("scala", 400, 395); delete s.dAuto; s.d = 83;
-  A.scalaRealeApplica([s]); ped.h = 40; A.scaleAdegua(); eq(s.d, 60, "dopo il clic la scala segue l'altezza della pedana (h40 → 60)");
+  A.scalaRealeApplica([s]); ped.h = 40; A.scaleAdegua(); eq(s.d, 30, "dopo il clic la scala segue l'altezza della pedana (h40 → 1 gradino + pedana = 30)");
 });
 t("Scala: «Lunghezza reale» fa ESATTAMENTE quello che farebbe il motore (stessa formula di scalaAdegua)", () => {
   reset();
@@ -3866,10 +3871,10 @@ t("Scala: «Lunghezza reale» esclude le scale bloccate e, sulla selezione multi
   add("pedana", 400, 300, { h: 40, w: 600 });
   const x1 = add("scala", 200, 395), x2 = add("scala", 400, 395), x3 = add("scala", 600, 395);
   [x1, x2, x3].forEach((s) => delete s.dAuto);
-  x1.d = 83; x2.d = 60; x3.d = 100;                        /* giusta: x2 */
+  x1.d = 83; x2.d = 30; x3.d = 100;                        /* giusta: x2 (h40: 1 gradino + pedana = 30) */
   x3.locked = true; eq(A.scalaReale(x3), null, "bloccata: nessuna riga"); eq(A.scalaRealeApplica([x3]), 0, "bloccata: non si tocca"); eq(x3.d, 100, "lunghezza invariata");
   x3.locked = false; eq(A.scalaRealeApplica([x1, x2, x3]), 2, "multipla: due scale cambiate, quella già giusta no");
-  eq([x1.d, x2.d, x3.d, x2.dAuto], [60, 60, 60, undefined], "x2 non è stata toccata (niente dAuto messo a caso)");
+  eq([x1.d, x2.d, x3.d, x2.dAuto], [30, 30, 30, undefined], "x2 non è stata toccata (niente dAuto messo a caso)");
   eq(A.scalaRealeApplica([x1, x2, x3]), 0, "seconda volta: niente da fare");
   eq(A.scalaRealeApplica(null), 0, "senza selezione: 0");
 });
@@ -3922,7 +3927,7 @@ t("Scala: la lunghezza è gradini × pedata 30 cm (h40 → 60, h60 → 90), la l
   eq(A.SCALA_PEDATA_CM, 30, "pedata");
   reset();
   add("pedana", 400, 300, { h: 40 });                 /* x 300-500, y 250-350 */
-  const s = add("scala", 400, 395);                   /* 60×90 sotto la pedana: −y (lato pedana) a y 350 */
+  const s = addV1(400, 395);                          /* scala storica 60×90 sotto la pedana: −y (lato pedana) a y 350 */
   Object.assign(s, { d: 90, dAuto: 90, y: 395 });                /* addItem fa già un render, che l'ha adeguata: si rimette alla misura di serie */
   eq(A.scalaAdegua(s), true, "h40: da 90 a 60");
   eq([s.w, s.d, s.x, s.y], [60, 60, 400, 380], "larghezza invariata; il lato sulla pedana (y 350) resta fermo");
@@ -3938,24 +3943,24 @@ t("Scala: la lunghezza è gradini × pedata 30 cm (h40 → 60, h60 → 90), la l
   reset();
   /* ruotate come a Padova: il lato pedana è sempre quello della freccia (−y locale) */
   add("pedana", 600, 320, { h: 40, w: 1000, d: 200 });   /* bordo sinistro x 100 */
-  const sl = add("scala", 60, 320, { rot: 90 }), sr = add("scala", 1140, 320, { rot: 270 });
+  const sl = addV1(60, 320, { rot: 90 }), sr = addV1(1140, 320, { rot: 270 });
   Object.assign(sl, { d: 90, dAuto: 90, x: 60 }); Object.assign(sr, { d: 90, dAuto: 90, x: 1140 });   /* misura di serie */
   eq(A.scaleAdegua(), 2, "due scale adeguate");
   eq([sl.d, sl.x, sl.y, sr.d, sr.x, sr.y], [60, 75, 320, 60, 1125, 320], "h40: 60 di lunghezza, il lato sulla pedana (x 105 a sinistra, x 1095 a destra) resta dov'era");
   eq(A.scaleAdegua(), 0, "seconda passata: niente da fare");
   reset();
-  const l = add("pedana", 400, 300, { h: 40 }), bloc = add("scala", 400, 395); Object.assign(bloc, { d: 90, dAuto: 90, y: 395, locked: true });
+  const l = add("pedana", 400, 300, { h: 40 }), bloc = addV1(400, 395); Object.assign(bloc, { d: 90, dAuto: 90, y: 395, locked: true });
   eq([A.scaleAdegua(), bloc.d], [0, 90], "una scala bloccata non si tocca");
   const prima = A.state.items.length; A.render(); eq([A.state.items.length, bloc.d], [prima, 90], "render: il bloccato resta");
   reset();
-  add("pedana", 400, 300, { h: 40 }); const sx = add("scala", 400, 395); Object.assign(sx, { d: 90, dAuto: 90, y: 395 }); A.render();
+  add("pedana", 400, 300, { h: 40 }); const sx = addV1(400, 395); Object.assign(sx, { d: 90, dAuto: 90, y: 395 }); A.render();
   eq(sx.d, 60, "render() adegua da solo");
   reset();
 });
 t("Scala: il disegno ha tanti riquadri quanti i gradini (h40 → 2, h60 → 3), e il cartiglio lo dice", () => {
   reset();
   add("pedana", 400, 300, { h: 60 });
-  const s = add("scala", 400, 395);
+  const s = addV1(400, 395);
   const righe = (svg) => (svg.match(/<line class="ic thin"/g) || []).length;
   /* righe = (gradini − 1) separatori + 1 freccia di salita (d ≥ 50) */
   eq(righe(A.TYPES.scala.draw(s)), 3 - 1 + 1, "h60: 3 gradini = 2 separatori + la freccia");
@@ -3983,6 +3988,92 @@ t("Scala: il disegno ha tanti riquadri quanti i gradini (h40 → 2, h60 → 3), 
   eq(righe(A.TYPES.scala.draw(s)), 3 - 1, "d < 50: 2 separatori, nessuna freccia");
   reset();
 });
+/* ═══ SCALE: GRADINI = ALZATE − 1, LA PEDANA È L'ULTIMO GRADINO (12/12/2026; Simone: «per h60 bastano 2 gradini, per h40 1»;
+   studio STAGEPLOT/analisi/2026-12-12_SCALE_PEDANE). Formula nuova solo per le scale col marcatore `gv:2`: i disegni salvati non cambiano. ═══ */
+t("Scale 12/12: formula nuova — alzata max 20, alzate = ceil(h/20), gradini = alzate − 1, lunghezza = gradini × 30", () => {
+  eq([20, 40, 50, 60, 70, 80, 100, 120, 145].map((h) => A.scalaAlzate(h)), [1, 2, 3, 3, 4, 4, 5, 6, 8], "alzate");
+  eq([20, 40, 50, 60, 70, 80, 100, 120, 145].map((h) => A.scalaPedateV2(h)), [0, 1, 2, 2, 3, 3, 4, 5, 7], "gradini (pedate) = alzate − 1");
+  eq([A.scalaAlzate(NaN), A.scalaAlzate(0), A.scalaAlzate(10), A.scalaAlzate(21), A.scalaAlzate(9999)], [2, 1, 1, 2, 13], "ignota = h40; minimo 1 alzata; tetto 13 alzate (12 gradini)");
+  const mk = (h) => { reset(); add("pedana", 400, 300, { h }); const s = add("scala", 400, 395); A.render(); return s; };
+  eq([20, 40, 60, 80, 100].map((h) => mk(h).d), [30, 30, 60, 90, 120], "lunghezza (h20: minimo 1 pedata, mai 0)");
+  const s60 = mk(60); eq([s60.gv, s60.w, A.scalaPedate(s60)], [2, 80, 2], "scala nuova: gv 2, larghezza di serie 80, 2 gradini disegnati");
+  eq(A.TYPES.scala.dim, "80×60", "catalogo: 80×60");
+  eq(A.scalaQuota(s60), "h60 · 2 gradini + pedana", "quota h60");
+  eq(A.scalaQuota(mk(40)), "h40 · 1 gradino + pedana", "quota h40");
+  eq(A.scalaQuota(mk(20)), "h20 · nessun gradino", "quota h20");
+  eq(A.scalaDescrizione(mk(60)), "2 gradini + pedana, 3 alzate da 20 cm, corrimano consigliato", "per il service: entrambe le convenzioni + corrimano");
+  eq(A.scalaDescrizione(mk(40)), "1 gradino + pedana, 2 alzate da 20 cm", "h40: niente corrimano");
+  eq(A.scalaDescrizione(mk(50)), "2 gradini + pedana, 3 alzate da 16,7 cm, corrimano consigliato", "h50: alzata 16,7");
+  const righe = (svg) => (svg.match(/<line class="ic thin"/g) || []).length;
+  eq([60, 40, 100].map((h) => righe(A.TYPES.scala.draw(mk(h)))), [2 - 1 + 1, 0, 4 - 1 + 1], "riquadri disegnati = gradini (la pedana non è un riquadro in più; h40 = 1 gradino da 30 cm: nessun separatore, niente freccia sotto i 50 cm)");
+});
+t("Scale 12/12: COMPATIBILITÀ — un progetto salvato prima (senza gv) non cambia di un byte: x, y, w, d, riquadri, quota, avvisi", () => {
+  reset();
+  add("pedana", 400, 300, { h: 60 }); add("pedana", 700, 300, { h: 40 });
+  const mkOld = (x, extra) => Object.assign({ id: "old" + x, type: "scala", x, y: 395, rot: 0, w: 60, d: 90, label: "" }, extra || {});
+  const vecchie = [mkOld(400), mkOld(700, { d: 60, dAuto: 60 }), mkOld(550, { d: 83 }), mkOld(100, { d: 60, dAuto: 60 })];
+  A.state.items = A.state.items.filter((x) => x.type === "pedana").concat(A.sanitizeItems(JSON.parse(JSON.stringify(vecchie))));
+  const foto = () => JSON.stringify(A.state.items.filter((x) => x.type === "scala").map((x) => [x.x, x.y, x.w, x.d, x.dAuto, x.gv, x.rot, A.scalaQuota(x), A.TYPES.scala.draw(x)]));
+  const prima = foto();
+  ok(A.state.items.filter((x) => x.type === "scala").every((x) => x.gv == null), "nessuna scala ha preso gv");
+  A.render(); A.scaleAdegua(); A.render();
+  eq(foto(), prima, "dopo render e scaleAdegua: identico al byte");
+  const q = A.state.items.filter((x) => x.type === "scala").map((x) => A.scalaQuota(x));
+  ok(q.every((t) => /gradin[io]$/.test(t) && !/pedana/.test(t)), "quote storiche: " + q);
+  eq(JSON.stringify(A.sanitizeItems(JSON.parse(JSON.stringify(A.state.items))).filter((x) => x.type === "scala").map((x) => x.gv)), "[null,null,null,null]", "il salvataggio non inventa gv");
+  eq(A.auditEngine().findings.some((f) => f.rule === "scala-corrimano"), false, "nessun avviso corrimano sulle scale storiche");
+});
+t("Scale 12/12: il marcatore gv sopravvive a salva → riapri; la scala nuova segue la formula nuova a ogni render", () => {
+  reset();
+  const ped = add("pedana", 400, 300, { h: 60 }), n = add("scala", 400, 395); A.render();
+  const r = A.sanitizeItems(JSON.parse(JSON.stringify(A.state.items))).find((x) => x.type === "scala");
+  eq([r.gv, r.dAuto, r.d], [2, n.dAuto, 60], "gv e dAuto salvati");
+  ped.h = 100; A.render(); eq(n.d, 120, "pedana alzata a 100: 4 gradini = 120");
+  n.d = 75; ped.h = 40; A.render(); eq(n.d, 75, "misura dell'utente: il motore non la tocca");
+});
+t("Scale 12/12: CONVERSIONE — «Lunghezza reale» porta una scala storica alla formula nuova (h60: 3 → 2 gradini, 90 → 60 cm; h40: 2 → 1, 60 → 30), un solo passo, lato pedana fermo", () => {
+  [[60, 90, 60], [40, 60, 30], [100, 180, 120]].forEach(([h, d0, d1]) => {
+    reset();
+    add("pedana", 400, 300, { h });
+    const s = addV1(400, 395); Object.assign(s, { d: d0, dAuto: d0, y: 350 + d0 / 2 });
+    eq(s.gv, undefined, "storica h" + h); eq(A.scalaPedate(s), A.scalaGradini(h), "disegna ancora la formula storica");
+    const r = A.scalaReale(s); ok(r && r.L === d1 && r.v2 === false, "il pulsante c'è: " + JSON.stringify(r));
+    const prima = estremoPedana(s);
+    eq(A.scalaRealeApplica([s]), 1, "convertita");
+    eq([s.gv, s.d, s.dAuto], [2, d1, d1], "gv 2, lunghezza nuova");
+    const dopo = estremoPedana(s); ok(Math.abs(prima[0] - dopo[0]) < 0.05 && Math.abs(prima[1] - dopo[1]) < 0.05, "lato pedana fermo: " + prima + " → " + dopo);
+    eq(A.scalaReale(s), null, "dopo il clic non c'è più"); eq(A.scalaRealeApplica([s]), 0, "idempotente");
+  });
+  reset();
+  add("pedana", 400, 300, { h: 60 }); const s = addV1(400, 395); Object.assign(s, { d: 90, dAuto: 90, y: 395 });
+  A.scalaRealeApplica([s]); eq(A.scalaQuota(s), "h60 · 2 gradini + pedana", "dopo la conversione la quota nuova");
+  /* storica già lunga giusta ma con troppe pedate disegnate (h60 a 60 cm = 3 riquadri da 20): il pulsante c'è lo stesso */
+  reset(); add("pedana", 400, 300, { h: 60 }); const t2 = addV1(400, 395); Object.assign(t2, { d: 60, dAuto: 60, y: 380 });
+  ok(A.scalaReale(t2), "storica h60 a 60 cm: 3 riquadri disegnati ma 2 veri → proposta di conversione");
+  A.scalaRealeApplica([t2]); eq([t2.d, t2.gv, A.scalaPedate(t2)], [60, 2, 2], "lunghezza invariata, ora 2 riquadri");
+  /* bloccata: mai */
+  reset(); add("pedana", 400, 300, { h: 60 }); const b = addV1(400, 395); Object.assign(b, { d: 90, locked: true });
+  eq([A.scalaReale(b), A.scalaRealeApplica([b]), b.d, b.gv], [null, 0, 90, undefined], "bloccata: non si tocca");
+});
+t("Scale 12/12: rider/liste per il service — «N × scala h60 (2 gradini + pedana, 3 alzate da 20 cm…)»; le storiche con la dicitura di sempre", () => {
+  reset();
+  add("pedana", 400, 300, { h: 60, w: 600 });
+  add("scala", 250, 395); add("scala", 400, 395); addV1(550, 395);
+  const righe = A.distintaPalco(A.state.items), txt = JSON.stringify(righe);
+  ok(/2 × scala h60 \(2 gradini \+ pedana, 3 alzate da 20 cm, corrimano consigliato\)/.test(txt), "scale nuove raggruppate: " + txt.slice(0, 400));
+  ok(/1 da 3 gradini/.test(txt), "la storica resta «da 3 gradini»: " + txt.slice(0, 400));
+});
+t("Scale 12/12: «Cosa manca?» — promemoria corrimano solo per scale nuove da 3 alzate in su, sparisce con un parapetto accanto, mai rosso", () => {
+  const nota = () => A.auditEngine().findings.filter((f) => f.rule === "scala-corrimano");
+  reset(); add("pedana", 400, 300, { h: 40 }); add("scala", 400, 395);
+  eq(nota().length, 0, "h40: 2 alzate, niente");
+  reset(); add("pedana", 400, 300, { h: 60 }); const s = add("scala", 400, 395);
+  const f = nota(); eq(f.length, 1, "h60: 3 alzate"); eq(f[0].lvl, "nota", "solo una nota"); ok(/corrimano/.test(f[0].msg), f[0].msg);
+  add("parapetto", 400, 440); A.render();
+  ok(A.state.items.some((x) => x.type === "parapetto"), "parapetto presente"); eq(nota().length, 0, "con un parapetto accanto non si ripete");
+  reset(); add("pedana", 400, 300, { h: 60 }); addV1(400, 395); eq(nota().length, 0, "storica: nessun avviso");
+});
+
 /* ═══ LEGENDA DELLE PEDANE NEL CARTIGLIO (12/11/2026, dalle mail di produzione: la quota «LxP hH» è la convenzione di
    tutti i plot dei service e ogni palco mescola altezze diverse). Ogni pedana ha già la sua quota di lato; il cartiglio
    le raggruppa per misura e altezza, così chi allestisce legge «quante e di che altezza» senza contare a occhio. ═══ */
@@ -5728,7 +5819,7 @@ t("Misure in uscita: cambiando stile cambiano INSIEME etichetta, legenda, materi
   const lbl = (it) => { A._lblSink = []; A.itemMarkup(it); const l = A._lblSink.join(""); A._lblSink = null; return l; };
   const snap = () => ({ et: lbl(p1), leg: A.pedaneTesto(), mat: A.materialiPedane(), sca: A.scalaQuota(sc), area: A.cartAreaTxt({ w: 1250, h: 800 }), nota: A.stageHeightNote() });
   const std = snap();
-  ok(/8×2 m · h60/.test(std.et) && std.leg === "2 pedane: 1 da 8×2 h60, 1 da 2,5×1 h40" && /h60 · 3 gradini|h40 · 2 gradini/.test(std.sca) && std.area === "palco 12,5×8 m" && std.nota === " · h 110 cm", "di serie: i testi di sempre: " + JSON.stringify(std));
+  ok(/8×2 m · h60/.test(std.et) && std.leg === "2 pedane: 1 da 8×2 h60, 1 da 2,5×1 h40" && /h60 · 3 gradini|h40 · 2 gradini|h60 · 2 gradini \+ pedana|h40 · 1 gradino \+ pedana/.test(std.sca) && std.area === "palco 12,5×8 m" && std.nota === " · h 110 cm", "di serie: i testi di sempre: " + JSON.stringify(std));
   ok(/moduli 2×1: .*h60/.test(std.mat) && /h40/.test(std.mat), "e i moduli con «h60»: " + std.mat);
   A.state.misureStile = "mx"; const mx = snap();
   ok(/8mX2mX60cm/.test(mx.et) && mx.leg === "2 pedane: 1 da 8mX2mX60cm, 1 da 2,5mX1mX40cm" && /60cm|40cm/.test(mx.sca) && mx.area === "palco 12,5mX8m" && mx.nota === " · 110cm" && /60cm/.test(mx.mat), "mx in ogni punto: " + JSON.stringify(mx));
@@ -34997,10 +35088,11 @@ t("Pedana: «misura da confermare» sopravvive a salva→riapri e c'è nel panne
 t("Pedana: le scorciatoie ci sono nel pannello e la scala segue l'altezza", () => {
   const appHtml = leggiShell(); ok(/id="pPedMis"/.test(appHtml) && /id="pPedAlt"/.test(appHtml), "i due gruppi di bottoni sono nella pagina");
   reset();
-  const p = add("pedana", 400, 300, { h: 40 }), s = add("scala", 400, 395);
+  const p = add("pedana", 400, 300, { h: 40 }), s = addV1(400, 395);
   Object.assign(s, { d: 90, dAuto: 90, y: 395 });
   A.pedanaApplicaRapida(p, { h: 100 }); A.scaleAdegua();
-  eq(s.d, 180, "h100: 6 gradini da 30 cm");
+  eq(s.d, 180, "scala storica, h100: 6 gradini da 30 cm");
+  const n = add("scala", 400, 395, { y: 395 }); A.scaleAdegua(); eq(n.d, 120, "scala nuova, h100: 5 alzate = 4 gradini + pedana, 120 cm");
 });
 
 /* ---- OSTACOLO con quota (15/11/2026, S19) ---- */
@@ -36134,12 +36226,12 @@ await (async () => {
 t("Anomalia B: le scale create dai modelli/organici (placeOut) nascono del motore, come quelle del catalogo", () => {
   reset();
   const src = leggiTemplate();
-  ok(/if\(o\.type==="scala"\) it\.dAuto=\+it\.d;/.test(src), "placeOut contrassegna le scale");
+  ok(/if\(o\.type==="scala"\)\{ it\.gv=2; it\.dAuto=\+it\.d; \}/.test(src), "placeOut contrassegna le scale (motore + formula nuova)");
 });
 t("Anomalia B (16/11): una scala SALVATA non cambia misura da sola — né a render(), né dopo il caricamento (progetto vero: 90 → 60 senza richiesta)", () => {
   reset();
   add("pedana", 400, 300, { h: 40 });                  /* pedana h40: il motore la vorrebbe 60 */
-  const s0 = add("scala", 400, 395);
+  const s0 = addV1(400, 395);
   /* come un progetto salvato prima del 13/11: scala 60×90, nessun contrassegno del motore */
   const salvato = { id: s0.id, type: "scala", x: 400, y: 395, rot: 0, w: 60, d: 90, label: "" };
   const st = JSON.parse(JSON.stringify(A.state));
@@ -36156,11 +36248,11 @@ t("Anomalia B: la misura dell'utente vince — se cambia d a mano, il motore non
   reset();
   add("pedana", 400, 300, { h: 40 });
   const n = add("scala", 400, 395);                    /* nuova: la crea l'app, il motore la segue */
-  eq(n.d, 60, "nuova scala su pedana h40: 60 (addItem + render la adeguano)");
+  eq(n.d, 30, "nuova scala su pedana h40: 1 gradino + pedana = 30 (addItem + render la adeguano)");
   const ricaricata = A.sanitizeItems(JSON.parse(JSON.stringify(A.state.items))).find((x) => x.type === "scala");
   eq(ricaricata.dAuto, n.dAuto, "il contrassegno del motore sta nel salvataggio");
   A.state.items.find((x) => x.type === "pedana").h = 60;
-  A.render(); eq(n.d, 90, "nuova scala: segue l'altezza della pedana");
+  A.render(); eq(n.d, 60, "nuova scala: segue l'altezza della pedana (h60 → 2 gradini = 60)");
   n.d = 75;                                            /* l'utente la mette a 75 */
   A.state.items.find((x) => x.type === "pedana").h = 40;
   A.render(); eq(n.d, 75, "misura scritta dall'utente: il motore non la tocca");
@@ -37064,7 +37156,7 @@ t("L5: passacavo rampato: ogni scala o rampa attraversata (fascia di 1 m) genera
 t("L5: nel progetto vero una scala sul percorso genera avviso e voce nel pannello; senza scale solo l'uscita", () => {
   _l45carica("band5", false); add("scala", 400, 300); A.__cabRes = null;
   const I = A.cabRouteInfo(), v = I.pass.voci.filter((x) => x.tipo === "passaggio");
-  const zone = A.obstacleRects().filter((r) => r.pass); eq(zone.length, 1, "la scala è un passaggio con fascia di 1 m"); eq(zone[0].zx1 - zone[0].zx0, 60 + 200, "60 cm di scala + 1 m per lato");
+  const zone = A.obstacleRects().filter((r) => r.pass); eq(zone.length, 1, "la scala è un passaggio con fascia di 1 m"); eq(zone[0].zx1 - zone[0].zx0, 80 + 200, "80 cm di scala (larghezza di serie dal 12/12) + 1 m per lato");
   ok(v.length === 0 || I.issues.some((i) => i.lvl === "warn" && /attraversare un passaggio/.test(i.msg)), "se un cavo attraversa, c'è l'avviso");
 });
 t("L4+L5: «diretto» scelto = nessun fascio, nessun avviso di parallelo, nessuna voce passacavo (com'era prima)", () => {
