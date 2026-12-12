@@ -4000,7 +4000,7 @@ t("Scale 12/12: formula nuova — alzata max 20, alzate = ceil(h/20), gradini = 
   eq(A.TYPES.scala.dim, "80×60", "catalogo: 80×60");
   eq(A.scalaQuota(s60), "h60 · 2 gradini + pedana", "quota h60");
   eq(A.scalaQuota(mk(40)), "h40 · 1 gradino + pedana", "quota h40");
-  eq(A.scalaQuota(mk(20)), "h20 · nessun gradino", "quota h20");
+  eq(A.scalaQuota(mk(20)), "h20 · basta 1 alzata", "quota h20 (rifiniture 12/12: non dice «nessun gradino» mentre il disegno ha 1 pedata minima)");
   eq(A.scalaDescrizione(mk(60)), "2 gradini + pedana, 3 alzate da 20 cm, corrimano consigliato", "per il service: entrambe le convenzioni + corrimano");
   eq(A.scalaDescrizione(mk(40)), "1 gradino + pedana, 2 alzate da 20 cm", "h40: niente corrimano");
   eq(A.scalaDescrizione(mk(50)), "2 gradini + pedana, 3 alzate da 16,7 cm, corrimano consigliato", "h50: alzata 16,7");
@@ -4074,6 +4074,33 @@ t("Scale 12/12: «Cosa manca?» — promemoria corrimano solo per scale nuove da
   reset(); add("pedana", 400, 300, { h: 60 }); addV1(400, 395); eq(nota().length, 0, "storica: nessun avviso");
 });
 
+/* ═══ SCALE, RIFINITURE (12/12/2026, rilettura Opus del lotto #287) ═══ */
+t("Scale rifiniture: h20 — la quota non contraddice il disegno (1 pedata minima disegnata ⇒ mai «nessun gradino» nella quota)", () => {
+  reset(); add("pedana", 400, 300, { h: 20 }); const s = add("scala", 400, 395); A.render();
+  eq(A.scalaPedate(s), 1, "il disegno ha 1 pedata (minimo, mai 0)");
+  const q = A.scalaQuota(s);
+  eq(q, "h20 · basta 1 alzata", "quota h20"); ok(!/nessun gradino|gradin/.test(q), "la quota non parla di gradini: " + q);
+  ok(/^nessun gradino, 1 alzata da 20 cm$/.test(A.scalaDescrizione(s)), "per il service resta il fatto: nessun gradino, 1 alzata da 20: " + A.scalaDescrizione(s));
+  eq(A.scalaQuota(Object.assign({}, s, { gv: 2 })).indexOf("h20"), 0, "stessa quota con gv 2 esplicito");
+});
+t("Scale rifiniture: unità del documento — alzata e altezza della scala in piedi / metri+piedi / inglese, mai «cm» fisso (descrizione, distinta palco, foglio teatro)", () => {
+  const mk = (h) => { reset(); add("pedana", 400, 300, { h, w: 600 }); const s = add("scala", 400, 395); A.render(); return s; };
+  const dist = () => JSON.stringify(A.distintaPalco(A.state.items)), teatro = () => JSON.stringify(A.foglioTeatroDati({}));
+  let s = mk(60);
+  eq(A.scalaDescrizione(s), "2 gradini + pedana, 3 alzate da 20 cm, corrimano consigliato", "metri: come prima");
+  ok(/1 × scala h60 \(2 gradini \+ pedana, 3 alzate da 20 cm, corrimano consigliato\)/.test(dist()), "distinta in metri invariata: " + dist().slice(0, 300));
+  ok(/1 scala h60: 2 gradini \+ pedana, 3 alzate da 20 cm/.test(teatro()), "foglio teatro in metri invariato: " + teatro().slice(0, 300));
+  A.state.docUnits = "ft";
+  eq(A.scalaDescrizione(s), "2 gradini + pedana, 3 alzate da 8\", corrimano consigliato", "piedi: 20 cm = 8\"");
+  ok(/1 × scala h 2' 0?"? ?\(|1 × scala h 2' \(/.test(dist()) && !/alzate da 20 cm/.test(dist()), "distinta in piedi: quota h in piedi, alzata in pollici: " + dist().slice(0, 300));
+  ok(/1 scala h 2'[^"]*: 2 gradini \+ pedana, 3 alzate da 8\\"/.test(teatro()) && !/alzate da 20 cm/.test(teatro()), "foglio teatro in piedi: " + teatro().slice(0, 300));
+  A.state.docUnits = "both";
+  eq(A.scalaDescrizione(s), "2 gradini + pedana, 3 alzate da 20 cm (8\"), corrimano consigliato", "metri+piedi");
+  ok(/scala h60 \(2'\)/.test(dist().replace(/ 0"/g, "")) && /da 20 cm \(8/.test(dist()), "distinta m+ft: " + dist().slice(0, 300));
+  delete A.state.docUnits; A.state.docLang = "en";
+  eq(A.scalaDescrizione(mk(50)), "2 gradini + pedana, 3 alzate da 16.7 cm, corrimano consigliato", "inglese: punto decimale");
+  delete A.state.docLang; reset();
+});
 /* ═══ LEGENDA DELLE PEDANE NEL CARTIGLIO (12/11/2026, dalle mail di produzione: la quota «LxP hH» è la convenzione di
    tutti i plot dei service e ogni palco mescola altezze diverse). Ogni pedana ha già la sua quota di lato; il cartiglio
    le raggruppa per misura e altezza, così chi allestisce legge «quante e di che altezza» senza contare a occhio. ═══ */
