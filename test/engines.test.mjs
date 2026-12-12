@@ -23267,7 +23267,12 @@ t("la home porta a Orchestre dal piè di pagina", () => {
   const foot = landing.slice(landing.indexOf("<footer"), landing.indexOf("</footer>"));
   ok(/<a href="\/orchestre\/"[^>]*>Orchestre — musicisti per il tuo evento<\/a>/.test(foot), "nel piè di pagina, con cosa fa");
   const head = landing.slice(landing.indexOf("<header"), landing.indexOf("</header>"));
-  eq((head.match(/<a /g) || []).length, 2, "e l'intestazione è minima: logo e «Apri l'editor»");
+  /* Dal 12/12/2026 l'intestazione ha anche il menu delle sezioni della pagina (solo ancore #): fuori da quelle
+     restano due soli collegamenti, logo e «Apri l'editor». */
+  const fuoriMenu = head.replace(/<nav class="menu"[\s\S]*?<\/nav>/, "");
+  eq((fuoriMenu.match(/<a /g) || []).length, 2, "e l'intestazione è minima: logo e «Apri l'editor»");
+  const menu = (head.match(/<nav class="menu"[\s\S]*?<\/nav>/) || [""])[0];
+  ok([...menu.matchAll(/<a href="([^"]*)"/g)].every((m) => m[1].startsWith("#")), "le voci del menu sono solo ancore interne alla pagina");
 });
 
 t("audit del 15/09: il file del progetto è per chi ha l'account, e l'account dice a cosa serve", () => {
