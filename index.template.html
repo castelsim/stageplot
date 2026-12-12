@@ -2818,6 +2818,12 @@
               <button type="button" class="btn" id="pdfCambi"><span><b>⟦esporta.foglioDeiCambi⟧</b> ⟦esporta.suffissoPdfA4⟧</span></button>
               <small>⟦esporta.unCambioPerFascia⟧</small>
             </div>
+            <!-- SICUREZZA L3 (12/12/2026, ok di Simone «dietro un'opzione in Altri file»): il foglio A4 «Sicurezza del sito» esce SOLO se la casella è accesa (spenta di serie, si salva nel progetto: state.sicurezzaSito); il PDF di serie non cambia. La casella non chiude il menu (si chiude solo al clic di un <button>). -->
+            <div class="pdf-altri-voce" id="pdfSicBox">
+              <label class="chk"><input type="checkbox" id="pdfSicOpz"> ⟦esporta.sicSitoOpz⟧</label>
+              <small>⟦esporta.sicSitoNota⟧</small>
+              <button type="button" class="btn" id="pdfSic" hidden><span><b>⟦esporta.sicSitoScarica⟧</b> ⟦esporta.suffissoPdfA4⟧</span></button>
+            </div>
             <div class="pdf-altri-voce">
               <button type="button" class="btn" id="pdfAltZip" title="⟦esporta.unFileZipCon⟧">⟦esporta.pacchettoZip⟧</button>
               <small>⟦esporta.unPdfPerDocumento⟧</small>
@@ -7577,7 +7583,7 @@ function nextVariantName(){ return "Versione "+versioneNumeroNuovo(); }
 /*__DOCUMENTO_ESTERO__*/
 /*__DOCUMENTO_ESTERO_EN__*/
 DOC_EN["BACKDROP · ROSSO"]="BACKDROP · RED"; DOC_EN["BACKDROP · GRIGIO"]="BACKDROP · GREY"; DOC_EN["BACKDROP · BIANCO"]="BACKDROP · WHITE";   /* colore del fondale (18/11): il dizionario generato non lo conosce */
-var CAMPI_DOCUMENTO=["docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
+var CAMPI_DOCUMENTO=["docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
 function propagaCampiDocumento(v){
   var src=v&&v.state; if(!src) return;
   VARIANTS.forEach(function(o){
@@ -12793,6 +12799,7 @@ function normalizeState(s){
   if(s.misureStile!=="mx" && s.misureStile!=="xh" && s.misureStile!=="mt") delete s.misureStile;   /* stile di scrittura delle misure in uscita (13/11): assente = «12 × 2 m · h40», come sempre */
   if(s.pedMisure!=="h" && s.pedMisure!=="none") delete s.pedMisure;   /* misura scritta accanto alle pedane nel disegno (20/11): assente = intera, come sempre */
   if(s.organicoOrdine!=="voci" && s.organicoOrdine!=="partitura") delete s.organicoOrdine;   /* ordine delle sezioni del foglio Organico (13/11): assente = Fiati prima */
+  if(s.sicurezzaSito!==true) delete s.sicurezzaSito;   /* foglio «Sicurezza del sito» (12/12/2026): spento di serie, solo un true esplicito lo accende */
   if(s.pdfPesi!==true) delete s.pdfPesi;   /* kg nel PDF: solo un true esplicito li accende (06/10/2026) */
   var _vers=(typeof s.versione==="number"||typeof s.versione==="string") ? +s.versione : NaN;   /* versione del documento (12/11): intero 1-999, altrimenti assente */
   if(_vers%1===0 && _vers>=1 && _vers<=999) s.versione=_vers; else delete s.versione;
@@ -49751,6 +49758,189 @@ function exportFoglioTeatro(){
     return true;
   }).catch(function(e){ info.className="mstatus err"; info.textContent=uiT("esporta.errore",{msg:(e&&e.message||e)}); return false; });
 }
+/* SICUREZZA L3 (12/12/2026): foglio A4 «Sicurezza del sito». Si ottiene SOLO da una casella dentro «Altri file» (spenta di serie, state.sicurezzaSito):
+   il PDF di serie non cambia. Raccoglie ciò che il progetto già contiene (presidi disegnati con il numero e la posizione in scala, posti a sedere, pedane e
+   americane) e lascia CASELLE VUOTE da compilare (dati del sito, Allegato I del D.I. 22/07/2014) e l'elenco «chi firma cosa» senza spunte.
+   L'app non verifica vie di esodo, carichi sospesi, impianti né capienza: il foglio lo dice in testa e non dà mai un esito (niente «a norma», «sicuro», «regge»).
+   Fonti: stageplot-assistant/kb/proposte e analisi/2026-12-06_SICUREZZA_PALCO/fonti/NORME.md. Solo italiano (norme italiane, per chi firma in Italia). */
+var SIC_SITO_GRUPPI=[
+  {c:"U", t:"Uscite di sicurezza", tipi:{uscemerg:1, uscitafig:1, uscitafigsx:1, uscitafigbn:1}},
+  {c:"E", t:"Estintori", tipi:{estcarr:1, estport:1}},
+  {c:"L", t:"Luci di emergenza", tipi:{lucemerg:1}},
+  {c:"S", t:"Soccorso (ambulanza, tenda medica, pronto soccorso)", tipi:{ambulanza:1, pma:1, primsocc:1}},
+  {c:"R", t:"Punti di raccolta", tipi:{puntoracc:1}},
+  {c:"I", t:"Idranti", tipi:{idrante:1}},
+  {c:"G", t:"Segnaletica", tipi:{segnalet:1}},
+  {c:"B", t:"Barriere e controllo degli accessi", tipi:{mojobar:1, njersey:1, tornello:1, metaldet:1, transenna:1}}
+];
+var SIC_SITO_STRUTTURE={truss:1, truss40:1, trusstri:1, trussladder:1, americana:1};
+var SIC_SITO_POSTI_NOTA="È un conteggio del disegno, non una capienza autorizzata.";
+var SIC_SITO_SCALE=[20,25,50,75,100,150,200,250,300,400,500,750,1000,1500,2000,3000,5000];
+function sicurezzaSitoOn(){ return !!(state && state.sicurezzaSito===true); }
+/* il perimetro di una platea come rettangolo ruotato (non la nuvola di sedie) */
+function sicSitoPlatea(it){
+  var P=plateaPostiXY(it); if(!P || !P.length) return null;
+  var a=(it.rot||0)*Math.PI/180, c=Math.cos(a), s=Math.sin(a), x0=Infinity, x1=-Infinity, y0=Infinity, y1=-Infinity;
+  P.forEach(function(p){ x0=Math.min(x0,p.x-25); x1=Math.max(x1,p.x+25); y0=Math.min(y0,p.y-26); y1=Math.max(y1,p.y+26); });
+  return [[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(function(q){ return [it.x+q[0]*c-q[1]*s, it.y+q[0]*s+q[1]*c]; });
+}
+/* pianta in scala: palco, platee e presidi (numerati) dentro un'area di w×h mm; la scala è una di quelle «tonde» (1:100, 1:200…) */
+function sicurezzaSitoPianta(marks, platee, W, H){
+  var polis=sicPalcoPoligoni().concat(platee||[]), x0=Infinity, y0=Infinity, x1=-Infinity, y1=-Infinity;
+  function box(x,y){ x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
+  polis.forEach(function(P){ P.forEach(function(q){ box(q[0],q[1]); }); });
+  marks.forEach(function(m){ box(m.x-15, m.y-15); box(m.x+15, m.y+15); });
+  if(!isFinite(x0)) return null;
+  var bw=Math.max(x1-x0,1), bh=Math.max(y1-y0,1), N=SIC_SITO_SCALE[SIC_SITO_SCALE.length-1];
+  for(var i=0;i<SIC_SITO_SCALE.length;i++){ var n=SIC_SITO_SCALE[i]; if(bw*10/n<=W && bh*10/n<=H){ N=n; break; } }
+  var k=10/N;   /* mm per cm */
+  return {N:N, k:k, x0:x0, y0:y0, w:bw*k, h:bh*k,
+    pal:sicPalcoPoligoni().map(function(P){ return P.map(function(q){ return [(q[0]-x0)*k,(q[1]-y0)*k]; }); }),
+    pla:(platee||[]).map(function(P){ return P.map(function(q){ return [(q[0]-x0)*k,(q[1]-y0)*k]; }); }),
+    marks:marks.map(function(m){ return {c:m.c, x:(m.x-x0)*k, y:(m.y-y0)*k}; })};
+}
+function sicurezzaSitoDati(d){
+  d=d||new Date();
+  var p2=function(n){ return String(n).padStart(2,"0"); }, items=(state.items||[]).filter(function(it){ return !it.rackId; });
+  var T=palcoEsterniTesti(d), ora=p2(d.getHours())+":"+p2(d.getMinutes()), gen=dataGgMmAaaa(d,"/")+" "+ora;
+  var evento=""; if(/^\d{4}-\d{2}-\d{2}$/.test(String(state.evDate||""))){ var e=state.evDate.split("-"); evento="Evento: "+e[2]+"/"+e[1]+"/"+e[0]+(state.evTime ? " ore "+state.evTime : ""); }
+  /* presidi disegnati: numero per gruppo, codice per ogni oggetto (U1, U2, E1…) */
+  var gruppi=[], marks=[];
+  SIC_SITO_GRUPPI.forEach(function(g){
+    var li=items.filter(function(it){ return g.tipi[it.type]===1; }); if(!li.length) return;
+    li.forEach(function(it, i){ marks.push({c:g.c+(i+1), x:+it.x||0, y:+it.y||0}); });
+    gruppi.push({c:g.c, t:g.t, n:li.length, da:g.c+"1", a:g.c+li.length});
+  });
+  var posti=sicPostiPubblico();
+  /* dal disegno del palco */
+  var ped=items.filter(function(it){ return it.type==="pedana" || it.type==="pedanacoro"; }), str=items.filter(function(it){ return SIC_SITO_STRUTTURE[it.type]===1; });
+  var palco=[];
+  if(ped.length){ var hmax=0; ped.forEach(function(it){ hmax=Math.max(hmax, pedanaH(it)); }); palco.push(["Pedane", ped.length+(ped.length===1?" pedana":" pedane")+" · la più alta è di "+Math.round(hmax)+" cm"]); }
+  if(str.length) palco.push(["Americane e strutture", str.length+(str.length===1?" elemento":" elementi")+" nel disegno"]);
+  if(ped.length || str.length) palco.push(["Decreto Palchi", "Una pedana oltre 2 m, o una pedana che regge una copertura o delle americane, rientra nel Decreto Palchi (D.I. 22/07/2014): lo verifica chi monta."]);
+  var sito=[
+    ["Dimensioni del luogo e movimentazione del materiale", "Allegato I, a)"],
+    ["Portanza del terreno o della pavimentazione", "Allegato I, b)"],
+    ["Punti di ancoraggio e portata delle strutture esistenti", "Allegato I, c)"],
+    ["Alberi, manufatti, linee elettriche aeree, condutture sotterranee, viabilità", "Allegato I, d)"],
+    ["Impianto elettrico e di messa a terra del luogo (punto di consegna, potenza)", "Allegato I, e)"],
+    ["Accesso e percorso dei mezzi di soccorso, aree di ammassamento", "Linea guida 18/07/2018, § 2"]
+  ];
+  var firme=[
+    ["Collaudo statico di palco e strutture", "tecnico abilitato"],
+    ["Dichiarazione di corretto montaggio di palco e strutture", "chi monta"],
+    ["Impianto elettrico: dichiarazione di conformità (DM 37/2008) e verifiche", "installatore abilitato"],
+    ["Carichi sospesi: certificazioni della struttura, dei collegamenti principale e di sicurezza, dei motori e dei carichi", "tecnici abilitati"],
+    ["Gruppo elettrogeno oltre 25 kW (se c'è): SCIA antincendio (DPR 151/2011, punto 49)", "chi lo installa"],
+    ["Piano di emergenza e persone che lo eseguono", "responsabile dell'evento"],
+    ["Agibilità del luogo e verifiche della Commissione, se previste", "chi firma l'agibilità"]
+  ];
+  var soccorsi="Per gli eventi all'aperto con criticità la Linea guida del Ministero dell'Interno (18/07/2018, § 2) indica per i mezzi di soccorso un accesso largo 3,50 m e alto 4,00 m, con raggio di volta di 13 m. Misure e percorso li verifica chi firma.";
+  var avviso="Questo foglio raccoglie i dati del disegno e lascia caselle da compilare. L'app non verifica vie di esodo, carichi sospesi, impianti né capienza: li verifica chi firma il progetto.";
+  var fonti="Fonti: D.I. 22/07/2014 (Decreto Palchi), Allegato I · DM 19/08/1996 · Linea guida del Ministero dell'Interno 18/07/2018 · DM 37/2008 · DPR 151/2011.";
+  var D={titolo:T.titolo, sub:"Sicurezza del sito · generato il "+gen, evento:evento, gen:gen, avviso:avviso, gruppi:gruppi, marks:marks, posti:posti, palco:palco, sito:sito, firme:firme, soccorsi:soccorsi, fonti:fonti};
+  D.testo=[D.titolo, D.sub, evento, avviso,
+    gruppi.map(function(g){ return g.da+(g.n>1?"-"+g.a:"")+" "+g.t+": "+g.n; }).join("\n"),
+    posti>0 ? "Posti a sedere del pubblico nel disegno: "+posti+". "+SIC_SITO_POSTI_NOTA : "",
+    palco.map(function(r){ return r[0]+": "+r[1]; }).join("\n"),
+    sito.map(function(r){ return r[0]+" ("+r[1]+")"; }).join("\n"),
+    firme.map(function(r){ return r[0]+" — "+r[1]; }).join("\n"), soccorsi, fonti].filter(Boolean).join("\n");
+  return D;
+}
+function sicurezzaSitoNomeFile(d){
+  var v=versioneNumero(), _st=statoDocEtichetta();
+  var t=titoloSenzaVersione(state.titolo).replace(/[\\\/:*?"<>|\u0000-\u001f]+/g," ").replace(/\s+/g," ").trim().slice(0,100).trim().replace(/[. ]+$/,"");
+  if(!t) t="Stage plot";
+  return v ? t+" - v"+v+" del "+dataGgMmAaaa(d||new Date(),"-")+(_st?" - "+_st:"")+" - sicurezza del sito.pdf" : nomeConStato(t+" - sicurezza del sito.pdf");
+}
+function buildPdfSicurezzaSito(d){
+  d=d||new Date();
+  return loadJsPDF().then(function(){
+    var jsPDF=window.jspdf.jsPDF, doc=new jsPDF({orientation:"portrait", unit:"mm", format:"a4", compress:true});
+    var D=sicurezzaSitoDati(d), pw=210, ph=297, M=18, W=pw-2*M, y=M, cap=ph-20;
+    var nuova=function(h){ if(y+h>cap){ doc.addPage(); y=M; } };
+    var righe=function(txt, w, f, pt, col, passo, x){ doc.setFont("helvetica",f); doc.setFontSize(pt); doc.setTextColor(col[0],col[1],col[2]);
+      doc.splitTextToSize(String(txt), w).forEach(function(r){ nuova(passo); doc.text(r, x==null?M:x, y+passo*0.75); y+=passo; }); };
+    var titolo=function(t){ nuova(16); doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.setTextColor(17,24,39); doc.text(t, M, y+3); y+=4.8;
+      doc.setDrawColor(209,213,219); doc.setLineWidth(0.25); doc.line(M, y, pw-M, y); y+=4; };
+    righe(D.titolo, W, "bold", 14, [17,24,39], 6.2);
+    righe(D.sub, W, "normal", 10, [55,65,81], 4.8);
+    if(D.evento) righe(D.evento, W, "normal", 10, [55,65,81], 4.8);
+    y+=1; doc.setDrawColor(31,41,55); doc.setLineWidth(0.4); doc.line(M, y, pw-M, y); y+=5;
+    doc.setFillColor(243,244,246); var hv=doc.splitTextToSize(D.avviso, W-6).length*4.4+4; doc.rect(M, y, W, hv, "F");
+    doc.setFont("helvetica","bold"); doc.setFontSize(9.5); doc.setTextColor(55,65,81); doc.splitTextToSize(D.avviso, W-6).forEach(function(r,i){ doc.text(r, M+3, y+5+i*4.4); }); y+=hv+6;
+    /* 1. presidi disegnati */
+    titolo("Presidi disegnati");
+    if(D.gruppi.length){
+      var pl=[]; (state.items||[]).forEach(function(it){ if(it.type==="platea"){ var P=sicSitoPlatea(it); if(P) pl.push(P); } });
+      var pia=sicurezzaSitoPianta(D.marks, pl, W, 88);
+      if(pia){
+        nuova(pia.h+10); var ox=M+(W-pia.w)/2, oy=y;
+        doc.setDrawColor(209,213,219); doc.setLineWidth(0.2); doc.rect(ox-1.5, oy-1.5, pia.w+3, pia.h+3);
+        var poli=function(P, fill, line){ doc.setFillColor(fill[0],fill[1],fill[2]); doc.setDrawColor(line[0],line[1],line[2]); doc.setLineWidth(0.25);
+          var segs=[]; for(var i=1;i<P.length;i++) segs.push([P[i][0]-P[i-1][0], P[i][1]-P[i-1][1]]);
+          doc.lines(segs, ox+P[0][0], oy+P[0][1], [1,1], "FD", true); };
+        pia.pla.forEach(function(P){ poli(P, [249,250,251], [156,163,175]); });
+        pia.pal.forEach(function(P){ poli(P, [229,231,235], [75,85,99]); });
+        doc.setFont("helvetica","bold"); doc.setFontSize(5.5);
+        pia.marks.forEach(function(m){ doc.setFillColor(255,255,255); doc.setDrawColor(31,41,55); doc.setLineWidth(0.3); doc.rect(ox+m.x-2.4, oy+m.y-1.7, 4.8, 3.4, "FD");
+          doc.setTextColor(17,24,39); doc.text(m.c, ox+m.x, oy+m.y+0.75, {align:"center"}); });
+        y+=pia.h+4; doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(107,114,128);
+        doc.text("Pianta in scala 1:"+pia.N+" (con la stampa al 100 %), come nel disegno: il fondo palco è in alto.", M, y); y+=5;
+      }
+      D.gruppi.forEach(function(g){
+        var cod=g.n>1 ? g.da+" – "+g.a : g.da;
+        nuova(5.5); doc.setFont("helvetica","bold"); doc.setFontSize(10); doc.setTextColor(55,65,81); doc.text(cod, M, y+3.6);
+        doc.setFont("helvetica","normal"); doc.setTextColor(17,24,39); var l=doc.splitTextToSize(g.t+": "+g.n, W-30);
+        l.forEach(function(r,i){ doc.text(r, M+30, y+3.6+i*4.8); }); y+=Math.max(1,l.length)*4.8+0.8; });
+    } else {
+      righe("Nel disegno non ci sono presidi di sito (uscite, estintori, luci di emergenza, soccorso).", W, "normal", 10, [17,24,39], 4.8);
+    }
+    y+=2;
+    if(D.posti>0) righe("Posti a sedere del pubblico nel disegno: "+D.posti+". "+SIC_SITO_POSTI_NOTA, W, "normal", 10, [17,24,39], 4.8);
+    D.palco.forEach(function(r){ var l=doc.splitTextToSize(String(r[1]), W-48); nuova(l.length*4.8+1.6);
+      doc.setFont("helvetica","bold"); doc.setFontSize(10); doc.setTextColor(55,65,81); doc.text(r[0], M, y+3.6);
+      doc.setFont("helvetica","normal"); doc.setTextColor(17,24,39); l.forEach(function(t,i){ doc.text(t, M+48, y+3.6+i*4.8); }); y+=l.length*4.8+1.6; });
+    y+=3;
+    /* 2. dati del sito da compilare */
+    titolo("Dati del sito da compilare");
+    righe("Li raccoglie chi organizza (D.I. 22/07/2014, Allegato I) e li passa a chi monta e a chi firma. L'app non li conosce: le caselle restano vuote.", W, "normal", 9, [75,85,99], 4.2);
+    y+=1.5;
+    D.sito.forEach(function(r){ nuova(20);
+      doc.setFont("helvetica","bold"); doc.setFontSize(9.5); doc.setTextColor(17,24,39); doc.text(r[0], M, y+3.2);
+      doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(107,114,128); doc.text(r[1], pw-M, y+3.2, {align:"right"});
+      y+=5; doc.setDrawColor(156,163,175); doc.setLineWidth(0.25); doc.rect(M, y, W, 11); y+=14; });
+    y+=1; righe(D.soccorsi, W, "normal", 9, [75,85,99], 4.2); y+=3;
+    /* 3. chi firma cosa */
+    titolo("Chi firma cosa");
+    righe("Elenco dei documenti che di solito si chiedono. L'app non spunta niente: la casella la segna chi li riceve.", W, "normal", 9, [75,85,99], 4.2);
+    y+=1.5;
+    D.firme.forEach(function(r){ var l=doc.splitTextToSize(r[0], 108), c=doc.splitTextToSize(r[1], W-118), h=Math.max(l.length,c.length)*4.6+2.4; nuova(h);
+      doc.setDrawColor(55,65,81); doc.setLineWidth(0.3); doc.rect(M, y+0.3, 3.6, 3.6);
+      doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor(17,24,39); l.forEach(function(t,i){ doc.text(t, M+6.5, y+3.4+i*4.6); });
+      doc.setTextColor(75,85,99); c.forEach(function(t,i){ doc.text(t, M+118, y+3.4+i*4.6); }); y+=h; });
+    y+=4; righe(D.fonti, W, "normal", 8, [107,114,128], 3.8);
+    righe("Quantità e posizioni ricavate dal disegno dello stage plot: se cambia, il foglio va generato di nuovo.", W, "normal", 8, [107,114,128], 3.8);
+    pdfCredit(doc);   /* «N di M · vN · data» e il credito, come ogni foglio */
+    var n=doc.getNumberOfPages();
+    for(var i=1;i<=n;i++){ doc.setPage(i); doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(107,114,128); doc.text("Generato "+D.gen, 15.5, ph-16.2); }   /* giorno e ora su ogni foglio (regola del 07/12) */
+    doc.setPage(n);
+    doc.__sicurezzaSito=D;
+    return doc;
+  });
+}
+function exportSicurezzaSito(){
+  if(paloTemporaneoAttivo()){ custEditorAvvisa(); return Promise.resolve(false); }
+  var info=document.getElementById("pdfInfo");
+  info.className="mstatus"; info.textContent=uiT("esporta.generoSicSito");
+  return buildPdfSicurezzaSito(new Date()).then(function(doc){
+    pdfSave(doc, sicurezzaSitoNomeFile());
+    if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
+    info.className="mstatus ok"; info.textContent=uiT("esporta.sicSitoScaricato",{n:doc.getNumberOfPages()});
+    try{ track("export",{format:"pdf-sicurezza-sito"}); }catch(_e){}
+    return true;
+  }).catch(function(e){ info.className="mstatus err"; info.textContent=uiT("esporta.errore",{msg:(e&&e.message||e)}); return false; });
+}
 function exportPdf(paperKey, scaleSel, orient, header){
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return Promise.resolve(false); }   /* editor «Crea elemento» aperto: lo stato vivo è il palco temporaneo: niente export */
   var info=document.getElementById("pdfInfo");
@@ -50705,6 +50895,7 @@ function pdfChannelPage(doc, L, paperKey){
   });
   function pdfHeaderInit(){
     if(pesiChk) pesiChk.checked=(state.pdfPesi===true);
+    if(typeof window.pdfSicSync==="function") window.pdfSicSync();
     if(orgChk) orgChk.checked=pdfOrganicoOn();
     var msSel=document.getElementById("pdfMisStile"); if(msSel) msSel.value=misureStile();
     var fcChk=document.getElementById("pdfFamCol"); if(fcChk) fcChk.checked=(state.coloreFamiglie===true);
@@ -50969,6 +51160,16 @@ document.getElementById("bPdf").addEventListener("click", function(){ if(window.
       if(bt.disabled) return;
       pdfGateErrori(function(){ bt.disabled=true; exportFoglioTeatro().then(function(){ bt.disabled=false; }, function(){ bt.disabled=false; }); });
     });
+  })();
+  (function(){   /* SICUREZZA L3: casella «Foglio Sicurezza del sito» (spenta di serie, nel progetto) e pulsante che compare solo se accesa */
+    var ck=document.getElementById("pdfSicOpz"), bt=document.getElementById("pdfSic"); if(!ck || !bt) return;
+    window.pdfSicSync=function(){ ck.checked=sicurezzaSitoOn(); bt.hidden=!sicurezzaSitoOn(); };
+    ck.addEventListener("change", function(){ if(ck.checked) state.sicurezzaSito=true; else delete state.sicurezzaSito; save(); bt.hidden=!ck.checked; });
+    bt.addEventListener("click", function(){
+      if(bt.disabled) return;
+      pdfGateErrori(function(){ bt.disabled=true; exportSicurezzaSito().then(function(){ bt.disabled=false; }, function(){ bt.disabled=false; }); });
+    });
+    window.pdfSicSync();
   })();
   (function(){   /* FOGLIO DEI CAMBI (L4): stesso gate sugli errori critici del foglio per il teatro */
     var bk=document.getElementById("pdfCambi"); if(!bk) return;

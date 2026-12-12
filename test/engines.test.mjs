@@ -103,6 +103,7 @@ function reset() {
   delete A.state.sonorizzazione; delete A.state.orari;   /* sonorizzazione e orari (12/11): campi che esistono solo se scelti; un test che li imposta non deve lasciarli ai successivi */
   delete A.state.scaletta;   /* scaletta (10/10): campo che esiste solo con almeno una voce */
   delete A.state.pdfOrganico;   /* «Organico: N + M» nel cartiglio (13/11): opzione spenta di serie */
+  delete A.state.sicurezzaSito;   /* foglio «Sicurezza del sito» (12/12): opzione spenta di serie */
   delete A.state.quoteDaTerra;   /* quote «da terra» (13/11): opzione spenta di serie; un test che la accende non deve lasciarla ai successivi */
   delete A.state.dotazioni;   /* «Disponibili: N» (S20, 15/11): solo se l'utente li scrive */
   delete A.state.allegatiRichiesti;   /* «Allegati richiesti» (13/11, S14): solo se l'utente li usa */
@@ -47207,6 +47208,112 @@ t("I18N L3.1: catalogo e pannello dell'elemento seguono la lingua dell'app (cate
     eq(A.uiT("tel.lista.selezionato", { n: 1 }), "1 selezionato"); eq(A.uiT("tel.lista.selezionato", { n: 3 }), "3 selezionati"); eq(A.uiT("tel.menu.cambio", { n: 1 }), "1 cambio"); eq(A.uiT("tel.menu.brano", { n: 4 }), "4 brani");
     eq(A.uiT("tel.palco.misure", { m: "12 × 8 m" }), "Palco 12 × 8 m", "la riga del telefono è identica a prima");
   } finally { A.I18N.lang = l0; if (d0) A.I18N.dict.en = d0; else delete A.I18N.dict.en; }
+});
+
+/* ===== SICUREZZA L3 (12/12/2026): foglio A4 «Sicurezza del sito» dietro una casella di «Altri file» ===== */
+const l3Frase = (D) => D.testo;
+t("L3 sicurezza · la casella è spenta di serie, si salva nel progetto solo se accesa e il PDF di serie non cambia", () => {
+  l1Base(); eq([A.sicurezzaSitoOn(), "sicurezzaSito" in A.state], [false, false], "di serie spenta e assente");
+  ok(A.CAMPI_DOCUMENTO.includes("sicurezzaSito"), "è un campo del documento: vale per tutte le scene");
+  for (const v of [false, 1, "true", null, "si"]) { const x = JSON.parse(JSON.stringify(A.state)); x.sicurezzaSito = v; A.normalizeState(x); ok(!("sicurezzaSito" in x), "solo un true esplicito la accende: " + JSON.stringify(v)); }
+  const x = JSON.parse(JSON.stringify(A.state)); x.sicurezzaSito = true; A.normalizeState(x); eq(x.sicurezzaSito, true, "true resta");
+  const senza = JSON.stringify(A.cosaManca().voci.map((v) => v.id)), teatro = A.foglioTeatroDati(new Date(2026, 11, 12)).testo, audit = JSON.stringify(A.auditEngine().findings);
+  A.state.sicurezzaSito = true; eq([A.sicurezzaSitoOn(), JSON.stringify(A.cosaManca().voci.map((v) => v.id)), A.foglioTeatroDati(new Date(2026, 11, 12)).testo, JSON.stringify(A.auditEngine().findings)], [true, senza, teatro, audit], "accenderla non cambia pannello, foglio per il teatro né audit");
+  const j = JSON.parse(A.stateToJSON()); eq(j.sicurezzaSito, true, "salvata nel progetto"); delete A.state.sicurezzaSito;
+  ok(!/sicurezzaSito/.test(A.stateToJSON()), "spenta: la chiave non c'è (i progetti vecchi restano identici)");
+});
+t("L3 sicurezza · senza presidi il foglio lo dice e non inventa niente", () => {
+  l1Base(); const D = A.sicurezzaSitoDati(new Date(2026, 11, 12, 22, 50));
+  eq([D.gruppi, D.marks, D.posti, D.palco.map((r) => r[0])], [[], [], 0, ["Pedane", "Decreto Palchi"]], "nessun presidio, nessun posto; la pedana c'è come dato");
+  ok(D.sub.includes("12/12/2026 22:50"), "giorno e ora: " + D.sub); ok(/Prova/.test(D.titolo) && /Sala/.test(D.titolo), D.titolo);
+  eq(A.sicurezzaSitoPianta(D.marks, [], 174, 88).marks, [], "pianta senza segni");
+});
+t("L3 sicurezza · presidi: numero per gruppo e codice per ogni oggetto, con la posizione", () => {
+  l1Base(); for (let i = 0; i < 3; i++) l2Metti("uscemerg", 100 + i * 400, 1500); l2Metti("estport", 600, 1400); l2Metti("estcarr", 800, 1400); l2Metti("lucemerg", 300, 1500); l2Metti("ambulanza", 1500, 600); l2Metti("transenna", 0, 0);
+  const D = A.sicurezzaSitoDati(new Date());
+  eq(D.gruppi.map((g) => [g.c, g.n, g.da, g.a]), [["U", 3, "U1", "U3"], ["E", 2, "E1", "E2"], ["L", 1, "L1", "L1"], ["S", 1, "S1", "S1"], ["B", 1, "B1", "B1"]], "gruppi nell'ordine fisso");
+  eq(D.marks.filter((m) => m.c === "U2").map((m) => [m.x, m.y]), [[500, 1500]], "ogni segno ha la posizione del suo oggetto");
+  ok(!D.marks.some((m) => m.c === "U4"), "nessun codice in più");
+  const r = add("estport", 5, 5); r.rackId = "x"; eq(A.sicurezzaSitoDati(new Date()).gruppi.find((g) => g.c === "E").n, 2, "un oggetto dentro un rack non conta");
+});
+t("L3 sicurezza · posti a sedere: conteggio del disegno, mai una capienza", () => {
+  l1Base(); l2A(10, 10, 300); const D = A.sicurezzaSitoDati(new Date()); eq(D.posti, 100);
+  ok(/Posti a sedere del pubblico nel disegno: 100/.test(D.testo), D.testo);
+  ok(/non una capienza autorizzata/.test(D.testo), "lo dice"); ok(D.testo.split("\n").filter((r) => /capienza/i.test(r)).every((r) => /né capienza|non una capienza autorizzata/.test(r)), "la parola capienza solo per negarla");
+});
+t("L3 sicurezza · dal disegno del palco: pedana più alta e americane; il Decreto Palchi solo se ci sono pedane o strutture", () => {
+  reset(); A.state.titolo = "P"; eq(A.sicurezzaSitoDati(new Date()).palco, [], "palco vuoto: niente righe");
+  add("cantante", 300, 300); eq(A.sicurezzaSitoDati(new Date()).palco, [], "senza pedane né americane niente Decreto");
+  add("pedana", 600, 300, { h: 100 }); add("pedana", 900, 300, { h: 220 }); add("americana", 300, 100);
+  const P = A.sicurezzaSitoDati(new Date()).palco; eq(P.map((r) => r[0]), ["Pedane", "Americane e strutture", "Decreto Palchi"]);
+  ok(/2 pedane · la più alta è di 220 cm/.test(P[0][1]), P[0][1]); ok(/1 elemento/.test(P[1][1]), P[1][1]);
+  ok(/oltre 2 m, o una pedana che regge una copertura o delle americane, rientra nel Decreto Palchi \(D\.I\. 22\/07\/2014\): lo verifica chi monta/.test(P[2][1]), P[2][1]);
+});
+t("L3 sicurezza · dati del sito: sei caselle vuote con la fonte (Allegato I a-e e soccorsi); chi firma cosa: sette voci, nessuna spuntata", () => {
+  l1Base(); const D = A.sicurezzaSitoDati(new Date());
+  eq(D.sito.map((r) => r[1]), ["Allegato I, a)", "Allegato I, b)", "Allegato I, c)", "Allegato I, d)", "Allegato I, e)", "Linea guida 18/07/2018, § 2"]);
+  ok(/portanza/i.test(D.sito[1][0]) && /linee elettriche aeree/.test(D.sito[3][0]) && /messa a terra/.test(D.sito[4][0]), "le voci dell'Allegato I");
+  eq(D.firme.length, 7); ok(D.firme.every((r) => r.length === 2 && r.every((x) => typeof x === "string" && x.length > 3)), "documento e chi firma");
+  ok(/3,50 m/.test(D.soccorsi) && /4,00 m/.test(D.soccorsi) && /13 m/.test(D.soccorsi) && /chi firma/.test(D.soccorsi), D.soccorsi);
+  ok(/DPR 151\/2011, punto 49/.test(D.firme[4][0]) && /DM 37\/2008/.test(D.firme[2][0]), "fonti dei documenti");
+});
+t("L3 sicurezza · testi onesti: mai «a norma», «sicuro», «conforme», «regge», «certificato»; dice cosa non verifica", () => {
+  l1Base(); l2Metti("uscemerg", 100, 1500); add("pedana", 600, 300, { h: 220 }); l2A(10, 10, 300);
+  const D = A.sicurezzaSitoDati(new Date()), x = l3Frase(D);
+  const vietate = x.replace(/che regge una copertura/, "").match(/a norma|sicur[oai]\b|\bconform[ei]\b|\bregge|\bcertificat[oa]\b|\bidone[oa]/i); ok(!vietate, "parola vietata: " + (vietate && vietate[0]));
+  ok(/non verifica vie di esodo, carichi sospesi, impianti né capienza: li verifica chi firma il progetto/.test(D.avviso), D.avviso);
+  ok(/D\.I\. 22\/07\/2014/.test(D.fonti) && /DM 19\/08\/1996/.test(D.fonti) && /18\/07\/2018/.test(D.fonti), D.fonti);
+  ok(!/Mario|Rossi|@|\b3\d\d ?\d{6,}\b/.test(x), "nessun nome né telefono");
+});
+t("L3 sicurezza · pianta in scala: scala tonda, tutto dentro l'area, la platea è un rettangolo ruotato", () => {
+  l1Base(); l2Metti("uscemerg", -300, 1500); l2Metti("estport", 2200, 400); const q = l2Platea(10, 10, 600, 1500); q.rot = 90;
+  const pl = [A.sicSitoPlatea(q)]; eq(pl[0].length, 4, "quattro spigoli");
+  const D = A.sicurezzaSitoDati(new Date()), P = A.sicurezzaSitoPianta(D.marks, pl, 174, 88);
+  ok(A.SIC_SITO_SCALE.includes(P.N), "scala tonda 1:" + P.N); ok(Math.abs(P.k * P.N - 10) < 1e-9, "mm per cm = 10/N");
+  ok(P.w <= 174 + 1e-6 && P.h <= 88 + 1e-6, "dentro l'area " + P.w + "×" + P.h);
+  ok(P.marks.every((m) => m.x >= 0 && m.x <= P.w && m.y >= 0 && m.y <= P.h), "i segni dentro la pianta");
+  ok(P.pal.length >= 1 && P.pla.length === 1, "palco e platea");
+  const m1 = P.marks.find((m) => m.c === "U1"), m2 = P.marks.find((m) => m.c === "E1");
+  ok(Math.abs((m2.x - m1.x) / P.k - 2500) < 1e-6 && Math.abs((m2.y - m1.y) / P.k - (400 - 1500)) < 1e-6, "le distanze sono quelle del disegno");
+  const lib = A.SIC_SITO_SCALE, stretta = A.sicurezzaSitoPianta(D.marks, pl, 20, 10); ok(stretta.N > P.N, "area più piccola: scala più grande (1:" + stretta.N + ")");
+});
+t("L3 sicurezza · sorgenti: la casella sta dentro «Altri file», spenta, col pulsante nascosto; il PDF di serie non la nomina", () => {
+  const html = leggiTemplate(), m0 = html.indexOf('id="pdfAltriMenu"'), box = html.indexOf('id="pdfSicBox"'), fine = html.indexOf('id="pdfAltZip"');
+  ok(m0 > 0 && box > m0 && box < fine, "il blocco è dentro #pdfAltriMenu (prima del pacchetto zip)");
+  const b = html.slice(box, fine);
+  ok(/<input type="checkbox" id="pdfSicOpz">/.test(b) && !/checked/.test(b), "casella spenta di serie");
+  ok(/<button type="button" class="btn" id="pdfSic" hidden>/.test(b), "pulsante nascosto finché la casella non è accesa");
+  ok(/Foglio «Sicurezza del sito»/.test(b) && /Non verifica niente/.test(b), "testi italiani risolti dalle chiavi esporta.sicSitoOpz e esporta.sicSitoNota");
+  const gen = html.slice(html.indexOf("function buildPdfDoc("), html.indexOf("function buildPdfPalcoEsterni("));
+  ok(gen.length > 1000 && !/sicurezzaSito|Sicurezza del sito|SicurezzaSito/.test(gen), "il generatore del PDF di serie non la nomina");
+  const exp = html.slice(html.indexOf("function exportPdf("), html.indexOf("function exportPdf(") + 6000);
+  ok(!/sicurezzaSito|SicurezzaSito/.test(exp), "exportPdf non la nomina");
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+  for (const k of ["esporta.sicSitoOpz", "esporta.sicSitoNota", "esporta.sicSitoScarica", "esporta.generoSicSito", "esporta.sicSitoScaricato_one", "esporta.sicSitoScaricato_other"]) ok(it[k] && en[k] && it[k] !== en[k], "chiave " + k + " in it e en");
+});
+{ const vm = await import("node:vm");
+  for (const k of ["TextEncoder", "TextDecoder", "Uint8Array", "ArrayBuffer", "Blob", "Buffer"]) if (!(k in A)) A[k] = globalThis[k];
+  try { vm.runInContext(readFileSync(join(root, "vendor/pdf.min.js"), "utf8"), A, { timeout: 20000 }); } catch (e) { /* senza jsPDF il test del PDF dice SALTATO */ }
+}
+await tw("L3 sicurezza · PDF vero: A4 con «N di M», giorno e ora, margini ≥ 15 mm, tutte le sezioni; progetto grande va a capo", async () => {
+  if (!(A.window.jspdf && A.window.jspdf.jsPDF)) { console.log("      (jsPDF non caricabile nel sandbox: prova solo nel browser)"); return; }
+  l1Base(); A.state.titolo = "Prova PDF"; A.state.luogo = "Sala"; for (let i = 0; i < 4; i++) l2Metti("uscemerg", 100 + i * 300, 1600); l2Metti("estport", 600, 1500); l2Metti("lucemerg", 500, 1600); l2A(10, 10, 300);
+  A.state.sicurezzaSito = true;
+  const J0 = A.window.jspdf.jsPDF, righe = [];
+  const J1 = function (...a) { const d = new J0(...a), t0 = d.text; d.text = function (t, x, y, o) { righe.push({ t: [].concat(t).join(" "), x, y, p: d.internal.getCurrentPageInfo().pageNumber, al: o && o.align }); return t0.apply(d, arguments); }; return d; };
+  A.window.jspdf.jsPDF = J1;
+  let doc; try { doc = await A.buildPdfSicurezzaSito(new Date(2026, 11, 12, 22, 50)); } finally { A.window.jspdf.jsPDF = J0; }
+  const n = doc.getNumberOfPages(); ok(n >= 2 && n <= 3, "pagine " + n);
+  const pdf = Buffer.from(doc.output("arraybuffer")).toString("latin1");
+  ok(/^%PDF/.test(pdf) && /\/MediaBox\s*\[\s*0\s+0\s+595\.\d+\s+841\.\d+\s*\]/.test(pdf), "A4 verticale: " + (pdf.match(/MediaBox[^\]]*\]/) || [""])[0]);
+  const D = doc.__sicurezzaSito; ok(D && D.gruppi.length === 3, "porta i suoi dati");
+  const tutto = righe.map((r) => r.t).join("\n");
+  for (const f of ["Presidi disegnati", "Dati del sito da compilare", "Chi firma cosa", "Generato 12/12/2026 22:50", "Pianta in scala 1:", "Portanza del terreno", "Collaudo statico di palco"]) ok(tutto.includes(f), "manca «" + f + "»");
+  for (let k = 1; k <= n; k++) ok(righe.some((r) => r.p === k && r.t === k + " di " + n), "«" + k + " di " + n + "» sulla pagina " + k);
+  ok(righe.filter((r) => /^Generato /.test(r.t)).length === n, "giorno e ora su ogni foglio");
+  const fuori = righe.filter((r) => r.al !== "center" && (r.x < 15 || (r.al !== "right" && r.x > 195) || r.y > 283 || r.y < 15)); eq(fuori, [], "ogni testo a 15 mm o più dal bordo (a sinistra, in alto, in basso)");
+  const dx = righe.filter((r) => r.al === "right"); ok(dx.every((r) => r.x <= 195), "i testi allineati a destra finiscono entro 15 mm dal bordo");
+  delete A.state.sicurezzaSito;
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
