@@ -7676,8 +7676,14 @@ function newVarId(){ return "V"+Date.now().toString(36)+Math.random().toString(3
 function activeVarObj(){ for(var i=0;i<VARIANTS.length;i++){ if(VARIANTS[i].id===activeVar) return VARIANTS[i]; } return VARIANTS[0]||null; }
 function ensureVariants(){ if(!VARIANTS.length){ var id=newVarId(); VARIANTS=[{id:id, name:"Variante 1", state:null}]; activeVar=id; }
   else if(!activeVarObj()){ activeVar=VARIANTS[0].id; } }
-/* il numero della versione nuova: il più alto fra quelli presenti +1 (numero mancante = posizione, come nella barra) */
-function versioneNumeroNuovo(){ var m=0; VARIANTS.forEach(function(v,i){ m=Math.max(m, versioneNumeroDi(v,i).n); }); return m+1; }
+/* il numero della versione nuova: il più alto fra quelli DELLA STESSA ALTERNATIVA +1 (numero mancante = posizione, come nella barra).
+   Dal 13/12/2026 ogni alternativa numera le sue versioni da v1: `alt` = nome dell'alternativa ("" = quella senza nome; non dato = quella aperta).
+   Le versioni che già c'erano tengono il numero con cui sono state stampate e mandate: qui si sceglie solo quello della prossima. */
+function versioneNumeroNuovo(alt){
+  var nome=(alt===undefined) ? ((typeof state!=="undefined" && state) ? varianteNomePulito(state.variante) : "") : varianteNomePulito(alt), chiave=nome.toLowerCase(), m=0;
+  VARIANTS.forEach(function(v,i){ var st=variantStateOf(v.id)||v.state, nv=varianteNomePulito(st && st.variante).toLowerCase(); if(nv===chiave) m=Math.max(m, versioneNumeroDi(v,i).n); });
+  return m+1;
+}
 function nextVariantName(){ return "Versione "+versioneNumeroNuovo(); }
 /* congela lo state vivo nella slot della variante attiva (snapshot piatto, immagine planimetria strippata) */
 /* Campi del DOCUMENTO, non della scena (revisione 25/09): titolo, luogo, data, contatti e tipo di
@@ -7926,13 +7932,15 @@ function createVariant(name, srcId, opzVar){   /* opzVar (lotto 4): {variante:"n
   if(!src) return null;
   /* Versioni (24/11/2026): la nuova ha il numero dopo l'ultimo, è una Bozza e non porta la data dello stato della sorgente. Una sorgente senza
      numero (progetto vecchio) lo riceve ora: la sua posizione, così le due versioni non si confondono. */
-  var nuovoN=versioneNumeroNuovo();
+  var altDest=(opzVar && opzVar.variante!==undefined) ? varianteNomePulito(opzVar.variante) : varianteNomeDi(src);   /* la versione nuova numera dentro la sua alternativa: una alternativa nuova parte da v1 */
+  var nuovoN=versioneNumeroNuovo(altDest);
   if(nuovoN>VERSIONE_MAX){ if(window.__toast) window.__toast("Hai raggiunto il numero massimo di versioni ("+VERSIONE_MAX+").", true); return null; }
   var srcIdx=VARIANTS.indexOf(src);
   if(!versioneChiusa(src.state) && !versioneNumeroDi(src, srcIdx).esplicito){ src.state.versione=srcIdx+1; if(state && src.id===activeVar) state.versione=srcIdx+1; }
   var copy=JSON.parse(JSON.stringify(src.state)); var id=newVarId();
   delete copy.pdfEsportato;   /* una variante nuova non è mai stata esportata */
   copy.versione=nuovoN; copy.status="bozza"; delete copy.statusAt; copy.approval={by:"",at:""};
+  if(nuovoN===1) delete copy.storico;   /* alternativa nuova: la sua storia parte da zero (le «cose cambiate» confrontano solo versioni della stessa alternativa) */
   if(opzVar && opzVar.vuoto) copy=varianteSceneVuota(copy);   /* «palco vuoto»: stessa sala e stessi dati del documento, nessun elemento */
   if(opzVar && opzVar.variante!==undefined){ var _vn=varianteNomePulito(opzVar.variante); if(_vn) copy.variante=_vn; else delete copy.variante; }
   if(opzVar && opzVar.nataDa!==undefined){ var _nd=varianteNomePulito(opzVar.nataDa); if(_nd && copy.variante) copy.nataDa=_nd; else delete copy.nataDa; }   /* «nata da»: solo se la scheda ha un nome di alternativa */
@@ -8420,7 +8428,7 @@ function alternativeFinestraHtml(sel, ver){
   var sinistra=albero.map(function(r){
     var q=r.g, i=q.mostrata, sv=varianteSchedaVista(VARIANTS[i]), n=versioneNumeroDi(sv,i).n, stt=(sv.state && sv.state.status) || "bozza";
     return '<button type="button" class="mi alt-lr'+(q===g?' on':'')+(r.livello?' ind':'')+'" data-agp="'+esc(q.chiave)+'">'+(r.livello ? '<span class="alt-arr" aria-hidden="true">↳</span>' : '')+
-      '<span class="alt-lrn">'+esc(alternativaNomeVista(q,nG) || uiT("var.principale"))+'</span><span class="alt-rv">v'+n+' <i class="alt-dot alt-dot-'+esc(stt)+'" aria-hidden="true"></i></span></button>';
+      '<i class="alt-dot alt-dot-'+esc(stt)+'" aria-hidden="true"></i><span class="alt-lrn">'+esc(alternativaNomeVista(q,nG) || uiT("var.principale"))+'</span><span class="alt-rv">v'+n+'</span></button>';
   }).join("");
   var righe=g.idx.map(function(i){
     var v=VARIANTS[i], sv=varianteSchedaVista(v), st=sv.state||{}, n=versioneNumeroDi(sv,i).n, stt=st.status||"bozza", dt=st.statusAt ? versioneDataIt(st.statusAt).slice(0,5) : "", on=(v.id===activeVar), pick=(v.id===ver), chiusa=versioneChiusa(st);
@@ -43229,8 +43237,9 @@ function versioneEtichettaScheda(v, i){
 }
 /* id → true per le versioni che portano lo stesso numero di un'altra */
 function versioniNumeriDoppi(){
-  var cont={}, num=VARIANTS.map(function(v,i){ var n=versioneNumeroDi(v,i).n; cont[n]=(cont[n]||0)+1; return n; }), out={};
-  VARIANTS.forEach(function(v,i){ if(cont[num[i]]>1) out[v.id]=true; });
+  var cont={}, alt=VARIANTS.map(function(v){ return varianteNomePulito((variantStateOf(v.id)||v.state||{}).variante).toLowerCase(); });   /* lo stesso numero in due alternative diverse è normale (ognuna parte da v1) */
+  var num=VARIANTS.map(function(v,i){ var n=versioneNumeroDi(v,i).n, k=alt[i]+"|"+n; cont[k]=(cont[k]||0)+1; return n; }), out={};
+  VARIANTS.forEach(function(v,i){ if(cont[alt[i]+"|"+num[i]]>1) out[v.id]=true; });
   return out;
 }
 function versioneOggiIso(d){ d=d||new Date(); var p=function(n){ return String(n).padStart(2,"0"); }; return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()); }
@@ -43244,8 +43253,10 @@ function numeraVersioni(){
   try{ punto = typeof saveVersion==="function" && saveVersion("Prima di numerare le versioni",true)===true; }catch(_numErr){ punto=false; }
   if(!punto){ if(window.__toast) window.__toast("Punto di ripristino non creato: i numeri restano come sono.", true); return false; }
   /* le versioni chiuse tengono il loro numero; le Bozze prendono, nell'ordine della barra, i numeri liberi */
-  var usati={}; VARIANTS.forEach(function(v,i){ if(v.state && versioneChiusa(v.state)) usati[versioneNumeroDi(v,i).n]=true; });
-  var prossimo=1; VARIANTS.forEach(function(v){ if(!v.state || versioneChiusa(v.state)) return; while(usati[prossimo]) prossimo++; v.state.versione=Math.min(prossimo, VERSIONE_MAX); prossimo++; });
+  /* dal 13/12/2026 per alternativa: ognuna numera le sue versioni da 1 */
+  var altDi=function(v){ return varianteNomePulito(v.state && v.state.variante).toLowerCase(); }, usati={};
+  VARIANTS.forEach(function(v,i){ if(v.state && versioneChiusa(v.state)){ var k=altDi(v); (usati[k]=usati[k]||{})[versioneNumeroDi(v,i).n]=true; } });
+  var prossimoDi={}; VARIANTS.forEach(function(v){ if(!v.state || versioneChiusa(v.state)) return; var k=altDi(v), u=usati[k]||{}, pr=prossimoDi[k]||1; while(u[pr]) pr++; v.state.versione=Math.min(pr, VERSIONE_MAX); prossimoDi[k]=pr+1; });
   var att=activeVarObj(); if(att && att.state && state) state.versione=att.state.versione;   /* lo stato vivo segue la scheda attiva */
   if(typeof setEventInputs==="function") setEventInputs();
   persistLocalState(); if(window.scheduleCloudAutosave) scheduleCloudAutosave();
@@ -43417,7 +43428,7 @@ function varianteRinomina(nuovo){
 /* la finestra «Nuova variante» (2.D). Il primo campo compare solo se la variante che c'è non ha ancora un nome. */
 function promptNuovaVariante(){
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return; }
-  var g=varianteGruppoAttivo(), nA=versioneNumero(), nN=versioneNumeroNuovo();
+  var g=varianteGruppoAttivo(), nA=versioneNumero(), nN=1;   /* un'alternativa nuova numera le sue versioni da v1 */
   var ov=document.getElementById("varNewModal");
   if(ov) ov.remove();
   ov=document.createElement("div"); ov.id="varNewModal";
@@ -43554,7 +43565,7 @@ function importaNota(prepared){
 }
 function importaVersioneDaDocumento(prepared, nomeFile){
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return null; }
-  var nuovoN=versioneNumeroNuovo();
+  var nuovoN=versioneNumeroNuovo("");   /* la scena importata non porta il nome di un'alternativa */
   if(nuovoN>VERSIONE_MAX){ if(window.__toast) window.__toast("Hai raggiunto il numero massimo di versioni ("+VERSIONE_MAX+").", true); return null; }
   syncActiveVariant();
   var fv=null; (prepared.variants||[]).forEach(function(v){ if(v.id===prepared.active) fv=v; }); if(!fv) fv=(prepared.variants||[])[0]; if(!fv||!fv.state) return null;

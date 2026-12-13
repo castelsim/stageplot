@@ -14,8 +14,8 @@ const MK = (spec, titolo) => ({ _doc: 1, active: spec.attiva, variants: spec.sch
     x.variante ? { variante: x.variante } : {}, x.nataDa ? { nataDa: x.nataDa } : {}, x.cosa ? { cosaCambiato: x.cosa } : {}, x.v ? { versione: x.v } : {}, x.status ? { status: x.status } : {}, x.at ? { statusAt: x.at } : {}) })) });
 const D1 = MK({ attiva: "w3", schede: [{ id: "w1", v: 1, dx: 10, status: "superato", at: "2026-12-09" }, { id: "w2", v: 2, dx: 20, status: "revisione", at: "2026-12-11" }, { id: "w3", v: 3, dx: 30 }] });
 const D2 = MK({ attiva: "a7", schede: [{ id: "a5", v: 5, variante: "Orchestra completa", status: "superato", at: "2026-12-09", cosa: "Prima disposizione" }, { id: "a6", v: 6, variante: "Orchestra completa", status: "revisione", at: "2026-12-11", cosa: "Archi a coppie" },
-  { id: "a7", v: 7, variante: "Orchestra completa", cosa: "Spostati i corni (richiesta teatro)" }, { id: "r8", v: 8, variante: "Orchestra ridotta" }] });
-const D4 = MK({ attiva: "p9", schede: [{ id: "a7", v: 7, variante: "Orchestra completa", status: "revisione", at: "2026-12-11" }, { id: "p8", v: 8, variante: "1 pedana", nataDa: "Orchestra completa" }, { id: "p9", v: 9, variante: "3 pedane con nome molto lungo per il teatro", nataDa: "Orchestra completa", cosa: "Tre pedane" }, { id: "r10", v: 10, variante: "Orchestra ridotta" }] },
+  { id: "a7", v: 7, variante: "Orchestra completa", cosa: "Spostati i corni (richiesta teatro)" }, { id: "r8", v: 1, variante: "Orchestra ridotta" }] });
+const D4 = MK({ attiva: "p9", schede: [{ id: "a7", v: 7, variante: "Orchestra completa", status: "revisione", at: "2026-12-11" }, { id: "p8", v: 1, variante: "1 pedana", nataDa: "Orchestra completa" }, { id: "p9", v: 1, variante: "3 pedane con nome molto lungo per il teatro", nataDa: "Orchestra completa", cosa: "Tre pedane" }, { id: "r10", v: 1, variante: "Orchestra ridotta" }] },
   "Concerto di Natale con orchestra e coro, edizione speciale 2027");
 async function apri(w, h, mob, doc) {
   const { ctx, p } = await pagina(b, [w, h, mob]);
@@ -38,8 +38,9 @@ for (const [w, h, mob] of [[1440, 800, false], [1280, 720, false], [984, 700, fa
     const { ctx, p } = await apri(w, h, mob, doc);
     if (!mob) {
       const m = await barra(p);
+      ok(m.w <= 181, `${tag} ${nome}: il pulsante sta entro 180 px (${m.w})`);
       ok(m.visibile && m.vIntero && m.scroll <= 1 && m.sx <= 1 && m.ov.length === 0, `${tag} ${nome}: «${m.testo}» (${m.w} px) — nessuna sovrapposizione, riga non scorre, «· vN» intero${m.ov.length ? " ✗ " + m.ov.join(", ") : ""}`);
-      ok(m.titolo >= (w >= 1101 ? 90 : 50), `${tag} ${nome}: il titolo resta leggibile (${m.titolo} px)`);
+      ok(m.titolo >= (w >= 1281 ? 140 : w >= 1101 ? 90 : 50), `${tag} ${nome}: il titolo resta leggibile (${m.titolo} px)`);
       if (OUT) await p.screenshot({ path: join(OUT, `${w}_${nAlt}alt_chiusa.png`), clip: { x: 0, y: 0, width: w, height: 64 } });
       await p.click("#altBtn"); await p.waitForTimeout(250);
       const t = await p.evaluate(() => { const m = document.getElementById("variantMenu"), q = m.getBoundingClientRect(); return { aperta: !m.hidden, righe: [...m.querySelectorAll(".alt-row")].map((x) => x.textContent.replace(/\s+/g, " ").trim()), ind: m.querySelectorAll(".alt-row.ind").length, dentro: q.left >= 0 && q.right <= innerWidth && q.bottom <= innerHeight, exp: document.getElementById("altBtn").getAttribute("aria-expanded"),
@@ -73,9 +74,9 @@ for (const [w, h, mob] of [[1440, 800, false], [1280, 720, false], [984, 700, fa
       await p.evaluate(() => document.querySelector('#altWin [data-vsel="a6"]').click()); await p.waitForTimeout(150);
       await p.click('#altWin [data-aw="riparti"]'); await p.waitForTimeout(600);
       const rp = await p.evaluate(() => { syncActiveVariant(); const v = VARIANTS.find((x) => x.id === "a6"), nuova = VARIANTS[VARIANTS.length - 1]; return { chiusa: !document.getElementById("altWin"), n: VARIANTS.length, vecchia: JSON.stringify(v.state), nuovaN: nuova.state.versione, att: activeVar === nuova.id, alt: nuova.state.variante, cosa: nuova.state.cosaCambiato }; });
-      ok(rp.chiusa && rp.n === 5 && rp.nuovaN === 9 && rp.att && rp.alt === "Orchestra completa" && rp.cosa === undefined, `${tag}: «Riparti da questa» crea la v9 nella stessa alternativa e la apre (senza la riga della v6)`);
+      ok(rp.chiusa && rp.n === 5 && rp.nuovaN === 8 && rp.att && rp.alt === "Orchestra completa" && rp.cosa === undefined, `${tag}: «Riparti da questa» crea la v8 nella stessa alternativa e la apre (senza la riga della v6)`);
       ok(rp.vecchia.replace(/"cosaCambiato":"[^"]*",?/, "") === v0.replace(/"cosaCambiato":"[^"]*",?/, "") && /Violini in due gruppi/.test(rp.vecchia), `${tag}: la v6 resta com'era (con la riga appena scritta)`);
-      const m2 = await barra(p); ok(m2.ov.length === 0 && m2.vIntero, `${tag}: dopo la v9 il pulsante dice «${m2.testo}» senza sovrapposizioni`);
+      const m2 = await barra(p); ok(m2.ov.length === 0 && m2.vIntero, `${tag}: dopo la v8 il pulsante dice «${m2.testo}» senza sovrapposizioni`);
     } else await p.keyboard.press("Escape");
     ok(p.__err.length === 0, `${tag} ${nome}: nessun errore in console${p.__err.length ? " — " + p.__err[0] : ""}`);
     await ctx.close();

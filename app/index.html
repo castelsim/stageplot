@@ -5060,9 +5060,10 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
 
 /* ALTERNATIVE (13/12/2026, lotto «A+B»): UN pulsante nell'intestazione «Nome · v7 ▾», la tendina (mockup B) e la finestra «Tutte le versioni…» (mockup A).
    Il pulsante non cresce con i nomi lunghi: il NOME si accorcia con «…», «· v7» e il pallino restano sempre interi. */
-.hdr-variants{display:inline-flex;align-items:center;height:32px;min-width:62px;flex:0 1 auto;max-width:260px}
+.hdr-variants{display:inline-flex;align-items:center;height:32px;min-width:62px;flex:0 1 auto;max-width:180px}
 .hdr-variants:has(.alt-n){min-width:104px}   /* con un nome: il nome cede con «…» ma «· v7 ▾» e il pallino restano interi */
 .hdr-variants[hidden]{display:none}
+@media (min-width:1281px) and (max-width:1700px){ header input#titolo{min-width:140px} }   /* il pulsante delle alternative non mangia il titolo: sopra 1280 px almeno 140 px */
 .alt-btn{display:inline-flex;align-items:center;gap:7px;height:30px;min-width:0;max-width:100%;padding:0 10px 0 11px;border:1px solid var(--border);border-radius:999px;background:var(--n-100);color:var(--text);font:600 13px var(--font-ui);cursor:pointer;white-space:nowrap}
 .alt-btn:hover{background:var(--surface)}
 .alt-btn[aria-expanded="true"]{background:var(--surface);border-color:var(--accent);box-shadow:0 0 0 3px var(--focus-ring)}
@@ -5074,7 +5075,7 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
 .alt-dot-revisione{background:#d97706}.alt-dot-approvato{background:#0d9488}.alt-dot-superato{background:#94a3b8}
 body.dark .alt-btn{background:#141a1d}
 header.bar-compatta .alt-btn{padding:0 8px;gap:5px}
-@media (min-width:881px) and (max-width:1210px){ .hdr-variants{max-width:190px} }
+@media (min-width:881px) and (max-width:1210px){ .hdr-variants{max-width:160px} }
 @media (min-width:881px) and (max-width:1100px){ .hdr-variants{max-width:150px} }
 @media (hover:none) and (pointer:coarse){ .hdr-variants{height:auto} .alt-btn{min-height:44px} }
 /* tendina */
@@ -5097,9 +5098,12 @@ header.bar-compatta .alt-btn{padding:0 8px;gap:5px}
 .alt-cols{display:flex;flex:1;min-height:0;border-top:1px solid var(--border)}
 .alt-lista{width:250px;flex:none;border-right:1px solid var(--border);background:var(--bg);overflow-y:auto;display:flex;flex-direction:column;padding-bottom:8px}
 .alt-h{padding:10px 14px 4px;font-size:12px;font-weight:600;color:var(--text-2);letter-spacing:.2px}
-.alt-lr{display:flex;align-items:center;gap:8px}
+.alt-lr{display:flex;align-items:center;gap:8px;width:100%;margin:0;padding:9px 14px;border:0;border-radius:0;background:transparent;color:var(--text);font:500 13px var(--font-ui);text-align:left;cursor:pointer;box-shadow:none}
+.alt-lr:hover{background:var(--n-100)}
+.alt-lr:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--accent)}
 .alt-lr.ind{padding-left:30px}
 .alt-lr.on{background:var(--accent-tint);font-weight:650}
+.alt-lr.on:hover{background:var(--accent-tint)}
 .alt-det{flex:1;min-width:0;display:flex;flex-direction:column}
 .alt-dh{display:flex;align-items:center;gap:8px;padding:12px 14px 8px;flex-wrap:wrap}
 .alt-dn{font-size:14px;min-width:0;overflow-wrap:anywhere}
