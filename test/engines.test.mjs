@@ -34866,7 +34866,7 @@ t("link ?view=: «Sto aprendo il progetto…» da subito, non l'editor vuoto con
   const prova = (search) => {
     const classi = new Set(), stili = [], meta = [];
     const doc = {
-      documentElement: { classList: { add: (c) => classi.add(c), remove: (c) => classi.delete(c) } },
+      documentElement: { classList: { add: (c) => classi.add(c), remove: (c) => classi.delete(c) }, appendChild: (el) => stili.push(el) },   /* 13/12: lo stile d'attesa va in coda a <html>, non in <head> (vedi «Scarica PDF dal link») */
       head: { appendChild: (el) => (el.tag === "style" ? stili : meta).push(el) },
       createElement: (tag) => ({ tag }),
     };
@@ -47667,6 +47667,37 @@ t("Passaggio 8: un'app «vecchia» (senza lo stile passaggio) apre il progetto e
   eq(out.length, 1, "il progetto si apre (nessun UNKNOWN_ITEM_TYPE)");
   eq([out[0].type, out[0].shapeStyle, out[0].label, out[0].w, out[0].d], ["forma", undefined, "Via d'esodo", 400, 120], "resta una forma con la sua scritta, rettangolo pieno");
   ok(/d&#39;esodo/.test(O.TYPES.forma.draw(out[0])), "e si disegna con la scritta");
+});
+
+/* ===== «Scarica PDF» nel link condiviso (13/12/2026, scheda S3). Prova nel browser: test/e2e-esporta/scarica-link.mjs ===== */
+t("Scarica PDF dal link: il pulsante c'è nella barra, è cablato e non dà niente da modificare", () => {
+  const tpl = leggiTemplate();
+  ok(/<button id="viewPdf" type="button" hidden[^>]*>Scarica PDF<\/button>/.test(tpl), "pulsante «Scarica PDF» nella barra del link");
+  ok(tpl.indexOf('id="viewPdf"') < tpl.indexOf('id="viewCopy"'), "sta prima di «Crea una copia»");
+  ok(/function mostraPdfLink\(\)\{[^}]*bt\.hidden=false/.test(tpl), "mostraPdfLink lo accende");
+  ok(/showBar\("viewer", ""\);\s*mostraPdfLink\(\);/.test(tpl), "acceso nel link «progetto» (startSharedProject)");
+  ok(/if\(!isEditor\) mostraPdfLink\(\);/.test(tpl), "acceso nel link in diretta, mai al consulente");
+  ok(/\["viewSave","viewPdf","viewCopy"/.test(tpl), "spento quando il link non si carica");
+});
+t("Scarica PDF dal link: genera lo STESSO PDF dell'autore (stessa funzione, stesso nome, stesso piè) senza scrivere nel progetto", () => {
+  const tpl = leggiTemplate();
+  const i = tpl.indexOf("function scaricaPdfDelLink(btn){"), j = tpl.indexOf("window.__scaricaPdfLink=", i);
+  ok(i > 0 && j > i, "funzione trovata");
+  const f = tpl.slice(i, j);
+  ok(/buildPdfDoc\(paper, N, orient, header\)/.test(f), "usa buildPdfDoc, come l'Esporta");
+  ok(/pdfSave\(doc, nomeFilePdf\(paper, N, orient\)\)/.test(f), "stesso nome file dell'autore (nomeFilePdf)");
+  ok(/pdfFormatoLeggi\(null, "local"\)/.test(f), "foglio di serie, non quello ricordato nel browser di chi guarda");
+  ok(/pdfHeaderPropose\(state, null\)/.test(f), "intestazione salvata nel progetto, mai il nome di chi guarda");
+  ok(/pdfScelteEsporta\(pagine, false\)/.test(f) && /preselezione==="scheda"/.test(f), "pagine: la scelta di serie del computer (palco + scheda tecnica)");
+  ok(/window\.__consultMode=false/.test(f), "in «consulenza» il PDF salta input e monitor list: qui va spento");
+  ok(/b\.classList\.remove\("viewmode"\)/.test(f) && /if\(ro\) b\.classList\.add\("viewmode"\)/.test(f), "viewmode tolta per generare e rimessa");
+  ok(!/segnaPdfEsportato|openPdfExportModal|maybeLoginNudge|invitoSalvaDopoPdf|save\(\)|saveSoon/.test(f), "non scrive nel progetto, non apre l'Esporta, nessun invito ad accedere");
+  ok(/pdfLinkInCorso/.test(f), "un solo PDF alla volta");
+});
+t("Scarica PDF dal link: lo stile d'attesa del link non finisce in <head> (il PDF legge il PRIMO <style> e il palco usciva nero)", () => {
+  const tpl = leggiTemplate();
+  ok(/document\.documentElement\.appendChild\(_s\)/.test(tpl), "lo stile «view-attesa» va in coda a <html>");
+  ok(!/document\.head\.appendChild\(_s\)/.test(tpl), "e non in <head>, prima del foglio di stile principale");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");

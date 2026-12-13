@@ -50636,6 +50636,7 @@ function gallery(){
       }
     });
     showBar(isEditor?"editor":"viewer", isEditor&&d.is_locked?"progetto bloccato · sola lettura":"");
+    if(!isEditor) mostraPdfLink();
     if(isEditor && d.is_locked){
       var lockedSave=document.getElementById("viewSave"); if(lockedSave){ lockedSave.disabled=true; lockedSave.title="Il progetto è bloccato"; }
     } else if(isEditor) setupAutosave(sb, token, d.updated_at);
@@ -50672,6 +50673,49 @@ function gallery(){
     document.addEventListener("visibilitychange",function(){ if(!document.hidden) refresh(); else meta("aggiornamenti in pausa"); });
   }
 
+  /* SCARICA PDF DAL LINK (13/12/2026, decisione di Simone, scheda S3). Chi riceve il link vede il palco in sola lettura e prende il PDF
+     della versione condivisa: lo stesso che scaricherebbe l'autore con i valori di serie dell'Esporta (computer: palco + scheda tecnica
+     suggerita; foglio, scala e orientamento «auto»; intestazione salvata nel progetto), con lo stesso nome file e lo stesso piè
+     (data, ora, «1 di N») perché passa da buildPdfDoc/nomeFilePdf. Non apre la finestra Esporta, non scrive niente nel progetto
+     (niente segnaPdfEsportato, niente inviti ad accedere) e non cambia ciò che si vede: genera con la classe «viewmode» tolta un istante,
+     e il segnale «documento di consulenza» spento (che salta le liste input/monitor), perché il PDF sia quello dell'editor, poi li rimette. Mai un errore mostrato come popup. */
+  var pdfLinkInCorso=false;
+  function pdfLinkMsg(t, errore){ if(window.__toast) window.__toast(t, !!errore); }
+  function scaricaPdfDelLink(btn){
+    if(pdfLinkInCorso) return Promise.resolve(false);
+    pdfLinkInCorso=true;
+    var testo=btn?btn.textContent:"";
+    if(btn){ btn.disabled=true; btn.textContent="Genero il PDF…"; }
+    var b=document.body, ro=b.classList.contains("viewmode"), cm=window.__consultMode, prima={pages:window.__pdfPages, scal:window.__pdfScaletta, qr:window.__pdfQr, lista:window.__pdfListaFmt, scope:window.__pdfScope};
+    function fine(){
+      if(ro) b.classList.add("viewmode");
+      window.__consultMode=cm;
+      window.__pdfPages=prima.pages; window.__pdfScaletta=prima.scal; window.__pdfQr=prima.qr; window.__pdfListaFmt=prima.lista; window.__pdfScope=prima.scope;
+      pdfLinkInCorso=false; if(btn){ btn.disabled=false; btn.textContent=testo; }
+    }
+    try{
+      var paper=pdfFormatoLeggi(null, "local");   /* il foglio ricordato dall'autore sta nel suo browser, non nel progetto: valore di serie */
+      var header=pdfHeaderPropose(state, null);
+      var pagine=(window.__pdfChiaviTecniche?window.__pdfChiaviTecniche():[]).map(function(k){ return {key:k}; }), sc=pdfScelteEsporta(pagine, false), sel={};
+      if(sc.preselezione==="scheda") sc.sugg.forEach(function(k){ sel[k]=true; });
+      window.__pdfPages=sel; window.__pdfScaletta=false; window.__pdfQr=null; window.__pdfScope="full";
+      window.__pdfListaFmt={formato:"semplice", perPagina:32, outFormato:"semplice", cambiFormato:"b"};
+      var orient=pdfBestOrient(paper, "auto", header), N=resolveScale(paper, "auto", orient, cartHFor(header, paper, orient));
+      if(!N){ fine(); pdfLinkMsg("Questo palco non entra in un foglio: chiedi il PDF a chi ti ha mandato il link.", true); return Promise.resolve(false); }
+      b.classList.remove("viewmode"); window.__consultMode=false;   /* in «consulenza» il PDF salta input e monitor list: nel link le vuole, come l'autore */
+      return buildPdfDoc(paper, N, orient, header).then(function(doc){
+        pdfSave(doc, nomeFilePdf(paper, N, orient));
+        fine(); return true;
+      }).catch(function(e){ fine(); pdfLinkMsg("Non sono riuscito a preparare il PDF. Riprova tra un momento.", true); return false; });
+    }catch(e){ fine(); pdfLinkMsg("Non sono riuscito a preparare il PDF. Riprova tra un momento.", true); return Promise.resolve(false); }
+  }
+  window.__scaricaPdfLink=scaricaPdfDelLink;
+  function mostraPdfLink(){
+    var bt=document.getElementById("viewPdf"); if(!bt) return;
+    bt.hidden=false;
+    if(!bt.__wired){ bt.__wired=true; bt.addEventListener("click", function(){ scaricaPdfDelLink(bt); }); }
+  }
+
   function startSharedProject(token, d, chiave){
     if(!concludi()) return;
     document.body.classList.remove("consult-pending");
@@ -50682,6 +50726,7 @@ function gallery(){
     try{ setupViewerTabs(); }catch(e){}   /* T3: tab liste tecniche (Input/Monitor/Carichi/RF/Backline) nel link condiviso */
     try{ var vs=document.getElementById("viewStatus"); if(vs){ var si=statusInfo(state.status); vs.hidden=false; vs.textContent=versioneStatoEtichetta(state.status); vs.style.background=si.color; vs.style.color="#fff"; } }catch(e){}   /* T5: badge stato nel link condiviso */
     showBar("viewer", "");
+    mostraPdfLink();
     var role=document.getElementById("viewRole"); if(role) role.textContent=(d.title||"Progetto condiviso");
     var badge=document.getElementById("viewBadge"); if(badge) badge.hidden=false;
     var pres=document.getElementById("viewPresence"); if(pres) pres.textContent="";
@@ -50721,7 +50766,7 @@ function gallery(){
     document.body.classList.add("livesession");
     var rl=document.getElementById("viewRole"); if(rl) rl.textContent="Progetto non caricato";
     var m=document.getElementById("viewMeta"); if(m) m.textContent="";
-    ["viewSave","viewCopy","viewBadge","viewStatus"].forEach(function(id){
+    ["viewSave","viewPdf","viewCopy","viewBadge","viewStatus"].forEach(function(id){
       var el=document.getElementById(id); if(el) el.hidden=true;
     });
     var pres=document.getElementById("viewPresence"); if(pres) pres.textContent="";

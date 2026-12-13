@@ -13,7 +13,7 @@
      frame-ancestors/sandbox non valgono via meta: clickjacking coperto dal frame-buster sotto. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://vsodplqkuvnsdiikvmjb.supabase.co wss://vsodplqkuvnsdiikvmjb.supabase.co; font-src 'self' data:; object-src 'none'; frame-src 'self' blob:; base-uri 'self'; form-action 'self'">
 <script>/* anti-clickjacking: incorniciata da un ALTRO sito, la pagina si nasconde e prova a uscire. Si nasconde PRIMA di provare a uscire: in Chrome l'uscita bloccata lancia (provato l'11/09), ma un browser che la rifiutasse in silenzio lascerebbe la pagina cliccabile, e nascondersi prima non costa niente. frame-ancestors dentro un <meta> il browser lo ignora, e GitHub Pages non manda header: questa è l'unica difesa. Stessa logica di /orchestre/src/frame.js. */try{if(window.self!==window.top){var _so=false;try{_so=window.top.location.origin===window.location.origin;}catch(_e){}if(!_so){document.documentElement.style.visibility="hidden";document.addEventListener("DOMContentLoaded",function(){var p=document.createElement("p");p.style.cssText="visibility:visible;font:16px/1.5 system-ui,sans-serif;padding:24px;max-width:34em";p.textContent="stageplot.it non si apre dentro la pagina di un altro sito. ";var a=document.createElement("a");a.href=window.location.href;a.target="_top";a.rel="noopener";a.textContent="Aprila da sola";p.appendChild(a);document.body.replaceChildren(p);});try{window.top.location.replace(window.location.href);}catch(_e){}}}}catch(_e){}</script>
-<script>/* SEO (audit SEO-02): un progetto condiviso via ?view= è un link con token e non va indicizzato/archiviato. Additivo: non tocca la logica di condivisione, aggiunge solo un meta robots noindex quando è presente il token. */try{if(/[?&]view=/.test(location.search)){var _r=document.createElement("meta");_r.name="robots";_r.content="noindex,nofollow,noarchive";document.head.appendChild(_r);/* 10/11: finché app.js scarica (1-2 s sul sito) si vedeva l'editor vuoto con «Senza titolo» e «Accedi», come se chi apre il link fosse uscito. Si copre da subito; mostraAttesa (app.js) toglie la classe quando mette il suo cartello. */var _s=document.createElement("style");_s.textContent='html.view-attesa body>*{visibility:hidden!important}html.view-attesa body::before{content:"Sto aprendo il progetto…";position:fixed;inset:0;z-index:340;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg,#f8fafc);color:var(--text,#0f172a);font:700 17px system-ui,sans-serif;visibility:visible}';document.head.appendChild(_s);document.documentElement.classList.add("view-attesa");}}catch(e){}</script>
+<script>/* SEO (audit SEO-02): un progetto condiviso via ?view= è un link con token e non va indicizzato/archiviato. Additivo: non tocca la logica di condivisione, aggiunge solo un meta robots noindex quando è presente il token. */try{if(/[?&]view=/.test(location.search)){var _r=document.createElement("meta");_r.name="robots";_r.content="noindex,nofollow,noarchive";document.head.appendChild(_r);/* 10/11: finché app.js scarica (1-2 s sul sito) si vedeva l'editor vuoto con «Senza titolo» e «Accedi», come se chi apre il link fosse uscito. Si copre da subito; mostraAttesa (app.js) toglie la classe quando mette il suo cartello. */var _s=document.createElement("style");_s.textContent='html.view-attesa body>*{visibility:hidden!important}html.view-attesa body::before{content:"Sto aprendo il progetto…";position:fixed;inset:0;z-index:340;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg,#f8fafc);color:var(--text,#0f172a);font:700 17px system-ui,sans-serif;visibility:visible}';/* 13/12: NON in head. Il PDF e gli SVG di stampa leggono il CSS con document.querySelector("style"): questo stile, scritto prima del foglio principale, diventava il primo e dal link il palco usciva nero. In coda a <html> resta dopo tutto il resto. */document.documentElement.appendChild(_s);document.documentElement.classList.add("view-attesa");}}catch(e){}</script>
 <!-- Referrer-Policy esplicita (audit M-08): non affidarsi al default del browser. Protegge i token
      dei link di condivisione (nell'URL) da leak via header Referer verso risorse/destinazioni. -->
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -84,7 +84,7 @@
 <script defer src="/vendor/supabase.min.js"></script><!-- supabase-js 2.110.0 self-hosted (audit S4); vedi vendor/README.md -->
 </head>
 <body>
-<div id="viewBar"><a class="vb-brand" href="/app/" target="_blank" rel="noopener" title="Crea il tuo stage plot gratis su stageplot.it">stageplot.it<span class="vb-cta">crea il tuo gratis →</span></a><strong id="viewRole">Sola lettura</strong><span class="vb-badge" id="viewBadge" hidden>Sola lettura</span><span class="vb-status" id="viewStatus" hidden></span><span id="viewMeta"></span><span id="viewToggle"><button id="vtPlot" type="button" class="vt-on">Stage plot</button><button id="vtChan" type="button">Channel list</button></span><span id="viewPresence" style="margin-left:auto"></span><button id="viewSave" hidden>Salva ora</button><button id="viewCopy" hidden>Crea una copia</button></div>
+<div id="viewBar"><a class="vb-brand" href="/app/" target="_blank" rel="noopener" title="Crea il tuo stage plot gratis su stageplot.it">stageplot.it<span class="vb-cta">crea il tuo gratis →</span></a><strong id="viewRole">Sola lettura</strong><span class="vb-badge" id="viewBadge" hidden>Sola lettura</span><span class="vb-status" id="viewStatus" hidden></span><span id="viewMeta"></span><span id="viewToggle"><button id="vtPlot" type="button" class="vt-on">Stage plot</button><button id="vtChan" type="button">Channel list</button></span><span id="viewPresence" style="margin-left:auto"></span><button id="viewSave" hidden>Salva ora</button><button id="viewPdf" type="button" hidden aria-label="Scarica il PDF di questo stage plot">Scarica PDF</button><button id="viewCopy" hidden>Crea una copia</button></div>
 <div id="viewPiuRecente" role="note" hidden>Esiste una versione più recente di questo stage plot. Chiedi il link aggiornato a chi te l'ha mandato.</div>
 <div id="viewLists" aria-live="polite"></div><!-- T3: liste tecniche nel link condiviso (Input/Monitor/Carichi/RF/Backline) -->
 <!-- Il documento condiviso non è arrivato: prende il posto del disegno. Un palco vuoto disegnato bene
@@ -51712,6 +51712,7 @@ function gallery(){
       }
     });
     showBar(isEditor?"editor":"viewer", isEditor&&d.is_locked?"progetto bloccato · sola lettura":"");
+    if(!isEditor) mostraPdfLink();
     if(isEditor && d.is_locked){
       var lockedSave=document.getElementById("viewSave"); if(lockedSave){ lockedSave.disabled=true; lockedSave.title="Il progetto è bloccato"; }
     } else if(isEditor) setupAutosave(sb, token, d.updated_at);
@@ -51748,6 +51749,49 @@ function gallery(){
     document.addEventListener("visibilitychange",function(){ if(!document.hidden) refresh(); else meta("aggiornamenti in pausa"); });
   }
 
+  /* SCARICA PDF DAL LINK (13/12/2026, decisione di Simone, scheda S3). Chi riceve il link vede il palco in sola lettura e prende il PDF
+     della versione condivisa: lo stesso che scaricherebbe l'autore con i valori di serie dell'Esporta (computer: palco + scheda tecnica
+     suggerita; foglio, scala e orientamento «auto»; intestazione salvata nel progetto), con lo stesso nome file e lo stesso piè
+     (data, ora, «1 di N») perché passa da buildPdfDoc/nomeFilePdf. Non apre la finestra Esporta, non scrive niente nel progetto
+     (niente segnaPdfEsportato, niente inviti ad accedere) e non cambia ciò che si vede: genera con la classe «viewmode» tolta un istante,
+     e il segnale «documento di consulenza» spento (che salta le liste input/monitor), perché il PDF sia quello dell'editor, poi li rimette. Mai un errore mostrato come popup. */
+  var pdfLinkInCorso=false;
+  function pdfLinkMsg(t, errore){ if(window.__toast) window.__toast(t, !!errore); }
+  function scaricaPdfDelLink(btn){
+    if(pdfLinkInCorso) return Promise.resolve(false);
+    pdfLinkInCorso=true;
+    var testo=btn?btn.textContent:"";
+    if(btn){ btn.disabled=true; btn.textContent="Genero il PDF…"; }
+    var b=document.body, ro=b.classList.contains("viewmode"), cm=window.__consultMode, prima={pages:window.__pdfPages, scal:window.__pdfScaletta, qr:window.__pdfQr, lista:window.__pdfListaFmt, scope:window.__pdfScope};
+    function fine(){
+      if(ro) b.classList.add("viewmode");
+      window.__consultMode=cm;
+      window.__pdfPages=prima.pages; window.__pdfScaletta=prima.scal; window.__pdfQr=prima.qr; window.__pdfListaFmt=prima.lista; window.__pdfScope=prima.scope;
+      pdfLinkInCorso=false; if(btn){ btn.disabled=false; btn.textContent=testo; }
+    }
+    try{
+      var paper=pdfFormatoLeggi(null, "local");   /* il foglio ricordato dall'autore sta nel suo browser, non nel progetto: valore di serie */
+      var header=pdfHeaderPropose(state, null);
+      var pagine=(window.__pdfChiaviTecniche?window.__pdfChiaviTecniche():[]).map(function(k){ return {key:k}; }), sc=pdfScelteEsporta(pagine, false), sel={};
+      if(sc.preselezione==="scheda") sc.sugg.forEach(function(k){ sel[k]=true; });
+      window.__pdfPages=sel; window.__pdfScaletta=false; window.__pdfQr=null; window.__pdfScope="full";
+      window.__pdfListaFmt={formato:"semplice", perPagina:32, outFormato:"semplice", cambiFormato:"b"};
+      var orient=pdfBestOrient(paper, "auto", header), N=resolveScale(paper, "auto", orient, cartHFor(header, paper, orient));
+      if(!N){ fine(); pdfLinkMsg("Questo palco non entra in un foglio: chiedi il PDF a chi ti ha mandato il link.", true); return Promise.resolve(false); }
+      b.classList.remove("viewmode"); window.__consultMode=false;   /* in «consulenza» il PDF salta input e monitor list: nel link le vuole, come l'autore */
+      return buildPdfDoc(paper, N, orient, header).then(function(doc){
+        pdfSave(doc, nomeFilePdf(paper, N, orient));
+        fine(); return true;
+      }).catch(function(e){ fine(); pdfLinkMsg("Non sono riuscito a preparare il PDF. Riprova tra un momento.", true); return false; });
+    }catch(e){ fine(); pdfLinkMsg("Non sono riuscito a preparare il PDF. Riprova tra un momento.", true); return Promise.resolve(false); }
+  }
+  window.__scaricaPdfLink=scaricaPdfDelLink;
+  function mostraPdfLink(){
+    var bt=document.getElementById("viewPdf"); if(!bt) return;
+    bt.hidden=false;
+    if(!bt.__wired){ bt.__wired=true; bt.addEventListener("click", function(){ scaricaPdfDelLink(bt); }); }
+  }
+
   function startSharedProject(token, d, chiave){
     if(!concludi()) return;
     document.body.classList.remove("consult-pending");
@@ -51758,6 +51802,7 @@ function gallery(){
     try{ setupViewerTabs(); }catch(e){}   /* T3: tab liste tecniche (Input/Monitor/Carichi/RF/Backline) nel link condiviso */
     try{ var vs=document.getElementById("viewStatus"); if(vs){ var si=statusInfo(state.status); vs.hidden=false; vs.textContent=versioneStatoEtichetta(state.status); vs.style.background=si.color; vs.style.color="#fff"; } }catch(e){}   /* T5: badge stato nel link condiviso */
     showBar("viewer", "");
+    mostraPdfLink();
     var role=document.getElementById("viewRole"); if(role) role.textContent=(d.title||"Progetto condiviso");
     var badge=document.getElementById("viewBadge"); if(badge) badge.hidden=false;
     var pres=document.getElementById("viewPresence"); if(pres) pres.textContent="";
@@ -51797,7 +51842,7 @@ function gallery(){
     document.body.classList.add("livesession");
     var rl=document.getElementById("viewRole"); if(rl) rl.textContent="Progetto non caricato";
     var m=document.getElementById("viewMeta"); if(m) m.textContent="";
-    ["viewSave","viewCopy","viewBadge","viewStatus"].forEach(function(id){
+    ["viewSave","viewPdf","viewCopy","viewBadge","viewStatus"].forEach(function(id){
       var el=document.getElementById(id); if(el) el.hidden=true;
     });
     var pres=document.getElementById("viewPresence"); if(pres) pres.textContent="";
