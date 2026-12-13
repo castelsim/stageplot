@@ -32496,7 +32496,7 @@ var STR_R0=290, STR_DR=150;
    passo fra due postazioni vicine = ingombro + 12 cm (in cm, non in gradi), arco massimo ±85° per fila; contrabbassi a destra nella fila più esterna.
    Le postazioni si riempiono per «rango» (i primi leggii di ogni sezione in prima fila, poi i secondi, …): quando una fila è piena avanza
    la coda alla successiva (ultima coppia dei violini a sinistra, bassi a destra). Mai archi oltre ±85° né dietro i fiati. */
-var STR_KB={ raggi:[235,375,535], passoRaggio:160, aria:12, arcoMax:85, cbUltimo:72, codaSx:80, evitaUrti:true, spingiMax:80 };
+var STR_KB={ raggi:[235,375,535], passoRaggio:160, aria:12, arcoMax:85, cbUltimo:72, codaSx:80, evitaUrti:true, spingiMax:80, margine:-2 };   /* margine: -2 = i rettangoli devono restare ad almeno 2 cm l'uno dall'altro (con 1 cm «sul filo» l'arrotondamento di x, y e rot li rimette a contatto e l'import dà l'avviso: rilettura Opus G1) */
 function strKbRaggio(r){ return r<STR_KB.raggi.length ? STR_KB.raggi[r] : STR_KB.raggi[STR_KB.raggi.length-1]+STR_KB.passoRaggio*(r-STR_KB.raggi.length+1); }
 function layoutStringsKB(counts, out){
   var secs=[["v1","Violini I","vlnpost","Violino I",1],["v2","Violini II","vlnpost","Violino II",2],
@@ -32524,7 +32524,7 @@ function layoutStringsKB(counts, out){
     var aria=STR_KB.aria, st, urto;
     do{
       st=2*Math.asin(Math.min(1, ((x.w+y.w)/2+aria)/(2*R)))*180/Math.PI;
-      urto=STR_KB.evitaUrti && strContaClash([elem(x,R,gx), elem(y,R,gx+st)], 1, true)>0;
+      urto=STR_KB.evitaUrti && strContaClash([elem(x,R,gx), elem(y,R,gx+st)], STR_KB.margine, true)>0;
       if(urto) aria+=2;
     }while(urto && aria<=STR_KB.aria+60);
     return st;
@@ -32581,7 +32581,7 @@ function layoutStringsKB(counts, out){
   if(STR_KB.evitaUrti){
     res.sort(function(a,b){ return a._r-b._r; }).forEach(function(o,i){
       var k=0;
-      function tocca(){ for(var j=0;j<i;j++){ if(res[j]._r<o._r && strContaClash([o,res[j]],1,true)>0) return true; } return false; }
+      function tocca(){ for(var j=0;j<i;j++){ if(res[j]._r<o._r && strContaClash([o,res[j]],STR_KB.margine,true)>0) return true; } return false; }
       while(tocca() && k<STR_KB.spingiMax){ k+=5; var ar=o._g*Math.PI/180; o._R+=5; o.x=Math.round(o._R*Math.sin(ar)); o.y=Math.round(-o._R*Math.cos(ar)); }
     });
   }
@@ -32589,8 +32589,12 @@ function layoutStringsKB(counts, out){
   res.forEach(function(o){ esterno=Math.max(esterno,o._R); delete o._R; delete o._g; delete o._r; out.push(o); });
   return esterno+150;
 }
+/* le formazioni di modello (sinfonica, ridotta, orchband, orchcoro) si calcolano PRIMA di beginNewDocument, quando lo stato è ancora quello del progetto
+   aperto: ma il documento che nasce da un modello è NUOVO, quindi dv:1. nuovoDoc() lo dice esplicitamente invece di leggere lo stato di prima */
+var _serieNuovoDoc=false;
+function nuovoDoc(fn){ var p=_serieNuovoDoc; _serieNuovoDoc=true; try{ return fn(); } finally{ _serieNuovoDoc=p; } }
 function layoutStrings(counts, out){
-  if(serieV1()) return layoutStringsKB(counts, out);   /* progetti NUOVI: come dice la KB; i vecchi restano come sono */
+  if(_serieNuovoDoc || serieV1()) return layoutStringsKB(counts, out);   /* progetti NUOVI: come dice la KB; i vecchi restano come sono */
   var secs=[["v1","Violini I","vlnpost","Violino I"],["v2","Violini II","vlnpost","Violino II"],
             ["vle","Viole","violapost","Viola"],["vc","Violoncelli","violoncello","Violoncello"]];
   var sizes=secs.map(function(s){ return counts[s[0]]||0; });
@@ -35729,14 +35733,14 @@ function formationData(f, opz){
      generato (fiati sovrapposti): tutti e due visti nel browser, tutti e due da rifare. */
   if(f==="camera"){ var ca=opz||presetCounts("camera"), oc=buildOrchestraOrdinata(ca);
     return { out:oc, inp:orchInputs(ca), outp:orchOutputs(), stage:palcoPer(oc) }; }
-  if(f==="sinfonica_ridotta"){ var sr=presetCounts("ridotta"); return { out:buildOrchestraOut(sr), inp:orchInputs(sr), outp:orchOutputs() }; }
+  if(f==="sinfonica_ridotta"){ var sr=presetCounts("ridotta"); return { out:nuovoDoc(function(){ return buildOrchestraOut(sr); }), inp:orchInputs(sr), outp:orchOutputs() }; }
   if(f==="jazzcombo") return { out:buildJazzComboOut(), inp:jazzComboInputs(), outp:jazzComboOutputs() };
   if(f==="bigband") return { out:buildBigBandOut(), inp:bigbandInputs(), outp:bigbandOutputs() };
-  if(f==="sinfonica"){ var cs=presetCounts("standard"); return { out:buildOrchestraOut(cs), inp:orchInputs(cs), outp:orchOutputs() }; }
-  if(f==="orchband"){ var cb=presetCounts("camera"); return { out:buildOrchBandOut(),
+  if(f==="sinfonica"){ var cs=presetCounts("standard"); return { out:nuovoDoc(function(){ return buildOrchestraOut(cs); }), inp:orchInputs(cs), outp:orchOutputs() }; }
+  if(f==="orchband"){ var cb=presetCounts("camera"); return { out:nuovoDoc(buildOrchBandOut),
       inp:orchInputs(cb).concat(bandInputs()),
       outp:[outch("Direttore (cue)","IEM","beltpack")].concat(bandOutputs()) }; }
-  if(f==="orchcoro"){ var cc=presetCounts("ridotta"); return { out:buildOrchCoroOut(),
+  if(f==="orchcoro"){ var cc=presetCounts("ridotta"); return { out:nuovoDoc(buildOrchCoroOut),
       inp:orchInputs(cc).concat(choirInputs()).concat([ch("Solista 1","SM58"),ch("Solista 2","SM58")]),
       outp:[outch("Direttore (cue)","IEM","beltpack"),outch("Solisti","wedge","fronte palco"),outch("Side fill L","side fill","lato SX palco"),outch("Side fill R","side fill","lato DX palco")] }; }
   /* Matrimonio e DJ non sono più in vetrina (START_MODELS), ma il dispatcher resta: i link

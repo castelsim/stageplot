@@ -48283,5 +48283,43 @@ t("Archi KB: all'import di 8-6-4-4-2 e 10-8-6-5-3 NESSUNA sovrapposizione (nient
   try { ok(A.strContaClash(archiKb("8-6-4-4-2"), 1) > 0, "premessa: senza la correzione gli urti ci sono (la prova ha senso)"); } finally { A.STR_KB.evitaUrti = salva; }
 });
 
+/* ----- rilettura Opus PR #308: G1 (urto sul filo), M1 (formazioni di modello) ----- */
+const formuleBanco = () => { const r = []; for (let v1 = 1; v1 <= 16; v1 += 1) for (const dv2 of [0, 1, 2, 4]) { const v2 = Math.max(0, v1 - dv2); for (const dva of [0, 2, 4]) { const vle = Math.max(0, v2 - dva); for (const dvc of [0, 1, 2]) { const vc = Math.min(vle + 2, Math.max(0, vle - dvc)); for (const cb of [0, 1, 2, 3, 4]) if (cb <= vc + 1) r.push([v1, v2, vle, vc, cb]); } } } const unici = [...new Set(r.map((x) => x.join("-")))].map((x) => x.split("-").map(Number)); return unici.filter((_, i) => i % 6 === 0).concat([[14, 12, 10, 8, 6], [4, 4, 3, 2, 1], [3, 0, 2, 0, 1], [1, 1, 1, 1, 1], [8, 6, 4, 4, 2], [10, 8, 6, 5, 3]]); };
+t("Archi KB (G1): banco di ≥ 200 formule, 0 avvisi di sovrapposizione (come li conta l'app, tolleranza 1 cm) e 0 urti dopo l'arrotondamento di placeOut", () => {
+  const F = formuleBanco(); ok(F.length >= 200, "almeno 200 formule (" + F.length + ")");
+  let avvisi = 0, esempio = "";
+  for (const c of F) {
+    const out = archiKb(c.join("-")); const o = A.assessOut(out, 6000, 4000, 150);
+    if (o.overlaps) { avvisi++; if (!esempio) esempio = c.join("-") + " (" + o.overlaps + ")"; }
+  }
+  eq(avvisi, 0, "formule con avviso: " + avvisi + " su " + F.length + ", prima: " + esempio);
+  /* dopo placeOut le coordinate sono arrotondate (rot a 5°): i posti veri non si toccano nemmeno di 1 cm */
+  let urti = 0, es2 = "";
+  F.filter((_, i) => i % 9 === 0).slice(0, 24).forEach((c) => {
+    reset(); A.state.dv = 1; A.placeOut(A.buildOrchestraOut(impC(c.join("-"))), true, true, true); delete A.state.dv;
+    const a = A.state.items.filter((i) => ["vlnpost", "violapost", "violoncello", "contrabbasso"].includes(i.type)), n = A.strContaClash(a, 1);
+    if (n) { urti++; if (!es2) es2 = c.join("-") + " (" + n + ")"; }
+  });
+  eq(urti, 0, "formule con urti dopo placeOut: " + urti + ", prima: " + es2);
+});
+t("Archi KB (G1): con elementi GIÀ posati sul palco (batteria, pedana) l'import non crea urti fra gli archi né avviso", () => {
+  reset();
+  A.placeOut([{ type: "batteria", x: 0, y: -1250, rot: 0 }, { type: "pedana", x: -1500, y: -1200, w: 300, d: 200, h: 40, label: "" }], false, true, true);
+  const prima = A.state.items.length; A.state.dv = 1;
+  A.placeOut(A.buildOrchestraOut(impC("14-12-10-8-6")), false, false, true); delete A.state.dv;
+  const a = A.state.items.filter((i) => ["vlnpost", "violapost", "violoncello", "contrabbasso"].includes(i.type));
+  ok(A.state.items.length > prima && a.length > 0, "gli archi ci sono");
+  eq(A.strContaClash(a, 1), 0, "nessun urto fra gli archi");
+  eq(A.assessOut(archiKb("14-12-10-8-6"), 6000, 4000, 150).overlaps, 0, "nessun avviso di sovrapposizione");
+  eq(A.state.items.filter((i) => i.type === "batteria").length, 1, "la batteria c'era e c'è ancora");
+});
+t("Archi KB (M1): le formazioni sinfonica, sinfonica_ridotta, orchband, orchcoro seguono il documento NUOVO (dv:1), non il progetto aperto prima", () => {
+  for (const f of ["sinfonica", "sinfonica_ridotta", "orchband", "orchcoro"]) {
+    delete A.state.dv; const vecchio = JSON.stringify(A.formationData(f).out);
+    A.state.dv = 1; const nuovo = JSON.stringify(A.formationData(f).out); delete A.state.dv;
+    eq(vecchio, nuovo, f + ": stesso disegno con progetto aperto vecchio o nuovo");
+    ok(A.formationData(f).out.some((i) => i.doppia === true && /vlnpost/.test(i.type)), f + ": archi a coppie (KB)");
+  }
+});
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
