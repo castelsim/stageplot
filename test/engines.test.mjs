@@ -24018,11 +24018,24 @@ t("Esporta V1: stile delle misure, colore per famiglia e misura delle pedane rid
   });
 });
 t("Esporta V1: disposizione CSS — computer: scelte a sinistra e anteprima grande a destra; iPhone: anteprima in alto compatta, scelte sotto", () => {
-  ok(/\.pdf-exp-grid\{[^}]*grid-template-columns:\s*340px minmax\(0,1fr\)/.test(stylesCss), "computer: colonna scelte 340 px + anteprima 1fr");
+  ok(/\.pdf-exp-grid\{[^}]*grid-template-columns:\s*372px minmax\(0,1fr\)/.test(stylesCss), "computer: colonna scelte 372 px + anteprima 1fr (13/12: era 340, il nome lungo non entrava)");
   ok(/@media\(max-width:720px\)[\s\S]{0,2400}\.pdf-exp-main\{[^}]*order:\s*-1/.test(stylesCss), "telefono: l'anteprima passa sopra");
   ok(/#pdfAltre\b/.test(stylesCss), "stile di «Altre opzioni»");
   ok(/#pdfAltriMenu\b/.test(stylesCss), "stile del menu «Altri file»");
   ok(/#pdfAltre>summary:focus-visible|#pdfAltre summary:focus-visible/.test(stylesCss), "fuoco visibile sul riassunto");
+});
+t("Esporta, finestra (13/12/2026): la riga «Altre opzioni» · «Altri file» contiene SOLO i due pulsanti; l'avviso «Channel list non inclusa» si inserisce sopra la riga", () => {
+  const tpl = leggiTemplate();
+  const riga = _fra(tpl, 'class="px-pulsanti"', 'id="pdfAltriFile"');
+  ok(/id="pdfAltre"/.test(riga) && !/pdfInMissing/.test(riga), "nel markup la riga ha «Altre opzioni» e nessun avviso");
+  const i = tpl.indexOf('el.id="pdfInMissing"'); ok(i > 0, "l'avviso nasce in pdfAvvisoIngressi");
+  const b = tpl.slice(i, i + 900);
+  ok(/classList\.contains\("px-pulsanti"\)\)\s*pro=pro\.parentNode/.test(b), "se «Altre opzioni» sta nella riga dei pulsanti, l'avviso va prima della RIGA (non dentro: era un terzo elemento e la rompeva)");
+  ok(/\.pdf-export:not\(\.m1\) \.px-pulsanti>\.px-altre>summary\{[^}]*flex-wrap:wrap/.test(stylesCss), "il contatore «N cambiate» va a capo DENTRO il pulsante se non c'è posto (mai sopra «Altri file»)");
+  ok(/\.pdf-export #pdfTitolo\{[^}]*text-overflow:ellipsis/.test(stylesCss), "il nome lungo finisce con i puntini");
+  ok(/#pxNomeVer label\{[^}]*white-space:nowrap/.test(stylesCss) && /#pxNomeVer \.px-vers\{[^}]*flex:0 0 118px/.test(stylesCss), "«Nome» e «Versione» con il loro tag su una riga sola");
+  ok(/\.pdf-sc\.on:focus-visible\{[^}]*outline:none/.test(stylesCss), "la scelta fatta con il fuoco ha un solo anello (non grigio fuori + verde dentro)");
+  ok(/\.pdf-navbtn:disabled\{[^}]*border-color:transparent/.test(stylesCss) && /#pdfPrev:disabled\):has\(#pdfNext:disabled\)/.test(stylesCss), "freccia disattivata non è un riquadro vuoto; con una sola pagina spariscono entrambe");
 });
 t("Esporta V1: etichette brevi — le code «— spiegazione» delle scelte principali sono sparite, restano i tag «dove si vede»; base sotto le 150 parole", () => {
   const m = _modaleV1(), side = _fra(m, 'class="pdf-exp-side"', 'class="pdf-exp-main"');

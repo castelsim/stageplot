@@ -50035,6 +50035,7 @@ function pdfChannelPage(doc, L, paperKey){
        esporta dalla base è proprio chi non sa di dover aggiungere la lista. */
     if(!el){ el=document.createElement("div"); el.id="pdfInMissing"; el.className="pdf-inmissing";
       var pro=document.getElementById("pdfAltre") || document.getElementById("pdfProBtn");   /* V1: fuori dal <details> chiuso, in vista */
+      if(pro && pro.parentNode && pro.parentNode.classList.contains("px-pulsanti")) pro=pro.parentNode;   /* 13/12: sopra la RIGA dei pulsanti, non dentro (era un terzo elemento della riga e la rompeva) */
       if(pro && pro.parentNode) pro.parentNode.insertBefore(el, pro); else host.parentNode.insertBefore(el, host.nextSibling); }
     el.innerHTML=""; el.hidden=false;
     var sp=document.createElement("span"); sp.textContent="Channel list ("+n+" canal"+(n===1?"e":"i")+") non inclusa.";
