@@ -25703,7 +25703,7 @@ t("sul telefono il catalogo parte dalla ricerca e dalle categorie a riquadri", (
   /* gli usati di recente: solo sul telefono, e aggiornati da OGNI elemento preso dal catalogo */
   ok(/#catRecenti\{display:none\}/.test(stylesCss.slice(0, stylesCss.lastIndexOf("@media (max-width:880px){"))), "col mouse non si vedono");
   ok(/addItem\(k, rotPosaCatalogo\(k, over\?JSON\.parse\(JSON\.stringify\(over\)\):undefined\)\); ricordaRecenteCatalogo\(k, nome, over\);/.test(appjs), "ogni elemento preso si ricorda");
-  ok(/function openCatalog\(\)\{ closeAll\(\); if\(window\.__renderRecenti\) window\.__renderRecenti\(\);/.test(appjs), "e riaprendo il catalogo si vedono");
+  ok(/function openCatalog\(\)\{ closeAll\(\); m3Applica\(\); if\(window\.__renderRecenti\) window\.__renderRecenti\(\);/.test(appjs), "e riaprendo il catalogo si vedono");
   const riapri = appjs.slice(appjs.indexOf("window.__renderRecenti=function(){"), appjs.indexOf("window.__renderRecenti=function(){") + 400);
   ok(/\.cat-head\.open,\.cat-body\.open/.test(riapri) && /wrap\.classList\.remove\("drill"\)/.test(riapri),
      "riaprendo si riparte dai riquadri, non dall'ultima categoria");
@@ -29210,6 +29210,47 @@ t("invito «non perdere il palco»: sorgenti (una chiave di interfaccia, mai nel
   ok(/invitoCasaEsportato=true/.test(appjs), "l'export (track) accende «dopo il primo export»");
   ok(/uiT\("docState\.tipLocaleTel"\)/.test(appjs), "il chip «Su questo dispositivo» dice la cosa vera in una frase");
   ok(!/invitoCasa|sp_invitoCasa/.test(appjs.slice(appjs.indexOf("function stageSceneSvg"), appjs.indexOf("function stageSceneSvg") + 20000)), "niente nel disegno (stageSceneSvg)");
+});
+t("telefonoMostraDecidi: cosa si vede nel menu e nel catalogo del telefono (M3 mobile)", () => {
+  const d = (o) => A.telefonoMostraDecidi(Object.assign({ telefono: true }, o));
+  const NASC = ["versioni", "disegno", "lingua", "unita", "aggancio", "scaletta", "cambi", "area", "ripristino", "ipotesi", "manca", "funzioni"];
+  const CAT = ["Audio", "Luci e video", "Elettrico", "Dispositivi", "Allestimento"];
+  const r0 = d({});
+  ok(NASC.every((k) => r0.menu[k] === false), "telefono, progetto semplice: tutte le voci avanzate nascoste");
+  ok(CAT.every((c) => r0.cat[c] === false), "telefono, progetto semplice: le 5 categorie avanzate nascoste");
+  const rc = A.telefonoMostraDecidi({ telefono: false, categorie: {}, versioni: 1 });
+  ok(NASC.every((k) => rc.menu[k] === true) && CAT.every((c) => rc.cat[c] === true), "sopra la soglia (computer, iPad): tutto visibile, sempre");
+  ok(NASC.every((k) => A.telefonoMostraDecidi(null).menu[k] === true) && A.telefonoMostraDecidi(undefined).cat.Audio === true, "senza dati: tutto visibile (mai nascondere per errore)");
+  ok(d({ versioni: 2 }).menu.versioni === true && d({ versioni: 1 }).menu.versioni === false, "più versioni: le voci delle versioni restano");
+  ok(d({ versioni: 1, stato: "inviata" }).menu.versioni === true && d({ versioni: 1, stato: "bozza" }).menu.versioni === false, "stato diverso da Bozza: resta");
+  ok(d({ disegno: true }).menu.disegno === true && d({ disegno: false }).menu.disegno === false, "Seduto/In piedi di tutto il progetto: solo se già usato");
+  ok(d({ lingua: "en" }).menu.lingua === true && d({ lingua: "it" }).menu.lingua === false, "lingua del documento diversa dall'italiano: resta");
+  ok(d({ unita: "ft" }).menu.unita === true && d({ unita: "both" }).menu.unita === true && d({ unita: "m" }).menu.unita === false, "unità diversa dai metri: resta");
+  ok(d({ snap: "25" }).menu.aggancio === true && d({ snap: "obj" }).menu.aggancio === false, "aggancio cambiato dal solito: resta");
+  ok(d({ scaletta: true }).menu.scaletta === true && d({ cambi: true }).menu.cambi === true && d({ area: true }).menu.area === true, "scaletta, cambi di palco e area di stampa compilati: restano");
+  ok(d({ ripristini: 3 }).menu.ripristino === true && d({ ripristini: 0 }).menu.ripristino === false, "punti di ripristino esistenti: resta la voce");
+  ok(d({ funzioni: 1 }).menu.funzioni === true && d({ funzioni: 0 }).menu.funzioni === false, "una funzione avanzata accesa: la voce resta");
+  ok(d({ scaletta: true, cambi: true, area: true, ripristini: 9, funzioni: 5, versioni: 4 }).menu.ipotesi === false && d({ funzioni: 5 }).menu.manca === false, "«Ipotizzato» e «Cosa manca?» non sono dati di un progetto: mai sul telefono");
+  const rr = d({ categorie: { Elettrico: 2, "Luci e video": 1, Strumenti: 9 } });
+  ok(rr.cat.Elettrico === true && rr.cat["Luci e video"] === true && rr.cat.Audio === false && rr.cat.Allestimento === false && rr.cat.Dispositivi === false, "categoria con elementi nel progetto: resta; le altre avanzate restano nascoste");
+  ok(d({ categorie: { Audio: "1" } }).cat.Audio === true && d({ categorie: { Audio: 0 } }).cat.Audio === false, "conteggio come testo contato; zero = nascosta");
+  ok(Object.keys(r0.cat).length === 5 && !("Strumenti" in r0.cat) && !("Persone" in r0.cat) && !("Palco e pedane" in r0.cat), "le 6 categorie del telefono non dipendono mai da questa funzione");
+});
+t("M3 telefono: sorgenti (si nasconde con una classe, mai si rimuove un nodo; soglia dell'Esporta; solo interfaccia)", () => {
+  const html = leggiTemplate();
+  const i0 = appjs.indexOf("var M3_MENU="), i1 = appjs.indexOf("var invitoCasaPrompt=null");
+  const blocco = appjs.slice(i0, i1);
+  ok(i0 > 0 && i1 > i0, "il blocco c'è");
+  ok(!/\.remove\(\)|removeChild|innerHTML\s*=|\.hidden\s*=|state\.[a-zA-Z_]+\s*=[^=]|localStorage|save\(|track\(/.test(blocco.replace(/classList\.remove/g, "")), "il blocco non rimuove nodi, non scrive nel progetto né nella memoria, non conta eventi");
+  ok(/classList\.toggle\("m3-nascosta"/.test(blocco), "nasconde con la classe m3-nascosta");
+  ok(/M3_Q="\(max-width:720px\), \(max-width:880px\) and \(max-height:500px\)"/.test(blocco), "stessa soglia di Esporta da telefono: iPad = computer");
+  const css = readFileSync(join(root, "src/styles.css"), "utf8");
+  ok(/\.m3-nascosta\{display:none !important\}/.test(css) && /body\.m3-tel #mActions \.m3-invito\{display:flex/.test(css) && /#mActions \.m3-invito\{display:none\}/.test(css), "CSS: classe che nasconde e invito visibile solo con body.m3-tel");
+  for (const k of ["versioni", "disegno", "lingua", "unita", "aggancio", "scaletta", "cambi", "area", "ripristino", "ipotesi", "manca", "funzioni"]) ok(html.includes('data-m3="' + k + '"'), "voce del menu marcata: " + k);
+  ok(["id=\"mVarGrid\"", "id=\"mVarStatoRow\"", "id=\"mSnap\"", "id=\"mDocLangRow\"", "id=\"mUnitRow\"", "id=\"mCaviRow\""].every((x) => html.includes(x)), "i nodi avanzati sono ancora nel markup (l'avvio li cerca per id)");
+  ok(/id="m3Invito"[^>]*><p>[^<]+<\/p><button[^>]*data-act="share"/.test(html), "l'invito è una riga con «Copia il link» che apre Condividi");
+  ok(/head\.dataset\.cat=c; body\.dataset\.cat=c;/.test(appjs), "le categorie del catalogo sono marcate (data-cat)");
+  ok(/function openCatalog\(\)\{ closeAll\(\); m3Applica\(\)/.test(appjs) && /m3Applica\(\);\s*\/\* M3: cosa si vede nel menu/.test(appjs), "si aggiorna all'apertura del catalogo e del menu");
 });
 t("«E poi?»: sorgenti (stessi tasti e stesso gesto, una chiave di interfaccia, fascia riservata, mai nel PDF, nessun evento)", () => {
   const i0 = appjs.indexOf("function primoPasso2Decidi"), i1 = appjs.indexOf("function stageLayerMarkup");
@@ -33921,7 +33962,7 @@ t("caso Zuliani: «Aggiungi distro» posa un quadro libero e collega i carichi",
 
 t("menu del telefono: «Funzioni avanzate» dice PRIMA che connessioni e liste tecniche sono solo sul computer", () => {
   const tpl = leggiTemplate();
-  ok(/data-act="funzioni"><span class="mrow-t">Funzioni avanzate<small class="mrow-s">[^<]*solo sul computer/.test(tpl), "nota nella riga del menu");
+  ok(/data-act="funzioni" data-m3="funzioni"><span class="mrow-t">Funzioni avanzate<small class="mrow-s">[^<]*solo sul computer/.test(tpl), "nota nella riga del menu");
   ok(/#mActions \.mrow-s\{/.test(stylesCss), "stile della nota");
 });
 t("A3 coro «N su K file»: le voci si spartiscono in file pari, ognuna con il suo gradone; senza il parametro resta per sezioni", () => {
@@ -36732,7 +36773,7 @@ t("Lotto 6 (E-3): una frase spiega Variante / Versione / Copia / Punto di ripris
   ok(/id="pdfVersioneFrase">Versione = il numero/.test(srcUX) && /«\+ Versione»/.test(srcUX), "sotto il campo Versione dell'export");
   ok(/<h3>Punti di ripristino<\/h3>\s*<p class="prop-hint"[^>]*>Tornare indietro nel tempo/.test(srcUX), "nel pannello Punti di ripristino");
   ok(/title="Nuova versione: la stessa serata con un\\'altra disposizione/.test(srcUX), "sul «+ Versione»");
-  ok(/class="mrow-nota">Versione = la stessa serata/.test(srcUX), "nel menu del telefono");
+  ok(/class="mrow-nota" data-m3="versioni">Versione = la stessa serata/.test(srcUX), "nel menu del telefono");
 });
 t("Lotto 8 (C-3): l'invito «PDF in scala» non compare mentre c'è un banner sul palco (cavi, vista, stai riaprendo)", () => {
   const base = { altrui: false, mobile: false, stato: "0", elementi: 50, giaInSessione: false };
@@ -44022,7 +44063,7 @@ t("Cosa manca · caduta di tensione: alimentazione e dorsale non dicono due volt
 });
 t("Cosa manca · sul telefono si apre davvero: voce nel menu, cassetto con la sola lista, chiusura dalla maniglia", () => {
   const html = leggiTemplate();
-  ok(/data-act="manca"><span class="mrow-t">Cosa manca nel progetto<\/span><span class="mrow-v" id="mMenuManca">/.test(html), "la voce del menu, col conteggio accanto");
+  ok(/data-act="manca" data-m3="manca"><span class="mrow-t">Cosa manca nel progetto<\/span><span class="mrow-v" id="mMenuManca">/.test(html), "la voce del menu, col conteggio accanto");
   ok(/if\(a==="manca"\)\{ if\(!auditActive\) toggleAuditView\(\);/.test(appjs) && /txt\("mMenuManca", cosaMancaBreve\(\)\);/.test(appjs), "apre il pannello e dice a che punto è");
   ok(/classList\.toggle\("cm-open", isMobile\(\) && typeof auditActive!=="undefined" && !!auditActive && n===0\)/.test(appjs), "il cassetto si apre col pannello (e lascia il posto all'elemento selezionato)");
   ok(/contains\("cm-open"\)\)\{ auditActive=false; render\(\); \}/.test(appjs), "la maniglia del cassetto lo chiude");
