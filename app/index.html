@@ -4971,6 +4971,35 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
 body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin:14px 0 4px;padding:12px 16px;background:var(--surface);border:1px solid var(--border);border-radius:12px}
 #mActions .m3-invito p{flex:1;min-width:0;margin:0;font-size:14px;line-height:1.4;color:var(--text-2)}
 #mActions .m3-invito-b{flex:0 0 auto;min-height:44px;padding:0 14px;border:1px solid var(--border-strong);border-radius:10px;background:var(--bg);font:600 14px var(--font-ui);color:var(--accent);cursor:pointer}
+
+/* Lotto 1 «Elenco più pulito» (13/12/2026): una sola azione in vista («Apri») + menu «⋯»; filtro «Prove e bozze»; finestra «Duplica…» */
+.cloudAzioni{position:relative}
+.cloudAzioni>.cloudMore{border:none;background:none;cursor:pointer;color:var(--text-2);display:inline-flex;align-items:center;justify-content:center;padding:4px;min-width:32px;min-height:32px;border-radius:8px}
+.cloudAzioni>.cloudMore:hover,.cloudAzioni>.cloudMore:focus-visible,.cloudAzioni>.cloudMore[aria-expanded="true"]{background:var(--accent-soft,#e6f6f4)}
+.cloudMenu{position:fixed;z-index:330;min-width:220px;max-width:calc(100vw - 16px);display:flex;flex-direction:column;padding:6px;background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:var(--r-lg,10px);box-shadow:var(--elev-4,0 8px 24px rgba(0,0,0,.25))}
+.cloudMenu[hidden]{display:none}
+.cloudMenu>button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:none;background:none;cursor:pointer;color:var(--text);padding:9px 10px;min-height:40px;border-radius:7px;font:inherit;font-size:14px}
+.cloudMenu>button::after{content:attr(data-lbl);flex:1}
+.cloudMenu>button:hover,.cloudMenu>button:focus-visible{background:var(--accent-soft,#e6f6f4)}
+.cloudMenu>button.cloudDel,.cloudMenu>button.cloudDel::after{color:var(--danger)}
+.cloudMenuSep{display:block;height:1px;margin:5px 4px;background:var(--border)}
+.cloudFiltri{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.cloudFiltro{border:1px solid var(--border-strong);background:var(--surface);color:var(--text-2);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;min-height:32px}
+.cloudFiltro.on{background:var(--accent-soft,#e6f6f4);color:var(--text);border-color:var(--accent);font-weight:600}
+.dupBox{background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:440px;width:100%;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)}
+.dupBox h3{margin:0 0 14px;font-size:18px;overflow-wrap:anywhere}
+.dupOpz{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--border);border-radius:var(--r-md);margin-bottom:8px;cursor:pointer}
+.dupOpz:has(input:checked){border-color:var(--accent);background:var(--accent-soft,#e6f6f4)}
+.dupOpz input{margin-top:3px;flex:none}
+.dupOpz span{display:flex;flex-direction:column;gap:2px;font-size:14px}
+.dupOpz small{color:var(--text-2);font-size:12px;line-height:1.35}
+#dupNomeBox{margin-top:6px}
+#dupNomeBox label{display:block;font-size:12px;color:var(--text-2);margin-bottom:4px}
+#dupNome{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:var(--r-md);padding:11px 12px;font-size:15px;background:var(--surface);color:var(--text)}
+.dupAz{display:flex;gap:10px;margin-top:14px;justify-content:flex-end}
+@media (max-width:600px){ .cloudMenu>button{min-height:44px} .cloudFiltro{min-height:40px} }
+/* nel menu il pallino «condiviso» della vecchia riga non serve: l'etichetta dice «(attivo)» e la riga dice «Link attivo» */
+.cloudMenu>button.cloudShareRow::after{content:attr(data-lbl);position:static;width:auto;height:auto;border-radius:0;background:none;border:none;flex:1}
 </style>
 <!-- Libreria icone SVG (~1,7 MB) estratta dal monolite e caricata ASYNC per l'LCP: non blocca il primo render; popola LIB_ICONS e fa re-render quando arriva -->
 <script async src="/icons.js"></script>
