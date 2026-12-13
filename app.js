@@ -10321,8 +10321,10 @@ function productionStatusLine(s){
   return {answered:answered, todef:todef};
 }
 /* Pagine SUGGERITE dagli elementi sul palco (mai preselezionate: l'utente resta al comando).
-   Tra le disponibili: viste cablaggio/monitor/PM, liste canali/PM, criticità quando offerta. */
-var PDF_SUGGESTED=["view-cabin","view-cabout","view-mond","view-elec","inputlist","loadlist","pmlist","todefine"];
+   Tra le disponibili: viste cablaggio/monitor/PM, liste canali/PM. «Criticità e aspetti da definire» (todefine) NON c'è piu':
+   e' una nota per l'autore, resta a schermo in «Cosa manca?» e si accende a mano in «Pagine e allegati» (decisione di Simone 13/12/2026, E7;
+   come il link condiviso, che non la porta ai terzi). */
+var PDF_SUGGESTED=["view-cabin","view-cabout","view-mond","view-elec","inputlist","loadlist","pmlist"];
 function pdfSuggestedKeys(pages){
   var have={}; (pages||[]).forEach(function(p){ have[p.key]=true; });
   /* L'ELETTRICO (23/10, correzione del proprietario alle due scelte): vista e lista carichi si suggeriscono INSIEME e

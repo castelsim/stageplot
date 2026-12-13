@@ -4861,7 +4861,10 @@ t("M1 Esporta da telefono: «Solo palco» di serie da telefono, «Palco e scheda
 });
 t("pdfSuggestedKeys: suggerite tra le disponibili, mai le neutre", () => {
   const pages=[{key:"view-cabin"},{key:"rider"},{key:"pmlist"},{key:"cabmap"},{key:"todefine"}];
-  eq(JSON.stringify(A.pdfSuggestedKeys(pages)), JSON.stringify(["view-cabin","pmlist","todefine"]));
+  eq(JSON.stringify(A.pdfSuggestedKeys(pages)), JSON.stringify(["view-cabin","pmlist"]));
+  ok(!A.pdfSuggestedKeys([{key:"todefine"},{key:"inputlist"}]).includes("todefine"), "«Criticità e aspetti da definire» (nota per l'autore) non e' mai tra le suggerite: resta a schermo, si accende a mano (E7, 13/12)");
+  eq(JSON.stringify(A.pdfScelteEsporta([{key:"todefine"}], false)), JSON.stringify({sugg:[], schedaDisponibile:false, preselezione:"solo"}), "con la sola criticita' non c'e' «Palco e scheda tecnica»");
+  eq(A.pdfRiepilogoPagine(["Palco","Channel list"]), "2 pagine: palco · channel list", "il riepilogo conta senza la criticita'");
   eq(A.pdfSuggestedKeys([]).length, 0);
 });
 
