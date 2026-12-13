@@ -23881,9 +23881,9 @@ t("Esporta V1: tre scelte in primo piano (Cosa, Formato e scala, Nome e versione
   ok(!/<details[^>]*id="pdfAltre"[^>]*\bopen\b/.test(m), "chiuso di serie: niente attributo open");
   ["pdfScelte", "pdfPaper", "pdfScale", "pdfTitolo", "pdfVersione"].forEach((id) => ok(m.indexOf('id="' + id + '"') > -1 && m.indexOf('id="' + id + '"') < iAltId, id + " sta in primo piano, prima di «Altre opzioni»"));
   const dentro = _fra(m, '<details id="pdfAltre"', '</details>');
-  ["pdfStatoDoc", "pdfDocLingua", "pdfDocUnita", "pdfOrient", "pdfMisStile", "pdfFamCol", "pdfPedMis", "pdfOrganico", "pdfAllegati", "pdfPesiRow", "pdfAreaRow", "pdfHdrRow", "pdfTechBox", "pdfProBtn"]
+  ["pdfDocLingua", "pdfDocUnita", "pdfMisStile", "pdfFamCol", "pdfPedMis", "pdfOrganico", "pdfAllegati", "pdfPesiRow", "pdfHdrRow", "pdfTechBox", "pdfProBtn"]
     .forEach((id) => ok(dentro.indexOf('id="' + id + '"') > -1, id + " sta dentro «Altre opzioni»"));
-  ["pdfScelte", "pdfPaper", "pdfScale", "pdfTitolo", "pdfVersione"].forEach((id) => ok(dentro.indexOf('id="' + id + '"') < 0, id + " NON sta dentro «Altre opzioni»"));
+  ["pdfScelte", "pdfPaper", "pdfScale", "pdfTitolo", "pdfVersione", "pdfStatoDoc", "pdfOrient", "pdfAreaRow"].forEach((id) => ok(dentro.indexOf('id="' + id + '"') < 0, id + " NON sta dentro «Altre opzioni» (dal lotto 2 stanno in «Formato e scala» e «Nome e versione»)"));
   ok(/<summary[^>]*>[\s\S]*?Altre opzioni/.test(dentro), "il riassunto dice «Altre opzioni»");
   ok(/id="pdfAltreN"/.test(dentro), "con il contatore delle opzioni cambiate");
 });
@@ -23928,6 +23928,20 @@ t("Esporta a pulsanti (lotto 1): «Cosa cambia» e «Altri file» sono pulsanti 
   ok(/\.pdf-export:not\(\.m1\) \.pdf-exp-actions>\.pdf-altri\{display:none\}/.test(css), "sul computer il vecchio bottone «Altri file» esce dal piede");
   ok(/\.pdf-export:not\(\.m1\) #pdfAltriMenu #pdfAltPngBox\{display:none\}/.test(css), "la voce PNG del gruppo si nasconde sul computer (resta il bottone del piede)");
   ok(html.indexOf('id="pdfAltriBtn"') > -1 && html.indexOf('id="pdfAltriMenu"') > -1, "il bottone e il gruppo restano nel markup (telefono)");
+});
+t("Esporta a pulsanti (lotto 2): «Formato e scala» e «Nome e versione» sono pulsanti con pannello corto; verso e area nel primo, stato nel secondo; i controlli restano gli stessi", () => {
+  const m = _modaleV1(), css = readFileSync(join(root, "src/styles.css"), "utf8");
+  ["pxFormato", "pxNomeVer"].forEach((id) => ok(new RegExp('<details[^>]*id="' + id + '"[^>]*>').test(m) && /class="px-altre px-corto"/.test(_fra(m, 'id="' + id + '"').slice(-0) ) || new RegExp('<details class="px-altre px-corto" id="' + id + '"').test(m), id + " è un <details class=px-altre px-corto>"));
+  const f = _fra(m, 'id="pxFormato"', 'id="pxNomeVer"'), n = _fra(m, 'id="pxNomeVer"', 'id="prodNudge"');
+  ["pdfPaper", "pdfScale", "pdfScaleCustom", "pdfOrient", "pdfAreaRow", "pdfAreaBtn"].forEach((id) => ok(f.indexOf('id="' + id + '"') > -1, id + " sta in «Formato e scala» (stesso id)"));
+  ["pdfTitolo", "pdfVersione", "pdfStatoDoc", "pdfFileName"].forEach((id) => ok(n.indexOf('id="' + id + '"') > -1, id + " sta in «Nome e versione» (stesso id)"));
+  ok(/id="pxFormatoN"/.test(f) && /id="pxNomeVerN"/.test(n), "ogni pulsante ha il suo segno «N cambiata»");
+  const it = readFileSync(join(root, "i18n/it.json"), "utf8"), en = readFileSync(join(root, "i18n/en.json"), "utf8");
+  ok(/"esporta\.formatoEScala": "Formato e scala"/.test(it) && /"esporta\.nomeEVersione": "Nome e versione"/.test(it) && /"esporta\.formatoEScala"/.test(en) && /"esporta\.nomeEVersione"/.test(en), "etichette in italiano e in inglese");
+  ok(/stato:"", lingua:docLingua\(\), unita:docUnita\(\), orient:"auto"/.test(appjs) && /area:false,/.test(appjs), "il contatore di «Altre opzioni» non conta più stato, verso e area");
+  ok(/_b\("pxFormatoN"/.test(appjs) && /_b\("pxNomeVerN"/.test(appjs), "i segni dei due pulsanti si calcolano dai controlli veri");
+  ok(/px-corto-on/.test(appjs) && /--px-pan-h/.test(appjs) && /ResizeObserver/.test(appjs), "il pannello corto lascia l'anteprima sotto (px-corto-on, --px-pan-h, ResizeObserver)");
+  ok(/\.pdf-export:not\(\.m1\)\.px-corto-on \.pdf-exp-main\{padding-top:var\(--px-pan-h/.test(css) && /\.pdf-export:not\(\.m1\)\.px-corto-on \.pdf-sheet\{min-height:0;--px-prev-h:max\(120px/.test(css), "CSS: anteprima sotto il pannello, più bassa, mai sotto 120 px");
 });
 t("Esporta: «Scarica immagine (PNG)» sta in vista accanto a «Scarica PDF», secondario, stesso gestore del PNG di sempre", () => {
   const m = _modaleV1(), foot = _fra(m, 'class="pdf-exp-foot"', 'id="pdfInvitoSalva"');
