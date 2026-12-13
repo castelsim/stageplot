@@ -6759,7 +6759,7 @@ t("intestazione 881-1700 px: titolo, versioni e stato cedono prima del gruppo Es
   const blk = css.slice(i, i + 1800);
   ok(/@media \(min-width:881px\) and \(max-width:1700px\)\{\s*header input#titolo\{min-width:64px\}\s*header select\.hdr-status\{flex:0 \.5 auto;min-width:56px\}/.test(blk), "regole di cessione");
   ok(/max-width:1100px\)\{ header select\.hdr-status\{min-width:44px\}/.test(blk), "gradino 1100");
-  ok(/\.hdr-variants\{display:inline-flex;align-items:center;height:32px;min-width:0;flex:0 1 auto;max-width:260px\}/.test(css) && /\.alt-n\{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis\}/.test(css), "alternative: il pulsante cede col NOME (…), «· v7» e il pallino restano");
+  ok(/\.hdr-variants\{display:inline-flex;align-items:center;height:32px;min-width:62px;flex:0 1 auto;max-width:260px\}/.test(css) && /\.alt-n\{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis\}/.test(css), "alternative: il pulsante cede col NOME (…), «· v7» e il pallino restano");
   ok(!/@media[^{]*max-width:880px[^{]*\{[^}]*#snapSel/.test(blk), "sotto 881 px non si tocca");
 });
 /* Revisione 25/09: col corpo minimo via CSS (origine al centro del testo) i nomi ruotati con

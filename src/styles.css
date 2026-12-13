@@ -4979,11 +4979,11 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
 @media (min-width:881px) and (max-width:1300px){ #bFit{display:none} #helpMenu .mi-fit{display:flex} }
 /* sotto i 1100 px il selettore dell'aggancio si accorcia (ellissi) e il gruppo Esporta non lo copre più */
 @media (min-width:881px) and (max-width:1100px){ header #snapSel{width:74px;max-width:74px;text-overflow:ellipsis} header #docLangSel{width:58px} header .snapwrap .snapchev{display:none} header .snapwrap{padding:6px 7px} }
-/* il marchio si riduce al simbolo quando le schede delle varianti non ci stanno (lo decide barraSoloAttiva) */
 
 /* ALTERNATIVE (13/12/2026, lotto «A+B»): UN pulsante nell'intestazione «Nome · v7 ▾», la tendina (mockup B) e la finestra «Tutte le versioni…» (mockup A).
    Il pulsante non cresce con i nomi lunghi: il NOME si accorcia con «…», «· v7» e il pallino restano sempre interi. */
-.hdr-variants{display:inline-flex;align-items:center;height:32px;min-width:0;flex:0 1 auto;max-width:260px}
+.hdr-variants{display:inline-flex;align-items:center;height:32px;min-width:62px;flex:0 1 auto;max-width:260px}
+.hdr-variants:has(.alt-n){min-width:104px}   /* con un nome: il nome cede con «…» ma «· v7 ▾» e il pallino restano interi */
 .hdr-variants[hidden]{display:none}
 .alt-btn{display:inline-flex;align-items:center;gap:7px;height:30px;min-width:0;max-width:100%;padding:0 10px 0 11px;border:1px solid var(--border);border-radius:999px;background:var(--n-100);color:var(--text);font:600 13px var(--font-ui);cursor:pointer;white-space:nowrap}
 .alt-btn:hover{background:var(--surface)}
