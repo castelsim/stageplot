@@ -6786,7 +6786,7 @@ t("anteprima dei progetti: frecce grandi ai lati, «3 di 16», tasti ovunque, l'
   ok(/\.cloudRiga\.cp-corrente\{/.test(stylesCss), "la riga corrente si vede");
 });
 t("Duplica apre la copia nell'editor", () => {
-  const f = appjs.slice(appjs.indexOf("function dupProject(id){"), appjs.indexOf("function renameProject(id){"));
+  const f = appjs.slice(appjs.indexOf("function dupProject(id,"), appjs.indexOf("function renameProject(id){"));
   ok(/\.insert\(\{[^}]*\}\)\.select\("id"\)\.single\(\)/.test(f), "l'inserimento restituisce l'id della copia");
   ok(/if\(nuovo && \/\^\[0-9a-f-\]\{36\}\$\/i\.test\(String\(nuovo\)\)\) openProject\(nuovo\);/.test(f), "e la copia si apre con la strada di «Apri»");
 });
@@ -6802,7 +6802,7 @@ t("anteprima grande: blocca resta nella finestra, misura fissa", () => {
   ok(/#confirmModal\{z-index:300\}/.test(stylesCss) && /#cloudPrev\{position:fixed;inset:0;z-index:210/.test(stylesCss), "la conferma del blocco sta sopra l'anteprima");
 });
 t("elenco progetti: miniature leggere, sicure, e anteprima grande", () => {
-  const f = appjs.slice(appjs.indexOf("function loadProjects(){"), appjs.indexOf("function openProject(id){"));
+  const f = appjs.slice(appjs.indexOf("function loadProjects(){"), appjs.indexOf("function openProject(id,"));
   ok(/select\("id,title,updated_at,share_token,is_locked"\)/.test(f) && !/thumbnail/.test(f), "la lista resta leggera: niente immagini nella query dell'elenco");
   const g = appjs.slice(appjs.indexOf("var miniature={}, miniatureInCorso=false;"), appjs.indexOf("try{ window.__cloudAnteprima="));
   ok(/mancano\.slice\(i,i\+6\)/.test(g) && /select\("id,thumbnail"\)\.in\("id"/.test(g), "le miniature arrivano dopo, a gruppi di 6");
@@ -16879,7 +16879,7 @@ t("revisione 26/09: spia col nome nascosto, nota PDF, Duplica, miniature", () =>
   ok(/delete copy\.pdfEsportato;/.test(appjs), "una variante nuova non eredita «Ultimo PDF»");
   const d = { variants: [{ state: { pdfEsportato: { at: "x", firma: "y" }, items: [] } }] };
   A.senzaNotaPdf(d); ok(!d.variants[0].state.pdfEsportato, "Duplica e copia da link tolgono la nota");
-  const dup = appjs.slice(appjs.indexOf("function dupProject(id){"), appjs.indexOf("function renameProject(id){"));
+  const dup = appjs.slice(appjs.indexOf("function dupProject(id,"), appjs.indexOf("function renameProject(id){"));
   ok(/if\(id===cloudCurrentId && typeof window\.flushCloudAutosave==="function"[\s\S]{0,200}window\.flushCloudAutosave\(function\(ok\)\{[\s\S]{0,120}if\(ok\) leggiECopia\(\)/.test(dup), "il progetto aperto si salva prima di copiarlo");
   ok(/if\(!parte\.length && modalOpen\(\) && authStill\(reqUser,reqAuth\)\) setTimeout\(caricaMiniature, 0\);/.test(appjs), "a giro finito le miniature cambiate si ricaricano");
   ok(/svg\.addEventListener\("pointerleave", function\(\)\{ if\(_hovLbl\)/.test(appjs), "uscendo dal palco il nome evidenziato si spegne");
@@ -36779,7 +36779,96 @@ t("Lotto 6 (E-1): l'elenco ha ricerca (da PROGETTI_RICERCA_MIN progetti), titolo
   ok(/\.cloudTitolo\{[^}]*-webkit-line-clamp:2/.test(stylesCss), "due righe al massimo (17/11, 2° passo: poi troncamento al centro)");
   ok(/\.cloudTitolo\{[^}]*overflow-wrap:break-word/.test(stylesCss) && !/\.cloudTitolo\{[^}]*overflow-wrap:anywhere/.test(stylesCss), "non si spezza a metà parola");
   ok(/class="cloudAzioni"/.test(srcUX) && /\.cloudRiga \.cloudAzioni\{flex:1 0 100%/.test(stylesCss), "azioni su una riga propria sul telefono");
-  ok(/cloudCerca=""; if\(modalEl\)/.test(srcUX), "chiudendo la finestra la ricerca si azzera");
+  ok(/cloudCerca=""; cloudFiltro=""; if\(modalEl\)/.test(srcUX), "chiudendo la finestra la ricerca si azzera");
+});
+/* ═══ Varianti, lotto 1 «Elenco più pulito» (13/12/2026): menu «⋯», Duplica… a scelta, «Prove e bozze», miniatura ereditata, Elimina con conferma ═══ */
+t("Lotto 1 elenco: «Prove e bozze» riconosce PROVA, Senza titolo, «— copia» e «(copia)», e non scambia per prova un titolo vero", () => {
+  const sì = ["PROVA ONLINE 270", "prova bozza", "Senza titolo", "", "  ", "Concerto di Natale — copia", "Concerto di Natale - copia", "Concerto di Natale (copia)", "Concerto – Copia"];
+  const no = ["Provence in concerto", "Concerto di Natale", "Copia di lavoro del palco", "Il Senzatitolo band", "Orchestra completa v3", "Provando a suonare"];
+  sì.forEach((x) => ok(A.progettoProvaBozza({ title: x }), "prova/bozza: «" + x + "»"));
+  no.forEach((x) => ok(!A.progettoProvaBozza({ title: x }), "progetto vero: «" + x + "»"));
+  ok(A.progettoProvaBozza({}) && A.progettoProvaBozza(undefined), "senza titolo né oggetto: bozza");
+});
+t("Lotto 1 elenco: il filtro è SOLO visivo (non toglie niente dalla lista di origine) e «Tutti» le lascia tutte", () => {
+  const L = [{ id: 1, title: "PROVA 1" }, { id: 2, title: "Tour 2027" }, { id: 3, title: "Senza titolo" }];
+  const prima = JSON.stringify(L);
+  eq(A.progettiFiltraTipo(L, "prove").map((x) => x.id), [1, 3], "solo prove e bozze");
+  eq(A.progettiFiltraTipo(L, "").length, 3, "tutti");
+  eq(A.progettiFiltraTipo(L, "qualunque").length, 3, "filtro sconosciuto = tutti, mai una lista vuota per errore");
+  eq(JSON.stringify(L), prima, "la lista di origine non cambia");
+  eq(A.progettiFiltraTipo(undefined, "prove").length, 0, "senza lista: vuota, nessun errore");
+});
+t("Lotto 1 elenco: il titolo di un nuovo progetto non finisce mai in «— copia»", () => {
+  eq(A.titoloBaseNuovoProgetto("Tour 2027 — copia"), "Tour 2027", "tolto «— copia»");
+  eq(A.titoloBaseNuovoProgetto("Tour 2027 (copia)"), "Tour 2027", "tolto «(copia)»");
+  eq(A.titoloBaseNuovoProgetto("Tour 2027"), "Tour 2027", "un titolo normale resta");
+  eq(A.titoloBaseNuovoProgetto(""), "Senza titolo", "vuoto → Senza titolo");
+  eq(A.titoloNuovoProgettoProposto("Tour 2027 — copia"), "Tour 2027 – ", "proposta da completare, col trattino in fondo");
+  eq(A.titoloNuovoProgettoScelto("Tour 2027 – Orchestra ridotta", "Tour 2027"), "Tour 2027 – Orchestra ridotta", "titolo completato: com'è");
+  eq(A.titoloNuovoProgettoScelto("Tour 2027 – ", "Tour 2027"), "Tour 2027", "proposta non completata: tolto il trattino in fondo");
+  eq(A.titoloNuovoProgettoScelto("   ", "Tour 2027 — copia"), "Tour 2027", "vuoto → titolo base, senza «copia»");
+  ok(A.titoloNuovoProgettoScelto("x".repeat(300), "T").length === 120, "al massimo 120 caratteri, come la colonna");
+  [A.titoloNuovoProgettoProposto("A — copia"), A.titoloNuovoProgettoScelto("", "B (copia)")].forEach((x) => ok(!/copia/i.test(x), "mai «copia» nel titolo: " + x));
+});
+t("Lotto 1 elenco: la conferma di Elimina nomina il progetto, dice del link e che è DEFINITIVO", () => {
+  const conLink = A.eliminaProgettoTesto({ title: "Orchestra ridotta", share_token: "tok" });
+  const senza = A.eliminaProgettoTesto({ title: "Orchestra ridotta", share_token: null });
+  ok(conLink.title.includes("Orchestra ridotta") && senza.title.includes("Orchestra ridotta"), "il titolo nomina il progetto");
+  ok(/DEFINITIVA/.test(conLink.message) && /DEFINITIVA/.test(senza.message), "dice in chiaro che è definitiva");
+  ok(/link condiviso/.test(conLink.message) && /non potrà più aprirlo/.test(conLink.message), "con link: lo dice");
+  ok(!/non potrà più aprirlo/.test(senza.message) && /Non ha link/.test(senza.message), "senza link: lo dice");
+  eq(conLink.icon, "trash", "icona del cestino (rossa)"); eq(conLink.confirmText, "Elimina", "pulsante Elimina");
+  ok(A.eliminaProgettoTesto(undefined).title.includes("Senza titolo"), "progetto non trovato: nessun errore");
+  const en = A.eliminaProgettoTesto; ok(typeof en === "function", "funzione pura esposta");
+});
+t("Lotto 1 elenco: nella riga resta in vista solo «Apri» + «⋯»; rinomina, duplica, link, blocca ed elimina stanno nel menu", () => {
+  const riga = appjs.slice(appjs.indexOf('class="cloudAzioni"'), appjs.indexOf('class="cloudAzioni"') + 9000);
+  const iApri = riga.indexOf('class="cloudOpen"'), iMore = riga.indexOf('class="cloudMore"'), iMenu = riga.indexOf('class="cloudMenu"');
+  ok(iApri > 0 && iMore > iApri && iMenu > iMore, "ordine: Apri, ⋯, menu");
+  const dopoMenu = riga.slice(iMenu);
+  ["cloudRename", "cloudDup", "cloudShareRow", "cloudLock", "cloudDel"].forEach((c) => {
+    ok(dopoMenu.indexOf('class="' + c) > 0, c + " è dentro il menu");
+    ok(riga.slice(0, iMenu).indexOf('class="' + c) < 0, c + " non è più in vista nella riga");
+  });
+  ok(/class="cloudMenu"[^>]*hidden/.test(riga), "il menu parte chiuso (hidden)");
+  ok(/aria-haspopup="true" aria-expanded="false"/.test(riga), "⋯ dichiara di aprire un menu");
+  ok(/cloudMenu>button::after\{content:attr\(data-lbl\)/.test(stylesCss), "le voci del menu scritte per esteso (data-lbl)");
+});
+t("Lotto 1 elenco: i filtri «Tutti» e «Prove e bozze» ci sono, partono su Tutti e si azzerano chiudendo la finestra", () => {
+  ok(/cloudFiltro="";/.test(appjs) && /function filtriHtml\(\)/.test(appjs), "stato e riga dei filtri");
+  ok(/progettiFiltraTipo\(progettiFiltra\(cloudProjects, cloudCerca\), cloudFiltro\)/.test(appjs), "il filtro si compone con la ricerca");
+  ok(/function closeModal\(\)\{ cloudCerca=""; cloudFiltro="";/.test(appjs), "chiudendo la finestra il filtro si spegne");
+  ok(/aria-pressed="/.test(appjs.slice(appjs.indexOf("function filtriHtml"), appjs.indexOf("function filtriHtml") + 900)), "i filtri dichiarano lo stato (aria-pressed)");
+});
+t("Lotto 1 elenco: Duplica… sceglie fra nuova versione e nuovo progetto; la copia eredita la miniatura e non si chiama più «— copia»", () => {
+  const dup = appjs.slice(appjs.indexOf("function dupProject"), appjs.indexOf("function dupProject") + 2600);
+  ok(!/— copia/.test(dup) && !/\+" copia"/.test(dup), "dupProject non scrive «— copia»");
+  ok(/select\("data,title,venue_image,thumbnail"\)/.test(dup), "legge la miniatura dell'originale");
+  ok(/thumbnail:r\.data\.thumbnail\|\|null/.test(dup), "e la scrive nella copia");
+  ok(/titoloNuovoProgettoScelto\(titoloScelto, r\.data\.title\)/.test(dup), "titolo scelto da chi duplica");
+  ok(/cloudDup"\), function\(b\)\{ b\.addEventListener\("click", function\(\)\{ duplicaScelta\(/.test(appjs), "il pulsante apre la scelta, non copia subito");
+  const sc = appjs.slice(appjs.indexOf("function duplicaScelta"), appjs.indexOf("function duplicaScelta") + 4200);
+  ok(/value="versione" checked/.test(sc), "la scelta di serie è «nuova versione in questo progetto»");
+  ok(/if\(id===cloudCurrentId\)\{ closeModal\(\); nuovaVersione\(\); \}/.test(sc), "progetto aperto: la versione nasce subito");
+  ok(/else openProject\(id, function\(\)\{ nuovaVersione\(\); \}\)/.test(sc), "progetto chiuso: lo si apre e poi si crea la versione");
+  ok(/dupProject\(id, nomeScelto\)/.test(sc), "nuovo progetto col nome scritto");
+  const op = appjs.slice(appjs.indexOf("function openProject"), appjs.indexOf("function openProject") + 4500);
+  ok(/function openProject\(id, dopo\)/.test(op) && /if\(typeof dopo==="function"\) setTimeout/.test(op), "l'azione «dopo» parte solo a progetto aperto");
+});
+t("Lotto 1 elenco: Elimina resta DEFINITIVO e passa dalla conferma col nome; il lucchetto vale come prima", () => {
+  const dp = appjs.slice(appjs.indexOf("function delProject"), appjs.indexOf("function delProject") + 4200);
+  ok(/window\.confirmDialog\(eliminaProgettoTesto\(pj\)\)/.test(dp), "delProject usa la conferma che nomina il progetto");
+  ok(/projectDeleteGuard\(pj\)==="sblocca"/.test(dp), "la guardia del lucchetto è ancora prima");
+  ok(/\.delete\(\)\.eq\("id",id\)/.test(dp), "nessun dato nuovo né migrazione: l'eliminazione è quella di sempre (il Cestino è il lotto 6)");
+});
+t("Lotto 1 elenco: i testi nuovi esistono in italiano e in inglese con gli stessi segnaposto", () => {
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+  const chiavi = Object.keys(it).filter((k) => k.startsWith("lista."));
+  ok(chiavi.length >= 25, "chiavi lista.*: " + chiavi.length);
+  chiavi.forEach((k) => {
+    ok(en[k] && en[k].length, "inglese: " + k);
+    eq((it[k].match(/\{[a-z]+\}/g) || []).sort(), (en[k].match(/\{[a-z]+\}/g) || []).sort(), "segnaposto uguali: " + k);
+  });
 });
 t("Lotto 6 (E-2/E-3): Nuovo, Apri copia e Apri progetto non sono rossi; i dialoghi che eliminano o sostituiscono senza rete restano rossi", () => {
   eq(A.cfmClassi("info"), { ico: "cfm-ico neutro", ok: "btn primary" }, "info: neutro");
@@ -37496,7 +37585,7 @@ t("Orchestre ORC16d A: aprire /app/?p=<uuid> (o tornare dal login) è un'apertur
   eq(A.orcAperturaInCorso("", null), false); eq(A.orcAperturaInCorso("?p=abc", ""), false, "non è un uuid"); eq(A.orcAperturaInCorso("?view=t&p=" + id, null), false, "?view= resta autorevole");
   const m = appjs.slice(appjs.indexOf("function maybeAskStageSize(explicit){"));
   ok(/if\(!explicit && window\.__orcApertura\) return;/.test(m.slice(0, 400)), "la richiesta automatica aspetta; quella esplicita («Palco») no");
-  ok(/function openProject\(id\)\{\s*if\(!sb \|\| !cloudUser\) return;\s*window\.__orcApertura=false;/.test(appjs), "all'apertura la guardia si spegne");
+  ok(/function openProject\(id, dopo\)\{[^\n]*\n\s*if\(!sb \|\| !cloudUser\) return;\s*window\.__orcApertura=false;/.test(appjs), "all'apertura la guardia si spegne");
   ok(leggiTemplate().includes("function orcAperturaInCorso("), "sta nel sorgente, non solo nel generato");
 });
 t("Orchestre ORC16d A: ricerca che perdona i refusi — solo se l'esatta non trova, parole corte mai corrette", () => {

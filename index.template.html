@@ -3398,6 +3398,14 @@ function diType(it){ return (it&&it.diType==="attiva")?"attiva":"passiva"; }
    Supabase) è impianto attorno a questa decisione. Un progetto bloccato NON si elimina — si offre
    lo sblocco, e l'eliminazione resta una scelta successiva. Progetto sconosciuto: si tratta come
    sbloccato, perché il cestino nasce dalla riga e quella riga esiste. (25/08) */
+/* Lotto 1: testo della conferma «Elimina». PURA. `pj` = riga dell'elenco ({title, share_token}). Il Cestino non c'è ancora: si dice in chiaro. */
+function eliminaProgettoTesto(pj){
+  var titolo=String((pj&&pj.title)||"Senza titolo").slice(0,120), link=!!(pj&&pj.share_token);
+  return { icon:"trash",
+    title:uiT("lista.elimTitolo",{titolo:titolo}),
+    message:uiT("lista.elimDefinitivo")+" "+(link?uiT("lista.elimConLink"):uiT("lista.elimSenzaLink")),
+    confirmText:uiT("lista.elimina") };
+}
 function projectDeleteGuard(pj){ return (pj && pj.is_locked) ? "sblocca" : "elimina"; }
 /* Solo gli strumenti che nel catalogo hanno DAVVERO un pickup e possono andare in DI. Ci stavano
    anche contrabbasso, violoncello, vlnpost e violapost: ma quelli sono POSTAZIONI D'ORCHESTRA
@@ -42372,6 +42380,27 @@ function progettiFiltra(lista, q){
     return parole.every(function(w){ return t.indexOf(w)>=0; });
   });
 }
+/* Lotto 1 «Elenco più pulito» (13/12/2026). Funzioni PURE: la riga e le finestre le usano, i test le provano.
+   «Prove e bozze» è un'euristica sul TITOLO, solo visiva: non cancella e non sposta niente. */
+function progettoProvaBozza(p){
+  var t=progettiNorm(p&&p.title!=null?p.title:"").trim();
+  if(!t) return true;
+  return /^prova\b/.test(t) || /^senza titolo\b/.test(t) || /(\s[\u2014\u2013-]\s*copia|\(copia\))\s*$/.test(t);
+}
+function progettiFiltraTipo(lista, tipo){
+  return tipo==="prove" ? (lista||[]).filter(progettoProvaBozza) : (lista||[]).slice();
+}
+/* Titolo base di un nuovo progetto per un altro organico: mai «— copia», si toglie anche quello ereditato. */
+function titoloBaseNuovoProgetto(titolo){
+  var t=String(titolo==null?"":titolo).trim().replace(/\s*(?:[\u2014\u2013-]\s*copia|\(copia\))\s*$/i,"").trim();
+  return t||"Senza titolo";
+}
+function titoloNuovoProgettoProposto(titolo){ return titoloBaseNuovoProgetto(titolo)+" \u2013 "; }
+/* Il titolo scelto nella finestra «Duplica…»: tolti spazi e trattino lasciati in fondo; vuoto = il titolo base. */
+function titoloNuovoProgettoScelto(scritto, titolo){
+  var t=String(scritto==null?"":scritto).replace(/[\s\u2014\u2013-]+$/,"").trim();
+  return (t||titoloBaseNuovoProgetto(titolo)).slice(0,120);
+}
 var PROGETTI_RICERCA_MIN=5;   /* sotto questa soglia l'elenco si legge tutto: la casella servirebbe solo a far rumore */
 /* Lotto 6: azioni che non distruggono niente (Nuovo, Apri copia, Apri progetto) non sono rosse: il progetto
    salvato resta e prima si crea un punto di ripristino. Rosso solo per ciò che toglie davvero (icona warn/trash). */
@@ -52688,7 +52717,7 @@ function maybeAskStageSize(explicit){
      frase falsa, e su rete lenta quegli istanti bastano per chiudere la finestra e non tornare.
      Tre stati, non due: "attesa" finché la risposta non arriva, "errore" se non arriva. */
   var cloudProjectsStato="attesa";
-  var cloudCerca="";   /* lotto 6: parole cercate nel titolo, solo mentre la finestra è aperta */
+  var cloudCerca="", cloudFiltro="";   /* lotto 1 (13/12): «prove» = solo prove e bozze, vista soltanto */   /* lotto 6: parole cercate nel titolo, solo mentre la finestra è aperta */
   var authGeneration=0, authUserId=null;
   /* Funzioni avanzate nell'account (14/09): la scelta segue la persona su computer e telefono. Sta nei
      metadati dell'utente; Orchestre ne legge solo `full_name` e `name` (0041, 0048, 0055), quindi una
@@ -52943,7 +52972,40 @@ function maybeAskStageSize(explicit){
   }
   function modalOpen(){ return modalEl && modalEl.style.display!=="none"; }
   function openModal(){ if(!modalEl) return; modalEl.style.display="flex"; renderModal(); if(cloudUser) loadProjects(); }
-  function closeModal(){ cloudCerca=""; if(modalEl) modalEl.style.display="none"; var pv=document.getElementById("cloudPrev"); if(pv) pv.hidden=true; }
+  function closeModal(){ cloudCerca=""; cloudFiltro=""; if(modalEl) modalEl.style.display="none"; var pv=document.getElementById("cloudPrev"); if(pv) pv.hidden=true; }
+
+  /* Lotto 1: due filtri, «Tutti» e «Prove e bozze». Compaiono solo se c'è almeno una prova o una bozza (o il filtro è acceso). */
+  function filtriHtml(){
+    var nProve=cloudProjects.filter(progettoProvaBozza).length;
+    if(!nProve && cloudFiltro!=="prove") return "";
+    function chip(f,testo){ var on=(cloudFiltro===f); return '<button type="button" class="cloudFiltro'+(on?' on':'')+'" data-f="'+f+'" aria-pressed="'+(on?'true':'false')+'">'+esc(testo)+'</button>'; }
+    return '<div class="cloudFiltri" role="group" aria-label="'+esc(uiT("lista.filtri"))+'">'+chip("",uiT("lista.filtroTutti",{n:cloudProjects.length}))+chip("prove",uiT("lista.filtroProve",{n:nProve}))+'</div>';
+  }
+  /* Menu «⋯» di una riga: si apre accanto al pulsante (fixed, per non essere tagliato dallo scorrimento della finestra). */
+  function chiudiMenuRiga(){
+    if(!bodyEl) return;
+    Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudMenu:not([hidden])"), function(m){
+      m.hidden=true; var b=m.parentNode&&m.parentNode.querySelector(".cloudMore"); if(b) b.setAttribute("aria-expanded","false"); });
+  }
+  function apriMenuRiga(btn){
+    var m=btn.parentNode.querySelector(".cloudMenu"); if(!m) return;
+    var gia=!m.hidden; chiudiMenuRiga(); if(gia) return;
+    m.hidden=false; btn.setAttribute("aria-expanded","true");
+    var r=btn.getBoundingClientRect(), mw=m.offsetWidth, mh=m.offsetHeight, vw=window.innerWidth, vh=window.innerHeight;
+    var left=Math.max(8, Math.min(r.right-mw, vw-mw-8)), top=r.bottom+4;
+    if(top+mh>vh-8) top=Math.max(8, r.top-mh-4);
+    m.style.left=left+"px"; m.style.top=top+"px";
+    var primo=m.querySelector("button"); if(primo) primo.focus();
+  }
+  if(!window.__cloudMenuGlobali){
+    window.__cloudMenuGlobali=true;
+    document.addEventListener("click", function(e){ if(!(e.target&&e.target.closest&&e.target.closest(".cloudMenu, .cloudMore"))) chiudiMenuRiga(); }, true);
+    document.addEventListener("keydown", function(e){
+      if(e.key!=="Escape" || !bodyEl) return;
+      var aperto=bodyEl.querySelector(".cloudMenu:not([hidden])"); if(!aperto) return;
+      var b=aperto.parentNode.querySelector(".cloudMore"); chiudiMenuRiga(); if(b) b.focus(); e.stopPropagation(); e.preventDefault();
+    }, true);
+  }
 
   function renderModal(){
     if(!bodyEl) return;
@@ -52964,26 +53026,29 @@ function maybeAskStageSize(explicit){
     }
     var rows="";
     if(cloudProjects.length){
-      var visibili=progettiFiltra(cloudProjects, cloudCerca);
-      if(!visibili.length) rows='<p style="color:var(--text-3);margin:10px 0 0" role="status">Nessun progetto con «'+esc(cloudCerca)+'» nel titolo.</p>';
+      var visibili=progettiFiltraTipo(progettiFiltra(cloudProjects, cloudCerca), cloudFiltro);
+      if(!visibili.length) rows='<p style="color:var(--text-3);margin:10px 0 0" role="status">'+(cloudCerca.trim()?'Nessun progetto con «'+esc(cloudCerca)+'» nel titolo.':esc(uiT("lista.nessunaProva")))+'</p>';
       else rows=visibili.map(function(p){
         var cur = p.id===cloudCurrentId, pid=esc(p.id);
         return '<div class="cloudRiga" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--border)">'+
           '<button type="button" class="cloudThumb attesa" data-id="'+pid+'" aria-label="Anteprima di '+esc(p.title||"Senza titolo")+'"><img alt=""></button>'+
           '<div class="cloudTesto" style="flex:1;min-width:0">'+
             '<div class="cloudTitolo" title="'+esc(p.title||"Senza titolo")+'" data-full="'+esc(p.title||"")+'"><span class="ct-t">'+esc(p.title)+'</span>'+(cur?' <span style="color:var(--success);font-weight:500">• aperto</span>':'')+'</div>'+
-            '<div style="font-size:12px;color:var(--text-3)">'+esc(fmtDate(p.updated_at))+'</div>'+
+            '<div style="font-size:12px;color:var(--text-3)">'+esc(fmtDate(p.updated_at))+(p.share_token?' · '+esc(uiT("lista.linkAttivo")):'')+(p.is_locked?' · '+esc(uiT("lista.bloccato")):'')+'</div>'+
           '</div>'+
           '<div class="cloudAzioni" style="display:flex;align-items:center;gap:2px;margin-left:auto">'+
           '<button class="cloudOpen" data-id="'+pid+'" style="border:1px solid var(--border-strong);background:var(--surface);color:var(--text);border-radius:7px;padding:6px 11px;font-weight:600;cursor:pointer">Apri</button>'+
-          '<button class="cloudRename" data-id="'+pid+'" title="Rinomina" aria-label="Rinomina" style="border:none;background:none;cursor:pointer;color:var(--text-2);display:inline-flex;align-items:center;padding:4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>'+
-          '<button class="cloudDup" data-id="'+pid+'" title="Duplica" aria-label="Duplica" style="border:none;background:none;cursor:pointer;color:var(--text-2);display:inline-flex;align-items:center;padding:4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>'+
-          '<button class="cloudShareRow'+(p.share_token?' is-shared':'')+'" data-id="'+pid+'" title="'+(p.share_token?'Condiviso · clicca per gestire':'Condividi con un link')+'" aria-label="Condividi con un link" style="border:none;background:none;cursor:pointer;display:inline-flex;align-items:center;padding:4px;border-radius:var(--r-md);position:relative"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>'+
-          '<button class="cloudLock" data-id="'+pid+'" data-locked="'+(p.is_locked?1:0)+'" title="'+(p.is_locked?"Progetto bloccato · clicca per sbloccare":"Blocca progetto")+'" aria-label="'+(p.is_locked?"Sblocca progetto":"Blocca progetto")+'" style="border:none;background:none;cursor:pointer;color:'+(p.is_locked?"var(--warning)":"var(--text-2)")+';display:inline-flex;align-items:center;padding:4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="'+(p.is_locked?"M7 11V7a5 5 0 0 1 10 0v4":"M7 11V7a5 5 0 0 1 9.9-1")+'"/></svg></button>'+
+          '<button type="button" class="cloudMore" data-id="'+pid+'" aria-haspopup="true" aria-expanded="false" title="'+esc(uiT("lista.altreAzioni"))+'" aria-label="'+esc(uiT("lista.altreAzioniDi",{titolo:p.title||"Senza titolo"}))+'"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="width:18px;height:18px"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>'+
+          '<div class="cloudMenu" role="group" aria-label="'+esc(uiT("lista.altreAzioni"))+'" hidden>'+
+          '<button class="cloudRename" data-lbl="'+esc(uiT("lista.rinomina"))+'" data-id="'+pid+'" title="Rinomina" aria-label="Rinomina" style="border:none;background:none;cursor:pointer;color:var(--text-2);display:inline-flex;align-items:center;padding:4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>'+
+          '<button class="cloudDup" data-lbl="'+esc(uiT("lista.duplica"))+'" data-id="'+pid+'" title="Duplica" aria-label="Duplica" style="border:none;background:none;cursor:pointer;color:var(--text-2);display:inline-flex;align-items:center;padding:4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>'+
+          '<button class="cloudShareRow'+(p.share_token?' is-shared':'')+'" data-lbl="'+esc((p.share_token?uiT("lista.linkMenuAttivo"):uiT("lista.link")))+'" data-id="'+pid+'" title="'+(p.share_token?'Condiviso · clicca per gestire':'Condividi con un link')+'" aria-label="Condividi con un link" style="border:none;background:none;cursor:pointer;display:inline-flex;align-items:center;padding:4px;border-radius:var(--r-md);position:relative"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>'+
+          '<button class="cloudLock" data-lbl="'+esc((p.is_locked?uiT("lista.sblocca"):uiT("lista.blocca")))+'" data-id="'+pid+'" data-locked="'+(p.is_locked?1:0)+'" title="'+(p.is_locked?"Progetto bloccato · clicca per sbloccare":"Blocca progetto")+'" aria-label="'+(p.is_locked?"Sblocca progetto":"Blocca progetto")+'" style="border:none;background:none;cursor:pointer;color:'+(p.is_locked?"var(--warning)":"var(--text-2)")+';display:inline-flex;align-items:center;padding:4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="'+(p.is_locked?"M7 11V7a5 5 0 0 1 10 0v4":"M7 11V7a5 5 0 0 1 9.9-1")+'"/></svg></button>'+
           /* Sul progetto bloccato il cestino resta CLICCABILE — un bottone disabilitato e muto sembra
              rotto e non insegna niente — ma si annuncia per quello che è: premendolo si arriva alla
              finestra che offre lo sblocco, non all'eliminazione. */
-          '<button class="cloudDel" data-id="'+pid+'" title="'+(p.is_locked?"Bloccato · va sbloccato prima di eliminarlo":"Elimina")+'" aria-label="'+(p.is_locked?"Progetto bloccato: sbloccalo prima di eliminarlo":"Elimina")+'" style="border:none;background:none;cursor:pointer;color:'+(p.is_locked?"var(--text-3)":"var(--danger)")+';display:inline-flex;align-items:center;padding:4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>'+
+          '<span class="cloudMenuSep" aria-hidden="true"></span><button class="cloudDel" data-lbl="'+esc(uiT("lista.eliminaMenu"))+'" data-id="'+pid+'" title="'+(p.is_locked?"Bloccato · va sbloccato prima di eliminarlo":"Elimina")+'" aria-label="'+(p.is_locked?"Progetto bloccato: sbloccalo prima di eliminarlo":"Elimina")+'" style="border:none;background:none;cursor:pointer;color:'+(p.is_locked?"var(--text-3)":"var(--danger)")+';display:inline-flex;align-items:center;padding:4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>'+
+          '</div>'+
           '</div>'+
         '</div>';
       }).join("");
@@ -53001,6 +53066,7 @@ function maybeAskStageSize(explicit){
       '</div>'+
       '<p style="color:var(--text-3);font-size:12px;margin:0 0 8px">I tuoi progetti si salvano online automaticamente mentre lavori (V. stato accanto al nome del progetto).</p>'+
       (cloudProjects.length>=PROGETTI_RICERCA_MIN ? '<input type="search" id="cloudCerca" class="cloudCerca" placeholder="Cerca per titolo…" aria-label="Cerca un progetto per titolo" autocomplete="off" value="'+esc(cloudCerca)+'">' : '')+
+      filtriHtml()+
       '<div style="margin-top:10px">'+rows+'</div>'+
       '<details class="cloudCopie"><summary>Versione, copia, punto di ripristino: che differenza c\'è?</summary><p>'+esc(FRASE_COPIE)+'</p></details>'+
       '<a href="#" id="cloudRubrica" style="display:block;margin-top:12px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">La mia rubrica…</a>'+
@@ -53018,7 +53084,11 @@ function maybeAskStageSize(explicit){
     Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudOpen"), function(b){ b.addEventListener("click", function(){ openProject(b.getAttribute("data-id")); }); });
     Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudRename"), function(b){ b.addEventListener("click", function(){ renameProject(b.getAttribute("data-id")); }); });
     Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudDel"), function(b){ b.addEventListener("click", function(){ delProject(b.getAttribute("data-id")); }); });
-    Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudDup"), function(b){ b.addEventListener("click", function(){ dupProject(b.getAttribute("data-id")); }); });
+    Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudDup"), function(b){ b.addEventListener("click", function(){ duplicaScelta(b.getAttribute("data-id")); }); });
+    Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudMore"), function(b){ b.addEventListener("click", function(){ apriMenuRiga(b); }); });
+    Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudMenu"), function(m){ m.addEventListener("click", function(e){ if(e.target.closest("button")) chiudiMenuRiga(); }); });
+    Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudFiltro"), function(b){ b.addEventListener("click", function(){ cloudFiltro=b.getAttribute("data-f")||""; renderModal(); }); });
+    var corpo=bodyEl.parentNode; if(corpo && !corpo.__menuScroll){ corpo.__menuScroll=true; corpo.addEventListener("scroll", chiudiMenuRiga, true); }
     Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudShareRow"), function(b){ b.addEventListener("click", function(){ shareRow(b.getAttribute("data-id")); }); });
     Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudLock"), function(b){ b.addEventListener("click", function(){ toggleLock(b.getAttribute("data-id"), b.getAttribute("data-locked")==="1"); }); });
     Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudThumb"), function(b){ b.addEventListener("click", function(){ if(!b.classList.contains("vuota")) apriAnteprima(b.getAttribute("data-id"), b); }); });
@@ -53525,7 +53595,7 @@ function maybeAskStageSize(explicit){
       });
   }
 
-  function openProject(id){
+  function openProject(id, dopo){   /* `dopo`: azione da fare a progetto aperto (lotto 1: «nuova versione» da Duplica…); se l'apertura è annullata non parte */
     if(!sb || !cloudUser) return;
     window.__orcApertura=false;   /* da qui in poi la guardia della richiesta del palco non serve: il progetto si apre (o dà errore) */
     if(paloTemporaneoAttivo()) return custEditorAvvisa();   /* editor «Crea elemento» aperto: prima si chiude */
@@ -53562,6 +53632,7 @@ function maybeAskStageSize(explicit){
             var localOk=persistLocalState(); if(localOk!==false) persistVenueImg();
             if(window.applyProjLock) window.applyProjLock(!!r.data.is_locked);   /* bloccato → editor sola-lettura */
             toast(r.data.is_locked?"✓ Progetto aperto (bloccato · sola lettura).":"✓ Progetto aperto."); closeModal();
+            if(typeof dopo==="function") setTimeout(function(){ try{ dopo(); }catch(_e){} }, 0);
           }catch(e){ toast(paloTemporaneoAttivo() ? custEditorMsg() : "Il progetto salvato non è valido.", true); }
         });
       });
@@ -53598,8 +53669,9 @@ function maybeAskStageSize(explicit){
       loadProjects(); cb(w.data.id);
     }, function(e){ cb(null, e&&e.message); });
   }
-  /* Duplica (richiesta Simone 08/07): copia integrale del progetto con titolo " — copia" */
-  function dupProject(id){
+  /* Duplica (richiesta Simone 08/07): copia integrale del progetto. Dal 13/12 (lotto 1) il titolo lo sceglie chi duplica,
+     mai «— copia», e la copia eredita la miniatura dell'originale (prima restava grigia fino al primo salvataggio). */
+  function dupProject(id, titoloScelto){
     if(!sb || !cloudUser) return;
     var requestUser=cloudUser.id, requestAuth=authGeneration;
     /* Il progetto APERTO si salva prima di copiarlo (revisione 26/09): la copia si apre subito, e chi aveva
@@ -53614,14 +53686,14 @@ function maybeAskStageSize(explicit){
     }
     leggiECopia();
     function leggiECopia(){
-    sb.from("stageplot_projects").select("data,title,venue_image").eq("id",id).single().then(function(r){
+    sb.from("stageplot_projects").select("data,title,venue_image,thumbnail").eq("id",id).single().then(function(r){
       if(!authStill(requestUser,requestAuth)) return;
       if(r.error || !r.data){ toast("Duplicazione non riuscita.", true); return; }
-      var t=(((r.data.title||"Senza titolo")+" — copia")).slice(0,120);
-      sb.from("stageplot_projects").insert({ user_id:requestUser, schema_version:SCHEMA_VERSION, title:t, data:togliChiaviCondivisione(typeof senzaNotaPdf==="function"?senzaNotaPdf(r.data.data):r.data.data), venue_image:r.data.venue_image||null }).select("id").single().then(function(w){   /* la copia tiene la planimetria */
+      var t=titoloNuovoProgettoScelto(titoloScelto, r.data.title);
+      sb.from("stageplot_projects").insert({ user_id:requestUser, schema_version:SCHEMA_VERSION, title:t, data:togliChiaviCondivisione(typeof senzaNotaPdf==="function"?senzaNotaPdf(r.data.data):r.data.data), venue_image:r.data.venue_image||null, thumbnail:r.data.thumbnail||null }).select("id").single().then(function(w){   /* la copia tiene la planimetria */
         if(!authStill(requestUser,requestAuth)) return;
         if(w.error){ toast("Duplicazione non riuscita: "+w.error.message, true); return; }
-        toast("Copia creata: "+t);
+        toast("Progetto creato: "+t);
         loadProjects();
         /* …e si apre (26/09, Simone: «se faccio duplica si deve aprire in automatico»). Chi duplica lo fa
            per lavorare sulla copia: la si apre con la stessa strada di «Apri», che salva prima il
@@ -53631,6 +53703,51 @@ function maybeAskStageSize(explicit){
       });
     });
     }
+  }
+  /* «Duplica…» (lotto 1, 13/12/2026): due cose diverse che prima si confondevano. Una nuova versione nello STESSO progetto
+     (stesso organico, altra disposizione) o un NUOVO progetto per un altro organico. La scelta di serie è la prima. */
+  function duplicaScelta(id){
+    if(!sb || !cloudUser) return;
+    var pj=cloudProjects.filter(function(x){ return x.id===id; })[0]; if(!pj) return;
+    var ov=document.getElementById("dupModal");
+    if(!ov){
+      ov=document.createElement("div"); ov.id="dupModal";
+      ov.style.cssText="position:fixed;inset:0;z-index:320;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:18px";
+      ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-labelledby","dupTit");
+      ov.innerHTML='<div class="dupBox">'+
+        '<h3 id="dupTit"></h3>'+
+        '<label class="dupOpz"><input type="radio" name="dupTipo" value="versione" checked><span><b id="dupA"></b><small id="dupAd"></small></span></label>'+
+        '<label class="dupOpz"><input type="radio" name="dupTipo" value="progetto"><span><b id="dupB"></b><small id="dupBd"></small></span></label>'+
+        '<div id="dupNomeBox" hidden><label for="dupNome" id="dupNomeL"></label><input id="dupNome" type="text" maxlength="120" autocomplete="off"></div>'+
+        '<div class="dupAz"><button id="dupAnnulla" type="button" class="btn"></button><button id="dupCrea" type="button" class="btn primary"></button></div></div>';
+      document.body.appendChild(ov);
+      ov.addEventListener("click", function(e){ if(e.target===ov) ov.style.display="none"; });
+    }
+    var titolo=pj.title||"Senza titolo";
+    ov.querySelector("#dupTit").textContent=uiT("lista.dupTitolo",{titolo:titolo});
+    ov.querySelector("#dupA").textContent=uiT("lista.dupVersione"); ov.querySelector("#dupAd").textContent=uiT("lista.dupVersioneDett");
+    ov.querySelector("#dupB").textContent=uiT("lista.dupProgetto"); ov.querySelector("#dupBd").textContent=uiT("lista.dupProgettoDett");
+    ov.querySelector("#dupNomeL").textContent=uiT("lista.dupNome");
+    ov.querySelector("#dupAnnulla").textContent=uiT("lista.annulla"); ov.querySelector("#dupCrea").textContent=uiT("lista.crea");
+    var radios=ov.querySelectorAll('input[name="dupTipo"]'), box=ov.querySelector("#dupNomeBox"), nome=ov.querySelector("#dupNome");
+    radios[0].checked=true; box.hidden=true; nome.value=titoloNuovoProgettoProposto(titolo);
+    function tipo(){ return radios[1].checked ? "progetto" : "versione"; }
+    function aggiorna(){ box.hidden=(tipo()!=="progetto"); if(!box.hidden){ nome.focus(); try{ nome.setSelectionRange(nome.value.length,nome.value.length); }catch(_e){} } }
+    Array.prototype.forEach.call(radios, function(r){ r.onchange=aggiorna; });
+    ov.style.display="flex";
+    function close(){ ov.style.display="none"; }
+    function crea(){
+      var t=tipo(), nomeScelto=nome.value; close();
+      if(t==="progetto"){ dupProject(id, nomeScelto); return; }
+      /* nuova versione nello stesso progetto: se è già aperto la si crea qui, altrimenti lo si apre e poi si crea */
+      if(id===cloudCurrentId){ closeModal(); nuovaVersione(); }
+      else openProject(id, function(){ nuovaVersione(); });
+    }
+    ov.querySelector("#dupAnnulla").onclick=close;
+    ov.querySelector("#dupCrea").onclick=crea;
+    nome.onkeydown=function(e){ if(e.key==="Enter"){ e.preventDefault(); crea(); } };
+    ov.onkeydown=function(e){ if(e.key==="Escape"){ e.stopPropagation(); close(); } };
+    setTimeout(function(){ try{ radios[0].focus(); }catch(_e){} }, 30);
   }
   /* Rinomina un progetto dalla lista "I miei progetti" (Simone 14/07): modale custom (niente prompt nativo),
      update del solo title su Supabase; se è il progetto aperto aggiorna anche il titolo in UI. */
@@ -53730,9 +53847,8 @@ function maybeAskStageSize(explicit){
       return;
     }
     if(typeof window.confirmDialog==="function"){
-      window.confirmDialog({ icon:"trash", title:"Eliminare questo progetto?",
-        message:"Il progetto salvato online verrà rimosso definitivamente. L'azione non è reversibile.",
-        confirmText:"Elimina" }).then(function(ok){ if(ok) go(); });
+      /* lotto 1 (13/12): la conferma NOMINA il progetto, dice se ha un link condiviso e che è DEFINITIVO (il Cestino arriva dopo) */
+      window.confirmDialog(eliminaProgettoTesto(pj)).then(function(ok){ if(ok) go(); });
     } else if(typeof window.confirm!=="function" || window.confirm("Eliminare questo progetto salvato online?")){
       go();
     }
