@@ -4737,8 +4737,11 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
   .pdf-export.m1.m1-opz .pdf-exp-main{display:none}
   .pdf-export.m1.m1-opz #pdfProBtn{display:none !important}
   .pdf-export.m1 .px-altre>summary,.pdf-export.m1 .px-bar{display:none}
-  .pdf-export.m1 .px-altre{border:0;padding:0;margin:0;background:none}
-  .pdf-export.m1 .px-altre .px-altre-in{display:block;padding:0}
+  .pdf-export.m1 .px-altre:not(#pdfDiff){border:0;padding:0;margin:0;background:none}
+  .pdf-export.m1 .px-altre .px-altre-in{display:block}
+  /* «Cosa cambia» sul telefono resta il riquadro di prima (.pdf-diff); «Altre opzioni» tiene il rientro di main (2px 12px 12px) */
+  .pdf-export.m1 #pdfDiff.px-altre{margin:10px 0;padding:10px 12px;border:1px solid var(--border,#e5e7eb);border-radius:10px;background:var(--surface-2,#f8fafc)}
+  .pdf-export.m1 #pdfDiff .px-altre-in{padding:0}
   .pdf-export.m1 #pdfAltriFile{display:none !important}
   /* «Altri file» dentro Opzioni: elenco sempre aperto; il PNG c'e' gia' come tasto grande */
   .pdf-export.m1 #pdfAltriBtn,.pdf-export.m1 #pdfAltPngBox{display:none}
@@ -4854,6 +4857,8 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
   /* «Cosa cambia» e «Altri file»: un pannello a una colonna (la barra con «Fatto» sta in cima) */
   .pdf-export:not(.m1) :is(#pdfDiff,#pdfAltriFile)[open] .px-altre-in{display:flex;flex-direction:column;align-items:stretch;gap:8px}
   .pdf-export:not(.m1) :is(#pdfDiff,#pdfAltriFile)[open] .px-altre-in>.btn{align-self:flex-start}
+  /* tema chiaro: «Copia testo» e le voci di «Altri file» hanno lo stesso sfondo del pannello: si riconoscono solo con sfondo e bordo propri */
+  .pdf-export:not(.m1) :is(#pdfDiff,#pdfAltriFile)[open] .px-altre-in .btn{background:var(--surface);border:1px solid var(--border-strong)}
   .pdf-export:not(.m1) #pdfAltre .px-altre-in>:is(.px-tabs,#pdfAllegati,#pdfTechBox,#pdfProBtn,#pdfTechRow,#pdfAreaRow,#pdfDocUnitaHint,#pdfVersioneFrase,#pdfQrRow,#pdfHdrRow,#m1AltriHost,#pdfListaFmt,#pdfCambiFmt,#pdfOrgOrd,#pdfOutFmt){grid-column:1 / -1}
 }
 /* la nota di scala nel piede ripeteva la riga in alto («A4 · 1:100 · N pagine»): resta solo ciò che richiede una scelta (non entra, nomi piccoli) */
@@ -4864,7 +4869,8 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
 
 /* ============ ESPORTA A PULSANTI (12/12/2026, lotto 1) ============
    «Cosa cambia» e «Altri file» seguono il modello di «Altre opzioni»: pulsante a sinistra, pannello a destra, «Fatto». */
-#pdfDiff.px-altre{margin:0;padding:0}
+/* sul computer «Cosa cambia» e' un pulsante nella riga: niente riquadro (sul telefono resta quello di .pdf-diff) */
+.pdf-export:not(.m1) #pdfDiff.px-altre{margin:0;padding:0}
 #pdfDiff.px-altre[hidden]{display:none}
 #pdfDiff.px-altre>summary,#pdfAltriFile>summary,#pxFormato>summary,#pxNomeVer>summary{min-height:44px;font-size:15px}
 .px-bar{margin:0 0 4px}
