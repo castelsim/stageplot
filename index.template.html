@@ -8379,6 +8379,11 @@ function varianteFiglieDi(nome){
   return out;
 }
 /* la riga «cosa è cambiato» di una versione: etichetta, non disegno: si scrive anche su una Inviata o Superata. true = fatto (o già così) */
+/* «Cosa è cambiato» e «nata da» sono note interne di chi lavora: chi apre il link (o ne fa una copia) non le tiene. Toglie i due campi da ogni scena di un documento arrivato dal link condiviso (lavora sul documento che riceve). */
+function senzaNoteInterne(doc){
+  if(doc && typeof doc==="object"){ if(Array.isArray(doc.variants)) doc.variants.forEach(function(v){ if(v && v.state && typeof v.state==="object"){ delete v.state.cosaCambiato; delete v.state.nataDa; } }); if(doc.cosaCambiato!==undefined) delete doc.cosaCambiato; if(doc.nataDa!==undefined) delete doc.nataDa; }
+  return doc;
+}
 function versioneNotaScrivi(id, testo){
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return false; }
   var t=String(testo==null?"":testo).normalize("NFC").replace(/\s+/g," ").trim().slice(0,120), v=null;
@@ -8458,7 +8463,24 @@ function alternativeFinestraHtml(sel, ver){
     '<div class="alt-righe" role="list">'+righe+'</div><div class="alt-piedi">'+piedi+'</div></div></div></div>';
 }
 var altFin={sel:"", ver:""};
-function chiudiFinestraAlternative(){ var o=document.getElementById("altWin"); if(o){ try{ if(o.contains(document.activeElement)) document.activeElement.blur(); }catch(_e){} o.remove(); } }
+/* Tastiera (rilettura Opus 13/12): la finestra è modale — Tab e Maiusc+Tab girano dentro, Esc la chiude da qualunque punto, alla chiusura il fuoco torna al pulsante */
+function altFinestraTasto(e){
+  var o=document.getElementById("altWin"); if(!o) return;
+  if(e.key==="Escape"){ e.stopPropagation(); e.preventDefault(); chiudiFinestraAlternative(); return; }
+  if(e.key!=="Tab") return;
+  var f=[].slice.call(o.querySelectorAll("button:not([disabled]),input:not([disabled]),select,[tabindex]:not([tabindex='-1'])")).filter(function(x){ return x.offsetParent!==null || x===document.activeElement; });
+  if(!f.length){ e.preventDefault(); return; }
+  var a=document.activeElement, i=f.indexOf(a);
+  if(!o.contains(a)){ e.preventDefault(); f[e.shiftKey ? f.length-1 : 0].focus(); }
+  else if(e.shiftKey && i<=0){ e.preventDefault(); f[f.length-1].focus(); }
+  else if(!e.shiftKey && i===f.length-1){ e.preventDefault(); f[0].focus(); }
+}
+function chiudiFinestraAlternative(){
+  var o=document.getElementById("altWin");
+  document.removeEventListener("keydown", altFinestraTasto, true);
+  if(o){ try{ if(o.contains(document.activeElement)) document.activeElement.blur(); }catch(_e){} o.remove();
+    setTimeout(function(){ try{ var b=document.getElementById("altBtn"), a=document.activeElement; if(b && b.offsetParent!==null && (!a || a===document.body)) b.focus(); }catch(_e){} }, 0); }   /* se subito dopo si apre un'altra finestra, il suo fuoco (30 ms) vince */
+}
 function disegnaFinestraAlternative(){
   var o=document.getElementById("altWin"); if(!o) return;
   var h=alternativeFinestraHtml(altFin.sel, altFin.ver); if(!h){ chiudiFinestraAlternative(); return; }
@@ -8497,9 +8519,9 @@ function apriFinestraAlternative(chiave){
     if(vr && !e.target.closest("input")){ var nid=vr.getAttribute("data-vsel"); if(nid!==altFin.ver){ altFin.ver=nid; disegnaFinestraAlternative(); var inp=document.querySelector("#altWin .alt-nota"); if(inp) inp.focus(); } }
   });
   o.addEventListener("change", function(e){ var t=e.target.closest(".alt-nota"); if(t){ versioneNotaScrivi(t.getAttribute("data-nota"), t.value); } });
+  document.addEventListener("keydown", altFinestraTasto, true);
   o.addEventListener("keydown", function(e){
-    if(e.key==="Escape"){ e.stopPropagation(); chiudiFinestraAlternative(); }
-    else if(e.key==="Enter" && e.target.classList && e.target.classList.contains("alt-nota")){ e.preventDefault(); e.target.blur(); }
+    if(e.key==="Enter" && e.target.classList && e.target.classList.contains("alt-nota")){ e.preventDefault(); e.target.blur(); }
   });
   setTimeout(function(){ try{ var f=o.querySelector(".alt-vr.picked .alt-nota") || o.querySelector(".alt-x"); if(f) f.focus(); }catch(_e){} }, 30);
 }
@@ -8554,6 +8576,13 @@ function confirmDeleteVariant(id){
     var r=t.getBoundingClientRect();
     menu.style.top=(r.bottom+6)+"px"; menu.style.left=Math.max(8, Math.min(r.left, innerWidth-menu.offsetWidth-8, innerWidth-250))+"px";
     menu.hidden=false; t.setAttribute("aria-expanded","true");
+    setTimeout(function(){ var f=menu.querySelector(".alt-row.on") || menu.querySelector(".mi"); if(f && !menu.hidden) f.focus(); }, 0);
+  });
+  if(menu) menu.addEventListener("keydown", function(e){
+    var k=e.key; if(k!=="ArrowDown" && k!=="ArrowUp" && k!=="Home" && k!=="End") return;
+    var f=[].slice.call(menu.querySelectorAll(".mi")).filter(function(x){ return x.offsetParent!==null; }); if(!f.length) return;
+    e.preventDefault(); var i=f.indexOf(document.activeElement);
+    f[(k==="Home") ? 0 : (k==="End") ? f.length-1 : (k==="ArrowDown") ? (i+1)%f.length : (i<=0 ? f.length-1 : i-1)].focus();
   });
   if(menu) menu.addEventListener("click", function(e){
     var go=e.target.closest("[data-vgo]");
@@ -8567,7 +8596,7 @@ function confirmDeleteVariant(id){
   /* l'attiva può essere cambiata dall'ultimo disegno: ci si passa sopra e l'avviso si ricalcola (solo se cambia) */
   if(bar){ bar.addEventListener("mouseenter", rinfrescaAvvisiVarianti); bar.addEventListener("focusin", rinfrescaAvvisiVarianti); }
   document.addEventListener("click", function(e){ if(menu && !menu.hidden && !e.target.closest("#variantMenu") && !e.target.closest("#variantBar")) chiudiMenu(); });
-  document.addEventListener("keydown", function(e){ if(e.key==="Escape") chiudiMenu(); });
+  document.addEventListener("keydown", function(e){ if(e.key==="Escape" && menu && !menu.hidden){ var dentro=menu.contains(document.activeElement); chiudiMenu(); if(dentro){ var b=document.getElementById("altBtn"); if(b) b.focus(); } } });
   var mst=document.getElementById("mVarStato");
   if(mst) mst.addEventListener("change", function(){ setProjectStatus(this.value); });
 })();
@@ -12607,7 +12636,7 @@ function pdfRiepilogoPagine(titoli){
 function pdfRigaRiepilogo(paperKey, N, nPagine, d, corta){
   var p=[String(paperKey||"a4").toUpperCase(), N ? "1:"+N : "non entra", nPagine+(corta ? " pag." : (nPagine===1 ? " pagina" : " pagine"))];
   var v=versioneNumero();
-  if(v){ p.push("v"+v); p.push(corta ? dataGgMmAaaa(d||new Date(),"/").slice(0,5) : dataGgMmAaaa(d||new Date(),"/")); }
+  if(v){ var _alt=(typeof varianteCorrente==="function") ? varianteCorrente() : ""; p.push((_alt ? (corta ? _alt.slice(0,18) : _alt)+" \u00b7 " : "")+"v"+v); p.push(corta ? dataGgMmAaaa(d||new Date(),"/").slice(0,5) : dataGgMmAaaa(d||new Date(),"/")); }
   var st=statoDocEtichetta(); if(st) p.push(st);
   /* Lingua e unità del documento (V1, 23/11): si dicono SOLO quando non sono quelle di serie, così la riga di sempre non cambia */
   if(typeof docLingua==="function" && docLingua()==="en") p.push("English");
@@ -43253,10 +43282,10 @@ function numeraVersioni(){
   try{ punto = typeof saveVersion==="function" && saveVersion("Prima di numerare le versioni",true)===true; }catch(_numErr){ punto=false; }
   if(!punto){ if(window.__toast) window.__toast("Punto di ripristino non creato: i numeri restano come sono.", true); return false; }
   /* le versioni chiuse tengono il loro numero; le Bozze prendono, nell'ordine della barra, i numeri liberi */
-  /* dal 13/12/2026 per alternativa: ognuna numera le sue versioni da 1 */
-  var altDi=function(v){ return varianteNomePulito(v.state && v.state.variante).toLowerCase(); }, usati={};
+  /* dal 13/12/2026 solo l'ALTERNATIVA APERTA: le Bozze delle altre possono essere già uscite come PDF e non si toccano */
+  var altDi=function(v){ return varianteNomePulito(v.state && v.state.variante).toLowerCase(); }, aperta=altDi(activeVarObj()||{}), usati={};
   VARIANTS.forEach(function(v,i){ if(v.state && versioneChiusa(v.state)){ var k=altDi(v); (usati[k]=usati[k]||{})[versioneNumeroDi(v,i).n]=true; } });
-  var prossimoDi={}; VARIANTS.forEach(function(v){ if(!v.state || versioneChiusa(v.state)) return; var k=altDi(v), u=usati[k]||{}, pr=prossimoDi[k]||1; while(u[pr]) pr++; v.state.versione=Math.min(pr, VERSIONE_MAX); prossimoDi[k]=pr+1; });
+  var prossimoDi={}; VARIANTS.forEach(function(v){ if(!v.state || versioneChiusa(v.state) || altDi(v)!==aperta) return; var k=altDi(v), u=usati[k]||{}, pr=prossimoDi[k]||1; while(u[pr]) pr++; v.state.versione=Math.min(pr, VERSIONE_MAX); prossimoDi[k]=pr+1; });
   var att=activeVarObj(); if(att && att.state && state) state.versione=att.state.versione;   /* lo stato vivo segue la scheda attiva */
   if(typeof setEventInputs==="function") setEventInputs();
   persistLocalState(); if(window.scheduleCloudAutosave) scheduleCloudAutosave();
@@ -43266,7 +43295,7 @@ function numeraVersioni(){
 }
 function confermaNumeraVersioni(){
   var ask={ icon:"info", title:"Numerare le versioni 1, 2, 3…?", confirmText:"Numera",
-    message:"Le Bozze prendono i numeri liberi nell'ordine della barra; le versioni chiuse (Inviata, Approvata, Superata) tengono il loro. I nomi restano. Prima si crea un punto di ripristino: File → Punti di ripristino…" };
+    message:"Le Bozze di questa alternativa prendono i numeri liberi nell'ordine della barra; le versioni chiuse (Inviata, Approvata, Superata) tengono il loro. I nomi restano. Prima si crea un punto di ripristino: File → Punti di ripristino…" };
   if(typeof window.confirmDialog==="function") window.confirmDialog(ask).then(function(ok){ if(ok) numeraVersioni(); });
   else numeraVersioni();
 }
@@ -43374,7 +43403,7 @@ function varianteRinomineModo(g){
 function nuovaVariante(opz){
   opz=opz||{};
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return false; }
-  if(versioneNumeroNuovo()>VERSIONE_MAX){ if(window.__toast) window.__toast(uiT("var.maxVersioni",{n:VERSIONE_MAX}), true); return false; }
+  if(versioneNumeroNuovo(opz.nome)>VERSIONE_MAX){ if(window.__toast) window.__toast(uiT("var.maxVersioni",{n:VERSIONE_MAX}), true); return false; }
   var gAtt=varianteGruppoAttivo(), err=varianteNuovaControllo(opz.nome, opz.attuale, gAtt);
   if(err){ if(window.__toast) window.__toast(varianteErrTesto(err), true); return false; }
   varianteConLinkControllati(function(condiviso){
@@ -43495,10 +43524,11 @@ function promptRinominaVariante(){
    Regole (PROGETTO §4.2, §11): la sorgente di «+» è l'ULTIMA versione per numero, quella del menu è la scheda aperta; prima si allinea il cloud (un
    salvataggio in sospeso si completa, un conflitto ferma tutto); le versioni che c'erano non cambiano di un byte; un link di condivisione attivo
    non chiede conferme sul link (dal 25/11 è fisso alla versione condivisa, lotto «link fisso»). Nulla si scrive nel cloud da qui: crea l'autosave di sempre, condizionale. */
-function versioneUltimaId(){
+function versioneUltimaId(alt){   /* `alt` (13/12): nome di un'alternativa ("" = senza nome); non dato = quella aperta. Non c'è nessuna versione dentro? null */
   /* Varianti (lotto 4): «Nuova versione» copia l'ultima DELLA STESSA variante. Una scheda a nome libero senza numero («Primo tempo») non ha una variante
      con altre versioni: lì vale com'era, l'ultima per numero di tutto il progetto. */
   var g=(VARIANTS.length>1 && typeof varianteGruppoAttivo==="function") ? varianteGruppoAttivo() : null, solo=(g && g.chiave.slice(0,2)!=="l:") ? g.idx : null;
+  if(alt!==undefined){ var an=varianteNomePulito(alt).toLowerCase(); solo=[]; VARIANTS.forEach(function(v,i){ if(varianteNomePulito((variantStateOf(v.id)||v.state||{}).variante).toLowerCase()===an) solo.push(i); }); }
   var best=null, bn=-1; VARIANTS.forEach(function(v,i){ if(solo && solo.indexOf(i)<0) return; var n=versioneNumeroDi(v,i).n; if(n>=bn){ bn=n; best=v.id; } });   /* a pari numero, la scheda più a destra */
   return best;
 }
@@ -43527,7 +43557,8 @@ function allineaCloudPoi(cb, opz){
 /* «+ Versione» (srcId vuoto: l'ultima per numero) e «Nuova versione da questa» (la scheda aperta) */
 function nuovaVersione(srcId){
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return; }
-  if(versioneNumeroNuovo()>VERSIONE_MAX){ if(window.__toast) window.__toast("Hai raggiunto il numero massimo di versioni ("+VERSIONE_MAX+").", true); return; }
+  var _sorg=null; if(srcId){ VARIANTS.forEach(function(v){ if(v.id===srcId) _sorg=v; }); } else { var _ui=versioneUltimaId(); VARIANTS.forEach(function(v){ if(v.id===_ui) _sorg=v; }); }
+  if(versioneNumeroNuovo(_sorg ? varianteNomeDi(varianteSchedaVista(_sorg)) : undefined)>VERSIONE_MAX){ if(window.__toast) window.__toast("Hai raggiunto il numero massimo di versioni ("+VERSIONE_MAX+").", true); return; }
   allineaCloudPoi(function(){
     syncActiveVariant();
     var da=srcId || versioneUltimaId(), id=createVariant(null, da);
@@ -43592,7 +43623,7 @@ function importaVersioneDaDocumento(prepared, nomeFile){
   copy.shareOpts=shareOptsDoc();
   copy.versione=nuovoN; copy.status="bozza"; delete copy.statusAt; delete copy.pdfEsportato; copy.approval={by:"",at:""};
   delete copy.variante; delete copy.nataDa; delete copy.cosaCambiato;   /* lotto 4: una scena che arriva da fuori non entra da sola in una variante del progetto (la scelta della variante è del lotto «Importa») */
-  var ult=null, ui=versioneUltimaId(); VARIANTS.forEach(function(v){ if(v.id===ui) ult=v; });
+  var ult=null, ui=versioneUltimaId(""); VARIANTS.forEach(function(v){ if(v.id===ui) ult=v; });
   if(ult && ult.state && ult.state.storico) copy.storico=JSON.parse(JSON.stringify(ult.state.storico)); else delete copy.storico;
   var id=newVarId();
   VARIANTS.push({ id:id, name:"Versione "+nuovoN, state:copy });
@@ -52310,6 +52341,7 @@ function gallery(){
     if(!concludi()) return;
     document.body.classList.remove("consult-pending");
     document.body.classList.add("viewmode");
+    senzaNoteInterne(d.data);   /* le note interne (cosa è cambiato, nata da) non arrivano a chi guarda */
     importProject(JSON.stringify(d.data),{keepCloud:true,persist:false,autosave:false});
     titoloDelLink(d);   /* il nome attuale del progetto, non quello rimasto dentro il file */
     if(window.__applyVenueImage) window.__applyVenueImage(d.venue_image);   /* planimetria dalla colonna dedicata (0013) */
@@ -54109,7 +54141,7 @@ function maybeAskStageSize(explicit){
         }
         var prepared, copyTitle=("Copia di "+(d.title||"progetto")).slice(0,120), copyData, copyVenue;
         try{
-          prepared=prepareDoc(JSON.parse(JSON.stringify(d.data)));   /* validazione isolata: nessun commit locale */
+          prepared=prepareDoc(JSON.parse(JSON.stringify(senzaNoteInterne(d.data))));   /* validazione isolata: nessun commit locale */
           var active=prepared.variants.filter(function(v){ return v.id===prepared.active; })[0];
           if(active) active.state.titolo=copyTitle;
           copyData=JSON.parse(JSON.stringify(documentEnvelope(prepared.active,prepared.variants,prepared.extra),stateReplacer));

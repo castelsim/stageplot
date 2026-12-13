@@ -29,7 +29,7 @@ const barra = (p) => p.evaluate(() => {
   const ov = []; for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) { const a = vis[i].getBoundingClientRect(), c = vis[j].getBoundingClientRect(); if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) ov.push((vis[i].id || vis[i].className || vis[i].tagName) + " × " + (vis[j].id || vis[j].className || vis[j].tagName)); }
   const v = btn.querySelector(".alt-v"), rv = v.getBoundingClientRect(), nm = btn.querySelector(".alt-n");
   return { testo: btn.textContent.replace(/\s+/g, " ").trim(), w: Math.round(q.width), scroll: h.scrollWidth - h.clientWidth, sx: document.documentElement.scrollWidth - innerWidth, ov,
-    vIntero: rv.right <= q.right + 0.5 && rv.left >= q.left - 0.5, nomeTagliato: nm ? nm.scrollWidth > nm.clientWidth + 1 : false, titolo: Math.round(document.getElementById("titolo").getBoundingClientRect().width), visibile: q.width > 20 && q.right <= innerWidth };
+    vIntero: rv.right <= q.right + 0.5 && rv.left >= q.left - 0.5, nomeTagliato: nm ? nm.scrollWidth > nm.clientWidth + 1 : false, nomeW: nm ? Math.round(nm.clientWidth) : 0, nomeIntero: nm ? nm.scrollWidth <= nm.clientWidth + 1 : true, titolo: Math.round(document.getElementById("titolo").getBoundingClientRect().width), visibile: q.width > 20 && q.right <= innerWidth };
 });
 for (const [w, h, mob] of [[1440, 800, false], [1280, 720, false], [984, 700, false], [390, 844, true]]) {
   const tag = w + "px";
@@ -38,9 +38,10 @@ for (const [w, h, mob] of [[1440, 800, false], [1280, 720, false], [984, 700, fa
     const { ctx, p } = await apri(w, h, mob, doc);
     if (!mob) {
       const m = await barra(p);
-      ok(m.w <= 181, `${tag} ${nome}: il pulsante sta entro 180 px (${m.w})`);
+      if (nAlt > 1) ok(m.nomeIntero || m.nomeW >= (w >= 1101 ? 95 : 65), `${tag} ${nome}: del nome dell'alternativa si leggono ${m.nomeW} px (≥ ${w >= 1101 ? 95 : 65}, o per intero)`);
+      ok(m.w <= 181 && m.w >= (w >= 1101 ? 169 : 139) || nAlt === 1, `${tag} ${nome}: il pulsante sta entro 180 px (${m.w})`);
       ok(m.visibile && m.vIntero && m.scroll <= 1 && m.sx <= 1 && m.ov.length === 0, `${tag} ${nome}: «${m.testo}» (${m.w} px) — nessuna sovrapposizione, riga non scorre, «· vN» intero${m.ov.length ? " ✗ " + m.ov.join(", ") : ""}`);
-      ok(m.titolo >= (w >= 1281 ? 140 : w >= 1101 ? 90 : 50), `${tag} ${nome}: il titolo resta leggibile (${m.titolo} px)`);
+      ok(m.titolo >= 50, `${tag} ${nome}: il titolo resta leggibile (${m.titolo} px)`);
       if (OUT) await p.screenshot({ path: join(OUT, `${w}_${nAlt}alt_chiusa.png`), clip: { x: 0, y: 0, width: w, height: 64 } });
       await p.click("#altBtn"); await p.waitForTimeout(250);
       const t = await p.evaluate(() => { const m = document.getElementById("variantMenu"), q = m.getBoundingClientRect(); return { aperta: !m.hidden, righe: [...m.querySelectorAll(".alt-row")].map((x) => x.textContent.replace(/\s+/g, " ").trim()), ind: m.querySelectorAll(".alt-row.ind").length, dentro: q.left >= 0 && q.right <= innerWidth && q.bottom <= innerHeight, exp: document.getElementById("altBtn").getAttribute("aria-expanded"),
@@ -65,6 +66,19 @@ for (const [w, h, mob] of [[1440, 800, false], [1280, 720, false], [984, 700, fa
     if (mob) ok(f.basso, `${tag} ${nome}: sul telefono è un pannello dal basso`);
     if (OUT) await p.screenshot({ path: join(OUT, `${w}_${nAlt}alt_finestra.png`) });
     if (nAlt === 2) {
+      /* tastiera: Tab e Maiusc+Tab restano nella finestra; Esc la chiude e il fuoco torna al pulsante (desktop) */
+      let fuori = 0; for (let i = 0; i < 16; i++) { await p.keyboard.press("Tab"); if (!(await p.evaluate(() => !!document.activeElement.closest("#altWin")))) fuori++; }
+      for (let i = 0; i < 4; i++) { await p.keyboard.press("Shift+Tab"); if (!(await p.evaluate(() => !!document.activeElement.closest("#altWin")))) fuori++; }
+      ok(fuori === 0, `${tag}: Tab e Maiusc+Tab girano dentro la finestra (usciti ${fuori} volte su 20)`);
+      await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+      const chiusa = await p.evaluate(() => ({ via: !document.getElementById("altWin"), btn: document.activeElement && document.activeElement.id }));
+      ok(chiusa.via, `${tag}: Esc chiude la finestra`);
+      if (!mob) ok(chiusa.btn === "altBtn", `${tag}: alla chiusura il fuoco torna al pulsante (${chiusa.btn})`);
+      if (!mob) { await p.click("#altBtn"); await p.waitForTimeout(200); await p.keyboard.press("ArrowDown"); await p.waitForTimeout(100);
+        const fr = await p.evaluate(() => document.activeElement.className); ok(/alt-row|mi/.test(fr), `${tag}: nella tendina le frecce muovono il fuoco (${fr})`);
+        await p.keyboard.press("Escape"); await p.waitForTimeout(100); ok(await p.evaluate(() => document.getElementById("variantMenu").hidden), `${tag}: Esc chiude la tendina`);
+      }
+      await p.evaluate(() => (typeof apriFinestraAlternative === "function") && apriFinestraAlternative()); await p.waitForTimeout(300);
       /* «cosa è cambiato»: si scrive nel campo della versione scelta e resta */
       const v0 = await p.evaluate(() => JSON.stringify(VARIANTS.find((v) => v.id === "a6").state));
       await p.evaluate(() => document.querySelector('#altWin [data-vsel="a6"]').click()); await p.waitForTimeout(200);

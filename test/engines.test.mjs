@@ -26055,6 +26055,121 @@ t("alternative: UN pulsante sempre in vista, anche con una versione sola («v7 �
   ok(!/id="variantSel"/.test(html) && !/id="variantAddMenu"/.test(html) && !/id="variantAll"/.test(html), "niente tendine vecchie nascoste");
   ok(/\.alt-btn\{display:inline-flex/.test(stylesCss) && !/\.vtab/.test(stylesCss), "lo stile è del pulsante; nessuna regola di scheda rimasta");
 });
+t("Funzioni avanzate: si parte dall'essenziale e ogni funzione si accende da File", () => {
+  /* 14/09 — Simone: «ci sono utenti che vogliono semplicemente posizionare palco pedane e musicisti
+     […] l'utente deve poter accedere alle complicazioni volontariamente». Poi, la sera: «il software si
+     apre sempre nella versione base […] dentro file trova enable advance feature e si apre una finestra
+     con funzioni da selezionare». Scelta B: interruttore generale + cinque funzioni. */
+  const html = leggiShell();
+  ok(!/id="livelloSel"/.test(html) && !/hdr-livello/.test(stylesCss), "l'interruttore Base · Pro nell'intestazione non c'e' piu'");
+  ok(/data-file="funzioni"><svg[^>]*>[\s\S]*?<\/svg>Funzioni avanzate…<\/button>/.test(html), "File → Funzioni avanzate…");
+  ok(/"funzioni":function\(\)\{ funzApriFinestra\(\); \}/.test(appjs), "e la voce apre la finestra");
+  ok(/data-act="funzioni"/.test(html.slice(html.indexOf('<div id="mActions">'))) && /if\(a==="funzioni"\)\{ funzApriFinestra\(\); return; \}/.test(appjs), "anche dal menu del telefono");
+  eq(JSON.parse(JSON.stringify(A.FUNZIONI.map((f) => f.id))), ["conn", "liste", "opzioni", "esporta", "controllo"], "le cinque funzioni della tavola");
+  /* da dove si parte */
+  const N = (o, v) => JSON.parse(JSON.stringify(A.funzNormalizza(o, v)));
+  const tutte = (b) => ({ conn: b, liste: b, opzioni: b, esporta: b, controllo: b });
+  eq(N(null, null), tutte(false), "chi non ha mai scelto parte con tutto spento");
+  eq(N(null, "1"), tutte(true), "chi aveva acceso Pro ritrova tutto acceso");
+  eq(N(null, "0"), tutte(false), "chi aveva scelto Base, tutto spento");
+  eq(N({ liste: true, conn: "si", altro: true }, "1"), { conn: false, liste: true, opzioni: false, esporta: false, controllo: false },
+     "una scelta salvata vince sul vecchio Pro; vale solo true, e le chiavi sconosciute cadono");
+  const iPrimo = appjs.indexOf("funzApplicaClassi(funzLeggiLocale());");
+  ok(iPrimo > 0 && iPrimo < appjs.indexOf("function proSyncTesti(){"), "la scelta si ripristina prima di ogni etichetta");
+  /* quali funzioni usa un progetto: l'avviso le nomina se sono spente */
+  const U = (st) => JSON.parse(JSON.stringify(A.funzUsateDalProgetto(st)));
+  eq(U({ cab: { on: false }, elec: { on: false }, mond: { on: false } }), [], "un progetto senza motori tecnici non chiede niente");
+  eq(U({ cab: { on: true } }), ["conn", "liste"], "col cablaggio: connessioni e liste");
+  eq(U({ elec: { on: true } }), ["conn", "liste"], "anche con l'elettrico");
+  eq(U({ mond: { on: true } }), ["conn", "liste"], "o col monitoraggio");
+  eq(U(null), [], "e senza progetto niente");
+  ok(!/props-pro/.test(stylesCss), "nel CSS la vecchia classe unica non c'e' piu'");
+  ok(!/classList\.(contains|toggle|add|remove)\("props-pro"/.test(appjs), "e nemmeno nel codice");
+  /* Connessioni */
+  ok(/if\(window\.__cabStatic \|\| isMobile\(\) \|\| !document\.body\.classList\.contains\("f-conn"\)\) return '';/.test(appjs), "i pallini solo con Connessioni");
+  /* Opzioni complete dell'elemento: i gruppi tecnici dietro il bottone, col mouse; quelli del disegno sempre */
+  ["microfono", "stage-box", "ascolto", "installazione", "dettagli-tecnici"].forEach((g) =>
+    ok(stylesCss.includes('body:not(.f-opzioni):not(.props-tutte) #selProps .pgrp[data-grp="' + g + '"]'), "senza Opzioni complete, dietro il bottone: " + g));
+  ["etichetta", "accessori", "nota", "disegno"].forEach((g) =>
+    ok(!stylesCss.includes('props-tutte) #selProps .pgrp[data-grp="' + g + '"]'), "resta sempre: " + g));
+  const desk = stylesCss.slice(stylesCss.indexOf("SEMPLICE · COMPLETO, COL MOUSE"), stylesCss.indexOf("SEMPLICE, COL MOUSE: ESPORTA E LISTE"));
+  ok(desk.length > 500, "il blocco del mouse si delimita");
+  ok(/@media \(min-width:881px\)\{[\s\S]*props-tutte\) #selProps \.pgrp\[data-grp="microfono"\]/.test(desk), "e vale solo col mouse: il telefono ha le sue regole");
+  /* il bottone si vede SOLO a opzioni spente e prima di premerlo: senza una regola con l'id davanti,
+     `#props .btn{display:flex}` lo mostrava sempre (misurato nel browser il 14/09) */
+  const iNascosto = stylesCss.lastIndexOf("#props #selProps .p-tutte{display:none}");
+  ok(iNascosto > stylesCss.lastIndexOf("#props .btn,#grpProps .btn{"), "nascosto con lo stesso peso di #props .btn, e dopo");
+  ok(/tutte\.addEventListener\("click", function\(\)\{\s*document\.body\.classList\.add\("props-tutte"\); window\.__tutteSel=sel;/.test(appjs), "«Mostra tutte le opzioni» apre per l'elemento scelto");
+  ok(/if\(document\.body\.classList\.contains\("props-tutte"\) && window\.__tutteSel!==sel\) document\.body\.classList\.remove\("props-tutte"\);/.test(appjs), "e cambiando elemento si richiude, senza toccare la preferenza");
+  /* un punto solo cambia le funzioni */
+  const fi = appjs.slice(appjs.indexOf("function funzImposta(cambi, opts){"), appjs.indexOf("function funzUsateDalProgetto("));
+  ok(fi.length > 300, "c'e' il punto unico");
+  ok(/localStorage\.setItem\("sp_funzioni", JSON\.stringify\(dopo\)\)/.test(fi) && /render\(\)/.test(fi), "ricorda la scelta e ridisegna");
+  ok(/if\(!\(opts&&opts\.daAccount\) && window\.__cloud && typeof window\.__cloud\.salvaFunzioni==="function"\) window\.__cloud\.salvaFunzioni\(dopo\);/.test(fi), "da collegati va nell'account, ma non se arriva proprio dall'account");
+  ok(/b\.addEventListener\("click", function\(\)\{ var c=\{\}; c\[funz\]=!funzOn\(funz\); funzImposta\(c\); \}\);/.test(appjs), "i bottoni del telefono accendono la loro funzione");
+  ok(/proRegistra\(document\.getElementById\("pdfProBtn"\), "esporta",/.test(appjs) && /proRegistra\(adv, "opzioni",/.test(appjs)
+     && /proRegistra\(document\.getElementById\("stageAdvMob"\), "opzioni",/.test(appjs), "ognuno la sua: Esporta avanzato e Opzioni complete");
+  /* la finestra: il generale le accende tutte, e segna le scelte a meta' */
+  const fr = appjs.slice(appjs.indexOf("function funzRenderFinestra(){"), appjs.indexOf("function funzChiudiFinestra(){"));
+  ok(/t\.checked = n===FUNZIONI\.length; t\.indeterminate = n>0 && n<FUNZIONI\.length;/.test(fr), "il generale e' pieno, vuoto o a meta'");
+  ok(/#funzModal \.funz-master, #funzModal \.funz-voce\{display:flex/.test(stylesCss), "le righe da spuntare battono `.mcard label` con l'id davanti");
+  /* l'account */
+  ok(/sb\.auth\.updateUser\(\{data:\{sp_funzioni:o\}\}\)/.test(appjs) && /salvaFunzioni: salvaFunzioniAccount,/.test(appjs), "si salva nei metadati dell'account");
+  const scu = appjs.slice(appjs.indexOf("function setCloudUser(next){"), appjs.indexOf("function setCloudUser(next){") + 1500);
+  ok(/cloudUser=next\|\|null;\s*funzioniDallAccount\(cloudUser\);/.test(scu), "al login si riprende la scelta dell'account");
+  /* l'avviso */
+  ok(/<div id="funzBanner" hidden/.test(html), "c'e' la riga sopra il palco");
+  ok(/renderVistaBanner\(\);[^\n]*\n\s*funzRenderAvviso\(\);/.test(appjs), "si ricalcola a ogni ridisegno, dopo quella della vista");
+  const fa = appjs.slice(appjs.indexOf("function funzRenderAvviso(){"), appjs.indexOf("function funzApriFinestra(){"));
+  ok(/isMobile\(\)/.test(fa) && /vista && !vista\.hidden/.test(fa), "non sul telefono, e mai insieme alla vista attiva");
+  ok(/cavoInvitoRitira\(true\)/.test(appjs.slice(appjs.indexOf("function cavoInvitoMostra(){"), appjs.indexOf("(function(){\n  var segna"))) && /__funzAvvisoNo===epoch/.test(fa), "la ✕ lo ritira e lo ricorda per il progetto; il documento aperto resta zitto (24/11: chip discreto)");
+});
+
+t("in Base, col mouse, Esporta chiede poco e le liste non ci sono", () => {
+  /* 14/09 — Simone: «aggiungi anche esporta e liste tecniche semplificate», poi «la versione
+     semplificata non ha liste». Dalla sera del 14/09 sono due funzioni a se': Esporta avanzato e Liste tecniche. */
+  const desk = stylesCss.slice(stylesCss.lastIndexOf("SEMPLICE, COL MOUSE: ESPORTA E LISTE"));
+  /* #pdfScaleRow e #pdfScaleCustomRow non più: dal 16/10 la scala si vede anche in Semplice (test «Esporta: col mouse la scelta della scala…») */
+  ["#pdfTechBox", "#pdfAreaRow:not(.in-uso)", "#pdfHdrRow", "#pdfTechRow"].forEach((sel) =>
+    ok(desk.includes("body:not(.f-esporta) " + sel), "senza Esporta avanzato, dietro «Altre opzioni»: " + sel));
+  ok(/@media \(min-width:881px\)\{\s*body:not\(\.f-esporta\) #pdfTechBox/.test(desk), "e vale col mouse (il telefono ha gia' le sue)");
+  ok(/#pdfModal \.exp-pro\{display:block/.test(desk), "col mouse il bottone «Altre opzioni» si vede");
+  ["pdfPreview", "pdfGo"].forEach((id) => ok(!new RegExp("f-esporta\\) #" + id).test(stylesCss), id + " resta sempre"));
+  ok(/_ar\.classList\.toggle\("in-uso", !!state\.printFrame\)/.test(appjs), "un'area scelta a mano non si nasconde");
+  ["#layerSec", "#pmAccSec", "#musAccSec", "#coverAccSec", "#luciSec"].forEach((id) =>
+    ok(new RegExp("body:not\\(\\.f-liste\\) " + id + "[,{]").test(desk), "senza Liste tecniche nessuna lista: " + id));   /* col confine: «#layerSecX» contiene «#layerSec» (mutazione rimasta verde) */
+  ok(!/#progSec|#statoSec/.test(desk.slice(desk.indexOf("non ha liste"))), "stato e progetto non sono liste: restano");
+  ok(!/liste-tecniche/.test(appjs), "la riga «Liste tecniche» non c'e' piu': non avrebbe dove stare");
+  /* senza liste la colonna restava bianca: una riga dice cosa si fa li' e dove si accendono le liste */
+  ok(/id="semplHint">[^<]*<b>File → Funzioni avanzate<\/b>/.test(leggiShell()), "c'e' la riga che spiega, e dice dove si accendono");
+  ok(/\.sempl-hint\{display:none\}/.test(stylesCss) && desk.includes("body:not(.f-liste) #noSel .sempl-hint{display:block"), "e si vede solo a liste spente, col mouse");
+  ok(/if\(prima\.liste && !dopo\.liste && typeof inListMode==="function" && inListMode\(\) && typeof exitListMode==="function"\) exitListMode\(\);/.test(appjs), "spegnendo le liste una lista aperta si chiude");
+  const fi = appjs.slice(appjs.indexOf("function funzImposta(cambi, opts){"), appjs.indexOf("function funzUsateDalProgetto("));
+  ok(/renderLayerManager\(\)/.test(fi), "e cambiando funzioni le liste si ridisegnano");
+});
+
+t("in Semplice il richiamo al Controllo tecnico si fa da parte, l'avviso fuori palco no", () => {
+  /* 14/09 — Simone: «nascondi anche il richiamo al controllo tecnico». */
+  ok(/body:not\(\.f-controllo\) #prodNudge,\s*body:not\(\.f-controllo\) #prodInline\{display:none !important\}/.test(stylesCss), "richiamo e tendine nascosti in Semplice");
+  const i = stylesCss.lastIndexOf("body:not(.f-controllo) #prodNudge");
+  const prima = stylesCss.slice(0, i);
+  eq((prima.match(/\{/g) || []).length - (prima.match(/\}/g) || []).length, 0, "fuori da ogni @media: vale col mouse e col dito");
+  ok(!/f-controllo\) #pdfFuoriPalco/.test(stylesCss), "l'avviso degli elementi fuori dal palco resta sempre");
+});
+
+t("le maniglie dell'area di stampa si prendono col dito", () => {
+  /* 14 cm di mondo: alla vista «tutto il palco» del telefono sono 4 px. */
+  reset();
+  const salvaM = A.isMobile;
+  A.state.printFrame = { x: 0, y: 0, w: 1200, h: 800 }; A.frameEdit = true;
+  const lato = (s) => +(/class="frame-h"[^>]*width="([0-9.]+)"/.exec(s) || [])[1];
+  A.isMobile = () => false;
+  eq(lato(A.frameMarkup()), 28, "col mouse restano quelle di sempre");
+  A.isMobile = () => true;
+  ok(Math.abs(lato(A.frameMarkup()) - Math.max(28, A.hSize(44))) < 0.01, "col dito sono 44 px di schermo: " + lato(A.frameMarkup()) + " contro " + A.hSize(44));
+  A.isMobile = salvaM; A.frameEdit = false; A.state.printFrame = null;
+});
+
 t("le varianti si vedono e si gestiscono anche dal telefono", () => {
   /* Simone, 13/09: «nell'app mobile non vedo le varianti di progetto». Sul telefono l'header è
      nascosto per intero, e con lui la barra delle varianti e la voce «Nuova variante» del menu File:
@@ -48009,15 +48124,16 @@ const provaNumeri = (App) => conStub(App, () => {
   App.VARIANTS.find((v) => v.id === "a3").state.versione = 2; ok(App.versioniNumeriDoppi().a3 && App.versioniNumeriDoppi().a2, "doppio dentro la stessa alternativa: segnalato");
   /* «Numera 1, 2, 3…»: per alternativa, le chiuse tengono il numero */
   App.VARIANTS.find((v) => v.id === "a3").state.versione = 7; App.VARIANTS.find((v) => v.id === "b5").state.versione = 9;
+  App.switchVariant("b5");   /* aperta «Ridotta» */
   eq(App.numeraVersioni(), true); App.syncActiveVariant();
-  eq(nums().filter((r) => r[0] !== "Tre pedane").map((r) => r[1]), [1, 2, 3, 4, 1], "Numera: ogni alternativa riparte da 1; l'Inviata (v2 di Orchestra, v4 di Ridotta) tiene il suo");
+  eq(nums().filter((r) => r[0] !== "Tre pedane").map((r) => r[1]), [1, 2, 7, 4, 1], "Numera tocca SOLO le Bozze dell'alternativa aperta: la Bozza v7 di «Orchestra» resta v7, la Bozza di «Ridotta» (v9) torna v1; le Inviate tengono il loro numero");
 });
 t("Alternative · numeri: ogni alternativa NUOVA numera le sue versioni da v1, le versioni che c'erano tengono il numero; mutazioni rosse", () => {
   provaNumeri(A);
   throws(() => provaNumeri(mutata("var nome=(alt===undefined) ?", "var nome=(true) ?")), undefined);
   throws(() => provaNumeri(mutata("if(nv===chiave) m=Math.max(m, versioneNumeroDi(v,i).n);", "m=Math.max(m, versioneNumeroDi(v,i).n);")), undefined);
   throws(() => provaNumeri(mutata("var k=alt[i]+\"|\"+n; cont[k]=(cont[k]||0)+1; return n; })", "var k=n; cont[k]=(cont[k]||0)+1; return n; })")), undefined);
-  throws(() => provaNumeri(mutata("var k=altDi(v), u=usati[k]||{}, pr=prossimoDi[k]||1;", "var k=\"\", u=usati[k]||{}, pr=prossimoDi[k]||1;")), undefined);
+  throws(() => provaNumeri(mutata("|| altDi(v)!==aperta) return; var k=altDi(v)", ") return; var k=altDi(v)")), undefined);
   reset();
 });
 t("Alternative · una alternativa nuova non eredita lo storico delle «cose cambiate» dell'altra; mutazione rossa", () => {
@@ -48033,6 +48149,63 @@ t("Alternative · una alternativa nuova non eredita lo storico delle «cose camb
   prova(A);
   throws(() => prova(mutata("if(nuovoN===1) delete copy.storico;", "")), undefined);
   reset();
+});
+
+/* ═══ Rilettura Opus PR309 (13/12): m1 import, m4 numero massimo, note interne nel link, riga di riepilogo, regola del pulsante ═══ */
+const provaImport = (App) => conStub(App, () => {
+  docVarX(App, [{ id: "c1", versione: 1, variante: "Completa" }, { id: "c2", versione: 2, variante: "Completa" }], "c2");
+  App.state.storico = [{ f: 1, v: 1, at: "2026-12-01T10:00:00.000Z", r: { el: {} } }]; App.syncActiveVariant();
+  const file = { _doc: 1, active: "f1", variants: [{ id: "f1", name: "Scena", state: { titolo: "Altro", items: [itV("y1")], inputs: [], outputs: [], versione: 4 } }] };
+  const id = App.importaVersioneDaDocumento(App.prepareDoc(JSON.parse(JSON.stringify(file))), "x.json"); App.syncActiveVariant();
+  ok(id, "importata");
+  eq([App.state.variante, App.versioneNumero()], [undefined, 1], "senza nome di alternativa, v1");
+  eq(App.state.storico, undefined, "lo storico non è quello di «Completa»: nessun falso «la v1 è già stata esportata»");
+  ok(App.storicoPrecedente() === null, "e nessun confronto con la v1 di un'altra alternativa");
+});
+t("Alternative · import in un progetto con alternative tutte con nome: nasce v1 SENZA lo storico di un'altra alternativa; mutazione rossa", () => {
+  provaImport(A);
+  throws(() => provaImport(mutata('var ult=null, ui=versioneUltimaId(""); VARIANTS.forEach', 'var ult=null, ui=versioneUltimaId(); VARIANTS.forEach')), undefined);
+  reset();
+});
+const provaMax = (App) => conStub(App, () => {
+  docVarX(App, [{ id: "p1", versione: 999, variante: "Piena" }, { id: "q1", versione: 1, variante: "Libera" }], "q1");
+  const n0 = App.VARIANTS.length;
+  App.nuovaVersione("p1"); eq(App.VARIANTS.length, n0, "«Riparti» dalla alternativa piena (v999): non si crea nulla");
+  App.nuovaVersione("q1"); eq(App.VARIANTS.length, n0 + 1, "«Riparti» da quella libera funziona anche se la APERTA è piena o no: conta l'alternativa di destinazione");
+  App.switchVariant("p1"); const n1 = App.VARIANTS.length;
+  App.nuovaVersione("q1"); eq(App.VARIANTS.length, n1 + 1, "con la piena aperta, «Riparti» su «Libera» passa: il tetto è della sua alternativa");
+  eq(App.nuovaVariante({ nome: "Altra" }), true, "e una alternativa nuova (v1) non è fermata dalla piena aperta");
+});
+t("Alternative · il tetto di 999 versioni guarda l'alternativa di DESTINAZIONE, non quella aperta; mutazione rossa", () => {
+  provaMax(A);
+  throws(() => provaMax(mutata('if(versioneNumeroNuovo(_sorg ? varianteNomeDi(varianteSchedaVista(_sorg)) : undefined)>VERSIONE_MAX)', 'if(versioneNumeroNuovo()>VERSIONE_MAX)')), undefined);
+  reset();
+});
+const provaNote = (App) => {
+  const doc = { variants: [{ id: "a", state: { variante: "X", nataDa: "Y", cosaCambiato: "interno", items: [] } }, { id: "b", state: { items: [], cosaCambiato: "altro" } }] };
+  App.senzaNoteInterne(doc);
+  eq(doc.variants.map((v) => ["cosaCambiato" in v.state, "nataDa" in v.state]), [[false, false], [false, false]], "tolte da ogni scena");
+  eq(doc.variants[0].state.variante, "X", "il nome dell'alternativa resta (serve a chi guarda)");
+  const src = App === A ? appjs : App.__src;
+  ok(/function startSharedProject[^]*?senzaNoteInterne\(d\.data\)[^]*?importProject\(/.test(src), "chi apre il link le toglie prima di importare");
+  ok(/prepareDoc\(JSON\.parse\(JSON\.stringify\(senzaNoteInterne\(d\.data\)\)\)\)/.test(src), "e anche chi fa una copia dal link");
+};
+t("Alternative · «cosa è cambiato» e «nata da» NON arrivano a chi apre il link condiviso (né alla copia); mutazione rossa", () => {
+  provaNote(A);
+  const rotto = appjs.replace("senzaNoteInterne(d.data);   /* le note interne", "/* le note interne"); ok(rotto !== appjs, "riga da rompere trovata");
+  const B = loadApp(null, rotto); B.__src = rotto; throws(() => provaNote(B), undefined);
+  reset();
+});
+t("Alternative · la riga di riepilogo dell'Esporta dice l'alternativa; senza alternativa è quella di sempre; mutazione rossa", () => conStub(A, () => {
+  const d = new Date(2026, 11, 13), prova = (App) => { docVarX(App, [{ id: "r1", versione: 1, variante: "Orchestra ridotta" }], "r1"); return App.pdfRigaRiepilogo("a4", 50, 1, d); };
+  eq(prova(A), "A4 · 1:50 · 1 pagina · Orchestra ridotta · v1 · 13/12/2026", "con alternativa");
+  docVarX(A, [{ id: "r2", versione: 3 }], "r2"); eq(A.pdfRigaRiepilogo("a4", 50, 1, d), "A4 · 1:50 · 1 pagina · v3 · 13/12/2026", "senza: invariata");
+  throws(() => { eq(prova(mutata('p.push((_alt ? (corta ? _alt.slice(0,18) : _alt)+" \\u00b7 " : "")+"v"+v);', 'p.push("v"+v);')), "A4 · 1:50 · 1 pagina · Orchestra ridotta · v1 · 13/12/2026"); }, undefined);
+}));
+t("Alternative · il pulsante: minimo 170 px (140 sotto i 1100) per leggere il nome; il titolo cede prima; mutazione rossa", () => {
+  const regola = (css) => /\.hdr-variants:has\(\.alt-n\)\{min-width:170px\}/.test(css) && /max-width:1100px\)\{ \.hdr-variants:has\(\.alt-n\)\{min-width:140px;max-width:140px\} \}/.test(css) && /\(min-width:881px\) and \(max-width:1700px\)\{ header input#titolo\{min-width:64px\} \}/.test(css);
+  ok(regola(stylesCss), "regole presenti");
+  ok(!regola(stylesCss.replace(".hdr-variants:has(.alt-n){min-width:170px}", ".hdr-variants:has(.alt-n){min-width:104px}")), "con 104 px la regola non passa");
 });
 /* ===== SERIE DI MESTIERE (13/12/2026): tre regole di mestiere di serie, SOLO per ciò che nasce da oggi ===== */
 const SERIE_TIPI = ["cantante", "vlnpost", "tromba", "corista", "laptop", "percussioni", "batteria", "bassstand", "tastiera", "vlnpost"];
