@@ -3975,7 +3975,7 @@ t("Scala: il disegno ha tanti riquadri quanti i gradini (h40 → 2, h60 → 3), 
   ok(/h100 · 6 gradini/.test(lb), "quota della scala: " + lb.slice(0, 300));
   /* di lato, ruotata: dalla parte con più spazio (la scala a x 400 su un palco di 1200 ha più spazio a destra) */
   const quotaLato = (m) => (m.match(/<text class="lbl sub" x="(-?[\d.]+)" y="0"[^>]*>h\d+ · /) || [])[1];
-  eq(+quotaLato(lb), 30 + 12, "di serie a destra: mezza larghezza 30 + 12");
+  eq(+quotaLato(lb), 30 + 12, "di serie a destra: mezza larghezza 30 + 12 (scala storica: invariata)");
   ok(/rotate\(90\)|rotate\(-90\)/.test(lb.match(/<text class="lbl sub"[^>]*>h\d+ · /)[0]) || /transform=/.test(lb.match(/<text class="lbl sub"[^>]*>h\d+ · /)[0]), "ruotata sul lato");
   s.x = 1000; A._lblSink = []; A.itemMarkup(s); const lbL = A._lblSink.join(""); A._lblSink = null;
   eq(+quotaLato(lbL), -(30 + 12), "vicino al bordo destro: va a sinistra");
@@ -4001,7 +4001,7 @@ t("Scale 12/12: formula nuova — alzata max 20, alzate = ceil(h/20), gradini = 
   eq(A.TYPES.scala.dim, "80×60", "catalogo: 80×60");
   eq(A.scalaQuota(s60), "h60 · 2 gradini + pedana", "quota h60");
   eq(A.scalaQuota(mk(40)), "h40 · 1 gradino + pedana", "quota h40");
-  eq(A.scalaQuota(mk(20)), "h20 · nessun gradino", "quota h20");
+  eq(A.scalaQuota(mk(20)), "h20 · basta 1 alzata", "quota h20 (rifiniture 12/12: non dice «nessun gradino» mentre il disegno ha 1 pedata minima)");
   eq(A.scalaDescrizione(mk(60)), "2 gradini + pedana, 3 alzate da 20 cm, corrimano consigliato", "per il service: entrambe le convenzioni + corrimano");
   eq(A.scalaDescrizione(mk(40)), "1 gradino + pedana, 2 alzate da 20 cm", "h40: niente corrimano");
   eq(A.scalaDescrizione(mk(50)), "2 gradini + pedana, 3 alzate da 16,7 cm, corrimano consigliato", "h50: alzata 16,7");
@@ -4075,6 +4075,54 @@ t("Scale 12/12: «Cosa manca?» — promemoria corrimano solo per scale nuove da
   reset(); add("pedana", 400, 300, { h: 60 }); addV1(400, 395); eq(nota().length, 0, "storica: nessun avviso");
 });
 
+/* ═══ SCALE, RIFINITURE (12/12/2026, rilettura Opus del lotto #287) ═══ */
+t("Scale rifiniture: h20 — la quota non contraddice il disegno (1 pedata minima disegnata ⇒ mai «nessun gradino» nella quota)", () => {
+  reset(); add("pedana", 400, 300, { h: 20 }); const s = add("scala", 400, 395); A.render();
+  eq(A.scalaPedate(s), 1, "il disegno ha 1 pedata (minimo, mai 0)");
+  const q = A.scalaQuota(s);
+  eq(q, "h20 · basta 1 alzata", "quota h20"); ok(!/nessun gradino|gradin/.test(q), "la quota non parla di gradini: " + q);
+  ok(/^nessun gradino, 1 alzata da 20 cm$/.test(A.scalaDescrizione(s)), "per il service resta il fatto: nessun gradino, 1 alzata da 20: " + A.scalaDescrizione(s));
+  eq(A.scalaQuota(Object.assign({}, s, { gv: 2 })).indexOf("h20"), 0, "stessa quota con gv 2 esplicito");
+});
+t("Scale rifiniture: la quota lunga sta di lato e scivola via dalla pedana (mai centrata sul bordo di attacco), a 16 cm dal riquadro", () => {
+  reset(); add("pedana", 400, 300, { h: 60 }); const s = add("scala", 400, 395); A.render();   /* d 60: la quota «h60 · 2 gradini + pedana» è più lunga della scala */
+  A._lblSink = []; A.itemMarkup(s); const lb = A._lblSink.join(""); A._lblSink = null;
+  const m = lb.match(/<text class="lbl sub" x="(-?[\d.]+)" y="(-?[\d.]+)"[^>]*>h60 · /);
+  ok(m, "quota trovata: " + lb.slice(0, 200));
+  eq(+m[1], s.w / 2 + 16, "16 cm dal lato");
+  ok(+m[2] > 0, "spostata verso il lato lontano dalla pedana (y locale > 0): " + m[2]);
+  /* la scala lunga abbastanza non si sposta: h20 → quota corta */
+  reset(); add("pedana", 400, 300, { h: 20 }); const c = add("scala", 400, 395); A.render();
+  A._lblSink = []; A.itemMarkup(c); const l2 = A._lblSink.join(""); A._lblSink = null;
+  ok(/y="0"[^>]*>h20 · basta 1 alzata/.test(l2) || /y="-?[\d.]+"[^>]*>h20 · basta/.test(l2), "h20: quota presente: " + l2.slice(0, 200));
+});
+t("Scale rifiniture: una scala VECCHIA (senza gv:2) resta identica a prima — quota a 12 cm dal lato e mai spostata", () => {
+  reset(); add("pedana", 400, 300, { h: 60 }); const s = add("scala", 400, 395); delete s.gv; A.render();
+  ok(!(+s.gv >= 2), "scala senza gv:2");
+  A._lblSink = []; A.itemMarkup(s); const lb = A._lblSink.join(""); A._lblSink = null;
+  const m = lb.match(/<text class="lbl sub" x="(-?[\d.]+)" y="(-?[\d.]+)"[^>]*>h60 · /);
+  ok(m, "quota trovata: " + lb.slice(0, 200));
+  eq(+m[1], s.w / 2 + 12, "12 cm dal lato come prima");
+  eq(+m[2], 0, "quota non spostata lungo la scala");
+});
+t("Scale rifiniture: unità del documento — alzata e altezza della scala in piedi / metri+piedi / inglese, mai «cm» fisso (descrizione, distinta palco, foglio teatro)", () => {
+  const mk = (h) => { reset(); add("pedana", 400, 300, { h, w: 600 }); const s = add("scala", 400, 395); A.render(); return s; };
+  const dist = () => JSON.stringify(A.distintaPalco(A.state.items)), teatro = () => JSON.stringify(A.foglioTeatroDati(new Date()));
+  let s = mk(60);
+  eq(A.scalaDescrizione(s), "2 gradini + pedana, 3 alzate da 20 cm, corrimano consigliato", "metri: come prima");
+  ok(/1 × scala h60 \(2 gradini \+ pedana, 3 alzate da 20 cm, corrimano consigliato\)/.test(dist()), "distinta in metri invariata: " + dist().slice(0, 300));
+  ok(/1 scala h60: 2 gradini \+ pedana, 3 alzate da 20 cm/.test(teatro()), "foglio teatro in metri invariato: " + teatro().slice(0, 300));
+  A.state.docUnits = "ft";
+  eq(A.scalaDescrizione(s), "2 gradini + pedana, 3 alzate da 8\", corrimano consigliato", "piedi: 20 cm = 8\"");
+  ok(/1 × scala h 2' 0?"? ?\(|1 × scala h 2' \(/.test(dist()) && !/alzate da 20 cm/.test(dist()), "distinta in piedi: quota h in piedi, alzata in pollici: " + dist().slice(0, 300));
+  ok(/1 scala h 2'[^"]*: 2 gradini \+ pedana, 3 alzate da 8\\"/.test(teatro()) && !/alzate da 20 cm/.test(teatro()), "foglio teatro in piedi: " + teatro().slice(0, 300));
+  A.state.docUnits = "both";
+  eq(A.scalaDescrizione(s), "2 gradini + pedana, 3 alzate da 20 cm (8\"), corrimano consigliato", "metri+piedi");
+  ok(/scala h60 \(2'\)/.test(dist().replace(/ 0"/g, "")) && /da 20 cm \(8/.test(dist()), "distinta m+ft: " + dist().slice(0, 300));
+  delete A.state.docUnits; const s50 = mk(50); A.state.docLang = "en";   /* mk() fa reset(), che toglie la lingua: si imposta dopo */
+  eq(A.scalaDescrizione(s50), "2 gradini + pedana, 3 alzate da 16.7 cm, corrimano consigliato", "inglese: punto decimale");
+  delete A.state.docLang; reset();
+});
 /* ═══ LEGENDA DELLE PEDANE NEL CARTIGLIO (12/11/2026, dalle mail di produzione: la quota «LxP hH» è la convenzione di
    tutti i plot dei service e ogni palco mescola altezze diverse). Ogni pedana ha già la sua quota di lato; il cartiglio
    le raggruppa per misura e altezza, così chi allestisce legge «quante e di che altezza» senza contare a occhio. ═══ */
@@ -23882,9 +23930,9 @@ t("Esporta V1: tre scelte in primo piano (Cosa, Formato e scala, Nome e versione
   ok(!/<details[^>]*id="pdfAltre"[^>]*\bopen\b/.test(m), "chiuso di serie: niente attributo open");
   ["pdfScelte", "pdfPaper", "pdfScale", "pdfTitolo", "pdfVersione"].forEach((id) => ok(m.indexOf('id="' + id + '"') > -1 && m.indexOf('id="' + id + '"') < iAltId, id + " sta in primo piano, prima di «Altre opzioni»"));
   const dentro = _fra(m, '<details id="pdfAltre"', '</details>');
-  ["pdfStatoDoc", "pdfDocLingua", "pdfDocUnita", "pdfOrient", "pdfMisStile", "pdfFamCol", "pdfPedMis", "pdfOrganico", "pdfAllegati", "pdfPesiRow", "pdfAreaRow", "pdfHdrRow", "pdfTechBox", "pdfProBtn"]
+  ["pdfDocLingua", "pdfDocUnita", "pdfMisStile", "pdfFamCol", "pdfPedMis", "pdfOrganico", "pdfAllegati", "pdfPesiRow", "pdfHdrRow", "pdfTechBox", "pdfProBtn"]
     .forEach((id) => ok(dentro.indexOf('id="' + id + '"') > -1, id + " sta dentro «Altre opzioni»"));
-  ["pdfScelte", "pdfPaper", "pdfScale", "pdfTitolo", "pdfVersione"].forEach((id) => ok(dentro.indexOf('id="' + id + '"') < 0, id + " NON sta dentro «Altre opzioni»"));
+  ["pdfScelte", "pdfPaper", "pdfScale", "pdfTitolo", "pdfVersione", "pdfStatoDoc", "pdfOrient", "pdfAreaRow"].forEach((id) => ok(dentro.indexOf('id="' + id + '"') < 0, id + " NON sta dentro «Altre opzioni» (dal lotto 2 stanno in «Formato e scala» e «Nome e versione»)"));
   ok(/<summary[^>]*>[\s\S]*?Altre opzioni/.test(dentro), "il riassunto dice «Altre opzioni»");
   ok(/id="pdfAltreN"/.test(dentro), "con il contatore delle opzioni cambiate");
 });
@@ -23929,6 +23977,20 @@ t("Esporta a pulsanti (lotto 1): «Cosa cambia» e «Altri file» sono pulsanti 
   ok(/\.pdf-export:not\(\.m1\) \.pdf-exp-actions>\.pdf-altri\{display:none\}/.test(css), "sul computer il vecchio bottone «Altri file» esce dal piede");
   ok(/\.pdf-export:not\(\.m1\) #pdfAltriMenu #pdfAltPngBox\{display:none\}/.test(css), "la voce PNG del gruppo si nasconde sul computer (resta il bottone del piede)");
   ok(html.indexOf('id="pdfAltriBtn"') > -1 && html.indexOf('id="pdfAltriMenu"') > -1, "il bottone e il gruppo restano nel markup (telefono)");
+});
+t("Esporta a pulsanti (lotto 2): «Formato e scala» e «Nome e versione» sono pulsanti con pannello corto; verso e area nel primo, stato nel secondo; i controlli restano gli stessi", () => {
+  const m = _modaleV1(), css = readFileSync(join(root, "src/styles.css"), "utf8");
+  ["pxFormato", "pxNomeVer"].forEach((id) => ok(new RegExp('<details[^>]*id="' + id + '"[^>]*>').test(m) && /class="px-altre px-corto"/.test(_fra(m, 'id="' + id + '"').slice(-0) ) || new RegExp('<details class="px-altre px-corto" id="' + id + '"').test(m), id + " è un <details class=px-altre px-corto>"));
+  const f = _fra(m, 'id="pxFormato"', 'id="pxNomeVer"'), n = _fra(m, 'id="pxNomeVer"', 'id="prodNudge"');
+  ["pdfPaper", "pdfScale", "pdfScaleCustom", "pdfOrient", "pdfAreaRow", "pdfAreaBtn"].forEach((id) => ok(f.indexOf('id="' + id + '"') > -1, id + " sta in «Formato e scala» (stesso id)"));
+  ["pdfTitolo", "pdfVersione", "pdfStatoDoc", "pdfFileName"].forEach((id) => ok(n.indexOf('id="' + id + '"') > -1, id + " sta in «Nome e versione» (stesso id)"));
+  ok(/id="pxFormatoN"/.test(f) && /id="pxNomeVerN"/.test(n), "ogni pulsante ha il suo segno «N cambiata»");
+  const it = readFileSync(join(root, "i18n/it.json"), "utf8"), en = readFileSync(join(root, "i18n/en.json"), "utf8");
+  ok(/"esporta\.formatoEScala": "Formato e scala"/.test(it) && /"esporta\.nomeEVersione": "Nome e versione"/.test(it) && /"esporta\.formatoEScala"/.test(en) && /"esporta\.nomeEVersione"/.test(en), "etichette in italiano e in inglese");
+  ok(/stato:"", lingua:docLingua\(\), unita:docUnita\(\), orient:"auto"/.test(appjs) && /area:false,/.test(appjs), "il contatore di «Altre opzioni» non conta più stato, verso e area");
+  ok(/_b\("pxFormatoN"/.test(appjs) && /_b\("pxNomeVerN"/.test(appjs), "i segni dei due pulsanti si calcolano dai controlli veri");
+  ok(/px-corto-on/.test(appjs) && /--px-pan-h/.test(appjs) && /ResizeObserver/.test(appjs), "il pannello corto lascia l'anteprima sotto (px-corto-on, --px-pan-h, ResizeObserver)");
+  ok(/\.pdf-export:not\(\.m1\)\.px-corto-on \.pdf-exp-main\{padding-top:var\(--px-pan-h/.test(css) && /\.pdf-export:not\(\.m1\)\.px-corto-on \.pdf-sheet\{min-height:0;--px-prev-h:max\(120px/.test(css), "CSS: anteprima sotto il pannello, più bassa, mai sotto 120 px");
 });
 t("Esporta: «Scarica immagine (PNG)» sta in vista accanto a «Scarica PDF», secondario, stesso gestore del PNG di sempre", () => {
   const m = _modaleV1(), foot = _fra(m, 'class="pdf-exp-foot"', 'id="pdfInvitoSalva"');
@@ -24018,11 +24080,24 @@ t("Esporta V1: stile delle misure, colore per famiglia e misura delle pedane rid
   });
 });
 t("Esporta V1: disposizione CSS — computer: scelte a sinistra e anteprima grande a destra; iPhone: anteprima in alto compatta, scelte sotto", () => {
-  ok(/\.pdf-exp-grid\{[^}]*grid-template-columns:\s*340px minmax\(0,1fr\)/.test(stylesCss), "computer: colonna scelte 340 px + anteprima 1fr");
+  ok(/\.pdf-exp-grid\{[^}]*grid-template-columns:\s*372px minmax\(0,1fr\)/.test(stylesCss), "computer: colonna scelte 372 px + anteprima 1fr (13/12: era 340, il nome lungo non entrava)");
   ok(/@media\(max-width:720px\)[\s\S]{0,2400}\.pdf-exp-main\{[^}]*order:\s*-1/.test(stylesCss), "telefono: l'anteprima passa sopra");
   ok(/#pdfAltre\b/.test(stylesCss), "stile di «Altre opzioni»");
   ok(/#pdfAltriMenu\b/.test(stylesCss), "stile del menu «Altri file»");
   ok(/#pdfAltre>summary:focus-visible|#pdfAltre summary:focus-visible/.test(stylesCss), "fuoco visibile sul riassunto");
+});
+t("Esporta, finestra (13/12/2026): la riga «Altre opzioni» · «Altri file» contiene SOLO i due pulsanti; l'avviso «Channel list non inclusa» si inserisce sopra la riga", () => {
+  const tpl = leggiTemplate();
+  const riga = _fra(tpl, 'class="px-pulsanti"', 'id="pdfAltriFile"');
+  ok(/id="pdfAltre"/.test(riga) && !/pdfInMissing/.test(riga), "nel markup la riga ha «Altre opzioni» e nessun avviso");
+  const i = tpl.indexOf('el.id="pdfInMissing"'); ok(i > 0, "l'avviso nasce in pdfAvvisoIngressi");
+  const b = tpl.slice(i, i + 900);
+  ok(/classList\.contains\("px-pulsanti"\)\)\s*pro=pro\.parentNode/.test(b), "se «Altre opzioni» sta nella riga dei pulsanti, l'avviso va prima della RIGA (non dentro: era un terzo elemento e la rompeva)");
+  ok(/\.pdf-export:not\(\.m1\) \.px-pulsanti>\.px-altre>summary\{[^}]*flex-wrap:wrap/.test(stylesCss), "il contatore «N cambiate» va a capo DENTRO il pulsante se non c'è posto (mai sopra «Altri file»)");
+  ok(/\.pdf-export #pdfTitolo\{[^}]*text-overflow:ellipsis/.test(stylesCss), "il nome lungo finisce con i puntini");
+  ok(/#pxNomeVer label\{[^}]*white-space:nowrap/.test(stylesCss) && /#pxNomeVer \.px-vers\{[^}]*flex:0 0 118px/.test(stylesCss), "«Nome» e «Versione» con il loro tag su una riga sola");
+  ok(/\.pdf-sc\.on:focus-visible\{[^}]*outline:none/.test(stylesCss), "la scelta fatta con il fuoco ha un solo anello (non grigio fuori + verde dentro)");
+  ok(/\.pdf-navbtn:disabled\{[^}]*border-color:transparent/.test(stylesCss) && /#pdfPrev:disabled\):has\(#pdfNext:disabled\)/.test(stylesCss), "freccia disattivata non è un riquadro vuoto; con una sola pagina spariscono entrambe");
 });
 t("Esporta V1: etichette brevi — le code «— spiegazione» delle scelte principali sono sparite, restano i tag «dove si vede»; base sotto le 150 parole", () => {
   const m = _modaleV1(), side = _fra(m, 'class="pdf-exp-side"', 'class="pdf-exp-main"');
@@ -34853,7 +34928,7 @@ t("link ?view=: «Sto aprendo il progetto…» da subito, non l'editor vuoto con
   const prova = (search) => {
     const classi = new Set(), stili = [], meta = [];
     const doc = {
-      documentElement: { classList: { add: (c) => classi.add(c), remove: (c) => classi.delete(c) } },
+      documentElement: { classList: { add: (c) => classi.add(c), remove: (c) => classi.delete(c) }, appendChild: (el) => stili.push(el) },   /* 13/12: lo stile d'attesa va in coda a <html>, non in <head> (vedi «Scarica PDF dal link») */
       head: { appendChild: (el) => (el.tag === "style" ? stili : meta).push(el) },
       createElement: (tag) => ({ tag }),
     };
@@ -47746,6 +47821,49 @@ t("distanza del nome: non porta mai il nome fuori dal palco", () => {
   ok(A.lblBaseY(b2, 14, ext) >= b2base, "mai verso l'interno del disegno");
   const alBordo = add("cantante", 200, 290); alBordo.lblOff = 100;
   eq(A.lblBaseY(alBordo, 14, ext), A.lblBaseY(Object.assign({}, alBordo, { lblOff: 0 }), 14, ext), "già al bordo: la distanza non lo spinge fuori");
+});
+/* ===== «Scarica PDF» nel link condiviso (13/12/2026, scheda S3). Prova nel browser: test/e2e-esporta/scarica-link.mjs ===== */
+t("Scarica PDF dal link: il pulsante c'è nella barra, è cablato e non dà niente da modificare", () => {
+  const tpl = leggiTemplate();
+  ok(/<button id="viewPdf" type="button" hidden[^>]*>Scarica PDF<\/button>/.test(tpl), "pulsante «Scarica PDF» nella barra del link");
+  ok(tpl.indexOf('id="viewPdf"') < tpl.indexOf('id="viewCopy"'), "sta prima di «Crea una copia»");
+  ok(/function mostraPdfLink\(opz\)\{[\s\S]*?bt\.hidden=false/.test(tpl), "mostraPdfLink lo accende");
+  ok(/showBar\("viewer", ""\);\s*mostraPdfLink\(\{/.test(tpl), "acceso nel link «progetto» (startSharedProject)");
+  ok(/if\(!isEditor\) mostraPdfLink\(\{/.test(tpl), "acceso nel link in diretta, mai al consulente");
+  ok(/\["viewSave","viewPdf","viewCopy"/.test(tpl), "spento quando il link non si carica");
+});
+t("Scarica PDF dal link: genera lo STESSO PDF dell'autore (stessa funzione, stesso nome, stesso piè) senza scrivere nel progetto", () => {
+  const tpl = leggiTemplate();
+  const i = tpl.indexOf("function scaricaPdfDelLink(btn){"), j = tpl.indexOf("window.__scaricaPdfLink=", i);
+  ok(i > 0 && j > i, "funzione trovata");
+  const f = tpl.slice(i, j);
+  ok(/buildPdfDoc\(paper, N, orient, header\)/.test(f), "usa buildPdfDoc, come l'Esporta");
+  ok(/pdfSave\(doc, nomeFilePdf\(paper, N, orient\)\)/.test(f), "stesso nome file dell'autore (nomeFilePdf)");
+  ok(/pdfFormatoLeggi\(null, "local"\)/.test(f), "foglio di serie, non quello ricordato nel browser di chi guarda");
+  ok(/pdfHeaderPropose\(state, null\)/.test(f), "intestazione salvata nel progetto, mai il nome di chi guarda");
+  ok(/pdfScelteEsporta\(pagine, false\)/.test(f) && /preselezione==="scheda"/.test(f), "pagine: la scelta di serie del computer (palco + scheda tecnica)");
+  ok(/if\(k!=="todefine"\) sel\[k\]=true/.test(f), "la pagina «Criticità e aspetti da definire» (nota per l'autore) NON esce dal link");
+  ok(!/__consultMode\s*=[^=]/.test(f) && !/classList\.(remove|add)\("viewmode"\)/.test(f), "mai toccare __consultMode né viewmode: la pagina resta in sola lettura (foreignDoc() sempre vero) per tutta la generazione");
+  ok(/id="viewPdfWait"|vel\.id="viewPdfWait"/.test(f) && /position:fixed;inset:0/.test(f) && /document\.body\.appendChild\(vel\)/.test(f), "cartello a tutto schermo «Sto preparando il PDF…»");
+  ok(/addEventListener\("keydown", pdfLinkTasti, true\)/.test(f) && /removeEventListener\("keydown", pdfLinkTasti, true\)/.test(f), "tastiera bloccata durante la generazione e liberata alla fine");
+  ok(/window\.__pdfLinkInCorso=true/.test(f) && /window\.__pdfLinkInCorso=false/.test(f), "segnale «in corso» acceso e spento (ferma il rinfresco della diretta)");
+  ok(/window\.__pdfLinkProgetto=!!pdfLinkOpts\.progetto/.test(f) && /window\.__pdfLinkSuperata=/.test(f), "i due segnali (link progetto, versione superata) si accendono nella funzione e si spengono in fine()");
+  ok(!/segnaPdfEsportato|openPdfExportModal|maybeLoginNudge|invitoSalvaDopoPdf|save\(\)|saveSoon/.test(f), "non scrive nel progetto, non apre l'Esporta, nessun invito ad accedere");
+  ok(/pdfLinkInCorso/.test(f), "un solo PDF alla volta");
+});
+t("Scarica PDF dal link: i segnali sono cablati (progetto sì, consulenza no, superata, rinfresco, guardie del PDF)", () => {
+  const tpl = leggiTemplate();
+  ok(/mostraPdfLink\(\{progetto:true, superata:d\.piuRecente===true\}\)/.test(tpl), "link «progetto»: progetto:true e superata dal server (piuRecente)");
+  ok(/if\(!isEditor\) mostraPdfLink\(\{progetto:false, superata:false\}\)/.test(tpl), "consulenza: progetto:false, il segnale di consulenza resta (channel list MANUALE del consulente)");
+  ok(/function consultPdf\(\)\{ return !!window\.__consultMode && window\.__pdfLinkProgetto!==true; \}/.test(tpl), "consultPdf(): consulenza vera solo se non è il link «progetto»");
+  ok(/inputlist:function\(\)\{ if\(consultPdf\(\)\) return;/.test(tpl) && /monitorlist:function\(\)\{ if\(!consultPdf\(\)\)/.test(tpl) && /if\(consultPdf\(\) && \(state\.inputs\.length/.test(tpl), "le tre guardie del PDF usano consultPdf()");
+  ok(/if\(window\.__pdfLinkSuperata===true\) return "Superata";/.test(tpl), "statoDocEtichetta dice «Superata» (piè e nome file)");
+  ok(/if\(busy\|\|document\.hidden\|\|window\.__pdfLinkInCorso\) return; busy=true;/.test(tpl), "il rinfresco della diretta si ferma durante la generazione");
+});
+t("Scarica PDF dal link: lo stile d'attesa del link non finisce in <head> (il PDF legge il PRIMO <style> e il palco usciva nero)", () => {
+  const tpl = leggiTemplate();
+  ok(/document\.documentElement\.appendChild\(_s\)/.test(tpl), "lo stile «view-attesa» va in coda a <html>");
+  ok(!/document\.head\.appendChild\(_s\)/.test(tpl), "e non in <head>, prima del foglio di stile principale");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
