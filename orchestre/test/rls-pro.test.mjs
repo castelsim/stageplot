@@ -127,6 +127,13 @@ run("pro 5: i vincoli rifiutano ruoli, strumenti, generi, testo, raggio, link e 
     "email nella descrizione": { descrizione: "scrivimi a prova@example.invalid" },
     "telefono nella descrizione": { descrizione: "chiamami al 333 123 4567" },
     "telefono con trattini": { descrizione: "tel 0423-123-456" },
+    "telefono con prefisso tra parentesi": { descrizione: "tel (0423) 123456" },
+    "telefono con parentesi senza spazio": { descrizione: "0423)123456" },
+    "telefono con prefisso internazionale": { descrizione: "chiama +39 333 1234567" },
+    "sette cifre di fila (soglia)": { descrizione: "1234567" },
+    "email nel nome visibile": { nome_mostrato: "mario@example.invalid" },
+    "telefono nel nome visibile": { nome_mostrato: "Mario 333 1234567" },
+    "telefono con parentesi nel nome visibile": { nome_mostrato: "Mario (0423) 123456" },
     "descrizione di 281 caratteri": { descrizione: "a".repeat(281) },
     "minorenne": { maggiorenne: false },
     "raggio 30 km": { raggio_km: 30 },
@@ -146,6 +153,9 @@ run("pro 5: i vincoli rifiutano ruoli, strumenti, generi, testo, raggio, link e 
     { ruoli: ["dj", "luci", "video"], generi: ["latino", "lounge", "liscio"] },
     { raggio_km: null, descrizione: "Lavoro da vent'anni nei teatri del Veneto e dintorni.", link: "https://example.invalid/me" },
     { descrizione: "x".repeat(280), in_pausa: true },
+    { descrizione: "123456" },                                   /* sei cifre: sotto la soglia delle 7 */
+    { descrizione: "Lavoro dal 2019 al 2024 nei teatri." },      /* gli anni scritti «dal… al…» passano */
+    { nome_mostrato: "Mario Rossi 2" },
   ];
   for (const x of buone) {
     await sql(`delete from public.pro_profili where user_id = '${a.uid}'`);
@@ -222,4 +232,28 @@ run("pro 9: geo_comuni contiene esattamente le righe di professionisti/comuni.js
   const firmaJson = json.map((c) => c.join("|")).sort().join("\n");
   const db = await sql("select string_agg(istat || '|' || nome || '|' || provincia || '|' || regione || '|' || lat::text || '|' || lng::text, E'\n' order by istat || '|' || nome || '|' || provincia || '|' || regione || '|' || lat::text || '|' || lng::text) from public.geo_comuni where istat !~ '^99'");
   assert.equal(db, firmaJson, "il database e comuni.json differiscono");
+});
+
+/* ───────────────────────────────────────────────────────────── 7. data del consenso (decide il server) */
+
+run("pro 10: consenso_il lo decide il server: il client non la sceglie, si aggiorna solo se cambia la versione del consenso", async () => {
+  await prepara();
+  const a = await account("pro-m", S);
+  const futura = "2099-01-01T00:00:00Z", passata = "2001-01-01T00:00:00Z";
+  assert.equal((await crea(a, { consenso_il: futura })).ok, false, "alla creazione consenso_il non si sceglie (futura)");
+  assert.equal((await crea(a, { consenso_il: passata })).ok, false, "alla creazione consenso_il non si sceglie (passata)");
+  const r = await crea(a);
+  assert.ok(r.ok, JSON.stringify(r.d));
+  const p = (await mie(a)).d[0];
+  assert.ok(Math.abs(Date.parse(p.consenso_il) - Date.now()) < 60000, "alla creazione è l'ora del server");
+  assert.equal((await rest(env, a.tok, "pro_profili?user_id=eq." + a.uid, { method: "PATCH", body: { consenso_il: passata } })).ok, false, "consenso_il non si cambia dal client");
+  assert.equal((await mie(a)).d[0].consenso_il, p.consenso_il, "intatta");
+  /* una modifica che non tocca il consenso lascia la data com'è; cambiare versione la porta all'ora del server */
+  await sql(`update public.pro_profili set consenso_il = '2020-01-01T00:00:00Z' where user_id = '${a.uid}'`);
+  assert.ok((await rest(env, a.tok, "pro_profili?user_id=eq." + a.uid, { method: "PATCH", body: { descrizione: "Solo la descrizione." } })).ok);
+  assert.ok(Date.parse((await mie(a)).d[0].consenso_il) === Date.parse("2020-01-01T00:00:00Z"), "descrizione cambiata: consenso_il resta");
+  assert.ok((await rest(env, a.tok, "pro_profili?user_id=eq." + a.uid, { method: "PATCH", body: { consenso_versione: "2026-12-v2" } })).ok);
+  assert.ok(Math.abs(Date.parse((await mie(a)).d[0].consenso_il) - Date.now()) < 60000, "versione nuova: consenso_il = ora del server");
+  assert.equal(await sql(`select has_column_privilege('authenticated','public.pro_profili','consenso_il','insert') or has_column_privilege('authenticated','public.pro_profili','consenso_il','update')`), "f");
+  await pulisci();
 });

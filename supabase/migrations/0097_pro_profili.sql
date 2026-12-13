@@ -40,7 +40,9 @@ create table if not exists public.pro_profili (
   consenso_il      timestamptz not null default now(),
   creato_il        timestamptz not null default now(),
   aggiornato_il    timestamptz not null default now(),
-  constraint pro_nome_chk   check (btrim(nome_mostrato) = nome_mostrato and char_length(nome_mostrato) between 2 and 60),
+  constraint pro_nome_chk   check (btrim(nome_mostrato) = nome_mostrato and char_length(nome_mostrato) between 2 and 60
+    and nome_mostrato !~ '[^[:space:]@]+@[^[:space:]@]+'
+    and nome_mostrato !~ '[0-9]([[:space:]./()+-]*[0-9]){6,}'),
   constraint pro_ruoli_chk  check (cardinality(ruoli) between 1 and 3
     and ruoli <@ array['fonico_sala','fonico_palco','luci','video','backliner','stage_manager','dir_produzione','rigger','aiuto_palco','dj','musicista','service']),
   constraint pro_ruoli_unici_chk check (public.pro_elenco_unico(ruoli) and public.pro_elenco_unico(strumenti) and public.pro_elenco_unico(generi)),
@@ -52,11 +54,12 @@ create table if not exists public.pro_profili (
     cardinality(generi) <= 3
     and generi <@ array['commerciale','house_elettronica','revival','latino','rock_indie','hiphop_rnb','lounge','liscio','matrimoni','feste_aziendali']
     and (cardinality(generi) = 0 or 'dj' = any(ruoli))),
-  -- due righe su di te: niente email, niente numeri di telefono (7 cifre o più, anche separate da spazi, punti o trattini:
-  -- rifiuta anche «2019 2024», meglio un «riscrivila» in più che un numero di telefono in chiaro)
+  -- due righe su di te: niente email, niente numeri di telefono (7 cifre o più, anche separate da spazi, punti, trattini,
+  -- parentesi o «+»: rifiuta anche «2019 2024» e «2019-2024», meglio un «riscrivila» in più che un numero di telefono
+  -- in chiaro; «dal 2019 al 2024» passa). Gli stessi due controlli valgono per il nome visibile (si vede sempre).
   constraint pro_descrizione_chk check (char_length(descrizione) <= 280
     and descrizione !~ '[^[:space:]@]+@[^[:space:]@]+'
-    and descrizione !~ '[0-9]([[:space:]./-]*[0-9]){6,}'),
+    and descrizione !~ '[0-9]([[:space:]./()+-]*[0-9]){6,}'),
   constraint pro_raggio_chk check (raggio_km is null or raggio_km in (25, 50, 100, 200)),
   constraint pro_link_chk check (link is null or (link ~ '^https://[^[:space:]]+$' and char_length(link) <= 200)),
   constraint pro_maggiorenne_chk check (maggiorenne is true),
@@ -79,14 +82,17 @@ create policy pro_profili_proprietario_delete on public.pro_profili for delete t
 revoke all on table public.pro_profili from public, anon, authenticated;
 grant select, delete on table public.pro_profili to authenticated;
 grant insert (user_id, nome_mostrato, ruoli, strumenti, generi, descrizione, comune_istat, raggio_km, link, in_pausa,
-              maggiorenne, consenso_versione, consenso_il) on public.pro_profili to authenticated;
+              maggiorenne, consenso_versione) on public.pro_profili to authenticated;
 grant update (nome_mostrato, ruoli, strumenti, generi, descrizione, comune_istat, raggio_km, link, in_pausa,
-              maggiorenne, consenso_versione, consenso_il) on public.pro_profili to authenticated;
+              maggiorenne, consenso_versione) on public.pro_profili to authenticated;
+-- consenso_il NON è scrivibile dal client: alla creazione vale il default now(), poi lo aggiorna solo il trigger
+-- quando cambia la versione del consenso (la data di un consenso la decide il server, non il browser).
 
 create or replace function public.pro_profili_aggiorna()
 returns trigger language plpgsql set search_path = public, pg_temp as $$
 begin
   new.aggiornato_il := now();
+  if new.consenso_versione is distinct from old.consenso_versione then new.consenso_il := now(); end if;
   return new;
 end $$;
 revoke all on function public.pro_profili_aggiorna() from public, anon, authenticated;

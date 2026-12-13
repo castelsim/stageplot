@@ -51,10 +51,46 @@ test("comuni 5: nessun comune è lontano dal centro della sua provincia (abbinam
     const ml = mediana(l.map((c) => c.lat)), mn = mediana(l.map((c) => c.lng));
     for (const c of l) if (Math.abs(c.lat - ml) > 1.5 || Math.abs(c.lng - mn) > 1.5) fuori.push(sigla + " " + c.nome);
   }
-  assert.deepEqual(fuori, [], "troppo lontani dalla loro provincia");
+  /* unica isola davvero lontana dal capoluogo della sua provincia (Agrigento): coordinate verificate nel test 7 */
+  assert.deepEqual(fuori, ["AG Lampedusa e Linosa"], "troppo lontani dalla loro provincia");
 });
 
 test("comuni 6: i comuni di lavoro indispensabili ci sono, con la provincia giusta", () => {
   const attesi = { "Jesolo": "VE", "Reggio nell'Emilia": "RE", "Reggio di Calabria": "RC", "Castelfranco Veneto": "TV", "Cassola": "VI", "Roma": "RM", "Milano": "MI", "Sappada": "UD" };
   for (const [n, p] of Object.entries(attesi)) assert.equal(comuni.find((c) => c.nome === n)?.provincia, p, n);
+});
+
+const km = (a, b) => { /* distanza sulla sfera (haversine) */
+  const r = Math.PI / 180, R = 6371;
+  const h = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lng - a.lng) * r / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+};
+
+test("comuni 7: un campione di comuni (isole, Sardegna, fusioni, città) sta entro 5 km dal punto vero [coordinate di riferimento note]", () => {
+  /* In 13/12/2026 la rilettura trovò 115 comuni con il punto sbagliato di oltre 20 km: Lampedusa ad Agrigento, 53 comuni sardi
+     sullo stesso segnaposto, Borgo Chiese su Borgo Valsugana. I valori attesi qui sotto sono di riferimento esterno al csv. */
+  const attesi = {
+    "Lampedusa e Linosa": { lat: 35.50, lng: 12.61 }, "Pantelleria": { lat: 36.83, lng: 11.94 },
+    "Teulada": { lat: 38.97, lng: 8.77 }, "Seulo": { lat: 39.87, lng: 9.24 }, "Nurri": { lat: 39.71, lng: 9.23 },
+    "Borgo Chiese": { lat: 45.884, lng: 10.600 }, "Jesolo": { lat: 45.533, lng: 12.633 },
+    "Reggio nell'Emilia": { lat: 44.698, lng: 10.631 }, "Reggio di Calabria": { lat: 38.111, lng: 15.662 },
+  };
+  for (const [n, v] of Object.entries(attesi)) {
+    const c = comuni.find((x) => x.nome === n);
+    assert.ok(c, n + " manca");
+    const d = km(c, v);
+    assert.ok(d <= 5, n + ": " + d.toFixed(1) + " km dal punto atteso");
+  }
+});
+
+test("comuni 8: nessun punto è condiviso da più di 2 comuni (un segnaposto comune a molti comuni = coordinate non vere)", () => {
+  const m = new Map();
+  for (const c of comuni) { const k = c.lat + "," + c.lng; m.set(k, (m.get(k) || []).concat(c.nome)); }
+  const troppi = [...m.values()].filter((a) => a.length > 2);
+  assert.deepEqual(troppi, []);
+});
+
+test("comuni 9: tutti i comuni ISTAT sono coperti (7.894, nessuno escluso) e ogni punto sta in Italia", () => {
+  assert.equal(comuni.length, 7894, "righe: " + comuni.length);
+  for (const c of comuni) assert.ok(c.lat > 35.4 && c.lat < 47.2 && c.lng > 6.5 && c.lng < 18.6, c.nome);
 });

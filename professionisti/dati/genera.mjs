@@ -5,7 +5,7 @@
         node professionisti/dati/genera.mjs --check  (esce con 1 se i file non sono allineati al csv)
    Il test `test/professionisti-dati.test.mjs` fa lo stesso confronto.
    Fonti: codice ISTAT, nome ufficiale, sigla e regione dall'«Elenco dei comuni italiani» ISTAT (21/02/2026, CC BY 4.0);
-   coordinate (centro del comune) da GeoNames, codici postali Italia (CC BY 4.0, www.geonames.org). Vedi professionisti/dati/FONTI.md. */
+   coordinate (centro del comune) da GeoNames, dump principale dell'Italia, record ADM3 con lo stesso codice ISTAT (CC BY 4.0, www.geonames.org). Vedi professionisti/dati/FONTI.md. */
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -62,8 +62,8 @@ export function costruisci(testoCsv) {
 -- Fonti e licenze (dettaglio in professionisti/dati/FONTI.md):
 --   · codice ISTAT, nome, sigla della provincia e regione: ISTAT, «Elenco dei comuni italiani» aggiornato al 21/02/2026,
 --     licenza Creative Commons Attribuzione 4.0 (CC BY 4.0);
---   · coordinate (il centro del comune): GeoNames, codici postali dell'Italia, CC BY 4.0, www.geonames.org (media delle
---     coordinate dei CAP del luogo che ha il nome del comune).
+--   · coordinate (il centro del comune): GeoNames, dump principale dell'Italia (download.geonames.org/export/dump/IT.zip),
+--     CC BY 4.0, www.geonames.org: il record ADM3 che ha lo stesso codice ISTAT del comune (abbinamento per codice, non per nome).
 -- Idempotente (on conflict do update).
 
 ${blocchi.join("\n")}`;

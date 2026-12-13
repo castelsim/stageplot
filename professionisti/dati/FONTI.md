@@ -4,78 +4,10 @@ Generati il 13/12/2026. File sorgente unico: `comuni.csv` (istat, nome, provinci
 
 ## Fonti e licenze
 - **ISTAT**, «Elenco dei comuni italiani» aggiornato al 21 febbraio 2026 (https://www.istat.it/storage/codici-unita-amministrative/Elenco-comuni-italiani.xlsx): codice comune (6 cifre), denominazione ufficiale, sigla automobilistica, regione. Licenza **Creative Commons Attribuzione 4.0** (regola generale dei contenuti del sito ISTAT; la pagina del file non porta una dichiarazione propria).
-- **GeoNames**, codici postali dell'Italia (https://download.geonames.org/export/zip/IT.zip, file del 12/12/2026): coordinate. Licenza **Creative Commons Attribuzione 4.0** (dal readme del file). Attribuzione richiesta: un collegamento a https://www.geonames.org, da mettere nel piede della pagina «Professionisti in zona» (lotto 2).
+- **GeoNames**, dump principale dell'Italia (https://download.geonames.org/export/dump/IT.zip, scaricato il 13/12/2026): coordinate. Licenza **Creative Commons Attribuzione 4.0** (dal readme del file). Attribuzione richiesta: un collegamento a https://www.geonames.org, da mettere nel piede della pagina «Professionisti in zona» (lotto 2).
 
 ## Come si è fatto
-- Il file GeoNames ha una riga per CAP e luogo (17.749 luoghi, frazioni comprese) e nessun codice ISTAT: le coordinate si abbinano ai comuni ISTAT per **nome e sigla**; centro del comune = media delle coordinate dei CAP del luogo che ha il nome del comune. Nessuna coordinata è inventata: se non c'è un luogo GeoNames affidabile il comune non entra.
-- Abbinamenti (7.829 su 7.894): 7.648 nome+sigla · 3 senza spazi · 58 nome parziale e unico nella sigla (comuni fusi: il centro è quello di una delle località, scarto di qualche km) · 14 varianti di scrittura (articoli e preposizioni: «Reggio nell'Emilia» = «Reggio Emilia», «Reggio di Calabria»; ortografie: «Jesolo» = «Iesolo» in GeoNames, «San Stino» = «Santo Stino», «Pojana»/«Poiana», «Cerretto»/«Cerreto», «Castronovo»/«Castronuovo», «Ionio»/«Jonico»), tutte riviste a mano · 101 nome unico nella stessa regione con sigla diversa (nuove province sarde) · 5 nome uguale ma sigla cambiata (Sappada, Montecopiolo, Sassofeltrio; Berchidda e La Maddalena, omonimi in Sardegna), accettati solo a meno di 0,6° dal centro della provincia.
-- Il test 5 controlla che nessun comune sia a più di 1,5° dal centro della sua provincia.
-- **Senza abbinamento (non inseriti): 65 comuni su 7.894** (0,8 %), quasi tutti comuni nati da fusioni recenti più qualche località assente da GeoNames (es. San Teodoro in Sardegna). Si possono aggiungere a mano in `comuni.csv` e rigenerare.
-
-| Codice ISTAT | Comune | Sigla | Regione |
-|---|---|---|---|
-| 001235 | Samone | TO | Piemonte |
-| 001317 | Val di Chy | TO | Piemonte |
-| 001318 | Valchiusa | TO | Piemonte |
-| 002170 | Alto Sermenza | VC | Piemonte |
-| 006192 | Alluvioni Piovera | AL | Piemonte |
-| 008068 | Montalto Carpasio | IM | Liguria |
-| 013253 | Alta Valle Intelvi | CO | Lombardia |
-| 013254 | Centro Valle Intelvi | CO | Lombardia |
-| 013256 | Uggiate con Ronago | CO | Lombardia |
-| 018193 | Colli Verdi | PV | Lombardia |
-| 020057 | San Giorgio Bigarello | MN | Lombardia |
-| 020072 | Borgo Mantovano | MN | Lombardia |
-| 020073 | Borgocarbonara | MN | Lombardia |
-| 022035 | Calliano | TN | Trentino-Alto Adige/Südtirol |
-| 022106 | Livo | TN | Trentino-Alto Adige/Südtirol |
-| 022235 | Altavalle | TN | Trentino-Alto Adige/Südtirol |
-| 022236 | Altopiano della Vigolana | TN | Trentino-Alto Adige/Südtirol |
-| 022240 | Castel Ivano | TN | Trentino-Alto Adige/Südtirol |
-| 022242 | Contà | TN | Trentino-Alto Adige/Südtirol |
-| 022244 | Porte di Rendena | TN | Trentino-Alto Adige/Südtirol |
-| 022245 | Primiero San Martino di Castrozza | TN | Trentino-Alto Adige/Südtirol |
-| 022246 | Sella Giudicarie | TN | Trentino-Alto Adige/Südtirol |
-| 022247 | Tre Ville | TN | Trentino-Alto Adige/Südtirol |
-| 022248 | Vallelaghi | TN | Trentino-Alto Adige/Südtirol |
-| 022249 | Ville d'Anaunia | TN | Trentino-Alto Adige/Südtirol |
-| 022250 | San Giovanni di Fassa-Sèn Jan | TN | Trentino-Alto Adige/Südtirol |
-| 022251 | Terre d'Adige | TN | Trentino-Alto Adige/Südtirol |
-| 022253 | Novella | TN | Trentino-Alto Adige/Südtirol |
-| 022254 | Ville di Fiemme | TN | Trentino-Alto Adige/Südtirol |
-| 024123 | Val Liona | VI | Veneto |
-| 024124 | Barbarano Mossano | VI | Veneto |
-| 024125 | Valbrenta | VI | Veneto |
-| 024126 | Colceresa | VI | Veneto |
-| 025072 | Alpago | BL | Veneto |
-| 025073 | Val di Zoldo | BL | Veneto |
-| 025074 | Borgo Valbelluna | BL | Veneto |
-| 025075 | Setteville | BL | Veneto |
-| 026096 | Pieve del Grappa | TV | Veneto |
-| 028107 | Borgo Veneto | PD | Veneto |
-| 028108 | Santa Caterina d'Este | PD | Veneto |
-| 030138 | Campolongo Tapogliano | UD | Friuli-Venezia Giulia |
-| 030191 | Treppo Ligosullo | UD | Friuli-Venezia Giulia |
-| 033049 | Alta Val Tidone | PC | Emilia-Romagna |
-| 034050 | Polesine Zibello | PR | Emilia-Romagna |
-| 035046 | Ventasso | RE | Emilia-Romagna |
-| 037062 | Alto Reno Terme | BO | Emilia-Romagna |
-| 038028 | Terre del Reno | FE | Emilia-Romagna |
-| 038029 | Riva del Po | FE | Emilia-Romagna |
-| 038030 | Tresignana | FE | Emilia-Romagna |
-| 041035 | Monte Grimano Terme | PU | Marche |
-| 041041 | Peglio | PU | Marche |
-| 041069 | Colli al Metauro | PU | Marche |
-| 041070 | Terre Roveresche | PU | Marche |
-| 043058 | Valfornace | MC | Marche |
-| 047024 | San Marcello Piteglio | PT | Toscana |
-| 048054 | Barberino Tavarnelle | FI | Toscana |
-| 049021 | Rio | LI | Toscana |
-| 078157 | Corigliano-Rossano | CS | Calabria |
-| 081025 | Misiliscemi | TP | Sicilia |
-| 096088 | Valdilana | BI | Piemonte |
-| 097093 | Valvarrone | LC | Lombardia |
-| 098062 | Castelgerundo | LO | Lombardia |
-| 103078 | Borgomezzavalle | VB | Piemonte |
-| 103079 | Valle Cannobina | VB | Piemonte |
-| 113021 | San Teodoro | OT | Sardegna |
+- **Aggiornato il 13/12/2026 dopo la rilettura Opus della PR #297.** La prima versione abbinava i comuni ISTAT al file dei CAP di GeoNames per nome e sigla (media dei CAP del luogo omonimo): 115 comuni avevano il punto sbagliato di oltre 20 km (Lampedusa e Linosa ad Agrigento, 53 comuni sardi sullo stesso segnaposto, Borgo Chiese su Borgo Valsugana…) e 65 comuni erano esclusi. **Ora** il centro di ogni comune è il punto del record **ADM3 del dump principale di GeoNames con lo stesso codice ISTAT** (colonna admin3): abbinamento per codice, niente più nomi, niente CAP.
+- Copertura: **7.894 comuni su 7.894.** 7.893 con il punto ADM3; **Castegnero Nanto (024129)**, che nel dump non ha codice ISTAT, tiene il punto della versione precedente (abbinato per nome, controllato). Nessun comune escluso, nessuna coordinata inventata. Elenco dei «non abbinati»: **vuoto**.
+- Il test «comuni 7» controlla un campione (Lampedusa, Pantelleria, Teulada, Seulo, Nurri, Borgo Chiese, Jesolo, Reggio nell'Emilia, Reggio di Calabria) entro 5 km da coordinate di riferimento; il «comuni 8» vieta un punto condiviso da più di 2 comuni; il «comuni 5» (nessun comune a più di 1,5° dal centro della sua provincia) ha l'unica eccezione di Lampedusa e Linosa.
+- Lo script di unione e quello di confronto stanno nella cartella di lavoro (`STAGEPLOT/analisi/2026-12-12_PROFESSIONISTI/_lavoro/script/unisci_adm3.py`, non nel repo); il dump non è nel repo.
