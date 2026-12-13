@@ -47717,10 +47717,11 @@ t("sigla sul leggio: il markup mette il testo bianco dritto sulla mensola e togl
   const m = A.itemMarkup(v);
   ok(/class="lbl-leg"[^>]*fill:#fff/.test(m), "testo bianco sulla mensola");
   ok(!/<text class="lbl"/.test(m), "nessun nome accanto alla figura");
-  v.rot = 180; ok(/class="lbl-leg"[^>]*transform="rotate\(-180 /.test(A.itemMarkup(v)), "elemento capovolto: il testo si contro-ruota e resta dritto");
-  v.rot = 10; ok(/class="lbl-leg"[^>]*transform="rotate\(-10 /.test(A.itemMarkup(v)), "elemento a 10°: il testo si contro-ruota (dritto sul foglio)");
-  v.rot = 90; ok(!/lbl-leg/.test(A.itemMarkup(v)) && /<text class="lbl"/.test(A.itemMarkup(v)), "leggio a 90°: la sigla dritta non ci sta nella mensola girata (16 cm), il nome resta accanto alla figura");
-  v.rot = 30; ok(!/lbl-leg/.test(A.itemMarkup(v)), "leggio a 30°: sigla dritta troppo larga per la mensola inclinata, nome accanto");
+  /* di serie la sigla sta lungo la mensola (decisione di Simone 13/12/2026): ruota col leggio, mai capovolta */
+  v.rot = 180; ok(/class="lbl-leg"[^>]*transform="rotate\(-180 /.test(A.itemMarkup(v)), "leggio capovolto (180°): la sigla si rigira di 180° e resta leggibile");
+  v.rot = 10; { const m = A.itemMarkup(v); ok(/class="lbl-leg"/.test(m) && !/<text class="lbl"/.test(m), "leggio a 10°: la sigla sta sul leggio, nessun nome accanto"); }
+  for (const r of [30, 90, 300]) { v.rot = r; const m = A.itemMarkup(v); ok(/class="lbl-leg"/.test(m) && !/<text class="lbl"/.test(m), "leggio a " + r + "°: la sigla segue la mensola (non torna accanto alla figura)"); }
+  v.rot = 270; ok(/class="lbl-leg"[^>]*transform="rotate\(-180 /.test(A.itemMarkup(v)) === false && /class="lbl-leg"/.test(A.itemMarkup(v)), "leggio a 270°: leggibile senza giro di 180°");
   v.rot = 0; v.leggio = false;
   const m2 = A.itemMarkup(v); ok(!/lbl-leg/.test(m2) && /<text class="lbl"/.test(m2), "senza leggio: solo il nome accanto alla figura");
 });

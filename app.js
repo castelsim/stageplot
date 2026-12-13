@@ -717,7 +717,7 @@ function leggioLamp(y){
 /* INTERRUTTORE «come sta la sigla sul leggio» (proposta alla decisione di Simone, 13/12/2026): «dritta» (di serie) = dritta sul foglio, se la mensola girata la contiene, altrimenti nome accanto
    alla figura; «lungo» = lungo la mensola, ruotata con il leggio ma mai capovolta (resta fra −90° e +90°), così anche gli archi su un arco coi leggii girati di 20-60° la portano.
    Non è ancora un'opzione del progetto né del pannello: si cambia da qui (o dal banco di prova) finché Simone non sceglie. */
-var LEGGIO_SIGLA_MODO="dritta";
+var LEGGIO_SIGLA_MODO="lungo";
 var LEGGIO_SIGLA_PT_MIN=5.5;   /* sulla carta: sotto, il nome torna accanto alla figura (il resto dell'app avvisa sotto i 6 pt: qui la mensola è piccola e il testo in grassetto) */
 var _leggioSigla=null, _leggioSiglaF=null, _leggioSiglaUsate=0, _leggioSiglaFlip=false, _leggioSiglaOff=false;
 function leggioSiglaPer(it){
