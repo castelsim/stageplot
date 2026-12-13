@@ -76,7 +76,7 @@
 <!-- Dati strutturati (WebSite/Organization/SoftwareApplication/FAQ): stanno sulla landing in radice,
      che è la pagina indicizzata. Qui sarebbero un doppione su una pagina noindex. -->
 <style>
-  /* =========================================================================
+  /* ==================================================================
      DESIGN SYSTEM — TOKEN (fonte di verità unica). Vedi STAGEPLOT_DESIGN_SYSTEM.md
      Regola: nessun hex grezzo fuori da qui (e dalle classi oggetto-palco/canvas).
      ========================================================================= */
@@ -4463,7 +4463,7 @@ body.dark .cfm-ico.neutro{background:#12333a;color:#7dd3c8}
    Telefono: il foglio in alto, compatto, le scelte sotto. «Altre opzioni» è un <details> chiuso; le uscite secondarie
    stanno nel menu «Altri file» del piede. Regole scritte DOPO quelle del 14/07 e della colonna a 240 px, che sostituiscono. */
 .mcard.pdf-export{width:960px;max-width:96vw}
-.pdf-export .pdf-exp-grid{grid-template-columns:340px minmax(0,1fr);gap:22px;align-items:stretch}
+.pdf-export .pdf-exp-grid{grid-template-columns:372px minmax(0,1fr);gap:22px;align-items:stretch}   /* 13/12: 340 → 372, il nome lungo del progetto si legge più a lungo */
 .pdf-export .pdf-exp-main{position:sticky;top:0;align-self:start}
 .pdf-export .pdf-sheet{min-height:340px;padding:14px;--px-prev-h:54vh}   /* --px-prev-h: letta dall'anteprima nello shadow DOM */
 .pdf-export .pdf-list-sheet{max-height:56vh}
@@ -4484,14 +4484,14 @@ body.dark .cfm-ico.neutro{background:#12333a;color:#7dd3c8}
 .px-sez .chips button{min-height:36px;padding:5px 12px;font-size:13px}
 #pdfScaleRow label{margin-bottom:4px}
 /* ALTRE OPZIONI */
-#pdfAltre{border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-raised)}
-#pdfAltre>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:9px 12px;min-height:40px;font-size:13px;font-weight:700;color:var(--text);border-radius:var(--r-md)}
-#pdfAltre>summary::-webkit-details-marker{display:none}
-#pdfAltre>summary::after{content:"▸";margin-left:auto;color:var(--text-3);font-size:12px}
-#pdfAltre[open]>summary::after{content:"▾"}
-#pdfAltre>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#pdfAltre .px-n{background:var(--accent-strong);color:#fff;border-radius:var(--r-pill);font-size:11px;font-weight:700;padding:1px 8px}
-#pdfAltre .px-altre-in{padding:2px 12px 12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.px-altre{border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-raised)}
+.px-altre>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:9px 12px;min-height:40px;font-size:13px;font-weight:700;color:var(--text);border-radius:var(--r-md)}
+.px-altre>summary::-webkit-details-marker{display:none}
+.px-altre>summary::after{content:"▸";margin-left:auto;color:var(--text-3);font-size:12px}
+.px-altre[open]>summary::after{content:"▾"}
+#pdfAltre>summary:focus-visible,.px-altre>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.px-altre .px-n{background:var(--accent-strong);color:#fff;border-radius:var(--r-pill);font-size:13px;font-weight:700;padding:1px 8px}
+.px-altre .px-altre-in{padding:2px 12px 12px;display:flex;flex-direction:column;gap:8px;min-width:0}
 #pdfAltre .px-g{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-3);margin-top:6px}
 #pdfAltre .px-g:first-child{margin-top:0}
 #pdfAltre .pdf-optrow{margin-top:0}
@@ -4516,7 +4516,7 @@ body:not(.f-esporta) #pdfAltriMenu #pdfTeatroBox{display:none !important}
 .pdf-export .pdf-exp-foot .mstatus.warn{color:#78350f;background:var(--warning-bg);border:1px solid var(--warning-border);border-radius:var(--r-md);padding:6px 10px}
 #pdfGo{min-height:40px;padding:0 18px;font-weight:700}
 #pdfPngBtn{min-height:40px;padding:0 14px;font-weight:600;white-space:nowrap}
-body.dark #pdfAltre{background:#1b2328;border-color:#2c363d}
+body.dark .px-altre{background:#1b2328;border-color:#2c363d}
 body.dark .px-dove{background:#16302d;color:#6fd3c6}
 body.dark .pdf-altri-menu{background:#20292e;border-color:#2c363d}
 body.dark .pdf-export .pdf-exp-foot .mstatus.warn{background:#2a2412;border-color:#5b4a14;color:#f3d98b}
@@ -4814,9 +4814,13 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
   /* aperto: le opzioni occupano il corpo scorrevole, l'anteprima fa posto */
   .pdf-export.m1.m1-opz .pdf-exp-main{display:none}
   .pdf-export.m1.m1-opz #pdfProBtn{display:none !important}
-  .pdf-export.m1 #pdfAltre>summary{display:none}
-  .pdf-export.m1 #pdfAltre{border:0;padding:0;background:none}
-  .pdf-export.m1 #pdfAltre .px-altre-in{display:block}
+  .pdf-export.m1 .px-altre>summary,.pdf-export.m1 .px-bar{display:none}
+  .pdf-export.m1 .px-altre:not(#pdfDiff){border:0;padding:0;margin:0;background:none}
+  .pdf-export.m1 .px-altre .px-altre-in{display:block}
+  /* «Cosa cambia» sul telefono resta il riquadro di prima (.pdf-diff); «Altre opzioni» tiene il rientro di main (2px 12px 12px) */
+  .pdf-export.m1 #pdfDiff.px-altre{margin:10px 0;padding:10px 12px;border:1px solid var(--border,#e5e7eb);border-radius:10px;background:var(--surface-2,#f8fafc)}
+  .pdf-export.m1 #pdfDiff .px-altre-in{padding:0}
+  .pdf-export.m1 #pdfAltriFile{display:none !important}
   /* «Altri file» dentro Opzioni: elenco sempre aperto; il PNG c'e' gia' come tasto grande */
   .pdf-export.m1 #pdfAltriBtn,.pdf-export.m1 #pdfAltPngBox{display:none}
   .pdf-export.m1 #m1AltriHost{margin-top:6px;border-top:1px solid var(--border);padding-top:6px}
@@ -4907,15 +4911,16 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
    «Altre opzioni» a schede: una famiglia per volta (Documento · Disegno · Pagine e allegati), mai una colonna che scorre.
    Computer: il pannello prende il posto dell'anteprima finché è aperto (la colonna di sinistra resta com'è e il tasto «Fatto» lo richiude).
    Telefono (m1): stesse schede dentro la pagina «Opzioni». Le righe non attive si nascondono con una classe-attributo, non con `hidden`. */
-#pdfAltre>summary>span:first-child{white-space:nowrap}
+.px-altre>summary>span:first-child{white-space:nowrap}
 #pdfAltre .px-altre-sub{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:500;color:var(--text-3)}
-#pdfAltre .px-n{white-space:nowrap}
+.px-altre .px-n{white-space:nowrap}
 .pdf-export:not(.m1) #pdfAltre .px-g{display:none}
 .pdf-export.m1 .px-tabs,.pdf-export.m1 #pdfAltre .px-altre-sub{display:none}
-.px-tabs{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:0 0 4px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.px-tabs,.px-bar{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:0 0 4px;padding-bottom:6px;border-bottom:1px solid var(--border)}
 .px-tabs [role=tab]{font:inherit;font-size:13px;font-weight:600;min-height:34px;padding:0 12px;border-radius:var(--r-pill);border:1px solid var(--border);background:var(--surface);color:var(--text-2);cursor:pointer}
 .px-tabs [role=tab][aria-selected=true]{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff}
 .px-tabs [role=tab]:focus-visible,.px-tabs-fatto:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.px-bar-t{font-size:14px;font-weight:700;color:var(--text)}
 .px-tabs-fatto{margin-left:auto;font:inherit;font-size:13px;font-weight:600;min-height:34px;padding:0 12px;border-radius:var(--r-md);border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer}
 .pdf-export:not(.m1) #pdfAltre .px-altre-in[data-att="0"]>[data-tab]:not([data-tab="0"]),
 .pdf-export:not(.m1) #pdfAltre .px-altre-in[data-att="1"]>[data-tab]:not([data-tab="1"]),
@@ -4923,10 +4928,15 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 @media (min-width:881px), (min-width:721px) and (min-height:501px){
   .pdf-export:not(.m1) .pdf-exp-grid{position:relative}
   .pdf-export:not(.m1).px-opz .pdf-exp-main{visibility:hidden}
-  .pdf-export:not(.m1) #pdfAltre[open] .px-altre-in{position:absolute;top:0;bottom:0;right:0;left:362px;z-index:3;overflow-y:auto;box-sizing:border-box;padding:12px 14px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-raised)}
-  .pdf-export:not(.m1) #pdfAltre[open]>summary{background:var(--accent-tint);border-radius:var(--r-md)}
+  .pdf-export:not(.m1) .px-altre[open] .px-altre-in{position:absolute;top:0;bottom:0;right:0;left:394px;z-index:3;overflow-y:auto;box-sizing:border-box;padding:12px 14px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-raised)}
+  .pdf-export:not(.m1) .px-altre[open]>summary{background:var(--accent-tint);border-radius:var(--r-md)}
   /* due colonne nel pannello: la scheda «Disegno» (la più lunga) sta intera anche con le righe che compaiono solo a volte */
   .pdf-export:not(.m1) #pdfAltre[open] .px-altre-in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 16px;align-content:start}
+  /* «Cosa cambia» e «Altri file»: un pannello a una colonna (la barra con «Fatto» sta in cima) */
+  .pdf-export:not(.m1) :is(#pdfDiff,#pdfAltriFile)[open] .px-altre-in{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+  .pdf-export:not(.m1) :is(#pdfDiff,#pdfAltriFile)[open] .px-altre-in>.btn{align-self:flex-start}
+  /* tema chiaro: «Copia testo» e le voci di «Altri file» hanno lo stesso sfondo del pannello: si riconoscono solo con sfondo e bordo propri */
+  .pdf-export:not(.m1) :is(#pdfDiff,#pdfAltriFile)[open] .px-altre-in .btn{background:var(--surface);border:1px solid var(--border-strong)}
   .pdf-export:not(.m1) #pdfAltre .px-altre-in>:is(.px-tabs,#pdfAllegati,#pdfTechBox,#pdfProBtn,#pdfTechRow,#pdfAreaRow,#pdfDocUnitaHint,#pdfVersioneFrase,#pdfQrRow,#pdfHdrRow,#m1AltriHost,#pdfListaFmt,#pdfCambiFmt,#pdfOrgOrd,#pdfOutFmt){grid-column:1 / -1}
 }
 /* la nota di scala nel piede ripeteva la riga in alto («A4 · 1:100 · N pagine»): resta solo ciò che richiede una scelta (non entra, nomi piccoli) */
@@ -4934,6 +4944,85 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 .pdf-export .pdf-exp-foot .mstatus .px-scala+br{display:none}
 body.dark .px-tabs [role=tab]{background:#20292e;border-color:#2c363d}
 body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
+
+/* ============ ESPORTA A PULSANTI (12/12/2026, lotto 1) ============
+   «Cosa cambia» e «Altri file» seguono il modello di «Altre opzioni»: pulsante a sinistra, pannello a destra, «Fatto». */
+/* sul computer «Cosa cambia» e' un pulsante nella riga: niente riquadro (sul telefono resta quello di .pdf-diff) */
+.pdf-export:not(.m1) #pdfDiff.px-altre{margin:0;padding:0}
+#pdfDiff.px-altre[hidden]{display:none}
+#pdfDiff.px-altre>summary,#pdfAltriFile>summary{min-height:44px;font-size:15px}
+.px-bar{margin:0 0 4px}
+/* sul computer il gruppo «Altri file» vive nel suo pannello: il bottone del piede e la voce PNG (già in vista nel piede) non servono */
+.pdf-export:not(.m1) .pdf-exp-actions>.pdf-altri{display:none}
+.pdf-export:not(.m1) #pdfAltriMenu #pdfAltPngBox{display:none}
+#pdfAltriPannello .pdf-altri-menu,#pdfAltriPannello .pdf-altri-menu[hidden]{position:static;display:flex !important;flex-direction:column;width:auto;max-width:none;border:0;box-shadow:none;background:none;padding:0}
+#pdfAltriPannello .pdf-altri-voce>.btn{min-height:44px;font-size:14px}
+/* «Altre opzioni» e «Altri file» sulla stessa riga (computer): due pulsanti affiancati, così la colonna non cresce; il pannello di ognuno resta a destra */
+.pdf-export:not(.m1) .px-pulsanti{display:flex;gap:8px;align-items:stretch}
+.pdf-export:not(.m1) .px-pulsanti>.px-altre{flex:1 1 0;min-width:0}
+.pdf-export:not(.m1) #pdfAltre .px-altre-sub{display:none}
+.pdf-export:not(.m1) .px-pulsanti>.px-altre>summary{height:100%;box-sizing:border-box}
+/* ============ ESPORTA: RIFINITURE DELLA FINESTRA (13/12/2026, segnalazione di Simone con due schermate) ============
+   Solo aspetto della finestra: nessun PDF cambia. Misurato con test/e2e-esporta/finestra-ui.mjs (984 = schermo da 1476 px con zoom 150%, 1180, 1280, 1440, 1480, 1920, 390). */
+/* 1-2. «Altre opzioni» col contatore («2 cambiate») e «Altri file» restano una riga di due pulsanti: il contatore va a capo DENTRO il pulsante se non c'è posto, mai sopra il vicino */
+.pdf-export:not(.m1) .px-pulsanti>.px-altre>summary{flex-wrap:wrap;gap:2px 8px;padding:8px 10px;overflow:hidden}
+.pdf-export:not(.m1) .px-pulsanti>.px-altre>summary::after{flex:0 0 auto}
+.pdf-export:not(.m1) .px-pulsanti .px-n{font-size:12px;padding:0 8px;line-height:18px}
+/* l'avviso «Channel list (N canali) non inclusa» sta SOPRA la riga dei pulsanti (era una terza colonna della riga) */
+.pdf-export .pdf-inmissing{margin:0}
+/* 3. nome lungo: puntini invece del taglio netto a metà lettera; il nome intero si legge sotto («Il file uscirà come…») e nel suggerimento */
+.pdf-export #pdfTitolo{text-overflow:ellipsis}
+.pdf-export #pdfTitolo:focus{text-overflow:clip}
+/* 4. «Nome» e «Versione» con il loro tag su UNA riga, della stessa altezza: gli ingressi stanno sulla stessa linea */
+.pdf-export:not(.m1) #pxNomeVer .px-riga{align-items:flex-end}
+.pdf-export:not(.m1) #pxNomeVer label{display:flex;align-items:center;gap:6px;white-space:nowrap;min-height:20px;margin:0 0 4px}
+.pdf-export:not(.m1) #pxNomeVer .px-dove{margin-left:0;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pdf-export:not(.m1) #pxNomeVer .px-vers{flex:0 0 118px}
+/* 5. la scelta fatta ha UN solo bordo verde: con il fuoco sulla tastiera il bordo si ispessisce, senza il secondo anello grigio fuori */
+.pdf-sc.on:focus-visible{outline:none;box-shadow:0 0 0 2px var(--accent)}
+/* 6. frecce dell'anteprima: la disattivata non è un riquadro vuoto (resta la sola freccia sbiadita); con una sola pagina spariscono, e la scritta resta al centro */
+.pdf-export .pdf-navbtn:disabled{background:transparent;border-color:transparent;opacity:.4}
+.pdf-export .pdf-nav:has(#pdfPrev:disabled):has(#pdfNext:disabled) .pdf-navbtn{visibility:hidden}
+.pdf-export .pdf-nav .pdf-pagelbl{flex:0 0 auto}
+
+/* ── M3 (12/12/2026) — MENU E CATALOGO ESSENZIALI SUL TELEFONO ───────────────────────────────────────────────
+   Le voci avanzate non si rimuovono (l'avvio le cerca per id): le nasconde JS con `m3-nascosta` solo sul telefono
+   (telefonoMostraDecidi: ≤720 px o ≤880 in orizzontale basso; iPad = computer) e solo se il progetto non le usa già.
+   La riga d'invito esiste solo con `body.m3-tel`. */
+.m3-nascosta{display:none !important}
+#mActions .m3-invito{display:none}
+body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin:14px 0 4px;padding:12px 16px;background:var(--surface);border:1px solid var(--border);border-radius:12px}
+#mActions .m3-invito p{flex:1;min-width:0;margin:0;font-size:14px;line-height:1.4;color:var(--text-2)}
+#mActions .m3-invito-b{flex:0 0 auto;min-height:44px;padding:0 14px;border:1px solid var(--border-strong);border-radius:10px;background:var(--bg);font:600 14px var(--font-ui);color:var(--accent);cursor:pointer}
+
+/* Lotto 1 «Elenco più pulito» (13/12/2026): una sola azione in vista («Apri») + menu «⋯»; filtro «Prove e bozze»; finestra «Duplica…» */
+.cloudAzioni{position:relative}
+.cloudAzioni>.cloudMore{border:none;background:none;cursor:pointer;color:var(--text-2);display:inline-flex;align-items:center;justify-content:center;padding:4px;min-width:32px;min-height:32px;border-radius:8px}
+.cloudAzioni>.cloudMore:hover,.cloudAzioni>.cloudMore:focus-visible,.cloudAzioni>.cloudMore[aria-expanded="true"]{background:var(--accent-soft,#e6f6f4)}
+.cloudMenu{position:fixed;z-index:330;min-width:220px;max-width:calc(100vw - 16px);display:flex;flex-direction:column;padding:6px;background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:var(--r-lg,10px);box-shadow:var(--elev-4,0 8px 24px rgba(0,0,0,.25))}
+.cloudMenu[hidden]{display:none}
+.cloudMenu>button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:none;background:none;cursor:pointer;color:var(--text);padding:9px 10px;min-height:40px;border-radius:7px;font:inherit;font-size:14px}
+.cloudMenu>button::after{content:attr(data-lbl);flex:1}
+.cloudMenu>button:hover,.cloudMenu>button:focus-visible{background:var(--accent-soft,#e6f6f4)}
+.cloudMenu>button.cloudDel,.cloudMenu>button.cloudDel::after{color:var(--danger)}
+.cloudMenuSep{display:block;height:1px;margin:5px 4px;background:var(--border)}
+.cloudFiltri{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.cloudFiltro{border:1px solid var(--border-strong);background:var(--surface);color:var(--text-2);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;min-height:32px}
+.cloudFiltro.on{background:var(--accent-soft,#e6f6f4);color:var(--text);border-color:var(--accent);font-weight:600}
+.dupBox{background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:440px;width:100%;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)}
+.dupBox h3{margin:0 0 14px;font-size:18px;overflow-wrap:anywhere}
+.dupOpz{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--border);border-radius:var(--r-md);margin-bottom:8px;cursor:pointer}
+.dupOpz:has(input:checked){border-color:var(--accent);background:var(--accent-soft,#e6f6f4)}
+.dupOpz input{margin-top:3px;flex:none}
+.dupOpz span{display:flex;flex-direction:column;gap:2px;font-size:14px}
+.dupOpz small{color:var(--text-2);font-size:12px;line-height:1.35}
+#dupNomeBox{margin-top:6px}
+#dupNomeBox label{display:block;font-size:12px;color:var(--text-2);margin-bottom:4px}
+#dupNome{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:var(--r-md);padding:11px 12px;font-size:15px;background:var(--surface);color:var(--text)}
+.dupAz{display:flex;gap:10px;margin-top:14px;justify-content:flex-end}
+@media (max-width:600px){ .cloudMenu>button{min-height:44px} .cloudFiltro{min-height:40px} }
+/* nel menu il pallino «condiviso» della vecchia riga non serve: l'etichetta dice «(attivo)» e la riga dice «Link attivo» */
+.cloudMenu>button.cloudShareRow::after{content:attr(data-lbl);position:static;width:auto;height:auto;border-radius:0;background:none;border:none;flex:1}
 </style>
 <!-- Libreria icone SVG (~1,7 MB) estratta dal monolite e caricata ASYNC per l'LCP: non blocca il primo render; popola LIB_ICONS e fa re-render quando arriva -->
 <script async src="/icons.js"></script>
@@ -5572,6 +5661,18 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
         <button type="button" class="adv-btn" data-sz="front" data-t="pan.sopra">Sopra</button>
       </div>
       <div class="prop-hint">Doppio clic sulla forma per scriverci dentro.</div>
+    </div>
+    <!-- PASSAGGIO (12/12/2026): al posto della scheda delle forme — «Chi passa» e il senso delle frecce; L e P, testo, rotazione, lucchetto restano quelli di sempre -->
+    <div id="pPassaggioWrap" class="prop-card" style="display:none">
+      <div class="prop-card__head" data-t="pan.passaggio">Passaggio</div>
+      <label for="pPasUso" data-t="pan.pasChiPassa">Chi passa</label>
+      <select id="pPasUso" aria-label="Chi passa" data-t-aria-label="pan.pasChiPassa"></select>
+      <label data-t="pan.pasSenso">Senso</label>
+      <div id="pPasVerso" class="seg" role="group" aria-label="Senso" data-t-aria-label="pan.pasSenso">
+        <button type="button" class="adv-btn" data-pasv="" title="Due sensi" data-t-title="pan.pasDueSensi" aria-label="Due sensi" data-t-aria-label="pan.pasDueSensi">↔</button>
+        <button type="button" class="adv-btn" data-pasv="a" title="Verso un capo" data-t-title="pan.pasSensoA" aria-label="Verso un capo" data-t-aria-label="pan.pasSensoA">→</button>
+        <button type="button" class="adv-btn" data-pasv="b" title="Verso l'altro capo" data-t-title="pan.pasSensoB" aria-label="Verso l'altro capo" data-t-aria-label="pan.pasSensoB">←</button>
+      </div>
     </div>
     <!-- TAPPETO: colore del telo (tappeto danza nero o bianco, richiesta di un utente 23/10/2026). Il rosso resta il segno di serie. -->
     <div id="pRugWrap" class="prop-card" style="display:none">
@@ -6808,7 +6909,7 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
     <!-- Varianti (13/09). Sul telefono l'header è nascosto per intero, e con lui la barra delle
          varianti e la voce «Nuova variante» del menu File. -->
     <div class="mrow mrow-var" id="mVarRow" hidden><span class="mrow-t" id="mVarHead" data-t="tel.menu.versione">Versione</span><select id="mVariantSel" aria-label="Versione attiva" data-t-aria-label="tel.menu.versioneAttiva"></select></div>
-    <div class="mrow-acts" id="mVarGrid">
+    <div class="mrow-acts" id="mVarGrid" data-m3="versioni">
       <button data-act="var-ren" id="mVarRen" hidden data-t="tel.menu.rinomina">Rinomina</button>
       <button data-act="var-diff" id="mVarDiff" hidden data-t="tel.menu.cosaCambia">Cosa cambia…</button>
       <button data-act="var-del" id="mVarDel" class="danger" hidden data-t="tel.menu.elimina">Elimina</button>
@@ -6817,25 +6918,25 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
       <button data-act="var-imp" id="mVarImp" data-t="tel.menu.importa">Importa come nuova versione…</button>
       <button data-act="var-num" id="mVarNum" hidden data-t="tel.menu.numera">Numera 1, 2, 3…</button>
     </div>
-    <div class="mrow mrow-var" id="mVarStatoRow"><span class="mrow-t" data-t="tel.menu.stato">Stato</span><select id="mVarStato" aria-label="Stato della versione" data-t-aria-label="tel.menu.statoVersione"></select></div>
-    <p class="mrow-nota" data-t="tel.menu.notaVersione">Versione = la stessa serata con un'altra disposizione. Un altro progetto: «Duplica» in I miei progetti.</p>
+    <div class="mrow mrow-var" id="mVarStatoRow" data-m3="versioni"><span class="mrow-t" data-t="tel.menu.stato">Stato</span><select id="mVarStato" aria-label="Stato della versione" data-t-aria-label="tel.menu.statoVersione"></select></div>
+    <p class="mrow-nota" data-m3="versioni" data-t="tel.menu.notaVersione">Versione = la stessa serata con un'altra disposizione. Un altro progetto: «Duplica» in I miei progetti.</p>
     <button class="mrow" data-act="share"><span class="mrow-t" data-t="tel.menu.condividi">Condividi</span></button>
     <button class="mrow" data-act="new"><span class="mrow-t" data-t="tel.menu.nuovoProgetto">Nuovo progetto</span></button>
-    <div class="mrow mrow-col mrow-dsg"><span class="mrow-t" id="dsgTM" data-t="tel.menu.disegnoProgetto">Disegno di tutto il progetto</span><div class="mseg dsg-seg" role="radiogroup" aria-labelledby="dsgTM"><button type="button" role="radio" data-dsg="seduto" data-t="tel.menu.seduto">Seduto</button><button type="button" role="radio" data-dsg="piedi" data-t="tel.menu.inPiedi">In piedi</button><button type="button" role="radio" data-dsg="strumento" data-t="tel.menu.strumento">Strumento</button></div></div>
+    <div class="mrow mrow-col mrow-dsg" data-m3="disegno"><span class="mrow-t" id="dsgTM" data-t="tel.menu.disegnoProgetto">Disegno di tutto il progetto</span><div class="mseg dsg-seg" role="radiogroup" aria-labelledby="dsgTM"><button type="button" role="radio" data-dsg="seduto" data-t="tel.menu.seduto">Seduto</button><button type="button" role="radio" data-dsg="piedi" data-t="tel.menu.inPiedi">In piedi</button><button type="button" role="radio" data-dsg="strumento" data-t="tel.menu.strumento">Strumento</button></div></div>
   </div>
   <div class="sh" data-t="tel.menu.evento">Evento</div>
   <div class="mlist">
     <button class="mrow" data-act="evento"><span class="mrow-t" data-t="tel.menu.luogo">Luogo</span><span class="mrow-v" id="mMenuLuogo"></span></button>
     <button class="mrow" data-act="evento"><span class="mrow-t" data-t="tel.menu.dataOra">Data e ora</span><span class="mrow-v" id="mMenuData"></span></button>
-    <button class="mrow" data-act="scaletta"><span class="mrow-t" data-t="tel.menu.scaletta">Scaletta</span><span class="mrow-v" id="mMenuScaletta"></span></button>
-    <button class="mrow" data-act="cambi"><span class="mrow-t" data-t="tel.menu.cambiPalco">Cambi di palco</span><span class="mrow-v" id="mMenuCambi"></span></button>
+    <button class="mrow" data-act="scaletta" data-m3="scaletta"><span class="mrow-t" data-t="tel.menu.scaletta">Scaletta</span><span class="mrow-v" id="mMenuScaletta"></span></button>
+    <button class="mrow" data-act="cambi" data-m3="cambi"><span class="mrow-t" data-t="tel.menu.cambiPalco">Cambi di palco</span><span class="mrow-v" id="mMenuCambi"></span></button>
   </div>
   <div class="sh" data-t="tel.menu.palco">Palco</div>
   <div class="mlist">
     <button class="mrow" data-act="palco"><span class="mrow-t" data-t="tel.menu.misureForma">Misure e forma</span><span class="mrow-v" id="mMenuStage"></span></button>
-    <div class="mrow mrow-var" id="mDocLangRow"><span class="mrow-t" data-t="tel.menu.lingua">Lingua del documento<small class="mrow-s" data-t="tel.menu.linguaAltra">Document language</small></span><select id="docLangSelM" aria-label="Lingua del documento · Document language" data-t-aria-label="tel.menu.linguaAria"><option value="it">Italiano</option><option value="en">English</option></select></div>
-    <div class="mrow mrow-var" id="mUnitRow"><span class="mrow-t" data-t="tel.menu.unita">Unità delle misure</span><select id="unitSelM" aria-label="Unità delle misure" data-t-aria-label="tel.menu.unitaAria"><option value="m" data-t="tel.menu.metri">metri</option><option value="ft" data-t="tel.menu.piediPollici">piedi e pollici</option><option value="both">m + ft-in</option></select></div>
-    <div class="mrow mrow-col">
+    <div class="mrow mrow-var" id="mDocLangRow" data-m3="lingua"><span class="mrow-t" data-t="tel.menu.lingua">Lingua del documento<small class="mrow-s" data-t="tel.menu.linguaAltra">Document language</small></span><select id="docLangSelM" aria-label="Lingua del documento · Document language" data-t-aria-label="tel.menu.linguaAria"><option value="it">Italiano</option><option value="en">English</option></select></div>
+    <div class="mrow mrow-var" id="mUnitRow" data-m3="unita"><span class="mrow-t" data-t="tel.menu.unita">Unità delle misure</span><select id="unitSelM" aria-label="Unità delle misure" data-t-aria-label="tel.menu.unitaAria"><option value="m" data-t="tel.menu.metri">metri</option><option value="ft" data-t="tel.menu.piediPollici">piedi e pollici</option><option value="both">m + ft-in</option></select></div>
+    <div class="mrow mrow-col" data-m3="aggancio">
       <span class="mrow-t" id="mSnapLbl" data-t="tel.menu.aggancio">Aggancio: griglia + oggetti<small class="mrow-s" data-t="tel.menu.aggancioNota">si aggancia anche ai bordi di palco, pedane ed elementi</small></span>
       <div class="mseg" id="mSnap" role="radiogroup" aria-labelledby="mSnapLbl">
         <button type="button" role="radio" data-snap="0" data-t="barra.libero">Libero</button>
@@ -6846,20 +6947,22 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
       </div>
     </div>
     <button class="mrow" data-act="rot" role="switch" aria-checked="true" id="mRotRow"><span class="mrow-t" data-t="tel.menu.giraPalco">Gira il palco largo</span><span class="mswitch" aria-hidden="true"></span></button>
-    <button class="mrow" data-act="frame"><span class="mrow-t" data-t="tel.menu.areaStampa">Area di stampa</span></button>
-    <button class="mrow" data-act="vers"><span class="mrow-t" data-t="tel.menu.ripristino">Punti di ripristino</span></button>
-    <button class="mrow" data-act="ipotesi"><span class="mrow-t" data-t="tel.menu.ipotizzato">Cosa abbiamo ipotizzato</span></button>
-    <button class="mrow" data-act="manca"><span class="mrow-t" data-t="tel.menu.cosaManca">Cosa manca nel progetto</span><span class="mrow-v" id="mMenuManca"></span></button>
+    <button class="mrow" data-act="frame" data-m3="area"><span class="mrow-t" data-t="tel.menu.areaStampa">Area di stampa</span></button>
+    <button class="mrow" data-act="vers" data-m3="ripristino"><span class="mrow-t" data-t="tel.menu.ripristino">Punti di ripristino</span></button>
+    <button class="mrow" data-act="ipotesi" data-m3="ipotesi"><span class="mrow-t" data-t="tel.menu.ipotizzato">Cosa abbiamo ipotizzato</span></button>
+    <button class="mrow" data-act="manca" data-m3="manca"><span class="mrow-t" data-t="tel.menu.cosaManca">Cosa manca nel progetto</span><span class="mrow-v" id="mMenuManca"></span></button>
     <button class="mrow" data-act="cavi" role="switch" aria-checked="false" id="mCaviRow" hidden><span class="mrow-t" data-t="tel.menu.tuttiCavi">Tutti i cavi<small class="mrow-s" data-t="tel.menu.tuttiCaviNota">Audio, rete, corrente e DMX insieme, con la legenda</small></span><span class="mswitch" aria-hidden="true"></span></button>
   </div>
   <div class="sh" data-t="tel.menu.app">App</div>
   <div class="mlist">
-    <button class="mrow" data-act="funzioni"><span class="mrow-t" data-t="tel.menu.funzioniAvanzate">Funzioni avanzate<small class="mrow-s" data-t="tel.menu.funzioniAvanzateNota">Connessioni e liste tecniche (input, cavi, corrente): solo sul computer</small></span><span class="mrow-v" id="mMenuFunz"></span></button>
+    <button class="mrow" data-act="funzioni" data-m3="funzioni"><span class="mrow-t" data-t="tel.menu.funzioniAvanzate">Funzioni avanzate<small class="mrow-s" data-t="tel.menu.funzioniAvanzateNota">Connessioni e liste tecniche (input, cavi, corrente): solo sul computer</small></span><span class="mrow-v" id="mMenuFunz"></span></button>
     <button class="mrow" data-act="theme" role="switch" aria-checked="false" id="mThemeRow"><span class="mrow-t" data-t="tel.menu.temaScuro">Tema scuro</span><span class="mswitch" aria-hidden="true"></span></button>
     <button class="mrow" data-act="guida"><span class="mrow-t" data-t="tel.menu.guida">Guida: cos'è uno stage plot</span></button>
     <button class="mrow" data-act="feedback"><span class="mrow-t" data-t="tel.menu.scrivici">Scrivici: bug, idee</span></button>
     <button class="mrow" data-act="account" id="accountBtnM"><span class="mrow-t" data-t="tel.menu.accedi">Accedi</span><span class="mrow-v" data-t="tel.menu.perSalvareOnline">per salvare online</span></button>
   </div>
+  <!-- M3 (12/12): sul telefono una riga sola dice dove stanno cavi e funzioni avanzate; «Copia il link» apre il foglio Condividi. Nascosta sopra la soglia del telefono. -->
+  <div class="m3-invito" id="m3Invito"><p data-t="tel.menu.invitoComputer">Per cavi e funzioni avanzate apri il progetto dal computer.</p><button type="button" class="m3-invito-b" data-act="share" data-t="tel.menu.copiaLink">Copia il link</button></div>
   <!-- «Consulenza tecnica →» tolta col tasto in header (10/09): stessa decisione, stesso ritorno. -->
   <a href="/orchestre/richiedi/" class="mact-consul" id="mactRichiedi">Richiedi musicisti →</a>
 </div>
@@ -7524,15 +7627,20 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
         <div id="pdfFuoriPalco" hidden></div>
         <div id="pdfCoroMuto" hidden></div>
         <!-- COSA CAMBIA DA vN A vM (13/11/2026, S10): le differenze dall'ultima versione esportata, copiabili nella mail. Solo lettura: nulla si scrive finché non si esporta. -->
-        <div id="pdfDiff" class="pdf-diff" hidden>
-          <div class="pdf-diff-t" id="pdfDiffT"></div>
-          <ul class="pdf-diff-l" id="pdfDiffL"></ul>
-          <label class="pdf-diff-m" for="pdfDiffMotivo" data-t="esporta.motivoFacoltativoSoloNel">Motivo (facoltativo, solo nel testo copiato)</label>
-          <input type="text" id="pdfDiffMotivo" maxlength="120" autocomplete="off" placeholder="es. +20 cm di quota, aggiunto plexiglass" data-t-placeholder="esporta.esempioMotivo">
-          <button type="button" class="btn" id="pdfDiffCopia" data-t="esporta.copiaTesto">Copia testo</button>
-        </div>
+        <!-- 12/12/2026, «Esporta a pulsanti» lotto 1: un pulsante (con il numero delle differenze) che apre il riquadro a destra, come «Altre opzioni». Stessi id e stessi gestori. -->
+        <details id="pdfDiff" class="pdf-diff px-altre" hidden>
+          <summary><span id="pdfDiffS">Cosa cambia</span><span class="px-n" id="pdfDiffN" hidden></span></summary>
+          <div class="px-altre-in">
+            <div class="pdf-diff-t" id="pdfDiffT"></div>
+            <ul class="pdf-diff-l" id="pdfDiffL"></ul>
+            <label class="pdf-diff-m" for="pdfDiffMotivo" data-t="esporta.motivoFacoltativoSoloNel">Motivo (facoltativo, solo nel testo copiato)</label>
+            <input type="text" id="pdfDiffMotivo" maxlength="120" autocomplete="off" placeholder="es. +20 cm di quota, aggiunto plexiglass" data-t-placeholder="esporta.esempioMotivo">
+            <button type="button" class="btn" id="pdfDiffCopia" data-t="esporta.copiaTesto">Copia testo</button>
+          </div>
+        </details>
         <!-- ALTRE OPZIONI (23/11/2026, lotto A «V1»): tutto ciò che prima stava sparso nella colonna, raggruppato e CHIUSO di serie. Stessi controlli, stessi id, stessi gestori:
              cambia solo dove stanno. Il contatore dice quante opzioni sono diverse dal valore di serie. -->
+        <div class="px-pulsanti">
         <details id="pdfAltre" class="px-altre">
           <summary><span data-t="esporta.altreOpzioni">Altre opzioni</span><small class="px-altre-sub" data-t="esporta.altreOpzioniSub">documento, disegno, pagine</small><span class="px-n" id="pdfAltreN" hidden></span></summary>
           <div class="px-altre-in">
@@ -7643,6 +7751,12 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
         <div id="m1AltriHost"></div>
           </div>
         </details>
+        <!-- ALTRI FILE come pulsante (12/12/2026, lotto 1): sul computer il gruppo delle uscite secondarie (#pdfAltriMenu, con i suoi id e gestori) esce dal piede e sta in questo pannello a destra (lo sposta pxAltriDove); sul telefono resta com'era. -->
+        <details id="pdfAltriFile" class="px-altre" data-px-bar-titolo>
+          <summary><span data-t="esporta.altriFile">Altri file</span></summary>
+          <div class="px-altre-in" id="pdfAltriPannello"></div>
+        </details>
+        </div>
       </div>
       <div class="pdf-exp-main">
         <div id="pdfPreview" class="pdf-sheet"></div>
@@ -7675,6 +7789,12 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
             <div class="pdf-altri-voce" id="pdfCambiBox" hidden>
               <button type="button" class="btn" id="pdfCambi"><span data-t="esporta.suffissoPdfA4"><b data-t="esporta.foglioDeiCambi">Foglio dei cambi</b> · PDF A4</span></button>
               <small data-t="esporta.unCambioPerFascia">Un cambio per fascia, con cosa esce, entra e si sposta e il palco dopo il cambio. Scarica subito.</small>
+            </div>
+            <!-- SICUREZZA L3 (12/12/2026, ok di Simone «dietro un'opzione in Altri file»): il foglio A4 «Sicurezza del sito» esce SOLO se la casella è accesa (spenta di serie, si salva nel progetto: state.sicurezzaSito); il PDF di serie non cambia. La casella non chiude il menu (si chiude solo al clic di un <button>). -->
+            <div class="pdf-altri-voce" id="pdfSicBox">
+              <label class="chk" data-t="esporta.sicSitoOpz"><input type="checkbox" id="pdfSicOpz"> Foglio «Sicurezza del sito»</label>
+              <small data-t="esporta.sicSitoNota">Solo se serve: presidi disegnati, dati del sito da compilare e chi firma cosa. Non verifica niente.</small>
+              <button type="button" class="btn" id="pdfSic" hidden><span data-t="esporta.suffissoPdfA4"><b data-t="esporta.sicSitoScarica">Scarica il foglio «Sicurezza del sito»</b> · PDF A4</span></button>
             </div>
             <div class="pdf-altri-voce">
               <button type="button" class="btn" id="pdfAltZip" title="Un file .zip con un PDF per documento (stage plot, channel list, rider…), con la stessa versione e data nel nome" data-t-title="esporta.unFileZipCon" data-t="esporta.pacchettoZip">Pacchetto (.zip)</button>

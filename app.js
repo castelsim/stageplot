@@ -19,7 +19,7 @@
    Lingua dell'app: con ?lang=en (inglese, si ricorda: vedi più sotto) o ?lang=xx (pseudo-lingua: ogni testo diventa «[Ŝàlvà~~~]», più
    lungo del 35 %, per vedere subito cosa non è estratto e cosa trabocca; non si ricorda mai). Nessun selettore, nessun rilevamento dal
    browser: sono L3.5. La lingua dell'app è una preferenza della persona, MAI nel progetto (docLang resta quella del documento). */
-var I18N_BUILD={"it":{"barra.libero":"Libero","barra.soloOggetti":"Solo oggetti","cat.accessi":"Accessi","cat.accessori":"Accessori","cat.allenHeath":"Allen & Heath","cat.allestimento":"Allestimento","cat.antenneModelli":"Antenne · modelli","cat.antenneSplitter":"Antenne · splitter e combiner","cat.archi":"Archi","cat.arpaCelesta":"Arpa e celesta","cat.arraySub":"Array e sub","cat.arredoLeggii":"Arredo e leggii","cat.asteMicrofoni":"Aste e microfoni","cat.audio":"Audio","cat.az.anello":"Anello di altoparlanti","cat.az.anelloDim":"4, 6 o 8 casse attorno al pubblico","cat.az.areaStampa":"Area di stampa","cat.az.areaStampaDim":"quale parte del palco esce sul foglio","cat.az.cambiPalco":"Cambi di palco","cat.az.cambiPalcoDim":"chi esce, entra o si sposta durante lo spettacolo","cat.az.channelList":"Channel list","cat.az.channelListDim":"gli ingressi, per il service","cat.az.condividi":"Condividi","cat.az.condividiDim":"un link: chi lo apre vede il palco e le liste","cat.az.coro":"Coro","cat.az.coroDim":"quante voci per sezione, su gradoni, con pianoforte","cat.az.cosaManca":"Cosa manca?","cat.az.cosaMancaDim":"controlla il progetto","cat.az.creaElemento":"Crea elemento","cat.az.creaElementoDim":"disegna o componi, in scala","cat.az.dalComputer":"disponibile dal computer","cat.az.esporta":"Esporta","cat.az.esportaDim":"PDF, PNG, CSV per la console","cat.az.forma":"Forma","cat.az.formaDim":"rettangolo, cerchio, freccia… con colore e testo","cat.az.frequenzeRf":"Frequenze radio (RF)","cat.az.frequenzeRfDim":"si scrivono su ogni radiomic e in-ear","cat.az.funzionePrefisso":"Funzione · ","cat.az.funzioniAvanzate":"Funzioni avanzate","cat.az.funzioniAvanzateDim":"connessioni e liste tecniche: input, cavi, corrente","cat.az.guida":"Guida","cat.az.guidaDim":"cos'è uno stage plot e come si usa","cat.az.importaOrganico":"Importa organico","cat.az.importaOrganicoDim":"da una riga o da Excel, con anteprima","cat.az.luogoDataOra":"Luogo, data e ora","cat.az.luogoDataOraDim":"i dati dell'evento","cat.az.metro":"Metro","cat.az.metroDim":"linea misura","cat.az.monitorList":"Monitor list","cat.az.monitorListDim":"le mandate degli ascolti","cat.az.nuovaVersione":"Nuova versione","cat.az.nuovaVersioneDim":"copia dell'ultima versione, da cambiare","cat.az.nuovoProgetto":"Nuovo progetto","cat.az.nuovoProgettoDim":"un palco vuoto o da un modello","cat.az.palco":"Palco","cat.az.palcoDim":"blocchi, misure e altezze","cat.az.pedana":"Pedana","cat.az.pedanaDim":"2×1 m · si allunga e ruota","cat.az.planimetria":"Planimetria","cat.az.planimetriaDim":"immagine di sfondo","cat.az.puntiRipristino":"Punti di ripristino","cat.az.puntiRipristinoDim":"tornare a un punto precedente","cat.az.salvaAccedi":"Salva e accedi","cat.az.salvaAccediDim":"I miei progetti, salvataggio online con Google","cat.az.scaletta":"Scaletta","cat.az.scalettaDim":"brani in ordine, con le durate","cat.az.tema":"Tema chiaro / scuro","cat.az.temaDim":"cambia l'aspetto dell'editor","cat.az.testoLibero":"Testo libero","cat.az.testoLiberoDim":"box di testo","cat.az.unitaMisura":"Unità di misura","cat.az.unitaMisuraDim":"metri ⇄ piedi e pollici","cat.backline":"Backline","cat.batteria":"Batteria","cat.chitarreBassi":"Chitarre e bassi","cat.consoleModelli":"Console digitali · modelli","cat.di":"DI","cat.digicoMidas":"DiGiCo · Midas","cat.dispositivi":"Dispositivi","cat.distribuzione":"Distribuzione","cat.djElettronica":"DJ ed elettronica","cat.elettrico":"Elettrico","cat.fillRack":"Fill e rack","cat.formeNote":"Forme e note","cat.generatori":"Generatori","cat.illuminazioneServizio":"Illuminazione di servizio","cat.impiantoPiccolo":"Impianto piccolo","cat.inEarTrasmettitori":"In-ear · trasmettitori","cat.legni":"Legni","cat.luci":"Luci","cat.luciVideo":"Luci e video","cat.mallets":"Mallets","cat.microfoniDi":"Microfoni e DI","cat.monitor":"Monitor","cat.organoClavicembalo":"Organo e clavicembalo","cat.ottoni":"Ottoni","cat.palcoPedane":"Palco e pedane","cat.pedaneGradoni":"Pedane e gradoni","cat.percorsiCavi":"Percorsi cavi","cat.percussioni":"Percussioni","cat.persone":"Persone","cat.postazioniRegia":"Postazioni regia","cat.prese":"Prese","cat.radioRicevitori":"Radiomicrofoni · ricevitori","cat.reteFibra":"Rete · fibra","cat.reteSwitch":"Rete · switch","cat.rigging":"Rigging","cat.scenografia":"Scenografia","cat.sicurezza":"Sicurezza","cat.stageboxCablaggio":"Stagebox e cablaggio","cat.stageboxRackModelli":"Stage box e rack · modelli","cat.strumenti":"Strumenti","cat.subSnake":"Sub-snake analogici · modelli","cat.tastierePiani":"Tastiere e piani","cat.teatro":"Teatro","cat.torri":"Torri","cat.video":"Video","cat.videoStudio":"Video e studio","cat.yamaha":"Yamaha","cosaManca.diDoppia":"DI doppia: «{nome}» porta già la sua DI, probabile canale in più.","cosaManca.diDoppiaPerche":"Accanto a questo strumento c'è anche una DI del catalogo: nella channel list arrivano due canali dove ne basta uno. Se la DI serve davvero (per esempio per una seconda uscita), lascia tutto com'è; altrimenti toglila.","cosaManca.nessunAvviso":"Nessun avviso","cosaManca.nessunAvvisoBreve":"nessun avviso","cosaManca.nessunAvvisoDisegno":"Nessun avviso sul disegno.","cosaManca.nessunaCriticitaDisegno":"Nessuna criticità rilevata sul disegno.","cosaManca.nonVerifica":"L'app non verifica vie di esodo, carichi sospesi e impianti: li verifica chi firma.","cosaManca.sicEstintori":"Nel disegno non c'è nessun estintore.","cosaManca.sicEstintoriPerche":"Per un locale di pubblico spettacolo il DM 19/08/1996 (15.2) ne chiede uno ogni 200 m² di pavimento, almeno 2 per piano. Se ci sono ma non sono disegnati, l'app non lo sa: lo verifica chi firma.","cosaManca.sicFamiglia":"Sicurezza","cosaManca.sicFile":"Platea: file di {fila} sedie di seguito.","cosaManca.sicFilePerche":"Se sono sedie temporanee, il DM 19/08/1996 (3.2) le vuole collegate rigidamente in file, a gruppi di al massimo 10 sedie per fila e 10 file. Applicabilità da verificare con la Commissione.","cosaManca.sicFilePiu":"{blocchi} blocchi di platea hanno file con più di 10 sedie di seguito (fino a {fila}).","cosaManca.sicLucePerche":"Il DM 19/08/1996 (Titolo XIII) vuole l'illuminazione di sicurezza lungo le vie di uscita. L'app guarda solo se c'è una luce disegnata entro 5 m, non misura i lux: lo verifica chi firma l'impianto.","cosaManca.sicLuce_one":"{n} uscita senza una luce di emergenza disegnata vicino.","cosaManca.sicLuce_other":"{n} uscite senza una luce di emergenza disegnata vicino.","cosaManca.sicMostra":"Mostra","cosaManca.sicPalco":"La prima fila di sedie del pubblico è a {dist} dal palco.","cosaManca.sicPalcoPerche":"Il DM 19/08/1996 (5.3) chiede almeno 2 m tra pubblico e scena quando la scena è integrata nella sala: se vale per il tuo palco è da verificare con la Commissione.","cosaManca.sicPalcoTocca":"La prima fila di sedie del pubblico tocca il palco.","cosaManca.sicUsciteNessuna":"Pubblico: {posti} posti a sedere. Nel disegno non c'è nessuna uscita di sicurezza.","cosaManca.sicUscitePerche":"Per un locale con più di 150 persone il DM 19/08/1996 (4.3.2) ne chiede almeno 3, in posizioni ragionevolmente contrapposte. Lo verifica chi firma l'agibilità.","cosaManca.sicUscite_one":"Pubblico: {posti} posti a sedere. Nel disegno c'è {n} uscita di sicurezza.","cosaManca.sicUscite_other":"Pubblico: {posti} posti a sedere. Nel disegno ci sono {n} uscite di sicurezza.","docState.tipLocale":"Salvato su questo dispositivo. Accedi per ritrovarlo ovunque.","docState.tipLocaleTel":"Salvato solo su questo telefono. Se non apri stageplot.it per una settimana il browser può cancellarlo: aggiungilo alla schermata Home oppure accedi.","esporta.annulla":"Annulla","esporta.chiudi":"Chiudi","esporta.docComeApp":"Come l'app · {lingua}","esporta.errore":"Errore: {msg}","esporta.foglioCambiScaricato_one":"✓ Foglio dei cambi scaricato ({n} pagina).","esporta.foglioCambiScaricato_other":"✓ Foglio dei cambi scaricato ({n} pagine).","esporta.foglioTeatroScaricato_one":"✓ Foglio per il teatro scaricato ({n} pagina, A4).","esporta.foglioTeatroScaricato_other":"✓ Foglio per il teatro scaricato ({n} pagine, A4).","esporta.generoBreve":"Genero…","esporta.generoFoglioCambi":"Genero il foglio dei cambi…","esporta.generoFoglioTeatro":"Genero il foglio per il teatro…","esporta.generoPalcoEsterni":"Genero il palco per esterni…","esporta.generoPdf":"Genero il PDF…","esporta.opzioniFatto":"Fatto","esporta.orientOrizzontale":"orizzontale","esporta.orientVerticale":"verticale","esporta.pacchettoProgresso":"Genero {i} di {n}: {nome}…","esporta.palcoEsterniScaricato":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}).","esporta.palcoEsterniScaricatoParziale":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}) — stampata solo la parte centrale che ci sta nel foglio.","esporta.usciraUnPdf":"Uscirà un PDF:","invitoCasa.accedi":"o accedi","invitoCasa.aggiungi":"Aggiungi alla Home","invitoCasa.chiudi":"Non mostrare più","invitoCasa.condividi":"Condividi","invitoCasa.gruppo":"Non perdere il palco","invitoCasa.installa":"Installa","invitoCasa.titolo":"Per non perdere il palco:","nodo.info":"Universi: {universi}. Cavo di rete dalla console: {m} m (taglio {taglio}).","nodo.lineeSpente":"Accendi le Linee DMX (pannello di un faro, parte DMX): partiranno dalle porte di questo nodo, con un cavo di rete dalla console.","nodo.nessunUniverso":"Nessun universo su questo nodo: bastano le porte degli altri nodi, o la patch non ha ancora universi.","nodo.porta":"porta {n}","nodo.reteMsg":"Cavo di rete dalla console a «{nome}»: {m} m, oltre i 100 m di un tratto in rame.","nodo.retePerche":"Un cavo Cat5e o Cat6 regge 100 m per tratto: metti uno switch a metà strada (da lì si riparte) o passa in fibra.","nodo.senzaConsole":"Manca la console luci fuori dal rack: il cavo di rete parte da lei.","pa.mistoMsg":"Casse di tipo diverso sullo stesso canale: serve un altro finale o un canale in più.","pa.mistoPerche":"Sub, spie e array non vanno in parallelo sullo stesso canale: hanno risposta e carico diversi. Canali interessati: {canali}. L'export non si ferma.","pan.g.accessori":"Accessori","pan.g.americana":"Americana","pan.g.appendimento":"Appendimento","pan.g.ascolto":"Ascolto","pan.g.dettagliTecnici":"Dettagli tecnici","pan.g.disegno":"Disegno","pan.g.dmx":"DMX","pan.g.etichetta":"Etichetta","pan.g.installazione":"Installazione","pan.g.microfono":"Microfono","pan.g.mostraTutte":"Mostra tutte le opzioni","pan.g.mostraTutteNota":"microfono, ascolto, dettagli tecnici","pan.g.nascondiTecniche":"Nascondi le opzioni tecniche","pan.g.nascondiTecnico":"Nascondi le opzioni da tecnico","pan.g.nota":"Nota","pan.g.notaAppendimento":"carico e portata scritti","pan.g.notaAscolto":"cosa usa per sentirsi","pan.g.notaDmx":"canali, universo e indirizzo","pan.g.notaNota":"quello che il disegno non dice","pan.g.opzioniTecniche":"Opzioni tecniche","pan.g.opzioniTecnico":"Opzioni da tecnico","pan.g.partiPannello":"Parti del pannello","pan.g.responsabile":"Responsabile e contatto","pan.g.stageBox":"Stage box","pan.ingombro":"Ingombro: {w}×{d} cm","pan.modelloMicPredef":"{nome} (predefinito)","pan.phNotaDefault":"es. fornito dalla band","primoPasso.altro":"Cerca altro ›","primoPasso.basso":"Basso","primoPasso.batteria":"Batteria","primoPasso.chitarra":"Chitarra","primoPasso.gruppo":"Metti il primo elemento sul palco","primoPasso.nota":"Un elemento alla volta, in scala reale.","primoPasso.tastiera":"Tastiera","primoPasso.titolo":"Cosa suona sul tuo palco?","primoPasso.voce":"Voce","primoPasso2.altro":"Altro ›","primoPasso2.chiudi":"Non mostrare più","primoPasso2.gruppo":"Aggiungi altri elementi al palco","primoPasso2.titolo":"E poi?","proprieta.microfono":"Microfono: {nome}","proprieta.microfonoTorna":"Torna al microfono predefinito","tel.cat.aggiungi":"Aggiungi","tel.cat.cerca":"Cerca: chitarra, wedge, cassa attiva…","tel.cat.cercaAria":"Cerca elemento nel catalogo","tel.cat.chiudi":"Chiudi","tel.cat.elementiProgetto":"Elementi di questo progetto","tel.cat.incolla":"Incolla ({n})","tel.cat.mostraTutti":"Mostra tutti (+{n})","tel.cat.nessunElemento":"Nessun elemento trovato","tel.cat.recenti":"Usati di recente","tel.cat.simili":"Nessun risultato esatto per «{q}»: ecco i più simili","tel.lista.nessuno":"Nessuno","tel.lista.scegli":"Scegli {nome}","tel.lista.selezionato_one":"{n} selezionato","tel.lista.selezionato_other":"{n} selezionati","tel.lista.tutti":"Tutti","tel.lista.vuoto":"Il palco è vuoto: premi «Aggiungi» per mettere il primo elemento.","tel.menu.aPosto":"a posto","tel.menu.accedi":"Accedi","tel.menu.accediTitolo":"Accedi per salvare online","tel.menu.account":"Account","tel.menu.brano_one":"{n} brano","tel.menu.brano_other":"{n} brani","tel.menu.cambio_one":"{n} cambio","tel.menu.cambio_other":"{n} cambi","tel.menu.daGuardare":"{n} da guardare","tel.menu.daScrivere":"da scrivere","tel.menu.daSistemare":"{n} da sistemare","tel.menu.diTot":"{n} di {tot}","tel.menu.nessuno":"nessuno","tel.menu.perSalvareOnline":"per salvare online","tel.menu.spente":"spente","tel.menu.tutteAccese":"tutte accese","tel.palco.misure":"Palco {m}","tel.peek.elemento":"Elemento","tel.peek.trascina":"Trascinalo per spostarlo. Toccalo per il nome e il resto.","tel.peek.trascinaPc":"Trascinalo per spostarlo · maniglia in alto per ruotarlo · pannello a destra per nome, copia, elimina","tel.salva.bloccato":"Progetto bloccato — le modifiche restano su questo dispositivo","tel.salva.bloccatoM":"Bloccato — non salvo online","tel.salva.blocco":"Documento incompatibile — salvataggio sospeso","tel.salva.bloccoM":"Salvataggio sospeso","tel.salva.conflitto":"Aperto in un'altra scheda — salvataggio sospeso, ricarica la pagina","tel.salva.conflittoM":"Altra scheda — non salvo","tel.salva.dispositivo":"Salvato sul dispositivo","tel.salva.dispositivoM":"Salvato","tel.salva.errore":"Salvataggio interrotto — riprovo da solo","tel.salva.erroreM":"Riprovo…","tel.salva.memoria":"Salvataggio sul dispositivo non disponibile","tel.salva.memoriaM":"Memoria non disponibile","tel.salva.quiM":"Su questo dispositivo","tel.salva.sOnline":"Salvato online · ","tel.salva.sOnlineM":"Online · ","tel.salva.salvo":"Salvataggio…","tel.salva.soloQui":"Solo su questo dispositivo · Accedi"},"lingue":["en"]};
+var I18N_BUILD={"it":{"barra.libero":"Libero","barra.soloOggetti":"Solo oggetti","cat.accessi":"Accessi","cat.accessori":"Accessori","cat.allenHeath":"Allen & Heath","cat.allestimento":"Allestimento","cat.antenneModelli":"Antenne · modelli","cat.antenneSplitter":"Antenne · splitter e combiner","cat.archi":"Archi","cat.arpaCelesta":"Arpa e celesta","cat.arraySub":"Array e sub","cat.arredoLeggii":"Arredo e leggii","cat.asteMicrofoni":"Aste e microfoni","cat.audio":"Audio","cat.az.anello":"Anello di altoparlanti","cat.az.anelloDim":"4, 6 o 8 casse attorno al pubblico","cat.az.areaStampa":"Area di stampa","cat.az.areaStampaDim":"quale parte del palco esce sul foglio","cat.az.cambiPalco":"Cambi di palco","cat.az.cambiPalcoDim":"chi esce, entra o si sposta durante lo spettacolo","cat.az.channelList":"Channel list","cat.az.channelListDim":"gli ingressi, per il service","cat.az.condividi":"Condividi","cat.az.condividiDim":"un link: chi lo apre vede il palco e le liste","cat.az.coro":"Coro","cat.az.coroDim":"quante voci per sezione, su gradoni, con pianoforte","cat.az.cosaManca":"Cosa manca?","cat.az.cosaMancaDim":"controlla il progetto","cat.az.creaElemento":"Crea elemento","cat.az.creaElementoDim":"disegna o componi, in scala","cat.az.dalComputer":"disponibile dal computer","cat.az.esporta":"Esporta","cat.az.esportaDim":"PDF, PNG, CSV per la console","cat.az.forma":"Forma","cat.az.formaDim":"rettangolo, cerchio, freccia… con colore e testo","cat.az.frequenzeRf":"Frequenze radio (RF)","cat.az.frequenzeRfDim":"si scrivono su ogni radiomic e in-ear","cat.az.funzionePrefisso":"Funzione · ","cat.az.funzioniAvanzate":"Funzioni avanzate","cat.az.funzioniAvanzateDim":"connessioni e liste tecniche: input, cavi, corrente","cat.az.guida":"Guida","cat.az.guidaDim":"cos'è uno stage plot e come si usa","cat.az.importaOrganico":"Importa organico","cat.az.importaOrganicoDim":"da una riga o da Excel, con anteprima","cat.az.luogoDataOra":"Luogo, data e ora","cat.az.luogoDataOraDim":"i dati dell'evento","cat.az.metro":"Metro","cat.az.metroDim":"linea misura","cat.az.monitorList":"Monitor list","cat.az.monitorListDim":"le mandate degli ascolti","cat.az.nuovaVersione":"Nuova versione","cat.az.nuovaVersioneDim":"copia dell'ultima versione, da cambiare","cat.az.nuovoProgetto":"Nuovo progetto","cat.az.nuovoProgettoDim":"un palco vuoto o da un modello","cat.az.palco":"Palco","cat.az.palcoDim":"blocchi, misure e altezze","cat.az.pedana":"Pedana","cat.az.pedanaDim":"2×1 m · si allunga e ruota","cat.az.planimetria":"Planimetria","cat.az.planimetriaDim":"immagine di sfondo","cat.az.puntiRipristino":"Punti di ripristino","cat.az.puntiRipristinoDim":"tornare a un punto precedente","cat.az.salvaAccedi":"Salva e accedi","cat.az.salvaAccediDim":"I miei progetti, salvataggio online con Google","cat.az.scaletta":"Scaletta","cat.az.scalettaDim":"brani in ordine, con le durate","cat.az.tema":"Tema chiaro / scuro","cat.az.temaDim":"cambia l'aspetto dell'editor","cat.az.testoLibero":"Testo libero","cat.az.testoLiberoDim":"box di testo","cat.az.unitaMisura":"Unità di misura","cat.az.unitaMisuraDim":"metri ⇄ piedi e pollici","cat.backline":"Backline","cat.batteria":"Batteria","cat.chitarreBassi":"Chitarre e bassi","cat.consoleModelli":"Console digitali · modelli","cat.di":"DI","cat.digicoMidas":"DiGiCo · Midas","cat.dispositivi":"Dispositivi","cat.distribuzione":"Distribuzione","cat.djElettronica":"DJ ed elettronica","cat.elettrico":"Elettrico","cat.fillRack":"Fill e rack","cat.formeNote":"Forme e note","cat.generatori":"Generatori","cat.illuminazioneServizio":"Illuminazione di servizio","cat.impiantoPiccolo":"Impianto piccolo","cat.inEarTrasmettitori":"In-ear · trasmettitori","cat.legni":"Legni","cat.luci":"Luci","cat.luciVideo":"Luci e video","cat.mallets":"Mallets","cat.microfoniDi":"Microfoni e DI","cat.monitor":"Monitor","cat.organoClavicembalo":"Organo e clavicembalo","cat.ottoni":"Ottoni","cat.palcoPedane":"Palco e pedane","cat.pedaneGradoni":"Pedane e gradoni","cat.percorsiCavi":"Percorsi cavi","cat.percussioni":"Percussioni","cat.persone":"Persone","cat.postazioniRegia":"Postazioni regia","cat.prese":"Prese","cat.radioRicevitori":"Radiomicrofoni · ricevitori","cat.reteFibra":"Rete · fibra","cat.reteSwitch":"Rete · switch","cat.rigging":"Rigging","cat.scenografia":"Scenografia","cat.sicurezza":"Sicurezza","cat.stageboxCablaggio":"Stagebox e cablaggio","cat.stageboxRackModelli":"Stage box e rack · modelli","cat.strumenti":"Strumenti","cat.subSnake":"Sub-snake analogici · modelli","cat.tastierePiani":"Tastiere e piani","cat.teatro":"Teatro","cat.torri":"Torri","cat.video":"Video","cat.videoStudio":"Video e studio","cat.yamaha":"Yamaha","cosaManca.diDoppia":"DI doppia: «{nome}» porta già la sua DI, probabile canale in più.","cosaManca.diDoppiaPerche":"Accanto a questo strumento c'è anche una DI del catalogo: nella channel list arrivano due canali dove ne basta uno. Se la DI serve davvero (per esempio per una seconda uscita), lascia tutto com'è; altrimenti toglila.","cosaManca.nessunAvviso":"Nessun avviso","cosaManca.nessunAvvisoBreve":"nessun avviso","cosaManca.nessunAvvisoDisegno":"Nessun avviso sul disegno.","cosaManca.nessunaCriticitaDisegno":"Nessuna criticità rilevata sul disegno.","cosaManca.nonVerifica":"L'app non verifica vie di esodo, carichi sospesi e impianti: li verifica chi firma.","cosaManca.sicEstintori":"Nel disegno non c'è nessun estintore.","cosaManca.sicEstintoriPerche":"Per un locale di pubblico spettacolo il DM 19/08/1996 (15.2) ne chiede uno ogni 200 m² di pavimento, almeno 2 per piano. Se ci sono ma non sono disegnati, l'app non lo sa: lo verifica chi firma.","cosaManca.sicFamiglia":"Sicurezza","cosaManca.sicFile":"Platea: file di {fila} sedie di seguito.","cosaManca.sicFilePerche":"Se sono sedie temporanee, il DM 19/08/1996 (3.2) le vuole collegate rigidamente in file, a gruppi di al massimo 10 sedie per fila e 10 file. Applicabilità da verificare con la Commissione.","cosaManca.sicFilePiu":"{blocchi} blocchi di platea hanno file con più di 10 sedie di seguito (fino a {fila}).","cosaManca.sicLucePerche":"Il DM 19/08/1996 (Titolo XIII) vuole l'illuminazione di sicurezza lungo le vie di uscita. L'app guarda solo se c'è una luce disegnata entro 5 m, non misura i lux: lo verifica chi firma l'impianto.","cosaManca.sicLuce_one":"{n} uscita senza una luce di emergenza disegnata vicino.","cosaManca.sicLuce_other":"{n} uscite senza una luce di emergenza disegnata vicino.","cosaManca.sicMostra":"Mostra","cosaManca.sicPalco":"La prima fila di sedie del pubblico è a {dist} dal palco.","cosaManca.sicPalcoPerche":"Il DM 19/08/1996 (5.3) chiede almeno 2 m tra pubblico e scena quando la scena è integrata nella sala: se vale per il tuo palco è da verificare con la Commissione.","cosaManca.sicPalcoTocca":"La prima fila di sedie del pubblico tocca il palco.","cosaManca.sicUsciteNessuna":"Pubblico: {posti} posti a sedere. Nel disegno non c'è nessuna uscita di sicurezza.","cosaManca.sicUscitePerche":"Per un locale con più di 150 persone il DM 19/08/1996 (4.3.2) ne chiede almeno 3, in posizioni ragionevolmente contrapposte. Lo verifica chi firma l'agibilità.","cosaManca.sicUscite_one":"Pubblico: {posti} posti a sedere. Nel disegno c'è {n} uscita di sicurezza.","cosaManca.sicUscite_other":"Pubblico: {posti} posti a sedere. Nel disegno ci sono {n} uscite di sicurezza.","docState.tipLocale":"Salvato su questo dispositivo. Accedi per ritrovarlo ovunque.","docState.tipLocaleTel":"Salvato solo su questo telefono. Se non apri stageplot.it per una settimana il browser può cancellarlo: aggiungilo alla schermata Home oppure accedi.","esporta.annulla":"Annulla","esporta.chiudi":"Chiudi","esporta.docComeApp":"Come l'app · {lingua}","esporta.errore":"Errore: {msg}","esporta.foglioCambiScaricato_one":"✓ Foglio dei cambi scaricato ({n} pagina).","esporta.foglioCambiScaricato_other":"✓ Foglio dei cambi scaricato ({n} pagine).","esporta.foglioTeatroScaricato_one":"✓ Foglio per il teatro scaricato ({n} pagina, A4).","esporta.foglioTeatroScaricato_other":"✓ Foglio per il teatro scaricato ({n} pagine, A4).","esporta.generoBreve":"Genero…","esporta.generoFoglioCambi":"Genero il foglio dei cambi…","esporta.generoFoglioTeatro":"Genero il foglio per il teatro…","esporta.generoPalcoEsterni":"Genero il palco per esterni…","esporta.generoPdf":"Genero il PDF…","esporta.generoSicSito":"Genero il foglio «Sicurezza del sito»…","esporta.opzioniFatto":"Fatto","esporta.orientOrizzontale":"orizzontale","esporta.orientVerticale":"verticale","esporta.pacchettoProgresso":"Genero {i} di {n}: {nome}…","esporta.palcoEsterniScaricato":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}).","esporta.palcoEsterniScaricatoParziale":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}) — stampata solo la parte centrale che ci sta nel foglio.","esporta.sicSitoScaricato_one":"✓ Foglio «Sicurezza del sito» scaricato ({n} pagina, A4).","esporta.sicSitoScaricato_other":"✓ Foglio «Sicurezza del sito» scaricato ({n} pagine, A4).","esporta.usciraUnPdf":"Uscirà un PDF:","invitoCasa.accedi":"o accedi","invitoCasa.aggiungi":"Aggiungi alla Home","invitoCasa.chiudi":"Non mostrare più","invitoCasa.condividi":"Condividi","invitoCasa.gruppo":"Non perdere il palco","invitoCasa.installa":"Installa","invitoCasa.titolo":"Per non perdere il palco:","lista.altreAzioni":"Altre azioni","lista.altreAzioniDi":"Altre azioni per «{titolo}»","lista.annulla":"Annulla","lista.blocca":"Blocca","lista.bloccato":"Bloccato","lista.crea":"Crea","lista.dupNome":"Nome del nuovo progetto","lista.dupProgetto":"Un nuovo progetto per un altro organico","lista.dupProgettoDett":"Parte da questa disposizione, ma è un progetto a sé.","lista.dupTitolo":"Duplica «{titolo}»","lista.dupVersione":"Una nuova versione in questo progetto","lista.dupVersioneDett":"Stesso organico, un'altra disposizione: il progetto si apre e si aggiunge la versione.","lista.duplica":"Duplica…","lista.elimConLink":"Ha un link condiviso: chi lo ha ricevuto non potrà più aprirlo.","lista.elimDefinitivo":"L'eliminazione è DEFINITIVA: non c'è un cestino da cui recuperarlo.","lista.elimSenzaLink":"Non ha link condivisi.","lista.elimTitolo":"Eliminare «{titolo}»?","lista.elimina":"Elimina","lista.eliminaMenu":"Elimina…","lista.filtri":"Filtra l'elenco","lista.filtroProve":"Prove e bozze {n}","lista.filtroTutti":"Tutti {n}","lista.link":"Link di condivisione…","lista.linkAttivo":"Link attivo","lista.linkMenuAttivo":"Link di condivisione (attivo)…","lista.nessunaProva":"Nessuna prova o bozza: l'elenco è in ordine.","lista.rinomina":"Rinomina…","lista.sblocca":"Sblocca","nodo.info":"Universi: {universi}. Cavo di rete dalla console: {m} m (taglio {taglio}).","nodo.lineeSpente":"Accendi le Linee DMX (pannello di un faro, parte DMX): partiranno dalle porte di questo nodo, con un cavo di rete dalla console.","nodo.nessunUniverso":"Nessun universo su questo nodo: bastano le porte degli altri nodi, o la patch non ha ancora universi.","nodo.porta":"porta {n}","nodo.reteMsg":"Cavo di rete dalla console a «{nome}»: {m} m, oltre i 100 m di un tratto in rame.","nodo.retePerche":"Un cavo Cat5e o Cat6 regge 100 m per tratto: metti uno switch a metà strada (da lì si riparte) o passa in fibra.","nodo.senzaConsole":"Manca la console luci fuori dal rack: il cavo di rete parte da lei.","pa.mistoMsg":"Casse di tipo diverso sullo stesso canale: serve un altro finale o un canale in più.","pa.mistoPerche":"Sub, spie e array non vanno in parallelo sullo stesso canale: hanno risposta e carico diversi. Canali interessati: {canali}. L'export non si ferma.","pan.g.accessori":"Accessori","pan.g.americana":"Americana","pan.g.appendimento":"Appendimento","pan.g.ascolto":"Ascolto","pan.g.dettagliTecnici":"Dettagli tecnici","pan.g.disegno":"Disegno","pan.g.dmx":"DMX","pan.g.etichetta":"Etichetta","pan.g.installazione":"Installazione","pan.g.microfono":"Microfono","pan.g.mostraTutte":"Mostra tutte le opzioni","pan.g.mostraTutteNota":"microfono, ascolto, dettagli tecnici","pan.g.nascondiTecniche":"Nascondi le opzioni tecniche","pan.g.nascondiTecnico":"Nascondi le opzioni da tecnico","pan.g.nota":"Nota","pan.g.notaAppendimento":"carico e portata scritti","pan.g.notaAscolto":"cosa usa per sentirsi","pan.g.notaDmx":"canali, universo e indirizzo","pan.g.notaNota":"quello che il disegno non dice","pan.g.opzioniTecniche":"Opzioni tecniche","pan.g.opzioniTecnico":"Opzioni da tecnico","pan.g.partiPannello":"Parti del pannello","pan.g.responsabile":"Responsabile e contatto","pan.g.stageBox":"Stage box","pan.ingombro":"Ingombro: {w}×{d} cm","pan.modelloMicPredef":"{nome} (predefinito)","pan.pasUso.artisti":"Artisti e tecnici","pan.pasUso.carico":"Carico strumenti","pan.pasUso.esodo":"Via d'esodo","pan.pasUso.nessuno":"Passaggio generico","pan.pasUso.pubblico":"Pubblico","pan.pasUso.servizio":"Camerieri e servizio","pan.phNotaDefault":"es. fornito dalla band","primoPasso.altro":"Cerca altro ›","primoPasso.basso":"Basso","primoPasso.batteria":"Batteria","primoPasso.chitarra":"Chitarra","primoPasso.gruppo":"Metti il primo elemento sul palco","primoPasso.nota":"Un elemento alla volta, in scala reale.","primoPasso.tastiera":"Tastiera","primoPasso.titolo":"Cosa suona sul tuo palco?","primoPasso.voce":"Voce","primoPasso2.altro":"Altro ›","primoPasso2.chiudi":"Non mostrare più","primoPasso2.gruppo":"Aggiungi altri elementi al palco","primoPasso2.titolo":"E poi?","proprieta.microfono":"Microfono: {nome}","proprieta.microfonoTorna":"Torna al microfono predefinito","tel.cat.aggiungi":"Aggiungi","tel.cat.cerca":"Cerca: chitarra, wedge, cassa attiva…","tel.cat.cercaAria":"Cerca elemento nel catalogo","tel.cat.chiudi":"Chiudi","tel.cat.elementiProgetto":"Elementi di questo progetto","tel.cat.incolla":"Incolla ({n})","tel.cat.mostraTutti":"Mostra tutti (+{n})","tel.cat.nessunElemento":"Nessun elemento trovato","tel.cat.recenti":"Usati di recente","tel.cat.simili":"Nessun risultato esatto per «{q}»: ecco i più simili","tel.lista.nessuno":"Nessuno","tel.lista.scegli":"Scegli {nome}","tel.lista.selezionato_one":"{n} selezionato","tel.lista.selezionato_other":"{n} selezionati","tel.lista.tutti":"Tutti","tel.lista.vuoto":"Il palco è vuoto: premi «Aggiungi» per mettere il primo elemento.","tel.menu.aPosto":"a posto","tel.menu.accedi":"Accedi","tel.menu.accediTitolo":"Accedi per salvare online","tel.menu.account":"Account","tel.menu.brano_one":"{n} brano","tel.menu.brano_other":"{n} brani","tel.menu.cambio_one":"{n} cambio","tel.menu.cambio_other":"{n} cambi","tel.menu.daGuardare":"{n} da guardare","tel.menu.daScrivere":"da scrivere","tel.menu.daSistemare":"{n} da sistemare","tel.menu.diTot":"{n} di {tot}","tel.menu.nessuno":"nessuno","tel.menu.perSalvareOnline":"per salvare online","tel.menu.spente":"spente","tel.menu.tutteAccese":"tutte accese","tel.palco.misure":"Palco {m}","tel.peek.elemento":"Elemento","tel.peek.trascina":"Trascinalo per spostarlo. Toccalo per il nome e il resto.","tel.peek.trascinaPc":"Trascinalo per spostarlo · maniglia in alto per ruotarlo · pannello a destra per nome, copia, elimina","tel.salva.bloccato":"Progetto bloccato — le modifiche restano su questo dispositivo","tel.salva.bloccatoM":"Bloccato — non salvo online","tel.salva.blocco":"Documento incompatibile — salvataggio sospeso","tel.salva.bloccoM":"Salvataggio sospeso","tel.salva.conflitto":"Aperto in un'altra scheda — salvataggio sospeso, ricarica la pagina","tel.salva.conflittoM":"Altra scheda — non salvo","tel.salva.dispositivo":"Salvato sul dispositivo","tel.salva.dispositivoM":"Salvato","tel.salva.errore":"Salvataggio interrotto — riprovo da solo","tel.salva.erroreM":"Riprovo…","tel.salva.memoria":"Salvataggio sul dispositivo non disponibile","tel.salva.memoriaM":"Memoria non disponibile","tel.salva.quiM":"Su questo dispositivo","tel.salva.sOnline":"Salvato online · ","tel.salva.sOnlineM":"Online · ","tel.salva.salvo":"Salvataggio…","tel.salva.soloQui":"Solo su questo dispositivo · Accedi"},"lingue":["en"]};
 var I18N={lang:"it", dict:{it:(I18N_BUILD.it||{})}, caricando:{}, orig:(typeof WeakMap==="function"?new WeakMap():null)};
 
 /* Pseudo-lingua: lettere accentate, testo più lungo del 35 %, segnaposto {x}, tag e &entità intatti */
@@ -612,6 +612,14 @@ function diType(it){ return (it&&it.diType==="attiva")?"attiva":"passiva"; }
    Supabase) è impianto attorno a questa decisione. Un progetto bloccato NON si elimina — si offre
    lo sblocco, e l'eliminazione resta una scelta successiva. Progetto sconosciuto: si tratta come
    sbloccato, perché il cestino nasce dalla riga e quella riga esiste. (25/08) */
+/* Lotto 1: testo della conferma «Elimina». PURA. `pj` = riga dell'elenco ({title, share_token}). Il Cestino non c'è ancora: si dice in chiaro. */
+function eliminaProgettoTesto(pj){
+  var titolo=String((pj&&pj.title)||"Senza titolo").slice(0,120), link=!!(pj&&pj.share_token);
+  return { icon:"trash",
+    title:uiT("lista.elimTitolo",{titolo:titolo}),
+    message:uiT("lista.elimDefinitivo")+" "+(link?uiT("lista.elimConLink"):uiT("lista.elimSenzaLink")),
+    confirmText:uiT("lista.elimina") };
+}
 function projectDeleteGuard(pj){ return (pj && pj.is_locked) ? "sblocca" : "elimina"; }
 /* Solo gli strumenti che nel catalogo hanno DAVVERO un pickup e possono andare in DI. Ci stavano
    anche contrabbasso, violoncello, vlnpost e violapost: ma quelli sono POSTAZIONI D'ORCHESTRA
@@ -5494,7 +5502,7 @@ DOC_EN["Per un locale di pubblico spettacolo il DM #/#/# (#) ne chiede uno ogni 
 DOC_EN["Sicurezza"]="Safety";
 
 DOC_EN["BACKDROP · ROSSO"]="BACKDROP · RED"; DOC_EN["BACKDROP · GRIGIO"]="BACKDROP · GREY"; DOC_EN["BACKDROP · BIANCO"]="BACKDROP · WHITE";   /* colore del fondale (18/11): il dizionario generato non lo conosce */
-var CAMPI_DOCUMENTO=["docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
+var CAMPI_DOCUMENTO=["docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
 function propagaCampiDocumento(v){
   var src=v&&v.state; if(!src) return;
   VARIANTS.forEach(function(o){
@@ -6384,6 +6392,60 @@ function invitoCasaDecidi(o){   /* → "ios" | "android" | null */
   if(o.android) return "android";
   return null;
 }
+/* «MENU E CATALOGO ESSENZIALI SUL TELEFONO» — M3 del progetto mobile (12/12/2026). Principio di Simone (09/12): sul telefono si fa il palco con
+   icone e musicisti; cablaggi, luci, elettrico e funzioni avanzate stanno sul computer, con un invito. Qui si decide COSA SI VEDE: i nodi restano
+   tutti nel DOM (si nascondono con la classe `m3-nascosta`, mai rimossi: l'avvio li cerca per id). Regola «non si nasconde ciò che è già in uso»:
+   una voce o una categoria resta se il progetto la usa già. Sopra la soglia del telefono (stessa di Esporta: ≤720 px, o ≤880 in orizzontale basso)
+   non si nasconde niente: iPad = computer. Solo interfaccia: nessun dato, PDF o progetto cambia.
+   `o`: {telefono, versioni (n), stato, disegno (qualcuno ha già «In piedi» o «Strumento»), lingua, unita, snap, scaletta, cambi, area, ripristini (n), funzioni (n), categorie {nome: n elementi}}
+   → {menu:{chiave:true|false}, cat:{categoria:true|false}} (true = si vede) */
+var M3_MENU=["versioni","disegno","lingua","unita","aggancio","scaletta","cambi","area","ripristino","ipotesi","manca","funzioni"];
+var M3_CAT_NASCOSTE=["Audio","Luci e video","Elettrico","Dispositivi","Allestimento"];
+function telefonoMostraDecidi(o){
+  var r={menu:{}, cat:{}}; o=o||{};
+  M3_MENU.forEach(function(k){ r.menu[k]=true; });
+  M3_CAT_NASCOSTE.forEach(function(c){ r.cat[c]=true; });
+  if(!o.telefono) return r;
+  r.menu.versioni   = (o.versioni|0)>1 || (!!o.stato && o.stato!=="bozza");
+  r.menu.disegno    = !!o.disegno;   /* il Seduto/In piedi di tutto il progetto: solo se qualcuno ha già un disegno diverso dal solito; per il singolo musicista resta nel suo pannello */
+  r.menu.lingua     = !!o.lingua && o.lingua!=="it";
+  r.menu.unita      = !!o.unita && o.unita!=="m";
+  r.menu.aggancio   = !!o.snap && o.snap!=="obj";
+  r.menu.scaletta   = !!o.scaletta;
+  r.menu.cambi      = !!o.cambi;
+  r.menu.area       = !!o.area;
+  r.menu.ripristino = (o.ripristini|0)>0;
+  r.menu.ipotesi    = false;
+  r.menu.manca      = false;
+  r.menu.funzioni   = (o.funzioni|0)>0;
+  M3_CAT_NASCOSTE.forEach(function(c){ r.cat[c]=!!(o.categorie && (o.categorie[c]|0)>0); });
+  return r;
+}
+var M3_Q="(max-width:720px), (max-width:880px) and (max-height:500px)";
+function m3Telefono(){ try{ return !!window.matchMedia(M3_Q).matches; }catch(_e){ return false; } }
+function m3Dati(tel){
+  var o={telefono:tel, categorie:{}, disegno:false}; if(!tel) return o;
+  try{
+    ((state && state.items)||[]).forEach(function(it){ var c=catOf(it.type); o.categorie[c]=(o.categorie[c]||0)+1; if(hasLookToggle(it) && (it.look || it.posa==="piedi")) o.disegno=true; });
+    if(state.lookDefault==="schematico") o.disegno=true;
+    o.versioni=VARIANTS.length; o.stato=state.status||"bozza";
+    if(typeof docLingua==="function") o.lingua=docLingua();
+    if(typeof docUnita==="function") o.unita=docUnita();
+    o.snap=snapMode;
+    o.scaletta=!!scalettaRigaBreve(); o.cambi=cambiLista().length>0; o.area=!!state.printFrame;
+    o.ripristini=loadVersions().length;
+    o.funzioni=FUNZIONI.filter(function(f){ return funzOn(f.id); }).length;
+  }catch(_e){}
+  return o;
+}
+function m3Applica(){
+  var tel=m3Telefono(), r=telefonoMostraDecidi(m3Dati(tel));
+  document.body.classList.toggle("m3-tel", tel);
+  Array.prototype.forEach.call(document.querySelectorAll("[data-m3]"), function(e){ e.classList.toggle("m3-nascosta", r.menu[e.getAttribute("data-m3")]===false); });
+  Array.prototype.forEach.call(document.querySelectorAll("#catWrap [data-cat]"), function(e){ e.classList.toggle("m3-nascosta", r.cat[e.getAttribute("data-cat")]===false); });
+  return r;
+}
+(function(){ try{ var mq=window.matchMedia(M3_Q); if(mq.addEventListener) mq.addEventListener("change", m3Applica); else if(mq.addListener) mq.addListener(m3Applica); }catch(_e){} window.addEventListener("resize", m3Applica); })();
 var invitoCasaPrompt=null, invitoCasaEsportato=false, invitoCasaInSessione=false, invitoCasaPersistFatto=false;
 function invitoCasaLeggi(){ try{ return localStorage.getItem(INVITO_CASA_KEY); }catch(e){ return null; } }
 function invitoCasaScrivi(v){ try{ localStorage.setItem("sp_invitoCasa", v); }catch(e){} }   /* chiave scritta per esteso: la cerca il test dell'uscita */
@@ -10476,7 +10538,14 @@ function normalizeLoadedItems(arr){
     if(it.type==="forma"){   /* forma: valori fuori elenco → si torna al default, mai markup arbitrario */
       if(it.fill!=null && !/^#[0-9a-f]{6}$/i.test(String(it.fill))) delete it.fill;
       if(it.shape!=null && !SHAPES.some(function(x){ return x[0]===it.shape; })) delete it.shape;
-      if(it.shapeStyle!=null && it.shapeStyle!=="outline" && it.shapeStyle!=="dashed" && it.shapeStyle!=="area") delete it.shapeStyle;   /* «area» dal 06/10/2026: vedi isAreaNome */
+      if(it.shapeStyle!=null && it.shapeStyle!=="outline" && it.shapeStyle!=="dashed" && it.shapeStyle!=="area" && it.shapeStyle!=="passaggio") delete it.shapeStyle;   /* «area» dal 06/10/2026: vedi isAreaNome; «passaggio» dal 12/12/2026 */
+    }
+    /* passaggio (12/12/2026): `pasUso` e `pasVerso` da elenco chiuso, e solo sulla forma con lo stile passaggio; la sagoma è sempre il rettangolo */
+    if(!(it.type==="forma" && it.shapeStyle==="passaggio")){ delete it.pasUso; delete it.pasVerso; }
+    else {
+      if(it.pasUso!=null && !(typeof it.pasUso==="string" && Object.prototype.hasOwnProperty.call(PAS_USI,it.pasUso))) delete it.pasUso;
+      if(it.pasVerso!=null && it.pasVerso!=="a" && it.pasVerso!=="b") delete it.pasVerso;
+      delete it.shape;
     }
     if(it.type==="custom") custNorm(it);   /* elemento personalizzato: forme come dati controllati (13/10/2026) */
     if(it.platea!=null){   /* platea (06/10/2026): solo i tre numeri, nei loro limiti; il resto viene dalle misure */
@@ -10710,6 +10779,7 @@ function normalizeState(s){
   if(s.misureStile!=="mx" && s.misureStile!=="xh" && s.misureStile!=="mt") delete s.misureStile;   /* stile di scrittura delle misure in uscita (13/11): assente = «12 × 2 m · h40», come sempre */
   if(s.pedMisure!=="h" && s.pedMisure!=="none") delete s.pedMisure;   /* misura scritta accanto alle pedane nel disegno (20/11): assente = intera, come sempre */
   if(s.organicoOrdine!=="voci" && s.organicoOrdine!=="partitura") delete s.organicoOrdine;   /* ordine delle sezioni del foglio Organico (13/11): assente = Fiati prima */
+  if(s.sicurezzaSito!==true) delete s.sicurezzaSito;   /* foglio «Sicurezza del sito» (12/12/2026): spento di serie, solo un true esplicito lo accende */
   if(s.pdfPesi!==true) delete s.pdfPesi;   /* kg nel PDF: solo un true esplicito li accende (06/10/2026) */
   var _vers=(typeof s.versione==="number"||typeof s.versione==="string") ? +s.versione : NaN;   /* versione del documento (12/11): intero 1-999, altrimenti assente */
   if(_vers%1===0 && _vers>=1 && _vers<=999) s.versione=_vers; else delete s.versione;
@@ -11080,7 +11150,7 @@ function sanitizeItems(arr){
     else if(o.type==="ostacolo" && ostacoloHPulita(o.h)) it.h=ostacoloHPulita(o.h);   /* ostacolo: quota opzionale */
     if(isHangStruct(it) && o.rig && typeof o.rig==="object") it.rig=rigPulita(o.rig);   /* americana/truss numerata (A4): {n?, h?} ripulito */
     if(Object.prototype.hasOwnProperty.call(COMP,o.type)) it.parts=o.parts?compClone(o.parts):compClone(COMP[o.type].defParts);
-    ["sedia","leggio","doppia","sep","ampli","pedaliera","donna","mano","nomic","micMode","z","vsec","label2","perChi","podio","sgab","grp","distOf","distType","aggancia","dimSide","lblSize","plCh","dvsPro","dvsNet","dvsSr","dvsLat","ifaceId","panca","flat","lblAbove","labelMode","abbr","opacity","zoneMic","zoneName","look","mir","rampType","stereo","miking","mic","micType","lucetta","leggioDist","poltrona","diCh","lineStereo","diType","diSchema","diMultiCh","diLook","micPos","balOut","pedXlr","ampMic","ampDi","strMic","tapLine","_chain","shape","shapeStyle","fill","align","headMic","platea","fila","posto","settore","orOk","dAuto","gv","fig","posa","spess"].forEach(function(k){ if(o[k]!=null) it[k]=o[k]; });
+    ["sedia","leggio","doppia","sep","ampli","pedaliera","donna","mano","nomic","micMode","z","vsec","label2","perChi","podio","sgab","grp","distOf","distType","aggancia","dimSide","lblSize","plCh","dvsPro","dvsNet","dvsSr","dvsLat","ifaceId","panca","flat","lblAbove","labelMode","abbr","opacity","zoneMic","zoneName","look","mir","rampType","stereo","miking","mic","micType","lucetta","leggioDist","poltrona","diCh","lineStereo","diType","diSchema","diMultiCh","diLook","micPos","balOut","pedXlr","ampMic","ampDi","strMic","tapLine","_chain","shape","shapeStyle","pasUso","pasVerso","fill","align","headMic","platea","fila","posto","settore","orOk","dAuto","gv","fig","posa","spess"].forEach(function(k){ if(o[k]!=null) it[k]=o[k]; });
     if(it.spess!=null){ var _sp=Math.round((+it.spess)*100)/100; if(it.type==="pedanaarco" && isFinite(_sp) && _sp>0) it.spess=_sp; else delete it.spess; }   /* spessore della fascia ad arco (20/11/2026): solo sulla pedana ad arco, > 0; assente = pieno */
     if(it.type==="pedanaarco") arcoNormalizza(it);   /* freccia ≤ mezza corda, spessore ≤ massimo: anche per i file scritti a mano */
     if(it.type!=="tastiera" || it.fig!==true) delete it.fig;   /* fig: solo la Tastiera nata col tastierista (20/11/2026) */
@@ -11710,7 +11780,7 @@ var SHAPE_FILL=[
   ["#15803d","Verde"],["#7c3aed","Viola"],["#59544a","Grigio"],["#ffffff","Bianco"]
 ];
 function shapeOf(it){ var k=it&&it.shape; return SHAPES.some(function(x){ return x[0]===k; }) ? k : "rect"; }
-function shapeStyleOf(it){ var v=it&&it.shapeStyle; return (v==="outline"||v==="dashed"||v==="area") ? v : "solid"; }
+function shapeStyleOf(it){ var v=it&&it.shapeStyle; return (v==="outline"||v==="dashed"||v==="area"||v==="passaggio") ? v : "solid"; }
 /* AREA CON NOME (06/10/2026). Gli utenti fanno le zone del palco («zona 5 violini II», «zona voci»,
    «CORO») con pedane alte 0 cm più un testo libero, o con scritte giganti. La pedana però finisce nel
    rider fra le pedane da portare (riderData) e si tocca solo in «Palco e pedane»; il testo non segue il
@@ -11744,6 +11814,104 @@ function areaFreeColor(){
   for(var i=0;i<AREA_ORDINE.length;i++) if(!usati[AREA_ORDINE[i]]) return AREA_ORDINE[i];
   var n=(state.items||[]).filter(isAreaNome).length;
   return AREA_ORDINE[n % AREA_ORDINE.length];
+}
+/* PASSAGGIO DELLE PERSONE (12/12/2026, progetto `analisi/2026-12-10_PERCORSI/PROGETTO.md`, Lotto 1). Un corridoio da tenere libero
+   (camerieri, pubblico, artisti, carico, via d'esodo). Come l'«Area con nome» NON è un tipo nuovo: è una FORMA con lo stile `passaggio`
+   (un'app vecchia in cache rifiuterebbe un tipo sconosciuto, UNKNOWN_ITEM_TYPE; con la forma il progetto si apre e si legge ancora).
+   Campi facoltativi: `pasUso` (elenco chiuso PAS_USI) e `pasVerso` ("a" = verso il capo +, "b" = verso il capo −; assente = due sensi).
+   La LARGHEZZA non è un campo: è il lato corto, min(w,d). Valori di partenza dichiarati, non verifiche di legge (D.M. 19/08/1996 p. 3.1 e 4.3.3). */
+var PAS_USI={
+  servizio:{nome:"Passaggio camerieri", w:120, min:120},
+  pubblico:{nome:"Accesso pubblico",    w:120, min:120},
+  artisti: {nome:"Ingresso artisti",    w:90,  min:80},
+  carico:  {nome:"Carico strumenti",    w:150, min:120},
+  esodo:   {nome:"Via d'esodo",         w:120, min:120}
+};
+var PAS_BASE={nome:"Passaggio", w:120, min:90};   /* senza «chi passa» */
+var PAS_LBL=18;           /* corpo di partenza del nome (cm sul palco) */
+var PAS_AMBRA="#b45309", PAS_VERDE="#15803d";   /* verde = «Uscita di emergenza» dell'app (decisione di Simone, 12/12/2026 ~22:12) */
+/* INTERRUTTORE DEGLI INGRESSI (fase 1 → fase 2, come «Crea elemento»): `false` = l'app sa aprire, disegnare ed esportare un passaggio ma nessuno
+   può crearne (catalogo e ricerca). Si spegne con `false`, MAI con un revert. Deve restare una funzione che torna un letterale. */
+function passaggioIngressiAttivi(){ return false; }
+function isPassaggio(it){ return !!(it && it.type==="forma" && it.shapeStyle==="passaggio"); }
+/* i segni «sotto» il disegno (area, passaggio): non sono oggetti, non spingono né si fanno spingere dagli oggetti */
+function isSegnoSotto(it){ return isAreaNome(it) || isPassaggio(it); }
+function pasUsoDi(it){ var u=it && it.pasUso; return (typeof u==="string" && Object.prototype.hasOwnProperty.call(PAS_USI,u)) ? u : null; }
+function pasDef(it){ var u=pasUsoDi(it); return u ? PAS_USI[u] : PAS_BASE; }
+function pasLarghezza(it){ return Math.round(Math.min(Math.max(8,+it.w||0), Math.max(8,+it.d||0))); }
+function pasMinimo(it){ return pasDef(it).min; }
+function pasColore(it){ return pasUsoDi(it)==="esodo" ? PAS_VERDE : PAS_AMBRA; }
+function pasVersoDi(it){ var v=it && it.pasVerso; return (v==="a"||v==="b") ? v : null; }
+/* la larghezza scritta, nell'unità del documento (cm, o piedi) */
+function pasLarghezzaTesto(it){
+  var cm=pasLarghezza(it), u=docUnita();
+  return u==="ft" ? ftIn(cm) : (u==="both" ? cm+" cm ("+ftIn(cm)+")" : cm+" cm");
+}
+/* il nome è ancora uno di quelli di partenza (di una voce qualsiasi, o «Passaggio»)? Un testo scritto dall'utente non si tocca. */
+function pasNomeDiPartenza(nome){
+  var n=String(nome==null?"":nome).trim(); if(!n) return true;
+  if(n===PAS_BASE.nome) return true;
+  return Object.keys(PAS_USI).some(function(k){ return PAS_USI[k].nome===n; });
+}
+/* «Chi passa» cambia nome e larghezza SOLO se sono ancora quelli di partenza della voce di prima */
+function pasImpostaUso(it, uso){
+  var vecchia=pasDef(it), larg=pasLarghezza(it), nome=String(it.label==null?"":it.label).trim();
+  var nuova=(uso && Object.prototype.hasOwnProperty.call(PAS_USI,uso)) ? PAS_USI[uso] : PAS_BASE;
+  if(nuova===PAS_BASE) delete it.pasUso; else it.pasUso=uso;
+  if(!nome || nome===vecchia.nome) it.label=nuova.nome;
+  if(larg===vecchia.w){ if((+it.w||0)>=(+it.d||0)) it.d=nuova.w; else it.w=nuova.w; }
+}
+/* il disegno: rettangolo con velatura e tratteggio lungo, frecce «›» aperte lungo il lato lungo, nome e larghezza al centro.
+   Solo <path> e <rect> semplici: niente <marker> né <pattern> (svg2pdf non li rende in modo affidabile). */
+function pasFreccia(x, y, h, dir, orizz, col, sw){
+  var a=h/4, b=h/2, sg=dir>0?1:-1;
+  var d = orizz ? "M "+(x-sg*a)+","+(y-b)+" L "+(x+sg*a)+","+y+" L "+(x-sg*a)+","+(y+b)
+                : "M "+(x-b)+","+(y-sg*a)+" L "+x+","+(y+sg*a)+" L "+(x+b)+","+(y-sg*a);
+  return '<path class="pas-frec" d="'+d+'" fill="none" stroke="'+col+'" stroke-width="'+sw+'" stroke-linecap="round" stroke-linejoin="round"/>';
+}
+function drawPassaggio(it){
+  var w=Math.max(8,+it.w||400), d=Math.max(8,+it.d||120), orizz=w>=d, lungo=orizz?w:d, largo=orizz?d:w;
+  var col=pasColore(it), lk=(it.locked===true), sw=lk?"3.8":"2.4", op=(it.opacity==null?100:+it.opacity)/100;
+  var s='<g class="shape passaggio" opacity="'+op+'"><rect x="'+(-w/2)+'" y="'+(-d/2)+'" width="'+w+'" height="'+d+'" fill="'+col+'" fill-opacity="0.10" stroke="'+col+'" stroke-width="'+sw+'" stroke-dasharray="14 8"/></g>';
+  /* scritta: nome (grassetto) + larghezza; se due righe non ci stanno, una sola «nome · larghezza» */
+  var fsz=Math.max(6, it.lblSize==null?PAS_LBL:+it.lblSize||PAS_LBL), lh=fsz*1.2, tc=esc(it.txtColor||"#1f2937");
+  var nome=String(it.label==null?"":it.label).trim(), larg=pasLarghezzaTesto(it);
+  var righe=[], un=false;
+  var nomeRighe=nome ? wrapTextLines(nome, Math.max(20, (orizz ? lungo*0.7 : largo)-16), fsz).filter(function(x){ return x; }) : [];
+  if(nomeRighe.length+1>1 && (nomeRighe.length+1)*lh+6>largo) un=true;
+  if(un){ righe=[{t:(nome ? nome+" · " : "")+larg, b:true}]; }
+  else { nomeRighe.forEach(function(x){ righe.push({t:x, b:true}); }); righe.push({t:larg, b:false}); }
+  var larghTxt=0; righe.forEach(function(r){ larghTxt=Math.max(larghTxt, r.t.length*fsz*0.55); });
+  var meta = orizz ? larghTxt/2+12 : (righe.length*lh)/2+12;   /* metà dell'ingombro della scritta lungo l'asse */
+  var h=Math.min(40, largo*0.4), verso=pasVersoDi(it);
+  var d1=verso==="a" ? 1 : (verso==="b" ? -1 : -1), d2=verso==="a" ? 1 : (verso==="b" ? -1 : 1);
+  for(var p=75; p+h/4+8<=lungo/2-meta; p+=150){
+    if(orizz){ s+=pasFreccia(-w/2+p, 0, h, d1, true, col, sw)+pasFreccia(w/2-p, 0, h, d2, true, col, sw); }
+    else     { s+=pasFreccia(0, -d/2+p, h, d1, false, col, sw)+pasFreccia(0, d/2-p, h, d2, false, col, sw); }
+  }
+  var y0=-((righe.length-1)*lh)/2+fsz*0.34;
+  righe.forEach(function(r,i){
+    s+='<text class="txtbox-line pas-txt" x="0" y="'+(y0+i*lh)+'" text-anchor="middle" style="font-size:'+(r.b?fsz:fsz*0.9)+'px;text-anchor:middle;font-weight:'+(r.b?700:500)+'" fill="'+tc+'">'+esc(r.t)+'</text>';
+  });
+  if(lk) s+=lockGlyphAt(w/2-8, -d/2+8, col);
+  return s;
+}
+/* Cartiglio del PDF: «Passaggi da tenere liberi: camerieri 120 cm · via d'esodo 120 cm». Vuoto se non ci sono passaggi (i documenti di oggi escono identici). */
+var PAS_ABBR={servizio:["camerieri","service staff"], pubblico:["pubblico","public"], artisti:["artisti","artists"], carico:["carico","load-in"], esodo:["via d'esodo","exit route"]};
+function pasCartiglioTesto(items){
+  var ps=(items||[]).filter(isPassaggio); if(!ps.length) return "";
+  var en=docEn(), gr={}, ordine=[];
+  ps.forEach(function(it){
+    var u=pasUsoDi(it), nome=String(it.label==null?"":it.label).trim();
+    var etichetta = (nome && !pasNomeDiPartenza(nome)) ? nome : (u ? PAS_ABBR[u][en?1:0] : (en ? "passage" : "passaggio"));
+    var k=etichetta+"|"+pasLarghezza(it);
+    if(!gr[k]){ gr[k]={e:etichetta, cm:pasLarghezza(it), n:0}; ordine.push(k); }
+    gr[k].n++;
+  });
+  var voci=ordine.map(function(k){ var g=gr[k]; return g.e+" "+docLen(g.cm, g.cm+" cm")+(g.n>1 ? " ×"+g.n : ""); });
+  var tot=voci.length, vis=voci.slice(0,4);
+  if(tot>4) vis.push(en ? "and "+(tot-4)+" more" : "e altri "+(tot-4));
+  return (en ? "Keep clear: " : "Passaggi da tenere liberi: ")+vis.join(" · ");
 }
 /* Il nome deve stare DENTRO: il corpo scelto è un massimo. Si stringe finché la parola più lunga entra
    in larghezza (andare a capo dentro una parola non si può) e una riga entra in altezza. Larghezza
@@ -15067,6 +15235,7 @@ function custBlocca(){ if(!custEditorAttivo()) return false; custEditorAvvisa();
   var inv=custEl("custInvia"); if(inv) inv.hidden=(typeof window.custInviaRevisione!=="function");
 })();
 function drawShape(it){
+  if(isPassaggio(it)) return drawPassaggio(it);
   if(shapeOf(it)==="testo") return drawShapeTesto(it);
   var col=shapeFillOf(it), st=shapeStyleOf(it), op=(it.opacity==null?100:+it.opacity)/100;
   var geom=shapeGeom(it), attrs, lk=(it.locked===true), sw=lk?"3.6":"2", swo=lk?"3.8":"2.4";   /* bloccata: perimetro marcato come la pedana, colore invariato */
@@ -24364,9 +24533,22 @@ function renderProps(){
   /* Testo libero = box di testo: si scrive col doppio click sul palco → via Etichetta e Nome sul palco;
      lo slider diventa "Dimensione testo" e compare il colore. */
   /* pannello della FORMA: geometria, stile, colore, ordine */
+  (function(){   /* scheda del passaggio (12/12/2026) */
+    var pw=document.getElementById("pPassaggioWrap"); if(!pw) return;
+    var on=isPassaggio(it); pw.style.display=on ? "block" : "none"; if(!on) return;
+    var sel=document.getElementById("pPasUso");
+    if(!sel.options.length){
+      var _pu=[["", function(){ return uiT("pan.pasUso.nessuno"); }], ["servizio", function(){ return uiT("pan.pasUso.servizio"); }], ["pubblico", function(){ return uiT("pan.pasUso.pubblico"); }],
+        ["artisti", function(){ return uiT("pan.pasUso.artisti"); }], ["carico", function(){ return uiT("pan.pasUso.carico"); }], ["esodo", function(){ return uiT("pan.pasUso.esodo"); }]];   /* chiavi intere, mai costruite a pezzi (test i18n) */
+      sel.innerHTML=_pu.map(function(o){ return '<option value="'+o[0]+'">'+esc(o[1]())+'</option>'; }).join("");
+    }
+    sel.value=pasUsoDi(it)||"";
+    var v=pasVersoDi(it)||"";
+    pw.querySelectorAll("[data-pasv]").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-pasv")===v); });
+  })();
   var shw=document.getElementById("pShapeWrap");
   if(shw){
-    var isShape = it.type==="forma";
+    var isShape = it.type==="forma" && !isPassaggio(it);   /* il passaggio ha la sua scheda (pPassaggioWrap) */
     shw.style.display = isShape ? "block" : "none";
     if(isShape){
       var kind=shapeOf(it), sst=shapeStyleOf(it), fill=shapeFillOf(it);
@@ -25462,6 +25644,7 @@ function lblSizeAgisce(it){
 function lblSizeSerie(it){
   if(!it || it.type==="testo") return null;
   if(it.type==="forma" && it.shapeStyle==="area") return AREA_LBL;
+  if(isPassaggio(it)) return PAS_LBL;
   return 14;
 }
 var SLIDER_SERIE = {
@@ -25561,6 +25744,17 @@ document.getElementById("pLblSizeAllYes").addEventListener("click", function(){
     tutti.forEach(function(it){ var l=tinteDi(it.type); if(!l || l.indexOf(v)<0) return; n++; if(v===l[0]) delete it.tinta; else it.tinta=v; });   /* il colore di serie non si memorizza */
     if(!n) return;
     render(); save(); renderProps();
+  });
+})();
+(function(){   /* PASSAGGIO: «chi passa» e senso delle frecce (12/12/2026) */
+  var pw=document.getElementById("pPassaggioWrap"); if(!pw) return;
+  var sel=document.getElementById("pPasUso");
+  if(sel) sel.addEventListener("change", function(){ var v=this.value; mutSel(function(it){ if(isPassaggio(it)) pasImpostaUso(it, v); }); renderProps(); });
+  pw.addEventListener("click", function(e){
+    var b=e.target.closest("[data-pasv]"); if(!b) return;
+    var v=b.getAttribute("data-pasv");
+    mutSel(function(it){ if(!isPassaggio(it)) return; if(v) it.pasVerso=v; else delete it.pasVerso; });
+    renderProps();
   });
 })();
 (function(){   /* FORMA: geometria, stile, colore, ordine */
@@ -26990,7 +27184,7 @@ document.getElementById("grpMirror").addEventListener("click", mirrorSel);
   group("Appendimento", "carico e portata scritti", ["pPtWrap"]);   /* icone approvate 16/11: come l'americana, solo con «Opzioni complete» */
   group("Dettagli tecnici", null, ["pIfaceWrap","pCompIfaceWrap","pModelWrap","pLocInWrap","pUsoWrap","pBmWrap","pLmWrap","pModWrap","pPassWrap","pFinaleChWrap","pPaWrap","pKvaWrap","pWattWrap","pRfWrap","pPmWrap"]);   /* la richiesta di setup NON e' un dettaglio tecnico: e' un'azione verso una persona, e sta con la persona */
   group("Nota", "quello che il disegno non dice", ["pNoMicWrap","pNoteWrap"]);   /* «Nessun microfono» scritto nel file: sempre in vista, non dietro «Mostra tutte le opzioni» */
-  group("Disegno", null, ["pLookWrap","pDims","pDimSideWrap","pShapeWrap","pRugWrap","pTintaWrap","pPuntaWrap","pRotRow",
+  group("Disegno", null, ["pLookWrap","pDims","pDimSideWrap","pShapeWrap","pPassaggioWrap","pRugWrap","pTintaWrap","pPuntaWrap","pRotRow",
         "pLblSizeWrap","pLblSizeAll","pAlignWrap","pTxtColorWrap","pLblPosWrap"]);
 
   /* ── TELEFONO: le cose da scrivania stanno dietro un bottone (02/09, Simone: «da telefono
@@ -28496,6 +28690,15 @@ function catRilingua(){
           qaCede:(k==="voce" ? "voce cantante" : null)});   /* 25/09: «voce» e «cantante» sono del cantante (Uomo/Donna), non dello sgabello */
       });
     }
+    if(c==="Allestimento" && passaggioIngressiAttivi()){   /* PASSAGGIO (12/12/2026): accanto a «Uscita di emergenza»; compare solo con l'interruttore a true */
+      (function(){
+        var over={shape:"rect", shapeStyle:"passaggio", pasUso:"servizio", w:400, d:120, label:PAS_USI.servizio.nome};
+        addToGroup("Sicurezza", makeBtn("forma", "Passaggio", over, "corridoio da tenere libero · larghezza in cm"));
+        entries.push({k:"forma", nome:"Passaggio", over:over, dim:"corridoio da tenere libero · larghezza in cm",
+                      kw:"passaggio passaggi percorso percorsi corridoio corsia via esodo fuga camerieri catering servizio accesso ingresso artisti carico scarico tenere libero",
+                      qaPrimo:"passaggio passaggi percorso percorsi corridoio esodo camerieri"});
+      })();
+    }
     if(c==="Strumenti"){   /* postazioni violini con nome progressivo, in cima al gruppo Archi */
       addToGroup("Archi", makeActionBtn("Violino I", "postazione · nome progressivo", "vlnpost", function(){ addViolin(1); }));
       addToGroup("Archi", makeActionBtn("Violino II", "postazione · nome progressivo", "vlnpost", function(){ addViolin(2); }, miniSvg("vlnpost",{vsec:2})));   /* thumbnail = illustrazione Vln II (vsec=2) */
@@ -28680,6 +28883,7 @@ function catRilingua(){
         body.appendChild(more); body.appendChild(rest);
       }
     }
+    head.dataset.cat=c; body.dataset.cat=c;   /* M3: marcatori per nascondere la categoria sul telefono (classe m3-nascosta, nodi intatti) */
     head.innerHTML='<span class="caret">▸</span>'
       +'<span class="cat-name" data-cn="'+esc(c)+'">'+esc(catTr(c))+'</span>'
       +'<span class="count">'+n+'</span>';
@@ -29078,7 +29282,7 @@ function findFreeSpotFor(it,x,y){
     return state.items.some(function(o){
       /* AREA (06/10/2026): sta SOTTO, ci si mette dentro. Un'area non spinge fuori chi arriva, e chi
          arriva non la evita; un'area nuova evita solo le altre aree (due zone una sull'altra no). */
-      if(isAreaNome(o)!==isAreaNome(it)) return false;
+      if(isSegnoSotto(o)!==isSegnoSotto(it)) return false;
       var suo=lblBandOf(o);
       var t1=cy-it.d/2-mio.sopra, b1=cy+it.d/2+mio.sotto;
       var t2=o.y-o.d/2-suo.sopra,  b2=o.y+o.d/2+suo.sotto;
@@ -29884,7 +30088,7 @@ function renderMobileList(){
      punto, scorrere l'elenco lo chiudeva. La presa torna la striscia in cima, come per gli altri fogli. */
   (function(){ var ms=document.getElementById("mActions");
     if(ms) chiudiTrascinandoCheScorre(ms, closeAll); })();   /* da ovunque, come chiesto il 02/09 (14/09) */
-  function openCatalog(){ closeAll(); if(window.__renderRecenti) window.__renderRecenti(); cat.classList.add("open"); bd.classList.add("show"); syncDrawerA11y(); }
+  function openCatalog(){ closeAll(); m3Applica(); if(window.__renderRecenti) window.__renderRecenti(); cat.classList.add("open"); bd.classList.add("show"); syncDrawerA11y(); }
   bd.addEventListener("click", closeAll);
   window.openDrawer=function(which){ if(which==="cat") openCatalog(); else closeAll(); };
   /* elenco degli elementi (dock «Elementi»): si apre sempre rifatto, e ogni comando lo rifà */
@@ -29944,6 +30148,7 @@ function renderMobileList(){
     if(cr){ cr.hidden=!caviUnitiDisponibile(); cr.setAttribute("aria-checked", caviUnitiStato().on===true ? "true" : "false"); }
     syncSnapSelects();
     if(window.syncDisegnoMenu) window.syncDisegnoMenu();
+    m3Applica();   /* M3: cosa si vede nel menu del telefono */
   }
   window.renderMobileMenu=renderMobileMenu;
   function toggleMobileMenu(on){ if(!mSheet) return; if(on) renderMobileMenu(); mSheet.classList.toggle("open", on); bd.classList.toggle("show", !!on); syncDrawerA11y(); }
@@ -34000,7 +34205,7 @@ var RENDER_OPTS = { format:"Verticale 4:5 — Instagram", type:"Render 3D fotore
   scene:"Palco allestito prima dell'evento", camera:"Tre quarti sopraelevata", env:"Automatico", people:"Mostrare i musicisti" };
 /* elementi puramente tecnici/grafici da NON rappresentare in una foto reale (prese, ciabatte, metro, testi liberi) */
 var RENDER_SKIP = { corrente:1, ciabatta:1, metro:1, testo:1 };
-function renderVisible(it){ return !RENDER_SKIP[it.type] && !isAreaNome(it); }   /* l'area con nome è un segno sul foglio, in una foto non c'è (06/10/2026) */
+function renderVisible(it){ return !RENDER_SKIP[it.type] && !isSegnoSotto(it); }   /* l'area con nome è un segno sul foglio, in una foto non c'è (06/10/2026) */
 function renderName(it){ return (it.label&&it.label.trim()) || (typeof instrBase==="function"&&instrBase(it.type)) || (TYPES[it.type]&&TYPES[it.type].nome) || it.type; }
 function renderZoneOf(it){
   var W=state.stage.w||1200, D=state.stage.d||800, fx=it.x/W, fy=it.y/D;
@@ -41106,6 +41311,27 @@ function progettiFiltra(lista, q){
     return parole.every(function(w){ return t.indexOf(w)>=0; });
   });
 }
+/* Lotto 1 «Elenco più pulito» (13/12/2026). Funzioni PURE: la riga e le finestre le usano, i test le provano.
+   «Prove e bozze» è un'euristica sul TITOLO, solo visiva: non cancella e non sposta niente. */
+function progettoProvaBozza(p){
+  var t=progettiNorm(p&&p.title!=null?p.title:"").trim();
+  if(!t) return true;
+  return /^prova\b/.test(t) || /^senza titolo\b/.test(t) || /(\s[\u2014\u2013-]\s*copia|\(copia\))\s*$/.test(t);
+}
+function progettiFiltraTipo(lista, tipo){
+  return tipo==="prove" ? (lista||[]).filter(progettoProvaBozza) : (lista||[]).slice();
+}
+/* Titolo base di un nuovo progetto per un altro organico: mai «— copia», si toglie anche quello ereditato. */
+function titoloBaseNuovoProgetto(titolo){
+  var t=String(titolo==null?"":titolo).trim().replace(/\s*(?:[\u2014\u2013-]\s*copia|\(copia\))\s*$/i,"").trim();
+  return t||"Senza titolo";
+}
+function titoloNuovoProgettoProposto(titolo){ return titoloBaseNuovoProgetto(titolo)+" \u2013 "; }
+/* Il titolo scelto nella finestra «Duplica…»: tolti spazi e trattino lasciati in fondo; vuoto = il titolo base. */
+function titoloNuovoProgettoScelto(scritto, titolo){
+  var t=String(scritto==null?"":scritto).replace(/[\s\u2014\u2013-]+$/,"").trim();
+  return (t||titoloBaseNuovoProgetto(titolo)).slice(0,120);
+}
 var PROGETTI_RICERCA_MIN=5;   /* sotto questa soglia l'elenco si legge tutto: la casella servirebbe solo a far rumore */
 /* Lotto 6: azioni che non distruggono niente (Nuovo, Apri copia, Apri progetto) non sono rosse: il progetto
    salvato resta e prima si crea un punto di ripristino. Rosso solo per ciò che toglie davvero (icona warn/trash). */
@@ -41467,7 +41693,7 @@ function buildProjectJson(){
     if(it.type==="coppiast"){
       out.stereo_technique={ type:"ORTF", height_cm:165, capsule_spacing_cm:17, angle_deg:110, aimed_at:"ensemble_center" };
     }
-    var _vis3d=!HIDDEN3D[it.type] && !isAreaNome(it);   /* area con nome: segno sul foglio, non un oggetto (06/10/2026) */
+    var _vis3d=!HIDDEN3D[it.type] && !isSegnoSotto(it);   /* area con nome: segno sul foglio, non un oggetto (06/10/2026) */
     out.render={ visible: _vis3d, asset_id: it.type,
       material_id: TYPEMAT[it.type]||"black_tolex", detail_level:"high" };
     if(!_vis3d) out.visible_in_render=false;
@@ -41519,6 +41745,17 @@ function lfNumero(v,i){   /* numero «visibile» di una versione: scritto, «vN�
   return (!nome || /^(?:Variante|Versione)\s+\d+$/i.test(nome)) ? i+1 : 0;
 }
 function lfStato(v){ return lfRecord(v.state) && typeof v.state.status==="string" ? v.state.status : "bozza"; }
+/* VARIANTE DI UNA SCHEDA (13/12/2026, lotto 3 «Progetti → Varianti → Versioni»). Chiave di confronto: «Superata» e «esiste una versione più recente» contano
+   SOLO fra schede della stessa chiave. Pura, con la gemella `varianteDi` in supabase/functions/_shared/project-sharing.ts (stesse fixture).
+   1) `state.variante` scritta (testo, spazi tolti, ≤60, maiuscole ignorate) → «n:<nome>»;
+   2) altrimenti nome di serie o numero esplicito (lfNumero>0) → «» = variante principale (i progetti di oggi stanno tutti qui);
+   3) altrimenti nome libero senza numero («Primo tempo») → «l:<nome>»: una variante a sé, che oggi non viene mai superata e domani nemmeno. */
+function varianteDi(v,i){
+  var st=lfRecord(v) && lfRecord(v.state)?v.state:{}, nm=typeof st.variante==="string" ? st.variante.normalize("NFC").replace(/\s+/g," ").trim().slice(0,60).toLowerCase() : "";
+  if(nm) return "n:"+nm;
+  if(lfNumero(lfRecord(v)?v:{},i)>0) return "";
+  return "l:"+String(lfRecord(v)&&v.name!=null?v.name:"").trim().toLowerCase();
+}
 function sceltaVersioneCondivisa(doc, opz){
   var chiave=opz && opz.chiave;
   if(!lfRecord(doc) || !Array.isArray(doc.variants)) return chiave ? {errore:"chiave_sconosciuta"} : {id:null, piuRecente:false};
@@ -41539,8 +41776,8 @@ function sceltaVersioneCondivisa(doc, opz){
     if(!scelta) scelta=trova(doc.active);
   }
   if(!scelta) return {id:typeof doc.active==="string"?doc.active:null, piuRecente:false};
-  var mio=lfNumero(scelta, vars.indexOf(scelta));
-  var piu=lfStato(scelta)==="superato" || (mio>0 && vars.some(function(v,i){ if(v===scelta) return false; var s=lfStato(v); return (s==="revisione"||s==="approvato") && lfNumero(v,i)>mio; }));
+  var mio=lfNumero(scelta, vars.indexOf(scelta)), vSua=varianteDi(scelta, vars.indexOf(scelta));
+  var piu=lfStato(scelta)==="superato" || (mio>0 && vars.some(function(v,i){ if(v===scelta) return false; var s=lfStato(v); return (s==="revisione"||s==="approvato") && varianteDi(v,i)===vSua && lfNumero(v,i)>mio; }));
   return {id:scelta.id, piuRecente:piu};
 }
 /* L'ultima chiave creata per quella versione (o null). L'ordine delle chiavi nell'oggetto è quello di creazione. */
@@ -45431,6 +45668,7 @@ function pdfTotals(opts){
   var poltr=poltroneDi(it); if(poltr) out.push(poltr+(poltr===1?" poltrona":" poltrone"));
   sgabelliTesto(it).forEach(function(t){ out.push(t); });   /* quali sgabelli, non solo quanti (16/09) */
   var _ped=pedaneTesto(it); if(_ped) out.push(_ped);   /* quante pedane e di che altezza, raggruppate (12/11) */
+  var _pas=pasCartiglioTesto(it); if(_pas) out.push(_pas);   /* passaggi da tenere liberi (12/12/2026): solo se ce ne sono */
   var _asc=ascoltiTesto(it); if(_asc) out.push(_asc);   /* una riga sola per tutti gli ascolti (12/11, S3); prima «N personal mixer (M hub)», «N spie», «N in-ear» */
   return out;
 }
@@ -46283,22 +46521,24 @@ function versioniSuperaPrecedenti(){
   if(typeof VARIANTS==="undefined" || !state || VARIANTS.length<2) return [];
   var idx=-1; for(var i=0;i<VARIANTS.length;i++) if(VARIANTS[i].id===activeVar){ idx=i; break; }
   if(idx<0) return [];
-  var n=versioneNumeroVisibile({state:state, name:VARIANTS[idx].name}, idx), oggi=versioneOggiIso(), fatte=[];
+  var n=versioneNumeroVisibile({state:state, name:VARIANTS[idx].name}, idx), oggi=versioneOggiIso(), fatte=[], vMia=varianteDi({state:state, name:VARIANTS[idx].name}, idx);
   if(!n) return [];
   for(var j=0;j<VARIANTS.length;j++){
     if(j===idx) continue;
     var st=VARIANTS[j].state; if(!st) continue;
     var m=versioneNumeroVisibile(VARIANTS[j], j);
+    if(varianteDi(VARIANTS[j], j)!==vMia) continue;   /* solo la stessa variante */
     if((st.status==="revisione" || st.status==="approvato") && m && m<n){ st.status="superato"; st.statusAt=oggi; fatte.push("v"+m); }
   }
   return fatte;
 }
 /* a quale versione si deve «Superata»: la più alta fra le Inviate/Approvate (numero maggiore del suo); null se non si trova */
 function versioneSuperataDa(v, i){
-  var n=versioneNumeroVisibile(v, i), migliore=null;
+  var n=versioneNumeroVisibile(v, i), migliore=null, vMia=varianteDi(v, i);
   if(!n) return null;
   for(var j=0;j<VARIANTS.length;j++){
     var st=VARIANTS[j].state; if(!st || (st.status!=="revisione" && st.status!=="approvato")) continue;
+    if(varianteDi(VARIANTS[j], j)!==vMia) continue;   /* solo la stessa variante */
     var m=versioneNumeroVisibile(VARIANTS[j], j); if(m>n && (!migliore || m>migliore)) migliore=m;
   }
   return migliore;
@@ -48183,6 +48423,8 @@ function renderDiffVersioni(){
   var box=document.getElementById("pdfDiff"); if(!box) return;
   var dati=diffVersioniDati(); box.hidden=!dati; if(!dati) return;
   document.getElementById("pdfDiffT").textContent="Cosa cambia da v"+dati.da+" a v"+dati.a;
+  var _s=document.getElementById("pdfDiffS"); if(_s) _s.textContent="Cosa cambia da v"+dati.da+" a v"+dati.a;
+  var _n=document.getElementById("pdfDiffN"); if(_n){ var _c=dati.righe.length; _n.textContent=_c ? String(_c) : ""; _n.hidden=!_c; }
   var ul=document.getElementById("pdfDiffL"); ul.innerHTML="";
   (dati.righe.length ? dati.righe : ["Nessuna differenza nei dati confrontati (elementi, pedane, palco, canali, mix, microfoni)."]).forEach(function(r){ var li=document.createElement("li"); li.textContent=r; ul.appendChild(li); });
 }
@@ -48713,6 +48955,190 @@ function exportFoglioTeatro(){
     return true;
   }).catch(function(e){ info.className="mstatus err"; info.textContent=uiT("esporta.errore",{msg:(e&&e.message||e)}); return false; });
 }
+/* SICUREZZA L3 (12/12/2026): foglio A4 «Sicurezza del sito». Si ottiene SOLO da una casella dentro «Altri file» (spenta di serie, state.sicurezzaSito):
+   il PDF di serie non cambia. Raccoglie ciò che il progetto già contiene (presidi disegnati con il numero e la posizione in scala, posti a sedere, pedane e
+   americane) e lascia CASELLE VUOTE da compilare (dati del sito, Allegato I del D.I. 22/07/2014) e l'elenco «chi firma cosa» senza spunte.
+   L'app non verifica vie di esodo, carichi sospesi, impianti né capienza: il foglio lo dice in testa e non dà mai un esito (niente «a norma», «sicuro», «regge»).
+   Fonti: stageplot-assistant/kb/proposte e analisi/2026-12-06_SICUREZZA_PALCO/fonti/NORME.md. Solo italiano (norme italiane, per chi firma in Italia). */
+var SIC_SITO_GRUPPI=[
+  {c:"U", t:"Uscite di sicurezza", tipi:{uscemerg:1, uscitafig:1, uscitafigsx:1, uscitafigbn:1}},
+  {c:"E", t:"Estintori", tipi:{estcarr:1, estport:1}},
+  {c:"L", t:"Luci di emergenza", tipi:{lucemerg:1}},
+  {c:"S", t:"Soccorso (ambulanza, tenda medica, pronto soccorso)", tipi:{ambulanza:1, pma:1, primsocc:1}},
+  {c:"R", t:"Punti di raccolta", tipi:{puntoracc:1}},
+  {c:"I", t:"Idranti", tipi:{idrante:1}},
+  {c:"G", t:"Segnaletica", tipi:{segnalet:1}},
+  {c:"B", t:"Barriere e controllo degli accessi", tipi:{mojobar:1, njersey:1, tornello:1, metaldet:1, transenna:1}}
+];
+/* tralicci e americane, torri (ground support, delay), punti a terra e motori: sono i casi in cui il Decreto Palchi si applica piu' spesso (torri oltre 8 m, carichi sospesi) */
+var SIC_SITO_STRUTTURE={truss:1, truss40:1, trusstri:1, trussladder:1, americana:1, towergs:1, ptground:1, delaytower:1, motor250:1, motor500:1, motor1000:1, motor2000:1, motorctl:1};
+var SIC_SITO_POSTI_NOTA="È un conteggio del disegno, non una capienza autorizzata.";
+var SIC_SITO_SCALE=[20,25,50,75,100,150,200,250,300,400,500,750,1000,1500,2000,3000,5000];
+function sicurezzaSitoOn(){ return !!(state && state.sicurezzaSito===true); }
+/* il perimetro di una platea come rettangolo ruotato (non la nuvola di sedie) */
+function sicSitoPlatea(it){
+  var P=plateaPostiXY(it); if(!P || !P.length) return null;
+  var a=(it.rot||0)*Math.PI/180, c=Math.cos(a), s=Math.sin(a), x0=Infinity, x1=-Infinity, y0=Infinity, y1=-Infinity;
+  P.forEach(function(p){ x0=Math.min(x0,p.x-25); x1=Math.max(x1,p.x+25); y0=Math.min(y0,p.y-26); y1=Math.max(y1,p.y+26); });
+  return [[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(function(q){ return [it.x+q[0]*c-q[1]*s, it.y+q[0]*s+q[1]*c]; });
+}
+/* pianta in scala: palco, platee e presidi (numerati) dentro un'area di w×h mm; la scala è una di quelle «tonde» (1:100, 1:200…) */
+function sicurezzaSitoPianta(marks, platee, W, H){
+  var polis=sicPalcoPoligoni().concat(platee||[]), x0=Infinity, y0=Infinity, x1=-Infinity, y1=-Infinity;
+  function box(x,y){ x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
+  polis.forEach(function(P){ P.forEach(function(q){ box(q[0],q[1]); }); });
+  marks.forEach(function(m){ box(m.x-15, m.y-15); box(m.x+15, m.y+15); });
+  if(!isFinite(x0)) return null;
+  var bw=Math.max(x1-x0,1), bh=Math.max(y1-y0,1), N=SIC_SITO_SCALE[SIC_SITO_SCALE.length-1];
+  for(var i=0;i<SIC_SITO_SCALE.length;i++){ var n=SIC_SITO_SCALE[i]; if(bw*10/n<=W && bh*10/n<=H){ N=n; break; } }
+  var k=10/N;   /* mm per cm */
+  return {N:N, k:k, x0:x0, y0:y0, w:bw*k, h:bh*k,
+    pal:sicPalcoPoligoni().map(function(P){ return P.map(function(q){ return [(q[0]-x0)*k,(q[1]-y0)*k]; }); }),
+    pla:(platee||[]).map(function(P){ return P.map(function(q){ return [(q[0]-x0)*k,(q[1]-y0)*k]; }); }),
+    marks:marks.map(function(m){ return {c:m.c, x:(m.x-x0)*k, y:(m.y-y0)*k}; })};
+}
+function sicurezzaSitoDati(d){
+  d=d||new Date();
+  var p2=function(n){ return String(n).padStart(2,"0"); }, items=(state.items||[]).filter(function(it){ return !it.rackId; });
+  var T=palcoEsterniTesti(d), ora=p2(d.getHours())+":"+p2(d.getMinutes()), gen=dataGgMmAaaa(d,"/")+" "+ora;
+  var evento=""; if(/^\d{4}-\d{2}-\d{2}$/.test(String(state.evDate||""))){ var e=state.evDate.split("-"); evento="Evento: "+e[2]+"/"+e[1]+"/"+e[0]+(state.evTime ? " ore "+state.evTime : ""); }
+  /* presidi disegnati: numero per gruppo, codice per ogni oggetto (U1, U2, E1…) */
+  var gruppi=[], marks=[];
+  SIC_SITO_GRUPPI.forEach(function(g){
+    var li=items.filter(function(it){ return g.tipi[it.type]===1; }); if(!li.length) return;
+    li.forEach(function(it, i){ marks.push({c:g.c+(i+1), x:+it.x||0, y:+it.y||0}); });
+    gruppi.push({c:g.c, t:g.t, n:li.length, da:g.c+"1", a:g.c+li.length});
+  });
+  var posti=sicPostiPubblico();
+  /* dal disegno del palco */
+  var ped=items.filter(function(it){ return it.type==="pedana" || it.type==="pedanacoro" || it.type==="pedanaarco"; }), str=items.filter(function(it){ return SIC_SITO_STRUTTURE[it.type]===1; });
+  var palco=[];
+  if(ped.length){ var hmax=0; ped.forEach(function(it){ hmax=Math.max(hmax, pedanaH(it)); }); palco.push(["Pedane", ped.length+(ped.length===1?" pedana":" pedane")+" · la più alta è di "+Math.round(hmax)+" cm"]); }
+  if(str.length) palco.push(["Americane e strutture", str.length+(str.length===1?" elemento":" elementi")+" nel disegno"]);
+  if(ped.length || str.length) palco.push(["Decreto Palchi", "Rientrano nel Decreto Palchi (D.I. 22/07/2014) le pedane oltre 2 m o che reggono una copertura o delle americane, e travi o graticci su stativi oltre 6 m o su torri oltre 8 m: lo verifica chi monta."]);
+  var sito=[
+    ["Dimensioni del luogo e movimentazione del materiale", "Allegato I, a)"],
+    ["Portanza del terreno o della pavimentazione", "Allegato I, b)"],
+    ["Punti di ancoraggio e portata delle strutture esistenti", "Allegato I, c)"],
+    ["Alberi, manufatti, linee elettriche aeree, condutture sotterranee, viabilità", "Allegato I, d)"],
+    ["Impianto elettrico e di messa a terra del luogo (punto di consegna, potenza)", "Allegato I, e)"],
+    ["Accesso e percorso dei mezzi di soccorso, aree di ammassamento", "Linea guida 18/07/2018, § 2"]
+  ];
+  var firme=[
+    ["Collaudo statico di palco e strutture", "tecnico abilitato"],
+    ["Dichiarazione di corretto montaggio di palco e strutture", "chi monta"],
+    ["Impianto elettrico: dichiarazione di conformità (DM 37/2008) e verifiche", "installatore abilitato"],
+    ["Carichi sospesi: certificazioni della struttura, dei collegamenti principale e di sicurezza, dei motori e dei carichi", "tecnici abilitati"],
+    ["Gruppo elettrogeno oltre 25 kW (se c'è): SCIA antincendio (DPR 151/2011, punto 49)", "chi lo installa"],
+    ["Piano di emergenza e persone che lo eseguono", "responsabile dell'evento"],
+    ["Agibilità del luogo e verifiche della Commissione, se previste", "chi firma l'agibilità"]
+  ];
+  var soccorsi="Per gli eventi all'aperto con criticità la Linea guida del Ministero dell'Interno (18/07/2018, § 2) indica per i mezzi di soccorso un accesso largo 3,50 m e alto 4,00 m, con raggio di volta di 13 m. Misure e percorso li verifica chi firma.";
+  var avviso="Questo foglio raccoglie i dati del disegno e lascia caselle da compilare. L'app non verifica vie di esodo, carichi sospesi, impianti né capienza: li verifica chi firma il progetto.";
+  var fonti="Fonti: D.I. 22/07/2014 (Decreto Palchi), Allegato I · DM 19/08/1996 · Linea guida del Ministero dell'Interno 18/07/2018 · DM 37/2008 · DPR 151/2011.";
+  var D={titolo:T.titolo, sub:"Sicurezza del sito · generato il "+gen, evento:evento, gen:gen, avviso:avviso, gruppi:gruppi, marks:marks, posti:posti, palco:palco, sito:sito, firme:firme, soccorsi:soccorsi, fonti:fonti};
+  D.testo=[D.titolo, D.sub, evento, avviso,
+    gruppi.map(function(g){ return g.da+(g.n>1?"-"+g.a:"")+" "+g.t+": "+g.n; }).join("\n"),
+    posti>0 ? "Posti a sedere del pubblico nel disegno: "+posti+". "+SIC_SITO_POSTI_NOTA : "",
+    palco.map(function(r){ return r[0]+": "+r[1]; }).join("\n"),
+    sito.map(function(r){ return r[0]+" ("+r[1]+")"; }).join("\n"),
+    firme.map(function(r){ return r[0]+" — "+r[1]; }).join("\n"), soccorsi, fonti].filter(Boolean).join("\n");
+  return D;
+}
+function sicurezzaSitoNomeFile(d){
+  var v=versioneNumero(), _st=statoDocEtichetta();
+  var t=titoloSenzaVersione(state.titolo).replace(/[\\\/:*?"<>|\u0000-\u001f]+/g," ").replace(/\s+/g," ").trim().slice(0,100).trim().replace(/[. ]+$/,"");
+  if(!t) t="Stage plot";
+  return v ? t+" - v"+v+" del "+dataGgMmAaaa(d||new Date(),"-")+(_st?" - "+_st:"")+" - sicurezza del sito.pdf" : nomeConStato(t+" - sicurezza del sito.pdf");
+}
+function buildPdfSicurezzaSito(d){
+  d=d||new Date();
+  return loadJsPDF().then(function(){
+    var jsPDF=window.jspdf.jsPDF, doc=new jsPDF({orientation:"portrait", unit:"mm", format:"a4", compress:true});
+    var D=sicurezzaSitoDati(d), pw=210, ph=297, M=18, W=pw-2*M, y=M, cap=ph-20;
+    var nuova=function(h){ if(y+h>cap){ doc.addPage(); y=M; } };
+    var righe=function(txt, w, f, pt, col, passo, x){ doc.setFont("helvetica",f); doc.setFontSize(pt); doc.setTextColor(col[0],col[1],col[2]);
+      doc.splitTextToSize(String(txt), w).forEach(function(r){ nuova(passo); doc.text(r, x==null?M:x, y+passo*0.75); y+=passo; }); };
+    var titolo=function(t){ nuova(16); doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.setTextColor(17,24,39); doc.text(t, M, y+3); y+=4.8;
+      doc.setDrawColor(209,213,219); doc.setLineWidth(0.25); doc.line(M, y, pw-M, y); y+=4; };
+    righe(D.titolo, W, "bold", 14, [17,24,39], 6.2);
+    righe(D.sub, W, "normal", 10, [55,65,81], 4.8);
+    if(D.evento) righe(D.evento, W, "normal", 10, [55,65,81], 4.8);
+    y+=1; doc.setDrawColor(31,41,55); doc.setLineWidth(0.4); doc.line(M, y, pw-M, y); y+=5;
+    doc.setFillColor(243,244,246); var hv=doc.splitTextToSize(D.avviso, W-6).length*4.4+4; doc.rect(M, y, W, hv, "F");
+    doc.setFont("helvetica","bold"); doc.setFontSize(9.5); doc.setTextColor(55,65,81); doc.splitTextToSize(D.avviso, W-6).forEach(function(r,i){ doc.text(r, M+3, y+5+i*4.4); }); y+=hv+6;
+    /* 1. presidi disegnati */
+    titolo("Presidi disegnati");
+    if(D.gruppi.length){
+      var pl=[]; (state.items||[]).forEach(function(it){ if(it.type==="platea"){ var P=sicSitoPlatea(it); if(P) pl.push(P); } });
+      var pia=sicurezzaSitoPianta(D.marks, pl, W, 88);
+      if(pia){
+        nuova(pia.h+10); var ox=M+(W-pia.w)/2, oy=y;
+        doc.setDrawColor(209,213,219); doc.setLineWidth(0.2); doc.rect(ox-1.5, oy-1.5, pia.w+3, pia.h+3);
+        var poli=function(P, fill, line){ doc.setFillColor(fill[0],fill[1],fill[2]); doc.setDrawColor(line[0],line[1],line[2]); doc.setLineWidth(0.25);
+          var segs=[]; for(var i=1;i<P.length;i++) segs.push([P[i][0]-P[i-1][0], P[i][1]-P[i-1][1]]);
+          doc.lines(segs, ox+P[0][0], oy+P[0][1], [1,1], "FD", true); };
+        pia.pla.forEach(function(P){ poli(P, [249,250,251], [156,163,175]); });
+        pia.pal.forEach(function(P){ poli(P, [229,231,235], [75,85,99]); });
+        doc.setFont("helvetica","bold"); doc.setFontSize(5.5);
+        pia.marks.forEach(function(m){ doc.setFillColor(255,255,255); doc.setDrawColor(31,41,55); doc.setLineWidth(0.3); doc.rect(ox+m.x-2.4, oy+m.y-1.7, 4.8, 3.4, "FD");
+          doc.setTextColor(17,24,39); doc.text(m.c, ox+m.x, oy+m.y+0.75, {align:"center"}); });
+        y+=pia.h+4; doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(107,114,128);
+        doc.text("Pianta in scala 1:"+pia.N+" (con la stampa al 100 %), come nel disegno: il fondo palco è in alto.", M, y); y+=5;
+      }
+      D.gruppi.forEach(function(g){
+        var cod=g.n>1 ? g.da+" – "+g.a : g.da;
+        nuova(5.5); doc.setFont("helvetica","bold"); doc.setFontSize(10); doc.setTextColor(55,65,81); doc.text(cod, M, y+3.6);
+        doc.setFont("helvetica","normal"); doc.setTextColor(17,24,39); var l=doc.splitTextToSize(g.t+": "+g.n, W-30);
+        l.forEach(function(r,i){ doc.text(r, M+30, y+3.6+i*4.8); }); y+=Math.max(1,l.length)*4.8+0.8; });
+    } else {
+      righe("Nel disegno non ci sono presidi di sito (uscite, estintori, luci di emergenza, soccorso).", W, "normal", 10, [17,24,39], 4.8);
+    }
+    y+=2;
+    if(D.posti>0) righe("Posti a sedere del pubblico nel disegno: "+D.posti+". "+SIC_SITO_POSTI_NOTA, W, "normal", 10, [17,24,39], 4.8);
+    D.palco.forEach(function(r){ var l=doc.splitTextToSize(String(r[1]), W-48); nuova(l.length*4.8+1.6);
+      doc.setFont("helvetica","bold"); doc.setFontSize(10); doc.setTextColor(55,65,81); doc.text(r[0], M, y+3.6);
+      doc.setFont("helvetica","normal"); doc.setTextColor(17,24,39); l.forEach(function(t,i){ doc.text(t, M+48, y+3.6+i*4.8); }); y+=l.length*4.8+1.6; });
+    y+=3;
+    /* 2. dati del sito da compilare */
+    titolo("Dati del sito da compilare");
+    righe("Li raccoglie chi organizza (D.I. 22/07/2014, Allegato I) e li passa a chi monta e a chi firma. L'app non li conosce: le caselle restano vuote.", W, "normal", 9, [75,85,99], 4.2);
+    y+=1.5;
+    D.sito.forEach(function(r){ nuova(20);
+      doc.setFont("helvetica","bold"); doc.setFontSize(9.5); doc.setTextColor(17,24,39); doc.text(r[0], M, y+3.2);
+      doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(107,114,128); doc.text(r[1], pw-M, y+3.2, {align:"right"});
+      y+=5; doc.setDrawColor(156,163,175); doc.setLineWidth(0.25); doc.rect(M, y, W, 11); y+=14; });
+    y+=1; righe(D.soccorsi, W, "normal", 9, [75,85,99], 4.2); y+=3;
+    /* 3. chi firma cosa */
+    titolo("Chi firma cosa");
+    righe("Elenco dei documenti che di solito si chiedono. L'app non spunta niente: la casella la segna chi li riceve.", W, "normal", 9, [75,85,99], 4.2);
+    y+=1.5;
+    D.firme.forEach(function(r){ var l=doc.splitTextToSize(r[0], 108), c=doc.splitTextToSize(r[1], W-118), h=Math.max(l.length,c.length)*4.6+2.4; nuova(h);
+      doc.setDrawColor(55,65,81); doc.setLineWidth(0.3); doc.rect(M, y+0.3, 3.6, 3.6);
+      doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor(17,24,39); l.forEach(function(t,i){ doc.text(t, M+6.5, y+3.4+i*4.6); });
+      doc.setTextColor(75,85,99); c.forEach(function(t,i){ doc.text(t, M+118, y+3.4+i*4.6); }); y+=h; });
+    y+=4; righe(D.fonti, W, "normal", 8, [107,114,128], 3.8);
+    righe("Quantità e posizioni ricavate dal disegno dello stage plot: se cambia, il foglio va generato di nuovo.", W, "normal", 8, [107,114,128], 3.8);
+    pdfCredit(doc);   /* «N di M · vN · data» e il credito, come ogni foglio */
+    var n=doc.getNumberOfPages();
+    for(var i=1;i<=n;i++){ doc.setPage(i); doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(107,114,128); doc.text("Generato "+D.gen, 15.5, ph-16.2); }   /* giorno e ora su ogni foglio (regola del 07/12) */
+    doc.setPage(n);
+    doc.__sicurezzaSito=D;
+    return doc;
+  });
+}
+function exportSicurezzaSito(){
+  if(paloTemporaneoAttivo()){ custEditorAvvisa(); return Promise.resolve(false); }
+  var info=document.getElementById("pdfInfo");
+  info.className="mstatus"; info.textContent=uiT("esporta.generoSicSito");
+  return buildPdfSicurezzaSito(new Date()).then(function(doc){
+    pdfSave(doc, sicurezzaSitoNomeFile());
+    if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
+    info.className="mstatus ok"; info.textContent=uiT("esporta.sicSitoScaricato",{n:doc.getNumberOfPages()});
+    try{ track("export",{format:"pdf-sicurezza-sito"}); }catch(_e){}
+    return true;
+  }).catch(function(e){ info.className="mstatus err"; info.textContent=uiT("esporta.errore",{msg:(e&&e.message||e)}); return false; });
+}
 function exportPdf(paperKey, scaleSel, orient, header){
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return Promise.resolve(false); }   /* editor «Crea elemento» aperto: lo stato vivo è il palco temporaneo: niente export */
   var info=document.getElementById("pdfInfo");
@@ -49136,11 +49562,62 @@ function pdfChannelPage(doc, L, paperKey){
       scegli(+inn.getAttribute("data-att")||0);
     }
     det.addEventListener("toggle", function(){
-      card.classList.toggle("px-opz", det.open);
-      if(det.open) costruisci();
+      if(det.open) costruisci();   /* la classe `px-opz` e «uno alla volta» li gestisce pxPannelli */
     });
     if(det.open) costruisci();
   })();
+  /* PANNELLI A PULSANTE (12/12/2026, «Esporta a pulsanti» lotto 1): il modello di «Altre opzioni» vale per ogni <details class="px-altre"> della colonna
+     (oggi «Cosa cambia da vN a vM», «Altre opzioni», «Altri file»): pulsante grande → il suo pannello a destra, al posto dell'anteprima → «Fatto».
+     Uno solo aperto alla volta; Esc chiude PRIMA il pannello e poi la finestra; il fuoco entra nel pannello e torna al pulsante. Solo sul computer:
+     sul telefono (classe `m1`) i riquadri restano elenchi dentro «Opzioni». Nessun controllo cambia id o gestore. */
+  function pxPannelli(){
+    var card=document.querySelector("#pdfModal .pdf-export"), pm=document.getElementById("pdfModal"); if(!card || !pm) return;
+    var dets=[].slice.call(card.querySelectorAll("details.px-altre"));
+    function m1(){ return card.classList.contains("m1"); }
+    function aperto(){ for(var i=0;i<dets.length;i++) if(dets[i].open) return dets[i]; return null; }
+    function riassunto(d){ return d.querySelector(":scope>summary"); }
+    function chiudiTutti(){ dets.forEach(function(d){ if(d.open) d.open=false; }); }
+    window.__pxPannelliChiudi=chiudiTutti;
+    function fuocoIn(d){
+      var inn=d.querySelector(".px-altre-in"); if(!inn) return;
+      var c=[].slice.call(inn.querySelectorAll("[role=tab][aria-selected=true], #pdfDiffMotivo, .pdf-altri-voce>button")).filter(function(e){ return e.offsetParent!==null && !e.disabled; })[0];
+      if(c){ try{ c.focus({preventScroll:true}); }catch(_e){} }
+    }
+    dets.forEach(function(det){
+      var inn=det.querySelector(".px-altre-in"); if(!inn) return;
+      if(!inn.querySelector(".px-tabs")){   /* «Altre opzioni» ha già la sua barra con «Fatto» (schede) */
+        var bar=document.createElement("div"); bar.className="px-bar";
+        if(det.hasAttribute("data-px-bar-titolo")){ var t=document.createElement("span"); t.className="px-bar-t"; var sp=riassunto(det).querySelector("span"); t.textContent=sp ? sp.textContent : ""; bar.appendChild(t); }
+        var f=document.createElement("button"); f.type="button"; f.className="px-tabs-fatto"; f.textContent=uiT("esporta.opzioniFatto");
+        f.addEventListener("click", function(){ det.open=false; var s=riassunto(det); if(s) s.focus({preventScroll:true}); });
+        bar.appendChild(f); inn.insertBefore(bar, inn.firstChild);
+      }
+      det.addEventListener("toggle", function(){
+        if(m1()) return;
+        if(det.open){ dets.forEach(function(o){ if(o!==det && o.open) o.open=false; }); }
+        card.classList.toggle("px-opz", !!aperto());
+        if(det.open) fuocoIn(det);
+      });
+    });
+    var pan=document.getElementById("pdfAltriPannello");
+    if(pan) pan.addEventListener("click", function(ev){   /* una voce di «Altri file» scarica e il pannello si richiude, come il vecchio menu */
+      var b=ev.target.closest && ev.target.closest("button"); if(!b || m1()) return;
+      var d=document.getElementById("pdfAltriFile"); setTimeout(function(){ if(d) d.open=false; }, 0);
+    });
+    pm.addEventListener("keydown", function(ev){
+      if(ev.key!=="Escape" || m1()) return;
+      var d=aperto(); if(!d) return;
+      ev.stopPropagation(); ev.preventDefault(); d.open=false; var s=riassunto(d); if(s){ try{ s.focus({preventScroll:true}); }catch(_e){} }
+    }, true);
+  }
+  pxPannelli();
+  /* Dove sta il gruppo «Altri file»: sul computer dentro il suo pannello, sul telefono (m1) dentro `.pdf-altri` (poi lo porta in «Opzioni» m1Applica). */
+  function pxAltriDove(){
+    var card=document.querySelector("#pdfModal .pdf-export"), menu=document.getElementById("pdfAltriMenu"), pan=document.getElementById("pdfAltriPannello"), altri=document.querySelector("#pdfModal .pdf-altri");
+    if(!card || !menu || !pan || !altri) return;
+    if(card.classList.contains("m1")){ if(menu.parentNode!==altri) altri.appendChild(menu); }
+    else if(menu.parentNode!==pan){ pan.appendChild(menu); menu.hidden=true; }
+  }
   /* «Altri file» (V1, 23/11): il menu delle uscite secondarie. Si apre dal bottone, si chiude con un clic fuori o su una voce, con Esc
      (PRIMA della finestra: la finestra resta aperta) e a ogni apertura dell'Esporta. Le voci hanno i gestori di sempre. */
   function pdfAltriInit(){
@@ -49166,21 +49643,26 @@ function pdfChannelPage(doc, L, paperKey){
     var card=modal.querySelector(".pdf-export"), btn=document.getElementById("m1OpzBtn"); if(!card||!btn) return;
     card.classList.toggle("m1-opz", !!su); btn.setAttribute("aria-expanded", su?"true":"false");
     var fr=btn.querySelector("span"); if(fr) fr.textContent=su?"\u25b4":"\u25be";
-    var det=document.getElementById("pdfAltre"); if(det && su) det.open=true;   /* dentro «Opzioni» le opzioni sono gia' aperte */
+    if(su) [].forEach.call(card.querySelectorAll("details.px-altre:not(#pdfAltriFile)"), function(d){ d.open=true; });   /* dentro «Opzioni» le opzioni sono gia' aperte */
     var body=card.querySelector(".pdf-exp-body"); if(body) body.scrollTop=0;
     if(!senzaAnteprima){ try{ renderPreview(); }catch(_e){} }
   }
   function m1Applica(){
     var card=modal.querySelector(".pdf-export"), btn=document.getElementById("m1OpzBtn"); if(!card||!btn) return;
-    var on=m1Attivo(); card.classList.toggle("m1", on); btn.hidden=!on;
+    var on=m1Attivo(), era=card.classList.contains("m1"); card.classList.toggle("m1", on); btn.hidden=!on;
+    if(era && !on) [].forEach.call(card.querySelectorAll("details.px-altre"), function(d){ d.open=false; });   /* di nuovo computer: nessun pannello rimasto aperto */
+    if(!era && on) card.classList.remove("px-opz");
+    pxAltriDove();
     var altri=modal.querySelector(".pdf-altri"), host=document.getElementById("m1AltriHost"), act=modal.querySelector(".pdf-exp-actions");
     if(altri && host && act){
       if(on && altri.parentNode!==host) host.appendChild(altri);
       else if(!on && altri.parentNode===host) act.insertBefore(altri, act.firstChild);
     }
     if(!on) m1Apri(false, true);
+    pxAltriDove();
   }
   window.__m1Applica=m1Applica;
+  pxAltriDove();
   (function(){
     var b=document.getElementById("m1OpzBtn"); if(!b) return;
     b.addEventListener("click", function(){ m1Apri(b.getAttribute("aria-expanded")!=="true"); });
@@ -49560,6 +50042,7 @@ function pdfChannelPage(doc, L, paperKey){
        esporta dalla base è proprio chi non sa di dover aggiungere la lista. */
     if(!el){ el=document.createElement("div"); el.id="pdfInMissing"; el.className="pdf-inmissing";
       var pro=document.getElementById("pdfAltre") || document.getElementById("pdfProBtn");   /* V1: fuori dal <details> chiuso, in vista */
+      if(pro && pro.parentNode && pro.parentNode.classList.contains("px-pulsanti")) pro=pro.parentNode;   /* 13/12: sopra la RIGA dei pulsanti, non dentro (era un terzo elemento della riga e la rompeva) */
       if(pro && pro.parentNode) pro.parentNode.insertBefore(el, pro); else host.parentNode.insertBefore(el, host.nextSibling); }
     el.innerHTML=""; el.hidden=false;
     var sp=document.createElement("span"); sp.textContent="Channel list ("+n+" canal"+(n===1?"e":"i")+") non inclusa.";
@@ -49667,6 +50150,7 @@ function pdfChannelPage(doc, L, paperKey){
   });
   function pdfHeaderInit(){
     if(pesiChk) pesiChk.checked=(state.pdfPesi===true);
+    if(typeof window.pdfSicSync==="function") window.pdfSicSync();
     if(orgChk) orgChk.checked=pdfOrganicoOn();
     var msSel=document.getElementById("pdfMisStile"); if(msSel) msSel.value=misureStile();
     var fcChk=document.getElementById("pdfFamCol"); if(fcChk) fcChk.checked=(state.coloreFamiglie===true);
@@ -49846,6 +50330,7 @@ function pdfChannelPage(doc, L, paperKey){
     if(window.__pdfAltriChiudi) window.__pdfAltriChiudi();   /* V1: «Altri file» parte sempre chiuso */
     invitoSalvaNascondi();   /* l'invito vale per l'export appena fatto: riaprendo la finestra non resta lì */
     rigaProgettoNascondi();  /* idem la riga «dove resta il progetto» (P2) */
+    if(window.__pxPannelliChiudi) window.__pxPannelliChiudi();   /* i pannelli a pulsante (Cosa cambia, Altre opzioni, Altri file) partono chiusi */
     m1Applica(); m1Apri(false, true);   /* telefono: sempre a «Opzioni» chiuse (M1) */
     pdfScalettaInit(); pdfQrInit();   /* scaletta spuntata se c'è; QR sempre spento all'apertura (10/10) */
     window.__pdfDaBarra=false;   /* ogni apertura riparte da zero: un export da «Esporta» non eredita l'etichetta «barra» */
@@ -49931,6 +50416,16 @@ document.getElementById("bPdf").addEventListener("click", function(){ if(window.
       if(bt.disabled) return;
       pdfGateErrori(function(){ bt.disabled=true; exportFoglioTeatro().then(function(){ bt.disabled=false; }, function(){ bt.disabled=false; }); });
     });
+  })();
+  (function(){   /* SICUREZZA L3: casella «Foglio Sicurezza del sito» (spenta di serie, nel progetto) e pulsante che compare solo se accesa */
+    var ck=document.getElementById("pdfSicOpz"), bt=document.getElementById("pdfSic"); if(!ck || !bt) return;
+    window.pdfSicSync=function(){ ck.checked=sicurezzaSitoOn(); bt.hidden=!sicurezzaSitoOn(); };
+    ck.addEventListener("change", function(){ if(ck.checked) state.sicurezzaSito=true; else delete state.sicurezzaSito; save(); bt.hidden=!ck.checked; });
+    bt.addEventListener("click", function(){
+      if(bt.disabled) return;
+      pdfGateErrori(function(){ bt.disabled=true; exportSicurezzaSito().then(function(){ bt.disabled=false; }, function(){ bt.disabled=false; }); });
+    });
+    window.pdfSicSync();
   })();
   (function(){   /* FOGLIO DEI CAMBI (L4): stesso gate sugli errori critici del foglio per il teatro */
     var bk=document.getElementById("pdfCambi"); if(!bk) return;
@@ -51031,7 +51526,7 @@ function maybeAskStageSize(explicit){
      frase falsa, e su rete lenta quegli istanti bastano per chiudere la finestra e non tornare.
      Tre stati, non due: "attesa" finché la risposta non arriva, "errore" se non arriva. */
   var cloudProjectsStato="attesa";
-  var cloudCerca="";   /* lotto 6: parole cercate nel titolo, solo mentre la finestra è aperta */
+  var cloudCerca="", cloudFiltro="";   /* lotto 1 (13/12): «prove» = solo prove e bozze, vista soltanto */   /* lotto 6: parole cercate nel titolo, solo mentre la finestra è aperta */
   var authGeneration=0, authUserId=null;
   /* Funzioni avanzate nell'account (14/09): la scelta segue la persona su computer e telefono. Sta nei
      metadati dell'utente; Orchestre ne legge solo `full_name` e `name` (0041, 0048, 0055), quindi una
@@ -51286,7 +51781,40 @@ function maybeAskStageSize(explicit){
   }
   function modalOpen(){ return modalEl && modalEl.style.display!=="none"; }
   function openModal(){ if(!modalEl) return; modalEl.style.display="flex"; renderModal(); if(cloudUser) loadProjects(); }
-  function closeModal(){ cloudCerca=""; if(modalEl) modalEl.style.display="none"; var pv=document.getElementById("cloudPrev"); if(pv) pv.hidden=true; }
+  function closeModal(){ cloudCerca=""; cloudFiltro=""; if(modalEl) modalEl.style.display="none"; var pv=document.getElementById("cloudPrev"); if(pv) pv.hidden=true; }
+
+  /* Lotto 1: due filtri, «Tutti» e «Prove e bozze». Compaiono solo se c'è almeno una prova o una bozza (o il filtro è acceso). */
+  function filtriHtml(){
+    var nProve=cloudProjects.filter(progettoProvaBozza).length;
+    if(!nProve && cloudFiltro!=="prove") return "";
+    function chip(f,testo){ var on=(cloudFiltro===f); return '<button type="button" class="cloudFiltro'+(on?' on':'')+'" data-f="'+f+'" aria-pressed="'+(on?'true':'false')+'">'+esc(testo)+'</button>'; }
+    return '<div class="cloudFiltri" role="group" aria-label="'+esc(uiT("lista.filtri"))+'">'+chip("",uiT("lista.filtroTutti",{n:cloudProjects.length}))+chip("prove",uiT("lista.filtroProve",{n:nProve}))+'</div>';
+  }
+  /* Menu «⋯» di una riga: si apre accanto al pulsante (fixed, per non essere tagliato dallo scorrimento della finestra). */
+  function chiudiMenuRiga(){
+    if(!bodyEl) return;
+    Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudMenu:not([hidden])"), function(m){
+      m.hidden=true; var b=m.parentNode&&m.parentNode.querySelector(".cloudMore"); if(b) b.setAttribute("aria-expanded","false"); });
+  }
+  function apriMenuRiga(btn){
+    var m=btn.parentNode.querySelector(".cloudMenu"); if(!m) return;
+    var gia=!m.hidden; chiudiMenuRiga(); if(gia) return;
+    m.hidden=false; btn.setAttribute("aria-expanded","true");
+    var r=btn.getBoundingClientRect(), mw=m.offsetWidth, mh=m.offsetHeight, vw=window.innerWidth, vh=window.innerHeight;
+    var left=Math.max(8, Math.min(r.right-mw, vw-mw-8)), top=r.bottom+4;
+    if(top+mh>vh-8) top=Math.max(8, r.top-mh-4);
+    m.style.left=left+"px"; m.style.top=top+"px";
+    var primo=m.querySelector("button"); if(primo) primo.focus();
+  }
+  if(!window.__cloudMenuGlobali){
+    window.__cloudMenuGlobali=true;
+    document.addEventListener("click", function(e){ if(!(e.target&&e.target.closest&&e.target.closest(".cloudMenu, .cloudMore"))) chiudiMenuRiga(); }, true);
+    document.addEventListener("keydown", function(e){
+      if(e.key!=="Escape" || !bodyEl) return;
+      var aperto=bodyEl.querySelector(".cloudMenu:not([hidden])"); if(!aperto) return;
+      var b=aperto.parentNode.querySelector(".cloudMore"); chiudiMenuRiga(); if(b) b.focus(); e.stopPropagation(); e.preventDefault();
+    }, true);
+  }
 
   function renderModal(){
     if(!bodyEl) return;
@@ -51307,26 +51835,29 @@ function maybeAskStageSize(explicit){
     }
     var rows="";
     if(cloudProjects.length){
-      var visibili=progettiFiltra(cloudProjects, cloudCerca);
-      if(!visibili.length) rows='<p style="color:var(--text-3);margin:10px 0 0" role="status">Nessun progetto con «'+esc(cloudCerca)+'» nel titolo.</p>';
+      var visibili=progettiFiltraTipo(progettiFiltra(cloudProjects, cloudCerca), cloudFiltro);
+      if(!visibili.length) rows='<p style="color:var(--text-3);margin:10px 0 0" role="status">'+(cloudCerca.trim()?'Nessun progetto con «'+esc(cloudCerca)+'» nel titolo.':esc(uiT("lista.nessunaProva")))+'</p>';
       else rows=visibili.map(function(p){
         var cur = p.id===cloudCurrentId, pid=esc(p.id);
         return '<div class="cloudRiga" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--border)">'+
           '<button type="button" class="cloudThumb attesa" data-id="'+pid+'" aria-label="Anteprima di '+esc(p.title||"Senza titolo")+'"><img alt=""></button>'+
           '<div class="cloudTesto" style="flex:1;min-width:0">'+
             '<div class="cloudTitolo" title="'+esc(p.title||"Senza titolo")+'" data-full="'+esc(p.title||"")+'"><span class="ct-t">'+esc(p.title)+'</span>'+(cur?' <span style="color:var(--success);font-weight:500">• aperto</span>':'')+'</div>'+
-            '<div style="font-size:12px;color:var(--text-3)">'+esc(fmtDate(p.updated_at))+'</div>'+
+            '<div style="font-size:12px;color:var(--text-3)">'+esc(fmtDate(p.updated_at))+(p.share_token?' · '+esc(uiT("lista.linkAttivo")):'')+(p.is_locked?' · '+esc(uiT("lista.bloccato")):'')+'</div>'+
           '</div>'+
           '<div class="cloudAzioni" style="display:flex;align-items:center;gap:2px;margin-left:auto">'+
           '<button class="cloudOpen" data-id="'+pid+'" style="border:1px solid var(--border-strong);background:var(--surface);color:var(--text);border-radius:7px;padding:6px 11px;font-weight:600;cursor:pointer">Apri</button>'+
-          '<button class="cloudRename" data-id="'+pid+'" title="Rinomina" aria-label="Rinomina" style="border:none;background:none;cursor:pointer;color:var(--text-2);display:inline-flex;align-items:center;padding:4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>'+
-          '<button class="cloudDup" data-id="'+pid+'" title="Duplica" aria-label="Duplica" style="border:none;background:none;cursor:pointer;color:var(--text-2);display:inline-flex;align-items:center;padding:4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>'+
-          '<button class="cloudShareRow'+(p.share_token?' is-shared':'')+'" data-id="'+pid+'" title="'+(p.share_token?'Condiviso · clicca per gestire':'Condividi con un link')+'" aria-label="Condividi con un link" style="border:none;background:none;cursor:pointer;display:inline-flex;align-items:center;padding:4px;border-radius:var(--r-md);position:relative"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>'+
-          '<button class="cloudLock" data-id="'+pid+'" data-locked="'+(p.is_locked?1:0)+'" title="'+(p.is_locked?"Progetto bloccato · clicca per sbloccare":"Blocca progetto")+'" aria-label="'+(p.is_locked?"Sblocca progetto":"Blocca progetto")+'" style="border:none;background:none;cursor:pointer;color:'+(p.is_locked?"var(--warning)":"var(--text-2)")+';display:inline-flex;align-items:center;padding:4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="'+(p.is_locked?"M7 11V7a5 5 0 0 1 10 0v4":"M7 11V7a5 5 0 0 1 9.9-1")+'"/></svg></button>'+
+          '<button type="button" class="cloudMore" data-id="'+pid+'" aria-haspopup="true" aria-expanded="false" title="'+esc(uiT("lista.altreAzioni"))+'" aria-label="'+esc(uiT("lista.altreAzioniDi",{titolo:p.title||"Senza titolo"}))+'"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="width:18px;height:18px"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>'+
+          '<div class="cloudMenu" role="group" aria-label="'+esc(uiT("lista.altreAzioni"))+'" hidden>'+
+          '<button class="cloudRename" data-lbl="'+esc(uiT("lista.rinomina"))+'" data-id="'+pid+'" title="Rinomina" aria-label="Rinomina" style="border:none;background:none;cursor:pointer;color:var(--text-2);display:inline-flex;align-items:center;padding:4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>'+
+          '<button class="cloudDup" data-lbl="'+esc(uiT("lista.duplica"))+'" data-id="'+pid+'" title="Duplica" aria-label="Duplica" style="border:none;background:none;cursor:pointer;color:var(--text-2);display:inline-flex;align-items:center;padding:4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>'+
+          '<button class="cloudShareRow'+(p.share_token?' is-shared':'')+'" data-lbl="'+esc((p.share_token?uiT("lista.linkMenuAttivo"):uiT("lista.link")))+'" data-id="'+pid+'" title="'+(p.share_token?'Condiviso · clicca per gestire':'Condividi con un link')+'" aria-label="Condividi con un link" style="border:none;background:none;cursor:pointer;display:inline-flex;align-items:center;padding:4px;border-radius:var(--r-md);position:relative"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>'+
+          '<button class="cloudLock" data-lbl="'+esc((p.is_locked?uiT("lista.sblocca"):uiT("lista.blocca")))+'" data-id="'+pid+'" data-locked="'+(p.is_locked?1:0)+'" title="'+(p.is_locked?"Progetto bloccato · clicca per sbloccare":"Blocca progetto")+'" aria-label="'+(p.is_locked?"Sblocca progetto":"Blocca progetto")+'" style="border:none;background:none;cursor:pointer;color:'+(p.is_locked?"var(--warning)":"var(--text-2)")+';display:inline-flex;align-items:center;padding:4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="'+(p.is_locked?"M7 11V7a5 5 0 0 1 10 0v4":"M7 11V7a5 5 0 0 1 9.9-1")+'"/></svg></button>'+
           /* Sul progetto bloccato il cestino resta CLICCABILE — un bottone disabilitato e muto sembra
              rotto e non insegna niente — ma si annuncia per quello che è: premendolo si arriva alla
              finestra che offre lo sblocco, non all'eliminazione. */
-          '<button class="cloudDel" data-id="'+pid+'" title="'+(p.is_locked?"Bloccato · va sbloccato prima di eliminarlo":"Elimina")+'" aria-label="'+(p.is_locked?"Progetto bloccato: sbloccalo prima di eliminarlo":"Elimina")+'" style="border:none;background:none;cursor:pointer;color:'+(p.is_locked?"var(--text-3)":"var(--danger)")+';display:inline-flex;align-items:center;padding:4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>'+
+          '<span class="cloudMenuSep" aria-hidden="true"></span><button class="cloudDel" data-lbl="'+esc(uiT("lista.eliminaMenu"))+'" data-id="'+pid+'" title="'+(p.is_locked?"Bloccato · va sbloccato prima di eliminarlo":"Elimina")+'" aria-label="'+(p.is_locked?"Progetto bloccato: sbloccalo prima di eliminarlo":"Elimina")+'" style="border:none;background:none;cursor:pointer;color:'+(p.is_locked?"var(--text-3)":"var(--danger)")+';display:inline-flex;align-items:center;padding:4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>'+
+          '</div>'+
           '</div>'+
         '</div>';
       }).join("");
@@ -51344,6 +51875,7 @@ function maybeAskStageSize(explicit){
       '</div>'+
       '<p style="color:var(--text-3);font-size:12px;margin:0 0 8px">I tuoi progetti si salvano online automaticamente mentre lavori (V. stato accanto al nome del progetto).</p>'+
       (cloudProjects.length>=PROGETTI_RICERCA_MIN ? '<input type="search" id="cloudCerca" class="cloudCerca" placeholder="Cerca per titolo…" aria-label="Cerca un progetto per titolo" autocomplete="off" value="'+esc(cloudCerca)+'">' : '')+
+      filtriHtml()+
       '<div style="margin-top:10px">'+rows+'</div>'+
       '<details class="cloudCopie"><summary>Versione, copia, punto di ripristino: che differenza c\'è?</summary><p>'+esc(FRASE_COPIE)+'</p></details>'+
       '<a href="#" id="cloudRubrica" style="display:block;margin-top:12px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">La mia rubrica…</a>'+
@@ -51361,7 +51893,11 @@ function maybeAskStageSize(explicit){
     Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudOpen"), function(b){ b.addEventListener("click", function(){ openProject(b.getAttribute("data-id")); }); });
     Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudRename"), function(b){ b.addEventListener("click", function(){ renameProject(b.getAttribute("data-id")); }); });
     Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudDel"), function(b){ b.addEventListener("click", function(){ delProject(b.getAttribute("data-id")); }); });
-    Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudDup"), function(b){ b.addEventListener("click", function(){ dupProject(b.getAttribute("data-id")); }); });
+    Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudDup"), function(b){ b.addEventListener("click", function(){ duplicaScelta(b.getAttribute("data-id")); }); });
+    Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudMore"), function(b){ b.addEventListener("click", function(){ apriMenuRiga(b); }); });
+    Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudMenu"), function(m){ m.addEventListener("click", function(e){ if(e.target.closest("button")) chiudiMenuRiga(); }); });
+    Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudFiltro"), function(b){ b.addEventListener("click", function(){ cloudFiltro=b.getAttribute("data-f")||""; renderModal(); }); });
+    var corpo=bodyEl.parentNode; if(corpo && !corpo.__menuScroll){ corpo.__menuScroll=true; corpo.addEventListener("scroll", chiudiMenuRiga, true); }
     Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudShareRow"), function(b){ b.addEventListener("click", function(){ shareRow(b.getAttribute("data-id")); }); });
     Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudLock"), function(b){ b.addEventListener("click", function(){ toggleLock(b.getAttribute("data-id"), b.getAttribute("data-locked")==="1"); }); });
     Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudThumb"), function(b){ b.addEventListener("click", function(){ if(!b.classList.contains("vuota")) apriAnteprima(b.getAttribute("data-id"), b); }); });
@@ -51868,7 +52404,7 @@ function maybeAskStageSize(explicit){
       });
   }
 
-  function openProject(id){
+  function openProject(id, dopo){   /* `dopo`: azione da fare a progetto aperto (lotto 1: «nuova versione» da Duplica…); se l'apertura è annullata non parte */
     if(!sb || !cloudUser) return;
     window.__orcApertura=false;   /* da qui in poi la guardia della richiesta del palco non serve: il progetto si apre (o dà errore) */
     if(paloTemporaneoAttivo()) return custEditorAvvisa();   /* editor «Crea elemento» aperto: prima si chiude */
@@ -51905,6 +52441,7 @@ function maybeAskStageSize(explicit){
             var localOk=persistLocalState(); if(localOk!==false) persistVenueImg();
             if(window.applyProjLock) window.applyProjLock(!!r.data.is_locked);   /* bloccato → editor sola-lettura */
             toast(r.data.is_locked?"✓ Progetto aperto (bloccato · sola lettura).":"✓ Progetto aperto."); closeModal();
+            if(typeof dopo==="function") setTimeout(function(){ try{ dopo(); }catch(_e){} }, 0);
           }catch(e){ toast(paloTemporaneoAttivo() ? custEditorMsg() : "Il progetto salvato non è valido.", true); }
         });
       });
@@ -51941,8 +52478,9 @@ function maybeAskStageSize(explicit){
       loadProjects(); cb(w.data.id);
     }, function(e){ cb(null, e&&e.message); });
   }
-  /* Duplica (richiesta Simone 08/07): copia integrale del progetto con titolo " — copia" */
-  function dupProject(id){
+  /* Duplica (richiesta Simone 08/07): copia integrale del progetto. Dal 13/12 (lotto 1) il titolo lo sceglie chi duplica,
+     mai «— copia», e la copia eredita la miniatura dell'originale (prima restava grigia fino al primo salvataggio). */
+  function dupProject(id, titoloScelto){
     if(!sb || !cloudUser) return;
     var requestUser=cloudUser.id, requestAuth=authGeneration;
     /* Il progetto APERTO si salva prima di copiarlo (revisione 26/09): la copia si apre subito, e chi aveva
@@ -51957,14 +52495,14 @@ function maybeAskStageSize(explicit){
     }
     leggiECopia();
     function leggiECopia(){
-    sb.from("stageplot_projects").select("data,title,venue_image").eq("id",id).single().then(function(r){
+    sb.from("stageplot_projects").select("data,title,venue_image,thumbnail").eq("id",id).single().then(function(r){
       if(!authStill(requestUser,requestAuth)) return;
       if(r.error || !r.data){ toast("Duplicazione non riuscita.", true); return; }
-      var t=(((r.data.title||"Senza titolo")+" — copia")).slice(0,120);
-      sb.from("stageplot_projects").insert({ user_id:requestUser, schema_version:SCHEMA_VERSION, title:t, data:togliChiaviCondivisione(typeof senzaNotaPdf==="function"?senzaNotaPdf(r.data.data):r.data.data), venue_image:r.data.venue_image||null }).select("id").single().then(function(w){   /* la copia tiene la planimetria */
+      var t=titoloNuovoProgettoScelto(titoloScelto, r.data.title);
+      sb.from("stageplot_projects").insert({ user_id:requestUser, schema_version:SCHEMA_VERSION, title:t, data:togliChiaviCondivisione(typeof senzaNotaPdf==="function"?senzaNotaPdf(r.data.data):r.data.data), venue_image:r.data.venue_image||null, thumbnail:r.data.thumbnail||null }).select("id").single().then(function(w){   /* la copia tiene la planimetria */
         if(!authStill(requestUser,requestAuth)) return;
         if(w.error){ toast("Duplicazione non riuscita: "+w.error.message, true); return; }
-        toast("Copia creata: "+t);
+        toast("Progetto creato: "+t);
         loadProjects();
         /* …e si apre (26/09, Simone: «se faccio duplica si deve aprire in automatico»). Chi duplica lo fa
            per lavorare sulla copia: la si apre con la stessa strada di «Apri», che salva prima il
@@ -51974,6 +52512,51 @@ function maybeAskStageSize(explicit){
       });
     });
     }
+  }
+  /* «Duplica…» (lotto 1, 13/12/2026): due cose diverse che prima si confondevano. Una nuova versione nello STESSO progetto
+     (stesso organico, altra disposizione) o un NUOVO progetto per un altro organico. La scelta di serie è la prima. */
+  function duplicaScelta(id){
+    if(!sb || !cloudUser) return;
+    var pj=cloudProjects.filter(function(x){ return x.id===id; })[0]; if(!pj) return;
+    var ov=document.getElementById("dupModal");
+    if(!ov){
+      ov=document.createElement("div"); ov.id="dupModal";
+      ov.style.cssText="position:fixed;inset:0;z-index:320;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:18px";
+      ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-labelledby","dupTit");
+      ov.innerHTML='<div class="dupBox">'+
+        '<h3 id="dupTit"></h3>'+
+        '<label class="dupOpz"><input type="radio" name="dupTipo" value="versione" checked><span><b id="dupA"></b><small id="dupAd"></small></span></label>'+
+        '<label class="dupOpz"><input type="radio" name="dupTipo" value="progetto"><span><b id="dupB"></b><small id="dupBd"></small></span></label>'+
+        '<div id="dupNomeBox" hidden><label for="dupNome" id="dupNomeL"></label><input id="dupNome" type="text" maxlength="120" autocomplete="off"></div>'+
+        '<div class="dupAz"><button id="dupAnnulla" type="button" class="btn"></button><button id="dupCrea" type="button" class="btn primary"></button></div></div>';
+      document.body.appendChild(ov);
+      ov.addEventListener("click", function(e){ if(e.target===ov) ov.style.display="none"; });
+    }
+    var titolo=pj.title||"Senza titolo";
+    ov.querySelector("#dupTit").textContent=uiT("lista.dupTitolo",{titolo:titolo});
+    ov.querySelector("#dupA").textContent=uiT("lista.dupVersione"); ov.querySelector("#dupAd").textContent=uiT("lista.dupVersioneDett");
+    ov.querySelector("#dupB").textContent=uiT("lista.dupProgetto"); ov.querySelector("#dupBd").textContent=uiT("lista.dupProgettoDett");
+    ov.querySelector("#dupNomeL").textContent=uiT("lista.dupNome");
+    ov.querySelector("#dupAnnulla").textContent=uiT("lista.annulla"); ov.querySelector("#dupCrea").textContent=uiT("lista.crea");
+    var radios=ov.querySelectorAll('input[name="dupTipo"]'), box=ov.querySelector("#dupNomeBox"), nome=ov.querySelector("#dupNome");
+    radios[0].checked=true; box.hidden=true; nome.value=titoloNuovoProgettoProposto(titolo);
+    function tipo(){ return radios[1].checked ? "progetto" : "versione"; }
+    function aggiorna(){ box.hidden=(tipo()!=="progetto"); if(!box.hidden){ nome.focus(); try{ nome.setSelectionRange(nome.value.length,nome.value.length); }catch(_e){} } }
+    Array.prototype.forEach.call(radios, function(r){ r.onchange=aggiorna; });
+    ov.style.display="flex";
+    function close(){ ov.style.display="none"; }
+    function crea(){
+      var t=tipo(), nomeScelto=nome.value; close();
+      if(t==="progetto"){ dupProject(id, nomeScelto); return; }
+      /* nuova versione nello stesso progetto: se è già aperto la si crea qui, altrimenti lo si apre e poi si crea */
+      if(id===cloudCurrentId){ closeModal(); nuovaVersione(); }
+      else openProject(id, function(){ nuovaVersione(); });
+    }
+    ov.querySelector("#dupAnnulla").onclick=close;
+    ov.querySelector("#dupCrea").onclick=crea;
+    nome.onkeydown=function(e){ if(e.key==="Enter"){ e.preventDefault(); crea(); } };
+    ov.onkeydown=function(e){ if(e.key==="Escape"){ e.stopPropagation(); close(); } };
+    setTimeout(function(){ try{ radios[0].focus(); }catch(_e){} }, 30);
   }
   /* Rinomina un progetto dalla lista "I miei progetti" (Simone 14/07): modale custom (niente prompt nativo),
      update del solo title su Supabase; se è il progetto aperto aggiorna anche il titolo in UI. */
@@ -52073,9 +52656,8 @@ function maybeAskStageSize(explicit){
       return;
     }
     if(typeof window.confirmDialog==="function"){
-      window.confirmDialog({ icon:"trash", title:"Eliminare questo progetto?",
-        message:"Il progetto salvato online verrà rimosso definitivamente. L'azione non è reversibile.",
-        confirmText:"Elimina" }).then(function(ok){ if(ok) go(); });
+      /* lotto 1 (13/12): la conferma NOMINA il progetto, dice se ha un link condiviso e che è DEFINITIVO (il Cestino arriva dopo) */
+      window.confirmDialog(eliminaProgettoTesto(pj)).then(function(ok){ if(ok) go(); });
     } else if(typeof window.confirm!=="function" || window.confirm("Eliminare questo progetto salvato online?")){
       go();
     }

@@ -1,0 +1,131 @@
+/* Banco nel browser: Esporta a pulsanti (12/12/2026, lotto 1) — «Cosa cambia» e «Altri file» come «Altre opzioni»: pulsante → pannello a destra → «Fatto».
+   FUORI dalla CI (Playwright da STAGEPLOT/review, albero servito come stageplot.it, rete bloccata, nessun dato vero: progetto sintetico).
+   Uso: node test/e2e-esporta/pulsanti.mjs [cartella-schermate]        (SP_ROOT=<albero> per provare un altro albero)
+   Controlla, a 1280×720, 1366×768 e 1440×900: il pulsante «Cosa cambia da vN a vM» col numero delle differenze (solo con versione ≥ 2 e storico);
+   un solo pannello aperto alla volta; «Fatto» e Esc (prima il pannello, poi la finestra) con il fuoco che torna al pulsante; niente scorrimento con ogni pannello aperto;
+   «Copia testo» copia lo stesso testo di prima; ogni voce di «Altri file» parte ancora; il bottone «Altri file» del piede non c'è più sul computer; telefono 390×844 invariato.
+   Con --misure stampa le misure di INVENTARIO § 7 (scritte sotto 13 px, parole, scorrimento) per primo PDF e revisione. */
+import { chromium, pagina, monta } from "./comune.mjs";
+import { readFileSync, mkdirSync } from "node:fs";
+const arg = process.argv.slice(2); const MISURE = arg.includes("--misure"); const OUT = arg.find((a) => !a.startsWith("--")); if (OUT) mkdirSync(OUT, { recursive: true });
+let n = 0, ko = 0; const ok = (c, m) => { n++; if (!c) ko++; console.log((c ? "  ok  " : "  KO  ") + m); };
+const b = await chromium.launch();
+const VISTE = { "1280×720": [1280, 720, false], "1366×768": [1366, 768, false], "1440×900": [1440, 900, false] };
+
+/* scena: tre elementi, versione 3, storico con la v2 (per «Cosa cambia») e un elemento aggiunto dopo (una differenza vera) */
+async function scenaRevisione(p) {
+  await monta(p, "base");
+  await p.evaluate(() => {
+    document.querySelectorAll(".modal").forEach((m) => (m.hidden = true));
+    state.versione = 3; state.storico = [{ f: STORICO_FORMATO, v: 2, at: "2026-12-01T10:00:00.000Z", r: riassuntoDocumento() }];
+    const it = addItem("wedge", { x: 500, y: 700 }, true); if (it) Object.assign(it, { x: 500, y: 700 });
+    fit(); render(); window.openPdfExportModal();
+  });
+  await p.waitForTimeout(700);
+}
+const stato = () => p_stato();
+const p_stato = () => {
+  const $ = (s) => document.querySelector(s), vis = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden";
+  const body = $("#pdfModal .pdf-exp-body"), card = $("#pdfModal .pdf-export");
+  const apertiIds = [...document.querySelectorAll("#pdfModal details.px-altre")].filter((d) => d.open).map((d) => d.id);
+  const pane = document.querySelector("details.px-altre[open] .px-altre-in");
+  const r = (e) => { if (!e) return null; const q = e.getBoundingClientRect(); return { l: Math.round(q.left), t: Math.round(q.top), r: Math.round(q.right), b: Math.round(q.bottom) }; };
+  return { aperti: apertiIds, px: card.classList.contains("px-opz"), modale: !$("#pdfModal").hidden, scrollCorpo: body.scrollHeight - body.clientHeight, scrollCard: card.scrollHeight - card.clientHeight,
+    scrollPannello: pane ? pane.scrollHeight - pane.clientHeight : 0, pannello: r(pane), card: r(card), anteprimaVisibile: vis($("#pdfPreview")),
+    fuoco: document.activeElement ? (document.activeElement.id || document.activeElement.tagName) : "", fuocoInSummary: !!(document.activeElement && document.activeElement.closest("summary")),
+    btnDiff: vis($("#pdfDiff>summary")), btnAltri: vis($("#pdfAltriFile>summary")), btnPiede: vis($("#pdfAltriBtn")) };
+};
+
+for (const [nome, vista] of Object.entries(VISTE)) {
+  const { ctx, p } = await pagina(b, vista); await scenaRevisione(p);
+  const s0 = await p.evaluate(p_stato);
+  ok(s0.btnDiff && s0.btnAltri, nome + ": in vista i pulsanti «Cosa cambia» e «Altri file»");
+  const testo = await p.evaluate(() => ({ s: document.getElementById("pdfDiffS").textContent.trim(), n: document.getElementById("pdfDiffN").textContent, li: document.querySelectorAll("#pdfDiffL li").length, hid: document.getElementById("pdfDiffN").hidden }));
+  ok(/^Cosa cambia da v2 a v3/.test(testo.s) && !testo.hid && +testo.n === testo.li && testo.li >= 1, nome + ": il pulsante dice «" + testo.s + "» con il numero giusto di differenze (" + testo.n + " = " + testo.li + " righe)");
+  ok(!s0.btnPiede, nome + ": il bottone «Altri file» del piede non c'è più sul computer");
+  ok(s0.aperti.length === 0 && !s0.px && s0.anteprimaVisibile, nome + ": a pannelli chiusi l'anteprima è in vista");
+  ok(s0.scrollCorpo <= 0 && s0.scrollCard <= 0, nome + ": revisione v3, pannelli chiusi: la colonna NON scorre (" + s0.scrollCorpo + "/" + s0.scrollCard + " px)");
+  for (const [id, etichetta] of [["pdfDiff", "Cosa cambia"], ["pdfAltre", "Altre opzioni"], ["pdfAltriFile", "Altri file"]]) {
+    await p.evaluate((id) => document.querySelector("#" + id + ">summary").click(), id); await p.waitForTimeout(150);
+    const s = await p.evaluate(p_stato);
+    ok(s.aperti.length === 1 && s.aperti[0] === id && s.px, nome + ": «" + etichetta + "» aperto da solo, gli altri chiusi (" + s.aperti.join(",") + ")");
+    ok(!s.anteprimaVisibile, nome + ": «" + etichetta + "» prende il posto dell'anteprima");
+    ok(s.pannello && s.pannello.l > 300 && s.pannello.r <= s.card.r + 1 && s.pannello.b <= s.card.b + 1 && s.pannello.t >= s.card.t, nome + ": il pannello di «" + etichetta + "» sta a destra, dentro la finestra");
+    ok(s.scrollCorpo <= 0 && s.scrollCard <= 0 && s.scrollPannello <= 0, nome + ": «" + etichetta + "» aperto, niente scorrimento (colonna " + s.scrollCorpo + ", pannello " + s.scrollPannello + ")");
+    if (id === "pdfAltre") await p.evaluate(() => { const t = document.querySelectorAll(".px-tabs [role=tab]"); t[0].click(); });
+    if (OUT && nome === "1440×900") await p.screenshot({ path: OUT + "/L1_" + id + ".png" });
+  }
+  /* uno alla volta: ora è aperto «Altri file»; aprire «Cosa cambia» chiude l'altro */
+  await p.evaluate(() => document.querySelector("#pdfDiff>summary").click()); await p.waitForTimeout(100);
+  const s1 = await p.evaluate(p_stato); ok(s1.aperti.length === 1 && s1.aperti[0] === "pdfDiff", nome + ": passare da un pannello a un altro ne lascia uno solo aperto");
+  /* «Fatto» */
+  await p.evaluate(() => document.querySelector("#pdfDiff .px-tabs-fatto").click()); await p.waitForTimeout(100);
+  const s2 = await p.evaluate(p_stato); ok(s2.aperti.length === 0 && !s2.px && s2.anteprimaVisibile && s2.fuoco === "" || (s2.aperti.length === 0 && s2.fuocoInSummary), nome + ": «Fatto» chiude il pannello e riporta l'anteprima; il fuoco torna al pulsante");
+  /* Esc: prima il pannello, poi la finestra */
+  await p.evaluate(() => document.querySelector("#pdfAltriFile>summary").click()); await p.waitForTimeout(100);
+  await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+  const s3 = await p.evaluate(p_stato);
+  ok(s3.aperti.length === 0 && s3.modale && s3.fuocoInSummary, nome + ": Esc chiude il pannello, la finestra resta aperta e il fuoco torna al pulsante");
+  await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+  ok(!(await p.evaluate(p_stato)).modale, nome + ": un secondo Esc chiude la finestra");
+  ok(p.__err.length === 0, nome + ": console pulita " + p.__err.join(" | "));
+  await ctx.close();
+}
+
+/* «Copia testo» copia lo stesso testo di prima; ogni voce di «Altri file» parte ancora */
+{
+  const { ctx, p } = await pagina(b, [1440, 900, false]); await scenaRevisione(p);
+  await p.evaluate(() => { window.__copiato = null; Object.defineProperty(navigator, "clipboard", { value: { writeText: (t) => { window.__copiato = t; return Promise.resolve(); } }, configurable: true }); });
+  await p.evaluate(() => document.querySelector("#pdfDiff>summary").click());
+  await p.fill("#pdfDiffMotivo", "Prova"); await p.evaluate(() => document.getElementById("pdfDiffCopia").click()); await p.waitForTimeout(150);
+  const [copiato, atteso] = await p.evaluate(() => [window.__copiato, diffVersioniTesto(diffVersioniDati(), "Prova")]);
+  ok(copiato && copiato === atteso && /Motivo: Prova/.test(copiato), "«Copia testo» copia lo stesso testo di prima, con il motivo");
+  await p.evaluate(() => document.querySelector("#pdfDiff .px-tabs-fatto").click());
+  /* una voce parte: o scarica subito, o apre la sua finestra (CSV e ZIP possono chiedere una conferma, come il vecchio menu) */
+  const scarica = async (sel) => { await p.evaluate(() => { document.querySelectorAll(".modal").forEach((m) => { if (m.id !== "pdfModal") m.hidden = true; }); document.querySelector("#pdfAltriFile>summary").click(); }); await p.waitForTimeout(100);
+    const dl = p.waitForEvent("download", { timeout: 8000 }).catch(() => null); await p.evaluate((s) => document.querySelector(s).click(), sel); const d = await dl; await p.waitForTimeout(150);
+    const dlg = await p.evaluate(() => [...document.querySelectorAll(".modal")].filter((x) => !x.hidden && x.id !== "pdfModal").map((x) => x.id).join(","));
+    return { file: d ? readFileSync(await d.path()) : null, dlg }; };
+  const visibili = await p.evaluate(() => { document.querySelector("#pdfAltriFile>summary").click(); const v = [...document.querySelectorAll("#pdfAltriPannello button")].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden").map((e) => e.id); document.querySelector("#pdfAltriFile>summary").click(); return v; });
+  ok(["pdfEsterni", "pdfAltZip", "pdfAltCsv"].every((i) => visibili.includes(i)) && !visibili.includes("pdfAltPng"), "«Altri file» mostra Palco per esterni, Pacchetto ZIP, Channel list CSV e non la voce PNG (" + visibili.join(", ") + ")");
+  const csv = await scarica("#pdfAltCsv"); ok((csv.file && csv.file.length > 5) || csv.dlg, "«Channel list (CSV)» parte ancora (" + (csv.file ? "download" : "finestra " + csv.dlg) + ")");
+  ok(!(await p.evaluate(p_stato)).aperti.length, "dopo una voce il pannello «Altri file» si richiude");
+  const zip = await scarica("#pdfAltZip"); ok((zip.file && zip.file.slice(0, 2).toString() === "PK") || zip.dlg, "«Pacchetto ZIP» parte ancora (" + (zip.file ? "ZIP" : "finestra " + zip.dlg) + ")");
+  const est = await scarica("#pdfEsterni"); ok(est.file && est.file.slice(0, 4).toString() === "%PDF", "«Palco per esterni» scarica ancora un PDF");
+  await ctx.close();
+}
+
+/* telefono: invariato (nessun pannello a destra, il bottone «Altri file» sta in «Opzioni», le voci restano un elenco) */
+{
+  const { ctx, p } = await pagina(b, [390, 844, true]); await scenaRevisione(p);
+  const c = await p.evaluate(() => { const $ = (s) => document.querySelector(s), vis = (e) => !!e && e.getClientRects().length > 0; return { opzBtn: vis($("#m1OpzBtn")), pannelloAltri: vis($("#pdfAltriFile")), menuInAltri: !!$(".pdf-altri #pdfAltriMenu"), diffVisibile: vis($("#pdfDiff")), m1: $("#pdfModal .pdf-export").classList.contains("m1") }; });
+  ok(c.m1 && c.opzBtn && !c.pannelloAltri && c.menuInAltri && !c.diffVisibile, "telefono chiuso: solo «Opzioni»; «Altri file» (pannello) e «Cosa cambia» non si vedono; il gruppo sta in .pdf-altri");
+  await p.evaluate(() => document.getElementById("m1OpzBtn").click()); await p.waitForTimeout(400);
+  const d = await p.evaluate(() => { const vis = (e) => !!e && e.getClientRects().length > 0, $ = (s) => document.querySelector(s); const voci = [...document.querySelectorAll("#pdfAltriMenu button")].filter(vis).map((e) => e.id);
+    return { diff: vis($("#pdfDiff")), diffAperto: $("#pdfDiff").open, summaryDiff: vis($("#pdfDiff>summary")), pannelloAltri: vis($("#pdfAltriFile")), voci, bar: vis($(".px-bar")) || vis($(".px-tabs-fatto")) }; });
+  ok(d.diff && d.diffAperto && !d.summaryDiff && !d.pannelloAltri, "telefono, «Opzioni» aperte: «Cosa cambia» è un riquadro aperto senza pulsante");
+  ok(["pdfAltCsv", "pdfAltZip", "pdfEsterni"].every((i) => d.voci.includes(i)) && !d.voci.includes("pdfAltPng"), "telefono: le voci di «Altri file» restano in elenco, senza PNG (" + d.voci.join(", ") + ")");
+  ok(!d.bar, "telefono: nessun «Fatto» (l'elenco resta com'è)");
+  await p.evaluate(() => document.getElementById("m1OpzBtn").click()); await p.waitForTimeout(200);
+  ok(p.__err.length === 0, "telefono: console pulita " + p.__err.join(" | "));
+  await ctx.close();
+}
+
+/* misure di INVENTARIO § 7 */
+if (MISURE) {
+  const conta = () => { const card = document.querySelector("#pdfModal .pdf-export"), picc = [], parole = { n: 0 };
+    const sk = (e) => e.closest("#pdfPreview") || e.closest("[hidden]") || e.closest("details:not([open])>:not(summary)") || e.closest(".sr-only");
+    const w = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+    for (let t = w.nextNode(); t; t = w.nextNode()) { const e = t.parentElement, tx = t.textContent.trim(); if (!tx || !e.getClientRects().length || getComputedStyle(e).visibility === "hidden" || sk(e)) continue;
+      if (e.closest("#pdfPreview") || e.tagName === "OPTION" || e.tagName === "SCRIPT" || e.tagName === "STYLE") continue; const fs = parseFloat(getComputedStyle(e).fontSize); if (fs < 13) { picc.push(fs + "px " + tx.slice(0, 40)); parole.n += tx.split(/\s+/).length; } }
+    const body = card.querySelector(".pdf-exp-body");
+    return { piccole: picc.length, parole: parole.n, scorr: body.scrollHeight - body.clientHeight, esempi: picc.slice(0, 20), clic: 2 }; };
+  for (const [nome, vista] of [["1440×800", [1440, 800, false]], ["1280×720", [1280, 720, false]]]) {
+    const { ctx, p } = await pagina(b, vista);
+    await monta(p, "base"); const a = await p.evaluate(conta); console.log("MISURA " + nome + " primo PDF:", JSON.stringify({ piccole: a.piccole, parole: a.parole, scorrimento: a.scorr, clicPerPdf: a.clic })); a.esempi.forEach((x) => console.log("   · " + x));
+    await scenaRevisione(p); const r = await p.evaluate(conta); console.log("MISURA " + nome + " revisione v3:", JSON.stringify({ piccole: r.piccole, parole: r.parole, scorrimento: r.scorr, clicPerPdf: r.clic })); r.esempi.forEach((x) => console.log("   · " + x));
+    await ctx.close();
+  }
+}
+await b.close();
+console.log("\n" + (ko ? "KO " + ko + " su " + n : "TUTTE VERDI " + n + "/" + n)); process.exit(ko ? 1 : 0);

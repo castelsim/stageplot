@@ -13,7 +13,9 @@ const st = (p) => p.evaluate(() => ({
 for (const [nome, vista] of Object.entries(VISTE).filter(([k]) => !process.env.VISTA || process.env.VISTA === k)) {
   console.log("== " + nome + " " + vista.slice(0, 2).join("×"));
   // ---------- menu «Altri file» e tastiera
-  { const { ctx, p } = await pagina(b, vista); await monta(p, "base");
+  /* dal 12/12/2026 (lotto 1 «Esporta a pulsanti») il gruppo «Altri file» sta in un pannello a destra e il bottone del piede non c'è più sul computer: le prove nuove sono in pulsanti.mjs.
+     Questo blocco prova il vecchio menu del piede e gira solo con PROVA_MENU_PIEDE=1. */
+  if (process.env.PROVA_MENU_PIEDE) { const { ctx, p } = await pagina(b, vista); await monta(p, "base");
     const apri = vista[2] ? () => p.tap("#pdfAltriBtn") : () => p.click("#pdfAltriBtn");
     let s = await st(p); ok(!s.menuAperto && s.exp === "false", "menu chiuso di serie, aria-expanded=false");
     await apri(); s = await st(p); ok(s.menuAperto && s.exp === "true", "il bottone apre il menu (aria-expanded=true)");
@@ -55,7 +57,7 @@ for (const [nome, vista] of Object.entries(VISTE).filter(([k]) => !process.env.V
       const vis = (e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; };
       return { compatti: document.querySelector("#pdfModal .pdf-export").classList.contains("px-compatti"), scroll: b.scrollHeight - b.clientHeight, fuori: d("pdfFuoriPalco"), prima: d("pdfPrimaDi"),
         testoFuori: document.getElementById("pdfFuoriPalco").innerText, dettagli: [...document.querySelectorAll("#pdfFuoriPalco .px-det-b")].filter((e) => e.offsetParent).length,
-        go: vis(document.getElementById("pdfGo")), altri: vis(document.getElementById("pdfAltriBtn")), prev: vis(document.getElementById("pdfPreview")),
+        go: vis(document.getElementById("pdfGo")), altri: vis(document.getElementById("pdfAltriFile")), prev: vis(document.getElementById("pdfPreview")),
         altreRiassunto: (() => { const s = document.querySelector("#pdfAltre>summary").getBoundingClientRect(), c = b.getBoundingClientRect(); return s.top >= c.top && s.bottom <= c.bottom + 1; })() }; });
     let r = await q();
     ok(r.fuori && !r.prima && !r.compatti && r.dettagli === 0, "1 avviso: per intero, niente «Dettagli»");
@@ -67,7 +69,7 @@ for (const [nome, vista] of Object.entries(VISTE).filter(([k]) => !process.env.V
       return { compatti: document.querySelector("#pdfModal .pdf-export").classList.contains("px-compatti"), scroll: b.scrollHeight - b.clientHeight, fuori: d("pdfFuoriPalco"), prima: d("pdfPrimaDi"),
         titoloFuori: document.querySelector("#pdfFuoriPalco b") && document.querySelector("#pdfFuoriPalco b").innerText, bottoneRimedio: d("pdfFuoriFix"),
         testoFuori: document.getElementById("pdfFuoriPalco").innerText, testoPrima: document.getElementById("pdfPrimaDi").innerText,
-        go: vis(document.getElementById("pdfGo")), altri: vis(document.getElementById("pdfAltriBtn")), prev: vis(document.getElementById("pdfPreview")),
+        go: vis(document.getElementById("pdfGo")), altri: vis(document.getElementById("pdfAltriFile")), prev: vis(document.getElementById("pdfPreview")),
         altreRiassunto: (() => { const s = document.querySelector("#pdfAltre>summary").getBoundingClientRect(), c = b.getBoundingClientRect(); return s.top >= c.top && s.bottom <= c.bottom + 1; })() }; });
     r = await q2(); await foto(p2, nome + "_due_avvisi");
     ok(r.fuori && r.prima && r.compatti, "2 avvisi: la finestra passa al modo compatto");
