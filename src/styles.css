@@ -4385,7 +4385,7 @@ body.dark .cfm-ico.neutro{background:#12333a;color:#7dd3c8}
    Telefono: il foglio in alto, compatto, le scelte sotto. «Altre opzioni» è un <details> chiuso; le uscite secondarie
    stanno nel menu «Altri file» del piede. Regole scritte DOPO quelle del 14/07 e della colonna a 240 px, che sostituiscono. */
 .mcard.pdf-export{width:960px;max-width:96vw}
-.pdf-export .pdf-exp-grid{grid-template-columns:340px minmax(0,1fr);gap:22px;align-items:stretch}
+.pdf-export .pdf-exp-grid{grid-template-columns:372px minmax(0,1fr);gap:22px;align-items:stretch}   /* 13/12: 340 → 372, il nome lungo del progetto si legge più a lungo */
 .pdf-export .pdf-exp-main{position:sticky;top:0;align-self:start}
 .pdf-export .pdf-sheet{min-height:340px;padding:14px;--px-prev-h:54vh}   /* --px-prev-h: letta dall'anteprima nello shadow DOM */
 .pdf-export .pdf-list-sheet{max-height:56vh}
@@ -4850,7 +4850,7 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 @media (min-width:881px), (min-width:721px) and (min-height:501px){
   .pdf-export:not(.m1) .pdf-exp-grid{position:relative}
   .pdf-export:not(.m1).px-opz .pdf-exp-main{visibility:hidden}
-  .pdf-export:not(.m1) .px-altre[open] .px-altre-in{position:absolute;top:0;bottom:0;right:0;left:362px;z-index:3;overflow-y:auto;box-sizing:border-box;padding:12px 14px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-raised)}
+  .pdf-export:not(.m1) .px-altre[open] .px-altre-in{position:absolute;top:0;bottom:0;right:0;left:394px;z-index:3;overflow-y:auto;box-sizing:border-box;padding:12px 14px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-raised)}
   .pdf-export:not(.m1) .px-altre[open]>summary{background:var(--accent-tint);border-radius:var(--r-md)}
   /* due colonne nel pannello: la scheda «Disegno» (la più lunga) sta intera anche con le righe che compaiono solo a volte */
   .pdf-export:not(.m1) #pdfAltre[open] .px-altre-in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 16px;align-content:start}
@@ -4884,6 +4884,29 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
 .pdf-export:not(.m1) .px-pulsanti>.px-altre{flex:1 1 0;min-width:0}
 .pdf-export:not(.m1) #pdfAltre .px-altre-sub{display:none}
 .pdf-export:not(.m1) .px-pulsanti>.px-altre>summary{height:100%;box-sizing:border-box}
+/* ============ ESPORTA: RIFINITURE DELLA FINESTRA (13/12/2026, segnalazione di Simone con due schermate) ============
+   Solo aspetto della finestra: nessun PDF cambia. Misurato con test/e2e-esporta/finestra-ui.mjs (984 = schermo da 1476 px con zoom 150%, 1180, 1280, 1440, 1480, 1920, 390). */
+/* 1-2. «Altre opzioni» col contatore («2 cambiate») e «Altri file» restano una riga di due pulsanti: il contatore va a capo DENTRO il pulsante se non c'è posto, mai sopra il vicino */
+.pdf-export:not(.m1) .px-pulsanti>.px-altre>summary{flex-wrap:wrap;gap:2px 8px;padding:8px 10px;overflow:hidden}
+.pdf-export:not(.m1) .px-pulsanti>.px-altre>summary::after{flex:0 0 auto}
+.pdf-export:not(.m1) .px-pulsanti .px-n{font-size:12px;padding:0 8px;line-height:18px}
+/* l'avviso «Channel list (N canali) non inclusa» sta SOPRA la riga dei pulsanti (era una terza colonna della riga) */
+.pdf-export .pdf-inmissing{margin:0}
+/* 3. nome lungo: puntini invece del taglio netto a metà lettera; il nome intero si legge sotto («Il file uscirà come…») e nel suggerimento */
+.pdf-export #pdfTitolo{text-overflow:ellipsis}
+.pdf-export #pdfTitolo:focus{text-overflow:clip}
+/* 4. «Nome» e «Versione» con il loro tag su UNA riga, della stessa altezza: gli ingressi stanno sulla stessa linea */
+.pdf-export:not(.m1) #pxNomeVer .px-riga{align-items:flex-end}
+.pdf-export:not(.m1) #pxNomeVer label{display:flex;align-items:center;gap:6px;white-space:nowrap;min-height:20px;margin:0 0 4px}
+.pdf-export:not(.m1) #pxNomeVer .px-dove{margin-left:0;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pdf-export:not(.m1) #pxNomeVer .px-vers{flex:0 0 118px}
+/* 5. la scelta fatta ha UN solo bordo verde: con il fuoco sulla tastiera il bordo si ispessisce, senza il secondo anello grigio fuori */
+.pdf-sc.on:focus-visible{outline:none;box-shadow:0 0 0 2px var(--accent)}
+/* 6. frecce dell'anteprima: la disattivata non è un riquadro vuoto (resta la sola freccia sbiadita); con una sola pagina spariscono, e la scritta resta al centro */
+.pdf-export .pdf-navbtn:disabled{background:transparent;border-color:transparent;opacity:.4}
+.pdf-export .pdf-nav:has(#pdfPrev:disabled):has(#pdfNext:disabled) .pdf-navbtn{visibility:hidden}
+.pdf-export .pdf-nav .pdf-pagelbl{flex:0 0 auto}
+
 /* ── M3 (12/12/2026) — MENU E CATALOGO ESSENZIALI SUL TELEFONO ───────────────────────────────────────────────
    Le voci avanzate non si rimuovono (l'avvio le cerca per id): le nasconde JS con `m3-nascosta` solo sul telefono
    (telefonoMostraDecidi: ≤720 px o ≤880 in orizzontale basso; iPad = computer) e solo se il progetto non le usa già.
