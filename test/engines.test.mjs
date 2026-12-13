@@ -42992,7 +42992,7 @@ t("Versioni L2 · correzioni della rilettura (C1-C4): banner → nuovaVersione; 
 t("Versioni L2 · interfaccia: voci nuove nel menu della versione, nel menu File e sul telefono; avviso nel pannello Condividi; frase dell'Esporta", () => {
   const html = leggiShell();
   ok(/data-aw="dup" data-id=/.test(appjs) && /"alt\.duplica":/.test(JSON.stringify(JSON.parse(readFileSync(new URL("../i18n/it.json", import.meta.url), "utf8"))).replace(/"alt\.duplica"/, '"alt.duplica":')), "«Duplica come progetto…» sta sulla riga della versione, nella finestra");
-  ok(/data-vm="imp">Importa una scena…<\/button>/.test(html) && !/data-file="import-version"/.test(html), "l'import sta nella tendina delle alternative; il menu File resta a sette voci");
+  ok(/data-vm="imp">Importa o copia una scena…<\/button>/.test(html) && !/data-file="import-version"/.test(html), "l'import sta nella tendina delle alternative; il menu File resta a sette voci");
   ok(/id="importVersionFile" accept="application\/json,\.json" hidden/.test(html), "il selettore di file dedicato");
   ok(!/shareAvvisoVersioni/.test(html) && !/shareAvvisoVersioni|confermaLinkAttivo|avvisoVersioniAggiorna/.test(appjs), "link fisso (25/11): né la nota in Condividi né la conferma provvisoria");
   ok(/La versione attiva è la v/.test(appjs) && /Duplica come nuovo progetto\./.test(appjs), "frase dell'Esporta aggiornata");
@@ -48206,6 +48206,190 @@ t("Alternative · il pulsante: minimo 170 px (140 sotto i 1100) per leggere il n
   const regola = (css) => /\.hdr-variants:has\(\.alt-n\)\{min-width:170px\}/.test(css) && /max-width:1100px\)\{ \.hdr-variants:has\(\.alt-n\)\{min-width:140px;max-width:140px\} \}/.test(css) && /\(min-width:881px\) and \(max-width:1700px\)\{ header input#titolo\{min-width:64px\} \}/.test(css);
   ok(regola(stylesCss), "regole presenti");
   ok(!regola(stylesCss.replace(".hdr-variants:has(.alt-n){min-width:170px}", ".hdr-variants:has(.alt-n){min-width:104px}")), "con 104 px la regola non passa");
+});
+/* ═══ Lotto 5 «Importa e copia» sopra le Alternative (13/12/2026): una scena da un file o da un altro progetto, come nuova versione di una alternativa o come nuova alternativa.
+   Ogni prova gira su `App` e poi su una COPIA ROTTA dell'app: deve diventare rossa ═══ */
+const png5 = "data:image/png;base64,iVBORw0KGgo=";
+const scena5 = (id, o) => ({ id, name: o.name || "Versione " + (o.versione || ""), state: Object.assign({ titolo: "Altro progetto", luogo: "Altrove", items: o.items || [itV("y1"), itV("y2", { x: 300 })], inputs: [], outputs: [] },
+  o.versione ? { versione: o.versione } : {}, o.variante ? { variante: o.variante } : {}, o.status ? { status: o.status } : {}, o.venue ? { venue: o.venue } : {}, o.cambi ? { cambi: o.cambi } : {}, o.nataDa ? { nataDa: o.nataDa } : {}, o.cosa ? { cosaCambiato: o.cosa } : {}) });
+const file5 = (App, schede, active) => App.prepareDoc(JSON.parse(JSON.stringify({ _doc: 1, active: active || schede[0].id, variants: schede })));
+const base5 = [{ id: "c1", versione: 1, variante: "Completa" }, { id: "c2", versione: 4, variante: "Completa" }, { id: "r1", versione: 1, variante: "Ridotta" }];
+const provaPiano5 = (App) => conStub(App, () => {
+  docVarX(App, base5, "c2");
+  const f = file5(App, [scena5("f1", { name: "Idea orchestra", versione: 1 }), scena5("f2", { name: "Scena v4", versione: 4 }), scena5("f3", { name: "Versione 2", versione: 2 }), scena5("f4", { name: "Senza numero" }), scena5("f5", { name: "Versione 7", versione: 7 })], "f1");
+  const p = (id, alt) => { const x = App.importaPiano(f, id, alt); return x && [x.n, x.libero]; };
+  eq(p("f1", "Ridotta"), [2, false], "v1 c'è già in «Ridotta»: diventa la v2 (max+1 della sua alternativa)");
+  eq(p("f1", "Completa"), [5, false], "v1 c'è già in «Completa» (che arriva a v4): diventa la v5");
+  eq(p("f2", "Ridotta"), [4, true], "la v4 c'è in «Completa» ma in «Ridotta» è libera: si tiene");
+  eq(p("f3", "Completa"), [2, true], "la v2 è libera in «Completa»: si tiene");
+  eq(p("f2", "Completa"), [5, false], "la v4 c'è già in «Completa»");
+  eq(p("f1", null), [1, true], "una alternativa NUOVA: tutto è libero, la v1 si tiene");
+  eq(p("f5", null), [7, true], "una alternativa nuova tiene anche la v7");
+  eq(p("f4", null), [1, false], "scena senza numero in una alternativa nuova: v1");
+  eq(p("f4", "Ridotta"), [2, false], "scena senza numero in «Ridotta»: max+1");
+  eq(App.importaPiano(f, "nonc'è", "Ridotta"), null, "scheda che non c'è: niente");
+  eq(App.importaPiano(f).id, "f1", "senza scelta: la scheda attiva del file");
+  const nome = (id, alt) => { const x = App.importaPiano(f, id, alt); return [x.nome, x.nomeTenuto]; };
+  eq(nome("f1", "Ridotta"), ["Idea orchestra", true], "nome libero: si tiene");
+  eq(nome("f3", "Ridotta"), ["Versione 2", false], "«Versione 2» è un nome di serie: non conta come nome");
+  docVarX(App, [{ id: "c1", versione: 1, variante: "Completa", name: "Idea orchestra" }], "c1");
+  eq(nome("f1", "Completa"), ["Versione 2", false], "nome già usato da un'altra scheda: non si ripete");
+});
+t("Importa L5 · numero e nome si tengono se liberi DENTRO l'alternativa di arrivo (le altre non contano); una alternativa nuova numera libera; mutazione rossa", () => {
+  provaPiano5(A);
+  throws(() => provaPiano5(mutata("if(varianteNomePulito(sv.state && sv.state.variante).toLowerCase()===k) u[versioneNumeroDi(sv,i).n]=true;", "u[versioneNumeroDi(sv,i).n]=true;")), undefined);
+  reset();
+});
+const provaVersione5 = (App) => conStub(App, () => {
+  docVarX(App, [{ id: "c1", versione: 1, variante: "Completa", status: "superato" }, { id: "c2", versione: 2, variante: "Completa", status: "revisione", statusAt: "2026-12-11" }, { id: "r1", versione: 1, variante: "Ridotta" }], "r1");
+  const st = (id, s) => { App.VARIANTS.find((v) => v.id === id).state.storico = s; };
+  st("c2", [{ f: 1, v: 2, at: "2026-12-11", r: {} }]); st("r1", [{ f: 1, v: 1, at: "2026-12-12", r: {} }]); App.syncActiveVariant();
+  const g = App.gruppiVarianti().find((x) => x.nome === "Completa");
+  const prima = App.VARIANTS.map((v) => JSON.stringify(v.state));
+  const f = file5(App, [scena5("f1", { name: "Completa ritoccata", versione: 3, variante: "Altro nome", status: "revisione", nataDa: "Boh", cosa: "nota del progetto d'origine", venue: { name: "pianta", _dataUrl: png5, _imgW: 10, _imgH: 10 },
+    cambi: [{ id: "c1", nome: "Cambio 1", quando: "dopo il 3° brano", esce: ["y1"], entra: [], sposta: [{ id: "y2", x: 400, y: 100, rot: 0 }] }] })]);
+  eq(App.importaEsegui(f, "x.json", { schedaId: "f1", dove: "versione", gruppoChiave: g.chiave }), true);
+  App.syncActiveVariant();
+  const n = App.VARIANTS[3], s = n.state;
+  eq([s.versione, s.variante, s.status, n.name, s.nataDa, s.cosaCambiato], [3, "Completa", "bozza", "Completa ritoccata", undefined, undefined], "v3 (libera in «Completa»), nell'alternativa SCELTA e non in quella d'origine né nell'aperta, Bozza, nome tenuto, niente note interne");
+  eq([s.titolo, s.luogo], ["Concerto", "Teatro Prova"], "titolo e luogo restano quelli del progetto");
+  eq(s.cambi && s.cambi.map((c) => [c.id, c.esce, c.sposta.length]), [["c1", ["y1"], 1]], "i cambi di palco arrivano");
+  ok(App.venueImgCache[n.id] && App.venueImgCache[n.id]._dataUrl === png5, "la planimetria arriva");
+  eq(s.storico, [{ f: 1, v: 2, at: "2026-12-11", r: {} }], "lo storico è quello dell'ultima versione DELLA STESSA alternativa (v2 di «Completa»), non dell'aperta («Ridotta»)");
+  eq(App.VARIANTS.slice(0, 3).map((v) => JSON.stringify(v.state)), prima, "le tre schede di prima: identiche byte per byte");
+  eq(App.gruppiVarianti().map((x) => [x.nome, x.idx.length]), [["Completa", 3], ["Ridotta", 1]], "«Completa» ha ora 3 versioni, «Ridotta» una");
+  eq(App.DOC_EXTRA.shareLegacy, undefined, "nessun nome scritto, nessun shareLegacy");
+  const n0 = App.VARIANTS.length; eq(App.importaEsegui(f, "x.json", { schedaId: "f1", dove: "versione", gruppoChiave: "n:non-c-e" }), false, "alternativa che non c'è: niente"); eq(App.VARIANTS.length, n0);
+});
+t("Importa L5 · nuova versione di una alternativa: numero tenuto dentro l'alternativa, storico della sua ultima versione, planimetria e cambi, note interne fuori; mutazioni rosse", () => {
+  provaVersione5(A);
+  throws(() => provaVersione5(mutata("ui=versioneUltimaId(altDest);", "ui=versioneUltimaId();")), undefined);
+  throws(() => provaVersione5(mutata("  delete copy.nataDa; delete copy.cosaCambiato;   /* sono note interne del progetto d'origine */\n", "")), undefined);
+  throws(() => provaVersione5(mutata("  if(altDest) copy.variante=altDest; else delete copy.variante;   /* l'alternativa la sceglie chi importa, mai il file */\n", "")), undefined);
+  reset();
+});
+t("Importa L5 · una scheda a nome libero («Primo tempo») non è una alternativa a cui aggiungere versioni", () => {
+  conStub(A, () => {
+    docVarX(A, [{ id: "t1", name: "Primo tempo" }, { id: "t2", name: "Secondo tempo" }], "t1");
+    const gl = A.gruppiVarianti()[0]; eq(gl.chiave.slice(0, 2), "l:"); const n0 = A.VARIANTS.length;
+    eq(A.importaEsegui(file5(A, [scena5("f1", { versione: 2 })]), "x.json", { schedaId: "f1", dove: "versione", gruppoChiave: gl.chiave }), false); eq(A.VARIANTS.length, n0, "niente");
+  });
+  reset();
+});
+const conPunto5 = (App, condiviso, fn) => { const f = App.foreignDoc, sv = App.saveVersion, ac = App.allineaCloudPoi, punti = []; App.foreignDoc = () => false; App.saveVersion = (n) => { punti.push(n); return true; }; App.allineaCloudPoi = (cb) => cb({ esito: "ok", condiviso: !!condiviso });
+  try { return fn(punti); } finally { App.foreignDoc = f; App.saveVersion = sv; App.allineaCloudPoi = ac; App.__verChiusa = false; } };
+const provaAlt5 = (App) => {
+  /* alternativa nuova: l'alternativa che c'è riceve il nome con un punto di ripristino, la scena entra con il suo nome e numero */
+  docVarX(App, [{ id: "a1", versione: 2, status: "revisione" }, { id: "a2", versione: 3 }], "a2");
+  conPunto5(App, false, (punti) => {
+    const f = file5(App, [scena5("f1", { name: "organico 27 · pedana", versione: 5, nataDa: "Boh" })]);
+    eq(App.importaEsegui(f, "x.json", { schedaId: "f1", dove: "alternativa", variante: "Organico 27", attuale: "Pedana unica" }), true);
+    eq(punti.filter((x) => /alternativa|variante/i.test(x)).length, 1, "un punto di ripristino prima del nome");
+    App.syncActiveVariant();
+    eq(App.VARIANTS.map((v) => [v.state.variante, v.state.versione, v.name, v.state.nataDa]), [["Pedana unica", 2, "Versione 2", undefined], ["Pedana unica", 3, "Versione 3", undefined], ["Organico 27", 5, "organico 27 · pedana", undefined]], "l'alternativa che c'era ha il nome; la scena è la v5 della nuova, col suo nome");
+    eq(App.state.storico, undefined, "una alternativa nuova non ha storico");
+    const n0 = App.VARIANTS.length;
+    eq(App.importaEsegui(f, "x.json", { schedaId: "f1", dove: "alternativa", variante: "organico 27", attuale: "" }), false, "nome già usato: niente"); eq(App.VARIANTS.length, n0);
+    eq(App.importaEsegui(f, "x.json", { schedaId: "f1", dove: "alternativa", variante: "", attuale: "" }), false, "nome vuoto: niente"); eq(App.VARIANTS.length, n0);
+  });
+  /* senza punto di ripristino: nessun nome e nessuna scena */
+  docVarX(App, [{ id: "a1", versione: 1 }], "a1"); const sv = App.saveVersion, ac = App.allineaCloudPoi, fd = App.foreignDoc; App.foreignDoc = () => false; App.saveVersion = () => false; App.allineaCloudPoi = (cb) => cb({ esito: "ok", condiviso: false });
+  try { App.importaEsegui(file5(App, [scena5("f1", { versione: 4 })]), "x.json", { schedaId: "f1", dove: "alternativa", variante: "Nuova", attuale: "Pedana unica" }); eq([App.VARIANTS.length, App.VARIANTS[0].state.variante], [1, undefined], "punto non creato: nessun nome, nessuna scena"); }
+  finally { App.saveVersion = sv; App.allineaCloudPoi = ac; App.foreignDoc = fd; }
+};
+t("Importa L5 · nuova alternativa: l'alternativa che c'è riceve il nome con un punto di ripristino, la scena entra con numero e nome tenuti, senza storico; mutazione rossa", () => {
+  provaAlt5(A);
+  throws(() => provaAlt5(mutata("        varianteScrivi(g.idx, attuale);\n      } else if(patchL){ DOC_EXTRA=DOC_EXTRA||{}; DOC_EXTRA.shareLegacy=patchL.shareLegacy; }\n      fatto(nome, true);", "      } else if(patchL){ DOC_EXTRA=DOC_EXTRA||{}; DOC_EXTRA.shareLegacy=patchL.shareLegacy; }\n      fatto(nome, true);")), undefined);
+  reset();
+});
+const provaLegacy5 = (App) => {
+  docVarX(App, [{ id: "t1", name: "Primo tempo", status: "revisione" }, { id: "t2", name: "Secondo tempo", status: "revisione" }], "t1");
+  const doc = () => { App.syncActiveVariant(); return App.documentEnvelope(App.activeVar, App.VARIANTS.map((v) => ({ id: v.id, name: v.name, state: v.state }))); };
+  const mostra0 = App.sceltaVersioneCondivisa(doc(), {}).id;
+  conPunto5(App, true, () => {
+    eq(App.importaEsegui(file5(App, [scena5("f1", { versione: 3 })]), "x.json", { schedaId: "f1", dove: "alternativa", variante: "Bis", attuale: "" }), true);
+    eq(App.DOC_EXTRA && App.DOC_EXTRA.shareLegacy, mostra0, "il link nudo resta alla scheda che mostrava (anche partendo da una scheda a nome libero)");
+    const bis = App.VARIANTS[App.VARIANTS.length - 1]; bis.state.status = "revisione"; bis.state.statusAt = "2026-12-14";
+    eq(App.sceltaVersioneCondivisa(doc(), {}).id, mostra0, "una nuova Inviata nell'alternativa importata non sposta il link nudo");
+  });
+  docVarX(App, [{ id: "w0", versione: 1, status: "superato" }, { id: "w1", versione: 2, status: "revisione", statusAt: "2026-12-11" }, { id: "w2", versione: 3 }], "w2");
+  conPunto5(App, true, () => { App.importaEsegui(file5(App, [scena5("f1", { versione: 4 })]), "x.json", { schedaId: "f1", dove: "alternativa", variante: "Altra", attuale: "Con pedana" }); eq(App.DOC_EXTRA.shareLegacy, "w1", "il link nudo mostra la v2 Inviata: si fissa lì"); });
+  docVarX(App, [{ id: "w0", versione: 1, status: "revisione" }], "w0"); const sv = App.saveVersion, ac = App.allineaCloudPoi, fd = App.foreignDoc; App.foreignDoc = () => false; App.saveVersion = () => true; App.allineaCloudPoi = (cb) => cb({ esito: "errore", condiviso: false });
+  try { App.importaEsegui(file5(App, [scena5("f1", { versione: 4 })]), "x.json", { schedaId: "f1", dove: "alternativa", variante: "Nuova", attuale: "Pedana unica" }); eq([App.VARIANTS.length, App.DOC_EXTRA.shareLegacy, App.VARIANTS[0].state.variante], [1, undefined, undefined], "cloud in errore: nessun nome, nessuna scena, nessun shareLegacy"); }
+  finally { App.saveVersion = sv; App.allineaCloudPoi = ac; App.foreignDoc = fd; }
+};
+t("Importa L5 · shareLegacy fissato SEMPRE alla prima alternativa di un progetto con link dato, prima di scrivere il nome; mutazione rossa", () => {
+  provaLegacy5(A);
+  throws(() => provaLegacy5(mutata("patchL=shareLegacyPrimaVariante(docL, condiviso);\n      if(daNominare){\n        var punto=false; try{ punto = typeof saveVersion===\"function\" && saveVersion(uiT(\"var.puntoPrima\"), true)===true; }catch(_pErr){ punto=false; }\n        if(!punto){ if(window.__toast) window.__toast(uiT(\"var.puntoNonCreato\"), true); return; }\n        if(patchL){ DOC_EXTRA=DOC_EXTRA||{}; DOC_EXTRA.shareLegacy=patchL.shareLegacy; }\n        varianteScrivi(g.idx, attuale);", "patchL=null;\n      if(daNominare){\n        var punto=false; try{ punto = typeof saveVersion===\"function\" && saveVersion(uiT(\"var.puntoPrima\"), true)===true; }catch(_pErr){ punto=false; }\n        if(!punto){ if(window.__toast) window.__toast(uiT(\"var.puntoNonCreato\"), true); return; }\n        varianteScrivi(g.idx, attuale);")), undefined);
+  reset();
+});
+const provaMax5 = (App) => conStub(App, () => {
+  docVarX(App, [{ id: "p1", versione: 999, variante: "Piena" }, { id: "q1", versione: 1, variante: "Libera" }], "p1");   /* l'aperta è quella PIENA */
+  const f = () => file5(App, [scena5("f1", { name: "Scena" })]), n0 = App.VARIANTS.length;   /* scena senza numero: conta il tetto dell'alternativa di arrivo */
+  ok(App.importaVersioneDaDocumento(f(), "x.json", { schedaId: "f1", variante: "Libera" }), "in «Libera» entra anche con la «Piena» aperta: il tetto è della alternativa di arrivo"); eq(App.VARIANTS.length, n0 + 1);
+  const n1 = App.VARIANTS.length; App.switchVariant("q1");
+  eq(App.importaVersioneDaDocumento(f(), "x.json", { schedaId: "f1", variante: "Piena" }), null, "in «Piena» (v999) non entra, anche con una libera aperta"); eq(App.VARIANTS.length, n1);
+  const g = App.gruppiVarianti().find((x) => x.nome === "Piena");
+  App.importaEsegui(f(), "x.json", { schedaId: "f1", dove: "versione", gruppoChiave: g.chiave }); eq(App.VARIANTS.length, n1, "e dalla finestra (importaEsegui) lo stesso");
+});
+t("Importa L5 · il tetto di 999 versioni guarda l'alternativa di ARRIVO, non quella aperta; mutazione rossa", () => {
+  provaMax5(A);
+  throws(() => provaMax5(mutata("var nuovoN=versioneNumeroNuovo(altDest);\n  if(opz && typeof opz.numero", "var nuovoN=versioneNumeroNuovo();\n  if(opz && typeof opz.numero")), undefined);
+  reset();
+});
+const provaOrigine5 = (App) => conStub(App, () => {
+  docVarX(App, [{ id: "a1", versione: 1 }], "a1");
+  const venueImg = JSON.stringify({ _venueDoc: 1, active: "f1", images: { f1: { name: "pianta", _dataUrl: png5, _imgW: 10, _imgH: 10 } } });
+  const riga = { title: "Lora ridotta", updated_at: "2026-12-12T10:00:00Z", venue_image: venueImg,
+    data: { _doc: 1, active: "f1", shareLinks: { f1: "TOKEN-SEGRETO" }, shareLegacy: "f1", variants: [scena5("f1", { name: "organico 27", versione: 4, variante: "Organico 27", status: "revisione", venue: { name: "pianta" } })] } };
+  const db = { riga: JSON.parse(JSON.stringify(riga)), scritture: 0, letture: 0 };
+  const C = cloudOk({ elencoProgetti: (cb) => cb([{ id: "p2", title: db.riga.title, updated_at: db.riga.updated_at }]), leggiProgetto: (id, cb) => { db.letture++; cb(JSON.parse(JSON.stringify(db.riga))); },
+    creaProgetto: () => { db.scritture++; }, save: () => { db.scritture++; }, clearShareTokenFor: () => { db.scritture++; }, ensureShareTokenFor: () => { db.scritture++; } });
+  const c0 = App.__cloud; App.__cloud = C;
+  try {
+    let letto; C.leggiProgetto("p2", (r) => { letto = r; });
+    const prima = JSON.stringify(letto), f = App.importaPreparaDaProgetto(letto);
+    eq(JSON.stringify(letto), prima, "la riga letta non viene toccata dalla preparazione");
+    ok(!JSON.stringify(f).includes("TOKEN-SEGRETO") && f.extra.shareLinks === undefined && f.extra.shareLegacy === undefined, "le chiavi dei link dell'origine non entrano");
+    ok(f.variants[0].state.venue && f.variants[0].state.venue._dataUrl === png5, "la planimetria della colonna dedicata è rimessa nella sua scena");
+    eq(App.importaEsegui(f, "Lora ridotta", { schedaId: "f1", dove: "alternativa", variante: "Organico 27", attuale: "Pedana unica" }), true);
+    App.syncActiveVariant();
+    const nuova = App.VARIANTS[App.VARIANTS.length - 1];
+    eq([nuova.state.versione, nuova.state.variante, nuova.name, nuova.state.status], [4, "Organico 27", "organico 27", "bozza"], "numero e nome del progetto d'origine, alternativa scelta, Bozza");
+    ok(App.venueImgCache[nuova.id] && App.venueImgCache[nuova.id]._dataUrl === png5, "la planimetria è nella scena nuova");
+    ok(!JSON.stringify(App.DOC_EXTRA || {}).includes("TOKEN-SEGRETO") && !JSON.stringify(App.VARIANTS).includes("TOKEN-SEGRETO"), "nessuna chiave dell'origine nel progetto");
+    eq([JSON.stringify(db.riga) === JSON.stringify(riga), db.riga.updated_at, db.scritture], [true, "2026-12-12T10:00:00Z", 0], "l'origine è intatta: stesso documento, stessa updated_at, nessuna scrittura");
+  } finally { App.__cloud = c0; }
+});
+t("Importa L5 · da un altro progetto: planimetria e cambi nella scena, nessuna chiave di link, l'origine resta intatta (documento e updated_at); mutazione rossa", () => {
+  provaOrigine5(A);
+  throws(() => provaOrigine5(mutata("function importaDocumentoDaFile(parsed){ return togliChiaviCondivisione(importaDocumentoDaFileInterno(parsed)); }", "function importaDocumentoDaFile(parsed){ return importaDocumentoDaFileInterno(parsed); }")), undefined);
+  reset();
+});
+t("Importa L5 · il cloud: elenco e lettura sono SOLO `select` (nessuna scrittura), l'elenco esclude il Cestino; la finestra non scrive nell'origine", () => {
+  const a = appjs.indexOf("function elencoProgetti(cb)"), b = appjs.indexOf("function dupProject(", a), blocco = appjs.slice(a, b);
+  ok(a > 0 && b > a && blocco.length > 300, "trovate le due funzioni");
+  ok(/\.select\("id,title,updated_at"\)\.is\("deleted_at",null\)/.test(blocco) && /\.select\("data,title,updated_at,venue_image"\)\.eq\("id",id\)\.is\("deleted_at",null\)/.test(blocco), "select, e solo ciò che è vivo");
+  ok(!/\.(insert|update|delete|upsert|rpc)\(/.test(blocco), "nessuna scrittura nelle due funzioni");
+  const fin = appjs.slice(appjs.indexOf("function importaFinestra()"), appjs.indexOf("/* ── Duplica come nuovo progetto"));
+  ok(!/creaProgetto|\.save\(|saveProject|clearShareTokenFor|ensureShareTokenFor|\.insert\(|\.update\(/.test(fin), "la finestra non chiama nessuna scrittura del cloud");
+  ok(/currentId/.test(fin) && /x\.id!==cur/.test(fin), "dall'elenco esce il progetto aperto");
+  ok(/window\.__cloud=Object\.assign|elencoProgetti: elencoProgetti, leggiProgetto: leggiProgetto/.test(appjs), "esposte in window.__cloud");
+});
+t("Importa L5 · la voce «Importa o copia una scena…» della tendina e della finestra apre la finestra nuova (non più il selettore di file); testi IT ed EN", () => {
+  const it = JSON.parse(readFileSync(new URL("../i18n/it.json", import.meta.url), "utf8")), en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8"));
+  const cmc = appjs.slice(appjs.indexOf("function importaComeNuovaVersione(){"), appjs.indexOf("function importaFinestra(){"));
+  ok(/window\.jsonSoloCollegati\(\)/.test(cmc) && /importaFinestra\(\);/.test(cmc) && !/importVersionFile/.test(cmc), "dopo il cancello dei collegati apre la finestra");
+  ok(/if\(f && m && m\.__file\) m\.__file\(f\)/.test(appjs), "il file scelto va alla finestra");
+  eq([it["var.addImporta"], en["var.addImporta"]], ["Importa o copia una scena…", "Import or copy a scene…"], "la voce dice «copia»");
+  const chiavi = Object.keys(it).filter((k) => /^imp\./.test(k)); ok(chiavi.length >= 30, "le chiavi della finestra ci sono: " + chiavi.length);
+  chiavi.forEach((k) => ok(en[k] && en[k] !== it[k], "IT ed EN: " + k));
+  [...appjs.matchAll(/uiT\("(imp\.[A-Za-z]+)"/g)].forEach((m) => ok(it[m[1]] && en[m[1]], "chiave usata e definita: " + m[1]));
+  const blocco = appjs.slice(appjs.indexOf("function importaPiano("), appjs.indexOf("/* ── Duplica come nuovo progetto"));
+  const tutte = new Set([...blocco.matchAll(/"(imp\.[A-Za-z]+)"/g)].map((m) => m[1])), dentroUiT = new Set([...blocco.matchAll(/uiT\("(imp\.[A-Za-z]+)"/g)].map((m) => m[1]));
+  eq([...tutte].filter((k) => !dentroUiT.has(k)), [], "ogni chiave della finestra è scritta per intero dentro uiT(): il build porta nel bundle solo quelle");
+  eq([...dentroUiT].filter((k) => !appjs.includes('"' + k + '":')), [], "e il bundle contiene il testo di ognuna");
+  ok(!/\bvariante\b/i.test(chiavi.filter((k) => /^imp\.(dove|nomeAlt|errGruppo)/.test(k)).map((k) => it[k]).join(" ")), "nella finestra si dice «alternativa», non «variante»");
 });
 /* ===== SERIE DI MESTIERE (13/12/2026): tre regole di mestiere di serie, SOLO per ciò che nasce da oggi ===== */
 const SERIE_TIPI = ["cantante", "vlnpost", "tromba", "corista", "laptop", "percussioni", "batteria", "bassstand", "tastiera", "vlnpost"];
