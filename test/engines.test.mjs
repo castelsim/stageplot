@@ -47288,7 +47288,20 @@ t("L3 sicurezza · dal disegno del palco: pedana più alta e americane; il Decre
   add("pedana", 600, 300, { h: 100 }); add("pedana", 900, 300, { h: 220 }); add("americana", 300, 100);
   const P = A.sicurezzaSitoDati(new Date()).palco; eq(P.map((r) => r[0]), ["Pedane", "Americane e strutture", "Decreto Palchi"]);
   ok(/2 pedane · la più alta è di 220 cm/.test(P[0][1]), P[0][1]); ok(/1 elemento/.test(P[1][1]), P[1][1]);
-  ok(/oltre 2 m, o una pedana che regge una copertura o delle americane, rientra nel Decreto Palchi \(D\.I\. 22\/07\/2014\): lo verifica chi monta/.test(P[2][1]), P[2][1]);
+  ok(/Rientrano nel Decreto Palchi \(D\.I\. 22\/07\/2014\) le pedane oltre 2 m o che reggono una copertura o delle americane, e travi o graticci su stativi oltre 6 m o su torri oltre 8 m: lo verifica chi monta/.test(P[2][1]), P[2][1]);
+});
+t("L3 sicurezza · rilettura Opus: torri, punti a terra, motori e pedana ad arco compaiono nel foglio (prima righe vuote)", () => {
+  const righe = () => A.sicurezzaSitoDati(new Date()).palco.map((r) => r[0]);
+  for (const tipo of ["towergs", "ptground", "delaytower", "motor250", "motor500", "motor1000", "motor2000", "motorctl"]) {
+    reset(); A.state.titolo = "P"; add(tipo, 300, 300);
+    eq(righe(), ["Americane e strutture", "Decreto Palchi"], tipo + ": da solo compare tra le strutture e porta il Decreto");
+  }
+  reset(); A.state.titolo = "P"; add("towergs", 300, 300); add("motor500", 400, 300); add("motor500", 500, 300);
+  ok(/3 elementi nel disegno/.test(A.sicurezzaSitoDati(new Date()).palco[0][1]), "una torre e due motori fanno 3 elementi");
+  reset(); A.state.titolo = "P"; add("pedanaarco", 300, 300, { h: 150 });
+  const P = A.sicurezzaSitoDati(new Date()).palco; eq(P.map((r) => r[0]), ["Pedane", "Decreto Palchi"], "la sola pedana ad arco conta come pedana");
+  ok(/1 pedana · la più alta è di 150 cm/.test(P[0][1]), P[0][1]);
+  reset(); A.state.titolo = "P"; add("cantante", 300, 300); eq(righe(), [], "senza pedane né strutture sempre niente");
 });
 t("L3 sicurezza · dati del sito: sei caselle vuote con la fonte (Allegato I a-e e soccorsi); chi firma cosa: sette voci, nessuna spuntata", () => {
   l1Base(); const D = A.sicurezzaSitoDati(new Date());

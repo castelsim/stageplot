@@ -48919,7 +48919,8 @@ var SIC_SITO_GRUPPI=[
   {c:"G", t:"Segnaletica", tipi:{segnalet:1}},
   {c:"B", t:"Barriere e controllo degli accessi", tipi:{mojobar:1, njersey:1, tornello:1, metaldet:1, transenna:1}}
 ];
-var SIC_SITO_STRUTTURE={truss:1, truss40:1, trusstri:1, trussladder:1, americana:1};
+/* tralicci e americane, torri (ground support, delay), punti a terra e motori: sono i casi in cui il Decreto Palchi si applica piu' spesso (torri oltre 8 m, carichi sospesi) */
+var SIC_SITO_STRUTTURE={truss:1, truss40:1, trusstri:1, trussladder:1, americana:1, towergs:1, ptground:1, delaytower:1, motor250:1, motor500:1, motor1000:1, motor2000:1, motorctl:1};
 var SIC_SITO_POSTI_NOTA="È un conteggio del disegno, non una capienza autorizzata.";
 var SIC_SITO_SCALE=[20,25,50,75,100,150,200,250,300,400,500,750,1000,1500,2000,3000,5000];
 function sicurezzaSitoOn(){ return !!(state && state.sicurezzaSito===true); }
@@ -48959,11 +48960,11 @@ function sicurezzaSitoDati(d){
   });
   var posti=sicPostiPubblico();
   /* dal disegno del palco */
-  var ped=items.filter(function(it){ return it.type==="pedana" || it.type==="pedanacoro"; }), str=items.filter(function(it){ return SIC_SITO_STRUTTURE[it.type]===1; });
+  var ped=items.filter(function(it){ return it.type==="pedana" || it.type==="pedanacoro" || it.type==="pedanaarco"; }), str=items.filter(function(it){ return SIC_SITO_STRUTTURE[it.type]===1; });
   var palco=[];
   if(ped.length){ var hmax=0; ped.forEach(function(it){ hmax=Math.max(hmax, pedanaH(it)); }); palco.push(["Pedane", ped.length+(ped.length===1?" pedana":" pedane")+" · la più alta è di "+Math.round(hmax)+" cm"]); }
   if(str.length) palco.push(["Americane e strutture", str.length+(str.length===1?" elemento":" elementi")+" nel disegno"]);
-  if(ped.length || str.length) palco.push(["Decreto Palchi", "Una pedana oltre 2 m, o una pedana che regge una copertura o delle americane, rientra nel Decreto Palchi (D.I. 22/07/2014): lo verifica chi monta."]);
+  if(ped.length || str.length) palco.push(["Decreto Palchi", "Rientrano nel Decreto Palchi (D.I. 22/07/2014) le pedane oltre 2 m o che reggono una copertura o delle americane, e travi o graticci su stativi oltre 6 m o su torri oltre 8 m: lo verifica chi monta."]);
   var sito=[
     ["Dimensioni del luogo e movimentazione del materiale", "Allegato I, a)"],
     ["Portanza del terreno o della pavimentazione", "Allegato I, b)"],
