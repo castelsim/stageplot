@@ -4894,3 +4894,10 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
   /* telefono: gli stessi pannelli restano elenchi dentro «Opzioni», come le righe di prima */
   .pdf-export.m1 .px-altre .px-altre-in.px-sez{display:flex;flex-direction:column;gap:6px}
 }
+@media (min-width:881px), (min-width:721px) and (min-height:501px){
+  /* pannello corto: «Fatto» in alto a destra sopra il contenuto (non una riga a sé), spazi più stretti: l'anteprima sotto resta alta */
+  .pdf-export:not(.m1) .px-corto[open] .px-altre-in{padding:10px 12px;gap:6px}
+  .pdf-export:not(.m1) .px-corto[open] .px-bar{position:absolute;top:0;right:0;margin:0;padding:0;border:0;background:none;z-index:1}
+  .pdf-export:not(.m1) .px-corto[open] .px-bar .px-tabs-fatto{min-height:28px;padding:0 10px;font-size:13px;border-radius:0 var(--r-md) 0 var(--r-md)}
+  .pdf-export:not(.m1) .px-corto[open] .px-altre-in>.px-riga:first-of-type{padding-right:76px}
+}

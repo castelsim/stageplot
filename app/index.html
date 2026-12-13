@@ -24,7 +24,7 @@
      due release nello stesso giorno restano distinguibili in telemetria e supporto. In locale/dev
      resta il placeholder. La sentinella del VALORE è distinta dall'identificatore window.__BUILD_ID__
      così il sed della CI non tocca il nome della variabile. -->
-<script>window.__APP_VERSION__="2026.12.12";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
+<script>window.__APP_VERSION__="2026.12.13";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
 <script>/* Handler globale errori (audit R1): un'eccezione non gestita non deve lasciare l'UI muta.
   Log in console + un avviso discreto (throttled), rassicurando che il lavoro non è andato perso.
   Ignora il rumore: "Script error." cross-origin ed errori di caricamento risorse (img/script/link). */
@@ -4971,6 +4971,13 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
 @media (max-width:720px), (max-width:880px) and (max-height:500px){
   /* telefono: gli stessi pannelli restano elenchi dentro «Opzioni», come le righe di prima */
   .pdf-export.m1 .px-altre .px-altre-in.px-sez{display:flex;flex-direction:column;gap:6px}
+}
+@media (min-width:881px), (min-width:721px) and (min-height:501px){
+  /* pannello corto: «Fatto» in alto a destra sopra il contenuto (non una riga a sé), spazi più stretti: l'anteprima sotto resta alta */
+  .pdf-export:not(.m1) .px-corto[open] .px-altre-in{padding:10px 12px;gap:6px}
+  .pdf-export:not(.m1) .px-corto[open] .px-bar{position:absolute;top:0;right:0;margin:0;padding:0;border:0;background:none;z-index:1}
+  .pdf-export:not(.m1) .px-corto[open] .px-bar .px-tabs-fatto{min-height:28px;padding:0 10px;font-size:13px;border-radius:0 var(--r-md) 0 var(--r-md)}
+  .pdf-export:not(.m1) .px-corto[open] .px-altre-in>.px-riga:first-of-type{padding-right:76px}
 }
 </style>
 <!-- Libreria icone SVG (~1,7 MB) estratta dal monolite e caricata ASYNC per l'LCP: non blocca il primo render; popola LIB_ICONS e fa re-render quando arriva -->
