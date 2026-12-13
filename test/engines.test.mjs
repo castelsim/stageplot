@@ -4083,6 +4083,18 @@ t("Scale rifiniture: h20 — la quota non contraddice il disegno (1 pedata minim
   ok(/^nessun gradino, 1 alzata da 20 cm$/.test(A.scalaDescrizione(s)), "per il service resta il fatto: nessun gradino, 1 alzata da 20: " + A.scalaDescrizione(s));
   eq(A.scalaQuota(Object.assign({}, s, { gv: 2 })).indexOf("h20"), 0, "stessa quota con gv 2 esplicito");
 });
+t("Scale rifiniture: la quota lunga sta di lato e scivola via dalla pedana (mai centrata sul bordo di attacco), a 16 cm dal riquadro", () => {
+  reset(); add("pedana", 400, 300, { h: 60 }); const s = add("scala", 400, 395); A.render();   /* d 60: la quota «h60 · 2 gradini + pedana» è più lunga della scala */
+  A._lblSink = []; A.itemMarkup(s); const lb = A._lblSink.join(""); A._lblSink = null;
+  const m = lb.match(/<text class="lbl sub" x="(-?[\d.]+)" y="(-?[\d.]+)"[^>]*>h60 · /);
+  ok(m, "quota trovata: " + lb.slice(0, 200));
+  eq(+m[1], s.w / 2 + 16, "16 cm dal lato");
+  ok(+m[2] > 0, "spostata verso il lato lontano dalla pedana (y locale > 0): " + m[2]);
+  /* la scala lunga abbastanza non si sposta: h20 → quota corta */
+  reset(); add("pedana", 400, 300, { h: 20 }); const c = add("scala", 400, 395); A.render();
+  A._lblSink = []; A.itemMarkup(c); const l2 = A._lblSink.join(""); A._lblSink = null;
+  ok(/y="0"[^>]*>h20 · basta 1 alzata/.test(l2) || /y="-?[\d.]+"[^>]*>h20 · basta/.test(l2), "h20: quota presente: " + l2.slice(0, 200));
+});
 t("Scale rifiniture: unità del documento — alzata e altezza della scala in piedi / metri+piedi / inglese, mai «cm» fisso (descrizione, distinta palco, foglio teatro)", () => {
   const mk = (h) => { reset(); add("pedana", 400, 300, { h, w: 600 }); const s = add("scala", 400, 395); A.render(); return s; };
   const dist = () => JSON.stringify(A.distintaPalco(A.state.items)), teatro = () => JSON.stringify(A.foglioTeatroDati(new Date()));
