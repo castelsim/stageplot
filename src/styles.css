@@ -2944,6 +2944,9 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
 #viewBar .vb-badge{font-size:11px;color:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:2px 9px;white-space:nowrap}
 #viewBar #viewCopy{background:var(--accent);color:#fff;border:none;border-radius:var(--r-md);padding:8px 15px;font-weight:700;font-size:13px;cursor:pointer}
 #viewBar #viewCopy:hover{background:var(--accent-strong)}
+#viewBar #viewPdf{background:#fff;color:var(--accent-strong,#1d4ed8);border:1px solid #fff;border-radius:var(--r-md);padding:8px 15px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
+#viewBar #viewPdf:hover{background:#e0e7ff}
+#viewBar #viewPdf:disabled{opacity:.7;cursor:progress}
 /* VISTA SOLA LETTURA su telefono (24/11): la barra del viewer era coperta dall'intestazione mobile (#mTop, z-index pari e dopo
    nel DOM) e, con tutti i pezzi su una riga, «Crea una copia» finiva fuori schermo (x 442 su 390). In sola lettura #mTop
    (titolo + annulla/ripeti, inutili a chi guarda) non serve: la barra scura è l'unica intestazione, su una riga sola, col
@@ -2955,6 +2958,8 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
   body.viewmode #viewBar #viewRole{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
   body.viewmode #viewBar .vb-badge,body.viewmode #viewBar #viewStatus,body.viewmode #viewBar #viewPresence,body.viewmode #viewBar #viewMeta{display:none}
   body.viewmode #viewBar #viewCopy{padding:6px 11px;min-height:32px;white-space:nowrap;font-size:12px}
+  body.viewmode #viewBar #viewPdf{padding:6px 11px;min-height:32px;font-size:12px}
+  body.viewmode #viewBar .vb-cta{display:none}   /* da telefono la barra tiene marchio + «Scarica PDF» + «Crea una copia»: lo slogan non ci sta (13/12) */
   body.viewmode #viewBar .vb-brand{gap:6px}
 }
 
