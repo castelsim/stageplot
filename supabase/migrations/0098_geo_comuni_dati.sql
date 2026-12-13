@@ -1,4 +1,4 @@
--- 0098 — «Professionisti in zona», lotto 1: i dati di geo_comuni (7810 comuni). FILE GENERATO: non si modifica a mano.
+-- 0098 — «Professionisti in zona», lotto 1: i dati di geo_comuni (7829 comuni). FILE GENERATO: non si modifica a mano.
 -- Si rigenera con `node professionisti/dati/genera.mjs` dal file `professionisti/dati/comuni.csv`; il test
 -- `test/professionisti-dati.test.mjs` fallisce se non sono allineati.
 --
@@ -550,6 +550,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('004060', 'Celle di Macra', 'CN', 'Piemonte', 44.5197, 7.2919),
   ('004061', 'Centallo', 'CN', 'Piemonte', 44.5015, 7.5878),
   ('004062', 'Ceresole Alba', 'CN', 'Piemonte', 44.7997, 7.8224),
+  ('004063', 'Cerretto Langhe', 'CN', 'Piemonte', 44.5748, 8.0979),
   ('004064', 'Cervasca', 'CN', 'Piemonte', 44.3809, 7.4712),
   ('004065', 'Cervere', 'CN', 'Piemonte', 44.6343, 7.7888),
   ('004066', 'Ceva', 'CN', 'Piemonte', 44.3851, 8.0277),
@@ -1011,11 +1012,11 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('006162', 'Silvano d''Orba', 'AL', 'Piemonte', 44.6858, 8.6718),
   ('006163', 'Solero', 'AL', 'Piemonte', 44.9184, 8.5075),
   ('006164', 'Solonghello', 'AL', 'Piemonte', 45.1291, 8.2832),
-  ('006165', 'Spigno Monferrato', 'AL', 'Piemonte', 44.5431, 8.3339),
-  ('006166', 'Spineto Scrivia', 'AL', 'Piemonte', 44.8374, 8.8738)
+  ('006165', 'Spigno Monferrato', 'AL', 'Piemonte', 44.5431, 8.3339)
 on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
 
 insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
+  ('006166', 'Spineto Scrivia', 'AL', 'Piemonte', 44.8374, 8.8738),
   ('006167', 'Stazzano', 'AL', 'Piemonte', 44.7273, 8.8685),
   ('006168', 'Strevi', 'AL', 'Piemonte', 44.6999, 8.5247),
   ('006169', 'Tagliolo Monferrato', 'AL', 'Piemonte', 44.6383, 8.6659),
@@ -1041,6 +1042,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('006189', 'Volpeglino', 'AL', 'Piemonte', 44.893, 8.9595),
   ('006190', 'Voltaggio', 'AL', 'Piemonte', 44.6209, 8.8427),
   ('006191', 'Cassano Spinola', 'AL', 'Piemonte', 44.7656, 8.8623),
+  ('006193', 'Lu e Cuccaro Monferrato', 'AL', 'Piemonte', 44.9937, 8.4575),
   ('007001', 'Allein', 'AO', 'Valle d''Aosta/Vallée d''Aoste', 45.8072, 7.2726),
   ('007002', 'Antey-Saint-André', 'AO', 'Valle d''Aosta/Vallée d''Aoste', 45.7235, 7.577),
   ('007003', 'Aosta', 'AO', 'Valle d''Aosta/Vallée d''Aoste', 45.7376, 7.3172),
@@ -1117,6 +1119,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('007074', 'Villeneuve', 'AO', 'Valle d''Aosta/Vallée d''Aoste', 45.702, 7.2068),
   ('008001', 'Airole', 'IM', 'Liguria', 43.8709, 7.5541),
   ('008002', 'Apricale', 'IM', 'Liguria', 43.8803, 7.6599),
+  ('008003', 'Aquila d''Arroscia', 'IM', 'Liguria', 44.0859, 8.0052),
   ('008004', 'Armo', 'IM', 'Liguria', 44.0877, 7.9154),
   ('008005', 'Aurigo', 'IM', 'Liguria', 43.9828, 7.9234),
   ('008006', 'Badalucco', 'IM', 'Liguria', 43.9168, 7.8458),
@@ -1135,6 +1138,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('008020', 'Chiusavecchia', 'IM', 'Liguria', 43.9673, 7.9844),
   ('008021', 'Cipressa', 'IM', 'Liguria', 43.852, 7.9314),
   ('008022', 'Civezza', 'IM', 'Liguria', 43.8798, 7.9516),
+  ('008023', 'Cosio d''Arroscia', 'IM', 'Liguria', 44.0774, 7.8324),
   ('008024', 'Costarainera', 'IM', 'Liguria', 43.8548, 7.9411),
   ('008025', 'Diano Arentino', 'IM', 'Liguria', 43.9496, 8.0416),
   ('008026', 'Diano Castello', 'IM', 'Liguria', 43.9242, 8.066),
@@ -1511,14 +1515,14 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('013041', 'Cantù', 'CO', 'Lombardia', 45.741, 9.1308),
   ('013042', 'Canzo', 'CO', 'Lombardia', 45.8487, 9.2706),
   ('013043', 'Capiago Intimiano', 'CO', 'Lombardia', 45.7478, 8.9969),
-  ('013044', 'Carate Urio', 'CO', 'Lombardia', 45.8718, 9.1221),
-  ('013045', 'Carbonate', 'CO', 'Lombardia', 45.6851, 8.9381),
-  ('013046', 'Carimate', 'CO', 'Lombardia', 45.7066, 9.1075),
-  ('013047', 'Carlazzo', 'CO', 'Lombardia', 46.0422, 9.165),
-  ('013048', 'Carugo', 'CO', 'Lombardia', 45.7085, 9.1968)
+  ('013044', 'Carate Urio', 'CO', 'Lombardia', 45.8718, 9.1221)
 on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
 
 insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
+  ('013045', 'Carbonate', 'CO', 'Lombardia', 45.6851, 8.9381),
+  ('013046', 'Carimate', 'CO', 'Lombardia', 45.7066, 9.1075),
+  ('013047', 'Carlazzo', 'CO', 'Lombardia', 46.0422, 9.165),
+  ('013048', 'Carugo', 'CO', 'Lombardia', 45.7085, 9.1968),
   ('013052', 'Caslino d''Erba', 'CO', 'Lombardia', 45.839, 9.2255),
   ('013053', 'Casnate con Bernate', 'CO', 'Lombardia', 45.7563, 9.0726),
   ('013055', 'Cassina Rizzardi', 'CO', 'Lombardia', 45.7523, 9.0245),
@@ -2014,14 +2018,14 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('016179', 'Ranzanico', 'BG', 'Lombardia', 45.7884, 9.9351),
   ('016180', 'Riva di Solto', 'BG', 'Lombardia', 45.7742, 10.0394),
   ('016182', 'Rogno', 'BG', 'Lombardia', 45.8566, 10.1322),
-  ('016183', 'Romano di Lombardia', 'BG', 'Lombardia', 45.5208, 9.7544),
-  ('016184', 'Roncobello', 'BG', 'Lombardia', 45.9557, 9.7523),
-  ('016185', 'Roncola', 'BG', 'Lombardia', 45.7687, 9.5607),
-  ('016186', 'Rota d''Imagna', 'BG', 'Lombardia', 45.8269, 9.5135),
-  ('016187', 'Rovetta', 'BG', 'Lombardia', 45.8918, 9.9821)
+  ('016183', 'Romano di Lombardia', 'BG', 'Lombardia', 45.5208, 9.7544)
 on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
 
 insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
+  ('016184', 'Roncobello', 'BG', 'Lombardia', 45.9557, 9.7523),
+  ('016185', 'Roncola', 'BG', 'Lombardia', 45.7687, 9.5607),
+  ('016186', 'Rota d''Imagna', 'BG', 'Lombardia', 45.8269, 9.5135),
+  ('016187', 'Rovetta', 'BG', 'Lombardia', 45.8918, 9.9821),
   ('016188', 'San Giovanni Bianco', 'BG', 'Lombardia', 45.8734, 9.6542),
   ('016189', 'San Paolo d''Argon', 'BG', 'Lombardia', 45.6884, 9.8023),
   ('016190', 'San Pellegrino Terme', 'BG', 'Lombardia', 45.8344, 9.6675),
@@ -2241,6 +2245,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('017155', 'Prevalle', 'BS', 'Lombardia', 45.5514, 10.4221),
   ('017156', 'Provaglio d''Iseo', 'BS', 'Lombardia', 45.6354, 10.0447),
   ('017157', 'Provaglio Val Sabbia', 'BS', 'Lombardia', 45.6888, 10.434),
+  ('017158', 'Puegnago del Garda', 'BS', 'Lombardia', 45.5668, 10.5098),
   ('017159', 'Quinzano d''Oglio', 'BS', 'Lombardia', 45.3143, 10.0079),
   ('017160', 'Remedello', 'BS', 'Lombardia', 45.2784, 10.372),
   ('017161', 'Rezzato', 'BS', 'Lombardia', 45.5118, 10.3173),
@@ -2516,15 +2521,15 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('019044', 'Formigara', 'CR', 'Lombardia', 45.2231, 9.7708),
   ('019045', 'Gabbioneta-Binanuova', 'CR', 'Lombardia', 45.1435, 10.2792),
   ('019046', 'Gadesco-Pieve Delmona', 'CR', 'Lombardia', 45.1435, 10.2792),
-  ('019047', 'Genivolta', 'CR', 'Lombardia', 45.3326, 9.8773),
+  ('019047', 'Genivolta', 'CR', 'Lombardia', 45.3326, 9.8773)
+on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
+
+insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('019048', 'Gerre de'' Caprioli', 'CR', 'Lombardia', 45.0904, 10.0508),
   ('019049', 'Gombito', 'CR', 'Lombardia', 45.2619, 9.7286),
   ('019050', 'Grontardo', 'CR', 'Lombardia', 45.2014, 10.1515),
   ('019051', 'Grumello Cremonese ed Uniti', 'CR', 'Lombardia', 45.2087, 9.869),
-  ('019052', 'Gussola', 'CR', 'Lombardia', 45.0117, 10.3489)
-on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
-
-insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
+  ('019052', 'Gussola', 'CR', 'Lombardia', 45.0117, 10.3489),
   ('019053', 'Isola Dovarese', 'CR', 'Lombardia', 45.1729, 10.3088),
   ('019054', 'Izano', 'CR', 'Lombardia', 45.3555, 9.7514),
   ('019055', 'Madignano', 'CR', 'Lombardia', 45.3451, 9.7227),
@@ -2649,7 +2654,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('020068', 'Villimpenta', 'MN', 'Lombardia', 45.1411, 11.0317),
   ('020070', 'Volta Mantovana', 'MN', 'Lombardia', 45.3219, 10.6589),
   ('020071', 'Borgo Virgilio', 'MN', 'Lombardia', 45.0867, 10.7803),
-  ('021001', 'Aldino/Aldein', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.3658, 11.3551),
+  ('021001', 'Aldino/Aldein', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.6304, 11.4693),
   ('021002', 'Andriano/Andrian', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.5176, 11.2314),
   ('021003', 'Anterivo/Altrei', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.2781, 11.3666),
   ('021004', 'Appiano sulla strada del vino/Eppan an der Weinstraße', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.4607, 11.2699),
@@ -2681,7 +2686,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('021030', 'Falzes/Pfalzen', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.8136, 11.8831),
   ('021031', 'Fiè allo Sciliar/Völs am Schlern', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.5167, 11.5013),
   ('021032', 'Fortezza/Franzensfeste', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.7896, 11.61),
-  ('021033', 'Funes/Villnöß', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.6304, 11.4693),
+  ('021033', 'Funes/Villnöß', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.5907, 11.4295),
   ('021034', 'Gais/Gais', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.8366, 11.9493),
   ('021035', 'Gargazzone/Gargazon', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.5846, 11.2016),
   ('021036', 'Glorenza/Glurns', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.671, 10.5568),
@@ -2717,7 +2722,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('021066', 'Postal/Burgstall', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.6095, 11.1931),
   ('021067', 'Prato allo Stelvio/Prad am Stilfserjoch', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.619, 10.5914),
   ('021068', 'Predoi/Prettau', 'BZ', 'Trentino-Alto Adige/Südtirol', 47.0403, 12.1066),
-  ('021069', 'Proves/Proveis', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.6304, 11.4693),
+  ('021069', 'Proves/Proveis', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.4777, 11.0223),
   ('021070', 'Racines/Ratschings', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.8667, 11.3),
   ('021071', 'Rasun-Anterselva/Rasen-Antholz', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.7953, 11.9114),
   ('021072', 'Renon/Ritten', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.505, 11.4156),
@@ -2725,7 +2730,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('021074', 'Rio di Pusteria/Mühlbach', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.8474, 11.9806),
   ('021075', 'Rodengo/Rodeneck', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.8, 11.7),
   ('021076', 'Salorno sulla strada del vino/Salurn an der Weinstraße', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.2406, 11.2119),
-  ('021077', 'San Candido/Innichen', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.5041, 11.3975),
+  ('021077', 'San Candido/Innichen', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.7324, 12.2785),
   ('021079', 'San Genesio Atesino/Jenesien', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.5346, 11.3297),
   ('021080', 'San Leonardo in Passiria/St. Leonhard in Passeier', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.8128, 11.2458),
   ('021081', 'San Lorenzo di Sebato/St. Lorenzen', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.7851, 11.9081),
@@ -2747,16 +2752,16 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('021098', 'Termeno sulla strada del vino/Tramin an der Weinstraße', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.5907, 11.4295),
   ('021099', 'Tesimo/Tisens', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.5654, 11.1694),
   ('021100', 'Tires/Tiers', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.4682, 11.527),
-  ('021101', 'Tirolo/Tirol', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.6461, 11.17),
+  ('021101', 'Tirolo/Tirol', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.691, 11.1543),
   ('021102', 'Trodena nel parco naturale/Truden im Naturpark', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.3218, 11.3498),
   ('021103', 'Tubre/Taufers im Münstertal', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.644, 10.4633),
   ('021104', 'Ultimo/Ulten', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.7235, 10.5576),
   ('021105', 'Vadena/Pfatten', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.4136, 11.305),
   ('021106', 'Valdaora/Olang', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.7603, 12.0295),
   ('021107', 'Val di Vizze/Pfitsch', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.9, 11.4651),
-  ('021108', 'Valle Aurina/Ahrntal', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.7953, 11.9114),
+  ('021108', 'Valle Aurina/Ahrntal', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.7758, 11.9383),
   ('021109', 'Valle di Casies/Gsies', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.7953, 11.9114),
-  ('021110', 'Vandoies/Vintl', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.7953, 11.9114),
+  ('021110', 'Vandoies/Vintl', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.7758, 11.9383),
   ('021111', 'Varna/Vahrn', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.739, 11.6375),
   ('021112', 'Verano/Vöran', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.6044, 11.2256),
   ('021113', 'Villabassa/Niederdorf', 'BZ', 'Trentino-Alto Adige/Südtirol', 46.7378, 12.1727),
@@ -3019,15 +3024,15 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('024004', 'Altavilla Vicentina', 'VI', 'Veneto', 45.5133, 11.4688),
   ('024005', 'Altissimo', 'VI', 'Veneto', 45.6143, 11.2519),
   ('024006', 'Arcugnano', 'VI', 'Veneto', 45.4958, 11.5477),
-  ('024007', 'Arsiero', 'VI', 'Veneto', 45.8042, 11.3558),
+  ('024007', 'Arsiero', 'VI', 'Veneto', 45.8042, 11.3558)
+on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
+
+insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('024008', 'Arzignano', 'VI', 'Veneto', 45.5203, 11.3345),
   ('024009', 'Asiago', 'VI', 'Veneto', 45.8759, 11.5122),
   ('024010', 'Asigliano Veneto', 'VI', 'Veneto', 45.3047, 11.4464),
   ('024012', 'Bassano del Grappa', 'VI', 'Veneto', 45.7666, 11.7274),
-  ('024013', 'Bolzano Vicentino', 'VI', 'Veneto', 45.6022, 11.622)
-on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
-
-insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
+  ('024013', 'Bolzano Vicentino', 'VI', 'Veneto', 45.6022, 11.622),
   ('024014', 'Breganze', 'VI', 'Veneto', 45.7049, 11.5607),
   ('024015', 'Brendola', 'VI', 'Veneto', 45.4785, 11.4395),
   ('024016', 'Bressanvido', 'VI', 'Veneto', 45.6465, 11.6344),
@@ -3082,6 +3087,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('024076', 'Pedemonte', 'VI', 'Veneto', 45.594, 11.4754),
   ('024077', 'Pianezze', 'VI', 'Veneto', 45.7414, 11.627),
   ('024078', 'Piovene Rocchette', 'VI', 'Veneto', 45.756, 11.4327),
+  ('024079', 'Pojana Maggiore', 'VI', 'Veneto', 45.2904, 11.5025),
   ('024080', 'Posina', 'VI', 'Veneto', 45.7911, 11.2624),
   ('024081', 'Pove del Grappa', 'VI', 'Veneto', 45.7982, 11.7299),
   ('024082', 'Pozzoleone', 'VI', 'Veneto', 45.6496, 11.671),
@@ -3290,6 +3296,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('027016', 'Fossalta di Portogruaro', 'VE', 'Veneto', 45.7933, 12.91),
   ('027017', 'Fossò', 'VE', 'Veneto', 45.3858, 12.0463),
   ('027018', 'Gruaro', 'VE', 'Veneto', 45.8347, 12.8411),
+  ('027019', 'Jesolo', 'VE', 'Veneto', 45.5331, 12.6447),
   ('027020', 'Marcon', 'VE', 'Veneto', 45.5644, 12.2989),
   ('027021', 'Martellago', 'VE', 'Veneto', 45.5438, 12.1636),
   ('027022', 'Meolo', 'VE', 'Veneto', 45.6197, 12.4524),
@@ -3306,6 +3313,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('027033', 'San Donà di Piave', 'VE', 'Veneto', 45.6302, 12.5681),
   ('027034', 'San Michele al Tagliamento', 'VE', 'Veneto', 45.7643, 12.9949),
   ('027035', 'Santa Maria di Sala', 'VE', 'Veneto', 45.507, 12.0357),
+  ('027036', 'San Stino di Livenza', 'VE', 'Veneto', 45.7256, 12.6897),
   ('027037', 'Scorzè', 'VE', 'Veneto', 45.5741, 12.1116),
   ('027038', 'Spinea', 'VE', 'Veneto', 45.4911, 12.155),
   ('027039', 'Stra', 'VE', 'Veneto', 45.4112, 12.0142),
@@ -3519,7 +3527,10 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('030057', 'Martignacco', 'UD', 'Friuli-Venezia Giulia', 46.0931, 13.1397),
   ('030058', 'Mereto di Tomba', 'UD', 'Friuli-Venezia Giulia', 46.0513, 13.0443),
   ('030059', 'Moggio Udinese', 'UD', 'Friuli-Venezia Giulia', 46.4108, 13.2014),
-  ('030060', 'Moimacco', 'UD', 'Friuli-Venezia Giulia', 46.0915, 13.3727),
+  ('030060', 'Moimacco', 'UD', 'Friuli-Venezia Giulia', 46.0915, 13.3727)
+on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
+
+insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('030061', 'Montenars', 'UD', 'Friuli-Venezia Giulia', 46.2511, 13.1694),
   ('030062', 'Mortegliano', 'UD', 'Friuli-Venezia Giulia', 45.9455, 13.1726),
   ('030063', 'Moruzzo', 'UD', 'Friuli-Venezia Giulia', 46.1197, 13.124),
@@ -3527,10 +3538,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('030065', 'Nimis', 'UD', 'Friuli-Venezia Giulia', 46.2066, 13.2678),
   ('030066', 'Osoppo', 'UD', 'Friuli-Venezia Giulia', 46.2554, 13.0845),
   ('030067', 'Ovaro', 'UD', 'Friuli-Venezia Giulia', 46.4841, 12.867),
-  ('030068', 'Pagnacco', 'UD', 'Friuli-Venezia Giulia', 46.1146, 13.1838)
-on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
-
-insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
+  ('030068', 'Pagnacco', 'UD', 'Friuli-Venezia Giulia', 46.1146, 13.1838),
   ('030069', 'Palazzolo dello Stella', 'UD', 'Friuli-Venezia Giulia', 45.7982, 13.0878),
   ('030070', 'Palmanova', 'UD', 'Friuli-Venezia Giulia', 45.9054, 13.31),
   ('030071', 'Paluzza', 'UD', 'Friuli-Venezia Giulia', 46.532, 13.0159),
@@ -3552,6 +3560,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('030087', 'Ragogna', 'UD', 'Friuli-Venezia Giulia', 46.0864, 13.0454),
   ('030088', 'Ravascletto', 'UD', 'Friuli-Venezia Giulia', 46.525, 12.9214),
   ('030089', 'Raveo', 'UD', 'Friuli-Venezia Giulia', 46.4339, 12.8716),
+  ('030090', 'Reana del Rojale', 'UD', 'Friuli-Venezia Giulia', 46.1373, 13.2232),
   ('030091', 'Remanzacco', 'UD', 'Friuli-Venezia Giulia', 46.0854, 13.3236),
   ('030092', 'Resia', 'UD', 'Friuli-Venezia Giulia', 46.3736, 13.3066),
   ('030093', 'Resiutta', 'UD', 'Friuli-Venezia Giulia', 46.3937, 13.218),
@@ -3595,6 +3604,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('030136', 'Zuglio', 'UD', 'Friuli-Venezia Giulia', 46.4583, 13.0259),
   ('030137', 'Forgaria nel Friuli', 'UD', 'Friuli-Venezia Giulia', 46.2204, 12.9747),
   ('030188', 'Rivignano Teor', 'UD', 'Friuli-Venezia Giulia', 45.8504, 13.0597),
+  ('030189', 'Sappada', 'UD', 'Friuli-Venezia Giulia', 46.5666, 12.6842),
   ('030190', 'Fiumicello Villa Vicentina', 'UD', 'Friuli-Venezia Giulia', 45.792, 13.4096),
   ('031001', 'Capriva del Friuli', 'GO', 'Friuli-Venezia Giulia', 45.9409, 13.5142),
   ('031002', 'Cormons', 'GO', 'Friuli-Venezia Giulia', 45.9553, 13.4668),
@@ -3743,6 +3753,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('035029', 'Poviglio', 'RE', 'Emilia-Romagna', 44.8423, 10.5394),
   ('035030', 'Quattro Castella', 'RE', 'Emilia-Romagna', 44.635, 10.4743),
   ('035032', 'Reggiolo', 'RE', 'Emilia-Romagna', 44.9182, 10.8102),
+  ('035033', 'Reggio nell''Emilia', 'RE', 'Emilia-Romagna', 44.6983, 10.6312),
   ('035034', 'Rio Saliceto', 'RE', 'Emilia-Romagna', 44.8115, 10.8041),
   ('035035', 'Rolo', 'RE', 'Emilia-Romagna', 44.8848, 10.8596),
   ('035036', 'Rubiera', 'RE', 'Emilia-Romagna', 44.6516, 10.7794),
@@ -4019,7 +4030,10 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('043003', 'Appignano', 'MC', 'Marche', 43.3628, 13.3477),
   ('043004', 'Belforte del Chienti', 'MC', 'Marche', 43.1643, 13.2432),
   ('043005', 'Bolognola', 'MC', 'Marche', 42.9932, 13.2268),
-  ('043006', 'Caldarola', 'MC', 'Marche', 43.1428, 13.2237),
+  ('043006', 'Caldarola', 'MC', 'Marche', 43.1428, 13.2237)
+on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
+
+insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('043007', 'Camerino', 'MC', 'Marche', 43.1387, 13.0678),
   ('043008', 'Camporotondo di Fiastrone', 'MC', 'Marche', 43.132, 13.2663),
   ('043009', 'Castelraimondo', 'MC', 'Marche', 43.2085, 13.0549),
@@ -4030,10 +4044,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('043014', 'Colmurano', 'MC', 'Marche', 43.1649, 13.3591),
   ('043015', 'Corridonia', 'MC', 'Marche', 43.2468, 13.5069),
   ('043016', 'Esanatoglia', 'MC', 'Marche', 43.2525, 12.9493),
-  ('043017', 'Fiastra', 'MC', 'Marche', 43.0368, 13.1539)
-on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
-
-insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
+  ('043017', 'Fiastra', 'MC', 'Marche', 43.0368, 13.1539),
   ('043019', 'Fiuminata', 'MC', 'Marche', 43.1677, 12.9528),
   ('043020', 'Gagliole', 'MC', 'Marche', 43.2381, 13.0678),
   ('043021', 'Gualdo', 'MC', 'Marche', 43.0667, 13.3333),
@@ -4522,7 +4533,10 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('056060', 'Vitorchiano', 'VT', 'Lazio', 42.4657, 12.1715),
   ('057001', 'Accumoli', 'RI', 'Lazio', 42.6948, 13.2476),
   ('057002', 'Amatrice', 'RI', 'Lazio', 42.6266, 13.2951),
-  ('057003', 'Antrodoco', 'RI', 'Lazio', 42.415, 13.0767),
+  ('057003', 'Antrodoco', 'RI', 'Lazio', 42.415, 13.0767)
+on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
+
+insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('057004', 'Ascrea', 'RI', 'Lazio', 42.1976, 12.9946),
   ('057005', 'Belmonte in Sabina', 'RI', 'Lazio', 42.3148, 12.8918),
   ('057006', 'Borbona', 'RI', 'Lazio', 42.5094, 13.1321),
@@ -4533,10 +4547,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('057011', 'Casaprota', 'RI', 'Lazio', 42.2518, 12.8043),
   ('057012', 'Casperia', 'RI', 'Lazio', 42.3387, 12.6702),
   ('057013', 'Castel di Tora', 'RI', 'Lazio', 42.2139, 12.9707),
-  ('057014', 'Castelnuovo di Farfa', 'RI', 'Lazio', 42.2319, 12.7431)
-on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
-
-insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
+  ('057014', 'Castelnuovo di Farfa', 'RI', 'Lazio', 42.2319, 12.7431),
   ('057015', 'Castel Sant''Angelo', 'RI', 'Lazio', 42.3937, 13.0274),
   ('057016', 'Cittaducale', 'RI', 'Lazio', 42.3866, 12.955),
   ('057017', 'Cittareale', 'RI', 'Lazio', 42.6162, 13.1579),
@@ -5025,7 +5036,10 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('062078', 'Sant''Arcangelo Trimonte', 'BN', 'Campania', 41.169, 14.9388),
   ('063001', 'Acerra', 'NA', 'Campania', 40.9448, 14.3714),
   ('063002', 'Afragola', 'NA', 'Campania', 40.923, 14.3094),
-  ('063003', 'Agerola', 'NA', 'Campania', 40.6377, 14.5388),
+  ('063003', 'Agerola', 'NA', 'Campania', 40.6377, 14.5388)
+on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
+
+insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('063004', 'Anacapri', 'NA', 'Campania', 40.5517, 14.2123),
   ('063005', 'Arzano', 'NA', 'Campania', 40.9096, 14.2652),
   ('063006', 'Bacoli', 'NA', 'Campania', 40.7967, 14.0735),
@@ -5036,10 +5050,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('063011', 'Caivano', 'NA', 'Campania', 40.9575, 14.3059),
   ('063012', 'Calvizzano', 'NA', 'Campania', 40.9078, 14.1858),
   ('063013', 'Camposano', 'NA', 'Campania', 40.9524, 14.5299),
-  ('063014', 'Capri', 'NA', 'Campania', 40.5507, 14.2426)
-on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
-
-insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
+  ('063014', 'Capri', 'NA', 'Campania', 40.5507, 14.2426),
   ('063015', 'Carbonara di Nola', 'NA', 'Campania', 40.8744, 14.5788),
   ('063016', 'Cardito', 'NA', 'Campania', 40.9459, 14.2995),
   ('063017', 'Casalnuovo di Napoli', 'NA', 'Campania', 40.9097, 14.3421),
@@ -5528,7 +5539,10 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('067024', 'Fano Adriano', 'TE', 'Abruzzo', 42.5523, 13.5376),
   ('067025', 'Giulianova', 'TE', 'Abruzzo', 42.7538, 13.9665),
   ('067026', 'Isola del Gran Sasso d''Italia', 'TE', 'Abruzzo', 42.5032, 13.6572),
-  ('067027', 'Montefino', 'TE', 'Abruzzo', 42.5455, 13.8848),
+  ('067027', 'Montefino', 'TE', 'Abruzzo', 42.5455, 13.8848)
+on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
+
+insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('067028', 'Montorio al Vomano', 'TE', 'Abruzzo', 42.5812, 13.6371),
   ('067029', 'Morro d''Oro', 'TE', 'Abruzzo', 42.6629, 13.9213),
   ('067030', 'Mosciano Sant''Angelo', 'TE', 'Abruzzo', 42.747, 13.8889),
@@ -5539,10 +5553,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('067035', 'Pineto', 'TE', 'Abruzzo', 42.6088, 14.0664),
   ('067036', 'Rocca Santa Maria', 'TE', 'Abruzzo', 42.7586, 13.6366),
   ('067037', 'Roseto degli Abruzzi', 'TE', 'Abruzzo', 42.6716, 14.0148),
-  ('067038', 'Sant''Egidio alla Vibrata', 'TE', 'Abruzzo', 42.8171, 13.7216)
-on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
-
-insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
+  ('067038', 'Sant''Egidio alla Vibrata', 'TE', 'Abruzzo', 42.8171, 13.7216),
   ('067039', 'Sant''Omero', 'TE', 'Abruzzo', 42.7901, 13.7891),
   ('067040', 'Silvi', 'TE', 'Abruzzo', 42.5498, 14.1176),
   ('067041', 'Teramo', 'TE', 'Abruzzo', 42.6612, 13.699),
@@ -6031,7 +6042,10 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('075094', 'Zollino', 'LE', 'Puglia', 40.2058, 18.2477),
   ('075095', 'San Cassiano', 'LE', 'Puglia', 40.0563, 18.3339),
   ('075096', 'Castro', 'LE', 'Puglia', 39.998, 18.419),
-  ('075097', 'Porto Cesareo', 'LE', 'Puglia', 40.2623, 17.899),
+  ('075097', 'Porto Cesareo', 'LE', 'Puglia', 40.2623, 17.899)
+on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
+
+insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('075098', 'Presicce-Acquarica', 'LE', 'Puglia', 39.9005, 18.2628),
   ('076001', 'Abriola', 'PZ', 'Basilicata', 40.5075, 15.8131),
   ('076002', 'Acerenza', 'PZ', 'Basilicata', 40.7939, 15.9381),
@@ -6042,10 +6056,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('076007', 'Avigliano', 'PZ', 'Basilicata', 40.7329, 15.72),
   ('076008', 'Balvano', 'PZ', 'Basilicata', 40.6495, 15.5135),
   ('076009', 'Banzi', 'PZ', 'Basilicata', 40.8606, 16.0098),
-  ('076010', 'Baragiano', 'PZ', 'Basilicata', 40.68, 15.594)
-on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
-
-insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
+  ('076010', 'Baragiano', 'PZ', 'Basilicata', 40.68, 15.594),
   ('076011', 'Barile', 'PZ', 'Basilicata', 40.9433, 15.6717),
   ('076012', 'Bella', 'PZ', 'Basilicata', 40.7606, 15.541),
   ('076013', 'Brienza', 'PZ', 'Basilicata', 40.4775, 15.6293),
@@ -6194,6 +6205,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('078025', 'Cariati', 'CS', 'Calabria', 39.4963, 16.9549),
   ('078026', 'Carolei', 'CS', 'Calabria', 39.2547, 16.2198),
   ('078027', 'Carpanzano', 'CS', 'Calabria', 39.1482, 16.3045),
+  ('078029', 'Cassano all''Ionio', 'CS', 'Calabria', 39.7814, 16.3274),
   ('078030', 'Castiglione Cosentino', 'CS', 'Calabria', 39.3527, 16.2882),
   ('078031', 'Castrolibero', 'CS', 'Calabria', 39.31, 16.1945),
   ('078032', 'Castroregio', 'CS', 'Calabria', 39.9922, 16.4785),
@@ -6447,6 +6459,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('080050', 'Melito di Porto Salvo', 'RC', 'Calabria', 37.9263, 15.7499),
   ('080051', 'Molochio', 'RC', 'Calabria', 38.3079, 16.0314),
   ('080052', 'Monasterace', 'RC', 'Calabria', 38.4532, 16.5516),
+  ('080053', 'Montebello Jonico', 'RC', 'Calabria', 37.9828, 15.758),
   ('080054', 'Motta San Giovanni', 'RC', 'Calabria', 38.0103, 15.7126),
   ('080055', 'Oppido Mamertina', 'RC', 'Calabria', 38.2934, 15.9839),
   ('080056', 'Palizzi', 'RC', 'Calabria', 37.9667, 15.9867),
@@ -6456,6 +6469,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('080060', 'Platì', 'RC', 'Calabria', 38.2215, 16.0453),
   ('080061', 'Polistena', 'RC', 'Calabria', 38.4054, 16.0733),
   ('080062', 'Portigliola', 'RC', 'Calabria', 38.2271, 16.2029),
+  ('080063', 'Reggio di Calabria', 'RC', 'Calabria', 38.1105, 15.6613),
   ('080064', 'Riace', 'RC', 'Calabria', 38.4183, 16.4812),
   ('080065', 'Rizziconi', 'RC', 'Calabria', 38.4099, 15.9597),
   ('080066', 'Roccaforte del Greco', 'RC', 'Calabria', 38.0475, 15.892),
@@ -6531,13 +6545,17 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('082015', 'Caltavuturo', 'PA', 'Sicilia', 37.8204, 13.8916),
   ('082016', 'Campofelice di Fitalia', 'PA', 'Sicilia', 37.8269, 13.4857),
   ('082017', 'Campofelice di Roccella', 'PA', 'Sicilia', 37.9927, 13.8765),
-  ('082018', 'Campofiorito', 'PA', 'Sicilia', 37.7537, 13.2687),
+  ('082018', 'Campofiorito', 'PA', 'Sicilia', 37.7537, 13.2687)
+on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
+
+insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('082019', 'Camporeale', 'PA', 'Sicilia', 37.8861, 13.1011),
   ('082020', 'Capaci', 'PA', 'Sicilia', 38.1711, 13.2393),
   ('082021', 'Carini', 'PA', 'Sicilia', 38.1324, 13.1827),
   ('082022', 'Castelbuono', 'PA', 'Sicilia', 37.9253, 14.0867),
   ('082023', 'Casteldaccia', 'PA', 'Sicilia', 38.0512, 13.5304),
   ('082024', 'Castellana Sicula', 'PA', 'Sicilia', 37.7869, 14.0391),
+  ('082025', 'Castronovo di Sicilia', 'PA', 'Sicilia', 37.6789, 13.6035),
   ('082026', 'Cefalà Diana', 'PA', 'Sicilia', 37.9156, 13.4633),
   ('082027', 'Cefalù', 'PA', 'Sicilia', 38.0386, 14.0228),
   ('082028', 'Cerda', 'PA', 'Sicilia', 37.9058, 13.815),
@@ -6545,10 +6563,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('082030', 'Ciminna', 'PA', 'Sicilia', 37.8976, 13.5597),
   ('082031', 'Cinisi', 'PA', 'Sicilia', 38.1608, 13.101),
   ('082032', 'Collesano', 'PA', 'Sicilia', 37.9181, 13.937),
-  ('082033', 'Contessa Entellina', 'PA', 'Sicilia', 37.7301, 13.1843)
-on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
-
-insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
+  ('082033', 'Contessa Entellina', 'PA', 'Sicilia', 37.7301, 13.1843),
   ('082034', 'Corleone', 'PA', 'Sicilia', 37.8134, 13.3017),
   ('082035', 'Ficarazzi', 'PA', 'Sicilia', 38.0923, 13.4639),
   ('082036', 'Gangi', 'PA', 'Sicilia', 37.7957, 14.2044),
@@ -7033,7 +7048,10 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('096055', 'Rosazza', 'BI', 'Piemonte', 45.6758, 7.9771),
   ('096056', 'Sagliano Micca', 'BI', 'Piemonte', 45.6258, 8.0433),
   ('096057', 'Sala Biellese', 'BI', 'Piemonte', 45.5086, 7.958),
-  ('096058', 'Salussola', 'BI', 'Piemonte', 45.4467, 8.111),
+  ('096058', 'Salussola', 'BI', 'Piemonte', 45.4467, 8.111)
+on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
+
+insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('096059', 'Sandigliano', 'BI', 'Piemonte', 45.522, 8.0766),
   ('096063', 'Sordevolo', 'BI', 'Piemonte', 45.5735, 7.9734),
   ('096064', 'Sostegno', 'BI', 'Piemonte', 45.6529, 8.2698),
@@ -7048,10 +7066,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('096075', 'Veglio', 'BI', 'Piemonte', 45.6406, 8.1141),
   ('096076', 'Verrone', 'BI', 'Piemonte', 45.5082, 8.1151),
   ('096077', 'Vigliano Biellese', 'BI', 'Piemonte', 45.5632, 8.1051),
-  ('096078', 'Villa del Bosco', 'BI', 'Piemonte', 45.6167, 8.2778)
-on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
-
-insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
+  ('096078', 'Villa del Bosco', 'BI', 'Piemonte', 45.6167, 8.2778),
   ('096079', 'Villanova Biellese', 'BI', 'Piemonte', 45.4816, 8.1943),
   ('096080', 'Viverone', 'BI', 'Piemonte', 45.4273, 8.0494),
   ('096081', 'Zimone', 'BI', 'Piemonte', 45.4491, 8.0373),
@@ -7227,6 +7242,8 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('099027', 'Talamello', 'RN', 'Emilia-Romagna', 43.9057, 12.2848),
   ('099028', 'Poggio Torriana', 'RN', 'Emilia-Romagna', 44.0095, 12.3996),
   ('099029', 'Montescudo-Monte Colombo', 'RN', 'Emilia-Romagna', 43.9175, 12.5408),
+  ('099030', 'Montecopiolo', 'RN', 'Emilia-Romagna', 43.806, 12.8612),
+  ('099031', 'Sassofeltrio', 'RN', 'Emilia-Romagna', 43.8921, 12.5097),
   ('100001', 'Cantagallo', 'PO', 'Toscana', 44.0221, 11.0797),
   ('100002', 'Carmignano', 'PO', 'Toscana', 43.8103, 11.0149),
   ('100003', 'Montemurlo', 'PO', 'Toscana', 43.9269, 11.0372),
@@ -7534,7 +7551,10 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('112044', 'Ploaghe', 'SS', 'Sardegna', 40.6707, 8.7496),
   ('112045', 'Porto Torres', 'SS', 'Sardegna', 40.8338, 8.4053),
   ('112046', 'Pozzomaggiore', 'SS', 'Sardegna', 40.3977, 8.6593),
-  ('112047', 'Putifigari', 'SS', 'Sardegna', 40.5614, 8.4606),
+  ('112047', 'Putifigari', 'SS', 'Sardegna', 40.5614, 8.4606)
+on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
+
+insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('112048', 'Romana', 'SS', 'Sardegna', 40.4844, 8.5857),
   ('112049', 'Santa Maria Coghinas', 'SS', 'Sardegna', 40.9042, 8.8638),
   ('112050', 'Sassari', 'SS', 'Sardegna', 40.7259, 8.5555),
@@ -7551,10 +7571,7 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('112061', 'Tula', 'SS', 'Sardegna', 40.7325, 8.9839),
   ('112062', 'Uri', 'SS', 'Sardegna', 40.6384, 8.4888),
   ('112063', 'Usini', 'SS', 'Sardegna', 40.6642, 8.5392),
-  ('112064', 'Valledoria', 'SS', 'Sardegna', 40.9287, 8.8232)
-on conflict (istat) do update set nome = excluded.nome, provincia = excluded.provincia, regione = excluded.regione, lat = excluded.lat, lng = excluded.lng;
-
-insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
+  ('112064', 'Valledoria', 'SS', 'Sardegna', 40.9287, 8.8232),
   ('112065', 'Viddalba', 'SS', 'Sardegna', 40.9126, 8.8901),
   ('112066', 'Villanova Monteleone', 'SS', 'Sardegna', 40.5026, 8.4711),
   ('113001', 'Aggius', 'OT', 'Sardegna', 40.9299, 9.0652),
@@ -7562,11 +7579,13 @@ insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
   ('113003', 'Alà dei Sardi', 'OT', 'Sardegna', 40.6501, 9.3278),
   ('113004', 'Arzachena', 'OT', 'Sardegna', 41.0762, 9.3905),
   ('113005', 'Badesi', 'OT', 'Sardegna', 40.9646, 8.8824),
+  ('113006', 'Berchidda', 'OT', 'Sardegna', 40.7848, 9.1651),
   ('113007', 'Bortigiadas', 'OT', 'Sardegna', 40.8917, 9.0435),
   ('113008', 'Buddusò', 'OT', 'Sardegna', 40.5772, 9.2584),
   ('113009', 'Budoni', 'OT', 'Sardegna', 40.7026, 9.7077),
   ('113010', 'Calangianus', 'OT', 'Sardegna', 40.9203, 9.1934),
   ('113011', 'Golfo Aranci', 'OT', 'Sardegna', 41.0065, 9.6145),
+  ('113012', 'La Maddalena', 'OT', 'Sardegna', 41.2142, 9.4083),
   ('113013', 'Loiri Porto San Paolo', 'OT', 'Sardegna', 40.8426, 9.4982),
   ('113014', 'Luogosanto', 'OT', 'Sardegna', 41.0468, 9.2055),
   ('113015', 'Luras', 'OT', 'Sardegna', 40.9364, 9.1748),

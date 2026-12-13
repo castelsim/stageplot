@@ -53,3 +53,8 @@ test("comuni 5: nessun comune è lontano dal centro della sua provincia (abbinam
   }
   assert.deepEqual(fuori, [], "troppo lontani dalla loro provincia");
 });
+
+test("comuni 6: i comuni di lavoro indispensabili ci sono, con la provincia giusta", () => {
+  const attesi = { "Jesolo": "VE", "Reggio nell'Emilia": "RE", "Reggio di Calabria": "RC", "Castelfranco Veneto": "TV", "Cassola": "VI", "Roma": "RM", "Milano": "MI", "Sappada": "UD" };
+  for (const [n, p] of Object.entries(attesi)) assert.equal(comuni.find((c) => c.nome === n)?.provincia, p, n);
+});

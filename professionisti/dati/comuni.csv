@@ -536,6 +536,7 @@ istat,nome,provincia,regione,lat,lng
 004060,Celle di Macra,CN,Piemonte,44.5197,7.2919
 004061,Centallo,CN,Piemonte,44.5015,7.5878
 004062,Ceresole Alba,CN,Piemonte,44.7997,7.8224
+004063,Cerretto Langhe,CN,Piemonte,44.5748,8.0979
 004064,Cervasca,CN,Piemonte,44.3809,7.4712
 004065,Cervere,CN,Piemonte,44.6343,7.7888
 004066,Ceva,CN,Piemonte,44.3851,8.0277
@@ -1024,6 +1025,7 @@ istat,nome,provincia,regione,lat,lng
 006189,Volpeglino,AL,Piemonte,44.8930,8.9595
 006190,Voltaggio,AL,Piemonte,44.6209,8.8427
 006191,Cassano Spinola,AL,Piemonte,44.7656,8.8623
+006193,Lu e Cuccaro Monferrato,AL,Piemonte,44.9937,8.4575
 007001,Allein,AO,Valle d'Aosta/Vallée d'Aoste,45.8072,7.2726
 007002,Antey-Saint-André,AO,Valle d'Aosta/Vallée d'Aoste,45.7235,7.5770
 007003,Aosta,AO,Valle d'Aosta/Vallée d'Aoste,45.7376,7.3172
@@ -1100,6 +1102,7 @@ istat,nome,provincia,regione,lat,lng
 007074,Villeneuve,AO,Valle d'Aosta/Vallée d'Aoste,45.7020,7.2068
 008001,Airole,IM,Liguria,43.8709,7.5541
 008002,Apricale,IM,Liguria,43.8803,7.6599
+008003,Aquila d'Arroscia,IM,Liguria,44.0859,8.0052
 008004,Armo,IM,Liguria,44.0877,7.9154
 008005,Aurigo,IM,Liguria,43.9828,7.9234
 008006,Badalucco,IM,Liguria,43.9168,7.8458
@@ -1118,6 +1121,7 @@ istat,nome,provincia,regione,lat,lng
 008020,Chiusavecchia,IM,Liguria,43.9673,7.9844
 008021,Cipressa,IM,Liguria,43.8520,7.9314
 008022,Civezza,IM,Liguria,43.8798,7.9516
+008023,Cosio d'Arroscia,IM,Liguria,44.0774,7.8324
 008024,Costarainera,IM,Liguria,43.8548,7.9411
 008025,Diano Arentino,IM,Liguria,43.9496,8.0416
 008026,Diano Castello,IM,Liguria,43.9242,8.0660
@@ -2218,6 +2222,7 @@ istat,nome,provincia,regione,lat,lng
 017155,Prevalle,BS,Lombardia,45.5514,10.4221
 017156,Provaglio d'Iseo,BS,Lombardia,45.6354,10.0447
 017157,Provaglio Val Sabbia,BS,Lombardia,45.6888,10.4340
+017158,Puegnago del Garda,BS,Lombardia,45.5668,10.5098
 017159,Quinzano d'Oglio,BS,Lombardia,45.3143,10.0079
 017160,Remedello,BS,Lombardia,45.2784,10.3720
 017161,Rezzato,BS,Lombardia,45.5118,10.3173
@@ -2623,7 +2628,7 @@ istat,nome,provincia,regione,lat,lng
 020068,Villimpenta,MN,Lombardia,45.1411,11.0317
 020070,Volta Mantovana,MN,Lombardia,45.3219,10.6589
 020071,Borgo Virgilio,MN,Lombardia,45.0867,10.7803
-021001,Aldino/Aldein,BZ,Trentino-Alto Adige/Südtirol,46.3658,11.3551
+021001,Aldino/Aldein,BZ,Trentino-Alto Adige/Südtirol,46.6304,11.4693
 021002,Andriano/Andrian,BZ,Trentino-Alto Adige/Südtirol,46.5176,11.2314
 021003,Anterivo/Altrei,BZ,Trentino-Alto Adige/Südtirol,46.2781,11.3666
 021004,Appiano sulla strada del vino/Eppan an der Weinstraße,BZ,Trentino-Alto Adige/Südtirol,46.4607,11.2699
@@ -2655,7 +2660,7 @@ istat,nome,provincia,regione,lat,lng
 021030,Falzes/Pfalzen,BZ,Trentino-Alto Adige/Südtirol,46.8136,11.8831
 021031,Fiè allo Sciliar/Völs am Schlern,BZ,Trentino-Alto Adige/Südtirol,46.5167,11.5013
 021032,Fortezza/Franzensfeste,BZ,Trentino-Alto Adige/Südtirol,46.7896,11.6100
-021033,Funes/Villnöß,BZ,Trentino-Alto Adige/Südtirol,46.6304,11.4693
+021033,Funes/Villnöß,BZ,Trentino-Alto Adige/Südtirol,46.5907,11.4295
 021034,Gais/Gais,BZ,Trentino-Alto Adige/Südtirol,46.8366,11.9493
 021035,Gargazzone/Gargazon,BZ,Trentino-Alto Adige/Südtirol,46.5846,11.2016
 021036,Glorenza/Glurns,BZ,Trentino-Alto Adige/Südtirol,46.6710,10.5568
@@ -2691,7 +2696,7 @@ istat,nome,provincia,regione,lat,lng
 021066,Postal/Burgstall,BZ,Trentino-Alto Adige/Südtirol,46.6095,11.1931
 021067,Prato allo Stelvio/Prad am Stilfserjoch,BZ,Trentino-Alto Adige/Südtirol,46.6190,10.5914
 021068,Predoi/Prettau,BZ,Trentino-Alto Adige/Südtirol,47.0403,12.1066
-021069,Proves/Proveis,BZ,Trentino-Alto Adige/Südtirol,46.6304,11.4693
+021069,Proves/Proveis,BZ,Trentino-Alto Adige/Südtirol,46.4777,11.0223
 021070,Racines/Ratschings,BZ,Trentino-Alto Adige/Südtirol,46.8667,11.3000
 021071,Rasun-Anterselva/Rasen-Antholz,BZ,Trentino-Alto Adige/Südtirol,46.7953,11.9114
 021072,Renon/Ritten,BZ,Trentino-Alto Adige/Südtirol,46.5050,11.4156
@@ -2699,7 +2704,7 @@ istat,nome,provincia,regione,lat,lng
 021074,Rio di Pusteria/Mühlbach,BZ,Trentino-Alto Adige/Südtirol,46.8474,11.9806
 021075,Rodengo/Rodeneck,BZ,Trentino-Alto Adige/Südtirol,46.8000,11.7000
 021076,Salorno sulla strada del vino/Salurn an der Weinstraße,BZ,Trentino-Alto Adige/Südtirol,46.2406,11.2119
-021077,San Candido/Innichen,BZ,Trentino-Alto Adige/Südtirol,46.5041,11.3975
+021077,San Candido/Innichen,BZ,Trentino-Alto Adige/Südtirol,46.7324,12.2785
 021079,San Genesio Atesino/Jenesien,BZ,Trentino-Alto Adige/Südtirol,46.5346,11.3297
 021080,San Leonardo in Passiria/St. Leonhard in Passeier,BZ,Trentino-Alto Adige/Südtirol,46.8128,11.2458
 021081,San Lorenzo di Sebato/St. Lorenzen,BZ,Trentino-Alto Adige/Südtirol,46.7851,11.9081
@@ -2721,16 +2726,16 @@ istat,nome,provincia,regione,lat,lng
 021098,Termeno sulla strada del vino/Tramin an der Weinstraße,BZ,Trentino-Alto Adige/Südtirol,46.5907,11.4295
 021099,Tesimo/Tisens,BZ,Trentino-Alto Adige/Südtirol,46.5654,11.1694
 021100,Tires/Tiers,BZ,Trentino-Alto Adige/Südtirol,46.4682,11.5270
-021101,Tirolo/Tirol,BZ,Trentino-Alto Adige/Südtirol,46.6461,11.1700
+021101,Tirolo/Tirol,BZ,Trentino-Alto Adige/Südtirol,46.6910,11.1543
 021102,Trodena nel parco naturale/Truden im Naturpark,BZ,Trentino-Alto Adige/Südtirol,46.3218,11.3498
 021103,Tubre/Taufers im Münstertal,BZ,Trentino-Alto Adige/Südtirol,46.6440,10.4633
 021104,Ultimo/Ulten,BZ,Trentino-Alto Adige/Südtirol,46.7235,10.5576
 021105,Vadena/Pfatten,BZ,Trentino-Alto Adige/Südtirol,46.4136,11.3050
 021106,Valdaora/Olang,BZ,Trentino-Alto Adige/Südtirol,46.7603,12.0295
 021107,Val di Vizze/Pfitsch,BZ,Trentino-Alto Adige/Südtirol,46.9000,11.4651
-021108,Valle Aurina/Ahrntal,BZ,Trentino-Alto Adige/Südtirol,46.7953,11.9114
+021108,Valle Aurina/Ahrntal,BZ,Trentino-Alto Adige/Südtirol,46.7758,11.9383
 021109,Valle di Casies/Gsies,BZ,Trentino-Alto Adige/Südtirol,46.7953,11.9114
-021110,Vandoies/Vintl,BZ,Trentino-Alto Adige/Südtirol,46.7953,11.9114
+021110,Vandoies/Vintl,BZ,Trentino-Alto Adige/Südtirol,46.7758,11.9383
 021111,Varna/Vahrn,BZ,Trentino-Alto Adige/Südtirol,46.7390,11.6375
 021112,Verano/Vöran,BZ,Trentino-Alto Adige/Südtirol,46.6044,11.2256
 021113,Villabassa/Niederdorf,BZ,Trentino-Alto Adige/Südtirol,46.7378,12.1727
@@ -3053,6 +3058,7 @@ istat,nome,provincia,regione,lat,lng
 024076,Pedemonte,VI,Veneto,45.5940,11.4754
 024077,Pianezze,VI,Veneto,45.7414,11.6270
 024078,Piovene Rocchette,VI,Veneto,45.7560,11.4327
+024079,Pojana Maggiore,VI,Veneto,45.2904,11.5025
 024080,Posina,VI,Veneto,45.7911,11.2624
 024081,Pove del Grappa,VI,Veneto,45.7982,11.7299
 024082,Pozzoleone,VI,Veneto,45.6496,11.6710
@@ -3261,6 +3267,7 @@ istat,nome,provincia,regione,lat,lng
 027016,Fossalta di Portogruaro,VE,Veneto,45.7933,12.9100
 027017,Fossò,VE,Veneto,45.3858,12.0463
 027018,Gruaro,VE,Veneto,45.8347,12.8411
+027019,Jesolo,VE,Veneto,45.5331,12.6447
 027020,Marcon,VE,Veneto,45.5644,12.2989
 027021,Martellago,VE,Veneto,45.5438,12.1636
 027022,Meolo,VE,Veneto,45.6197,12.4524
@@ -3277,6 +3284,7 @@ istat,nome,provincia,regione,lat,lng
 027033,San Donà di Piave,VE,Veneto,45.6302,12.5681
 027034,San Michele al Tagliamento,VE,Veneto,45.7643,12.9949
 027035,Santa Maria di Sala,VE,Veneto,45.5070,12.0357
+027036,San Stino di Livenza,VE,Veneto,45.7256,12.6897
 027037,Scorzè,VE,Veneto,45.5741,12.1116
 027038,Spinea,VE,Veneto,45.4911,12.1550
 027039,Stra,VE,Veneto,45.4112,12.0142
@@ -3520,6 +3528,7 @@ istat,nome,provincia,regione,lat,lng
 030087,Ragogna,UD,Friuli-Venezia Giulia,46.0864,13.0454
 030088,Ravascletto,UD,Friuli-Venezia Giulia,46.5250,12.9214
 030089,Raveo,UD,Friuli-Venezia Giulia,46.4339,12.8716
+030090,Reana del Rojale,UD,Friuli-Venezia Giulia,46.1373,13.2232
 030091,Remanzacco,UD,Friuli-Venezia Giulia,46.0854,13.3236
 030092,Resia,UD,Friuli-Venezia Giulia,46.3736,13.3066
 030093,Resiutta,UD,Friuli-Venezia Giulia,46.3937,13.2180
@@ -3563,6 +3572,7 @@ istat,nome,provincia,regione,lat,lng
 030136,Zuglio,UD,Friuli-Venezia Giulia,46.4583,13.0259
 030137,Forgaria nel Friuli,UD,Friuli-Venezia Giulia,46.2204,12.9747
 030188,Rivignano Teor,UD,Friuli-Venezia Giulia,45.8504,13.0597
+030189,Sappada,UD,Friuli-Venezia Giulia,46.5666,12.6842
 030190,Fiumicello Villa Vicentina,UD,Friuli-Venezia Giulia,45.7920,13.4096
 031001,Capriva del Friuli,GO,Friuli-Venezia Giulia,45.9409,13.5142
 031002,Cormons,GO,Friuli-Venezia Giulia,45.9553,13.4668
@@ -3711,6 +3721,7 @@ istat,nome,provincia,regione,lat,lng
 035029,Poviglio,RE,Emilia-Romagna,44.8423,10.5394
 035030,Quattro Castella,RE,Emilia-Romagna,44.6350,10.4743
 035032,Reggiolo,RE,Emilia-Romagna,44.9182,10.8102
+035033,Reggio nell'Emilia,RE,Emilia-Romagna,44.6983,10.6312
 035034,Rio Saliceto,RE,Emilia-Romagna,44.8115,10.8041
 035035,Rolo,RE,Emilia-Romagna,44.8848,10.8596
 035036,Rubiera,RE,Emilia-Romagna,44.6516,10.7794
@@ -6147,6 +6158,7 @@ istat,nome,provincia,regione,lat,lng
 078025,Cariati,CS,Calabria,39.4963,16.9549
 078026,Carolei,CS,Calabria,39.2547,16.2198
 078027,Carpanzano,CS,Calabria,39.1482,16.3045
+078029,Cassano all'Ionio,CS,Calabria,39.7814,16.3274
 078030,Castiglione Cosentino,CS,Calabria,39.3527,16.2882
 078031,Castrolibero,CS,Calabria,39.3100,16.1945
 078032,Castroregio,CS,Calabria,39.9922,16.4785
@@ -6400,6 +6412,7 @@ istat,nome,provincia,regione,lat,lng
 080050,Melito di Porto Salvo,RC,Calabria,37.9263,15.7499
 080051,Molochio,RC,Calabria,38.3079,16.0314
 080052,Monasterace,RC,Calabria,38.4532,16.5516
+080053,Montebello Jonico,RC,Calabria,37.9828,15.7580
 080054,Motta San Giovanni,RC,Calabria,38.0103,15.7126
 080055,Oppido Mamertina,RC,Calabria,38.2934,15.9839
 080056,Palizzi,RC,Calabria,37.9667,15.9867
@@ -6409,6 +6422,7 @@ istat,nome,provincia,regione,lat,lng
 080060,Platì,RC,Calabria,38.2215,16.0453
 080061,Polistena,RC,Calabria,38.4054,16.0733
 080062,Portigliola,RC,Calabria,38.2271,16.2029
+080063,Reggio di Calabria,RC,Calabria,38.1105,15.6613
 080064,Riace,RC,Calabria,38.4183,16.4812
 080065,Rizziconi,RC,Calabria,38.4099,15.9597
 080066,Roccaforte del Greco,RC,Calabria,38.0475,15.8920
@@ -6491,6 +6505,7 @@ istat,nome,provincia,regione,lat,lng
 082022,Castelbuono,PA,Sicilia,37.9253,14.0867
 082023,Casteldaccia,PA,Sicilia,38.0512,13.5304
 082024,Castellana Sicula,PA,Sicilia,37.7869,14.0391
+082025,Castronovo di Sicilia,PA,Sicilia,37.6789,13.6035
 082026,Cefalà Diana,PA,Sicilia,37.9156,13.4633
 082027,Cefalù,PA,Sicilia,38.0386,14.0228
 082028,Cerda,PA,Sicilia,37.9058,13.8150
@@ -7174,6 +7189,8 @@ istat,nome,provincia,regione,lat,lng
 099027,Talamello,RN,Emilia-Romagna,43.9057,12.2848
 099028,Poggio Torriana,RN,Emilia-Romagna,44.0095,12.3996
 099029,Montescudo-Monte Colombo,RN,Emilia-Romagna,43.9175,12.5408
+099030,Montecopiolo,RN,Emilia-Romagna,43.8060,12.8612
+099031,Sassofeltrio,RN,Emilia-Romagna,43.8921,12.5097
 100001,Cantagallo,PO,Toscana,44.0221,11.0797
 100002,Carmignano,PO,Toscana,43.8103,11.0149
 100003,Montemurlo,PO,Toscana,43.9269,11.0372
@@ -7506,11 +7523,13 @@ istat,nome,provincia,regione,lat,lng
 113003,Alà dei Sardi,OT,Sardegna,40.6501,9.3278
 113004,Arzachena,OT,Sardegna,41.0762,9.3905
 113005,Badesi,OT,Sardegna,40.9646,8.8824
+113006,Berchidda,OT,Sardegna,40.7848,9.1651
 113007,Bortigiadas,OT,Sardegna,40.8917,9.0435
 113008,Buddusò,OT,Sardegna,40.5772,9.2584
 113009,Budoni,OT,Sardegna,40.7026,9.7077
 113010,Calangianus,OT,Sardegna,40.9203,9.1934
 113011,Golfo Aranci,OT,Sardegna,41.0065,9.6145
+113012,La Maddalena,OT,Sardegna,41.2142,9.4083
 113013,Loiri Porto San Paolo,OT,Sardegna,40.8426,9.4982
 113014,Luogosanto,OT,Sardegna,41.0468,9.2055
 113015,Luras,OT,Sardegna,40.9364,9.1748
