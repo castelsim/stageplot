@@ -96,6 +96,8 @@ for (const [nome, vista] of Object.entries(VISTE)) {
     ok(s.pannello && s.anteprima.t >= s.pannello.b - 2, nome + ": l'anteprima sta sotto il pannello, senza coprirlo");
     ok(s.scroll <= 0, nome + ": «" + et + "» aperto, niente scorrimento (" + s.scroll + " px)");
     ok(id === "pxFormato" ? /A4|auto/i.test(s.fuoco) || s.fuoco !== "" : s.fuoco === "pdfTitolo", nome + ": il fuoco entra nel pannello (" + s.fuoco + ")");
+    if (id === "pxNomeVer") { const cop = await p.evaluate(() => { const f = document.querySelector("#pxNomeVer .px-tabs-fatto").getBoundingClientRect(); return [...document.querySelectorAll("#pxNomeVer .px-altre-in label, #pxNomeVer .px-altre-in input, #pxNomeVer .px-altre-in select")].filter((e) => e.getClientRects().length).filter((e) => { const r = e.getBoundingClientRect(); return r.left < f.right - 0.5 && f.left < r.right - 0.5 && r.top < f.bottom - 0.5 && f.top < r.bottom - 0.5; }).map((e) => e.id || e.tagName); });
+      ok(cop.length === 0, nome + ": «Fatto» non copre «Nome» né «Versione» (coperti: " + cop.join(",") + ")"); }
     if (OUT && nome === "1280×720") await p.screenshot({ path: OUT + "/L2_" + id + ".png" });
     await p.evaluate((id) => document.querySelector("#" + id + " .px-tabs-fatto").click(), id); await p.waitForTimeout(150);
     const f = await q(); ok(f.aperti.length === 0 && f.fuocoInSummary, nome + ": «Fatto» chiude «" + et + "» e il fuoco torna al pulsante");

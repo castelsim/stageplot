@@ -103,6 +103,7 @@ function reset() {
   delete A.state.sonorizzazione; delete A.state.orari;   /* sonorizzazione e orari (12/11): campi che esistono solo se scelti; un test che li imposta non deve lasciarli ai successivi */
   delete A.state.scaletta;   /* scaletta (10/10): campo che esiste solo con almeno una voce */
   delete A.state.pdfOrganico;   /* «Organico: N + M» nel cartiglio (13/11): opzione spenta di serie */
+  delete A.state.sicurezzaSito;   /* foglio «Sicurezza del sito» (12/12): opzione spenta di serie */
   delete A.state.quoteDaTerra;   /* quote «da terra» (13/11): opzione spenta di serie; un test che la accende non deve lasciarla ai successivi */
   delete A.state.dotazioni;   /* «Disponibili: N» (S20, 15/11): solo se l'utente li scrive */
   delete A.state.allegatiRichiesti;   /* «Allegati richiesti» (13/11, S14): solo se l'utente li usa */
@@ -6785,7 +6786,7 @@ t("anteprima dei progetti: frecce grandi ai lati, «3 di 16», tasti ovunque, l'
   ok(/\.cloudRiga\.cp-corrente\{/.test(stylesCss), "la riga corrente si vede");
 });
 t("Duplica apre la copia nell'editor", () => {
-  const f = appjs.slice(appjs.indexOf("function dupProject(id){"), appjs.indexOf("function renameProject(id){"));
+  const f = appjs.slice(appjs.indexOf("function dupProject(id,"), appjs.indexOf("function renameProject(id){"));
   ok(/\.insert\(\{[^}]*\}\)\.select\("id"\)\.single\(\)/.test(f), "l'inserimento restituisce l'id della copia");
   ok(/if\(nuovo && \/\^\[0-9a-f-\]\{36\}\$\/i\.test\(String\(nuovo\)\)\) openProject\(nuovo\);/.test(f), "e la copia si apre con la strada di «Apri»");
 });
@@ -6801,7 +6802,7 @@ t("anteprima grande: blocca resta nella finestra, misura fissa", () => {
   ok(/#confirmModal\{z-index:300\}/.test(stylesCss) && /#cloudPrev\{position:fixed;inset:0;z-index:210/.test(stylesCss), "la conferma del blocco sta sopra l'anteprima");
 });
 t("elenco progetti: miniature leggere, sicure, e anteprima grande", () => {
-  const f = appjs.slice(appjs.indexOf("function loadProjects(){"), appjs.indexOf("function openProject(id){"));
+  const f = appjs.slice(appjs.indexOf("function loadProjects(){"), appjs.indexOf("function openProject(id,"));
   ok(/select\("id,title,updated_at,share_token,is_locked"\)/.test(f) && !/thumbnail/.test(f), "la lista resta leggera: niente immagini nella query dell'elenco");
   const g = appjs.slice(appjs.indexOf("var miniature={}, miniatureInCorso=false;"), appjs.indexOf("try{ window.__cloudAnteprima="));
   ok(/mancano\.slice\(i,i\+6\)/.test(g) && /select\("id,thumbnail"\)\.in\("id"/.test(g), "le miniature arrivano dopo, a gruppi di 6");
@@ -16878,7 +16879,7 @@ t("revisione 26/09: spia col nome nascosto, nota PDF, Duplica, miniature", () =>
   ok(/delete copy\.pdfEsportato;/.test(appjs), "una variante nuova non eredita «Ultimo PDF»");
   const d = { variants: [{ state: { pdfEsportato: { at: "x", firma: "y" }, items: [] } }] };
   A.senzaNotaPdf(d); ok(!d.variants[0].state.pdfEsportato, "Duplica e copia da link tolgono la nota");
-  const dup = appjs.slice(appjs.indexOf("function dupProject(id){"), appjs.indexOf("function renameProject(id){"));
+  const dup = appjs.slice(appjs.indexOf("function dupProject(id,"), appjs.indexOf("function renameProject(id){"));
   ok(/if\(id===cloudCurrentId && typeof window\.flushCloudAutosave==="function"[\s\S]{0,200}window\.flushCloudAutosave\(function\(ok\)\{[\s\S]{0,120}if\(ok\) leggiECopia\(\)/.test(dup), "il progetto aperto si salva prima di copiarlo");
   ok(/if\(!parte\.length && modalOpen\(\) && authStill\(reqUser,reqAuth\)\) setTimeout\(caricaMiniature, 0\);/.test(appjs), "a giro finito le miniature cambiate si ricaricano");
   ok(/svg\.addEventListener\("pointerleave", function\(\)\{ if\(_hovLbl\)/.test(appjs), "uscendo dal palco il nome evidenziato si spegne");
@@ -24031,11 +24032,24 @@ t("Esporta V1: stile delle misure, colore per famiglia e misura delle pedane rid
   });
 });
 t("Esporta V1: disposizione CSS — computer: scelte a sinistra e anteprima grande a destra; iPhone: anteprima in alto compatta, scelte sotto", () => {
-  ok(/\.pdf-exp-grid\{[^}]*grid-template-columns:\s*340px minmax\(0,1fr\)/.test(stylesCss), "computer: colonna scelte 340 px + anteprima 1fr");
+  ok(/\.pdf-exp-grid\{[^}]*grid-template-columns:\s*372px minmax\(0,1fr\)/.test(stylesCss), "computer: colonna scelte 372 px + anteprima 1fr (13/12: era 340, il nome lungo non entrava)");
   ok(/@media\(max-width:720px\)[\s\S]{0,2400}\.pdf-exp-main\{[^}]*order:\s*-1/.test(stylesCss), "telefono: l'anteprima passa sopra");
   ok(/#pdfAltre\b/.test(stylesCss), "stile di «Altre opzioni»");
   ok(/#pdfAltriMenu\b/.test(stylesCss), "stile del menu «Altri file»");
   ok(/#pdfAltre>summary:focus-visible|#pdfAltre summary:focus-visible/.test(stylesCss), "fuoco visibile sul riassunto");
+});
+t("Esporta, finestra (13/12/2026): la riga «Altre opzioni» · «Altri file» contiene SOLO i due pulsanti; l'avviso «Channel list non inclusa» si inserisce sopra la riga", () => {
+  const tpl = leggiTemplate();
+  const riga = _fra(tpl, 'class="px-pulsanti"', 'id="pdfAltriFile"');
+  ok(/id="pdfAltre"/.test(riga) && !/pdfInMissing/.test(riga), "nel markup la riga ha «Altre opzioni» e nessun avviso");
+  const i = tpl.indexOf('el.id="pdfInMissing"'); ok(i > 0, "l'avviso nasce in pdfAvvisoIngressi");
+  const b = tpl.slice(i, i + 900);
+  ok(/classList\.contains\("px-pulsanti"\)\)\s*pro=pro\.parentNode/.test(b), "se «Altre opzioni» sta nella riga dei pulsanti, l'avviso va prima della RIGA (non dentro: era un terzo elemento e la rompeva)");
+  ok(/\.pdf-export:not\(\.m1\) \.px-pulsanti>\.px-altre>summary\{[^}]*flex-wrap:wrap/.test(stylesCss), "il contatore «N cambiate» va a capo DENTRO il pulsante se non c'è posto (mai sopra «Altri file»)");
+  ok(/\.pdf-export #pdfTitolo\{[^}]*text-overflow:ellipsis/.test(stylesCss), "il nome lungo finisce con i puntini");
+  ok(/#pxNomeVer label\{[^}]*white-space:nowrap/.test(stylesCss) && /#pxNomeVer \.px-vers\{[^}]*flex:0 0 118px/.test(stylesCss), "«Nome» e «Versione» con il loro tag su una riga sola");
+  ok(/\.pdf-sc\.on:focus-visible\{[^}]*outline:none/.test(stylesCss), "la scelta fatta con il fuoco ha un solo anello (non grigio fuori + verde dentro)");
+  ok(/\.pdf-navbtn:disabled\{[^}]*border-color:transparent/.test(stylesCss) && /#pdfPrev:disabled\):has\(#pdfNext:disabled\)/.test(stylesCss), "freccia disattivata non è un riquadro vuoto; con una sola pagina spariscono entrambe");
 });
 t("Esporta V1: etichette brevi — le code «— spiegazione» delle scelte principali sono sparite, restano i tag «dove si vede»; base sotto le 150 parole", () => {
   const m = _modaleV1(), side = _fra(m, 'class="pdf-exp-side"', 'class="pdf-exp-main"');
@@ -36792,7 +36806,96 @@ t("Lotto 6 (E-1): l'elenco ha ricerca (da PROGETTI_RICERCA_MIN progetti), titolo
   ok(/\.cloudTitolo\{[^}]*-webkit-line-clamp:2/.test(stylesCss), "due righe al massimo (17/11, 2° passo: poi troncamento al centro)");
   ok(/\.cloudTitolo\{[^}]*overflow-wrap:break-word/.test(stylesCss) && !/\.cloudTitolo\{[^}]*overflow-wrap:anywhere/.test(stylesCss), "non si spezza a metà parola");
   ok(/class="cloudAzioni"/.test(srcUX) && /\.cloudRiga \.cloudAzioni\{flex:1 0 100%/.test(stylesCss), "azioni su una riga propria sul telefono");
-  ok(/cloudCerca=""; if\(modalEl\)/.test(srcUX), "chiudendo la finestra la ricerca si azzera");
+  ok(/cloudCerca=""; cloudFiltro=""; if\(modalEl\)/.test(srcUX), "chiudendo la finestra la ricerca si azzera");
+});
+/* ═══ Varianti, lotto 1 «Elenco più pulito» (13/12/2026): menu «⋯», Duplica… a scelta, «Prove e bozze», miniatura ereditata, Elimina con conferma ═══ */
+t("Lotto 1 elenco: «Prove e bozze» riconosce PROVA, Senza titolo, «— copia» e «(copia)», e non scambia per prova un titolo vero", () => {
+  const sì = ["PROVA ONLINE 270", "prova bozza", "Senza titolo", "", "  ", "Concerto di Natale — copia", "Concerto di Natale - copia", "Concerto di Natale (copia)", "Concerto – Copia"];
+  const no = ["Provence in concerto", "Concerto di Natale", "Copia di lavoro del palco", "Il Senzatitolo band", "Orchestra completa v3", "Provando a suonare"];
+  sì.forEach((x) => ok(A.progettoProvaBozza({ title: x }), "prova/bozza: «" + x + "»"));
+  no.forEach((x) => ok(!A.progettoProvaBozza({ title: x }), "progetto vero: «" + x + "»"));
+  ok(A.progettoProvaBozza({}) && A.progettoProvaBozza(undefined), "senza titolo né oggetto: bozza");
+});
+t("Lotto 1 elenco: il filtro è SOLO visivo (non toglie niente dalla lista di origine) e «Tutti» le lascia tutte", () => {
+  const L = [{ id: 1, title: "PROVA 1" }, { id: 2, title: "Tour 2027" }, { id: 3, title: "Senza titolo" }];
+  const prima = JSON.stringify(L);
+  eq(A.progettiFiltraTipo(L, "prove").map((x) => x.id), [1, 3], "solo prove e bozze");
+  eq(A.progettiFiltraTipo(L, "").length, 3, "tutti");
+  eq(A.progettiFiltraTipo(L, "qualunque").length, 3, "filtro sconosciuto = tutti, mai una lista vuota per errore");
+  eq(JSON.stringify(L), prima, "la lista di origine non cambia");
+  eq(A.progettiFiltraTipo(undefined, "prove").length, 0, "senza lista: vuota, nessun errore");
+});
+t("Lotto 1 elenco: il titolo di un nuovo progetto non finisce mai in «— copia»", () => {
+  eq(A.titoloBaseNuovoProgetto("Tour 2027 — copia"), "Tour 2027", "tolto «— copia»");
+  eq(A.titoloBaseNuovoProgetto("Tour 2027 (copia)"), "Tour 2027", "tolto «(copia)»");
+  eq(A.titoloBaseNuovoProgetto("Tour 2027"), "Tour 2027", "un titolo normale resta");
+  eq(A.titoloBaseNuovoProgetto(""), "Senza titolo", "vuoto → Senza titolo");
+  eq(A.titoloNuovoProgettoProposto("Tour 2027 — copia"), "Tour 2027 – ", "proposta da completare, col trattino in fondo");
+  eq(A.titoloNuovoProgettoScelto("Tour 2027 – Orchestra ridotta", "Tour 2027"), "Tour 2027 – Orchestra ridotta", "titolo completato: com'è");
+  eq(A.titoloNuovoProgettoScelto("Tour 2027 – ", "Tour 2027"), "Tour 2027", "proposta non completata: tolto il trattino in fondo");
+  eq(A.titoloNuovoProgettoScelto("   ", "Tour 2027 — copia"), "Tour 2027", "vuoto → titolo base, senza «copia»");
+  ok(A.titoloNuovoProgettoScelto("x".repeat(300), "T").length === 120, "al massimo 120 caratteri, come la colonna");
+  [A.titoloNuovoProgettoProposto("A — copia"), A.titoloNuovoProgettoScelto("", "B (copia)")].forEach((x) => ok(!/copia/i.test(x), "mai «copia» nel titolo: " + x));
+});
+t("Lotto 1 elenco: la conferma di Elimina nomina il progetto, dice del link e che è DEFINITIVO", () => {
+  const conLink = A.eliminaProgettoTesto({ title: "Orchestra ridotta", share_token: "tok" });
+  const senza = A.eliminaProgettoTesto({ title: "Orchestra ridotta", share_token: null });
+  ok(conLink.title.includes("Orchestra ridotta") && senza.title.includes("Orchestra ridotta"), "il titolo nomina il progetto");
+  ok(/DEFINITIVA/.test(conLink.message) && /DEFINITIVA/.test(senza.message), "dice in chiaro che è definitiva");
+  ok(/link condiviso/.test(conLink.message) && /non potrà più aprirlo/.test(conLink.message), "con link: lo dice");
+  ok(!/non potrà più aprirlo/.test(senza.message) && /Non ha link/.test(senza.message), "senza link: lo dice");
+  eq(conLink.icon, "trash", "icona del cestino (rossa)"); eq(conLink.confirmText, "Elimina", "pulsante Elimina");
+  ok(A.eliminaProgettoTesto(undefined).title.includes("Senza titolo"), "progetto non trovato: nessun errore");
+  const en = A.eliminaProgettoTesto; ok(typeof en === "function", "funzione pura esposta");
+});
+t("Lotto 1 elenco: nella riga resta in vista solo «Apri» + «⋯»; rinomina, duplica, link, blocca ed elimina stanno nel menu", () => {
+  const riga = appjs.slice(appjs.indexOf('class="cloudAzioni"'), appjs.indexOf('class="cloudAzioni"') + 9000);
+  const iApri = riga.indexOf('class="cloudOpen"'), iMore = riga.indexOf('class="cloudMore"'), iMenu = riga.indexOf('class="cloudMenu"');
+  ok(iApri > 0 && iMore > iApri && iMenu > iMore, "ordine: Apri, ⋯, menu");
+  const dopoMenu = riga.slice(iMenu);
+  ["cloudRename", "cloudDup", "cloudShareRow", "cloudLock", "cloudDel"].forEach((c) => {
+    ok(dopoMenu.indexOf('class="' + c) > 0, c + " è dentro il menu");
+    ok(riga.slice(0, iMenu).indexOf('class="' + c) < 0, c + " non è più in vista nella riga");
+  });
+  ok(/class="cloudMenu"[^>]*hidden/.test(riga), "il menu parte chiuso (hidden)");
+  ok(/aria-haspopup="true" aria-expanded="false"/.test(riga), "⋯ dichiara di aprire un menu");
+  ok(/cloudMenu>button::after\{content:attr\(data-lbl\)/.test(stylesCss), "le voci del menu scritte per esteso (data-lbl)");
+});
+t("Lotto 1 elenco: i filtri «Tutti» e «Prove e bozze» ci sono, partono su Tutti e si azzerano chiudendo la finestra", () => {
+  ok(/cloudFiltro="";/.test(appjs) && /function filtriHtml\(\)/.test(appjs), "stato e riga dei filtri");
+  ok(/progettiFiltraTipo\(progettiFiltra\(cloudProjects, cloudCerca\), cloudFiltro\)/.test(appjs), "il filtro si compone con la ricerca");
+  ok(/function closeModal\(\)\{ cloudCerca=""; cloudFiltro="";/.test(appjs), "chiudendo la finestra il filtro si spegne");
+  ok(/aria-pressed="/.test(appjs.slice(appjs.indexOf("function filtriHtml"), appjs.indexOf("function filtriHtml") + 900)), "i filtri dichiarano lo stato (aria-pressed)");
+});
+t("Lotto 1 elenco: Duplica… sceglie fra nuova versione e nuovo progetto; la copia eredita la miniatura e non si chiama più «— copia»", () => {
+  const dup = appjs.slice(appjs.indexOf("function dupProject"), appjs.indexOf("function dupProject") + 2600);
+  ok(!/— copia/.test(dup) && !/\+" copia"/.test(dup), "dupProject non scrive «— copia»");
+  ok(/select\("data,title,venue_image,thumbnail"\)/.test(dup), "legge la miniatura dell'originale");
+  ok(/thumbnail:r\.data\.thumbnail\|\|null/.test(dup), "e la scrive nella copia");
+  ok(/titoloNuovoProgettoScelto\(titoloScelto, r\.data\.title\)/.test(dup), "titolo scelto da chi duplica");
+  ok(/cloudDup"\), function\(b\)\{ b\.addEventListener\("click", function\(\)\{ duplicaScelta\(/.test(appjs), "il pulsante apre la scelta, non copia subito");
+  const sc = appjs.slice(appjs.indexOf("function duplicaScelta"), appjs.indexOf("function duplicaScelta") + 4200);
+  ok(/value="versione" checked/.test(sc), "la scelta di serie è «nuova versione in questo progetto»");
+  ok(/if\(id===cloudCurrentId\)\{ closeModal\(\); nuovaVersione\(\); \}/.test(sc), "progetto aperto: la versione nasce subito");
+  ok(/else openProject\(id, function\(\)\{ nuovaVersione\(\); \}\)/.test(sc), "progetto chiuso: lo si apre e poi si crea la versione");
+  ok(/dupProject\(id, nomeScelto\)/.test(sc), "nuovo progetto col nome scritto");
+  const op = appjs.slice(appjs.indexOf("function openProject"), appjs.indexOf("function openProject") + 4500);
+  ok(/function openProject\(id, dopo\)/.test(op) && /if\(typeof dopo==="function"\) setTimeout/.test(op), "l'azione «dopo» parte solo a progetto aperto");
+});
+t("Lotto 1 elenco: Elimina resta DEFINITIVO e passa dalla conferma col nome; il lucchetto vale come prima", () => {
+  const dp = appjs.slice(appjs.indexOf("function delProject"), appjs.indexOf("function delProject") + 4200);
+  ok(/window\.confirmDialog\(eliminaProgettoTesto\(pj\)\)/.test(dp), "delProject usa la conferma che nomina il progetto");
+  ok(/projectDeleteGuard\(pj\)==="sblocca"/.test(dp), "la guardia del lucchetto è ancora prima");
+  ok(/\.delete\(\)\.eq\("id",id\)/.test(dp), "nessun dato nuovo né migrazione: l'eliminazione è quella di sempre (il Cestino è il lotto 6)");
+});
+t("Lotto 1 elenco: i testi nuovi esistono in italiano e in inglese con gli stessi segnaposto", () => {
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+  const chiavi = Object.keys(it).filter((k) => k.startsWith("lista."));
+  ok(chiavi.length >= 25, "chiavi lista.*: " + chiavi.length);
+  chiavi.forEach((k) => {
+    ok(en[k] && en[k].length, "inglese: " + k);
+    eq((it[k].match(/\{[a-z]+\}/g) || []).sort(), (en[k].match(/\{[a-z]+\}/g) || []).sort(), "segnaposto uguali: " + k);
+  });
 });
 t("Lotto 6 (E-2/E-3): Nuovo, Apri copia e Apri progetto non sono rossi; i dialoghi che eliminano o sostituiscono senza rete restano rossi", () => {
   eq(A.cfmClassi("info"), { ico: "cfm-ico neutro", ok: "btn primary" }, "info: neutro");
@@ -37509,7 +37612,7 @@ t("Orchestre ORC16d A: aprire /app/?p=<uuid> (o tornare dal login) è un'apertur
   eq(A.orcAperturaInCorso("", null), false); eq(A.orcAperturaInCorso("?p=abc", ""), false, "non è un uuid"); eq(A.orcAperturaInCorso("?view=t&p=" + id, null), false, "?view= resta autorevole");
   const m = appjs.slice(appjs.indexOf("function maybeAskStageSize(explicit){"));
   ok(/if\(!explicit && window\.__orcApertura\) return;/.test(m.slice(0, 400)), "la richiesta automatica aspetta; quella esplicita («Palco») no");
-  ok(/function openProject\(id\)\{\s*if\(!sb \|\| !cloudUser\) return;\s*window\.__orcApertura=false;/.test(appjs), "all'apertura la guardia si spegne");
+  ok(/function openProject\(id, dopo\)\{[^\n]*\n\s*if\(!sb \|\| !cloudUser\) return;\s*window\.__orcApertura=false;/.test(appjs), "all'apertura la guardia si spegne");
   ok(leggiTemplate().includes("function orcAperturaInCorso("), "sta nel sorgente, non solo nel generato");
 });
 t("Orchestre ORC16d A: ricerca che perdona i refusi — solo se l'esatta non trova, parole corte mai corrette", () => {
@@ -43685,6 +43788,44 @@ t("Link fisso L2 · la scelta della versione fa quello che fa la funzione: stess
     eq(c.atteso.errore ? { errore: r.errore } : { id: r.id, piuRecente: r.piuRecente }, c.atteso, c.nome);
   });
 });
+const casiVAR = JSON.parse(readFileSync(join(root, "test/fixtures/link-fisso/casi-varianti.json"), "utf8"));
+t("Varianti L3 · le stesse " + casiVAR.length + " fixture di casi-varianti.json danno lo stesso risultato del server (Superata e avviso solo nella stessa variante)", () => {
+  ok(casiVAR.length >= 18, "fixture non svuotate");
+  casiVAR.forEach((c) => {
+    const r = A.sceltaVersioneCondivisa(JSON.parse(JSON.stringify(c.doc)), { chiave: c.chiave });
+    eq(c.atteso.errore ? { errore: r.errore } : { id: r.id, piuRecente: r.piuRecente }, c.atteso, c.nome);
+  });
+});
+t("Varianti L3 · varianteDi: nome scritto → «n:nome»; serie o numero → principale; nome libero senza numero → «l:nome»", () => {
+  eq(A.varianteDi({ id: "x", name: "Versione 3", state: {} }, 2), "", "nome di serie");
+  eq(A.varianteDi({ id: "x", name: "Pedana unica", state: { versione: 3 } }, 0), "", "nome libero con numero");
+  eq(A.varianteDi({ id: "x", name: "Pedana unica", state: { titolo: "Lora v4" } }, 0), "", "numero dal titolo");
+  eq(A.varianteDi({ id: "x", name: "Primo tempo", state: {} }, 0), "l:primo tempo", "nome libero senza numero");
+  eq(A.varianteDi({ id: "x", name: "Versione 3", state: { variante: "  Senza Pedana " } }, 2), "n:senza pedana", "variante scritta");
+  eq(A.varianteDi({ id: "x", name: "Versione 3", state: { variante: "   " } }, 2), "", "solo spazi = assente");
+  eq(A.varianteDi({ id: "x", name: "Versione 3", state: { variante: 5 } }, 2), "", "non testo = assente");
+  eq(A.varianteDi({ id: "x", name: "A", state: { variante: "Senza   pedana" } }, 0), "n:senza pedana", "spazi interni");
+  eq(A.varianteDi({ id: "x", name: "A", state: { variante: "Caff\u0065\u0301" } }, 0), A.varianteDi({ id: "x", name: "A", state: { variante: "Caff\u00e9" } }, 0), "NFD = NFC");
+  eq(A.varianteDi({ id: "x", name: "A", state: { variante: "x".repeat(80) } }, 0), "n:" + "x".repeat(60), "tagliata a 60");
+});
+const _setV = (v) => { A.VARIANTS = v; };
+t("Varianti L3 · client: versioneSuperataDa e versioniSuperaPrecedenti contano solo nella stessa variante", () => {
+  const mk = (id, n, status, variante) => ({ id, name: "Versione " + n, state: { versione: n, status, ...(variante ? { variante } : {}) } });
+  const prima = A.VARIANTS, sPrima = A.state, aPrima = A.activeVar;
+  try {
+    _setV([mk("a1", 3, "revisione", "Con pedana"), mk("b1", 4, "revisione", "Senza pedana"), mk("b2", 5, "revisione", "Senza pedana")]);
+    eq(A.versioneSuperataDa(A.VARIANTS[0], 0), null, "la v3 di A non è superata dalla v5 di B");
+    eq(A.versioneSuperataDa(A.VARIANTS[1], 1), 5, "la v4 di B è superata dalla v5 di B");
+    A.state = A.VARIANTS[2].state; A.activeVar = "b2";
+    const f = A.versioniSuperaPrecedenti();
+    eq(f, ["v4"], "inviando la v5 di B si supera solo la v4 di B");
+    eq(A.VARIANTS[0].state.status, "revisione", "A resta Inviata");
+    eq(A.VARIANTS[1].state.status, "superato", "b1 superata");
+    _setV([mk("p1", 1, "revisione"), mk("p2", 2, "revisione")]);   // progetto di oggi, senza variante
+    A.state = A.VARIANTS[1].state; A.activeVar = "p2";
+    eq(A.versioneSuperataDa(A.VARIANTS[0], 0), 2, "senza campo variante: come oggi"); eq(A.versioniSuperaPrecedenti(), ["v1"]);
+  } finally { A.VARIANTS = prima; A.state = sPrima; A.activeVar = aPrima; }
+});
 const V3 = () => ({ _doc: 1, active: "a3", variants: [
   { id: "a1", name: "Versione 1", state: { status: "superato", versione: 1 } }, { id: "a2", name: "Versione 2", state: { status: "revisione", versione: 2 } },
   { id: "a3", name: "Versione 3", state: { status: "bozza", versione: 3 } }] });
@@ -47287,6 +47428,125 @@ t("I18N L3.1: catalogo e pannello dell'elemento seguono la lingua dell'app (cate
     eq(A.uiT("tel.lista.selezionato", { n: 1 }), "1 selezionato"); eq(A.uiT("tel.lista.selezionato", { n: 3 }), "3 selezionati"); eq(A.uiT("tel.menu.cambio", { n: 1 }), "1 cambio"); eq(A.uiT("tel.menu.brano", { n: 4 }), "4 brani");
     eq(A.uiT("tel.palco.misure", { m: "12 × 8 m" }), "Palco 12 × 8 m", "la riga del telefono è identica a prima");
   } finally { A.I18N.lang = l0; if (d0) A.I18N.dict.en = d0; else delete A.I18N.dict.en; }
+});
+
+/* ===== SICUREZZA L3 (12/12/2026): foglio A4 «Sicurezza del sito» dietro una casella di «Altri file» ===== */
+const l3Frase = (D) => D.testo;
+t("L3 sicurezza · la casella è spenta di serie, si salva nel progetto solo se accesa e il PDF di serie non cambia", () => {
+  l1Base(); eq([A.sicurezzaSitoOn(), "sicurezzaSito" in A.state], [false, false], "di serie spenta e assente");
+  ok(A.CAMPI_DOCUMENTO.includes("sicurezzaSito"), "è un campo del documento: vale per tutte le scene");
+  for (const v of [false, 1, "true", null, "si"]) { const x = JSON.parse(JSON.stringify(A.state)); x.sicurezzaSito = v; A.normalizeState(x); ok(!("sicurezzaSito" in x), "solo un true esplicito la accende: " + JSON.stringify(v)); }
+  const x = JSON.parse(JSON.stringify(A.state)); x.sicurezzaSito = true; A.normalizeState(x); eq(x.sicurezzaSito, true, "true resta");
+  const senza = JSON.stringify(A.cosaManca().voci.map((v) => v.id)), teatro = A.foglioTeatroDati(new Date(2026, 11, 12)).testo, audit = JSON.stringify(A.auditEngine().findings);
+  A.state.sicurezzaSito = true; eq([A.sicurezzaSitoOn(), JSON.stringify(A.cosaManca().voci.map((v) => v.id)), A.foglioTeatroDati(new Date(2026, 11, 12)).testo, JSON.stringify(A.auditEngine().findings)], [true, senza, teatro, audit], "accenderla non cambia pannello, foglio per il teatro né audit");
+  const j = JSON.parse(A.stateToJSON()); eq(j.sicurezzaSito, true, "salvata nel progetto"); delete A.state.sicurezzaSito;
+  ok(!/sicurezzaSito/.test(A.stateToJSON()), "spenta: la chiave non c'è (i progetti vecchi restano identici)");
+});
+t("L3 sicurezza · senza presidi il foglio lo dice e non inventa niente", () => {
+  l1Base(); const D = A.sicurezzaSitoDati(new Date(2026, 11, 12, 22, 50));
+  eq([D.gruppi, D.marks, D.posti, D.palco.map((r) => r[0])], [[], [], 0, ["Pedane", "Decreto Palchi"]], "nessun presidio, nessun posto; la pedana c'è come dato");
+  ok(D.sub.includes("12/12/2026 22:50"), "giorno e ora: " + D.sub); ok(/Prova/.test(D.titolo) && /Sala/.test(D.titolo), D.titolo);
+  eq(A.sicurezzaSitoPianta(D.marks, [], 174, 88).marks, [], "pianta senza segni");
+});
+t("L3 sicurezza · presidi: numero per gruppo e codice per ogni oggetto, con la posizione", () => {
+  l1Base(); for (let i = 0; i < 3; i++) l2Metti("uscemerg", 100 + i * 400, 1500); l2Metti("estport", 600, 1400); l2Metti("estcarr", 800, 1400); l2Metti("lucemerg", 300, 1500); l2Metti("ambulanza", 1500, 600); l2Metti("transenna", 0, 0);
+  const D = A.sicurezzaSitoDati(new Date());
+  eq(D.gruppi.map((g) => [g.c, g.n, g.da, g.a]), [["U", 3, "U1", "U3"], ["E", 2, "E1", "E2"], ["L", 1, "L1", "L1"], ["S", 1, "S1", "S1"], ["B", 1, "B1", "B1"]], "gruppi nell'ordine fisso");
+  eq(D.marks.filter((m) => m.c === "U2").map((m) => [m.x, m.y]), [[500, 1500]], "ogni segno ha la posizione del suo oggetto");
+  ok(!D.marks.some((m) => m.c === "U4"), "nessun codice in più");
+  const r = add("estport", 5, 5); r.rackId = "x"; eq(A.sicurezzaSitoDati(new Date()).gruppi.find((g) => g.c === "E").n, 2, "un oggetto dentro un rack non conta");
+});
+t("L3 sicurezza · posti a sedere: conteggio del disegno, mai una capienza", () => {
+  l1Base(); l2A(10, 10, 300); const D = A.sicurezzaSitoDati(new Date()); eq(D.posti, 100);
+  ok(/Posti a sedere del pubblico nel disegno: 100/.test(D.testo), D.testo);
+  ok(/non una capienza autorizzata/.test(D.testo), "lo dice"); ok(D.testo.split("\n").filter((r) => /capienza/i.test(r)).every((r) => /né capienza|non una capienza autorizzata/.test(r)), "la parola capienza solo per negarla");
+});
+t("L3 sicurezza · dal disegno del palco: pedana più alta e americane; il Decreto Palchi solo se ci sono pedane o strutture", () => {
+  reset(); A.state.titolo = "P"; eq(A.sicurezzaSitoDati(new Date()).palco, [], "palco vuoto: niente righe");
+  add("cantante", 300, 300); eq(A.sicurezzaSitoDati(new Date()).palco, [], "senza pedane né americane niente Decreto");
+  add("pedana", 600, 300, { h: 100 }); add("pedana", 900, 300, { h: 220 }); add("americana", 300, 100);
+  const P = A.sicurezzaSitoDati(new Date()).palco; eq(P.map((r) => r[0]), ["Pedane", "Americane e strutture", "Decreto Palchi"]);
+  ok(/2 pedane · la più alta è di 220 cm/.test(P[0][1]), P[0][1]); ok(/1 elemento/.test(P[1][1]), P[1][1]);
+  ok(/Rientrano nel Decreto Palchi \(D\.I\. 22\/07\/2014\) le pedane oltre 2 m o che reggono una copertura o delle americane, e travi o graticci su stativi oltre 6 m o su torri oltre 8 m: lo verifica chi monta/.test(P[2][1]), P[2][1]);
+});
+t("L3 sicurezza · rilettura Opus: torri, punti a terra, motori e pedana ad arco compaiono nel foglio (prima righe vuote)", () => {
+  const righe = () => A.sicurezzaSitoDati(new Date()).palco.map((r) => r[0]);
+  for (const tipo of ["towergs", "ptground", "delaytower", "motor250", "motor500", "motor1000", "motor2000", "motorctl"]) {
+    reset(); A.state.titolo = "P"; add(tipo, 300, 300);
+    eq(righe(), ["Americane e strutture", "Decreto Palchi"], tipo + ": da solo compare tra le strutture e porta il Decreto");
+  }
+  reset(); A.state.titolo = "P"; add("towergs", 300, 300); add("motor500", 400, 300); add("motor500", 500, 300);
+  ok(/3 elementi nel disegno/.test(A.sicurezzaSitoDati(new Date()).palco[0][1]), "una torre e due motori fanno 3 elementi");
+  reset(); A.state.titolo = "P"; add("pedanaarco", 300, 300, { h: 150 });
+  const P = A.sicurezzaSitoDati(new Date()).palco; eq(P.map((r) => r[0]), ["Pedane", "Decreto Palchi"], "la sola pedana ad arco conta come pedana");
+  ok(/1 pedana · la più alta è di 150 cm/.test(P[0][1]), P[0][1]);
+  reset(); A.state.titolo = "P"; add("cantante", 300, 300); eq(righe(), [], "senza pedane né strutture sempre niente");
+});
+t("L3 sicurezza · dati del sito: sei caselle vuote con la fonte (Allegato I a-e e soccorsi); chi firma cosa: sette voci, nessuna spuntata", () => {
+  l1Base(); const D = A.sicurezzaSitoDati(new Date());
+  eq(D.sito.map((r) => r[1]), ["Allegato I, a)", "Allegato I, b)", "Allegato I, c)", "Allegato I, d)", "Allegato I, e)", "Linea guida 18/07/2018, § 2"]);
+  ok(/portanza/i.test(D.sito[1][0]) && /linee elettriche aeree/.test(D.sito[3][0]) && /messa a terra/.test(D.sito[4][0]), "le voci dell'Allegato I");
+  eq(D.firme.length, 7); ok(D.firme.every((r) => r.length === 2 && r.every((x) => typeof x === "string" && x.length > 3)), "documento e chi firma");
+  ok(/3,50 m/.test(D.soccorsi) && /4,00 m/.test(D.soccorsi) && /13 m/.test(D.soccorsi) && /chi firma/.test(D.soccorsi), D.soccorsi);
+  ok(/DPR 151\/2011, punto 49/.test(D.firme[4][0]) && /DM 37\/2008/.test(D.firme[2][0]), "fonti dei documenti");
+});
+t("L3 sicurezza · testi onesti: mai «a norma», «sicuro», «conforme», «regge», «certificato»; dice cosa non verifica", () => {
+  l1Base(); l2Metti("uscemerg", 100, 1500); add("pedana", 600, 300, { h: 220 }); l2A(10, 10, 300);
+  const D = A.sicurezzaSitoDati(new Date()), x = l3Frase(D);
+  const vietate = x.replace(/che regge una copertura/, "").match(/a norma|sicur[oai]\b|\bconform[ei]\b|\bregge|\bcertificat[oa]\b|\bidone[oa]/i); ok(!vietate, "parola vietata: " + (vietate && vietate[0]));
+  ok(/non verifica vie di esodo, carichi sospesi, impianti né capienza: li verifica chi firma il progetto/.test(D.avviso), D.avviso);
+  ok(/D\.I\. 22\/07\/2014/.test(D.fonti) && /DM 19\/08\/1996/.test(D.fonti) && /18\/07\/2018/.test(D.fonti), D.fonti);
+  ok(!/Mario|Rossi|@|\b3\d\d ?\d{6,}\b/.test(x), "nessun nome né telefono");
+});
+t("L3 sicurezza · pianta in scala: scala tonda, tutto dentro l'area, la platea è un rettangolo ruotato", () => {
+  l1Base(); l2Metti("uscemerg", -300, 1500); l2Metti("estport", 2200, 400); const q = l2Platea(10, 10, 600, 1500); q.rot = 90;
+  const pl = [A.sicSitoPlatea(q)]; eq(pl[0].length, 4, "quattro spigoli");
+  const D = A.sicurezzaSitoDati(new Date()), P = A.sicurezzaSitoPianta(D.marks, pl, 174, 88);
+  ok(A.SIC_SITO_SCALE.includes(P.N), "scala tonda 1:" + P.N); ok(Math.abs(P.k * P.N - 10) < 1e-9, "mm per cm = 10/N");
+  ok(P.w <= 174 + 1e-6 && P.h <= 88 + 1e-6, "dentro l'area " + P.w + "×" + P.h);
+  ok(P.marks.every((m) => m.x >= 0 && m.x <= P.w && m.y >= 0 && m.y <= P.h), "i segni dentro la pianta");
+  ok(P.pal.length >= 1 && P.pla.length === 1, "palco e platea");
+  const m1 = P.marks.find((m) => m.c === "U1"), m2 = P.marks.find((m) => m.c === "E1");
+  ok(Math.abs((m2.x - m1.x) / P.k - 2500) < 1e-6 && Math.abs((m2.y - m1.y) / P.k - (400 - 1500)) < 1e-6, "le distanze sono quelle del disegno");
+  const lib = A.SIC_SITO_SCALE, stretta = A.sicurezzaSitoPianta(D.marks, pl, 20, 10); ok(stretta.N > P.N, "area più piccola: scala più grande (1:" + stretta.N + ")");
+});
+t("L3 sicurezza · sorgenti: la casella sta dentro «Altri file», spenta, col pulsante nascosto; il PDF di serie non la nomina", () => {
+  const html = leggiTemplate(), m0 = html.indexOf('id="pdfAltriMenu"'), box = html.indexOf('id="pdfSicBox"'), fine = html.indexOf('id="pdfAltZip"');
+  ok(m0 > 0 && box > m0 && box < fine, "il blocco è dentro #pdfAltriMenu (prima del pacchetto zip)");
+  const b = html.slice(box, fine);
+  ok(/<input type="checkbox" id="pdfSicOpz">/.test(b) && !/checked/.test(b), "casella spenta di serie");
+  ok(/<button type="button" class="btn" id="pdfSic" hidden>/.test(b), "pulsante nascosto finché la casella non è accesa");
+  ok(/Foglio «Sicurezza del sito»/.test(b) && /Non verifica niente/.test(b), "testi italiani risolti dalle chiavi esporta.sicSitoOpz e esporta.sicSitoNota");
+  const gen = html.slice(html.indexOf("function buildPdfDoc("), html.indexOf("function buildPdfPalcoEsterni("));
+  ok(gen.length > 1000 && !/sicurezzaSito|Sicurezza del sito|SicurezzaSito/.test(gen), "il generatore del PDF di serie non la nomina");
+  const exp = html.slice(html.indexOf("function exportPdf("), html.indexOf("function exportPdf(") + 6000);
+  ok(!/sicurezzaSito|SicurezzaSito/.test(exp), "exportPdf non la nomina");
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+  for (const k of ["esporta.sicSitoOpz", "esporta.sicSitoNota", "esporta.sicSitoScarica", "esporta.generoSicSito", "esporta.sicSitoScaricato_one", "esporta.sicSitoScaricato_other"]) ok(it[k] && en[k] && it[k] !== en[k], "chiave " + k + " in it e en");
+});
+{ const vm = await import("node:vm");
+  for (const k of ["TextEncoder", "TextDecoder", "Uint8Array", "ArrayBuffer", "Blob", "Buffer"]) if (!(k in A)) A[k] = globalThis[k];
+  try { vm.runInContext(readFileSync(join(root, "vendor/pdf.min.js"), "utf8"), A, { timeout: 20000 }); } catch (e) { /* senza jsPDF il test del PDF dice SALTATO */ }
+}
+await tw("L3 sicurezza · PDF vero: A4 con «N di M», giorno e ora, margini ≥ 15 mm, tutte le sezioni; progetto grande va a capo", async () => {
+  if (!(A.window.jspdf && A.window.jspdf.jsPDF)) { console.log("      (jsPDF non caricabile nel sandbox: prova solo nel browser)"); return; }
+  l1Base(); A.state.titolo = "Prova PDF"; A.state.luogo = "Sala"; for (let i = 0; i < 4; i++) l2Metti("uscemerg", 100 + i * 300, 1600); l2Metti("estport", 600, 1500); l2Metti("lucemerg", 500, 1600); l2A(10, 10, 300);
+  A.state.sicurezzaSito = true;
+  const J0 = A.window.jspdf.jsPDF, righe = [];
+  const J1 = function (...a) { const d = new J0(...a), t0 = d.text; d.text = function (t, x, y, o) { righe.push({ t: [].concat(t).join(" "), x, y, p: d.internal.getCurrentPageInfo().pageNumber, al: o && o.align }); return t0.apply(d, arguments); }; return d; };
+  A.window.jspdf.jsPDF = J1;
+  let doc; try { doc = await A.buildPdfSicurezzaSito(new Date(2026, 11, 12, 22, 50)); } finally { A.window.jspdf.jsPDF = J0; }
+  const n = doc.getNumberOfPages(); ok(n >= 2 && n <= 3, "pagine " + n);
+  const pdf = Buffer.from(doc.output("arraybuffer")).toString("latin1");
+  ok(/^%PDF/.test(pdf) && /\/MediaBox\s*\[\s*0\s+0\s+595\.\d+\s+841\.\d+\s*\]/.test(pdf), "A4 verticale: " + (pdf.match(/MediaBox[^\]]*\]/) || [""])[0]);
+  const D = doc.__sicurezzaSito; ok(D && D.gruppi.length === 3, "porta i suoi dati");
+  const tutto = righe.map((r) => r.t).join("\n");
+  for (const f of ["Presidi disegnati", "Dati del sito da compilare", "Chi firma cosa", "Generato 12/12/2026 22:50", "Pianta in scala 1:", "Portanza del terreno", "Collaudo statico di palco"]) ok(tutto.includes(f), "manca «" + f + "»");
+  for (let k = 1; k <= n; k++) ok(righe.some((r) => r.p === k && r.t === k + " di " + n), "«" + k + " di " + n + "» sulla pagina " + k);
+  ok(righe.filter((r) => /^Generato /.test(r.t)).length === n, "giorno e ora su ogni foglio");
+  const fuori = righe.filter((r) => r.al !== "center" && (r.x < 15 || (r.al !== "right" && r.x > 195) || r.y > 283 || r.y < 15)); eq(fuori, [], "ogni testo a 15 mm o più dal bordo (a sinistra, in alto, in basso)");
+  const dx = righe.filter((r) => r.al === "right"); ok(dx.every((r) => r.x <= 195), "i testi allineati a destra finiscono entro 15 mm dal bordo");
+  delete A.state.sicurezzaSito;
 });
 
 /* PASSAGGIO DELLE PERSONE (12/12/2026, Lotto 1, analisi/2026-12-10_PERCORSI/PROGETTO.md): una FORMA con lo stile «passaggio», non un tipo nuovo. */
