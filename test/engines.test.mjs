@@ -47975,6 +47975,97 @@ t("Varianti L4 · telefono: riga «Variante» (solo con più varianti) e riga «
   ok(/row\.hidden=!\(gruppi\.length>1\); if\(verRow\) verRow\.hidden=!\(gAtt && gAtt\.idx\.length>1\)/.test(rvm), "le righe compaiono solo quando servono");
   ok(/var-newvar"\)\{[\s\S]{0,120}promptNuovaVariante\(\)/.test(appjs) && /mver\.addEventListener\("change"/.test(appjs), "il telefono apre la finestra e cambia versione");
 });
+/* DISTANZA DEL NOME (13/12/2026, «etichette vicine»): `lblOff` assente = identico a prima; positivo allontana dal disegno (sopra: y più negativo, sotto: y più grande);
+   negativo avvicina ma mai dentro il disegno (resta lo stacco); i valori fuori scala o non numerici si limitano o si ignorano; «Riporta vicino» = campo tolto. */
+t("distanza del nome (lblOff): assente = a filo come prima; + allontana, − avvicina fino allo stacco; limiti e valori storti", () => {
+  reset();
+  const ext = { x0: -50, y0: -50, x1: 50, y1: 60 };
+  const v = add("vlnpost", 400, 400); v.sedia = true; const c = add("cantante", 600, 400);
+  const sopra = A.lblSopraDi(v), sotto = !A.lblSopraDi(c);
+  const y0v = A.lblBaseY(v, 14, ext), y0c = A.lblBaseY(c, 14, ext);
+  v.lblOff = 30; c.lblOff = 30;
+  if (sopra) eq(A.lblBaseY(v, 14, ext), y0v - 30, "sopra lo schienale: 30 cm più in alto (y più negativa)"); else eq(A.lblBaseY(v, 14, ext), y0v + 30, "violino: 30 cm più lontano");
+  ok(sotto, "il cantante ha il nome sotto"); eq(A.lblBaseY(c, 14, ext), y0c + 30, "sotto: 30 cm più in basso");
+  c.lblOff = -3; eq(A.lblBaseY(c, 14, ext), y0c - 3, "−3 cm: più vicino");
+  c.lblOff = -500; eq(A.lblBaseY(c, 14, ext), y0c - A.lblStacco(14), "mai dentro il disegno: al più si toglie lo stacco");
+  c.lblOff = 9999; eq(A.lblBaseY(c, 14, ext), y0c + 100, "tetto 100 cm");
+  for (const brutto of ["abc", NaN, null, undefined, {}]) { c.lblOff = brutto; eq(A.lblBaseY(c, 14, ext), y0c, "valore non numerico (" + String(brutto) + ") = come assente"); }
+  delete c.lblOff; eq(A.lblBaseY(c, 14, ext), y0c, "campo tolto = a filo");
+  eq(A.lblOffOf({ lblOff: 12.4 }), 12, "arrotondato");
+  eq([A.LBL_OFF_MIN, A.LBL_OFF_MAX], [-20, 100], "limiti dello slider");
+});
+t("distanza del nome (lblOff): viaggia nel file e un progetto senza il campo resta identico", () => {
+  reset();
+  const c = add("cantante", 600, 400); c.lblOff = 25;
+  const doc = JSON.parse(JSON.stringify(A.state.items));
+  const s2 = A.sanitizeItems(doc);
+  eq(s2.find((i) => i.type === "cantante").lblOff, 25, "salvato e riletto");
+  const nuda = A.sanitizeItems([{ id: "x1", type: "cantante", x: 10, y: 10, rot: 0, w: 70, d: 150, label: "Voce" }]);
+  eq("lblOff" in nuda[0], false, "senza campo nessun campo");
+});
+
+/* SIGLA SUL LEGGIO (13/12/2026, decisione di Simone): con il leggio il nome è la SIGLA in bianco sulla mensola; se non entra al corpo minimo, resta accanto alla figura. */
+t("sigla sul leggio: singola, coppia, nome lungo, senza leggio, nota, specchiato, nascosto, scala di stampa", () => {
+  reset(); A.__scenePrint = false; A.__sceneTextK = 1; A.__lblNudge = null;   /* nel sandbox window è un proxy «sempre vero»: i flag si dicono */
+  const v = add("vlnpost", 400, 400); v.sedia = true; v.leggio = true; v.label = "Violino I 5";
+  const sg = A.leggioSiglaPer(v);
+  ok(sg && sg.testi.length === 1 && /^Vln/.test(sg.testi[0]), "violino col leggio: una sigla («" + (sg && sg.testi) + "»)");
+  eq(A.leggioSiglaPer(Object.assign({}, v, { leggio: false })), null, "senza leggio: nessuna sigla sul leggio (il nome sta vicino alla figura)");
+  eq(A.leggioSiglaPer(Object.assign({}, v, { mir: true })), null, "specchiato: il testo si specchierebbe, resta il nome accanto");
+  eq(A.leggioSiglaPer(Object.assign({}, v, { labelMode: "hidden" })), null, "nome nascosto: niente");
+  eq(A.leggioSiglaPer(Object.assign({}, v, { lblSize: 0 })), null, "corpo 0 = nome spento: niente");
+  eq(A.leggioSiglaPer(Object.assign({}, v, { note: "da accordare" })), null, "con una nota il puntino sta sul nome: come prima");
+  const d = add("vlnpost", 600, 400); d.sedia = true; d.leggio = true; d.doppia = true; d.label = "Vl I 1-2";
+  const sd = A.leggioSiglaPer(d); ok(sd && sd.testi.length === 1, "coppia: UN leggio, una sigla («" + (sd && sd.testi) + "»)");
+  d.label = "Primi violini";
+  eq(A.leggioSiglaPer(d), null, "coppia senza intervallo nel nome: il nome resta accanto alle figure");
+  /* stampa: a 1:50 una sigla corta entra, a 1:100 la mensola (50×16 cm) non basta */
+  const g = A.state.items.find((i) => i === v); g.label = "Cor 2";
+  A.__scenePrint = true; A.__sceneTextK = A.pdfTextK(50);
+  ok(A.leggioSiglaPer(g), "1:50 stampa: «Cor 2» entra");
+  A.__sceneTextK = A.pdfTextK(100);
+  eq(A.leggioSiglaPer(g), null, "1:100 stampa: non entra, torna accanto alla figura");
+  A.__scenePrint = false; A.__sceneTextK = 1;
+  ok(A.leggioSiglaPer(g), "a schermo entra");
+  const lungo = add("vlnpost", 800, 400); lungo.sedia = true; lungo.leggio = true; lungo.label = "Violino di fila lunghissimo"; lungo.abbr = "Violino di fila lunghissimo";
+  eq(A.leggioSiglaPer(lungo), null, "sigla che non entra nemmeno a schermo: fuori dal leggio");
+});
+t("sigla sul leggio: il markup mette il testo bianco dritto sulla mensola e toglie il nome accanto; senza leggio il nome c'è", () => {
+  reset(); A.__scenePrint = false; A.__sceneTextK = 1; A.__lblNudge = null;
+  const v = add("vlnpost", 400, 400); v.sedia = true; v.leggio = true; v.label = "Violino I 5";
+  const m = A.itemMarkup(v);
+  ok(/class="lbl-leg"[^>]*fill:#fff/.test(m), "testo bianco sulla mensola");
+  ok(!/<text class="lbl"/.test(m), "nessun nome accanto alla figura");
+  /* di serie la sigla sta lungo la mensola (decisione di Simone 13/12/2026): ruota col leggio, mai capovolta */
+  v.rot = 180; ok(/class="lbl-leg"[^>]*transform="rotate\(-180 /.test(A.itemMarkup(v)), "leggio capovolto (180°): la sigla si rigira di 180° e resta leggibile");
+  v.rot = 10; { const m = A.itemMarkup(v); ok(/class="lbl-leg"/.test(m) && !/<text class="lbl"/.test(m), "leggio a 10°: la sigla sta sul leggio, nessun nome accanto"); }
+  for (const r of [30, 90, 300]) { v.rot = r; const m = A.itemMarkup(v); ok(/class="lbl-leg"/.test(m) && !/<text class="lbl"/.test(m), "leggio a " + r + "°: la sigla segue la mensola (non torna accanto alla figura)"); }
+  v.rot = 270; ok(/class="lbl-leg"[^>]*transform="rotate\(-180 /.test(A.itemMarkup(v)) === false && /class="lbl-leg"/.test(A.itemMarkup(v)), "leggio a 270°: leggibile senza giro di 180°");
+  v.rot = 0; v.leggio = false;
+  const m2 = A.itemMarkup(v); ok(!/lbl-leg/.test(m2) && /<text class="lbl"/.test(m2), "senza leggio: solo il nome accanto alla figura");
+});
+
+t("sigle: forma unica «Vln I.1» / «Vln I 1-2», corno inglese e trombone basso hanno la sigla corta", () => {
+  reset(); A.__scenePrint = false; A.__sceneTextK = 1;
+  eq(A.abbrOf({ type: "vlnpost", label: "Vl I 1" }), "Vln I.1", "violino singolo");
+  eq(A.abbrOf({ type: "vlnpost", label: "Vl I 1-2" }), "Vln I 1-2", "coppia");
+  eq(A.abbrOf({ type: "oboe", label: "Corno inglese" }), "C. ingl.", "corno inglese (prima «Cor», come il corno)");
+  eq(A.abbrOf({ type: "trombone", label: "Trombone basso" }), "Tbn B", "trombone basso");
+  eq(A.abbrOf({ type: "corno", label: "Corno 1" }), "Cor 1", "il corno resta «Cor»");
+});
+t("distanza del nome: non porta mai il nome fuori dal palco", () => {
+  reset(); A.__scenePrint = false; A.__sceneTextK = 1;
+  A.state.stage = { w: 400, d: 300, blocks: [{ x: 0, y: 0, w: 400, d: 300 }] }; A.recalcStageBBox();
+  const c = add("cantante", 200, 150); const ext = { x0: -35, y0: -60, x1: 35, y1: 75 };
+  const base = A.lblBaseY(c, 14, ext); c.lblOff = 100;
+  const con = A.lblBaseY(c, 14, ext);
+  ok(con > base && con < base + 100, "limitato: più lontano di prima ma meno dei 100 cm chiesti (" + (con - base) + ")");
+  ok(c.y + con + 14 * 0.8 <= 300 + 1e-6, "il testo resta dentro il palco (y " + (c.y + con) + " ≤ 300)");
+  const b2 = add("cantante", 200, 20); b2.lblOff = 100; const b2base = A.lblBaseY(Object.assign({}, b2, { lblOff: 0 }), 14, ext);
+  ok(A.lblBaseY(b2, 14, ext) >= b2base, "mai verso l'interno del disegno");
+  const alBordo = add("cantante", 200, 290); alBordo.lblOff = 100;
+  eq(A.lblBaseY(alBordo, 14, ext), A.lblBaseY(Object.assign({}, alBordo, { lblOff: 0 }), 14, ext), "già al bordo: la distanza non lo spinge fuori");
+});
 /* ===== «Scarica PDF» nel link condiviso (13/12/2026, scheda S3). Prova nel browser: test/e2e-esporta/scarica-link.mjs ===== */
 t("Scarica PDF dal link: il pulsante c'è nella barra, è cablato e non dà niente da modificare", () => {
   const tpl = leggiTemplate();
