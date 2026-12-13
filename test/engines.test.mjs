@@ -48128,6 +48128,31 @@ t("sigla sul leggio: il markup mette il testo bianco dritto sulla mensola e togl
   const m2 = A.itemMarkup(v); ok(!/lbl-leg/.test(m2) && /<text class="lbl"/.test(m2), "senza leggio: solo il nome accanto alla figura");
 });
 
+/* CORPO FISSO DELLE SIGLE SUI LEGGII (13/12/2026, Simone: «tutte uguali, indipendentemente dal numero di lettere»): prima si cercava il corpo più grande che entra, e «Ob» usciva enorme. */
+t("sigla sul leggio: stesso corpo per «Ob» e «Vln I 3-4»; se una è più lunga scendono tutte; la troppo lunga torna accanto", () => {
+  reset(); A.__scenePrint = false; A.__sceneTextK = 1; A.__lblNudge = null;
+  const mk = (type, x, label, dbl) => { const i = add(type, x, 400); i.sedia = true; i.leggio = true; i.label = label; if (dbl) i.doppia = true; return i; };
+  const ob = mk("oboe", 300, "Oboe 1"), v = mk("vlnpost", 500, "Violino I 3-4", true), v2 = mk("vlnpost", 700, "Violino II 1-2", true), fl = mk("flauto", 900, "Flauto 1");
+  const s = [ob, v, v2, fl].map((i) => A.leggioSiglaPer(i));
+  s.forEach((x, k) => ok(x, "sigla " + k + " sul leggio"));
+  eq(s[0].w, s[1].w, "«" + s[0].testi + "» e «" + s[1].testi + "» hanno lo stesso corpo");
+  eq([...new Set(s.map((x) => x.w))].length, 1, "tutte le sigle del progetto: un solo corpo");
+  eq(s[1].w, A.LEGGIO_SIGLA_CORPO, "il corpo è quello del riferimento (9,75 cm)");
+  /* una sigla lunga: scendono tutte insieme, nessuna resta più grande */
+  const lg = mk("vlnpost", 1100, "Violino II 11-12", true); lg.abbr = "Vln II 11-12";
+  const s2 = [ob, v, lg].map((i) => A.leggioSiglaPer(i));
+  ok(s2.every(Boolean), "la più lunga entra con il corpo ridotto");
+  ok(s2[0].w < A.LEGGIO_SIGLA_CORPO && s2[0].w === s2[1].w && s2[1].w === s2[2].w, "corpo ridotto e uguale per tutte (" + s2.map((x) => x.w) + ")");
+  /* oltre il minimo leggibile: solo quella torna accanto, le altre restano al riferimento */
+  lg.abbr = "Violini secondi del coro grande 11-12";
+  eq(A.leggioSiglaPer(lg), null, "troppo lunga anche al minimo: il nome resta accanto");
+  eq(A.leggioSiglaPer(ob).w, A.LEGGIO_SIGLA_CORPO, "le altre non cambiano");
+  /* stampa 1:50: stesso corpo di scena; 1:100: sotto la soglia di 5,5 pt, tutte accanto alla figura */
+  A.__scenePrint = true; A.__sceneTextK = A.pdfTextK(50);
+  eq(A.leggioSiglaPer(ob).w, A.leggioSiglaPer(v).w, "1:50: stesso corpo anche in stampa");
+  A.__sceneTextK = A.pdfTextK(100); eq(A.leggioSiglaPer(ob), null, "1:100: soglia di 5,5 pt, il nome torna accanto");
+  A.__scenePrint = false; A.__sceneTextK = 1;
+});
 t("sigle: forma unica «Vln I.1» / «Vln I 1-2», corno inglese e trombone basso hanno la sigla corta", () => {
   reset(); A.__scenePrint = false; A.__sceneTextK = 1;
   eq(A.abbrOf({ type: "vlnpost", label: "Vl I 1" }), "Vln I.1", "violino singolo");
