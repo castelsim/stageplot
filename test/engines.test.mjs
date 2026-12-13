@@ -47908,6 +47908,56 @@ t("Varianti L4 · shareLegacy: la PRIMA variante di un progetto con link già da
   finally { A.saveVersion = sv; A.allineaCloudPoi = ac; }
   reset();
 }));
+t("Varianti L4 · Rinomina la variante + modifica + Annulla/Ripeti: tutte le schede della variante restano con lo stesso nome (il nome non è undoable)", () => senzaForeign(() => {
+  reset(); docVar([{ id: "a1", versione: 1, status: "superato" }, { id: "a2", versione: 2, status: "revisione" }, { id: "a3", versione: 3 }], "a3");
+  A.resetHistory();
+  const sv = A.saveVersion, ac = A.allineaCloudPoi; A.saveVersion = () => true; A.allineaCloudPoi = (cb) => cb({ esito: "ok", condiviso: false });
+  const nomi = () => { A.syncActiveVariant(); return A.VARIANTS.map((v) => v.state.variante); };
+  try {
+    A.state.items[0].x += 40; A.save();   /* una modifica: ora c'è un passo da annullare */
+    eq(A.varianteRinomina("Pedana alta"), true); A.save();
+    eq(nomi(), ["Pedana alta", "Pedana alta", "Pedana alta"], "premessa: rinominate tutte e tre");
+    A.undo();
+    eq(nomi(), ["Pedana alta", "Pedana alta", "Pedana alta"], "dopo Annulla la scheda aperta tiene il nome come le altre");
+    A.redo();
+    eq(nomi(), ["Pedana alta", "Pedana alta", "Pedana alta"], "e dopo Ripeti");
+    eq(A.varianteNomeDi ? A.varianteGruppoAttivo().idx.length : 3, 3, "una sola scheda di variante");
+    ok(!JSON.parse(A.historyStateJSON()).variante, "la fotografia della cronologia non porta il nome della variante");
+  } finally { A.saveVersion = sv; A.allineaCloudPoi = ac; }
+  reset();
+}));
+t("Varianti L4 · shareLegacy anche quando la prima variante nasce da una scheda a nome libero (Primo tempo / Secondo tempo)", () => senzaForeign(() => {
+  reset();
+  const spec = [{ id: "t1", versione: undefined, name: "Primo tempo", status: "revisione" }, { id: "t2", versione: undefined, name: "Secondo tempo", status: "revisione" }];
+  docVar(spec, "t1");
+  const doc = () => { A.syncActiveVariant(); return A.documentEnvelope(A.activeVar, A.VARIANTS.map((v) => ({ id: v.id, name: v.name, state: v.state }))); };
+  const mostra0 = A.sceltaVersioneCondivisa(doc(), {}).id;
+  const sv = A.saveVersion, ac = A.allineaCloudPoi; A.saveVersion = () => true; A.allineaCloudPoi = (cb) => cb({ esito: "ok", condiviso: true });
+  try {
+    eq(A.nuovaVariante({ nome: "Bis", attuale: "" }), true);
+    eq(A.DOC_EXTRA && A.DOC_EXTRA.shareLegacy, mostra0, "il link nudo è fissato alla scheda che mostrava prima della prima variante");
+    const bis = A.VARIANTS[A.VARIANTS.length - 1]; bis.state.status = "revisione"; bis.state.statusAt = "2026-12-14";
+    eq(A.sceltaVersioneCondivisa(doc(), {}).id, mostra0, "una nuova Inviata nell'altra variante non sposta il link nudo");
+  } finally { A.saveVersion = sv; A.allineaCloudPoi = ac; }
+  reset();
+}));
+t("Varianti L4 · «Rinomina»: mai due uguali — nascosta se la variante ha un nome, parole chiare se non lo ha; pacchetto e «= uguale a» sulla scheda in vista", () => senzaForeign(() => {
+  reset(); docVar([{ id: "a1", versione: 1, status: "superato" }, { id: "a2", versione: 2 }], "a2");
+  eq(A.varianteRinomineModo(), "implicita", "progetto di oggi: la variante non ha nome");
+  docVar([{ id: "a1", versione: 1, variante: "Con pedana", status: "superato" }, { id: "a2", versione: 2, variante: "Con pedana" }], "a2");
+  eq(A.varianteRinomineModo(), "nome", "variante col nome: «Rinomina…» della versione si nasconde (il nome della versione non si vede più)");
+  docVar([{ id: "t1", versione: undefined, name: "Primo tempo" }, { id: "t2", versione: undefined, name: "Secondo tempo" }], "t1");
+  eq(A.varianteRinomineModo(), "libera", "scheda a nome libero: resta «Rinomina…»");
+  const it = JSON.parse(readFileSync(new URL("../i18n/it.json", import.meta.url), "utf8"));
+  eq([it["barra.diNomeVariante"], it["barra.rinominaVersione"]], ["Dai un nome a questa variante…", "Rinomina questa versione…"], "le parole chiare");
+  const rn = appjs.slice(appjs.indexOf("var rv=menu.querySelector('[data-vm=\"renvar\"]')"), appjs.indexOf("var del=menu.querySelector('[data-vm=\"del\"]')"));
+  ok(/rn\.hidden=\(kv===\"nome\"\)/.test(rn) && /rv\.hidden=\(kv===\"libera\"\)/.test(rn), "il menu nasconde l'una o l'altra");
+  ok(/Variante: \"\+vn\+\"\. Il nome della variante sta in ogni file\./.test(appjs), "pacchetto: «Variante:» quando la variante è impostata");
+  /* «= uguale a»: la scheda in vista della variante, non una Superata nascosta */
+  docVar([{ id: "a1", versione: 1, variante: "Pedana", status: "superato" }, { id: "a3", versione: 3, variante: "Pedana" }, { id: "b4", versione: 4, variante: "Due pedane" }], "b4");
+  const u = A.variantiUguali(); ok(!/v1/.test(String(u.b4 || "")), "«= uguale a» non indica la v1 nascosta nella tendina: " + u.b4);
+  reset();
+}));
 t("Varianti L4 · il «Duplica…» dell'elenco apre «Nuova variante»; l'import e «Duplica come nuovo progetto» non portano il nome della variante", () => {
   ok(/if\(id===cloudCurrentId\)\{ closeModal\(\); promptNuovaVariante\(\); \}\s*else openProject\(id, function\(\)\{ promptNuovaVariante\(\); \}\);/.test(appjs), "Duplica → nuova variante");
   reset(); docVar([{ id: "a", versione: 1, variante: "Senza pedana" }], "a");
@@ -47920,7 +47970,7 @@ t("Varianti L4 · telefono: riga «Variante» (solo con più varianti) e riga «
   const html = leggiShell();
   ok(/id="mVarHead">Variante<\/span><select id="mVariantSel" aria-label="Variante attiva"/.test(html) && /id="mVerHead">Versione<\/span><select id="mVersionSel" aria-label="Versione attiva"/.test(html), "i due selettori");
   ok(/data-act="var-newvar" id="mVarNewVar">\+ Nuova variante…/.test(html) && /data-act="var-renvar" id="mVarRenVar" hidden>Rinomina la variante…/.test(html), "i due pulsanti");
-  ok(/data-vm="newvar">Nuova variante…<\/button>/.test(html) && /data-vm="renvar">Rinomina la variante…<\/button>/.test(html) && /data-va="imp">Importa una scena…/.test(html), "e nel menu desktop");
+  ok(/data-va="var">Nuova variante…<\/button>/.test(html) && /data-vm="renvar">Rinomina la variante…<\/button>/.test(html) && /data-va="imp">Importa una scena…/.test(html) && !/data-vm="newvar"/.test(html) && !/data-vm="imp"/.test(html), "e nel menu desktop: «Nuova variante» e «Importa» solo nel «+ ▾», non più nella tendina");
   const rvm = appjs.slice(appjs.indexOf("function renderVariantMobile(){"), appjs.indexOf("function promptRenameVariant("));
   ok(/row\.hidden=!\(gruppi\.length>1\); if\(verRow\) verRow\.hidden=!\(gAtt && gAtt\.idx\.length>1\)/.test(rvm), "le righe compaiono solo quando servono");
   ok(/var-newvar"\)\{[\s\S]{0,120}promptNuovaVariante\(\)/.test(appjs) && /mver\.addEventListener\("change"/.test(appjs), "il telefono apre la finestra e cambia versione");

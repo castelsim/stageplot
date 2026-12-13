@@ -5008,3 +5008,17 @@ header.bar-compatta .hdr-variants .vtab-car{display:none}
 .varNewAltro{margin:14px 0 0;font-size:12px;text-align:right}
 .varNewAltro a{color:var(--accent-strong)}
 @media (hover:none) and (pointer:coarse){ .hdr-variants .vtab-addm{min-height:44px} .varNewParte label{min-height:44px} .dupBox input[type=text]{min-height:44px} }
+/* Barra a una scheda per variante, stretta: «Tutte (N)» compare solo se serve (da 5 versioni, o quando le schede non ci stanno) */
+.hdr-variants .vtab-all-solo{display:none}
+.hdr-variants.solo-attiva .vtab-all-solo{display:inline-block}
+.hdr-variants.solo-attiva .vtab:not(.on){display:none}
+.hdr-variants.solo-attiva{min-width:max-content;overflow-x:hidden}   /* la sola scheda aperta + «Tutte», intere: la barra non si stringe sotto il suo contenuto */
+/* il titolo del progetto non scende sotto ~96 px sopra i 1100 px (misurato a 1440: «Conce»); sotto resta com'era */
+@media (min-width:1101px) and (max-width:1700px){ header input#titolo{min-width:96px} }
+/* barra compatta con la sola scheda aperta: «+» (Nuova versione) sta già nel menu «▾», si risparmiano ~30 px alla riga alta */
+header.bar-compatta .hdr-variants.solo-attiva .vtab-add{display:none}
+header.bar-compatta .hdr-variants.solo-attiva .vtab-addm{margin-left:0}
+header.bar-compatta .hdr-variants.solo-attiva .vtab-all-t{display:none}
+@media (max-width:1100px){ header.bar-compatta .hdr-variants.solo-attiva .vtab, header.bar-compatta .hdr-variants.solo-attiva .vtab-all{padding:0 5px} header.bar-compatta .hdr-variants.solo-attiva .vtab-addm{padding:0 4px} header.bar-compatta .hdr-variants.solo-attiva .vtab-st{margin-left:3px} }
+@media (max-width:1100px){ header.bar-compatta .hdr-variants.solo-attiva .vtab-st{display:none} }   /* lo stato si legge nel suo pallino accanto, e nel tooltip */
+header .hdr-variants.solo-attiva .vtab.on{max-width:none}   /* il nome lo accorcia già barraApplica («Nome… · v3»): il taglio a 100 px del CSS mangerebbe proprio il numero */

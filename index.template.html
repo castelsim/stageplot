@@ -143,19 +143,19 @@
   <div class="hdrmenu var-menu" id="variantMenu" role="menu" hidden>
     <div id="variantMenuVer" class="var-menu-ver" role="group" aria-label="⟦var.versioniDellaVariante⟧"></div>
     <hr id="variantMenuVerHr" hidden>
+    <span class="mi-h" role="presentation">⟦var.questaVersione⟧</span>
     <button type="button" class="mi" data-vm="new">⟦barra.nuovaVersioneDaQuesta⟧</button>
-    <button type="button" class="mi" data-vm="newvar">⟦barra.nuovaVariante⟧</button>
-    <button type="button" class="mi" data-vm="renvar">⟦barra.rinominaVariante⟧</button>
-    <button type="button" class="mi" data-vm="ren">⟦barra.rinomina⟧</button>
-    <button type="button" class="mi" data-vm="diff">⟦barra.cosaCambiaRispettoA⟧</button>
-    <button type="button" class="mi" data-vm="imp">⟦barra.importaComeNuovaVersione⟧</button>
-    <button type="button" class="mi" data-vm="dup">⟦barra.duplicaComeNuovoProgetto⟧</button>
     <button type="button" class="mi" data-vm="st-bozza">⟦barra.segnaComeBozza⟧</button>
     <button type="button" class="mi" data-vm="st-revisione">⟦barra.segnaComeInviata⟧</button>
     <button type="button" class="mi" data-vm="st-approvato">⟦barra.segnaComeApprovata⟧</button>
+    <button type="button" class="mi" data-vm="diff">⟦barra.cosaCambiaRispettoA⟧</button>
+    <button type="button" class="mi" data-vm="ren">⟦barra.rinomina⟧</button>
     <button type="button" class="mi" data-vm="num" hidden>⟦barra.numera123⟧</button>
-    <hr>
     <button type="button" class="mi mi-danger" data-vm="del">⟦barra.eliminaVersione⟧</button>
+    <hr>
+    <span class="mi-h" role="presentation">⟦var.laVariante⟧</span>
+    <button type="button" class="mi" data-vm="renvar">⟦barra.rinominaVariante⟧</button>
+    <button type="button" class="mi" data-vm="dup">⟦barra.duplicaComeNuovoProgetto⟧</button>
   </div>
   <div class="hdrmenu var-menu" id="variantAddMenu" role="menu" hidden>
     <button type="button" class="mi" data-va="ver">⟦var.addNuovaVersione⟧</button>
@@ -7973,7 +7973,10 @@ function variantiUguali(){
     for(var j=0;j<VARIANTS.length;j++){
       var w=VARIANTS[j];
       if(w===v || sig[w.id]!==sig[v.id] || variantiNuove[w.id]) continue;
-      out[v.id]=versioneEtichettaScheda(w,j); break;
+      /* «uguale a» indica la scheda IN VISTA della variante di w (la sua mostrata), mai una versione nascosta nella tendina */
+      var gw=gruppiVarianti().filter(function(g){ return g.idx.indexOf(j)>=0; })[0], jv=gw ? gw.mostrata : j;
+      if(jv===i) continue;   /* la scheda in vista è la stessa: non è «uguale a» sé stessa */
+      out[v.id]=versioneEtichettaScheda(VARIANTS[jv],jv); break;
     }
   }
   return out;
@@ -8250,8 +8253,8 @@ function barraApplica(c){
     if(t.__nome0==null) t.__nome0=tx.nodeValue;
     if(t.__tit0==null) t.__tit0=t.getAttribute("title")||"";
     var vi=-1, vid=t.getAttribute("data-var"); for(var q=0;q<VARIANTS.length;q++) if(VARIANTS[q].id===vid){ vi=q; break; }   /* una scheda è una VARIANTE: la sua versione si cerca per id, non per posizione */
-    var vnome=(vi>=0) ? varianteNomeDi(varianteSchedaVista(VARIANTS[vi])) : "";   /* una variante con nome non si riduce a «V3»: nome accorciato + numero, il nome intero nel tooltip */
-    if(c){ tx.nodeValue=vnome ? (vnome.length>14 ? vnome.slice(0,13)+"…" : vnome)+" · v"+versioneNumeroDi(VARIANTS[vi], vi).n : "V"+(vi>=0 ? versioneNumeroDi(VARIANTS[vi], vi).n : ti+1); t.setAttribute("aria-label", t.__nome0); t.setAttribute("title", t.__nome0+" — "+t.__tit0); }
+    var vlim=(window.innerWidth<=1100) ? 7 : 10, vnome=(vi>=0) ? varianteNomeDi(varianteSchedaVista(VARIANTS[vi])) : "";   /* una variante con nome non si riduce a «V3»: nome accorciato + numero, il nome intero nel tooltip */
+    if(c){ tx.nodeValue=vnome ? (vnome.length>vlim ? vnome.slice(0,vlim)+"…" : vnome)+" · v"+versioneNumeroDi(VARIANTS[vi], vi).n : "V"+(vi>=0 ? versioneNumeroDi(VARIANTS[vi], vi).n : ti+1); t.setAttribute("aria-label", t.__nome0); t.setAttribute("title", t.__nome0+" — "+t.__tit0); }
     else { tx.nodeValue=t.__nome0; t.removeAttribute("aria-label"); t.setAttribute("title", t.__tit0); }
   });
   var st=document.getElementById("projStatus");
@@ -8273,7 +8276,21 @@ function barraCompattaAggiorna(){
       vuole=barraCompattaScegli(m.w(t), m.avail, era);
     }
     barraCompatta=vuole; barraApplica(vuole);
+    barraSoloAttiva();
   }catch(_e){} finally{ __barraBusy=false; }
+}
+/* Le schede delle varianti non ci stanno nella barra (984 px = browser al 150 %, o titolo lungo): invece di scorrere e tagliare una scheda a metà,
+   si mostra SOLO la variante aperta, intera, e «Tutte (N)» per le altre. Misurato dopo la forma compatta. */
+function barraSoloAttiva(){
+  var bar=document.getElementById("variantBar"), h=document.querySelector("header"); if(!bar || bar.hidden || !h) return;
+  var prova=function(){
+    bar.classList.remove("solo-attiva");
+    if(bar.clientWidth>20 && bar.scrollWidth>bar.clientWidth+1 && bar.querySelectorAll(".vtab").length>1) bar.classList.add("solo-attiva");
+    bar.scrollLeft=0;
+  };
+  prova();
+  /* se anche così la riga alta trabocca (984 px = browser al 150 %), la scheda aperta si fa compatta: «Nome · v3» + pallino, il resto nel tooltip */
+  if(!barraCompatta && h.scrollWidth>h.clientWidth+1 && bar.offsetParent!==null){ var tr0=h.scrollWidth; barraApplica(true); prova(); if(h.scrollWidth<tr0) barraCompatta=true; else{ barraApplica(false); prova(); } }
 }
 function renderVariantBar(){
   setTimeout(adattaCondividi, 0);
@@ -8307,7 +8324,7 @@ function variantTabsHtml(){
   }
   /* Con molte versioni la barra scorre e le schede fuori vista non si trovano (segnalazione 03/11): da 5 in su
      compare «Tutte (N)», che elenca ogni versione in un menu. Prima del «+», che resta sempre l'ultimo. */
-  if(VARIANTS.length>=VARIANTI_MENU_MIN) html+='<button type="button" class="vtab-all" aria-haspopup="menu" title="Elenco di tutte le versioni">Tutte ('+VARIANTS.length+')</button>';
+  if(VARIANTS.length>=VARIANTI_MENU_MIN || gruppi.length>1) html+='<button type="button" class="vtab-all'+(VARIANTS.length>=VARIANTI_MENU_MIN ? '' : ' vtab-all-solo')+'" aria-haspopup="menu" title="Elenco di tutte le versioni"><span class="vtab-all-t">Tutte </span>('+VARIANTS.length+')</button>';
   /* con una sola versione il «+» dice cosa fa; con più versioni le schede lo spiegano già. Accanto, «▾»: nuova versione, nuova variante, importa */
   html+='<button type="button" class="vtab-add" title="Nuova versione: la stessa serata con un\'altra disposizione (copia dell\'ultima versione di questa variante)" aria-label="Nuova versione">'+(VARIANTS.length>1 ? '+' : '+<span class="hdr-lbl"> Versione</span>')+'</button>'+
     '<button type="button" class="vtab-addm" aria-haspopup="menu" aria-label="'+esc(uiT("var.addAria"))+'" title="'+esc(uiT("var.addTitolo"))+'">▾</button>';
@@ -8336,8 +8353,9 @@ function variantMenuVersioniHtml(){
 function mostraVarianteAttiva(){
   var bar=document.getElementById("variantBar"); if(!bar || bar.hidden) return;
   var on=bar.querySelector(".vtab.on"); if(!on) return;
+  if(bar.classList.contains("solo-attiva")){ bar.scrollLeft=0; return; }
   var l=on.offsetLeft, r=l+on.offsetWidth;
-  if(l<bar.scrollLeft) bar.scrollLeft=Math.max(0,l-8); else if(r>bar.scrollLeft+bar.clientWidth) bar.scrollLeft=r-bar.clientWidth+8;
+  if(l<bar.scrollLeft) bar.scrollLeft=Math.max(0,l-8); else if(r>bar.scrollLeft+bar.clientWidth) bar.scrollLeft=r-bar.clientWidth+8;   /* intera, mai tagliata: se non ci sta si passa a «solo la aperta» (barraSoloAttiva) */
 }
 /* La stessa barra, nel menu del telefono. Si ridisegna DENTRO renderVariantBar, che ogni cambio di
    variante già chiama: un secondo aggancio da tenere allineato a mano prima o poi si dimentica.
@@ -8356,8 +8374,10 @@ function renderVariantMobile(){
   /* Telefono, lotto 4: riga 1 = la VARIANTE (solo se ce n'è più di una), riga 2 = la VERSIONE della variante aperta (solo se ha più versioni) */
   var gruppi=ospite ? [] : gruppiVarianti(), gAtt=null; gruppi.forEach(function(g){ if(g.attiva) gAtt=g; });
   if(row) row.hidden=!(gruppi.length>1); if(verRow) verRow.hidden=!(gAtt && gAtt.idx.length>1);
-  if(ren) ren.hidden=!multi; if(del) del.hidden=!multi; if(dif) dif.hidden=!multi;
-  if(renVar) renVar.hidden=ospite || !gAtt || gAtt.chiave.slice(0,2)==="l:";
+  var kvm=varianteRinomineModo(gAtt);
+  if(ren){ ren.hidden=!multi || kvm==="nome"; ren.textContent=uiT(kvm==="implicita" ? "barra.rinominaVersione" : "tel.menu.rinomina"); }
+  if(del) del.hidden=!multi; if(dif) dif.hidden=!multi;
+  if(renVar){ renVar.hidden=ospite || !gAtt || kvm==="libera"; renVar.textContent=uiT(kvm==="nome" ? "tel.menu.rinominaVariante" : "barra.diNomeVariante"); }
   if(ospite || !sel) return;
   var uguali=VARIANTS.length>1 ? variantiUguali() : {}, html=""; gruppi.forEach(function(g){ var i=g.mostrata, v=VARIANTS[i];
     html+='<option value="'+esc(v.id)+'"'+(g.attiva?" selected":"")+'>'+esc(versioneEtichettaScheda(varianteSchedaVista(v),i))+' · '+esc(versioneStatoEtichetta(variantStateOf(v.id) && variantStateOf(v.id).status))+(uguali[v.id]?' (uguale a «'+esc(uguali[v.id])+'»)':'')+'</option>'; });
@@ -8432,7 +8452,9 @@ function confirmDeleteVariant(id){
     var chiusa=versioneChiusa(state);
     var vh=menu.querySelector("#variantMenuVer"), vhr=menu.querySelector("#variantMenuVerHr"), gAtt=varianteGruppoAttivo();
     if(vh){ vh.innerHTML=variantMenuVersioniHtml(); vh.hidden=!vh.innerHTML; if(vhr) vhr.hidden=vh.hidden; }   /* le versioni della variante aperta, solo se sono più di una */
-    var rv=menu.querySelector('[data-vm="renvar"]'); if(rv) rv.hidden=!!(gAtt && gAtt.chiave.slice(0,2)==="l:");   /* una scheda a nome libero («Primo tempo») si rinomina con «Rinomina…» */
+    var rv=menu.querySelector('[data-vm="renvar"]'), rn=menu.querySelector('[data-vm="ren"]'), kv=varianteRinomineModo(gAtt);
+    if(rv){ rv.hidden=(kv==="libera"); rv.textContent=uiT(kv==="nome" ? "barra.rinominaVariante" : "barra.diNomeVariante"); }   /* una scheda a nome libero («Primo tempo») si rinomina con «Rinomina…» */
+    if(rn){ rn.hidden=(kv==="nome"); rn.textContent=uiT(kv==="implicita" ? "barra.rinominaVersione" : "barra.rinomina"); }   /* con la variante col nome, il nome della versione non si vede da nessuna parte: niente «Rinomina…» doppio */
     var del=menu.querySelector('[data-vm="del"]'); if(del){ del.hidden = VARIANTS.length<=1;   /* l'ultima non si elimina */
       del.disabled=chiusa; del.setAttribute("aria-disabled", chiusa?"true":"false"); del.title=chiusa ? "Una versione Inviata o Approvata non si elimina: prima rimettila in Bozza" : ""; }   /* grigio finché la versione è chiusa */
     var dif=menu.querySelector('[data-vm="diff"]'); if(dif) dif.hidden = VARIANTS.length<=1;   /* con una versione sola non c'è da confrontare */
@@ -9925,7 +9947,7 @@ var undoStack=[], redoStack=[], lastSnap=null, venueHistoryAssets=Object.create(
    finiva in «Aperto in un'altra scheda — salvataggio sospeso». */
 function historyStateJSON(){
   var st=Object.assign({}, state);
-  delete st.printFrame; delete st.pdfEsportato; delete st.storico;   /* lo storico delle versioni (S10) è come la nota «PDF esportato»: annotazione dell'export, non contenuto */
+  delete st.printFrame; delete st.pdfEsportato; delete st.storico; delete st.variante;   /* il nome della variante vale per tutte le sue schede: non è undoable (rinomina + Annulla la spezzava); lo storico delle versioni (S10) è come la nota «PDF esportato»: annotazione dell'export, non contenuto */
   if(st.production && typeof st.production==="object" && ("asked" in st.production)){
     st.production=Object.assign({}, st.production); delete st.production.asked;
   }
@@ -9990,11 +10012,13 @@ function ensureItemIds(){
 function applyHistory(snapshot){
   var snap=historySnapshotValue(snapshot);
   var keepFrame=state.printFrame;   /* l'area di stampa non è undoable: la mantengo attraverso undo/redo */
+  var vrTieni=state.variante;   /* il nome della variante non è undoable (vale per tutte le sue schede) */
   var nota=notaFuoriCronologia();   /* e nemmeno le note dell'export (30/09): vedi historyStateJSON */
   var revs=custRevTieni();   /* né il segno «inviato per revisione» degli elementi personalizzati (M3) */
   __custShapeAmmesse=custEditorAttivo();   /* la cronologia del palco temporaneo porta le forme dell'editor */
   try{ state=normalizeState(JSON.parse(snap.json)); }finally{ __custShapeAmmesse=false; }
   if(keepFrame!=null) state.printFrame=keepFrame;
+  if(vrTieni) state.variante=vrTieni; else delete state.variante;
   if(nota.pe) state.pdfEsportato=nota.pe; else delete state.pdfEsportato;
   if(nota.sto) state.storico=nota.sto; else delete state.storico;
   if(nota.ask && state.production) state.production.asked=true;
@@ -43194,6 +43218,11 @@ function varianteConLinkControllati(cb){
     cb(!!r.condiviso);
   });
 }
+/* Come si rinomina la scheda aperta: «nome» = la variante ha un nome (si rinomina la variante), «implicita» = progetto di oggi (si dà un nome alla variante o si rinomina la versione), «libera» = scheda a nome libero. */
+function varianteRinomineModo(g){
+  g=g||varianteGruppoAttivo(); if(!g) return "implicita";
+  var k=String(g.chiave||""); return k.slice(0,2)==="l:" ? "libera" : (g.nome ? "nome" : "implicita");
+}
 /* «Nuova variante…»: opz = {nome, attuale, vuoto}. Dà il nome alla variante che c'è (con un punto di ripristino), fissa shareLegacy se serve, crea la scheda. */
 function nuovaVariante(opz){
   opz=opz||{};
@@ -43207,13 +43236,14 @@ function nuovaVariante(opz){
     var nome=varianteNomePulito(opz.nome), attuale=varianteNomePulito(opz.attuale);
     if(varianteNuovaControllo(nome, attuale, g)) return;   /* nel frattempo è cambiato qualcosa: la finestra ha già detto l'errore */
     var daNominare=!g.nome;
+    /* shareLegacy SEMPRE, prima di scrivere qualsiasi nome: la prima variante di un progetto può nascere anche da una scheda a nome libero («Primo tempo») */
+    var docL=documentEnvelope(activeVar, VARIANTS.map(function(v){ return {id:v.id, name:v.name, state:v.state}; })), patchL=shareLegacyPrimaVariante(docL, condiviso);
     if(daNominare){
       var punto=false; try{ punto = typeof saveVersion==="function" && saveVersion(uiT("var.puntoPrima"), true)===true; }catch(_pErr){ punto=false; }
       if(!punto){ if(window.__toast) window.__toast(uiT("var.puntoNonCreato"), true); return; }
-      var doc=documentEnvelope(activeVar, VARIANTS.map(function(v){ return {id:v.id, name:v.name, state:v.state}; })), patch=shareLegacyPrimaVariante(doc, condiviso);
-      if(patch){ DOC_EXTRA=DOC_EXTRA||{}; DOC_EXTRA.shareLegacy=patch.shareLegacy; }
+      if(patchL){ DOC_EXTRA=DOC_EXTRA||{}; DOC_EXTRA.shareLegacy=patchL.shareLegacy; }
       varianteScrivi(g.idx, attuale);
-    }
+    } else if(patchL){ DOC_EXTRA=DOC_EXTRA||{}; DOC_EXTRA.shareLegacy=patchL.shareLegacy; }
     var id=createVariant(null, activeVar, {variante:nome, vuoto:!!opz.vuoto});
     if(id){ if(window.__toast) window.__toast(uiT("var.creata",{nome:nome, n:versioneNumero()})); }
   });
@@ -50068,7 +50098,7 @@ function pacchettoApri(){
     lista.appendChild(lab); });
   if(!docs.length){ var v=document.createElement("p"); v.className="hint"; v.textContent="Questo progetto non ha ancora documenti da mettere nel pacchetto."; lista.appendChild(v); }
   nome.oninput=esempio;
-  var vr=document.getElementById("pkgVariante"), vn=pacchettoVariante(); vr.hidden=!vn; vr.textContent=vn ? "Versione: "+vn+" (la corrente). Il nome della versione sta in ogni file." : "";
+  var vr=document.getElementById("pkgVariante"), vn=pacchettoVariante(); vr.hidden=!vn; vr.textContent=vn ? (varianteCorrente() ? "Variante: "+vn+". Il nome della variante sta in ogni file." : "Versione: "+vn+" (la corrente). Il nome della versione sta in ogni file.") : "";
   var vh=document.getElementById("pkgVersioneHint"); vh.textContent=versioneNumero() ? "" : versioneSuggerimento();
   esempio();
   m.hidden=false; try{ nome.focus(); nome.select(); }catch(_e){}

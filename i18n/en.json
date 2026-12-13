@@ -805,5 +805,9 @@
   "tel.menu.nuovaVariante": "+ New variant…",
   "tel.menu.rinominaVariante": "Rename the variant…",
   "var.puntoNonCreato": "Restore point not created: the names stay as they are.",
-  "var.maxVersioni": "You have reached the maximum number of versions ({n})."
+  "var.maxVersioni": "You have reached the maximum number of versions ({n}).",
+  "var.questaVersione": "This version",
+  "var.laVariante": "Variant",
+  "barra.diNomeVariante": "Name this variant…",
+  "barra.rinominaVersione": "Rename this version…"
 }

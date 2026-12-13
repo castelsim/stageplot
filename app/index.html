@@ -5086,6 +5086,20 @@ header.bar-compatta .hdr-variants .vtab-car{display:none}
 .varNewAltro{margin:14px 0 0;font-size:12px;text-align:right}
 .varNewAltro a{color:var(--accent-strong)}
 @media (hover:none) and (pointer:coarse){ .hdr-variants .vtab-addm{min-height:44px} .varNewParte label{min-height:44px} .dupBox input[type=text]{min-height:44px} }
+/* Barra a una scheda per variante, stretta: «Tutte (N)» compare solo se serve (da 5 versioni, o quando le schede non ci stanno) */
+.hdr-variants .vtab-all-solo{display:none}
+.hdr-variants.solo-attiva .vtab-all-solo{display:inline-block}
+.hdr-variants.solo-attiva .vtab:not(.on){display:none}
+.hdr-variants.solo-attiva{min-width:max-content;overflow-x:hidden}   /* la sola scheda aperta + «Tutte», intere: la barra non si stringe sotto il suo contenuto */
+/* il titolo del progetto non scende sotto ~96 px sopra i 1100 px (misurato a 1440: «Conce»); sotto resta com'era */
+@media (min-width:1101px) and (max-width:1700px){ header input#titolo{min-width:96px} }
+/* barra compatta con la sola scheda aperta: «+» (Nuova versione) sta già nel menu «▾», si risparmiano ~30 px alla riga alta */
+header.bar-compatta .hdr-variants.solo-attiva .vtab-add{display:none}
+header.bar-compatta .hdr-variants.solo-attiva .vtab-addm{margin-left:0}
+header.bar-compatta .hdr-variants.solo-attiva .vtab-all-t{display:none}
+@media (max-width:1100px){ header.bar-compatta .hdr-variants.solo-attiva .vtab, header.bar-compatta .hdr-variants.solo-attiva .vtab-all{padding:0 5px} header.bar-compatta .hdr-variants.solo-attiva .vtab-addm{padding:0 4px} header.bar-compatta .hdr-variants.solo-attiva .vtab-st{margin-left:3px} }
+@media (max-width:1100px){ header.bar-compatta .hdr-variants.solo-attiva .vtab-st{display:none} }   /* lo stato si legge nel suo pallino accanto, e nel tooltip */
+header .hdr-variants.solo-attiva .vtab.on{max-width:none}   /* il nome lo accorcia già barraApplica («Nome… · v3»): il taglio a 100 px del CSS mangerebbe proprio il numero */
 </style>
 <!-- Libreria icone SVG (~1,7 MB) estratta dal monolite e caricata ASYNC per l'LCP: non blocca il primo render; popola LIB_ICONS e fa re-render quando arriva -->
 <script async src="/icons.js"></script>
@@ -5153,19 +5167,19 @@ header.bar-compatta .hdr-variants .vtab-car{display:none}
   <div class="hdrmenu var-menu" id="variantMenu" role="menu" hidden>
     <div id="variantMenuVer" class="var-menu-ver" role="group" aria-label="Versioni di questa variante" data-t-aria-label="var.versioniDellaVariante"></div>
     <hr id="variantMenuVerHr" hidden>
+    <span class="mi-h" role="presentation" data-t="var.questaVersione">Questa versione</span>
     <button type="button" class="mi" data-vm="new" data-t="barra.nuovaVersioneDaQuesta">Nuova versione da questa</button>
-    <button type="button" class="mi" data-vm="newvar" data-t="barra.nuovaVariante">Nuova variante…</button>
-    <button type="button" class="mi" data-vm="renvar" data-t="barra.rinominaVariante">Rinomina la variante…</button>
-    <button type="button" class="mi" data-vm="ren" data-t="barra.rinomina">Rinomina…</button>
-    <button type="button" class="mi" data-vm="diff" data-t="barra.cosaCambiaRispettoA">Cosa cambia rispetto a…</button>
-    <button type="button" class="mi" data-vm="imp" data-t="barra.importaComeNuovaVersione">Importa come nuova versione…</button>
-    <button type="button" class="mi" data-vm="dup" data-t="barra.duplicaComeNuovoProgetto">Duplica come nuovo progetto…</button>
     <button type="button" class="mi" data-vm="st-bozza" data-t="barra.segnaComeBozza">Segna come Bozza</button>
     <button type="button" class="mi" data-vm="st-revisione" data-t="barra.segnaComeInviata">Segna come Inviata</button>
     <button type="button" class="mi" data-vm="st-approvato" data-t="barra.segnaComeApprovata">Segna come Approvata</button>
+    <button type="button" class="mi" data-vm="diff" data-t="barra.cosaCambiaRispettoA">Cosa cambia rispetto a…</button>
+    <button type="button" class="mi" data-vm="ren" data-t="barra.rinomina">Rinomina…</button>
     <button type="button" class="mi" data-vm="num" hidden data-t="barra.numera123">Numera 1, 2, 3…</button>
-    <hr>
     <button type="button" class="mi mi-danger" data-vm="del" data-t="barra.eliminaVersione">Elimina versione</button>
+    <hr>
+    <span class="mi-h" role="presentation" data-t="var.laVariante">Variante</span>
+    <button type="button" class="mi" data-vm="renvar" data-t="barra.rinominaVariante">Rinomina la variante…</button>
+    <button type="button" class="mi" data-vm="dup" data-t="barra.duplicaComeNuovoProgetto">Duplica come nuovo progetto…</button>
   </div>
   <div class="hdrmenu var-menu" id="variantAddMenu" role="menu" hidden>
     <button type="button" class="mi" data-va="ver" data-t="var.addNuovaVersione">Nuova versione</button>

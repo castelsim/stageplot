@@ -805,5 +805,9 @@
   "tel.menu.nuovaVariante": "+ Nuova variante…",
   "tel.menu.rinominaVariante": "Rinomina la variante…",
   "var.puntoNonCreato": "Punto di ripristino non creato: i nomi restano come sono.",
-  "var.maxVersioni": "Hai raggiunto il numero massimo di versioni ({n})."
+  "var.maxVersioni": "Hai raggiunto il numero massimo di versioni ({n}).",
+  "var.questaVersione": "Questa versione",
+  "var.laVariante": "Variante",
+  "barra.diNomeVariante": "Dai un nome a questa variante…",
+  "barra.rinominaVersione": "Rinomina questa versione…"
 }
