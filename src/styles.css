@@ -4910,3 +4910,18 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
 body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin:14px 0 4px;padding:12px 16px;background:var(--surface);border:1px solid var(--border);border-radius:12px}
 #mActions .m3-invito p{flex:1;min-width:0;margin:0;font-size:14px;line-height:1.4;color:var(--text-2)}
 #mActions .m3-invito-b{flex:0 0 auto;min-height:44px;padding:0 14px;border:1px solid var(--border-strong);border-radius:10px;background:var(--bg);font:600 14px var(--font-ui);color:var(--accent);cursor:pointer}
+
+/* ============ ESPORTA A PULSANTI, lotto 3 (12/12/2026): via le scritte piccole ============
+   Computer: nella finestra Esporta nessun testo sotto i 13 px e, a pannelli chiusi, nessuna frase di spiegazione. Le spiegazioni stanno dentro i pannelli (13 px);
+   i sottotitoli delle due scelte e la riga delle pagine restano per i lettori di schermo (nascosti alla vista). Telefono: lotto 4. */
+.px-nota{display:none}
+.pdf-export:not(.m1) .pdf-exp-hint{display:none}
+.pdf-export:not(.m1) .pdf-sc small,.pdf-export:not(.m1) .pdf-sc-riep{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.pdf-export:not(.m1) .pdf-side-h{font-size:13px}
+.pdf-export:not(.m1) .px-altre-in :is(label,small,.hdr-saved,.lbl-note,.px-dove,.px-nota,.pdf-diff-m,.pdf-all-st,.px-n){font-size:13px}
+.pdf-export:not(.m1) .px-altre-in .px-nota{display:block;color:var(--text-2);line-height:1.35}
+.pdf-export:not(.m1) #pdfFileName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pdf-export:not(.m1) #pdfListaFmt label,.pdf-export:not(.m1) #pdfOutFmt label,.pdf-export:not(.m1) #pdfCambiFmt label{font-size:13px}
+@media (min-width:881px), (min-width:721px) and (min-height:501px){
+  .pdf-export:not(.m1) .px-corto[open] .px-altre-in{padding:8px 12px;gap:4px}
+}
