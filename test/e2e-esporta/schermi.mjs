@@ -20,7 +20,7 @@ for (const [nome, vista] of Object.entries(VISTE)) {
       const dentro = (s, inCorpo) => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return s + " non visibile";
         const q = e.getBoundingClientRect(); if (q.top < 0 || q.bottom > innerHeight + 0.5 || q.left < 0 || q.right > innerWidth + 0.5) return s + " esce dallo schermo (" + Math.round(q.top) + "-" + Math.round(q.bottom) + ")";
         if (inCorpo && (q.top < cb.top - 0.5 || q.bottom > cb.bottom + 1)) return s + " esce dal corpo (" + Math.round(q.top) + "-" + Math.round(q.bottom) + " su " + Math.round(cb.top) + "-" + Math.round(cb.bottom) + ")"; return ""; };
-      const fuori = [dentro("#pdfModal .pdf-export"), dentro("#pdfGo"), dentro("#pdfPngBtn"), dentro("#pdfAltriBtn"), dentro("#pdfCancel"),
+      const fuori = [dentro("#pdfModal .pdf-export"), dentro("#pdfGo"), dentro("#pdfPngBtn"), dentro("#pdfAltriFile>summary"), dentro("#pdfCancel"),
         dentro("#pdfPreview", true), dentro("#pdfAltre>summary", true)].filter(Boolean);
       const avvisi = ["pdfFuoriPalco", "pdfPrimaDi"].filter((id) => { const e = document.getElementById(id); return e && !e.hidden && e.offsetParent; }).length;
       return { scroll: body.scrollHeight - body.clientHeight, fuori, avvisi, m1: card.classList.contains("m1") };
