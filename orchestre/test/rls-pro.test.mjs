@@ -21,7 +21,8 @@ const mie = (a) => rest(env, a.tok, "pro_profili?select=*&user_id=eq." + a.uid);
 async function prepara() {
   await sql(`insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
     ('${C1}', 'Comune di Prova Uno', 'ZZ', 'Regione di Prova', 45.5, 12.0), ('${C2}', 'Comune di Prova Due', 'ZZ', 'Regione di Prova', 45.9, 12.4)
-    on conflict (istat) do nothing;`);
+    on conflict (istat) do nothing;
+    delete from public.pro_profili;`);   /* base locale di prova: nessuna scheda avanzata da una corsa interrotta */
 }
 async function pulisci() {
   await sql(`delete from public.pro_profili where user_id in (select id from auth.users where email like 'sp-bgl-%-${S}@example.invalid');
@@ -43,9 +44,24 @@ run("pro 1: la scheda è del proprietario; un altro account non la legge, non la
   const d = await rest(env, b.tok, "pro_profili?user_id=eq." + a.uid, { method: "DELETE" });
   assert.deepEqual(d.d, [], "B non cancella nessuna riga");
   assert.equal((await mie(a)).d[0].nome_mostrato, "Prova Uno", "la scheda di A è intatta");
-  const i = await rest(env, b.tok, "pro_profili", { method: "POST", body: scheda(a.uid, { nome_mostrato: "Intruso" }) });
-  assert.equal(i.ok, false, "B non crea una scheda a nome di A");
+  /* B non crea una scheda a nome di un altro, nemmeno se quell'altro non ne ha ancora una (niente conflitto di chiave: conta solo la RLS) */
+  const terzo = await account("pro-b2", S);
+  const i = await rest(env, b.tok, "pro_profili", { method: "POST", body: scheda(terzo.uid, { nome_mostrato: "Intruso" }) });
+  assert.equal(i.ok, false, "B non crea una scheda a nome di un terzo");
+  assert.equal(await sql(`select count(*) from public.pro_profili where user_id = '${terzo.uid}'`), "0");
   await pulisci();
+});
+
+run("pro 1b: le quattro policy di pro_profili sono tutte «solo il proprietario» (auth.uid() = user_id), per authenticated e nessun altro ruolo", async () => {
+  const r = JSON.parse(await sql(`select json_agg(json_build_object('cmd', cmd, 'roles', roles::text, 'qual', qual, 'check', with_check) order by cmd)
+    from pg_policies where schemaname = 'public' and tablename = 'pro_profili';`));
+  assert.deepEqual(r.map((x) => x.cmd), ["DELETE", "INSERT", "SELECT", "UPDATE"], "esattamente quattro policy, una per comando");
+  for (const x of r) {
+    assert.equal(x.roles, "{authenticated}", x.cmd + ": solo authenticated");
+    const e = x.cmd === "INSERT" ? x.check : x.qual;
+    assert.match(e, /^\(?auth\.uid\(\) = user_id\)?$/, x.cmd + ": condizione = proprietario, trovato " + e);
+    if (x.cmd === "UPDATE") assert.match(x.check, /^\(?auth\.uid\(\) = user_id\)?$/, "UPDATE: anche il valore nuovo resta del proprietario");
+  }
 });
 
 run("pro 2: il proprietario non cambia user_id né scheda_id, e non li sceglie alla creazione", async () => {
@@ -132,7 +148,7 @@ run("pro 5: i vincoli rifiutano ruoli, strumenti, generi, testo, raggio, link e 
     { descrizione: "x".repeat(280), in_pausa: true },
   ];
   for (const x of buone) {
-    await rest(env, adm(), "pro_profili?user_id=eq." + a.uid, { method: "DELETE" });
+    await sql(`delete from public.pro_profili where user_id = '${a.uid}'`);
     const r = await crea(a, x);
     assert.ok(r.ok, "dovrebbe passare " + JSON.stringify(x) + ": " + JSON.stringify(r.d));
   }
