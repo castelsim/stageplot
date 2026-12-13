@@ -5090,7 +5090,13 @@ header.bar-compatta .hdr-variants .vtab-car{display:none}
 .varNewErr{margin:10px 0 0;font-size:13px;color:var(--danger-solid)}
 .varNewAltro{margin:14px 0 0;font-size:12px;text-align:right}
 .varNewAltro a{color:var(--accent-strong)}
-@media (hover:none) and (pointer:coarse){ .hdr-variants .vtab-addm{min-height:44px} .varNewParte label{min-height:44px} .dupBox input[type=text]{min-height:44px} }
+.impBox{max-width:520px;max-height:calc(100dvh - 36px);overflow:auto}
+.impSel{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:var(--r-md);padding:10px 12px;font-size:15px;background:var(--surface);color:var(--text)}
+.impNota{margin:6px 0 0;font-size:12px;color:var(--text-2);line-height:1.4}
+.impSotto{margin:2px 0 8px 26px}
+.impBox .dupAz{position:sticky;bottom:-22px;margin:14px 0 -22px;padding:12px 0 22px;background:var(--surface);border-top:1px solid var(--border)}   /* «Aggiungi» resta in vista anche quando la finestra scorre (telefono) */
+.impSotto input[type=text]{margin-top:2px}
+@media (hover:none) and (pointer:coarse){ .hdr-variants .vtab-addm{min-height:44px} .varNewParte label{min-height:44px} .dupBox input[type=text]{min-height:44px} .impSel{min-height:44px} }
 /* Barra a una scheda per variante, stretta: «Tutte (N)» compare solo se serve (da 5 versioni, o quando le schede non ci stanno) */
 .hdr-variants .vtab-all-solo{display:none}
 .hdr-variants.solo-attiva .vtab-all-solo{display:inline-block}
@@ -5204,7 +5210,7 @@ header.varianti-molte .hdr-variants:not(.solo-attiva) .vtab-add{display:none} he
   <div class="hdrmenu var-menu" id="variantAddMenu" role="menu" hidden>
     <button type="button" class="mi" data-va="ver" data-t="var.addNuovaVersione">Nuova versione</button>
     <button type="button" class="mi" data-va="var" data-t="barra.nuovaVariante">Nuova variante…</button>
-    <button type="button" class="mi" data-va="imp" data-t="var.addImporta">Importa una scena…</button>
+    <button type="button" class="mi" data-va="imp" data-t="var.addImporta">Importa o copia una scena…</button>
   </div>
   <div class="hdrmenu var-menu var-all" id="variantAll" role="menu" aria-label="Tutte le versioni" data-t-aria-label="barra.tutteLeVersioni" hidden></div>
   <select id="projStatus" class="hdr-status" title="Stato di questa versione (Bozza → Inviata → Approvata)" data-t-title="barra.statoDiQuestaVersione" aria-label="Stato della versione" data-t-aria-label="barra.statoDellaVersione"></select>
@@ -7035,7 +7041,7 @@ header.varianti-molte .hdr-variants:not(.solo-attiva) .vtab-add{display:none} he
       <button data-act="var-newvar" id="mVarNewVar" data-t="tel.menu.nuovaVariante">+ Nuova variante…</button>
       <button data-act="var-renvar" id="mVarRenVar" hidden data-t="tel.menu.rinominaVariante">Rinomina la variante…</button>
       <button data-act="var-dup" id="mVarDup" data-t="tel.menu.duplica">Duplica come nuovo progetto…</button>
-      <button data-act="var-imp" id="mVarImp" data-t="tel.menu.importa">Importa come nuova versione…</button>
+      <button data-act="var-imp" id="mVarImp" data-t="tel.menu.importa">Importa o copia una scena…</button>
       <button data-act="var-num" id="mVarNum" hidden data-t="tel.menu.numera">Numera 1, 2, 3…</button>
     </div>
     <div class="mrow mrow-var" id="mVarStatoRow" data-m3="versioni"><span class="mrow-t" data-t="tel.menu.stato">Stato</span><select id="mVarStato" aria-label="Stato della versione" data-t-aria-label="tel.menu.statoVersione"></select></div>
