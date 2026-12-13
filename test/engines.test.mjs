@@ -34928,7 +34928,7 @@ t("link ?view=: «Sto aprendo il progetto…» da subito, non l'editor vuoto con
   const prova = (search) => {
     const classi = new Set(), stili = [], meta = [];
     const doc = {
-      documentElement: { classList: { add: (c) => classi.add(c), remove: (c) => classi.delete(c) } },
+      documentElement: { classList: { add: (c) => classi.add(c), remove: (c) => classi.delete(c) }, appendChild: (el) => stili.push(el) },   /* 13/12: lo stile d'attesa va in coda a <html>, non in <head> (vedi «Scarica PDF dal link») */
       head: { appendChild: (el) => (el.tag === "style" ? stili : meta).push(el) },
       createElement: (tag) => ({ tag }),
     };
@@ -47974,6 +47974,49 @@ t("Varianti L4 · telefono: riga «Variante» (solo con più varianti) e riga «
   const rvm = appjs.slice(appjs.indexOf("function renderVariantMobile(){"), appjs.indexOf("function promptRenameVariant("));
   ok(/row\.hidden=!\(gruppi\.length>1\); if\(verRow\) verRow\.hidden=!\(gAtt && gAtt\.idx\.length>1\)/.test(rvm), "le righe compaiono solo quando servono");
   ok(/var-newvar"\)\{[\s\S]{0,120}promptNuovaVariante\(\)/.test(appjs) && /mver\.addEventListener\("change"/.test(appjs), "il telefono apre la finestra e cambia versione");
+});
+/* ===== «Scarica PDF» nel link condiviso (13/12/2026, scheda S3). Prova nel browser: test/e2e-esporta/scarica-link.mjs ===== */
+t("Scarica PDF dal link: il pulsante c'è nella barra, è cablato e non dà niente da modificare", () => {
+  const tpl = leggiTemplate();
+  ok(/<button id="viewPdf" type="button" hidden[^>]*>Scarica PDF<\/button>/.test(tpl), "pulsante «Scarica PDF» nella barra del link");
+  ok(tpl.indexOf('id="viewPdf"') < tpl.indexOf('id="viewCopy"'), "sta prima di «Crea una copia»");
+  ok(/function mostraPdfLink\(opz\)\{[\s\S]*?bt\.hidden=false/.test(tpl), "mostraPdfLink lo accende");
+  ok(/showBar\("viewer", ""\);\s*mostraPdfLink\(\{/.test(tpl), "acceso nel link «progetto» (startSharedProject)");
+  ok(/if\(!isEditor\) mostraPdfLink\(\{/.test(tpl), "acceso nel link in diretta, mai al consulente");
+  ok(/\["viewSave","viewPdf","viewCopy"/.test(tpl), "spento quando il link non si carica");
+});
+t("Scarica PDF dal link: genera lo STESSO PDF dell'autore (stessa funzione, stesso nome, stesso piè) senza scrivere nel progetto", () => {
+  const tpl = leggiTemplate();
+  const i = tpl.indexOf("function scaricaPdfDelLink(btn){"), j = tpl.indexOf("window.__scaricaPdfLink=", i);
+  ok(i > 0 && j > i, "funzione trovata");
+  const f = tpl.slice(i, j);
+  ok(/buildPdfDoc\(paper, N, orient, header\)/.test(f), "usa buildPdfDoc, come l'Esporta");
+  ok(/pdfSave\(doc, nomeFilePdf\(paper, N, orient\)\)/.test(f), "stesso nome file dell'autore (nomeFilePdf)");
+  ok(/pdfFormatoLeggi\(null, "local"\)/.test(f), "foglio di serie, non quello ricordato nel browser di chi guarda");
+  ok(/pdfHeaderPropose\(state, null\)/.test(f), "intestazione salvata nel progetto, mai il nome di chi guarda");
+  ok(/pdfScelteEsporta\(pagine, false\)/.test(f) && /preselezione==="scheda"/.test(f), "pagine: la scelta di serie del computer (palco + scheda tecnica)");
+  ok(/if\(k!=="todefine"\) sel\[k\]=true/.test(f), "la pagina «Criticità e aspetti da definire» (nota per l'autore) NON esce dal link");
+  ok(!/__consultMode\s*=[^=]/.test(f) && !/classList\.(remove|add)\("viewmode"\)/.test(f), "mai toccare __consultMode né viewmode: la pagina resta in sola lettura (foreignDoc() sempre vero) per tutta la generazione");
+  ok(/id="viewPdfWait"|vel\.id="viewPdfWait"/.test(f) && /position:fixed;inset:0/.test(f) && /document\.body\.appendChild\(vel\)/.test(f), "cartello a tutto schermo «Sto preparando il PDF…»");
+  ok(/addEventListener\("keydown", pdfLinkTasti, true\)/.test(f) && /removeEventListener\("keydown", pdfLinkTasti, true\)/.test(f), "tastiera bloccata durante la generazione e liberata alla fine");
+  ok(/window\.__pdfLinkInCorso=true/.test(f) && /window\.__pdfLinkInCorso=false/.test(f), "segnale «in corso» acceso e spento (ferma il rinfresco della diretta)");
+  ok(/window\.__pdfLinkProgetto=!!pdfLinkOpts\.progetto/.test(f) && /window\.__pdfLinkSuperata=/.test(f), "i due segnali (link progetto, versione superata) si accendono nella funzione e si spengono in fine()");
+  ok(!/segnaPdfEsportato|openPdfExportModal|maybeLoginNudge|invitoSalvaDopoPdf|save\(\)|saveSoon/.test(f), "non scrive nel progetto, non apre l'Esporta, nessun invito ad accedere");
+  ok(/pdfLinkInCorso/.test(f), "un solo PDF alla volta");
+});
+t("Scarica PDF dal link: i segnali sono cablati (progetto sì, consulenza no, superata, rinfresco, guardie del PDF)", () => {
+  const tpl = leggiTemplate();
+  ok(/mostraPdfLink\(\{progetto:true, superata:d\.piuRecente===true\}\)/.test(tpl), "link «progetto»: progetto:true e superata dal server (piuRecente)");
+  ok(/if\(!isEditor\) mostraPdfLink\(\{progetto:false, superata:false\}\)/.test(tpl), "consulenza: progetto:false, il segnale di consulenza resta (channel list MANUALE del consulente)");
+  ok(/function consultPdf\(\)\{ return !!window\.__consultMode && window\.__pdfLinkProgetto!==true; \}/.test(tpl), "consultPdf(): consulenza vera solo se non è il link «progetto»");
+  ok(/inputlist:function\(\)\{ if\(consultPdf\(\)\) return;/.test(tpl) && /monitorlist:function\(\)\{ if\(!consultPdf\(\)\)/.test(tpl) && /if\(consultPdf\(\) && \(state\.inputs\.length/.test(tpl), "le tre guardie del PDF usano consultPdf()");
+  ok(/if\(window\.__pdfLinkSuperata===true\) return "Superata";/.test(tpl), "statoDocEtichetta dice «Superata» (piè e nome file)");
+  ok(/if\(busy\|\|document\.hidden\|\|window\.__pdfLinkInCorso\) return; busy=true;/.test(tpl), "il rinfresco della diretta si ferma durante la generazione");
+});
+t("Scarica PDF dal link: lo stile d'attesa del link non finisce in <head> (il PDF legge il PRIMO <style> e il palco usciva nero)", () => {
+  const tpl = leggiTemplate();
+  ok(/document\.documentElement\.appendChild\(_s\)/.test(tpl), "lo stile «view-attesa» va in coda a <html>");
+  ok(!/document\.head\.appendChild\(_s\)/.test(tpl), "e non in <head>, prima del foglio di stile principale");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
