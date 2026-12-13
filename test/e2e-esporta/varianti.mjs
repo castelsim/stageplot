@@ -121,29 +121,43 @@ for (const [w, h, mob] of [[1440, 800, false], [390, 844, true]]) {
   ok(p.__err.length === 0, tag + " C: nessun errore in console" + (p.__err.length ? " — " + p.__err.slice(0, 2).join(" | ") : ""));
   await ctx.close();
 }
-/* LARGHEZZE DEL COMPUTER (rilettura 13/12): a 1440, 1280 e 984 px (browser al 150 %) la scheda aperta si legge per intero o finisce con «…»,
-   nessuna scheda è tagliata dal bordo della barra, il titolo non scende sotto 96 px sopra i 1100 px, la riga alta non scorre. Titolo corto e lungo. */
-for (const titolo of ["Concerto di prova", "Concerto di fine anno al Teatro Comunale 2026"]) for (const w of [1440, 1280, 984]) {
-  const tag = w + "px " + (titolo.length > 20 ? "titolo lungo" : "titolo corto");
-  const doc = JSON.parse(JSON.stringify(A)); doc.variants.forEach((v) => { v.state.titolo = titolo; });
-  for (const att of ["b4", "a3"]) {
-    doc.active = att;
-    const { ctx, p } = await apri(w, 800, false, doc);
-    await p.evaluate(() => { const i = document.getElementById("titolo"); i && i.dispatchEvent(new Event("input", { bubbles: true })); barraCompattaAggiorna(); mostraVarianteAttiva(); });
-    await p.waitForTimeout(300);
-    const m = await p.evaluate(() => { const hdr = document.querySelector("header"), bar = document.getElementById("variantBar"), q = bar.getBoundingClientRect(), on = bar.querySelector(".vtab.on"), o = on.getBoundingClientRect(), ti = document.getElementById("titolo").getBoundingClientRect();
-      const vis = [...bar.querySelectorAll(".vtab")].filter((t) => getComputedStyle(t).display !== "none");
-      return { testo: (on.getAttribute("aria-label") || on.firstChild.nodeValue) + "", intera: o.left >= q.left - 1 && o.right <= q.right + 1, troncata: on.scrollWidth > on.clientWidth + 1 && !/…$/.test(on.firstChild.nodeValue),
-        tagliata: vis.some((t) => { const r = t.getBoundingClientRect(); return r.left < q.left - 1 || r.right > q.right + 1; }), n: vis.length, tutte: !!bar.querySelector(".vtab-all") && getComputedStyle(bar.querySelector(".vtab-all")).display !== "none", solo: bar.classList.contains("solo-attiva"),
-        tit: Math.round(ti.width), esp: (() => { const a = document.querySelector('header .hdr-actions'); return !!a && a.getBoundingClientRect().right <= innerWidth + 1 && a.getBoundingClientRect().left >= 0; })(), comp: hdr.classList.contains('bar-compatta'), barw: Math.round(q.width), testoTab: on.firstChild.nodeValue, scroll: hdr.scrollWidth - hdr.clientWidth, sx: document.documentElement.scrollWidth - innerWidth, leggibile: /·\s*v\d/.test(on.firstChild.nodeValue) || /v\d/.test(on.textContent) }; });
-    ok(m.intera && !m.troncata && !m.tagliata && m.leggibile, tag + " [" + [m.intera, m.troncata, m.tagliata, m.leggibile].join(",") + "] scheda " + att + ": intera e leggibile, nessuna tagliata dal bordo («" + m.testo + "», " + m.n + " in vista" + (m.solo ? ", solo l'aperta + Tutte" : "") + ")");
-    const tolleranza = w <= 1000 ? 80 : 1;   /* a 984 px la riga alta di main scorre già in alcuni casi (altri controlli): qui il gruppo Esporta/Condividi deve restare in vista e lo scorrimento contenuto */
-    ok(m.scroll <= tolleranza && m.sx <= 1 && m.esp, tag + " scheda " + att + ": la riga alta non scorre" + (w <= 1000 ? " oltre 80 px e Esporta/Condividi restano in vista (scorre di " + m.scroll + " px, in vista " + m.esp + ")" : ""));
-    if (w > 1100) ok(m.tit >= 96, tag + " scheda " + att + ": il titolo non scende sotto 96 px (" + m.tit + ")");
-    if (m.solo) ok(m.tutte, tag + " scheda " + att + ": con la sola aperta compare «Tutte (N)»");
-    if (OUT && att === "b4" && titolo.length < 20) await p.screenshot({ path: join(OUT, `${PREFISSO}_A_barra_larga_${w}.png`), clip: { x: 0, y: 0, width: w, height: 70 } });
-    ok(p.__err.length === 0, tag + " scheda " + att + ": nessun errore in console");
-    await ctx.close();
-  }
+/* LARGHEZZE DEL COMPUTER (rilettura 13/12 + verifica della regia): una scheda per variante DEVE vedersi a 1440 e a 1280 (con 2 varianti tutte e due; con 3 tutte e tre
+   a 1440); «solo la aperta + Tutte» solo quando davvero non ci stanno. A 1440, 1280, 984: la scheda aperta si legge per intero o finisce con «…», nessuna scheda è
+   tagliata dal bordo della barra, i rettangoli dei controlli della riga alta NON si sovrappongono, il titolo non scende sotto 96 px sopra i 1100 px. */
+const NOMI = ["Pedana unica 8×2 h40", "Due pedane 1 m", "Con rampa", "Senza pedana"];
+const AN = (nv) => nv === 2 ? A : MK({ attiva: "z" + (nv - 1), schede: Array.from({ length: nv }, (_, k) => ({ id: "z" + k, v: k + 1, variante: NOMI[k], dx: 10 * k, status: k === 0 ? "revisione" : undefined, at: k === 0 ? "2026-12-11" : undefined })) });
+for (const titolo of ["Concerto di prova", "Concerto di fine anno al Teatro Comunale 2026"]) for (const w of [1440, 1280, 984]) for (const nv of [2, 4]) {
+  const tag = w + "px " + (titolo.length > 20 ? "titolo lungo" : "titolo corto") + " " + nv + " varianti";
+  const doc = JSON.parse(JSON.stringify(AN(nv))); doc.variants.forEach((v) => { v.state.titolo = titolo; });
+  const { ctx, p } = await apri(w, 800, false, doc);
+  await p.evaluate(() => { const i = document.getElementById("titolo"); i && i.dispatchEvent(new Event("input", { bubbles: true })); barraCompattaAggiorna(); mostraVarianteAttiva(); });
+  await p.waitForTimeout(300);
+  const m = await p.evaluate(() => { const hdr = document.querySelector("header"), bar = document.getElementById("variantBar"), q = bar.getBoundingClientRect(), on = bar.querySelector(".vtab.on"), o = on.getBoundingClientRect(), ti = document.getElementById("titolo").getBoundingClientRect();
+    const vis = [...bar.querySelectorAll(".vtab")].filter((t) => getComputedStyle(t).display !== "none");
+    const tutte = bar.querySelector(".vtab-all"), tutteV = !!tutte && getComputedStyle(tutte).display !== "none";
+    /* controlli della riga alta, visibili e con una larghezza vera (i divisori da 1 px e i contenitori vuoti non contano) */
+    const ctrl = [...hdr.children].filter((e) => { const c = getComputedStyle(e); const r = e.getBoundingClientRect(); return c.display !== "none" && c.visibility !== "hidden" && !e.hidden && r.width > 8 && r.height > 8 && !/^(tbdiv|tl-vis)$/.test(e.className) && e.id !== "variantMenu"; })
+      .map((e) => ({ n: (e.id || e.className || e.tagName).toString().slice(0, 18), r: e.getBoundingClientRect() }));
+    const sovr = []; for (let a = 0; a < ctrl.length; a++) for (let b2 = a + 1; b2 < ctrl.length; b2++) { const x = Math.min(ctrl[a].r.right, ctrl[b2].r.right) - Math.max(ctrl[a].r.left, ctrl[b2].r.left), y = Math.min(ctrl[a].r.bottom, ctrl[b2].r.bottom) - Math.max(ctrl[a].r.top, ctrl[b2].r.top); if (x > 1 && y > 1) sovr.push(ctrl[a].n + " × " + ctrl[b2].n + " (" + Math.round(x) + " px)"); }
+    return { testo: (on.getAttribute("aria-label") || on.firstChild.nodeValue) + "", intera: o.left >= q.left - 1 && o.right <= q.right + 1, troncata: on.scrollWidth > on.clientWidth + 1 && !/…$/.test(on.firstChild.nodeValue),
+      tagliata: vis.some((t) => { const r = t.getBoundingClientRect(); return r.left < q.left - 1 || r.right > q.right + 1; }), n: vis.length, tutte: tutteV, tutteTesto: tutteV ? tutte.innerText.trim() : "", solo: bar.classList.contains("solo-attiva"),
+      tit: Math.round(ti.width), scroll: hdr.scrollWidth - hdr.clientWidth, sx: document.documentElement.scrollWidth - innerWidth, sovr, leggibile: /v\d/.test(on.textContent) }; });
+  ok(m.intera && !m.troncata && !m.tagliata && m.leggibile, tag + ": scheda aperta intera e leggibile, nessuna tagliata dal bordo («" + m.testo + "», " + m.n + " in vista" + (m.solo ? ", solo l'aperta + «" + m.tutteTesto + "»" : "") + ")");
+  ok(m.sovr.length === 0, tag + ": nessun controllo della riga alta ne copre un altro" + (m.sovr.length ? " — " + m.sovr.join("; ") : ""));
+  ok(m.scroll <= 1 && m.sx <= 1, tag + ": la riga alta non scorre (" + m.scroll + " px)");
+  if (w > 1100) ok(m.tit >= 96, tag + ": il titolo non scende sotto 96 px (" + m.tit + ")");
+  if (w >= 1280) ok(!m.solo && m.n === nv, tag + ": con " + nv + " varianti si vedono TUTTE le schede, non solo l'aperta (" + m.n + " in vista) " + JSON.stringify({ solo: m.solo, tit: m.tit, scroll: m.scroll, sovr: m.sovr }));
+  if (m.solo) ok(m.tutte && /^(Tutte \(\d+\)|\+\d+)$/.test(m.tutteTesto), tag + ": con la sola aperta compare «Tutte (N)» / «+N» (" + m.tutteTesto + ")");
+  if (OUT) await p.screenshot({ path: join(OUT, `${PREFISSO}_${nv}varianti_barra_${w}${titolo.length > 20 ? "_titololungo" : ""}.png`), clip: { x: 0, y: 0, width: w, height: 70 } });
+  ok(p.__err.length === 0, tag + ": nessun errore in console");
+  await ctx.close();
+}
+/* telefono a 390 px, con 2 e con 4 varianti: selettore Variante con tutte le varianti */
+for (const nv of [2, 4]) {
+  const { ctx, p } = await apri(390, 844, true, AN(nv)); await p.evaluate(() => window.toggleMobileMenu && window.toggleMobileMenu(true)); await p.waitForTimeout(500);
+  const r = await p.evaluate(() => ({ n: document.querySelectorAll("#mVariantSel option").length, vis: !document.getElementById("mVarRow").hidden }));
+  ok(r.vis && r.n === nv, "390px " + nv + " varianti: il selettore Variante ha " + nv + " voci (" + r.n + ")");
+  if (OUT) await p.screenshot({ path: join(OUT, `${PREFISSO}_${nv}varianti_menu_telefono_390.png`) });
+  await ctx.close();
 }
 await b.close(); console.log(`\n${n - ko}/${n} ok`); process.exit(ko ? 1 : 0);

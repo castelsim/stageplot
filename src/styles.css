@@ -5023,7 +5023,22 @@ header.bar-compatta .hdr-variants .vtab-car{display:none}
 /* barra compatta con la sola scheda aperta: «+» (Nuova versione) sta già nel menu «▾», si risparmiano ~30 px alla riga alta */
 header.bar-compatta .hdr-variants.solo-attiva .vtab-add{display:none}
 header.bar-compatta .hdr-variants.solo-attiva .vtab-addm{margin-left:0}
-header.bar-compatta .hdr-variants.solo-attiva .vtab-all-t{display:none}
+header.bar-compatta .hdr-variants.solo-attiva .vtab-all-t, header.bar-compatta .hdr-variants.solo-attiva .vtab-all-n{display:none}
+.hdr-variants .vtab-all-c{display:none}
+header.bar-compatta .hdr-variants.solo-attiva .vtab-all-c{display:inline}
 @media (max-width:1100px){ header.bar-compatta .hdr-variants.solo-attiva .vtab, header.bar-compatta .hdr-variants.solo-attiva .vtab-all{padding:0 5px} header.bar-compatta .hdr-variants.solo-attiva .vtab-addm{padding:0 4px} header.bar-compatta .hdr-variants.solo-attiva .vtab-st{margin-left:3px} }
 @media (max-width:1100px){ header.bar-compatta .hdr-variants.solo-attiva .vtab-st{display:none} }   /* lo stato si legge nel suo pallino accanto, e nel tooltip */
 header .hdr-variants.solo-attiva .vtab.on{max-width:none}   /* il nome lo accorcia già barraApplica («Nome… · v3»): il taglio a 100 px del CSS mangerebbe proprio il numero */
+
+/* sopra i 1100 px la barra delle varianti non si stringe: cedono prima il titolo (min 96 px) e la pillola del salvataggio; se non basta, solo la scheda aperta */
+@media (min-width:1101px) and (max-width:1700px){ header .hdr-variants:not(.solo-attiva){flex:0 0 auto} }
+/* sotto i 1300 px lo zoom «Adatta» passa nel menu «?» (come il tema): niente controlli uno sotto l'altro */
+#helpMenu .mi-fit{display:none}
+@media (min-width:881px) and (max-width:1300px){ #bFit{display:none} #helpMenu .mi-fit{display:flex} }
+@media (min-width:881px) and (max-width:1300px){ header.bar-compatta .hdr-variants .vtab-add{display:none} header.bar-compatta .hdr-variants .vtab-addm{margin-left:0} }   /* «Nuova versione» sta nel menu «▾» accanto */
+@media (min-width:881px) and (max-width:1300px){ header.bar-compatta .hdr-variants:not(.solo-attiva) .vtab{padding:0 6px} }
+/* sotto i 1100 px il selettore dell'aggancio si accorcia (ellissi) e il gruppo Esporta non lo copre più */
+@media (min-width:881px) and (max-width:1100px){ header #snapSel{width:74px;max-width:74px;text-overflow:ellipsis} header #docLangSel{width:58px} header .snapwrap .snapchev{display:none} header .snapwrap{padding:6px 7px} }
+/* il marchio si riduce al simbolo quando le schede delle varianti non ci stanno (lo decide barraSoloAttiva) */
+header.logo-icona .brand .brand-full{display:none} header.logo-icona .brand .brand-sym{display:block} header.logo-icona .brand{margin-right:4px}
+header.varianti-molte .hdr-variants:not(.solo-attiva) .vtab-add{display:none} header.varianti-molte .hdr-variants .vtab-addm{margin-left:0}

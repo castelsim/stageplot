@@ -812,5 +812,7 @@
   "var.questaVersione": "This version",
   "var.laVariante": "Variant",
   "barra.diNomeVariante": "Name this variant…",
-  "barra.rinominaVersione": "Rename this version…"
+  "barra.rinominaVersione": "Rename this version…",
+  "var.tutte": "All",
+  "var.tutteTitolo": "All versions — other variants: {n}"
 }

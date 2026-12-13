@@ -258,6 +258,7 @@
   <button class="mi" data-help="learn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>⟦aiuto.guidaStagePlot⟧</button>
   <button class="mi" data-help="feedback"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8z"/></svg>⟦aiuto.scrivici⟧</button>
   <div id="helpGuide" class="help-guide" role="group" aria-label="⟦aiuto.guidePerQuestoPunto⟧"></div>
+  <button class="mi mi-fit" data-help="fit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>⟦barra.adattaLoZoomAl⟧</button>
   <button class="mi mi-tema" data-help="theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>⟦barra.temaChiaroScuro⟧</button>
   <div style="border-top:1px solid var(--border);margin-top:4px;padding:9px 14px 5px;font-size:11px;color:var(--text-3)">⟦aiuto.progettatoERealizzatoDa⟧ <a href="https://simonecastellan.com" target="_blank" rel="noopener" style="color:var(--text-2);text-decoration:none">Simone Castellan</a></div>
 </div>
@@ -8299,12 +8300,13 @@ function barraCompattaScegli(w, avail, era, margine){
 function barraApplica(c){
   var h=document.querySelector("header"); if(!h) return;
   h.classList.toggle("bar-compatta", !!c);
+  var ngr=gruppiVarianti().length; h.classList.toggle("varianti-molte", ngr>3);   /* da 4 varianti «+» (nuova versione) sta solo nel menu «▾» */   /* con 3 o più varianti il nome si accorcia di più, così stanno tutte nella barra */
   Array.prototype.forEach.call(h.querySelectorAll(".vtab"), function(t, ti){
     var tx=t.firstChild; if(!tx || tx.nodeType!==3) return;
     if(t.__nome0==null) t.__nome0=tx.nodeValue;
     if(t.__tit0==null) t.__tit0=t.getAttribute("title")||"";
     var vi=-1, vid=t.getAttribute("data-var"); for(var q=0;q<VARIANTS.length;q++) if(VARIANTS[q].id===vid){ vi=q; break; }   /* una scheda è una VARIANTE: la sua versione si cerca per id, non per posizione */
-    var vlim=(window.innerWidth<=1100) ? 7 : 10, vnome=(vi>=0) ? varianteNomeDi(varianteSchedaVista(VARIANTS[vi])) : "";   /* una variante con nome non si riduce a «V3»: nome accorciato + numero, il nome intero nel tooltip */
+    var vlim=((window.innerWidth<=1100) ? 7 : (window.innerWidth<=1300 ? 8 : 10))-(ngr>3 ? 5 : (ngr>2 ? 3 : 0)), vnome=(vi>=0) ? varianteNomeDi(varianteSchedaVista(VARIANTS[vi])) : "";   /* una variante con nome non si riduce a «V3»: nome accorciato + numero, il nome intero nel tooltip */
     if(c){ tx.nodeValue=vnome ? (vnome.length>vlim ? vnome.slice(0,vlim)+"…" : vnome)+" · v"+versioneNumeroDi(VARIANTS[vi], vi).n : "V"+(vi>=0 ? versioneNumeroDi(VARIANTS[vi], vi).n : ti+1); t.setAttribute("aria-label", t.__nome0); t.setAttribute("title", t.__nome0+" — "+t.__tit0); }
     else { tx.nodeValue=t.__nome0; t.removeAttribute("aria-label"); t.setAttribute("title", t.__tit0); }
   });
@@ -8334,17 +8336,23 @@ function barraCompattaAggiorna(){
    si mostra SOLO la variante aperta, intera, e «Tutte (N)» per le altre. Misurato dopo la forma compatta. */
 function barraSoloAttiva(){
   var bar=document.getElementById("variantBar"), h=document.querySelector("header"); if(!bar || bar.hidden || !h) return;
+  var troppo=function(){ return bar.clientWidth>20 && (bar.scrollWidth>bar.clientWidth+1 || h.scrollWidth>h.clientWidth+1) && bar.querySelectorAll(".vtab").length>1; };
   var prova=function(){
-    bar.classList.remove("solo-attiva");
-    if(bar.clientWidth>20 && bar.scrollWidth>bar.clientWidth+1 && bar.querySelectorAll(".vtab").length>1) bar.classList.add("solo-attiva");
+    bar.classList.remove("solo-attiva"); h.classList.remove("logo-icona");
+    /* 1) il marchio si riduce al simbolo (come sotto i 1210 px): libera ~100 px per le schede delle varianti; 2) se ancora non basta, solo la scheda aperta */
+    if(troppo()){ h.classList.add("logo-icona"); if(troppo()) h.classList.remove("logo-icona"); }
+    /* «non ci stanno» = la barra trabocca da sola, o la riga alta trabocca con le schede al loro naturale (sopra i 1100 px la barra non si stringe: cede prima il titolo, poi la pillola) */
+    if(troppo()) bar.classList.add("solo-attiva");
     bar.scrollLeft=0;
   };
   prova();
   /* «Tutte (N)» da 5 versioni c'è già; con la sola scheda aperta compare anche prima (e sparisce quando le schede ci stanno di nuovo) */
   var tt=bar.querySelector(".vtab-all");
   if(bar.classList.contains("solo-attiva") && !tt){
-    tt=document.createElement("button"); tt.type="button"; tt.className="vtab-all vtab-all-solo"; tt.setAttribute("aria-haspopup","menu"); tt.title="Elenco di tutte le versioni";
-    tt.innerHTML='<span class="vtab-all-t">Tutte </span>('+VARIANTS.length+')'; var ad=bar.querySelector(".vtab-add"); bar.insertBefore(tt, ad);
+    tt=document.createElement("button"); tt.type="button"; tt.className="vtab-all vtab-all-solo"; tt.setAttribute("aria-haspopup","menu");
+    var nv=gruppiVarianti().length;
+    tt.title=uiT("var.tutteTitolo",{n:nv-1});
+    tt.innerHTML='<span class="vtab-all-t">'+uiT("var.tutte")+' </span><span class="vtab-all-n">('+nv+')</span><span class="vtab-all-c">+'+(nv-1)+'</span>'; var ad=bar.querySelector(".vtab-add"); bar.insertBefore(tt, ad);
   } else if(!bar.classList.contains("solo-attiva") && tt && tt.classList.contains("vtab-all-solo")) tt.remove();
   /* se anche così la riga alta trabocca (984 px = browser al 150 %), la scheda aperta si fa compatta: «Nome · v3» + pallino, il resto nel tooltip */
   if(!barraCompatta && h.scrollWidth>h.clientWidth+1 && bar.offsetParent!==null){ var tr0=h.scrollWidth; barraApplica(true); prova(); if(h.scrollWidth<tr0) barraCompatta=true; else{ barraApplica(false); prova(); } }
@@ -43991,6 +43999,7 @@ function pdfNomeFileTesto(){
     document.querySelectorAll("#helpMenu .mi").forEach(function(x){ x.addEventListener("click", function(){
       var a=x.getAttribute("data-help");
       if(a==="learn") proxyClick("bLearn");
+      else if(a==="fit") proxyClick("bFit");   /* sotto i 1100 px l'icona dello zoom passa qui: la riga alta non deve sovrapporsi */
       else if(a==="theme") proxyClick("bTheme");   /* sui portatili stretti l'icona del tema sta qui (18/09) */
       else if(a==="feedback"){ if(typeof window.openFeedbackBox==="function") window.openFeedbackBox();   /* il pulsante galleggiante non esiste più: la card sta nella colonna */ }
     }); });
