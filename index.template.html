@@ -25525,7 +25525,9 @@ function renderProps(){
     var on=isPassaggio(it); pw.style.display=on ? "block" : "none"; if(!on) return;
     var sel=document.getElementById("pPasUso");
     if(!sel.options.length){
-      sel.innerHTML=['', 'servizio','pubblico','artisti','carico','esodo'].map(function(u){ return '<option value="'+u+'">'+esc(uiT(u ? "pan.pasUso."+u : "pan.pasUso.nessuno"))+'</option>'; }).join("");
+      var _pu=[["", function(){ return uiT("pan.pasUso.nessuno"); }], ["servizio", function(){ return uiT("pan.pasUso.servizio"); }], ["pubblico", function(){ return uiT("pan.pasUso.pubblico"); }],
+        ["artisti", function(){ return uiT("pan.pasUso.artisti"); }], ["carico", function(){ return uiT("pan.pasUso.carico"); }], ["esodo", function(){ return uiT("pan.pasUso.esodo"); }]];   /* chiavi intere, mai costruite a pezzi (test i18n) */
+      sel.innerHTML=_pu.map(function(o){ return '<option value="'+o[0]+'">'+esc(o[1]())+'</option>'; }).join("");
     }
     sel.value=pasUsoDi(it)||"";
     var v=pasVersoDi(it)||"";
