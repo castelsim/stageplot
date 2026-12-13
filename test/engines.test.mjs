@@ -13244,9 +13244,9 @@ t("fuori dal palco: con l'area automatica l'elemento esce nel PDF, nel PNG e nel
   A.state.items = A.state.items.filter((x) => x !== dietro);
   /* le scritte dell'anteprima stanno sul palco, non a metà del riquadro */
   const prev = A.pdfPreviewSvg("a4", box.N, "landscape", "");
-  const fp = prev.match(/<text x="([-\d.]+)" y="([-\d.]+)" font-size="3" fill="#9a9a9a" text-anchor="middle">FONDO PALCO</);
-  const centro = box.ix + (400 - box.vb.x) * box.mmPerCm;
-  ok(fp && Math.abs(+fp[1] - centro) < 0.01, "FONDO PALCO dell'anteprima non è centrato sul palco: " + (fp && fp[1]) + " invece di " + centro);
+  /* 13/12/2026: la scritta è UNA sola (quella nella scena, centrata sul palco), non più anche la grigia fuori dalla cornice */
+  eq((prev.match(/FONDO PALCO/g) || []).length, 1, "FONDO PALCO una volta sola nell'anteprima");
+  ok(/x="400" y="-42">FONDO PALCO/.test(prev) && !/fill="#9a9a9a"[^>]*>FONDO PALCO/.test(prev), "ed è quella dentro la scena, centrata sul palco (x=400)");
   /* senza nessuno fuori tutto resta com'era */
   A.state.items = A.state.items.filter((x) => x !== sub);
   const b0 = vbStampa();
@@ -34577,7 +34577,7 @@ t("giardino e corte: nel disegno stampato sulla riga di FONDO PALCO, anche quand
   ok(g && c, "giardino a sinistra, corte a destra, in nero come FONDO PALCO");
   eq([+g[1], +c[1]], [+fondo[1], +fondo[1]], "stessa riga di FONDO PALCO (zoneLblY)");
   /* a 1:200 il testo cresce (textK 3) e FONDO PALCO sale sopra la quota della larghezza: giardino e corte salgono con lui */
-  const big = A.stageSceneSvg(A.sceneVbDefault(), { textK: 3 });
+  const big = A.stageSceneSvg(A.printScene(3).F, { textK: 3 });   /* col riquadro che a quel corpo il foglio dà davvero (printDM): con uno più stretto la scritta passerebbe fuori (zoneLblYVb) */
   const fb = big.match(/letter-spacing="[\d.]+" text-anchor="middle" x="[-\d.]+" y="([-\d.]+)">FONDO PALCO/);
   const gb = big.match(/x="0" y="([-\d.]+)" text-anchor="start">SINISTRA \(giardino\)/);
   ok(fb && +fb[1] < -42, "FONDO PALCO è salito sopra la quota (" + (fb && fb[1]) + ")");
@@ -48216,6 +48216,32 @@ t("Scarica PDF dal link: lo stile d'attesa del link non finisce in <head> (il PD
   const tpl = leggiTemplate();
   ok(/document\.documentElement\.appendChild\(_s\)/.test(tpl), "lo stile «view-attesa» va in coda a <html>");
   ok(!/document\.head\.appendChild\(_s\)/.test(tpl), "e non in <head>, prima del foglio di stile principale");
+});
+
+t("FONDO PALCO e PUBBLICO: una scritta sola sul foglio (dentro, vicino al palco), mai due, mai sopra la linea del palco (13/12/2026)", () => {
+  A.beginNewDocument({ titolo: "", luogo: "", stage: { w: 1000, d: 600, blocks: [{ x: 0, y: 0, w: 1000, d: 600 }] }, items: [], inputs: [], outputs: [] }, { skipRecovery: true });
+  const conta = (svg, t) => (svg.match(new RegExp(t, "g")) || []).length;
+  /* palco piccolo, margine pieno: dentro la cornice, una volta */
+  [["a3", 50], ["a4", 100]].forEach(([c, N]) => {
+    const svg = A.pdfPreviewSvg(c, N, "landscape", "");
+    eq([conta(svg, "FONDO PALCO"), conta(svg, "PUBBLICO")], [1, 1], "palco piccolo " + c + " 1:" + N + ": una scritta per lato");
+    ok(!/fill="#9a9a9a"[^>]*>(FONDO PALCO|PUBBLICO)/.test(svg), "e non la piccola grigia fuori dalla cornice");
+  });
+  /* palco più largo del foglio (ritaglio): una scritta per lato, dentro la finestra, sotto/sopra la linea del palco con aria */
+  A.beginNewDocument({ titolo: "", luogo: "", stage: { w: 2050, d: 1100, blocks: [{ x: 0, y: 0, w: 2050, d: 1100 }] }, items: [], inputs: [], outputs: [] }, { skipRecovery: true });
+  const box = A.pdfStageBox(50, "a3", "landscape", 20);
+  ok(box.cropped, "(il caso è davvero ritagliato)");
+  const sv = A.pdfPreviewSvg("a3", 50, "landscape", "");
+  eq([conta(sv, "FONDO PALCO"), conta(sv, "PUBBLICO")], [1, 1], "palco ritagliato: ancora una per lato");
+  const zy = A.zoneLblYVb("", 1, 1100, box.vb);
+  if (zy.pOk) ok(zy.p >= 1100 + 4 && zy.p <= box.vb.y + box.vb.h, "PUBBLICO sta fra la linea del palco e la finestra: " + zy.p);
+  /* finestra stretta: 33 cm sotto il palco, PUBBLICO (di base a D+38) si avvicina quanto serve, senza toccare la linea (aria 4 cm) né uscire */
+  const stretta = { x: 0, y: -100, w: 2050, h: 1100 + 33 + 100 };
+  const zs = A.zoneLblYVb("", 1, 1100, stretta);
+  ok(zs.pOk && zs.p > 1100 + 4 && zs.p <= 1133, "PUBBLICO si avvicina al palco e resta nella finestra: " + zs.p);
+  eq(A.zoneLblYVb("", 1, 1100, { x: 0, y: -100, w: 2050, h: 1100 + 8 + 100 }).pOk, false, "se nemmeno così ci sta: non scritta dentro (resta la grigia)");
+  /* se la scritta non c'è dentro, c'è la grigia: mai nessuna */
+  ok(zy.fOk || /fill="#9a9a9a"[^>]*>FONDO PALCO/.test(sv), "FONDO PALCO: o dentro o, se non ci sta, la grigia fuori");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");

@@ -44036,9 +44036,10 @@ function stageSceneSvgDisegna(cropVb, opts){
   /* Con l'area scelta a mano le quote prima non c'erano (non avevano posto): ora il riquadro gliene fa
      (printScene), e la misura del palco va sul foglio anche lì (14/10). */
   var dims = opts.noBlockDims ? '' : stageDimsMarkup();
-  var W=state.stage.w, D=state.stage.d, zy=zoneLblYVb(dims, window.__sceneTextK, D, cropVb);   /* cropVb: col ritaglio la distanza non spinge fuori le scritte */
-  var zones='<text fill="#1f2937" font-size="16" letter-spacing="2" text-anchor="middle" x="'+(W/2)+'" y="'+zy.f+'">'+docZona("FONDO PALCO")+'</text>'+
-            '<text fill="#1f2937" font-size="16" letter-spacing="2" text-anchor="middle" x="'+(W/2)+'" y="'+zy.p+'">'+docZona("PUBBLICO")+'</text>'+
+  var W=state.stage.w, D=state.stage.d, zy=zoneLblYVb(dims, window.__sceneTextK, D, cropVb, !!opts.noBlockDims);   /* cropVb: col ritaglio la distanza non spinge fuori le scritte */
+  window.__zonaNascoste={f:zy.fOk===false, p:zy.pOk===false};   /* quelle che la scena non scrive: le legge l'anteprima/PDF (pdfZonaFuori) */
+  var zones=(zy.fOk===false ? '' : '<text fill="#1f2937" font-size="16" letter-spacing="2" text-anchor="middle" x="'+(W/2)+'" y="'+zy.f+'">'+docZona("FONDO PALCO")+'</text>')+
+            (zy.pOk===false ? '' : '<text fill="#1f2937" font-size="16" letter-spacing="2" text-anchor="middle" x="'+(W/2)+'" y="'+zy.p+'">'+docZona("PUBBLICO")+'</text>')+
             latiTeatroMarkup(zy.f, window.__sceneTextK, 'fill="#1f2937" font-size="11"');   /* giardino e corte, solo in teatro */
   /* overlay cablaggio (statico, senza maniglie di editing), filtrato per focus: audio (cavi+rete+P.M.+legenda)
      ed elettrico separati, così ogni pagina-vista mostra SOLO il proprio layer a piena opacità */
@@ -44110,12 +44111,30 @@ function zoneLblY(dims, k, D, zgOv){
 /* Come zoneLblY, ma in STAMPA la distanza scelta non porta mai le scritte fuori dal ritaglio del foglio (vb): se il disegno
    non entra e pdfStageBox ne prende la parte centrale, FONDO PALCO e PUBBLICO sparivano (palco pieno fino al bordo, A4 1:100).
    Si limita solo l'effetto della distanza: mai più vicino del -42 / D+38 di sempre, e senza distanza è identico a prima. */
-function zoneLblYVb(dims, k, D, vb){
+function zoneLblYVb(dims, k, D, vb, quotaFuori){
   var zy=zoneLblY(dims, k, D), zg=zonaGapCm();
   if(zg>0 && vb){
     var z0=zoneLblY(dims, k, D, 0), kk=k>0 ? k : 1, aria=4;
     zy.f=Math.round(Math.min(z0.f, Math.max(zy.f, vb.y+0.8*16*kk+aria))*10)/10;
     zy.p=Math.round(Math.max(z0.p, Math.min(zy.p, vb.y+vb.h-0.25*16*kk-aria))*10)/10;
+  }
+  /* UNA SOLA SCRITTA (13/12/2026, Simone: FONDO PALCO e PUBBLICO comparivano due volte, una dentro e una grigia fuori dalla cornice).
+     Resta quella dentro, la più vicina al palco. Col foglio ritagliato (vb) il margine può essere più stretto del solito -42 / D+38:
+     la scritta si avvicina al palco quanto serve per stare nel ritaglio, senza toccare la linea del palco (aria 4 cm) né la finestra.
+     Se nemmeno così ci sta, se in alto la quota del palco la scrive jsPDF nello stesso spazio (quotaFuori: FONDO PALCO non si avvicina), o se per starci dovrebbe finire sopra una quota o un nome (la posizione non è quella di base), fOk/pOk = false:
+     la scena non la scrive e il foglio mette al suo posto quella piccola grigia fuori dal ritaglio, così ne esiste sempre una sola. */
+  if(vb){
+    var kz=k>0 ? k : 1, ar=4, zg2=zonaGapCm(), baseF=-42-zg2, baseP=D+38+zg2;
+    var minF=vb.y+0.8*16*kz+ar, maxF=-ar-0.15*16*kz, maxP=vb.y+vb.h-0.25*16*kz-ar, minP=D+ar+0.8*16*kz;
+    String(dims||"").replace(/<text class="dim-(?:edge|h)" x="[-\d.]+" y="([-\d.]+)"[^>]*>/g, function(tag, y){   /* le quote del palco nello spazio fra palco e finestra: la scritta non ci arriva sopra */
+      if(/transform=/.test(tag)) return tag;
+      y=+y;
+      if(y<0) maxF=Math.min(maxF, y-0.75*14*kz-ar); else if(y>D) minP=Math.max(minP, y+0.25*14*kz+ar+0.75*16*kz);
+      return tag;
+    });
+    zy.fOk=true; zy.pOk=true;
+    if(zy.f<minF-1e-6){ if(!quotaFuori && minF<=maxF && Math.abs(zy.f-baseF)<0.15) zy.f=Math.round(minF*10)/10; else zy.fOk=false; }
+    if(zy.p>maxP+1e-6){ if(maxP>=minP && Math.abs(zy.p-baseP)<0.15) zy.p=Math.round(maxP*10)/10; else zy.pOk=false; }
   }
   return zy;
 }
@@ -46540,9 +46559,11 @@ function _pdfPreviewSvgIt(paperKey, N, orient, header, opts){
   var cy=L.ph-L.fondo-L.cartH;
   var stroke = A.custom ? '#9ca3af' : (box.cropped ? '#9ca3af' : (isSingleRect()?'#1f2937':'none'));
   var q=(!A.custom && !box.cropped) ? box.rMm : {x:ix, y:iy, w:stMmW, h:stMmH};   /* il palco col suo margine (pdfStageBox) */
+  /* la scritta piccola grigia fuori dalla cornice c'è SOLO quando la scena non ha scritto la sua dentro (pdfZonaFuori): mai due volte */
+  var zn=window.__zonaNascoste||{f:true, p:true};
   var labels = A.custom ? '' :
-    '<text x="'+(q.x+q.w/2)+'" y="'+(q.y-1.6)+'" font-size="3" fill="#9a9a9a" text-anchor="middle">'+docZona("FONDO PALCO")+'</text>'+
-    '<text x="'+(q.x+q.w/2)+'" y="'+(q.y+q.h+4)+'" font-size="3" fill="#9a9a9a" text-anchor="middle">'+docZona("PUBBLICO")+'</text>';
+    (zn.f ? '<text x="'+(q.x+q.w/2)+'" y="'+(q.y-1.6)+'" font-size="3" fill="#9a9a9a" text-anchor="middle">'+docZona("FONDO PALCO")+'</text>' : '')+
+    (zn.p ? '<text x="'+(q.x+q.w/2)+'" y="'+(q.y+q.h+4)+'" font-size="3" fill="#9a9a9a" text-anchor="middle">'+docZona("PUBBLICO")+'</text>' : '');
   var titleColW=pdfCartTitleW(L.pw, L.M);
   /* clip per la colonna sinistra del cartiglio (titolo+sub+header non invadono SCALA): solo una rete di
      sicurezza, le righe sono già quelle del PDF e stanno nella colonna */
