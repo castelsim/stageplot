@@ -30702,7 +30702,7 @@ t("molte varianti: «Tutte (N)» elenca ogni variante e il «+» resta ultimo", 
     ok(!/vtab-all/.test(A.variantTabsHtml()), "con 4 varianti il menu non serve");
     A.VARIANTS = [1, 2, 3, 4, 5, 6].map(i => ({ id: "v" + i, name: i === 3 ? "<X>" : "V" + i })); A.activeVar = "v3";
     const h = A.variantTabsHtml();
-    ok(/class="vtab-all"[^>]*>Tutte \(6\)<\/button>/.test(h), "da 5 in su compare «Tutte (N)»");
+    ok(/class="vtab-all"[^>]*><span class="vtab-all-t">Tutte <\/span>\(6\)<\/button>/.test(h), "da 5 in su compare «Tutte (N)»");
     ok(/>\+<\/button><button type="button" class="vtab-addm"[^>]*>▾<\/button>$/.test(h) && h.indexOf("vtab-all") < h.indexOf("vtab-add"), "il «+» (col suo «▾») resta l'ultimo");
     const m = A.variantAllHtml();
     eq((m.match(/data-vgo=/g) || []).length, 6, "una voce per variante");
@@ -38700,7 +38700,7 @@ t("Titolo lungo, 2° passo: il campo della barra usa tutto lo spazio libero (17/
   ok(!/header input#titolo\{max-width:/.test(stylesCss), "nessun media query riporta il tetto fisso sul campo");
   for (const [bp, bas] of [["1680", 170], ["1480", 140], ["1210", 90]]) ok(new RegExp("max-width:" + bp + "px\\)\\{[^@]*?header input#titolo\\{flex-basis:" + bas + "px\\}").test(stylesCss), "a " + bp + " px parte da " + bas + " px e poi cresce");
   ok(/<span style="flex:1"><\/span>\s*<button class="tbar-ico" id="helpBtn"/.test(srcUX), "il distanziatore resta grow 1: il titolo ne assorbe quasi tutto, a destra non si muove nulla");
-  ok(/new ResizeObserver\(titoloVisAggiorna\)/.test(srcUX), "il troncamento si ricalcola quando il campo cambia larghezza");
+  ok(/new ResizeObserver\(function\(\)\{[^}]*requestAnimationFrame\(function\(\)\{ roRaf=0; titoloVisAggiorna\(\); \}\)/.test(srcUX), "il troncamento si ricalcola quando il campo cambia larghezza");
 });
 
 t("Elenco «I miei progetti»: titolo su 2 righe, poi troncamento al centro con la versione visibile (17/11)", () => {
@@ -42794,7 +42794,7 @@ t("Versioni L1 · le scritte: Variante→Versione in barra, menu, telefono, rice
   ok(/Rinomina versione/.test(appjs) && /Nome della versione/.test(appjs) && /Eliminare la versione «/.test(appjs) && /È l'unica versione: non puoi eliminarla/.test(appjs), "rinomina ed elimina");
   ok(/Questa versione rispetto a «/.test(appjs) && /Serve almeno un'altra versione da confrontare/.test(appjs), "confronto");
   eq(A.__spSearch("variante").map((e) => e.nome).slice(0, 1), ["Nuova versione"], "la ricerca trova «variante» come sinonimo");
-  ok(/vr\.textContent=vn \? "Versione: "\+vn\+" \(la corrente\)/.test(appjs), "frase del pacchetto");
+  ok(/"Versione: "\+vn\+" \(la corrente\)\. Il nome della versione sta in ogni file\."/.test(appjs), "frase del pacchetto (senza variante: «Versione:»)");
   ok(/vtab-st vtab-st-/.test(appjs) && /V"\+\(vi>=0 \? versioneNumeroDi\(VARIANTS\[vi\], vi\)\.n : ti\+1\)/.test(appjs), "la barra compatta dice «V» + il numero vero");
   ok(/\(vv\.length===1\?" versione":" versioni"\)/.test(appjs), "elenco progetti: «2 versioni»");
 });
@@ -43004,7 +43004,7 @@ t("Versioni L2 · correzioni della rilettura (C1-C4): banner → nuovaVersione; 
 t("Versioni L2 · interfaccia: voci nuove nel menu della versione, nel menu File e sul telefono; avviso nel pannello Condividi; frase dell'Esporta", () => {
   const html = leggiShell();
   ok(/data-vm="dup">Duplica come nuovo progetto…<\/button>/.test(html), "menu della scheda");
-  ok(/data-vm="imp">Importa come nuova versione…<\/button>/.test(html) && !/data-file="import-version"/.test(html), "menu della scheda; il menu File resta a sette voci");
+  ok(/data-va="imp">Importa una scena…<\/button>/.test(html) && !/data-file="import-version"/.test(html), "l'import sta nel «+ ▾» (non più nella tendina); il menu File resta a sette voci");
   ok(/data-act="var-dup"[^>]*>Duplica come nuovo progetto/.test(html) && /data-act="var-imp"[^>]*>Importa come nuova versione/.test(html), "telefono");
   ok(/id="importVersionFile" accept="application\/json,\.json" hidden/.test(html), "il selettore di file dedicato");
   ok(!/shareAvvisoVersioni/.test(html) && !/shareAvvisoVersioni|confermaLinkAttivo|avvisoVersioniAggiorna/.test(appjs), "link fisso (25/11): né la nota in Condividi né la conferma provvisoria");

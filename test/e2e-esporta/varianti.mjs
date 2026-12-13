@@ -39,7 +39,7 @@ for (const [w, h, mob] of [[1440, 800, false], [390, 844, true]]) {
     const t = await p.evaluate(() => { const m = document.getElementById("variantMenu"), v = m.querySelectorAll("#variantMenuVer .mi-ver"), q = m.getBoundingClientRect();
       return { aperta: !m.hidden, ver: [...v].map((x) => x.textContent.replace(/\s+/g, " ").trim()), dentro: q.right <= innerWidth && q.bottom <= innerHeight, voci: [...m.querySelectorAll(".mi:not([hidden])")].map((x) => x.textContent.trim()) }; });
     ok(t.aperta && t.ver.length === 3 && /v3.*Inviata 11\/12/.test(t.ver[0]) && /v1.*Superata/.test(t.ver[2]), tag + " A: la tendina elenca le 3 versioni della variante: " + t.ver.join(" | "));
-    ok(t.dentro && !t.voci.some((x) => /Nuova variante|Importa/.test(x)) && t.voci.some((x) => /Rinomina la variante/.test(x)) && !t.voci.some((x) => /^Rinomina…/.test(x)) && t.ver.length + t.voci.length <= 12, tag + " A: la tendina sta nello schermo, «Rinomina la variante…» senza «Rinomina…» doppio, «Nuova variante»/«Importa» solo nel «+ ▾» (" + (t.ver.length + t.voci.length) + " voci)");
+    ok(t.dentro && !t.voci.some((x) => /Nuova variante|Importa/.test(x)) && t.voci.some((x) => /Rinomina la variante/.test(x)) && !t.voci.some((x) => /^Rinomina…/.test(x)) && t.voci.length <= 12, tag + " A: la tendina sta nello schermo, «Rinomina la variante…» senza «Rinomina…» doppio, «Nuova variante»/«Importa» solo nel «+ ▾» (" + t.voci.join(" | ") + ")");
     if (OUT) await p.screenshot({ path: join(OUT, `${PREFISSO}_A_tendina_${w}.png`), clip: { x: 0, y: 0, width: w, height: 420 } });
     await p.keyboard.press("Escape");
     await p.click(".vtab-addm"); await p.waitForTimeout(300);

@@ -7975,7 +7975,7 @@ function variantiUguali(){
       if(w===v || sig[w.id]!==sig[v.id] || variantiNuove[w.id]) continue;
       /* «uguale a» indica la scheda IN VISTA della variante di w (la sua mostrata), mai una versione nascosta nella tendina */
       var gw=gruppiVarianti().filter(function(g){ return g.idx.indexOf(j)>=0; })[0], jv=gw ? gw.mostrata : j;
-      if(jv===i) continue;   /* la scheda in vista è la stessa: non è «uguale a» sé stessa */
+      if(jv===i) jv=j;   /* la scheda in vista è la stessa: due versioni uguali della stessa variante si segnalano fra loro, come prima */
       out[v.id]=versioneEtichettaScheda(VARIANTS[jv],jv); break;
     }
   }
@@ -8289,6 +8289,12 @@ function barraSoloAttiva(){
     bar.scrollLeft=0;
   };
   prova();
+  /* «Tutte (N)» da 5 versioni c'è già; con la sola scheda aperta compare anche prima (e sparisce quando le schede ci stanno di nuovo) */
+  var tt=bar.querySelector(".vtab-all");
+  if(bar.classList.contains("solo-attiva") && !tt){
+    tt=document.createElement("button"); tt.type="button"; tt.className="vtab-all vtab-all-solo"; tt.setAttribute("aria-haspopup","menu"); tt.title="Elenco di tutte le versioni";
+    tt.innerHTML='<span class="vtab-all-t">Tutte </span>('+VARIANTS.length+')'; var ad=bar.querySelector(".vtab-add"); bar.insertBefore(tt, ad);
+  } else if(!bar.classList.contains("solo-attiva") && tt && tt.classList.contains("vtab-all-solo")) tt.remove();
   /* se anche così la riga alta trabocca (984 px = browser al 150 %), la scheda aperta si fa compatta: «Nome · v3» + pallino, il resto nel tooltip */
   if(!barraCompatta && h.scrollWidth>h.clientWidth+1 && bar.offsetParent!==null){ var tr0=h.scrollWidth; barraApplica(true); prova(); if(h.scrollWidth<tr0) barraCompatta=true; else{ barraApplica(false); prova(); } }
 }
@@ -8324,7 +8330,7 @@ function variantTabsHtml(){
   }
   /* Con molte versioni la barra scorre e le schede fuori vista non si trovano (segnalazione 03/11): da 5 in su
      compare «Tutte (N)», che elenca ogni versione in un menu. Prima del «+», che resta sempre l'ultimo. */
-  if(VARIANTS.length>=VARIANTI_MENU_MIN || gruppi.length>1) html+='<button type="button" class="vtab-all'+(VARIANTS.length>=VARIANTI_MENU_MIN ? '' : ' vtab-all-solo')+'" aria-haspopup="menu" title="Elenco di tutte le versioni"><span class="vtab-all-t">Tutte </span>('+VARIANTS.length+')</button>';
+  if(VARIANTS.length>=VARIANTI_MENU_MIN) html+='<button type="button" class="vtab-all" aria-haspopup="menu" title="Elenco di tutte le versioni"><span class="vtab-all-t">Tutte </span>('+VARIANTS.length+')</button>';
   /* con una sola versione il «+» dice cosa fa; con più versioni le schede lo spiegano già. Accanto, «▾»: nuova versione, nuova variante, importa */
   html+='<button type="button" class="vtab-add" title="Nuova versione: la stessa serata con un\'altra disposizione (copia dell\'ultima versione di questa variante)" aria-label="Nuova versione">'+(VARIANTS.length>1 ? '+' : '+<span class="hdr-lbl"> Versione</span>')+'</button>'+
     '<button type="button" class="vtab-addm" aria-haspopup="menu" aria-label="'+esc(uiT("var.addAria"))+'" title="'+esc(uiT("var.addTitolo"))+'">▾</button>';
@@ -8375,9 +8381,9 @@ function renderVariantMobile(){
   var gruppi=ospite ? [] : gruppiVarianti(), gAtt=null; gruppi.forEach(function(g){ if(g.attiva) gAtt=g; });
   if(row) row.hidden=!(gruppi.length>1); if(verRow) verRow.hidden=!(gAtt && gAtt.idx.length>1);
   var kvm=varianteRinomineModo(gAtt);
-  if(ren){ ren.hidden=!multi || kvm==="nome"; ren.textContent=uiT(kvm==="implicita" ? "barra.rinominaVersione" : "tel.menu.rinomina"); }
+  if(ren){ ren.hidden=!multi || kvm==="nome"; ren.textContent=(kvm==="implicita") ? uiT("barra.rinominaVersione") : uiT("tel.menu.rinomina"); }
   if(del) del.hidden=!multi; if(dif) dif.hidden=!multi;
-  if(renVar){ renVar.hidden=ospite || !gAtt || kvm==="libera"; renVar.textContent=uiT(kvm==="nome" ? "tel.menu.rinominaVariante" : "barra.diNomeVariante"); }
+  if(renVar){ renVar.hidden=ospite || !gAtt || kvm==="libera"; renVar.textContent=(kvm==="nome") ? uiT("tel.menu.rinominaVariante") : uiT("barra.diNomeVariante"); }
   if(ospite || !sel) return;
   var uguali=VARIANTS.length>1 ? variantiUguali() : {}, html=""; gruppi.forEach(function(g){ var i=g.mostrata, v=VARIANTS[i];
     html+='<option value="'+esc(v.id)+'"'+(g.attiva?" selected":"")+'>'+esc(versioneEtichettaScheda(varianteSchedaVista(v),i))+' · '+esc(versioneStatoEtichetta(variantStateOf(v.id) && variantStateOf(v.id).status))+(uguali[v.id]?' (uguale a «'+esc(uguali[v.id])+'»)':'')+'</option>'; });
@@ -8453,8 +8459,8 @@ function confirmDeleteVariant(id){
     var vh=menu.querySelector("#variantMenuVer"), vhr=menu.querySelector("#variantMenuVerHr"), gAtt=varianteGruppoAttivo();
     if(vh){ vh.innerHTML=variantMenuVersioniHtml(); vh.hidden=!vh.innerHTML; if(vhr) vhr.hidden=vh.hidden; }   /* le versioni della variante aperta, solo se sono più di una */
     var rv=menu.querySelector('[data-vm="renvar"]'), rn=menu.querySelector('[data-vm="ren"]'), kv=varianteRinomineModo(gAtt);
-    if(rv){ rv.hidden=(kv==="libera"); rv.textContent=uiT(kv==="nome" ? "barra.rinominaVariante" : "barra.diNomeVariante"); }   /* una scheda a nome libero («Primo tempo») si rinomina con «Rinomina…» */
-    if(rn){ rn.hidden=(kv==="nome"); rn.textContent=uiT(kv==="implicita" ? "barra.rinominaVersione" : "barra.rinomina"); }   /* con la variante col nome, il nome della versione non si vede da nessuna parte: niente «Rinomina…» doppio */
+    if(rv){ rv.hidden=(kv==="libera"); rv.textContent=(kv==="nome") ? uiT("barra.rinominaVariante") : uiT("barra.diNomeVariante"); }   /* una scheda a nome libero («Primo tempo») si rinomina con «Rinomina…» */
+    if(rn){ rn.hidden=(kv==="nome"); rn.textContent=(kv==="implicita") ? uiT("barra.rinominaVersione") : uiT("barra.rinomina"); }   /* con la variante col nome, il nome della versione non si vede da nessuna parte: niente «Rinomina…» doppio */
     var del=menu.querySelector('[data-vm="del"]'); if(del){ del.hidden = VARIANTS.length<=1;   /* l'ultima non si elimina */
       del.disabled=chiusa; del.setAttribute("aria-disabled", chiusa?"true":"false"); del.title=chiusa ? "Una versione Inviata o Approvata non si elimina: prima rimettila in Bozza" : ""; }   /* grigio finché la versione è chiusa */
     var dif=menu.querySelector('[data-vm="diff"]'); if(dif) dif.hidden = VARIANTS.length<=1;   /* con una versione sola non c'è da confrontare */
@@ -29193,7 +29199,7 @@ function titoloVisAggiorna(){
     inp.addEventListener("focus", titoloVisAggiorna); inp.addEventListener("blur", titoloVisAggiorna);
     inp.addEventListener("input", titoloVisAggiorna);
     __titoloVis.push({ inp:inp, btn:btn, titolo0:inp.title||"" });
-    if(typeof ResizeObserver==="function"){ var ro=new ResizeObserver(titoloVisAggiorna); ro.observe(inp); ro.observe(par); }
+    if(typeof ResizeObserver==="function"){ var roRaf=0, ro=new ResizeObserver(function(){ if(roRaf) return; roRaf=requestAnimationFrame(function(){ roRaf=0; titoloVisAggiorna(); }); }); ro.observe(inp); ro.observe(par);   /* nel fotogramma dopo: la barra può cambiare la larghezza del titolo (solo scheda aperta), e dentro la callback darebbe «ResizeObserver loop» */ }
   });
   window.addEventListener("resize", titoloVisAggiorna);
   if(document.fonts && document.fonts.ready) document.fonts.ready.then(titoloVisAggiorna);
