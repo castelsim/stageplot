@@ -44,7 +44,7 @@ const VISTE = { "1280×720": [1280, 720, false], "1440×900": [1440, 900, false]
 const misura = () => { const body = document.querySelector("#pdfModal .pdf-exp-body"), card = document.querySelector("#pdfModal .pdf-export"), pane = document.querySelector("#pdfAltre .px-altre-in");
   const dentro = (s) => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return s + " non visibile"; const q = e.getBoundingClientRect(); return (q.top < 0 || q.bottom > innerHeight + 0.5 || q.left < 0 || q.right > innerWidth + 0.5) ? s + " esce dallo schermo" : ""; };
   return { corpo: body.scrollHeight - body.clientHeight, card: card.scrollHeight - card.clientHeight, pane: pane && getComputedStyle(pane).display !== "none" && document.getElementById("pdfAltre").open ? pane.scrollHeight - pane.clientHeight : 0,
-    fuori: ["#pdfModal .pdf-export", "#pdfGo", "#pdfPngBtn", "#pdfAltriBtn", "#pdfCancel", "#pdfAltre>summary"].map(dentro).filter(Boolean) }; };
+    fuori: ["#pdfModal .pdf-export", "#pdfGo", "#pdfPngBtn", "#pdfAltriFile>summary", "#pdfCancel", "#pdfAltre>summary"].map(dentro).filter(Boolean) }; };
 for (const [nome, vista] of Object.entries(VISTE)) {
   const { ctx, p } = await pagina(b, vista);
   const casi = PROGETTI.length ? PROGETTI.map((t, i) => [i, t]) : [["scena base", null]];
@@ -75,7 +75,7 @@ for (const [nome, vista] of Object.entries(VISTE)) {
   await monta(p, "base");
   const png = await scarica("#pdfPngBtn"); ok(png && png.slice(1, 4).toString() === "PNG", "«Scarica immagine (PNG)» scarica un PNG");
   await monta(p, "base");
-  const apriAltri = () => p.evaluate(() => document.getElementById("pdfAltriBtn").click());
+  const apriAltri = () => p.evaluate(() => document.querySelector("#pdfAltriFile>summary").click());
   const csv = await scarica("#pdfAltCsv", apriAltri).catch(() => null);
   const dlg = await p.evaluate(() => { const m = [...document.querySelectorAll(".modal")].filter((x) => !x.hidden && x.id !== "pdfModal"); return m.map((x) => x.id).join(","); });
   ok(csv !== null || dlg.length > 0, "«Altri file → Channel list (CSV)» parte (" + (csv ? "download" : "finestra " + dlg) + ")");

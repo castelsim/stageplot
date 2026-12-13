@@ -39,7 +39,7 @@ const stylesCss = readFileSync(join(root, "src/styles.css"), "utf8");   /* il CS
 const pubblicata = (rel) => !/(^|[\\/])\.[^\\/]+[\\/]|[\\/]node_modules[\\/]/.test(rel);
 
 /* ---- sandbox: carica gli <script> inline reali con uno stub DOM che ingoia tutto ---- */
-function loadApp(memoria) {   /* `memoria` = localStorage finto per provare l'avvio con un progetto salvato (Luci P4) */
+function loadApp(memoria, sorgente) {   /* `sorgente` = un app.js diverso (prove «app vecchia» e «interruttore acceso» del passaggio) */   /* `memoria` = localStorage finto per provare l'avvio con un progetto salvato (Luci P4) */
   const mkU = () => { const f = function () { return U; }; const U = new Proxy(f, {
     get: (t, k) => { if (k === Symbol.toPrimitive) return () => 0; if (k === "length") return 0; return U; },
     apply: () => U, construct: () => U, set: () => true, has: () => true }); return U; };
@@ -61,7 +61,7 @@ function loadApp(memoria) {   /* `memoria` = localStorage finto per provare l'av
   ctx.window = new Proxy(ctx, { get: (t, k) => (k in t ? t[k] : U), set: (t, k, v) => { t[k] = v; return true; } });
   ctx.self = ctx.window; ctx.globalThis = ctx;
   vm.createContext(ctx);
-  try { vm.runInContext(appjs, ctx, { timeout: 20000 }); } catch (e) { /* il boot tocca il DOM (stub): ok, i motori sono gia' definiti (function-hoisting) */ }
+  try { vm.runInContext(sorgente || appjs, ctx, { timeout: 20000 }); } catch (e) { /* il boot tocca il DOM (stub): ok, i motori sono gia' definiti (function-hoisting) */ }
   if (typeof ctx.TYPES !== "object" || typeof ctx.audioCablingEngine !== "function") {
     /* Prima di dare la colpa alla struttura, chiedilo al parser: il 14/08 una funzione rimasta senza
        la sua testa ha prodotto un app.js che non compilava, e l'unico segnale era questo messaggio —
@@ -103,6 +103,7 @@ function reset() {
   delete A.state.sonorizzazione; delete A.state.orari;   /* sonorizzazione e orari (12/11): campi che esistono solo se scelti; un test che li imposta non deve lasciarli ai successivi */
   delete A.state.scaletta;   /* scaletta (10/10): campo che esiste solo con almeno una voce */
   delete A.state.pdfOrganico;   /* «Organico: N + M» nel cartiglio (13/11): opzione spenta di serie */
+  delete A.state.sicurezzaSito;   /* foglio «Sicurezza del sito» (12/12): opzione spenta di serie */
   delete A.state.quoteDaTerra;   /* quote «da terra» (13/11): opzione spenta di serie; un test che la accende non deve lasciarla ai successivi */
   delete A.state.dotazioni;   /* «Disponibili: N» (S20, 15/11): solo se l'utente li scrive */
   delete A.state.allegatiRichiesti;   /* «Allegati richiesti» (13/11, S14): solo se l'utente li usa */
@@ -23880,7 +23881,7 @@ t("Esporta V1: tre scelte in primo piano (Cosa, Formato e scala, Nome e versione
   ok(iAltId > -1 && /<details[^>]*id="pdfAltre"[^>]*>/.test(m), "c'è #pdfAltre ed è un <details>");
   ok(!/<details[^>]*id="pdfAltre"[^>]*\bopen\b/.test(m), "chiuso di serie: niente attributo open");
   ["pdfScelte", "pdfPaper", "pdfScale", "pdfTitolo", "pdfVersione"].forEach((id) => ok(m.indexOf('id="' + id + '"') > -1 && m.indexOf('id="' + id + '"') < iAltId, id + " sta in primo piano, prima di «Altre opzioni»"));
-  const dentro = _fra(m, '<details', '</details>');
+  const dentro = _fra(m, '<details id="pdfAltre"', '</details>');
   ["pdfStatoDoc", "pdfDocLingua", "pdfDocUnita", "pdfOrient", "pdfMisStile", "pdfFamCol", "pdfPedMis", "pdfOrganico", "pdfAllegati", "pdfPesiRow", "pdfAreaRow", "pdfHdrRow", "pdfTechBox", "pdfProBtn"]
     .forEach((id) => ok(dentro.indexOf('id="' + id + '"') > -1, id + " sta dentro «Altre opzioni»"));
   ["pdfScelte", "pdfPaper", "pdfScale", "pdfTitolo", "pdfVersione"].forEach((id) => ok(dentro.indexOf('id="' + id + '"') < 0, id + " NON sta dentro «Altre opzioni»"));
@@ -23903,6 +23904,31 @@ t("Esporta V1: un solo bottone primario («Scarica PDF»); le altre uscite stann
   });
   ok(/Palco per esterni[\s\S]{0,260}PDF/.test(menu), "«Palco per esterni» dice che scarica un PDF");
   ok(!/id="pdfEsterniBox"/.test(_fra(m, 'class="pdf-exp-side"', 'id="pdfAltre"')), "«Palco per esterni» non sta più in mezzo alle scelte");
+});
+t("Esporta a pulsanti (lotto 1): «Cosa cambia» e «Altri file» sono pulsanti con pannello (<details class=\"px-altre\"), uno alla volta, «Fatto», Esc prima il pannello poi la finestra", () => {
+  const m = _modaleV1(), html = leggiShell();
+  ok(/<details[^>]*id="pdfDiff"[^>]*class="[^"]*px-altre[^"]*"/.test(m) || /<details[^>]*class="[^"]*px-altre[^"]*"[^>]*id="pdfDiff"/.test(m), "«Cosa cambia» è un <details class=px-altre>");
+  ok(/<details[^>]*id="pdfAltriFile"/.test(m) && /id="pdfAltriPannello"/.test(m), "c'è il pulsante «Altri file» con il suo pannello");
+  ok(/id="pdfDiffN"/.test(m), "il pulsante «Cosa cambia» ha il numero delle differenze");
+  const dif = _fra(m, 'id="pdfDiff"', '</details>');
+  ["pdfDiffT", "pdfDiffL", "pdfDiffMotivo", "pdfDiffCopia"].forEach((id) => ok(dif.indexOf('id="' + id + '"') > -1, id + " sta nel pannello di «Cosa cambia» (stesso id)"));
+  const fn = appjs.slice(appjs.indexOf("function pxPannelli(){"), appjs.indexOf("function pxAltriDove(){"));
+  ok(fn.length > 400, "esiste pxPannelli()");
+  ok(/if\(o!==det && o\.open\) o\.open=false/.test(fn), "uno solo aperto alla volta (apre uno, chiude gli altri)");
+  ok(/ev\.key!=="Escape"/.test(fn) && /ev\.stopPropagation\(\)/.test(fn) && /true\);\s*\n\s*\}/.test(fn), "Esc chiude il pannello e non arriva alla finestra (listener in cattura con stopPropagation)");
+  ok(/px-tabs-fatto/.test(fn) && /uiT\("esporta\.opzioniFatto"\)/.test(fn), "ogni pannello ha «Fatto»");
+  ok(/riassunto\(det\)[\s\S]{0,120}focus/.test(fn) && /fuocoIn\(det\)/.test(fn), "il fuoco entra nel pannello e torna al pulsante");
+  ok(/if\(m1\(\)\) return;/.test(fn), "sul telefono (m1) nulla cambia: i riquadri restano elenchi");
+  ok(/__pxPannelliChiudi/.test(appjs) && /window\.__pxPannelliChiudi\(\);/.test(appjs), "a ogni apertura dell'Esporta i pannelli partono chiusi");
+  const dove = appjs.slice(appjs.indexOf("function pxAltriDove(){"), appjs.indexOf("function pxAltriDove(){") + 700);
+  ok(/pan\.appendChild\(menu\)/.test(dove) && /altri\.appendChild\(menu\)/.test(dove), "il gruppo «Altri file» sta nel pannello sul computer e in .pdf-altri sul telefono");
+  ok(/menu\.hidden=true/.test(dove), "nel pannello il gruppo ha hidden=true (i gestori del vecchio menu non scattano) e lo mostra il CSS");
+  ok(/pxAltriDove\(\);\s*\n\s*\}\s*\n\s*window\.__m1Applica=m1Applica;/.test(appjs), "m1Applica riposiziona il gruppo a ogni cambio di vista");
+  const css = readFileSync(join(root, "src/styles.css"), "utf8");
+  ok(/\.px-altre\[open\] \.px-altre-in\{position:absolute/.test(css), "il pannello a destra vale per ogni .px-altre (non solo #pdfAltre)");
+  ok(/\.pdf-export:not\(\.m1\) \.pdf-exp-actions>\.pdf-altri\{display:none\}/.test(css), "sul computer il vecchio bottone «Altri file» esce dal piede");
+  ok(/\.pdf-export:not\(\.m1\) #pdfAltriMenu #pdfAltPngBox\{display:none\}/.test(css), "la voce PNG del gruppo si nasconde sul computer (resta il bottone del piede)");
+  ok(html.indexOf('id="pdfAltriBtn"') > -1 && html.indexOf('id="pdfAltriMenu"') > -1, "il bottone e il gruppo restano nel markup (telefono)");
 });
 t("Esporta: «Scarica immagine (PNG)» sta in vista accanto a «Scarica PDF», secondario, stesso gestore del PNG di sempre", () => {
   const m = _modaleV1(), foot = _fra(m, 'class="pdf-exp-foot"', 'id="pdfInvitoSalva"');
@@ -47248,6 +47274,259 @@ t("I18N L3.1: catalogo e pannello dell'elemento seguono la lingua dell'app (cate
     eq(A.uiT("tel.lista.selezionato", { n: 1 }), "1 selezionato"); eq(A.uiT("tel.lista.selezionato", { n: 3 }), "3 selezionati"); eq(A.uiT("tel.menu.cambio", { n: 1 }), "1 cambio"); eq(A.uiT("tel.menu.brano", { n: 4 }), "4 brani");
     eq(A.uiT("tel.palco.misure", { m: "12 × 8 m" }), "Palco 12 × 8 m", "la riga del telefono è identica a prima");
   } finally { A.I18N.lang = l0; if (d0) A.I18N.dict.en = d0; else delete A.I18N.dict.en; }
+});
+
+/* ===== SICUREZZA L3 (12/12/2026): foglio A4 «Sicurezza del sito» dietro una casella di «Altri file» ===== */
+const l3Frase = (D) => D.testo;
+t("L3 sicurezza · la casella è spenta di serie, si salva nel progetto solo se accesa e il PDF di serie non cambia", () => {
+  l1Base(); eq([A.sicurezzaSitoOn(), "sicurezzaSito" in A.state], [false, false], "di serie spenta e assente");
+  ok(A.CAMPI_DOCUMENTO.includes("sicurezzaSito"), "è un campo del documento: vale per tutte le scene");
+  for (const v of [false, 1, "true", null, "si"]) { const x = JSON.parse(JSON.stringify(A.state)); x.sicurezzaSito = v; A.normalizeState(x); ok(!("sicurezzaSito" in x), "solo un true esplicito la accende: " + JSON.stringify(v)); }
+  const x = JSON.parse(JSON.stringify(A.state)); x.sicurezzaSito = true; A.normalizeState(x); eq(x.sicurezzaSito, true, "true resta");
+  const senza = JSON.stringify(A.cosaManca().voci.map((v) => v.id)), teatro = A.foglioTeatroDati(new Date(2026, 11, 12)).testo, audit = JSON.stringify(A.auditEngine().findings);
+  A.state.sicurezzaSito = true; eq([A.sicurezzaSitoOn(), JSON.stringify(A.cosaManca().voci.map((v) => v.id)), A.foglioTeatroDati(new Date(2026, 11, 12)).testo, JSON.stringify(A.auditEngine().findings)], [true, senza, teatro, audit], "accenderla non cambia pannello, foglio per il teatro né audit");
+  const j = JSON.parse(A.stateToJSON()); eq(j.sicurezzaSito, true, "salvata nel progetto"); delete A.state.sicurezzaSito;
+  ok(!/sicurezzaSito/.test(A.stateToJSON()), "spenta: la chiave non c'è (i progetti vecchi restano identici)");
+});
+t("L3 sicurezza · senza presidi il foglio lo dice e non inventa niente", () => {
+  l1Base(); const D = A.sicurezzaSitoDati(new Date(2026, 11, 12, 22, 50));
+  eq([D.gruppi, D.marks, D.posti, D.palco.map((r) => r[0])], [[], [], 0, ["Pedane", "Decreto Palchi"]], "nessun presidio, nessun posto; la pedana c'è come dato");
+  ok(D.sub.includes("12/12/2026 22:50"), "giorno e ora: " + D.sub); ok(/Prova/.test(D.titolo) && /Sala/.test(D.titolo), D.titolo);
+  eq(A.sicurezzaSitoPianta(D.marks, [], 174, 88).marks, [], "pianta senza segni");
+});
+t("L3 sicurezza · presidi: numero per gruppo e codice per ogni oggetto, con la posizione", () => {
+  l1Base(); for (let i = 0; i < 3; i++) l2Metti("uscemerg", 100 + i * 400, 1500); l2Metti("estport", 600, 1400); l2Metti("estcarr", 800, 1400); l2Metti("lucemerg", 300, 1500); l2Metti("ambulanza", 1500, 600); l2Metti("transenna", 0, 0);
+  const D = A.sicurezzaSitoDati(new Date());
+  eq(D.gruppi.map((g) => [g.c, g.n, g.da, g.a]), [["U", 3, "U1", "U3"], ["E", 2, "E1", "E2"], ["L", 1, "L1", "L1"], ["S", 1, "S1", "S1"], ["B", 1, "B1", "B1"]], "gruppi nell'ordine fisso");
+  eq(D.marks.filter((m) => m.c === "U2").map((m) => [m.x, m.y]), [[500, 1500]], "ogni segno ha la posizione del suo oggetto");
+  ok(!D.marks.some((m) => m.c === "U4"), "nessun codice in più");
+  const r = add("estport", 5, 5); r.rackId = "x"; eq(A.sicurezzaSitoDati(new Date()).gruppi.find((g) => g.c === "E").n, 2, "un oggetto dentro un rack non conta");
+});
+t("L3 sicurezza · posti a sedere: conteggio del disegno, mai una capienza", () => {
+  l1Base(); l2A(10, 10, 300); const D = A.sicurezzaSitoDati(new Date()); eq(D.posti, 100);
+  ok(/Posti a sedere del pubblico nel disegno: 100/.test(D.testo), D.testo);
+  ok(/non una capienza autorizzata/.test(D.testo), "lo dice"); ok(D.testo.split("\n").filter((r) => /capienza/i.test(r)).every((r) => /né capienza|non una capienza autorizzata/.test(r)), "la parola capienza solo per negarla");
+});
+t("L3 sicurezza · dal disegno del palco: pedana più alta e americane; il Decreto Palchi solo se ci sono pedane o strutture", () => {
+  reset(); A.state.titolo = "P"; eq(A.sicurezzaSitoDati(new Date()).palco, [], "palco vuoto: niente righe");
+  add("cantante", 300, 300); eq(A.sicurezzaSitoDati(new Date()).palco, [], "senza pedane né americane niente Decreto");
+  add("pedana", 600, 300, { h: 100 }); add("pedana", 900, 300, { h: 220 }); add("americana", 300, 100);
+  const P = A.sicurezzaSitoDati(new Date()).palco; eq(P.map((r) => r[0]), ["Pedane", "Americane e strutture", "Decreto Palchi"]);
+  ok(/2 pedane · la più alta è di 220 cm/.test(P[0][1]), P[0][1]); ok(/1 elemento/.test(P[1][1]), P[1][1]);
+  ok(/Rientrano nel Decreto Palchi \(D\.I\. 22\/07\/2014\) le pedane oltre 2 m o che reggono una copertura o delle americane, e travi o graticci su stativi oltre 6 m o su torri oltre 8 m: lo verifica chi monta/.test(P[2][1]), P[2][1]);
+});
+t("L3 sicurezza · rilettura Opus: torri, punti a terra, motori e pedana ad arco compaiono nel foglio (prima righe vuote)", () => {
+  const righe = () => A.sicurezzaSitoDati(new Date()).palco.map((r) => r[0]);
+  for (const tipo of ["towergs", "ptground", "delaytower", "motor250", "motor500", "motor1000", "motor2000", "motorctl"]) {
+    reset(); A.state.titolo = "P"; add(tipo, 300, 300);
+    eq(righe(), ["Americane e strutture", "Decreto Palchi"], tipo + ": da solo compare tra le strutture e porta il Decreto");
+  }
+  reset(); A.state.titolo = "P"; add("towergs", 300, 300); add("motor500", 400, 300); add("motor500", 500, 300);
+  ok(/3 elementi nel disegno/.test(A.sicurezzaSitoDati(new Date()).palco[0][1]), "una torre e due motori fanno 3 elementi");
+  reset(); A.state.titolo = "P"; add("pedanaarco", 300, 300, { h: 150 });
+  const P = A.sicurezzaSitoDati(new Date()).palco; eq(P.map((r) => r[0]), ["Pedane", "Decreto Palchi"], "la sola pedana ad arco conta come pedana");
+  ok(/1 pedana · la più alta è di 150 cm/.test(P[0][1]), P[0][1]);
+  reset(); A.state.titolo = "P"; add("cantante", 300, 300); eq(righe(), [], "senza pedane né strutture sempre niente");
+});
+t("L3 sicurezza · dati del sito: sei caselle vuote con la fonte (Allegato I a-e e soccorsi); chi firma cosa: sette voci, nessuna spuntata", () => {
+  l1Base(); const D = A.sicurezzaSitoDati(new Date());
+  eq(D.sito.map((r) => r[1]), ["Allegato I, a)", "Allegato I, b)", "Allegato I, c)", "Allegato I, d)", "Allegato I, e)", "Linea guida 18/07/2018, § 2"]);
+  ok(/portanza/i.test(D.sito[1][0]) && /linee elettriche aeree/.test(D.sito[3][0]) && /messa a terra/.test(D.sito[4][0]), "le voci dell'Allegato I");
+  eq(D.firme.length, 7); ok(D.firme.every((r) => r.length === 2 && r.every((x) => typeof x === "string" && x.length > 3)), "documento e chi firma");
+  ok(/3,50 m/.test(D.soccorsi) && /4,00 m/.test(D.soccorsi) && /13 m/.test(D.soccorsi) && /chi firma/.test(D.soccorsi), D.soccorsi);
+  ok(/DPR 151\/2011, punto 49/.test(D.firme[4][0]) && /DM 37\/2008/.test(D.firme[2][0]), "fonti dei documenti");
+});
+t("L3 sicurezza · testi onesti: mai «a norma», «sicuro», «conforme», «regge», «certificato»; dice cosa non verifica", () => {
+  l1Base(); l2Metti("uscemerg", 100, 1500); add("pedana", 600, 300, { h: 220 }); l2A(10, 10, 300);
+  const D = A.sicurezzaSitoDati(new Date()), x = l3Frase(D);
+  const vietate = x.replace(/che regge una copertura/, "").match(/a norma|sicur[oai]\b|\bconform[ei]\b|\bregge|\bcertificat[oa]\b|\bidone[oa]/i); ok(!vietate, "parola vietata: " + (vietate && vietate[0]));
+  ok(/non verifica vie di esodo, carichi sospesi, impianti né capienza: li verifica chi firma il progetto/.test(D.avviso), D.avviso);
+  ok(/D\.I\. 22\/07\/2014/.test(D.fonti) && /DM 19\/08\/1996/.test(D.fonti) && /18\/07\/2018/.test(D.fonti), D.fonti);
+  ok(!/Mario|Rossi|@|\b3\d\d ?\d{6,}\b/.test(x), "nessun nome né telefono");
+});
+t("L3 sicurezza · pianta in scala: scala tonda, tutto dentro l'area, la platea è un rettangolo ruotato", () => {
+  l1Base(); l2Metti("uscemerg", -300, 1500); l2Metti("estport", 2200, 400); const q = l2Platea(10, 10, 600, 1500); q.rot = 90;
+  const pl = [A.sicSitoPlatea(q)]; eq(pl[0].length, 4, "quattro spigoli");
+  const D = A.sicurezzaSitoDati(new Date()), P = A.sicurezzaSitoPianta(D.marks, pl, 174, 88);
+  ok(A.SIC_SITO_SCALE.includes(P.N), "scala tonda 1:" + P.N); ok(Math.abs(P.k * P.N - 10) < 1e-9, "mm per cm = 10/N");
+  ok(P.w <= 174 + 1e-6 && P.h <= 88 + 1e-6, "dentro l'area " + P.w + "×" + P.h);
+  ok(P.marks.every((m) => m.x >= 0 && m.x <= P.w && m.y >= 0 && m.y <= P.h), "i segni dentro la pianta");
+  ok(P.pal.length >= 1 && P.pla.length === 1, "palco e platea");
+  const m1 = P.marks.find((m) => m.c === "U1"), m2 = P.marks.find((m) => m.c === "E1");
+  ok(Math.abs((m2.x - m1.x) / P.k - 2500) < 1e-6 && Math.abs((m2.y - m1.y) / P.k - (400 - 1500)) < 1e-6, "le distanze sono quelle del disegno");
+  const lib = A.SIC_SITO_SCALE, stretta = A.sicurezzaSitoPianta(D.marks, pl, 20, 10); ok(stretta.N > P.N, "area più piccola: scala più grande (1:" + stretta.N + ")");
+});
+t("L3 sicurezza · sorgenti: la casella sta dentro «Altri file», spenta, col pulsante nascosto; il PDF di serie non la nomina", () => {
+  const html = leggiTemplate(), m0 = html.indexOf('id="pdfAltriMenu"'), box = html.indexOf('id="pdfSicBox"'), fine = html.indexOf('id="pdfAltZip"');
+  ok(m0 > 0 && box > m0 && box < fine, "il blocco è dentro #pdfAltriMenu (prima del pacchetto zip)");
+  const b = html.slice(box, fine);
+  ok(/<input type="checkbox" id="pdfSicOpz">/.test(b) && !/checked/.test(b), "casella spenta di serie");
+  ok(/<button type="button" class="btn" id="pdfSic" hidden>/.test(b), "pulsante nascosto finché la casella non è accesa");
+  ok(/Foglio «Sicurezza del sito»/.test(b) && /Non verifica niente/.test(b), "testi italiani risolti dalle chiavi esporta.sicSitoOpz e esporta.sicSitoNota");
+  const gen = html.slice(html.indexOf("function buildPdfDoc("), html.indexOf("function buildPdfPalcoEsterni("));
+  ok(gen.length > 1000 && !/sicurezzaSito|Sicurezza del sito|SicurezzaSito/.test(gen), "il generatore del PDF di serie non la nomina");
+  const exp = html.slice(html.indexOf("function exportPdf("), html.indexOf("function exportPdf(") + 6000);
+  ok(!/sicurezzaSito|SicurezzaSito/.test(exp), "exportPdf non la nomina");
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+  for (const k of ["esporta.sicSitoOpz", "esporta.sicSitoNota", "esporta.sicSitoScarica", "esporta.generoSicSito", "esporta.sicSitoScaricato_one", "esporta.sicSitoScaricato_other"]) ok(it[k] && en[k] && it[k] !== en[k], "chiave " + k + " in it e en");
+});
+{ const vm = await import("node:vm");
+  for (const k of ["TextEncoder", "TextDecoder", "Uint8Array", "ArrayBuffer", "Blob", "Buffer"]) if (!(k in A)) A[k] = globalThis[k];
+  try { vm.runInContext(readFileSync(join(root, "vendor/pdf.min.js"), "utf8"), A, { timeout: 20000 }); } catch (e) { /* senza jsPDF il test del PDF dice SALTATO */ }
+}
+await tw("L3 sicurezza · PDF vero: A4 con «N di M», giorno e ora, margini ≥ 15 mm, tutte le sezioni; progetto grande va a capo", async () => {
+  if (!(A.window.jspdf && A.window.jspdf.jsPDF)) { console.log("      (jsPDF non caricabile nel sandbox: prova solo nel browser)"); return; }
+  l1Base(); A.state.titolo = "Prova PDF"; A.state.luogo = "Sala"; for (let i = 0; i < 4; i++) l2Metti("uscemerg", 100 + i * 300, 1600); l2Metti("estport", 600, 1500); l2Metti("lucemerg", 500, 1600); l2A(10, 10, 300);
+  A.state.sicurezzaSito = true;
+  const J0 = A.window.jspdf.jsPDF, righe = [];
+  const J1 = function (...a) { const d = new J0(...a), t0 = d.text; d.text = function (t, x, y, o) { righe.push({ t: [].concat(t).join(" "), x, y, p: d.internal.getCurrentPageInfo().pageNumber, al: o && o.align }); return t0.apply(d, arguments); }; return d; };
+  A.window.jspdf.jsPDF = J1;
+  let doc; try { doc = await A.buildPdfSicurezzaSito(new Date(2026, 11, 12, 22, 50)); } finally { A.window.jspdf.jsPDF = J0; }
+  const n = doc.getNumberOfPages(); ok(n >= 2 && n <= 3, "pagine " + n);
+  const pdf = Buffer.from(doc.output("arraybuffer")).toString("latin1");
+  ok(/^%PDF/.test(pdf) && /\/MediaBox\s*\[\s*0\s+0\s+595\.\d+\s+841\.\d+\s*\]/.test(pdf), "A4 verticale: " + (pdf.match(/MediaBox[^\]]*\]/) || [""])[0]);
+  const D = doc.__sicurezzaSito; ok(D && D.gruppi.length === 3, "porta i suoi dati");
+  const tutto = righe.map((r) => r.t).join("\n");
+  for (const f of ["Presidi disegnati", "Dati del sito da compilare", "Chi firma cosa", "Generato 12/12/2026 22:50", "Pianta in scala 1:", "Portanza del terreno", "Collaudo statico di palco"]) ok(tutto.includes(f), "manca «" + f + "»");
+  for (let k = 1; k <= n; k++) ok(righe.some((r) => r.p === k && r.t === k + " di " + n), "«" + k + " di " + n + "» sulla pagina " + k);
+  ok(righe.filter((r) => /^Generato /.test(r.t)).length === n, "giorno e ora su ogni foglio");
+  const fuori = righe.filter((r) => r.al !== "center" && (r.x < 15 || (r.al !== "right" && r.x > 195) || r.y > 283 || r.y < 15)); eq(fuori, [], "ogni testo a 15 mm o più dal bordo (a sinistra, in alto, in basso)");
+  const dx = righe.filter((r) => r.al === "right"); ok(dx.every((r) => r.x <= 195), "i testi allineati a destra finiscono entro 15 mm dal bordo");
+  delete A.state.sicurezzaSito;
+});
+
+/* PASSAGGIO DELLE PERSONE (12/12/2026, Lotto 1, analisi/2026-12-10_PERCORSI/PROGETTO.md): una FORMA con lo stile «passaggio», non un tipo nuovo. */
+function addPas(x, y, opts) { return add("forma", x, y, Object.assign({ shape: "rect", shapeStyle: "passaggio", pasUso: "servizio", w: 400, d: 120, label: "Passaggio camerieri" }, opts || {})); }
+const pasDisegno = (it) => A.TYPES.forma.draw(it);
+const pasFrecce = (s) => [...s.matchAll(/<path class="pas-frec" d="M ([-\d.]+),([-\d.]+) L ([-\d.]+),([-\d.]+) L/g)].map((m) => ({ x1: +m[1], y1: +m[2], x2: +m[3], y2: +m[4] }));
+t("Passaggio 1: salva-riapri, pasUso/pasVerso da elenco chiuso, una forma normale non acquista campi", () => {
+  reset();
+  const out = A.normalizeLoadedItems([
+    { id: "p1", type: "forma", x: 1, y: 1, w: 400, d: 120, shapeStyle: "passaggio", pasUso: "esodo", pasVerso: "a" },
+    { id: "p2", type: "forma", x: 1, y: 1, w: 400, d: 120, shapeStyle: "passaggio", pasUso: "<x>", pasVerso: "z" },
+    { id: "p3", type: "forma", x: 1, y: 1, w: 400, d: 120, shapeStyle: "area", pasUso: "servizio", pasVerso: "b" },
+    { id: "p4", type: "cantante", x: 1, y: 1, pasUso: "servizio" }]);
+  eq([out[0].shapeStyle, out[0].pasUso, out[0].pasVerso], ["passaggio", "esodo", "a"], "i tre campi sopravvivono");
+  eq([out[1].shapeStyle, out[1].pasUso, out[1].pasVerso], ["passaggio", undefined, undefined], "fuori elenco → tolti");
+  eq([out[2].pasUso, out[2].pasVerso, out[3].pasUso], [undefined, undefined, undefined], "una forma normale (o un altro tipo) non acquista campi");
+  const a = addPas(600, 400, { pasUso: "carico", pasVerso: "b" });
+  const j = JSON.parse(A.stateToJSON()).items.find((x) => x.id === a.id);
+  eq([j.shapeStyle, j.pasUso, j.pasVerso, j.w, j.d], ["passaggio", "carico", "b", 400, 120], "il progetto salvato li porta");
+  eq(Object.keys(j).some((k) => /larg/i.test(k)), false, "la larghezza non è un campo: nessun secondo numero");
+});
+t("Passaggio 2: disegno — tratteggio 14 8, velatura, frecce nei tre sensi, scritta «120 cm», asse sul lato lungo, niente marker né pattern", () => {
+  reset();
+  const due = pasDisegno(addPas(600, 400));
+  ok(/stroke-dasharray="14 8"/.test(due), "tratteggio lungo 14 8");
+  ok(/fill-opacity="0\.10"/.test(due), "velatura al 10 %");
+  ok(!/<marker|<pattern/.test(due), "né <marker> né <pattern> (svg2pdf)");
+  ok(/>120 cm</.test(due) && />Passaggio camerieri</.test(due), "nome e larghezza calcolata");
+  ok(/font-weight:700/.test(due), "nome in grassetto in linea (arriva nel PDF)");
+  eq(pasFrecce(due).map((f) => Math.sign(f.x2 - f.x1)), [-1, 1], "400×120 due sensi: una freccia per metà, verso i due capi");
+  eq(pasFrecce(pasDisegno(addPas(600, 400, { pasVerso: "a" }))).map((f) => Math.sign(f.x2 - f.x1)), [1, 1], "senso a: tutte verso il capo +");
+  eq(pasFrecce(pasDisegno(addPas(600, 400, { pasVerso: "b" }))).map((f) => Math.sign(f.x2 - f.x1)), [-1, -1], "senso b: tutte verso il capo −");
+  const r = pasDisegno(addPas(600, 400, { d: 90 }));
+  ok(/>90 cm</.test(r) && !/>120 cm</.test(r), "ridimensionando la scritta cambia (90 cm)");
+  const v = pasFrecce(pasDisegno(addPas(600, 400, { w: 120, d: 400 })));
+  eq(v.map((f) => Math.sign(f.y2 - f.y1)), [-1, 1], "asse sul lato lungo anche con d > w (frecce verticali)");
+  ok(/>120 cm</.test(pasDisegno(addPas(600, 400, { w: 120, d: 400 }))), "e la larghezza è il lato corto");
+  eq(pasFrecce(pasDisegno(addPas(600, 400, { w: 1000 }))).length, 6, "1000×120: tre per metà, una ogni 150 cm");
+  const es = pasDisegno(addPas(600, 400, { pasUso: "esodo" })), am = pasDisegno(addPas(600, 400));
+  eq([es.includes("#15803d"), es.includes("#b45309"), am.includes("#b45309"), am.includes("#15803d")], [true, false, true, false], "via d'esodo VERDE, gli altri ambra (decisione di Simone 12/12)");
+  eq([A.pasColore({ pasUso: "esodo" }), A.pasColore({ pasUso: "carico" }), A.pasColore({})], ["#15803d", "#b45309", "#b45309"], "pasColore: una funzione sola");
+  ok(/>Passaggio camerieri · 30 cm</.test(pasDisegno(addPas(600, 400, { d: 30 }))), "se due righe non ci stanno: una riga «nome · larghezza»");
+});
+t("Passaggio 3: larghezza = lato corto, e in piedi quando il documento è in piedi", () => {
+  reset();
+  eq([A.pasLarghezza(addPas(600, 400, { w: 400, d: 100 })), A.pasLarghezza(addPas(600, 400, { w: 80, d: 500 }))], [100, 80], "min(w, d)");
+  A.state.docUnits = "ft";
+  ok(/>3(?:'|&#39;) 11(&quot;|")</.test(pasDisegno(addPas(600, 400))), "120 cm = 3' 11\" in piedi");
+  ok(!/>120 cm</.test(pasDisegno(addPas(600, 400))), "e non più in centimetri");
+  A.state.docUnits = "both";
+  ok(/>120 cm \(3(?:'|&#39;) 11(&quot;|")\)</.test(pasDisegno(addPas(600, 400))), "m + piedi");
+  delete A.state.docUnits;
+  ok(/>120 cm</.test(pasDisegno(addPas(600, 400))), "senza: centimetri");
+});
+t("Passaggio 4: «Chi passa» cambia nome e larghezza solo se sono ancora quelli di partenza", () => {
+  reset();
+  const a = addPas(600, 400);
+  A.pasImpostaUso(a, "artisti");
+  eq([a.pasUso, a.label, a.d, a.w], ["artisti", "Ingresso artisti", 90, 400], "nome e larghezza della voce nuova (90)");
+  A.pasImpostaUso(a, "carico");
+  eq([a.pasUso, a.label, a.d], ["carico", "Carico strumenti", 150], "e di nuovo (150)");
+  a.label = "Banco catering"; a.d = 100;
+  A.pasImpostaUso(a, "pubblico");
+  eq([a.pasUso, a.label, a.d], ["pubblico", "Banco catering", 100], "un testo e una larghezza dell'utente restano");
+  const v = addPas(600, 400, { w: 120, d: 400 });
+  A.pasImpostaUso(v, "artisti");
+  eq([v.w, v.d, v.label], [90, 400, "Ingresso artisti"], "con d > w la larghezza è w");
+  A.pasImpostaUso(a, "");
+  eq([a.pasUso, a.label], [undefined, "Banco catering"], "«generico» toglie il campo, il testo dell'utente resta");
+  eq([A.pasMinimo({ pasUso: "artisti" }), A.pasMinimo({ pasUso: "carico" }), A.pasMinimo({ pasUso: "esodo" }), A.pasMinimo({})], [80, 120, 120, 90], "minimi della tabella");
+});
+t("Passaggio 5: riga del cartiglio — assente senza passaggi, presente con due, in inglese «Keep clear»", () => {
+  reset();
+  const riga = () => A.pdfTotals({ tecnici: false }).filter((x) => /Passaggi da tenere liberi|Keep clear/.test(x));
+  add("pedana", 300, 300, { w: 400, d: 200, h: 60 });
+  eq(riga(), [], "senza passaggi il cartiglio è quello di prima");
+  addPas(600, 400); addPas(600, 600, { pasUso: "esodo", label: "Via d'esodo" });
+  eq(riga(), ["Passaggi da tenere liberi: camerieri 120 cm · via d'esodo 120 cm"], "con due passaggi esce la riga");
+  addPas(600, 700);
+  eq(riga(), ["Passaggi da tenere liberi: camerieri 120 cm ×2 · via d'esodo 120 cm"], "uguali raggruppati ×2");
+  addPas(600, 800, { label: "Banco catering", pasUso: "pubblico", d: 100 });
+  ok(/· Banco catering 100 cm$/.test(riga()[0]), "il testo dell'utente prende il posto del nome di partenza");
+  A.state.docLang = "en";
+  ok(/^Keep clear: service staff 120 cm ×2 · exit route 120 cm/.test(riga()[0]), "documento in inglese: " + riga()[0]);
+  A.state.docUnits = "ft"; ok(/3' 11/.test(riga()[0]), "e in piedi");
+  delete A.state.docLang; delete A.state.docUnits;
+  reset(); for (let i = 0; i < 6; i++) addPas(600, 300 + i * 60, { label: "P" + i, d: 100 + i * 10 });
+  ok(/ · e altri 2$/.test(riga()[0]) && riga()[0].split(" · ").length === 5, "al più 4 voci, poi «e altri N»: " + riga()[0]);
+});
+t("Passaggio 6: non entra in rider, backline, channel list, carichi, distinta, doppioni, 3D", () => {
+  reset();
+  const a = addPas(400, 300), c = add("cantante", 400, 320);
+  eq(A.isRiser(a), false, "non è una pedana");
+  eq(A.riderData().pedane, [], "il rider non chiede pedane");
+  eq(A.riderData().pesoKg, A.weightOf(c), "nessun peso");
+  eq(A.backlineList().rows.map((r) => r.name), [], "nessuna riga di backline");
+  ok(A.patchList().rows.every((r) => r.itemId !== a.id && !/camerieri/i.test(String(r.name || ""))), "nessun canale");
+  eq(A.loadList().rows.length, 0, "nessun carico elettrico");
+  { const dp = A.distintaPalco(A.state.items); eq((dp && dp.righe ? dp.righe : []).length, 0, "nessuna riga nella distinta del palco"); }
+  eq(a.h, undefined, "nessuna altezza");
+  ok(A.effZ(a) < A.effZ(c), "si disegna sotto chi ci sta dentro");
+  eq(A.renderVisible(a), false, "fuori dal prompt del render (foto)");
+  const j = A.buildProjectJson().items.find((x) => x.id === a.id);
+  eq([j.render.visible, j.visible_in_render], [false, false], "e fuori dal 3D");
+  reset(); addPas(600, 400, { w: 600, d: 400 });
+  eq(A.findFreeSpotFor({ type: "cantante", w: 60, d: 60, label: "" }, 600, 400), { x: 600, y: 400 }, "chi arriva ci si mette sopra il passaggio, non lo evita");
+  eq([A.isSegnoSotto({ type: "forma", shapeStyle: "passaggio" }), A.isSegnoSotto({ type: "forma", shapeStyle: "area" }), A.isSegnoSotto({ type: "forma" })], [true, true, false], "segno sotto: passaggio e area, non la forma normale");
+});
+t("Passaggio 7: interruttore — spento il catalogo non lo offre; acceso «passaggio», «percorso», «corridoio», «esodo», «camerieri» lo danno per primo", () => {
+  eq(A.passaggioIngressiAttivi(), false, "fase 1: l'interruttore torna false");
+  ok(/function passaggioIngressiAttivi\(\)\{ return (false|true); \}/.test(appjs), "è una funzione che torna un letterale, mai una var");
+  ok(!A.__catEntries.some((e) => e.nome === "Passaggio"), "catalogo: nessuna voce");
+  ["passaggio", "percorso", "corridoio", "esodo", "camerieri"].forEach((q) => ok(!A.__spSearch(q).some((e) => e.nome === "Passaggio"), "ricerca «" + q + "»: non lo offre"));
+  const acceso = appjs.replace("function passaggioIngressiAttivi(){ return false; }", "function passaggioIngressiAttivi(){ return true; }");
+  ok(acceso !== appjs, "l'interruttore è nel bundle");
+  const B = loadApp(null, acceso);
+  const v = B.__catEntries.find((e) => e.nome === "Passaggio");
+  ok(v, "acceso: la voce «Passaggio» c'è");
+  eq([v.k, v.over.shape, v.over.shapeStyle, v.over.pasUso, v.over.w, v.over.d, v.over.label], ["forma", "rect", "passaggio", "servizio", 400, 120, "Passaggio camerieri"], "nasce 400×120, camerieri");
+  eq(B.__catEntries.filter((e) => e.nome === "Passaggio").length, 1, "una volta sola");
+  ["passaggio", "percorso", "corridoio", "esodo", "camerieri"].forEach((q) => eq(B.__spSearch(q)[0].nome, "Passaggio", "prima per «" + q + "»"));
+  eq(B.__spSearch("uscita di emergenza")[0].k, A.__spSearch("uscita di emergenza")[0].k, "«Uscita di emergenza» non perde il primo posto");
+  eq(B.__spSearch("passacavi")[0].k, A.__spSearch("passacavi")[0].k, "«Passacavi» nemmeno");
+});
+t("Passaggio 8: un'app «vecchia» (senza lo stile passaggio) apre il progetto e la forma resta con la sua scritta", () => {
+  const nuovo = '&& it.shapeStyle!=="passaggio") delete it.shapeStyle;';
+  ok(appjs.includes(nuovo), "il normalizzatore di oggi conosce «passaggio»");
+  const vecchio = appjs.replace(nuovo, ") delete it.shapeStyle;").replace("function isPassaggio(it){ return !!(", "function isPassaggio(it){ return false && !!(");
+  ok(vecchio !== appjs, "sorgente «vecchio» costruito");
+  const O = loadApp(null, vecchio);
+  const out = O.normalizeLoadedItems([{ id: "p1", type: "forma", x: 5, y: 5, w: 400, d: 120, shapeStyle: "passaggio", pasUso: "esodo", pasVerso: "a", label: "Via d'esodo" }]);
+  eq(out.length, 1, "il progetto si apre (nessun UNKNOWN_ITEM_TYPE)");
+  eq([out[0].type, out[0].shapeStyle, out[0].label, out[0].w, out[0].d], ["forma", undefined, "Via d'esodo", 400, 120], "resta una forma con la sua scritta, rettangolo pieno");
+  ok(/d&#39;esodo/.test(O.TYPES.forma.draw(out[0])), "e si disegna con la scritta");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
