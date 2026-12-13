@@ -1,0 +1,122 @@
+/* Banco di prova nel browser delle VARIANTI NELL'EDITOR (lotto 4, 13/12/2026), FUORI dalla CI come gli altri e2e-esporta.
+   Progetto FINTO (nessun dato vero, nessun account): A) 2 varianti e 4 versioni; B) una sola variante (progetto di oggi, 3 versioni «Versione N»);
+   C) schede a nome libero («Primo tempo» / «Secondo tempo»). A 1440 e 390 px: una scheda per variante, tendina con le versioni, menu «+ ▾»,
+   finestra «Nuova variante», telefono (selettori Variante e Versione); nessuno scorrimento orizzontale, nessun errore in console.
+   Uso: node test/e2e-esporta/varianti.mjs [cartella-foto]   (SP_ROOT=<albero servito> per la prova «prima» su main) */
+import { chromium, pagina } from "./comune.mjs";
+import { mkdirSync } from "node:fs"; import { join } from "node:path";
+const OUT = process.argv[2]; if (OUT) mkdirSync(OUT, { recursive: true });
+const PREFISSO = process.env.PREFISSO || "dopo";
+let n = 0, ko = 0; const ok = (c, m) => { n++; if (!c) { ko++; console.log("  ✗", m); } else console.log("  ✓", m); };
+const b = await chromium.launch();
+const itm = (id, x) => ({ id, type: "batteria", x, y: 300, rot: 0 });
+const MK = (spec) => ({ _doc: 1, active: spec.attiva, variants: spec.schede.map((x) => ({ id: x.id, name: x.name || "Versione " + x.v,
+  state: Object.assign({ titolo: "Concerto di prova", evDate: "2026-12-22", luogo: "Teatro Prova", items: [itm("i1", 300 + (x.dx || 0))], inputs: [], outputs: [] },
+    x.variante ? { variante: x.variante } : {}, x.v ? { versione: x.v } : {}, x.status ? { status: x.status } : {}, x.at ? { statusAt: x.at } : {}) })) });
+const A = MK({ attiva: "b4", schede: [{ id: "a1", v: 1, variante: "Pedana unica 8×2 h40", status: "superato", at: "2026-12-09", dx: 10 }, { id: "a2", v: 2, variante: "Pedana unica 8×2 h40", status: "superato", at: "2026-12-10", dx: 20 },
+  { id: "a3", v: 3, variante: "Pedana unica 8×2 h40", status: "revisione", at: "2026-12-11", dx: 30 }, { id: "b4", v: 4, variante: "Due pedane 1 m", dx: 40 }] });
+const B = MK({ attiva: "w3", schede: [{ id: "w1", v: 1, dx: 10, status: "superato", at: "2026-12-09" }, { id: "w2", v: 2, dx: 20, status: "revisione", at: "2026-12-11" }, { id: "w3", v: 3, dx: 30 }] });
+const C = MK({ attiva: "t1", schede: [{ id: "t1", name: "Primo tempo", dx: 10 }, { id: "t2", name: "Secondo tempo", dx: 20 }] });
+async function apri(w, h, mob, doc) {
+  const { ctx, p } = await pagina(b, [w, h, mob]);
+  await p.evaluate((d) => { loadDoc(d); if (typeof setEventInputs === "function") setEventInputs(); render(); renderChannels(); fit(); renderVariantBar(); }, doc);
+  await p.waitForTimeout(600); return { ctx, p };
+}
+const misura = (p) => p.evaluate(() => { const hdr = document.querySelector("header"); const bar = document.getElementById("variantBar"), q = bar.getBoundingClientRect();
+  return { schede: [...bar.querySelectorAll(".vtab")].map((t) => ((t.getAttribute("aria-label") || t.firstChild.nodeValue) + " " + t.querySelector(".vtab-stt").textContent).replace(/\s+/g, " ").trim()), scroll: hdr.scrollWidth - hdr.clientWidth, barW: Math.round(q.width), visibile: !bar.hidden && q.width > 0, sx: document.documentElement.scrollWidth - innerWidth }; });
+for (const [w, h, mob] of [[1440, 800, false], [390, 844, true]]) {
+  const tag = w + "px";
+  console.log("\n" + tag);
+  /* A: 2 varianti, 4 versioni */
+  let { ctx, p } = await apri(w, h, mob, A);
+  if (!mob) {
+    const m = await misura(p);
+    ok(m.schede.length === 2 && /Pedana unica 8×2 h40 · v3 Inviata/.test(m.schede[0]) && /Due pedane 1 m · v4 Bozza/.test(m.schede[1]), tag + " A: 4 versioni = 2 schede: " + m.schede.join(" | "));
+    ok(m.scroll <= 1 && m.sx <= 1, tag + " A: la riga alta non scorre in orizzontale");
+    if (OUT) await p.screenshot({ path: join(OUT, `${PREFISSO}_A_barra_${w}.png`), clip: { x: 0, y: 0, width: w, height: 70 } });
+    await p.click('.vtab[data-var="a3"]'); await p.waitForTimeout(300);   /* passa alla variante A */
+    await p.click(".vtab.on"); await p.waitForTimeout(300);   /* apre la tendina */
+    const t = await p.evaluate(() => { const m = document.getElementById("variantMenu"), v = m.querySelectorAll("#variantMenuVer .mi-ver"), q = m.getBoundingClientRect();
+      return { aperta: !m.hidden, ver: [...v].map((x) => x.textContent.replace(/\s+/g, " ").trim()), dentro: q.right <= innerWidth && q.bottom <= innerHeight, voci: [...m.querySelectorAll(".mi:not([hidden])")].map((x) => x.textContent.trim()) }; });
+    ok(t.aperta && t.ver.length === 3 && /v3.*Inviata 11\/12/.test(t.ver[0]) && /v1.*Superata/.test(t.ver[2]), tag + " A: la tendina elenca le 3 versioni della variante: " + t.ver.join(" | "));
+    ok(t.dentro && t.voci.some((x) => /Nuova variante/.test(x)) && t.voci.some((x) => /Rinomina la variante/.test(x)), tag + " A: la tendina sta nello schermo e ha «Nuova variante…» e «Rinomina la variante…»");
+    if (OUT) await p.screenshot({ path: join(OUT, `${PREFISSO}_A_tendina_${w}.png`), clip: { x: 0, y: 0, width: w, height: 420 } });
+    await p.keyboard.press("Escape");
+    await p.click(".vtab-addm"); await p.waitForTimeout(300);
+    const am = await p.evaluate(() => { const m = document.getElementById("variantAddMenu"); return { aperto: !m.hidden, voci: [...m.querySelectorAll(".mi")].map((x) => x.textContent.trim()) }; });
+    ok(am.aperto && am.voci.length === 3 && /Nuova versione/.test(am.voci[0]) && /Nuova variante/.test(am.voci[1]) && /Importa/.test(am.voci[2]), tag + " A: il menu «+ ▾»: " + am.voci.join(" | "));
+    if (OUT) await p.screenshot({ path: join(OUT, `${PREFISSO}_A_menu_piu_${w}.png`), clip: { x: 0, y: 0, width: w, height: 220 } });
+    await p.click('#variantAddMenu [data-va="var"]'); await p.waitForTimeout(400);
+    const d = await p.evaluate(() => { const o = document.getElementById("varNewModal"), q = o && o.querySelector(".dupBox").getBoundingClientRect(); return { c: !!o, att: !document.getElementById("varNewAttBox").hidden, sara: o && o.querySelector(".varNewSara").textContent, dentro: q && q.top >= 0 && q.bottom <= innerHeight }; });
+    ok(d.c && !d.att && /Sarà la v5/.test(d.sara) && d.dentro, tag + " A: finestra «Nuova variante»: la variante ha già il nome, non lo richiede; «" + d.sara + "»");
+    if (OUT) await p.screenshot({ path: join(OUT, `${PREFISSO}_A_finestra_nuova_${w}.png`) });
+    await p.fill("#varNewNome", "Terza richiesta"); await p.click("#varNewCrea"); await p.waitForTimeout(500);
+    const dopo = await misura(p);
+    ok(dopo.schede.length === 3 && /Terza richiesta · v5 Bozza/.test(dopo.schede[2]), tag + " A: creata, 3 schede: " + dopo.schede.join(" | "));
+  } else {
+    await p.evaluate(() => window.toggleMobileMenu && window.toggleMobileMenu(true)); await p.waitForTimeout(500);
+    const r = await p.evaluate(() => { const v = (id) => { const e = document.getElementById(id); return e && !e.hidden && e.offsetParent !== null; };
+      return { var: v("mVarRow"), ver: v("mVerRow"), opzV: [...document.querySelectorAll("#mVariantSel option")].map((o) => o.textContent), opzW: [...document.querySelectorAll("#mVersionSel option")].map((o) => o.textContent), nuova: v("mVarNewVar"), ren: v("mVarRenVar") }; });
+    ok(r.var && r.opzV.length === 2 && /Due pedane 1 m · v4/.test(r.opzV[1]), tag + " A: selettore Variante con 2 voci: " + r.opzV.join(" | "));
+    ok(!r.ver, tag + " A: la variante aperta ha una versione sola: nessun selettore Versione");
+    ok(r.nuova && r.ren, tag + " A: «+ Nuova variante…» e «Rinomina la variante…» in vista");
+    await p.selectOption("#mVariantSel", "a3"); await p.waitForTimeout(300);
+    await p.evaluate(() => window.toggleMobileMenu && window.toggleMobileMenu(true)); await p.waitForTimeout(400);
+    const r2 = await p.evaluate(() => ({ ver: !document.getElementById("mVerRow").hidden, opz: [...document.querySelectorAll("#mVersionSel option")].map((o) => o.textContent) }));
+    ok(r2.ver && r2.opz.length === 3 && /v3 · Inviata 11\/12/.test(r2.opz[0]), tag + " A: aperta l'altra variante: selettore Versione con 3 voci: " + r2.opz.join(" | "));
+    if (OUT) await p.screenshot({ path: join(OUT, `${PREFISSO}_A_menu_telefono_${w}.png`) });
+    await p.evaluate(() => window.toggleMobileMenu && window.toggleMobileMenu(false));
+    await p.evaluate(() => promptNuovaVariante()); await p.waitForTimeout(400);
+    const d = await p.evaluate(() => { const q = document.querySelector("#varNewModal .dupBox").getBoundingClientRect(); return { dentro: q.top >= 0 && q.bottom <= innerHeight && q.left >= 0 && q.right <= innerWidth, alto: document.getElementById("varNewNome").getBoundingClientRect().height }; });
+    ok(d.dentro && d.alto >= 40, tag + " A: la finestra sta nello schermo e il campo è da dito (" + Math.round(d.alto) + " px)");
+    if (OUT) await p.screenshot({ path: join(OUT, `${PREFISSO}_A_finestra_nuova_${w}.png`) });
+  }
+  ok(p.__err.length === 0, tag + " A: nessun errore in console" + (p.__err.length ? " — " + p.__err.slice(0, 2).join(" | ") : ""));
+  await ctx.close();
+  /* B: progetto di oggi, tre «Versione N» = una variante */
+  ({ ctx, p } = await apri(w, h, mob, B));
+  if (!mob) {
+    const m = await misura(p);
+    ok(m.schede.length === 1 && /^Versione 3 Bozza/.test(m.schede[0]), tag + " B: tre versioni senza variante = una scheda «Versione 3 ● Bozza ▾»: " + m.schede.join(" | "));
+    if (OUT) await p.screenshot({ path: join(OUT, `${PREFISSO}_B_barra_${w}.png`), clip: { x: 0, y: 0, width: w, height: 70 } });
+    await p.click(".vtab.on"); await p.waitForTimeout(300);
+    const t = await p.evaluate(() => [...document.querySelectorAll("#variantMenuVer .mi-ver")].map((x) => x.textContent.replace(/\s+/g, " ").trim()));
+    ok(t.length === 3 && /v2.*Inviata 11\/12/.test(t[1]), tag + " B: la tendina ha le 3 versioni: " + t.join(" | "));
+    if (OUT) await p.screenshot({ path: join(OUT, `${PREFISSO}_B_tendina_${w}.png`), clip: { x: 0, y: 0, width: w, height: 420 } });
+    await p.click('#variantMenuVer [data-vgo="w2"]'); await p.waitForTimeout(400);
+    const s = await p.evaluate(() => ({ act: activeVar, banner: !document.getElementById("verBanner").hidden, tab: (document.querySelector(".vtab.on").getAttribute("aria-label") + " " + document.querySelector(".vtab.on .vtab-stt").textContent).trim() }));
+    ok(s.act === "w2" && s.banner && /^Versione 2 Inviata/.test(s.tab), tag + " B: aperta la v2 (Inviata): sola lettura con banner, la scheda dice «" + s.tab + "»");
+    if (OUT) await p.screenshot({ path: join(OUT, `${PREFISSO}_B_v2_chiusa_${w}.png`), clip: { x: 0, y: 0, width: w, height: 160 } });
+    /* prima variante: il primo campo chiede il nome della disposizione che c'è */
+    await p.evaluate(() => promptNuovaVariante()); await p.waitForTimeout(300);
+    const d = await p.evaluate(() => ({ att: !document.getElementById("varNewAttBox").hidden }));
+    ok(d.att, tag + " B: la prima volta la finestra chiede come si chiama la disposizione che c'è");
+    await p.fill("#varNewAtt", "Con pedana"); await p.fill("#varNewNome", "Senza pedana"); await p.click("#varNewCrea"); await p.waitForTimeout(500);
+    const dopo = await misura(p);
+    ok(dopo.schede.length === 2 && /^Con pedana · v3 Bozza/.test(dopo.schede[0]) && /^Senza pedana · v4 Bozza/.test(dopo.schede[1]), tag + " B: dopo la prima variante: " + dopo.schede.join(" | "));
+    if (OUT) await p.screenshot({ path: join(OUT, `${PREFISSO}_B_dopo_prima_variante_${w}.png`), clip: { x: 0, y: 0, width: w, height: 70 } });
+  } else {
+    await p.evaluate(() => window.toggleMobileMenu && window.toggleMobileMenu(true)); await p.waitForTimeout(500);
+    const r = await p.evaluate(() => ({ var: !document.getElementById("mVarRow").hidden, ver: !document.getElementById("mVerRow").hidden, n: document.querySelectorAll("#mVersionSel option").length }));
+    ok(!r.var && r.ver && r.n === 3, tag + " B: una sola variante, tre versioni: solo il selettore Versione (3 voci)");
+    if (OUT) await p.screenshot({ path: join(OUT, `${PREFISSO}_B_menu_telefono_${w}.png`) });
+  }
+  ok(p.__err.length === 0, tag + " B: nessun errore in console" + (p.__err.length ? " — " + p.__err.slice(0, 2).join(" | ") : ""));
+  await ctx.close();
+  /* C: schede a nome libero, come prima */
+  ({ ctx, p } = await apri(w, h, mob, C));
+  if (!mob) {
+    const m = await misura(p);
+    ok(m.schede.length === 2 && /^Primo tempo/.test(m.schede[0]) && /^Secondo tempo/.test(m.schede[1]), tag + " C: «Primo tempo» e «Secondo tempo» una scheda ciascuno, come prima: " + m.schede.join(" | "));
+    if (OUT) await p.screenshot({ path: join(OUT, `${PREFISSO}_C_barra_${w}.png`), clip: { x: 0, y: 0, width: w, height: 70 } });
+    await p.click('.vtab[data-var="t2"]'); await p.waitForTimeout(300);
+    ok(await p.evaluate(() => activeVar === "t2"), tag + " C: un clic sull'altra scheda la apre");
+  } else {
+    await p.evaluate(() => window.toggleMobileMenu && window.toggleMobileMenu(true)); await p.waitForTimeout(500);
+    const r = await p.evaluate(() => ({ var: !document.getElementById("mVarRow").hidden, ver: !document.getElementById("mVerRow").hidden, opz: [...document.querySelectorAll("#mVariantSel option")].map((o) => o.textContent) }));
+    ok(r.var && !r.ver && r.opz.length === 2, tag + " C: due schede a nome libero: selettore Variante con 2 voci, nessun selettore Versione: " + r.opz.join(" | "));
+  }
+  ok(p.__err.length === 0, tag + " C: nessun errore in console" + (p.__err.length ? " — " + p.__err.slice(0, 2).join(" | ") : ""));
+  await ctx.close();
+}
+await b.close(); console.log(`\n${n - ko}/${n} ok`); process.exit(ko ? 1 : 0);
