@@ -4463,7 +4463,7 @@ body.dark .cfm-ico.neutro{background:#12333a;color:#7dd3c8}
    Telefono: il foglio in alto, compatto, le scelte sotto. «Altre opzioni» è un <details> chiuso; le uscite secondarie
    stanno nel menu «Altri file» del piede. Regole scritte DOPO quelle del 14/07 e della colonna a 240 px, che sostituiscono. */
 .mcard.pdf-export{width:960px;max-width:96vw}
-.pdf-export .pdf-exp-grid{grid-template-columns:340px minmax(0,1fr);gap:22px;align-items:stretch}
+.pdf-export .pdf-exp-grid{grid-template-columns:372px minmax(0,1fr);gap:22px;align-items:stretch}   /* 13/12: 340 → 372, il nome lungo del progetto si legge più a lungo */
 .pdf-export .pdf-exp-main{position:sticky;top:0;align-self:start}
 .pdf-export .pdf-sheet{min-height:340px;padding:14px;--px-prev-h:54vh}   /* --px-prev-h: letta dall'anteprima nello shadow DOM */
 .pdf-export .pdf-list-sheet{max-height:56vh}
@@ -4564,8 +4564,8 @@ body.dark .pdf-export .pdf-exp-foot .mstatus.warn{background:#2a2412;border-colo
 @media(max-width:720px){
   .pdf-export .pdf-scelte .pdf-side-h{display:none}   /* il gruppo ha già aria-label «Contenuto del PDF» */
   .pdf-export #pdfPrimaDi{margin:0}
-  .pdf-export .pdf-prima,.pdf-export #pdfPrimaDi .nudge{padding:5px 8px;font-size:12px;line-height:1.3}
-  .pdf-export .pdf-prima .pdf-prima-riga{padding:2px 0;min-height:0;font-size:12px}
+  .pdf-export .pdf-prima,.pdf-export #pdfPrimaDi .nudge{padding:5px 8px;font-size:13px;line-height:1.3}
+  .pdf-export .pdf-prima .pdf-prima-riga{padding:2px 0;min-height:0;font-size:13px}
   .pdf-export .pdf-sheet{height:134px;--px-prev-h:126px}
   .pdf-export .pdf-exp-foot .mstatus .px-scala{display:none}
   .pdf-export .pdf-exp-foot .mstatus .btn{min-height:0;padding:2px 9px;font-size:12px;vertical-align:baseline}
@@ -4592,13 +4592,13 @@ body.dark .pdf-export .pdf-exp-foot .mstatus.warn{background:#2a2412;border-colo
 @media(max-width:720px){ .pdf-export .pdf-sc b{font-size:12px;white-space:nowrap} }
 
 /* RIFINITURE ESPORTA (24/11): avvisi compatti. Da 2 avvisi in su (classe px-compatti, messa da esportaCompattaAvvisi) il resto del testo sta dietro «Dettagli». */
-.pdf-export .px-det-b{display:none;font:inherit;font-size:12px;font-weight:600;color:var(--accent-strong);background:none;border:0;padding:2px 4px;margin-left:2px;text-decoration:underline;cursor:pointer;min-height:0}
+.pdf-export .px-det-b{display:none;font:inherit;font-size:13px;font-weight:600;color:var(--accent-strong);background:none;border:0;padding:2px 4px;margin-left:2px;text-decoration:underline;cursor:pointer;min-height:0}
 .pdf-export .px-det-b:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .pdf-export.px-compatti .px-det-b{display:inline}
-.pdf-export.px-compatti #pdfFuoriPalco,.pdf-export.px-compatti #pdfPrimaDi{font-size:12px;line-height:1.3}
+.pdf-export.px-compatti #pdfFuoriPalco,.pdf-export.px-compatti #pdfPrimaDi{font-size:13px;line-height:1.3}
 .pdf-export.px-compatti #pdfFuoriPalco{padding:6px 10px}
 .pdf-export.px-compatti #pdfFuoriPalco>div+div{margin-top:4px !important}
-.pdf-export.px-compatti #pdfFuoriPalco .btn{min-height:0;padding:2px 9px;font-size:12px}
+.pdf-export.px-compatti #pdfFuoriPalco .btn{min-height:0;padding:2px 9px;font-size:13px}
 .pdf-export.px-compatti .px-det:not(.aperto){display:none}
 body.dark .pdf-export .px-det-b{color:#6fd3c6}
 /* il piè: «comprende chi sta fuori…» — il «·» è lo stile, e su telefono (dove «Scala risultante» è nascosta) la frase parte da sola */
@@ -4928,7 +4928,7 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 @media (min-width:881px), (min-width:721px) and (min-height:501px){
   .pdf-export:not(.m1) .pdf-exp-grid{position:relative}
   .pdf-export:not(.m1).px-opz .pdf-exp-main{visibility:hidden}
-  .pdf-export:not(.m1) .px-altre[open] .px-altre-in{position:absolute;top:0;bottom:0;right:0;left:362px;z-index:3;overflow-y:auto;box-sizing:border-box;padding:12px 14px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-raised)}
+  .pdf-export:not(.m1) .px-altre[open] .px-altre-in{position:absolute;top:0;bottom:0;right:0;left:394px;z-index:3;overflow-y:auto;box-sizing:border-box;padding:12px 14px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-raised)}
   .pdf-export:not(.m1) .px-altre[open]>summary{background:var(--accent-tint);border-radius:var(--r-md)}
   /* due colonne nel pannello: la scheda «Disegno» (la più lunga) sta intera anche con le righe che compaiono solo a volte */
   .pdf-export:not(.m1) #pdfAltre[open] .px-altre-in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 16px;align-content:start}
@@ -4983,8 +4983,31 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
   .pdf-export:not(.m1) .px-corto[open] .px-altre-in{padding:10px 12px;gap:6px}
   .pdf-export:not(.m1) .px-corto[open] .px-bar{position:absolute;top:0;right:0;margin:0;padding:0;border:0;background:none;z-index:1}
   .pdf-export:not(.m1) .px-corto[open] .px-bar .px-tabs-fatto{min-height:28px;padding:0 10px;font-size:13px;border-radius:0 var(--r-md) 0 var(--r-md)}
-  .pdf-export:not(.m1) .px-corto[open] .px-altre-in>.px-riga:first-of-type{padding-right:76px}
+  .pdf-export:not(.m1) .px-corto[open] .px-altre-in>.px-bar+:is(.px-riga,.px-nota){padding-right:76px}
 }
+/* ============ ESPORTA: RIFINITURE DELLA FINESTRA (13/12/2026, segnalazione di Simone con due schermate) ============
+   Solo aspetto della finestra: nessun PDF cambia. Misurato con test/e2e-esporta/finestra-ui.mjs (984 = schermo da 1476 px con zoom 150%, 1180, 1280, 1440, 1480, 1920, 390). */
+/* 1-2. «Altre opzioni» col contatore («2 cambiate») e «Altri file» restano una riga di due pulsanti: il contatore va a capo DENTRO il pulsante se non c'è posto, mai sopra il vicino */
+.pdf-export:not(.m1) .px-pulsanti>.px-altre>summary{flex-wrap:wrap;gap:2px 8px;padding:8px 10px;overflow:hidden}
+.pdf-export:not(.m1) .px-pulsanti>.px-altre>summary::after{flex:0 0 auto}
+.pdf-export:not(.m1) .px-pulsanti .px-n{font-size:12px;padding:0 8px;line-height:18px}
+/* l'avviso «Channel list (N canali) non inclusa» sta SOPRA la riga dei pulsanti (era una terza colonna della riga) */
+.pdf-export .pdf-inmissing{margin:0}
+/* 3. nome lungo: puntini invece del taglio netto a metà lettera; il nome intero si legge sotto («Il file uscirà come…») e nel suggerimento */
+.pdf-export #pdfTitolo{text-overflow:ellipsis}
+.pdf-export #pdfTitolo:focus{text-overflow:clip}
+/* 4. «Nome» e «Versione» con il loro tag su UNA riga, della stessa altezza: gli ingressi stanno sulla stessa linea */
+.pdf-export:not(.m1) #pxNomeVer .px-riga{align-items:flex-end}
+.pdf-export:not(.m1) #pxNomeVer label{display:flex;align-items:center;gap:6px;white-space:nowrap;min-height:20px;margin:0 0 4px}
+.pdf-export:not(.m1) #pxNomeVer .px-dove{margin-left:0;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pdf-export:not(.m1) #pxNomeVer .px-vers{flex:0 0 118px}
+/* 5. la scelta fatta ha UN solo bordo verde: con il fuoco sulla tastiera il bordo si ispessisce, senza il secondo anello grigio fuori */
+.pdf-sc.on:focus-visible{outline:none;box-shadow:0 0 0 2px var(--accent)}
+/* 6. frecce dell'anteprima: la disattivata non è un riquadro vuoto (resta la sola freccia sbiadita); con una sola pagina spariscono, e la scritta resta al centro */
+.pdf-export .pdf-navbtn:disabled{background:transparent;border-color:transparent;opacity:.4}
+.pdf-export .pdf-nav:has(#pdfPrev:disabled):has(#pdfNext:disabled) .pdf-navbtn{visibility:hidden}
+.pdf-export .pdf-nav .pdf-pagelbl{flex:0 0 auto}
+
 /* ── M3 (12/12/2026) — MENU E CATALOGO ESSENZIALI SUL TELEFONO ───────────────────────────────────────────────
    Le voci avanzate non si rimuovono (l'avvio le cerca per id): le nasconde JS con `m3-nascosta` solo sul telefono
    (telefonoMostraDecidi: ≤720 px o ≤880 in orizzontale basso; iPad = computer) e solo se il progetto non le usa già.
@@ -5006,9 +5029,40 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
 .pdf-export:not(.m1) .px-altre-in .px-nota{display:block;color:var(--text-2);line-height:1.35}
 .pdf-export:not(.m1) #pdfFileName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pdf-export:not(.m1) #pdfListaFmt label,.pdf-export:not(.m1) #pdfOutFmt label,.pdf-export:not(.m1) #pdfCambiFmt label{font-size:13px}
+/* avvisi «fuori dal palco» e «Prima di esportare»: anche da soli (senza la classe px-compatti) restano a 13 px, e i loro pulsanti */
+.pdf-export:not(.m1) #pdfFuoriPalco,.pdf-export:not(.m1) #pdfPrimaDi .nudge,.pdf-export:not(.m1) #pdfFuoriPalco .btn,.pdf-export:not(.m1) #pdfPrimaDi .nudge .btn{font-size:13px}
 @media (min-width:881px), (min-width:721px) and (min-height:501px){
   .pdf-export:not(.m1) .px-corto[open] .px-altre-in{padding:8px 12px;gap:4px}
 }
+
+/* Lotto 1 «Elenco più pulito» (13/12/2026): una sola azione in vista («Apri») + menu «⋯»; filtro «Prove e bozze»; finestra «Duplica…» */
+.cloudAzioni{position:relative}
+.cloudAzioni>.cloudMore{border:none;background:none;cursor:pointer;color:var(--text-2);display:inline-flex;align-items:center;justify-content:center;padding:4px;min-width:32px;min-height:32px;border-radius:8px}
+.cloudAzioni>.cloudMore:hover,.cloudAzioni>.cloudMore:focus-visible,.cloudAzioni>.cloudMore[aria-expanded="true"]{background:var(--accent-soft,#e6f6f4)}
+.cloudMenu{position:fixed;z-index:330;min-width:220px;max-width:calc(100vw - 16px);display:flex;flex-direction:column;padding:6px;background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:var(--r-lg,10px);box-shadow:var(--elev-4,0 8px 24px rgba(0,0,0,.25))}
+.cloudMenu[hidden]{display:none}
+.cloudMenu>button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:none;background:none;cursor:pointer;color:var(--text);padding:9px 10px;min-height:40px;border-radius:7px;font:inherit;font-size:14px}
+.cloudMenu>button::after{content:attr(data-lbl);flex:1}
+.cloudMenu>button:hover,.cloudMenu>button:focus-visible{background:var(--accent-soft,#e6f6f4)}
+.cloudMenu>button.cloudDel,.cloudMenu>button.cloudDel::after{color:var(--danger)}
+.cloudMenuSep{display:block;height:1px;margin:5px 4px;background:var(--border)}
+.cloudFiltri{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.cloudFiltro{border:1px solid var(--border-strong);background:var(--surface);color:var(--text-2);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;min-height:32px}
+.cloudFiltro.on{background:var(--accent-soft,#e6f6f4);color:var(--text);border-color:var(--accent);font-weight:600}
+.dupBox{background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:440px;width:100%;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)}
+.dupBox h3{margin:0 0 14px;font-size:18px;overflow-wrap:anywhere}
+.dupOpz{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--border);border-radius:var(--r-md);margin-bottom:8px;cursor:pointer}
+.dupOpz:has(input:checked){border-color:var(--accent);background:var(--accent-soft,#e6f6f4)}
+.dupOpz input{margin-top:3px;flex:none}
+.dupOpz span{display:flex;flex-direction:column;gap:2px;font-size:14px}
+.dupOpz small{color:var(--text-2);font-size:12px;line-height:1.35}
+#dupNomeBox{margin-top:6px}
+#dupNomeBox label{display:block;font-size:12px;color:var(--text-2);margin-bottom:4px}
+#dupNome{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:var(--r-md);padding:11px 12px;font-size:15px;background:var(--surface);color:var(--text)}
+.dupAz{display:flex;gap:10px;margin-top:14px;justify-content:flex-end}
+@media (max-width:600px){ .cloudMenu>button{min-height:44px} .cloudFiltro{min-height:40px} }
+/* nel menu il pallino «condiviso» della vecchia riga non serve: l'etichetta dice «(attivo)» e la riga dice «Link attivo» */
+.cloudMenu>button.cloudShareRow::after{content:attr(data-lbl);position:static;width:auto;height:auto;border-radius:0;background:none;border:none;flex:1}
 </style>
 <!-- Libreria icone SVG (~1,7 MB) estratta dal monolite e caricata ASYNC per l'LCP: non blocca il primo render; popola LIB_ICONS e fa re-render quando arriva -->
 <script async src="/icons.js"></script>
@@ -7587,7 +7641,7 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
         <div id="pdfScaleCustomRow" hidden style="display:flex;align-items:center;gap:6px;margin-top:6px">
           <span style="font-size:13px;color:var(--text-2)">1:</span>
           <input aria-label="Scala personalizzata" data-t-aria-label="esporta.scalaPersonalizzata" type="number" id="pdfScaleCustom" min="10" max="500" step="1" value="75" style="width:82px" inputmode="numeric">
-          <span style="font-size:12px;color:var(--text-3)">(10–500)</span>
+          <span style="font-size:13px;color:var(--text-3)">(10–500)</span>
         </div>
           <div class="px-riga px-riga-top">
         <div class="px-col" id="pdfOrientCol">
@@ -7786,6 +7840,12 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
             <div class="pdf-altri-voce" id="pdfCambiBox" hidden>
               <button type="button" class="btn" id="pdfCambi"><span data-t="esporta.suffissoPdfA4"><b data-t="esporta.foglioDeiCambi">Foglio dei cambi</b> · PDF A4</span></button>
               <small data-t="esporta.unCambioPerFascia">Un cambio per fascia, con cosa esce, entra e si sposta e il palco dopo il cambio. Scarica subito.</small>
+            </div>
+            <!-- SICUREZZA L3 (12/12/2026, ok di Simone «dietro un'opzione in Altri file»): il foglio A4 «Sicurezza del sito» esce SOLO se la casella è accesa (spenta di serie, si salva nel progetto: state.sicurezzaSito); il PDF di serie non cambia. La casella non chiude il menu (si chiude solo al clic di un <button>). -->
+            <div class="pdf-altri-voce" id="pdfSicBox">
+              <label class="chk" data-t="esporta.sicSitoOpz"><input type="checkbox" id="pdfSicOpz"> Foglio «Sicurezza del sito»</label>
+              <small data-t="esporta.sicSitoNota">Solo se serve: presidi disegnati, dati del sito da compilare e chi firma cosa. Non verifica niente.</small>
+              <button type="button" class="btn" id="pdfSic" hidden><span data-t="esporta.suffissoPdfA4"><b data-t="esporta.sicSitoScarica">Scarica il foglio «Sicurezza del sito»</b> · PDF A4</span></button>
             </div>
             <div class="pdf-altri-voce">
               <button type="button" class="btn" id="pdfAltZip" title="Un file .zip con un PDF per documento (stage plot, channel list, rider…), con la stessa versione e data nel nome" data-t-title="esporta.unFileZipCon" data-t="esporta.pacchettoZip">Pacchetto (.zip)</button>
