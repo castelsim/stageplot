@@ -1,6 +1,6 @@
 -- 0097 — «Professionisti in zona», lotto 1 (2/2): schede, configurazione, stato.
 --
--- Cosa c'è: `pro_profili` (la scheda di chi ha scelto di «Farsi trovare»), `pro_config` (una riga: la ricerca è aperta? chi la
+-- Cosa c'è: `pro_profili` (la scheda di chi ha scelto di «Mettiti in elenco»), `pro_config` (una riga: la ricerca è aperta? chi la
 -- vede in anteprima), `pro_stato()`. Niente ricerca (lotto 3), niente richieste di contatto (lotto 4), niente interfaccia (lotto 2).
 --
 -- Chi legge e scrive: SOLO il proprietario della scheda (auth.uid() = user_id), con un account. L'anonimo non ha nessun permesso.

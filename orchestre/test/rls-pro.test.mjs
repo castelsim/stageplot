@@ -194,3 +194,16 @@ run("pro 8: aggiornato_il cambia a ogni modifica, creato_il no", async () => {
   assert.equal(q.creato_il, p.creato_il, "creato_il resta");
   await pulisci();
 });
+
+/* ───────────────────────────────────────────────────────────── 6. i dati dei comuni (0096-0098) */
+
+run("pro 9: geo_comuni contiene esattamente le righe di professionisti/comuni.json (stessi codici, nomi e coordinate)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const json = JSON.parse(readFileSync(new URL("../../professionisti/comuni.json", import.meta.url), "utf8"));
+  const n = await sql("select count(*) from public.geo_comuni where istat !~ '^99'");
+  assert.equal(Number(n), json.length, "numero di righe");
+  /* una firma di tutte le righe: stessa stringa dal json e dal database */
+  const firmaJson = json.map((c) => c.join("|")).sort().join("\n");
+  const db = await sql("select string_agg(istat || '|' || nome || '|' || provincia || '|' || regione || '|' || lat::text || '|' || lng::text, E'\n' order by istat || '|' || nome || '|' || provincia || '|' || regione || '|' || lat::text || '|' || lng::text) from public.geo_comuni where istat !~ '^99'");
+  assert.equal(db, firmaJson, "il database e comuni.json differiscono");
+});
