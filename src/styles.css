@@ -4878,7 +4878,6 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
 .pdf-export:not(.m1) .px-pulsanti>.px-altre{flex:1 1 0;min-width:0}
 .pdf-export:not(.m1) #pdfAltre .px-altre-sub{display:none}
 .pdf-export:not(.m1) .px-pulsanti>.px-altre>summary{height:100%;box-sizing:border-box}
-=======
 /* ── M3 (12/12/2026) — MENU E CATALOGO ESSENZIALI SUL TELEFONO ───────────────────────────────────────────────
    Le voci avanzate non si rimuovono (l'avvio le cerca per id): le nasconde JS con `m3-nascosta` solo sul telefono
    (telefonoMostraDecidi: ≤720 px o ≤880 in orizzontale basso; iPad = computer) e solo se il progetto non le usa già.
