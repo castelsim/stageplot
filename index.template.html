@@ -2614,7 +2614,12 @@
           <div class="pdf-sc-riep" id="pdfScRiepilogo" role="status" aria-live="polite"></div>
           <div class="pdf-sc-nota" id="pdfScNota" hidden></div>
         </div>
-        <div class="px-sez" id="pxFormato">
+        <!-- ESPORTA A PULSANTI, lotto 2 (12/12/2026): «Formato e scala» e «Nome e versione» sono pulsanti con un pannello CORTO a destra; l'anteprima resta sotto, più piccola. Stessi id e gestori. In «Formato e scala» entrano anche il verso del foglio e l'area stampata (prima in «Altre opzioni → Disegno»). -->
+        <details class="px-altre px-corto" id="pxFormato">
+          <summary><span>⟦esporta.formatoEScala⟧</span><span class="px-n" id="pxFormatoN" hidden></span></summary>
+          <div class="px-altre-in px-sez">
+          <!-- lotto 3 (12/12/2026): la frase «Stampa a 100%» non sta più in testa alla finestra: sta qui, dove si sceglie la scala -->
+          <div class="px-nota" id="pxNotaScala">⟦esporta.stampaA100Dimensioni⟧</div>
           <div class="px-riga">
             <div class="px-col">
 <div>
@@ -2649,10 +2654,42 @@
         <div id="pdfScaleCustomRow" hidden style="display:flex;align-items:center;gap:6px;margin-top:6px">
           <span style="font-size:13px;color:var(--text-2)">1:</span>
           <input aria-label="⟦esporta.scalaPersonalizzata⟧" type="number" id="pdfScaleCustom" min="10" max="500" step="1" value="75" style="width:82px" inputmode="numeric">
-          <span style="font-size:12px;color:var(--text-3)">(10–500)</span>
+          <span style="font-size:13px;color:var(--text-3)">(10–500)</span>
         </div>
-        </div>
-        <div class="px-sez" id="pxNomeVer">
+          <div class="px-riga px-riga-top">
+        <div class="px-col" id="pdfOrientCol">
+<div>
+              <label>⟦esporta.orientamento⟧ <span class="px-dove">⟦esporta.sulFoglio⟧</span></label>
+              <!-- «Auto» è il default: sceglie il verso del foglio che stampa il palco più grande, e lo
+                   dichiara nella riga di stato qui sotto. I due chip restano, e vincono sempre. -->
+              <select id="pdfOrient" hidden>
+                <option value="auto" selected>⟦esporta.automatico⟧</option>
+                <option value="landscape">⟦esporta.orizzontale⟧</option>
+                <option value="portrait">⟦esporta.verticale⟧</option>
+              </select>
+              <div class="chips" data-chips="pdfOrient">
+                <button type="button" data-v="auto" class="on">⟦esporta.auto⟧</button>
+                <button type="button" data-v="landscape">⟦esporta.orizz⟧</button>
+                <button type="button" data-v="portrait">⟦esporta.vert⟧</button>
+              </div>
+            </div>
+          </div>
+          <!-- AREA DI STAMPA (31/07): era il passaggio precedente, una finestra a sé che si attraversava
+               per arrivare qui. Ora è una riga di questa: si legge cosa verrà stampato e si cambia se
+               serve, senza uscire. -->
+          <div class="pdf-optrow" id="pdfAreaRow">
+            <div style="flex:1">
+              <label>⟦esporta.areaStampata⟧</label>
+              <div class="pdf-area-line"><b id="pdfAreaTxt">⟦esporta.tuttoIlPalco⟧</b>
+                <button type="button" class="btn" id="pdfAreaBtn">⟦esporta.cambia⟧</button></div>
+            </div>
+          </div>
+          </div>
+          </div>
+        </details>
+        <details class="px-altre px-corto" id="pxNomeVer">
+          <summary><span>⟦esporta.nomeEVersione⟧</span><span class="px-n" id="pxNomeVerN" hidden></span></summary>
+          <div class="px-altre-in px-sez">
           <div class="px-riga">
             <div class="px-col px-grow">
               <!-- NOME DEL PROGETTO (11/08): senza nome il file usciva `stage-plot.pdf` e un service che riceve tre rider in una sera si ritrova tre file con lo stesso nome.
@@ -2670,7 +2707,12 @@
           <div class="hdr-saved" id="pdfFileName"></div>
           <div class="hdr-saved" id="pdfUltimo" hidden></div>
         <div class="hdr-saved" id="pdfTagliaHint" hidden><span id="pdfTagliaTesto"></span> <button type="button" class="btn" id="pdfTagliaBtn">⟦esporta.aggiungiAlNome⟧</button></div>
-        </div>
+        <!-- STATO DEL DOCUMENTO (15/11/2026, S22 parte 1; dicitura scelta da Simone): «Provvisorio» / «Definitivo», facoltativo.
+             Nessuno = documento e nome del file identici a prima. In PRODUZIONE vanno solo i definitivi (regola di Diego, 23/01/2025). -->
+        <label for="pdfStatoDoc">⟦esporta.statoDelDocumento⟧ <span class="px-dove">⟦esporta.nelPieENel⟧</span></label>
+        <select id="pdfStatoDoc"><option value="">⟦esporta.nessuno⟧</option><option value="provvisorio">⟦esporta.provvisorio⟧</option><option value="definitivo">⟦esporta.definitivo⟧</option></select>
+          </div>
+        </details>
         <div id="prodNudge"></div>
         <div id="prodInline" hidden></div>
         <!-- ELEMENTI FUORI DAL PALCO, DETTO DOVE SERVE (02/09). L'audit lo dice da sempre, ma
@@ -2698,10 +2740,6 @@
           <summary><span>⟦esporta.altreOpzioni⟧</span><small class="px-altre-sub">⟦esporta.altreOpzioniSub⟧</small><span class="px-n" id="pdfAltreN" hidden></span></summary>
           <div class="px-altre-in">
             <div class="px-g">⟦esporta.documento⟧</div>
-        <!-- STATO DEL DOCUMENTO (15/11/2026, S22 parte 1; dicitura scelta da Simone): «Provvisorio» / «Definitivo», facoltativo.
-             Nessuno = documento e nome del file identici a prima. In PRODUZIONE vanno solo i definitivi (regola di Diego, 23/01/2025). -->
-        <label for="pdfStatoDoc">⟦esporta.statoDelDocumento⟧ <span class="px-dove">⟦esporta.nelPieENel⟧</span></label>
-        <select id="pdfStatoDoc"><option value="">⟦esporta.nessuno⟧</option><option value="provvisorio">⟦esporta.provvisorio⟧</option><option value="definitivo">⟦esporta.definitivo⟧</option></select>
         <div class="hdr-saved" id="pdfVersioneFrase">⟦esporta.versioneIlNumeroV1⟧</div>
         <!-- FORMATO DELLA CHANNEL LIST (12/11/2026): Semplice (di sempre) o Service (pagine da 32/48, A4 orizzontale). Impostazione dell'export, non del progetto. -->
         <div id="pdfListaFmt" hidden>
@@ -2726,33 +2764,6 @@
           <select id="pdfOutFormato"><option value="semplice" selected>⟦esporta.semplice⟧</option><option value="service">⟦esporta.service⟧</option></select>
         </div>
             <div class="px-g">⟦esporta.disegno⟧</div>
-        <div class="px-col" id="pdfOrientCol">
-<div>
-            <label>⟦esporta.orientamento⟧ <span class="px-dove">⟦esporta.sulFoglio⟧</span></label>
-            <!-- «Auto» è il default: sceglie il verso del foglio che stampa il palco più grande, e lo
-                 dichiara nella riga di stato qui sotto. I due chip restano, e vincono sempre. -->
-            <select id="pdfOrient" hidden>
-              <option value="auto" selected>⟦esporta.automatico⟧</option>
-              <option value="landscape">⟦esporta.orizzontale⟧</option>
-              <option value="portrait">⟦esporta.verticale⟧</option>
-            </select>
-            <div class="chips" data-chips="pdfOrient">
-              <button type="button" data-v="auto" class="on">⟦esporta.auto⟧</button>
-              <button type="button" data-v="landscape">⟦esporta.orizz⟧</button>
-              <button type="button" data-v="portrait">⟦esporta.vert⟧</button>
-            </div>
-          </div>
-        </div>
-        <!-- AREA DI STAMPA (31/07): era il passaggio precedente, una finestra a sé che si attraversava
-             per arrivare qui. Ora è una riga di questa: si legge cosa verrà stampato e si cambia se
-             serve, senza uscire. -->
-        <div class="pdf-optrow" id="pdfAreaRow">
-          <div style="flex:1">
-            <label>⟦esporta.areaStampata⟧</label>
-            <div class="pdf-area-line"><b id="pdfAreaTxt">⟦esporta.tuttoIlPalco⟧</b>
-              <button type="button" class="btn" id="pdfAreaBtn">⟦esporta.cambia⟧</button></div>
-          </div>
-        </div>
         <div id="pdfMisStileRow"><label for="pdfMisStile">⟦esporta.stileDelleMisure⟧ <small class="lbl-note">⟦esporta.pedaneQuoteEPalco⟧</small></label>
           <select id="pdfMisStile"><option value="std" selected>⟦esporta.stileMisuraEsteso⟧</option><option value="mx">⟦esporta.stileMisuraCompatto⟧</option><option value="xh">12x2 H40</option><option value="mt">⟦esporta.stileMisuraTesto⟧</option></select></div>
         <label class="chk" id="pdfFamColRow" title="⟦esporta.sottoFariSpieE⟧"><input type="checkbox" id="pdfFamCol"> ⟦esporta.colorePerFamiglia⟧ <small class="lbl-note">⟦esporta.fariSpieStageBox⟧</small></label>
@@ -18138,13 +18149,20 @@ function itemMarkup(it){
   if(it.leggio===true && leggioExtra(it)) s += '<g transform="translate(0,'+leggioExtraY(it)+')'+(leggioExtraY(it)<0?' rotate(180)':'')+'">'+leggioGlyph(0)+'</g>';   /* leggio generico: arpa, piani, organi, percussioni, mallet… (off di default, davanti allo strumento) */
   _leggioDistOn = 0;   /* finiti gli accessori: nessun altro leggioGlyph (anteprime, catalogo, leggio a sé) eredita la distanza */
   if(t.riser || it.type==="scala" || ostacoloConH(it)){                  /* quota pedana sul lato scelto/auto (più visibile); la scala dice altezza e gradini (11/11), di serie sopra */
-    var dimT=t.riser ? pedQuotaTesto(it, misPedana(it.w, it.d, it.h, misN(it.w)+'×'+misN(it.d)+' m · h'+(+(+it.h).toFixed(1)))+quotaDaTerraTesto(it)+misuraDaConfTesto(it)) : (it.type==="ostacolo" ? pedQuotaTesto(it, misPedana(it.w, it.d, it.h, misN(it.w)+'×'+misN(it.d)+' m · h'+Math.round(it.h)+' cm')) : scalaQuota(it)), rside=(t.riser||it.type==="ostacolo") ? riserDimSide(it) : scalaDimSide(it), roff=12, rdx=0, rdy=0, ranc='middle', rtr='', rang=0;
+    var dimT=t.riser ? pedQuotaTesto(it, misPedana(it.w, it.d, it.h, misN(it.w)+'×'+misN(it.d)+' m · h'+(+(+it.h).toFixed(1)))+quotaDaTerraTesto(it)+misuraDaConfTesto(it)) : (it.type==="ostacolo" ? pedQuotaTesto(it, misPedana(it.w, it.d, it.h, misN(it.w)+'×'+misN(it.d)+' m · h'+Math.round(it.h)+' cm')) : scalaQuota(it)), rside=(t.riser||it.type==="ostacolo") ? riserDimSide(it) : scalaDimSide(it), roff=(it.type==="scala" && scalaV2(it) ? 16 : 12), rdx=0, rdy=0, ranc='middle', rtr='', rang=0;
     if(it.type==='pedanaarco') dimT=pedQuotaTesto(it, arcoQuotaTesto(it)+quotaDaTerraTesto(it)+misuraDaConfTesto(it));   /* pedana ad arco (20/11/2026): «arco corda × freccia · h» */
     if(dimT===null){ /* misura nascosta (20/11): solo il disegno, le liste la tengono */ }
     else if(rside==="top"){ rdy=(_arcoB ? _arcoB.y0 : -(it.d/2))-roff; }   /* ad arco con fascia: la quota sopra la figura vera (la fascia sporge dal rettangolo) */
     else if(rside==="bottom"){ rdy=(it.d/2)+roff+9; }
     else if(rside==="left"){ rdx=-(it.w/2)-roff; ranc='middle'; rang=-90; }   /* ruotata, legge lungo il lato sx */
     else { rdx=(it.w/2)+roff; ranc='middle'; rang=90; }                       /* ruotata, lato dx */
+    /* QUOTA DELLA SCALA FUORI DALLA PEDANA E DAL RIQUADRO (12/12/2026, rilettura Opus di #287): «h60 · 2 gradini + pedana» è più lunga della scala
+       (60 cm) e, centrata, saliva sul bordo della pedana a cui è appoggiata e sfiorava il riquadro. Ora sta a 16 cm dal lato e scivola lungo la
+       scala, via dalla pedana (il lato −y locale), finché il suo inizio non è a filo del bordo di attacco: mai sopra la pedana. */
+    if(it.type==="scala" && scalaV2(it) && dimT!==null && (rside==="left" || rside==="right")){   /* solo le scale nuove (gv:2): le vecchie restano identiche a prima */
+      var _lq=String(dimT).length*6.2;   /* corpo 12: ~6 cm a carattere */
+      if(_lq>it.d) rdy=(_lq-it.d)/2+4;
+    }
     rtr=lblCapTr(!_sceneRuota && lblCapovolto((it.rot||0)+rang), rang, rdx, rdy, 12, true);   /* 06/10: la quota non si capovolge con la pedana girata */
     if(dimT!==null) lb += '<text class="lbl sub" x="'+rdx+'" y="'+rdy+'" text-anchor="'+ranc+'"'+rtr+'>'+dimT+'</text>';
   }
@@ -22728,14 +22746,14 @@ function scalaDimSide(it){
 }
 function scalaQuota(it){
   var h=scalaH(it);
-  if(scalaV2(it)){ var p=scalaPedateV2(h); return misQuota(h, 'h'+h)+' · '+(p===0 ? 'nessun gradino' : p+(p===1?' gradino':' gradini')+' + pedana'); }
+  if(scalaV2(it)){ var p=scalaPedateV2(h); return misQuota(h, 'h'+h)+' · '+(p===0 ? 'basta 1 alzata' : p+(p===1?' gradino':' gradini')+' + pedana'); }
   var n=scalaGradini(h); return misQuota(h, 'h'+h)+' · '+n+(n===1?' gradino':' gradini'); }
 /* testo per il service: entrambe le convenzioni dei cataloghi («2 gradini + pedana» = «3 alzate da 20 cm»; Svelt: la piattaforma è gradino) */
 function scalaDescrizione(it){
   var h=scalaH(it);
   if(!scalaV2(it)){ var n=scalaGradini(h); return n+(n===1?" gradino":" gradini"); }
   var p=scalaPedateV2(h), a=scalaAlzate(h), al=Math.round(h/a*10)/10;
-  return (p===0 ? "nessun gradino" : p+(p===1?" gradino":" gradini")+" + pedana")+", "+a+(a===1?" alzata":" alzate")+" da "+String(al).replace(".",",")+" cm"+(a>=3?", corrimano consigliato":"");
+  return (p===0 ? "nessun gradino" : p+(p===1?" gradino":" gradini")+" + pedana")+", "+a+(a===1?" alzata":" alzate")+" da "+docLen(al, String(al).replace(".",",")+" cm")+(a>=3?", corrimano consigliato":"");   /* l'alzata nell'unità del documento: metri/cm, piedi o entrambi (12/12/2026) */
 }
 function itemAabb(it, pad){
   if(it.type==="pedanaarco") return arcoAabb(it, pad||0);   /* ingombro VERO della figura (fascia compresa), non il rettangolo corda×freccia */
@@ -48495,7 +48513,7 @@ function distintaPalco(items){
   if(sc.length){
     var gg={}, gk=[]; sc.forEach(function(x){ var k=scalaDescrizione(x), h=scalaH(x); if(!gg[k]){ gg[k]={n:0, h:h, p:scalaPedate(x), k:k, v2:scalaV2(x)}; gk.push(k); } gg[k].n++; });
     gk.sort(function(a,b){ return (gg[a].h-gg[b].h) || (gg[a].p-gg[b].p) || (a<b?-1:1); });
-    acc.push((sc.length===1?"1 scaletta":sc.length+" scalette")+" ("+gk.map(function(k){ var g=gg[k]; return g.v2 ? g.n+" × scala h"+g.h+" ("+k+")" : g.n+" da "+k; }).join(", ")+")");
+    acc.push((sc.length===1?"1 scaletta":sc.length+" scalette")+" ("+gk.map(function(k){ var g=gg[k]; return g.v2 ? g.n+" × scala "+misQuota(g.h, "h"+g.h)+" ("+k+")" : g.n+" da "+k; }).join(", ")+")");
   }
   var pa=items.filter(function(x){ return x.type==="parapetto"; });
   if(pa.length){ var cm=0; pa.forEach(function(x){ cm+=Math.max(+x.w||0,+x.d||0); }); acc.push("parapetto "+mCm(cm)+" m ("+pa.length+(pa.length===1?" elemento":" elementi")+")"); }
@@ -49944,7 +49962,7 @@ function foglioTeatroDati(d){
   if(scale.length){ var gg={}, gh={}, gp={};
     scale.forEach(function(x){ var k=scalaDescrizione(x); gg[k]=(gg[k]||0)+1; gh[k]=scalaH(x); gp[k]=scalaPedate(x); });
     Object.keys(gg).sort(function(a,b){ return (gh[a]-gh[b]) || (gp[a]-gp[b]) || (a<b?-1:1); }).forEach(function(k){
-      scr.push(/ alzat[ae] da /.test(k) ? gg[k]+(gg[k]===1?" scala":" scale")+" h"+gh[k]+": "+k : gg[k]+(gg[k]===1?" scaletta":" scalette")+" da "+k); }); }
+      scr.push(/ alzat[ae] da /.test(k) ? gg[k]+(gg[k]===1?" scala":" scale")+" "+misQuota(gh[k], "h"+gh[k])+": "+k : gg[k]+(gg[k]===1?" scaletta":" scalette")+" da "+k); }); }
   if(grad.length){
     var hs={}; grad.forEach(function(x){ var h=pedanaH(x); hs[h]=(hs[h]||0)+1; });
     var ks=Object.keys(hs).map(Number).sort(function(a,b){ return a-b; }), uguali=ks.every(function(h){ return hs[h]===hs[ks[0]]; });
@@ -50597,11 +50615,15 @@ function pdfChannelPage(doc, L, paperKey){
     var c=function(id){ var e=document.getElementById(id); return !!(e && e.checked); };
     var ar=document.getElementById("pdfAreaRow");
     var cnt=0; try{
-      cnt=pdfAltreCambiate({ stato:v("pdfStatoDoc"), lingua:docLingua(), unita:docUnita(), orient:v("pdfOrient"), stile:v("pdfMisStile"), famCol:c("pdfFamCol"), pedMis:v("pdfPedMis"),
-        organico:c("pdfOrganico"), pesi:c("pdfPesi"), header:v("pdfHeader"), area:!!(ar && ar.classList.contains("in-uso")),
+      cnt=pdfAltreCambiate({ stato:"", lingua:docLingua(), unita:docUnita(), orient:"auto", stile:v("pdfMisStile"), famCol:c("pdfFamCol"), pedMis:v("pdfPedMis"),
+        organico:c("pdfOrganico"), pesi:c("pdfPesi"), header:v("pdfHeader"), area:false,
         scaletta:c("pdfScaletta"), qr:c("pdfQr"), allegati:document.querySelectorAll("#pdfAllegatiLista li").length });
     }catch(_e){}
     n.textContent=cnt ? (cnt===1 ? "1 cambiata" : cnt+" cambiate") : ""; n.hidden=!cnt;
+    /* lotto 2: ciò che è passato nei due pulsanti (verso, area stampata; stato) ha il suo segno sul pulsante */
+    var _b=function(id, k){ var e=document.getElementById(id); if(!e) return; e.textContent=k ? (k===1 ? "1 cambiata" : k+" cambiate") : ""; e.hidden=!k; };
+    _b("pxFormatoN", (v("pdfOrient") && v("pdfOrient")!=="auto" ? 1 : 0)+((ar && ar.classList.contains("in-uso")) ? 1 : 0));
+    _b("pxNomeVerN", v("pdfStatoDoc") ? 1 : 0);
   }
   /* «Altre opzioni» A SCHEDE (11/12/2026, «Esporta semplice»): le tre famiglie (Documento · Disegno · Pagine e allegati) non si impilano più in una colonna
      che scorre: ognuna è una scheda, una per volta. Stessi controlli, stessi id, stessi gestori: cambia solo quali righe si vedono (attributo sul contenitore,
@@ -50647,9 +50669,12 @@ function pdfChannelPage(doc, L, paperKey){
     function riassunto(d){ return d.querySelector(":scope>summary"); }
     function chiudiTutti(){ dets.forEach(function(d){ if(d.open) d.open=false; }); }
     window.__pxPannelliChiudi=chiudiTutti;
+    function misuraCorto(d){ var inn=d.querySelector(".px-altre-in"); if(inn) card.style.setProperty("--px-pan-h", (inn.offsetHeight+10)+"px"); }
+    window.addEventListener("resize", function(){ var a=aperto(); if(a && a.classList.contains("px-corto") && !m1()) misuraCorto(a); });
+    if(window.ResizeObserver) dets.forEach(function(d){ if(!d.classList.contains("px-corto")) return; var inn=d.querySelector(".px-altre-in"); if(inn) new ResizeObserver(function(){ if(d.open && !m1()) misuraCorto(d); }).observe(inn); });   /* la riga «1:» compare e scompare: l'anteprima segue */
     function fuocoIn(d){
       var inn=d.querySelector(".px-altre-in"); if(!inn) return;
-      var c=[].slice.call(inn.querySelectorAll("[role=tab][aria-selected=true], #pdfDiffMotivo, .pdf-altri-voce>button")).filter(function(e){ return e.offsetParent!==null && !e.disabled; })[0];
+      var c=[].slice.call(inn.querySelectorAll("[role=tab][aria-selected=true], #pdfDiffMotivo, .pdf-altri-voce>button, #pxFormato .chips[data-chips=pdfPaper] button.on, #pdfTitolo")).filter(function(e){ return e.offsetParent!==null && !e.disabled; })[0];
       if(c){ try{ c.focus({preventScroll:true}); }catch(_e){} }
     }
     dets.forEach(function(det){
@@ -50664,7 +50689,10 @@ function pdfChannelPage(doc, L, paperKey){
       det.addEventListener("toggle", function(){
         if(m1()) return;
         if(det.open){ dets.forEach(function(o){ if(o!==det && o.open) o.open=false; }); }
-        card.classList.toggle("px-opz", !!aperto());
+        var a=aperto(), corto=!!(a && a.classList.contains("px-corto"));
+        card.classList.toggle("px-opz", !!a && !corto);   /* pannello alto: copre l'anteprima */
+        card.classList.toggle("px-corto-on", corto);      /* pannello corto: l'anteprima resta sotto, più piccola */
+        if(corto) misuraCorto(a); else card.style.removeProperty("--px-pan-h");
         if(det.open) fuocoIn(det);
       });
     });

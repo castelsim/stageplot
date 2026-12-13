@@ -3975,7 +3975,7 @@ t("Scala: il disegno ha tanti riquadri quanti i gradini (h40 → 2, h60 → 3), 
   ok(/h100 · 6 gradini/.test(lb), "quota della scala: " + lb.slice(0, 300));
   /* di lato, ruotata: dalla parte con più spazio (la scala a x 400 su un palco di 1200 ha più spazio a destra) */
   const quotaLato = (m) => (m.match(/<text class="lbl sub" x="(-?[\d.]+)" y="0"[^>]*>h\d+ · /) || [])[1];
-  eq(+quotaLato(lb), 30 + 12, "di serie a destra: mezza larghezza 30 + 12");
+  eq(+quotaLato(lb), 30 + 12, "di serie a destra: mezza larghezza 30 + 12 (scala storica: invariata)");
   ok(/rotate\(90\)|rotate\(-90\)/.test(lb.match(/<text class="lbl sub"[^>]*>h\d+ · /)[0]) || /transform=/.test(lb.match(/<text class="lbl sub"[^>]*>h\d+ · /)[0]), "ruotata sul lato");
   s.x = 1000; A._lblSink = []; A.itemMarkup(s); const lbL = A._lblSink.join(""); A._lblSink = null;
   eq(+quotaLato(lbL), -(30 + 12), "vicino al bordo destro: va a sinistra");
@@ -4001,7 +4001,7 @@ t("Scale 12/12: formula nuova — alzata max 20, alzate = ceil(h/20), gradini = 
   eq(A.TYPES.scala.dim, "80×60", "catalogo: 80×60");
   eq(A.scalaQuota(s60), "h60 · 2 gradini + pedana", "quota h60");
   eq(A.scalaQuota(mk(40)), "h40 · 1 gradino + pedana", "quota h40");
-  eq(A.scalaQuota(mk(20)), "h20 · nessun gradino", "quota h20");
+  eq(A.scalaQuota(mk(20)), "h20 · basta 1 alzata", "quota h20 (rifiniture 12/12: non dice «nessun gradino» mentre il disegno ha 1 pedata minima)");
   eq(A.scalaDescrizione(mk(60)), "2 gradini + pedana, 3 alzate da 20 cm, corrimano consigliato", "per il service: entrambe le convenzioni + corrimano");
   eq(A.scalaDescrizione(mk(40)), "1 gradino + pedana, 2 alzate da 20 cm", "h40: niente corrimano");
   eq(A.scalaDescrizione(mk(50)), "2 gradini + pedana, 3 alzate da 16,7 cm, corrimano consigliato", "h50: alzata 16,7");
@@ -4075,6 +4075,54 @@ t("Scale 12/12: «Cosa manca?» — promemoria corrimano solo per scale nuove da
   reset(); add("pedana", 400, 300, { h: 60 }); addV1(400, 395); eq(nota().length, 0, "storica: nessun avviso");
 });
 
+/* ═══ SCALE, RIFINITURE (12/12/2026, rilettura Opus del lotto #287) ═══ */
+t("Scale rifiniture: h20 — la quota non contraddice il disegno (1 pedata minima disegnata ⇒ mai «nessun gradino» nella quota)", () => {
+  reset(); add("pedana", 400, 300, { h: 20 }); const s = add("scala", 400, 395); A.render();
+  eq(A.scalaPedate(s), 1, "il disegno ha 1 pedata (minimo, mai 0)");
+  const q = A.scalaQuota(s);
+  eq(q, "h20 · basta 1 alzata", "quota h20"); ok(!/nessun gradino|gradin/.test(q), "la quota non parla di gradini: " + q);
+  ok(/^nessun gradino, 1 alzata da 20 cm$/.test(A.scalaDescrizione(s)), "per il service resta il fatto: nessun gradino, 1 alzata da 20: " + A.scalaDescrizione(s));
+  eq(A.scalaQuota(Object.assign({}, s, { gv: 2 })).indexOf("h20"), 0, "stessa quota con gv 2 esplicito");
+});
+t("Scale rifiniture: la quota lunga sta di lato e scivola via dalla pedana (mai centrata sul bordo di attacco), a 16 cm dal riquadro", () => {
+  reset(); add("pedana", 400, 300, { h: 60 }); const s = add("scala", 400, 395); A.render();   /* d 60: la quota «h60 · 2 gradini + pedana» è più lunga della scala */
+  A._lblSink = []; A.itemMarkup(s); const lb = A._lblSink.join(""); A._lblSink = null;
+  const m = lb.match(/<text class="lbl sub" x="(-?[\d.]+)" y="(-?[\d.]+)"[^>]*>h60 · /);
+  ok(m, "quota trovata: " + lb.slice(0, 200));
+  eq(+m[1], s.w / 2 + 16, "16 cm dal lato");
+  ok(+m[2] > 0, "spostata verso il lato lontano dalla pedana (y locale > 0): " + m[2]);
+  /* la scala lunga abbastanza non si sposta: h20 → quota corta */
+  reset(); add("pedana", 400, 300, { h: 20 }); const c = add("scala", 400, 395); A.render();
+  A._lblSink = []; A.itemMarkup(c); const l2 = A._lblSink.join(""); A._lblSink = null;
+  ok(/y="0"[^>]*>h20 · basta 1 alzata/.test(l2) || /y="-?[\d.]+"[^>]*>h20 · basta/.test(l2), "h20: quota presente: " + l2.slice(0, 200));
+});
+t("Scale rifiniture: una scala VECCHIA (senza gv:2) resta identica a prima — quota a 12 cm dal lato e mai spostata", () => {
+  reset(); add("pedana", 400, 300, { h: 60 }); const s = add("scala", 400, 395); delete s.gv; A.render();
+  ok(!(+s.gv >= 2), "scala senza gv:2");
+  A._lblSink = []; A.itemMarkup(s); const lb = A._lblSink.join(""); A._lblSink = null;
+  const m = lb.match(/<text class="lbl sub" x="(-?[\d.]+)" y="(-?[\d.]+)"[^>]*>h60 · /);
+  ok(m, "quota trovata: " + lb.slice(0, 200));
+  eq(+m[1], s.w / 2 + 12, "12 cm dal lato come prima");
+  eq(+m[2], 0, "quota non spostata lungo la scala");
+});
+t("Scale rifiniture: unità del documento — alzata e altezza della scala in piedi / metri+piedi / inglese, mai «cm» fisso (descrizione, distinta palco, foglio teatro)", () => {
+  const mk = (h) => { reset(); add("pedana", 400, 300, { h, w: 600 }); const s = add("scala", 400, 395); A.render(); return s; };
+  const dist = () => JSON.stringify(A.distintaPalco(A.state.items)), teatro = () => JSON.stringify(A.foglioTeatroDati(new Date()));
+  let s = mk(60);
+  eq(A.scalaDescrizione(s), "2 gradini + pedana, 3 alzate da 20 cm, corrimano consigliato", "metri: come prima");
+  ok(/1 × scala h60 \(2 gradini \+ pedana, 3 alzate da 20 cm, corrimano consigliato\)/.test(dist()), "distinta in metri invariata: " + dist().slice(0, 300));
+  ok(/1 scala h60: 2 gradini \+ pedana, 3 alzate da 20 cm/.test(teatro()), "foglio teatro in metri invariato: " + teatro().slice(0, 300));
+  A.state.docUnits = "ft";
+  eq(A.scalaDescrizione(s), "2 gradini + pedana, 3 alzate da 8\", corrimano consigliato", "piedi: 20 cm = 8\"");
+  ok(/1 × scala h 2' 0?"? ?\(|1 × scala h 2' \(/.test(dist()) && !/alzate da 20 cm/.test(dist()), "distinta in piedi: quota h in piedi, alzata in pollici: " + dist().slice(0, 300));
+  ok(/1 scala h 2'[^"]*: 2 gradini \+ pedana, 3 alzate da 8\\"/.test(teatro()) && !/alzate da 20 cm/.test(teatro()), "foglio teatro in piedi: " + teatro().slice(0, 300));
+  A.state.docUnits = "both";
+  eq(A.scalaDescrizione(s), "2 gradini + pedana, 3 alzate da 20 cm (8\"), corrimano consigliato", "metri+piedi");
+  ok(/scala h60 \(2'\)/.test(dist().replace(/ 0"/g, "")) && /da 20 cm \(8/.test(dist()), "distinta m+ft: " + dist().slice(0, 300));
+  delete A.state.docUnits; const s50 = mk(50); A.state.docLang = "en";   /* mk() fa reset(), che toglie la lingua: si imposta dopo */
+  eq(A.scalaDescrizione(s50), "2 gradini + pedana, 3 alzate da 16.7 cm, corrimano consigliato", "inglese: punto decimale");
+  delete A.state.docLang; reset();
+});
 /* ═══ LEGENDA DELLE PEDANE NEL CARTIGLIO (12/11/2026, dalle mail di produzione: la quota «LxP hH» è la convenzione di
    tutti i plot dei service e ogni palco mescola altezze diverse). Ogni pedana ha già la sua quota di lato; il cartiglio
    le raggruppa per misura e altezza, così chi allestisce legge «quante e di che altezza» senza contare a occhio. ═══ */
@@ -23882,9 +23930,9 @@ t("Esporta V1: tre scelte in primo piano (Cosa, Formato e scala, Nome e versione
   ok(!/<details[^>]*id="pdfAltre"[^>]*\bopen\b/.test(m), "chiuso di serie: niente attributo open");
   ["pdfScelte", "pdfPaper", "pdfScale", "pdfTitolo", "pdfVersione"].forEach((id) => ok(m.indexOf('id="' + id + '"') > -1 && m.indexOf('id="' + id + '"') < iAltId, id + " sta in primo piano, prima di «Altre opzioni»"));
   const dentro = _fra(m, '<details id="pdfAltre"', '</details>');
-  ["pdfStatoDoc", "pdfDocLingua", "pdfDocUnita", "pdfOrient", "pdfMisStile", "pdfFamCol", "pdfPedMis", "pdfOrganico", "pdfAllegati", "pdfPesiRow", "pdfAreaRow", "pdfHdrRow", "pdfTechBox", "pdfProBtn"]
+  ["pdfDocLingua", "pdfDocUnita", "pdfMisStile", "pdfFamCol", "pdfPedMis", "pdfOrganico", "pdfAllegati", "pdfPesiRow", "pdfHdrRow", "pdfTechBox", "pdfProBtn"]
     .forEach((id) => ok(dentro.indexOf('id="' + id + '"') > -1, id + " sta dentro «Altre opzioni»"));
-  ["pdfScelte", "pdfPaper", "pdfScale", "pdfTitolo", "pdfVersione"].forEach((id) => ok(dentro.indexOf('id="' + id + '"') < 0, id + " NON sta dentro «Altre opzioni»"));
+  ["pdfScelte", "pdfPaper", "pdfScale", "pdfTitolo", "pdfVersione", "pdfStatoDoc", "pdfOrient", "pdfAreaRow"].forEach((id) => ok(dentro.indexOf('id="' + id + '"') < 0, id + " NON sta dentro «Altre opzioni» (dal lotto 2 stanno in «Formato e scala» e «Nome e versione»)"));
   ok(/<summary[^>]*>[\s\S]*?Altre opzioni/.test(dentro), "il riassunto dice «Altre opzioni»");
   ok(/id="pdfAltreN"/.test(dentro), "con il contatore delle opzioni cambiate");
 });
@@ -23929,6 +23977,20 @@ t("Esporta a pulsanti (lotto 1): «Cosa cambia» e «Altri file» sono pulsanti 
   ok(/\.pdf-export:not\(\.m1\) \.pdf-exp-actions>\.pdf-altri\{display:none\}/.test(css), "sul computer il vecchio bottone «Altri file» esce dal piede");
   ok(/\.pdf-export:not\(\.m1\) #pdfAltriMenu #pdfAltPngBox\{display:none\}/.test(css), "la voce PNG del gruppo si nasconde sul computer (resta il bottone del piede)");
   ok(html.indexOf('id="pdfAltriBtn"') > -1 && html.indexOf('id="pdfAltriMenu"') > -1, "il bottone e il gruppo restano nel markup (telefono)");
+});
+t("Esporta a pulsanti (lotto 2): «Formato e scala» e «Nome e versione» sono pulsanti con pannello corto; verso e area nel primo, stato nel secondo; i controlli restano gli stessi", () => {
+  const m = _modaleV1(), css = readFileSync(join(root, "src/styles.css"), "utf8");
+  ["pxFormato", "pxNomeVer"].forEach((id) => ok(new RegExp('<details[^>]*id="' + id + '"[^>]*>').test(m) && /class="px-altre px-corto"/.test(_fra(m, 'id="' + id + '"').slice(-0) ) || new RegExp('<details class="px-altre px-corto" id="' + id + '"').test(m), id + " è un <details class=px-altre px-corto>"));
+  const f = _fra(m, 'id="pxFormato"', 'id="pxNomeVer"'), n = _fra(m, 'id="pxNomeVer"', 'id="prodNudge"');
+  ["pdfPaper", "pdfScale", "pdfScaleCustom", "pdfOrient", "pdfAreaRow", "pdfAreaBtn"].forEach((id) => ok(f.indexOf('id="' + id + '"') > -1, id + " sta in «Formato e scala» (stesso id)"));
+  ["pdfTitolo", "pdfVersione", "pdfStatoDoc", "pdfFileName"].forEach((id) => ok(n.indexOf('id="' + id + '"') > -1, id + " sta in «Nome e versione» (stesso id)"));
+  ok(/id="pxFormatoN"/.test(f) && /id="pxNomeVerN"/.test(n), "ogni pulsante ha il suo segno «N cambiata»");
+  const it = readFileSync(join(root, "i18n/it.json"), "utf8"), en = readFileSync(join(root, "i18n/en.json"), "utf8");
+  ok(/"esporta\.formatoEScala": "Formato e scala"/.test(it) && /"esporta\.nomeEVersione": "Nome e versione"/.test(it) && /"esporta\.formatoEScala"/.test(en) && /"esporta\.nomeEVersione"/.test(en), "etichette in italiano e in inglese");
+  ok(/stato:"", lingua:docLingua\(\), unita:docUnita\(\), orient:"auto"/.test(appjs) && /area:false,/.test(appjs), "il contatore di «Altre opzioni» non conta più stato, verso e area");
+  ok(/_b\("pxFormatoN"/.test(appjs) && /_b\("pxNomeVerN"/.test(appjs), "i segni dei due pulsanti si calcolano dai controlli veri");
+  ok(/px-corto-on/.test(appjs) && /--px-pan-h/.test(appjs) && /ResizeObserver/.test(appjs), "il pannello corto lascia l'anteprima sotto (px-corto-on, --px-pan-h, ResizeObserver)");
+  ok(/\.pdf-export:not\(\.m1\)\.px-corto-on \.pdf-exp-main\{padding-top:var\(--px-pan-h/.test(css) && /\.pdf-export:not\(\.m1\)\.px-corto-on \.pdf-sheet\{min-height:0;--px-prev-h:max\(120px/.test(css), "CSS: anteprima sotto il pannello, più bassa, mai sotto 120 px");
 });
 t("Esporta: «Scarica immagine (PNG)» sta in vista accanto a «Scarica PDF», secondario, stesso gestore del PNG di sempre", () => {
   const m = _modaleV1(), foot = _fra(m, 'class="pdf-exp-foot"', 'id="pdfInvitoSalva"');

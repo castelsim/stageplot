@@ -16338,13 +16338,20 @@ function itemMarkup(it){
   if(it.leggio===true && leggioExtra(it)) s += '<g transform="translate(0,'+leggioExtraY(it)+')'+(leggioExtraY(it)<0?' rotate(180)':'')+'">'+leggioGlyph(0)+'</g>';   /* leggio generico: arpa, piani, organi, percussioni, mallet… (off di default, davanti allo strumento) */
   _leggioDistOn = 0;   /* finiti gli accessori: nessun altro leggioGlyph (anteprime, catalogo, leggio a sé) eredita la distanza */
   if(t.riser || it.type==="scala" || ostacoloConH(it)){                  /* quota pedana sul lato scelto/auto (più visibile); la scala dice altezza e gradini (11/11), di serie sopra */
-    var dimT=t.riser ? pedQuotaTesto(it, misPedana(it.w, it.d, it.h, misN(it.w)+'×'+misN(it.d)+' m · h'+(+(+it.h).toFixed(1)))+quotaDaTerraTesto(it)+misuraDaConfTesto(it)) : (it.type==="ostacolo" ? pedQuotaTesto(it, misPedana(it.w, it.d, it.h, misN(it.w)+'×'+misN(it.d)+' m · h'+Math.round(it.h)+' cm')) : scalaQuota(it)), rside=(t.riser||it.type==="ostacolo") ? riserDimSide(it) : scalaDimSide(it), roff=12, rdx=0, rdy=0, ranc='middle', rtr='', rang=0;
+    var dimT=t.riser ? pedQuotaTesto(it, misPedana(it.w, it.d, it.h, misN(it.w)+'×'+misN(it.d)+' m · h'+(+(+it.h).toFixed(1)))+quotaDaTerraTesto(it)+misuraDaConfTesto(it)) : (it.type==="ostacolo" ? pedQuotaTesto(it, misPedana(it.w, it.d, it.h, misN(it.w)+'×'+misN(it.d)+' m · h'+Math.round(it.h)+' cm')) : scalaQuota(it)), rside=(t.riser||it.type==="ostacolo") ? riserDimSide(it) : scalaDimSide(it), roff=(it.type==="scala" && scalaV2(it) ? 16 : 12), rdx=0, rdy=0, ranc='middle', rtr='', rang=0;
     if(it.type==='pedanaarco') dimT=pedQuotaTesto(it, arcoQuotaTesto(it)+quotaDaTerraTesto(it)+misuraDaConfTesto(it));   /* pedana ad arco (20/11/2026): «arco corda × freccia · h» */
     if(dimT===null){ /* misura nascosta (20/11): solo il disegno, le liste la tengono */ }
     else if(rside==="top"){ rdy=(_arcoB ? _arcoB.y0 : -(it.d/2))-roff; }   /* ad arco con fascia: la quota sopra la figura vera (la fascia sporge dal rettangolo) */
     else if(rside==="bottom"){ rdy=(it.d/2)+roff+9; }
     else if(rside==="left"){ rdx=-(it.w/2)-roff; ranc='middle'; rang=-90; }   /* ruotata, legge lungo il lato sx */
     else { rdx=(it.w/2)+roff; ranc='middle'; rang=90; }                       /* ruotata, lato dx */
+    /* QUOTA DELLA SCALA FUORI DALLA PEDANA E DAL RIQUADRO (12/12/2026, rilettura Opus di #287): «h60 · 2 gradini + pedana» è più lunga della scala
+       (60 cm) e, centrata, saliva sul bordo della pedana a cui è appoggiata e sfiorava il riquadro. Ora sta a 16 cm dal lato e scivola lungo la
+       scala, via dalla pedana (il lato −y locale), finché il suo inizio non è a filo del bordo di attacco: mai sopra la pedana. */
+    if(it.type==="scala" && scalaV2(it) && dimT!==null && (rside==="left" || rside==="right")){   /* solo le scale nuove (gv:2): le vecchie restano identiche a prima */
+      var _lq=String(dimT).length*6.2;   /* corpo 12: ~6 cm a carattere */
+      if(_lq>it.d) rdy=(_lq-it.d)/2+4;
+    }
     rtr=lblCapTr(!_sceneRuota && lblCapovolto((it.rot||0)+rang), rang, rdx, rdy, 12, true);   /* 06/10: la quota non si capovolge con la pedana girata */
     if(dimT!==null) lb += '<text class="lbl sub" x="'+rdx+'" y="'+rdy+'" text-anchor="'+ranc+'"'+rtr+'>'+dimT+'</text>';
   }
@@ -21652,14 +21659,14 @@ function scalaDimSide(it){
 }
 function scalaQuota(it){
   var h=scalaH(it);
-  if(scalaV2(it)){ var p=scalaPedateV2(h); return misQuota(h, 'h'+h)+' · '+(p===0 ? 'nessun gradino' : p+(p===1?' gradino':' gradini')+' + pedana'); }
+  if(scalaV2(it)){ var p=scalaPedateV2(h); return misQuota(h, 'h'+h)+' · '+(p===0 ? 'basta 1 alzata' : p+(p===1?' gradino':' gradini')+' + pedana'); }
   var n=scalaGradini(h); return misQuota(h, 'h'+h)+' · '+n+(n===1?' gradino':' gradini'); }
 /* testo per il service: entrambe le convenzioni dei cataloghi («2 gradini + pedana» = «3 alzate da 20 cm»; Svelt: la piattaforma è gradino) */
 function scalaDescrizione(it){
   var h=scalaH(it);
   if(!scalaV2(it)){ var n=scalaGradini(h); return n+(n===1?" gradino":" gradini"); }
   var p=scalaPedateV2(h), a=scalaAlzate(h), al=Math.round(h/a*10)/10;
-  return (p===0 ? "nessun gradino" : p+(p===1?" gradino":" gradini")+" + pedana")+", "+a+(a===1?" alzata":" alzate")+" da "+String(al).replace(".",",")+" cm"+(a>=3?", corrimano consigliato":"");
+  return (p===0 ? "nessun gradino" : p+(p===1?" gradino":" gradini")+" + pedana")+", "+a+(a===1?" alzata":" alzate")+" da "+docLen(al, String(al).replace(".",",")+" cm")+(a>=3?", corrimano consigliato":"");   /* l'alzata nell'unità del documento: metri/cm, piedi o entrambi (12/12/2026) */
 }
 function itemAabb(it, pad){
   if(it.type==="pedanaarco") return arcoAabb(it, pad||0);   /* ingombro VERO della figura (fascia compresa), non il rettangolo corda×freccia */
@@ -47419,7 +47426,7 @@ function distintaPalco(items){
   if(sc.length){
     var gg={}, gk=[]; sc.forEach(function(x){ var k=scalaDescrizione(x), h=scalaH(x); if(!gg[k]){ gg[k]={n:0, h:h, p:scalaPedate(x), k:k, v2:scalaV2(x)}; gk.push(k); } gg[k].n++; });
     gk.sort(function(a,b){ return (gg[a].h-gg[b].h) || (gg[a].p-gg[b].p) || (a<b?-1:1); });
-    acc.push((sc.length===1?"1 scaletta":sc.length+" scalette")+" ("+gk.map(function(k){ var g=gg[k]; return g.v2 ? g.n+" × scala h"+g.h+" ("+k+")" : g.n+" da "+k; }).join(", ")+")");
+    acc.push((sc.length===1?"1 scaletta":sc.length+" scalette")+" ("+gk.map(function(k){ var g=gg[k]; return g.v2 ? g.n+" × scala "+misQuota(g.h, "h"+g.h)+" ("+k+")" : g.n+" da "+k; }).join(", ")+")");
   }
   var pa=items.filter(function(x){ return x.type==="parapetto"; });
   if(pa.length){ var cm=0; pa.forEach(function(x){ cm+=Math.max(+x.w||0,+x.d||0); }); acc.push("parapetto "+mCm(cm)+" m ("+pa.length+(pa.length===1?" elemento":" elementi")+")"); }
@@ -48868,7 +48875,7 @@ function foglioTeatroDati(d){
   if(scale.length){ var gg={}, gh={}, gp={};
     scale.forEach(function(x){ var k=scalaDescrizione(x); gg[k]=(gg[k]||0)+1; gh[k]=scalaH(x); gp[k]=scalaPedate(x); });
     Object.keys(gg).sort(function(a,b){ return (gh[a]-gh[b]) || (gp[a]-gp[b]) || (a<b?-1:1); }).forEach(function(k){
-      scr.push(/ alzat[ae] da /.test(k) ? gg[k]+(gg[k]===1?" scala":" scale")+" h"+gh[k]+": "+k : gg[k]+(gg[k]===1?" scaletta":" scalette")+" da "+k); }); }
+      scr.push(/ alzat[ae] da /.test(k) ? gg[k]+(gg[k]===1?" scala":" scale")+" "+misQuota(gh[k], "h"+gh[k])+": "+k : gg[k]+(gg[k]===1?" scaletta":" scalette")+" da "+k); }); }
   if(grad.length){
     var hs={}; grad.forEach(function(x){ var h=pedanaH(x); hs[h]=(hs[h]||0)+1; });
     var ks=Object.keys(hs).map(Number).sort(function(a,b){ return a-b; }), uguali=ks.every(function(h){ return hs[h]===hs[ks[0]]; });
@@ -49521,11 +49528,15 @@ function pdfChannelPage(doc, L, paperKey){
     var c=function(id){ var e=document.getElementById(id); return !!(e && e.checked); };
     var ar=document.getElementById("pdfAreaRow");
     var cnt=0; try{
-      cnt=pdfAltreCambiate({ stato:v("pdfStatoDoc"), lingua:docLingua(), unita:docUnita(), orient:v("pdfOrient"), stile:v("pdfMisStile"), famCol:c("pdfFamCol"), pedMis:v("pdfPedMis"),
-        organico:c("pdfOrganico"), pesi:c("pdfPesi"), header:v("pdfHeader"), area:!!(ar && ar.classList.contains("in-uso")),
+      cnt=pdfAltreCambiate({ stato:"", lingua:docLingua(), unita:docUnita(), orient:"auto", stile:v("pdfMisStile"), famCol:c("pdfFamCol"), pedMis:v("pdfPedMis"),
+        organico:c("pdfOrganico"), pesi:c("pdfPesi"), header:v("pdfHeader"), area:false,
         scaletta:c("pdfScaletta"), qr:c("pdfQr"), allegati:document.querySelectorAll("#pdfAllegatiLista li").length });
     }catch(_e){}
     n.textContent=cnt ? (cnt===1 ? "1 cambiata" : cnt+" cambiate") : ""; n.hidden=!cnt;
+    /* lotto 2: ciò che è passato nei due pulsanti (verso, area stampata; stato) ha il suo segno sul pulsante */
+    var _b=function(id, k){ var e=document.getElementById(id); if(!e) return; e.textContent=k ? (k===1 ? "1 cambiata" : k+" cambiate") : ""; e.hidden=!k; };
+    _b("pxFormatoN", (v("pdfOrient") && v("pdfOrient")!=="auto" ? 1 : 0)+((ar && ar.classList.contains("in-uso")) ? 1 : 0));
+    _b("pxNomeVerN", v("pdfStatoDoc") ? 1 : 0);
   }
   /* «Altre opzioni» A SCHEDE (11/12/2026, «Esporta semplice»): le tre famiglie (Documento · Disegno · Pagine e allegati) non si impilano più in una colonna
      che scorre: ognuna è una scheda, una per volta. Stessi controlli, stessi id, stessi gestori: cambia solo quali righe si vedono (attributo sul contenitore,
@@ -49571,9 +49582,12 @@ function pdfChannelPage(doc, L, paperKey){
     function riassunto(d){ return d.querySelector(":scope>summary"); }
     function chiudiTutti(){ dets.forEach(function(d){ if(d.open) d.open=false; }); }
     window.__pxPannelliChiudi=chiudiTutti;
+    function misuraCorto(d){ var inn=d.querySelector(".px-altre-in"); if(inn) card.style.setProperty("--px-pan-h", (inn.offsetHeight+10)+"px"); }
+    window.addEventListener("resize", function(){ var a=aperto(); if(a && a.classList.contains("px-corto") && !m1()) misuraCorto(a); });
+    if(window.ResizeObserver) dets.forEach(function(d){ if(!d.classList.contains("px-corto")) return; var inn=d.querySelector(".px-altre-in"); if(inn) new ResizeObserver(function(){ if(d.open && !m1()) misuraCorto(d); }).observe(inn); });   /* la riga «1:» compare e scompare: l'anteprima segue */
     function fuocoIn(d){
       var inn=d.querySelector(".px-altre-in"); if(!inn) return;
-      var c=[].slice.call(inn.querySelectorAll("[role=tab][aria-selected=true], #pdfDiffMotivo, .pdf-altri-voce>button")).filter(function(e){ return e.offsetParent!==null && !e.disabled; })[0];
+      var c=[].slice.call(inn.querySelectorAll("[role=tab][aria-selected=true], #pdfDiffMotivo, .pdf-altri-voce>button, #pxFormato .chips[data-chips=pdfPaper] button.on, #pdfTitolo")).filter(function(e){ return e.offsetParent!==null && !e.disabled; })[0];
       if(c){ try{ c.focus({preventScroll:true}); }catch(_e){} }
     }
     dets.forEach(function(det){
@@ -49588,7 +49602,10 @@ function pdfChannelPage(doc, L, paperKey){
       det.addEventListener("toggle", function(){
         if(m1()) return;
         if(det.open){ dets.forEach(function(o){ if(o!==det && o.open) o.open=false; }); }
-        card.classList.toggle("px-opz", !!aperto());
+        var a=aperto(), corto=!!(a && a.classList.contains("px-corto"));
+        card.classList.toggle("px-opz", !!a && !corto);   /* pannello alto: copre l'anteprima */
+        card.classList.toggle("px-corto-on", corto);      /* pannello corto: l'anteprima resta sotto, più piccola */
+        if(corto) misuraCorto(a); else card.style.removeProperty("--px-pan-h");
         if(det.open) fuocoIn(det);
       });
     });

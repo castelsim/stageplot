@@ -4569,8 +4569,8 @@ body.dark .pdf-export .pdf-exp-foot .mstatus.warn{background:#2a2412;border-colo
 @media(max-width:720px){
   .pdf-export .pdf-scelte .pdf-side-h{display:none}   /* il gruppo ha già aria-label «Contenuto del PDF» */
   .pdf-export #pdfPrimaDi{margin:0}
-  .pdf-export .pdf-prima,.pdf-export #pdfPrimaDi .nudge{padding:5px 8px;font-size:12px;line-height:1.3}
-  .pdf-export .pdf-prima .pdf-prima-riga{padding:2px 0;min-height:0;font-size:12px}
+  .pdf-export .pdf-prima,.pdf-export #pdfPrimaDi .nudge{padding:5px 8px;font-size:13px;line-height:1.3}
+  .pdf-export .pdf-prima .pdf-prima-riga{padding:2px 0;min-height:0;font-size:13px}
   .pdf-export .pdf-sheet{height:134px;--px-prev-h:126px}
   .pdf-export .pdf-exp-foot .mstatus .px-scala{display:none}
   .pdf-export .pdf-exp-foot .mstatus .btn{min-height:0;padding:2px 9px;font-size:12px;vertical-align:baseline}
@@ -4597,13 +4597,13 @@ body.dark .pdf-export .pdf-exp-foot .mstatus.warn{background:#2a2412;border-colo
 @media(max-width:720px){ .pdf-export .pdf-sc b{font-size:12px;white-space:nowrap} }
 
 /* RIFINITURE ESPORTA (24/11): avvisi compatti. Da 2 avvisi in su (classe px-compatti, messa da esportaCompattaAvvisi) il resto del testo sta dietro «Dettagli». */
-.pdf-export .px-det-b{display:none;font:inherit;font-size:12px;font-weight:600;color:var(--accent-strong);background:none;border:0;padding:2px 4px;margin-left:2px;text-decoration:underline;cursor:pointer;min-height:0}
+.pdf-export .px-det-b{display:none;font:inherit;font-size:13px;font-weight:600;color:var(--accent-strong);background:none;border:0;padding:2px 4px;margin-left:2px;text-decoration:underline;cursor:pointer;min-height:0}
 .pdf-export .px-det-b:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .pdf-export.px-compatti .px-det-b{display:inline}
-.pdf-export.px-compatti #pdfFuoriPalco,.pdf-export.px-compatti #pdfPrimaDi{font-size:12px;line-height:1.3}
+.pdf-export.px-compatti #pdfFuoriPalco,.pdf-export.px-compatti #pdfPrimaDi{font-size:13px;line-height:1.3}
 .pdf-export.px-compatti #pdfFuoriPalco{padding:6px 10px}
 .pdf-export.px-compatti #pdfFuoriPalco>div+div{margin-top:4px !important}
-.pdf-export.px-compatti #pdfFuoriPalco .btn{min-height:0;padding:2px 9px;font-size:12px}
+.pdf-export.px-compatti #pdfFuoriPalco .btn{min-height:0;padding:2px 9px;font-size:13px}
 .pdf-export.px-compatti .px-det:not(.aperto){display:none}
 body.dark .pdf-export .px-det-b{color:#6fd3c6}
 /* il piè: «comprende chi sta fuori…» — il «·» è lo stile, e su telefono (dove «Scala risultante» è nascosta) la frase parte da sola */
@@ -4955,7 +4955,7 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
 /* sul computer «Cosa cambia» e' un pulsante nella riga: niente riquadro (sul telefono resta quello di .pdf-diff) */
 .pdf-export:not(.m1) #pdfDiff.px-altre{margin:0;padding:0}
 #pdfDiff.px-altre[hidden]{display:none}
-#pdfDiff.px-altre>summary,#pdfAltriFile>summary{min-height:44px;font-size:15px}
+#pdfDiff.px-altre>summary,#pdfAltriFile>summary,#pxFormato>summary,#pxNomeVer>summary{min-height:44px;font-size:15px}
 .px-bar{margin:0 0 4px}
 /* sul computer il gruppo «Altri file» vive nel suo pannello: il bottone del piede e la voce PNG (già in vista nel piede) non servono */
 .pdf-export:not(.m1) .pdf-exp-actions>.pdf-altri{display:none}
@@ -4967,6 +4967,29 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
 .pdf-export:not(.m1) .px-pulsanti>.px-altre{flex:1 1 0;min-width:0}
 .pdf-export:not(.m1) #pdfAltre .px-altre-sub{display:none}
 .pdf-export:not(.m1) .px-pulsanti>.px-altre>summary{height:100%;box-sizing:border-box}
+
+/* ============ ESPORTA A PULSANTI, lotto 2 (12/12/2026) ============
+   «Formato e scala» e «Nome e versione»: pannello CORTO in alto a destra; l'anteprima resta sotto, più piccola (la misura del pannello la mette JS in --px-pan-h). */
+.px-riga-top{align-items:flex-start}
+.px-riga-top>.px-col{flex:0 0 auto}
+.px-riga-top>.pdf-optrow{flex:1 1 0;min-width:0}
+.px-altre-in.px-sez{gap:8px}
+@media (min-width:881px), (min-width:721px) and (min-height:501px){
+  .pdf-export:not(.m1) .px-corto[open] .px-altre-in{bottom:auto;height:auto;max-height:100%;display:flex;flex-direction:column}
+  .pdf-export:not(.m1).px-corto-on .pdf-exp-main{padding-top:var(--px-pan-h,0px);box-sizing:border-box}
+  .pdf-export:not(.m1).px-corto-on .pdf-sheet{min-height:0;--px-prev-h:max(120px,calc(54vh - 32px - var(--px-pan-h,0px)))}
+}
+@media (max-width:720px), (max-width:880px) and (max-height:500px){
+  /* telefono: gli stessi pannelli restano elenchi dentro «Opzioni», come le righe di prima */
+  .pdf-export.m1 .px-altre .px-altre-in.px-sez{display:flex;flex-direction:column;gap:6px}
+}
+@media (min-width:881px), (min-width:721px) and (min-height:501px){
+  /* pannello corto: «Fatto» in alto a destra sopra il contenuto (non una riga a sé), spazi più stretti: l'anteprima sotto resta alta */
+  .pdf-export:not(.m1) .px-corto[open] .px-altre-in{padding:10px 12px;gap:6px}
+  .pdf-export:not(.m1) .px-corto[open] .px-bar{position:absolute;top:0;right:0;margin:0;padding:0;border:0;background:none;z-index:1}
+  .pdf-export:not(.m1) .px-corto[open] .px-bar .px-tabs-fatto{min-height:28px;padding:0 10px;font-size:13px;border-radius:0 var(--r-md) 0 var(--r-md)}
+  .pdf-export:not(.m1) .px-corto[open] .px-altre-in>.px-bar+:is(.px-riga,.px-nota){padding-right:76px}
+}
 /* ============ ESPORTA: RIFINITURE DELLA FINESTRA (13/12/2026, segnalazione di Simone con due schermate) ============
    Solo aspetto della finestra: nessun PDF cambia. Misurato con test/e2e-esporta/finestra-ui.mjs (984 = schermo da 1476 px con zoom 150%, 1180, 1280, 1440, 1480, 1920, 390). */
 /* 1-2. «Altre opzioni» col contatore («2 cambiate») e «Altri file» restano una riga di due pulsanti: il contatore va a capo DENTRO il pulsante se non c'è posto, mai sopra il vicino */
@@ -4999,6 +5022,23 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
 body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin:14px 0 4px;padding:12px 16px;background:var(--surface);border:1px solid var(--border);border-radius:12px}
 #mActions .m3-invito p{flex:1;min-width:0;margin:0;font-size:14px;line-height:1.4;color:var(--text-2)}
 #mActions .m3-invito-b{flex:0 0 auto;min-height:44px;padding:0 14px;border:1px solid var(--border-strong);border-radius:10px;background:var(--bg);font:600 14px var(--font-ui);color:var(--accent);cursor:pointer}
+
+/* ============ ESPORTA A PULSANTI, lotto 3 (12/12/2026): via le scritte piccole ============
+   Computer: nella finestra Esporta nessun testo sotto i 13 px e, a pannelli chiusi, nessuna frase di spiegazione. Le spiegazioni stanno dentro i pannelli (13 px);
+   i sottotitoli delle due scelte e la riga delle pagine restano per i lettori di schermo (nascosti alla vista). Telefono: lotto 4. */
+.px-nota{display:none}
+.pdf-export:not(.m1) .pdf-exp-hint{display:none}
+.pdf-export:not(.m1) .pdf-sc small,.pdf-export:not(.m1) .pdf-sc-riep{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.pdf-export:not(.m1) .pdf-side-h{font-size:13px}
+.pdf-export:not(.m1) .px-altre-in :is(label,small,.hdr-saved,.lbl-note,.px-dove,.px-nota,.pdf-diff-m,.pdf-all-st,.px-n){font-size:13px}
+.pdf-export:not(.m1) .px-altre-in .px-nota{display:block;color:var(--text-2);line-height:1.35}
+.pdf-export:not(.m1) #pdfFileName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pdf-export:not(.m1) #pdfListaFmt label,.pdf-export:not(.m1) #pdfOutFmt label,.pdf-export:not(.m1) #pdfCambiFmt label{font-size:13px}
+/* avvisi «fuori dal palco» e «Prima di esportare»: anche da soli (senza la classe px-compatti) restano a 13 px, e i loro pulsanti */
+.pdf-export:not(.m1) #pdfFuoriPalco,.pdf-export:not(.m1) #pdfPrimaDi .nudge,.pdf-export:not(.m1) #pdfFuoriPalco .btn,.pdf-export:not(.m1) #pdfPrimaDi .nudge .btn{font-size:13px}
+@media (min-width:881px), (min-width:721px) and (min-height:501px){
+  .pdf-export:not(.m1) .px-corto[open] .px-altre-in{padding:8px 12px;gap:4px}
+}
 
 /* Lotto 1 «Elenco più pulito» (13/12/2026): una sola azione in vista («Apri») + menu «⋯»; filtro «Prove e bozze»; finestra «Duplica…» */
 .cloudAzioni{position:relative}
@@ -7566,7 +7606,12 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
           <div class="pdf-sc-riep" id="pdfScRiepilogo" role="status" aria-live="polite"></div>
           <div class="pdf-sc-nota" id="pdfScNota" hidden></div>
         </div>
-        <div class="px-sez" id="pxFormato">
+        <!-- ESPORTA A PULSANTI, lotto 2 (12/12/2026): «Formato e scala» e «Nome e versione» sono pulsanti con un pannello CORTO a destra; l'anteprima resta sotto, più piccola. Stessi id e gestori. In «Formato e scala» entrano anche il verso del foglio e l'area stampata (prima in «Altre opzioni → Disegno»). -->
+        <details class="px-altre px-corto" id="pxFormato">
+          <summary><span data-t="esporta.formatoEScala">Formato e scala</span><span class="px-n" id="pxFormatoN" hidden></span></summary>
+          <div class="px-altre-in px-sez">
+          <!-- lotto 3 (12/12/2026): la frase «Stampa a 100%» non sta più in testa alla finestra: sta qui, dove si sceglie la scala -->
+          <div class="px-nota" id="pxNotaScala" data-t="esporta.stampaA100Dimensioni">Stampa a 100% / dimensioni reali</div>
           <div class="px-riga">
             <div class="px-col">
 <div>
@@ -7601,10 +7646,42 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
         <div id="pdfScaleCustomRow" hidden style="display:flex;align-items:center;gap:6px;margin-top:6px">
           <span style="font-size:13px;color:var(--text-2)">1:</span>
           <input aria-label="Scala personalizzata" data-t-aria-label="esporta.scalaPersonalizzata" type="number" id="pdfScaleCustom" min="10" max="500" step="1" value="75" style="width:82px" inputmode="numeric">
-          <span style="font-size:12px;color:var(--text-3)">(10–500)</span>
+          <span style="font-size:13px;color:var(--text-3)">(10–500)</span>
         </div>
-        </div>
-        <div class="px-sez" id="pxNomeVer">
+          <div class="px-riga px-riga-top">
+        <div class="px-col" id="pdfOrientCol">
+<div>
+              <label data-t="esporta.orientamento">Orientamento <span class="px-dove" data-t="esporta.sulFoglio">sul foglio</span></label>
+              <!-- «Auto» è il default: sceglie il verso del foglio che stampa il palco più grande, e lo
+                   dichiara nella riga di stato qui sotto. I due chip restano, e vincono sempre. -->
+              <select id="pdfOrient" hidden>
+                <option value="auto" selected data-t="esporta.automatico">Automatico</option>
+                <option value="landscape" data-t="esporta.orizzontale">Orizzontale</option>
+                <option value="portrait" data-t="esporta.verticale">Verticale</option>
+              </select>
+              <div class="chips" data-chips="pdfOrient">
+                <button type="button" data-v="auto" class="on" data-t="esporta.auto">Auto</button>
+                <button type="button" data-v="landscape" data-t="esporta.orizz">Orizz.</button>
+                <button type="button" data-v="portrait" data-t="esporta.vert">Vert.</button>
+              </div>
+            </div>
+          </div>
+          <!-- AREA DI STAMPA (31/07): era il passaggio precedente, una finestra a sé che si attraversava
+               per arrivare qui. Ora è una riga di questa: si legge cosa verrà stampato e si cambia se
+               serve, senza uscire. -->
+          <div class="pdf-optrow" id="pdfAreaRow">
+            <div style="flex:1">
+              <label data-t="esporta.areaStampata">Area stampata</label>
+              <div class="pdf-area-line"><b id="pdfAreaTxt" data-t="esporta.tuttoIlPalco">tutto il palco</b>
+                <button type="button" class="btn" id="pdfAreaBtn" data-t="esporta.cambia">Cambia…</button></div>
+            </div>
+          </div>
+          </div>
+          </div>
+        </details>
+        <details class="px-altre px-corto" id="pxNomeVer">
+          <summary><span data-t="esporta.nomeEVersione">Nome e versione</span><span class="px-n" id="pxNomeVerN" hidden></span></summary>
+          <div class="px-altre-in px-sez">
           <div class="px-riga">
             <div class="px-col px-grow">
               <!-- NOME DEL PROGETTO (11/08): senza nome il file usciva `stage-plot.pdf` e un service che riceve tre rider in una sera si ritrova tre file con lo stesso nome.
@@ -7622,7 +7699,12 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
           <div class="hdr-saved" id="pdfFileName"></div>
           <div class="hdr-saved" id="pdfUltimo" hidden></div>
         <div class="hdr-saved" id="pdfTagliaHint" hidden><span id="pdfTagliaTesto"></span> <button type="button" class="btn" id="pdfTagliaBtn" data-t="esporta.aggiungiAlNome">Aggiungi al nome</button></div>
-        </div>
+        <!-- STATO DEL DOCUMENTO (15/11/2026, S22 parte 1; dicitura scelta da Simone): «Provvisorio» / «Definitivo», facoltativo.
+             Nessuno = documento e nome del file identici a prima. In PRODUZIONE vanno solo i definitivi (regola di Diego, 23/01/2025). -->
+        <label for="pdfStatoDoc" data-t="esporta.statoDelDocumento">Stato del documento <span class="px-dove" data-t="esporta.nelPieENel">nel piè e nel file</span></label>
+        <select id="pdfStatoDoc"><option value="" data-t="esporta.nessuno">Nessuno</option><option value="provvisorio" data-t="esporta.provvisorio">Provvisorio</option><option value="definitivo" data-t="esporta.definitivo">Definitivo</option></select>
+          </div>
+        </details>
         <div id="prodNudge"></div>
         <div id="prodInline" hidden></div>
         <!-- ELEMENTI FUORI DAL PALCO, DETTO DOVE SERVE (02/09). L'audit lo dice da sempre, ma
@@ -7650,10 +7732,6 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
           <summary><span data-t="esporta.altreOpzioni">Altre opzioni</span><small class="px-altre-sub" data-t="esporta.altreOpzioniSub">documento, disegno, pagine</small><span class="px-n" id="pdfAltreN" hidden></span></summary>
           <div class="px-altre-in">
             <div class="px-g" data-t="esporta.documento">Documento</div>
-        <!-- STATO DEL DOCUMENTO (15/11/2026, S22 parte 1; dicitura scelta da Simone): «Provvisorio» / «Definitivo», facoltativo.
-             Nessuno = documento e nome del file identici a prima. In PRODUZIONE vanno solo i definitivi (regola di Diego, 23/01/2025). -->
-        <label for="pdfStatoDoc" data-t="esporta.statoDelDocumento">Stato del documento <span class="px-dove" data-t="esporta.nelPieENel">nel piè e nel file</span></label>
-        <select id="pdfStatoDoc"><option value="" data-t="esporta.nessuno">Nessuno</option><option value="provvisorio" data-t="esporta.provvisorio">Provvisorio</option><option value="definitivo" data-t="esporta.definitivo">Definitivo</option></select>
         <div class="hdr-saved" id="pdfVersioneFrase" data-t="esporta.versioneIlNumeroV1">Versione = il numero (v1, v2…) scritto sul PDF. Per un'altra disposizione della stessa serata usa «+ Versione»; per un altro progetto, «Duplica come nuovo progetto».</div>
         <!-- FORMATO DELLA CHANNEL LIST (12/11/2026): Semplice (di sempre) o Service (pagine da 32/48, A4 orizzontale). Impostazione dell'export, non del progetto. -->
         <div id="pdfListaFmt" hidden>
@@ -7678,33 +7756,6 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
           <select id="pdfOutFormato"><option value="semplice" selected data-t="esporta.semplice">Semplice</option><option value="service" data-t="esporta.service">Service</option></select>
         </div>
             <div class="px-g" data-t="esporta.disegno">Disegno</div>
-        <div class="px-col" id="pdfOrientCol">
-<div>
-            <label data-t="esporta.orientamento">Orientamento <span class="px-dove" data-t="esporta.sulFoglio">sul foglio</span></label>
-            <!-- «Auto» è il default: sceglie il verso del foglio che stampa il palco più grande, e lo
-                 dichiara nella riga di stato qui sotto. I due chip restano, e vincono sempre. -->
-            <select id="pdfOrient" hidden>
-              <option value="auto" selected data-t="esporta.automatico">Automatico</option>
-              <option value="landscape" data-t="esporta.orizzontale">Orizzontale</option>
-              <option value="portrait" data-t="esporta.verticale">Verticale</option>
-            </select>
-            <div class="chips" data-chips="pdfOrient">
-              <button type="button" data-v="auto" class="on" data-t="esporta.auto">Auto</button>
-              <button type="button" data-v="landscape" data-t="esporta.orizz">Orizz.</button>
-              <button type="button" data-v="portrait" data-t="esporta.vert">Vert.</button>
-            </div>
-          </div>
-        </div>
-        <!-- AREA DI STAMPA (31/07): era il passaggio precedente, una finestra a sé che si attraversava
-             per arrivare qui. Ora è una riga di questa: si legge cosa verrà stampato e si cambia se
-             serve, senza uscire. -->
-        <div class="pdf-optrow" id="pdfAreaRow">
-          <div style="flex:1">
-            <label data-t="esporta.areaStampata">Area stampata</label>
-            <div class="pdf-area-line"><b id="pdfAreaTxt" data-t="esporta.tuttoIlPalco">tutto il palco</b>
-              <button type="button" class="btn" id="pdfAreaBtn" data-t="esporta.cambia">Cambia…</button></div>
-          </div>
-        </div>
         <div id="pdfMisStileRow"><label for="pdfMisStile" data-t="esporta.stileDelleMisure">Stile delle misure <small class="lbl-note" data-t="esporta.pedaneQuoteEPalco">— pedane, quote e palco, in tutte le pagine</small></label>
           <select id="pdfMisStile"><option value="std" selected data-t="esporta.stileMisuraEsteso">12 × 2 m · h40 (come sempre)</option><option value="mx" data-t="esporta.stileMisuraCompatto">12mX2mX40cm</option><option value="xh">12x2 H40</option><option value="mt" data-t="esporta.stileMisuraTesto">mt 12 x 2 x h 0,40</option></select></div>
         <label class="chk" id="pdfFamColRow" title="Sotto fari, spie e stage box compare un alone colorato (fari gialli, spie azzurre, stage box verdi), con un tratto diverso per ogni famiglia: si legge anche in bianco e nero." data-t-title="esporta.sottoFariSpieE" data-t="esporta.colorePerFamiglia"><input type="checkbox" id="pdfFamCol"> Colore per famiglia <small class="lbl-note" data-t="esporta.fariSpieStageBox">— fari, spie, stage box; anche nei PDF</small></label>
