@@ -709,12 +709,53 @@ function leggioLamp(y){
   /* lucetta da leggio (tipo Littlelite): braccetto dal bordo alto della mensola + testa illuminata (ambra) */
   return lin(0,y-8,0,y-17,'ic thin')+bar(0,y-19,16,5,'ic fBlack',2)+'<circle cx="0" cy="'+(y-19)+'" r="2.3" fill="#f4c430"/>';
 }
+/* SIGLA SUL LEGGIO (Simone, 13/12/2026: «quando hanno il leggio l'etichetta è bianca sul leggio ed è sempre la sigla»): l'elemento con il
+   suo leggio porta la SIGLA (Vln I.1, Vla 2, Cl…) in bianco sulla mensola nera, dritta; senza leggio il nome resta vicino alla figura.
+   Entra se, al corpo che la mensola (50×16 cm) permette, il testo resta leggibile: a schermo ≥ 6 cm, in stampa ≥ 6 pt sul foglio
+   (a 1:50 sono 10,6 cm, a 1:100 21 cm: la mensola non basta e il nome torna accanto alla figura). Nome scritto a mano: sulla mensola va la
+   sigla (abbr o automatica), il nome intero resta nelle liste. Nota o montaggio sul nome, elemento specchiato, nome nascosto: come prima. */
+/* INTERRUTTORE «come sta la sigla sul leggio» (proposta alla decisione di Simone, 13/12/2026): «dritta» (di serie) = dritta sul foglio, se la mensola girata la contiene, altrimenti nome accanto
+   alla figura; «lungo» = lungo la mensola, ruotata con il leggio ma mai capovolta (resta fra −90° e +90°), così anche gli archi su un arco coi leggii girati di 20-60° la portano.
+   Non è ancora un'opzione del progetto né del pannello: si cambia da qui (o dal banco di prova) finché Simone non sceglie. */
+var LEGGIO_SIGLA_MODO="lungo";
+var LEGGIO_SIGLA_PT_MIN=5.5;   /* sulla carta: sotto, il nome torna accanto alla figura (il resto dell'app avvisa sotto i 6 pt: qui la mensola è piccola e il testo in grassetto) */
+var _leggioSigla=null, _leggioSiglaF=null, _leggioSiglaUsate=0, _leggioSiglaFlip=false, _leggioSiglaOff=false;
+function leggioSiglaPer(it){
+  if(_leggioSiglaOff || !it || it.leggio!==true || it.mir || it.labelMode==="hidden" || (_luciCodici && _luciCodici[it.id])) return null;
+  var t=TYPES[it.type]||{};
+  if(t.innerLabel || GAZ_TYPES[it.type] || it.diFor || it.type==="custom" || it.type==="testo" || it.type==="forma" || it.type==="metro") return null;
+  if(mountNote(it) || noteOf(it)) return null;
+  if(!(it.lblSize==null || it.lblSize>0)) return null;   /* corpo 0 = nome spento dall'utente */
+  var isDbl = it.doppia===true || !!DOUBLE_TYPES[it.type];
+  var tt=lblTesti(Object.assign({}, it, {labelMode:"abbr"}));
+  /* la doppia ha UN leggio per i due esecutori: ci va la sigla della coppia («Vln I 1-2»); senza intervallo nel nome, il nome resta accanto alle figure */
+  var cand=isDbl ? (nomiDoppia(it.label) ? [it.abbr || abbrOf({type:it.type, label:it.label})] : []) : [tt[0]];   /* una sola forma: «Vln I.1», in coppia «Vln I 1-2» (Simone, 13/12/2026) */
+  cand=cand.filter(function(x){ return !!x; }); if(!cand.length) return null;
+  var K=(window.__sceneTextK>0 ? window.__sceneTextK : 1);
+  var stampa=!!window.__scenePrint, N=stampa ? ((_pdfNUltimo>0 && Math.abs(pdfTextK(_pdfNUltimo)-K)<0.01) ? _pdfNUltimo : K*CORPO_RIF) : 0;
+  var minimo=stampa ? LEGGIO_SIGLA_PT_MIN*25.4/72*N/10 : 6, w=0, testi=null, len=String(cand[0]).length;
+  /* il testo sta SEMPRE dritto sul foglio: la mensola (50×16 cm) gira con l'elemento, quindi si cerca il corpo più grande per cui il rettangolo
+     del testo, dritto, sta dentro la mensola girata; a 90° la mensola è larga 16 cm e la sigla non ci sta: resta accanto alla figura */
+  var lungo=(LEGGIO_SIGLA_MODO==="lungo"), rotN=(((+it.rot||0)%360)+360)%360;
+  var th=lungo ? 0 : ((+it.rot||0)*Math.PI/180), co=Math.cos(th), si=Math.sin(th);   /* «lungo»: il testo segue la mensola, quindi si prova con la mensola dritta */
+  for(var f=14; f>=minimo-1e-6 && !testi; f-=0.25){
+    var hw=len*0.55*f/2, hh=0.36*f*1.0, ok=true;
+    [[hw,hh],[hw,-hh],[-hw,hh],[-hw,-hh]].forEach(function(c){ if(Math.abs(c[0]*co+c[1]*si)>24.6 || Math.abs(-c[0]*si+c[1]*co)>7.5) ok=false; });
+    if(ok){ w=f; testi=[cand[0]]; }
+  }
+  if(!testi) return null;
+  return {testi:testi, w:w, px:w/K, giro:lungo ? ((rotN>90.5 && rotN<269.5) ? 180 : 0) : rotN};   /* giro = gradi di contro-rotazione: dritta = tutto l'angolo; lungo = 0, o 180 se la mensola sarebbe capovolta */
+}
 function leggioGlyph(y){
   y=(y||2)+_leggioDistOn;   /* distanza regolata dall'utente (0 = standard), vedi leggioDist */
   /* tripode a 3 gambe (base ~32 cm) + colonna + mensola 50×16 (Manhasset Symphony) */
   var s=lin(0,y-8,-16,y+13,'ic thin')+lin(0,y-8,0,y+14,'ic thin')+lin(0,y-8,16,y+13,'ic thin')+
     circ(0,y-8,2.6,'ic fill')+
     bar(0,y,50,16,'ic fBlack',2);
+  if(_leggioSigla && _leggioSiglaUsate<_leggioSigla.length){   /* SIGLA BIANCA SUL LEGGIO (13/12/2026): vedi leggioSiglaPer */
+    var _sw=_leggioSiglaF.w, _st=_leggioSigla[_leggioSiglaUsate++];
+    s+='<text class="lbl-leg" x="0" y="'+(+(y+0.36*_sw).toFixed(2))+'"'+(_leggioSiglaFlip?' transform="rotate('+(-_leggioSiglaFlip)+' 0 '+y+')"':'')+' style="font-size:'+_leggioSiglaF.px.toFixed(2)+'px;fill:#fff;stroke:none;font-weight:700;text-anchor:middle;pointer-events:none">'+esc(_st)+'</text>';
+  }
   if(_lucettaOn) s+=leggioLamp(y);
   return s;
 }
@@ -6293,6 +6334,8 @@ function confirmDeleteVariant(id){
 /* In viewer condiviso e sessione consulenza (?view=) lo stato mostrato è il documento di QUALCUN ALTRO:
    non deve toccare il localStorage, che il boot ripristina come documento dell'utente (altrimenti al
    ritorno sulla home ci si ritrova il progetto altrui come proprio, e l'autosave ne creerebbe una copia cloud). */
+/* «consulenza» per il PDF: il segnale di consulenza, tranne quando il PDF esce dal link «progetto» (Scarica PDF dal link), che deve produrre le stesse pagine dell'autore */
+function consultPdf(){ return !!window.__consultMode && window.__pdfLinkProgetto!==true; }
 function foreignDoc(){ return !!window.__consultMode || document.body.classList.contains("viewmode"); }
 /* ===== BLOCCO PROGETTI: sola-lettura del progetto cloud bloccato (spec 13/07) =====
    window.__projLocked = il progetto cloud APERTO è bloccato → editor sola-lettura.
@@ -11154,7 +11197,7 @@ function sanitizeItems(arr){
     else if(o.type==="ostacolo" && ostacoloHPulita(o.h)) it.h=ostacoloHPulita(o.h);   /* ostacolo: quota opzionale */
     if(isHangStruct(it) && o.rig && typeof o.rig==="object") it.rig=rigPulita(o.rig);   /* americana/truss numerata (A4): {n?, h?} ripulito */
     if(Object.prototype.hasOwnProperty.call(COMP,o.type)) it.parts=o.parts?compClone(o.parts):compClone(COMP[o.type].defParts);
-    ["sedia","leggio","doppia","sep","ampli","pedaliera","donna","mano","nomic","micMode","z","vsec","label2","perChi","podio","sgab","grp","distOf","distType","aggancia","dimSide","lblSize","plCh","dvsPro","dvsNet","dvsSr","dvsLat","ifaceId","panca","flat","lblAbove","labelMode","abbr","opacity","zoneMic","zoneName","look","mir","rampType","stereo","miking","mic","micType","lucetta","leggioDist","poltrona","diCh","lineStereo","diType","diSchema","diMultiCh","diLook","micPos","balOut","pedXlr","ampMic","ampDi","strMic","tapLine","_chain","shape","shapeStyle","pasUso","pasVerso","fill","align","headMic","platea","fila","posto","settore","orOk","dAuto","gv","fig","posa","spess"].forEach(function(k){ if(o[k]!=null) it[k]=o[k]; });
+    ["sedia","leggio","doppia","sep","ampli","pedaliera","donna","mano","nomic","micMode","z","vsec","label2","perChi","podio","sgab","grp","distOf","distType","aggancia","dimSide","lblSize","lblOff","plCh","dvsPro","dvsNet","dvsSr","dvsLat","ifaceId","panca","flat","lblAbove","labelMode","abbr","opacity","zoneMic","zoneName","look","mir","rampType","stereo","miking","mic","micType","lucetta","leggioDist","poltrona","diCh","lineStereo","diType","diSchema","diMultiCh","diLook","micPos","balOut","pedXlr","ampMic","ampDi","strMic","tapLine","_chain","shape","shapeStyle","pasUso","pasVerso","fill","align","headMic","platea","fila","posto","settore","orOk","dAuto","gv","fig","posa","spess"].forEach(function(k){ if(o[k]!=null) it[k]=o[k]; });
     if(it.spess!=null){ var _sp=Math.round((+it.spess)*100)/100; if(it.type==="pedanaarco" && isFinite(_sp) && _sp>0) it.spess=_sp; else delete it.spess; }   /* spessore della fascia ad arco (20/11/2026): solo sulla pedana ad arco, > 0; assente = pieno */
     if(it.type==="pedanaarco") arcoNormalizza(it);   /* freccia ≤ mezza corda, spessore ≤ massimo: anche per i file scritti a mano */
     if(it.type!=="tastiera" || it.fig!==true) delete it.fig;   /* fig: solo la Tastiera nata col tastierista (20/11/2026) */
@@ -15714,10 +15757,32 @@ function custArteConPezzi(it, ext, fszK){
   return (y0===ext.y0 && y1===ext.y1) ? ext : {x0:ext.x0, y0:y0, x1:ext.x1, y1:y1};
 }
 /* baseline del nome, nel frame dell'elemento (non ruotato) */
+/* DISTANZA DEL NOME (13/12/2026, Simone: «uno slider per allontanare l'etichetta»): `lblOff` = centimetri in più (o in meno, fino al solo stacco)
+   verso l'esterno del disegno. Assente = 0 = il nome a filo di sempre (progetti e PDF esistenti identici). È una scelta per elemento, nel pannello. */
+var LBL_OFF_MIN=-20, LBL_OFF_MAX=100;
+function lblOffOf(it){ var n=Math.round(+(it && it.lblOff)); return isFinite(n) ? Math.max(LBL_OFF_MIN, Math.min(LBL_OFF_MAX, n)) : 0; }
+/* il nome non esce mai dal palco: se allontanandolo oltre il bordo finirebbe fuori (o nella zona PUBBLICO / FONDO PALCO), la distanza si ferma prima */
+function lblOffNelPalco(it, fszK, base, off){
+  if(!(off>0) || !it || !isFinite(it.x) || !isFinite(it.y)) return off;
+  try{
+    var bl=(typeof stageBlocks==="function") ? stageBlocks() : [], x0=1e9, y0=1e9, x1=-1e9, y1=-1e9;
+    bl.forEach(function(b){ var bx0=b.x, bx1=b.x+b.w, by0=b.y, by1=b.y+b.d;
+      if(b.pts && b.pts.length){ var xs=b.pts.map(function(q){return q[0];}), ys=b.pts.map(function(q){return q[1];}); bx0=b.x+Math.min.apply(null,xs); bx1=b.x+Math.max.apply(null,xs); by0=b.y+Math.min.apply(null,ys); by1=b.y+Math.max.apply(null,ys); }
+      x0=Math.min(x0,bx0); y0=Math.min(y0,by0); x1=Math.max(x1,bx1); y1=Math.max(y1,by1); });
+    if(!(x1>x0 && y1>y0)) return off;
+    var r=(+it.rot||0)*Math.PI/180, sn=Math.sin(r), cs=Math.cos(r), m=fszK*0.8, sg=lblSopraDi(it) ? -1 : 1;
+    function dentro(o){ var ly=base+sg*o, wx=it.x-ly*sn, wy=it.y+ly*cs; return wx>=x0+m && wx<=x1-m && wy>=y0+m && wy<=y1-m; }
+    if(!dentro(0)) return 0;   /* già al bordo: il nome resta dov'è, non si insegue */
+    var o=off; while(o>0 && !dentro(o)) o-=2;
+    return Math.max(0,o);
+  }catch(e){ return off; }
+}
 function lblBaseY(it, fszK, ext){
   ext=lblArteConDi(it, ext||arteDi(it), fszK);
-  var g=lblStacco(fszK);
-  return lblSopraDi(it) ? (ext.y0 - g - fszK*0.25) : (ext.y1 + g + fszK*0.72);
+  var g=lblStacco(fszK), off=Math.max(lblOffOf(it), -g);   /* mai dentro il disegno: in avvicinamento resta almeno il pelo */
+  var sopra=lblSopraDi(it), base=sopra ? (ext.y0 - g - fszK*0.25) : (ext.y1 + g + fszK*0.72);
+  if(off>0) off=lblOffNelPalco(it, fszK, base, off);
+  return sopra ? (base - off) : (base + off);
 }
 /* NOMI CHE NON SI CAPOVOLGONO (06/10/2026, impianto a 8 casse G1–G8 attorno al pubblico: quelle girate di
    180° avevano il nome a testa in giù). Il nome gira con l'elemento, quindi con l'elemento a 180° (o
@@ -16269,6 +16334,8 @@ function itemMarkup(it){
   var lb='';   /* i NOMI: nella scena vanno nel livello sopra tutto (#layLbl), vedi _lblSink */
   _lucettaOn = (it.lucetta===true);   /* lucetta leggio: valida per tutti i leggioGlyph disegnati da questo elemento (draw + accessori) */
   _leggioDistOn = leggioDistSupported(it) ? leggioDist(it) : 0;   /* distanza del leggio regolata (05/11/2026): torna a 0 dopo gli accessori */
+  var _sgl=leggioSiglaPer(it);
+  _leggioSigla=_sgl ? _sgl.testi.slice() : null; _leggioSiglaF=_sgl; _leggioSiglaUsate=0; _leggioSiglaFlip=_sgl ? _sgl.giro : 0;   /* gradi: il testo si contro-ruota (dritta) o si rigira se la mensola sarebbe capovolta (lungo) */
   var _cs = it.type==="custshape";   /* forme dell'editor: margini in PIXEL — su una superficie di 20 cm, 8 cm d'aria coprivano le forme vicine */
   var _pv = (!_cs && typeof proVista==="function") ? proVista(it) : it;   /* 18/11: modello certo con misura di scheda → area di clic e riquadro sulla misura DISEGNATA */
   var hw = _cs ? it.w/2 + hSize(6) : Math.max(_pv.w,70)/2 + 8, hd = _cs ? it.d/2 + hSize(6) : Math.max(_pv.d,30)/2 + 8;   /* area di click generosa */
@@ -16341,14 +16408,25 @@ function itemMarkup(it){
   }
   if(it.leggio===true && leggioExtra(it)) s += '<g transform="translate(0,'+leggioExtraY(it)+')'+(leggioExtraY(it)<0?' rotate(180)':'')+'">'+leggioGlyph(0)+'</g>';   /* leggio generico: arpa, piani, organi, percussioni, mallet… (off di default, davanti allo strumento) */
   _leggioDistOn = 0;   /* finiti gli accessori: nessun altro leggioGlyph (anteprime, catalogo, leggio a sé) eredita la distanza */
+  var _sigSuLeggio = !!(_sgl && _leggioSiglaUsate===_sgl.testi.length);   /* tutte le sigle sono sulle mensole: il nome accanto alla figura non serve */
+  _leggioSigla=null; _leggioSiglaF=null;
+  if(_sgl && !_sigSuLeggio && !_leggioSiglaOff){   /* i leggii disegnati non sono quanti le sigle (tipo con più/meno mensole): niente sigle a metà, si ridisegna col nome accanto alla figura */
+    _leggioSiglaOff=true; try{ return itemMarkup(it); } finally{ _leggioSiglaOff=false; } }
   if(t.riser || it.type==="scala" || ostacoloConH(it)){                  /* quota pedana sul lato scelto/auto (più visibile); la scala dice altezza e gradini (11/11), di serie sopra */
-    var dimT=t.riser ? pedQuotaTesto(it, misPedana(it.w, it.d, it.h, misN(it.w)+'×'+misN(it.d)+' m · h'+(+(+it.h).toFixed(1)))+quotaDaTerraTesto(it)+misuraDaConfTesto(it)) : (it.type==="ostacolo" ? pedQuotaTesto(it, misPedana(it.w, it.d, it.h, misN(it.w)+'×'+misN(it.d)+' m · h'+Math.round(it.h)+' cm')) : scalaQuota(it)), rside=(t.riser||it.type==="ostacolo") ? riserDimSide(it) : scalaDimSide(it), roff=12, rdx=0, rdy=0, ranc='middle', rtr='', rang=0;
+    var dimT=t.riser ? pedQuotaTesto(it, misPedana(it.w, it.d, it.h, misN(it.w)+'×'+misN(it.d)+' m · h'+(+(+it.h).toFixed(1)))+quotaDaTerraTesto(it)+misuraDaConfTesto(it)) : (it.type==="ostacolo" ? pedQuotaTesto(it, misPedana(it.w, it.d, it.h, misN(it.w)+'×'+misN(it.d)+' m · h'+Math.round(it.h)+' cm')) : scalaQuota(it)), rside=(t.riser||it.type==="ostacolo") ? riserDimSide(it) : scalaDimSide(it), roff=(it.type==="scala" && scalaV2(it) ? 16 : 12), rdx=0, rdy=0, ranc='middle', rtr='', rang=0;
     if(it.type==='pedanaarco') dimT=pedQuotaTesto(it, arcoQuotaTesto(it)+quotaDaTerraTesto(it)+misuraDaConfTesto(it));   /* pedana ad arco (20/11/2026): «arco corda × freccia · h» */
     if(dimT===null){ /* misura nascosta (20/11): solo il disegno, le liste la tengono */ }
     else if(rside==="top"){ rdy=(_arcoB ? _arcoB.y0 : -(it.d/2))-roff; }   /* ad arco con fascia: la quota sopra la figura vera (la fascia sporge dal rettangolo) */
     else if(rside==="bottom"){ rdy=(it.d/2)+roff+9; }
     else if(rside==="left"){ rdx=-(it.w/2)-roff; ranc='middle'; rang=-90; }   /* ruotata, legge lungo il lato sx */
     else { rdx=(it.w/2)+roff; ranc='middle'; rang=90; }                       /* ruotata, lato dx */
+    /* QUOTA DELLA SCALA FUORI DALLA PEDANA E DAL RIQUADRO (12/12/2026, rilettura Opus di #287): «h60 · 2 gradini + pedana» è più lunga della scala
+       (60 cm) e, centrata, saliva sul bordo della pedana a cui è appoggiata e sfiorava il riquadro. Ora sta a 16 cm dal lato e scivola lungo la
+       scala, via dalla pedana (il lato −y locale), finché il suo inizio non è a filo del bordo di attacco: mai sopra la pedana. */
+    if(it.type==="scala" && scalaV2(it) && dimT!==null && (rside==="left" || rside==="right")){   /* solo le scale nuove (gv:2): le vecchie restano identiche a prima */
+      var _lq=String(dimT).length*6.2;   /* corpo 12: ~6 cm a carattere */
+      if(_lq>it.d) rdy=(_lq-it.d)/2+4;
+    }
     rtr=lblCapTr(!_sceneRuota && lblCapovolto((it.rot||0)+rang), rang, rdx, rdy, 12, true);   /* 06/10: la quota non si capovolge con la pedana girata */
     if(dimT!==null) lb += '<text class="lbl sub" x="'+rdx+'" y="'+rdy+'" text-anchor="'+ranc+'"'+rtr+'>'+dimT+'</text>';
   }
@@ -16365,7 +16443,7 @@ function itemMarkup(it){
   var _hid = (it.labelMode==='hidden') && !_lc;
   var fsz0 = _hid ? 0 : ((it.lblSize==null || (_lc && !(it.lblSize>0))) ? 14 : it.lblSize);   /* 0 = nascosta; 'hidden' = nome nascosto per questo elemento */
   if(_lblCima && _lblSchermo) delete _lblCima[it.id];   /* si riscrive qui sotto solo se il nome sta sopra e si vede */
-  if(!t.innerLabel && !GAZ_TYPES[it.type] && fsz0>0){   /* coperture: etichetta unica gestita a parte (nome+dim, lato scelto) */
+  if(!t.innerLabel && !GAZ_TYPES[it.type] && fsz0>0 && !_sigSuLeggio){   /* coperture: etichetta unica gestita a parte (nome+dim, lato scelto) */
     var fsz = fsz0;                             /* dimensione etichetta regolabile (cm reali) */
     var fst = ' style="font-size:'+fsz+'px"';
     /* VISTA RUOTATA DEL TELEFONO (13/09): la scena gira di -90°, e ogni nome girerebbe con lei. Qui si
@@ -16412,7 +16490,8 @@ function itemMarkup(it){
        footprint: largo di lato, e dentro il leggio davanti. */
     var _rr = (it.rot||0)*Math.PI/180, _ux = -Math.cos(_rr), _uy = Math.sin(_rr);
     var _Rd = Math.max(_extD.x0*_ux, _extD.x1*_ux) + Math.max(_extD.y0*_uy, _extD.y1*_uy);
-    var _lxR = Math.round(_ux*(_Rd+lblStacco(fszK))*10)/10, _lyR = Math.round(_uy*(_Rd+lblStacco(fszK))*10)/10;
+    var _offT = Math.max(lblOffOf(it), -lblStacco(fszK));
+    var _lxR = Math.round(_ux*(_Rd+lblStacco(fszK)+_offT)*10)/10, _lyR = Math.round(_uy*(_Rd+lblStacco(fszK)+_offT)*10)/10;
     if(_sceneRuota){ _orY = Math.round(_uy*_Rd*10)/10; }
     var _orX = _sceneRuota ? Math.round(_ux*_Rd*10)/10 : 0;
     /* la DI scrive di lato, la pedana ha la quota sopra, la doppia girata al telefono mette i due nomi in
@@ -21656,14 +21735,14 @@ function scalaDimSide(it){
 }
 function scalaQuota(it){
   var h=scalaH(it);
-  if(scalaV2(it)){ var p=scalaPedateV2(h); return misQuota(h, 'h'+h)+' · '+(p===0 ? 'nessun gradino' : p+(p===1?' gradino':' gradini')+' + pedana'); }
+  if(scalaV2(it)){ var p=scalaPedateV2(h); return misQuota(h, 'h'+h)+' · '+(p===0 ? 'basta 1 alzata' : p+(p===1?' gradino':' gradini')+' + pedana'); }
   var n=scalaGradini(h); return misQuota(h, 'h'+h)+' · '+n+(n===1?' gradino':' gradini'); }
 /* testo per il service: entrambe le convenzioni dei cataloghi («2 gradini + pedana» = «3 alzate da 20 cm»; Svelt: la piattaforma è gradino) */
 function scalaDescrizione(it){
   var h=scalaH(it);
   if(!scalaV2(it)){ var n=scalaGradini(h); return n+(n===1?" gradino":" gradini"); }
   var p=scalaPedateV2(h), a=scalaAlzate(h), al=Math.round(h/a*10)/10;
-  return (p===0 ? "nessun gradino" : p+(p===1?" gradino":" gradini")+" + pedana")+", "+a+(a===1?" alzata":" alzate")+" da "+String(al).replace(".",",")+" cm"+(a>=3?", corrimano consigliato":"");
+  return (p===0 ? "nessun gradino" : p+(p===1?" gradino":" gradini")+" + pedana")+", "+a+(a===1?" alzata":" alzate")+" da "+docLen(al, String(al).replace(".",",")+" cm")+(a>=3?", corrimano consigliato":"");   /* l'alzata nell'unità del documento: metri/cm, piedi o entrambi (12/12/2026) */
 }
 function itemAabb(it, pad){
   if(it.type==="pedanaarco") return arcoAabb(it, pad||0);   /* ingombro VERO della figura (fascia compresa), non il rettangolo corda×freccia */
@@ -21805,7 +21884,7 @@ function auditEngine(){
   /* "Mixer FOH non specificato" rimosso: il mixer è un dato opzionale (per ora fuori dal pannello) */
   /* T1 — controlli residui: la lista derivata previene già doppioni/numerazione/48V-default; qui gli errori che
      l'utente può ancora introdurre nella channel list MANUALE (state.inputs) o dimenticando frequenze/monitor. */
-  var _manuale=window.__consultMode ? (state.inputs||[]) : [];   /* revisione 25/09: fuori dalla consulenza il documento consegnato usa i canali ricavati; la lista manuale non va giudicata al loro posto */
+  var _manuale=consultPdf() ? (state.inputs||[]) : [];   /* revisione 25/09: fuori dalla consulenza il documento consegnato usa i canali ricavati; la lista manuale non va giudicata al loro posto */
   var badP48=_manuale.filter(function(r){ return r && r.p48 && r.src && String(r.src).trim() && r.mic && String(r.mic).trim() && !micInfo(r.mic).p48; });
   if(badP48.length) add("warn", badP48.length+(badP48.length===1?" canale ha":" canali hanno")+" il +48V su un mic/DI che non lo richiede (dinamico o wireless).","Audio","Il phantom è inutile e su alcuni radiomicrofoni può essere dannoso: rimuovilo.",{label:"Togli 48V",run:auditFix48V});
   /* EQUIPMENT INTELLIGENCE: ribbon PASSIVO dal modello (es. Royer R-121, dato ribbon_danger dal datasheet)
@@ -24418,6 +24497,7 @@ function renderProps(){
     document.getElementById("grpPuntaRow").style.display = (!window.__projLocked && selItems().some(function(x){ return monFronte(x.type)!==0; })) ? "" : "none";
     document.getElementById("grpLblWrap").style.display="block";
     var cs=(its[0].lblSize==null?14:its[0].lblSize); document.getElementById("grpLblSize").value=cs; document.getElementById("grpLblSizeVal").textContent=cs;
+    var _co=lblOffOf(its[0]); document.getElementById("grpLblOff").value=_co; document.getElementById("grpLblOffVal").textContent=_co;
     /* --- posizione etichetta (solo postazioni con sedia) --- */
     var chairIts=its.filter(function(it){ return !!POSTAZ[it.type] && optSedia(it); });
     document.getElementById("grpLblPosWrap").style.display = chairIts.length ? "block" : "none";
@@ -24606,7 +24686,9 @@ function renderProps(){
   document.getElementById("pLblModeWrap").style.display = inner ? "none" : "block";
   document.getElementById("pLblSizeName").textContent = inner ? "Dimensione testo" : "Dimensione";
   document.getElementById("pLblSize").max = lblSizeMax(it.type);   /* prima del valore: il browser taglierebbe al massimo vecchio */
-  document.getElementById("pLblSizeWrap").style.display = lblSizeAgisce(it) ? "" : "none";   /* 22/11: un cursore che non cambia niente non si mostra (pedane senza nome: segnalazione 0a3770b6) */
+  document.getElementById("pLblSizeWrap").style.display = lblSizeAgisce(it) ? "" : "none";
+  document.getElementById("pLblOffWrap").style.display = (lblSizeAgisce(it) && !inner && !GAZ_TYPES[it.type] && it.type!=="metro") ? "" : "none";   /* distanza del nome dal disegno: non per il testo dentro la casella, né per i nomi che stanno dentro la sagoma */
+  document.getElementById("pLblOff").value = lblOffOf(it); document.getElementById("pLblOffVal").textContent = lblOffOf(it);   /* 22/11: un cursore che non cambia niente non si mostra (pedane senza nome: segnalazione 0a3770b6) */
   document.getElementById("pTxtColorWrap").style.display = (isTxt || it.type==="forma") ? "block" : "none";
   var alw=document.getElementById("pAlignWrap");   /* allineamento: testo libero e testo dentro la forma */
   if(alw){
@@ -25375,7 +25457,7 @@ var ABBR_PRO=[
   ["chitarra acustica","AGtr"],["chitarra elettrica","Gtr"],["chitarra","Gtr"],["chitarrista","Gtr"],
   ["trombone basso","Tbn B"],["contrabbasso","Cb"],["contrabbassi","Cb"],["basso","Bass"],["bassista","Bass"],   /* "trombone basso" e "contrabbasso" prima di "basso" */
   ["sax alto","Sax A"],["sax tenore","Sax T"],["sax baritono","Sax B"],["sax soprano","Sax S"],["sax","Sax"],   /* sigle italiane: Sax A/T/B (non ASax) */
-  ["tromba","Tr"],["trombone","Tbn"],["corno","Cor"],["tuba","Tuba"],["ottavino","Ott"],["flauto","Fl"],["oboe","Ob"],["clarinetto","Cl"],["fagotto","Fg"],   /* Tr (non Tpt), Ott (non Picc) — convenzione italiana */
+  ["corno inglese","C. ingl."],["english horn","C. ingl."],["tromba","Tr"],["trombone","Tbn"],["corno","Cor"],["tuba","Tuba"],["ottavino","Ott"],["flauto","Fl"],["oboe","Ob"],["clarinetto","Cl"],["fagotto","Fg"],   /* Tr (non Tpt), Ott (non Picc) — convenzione italiana */
   ["violoncello","Vc"],["violoncelli","Vc"],["violino","Vln"],["violini","Vln"],["viola","Vla"],["viole","Vla"],["archi","Archi"],["arpa","Arp"],   /* plurali = leggii di sezione del generatore */
   ["direttore","M°"],["leslie","Leslie"],["pedaliera","Pedal"],["dj","DJ"],["panchetta","Panca"],["sgabello","Sgab"],["shield","Shield"],
   ["organo a canne","Org"],["organo hammond","Hmd"],["organo","Org"],["clavicembalo","Cemb"],["pianoforte","Pno"],["stage piano","Pno"],["piano","Pno"],["tastiera","Keys"],["synth","Synth"],["celesta","Cel"],["fisarmonica","Fis"],["controller","Keys"],["spd","Pad"],
@@ -25615,6 +25697,11 @@ document.getElementById("pNote").addEventListener("change", function(){ mutSelSo
 document.getElementById("pLabel2").addEventListener("input", function(){ mutSelSoon(function(it){ it.label2=document.getElementById("pLabel2").value; }); });
 document.getElementById("pLblSize").addEventListener("input", function(){ var v=+document.getElementById("pLblSize").value; document.getElementById("pLblSizeVal").textContent=v; var it=getSel(); if(!it) return; it.lblSize=v; redrawItemNode(it); saveSoon(); });   /* perf: nodo parziale durante il trascinamento */   /* perf (ciclo 8): nodo parziale durante il trascinamento, non render pieno */
 document.getElementById("pLblSize").addEventListener("change", function(){ var it=getSel(); if(it){ _lblSizeAsk=it.id; render(); save(); renderLblSizeAsk(); } });
+/* DISTANZA DEL NOME (13/12/2026): 0 = a filo, come sempre (il campo sparisce dal file) */
+function lblOffImposta(it, v){ v=Math.max(LBL_OFF_MIN, Math.min(LBL_OFF_MAX, Math.round(+v)||0)); if(v) it.lblOff=v; else delete it.lblOff; }
+document.getElementById("pLblOff").addEventListener("input", function(){ var v=+document.getElementById("pLblOff").value; document.getElementById("pLblOffVal").textContent=v; var it=getSel(); if(!it) return; lblOffImposta(it, v); redrawItemNode(it); saveSoon(); });
+document.getElementById("pLblOff").addEventListener("change", function(){ var it=getSel(); if(it){ render(); save(); } });
+document.getElementById("pLblOffReset").addEventListener("click", function(){ mutSel(function(it){ lblOffImposta(it, 0); }); renderProps(); });
 /* «CAMBIO LA DIMENSIONE A TUTTE?» (Simone 29/07) — con dieci quinte sul palco, rifare dieci volte lo
    stesso gesto è lavoro inutile, e il comando «Applica a tutti» accanto all'etichetta bisogna saperlo.
    Quindi lo chiede l'app, ma DOPO il gesto e senza fermare nessuno: una riga che compare sotto lo
@@ -25645,9 +25732,9 @@ function lblSizeSerie(it){
   return 14;
 }
 var SLIDER_SERIE = {
-  pRot:0, pLblSize:function(it){ return lblSizeSerie(it); }, pShapeOp:100, pZoneOp:18, pLegDist:0,
+  pRot:0, pLblOff:0, pLblSize:function(it){ return lblSizeSerie(it); }, pShapeOp:100, pZoneOp:18, pLegDist:0,
   pSep:function(it){ return it ? defSepOf(it) : null; }, pPlCh:function(){ return COMP_CH_DEF; },
-  grpLegDist:0, grpSep:90, grpLblSize:14, grpDistEq:100 };
+  grpLegDist:0, grpLblOff:0, grpSep:90, grpLblSize:14, grpDistEq:100 };
 /* gli slider fuori dal pannello delle proprietà (planimetria) restano com'erano: lo dice il test sorgente, così un cursore nuovo
    non nasce senza che qualcuno abbia deciso il suo valore di serie */
 var SLIDER_SENZA_SERIE = { venueOpacity:1, venueRot:1 };
@@ -27182,7 +27269,7 @@ document.getElementById("grpMirror").addEventListener("click", mirrorSel);
   group("Dettagli tecnici", null, ["pIfaceWrap","pCompIfaceWrap","pModelWrap","pLocInWrap","pUsoWrap","pBmWrap","pLmWrap","pModWrap","pPassWrap","pFinaleChWrap","pPaWrap","pKvaWrap","pWattWrap","pRfWrap","pPmWrap"]);   /* la richiesta di setup NON e' un dettaglio tecnico: e' un'azione verso una persona, e sta con la persona */
   group("Nota", "quello che il disegno non dice", ["pNoMicWrap","pNoteWrap"]);   /* «Nessun microfono» scritto nel file: sempre in vista, non dietro «Mostra tutte le opzioni» */
   group("Disegno", null, ["pLookWrap","pDims","pDimSideWrap","pShapeWrap","pPassaggioWrap","pRugWrap","pTintaWrap","pPuntaWrap","pRotRow",
-        "pLblSizeWrap","pLblSizeAll","pAlignWrap","pTxtColorWrap","pLblPosWrap"]);
+        "pLblSizeWrap","pLblOffWrap","pLblSizeAll","pAlignWrap","pTxtColorWrap","pLblPosWrap"]);
 
   /* ── TELEFONO: le cose da scrivania stanno dietro un bottone (02/09, Simone: «da telefono
      dev'essere possibile inserire icone ed esportare in modo semplice, senza tutte le opzioni
@@ -27576,6 +27663,9 @@ document.getElementById("bGrpZone").addEventListener("click", function(){
 document.getElementById("grpSedia").addEventListener("change", function(){ applyOptAll("sedia", document.getElementById("grpSedia").checked); });
 document.getElementById("grpLeggio").addEventListener("change", function(){ applyOptAll("leggio", document.getElementById("grpLeggio").checked); });
 document.getElementById("grpLblSize").addEventListener("input", function(){ var v=+document.getElementById("grpLblSize").value; document.getElementById("grpLblSizeVal").textContent=v; selItems().forEach(function(it){ it.lblSize=v; }); render(); save(); });
+document.getElementById("grpLblOff").addEventListener("input", function(){ var v=+document.getElementById("grpLblOff").value; document.getElementById("grpLblOffVal").textContent=v; selItems().forEach(function(it){ lblOffImposta(it, v); }); render(); saveSoon(); });
+document.getElementById("grpLblOff").addEventListener("change", function(){ save(); });
+document.getElementById("grpLblOffReset").addEventListener("click", function(){ primaDiAgire(); selItems().forEach(function(it){ lblOffImposta(it, 0); }); render(); save(); renderProps(); });
 document.getElementById("grpLblPosTop").addEventListener("click", function(){ selItems().forEach(function(it){ if(!!POSTAZ[it.type]&&optSedia(it)) it.lblAbove=true; }); render(); save(); renderProps(); });
 document.getElementById("grpLblPosBot").addEventListener("click", function(){ selItems().forEach(function(it){ if(!!POSTAZ[it.type]&&optSedia(it)) it.lblAbove=false; }); render(); save(); renderProps(); });
 function grpDistApply(){
@@ -40269,7 +40359,7 @@ function renderInspectorB(){
        Fonte: la lista instrument-driven (patchList) — state.inputs è la lista manuale della consulenza,
        vuota per l'utente normale (bug ciclo 2: contatore fermo a 0 e avviso capacità mai scattato). */
     var _nCh=0;
-    try{ _nCh = (window.__consultMode && (state.inputs||[]).length) ? state.inputs.length : patchList().rows.length; }catch(e){ _nCh=(state.inputs||[]).length; }
+    try{ _nCh = (consultPdf() && (state.inputs||[]).length) ? state.inputs.length : patchList().rows.length; }catch(e){ _nCh=(state.inputs||[]).length; }
     var _cap=R.capTot||0, _over=(_cap>0 && _nCh>_cap);
     s+=ir("Ingressi", _nCh+" / "+(_cap||"—")+(_over?"  ⚠ stage box insufficiente":""), _over?"insp-over":"");
     if(_over){   /* avviso AZIONABILE (coerente col pattern audit): indica come risolvere e porta lì */
@@ -42156,7 +42246,7 @@ function promptDuplicaVersione(varId){
    Compare nel piè accanto a versione e «1 di N», nella riga luogo · data del cartiglio e nel nome dei file (PDF, PNG, zip). */
 var STATO_DOC_ETICHETTE={provvisorio:"Provvisorio", definitivo:"Definitivo"};
 function statoDocValore(){ var v=state && state.statoDoc; return (v==="provvisorio"||v==="definitivo") ? v : ""; }
-function statoDocEtichetta(){ return STATO_DOC_ETICHETTE[statoDocValore()]||""; }
+function statoDocEtichetta(){ if(window.__pdfLinkSuperata===true) return "Superata"; return STATO_DOC_ETICHETTE[statoDocValore()]||""; }   /* «Scarica PDF» da un link fisso a una versione superata: lo dice il piè e il nome file (13/12) */
 function statoDocImposta(v){
   if(v==="provvisorio"||v==="definitivo") state.statoDoc=v; else delete state.statoDoc;
   if(typeof setEventInputs==="function") setEventInputs();
@@ -43233,8 +43323,10 @@ function pdfStageBox(N, paperKey, orient, cartH){
    band stretta, a 2,45 mm uno scende di mezzo metro di palco e non si capisce piu' di chi sia. 80 e' il
    punto in cui si guadagna un quarto di corpo e gli spostamenti restano sotto i 20 cm. */
 var CORPO_RIF=80;
+var _pdfNUltimo=0;   /* l'ultima scala 1:N chiesta: la legge la sigla sul leggio per sapere quanto è piccola sul foglio (13/12/2026) */
 function pdfTextK(N){
   var n=+N; if(!isFinite(n) || n<=0) return 1;
+  _pdfNUltimo=n;
   /* mai sotto 1 (revisione 25/09): a 1:50 — l'A3 di un palco che in A4 va a 1:100 — il fattore 0,625
      RIMPICCIOLIVA i nomi, e sulla carta restavano 1,75 mm come in A4: passare all'A3, il rimedio che uno si
      aspetta, non cambiava niente. Con 1 i nomi sono 14 cm nel mondo (2,8 mm a 1:50), meno dei 17,5 cm su
@@ -47455,7 +47547,7 @@ function distintaPalco(items){
   if(sc.length){
     var gg={}, gk=[]; sc.forEach(function(x){ var k=scalaDescrizione(x), h=scalaH(x); if(!gg[k]){ gg[k]={n:0, h:h, p:scalaPedate(x), k:k, v2:scalaV2(x)}; gk.push(k); } gg[k].n++; });
     gk.sort(function(a,b){ return (gg[a].h-gg[b].h) || (gg[a].p-gg[b].p) || (a<b?-1:1); });
-    acc.push((sc.length===1?"1 scaletta":sc.length+" scalette")+" ("+gk.map(function(k){ var g=gg[k]; return g.v2 ? g.n+" × scala h"+g.h+" ("+k+")" : g.n+" da "+k; }).join(", ")+")");
+    acc.push((sc.length===1?"1 scaletta":sc.length+" scalette")+" ("+gk.map(function(k){ var g=gg[k]; return g.v2 ? g.n+" × scala "+misQuota(g.h, "h"+g.h)+" ("+k+")" : g.n+" da "+k; }).join(", ")+")");
   }
   var pa=items.filter(function(x){ return x.type==="parapetto"; });
   if(pa.length){ var cm=0; pa.forEach(function(x){ cm+=Math.max(+x.w||0,+x.d||0); }); acc.push("parapetto "+mCm(cm)+" m ("+pa.length+(pa.length===1?" elemento":" elementi")+")"); }
@@ -48242,7 +48334,7 @@ function buildPdfDoc(paperKey, N, orient, header, foglio){   /* foglio (lotto 2)
     doc.__viewFails=_viewFails;
     return _viewChain.then(function(){
       /* PAG 2+ channel list della CONSULENZA (lista manuale): invariato (audit/roadmap 1B) */
-      if(window.__consultMode && (state.inputs.length || state.outputs.length)){
+      if(consultPdf() && (state.inputs.length || state.outputs.length)){
         doc.addPage(paperKey, L.orient);
         pdfChannelPage(doc, L, paperKey);
       }
@@ -48260,9 +48352,9 @@ function buildPdfDoc(paperKey, N, orient, header, foglio){   /* foglio (lotto 2)
         cambi:function(){ cambiFoglioPdf(doc); },                  /* L4: foglio dei cambi di palco (B o A), solo se ci sono cambi */
         responsabilita:function(){ responsabilitaPdf(doc); },      /* Decisione 5A */
         /* in consulenza input+monitor sono già nella channel list manuale */
-        inputlist:function(){ if(window.__consultMode) return; var _f=window.__pdfListaFmt;
+        inputlist:function(){ if(consultPdf()) return; var _f=window.__pdfListaFmt;
           if(_f && _f.formato==="service") patchListServicePdf(doc, {perPagina:_f.perPagina}); else patchListPdf(doc); },   /* formato Service = opzione dell'Esporta (12/11), il semplice resta il predefinito */
-        monitorlist:function(){ if(!window.__consultMode) monitorListPdf(doc); },
+        monitorlist:function(){ if(!consultPdf()) monitorListPdf(doc); },
         lightslist:function(){ lightsListPdf(doc); },
         patchluci:function(){ patchLuciPdf(doc); },                 /* C3: la patch DMX, solo a patch accesa */
         cavidmx:function(){ schedaDmxPdf(doc); },                   /* C5: la scheda cavi DMX, solo con le linee disegnate */
@@ -48904,7 +48996,7 @@ function foglioTeatroDati(d){
   if(scale.length){ var gg={}, gh={}, gp={};
     scale.forEach(function(x){ var k=scalaDescrizione(x); gg[k]=(gg[k]||0)+1; gh[k]=scalaH(x); gp[k]=scalaPedate(x); });
     Object.keys(gg).sort(function(a,b){ return (gh[a]-gh[b]) || (gp[a]-gp[b]) || (a<b?-1:1); }).forEach(function(k){
-      scr.push(/ alzat[ae] da /.test(k) ? gg[k]+(gg[k]===1?" scala":" scale")+" h"+gh[k]+": "+k : gg[k]+(gg[k]===1?" scaletta":" scalette")+" da "+k); }); }
+      scr.push(/ alzat[ae] da /.test(k) ? gg[k]+(gg[k]===1?" scala":" scale")+" "+misQuota(gh[k], "h"+gh[k])+": "+k : gg[k]+(gg[k]===1?" scaletta":" scalette")+" da "+k); }); }
   if(grad.length){
     var hs={}; grad.forEach(function(x){ var h=pedanaH(x); hs[h]=(hs[h]||0)+1; });
     var ks=Object.keys(hs).map(Number).sort(function(a,b){ return a-b; }), uguali=ks.every(function(h){ return hs[h]===hs[ks[0]]; });
@@ -49557,11 +49649,15 @@ function pdfChannelPage(doc, L, paperKey){
     var c=function(id){ var e=document.getElementById(id); return !!(e && e.checked); };
     var ar=document.getElementById("pdfAreaRow");
     var cnt=0; try{
-      cnt=pdfAltreCambiate({ stato:v("pdfStatoDoc"), lingua:docLingua(), unita:docUnita(), orient:v("pdfOrient"), stile:v("pdfMisStile"), famCol:c("pdfFamCol"), pedMis:v("pdfPedMis"),
-        organico:c("pdfOrganico"), pesi:c("pdfPesi"), header:v("pdfHeader"), area:!!(ar && ar.classList.contains("in-uso")),
+      cnt=pdfAltreCambiate({ stato:"", lingua:docLingua(), unita:docUnita(), orient:"auto", stile:v("pdfMisStile"), famCol:c("pdfFamCol"), pedMis:v("pdfPedMis"),
+        organico:c("pdfOrganico"), pesi:c("pdfPesi"), header:v("pdfHeader"), area:false,
         scaletta:c("pdfScaletta"), qr:c("pdfQr"), allegati:document.querySelectorAll("#pdfAllegatiLista li").length });
     }catch(_e){}
     n.textContent=cnt ? (cnt===1 ? "1 cambiata" : cnt+" cambiate") : ""; n.hidden=!cnt;
+    /* lotto 2: ciò che è passato nei due pulsanti (verso, area stampata; stato) ha il suo segno sul pulsante */
+    var _b=function(id, k){ var e=document.getElementById(id); if(!e) return; e.textContent=k ? (k===1 ? "1 cambiata" : k+" cambiate") : ""; e.hidden=!k; };
+    _b("pxFormatoN", (v("pdfOrient") && v("pdfOrient")!=="auto" ? 1 : 0)+((ar && ar.classList.contains("in-uso")) ? 1 : 0));
+    _b("pxNomeVerN", v("pdfStatoDoc") ? 1 : 0);
   }
   /* «Altre opzioni» A SCHEDE (11/12/2026, «Esporta semplice»): le tre famiglie (Documento · Disegno · Pagine e allegati) non si impilano più in una colonna
      che scorre: ognuna è una scheda, una per volta. Stessi controlli, stessi id, stessi gestori: cambia solo quali righe si vedono (attributo sul contenitore,
@@ -49607,9 +49703,12 @@ function pdfChannelPage(doc, L, paperKey){
     function riassunto(d){ return d.querySelector(":scope>summary"); }
     function chiudiTutti(){ dets.forEach(function(d){ if(d.open) d.open=false; }); }
     window.__pxPannelliChiudi=chiudiTutti;
+    function misuraCorto(d){ var inn=d.querySelector(".px-altre-in"); if(inn) card.style.setProperty("--px-pan-h", (inn.offsetHeight+10)+"px"); }
+    window.addEventListener("resize", function(){ var a=aperto(); if(a && a.classList.contains("px-corto") && !m1()) misuraCorto(a); });
+    if(window.ResizeObserver) dets.forEach(function(d){ if(!d.classList.contains("px-corto")) return; var inn=d.querySelector(".px-altre-in"); if(inn) new ResizeObserver(function(){ if(d.open && !m1()) misuraCorto(d); }).observe(inn); });   /* la riga «1:» compare e scompare: l'anteprima segue */
     function fuocoIn(d){
       var inn=d.querySelector(".px-altre-in"); if(!inn) return;
-      var c=[].slice.call(inn.querySelectorAll("[role=tab][aria-selected=true], #pdfDiffMotivo, .pdf-altri-voce>button")).filter(function(e){ return e.offsetParent!==null && !e.disabled; })[0];
+      var c=[].slice.call(inn.querySelectorAll("[role=tab][aria-selected=true], #pdfDiffMotivo, .pdf-altri-voce>button, #pxFormato .chips[data-chips=pdfPaper] button.on, #pdfTitolo")).filter(function(e){ return e.offsetParent!==null && !e.disabled; })[0];
       if(c){ try{ c.focus({preventScroll:true}); }catch(_e){} }
     }
     dets.forEach(function(det){
@@ -49624,7 +49723,10 @@ function pdfChannelPage(doc, L, paperKey){
       det.addEventListener("toggle", function(){
         if(m1()) return;
         if(det.open){ dets.forEach(function(o){ if(o!==det && o.open) o.open=false; }); }
-        card.classList.toggle("px-opz", !!aperto());
+        var a=aperto(), corto=!!(a && a.classList.contains("px-corto"));
+        card.classList.toggle("px-opz", !!a && !corto);   /* pannello alto: copre l'anteprima */
+        card.classList.toggle("px-corto-on", corto);      /* pannello corto: l'anteprima resta sotto, più piccola */
+        if(corto) misuraCorto(a); else card.style.removeProperty("--px-pan-h");
         if(det.open) fuocoIn(det);
       });
     });
@@ -50672,6 +50774,7 @@ function gallery(){
       }
     });
     showBar(isEditor?"editor":"viewer", isEditor&&d.is_locked?"progetto bloccato · sola lettura":"");
+    if(!isEditor) mostraPdfLink({progetto:false, superata:false});   /* consulenza: la channel list è quella manuale del consulente, il segnale di consulenza resta */
     if(isEditor && d.is_locked){
       var lockedSave=document.getElementById("viewSave"); if(lockedSave){ lockedSave.disabled=true; lockedSave.title="Il progetto è bloccato"; }
     } else if(isEditor) setupAutosave(sb, token, d.updated_at);
@@ -50687,7 +50790,7 @@ function gallery(){
       meta("connessione interrotta · dati non verificati da "+seconds+"s");
     }
     function refresh(){
-      if(busy||document.hidden) return; busy=true;
+      if(busy||document.hidden||window.__pdfLinkInCorso) return; busy=true;   /* durante «Scarica PDF» il documento non cambia sotto la generazione */
       var url="https://vsodplqkuvnsdiikvmjb.supabase.co/functions/v1/get-shared-project?token="+encodeURIComponent(token);
       if(revision) url+="&since="+encodeURIComponent(revision);
       fetch(url)
@@ -50708,6 +50811,63 @@ function gallery(){
     document.addEventListener("visibilitychange",function(){ if(!document.hidden) refresh(); else meta("aggiornamenti in pausa"); });
   }
 
+  /* SCARICA PDF DAL LINK (13/12/2026, decisione di Simone, scheda S3). Chi riceve il link vede il palco in sola lettura e prende il PDF
+     della versione condivisa: lo stesso che scaricherebbe l'autore con i valori di serie dell'Esporta (computer: palco + scheda tecnica
+     suggerita, SENZA la pagina «Criticità», che è una nota per l'autore; foglio, scala e orientamento «auto»; intestazione salvata nel
+     progetto), con lo stesso nome file e lo stesso piè (data, ora, «1 di N») perché passa da buildPdfDoc/nomeFilePdf. Non apre la finestra
+     Esporta e non scrive niente nel progetto (niente segnaPdfEsportato, niente inviti ad accedere).
+     La pagina RESTA in sola lettura per tutta la generazione (rilettura Opus 13/12): la classe «viewmode» e __consultMode non si toccano mai,
+     così foreignDoc() è sempre vero e un clic non può aggiungere elementi né scrivere in stageplot_v1. In più un cartello a tutto schermo
+     non cliccabile, la tastiera bloccata e il rinfresco della diretta fermo. Solo per il link «progetto» il PDF deve contenere input e
+     monitor list (che il segnale di consulenza salta): lo dice __pdfLinkProgetto, letto da buildPdfDoc. Nella consulenza si lascia com'è:
+     il cliente riceve la channel list MANUALE del consulente. Un link fisso a una versione superata porta «Superata» nel piè e nel nome
+     file (__pdfLinkSuperata, letto da statoDocEtichetta); la data resta quella di generazione, come per ogni PDF. */
+  var pdfLinkOpts={progetto:false, superata:false};
+  var pdfLinkInCorso=false;
+  function pdfLinkMsg(t, errore){ if(window.__toast) window.__toast(t, !!errore); }
+  function pdfLinkTasti(e){ e.preventDefault(); e.stopPropagation(); }
+  function scaricaPdfDelLink(btn){
+    if(pdfLinkInCorso) return Promise.resolve(false);
+    pdfLinkInCorso=true; window.__pdfLinkInCorso=true;
+    window.__pdfLinkProgetto=!!pdfLinkOpts.progetto; window.__pdfLinkSuperata=!!(pdfLinkOpts.superata || (state && state.status==="superato"));
+    var testo=btn?btn.textContent:"";
+    if(btn){ btn.disabled=true; btn.textContent="Genero il PDF…"; }
+    var vel=document.createElement("div"); vel.id="viewPdfWait"; vel.setAttribute("role","status"); vel.setAttribute("aria-live","polite");
+    vel.style.cssText="position:fixed;inset:0;z-index:360;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(15,23,42,.55);color:#fff;font:700 17px system-ui,sans-serif;text-align:center;cursor:progress";
+    vel.textContent="Sto preparando il PDF…";
+    document.body.appendChild(vel);
+    document.addEventListener("keydown", pdfLinkTasti, true); document.addEventListener("keyup", pdfLinkTasti, true);
+    var prima={pages:window.__pdfPages, scal:window.__pdfScaletta, qr:window.__pdfQr, lista:window.__pdfListaFmt, scope:window.__pdfScope};
+    function fine(){
+      window.__pdfPages=prima.pages; window.__pdfScaletta=prima.scal; window.__pdfQr=prima.qr; window.__pdfListaFmt=prima.lista; window.__pdfScope=prima.scope;
+      window.__pdfLinkInCorso=false; window.__pdfLinkProgetto=false; window.__pdfLinkSuperata=false;
+      document.removeEventListener("keydown", pdfLinkTasti, true); document.removeEventListener("keyup", pdfLinkTasti, true);
+      if(vel.parentNode) vel.parentNode.removeChild(vel);
+      pdfLinkInCorso=false; if(btn){ btn.disabled=false; btn.textContent=testo; }
+    }
+    try{
+      var paper=pdfFormatoLeggi(null, "local");   /* il foglio ricordato dall'autore sta nel suo browser, non nel progetto: valore di serie */
+      var header=pdfHeaderPropose(state, null);
+      var pagine=(window.__pdfChiaviTecniche?window.__pdfChiaviTecniche():[]).map(function(k){ return {key:k}; }), sc=pdfScelteEsporta(pagine, false), sel={};
+      if(sc.preselezione==="scheda") sc.sugg.forEach(function(k){ if(k!=="todefine") sel[k]=true; });   /* «Criticità e aspetti da definire» è una nota per l'autore: dal link, che arriva ai terzi, non esce (decisione di Simone 13/12) */
+      window.__pdfPages=sel; window.__pdfScaletta=false; window.__pdfQr=null; window.__pdfScope="full";
+      window.__pdfListaFmt={formato:"semplice", perPagina:32, outFormato:"semplice", cambiFormato:"b"};
+      var orient=pdfBestOrient(paper, "auto", header), N=resolveScale(paper, "auto", orient, cartHFor(header, paper, orient));
+      if(!N){ fine(); pdfLinkMsg("Questo palco non entra in un foglio: chiedi il PDF a chi ti ha mandato il link.", true); return Promise.resolve(false); }
+      return buildPdfDoc(paper, N, orient, header).then(function(doc){
+        pdfSave(doc, nomeFilePdf(paper, N, orient));
+        fine(); return true;
+      }).catch(function(e){ fine(); pdfLinkMsg("Non sono riuscito a preparare il PDF. Riprova tra un momento.", true); return false; });
+    }catch(e){ fine(); pdfLinkMsg("Non sono riuscito a preparare il PDF. Riprova tra un momento.", true); return Promise.resolve(false); }
+  }
+  window.__scaricaPdfLink=scaricaPdfDelLink;
+  function mostraPdfLink(opz){
+    pdfLinkOpts=opz||{progetto:false, superata:false};
+    var bt=document.getElementById("viewPdf"); if(!bt) return;
+    bt.hidden=false;
+    if(!bt.__wired){ bt.__wired=true; bt.addEventListener("click", function(){ scaricaPdfDelLink(bt); }); }
+  }
+
   function startSharedProject(token, d, chiave){
     if(!concludi()) return;
     document.body.classList.remove("consult-pending");
@@ -50718,6 +50878,7 @@ function gallery(){
     try{ setupViewerTabs(); }catch(e){}   /* T3: tab liste tecniche (Input/Monitor/Carichi/RF/Backline) nel link condiviso */
     try{ var vs=document.getElementById("viewStatus"); if(vs){ var si=statusInfo(state.status); vs.hidden=false; vs.textContent=versioneStatoEtichetta(state.status); vs.style.background=si.color; vs.style.color="#fff"; } }catch(e){}   /* T5: badge stato nel link condiviso */
     showBar("viewer", "");
+    mostraPdfLink({progetto:true, superata:d.piuRecente===true});
     var role=document.getElementById("viewRole"); if(role) role.textContent=(d.title||"Progetto condiviso");
     var badge=document.getElementById("viewBadge"); if(badge) badge.hidden=false;
     var pres=document.getElementById("viewPresence"); if(pres) pres.textContent="";
@@ -50757,7 +50918,7 @@ function gallery(){
     document.body.classList.add("livesession");
     var rl=document.getElementById("viewRole"); if(rl) rl.textContent="Progetto non caricato";
     var m=document.getElementById("viewMeta"); if(m) m.textContent="";
-    ["viewSave","viewCopy","viewBadge","viewStatus"].forEach(function(id){
+    ["viewSave","viewPdf","viewCopy","viewBadge","viewStatus"].forEach(function(id){
       var el=document.getElementById(id); if(el) el.hidden=true;
     });
     var pres=document.getElementById("viewPresence"); if(pres) pres.textContent="";
