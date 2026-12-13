@@ -6292,6 +6292,8 @@ function confirmDeleteVariant(id){
 /* In viewer condiviso e sessione consulenza (?view=) lo stato mostrato è il documento di QUALCUN ALTRO:
    non deve toccare il localStorage, che il boot ripristina come documento dell'utente (altrimenti al
    ritorno sulla home ci si ritrova il progetto altrui come proprio, e l'autosave ne creerebbe una copia cloud). */
+/* «consulenza» per il PDF: il segnale di consulenza, tranne quando il PDF esce dal link «progetto» (Scarica PDF dal link), che deve produrre le stesse pagine dell'autore */
+function consultPdf(){ return !!window.__consultMode && window.__pdfLinkProgetto!==true; }
 function foreignDoc(){ return !!window.__consultMode || document.body.classList.contains("viewmode"); }
 /* ===== BLOCCO PROGETTI: sola-lettura del progetto cloud bloccato (spec 13/07) =====
    window.__projLocked = il progetto cloud APERTO è bloccato → editor sola-lettura.
@@ -21808,7 +21810,7 @@ function auditEngine(){
   /* "Mixer FOH non specificato" rimosso: il mixer è un dato opzionale (per ora fuori dal pannello) */
   /* T1 — controlli residui: la lista derivata previene già doppioni/numerazione/48V-default; qui gli errori che
      l'utente può ancora introdurre nella channel list MANUALE (state.inputs) o dimenticando frequenze/monitor. */
-  var _manuale=window.__consultMode ? (state.inputs||[]) : [];   /* revisione 25/09: fuori dalla consulenza il documento consegnato usa i canali ricavati; la lista manuale non va giudicata al loro posto */
+  var _manuale=consultPdf() ? (state.inputs||[]) : [];   /* revisione 25/09: fuori dalla consulenza il documento consegnato usa i canali ricavati; la lista manuale non va giudicata al loro posto */
   var badP48=_manuale.filter(function(r){ return r && r.p48 && r.src && String(r.src).trim() && r.mic && String(r.mic).trim() && !micInfo(r.mic).p48; });
   if(badP48.length) add("warn", badP48.length+(badP48.length===1?" canale ha":" canali hanno")+" il +48V su un mic/DI che non lo richiede (dinamico o wireless).","Audio","Il phantom è inutile e su alcuni radiomicrofoni può essere dannoso: rimuovilo.",{label:"Togli 48V",run:auditFix48V});
   /* EQUIPMENT INTELLIGENCE: ribbon PASSIVO dal modello (es. Royer R-121, dato ribbon_danger dal datasheet)
@@ -40240,7 +40242,7 @@ function renderInspectorB(){
        Fonte: la lista instrument-driven (patchList) — state.inputs è la lista manuale della consulenza,
        vuota per l'utente normale (bug ciclo 2: contatore fermo a 0 e avviso capacità mai scattato). */
     var _nCh=0;
-    try{ _nCh = (window.__consultMode && (state.inputs||[]).length) ? state.inputs.length : patchList().rows.length; }catch(e){ _nCh=(state.inputs||[]).length; }
+    try{ _nCh = (consultPdf() && (state.inputs||[]).length) ? state.inputs.length : patchList().rows.length; }catch(e){ _nCh=(state.inputs||[]).length; }
     var _cap=R.capTot||0, _over=(_cap>0 && _nCh>_cap);
     s+=ir("Ingressi", _nCh+" / "+(_cap||"—")+(_over?"  ⚠ stage box insufficiente":""), _over?"insp-over":"");
     if(_over){   /* avviso AZIONABILE (coerente col pattern audit): indica come risolvere e porta lì */
@@ -42127,7 +42129,7 @@ function promptDuplicaVersione(varId){
    Compare nel piè accanto a versione e «1 di N», nella riga luogo · data del cartiglio e nel nome dei file (PDF, PNG, zip). */
 var STATO_DOC_ETICHETTE={provvisorio:"Provvisorio", definitivo:"Definitivo"};
 function statoDocValore(){ var v=state && state.statoDoc; return (v==="provvisorio"||v==="definitivo") ? v : ""; }
-function statoDocEtichetta(){ return STATO_DOC_ETICHETTE[statoDocValore()]||""; }
+function statoDocEtichetta(){ if(window.__pdfLinkSuperata===true) return "Superata"; return STATO_DOC_ETICHETTE[statoDocValore()]||""; }   /* «Scarica PDF» da un link fisso a una versione superata: lo dice il piè e il nome file (13/12) */
 function statoDocImposta(v){
   if(v==="provvisorio"||v==="definitivo") state.statoDoc=v; else delete state.statoDoc;
   if(typeof setEventInputs==="function") setEventInputs();
@@ -48213,7 +48215,7 @@ function buildPdfDoc(paperKey, N, orient, header, foglio){   /* foglio (lotto 2)
     doc.__viewFails=_viewFails;
     return _viewChain.then(function(){
       /* PAG 2+ channel list della CONSULENZA (lista manuale): invariato (audit/roadmap 1B) */
-      if(window.__consultMode && (state.inputs.length || state.outputs.length)){
+      if(consultPdf() && (state.inputs.length || state.outputs.length)){
         doc.addPage(paperKey, L.orient);
         pdfChannelPage(doc, L, paperKey);
       }
@@ -48231,9 +48233,9 @@ function buildPdfDoc(paperKey, N, orient, header, foglio){   /* foglio (lotto 2)
         cambi:function(){ cambiFoglioPdf(doc); },                  /* L4: foglio dei cambi di palco (B o A), solo se ci sono cambi */
         responsabilita:function(){ responsabilitaPdf(doc); },      /* Decisione 5A */
         /* in consulenza input+monitor sono già nella channel list manuale */
-        inputlist:function(){ if(window.__consultMode) return; var _f=window.__pdfListaFmt;
+        inputlist:function(){ if(consultPdf()) return; var _f=window.__pdfListaFmt;
           if(_f && _f.formato==="service") patchListServicePdf(doc, {perPagina:_f.perPagina}); else patchListPdf(doc); },   /* formato Service = opzione dell'Esporta (12/11), il semplice resta il predefinito */
-        monitorlist:function(){ if(!window.__consultMode) monitorListPdf(doc); },
+        monitorlist:function(){ if(!consultPdf()) monitorListPdf(doc); },
         lightslist:function(){ lightsListPdf(doc); },
         patchluci:function(){ patchLuciPdf(doc); },                 /* C3: la patch DMX, solo a patch accesa */
         cavidmx:function(){ schedaDmxPdf(doc); },                   /* C5: la scheda cavi DMX, solo con le linee disegnate */
@@ -50653,7 +50655,7 @@ function gallery(){
       }
     });
     showBar(isEditor?"editor":"viewer", isEditor&&d.is_locked?"progetto bloccato · sola lettura":"");
-    if(!isEditor) mostraPdfLink();
+    if(!isEditor) mostraPdfLink({progetto:false, superata:false});   /* consulenza: la channel list è quella manuale del consulente, il segnale di consulenza resta */
     if(isEditor && d.is_locked){
       var lockedSave=document.getElementById("viewSave"); if(lockedSave){ lockedSave.disabled=true; lockedSave.title="Il progetto è bloccato"; }
     } else if(isEditor) setupAutosave(sb, token, d.updated_at);
@@ -50669,7 +50671,7 @@ function gallery(){
       meta("connessione interrotta · dati non verificati da "+seconds+"s");
     }
     function refresh(){
-      if(busy||document.hidden) return; busy=true;
+      if(busy||document.hidden||window.__pdfLinkInCorso) return; busy=true;   /* durante «Scarica PDF» il documento non cambia sotto la generazione */
       var url="https://vsodplqkuvnsdiikvmjb.supabase.co/functions/v1/get-shared-project?token="+encodeURIComponent(token);
       if(revision) url+="&since="+encodeURIComponent(revision);
       fetch(url)
@@ -50692,22 +50694,36 @@ function gallery(){
 
   /* SCARICA PDF DAL LINK (13/12/2026, decisione di Simone, scheda S3). Chi riceve il link vede il palco in sola lettura e prende il PDF
      della versione condivisa: lo stesso che scaricherebbe l'autore con i valori di serie dell'Esporta (computer: palco + scheda tecnica
-     suggerita; foglio, scala e orientamento «auto»; intestazione salvata nel progetto), con lo stesso nome file e lo stesso piè
-     (data, ora, «1 di N») perché passa da buildPdfDoc/nomeFilePdf. Non apre la finestra Esporta, non scrive niente nel progetto
-     (niente segnaPdfEsportato, niente inviti ad accedere) e non cambia ciò che si vede: genera con la classe «viewmode» tolta un istante,
-     e il segnale «documento di consulenza» spento (che salta le liste input/monitor), perché il PDF sia quello dell'editor, poi li rimette. Mai un errore mostrato come popup. */
+     suggerita, SENZA la pagina «Criticità», che è una nota per l'autore; foglio, scala e orientamento «auto»; intestazione salvata nel
+     progetto), con lo stesso nome file e lo stesso piè (data, ora, «1 di N») perché passa da buildPdfDoc/nomeFilePdf. Non apre la finestra
+     Esporta e non scrive niente nel progetto (niente segnaPdfEsportato, niente inviti ad accedere).
+     La pagina RESTA in sola lettura per tutta la generazione (rilettura Opus 13/12): la classe «viewmode» e __consultMode non si toccano mai,
+     così foreignDoc() è sempre vero e un clic non può aggiungere elementi né scrivere in stageplot_v1. In più un cartello a tutto schermo
+     non cliccabile, la tastiera bloccata e il rinfresco della diretta fermo. Solo per il link «progetto» il PDF deve contenere input e
+     monitor list (che il segnale di consulenza salta): lo dice __pdfLinkProgetto, letto da buildPdfDoc. Nella consulenza si lascia com'è:
+     il cliente riceve la channel list MANUALE del consulente. Un link fisso a una versione superata porta «Superata» nel piè e nel nome
+     file (__pdfLinkSuperata, letto da statoDocEtichetta); la data resta quella di generazione, come per ogni PDF. */
+  var pdfLinkOpts={progetto:false, superata:false};
   var pdfLinkInCorso=false;
   function pdfLinkMsg(t, errore){ if(window.__toast) window.__toast(t, !!errore); }
+  function pdfLinkTasti(e){ e.preventDefault(); e.stopPropagation(); }
   function scaricaPdfDelLink(btn){
     if(pdfLinkInCorso) return Promise.resolve(false);
-    pdfLinkInCorso=true;
+    pdfLinkInCorso=true; window.__pdfLinkInCorso=true;
+    window.__pdfLinkProgetto=!!pdfLinkOpts.progetto; window.__pdfLinkSuperata=!!(pdfLinkOpts.superata || (state && state.status==="superato"));
     var testo=btn?btn.textContent:"";
     if(btn){ btn.disabled=true; btn.textContent="Genero il PDF…"; }
-    var b=document.body, ro=b.classList.contains("viewmode"), cm=window.__consultMode, prima={pages:window.__pdfPages, scal:window.__pdfScaletta, qr:window.__pdfQr, lista:window.__pdfListaFmt, scope:window.__pdfScope};
+    var vel=document.createElement("div"); vel.id="viewPdfWait"; vel.setAttribute("role","status"); vel.setAttribute("aria-live","polite");
+    vel.style.cssText="position:fixed;inset:0;z-index:360;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(15,23,42,.55);color:#fff;font:700 17px system-ui,sans-serif;text-align:center;cursor:progress";
+    vel.textContent="Sto preparando il PDF…";
+    document.body.appendChild(vel);
+    document.addEventListener("keydown", pdfLinkTasti, true); document.addEventListener("keyup", pdfLinkTasti, true);
+    var prima={pages:window.__pdfPages, scal:window.__pdfScaletta, qr:window.__pdfQr, lista:window.__pdfListaFmt, scope:window.__pdfScope};
     function fine(){
-      if(ro) b.classList.add("viewmode");
-      window.__consultMode=cm;
       window.__pdfPages=prima.pages; window.__pdfScaletta=prima.scal; window.__pdfQr=prima.qr; window.__pdfListaFmt=prima.lista; window.__pdfScope=prima.scope;
+      window.__pdfLinkInCorso=false; window.__pdfLinkProgetto=false; window.__pdfLinkSuperata=false;
+      document.removeEventListener("keydown", pdfLinkTasti, true); document.removeEventListener("keyup", pdfLinkTasti, true);
+      if(vel.parentNode) vel.parentNode.removeChild(vel);
       pdfLinkInCorso=false; if(btn){ btn.disabled=false; btn.textContent=testo; }
     }
     try{
@@ -50719,7 +50735,6 @@ function gallery(){
       window.__pdfListaFmt={formato:"semplice", perPagina:32, outFormato:"semplice", cambiFormato:"b"};
       var orient=pdfBestOrient(paper, "auto", header), N=resolveScale(paper, "auto", orient, cartHFor(header, paper, orient));
       if(!N){ fine(); pdfLinkMsg("Questo palco non entra in un foglio: chiedi il PDF a chi ti ha mandato il link.", true); return Promise.resolve(false); }
-      b.classList.remove("viewmode"); window.__consultMode=false;   /* in «consulenza» il PDF salta input e monitor list: nel link le vuole, come l'autore */
       return buildPdfDoc(paper, N, orient, header).then(function(doc){
         pdfSave(doc, nomeFilePdf(paper, N, orient));
         fine(); return true;
@@ -50727,7 +50742,8 @@ function gallery(){
     }catch(e){ fine(); pdfLinkMsg("Non sono riuscito a preparare il PDF. Riprova tra un momento.", true); return Promise.resolve(false); }
   }
   window.__scaricaPdfLink=scaricaPdfDelLink;
-  function mostraPdfLink(){
+  function mostraPdfLink(opz){
+    pdfLinkOpts=opz||{progetto:false, superata:false};
     var bt=document.getElementById("viewPdf"); if(!bt) return;
     bt.hidden=false;
     if(!bt.__wired){ bt.__wired=true; bt.addEventListener("click", function(){ scaricaPdfDelLink(bt); }); }
@@ -50743,7 +50759,7 @@ function gallery(){
     try{ setupViewerTabs(); }catch(e){}   /* T3: tab liste tecniche (Input/Monitor/Carichi/RF/Backline) nel link condiviso */
     try{ var vs=document.getElementById("viewStatus"); if(vs){ var si=statusInfo(state.status); vs.hidden=false; vs.textContent=versioneStatoEtichetta(state.status); vs.style.background=si.color; vs.style.color="#fff"; } }catch(e){}   /* T5: badge stato nel link condiviso */
     showBar("viewer", "");
-    mostraPdfLink();
+    mostraPdfLink({progetto:true, superata:d.piuRecente===true});
     var role=document.getElementById("viewRole"); if(role) role.textContent=(d.title||"Progetto condiviso");
     var badge=document.getElementById("viewBadge"); if(badge) badge.hidden=false;
     var pres=document.getElementById("viewPresence"); if(pres) pres.textContent="";
