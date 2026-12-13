@@ -29675,10 +29675,10 @@ function catRilingua(){
           qaCede:(k==="voce" ? "voce cantante" : null)});   /* 25/09: «voce» e «cantante» sono del cantante (Uomo/Donna), non dello sgabello */
       });
     }
-    if(c==="Sicurezza e site" && passaggioIngressiAttivi()){   /* PASSAGGIO (12/12/2026): accanto a «Uscita di emergenza»; compare solo con l'interruttore a true */
+    if(c==="Allestimento" && passaggioIngressiAttivi()){   /* PASSAGGIO (12/12/2026): accanto a «Uscita di emergenza»; compare solo con l'interruttore a true */
       (function(){
         var over={shape:"rect", shapeStyle:"passaggio", pasUso:"servizio", w:400, d:120, label:PAS_USI.servizio.nome};
-        addToGroup("Sicurezza e site", makeBtn("forma", "Passaggio", over, "corridoio da tenere libero · larghezza in cm"));
+        addToGroup("Sicurezza", makeBtn("forma", "Passaggio", over, "corridoio da tenere libero · larghezza in cm"));
         entries.push({k:"forma", nome:"Passaggio", over:over, dim:"corridoio da tenere libero · larghezza in cm",
                       kw:"passaggio passaggi percorso percorsi corridoio corsia via esodo fuga camerieri catering servizio accesso ingresso artisti carico scarico tenere libero",
                       qaPrimo:"passaggio passaggi percorso percorsi corridoio esodo camerieri"});

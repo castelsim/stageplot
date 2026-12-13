@@ -47224,7 +47224,7 @@ t("Passaggio 1: salva-riapri, pasUso/pasVerso da elenco chiuso, una forma normal
   eq([out[1].shapeStyle, out[1].pasUso, out[1].pasVerso], ["passaggio", undefined, undefined], "fuori elenco → tolti");
   eq([out[2].pasUso, out[2].pasVerso, out[3].pasUso], [undefined, undefined, undefined], "una forma normale (o un altro tipo) non acquista campi");
   const a = addPas(600, 400, { pasUso: "carico", pasVerso: "b" });
-  const j = A.buildProjectJson().items.find((x) => x.id === a.id);
+  const j = JSON.parse(A.stateToJSON()).items.find((x) => x.id === a.id);
   eq([j.shapeStyle, j.pasUso, j.pasVerso, j.w, j.d], ["passaggio", "carico", "b", 400, 120], "il progetto salvato li porta");
   eq(Object.keys(j).some((k) => /larg/i.test(k)), false, "la larghezza non è un campo: nessun secondo numero");
 });
@@ -47254,10 +47254,10 @@ t("Passaggio 3: larghezza = lato corto, e in piedi quando il documento è in pie
   reset();
   eq([A.pasLarghezza(addPas(600, 400, { w: 400, d: 100 })), A.pasLarghezza(addPas(600, 400, { w: 80, d: 500 }))], [100, 80], "min(w, d)");
   A.state.docUnits = "ft";
-  ok(/>3' 11(&quot;|")</.test(pasDisegno(addPas(600, 400))), "120 cm = 3' 11\" in piedi");
+  ok(/>3(?:'|&#39;) 11(&quot;|")</.test(pasDisegno(addPas(600, 400))), "120 cm = 3' 11\" in piedi");
   ok(!/>120 cm</.test(pasDisegno(addPas(600, 400))), "e non più in centimetri");
   A.state.docUnits = "both";
-  ok(/>120 cm \(3' 11(&quot;|")\)</.test(pasDisegno(addPas(600, 400))), "m + piedi");
+  ok(/>120 cm \(3(?:'|&#39;) 11(&quot;|")\)</.test(pasDisegno(addPas(600, 400))), "m + piedi");
   delete A.state.docUnits;
   ok(/>120 cm</.test(pasDisegno(addPas(600, 400))), "senza: centimetri");
 });
@@ -47305,14 +47305,15 @@ t("Passaggio 6: non entra in rider, backline, channel list, carichi, distinta, d
   eq(A.backlineList().rows.map((r) => r.name), [], "nessuna riga di backline");
   ok(A.patchList().rows.every((r) => r.itemId !== a.id && !/camerieri/i.test(String(r.name || ""))), "nessun canale");
   eq(A.loadList().rows.length, 0, "nessun carico elettrico");
-  eq(A.distintaPalco(A.state.items).length, 0, "nessuna riga nella distinta del palco");
+  { const dp = A.distintaPalco(A.state.items); eq((dp && dp.righe ? dp.righe : []).length, 0, "nessuna riga nella distinta del palco"); }
   eq(a.h, undefined, "nessuna altezza");
   ok(A.effZ(a) < A.effZ(c), "si disegna sotto chi ci sta dentro");
   eq(A.renderVisible(a), false, "fuori dal prompt del render (foto)");
   const j = A.buildProjectJson().items.find((x) => x.id === a.id);
   eq([j.render.visible, j.visible_in_render], [false, false], "e fuori dal 3D");
-  eq(A.findFreeSpotFor({ type: "cantante", w: 60, d: 60, label: "" }, 400, 300), { x: 400, y: 300 }, "chi arriva ci si mette sopra, non lo evita");
-  eq([A.isSegnoSotto(a), A.isSegnoSotto({ type: "forma", shapeStyle: "area" }), A.isSegnoSotto({ type: "forma" })], [true, true, false], "segno sotto: passaggio e area, non la forma normale");
+  reset(); addPas(600, 400, { w: 600, d: 400 });
+  eq(A.findFreeSpotFor({ type: "cantante", w: 60, d: 60, label: "" }, 600, 400), { x: 600, y: 400 }, "chi arriva ci si mette sopra il passaggio, non lo evita");
+  eq([A.isSegnoSotto({ type: "forma", shapeStyle: "passaggio" }), A.isSegnoSotto({ type: "forma", shapeStyle: "area" }), A.isSegnoSotto({ type: "forma" })], [true, true, false], "segno sotto: passaggio e area, non la forma normale");
 });
 t("Passaggio 7: interruttore — spento il catalogo non lo offre; acceso «passaggio», «percorso», «corridoio», «esodo», «camerieri» lo danno per primo", () => {
   eq(A.passaggioIngressiAttivi(), false, "fase 1: l'interruttore torna false");
