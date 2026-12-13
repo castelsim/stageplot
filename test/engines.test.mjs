@@ -47689,6 +47689,7 @@ t("Scarica PDF dal link: genera lo STESSO PDF dell'autore (stessa funzione, stes
   ok(/pdfFormatoLeggi\(null, "local"\)/.test(f), "foglio di serie, non quello ricordato nel browser di chi guarda");
   ok(/pdfHeaderPropose\(state, null\)/.test(f), "intestazione salvata nel progetto, mai il nome di chi guarda");
   ok(/pdfScelteEsporta\(pagine, false\)/.test(f) && /preselezione==="scheda"/.test(f), "pagine: la scelta di serie del computer (palco + scheda tecnica)");
+  ok(/if\(k!=="todefine"\) sel\[k\]=true/.test(f), "la pagina «Criticità e aspetti da definire» (nota per l'autore) NON esce dal link");
   ok(/window\.__consultMode=false/.test(f), "in «consulenza» il PDF salta input e monitor list: qui va spento");
   ok(/b\.classList\.remove\("viewmode"\)/.test(f) && /if\(ro\) b\.classList\.add\("viewmode"\)/.test(f), "viewmode tolta per generare e rimessa");
   ok(!/segnaPdfEsportato|openPdfExportModal|maybeLoginNudge|invitoSalvaDopoPdf|save\(\)|saveSoon/.test(f), "non scrive nel progetto, non apre l'Esporta, nessun invito ad accedere");

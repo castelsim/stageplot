@@ -18,7 +18,7 @@ const { ctx: ca, p: pa } = await pagina(b, VISTE.pc);
 const doc = await pa.evaluate(() => {
   state.titolo = "Band di prova v3"; state.versione = 3; state.stage = { w: 1400, d: 900, blocks: [{ x: 0, y: 0, w: 1400, d: 900 }] }; recalcStageBBox(); state.items = [];
   const pon = (t, x, y, label) => { const it = addItem(t, { x, y }, true); if (it) { Object.assign(it, { x, y }); if (label) it.label = label; } };
-  pon("batteria", 700, 300); pon("cantante", 700, 650, "Voce"); pon("wedge", 700, 760, "MIX 1"); pon("tastiera", 300, 400, "Tasti"); pon("bassstand", 1100, 500, "Basso"); pon("gtstand", 1000, 650, "Chitarra");
+  pon("batteria", 700, 300); pon("cantante", 700, 650, "Voce"); pon("wedge", 700, 760, "MIX 1"); pon("tastiera", 300, 400, "Tasti"); pon("bassstand", 1100, 500, "Basso"); pon("gtstand", 1000, 650, "Chitarra"); pon("wedge", 2200, 200, "MIX fuori");   /* un elemento fuori dal palco: dà un avviso, quindi la pagina «Criticità» */
   try { autoInputs(); autoOutputs(); } catch (e) {} fit(); render();
   return docToJSON();
 });
@@ -47,6 +47,8 @@ async function vista(v, { dark = false } = {}) {
 }
 const foto = (p, nome) => SCHERMI ? p.screenshot({ path: join(SCHERMI, nome + ".png") }) : null;
 const testo = (f) => execFileSync("pdftotext", ["-layout", f, "-"]).toString().replace(/\d{2}[\/.]\d{2}[\/.]\d{4}(,? ?\d{2}[:.]\d{2})?/g, "<DATA>");
+const senzaCriticita = (f) => { const n = +/Pages:\s+(\d+)/.exec(execFileSync("pdfinfo", [f]).toString())[1]; let out = "", tolte = 0; for (let i = 1; i <= n; i++) { const t = execFileSync("pdftotext", ["-f", String(i), "-l", String(i), "-layout", f, "-"]).toString(); if (/Criticit/.test(t)) { tolte++; continue; } out += t; } return { testo: out.replace(/(\d+) di \d+/g, "$1 di N").replace(/\d{2}[\/.]\d{2}[\/.]\d{4}(,? ?\d{2}[:.]\d{2})?/g, "<DATA>"), tolte }; };
+const tuttoTesto = (f) => execFileSync("pdftotext", ["-layout", f, "-"]).toString();
 const pagine = (f) => +/Pages:\s+(\d+)/.exec(execFileSync("pdfinfo", [f]).toString())[1];
 
 for (const [nome, v] of [["pc", VISTE.pc], ["iphone", VISTE.iphone]]) {
@@ -61,8 +63,12 @@ for (const [nome, v] of [["pc", VISTE.pc], ["iphone", VISTE.iphone]]) {
   const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 60000 }), p.click("#viewPdf")]);
   const f = join(TMP, "link-" + nome + ".pdf"); await dl.saveAs(f);
   ok(dl.suggestedFilename() === A.nome, "nome file come quello dell'autore: " + dl.suggestedFilename());
-  ok(pagine(f) === pagine(A.f), "stesso numero di pagine (" + pagine(f) + ")");
-  ok(testo(f) === testo(A.f), "testo identico pagina per pagina (pdftotext, data e ora mascherate)");
+  const SA = senzaCriticita(A.f);
+  ok(SA.tolte === 1, "l'editor ha la pagina «Criticità» (il progetto finto ha un avviso)");
+  ok(pagine(f) === pagine(A.f) - 1, "il link ha le stesse pagine dell'editor meno la Criticità (" + pagine(f) + " su " + pagine(A.f) + ")");
+  ok(!/Criticit|aspetti da definire/i.test(tuttoTesto(f)), "nel PDF del link non c'è la pagina «Criticità e aspetti da definire»");
+  ok(!/BOZZA|note interne|da definire/i.test(tuttoTesto(f).replace(/Bozza/g, "")) , "nessuna nota interna (BOZZA, da definire) nel PDF del link");
+  ok(senzaCriticita(f).testo === SA.testo, "testo identico a quello dell'editor, pagina per pagina, tolta la Criticità (data, ora e «di N» mascherati)");
   const dopo = await p.evaluate(() => ({ vm: document.body.classList.contains("viewmode"), btn: document.getElementById("viewPdf").textContent, dis: document.getElementById("viewPdf").disabled, ls: Object.keys(localStorage).filter((k) => /progett|sp_proj|sp_slot|autosave/i.test(k)) }));
   ok(dopo.vm && dopo.btn === "Scarica PDF" && !dopo.dis, "dopo il download resta in sola lettura e il pulsante torna com'era");
   const gap = await p.evaluate(() => ["viewSave", "viewCopy"].map((i) => { const e = document.getElementById(i); return e && !e.hidden; }));
