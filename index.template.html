@@ -33606,7 +33606,7 @@ var STR_R0=290, STR_DR=150;
    passo fra due postazioni vicine = ingombro + 12 cm (in cm, non in gradi), arco massimo ±85° per fila; contrabbassi a destra nella fila più esterna.
    Le postazioni si riempiono per «rango» (i primi leggii di ogni sezione in prima fila, poi i secondi, …): quando una fila è piena avanza
    la coda alla successiva (ultima coppia dei violini a sinistra, bassi a destra). Mai archi oltre ±85° né dietro i fiati. */
-var STR_KB={ raggi:[235,375,535], passoRaggio:160, aria:12, arcoMax:85, evitaUrti:true };
+var STR_KB={ raggi:[235,375,535], passoRaggio:160, aria:12, arcoMax:85, cbUltimo:72, codaSx:80, evitaUrti:true, spingiMax:80 };
 function strKbRaggio(r){ return r<STR_KB.raggi.length ? STR_KB.raggi[r] : STR_KB.raggi[STR_KB.raggi.length-1]+STR_KB.passoRaggio*(r-STR_KB.raggi.length+1); }
 function layoutStringsKB(counts, out){
   var secs=[["v1","Violini I","vlnpost","Violino I",1],["v2","Violini II","vlnpost","Violino II",2],
@@ -33616,9 +33616,9 @@ function layoutStringsKB(counts, out){
   secs.forEach(function(sc,si){
     var n=counts[sc[0]]||0, P=POSTAZ[sc[2]], num=0, rango=0;
     while(n>0){
-      var dbl=n>=2, d={sec:si, rango:rango++, type:sc[2], dbl:dbl, vsec:sc[4], lbl:sc[3]+" "+(++num)};
-      if(dbl){ d.lbl2=sc[3]+" "+(++num); d.sep=P.sep; d.w=sepToW(P,P.sep); d.d=P.dbl[1]; n-=2; }
-      else { d.w=P.s[0]; d.d=P.s[1]; n-=1; }
+      var dbl=n>=2, d={sec:si, rango:rango++, type:sc[2], dbl:dbl, vsec:sc[4]};
+      if(dbl){ d.lbl=sc[3]+" "+(num+1)+"-"+(num+2); num+=2; d.sep=P.sep; d.w=sepToW(P,P.sep); d.d=P.dbl[1]; n-=2; }   /* «Violino I 1-2»: UN leggio, la sigla della coppia ci va sopra («Vln I 1-2») */
+      else { d.lbl=sc[3]+" "+(++num); d.w=P.s[0]; d.d=P.s[1]; n-=1; }
       queue.push(d);
     }
   });
@@ -33626,48 +33626,78 @@ function layoutStringsKB(counts, out){
   /* contrabbassi dopo tutti gli altri: finiscono nella fila più esterna, a destra */
   queue.sort(function(a,b){ var ca=a.sec===4?1:0, cb=b.sec===4?1:0; return ca-cb || a.rango-b.rango || a.sec-b.sec; });
   function ordina(row){ return row.slice().sort(function(a,b){ return a.sec-b.sec || a.rango-b.rango; }); }
-  /* aria = cm fra gli ingombri di due postazioni vicine nella stessa fila: 12 (KB) è il MINIMO, misurato lungo la corda. Per ogni coppia di vicine
-     sale a scatti di 2 cm solo se i due rettangoli ruotati si toccano davvero (sulla fila a 235 cm la corda e il lato del leggio non sono paralleli:
-     a 12 cm fissi ogni coppia darebbe un avviso di sovrapposizione all'import). Con STR_KB.evitaUrti=false resta 12 ovunque, come nei numeri misurati. */
   function elem(d,R,g){ var ar=g*Math.PI/180; return {type:d.type, x:R*Math.sin(ar), y:-R*Math.cos(ar), rot:g, label:d.lbl, w:d.w, d:d.d}; }
-  function posiziona(row, R){
-    var o=ordina(row), ang=[0], ariaMax=STR_KB.aria;
-    for(var i=1;i<o.length;i++){
-      var aria=STR_KB.aria, st, urto;
-      do{
-        st=2*Math.asin(Math.min(1, ((o[i-1].w+o[i].w)/2+aria)/(2*R)))*180/Math.PI;
-        urto=STR_KB.evitaUrti && strContaClash([elem(o[i-1],R,ang[i-1]), elem(o[i],R,ang[i-1]+st)], 1, true)>0;
-        if(urto) aria+=2;
-      }while(urto && aria<=STR_KB.aria+60);
-      ang.push(ang[i-1]+st); ariaMax=Math.max(ariaMax,aria);
-    }
-    var a=ang[ang.length-1], sposta=0;
-    /* file di coda: solo contrabbassi → ancorati a destra (ultimo a +75°); solo violini → a sinistra (primo a -80°); le file miste restano centrate */
-    if(o.every(function(d){ return d.sec===4; }) && a/2<75) sposta=75-a/2;
-    else if(o.every(function(d){ return d.sec<2; }) && a/2<80 && o.length<6) sposta=-(80-a/2);
-    var items=o.map(function(d,i){
-      var g=ang[i]-a/2+sposta, e=elem(d,R,g), it={type:d.type, x:Math.round(e.x), y:Math.round(e.y), rot:Math.round(g), label:d.lbl, w:d.w, d:d.d};
-      if(d.dbl){ it.doppia=true; it.sep=d.sep; it.label2=d.lbl2; }
-      if(d.vsec) it.vsec=d.vsec;
-      return it;
-    });
-    return {items:items, mezzo:a/2, aria:ariaMax};
+  /* angoli di un gruppo di postazioni vicine, in gradi dal primo: il passo è in cm (ingombro + aria), non in gradi.
+     aria = 12 cm (KB) è il MINIMO: per ogni coppia di vicine sale a scatti di 2 cm solo se i due rettangoli ruotati si toccano davvero
+     (a 235 cm la corda e il lato del leggio non sono paralleli); con STR_KB.evitaUrti=false resta 12 ovunque, come nei numeri misurati */
+  function passoMin(x, y, R, gx){
+    var aria=STR_KB.aria, st, urto;
+    do{
+      st=2*Math.asin(Math.min(1, ((x.w+y.w)/2+aria)/(2*R)))*180/Math.PI;
+      urto=STR_KB.evitaUrti && strContaClash([elem(x,R,gx), elem(y,R,gx+st)], 1, true)>0;
+      if(urto) aria+=2;
+    }while(urto && aria<=STR_KB.aria+60);
+    return st;
   }
-  function fila(row, R){ return posiziona(row,R); }
-  var rows=[], q=queue.slice(), r=0, res=[];
+  function angoli(g, R, g0){
+    var ang=[0];
+    for(var i=1;i<g.length;i++) ang.push(ang[i-1]+passoMin(g[i-1], g[i], R, g0+ang[i-1]));
+    return ang;
+  }
+  /* una fila: gli altri archi in blocco (centrati; se è una fila di coda solo di violini, a sinistra), i contrabbassi in blocco a destra (ultimo a +72°).
+     I passi si calcolano sugli angoli veri (la rotazione dei rettangoli cambia con l'angolo): 3 giri di assestamento. ok = tutto dentro ±85° */
+  function posiziona(row, R){
+    var o=ordina(row), alt=o.filter(function(d){ return d.sec!==4; }), cbs=o.filter(function(d){ return d.sec===4; }), pos=[], ok=true;
+    var coda=alt.length && alt.every(function(d){ return d.sec<2; }) && alt.length<6;
+    var offA=0, offC=0, aa=[], ac=[];
+    for(var giro=0; giro<3; giro++){
+      aa=alt.length ? angoli(alt,R,offA) : []; ac=cbs.length ? angoli(cbs,R,offC) : [];
+      var ta=aa.length ? aa[aa.length-1] : 0, tc=ac.length ? ac[ac.length-1] : 0;
+      offA=-ta/2;
+      if(coda && ta/2<STR_KB.codaSx) offA=-STR_KB.codaSx;   /* coda dei violini: a sinistra */
+      offC=STR_KB.cbUltimo-tc;
+      if(alt.length && cbs.length){
+        var gap=passoMin(alt[alt.length-1], cbs[0], R, offA+ta);
+        if(offA+ta+gap>offC) offA=offC-gap-ta;   /* gli altri arretrano a sinistra per far posto ai bassi */
+      }
+    }
+    alt.forEach(function(d,i){ pos.push({d:d, g:offA+aa[i]}); });
+    cbs.forEach(function(d,i){ pos.push({d:d, g:offC+ac[i]}); });
+    pos.forEach(function(p){ if(Math.abs(p.g)>STR_KB.arcoMax) ok=false; });
+    return {pos:pos, ok:ok};
+  }
+  var rows=[], q=queue.slice(), r=0;
   while(q.length){
     var R=strKbRaggio(r), row=[], resto=[];
     q.forEach(function(d){
       if(resto.length){ resto.push(d); return; }
       var cbTutti=(d.sec===4 && !row.some(function(x){ return x.sec===4; })) ? q.filter(function(x){ return x.sec===4; }) : [d];   /* i contrabbassi stanno tutti nella stessa fila: entrano insieme o iniziano la fila dopo */
-      if(!row.length || fila(row.concat(cbTutti),R).mezzo<=STR_KB.arcoMax) row.push(d); else resto.push(d);
+      if(!row.length || posiziona(row.concat(cbTutti),R).ok) row.push(d); else resto.push(d);
     });
-    var fr=fila(row,R);
-    fr.items.forEach(function(o){ res.push(o); });
     rows.push(row); q=resto; r++;
   }
-  res.forEach(function(o){ out.push(o); });
-  return strKbRaggio(rows.length-1)+150;
+  var res=[];
+  rows.forEach(function(row,ri){
+    var R=strKbRaggio(ri);
+    posiziona(row,R).pos.forEach(function(p){
+      var e=elem(p.d,R,p.g), it={type:p.d.type, x:Math.round(e.x), y:Math.round(e.y), rot:Math.round(p.g), label:p.d.lbl, w:p.d.w, d:p.d.d, leggio:true, _R:R, _g:p.g, _r:ri};   /* leggio acceso: la sigla («Vln I 1-2») va SUL leggio, come negli stage plot di Simone */
+      if(p.d.dbl){ it.doppia=true; it.sep=p.d.sep; }
+      if(p.d.vsec) it.vsec=p.d.vsec;
+      res.push(it);
+    });
+  });
+  /* file vicine: violoncelli (160 di profondità) e bassi (195) sono più profondi dei 140-160 cm fra due file. Se una postazione tocca una
+     delle file DAVANTI, scivola in fuori lungo il suo raggio a scatti di 5 cm (al massimo spingiMax): l'import non deve creare sovrapposizioni */
+  if(STR_KB.evitaUrti){
+    res.sort(function(a,b){ return a._r-b._r; }).forEach(function(o,i){
+      var k=0;
+      function tocca(){ for(var j=0;j<i;j++){ if(res[j]._r<o._r && strContaClash([o,res[j]],1,true)>0) return true; } return false; }
+      while(tocca() && k<STR_KB.spingiMax){ k+=5; var ar=o._g*Math.PI/180; o._R+=5; o.x=Math.round(o._R*Math.sin(ar)); o.y=Math.round(-o._R*Math.cos(ar)); }
+    });
+  }
+  var esterno=0;
+  res.forEach(function(o){ esterno=Math.max(esterno,o._R); delete o._R; delete o._g; delete o._r; out.push(o); });
+  return esterno+150;
 }
 function layoutStrings(counts, out){
   if(serieV1()) return layoutStringsKB(counts, out);   /* progetti NUOVI: come dice la KB; i vecchi restano come sono */
