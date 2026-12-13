@@ -4872,7 +4872,7 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
 /* sul computer «Cosa cambia» e' un pulsante nella riga: niente riquadro (sul telefono resta quello di .pdf-diff) */
 .pdf-export:not(.m1) #pdfDiff.px-altre{margin:0;padding:0}
 #pdfDiff.px-altre[hidden]{display:none}
-#pdfDiff.px-altre>summary,#pdfAltriFile>summary{min-height:44px;font-size:15px}
+#pdfDiff.px-altre>summary,#pdfAltriFile>summary,#pxFormato>summary,#pxNomeVer>summary{min-height:44px;font-size:15px}
 .px-bar{margin:0 0 4px}
 /* sul computer il gruppo «Altri file» vive nel suo pannello: il bottone del piede e la voce PNG (già in vista nel piede) non servono */
 .pdf-export:not(.m1) .pdf-exp-actions>.pdf-altri{display:none}
@@ -4884,6 +4884,29 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
 .pdf-export:not(.m1) .px-pulsanti>.px-altre{flex:1 1 0;min-width:0}
 .pdf-export:not(.m1) #pdfAltre .px-altre-sub{display:none}
 .pdf-export:not(.m1) .px-pulsanti>.px-altre>summary{height:100%;box-sizing:border-box}
+
+/* ============ ESPORTA A PULSANTI, lotto 2 (12/12/2026) ============
+   «Formato e scala» e «Nome e versione»: pannello CORTO in alto a destra; l'anteprima resta sotto, più piccola (la misura del pannello la mette JS in --px-pan-h). */
+.px-riga-top{align-items:flex-start}
+.px-riga-top>.px-col{flex:0 0 auto}
+.px-riga-top>.pdf-optrow{flex:1 1 0;min-width:0}
+.px-altre-in.px-sez{gap:8px}
+@media (min-width:881px), (min-width:721px) and (min-height:501px){
+  .pdf-export:not(.m1) .px-corto[open] .px-altre-in{bottom:auto;height:auto;max-height:100%;display:flex;flex-direction:column}
+  .pdf-export:not(.m1).px-corto-on .pdf-exp-main{padding-top:var(--px-pan-h,0px);box-sizing:border-box}
+  .pdf-export:not(.m1).px-corto-on .pdf-sheet{min-height:0;--px-prev-h:max(120px,calc(54vh - 32px - var(--px-pan-h,0px)))}
+}
+@media (max-width:720px), (max-width:880px) and (max-height:500px){
+  /* telefono: gli stessi pannelli restano elenchi dentro «Opzioni», come le righe di prima */
+  .pdf-export.m1 .px-altre .px-altre-in.px-sez{display:flex;flex-direction:column;gap:6px}
+}
+@media (min-width:881px), (min-width:721px) and (min-height:501px){
+  /* pannello corto: «Fatto» in alto a destra sopra il contenuto (non una riga a sé), spazi più stretti: l'anteprima sotto resta alta */
+  .pdf-export:not(.m1) .px-corto[open] .px-altre-in{padding:10px 12px;gap:6px}
+  .pdf-export:not(.m1) .px-corto[open] .px-bar{position:absolute;top:0;right:0;margin:0;padding:0;border:0;background:none;z-index:1}
+  .pdf-export:not(.m1) .px-corto[open] .px-bar .px-tabs-fatto{min-height:28px;padding:0 10px;font-size:13px;border-radius:0 var(--r-md) 0 var(--r-md)}
+  .pdf-export:not(.m1) .px-corto[open] .px-altre-in>.px-bar+:is(.px-riga,.px-nota){padding-right:76px}
+}
 /* ============ ESPORTA: RIFINITURE DELLA FINESTRA (13/12/2026, segnalazione di Simone con due schermate) ============
    Solo aspetto della finestra: nessun PDF cambia. Misurato con test/e2e-esporta/finestra-ui.mjs (984 = schermo da 1476 px con zoom 150%, 1180, 1280, 1440, 1480, 1920, 390). */
 /* 1-2. «Altre opzioni» col contatore («2 cambiate») e «Altri file» restano una riga di due pulsanti: il contatore va a capo DENTRO il pulsante se non c'è posto, mai sopra il vicino */

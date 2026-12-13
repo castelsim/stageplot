@@ -94,6 +94,8 @@
   "esporta.palcoESchedaTecnica": "Palco e scheda tecnica",
   "esporta.conLePagineChe": "con le pagine che servono al service",
   "esporta.formato": "Formato",
+  "esporta.formatoEScala": "Formato e scala",
+  "esporta.nomeEVersione": "Nome e versione",
   "esporta.formatoA4": "A4 (29,7×21 cm)",
   "esporta.formatoA3": "A3 (42×29,7 cm)",
   "esporta.formatoA2": "A2 (59,4×42 cm)",
