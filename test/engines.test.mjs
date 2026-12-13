@@ -112,6 +112,7 @@ function reset() {
   delete A.state.docLang; delete A.state.docUnits;   /* lingua e unità del documento (17/11/2026): assenti = italiano e metri */
   delete A.state.organicoOrdine;   /* ordine delle sezioni dell'organico (13/11): assente = Fiati prima */
   delete A.state.storico;   /* storico delle versioni (13/11, S10): si scrive solo esportando; un test che esporta non deve lasciarlo ai successivi */
+  delete A.state.dv;   /* default di serie (13/12/2026): esiste solo nei progetti nuovi; i test partono dal comportamento «vecchio» e chi prova la serie lo accende (dv=1) */
   delete A.state.versione;   /* versione del documento (12/11): campo che esiste solo se impostata; un test che la imposta non deve lasciarla ai successivi */
   delete A.state.customModels;   /* modelli dell'elemento personalizzato (13/10): dal primo Salva di un elemento nuovo nasce anche il modello (Ruling 17), e un test che salva non deve lasciarli ai successivi */
   A.state.stage = { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] };   /* palco default: base per isFreshBlankProject */
@@ -14091,10 +14092,10 @@ t("il totale degli sgabelli del riepilogo Stato è la somma di sgabelliDi: un ti
   eq(A.countAccessori().sgabelli, somma, "Stato = somma di sgabelliDi");
   eq(A.sgabelliPerTipo().reduce((n, p) => n + p[1], 0), somma, "e il cartiglio somma lo stesso numero");
 });
-t("sgabelli: il percussionista seduto conta lo sgabello della batteria, come lo disegna (di serie in piedi: nessuno)", () => {
+t("sgabelli: il percussionista seduto conta lo sgabello della batteria, come lo disegna (dal 13/12/2026 un elemento nuovo nasce seduto; con lo sgabello spento a mano: nessuno)", () => {
   reset();
-  const inPiedi = add("percussioni", 300, 300);
-  eq(A.sgabelliDi(inPiedi), [], "di serie in piedi: niente sgabello, come nel disegno");
+  const inPiedi = add("percussioni", 300, 300, { parts: { stool: false } });
+  eq(A.sgabelliDi(inPiedi), [], "sgabello spento a mano: niente sgabello, come nel disegno");
   const seduto = add("percussioni", 600, 300, { parts: { stool: true } });
   ok(/sgabellobatt/.test(A.TYPES.percussioni.draw(seduto)) || A.TYPES.percussioni.draw(seduto).indexOf("translate(0," + A.PERC_SGABELLO.dy + ")") > -1, "lo sgabello si disegna");
   eq(A.sgabelliDi(seduto), [["percussioni", 1]], "e si conta (sgabello alto: percussioni)");
@@ -19366,6 +19367,7 @@ t("il percussionista è IN PIEDI; lo sgabello si AGGIUNGE sotto la stessa figura
   conIcone(["percussionistaInPiedi", "batteristaPersona", "sgabellobatt"], () => {
     reset();
     const p = add("percussioni", 400, 400);
+    A.parts(p).stool = false;   /* dal 13/12/2026 nasce con lo sgabello: la prova «in piedi» lo spegne a mano */
     const piedi = A.drawPercussioni(p);
     ok(piedi.indexOf("musPercussioni_cls-99") > -1, "la figura in piedi (camicia di musPercussioni)");
     ok(piedi.indexOf("batteristaPersona") < 0, "non quella seduta del batterista");
@@ -47974,6 +47976,84 @@ t("Varianti L4 · telefono: riga «Variante» (solo con più varianti) e riga «
   const rvm = appjs.slice(appjs.indexOf("function renderVariantMobile(){"), appjs.indexOf("function promptRenameVariant("));
   ok(/row\.hidden=!\(gruppi\.length>1\); if\(verRow\) verRow\.hidden=!\(gAtt && gAtt\.idx\.length>1\)/.test(rvm), "le righe compaiono solo quando servono");
   ok(/var-newvar"\)\{[\s\S]{0,120}promptNuovaVariante\(\)/.test(appjs) && /mver\.addEventListener\("change"/.test(appjs), "il telefono apre la finestra e cambia versione");
+});
+/* ===== SERIE DI MESTIERE (13/12/2026): tre regole di mestiere di serie, SOLO per ciò che nasce da oggi ===== */
+const SERIE_TIPI = ["cantante", "vlnpost", "tromba", "corista", "laptop", "percussioni", "batteria", "bassstand", "tastiera", "vlnpost"];
+const bandaSerie = (dv, extra) => {
+  reset(); A.loadDoc(Object.assign({ titolo: "Prova", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, items: [], inputs: [], outputs: [] }, dv === undefined ? {} : { dv }, extra || {}));
+  SERIE_TIPI.forEach((tp, i) => A.addItem(tp, { x: 200 + i * 80, y: 300 }));
+  A.__cabRes = null;
+  return A.patchList().rows;
+};
+const nomiRighe = (rows) => rows.map((r) => (r.spare ? "·" : r.name));
+t("Serie P2: il percussionista NUOVO nasce con lo sgabello; un set salvato prima (senza chiave) resta senza", () => {
+  reset();
+  const nuovo = add("percussioni", 400, 300);
+  eq(A.parts(nuovo).stool, true, "nato dal catalogo: sgabello acceso");
+  eq(A.parts(nuovo).mus, true, "e il musicista c'è");
+  /* un percussionista già salvato (parts senza «stool», come prima del 13/10) si riapre identico: senza sgabello */
+  const vecchio = A.normalizeLoadedItems([{ id: "pv", type: "percussioni", x: 500, y: 300, parts: { congas: 2, bongos: true } }])[0];
+  eq(A.parts(vecchio).stool, false, "set vecchio: nessuno sgabello");
+  /* uno salvato con lo sgabello spento a mano lo tiene spento */
+  const spento = A.normalizeLoadedItems([{ id: "ps", type: "percussioni", x: 600, y: 300, parts: { congas: 2, bongos: true, stool: false } }])[0];
+  eq(A.parts(spento).stool, false, "spento a mano: resta spento");
+  reset();
+});
+t("Serie C2: coppie stereo — L su un canale dispari e R subito dopo, nei progetti NUOVI (dv:1); i vecchi restano densi", () => {
+  const coppieOk = (rows) => { let c = 0; for (let i = 0; i < rows.length - 1; i++) if (A.isStereoPairStart(rows[i], rows[i + 1])) { c++; if (rows[i].n % 2 === 0 || rows[i + 1].n !== rows[i].n + 1) return false; } return c > 0; };
+  ok(coppieOk(bandaSerie(1)), "dv:1: ogni coppia L/R parte su un dispari e R segue subito");
+  ok(A.patchList().rows.some((r) => r.spare), "serve almeno un canale libero di allineamento in questa band");
+  const vecchio = bandaSerie(undefined);
+  ok(!vecchio.some((r) => r.spare), "senza dv: nessun canale libero inserito (numerazione densa, come prima)");
+  ok(vecchio.some((r, i) => i < vecchio.length - 1 && A.isStereoPairStart(r, vecchio[i + 1]) && r.n % 2 === 0), "senza dv: una coppia sta su un pari, come sempre");
+  /* chi sceglie «Torna a numerazione densa» (stereoOdd:false) la tiene, anche dopo salva e riapri */
+  bandaSerie(1); A.auditFixStereoOdd(false);
+  ok(!A.patchList().rows.some((r) => r.spare), "dv:1 con la scelta densa: niente canali liberi");
+  const riletto = A.prepareDoc(JSON.parse(JSON.stringify(A.state))).variants[0].state;
+  eq([riletto.dv, riletto.cab.stereoOdd], [1, false], "la scelta sopravvive al salvataggio");
+  /* un documento vecchio non guadagna dv né stereoOdd dall'import */
+  const v0 = A.prepareDoc({ titolo: "x", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, items: [], inputs: [], outputs: [], cab: { stereoOdd: false } }).variants[0].state;
+  eq([v0.dv, v0.cab.stereoOdd], [undefined, undefined], "senza dv l'import non cambia");
+  reset();
+});
+t("Serie C3: ordine di partenza per famiglia (ritmica, archi, fiati, coro, voci, resto, playback/click in coda) solo nei progetti NUOVI", () => {
+  const nuovo = nomiRighe(bandaSerie(1)).filter((x) => x !== "·");
+  const famiglia = (n) => /^(Batteria|Percussioni|Basso|Tastiera)/.test(n) ? 0 : /^Violino/.test(n) ? 1 : /^Tromba/.test(n) ? 2 : /^Corista/.test(n) ? 3 : /^Cantante/.test(n) ? 4 : /^Playback/.test(n) ? 6 : 5;
+  const fam = nuovo.map(famiglia);
+  eq(fam, fam.slice().sort((a, b) => a - b), "le famiglie arrivano in ordine: " + nuovo.join(" | "));
+  eq([nuovo[0].replace(/ - .*/, ""), nuovo[nuovo.length - 1]], ["Batteria 1", "Playback R"], "ritmica in testa, playback in coda");
+  ok(nuovo.indexOf("Corista 1") < nuovo.indexOf("Cantante 1"), "il coro prima delle voci");
+  ok(nuovo.indexOf("Violino 1") < nuovo.indexOf("Tromba 1"), "archi prima dei fiati");
+  /* senza dv: l'ordine è quello di sempre (fotografato il 13/12/2026 sul codice precedente) */
+  eq(nomiRighe(bandaSerie(undefined)), ["Batteria 1 - Kick", "Batteria 1 - Rullante top", "Batteria 1 - Rullante btm", "Batteria 1 - Hi-Hat", "Batteria 1 - Tom 1", "Batteria 1 - Tom 2", "Batteria 1 - Tom floor", "Batteria 1 Overhead L", "Batteria 1 Overhead R", "Percussioni 1 - Congas", "Percussioni 1 - Bongos", "Percussioni 1 - Perc. OH", "Basso 1", "Tastiera 1 L", "Tastiera 1 R", "Tromba 1", "Violino 1", "Violino 2", "Cantante 1", "Corista 1", "Playback L", "Playback R"], "progetto senza dv: ordine invariato");
+  /* un ordine scelto a mano ha l'ultima parola anche in un progetto nuovo */
+  const rows = bandaSerie(1); const ultimo = rows.filter((r) => !r.spare).pop().key;
+  A.state.cab.order = [ultimo]; A.__cabRes = null;
+  eq(A.patchList().rows[0].key, ultimo, "l'ordine manuale vince sul predefinito");
+  reset();
+});
+t("Serie: un progetto NUOVO (beginNewDocument) nasce con dv:1; caricarne uno vecchio non lo aggiunge", () => {
+  reset(); A.loadDoc({ titolo: "Vecchio", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, items: [], inputs: [], outputs: [] });
+  eq(A.state.dv, undefined, "documento caricato senza dv: resta senza");
+  A.beginNewDocument({ titolo: "Nuovo", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, items: [], inputs: [], outputs: [] }, { skipRecovery: true });
+  eq(A.state.dv, 1, "progetto nuovo: dv:1");
+  reset();
+});
+
+t("Serie A1: la chitarra acustica dalla «Postazione» nasce SENZA ampli nei progetti NUOVI (dv:1); nei vecchi com'è oggi; DI e pedaliera restano", () => {
+  const voce = () => A.__catEntries.find((e) => e.k === "gtacustica" && e.nome === "Postazione chitarra acustica");
+  ok(voce(), "la voce di catalogo c'è");
+  const posa = (dv) => { bandaSerie(dv); A.state.items = []; return A.addItem("gtacustica", Object.assign({ x: 300, y: 300 }, voce().over)); };
+  const nuova = posa(1);
+  eq([nuova.ampli, nuova.sedia, nuova.leggio, nuova.pedaliera, nuova._ampSerie], [undefined, true, true, true, undefined], "dv:1: niente ampli, sedia leggio e pedaliera restano, nessun segno interno");
+  ok(nuova.w < 80 || nuova.d < 190, "e l'ingombro è quello senza ampli: " + nuova.w + "×" + nuova.d);
+  const vecchia = posa(undefined);
+  eq([vecchia.ampli, vecchia.sedia, vecchia.leggio, vecchia.pedaliera, vecchia._ampSerie, vecchia.w, vecchia.d], [true, true, true, true, undefined, 80, 190], "senza dv: la postazione di sempre, con l'ampli");
+  /* la chitarra elettrica e il basso non cambiano */
+  bandaSerie(1); A.state.items = [];
+  const el = A.__catEntries.find((e) => e.k === "gtstand" && /^Postazione chitarra elettrica$/.test(e.nome));
+  eq(A.addItem("gtstand", Object.assign({ x: 300, y: 300 }, el.over)).ampli, true, "elettrica: l'ampli resta");
+  reset();
 });
 /* DISTANZA DEL NOME (13/12/2026, «etichette vicine»): `lblOff` assente = identico a prima; positivo allontana dal disegno (sopra: y più negativo, sotto: y più grande);
    negativo avvicina ma mai dentro il disegno (resta lo stacco); i valori fuori scala o non numerici si limitano o si ignorano; «Riporta vicino» = campo tolto. */

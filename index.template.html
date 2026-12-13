@@ -7133,7 +7133,7 @@ var COMP = {
      pezzi nuovi qui sono SPENTI e un set vecchio si riapre identico. newParts = chi lo posa oggi dal
      catalogo: la postazione intera del percussionista (Simone, 13/10). */
   percussioni: { defParts:{congas:2, congaMic:false, bongos:true, chimes:false, campanaccio:false, piatto:false, tavolo:false, mus:true, stool:false},
-    newParts:{congas:2, congaMic:false, bongos:true, chimes:true, campanaccio:true, piatto:false, tavolo:true, mus:true, stool:false},
+    newParts:{congas:2, congaMic:false, bongos:true, chimes:true, campanaccio:true, piatto:false, tavolo:true, mus:true, stool:true},
     controls:[ {key:"congas",label:"Congas",type:"count",min:0,max:3},
                {key:"congaMic",label:"Un mic per conga",type:"toggle"},
                {key:"bongos",label:"Bongos",type:"toggle"},
@@ -7222,7 +7222,8 @@ var LS_KEY_VENUE = LS_KEY + "_venue";   /* immagine planimetria: chiave separata
 var state = { titolo:"", luogo:"", versione:1, stage:{w:1200,d:800,blocks:[{x:0,y:0,w:1200,d:800}]}, items:[], inputs:[], outputs:[], zones:[], layerAudio:false, layerPower:false, cab:{on:false,opacity:100,auto:true,mode:"manual",labelMode:"hover",margin:30,mixer:"",home:null,showLabels:true,showLengths:true,showChannels:true,showInputs:true,showReturns:true,showNet:true,looms:true,lockIn:false,lockOut:false,manual:{}},
   elec:{on:false,visible:true,opacity:100,auto:true,mode:"manual",labelMode:"hover",supply:null,phase3:true,showLabels:true,showLengths:true,manual:{},uplinks:{}},
   mond:{on:false,visible:true,opacity:100,manual:{}},
-  luci:{sospeso:true} };   /* P4: un progetto NUOVO nasce con i cavi delle luci lungo le strutture; un progetto caricato porta solo ciò che ha scritto (senza chiave = spento) */
+  luci:{sospeso:true},
+  dv:1 };   /* dv = «default di serie» (13/12/2026): un progetto NUOVO porta dv:1 e ha i comportamenti di serie nuovi (coppie stereo L dispari, ordine canali per famiglia); senza la chiave tutto resta come prima, byte per byte. */   /* P4: un progetto NUOVO nasce con i cavi delle luci lungo le strutture; un progetto caricato porta solo ciò che ha scritto (senza chiave = spento) */
 var stageEdit=false, selBlock=null;   /* modalità "Modifica palco" e blocco selezionato */
 var stagePanelView="palco";   /* quale sezione mostra il pannello palco: "palco" (blocchi) | "planimetria" */
 var eventoEdit=false;                 /* modalità "Evento" (titolo/luogo dietro al bottone) */
@@ -9398,7 +9399,7 @@ function azzeraMemoriaDocumento(){
      quello dell'account appena uscito: rimetterlo (Annulla, o Salva) lo riporterebbe nel browser anonimo. */
   var _custEraAperto=paloTemporaneoAttivo();
   if(_custEraAperto){ window.__custEditor=null; __custVersioneRinviata=null; custEditorClasse(false); }
-  commitPreparedDoc(prepareDoc({titolo:"",luogo:"",stage:{w:1200,d:800,blocks:[{x:0,y:0,w:1200,d:800}]},items:[],inputs:[],outputs:[],luci:{sospeso:true}}));   /* palco vuoto nuovo: come ogni progetto nuovo (P4) */
+  commitPreparedDoc(prepareDoc({titolo:"",luogo:"",stage:{w:1200,d:800,blocks:[{x:0,y:0,w:1200,d:800}]},items:[],inputs:[],outputs:[],luci:{sospeso:true},dv:1}));   /* palco vuoto nuovo: come ogni progetto nuovo (P4) */
   window.__docLoadBlocked=null; window.__docLoadBlockedRaw=null;
   window.__localConflict=false; localConflictWarned=false;
   detachCloudDoc(true);
@@ -13265,6 +13266,9 @@ function normalizeState(s){
   if(s.pa!=null){ var pb=s.pa; if(pb && typeof pb==='object' && pb.uscite===true){ var po={uscite:true}; if(PA_SEZ.indexOf(+pb.sez)>=0 && +pb.sez!==PA_SEZ_STD) po.sez=+pb.sez; s.pa=po; } else delete s.pa; }
   /* luci sospese (P1): solo {sospeso:true}; altro = chiave tolta */
   if(s.luci!=null){ if(s.luci && typeof s.luci==='object' && s.luci.sospeso===true) s.luci={sospeso:true}; else delete s.luci; }
+  /* dv (13/12/2026): solo 1 o niente. Con dv:1 la scelta «Torna a numerazione densa» (stereoOdd:false) deve sopravvivere al salvataggio; senza dv resta tutto com'è (stereoOdd non si importa) */
+  if(s.dv!=null){ if(+s.dv>=1) s.dv=1; else delete s.dv; }
+  if(s.dv===1 && s.cab && cb.stereoOdd===false) s.cab.stereoOdd=false;
   if(s.printFrame){ var f=s.printFrame; s.printFrame={x:Math.round(f.x||0), y:Math.round(f.y||0), w:Math.max(50,Math.round(f.w||100)), h:Math.max(50,Math.round(f.h||100))}; }
   dropOrphanLinks(s);   /* ultimo, a mappe già ricostruite: un progetto salvato con voci rimaste senza elemento si apre già pulito, in ogni scena */
   return s;
@@ -23300,9 +23304,9 @@ function auditEngine(){
   if(dupCh.length) add("warn", (dupCh.length===1?(chCnt[dupCh[0]]+" canali si chiamano «"+dupCh[0]+"»"):(dupCh.length+" nomi di canale compaiono più volte ("+dupCh.slice(0,3).join(", ")+"…"+")"))+": patch ambiguo per il service.","Audio","Se è uno spare, dichiaralo nel nome (es. «VOX LEAD spare»); se sono due sorgenti diverse, rinominane una.");
   /* Convenzione console: coppie stereo su una coppia dispari-pari (L=dispari) per il link stereo. Opt-in. */
   (function(){ var plr=patchList().rows, pairs=0, mis=0;
-    for(var i=0;i<plr.length-1;i++){ if(isStereoPairStart(plr[i],plr[i+1])){ pairs++; if(!(state.cab&&state.cab.stereoOdd) && plr[i].n%2===0) mis++; } }
+    for(var i=0;i<plr.length-1;i++){ if(isStereoPairStart(plr[i],plr[i+1])){ pairs++; if(!stereoOddOn() && plr[i].n%2===0) mis++; } }
     if(!pairs) return;
-    if(state.cab&&state.cab.stereoOdd) add("info","Coppie stereo allineate dispari-pari (L su dispari), con eventuali canali spare.","Audio","",{label:"Torna a numerazione densa",run:function(){ auditFixStereoOdd(false); }});
+    if(stereoOddOn()) add("info","Coppie stereo allineate dispari-pari (L su dispari), con eventuali canali spare.","Audio","",{label:"Torna a numerazione densa",run:function(){ auditFixStereoOdd(false); }});
     else if(mis) add("warn", mis+(mis===1?" coppia stereo non è allineata":" coppie stereo non sono allineate")+" dispari-pari (L su canale pari).","Audio","In console le coppie stereo si linkano su una coppia dispari-pari (L dispari). Il fix inserisce un canale spare dove serve.",{label:"Allinea dispari-pari",run:function(){ auditFixStereoOdd(true); }});
   })();
   /* DI presa dal catalogo e mai associata a nessuno: dichiara canali che non esistono. Contestata solo
@@ -30130,6 +30134,7 @@ function catRilingua(){
       }
       if(TYPES[k].gtr){   /* chitarre: postazione completa (sedia + strumento + leggio + ampli + pedaliera) */
         var pov={sedia:true, leggio:true, ampli:true, pedaliera:true}; var gz=gtrSize(pov, TYPES[k]); pov.w=gz[0]; pov.d=gz[1];
+        if(k==="gtacustica") pov._ampSerie=true;   /* 13/12/2026: nei progetti NUOVI (dv:1) l'acustica nasce senza ampli (addItem toglie il segno e l'ampli); nei vecchi il segno si butta e la postazione è quella di sempre */
         addBtn("Postazione "+TYPES[k].nome.toLowerCase(), pov, "sedia·leggio·ampli·pedaliera");
       } else {
         addBtn(TYPES[k].nome);
@@ -30706,6 +30711,10 @@ function addItem(type, over, silenzioso){   /* silenzioso (06/10/2026): crea e m
   if(type==="miczone") it.zcol=micZoneFreeColor();   /* ogni zona nasce con un colore diverso */
   if(over && over.posa==="piedi" && hasLookToggle(it)){ delete it.look; if(POSTAZ[type]) it.leggio=true; }   /* «Tromba · in piedi» vince sul predefinito «Strumento» del progetto: nasce in piedi, con la figura (la sedia non conta in piedi) */
   if(over) Object.keys(over).forEach(function(k){ it[k]=over[k]; });
+  if(it._ampSerie!=null){   /* chitarra acustica dalla «Postazione» del catalogo (decisione di Simone 13/12/2026, «solo nei progetti nuovi»): senza ampli, che l'acustica va in DI. DI e pedaliera restano com'erano */
+    delete it._ampSerie;
+    if(type==="gtacustica" && serieV1() && it.ampli===true){ delete it.ampli; var _gz=gtrSize({sedia:it.sedia, leggio:it.leggio, ampli:false, pedaliera:it.pedaliera}, TYPES.gtacustica); it.w=_gz[0]; it.d=_gz[1]; }
+  }
   if(it.posa!=null){ if(inPiedi(it)) recalcItemDims(it); else if(!(TAST_FIG[it.type] && it.posa==="piedi")) delete it.posa; }   /* sax in piedi dal catalogo/ricerca: ingombro della posa */
   if(type==="scala" && it.gv==null) it.gv=2;   /* scala NUOVA: formula «gradini = alzate − 1» (12/12/2026); chi passa `gv` (copia di una vecchia) lo tiene */
   if(type==="scala" && !(over && over.d!=null)) it.dAuto=+it.d;   /* nasce dal motore: la lunghezza segue i gradini finché l'utente non la cambia (16/11) */
@@ -34845,6 +34854,8 @@ function beginNewDocument(initialState,options){
   if(_nuovo && typeof _nuovo==="object" && !_nuovo._doc && !Array.isArray(_nuovo.variants) && _nuovo.versione===undefined) _nuovo=Object.assign({}, _nuovo, {versione:1});
   /* P4 (07/12/2026, decisione di Simone del 06/12): i progetti NUOVI (vuoto, modello, formazione) hanno le luci lungo le strutture; un documento passato intero resta com'è */
   if(_nuovo && typeof _nuovo==="object" && !_nuovo._doc && !Array.isArray(_nuovo.variants) && _nuovo.luci===undefined) _nuovo=Object.assign({}, _nuovo, {luci:{sospeso:true}});
+  /* dv:1 (13/12/2026, decisione di Simone «solo ciò che nasce da oggi»): i progetti NUOVI hanno i default di serie nuovi; un documento passato intero resta com'è */
+  if(_nuovo && typeof _nuovo==="object" && !_nuovo._doc && !Array.isArray(_nuovo.variants) && _nuovo.dv===undefined) _nuovo=Object.assign({}, _nuovo, {dv:1});
   commitPreparedDoc(prepareDoc(_nuovo));
   window.__docLoadBlocked=null;
   detachCloudDoc(true);   /* commitPreparedDoc ha già invalidato tutte le callback del documento precedente */
@@ -38622,6 +38633,30 @@ function cabPlaceBoxes(sizes, needs){   /* posiziona le box vicino ai gruppi: bo
 function isStereoPairStart(a, b){ return a && b && a.itemId!=null && b.itemId===a.itemId && /\bL$/.test(a.name||"") && /\bR$/.test(b.name||""); }
 /* Convenzione console: le coppie stereo su una coppia dispari-pari (L=dispari) per il link stereo.
    Inserisce un canale SPARE prima di una coppia che cadrebbe su pari, poi rinumera denso 1..N. */
+/* dv:1 = progetto nato dal 13/12/2026 con i default di serie (vedi `state.dv`). Senza dv ogni calcolo è quello di prima. */
+function serieV1(){ return !!(state && +state.dv>=1); }
+/* Coppie stereo L=dispari/R=pari: di serie nei progetti NUOVI (dv:1), a meno che l'utente non abbia scelto «Torna a numerazione densa» (stereoOdd:false); nei vecchi solo se acceso a mano (audit). */
+function stereoOddOn(){ var c=state&&state.cab; if(c && c.stereoOdd!=null) return !!c.stereoOdd; return serieV1(); }
+/* ORDINE DI PARTENZA DELLA CHANNEL LIST PER FAMIGLIA (13/12/2026, decisione di Simone «solo ciò che nasce da oggi»; KB segnale.canali.ordine-ritmica-prima
+   e segnale.click-playback.canali-coda): ritmica, archi, fiati, coro, voci, il resto, e playback/click in coda. Vale solo nei progetti dv:1, e solo come ordine di partenza:
+   un ordine scelto a mano (`cab.order`) o i numeri FOH delle stage box restano l'ultima parola. Ordinamento STABILE: dentro la famiglia l'ordine è quello di posa. */
+var FAM_CANALI_TIPI={ micover:0, micchoir:3, corista:3, cantante:4, relatore:4, moderatore:4, attore:4, direttore:4, musDirettore:4, headset:4, wireless:4,
+  laptop:6, notebook:6, macbook:6, ipad:6, tablet:6, audiointerface:6, cabinterp:6, talkback:6, loopstation:6 };
+function famigliaCanale(it){
+  if(!it) return 5;
+  var tp=it.type, T=TYPES[tp]||{};
+  if(FAM_CANALI_TIPI[tp]!=null) return FAM_CANALI_TIPI[tp];
+  if(T.cat==="Batteria e percussioni" || T.cat==="Band e backline") return 0;
+  if(tp==="organoconsole" || tp==="clavicembalo") return 0;
+  if(T.cat==="Orchestra" && (T.sub==="Archi" || T.sub==="Arpa e celesta")) return 1;
+  if(T.cat==="Orchestra" && (T.sub==="Legni" || T.sub==="Ottoni")) return 2;
+  return 5;   /* il resto (aste libere, zone di ripresa, DI senza sorgente…) sta dopo le voci e prima del playback */
+}
+function ordinaPerFamiglia(rows, byId){
+  var idx=rows.map(function(r,i){ return {r:r, i:i, f:famigliaCanale(byId[r.itemId])}; });
+  idx.sort(function(a,b){ return a.f-b.f || a.i-b.i; });
+  return idx.map(function(x){ return x.r; });
+}
 function alignStereoOdd(rows){
   var out=[], n=0;
   for(var i=0;i<rows.length;i++){ var r=rows[i];
@@ -38762,9 +38797,10 @@ function patchList(){
      resta l'ultima parola (06/08). */
   if(hasFoh && !(state.cab && state.cab.order && state.cab.order.length))
     rows.sort(function(a,b){ var fa=(a.foh!=null?a.foh:1e9), fb=(b.foh!=null?b.foh:1e9); return fa-fb; });
+  if(serieV1() && !hasFoh) rows=ordinaPerFamiglia(rows, byId);   /* progetti NUOVI (dv:1): ordine di partenza per famiglia; con le porte FOH vale il numero del banco */
   applyListOrder(rows, state.cab&&state.cab.order, function(r){ return r.key; });
   rows.forEach(function(r,i){ r.n=i+1; });   /* il progressivo segue sempre la riga, comunque si sia ordinato */
-  if(state.cab && state.cab.stereoOdd) rows=alignStereoOdd(rows);   /* convenzione L=dispari/R=pari (opt-in via audit) */
+  if(stereoOddOn()) rows=alignStereoOdd(rows);   /* convenzione L=dispari/R=pari (opt-in via audit) */
   rows=insertReserved(rows, R);
   return {rows:rows, R:R, hasFoh:hasFoh};
 }
