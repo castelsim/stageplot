@@ -719,5 +719,17 @@
   "pan.podio": "Podio",
   "pan.talkback": "Microfono talkback (parla a tecnici e musicisti)",
   "pan.tipoMicrofono": "Tipo microfono",
-  "esporta.scaricaPng": "Scarica immagine (PNG)"
+  "esporta.scaricaPng": "Scarica immagine (PNG)",
+  "pan.passaggio": "Passaggio",
+  "pan.pasChiPassa": "Chi passa",
+  "pan.pasSenso": "Senso",
+  "pan.pasDueSensi": "Due sensi",
+  "pan.pasSensoA": "Verso un capo",
+  "pan.pasSensoB": "Verso l'altro capo",
+  "pan.pasUso.nessuno": "Passaggio generico",
+  "pan.pasUso.servizio": "Camerieri e servizio",
+  "pan.pasUso.pubblico": "Pubblico",
+  "pan.pasUso.artisti": "Artisti e tecnici",
+  "pan.pasUso.carico": "Carico strumenti",
+  "pan.pasUso.esodo": "Via d'esodo"
 }

@@ -24,7 +24,7 @@
      due release nello stesso giorno restano distinguibili in telemetria e supporto. In locale/dev
      resta il placeholder. La sentinella del VALORE è distinta dall'identificatore window.__BUILD_ID__
      così il sed della CI non tocca il nome della variabile. -->
-<script>window.__APP_VERSION__="2026.12.12";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
+<script>window.__APP_VERSION__="2026.12.13";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
 <script>/* Handler globale errori (audit R1): un'eccezione non gestita non deve lasciare l'UI muta.
   Log in console + un avviso discreto (throttled), rassicurando che il lavoro non è andato perso.
   Ignora il rumore: "Script error." cross-origin ed errori di caricamento risorse (img/script/link). */
@@ -5582,6 +5582,18 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
         <button type="button" class="adv-btn" data-sz="front" data-t="pan.sopra">Sopra</button>
       </div>
       <div class="prop-hint">Doppio clic sulla forma per scriverci dentro.</div>
+    </div>
+    <!-- PASSAGGIO (12/12/2026): al posto della scheda delle forme — «Chi passa» e il senso delle frecce; L e P, testo, rotazione, lucchetto restano quelli di sempre -->
+    <div id="pPassaggioWrap" class="prop-card" style="display:none">
+      <div class="prop-card__head" data-t="pan.passaggio">Passaggio</div>
+      <label for="pPasUso" data-t="pan.pasChiPassa">Chi passa</label>
+      <select id="pPasUso" aria-label="Chi passa" data-t-aria-label="pan.pasChiPassa"></select>
+      <label data-t="pan.pasSenso">Senso</label>
+      <div id="pPasVerso" class="seg" role="group" aria-label="Senso" data-t-aria-label="pan.pasSenso">
+        <button type="button" class="adv-btn" data-pasv="" title="Due sensi" data-t-title="pan.pasDueSensi" aria-label="Due sensi" data-t-aria-label="pan.pasDueSensi">↔</button>
+        <button type="button" class="adv-btn" data-pasv="a" title="Verso un capo" data-t-title="pan.pasSensoA" aria-label="Verso un capo" data-t-aria-label="pan.pasSensoA">→</button>
+        <button type="button" class="adv-btn" data-pasv="b" title="Verso l'altro capo" data-t-title="pan.pasSensoB" aria-label="Verso l'altro capo" data-t-aria-label="pan.pasSensoB">←</button>
+      </div>
     </div>
     <!-- TAPPETO: colore del telo (tappeto danza nero o bianco, richiesta di un utente 23/10/2026). Il rosso resta il segno di serie. -->
     <div id="pRugWrap" class="prop-card" style="display:none">
