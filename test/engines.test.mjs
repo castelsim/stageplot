@@ -23881,7 +23881,7 @@ t("Esporta V1: tre scelte in primo piano (Cosa, Formato e scala, Nome e versione
   ok(iAltId > -1 && /<details[^>]*id="pdfAltre"[^>]*>/.test(m), "c'è #pdfAltre ed è un <details>");
   ok(!/<details[^>]*id="pdfAltre"[^>]*\bopen\b/.test(m), "chiuso di serie: niente attributo open");
   ["pdfScelte", "pdfPaper", "pdfScale", "pdfTitolo", "pdfVersione"].forEach((id) => ok(m.indexOf('id="' + id + '"') > -1 && m.indexOf('id="' + id + '"') < iAltId, id + " sta in primo piano, prima di «Altre opzioni»"));
-  const dentro = _fra(m, '<details', '</details>');
+  const dentro = _fra(m, '<details id="pdfAltre"', '</details>');
   ["pdfStatoDoc", "pdfDocLingua", "pdfDocUnita", "pdfOrient", "pdfMisStile", "pdfFamCol", "pdfPedMis", "pdfOrganico", "pdfAllegati", "pdfPesiRow", "pdfAreaRow", "pdfHdrRow", "pdfTechBox", "pdfProBtn"]
     .forEach((id) => ok(dentro.indexOf('id="' + id + '"') > -1, id + " sta dentro «Altre opzioni»"));
   ["pdfScelte", "pdfPaper", "pdfScale", "pdfTitolo", "pdfVersione"].forEach((id) => ok(dentro.indexOf('id="' + id + '"') < 0, id + " NON sta dentro «Altre opzioni»"));
@@ -23904,6 +23904,31 @@ t("Esporta V1: un solo bottone primario («Scarica PDF»); le altre uscite stann
   });
   ok(/Palco per esterni[\s\S]{0,260}PDF/.test(menu), "«Palco per esterni» dice che scarica un PDF");
   ok(!/id="pdfEsterniBox"/.test(_fra(m, 'class="pdf-exp-side"', 'id="pdfAltre"')), "«Palco per esterni» non sta più in mezzo alle scelte");
+});
+t("Esporta a pulsanti (lotto 1): «Cosa cambia» e «Altri file» sono pulsanti con pannello (<details class=\"px-altre\"), uno alla volta, «Fatto», Esc prima il pannello poi la finestra", () => {
+  const m = _modaleV1(), html = leggiShell();
+  ok(/<details[^>]*id="pdfDiff"[^>]*class="[^"]*px-altre[^"]*"/.test(m) || /<details[^>]*class="[^"]*px-altre[^"]*"[^>]*id="pdfDiff"/.test(m), "«Cosa cambia» è un <details class=px-altre>");
+  ok(/<details[^>]*id="pdfAltriFile"/.test(m) && /id="pdfAltriPannello"/.test(m), "c'è il pulsante «Altri file» con il suo pannello");
+  ok(/id="pdfDiffN"/.test(m), "il pulsante «Cosa cambia» ha il numero delle differenze");
+  const dif = _fra(m, 'id="pdfDiff"', '</details>');
+  ["pdfDiffT", "pdfDiffL", "pdfDiffMotivo", "pdfDiffCopia"].forEach((id) => ok(dif.indexOf('id="' + id + '"') > -1, id + " sta nel pannello di «Cosa cambia» (stesso id)"));
+  const fn = appjs.slice(appjs.indexOf("function pxPannelli(){"), appjs.indexOf("function pxAltriDove(){"));
+  ok(fn.length > 400, "esiste pxPannelli()");
+  ok(/if\(o!==det && o\.open\) o\.open=false/.test(fn), "uno solo aperto alla volta (apre uno, chiude gli altri)");
+  ok(/ev\.key!=="Escape"/.test(fn) && /ev\.stopPropagation\(\)/.test(fn) && /true\);\s*\n\s*\}/.test(fn), "Esc chiude il pannello e non arriva alla finestra (listener in cattura con stopPropagation)");
+  ok(/px-tabs-fatto/.test(fn) && /uiT\("esporta\.opzioniFatto"\)/.test(fn), "ogni pannello ha «Fatto»");
+  ok(/riassunto\(det\)[\s\S]{0,120}focus/.test(fn) && /fuocoIn\(det\)/.test(fn), "il fuoco entra nel pannello e torna al pulsante");
+  ok(/if\(m1\(\)\) return;/.test(fn), "sul telefono (m1) nulla cambia: i riquadri restano elenchi");
+  ok(/__pxPannelliChiudi/.test(appjs) && /window\.__pxPannelliChiudi\(\);/.test(appjs), "a ogni apertura dell'Esporta i pannelli partono chiusi");
+  const dove = appjs.slice(appjs.indexOf("function pxAltriDove(){"), appjs.indexOf("function pxAltriDove(){") + 700);
+  ok(/pan\.appendChild\(menu\)/.test(dove) && /altri\.appendChild\(menu\)/.test(dove), "il gruppo «Altri file» sta nel pannello sul computer e in .pdf-altri sul telefono");
+  ok(/menu\.hidden=true/.test(dove), "nel pannello il gruppo ha hidden=true (i gestori del vecchio menu non scattano) e lo mostra il CSS");
+  ok(/pxAltriDove\(\);\s*\n\s*\}\s*\n\s*window\.__m1Applica=m1Applica;/.test(appjs), "m1Applica riposiziona il gruppo a ogni cambio di vista");
+  const css = readFileSync(join(root, "src/styles.css"), "utf8");
+  ok(/\.px-altre\[open\] \.px-altre-in\{position:absolute/.test(css), "il pannello a destra vale per ogni .px-altre (non solo #pdfAltre)");
+  ok(/\.pdf-export:not\(\.m1\) \.pdf-exp-actions>\.pdf-altri\{display:none\}/.test(css), "sul computer il vecchio bottone «Altri file» esce dal piede");
+  ok(/\.pdf-export:not\(\.m1\) #pdfAltriMenu #pdfAltPngBox\{display:none\}/.test(css), "la voce PNG del gruppo si nasconde sul computer (resta il bottone del piede)");
+  ok(html.indexOf('id="pdfAltriBtn"') > -1 && html.indexOf('id="pdfAltriMenu"') > -1, "il bottone e il gruppo restano nel markup (telefono)");
 });
 t("Esporta: «Scarica immagine (PNG)» sta in vista accanto a «Scarica PDF», secondario, stesso gestore del PNG di sempre", () => {
   const m = _modaleV1(), foot = _fra(m, 'class="pdf-exp-foot"', 'id="pdfInvitoSalva"');

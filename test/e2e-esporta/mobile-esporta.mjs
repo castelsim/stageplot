@@ -89,7 +89,7 @@ console.log("== computer (1280×800): niente cambia");
   const { ctx, p } = await apri([1280, 800, false]);
   const m = await misura(p);
   ok(!m.classi.includes("m1") && !m.opz, "nessuna classe m1 e nessun tasto «Opzioni»");
-  ok(m.altriInAct && m.altri, "«Altri file» e' nel piede, al suo posto");
+  ok(m.altriInAct && !m.altri, "«Altri file» torna al suo posto nel piede (sul computer, dal lotto 1 del 12/12, il bottone è nascosto: il gruppo sta nel pannello «Altri file»)");
   ok(m.scheda === "true" && m.solo === "false", "sul computer di serie c'e' ancora «Palco e scheda tecnica»");
   ok(m.formato && m.nome && m.scelte, "formato, nome e scelte sono visibili come prima");
   await ctx.close();
