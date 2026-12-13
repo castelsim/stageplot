@@ -19,7 +19,7 @@
    Lingua dell'app: con ?lang=en (inglese, si ricorda: vedi più sotto) o ?lang=xx (pseudo-lingua: ogni testo diventa «[Ŝàlvà~~~]», più
    lungo del 35 %, per vedere subito cosa non è estratto e cosa trabocca; non si ricorda mai). Nessun selettore, nessun rilevamento dal
    browser: sono L3.5. La lingua dell'app è una preferenza della persona, MAI nel progetto (docLang resta quella del documento). */
-var I18N_BUILD={"it":{"barra.diNomeVariante":"Dai un nome a questa variante…","barra.libero":"Libero","barra.rinomina":"Rinomina…","barra.rinominaVariante":"Rinomina la variante…","barra.rinominaVersione":"Rinomina questa versione…","barra.soloOggetti":"Solo oggetti","cat.accessi":"Accessi","cat.accessori":"Accessori","cat.allenHeath":"Allen & Heath","cat.allestimento":"Allestimento","cat.antenneModelli":"Antenne · modelli","cat.antenneSplitter":"Antenne · splitter e combiner","cat.archi":"Archi","cat.arpaCelesta":"Arpa e celesta","cat.arraySub":"Array e sub","cat.arredoLeggii":"Arredo e leggii","cat.asteMicrofoni":"Aste e microfoni","cat.audio":"Audio","cat.az.anello":"Anello di altoparlanti","cat.az.anelloDim":"4, 6 o 8 casse attorno al pubblico","cat.az.areaStampa":"Area di stampa","cat.az.areaStampaDim":"quale parte del palco esce sul foglio","cat.az.cambiPalco":"Cambi di palco","cat.az.cambiPalcoDim":"chi esce, entra o si sposta durante lo spettacolo","cat.az.channelList":"Channel list","cat.az.channelListDim":"gli ingressi, per il service","cat.az.condividi":"Condividi","cat.az.condividiDim":"un link: chi lo apre vede il palco e le liste","cat.az.coro":"Coro","cat.az.coroDim":"quante voci per sezione, su gradoni, con pianoforte","cat.az.cosaManca":"Cosa manca?","cat.az.cosaMancaDim":"controlla il progetto","cat.az.creaElemento":"Crea elemento","cat.az.creaElementoDim":"disegna o componi, in scala","cat.az.dalComputer":"disponibile dal computer","cat.az.esporta":"Esporta","cat.az.esportaDim":"PDF, PNG, CSV per la console","cat.az.forma":"Forma","cat.az.formaDim":"rettangolo, cerchio, freccia… con colore e testo","cat.az.frequenzeRf":"Frequenze radio (RF)","cat.az.frequenzeRfDim":"si scrivono su ogni radiomic e in-ear","cat.az.funzionePrefisso":"Funzione · ","cat.az.funzioniAvanzate":"Funzioni avanzate","cat.az.funzioniAvanzateDim":"connessioni e liste tecniche: input, cavi, corrente","cat.az.guida":"Guida","cat.az.guidaDim":"cos'è uno stage plot e come si usa","cat.az.importaOrganico":"Importa organico","cat.az.importaOrganicoDim":"da una riga o da Excel, con anteprima","cat.az.luogoDataOra":"Luogo, data e ora","cat.az.luogoDataOraDim":"i dati dell'evento","cat.az.metro":"Metro","cat.az.metroDim":"linea misura","cat.az.monitorList":"Monitor list","cat.az.monitorListDim":"le mandate degli ascolti","cat.az.nuovaVersione":"Nuova versione","cat.az.nuovaVersioneDim":"copia dell'ultima versione, da cambiare","cat.az.nuovoProgetto":"Nuovo progetto","cat.az.nuovoProgettoDim":"un palco vuoto o da un modello","cat.az.palco":"Palco","cat.az.palcoDim":"blocchi, misure e altezze","cat.az.pedana":"Pedana","cat.az.pedanaDim":"2×1 m · si allunga e ruota","cat.az.planimetria":"Planimetria","cat.az.planimetriaDim":"immagine di sfondo","cat.az.puntiRipristino":"Punti di ripristino","cat.az.puntiRipristinoDim":"tornare a un punto precedente","cat.az.salvaAccedi":"Salva e accedi","cat.az.salvaAccediDim":"I miei progetti, salvataggio online con Google","cat.az.scaletta":"Scaletta","cat.az.scalettaDim":"brani in ordine, con le durate","cat.az.tema":"Tema chiaro / scuro","cat.az.temaDim":"cambia l'aspetto dell'editor","cat.az.testoLibero":"Testo libero","cat.az.testoLiberoDim":"box di testo","cat.az.unitaMisura":"Unità di misura","cat.az.unitaMisuraDim":"metri ⇄ piedi e pollici","cat.backline":"Backline","cat.batteria":"Batteria","cat.chitarreBassi":"Chitarre e bassi","cat.consoleModelli":"Console digitali · modelli","cat.di":"DI","cat.digicoMidas":"DiGiCo · Midas","cat.dispositivi":"Dispositivi","cat.distribuzione":"Distribuzione","cat.djElettronica":"DJ ed elettronica","cat.elettrico":"Elettrico","cat.fillRack":"Fill e rack","cat.formeNote":"Forme e note","cat.generatori":"Generatori","cat.illuminazioneServizio":"Illuminazione di servizio","cat.impiantoPiccolo":"Impianto piccolo","cat.inEarTrasmettitori":"In-ear · trasmettitori","cat.legni":"Legni","cat.luci":"Luci","cat.luciVideo":"Luci e video","cat.mallets":"Mallets","cat.microfoniDi":"Microfoni e DI","cat.monitor":"Monitor","cat.organoClavicembalo":"Organo e clavicembalo","cat.ottoni":"Ottoni","cat.palcoPedane":"Palco e pedane","cat.pedaneGradoni":"Pedane e gradoni","cat.percorsiCavi":"Percorsi cavi","cat.percussioni":"Percussioni","cat.persone":"Persone","cat.postazioniRegia":"Postazioni regia","cat.prese":"Prese","cat.radioRicevitori":"Radiomicrofoni · ricevitori","cat.reteFibra":"Rete · fibra","cat.reteSwitch":"Rete · switch","cat.rigging":"Rigging","cat.scenografia":"Scenografia","cat.sicurezza":"Sicurezza","cat.stageboxCablaggio":"Stagebox e cablaggio","cat.stageboxRackModelli":"Stage box e rack · modelli","cat.strumenti":"Strumenti","cat.subSnake":"Sub-snake analogici · modelli","cat.tastierePiani":"Tastiere e piani","cat.teatro":"Teatro","cat.torri":"Torri","cat.video":"Video","cat.videoStudio":"Video e studio","cat.yamaha":"Yamaha","cosaManca.diDoppia":"DI doppia: «{nome}» porta già la sua DI, probabile canale in più.","cosaManca.diDoppiaPerche":"Accanto a questo strumento c'è anche una DI del catalogo: nella channel list arrivano due canali dove ne basta uno. Se la DI serve davvero (per esempio per una seconda uscita), lascia tutto com'è; altrimenti toglila.","cosaManca.nessunAvviso":"Nessun avviso","cosaManca.nessunAvvisoBreve":"nessun avviso","cosaManca.nessunAvvisoDisegno":"Nessun avviso sul disegno.","cosaManca.nessunaCriticitaDisegno":"Nessuna criticità rilevata sul disegno.","cosaManca.nonVerifica":"L'app non verifica vie di esodo, carichi sospesi e impianti: li verifica chi firma.","cosaManca.sicEstintori":"Nel disegno non c'è nessun estintore.","cosaManca.sicEstintoriPerche":"Per un locale di pubblico spettacolo il DM 19/08/1996 (15.2) ne chiede uno ogni 200 m² di pavimento, almeno 2 per piano. Se ci sono ma non sono disegnati, l'app non lo sa: lo verifica chi firma.","cosaManca.sicFamiglia":"Sicurezza","cosaManca.sicFile":"Platea: file di {fila} sedie di seguito.","cosaManca.sicFilePerche":"Se sono sedie temporanee, il DM 19/08/1996 (3.2) le vuole collegate rigidamente in file, a gruppi di al massimo 10 sedie per fila e 10 file. Applicabilità da verificare con la Commissione.","cosaManca.sicFilePiu":"{blocchi} blocchi di platea hanno file con più di 10 sedie di seguito (fino a {fila}).","cosaManca.sicLucePerche":"Il DM 19/08/1996 (Titolo XIII) vuole l'illuminazione di sicurezza lungo le vie di uscita. L'app guarda solo se c'è una luce disegnata entro 5 m, non misura i lux: lo verifica chi firma l'impianto.","cosaManca.sicLuce_one":"{n} uscita senza una luce di emergenza disegnata vicino.","cosaManca.sicLuce_other":"{n} uscite senza una luce di emergenza disegnata vicino.","cosaManca.sicMostra":"Mostra","cosaManca.sicPalco":"La prima fila di sedie del pubblico è a {dist} dal palco.","cosaManca.sicPalcoPerche":"Il DM 19/08/1996 (5.3) chiede almeno 2 m tra pubblico e scena quando la scena è integrata nella sala: se vale per il tuo palco è da verificare con la Commissione.","cosaManca.sicPalcoTocca":"La prima fila di sedie del pubblico tocca il palco.","cosaManca.sicUsciteNessuna":"Pubblico: {posti} posti a sedere. Nel disegno non c'è nessuna uscita di sicurezza.","cosaManca.sicUscitePerche":"Per un locale con più di 150 persone il DM 19/08/1996 (4.3.2) ne chiede almeno 3, in posizioni ragionevolmente contrapposte. Lo verifica chi firma l'agibilità.","cosaManca.sicUscite_one":"Pubblico: {posti} posti a sedere. Nel disegno c'è {n} uscita di sicurezza.","cosaManca.sicUscite_other":"Pubblico: {posti} posti a sedere. Nel disegno ci sono {n} uscite di sicurezza.","docState.tipLocale":"Salvato su questo dispositivo. Accedi per ritrovarlo ovunque.","docState.tipLocaleTel":"Salvato solo su questo telefono. Se non apri stageplot.it per una settimana il browser può cancellarlo: aggiungilo alla schermata Home oppure accedi.","esporta.annulla":"Annulla","esporta.chiudi":"Chiudi","esporta.docComeApp":"Come l'app · {lingua}","esporta.errore":"Errore: {msg}","esporta.foglioCambiScaricato_one":"✓ Foglio dei cambi scaricato ({n} pagina).","esporta.foglioCambiScaricato_other":"✓ Foglio dei cambi scaricato ({n} pagine).","esporta.foglioTeatroScaricato_one":"✓ Foglio per il teatro scaricato ({n} pagina, A4).","esporta.foglioTeatroScaricato_other":"✓ Foglio per il teatro scaricato ({n} pagine, A4).","esporta.generoBreve":"Genero…","esporta.generoFoglioCambi":"Genero il foglio dei cambi…","esporta.generoFoglioTeatro":"Genero il foglio per il teatro…","esporta.generoPalcoEsterni":"Genero il palco per esterni…","esporta.generoPdf":"Genero il PDF…","esporta.generoSicSito":"Genero il foglio «Sicurezza del sito»…","esporta.opzioniFatto":"Fatto","esporta.orientOrizzontale":"orizzontale","esporta.orientVerticale":"verticale","esporta.pacchettoProgresso":"Genero {i} di {n}: {nome}…","esporta.palcoEsterniScaricato":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}).","esporta.palcoEsterniScaricatoParziale":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}) — stampata solo la parte centrale che ci sta nel foglio.","esporta.sicSitoScaricato_one":"✓ Foglio «Sicurezza del sito» scaricato ({n} pagina, A4).","esporta.sicSitoScaricato_other":"✓ Foglio «Sicurezza del sito» scaricato ({n} pagine, A4).","esporta.usciraUnPdf":"Uscirà un PDF:","invitoCasa.accedi":"o accedi","invitoCasa.aggiungi":"Aggiungi alla Home","invitoCasa.chiudi":"Non mostrare più","invitoCasa.condividi":"Condividi","invitoCasa.gruppo":"Non perdere il palco","invitoCasa.installa":"Installa","invitoCasa.titolo":"Per non perdere il palco:","lista.altreAzioni":"Altre azioni","lista.altreAzioniDi":"Altre azioni per «{titolo}»","lista.annulla":"Annulla","lista.blocca":"Blocca","lista.bloccato":"Bloccato","lista.crea":"Crea","lista.dupNome":"Nome del nuovo progetto","lista.dupProgetto":"Un nuovo progetto per un altro organico","lista.dupProgettoDett":"Parte da questa disposizione, ma è un progetto a sé.","lista.dupTitolo":"Duplica «{titolo}»","lista.dupVersione":"Una nuova variante in questo progetto","lista.dupVersioneDett":"Stesso organico, un'altra richiesta (es. con / senza pedana): il progetto si apre e si crea la variante.","lista.duplica":"Duplica…","lista.elimConLink":"Ha un link condiviso: chi lo ha ricevuto non potrà più aprirlo.","lista.elimDefinitivo":"L'eliminazione è DEFINITIVA: non c'è un cestino da cui recuperarlo.","lista.elimSenzaLink":"Non ha link condivisi.","lista.elimTitolo":"Eliminare «{titolo}»?","lista.elimina":"Elimina","lista.eliminaMenu":"Elimina…","lista.filtri":"Filtra l'elenco","lista.filtroProve":"Prove e bozze {n}","lista.filtroTutti":"Tutti {n}","lista.link":"Link di condivisione…","lista.linkAttivo":"Link attivo","lista.linkMenuAttivo":"Link di condivisione (attivo)…","lista.nessunaProva":"Nessuna prova o bozza: l'elenco è in ordine.","lista.rinomina":"Rinomina…","lista.sblocca":"Sblocca","nodo.info":"Universi: {universi}. Cavo di rete dalla console: {m} m (taglio {taglio}).","nodo.lineeSpente":"Accendi le Linee DMX (pannello di un faro, parte DMX): partiranno dalle porte di questo nodo, con un cavo di rete dalla console.","nodo.nessunUniverso":"Nessun universo su questo nodo: bastano le porte degli altri nodi, o la patch non ha ancora universi.","nodo.porta":"porta {n}","nodo.reteMsg":"Cavo di rete dalla console a «{nome}»: {m} m, oltre i 100 m di un tratto in rame.","nodo.retePerche":"Un cavo Cat5e o Cat6 regge 100 m per tratto: metti uno switch a metà strada (da lì si riparte) o passa in fibra.","nodo.senzaConsole":"Manca la console luci fuori dal rack: il cavo di rete parte da lei.","pa.mistoMsg":"Casse di tipo diverso sullo stesso canale: serve un altro finale o un canale in più.","pa.mistoPerche":"Sub, spie e array non vanno in parallelo sullo stesso canale: hanno risposta e carico diversi. Canali interessati: {canali}. L'export non si ferma.","pan.g.accessori":"Accessori","pan.g.americana":"Americana","pan.g.appendimento":"Appendimento","pan.g.ascolto":"Ascolto","pan.g.dettagliTecnici":"Dettagli tecnici","pan.g.disegno":"Disegno","pan.g.dmx":"DMX","pan.g.etichetta":"Etichetta","pan.g.installazione":"Installazione","pan.g.microfono":"Microfono","pan.g.mostraTutte":"Mostra tutte le opzioni","pan.g.mostraTutteNota":"microfono, ascolto, dettagli tecnici","pan.g.nascondiTecniche":"Nascondi le opzioni tecniche","pan.g.nascondiTecnico":"Nascondi le opzioni da tecnico","pan.g.nota":"Nota","pan.g.notaAppendimento":"carico e portata scritti","pan.g.notaAscolto":"cosa usa per sentirsi","pan.g.notaDmx":"canali, universo e indirizzo","pan.g.notaNota":"quello che il disegno non dice","pan.g.opzioniTecniche":"Opzioni tecniche","pan.g.opzioniTecnico":"Opzioni da tecnico","pan.g.partiPannello":"Parti del pannello","pan.g.responsabile":"Responsabile e contatto","pan.g.stageBox":"Stage box","pan.ingombro":"Ingombro: {w}×{d} cm","pan.modelloMicPredef":"{nome} (predefinito)","pan.pasUso.artisti":"Artisti e tecnici","pan.pasUso.carico":"Carico strumenti","pan.pasUso.esodo":"Via d'esodo","pan.pasUso.nessuno":"Passaggio generico","pan.pasUso.pubblico":"Pubblico","pan.pasUso.servizio":"Camerieri e servizio","pan.phNotaDefault":"es. fornito dalla band","primoPasso.altro":"Cerca altro ›","primoPasso.basso":"Basso","primoPasso.batteria":"Batteria","primoPasso.chitarra":"Chitarra","primoPasso.gruppo":"Metti il primo elemento sul palco","primoPasso.nota":"Un elemento alla volta, in scala reale.","primoPasso.tastiera":"Tastiera","primoPasso.titolo":"Cosa suona sul tuo palco?","primoPasso.voce":"Voce","primoPasso2.altro":"Altro ›","primoPasso2.chiudi":"Non mostrare più","primoPasso2.gruppo":"Aggiungi altri elementi al palco","primoPasso2.titolo":"E poi?","proprieta.microfono":"Microfono: {nome}","proprieta.microfonoTorna":"Torna al microfono predefinito","tel.cat.aggiungi":"Aggiungi","tel.cat.cerca":"Cerca: chitarra, wedge, cassa attiva…","tel.cat.cercaAria":"Cerca elemento nel catalogo","tel.cat.chiudi":"Chiudi","tel.cat.elementiProgetto":"Elementi di questo progetto","tel.cat.incolla":"Incolla ({n})","tel.cat.mostraTutti":"Mostra tutti (+{n})","tel.cat.nessunElemento":"Nessun elemento trovato","tel.cat.recenti":"Usati di recente","tel.cat.simili":"Nessun risultato esatto per «{q}»: ecco i più simili","tel.lista.nessuno":"Nessuno","tel.lista.scegli":"Scegli {nome}","tel.lista.selezionato_one":"{n} selezionato","tel.lista.selezionato_other":"{n} selezionati","tel.lista.tutti":"Tutti","tel.lista.vuoto":"Il palco è vuoto: premi «Aggiungi» per mettere il primo elemento.","tel.menu.aPosto":"a posto","tel.menu.accedi":"Accedi","tel.menu.accediTitolo":"Accedi per salvare online","tel.menu.account":"Account","tel.menu.brano_one":"{n} brano","tel.menu.brano_other":"{n} brani","tel.menu.cambio_one":"{n} cambio","tel.menu.cambio_other":"{n} cambi","tel.menu.daGuardare":"{n} da guardare","tel.menu.daScrivere":"da scrivere","tel.menu.daSistemare":"{n} da sistemare","tel.menu.diTot":"{n} di {tot}","tel.menu.nessuno":"nessuno","tel.menu.perSalvareOnline":"per salvare online","tel.menu.rinomina":"Rinomina","tel.menu.rinominaVariante":"Rinomina la variante…","tel.menu.spente":"spente","tel.menu.tutteAccese":"tutte accese","tel.palco.misure":"Palco {m}","tel.peek.elemento":"Elemento","tel.peek.trascina":"Trascinalo per spostarlo. Toccalo per il nome e il resto.","tel.peek.trascinaPc":"Trascinalo per spostarlo · maniglia in alto per ruotarlo · pannello a destra per nome, copia, elimina","tel.salva.bloccato":"Progetto bloccato — le modifiche restano su questo dispositivo","tel.salva.bloccatoM":"Bloccato — non salvo online","tel.salva.blocco":"Documento incompatibile — salvataggio sospeso","tel.salva.bloccoM":"Salvataggio sospeso","tel.salva.conflitto":"Aperto in un'altra scheda — salvataggio sospeso, ricarica la pagina","tel.salva.conflittoM":"Altra scheda — non salvo","tel.salva.dispositivo":"Salvato sul dispositivo","tel.salva.dispositivoM":"Salvato","tel.salva.errore":"Salvataggio interrotto — riprovo da solo","tel.salva.erroreM":"Riprovo…","tel.salva.memoria":"Salvataggio sul dispositivo non disponibile","tel.salva.memoriaM":"Memoria non disponibile","tel.salva.quiM":"Su questo dispositivo","tel.salva.sOnline":"Salvato online · ","tel.salva.sOnlineM":"Online · ","tel.salva.salvo":"Salvataggio…","tel.salva.soloQui":"Solo su questo dispositivo · Accedi","var.addAria":"Altre aggiunte: nuova variante, importa","var.addTitolo":"Nuova versione, nuova variante o importa una scena","var.altroOrganico":"Altro organico? Crea un nuovo progetto","var.annulla":"Annulla","var.attualeL":"Come si chiama la disposizione che hai adesso?","var.crea":"Crea variante","var.creata":"✓ Variante «{nome}» creata: v{n}, in lavorazione.","var.errAttualeVuoto":"Scrivi il nome della disposizione che hai adesso.","var.errEsiste":"C'è già una variante con questo nome.","var.errLink":"Non riesco a controllare i link del progetto: riprova tra un momento.","var.errNuovoVuoto":"Scrivi il nome della variante.","var.errUguali":"I due nomi devono essere diversi.","var.maxVersioni":"Hai raggiunto il numero massimo di versioni ({n}).","var.nuovaL":"Come si chiama quella nuova?","var.nuovaSpiega":"Una variante è un'altra richiesta per lo stesso organico, da mandare insieme alle altre (es. con / senza pedana).","var.nuovaTitolo":"Nuova variante","var.parteAperta":"la versione aperta (v{n})","var.parteDa":"Parte da:","var.parteVuoto":"palco vuoto","var.principale":"Versioni","var.puntoNonCreato":"Punto di ripristino non creato: i nomi restano come sono.","var.puntoPrima":"Prima di dare un nome alla variante","var.puntoRinomina":"Prima di rinominare la variante","var.rinominaNome":"Nome della variante","var.rinominaSpiega":"Il nome vale per tutte le versioni di questa variante.","var.rinominaTitolo":"Rinomina la variante","var.rinominata":"✓ Variante rinominata: {nome}","var.salva":"Salva","var.sara":"Sarà la v{n}, in lavorazione.","var.tutte":"Tutte","var.tutteTitolo":"Tutte le versioni — altre varianti: {n}"},"lingue":["en"]};
+var I18N_BUILD={"it":{"alt.aperta":"aperta","alt.apri":"Apri","alt.bloccato":"Il progetto è bloccato: sbloccalo per scrivere la nota.","alt.chiudi":"Chiudi","alt.confronta":"Cosa cambia rispetto a…","alt.dammiNome":"Dai un nome all'alternativa…","alt.doppio":"numero doppio","alt.doppioTitolo":"Un'altra versione porta lo stesso numero","alt.duplica":"Duplica come progetto…","alt.elenco":"Alternative","alt.elimina":"Elimina","alt.eliminaChiusa":"Una versione Inviata o Approvata non si elimina: prima rimettila in Bozza","alt.finTitolo":"Alternative e versioni · {titolo}","alt.link":"link","alt.linkTitolo":"Questa versione ha un link condiviso: il link resta su questa versione","alt.nVersioni":"{n} versioni","alt.nataDa":"Nata da «{x}»","alt.nataDaL":"Nata da","alt.nataDaNessuna":"nessuna (alternativa a sé)","alt.nataDaQuesta":"questa che hai aperto","alt.notaEtichetta":"Cosa è cambiato","alt.notaPlaceholder":"Cosa è cambiato in questa versione? (facoltativo)","alt.notaVuota":"Nessuna nota","alt.numera":"Numera 1, 2, 3…","alt.nuovaAlt":"+ Nuova alternativa…","alt.nuovaVersione":"+ Nuova versione","alt.pulsanteTitolo":"Alternative e versioni di questo progetto","alt.rinomina":"Rinomina l'alternativa…","alt.riparti":"Riparti da questa","alt.ripartiTitolo":"Crea la versione successiva, copia di questa: questa resta com'è","alt.uguale":"uguale a {x}","alt.unaVersione":"{n} versione","barra.libero":"Libero","barra.soloOggetti":"Solo oggetti","cat.accessi":"Accessi","cat.accessori":"Accessori","cat.allenHeath":"Allen & Heath","cat.allestimento":"Allestimento","cat.antenneModelli":"Antenne · modelli","cat.antenneSplitter":"Antenne · splitter e combiner","cat.archi":"Archi","cat.arpaCelesta":"Arpa e celesta","cat.arraySub":"Array e sub","cat.arredoLeggii":"Arredo e leggii","cat.asteMicrofoni":"Aste e microfoni","cat.audio":"Audio","cat.az.anello":"Anello di altoparlanti","cat.az.anelloDim":"4, 6 o 8 casse attorno al pubblico","cat.az.areaStampa":"Area di stampa","cat.az.areaStampaDim":"quale parte del palco esce sul foglio","cat.az.cambiPalco":"Cambi di palco","cat.az.cambiPalcoDim":"chi esce, entra o si sposta durante lo spettacolo","cat.az.channelList":"Channel list","cat.az.channelListDim":"gli ingressi, per il service","cat.az.condividi":"Condividi","cat.az.condividiDim":"un link: chi lo apre vede il palco e le liste","cat.az.coro":"Coro","cat.az.coroDim":"quante voci per sezione, su gradoni, con pianoforte","cat.az.cosaManca":"Cosa manca?","cat.az.cosaMancaDim":"controlla il progetto","cat.az.creaElemento":"Crea elemento","cat.az.creaElementoDim":"disegna o componi, in scala","cat.az.dalComputer":"disponibile dal computer","cat.az.esporta":"Esporta","cat.az.esportaDim":"PDF, PNG, CSV per la console","cat.az.forma":"Forma","cat.az.formaDim":"rettangolo, cerchio, freccia… con colore e testo","cat.az.frequenzeRf":"Frequenze radio (RF)","cat.az.frequenzeRfDim":"si scrivono su ogni radiomic e in-ear","cat.az.funzionePrefisso":"Funzione · ","cat.az.funzioniAvanzate":"Funzioni avanzate","cat.az.funzioniAvanzateDim":"connessioni e liste tecniche: input, cavi, corrente","cat.az.guida":"Guida","cat.az.guidaDim":"cos'è uno stage plot e come si usa","cat.az.importaOrganico":"Importa organico","cat.az.importaOrganicoDim":"da una riga o da Excel, con anteprima","cat.az.luogoDataOra":"Luogo, data e ora","cat.az.luogoDataOraDim":"i dati dell'evento","cat.az.metro":"Metro","cat.az.metroDim":"linea misura","cat.az.monitorList":"Monitor list","cat.az.monitorListDim":"le mandate degli ascolti","cat.az.nuovaVersione":"Nuova versione","cat.az.nuovaVersioneDim":"copia dell'ultima versione, da cambiare","cat.az.nuovoProgetto":"Nuovo progetto","cat.az.nuovoProgettoDim":"un palco vuoto o da un modello","cat.az.palco":"Palco","cat.az.palcoDim":"blocchi, misure e altezze","cat.az.pedana":"Pedana","cat.az.pedanaDim":"2×1 m · si allunga e ruota","cat.az.planimetria":"Planimetria","cat.az.planimetriaDim":"immagine di sfondo","cat.az.puntiRipristino":"Punti di ripristino","cat.az.puntiRipristinoDim":"tornare a un punto precedente","cat.az.salvaAccedi":"Salva e accedi","cat.az.salvaAccediDim":"I miei progetti, salvataggio online con Google","cat.az.scaletta":"Scaletta","cat.az.scalettaDim":"brani in ordine, con le durate","cat.az.tema":"Tema chiaro / scuro","cat.az.temaDim":"cambia l'aspetto dell'editor","cat.az.testoLibero":"Testo libero","cat.az.testoLiberoDim":"box di testo","cat.az.unitaMisura":"Unità di misura","cat.az.unitaMisuraDim":"metri ⇄ piedi e pollici","cat.backline":"Backline","cat.batteria":"Batteria","cat.chitarreBassi":"Chitarre e bassi","cat.consoleModelli":"Console digitali · modelli","cat.di":"DI","cat.digicoMidas":"DiGiCo · Midas","cat.dispositivi":"Dispositivi","cat.distribuzione":"Distribuzione","cat.djElettronica":"DJ ed elettronica","cat.elettrico":"Elettrico","cat.fillRack":"Fill e rack","cat.formeNote":"Forme e note","cat.generatori":"Generatori","cat.illuminazioneServizio":"Illuminazione di servizio","cat.impiantoPiccolo":"Impianto piccolo","cat.inEarTrasmettitori":"In-ear · trasmettitori","cat.legni":"Legni","cat.luci":"Luci","cat.luciVideo":"Luci e video","cat.mallets":"Mallets","cat.microfoniDi":"Microfoni e DI","cat.monitor":"Monitor","cat.organoClavicembalo":"Organo e clavicembalo","cat.ottoni":"Ottoni","cat.palcoPedane":"Palco e pedane","cat.pedaneGradoni":"Pedane e gradoni","cat.percorsiCavi":"Percorsi cavi","cat.percussioni":"Percussioni","cat.persone":"Persone","cat.postazioniRegia":"Postazioni regia","cat.prese":"Prese","cat.radioRicevitori":"Radiomicrofoni · ricevitori","cat.reteFibra":"Rete · fibra","cat.reteSwitch":"Rete · switch","cat.rigging":"Rigging","cat.scenografia":"Scenografia","cat.sicurezza":"Sicurezza","cat.stageboxCablaggio":"Stagebox e cablaggio","cat.stageboxRackModelli":"Stage box e rack · modelli","cat.strumenti":"Strumenti","cat.subSnake":"Sub-snake analogici · modelli","cat.tastierePiani":"Tastiere e piani","cat.teatro":"Teatro","cat.torri":"Torri","cat.video":"Video","cat.videoStudio":"Video e studio","cat.yamaha":"Yamaha","cosaManca.diDoppia":"DI doppia: «{nome}» porta già la sua DI, probabile canale in più.","cosaManca.diDoppiaPerche":"Accanto a questo strumento c'è anche una DI del catalogo: nella channel list arrivano due canali dove ne basta uno. Se la DI serve davvero (per esempio per una seconda uscita), lascia tutto com'è; altrimenti toglila.","cosaManca.nessunAvviso":"Nessun avviso","cosaManca.nessunAvvisoBreve":"nessun avviso","cosaManca.nessunAvvisoDisegno":"Nessun avviso sul disegno.","cosaManca.nessunaCriticitaDisegno":"Nessuna criticità rilevata sul disegno.","cosaManca.nonVerifica":"L'app non verifica vie di esodo, carichi sospesi e impianti: li verifica chi firma.","cosaManca.sicEstintori":"Nel disegno non c'è nessun estintore.","cosaManca.sicEstintoriPerche":"Per un locale di pubblico spettacolo il DM 19/08/1996 (15.2) ne chiede uno ogni 200 m² di pavimento, almeno 2 per piano. Se ci sono ma non sono disegnati, l'app non lo sa: lo verifica chi firma.","cosaManca.sicFamiglia":"Sicurezza","cosaManca.sicFile":"Platea: file di {fila} sedie di seguito.","cosaManca.sicFilePerche":"Se sono sedie temporanee, il DM 19/08/1996 (3.2) le vuole collegate rigidamente in file, a gruppi di al massimo 10 sedie per fila e 10 file. Applicabilità da verificare con la Commissione.","cosaManca.sicFilePiu":"{blocchi} blocchi di platea hanno file con più di 10 sedie di seguito (fino a {fila}).","cosaManca.sicLucePerche":"Il DM 19/08/1996 (Titolo XIII) vuole l'illuminazione di sicurezza lungo le vie di uscita. L'app guarda solo se c'è una luce disegnata entro 5 m, non misura i lux: lo verifica chi firma l'impianto.","cosaManca.sicLuce_one":"{n} uscita senza una luce di emergenza disegnata vicino.","cosaManca.sicLuce_other":"{n} uscite senza una luce di emergenza disegnata vicino.","cosaManca.sicMostra":"Mostra","cosaManca.sicPalco":"La prima fila di sedie del pubblico è a {dist} dal palco.","cosaManca.sicPalcoPerche":"Il DM 19/08/1996 (5.3) chiede almeno 2 m tra pubblico e scena quando la scena è integrata nella sala: se vale per il tuo palco è da verificare con la Commissione.","cosaManca.sicPalcoTocca":"La prima fila di sedie del pubblico tocca il palco.","cosaManca.sicUsciteNessuna":"Pubblico: {posti} posti a sedere. Nel disegno non c'è nessuna uscita di sicurezza.","cosaManca.sicUscitePerche":"Per un locale con più di 150 persone il DM 19/08/1996 (4.3.2) ne chiede almeno 3, in posizioni ragionevolmente contrapposte. Lo verifica chi firma l'agibilità.","cosaManca.sicUscite_one":"Pubblico: {posti} posti a sedere. Nel disegno c'è {n} uscita di sicurezza.","cosaManca.sicUscite_other":"Pubblico: {posti} posti a sedere. Nel disegno ci sono {n} uscite di sicurezza.","docState.tipLocale":"Salvato su questo dispositivo. Accedi per ritrovarlo ovunque.","docState.tipLocaleTel":"Salvato solo su questo telefono. Se non apri stageplot.it per una settimana il browser può cancellarlo: aggiungilo alla schermata Home oppure accedi.","esporta.annulla":"Annulla","esporta.chiudi":"Chiudi","esporta.docComeApp":"Come l'app · {lingua}","esporta.errore":"Errore: {msg}","esporta.foglioCambiScaricato_one":"✓ Foglio dei cambi scaricato ({n} pagina).","esporta.foglioCambiScaricato_other":"✓ Foglio dei cambi scaricato ({n} pagine).","esporta.foglioTeatroScaricato_one":"✓ Foglio per il teatro scaricato ({n} pagina, A4).","esporta.foglioTeatroScaricato_other":"✓ Foglio per il teatro scaricato ({n} pagine, A4).","esporta.generoBreve":"Genero…","esporta.generoFoglioCambi":"Genero il foglio dei cambi…","esporta.generoFoglioTeatro":"Genero il foglio per il teatro…","esporta.generoPalcoEsterni":"Genero il palco per esterni…","esporta.generoPdf":"Genero il PDF…","esporta.generoSicSito":"Genero il foglio «Sicurezza del sito»…","esporta.opzioniFatto":"Fatto","esporta.orientOrizzontale":"orizzontale","esporta.orientVerticale":"verticale","esporta.pacchettoProgresso":"Genero {i} di {n}: {nome}…","esporta.palcoEsterniScaricato":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}).","esporta.palcoEsterniScaricatoParziale":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}) — stampata solo la parte centrale che ci sta nel foglio.","esporta.sicSitoScaricato_one":"✓ Foglio «Sicurezza del sito» scaricato ({n} pagina, A4).","esporta.sicSitoScaricato_other":"✓ Foglio «Sicurezza del sito» scaricato ({n} pagine, A4).","esporta.usciraUnPdf":"Uscirà un PDF:","invitoCasa.accedi":"o accedi","invitoCasa.aggiungi":"Aggiungi alla Home","invitoCasa.chiudi":"Non mostrare più","invitoCasa.condividi":"Condividi","invitoCasa.gruppo":"Non perdere il palco","invitoCasa.installa":"Installa","invitoCasa.titolo":"Per non perdere il palco:","lista.altreAzioni":"Altre azioni","lista.altreAzioniDi":"Altre azioni per «{titolo}»","lista.annulla":"Annulla","lista.blocca":"Blocca","lista.bloccato":"Bloccato","lista.crea":"Crea","lista.dupNome":"Nome del nuovo progetto","lista.dupProgetto":"Un nuovo progetto per un altro organico","lista.dupProgettoDett":"Parte da questa disposizione, ma è un progetto a sé.","lista.dupTitolo":"Duplica «{titolo}»","lista.dupVersione":"Una nuova variante in questo progetto","lista.dupVersioneDett":"Stesso organico, un'altra richiesta (es. con / senza pedana): il progetto si apre e si crea la variante.","lista.duplica":"Duplica…","lista.elimConLink":"Ha un link condiviso: chi lo ha ricevuto non potrà più aprirlo.","lista.elimDefinitivo":"L'eliminazione è DEFINITIVA: non c'è un cestino da cui recuperarlo.","lista.elimSenzaLink":"Non ha link condivisi.","lista.elimTitolo":"Eliminare «{titolo}»?","lista.elimina":"Elimina","lista.eliminaMenu":"Elimina…","lista.filtri":"Filtra l'elenco","lista.filtroProve":"Prove e bozze {n}","lista.filtroTutti":"Tutti {n}","lista.link":"Link di condivisione…","lista.linkAttivo":"Link attivo","lista.linkMenuAttivo":"Link di condivisione (attivo)…","lista.nessunaProva":"Nessuna prova o bozza: l'elenco è in ordine.","lista.rinomina":"Rinomina…","lista.sblocca":"Sblocca","nodo.info":"Universi: {universi}. Cavo di rete dalla console: {m} m (taglio {taglio}).","nodo.lineeSpente":"Accendi le Linee DMX (pannello di un faro, parte DMX): partiranno dalle porte di questo nodo, con un cavo di rete dalla console.","nodo.nessunUniverso":"Nessun universo su questo nodo: bastano le porte degli altri nodi, o la patch non ha ancora universi.","nodo.porta":"porta {n}","nodo.reteMsg":"Cavo di rete dalla console a «{nome}»: {m} m, oltre i 100 m di un tratto in rame.","nodo.retePerche":"Un cavo Cat5e o Cat6 regge 100 m per tratto: metti uno switch a metà strada (da lì si riparte) o passa in fibra.","nodo.senzaConsole":"Manca la console luci fuori dal rack: il cavo di rete parte da lei.","pa.mistoMsg":"Casse di tipo diverso sullo stesso canale: serve un altro finale o un canale in più.","pa.mistoPerche":"Sub, spie e array non vanno in parallelo sullo stesso canale: hanno risposta e carico diversi. Canali interessati: {canali}. L'export non si ferma.","pan.g.accessori":"Accessori","pan.g.americana":"Americana","pan.g.appendimento":"Appendimento","pan.g.ascolto":"Ascolto","pan.g.dettagliTecnici":"Dettagli tecnici","pan.g.disegno":"Disegno","pan.g.dmx":"DMX","pan.g.etichetta":"Etichetta","pan.g.installazione":"Installazione","pan.g.microfono":"Microfono","pan.g.mostraTutte":"Mostra tutte le opzioni","pan.g.mostraTutteNota":"microfono, ascolto, dettagli tecnici","pan.g.nascondiTecniche":"Nascondi le opzioni tecniche","pan.g.nascondiTecnico":"Nascondi le opzioni da tecnico","pan.g.nota":"Nota","pan.g.notaAppendimento":"carico e portata scritti","pan.g.notaAscolto":"cosa usa per sentirsi","pan.g.notaDmx":"canali, universo e indirizzo","pan.g.notaNota":"quello che il disegno non dice","pan.g.opzioniTecniche":"Opzioni tecniche","pan.g.opzioniTecnico":"Opzioni da tecnico","pan.g.partiPannello":"Parti del pannello","pan.g.responsabile":"Responsabile e contatto","pan.g.stageBox":"Stage box","pan.ingombro":"Ingombro: {w}×{d} cm","pan.modelloMicPredef":"{nome} (predefinito)","pan.pasUso.artisti":"Artisti e tecnici","pan.pasUso.carico":"Carico strumenti","pan.pasUso.esodo":"Via d'esodo","pan.pasUso.nessuno":"Passaggio generico","pan.pasUso.pubblico":"Pubblico","pan.pasUso.servizio":"Camerieri e servizio","pan.phNotaDefault":"es. fornito dalla band","primoPasso.altro":"Cerca altro ›","primoPasso.basso":"Basso","primoPasso.batteria":"Batteria","primoPasso.chitarra":"Chitarra","primoPasso.gruppo":"Metti il primo elemento sul palco","primoPasso.nota":"Un elemento alla volta, in scala reale.","primoPasso.tastiera":"Tastiera","primoPasso.titolo":"Cosa suona sul tuo palco?","primoPasso.voce":"Voce","primoPasso2.altro":"Altro ›","primoPasso2.chiudi":"Non mostrare più","primoPasso2.gruppo":"Aggiungi altri elementi al palco","primoPasso2.titolo":"E poi?","proprieta.microfono":"Microfono: {nome}","proprieta.microfonoTorna":"Torna al microfono predefinito","tel.cat.aggiungi":"Aggiungi","tel.cat.cerca":"Cerca: chitarra, wedge, cassa attiva…","tel.cat.cercaAria":"Cerca elemento nel catalogo","tel.cat.chiudi":"Chiudi","tel.cat.elementiProgetto":"Elementi di questo progetto","tel.cat.incolla":"Incolla ({n})","tel.cat.mostraTutti":"Mostra tutti (+{n})","tel.cat.nessunElemento":"Nessun elemento trovato","tel.cat.recenti":"Usati di recente","tel.cat.simili":"Nessun risultato esatto per «{q}»: ecco i più simili","tel.lista.nessuno":"Nessuno","tel.lista.scegli":"Scegli {nome}","tel.lista.selezionato_one":"{n} selezionato","tel.lista.selezionato_other":"{n} selezionati","tel.lista.tutti":"Tutti","tel.lista.vuoto":"Il palco è vuoto: premi «Aggiungi» per mettere il primo elemento.","tel.menu.aPosto":"a posto","tel.menu.accedi":"Accedi","tel.menu.accediTitolo":"Accedi per salvare online","tel.menu.account":"Account","tel.menu.brano_one":"{n} brano","tel.menu.brano_other":"{n} brani","tel.menu.cambio_one":"{n} cambio","tel.menu.cambio_other":"{n} cambi","tel.menu.daGuardare":"{n} da guardare","tel.menu.daScrivere":"da scrivere","tel.menu.daSistemare":"{n} da sistemare","tel.menu.diTot":"{n} di {tot}","tel.menu.nessuno":"nessuno","tel.menu.perSalvareOnline":"per salvare online","tel.menu.spente":"spente","tel.menu.tutteAccese":"tutte accese","tel.palco.misure":"Palco {m}","tel.peek.elemento":"Elemento","tel.peek.trascina":"Trascinalo per spostarlo. Toccalo per il nome e il resto.","tel.peek.trascinaPc":"Trascinalo per spostarlo · maniglia in alto per ruotarlo · pannello a destra per nome, copia, elimina","tel.salva.bloccato":"Progetto bloccato — le modifiche restano su questo dispositivo","tel.salva.bloccatoM":"Bloccato — non salvo online","tel.salva.blocco":"Documento incompatibile — salvataggio sospeso","tel.salva.bloccoM":"Salvataggio sospeso","tel.salva.conflitto":"Aperto in un'altra scheda — salvataggio sospeso, ricarica la pagina","tel.salva.conflittoM":"Altra scheda — non salvo","tel.salva.dispositivo":"Salvato sul dispositivo","tel.salva.dispositivoM":"Salvato","tel.salva.errore":"Salvataggio interrotto — riprovo da solo","tel.salva.erroreM":"Riprovo…","tel.salva.memoria":"Salvataggio sul dispositivo non disponibile","tel.salva.memoriaM":"Memoria non disponibile","tel.salva.quiM":"Su questo dispositivo","tel.salva.sOnline":"Salvato online · ","tel.salva.sOnlineM":"Online · ","tel.salva.salvo":"Salvataggio…","tel.salva.soloQui":"Solo su questo dispositivo · Accedi","var.addImporta":"Importa una scena…","var.altroOrganico":"Altro organico? Crea un nuovo progetto","var.annulla":"Annulla","var.attualeL":"Come si chiama l'alternativa che hai adesso?","var.crea":"Crea alternativa","var.creata":"✓ Alternativa «{nome}» creata: v{n}, in lavorazione.","var.errAttualeVuoto":"Scrivi il nome dell'alternativa che hai adesso.","var.errEsiste":"C'è già un'alternativa con questo nome.","var.errLink":"Non riesco a controllare i link del progetto: riprova tra un momento.","var.errNuovoVuoto":"Scrivi il nome dell'alternativa.","var.errUguali":"I due nomi devono essere diversi.","var.maxVersioni":"Hai raggiunto il numero massimo di versioni ({n}).","var.nuovaL":"Come si chiama quella nuova?","var.nuovaSpiega":"Un'alternativa è un altro organico o un altro teatro per lo stesso concerto, con le sue versioni (es. orchestra completa / ridotta, con / senza pedana).","var.nuovaTitolo":"Nuova alternativa","var.parteAperta":"la versione aperta (v{n})","var.parteDa":"Parte da:","var.parteVuoto":"palco vuoto","var.principale":"Principale","var.puntoNonCreato":"Punto di ripristino non creato: i nomi restano come sono.","var.puntoPrima":"Prima di dare un nome all'alternativa","var.puntoRinomina":"Prima di rinominare l'alternativa","var.rinominaNome":"Nome dell'alternativa","var.rinominaSpiega":"Il nome vale per tutte le versioni di questa alternativa.","var.rinominaTitolo":"Rinomina l'alternativa","var.rinominata":"✓ Alternativa rinominata: {nome}","var.salva":"Salva","var.sara":"Sarà la v{n}, in lavorazione."},"lingue":["en"]};
 var I18N={lang:"it", dict:{it:(I18N_BUILD.it||{})}, caricando:{}, orig:(typeof WeakMap==="function"?new WeakMap():null)};
 
 /* Pseudo-lingua: lettere accentate, testo più lungo del 35 %, segnaposto {x}, tag e &entità intatti */
@@ -5814,6 +5814,8 @@ function createVariant(name, srcId, opzVar){   /* opzVar (lotto 4): {variante:"n
   copy.versione=nuovoN; copy.status="bozza"; delete copy.statusAt; copy.approval={by:"",at:""};
   if(opzVar && opzVar.vuoto) copy=varianteSceneVuota(copy);   /* «palco vuoto»: stessa sala e stessi dati del documento, nessun elemento */
   if(opzVar && opzVar.variante!==undefined){ var _vn=varianteNomePulito(opzVar.variante); if(_vn) copy.variante=_vn; else delete copy.variante; }
+  if(opzVar && opzVar.nataDa!==undefined){ var _nd=varianteNomePulito(opzVar.nataDa); if(_nd && copy.variante) copy.nataDa=_nd; else delete copy.nataDa; }   /* «nata da»: solo se la scheda ha un nome di alternativa */
+  delete copy.cosaCambiato;   /* la riga «cosa è cambiato» è della versione: la nuova parte vuota */
   VARIANTS.push({ id:id, name:(name||("Versione "+nuovoN)), state:copy });
   if(!(opzVar && opzVar.vuoto)) variantiNuove[id]=src.id;   /* uguale per costruzione: nessun avviso finché non diverge */
   if(!(opzVar && opzVar.vuoto) && venueImgCache[src.id]) venueImgCache[id]=Object.assign({},venueImgCache[src.id]);
@@ -5850,6 +5852,7 @@ function firmaScena(st){
   CAMPI_DOCUMENTO.forEach(function(k){ delete o[k]; }); delete o.shareOpts; delete o.printFrame;
   /* Versioni (24/11/2026): numero e stato sono della versione, non del contenuto — due versioni con lo stesso disegno sono uguali anche se una è «Inviata» */
   delete o.versione; delete o.status; delete o.statusAt; delete o.approval;
+  delete o.nataDa; delete o.cosaCambiato;   /* Alternative (13/12): etichette della versione, non disegno */
   delete o.variante;   /* Varianti (13/12): il nome della variante è dell'etichetta, non del disegno: nominarla non rende diversa né uguale una scena */
   if(o.production && typeof o.production==="object") delete o.production.asked;
   if(o.venue && typeof o.venue==="object") delete o.venue._sameAs;
@@ -6178,16 +6181,6 @@ function barraCompattaScegli(w, avail, era, margine){
 function barraApplica(c){
   var h=document.querySelector("header"); if(!h) return;
   h.classList.toggle("bar-compatta", !!c);
-  var ngr=gruppiVarianti().length; h.classList.toggle("varianti-molte", ngr>3);   /* da 4 varianti «+» (nuova versione) sta solo nel menu «▾» */   /* con 3 o più varianti il nome si accorcia di più, così stanno tutte nella barra */
-  Array.prototype.forEach.call(h.querySelectorAll(".vtab"), function(t, ti){
-    var tx=t.firstChild; if(!tx || tx.nodeType!==3) return;
-    if(t.__nome0==null) t.__nome0=tx.nodeValue;
-    if(t.__tit0==null) t.__tit0=t.getAttribute("title")||"";
-    var vi=-1, vid=t.getAttribute("data-var"); for(var q=0;q<VARIANTS.length;q++) if(VARIANTS[q].id===vid){ vi=q; break; }   /* una scheda è una VARIANTE: la sua versione si cerca per id, non per posizione */
-    var vlim=((window.innerWidth<=1100) ? 7 : (window.innerWidth<=1300 ? 8 : 10))-(ngr>3 ? 5 : (ngr>2 ? 3 : 0)), vnome=(vi>=0) ? varianteNomeDi(varianteSchedaVista(VARIANTS[vi])) : "";   /* una variante con nome non si riduce a «V3»: nome accorciato + numero, il nome intero nel tooltip */
-    if(c){ tx.nodeValue=vnome ? (vnome.length>vlim ? vnome.slice(0,vlim)+"…" : vnome)+" · v"+versioneNumeroDi(VARIANTS[vi], vi).n : "V"+(vi>=0 ? versioneNumeroDi(VARIANTS[vi], vi).n : ti+1); t.setAttribute("aria-label", t.__nome0); t.setAttribute("title", t.__nome0+" — "+t.__tit0); }
-    else { tx.nodeValue=t.__nome0; t.removeAttribute("aria-label"); t.setAttribute("title", t.__tit0); }
-  });
   var st=document.getElementById("projStatus");
   if(st){
     if(st.__tit0==null) st.__tit0=st.getAttribute("title")||"";
@@ -6207,33 +6200,7 @@ function barraCompattaAggiorna(){
       vuole=barraCompattaScegli(m.w(t), m.avail, era);
     }
     barraCompatta=vuole; barraApplica(vuole);
-    barraSoloAttiva();
   }catch(_e){} finally{ __barraBusy=false; }
-}
-/* Le schede delle varianti non ci stanno nella barra (984 px = browser al 150 %, o titolo lungo): invece di scorrere e tagliare una scheda a metà,
-   si mostra SOLO la variante aperta, intera, e «Tutte (N)» per le altre. Misurato dopo la forma compatta. */
-function barraSoloAttiva(){
-  var bar=document.getElementById("variantBar"), h=document.querySelector("header"); if(!bar || bar.hidden || !h) return;
-  var troppo=function(){ return bar.clientWidth>20 && (bar.scrollWidth>bar.clientWidth+1 || h.scrollWidth>h.clientWidth+1) && bar.querySelectorAll(".vtab").length>1; };
-  var prova=function(){
-    bar.classList.remove("solo-attiva"); h.classList.remove("logo-icona");
-    /* 1) il marchio si riduce al simbolo (come sotto i 1210 px): libera ~100 px per le schede delle varianti; 2) se ancora non basta, solo la scheda aperta */
-    if(troppo()){ h.classList.add("logo-icona"); if(troppo()) h.classList.remove("logo-icona"); }
-    /* «non ci stanno» = la barra trabocca da sola, o la riga alta trabocca con le schede al loro naturale (sopra i 1100 px la barra non si stringe: cede prima il titolo, poi la pillola) */
-    if(troppo()) bar.classList.add("solo-attiva");
-    bar.scrollLeft=0;
-  };
-  prova();
-  /* «Tutte (N)» da 5 versioni c'è già; con la sola scheda aperta compare anche prima (e sparisce quando le schede ci stanno di nuovo) */
-  var tt=bar.querySelector(".vtab-all");
-  if(bar.classList.contains("solo-attiva") && !tt){
-    tt=document.createElement("button"); tt.type="button"; tt.className="vtab-all vtab-all-solo"; tt.setAttribute("aria-haspopup","menu");
-    var nv=gruppiVarianti().length;
-    tt.title=uiT("var.tutteTitolo",{n:nv-1});
-    tt.innerHTML='<span class="vtab-all-t">'+uiT("var.tutte")+' </span><span class="vtab-all-n">('+nv+')</span><span class="vtab-all-c">+'+(nv-1)+'</span>'; var ad=bar.querySelector(".vtab-add"); bar.insertBefore(tt, ad);
-  } else if(!bar.classList.contains("solo-attiva") && tt && tt.classList.contains("vtab-all-solo")) tt.remove();
-  /* se anche così la riga alta trabocca (984 px = browser al 150 %), la scheda aperta si fa compatta: «Nome · v3» + pallino, il resto nel tooltip */
-  if(!barraCompatta && h.scrollWidth>h.clientWidth+1 && bar.offsetParent!==null){ var tr0=h.scrollWidth; barraApplica(true); prova(); if(h.scrollWidth<tr0) barraCompatta=true; else{ barraApplica(false); prova(); } }
 }
 function renderVariantBar(){
   setTimeout(adattaCondividi, 0);
@@ -6245,92 +6212,177 @@ function renderVariantBar(){
   if(ospite){ var vm=document.getElementById("variantMenu"); if(vm) vm.hidden=true; return; }
   bar.innerHTML=variantTabsHtml();
   barraCompattaAggiorna();
-  mostraVarianteAttiva();
 }
-/* Le schede delle varianti, come testo: una funzione pura, così si prova senza DOM. */
-function variantTabsHtml(){
-  var html="", uguali=VARIANTS.length>1 ? variantiUguali() : {}, doppi=VARIANTS.length>1 ? versioniNumeriDoppi() : {}; avvisoDisegnato=JSON.stringify(uguali);
-  /* UNA SCHEDA PER VARIANTE (13/12, lotto 4): mostra la versione aperta o, se la variante non lo è, la sua ultima; le altre versioni stanno nella tendina.
-     Un progetto di oggi (tutte «Versione N») è una sola variante; le schede a nome libero senza numero («Primo tempo») restano una scheda ciascuna. */
-  var gruppi=gruppiVarianti();
-  for(var gi=0;gi<gruppi.length;gi++){
-    var g=gruppi[gi], i=g.mostrata, v=VARIANTS[i], on=g.attiva, nome=versioneEtichettaScheda(varianteSchedaVista(v),i), gemella=uguali[v.id], stt=((varianteSchedaVista(v).state)&&varianteSchedaVista(v).state.status)||"bozza", sl=versioneStatoEtichetta(stt), molte=g.idx.length>1,
-      doppio=g.idx.some(function(q){ return doppi[VARIANTS[q].id]; });   /* un numero doppio dentro la variante si vede anche a tendina chiusa */
-    html+='<button type="button" class="vtab'+(on?' on':'')+(gemella?' uguale':'')+(stt!=="bozza"?' chiusa':'')+'" role="tab" aria-selected="'+(on?'true':'false')+'" data-var="'+esc(v.id)+'" title="'+
-      (on ? 'Versione attiva ('+esc(sl)+') — tocca per rinominarla, cambiarne lo stato, duplicarla o eliminarla' : 'Passa alla versione «'+esc(nome)+'» ('+esc(sl)+')')+
-      (molte ? ' — '+g.idx.length+' versioni di questa variante' : '')+
-      (gemella ? ' — contenuto uguale a «'+esc(gemella)+'»' : '')+(doppio ? ' — due versioni con lo stesso numero' : '')+'"'+(molte ? ' data-n="'+g.idx.length+'"' : '')+'>'+esc(nome)+
-      '<span class="vtab-st vtab-st-'+esc(stt)+'"><i class="vtab-dot" aria-hidden="true"></i><span class="vtab-stt">'+esc(sl)+'</span></span>'+
-      (doppio ? '<span class="vtab-dup" aria-label="due versioni con lo stesso numero">⚠</span>' : '')+
-      (gemella ? '<span class="vtab-eq" aria-label="uguale a '+esc(gemella)+'">= '+esc(gemella)+'</span>' : '')+
-      ((on||molte) ? '<span class="vtab-car" aria-hidden="true">▾</span>' : '')+'</button>';
-  }
-  /* Con molte versioni la barra scorre e le schede fuori vista non si trovano (segnalazione 03/11): da 5 in su
-     compare «Tutte (N)», che elenca ogni versione in un menu. Prima del «+», che resta sempre l'ultimo. */
-  if(VARIANTS.length>=VARIANTI_MENU_MIN) html+='<button type="button" class="vtab-all" aria-haspopup="menu" title="Elenco di tutte le versioni"><span class="vtab-all-t">Tutte </span>('+VARIANTS.length+')</button>';
-  /* con una sola versione il «+» dice cosa fa; con più versioni le schede lo spiegano già. Accanto, «▾»: nuova versione, nuova variante, importa */
-  html+='<button type="button" class="vtab-add" title="Nuova versione: la stessa serata con un\'altra disposizione (copia dell\'ultima versione di questa variante)" aria-label="Nuova versione">'+(VARIANTS.length>1 ? '+' : '+<span class="hdr-lbl"> Versione</span>')+'</button>'+
-    '<button type="button" class="vtab-addm" aria-haspopup="menu" aria-label="'+esc(uiT("var.addAria"))+'" title="'+esc(uiT("var.addTitolo"))+'">▾</button>';
-  return html;
-}
-var VARIANTI_MENU_MIN=5;
-function variantAllHtml(){
-  var uguali=VARIANTS.length>1 ? variantiUguali() : {}, h="";
-  gruppiVarianti().forEach(function(g){
-    if(g.idx.length>1) h+='<span class="mi-h" role="presentation">'+esc(g.nome || uiT("var.principale"))+'</span>';   /* varianti con più versioni: un'intestazione, poi le versioni */
-    g.idx.forEach(function(i){ var v=VARIANTS[i], on=(v.id===activeVar), nome=versioneEtichettaScheda(varianteSchedaVista(v),i), sl=versioneStatoEtichetta(variantStateOf(v.id) && variantStateOf(v.id).status);
-      h+='<button type="button" class="mi'+(on?' on':'')+(g.idx.length>1?' mi-sub':'')+'" role="menuitem" data-vgo="'+esc(v.id)+'"'+(on?' aria-current="true"':'')+'>'+(on?'✓ ':'')+esc(nome)+' <small>· '+esc(sl)+'</small>'+(uguali[v.id]?' <small>= '+esc(uguali[v.id])+'</small>':'')+'</button>'; });
+/* ═══ ALTERNATIVE (13/12/2026, lotto «A+B»; decisione di Simone: progetto = concerto → alternative → versioni) ═══
+   Il motore è quello dei varianti (lotto 3-4): `state.variante` = il NOME dell'alternativa, una scheda di VARIANTS = una versione. Qui l'interfaccia:
+   UN pulsante nell'intestazione «Nome · v7 ▾» → tendina con le alternative (le «nate da» rientrate) → finestra «Tutte le versioni…» (albero a sinistra,
+   versioni a destra, Apri / Riparti da questa / Nuova versione). Telefono: la stessa finestra come pannello dal basso.
+   Due campi nuovi per scheda, come `variante` fuori da firma, Annulla e PDF: `nataDa` (nome della madre) e `cosaCambiato` (riga della versione, ≤120, facoltativa). */
+function varianteNataDaDi(v){ var st=lfRecord(v) && lfRecord(v.state) ? v.state : null; return st ? varianteNomePulito(st.nataDa) : ""; }
+/* L'albero: [{g, livello:0|1, madre:g|null}]. Le «nate da» stanno sotto la madre, a UN solo livello di rientro: una nata da una nata si mostra sotto la madre
+   più in alto (nessun quarto livello). Una figlia la cui madre non c'è più (eliminata, rinominata a mano) o che gira in tondo sta al primo livello, senza errori. */
+function alberoAlternative(){
+  var gg=gruppiVarianti(), perNome=Object.create(null);
+  gg.forEach(function(g){ if(g.nome) perNome[g.nome.toLowerCase()]=g; g.nata=""; g.idx.forEach(function(i){ if(!g.nata) g.nata=varianteNataDaDi(varianteSchedaVista(VARIANTS[i])); }); });
+  function madreDi(g){ var m=g.nata ? perNome[g.nata.toLowerCase()] : null; return (m && m!==g) ? m : null; }
+  function radice(g){ var vis=[g], m=madreDi(g); while(m){ if(vis.indexOf(m)>=0) return null; vis.push(m); m=madreDi(m); } return vis.length>1 ? vis[vis.length-1] : null; }
+  var out=[], figlie=[]; gg.forEach(function(g){ var r=radice(g); if(r) figlie.push({g:g, madre:r}); });
+  gg.forEach(function(g){
+    if(figlie.some(function(f){ return f.g===g; })) return;
+    out.push({g:g, livello:0, madre:null});
+    figlie.forEach(function(f){ if(f.madre===g) out.push({g:f.g, livello:1, madre:g}); });
   });
-  return h;
+  return out;
 }
-/* Le versioni della variante APERTA, in cima alla tendina della scheda: «✓ v3 · Inviata 11/12». Vuota con una versione sola. */
-function variantMenuVersioniHtml(){
-  var g=varianteGruppoAttivo(); if(!g || g.idx.length<2) return ""; var doppi=versioniNumeriDoppi();
-  return g.idx.map(function(i){
-    var v=VARIANTS[i], st=variantStateOf(v.id)||v.state||{}, sl=versioneStatoEtichetta(st.status), dt=st.statusAt ? versioneDataIt(st.statusAt).slice(0,5) : "", n=versioneNumeroDi(varianteSchedaVista(v),i).n, on=(v.id===activeVar);
-    var nome=String(v.name||"").trim(); var extra=(!versioneNomeDiSerie(nome) && !varianteNomeDi(varianteSchedaVista(v))) ? ' · '+esc(nome) : '';
-    return '<button type="button" class="mi mi-ver'+(on?' on':'')+'" role="menuitem" data-vgo="'+esc(v.id)+'"'+(on?' aria-current="true"':'')+'>'+(on?'✓ ':'')+'v'+n+extra+' <small>· '+esc(sl)+(dt?' '+esc(dt):'')+'</small>'+(doppi[v.id]?' <span class="vtab-dup" aria-label="stesso numero di un\'altra versione">⚠</span>':'')+'</button>';
+/* scrive «nata da» su tutte le versioni di un'alternativa (e sullo stato vivo, se una è l'aperta) */
+function varianteScriviNataDa(idxs, nome){
+  nome=varianteNomePulito(nome);
+  idxs.forEach(function(i){
+    var v=VARIANTS[i]; if(!v) return;
+    if(v.state){ if(nome) v.state.nataDa=nome; else delete v.state.nataDa; }
+    if(v.id===activeVar && state){ if(nome) state.nataDa=nome; else delete state.nataDa; }
+  });
+}
+/* le figlie dirette di un'alternativa col nome dato: [{idx}] — si usa PRIMA di rinominarla, per aggiornarle nello stesso passo */
+function varianteFiglieDi(nome){
+  var k=varianteNomePulito(nome).toLowerCase(), out=[]; if(!k) return out;
+  gruppiVarianti().forEach(function(g){ var nata=""; g.idx.forEach(function(i){ if(!nata) nata=varianteNataDaDi(varianteSchedaVista(VARIANTS[i])); }); if(nata && nata.toLowerCase()===k && g.nome.toLowerCase()!==k) out.push(g); });
+  return out;
+}
+/* la riga «cosa è cambiato» di una versione: etichetta, non disegno: si scrive anche su una Inviata o Superata. true = fatto (o già così) */
+function versioneNotaScrivi(id, testo){
+  if(paloTemporaneoAttivo()){ custEditorAvvisa(); return false; }
+  var t=String(testo==null?"":testo).normalize("NFC").replace(/\s+/g," ").trim().slice(0,120), v=null;
+  VARIANTS.forEach(function(x){ if(x.id===id) v=x; }); if(!v || !v.state) return false;
+  if(window.__projLocked){ if(window.__toast) window.__toast(uiT("alt.bloccato"), true); return false; }
+  if((v.state.cosaCambiato||"")===t) return true;
+  if(t) v.state.cosaCambiato=t; else delete v.state.cosaCambiato;
+  if(id===activeVar && state){ if(t) state.cosaCambiato=t; else delete state.cosaCambiato; }
+  persistLocalState(); if(window.scheduleCloudAutosave) scheduleCloudAutosave();
+  if(window.__consultDirty) window.__consultDirty();
+  return true;
+}
+/* la versione ha un link dato? (il link resta FISSO a quella versione: «🔗 link» sulla riga) */
+function versioneHaLink(id){
+  var d=(typeof DOC_EXTRA!=="undefined" && DOC_EXTRA) || {};
+  if(d.shareLegacy===id) return true;
+  try{ return !!chiaveVersioneEsistente({shareLinks:d.shareLinks}, id); }catch(_e){ return false; }
+}
+function alternativaNomeVista(g, nGruppi){ return g.nome || (nGruppi>1 ? uiT("var.principale") : ""); }
+/* Il pulsante nell'intestazione, come testo (funzione pura, si prova senza DOM). Senza nome e con una sola alternativa: «v7 ▾», come prima delle varianti. */
+function variantTabsHtml(){
+  var uguali=VARIANTS.length>1 ? variantiUguali() : {}; avvisoDisegnato=JSON.stringify(uguali);
+  var gruppi=gruppiVarianti(), g=varianteGruppoAttivo() || gruppi[0]; if(!g) return "";
+  var i=g.mostrata, v=VARIANTS[i], sv=varianteSchedaVista(v), n=versioneNumeroDi(sv,i).n, stt=(sv.state && sv.state.status) || "bozza", sl=versioneStatoEtichetta(stt), nome=alternativaNomeVista(g, gruppi.length);
+  var tit=(nome ? nome+" · " : "")+"v"+n+" · "+sl+" — "+uiT("alt.pulsanteTitolo")+(gruppi.length>1 ? " ("+gruppi.length+")" : "");
+  return '<button type="button" class="alt-btn" id="altBtn" aria-haspopup="menu" aria-expanded="false" data-var="'+esc(v.id)+'" title="'+esc(tit)+'" aria-label="'+esc(tit)+'">'+
+    '<i class="alt-dot alt-dot-'+esc(stt)+'" aria-hidden="true"></i>'+(nome ? '<span class="alt-n">'+esc(nome)+'</span>' : '')+
+    '<span class="alt-v">'+(nome ? '· ' : '')+'v'+n+'</span><span class="alt-car" aria-hidden="true">▾</span></button>';
+}
+/* La tendina (mockup B): le alternative con la loro versione in vista, le «nate da» rientrate; poi «Tutte le versioni…», «+ Nuova alternativa…». */
+function alternativeMenuHtml(){
+  var albero=alberoAlternative(), nG=albero.length;
+  return albero.map(function(r){
+    var g=r.g, i=g.mostrata, v=VARIANTS[i], sv=varianteSchedaVista(v), n=versioneNumeroDi(sv,i).n, stt=(sv.state && sv.state.status) || "bozza";
+    return '<button type="button" class="mi alt-row'+(g.attiva?' on':'')+(r.livello?' ind':'')+'" role="menuitem" data-vgo="'+esc(v.id)+'"'+(g.attiva?' aria-current="true"':'')+'>'+
+      (r.livello ? '<span class="alt-arr" aria-hidden="true">↳</span>' : '')+'<i class="alt-dot alt-dot-'+esc(stt)+'" aria-hidden="true"></i><span class="alt-rn">'+esc(alternativaNomeVista(g,nG) || uiT("var.principale"))+'</span>'+
+      '<span class="alt-rv">'+(g.attiva?'✓ ':'')+'v'+n+'</span></button>';
   }).join("");
 }
-/* la scheda attiva sempre in vista, senza scorrere la pagina: si muove solo la barra */
-function mostraVarianteAttiva(){
-  var bar=document.getElementById("variantBar"); if(!bar || bar.hidden) return;
-  var on=bar.querySelector(".vtab.on"); if(!on) return;
-  if(bar.classList.contains("solo-attiva")){ bar.scrollLeft=0; return; }
-  var l=on.offsetLeft, r=l+on.offsetWidth;
-  if(l<bar.scrollLeft) bar.scrollLeft=Math.max(0,l-8); else if(r>bar.scrollLeft+bar.clientWidth) bar.scrollLeft=r-bar.clientWidth+8;   /* intera, mai tagliata: se non ci sta si passa a «solo la aperta» (barraSoloAttiva) */
+/* La finestra (mockup A). `sel` = chiave dell'alternativa scelta a sinistra, `ver` = id della versione scelta a destra (con la sua riga «cosa è cambiato» da scrivere). Pura. */
+function alternativeFinestraHtml(sel, ver){
+  var albero=alberoAlternative(), nG=albero.length, uguali=VARIANTS.length>1 ? variantiUguali() : {}, doppi=versioniNumeriDoppi(), cur=null;
+  albero.forEach(function(r){ if(r.g.chiave===sel) cur=r; });
+  if(!cur){ albero.forEach(function(r){ if(r.g.attiva) cur=r; }); } if(!cur) cur=albero[0]; if(!cur) return "";
+  var g=cur.g, nomeG=alternativaNomeVista(g,nG), ids=g.idx.map(function(i){ return VARIANTS[i].id; });
+  if(ids.indexOf(ver)<0) ver=(g.attiva ? activeVar : ids[0]);
+  var sinistra=albero.map(function(r){
+    var q=r.g, i=q.mostrata, sv=varianteSchedaVista(VARIANTS[i]), n=versioneNumeroDi(sv,i).n, stt=(sv.state && sv.state.status) || "bozza";
+    return '<button type="button" class="mi alt-lr'+(q===g?' on':'')+(r.livello?' ind':'')+'" data-agp="'+esc(q.chiave)+'">'+(r.livello ? '<span class="alt-arr" aria-hidden="true">↳</span>' : '')+
+      '<span class="alt-lrn">'+esc(alternativaNomeVista(q,nG) || uiT("var.principale"))+'</span><span class="alt-rv">v'+n+' <i class="alt-dot alt-dot-'+esc(stt)+'" aria-hidden="true"></i></span></button>';
+  }).join("");
+  var righe=g.idx.map(function(i){
+    var v=VARIANTS[i], sv=varianteSchedaVista(v), st=sv.state||{}, n=versioneNumeroDi(sv,i).n, stt=st.status||"bozza", dt=st.statusAt ? versioneDataIt(st.statusAt).slice(0,5) : "", on=(v.id===activeVar), pick=(v.id===ver), chiusa=versioneChiusa(st);
+    var nota=String(st.cosaCambiato||""), meta=[versioneStatoEtichetta(stt)+(dt?" "+dt:"")];
+    if(versioneHaLink(v.id)) meta.push('<span class="alt-link" title="'+esc(uiT("alt.linkTitolo"))+'">🔗 '+esc(uiT("alt.link"))+'</span>');
+    if(uguali[v.id]) meta.push(esc(uiT("alt.uguale",{x:uguali[v.id]})));
+    if(doppi[v.id]) meta.push('<span class="vtab-dup" title="'+esc(uiT("alt.doppioTitolo"))+'">⚠ '+esc(uiT("alt.doppio"))+'</span>');
+    var corpo=pick ? '<input type="text" class="alt-nota" maxlength="120" data-nota="'+esc(v.id)+'" value="'+esc(nota)+'" placeholder="'+esc(uiT("alt.notaPlaceholder"))+'" aria-label="'+esc(uiT("alt.notaEtichetta"))+'" autocomplete="off">'
+      : (nota ? '<div class="alt-t">'+esc(nota)+'</div>' : '<div class="alt-t alt-t-vuota">'+esc(uiT("alt.notaVuota"))+'</div>');
+    var az=pick ? '<div class="alt-acts">'+(on ? '' : '<button type="button" class="btn" data-aw="apri" data-id="'+esc(v.id)+'">'+esc(uiT("alt.apri"))+'</button>')+
+      '<button type="button" class="btn'+(on?' primary':'')+'" data-aw="riparti" data-id="'+esc(v.id)+'" title="'+esc(uiT("alt.ripartiTitolo"))+'">'+esc(uiT("alt.riparti"))+'</button>'+
+      '<button type="button" class="btn" data-aw="dup" data-id="'+esc(v.id)+'">'+esc(uiT("alt.duplica"))+'</button>'+
+      (VARIANTS.length>1 ? '<button type="button" class="btn alt-danger" data-aw="del" data-id="'+esc(v.id)+'"'+(chiusa?' disabled title="'+esc(uiT("alt.eliminaChiusa"))+'"':'')+'>'+esc(uiT("alt.elimina"))+'</button>' : '')+'</div>' : '';
+    return '<div class="alt-vr'+(on?' cur':'')+(pick?' picked':'')+'" data-vsel="'+esc(v.id)+'"><div class="alt-n1">v'+n+'</div><div class="alt-bd">'+corpo+'<div class="alt-m">'+meta.join(' · ')+(on?' <span class="alt-tag">'+esc(uiT("alt.aperta"))+'</span>':'')+'</div>'+az+'</div>'+
+      '<i class="alt-dot alt-dot-'+esc(stt)+'" aria-hidden="true"></i></div>';
+  }).join("");
+  var nv=g.idx.length, madre=cur.madre ? '<div class="alt-nata">'+esc(uiT("alt.nataDa",{x:alternativaNomeVista(cur.madre,nG)}))+'</div>' : '';
+  var piedi='<button type="button" class="btn" data-aw="nuovaver" data-id="'+esc(ids[0])+'">'+esc(uiT("alt.nuovaVersione"))+'</button>'+
+    '<button type="button" class="btn" data-aw="nuovaalt">'+esc(uiT("alt.nuovaAlt"))+'</button>'+
+    (VARIANTS.length>1 ? '<button type="button" class="btn" data-aw="diff">'+esc(uiT("alt.confronta"))+'</button>' : '')+
+    (VARIANTS.length>1 && Object.keys(doppi).length ? '<button type="button" class="btn" data-aw="num">'+esc(uiT("alt.numera"))+'</button>' : '')+
+    '<button type="button" class="btn" data-aw="imp">'+esc(uiT("var.addImporta"))+'</button>';
+  return '<div class="alt-box" role="dialog" aria-modal="true" aria-labelledby="altWinTit"><div class="alt-tit"><span id="altWinTit">'+esc(uiT("alt.finTitolo",{titolo:(state && state.titolo) || ""}))+'</span><button type="button" class="alt-x" data-aw="chiudi" aria-label="'+esc(uiT("alt.chiudi"))+'">✕</button></div>'+
+    '<div class="alt-cols"><div class="alt-lista"><div class="alt-h">'+esc(uiT("alt.elenco"))+'</div>'+sinistra+'</div>'+
+    '<div class="alt-det"><div class="alt-dh"><b class="alt-dn">'+esc(nomeG || uiT("var.principale"))+'</b><span class="alt-dc">'+esc(nv===1 ? uiT("alt.unaVersione",{n:nv}) : uiT("alt.nVersioni",{n:nv}))+'</span>'+
+      '<button type="button" class="btn alt-ren" data-aw="renalt">'+esc(g.nome ? uiT("alt.rinomina") : uiT("alt.dammiNome"))+'</button></div>'+madre+
+    '<div class="alt-righe" role="list">'+righe+'</div><div class="alt-piedi">'+piedi+'</div></div></div></div>';
 }
-/* La stessa barra, nel menu del telefono. Si ridisegna DENTRO renderVariantBar, che ogni cambio di
-   variante già chiama: un secondo aggancio da tenere allineato a mano prima o poi si dimentica.
-   «Nuova variante» c'è sempre (sul telefono non esiste un'altra strada per crearla); selettore,
-   Rinomina ed Elimina solo con almeno due varianti, come sul desktop. Mai in viewer. */
+var altFin={sel:"", ver:""};
+function chiudiFinestraAlternative(){ var o=document.getElementById("altWin"); if(o){ try{ if(o.contains(document.activeElement)) document.activeElement.blur(); }catch(_e){} o.remove(); } }
+function disegnaFinestraAlternative(){
+  var o=document.getElementById("altWin"); if(!o) return;
+  var h=alternativeFinestraHtml(altFin.sel, altFin.ver); if(!h){ chiudiFinestraAlternative(); return; }
+  o.innerHTML=h;
+}
+function apriFinestraAlternative(chiave){
+  if(paloTemporaneoAttivo()){ custEditorAvvisa(); return; }
+  syncActiveVariant(); chiudiFinestraAlternative();
+  var o=document.createElement("div"); o.id="altWin"; document.body.appendChild(o);
+  var ga=varianteGruppoAttivo(); altFin.sel=chiave || (ga ? ga.chiave : ""); altFin.ver=activeVar;
+  disegnaFinestraAlternative();
+  o.addEventListener("click", function(e){
+    if(e.target===o){ chiudiFinestraAlternative(); return; }
+    var b=e.target.closest("[data-aw]"), gr=e.target.closest("[data-agp]"), vr=e.target.closest("[data-vsel]");
+    if(b){
+      var a=b.getAttribute("data-aw"), id=b.getAttribute("data-id"); if(b.disabled) return;
+      if(a==="chiudi"){ chiudiFinestraAlternative(); return; }
+      if(a==="apri"){ chiudiFinestraAlternative(); if(id!==activeVar) switchVariant(id); return; }
+      if(a==="riparti"){ chiudiFinestraAlternative(); nuovaVersione(id); return; }   /* copia di QUESTA versione = la successiva dell'alternativa; la vecchia non si tocca */
+      if(a==="nuovaver"){ chiudiFinestraAlternative(); nuovaVersione(id); return; }
+      if(a==="dup"){ chiudiFinestraAlternative(); promptDuplicaVersione(id); return; }
+      if(a==="del"){ chiudiFinestraAlternative(); confirmDeleteVariant(id); return; }
+      if(a==="diff"){ chiudiFinestraAlternative(); apriConfrontoVarianti(); return; }
+      if(a==="num"){ chiudiFinestraAlternative(); confermaNumeraVersioni(); return; }
+      if(a==="imp"){ chiudiFinestraAlternative(); importaComeNuovaVersione(); return; }
+      if(a==="renalt" || a==="nuovaalt"){
+        var cur=null; alberoAlternative().forEach(function(r){ if(r.g.chiave===altFin.sel) cur=r.g; });
+        chiudiFinestraAlternative();
+        if(cur && !cur.attiva) switchVariant(VARIANTS[cur.mostrata].id);   /* si lavora sull'alternativa scelta: si apre prima la sua versione in vista */
+        if(a==="renalt") promptRinominaVariante(); else promptNuovaVariante();
+        return;
+      }
+      return;
+    }
+    if(gr){ altFin.sel=gr.getAttribute("data-agp"); altFin.ver=""; disegnaFinestraAlternative(); return; }
+    if(vr && !e.target.closest("input")){ var nid=vr.getAttribute("data-vsel"); if(nid!==altFin.ver){ altFin.ver=nid; disegnaFinestraAlternative(); var inp=document.querySelector("#altWin .alt-nota"); if(inp) inp.focus(); } }
+  });
+  o.addEventListener("change", function(e){ var t=e.target.closest(".alt-nota"); if(t){ versioneNotaScrivi(t.getAttribute("data-nota"), t.value); } });
+  o.addEventListener("keydown", function(e){
+    if(e.key==="Escape"){ e.stopPropagation(); chiudiFinestraAlternative(); }
+    else if(e.key==="Enter" && e.target.classList && e.target.classList.contains("alt-nota")){ e.preventDefault(); e.target.blur(); }
+  });
+  setTimeout(function(){ try{ var f=o.querySelector(".alt-vr.picked .alt-nota") || o.querySelector(".alt-x"); if(f) f.focus(); }catch(_e){} }, 30);
+}
+/* Telefono: una riga nel menu che dice dove si è e apre la STESSA finestra (come pannello dal basso, vedi lo stile) */
 function renderVariantMobile(){
-  var head=document.getElementById("mVarHead"), row=document.getElementById("mVarRow"),
-      grid=document.getElementById("mVarGrid"), sel=document.getElementById("mVariantSel"),
-      ren=document.getElementById("mVarRen"), del=document.getElementById("mVarDel"), dif=document.getElementById("mVarDiff"),
-      verRow=document.getElementById("mVerRow"), verSel=document.getElementById("mVersionSel"), renVar=document.getElementById("mVarRenVar");
+  var head=document.getElementById("mVarHead"), grid=document.getElementById("mVarGrid"), apri=document.getElementById("mAltOpen"), lbl=document.getElementById("mAltLbl"), mstR=document.getElementById("mVarStatoRow");
   if(!grid) return;
   var ospite=document.body.classList.contains("viewmode") || document.body.classList.contains("consult-viewer");
-  if(head) head.hidden=ospite; grid.hidden=ospite;
-  var mstR=document.getElementById("mVarStatoRow"); if(mstR) mstR.hidden=ospite;
-  var multi=!ospite && VARIANTS.length>1;
-  /* Telefono, lotto 4: riga 1 = la VARIANTE (solo se ce n'è più di una), riga 2 = la VERSIONE della variante aperta (solo se ha più versioni) */
-  var gruppi=ospite ? [] : gruppiVarianti(), gAtt=null; gruppi.forEach(function(g){ if(g.attiva) gAtt=g; });
-  if(row) row.hidden=!(gruppi.length>1); if(verRow) verRow.hidden=!(gAtt && gAtt.idx.length>1);
-  var kvm=varianteRinomineModo(gAtt);
-  if(ren){ ren.hidden=!multi || kvm==="nome"; ren.textContent=(kvm==="implicita") ? uiT("barra.rinominaVersione") : uiT("tel.menu.rinomina"); }
-  if(del) del.hidden=!multi; if(dif) dif.hidden=!multi;
-  if(renVar){ renVar.hidden=ospite || !gAtt || kvm==="libera"; renVar.textContent=(kvm==="nome") ? uiT("tel.menu.rinominaVariante") : uiT("barra.diNomeVariante"); }
-  if(ospite || !sel) return;
-  var uguali=VARIANTS.length>1 ? variantiUguali() : {}, html=""; gruppi.forEach(function(g){ var i=g.mostrata, v=VARIANTS[i];
-    html+='<option value="'+esc(v.id)+'"'+(g.attiva?" selected":"")+'>'+esc(versioneEtichettaScheda(varianteSchedaVista(v),i))+' · '+esc(versioneStatoEtichetta(variantStateOf(v.id) && variantStateOf(v.id).status))+(uguali[v.id]?' (uguale a «'+esc(uguali[v.id])+'»)':'')+'</option>'; });
-  sel.innerHTML=html; sel.value=activeVar;
-  if(verSel){
-    var vh=""; if(gAtt) gAtt.idx.forEach(function(i){ var v=VARIANTS[i], st=variantStateOf(v.id)||v.state||{}, n=versioneNumeroDi(varianteSchedaVista(v),i).n;
-      vh+='<option value="'+esc(v.id)+'">v'+n+' · '+esc(versioneStatoEtichetta(st.status))+(st.statusAt?' '+esc(versioneDataIt(st.statusAt).slice(0,5)):'')+'</option>'; });
-    verSel.innerHTML=vh; verSel.value=activeVar;
-  }
-  var num=document.getElementById("mVarNum"); if(num) num.hidden=!(VARIANTS.length>1 && Object.keys(versioniNumeriDoppi()).length);   /* «Numera 1, 2, 3…» solo se ci sono numeri doppi */
+  if(apri) apri.hidden=ospite; grid.hidden=ospite; if(mstR) mstR.hidden=ospite;
+  if(ospite) return;
+  var gruppi=gruppiVarianti(), g=varianteGruppoAttivo() || gruppi[0];
+  if(lbl && g){ var i=g.mostrata, n=versioneNumeroDi(varianteSchedaVista(VARIANTS[i]),i).n, nome=alternativaNomeVista(g, gruppi.length); lbl.textContent=(nome ? nome+" · " : "")+"v"+n; }
   var mst=document.getElementById("mVarStato"); if(mst){ mst.innerHTML=statoVersioneOptions(state && state.status); mst.value=(state && state.status)||"bozza"; }
 }
 function promptRenameVariant(id){
@@ -6363,86 +6415,30 @@ function confirmDeleteVariant(id){
   } else deleteVariant(id);
 }
 (function(){
-  var bar=document.getElementById("variantBar"), menu=document.getElementById("variantMenu");
-  function chiudiMenu(){ if(menu) menu.hidden=true; }
-  var all=document.getElementById("variantAll"), addm=document.getElementById("variantAddMenu");
-  function chiudiTutte(){ if(all) all.hidden=true; }
-  function chiudiAggiungi(){ if(addm) addm.hidden=true; }
-  if(all) all.addEventListener("click", function(e){
-    var b=e.target.closest("[data-vgo]"); if(!b) return;
-    var id=b.getAttribute("data-vgo"); chiudiTutte(); if(id!==activeVar) switchVariant(id);
-  });
+  var bar=document.getElementById("variantBar"), menu=document.getElementById("variantMenu"), lista=document.getElementById("altMenuList");
+  function chiudiMenu(){ if(menu) menu.hidden=true; var b=document.getElementById("altBtn"); if(b) b.setAttribute("aria-expanded","false"); }
   if(bar) bar.addEventListener("click", function(e){
-    if(e.target.closest(".vtab-add")){ chiudiMenu(); chiudiTutte(); chiudiAggiungi(); nuovaVersione(); return; }
-    var am=e.target.closest(".vtab-addm");
-    if(am){ chiudiMenu(); chiudiTutte(); if(!addm) return; if(!addm.hidden){ chiudiAggiungi(); return; }
-      document.querySelectorAll(".hdrmenu").forEach(function(x){ x.hidden=true; });
-      var ra=am.getBoundingClientRect(); addm.style.top=(ra.bottom+6)+"px"; addm.style.left=Math.max(8, Math.min(ra.left, innerWidth-250))+"px"; addm.hidden=false; return; }
-    chiudiAggiungi();
-    var tt=e.target.closest(".vtab-all");
-    if(tt){ chiudiMenu(); if(all && !all.hidden){ chiudiTutte(); return; }
-      document.querySelectorAll(".hdrmenu").forEach(function(x){ x.hidden=true; });
-      if(!all) return; all.innerHTML=variantAllHtml(); var rr=tt.getBoundingClientRect();
-      all.style.top=(rr.bottom+6)+"px"; all.style.left=Math.max(8, Math.min(rr.left, innerWidth-250))+"px"; all.hidden=false;
-      var cur=all.querySelector(".on"); if(cur && cur.scrollIntoView) cur.scrollIntoView({block:"nearest"}); return; }
-    chiudiTutte();
-    var t=e.target.closest(".vtab"); if(!t) return;
-    var id=t.getAttribute("data-var");
-    if(id!==activeVar){ chiudiMenu(); switchVariant(id); return; }   /* un'altra scheda: ci si passa */
-    if(!menu) return;
-    if(!menu.hidden){ chiudiMenu(); return; }                        /* la scheda attiva: apre e chiude i comandi */
+    var t=e.target.closest("#altBtn"); if(!t || !menu) return;
+    if(!menu.hidden){ chiudiMenu(); return; }
     document.querySelectorAll(".hdrmenu").forEach(function(x){ x.hidden=true; });
-    var chiusa=versioneChiusa(state);
-    var vh=menu.querySelector("#variantMenuVer"), vhr=menu.querySelector("#variantMenuVerHr"), gAtt=varianteGruppoAttivo();
-    if(vh){ vh.innerHTML=variantMenuVersioniHtml(); vh.hidden=!vh.innerHTML; if(vhr) vhr.hidden=vh.hidden; }   /* le versioni della variante aperta, solo se sono più di una */
-    var rv=menu.querySelector('[data-vm="renvar"]'), rn=menu.querySelector('[data-vm="ren"]'), kv=varianteRinomineModo(gAtt);
-    if(rv){ rv.hidden=(kv==="libera"); rv.textContent=(kv==="nome") ? uiT("barra.rinominaVariante") : uiT("barra.diNomeVariante"); }   /* una scheda a nome libero («Primo tempo») si rinomina con «Rinomina…» */
-    if(rn){ rn.hidden=(kv==="nome"); rn.textContent=(kv==="implicita") ? uiT("barra.rinominaVersione") : uiT("barra.rinomina"); }   /* con la variante col nome, il nome della versione non si vede da nessuna parte: niente «Rinomina…» doppio */
-    var del=menu.querySelector('[data-vm="del"]'); if(del){ del.hidden = VARIANTS.length<=1;   /* l'ultima non si elimina */
-      del.disabled=chiusa; del.setAttribute("aria-disabled", chiusa?"true":"false"); del.title=chiusa ? "Una versione Inviata o Approvata non si elimina: prima rimettila in Bozza" : ""; }   /* grigio finché la versione è chiusa */
-    var dif=menu.querySelector('[data-vm="diff"]'); if(dif) dif.hidden = VARIANTS.length<=1;   /* con una versione sola non c'è da confrontare */
-    ["bozza","revisione","approvato"].forEach(function(k){ var b=menu.querySelector('[data-vm="st-'+k+'"]'); if(b) b.hidden=((state.status||"bozza")===k); });   /* lo stato di adesso non si propone */
-    var nm=menu.querySelector('[data-vm="num"]'); if(nm) nm.hidden=!(VARIANTS.length>1 && Object.keys(versioniNumeriDoppi()).length);   /* solo con numeri doppi */
+    if(lista) lista.innerHTML=alternativeMenuHtml();
     var r=t.getBoundingClientRect();
-    menu.style.top=(r.bottom+6)+"px"; menu.style.left=Math.max(8, Math.min(r.left, innerWidth-250))+"px";
-    menu.hidden=false;
-  });
-  if(bar) bar.addEventListener("dblclick", function(e){
-    var t=e.target.closest(".vtab"); if(!t) return;
-    chiudiMenu(); promptRenameVariant(t.getAttribute("data-var"));
-  });
-  if(addm) addm.addEventListener("click", function(e){
-    var b=e.target.closest("[data-va]"); if(!b) return;
-    var a=b.getAttribute("data-va"); chiudiAggiungi();
-    if(a==="ver") nuovaVersione(); else if(a==="var") promptNuovaVariante(); else if(a==="imp") importaComeNuovaVersione();
+    menu.style.top=(r.bottom+6)+"px"; menu.style.left=Math.max(8, Math.min(r.left, innerWidth-menu.offsetWidth-8, innerWidth-250))+"px";
+    menu.hidden=false; t.setAttribute("aria-expanded","true");
   });
   if(menu) menu.addEventListener("click", function(e){
     var go=e.target.closest("[data-vgo]");
-    if(go){ var gid=go.getAttribute("data-vgo"); chiudiMenu(); if(gid!==activeVar) switchVariant(gid); return; }   /* una versione della tendina */
+    if(go){ var gid=go.getAttribute("data-vgo"); chiudiMenu(); if(gid!==activeVar) switchVariant(gid); return; }   /* un'alternativa: si apre la sua versione in vista */
     var b=e.target.closest("[data-vm]"); if(!b) return;
     var a=b.getAttribute("data-vm"); chiudiMenu();
-    if(b.disabled) return;
-    if(a==="newvar") promptNuovaVariante();
-    else if(a==="renvar") promptRinominaVariante();
-    else if(a==="ren") promptRenameVariant(activeVar);
-    else if(a==="new") nuovaVersione(activeVar);
+    if(a==="all") apriFinestraAlternative();
+    else if(a==="nuova") promptNuovaVariante();
     else if(a==="imp") importaComeNuovaVersione();
-    else if(a==="dup") promptDuplicaVersione(activeVar);
-    else if(a==="del") confirmDeleteVariant(activeVar);
-    else if(a==="diff") apriConfrontoVarianti();
-    else if(a==="num") confermaNumeraVersioni();
-    else if(/^st-/.test(a)) setProjectStatus(a.slice(3));
   });
   /* l'attiva può essere cambiata dall'ultimo disegno: ci si passa sopra e l'avviso si ricalcola (solo se cambia) */
   if(bar){ bar.addEventListener("mouseenter", rinfrescaAvvisiVarianti); bar.addEventListener("focusin", rinfrescaAvvisiVarianti); }
-  document.addEventListener("click", function(e){ if(menu && !menu.hidden && !e.target.closest("#variantMenu") && !e.target.closest("#variantBar")) chiudiMenu();
-    if(addm && !addm.hidden && !e.target.closest("#variantAddMenu") && !e.target.closest(".vtab-addm")) chiudiAggiungi();
-    if(all && !all.hidden && !e.target.closest("#variantAll") && !e.target.closest(".vtab-all")) chiudiTutte(); });
-  document.addEventListener("keydown", function(e){ if(e.key==="Escape"){ chiudiMenu(); chiudiTutte(); chiudiAggiungi(); } });
-  var msel=document.getElementById("mVariantSel");
-  if(msel) msel.addEventListener("change", function(){ switchVariant(this.value); if(window.toggleMobileMenu) window.toggleMobileMenu(false); });
-  var mver=document.getElementById("mVersionSel");
-  if(mver) mver.addEventListener("change", function(){ switchVariant(this.value); if(window.toggleMobileMenu) window.toggleMobileMenu(false); });
+  document.addEventListener("click", function(e){ if(menu && !menu.hidden && !e.target.closest("#variantMenu") && !e.target.closest("#variantBar")) chiudiMenu(); });
+  document.addEventListener("keydown", function(e){ if(e.key==="Escape") chiudiMenu(); });
   var mst=document.getElementById("mVarStato");
   if(mst) mst.addEventListener("change", function(){ setProjectStatus(this.value); });
 })();
@@ -7892,7 +7888,7 @@ var undoStack=[], redoStack=[], lastSnap=null, venueHistoryAssets=Object.create(
    finiva in «Aperto in un'altra scheda — salvataggio sospeso». */
 function historyStateJSON(){
   var st=Object.assign({}, state);
-  delete st.printFrame; delete st.pdfEsportato; delete st.storico; delete st.variante;   /* il nome della variante vale per tutte le sue schede: non è undoable (rinomina + Annulla la spezzava); lo storico delle versioni (S10) è come la nota «PDF esportato»: annotazione dell'export, non contenuto */
+  delete st.printFrame; delete st.pdfEsportato; delete st.storico; delete st.variante; delete st.nataDa; delete st.cosaCambiato;   /* il nome della variante vale per tutte le sue schede: non è undoable (rinomina + Annulla la spezzava); lo storico delle versioni (S10) è come la nota «PDF esportato»: annotazione dell'export, non contenuto */
   if(st.production && typeof st.production==="object" && ("asked" in st.production)){
     st.production=Object.assign({}, st.production); delete st.production.asked;
   }
@@ -7957,13 +7953,15 @@ function ensureItemIds(){
 function applyHistory(snapshot){
   var snap=historySnapshotValue(snapshot);
   var keepFrame=state.printFrame;   /* l'area di stampa non è undoable: la mantengo attraverso undo/redo */
-  var vrTieni=state.variante;   /* il nome della variante non è undoable (vale per tutte le sue schede) */
+  var vrTieni=state.variante, ndTieni=state.nataDa, ccTieni=state.cosaCambiato;   /* il nome dell'alternativa, la madre e la riga «cosa è cambiato» non sono undoable (valgono per tutta l'alternativa o per la versione) */
   var nota=notaFuoriCronologia();   /* e nemmeno le note dell'export (30/09): vedi historyStateJSON */
   var revs=custRevTieni();   /* né il segno «inviato per revisione» degli elementi personalizzati (M3) */
   __custShapeAmmesse=custEditorAttivo();   /* la cronologia del palco temporaneo porta le forme dell'editor */
   try{ state=normalizeState(JSON.parse(snap.json)); }finally{ __custShapeAmmesse=false; }
   if(keepFrame!=null) state.printFrame=keepFrame;
   if(vrTieni) state.variante=vrTieni; else delete state.variante;
+  if(ndTieni) state.nataDa=ndTieni; else delete state.nataDa;
+  if(ccTieni) state.cosaCambiato=ccTieni; else delete state.cosaCambiato;
   if(nota.pe) state.pdfEsportato=nota.pe; else delete state.pdfEsportato;
   if(nota.sto) state.storico=nota.sto; else delete state.storico;
   if(nota.ask && state.production) state.production.asked=true;
@@ -10984,6 +10982,9 @@ function normalizeState(s){
   if(s.status==="bozza" || !/^\d{4}-\d{2}-\d{2}$/.test(String(s.statusAt==null?"":s.statusAt))) delete s.statusAt;   /* Versioni (24/11): la data in cui lo stato è cambiato; una Bozza non ne ha */
   /* Varianti (13/12/2026, lotto 4): il nome della variante di questa scheda; assente = variante implicita (varianteDi). Solo testo, ≤60; un progetto che non la usa non porta la chiave */
   if(typeof s.variante==="string"){ var _vrn=s.variante.normalize("NFC").replace(/\s+/g," ").trim().slice(0,60); if(_vrn) s.variante=_vrn; else delete s.variante; } else delete s.variante;
+  /* Alternative (13/12/2026, lotto «A+B»): `nataDa` = il NOME dell'alternativa madre (≤60, come `variante`); `cosaCambiato` = la riga «cosa è cambiato» di questa versione (≤120, facoltativa, mai nei PDF). Assenti = progetto di oggi */
+  if(typeof s.nataDa==="string"){ var _nd=s.nataDa.normalize("NFC").replace(/\s+/g," ").trim().slice(0,60); if(_nd && typeof s.variante==="string") s.nataDa=_nd; else delete s.nataDa; } else delete s.nataDa;
+  if(typeof s.cosaCambiato==="string"){ var _cc=s.cosaCambiato.normalize("NFC").replace(/\s+/g," ").trim().slice(0,120); if(_cc) s.cosaCambiato=_cc; else delete s.cosaCambiato; } else delete s.cosaCambiato;
   if(s.dmx && typeof s.dmx==="object" && s.dmx.on===true){ var _dx={on:true}; if(s.dmx.linee===true){ _dx.linee=true; if(s.dmx.cavo==="xlr") _dx.cavo="xlr"; } s.dmx=_dx; } else delete s.dmx;   /* Patch DMX (C3): solo «accesa»; un progetto che non la usa non porta la chiave */
   var _cbn=cambiNorm(s.cambi); if(_cbn.length) s.cambi=_cbn; else delete s.cambi;   /* Cambi di palco (L3): solo se ce n'è almeno uno valido; un progetto senza cambi non porta nemmeno la chiave */
   s.approval = (s.approval && typeof s.approval==="object") ? {by:String(s.approval.by||"").slice(0,80), at:String(s.approval.at||"").slice(0,10)} : {by:"",at:""};
@@ -30397,15 +30398,7 @@ function renderMobileList(){
         return;
       }
       if(a==="funzioni"){ funzApriFinestra(); return; }
-      if(a==="var-new"){ if(window.toggleMobileMenu) window.toggleMobileMenu(false); nuovaVersione(); return; }
-      if(a==="var-newvar"){ if(window.toggleMobileMenu) window.toggleMobileMenu(false); promptNuovaVariante(); return; }
-      if(a==="var-renvar"){ if(window.toggleMobileMenu) window.toggleMobileMenu(false); promptRinominaVariante(); return; }
-      if(a==="var-dup"){ if(window.toggleMobileMenu) window.toggleMobileMenu(false); promptDuplicaVersione(activeVar); return; }
-      if(a==="var-imp"){ if(window.toggleMobileMenu) window.toggleMobileMenu(false); importaComeNuovaVersione(); return; }
-      if(a==="var-ren"){ promptRenameVariant(activeVar); return; }
-      if(a==="var-del"){ confirmDeleteVariant(activeVar); return; }
-      if(a==="var-diff"){ if(window.toggleMobileMenu) window.toggleMobileMenu(false); apriConfrontoVarianti(); return; }
-      if(a==="var-num"){ if(window.toggleMobileMenu) window.toggleMobileMenu(false); confermaNumeraVersioni(); return; }
+      if(a==="alt-open"){ if(window.toggleMobileMenu) window.toggleMobileMenu(false); apriFinestraAlternative(); return; }
       if(a==="import") document.getElementById("bHdrImport").click();
       else if(a==="cloud" || a==="account") proxy("bCloud");
       else if(a==="share") proxy("bShare");
@@ -42304,7 +42297,11 @@ function nuovaVariante(opz){
       if(patchL){ DOC_EXTRA=DOC_EXTRA||{}; DOC_EXTRA.shareLegacy=patchL.shareLegacy; }
       varianteScrivi(g.idx, attuale);
     } else if(patchL){ DOC_EXTRA=DOC_EXTRA||{}; DOC_EXTRA.shareLegacy=patchL.shareLegacy; }
-    var id=createVariant(null, activeVar, {variante:nome, vuoto:!!opz.vuoto});
+    /* «nata da»: "@aperta" = l'alternativa che si ha davanti (col nome di adesso), oppure il nome di una; una nata da una nata si attacca alla madre più in alto (un solo livello) */
+    var nata=opz.nataDa==="@aperta" ? (g.nome || attuale) : varianteNomePulito(opz.nataDa||"");
+    if(nata){ var ra=alberoAlternative().filter(function(r){ return r.g.nome && r.g.nome.toLowerCase()===nata.toLowerCase(); })[0];
+      nata=(ra && nata.toLowerCase()!==nome.toLowerCase()) ? ((ra.madre && ra.madre.nome) || ra.g.nome) : ""; }   /* una madre che non c'è, o con lo stesso nome, non vale */
+    var id=createVariant(null, activeVar, {variante:nome, vuoto:!!opz.vuoto, nataDa:nata});
     if(id){ if(window.__toast) window.__toast(uiT("var.creata",{nome:nome, n:versioneNumero()})); }
   });
   return true;
@@ -42323,7 +42320,9 @@ function varianteRinomina(nuovo){
     if(!punto){ if(window.__toast) window.__toast(uiT("var.puntoNonCreato"), true); return; }
     var doc=documentEnvelope(activeVar, VARIANTS.map(function(v){ return {id:v.id, name:v.name, state:v.state}; })), patch=shareLegacyPrimaVariante(doc, condiviso);
     if(patch){ DOC_EXTRA=DOC_EXTRA||{}; DOC_EXTRA.shareLegacy=patch.shareLegacy; }
+    var figlie=g.nome ? varianteFiglieDi(g.nome) : [];   /* le «nate da» questa si aggiornano NELLO STESSO PASSO, altrimenti l'albero si perde */
     varianteScrivi(g.idx, n);
+    figlie.forEach(function(f){ varianteScriviNataDa(f.idx, n); });
     if(typeof setEventInputs==="function") setEventInputs();
     persistLocalState(); if(window.scheduleCloudAutosave) scheduleCloudAutosave();
     if(window.__consultDirty) window.__consultDirty();
@@ -42347,6 +42346,7 @@ function promptNuovaVariante(){
     '<p class="varNewSp">'+esc(uiT("var.nuovaSpiega"))+'</p>'+
     '<div id="varNewAttBox"'+(g && g.nome ? ' hidden' : '')+'><label for="varNewAtt">'+esc(uiT("var.attualeL"))+'</label><input id="varNewAtt" type="text" maxlength="60" autocomplete="off" value="'+esc(proposta)+'"></div>'+
     '<div><label for="varNewNome">'+esc(uiT("var.nuovaL"))+'</label><input id="varNewNome" type="text" maxlength="60" autocomplete="off"></div>'+
+    '<div id="varNewNataBox"><label for="varNewNata">'+esc(uiT("alt.nataDaL"))+'</label><select id="varNewNata"></select></div>'+
     '<fieldset class="varNewParte"><legend>'+esc(uiT("var.parteDa"))+'</legend>'+
       '<label><input type="radio" name="varNewDa" value="aperta" checked> '+esc(uiT("var.parteAperta",{n:nA||""}))+'</label>'+
       '<label><input type="radio" name="varNewDa" value="vuoto"> '+esc(uiT("var.parteVuoto"))+'</label></fieldset>'+
@@ -42355,13 +42355,16 @@ function promptNuovaVariante(){
     '<div class="dupAz"><button id="varNewAnnulla" type="button" class="btn">'+esc(uiT("var.annulla"))+'</button><button id="varNewCrea" type="button" class="btn primary">'+esc(uiT("var.crea"))+'</button></div>'+
     '<p class="varNewAltro"><a href="#" id="varNewAltro">'+esc(uiT("var.altroOrganico"))+'</a></p></div>';
   document.body.appendChild(ov);
-  var att=ov.querySelector("#varNewAtt"), nome=ov.querySelector("#varNewNome"), err=ov.querySelector("#varNewErr");
+  var att=ov.querySelector("#varNewAtt"), nome=ov.querySelector("#varNewNome"), err=ov.querySelector("#varNewErr"), nataSel=ov.querySelector("#varNewNata");
+  /* «Nata da»: per default l'alternativa che si ha davanti (la nuova ne è una copia); si può togliere. Solo le alternative di primo livello (niente quarto livello). */
+  nataSel.innerHTML='<option value="">'+esc(uiT("alt.nataDaNessuna"))+'</option>'+(g ? '<option value="@aperta" selected>'+esc(uiT("alt.nataDaQuesta"))+'</option>' : '')+
+    alberoAlternative().filter(function(r){ return !r.livello && r.g.nome && !(g && r.g===g); }).map(function(r){ return '<option value="'+esc(r.g.nome)+'">'+esc(r.g.nome)+'</option>'; }).join("");
   function chiudi(){ ov.remove(); }
   function crea(){
     var k=varianteNuovaControllo(nome.value, att.value, g);
     if(k){ err.textContent=varianteErrTesto(k); err.hidden=false; (k==="var.errAttualeVuoto"||(k==="var.errUguali")||(g && !g.nome && varianteNomeEsiste(att.value,g.chiave)) ? att : nome).focus(); return; }
-    var vuoto=ov.querySelector('input[name="varNewDa"]:checked').value==="vuoto", a=att.value, nn=nome.value;
-    chiudi(); nuovaVariante({nome:nn, attuale:a, vuoto:vuoto});
+    var vuoto=ov.querySelector('input[name="varNewDa"]:checked').value==="vuoto", a=att.value, nn=nome.value, nata=nataSel.value;
+    chiudi(); nuovaVariante({nome:nn, attuale:a, vuoto:vuoto, nataDa:nata});
   }
   ov.addEventListener("click", function(e){ if(e.target===ov) chiudi(); });
   ov.querySelector("#varNewAnnulla").onclick=chiudi; ov.querySelector("#varNewCrea").onclick=crea;
@@ -42494,7 +42497,7 @@ function importaVersioneDaDocumento(prepared, nomeFile){
   /* numero, stato, annotazioni: come una Nuova versione; lo storico è quello del progetto (l'ultima versione), così l'Esporta confronta con la precedente */
   copy.shareOpts=shareOptsDoc();
   copy.versione=nuovoN; copy.status="bozza"; delete copy.statusAt; delete copy.pdfEsportato; copy.approval={by:"",at:""};
-  delete copy.variante;   /* lotto 4: una scena che arriva da fuori non entra da sola in una variante del progetto (la scelta della variante è del lotto «Importa») */
+  delete copy.variante; delete copy.nataDa; delete copy.cosaCambiato;   /* lotto 4: una scena che arriva da fuori non entra da sola in una variante del progetto (la scelta della variante è del lotto «Importa») */
   var ult=null, ui=versioneUltimaId(); VARIANTS.forEach(function(v){ if(v.id===ui) ult=v; });
   if(ult && ult.state && ult.state.storico) copy.storico=JSON.parse(JSON.stringify(ult.state.storico)); else delete copy.storico;
   var id=newVarId();
@@ -42532,7 +42535,7 @@ function docVersioneSola(varId, titolo){
   var v=null; VARIANTS.forEach(function(x){ if(x.id===varId) v=x; }); if(!v || !v.state) return null;
   var st=JSON.parse(JSON.stringify(v.state)); reattachVenueImg(st, v.id);
   var tt=String(titolo==null?"":titolo).trim().slice(0,120);
-  st.titolo=tt; st.versione=1; st.status="bozza"; delete st.statusAt; delete st.variante; delete st.pdfEsportato; delete st.storico; st.approval={by:"",at:""};
+  st.titolo=tt; st.versione=1; st.status="bozza"; delete st.statusAt; delete st.variante; delete st.nataDa; delete st.cosaCambiato; delete st.pdfEsportato; delete st.storico; st.approval={by:"",at:""};
   if(st.venue && st.venue._sameAs!==undefined) delete st.venue._sameAs;
   st._v=SCHEMA_VERSION;
   var extra=togliChiaviCondivisione(JSON.parse(JSON.stringify(DOC_EXTRA||{})));   /* niente chiavi del link: il nuovo progetto non ha link */
@@ -47091,7 +47094,7 @@ function proteggiVersioneChiusa(){
   var cur; try{ cur=JSON.parse(stateToJSON()); }catch(_e){ return false; }
   if(firmaScena(cur)===verChiusaFirma) return false;
   var ripr=JSON.parse(JSON.stringify(verChiusaSnap));
-  ["status","statusAt","approval","versione","variante","shareOpts","printFrame","pdfEsportato","storico"].concat(CAMPI_DOCUMENTO).forEach(function(k){ if(cur[k]===undefined) delete ripr[k]; else ripr[k]=cur[k]; });
+  ["status","statusAt","approval","versione","variante","nataDa","cosaCambiato","shareOpts","printFrame","pdfEsportato","storico"].concat(CAMPI_DOCUMENTO).forEach(function(k){ if(cur[k]===undefined) delete ripr[k]; else ripr[k]=cur[k]; });
   verChiusaInRipristino=true;
   try{
     applyVariantState(ripr, true, activeVar);
