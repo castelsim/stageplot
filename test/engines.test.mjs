@@ -43761,6 +43761,44 @@ t("Link fisso L2 · la scelta della versione fa quello che fa la funzione: stess
     eq(c.atteso.errore ? { errore: r.errore } : { id: r.id, piuRecente: r.piuRecente }, c.atteso, c.nome);
   });
 });
+const casiVAR = JSON.parse(readFileSync(join(root, "test/fixtures/link-fisso/casi-varianti.json"), "utf8"));
+t("Varianti L3 · le stesse " + casiVAR.length + " fixture di casi-varianti.json danno lo stesso risultato del server (Superata e avviso solo nella stessa variante)", () => {
+  ok(casiVAR.length >= 18, "fixture non svuotate");
+  casiVAR.forEach((c) => {
+    const r = A.sceltaVersioneCondivisa(JSON.parse(JSON.stringify(c.doc)), { chiave: c.chiave });
+    eq(c.atteso.errore ? { errore: r.errore } : { id: r.id, piuRecente: r.piuRecente }, c.atteso, c.nome);
+  });
+});
+t("Varianti L3 · varianteDi: nome scritto → «n:nome»; serie o numero → principale; nome libero senza numero → «l:nome»", () => {
+  eq(A.varianteDi({ id: "x", name: "Versione 3", state: {} }, 2), "", "nome di serie");
+  eq(A.varianteDi({ id: "x", name: "Pedana unica", state: { versione: 3 } }, 0), "", "nome libero con numero");
+  eq(A.varianteDi({ id: "x", name: "Pedana unica", state: { titolo: "Lora v4" } }, 0), "", "numero dal titolo");
+  eq(A.varianteDi({ id: "x", name: "Primo tempo", state: {} }, 0), "l:primo tempo", "nome libero senza numero");
+  eq(A.varianteDi({ id: "x", name: "Versione 3", state: { variante: "  Senza Pedana " } }, 2), "n:senza pedana", "variante scritta");
+  eq(A.varianteDi({ id: "x", name: "Versione 3", state: { variante: "   " } }, 2), "", "solo spazi = assente");
+  eq(A.varianteDi({ id: "x", name: "Versione 3", state: { variante: 5 } }, 2), "", "non testo = assente");
+  eq(A.varianteDi({ id: "x", name: "A", state: { variante: "Senza   pedana" } }, 0), "n:senza pedana", "spazi interni");
+  eq(A.varianteDi({ id: "x", name: "A", state: { variante: "Caff\u0065\u0301" } }, 0), A.varianteDi({ id: "x", name: "A", state: { variante: "Caff\u00e9" } }, 0), "NFD = NFC");
+  eq(A.varianteDi({ id: "x", name: "A", state: { variante: "x".repeat(80) } }, 0), "n:" + "x".repeat(60), "tagliata a 60");
+});
+const _setV = (v) => { A.VARIANTS = v; };
+t("Varianti L3 · client: versioneSuperataDa e versioniSuperaPrecedenti contano solo nella stessa variante", () => {
+  const mk = (id, n, status, variante) => ({ id, name: "Versione " + n, state: { versione: n, status, ...(variante ? { variante } : {}) } });
+  const prima = A.VARIANTS, sPrima = A.state, aPrima = A.activeVar;
+  try {
+    _setV([mk("a1", 3, "revisione", "Con pedana"), mk("b1", 4, "revisione", "Senza pedana"), mk("b2", 5, "revisione", "Senza pedana")]);
+    eq(A.versioneSuperataDa(A.VARIANTS[0], 0), null, "la v3 di A non è superata dalla v5 di B");
+    eq(A.versioneSuperataDa(A.VARIANTS[1], 1), 5, "la v4 di B è superata dalla v5 di B");
+    A.state = A.VARIANTS[2].state; A.activeVar = "b2";
+    const f = A.versioniSuperaPrecedenti();
+    eq(f, ["v4"], "inviando la v5 di B si supera solo la v4 di B");
+    eq(A.VARIANTS[0].state.status, "revisione", "A resta Inviata");
+    eq(A.VARIANTS[1].state.status, "superato", "b1 superata");
+    _setV([mk("p1", 1, "revisione"), mk("p2", 2, "revisione")]);   // progetto di oggi, senza variante
+    A.state = A.VARIANTS[1].state; A.activeVar = "p2";
+    eq(A.versioneSuperataDa(A.VARIANTS[0], 0), 2, "senza campo variante: come oggi"); eq(A.versioniSuperaPrecedenti(), ["v1"]);
+  } finally { A.VARIANTS = prima; A.state = sPrima; A.activeVar = aPrima; }
+});
 const V3 = () => ({ _doc: 1, active: "a3", variants: [
   { id: "a1", name: "Versione 1", state: { status: "superato", versione: 1 } }, { id: "a2", name: "Versione 2", state: { status: "revisione", versione: 2 } },
   { id: "a3", name: "Versione 3", state: { status: "bozza", versione: 3 } }] });

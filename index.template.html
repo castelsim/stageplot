@@ -42814,6 +42814,17 @@ function lfNumero(v,i){   /* numero «visibile» di una versione: scritto, «vN�
   return (!nome || /^(?:Variante|Versione)\s+\d+$/i.test(nome)) ? i+1 : 0;
 }
 function lfStato(v){ return lfRecord(v.state) && typeof v.state.status==="string" ? v.state.status : "bozza"; }
+/* VARIANTE DI UNA SCHEDA (13/12/2026, lotto 3 «Progetti → Varianti → Versioni»). Chiave di confronto: «Superata» e «esiste una versione più recente» contano
+   SOLO fra schede della stessa chiave. Pura, con la gemella `varianteDi` in supabase/functions/_shared/project-sharing.ts (stesse fixture).
+   1) `state.variante` scritta (testo, spazi tolti, ≤60, maiuscole ignorate) → «n:<nome>»;
+   2) altrimenti nome di serie o numero esplicito (lfNumero>0) → «» = variante principale (i progetti di oggi stanno tutti qui);
+   3) altrimenti nome libero senza numero («Primo tempo») → «l:<nome>»: una variante a sé, che oggi non viene mai superata e domani nemmeno. */
+function varianteDi(v,i){
+  var st=lfRecord(v) && lfRecord(v.state)?v.state:{}, nm=typeof st.variante==="string" ? st.variante.normalize("NFC").replace(/\s+/g," ").trim().slice(0,60).toLowerCase() : "";
+  if(nm) return "n:"+nm;
+  if(lfNumero(lfRecord(v)?v:{},i)>0) return "";
+  return "l:"+String(lfRecord(v)&&v.name!=null?v.name:"").trim().toLowerCase();
+}
 function sceltaVersioneCondivisa(doc, opz){
   var chiave=opz && opz.chiave;
   if(!lfRecord(doc) || !Array.isArray(doc.variants)) return chiave ? {errore:"chiave_sconosciuta"} : {id:null, piuRecente:false};
@@ -42834,8 +42845,8 @@ function sceltaVersioneCondivisa(doc, opz){
     if(!scelta) scelta=trova(doc.active);
   }
   if(!scelta) return {id:typeof doc.active==="string"?doc.active:null, piuRecente:false};
-  var mio=lfNumero(scelta, vars.indexOf(scelta));
-  var piu=lfStato(scelta)==="superato" || (mio>0 && vars.some(function(v,i){ if(v===scelta) return false; var s=lfStato(v); return (s==="revisione"||s==="approvato") && lfNumero(v,i)>mio; }));
+  var mio=lfNumero(scelta, vars.indexOf(scelta)), vSua=varianteDi(scelta, vars.indexOf(scelta));
+  var piu=lfStato(scelta)==="superato" || (mio>0 && vars.some(function(v,i){ if(v===scelta) return false; var s=lfStato(v); return (s==="revisione"||s==="approvato") && varianteDi(v,i)===vSua && lfNumero(v,i)>mio; }));
   return {id:scelta.id, piuRecente:piu};
 }
 /* L'ultima chiave creata per quella versione (o null). L'ordine delle chiavi nell'oggetto è quello di creazione. */
@@ -47579,22 +47590,24 @@ function versioniSuperaPrecedenti(){
   if(typeof VARIANTS==="undefined" || !state || VARIANTS.length<2) return [];
   var idx=-1; for(var i=0;i<VARIANTS.length;i++) if(VARIANTS[i].id===activeVar){ idx=i; break; }
   if(idx<0) return [];
-  var n=versioneNumeroVisibile({state:state, name:VARIANTS[idx].name}, idx), oggi=versioneOggiIso(), fatte=[];
+  var n=versioneNumeroVisibile({state:state, name:VARIANTS[idx].name}, idx), oggi=versioneOggiIso(), fatte=[], vMia=varianteDi({state:state, name:VARIANTS[idx].name}, idx);
   if(!n) return [];
   for(var j=0;j<VARIANTS.length;j++){
     if(j===idx) continue;
     var st=VARIANTS[j].state; if(!st) continue;
     var m=versioneNumeroVisibile(VARIANTS[j], j);
+    if(varianteDi(VARIANTS[j], j)!==vMia) continue;   /* solo la stessa variante */
     if((st.status==="revisione" || st.status==="approvato") && m && m<n){ st.status="superato"; st.statusAt=oggi; fatte.push("v"+m); }
   }
   return fatte;
 }
 /* a quale versione si deve «Superata»: la più alta fra le Inviate/Approvate (numero maggiore del suo); null se non si trova */
 function versioneSuperataDa(v, i){
-  var n=versioneNumeroVisibile(v, i), migliore=null;
+  var n=versioneNumeroVisibile(v, i), migliore=null, vMia=varianteDi(v, i);
   if(!n) return null;
   for(var j=0;j<VARIANTS.length;j++){
     var st=VARIANTS[j].state; if(!st || (st.status!=="revisione" && st.status!=="approvato")) continue;
+    if(varianteDi(VARIANTS[j], j)!==vMia) continue;   /* solo la stessa variante */
     var m=versioneNumeroVisibile(VARIANTS[j], j); if(m>n && (!migliore || m>migliore)) migliore=m;
   }
   return migliore;

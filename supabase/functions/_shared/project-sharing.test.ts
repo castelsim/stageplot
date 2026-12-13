@@ -1,11 +1,13 @@
 import { assertEquals } from "jsr:@std/assert@1.0.19";
 import casiJson from "../../../test/fixtures/link-fisso/casi.json" with { type: "json" };
+import casiVarianti from "../../../test/fixtures/link-fisso/casi-varianti.json" with { type: "json" };
 import {
   projectDataForPublicShare,
   projectVenueForPublicShare,
   redactSnapshotForFeedback,
   rispostaProgettoCondiviso,
   sceltaVersioneCondivisa,
+  varianteDi,
 } from "./project-sharing.ts";
 
 Deno.test("feedback: lo snapshot rimuove SEMPRE i contatti (anche con opt-in) senza mutare la sorgente", () => {
@@ -243,6 +245,27 @@ for (const caso of CASI) {
     assertEquals(sceltaVersioneCondivisa(caso.doc, { chiave: caso.chiave }), caso.atteso);
   });
 }
+
+// ───────── Varianti (13/12/2026, lotto 3): stesse fixture del client ─────────
+Deno.test("varianti: ci sono i casi (e non sono stati svuotati)", () => {
+  assertEquals((casiVarianti as Caso[]).length >= 18, true);
+});
+for (const caso of casiVarianti as Caso[]) {
+  Deno.test(`varianti: ${caso.nome}`, () => {
+    assertEquals(sceltaVersioneCondivisa(caso.doc, { chiave: caso.chiave }), caso.atteso);
+  });
+}
+Deno.test("varianti: varianteDi", () => {
+  assertEquals(varianteDi({ id: "x", name: "Versione 3", state: {} }, 2), "");
+  assertEquals(varianteDi({ id: "x", name: "Pedana unica", state: { versione: 3 } }, 0), "");
+  assertEquals(varianteDi({ id: "x", name: "Primo tempo", state: {} }, 0), "l:primo tempo");
+  assertEquals(varianteDi({ id: "x", name: "Versione 3", state: { variante: "  Senza Pedana " } }, 2), "n:senza pedana");
+  assertEquals(varianteDi({ id: "x", name: "Versione 3", state: { variante: "  " } }, 2), "");
+  assertEquals(varianteDi({ id: "x", name: "Versione 3", state: { variante: 5 } }, 2), "");
+  assertEquals(varianteDi({ id: "x", name: "A", state: { variante: "Senza   pedana" } }, 0), "n:senza pedana");
+  assertEquals(varianteDi({ id: "x", name: "A", state: { variante: "Caff\u0065\u0301" } }, 0), varianteDi({ id: "x", name: "A", state: { variante: "Caff\u00e9" } }, 0));
+  assertEquals(varianteDi({ id: "x", name: "A", state: { variante: "x".repeat(80) } }, 0), "n:" + "x".repeat(60));
+});
 
 const DOC_CONTATTI = {
   _doc: 1,
