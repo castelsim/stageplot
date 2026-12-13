@@ -3510,6 +3510,10 @@ function leggioLamp(y){
    Entra se, al corpo che la mensola (50×16 cm) permette, il testo resta leggibile: a schermo ≥ 6 cm, in stampa ≥ 6 pt sul foglio
    (a 1:50 sono 10,6 cm, a 1:100 21 cm: la mensola non basta e il nome torna accanto alla figura). Nome scritto a mano: sulla mensola va la
    sigla (abbr o automatica), il nome intero resta nelle liste. Nota o montaggio sul nome, elemento specchiato, nome nascosto: come prima. */
+/* INTERRUTTORE «come sta la sigla sul leggio» (proposta alla decisione di Simone, 13/12/2026): «dritta» (di serie) = dritta sul foglio, se la mensola girata la contiene, altrimenti nome accanto
+   alla figura; «lungo» = lungo la mensola, ruotata con il leggio ma mai capovolta (resta fra −90° e +90°), così anche gli archi su un arco coi leggii girati di 20-60° la portano.
+   Non è ancora un'opzione del progetto né del pannello: si cambia da qui (o dal banco di prova) finché Simone non sceglie. */
+var LEGGIO_SIGLA_MODO="dritta";
 var LEGGIO_SIGLA_PT_MIN=5.5;   /* sulla carta: sotto, il nome torna accanto alla figura (il resto dell'app avvisa sotto i 6 pt: qui la mensola è piccola e il testo in grassetto) */
 var _leggioSigla=null, _leggioSiglaF=null, _leggioSiglaUsate=0, _leggioSiglaFlip=false, _leggioSiglaOff=false;
 function leggioSiglaPer(it){
@@ -3528,14 +3532,15 @@ function leggioSiglaPer(it){
   var minimo=stampa ? LEGGIO_SIGLA_PT_MIN*25.4/72*N/10 : 6, w=0, testi=null, len=String(cand[0]).length;
   /* il testo sta SEMPRE dritto sul foglio: la mensola (50×16 cm) gira con l'elemento, quindi si cerca il corpo più grande per cui il rettangolo
      del testo, dritto, sta dentro la mensola girata; a 90° la mensola è larga 16 cm e la sigla non ci sta: resta accanto alla figura */
-  var th=((+it.rot||0)*Math.PI/180), co=Math.cos(th), si=Math.sin(th);
+  var lungo=(LEGGIO_SIGLA_MODO==="lungo"), rotN=(((+it.rot||0)%360)+360)%360;
+  var th=lungo ? 0 : ((+it.rot||0)*Math.PI/180), co=Math.cos(th), si=Math.sin(th);   /* «lungo»: il testo segue la mensola, quindi si prova con la mensola dritta */
   for(var f=14; f>=minimo-1e-6 && !testi; f-=0.25){
     var hw=len*0.55*f/2, hh=0.36*f*1.0, ok=true;
     [[hw,hh],[hw,-hh],[-hw,hh],[-hw,-hh]].forEach(function(c){ if(Math.abs(c[0]*co+c[1]*si)>24.6 || Math.abs(-c[0]*si+c[1]*co)>7.5) ok=false; });
     if(ok){ w=f; testi=[cand[0]]; }
   }
   if(!testi) return null;
-  return {testi:testi, w:w, px:w/K};
+  return {testi:testi, w:w, px:w/K, giro:lungo ? ((rotN>90.5 && rotN<269.5) ? 180 : 0) : rotN};   /* giro = gradi di contro-rotazione: dritta = tutto l'angolo; lungo = 0, o 180 se la mensola sarebbe capovolta */
 }
 function leggioGlyph(y){
   y=(y||2)+_leggioDistOn;   /* distanza regolata dall'utente (0 = standard), vedi leggioDist */
@@ -18134,7 +18139,7 @@ function itemMarkup(it){
   _lucettaOn = (it.lucetta===true);   /* lucetta leggio: valida per tutti i leggioGlyph disegnati da questo elemento (draw + accessori) */
   _leggioDistOn = leggioDistSupported(it) ? leggioDist(it) : 0;   /* distanza del leggio regolata (05/11/2026): torna a 0 dopo gli accessori */
   var _sgl=leggioSiglaPer(it);
-  _leggioSigla=_sgl ? _sgl.testi.slice() : null; _leggioSiglaF=_sgl; _leggioSiglaUsate=0; _leggioSiglaFlip=(+it.rot||0)%360;   /* gradi: il testo si contro-ruota e resta dritto */
+  _leggioSigla=_sgl ? _sgl.testi.slice() : null; _leggioSiglaF=_sgl; _leggioSiglaUsate=0; _leggioSiglaFlip=_sgl ? _sgl.giro : 0;   /* gradi: il testo si contro-ruota (dritta) o si rigira se la mensola sarebbe capovolta (lungo) */
   var _cs = it.type==="custshape";   /* forme dell'editor: margini in PIXEL — su una superficie di 20 cm, 8 cm d'aria coprivano le forme vicine */
   var _pv = (!_cs && typeof proVista==="function") ? proVista(it) : it;   /* 18/11: modello certo con misura di scheda → area di clic e riquadro sulla misura DISEGNATA */
   var hw = _cs ? it.w/2 + hSize(6) : Math.max(_pv.w,70)/2 + 8, hd = _cs ? it.d/2 + hSize(6) : Math.max(_pv.d,30)/2 + 8;   /* area di click generosa */
