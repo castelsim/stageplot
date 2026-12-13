@@ -22,6 +22,7 @@ returns boolean language sql immutable set search_path = public, pg_temp as $$
 $$;
 revoke all on function public.pro_elenco_unico(text[]) from public, anon;
 grant execute on function public.pro_elenco_unico(text[]) to authenticated;
+grant execute on function public.pro_elenco_unico(text[]) to service_role;
 
 create table if not exists public.pro_profili (
   user_id          uuid primary key references auth.users(id) on delete cascade,
@@ -127,6 +128,7 @@ begin
 end $$;
 revoke all on function public.pro_stato() from public, anon, authenticated;
 grant execute on function public.pro_stato() to authenticated;
+grant execute on function public.pro_stato() to service_role;
 
 -- ───────────────────────────────────────────────────────────────────── pulizia account (AGENTS.md § 8)
 create or replace function public.bgl_account_solo_biglietteria(p_uid uuid)
