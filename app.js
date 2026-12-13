@@ -720,7 +720,17 @@ function leggioLamp(y){
 var LEGGIO_SIGLA_MODO="lungo";
 var LEGGIO_SIGLA_PT_MIN=5.5;   /* sulla carta: sotto, il nome torna accanto alla figura (il resto dell'app avvisa sotto i 6 pt: qui la mensola è piccola e il testo in grassetto) */
 var _leggioSigla=null, _leggioSiglaF=null, _leggioSiglaUsate=0, _leggioSiglaFlip=false, _leggioSiglaOff=false;
-function leggioSiglaPer(it){
+/* CORPO FISSO (Simone, 13/12/2026: «tutte le etichette sui leggii devono avere la stessa dimensione, indipendentemente dal numero di lettere»):
+   il corpo della sigla non dipende più dalla sigla. È quello che «Vln I 3-4» aveva già nel riferimento (9,75 cm di scena, mensola 50×16 cm),
+   uguale per tutte, stesso peso, a schermo, in PNG e in PDF. Se nel progetto c'è una sigla più lunga che a quel corpo non sta sulla mensola,
+   il corpo di TUTTE scende quanto basta per la più lunga (mai sopra il riferimento); se anche così sta sotto il minimo leggibile, solo quella
+   sigla torna accanto alla figura. La larghezza è quella VERA del testo (tabella dei corpi di un grassetto sans), non lunghezza×0,55. */
+var LEGGIO_SIGLA_CORPO=9.75;
+var LEGGIO_SIGLA_MENS_MEZZA=24.6, LEGGIO_SIGLA_MENS_ALT=7.5;
+var _SIGLA_EM={" ":.278,"-":.333,".":.278,"'":.238,"I":.278,"i":.278,"l":.278,"j":.278,"t":.333,"f":.333,"r":.389,"m":.889,"w":.778,"W":.944,"M":.833,"V":.667,"C":.722,"B":.722,"D":.722,"F":.611,"J":.556,"L":.611,"P":.667,"S":.667,"T":.611,"E":.667,"A":.722,"K":.722,"N":.722,"R":.722,"U":.722,"H":.722,"G":.778,"O":.778,"Q":.778,"X":.667,"Y":.667,"Z":.611,"a":.556,"b":.611,"c":.556,"d":.611,"e":.556,"g":.611,"h":.611,"k":.556,"n":.611,"o":.611,"p":.611,"q":.611,"s":.556,"u":.611,"v":.556,"x":.556,"y":.556,"z":.5};
+function siglaEm(t){ t=String(t||""); var w=0; for(var i=0;i<t.length;i++){ var c=t.charAt(i); w+=(_SIGLA_EM[c]!=null ? _SIGLA_EM[c] : (/\d/.test(c) ? .556 : .72)); } return w*1.04; }   /* +4 %: margine per i caratteri accentati e per i font di ripiego */
+/* il testo della sigla di un elemento, o null se l'elemento non ne porta una sul leggio */
+function leggioSiglaTesto(it){
   if(_leggioSiglaOff || !it || it.leggio!==true || it.mir || it.labelMode==="hidden" || (_luciCodici && _luciCodici[it.id])) return null;
   var t=TYPES[it.type]||{};
   if(t.innerLabel || GAZ_TYPES[it.type] || it.diFor || it.type==="custom" || it.type==="testo" || it.type==="forma" || it.type==="metro") return null;
@@ -729,22 +739,37 @@ function leggioSiglaPer(it){
   var isDbl = it.doppia===true || !!DOUBLE_TYPES[it.type];
   var tt=lblTesti(Object.assign({}, it, {labelMode:"abbr"}));
   /* la doppia ha UN leggio per i due esecutori: ci va la sigla della coppia («Vln I 1-2»); senza intervallo nel nome, il nome resta accanto alle figure */
-  var cand=isDbl ? (nomiDoppia(it.label) ? [it.abbr || abbrOf({type:it.type, label:it.label})] : []) : [tt[0]];   /* una sola forma: «Vln I.1», in coppia «Vln I 1-2» (Simone, 13/12/2026) */
-  cand=cand.filter(function(x){ return !!x; }); if(!cand.length) return null;
+  var x=isDbl ? (nomiDoppia(it.label) ? (it.abbr || abbrOf({type:it.type, label:it.label})) : "") : tt[0];   /* una sola forma: «Vln I.1», in coppia «Vln I 1-2» (Simone, 13/12/2026) */
+  return x ? String(x) : null;
+}
+/* corpo più grande (cm di scena) a cui la sigla sta sulla mensola, mai sopra il riferimento */
+function leggioSiglaFit(testo){ return Math.min(LEGGIO_SIGLA_CORPO, Math.floor(2*LEGGIO_SIGLA_MENS_MEZZA/siglaEm(testo)*4)/4); }
+var _leggioCorpoCache={k:null,v:null};
+/* il corpo unico del progetto: il riferimento, o il più piccolo che serve alla sigla più lunga che resta sopra il minimo */
+function leggioSiglaCorpo(minimo){
+  var items=(typeof state==="object" && state && state.items) || [], testi=[], k=[minimo];
+  for(var i=0;i<items.length;i++){ var x=leggioSiglaTesto(items[i]); if(x){ testi.push(x); k.push(x); } }
+  var key=k.join("|"); if(_leggioCorpoCache.k===key) return _leggioCorpoCache.v;
+  var corpo=LEGGIO_SIGLA_CORPO;
+  testi.forEach(function(x){ var f=leggioSiglaFit(x); if(f>=minimo-1e-6 && f<corpo) corpo=f; });
+  _leggioCorpoCache={k:key,v:corpo}; return corpo;
+}
+function leggioSiglaPer(it){
+  var cand=leggioSiglaTesto(it); if(!cand) return null;
   var K=(window.__sceneTextK>0 ? window.__sceneTextK : 1);
   var stampa=!!window.__scenePrint, N=stampa ? ((_pdfNUltimo>0 && Math.abs(pdfTextK(_pdfNUltimo)-K)<0.01) ? _pdfNUltimo : K*CORPO_RIF) : 0;
-  var minimo=stampa ? LEGGIO_SIGLA_PT_MIN*25.4/72*N/10 : 6, w=0, testi=null, len=String(cand[0]).length;
-  /* il testo sta SEMPRE dritto sul foglio: la mensola (50×16 cm) gira con l'elemento, quindi si cerca il corpo più grande per cui il rettangolo
-     del testo, dritto, sta dentro la mensola girata; a 90° la mensola è larga 16 cm e la sigla non ci sta: resta accanto alla figura */
+  var minimo=stampa ? LEGGIO_SIGLA_PT_MIN*25.4/72*N/10 : 6;
+  var w=leggioSiglaCorpo(minimo), em=siglaEm(cand);
+  if(w<minimo-1e-6 || leggioSiglaFit(cand)<w-1e-6) return null;   /* sotto il minimo (1:100) o troppo lunga per il corpo unico: il nome resta accanto alla figura */
+  /* il testo sta SEMPRE dritto sul foglio: «lungo» = segue la mensola (ruotata con l'elemento, mai capovolta); «dritta» = si controlla che il rettangolo
+     del testo, dritto, stia dentro la mensola girata; a 90° la mensola è larga 16 cm e la sigla non ci sta: resta accanto alla figura */
   var lungo=(LEGGIO_SIGLA_MODO==="lungo"), rotN=(((+it.rot||0)%360)+360)%360;
-  var th=lungo ? 0 : ((+it.rot||0)*Math.PI/180), co=Math.cos(th), si=Math.sin(th);   /* «lungo»: il testo segue la mensola, quindi si prova con la mensola dritta */
-  for(var f=14; f>=minimo-1e-6 && !testi; f-=0.25){
-    var hw=len*0.55*f/2, hh=0.36*f*1.0, ok=true;
-    [[hw,hh],[hw,-hh],[-hw,hh],[-hw,-hh]].forEach(function(c){ if(Math.abs(c[0]*co+c[1]*si)>24.6 || Math.abs(-c[0]*si+c[1]*co)>7.5) ok=false; });
-    if(ok){ w=f; testi=[cand[0]]; }
+  if(!lungo){
+    var th=(+it.rot||0)*Math.PI/180, co=Math.cos(th), si=Math.sin(th), hw=em*w/2, hh=0.36*w, ok=true;
+    [[hw,hh],[hw,-hh],[-hw,hh],[-hw,-hh]].forEach(function(c){ if(Math.abs(c[0]*co+c[1]*si)>LEGGIO_SIGLA_MENS_MEZZA || Math.abs(-c[0]*si+c[1]*co)>LEGGIO_SIGLA_MENS_ALT) ok=false; });
+    if(!ok) return null;
   }
-  if(!testi) return null;
-  return {testi:testi, w:w, px:w/K, giro:lungo ? ((rotN>90.5 && rotN<269.5) ? 180 : 0) : rotN};   /* giro = gradi di contro-rotazione: dritta = tutto l'angolo; lungo = 0, o 180 se la mensola sarebbe capovolta */
+  return {testi:[cand], w:w, px:w/K, giro:lungo ? ((rotN>90.5 && rotN<269.5) ? 180 : 0) : rotN};   /* giro = gradi di contro-rotazione: dritta = tutto l'angolo; lungo = 0, o 180 se la mensola sarebbe capovolta */
 }
 function leggioGlyph(y){
   y=(y||2)+_leggioDistOn;   /* distanza regolata dall'utente (0 = standard), vedi leggioDist */
