@@ -26034,14 +26034,14 @@ t("le versioni (ex varianti) sono schede sempre in vista, anche con una versione
     eq((una.match(/class="vtab[ "]/g) || []).length, 1, "una variante, una scheda");
     ok(/aria-selected="true" data-var="v1"/.test(una), "ed e' quella attiva");
     /* dal 18/09 la parola sta in un'etichetta che sui portatili stretti cede (resta «+» con l'aria-label) */
-    ok(/>\+<span class="hdr-lbl"> Versione<\/span><\/button>$/.test(una), "con una sola versione il «+» dice cosa fa");
+    ok(/>\+<span class="hdr-lbl"> Versione<\/span><\/button><button type="button" class="vtab-addm"[^>]*>▾<\/button>$/.test(una), "con una sola versione il «+» dice cosa fa (e il «▾» accanto)");
     A.VARIANTS = [{ id: "v1", name: "Piena" }, { id: "v2", name: "<Ridotta>" }, { id: "v3", name: "" }]; A.activeVar = "v2";
     const tre = A.variantTabsHtml();
     eq((tre.match(/role="tab"/g) || []).length, 3, "tre varianti, tre schede");
     ok(/class="vtab on" role="tab" aria-selected="true" data-var="v2"/.test(tre) && /class="vtab" role="tab" aria-selected="false" data-var="v1"/.test(tre), "attiva in rilievo, le altre no");
     ok(/&lt;Ridotta&gt;/.test(tre) && !/<Ridotta>/.test(tre), "il nome si scrive come testo, non come markup");
     ok(/>Versione 3<span class="vtab-st vtab-st-bozza">/.test(tre), "senza nome si chiama «Versione N» col suo numero, e dice lo stato");
-    ok(/>\+<\/button>$/.test(tre), "con piu' varianti il «+» e' solo un +");
+    ok(/>\+<\/button><button type="button" class="vtab-addm"[^>]*>▾<\/button>$/.test(tre), "con piu' varianti il «+» e' solo un +");
   } finally { A.VARIANTS = v0; A.activeVar = a0; }
   const rvb = appjs.slice(appjs.indexOf("function renderVariantBar(){"), appjs.indexOf("function variantTabsHtml(){"));
   ok(/bar\.hidden=ospite;/.test(rvb) && !/VARIANTS\.length>1/.test(rvb), "sempre in vista, fuori dal viewer: non piu' solo dalla seconda");
@@ -30704,8 +30704,8 @@ t("molte varianti: «Tutte (N)» elenca ogni variante e il «+» resta ultimo", 
     ok(!/vtab-all/.test(A.variantTabsHtml()), "con 4 varianti il menu non serve");
     A.VARIANTS = [1, 2, 3, 4, 5, 6].map(i => ({ id: "v" + i, name: i === 3 ? "<X>" : "V" + i })); A.activeVar = "v3";
     const h = A.variantTabsHtml();
-    ok(/class="vtab-all"[^>]*>Tutte \(6\)<\/button>/.test(h), "da 5 in su compare «Tutte (N)»");
-    ok(/>\+<\/button>$/.test(h) && h.indexOf("vtab-all") < h.indexOf("vtab-add"), "il «+» resta l'ultimo");
+    ok(/class="vtab-all"[^>]*><span class="vtab-all-t">Tutte <\/span>\(6\)<\/button>/.test(h), "da 5 in su compare «Tutte (N)»");
+    ok(/>\+<\/button><button type="button" class="vtab-addm"[^>]*>▾<\/button>$/.test(h) && h.indexOf("vtab-all") < h.indexOf("vtab-add"), "il «+» (col suo «▾») resta l'ultimo");
     const m = A.variantAllHtml();
     eq((m.match(/data-vgo=/g) || []).length, 6, "una voce per variante");
     ok(/data-vgo="v3" aria-current="true">✓ &lt;X&gt;/.test(m), "l'attiva e' segnata e il nome e' testo");
@@ -36926,8 +36926,8 @@ t("Lotto 1 elenco: Duplica… sceglie fra nuova versione e nuovo progetto; la co
   ok(/cloudDup"\), function\(b\)\{ b\.addEventListener\("click", function\(\)\{ duplicaScelta\(/.test(appjs), "il pulsante apre la scelta, non copia subito");
   const sc = appjs.slice(appjs.indexOf("function duplicaScelta"), appjs.indexOf("function duplicaScelta") + 4200);
   ok(/value="versione" checked/.test(sc), "la scelta di serie è «nuova versione in questo progetto»");
-  ok(/if\(id===cloudCurrentId\)\{ closeModal\(\); nuovaVersione\(\); \}/.test(sc), "progetto aperto: la versione nasce subito");
-  ok(/else openProject\(id, function\(\)\{ nuovaVersione\(\); \}\)/.test(sc), "progetto chiuso: lo si apre e poi si crea la versione");
+  ok(/if\(id===cloudCurrentId\)\{ closeModal\(\); promptNuovaVariante\(\); \}/.test(sc), "progetto aperto: si apre «Nuova variante» (lotto 4)");
+  ok(/else openProject\(id, function\(\)\{ promptNuovaVariante\(\); \}\)/.test(sc), "progetto chiuso: lo si apre e poi si apre «Nuova variante»");
   ok(/dupProject\(id, nomeScelto\)/.test(sc), "nuovo progetto col nome scritto");
   const op = appjs.slice(appjs.indexOf("function openProject"), appjs.indexOf("function openProject") + 4500);
   ok(/function openProject\(id, dopo\)/.test(op) && /if\(typeof dopo==="function"\) setTimeout/.test(op), "l'azione «dopo» parte solo a progetto aperto");
@@ -38702,7 +38702,7 @@ t("Titolo lungo, 2° passo: il campo della barra usa tutto lo spazio libero (17/
   ok(!/header input#titolo\{max-width:/.test(stylesCss), "nessun media query riporta il tetto fisso sul campo");
   for (const [bp, bas] of [["1680", 170], ["1480", 140], ["1210", 90]]) ok(new RegExp("max-width:" + bp + "px\\)\\{[^@]*?header input#titolo\\{flex-basis:" + bas + "px\\}").test(stylesCss), "a " + bp + " px parte da " + bas + " px e poi cresce");
   ok(/<span style="flex:1"><\/span>\s*<button class="tbar-ico" id="helpBtn"/.test(srcUX), "il distanziatore resta grow 1: il titolo ne assorbe quasi tutto, a destra non si muove nulla");
-  ok(/new ResizeObserver\(titoloVisAggiorna\)/.test(srcUX), "il troncamento si ricalcola quando il campo cambia larghezza");
+  ok(/new ResizeObserver\(function\(\)\{[^}]*requestAnimationFrame\(function\(\)\{ roRaf=0; titoloVisAggiorna\(\); \}\)/.test(srcUX), "il troncamento si ricalcola quando il campo cambia larghezza");
 });
 
 t("Elenco «I miei progetti»: titolo su 2 righe, poi troncamento al centro con la versione visibile (17/11)", () => {
@@ -42645,7 +42645,8 @@ t("Versioni L1 · stato per versione: etichette Bozza/Inviata/Approvata/Superata
   A.setProjectStatus("revisione");
   eq(A.state.status, "revisione"); ok(/^\d{4}-\d{2}-\d{2}$/.test(A.state.statusAt), "la data del cambio: " + A.state.statusAt);
   A.syncActiveVariant(); eq(A.VARIANTS[1].state.status || "bozza", "bozza", "lo stato è della versione attiva: l'altra resta com'è");
-  eq(A.variantTabsHtml().match(/vtab-st-(\w+)/g), ["vtab-st-revisione", "vtab-st-bozza"], "ogni scheda dice il suo stato");
+  eq(A.variantTabsHtml().match(/vtab-st-(\w+)/g), ["vtab-st-revisione"], "una variante, una scheda: dice lo stato della versione aperta (lotto 4)");
+  eq(A.variantMenuVersioniHtml().match(/· (Inviata|Bozza)/g), ["· Bozza", "· Inviata"], "e la tendina dice lo stato di ogni versione");
   A.setProjectStatus("approvato"); eq(A.state.status, "approvato"); ok(A.state.statusAt, "anche Approvata scrive la data");
   const n = (x) => A.normalizeState({ _v: A.SCHEMA_VERSION, items: [], inputs: [], outputs: [], status: x.status, statusAt: x.statusAt });
   eq([n({ status: "revisione", statusAt: "2026-11-20" }).statusAt, n({ status: "bozza", statusAt: "2026-11-20" }).statusAt, n({ status: "revisione", statusAt: "20/11/2026" }).statusAt, n({ status: "revisione" }).statusAt],
@@ -42733,7 +42734,8 @@ t("Versioni L1 · nuova versione (il «+»): numero dopo l'ultimo, sempre Bozza;
 t("Versioni L1 · numeri doppi (i progetti vecchi hanno lo stesso numero in tutte le scene): ⚠ sulla scheda e «Numera 1, 2, 3…» dopo un punto di ripristino", () => {
   reset(); docVersioni([{ versione: 3 }, { versione: 3, name: "Secondo tempo" }, { versione: 5 }]);
   eq(Object.keys(A.versioniNumeriDoppi()), ["w0", "w1"], "le due con lo stesso numero");
-  ok((A.variantTabsHtml().match(/vtab-dup/g) || []).length === 2, "il segno ⚠ solo su quelle due");
+  ok((A.variantTabsHtml().match(/vtab-dup/g) || []).length === 1, "il segno ⚠ sulla scheda della variante (un numero doppio al suo interno)");
+  ok((A.variantMenuVersioniHtml().match(/vtab-dup/g) || []).length === 2, "e nella tendina solo sulle due versioni col numero uguale");
   docVersioni([{ versione: 1 }, { versione: 2 }]); eq(Object.keys(A.versioniNumeriDoppi()), [], "numeri diversi: niente segno");
   /* Numera */
   docVersioni([{ versione: 3 }, { versione: 3, name: "Secondo tempo" }, { versione: 5 }]);
@@ -42787,15 +42789,15 @@ t("Versioni L1 · le scritte: Variante→Versione in barra, menu, telefono, rice
   ok(/id="variantBar" role="tablist" aria-label="Versioni del progetto"/.test(html), "aria-label della barra");
   ok(/data-vm="new">Nuova versione da questa<\/button>/.test(html) && /data-vm="del">Elimina versione<\/button>/.test(html) && /aria-label="Tutte le versioni"/.test(html), "menu della scheda");
   ok(/data-vm="st-revisione">Segna come Inviata/.test(html) && /id="projStatus"[^>]*aria-label="Stato della versione"/.test(html), "stato nel menu e nella barra");
-  ok(/id="mVarHead">Versione<\/span><select id="mVariantSel" aria-label="Versione attiva"/.test(html) && />\+ Nuova versione<\/button>/.test(html) && /id="mVarStato"/.test(html), "telefono");
+  ok(/id="mVarHead">Variante<\/span><select id="mVariantSel" aria-label="Variante attiva"/.test(html) && /id="mVerHead">Versione<\/span><select id="mVersionSel" aria-label="Versione attiva"/.test(html) && />\+ Nuova versione<\/button>/.test(html) && /id="mVarStato"/.test(html), "telefono");
   ok(/data-file="variant-new">[\s\S]{0,700}?Nuova versione<\/button>/.test(html), "menu File");
   const vis = appjs.slice(appjs.indexOf("function variantTabsHtml(){"), appjs.indexOf("var VARIANTI_MENU_MIN=5;"));
   ok(!/Variante/.test(vis) && /Passa alla versione/.test(vis) && /aria-label="Nuova versione"/.test(vis) && /title="Elenco di tutte le versioni"/.test(vis), "schede: nessuna «Variante» visibile");
   ok(/Rinomina versione/.test(appjs) && /Nome della versione/.test(appjs) && /Eliminare la versione «/.test(appjs) && /È l'unica versione: non puoi eliminarla/.test(appjs), "rinomina ed elimina");
   ok(/Questa versione rispetto a «/.test(appjs) && /Serve almeno un'altra versione da confrontare/.test(appjs), "confronto");
   eq(A.__spSearch("variante").map((e) => e.nome).slice(0, 1), ["Nuova versione"], "la ricerca trova «variante» come sinonimo");
-  ok(/vr\.textContent=vn \? "Versione: "\+vn\+" \(la corrente\)/.test(appjs), "frase del pacchetto");
-  ok(/vtab-st vtab-st-/.test(appjs) && /V"\+\(VARIANTS\[i\] \? versioneNumeroDi\(VARIANTS\[i\], i\)\.n : i\+1\)/.test(appjs), "la barra compatta dice «V» + il numero vero");
+  ok(/"Versione: "\+vn\+" \(la corrente\)\. Il nome della versione sta in ogni file\."/.test(appjs), "frase del pacchetto (senza variante: «Versione:»)");
+  ok(/vtab-st vtab-st-/.test(appjs) && /V"\+\(vi>=0 \? versioneNumeroDi\(VARIANTS\[vi\], vi\)\.n : ti\+1\)/.test(appjs), "la barra compatta dice «V» + il numero vero");
   ok(/\(vv\.length===1\?" versione":" versioni"\)/.test(appjs), "elenco progetti: «2 versioni»");
 });
 t("Versioni L1 · pacchetto: il nome di serie «Versione N» non si ripete nei file; «Variante N» dei progetti vecchi e i nomi scritti restano", () => {
@@ -43004,7 +43006,7 @@ t("Versioni L2 · correzioni della rilettura (C1-C4): banner → nuovaVersione; 
 t("Versioni L2 · interfaccia: voci nuove nel menu della versione, nel menu File e sul telefono; avviso nel pannello Condividi; frase dell'Esporta", () => {
   const html = leggiShell();
   ok(/data-vm="dup">Duplica come nuovo progetto…<\/button>/.test(html), "menu della scheda");
-  ok(/data-vm="imp">Importa come nuova versione…<\/button>/.test(html) && !/data-file="import-version"/.test(html), "menu della scheda; il menu File resta a sette voci");
+  ok(/data-va="imp">Importa una scena…<\/button>/.test(html) && !/data-file="import-version"/.test(html), "l'import sta nel «+ ▾» (non più nella tendina); il menu File resta a sette voci");
   ok(/data-act="var-dup"[^>]*>Duplica come nuovo progetto/.test(html) && /data-act="var-imp"[^>]*>Importa come nuova versione/.test(html), "telefono");
   ok(/id="importVersionFile" accept="application\/json,\.json" hidden/.test(html), "il selettore di file dedicato");
   ok(!/shareAvvisoVersioni/.test(html) && !/shareAvvisoVersioni|confermaLinkAttivo|avvisoVersioniAggiorna/.test(appjs), "link fisso (25/11): né la nota in Condividi né la conferma provvisoria");
@@ -47733,6 +47735,248 @@ t("Passaggio 8: un'app «vecchia» (senza lo stile passaggio) apre il progetto e
   ok(/d&#39;esodo/.test(O.TYPES.forma.draw(out[0])), "e si disegna con la scritta");
 });
 
+/* ═══ VARIANTI NELL'EDITOR (13/12/2026, lotto 4) ═══ */
+const docVar = (spec, active, extra) => A.loadDoc(Object.assign({ _doc: 1, active: active || spec[0].id, variants: spec.map((x, i) => ({ id: x.id, name: x.name || "Versione " + x.versione,
+  state: Object.assign({ titolo: "Concerto", evDate: "2026-12-22", luogo: "Teatro Prova", items: [itV("i1", { x: 100 + 10 * i })], inputs: [], outputs: [] },
+    x.variante ? { variante: x.variante } : {}, x.versione ? { versione: x.versione } : {}, x.status ? { status: x.status } : {}, x.statusAt ? { statusAt: x.statusAt } : {}, x.items ? { items: x.items } : {}) })) }, extra || {}));
+const sp4 = [{ id: "a1", versione: 1, variante: "Pedana unica", status: "superato" }, { id: "a2", versione: 2, variante: "Pedana unica", status: "superato" },
+  { id: "a3", versione: 3, variante: "Pedana unica", status: "revisione", statusAt: "2026-12-11" }, { id: "b4", versione: 4, variante: "Due pedane" }];
+t("Varianti L4 · la barra ha UNA scheda per variante, con l'ultima versione e il suo stato; le vecchie stanno nella tendina", () => {
+  reset(); docVar(sp4, "b4");
+  const gg = A.gruppiVarianti();
+  eq(gg.map((g) => [g.nome, g.idx.length, g.attiva]), [["Pedana unica", 3, false], ["Due pedane", 1, true]], "due varianti: la prima con 3 versioni");
+  eq(A.VARIANTS[gg[0].mostrata].id, "a3", "la scheda della variante non aperta mostra la sua ultima versione");
+  const h = A.variantTabsHtml();
+  eq((h.match(/class="vtab[ "]/g) || []).length, 2, "4 versioni, 2 schede");
+  ok(/data-var="a3"[^>]*>Pedana unica · v3<span class="vtab-st vtab-st-revisione">/.test(h), "«Pedana unica · v3 ● Inviata»: " + h.slice(0, 300));
+  ok(/class="vtab on"[^>]*data-var="b4"[^>]*>Due pedane · v4<span class="vtab-st vtab-st-bozza">/.test(h), "l'altra, aperta, in rilievo");
+  ok(/vtab-car/.test(h.split('data-var="a3"')[1].split("</button>")[0]), "la variante con più versioni ha il suo ▾");
+  ok(/class="vtab-addm"/.test(h) && /class="vtab-add"/.test(h), "il «+» e il «▾» accanto");
+  A.switchVariant("a1");
+  const g2 = A.gruppiVarianti()[0]; eq([g2.attiva, A.VARIANTS[g2.mostrata].id], [true, "a1"], "aprendo una versione vecchia la scheda la mostra (e dice «Superata»)");
+  ok(/class="vtab on chiusa"[^>]*data-var="a1"[^>]*>Pedana unica · v1<span class="vtab-st vtab-st-superato">/.test(A.variantTabsHtml()), "v1 ● Superata nella scheda");
+  const m = A.variantMenuVersioniHtml();
+  eq((m.match(/data-vgo=/g) || []).length, 3, "la tendina elenca le 3 versioni della variante aperta");
+  ok(/data-vgo="a1" aria-current="true">✓ v1 <small>· Superata/.test(m) && /data-vgo="a3"[^>]*>v3 <small>· Inviata 11\/12/.test(m), "con stato e data");
+  A.switchVariant("b4"); eq(A.variantMenuVersioniHtml(), "", "una variante con una versione sola: nessuna tendina delle versioni");
+  reset();
+});
+t("Varianti L4 · i progetti di oggi: tutte «Versione N» = UNA variante (una scheda); i nomi liberi senza numero («Primo tempo») restano una scheda ciascuno", () => {
+  reset(); docVersioni([{ versione: 1 }, { versione: 2 }, { versione: 3 }]);
+  const h = A.variantTabsHtml();
+  eq((h.match(/class="vtab[ "]/g) || []).length, 1, "tre versioni senza variante: una scheda «Versione 3 ▾»");
+  ok(/>Versione 1<span class="vtab-st/.test(h) && /vtab-car/.test(h) && /data-n="3"/.test(h), "si chiama come prima (la versione aperta), con la tendina e il conto delle versioni");
+  eq(A.gruppiVarianti()[0].nome, "", "la variante principale non ha nome");
+  docVersioni([{ name: "Primo tempo" }, { name: "Secondo tempo" }]);
+  const h2 = A.variantTabsHtml();
+  eq((h2.match(/class="vtab[ "]/g) || []).length, 2, "nomi liberi: due schede, come prima");
+  ok(/>Primo tempo<span/.test(h2) && />Secondo tempo<span/.test(h2) && !/vtab-car/.test(h2.split('data-var="w1"')[1] || ""), "con i loro nomi");
+  eq(A.gruppiVarianti().map((g) => g.nome), ["Primo tempo", "Secondo tempo"], "ognuno una variante a sé");
+  reset();
+});
+t("Varianti L4 · «Nuova versione» (il «+») copia l'ULTIMA DELLA STESSA variante; il nome della variante resta alla copia", () => {
+  reset(); docVar(sp4, "a3");
+  eq(A.versioneUltimaId(), "a3", "aperta la Pedana unica: l'ultima è la v3, non la v4 dell'altra variante");
+  A.switchVariant("b4"); eq(A.versioneUltimaId(), "b4", "aperta Due pedane: la sua");
+  A.switchVariant("a1"); eq(A.versioneUltimaId(), "a3", "aperta una vecchia: l'ultima della sua variante");
+  const id = A.createVariant(null, A.versioneUltimaId());
+  eq([A.versioneNumero(), A.state.variante, A.state.status], [5, "Pedana unica", "bozza"], "v5, in lavorazione, nella stessa variante");
+  eq(A.gruppiVarianti().map((g) => g.idx.length), [4, 1], "la variante ha ora 4 versioni, l'altra una");
+  /* senza varianti: l'ultima per numero di tutto il progetto, come oggi */
+  docVersioni([{ versione: 7 }, { versione: 2 }]); eq(A.versioneUltimaId(), "w0", "progetto di oggi: invariato");
+  reset();
+});
+t("Varianti L4 · etichetta, piè, nome file e pacchetto portano il nome della variante SOLO se è impostata", () => {
+  reset(); const d = new Date(2026, 11, 13);
+  docVar([{ id: "a", versione: 5 }], "a");
+  const prima = { eti: A.versioneEtichetta(d), file: A.nomeFilePdf("a4", 50, "landscape", d), pie: A.pieDocumentoEtichetta(d), pac: A.pacchettoVariante(), cambi: A.cambiFoglioNomeFile(d), sch: A.versioneEtichettaScheda(A.VARIANTS[0], 0) };
+  eq(prima.eti, "v5 · 13/12/2026", "senza variante: il piè di sempre");
+  eq(prima.file, "Concerto - v5 del 13-12-2026 - A4 orizz 1-50.pdf", "e il nome file di sempre");
+  eq(prima.sch, "Versione 5", "e la scheda");
+  docVar([{ id: "a", versione: 5, variante: "Senza pedana" }], "a");
+  eq(A.versioneEtichetta(d), "Senza pedana · v5 · 13/12/2026", "piè: «Senza pedana · v5 · data»");
+  eq(A.nomeFilePdf("a4", 50, "landscape", d), "Concerto - Senza pedana - v5 del 13-12-2026 - A4 orizz 1-50.pdf", "nome file: «Titolo - Senza pedana - v5 del …»");
+  eq(A.pacchettoVariante(), "Senza pedana", "pacchetto: anche con una sola scheda");
+  eq(A.versioneEtichettaScheda(A.VARIANTS[0], 0), "Senza pedana · v5", "scheda");
+  ok(/Concerto - Senza pedana - cambi di palco - v5 del 13-12-2026/.test(A.cambiFoglioNomeFile(d)), "foglio dei cambi: " + A.cambiFoglioNomeFile(d));
+  ok(/Senza pedana · v5/.test(A.cambiFoglioIntestazioneTesto()), "intestazione del foglio dei cambi");
+  docVar([{ id: "a", versione: 5, variante: 'Con/senza: "pedana"?' }], "a");
+  ok(!/[\\\/:*?"<>|]/.test(A.nomeFilePdf("a4", 50, "landscape", d)), "i caratteri vietati nei file spariscono dal nome della variante: " + A.nomeFilePdf("a4", 50, "landscape", d));
+  docVar([{ id: "a", versione: 5 }], "a");
+  eq({ eti: A.versioneEtichetta(d), file: A.nomeFilePdf("a4", 50, "landscape", d), pie: A.pieDocumentoEtichetta(d), pac: A.pacchettoVariante(), cambi: A.cambiFoglioNomeFile(d), sch: A.versioneEtichettaScheda(A.VARIANTS[0], 0) }, prima, "tolto il nome, tutto torna identico a prima");
+  reset();
+});
+t("Varianti L4 · state.variante: normalizzato (≤60, spazi), fuori dalla firma «uguale a», fuori dai campi del documento e dalle impronte", () => {
+  reset();
+  const n = (x) => A.normalizeState({ _v: A.SCHEMA_VERSION, items: [], inputs: [], outputs: [], variante: x }).variante;
+  eq([n("  Senza   pedana "), n("x".repeat(80)).length, n(""), n("   "), n(5), n(null)], ["Senza pedana", 60, undefined, undefined, undefined, undefined], "normalizzazione");
+  ok(A.CAMPI_DOCUMENTO.indexOf("variante") === -1, "non è un campo di documento: non si propaga alle altre schede");
+  docVar([{ id: "a", versione: 1, items: [itV("i1")] }, { id: "b", versione: 2, variante: "Altra", items: [itV("i1")] }]);
+  eq(Object.keys(A.variantiUguali()).length, 2, "stesso disegno, una con variante e una senza: sono «uguali»");
+  eq(A.firmaScena(A.VARIANTS[0].state), A.firmaScena(A.VARIANTS[1].state), "la firma non conta il nome della variante");
+  const imp0 = JSON.stringify(A.impronteDocumenti()); A.state.variante = "Nome"; eq(JSON.stringify(A.impronteDocumenti()), imp0, "le impronte dei documenti non cambiano: nominare una variante non è modificare un foglio");
+  ok(/\["status","statusAt","approval","versione","variante",/.test(appjs), "la rete della sola lettura lascia passare il nome della variante");
+  reset();
+});
+t("Varianti L4 · nomi: uguali vietati (maiuscole e spazi non contano), la variante implicita non ha nome", () => {
+  reset(); docVar(sp4, "b4");
+  const g = A.varianteGruppoAttivo();
+  eq([A.varianteNomeEsiste("pedana  UNICA", g.chiave), A.varianteNomeEsiste("Due pedane", g.chiave), A.varianteNomeEsiste("Due pedane", ""), A.varianteNomeEsiste("Nuova", "")], [true, false, true, false], "esiste / è la mia / esiste / libero");
+  eq([A.varianteNuovaControllo("", "", g), A.varianteNuovaControllo("pedana unica", "", g), A.varianteNuovaControllo("Due pedane", "", g), A.varianteNuovaControllo("Terza", "", g)], ["var.errNuovoVuoto", "var.errEsiste", "var.errEsiste", ""], "controlli sulla nuova");
+  docVersioni([{ versione: 1 }, { versione: 2 }]); const g0 = A.varianteGruppoAttivo();
+  eq([A.varianteNuovaControllo("Senza pedana", "", g0), A.varianteNuovaControllo("Senza pedana", "senza PEDANA", g0), A.varianteNuovaControllo("Senza pedana", "Con pedana", g0)], ["var.errAttualeVuoto", "var.errUguali", ""], "la variante implicita chiede il suo nome, diverso dal nuovo");
+  reset();
+});
+t("Varianti L4 · «Nuova variante…»: nome alla principale con punto di ripristino, scheda nuova v(max+1) in Bozza, le altre schede non cambiano disegno", () => senzaForeign(() => {
+  reset(); docVar([{ id: "w0", versione: 3, status: "revisione", statusAt: "2026-12-11" }, { id: "w1", versione: 4 }], "w1");
+  const sv = A.saveVersion, ac = A.allineaCloudPoi, punti = []; A.saveVersion = (nome) => { punti.push(nome); return true; }; A.allineaCloudPoi = (cb) => cb({ esito: "ok", condiviso: false });
+  try {
+    const firme0 = A.VARIANTS.map((v) => A.firmaScena(v.state));
+    eq(A.nuovaVariante({ nome: "Senza pedana", attuale: "Con pedana" }), true);
+    eq(punti.filter((x) => /variante/.test(x)), ["Prima di dare un nome alla variante"], "prima il punto di ripristino");
+    A.syncActiveVariant();
+    eq(A.VARIANTS.map((v) => [v.state.variante, v.state.versione, v.state.status || "bozza"]), [["Con pedana", 3, "revisione"], ["Con pedana", 4, "bozza"], ["Senza pedana", 5, "bozza"]], "le due schede di prima hanno il nome, la nuova è v5 in Bozza");
+    eq(A.activeVar, A.VARIANTS[2].id, "e si apre la nuova");
+    eq(A.VARIANTS.slice(0, 2).map((v) => A.firmaScena(v.state)), firme0, "il disegno delle schede di prima non cambia");
+    eq(A.VARIANTS[0].state.statusAt, "2026-12-11", "né lo stato");
+    eq(A.DOC_EXTRA.shareLegacy, undefined, "progetto senza link dato: nessun shareLegacy da fissare");
+    punti.length = 0; A.switchVariant(A.VARIANTS[0].id);
+    eq(A.nuovaVariante({ nome: "Terza" }), true); eq(punti.filter((x) => /variante/.test(x)), [], "la variante aveva già un nome: niente nuovo punto di ripristino");
+    A.syncActiveVariant(); eq(A.VARIANTS[3].state.variante, "Terza"); eq(A.VARIANTS[3].state.versione, 6, "numero unico nel progetto");
+    /* nome doppio: nessuna scrittura */
+    const n0 = A.VARIANTS.length; eq(A.nuovaVariante({ nome: "con pedana" }), false); eq(A.VARIANTS.length, n0, "nome già usato: non si crea niente");
+    /* senza punto di ripristino: niente */
+    docVersioni([{ versione: 3 }]); A.saveVersion = () => false;
+    eq(A.nuovaVariante({ nome: "Altra", attuale: "Una" }), true); eq([A.VARIANTS.length, A.VARIANTS[0].state.variante], [1, undefined], "punto non creato: i nomi restano come sono");
+  } finally { A.saveVersion = sv; A.allineaCloudPoi = ac; }
+  reset();
+}));
+t("Varianti L4 · «palco vuoto»: stessa sala e dati del documento, nessun elemento; la variante resta quella scelta", () => senzaForeign(() => {
+  reset(); docVersioni([{ versione: 1, items: [itV("i1"), itV("i2", { x: 300 })] }]);
+  A.state.stage = { w: 1000, d: 800, blocks: [{ x: 0, y: 0, w: 1000, d: 800 }] }; A.syncActiveVariant();
+  const sv = A.saveVersion, ac = A.allineaCloudPoi; A.saveVersion = () => true; A.allineaCloudPoi = (cb) => cb({ esito: "ok", condiviso: false });
+  try {
+    A.nuovaVariante({ nome: "Vuota", attuale: "Piena", vuoto: true });
+    eq([A.state.items.length, A.state.stage.w, A.state.titolo, A.state.variante, A.versioneNumero()], [0, 1000, "Concerto", "Vuota", 2], "nessun elemento, palco e titolo uguali");
+    eq(A.VARIANTS[0].state.items.length, 2, "la scheda di partenza è intatta");
+  } finally { A.saveVersion = sv; A.allineaCloudPoi = ac; }
+  reset();
+}));
+t("Varianti L4 · «Rinomina la variante» scrive TUTTE le sue schede (anche le chiuse) e solo quelle", () => senzaForeign(() => {
+  reset(); docVar(sp4, "a3"); A.applicaVersioneChiusa();
+  ok(A.__verChiusa === true, "premessa: la versione aperta (v3, Inviata) è in sola lettura");
+  const sv = A.saveVersion, ac = A.allineaCloudPoi, punti = []; A.saveVersion = (n) => { punti.push(n); return true; }; A.allineaCloudPoi = (cb) => cb({ esito: "ok", condiviso: false });
+  try {
+    const firme0 = A.VARIANTS.map((v) => A.firmaScena(v.state));
+    eq(A.varianteRinomina("Con pedana"), true); A.syncActiveVariant();
+    eq(A.VARIANTS.map((v) => v.state.variante), ["Con pedana", "Con pedana", "Con pedana", "Due pedane"], "le tre schede, anche le Superate e l'Inviata; l'altra variante no");
+    eq(A.state.variante, "Con pedana", "la scheda aperta e chiusa (sola lettura) tiene il nome: la rete della sola lettura non lo ripristina");
+    eq(A.VARIANTS.map((v) => A.firmaScena(v.state)), firme0, "disegno e stato intatti");
+    eq(punti.filter((x) => /variante/.test(x)), ["Prima di rinominare la variante"], "con punto di ripristino");
+    eq(A.varianteRinomina("DUE pedane"), false, "il nome di un'altra variante non si prende"); eq(A.VARIANTS[0].state.variante, "Con pedana");
+    A.saveVersion = () => false; eq(A.varianteRinomina("Altro"), true); eq(A.VARIANTS[0].state.variante, "Con pedana", "senza punto di ripristino non si rinomina");
+  } finally { A.saveVersion = sv; A.allineaCloudPoi = ac; }
+  reset();
+}));
+t("Varianti L4 · shareLegacy: la PRIMA variante di un progetto con link già dato fissa il link nudo alla scheda che mostra oggi", () => senzaForeign(() => {
+  reset();
+  /* progetto di oggi, già condiviso col link nudo: due Inviate (v2, v5); il link nudo mostra la v5 */
+  const spec = [{ id: "s1", versione: 1, status: "superato" }, { id: "s2", versione: 2, status: "revisione" }, { id: "s5", versione: 5, status: "revisione" }];
+  docVar(spec, "s5");
+  const doc = () => { A.syncActiveVariant(); return A.documentEnvelope(A.activeVar, A.VARIANTS.map((v) => ({ id: v.id, name: v.name, state: v.state }))); };
+  eq(A.sceltaVersioneCondivisa(doc(), {}).id, "s5", "premessa: il link nudo mostra la v5");
+  eq(A.shareLegacyPrimaVariante(doc(), false), null, "progetto mai condiviso: niente da fissare");
+  eq(A.shareLegacyPrimaVariante(doc(), true), { shareLegacy: "s5" }, "condiviso: si fissa alla v5");
+  const gia = Object.assign(doc(), { shareLegacy: "s2" }); eq(A.shareLegacyPrimaVariante(gia, true), null, "già fissato: non si tocca");
+  eq(A.shareLegacyPrimaVariante(Object.assign(doc(), { shareLegacy: false }), true), null, "link incompleto (nato col token nuovo): non si tocca");
+  const conVar = doc(); conVar.variants[0].state.variante = "X"; eq(A.shareLegacyPrimaVariante(conVar, true), null, "non è la prima variante: non si ritocca");
+  docVar([{ id: "b1", versione: 1 }, { id: "b2", versione: 2 }], "b2"); eq(A.shareLegacyPrimaVariante(doc(), true), { shareLegacy: "b2" }, "senza Inviate il link mostra la scheda aperta: si fissa quella");
+  /* la prova vera: dopo la prima variante, una Inviata nuova di un'altra variante NON sposta il link nudo */
+  docVar(spec, "s5");
+  const sv = A.saveVersion, ac = A.allineaCloudPoi; A.saveVersion = () => true; A.allineaCloudPoi = (cb) => cb({ esito: "ok", condiviso: true });
+  try {
+    eq(A.nuovaVariante({ nome: "Senza pedana", attuale: "Con pedana" }), true);
+    eq(A.DOC_EXTRA.shareLegacy, "s5", "il link nudo è fissato alla v5");
+    A.setProjectStatus("revisione");   /* la v6 della nuova variante viene mandata */
+    const d2 = doc();
+    eq(d2.variants.map((v) => [v.id, v.state.variante, v.state.status]).filter((r) => r[2] === "revisione").length, 3, "premessa: ora le Inviate sono s2, s5 e la nuova");
+    eq(A.sceltaVersioneCondivisa(d2, {}).id, "s5", "il link nudo mostra ancora la v5, non l'Inviata più nuova dell'altra variante");
+    ok(A.sceltaVersioneCondivisa(Object.assign({}, d2, { shareLegacy: undefined }), {}).id !== "s5", "senza la correzione il link nudo sarebbe cambiato (mutazione di prova)");
+    eq(A.sceltaVersioneCondivisa(d2, {}).piuRecente, false, "e non dice «esiste una versione più recente»");
+  } finally { A.saveVersion = sv; A.allineaCloudPoi = ac; }
+  /* se il cloud non risponde non si scrive niente: il link non può cambiare significato a metà */
+  docVar(spec, "s5"); A.allineaCloudPoi = (cb) => cb({ esito: "errore", condiviso: false }); A.saveVersion = () => true;
+  try { eq(A.nuovaVariante({ nome: "Altra", attuale: "Una" }), true); eq([A.VARIANTS.length, A.DOC_EXTRA.shareLegacy, A.VARIANTS[0].state.variante], [3, undefined, undefined], "errore del cloud: nessun nome, nessuna scheda, nessun shareLegacy"); }
+  finally { A.saveVersion = sv; A.allineaCloudPoi = ac; }
+  reset();
+}));
+t("Varianti L4 · Rinomina la variante + modifica + Annulla/Ripeti: tutte le schede della variante restano con lo stesso nome (il nome non è undoable)", () => senzaForeign(() => {
+  reset(); docVar([{ id: "a1", versione: 1, status: "superato" }, { id: "a2", versione: 2, status: "revisione" }, { id: "a3", versione: 3 }], "a3");
+  A.resetHistory();
+  const sv = A.saveVersion, ac = A.allineaCloudPoi; A.saveVersion = () => true; A.allineaCloudPoi = (cb) => cb({ esito: "ok", condiviso: false });
+  const nomi = () => { A.syncActiveVariant(); return A.VARIANTS.map((v) => v.state.variante); };
+  try {
+    A.state.items[0].x += 40; A.save();   /* una modifica: ora c'è un passo da annullare */
+    eq(A.varianteRinomina("Pedana alta"), true); A.save();
+    eq(nomi(), ["Pedana alta", "Pedana alta", "Pedana alta"], "premessa: rinominate tutte e tre");
+    A.undo();
+    eq(nomi(), ["Pedana alta", "Pedana alta", "Pedana alta"], "dopo Annulla la scheda aperta tiene il nome come le altre");
+    A.redo();
+    eq(nomi(), ["Pedana alta", "Pedana alta", "Pedana alta"], "e dopo Ripeti");
+    eq(A.varianteNomeDi ? A.varianteGruppoAttivo().idx.length : 3, 3, "una sola scheda di variante");
+    ok(!JSON.parse(A.historyStateJSON()).variante, "la fotografia della cronologia non porta il nome della variante");
+  } finally { A.saveVersion = sv; A.allineaCloudPoi = ac; }
+  reset();
+}));
+t("Varianti L4 · shareLegacy anche quando la prima variante nasce da una scheda a nome libero (Primo tempo / Secondo tempo)", () => senzaForeign(() => {
+  reset();
+  const spec = [{ id: "t1", versione: undefined, name: "Primo tempo", status: "revisione" }, { id: "t2", versione: undefined, name: "Secondo tempo", status: "revisione" }];
+  docVar(spec, "t1");
+  const doc = () => { A.syncActiveVariant(); return A.documentEnvelope(A.activeVar, A.VARIANTS.map((v) => ({ id: v.id, name: v.name, state: v.state }))); };
+  const mostra0 = A.sceltaVersioneCondivisa(doc(), {}).id;
+  const sv = A.saveVersion, ac = A.allineaCloudPoi; A.saveVersion = () => true; A.allineaCloudPoi = (cb) => cb({ esito: "ok", condiviso: true });
+  try {
+    eq(A.nuovaVariante({ nome: "Bis", attuale: "" }), true);
+    eq(A.DOC_EXTRA && A.DOC_EXTRA.shareLegacy, mostra0, "il link nudo è fissato alla scheda che mostrava prima della prima variante");
+    const bis = A.VARIANTS[A.VARIANTS.length - 1]; bis.state.status = "revisione"; bis.state.statusAt = "2026-12-14";
+    eq(A.sceltaVersioneCondivisa(doc(), {}).id, mostra0, "una nuova Inviata nell'altra variante non sposta il link nudo");
+  } finally { A.saveVersion = sv; A.allineaCloudPoi = ac; }
+  reset();
+}));
+t("Varianti L4 · «Rinomina»: mai due uguali — nascosta se la variante ha un nome, parole chiare se non lo ha; pacchetto e «= uguale a» sulla scheda in vista", () => senzaForeign(() => {
+  reset(); docVar([{ id: "a1", versione: 1, status: "superato" }, { id: "a2", versione: 2 }], "a2");
+  eq(A.varianteRinomineModo(), "implicita", "progetto di oggi: la variante non ha nome");
+  docVar([{ id: "a1", versione: 1, variante: "Con pedana", status: "superato" }, { id: "a2", versione: 2, variante: "Con pedana" }], "a2");
+  eq(A.varianteRinomineModo(), "nome", "variante col nome: «Rinomina…» della versione si nasconde (il nome della versione non si vede più)");
+  docVar([{ id: "t1", versione: undefined, name: "Primo tempo" }, { id: "t2", versione: undefined, name: "Secondo tempo" }], "t1");
+  eq(A.varianteRinomineModo(), "libera", "scheda a nome libero: resta «Rinomina…»");
+  const it = JSON.parse(readFileSync(new URL("../i18n/it.json", import.meta.url), "utf8"));
+  eq([it["barra.diNomeVariante"], it["barra.rinominaVersione"]], ["Dai un nome a questa variante…", "Rinomina questa versione…"], "le parole chiare");
+  const rn = appjs.slice(appjs.indexOf("var rv=menu.querySelector('[data-vm=\"renvar\"]')"), appjs.indexOf("var del=menu.querySelector('[data-vm=\"del\"]')"));
+  ok(/rn\.hidden=\(kv===\"nome\"\)/.test(rn) && /rv\.hidden=\(kv===\"libera\"\)/.test(rn), "il menu nasconde l'una o l'altra");
+  ok(/Variante: \"\+vn\+\"\. Il nome della variante sta in ogni file\./.test(appjs), "pacchetto: «Variante:» quando la variante è impostata");
+  /* «= uguale a»: la scheda in vista della variante, non una Superata nascosta */
+  docVar([{ id: "a1", versione: 1, variante: "Pedana", status: "superato" }, { id: "a3", versione: 3, variante: "Pedana" }, { id: "b4", versione: 4, variante: "Due pedane" }], "b4");
+  const u = A.variantiUguali(); ok(!/v1/.test(String(u.b4 || "")), "«= uguale a» non indica la v1 nascosta nella tendina: " + u.b4);
+  reset();
+}));
+t("Varianti L4 · il «Duplica…» dell'elenco apre «Nuova variante»; l'import e «Duplica come nuovo progetto» non portano il nome della variante", () => {
+  ok(/if\(id===cloudCurrentId\)\{ closeModal\(\); promptNuovaVariante\(\); \}\s*else openProject\(id, function\(\)\{ promptNuovaVariante\(\); \}\);/.test(appjs), "Duplica → nuova variante");
+  reset(); docVar([{ id: "a", versione: 1, variante: "Senza pedana" }], "a");
+  const d = A.docVersioneSola("a", "Nuovo organico"); eq(d.doc.variants[0].state.variante, undefined, "il progetto nuovo parte senza variante");
+  ok(/delete copy\.variante;/.test(appjs.slice(appjs.indexOf("function importaVersioneDaDocumento"), appjs.indexOf("function importaComeNuovaVersione"))), "l'import toglie il nome della variante della scena che arriva da fuori");
+  const it = JSON.parse(readFileSync(new URL("../i18n/it.json", import.meta.url), "utf8")), en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8"));
+  ["var.nuovaTitolo", "var.crea", "var.errEsiste", "barra.nuovaVariante", "tel.menu.nuovaVariante", "lista.dupVersione"].forEach((k) => ok(it[k] && en[k] && it[k] !== en[k], "IT ed EN: " + k));
+});
+t("Varianti L4 · telefono: riga «Variante» (solo con più varianti) e riga «Versione» (solo con più versioni) con le stesse voci del desktop", () => {
+  const html = leggiShell();
+  ok(/id="mVarHead">Variante<\/span><select id="mVariantSel" aria-label="Variante attiva"/.test(html) && /id="mVerHead">Versione<\/span><select id="mVersionSel" aria-label="Versione attiva"/.test(html), "i due selettori");
+  ok(/data-act="var-newvar" id="mVarNewVar">\+ Nuova variante…/.test(html) && /data-act="var-renvar" id="mVarRenVar" hidden>Rinomina la variante…/.test(html), "i due pulsanti");
+  ok(/data-va="var">Nuova variante…<\/button>/.test(html) && /data-vm="renvar">Rinomina la variante…<\/button>/.test(html) && /data-va="imp">Importa una scena…/.test(html) && !/data-vm="newvar"/.test(html) && !/data-vm="imp"/.test(html), "e nel menu desktop: «Nuova variante» e «Importa» solo nel «+ ▾», non più nella tendina");
+  const rvm = appjs.slice(appjs.indexOf("function renderVariantMobile(){"), appjs.indexOf("function promptRenameVariant("));
+  ok(/row\.hidden=!\(gruppi\.length>1\); if\(verRow\) verRow\.hidden=!\(gAtt && gAtt\.idx\.length>1\)/.test(rvm), "le righe compaiono solo quando servono");
+  ok(/var-newvar"\)\{[\s\S]{0,120}promptNuovaVariante\(\)/.test(appjs) && /mver\.addEventListener\("change"/.test(appjs), "il telefono apre la finestra e cambia versione");
+});
 /* ===== SERIE DI MESTIERE (13/12/2026): tre regole di mestiere di serie, SOLO per ciò che nasce da oggi ===== */
 const SERIE_TIPI = ["cantante", "vlnpost", "tromba", "corista", "laptop", "percussioni", "batteria", "bassstand", "tastiera", "vlnpost"];
 const bandaSerie = (dv, extra) => {

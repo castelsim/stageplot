@@ -4990,3 +4990,55 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
 @media (max-width:600px){ .cloudMenu>button{min-height:44px} .cloudFiltro{min-height:40px} }
 /* nel menu il pallino «condiviso» della vecchia riga non serve: l'etichetta dice «(attivo)» e la riga dice «Link attivo» */
 .cloudMenu>button.cloudShareRow::after{content:attr(data-lbl);position:static;width:auto;height:auto;border-radius:0;background:none;border:none;flex:1}
+/* VARIANTI NELL'EDITOR (13/12/2026, lotto 4): una scheda per variante, tendina con le versioni, menu «+ ▾», finestre «Nuova variante» e «Rinomina la variante» */
+.hdr-variants .vtab-car{margin-left:6px;font-size:10px;opacity:.65}
+.hdr-variants .vtab-addm{flex:0 0 auto;height:26px;margin:0 0 0 -2px;padding:0 7px;border:0;border-radius:7px;background:none;color:var(--accent-strong);font:inherit;font-size:14px;line-height:1;cursor:pointer}
+.hdr-variants .vtab-addm:hover{background:var(--accent-tint)}
+.hdr-variants .vtab-addm:focus-visible{outline:none;box-shadow:0 0 0 3px var(--focus-ring)}
+header.bar-compatta .hdr-variants .vtab-car{display:none}
+.var-menu .var-menu-ver{display:flex;flex-direction:column}
+.var-menu .var-menu-ver[hidden]{display:none}
+.var-menu .mi-ver small,.var-all .mi small{color:var(--text-2)}
+.var-all .mi-h{display:block;padding:6px 12px 2px;font-size:11px;font-weight:600;color:var(--text-2);text-transform:none}
+.var-all .mi-sub{padding-left:22px}
+.varNewSp{margin:0 0 12px;font-size:13px;color:var(--text-2);line-height:1.4}
+.dupBox label{display:block;font-size:12px;color:var(--text-2);margin:8px 0 4px}
+.dupBox input[type=text]{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:var(--r-md);padding:11px 12px;font-size:15px;background:var(--surface);color:var(--text)}
+.dupBox [hidden]{display:none}
+.varNewParte{border:0;margin:12px 0 0;padding:0}
+.varNewParte legend{font-size:12px;color:var(--text-2);padding:0;margin-bottom:2px}
+.varNewParte label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--text);margin:4px 0;cursor:pointer}
+.varNewSara{margin:10px 0 0;font-size:13px;color:var(--text-2)}
+.varNewErr{margin:10px 0 0;font-size:13px;color:var(--danger-solid)}
+.varNewAltro{margin:14px 0 0;font-size:12px;text-align:right}
+.varNewAltro a{color:var(--accent-strong)}
+@media (hover:none) and (pointer:coarse){ .hdr-variants .vtab-addm{min-height:44px} .varNewParte label{min-height:44px} .dupBox input[type=text]{min-height:44px} }
+/* Barra a una scheda per variante, stretta: «Tutte (N)» compare solo se serve (da 5 versioni, o quando le schede non ci stanno) */
+.hdr-variants .vtab-all-solo{display:none}
+.hdr-variants.solo-attiva .vtab-all-solo{display:inline-block}
+.hdr-variants.solo-attiva .vtab:not(.on){display:none}
+.hdr-variants.solo-attiva{min-width:max-content;overflow-x:hidden}   /* la sola scheda aperta + «Tutte», intere: la barra non si stringe sotto il suo contenuto */
+/* il titolo del progetto non scende sotto ~96 px sopra i 1100 px (misurato a 1440: «Conce»); sotto resta com'era */
+@media (min-width:1101px) and (max-width:1700px){ header input#titolo{min-width:96px} }
+/* barra compatta con la sola scheda aperta: «+» (Nuova versione) sta già nel menu «▾», si risparmiano ~30 px alla riga alta */
+header.bar-compatta .hdr-variants.solo-attiva .vtab-add{display:none}
+header.bar-compatta .hdr-variants.solo-attiva .vtab-addm{margin-left:0}
+header.bar-compatta .hdr-variants.solo-attiva .vtab-all-t, header.bar-compatta .hdr-variants.solo-attiva .vtab-all-n{display:none}
+.hdr-variants .vtab-all-c{display:none}
+header.bar-compatta .hdr-variants.solo-attiva .vtab-all-c{display:inline}
+@media (max-width:1100px){ header.bar-compatta .hdr-variants.solo-attiva .vtab, header.bar-compatta .hdr-variants.solo-attiva .vtab-all{padding:0 5px} header.bar-compatta .hdr-variants.solo-attiva .vtab-addm{padding:0 4px} header.bar-compatta .hdr-variants.solo-attiva .vtab-st{margin-left:3px} }
+@media (max-width:1100px){ header.bar-compatta .hdr-variants.solo-attiva .vtab-st{display:none} }   /* lo stato si legge nel suo pallino accanto, e nel tooltip */
+header .hdr-variants.solo-attiva .vtab.on{max-width:none}   /* il nome lo accorcia già barraApplica («Nome… · v3»): il taglio a 100 px del CSS mangerebbe proprio il numero */
+
+/* sopra i 1100 px la barra delle varianti non si stringe: cedono prima il titolo (min 96 px) e la pillola del salvataggio; se non basta, solo la scheda aperta */
+@media (min-width:1101px) and (max-width:1700px){ header .hdr-variants:not(.solo-attiva){flex:0 0 auto} }
+/* sotto i 1300 px lo zoom «Adatta» passa nel menu «?» (come il tema): niente controlli uno sotto l'altro */
+#helpMenu .mi-fit{display:none}
+@media (min-width:881px) and (max-width:1300px){ #bFit{display:none} #helpMenu .mi-fit{display:flex} }
+@media (min-width:881px) and (max-width:1300px){ header.bar-compatta .hdr-variants .vtab-add{display:none} header.bar-compatta .hdr-variants .vtab-addm{margin-left:0} }   /* «Nuova versione» sta nel menu «▾» accanto */
+@media (min-width:881px) and (max-width:1300px){ header.bar-compatta .hdr-variants:not(.solo-attiva) .vtab{padding:0 6px} }
+/* sotto i 1100 px il selettore dell'aggancio si accorcia (ellissi) e il gruppo Esporta non lo copre più */
+@media (min-width:881px) and (max-width:1100px){ header #snapSel{width:74px;max-width:74px;text-overflow:ellipsis} header #docLangSel{width:58px} header .snapwrap .snapchev{display:none} header .snapwrap{padding:6px 7px} }
+/* il marchio si riduce al simbolo quando le schede delle varianti non ci stanno (lo decide barraSoloAttiva) */
+header.logo-icona .brand .brand-full{display:none} header.logo-icona .brand .brand-sym{display:block} header.logo-icona .brand{margin-right:4px}
+header.varianti-molte .hdr-variants:not(.solo-attiva) .vtab-add{display:none} header.varianti-molte .hdr-variants .vtab-addm{margin-left:0}
