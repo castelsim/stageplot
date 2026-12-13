@@ -4564,8 +4564,8 @@ body.dark .pdf-export .pdf-exp-foot .mstatus.warn{background:#2a2412;border-colo
 @media(max-width:720px){
   .pdf-export .pdf-scelte .pdf-side-h{display:none}   /* il gruppo ha già aria-label «Contenuto del PDF» */
   .pdf-export #pdfPrimaDi{margin:0}
-  .pdf-export .pdf-prima,.pdf-export #pdfPrimaDi .nudge{padding:5px 8px;font-size:12px;line-height:1.3}
-  .pdf-export .pdf-prima .pdf-prima-riga{padding:2px 0;min-height:0;font-size:12px}
+  .pdf-export .pdf-prima,.pdf-export #pdfPrimaDi .nudge{padding:5px 8px;font-size:13px;line-height:1.3}
+  .pdf-export .pdf-prima .pdf-prima-riga{padding:2px 0;min-height:0;font-size:13px}
   .pdf-export .pdf-sheet{height:134px;--px-prev-h:126px}
   .pdf-export .pdf-exp-foot .mstatus .px-scala{display:none}
   .pdf-export .pdf-exp-foot .mstatus .btn{min-height:0;padding:2px 9px;font-size:12px;vertical-align:baseline}
@@ -4592,13 +4592,13 @@ body.dark .pdf-export .pdf-exp-foot .mstatus.warn{background:#2a2412;border-colo
 @media(max-width:720px){ .pdf-export .pdf-sc b{font-size:12px;white-space:nowrap} }
 
 /* RIFINITURE ESPORTA (24/11): avvisi compatti. Da 2 avvisi in su (classe px-compatti, messa da esportaCompattaAvvisi) il resto del testo sta dietro «Dettagli». */
-.pdf-export .px-det-b{display:none;font:inherit;font-size:12px;font-weight:600;color:var(--accent-strong);background:none;border:0;padding:2px 4px;margin-left:2px;text-decoration:underline;cursor:pointer;min-height:0}
+.pdf-export .px-det-b{display:none;font:inherit;font-size:13px;font-weight:600;color:var(--accent-strong);background:none;border:0;padding:2px 4px;margin-left:2px;text-decoration:underline;cursor:pointer;min-height:0}
 .pdf-export .px-det-b:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .pdf-export.px-compatti .px-det-b{display:inline}
-.pdf-export.px-compatti #pdfFuoriPalco,.pdf-export.px-compatti #pdfPrimaDi{font-size:12px;line-height:1.3}
+.pdf-export.px-compatti #pdfFuoriPalco,.pdf-export.px-compatti #pdfPrimaDi{font-size:13px;line-height:1.3}
 .pdf-export.px-compatti #pdfFuoriPalco{padding:6px 10px}
 .pdf-export.px-compatti #pdfFuoriPalco>div+div{margin-top:4px !important}
-.pdf-export.px-compatti #pdfFuoriPalco .btn{min-height:0;padding:2px 9px;font-size:12px}
+.pdf-export.px-compatti #pdfFuoriPalco .btn{min-height:0;padding:2px 9px;font-size:13px}
 .pdf-export.px-compatti .px-det:not(.aperto){display:none}
 body.dark .pdf-export .px-det-b{color:#6fd3c6}
 /* il piè: «comprende chi sta fuori…» — il «·» è lo stile, e su telefono (dove «Scala risultante» è nascosta) la frase parte da sola */
@@ -5017,6 +5017,23 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
 body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin:14px 0 4px;padding:12px 16px;background:var(--surface);border:1px solid var(--border);border-radius:12px}
 #mActions .m3-invito p{flex:1;min-width:0;margin:0;font-size:14px;line-height:1.4;color:var(--text-2)}
 #mActions .m3-invito-b{flex:0 0 auto;min-height:44px;padding:0 14px;border:1px solid var(--border-strong);border-radius:10px;background:var(--bg);font:600 14px var(--font-ui);color:var(--accent);cursor:pointer}
+
+/* ============ ESPORTA A PULSANTI, lotto 3 (12/12/2026): via le scritte piccole ============
+   Computer: nella finestra Esporta nessun testo sotto i 13 px e, a pannelli chiusi, nessuna frase di spiegazione. Le spiegazioni stanno dentro i pannelli (13 px);
+   i sottotitoli delle due scelte e la riga delle pagine restano per i lettori di schermo (nascosti alla vista). Telefono: lotto 4. */
+.px-nota{display:none}
+.pdf-export:not(.m1) .pdf-exp-hint{display:none}
+.pdf-export:not(.m1) .pdf-sc small,.pdf-export:not(.m1) .pdf-sc-riep{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.pdf-export:not(.m1) .pdf-side-h{font-size:13px}
+.pdf-export:not(.m1) .px-altre-in :is(label,small,.hdr-saved,.lbl-note,.px-dove,.px-nota,.pdf-diff-m,.pdf-all-st,.px-n){font-size:13px}
+.pdf-export:not(.m1) .px-altre-in .px-nota{display:block;color:var(--text-2);line-height:1.35}
+.pdf-export:not(.m1) #pdfFileName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pdf-export:not(.m1) #pdfListaFmt label,.pdf-export:not(.m1) #pdfOutFmt label,.pdf-export:not(.m1) #pdfCambiFmt label{font-size:13px}
+/* avvisi «fuori dal palco» e «Prima di esportare»: anche da soli (senza la classe px-compatti) restano a 13 px, e i loro pulsanti */
+.pdf-export:not(.m1) #pdfFuoriPalco,.pdf-export:not(.m1) #pdfPrimaDi .nudge,.pdf-export:not(.m1) #pdfFuoriPalco .btn,.pdf-export:not(.m1) #pdfPrimaDi .nudge .btn{font-size:13px}
+@media (min-width:881px), (min-width:721px) and (min-height:501px){
+  .pdf-export:not(.m1) .px-corto[open] .px-altre-in{padding:8px 12px;gap:4px}
+}
 
 /* Lotto 1 «Elenco più pulito» (13/12/2026): una sola azione in vista («Apri») + menu «⋯»; filtro «Prove e bozze»; finestra «Duplica…» */
 .cloudAzioni{position:relative}
@@ -7588,6 +7605,8 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
         <details class="px-altre px-corto" id="pxFormato">
           <summary><span data-t="esporta.formatoEScala">Formato e scala</span><span class="px-n" id="pxFormatoN" hidden></span></summary>
           <div class="px-altre-in px-sez">
+          <!-- lotto 3 (12/12/2026): la frase «Stampa a 100%» non sta più in testa alla finestra: sta qui, dove si sceglie la scala -->
+          <div class="px-nota" id="pxNotaScala" data-t="esporta.stampaA100Dimensioni">Stampa a 100% / dimensioni reali</div>
           <div class="px-riga">
             <div class="px-col">
 <div>
@@ -7622,7 +7641,7 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
         <div id="pdfScaleCustomRow" hidden style="display:flex;align-items:center;gap:6px;margin-top:6px">
           <span style="font-size:13px;color:var(--text-2)">1:</span>
           <input aria-label="Scala personalizzata" data-t-aria-label="esporta.scalaPersonalizzata" type="number" id="pdfScaleCustom" min="10" max="500" step="1" value="75" style="width:82px" inputmode="numeric">
-          <span style="font-size:12px;color:var(--text-3)">(10–500)</span>
+          <span style="font-size:13px;color:var(--text-3)">(10–500)</span>
         </div>
           <div class="px-riga px-riga-top">
         <div class="px-col" id="pdfOrientCol">

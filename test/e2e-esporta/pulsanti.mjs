@@ -138,6 +138,32 @@ for (const [nome, vista] of Object.entries(VISTE)) {
   await ctx.close();
 }
 
+
+/* LOTTO 3 (12/12/2026): sul computer nessun testo sotto i 13 px nella finestra Esporta (pannelli chiusi e ognuno aperto, ogni scheda di «Altre opzioni»); a pannelli chiusi nessuna frase di spiegazione */
+for (const [nome, vista] of [["1280×720", [1280, 720, false]], ["1440×900", [1440, 900, false]]]) {
+  const { ctx, p } = await pagina(b, vista);
+  const piccole = () => p.evaluate(() => { const card = document.querySelector("#pdfModal .pdf-export"), out = [], w = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+    for (let t = w.nextNode(); t; t = w.nextNode()) { const e = t.parentElement, tx = t.textContent.trim(); if (!tx || !e.getClientRects().length || getComputedStyle(e).visibility === "hidden" || e.closest("#pdfPreview") || ["OPTION", "SCRIPT", "STYLE"].includes(e.tagName) || e.getBoundingClientRect().width <= 2) continue;
+      const fs = parseFloat(getComputedStyle(e).fontSize); if (fs < 13) out.push(fs + "px «" + tx.slice(0, 30) + "»"); } return out; });
+  const frasi = () => p.evaluate(() => { let n = 0; document.querySelectorAll("#pdfModal .pdf-exp-side :is(small,.hdr-saved,.px-nota,.lbl-note,.pdf-sc-riep,.pdf-exp-hint)").forEach((e) => { if (e.getClientRects().length && e.getBoundingClientRect().width > 2 && !e.closest("details:not([open])")) n += e.textContent.trim().split(/\s+/).filter(Boolean).length; }); return n; });
+  for (const [scena, fn] of [["primo PDF", async () => { await monta(p, "base"); }], ["revisione v3", async () => { await scenaRevisione(p); }],
+    ["avvisi e scala 1:N", async () => { await scenaRevisione(p); await p.evaluate(() => { const a = addItem("wedge", { x: 99999, y: 99999 }, true); if (a) Object.assign(a, { x: 99999, y: 99999 }); const b2 = addItem("cantante", { x: 99000, y: 99000 }, true); if (b2) Object.assign(b2, { x: 99000, y: 99000 }); const sc = document.getElementById("pdfScale"); sc.value = "custom"; sc.dispatchEvent(new Event("change", { bubbles: true })); window.openPdfExportModal(); }); await p.waitForTimeout(500);
+      const v = await p.evaluate(() => ({ cu: !!document.getElementById("pdfScaleCustom") && document.getElementById("pdfScaleCustom").getClientRects().length > 0, fp: !!document.getElementById("pdfFuoriPalco") && document.getElementById("pdfFuoriPalco").getClientRects().length > 0, pd: !!document.getElementById("pdfPrimaDi") && document.getElementById("pdfPrimaDi").getClientRects().length > 0 })); ok(v.cu && v.fp, nome + ": scena avvisi: scala 1:N e avviso fuori palco in vista (" + JSON.stringify(v) + ")"); }]]) {
+    await fn();
+    let l = await piccole(); ok(l.length === 0, nome + " " + scena + ", pannelli chiusi: nessuna scritta sotto 13 px" + (l.length ? " — " + l.slice(0, 5).join(" | ") : ""));
+    const fr = await frasi(); ok(fr <= 25, nome + " " + scena + ", pannelli chiusi: al più 25 parole di spiegazione nella colonna (" + fr + ")");
+    for (const id of ["pxFormato", "pxNomeVer", "pdfDiff", "pdfAltre", "pdfAltriFile"]) {
+      if (id === "pdfDiff" && scena === "primo PDF") continue;
+      await p.evaluate((id) => document.querySelector("#" + id + ">summary").click(), id); await p.waitForTimeout(200);
+      const k = id === "pdfAltre" ? 3 : 1;
+      for (let i = 0; i < k; i++) { if (id === "pdfAltre") await p.evaluate((i) => document.querySelectorAll(".px-tabs [role=tab]")[i].click(), i); await p.waitForTimeout(100);
+        l = await piccole(); ok(l.length === 0, nome + " " + scena + ", «" + id + (id === "pdfAltre" ? " scheda " + i : "") + "» aperto: nessuna scritta sotto 13 px" + (l.length ? " — " + l.slice(0, 5).join(" | ") : "")); }
+      await p.evaluate((id) => document.querySelector("#" + id + " .px-tabs-fatto").click(), id);
+    }
+  }
+  ok(p.__err.length === 0, nome + ": console pulita " + p.__err.join(" | ")); await ctx.close();
+}
+
 /* «Copia testo» copia lo stesso testo di prima; ogni voce di «Altri file» parte ancora */
 {
   const { ctx, p } = await pagina(b, [1440, 900, false]); await scenaRevisione(p);
@@ -180,9 +206,9 @@ for (const [nome, vista] of Object.entries(VISTE)) {
 /* misure di INVENTARIO § 7 */
 if (MISURE) {
   const conta = () => { const card = document.querySelector("#pdfModal .pdf-export"), picc = [], parole = { n: 0 };
-    const sk = (e) => e.closest("#pdfPreview") || e.closest("[hidden]") || e.closest("details:not([open])>:not(summary)") || e.closest(".sr-only");
+    const sk = (e) => e.closest("#pdfPreview") || e.closest("details:not([open])>:not(summary)") || e.closest(".sr-only");
     const w = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
-    for (let t = w.nextNode(); t; t = w.nextNode()) { const e = t.parentElement, tx = t.textContent.trim(); if (!tx || !e.getClientRects().length || getComputedStyle(e).visibility === "hidden" || sk(e)) continue;
+    for (let t = w.nextNode(); t; t = w.nextNode()) { const e = t.parentElement, tx = t.textContent.trim(); if (!tx || !e.getClientRects().length || getComputedStyle(e).visibility === "hidden" || sk(e) || e.getBoundingClientRect().width <= 2) continue;
       if (e.closest("#pdfPreview") || e.tagName === "OPTION" || e.tagName === "SCRIPT" || e.tagName === "STYLE") continue; const fs = parseFloat(getComputedStyle(e).fontSize); if (fs < 13) { picc.push(fs + "px " + tx.slice(0, 40)); parole.n += tx.split(/\s+/).length; } }
     const body = card.querySelector(".pdf-exp-body");
     return { piccole: picc.length, parole: parole.n, scorr: body.scrollHeight - body.clientHeight, esempi: picc.slice(0, 20), clic: 2 }; };
@@ -190,6 +216,7 @@ if (MISURE) {
     const { ctx, p } = await pagina(b, vista);
     await monta(p, "base"); const a = await p.evaluate(conta); console.log("MISURA " + nome + " primo PDF:", JSON.stringify({ piccole: a.piccole, parole: a.parole, scorrimento: a.scorr, clicPerPdf: a.clic })); a.esempi.forEach((x) => console.log("   · " + x));
     await scenaRevisione(p); const r = await p.evaluate(conta); console.log("MISURA " + nome + " revisione v3:", JSON.stringify({ piccole: r.piccole, parole: r.parole, scorrimento: r.scorr, clicPerPdf: r.clic })); r.esempi.forEach((x) => console.log("   · " + x));
+    for (const id of ["pxFormato", "pxNomeVer", "pdfDiff", "pdfAltre", "pdfAltriFile"]) { await p.evaluate((id) => document.querySelector("#" + id + ">summary").click(), id); await p.waitForTimeout(200); const m = await p.evaluate(conta); console.log("MISURA " + nome + " revisione, aperto " + id + ":", JSON.stringify({ piccole: m.piccole, parole: m.parole })); m.esempi.forEach((x) => console.log("   · " + x)); await p.evaluate((id) => document.querySelector("#" + id + " .px-tabs-fatto").click(), id); }
     await ctx.close();
   }
 }
