@@ -6384,6 +6384,60 @@ function invitoCasaDecidi(o){   /* → "ios" | "android" | null */
   if(o.android) return "android";
   return null;
 }
+/* «MENU E CATALOGO ESSENZIALI SUL TELEFONO» — M3 del progetto mobile (12/12/2026). Principio di Simone (09/12): sul telefono si fa il palco con
+   icone e musicisti; cablaggi, luci, elettrico e funzioni avanzate stanno sul computer, con un invito. Qui si decide COSA SI VEDE: i nodi restano
+   tutti nel DOM (si nascondono con la classe `m3-nascosta`, mai rimossi: l'avvio li cerca per id). Regola «non si nasconde ciò che è già in uso»:
+   una voce o una categoria resta se il progetto la usa già. Sopra la soglia del telefono (stessa di Esporta: ≤720 px, o ≤880 in orizzontale basso)
+   non si nasconde niente: iPad = computer. Solo interfaccia: nessun dato, PDF o progetto cambia.
+   `o`: {telefono, versioni (n), stato, disegno (qualcuno ha già «In piedi» o «Strumento»), lingua, unita, snap, scaletta, cambi, area, ripristini (n), funzioni (n), categorie {nome: n elementi}}
+   → {menu:{chiave:true|false}, cat:{categoria:true|false}} (true = si vede) */
+var M3_MENU=["versioni","disegno","lingua","unita","aggancio","scaletta","cambi","area","ripristino","ipotesi","manca","funzioni"];
+var M3_CAT_NASCOSTE=["Audio","Luci e video","Elettrico","Dispositivi","Allestimento"];
+function telefonoMostraDecidi(o){
+  var r={menu:{}, cat:{}}; o=o||{};
+  M3_MENU.forEach(function(k){ r.menu[k]=true; });
+  M3_CAT_NASCOSTE.forEach(function(c){ r.cat[c]=true; });
+  if(!o.telefono) return r;
+  r.menu.versioni   = (o.versioni|0)>1 || (!!o.stato && o.stato!=="bozza");
+  r.menu.disegno    = !!o.disegno;   /* il Seduto/In piedi di tutto il progetto: solo se qualcuno ha già un disegno diverso dal solito; per il singolo musicista resta nel suo pannello */
+  r.menu.lingua     = !!o.lingua && o.lingua!=="it";
+  r.menu.unita      = !!o.unita && o.unita!=="m";
+  r.menu.aggancio   = !!o.snap && o.snap!=="obj";
+  r.menu.scaletta   = !!o.scaletta;
+  r.menu.cambi      = !!o.cambi;
+  r.menu.area       = !!o.area;
+  r.menu.ripristino = (o.ripristini|0)>0;
+  r.menu.ipotesi    = false;
+  r.menu.manca      = false;
+  r.menu.funzioni   = (o.funzioni|0)>0;
+  M3_CAT_NASCOSTE.forEach(function(c){ r.cat[c]=!!(o.categorie && (o.categorie[c]|0)>0); });
+  return r;
+}
+var M3_Q="(max-width:720px), (max-width:880px) and (max-height:500px)";
+function m3Telefono(){ try{ return !!window.matchMedia(M3_Q).matches; }catch(_e){ return false; } }
+function m3Dati(tel){
+  var o={telefono:tel, categorie:{}, disegno:false}; if(!tel) return o;
+  try{
+    ((state && state.items)||[]).forEach(function(it){ var c=catOf(it.type); o.categorie[c]=(o.categorie[c]||0)+1; if(hasLookToggle(it) && (it.look || it.posa==="piedi")) o.disegno=true; });
+    if(state.lookDefault==="schematico") o.disegno=true;
+    o.versioni=VARIANTS.length; o.stato=state.status||"bozza";
+    if(typeof docLingua==="function") o.lingua=docLingua();
+    if(typeof docUnita==="function") o.unita=docUnita();
+    o.snap=snapMode;
+    o.scaletta=!!scalettaRigaBreve(); o.cambi=cambiLista().length>0; o.area=!!state.printFrame;
+    o.ripristini=loadVersions().length;
+    o.funzioni=FUNZIONI.filter(function(f){ return funzOn(f.id); }).length;
+  }catch(_e){}
+  return o;
+}
+function m3Applica(){
+  var tel=m3Telefono(), r=telefonoMostraDecidi(m3Dati(tel));
+  document.body.classList.toggle("m3-tel", tel);
+  Array.prototype.forEach.call(document.querySelectorAll("[data-m3]"), function(e){ e.classList.toggle("m3-nascosta", r.menu[e.getAttribute("data-m3")]===false); });
+  Array.prototype.forEach.call(document.querySelectorAll("#catWrap [data-cat]"), function(e){ e.classList.toggle("m3-nascosta", r.cat[e.getAttribute("data-cat")]===false); });
+  return r;
+}
+(function(){ try{ var mq=window.matchMedia(M3_Q); if(mq.addEventListener) mq.addEventListener("change", m3Applica); else if(mq.addListener) mq.addListener(m3Applica); }catch(_e){} window.addEventListener("resize", m3Applica); })();
 var invitoCasaPrompt=null, invitoCasaEsportato=false, invitoCasaInSessione=false, invitoCasaPersistFatto=false;
 function invitoCasaLeggi(){ try{ return localStorage.getItem(INVITO_CASA_KEY); }catch(e){ return null; } }
 function invitoCasaScrivi(v){ try{ localStorage.setItem("sp_invitoCasa", v); }catch(e){} }   /* chiave scritta per esteso: la cerca il test dell'uscita */
@@ -28813,6 +28867,7 @@ function catRilingua(){
         body.appendChild(more); body.appendChild(rest);
       }
     }
+    head.dataset.cat=c; body.dataset.cat=c;   /* M3: marcatori per nascondere la categoria sul telefono (classe m3-nascosta, nodi intatti) */
     head.innerHTML='<span class="caret">▸</span>'
       +'<span class="cat-name" data-cn="'+esc(c)+'">'+esc(catTr(c))+'</span>'
       +'<span class="count">'+n+'</span>';
@@ -30017,7 +30072,7 @@ function renderMobileList(){
      punto, scorrere l'elenco lo chiudeva. La presa torna la striscia in cima, come per gli altri fogli. */
   (function(){ var ms=document.getElementById("mActions");
     if(ms) chiudiTrascinandoCheScorre(ms, closeAll); })();   /* da ovunque, come chiesto il 02/09 (14/09) */
-  function openCatalog(){ closeAll(); if(window.__renderRecenti) window.__renderRecenti(); cat.classList.add("open"); bd.classList.add("show"); syncDrawerA11y(); }
+  function openCatalog(){ closeAll(); m3Applica(); if(window.__renderRecenti) window.__renderRecenti(); cat.classList.add("open"); bd.classList.add("show"); syncDrawerA11y(); }
   bd.addEventListener("click", closeAll);
   window.openDrawer=function(which){ if(which==="cat") openCatalog(); else closeAll(); };
   /* elenco degli elementi (dock «Elementi»): si apre sempre rifatto, e ogni comando lo rifà */
@@ -30077,6 +30132,7 @@ function renderMobileList(){
     if(cr){ cr.hidden=!caviUnitiDisponibile(); cr.setAttribute("aria-checked", caviUnitiStato().on===true ? "true" : "false"); }
     syncSnapSelects();
     if(window.syncDisegnoMenu) window.syncDisegnoMenu();
+    m3Applica();   /* M3: cosa si vede nel menu del telefono */
   }
   window.renderMobileMenu=renderMobileMenu;
   function toggleMobileMenu(on){ if(!mSheet) return; if(on) renderMobileMenu(); mSheet.classList.toggle("open", on); bd.classList.toggle("show", !!on); syncDrawerA11y(); }
