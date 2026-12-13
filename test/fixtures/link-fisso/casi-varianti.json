@@ -1,0 +1,680 @@
+[
+ {
+  "nome": "due varianti: la v5 inviata di B non tocca il link di A (nessun avviso)",
+  "doc": {
+   "_doc": 1,
+   "active": "b2",
+   "variants": [
+    {
+     "id": "a1",
+     "name": "Con pedana",
+     "state": {
+      "status": "revisione",
+      "label": "state-a1",
+      "versione": 3,
+      "variante": "Con pedana"
+     }
+    },
+    {
+     "id": "b1",
+     "name": "Senza pedana",
+     "state": {
+      "status": "revisione",
+      "label": "state-b1",
+      "versione": 4,
+      "variante": "Senza pedana"
+     }
+    },
+    {
+     "id": "b2",
+     "name": "Senza pedana",
+     "state": {
+      "status": "revisione",
+      "label": "state-b2",
+      "versione": 5,
+      "variante": "Senza pedana"
+     }
+    }
+   ],
+   "shareLinks": {
+    "AAAAAAAAAAAAAAAAAAAAAA": {
+     "v": "a1",
+     "at": "2026-12-13"
+    },
+    "BBBBBBBBBBBBBBBBBBBBBB": {
+     "v": "b1",
+     "at": "2026-12-13"
+    }
+   }
+  },
+  "chiave": "AAAAAAAAAAAAAAAAAAAAAA",
+  "atteso": {
+   "id": "a1",
+   "piuRecente": false
+  }
+ },
+ {
+  "nome": "due varianti: il link della v4 di B vede l'avviso per la v5 di B",
+  "doc": {
+   "_doc": 1,
+   "active": "b2",
+   "variants": [
+    {
+     "id": "a1",
+     "name": "Con pedana",
+     "state": {
+      "status": "revisione",
+      "label": "state-a1",
+      "versione": 3,
+      "variante": "Con pedana"
+     }
+    },
+    {
+     "id": "b1",
+     "name": "Senza pedana",
+     "state": {
+      "status": "revisione",
+      "label": "state-b1",
+      "versione": 4,
+      "variante": "Senza pedana"
+     }
+    },
+    {
+     "id": "b2",
+     "name": "Senza pedana",
+     "state": {
+      "status": "revisione",
+      "label": "state-b2",
+      "versione": 5,
+      "variante": "Senza pedana"
+     }
+    }
+   ],
+   "shareLinks": {
+    "AAAAAAAAAAAAAAAAAAAAAA": {
+     "v": "a1",
+     "at": "2026-12-13"
+    },
+    "BBBBBBBBBBBBBBBBBBBBBB": {
+     "v": "b1",
+     "at": "2026-12-13"
+    }
+   }
+  },
+  "chiave": "BBBBBBBBBBBBBBBBBBBBBB",
+  "atteso": {
+   "id": "b1",
+   "piuRecente": true
+  }
+ },
+ {
+  "nome": "due varianti: la v5 di B (la più nuova della sua variante) non ha avviso",
+  "doc": {
+   "_doc": 1,
+   "active": "b2",
+   "variants": [
+    {
+     "id": "a1",
+     "name": "Con pedana",
+     "state": {
+      "status": "revisione",
+      "label": "state-a1",
+      "versione": 3,
+      "variante": "Con pedana"
+     }
+    },
+    {
+     "id": "b1",
+     "name": "Senza pedana",
+     "state": {
+      "status": "revisione",
+      "label": "state-b1",
+      "versione": 4,
+      "variante": "Senza pedana"
+     }
+    },
+    {
+     "id": "b2",
+     "name": "Senza pedana",
+     "state": {
+      "status": "revisione",
+      "label": "state-b2",
+      "versione": 5,
+      "variante": "Senza pedana"
+     }
+    }
+   ],
+   "shareLinks": {
+    "AAAAAAAAAAAAAAAAAAAAAA": {
+     "v": "a1",
+     "at": "2026-12-13"
+    },
+    "BBBBBBBBBBBBBBBBBBBBBB": {
+     "v": "b2",
+     "at": "2026-12-13"
+    }
+   }
+  },
+  "chiave": "BBBBBBBBBBBBBBBBBBBBBB",
+  "atteso": {
+   "id": "b2",
+   "piuRecente": false
+  }
+ },
+ {
+  "nome": "stessa variante scritta con maiuscole e spazi diversi: conta come la stessa",
+  "doc": {
+   "_doc": 1,
+   "active": "b2",
+   "variants": [
+    {
+     "id": "b1",
+     "name": "x",
+     "state": {
+      "status": "revisione",
+      "label": "state-b1",
+      "versione": 4,
+      "variante": "Senza pedana"
+     }
+    },
+    {
+     "id": "b2",
+     "name": "x",
+     "state": {
+      "status": "revisione",
+      "label": "state-b2",
+      "versione": 5,
+      "variante": "  SENZA PEDANA "
+     }
+    }
+   ],
+   "shareLinks": {
+    "BBBBBBBBBBBBBBBBBBBBBB": {
+     "v": "b1",
+     "at": "2026-12-13"
+    }
+   }
+  },
+  "chiave": "BBBBBBBBBBBBBBBBBBBBBB",
+  "atteso": {
+   "id": "b1",
+   "piuRecente": true
+  }
+ },
+ {
+  "nome": "una Bozza più nuova nella stessa variante non conta",
+  "doc": {
+   "_doc": 1,
+   "active": "b2",
+   "variants": [
+    {
+     "id": "b1",
+     "name": "x",
+     "state": {
+      "status": "revisione",
+      "label": "state-b1",
+      "versione": 4,
+      "variante": "Senza pedana"
+     }
+    },
+    {
+     "id": "b2",
+     "name": "x",
+     "state": {
+      "status": "bozza",
+      "label": "state-b2",
+      "versione": 5,
+      "variante": "Senza pedana"
+     }
+    }
+   ],
+   "shareLinks": {
+    "BBBBBBBBBBBBBBBBBBBBBB": {
+     "v": "b1",
+     "at": "2026-12-13"
+    }
+   }
+  },
+  "chiave": "BBBBBBBBBBBBBBBBBBBBBB",
+  "atteso": {
+   "id": "b1",
+   "piuRecente": false
+  }
+ },
+ {
+  "nome": "versione Superata: l'avviso resta anche se la sua variante non ha altro di nuovo",
+  "doc": {
+   "_doc": 1,
+   "active": "a1",
+   "variants": [
+    {
+     "id": "b1",
+     "name": "x",
+     "state": {
+      "status": "superato",
+      "label": "state-b1",
+      "versione": 4,
+      "variante": "Senza pedana"
+     }
+    },
+    {
+     "id": "a1",
+     "name": "y",
+     "state": {
+      "status": "revisione",
+      "label": "state-a1",
+      "versione": 5,
+      "variante": "Con pedana"
+     }
+    }
+   ],
+   "shareLinks": {
+    "BBBBBBBBBBBBBBBBBBBBBB": {
+     "v": "b1",
+     "at": "2026-12-13"
+    }
+   }
+  },
+  "chiave": "BBBBBBBBBBBBBBBBBBBBBB",
+  "atteso": {
+   "id": "b1",
+   "piuRecente": true
+  }
+ },
+ {
+  "nome": "variante principale (senza nome) e variante con nome: la più nuova con nome non crea avviso alla principale",
+  "doc": {
+   "_doc": 1,
+   "active": "n1",
+   "variants": [
+    {
+     "id": "p1",
+     "name": "Versione 2",
+     "state": {
+      "status": "revisione",
+      "label": "state-p1",
+      "versione": 2
+     }
+    },
+    {
+     "id": "n1",
+     "name": "Con pedana",
+     "state": {
+      "status": "revisione",
+      "label": "state-n1",
+      "versione": 5,
+      "variante": "Con pedana"
+     }
+    }
+   ],
+   "shareLinks": {
+    "AAAAAAAAAAAAAAAAAAAAAA": {
+     "v": "p1",
+     "at": "2026-12-13"
+    }
+   }
+  },
+  "chiave": "AAAAAAAAAAAAAAAAAAAAAA",
+  "atteso": {
+   "id": "p1",
+   "piuRecente": false
+  }
+ },
+ {
+  "nome": "variante principale: una versione più nuova senza nome di variante crea l'avviso (come oggi)",
+  "doc": {
+   "_doc": 1,
+   "active": "n1",
+   "variants": [
+    {
+     "id": "p1",
+     "name": "Versione 2",
+     "state": {
+      "status": "revisione",
+      "label": "state-p1",
+      "versione": 2
+     }
+    },
+    {
+     "id": "p2",
+     "name": "Versione 3",
+     "state": {
+      "status": "revisione",
+      "label": "state-p2",
+      "versione": 3
+     }
+    },
+    {
+     "id": "n1",
+     "name": "Con pedana",
+     "state": {
+      "status": "revisione",
+      "label": "state-n1",
+      "versione": 9,
+      "variante": "Con pedana"
+     }
+    }
+   ],
+   "shareLinks": {
+    "AAAAAAAAAAAAAAAAAAAAAA": {
+     "v": "p1",
+     "at": "2026-12-13"
+    }
+   }
+  },
+  "chiave": "AAAAAAAAAAAAAAAAAAAAAA",
+  "atteso": {
+   "id": "p1",
+   "piuRecente": true
+  }
+ },
+ {
+  "nome": "nomi liberi senza numero: Primo e Secondo tempo non si superano",
+  "doc": {
+   "_doc": 1,
+   "active": "t2",
+   "variants": [
+    {
+     "id": "t1",
+     "name": "Primo tempo",
+     "state": {
+      "status": "revisione"
+     }
+    },
+    {
+     "id": "t2",
+     "name": "Secondo tempo",
+     "state": {
+      "status": "revisione"
+     }
+    }
+   ],
+   "shareLinks": {
+    "AAAAAAAAAAAAAAAAAAAAAA": {
+     "v": "t1",
+     "at": "2026-12-13"
+    }
+   }
+  },
+  "chiave": "AAAAAAAAAAAAAAAAAAAAAA",
+  "atteso": {
+   "id": "t1",
+   "piuRecente": false
+  }
+ },
+ {
+  "nome": "nomi liberi con numero esplicito stanno nella principale: v3 libera ha l'avviso per v4",
+  "doc": {
+   "_doc": 1,
+   "active": "p2",
+   "variants": [
+    {
+     "id": "p1",
+     "name": "Pedana unica",
+     "state": {
+      "status": "revisione",
+      "label": "state-p1",
+      "versione": 3
+     }
+    },
+    {
+     "id": "p2",
+     "name": "Due pedane",
+     "state": {
+      "status": "revisione",
+      "label": "state-p2",
+      "versione": 4
+     }
+    }
+   ],
+   "shareLinks": {
+    "AAAAAAAAAAAAAAAAAAAAAA": {
+     "v": "p1",
+     "at": "2026-12-13"
+    }
+   }
+  },
+  "chiave": "AAAAAAAAAAAAAAAAAAAAAA",
+  "atteso": {
+   "id": "p1",
+   "piuRecente": true
+  }
+ },
+ {
+  "nome": "nome di variante scritto = nome libero senza numero di un'altra scheda: restano separate",
+  "doc": {
+   "_doc": 1,
+   "active": "n1",
+   "variants": [
+    {
+     "id": "t1",
+     "name": "Con pedana",
+     "state": {
+      "status": "revisione"
+     }
+    },
+    {
+     "id": "n1",
+     "name": "Con pedana",
+     "state": {
+      "status": "revisione",
+      "label": "state-n1",
+      "versione": 5,
+      "variante": "Con pedana"
+     }
+    }
+   ],
+   "shareLinks": {
+    "AAAAAAAAAAAAAAAAAAAAAA": {
+     "v": "t1",
+     "at": "2026-12-13"
+    }
+   }
+  },
+  "chiave": "AAAAAAAAAAAAAAAAAAAAAA",
+  "atteso": {
+   "id": "t1",
+   "piuRecente": false
+  }
+ },
+ {
+  "nome": "legacy nudo con shareLegacy fermo su una variante: serve quella, avviso solo nella sua variante",
+  "doc": {
+   "_doc": 1,
+   "active": "b2",
+   "variants": [
+    {
+     "id": "a1",
+     "name": "Con pedana",
+     "state": {
+      "status": "revisione",
+      "label": "state-a1",
+      "versione": 3,
+      "variante": "Con pedana"
+     }
+    },
+    {
+     "id": "b1",
+     "name": "Senza pedana",
+     "state": {
+      "status": "revisione",
+      "label": "state-b1",
+      "versione": 4,
+      "variante": "Senza pedana"
+     }
+    },
+    {
+     "id": "b2",
+     "name": "Senza pedana",
+     "state": {
+      "status": "revisione",
+      "label": "state-b2",
+      "versione": 5,
+      "variante": "Senza pedana"
+     }
+    }
+   ],
+   "shareLegacy": "a1"
+  },
+  "chiave": null,
+  "atteso": {
+   "id": "a1",
+   "piuRecente": false
+  }
+ },
+ {
+  "nome": "legacy nudo senza shareLegacy: l'ultima Inviata del progetto, come oggi (la v5 di B), senza avviso",
+  "doc": {
+   "_doc": 1,
+   "active": "b2",
+   "variants": [
+    {
+     "id": "a1",
+     "name": "Con pedana",
+     "state": {
+      "status": "revisione",
+      "label": "state-a1",
+      "versione": 3,
+      "variante": "Con pedana"
+     }
+    },
+    {
+     "id": "b1",
+     "name": "Senza pedana",
+     "state": {
+      "status": "revisione",
+      "label": "state-b1",
+      "versione": 4,
+      "variante": "Senza pedana"
+     }
+    },
+    {
+     "id": "b2",
+     "name": "Senza pedana",
+     "state": {
+      "status": "revisione",
+      "label": "state-b2",
+      "versione": 5,
+      "variante": "Senza pedana"
+     }
+    }
+   ]
+  },
+  "chiave": null,
+  "atteso": {
+   "id": "b2",
+   "piuRecente": false
+  }
+ },
+ {
+  "nome": "legacy nudo, progetto senza campo variante (di oggi): invariato",
+  "doc": {
+   "_doc": 1,
+   "active": "a2",
+   "variants": [
+    {
+     "id": "a1",
+     "name": "Versione 1",
+     "state": {
+      "status": "revisione",
+      "label": "state-a1",
+      "versione": 1
+     }
+    },
+    {
+     "id": "a2",
+     "name": "Versione 2",
+     "state": {
+      "status": "revisione",
+      "label": "state-a2",
+      "versione": 2
+     }
+    }
+   ],
+   "shareLegacy": "a1"
+  },
+  "chiave": null,
+  "atteso": {
+   "id": "a1",
+   "piuRecente": true
+  }
+ },
+ {
+  "nome": "variante con nome vuoto o solo spazi = come se mancasse (principale)",
+  "doc": {
+   "_doc": 1,
+   "active": "p2",
+   "variants": [
+    {
+     "id": "p1",
+     "name": "Versione 1",
+     "state": {
+      "status": "revisione",
+      "label": "state-p1",
+      "versione": 1,
+      "variante": "   "
+     }
+    },
+    {
+     "id": "p2",
+     "name": "Versione 2",
+     "state": {
+      "status": "revisione",
+      "label": "state-p2",
+      "versione": 2
+     }
+    }
+   ],
+   "shareLinks": {
+    "AAAAAAAAAAAAAAAAAAAAAA": {
+     "v": "p1",
+     "at": "2026-12-13"
+    }
+   }
+  },
+  "chiave": "AAAAAAAAAAAAAAAAAAAAAA",
+  "atteso": {
+   "id": "p1",
+   "piuRecente": true
+  }
+ },
+ {
+  "nome": "campo variante non testo: ignorato",
+  "doc": {
+   "_doc": 1,
+   "active": "p2",
+   "variants": [
+    {
+     "id": "p1",
+     "name": "Versione 1",
+     "state": {
+      "status": "revisione",
+      "label": "state-p1",
+      "versione": 1,
+      "variante": 7
+     }
+    },
+    {
+     "id": "p2",
+     "name": "Versione 2",
+     "state": {
+      "status": "revisione",
+      "label": "state-p2",
+      "versione": 2
+     }
+    }
+   ],
+   "shareLinks": {
+    "AAAAAAAAAAAAAAAAAAAAAA": {
+     "v": "p1",
+     "at": "2026-12-13"
+    }
+   }
+  },
+  "chiave": "AAAAAAAAAAAAAAAAAAAAAA",
+  "atteso": {
+   "id": "p1",
+   "piuRecente": true
+  }
+ }
+]

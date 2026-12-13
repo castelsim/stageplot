@@ -179,6 +179,21 @@ function numeroVisibile(v: JsonRecord, i: number): number {
   return !nome || NOME_DI_SERIE_RE.test(nome) ? i + 1 : 0;
 }
 
+/**
+ * Variante di una scheda (13/12/2026, lotto 3): chiave di confronto per «Superata» e «versione più recente», che contano
+ * SOLO fra schede della stessa variante. Gemella di `varianteDi` in index.template.html (stesse fixture).
+ * - `state.variante` scritta (spazi tolti, ≤60, maiuscole ignorate) → «n:<nome>»;
+ * - altrimenti nome di serie o numero esplicito → «» (variante principale: tutti i progetti di oggi);
+ * - altrimenti nome libero senza numero → «l:<nome>» (variante a sé).
+ */
+export function varianteDi(v: JsonRecord, i: number): string {
+  const st = isRecord(v.state) ? v.state : {};
+  const nm = typeof st.variante === "string" ? st.variante.trim().slice(0, 60).toLowerCase() : "";
+  if (nm) return "n:" + nm;
+  if (numeroVisibile(v, i) > 0) return "";
+  return "l:" + String(v.name ?? "").trim().toLowerCase();
+}
+
 function statoDi(v: JsonRecord): string {
   return isRecord(v.state) && typeof v.state.status === "string" ? v.state.status : "bozza";
 }
@@ -228,12 +243,12 @@ export function sceltaVersioneCondivisa(
   if (!scelta) return { id: typeof doc.active === "string" ? doc.active : null, piuRecente: false };
 
   const idx = vars.indexOf(scelta);
-  const mio = numeroVisibile(scelta, idx);
+  const mio = numeroVisibile(scelta, idx), laSua = varianteDi(scelta, idx);
   const piuRecente = statoDi(scelta) === "superato" ||
     (mio > 0 && vars.some((v, i) => {
       if (v === scelta) return false;
       const s = statoDi(v);
-      return (s === "revisione" || s === "approvato") && numeroVisibile(v, i) > mio;
+      return (s === "revisione" || s === "approvato") && varianteDi(v, i) === laSua && numeroVisibile(v, i) > mio;
     }));
   return { id: scelta.id as string, piuRecente };
 }
