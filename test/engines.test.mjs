@@ -4097,8 +4097,8 @@ t("Scale rifiniture: unità del documento — alzata e altezza della scala in pi
   A.state.docUnits = "both";
   eq(A.scalaDescrizione(s), "2 gradini + pedana, 3 alzate da 20 cm (8\"), corrimano consigliato", "metri+piedi");
   ok(/scala h60 \(2'\)/.test(dist().replace(/ 0"/g, "")) && /da 20 cm \(8/.test(dist()), "distinta m+ft: " + dist().slice(0, 300));
-  delete A.state.docUnits; A.state.docLang = "en";
-  eq(A.scalaDescrizione(mk(50)), "2 gradini + pedana, 3 alzate da 16.7 cm, corrimano consigliato", "inglese: punto decimale");
+  delete A.state.docUnits; const s50 = mk(50); A.state.docLang = "en";   /* mk() fa reset(), che toglie la lingua: si imposta dopo */
+  eq(A.scalaDescrizione(s50), "2 gradini + pedana, 3 alzate da 16.7 cm, corrimano consigliato", "inglese: punto decimale");
   delete A.state.docLang; reset();
 });
 /* ═══ LEGENDA DELLE PEDANE NEL CARTIGLIO (12/11/2026, dalle mail di produzione: la quota «LxP hH» è la convenzione di
