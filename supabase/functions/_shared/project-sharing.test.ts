@@ -248,7 +248,7 @@ for (const caso of CASI) {
 
 // ───────── Varianti (13/12/2026, lotto 3): stesse fixture del client ─────────
 Deno.test("varianti: ci sono i casi (e non sono stati svuotati)", () => {
-  assertEquals((casiVarianti as Caso[]).length >= 16, true);
+  assertEquals((casiVarianti as Caso[]).length >= 18, true);
 });
 for (const caso of casiVarianti as Caso[]) {
   Deno.test(`varianti: ${caso.nome}`, () => {
@@ -262,6 +262,8 @@ Deno.test("varianti: varianteDi", () => {
   assertEquals(varianteDi({ id: "x", name: "Versione 3", state: { variante: "  Senza Pedana " } }, 2), "n:senza pedana");
   assertEquals(varianteDi({ id: "x", name: "Versione 3", state: { variante: "  " } }, 2), "");
   assertEquals(varianteDi({ id: "x", name: "Versione 3", state: { variante: 5 } }, 2), "");
+  assertEquals(varianteDi({ id: "x", name: "A", state: { variante: "Senza   pedana" } }, 0), "n:senza pedana");
+  assertEquals(varianteDi({ id: "x", name: "A", state: { variante: "Caff\u0065\u0301" } }, 0), varianteDi({ id: "x", name: "A", state: { variante: "Caff\u00e9" } }, 0));
   assertEquals(varianteDi({ id: "x", name: "A", state: { variante: "x".repeat(80) } }, 0), "n:" + "x".repeat(60));
 });
 

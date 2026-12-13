@@ -41715,7 +41715,7 @@ function lfStato(v){ return lfRecord(v.state) && typeof v.state.status==="string
    2) altrimenti nome di serie o numero esplicito (lfNumero>0) → «» = variante principale (i progetti di oggi stanno tutti qui);
    3) altrimenti nome libero senza numero («Primo tempo») → «l:<nome>»: una variante a sé, che oggi non viene mai superata e domani nemmeno. */
 function varianteDi(v,i){
-  var st=lfRecord(v) && lfRecord(v.state)?v.state:{}, nm=typeof st.variante==="string" ? st.variante.trim().slice(0,60).toLowerCase() : "";
+  var st=lfRecord(v) && lfRecord(v.state)?v.state:{}, nm=typeof st.variante==="string" ? st.variante.normalize("NFC").replace(/\s+/g," ").trim().slice(0,60).toLowerCase() : "";
   if(nm) return "n:"+nm;
   if(lfNumero(lfRecord(v)?v:{},i)>0) return "";
   return "l:"+String(lfRecord(v)&&v.name!=null?v.name:"").trim().toLowerCase();

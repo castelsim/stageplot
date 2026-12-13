@@ -676,5 +676,85 @@
    "id": "p1",
    "piuRecente": true
   }
+ },
+ {
+  "nome": "stesso nome con spazi doppi e interni: stessa variante",
+  "doc": {
+   "_doc": 1,
+   "active": "b2",
+   "variants": [
+    {
+     "id": "b1",
+     "name": "x",
+     "state": {
+      "status": "revisione",
+      "label": "state-b1",
+      "versione": 4,
+      "variante": "Senza  pedana"
+     }
+    },
+    {
+     "id": "b2",
+     "name": "x",
+     "state": {
+      "status": "revisione",
+      "label": "state-b2",
+      "versione": 5,
+      "variante": "Senza pedana"
+     }
+    }
+   ],
+   "shareLinks": {
+    "BBBBBBBBBBBBBBBBBBBBBB": {
+     "v": "b1",
+     "at": "2026-12-13"
+    }
+   }
+  },
+  "chiave": "BBBBBBBBBBBBBBBBBBBBBB",
+  "atteso": {
+   "id": "b1",
+   "piuRecente": true
+  }
+ },
+ {
+  "nome": "stesso nome in forma NFD e NFC (è accentata): stessa variante",
+  "doc": {
+   "_doc": 1,
+   "active": "b2",
+   "variants": [
+    {
+     "id": "b1",
+     "name": "x",
+     "state": {
+      "status": "revisione",
+      "label": "state-b1",
+      "versione": 4,
+      "variante": "Caffé"
+     }
+    },
+    {
+     "id": "b2",
+     "name": "x",
+     "state": {
+      "status": "revisione",
+      "label": "state-b2",
+      "versione": 5,
+      "variante": "Caffé"
+     }
+    }
+   ],
+   "shareLinks": {
+    "BBBBBBBBBBBBBBBBBBBBBB": {
+     "v": "b1",
+     "at": "2026-12-13"
+    }
+   }
+  },
+  "chiave": "BBBBBBBBBBBBBBBBBBBBBB",
+  "atteso": {
+   "id": "b1",
+   "piuRecente": true
+  }
  }
 ]

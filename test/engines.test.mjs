@@ -43674,7 +43674,7 @@ t("Link fisso L2 · la scelta della versione fa quello che fa la funzione: stess
 });
 const casiVAR = JSON.parse(readFileSync(join(root, "test/fixtures/link-fisso/casi-varianti.json"), "utf8"));
 t("Varianti L3 · le stesse " + casiVAR.length + " fixture di casi-varianti.json danno lo stesso risultato del server (Superata e avviso solo nella stessa variante)", () => {
-  ok(casiVAR.length >= 16, "fixture non svuotate");
+  ok(casiVAR.length >= 18, "fixture non svuotate");
   casiVAR.forEach((c) => {
     const r = A.sceltaVersioneCondivisa(JSON.parse(JSON.stringify(c.doc)), { chiave: c.chiave });
     eq(c.atteso.errore ? { errore: r.errore } : { id: r.id, piuRecente: r.piuRecente }, c.atteso, c.nome);
@@ -43688,6 +43688,8 @@ t("Varianti L3 · varianteDi: nome scritto → «n:nome»; serie o numero → pr
   eq(A.varianteDi({ id: "x", name: "Versione 3", state: { variante: "  Senza Pedana " } }, 2), "n:senza pedana", "variante scritta");
   eq(A.varianteDi({ id: "x", name: "Versione 3", state: { variante: "   " } }, 2), "", "solo spazi = assente");
   eq(A.varianteDi({ id: "x", name: "Versione 3", state: { variante: 5 } }, 2), "", "non testo = assente");
+  eq(A.varianteDi({ id: "x", name: "A", state: { variante: "Senza   pedana" } }, 0), "n:senza pedana", "spazi interni");
+  eq(A.varianteDi({ id: "x", name: "A", state: { variante: "Caff\u0065\u0301" } }, 0), A.varianteDi({ id: "x", name: "A", state: { variante: "Caff\u00e9" } }, 0), "NFD = NFC");
   eq(A.varianteDi({ id: "x", name: "A", state: { variante: "x".repeat(80) } }, 0), "n:" + "x".repeat(60), "tagliata a 60");
 });
 const _setV = (v) => { A.VARIANTS = v; };

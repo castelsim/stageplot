@@ -188,7 +188,7 @@ function numeroVisibile(v: JsonRecord, i: number): number {
  */
 export function varianteDi(v: JsonRecord, i: number): string {
   const st = isRecord(v.state) ? v.state : {};
-  const nm = typeof st.variante === "string" ? st.variante.trim().slice(0, 60).toLowerCase() : "";
+  const nm = typeof st.variante === "string" ? st.variante.normalize("NFC").replace(/\s+/g, " ").trim().slice(0, 60).toLowerCase() : "";
   if (nm) return "n:" + nm;
   if (numeroVisibile(v, i) > 0) return "";
   return "l:" + String(v.name ?? "").trim().toLowerCase();
