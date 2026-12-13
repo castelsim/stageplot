@@ -16338,7 +16338,7 @@ function itemMarkup(it){
   if(it.leggio===true && leggioExtra(it)) s += '<g transform="translate(0,'+leggioExtraY(it)+')'+(leggioExtraY(it)<0?' rotate(180)':'')+'">'+leggioGlyph(0)+'</g>';   /* leggio generico: arpa, piani, organi, percussioni, mallet… (off di default, davanti allo strumento) */
   _leggioDistOn = 0;   /* finiti gli accessori: nessun altro leggioGlyph (anteprime, catalogo, leggio a sé) eredita la distanza */
   if(t.riser || it.type==="scala" || ostacoloConH(it)){                  /* quota pedana sul lato scelto/auto (più visibile); la scala dice altezza e gradini (11/11), di serie sopra */
-    var dimT=t.riser ? pedQuotaTesto(it, misPedana(it.w, it.d, it.h, misN(it.w)+'×'+misN(it.d)+' m · h'+(+(+it.h).toFixed(1)))+quotaDaTerraTesto(it)+misuraDaConfTesto(it)) : (it.type==="ostacolo" ? pedQuotaTesto(it, misPedana(it.w, it.d, it.h, misN(it.w)+'×'+misN(it.d)+' m · h'+Math.round(it.h)+' cm')) : scalaQuota(it)), rside=(t.riser||it.type==="ostacolo") ? riserDimSide(it) : scalaDimSide(it), roff=(it.type==="scala" ? 16 : 12), rdx=0, rdy=0, ranc='middle', rtr='', rang=0;
+    var dimT=t.riser ? pedQuotaTesto(it, misPedana(it.w, it.d, it.h, misN(it.w)+'×'+misN(it.d)+' m · h'+(+(+it.h).toFixed(1)))+quotaDaTerraTesto(it)+misuraDaConfTesto(it)) : (it.type==="ostacolo" ? pedQuotaTesto(it, misPedana(it.w, it.d, it.h, misN(it.w)+'×'+misN(it.d)+' m · h'+Math.round(it.h)+' cm')) : scalaQuota(it)), rside=(t.riser||it.type==="ostacolo") ? riserDimSide(it) : scalaDimSide(it), roff=(it.type==="scala" && scalaV2(it) ? 16 : 12), rdx=0, rdy=0, ranc='middle', rtr='', rang=0;
     if(it.type==='pedanaarco') dimT=pedQuotaTesto(it, arcoQuotaTesto(it)+quotaDaTerraTesto(it)+misuraDaConfTesto(it));   /* pedana ad arco (20/11/2026): «arco corda × freccia · h» */
     if(dimT===null){ /* misura nascosta (20/11): solo il disegno, le liste la tengono */ }
     else if(rside==="top"){ rdy=(_arcoB ? _arcoB.y0 : -(it.d/2))-roff; }   /* ad arco con fascia: la quota sopra la figura vera (la fascia sporge dal rettangolo) */
@@ -16348,7 +16348,7 @@ function itemMarkup(it){
     /* QUOTA DELLA SCALA FUORI DALLA PEDANA E DAL RIQUADRO (12/12/2026, rilettura Opus di #287): «h60 · 2 gradini + pedana» è più lunga della scala
        (60 cm) e, centrata, saliva sul bordo della pedana a cui è appoggiata e sfiorava il riquadro. Ora sta a 16 cm dal lato e scivola lungo la
        scala, via dalla pedana (il lato −y locale), finché il suo inizio non è a filo del bordo di attacco: mai sopra la pedana. */
-    if(it.type==="scala" && dimT!==null && (rside==="left" || rside==="right")){
+    if(it.type==="scala" && scalaV2(it) && dimT!==null && (rside==="left" || rside==="right")){   /* solo le scale nuove (gv:2): le vecchie restano identiche a prima */
       var _lq=String(dimT).length*6.2;   /* corpo 12: ~6 cm a carattere */
       if(_lq>it.d) rdy=(_lq-it.d)/2+4;
     }

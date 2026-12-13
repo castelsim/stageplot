@@ -3974,13 +3974,13 @@ t("Scala: il disegno ha tanti riquadri quanti i gradini (h40 → 2, h60 → 3), 
   A._lblSink = []; A.itemMarkup(s); const lb = A._lblSink.join(""); A._lblSink = null;
   ok(/h100 · 6 gradini/.test(lb), "quota della scala: " + lb.slice(0, 300));
   /* di lato, ruotata: dalla parte con più spazio (la scala a x 400 su un palco di 1200 ha più spazio a destra) */
-  const quotaLato = (m) => (m.match(/<text class="lbl sub" x="(-?[\d.]+)" y="-?[\d.]+"[^>]*>h\d+ · /) || [])[1];
-  eq(+quotaLato(lb), 30 + 16, "di serie a destra: mezza larghezza 30 + 16 (rifiniture 12/12: 16 cm dal lato)");
+  const quotaLato = (m) => (m.match(/<text class="lbl sub" x="(-?[\d.]+)" y="0"[^>]*>h\d+ · /) || [])[1];
+  eq(+quotaLato(lb), 30 + 12, "di serie a destra: mezza larghezza 30 + 12 (scala storica: invariata)");
   ok(/rotate\(90\)|rotate\(-90\)/.test(lb.match(/<text class="lbl sub"[^>]*>h\d+ · /)[0]) || /transform=/.test(lb.match(/<text class="lbl sub"[^>]*>h\d+ · /)[0]), "ruotata sul lato");
   s.x = 1000; A._lblSink = []; A.itemMarkup(s); const lbL = A._lblSink.join(""); A._lblSink = null;
-  eq(+quotaLato(lbL), -(30 + 16), "vicino al bordo destro: va a sinistra");
+  eq(+quotaLato(lbL), -(30 + 12), "vicino al bordo destro: va a sinistra");
   s.x = 400; s.dimSide = "left"; A._lblSink = []; A.itemMarkup(s); const lbS = A._lblSink.join(""); A._lblSink = null;
-  eq(+quotaLato(lbS), -(30 + 16), "col lato scelto («sinistra») vince la scelta");
+  eq(+quotaLato(lbS), -(30 + 12), "col lato scelto («sinistra») vince la scelta");
   delete s.dimSide;
   pd.h = 20; A._lblSink = []; A.itemMarkup(s); const lb1 = A._lblSink.join(""); A._lblSink = null;
   ok(/h20 · 1 gradino</.test(lb1), "singolare: " + lb1.slice(0, 300));
@@ -4095,6 +4095,15 @@ t("Scale rifiniture: la quota lunga sta di lato e scivola via dalla pedana (mai 
   reset(); add("pedana", 400, 300, { h: 20 }); const c = add("scala", 400, 395); A.render();
   A._lblSink = []; A.itemMarkup(c); const l2 = A._lblSink.join(""); A._lblSink = null;
   ok(/y="0"[^>]*>h20 · basta 1 alzata/.test(l2) || /y="-?[\d.]+"[^>]*>h20 · basta/.test(l2), "h20: quota presente: " + l2.slice(0, 200));
+});
+t("Scale rifiniture: una scala VECCHIA (senza gv:2) resta identica a prima — quota a 12 cm dal lato e mai spostata", () => {
+  reset(); add("pedana", 400, 300, { h: 60 }); const s = add("scala", 400, 395); delete s.gv; A.render();
+  ok(!(+s.gv >= 2), "scala senza gv:2");
+  A._lblSink = []; A.itemMarkup(s); const lb = A._lblSink.join(""); A._lblSink = null;
+  const m = lb.match(/<text class="lbl sub" x="(-?[\d.]+)" y="(-?[\d.]+)"[^>]*>h60 · /);
+  ok(m, "quota trovata: " + lb.slice(0, 200));
+  eq(+m[1], s.w / 2 + 12, "12 cm dal lato come prima");
+  eq(+m[2], 0, "quota non spostata lungo la scala");
 });
 t("Scale rifiniture: unità del documento — alzata e altezza della scala in piedi / metri+piedi / inglese, mai «cm» fisso (descrizione, distinta palco, foglio teatro)", () => {
   const mk = (h) => { reset(); add("pedana", 400, 300, { h, w: 600 }); const s = add("scala", 400, 395); A.render(); return s; };
