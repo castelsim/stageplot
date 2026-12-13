@@ -7738,6 +7738,12 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
               <button type="button" class="btn" id="pdfCambi"><span data-t="esporta.suffissoPdfA4"><b data-t="esporta.foglioDeiCambi">Foglio dei cambi</b> · PDF A4</span></button>
               <small data-t="esporta.unCambioPerFascia">Un cambio per fascia, con cosa esce, entra e si sposta e il palco dopo il cambio. Scarica subito.</small>
             </div>
+            <!-- SICUREZZA L3 (12/12/2026, ok di Simone «dietro un'opzione in Altri file»): il foglio A4 «Sicurezza del sito» esce SOLO se la casella è accesa (spenta di serie, si salva nel progetto: state.sicurezzaSito); il PDF di serie non cambia. La casella non chiude il menu (si chiude solo al clic di un <button>). -->
+            <div class="pdf-altri-voce" id="pdfSicBox">
+              <label class="chk" data-t="esporta.sicSitoOpz"><input type="checkbox" id="pdfSicOpz"> Foglio «Sicurezza del sito»</label>
+              <small data-t="esporta.sicSitoNota">Solo se serve: presidi disegnati, dati del sito da compilare e chi firma cosa. Non verifica niente.</small>
+              <button type="button" class="btn" id="pdfSic" hidden><span data-t="esporta.suffissoPdfA4"><b data-t="esporta.sicSitoScarica">Scarica il foglio «Sicurezza del sito»</b> · PDF A4</span></button>
+            </div>
             <div class="pdf-altri-voce">
               <button type="button" class="btn" id="pdfAltZip" title="Un file .zip con un PDF per documento (stage plot, channel list, rider…), con la stessa versione e data nel nome" data-t-title="esporta.unFileZipCon" data-t="esporta.pacchettoZip">Pacchetto (.zip)</button>
               <small data-t="esporta.unPdfPerDocumento">Un PDF per documento, stessa versione e data nel nome. Prima scegli i documenti.</small>
