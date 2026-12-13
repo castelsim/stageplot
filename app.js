@@ -32490,7 +32490,77 @@ function presetCounts(id){
    costante = posti affiancati lungo la curva, tutti rivolti al podio. Cb dietro i Vc, a destra.
    Restituisce il raggio esterno (per posizionare legni/ottoni dietro). */
 var STR_R0=290, STR_DR=150;
+/* ARCHI SECONDO LA KB (13/12/2026, decisione di Simone: misure dei suoi stage plot veri, STAGEPLOT/analisi/2026-12-13_GENERATORE_ARCHI/MISURE.md).
+   Solo nei progetti NUOVI (dv:1): coppie su UN leggio (doppia:true, sep di serie), il dispari da solo, due etichette per coppia;
+   file concentriche sul direttore a 235 / 375 / 535 cm (la quarta, dove serve, un passo in più: 160 come fra la 2ª e la 3ª),
+   passo fra due postazioni vicine = ingombro + 12 cm (in cm, non in gradi), arco massimo ±85° per fila; contrabbassi a destra nella fila più esterna.
+   Le postazioni si riempiono per «rango» (i primi leggii di ogni sezione in prima fila, poi i secondi, …): quando una fila è piena avanza
+   la coda alla successiva (ultima coppia dei violini a sinistra, bassi a destra). Mai archi oltre ±85° né dietro i fiati. */
+var STR_KB={ raggi:[235,375,535], passoRaggio:160, aria:12, arcoMax:85, evitaUrti:true };
+function strKbRaggio(r){ return r<STR_KB.raggi.length ? STR_KB.raggi[r] : STR_KB.raggi[STR_KB.raggi.length-1]+STR_KB.passoRaggio*(r-STR_KB.raggi.length+1); }
+function layoutStringsKB(counts, out){
+  var secs=[["v1","Violini I","vlnpost","Violino I",1],["v2","Violini II","vlnpost","Violino II",2],
+            ["vle","Viole","violapost","Viola",0],["vc","Violoncelli","violoncello","Violoncello",0],
+            ["cb","Contrabbassi","contrabbasso","Contrabbasso",0]];
+  var queue=[];
+  secs.forEach(function(sc,si){
+    var n=counts[sc[0]]||0, P=POSTAZ[sc[2]], num=0, rango=0;
+    while(n>0){
+      var dbl=n>=2, d={sec:si, rango:rango++, type:sc[2], dbl:dbl, vsec:sc[4], lbl:sc[3]+" "+(++num)};
+      if(dbl){ d.lbl2=sc[3]+" "+(++num); d.sep=P.sep; d.w=sepToW(P,P.sep); d.d=P.dbl[1]; n-=2; }
+      else { d.w=P.s[0]; d.d=P.s[1]; n-=1; }
+      queue.push(d);
+    }
+  });
+  if(!queue.length) return STR_R0;
+  /* contrabbassi dopo tutti gli altri: finiscono nella fila più esterna, a destra */
+  queue.sort(function(a,b){ var ca=a.sec===4?1:0, cb=b.sec===4?1:0; return ca-cb || a.rango-b.rango || a.sec-b.sec; });
+  function ordina(row){ return row.slice().sort(function(a,b){ return a.sec-b.sec || a.rango-b.rango; }); }
+  /* aria = cm fra gli ingombri di due postazioni vicine nella stessa fila: 12 (KB) è il MINIMO, misurato lungo la corda. Per ogni coppia di vicine
+     sale a scatti di 2 cm solo se i due rettangoli ruotati si toccano davvero (sulla fila a 235 cm la corda e il lato del leggio non sono paralleli:
+     a 12 cm fissi ogni coppia darebbe un avviso di sovrapposizione all'import). Con STR_KB.evitaUrti=false resta 12 ovunque, come nei numeri misurati. */
+  function elem(d,R,g){ var ar=g*Math.PI/180; return {type:d.type, x:R*Math.sin(ar), y:-R*Math.cos(ar), rot:g, label:d.lbl, w:d.w, d:d.d}; }
+  function posiziona(row, R){
+    var o=ordina(row), ang=[0], ariaMax=STR_KB.aria;
+    for(var i=1;i<o.length;i++){
+      var aria=STR_KB.aria, st, urto;
+      do{
+        st=2*Math.asin(Math.min(1, ((o[i-1].w+o[i].w)/2+aria)/(2*R)))*180/Math.PI;
+        urto=STR_KB.evitaUrti && strContaClash([elem(o[i-1],R,ang[i-1]), elem(o[i],R,ang[i-1]+st)], 1, true)>0;
+        if(urto) aria+=2;
+      }while(urto && aria<=STR_KB.aria+60);
+      ang.push(ang[i-1]+st); ariaMax=Math.max(ariaMax,aria);
+    }
+    var a=ang[ang.length-1], sposta=0;
+    /* file di coda: solo contrabbassi → ancorati a destra (ultimo a +75°); solo violini → a sinistra (primo a -80°); le file miste restano centrate */
+    if(o.every(function(d){ return d.sec===4; }) && a/2<75) sposta=75-a/2;
+    else if(o.every(function(d){ return d.sec<2; }) && a/2<80 && o.length<6) sposta=-(80-a/2);
+    var items=o.map(function(d,i){
+      var g=ang[i]-a/2+sposta, e=elem(d,R,g), it={type:d.type, x:Math.round(e.x), y:Math.round(e.y), rot:Math.round(g), label:d.lbl, w:d.w, d:d.d};
+      if(d.dbl){ it.doppia=true; it.sep=d.sep; it.label2=d.lbl2; }
+      if(d.vsec) it.vsec=d.vsec;
+      return it;
+    });
+    return {items:items, mezzo:a/2, aria:ariaMax};
+  }
+  function fila(row, R){ return posiziona(row,R); }
+  var rows=[], q=queue.slice(), r=0, res=[];
+  while(q.length){
+    var R=strKbRaggio(r), row=[], resto=[];
+    q.forEach(function(d){
+      if(resto.length){ resto.push(d); return; }
+      var cbTutti=(d.sec===4 && !row.some(function(x){ return x.sec===4; })) ? q.filter(function(x){ return x.sec===4; }) : [d];   /* i contrabbassi stanno tutti nella stessa fila: entrano insieme o iniziano la fila dopo */
+      if(!row.length || fila(row.concat(cbTutti),R).mezzo<=STR_KB.arcoMax) row.push(d); else resto.push(d);
+    });
+    var fr=fila(row,R);
+    fr.items.forEach(function(o){ res.push(o); });
+    rows.push(row); q=resto; r++;
+  }
+  res.forEach(function(o){ out.push(o); });
+  return strKbRaggio(rows.length-1)+150;
+}
 function layoutStrings(counts, out){
+  if(serieV1()) return layoutStringsKB(counts, out);   /* progetti NUOVI: come dice la KB; i vecchi restano come sono */
   var secs=[["v1","Violini I","vlnpost","Violino I"],["v2","Violini II","vlnpost","Violino II"],
             ["vle","Viole","violapost","Viola"],["vc","Violoncelli","violoncello","Violoncello"]];
   var sizes=secs.map(function(s){ return counts[s[0]]||0; });

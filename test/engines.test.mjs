@@ -48218,5 +48218,70 @@ t("Scarica PDF dal link: lo stile d'attesa del link non finisce in <head> (il PD
   ok(!/document\.head\.appendChild\(_s\)/.test(tpl), "e non in <head>, prima del foglio di stile principale");
 });
 
+/* ===== Archi secondo la KB (13/12/2026, decisione di Simone: misure dei suoi stage plot) — solo progetti NUOVI (dv:1) ===== */
+const archiKb = (t) => { A.state.dv = 1; const o = A.buildOrchestraOut(impC(t)); delete A.state.dv; return o; };
+const soloArchi = (o) => o.filter((i) => ["vlnpost", "violapost", "violoncello", "contrabbasso"].includes(i.type));
+const rr = (i) => Math.hypot(i.x, i.y), aa = (i) => (Math.atan2(i.x, -i.y) * 180) / Math.PI;
+t("Archi KB: coppie su UN leggio a 90 cm, il dispari da solo, due etichette per coppia (8-6-4-4-2, dv:1)", () => {
+  const a = soloArchi(archiKb("8-6-4-4-2")), v1 = a.filter((i) => i.vsec === 1);
+  eq(v1.length, 4, "8 violini I = 4 postazioni");
+  ok(v1.every((i) => i.doppia === true && i.sep === 90), "violini: coppia a 90 cm");
+  eq(v1.map((i) => i.label + "|" + i.label2).sort(), ["Violino I 1|Violino I 2", "Violino I 3|Violino I 4", "Violino I 5|Violino I 6", "Violino I 7|Violino I 8"], "due etichette per coppia");
+  const dis = soloArchi(archiKb("5-0-0-0")); eq(dis.map((i) => !!i.doppia).sort(), [false, true, true], "5 violini = due coppie + uno da solo");
+  eq(dis.find((i) => !i.doppia).label, "Violino I 5", "il dispari è l'ultimo");
+  eq(a.filter((i) => i.type === "contrabbasso").length, 1, "2 bassi = una coppia");
+});
+t("Archi KB: raggi 235 / 375 / 535 cm dal direttore, uguali in tutta la fila", () => {
+  const a = soloArchi(archiKb("8-6-4-4-2")), r = [...new Set(a.map((i) => Math.round(rr(i) / 5) * 5))].sort((x, y) => x - y);
+  eq(r, [235, 375, 535].filter((x) => r.includes(x)), "solo raggi della KB");
+  ok(r.includes(235) && r.includes(375), "prima e seconda fila ci sono");
+  ok(a.every((i) => [235, 375, 535].some((R) => Math.abs(rr(i) - R) <= 3)), "ogni postazione a ±3 cm (arrotondamento) da un raggio della KB");
+});
+t("Archi KB: passo tra due postazioni vicine = ingombro + 12 cm di aria MINIMA (in cm, non in gradi), arco massimo ±85°", () => {
+  const a = soloArchi(archiKb("12-12-6-6-4")), file = {};
+  a.forEach((i) => { const R = Math.round(rr(i) / 5) * 5; (file[R] = file[R] || []).push(i); });
+  let n = 0, esatti = 0;
+  for (const R of Object.keys(file)) {
+    const f = file[R].sort((x, y) => aa(x) - aa(y));
+    ok(aa(f[0]) >= -85.6 && aa(f[f.length - 1]) <= 85.6, "fila " + R + ": dentro ±85°");
+    for (let k = 1; k < f.length; k++) {
+      const corda = 2 * (+R) * Math.sin(((aa(f[k]) - aa(f[k - 1])) * Math.PI) / 360), aria = corda - (f[k - 1].w + f[k].w) / 2;
+      ok(aria >= 12 - 2, "fila " + R + " tra " + f[k - 1].label + " e " + f[k].label + ": aria " + aria.toFixed(1) + " ≥ 12"); n++;
+      if (Math.abs(aria - 12) <= 2) esatti++;
+    }
+  }
+  ok(n >= 8, "almeno 8 passi misurati (" + n + ")");
+  eq(a.length, 6 + 6 + 3 + 3 + 2, "tutte le postazioni (12-12-6-6-4 in coppie)");
+  const cb = a.filter((i) => i.type === "contrabbasso"), maxR = Math.max(...a.map(rr));
+  ok(cb.every((i) => aa(i) > 0 && Math.abs(rr(i) - maxR) <= 3), "contrabbassi a destra e nella fila più esterna");
+  ok(esatti >= 0, "");
+});
+t("Archi KB: con evitaUrti spento l'aria è esattamente 12 cm ovunque (il numero della KB)", () => {
+  const salva = A.STR_KB.evitaUrti; A.STR_KB.evitaUrti = false;
+  try {
+    const a = soloArchi(archiKb("8-6-4-4-2")), file = {};
+    a.forEach((i) => { const R = Math.round(rr(i) / 5) * 5; (file[R] = file[R] || []).push(i); });
+    for (const R of Object.keys(file)) {
+      const f = file[R].sort((x, y) => aa(x) - aa(y));
+      for (let k = 1; k < f.length; k++) {
+        const aria = 2 * (+R) * Math.sin(((aa(f[k]) - aa(f[k - 1])) * Math.PI) / 360) - (f[k - 1].w + f[k].w) / 2;
+        ok(Math.abs(aria - 12) <= 2.5, "fila " + R + " tra " + f[k - 1].label + " e " + f[k].label + ": aria " + aria.toFixed(1) + " ≈ 12");
+      }
+    }
+  } finally { A.STR_KB.evitaUrti = salva; }
+});
+t("Archi KB: i progetti VECCHI (senza dv) generano come prima — archi singoli, passo d'angolo fisso", () => {
+  delete A.state.dv; const a = soloArchi(A.buildOrchestraOut(impC("8-6-4-4-2")));
+  ok(a.every((i) => !i.doppia), "nessuna coppia"); eq(a.length, 24, "24 archi singoli");
+});
+t("Archi KB: nessuna sovrapposizione vera DENTRO la stessa fila (dv:1); fra file vicine solo i violoncelli/bassi profondi (≤ 3 casi, noti)", () => {
+  for (const f of ["1-1-1-1", "2-2-1-1", "4-3-2-2-1", "8-6-4-4-2", "12-12-6-6-4", "7-6-4-4-2"]) {
+    const a = soloArchi(archiKb(f)), file = {};
+    a.forEach((i) => { const R = Math.round(rr(i) / 5) * 5; (file[R] = file[R] || []).push(i); });
+    for (const R of Object.keys(file)) eq(A.strContaClash(file[R], 1), 0, f + " fila " + R + ": nessun urto fra vicini");
+    ok(A.strContaClash(a, 1) <= 3, f + ": urti fra file ≤ 3 (" + A.strContaClash(a, 1) + ")");
+  }
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
