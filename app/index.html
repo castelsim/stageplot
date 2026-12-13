@@ -24,7 +24,7 @@
      due release nello stesso giorno restano distinguibili in telemetria e supporto. In locale/dev
      resta il placeholder. La sentinella del VALORE è distinta dall'identificatore window.__BUILD_ID__
      così il sed della CI non tocca il nome della variabile. -->
-<script>window.__APP_VERSION__="2026.12.12";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
+<script>window.__APP_VERSION__="2026.12.13";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
 <script>/* Handler globale errori (audit R1): un'eccezione non gestita non deve lasciare l'UI muta.
   Log in console + un avviso discreto (throttled), rassicurando che il lavoro non è andato perso.
   Ignora il rumore: "Script error." cross-origin ed errori di caricamento risorse (img/script/link). */
@@ -4934,6 +4934,16 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 .pdf-export .pdf-exp-foot .mstatus .px-scala+br{display:none}
 body.dark .px-tabs [role=tab]{background:#20292e;border-color:#2c363d}
 body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
+
+/* ── M3 (12/12/2026) — MENU E CATALOGO ESSENZIALI SUL TELEFONO ───────────────────────────────────────────────
+   Le voci avanzate non si rimuovono (l'avvio le cerca per id): le nasconde JS con `m3-nascosta` solo sul telefono
+   (telefonoMostraDecidi: ≤720 px o ≤880 in orizzontale basso; iPad = computer) e solo se il progetto non le usa già.
+   La riga d'invito esiste solo con `body.m3-tel`. */
+.m3-nascosta{display:none !important}
+#mActions .m3-invito{display:none}
+body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin:14px 0 4px;padding:12px 16px;background:var(--surface);border:1px solid var(--border);border-radius:12px}
+#mActions .m3-invito p{flex:1;min-width:0;margin:0;font-size:14px;line-height:1.4;color:var(--text-2)}
+#mActions .m3-invito-b{flex:0 0 auto;min-height:44px;padding:0 14px;border:1px solid var(--border-strong);border-radius:10px;background:var(--bg);font:600 14px var(--font-ui);color:var(--accent);cursor:pointer}
 </style>
 <!-- Libreria icone SVG (~1,7 MB) estratta dal monolite e caricata ASYNC per l'LCP: non blocca il primo render; popola LIB_ICONS e fa re-render quando arriva -->
 <script async src="/icons.js"></script>
@@ -5572,6 +5582,18 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
         <button type="button" class="adv-btn" data-sz="front" data-t="pan.sopra">Sopra</button>
       </div>
       <div class="prop-hint">Doppio clic sulla forma per scriverci dentro.</div>
+    </div>
+    <!-- PASSAGGIO (12/12/2026): al posto della scheda delle forme — «Chi passa» e il senso delle frecce; L e P, testo, rotazione, lucchetto restano quelli di sempre -->
+    <div id="pPassaggioWrap" class="prop-card" style="display:none">
+      <div class="prop-card__head" data-t="pan.passaggio">Passaggio</div>
+      <label for="pPasUso" data-t="pan.pasChiPassa">Chi passa</label>
+      <select id="pPasUso" aria-label="Chi passa" data-t-aria-label="pan.pasChiPassa"></select>
+      <label data-t="pan.pasSenso">Senso</label>
+      <div id="pPasVerso" class="seg" role="group" aria-label="Senso" data-t-aria-label="pan.pasSenso">
+        <button type="button" class="adv-btn" data-pasv="" title="Due sensi" data-t-title="pan.pasDueSensi" aria-label="Due sensi" data-t-aria-label="pan.pasDueSensi">↔</button>
+        <button type="button" class="adv-btn" data-pasv="a" title="Verso un capo" data-t-title="pan.pasSensoA" aria-label="Verso un capo" data-t-aria-label="pan.pasSensoA">→</button>
+        <button type="button" class="adv-btn" data-pasv="b" title="Verso l'altro capo" data-t-title="pan.pasSensoB" aria-label="Verso l'altro capo" data-t-aria-label="pan.pasSensoB">←</button>
+      </div>
     </div>
     <!-- TAPPETO: colore del telo (tappeto danza nero o bianco, richiesta di un utente 23/10/2026). Il rosso resta il segno di serie. -->
     <div id="pRugWrap" class="prop-card" style="display:none">
@@ -6808,7 +6830,7 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
     <!-- Varianti (13/09). Sul telefono l'header è nascosto per intero, e con lui la barra delle
          varianti e la voce «Nuova variante» del menu File. -->
     <div class="mrow mrow-var" id="mVarRow" hidden><span class="mrow-t" id="mVarHead" data-t="tel.menu.versione">Versione</span><select id="mVariantSel" aria-label="Versione attiva" data-t-aria-label="tel.menu.versioneAttiva"></select></div>
-    <div class="mrow-acts" id="mVarGrid">
+    <div class="mrow-acts" id="mVarGrid" data-m3="versioni">
       <button data-act="var-ren" id="mVarRen" hidden data-t="tel.menu.rinomina">Rinomina</button>
       <button data-act="var-diff" id="mVarDiff" hidden data-t="tel.menu.cosaCambia">Cosa cambia…</button>
       <button data-act="var-del" id="mVarDel" class="danger" hidden data-t="tel.menu.elimina">Elimina</button>
@@ -6817,25 +6839,25 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
       <button data-act="var-imp" id="mVarImp" data-t="tel.menu.importa">Importa come nuova versione…</button>
       <button data-act="var-num" id="mVarNum" hidden data-t="tel.menu.numera">Numera 1, 2, 3…</button>
     </div>
-    <div class="mrow mrow-var" id="mVarStatoRow"><span class="mrow-t" data-t="tel.menu.stato">Stato</span><select id="mVarStato" aria-label="Stato della versione" data-t-aria-label="tel.menu.statoVersione"></select></div>
-    <p class="mrow-nota" data-t="tel.menu.notaVersione">Versione = la stessa serata con un'altra disposizione. Un altro progetto: «Duplica» in I miei progetti.</p>
+    <div class="mrow mrow-var" id="mVarStatoRow" data-m3="versioni"><span class="mrow-t" data-t="tel.menu.stato">Stato</span><select id="mVarStato" aria-label="Stato della versione" data-t-aria-label="tel.menu.statoVersione"></select></div>
+    <p class="mrow-nota" data-m3="versioni" data-t="tel.menu.notaVersione">Versione = la stessa serata con un'altra disposizione. Un altro progetto: «Duplica» in I miei progetti.</p>
     <button class="mrow" data-act="share"><span class="mrow-t" data-t="tel.menu.condividi">Condividi</span></button>
     <button class="mrow" data-act="new"><span class="mrow-t" data-t="tel.menu.nuovoProgetto">Nuovo progetto</span></button>
-    <div class="mrow mrow-col mrow-dsg"><span class="mrow-t" id="dsgTM" data-t="tel.menu.disegnoProgetto">Disegno di tutto il progetto</span><div class="mseg dsg-seg" role="radiogroup" aria-labelledby="dsgTM"><button type="button" role="radio" data-dsg="seduto" data-t="tel.menu.seduto">Seduto</button><button type="button" role="radio" data-dsg="piedi" data-t="tel.menu.inPiedi">In piedi</button><button type="button" role="radio" data-dsg="strumento" data-t="tel.menu.strumento">Strumento</button></div></div>
+    <div class="mrow mrow-col mrow-dsg" data-m3="disegno"><span class="mrow-t" id="dsgTM" data-t="tel.menu.disegnoProgetto">Disegno di tutto il progetto</span><div class="mseg dsg-seg" role="radiogroup" aria-labelledby="dsgTM"><button type="button" role="radio" data-dsg="seduto" data-t="tel.menu.seduto">Seduto</button><button type="button" role="radio" data-dsg="piedi" data-t="tel.menu.inPiedi">In piedi</button><button type="button" role="radio" data-dsg="strumento" data-t="tel.menu.strumento">Strumento</button></div></div>
   </div>
   <div class="sh" data-t="tel.menu.evento">Evento</div>
   <div class="mlist">
     <button class="mrow" data-act="evento"><span class="mrow-t" data-t="tel.menu.luogo">Luogo</span><span class="mrow-v" id="mMenuLuogo"></span></button>
     <button class="mrow" data-act="evento"><span class="mrow-t" data-t="tel.menu.dataOra">Data e ora</span><span class="mrow-v" id="mMenuData"></span></button>
-    <button class="mrow" data-act="scaletta"><span class="mrow-t" data-t="tel.menu.scaletta">Scaletta</span><span class="mrow-v" id="mMenuScaletta"></span></button>
-    <button class="mrow" data-act="cambi"><span class="mrow-t" data-t="tel.menu.cambiPalco">Cambi di palco</span><span class="mrow-v" id="mMenuCambi"></span></button>
+    <button class="mrow" data-act="scaletta" data-m3="scaletta"><span class="mrow-t" data-t="tel.menu.scaletta">Scaletta</span><span class="mrow-v" id="mMenuScaletta"></span></button>
+    <button class="mrow" data-act="cambi" data-m3="cambi"><span class="mrow-t" data-t="tel.menu.cambiPalco">Cambi di palco</span><span class="mrow-v" id="mMenuCambi"></span></button>
   </div>
   <div class="sh" data-t="tel.menu.palco">Palco</div>
   <div class="mlist">
     <button class="mrow" data-act="palco"><span class="mrow-t" data-t="tel.menu.misureForma">Misure e forma</span><span class="mrow-v" id="mMenuStage"></span></button>
-    <div class="mrow mrow-var" id="mDocLangRow"><span class="mrow-t" data-t="tel.menu.lingua">Lingua del documento<small class="mrow-s" data-t="tel.menu.linguaAltra">Document language</small></span><select id="docLangSelM" aria-label="Lingua del documento · Document language" data-t-aria-label="tel.menu.linguaAria"><option value="it">Italiano</option><option value="en">English</option></select></div>
-    <div class="mrow mrow-var" id="mUnitRow"><span class="mrow-t" data-t="tel.menu.unita">Unità delle misure</span><select id="unitSelM" aria-label="Unità delle misure" data-t-aria-label="tel.menu.unitaAria"><option value="m" data-t="tel.menu.metri">metri</option><option value="ft" data-t="tel.menu.piediPollici">piedi e pollici</option><option value="both">m + ft-in</option></select></div>
-    <div class="mrow mrow-col">
+    <div class="mrow mrow-var" id="mDocLangRow" data-m3="lingua"><span class="mrow-t" data-t="tel.menu.lingua">Lingua del documento<small class="mrow-s" data-t="tel.menu.linguaAltra">Document language</small></span><select id="docLangSelM" aria-label="Lingua del documento · Document language" data-t-aria-label="tel.menu.linguaAria"><option value="it">Italiano</option><option value="en">English</option></select></div>
+    <div class="mrow mrow-var" id="mUnitRow" data-m3="unita"><span class="mrow-t" data-t="tel.menu.unita">Unità delle misure</span><select id="unitSelM" aria-label="Unità delle misure" data-t-aria-label="tel.menu.unitaAria"><option value="m" data-t="tel.menu.metri">metri</option><option value="ft" data-t="tel.menu.piediPollici">piedi e pollici</option><option value="both">m + ft-in</option></select></div>
+    <div class="mrow mrow-col" data-m3="aggancio">
       <span class="mrow-t" id="mSnapLbl" data-t="tel.menu.aggancio">Aggancio: griglia + oggetti<small class="mrow-s" data-t="tel.menu.aggancioNota">si aggancia anche ai bordi di palco, pedane ed elementi</small></span>
       <div class="mseg" id="mSnap" role="radiogroup" aria-labelledby="mSnapLbl">
         <button type="button" role="radio" data-snap="0" data-t="barra.libero">Libero</button>
@@ -6846,20 +6868,22 @@ body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
       </div>
     </div>
     <button class="mrow" data-act="rot" role="switch" aria-checked="true" id="mRotRow"><span class="mrow-t" data-t="tel.menu.giraPalco">Gira il palco largo</span><span class="mswitch" aria-hidden="true"></span></button>
-    <button class="mrow" data-act="frame"><span class="mrow-t" data-t="tel.menu.areaStampa">Area di stampa</span></button>
-    <button class="mrow" data-act="vers"><span class="mrow-t" data-t="tel.menu.ripristino">Punti di ripristino</span></button>
-    <button class="mrow" data-act="ipotesi"><span class="mrow-t" data-t="tel.menu.ipotizzato">Cosa abbiamo ipotizzato</span></button>
-    <button class="mrow" data-act="manca"><span class="mrow-t" data-t="tel.menu.cosaManca">Cosa manca nel progetto</span><span class="mrow-v" id="mMenuManca"></span></button>
+    <button class="mrow" data-act="frame" data-m3="area"><span class="mrow-t" data-t="tel.menu.areaStampa">Area di stampa</span></button>
+    <button class="mrow" data-act="vers" data-m3="ripristino"><span class="mrow-t" data-t="tel.menu.ripristino">Punti di ripristino</span></button>
+    <button class="mrow" data-act="ipotesi" data-m3="ipotesi"><span class="mrow-t" data-t="tel.menu.ipotizzato">Cosa abbiamo ipotizzato</span></button>
+    <button class="mrow" data-act="manca" data-m3="manca"><span class="mrow-t" data-t="tel.menu.cosaManca">Cosa manca nel progetto</span><span class="mrow-v" id="mMenuManca"></span></button>
     <button class="mrow" data-act="cavi" role="switch" aria-checked="false" id="mCaviRow" hidden><span class="mrow-t" data-t="tel.menu.tuttiCavi">Tutti i cavi<small class="mrow-s" data-t="tel.menu.tuttiCaviNota">Audio, rete, corrente e DMX insieme, con la legenda</small></span><span class="mswitch" aria-hidden="true"></span></button>
   </div>
   <div class="sh" data-t="tel.menu.app">App</div>
   <div class="mlist">
-    <button class="mrow" data-act="funzioni"><span class="mrow-t" data-t="tel.menu.funzioniAvanzate">Funzioni avanzate<small class="mrow-s" data-t="tel.menu.funzioniAvanzateNota">Connessioni e liste tecniche (input, cavi, corrente): solo sul computer</small></span><span class="mrow-v" id="mMenuFunz"></span></button>
+    <button class="mrow" data-act="funzioni" data-m3="funzioni"><span class="mrow-t" data-t="tel.menu.funzioniAvanzate">Funzioni avanzate<small class="mrow-s" data-t="tel.menu.funzioniAvanzateNota">Connessioni e liste tecniche (input, cavi, corrente): solo sul computer</small></span><span class="mrow-v" id="mMenuFunz"></span></button>
     <button class="mrow" data-act="theme" role="switch" aria-checked="false" id="mThemeRow"><span class="mrow-t" data-t="tel.menu.temaScuro">Tema scuro</span><span class="mswitch" aria-hidden="true"></span></button>
     <button class="mrow" data-act="guida"><span class="mrow-t" data-t="tel.menu.guida">Guida: cos'è uno stage plot</span></button>
     <button class="mrow" data-act="feedback"><span class="mrow-t" data-t="tel.menu.scrivici">Scrivici: bug, idee</span></button>
     <button class="mrow" data-act="account" id="accountBtnM"><span class="mrow-t" data-t="tel.menu.accedi">Accedi</span><span class="mrow-v" data-t="tel.menu.perSalvareOnline">per salvare online</span></button>
   </div>
+  <!-- M3 (12/12): sul telefono una riga sola dice dove stanno cavi e funzioni avanzate; «Copia il link» apre il foglio Condividi. Nascosta sopra la soglia del telefono. -->
+  <div class="m3-invito" id="m3Invito"><p data-t="tel.menu.invitoComputer">Per cavi e funzioni avanzate apri il progetto dal computer.</p><button type="button" class="m3-invito-b" data-act="share" data-t="tel.menu.copiaLink">Copia il link</button></div>
   <!-- «Consulenza tecnica →» tolta col tasto in header (10/09): stessa decisione, stesso ritorno. -->
   <a href="/orchestre/richiedi/" class="mact-consul" id="mactRichiedi">Richiedi musicisti →</a>
 </div>

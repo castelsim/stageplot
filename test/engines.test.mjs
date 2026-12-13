@@ -39,7 +39,7 @@ const stylesCss = readFileSync(join(root, "src/styles.css"), "utf8");   /* il CS
 const pubblicata = (rel) => !/(^|[\\/])\.[^\\/]+[\\/]|[\\/]node_modules[\\/]/.test(rel);
 
 /* ---- sandbox: carica gli <script> inline reali con uno stub DOM che ingoia tutto ---- */
-function loadApp(memoria) {   /* `memoria` = localStorage finto per provare l'avvio con un progetto salvato (Luci P4) */
+function loadApp(memoria, sorgente) {   /* `sorgente` = un app.js diverso (prove «app vecchia» e «interruttore acceso» del passaggio) */   /* `memoria` = localStorage finto per provare l'avvio con un progetto salvato (Luci P4) */
   const mkU = () => { const f = function () { return U; }; const U = new Proxy(f, {
     get: (t, k) => { if (k === Symbol.toPrimitive) return () => 0; if (k === "length") return 0; return U; },
     apply: () => U, construct: () => U, set: () => true, has: () => true }); return U; };
@@ -61,7 +61,7 @@ function loadApp(memoria) {   /* `memoria` = localStorage finto per provare l'av
   ctx.window = new Proxy(ctx, { get: (t, k) => (k in t ? t[k] : U), set: (t, k, v) => { t[k] = v; return true; } });
   ctx.self = ctx.window; ctx.globalThis = ctx;
   vm.createContext(ctx);
-  try { vm.runInContext(appjs, ctx, { timeout: 20000 }); } catch (e) { /* il boot tocca il DOM (stub): ok, i motori sono gia' definiti (function-hoisting) */ }
+  try { vm.runInContext(sorgente || appjs, ctx, { timeout: 20000 }); } catch (e) { /* il boot tocca il DOM (stub): ok, i motori sono gia' definiti (function-hoisting) */ }
   if (typeof ctx.TYPES !== "object" || typeof ctx.audioCablingEngine !== "function") {
     /* Prima di dare la colpa alla struttura, chiedilo al parser: il 14/08 una funzione rimasta senza
        la sua testa ha prodotto un app.js che non compilava, e l'unico segnale era questo messaggio —
@@ -25704,7 +25704,7 @@ t("sul telefono il catalogo parte dalla ricerca e dalle categorie a riquadri", (
   /* gli usati di recente: solo sul telefono, e aggiornati da OGNI elemento preso dal catalogo */
   ok(/#catRecenti\{display:none\}/.test(stylesCss.slice(0, stylesCss.lastIndexOf("@media (max-width:880px){"))), "col mouse non si vedono");
   ok(/addItem\(k, rotPosaCatalogo\(k, over\?JSON\.parse\(JSON\.stringify\(over\)\):undefined\)\); ricordaRecenteCatalogo\(k, nome, over\);/.test(appjs), "ogni elemento preso si ricorda");
-  ok(/function openCatalog\(\)\{ closeAll\(\); if\(window\.__renderRecenti\) window\.__renderRecenti\(\);/.test(appjs), "e riaprendo il catalogo si vedono");
+  ok(/function openCatalog\(\)\{ closeAll\(\); m3Applica\(\); if\(window\.__renderRecenti\) window\.__renderRecenti\(\);/.test(appjs), "e riaprendo il catalogo si vedono");
   const riapri = appjs.slice(appjs.indexOf("window.__renderRecenti=function(){"), appjs.indexOf("window.__renderRecenti=function(){") + 400);
   ok(/\.cat-head\.open,\.cat-body\.open/.test(riapri) && /wrap\.classList\.remove\("drill"\)/.test(riapri),
      "riaprendo si riparte dai riquadri, non dall'ultima categoria");
@@ -29211,6 +29211,47 @@ t("invito «non perdere il palco»: sorgenti (una chiave di interfaccia, mai nel
   ok(/invitoCasaEsportato=true/.test(appjs), "l'export (track) accende «dopo il primo export»");
   ok(/uiT\("docState\.tipLocaleTel"\)/.test(appjs), "il chip «Su questo dispositivo» dice la cosa vera in una frase");
   ok(!/invitoCasa|sp_invitoCasa/.test(appjs.slice(appjs.indexOf("function stageSceneSvg"), appjs.indexOf("function stageSceneSvg") + 20000)), "niente nel disegno (stageSceneSvg)");
+});
+t("telefonoMostraDecidi: cosa si vede nel menu e nel catalogo del telefono (M3 mobile)", () => {
+  const d = (o) => A.telefonoMostraDecidi(Object.assign({ telefono: true }, o));
+  const NASC = ["versioni", "disegno", "lingua", "unita", "aggancio", "scaletta", "cambi", "area", "ripristino", "ipotesi", "manca", "funzioni"];
+  const CAT = ["Audio", "Luci e video", "Elettrico", "Dispositivi", "Allestimento"];
+  const r0 = d({});
+  ok(NASC.every((k) => r0.menu[k] === false), "telefono, progetto semplice: tutte le voci avanzate nascoste");
+  ok(CAT.every((c) => r0.cat[c] === false), "telefono, progetto semplice: le 5 categorie avanzate nascoste");
+  const rc = A.telefonoMostraDecidi({ telefono: false, categorie: {}, versioni: 1 });
+  ok(NASC.every((k) => rc.menu[k] === true) && CAT.every((c) => rc.cat[c] === true), "sopra la soglia (computer, iPad): tutto visibile, sempre");
+  ok(NASC.every((k) => A.telefonoMostraDecidi(null).menu[k] === true) && A.telefonoMostraDecidi(undefined).cat.Audio === true, "senza dati: tutto visibile (mai nascondere per errore)");
+  ok(d({ versioni: 2 }).menu.versioni === true && d({ versioni: 1 }).menu.versioni === false, "più versioni: le voci delle versioni restano");
+  ok(d({ versioni: 1, stato: "inviata" }).menu.versioni === true && d({ versioni: 1, stato: "bozza" }).menu.versioni === false, "stato diverso da Bozza: resta");
+  ok(d({ disegno: true }).menu.disegno === true && d({ disegno: false }).menu.disegno === false, "Seduto/In piedi di tutto il progetto: solo se già usato");
+  ok(d({ lingua: "en" }).menu.lingua === true && d({ lingua: "it" }).menu.lingua === false, "lingua del documento diversa dall'italiano: resta");
+  ok(d({ unita: "ft" }).menu.unita === true && d({ unita: "both" }).menu.unita === true && d({ unita: "m" }).menu.unita === false, "unità diversa dai metri: resta");
+  ok(d({ snap: "25" }).menu.aggancio === true && d({ snap: "obj" }).menu.aggancio === false, "aggancio cambiato dal solito: resta");
+  ok(d({ scaletta: true }).menu.scaletta === true && d({ cambi: true }).menu.cambi === true && d({ area: true }).menu.area === true, "scaletta, cambi di palco e area di stampa compilati: restano");
+  ok(d({ ripristini: 3 }).menu.ripristino === true && d({ ripristini: 0 }).menu.ripristino === false, "punti di ripristino esistenti: resta la voce");
+  ok(d({ funzioni: 1 }).menu.funzioni === true && d({ funzioni: 0 }).menu.funzioni === false, "una funzione avanzata accesa: la voce resta");
+  ok(d({ scaletta: true, cambi: true, area: true, ripristini: 9, funzioni: 5, versioni: 4 }).menu.ipotesi === false && d({ funzioni: 5 }).menu.manca === false, "«Ipotizzato» e «Cosa manca?» non sono dati di un progetto: mai sul telefono");
+  const rr = d({ categorie: { Elettrico: 2, "Luci e video": 1, Strumenti: 9 } });
+  ok(rr.cat.Elettrico === true && rr.cat["Luci e video"] === true && rr.cat.Audio === false && rr.cat.Allestimento === false && rr.cat.Dispositivi === false, "categoria con elementi nel progetto: resta; le altre avanzate restano nascoste");
+  ok(d({ categorie: { Audio: "1" } }).cat.Audio === true && d({ categorie: { Audio: 0 } }).cat.Audio === false, "conteggio come testo contato; zero = nascosta");
+  ok(Object.keys(r0.cat).length === 5 && !("Strumenti" in r0.cat) && !("Persone" in r0.cat) && !("Palco e pedane" in r0.cat), "le 6 categorie del telefono non dipendono mai da questa funzione");
+});
+t("M3 telefono: sorgenti (si nasconde con una classe, mai si rimuove un nodo; soglia dell'Esporta; solo interfaccia)", () => {
+  const html = leggiTemplate();
+  const i0 = appjs.indexOf("var M3_MENU="), i1 = appjs.indexOf("var invitoCasaPrompt=null");
+  const blocco = appjs.slice(i0, i1);
+  ok(i0 > 0 && i1 > i0, "il blocco c'è");
+  ok(!/\.remove\(\)|removeChild|innerHTML\s*=|\.hidden\s*=|state\.[a-zA-Z_]+\s*=[^=]|localStorage|save\(|track\(/.test(blocco.replace(/classList\.remove/g, "")), "il blocco non rimuove nodi, non scrive nel progetto né nella memoria, non conta eventi");
+  ok(/classList\.toggle\("m3-nascosta"/.test(blocco), "nasconde con la classe m3-nascosta");
+  ok(/M3_Q="\(max-width:720px\), \(max-width:880px\) and \(max-height:500px\)"/.test(blocco), "stessa soglia di Esporta da telefono: iPad = computer");
+  const css = readFileSync(join(root, "src/styles.css"), "utf8");
+  ok(/\.m3-nascosta\{display:none !important\}/.test(css) && /body\.m3-tel #mActions \.m3-invito\{display:flex/.test(css) && /#mActions \.m3-invito\{display:none\}/.test(css), "CSS: classe che nasconde e invito visibile solo con body.m3-tel");
+  for (const k of ["versioni", "disegno", "lingua", "unita", "aggancio", "scaletta", "cambi", "area", "ripristino", "ipotesi", "manca", "funzioni"]) ok(html.includes('data-m3="' + k + '"'), "voce del menu marcata: " + k);
+  ok(["id=\"mVarGrid\"", "id=\"mVarStatoRow\"", "id=\"mSnap\"", "id=\"mDocLangRow\"", "id=\"mUnitRow\"", "id=\"mCaviRow\""].every((x) => html.includes(x)), "i nodi avanzati sono ancora nel markup (l'avvio li cerca per id)");
+  ok(/id="m3Invito"[^>]*><p>[^<]+<\/p><button[^>]*data-act="share"/.test(html), "l'invito è una riga con «Copia il link» che apre Condividi");
+  ok(/head\.dataset\.cat=c; body\.dataset\.cat=c;/.test(appjs), "le categorie del catalogo sono marcate (data-cat)");
+  ok(/function openCatalog\(\)\{ closeAll\(\); m3Applica\(\)/.test(appjs) && /m3Applica\(\);\s*\/\* M3: cosa si vede nel menu/.test(appjs), "si aggiorna all'apertura del catalogo e del menu");
 });
 t("«E poi?»: sorgenti (stessi tasti e stesso gesto, una chiave di interfaccia, fascia riservata, mai nel PDF, nessun evento)", () => {
   const i0 = appjs.indexOf("function primoPasso2Decidi"), i1 = appjs.indexOf("function stageLayerMarkup");
@@ -33922,7 +33963,7 @@ t("caso Zuliani: «Aggiungi distro» posa un quadro libero e collega i carichi",
 
 t("menu del telefono: «Funzioni avanzate» dice PRIMA che connessioni e liste tecniche sono solo sul computer", () => {
   const tpl = leggiTemplate();
-  ok(/data-act="funzioni"><span class="mrow-t">Funzioni avanzate<small class="mrow-s">[^<]*solo sul computer/.test(tpl), "nota nella riga del menu");
+  ok(/data-act="funzioni" data-m3="funzioni"><span class="mrow-t">Funzioni avanzate<small class="mrow-s">[^<]*solo sul computer/.test(tpl), "nota nella riga del menu");
   ok(/#mActions \.mrow-s\{/.test(stylesCss), "stile della nota");
 });
 t("A3 coro «N su K file»: le voci si spartiscono in file pari, ognuna con il suo gradone; senza il parametro resta per sezioni", () => {
@@ -36733,7 +36774,7 @@ t("Lotto 6 (E-3): una frase spiega Variante / Versione / Copia / Punto di ripris
   ok(/id="pdfVersioneFrase">Versione = il numero/.test(srcUX) && /«\+ Versione»/.test(srcUX), "sotto il campo Versione dell'export");
   ok(/<h3>Punti di ripristino<\/h3>\s*<p class="prop-hint"[^>]*>Tornare indietro nel tempo/.test(srcUX), "nel pannello Punti di ripristino");
   ok(/title="Nuova versione: la stessa serata con un\\'altra disposizione/.test(srcUX), "sul «+ Versione»");
-  ok(/class="mrow-nota">Versione = la stessa serata/.test(srcUX), "nel menu del telefono");
+  ok(/class="mrow-nota" data-m3="versioni">Versione = la stessa serata/.test(srcUX), "nel menu del telefono");
 });
 t("Lotto 8 (C-3): l'invito «PDF in scala» non compare mentre c'è un banner sul palco (cavi, vista, stai riaprendo)", () => {
   const base = { altrui: false, mobile: false, stato: "0", elementi: 50, giaInSessione: false };
@@ -44023,7 +44064,7 @@ t("Cosa manca · caduta di tensione: alimentazione e dorsale non dicono due volt
 });
 t("Cosa manca · sul telefono si apre davvero: voce nel menu, cassetto con la sola lista, chiusura dalla maniglia", () => {
   const html = leggiTemplate();
-  ok(/data-act="manca"><span class="mrow-t">Cosa manca nel progetto<\/span><span class="mrow-v" id="mMenuManca">/.test(html), "la voce del menu, col conteggio accanto");
+  ok(/data-act="manca" data-m3="manca"><span class="mrow-t">Cosa manca nel progetto<\/span><span class="mrow-v" id="mMenuManca">/.test(html), "la voce del menu, col conteggio accanto");
   ok(/if\(a==="manca"\)\{ if\(!auditActive\) toggleAuditView\(\);/.test(appjs) && /txt\("mMenuManca", cosaMancaBreve\(\)\);/.test(appjs), "apre il pannello e dice a che punto è");
   ok(/classList\.toggle\("cm-open", isMobile\(\) && typeof auditActive!=="undefined" && !!auditActive && n===0\)/.test(appjs), "il cassetto si apre col pannello (e lascia il posto all'elemento selezionato)");
   ok(/contains\("cm-open"\)\)\{ auditActive=false; render\(\); \}/.test(appjs), "la maniglia del cassetto lo chiude");
@@ -47314,6 +47355,140 @@ await tw("L3 sicurezza · PDF vero: A4 con «N di M», giorno e ora, margini ≥
   const fuori = righe.filter((r) => r.al !== "center" && (r.x < 15 || (r.al !== "right" && r.x > 195) || r.y > 283 || r.y < 15)); eq(fuori, [], "ogni testo a 15 mm o più dal bordo (a sinistra, in alto, in basso)");
   const dx = righe.filter((r) => r.al === "right"); ok(dx.every((r) => r.x <= 195), "i testi allineati a destra finiscono entro 15 mm dal bordo");
   delete A.state.sicurezzaSito;
+});
+
+/* PASSAGGIO DELLE PERSONE (12/12/2026, Lotto 1, analisi/2026-12-10_PERCORSI/PROGETTO.md): una FORMA con lo stile «passaggio», non un tipo nuovo. */
+function addPas(x, y, opts) { return add("forma", x, y, Object.assign({ shape: "rect", shapeStyle: "passaggio", pasUso: "servizio", w: 400, d: 120, label: "Passaggio camerieri" }, opts || {})); }
+const pasDisegno = (it) => A.TYPES.forma.draw(it);
+const pasFrecce = (s) => [...s.matchAll(/<path class="pas-frec" d="M ([-\d.]+),([-\d.]+) L ([-\d.]+),([-\d.]+) L/g)].map((m) => ({ x1: +m[1], y1: +m[2], x2: +m[3], y2: +m[4] }));
+t("Passaggio 1: salva-riapri, pasUso/pasVerso da elenco chiuso, una forma normale non acquista campi", () => {
+  reset();
+  const out = A.normalizeLoadedItems([
+    { id: "p1", type: "forma", x: 1, y: 1, w: 400, d: 120, shapeStyle: "passaggio", pasUso: "esodo", pasVerso: "a" },
+    { id: "p2", type: "forma", x: 1, y: 1, w: 400, d: 120, shapeStyle: "passaggio", pasUso: "<x>", pasVerso: "z" },
+    { id: "p3", type: "forma", x: 1, y: 1, w: 400, d: 120, shapeStyle: "area", pasUso: "servizio", pasVerso: "b" },
+    { id: "p4", type: "cantante", x: 1, y: 1, pasUso: "servizio" }]);
+  eq([out[0].shapeStyle, out[0].pasUso, out[0].pasVerso], ["passaggio", "esodo", "a"], "i tre campi sopravvivono");
+  eq([out[1].shapeStyle, out[1].pasUso, out[1].pasVerso], ["passaggio", undefined, undefined], "fuori elenco → tolti");
+  eq([out[2].pasUso, out[2].pasVerso, out[3].pasUso], [undefined, undefined, undefined], "una forma normale (o un altro tipo) non acquista campi");
+  const a = addPas(600, 400, { pasUso: "carico", pasVerso: "b" });
+  const j = JSON.parse(A.stateToJSON()).items.find((x) => x.id === a.id);
+  eq([j.shapeStyle, j.pasUso, j.pasVerso, j.w, j.d], ["passaggio", "carico", "b", 400, 120], "il progetto salvato li porta");
+  eq(Object.keys(j).some((k) => /larg/i.test(k)), false, "la larghezza non è un campo: nessun secondo numero");
+});
+t("Passaggio 2: disegno — tratteggio 14 8, velatura, frecce nei tre sensi, scritta «120 cm», asse sul lato lungo, niente marker né pattern", () => {
+  reset();
+  const due = pasDisegno(addPas(600, 400));
+  ok(/stroke-dasharray="14 8"/.test(due), "tratteggio lungo 14 8");
+  ok(/fill-opacity="0\.10"/.test(due), "velatura al 10 %");
+  ok(!/<marker|<pattern/.test(due), "né <marker> né <pattern> (svg2pdf)");
+  ok(/>120 cm</.test(due) && />Passaggio camerieri</.test(due), "nome e larghezza calcolata");
+  ok(/font-weight:700/.test(due), "nome in grassetto in linea (arriva nel PDF)");
+  eq(pasFrecce(due).map((f) => Math.sign(f.x2 - f.x1)), [-1, 1], "400×120 due sensi: una freccia per metà, verso i due capi");
+  eq(pasFrecce(pasDisegno(addPas(600, 400, { pasVerso: "a" }))).map((f) => Math.sign(f.x2 - f.x1)), [1, 1], "senso a: tutte verso il capo +");
+  eq(pasFrecce(pasDisegno(addPas(600, 400, { pasVerso: "b" }))).map((f) => Math.sign(f.x2 - f.x1)), [-1, -1], "senso b: tutte verso il capo −");
+  const r = pasDisegno(addPas(600, 400, { d: 90 }));
+  ok(/>90 cm</.test(r) && !/>120 cm</.test(r), "ridimensionando la scritta cambia (90 cm)");
+  const v = pasFrecce(pasDisegno(addPas(600, 400, { w: 120, d: 400 })));
+  eq(v.map((f) => Math.sign(f.y2 - f.y1)), [-1, 1], "asse sul lato lungo anche con d > w (frecce verticali)");
+  ok(/>120 cm</.test(pasDisegno(addPas(600, 400, { w: 120, d: 400 }))), "e la larghezza è il lato corto");
+  eq(pasFrecce(pasDisegno(addPas(600, 400, { w: 1000 }))).length, 6, "1000×120: tre per metà, una ogni 150 cm");
+  const es = pasDisegno(addPas(600, 400, { pasUso: "esodo" })), am = pasDisegno(addPas(600, 400));
+  eq([es.includes("#15803d"), es.includes("#b45309"), am.includes("#b45309"), am.includes("#15803d")], [true, false, true, false], "via d'esodo VERDE, gli altri ambra (decisione di Simone 12/12)");
+  eq([A.pasColore({ pasUso: "esodo" }), A.pasColore({ pasUso: "carico" }), A.pasColore({})], ["#15803d", "#b45309", "#b45309"], "pasColore: una funzione sola");
+  ok(/>Passaggio camerieri · 30 cm</.test(pasDisegno(addPas(600, 400, { d: 30 }))), "se due righe non ci stanno: una riga «nome · larghezza»");
+});
+t("Passaggio 3: larghezza = lato corto, e in piedi quando il documento è in piedi", () => {
+  reset();
+  eq([A.pasLarghezza(addPas(600, 400, { w: 400, d: 100 })), A.pasLarghezza(addPas(600, 400, { w: 80, d: 500 }))], [100, 80], "min(w, d)");
+  A.state.docUnits = "ft";
+  ok(/>3(?:'|&#39;) 11(&quot;|")</.test(pasDisegno(addPas(600, 400))), "120 cm = 3' 11\" in piedi");
+  ok(!/>120 cm</.test(pasDisegno(addPas(600, 400))), "e non più in centimetri");
+  A.state.docUnits = "both";
+  ok(/>120 cm \(3(?:'|&#39;) 11(&quot;|")\)</.test(pasDisegno(addPas(600, 400))), "m + piedi");
+  delete A.state.docUnits;
+  ok(/>120 cm</.test(pasDisegno(addPas(600, 400))), "senza: centimetri");
+});
+t("Passaggio 4: «Chi passa» cambia nome e larghezza solo se sono ancora quelli di partenza", () => {
+  reset();
+  const a = addPas(600, 400);
+  A.pasImpostaUso(a, "artisti");
+  eq([a.pasUso, a.label, a.d, a.w], ["artisti", "Ingresso artisti", 90, 400], "nome e larghezza della voce nuova (90)");
+  A.pasImpostaUso(a, "carico");
+  eq([a.pasUso, a.label, a.d], ["carico", "Carico strumenti", 150], "e di nuovo (150)");
+  a.label = "Banco catering"; a.d = 100;
+  A.pasImpostaUso(a, "pubblico");
+  eq([a.pasUso, a.label, a.d], ["pubblico", "Banco catering", 100], "un testo e una larghezza dell'utente restano");
+  const v = addPas(600, 400, { w: 120, d: 400 });
+  A.pasImpostaUso(v, "artisti");
+  eq([v.w, v.d, v.label], [90, 400, "Ingresso artisti"], "con d > w la larghezza è w");
+  A.pasImpostaUso(a, "");
+  eq([a.pasUso, a.label], [undefined, "Banco catering"], "«generico» toglie il campo, il testo dell'utente resta");
+  eq([A.pasMinimo({ pasUso: "artisti" }), A.pasMinimo({ pasUso: "carico" }), A.pasMinimo({ pasUso: "esodo" }), A.pasMinimo({})], [80, 120, 120, 90], "minimi della tabella");
+});
+t("Passaggio 5: riga del cartiglio — assente senza passaggi, presente con due, in inglese «Keep clear»", () => {
+  reset();
+  const riga = () => A.pdfTotals({ tecnici: false }).filter((x) => /Passaggi da tenere liberi|Keep clear/.test(x));
+  add("pedana", 300, 300, { w: 400, d: 200, h: 60 });
+  eq(riga(), [], "senza passaggi il cartiglio è quello di prima");
+  addPas(600, 400); addPas(600, 600, { pasUso: "esodo", label: "Via d'esodo" });
+  eq(riga(), ["Passaggi da tenere liberi: camerieri 120 cm · via d'esodo 120 cm"], "con due passaggi esce la riga");
+  addPas(600, 700);
+  eq(riga(), ["Passaggi da tenere liberi: camerieri 120 cm ×2 · via d'esodo 120 cm"], "uguali raggruppati ×2");
+  addPas(600, 800, { label: "Banco catering", pasUso: "pubblico", d: 100 });
+  ok(/· Banco catering 100 cm$/.test(riga()[0]), "il testo dell'utente prende il posto del nome di partenza");
+  A.state.docLang = "en";
+  ok(/^Keep clear: service staff 120 cm ×2 · exit route 120 cm/.test(riga()[0]), "documento in inglese: " + riga()[0]);
+  A.state.docUnits = "ft"; ok(/3' 11/.test(riga()[0]), "e in piedi");
+  delete A.state.docLang; delete A.state.docUnits;
+  reset(); for (let i = 0; i < 6; i++) addPas(600, 300 + i * 60, { label: "P" + i, d: 100 + i * 10 });
+  ok(/ · e altri 2$/.test(riga()[0]) && riga()[0].split(" · ").length === 5, "al più 4 voci, poi «e altri N»: " + riga()[0]);
+});
+t("Passaggio 6: non entra in rider, backline, channel list, carichi, distinta, doppioni, 3D", () => {
+  reset();
+  const a = addPas(400, 300), c = add("cantante", 400, 320);
+  eq(A.isRiser(a), false, "non è una pedana");
+  eq(A.riderData().pedane, [], "il rider non chiede pedane");
+  eq(A.riderData().pesoKg, A.weightOf(c), "nessun peso");
+  eq(A.backlineList().rows.map((r) => r.name), [], "nessuna riga di backline");
+  ok(A.patchList().rows.every((r) => r.itemId !== a.id && !/camerieri/i.test(String(r.name || ""))), "nessun canale");
+  eq(A.loadList().rows.length, 0, "nessun carico elettrico");
+  { const dp = A.distintaPalco(A.state.items); eq((dp && dp.righe ? dp.righe : []).length, 0, "nessuna riga nella distinta del palco"); }
+  eq(a.h, undefined, "nessuna altezza");
+  ok(A.effZ(a) < A.effZ(c), "si disegna sotto chi ci sta dentro");
+  eq(A.renderVisible(a), false, "fuori dal prompt del render (foto)");
+  const j = A.buildProjectJson().items.find((x) => x.id === a.id);
+  eq([j.render.visible, j.visible_in_render], [false, false], "e fuori dal 3D");
+  reset(); addPas(600, 400, { w: 600, d: 400 });
+  eq(A.findFreeSpotFor({ type: "cantante", w: 60, d: 60, label: "" }, 600, 400), { x: 600, y: 400 }, "chi arriva ci si mette sopra il passaggio, non lo evita");
+  eq([A.isSegnoSotto({ type: "forma", shapeStyle: "passaggio" }), A.isSegnoSotto({ type: "forma", shapeStyle: "area" }), A.isSegnoSotto({ type: "forma" })], [true, true, false], "segno sotto: passaggio e area, non la forma normale");
+});
+t("Passaggio 7: interruttore — spento il catalogo non lo offre; acceso «passaggio», «percorso», «corridoio», «esodo», «camerieri» lo danno per primo", () => {
+  eq(A.passaggioIngressiAttivi(), false, "fase 1: l'interruttore torna false");
+  ok(/function passaggioIngressiAttivi\(\)\{ return (false|true); \}/.test(appjs), "è una funzione che torna un letterale, mai una var");
+  ok(!A.__catEntries.some((e) => e.nome === "Passaggio"), "catalogo: nessuna voce");
+  ["passaggio", "percorso", "corridoio", "esodo", "camerieri"].forEach((q) => ok(!A.__spSearch(q).some((e) => e.nome === "Passaggio"), "ricerca «" + q + "»: non lo offre"));
+  const acceso = appjs.replace("function passaggioIngressiAttivi(){ return false; }", "function passaggioIngressiAttivi(){ return true; }");
+  ok(acceso !== appjs, "l'interruttore è nel bundle");
+  const B = loadApp(null, acceso);
+  const v = B.__catEntries.find((e) => e.nome === "Passaggio");
+  ok(v, "acceso: la voce «Passaggio» c'è");
+  eq([v.k, v.over.shape, v.over.shapeStyle, v.over.pasUso, v.over.w, v.over.d, v.over.label], ["forma", "rect", "passaggio", "servizio", 400, 120, "Passaggio camerieri"], "nasce 400×120, camerieri");
+  eq(B.__catEntries.filter((e) => e.nome === "Passaggio").length, 1, "una volta sola");
+  ["passaggio", "percorso", "corridoio", "esodo", "camerieri"].forEach((q) => eq(B.__spSearch(q)[0].nome, "Passaggio", "prima per «" + q + "»"));
+  eq(B.__spSearch("uscita di emergenza")[0].k, A.__spSearch("uscita di emergenza")[0].k, "«Uscita di emergenza» non perde il primo posto");
+  eq(B.__spSearch("passacavi")[0].k, A.__spSearch("passacavi")[0].k, "«Passacavi» nemmeno");
+});
+t("Passaggio 8: un'app «vecchia» (senza lo stile passaggio) apre il progetto e la forma resta con la sua scritta", () => {
+  const nuovo = '&& it.shapeStyle!=="passaggio") delete it.shapeStyle;';
+  ok(appjs.includes(nuovo), "il normalizzatore di oggi conosce «passaggio»");
+  const vecchio = appjs.replace(nuovo, ") delete it.shapeStyle;").replace("function isPassaggio(it){ return !!(", "function isPassaggio(it){ return false && !!(");
+  ok(vecchio !== appjs, "sorgente «vecchio» costruito");
+  const O = loadApp(null, vecchio);
+  const out = O.normalizeLoadedItems([{ id: "p1", type: "forma", x: 5, y: 5, w: 400, d: 120, shapeStyle: "passaggio", pasUso: "esodo", pasVerso: "a", label: "Via d'esodo" }]);
+  eq(out.length, 1, "il progetto si apre (nessun UNKNOWN_ITEM_TYPE)");
+  eq([out[0].type, out[0].shapeStyle, out[0].label, out[0].w, out[0].d], ["forma", undefined, "Via d'esodo", 400, 120], "resta una forma con la sua scritta, rettangolo pieno");
+  ok(/d&#39;esodo/.test(O.TYPES.forma.draw(out[0])), "e si disegna con la scritta");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");

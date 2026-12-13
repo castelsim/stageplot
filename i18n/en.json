@@ -359,6 +359,8 @@
   "tel.menu.temaScuro": "Dark theme",
   "tel.menu.guida": "Guide: what is a stage plot",
   "tel.menu.scrivici": "Write to us: bugs, ideas",
+  "tel.menu.invitoComputer": "For wiring and advanced features, open the project on a computer.",
+  "tel.menu.copiaLink": "Copy the link",
   "tel.menu.accedi": "Sign in",
   "tel.menu.perSalvareOnline": "to save online",
   "tel.lista.aria": "Items on stage",
@@ -723,5 +725,17 @@
   "pan.podio": "Podium",
   "pan.talkback": "Talkback microphone (speaks to the crew and the musicians)",
   "pan.tipoMicrofono": "Microphone type",
-  "esporta.scaricaPng": "Download image (PNG)"
+  "esporta.scaricaPng": "Download image (PNG)",
+  "pan.passaggio": "Passage",
+  "pan.pasChiPassa": "Who uses it",
+  "pan.pasSenso": "Direction",
+  "pan.pasDueSensi": "Both ways",
+  "pan.pasSensoA": "Towards one end",
+  "pan.pasSensoB": "Towards the other end",
+  "pan.pasUso.nessuno": "General passage",
+  "pan.pasUso.servizio": "Waiters and service",
+  "pan.pasUso.pubblico": "Audience",
+  "pan.pasUso.artisti": "Artists and crew",
+  "pan.pasUso.carico": "Equipment load-in",
+  "pan.pasUso.esodo": "Exit route"
 }
