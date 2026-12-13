@@ -5663,6 +5663,13 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
       <input type="range" id="pLblSize" min="0" max="34" step="1">
       <output id="pLblSizeVal">14</output>
     </div>
+    <!-- DISTANZA DEL NOME (13/12/2026): allontana (o avvicina) il nome dal disegno; «Riporta vicino» torna al nome a filo. Vale anche per la selezione multipla (pannello gruppo). -->
+    <div id="pLblOffWrap" class="sldrow">
+      <label for="pLblOff"><span data-t="pan.distEtichetta">Distanza nome</span></label>
+      <input type="range" id="pLblOff" min="-20" max="100" step="1" value="0">
+      <output id="pLblOffVal">0</output>
+      <button type="button" class="btn" id="pLblOffReset" style="font-size:12px;padding:4px 8px" title="Rimette il nome a filo del disegno" data-t-title="pan.riportaVicinoTitle" data-t="pan.riportaVicino">Riporta vicino</button>
+    </div>
     <!-- Cambiata la dimensione su UNO, l'app chiede se vale per tutti quelli come lui. Non un modale:
          una riga che compare dopo il gesto, si accetta con un clic e si ignora tacendo. -->
     <div id="pLblSizeAll" class="ask-all" hidden>
@@ -6482,6 +6489,9 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
     <div id="grpLblWrap" style="display:none;margin-bottom:8px">
       <label for="grpLblSize" style="display:flex;justify-content:space-between;align-items:baseline">Dimensione etichetta (tutti) <span id="grpLblSizeVal" style="color:var(--text);font-weight:600">14</span></label>
       <input type="range" id="grpLblSize" min="0" max="34" step="1" value="14" style="width:100%;padding:0">
+      <label for="grpLblOff" style="display:flex;justify-content:space-between;align-items:baseline;margin-top:8px" data-t="pan.distEtichettaTutti">Distanza nome (tutti) <span id="grpLblOffVal" style="color:var(--text);font-weight:600">0</span></label>
+      <input type="range" id="grpLblOff" min="-20" max="100" step="1" value="0" style="width:100%;padding:0">
+      <button type="button" class="btn" id="grpLblOffReset" style="width:100%;margin-top:4px;font-size:12px;padding:5px 2px" title="Rimette il nome a filo del disegno" data-t-title="pan.riportaVicinoTitle" data-t="pan.riportaVicino">Riporta vicino</button>
       <div id="grpLblPosWrap" style="display:none;margin-top:6px">
         <label style="font-size:12px;color:var(--text-2);display:block;margin-bottom:4px">Posizione etichetta</label>
         <div style="display:flex;gap:4px">
