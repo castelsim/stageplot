@@ -22,7 +22,7 @@ for (const w of [1024, 1100, 1180, 1194, 1280, 1366, 1440, 1536, 1680, 1920]) fo
   const { ctx, p } = await pagina(b, [w, 800, false]);
   await p.evaluate(([tutte, vers]) => {
     if (tutte) { const c = document.getElementById("funzTutte"); if (c) { c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); } }
-    for (let i = 1; i < vers; i++) { try { window.nuovaVersione ? window.nuovaVersione() : document.querySelector(".vtab-add").click(); } catch (e) {} }
+    for (let i = 1; i < vers; i++) { try { window.nuovaVersione(); } catch (e) {} }
   }, [tutte, vers]);
   await p.waitForTimeout(700);
   const m = await misura(p);

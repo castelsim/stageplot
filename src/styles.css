@@ -155,31 +155,27 @@
   header input#titolo{flex:1000 1 200px;width:auto;min-width:90px;max-width:720px}   /* il distanziatore del header ha grow 1: il titolo ne prende ~tutto fino al tetto */
   @media (min-width:881px) and (max-width:1680px){ header input#titolo{flex-basis:170px} #bFit .hdr-lbl{display:none} }
   @media (min-width:881px) and (max-width:1600px){ #bRichiedi .hdr-lungo, #evChip .hdr-lbl{display:none} #bRichiedi .hdr-corto{display:inline} }
-  @media (min-width:881px) and (max-width:1480px){ header{gap:8px} header input#titolo{flex-basis:140px} #bShareHdr .hdr-lbl, .vtab-add .hdr-lbl{display:none} }
+  @media (min-width:881px) and (max-width:1480px){ header{gap:8px} header input#titolo{flex-basis:140px} #bShareHdr .hdr-lbl{display:none} }
   /* ...ma «Condividi» torna scritto quando la barra ha posto (adattaCondividi lo misura, revisione 28/09) */
   @media (min-width:881px) and (max-width:1480px){ header.cond-si #bShareHdr .hdr-lbl{display:inline} }
   @media (min-width:881px) and (max-width:1300px){ header{gap:6px} header .snapwrap>svg{display:none}
     #bTheme{display:none} #helpMenu .mi-tema{display:flex} }   /* il tema passa nel menu «?» */
-  @media (min-width:881px) and (max-width:1210px){ header{gap:4px} header input#titolo{flex-basis:90px}
-    header .hdr-variants .vtab{max-width:100px;overflow:hidden;text-overflow:ellipsis} }
+  @media (min-width:881px) and (max-width:1210px){ header{gap:4px} header input#titolo{flex-basis:90px} }
   /* INTESTAZIONE: NIENTE SOTTO «ESPORTA» (09/12/2026, QA-BOT: la tendina «Solo oggetti» finiva sotto «Esporta» a 1280-1366 px; misurato fino a 1024 e con piu' versioni).
      Il gruppo Esporta/Condividi/Accedi e' agganciato a destra: se il resto trabocca, i controlli centrali scorrono SOTTO di lui. Ora cede prima la zona centrale:
      il titolo scende a 64 px e le schede delle versioni si stringono (scorrono dentro la loro pastiglia), cosi' la riga non scorre. Solo layout, solo 881-1700 px
      (iPad in orizzontale 1180/1194 incluso: conta come computer); sotto 881 px l'intestazione ha un'altra logica. Prova: test/e2e-esporta/intestazione.mjs. */
   @media (min-width:881px) and (max-width:1700px){
     header input#titolo{min-width:64px}
-    header .hdr-variants{flex:0 .2 auto;min-width:96px}
     header select.hdr-status{flex:0 .5 auto;min-width:56px}
   }
-  @media (min-width:881px) and (max-width:1100px){ header .hdr-variants{min-width:72px} header select.hdr-status{min-width:44px} header input#titolo{min-width:56px} }
+  @media (min-width:881px) and (max-width:1100px){ header select.hdr-status{min-width:44px} header input#titolo{min-width:56px} }
   /* BARRA COMPATTA (18/11): la mette barraCompattaAggiorna SOLO quando il titolo non ci sta nel campo; con un titolo che ci sta la barra è quella di sempre.
      Scritta dopo i gradini @media di sopra: a parità di specificità vince l'ultima. */
   header.bar-compatta{gap:4px}
   header.bar-compatta .tbdiv{display:none}
   header.bar-compatta .btn{padding-left:9px;padding-right:9px}
-  header.bar-compatta #bShareHdr .hdr-lbl, header.bar-compatta .vtab-add .hdr-lbl{display:none}
-  header.bar-compatta .hdr-variants .vtab, header.bar-compatta .hdr-variants .vtab-add, header.bar-compatta .hdr-variants .vtab-all{padding:0 8px}
-  header.bar-compatta .hdr-variants .vtab-eq{display:none}
+  header.bar-compatta #bShareHdr .hdr-lbl{display:none}
   header.bar-compatta select.hdr-status{width:16px;height:16px;min-width:16px;padding:0;border-radius:50%;border-width:1.5px;background-color:currentColor;
     text-indent:-9999px;overflow:hidden;color-scheme:normal}
   header.bar-compatta select.hdr-status option{color:var(--text);background:var(--surface);text-indent:0}
@@ -2684,34 +2680,8 @@ body.viewmode.consult-viewer.cl-view #props #chanlist{ display:block; max-width:
 .hdr-approver{ width:130px; font-size:12px; padding:4px 8px; border:1px solid var(--border,#e5e7eb); border-radius:8px; background:#fff; color:#111; }
 /* T6 — varianti/scene: SCHEDE sempre in vista accanto al titolo (14/09; prima una barra con select,
    visibile solo con ≥2 varianti). La scheda attiva è in rilievo; «+» ne crea una copia. */
-.hdr-variants{display:inline-flex;align-items:center;gap:2px;height:32px;box-sizing:border-box;padding:3px;border-radius:10px;
-  background:var(--n-100);max-width:42vw;overflow-x:auto;scrollbar-width:none;flex:0 0 auto}   /* non si stringe: nell'intestazione piena cede la pastiglia del salvataggio, che ha già i puntini */
-.hdr-variants[hidden]{display:none}
-.hdr-variants::-webkit-scrollbar{display:none}
-.hdr-variants .vtab,.hdr-variants .vtab-add,.hdr-variants .vtab-all{flex:0 0 auto;height:26px;margin:0;padding:0 12px;border:0;border-radius:7px;background:none;
-  font:600 13px var(--font-ui);color:var(--text-2);white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
-.hdr-variants .vtab:hover{color:var(--text)}
-.hdr-variants .vtab.on{background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.12)}
-.hdr-variants .vtab-add{padding:0 9px;color:var(--accent-strong)}
-.hdr-variants .vtab-all{color:var(--accent-strong);box-shadow:inset 0 0 0 1px var(--border)}
-.hdr-variants .vtab-all:hover{background:var(--accent-tint)}
-.hdr-variants .vtab-all:focus-visible{outline:none;box-shadow:0 0 0 3px var(--focus-ring)}
-#variantAll{max-height:min(60vh,420px);overflow-y:auto;min-width:200px;max-width:min(320px,92vw)}
-#variantAll .mi.on{font-weight:700;color:var(--accent-strong)}
-#variantAll .mi small{opacity:.6;margin-left:auto}
 /* variante con contenuto uguale a un'altra (06/10): una nota piccola, non un allarme */
-.hdr-variants .vtab-eq{margin-left:6px;font-size:10px;font-weight:500;opacity:.6;max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;display:inline-block}
 /* VERSIONI (24/11/2026, lotto 1): pallino e scritta dello stato nella scheda, ⚠ per i numeri doppi. Colori = quelli degli stati (PROJECT_STATUSES). */
-.hdr-variants .vtab-st{display:inline-flex;align-items:center;gap:4px;margin-left:7px;font-size:10px;font-weight:600;vertical-align:middle;color:var(--text-2)}
-.hdr-variants .vtab-dot{width:7px;height:7px;border-radius:50%;background:#6b7280;display:inline-block;flex:0 0 auto}
-.hdr-variants .vtab-st-revisione .vtab-dot{background:#d97706}
-.hdr-variants .vtab-st-approvato .vtab-dot{background:#0d9488}
-.hdr-variants .vtab-st-superato .vtab-dot{background:#94a3b8}
-.hdr-variants .vtab-st-superato .vtab-stt{opacity:.7}   /* L2b: Superata si legge ma non chiama l'attenzione */
-.hdr-variants .vtab.chiusa .vtab-st-superato{color:var(--text-3,#94a3b8)}
-.hdr-variants .vtab-dup{margin-left:5px;font-size:11px;color:#b45309}
-header.bar-compatta .hdr-variants .vtab-stt{display:none}
-header.bar-compatta .hdr-variants .vtab-st{margin-left:4px}
 #variantMenu .mi:disabled,#variantMenu .mi[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
 /* Versione chiusa (Inviata / Approvata / Superata): la scena si guarda e si ristampa, non si tocca. Il banner sta sopra il palco, senza spostare niente. */
 #verBanner{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:30;box-sizing:border-box;max-width:min(94%,760px);display:flex;align-items:center;gap:10px;flex-wrap:wrap;
@@ -2741,8 +2711,6 @@ body.ver-chiusa .rot-handle,body.ver-chiusa .rs-handle,body.ver-chiusa .mz-vtx,b
 .share-invito{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface-raised);font-size:12px;color:var(--text-2)}
 .share-invito[hidden]{display:none}
 .share-invito .btn{margin-left:auto;font-size:12px}
-.hdr-variants .vtab-add:hover{background:var(--accent-tint)}
-.hdr-variants .vtab:focus-visible,.hdr-variants .vtab-add:focus-visible{outline:none;box-shadow:0 0 0 3px var(--focus-ring)}
 .var-menu .mi-danger{color:var(--danger)}
 .var-menu .mi[hidden]{display:none}
 /* «Cosa cambia rispetto a…» (19/10/2026): finestra con l'elenco delle differenze fra due varianti; a tutta larghezza sul telefono */
@@ -2769,9 +2737,6 @@ body.ver-chiusa .rot-handle,body.ver-chiusa .rs-handle,body.ver-chiusa .mz-vtx,b
 #varDiffModal .cfr-piu{min-height:44px;padding:0 14px;border:1px solid var(--border);border-radius:var(--r-md);background:transparent;color:var(--accent-strong);font:600 14px var(--font-ui);cursor:pointer}
 #varDiffModal button:focus-visible,#varDiffModal select:focus-visible{outline:none;box-shadow:0 0 0 3px var(--focus-ring)}
 @media (max-width:600px){ #varDiffModal{padding:0;align-items:stretch} #varDiffModal .cfr-box{max-width:none;max-height:none;border-radius:0} }
-body.dark .hdr-variants{background:#141a1d}
-body.dark .hdr-variants .vtab.on{background:#2a3138;color:#e5e7eb}
-@media (pointer:coarse){ .hdr-variants{height:auto} .hdr-variants .vtab,.hdr-variants .vtab-add,.hdr-variants .vtab-all{min-height:44px} }
 .vb-status{ font-size:11px; font-weight:700; padding:2px 9px; border-radius:11px; color:#fff; background:#6b7280; }
 /* T3 — liste tecniche nel link condiviso normale: tab su una lista → nascondi il canvas, mostra le tabelle a piena pagina */
 #viewLists{ display:none; }
@@ -4991,16 +4956,6 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
 /* nel menu il pallino «condiviso» della vecchia riga non serve: l'etichetta dice «(attivo)» e la riga dice «Link attivo» */
 .cloudMenu>button.cloudShareRow::after{content:attr(data-lbl);position:static;width:auto;height:auto;border-radius:0;background:none;border:none;flex:1}
 /* VARIANTI NELL'EDITOR (13/12/2026, lotto 4): una scheda per variante, tendina con le versioni, menu «+ ▾», finestre «Nuova variante» e «Rinomina la variante» */
-.hdr-variants .vtab-car{margin-left:6px;font-size:10px;opacity:.65}
-.hdr-variants .vtab-addm{flex:0 0 auto;height:26px;margin:0 0 0 -2px;padding:0 7px;border:0;border-radius:7px;background:none;color:var(--accent-strong);font:inherit;font-size:14px;line-height:1;cursor:pointer}
-.hdr-variants .vtab-addm:hover{background:var(--accent-tint)}
-.hdr-variants .vtab-addm:focus-visible{outline:none;box-shadow:0 0 0 3px var(--focus-ring)}
-header.bar-compatta .hdr-variants .vtab-car{display:none}
-.var-menu .var-menu-ver{display:flex;flex-direction:column}
-.var-menu .var-menu-ver[hidden]{display:none}
-.var-menu .mi-ver small,.var-all .mi small{color:var(--text-2)}
-.var-all .mi-h{display:block;padding:6px 12px 2px;font-size:11px;font-weight:600;color:var(--text-2);text-transform:none}
-.var-all .mi-sub{padding-left:22px}
 .varNewSp{margin:0 0 12px;font-size:13px;color:var(--text-2);line-height:1.4}
 .dupBox label{display:block;font-size:12px;color:var(--text-2);margin:8px 0 4px}
 .dupBox input[type=text]{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:var(--r-md);padding:11px 12px;font-size:15px;background:var(--surface);color:var(--text)}
@@ -5012,33 +4967,95 @@ header.bar-compatta .hdr-variants .vtab-car{display:none}
 .varNewErr{margin:10px 0 0;font-size:13px;color:var(--danger-solid)}
 .varNewAltro{margin:14px 0 0;font-size:12px;text-align:right}
 .varNewAltro a{color:var(--accent-strong)}
-@media (hover:none) and (pointer:coarse){ .hdr-variants .vtab-addm{min-height:44px} .varNewParte label{min-height:44px} .dupBox input[type=text]{min-height:44px} }
+@media (hover:none) and (pointer:coarse){ .varNewParte label{min-height:44px} .dupBox input[type=text]{min-height:44px} }
 /* Barra a una scheda per variante, stretta: «Tutte (N)» compare solo se serve (da 5 versioni, o quando le schede non ci stanno) */
-.hdr-variants .vtab-all-solo{display:none}
-.hdr-variants.solo-attiva .vtab-all-solo{display:inline-block}
-.hdr-variants.solo-attiva .vtab:not(.on){display:none}
-.hdr-variants.solo-attiva{min-width:max-content;overflow-x:hidden}   /* la sola scheda aperta + «Tutte», intere: la barra non si stringe sotto il suo contenuto */
 /* il titolo del progetto non scende sotto ~96 px sopra i 1100 px (misurato a 1440: «Conce»); sotto resta com'era */
 @media (min-width:1101px) and (max-width:1700px){ header input#titolo{min-width:96px} }
 /* barra compatta con la sola scheda aperta: «+» (Nuova versione) sta già nel menu «▾», si risparmiano ~30 px alla riga alta */
-header.bar-compatta .hdr-variants.solo-attiva .vtab-add{display:none}
-header.bar-compatta .hdr-variants.solo-attiva .vtab-addm{margin-left:0}
-header.bar-compatta .hdr-variants.solo-attiva .vtab-all-t, header.bar-compatta .hdr-variants.solo-attiva .vtab-all-n{display:none}
-.hdr-variants .vtab-all-c{display:none}
-header.bar-compatta .hdr-variants.solo-attiva .vtab-all-c{display:inline}
-@media (max-width:1100px){ header.bar-compatta .hdr-variants.solo-attiva .vtab, header.bar-compatta .hdr-variants.solo-attiva .vtab-all{padding:0 5px} header.bar-compatta .hdr-variants.solo-attiva .vtab-addm{padding:0 4px} header.bar-compatta .hdr-variants.solo-attiva .vtab-st{margin-left:3px} }
-@media (max-width:1100px){ header.bar-compatta .hdr-variants.solo-attiva .vtab-st{display:none} }   /* lo stato si legge nel suo pallino accanto, e nel tooltip */
-header .hdr-variants.solo-attiva .vtab.on{max-width:none}   /* il nome lo accorcia già barraApplica («Nome… · v3»): il taglio a 100 px del CSS mangerebbe proprio il numero */
 
 /* sopra i 1100 px la barra delle varianti non si stringe: cedono prima il titolo (min 96 px) e la pillola del salvataggio; se non basta, solo la scheda aperta */
-@media (min-width:1101px) and (max-width:1700px){ header .hdr-variants:not(.solo-attiva){flex:0 0 auto} }
 /* sotto i 1300 px lo zoom «Adatta» passa nel menu «?» (come il tema): niente controlli uno sotto l'altro */
 #helpMenu .mi-fit{display:none}
 @media (min-width:881px) and (max-width:1300px){ #bFit{display:none} #helpMenu .mi-fit{display:flex} }
-@media (min-width:881px) and (max-width:1300px){ header.bar-compatta .hdr-variants .vtab-add{display:none} header.bar-compatta .hdr-variants .vtab-addm{margin-left:0} }   /* «Nuova versione» sta nel menu «▾» accanto */
-@media (min-width:881px) and (max-width:1300px){ header.bar-compatta .hdr-variants:not(.solo-attiva) .vtab{padding:0 6px} }
 /* sotto i 1100 px il selettore dell'aggancio si accorcia (ellissi) e il gruppo Esporta non lo copre più */
 @media (min-width:881px) and (max-width:1100px){ header #snapSel{width:74px;max-width:74px;text-overflow:ellipsis} header #docLangSel{width:58px} header .snapwrap .snapchev{display:none} header .snapwrap{padding:6px 7px} }
-/* il marchio si riduce al simbolo quando le schede delle varianti non ci stanno (lo decide barraSoloAttiva) */
-header.logo-icona .brand .brand-full{display:none} header.logo-icona .brand .brand-sym{display:block} header.logo-icona .brand{margin-right:4px}
-header.varianti-molte .hdr-variants:not(.solo-attiva) .vtab-add{display:none} header.varianti-molte .hdr-variants .vtab-addm{margin-left:0}
+
+/* ALTERNATIVE (13/12/2026, lotto «A+B»): UN pulsante nell'intestazione «Nome · v7 ▾», la tendina (mockup B) e la finestra «Tutte le versioni…» (mockup A).
+   Il pulsante non cresce con i nomi lunghi: il NOME si accorcia con «…», «· v7» e il pallino restano sempre interi. */
+.hdr-variants{display:inline-flex;align-items:center;height:32px;min-width:62px;flex:0 1 auto;max-width:180px}
+.hdr-variants:has(.alt-n){min-width:170px}   /* con un nome: almeno ~100 px per il nome (Orchestra co…), «· v7 ▾» e il pallino interi; cede prima il titolo */
+.hdr-variants[hidden]{display:none}
+@media (min-width:881px) and (max-width:1700px){ header input#titolo{min-width:64px} }   /* il titolo cede prima del nome dell'alternativa (decisione 13/12, rilettura Opus G2) */
+.alt-btn{display:inline-flex;align-items:center;gap:7px;height:30px;min-width:0;max-width:100%;padding:0 10px 0 11px;border:1px solid var(--border);border-radius:999px;background:var(--n-100);color:var(--text);font:600 13px var(--font-ui);cursor:pointer;white-space:nowrap}
+.alt-btn:hover{background:var(--surface)}
+.alt-btn[aria-expanded="true"]{background:var(--surface);border-color:var(--accent);box-shadow:0 0 0 3px var(--focus-ring)}
+.alt-btn:focus-visible{outline:none;box-shadow:0 0 0 3px var(--focus-ring)}
+.alt-n{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}
+.alt-v{flex:0 0 auto;color:var(--text-2);font-weight:500}
+.alt-car{flex:0 0 auto;font-size:9px;color:var(--text-2)}
+.alt-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:#6b7280;display:inline-block}
+.alt-dot-revisione{background:#d97706}.alt-dot-approvato{background:#0d9488}.alt-dot-superato{background:#94a3b8}
+body.dark .alt-btn{background:#141a1d}
+header.bar-compatta .alt-btn{padding:0 8px;gap:5px}
+@media (min-width:881px) and (max-width:1100px){ .hdr-variants:has(.alt-n){min-width:140px;max-width:140px} }   /* schermo stretto: ~70 px di nome */
+@media (hover:none) and (pointer:coarse){ .hdr-variants{height:auto} .alt-btn{min-height:44px} }
+/* tendina */
+#variantMenu{min-width:240px;max-width:min(340px,92vw);max-height:min(72vh,520px);overflow-y:auto}
+.alt-menu-list{display:flex;flex-direction:column}
+.alt-row{display:flex;align-items:center;gap:8px}
+.alt-row.ind{padding-left:28px}
+.alt-row.on{background:var(--accent-tint);font-weight:650}
+.alt-rn,.alt-lrn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alt-rv{margin-left:auto;padding-left:10px;display:inline-flex;align-items:center;gap:6px;color:var(--text-2);font-size:12px;font-weight:500;white-space:nowrap;flex:0 0 auto}
+.alt-arr{color:var(--n-400);flex:0 0 auto}
+.mi-act{color:var(--accent-strong);font-weight:600}
+/* finestra */
+#altWin{position:fixed;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px}
+.alt-box{background:var(--surface);color:var(--text);border-radius:var(--r-xl);width:100%;max-width:820px;height:min(620px,92vh);display:flex;flex-direction:column;box-shadow:var(--elev-4);font-family:var(--font-ui);overflow:hidden}
+.alt-tit{display:flex;align-items:center;gap:8px;padding:14px 16px 10px;font-weight:700;font-size:15px;min-width:0}
+.alt-tit>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alt-x{margin-left:auto;flex:none;width:30px;height:30px;border:0;border-radius:50%;background:none;color:var(--text-2);font-size:16px;cursor:pointer}
+.alt-x:hover{background:var(--n-100)}
+.alt-cols{display:flex;flex:1;min-height:0;border-top:1px solid var(--border)}
+.alt-lista{width:250px;flex:none;border-right:1px solid var(--border);background:var(--bg);overflow-y:auto;display:flex;flex-direction:column;padding-bottom:8px}
+.alt-h{padding:10px 14px 4px;font-size:12px;font-weight:600;color:var(--text-2);letter-spacing:.2px}
+.alt-lr{display:flex;align-items:center;gap:8px;width:100%;margin:0;padding:9px 14px;border:0;border-radius:0;background:transparent;color:var(--text);font:500 13px var(--font-ui);text-align:left;cursor:pointer;box-shadow:none}
+.alt-lr:hover{background:var(--n-100)}
+.alt-lr:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--accent)}
+.alt-lr.ind{padding-left:30px}
+.alt-lr.on{background:var(--accent-tint);font-weight:650}
+.alt-lr.on:hover{background:var(--accent-tint)}
+.alt-det{flex:1;min-width:0;display:flex;flex-direction:column}
+.alt-dh{display:flex;align-items:center;gap:8px;padding:12px 14px 8px;flex-wrap:wrap}
+.alt-dn{font-size:14px;min-width:0;overflow-wrap:anywhere}
+.alt-dc{color:var(--text-2);font-size:12px}
+.alt-ren{margin-left:auto;height:28px;font-size:12px}
+.alt-nata{padding:0 14px 6px;font-size:12px;color:var(--text-2)}
+.alt-righe{overflow:auto;flex:1;border-top:1px solid var(--border)}
+.alt-vr{display:flex;gap:10px;padding:9px 14px;align-items:flex-start;border-bottom:1px solid var(--n-100);cursor:pointer}
+.alt-vr.cur{background:var(--accent-tint)}
+.alt-vr.picked{box-shadow:inset 3px 0 0 var(--accent)}
+.alt-n1{font-weight:700;font-size:13px;width:30px;flex:none;padding-top:1px}
+.alt-bd{flex:1;min-width:0}
+.alt-t{font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.alt-t-vuota{color:var(--text-3);font-style:italic}
+.alt-nota{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:var(--r-md);padding:6px 9px;font:13px var(--font-ui);background:var(--surface);color:var(--text)}
+.alt-nota::placeholder{color:var(--text-3)}
+.alt-m{font-size:12px;color:var(--text-2);margin-top:3px}
+.alt-link{color:var(--accent-strong)}
+.alt-tag{font-size:11px;border-radius:999px;padding:1px 7px;background:var(--accent);color:#fff;margin-left:4px;font-weight:600}
+.alt-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.alt-acts .btn{height:28px;font-size:12px;padding:0 10px}
+.alt-danger{color:var(--danger)}
+.alt-danger[disabled]{opacity:.45;cursor:not-allowed}
+.alt-vr>.alt-dot{margin-top:6px}
+.alt-piedi{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--border);background:var(--bg)}
+.alt-piedi .btn{height:30px;font-size:12px}
+@media (max-width:880px){
+  #altWin{align-items:flex-end;padding:0}
+  .alt-box{max-width:none;border-radius:18px 18px 0 0;height:min(90vh,100%)}
+  .alt-cols{flex-direction:column}
+  .alt-lista{width:auto;border-right:0;border-bottom:1px solid var(--border);max-height:34%}
+  .alt-acts .btn,.alt-piedi .btn,.alt-ren{min-height:40px}
+  .alt-nota{font-size:16px;min-height:40px}
+}
