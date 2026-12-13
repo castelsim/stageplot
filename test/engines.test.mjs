@@ -47846,6 +47846,142 @@ t("Alternative · telefono: una riga «Alternative e versioni…» che apre la s
   ok(/lbl\.textContent=\(nome \? nome\+" · " : ""\)\+"v"\+n/.test(rvm) && /viewmode/.test(rvm), "la riga dice «Nome · v7» e non c'è in viewer");
   ok(/var-new|var-renvar|mVariantSel|mVersionSel/.test(appjs) === false, "nessun residuo dei vecchi selettori e comandi");
 });
+/* ═══ ALTERNATIVE A+B (13/12/2026): Riparti da questa, «nata da», cosa è cambiato, link. Ogni prova gira su `App` e poi su una COPIA ROTTA dell'app: deve diventare rossa ═══ */
+const docVarX = (App, spec, active, extra) => App.loadDoc(Object.assign({ _doc: 1, active: active || spec[0].id, variants: spec.map((x, i) => ({ id: x.id, name: x.name || "Versione " + x.versione,
+  state: Object.assign({ titolo: "Concerto", evDate: "2026-12-22", luogo: "Teatro Prova", items: [itV("i1", { x: 100 + 10 * i })], inputs: [], outputs: [] },
+    x.variante ? { variante: x.variante } : {}, x.nataDa ? { nataDa: x.nataDa } : {}, x.cosa ? { cosaCambiato: x.cosa } : {}, x.versione ? { versione: x.versione } : {}, x.status ? { status: x.status } : {}, x.statusAt ? { statusAt: x.statusAt } : {}) })) }, extra || {}));
+const conStub = (App, fn, condiviso) => { const f = App.foreignDoc, sv = App.saveVersion, ac = App.allineaCloudPoi; App.foreignDoc = () => false; App.saveVersion = () => true; App.allineaCloudPoi = (cb) => cb({ esito: "ok", condiviso: !!condiviso });
+  try { return fn(); } finally { App.foreignDoc = f; App.saveVersion = sv; App.allineaCloudPoi = ac; App.__verChiusa = false; } };
+const mutata = (da, a) => { ok(appjs.split(da).length === 2, "la riga da rompere c'è una volta sola: " + da.slice(0, 70)); return loadApp(null, appjs.replace(da, a)); };
+const provaRiparti = (App) => conStub(App, () => {
+  docVarX(App, [{ id: "a1", versione: 1, variante: "Orchestra" }, { id: "a2", versione: 2, variante: "Orchestra", status: "revisione", statusAt: "2026-12-11" }, { id: "a3", versione: 3, variante: "Orchestra" }], "a3");
+  eq(App.versioneNotaScrivi("a2", "Spostati i corni"), true);
+  App.syncActiveVariant();
+  const vecchia = () => JSON.stringify(App.VARIANTS.find((v) => v.id === "a2").state), prima = vecchia();
+  App.nuovaVersione("a2"); App.syncActiveVariant();
+  eq(App.VARIANTS.length, 4, "una versione in più");
+  const n = App.VARIANTS[3].state;
+  eq([n.versione, n.variante, n.status || "bozza", n.cosaCambiato, n.items[0].x], [4, "Orchestra", "bozza", undefined, 110], "v4 in Bozza, stessa alternativa, copia di v2 (x=110, non di v3), senza la riga «cosa è cambiato» della v2");
+  eq(App.activeVar, App.VARIANTS[3].id, "e si apre la nuova");
+  eq(vecchia(), prima, "la v2 resta com'era, byte per byte (stato, data, riga «cosa è cambiato»)");
+});
+t("Alternative · «Riparti da questa»: crea la versione successiva COPIANDO quella scelta, la vecchia non si tocca; mutazioni rosse", () => {
+  provaRiparti(A);
+  throws(() => provaRiparti(mutata("var da=srcId || versioneUltimaId(), id=createVariant(null, da);", "var da=versioneUltimaId(), id=createVariant(null, da);")), undefined);
+  throws(() => provaRiparti(mutata("  delete copy.cosaCambiato;   /* la riga «cosa è cambiato» è della versione: la nuova parte vuota */\n", "")), undefined);
+  throws(() => provaRiparti(mutata("  copy.versione=nuovoN; copy.status=\"bozza\"; delete copy.statusAt; copy.approval={by:\"\",at:\"\"};\n  if(opzVar && opzVar.vuoto)", "  src.state.versione=nuovoN; copy.versione=nuovoN; copy.status=\"bozza\"; delete copy.statusAt; copy.approval={by:\"\",at:\"\"};\n  if(opzVar && opzVar.vuoto)")), undefined);
+  reset();
+});
+const provaNata = (App) => conStub(App, () => {
+  docVarX(App, [{ id: "t1", versione: 1, variante: "Orchestra completa" }], "t1");
+  eq(App.nuovaVariante({ nome: "1 pedana", nataDa: "@aperta" }), true); App.syncActiveVariant();
+  eq(App.nuovaVariante({ nome: "Orchestra ridotta", nataDa: "" }), true); App.syncActiveVariant();
+  const pedana1 = App.VARIANTS.find((v) => v.state.variante === "1 pedana").id; App.switchVariant(pedana1);
+  eq(App.nuovaVariante({ nome: "3 pedane", nataDa: "@aperta" }), true); App.syncActiveVariant();
+  eq(App.VARIANTS.map((v) => [v.state.variante, v.state.nataDa]), [["Orchestra completa", undefined], ["1 pedana", "Orchestra completa"], ["Orchestra ridotta", undefined], ["3 pedane", "Orchestra completa"]],
+    "«nata da» salvata per nome; una nata da una nata si attacca alla madre più in alto (nessun quarto livello)");
+  eq(App.alberoAlternative().map((r) => [r.g.nome, r.livello]), [["Orchestra completa", 0], ["1 pedana", 1], ["3 pedane", 1], ["Orchestra ridotta", 0]], "albero: le nate da rientrate sotto la madre, un solo rientro");
+  /* la madre sparisce: le figlie salgono al primo livello, senza errori */
+  App.VARIANTS.filter((v) => v.state.variante === "Orchestra completa").forEach((v) => App.deleteVariant(v.id)); App.syncActiveVariant();
+  eq(App.alberoAlternative().map((r) => [r.g.nome, r.livello]), [["1 pedana", 0], ["Orchestra ridotta", 0], ["3 pedane", 0]], "madre eliminata: figlie al primo livello");
+  ok(App.alternativeFinestraHtml("", "").length > 100 && App.alternativeMenuHtml().length > 50, "menu e finestra si disegnano lo stesso");
+  /* due alternative che si dicono figlie una dell'altra: entrambe al primo livello */
+  App.VARIANTS.forEach((v, i) => { if (v.state.variante === "1 pedana") App.varianteScriviNataDa([i], "3 pedane"); if (v.state.variante === "3 pedane") App.varianteScriviNataDa([i], "1 pedana"); });
+  eq(App.alberoAlternative().map((r) => r.livello), [0, 0, 0], "giri in tondo: nessun errore, tutte al primo livello");
+});
+t("Alternative · «nata da»: salvata col nome della madre, un solo rientro, madre che sparisce o giro in tondo senza errori; mutazioni rosse", () => {
+  provaNata(A);
+  throws(() => provaNata(mutata("var id=createVariant(null, activeVar, {variante:nome, vuoto:!!opz.vuoto, nataDa:nata});", "var id=createVariant(null, activeVar, {variante:nome, vuoto:!!opz.vuoto});")), undefined);
+  throws(() => provaNata(mutata("nata=(ra && nata.toLowerCase()!==nome.toLowerCase()) ? ((ra.madre && ra.madre.nome) || ra.g.nome) : \"\"; }", "nata=(ra && nata.toLowerCase()!==nome.toLowerCase()) ? ra.g.nome : \"\"; }")), undefined);
+  throws(() => provaNata(mutata("function radice(g){ var vis=[g], m=madreDi(g); while(m){ if(vis.indexOf(m)>=0) return null;", "function radice(g){ var vis=[g], m=madreDi(g); while(m){ if(false) return null;")), undefined);
+  reset();
+});
+const provaRinomina = (App) => conStub(App, () => {
+  docVarX(App, [{ id: "m1", versione: 1, variante: "Orchestra" }, { id: "f1", versione: 2, variante: "1 pedana", nataDa: "Orchestra" }, { id: "f2", versione: 3, variante: "3 pedane", nataDa: "orchestra" }, { id: "r1", versione: 4, variante: "Ridotta" }], "m1");
+  App.resetHistory(); App.state.items[0].x += 20; App.save();
+  eq(App.varianteRinomina("Orchestra completa"), true); App.syncActiveVariant();
+  eq(App.VARIANTS.map((v) => [v.state.variante, v.state.nataDa]), [["Orchestra completa", undefined], ["1 pedana", "Orchestra completa"], ["3 pedane", "Orchestra completa"], ["Ridotta", undefined]], "rinominata la madre, le figlie seguono NELLO STESSO PASSO (anche con altre maiuscole)");
+  eq(App.alberoAlternative().map((r) => [r.g.nome, r.livello]), [["Orchestra completa", 0], ["1 pedana", 1], ["3 pedane", 1], ["Ridotta", 0]], "l'albero non si perde");
+  App.state.items[0].x += 20; App.save(); App.undo(); App.syncActiveVariant();
+  eq(App.alberoAlternative().map((r) => r.livello), [0, 1, 1, 0], "dopo Annulla l'albero è intatto");
+});
+t("Alternative · rinominare la madre aggiorna le figlie nello stesso passo e Annulla non spezza l'albero; mutazione rossa", () => {
+  provaRinomina(A);
+  throws(() => provaRinomina(mutata("    figlie.forEach(function(f){ varianteScriviNataDa(f.idx, n); });\n", "")), undefined);
+  reset();
+});
+const provaNota = (App) => conStub(App, () => {
+  docVarX(App, [{ id: "n1", versione: 1, variante: "Orchestra", status: "revisione", statusAt: "2026-12-11" }, { id: "n2", versione: 2, variante: "Orchestra" }], "n1");
+  App.applicaVersioneChiusa(); eq(App.__verChiusa, true, "premessa: la v1 Inviata è in sola lettura");
+  const f0 = App.firmaScena(App.state);
+  eq(App.versioneNotaScrivi("n1", "  Spostati   i corni  "), true);
+  eq(App.state.cosaCambiato, "Spostati i corni", "scritta anche su una versione Inviata (è un'etichetta, non il disegno), spazi ripuliti");
+  eq(App.proteggiVersioneChiusa(), false, "la rete della sola lettura NON la ripristina");
+  App.state.items[0].x += 50;   /* e se il DISEGNO cambia, la rete lo rimette com'era ma la riga resta */
+  eq(App.proteggiVersioneChiusa(), true, "il disegno toccato viene ripristinato");
+  eq([App.state.items[0].x, App.state.cosaCambiato], [100, "Spostati i corni"], "la riga «cosa è cambiato» resta scritta");
+  eq(App.firmaScena(App.state), f0, "fuori dalla firma «uguale a»");
+  eq(App.normalizeState({ _v: App.SCHEMA_VERSION, items: [], inputs: [], outputs: [], variante: "X", cosaCambiato: "a".repeat(300) }).cosaCambiato.length, 120, "≤120");
+  eq(App.normalizeState({ _v: App.SCHEMA_VERSION, items: [], inputs: [], outputs: [], cosaCambiato: "   " }).cosaCambiato, undefined, "vuota = assente");
+  eq(App.normalizeState({ _v: App.SCHEMA_VERSION, items: [], inputs: [], outputs: [], nataDa: "Madre" }).nataDa, undefined, "«nata da» senza nome di alternativa non vale");
+  eq(App.versioneNotaScrivi("n1", ""), true); eq(App.state.cosaCambiato, undefined, "svuotata = tolta");
+  App.versioneNotaScrivi("n1", "Prima");
+  /* non è undoable: Annulla non la riporta indietro */
+  App.switchVariant("n2"); App.resetHistory(); App.state.items[0].x += 5; App.save();
+  App.versioneNotaScrivi("n2", "Nota nuova"); App.state.items[0].x += 5; App.save();
+  App.undo(); eq(App.state.cosaCambiato, "Nota nuova", "Annulla non toglie la riga «cosa è cambiato»");
+  ok(!("cosaCambiato" in JSON.parse(App.historyStateJSON())) && !("nataDa" in JSON.parse(App.historyStateJSON())), "la cronologia non porta né la riga né «nata da»");
+  /* la versione nuova parte vuota */
+  App.nuovaVersione("n2"); eq(App.state.cosaCambiato, undefined, "«Nuova versione» non eredita la riga");
+});
+t("Alternative · «cosa è cambiato»: facoltativa (≤120), anche sulle Inviate, fuori da firma, Annulla e versione nuova; mutazioni rosse", () => {
+  provaNota(A);
+  throws(() => provaNota(mutata('"variante","nataDa","cosaCambiato","shareOpts"', '"variante","nataDa","shareOpts"')), undefined);
+  throws(() => provaNota(mutata("  delete o.nataDa; delete o.cosaCambiato;   /* Alternative (13/12): etichette della versione, non disegno */\n", "")), undefined);
+  throws(() => provaNota(mutata("  if(ccTieni) state.cosaCambiato=ccTieni; else delete state.cosaCambiato;\n", "")), undefined);
+  throws(() => provaNota(mutata("delete st.variante; delete st.nataDa; delete st.cosaCambiato;   /* il nome", "delete st.variante; delete st.nataDa;   /* il nome")), undefined);
+  reset();
+});
+const provaLink = (App) => conStub(App, () => {
+  const spec = [{ id: "p1", name: "Primo tempo", status: "revisione" }, { id: "p2", name: "Secondo tempo", status: "revisione" }];
+  docVarX(App, spec, "p1");
+  const doc = () => { App.syncActiveVariant(); return App.documentEnvelope(App.activeVar, App.VARIANTS.map((v) => ({ id: v.id, name: v.name, state: v.state }))); };
+  const mostra0 = App.sceltaVersioneCondivisa(doc(), {}).id;
+  eq(App.nuovaVariante({ nome: "Bis", attuale: "", nataDa: "@aperta" }), true);
+  eq(App.DOC_EXTRA && App.DOC_EXTRA.shareLegacy, mostra0, "il link nudo si fissa alla scheda che mostrava, anche con «nata da»");
+  const bis = App.VARIANTS[App.VARIANTS.length - 1]; bis.state.status = "revisione"; bis.state.statusAt = "2026-12-14";
+  eq(App.sceltaVersioneCondivisa(doc(), {}).id, mostra0, "una nuova Inviata nell'altra alternativa non sposta il link nudo");
+}, true);
+t("Alternative · shareLegacy: la prima alternativa fissa il link nudo anche da un nome libero; mutazione rossa", () => {
+  provaLink(A);
+  throws(() => provaLink(mutata("    } else if(patchL){ DOC_EXTRA=DOC_EXTRA||{}; DOC_EXTRA.shareLegacy=patchL.shareLegacy; }\n", "    }\n")), undefined);
+  reset();
+});
+t("Alternative · il link resta FISSO alla versione: «Riparti da questa» non tocca chiavi e shareLegacy; la riga della finestra dice «🔗 link»", () => conStub(A, () => {
+  docVar([{ id: "a1", versione: 1, variante: "Orchestra", status: "revisione", statusAt: "2026-12-10" }, { id: "a2", versione: 2, variante: "Orchestra" }], "a2", { shareLegacy: "a1", shareLinks: { k1: { v: "a1" } } });
+  eq([A.versioneHaLink("a1"), A.versioneHaLink("a2")], [true, false], "il link nudo e le chiavi stanno sulla a1");
+  const righe = A.alternativeFinestraHtml("", "a1").split('data-vsel="').slice(1), riga = (id) => righe.find((r) => r.startsWith(id + '"'));
+  ok(/🔗 link/.test(riga("a1")) && !/🔗 link/.test(riga("a2")), "«🔗 link» solo sulla riga della a1");
+  const prima = JSON.stringify([A.DOC_EXTRA.shareLegacy, A.DOC_EXTRA.shareLinks]);
+  A.nuovaVersione("a1");
+  eq(JSON.stringify([A.DOC_EXTRA.shareLegacy, A.DOC_EXTRA.shareLinks]), prima, "chiavi e link nudo intatti");
+  reset();
+}));
+t("Alternative · la finestra: albero con le rientrate, riga «cosa è cambiato» (campo con suggerimento sulla riga scelta), Apri / Riparti da questa / Nuova versione, rinomina; mai la parola «variante» nei testi", () => conStub(A, () => {
+  docVarX(A, [{ id: "a1", versione: 1, variante: "Orchestra completa" }, { id: "a2", versione: 2, variante: "Orchestra completa", cosa: "Spostati i corni" }, { id: "b3", versione: 3, variante: "1 pedana", nataDa: "Orchestra completa" }], "a2");
+  A.VARIANTS.find((v) => v.id === "a2").state.cosaCambiato = "Spostati i corni"; A.state.cosaCambiato = "Spostati i corni";
+  const w = A.alternativeFinestraHtml("", "a1");
+  ok(/class="mi alt-lr on"[^>]*data-agp="[^"]+"><span class="alt-lrn">Orchestra completa/.test(w) && /class="mi alt-lr ind"[^>]*><span class="alt-arr"[^>]*>↳<\/span><span class="alt-lrn">1 pedana/.test(w), "albero a sinistra: la figlia rientrata con ↳");
+  ok(/<div class="alt-t">Spostati i corni<\/div>/.test(w), "la riga «cosa è cambiato» si legge sulla versione");
+  ok(/class="alt-nota" maxlength="120" data-nota="a1" value="" placeholder="Cosa è cambiato in questa versione\? \(facoltativo\)"/.test(w), "sulla riga scelta il campo è vuoto, con il suggerimento grigio");
+  ok(/data-aw="apri" data-id="a1"/.test(w) && /data-aw="riparti" data-id="a1"/.test(w) && /data-aw="nuovaver"/.test(w) && /data-aw="nuovaalt"/.test(w) && /data-aw="renalt"/.test(w), "i pulsanti: Apri, Riparti da questa, + Nuova versione, + Nuova alternativa, Rinomina");
+  ok(/class="alt-vr cur"[^]*?<span class="alt-tag">aperta<\/span>/.test(w), "la versione aperta è segnata");
+  ok(/Nata da «Orchestra completa»/.test(A.alternativeFinestraHtml(A.gruppiVarianti()[1].chiave, "b3")), "l'alternativa figlia dice da chi nasce");
+  const it = JSON.parse(readFileSync(new URL("../i18n/it.json", import.meta.url), "utf8"));
+  const parole = Object.keys(it).filter((k) => /^(alt|var)\./.test(k) && /variant/i.test(it[k]));
+  eq(parole, [], "nell'interfaccia la parola è «alternativa», mai «variante»");
+  reset();
+}));
 /* ===== SERIE DI MESTIERE (13/12/2026): tre regole di mestiere di serie, SOLO per ciò che nasce da oggi ===== */
 const SERIE_TIPI = ["cantante", "vlnpost", "tromba", "corista", "laptop", "percussioni", "batteria", "bassstand", "tastiera", "vlnpost"];
 const bandaSerie = (dv, extra) => {
