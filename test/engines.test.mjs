@@ -533,6 +533,9 @@ t("riepilogo a nulla selezionato: persone, sedie, leggii, pedane, palco; solo i 
   ok(r.some((x) => /^Pedan/.test(x[0])), "con una pedana compare la riga pedane");
   ok(r.length <= 5, "al massimo 5 righe");
   ok(/function renderInspectorB\(\)\{\s*renderRiepilogoRapido\(\);/.test(appjs), "si ridisegna a ogni modifica, con lo Stato");
+  const chiaviRiep = ["riep.musicisti_one", "riep.musicisti_other", "riep.persone_one", "riep.persone_other", "riep.sedie", "riep.leggii", "riep.pedane_one", "riep.pedane_other", "riep.palco"];
+  ["it", "en"].forEach((l) => { const D = JSON.parse(readFileSync(new URL("../i18n/" + l + ".json", import.meta.url), "utf8")); chiaviRiep.forEach((k) => ok(typeof D[k] === "string" && D[k], "riepilogo: manca " + k + " in " + l)); });
+  ok(/uiT\("riep\.musicisti",\{n:P\}\)/.test(appjs) && /uiT\("riep\.sedie"\)/.test(appjs) && /uiT\("riep\.leggii"\)/.test(appjs) && /uiT\("riep\.pedane",\{n:tp\}\)/.test(appjs) && /uiT\("riep\.palco"\)/.test(appjs), "le etichette del riepilogo passano da I18N, non sono scritte fisse");
   ok(/<div id="riepSec"/.test(leggiShell()) && !/body:not\(\.f-liste\)[^{]*#riepSec/.test(stylesCss), "e non lo nasconde nessuna funzione spenta");
 });
 t("arpa: nasce col leggio (regola di Simone del 20/10) e il cartiglio conta i leggii di arpa, piani e percussioni", () => {
