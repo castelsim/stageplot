@@ -4834,6 +4834,8 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 /* la nota di scala nel piede ripeteva la riga in alto («A4 · 1:100 · N pagine»): resta solo ciò che richiede una scelta (non entra, nomi piccoli) */
 .pdf-export .pdf-exp-foot .mstatus .px-scala{display:none}
 .pdf-export .pdf-exp-foot .mstatus .px-scala+br{display:none}
+/* senza «Scala risultante» davanti il separatore «·» di «comprende chi sta fuori…» resterebbe orfano (collaudo 14/12): sul computer non serve piu'; sul telefono c'e' gia' content:none */
+.pdf-export .pdf-exp-foot .mstatus .px-fuori::before{content:none}
 body.dark .px-tabs [role=tab]{background:#20292e;border-color:#2c363d}
 body.dark .px-tabs-fatto{background:#20292e;border-color:#2c363d}
 

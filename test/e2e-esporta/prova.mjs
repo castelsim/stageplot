@@ -42,6 +42,7 @@ for (const [nome, vista] of Object.entries(VISTE).filter(([k]) => !process.env.V
     const vb = () => p.evaluate(() => { const h = document.getElementById("pdfPreview"); const r = h.__ombra && h.__ombra.__root; const sv = r && r.querySelector("svg"); return sv ? sv.getAttribute("viewBox") : ""; });
     const a4 = await cartiglio(), vb4 = await vb();
     ok(/A4/.test(a4), "di serie il foglio è A4 (cartiglio)");
+    await p.evaluate(() => { const d = document.getElementById("pxFormato"); if (d && !d.open) d.querySelector(":scope>summary").click(); }); await p.waitForTimeout(300); // #286: «Formato e scala» è un pannello chiuso
     await (vista[2] ? p.tap('[data-chips="pdfPaper"] button[data-v="a3"]') : p.click('[data-chips="pdfPaper"] button[data-v="a3"]')); await p.waitForTimeout(500);
     const a3 = await cartiglio(), vb3 = await vb();
     ok(await p.evaluate(() => document.querySelector('[data-chips="pdfPaper"] button[data-v="a3"]').classList.contains("on") && !document.querySelector('[data-chips="pdfPaper"] button[data-v="a4"]').classList.contains("on")), "il chip A3 si accende, A4 si spegne");
@@ -97,7 +98,8 @@ for (const [nome, vista] of Object.entries(VISTE).filter(([k]) => !process.env.V
     const t = await p.evaluate(() => { const e = document.querySelector("#pdfInfo .px-fuori"); return e ? { sep: getComputedStyle(e, "::before").content, riga: document.getElementById("pdfInfo").innerText, scalaVisibile: !!(document.querySelector("#pdfInfo .px-scala") && document.querySelector("#pdfInfo .px-scala").offsetParent) } : null; });
     ok(!!t, "il piè dice «comprende chi sta fuori dal palco»");
     if (t) { if (vista[2]) ok(!t.scalaVisibile && /^Comprende chi sta fuori/.test(t.riga.trim()), "iPhone: «Scala risultante…» nascosta e la frase parte da sola, senza «·» (" + t.riga.trim().slice(0, 40) + "…)");
-      else ok(t.scalaVisibile && /Scala risultante/.test(t.riga) && /comprende chi sta fuori/.test(t.riga) && /·/.test(t.sep), "computer: «Scala risultante … · comprende chi sta fuori» col separatore (generato dallo stile: " + t.sep + ")"); }
+      else { ok(!t.scalaVisibile && /comprende chi sta fuori/.test(t.riga), "computer: il piè dice solo «comprende chi sta fuori…» (la scala sta nella riga in alto, #286)");
+        ok(!/·/.test(t.sep), "computer: nessun «·» orfano davanti a «comprende…» (nel piè non c'è più «Scala risultante», #286) — separatore " + t.sep); } }
     ok(p.__err.length === 0, "console pulita " + p.__err.join(" | ")); await ctx.close(); }
 }
 await b.close();
