@@ -5146,6 +5146,11 @@ header.bar-compatta .alt-btn{padding:0 8px;gap:5px}
   .alt-acts .btn,.alt-piedi .btn,.alt-ren{min-height:40px}
   .alt-nota{font-size:16px;min-height:40px}
 }
+
+/* ── ESPORTA A FUNZIONI AVANZATE SPENTE (14/12/2026, Simone): esce solo il palco. Via la scelta «Solo palco / Palco e scheda tecnica», l'avviso
+   «Channel list non inclusa», i formati di channel list, output list e organico, il pacchetto e il CSV per la console (anche dal pannello dell'area di stampa). Restano PDF del palco, PNG, Formato e
+   scala, Nome e versione. Il criterio è funzExportTecnico() nel JS: «Liste tecniche» o «Esporta avanzato» accesa. */
+body:not(.f-liste):not(.f-esporta) :is(#pdfScelte, #pdfInMissing, #pdfZipBox, #pdfCsvBox, #frameSaveCsv, #pdfListaFmt, #pdfOutFmt, #pdfOrgOrd){display:none !important}
 </style>
 <!-- Libreria icone SVG (~1,7 MB) estratta dal monolite e caricata ASYNC per l'LCP: non blocca il primo render; popola LIB_ICONS e fa re-render quando arriva -->
 <script async src="/icons.js"></script>
@@ -7926,7 +7931,7 @@ header.bar-compatta .alt-btn{padding:0 8px;gap:5px}
               <small data-t="esporta.sicSitoNota">Solo se serve: presidi disegnati, dati del sito da compilare e chi firma cosa. Non verifica niente.</small>
               <button type="button" class="btn" id="pdfSic" hidden><span data-t="esporta.suffissoPdfA4"><b data-t="esporta.sicSitoScarica">Scarica il foglio «Sicurezza del sito»</b> · PDF A4</span></button>
             </div>
-            <div class="pdf-altri-voce">
+            <div class="pdf-altri-voce" id="pdfZipBox">
               <button type="button" class="btn" id="pdfAltZip" title="Un file .zip con un PDF per documento (stage plot, channel list, rider…), con la stessa versione e data nel nome" data-t-title="esporta.unFileZipCon" data-t="esporta.pacchettoZip">Pacchetto (.zip)</button>
               <small data-t="esporta.unPdfPerDocumento">Un PDF per documento, stessa versione e data nel nome. Prima scegli i documenti.</small>
             </div>
@@ -7934,7 +7939,7 @@ header.bar-compatta .alt-btn{padding:0 8px;gap:5px}
               <button type="button" class="btn" id="pdfAltPng" title="Immagine del palco, per email e messaggi" data-t-title="esporta.immagineDelPalcoPer" data-t="esporta.immaginePng">Immagine PNG</button>
               <small data-t="esporta.ilPalcoComeImmagine">Il palco come immagine, per email e messaggi.</small>
             </div>
-            <div class="pdf-altri-voce">
+            <div class="pdf-altri-voce" id="pdfCsvBox">
               <button type="button" class="btn" id="pdfAltCsv" title="Channel list in CSV: il service la importa senza ridigitarla" data-t-title="esporta.channelListInCsv" data-t="esporta.channelListCsv">Channel list CSV</button>
               <small data-t="esporta.laChannelListDa">La channel list da importare senza ridigitarla.</small>
             </div>
