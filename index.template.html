@@ -35400,7 +35400,7 @@ function modelloAnteprima(f){
     var cls = t.riser ? "mpv-riser"
             : musLayerItem(o.type) ? "mpv-mus"
             : ANTEPRIMA_TECNICA[t.cat] ? "mpv-tec" : "mpv-alt";
-    if(contactEligible(o.type) || t.gtr || (ANTEPRIMA_PERSONA[o.type] && !(o.parts && o.parts.mus===false))) persone += (o.doppia===true || DOUBLE_TYPES[o.type]) ? 2 : 1;
+    if(contactEligible(o.type) || MUS_PERSONA_PROPRIA[o.type] || t.gtr || (ANTEPRIMA_PERSONA[o.type] && !(o.parts && o.parts.mus===false))) persone += (o.doppia===true || DOUBLE_TYPES[o.type]) ? 2 : 1;
     var rect='<rect class="'+cls+'" x="'+(-z.w/2)+'" y="'+(-z.d/2)+'" width="'+z.w+'" height="'+z.d+'" rx="'+Math.min(12, z.w/4, z.d/4)+'" transform="translate('+x+' '+y+')'+(r?' rotate('+r+')':'')+'"/>';
     if(t.riser) pedane+=rect; else resto+=rect;
   });
@@ -37086,18 +37086,29 @@ function standNeeds(){
   return out;
 }
 function standTotal(n){ var t=0; STAND_KINDS.forEach(function(k){ if(k[0]!=="clip"&&k[0]!=="headset"&&k[0]!=="terra") t+=n[k[0]].tot; }); return t; }   /* "aste" vere: clip e headset non lo sono */
+/* SEDIE DI UN ELEMENTO (14/12/2026, segnalazione 6147a045 «controlla i conteggi»: viola + chitarrista classico seduto dava «Sedie 1», e l'Accademico v5 20 sedute invece di 25).
+   UNA fonte per Stato, riepilogo, cartiglio e foglio per il teatro (prima countAccessori e pdfTotals avevano due regole copiate: le doppie del generatore (vln1x2, violax2…) davano 0
+   nello Stato e 2 nel cartiglio; la chitarra classica seduta e i due tipi illustrati propri, fisarmonica e trombone basso, non erano contati da nessuna delle due).
+   Chitarra classica: seduta SOLO se chitClSeduta() dice «sedia» (lo sgabello è uno sgabello, conta in sgabelliDi). Fisarmonica e trombone basso: la figura seduta ha la sua sedia
+   (si vede nel disegno), in piedi no. Poltrone e sgabelli restano a poltroneDi() e sgabelliDi(). */
+var SEDUTO_PROPRIO = {musFisarmonica:1, musTromboneBasso:1};   /* tipi propri illustrati: la sedia è dentro la figura, nessuna spunta */
+function sedieDi(it){
+  if(!it || !TYPES[it.type]) return 0;
+  var ty=it.type;
+  if(ty==="sedia"||ty==="sediabianca"||ty==="sedialeggio") return 1;
+  if(ty==="musChitClassica") return chitClSeduta(it)==="sedia" ? 1 : 0;
+  if(SEDUTO_PROPRIO[ty]) return inPiedi(it) ? 0 : 1;
+  var isPost=!!POSTAZ[ty] || !!DOUBLE_TYPES[ty];
+  if(!isPost && !VOCE[ty] && !TYPES[ty].gtr) return 0;
+  if(optSedia(it)!==true || it.poltrona===true) return 0;   /* in piedi nessuna sedia; in poltrona conta fra le poltrone */
+  if(STOOL_POSTAZ[ty]!=null) return 0;   /* il contrabbasso sta su uno sgabello: lo conta sgabelliDi */
+  return (isPost && (it.doppia===true || DOUBLE_TYPES[ty])) ? 2 : 1;
+}
 function countAccessori(){
   var sedie=0, sgabelli=0, hearbacks=0, poltrone=poltroneDi(state.items), L=leggiiConteggio(state.items);
   state.items.forEach(function(it){
     var t=TYPES[it.type]; if(!t) return;
-    var isDouble = it.doppia===true || !!DOUBLE_TYPES[it.type];
-    var mult = isDouble ? 2 : 1;
-    var isStool = STOOL_POSTAZ[it.type]!=null;
-    // sedie
-    if(it.type==="sedia"||it.type==="sediabianca"||it.type==="sedialeggio") sedie++;
-    else if(POSTAZ[it.type] && it.sedia!==false && !isStool && !inPiedi(it)) sedie+=mult;
-    else if(VOCE[it.type] && it.sedia===true && it.poltrona!==true) sedie++;   /* in poltrona: conta fra le poltrone */
-    else if(t.gtr && it.sedia===true && !inPiedi(it)) sedie++;   /* in piedi nessuna sedia */
+    sedie+=sedieDi(it);
     // leggii: contati fuori dal giro, con leggiiConteggio() (la stessa regola del cartiglio)
     // sgabelli: fonte unica sgabelliDi() (la stessa del cartiglio), così disegno, Stato e PDF non si separano e un tipo nuovo si conta da solo (16/10)
     sgabelliDi(it).forEach(function(p){ sgabelli+=p[1]; });
@@ -47582,16 +47593,9 @@ function pdfTotals(opts){
   /* LEGGII — la stessa regola dello Stato, leggiiConteggio(): si conta ciò che si disegna (27/10/2026);
      direttore e leggio tablet su righe loro. */
   var L=leggiiConteggio(it), leggii=L.leggii;
-  var isPost=function(x){ return !!POSTAZ[x.type] || !!DOUBLE_TYPES[x.type]; };   /* per le sedute, qui sotto */
-  /* SEDUTE — sedie e sgabelli veri, più quelle incluse nelle postazioni: una doppia ne vuole due. */
+  /* SEDUTE — sedie e sgabelli veri, più quelle incluse nelle postazioni: una doppia ne vuole due. La regola è sedieDi(), la stessa dello Stato (14/12/2026). */
   var sedie=0;
-  it.forEach(function(x){
-    if(x.type==="sedia"||x.type==="sediabianca"||x.type==="sedialeggio"){ sedie++; return; }
-    if(!isPost(x) && !VOCE[x.type] && !(TYPES[x.type]&&TYPES[x.type].gtr)) return;
-    if(optSedia(x)!==true || x.poltrona===true) return;   /* in poltrona: si conta sotto, fra le poltrone */
-    if(STOOL_POSTAZ[x.type]!=null) return;   /* il contrabbasso sta su uno sgabello: si conta sotto, col suo tipo */
-    sedie += (x.doppia===true || DOUBLE_TYPES[x.type]) ? 2 : 1;
-  });
+  it.forEach(function(x){ sedie+=sedieDi(x); });
   var pm=n(function(x){ return x.type==="hearback"; });
   var hub=n(function(x){ return x.type==="mixhub"; });
   var wedge=n(function(x){ return x.type==="wedge"||x.type==="sidefill"; });
@@ -48225,6 +48229,7 @@ var MUS_FAMIGLIE=[["archi","Archi"],["legni","Legni"],["ottoni","Ottoni"],["perc
 var MUS_FAM_DI_GRUPPO={cor:"ottoni",tr:"ottoni",tbn:"ottoni",tba:"ottoni", fl:"legni",ob:"legni",cl:"legni",fg:"legni",sxa:"legni",sxt:"legni",sxb:"legni",
   bat:"perc",tim:"perc",perc:"perc", pf:"tast",tas:"tast",cel:"tast", chi:"chit",bas:"chit", arp:"arpa",
   v1:"archi",v2:"archi",vg:"archi",vle:"archi",vc:"archi",cb:"archi", cant:"cant", cori:"coro"};
+var MUS_PERSONA_PROPRIA = {musChitClassica:1, musFisarmonica:1};   /* tipi illustrati propri: sono musicisti anche senza essere postazione o chitarra «gtr» (14/12/2026: il chitarrista classico non era contato) */
 function musicistiFamiglie(items){
   var conta={}, tot=0;
   (items||state.items||[]).forEach(function(it){
@@ -48232,7 +48237,7 @@ function musicistiFamiglie(items){
     var f=null, n=1;
     if(it.type==="direttore") f="dir";
     else { var g=organicoGruppoDi(it); if(g && MUS_FAM_DI_GRUPPO[g]){ f=MUS_FAM_DI_GRUPPO[g]; n=organicoPosti(it); }
-      else if(contactEligible(it.type) || (TYPES[it.type]&&TYPES[it.type].gtr) || (typeof ANTEPRIMA_PERSONA!=="undefined" && ANTEPRIMA_PERSONA[it.type] && !(it.parts && it.parts.mus===false))){ f="altri"; n=organicoPosti(it); } }
+      else if(contactEligible(it.type) || MUS_PERSONA_PROPRIA[it.type] || (TYPES[it.type]&&TYPES[it.type].gtr) || (typeof ANTEPRIMA_PERSONA!=="undefined" && ANTEPRIMA_PERSONA[it.type] && !(it.parts && it.parts.mus===false))){ f="altri"; n=organicoPosti(it); } }
     if(!f) return;
     conta[f]=(conta[f]||0)+n; tot+=n;
   });
