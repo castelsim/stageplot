@@ -40586,7 +40586,32 @@ function techAccordionOpen(which){
    Con nulla selezionato: LAYER (esistente) + STATO (righe chiave-valore) + PROGETTO (hub verso
    mixer/report/liste/pannelli). I pannelli tecnici grandi restano ma NASCOSTI finché non li apri
    da qui: la colonna quotidiana è pulita. */
+/* RIEPILOGO A NULLA SELEZIONATO (14/12/2026, Simone: «un riepilogo breve e sempre visibile, anche a funzioni spente»). Nessuna logica nuova:
+   persone = musicistiFamiglie (la stessa del Controllo), sedie e leggii = countAccessori (la stessa dello Stato e del cartiglio), pedane =
+   pedaneLegenda, palco = misurePalco. Solo le voci con un conteggio > 0, al massimo 5 righe; si ridisegna a ogni modifica (renderInspectorB). */
+function riepilogoRapidoRighe(){
+  var it=state.items||[], out=[];
+  if(!it.length) return out;
+  var P=0; try{ P=musicistiFamiglie(it).tot; }catch(_e){}
+  if(P) out.push([eventoConferenza() ? (P===1?"Persona":"Persone") : (P===1?"Musicista":"Musicisti"), String(P)]);
+  var c=countAccessori();
+  if(c.sedie) out.push(["Sedie", String(c.sedie)]);
+  if(c.leggii) out.push(["Leggii", String(c.leggii)]);
+  var gr=[]; try{ gr=pedaneLegenda(it); }catch(_e){}
+  var tp=gr.reduce(function(a,g){ return a+g.n; }, 0);
+  if(tp) out.push([tp===1?"Pedana":"Pedane", gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? "ad arco " : "")+pedanaSigla(g); }).join(" · ")]);
+  out.push(["Palco", misurePalco()]);
+  return out;
+}
+function renderRiepilogoRapido(){
+  var el=document.getElementById("riepSec"); if(!el) return;
+  var R=[]; try{ R=riepilogoRapidoRighe(); }catch(_e){ R=[]; }
+  if(!R.length){ el.style.display="none"; el.innerHTML=""; return; }
+  el.innerHTML=R.map(function(r){ return '<div class="insp-row"><b>'+esc(r[0])+'</b><small>'+esc(r[1])+'</small></div>'; }).join("");
+  el.style.display="block";
+}
 function renderInspectorB(){
+  renderRiepilogoRapido();
   var st=document.getElementById("statoSec"), pg=document.getElementById("progSec");
   if(!st || !pg) return;
   var hasItems=(state.items||[]).length>0;
