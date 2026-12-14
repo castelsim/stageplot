@@ -33911,6 +33911,10 @@ function beginNewDocument(initialState,options){
   window.__docLoadBlocked=null;
   detachCloudDoc(true);   /* commitPreparedDoc ha già invalidato tutte le callback del documento precedente */
   resetHistory(); sel=null; selSet={}; clearVenueImg();
+  /* Funzioni avanzate (decisione di Simone 14/12/2026): un progetto NUOVO (palco vuoto, modello, formazione) parte con tutte le funzioni spente,
+     anche se in precedenza erano accese. Passa dal punto unico, così si aggiornano dispositivo e account e una lista aperta si chiude.
+     Aprire un progetto esistente non passa di qui e non cambia niente. */
+  if(typeof funzImposta==="function" && FUNZIONI.some(function(f){ return funzOn(f.id); })){ var _spente={}; FUNZIONI.forEach(function(f){ _spente[f.id]=false; }); funzImposta(_spente); }
   return true;
 }
 /* Piazza una formazione PRONTA sul palco (band/acustica/coro/…), riusando le formazioni esistenti
