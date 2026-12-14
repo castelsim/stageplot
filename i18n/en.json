@@ -851,5 +851,14 @@
   "imp.errScheda": "I can't find the scene to bring in.",
   "imp.errGruppo": "Choose the alternative to add the version to.",
   "imp.errNome": "A scene with this name already exists.",
-  "imp.fatto": "✓ Scene added: v{n}, as a draft."
+  "imp.fatto": "✓ Scene added: v{n}, as a draft.",
+  "riep.musicisti_one": "Musician",
+  "riep.musicisti_other": "Musicians",
+  "riep.persone_one": "Person",
+  "riep.persone_other": "People",
+  "riep.sedie": "Chairs",
+  "riep.leggii": "Music stands",
+  "riep.pedane_one": "Riser",
+  "riep.pedane_other": "Risers",
+  "riep.palco": "Stage"
 }
