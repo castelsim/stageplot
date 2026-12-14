@@ -26074,6 +26074,14 @@ t("Funzioni avanzate: si parte dall'essenziale e ogni funzione si accende da Fil
   eq(N(null, "0"), tutte(false), "chi aveva scelto Base, tutto spento");
   eq(N({ liste: true, conn: "si", altro: true }, "1"), { conn: false, liste: true, opzioni: false, esporta: false, controllo: false },
      "una scelta salvata vince sul vecchio Pro; vale solo true, e le chiavi sconosciute cadono");
+  /* 14/12/2026: tutto spento di default e alla nascita di ogni progetto nuovo */
+  eq(N({}, null), tutte(false), "un account senza preferenza: tutto spento");
+  eq(N({ conn: 1, liste: "true", opzioni: [], esporta: {}, controllo: null }, null), tutte(false), "valori strani dall'account o da un file non accendono niente");
+  eq(N("x", null), tutte(false), "una scelta non-oggetto: spento");
+  const bnd = appjs.slice(appjs.indexOf("function beginNewDocument(initialState,options){"), appjs.indexOf("/* Piazza una formazione PRONTA sul palco"));
+  ok(/FUNZIONI\.some\(function\(f\)\{ return funzOn\(f\.id\); \}\)/.test(bnd) && /_spente\[f\.id\]=false;/.test(bnd) && /funzImposta\(_spente\)/.test(bnd), "ogni documento nuovo spegne le cinque funzioni dal punto unico (solo se qualcuna è accesa)");
+  ok(bnd.indexOf("funzImposta(_spente)") > bnd.indexOf("commitPreparedDoc(prepareDoc(_nuovo))"), "dopo aver messo il documento nuovo, non prima");
+  ok(!/funzImposta/.test(appjs.slice(appjs.indexOf("function openProject("), appjs.indexOf("function openProject(") + 3000)), "aprire un progetto esistente non cambia le funzioni");
   const iPrimo = appjs.indexOf("funzApplicaClassi(funzLeggiLocale());");
   ok(iPrimo > 0 && iPrimo < appjs.indexOf("function proSyncTesti(){"), "la scelta si ripristina prima di ogni etichetta");
   /* quali funzioni usa un progetto: l'avviso le nomina se sono spente */
