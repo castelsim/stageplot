@@ -530,6 +530,27 @@ t("Esporta a funzioni avanzate spente: solo il palco, niente scelta, niente avvi
   const html = leggiShell();
   ok(/id="pdfZipBox"[^>]*>\s*<button[^>]*id="pdfAltZip"/.test(html) && /id="pdfCsvBox"[^>]*>\s*<button[^>]*id="pdfAltCsv"/.test(html), "pacchetto e CSV hanno il loro contenitore (anche quando il telefono li sposta)");
 });
+t("riepilogo a nulla selezionato: persone, sedie, leggii, pedane, palco; solo i conteggi > 0, stesse fonti (14/12)", () => {
+  reset();
+  eq(A.riepilogoRapidoRighe(), [], "palco vuoto: niente riepilogo");
+  add("cantante", 300, 300); add("cantante", 400, 300);
+  let r = A.riepilogoRapidoRighe();
+  eq(r.map((x) => x[0]), ["Musicisti", "Palco"], "2 musicisti, niente sedie/leggii/pedane: solo le voci con conteggio > 0");
+  eq(r[0][1], "2", "due musicisti");
+  eq(r[1][1], A.misurePalco(), "il palco usa misurePalco");
+  add("sedia", 500, 300); add("leggio", 520, 300); add("pedana", 700, 300);
+  r = A.riepilogoRapidoRighe();
+  const c = A.countAccessori();
+  eq(r.find((x) => x[0] === "Sedie")[1], String(c.sedie), "sedie = countAccessori (stessa fonte dello Stato)");
+  eq(r.find((x) => x[0] === "Leggii")[1], String(c.leggii), "leggii = countAccessori");
+  ok(r.some((x) => /^Pedan/.test(x[0])), "con una pedana compare la riga pedane");
+  ok(r.length <= 5, "al massimo 5 righe");
+  ok(/function renderInspectorB\(\)\{\s*renderRiepilogoRapido\(\);/.test(appjs), "si ridisegna a ogni modifica, con lo Stato");
+  const chiaviRiep = ["riep.musicisti_one", "riep.musicisti_other", "riep.persone_one", "riep.persone_other", "riep.sedie", "riep.leggii", "riep.pedane_one", "riep.pedane_other", "riep.palco"];
+  ["it", "en"].forEach((l) => { const D = JSON.parse(readFileSync(new URL("../i18n/" + l + ".json", import.meta.url), "utf8")); chiaviRiep.forEach((k) => ok(typeof D[k] === "string" && D[k], "riepilogo: manca " + k + " in " + l)); });
+  ok(/uiT\("riep\.musicisti",\{n:P\}\)/.test(appjs) && /uiT\("riep\.sedie"\)/.test(appjs) && /uiT\("riep\.leggii"\)/.test(appjs) && /uiT\("riep\.pedane",\{n:tp\}\)/.test(appjs) && /uiT\("riep\.palco"\)/.test(appjs), "le etichette del riepilogo passano da I18N, non sono scritte fisse");
+  ok(/<div id="riepSec"/.test(leggiShell()) && !/body:not\(\.f-liste\)[^{]*#riepSec/.test(stylesCss), "e non lo nasconde nessuna funzione spenta");
+});
 t("arpa: nasce col leggio (regola di Simone del 20/10) e il cartiglio conta i leggii di arpa, piani e percussioni", () => {
   reset();
   const a = add("arpa", 300, 300);
@@ -26087,6 +26108,14 @@ t("Funzioni avanzate: si parte dall'essenziale e ogni funzione si accende da Fil
   eq(N(null, "0"), tutte(false), "chi aveva scelto Base, tutto spento");
   eq(N({ liste: true, conn: "si", altro: true }, "1"), { conn: false, liste: true, opzioni: false, esporta: false, controllo: false },
      "una scelta salvata vince sul vecchio Pro; vale solo true, e le chiavi sconosciute cadono");
+  /* 14/12/2026: tutto spento di default e alla nascita di ogni progetto nuovo */
+  eq(N({}, null), tutte(false), "un account senza preferenza: tutto spento");
+  eq(N({ conn: 1, liste: "true", opzioni: [], esporta: {}, controllo: null }, null), tutte(false), "valori strani dall'account o da un file non accendono niente");
+  eq(N("x", null), tutte(false), "una scelta non-oggetto: spento");
+  const bnd = appjs.slice(appjs.indexOf("function beginNewDocument(initialState,options){"), appjs.indexOf("/* Piazza una formazione PRONTA sul palco"));
+  ok(/FUNZIONI\.some\(function\(f\)\{ return funzOn\(f\.id\); \}\)/.test(bnd) && /_spente\[f\.id\]=false;/.test(bnd) && /funzImposta\(_spente\)/.test(bnd), "ogni documento nuovo spegne le cinque funzioni dal punto unico (solo se qualcuna è accesa)");
+  ok(bnd.indexOf("funzImposta(_spente)") > bnd.indexOf("commitPreparedDoc(prepareDoc(_nuovo))"), "dopo aver messo il documento nuovo, non prima");
+  ok(!/funzImposta/.test(appjs.slice(appjs.indexOf("function openProject("), appjs.indexOf("function openProject(") + 3000)), "aprire un progetto esistente non cambia le funzioni");
   const iPrimo = appjs.indexOf("funzApplicaClassi(funzLeggiLocale());");
   ok(iPrimo > 0 && iPrimo < appjs.indexOf("function proSyncTesti(){"), "la scelta si ripristina prima di ogni etichetta");
   /* quali funzioni usa un progetto: l'avviso le nomina se sono spente */
@@ -26154,7 +26183,8 @@ t("in Base, col mouse, Esporta chiede poco e le liste non ci sono", () => {
   ok(!/#progSec|#statoSec/.test(desk.slice(desk.indexOf("non ha liste"))), "stato e progetto non sono liste: restano");
   ok(!/liste-tecniche/.test(appjs), "la riga «Liste tecniche» non c'e' piu': non avrebbe dove stare");
   /* senza liste la colonna restava bianca: una riga dice cosa si fa li' e dove si accendono le liste */
-  ok(/id="semplHint">[^<]*<b>File → Funzioni avanzate<\/b>/.test(leggiShell()), "c'e' la riga che spiega, e dice dove si accendono");
+  ok(/id="semplHint">Seleziona un elemento sul palco per cambiarne nome, accessori e misure\.<\/p>/.test(leggiShell()), "c'e' la riga che spiega, corta");
+  ok(!/Le liste tecniche si accendono/.test(leggiShell()) && !/si accendono da/.test(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8")), "e non manda piu' a «Funzioni avanzate» (Simone 14/12: sono per gli utenti pro)");
   ok(/\.sempl-hint\{display:none\}/.test(stylesCss) && desk.includes("body:not(.f-liste) #noSel .sempl-hint{display:block"), "e si vede solo a liste spente, col mouse");
   ok(/if\(prima\.liste && !dopo\.liste && typeof inListMode==="function" && inListMode\(\) && typeof exitListMode==="function"\) exitListMode\(\);/.test(appjs), "spegnendo le liste una lista aperta si chiude");
   const fi = appjs.slice(appjs.indexOf("function funzImposta(cambi, opts){"), appjs.indexOf("function funzUsateDalProgetto("));

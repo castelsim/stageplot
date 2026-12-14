@@ -167,6 +167,7 @@ for (const [nome, vista] of [["1280×720", [1280, 720, false]], ["1440×900", [1
 /* «Copia testo» copia lo stesso testo di prima; ogni voce di «Altri file» parte ancora */
 {
   const { ctx, p } = await pagina(b, [1440, 900, false]); await scenaRevisione(p);
+  await p.evaluate(() => { const t = {}; FUNZIONI.forEach((f) => { t[f.id] = true; }); funzImposta(t); });   /* a funzioni spente Pacchetto e CSV non ci sono (vedi il blocco «funzioni spente» più sotto) */
   await p.evaluate(() => { window.__copiato = null; Object.defineProperty(navigator, "clipboard", { value: { writeText: (t) => { window.__copiato = t; return Promise.resolve(); } }, configurable: true }); });
   await p.evaluate(() => document.querySelector("#pdfDiff>summary").click());
   await p.fill("#pdfDiffMotivo", "Prova"); await p.evaluate(() => document.getElementById("pdfDiffCopia").click()); await p.waitForTimeout(150);
@@ -187,9 +188,24 @@ for (const [nome, vista] of [["1280×720", [1280, 720, false]], ["1440×900", [1
   await ctx.close();
 }
 
+/* funzioni avanzate SPENTE (14/12/2026, decisione di Simone): esce solo il palco. Nessuna scelta, nessun avviso sul channel list, «Altri file» = solo Palco per esterni (niente Pacchetto, niente CSV) */
+{
+  const { ctx, p } = await pagina(b, [1440, 900, false]); await scenaRevisione(p);
+  await p.evaluate(() => { const t = {}; FUNZIONI.forEach((f) => { t[f.id] = false; }); funzImposta(t); document.getElementById("pdfCancel").click(); window.openPdfExportModal(); });
+  await p.waitForTimeout(500);
+  const r = await p.evaluate(() => { const vis = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden"; document.querySelector("#pdfAltriFile>summary").click();
+    const v = [...document.querySelectorAll("#pdfAltriPannello button")].filter(vis).map((e) => e.id); document.querySelector("#pdfAltriFile>summary").click();
+    return { scelte: vis(document.getElementById("pdfScelte")), manca: vis(document.getElementById("pdfInMissing")), v, sel: Object.keys(window.__pdfPages || {}).length, pdf: vis(document.getElementById("pdfGo")), png: vis(document.getElementById("pdfPngBtn")), formato: vis(document.getElementById("pxFormato")), nome: vis(document.getElementById("pxNomeVer")) }; });
+  ok(!r.scelte && !r.manca && r.sel === 0, "funzioni spente: niente «Solo palco / Palco e scheda tecnica», niente avviso channel list, nessuna pagina tecnica");
+  ok(r.v.includes("pdfEsterni") && !r.v.includes("pdfAltZip") && !r.v.includes("pdfAltCsv"), "funzioni spente: «Altri file» ha Palco per esterni, non Pacchetto né CSV (" + r.v.join(", ") + ")");
+  ok(r.pdf && r.png && r.formato && r.nome, "funzioni spente: restano Scarica PDF, PNG, Formato e scala, Nome e versione");
+  await ctx.close();
+}
+
 /* telefono: invariato (nessun pannello a destra, il bottone «Altri file» sta in «Opzioni», le voci restano un elenco) */
 {
   const { ctx, p } = await pagina(b, [390, 844, true]); await scenaRevisione(p);
+  await p.evaluate(() => { const t = {}; FUNZIONI.forEach((f) => { t[f.id] = true; }); funzImposta(t); });
   const c = await p.evaluate(() => { const $ = (s) => document.querySelector(s), vis = (e) => !!e && e.getClientRects().length > 0; return { opzBtn: vis($("#m1OpzBtn")), pannelloAltri: vis($("#pdfAltriFile")), menuInAltri: !!$(".pdf-altri #pdfAltriMenu"), diffVisibile: vis($("#pdfDiff")), m1: $("#pdfModal .pdf-export").classList.contains("m1") }; });
   ok(c.m1 && c.opzBtn && !c.pannelloAltri && c.menuInAltri && !c.diffVisibile, "telefono chiuso: solo «Opzioni»; «Altri file» (pannello) e «Cosa cambia» non si vedono; il gruppo sta in .pdf-altri");
   await p.evaluate(() => document.getElementById("m1OpzBtn").click()); await p.waitForTimeout(400);

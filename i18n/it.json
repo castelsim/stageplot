@@ -851,5 +851,14 @@
   "imp.errScheda": "Non trovo la scheda da portare.",
   "imp.errGruppo": "Scegli l'alternativa a cui aggiungere la versione.",
   "imp.errNome": "C'è già una scheda con questo nome.",
-  "imp.fatto": "✓ Scena aggiunta: v{n}, in lavorazione."
+  "imp.fatto": "✓ Scena aggiunta: v{n}, in lavorazione.",
+  "riep.musicisti_one": "Musicista",
+  "riep.musicisti_other": "Musicisti",
+  "riep.persone_one": "Persona",
+  "riep.persone_other": "Persone",
+  "riep.sedie": "Sedie",
+  "riep.leggii": "Leggii",
+  "riep.pedane_one": "Pedana",
+  "riep.pedane_other": "Pedane",
+  "riep.palco": "Palco"
 }
