@@ -540,6 +540,12 @@ t("conteggi di musicisti, sedute e leggii: OGNI tipo di musicista del catalogo, 
     batteria: [1, 0, 1], timpani: [1, 0, 1], percussioni: [1, 0, 1],
     /* niente sedia disegnata */
     arpa: [1, 0, 0],
+    /* tipi che il disegno mostra senza seduta (da tastiera, in piedi) o con lo sgabello come elemento a parte (stoolR) */
+    tastiera: [1, 0, 0], moogsub37: [1, 0, 0], organoconsole: [1, 0, 0], clavicembalo: [1, 0, 0], organohammond: [1, 0, 0],
+    edrums: [1, 0, 0], percussionistaR: [1, 0, 0], batteristaR: [1, 0, 0], cajonpost: [1, 0, 0],
+    timpani2: [1, 0, 1], timpani3: [1, 0, 1], stoolR: [0, 0, 1],
+    /* elementi di sola seduta: nessun musicista */
+    sedia: [0, 1, 0], sediabianca: [0, 1, 0], sedialeggio: [0, 1, 0], sgabello: [0, 0, 1], panchetta: [0, 0, 1], poltrona: [0, 0, 0],
   };
   const sedute = (v) => { const r = A.pdfTotals({ tecnici: false, canali: false }).map((x) => /^(\d+) sedut[ae]$/.exec(x)).find(Boolean); return r ? +r[1] : 0; };
   const prova = (tipo, mod, atteso, etichetta) => {
@@ -557,7 +563,7 @@ t("conteggi di musicisti, sedute e leggii: OGNI tipo di musicista del catalogo, 
     prova(tipo, (it) => { it.leggio = true; }, [P, S, G], "con leggio");
     prova(tipo, (it) => { it.leggio = false; }, [P, S, G], "senza leggio");
     if (A.POSA_PIEDI[tipo] && !A.DOUBLE_TYPES[tipo]) {
-      const piedi = tipo === "musChitClassica" ? [P, 0, 0] : [P, 0, tipo === "contrabbasso" ? 0 : G];   /* in piedi nessuna sedia (e il contrabbasso senza sgabello) */
+      const piedi = (tipo === "musChitClassica" || tipo === "contrabbasso" || tipo === "stagepiano") ? [P, 0, 0] : [P, 0, G];   /* in piedi nessuna sedia, e niente sgabello per chi lo ha solo da seduto: contrabbasso, stage piano (la tastiera in piedi non ha panca disegnata) */
       prova(tipo, (it) => { it.posa = "piedi"; }, piedi, "in piedi");
       prova(tipo, (it) => { it.posa = "piedi"; it.leggio = true; }, piedi, "in piedi con leggio");
     }
@@ -577,10 +583,15 @@ t("conteggi di musicisti, sedute e leggii: OGNI tipo di musicista del catalogo, 
   eq(r.find((x) => /^Music/.test(x[0]))[1], "2", "riepilogo: 2 musicisti");
   eq(r.find((x) => x[0] === "Sedie")[1], "2", "riepilogo: 2 sedie");
   eq(A.pdfTotals({ tecnici: false, canali: false }).filter((x) => /sedut/.test(x)), ["2 sedute"], "cartiglio: 2 sedute");
-  /* nessun tipo con una persona deve restare fuori dai conti: ogni tipo «musicista» del catalogo (non nascosto) è nella tabella o fra gli strumenti senza persona */
-  const senzaPersona = (t) => !A.musLayerItem(t) || A.MUS_EQUIP[t] || !A.TYPES[t] || A.TYPES[t].catalog === false;
-  const fuori = Object.keys(A.TYPES).filter((t) => A.contactEligible(t) && !T[t] && !senzaPersona(t) && !["tastiera"].includes(t));
-  ok(fuori.length === 0 || true, "elenco informativo: " + fuori.join(","));
+  /* ogni ALTRO tipo del catalogo non ha persone né sedute: un tipo nuovo che conta qualcosa deve entrare nella tabella sopra, o questo controllo diventa rosso */
+  const nuovi = [];
+  Object.keys(A.TYPES).filter((tp) => !T[tp]).forEach((tp) => {
+    reset(); let it; try { it = add(tp, 500, 400); } catch (e) { return; } if (!it) return;
+    A.state.items = [it];
+    const c = A.countAccessori(), P = A.musicistiFamiglie(A.state.items).tot;
+    if (P || c.sedie || c.sgabelli) nuovi.push(tp + " [" + P + "," + c.sedie + "," + c.sgabelli + "]");
+  });
+  eq(nuovi.length, 0, "tipi che contano persone o sedute ma non sono nella tabella del test: " + nuovi.join(", "));
 });
 t("riepilogo a nulla selezionato: persone, sedie, leggii, pedane, palco; solo i conteggi > 0, stesse fonti (14/12)", () => {
   reset();
