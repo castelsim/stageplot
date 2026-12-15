@@ -2858,7 +2858,7 @@
               <small>⟦esporta.sicSitoNota⟧</small>
               <button type="button" class="btn" id="pdfSic" hidden><span><b>⟦esporta.sicSitoScarica⟧</b> ⟦esporta.suffissoPdfA4⟧</span></button>
             </div>
-            <div class="pdf-altri-voce">
+            <div class="pdf-altri-voce" id="pdfZipBox">
               <button type="button" class="btn" id="pdfAltZip" title="⟦esporta.unFileZipCon⟧">⟦esporta.pacchettoZip⟧</button>
               <small>⟦esporta.unPdfPerDocumento⟧</small>
             </div>
@@ -2866,7 +2866,7 @@
               <button type="button" class="btn" id="pdfAltPng" title="⟦esporta.immagineDelPalcoPer⟧">⟦esporta.immaginePng⟧</button>
               <small>⟦esporta.ilPalcoComeImmagine⟧</small>
             </div>
-            <div class="pdf-altri-voce">
+            <div class="pdf-altri-voce" id="pdfCsvBox">
               <button type="button" class="btn" id="pdfAltCsv" title="⟦esporta.channelListInCsv⟧">⟦esporta.channelListCsv⟧</button>
               <small>⟦esporta.laChannelListDa⟧</small>
             </div>
@@ -12612,6 +12612,11 @@ function pdfSuggestedKeys(pages){
    sono due scelte sempre in vista: «Solo palco» (una pagina) e «Palco e scheda tecnica» (il palco più le
    pagine SUGGERITE dal progetto), con la seconda preselezionata quando il progetto ne ha. Funzioni pure,
    senza DOM: la scelta non e' un campo del progetto e non si salva (10/09: niente memoria delle pagine). */
+/* Export tecnico (14/12/2026, decisione di Simone: a funzioni avanzate spente la finestra Esporta esce solo col palco). Le pagine tecniche, le liste,
+   il pacchetto e il CSV per la console si vedono se è accesa «Liste tecniche» (le liste esistono) o «Esporta avanzato»: chi vede le liste deve poterle
+   esportare. Spente tutte e due: solo il palco, niente scelta «Palco e scheda tecnica», niente avviso «Channel list non inclusa». I dati del progetto non
+   si toccano: riaccesa la funzione, tutto torna. Lo stesso criterio è nel CSS (body:not(.f-liste):not(.f-esporta)). */
+function funzExportTecnico(){ return typeof funzOn==="function" ? (funzOn("liste") || funzOn("esporta")) : true; }
 function pdfScelteEsporta(pages, telefono){
   var sugg=pdfSuggestedKeys(pages);
   /* TELEFONO (M1, decisione di Simone 09/12/2026): da telefono il PDF di serie e' «Solo palco» (la scheda tecnica non si vede ne' si modifica dal
@@ -51991,7 +51996,7 @@ function pdfChannelPage(doc, L, paperKey){
     var el=document.getElementById("pdfInMissing");
     var disp=_pdfTechPages.some(function(p){ return p.key==="inputlist"; });
     var n=0; try{ n=(typeof cabResult==="function")?(cabResult(true).totIn||0):0; }catch(_e){}
-    var mostra=disp && n>0 && !_pdfPillSel.inputlist;
+    var mostra=funzExportTecnico() && disp && n>0 && !_pdfPillSel.inputlist;
     if(!mostra){ if(el) el.hidden=true; return; }
     /* Sopra «Altre opzioni», non fra le pillole: nell'Esporta base le pillole sono nascoste, e chi
        esporta dalla base è proprio chi non sa di dover aggiungere la lista. */
@@ -52307,7 +52312,7 @@ function pdfChannelPage(doc, L, paperKey){
     window.__pdfListaFmt={formato:"semplice", perPagina:32, outFormato:"semplice"}; window.__pdfListaFmt.cambiFormato="b"; renderListaFormato();   /* formato della channel list: a ogni apertura da Semplice (12/11) */
     _pdfPillSel={};
     var _tel=false; try{ _tel=m1Attivo(); }catch(_e){}   /* M1: «Solo palco» di serie solo con il layout telefono di M1 (≤720 px o ≤880 px in orizzontale basso); iPad = computer (Simone 09/12) */
-    if(pdfScelteEsporta(_pdfTechPages,_tel).preselezione==="scheda") pdfScelteEsporta(_pdfTechPages,_tel).sugg.forEach(function(k){ _pdfPillSel[k]=true; });
+    if(funzExportTecnico() && pdfScelteEsporta(_pdfTechPages,_tel).preselezione==="scheda") pdfScelteEsporta(_pdfTechPages,_tel).sugg.forEach(function(k){ _pdfPillSel[k]=true; });
     _prodOpen=false;
     pdfRenderPills();
     renderProdInline();

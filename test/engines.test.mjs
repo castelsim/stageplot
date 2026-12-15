@@ -593,6 +593,19 @@ t("conteggi di musicisti, sedute e leggii: OGNI tipo di musicista del catalogo, 
   });
   eq(nuovi.length, 0, "tipi che contano persone o sedute ma non sono nella tabella del test: " + nuovi.join(", "));
 });
+t("Esporta a funzioni avanzate spente: solo il palco, niente scelta, niente avviso channel list, niente pacchetto/CSV/formati (14/12)", () => {
+  /* decisione di Simone 14/12 20:33. Criterio unico: funzExportTecnico() = «Liste tecniche» o «Esporta avanzato» accesa (JS e CSS dicono lo stesso). */
+  ok(/function funzExportTecnico\(\)\{ return typeof funzOn==="function" \? \(funzOn\("liste"\) \|\| funzOn\("esporta"\)\) : true; \}/.test(appjs), "c'è il criterio unico");
+  ok(/if\(funzExportTecnico\(\) && pdfScelteEsporta\(_pdfTechPages,_tel\)\.preselezione==="scheda"\)/.test(appjs), "a funzioni spente all'apertura NON si preseleziona «Palco e scheda tecnica»");
+  ok(/var mostra=funzExportTecnico\(\) && disp && n>0 && !_pdfPillSel\.inputlist;/.test(appjs), "e l'avviso «Channel list non inclusa» non compare");
+  const css = stylesCss.slice(stylesCss.indexOf("ESPORTA A FUNZIONI AVANZATE SPENTE"));
+  const m = /body:not\(\.f-liste\):not\(\.f-esporta\) :is\(([^)]*)\)\{display:none !important\}/.exec(css);
+  ok(!!m, "regola CSS: spente tutte e due, via le voci");
+  ["#pdfScelte", "#pdfInMissing", "#pdfZipBox", "#pdfCsvBox", "#frameSaveCsv", "#pdfListaFmt", "#pdfOutFmt", "#pdfOrgOrd"].forEach((id) => ok(m && m[1].split(",").map((x) => x.trim()).includes(id), "nascosto a funzioni spente: " + id));   /* confronto esatto: «#pdfScelteX» contiene «#pdfScelte» */
+  ["#pdfEsterniBox", "#pdfAltPngBox", "#pxFormato", "#pxNomeVer", "#pdfGo", "#pdfPngBtn"].forEach((id) => ok(!(m && m[1].split(",").map((x) => x.trim()).includes(id)), "resta sempre: " + id));
+  const html = leggiShell();
+  ok(/id="pdfZipBox"[^>]*>\s*<button[^>]*id="pdfAltZip"/.test(html) && /id="pdfCsvBox"[^>]*>\s*<button[^>]*id="pdfAltCsv"/.test(html), "pacchetto e CSV hanno il loro contenitore (anche quando il telefono li sposta)");
+});
 t("riepilogo a nulla selezionato: persone, sedie, leggii, pedane, palco; solo i conteggi > 0, stesse fonti (14/12)", () => {
   reset();
   eq(A.riepilogoRapidoRighe(), [], "palco vuoto: niente riepilogo");
@@ -15815,7 +15828,7 @@ t("Esporta dice se il progetto è cambiato dopo l'ultimo PDF", () => {
 /* Revisione 25/09: il PDF «solo palco» lasciava fuori la channel list senza dirlo. */
 t("Esporta avvisa se la channel list resta fuori dal PDF", () => {
   const f = appjs.slice(appjs.indexOf("function pdfAvvisoIngressi(){"), appjs.indexOf("function pdfRenderPills(){"));
-  ok(/var mostra=disp && n>0 && !_pdfPillSel\.inputlist;/.test(f), "l'avviso compare solo se la lista esiste e non è scelta");
+  ok(/var mostra=funzExportTecnico\(\) && disp && n>0 && !_pdfPillSel\.inputlist;/.test(f), "l'avviso compare solo se la lista esiste, non è scelta e le funzioni tecniche dell'export sono accese (14/12)");
   ok(/_pdfPillSel\.inputlist=true; pdfRenderPills\(\); pdfUpdateTechNote\(\);/.test(f), "«Aggiungi» deve mettere la lista nel PDF");
   ok(/pdfAvvisoIngressi\(\);\s*renderPreview\(\);/.test(appjs), "l'avviso va aggiornato a ogni cambio di pagine");
 });
