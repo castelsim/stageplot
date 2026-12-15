@@ -2775,6 +2775,28 @@ t("sediaorch 44×48 · 6 kg · sediapubblico 50×53 · 3,5 kg", () => {
   eq(A.weightOf({ type: "sediaorch" }), 6);
   eq(A.weightOf({ type: "sediapubblico" }), 3.5);
 });
+t("pannello: un solo «Leggio» sulla classica «Strumento solo»; «Distanza nome» col cursore largo", () => {
+  ok(/var _isLegX = leggioExtra\(it\) && !\(isGtr && !clIll\);/.test(appjs), "il leggio generico si nasconde dove c'è già quello del blocco chitarra");
+  ok(/#pLblOffWrap\{flex-wrap:wrap\}/.test(appjs + readFileSync(join(root, "app/index.html"), "utf8")), "la riga «Distanza nome» va a capo: il bottone non schiaccia il cursore");
+  ok(/#pLblOffWrap input\[type="range"\]\{flex:1 1 100px;min-width:100px\}/.test(readFileSync(join(root, "app/index.html"), "utf8")), "il cursore «Distanza nome» ha una larghezza minima (100 px: col pannello di serie il valore resta sulla riga)");
+});
+t("riderData.leggii = leggii disegnati (come Stato e cartiglio), non solo i leggii a sé", () => {
+  reset(); add("leggio", 300, 300); add("vlnpost", 400, 300); add("vlnpost", 500, 300); add("violoncello", 600, 300);
+  const n = A.countAccessori().leggii;
+  ok(n >= 3, "ci sono leggii nelle postazioni: " + n);
+  eq(A.riderData().leggii, n, "il rider conta come lo Stato");
+});
+t("riderDefaults: il testo «orchestrale» si sceglie dai leggii disegnati (postazioni comprese), soglia 4", () => {
+  reset(); add("vlnpost", 300, 300); add("vlnpost", 400, 300); add("vlnpost", 500, 300);
+  eq(A.countAccessori().leggii, 3, "3 postazioni con leggio, nessun Leggio a sé");
+  eq(A.riderDefaults().orchestrale, false, "3 leggii: non orchestrale");
+  add("vlnpost", 600, 300);
+  eq(A.countAccessori().leggii, 4);
+  eq(A.riderDefaults().orchestrale, true, "4 leggii di postazioni: orchestrale (prima serviva scriverli come «Leggio» a sé)");
+  ok(/fonico di palco/.test(A.riderDefaults().personale), "il personale segue lo stesso criterio");
+  reset(); add("direttore", 400, 300);
+  eq(A.riderDefaults().orchestrale, true, "il direttore resta un criterio a parte");
+});
 t("riderData.pesoKg somma il peso delle sedie", () => {
   reset(); add("sediaorch", 300, 300); add("sediaorch", 340, 300); add("sediapubblico", 500, 300);
   eq(A.riderData().pesoKg, 0, "«Pesi (kg)» spenta di serie: nel rider niente peso");
