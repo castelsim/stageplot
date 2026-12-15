@@ -1285,14 +1285,16 @@ function pianoCodaLucido(it){
   var P='M0,0 L'+w+',0 L'+w+','+Y(0.80)+' C'+w+','+Y(0.93)+' '+X(0.80)+','+d+' '+X(0.56)+','+d+' C'+X(0.40)+','+d+' '+X(0.27)+','+Y(0.955)+' '+X(0.225)+','+Y(0.85)+
     ' C'+X(0.19)+','+Y(0.76)+' '+X(0.15)+','+Y(0.675)+' '+X(0.085)+','+Y(0.625)+' C'+X(0.04)+','+Y(0.59)+' 0,'+Y(0.56)+' 0,'+Y(0.50)+' Z';
   var kt=Math.min(123,w-24), cw=(w-kt)/2, ST=' stroke="#141411" stroke-linejoin="round" stroke-linecap="round"';
-  var s='<g transform="translate('+(-w/2)+','+(-d/2)+')"><defs><clipPath id="'+id+'"><path d="'+P+'"/></clipPath></defs>';
+  /* disegno A scelto da Simone ruotato di 180° (decisione 15/12, opzione a): tastiera verso +y, come il «solo» di prima, cosi' panca (pianoBench),
+     orientBase, leggio e progetti salvati restano coerenti con il verso di sempre */
+  var s='<g transform="rotate(180)"><g transform="translate('+(-w/2)+','+(-d/2)+')"><defs><clipPath id="'+id+'"><path d="'+P+'"/></clipPath></defs>';
   s+='<path d="'+P+'" fill="#0e0e10"'+ST+' stroke-width="1"/><g clip-path="url(#'+id+')">';
   s+='<path d="M'+X(0.05)+','+Y(0.16)+' L'+X(0.52)+','+Y(0.16)+' L'+X(0.20)+','+Y(0.62)+' L'+X(0.05)+','+Y(0.62)+' Z" fill="#fff" opacity="0.07"/>';   /* riflesso sul coperchio */
   s+='<path d="M'+X(0.30)+','+Y(0.70)+' C'+X(0.38)+','+Y(0.78)+' '+X(0.50)+','+Y(0.84)+' '+X(0.70)+','+Y(0.80)+'" fill="none" stroke="#fff" stroke-opacity="0.18" stroke-width="1.4"/>';
   s+='<line x1="'+_pr(w-6.5)+'" y1="34" x2="'+_pr(w-6.5)+'" y2="'+Y(0.78)+'" stroke="#3a3a3d" stroke-width="0.7"/><line x1="0" y1="'+Y(0.40)+'" x2="'+w+'" y2="'+Y(0.40)+'" stroke="#2a2a2d" stroke-width="0.6"/>';   /* cerniera e giunto del coperchio */
   s+='<rect x="0" y="0" width="'+w+'" height="33" fill="#19191b"/>'+tastieraSvg(cw,3,kt,15.5,52)+'<rect x="'+_pr(cw)+'" y="20" width="'+_pr(kt)+'" height="1.1" fill="#bba667"/>';
   s+='<rect x="0" y="0" width="'+_pr(cw)+'" height="33" fill="#1f1f22"'+ST+' stroke-width="0.5"/><rect x="'+_pr(w-cw)+'" y="0" width="'+_pr(cw)+'" height="33" fill="#1f1f22"'+ST+' stroke-width="0.5"/>';
-  s+='<line x1="0" y1="33" x2="'+w+'" y2="33" stroke="#050506" stroke-width="0.9"/></g><path d="'+P+'" fill="none"'+ST+' stroke-width="1"/></g>';
+  s+='<line x1="0" y1="33" x2="'+w+'" y2="33" stroke="#050506" stroke-width="0.9"/></g><path d="'+P+'" fill="none"'+ST+' stroke-width="1"/></g></g>';
   return s;
 }
 /* Piano a coda parametrico — pianta reale: fascia (spine) DRITTA a sx, coda arrotondata

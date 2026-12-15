@@ -39532,7 +39532,7 @@ t("split 1: ogni art/art2 di POSA_PIEDI sta in icons-piedi.js (vb, body, dc) e i
   eq(Object.keys(P).sort(), ks.concat(Object.values(A.SGAB_ALTO).map((x) => x.art)).concat([A.TAST_FIG_ART]).sort(), "icons-piedi.js contiene solo le chiavi di POSA_PIEDI, le 4 figure su sgabello alto (SGAB_ALTO) e il tastierista solo (TAST_FIG_ART)");
   ok(G.percussionistaInPiedi && G.percussionistaInPiedi.body, "percussionistaInPiedi resta in icons.js (la usano sempre le percussioni)");
   ok(!Object.keys(G).some((k) => /Piedi$/.test(k) && k !== "percussionistaInPiedi"), "in icons.js nessun'altra chiave *Piedi");
-  ok(readFileSync(join(root, "icons.js")).length < 3020000, "icons.js sotto i 3,02 MB (era 3,24; +59 KB dell'«Strumento solo» del 15/12: chitarre, fisarmonica, trombone basso)");
+  ok(readFileSync(join(root, "icons.js")).length < 2950000, "icons.js sotto i 2,95 MB (era 3,24; +59 KB dell'«Strumento solo» del 15/12: chitarre, fisarmonica, trombone basso)");
   ok(/window\.__iconsPiediLoaded\s*=\s*true;\s*\n?if \(typeof window\.__onIconsReady === "function"\) window\.__onIconsReady\(\);\s*$/.test(readFileSync(join(root, "icons-piedi.js"), "utf8")), "il file chiude con __onIconsReady (ridisegna all'arrivo)");
 });
 t("split 2: sw.js (PRECACHE e SHELL), pages.yml e build.mjs conoscono icons-piedi.js", () => {
@@ -48927,16 +48927,18 @@ t("Strumento solo (15/12): fisarmonica e trombone basso hanno «Strumento»: mis
     A.impostaDisegno(it, "strumento");
     eq([it.look, A.disegnoStato(it), A.sedieDi(it), it.w, it.d], ["schematico", "strumento", 0, solo[0], solo[1]], tp + ": «Strumento»: misura del disegno solo, nessuna sedia");
     ok(A.itemMarkup(it).indexOf(tp === "musFisarmonica" ? "#fbf7ea" : "#ecdd5d") >= 0, tp + ": disegna lo strumento solo (non il musicista)");
+    if (tp === "musTromboneBasso") ok(L.trombonebassoSolo.body.indexOf("translate(-42.9,-56.5)") >= 0, "trombone basso «Strumento»: disegno centrato nel suo riquadro (15/12: era spostato di ~13 cm a destra)");
     it.leggio = true; A.recalcItemDims(it); eq(it.d, solo[1] + 35, tp + ": il leggio aggiunge 35 cm davanti");
     it.leggio = false; A.impostaDisegno(it, "seduto"); eq([it.look, A.sedieDi(it), it.w, it.d], ["illustrato", 1, T[0], T[1]], tp + ": tornata «Seduto»: la misura del tipo, la sedia");
   }
 }));
-t("Strumento solo (15/12): piano gran coda e mezza coda lucidi, tastiera in alto, parametrici su w e d, id del clip unici", () => {
+t("Strumento solo (15/12): piano gran coda e mezza coda lucidi, ruotati di 180° (tastiera verso +y, dalla parte della panca), parametrici su w e d, id del clip unici", () => {
   A.state.items = [];
   const g = A.addItem("grancoda", { x: 0, y: 0 }), m = A.addItem("mezzacoda", { x: 0, y: 0 });
   eq([g.w, g.d, m.w, m.d], [156, 274, 150, 190], "le misure dei tipi non cambiano (mezza coda 150×190 come dichiara l'app)");
   const sg = A.pianoCodaLucido(g), sm = A.pianoCodaLucido(m);
   ok((sg.match(/<line /g) || []).length > 50 && /clip-path="url\(#pcl\d+\)"/.test(sg), "tastiera vera (52 tasti bianchi) e coperchio ritagliato sul profilo");
+  ok(sg.startsWith('<g transform="rotate(180)">') && sm.startsWith('<g transform="rotate(180)">'), "decisione di Simone 15/12 (a): disegno A ruotato di 180° nel disegno, tastiera verso +y come il «solo» di prima");
   const id = (x) => x.match(/clipPath id="(pcl\d+)"/)[1]; ok(id(sg) !== id(sm), "due piani sulla stessa scena: id del clip diversi");
   const g2 = Object.assign({}, g, { w: 120, d: 200 }); ok(A.pianoCodaLucido(g2).replace(/pcl\d+/g, "") !== sg.replace(/pcl\d+/g, ""), "parametrico: cambiando w e d cambia il disegno");
   ok(A.TYPES.grancoda.draw(g).indexOf("clip-path") >= 0 && A.TYPES.mezzacoda.draw(m).indexOf("clip-path") >= 0, "i due tipi disegnano il piano lucido");
@@ -48947,6 +48949,7 @@ t("Strumento solo (15/12): la tuba «solo» è quella estratta dall'illustrazion
   const vb = L.tuba.vb; ok(Math.abs(vb[2] / vb[3] - 70.4 / 100.54) < 0.01, "tuba: icona E (vb 70,4×100,5)");
   ok(vb[2] / vb[3] <= 95 / 105 + 0.001 || vb[3] / vb[2] <= 105 / 95, "sta nell'ingombro del tipo senza deformarsi");
   ok(L.tuba.body.length < 80000 && L.tuba.body.indexOf("<image") < 0, "niente immagini incorporate, peso contenuto (era 174 KB)");
+  ok(!/<(mask|filter)\b|\smask=/.test(L.tuba.body), "tuba: nessuna <mask> né <filter> (svg2pdf le ignora e nel PDF ricompariva il musicista); solo geometria e clipPath poligonale");
   A.state.items = []; const it = A.addItem("tuba", { x: 0, y: 0 }); eq([it.w, it.d], [95, 105], "misura del tipo invariata");
   ok(A.itemMarkup(it).indexOf("mEp") >= 0 || A.itemMarkup(it).length > 500, "la tuba si disegna");
 }));
