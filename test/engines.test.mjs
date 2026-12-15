@@ -517,6 +517,82 @@ t("casella «Ampli» della chitarra: toglierla non lascia lo strumento senza can
   A.gtrAmpCasella(b, true); A.gtrAmpCasella(b, false); eq(nomi(b), "DI", "basso: la sua linea resta");
   ok(/getElementById\("pGtrAmp"\)\.addEventListener\("change", function\(\)\{ var on=this\.checked; mutSel\(function\(it\)\{ gtrAmpCasella\(it, on\);/.test(appjs), "la casella passa da gtrAmpCasella");
 });
+t("conteggi di musicisti, sedute e leggii: OGNI tipo di musicista del catalogo, seduto e in piedi, con e senza leggio (14/12, segnalazione 6147a045)", () => {
+  /* «questi dettagli di precisione fanno la differenza» (Simone): la tabella è scritta a mano, tipo per tipo, e NON deriva dal codice che si prova.
+     Colonne: [musicisti, sedie seduto di serie, sgabelli di serie]. Le seggiole contate sono quelle DISEGNATE (la figura seduta ha la sua sedia). */
+  const nota = [];
+  const T = {
+    /* archi e fiati a postazione: una persona, una sedia, il leggio */
+    vlnpost: [1, 1, 0], violapost: [1, 1, 0], violoncello: [1, 1, 0], corno: [1, 1, 0], tromba: [1, 1, 0], trombone: [1, 1, 0], tuba: [1, 1, 0],
+    flauto: [1, 1, 0], oboe: [1, 1, 0], clarinetto: [1, 1, 0], fagotto: [1, 1, 0], saxalto: [1, 1, 0], saxtenore: [1, 1, 0], saxbaritono: [1, 1, 0],
+    contrabbasso: [1, 0, 1],                       /* sta su uno sgabello alto, non su una sedia */
+    /* doppie del generatore: due persone, due sedie, UN leggio condiviso */
+    vln1x2: [2, 2, 0], vln2x2: [2, 2, 0], violax2: [2, 2, 0], cellix2: [2, 2, 0], archi2leggio: [2, 2, 0], cbx2: [2, 0, 2],
+    /* tipi illustrati propri: la sedia è nella figura */
+    musChitClassica: [1, 1, 0], musFisarmonica: [1, 1, 0], musTromboneBasso: [1, 1, 0],
+    /* voci e persone: senza sedia di serie */
+    cantante: [1, 0, 0], corista: [1, 0, 0], relatore: [1, 0, 0], attore: [1, 0, 0], moderatore: [1, 1, 0], direttore: [1, 0, 0],
+    /* chitarre e basso «schematici»: sedia solo se accesa */
+    gtstand: [1, 0, 0], gtacustica: [1, 0, 0], bassstand: [1, 0, 0],
+    /* tastiere e piani: panca o sgabello, mai una sedia */
+    grancoda: [1, 0, 1], mezzacoda: [1, 0, 1], pianoverticale: [1, 0, 1], stagepiano: [1, 0, 1], doppiatastiera: [1, 0, 1], celesta: [1, 0, 1],
+    /* percussioni e batteria: sgabello */
+    batteria: [1, 0, 1], timpani: [1, 0, 1], percussioni: [1, 0, 1],
+    /* niente sedia disegnata */
+    arpa: [1, 0, 0],
+    /* tipi che il disegno mostra senza seduta (da tastiera, in piedi) o con lo sgabello come elemento a parte (stoolR) */
+    tastiera: [1, 0, 0], moogsub37: [1, 0, 0], organoconsole: [1, 0, 0], clavicembalo: [1, 0, 0], organohammond: [1, 0, 0],
+    edrums: [1, 0, 0], percussionistaR: [1, 0, 0], batteristaR: [1, 0, 0], cajonpost: [1, 0, 0],
+    timpani2: [1, 0, 1], timpani3: [1, 0, 1], stoolR: [0, 0, 1],
+    /* elementi di sola seduta: nessun musicista */
+    sedia: [0, 1, 0], sediabianca: [0, 1, 0], sedialeggio: [0, 1, 0], sgabello: [0, 0, 1], panchetta: [0, 0, 1], poltrona: [0, 0, 0],
+  };
+  const sedute = (v) => { const r = A.pdfTotals({ tecnici: false, canali: false }).map((x) => /^(\d+) sedut[ae]$/.exec(x)).find(Boolean); return r ? +r[1] : 0; };
+  const prova = (tipo, mod, atteso, etichetta) => {
+    reset(); const it = add(tipo, 500, 400); if (!it) { nota.push(tipo + ": non si aggiunge"); return; }
+    if (mod) mod(it);
+    A.state.items = [it];
+    const c = A.countAccessori(), P = A.musicistiFamiglie(A.state.items).tot, st = sedute();
+    const got = [P, c.sedie, c.sgabelli];
+    if (JSON.stringify(got) !== JSON.stringify(atteso)) nota.push(tipo + " " + etichetta + ": [musicisti, sedie, sgabelli] attesi " + JSON.stringify(atteso) + ", ottenuti " + JSON.stringify(got));
+    if (st !== c.sedie) nota.push(tipo + " " + etichetta + ": cartiglio " + st + " sedute, Stato " + c.sedie);   /* una fonte sola: i due non possono divergere */
+  };
+  Object.keys(T).forEach((tipo) => {
+    const [P, S, G] = T[tipo];
+    prova(tipo, null, [P, S, G], "seduto di serie");
+    prova(tipo, (it) => { it.leggio = true; }, [P, S, G], "con leggio");
+    prova(tipo, (it) => { it.leggio = false; }, [P, S, G], "senza leggio");
+    if (A.POSA_PIEDI[tipo] && !A.DOUBLE_TYPES[tipo]) {
+      const piedi = (tipo === "musChitClassica" || tipo === "contrabbasso" || tipo === "stagepiano") ? [P, 0, 0] : [P, 0, G];   /* in piedi nessuna sedia, e niente sgabello per chi lo ha solo da seduto: contrabbasso, stage piano (la tastiera in piedi non ha panca disegnata) */
+      prova(tipo, (it) => { it.posa = "piedi"; }, piedi, "in piedi");
+      prova(tipo, (it) => { it.posa = "piedi"; it.leggio = true; }, piedi, "in piedi con leggio");
+    }
+  });
+  /* varianti che cambiano la seduta */
+  prova("musChitClassica", (it) => { A.chitClImpostaSeduta(it, "sgabello"); }, [1, 0, 1], "su sgabello");
+  prova("musChitClassica", (it) => { it.look = "schematico"; A.chitClImpostaSeduta(it, "niente"); }, [1, 0, 0], "schematica senza seduta");
+  prova("musChitClassica", (it) => { it.look = "schematico"; A.chitClImpostaSeduta(it, "sedia"); }, [1, 1, 0], "schematica con sedia");
+  ["cantante", "corista", "relatore", "attore"].forEach((t) => prova(t, (it) => { it.sedia = true; }, [1, 1, 0], "con sedia"));
+  ["gtstand", "gtacustica", "bassstand"].forEach((t) => prova(t, (it) => { it.sedia = true; }, [1, 1, 0], "con sedia"));
+  ["vlnpost", "violapost", "violoncello", "flauto"].forEach((t) => prova(t, (it) => { it.doppia = true; }, [2, 2, 0], "postazione a due"));
+  ["vlnpost", "violapost", "tromba"].forEach((t) => prova(t, (it) => { it.sedia = false; }, [1, 0, 0], "senza sedia"));
+  eq(nota.length, 0, "conteggi sbagliati:\n  " + nota.slice(0, 25).join("\n  "));
+  /* il caso della segnalazione: viola + chitarrista classico seduto, palco 12×8 */
+  reset(); add("violapost", 300, 300); add("musChitClassica", 500, 300);
+  const r = A.riepilogoRapidoRighe();
+  eq(r.find((x) => /^Music/.test(x[0]))[1], "2", "riepilogo: 2 musicisti");
+  eq(r.find((x) => x[0] === "Sedie")[1], "2", "riepilogo: 2 sedie");
+  eq(A.pdfTotals({ tecnici: false, canali: false }).filter((x) => /sedut/.test(x)), ["2 sedute"], "cartiglio: 2 sedute");
+  /* ogni ALTRO tipo del catalogo non ha persone né sedute: un tipo nuovo che conta qualcosa deve entrare nella tabella sopra, o questo controllo diventa rosso */
+  const nuovi = [];
+  Object.keys(A.TYPES).filter((tp) => !T[tp]).forEach((tp) => {
+    reset(); let it; try { it = add(tp, 500, 400); } catch (e) { return; } if (!it) return;
+    A.state.items = [it];
+    const c = A.countAccessori(), P = A.musicistiFamiglie(A.state.items).tot;
+    if (P || c.sedie || c.sgabelli) nuovi.push(tp + " [" + P + "," + c.sedie + "," + c.sgabelli + "]");
+  });
+  eq(nuovi.length, 0, "tipi che contano persone o sedute ma non sono nella tabella del test: " + nuovi.join(", "));
+});
 t("Esporta a funzioni avanzate spente: solo il palco, niente scelta, niente avviso channel list, niente pacchetto/CSV/formati (14/12)", () => {
   /* decisione di Simone 14/12 20:33. Criterio unico: funzExportTecnico() = «Liste tecniche» o «Esporta avanzato» accesa (JS e CSS dicono lo stesso). */
   ok(/function funzExportTecnico\(\)\{ return typeof funzOn==="function" \? \(funzOn\("liste"\) \|\| funzOn\("esporta"\)\) : true; \}/.test(appjs), "c'è il criterio unico");
@@ -10004,7 +10080,8 @@ t("chitarra classica su sgabello: conta come sgabello, non come sedia (rider e S
   eq(A.sgabelliTesto(A.state.items), ["2 sgabelli"]);
   const dopo = A.countAccessori();
   eq(dopo.sgabelli - prima.sgabelli, 2, "Stato: +2 sgabelli");
-  eq(dopo.sedie, prima.sedie, "Stato: le sedie non cambiano (uno sgabello non è una sedia)");
+  eq(prima.sedie, 3, "prima: tre chitarristi classici seduti = tre sedie (14/12: prima ne contava 0)");
+  eq(dopo.sedie, 0, "Stato: due passano allo sgabello (non è una sedia), la terza è schematica senza seduta: nessuna sedia");
   ok(A.pdfTotals().some(r => r === "2 sgabelli"), "cartiglio del PDF: «2 sgabelli» — " + JSON.stringify(A.pdfTotals()));
   A.chitClImpostaSeduta(a, "sedia"); A.chitClImpostaSeduta(b, "sedia");
   eq(A.sgabelliTesto(A.state.items), [], "tornati alla sedia: nessuno sgabello");
