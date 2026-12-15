@@ -946,6 +946,9 @@ function gtrGlyph(kind){
   if(kind==="bass") return bar(0,-21,5,50,'ic thin fWoodD',1)+'<path class="ic fWood" d="M 0,11 C 11,9 17,16 15,25 C 13,31 16,34 14,40 C 12,48 5,50 0,50 C -5,50 -12,48 -14,40 C -16,34 -13,31 -15,25 C -17,16 -11,9 0,11 Z"/>'+bar(0,24,11,3.5,'ic thin',1)+bar(0,33,11,3.5,'ic thin',1)+bar(0,42,10,3,'ic fill',1);
   return bar(0,-17,5,42,'ic thin fWoodD',1)+'<path class="ic fRed" d="M -6,6 C -13,2 -20,7 -20,15 C -20,23 -16,26 -17,32 C -19,42 -11,50 0,50 C 11,50 19,42 17,32 C 16,26 20,23 20,15 C 20,7 13,2 6,6 C 3,8 -3,8 -6,6 Z"/>'+bar(0,20,13,4,'ic thin',1)+bar(0,29,13,4,'ic thin',1)+bar(0,40,12,3.5,'ic fill',1);
 }
+/* «Strumento solo» delle chitarre e del basso (15/12/2026, scelta di Simone: proposta A): lo strumento in VERTICALE su un supporto (treppiede), nello stile delle illustrazioni coi musicisti; con la sedia accesa lo stesso strumento senza supporto (lo tiene il musicista seduto).
+   Icone gtrSolo_<el|ac|bass|cl>[_nudo] in icons.js, dentro l'ingombro del tipo (44×104, 46×110, 46×120). Il glifo vecchio (gtrHead+gtrGlyph: rosso, legno generico) resta sotto per le sole miniature senza icons.js. */
+function gtrSoloSvg(kind,nudo){ var k="gtrSolo_"+(kind==="bass"?"ba":kind)+(nudo?"_nudo":""); return (typeof LIB_ICONS==="object" && LIB_ICONS[k]) ? libIconScene(k) : gtrHead(kind==="cl"?"ac":kind)+gtrGlyph(kind==="cl"?"ac":kind); }
 function gtrHead(kind){ var y=kind==="bass"?-52:kind==="ac"?-45:-44, h=kind==="bass"?15:14; return bar(0,y,9,h,'ic fBlack',2); }
 function ampCombo(){ return bar(0,0,64,26,'ic fMon',3)+bar(0,3,24,6,'ic fill',3)+kn(-15,-8.5,6,6); }
 function gtrLegY(it,kind){ return it.sedia ? 38 : (kind==="bass"?60:56); }
@@ -976,10 +979,10 @@ function guitarDraw(it,kind){
   if(it.pedaliera) s+='<g transform="translate(0,'+(it.sedia?72:64)+')">'+pedalGlyph()+'</g>';   /* pedaliera ai piedi, disegnata PRIMA: la chitarra imbracciata le passa sopra */
   if(it.sedia){
     s+= it.sgab===true ? '<g transform="translate(0,-22)">'+sgabSeduta(true)+'</g>' : chairSvg(0);   /* sedia (origine) — o sgabello, stesso centro della seduta (chitarra classica, 05/10) */
-    s+='<g transform="translate('+GTR_GX+','+GTR_GY+')">'+gtrHead(kind)+gtrGlyph(kind)+'</g>';   /* strumento CENTRATO tra sedia e leggio, SCALA REALE */
+    s+='<g transform="translate('+GTR_GX+','+GTR_GY+')">'+gtrSoloSvg(kind,true)+'</g>';   /* strumento CENTRATO tra sedia e leggio, SCALA REALE */
     if(it.leggio) s+='<g transform="translate(0,'+gtrLeggioY(it,kind)+')">'+leggioGlyph(0)+'</g>';   /* col pedale: leggio OLTRE la pedaliera (fix 18/07: si sovrapponevano) */
   } else {
-    s+=gtrHead(kind)+gtrGlyph(kind);                                             /* in piedi: chitarra su stand */
+    s+=gtrSoloSvg(kind,false);                                                    /* senza musicista: chitarra in verticale sul suo supporto */
     if(it.leggio) s+='<g transform="translate(0,'+gtrLeggioY(it,kind)+')">'+leggioGlyph(0)+'</g>';
   }
   return s;
@@ -1263,6 +1266,36 @@ function violino(s,woodCls){
   var fholes='<path class="fhole" d="M '+n(-7)+','+n(-3)+' q '+n(-2.5)+','+n(7)+' 0,'+n(13)+'"/>'+
     '<path class="fhole" d="M '+n(7)+','+n(-3)+' q '+n(2.5)+','+n(7)+' 0,'+n(13)+'"/>';
   return body+purf+fholes+fingerboard+scroll+strings+bridge+tail;
+}
+/* PIANO A CODA «strumento solo» (15/12/2026, scelta di Simone: proposta A). Stessa vista della versione col musicista: tastiera in alto,
+   lato dritto dei bassi a destra, coda tonda in basso; nero lucido, coperchio chiuso, tastiera vera (52 bianchi, 123 cm).
+   Parametrico su it.w/it.d come il vecchio disegno (le misure del tipo non cambiano: gran coda 156×274, mezza coda 150×190).
+   Misure reali: Steinway D 274×157; mezza coda 190–210 × 150. */
+var _pianoSoloN=0;
+function _pr(x){ return Math.round(x*100)/100; }
+function tastieraSvg(x0,y0,W,len,nB){
+  var kw=W/nB, s='<rect x="'+_pr(x0)+'" y="'+_pr(y0)+'" width="'+_pr(W)+'" height="'+_pr(len)+'" fill="#fbf7ea"/>', i;
+  for(i=0;i<=nB;i++) s+='<line x1="'+_pr(x0+i*kw)+'" y1="'+_pr(y0)+'" x2="'+_pr(x0+i*kw)+'" y2="'+_pr(y0+len)+'" stroke="#555" stroke-width="0.18"/>';
+  var nera=[1,0,1,1,0,1,1];
+  for(i=0;i<nB-1;i++) if(nera[i%7]) s+='<rect x="'+_pr(x0+(i+1)*kw-kw*0.3)+'" y="'+_pr(y0)+'" width="'+_pr(kw*0.6)+'" height="'+_pr(len*0.62)+'" fill="#0c0c0c" rx="0.15"/>';
+  return '<g>'+s+'<rect x="'+_pr(x0)+'" y="'+_pr(y0)+'" width="'+_pr(W)+'" height="'+_pr(len)+'" fill="none" stroke="#141411" stroke-width="0.5"/></g>';
+}
+function pianoCodaLucido(it){
+  var w=it.w, d=it.d, X=function(a){ return _pr(a*w); }, Y=function(a){ return _pr(a*d); }, id="pcl"+(++_pianoSoloN);
+  var P='M0,0 L'+w+',0 L'+w+','+Y(0.80)+' C'+w+','+Y(0.93)+' '+X(0.80)+','+d+' '+X(0.56)+','+d+' C'+X(0.40)+','+d+' '+X(0.27)+','+Y(0.955)+' '+X(0.225)+','+Y(0.85)+
+    ' C'+X(0.19)+','+Y(0.76)+' '+X(0.15)+','+Y(0.675)+' '+X(0.085)+','+Y(0.625)+' C'+X(0.04)+','+Y(0.59)+' 0,'+Y(0.56)+' 0,'+Y(0.50)+' Z';
+  var kt=Math.min(123,w-24), cw=(w-kt)/2, ST=' stroke="#141411" stroke-linejoin="round" stroke-linecap="round"';
+  /* disegno A scelto da Simone ruotato di 180° (decisione 15/12, opzione a): tastiera verso +y, come il «solo» di prima, cosi' panca (pianoBench),
+     orientBase, leggio e progetti salvati restano coerenti con il verso di sempre */
+  var s='<g transform="rotate(180)"><g transform="translate('+(-w/2)+','+(-d/2)+')"><defs><clipPath id="'+id+'"><path d="'+P+'"/></clipPath></defs>';
+  s+='<path d="'+P+'" fill="#0e0e10"'+ST+' stroke-width="1"/><g clip-path="url(#'+id+')">';
+  s+='<path d="M'+X(0.05)+','+Y(0.16)+' L'+X(0.52)+','+Y(0.16)+' L'+X(0.20)+','+Y(0.62)+' L'+X(0.05)+','+Y(0.62)+' Z" fill="#fff" opacity="0.07"/>';   /* riflesso sul coperchio */
+  s+='<path d="M'+X(0.30)+','+Y(0.70)+' C'+X(0.38)+','+Y(0.78)+' '+X(0.50)+','+Y(0.84)+' '+X(0.70)+','+Y(0.80)+'" fill="none" stroke="#fff" stroke-opacity="0.18" stroke-width="1.4"/>';
+  s+='<line x1="'+_pr(w-6.5)+'" y1="34" x2="'+_pr(w-6.5)+'" y2="'+Y(0.78)+'" stroke="#3a3a3d" stroke-width="0.7"/><line x1="0" y1="'+Y(0.40)+'" x2="'+w+'" y2="'+Y(0.40)+'" stroke="#2a2a2d" stroke-width="0.6"/>';   /* cerniera e giunto del coperchio */
+  s+='<rect x="0" y="0" width="'+w+'" height="33" fill="#19191b"/>'+tastieraSvg(cw,3,kt,15.5,52)+'<rect x="'+_pr(cw)+'" y="20" width="'+_pr(kt)+'" height="1.1" fill="#bba667"/>';
+  s+='<rect x="0" y="0" width="'+_pr(cw)+'" height="33" fill="#1f1f22"'+ST+' stroke-width="0.5"/><rect x="'+_pr(w-cw)+'" y="0" width="'+_pr(cw)+'" height="33" fill="#1f1f22"'+ST+' stroke-width="0.5"/>';
+  s+='<line x1="0" y1="33" x2="'+w+'" y2="33" stroke="#050506" stroke-width="0.9"/></g><path d="'+P+'" fill="none"'+ST+' stroke-width="1"/></g></g>';
+  return s;
 }
 /* Piano a coda parametrico — pianta reale: fascia (spine) DRITTA a sx, coda arrotondata
    al fondo, bentside a destra con ansa a S verso il blocchetto tastiera. Ancore normalizzate
@@ -1959,9 +1992,9 @@ var TYPES = {
              draw:function(it){ return drawLibFit("leslie",it,76,54); }},
   /* --- ritmica: tastiere --- */
   grancoda: {nome:"Piano gran coda", dim:"156×274", cat:"Band e backline", sub:"Tastiere e piani", w:156,d:274,
-             draw:function(it){ return drawLibFit("pianofortecoda",it,160,275); }},
+             draw:function(it){ return pianoCodaLucido(it); }},
   mezzacoda:{nome:"Piano mezzacoda", dim:"150×190", cat:"Band e backline", sub:"Tastiere e piani", w:150,d:190,
-             draw:function(it){ return pianoCoda(it); }},
+             draw:function(it){ return pianoCodaLucido(it); }},
   pianoverticale:{nome:"Piano verticale", dim:"150×62", cat:"Band e backline", sub:"Tastiere e piani", w:152,d:64,
              draw:function(it){ return drawLibFit("pianoverticale",it,150,62); }},
   stagepiano:{nome:"Stage piano", dim:"88 tasti", cat:"Band e backline", sub:"Tastiere e piani", w:138,d:42, alias:"tastiera keyboard piano digitale synth 88 tasti",
@@ -2121,7 +2154,7 @@ var TYPES = {
   musSaxBaritono: {catalog:false, nome:"Sax baritono musicista", dim:"61×89", cat:"Orchestra", sub:"Legni", w:61,d:89, defLabel:"Sax B", draw:function(it){ return drawLibFit("musSaxBaritono",it,61,89); }},
   musTromba: {catalog:false, nome:"Tromba musicista", dim:"61×90", cat:"Orchestra", sub:"Ottoni", w:61,d:90, defLabel:"Tr", draw:function(it){ return drawLibFit("musTromba",it,61,90); }},
   musTrombone: {catalog:false, nome:"Trombone musicista", dim:"61×114", cat:"Orchestra", sub:"Ottoni", w:61,d:114, defLabel:"Tbn", draw:function(it){ return drawLibFit("musTrombone",it,61,114); }},
-  musTromboneBasso: {nome:"Trombone basso", dim:"61×114", cat:"Orchestra", sub:"Ottoni", w:61,d:114, defLabel:"Tbn B", draw:function(it){ return inPiedi(it) ? drawPiediFit(it) : drawLibFit("musTromboneBasso",it,61,114); }},
+  musTromboneBasso: {nome:"Trombone basso", dim:"61×114", cat:"Orchestra", sub:"Ottoni", w:61,d:114, defLabel:"Tbn B", draw:function(it){ return inPiedi(it) ? drawPiediFit(it) : (it.look==="schematico" && LIB_ICONS.trombonebassoSolo) ? drawLibFit("trombonebassoSolo",it,61,114) : drawLibFit("musTromboneBasso",it,61,114); }},
   musCorno: {catalog:false, nome:"Corno musicista", dim:"61×82", cat:"Orchestra", sub:"Ottoni", w:61,d:82, defLabel:"Cor", draw:function(it){ return drawLibFit("musCorno",it,61,82); }},
   musTuba: {catalog:false, nome:"Tuba musicista", dim:"70×101", cat:"Orchestra", sub:"Ottoni", w:70,d:101, defLabel:"Tuba", draw:function(it){ return drawLibFit("musTuba",it,70,101); }},
   musArpa: {catalog:false, nome:"Arpa musicista", dim:"162×171", cat:"Orchestra", sub:"Arpa e celesta", w:162,d:171, defLabel:"Arpa", draw:function(it){ return drawLibFit("musArpa",it,162,171); }},
@@ -2139,7 +2172,7 @@ var TYPES = {
     draw:function(it){
       if(inPiedi(it)) return drawPiediFit(it);   /* in piedi (L4): la figura senza seduta; it.sgab dorme */
       if(it&&it.look==="schematico")
-        return guitarDraw({sedia:it.sedia, sgab:it.sgab, leggio:it.leggio, ampli:it.ampli, pedaliera:it.pedaliera}, "ac");   /* IDENTICO alla chitarra acustica (Simone 27/07): stesso disegno, stessi flag, nessun default in piu' — lo sgabello (05/10) solo se scelto */
+        return guitarDraw({sedia:it.sedia, sgab:it.sgab, leggio:it.leggio, ampli:it.ampli, pedaliera:it.pedaliera}, "cl");   /* IDENTICO alla chitarra acustica (Simone 27/07): stesso disegno, stessi flag, nessun default in piu' — lo sgabello (05/10) solo se scelto */
       if(it&&it.sgab===true){   /* su sgabello (05/10): lo sgabello sotto, poi la stessa figura senza la sedia (musChitClassicaSgab, in icons.js) */
         var G=CHITCL_SGAB, k=Math.min((it.w||87)/87,(it.d||G.d)/G.d); k=Math.round(k*1000)/1000;
         var sg='<g transform="translate('+G.sx+','+G.sy+')">'+sgabSeduta(false)+'</g>'+
@@ -2148,7 +2181,7 @@ var TYPES = {
       }
       return drawLibFit("musChitClassica",it,87,87); }},
   musBasso: {catalog:false, nome:"Basso musicista", dim:"110×90", cat:"Band e backline", sub:"Chitarre e bassi", w:110,d:90, defLabel:"Basso", draw:function(it){ return drawLibFit("musBasso",it,110,90); }},
-  musFisarmonica: {nome:"Fisarmonica musicista", dim:"82×96", cat:"Band e backline", sub:"Tastiere e piani", w:82,d:96, defLabel:"Fis", draw:function(it){ return inPiedi(it) ? drawPiediFit(it) : drawLibFit("musFisarmonica",it,82,96); }},
+  musFisarmonica: {nome:"Fisarmonica musicista", dim:"82×96", cat:"Band e backline", sub:"Tastiere e piani", w:82,d:96, defLabel:"Fis", draw:function(it){ return inPiedi(it) ? drawPiediFit(it) : (it.look==="schematico" && LIB_ICONS.fisarmonicaSolo) ? drawLibFit("fisarmonicaSolo",it,62,50) : drawLibFit("musFisarmonica",it,82,96); }},
   musDirettore: {catalog:false, nome:"Direttore musicista", dim:"90×114", cat:"Persone e voci", w:90,d:114, defLabel:"Dir", draw:function(it){ return drawLibFit("musDirettore",it,90,114); }},
   direttore:{nome:"Direttore", dim:"braccia aperte", cat:"Persone e voci", w:90,d:114, dir:true, defLabel:"M°",
              draw:function(it){ it=it||{};
@@ -3898,7 +3931,9 @@ function look2Dims(it){
 /* c'è un toggle Aspetto per questo tipo? (postazione Fase 1 o tipo funzionale Fase 2) */
 function hasLookToggle(it){ return it && (!!TAST_FIG[it.type] || !!POSTAZ_ART[it.type] || !!TAST_PIEDI[it.type] || !!LOOK_ART[it.type] || !!DRAW_LOOK[it.type] || !!POSA_SOLO[it.type]); }
 /* l'aspetto «Strumento» (solo lo strumento) esiste dove c'è un disegno schematico: non per i tipi propri, che hanno solo la posa */
-function hasStrumento(it){ return hasLookToggle(it) && !POSA_SOLO[it.type]; }
+/* tipi propri che hanno anche lo «Strumento» (15/12/2026, scelta di Simone: proposta A): lo strumento da solo, senza musicista né sedia. Misura del disegno; con il leggio +35 davanti. */
+var SOLO_PROPRIO = { musTromboneBasso:[61,114], musFisarmonica:[62,50] };
+function hasStrumento(it){ return hasLookToggle(it) && (!POSA_SOLO[it.type] || !!SOLO_PROPRIO[it.type]); }
 /* lo «Strumento» di chi non ha una figura seduta (TAST_PIEDI) non scrive mai it.look: è il disegno di sempre */
 function lookScrive(it){ return hasStrumento(it) && !tastSolo(it) && !TAST_FIG[it.type]; }
 /* config "distanza tra i 2" per l'item selezionato (doppia da flag o tipo ×2 del modale) */
@@ -11313,10 +11348,11 @@ function recalcItemDims(it){
     else { it.w=t.w; it.d=(it.sgab===true) ? CHITCL_SGAB.d : t.d; }   /* sgabello: la seduta sporge dietro la schiena */
     return;
   }
+  if(SOLO_PROPRIO[it.type] && it.look==="schematico"){ var Sd=SOLO_PROPRIO[it.type]; it.w=Sd[0]; it.d=Sd[1]+(it.leggio===true?35:0); return; }   /* «Strumento»: la misura del disegno solo */
   if(POSA_SOLO[it.type]){   /* tipi propri: in piedi l'ingombro è la misura della figura (+35 davanti se c'è il leggio, come il trombone); da seduto quello del tipo, se la misura è ancora quella della posa */
     var Ps=POSA_PIEDI[it.type];
     if(inPiedi(it)){ it.w=Ps.s[0]; it.d=Ps.s[1]+(it.leggio===true?35:0); }
-    else if(it.w===Ps.s[0] && (it.d===Ps.s[1] || it.d===Ps.s[1]+35)){ it.w=t.w; it.d=t.d; }
+    else if((it.w===Ps.s[0] && (it.d===Ps.s[1] || it.d===Ps.s[1]+35)) || (SOLO_PROPRIO[it.type] && it.w===SOLO_PROPRIO[it.type][0] && (it.d===SOLO_PROPRIO[it.type][1] || it.d===SOLO_PROPRIO[it.type][1]+35))){ it.w=t.w; it.d=t.d; }   /* tornata «Seduto»: la misura del tipo, se nessuno l'ha cambiata a mano */
     return;
   }
   if(tastSolo(it) && !inPiedi(it)){ var Pt=POSA_PIEDI[it.type]; if(it.w===Pt.s[0] && it.d===Pt.s[1]){ it.w=t.w; it.d=t.d; } }   /* tornata «Strumento»: la misura di sempre, se nessuno l'ha cambiata a mano */
@@ -26297,7 +26333,7 @@ function impostaDisegno(it, v){
   if(TAST_FIG[it.type]) return impostaDisegnoFig(it, v);
   if(tastSolo(it)) return impostaDisegnoTast(it, v);
   var eraStrumento=(it.look==="schematico");
-  if(v==="strumento"){ if(!hasStrumento(it)) return;   /* i tipi propri (trombone basso, fisarmonica) non hanno il solo strumento */
+  if(v==="strumento"){ if(!hasStrumento(it)) return;   /* i tipi propri senza disegno solo non hanno lo «Strumento» */
     if(!eraStrumento) lookCambia(it,"schematico");
     if(SGAB_ALTO[it.type] && it.type!=="musChitClassica" && it.sgab===true) delete it.sgab;   /* «Strumento»: il suo schema ha già sedia/sgabello suoi */
     recalcItemDims(it); return; }
@@ -36017,7 +36053,7 @@ function sedieDi(it){
   var ty=it.type;
   if(ty==="sedia"||ty==="sediabianca"||ty==="sedialeggio") return 1;
   if(ty==="musChitClassica") return chitClSeduta(it)==="sedia" ? 1 : 0;
-  if(SEDUTO_PROPRIO[ty]) return inPiedi(it) ? 0 : 1;
+  if(SEDUTO_PROPRIO[ty]) return (inPiedi(it) || it.look==="schematico") ? 0 : 1;   /* in piedi e «Strumento»: nessuna sedia */
   var isPost=!!POSTAZ[ty] || !!DOUBLE_TYPES[ty];
   if(!isPost && !VOCE[ty] && !TYPES[ty].gtr) return 0;
   if(optSedia(it)!==true || it.poltrona===true) return 0;   /* in piedi nessuna sedia; in poltrona conta fra le poltrone */
