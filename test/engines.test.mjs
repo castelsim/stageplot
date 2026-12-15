@@ -2786,6 +2786,17 @@ t("riderData.leggii = leggii disegnati (come Stato e cartiglio), non solo i legg
   ok(n >= 3, "ci sono leggii nelle postazioni: " + n);
   eq(A.riderData().leggii, n, "il rider conta come lo Stato");
 });
+t("riderDefaults: il testo «orchestrale» si sceglie dai leggii disegnati (postazioni comprese), soglia 4", () => {
+  reset(); add("vlnpost", 300, 300); add("vlnpost", 400, 300); add("vlnpost", 500, 300);
+  eq(A.countAccessori().leggii, 3, "3 postazioni con leggio, nessun Leggio a sé");
+  eq(A.riderDefaults().orchestrale, false, "3 leggii: non orchestrale");
+  add("vlnpost", 600, 300);
+  eq(A.countAccessori().leggii, 4);
+  eq(A.riderDefaults().orchestrale, true, "4 leggii di postazioni: orchestrale (prima serviva scriverli come «Leggio» a sé)");
+  ok(/fonico di palco/.test(A.riderDefaults().personale), "il personale segue lo stesso criterio");
+  reset(); add("direttore", 400, 300);
+  eq(A.riderDefaults().orchestrale, true, "il direttore resta un criterio a parte");
+});
 t("riderData.pesoKg somma il peso delle sedie", () => {
   reset(); add("sediaorch", 300, 300); add("sediaorch", 340, 300); add("sediapubblico", 500, 300);
   eq(A.riderData().pesoKg, 0, "«Pesi (kg)» spenta di serie: nel rider niente peso");

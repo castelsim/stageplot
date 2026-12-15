@@ -47299,7 +47299,7 @@ var RIDER_DEFAULTS = {
 function riderDefaults(){
   var items=state.items||[];
   function cnt(t){ return items.filter(function(x){ return x.type===t; }).length; }
-  var orchestrale = cnt("direttore")>0 || (cnt("leggio")+cnt("sedialeggio"))>=4;
+  var orchestrale = cnt("direttore")>0 || leggiiConteggio(items).leggii>=4;   /* stesso conteggio di Stato, cartiglio e rider (15/12/2026, Simone «allinealo al conteggio nuovo»): prima contava solo «Leggio» e «Sedia + leggio» a sé e non i leggii delle postazioni; il direttore resta un criterio a parte */
   var Rc=(typeof cabResult==="function")?cabResult(true):{totIn:0,mixChTot:0};
   var inCh=Rc.totIn||0, outCh=Rc.mixChTot||0;
   var luci = items.some(function(it){ var T=TYPES[it.type]; return T && /^Luci/i.test(T.cat||""); });
