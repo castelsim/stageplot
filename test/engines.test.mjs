@@ -48623,6 +48623,61 @@ t("Serie P2: il percussionista NUOVO nasce con lo sgabello; un set salvato prima
   eq(A.parts(spento).stool, false, "spento a mano: resta spento");
   reset();
 });
+t("Wedge a taglie (15/12): 8″/10″/12″ compatti con misure, peso e watt propri; di serie 60×52 / 22 kg / 400 W; salva e riapri tengono la taglia", () => {
+  reset();
+  const ns = (arr) => A.normalizeState({ _v: A.SCHEMA_VERSION, items: arr }).items;   /* la strada vera di apertura: salva e riapri */
+  const std = add("wedge", 400, 300);
+  eq([std.w, std.d], [60, 52], "wedge di serie: 60×52");
+  eq(A.weightOf(std), 22, "di serie: 22 kg");
+  eq(A.wattOf(std), 400, "di serie: 400 W");
+  eq(A.WEDGE_TAGLIE.map((x) => x.k), ["8", "10", "12"], "tre taglie");
+  const attesi = { "8": [42, 28, 10, 250], "10": [45, 42, 14, 400], "12": [49, 46, 17, 400] };
+  for (const k of ["8", "10", "12"]) {
+    const [w, d, kg, watt] = attesi[k];
+    const tg = A.WEDGE_TAGLIE.find((x) => x.k === k);
+    eq([tg.w, tg.d, tg.kg, tg.watt], [w, d, kg, watt], k + "″: misure, peso e watt della tabella");
+    const riaperto = ns([{ id: "w" + k, type: "wedge", x: 500, y: 300, w, d, taglia: k }])[0];
+    eq(riaperto.taglia, k, k + "″: la taglia sopravvive a salva e riapri");
+    eq(A.weightOf(riaperto), kg, k + "″: peso di taglia");
+    eq(A.wattOf(riaperto), watt, k + "″: watt di taglia");
+    ok(w * d < 60 * 52, k + "″: ingombro più piccolo del wedge di serie");
+  }
+  /* un peso scritto a mano vince sempre sulla taglia */
+  const manuale = ns([{ id: "wm", type: "wedge", x: 500, y: 300, w: 45, d: 42, taglia: "10", kg: 20 }])[0];
+  eq(A.weightOf(manuale), 20, "kg scritto a mano > taglia");
+  /* taglia sconosciuta, o su un altro tipo, viene scartata; un wedge vecchio (senza chiave) resta di serie */
+  const falsa = ns([{ id: "wf", type: "wedge", x: 500, y: 300, taglia: "99" }])[0];
+  ok(falsa.taglia === undefined, "taglia «99» scartata");
+  const altro = ns([{ id: "wa", type: "sidefill", x: 500, y: 300, taglia: "8" }])[0];
+  ok(altro.taglia === undefined, "la taglia esiste solo sul wedge");
+  const vecchio = ns([{ id: "wv", type: "wedge", x: 500, y: 300 }])[0];
+  eq([A.weightOf(vecchio), A.wattOf(vecchio)], [22, 400], "wedge vecchio: come prima");
+  reset();
+});
+t("Wedge a taglie: conteggi, Monitor list e cartiglio uguali per ogni taglia; ingombro giusto anche ruotato", () => {
+  const una = (taglia, rot) => {
+    reset();
+    const it = add("wedge", 400, 300); it.rot = rot || 0;
+    if (taglia) { const tg = A.WEDGE_TAGLIE.find((x) => x.k === taglia); it.taglia = taglia; it.w = tg.w; it.d = tg.d; }
+    return it;
+  };
+  const rif = (() => { una(undefined); return { mon: A.monitorList().rows.length, acc: JSON.stringify(A.countAccessori()), cart: A.pdfTotals({ tecnici: false, canali: false }).join("|") }; })();
+  eq(rif.cart, "Ascolti: 1 wedge", "riferimento: il cartiglio dice «1 wedge»");
+  for (const k of ["8", "10", "12"]) {
+    una(k);
+    eq(A.monitorList().rows.length, rif.mon, k + "″: stessa Monitor list (una riga)");
+    eq(JSON.stringify(A.countAccessori()), rif.acc, k + "″: stessi conteggi di sedie, leggii, sgabelli");
+    eq(A.pdfTotals({ tecnici: false, canali: false }).join("|"), rif.cart, k + "″: stesso cartiglio");
+  }
+  /* ingombro: a 0° la larghezza è w e la profondità d; a 90° si scambiano; vale per ogni taglia (è ciò che usano collisioni, avvisi e PDF) */
+  for (const k of [undefined, "8", "10", "12"]) {
+    const w = k ? A.WEDGE_TAGLIE.find((x) => x.k === k).w : 60, d = k ? A.WEDGE_TAGLIE.find((x) => x.k === k).d : 52;
+    const a0 = A.itemAabb(una(k, 0), 0), a90 = A.itemAabb(una(k, 90), 0);
+    eq([a0.x1 - a0.x0, a0.y1 - a0.y0], [w, d], (k || "std") + ": a 0° ingombro w×d");
+    eq([Math.round(a90.x1 - a90.x0), Math.round(a90.y1 - a90.y0)], [d, w], (k || "std") + ": a 90° ingombro scambiato");
+  }
+  reset();
+});
 t("Serie C2: coppie stereo — L su un canale dispari e R subito dopo, nei progetti NUOVI (dv:1); i vecchi restano densi", () => {
   const coppieOk = (rows) => { let c = 0; for (let i = 0; i < rows.length - 1; i++) if (A.isStereoPairStart(rows[i], rows[i + 1])) { c++; if (rows[i].n % 2 === 0 || rows[i + 1].n !== rows[i].n + 1) return false; } return c > 0; };
   ok(coppieOk(bandaSerie(1)), "dv:1: ogni coppia L/R parte su un dispari e R segue subito");

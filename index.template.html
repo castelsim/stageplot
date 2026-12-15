@@ -1038,6 +1038,7 @@
       <div class="row" id="pPlCorrRow" style="display:none"><span><label for="pPlCorrW">Larghezza corridoio (cm)</label><input type="number" id="pPlCorrW" min="60" max="600" step="10" inputmode="numeric"></span></div>
       <div id="pPlPosti" class="prop-hint"></div>
     </div>
+    <div id="pWedgeWrap" style="display:none"><label for="pWedge">⟦pan.taglia⟧</label><select id="pWedge"></select><div style="font-size:11px;color:var(--text-3);margin-top:3px">Più piccoli per stare in mezzo all'orchestra. Poi trascinabile a piacimento.</div></div>
     <div id="pGazWrap" style="display:none"><label for="pGaz">⟦pan.taglia⟧</label><select id="pGaz"></select><div style="font-size:11px;color:var(--text-3);margin-top:3px">Poi trascinabile a piacimento.</div></div>
     <!-- B3 (27/07): campo numerico al posto dello slider — mezza riga invece di una intera, e dà il valore
          esatto. Il gesto rapido resta la maniglia di rotazione sul canvas. -->
@@ -3268,6 +3269,21 @@ function circ(x,y,r,cls){ return '<circle class="'+(cls||'ic')+'" cx="'+x+'" cy=
 function lin(x1,y1,x2,y2,cls){ return '<line class="'+(cls||'ic')+'" x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'"/>'; }
 /* ===== ELEMENTI DEL CATALOGO VERIFICATO (09/11/2026) — telo, cabina interpreti, altare, ambone =====
    Disegni in pianta, 1 unità = 1 cm, fondo palco in alto. Le misure e le fonti sono sui loro TYPES. */
+/* TAGLIE DEL WEDGE (15/12/2026, scelta di Simone: «quello che abbiamo va bene per i cantanti davanti ma non in mezzo all'orchestra»).
+   Misure di ingombro a terra (cm) dalle schede dei costruttori, lette il 15/12/2026 (analisi/2026-12-15_WEDGE_COMPATTI/RICERCA.md):
+   10″ = RCF NX 10-SMA 45×42, 14,3 kg · 12″ = d&b M6 49×46 (16 kg) e Martin Audio LE100 49×47 (18 kg) ·
+   8″ coassiale = NEXO PS8/P8, L-Acoustics X8: cabinet 7,5-12 kg; l'ingombro a terra in posizione wedge NON è quotato da nessuna scheda: 42×28 è il valore
+   PRUDENTE (P8 coricato), dal disegno l'X8 sta in ≈25×31 — DEDOTTO, da confermare con un service e poi da ritoccare qui.
+   Nomi generici, come il resto del catalogo. Pesi e watt sono stime di taglia (il wedge di serie resta 22 kg / 400 W).
+   `it.taglia` = "8" | "10" | "12"; assente = wedge di serie 60×52. */
+var WEDGE_TAGLIE = [
+  {k:"8",  nome:"Wedge 8″ compatto",       dim:"42×28", w:42, d:28, kg:10, watt:250},
+  {k:"10", nome:"Wedge 10″ basso profilo", dim:"45×42", w:45, d:42, kg:14, watt:400},
+  {k:"12", nome:"Wedge 12″ basso profilo", dim:"49×46", w:49, d:46, kg:17, watt:400}
+];
+function wedgeTaglia(it){ if(!it || it.type!=="wedge" || it.taglia==null) return null;
+  for(var i=0;i<WEDGE_TAGLIE.length;i++) if(WEDGE_TAGLIE[i].k===String(it.taglia)) return WEDGE_TAGLIE[i];
+  return null; }
 /* taglie del telo Da-Lite Fast-Fold Deluxe 16:9 (Specification Data DL-0219 rev.4, p.1): telaio e superficie visibile, cm */
 var TELO_TAGLIE = [
   {w:427, nome:"Telo di proiezione 4 m",   dim:"16:9 · visibile 4,13 × 2,30 m", vis:[413,230]},
@@ -5977,6 +5993,7 @@ function wattOf(it){
   if(!it) return 0;
   if(isPassivo(it)) return 0;
   if(it.watt!=null && isFinite(it.watt)) return Math.max(0, +it.watt);
+  var wt=wedgeTaglia(it); if(wt) return wt.watt;   /* taglia del wedge: stima di taglia */
   var pw=(typeof proWatt==="function")?proWatt(it):null;   /* catalogo pro (16/11): consumo di targa del modello, con la fonte */
   if(pw!=null) return pw;
   var lw=(typeof lightModelWatt==="function")?lightModelWatt(it):null;   /* modello della luce (LIGHT_MODEL_DB): watt ASSORBITI di targa */
@@ -6150,6 +6167,7 @@ function equipWeight(it){ var r=equipResolve(it), v=r&&r.weight_kg; if(!v) retur
   var n=(typeof v==="object" && ("value" in v)) ? v.value : v;
   if(n==null) return null; n=+n; if(!isFinite(n)||n<=0) return null; return n; }
 function weightOf(it){ if(!it) return 0; if(it.kg!=null && isFinite(it.kg)) return Math.max(0,+it.kg);
+  var wt=wedgeTaglia(it); if(wt) return wt.kg;   /* taglia del wedge */
   var pk=(typeof proKg==="function")?proKg(it):null;   /* catalogo pro (16/11): peso netto di scheda */
   if(pk!=null) return pk;
   var ew=(typeof equipWeight==="function")?equipWeight(it):null;   /* modello reale: peso di targa */
@@ -12823,6 +12841,7 @@ function normalizeLoadedItems(arr){
   var out=arr.map(function(it){
     var t=itemTypeDef(it), n;
     ["__proto__","prototype","constructor"].forEach(function(k){ if(Object.prototype.hasOwnProperty.call(it,k)) delete it[k]; });
+    if(it.taglia!=null){ it.taglia=String(it.taglia); if(!wedgeTaglia(it)) delete it.taglia; }   /* taglia del wedge (15/12/2026): solo "8"/"10"/"12" e solo sul wedge; un file a mano con altro non la porta dentro */
     var _id=(it.id==null||it.id==="")?"":itemIdString(it.id);
     if(_id && safeItemId(_id) && provided[_id]===true){   /* id valido, unico e non ancora consumato → si conserva */
       it.id=_id; provided[_id]=false;   /* consuma: un eventuale duplicato successivo viene riassegnato */
@@ -13520,7 +13539,8 @@ function sanitizeItems(arr){
     else if(o.type==="ostacolo" && ostacoloHPulita(o.h)) it.h=ostacoloHPulita(o.h);   /* ostacolo: quota opzionale */
     if(isHangStruct(it) && o.rig && typeof o.rig==="object") it.rig=rigPulita(o.rig);   /* americana/truss numerata (A4): {n?, h?} ripulito */
     if(Object.prototype.hasOwnProperty.call(COMP,o.type)) it.parts=o.parts?compClone(o.parts):compClone(COMP[o.type].defParts);
-    ["sedia","leggio","doppia","sep","ampli","pedaliera","donna","mano","nomic","micMode","z","vsec","label2","perChi","podio","sgab","grp","distOf","distType","aggancia","dimSide","lblSize","lblOff","plCh","dvsPro","dvsNet","dvsSr","dvsLat","ifaceId","panca","flat","lblAbove","labelMode","abbr","opacity","zoneMic","zoneName","look","mir","rampType","stereo","miking","mic","micType","lucetta","leggioDist","poltrona","diCh","lineStereo","diType","diSchema","diMultiCh","diLook","micPos","balOut","pedXlr","ampMic","ampDi","strMic","tapLine","_chain","shape","shapeStyle","pasUso","pasVerso","fill","align","headMic","platea","fila","posto","settore","orOk","dAuto","gv","fig","posa","spess"].forEach(function(k){ if(o[k]!=null) it[k]=o[k]; });
+    ["sedia","leggio","doppia","sep","ampli","pedaliera","donna","mano","nomic","micMode","z","vsec","label2","perChi","podio","sgab","grp","distOf","distType","aggancia","dimSide","lblSize","lblOff","plCh","dvsPro","dvsNet","dvsSr","dvsLat","ifaceId","panca","flat","lblAbove","labelMode","abbr","opacity","zoneMic","zoneName","look","mir","rampType","stereo","miking","mic","micType","lucetta","leggioDist","poltrona","diCh","lineStereo","diType","diSchema","diMultiCh","diLook","micPos","balOut","pedXlr","ampMic","ampDi","strMic","tapLine","_chain","shape","shapeStyle","pasUso","pasVerso","fill","align","headMic","platea","fila","posto","settore","orOk","dAuto","gv","fig","posa","spess","taglia"].forEach(function(k){ if(o[k]!=null) it[k]=o[k]; });
+    if(it.taglia!=null){ it.taglia=String(it.taglia); if(!wedgeTaglia(it)) delete it.taglia; }   /* taglia del wedge (15/12/2026): solo "8"/"10"/"12" e solo sul wedge */
     if(it.spess!=null){ var _sp=Math.round((+it.spess)*100)/100; if(it.type==="pedanaarco" && isFinite(_sp) && _sp>0) it.spess=_sp; else delete it.spess; }   /* spessore della fascia ad arco (20/11/2026): solo sulla pedana ad arco, > 0; assente = pieno */
     if(it.type==="pedanaarco") arcoNormalizza(it);   /* freccia ≤ mezza corda, spessore ≤ massimo: anche per i file scritti a mano */
     if(it.type!=="tastiera" || it.fig!==true) delete it.fig;   /* fig: solo la Tastiera nata col tastierista (20/11/2026) */
@@ -26420,6 +26440,11 @@ function renderProps(){
       rsel.innerHTML=Object.keys(RAMP_TYPES).map(function(k){ return '<option value="'+k+'">'+esc(RAMP_TYPES[k].nome)+(RAMP_TYPES[k].ch?" · "+RAMP_TYPES[k].ch+" canali":"")+'</option>'; }).join("");
       rsel.value=it.rampType||"midi"; } }
   plateaFillProps(it);
+  var wdw=document.getElementById("pWedgeWrap");   /* wedge: taglia (8″/10″/12″ compatti, 15/12/2026) */
+  if(wdw){ var isWd=it.type==="wedge"; wdw.style.display=isWd?"block":"none";
+    if(isWd){ var wsel=document.getElementById("pWedge");
+      wsel.innerHTML='<option value="">'+esc("Standard · "+TYPES.wedge.w+"×"+TYPES.wedge.d+" cm")+'</option>'+WEDGE_TAGLIE.map(function(tg){ return '<option value="'+tg.k+'">'+esc(tg.nome.replace("Wedge ","")+" · "+tg.dim+" cm")+'</option>'; }).join("");
+      wsel.value=wedgeTaglia(it)?String(it.taglia):""; } }
   var gzw=document.getElementById("pGazWrap");   /* gazebo: taglia preset (poi resize libero) */
   if(gzw){ var isGaz=!!GAZ_TYPES[it.type]; gzw.style.display=isGaz?"block":"none";
     if(isGaz){ var gsel=document.getElementById("pGaz"), gcur=it.w+"x"+it.d;
@@ -27219,6 +27244,8 @@ function setStereoSel(v){ mutSel(function(it){ var c=STEREO_TOGGLE[it.type]; if(
 document.getElementById("pStereoMono").addEventListener("click", function(){ setStereoSel(false); });
 document.getElementById("pStereoStereo").addEventListener("click", function(){ setStereoSel(true); });
 document.getElementById("pRamp").addEventListener("change", function(){ var v=this.value, cfg=RAMP_TYPES[v]; if(!cfg) return; mutSel(function(it){ if(it.type==="cableramp"){ it.rampType=v; it.w=cfg.w; it.d=cfg.d; } }); save(); render(); renderProps(); });   /* passacavi: cambio formato → dimensioni + n° canali */
+document.getElementById("pWedge").addEventListener("change", function(){ var v=this.value, tg=null; WEDGE_TAGLIE.forEach(function(x){ if(x.k===v) tg=x; });
+  mutSel(function(it){ if(it.type!=="wedge") return; if(tg){ it.taglia=tg.k; it.w=tg.w; it.d=tg.d; } else { delete it.taglia; it.w=TYPES.wedge.w; it.d=TYPES.wedge.d; } }); save(); render(); renderProps(); });   /* wedge: taglia preset (poi resize libero) */
 document.getElementById("pGaz").addEventListener("change", function(){ var p=this.value.split("x"), w=+p[0], d=+p[1]; if(!w||!d) return; mutSel(function(it){ if(GAZ_TYPES[it.type]){ it.w=w; it.d=d; } }); save(); render(); renderProps(); });   /* gazebo/tende: taglia preset */
 function applicaDisegnoATutti(it, vForzato){   /* con le figure in piedi non ancora arrivate aspetta il file (src/icone-piedi.js), poi applica; il toast di «Carico…» è il testo restituito */
   var v=vForzato || disegnoStato(it);
@@ -28546,7 +28573,7 @@ document.getElementById("grpMirror").addEventListener("click", mirrorSel);
   group("Microfono", null, ["pOutCard","pStereoWrap","pOwnMicWrap","pZoneWrap"]);
   group("Stage box", null, ["pSbChWrap"]);
   group("Ascolto", "cosa usa per sentirsi", ["pAscoltoWrap"]);
-  group("Accessori", null, ["pPostaz","pVoce","pGtr","pDir","pTastiera","pComp","pKeysWrap","pSgabWrap","pLeggioGenWrap","pLucettaWrap","pLegDistWrap","pRampWrap","pGazWrap","pPreseWrap","pDmxWrap","pNodoWrap"]);
+  group("Accessori", null, ["pPostaz","pVoce","pGtr","pDir","pTastiera","pComp","pKeysWrap","pSgabWrap","pLeggioGenWrap","pLucettaWrap","pLegDistWrap","pRampWrap","pWedgeWrap","pGazWrap","pPreseWrap","pDmxWrap","pNodoWrap"]);
   group("Installazione", null, ["pMountWrap"]);
   group("Americana", null, ["pRigWrap"]);   /* A4: numero, trim e peso appeso, solo con «Opzioni complete» */
   group("DMX", "canali, universo e indirizzo", ["pDmxPatchWrap"]);   /* C3: la patch, solo con «Opzioni complete» */
