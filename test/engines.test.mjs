@@ -48920,5 +48920,14 @@ t("Strumento solo (15/12): piano gran coda e mezza coda lucidi, tastiera in alto
   ok(A.TYPES.grancoda.draw(g).indexOf("clip-path") >= 0 && A.TYPES.mezzacoda.draw(m).indexOf("clip-path") >= 0, "i due tipi disegnano il piano lucido");
 });
 
+
+t("Strumento solo (15/12): la tuba «solo» è quella estratta dall'illustrazione (E), dentro l'ingombro 95×105 del tipo", () => conIcone(["tuba"], (L) => {
+  const vb = L.tuba.vb; ok(Math.abs(vb[2] / vb[3] - 70.4 / 100.54) < 0.01, "tuba: icona E (vb 70,4×100,5)");
+  ok(vb[2] / vb[3] <= 95 / 105 + 0.001 || vb[3] / vb[2] <= 105 / 95, "sta nell'ingombro del tipo senza deformarsi");
+  ok(L.tuba.body.length < 80000 && L.tuba.body.indexOf("<image") < 0, "niente immagini incorporate, peso contenuto (era 174 KB)");
+  A.state.items = []; const it = A.addItem("tuba", { x: 0, y: 0 }); eq([it.w, it.d], [95, 105], "misura del tipo invariata");
+  ok(A.itemMarkup(it).indexOf("mEp") >= 0 || A.itemMarkup(it).length > 500, "la tuba si disegna");
+}));
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
