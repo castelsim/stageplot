@@ -23,6 +23,8 @@ async function apri([w, h, mob], { fissa = false } = {}) {
   p.on("pageerror", (e) => p.__err.push(e.message)); p.on("console", (m) => { if (m.type() === "error") p.__err.push(m.text()); });
   await p.goto("https://stageplot.it/app/", { waitUntil: "load" }); await p.waitForTimeout(2200);
   await p.evaluate(() => document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)));
+  /* funzioni avanzate accese (14/12/2026): a funzioni spente la finestra Esporta non ha scelta, zip e CSV; qui si prova la versione piena */
+  await p.evaluate(() => { const t = {}; FUNZIONI.forEach((f) => { t[f.id] = true; }); funzImposta(t); });
   /* un palco con canali (batteria, voce, chitarra + monitor): la scheda tecnica e' disponibile */
   await p.evaluate(() => {
     state.titolo = "Prova M1"; state.stage = { w: 1400, d: 900, blocks: [{ x: 0, y: 0, w: 1400, d: 900 }] }; recalcStageBBox(); state.items = [];
