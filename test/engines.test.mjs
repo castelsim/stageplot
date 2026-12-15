@@ -2775,6 +2775,12 @@ t("sediaorch 44×48 · 6 kg · sediapubblico 50×53 · 3,5 kg", () => {
   eq(A.weightOf({ type: "sediaorch" }), 6);
   eq(A.weightOf({ type: "sediapubblico" }), 3.5);
 });
+t("riderData.leggii = leggii disegnati (come Stato e cartiglio), non solo i leggii a sé", () => {
+  reset(); add("leggio", 300, 300); add("vlnpost", 400, 300); add("vlnpost", 500, 300); add("violoncello", 600, 300);
+  const n = A.countAccessori().leggii;
+  ok(n >= 3, "ci sono leggii nelle postazioni: " + n);
+  eq(A.riderData().leggii, n, "il rider conta come lo Stato");
+});
 t("riderData.pesoKg somma il peso delle sedie", () => {
   reset(); add("sediaorch", 300, 300); add("sediaorch", 340, 300); add("sediapubblico", 500, 300);
   eq(A.riderData().pesoKg, 0, "«Pesi (kg)» spenta di serie: nel rider niente peso");

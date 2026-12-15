@@ -48117,7 +48117,7 @@ function riderData(){
     sedie: (r.sedie!=null && String(r.sedie).trim()!=="") ? r.sedie : "",
     /* Chi sta sul palco è metà del lavoro del service (gradoni, sedie, leggii): un coro da 24 non
        compariva da nessuna parte nel documento consegnato, mentre il pannello dei layer lo contava. */
-    persone: cnt("corista")+cnt("cantante")+cnt("relatore")+cnt("moderatore")+cnt("attore")+cnt("tecnico"), leggii: cnt("leggio")+cnt("sedialeggio"),
+    persone: cnt("corista")+cnt("cantante")+cnt("relatore")+cnt("moderatore")+cnt("attore")+cnt("tecnico"), leggii: leggiiConteggio(state.items).leggii,   /* fonte unica (15/12/2026): prima contava solo «Leggio» e «Sedia + leggio» a sé, mai i leggii delle postazioni */
     pesoKg: (typeof totalWeightKg==="function" && pdfPesiOn()) ? totalWeightKg() : 0,   /* «Pesi (kg)» spenta: niente peso nel rider */
     /* Quanta corrente serve è una domanda che il service fa SEMPRE, e il rider non la nominava mai:
        i watt erano solo nella Lista carichi, una pagina tecnica separata e facoltativa (06/08). */
