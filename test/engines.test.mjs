@@ -39510,7 +39510,7 @@ t("split 1: ogni art/art2 di POSA_PIEDI sta in icons-piedi.js (vb, body, dc) e i
   eq(Object.keys(P).sort(), ks.concat(Object.values(A.SGAB_ALTO).map((x) => x.art)).concat([A.TAST_FIG_ART]).sort(), "icons-piedi.js contiene solo le chiavi di POSA_PIEDI, le 4 figure su sgabello alto (SGAB_ALTO) e il tastierista solo (TAST_FIG_ART)");
   ok(G.percussionistaInPiedi && G.percussionistaInPiedi.body, "percussionistaInPiedi resta in icons.js (la usano sempre le percussioni)");
   ok(!Object.keys(G).some((k) => /Piedi$/.test(k) && k !== "percussionistaInPiedi"), "in icons.js nessun'altra chiave *Piedi");
-  ok(readFileSync(join(root, "icons.js")).length < 2950000, "icons.js sotto i 2,95 MB (era 3,24)");
+  ok(readFileSync(join(root, "icons.js")).length < 3020000, "icons.js sotto i 3,02 MB (era 3,24; +59 KB dell'«Strumento solo» del 15/12: chitarre, fisarmonica, trombone basso)");
   ok(/window\.__iconsPiediLoaded\s*=\s*true;\s*\n?if \(typeof window\.__onIconsReady === "function"\) window\.__onIconsReady\(\);\s*$/.test(readFileSync(join(root, "icons-piedi.js"), "utf8")), "il file chiude con __onIconsReady (ridisegna all'arrivo)");
 });
 t("split 2: sw.js (PRECACHE e SHELL), pages.yml e build.mjs conoscono icons-piedi.js", () => {
@@ -39806,24 +39806,25 @@ t("band in piedi (L3): seduto = come ieri; in piedi = ingombro della posa, zero 
   }
   for (const tp of BAND_PROPRI) {
     A.state.items = []; const a = add(tp, 300, 300, { posa: "piedi" });
-    eq([A.hasLookToggle(a), A.hasStrumento(a)], [true, false], tp + ": ha il controllo Disegno ma NON «Strumento»");
-    A.impostaDisegno(a, "strumento"); eq([a.look, A.inPiedi(a)], [undefined, true], tp + ": «Strumento» non fa niente (nessun disegno schematico)");
-    const u = A.disegnoUi(a); eq([u.piedi, u.strumento, u.stato], [true, false, "piedi"], tp + ": il controllo mostra solo Seduto · In piedi");
+    eq([A.hasLookToggle(a), A.hasStrumento(a)], [true, true], tp + ": dal 15/12 ha anche «Strumento» (lo strumento solo, scelta di Simone)");
+    A.impostaDisegno(a, "strumento"); eq([a.look, a.posa, A.inPiedi(a), A.sedieDi(a)], ["schematico", "piedi", false, 0], tp + ": «Strumento»: look schematico, la posa resta memorizzata ma non si disegna, nessuna sedia");
+    A.impostaDisegno(a, "piedi"); eq([a.look, A.inPiedi(a)], ["illustrato", true], tp + ": In piedi riprende la figura");
+    const u = A.disegnoUi(a); eq([u.piedi, u.strumento, u.stato], [true, true, "piedi"], tp + ": il controllo mostra Seduto · In piedi · Strumento");
   }
   A.state.items = []; const solo = add("gtstand", 100, 100); eq(A.disegnoUi(solo).strumento, true, "le chitarre hanno anche «Strumento»");
   const html = leggiShell();
   ok(/getElementById\("pLookSch"\)\.style\.display=dg\.strumento\?"":"none"/.test(appjs) && /getElementById\("grpLookSch"\)\.style\.display=_dg\.strumento\?"":"none"/.test(appjs), "il pulsante «Strumento» si nasconde (pannello singolo e di gruppo) dove non c'è");
   ok(/id="pLookSch"/.test(html), "e il pulsante resta nel pannello");
 }));
-t("band in piedi (L3): predefinito «Strumento» del progetto: i tipi propri non lo ereditano; la voce «· in piedi» vince; «Applica a tutti» lascia in piedi chi non ha «Strumento»", () => conPiediTutte(() => {
+t("band in piedi (L3): predefinito «Strumento» del progetto: dal 15/12 anche i tipi propri lo ereditano; la voce «· in piedi» vince", () => conPiediTutte(() => {
   A.state.items = []; A.state.lookDefault = "schematico";
   try {
     const f = add("musFisarmonica", 200, 200), tb = add("musTromboneBasso", 400, 200), gt = add("gtstand", 600, 200);
-    eq([f.look, tb.look, gt.look], [undefined, undefined, "schematico"], "i tipi propri non nascono «Strumento»: non ce l'hanno");
+    eq([f.look, tb.look, gt.look], ["schematico", "schematico", "schematico"], "dal 15/12 anche fisarmonica e trombone basso hanno lo «Strumento» e nascono così");
     const gp = add("gtacustica", 800, 200, { posa: "piedi" }); eq([gp.look, gp.posa, A.inPiedi(gp)], [undefined, "piedi", true], "«Chitarra acustica · in piedi» vince sul predefinito del progetto");
     A.state.items = []; const a = add("gtstand", 100, 100, { posa: "piedi" }), b = add("musFisarmonica", 300, 100, { posa: "piedi" }), c = add("bassstand", 500, 100);
     A.applicaDisegnoATutti({ look: "schematico" }); A.impostaDisegno(a, "strumento"); A.impostaDisegno(b, "strumento"); A.impostaDisegno(c, "strumento");
-    eq([a.look, A.inPiedi(b), c.look], ["schematico", true, "schematico"], "«Strumento» a tutti: le chitarre sì, la fisarmonica resta com'era");
+    eq([a.look, b.look, c.look], ["schematico", "schematico", "schematico"], "«Strumento» a tutti: chitarre e fisarmonica");
   } finally { delete A.state.lookDefault; }
 }));
 t("band in piedi (L3): cambio posa con testa ferma a 0/90/180/270°, tutti e 5 insieme, annulla; il controllo «In piedi» si abilita da solo", () => conPiediTutte((L) => {
@@ -48879,5 +48880,45 @@ t("Archi KB (M1): le formazioni sinfonica, sinfonica_ridotta, orchband, orchcoro
     ok(A.formationData(f).out.some((i) => i.doppia === true && /vlnpost/.test(i.type)), f + ": archi a coppie (KB)");
   }
 });
+
+/* ===== «Strumento solo» del 15/12/2026: proposte A scelte da Simone (analisi/2026-12-15_STRUMENTO_SOLO) ===== */
+t("Strumento solo (15/12): chitarre e basso in verticale sul supporto, la classica non è più l'acustica, tutto dentro l'ingombro del tipo", () => conIcone(["gtrSolo_el", "gtrSolo_ac", "gtrSolo_ba", "gtrSolo_cl", "gtrSolo_el_nudo", "gtrSolo_cl_nudo"], (L) => {
+  const T = { gtstand: ["el", 44, 104], gtacustica: ["ac", 46, 110], bassstand: ["ba", 46, 120] };
+  for (const [tp, [k, w, d]] of Object.entries(T)) {
+    const vb = L["gtrSolo_" + k].vb;
+    ok(vb[2] <= w && vb[3] <= d, tp + ": l'icona solo (" + vb[2] + "×" + vb[3] + ") sta nell'ingombro del tipo " + w + "×" + d + " (i progetti salvati non si spostano né si ingrandiscono)");
+    A.state.items = []; const it = A.addItem(tp, { x: 0, y: 0 }); A.impostaDisegno(it, "strumento");
+    const m = A.itemMarkup(it);
+    ok(m.indexOf("#3a3a3c") >= 0, tp + ": senza sedia lo strumento sta in verticale sul supporto (treppiede)");
+    eq([it.w, it.d], [w, d], tp + ": ingombro invariato");
+  }
+  A.state.items = []; const ac = A.addItem("gtacustica", { x: 0, y: 0 }); A.impostaDisegno(ac, "strumento");
+  const cl = A.addItem("musChitClassica", { x: 0, y: 0 }); A.impostaDisegno(cl, "strumento");
+  ok(A.itemMarkup(ac) !== A.itemMarkup(cl), "la chitarra classica «Strumento» ha il suo disegno, non quello dell'acustica");
+  const gs = A.addItem("gtstand", { x: 0, y: 0 }); A.impostaDisegno(gs, "strumento"); gs.sedia = true;
+  ok(A.itemMarkup(gs).indexOf("#3a3a3c") < 0, "con la sedia accesa lo strumento è senza supporto (lo tiene il musicista seduto)");
+}));
+t("Strumento solo (15/12): fisarmonica e trombone basso hanno «Strumento»: misura del disegno, nessuna sedia, ritorno alla misura del tipo", () => conIcone(["fisarmonicaSolo", "trombonebassoSolo", "musFisarmonica", "musTromboneBasso"], (L) => {
+  for (const [tp, solo, T] of [["musFisarmonica", [62, 50], [82, 96]], ["musTromboneBasso", [61, 114], [61, 114]]]) {
+    A.state.items = []; const it = A.addItem(tp, { x: 0, y: 0 });
+    eq([A.sedieDi(it), it.w, it.d], [1, T[0], T[1]], tp + ": seduto com'era (sedia, misura del tipo)");
+    A.impostaDisegno(it, "strumento");
+    eq([it.look, A.disegnoStato(it), A.sedieDi(it), it.w, it.d], ["schematico", "strumento", 0, solo[0], solo[1]], tp + ": «Strumento»: misura del disegno solo, nessuna sedia");
+    ok(A.itemMarkup(it).indexOf(tp === "musFisarmonica" ? "#fbf7ea" : "#ecdd5d") >= 0, tp + ": disegna lo strumento solo (non il musicista)");
+    it.leggio = true; A.recalcItemDims(it); eq(it.d, solo[1] + 35, tp + ": il leggio aggiunge 35 cm davanti");
+    it.leggio = false; A.impostaDisegno(it, "seduto"); eq([it.look, A.sedieDi(it), it.w, it.d], ["illustrato", 1, T[0], T[1]], tp + ": tornata «Seduto»: la misura del tipo, la sedia");
+  }
+}));
+t("Strumento solo (15/12): piano gran coda e mezza coda lucidi, tastiera in alto, parametrici su w e d, id del clip unici", () => {
+  A.state.items = [];
+  const g = A.addItem("grancoda", { x: 0, y: 0 }), m = A.addItem("mezzacoda", { x: 0, y: 0 });
+  eq([g.w, g.d, m.w, m.d], [156, 274, 150, 190], "le misure dei tipi non cambiano (mezza coda 150×190 come dichiara l'app)");
+  const sg = A.pianoCodaLucido(g), sm = A.pianoCodaLucido(m);
+  ok((sg.match(/<line /g) || []).length > 50 && /clip-path="url\(#pcl\d+\)"/.test(sg), "tastiera vera (52 tasti bianchi) e coperchio ritagliato sul profilo");
+  const id = (x) => x.match(/clipPath id="(pcl\d+)"/)[1]; ok(id(sg) !== id(sm), "due piani sulla stessa scena: id del clip diversi");
+  const g2 = Object.assign({}, g, { w: 120, d: 200 }); ok(A.pianoCodaLucido(g2).replace(/pcl\d+/g, "") !== sg.replace(/pcl\d+/g, ""), "parametrico: cambiando w e d cambia il disegno");
+  ok(A.TYPES.grancoda.draw(g).indexOf("clip-path") >= 0 && A.TYPES.mezzacoda.draw(m).indexOf("clip-path") >= 0, "i due tipi disegnano il piano lucido");
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
