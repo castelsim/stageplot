@@ -25358,7 +25358,7 @@ function renderProps(){
     document.getElementById("pGtrAmp").checked = it.ampli===true;
     document.getElementById("pGtrPedal").checked = it.pedaliera===true;
   }
-  var _isLegX = leggioExtra(it);   /* strumenti-musicista col leggio generico opzionale (arpa, piani, percussioni…) */
+  var _isLegX = leggioExtra(it) && !(isGtr && !clIll);   /* strumenti-musicista col leggio generico opzionale (arpa, piani, percussioni…). Non sulla chitarra classica «Strumento solo»: il suo «Leggio» è già nel blocco chitarra (segnalazione 02d99cd7, due interruttori per lo stesso leggio) */
   document.getElementById("pLeggioGenWrap").style.display = _isLegX ? "" : "none";
   if(_isLegX) document.getElementById("pLeggioGen").checked = it.leggio===true;
   document.getElementById("pLucettaWrap").style.display = canHaveLucetta(it) ? "" : "none";   /* lucetta leggio: standalone + accessorio */
