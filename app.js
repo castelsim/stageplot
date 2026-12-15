@@ -28139,12 +28139,16 @@ function misurePalco(w, d){
    ora»; altrimenti quella di oggi, come prima. Il PDF stampava sempre il giorno dell'esportazione — in
    intestazione, nel cartiglio e su ogni lista — mentre la finestra prometteva «finiranno su rider e
    documenti». Per le conferenze la consegna è link + PDF: il cliente leggeva una data sbagliata. */
-function dataDocumento(){
+/* la data dell'evento («27/12/2026 · 21:00») o "" se non è impostata (mai la data di oggi: per quella c'è dataDocumento) */
+function dataEventoSola(){
   if(state && state.evDate){
     var d=new Date(state.evDate+"T12:00:00");
     if(isFinite(d.getTime())) return d.toLocaleDateString("it-IT")+(state.evTime ? " · "+state.evTime : "");
   }
-  return new Date().toLocaleDateString("it-IT");
+  return "";
+}
+function dataDocumento(){
+  return dataEventoSola() || new Date().toLocaleDateString("it-IT");
 }
 /* «sab 3 ott · 21:00»: la data dell'evento come si dice a voce, per la riga del menu */
 function dataEventoBreve(){
@@ -50131,17 +50135,69 @@ function pngVbCentrato(){
 var PNG_RIGA_ALTEZZA=0.013;   /* altezza del testo = 1,3 % del lato lungo del riquadro */
 function pngRigaVersione(){ return versioneEtichetta(); }
 function pngRigaMisure(vb){ var th=PNG_RIGA_ALTEZZA*Math.max(vb.w,vb.h); return {th:th, fascia:2.4*th, margine:0.9*th}; }
-function pngVbConRiga(vb, riga){
-  if(!riga) return vb;
-  var m=pngRigaMisure(vb);
-  return {x:vb.x, y:vb.y-m.fascia, w:vb.w, h:vb.h+2*m.fascia};
+/* INTESTAZIONE DEL PNG (15/12/2026, Simone: «quando esporto il png deve esserci qualche indicazione nel file, poche info tipo luogo e giorno»).
+   In alto a sinistra, nella fascia sopra il disegno: titolo (in grassetto) e, sotto, «luogo · data dell'evento · ora · stato» con gli stessi campi
+   e lo stesso formato del cartiglio del PDF (state.titolo, state.luogo, data dell'EVENTO, mai quella di oggi, statoDocEtichetta). Campi vuoti = non
+   si mostrano; niente di tutto = niente intestazione, PNG come prima. Non copre il palco: sta nella fascia aggiunta, che con la riga della versione
+   cresce simmetrica (il centro del palco non si sposta). La riga in basso a destra «variante · vN · data» resta: la sua data è quella dell'export
+   (giorno in cui il file è stato generato, come il piè del PDF), non quella dell'evento. */
+var PNG_INT_TITOLO=1.7, PNG_INT_SUB=1.2;   /* corpo del titolo e della riga sotto, in multipli dell'altezza base della riga della versione */
+function pngIntestazione(){
+  var t=String(state.titolo||"").replace(/\s+/g," ").trim();
+  var l=(state.luogo && String(state.luogo).trim()) ? String(state.luogo).replace(/\s+/g," ").trim() : "";
+  var q=[]; var d=dataEventoSola(); if(d) q.push(d);
+  var st=statoDocEtichetta(); if(st) q.push(st);
+  if(!t && !l && !q.length) return null;
+  /* luogo e «quando» restano separati: se la riga è troppo lunga si taglia il LUOGO, mai la data */
+  return {titolo:t, luogo:l, quando:q.join(" · "), sub:[l, q.join(" · ")].filter(Boolean).join(" · ")};
+}
+/* misura il testo: ~0,56 em per carattere (sans, maiuscole comprese); se non sta nella larghezza riduce il corpo fino al 70 %, poi taglia con «…» */
+function pngTestoAdatta(txt, fs, maxW, bold){
+  if(!txt) return {t:"", fs:fs};
+  var k=bold?0.6:0.56, f=fs;
+  if(txt.length*k*f>maxW) f=Math.max(fs*0.7, maxW/(txt.length*k));
+  var maxC=Math.floor(maxW/(k*f)+1e-6);   /* tolleranza: se il corpo è stato ridotto apposta per farcelo stare, l'arrotondamento non deve mangiare l'ultimo carattere */
+  if(txt.length>maxC) txt=txt.slice(0, Math.max(1,maxC-1)).replace(/\s+$/,"")+"\u2026";
+  return {t:txt, fs:f};
+}
+function pngIntestazioneAltezza(vb, intest){
+  if(!intest) return 0;
+  var m=pngRigaMisure(vb), th=m.th, h=m.margine*2;
+  if(intest.titolo) h+=PNG_INT_TITOLO*th;
+  if(intest.sub) h+=PNG_INT_SUB*th+(intest.titolo?0.5*th:0);
+  return h;
+}
+function pngVbConRiga(vb, riga, intest){
+  var m=pngRigaMisure(vb), f=Math.max(riga ? m.fascia : 0, pngIntestazioneAltezza(vb, intest));
+  if(!(f>0)) return vb;
+  return {x:vb.x, y:vb.y-f, w:vb.w, h:vb.h+2*f};
 }
 /* vbBase = il riquadro prima della fascia (da lì si misura il testo); svgStr = l'SVG già nel riquadro con la fascia */
-function pngSvgConRiga(svgStr, vbBase, vbFinale, riga){
-  if(!riga) return svgStr;
-  var m=pngRigaMisure(vbBase), x=vbFinale.x+vbFinale.w-m.margine, y=vbFinale.y+vbFinale.h-m.margine;
-  var t='<text x="'+x.toFixed(2)+'" y="'+y.toFixed(2)+'" text-anchor="end" font-size="'+m.th.toFixed(2)+'" fill="#1c1c1c" font-family="-apple-system,Segoe UI,sans-serif" data-png-versione="1">'+esc(riga)+'</text>';
-  return svgStr.replace(/<\/svg>\s*$/, t+'</svg>');
+function pngSvgConRiga(svgStr, vbBase, vbFinale, riga, intest){
+  if(!riga && !intest) return svgStr;
+  var m=pngRigaMisure(vbBase), out='', FF='-apple-system,Segoe UI,sans-serif';
+  if(riga){
+    var x=vbFinale.x+vbFinale.w-m.margine, y=vbFinale.y+vbFinale.h-m.margine;
+    out+='<text x="'+x.toFixed(2)+'" y="'+y.toFixed(2)+'" text-anchor="end" font-size="'+m.th.toFixed(2)+'" fill="#1c1c1c" font-family="'+FF+'" data-png-versione="1">'+esc(riga)+'</text>';
+  }
+  if(intest){
+    var x0=vbFinale.x+m.margine, maxW=vbFinale.w-2*m.margine-(riga ? 0 : 0), yy=vbFinale.y+m.margine;
+    if(intest.titolo){
+      var tt=pngTestoAdatta(intest.titolo, PNG_INT_TITOLO*m.th, maxW, true); yy+=PNG_INT_TITOLO*m.th*0.85;
+      out+='<text x="'+x0.toFixed(2)+'" y="'+yy.toFixed(2)+'" font-size="'+tt.fs.toFixed(2)+'" font-weight="700" fill="#1c1c1c" font-family="'+FF+'" data-png-titolo="1">'+esc(tt.t)+'</text>';
+      yy+=PNG_INT_TITOLO*m.th*0.15+0.5*m.th;
+    }
+    if(intest.sub){
+      var fsS=PNG_INT_SUB*m.th, subT=intest.sub;
+      if(intest.luogo && intest.quando && subT.length*0.56*fsS>maxW){   /* non sta: riduce il corpo fino al 70 %, poi taglia solo il luogo e tiene intera la data */
+        var f7=Math.max(fsS*0.7, maxW/(subT.length*0.56)), tail=" · "+intest.quando, room=Math.floor(maxW/(0.56*f7))-tail.length-1;
+        if(subT.length*0.56*f7>maxW) subT=(room>=4 ? intest.luogo.slice(0,room).replace(/\s+$/,"")+"\u2026" : "")+tail;
+      }
+      var ss=pngTestoAdatta(subT, fsS, maxW, false); yy+=PNG_INT_SUB*m.th*0.85;
+      out+='<text x="'+x0.toFixed(2)+'" y="'+yy.toFixed(2)+'" font-size="'+ss.fs.toFixed(2)+'" fill="#3a3a3a" font-family="'+FF+'" data-png-luogodata="1">'+esc(ss.t)+'</text>';
+    }
+  }
+  return svgStr.replace(/<\/svg>\s*$/, out+'</svg>');
 }
 /* La scena del PNG: il palco e chi ci sta sopra, senza il livello tecnico dei cavi (11/12/2026, vedi stageSceneSvgDisegna) */
 function pngSceneSvg(vb){ return stageSceneSvg(vb, {senzaCavi:true}); }
@@ -50160,12 +50216,12 @@ function exportPng(fatto){
 }
 function exportPngCorpo(fine){
   var PX=4000;
-  var vbP=pngVbCentrato(), vbBase=vbP, riga=pngRigaVersione();   /* il palco al centro dell'immagine; con la planimetria accesa il riquadro si allarga attorno al palco, simmetrico */
-  vbP=pngVbConRiga(vbP, riga);   /* con la versione: fascia sopra e sotto, centro invariato */
+  var vbP=pngVbCentrato(), vbBase=vbP, riga=pngRigaVersione(), intest=pngIntestazione();   /* il palco al centro dell'immagine; con la planimetria accesa il riquadro si allarga attorno al palco, simmetrico */
+  vbP=pngVbConRiga(vbP, riga, intest);   /* con la versione e/o l'intestazione: fascia sopra e sotto, centro invariato */
   var dimP=vbP;   /* le proporzioni del riquadro disegnato (area + scritte del palco + pianta), non della sola area */
   var sc=PX/Math.max(dimP.w,dimP.h);
   var pxW=Math.round(dimP.w*sc), pxH=Math.round(dimP.h*sc);
-  var svgStr=pngSvgConRiga(pngSceneSvg(vbP), vbBase, vbP, riga);   /* solo palco: mai il cablaggio (11/12) */
+  var svgStr=pngSvgConRiga(pngSceneSvg(vbP), vbBase, vbP, riga, intest);   /* solo palco: mai il cablaggio (11/12) */
   svgStr=svgStr.replace(/^<svg /,'<svg width="'+pxW+'" height="'+pxH+'" ');
   var host=document.createElement("div");
   host.style.cssText="position:fixed;left:-99999px;top:0;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none";
