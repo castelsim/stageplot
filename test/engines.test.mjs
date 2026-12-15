@@ -40732,7 +40732,74 @@ t("PNG riga versione (c): il centro del palco resta al centro (±0,5 px) anche c
 t("PNG riga versione (d): sceneVbDefault e pngVbCentrato non cambiano con la versione; exportPngCorpo usa la riga", () => {
   palcoPng(800, 500); const a = A.sceneVbDefault(), b = A.pngVbCentrato(); A.state.versione = 4;
   eq(A.sceneVbDefault(), a, "sceneVbDefault invariata"); eq(A.pngVbCentrato(), b, "pngVbCentrato invariata"); reset();
-  ok(/riga=pngRigaVersione\(\)/.test(appjs) && /pngVbConRiga\(vbP, riga\)/.test(appjs) && /pngSvgConRiga\(pngSceneSvg\(vbP\), vbBase, vbP, riga\)/.test(appjs), "l'export PNG usa la riga (desktop e iPhone: stessa funzione)");
+  ok(/riga=pngRigaVersione\(\)/.test(appjs) && /pngVbConRiga\(vbP, riga, intest\)/.test(appjs) && /pngSvgConRiga\(pngSceneSvg\(vbP\), vbBase, vbP, riga, intest\)/.test(appjs) && /intest=pngIntestazione\(\)/.test(appjs), "l'export PNG usa la riga e l'intestazione (desktop e iPhone: stessa funzione)");
+});
+/* PNG con l'intestazione «titolo / luogo · data evento» in alto a sinistra (15/12/2026) */
+function pngConInt(W, D, campi) {
+  palcoPng(W, D); Object.assign(A.state, campi);
+  const base = A.pngVbCentrato(), riga = A.pngRigaVersione(), int = A.pngIntestazione(), vb = A.pngVbConRiga(base, riga, int);
+  return { base, riga, int, vb, svg: A.pngSvgConRiga(A.stageSceneSvg(vb), base, vb, riga, int) };
+}
+const tx = (svg, attr) => { const m = svg.match(new RegExp('<text x="([-\\d.]+)" y="([-\\d.]+)" font-size="([\\d.]+)"[^>]*' + attr + '="1">([^<]*)</text>')); return m && { x: +m[1], y: +m[2], fs: +m[3], t: m[4] }; };
+t("PNG intestazione (a): titolo, luogo e data dell'EVENTO (non di oggi), stessi dati del cartiglio PDF", () => {
+  const r = pngConInt(800, 500, { titolo: "Concerto di prova", luogo: "Teatro Esempio, Città", evDate: "2026-12-27", evTime: "21:00", versione: 2 });
+  const a = tx(r.svg, "data-png-titolo"), b = tx(r.svg, "data-png-luogodata");
+  eq(a && a.t, "Concerto di prova", "titolo"); eq(b && b.t, "Teatro Esempio, Città · 27/12/2026 · 21:00", "luogo · data evento · ora");
+  ok(!/\/\d{4}<\/text>/.test(r.svg.replace(/data-png-versione[^>]*>[^<]*/, "")) || b.t.indexOf("27/12/2026") >= 0, "la data è quella dell'evento");
+  ok(rigaTxt(r.svg), "la riga variante·versione·data export resta in basso a destra");
+  eq(A.pdfCartSub().slice(0, 2), ["Teatro Esempio, Città", "27/12/2026 · 21:00"], "stessa fonte e formato del cartiglio PDF");
+  reset();
+});
+t("PNG intestazione (b): campi vuoti non mostrati; senza data evento non compare la data di oggi; niente di niente = PNG di prima", () => {
+  let r = pngConInt(800, 500, { titolo: "Solo titolo", luogo: "", evDate: "", versione: 0 });
+  ok(tx(r.svg, "data-png-titolo") && !tx(r.svg, "data-png-luogodata"), "solo titolo: nessuna seconda riga, nessun «—»");
+  ok(!/—|undefined|null/.test(r.svg), "niente segnaposto");
+  reset();
+  r = pngConInt(800, 500, { titolo: "", luogo: "Luogo X", evDate: "", versione: 0 });
+  eq(tx(r.svg, "data-png-luogodata").t, "Luogo X", "solo luogo, senza la data di oggi"); ok(!tx(r.svg, "data-png-titolo"), "nessun titolo"); reset();
+  r = pngConInt(800, 500, { titolo: "", luogo: "", evDate: "", versione: 0 });
+  eq(r.int, null, "nessuna intestazione"); eq(r.vb, r.base, "riquadro identico a oggi"); ok(!/data-png-titolo|data-png-luogodata/.test(r.svg), "nessun testo aggiunto"); reset();
+  r = pngConInt(800, 500, { titolo: "T", luogo: "", evDate: "2026-12-27", evTime: "", versione: 0 });
+  eq(tx(r.svg, "data-png-luogodata").t, "27/12/2026", "solo data evento"); reset();
+});
+t("PNG intestazione (c): testi lunghi e accentati restano dentro il riquadro, sopra il disegno; l'XML è valido", () => {
+  const lungo = "Rassegna «Società & Più» — Òrchestra è città, perché ".repeat(6);
+  const r = pngConInt(800, 500, { titolo: lungo, luogo: "Via Dell'Àncora 12/B, Sant'Elìa " + "x".repeat(200), evDate: "2026-12-27", evTime: "21:00", versione: 3 });
+  const a = tx(r.svg, "data-png-titolo"), b = tx(r.svg, "data-png-luogodata"), vb = r.vb;
+  for (const x of [a, b]) {
+    ok(x && x.x >= vb.x && x.x + x.t.length * 0.5 * x.fs <= vb.x + vb.w + 0.01 * vb.w, "dentro a destra: " + (x && x.t.length));
+    ok(x.y < r.base.y, "sopra il contenuto di base (" + x.y + " < " + r.base.y + ")");
+    ok(x.y - x.fs >= vb.y - 0.01, "dentro in alto");
+  }
+  ok(/…<\/text>/.test(r.svg), "il troppo lungo finisce con «…»");
+  ok(/ · 27\/12\/2026 · 21:00<\/text>$/.test(r.svg.match(/<text[^>]*data-png-luogodata[^>]*>[^<]*<\/text>/)[0]), "col luogo lungo si taglia il luogo, la data dell'evento resta intera");
+  ok(a.t.indexOf("&amp;") > 0 && b.t.indexOf("Àncora") > 0, "«&» scappato, accenti intatti");
+  for (const x of [a, b]) ok(!/&(?!amp;|lt;|gt;|quot;|#\d+;)/.test(x.t), "nessuna entità sciolta in: " + x.t.slice(0, 30));
+  reset();
+});
+t("PNG intestazione (c2): riga al limite (entra solo riducendo il corpo): niente «…», data e ora intere", () => {
+  const r = pngConInt(1400, 900, { titolo: "Rassegna «Società & Più» – Òrchestra è città, perché sì", luogo: "Auditorium Sant'Elìa, Via dell'Àncora 12/B, Città di Esempio (XX) – ingresso artisti sul retro", evDate: "2026-12-27", evTime: "21:00", versione: 2 });
+  const b = tx(r.svg, "data-png-luogodata"); ok(/ · 27\/12\/2026 · 21:00$/.test(b.t) && b.t.indexOf("…") < 0, "riga intera: " + b.t);
+  reset();
+});
+t("PNG intestazione (d): centro del palco immobile, nessun taglio, stesse proporzioni di base in ogni vista (pianta, area scelta, palco piccolo/grande)", () => {
+  const PX = 4000, campi = { titolo: "Titolo", luogo: "Luogo", evDate: "2026-12-27", versione: 2 };
+  const chk = (W, D, msg) => {
+    const r = A.pngVbConRiga(A.pngVbCentrato(), A.pngRigaVersione(), A.pngIntestazione()), sc = PX / Math.max(r.w, r.h);
+    ok(Math.abs((W / 2 - r.x) * sc - r.w * sc / 2) <= 0.5 && Math.abs((D / 2 - r.y) * sc - r.h * sc / 2) <= 0.5, msg + ": centro spostato " + JSON.stringify(r));
+    const b = A.pngVbCentrato(); ok(r.w === b.w && r.h > b.h, msg + ": la fascia cresce solo in altezza, la larghezza e il disegno restano uguali");
+    pngSenzaTagli(r, W, D, msg);
+  };
+  palcoPng(800, 500); Object.assign(A.state, campi); chk(800, 500, "palco 8×5");
+  A.state.printFrame = { x: -300, y: -100, w: 1800, h: 900 }; chk(800, 500, "area più grande");
+  A.state.printFrame = null; A.state.venue = A.normalizeVenue({ name: "p.png", x: 1900, y: -400, w: 2400, h: 1500, rot: 0, opacity: 40, enabled: true, locked: true, _dataUrl: PIANTA_B64, _imgW: 1500, _imgH: 1000 }); chk(800, 500, "con pianta");
+  reset(); palcoPng(300, 200); Object.assign(A.state, campi); chk(300, 200, "palco piccolo");
+  reset(); palcoPng(2000, 1200); Object.assign(A.state, campi); chk(2000, 1200, "palco grande");
+  reset();
+});
+t("PNG intestazione (e): senza intestazione e senza versione le funzioni vecchie danno il risultato di prima (firma retrocompatibile); sceneVbDefault invariata", () => {
+  palcoPng(800, 500); const a = A.sceneVbDefault(); Object.assign(A.state, { titolo: "T", luogo: "L" });
+  eq(A.pngVbConRiga(A.pngVbCentrato(), ""), A.pngVbCentrato(), "senza riga né intestazione: invariato"); eq(A.sceneVbDefault(), a, "sceneVbDefault invariata"); reset();
 });
 const arcoNear = (a, b, e, m) => ok(Math.abs(a - b) <= e, (m || "") + ": " + a + " ≈ " + b);
 /* ═══ PEDANA AD ARCO (20/11/2026) — correzioni dopo la rilettura: ingombro VERO della fascia (scelta B di Simone), rider, pianta posti ═══ */
