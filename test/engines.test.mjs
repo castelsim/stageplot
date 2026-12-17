@@ -40991,6 +40991,15 @@ t("Contorno della sagoma al posto del rettangolo (11/12 19:19): <use> filtrato n
   /* 17/12/2026: col dito il raggio (12 px ≈ 20 cm a zoom basso) superava il 15 % del riquadro e il contorno veniva tagliato a pezzi: regione in unità dell'elemento */
   ok(/<filter id="'\+id\+'" filterUnits="userSpaceOnUse" x="-400" y="-400" width="800" height="800"/.test(appjs) && !/x="-0\.15" y="-0\.15" width="1\.3"/.test(appjs), "filtri #sagC/#sagH: regione fissa ±400 cm, non il 15 % del riquadro (contorno intero su telefono)");
 });
+t("Barra «Progetto bloccato» su telefono: sopra la barra in basso, a capo, pulsanti interi (17/12/2026)", () => {
+  const m = /@media \(max-width:880px\)\{\s*#lockBar \{([^}]*)\}/.exec(stylesCss);
+  ok(!!m, "esiste la regola #lockBar per lo schermo stretto");
+  const r = m ? m[1] : "";
+  ok(/left: 8px; right: 8px/.test(r) && /transform: none/.test(r) && /flex-wrap: wrap/.test(r) && /max-width: none/.test(r), "a tutta larghezza con margini, senza centratura che la faceva uscire");
+  ok(/bottom: calc\(53px \+ env\(safe-area-inset-bottom, 0px\) \+ 10px\)/.test(r), "sopra la barra in basso (53 px) e l'area sicura, non più sopra i pulsanti");
+  ok(/#lockBar \.lb-msg \{ white-space: normal; flex: 1 1 100%/.test(stylesCss), "il messaggio può andare a capo");
+  ok(/#lockBar b \{[^}]*margin-right: \.3em/.test(stylesCss), "spazio fra «bloccato» e «—»");
+});
 t("Maniglie di pedane e oggetti sugli angoli e sui lati veri (margine 0), stessa misura di prima; riquadro a 2 px", () => {
   reset();
   const pd = add("pedana", 400, 400, { w: 200, d: 100 }), hs = A.hSize(3.25), hg = A.hSize(7.5);
