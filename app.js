@@ -178,9 +178,10 @@ var DEFS='<defs>'+
 /* DEFS UNICO nel documento: iniettato in un SVG nascosto.
    Tutti gli altri SVG (editor, tavola, anteprime) referenziano questi ID — niente più ID duplicati. */
 (function(){ var m=document.getElementById("defs-master"); if(m) m.innerHTML=DEFS; })();
+/* Regione del filtro in unità dell'elemento (±400 cm), non in % del riquadro: col dito (raggio 12 px, ~20 cm a zoom basso) il 15 % del riquadro tagliava il contorno a pezzi (17/12/2026). */
 /* Filtri del contorno della sagoma (vedi itemMarkup): il raggio è in unità del palco e si riallinea ai pixel a ogni zoom (sagomaFiltri). */
 (function(){ var m=document.getElementById("defs-master"); if(!m) return;
-  var F=function(id,col,op){ return '<filter id="'+id+'" x="-0.15" y="-0.15" width="1.3" height="1.3" color-interpolation-filters="sRGB">'+
+  var F=function(id,col,op){ return '<filter id="'+id+'" filterUnits="userSpaceOnUse" x="-400" y="-400" width="800" height="800" color-interpolation-filters="sRGB">'+
     '<feMorphology in="SourceAlpha" operator="dilate" radius="4" result="A"/><feMorphology in="A" operator="erode" radius="1.5" result="E"/>'+
     '<feComposite in="A" in2="E" operator="out" result="R"/><feFlood style="flood-color:'+col+'" flood-opacity="'+op+'" result="F"/><feComposite in="F" in2="R" operator="in"/></filter>'; };
   m.insertAdjacentHTML("beforeend", F("sagC","var(--accent)",1)+F("sagH","#9aa3af",1));
