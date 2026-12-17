@@ -6988,7 +6988,7 @@ t("anteprima grande: blocca resta nella finestra, misura fissa", () => {
 });
 t("elenco progetti: miniature leggere, sicure, e anteprima grande", () => {
   const f = appjs.slice(appjs.indexOf("function loadProjects(){"), appjs.indexOf("function openProject(id,"));
-  ok(/select\("id,title,updated_at,share_token,is_locked"\)/.test(f) && !/thumbnail/.test(f), "la lista resta leggera: niente immagini nella query dell'elenco");
+  ok(/select\("id,title,updated_at,share_token,is_locked(,ev0:data->variants->0->state->>evDate,evF:data->>evDate)?"\)/.test(f) && !/thumbnail/.test(f), "la lista resta leggera: niente immagini nella query dell'elenco");
   const g = appjs.slice(appjs.indexOf("var miniature={}, miniatureInCorso=false;"), appjs.indexOf("try{ window.__cloudAnteprima="));
   ok(/mancano\.slice\(i,i\+6\)/.test(g) && /select\("id,thumbnail"\)\.in\("id"/.test(g), "le miniature arrivano dopo, a gruppi di 6");
   ok(/!modalOpen\(\)/.test(g), "e solo a finestra aperta");
@@ -37005,6 +37005,61 @@ t("Lotto 1 elenco: il filtro è SOLO visivo (non toglie niente dalla lista di or
   eq(A.progettiFiltraTipo(L, "qualunque").length, 3, "filtro sconosciuto = tutti, mai una lista vuota per errore");
   eq(JSON.stringify(L), prima, "la lista di origine non cambia");
   eq(A.progettiFiltraTipo(undefined, "prove").length, 0, "senza lista: vuota, nessun errore");
+});
+/* ═══ Filtro per data (17/12/2026): «Prossimi · Passati · Senza data» ═══ */
+const _fd = (id, ev0, evF, upd) => ({ id, title: "P" + id, ev0, evF, updated_at: upd || "2026-12-01T10:00:00Z" });
+t("Filtro per data (17/12): oggi incluso in Prossimi, ieri in Passati; date vuote, null o non reali in Senza data", () => {
+  const L = [_fd(1, "2026-12-18"), _fd(2, "2026-12-17"), _fd(3, ""), _fd(4, null), _fd(5, "2026-13-40"), _fd(6, "18/12/2026"), _fd(7, undefined, undefined), _fd(8, "2026-02-30"), _fd(9, "2027-01-01")];
+  const ids = (tipo) => A.progettiFiltraTipo(L, tipo, "2026-12-18").map((x) => x.id);
+  eq(ids("prossimi"), [1, 9], "18/12 (oggi) e 01/01/27 in Prossimi, in ordine di data crescente");
+  eq(ids("passati"), [2], "17/12 in Passati");
+  eq(ids("senzadata").slice().sort(), [3, 4, 5, 6, 7, 8], "vuoto, null, 2026-13-40, 18/12/2026, 30 febbraio: Senza data");
+});
+t("Filtro per data (17/12): progetto «piatto» (evF) classificato; ev0 vuoto + evF valido usa evF; ev0 valido vince su evF", () => {
+  const L = [_fd(1, null, "2026-12-20"), _fd(2, "", "2026-12-21"), _fd(3, "2026-12-22", "2026-01-01"), _fd(4, "2026-99-99", "2026-12-23")];
+  eq(A.progettiFiltraTipo(L, "prossimi", "2026-12-18").map((x) => x.id), [1, 2, 3, 4], "tutti e quattro in Prossimi");
+  eq(A.progettoDataEvento(L[2]), "2026-12-22", "ev0 valido vince");
+  eq(A.progettoDataEvento(L[3]), "2026-12-23", "ev0 non valido: ripiego su evF");
+  eq(A.progettoDataEvento(undefined), "", "nessun progetto: vuoto, nessun errore");
+});
+t("Filtro per data (17/12): ordine — Prossimi crescente, Passati decrescente, parità per ultima modifica, Senza data per modifica", () => {
+  const L = [_fd(1, "2027-01-01"), _fd(2, "2026-12-18"), _fd(3, "2026-12-18", null, "2026-12-10T10:00:00Z"), _fd(4, "2026-12-01"), _fd(5, "2026-11-01"), _fd(6, "2026-12-01", null, "2026-12-09T10:00:00Z"), _fd(7, "", null, "2026-12-02T10:00:00Z"), _fd(8, "", null, "2026-12-05T10:00:00Z")];
+  eq(A.progettiFiltraTipo(L, "prossimi", "2026-12-18").map((x) => x.id), [3, 2, 1], "18/12 prima del 01/01/27; a parità la modifica più recente prima");
+  eq(A.progettiFiltraTipo(L, "passati", "2026-12-18").map((x) => x.id), [6, 4, 5], "il più recente in alto; a parità la modifica più recente");
+  eq(A.progettiFiltraTipo(L, "senzadata", "2026-12-18").map((x) => x.id), [8, 7], "Senza data: ultima modifica prima");
+});
+t("Filtro per data (17/12): i conteggi tornano con la lista e il filtro non altera la lista di origine", () => {
+  const L = [_fd(1, "2026-12-18"), _fd(2, "2026-12-17"), _fd(3, ""), _fd(4, "2027-05-05"), _fd(5, "x")];
+  const prima = JSON.stringify(L), c = A.progettiConteggiData(L, "2026-12-18");
+  eq([c.prossimi, c.passati, c.senzadata], [2, 1, 2], "conteggi");
+  eq(c.prossimi + c.passati + c.senzadata, L.length, "somma = lunghezza");
+  A.progettiFiltraTipo(L, "prossimi", "2026-12-18"); A.progettiFiltraTipo(L, "passati", "2026-12-18");
+  eq(JSON.stringify(L), prima, "lista di origine intatta");
+  eq(A.progettiConteggiData(undefined, "2026-12-18").senzadata, 0, "senza lista: zero, nessun errore");
+});
+t("Filtro per data (17/12): si compone con la ricerca e con «Prove e bozze»", () => {
+  const L = [{ id: 1, title: "Saggio AVA", ev0: "2026-12-18" }, { id: 2, title: "Saggio vecchio", ev0: "2026-01-10" }, { id: 3, title: "PROVA saggio", ev0: "2026-12-30" }, { id: 4, title: "Concerto", ev0: "2026-12-30" }];
+  const x = A.progettiFiltraTipo(A.progettiFiltra(L, "saggio"), "prossimi", "2026-12-18");
+  eq(x.map((p) => p.id), [1, 3], "ricerca poi filtro");
+  eq(A.progettiFiltraTipo(A.progettiFiltra(L, "saggio"), "prove", "2026-12-18").map((p) => p.id), [3], "Prove e bozze come prima");
+  eq(A.progettiFiltraTipo(L, "", "2026-12-18").length, 4, "Tutti: lista intera");
+});
+t("Filtro per data (17/12): «oggi» è la data LOCALE, in qualunque fuso del processo", () => {
+  const src = appjs.slice(appjs.indexOf("function oggiLocaleIso"), appjs.indexOf("function dataIsoValida"));
+  ok(src.length > 40 && !/toISOString|getUTC/.test(src), "oggiLocaleIso non usa UTC");
+  ["America/Los_Angeles", "Europe/Rome", "Pacific/Auckland"].forEach((tz) => {
+    const out = execFileSync(process.execPath, ["-e", src + ';process.stdout.write(oggiLocaleIso(new Date(2026,11,18,0,30))+"|"+oggiLocaleIso(new Date(2026,11,18,23,59)))'], { env: { ...process.env, TZ: tz } }).toString();
+    eq(out, "2026-12-18|2026-12-18", "00:30 e 23:59 del 18/12 locali (" + tz + ")");
+  });
+});
+t("Filtro per data (17/12): l'elenco legge la data con i due percorsi JSON, mostra le pillole e «Evento …» nella riga", () => {
+  ok(/select\("id,title,updated_at,share_token,is_locked,ev0:data->variants->0->state->>evDate,evF:data->>evDate"\)/.test(appjs), "loadProjects seleziona ev0 ed evF");
+  const f = appjs.slice(appjs.indexOf("function filtriHtml"), appjs.indexOf("function filtriHtml") + 1400);
+  ["prossimi", "passati", "senzadata"].forEach((k) => ok(f.includes('chip("' + k + '"'), "pillola " + k));
+  ok(f.indexOf('chip("prossimi"') < f.indexOf('chip("passati"') && f.indexOf('chip("passati"') < f.indexOf('chip("senzadata"') && f.indexOf('chip("senzadata"') < f.indexOf('chip("prove"'), "ordine Tutti · Prossimi · Passati · Senza data · Prove");
+  ok(/uiT\("lista\.evento"/.test(appjs), "riga «Evento …»");
+  ok(/\.cloudFiltri\{flex-wrap:nowrap;overflow-x:auto/.test(stylesCss), "telefono: pillole su una riga che scorre");
+  ok(/progettiFiltraTipo\(progettiFiltra\(cloudProjects, cloudCerca\), cloudFiltro\)/.test(appjs), "composizione con la ricerca invariata");
 });
 t("Lotto 1 elenco: il titolo di un nuovo progetto non finisce mai in «— copia»", () => {
   eq(A.titoloBaseNuovoProgetto("Tour 2027 — copia"), "Tour 2027", "tolto «— copia»");
