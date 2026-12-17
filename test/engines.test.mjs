@@ -2675,6 +2675,20 @@ t("le finestre «I tuoi progetti» e «La mia rubrica» stanno dentro il contrat
   ok(/__a11yModal\(ov\)/.test(rub), "e la rubrica lo chiama alla creazione");
 });
 
+t("lo sfondo inerte non tocca le finestre create a runtime (anteprima, rinomina, nome…)", () => {
+  /* 17/12: dalla seconda apertura di «I miei progetti» #cloudPrev esisteva già (nascosto) e setBgInert gli
+     metteva `inert`: l'anteprima si riapriva con frecce e bottoni morti. Chi è una finestra non è sfondo. */
+  const i = appjs.indexOf("function setBgInert(on)");
+  const blocco = appjs.slice(i, appjs.indexOf("function onOpen(m)", i));
+  ok(/alertdialog/.test(blocco) && /"dialog"/.test(blocco) && /aria-modal/.test(blocco), "setBgInert salta role=dialog/alertdialog e aria-modal");
+  const j = appjs.indexOf("function apriAnteprima(");
+  ok(/removeAttribute\("inert"\)/.test(appjs.slice(j, j + 4000)), "apriAnteprima toglie un eventuale inert");
+  for (const id of ["nameModal", "renameModal"]) {
+    const k = appjs.indexOf('id="' + id + '"') >= 0 ? appjs.indexOf('id="' + id + '"') : appjs.indexOf('ov.id="' + id + '"');
+    ok(/aria-modal/.test(appjs.slice(k, k + 260)), id + " dichiara aria-modal (non resta mai sfondo)");
+  }
+});
+
 t("il +48V sopravvive al salvataggio della riga di canale", () => {
   /* normalizeChannelRow passa su ogni riga caricata da disco: azzerando il p48 la suite restava
      verde, e un rider consegnato prometteva phantom dove non c'era (25/08). */
