@@ -11087,15 +11087,21 @@ function normalizeState(s){
   s.namesMode = (["auto","on","off"].indexOf(s.namesMode)>=0) ? s.namesMode : "auto";   /* K: visibilità nomi strumenti */
   s.stage=s.stage||{w:1200,d:800};
   if(!s.stage.blocks || !s.stage.blocks.length) s.stage.blocks=[{x:0,y:0,w:s.stage.w||1200,d:s.stage.d||800}];
+  /* Palco fuori misura (caccia bug 17/12/2026, CAC-001): un file con palco di 10^9 cm faceva lanciare a render() «Invalid string length» e restava rotto anche dopo il ricaricamento.
+     Misure e coordinate dei blocchi entrano nell'intervallo 0–STAGE_MAX_CM (500 m: oltre, nessun palco vero); se qualcosa è stato riportato ai limiti, l'utente lo legge in un avviso. */
+  var STAGE_MAX_CM=50000, _palcoLimitato=false;
+  function _stClamp(v,lo){ var n=+v; if(!isFinite(n)) n=lo; var c=Math.min(STAGE_MAX_CM,Math.max(lo,Math.round(n))); if(c!==Math.round(n) && isFinite(n)) _palcoLimitato=true; return c; }
   s.stage.blocks=s.stage.blocks.map(function(r){
+    if(!r || typeof r!=="object") r={};
     /* il palco temporaneo di «Crea elemento» è grande quanto l'elemento (anche 10 × 10 cm): con il minimo di 50 cm dei palchi
        veri, un elemento di 30 × 20 si disegnava su una superficie di 50 × 50 (righello, griglia e controllo «fuori» sbagliati) */
     var bmin=(typeof __custShapeAmmesse!=="undefined" && __custShapeAmmesse) ? custLimiti().MIN : 50;
-    var o={x:Math.max(0,Math.round(r.x||0)), y:Math.max(0,Math.round(r.y||0)), w:Math.max(bmin,Math.round(r.w||100)), d:Math.max(bmin,Math.round(r.d||100))};
+    var o={x:_stClamp(r.x||0,0), y:_stClamp(r.y||0,0), w:_stClamp(r.w||100,bmin), d:_stClamp(r.d||100,bmin)};
     if(r.shape==="semi"){ o.shape="semi"; o.flat=r.flat||"top"; }
     /* quadrilatero libero (angoli deformati): retrocompat — i progetti vecchi non hanno pts e restano rettangoli */
     else if(r.pts && r.pts.length===4 && r.pts.every(function(p){ return p && isFinite(p[0]) && isFinite(p[1]); })){
-      o.pts=r.pts.map(function(p){ return [Math.round(p[0]), Math.round(p[1])]; });
+      o.pts=r.pts.map(function(p){ return [Math.min(STAGE_MAX_CM,Math.max(-STAGE_MAX_CM,Math.round(p[0]))), Math.min(STAGE_MAX_CM,Math.max(-STAGE_MAX_CM,Math.round(p[1])))]; });
+      if(r.pts.some(function(p){ return Math.abs(p[0])>STAGE_MAX_CM || Math.abs(p[1])>STAGE_MAX_CM; })) _palcoLimitato=true;
       var xs=o.pts.map(function(p){return p[0];}), ys=o.pts.map(function(p){return p[1];});
       var x0=Math.min.apply(null,xs), y0=Math.min.apply(null,ys);
       o.x=Math.round(x0); o.y=Math.round(y0);
@@ -11109,6 +11115,11 @@ function normalizeState(s){
     corners.forEach(function(p){ bb.w=Math.max(bb.w,p[0]); bb.d=Math.max(bb.d,p[1]); });
   });
   s.stage.w=bb.w; s.stage.d=bb.d;
+  if(_palcoLimitato && typeof setTimeout==="function"){
+    setTimeout(function(){ try{
+      if(window.__toast) window.__toast("Palco fuori misura: le dimensioni del file superavano i 500 m e sono state riportate al limite. Controlla le misure del palco.", true);
+    }catch(_e){} }, 600);
+  }
   /* Le liste tecniche restano sempre nel documento. L'eventuale entitlement limita la UI, non distrugge i dati
      quando il progetto viene aperto fuori dalla modalità consulenza. */
   s.inputs=Array.isArray(s.inputs)?s.inputs:[];
