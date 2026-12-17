@@ -938,6 +938,21 @@ t("normalizeState conserva il backfill dimensionale di elementi componibili e do
   eq([duo.w, duo.d], [A.sepToW(A.DOUBLE_TYPES.vln1x2, 120), A.DOUBLE_TYPES.vln1x2.dbl[1]],
     "dimensioni doppia derivate dalla separazione");
 });
+t("CAC-001: palco fuori misura (10^9 cm) entra nei limiti e il disegno si ricostruisce (griglia e pavimento)", () => {
+  /* caso anonimo della caccia ai bug 17/12/2026: palco e blocco da 1e9 × 1e9 cm */
+  const grande = { _v: A.SCHEMA_VERSION, items: [{ id: "c1", type: "cantante", x: 100, y: 100 }], inputs: [], outputs: [],
+    stage: { w: 1e9, d: 1e9, blocks: [{ x: 0, y: 0, w: 1e9, d: 1e9 }] } };
+  const s = A.normalizeState(grande);
+  ok(s.stage.w <= 50000 && s.stage.d <= 50000, "palco " + s.stage.w + "×" + s.stage.d);
+  ok(s.stage.blocks.every((b) => b.x + b.w <= 50000 && b.y + b.d <= 50000), "blocchi dentro i limiti");
+  const prima = A.state; A.state = s;
+  try { A.gridMarkup(); A.stageFloorMarkup(); } finally { A.state = prima; }
+  /* palchi veri e coordinate non numeriche: invariati / riportate al minimo, senza errori */
+  const vero = A.normalizeState({ _v: A.SCHEMA_VERSION, items: [], inputs: [], outputs: [], stage: { w: 2000, d: 1200, blocks: [{ x: 0, y: 0, w: 2000, d: 1200 }] } });
+  eq([vero.stage.w, vero.stage.d], [2000, 1200], "palco normale invariato");
+  const strano = A.normalizeState({ _v: A.SCHEMA_VERSION, items: [], inputs: [], outputs: [], stage: { blocks: [{ x: "a", y: Infinity, w: -Infinity, d: NaN }] } });
+  ok(strano.stage.blocks[0].w >= 50 && strano.stage.blocks[0].w <= 50000, "w non numerico → intervallo");
+});
 t("ID numerici legacy mantengono tutte le relazioni dopo la canonicalizzazione", () => {
   const oldConsult = A.__consultMode;
   A.__consultMode = true;
