@@ -4967,7 +4967,10 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
 #dupNomeBox label{display:block;font-size:12px;color:var(--text-2);margin-bottom:4px}
 #dupNome{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:var(--r-md);padding:11px 12px;font-size:15px;background:var(--surface);color:var(--text)}
 .dupAz{display:flex;gap:10px;margin-top:14px;justify-content:flex-end}
-@media (max-width:600px){ .cloudMenu>button{min-height:44px} .cloudFiltro{min-height:40px} }
+@media (max-width:600px){ .cloudMenu>button{min-height:44px} .cloudFiltro{min-height:40px}
+  .cloudFiltri{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+  .cloudFiltri::-webkit-scrollbar{display:none}
+  .cloudFiltro{flex:none;white-space:nowrap;scroll-snap-align:start} }
 /* nel menu il pallino «condiviso» della vecchia riga non serve: l'etichetta dice «(attivo)» e la riga dice «Link attivo» */
 .cloudMenu>button.cloudShareRow::after{content:attr(data-lbl);position:static;width:auto;height:auto;border-radius:0;background:none;border:none;flex:1}
 /* VARIANTI NELL'EDITOR (13/12/2026, lotto 4): una scheda per variante, tendina con le versioni, menu «+ ▾», finestre «Nuova variante» e «Rinomina la variante» */

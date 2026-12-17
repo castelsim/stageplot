@@ -42892,7 +42892,47 @@ function progettoProvaBozza(p){
   if(!t) return true;
   return /^prova\b/.test(t) || /^senza titolo\b/.test(t) || /(\s[\u2014\u2013-]\s*copia|\(copia\))\s*$/.test(t);
 }
-function progettiFiltraTipo(lista, tipo){
+/* Filtro per data (17/12/2026): «Prossimi · Passati · Senza data». Funzioni PURE. La data è quella dell'evento
+   (`evDate`, AAAA-MM-GG) letta dall'elenco con due percorsi JSON (progetti a schede `ev0`, progetti «piatti» `evF`);
+   mai dedotta dal titolo. «Oggi» è la data LOCALE del dispositivo, passata dal chiamante (così i test la iniettano). */
+function oggiLocaleIso(d){
+  d=d||new Date();
+  function z(n){ return (n<10?"0":"")+n; }
+  return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate());
+}
+function dataIsoValida(v){
+  if(typeof v!=="string") return "";
+  var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v); if(!m) return "";
+  var y=+m[1], mo=+m[2], g=+m[3], d=new Date(y,mo-1,g);
+  return (d.getFullYear()===y && d.getMonth()===mo-1 && d.getDate()===g) ? v : "";
+}
+function progettoDataEvento(p){
+  if(!p) return "";
+  return dataIsoValida(p.ev0) || dataIsoValida(p.evF);
+}
+function progettiFiltraData(lista, tipo, oggiIso){
+  var oggi=oggiIso||oggiLocaleIso();
+  var base=(lista||[]).filter(function(p){
+    var d=progettoDataEvento(p);
+    if(tipo==="prossimi") return !!d && d>=oggi;
+    if(tipo==="passati") return !!d && d<oggi;
+    if(tipo==="senzadata") return !d;
+    return true;
+  });
+  function mod(p){ return String((p&&p.updated_at)||""); }
+  function perModifica(a,b){ return mod(a)<mod(b)?1:(mod(a)>mod(b)?-1:0); }   /* più recente prima */
+  if(tipo==="prossimi") base.sort(function(a,b){ var da=progettoDataEvento(a), db=progettoDataEvento(b); return da<db?-1:(da>db?1:perModifica(a,b)); });
+  else if(tipo==="passati") base.sort(function(a,b){ var da=progettoDataEvento(a), db=progettoDataEvento(b); return da<db?1:(da>db?-1:perModifica(a,b)); });
+  else base.sort(perModifica);
+  return base;
+}
+function progettiConteggiData(lista, oggiIso){
+  var oggi=oggiIso||oggiLocaleIso(), c={prossimi:0, passati:0, senzadata:0};
+  (lista||[]).forEach(function(p){ var d=progettoDataEvento(p); if(!d) c.senzadata++; else if(d>=oggi) c.prossimi++; else c.passati++; });
+  return c;
+}
+function progettiFiltraTipo(lista, tipo, oggiIso){
+  if(tipo==="prossimi"||tipo==="passati"||tipo==="senzadata") return progettiFiltraData(lista, tipo, oggiIso);
   return tipo==="prove" ? (lista||[]).filter(progettoProvaBozza) : (lista||[]).slice();
 }
 /* Titolo base di un nuovo progetto per un altro organico: mai «— copia», si toglie anche quello ereditato. */
@@ -54048,10 +54088,20 @@ function maybeAskStageSize(explicit){
 
   /* Lotto 1: due filtri, «Tutti» e «Prove e bozze». Compaiono solo se c'è almeno una prova o una bozza (o il filtro è acceso). */
   function filtriHtml(){
-    var nProve=cloudProjects.filter(progettoProvaBozza).length;
-    if(!nProve && cloudFiltro!=="prove") return "";
+    var nProve=cloudProjects.filter(progettoProvaBozza).length, c=progettiConteggiData(cloudProjects), conData=(c.prossimi+c.passati)>0;
+    if(!nProve && !conData && cloudFiltro!=="prove") return "";
     function chip(f,testo){ var on=(cloudFiltro===f); return '<button type="button" class="cloudFiltro'+(on?' on':'')+'" data-f="'+f+'" aria-pressed="'+(on?'true':'false')+'">'+esc(testo)+'</button>'; }
-    return '<div class="cloudFiltri" role="group" aria-label="'+esc(uiT("lista.filtri"))+'">'+chip("",uiT("lista.filtroTutti",{n:cloudProjects.length}))+chip("prove",uiT("lista.filtroProve",{n:nProve}))+'</div>';
+    return '<div class="cloudFiltri" role="group" aria-label="'+esc(uiT("lista.filtri"))+'">'+chip("",uiT("lista.filtroTutti",{n:cloudProjects.length}))+
+      chip("prossimi",uiT("lista.filtroProssimi",{n:c.prossimi}))+chip("passati",uiT("lista.filtroPassati",{n:c.passati}))+chip("senzadata",uiT("lista.filtroSenzaData",{n:c.senzadata}))+
+      ((nProve||cloudFiltro==="prove")?chip("prove",uiT("lista.filtroProve",{n:nProve})):"")+'</div>';
+  }
+  /* «Evento ven 18/12/2026»: giorno della settimana abbreviato, nella lingua dell'interfaccia. */
+  function evDataTesto(iso){
+    try{
+      var a=iso.split("-"), d=new Date(+a[0],+a[1]-1,+a[2]), lg=document.documentElement.lang||"it";
+      var g=d.toLocaleDateString(lg,{weekday:"short"}).replace(/\.$/,""), n=a[2]+"/"+a[1]+"/"+a[0];
+      return g+" "+n;
+    }catch(e){ return iso; }
   }
   /* Menu «⋯» di una riga: si apre accanto al pulsante (fixed, per non essere tagliato dallo scorrimento della finestra). */
   function chiudiMenuRiga(){
@@ -54099,14 +54149,16 @@ function maybeAskStageSize(explicit){
     var rows="";
     if(cloudProjects.length){
       var visibili=progettiFiltraTipo(progettiFiltra(cloudProjects, cloudCerca), cloudFiltro);
-      if(!visibili.length) rows='<p style="color:var(--text-3);margin:10px 0 0" role="status">'+(cloudCerca.trim()?'Nessun progetto con «'+esc(cloudCerca)+'» nel titolo.':esc(uiT("lista.nessunaProva")))+'</p>';
-      else rows=visibili.map(function(p){
+      var vuotoTesto=cloudFiltro==="prossimi"?uiT("lista.vuotoProssimi"):cloudFiltro==="passati"?uiT("lista.vuotoPassati"):cloudFiltro==="senzadata"?uiT("lista.vuotoSenzaData"):uiT("lista.nessunaProva");
+      var suggData=(cloudFiltro==="senzadata" && visibili.length) ? '<p class="cloudSuggData" style="color:var(--text-3);font-size:12px;margin:10px 0 0">'+esc(uiT("lista.suggerimentoData"))+'</p>' : "";
+      if(!visibili.length) rows='<p style="color:var(--text-3);margin:10px 0 0" role="status">'+(cloudCerca.trim()?'Nessun progetto con «'+esc(cloudCerca)+'» nel titolo.':esc(vuotoTesto))+'</p>';
+      else rows=suggData+visibili.map(function(p){
         var cur = p.id===cloudCurrentId, pid=esc(p.id);
         return '<div class="cloudRiga" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--border)">'+
           '<button type="button" class="cloudThumb attesa" data-id="'+pid+'" aria-label="Anteprima di '+esc(p.title||"Senza titolo")+'"><img alt=""></button>'+
           '<div class="cloudTesto" style="flex:1;min-width:0">'+
             '<div class="cloudTitolo" title="'+esc(p.title||"Senza titolo")+'" data-full="'+esc(p.title||"")+'"><span class="ct-t">'+esc(p.title)+'</span>'+(cur?' <span style="color:var(--success);font-weight:500">• aperto</span>':'')+'</div>'+
-            '<div style="font-size:12px;color:var(--text-3)">'+esc(fmtDate(p.updated_at))+(p.share_token?' · '+esc(uiT("lista.linkAttivo")):'')+(p.is_locked?' · '+esc(uiT("lista.bloccato")):'')+'</div>'+
+            '<div style="font-size:12px;color:var(--text-3)">'+(progettoDataEvento(p)?esc(uiT("lista.evento",{data:evDataTesto(progettoDataEvento(p))}))+' · ':'')+esc(fmtDate(p.updated_at))+(p.share_token?' · '+esc(uiT("lista.linkAttivo")):'')+(p.is_locked?' · '+esc(uiT("lista.bloccato")):'')+'</div>'+
           '</div>'+
           '<div class="cloudAzioni" style="display:flex;align-items:center;gap:2px;margin-left:auto">'+
           '<button class="cloudOpen" data-id="'+pid+'" style="border:1px solid var(--border-strong);background:var(--surface);color:var(--text);border-radius:7px;padding:6px 11px;font-weight:600;cursor:pointer">Apri</button>'+
@@ -54653,7 +54705,7 @@ function maybeAskStageSize(explicit){
   function loadProjects(){
     if(!sb || !cloudUser) return;
     var request=++cloudProjectsLoadSeq, requestUser=cloudUser.id, requestAuth=authGeneration;
-    sb.from("stageplot_projects").select("id,title,updated_at,share_token,is_locked").is("deleted_at",null).order("updated_at",{ascending:false})
+    sb.from("stageplot_projects").select("id,title,updated_at,share_token,is_locked,ev0:data->variants->0->state->>evDate,evF:data->>evDate").is("deleted_at",null).order("updated_at",{ascending:false})
       .then(function(r){
         if(request!==cloudProjectsLoadSeq || !authStill(requestUser,requestAuth)) return;
         if(r.error){ cloudProjectsStato="errore"; if(modalOpen()) renderModal(); toast("Impossibile leggere i progetti: "+r.error.message, true); return; }
