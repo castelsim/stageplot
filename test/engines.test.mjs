@@ -37074,7 +37074,7 @@ t("Filtro per data (17/12): l'elenco legge la data con i due percorsi JSON, most
   ["prossimi", "passati", "senzadata"].forEach((k) => ok(f.includes('chip("' + k + '"'), "pillola " + k));
   ok(f.indexOf('chip("prossimi"') < f.indexOf('chip("passati"') && f.indexOf('chip("passati"') < f.indexOf('chip("senzadata"') && f.indexOf('chip("senzadata"') < f.indexOf('chip("prove"'), "ordine Tutti · Prossimi · Passati · Senza data · Prove");
   ok(/uiT\("lista\.evento"/.test(appjs), "riga «Evento …»");
-  ok(/\.cloudFiltri\{flex-wrap:nowrap;overflow-x:auto/.test(stylesCss), "telefono: pillole su una riga che scorre");
+  ok(/\.cloudFiltri\{flex-wrap:wrap/.test(stylesCss) && !/\.cloudFiltri\{flex-wrap:nowrap;overflow-x:auto/.test(stylesCss), "telefono: pillole che vanno a capo, tutte raggiungibili (17/12 sera, bug iPhone)");
   ok(/progettiFiltraTipo\(progettiFiltra\(cloudProjects, cloudCerca\), cloudFiltro\)/.test(appjs), "composizione con la ricerca invariata");
 });
 t("Lotto 1 elenco: il titolo di un nuovo progetto non finisce mai in «— copia»", () => {
@@ -41066,6 +41066,16 @@ t("Contorno della sagoma al posto del rettangolo (11/12 19:19): <use> filtrato n
   ok(typeof A.sagomaFiltri === "function", "sagomaFiltri: il raggio si riallinea ai pixel a ogni zoom");
   /* 17/12/2026: col dito il raggio (12 px ≈ 20 cm a zoom basso) superava il 15 % del riquadro e il contorno veniva tagliato a pezzi: regione in unità dell'elemento */
   ok(/<filter id="'\+id\+'" filterUnits="userSpaceOnUse" x="-400" y="-400" width="800" height="800"/.test(appjs) && !/x="-0\.15" y="-0\.15" width="1\.3"/.test(appjs), "filtri #sagC/#sagH: regione fissa ±400 cm, non il 15 % del riquadro (contorno intero su telefono)");
+});
+t("Bug iPhone 17/12 sera: barra «Progetto bloccato» sotto le finestre, menu ⋯ che scorre, pillole a capo, «Seleziona» non è una pillola", () => {
+  const z = (id) => { const m = new RegExp(id + " \\{ position: fixed;[^}]*?z-index: (\\d+)").exec(stylesCss); return m ? +m[1] : NaN; };
+  const zBar = z("#lockBar");
+  ok(zBar > 31 && zBar < 50, "#lockBar: sopra il pannello dell'editor (#mPeek 31) e SOTTO ogni finestra (.modal 50, «I tuoi progetti» 200): z=" + zBar);
+  ok(/body:has\(#cloudModal\[style\*="flex"\]\) #lockBar, body\.cl-open #lockBar \{ display: none; \}/.test(stylesCss), "la barra sparisce mentre «I tuoi progetti» o la channel list sono aperte");
+  ok(/\.cloudMenu\{position:fixed;z-index:330;max-height:calc\(100vh - 16px\);max-height:calc\(100dvh - 16px\);overflow-y:auto/.test(stylesCss), "il menu ⋯ non esce dallo schermo: max-height + scorrimento interno");
+  ok(/if\(top\+mh>vh-8\) top=Math\.max\(8, vh-8-mh\);/.test(appjs), "né sotto né sopra ci sta: il menu si appoggia al bordo basso");
+  ok(/\.cloudSelBtn\{border:none;background:none;/.test(stylesCss), "«Seleziona» è un comando (link), non una pillola di filtro");
+  ok(/input\[type="checkbox"\]\.cloudSelCb,\.cloudSelBlocc input\[type="checkbox"\]\{appearance:auto/.test(stylesCss) && /:has\(\.cloudSelCb\) \.cloudTesto/.test(stylesCss), "selezione: caselle vere (non gli interruttori globali) e titolo accanto alla miniatura");
 });
 t("Barra «Progetto bloccato» su telefono: sopra la barra in basso, a capo, pulsanti interi (17/12/2026)", () => {
   const m = /@media \(max-width:880px\)\{\s*#lockBar \{([^}]*)\}/.exec(stylesCss);

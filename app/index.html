@@ -2639,11 +2639,14 @@ body.miczone-lock #layMicZones{ pointer-events:none; }
    Tranne «Solo pedane» (29/09): lì il contesto si prende col clic, e prenderlo spegne la vista. Con :not e
    non con un pointer-events:auto, che scavalcherebbe il lucchetto del Palco (#layItems) ereditato. */
 .solo-bg:not(.solo-prende){ pointer-events:none; }
-#lockBar { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 211;
+#lockBar { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 45;
   display: flex; align-items: center; gap: 14px; background: #7c4a12; color: #fff; padding: 9px 15px;
   border-radius: 999px; font: 13px/1.3 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
   box-shadow: 0 8px 26px rgba(0,0,0,.3); max-width: 92vw; }
 #lockBar[hidden] { display: none; }
+/* 17/12 (Simone, iPhone): la barra sta SOPRA il pannello dell'editor (mPeek z 31) ma SOTTO ogni finestra (.modal 50, «I tuoi progetti» 200, channel list 300)
+   e sparisce mentre «I tuoi progetti» è aperta: a 211 copriva il menu «⋯» e le righe. */
+body:has(#cloudModal[style*="flex"]) #lockBar, body.cl-open #lockBar { display: none; }
 #lockBar svg { width: 15px; height: 15px; flex: 0 0 auto; }
 #lockBar .lb-msg { display: inline-flex; align-items: center; white-space: nowrap; }
 #lockBar b { font-weight: 700; margin-right: .3em; }   /* 17/12: nel flex lo spazio fra «bloccato» e «—» spariva */
@@ -5028,7 +5031,7 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
 .cloudAzioni{position:relative}
 .cloudAzioni>.cloudMore{border:none;background:none;cursor:pointer;color:var(--text-2);display:inline-flex;align-items:center;justify-content:center;padding:4px;min-width:32px;min-height:32px;border-radius:8px}
 .cloudAzioni>.cloudMore:hover,.cloudAzioni>.cloudMore:focus-visible,.cloudAzioni>.cloudMore[aria-expanded="true"]{background:var(--accent-soft,#e6f6f4)}
-.cloudMenu{position:fixed;z-index:330;min-width:220px;max-width:calc(100vw - 16px);display:flex;flex-direction:column;padding:6px;background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:var(--r-lg,10px);box-shadow:var(--elev-4,0 8px 24px rgba(0,0,0,.25))}
+.cloudMenu{position:fixed;z-index:330;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain;min-width:220px;max-width:calc(100vw - 16px);display:flex;flex-direction:column;padding:6px;background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:var(--r-lg,10px);box-shadow:var(--elev-4,0 8px 24px rgba(0,0,0,.25))}
 .cloudMenu[hidden]{display:none}
 .cloudMenu>button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:none;background:none;cursor:pointer;color:var(--text);padding:9px 10px;min-height:40px;border-radius:7px;font:inherit;font-size:14px}
 .cloudMenu>button::after{content:attr(data-lbl);flex:1}
@@ -5050,9 +5053,9 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
 #dupNome{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:var(--r-md);padding:11px 12px;font-size:15px;background:var(--surface);color:var(--text)}
 .dupAz{display:flex;gap:10px;margin-top:14px;justify-content:flex-end}
 @media (max-width:600px){ .cloudMenu>button{min-height:44px} .cloudFiltro{min-height:40px}
-  .cloudFiltri{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
-  .cloudFiltri::-webkit-scrollbar{display:none}
-  .cloudFiltro{flex:none;white-space:nowrap;scroll-snap-align:start} }
+  /* 17/12: su telefono le pillole vanno a CAPO (tutte visibili e raggiungibili; prima scorrevano di lato e «Senza data», «Prove», «Cestino» restavano nascoste) */
+  .cloudFiltri{flex-wrap:wrap;gap:6px}
+  .cloudFiltro{flex:none;white-space:nowrap;padding:5px 11px} }
 /* nel menu il pallino «condiviso» della vecchia riga non serve: l'etichetta dice «(attivo)» e la riga dice «Link attivo» */
 .cloudMenu>button.cloudShareRow::after{content:attr(data-lbl);position:static;width:auto;height:auto;border-radius:0;background:none;border:none;flex:1}
 /* VARIANTI NELL'EDITOR (13/12/2026, lotto 4): una scheda per variante, tendina con le versioni, menu «+ ▾», finestre «Nuova variante» e «Rinomina la variante» */
@@ -5174,12 +5177,16 @@ body:not(.f-liste):not(.f-esporta) :is(#pdfScelte, #pdfInMissing, #pdfZipBox, #p
 
 /* LOTTO 6 · CESTINO (17/12/2026): selezione multipla e barra «Sposta N progetti nel Cestino» */
 .cloudSelRiga{margin-top:8px}
-.cloudSelCb{width:20px;height:20px;flex:none;accent-color:var(--accent)}
+.cloudSelCb{width:22px;height:22px;flex:none;accent-color:var(--accent)}
+/* 17/12 (simulatore iPhone): la regola globale degli interruttori (36×20, ::after) li rendeva «switch» larghi e spingeva titolo e miniatura su due righe: qui servono caselle vere */
+input[type="checkbox"].cloudSelCb,.cloudSelBlocc input[type="checkbox"]{appearance:auto;-webkit-appearance:checkbox;width:22px;height:22px;background:none;border:0;border-radius:0;position:static;box-shadow:none}
+input[type="checkbox"].cloudSelCb::after,.cloudSelBlocc input[type="checkbox"]::after{display:none}
+.cloudRiga:has(.cloudSelCb) .cloudTesto,.cloudRiga:has(.cloudSelBlocc) .cloudTesto{flex:1 1 140px!important}
 .cloudSelBlocc{display:inline-flex;align-items:center;gap:4px;flex:none;color:var(--text-3)}
 .cloudSelBlocc small{font-size:11px}
 .cloudSelBarra{position:sticky;bottom:0;margin-top:10px;padding:10px 0;background:var(--surface);border-top:1px solid var(--border);display:flex;justify-content:center}
 .cloudSelBarra .btn{min-height:44px;padding:0 18px}
-.cloudSelBtn{border:1px solid var(--border-strong);background:var(--surface);color:var(--text-2);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;min-height:32px}
+.cloudSelBtn{border:none;background:none;color:var(--accent-strong,var(--accent));text-decoration:underline;text-underline-offset:3px;border-radius:6px;padding:5px 2px;font-size:13px;cursor:pointer;min-height:32px}   /* 17/12: un comando, non una pillola di filtro */
 @media (max-width:600px){ .cloudSelBtn{min-height:40px} }
 #cestinoBar{position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:200;max-width:min(560px,calc(100vw - 24px));display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;background:var(--surface);color:var(--text);border:1px solid var(--warning);border-radius:12px;box-shadow:var(--elev-3,0 6px 24px rgba(0,0,0,.25));font-size:13px}
 #cestinoBar .cb-msg{flex:1 1 220px}
