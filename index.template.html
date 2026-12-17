@@ -53339,6 +53339,10 @@ else {
         if(!el.classList || el.matches(MODAL_SEL)) return;                /* le finestre sono gestite a parte */
         if(el.querySelector && el.querySelector(MODAL_SEL)) return;       /* né i contenitori che ne portano una dentro */
         if(el.getAttribute && el.getAttribute("aria-live")) return;       /* la regione di annunci resta viva */
+        /* Le finestre create a runtime (anteprima #cloudPrev, rinomina, duplica, barre di conflitto/cestino…)
+           esistono GIÀ, nascoste, alla seconda apertura di «I miei progetti»: rese inerti qui, si riaprivano
+           poi sopra uno sfondo inerte e nessun clic le raggiungeva (17/12). Chi è una finestra non è sfondo. */
+        var rl=el.getAttribute("role"); if(rl==="dialog"||rl==="alertdialog"||el.getAttribute("aria-modal")==="true") return;
         if(el.hasAttribute("inert")) return;
         el.setAttribute("inert",""); bgInert.push(el);
       });
@@ -54376,6 +54380,8 @@ function maybeAskStageSize(explicit){
         else if(e.key==="ArrowLeft"){ e.preventDefault(); e.stopPropagation(); passaAnteprima(-1); }
       }, true);
     }
+    /* difesa (17/12): se lo sfondo l'ha reso inerte in una apertura precedente, qui si toglie */
+    if(ov.hasAttribute("inert")) ov.removeAttribute("inert");
     if(daChi) ov.__daChi=daChi;
     var p=cloudProjects.filter(function(x){ return x.id===id; })[0]; if(!p) return;
     var m=miniature[id], img=ov.querySelector(".cp-img img");
@@ -54536,7 +54542,7 @@ function maybeAskStageSize(explicit){
     var ov=document.getElementById("nameModal");
     if(!ov){
       ov=document.createElement("div");
-      ov.id="nameModal";
+      ov.id="nameModal"; ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-label","Nome del progetto");
       ov.style.cssText="position:fixed;inset:0;z-index:300;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
       ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:380px;width:100%;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)">'+
         '<h3 style="margin:0 0 6px;font-size:18px">Dai un nome al progetto</h3>'+
@@ -54995,7 +55001,7 @@ function maybeAskStageSize(explicit){
     if(pj.is_locked){ toast("Progetto bloccato: sbloccalo per rinominarlo.", true); return; }
     var ov=document.getElementById("renameModal");
     if(!ov){
-      ov=document.createElement("div"); ov.id="renameModal";
+      ov=document.createElement("div"); ov.id="renameModal"; ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-label","Rinomina progetto");
       ov.style.cssText="position:fixed;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
       ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:380px;width:100%;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)">'+
         '<h3 style="margin:0 0 12px;font-size:18px">Rinomina progetto</h3>'+
