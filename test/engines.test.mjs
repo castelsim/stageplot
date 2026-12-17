@@ -40988,6 +40988,8 @@ t("Contorno della sagoma al posto del rettangolo (11/12 19:19): <use> filtrato n
   ok(/svg\.sag-muovendo \.item\.sag\.selected \.sag-cont\{display:none\}/.test(stylesCss), "CSS: con molti selezionati il contorno si spegne durante zoom e pan");
   ok(/F\("sagC",/.test(appjs) && /F\("sagH",/.test(appjs) && /operator="dilate"/.test(appjs) && /operator="erode"/.test(appjs), "filtri #sagC e #sagH: dilata, erodi, bordo = dilatato − eroso");
   ok(typeof A.sagomaFiltri === "function", "sagomaFiltri: il raggio si riallinea ai pixel a ogni zoom");
+  /* 17/12/2026: col dito il raggio (12 px ≈ 20 cm a zoom basso) superava il 15 % del riquadro e il contorno veniva tagliato a pezzi: regione in unità dell'elemento */
+  ok(/<filter id="'\+id\+'" filterUnits="userSpaceOnUse" x="-400" y="-400" width="800" height="800"/.test(appjs) && !/x="-0\.15" y="-0\.15" width="1\.3"/.test(appjs), "filtri #sagC/#sagH: regione fissa ±400 cm, non il 15 % del riquadro (contorno intero su telefono)");
 });
 t("Barra «Progetto bloccato» su telefono: sopra la barra in basso, a capo, pulsanti interi (17/12/2026)", () => {
   const m = /@media \(max-width:880px\)\{\s*#lockBar \{([^}]*)\}/.exec(stylesCss);
