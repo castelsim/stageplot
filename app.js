@@ -52946,6 +52946,7 @@ function maybeAskStageSize(explicit){
     var r=btn.getBoundingClientRect(), mw=m.offsetWidth, mh=m.offsetHeight, vw=window.innerWidth, vh=window.innerHeight;
     var left=Math.max(8, Math.min(r.right-mw, vw-mw-8)), top=r.bottom+4;
     if(top+mh>vh-8) top=Math.max(8, r.top-mh-4);
+    if(top+mh>vh-8) top=Math.max(8, vh-8-mh);   /* né sotto né sopra ci sta: si appoggia al bordo basso (il menu scorre da sé, max-height) */
     m.style.left=left+"px"; m.style.top=top+"px";
     var primo=m.querySelector("button"); if(primo) primo.focus();
   }
