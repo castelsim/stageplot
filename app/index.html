@@ -5164,6 +5164,14 @@ header.bar-compatta .alt-btn{padding:0 8px;gap:5px}
    «Channel list non inclusa», i formati di channel list, output list e organico, il pacchetto e il CSV per la console (anche dal pannello dell'area di stampa). Restano PDF del palco, PNG, Formato e
    scala, Nome e versione. Il criterio è funzExportTecnico() nel JS: «Liste tecniche» o «Esporta avanzato» accesa. */
 body:not(.f-liste):not(.f-esporta) :is(#pdfScelte, #pdfInMissing, #pdfZipBox, #pdfCsvBox, #frameSaveCsv, #pdfListaFmt, #pdfOutFmt, #pdfOrgOrd){display:none !important}
+
+/* LOTTO 6 · CESTINO (17/12/2026): selezione multipla e barra «Sposta N progetti nel Cestino» */
+.cloudSelRiga{margin-top:8px}
+.cloudSelCb{width:20px;height:20px;flex:none;accent-color:var(--accent)}
+.cloudSelBlocc{display:inline-flex;align-items:center;gap:4px;flex:none;color:var(--text-3)}
+.cloudSelBlocc small{font-size:11px}
+.cloudSelBarra{position:sticky;bottom:0;margin-top:10px;padding:10px 0;background:var(--surface);border-top:1px solid var(--border);display:flex;justify-content:center}
+.cloudSelBarra .btn{min-height:44px;padding:0 18px}
 </style>
 <!-- Libreria icone SVG (~1,7 MB) estratta dal monolite e caricata ASYNC per l'LCP: non blocca il primo render; popola LIB_ICONS e fa re-render quando arriva -->
 <script async src="/icons.js"></script>
