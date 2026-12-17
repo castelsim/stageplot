@@ -5171,6 +5171,21 @@ header.bar-compatta .alt-btn{padding:0 8px;gap:5px}
    «Channel list non inclusa», i formati di channel list, output list e organico, il pacchetto e il CSV per la console (anche dal pannello dell'area di stampa). Restano PDF del palco, PNG, Formato e
    scala, Nome e versione. Il criterio è funzExportTecnico() nel JS: «Liste tecniche» o «Esporta avanzato» accesa. */
 body:not(.f-liste):not(.f-esporta) :is(#pdfScelte, #pdfInMissing, #pdfZipBox, #pdfCsvBox, #frameSaveCsv, #pdfListaFmt, #pdfOutFmt, #pdfOrgOrd){display:none !important}
+
+/* LOTTO 6 · CESTINO (17/12/2026): selezione multipla e barra «Sposta N progetti nel Cestino» */
+.cloudSelRiga{margin-top:8px}
+.cloudSelCb{width:20px;height:20px;flex:none;accent-color:var(--accent)}
+.cloudSelBlocc{display:inline-flex;align-items:center;gap:4px;flex:none;color:var(--text-3)}
+.cloudSelBlocc small{font-size:11px}
+.cloudSelBarra{position:sticky;bottom:0;margin-top:10px;padding:10px 0;background:var(--surface);border-top:1px solid var(--border);display:flex;justify-content:center}
+.cloudSelBarra .btn{min-height:44px;padding:0 18px}
+.cloudSelBtn{border:1px solid var(--border-strong);background:var(--surface);color:var(--text-2);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;min-height:32px}
+@media (max-width:600px){ .cloudSelBtn{min-height:40px} }
+#cestinoBar{position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:200;max-width:min(560px,calc(100vw - 24px));display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;background:var(--surface);color:var(--text);border:1px solid var(--warning);border-radius:12px;box-shadow:var(--elev-3,0 6px 24px rgba(0,0,0,.25));font-size:13px}
+#cestinoBar .cb-msg{flex:1 1 220px}
+#cestinoBar button{appearance:none;font:inherit;font-size:13px;font-weight:600;padding:7px 13px;border-radius:8px;cursor:pointer;flex:none;min-height:36px}
+#cestinoBar #cbcRipristina{background:var(--accent);border:1px solid var(--accent);color:var(--text-on-accent)}
+#cestinoBar #cbcNuovo{background:var(--surface);border:1px solid var(--border);color:var(--text)}
 </style>
 <!-- Libreria icone SVG (~1,7 MB) estratta dal monolite e caricata ASYNC per l'LCP: non blocca il primo render; popola LIB_ICONS e fa re-render quando arriva -->
 <script async src="/icons.js"></script>

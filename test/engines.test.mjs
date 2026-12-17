@@ -2547,11 +2547,11 @@ t("un progetto BLOCCATO non si elimina: prima si sblocca", () => {
   eq(A.projectDeleteGuard({ id: "p3" }), "elimina", "senza il campo: sbloccato");
   eq(A.projectDeleteGuard(undefined), "elimina", "progetto sconosciuto: il cestino nasce dalla riga, e la riga esiste");
   /* e la finestra deve OFFRIRE lo sblocco, non limitarsi a rifiutare */
-  const dp = appjs.slice(appjs.indexOf("function delProject"), appjs.indexOf("function delProject") + 3200);
-  ok(/projectDeleteGuard\(pj\)\s*===\s*"sblocca"/.test(dp), "delProject passa dalla guardia");
+  const dp = appjs.slice(appjs.indexOf("function cestinaProgetto(id)"), appjs.indexOf("function cestinaProgetto(id)") + 6000);
+  ok(/projectDeleteGuard\(pj\)\s*===\s*"sblocca"/.test(dp), "cestinaProgetto passa dalla guardia");
   ok(/confirmOr\([^)]*Prima sblocca/.test(dp) || /Prima sblocca/.test(dp), "la finestra propone di sbloccare");
   ok(/doLockUpdate\(id,\s*false\)/.test(dp), "e il pulsante sblocca davvero");
-  ok(!/confirmText:"Elimina"[\s\S]{0,400}is_locked/.test(dp), "nessuna scorciatoia che elimini un bloccato");
+  ok(!/confirmText:"Sposta nel Cestino"[\s\S]{0,400}is_locked/.test(dp), "nessuna scorciatoia che cestini un bloccato");
 });
 
 t("nessuna Edge Function legge la service role da sé: passano tutte da serviceRoleKey()", () => {
@@ -3352,7 +3352,7 @@ t("lifecycle cloud: snapshot immutabile, revision guard e cambio progetto fail-c
   const conflictFlow = appjs.slice(appjs.indexOf('querySelector("#cbLoad")'), appjs.indexOf('querySelector("#cbCopy")'));
   ok(conflictFlow.includes("conflictSnapshot=docToJSON()") && conflictFlow.includes("venueImageBundleSig()!==conflictVenueSig"),
     "il load del conflitto non sostituisce edit o bitmap cambiati durante la GET");
-  ok(conflictFlow.includes('select("data,title,updated_at,venue_image,is_locked")') &&
+  ok(conflictFlow.includes('select("data,title,updated_at,venue_image,is_locked,deleted_at")') &&
     conflictFlow.includes("applyProjLock(!!r.data.is_locked)") &&
     conflictFlow.includes("persistLocalState(true)"),
   "la risoluzione del conflitto applica e persiste anche il lock autorevole");
@@ -36998,7 +36998,7 @@ t("Lotto 6 (E-1): la ricerca per titolo ignora maiuscole e accenti, vuole ogni p
 });
 t("Lotto 6 (E-1): l'elenco ha ricerca (da PROGETTI_RICERCA_MIN progetti), titolo intero nel tooltip su due righe, azioni che vanno a capo sul telefono", () => {
   ok(/id="cloudCerca"/.test(srcUX) && /progettiFiltra\(cloudProjects, cloudCerca\)/.test(srcUX), "casella e filtro nel rendering");
-  ok(/cloudProjects\.length>=PROGETTI_RICERCA_MIN/.test(srcUX), "la casella compare solo con abbastanza progetti");
+  ok(/cloudProjects\.length\+cloudCestino\.length\)>=PROGETTI_RICERCA_MIN/.test(srcUX), "la casella compare solo con abbastanza progetti");
   ok(/class="cloudTitolo" title="'\+esc\(p\.title/.test(srcUX), "titolo completo nel tooltip");
   ok(/\.cloudTitolo\{[^}]*-webkit-line-clamp:2/.test(stylesCss), "due righe al massimo (17/11, 2° passo: poi troncamento al centro)");
   ok(/\.cloudTitolo\{[^}]*overflow-wrap:break-word/.test(stylesCss) && !/\.cloudTitolo\{[^}]*overflow-wrap:anywhere/.test(stylesCss), "non si spezza a metà parola");
@@ -37089,16 +37089,17 @@ t("Lotto 1 elenco: il titolo di un nuovo progetto non finisce mai in «— copia
   ok(A.titoloNuovoProgettoScelto("x".repeat(300), "T").length === 120, "al massimo 120 caratteri, come la colonna");
   [A.titoloNuovoProgettoProposto("A — copia"), A.titoloNuovoProgettoScelto("", "B (copia)")].forEach((x) => ok(!/copia/i.test(x), "mai «copia» nel titolo: " + x));
 });
-t("Lotto 1 elenco: la conferma di Elimina nomina il progetto, dice del link e che è DEFINITIVO", () => {
-  const conLink = A.eliminaProgettoTesto({ title: "Orchestra ridotta", share_token: "tok" });
-  const senza = A.eliminaProgettoTesto({ title: "Orchestra ridotta", share_token: null });
+t("Lotto 6 Cestino: la conferma di «Sposta nel Cestino» nomina il progetto e dice del link; «Elimina per sempre» dice che non si recupera", () => {
+  const conLink = A.cestinaProgettoTesto({ title: "Orchestra ridotta", share_token: "tok" });
+  const senza = A.cestinaProgettoTesto({ title: "Orchestra ridotta", share_token: null });
   ok(conLink.title.includes("Orchestra ridotta") && senza.title.includes("Orchestra ridotta"), "il titolo nomina il progetto");
-  ok(/DEFINITIVA/.test(conLink.message) && /DEFINITIVA/.test(senza.message), "dice in chiaro che è definitiva");
-  ok(/link condiviso/.test(conLink.message) && /non potrà più aprirlo/.test(conLink.message), "con link: lo dice");
-  ok(!/non potrà più aprirlo/.test(senza.message) && /Non ha link/.test(senza.message), "senza link: lo dice");
-  eq(conLink.icon, "trash", "icona del cestino (rossa)"); eq(conLink.confirmText, "Elimina", "pulsante Elimina");
-  ok(A.eliminaProgettoTesto(undefined).title.includes("Senza titolo"), "progetto non trovato: nessun errore");
-  const en = A.eliminaProgettoTesto; ok(typeof en === "function", "funzione pura esposta");
+  ok(/lo puoi ripristinare/.test(conLink.message) && /lo puoi ripristinare/.test(senza.message), "dice che si ripristina");
+  ok(!/DEFINITIV/i.test(conLink.message + senza.message), "niente «definitivo» nella conferma del Cestino");
+  ok(/link condiviso smette di funzionare/.test(conLink.message) && !/link condiviso/.test(senza.message), "il link si cita solo se c'è");
+  eq(conLink.icon, "trash", "icona del cestino"); eq(conLink.confirmText, "Sposta nel Cestino", "pulsante");
+  const pe = A.eliminaProgettoTesto({ title: "Orchestra ridotta" });
+  ok(pe.title.includes("Orchestra ridotta") && /Non si potrà più recuperare/.test(pe.message) && /link condiviso non funzionerà più/.test(pe.message), "per sempre: lo dice in chiaro");
+  ok(A.cestinaProgettoTesto(undefined).title.includes("Senza titolo") && A.eliminaProgettoTesto(undefined).title.includes("Senza titolo"), "progetto non trovato: nessun errore");
 });
 t("Lotto 1 elenco: nella riga resta in vista solo «Apri» + «⋯»; rinomina, duplica, link, blocca ed elimina stanno nel menu", () => {
   const riga = appjs.slice(appjs.indexOf('class="cloudAzioni"'), appjs.indexOf('class="cloudAzioni"') + 9000);
@@ -37134,16 +37135,20 @@ t("Lotto 1 elenco: Duplica… sceglie fra nuova versione e nuovo progetto; la co
   const op = appjs.slice(appjs.indexOf("function openProject"), appjs.indexOf("function openProject") + 4500);
   ok(/function openProject\(id, dopo\)/.test(op) && /if\(typeof dopo==="function"\) setTimeout/.test(op), "l'azione «dopo» parte solo a progetto aperto");
 });
-t("Lotto 1 elenco: Elimina resta DEFINITIVO e passa dalla conferma col nome; il lucchetto vale come prima", () => {
-  const dp = appjs.slice(appjs.indexOf("function delProject"), appjs.indexOf("function delProject") + 4200);
-  ok(/window\.confirmDialog\(eliminaProgettoTesto\(pj\)\)/.test(dp), "delProject usa la conferma che nomina il progetto");
+t("Lotto 6 Cestino: «Elimina» non cancella; il delete() sta solo in eliminaPerSempre; il lucchetto vale come prima", () => {
+  const dp = appjs.slice(appjs.indexOf("function cestinaProgetto(id)"), appjs.indexOf("function cestinaProgetto(id)") + 6000);
+  ok(/window\.confirmDialog\(cestinaProgettoTesto\(pj\)\)/.test(dp), "conferma che nomina il progetto");
   ok(/projectDeleteGuard\(pj\)==="sblocca"/.test(dp), "la guardia del lucchetto è ancora prima");
-  ok(/\.delete\(\)\.eq\("id",id\)/.test(dp), "nessun dato nuovo né migrazione: l'eliminazione è quella di sempre (il Cestino è il lotto 6)");
+  ok(!/\.delete\(\)/.test(dp), "cestinaProgetto NON contiene delete()");
+  ok(/update\(\{deleted_at:new Date\(\)\.toISOString\(\)\}\)\.eq\("id",id\)\.is\("deleted_at",null\)/.test(dp), "scrive deleted_at solo se ancora vivo");
+  const ep = appjs.slice(appjs.indexOf("function eliminaPerSempre"), appjs.indexOf("function eliminaPerSempre") + 1800);
+  ok(/\.delete\(\)\.eq\("id",id\)/.test(ep), "eliminaPerSempre ha il delete()");
+  eq((appjs.match(/stageplot_projects"\)\.delete\(\)/g) || []).length, 1, "un solo delete() su stageplot_projects in tutta l'app");
 });
 t("Lotto 1 elenco: i testi nuovi esistono in italiano e in inglese con gli stessi segnaposto", () => {
   const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
   const chiavi = Object.keys(it).filter((k) => k.startsWith("lista."));
-  ok(chiavi.length >= 25, "chiavi lista.*: " + chiavi.length);
+  ok(chiavi.length >= 40, "chiavi lista.*: " + chiavi.length);
   chiavi.forEach((k) => {
     ok(en[k] && en[k].length, "inglese: " + k);
     eq((it[k].match(/\{[a-z]+\}/g) || []).sort(), (en[k].match(/\{[a-z]+\}/g) || []).sort(), "segnaposto uguali: " + k);
@@ -49166,6 +49171,60 @@ t("Strumento solo (15/12): la tuba «solo» è quella estratta dall'illustrazion
   A.state.items = []; const it = A.addItem("tuba", { x: 0, y: 0 }); eq([it.w, it.d], [95, 105], "misura del tipo invariata");
   ok(A.itemMarkup(it).indexOf("mEp") >= 0 || A.itemMarkup(it).length > 500, "la tuba si disegna");
 }));
+
+
+t("Lotto 6 Cestino: funzioni pure (data, nel Cestino, selezione, avvisi)", () => {
+  ok(A.progettoNelCestino({ deleted_at: "2026-12-17T10:00:00Z" }) === true && A.progettoNelCestino({ deleted_at: null }) === false && A.progettoNelCestino(undefined) === false, "progettoNelCestino");
+  eq(A.cestinoTestoData("2026-12-17T12:00:00.123456+00:00"), "17/12/2026", "data GG/MM/AAAA, microsecondi di Postgres compresi");
+  eq(A.cestinoTestoData("2026-01-05T12:00:00Z"), "05/01/2026", "zero davanti");
+  eq(A.cestinoTestoData("nonuna data"), "", "data illeggibile = vuoto");
+  eq(A.cestinoTestoData(null), "", "null = vuoto");
+  ok(A.selezioneCestinabile({ id: "a" }) === true && A.selezioneCestinabile({ id: "b", is_locked: false }) === true, "sbloccato: selezionabile");
+  ok(A.selezioneCestinabile({ id: "c", is_locked: true }) === false && A.selezioneCestinabile(undefined) === false, "bloccato: MAI selezionabile");
+  const av = A.selezioneAvvisi([{ id: "1" }, { id: "2", share_token: "t" }, { id: "3", is_locked: true, share_token: "t" }, null]);
+  eq(av.conLink.map((p) => p.id), ["2"], "con link: a parte");
+  eq(av.bloccati.map((p) => p.id), ["3"], "bloccati: a parte, anche se hanno un link");
+  eq(A.selezioneAvvisi(undefined), { conLink: [], bloccati: [] }, "senza lista: vuoti");
+});
+t("Lotto 6 Cestino: OGNI update su stageplot_projects (salvataggio, titolo, lucchetto, link) filtra deleted_at; aprire un cestinato non si può", () => {
+  const tutti = appjs.split('sb.from("stageplot_projects").update(').slice(1);
+  ok(tutti.length >= 6, "scritture update trovate in tutta l'app: " + tutti.length);
+  const senza = tutti.filter((u) => !/^[\s\S]{0,300}\.(is\("deleted_at",null\)|not\("deleted_at","is",null\))/.test(u) && !/^\{share_token:null\}\)\.eq\("id",id\)/.test(u));
+  eq(senza.length, 0, "ogni update(...) ha il filtro su deleted_at (salvo la revoca del link, che deve passare sempre): " + senza.map((u) => u.slice(0, 50)).join(" | "));
+  ok(/update\(fields\)\.eq\("id",id\)\.eq\("updated_at",expected\)\.is\("deleted_at",null\)/.test(appjs), "updateProjectMetadataCas (lucchetto, token, chiave) filtra deleted_at");
+  const op = appjs.slice(appjs.indexOf("function openProject"), appjs.indexOf("function openProject") + 900);
+  ok(/\.eq\("id",id\)\.is\("deleted_at",null\)\.single\(\)/.test(op), "openProject filtra deleted_at");
+  ok(/select\("id,updated_at,deleted_at"\)\.eq\("id",probeId\)/.test(appjs) && /deleted_at\)\{ staccaCestinato\(probeId\)/.test(appjs), "la verifica prima del salvataggio guarda deleted_at");
+  ok(/select\("id,updated_at,deleted_at"\)\.eq\("id",targetId\)/.test(appjs) && /chk\.data\.deleted_at\)\{ staccaCestinato\(targetId\)/.test(appjs), "il ramo «zero righe» guarda deleted_at");
+  ok(/updated_at,is_locked,deleted_at/.test(appjs) && /r\.data\.deleted_at\)\{ exitConflict\(\); staccaCestinato/.test(appjs), "avvio e «Carica la versione più recente» guardano deleted_at (D5)");
+});
+t("Lotto 6 Cestino (D1): dopo lo stacco l'autosave NON fa INSERT; la barra offre Ripristina o «Continua come progetto nuovo»", () => {
+  const sp = appjs.slice(appjs.indexOf("function saveProject(onSaved, silent, lockHeld)") >= 0 ? appjs.indexOf("function saveProject(onSaved, silent, lockHeld)") : appjs.indexOf("function saveProject("), appjs.indexOf("function saveProject(") + 20000);
+  const iG = sp.indexOf("cestinoDocAttivo()"), iIns = sp.indexOf('sb.from("stageplot_projects").insert({ user_id:targetUserId');
+  ok(iG > 0 && iIns > iG, "la guardia del Cestino sta PRIMA di ogni insert");
+  ok(/if\(!cloudCurrentId && cestinoDocAttivo\(\)\)\{[^}]*done\(null, "cestino"\)/.test(sp), "senza aggancio e documento nel Cestino: done(null,\"cestino\"), mai INSERT");
+  ok(/motivo==="cestino"\)\{[\s\S]{0,300}setDocState\("local"\)[\s\S]{0,120}resolveCloudFlush\(false\)/.test(appjs), "cloudAutosaveNow: nessun retry né pastiglia rossa");
+  const fn = appjs.slice(appjs.indexOf("function documentoNelCestino"), appjs.indexOf("function documentoNelCestino") + 500);
+  ok(/detachCloudDoc\(\)/.test(fn) && /cloudCestinoDoc=\{id:id, epoch:/.test(fn) && /cestinoBarraMostra\(\)/.test(fn), "documentoNelCestino: stacca, segna lo stato, mostra la barra");
+  ok(/cestinaProgetto[\s\S]{0,2500}documentoNelCestino\(id,/.test(appjs.slice(appjs.indexOf("function cestinaProgetto(id)"))), "il progetto aperto cestinato dall'elenco passa dallo stato");
+  ok(/function cestinoDocAttivo\(\)\{ return !!cloudCestinoDoc && cloudCestinoDoc\.epoch===\(window\.__docEpoch\|\|0\); \}/.test(appjs), "lo stato vale per l'epoca del documento (Nuovo/Apri lo spengono)");
+  ok(/id="cbcRipristina"/.test(appjs) && /id="cbcNuovo"/.test(appjs) && /cloudCestinoDoc=null; cestinoBarraTogli\(\);\s*if\(window\.scheduleCloudAutosave\)/.test(appjs), "l'INSERT parte solo da «Continua come progetto nuovo»");
+});
+t("Lotto 6 Cestino (D2, D3): il singolo ripete la guardia del lucchetto nella query; «per sempre» controlla le righe", () => {
+  const dp = appjs.slice(appjs.indexOf("function cestinaProgetto(id)"), appjs.indexOf("function cestinaProgetto(id)") + 1500);
+  ok(/\.is\("deleted_at",null\)\.eq\("is_locked",false\)\.select\("id"\)/.test(dp), "singolo: .eq(\"is_locked\",false)");
+  ok(/lista\.nonSpostato/.test(dp), "0 righe: messaggio");
+  const ep = appjs.slice(appjs.indexOf("function eliminaPerSempre"), appjs.indexOf("function eliminaPerSempre") + 1800);
+  ok(/\.delete\(\)\.eq\("id",id\)\.not\("deleted_at","is",null\)\.select\("id"\)/.test(ep) && /lista\.nonEliminato/.test(ep), "per sempre: select(id) e messaggio a 0 righe");
+});
+t("Lotto 6 Cestino: ripristino, elenco e vista del Cestino", () => {
+  ok(/update\(\{deleted_at:null\}\)\.eq\("id",id\)\.not\("deleted_at","is",null\)/.test(appjs), "ripristina scrive deleted_at=null solo se è nel Cestino");
+  ok(/\.not\("deleted_at","is",null\)\.order\("deleted_at",\{ascending:false\}\)/.test(appjs), "loadCestino legge i cestinati, più recenti prima");
+  ok(/cloudFiltro==="cestino"/.test(appjs) && /chip\("cestino"/.test(appjs), "pillola e vista Cestino");
+  ok(/cloudPerSempre/.test(appjs) && /cloudRipristina/.test(appjs), "Ripristina in vista, Elimina per sempre nel menu");
+  ok(/function selezioneCestinabile\(p\)\{ return !!p && !p\.is_locked; \}/.test(appjs), "bloccati non selezionabili");
+  ok(/\.in\("id",ids\)\.is\("deleted_at",null\)\.eq\("is_locked",false\)/.test(appjs), "la selezione multipla ripete la guardia dei bloccati lato server");
+});
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
