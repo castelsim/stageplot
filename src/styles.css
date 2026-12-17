@@ -2579,6 +2579,10 @@ body.miczone-lock #layMicZones{ pointer-events:none; }
     flex-wrap: wrap; gap: 8px 10px; justify-content: flex-end; border-radius: 18px; padding: 10px 12px; box-sizing: border-box; }
   #lockBar .lb-msg { white-space: normal; flex: 1 1 100%; }
   #lockBar button { min-height: 36px; }
+  /* Con un elemento selezionato il pannello (#mPeek, alto --peek-h) occupa la fascia sopra la barra in basso: la barra sale SOPRA il pannello
+     invece di coprirne il titolo e le dimensioni (caccia bug 17/12/2026, M-1: 81 px su 118, 65 % del pannello nascosto). Stesso schema di #primoPasso2 e #invitoCasa. */
+  body.m-has-sel:not(.props-expanded) #lockBar { bottom: calc(var(--peek-h) + 53px + env(safe-area-inset-bottom, 0px) + 8px); }
+  body.m-has-sel.props-expanded #lockBar { bottom: calc(var(--drawer-h) + var(--peek-h) + 53px + env(safe-area-inset-bottom, 0px) + 8px); }
 }
 @media (min-width:520px) and (max-width:880px){ #lockBar { flex-wrap: nowrap; align-items: center; } #lockBar .lb-msg { flex: 1 1 auto; } }   /* orizzontale: una riga sola */
 /* Editor (sessione live): il tool resta usabile (toolbar visibile), barra in BASSO per non coprirla */

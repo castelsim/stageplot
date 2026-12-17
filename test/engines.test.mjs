@@ -41000,6 +41000,15 @@ t("Barra «Progetto bloccato» su telefono: sopra la barra in basso, a capo, pul
   ok(/#lockBar \.lb-msg \{ white-space: normal; flex: 1 1 100%/.test(stylesCss), "il messaggio può andare a capo");
   ok(/#lockBar b \{[^}]*margin-right: \.3em/.test(stylesCss), "spazio fra «bloccato» e «—»");
 });
+t("Barra «Progetto bloccato» su telefono: con un elemento selezionato sale SOPRA il pannello #mPeek (e sopra il cassetto aperto), sul computer non cambia (caccia bug 17/12/2026, M-1)", () => {
+  const chiuso = /body\.m-has-sel:not\(\.props-expanded\) #lockBar \{ bottom: calc\(var\(--peek-h\) \+ 53px \+ env\(safe-area-inset-bottom, 0px\) \+ 8px\); \}/.test(stylesCss);
+  const aperto = /body\.m-has-sel\.props-expanded #lockBar \{ bottom: calc\(var\(--drawer-h\) \+ var\(--peek-h\) \+ 53px \+ env\(safe-area-inset-bottom, 0px\) \+ 8px\); \}/.test(stylesCss);
+  ok(chiuso, "pannello chiuso: bottom = altezza del pannello + barra in basso + 8 px");
+  ok(aperto, "cassetto aperto: bottom comprende anche --drawer-h");
+  /* le due regole stanno dentro @media (max-width:880px): sul computer #lockBar resta a bottom: 26px */
+  const i = stylesCss.indexOf("body.m-has-sel:not(.props-expanded) #lockBar"), ini = stylesCss.lastIndexOf("@media (max-width:880px){", i);
+  ok(i > 0 && ini > stylesCss.indexOf("#lockBar { position: fixed; left: 50%; bottom: 26px;") && stylesCss.indexOf("\n}\n", ini) > i, "regole dentro il @media dello schermo stretto");
+});
 t("Maniglie di pedane e oggetti sugli angoli e sui lati veri (margine 0), stessa misura di prima; riquadro a 2 px", () => {
   reset();
   const pd = add("pedana", 400, 400, { w: 200, d: 100 }), hs = A.hSize(3.25), hg = A.hSize(7.5);
