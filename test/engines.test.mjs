@@ -3352,7 +3352,7 @@ t("lifecycle cloud: snapshot immutabile, revision guard e cambio progetto fail-c
   const conflictFlow = appjs.slice(appjs.indexOf('querySelector("#cbLoad")'), appjs.indexOf('querySelector("#cbCopy")'));
   ok(conflictFlow.includes("conflictSnapshot=docToJSON()") && conflictFlow.includes("venueImageBundleSig()!==conflictVenueSig"),
     "il load del conflitto non sostituisce edit o bitmap cambiati durante la GET");
-  ok(conflictFlow.includes('select("data,title,updated_at,venue_image,is_locked")') &&
+  ok(conflictFlow.includes('select("data,title,updated_at,venue_image,is_locked,deleted_at")') &&
     conflictFlow.includes("applyProjLock(!!r.data.is_locked)") &&
     conflictFlow.includes("persistLocalState(true)"),
   "la risoluzione del conflitto applica e persiste anche il lock autorevole");
@@ -36998,7 +36998,7 @@ t("Lotto 6 (E-1): la ricerca per titolo ignora maiuscole e accenti, vuole ogni p
 });
 t("Lotto 6 (E-1): l'elenco ha ricerca (da PROGETTI_RICERCA_MIN progetti), titolo intero nel tooltip su due righe, azioni che vanno a capo sul telefono", () => {
   ok(/id="cloudCerca"/.test(srcUX) && /progettiFiltra\(cloudProjects, cloudCerca\)/.test(srcUX), "casella e filtro nel rendering");
-  ok(/cloudProjects\.length>=PROGETTI_RICERCA_MIN/.test(srcUX), "la casella compare solo con abbastanza progetti");
+  ok(/cloudProjects\.length\+cloudCestino\.length\)>=PROGETTI_RICERCA_MIN/.test(srcUX), "la casella compare solo con abbastanza progetti");
   ok(/class="cloudTitolo" title="'\+esc\(p\.title/.test(srcUX), "titolo completo nel tooltip");
   ok(/\.cloudTitolo\{[^}]*-webkit-line-clamp:2/.test(stylesCss), "due righe al massimo (17/11, 2° passo: poi troncamento al centro)");
   ok(/\.cloudTitolo\{[^}]*overflow-wrap:break-word/.test(stylesCss) && !/\.cloudTitolo\{[^}]*overflow-wrap:anywhere/.test(stylesCss), "non si spezza a metà parola");
@@ -49186,17 +49186,36 @@ t("Lotto 6 Cestino: funzioni pure (data, nel Cestino, selezione, avvisi)", () =>
   eq(av.bloccati.map((p) => p.id), ["3"], "bloccati: a parte, anche se hanno un link");
   eq(A.selezioneAvvisi(undefined), { conLink: [], bloccati: [] }, "senza lista: vuoti");
 });
-t("Lotto 6 Cestino: ogni salvataggio e ogni scrittura sul progetto filtra deleted_at; aprire un cestinato non si può", () => {
-  const cloud = appjs.slice(appjs.indexOf("function saveProject"), appjs.indexOf("function ripristinaProgetto"));
-  const ups = cloud.split('sb.from("stageplot_projects").update(').slice(1);
-  ok(ups.length >= 4, "scritture sul progetto trovate: " + ups.length);
-  const senza = ups.filter((u) => !/^[\s\S]{0,260}\.is\("deleted_at",null\)/.test(u) && !/\{share_token:null\}/.test(u.slice(0, 40)));
-  eq(senza.length, 0, "ogni update(...) ha .is(\"deleted_at\",null) (salvo la revoca del link, che deve passare sempre)");
+t("Lotto 6 Cestino: OGNI update su stageplot_projects (salvataggio, titolo, lucchetto, link) filtra deleted_at; aprire un cestinato non si può", () => {
+  const tutti = appjs.split('sb.from("stageplot_projects").update(').slice(1);
+  ok(tutti.length >= 6, "scritture update trovate in tutta l'app: " + tutti.length);
+  const senza = tutti.filter((u) => !/^[\s\S]{0,300}\.(is\("deleted_at",null\)|not\("deleted_at","is",null\))/.test(u) && !/^\{share_token:null\}\)\.eq\("id",id\)/.test(u));
+  eq(senza.length, 0, "ogni update(...) ha il filtro su deleted_at (salvo la revoca del link, che deve passare sempre): " + senza.map((u) => u.slice(0, 50)).join(" | "));
+  ok(/update\(fields\)\.eq\("id",id\)\.eq\("updated_at",expected\)\.is\("deleted_at",null\)/.test(appjs), "updateProjectMetadataCas (lucchetto, token, chiave) filtra deleted_at");
   const op = appjs.slice(appjs.indexOf("function openProject"), appjs.indexOf("function openProject") + 900);
   ok(/\.eq\("id",id\)\.is\("deleted_at",null\)\.single\(\)/.test(op), "openProject filtra deleted_at");
-  ok((appjs.match(/function staccaCestinato\(\)\{[\s\S]{0,260}detachCloudDoc\(\)/g) || []).length === 1, "staccaCestinato stacca il documento");
-  ok(/select\("id,updated_at,deleted_at"\)\.eq\("id",probeId\)/.test(appjs) && /deleted_at\)\{ staccaCestinato\(\)/.test(appjs), "la verifica prima del salvataggio guarda deleted_at");
-  ok(/select\("id,updated_at,deleted_at"\)\.eq\("id",targetId\)/.test(appjs) && /chk\.data\.deleted_at\)\{ staccaCestinato\(\)/.test(appjs), "il ramo «zero righe» guarda deleted_at: mai ricreare in silenzio");
+  ok(/select\("id,updated_at,deleted_at"\)\.eq\("id",probeId\)/.test(appjs) && /deleted_at\)\{ staccaCestinato\(probeId\)/.test(appjs), "la verifica prima del salvataggio guarda deleted_at");
+  ok(/select\("id,updated_at,deleted_at"\)\.eq\("id",targetId\)/.test(appjs) && /chk\.data\.deleted_at\)\{ staccaCestinato\(targetId\)/.test(appjs), "il ramo «zero righe» guarda deleted_at");
+  ok(/updated_at,is_locked,deleted_at/.test(appjs) && /r\.data\.deleted_at\)\{ exitConflict\(\); staccaCestinato/.test(appjs), "avvio e «Carica la versione più recente» guardano deleted_at (D5)");
+});
+t("Lotto 6 Cestino (D1): dopo lo stacco l'autosave NON fa INSERT; la barra offre Ripristina o «Continua come progetto nuovo»", () => {
+  const sp = appjs.slice(appjs.indexOf("function saveProject(onSaved, silent, lockHeld)") >= 0 ? appjs.indexOf("function saveProject(onSaved, silent, lockHeld)") : appjs.indexOf("function saveProject("), appjs.indexOf("function saveProject(") + 20000);
+  const iG = sp.indexOf("cestinoDocAttivo()"), iIns = sp.indexOf('sb.from("stageplot_projects").insert({ user_id:targetUserId');
+  ok(iG > 0 && iIns > iG, "la guardia del Cestino sta PRIMA di ogni insert");
+  ok(/if\(!cloudCurrentId && cestinoDocAttivo\(\)\)\{[^}]*done\(null, "cestino"\)/.test(sp), "senza aggancio e documento nel Cestino: done(null,\"cestino\"), mai INSERT");
+  ok(/motivo==="cestino"\)\{[\s\S]{0,300}setDocState\("local"\)[\s\S]{0,120}resolveCloudFlush\(false\)/.test(appjs), "cloudAutosaveNow: nessun retry né pastiglia rossa");
+  const fn = appjs.slice(appjs.indexOf("function documentoNelCestino"), appjs.indexOf("function documentoNelCestino") + 500);
+  ok(/detachCloudDoc\(\)/.test(fn) && /cloudCestinoDoc=\{id:id, epoch:/.test(fn) && /cestinoBarraMostra\(\)/.test(fn), "documentoNelCestino: stacca, segna lo stato, mostra la barra");
+  ok(/cestinaProgetto[\s\S]{0,2500}documentoNelCestino\(id,/.test(appjs.slice(appjs.indexOf("function cestinaProgetto(id)"))), "il progetto aperto cestinato dall'elenco passa dallo stato");
+  ok(/function cestinoDocAttivo\(\)\{ return !!cloudCestinoDoc && cloudCestinoDoc\.epoch===\(window\.__docEpoch\|\|0\); \}/.test(appjs), "lo stato vale per l'epoca del documento (Nuovo/Apri lo spengono)");
+  ok(/id="cbcRipristina"/.test(appjs) && /id="cbcNuovo"/.test(appjs) && /cloudCestinoDoc=null; cestinoBarraTogli\(\);\s*if\(window\.scheduleCloudAutosave\)/.test(appjs), "l'INSERT parte solo da «Continua come progetto nuovo»");
+});
+t("Lotto 6 Cestino (D2, D3): il singolo ripete la guardia del lucchetto nella query; «per sempre» controlla le righe", () => {
+  const dp = appjs.slice(appjs.indexOf("function cestinaProgetto(id)"), appjs.indexOf("function cestinaProgetto(id)") + 1500);
+  ok(/\.is\("deleted_at",null\)\.eq\("is_locked",false\)\.select\("id"\)/.test(dp), "singolo: .eq(\"is_locked\",false)");
+  ok(/lista\.nonSpostato/.test(dp), "0 righe: messaggio");
+  const ep = appjs.slice(appjs.indexOf("function eliminaPerSempre"), appjs.indexOf("function eliminaPerSempre") + 1800);
+  ok(/\.delete\(\)\.eq\("id",id\)\.not\("deleted_at","is",null\)\.select\("id"\)/.test(ep) && /lista\.nonEliminato/.test(ep), "per sempre: select(id) e messaggio a 0 righe");
 });
 t("Lotto 6 Cestino: ripristino, elenco e vista del Cestino", () => {
   ok(/update\(\{deleted_at:null\}\)\.eq\("id",id\)\.not\("deleted_at","is",null\)/.test(appjs), "ripristina scrive deleted_at=null solo se è nel Cestino");

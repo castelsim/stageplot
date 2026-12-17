@@ -891,5 +891,11 @@
   "lista.bloccatoPerSempre": "Il progetto è bloccato: sbloccalo prima di eliminarlo.",
   "lista.cestinoNota": "Il Cestino non si svuota da solo: ripristina o elimina per sempre quando vuoi.",
   "lista.linkSpentoCestino": "link spento finché è nel Cestino",
-  "lista.nessunTitolo": "Nessun progetto con «{q}» nel titolo."
+  "lista.nessunTitolo": "Nessun progetto con «{q}» nel titolo.",
+  "lista.barraCestino": "Questo progetto è nel Cestino.",
+  "lista.barraCestinoSpiega": "Le modifiche restano su questo dispositivo.",
+  "lista.continuaNuovo": "Continua come progetto nuovo",
+  "lista.nuovoCreato": "✓ Creato come progetto nuovo.",
+  "lista.nonSpostato": "Non spostato: il progetto è bloccato o è già cambiato altrove. Elenco aggiornato.",
+  "lista.nonEliminato": "Nessun progetto cancellato: è stato ripristinato altrove o è bloccato, e resta dov'è. Elenco aggiornato."
 }

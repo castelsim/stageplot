@@ -5181,6 +5181,11 @@ body:not(.f-liste):not(.f-esporta) :is(#pdfScelte, #pdfInMissing, #pdfZipBox, #p
 .cloudSelBarra .btn{min-height:44px;padding:0 18px}
 .cloudSelBtn{border:1px solid var(--border-strong);background:var(--surface);color:var(--text-2);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;min-height:32px}
 @media (max-width:600px){ .cloudSelBtn{min-height:40px} }
+#cestinoBar{position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:200;max-width:min(560px,calc(100vw - 24px));display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;background:var(--surface);color:var(--text);border:1px solid var(--warning);border-radius:12px;box-shadow:var(--elev-3,0 6px 24px rgba(0,0,0,.25));font-size:13px}
+#cestinoBar .cb-msg{flex:1 1 220px}
+#cestinoBar button{appearance:none;font:inherit;font-size:13px;font-weight:600;padding:7px 13px;border-radius:8px;cursor:pointer;flex:none;min-height:36px}
+#cestinoBar #cbcRipristina{background:var(--accent);border:1px solid var(--accent);color:var(--text-on-accent)}
+#cestinoBar #cbcNuovo{background:var(--surface);border:1px solid var(--border);color:var(--text)}
 </style>
 <!-- Libreria icone SVG (~1,7 MB) estratta dal monolite e caricata ASYNC per l'LCP: non blocca il primo render; popola LIB_ICONS e fa re-render quando arriva -->
 <script async src="/icons.js"></script>

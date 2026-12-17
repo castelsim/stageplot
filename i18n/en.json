@@ -891,5 +891,11 @@
   "lista.bloccatoPerSempre": "The project is locked: unlock it before deleting it.",
   "lista.cestinoNota": "The Trash does not empty itself: restore or delete forever whenever you like.",
   "lista.linkSpentoCestino": "link off while in Trash",
-  "lista.nessunTitolo": "No project with “{q}” in the title."
+  "lista.nessunTitolo": "No project with “{q}” in the title.",
+  "lista.barraCestino": "This project is in the Trash.",
+  "lista.barraCestinoSpiega": "Your changes stay on this device.",
+  "lista.continuaNuovo": "Continue as a new project",
+  "lista.nuovoCreato": "✓ Created as a new project.",
+  "lista.nonSpostato": "Not moved: the project is locked or has already changed elsewhere. List refreshed.",
+  "lista.nonEliminato": "Nothing was removed: it was restored elsewhere or is locked, and stays where it is. List refreshed."
 }
