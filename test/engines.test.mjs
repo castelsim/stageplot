@@ -6890,18 +6890,18 @@ t("match forte (nome/chiave/alias) prima del match di sola categoria", () => {
 /* 18/12/2026 (segnalazione di Simone): «tom» trovava Batteria, uno stroboscopio (At-OM-ic) e una pedaliera. I singoli strumenti devono trovarsi:
    se esistono a sé escono primi, se stanno dentro un composto esce il composto con «contiene: …», e una query corta non pesca a metà parola. */
 t("ricerca rapida: 'tom' → Batteria, senza il rumore a metà parola (Atomic, pedaliera)", () => {
-  const k = qaKeys("tom"); ok(k[0] === "batteria", "primo = " + k[0]);
+  const k = qaKeys("tom"); ok(k[0] === "tomR" && k[1] === "floorR" || k[0] === "tomR", "primo = " + k[0]); ok(k.indexOf("batteria") > 0, "la Batteria resta dopo il Tom");
   ok(k.indexOf("stroboatomic") === -1, "Atomic esce ancora per 'tom'");
   ok(k.indexOf("pedaliera") === -1, "la pedaliera esce ancora per 'tom'");
 });
 t("ricerca rapida: sinonimi dei pezzi della batteria → Batteria", () => {
   ["tom", "tom-tom", "floor tom", "kick", "bass drum", "hi-hat", "hihat", "charleston", "ride", "crash", "cassa"].forEach(q => ok(qaKeys(q).indexOf("batteria") > -1, "'" + q + "' non trova la Batteria: " + JSON.stringify(qaKeys(q))));
-  ok(qaKeys("kick")[0] === "batteria", "'kick' non mette la Batteria per prima");
-  ok(qaKeys("tomtom")[0] === "batteria", "'tomtom' non mette la Batteria per prima");
+  ok(qaKeys("kick")[0] === "kickR" && qaKeys("kick").indexOf("batteria") === 1, "'kick': prima la Cassa, subito dopo la Batteria");
+  ok(qaKeys("tomtom")[0] === "tomR", "'tomtom' non mette il Tom per primo");
 });
 t("ricerca rapida: i pezzi che esistono a sé escono primi", () => {
   ok(qaKeys("rullante")[0] === "rullante", "rullante"); ok(qaKeys("snare")[0] === "rullante", "snare");
-  ok(qaKeys("timpani")[0] === "timpani", "timpani"); ok(qaKeys("timpano")[0] === "timpani", "timpano");
+  ok(qaKeys("timpani")[0] === "timpani", "timpani"); ok(qaKeys("timpano").indexOf("timpani") > -1, "timpano trova anche il set");
   ok(qaKeys("glock")[0] === "glockenspiel", "glock"); ok(qaKeys("grancassa")[0] === "grancassa", "grancassa");
   ok(qaKeys("conga")[0] === "conga", "conga"); ok(qaKeys("bongo")[0] === "bongos", "bongo");
 });
@@ -6915,6 +6915,34 @@ t("ricerca rapida: «contiene» dice quale pezzo dell'elemento composto si è ce
 t("ricerca rapida: i risultati a metà parola non scavalcano né accompagnano quelli veri per le query corte", () => {
   ["tom", "kick", "ride"].forEach(q => A.__qaSearch(q).forEach(r => ok(A._deacc(r.nome).split(/[^a-z0-9]+/).concat([String(r.k||"")]).some(w => w.indexOf(q) === 0) || A.TYPES[r.k] && A._deacc((A.TYPES[r.k].alias || "")).indexOf(q) > -1, "'" + q + "' → " + r.nome + " è un match a metà parola")));
   ok(qaKeys("flex")[0] !== undefined && qaKeys("flexa")[0] === "flexaton", "'flexa' deve dare il Flexaton (cede/primo non toccati)");
+});
+/* 18/12/2026, lotto 2: i pezzi singoli (quelli di «Dividi in elementi») si cercano e si posano da soli nella ricerca rapida, sopra la Batteria. */
+t("ricerca rapida: il pezzo singolo esce PRIMA della Batteria che lo contiene", () => {
+  const primo = { "tom": "tomR", "tom-tom": "tomR", "tomtom": "tomR", "floor tom": "floorR", "floor": "floorR", "kick": "kickR", "bass drum": "kickR", "cassa": "kickR",
+    "hi-hat": "hihatKR", "hihat": "hihatKR", "charleston": "hihatKR", "crash": "crashR", "ride": "rideR", "quinto": "quinto", "tumba": "tumba" };
+  Object.keys(primo).forEach(q => { const r = qaKeys(q); eq(r[0], primo[q], "'" + q + "' → " + JSON.stringify(r)); });
+  ["tom", "floor tom", "kick", "hi-hat", "crash", "ride"].forEach(q => { const r = qaKeys(q); ok(r.indexOf("batteria") > 0, "'" + q + "': la Batteria resta subito dopo: " + JSON.stringify(r)); });
+  ok(qaKeys("cassa").indexOf("grancassa") > -1, "'cassa' trova ancora la Gran cassa");
+  ["timpano", "timpani"].forEach(q => { const r = qaKeys(q); ok(r.indexOf("timp81R") > -1 && r.indexOf("timpani") > -1, "'" + q + "' deve dare i timpani singoli E il set: " + JSON.stringify(r)); });
+  eq(qaKeys("rullante")[0], "rullante"); eq(qaKeys("conga")[0], "conga"); eq(qaKeys("grancassa")[0], "grancassa");
+});
+t("pezzi singoli nella ricerca rapida: sono fuori dal pannello catalogo (catalog:false resta)", () => {
+  ["tomR", "floorR", "kickR", "hihatKR", "crashR", "rideR", "timp81R", "quinto", "tumba"].forEach(ty => eq(A.TYPES[ty].catalog, false, ty));
+  ok(!A.searchKeys || ["tomR", "kickR", "hihatKR"].every(ty => A.__spSearch("tom").concat(A.__spSearch("kick"), A.__spSearch("hi-hat")).every(e => e.k !== ty)), "il pannello catalogo non deve mostrare i pezzi singoli");
+});
+t("pezzi singoli posati da soli: misura, etichetta, disegno e canale come con «Dividi in elementi»", () => {
+  const prove = { tomR: ["Tom", 1], floorR: ["Floor tom", 1], kickR: ["Cassa", 1], hihatKR: ["Hi-hat", 1], crashR: ["Crash", 1], rideR: ["Ride", 1], timp81R: ["Timpano", 0], quinto: ["Quinto", 1], tumba: ["Tumba", 1] };
+  Object.keys(prove).forEach(ty => {
+    reset(); const it = add(ty, 300, 300), T = A.TYPES[ty];
+    eq(it.w, T.w, ty + ": larghezza del tipo"); eq(it.d, T.d, ty + ": profondità del tipo");
+    eq(it.label, prove[ty][0] + " 1", ty + ": etichetta con il nome pieno numerato");
+    const svg = String(T.draw(it) || ""); ok(svg.length > 20, ty + ": si disegna");
+    eq(chans(it).length, prove[ty][1], ty + ": canali");
+  });
+});
+t("pezzi singoli: «Dividi in elementi» della Batteria produce ancora gli stessi tipi", () => {
+  const ex = A.explodeBatteria({ type: "batteria", parts: { mus: true, stool: true } }).map(x => x.type);
+  ["kickR", "snareR", "tomR", "hihatKR", "crashR", "stoolR"].forEach(ty => ok(ex.indexOf(ty) > -1, "manca " + ty));
 });
 t("le 3 varianti di stage box restano tutte raggiungibili con una parola sola", () => {
   const nomi = A.__qaSearch("stagebox").map(r => r.nome);
