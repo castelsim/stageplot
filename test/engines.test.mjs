@@ -6887,6 +6887,35 @@ t("match forte (nome/chiave/alias) prima del match di sola categoria", () => {
   ok(qaKeys("mic").indexOf("micover") > -1, "'mic' perde l'overhead di sezione");
   ok(qaKeys("console").indexOf("mixer") === 0, "'console' non mette per primo la console/mixer");
 });
+/* 18/12/2026 (segnalazione di Simone): «tom» trovava Batteria, uno stroboscopio (At-OM-ic) e una pedaliera. I singoli strumenti devono trovarsi:
+   se esistono a sé escono primi, se stanno dentro un composto esce il composto con «contiene: …», e una query corta non pesca a metà parola. */
+t("ricerca rapida: 'tom' → Batteria, senza il rumore a metà parola (Atomic, pedaliera)", () => {
+  const k = qaKeys("tom"); ok(k[0] === "batteria", "primo = " + k[0]);
+  ok(k.indexOf("stroboatomic") === -1, "Atomic esce ancora per 'tom'");
+  ok(k.indexOf("pedaliera") === -1, "la pedaliera esce ancora per 'tom'");
+});
+t("ricerca rapida: sinonimi dei pezzi della batteria → Batteria", () => {
+  ["tom", "tom-tom", "floor tom", "kick", "bass drum", "hi-hat", "hihat", "charleston", "ride", "crash", "cassa"].forEach(q => ok(qaKeys(q).indexOf("batteria") > -1, "'" + q + "' non trova la Batteria: " + JSON.stringify(qaKeys(q))));
+  ok(qaKeys("kick")[0] === "batteria", "'kick' non mette la Batteria per prima");
+  ok(qaKeys("tomtom")[0] === "batteria", "'tomtom' non mette la Batteria per prima");
+});
+t("ricerca rapida: i pezzi che esistono a sé escono primi", () => {
+  ok(qaKeys("rullante")[0] === "rullante", "rullante"); ok(qaKeys("snare")[0] === "rullante", "snare");
+  ok(qaKeys("timpani")[0] === "timpani", "timpani"); ok(qaKeys("timpano")[0] === "timpani", "timpano");
+  ok(qaKeys("glock")[0] === "glockenspiel", "glock"); ok(qaKeys("grancassa")[0] === "grancassa", "grancassa");
+  ok(qaKeys("conga")[0] === "conga", "conga"); ok(qaKeys("bongo")[0] === "bongos", "bongo");
+});
+t("ricerca rapida: «contiene» dice quale pezzo dell'elemento composto si è cercato", () => {
+  const C = A.__qaContiene;
+  eq(C("batteria", "tom"), "tom"); eq(C("batteria", "tom-tom"), "tom"); eq(C("batteria", "kick"), "cassa"); eq(C("batteria", "cassa"), "cassa");
+  eq(C("batteria", "snare"), "rullante"); eq(C("batteria", "hi"), "hi-hat"); eq(C("percussioni", "congas"), "congas");
+  eq(C("batteria", "batteria"), ""); eq(C("batteria", "xyz"), ""); eq(C("tastiera", "tom"), "");
+  eq(C("batteria", "om"), "", "mai a metà parola");
+});
+t("ricerca rapida: i risultati a metà parola non scavalcano né accompagnano quelli veri per le query corte", () => {
+  ["tom", "kick", "ride"].forEach(q => A.__qaSearch(q).forEach(r => ok(A._deacc(r.nome).split(/[^a-z0-9]+/).concat([String(r.k||"")]).some(w => w.indexOf(q) === 0) || A.TYPES[r.k] && A._deacc((A.TYPES[r.k].alias || "")).indexOf(q) > -1, "'" + q + "' → " + r.nome + " è un match a metà parola")));
+  ok(qaKeys("flex")[0] !== undefined && qaKeys("flexa")[0] === "flexaton", "'flexa' deve dare il Flexaton (cede/primo non toccati)");
+});
 t("le 3 varianti di stage box restano tutte raggiungibili con una parola sola", () => {
   const nomi = A.__qaSearch("stagebox").map(r => r.nome);
   ["Stage box 8", "Stage box 16", "Stage box 24"].forEach(n => ok(nomi.indexOf(n) > -1, "manca " + n));

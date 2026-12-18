@@ -4686,7 +4686,8 @@ var TYPES = {
              draw:function(){ var s='<polyline class="plex" points="-125,52 -125,-22 -62,-52 62,-52 125,-22 125,52"/>';
                [[-125,-22],[-62,-52],[62,-52],[125,-22]].forEach(function(p){ s+=circ(p[0],p[1],2.5,'ic fill'); });
                return s; }},
-  rullante: {nome:"Rullante", dim:"su stand · Ø36", cat:"Batteria e percussioni", sub:"Pezzi singoli", w:46,d:46,
+  rullante: {nome:"Rullante", dim:"su stand · Ø36", cat:"Batteria e percussioni", sub:"Pezzi singoli", qaPrimo:"rullante snare", w:46,d:46,   /* 18/12/2026: «snare» e «rullante» danno prima il rullante da solo, poi la Batteria che lo contiene */
+            
              draw:function(){ return drum(0,0,18)+circ(0,21,2.5,'ic fill')+circ(-18,-11,2.5,'ic fill')+circ(18,-11,2.5,'ic fill'); }},
   percussioni:{nome:"Percussionista", dim:"congas, bongos, chimes · componibile", cat:"Batteria e percussioni", sub:"Percussioni", w:122,d:89,
              draw:function(it){ return drawPercussioni(it); }},
@@ -5520,7 +5521,7 @@ var SEARCH_ALIAS = {
      distanza con «ampli», «amplificatore», «bass cab». */
   bassamp:"amplificatore amplificatori bass cab",
   comboamp:"amplificatore amplificatori gtr cab guitar cab", stack:"amplificatore amplificatori",
-  batteria:"drummer batterista batteristi kick cassa charleston hi hat hihat piatti tom tamburo dr drs drms drum kit drumkit bd sn snr sd hh ft oh cym crash ride",
+  batteria:"drummer batterista batteristi kick cassa charleston hi hat hihat piatti tom tamburo dr drs drms drum kit drumkit bd sn snr sd hh ft oh cym crash ride tom-tom tomtom floor tom rullante snare bass drum hi-hat charley cymbal",
   batteristaR:"drummer batteristi dr drs drms", musBatteria:"drummer batterista batteristi",
   tastiera:"tastierista tastieristi keyboardist kb kys keys", doppiatastiera:"tastierista tastieristi keyboardist",
   direttore:"conductor maestro concertatore",   /* 25/09: «cond» dava solo il Moderatore (conduttore), chi disegnava un'orchestra non trovava il direttore */
@@ -30975,6 +30976,27 @@ function qaHaParola(lista,q){
   if(lista.indexOf("|")>-1) return ("|"+lista+"|").indexOf("|"+q+"|")>-1;
   return (" "+lista+" ").indexOf(" "+q+" ")>-1;
 }
+/* «CONTIENE» (18/12/2026, segnalazione di Simone: «se cerco i singoli strumenti devo poterli trovare»): un elemento composto
+   (la Batteria, il Percussionista, i Timpani) ha dentro dei pezzi che l'utente chiama per nome: «tom», «cassa», «hi-hat».
+   Cercandoli, esce l'elemento composto con la dicitura «contiene: tom». Ogni parte = [etichetta, sinonimi italiani e inglesi].
+   Il pezzo che esiste anche come elemento a sé (Rullante, Conga…) esce comunque primo per nome: qui si elencano solo i pezzi che
+   dentro il composto ci sono e basta. Aggiungere un pezzo = una riga qui, la ricerca e la dicitura lo seguono. */
+var QA_CONTIENE = {
+  batteria:[["tom","tom tom-tom tomtom"], ["floor tom","floor tom"], ["cassa","cassa kick bass drum"], ["rullante","rullante snare"],
+            ["hi-hat","hi-hat hihat hi hat charleston charley"], ["piatti","piatti piatto cymbal"], ["crash","crash"], ["ride","ride"]],
+  percussioni:[["congas","congas conga tumbadora"], ["bongos","bongos bongo"], ["chimes","chimes campanelli"]],
+  timpani:[["timpano","timpano timpani kettledrum"]]
+};
+/* la parte cercata da `q` dentro l'elemento `k`: la q coincide con l'inizio di una parola di un sinonimo (mai a metà: «tom» ≠ «atomic») */
+function qaContieneDi(k, q){
+  var L=QA_CONTIENE[k]; q=_deacc(String(q||"").trim()); if(!L || q.length<2) return "";
+  for(var i=0;i<L.length;i++){
+    var syn=_deacc(L[i][1]);
+    if(qaWordStart(" "+syn, q) && !qaWordStart(_deacc(TYPES[k]&&TYPES[k].nome||""), q)) return L[i][0];
+  }
+  return "";
+}
+window.__qaContiene=qaContieneDi;   /* superficie pura per i test */
 function qaCat(e){ return (e.k && TYPES[e.k] && TYPES[e.k].cat) || e.qaCat || (e.dim||""); }
 /* Nome INGLESE del tipo, dalla stessa fonte del documento in English (DOC_EN_TIPI, «una modifica sola»): «double bass»,
    «bassoon», «lighting truss», «stairs» trovano l'elemento anche senza un alias scritto a mano (22/11/2026, L1 internazionalizzazione).
@@ -31044,6 +31066,9 @@ function qaSearch(q){
     hit.push({e:_qaOpts[i], n:n, r:r});
   }
   hit.sort(function(a,b){ return (((a.e.soloKw&&!(a.e.micVoce&&a.r<0))?1:0)-((b.e.soloKw&&!(b.e.micVoce&&b.r<0))?1:0)) || (a.r-b.r) || (catW(a.e)-catW(b.e)) || a.n.localeCompare(b.n); });   /* soloKw (voci «· stereo», 25/11/2026) in coda: gli 8 posti restano ai risultati di sempre; ECCETTO i modelli di microfono che hanno preso la query per nome (`qaPrimo` PROPRIO, r<0: «shure sm58» dà prima lo Shure SM58, 03/12/2026); le voci stereo ereditano un qaPrimo dal tipo e restano in coda */
+  /* una query corta («tom») sta DENTRO le parole più lunghe («At-OM-ic»): se c'è chi la ha a inizio parola, quelli a metà parola sono rumore e non si mostrano
+     (18/12/2026). Solo la fascia 3–5 (match a metà) — chi cede la query (rango 6) e chi la prende (negativo) restano. */
+  if(q.length<=4 && hit.some(function(x){ return x.r<=2; })) hit=hit.filter(function(x){ return x.r<3 || x.r>5; });
   if(!hit.length){   /* niente di esatto: per somiglianza (refusi), come nella barra del catalogo */
     var ok=[]; for(var k=0;k<_qaOpts.length;k++) if(!(_qaOpts[k].custNo && custEditorAttivo())) ok.push(k);
     return ricercaPerSomiglianza(q, ok.map(function(k){ return _qaAll[k]+" "+_qaEn[k]; }), ok.map(function(k){ return _qaName[k]; })).slice(0,8).map(function(i){ return _qaOpts[ok[i]]; });
@@ -31084,7 +31109,10 @@ function openQuickAdd(sp, cx, cy){
     var ic=document.createElement("span"); ic.className="qa-ico"; ic.innerHTML=qaIcon(e);
     var nm=document.createElement("span"); nm.className="qa-name"; nm.textContent=e.nome;
     var sm=document.createElement("span"); sm.className="qa-pill"; sm.textContent=qaCat(e).split(/,| e |·/)[0].trim();
-    li.appendChild(ic); li.appendChild(nm); li.appendChild(sm);
+    var ct=e.k ? qaContieneDi(e.k, _qaQ) : "";   /* «contiene: tom» sotto il nome, quando la query è un pezzo dell'elemento composto */
+    if(ct){ var nw=document.createElement("span"); nw.className="qa-namewrap"; nm.className+=" qa-name-x"; nm.style.flex="none"; nw.appendChild(nm);
+      var cs=document.createElement("span"); cs.className="qa-sub"; cs.textContent="contiene: "+ct; nw.appendChild(cs); li.appendChild(ic); li.appendChild(nw); li.appendChild(sm); }
+    else { li.appendChild(ic); li.appendChild(nm); li.appendChild(sm); }
     li.addEventListener("mousedown", function(ev){ ev.preventDefault(); pick(e); });
     return li;
   }
@@ -31093,8 +31121,9 @@ function openQuickAdd(sp, cx, cy){
     box.style.top=Math.max(8, Math.min(cy, window.innerHeight-h-10))+"px";
     box.style.left=Math.max(8, Math.min(cx, window.innerWidth-w-10))+"px";
   }
+  var _qaQ="";
   function draw(q){
-    list.innerHTML=""; ghost.textContent=""; _m=qaSearch(q);
+    _qaQ=q; list.innerHTML=""; ghost.textContent=""; _m=qaSearch(q);
     var vuoto=!String(q||"").trim();
     box.classList.toggle("qa-collapsed", vuoto);   /* campo vuoto: resta una barra sottile, senza riquadro vuoto sotto */
     if(vuoto){ fit(); return; }

@@ -24,7 +24,7 @@
      due release nello stesso giorno restano distinguibili in telemetria e supporto. In locale/dev
      resta il placeholder. La sentinella del VALORE è distinta dall'identificatore window.__BUILD_ID__
      così il sed della CI non tocca il nome della variabile. -->
-<script>window.__APP_VERSION__="2026.12.17";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
+<script>window.__APP_VERSION__="2026.12.18";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
 <script>/* Handler globale errori (audit R1): un'eccezione non gestita non deve lasciare l'UI muta.
   Log in console + un avviso discreto (throttled), rassicurando che il lavoro non è andato perso.
   Ignora il rumore: "Script error." cross-origin ed errori di caricamento risorse (img/script/link). */
@@ -990,6 +990,8 @@
   .qa-name{font-size:14px;font-weight:500;color:var(--text,#111827);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
   .qa-pill{flex:none;font-size:10px;font-weight:700;letter-spacing:.03em;color:#8d867b;background:#f3efe9;padding:3px 8px;border-radius:99px;
     max-width:104px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .qa-namewrap{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.25}
+  .qa-sub{font-size:12px;color:var(--text-2,#6b7280);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .qa-item:hover{background:rgba(13,148,136,.06)}
   .qa-item.sel{background:rgba(13,148,136,.09)}
   .qa-item.sel::before{content:"";position:absolute;left:3px;top:7px;bottom:7px;width:3px;border-radius:3px;background:#0d9488}
