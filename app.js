@@ -2921,7 +2921,7 @@ var SEARCH_ALIAS = {
   corista:"vox bgv bv backing vox lead vox",
   rullante:"sn snr sd snare", grancassa:"bd",
   piatto:"cym crash ride", piatticoppia:"cym",
-  percussioni:"congas bongos latin perc set percussioni chimes", conga:"congas tumbadora latin perc",
+  timpani:"timpano timpanista kettledrum", percussioni:"congas bongos latin perc set percussioni chimes", conga:"congas tumbadora latin perc",
   chimes:"chimes mark tree barra campanelli bar chimes wind chimes perc",
   djembe:"djembe djembè percussione africana perc", surdo:"surdo samba batucada percussione brasiliana perc",
   tamburello:"tamburello tamburino tambourine tamb perc", campanaccio:"campanaccio cowbell campana perc",
@@ -29688,6 +29688,8 @@ function autoNumbered(type){ var t=TYPES[type]; if(!t) return false;
    Fallback = TYPES[type].nome; qui SOLO i tipi il cui nome-catalogo (descrittivo) non va bene come etichetta da palco.
    La SIGLA è un'altra cosa: la calcola abbrOf/ABBR_PRO quando il nome è in modalità "Sigla". */
 var INSTR_BASE = {
+  /* pezzi singoli posati da soli (ricerca rapida, 18/12/2026): «Cassa 1», non «Cassa 22" 1» */
+  kickR:"Cassa", hihatKR:"Hi-hat", floorR:"Floor tom", timp51R:"Timpano", timp58R:"Timpano", timp66R:"Timpano", timp74R:"Timpano", timp81R:"Timpano",
   /* leggii ×2 del generatore organico: nome di sezione (un nome per leggio) */
   vln1x2:"Violini I", vln2x2:"Violini II", violax2:"Viole", cellix2:"Violoncelli", cbx2:"Contrabbassi", archi2leggio:"Archi",
   arpa:"Arpa",
@@ -29911,6 +29913,22 @@ function qaContieneDi(k, q){
   return "";
 }
 window.__qaContiene=qaContieneDi;   /* superficie pura per i test */
+/* PEZZI SINGOLI nella ricerca rapida (18/12/2026, Simone: «se cerco i singoli strumenti devo poterli trovare»): i pezzi che escono da
+   «Dividi in elementi» (tom, floor tom, cassa, hi-hat, crash, ride, timpani uno a uno) sono tipi veri ma fuori dal pannello catalogo
+   (`catalog:false`). La ricerca rapida li propone comunque, sopra la Batteria che li contiene; il PANNELLO catalogo non cambia.
+   `qaPrimo` = le query esatte che il pezzo prende davanti a tutti (frasi separate da «|»). Aggiungere un pezzo = una riga qui. */
+var QA_SINGOLI = [
+  {k:"tomR",   kw:"tom tom-tom tomtom batteria", qaPrimo:"tom|tom-tom|tomtom|tom tom"},
+  {k:"floorR", kw:"floor tom batteria", qaPrimo:"floor|floor tom|floor-tom"},
+  {k:"kickR",  kw:"kick cassa batteria bass drum bd", qaPrimo:"kick|bass drum|bd|cassa batteria"},
+  {k:"hihatKR",kw:"hi-hat hihat hi hat charleston charley hh batteria", qaPrimo:"hi-hat|hihat|hi hat|charleston|charley|hh"},
+  {k:"crashR", kw:"crash piatto cymbal batteria", qaPrimo:"crash"},
+  {k:"rideR",  kw:"ride piatto cymbal batteria", qaPrimo:"ride"},
+  {k:"timp51R",kw:"timpano timpani kettledrum singolo"}, {k:"timp58R",kw:"timpano timpani kettledrum singolo"},
+  {k:"timp66R",kw:"timpano timpani kettledrum singolo"}, {k:"timp74R",kw:"timpano timpani kettledrum singolo"},
+  {k:"timp81R",kw:"timpano timpani kettledrum singolo"},
+  {k:"quinto", kw:"conga quinto"}, {k:"tumba", kw:"conga tumba tumbadora"}
+];
 function qaCat(e){ return (e.k && TYPES[e.k] && TYPES[e.k].cat) || e.qaCat || (e.dim||""); }
 /* Nome INGLESE del tipo, dalla stessa fonte del documento in English (DOC_EN_TIPI, «una modifica sola»): «double bass»,
    «bassoon», «lighting truss», «stairs» trovano l'elemento anche senza un alias scritto a mano (22/11/2026, L1 internazionalizzazione).
@@ -29927,6 +29945,10 @@ function qaIndex(){
   _qaSrc=src;
   _qaOpts=(src || Object.keys(TYPES).filter(function(t){ return TYPES[t].catalog!==false; }).map(function(t){ return {k:t, nome:TYPES[t].nome}; }))
     .filter(function(e){ return !e.noQuick; });   /* #15: la ricerca rapida suggerisce solo ELEMENTI, non le liste/azioni (e gli elementi di questo progetto) */
+  QA_SINGOLI.forEach(function(sg){   /* i pezzi singoli fuori catalogo: solo qui, solo se non ci sono già */
+    if(!TYPES[sg.k] || _qaOpts.some(function(o){ return o.k===sg.k; })) return;
+    _qaOpts.push({k:sg.k, nome:TYPES[sg.k].nome, kw:sg.kw, qaPrimo:sg.qaPrimo});
+  });
   _qaName=[]; _qaStrong=[]; _qaAll=[]; _qaEn=[]; _qaCede=[]; _qaPrimo=[]; _qaSecondo=[];
   _qaOpts.forEach(function(e){
     var t=e.k?TYPES[e.k]:null;
