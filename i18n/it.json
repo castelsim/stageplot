@@ -897,5 +897,9 @@
   "lista.continuaNuovo": "Continua come progetto nuovo",
   "lista.nuovoCreato": "✓ Creato come progetto nuovo.",
   "lista.nonSpostato": "Non spostato: il progetto è bloccato o è già cambiato altrove. Elenco aggiornato.",
-  "lista.nonEliminato": "Nessun progetto cancellato: è stato ripristinato altrove o è bloccato, e resta dov'è. Elenco aggiornato."
+  "lista.nonEliminato": "Nessun progetto cancellato: è stato ripristinato altrove o è bloccato, e resta dov'è. Elenco aggiornato.",
+  "motori.attivaCablaggio": "Attiva il cablaggio",
+  "motori.spegniCablaggio": "Spegni il cablaggio",
+  "motori.spegniElettrico": "Spegni l'elettrico",
+  "motori.spegniPM": "Spegni il personal monitor"
 }

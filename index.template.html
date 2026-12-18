@@ -7852,7 +7852,7 @@ function applyVariantState(flat, allowCachedVenue, variantId){
    caso, come progetto vuoto). Qui si rimette ogni bitmap nello state.venue della sua scena (scala, posizione, opacità restano quelle
    del progetto): la strada dopo è identica a quella di un export completo. Niente `venue_image` o non valida → il documento passa
    com'è, senza errori; `venue_image` non entra mai nel progetto. Prende l'oggetto già letto dal file, restituisce quello da dare a prepareDoc. */
-function importaDocumentoDaFile(parsed){ return togliChiaviCondivisione(importaDocumentoDaFileInterno(parsed)); }   /* link fisso (25/11): un file porta il lavoro, mai le chiavi dei link di un altro progetto */
+function importaDocumentoDaFile(parsed){ return motoriSpegniNellaCopia(togliChiaviCondivisione(importaDocumentoDaFileInterno(parsed))); }   /* link fisso (25/11): un file porta il lavoro, mai le chiavi dei link di un altro progetto */
 function importaDocumentoDaFileInterno(parsed){
   if(!parsed || typeof parsed!=="object" || Array.isArray(parsed)) return parsed;
   var haDoc=function(o){ return !!(o && typeof o==="object" && (o._doc===1 || Array.isArray(o.variants))); };
@@ -10280,6 +10280,7 @@ function activatePreparedProject(prepared, opts){
      non deve proseguire come se il documento fosse stato aperto (id cloud, revisione, titolo). */
   if(paloTemporaneoAttivo()) throw new Error(custEditorMsg());
   opts=opts||{};
+  __cabListaAperta=false;   /* la lista Input «aperta» è di sessione e di un solo progetto */
   commitPreparedDoc(prepared);
   window.__docLoadBlocked=null;   /* un documento compatibile aperto esplicitamente sblocca persistenza e cloud */
   /* Un cambio documento è un confine della cronologia: uno snapshot piatto del progetto precedente
@@ -13624,7 +13625,7 @@ function loadFromHash(){
     if(!raw) return false;
     var obj=JSON.parse(raw);
     if(dm) obj.items=sanitizeItems(obj.items);                   /* JSON AI: ripulisci e rendi validi gli elementi */
-    var prepared=prepareDoc(obj);                                /* valida prima di qualsiasi sostituzione */
+    var prepared=prepareDoc(pm ? motoriSpegniNellaCopia(obj) : obj);   /* valida prima di qualsiasi sostituzione; il link condiviso aperto come copia non porta i motori accesi */
     guardDocumentReplacement({reason:pm?"aprire un link condiviso":"aprire un progetto generato",
       title:pm?"Aprire questo stage plot condiviso?":"Aprire il progetto generato?",
       confirmText:"Apri come copia"},function(){
@@ -24778,11 +24779,12 @@ function rfMarkup(esporta){
    personal monitor, multicore/rete, legenda. I DATI (state.cab/elec/mond) non si toccano: riaccesa la
    funzione, il disegno torna identico. Vale solo per il palco dell'editor sul computer:
    - `esporta` (sceneMarkup({espandi:true}), cioè il PNG) e `__cabStatic` (PDF) disegnano come sempre;
-   - il telefono (isMobile) non ha queste funzioni: resta com'era;
+   - il telefono (isMobile) obbedisce alla preferenza come il computer (18/12/2026, Simone dall'iPhone: cavi, distro e kW
+     nel Saggio bambini «e io utente non le ho lavorate»): le funzioni avanzate spente = niente cablaggio disegnato, anche sul telefono;
    - il link condiviso in sola lettura (`viewmode`) mostra i cavi che l'autore ha voluto mostrare: chi guarda non
      ha niente da accendere. */
 function connessioniVisibili(esporta){
-  if(esporta || window.__cabStatic || isMobile()) return true;
+  if(esporta || window.__cabStatic) return true;
   if(document.body.classList.contains("viewmode")) return true;
   return funzOn("conn");
 }
@@ -37333,8 +37335,9 @@ function layerRegistry(){
        allineate). Il vecchio layer unico "cabaudio" non esiste più. */
     { id:"cabin", name:"Input", color:LAYER_COLORS.audioIn,
       active:true,
-      engineOn:!!state.cab.on || state.items.some(function(x){ return x.type==="rxrf"||x.type==="rfant"||x.type==="rfsplit"; }),
-      activate:function(){ cabActivateFlow(); },   /* prima attivazione: motore ON + wizard stage box se servono */
+      engineOn:!!state.cab.on || __cabListaAperta || state.items.some(function(x){ return x.type==="rxrf"||x.type==="rfant"||x.type==="rfsplit"; }),
+      motore:{ on:!!state.cab.on, attiva:cabAccendi, spegni:cabSpegni, ta:"attivaCablaggio", ts:"spegniCablaggio" },
+      activate:function(){ cabActivateFlow("cabin"); },   /* prima attivazione: motore ON + wizard stage box se servono */
       visible:state.cab.showInputs!==false,
       setVisible:function(v){ state.cab.showInputs=v; state.cab.showNet=v; state.rfShow=v; save(); render(); },   /* l'occhio Ingressi governa anche rete e RF (infrastruttura d'ingresso) */
       lockable:true, locked:!!state.cab.lockIn,
@@ -37343,7 +37346,8 @@ function layerRegistry(){
         Object.keys(man).forEach(function(k){ if(String(k).indexOf("mix:")!==0 && String(k).indexOf("ret:")!==0) delete man[k]; });
         selCab=null; __cabRes=null; save(); render(); } },
     { id:"cabout", name:"Output", color:LAYER_COLORS.monitor,
-      active:true, engineOn:!!state.cab.on,
+      active:true, engineOn:!!state.cab.on || __cabListaAperta,
+      motore:{ on:!!state.cab.on, attiva:cabAccendi, spegni:cabSpegni, ta:"attivaCablaggio", ts:"spegniCablaggio" },
       activate:function(){ cabActivateFlow(); },
       visible:state.cab.showReturns!==false,
       setVisible:function(v){ state.cab.showReturns=v; save(); render(); },
@@ -37356,6 +37360,7 @@ function layerRegistry(){
       /* Q2-A: situazionale — compare solo se ci sono mixerini/hub sul palco */
       active:(state.items||[]).some(function(x){ return MON_DIG_NODE[x.type]; }),
       engineOn:!!(state.mond&&state.mond.on),
+      motore:{ on:!!(state.mond&&state.mond.on), spegni:mondSpegni, ts:"spegniPM" },
       activate:function(){ if(state.mond){ state.mond.on=true; state.mond.visible=true; __mondRes=null; save(); render(); } },
       visible:!state.mond || state.mond.visible!==false,
       setVisible:function(v){ if(state.mond) state.mond.visible=v; save(); render(); },
@@ -37365,6 +37370,7 @@ function layerRegistry(){
     /* Elettrico (motore proprio) e Planimetria (sfondo). */
     { id:"elec", name:"Elettrico", color:LAYER_COLORS.elettrico,
       active:true, engineOn:!!state.elec.on,   /* D-L1A: core sempre in lista, clic attiva */
+      motore:{ on:!!state.elec.on, spegni:elecSpegni, ts:"spegniElettrico" },
       activate:function(){ state.elec.on=true; state.elec.visible=true; if(!state.elec.supply) state.elec.supply={kind:"rete",x:0,y:0}; __elecRes=null; save(); render(); },
       visible:state.elec.visible!==false, setVisible:function(v){ state.elec.visible=v; save(); render(); },
       lockable:true, locked:!!state.elec.locked, setLocked:function(v){ state.elec.locked=v; if(v) selElec=null; save(); render(); },
@@ -37971,8 +37977,8 @@ function pruneSolo(){
   /* il pannello possiede solo il SUO solo (pieno): passato al fuoco della riga dei Livelli, è dei Livelli e
      non si spegne più col pannello (prima: tendina della riga aperta su una vista che non c'era più) */
   if(!soloPiantaPiena()) soloPiantaPannello=false;
-  var alive={ cabin:(!!(state.cab&&state.cab.on) || (state.items||[]).some(function(x){ return x.type==="rxrf"||x.type==="rfant"||x.type==="rfsplit"; })),
-              cabout:!!(state.cab&&state.cab.on),
+  var alive={ cabin:(!!(state.cab&&state.cab.on) || __cabListaAperta || (state.items||[]).some(function(x){ return x.type==="rxrf"||x.type==="rfant"||x.type==="rfsplit"; })),
+              cabout:!!(state.cab&&state.cab.on) || __cabListaAperta,
               mond:!!(state.mond&&state.mond.on),
               elec:!!(state.elec&&state.elec.on),
               miczone:(state.items||[]).some(function(x){return x.type==="miczone";}),
@@ -38215,6 +38221,14 @@ function renderLayerRow(L, container){
       var lh2=document.createElement("div"); lh2.className="layer-adv prop-hint"; lh2.textContent="I cavi delle luci appese corrono sull'americana e scendono a terra in un punto solo."; body.appendChild(lh2); }
     var secEl=accKey?document.getElementById(accKey):null;
     if(secEl) body.appendChild(secEl);
+    /* Attiva / Spegni il motore (18/12/2026): «Spegni» rimette `on=false` SENZA cancellare i dati; «Attiva il cablaggio» è il gesto esplicito che prima faceva da solo l'aprire la lista. */
+    if(L.motore && !soloLetturaProgetto()){
+      var ms=document.createElement("div"); ms.className="layer-adv layer-motore";
+      var mb=document.createElement("button"); mb.type="button"; mb.className="adv-btn adv-motore"; mb.setAttribute("data-motore", L.motore.on ? "spegni" : "attiva");
+      var mt=({ attivaCablaggio:uiT("motori.attivaCablaggio"), spegniCablaggio:uiT("motori.spegniCablaggio"), spegniElettrico:uiT("motori.spegniElettrico"), spegniPM:uiT("motori.spegniPM") })[L.motore.on ? L.motore.ts : L.motore.ta];   /* chiavi per intero: il build e il test le cercano così */ mb.textContent=mt; mb.title=mt;
+      mb.addEventListener("click", function(e){ e.stopPropagation(); if(L.motore.on) L.motore.spegni(); else if(L.motore.attiva) L.motore.attiva(); });
+      if(L.motore.on || L.motore.attiva){ ms.appendChild(mb); body.appendChild(ms); }
+    }
     _mkReset();   /* l'azzeramento chiude il corpo: è l'ultima cosa, e chiede conferma */
     container.appendChild(body);
   }
@@ -38818,15 +38832,24 @@ function cabSuggestBoxes(needs){   /* default = una box per cluster, arrotondata
   if(!sizes.length && needs.totIn>0) sizes=[cabStdSize(needs.totIn)];
   return sizes;
 }
-function cabActivateFlow(){
+function cabActivateFlow(layerId){
   /* Aprire il layer mostra la lista e i cavi che ci sono. NON crea collegamenti, NON apre il wizard
      delle stage box (Simone 28/07): «un utente può voler sistemare la Input List senza alcuna
-     intenzione di disegnare i cavi sul palco». Il motore si accende perché la lista stessa ne deriva —
-     ma senza box e senza percorsi manuali non produce nessun cavo.
+     intenzione di disegnare i cavi sul palco». La lista deriva dagli elementi (dal 18/12 il motore NON si accende qui, vedi sotto).
      Il cablaggio si chiede: barra «N non cablati → Collega» in cima alla lista, o fulmine sulla riga. */
-  state.cab.on=true; techAccordionOpen("patch"); __cabRes=null;
-  save(); render();
+  /* 18/12/2026: aprire la lista Input NON accende il motore `cab.on` (Simone: «io utente non le ho lavorate»). La lista si mostra; il cablaggio si accende
+     col pulsante separato «Attiva il cablaggio» (cabAccendi). `__cabListaAperta` tiene la riga come lista aperta, solo in questa sessione. */
+  __cabListaAperta=true; __cabRes=null;
+  if(layerId && typeof apriLayer==="function") apriLayer(layerId);   /* col flag già alzato: il corpo del layer resta aperto e mostra «Attiva il cablaggio» */
+  techAccordionOpen("patch");
+  render();
 }
+var __cabListaAperta=false;
+/* Il gesto esplicito: accende / spegne il cablaggio (cavi, stage box). I DATI (percorsi manuali, ordine) restano: riacceso, il disegno torna com'era. */
+function cabAccendi(){ state.cab.on=true; __cabListaAperta=true; __cabRes=null; save(); render(); }
+function cabSpegni(){ state.cab.on=false; selCab=null; selCabSet={}; __cabRes=null; save(); render(); }
+function elecSpegni(){ state.elec.on=false; selElec=null; __elecRes=null; save(); render(); }
+function mondSpegni(){ if(state.mond) state.mond.on=false; selMond=null; __mondRes=null; save(); render(); }
 var __cabWizSizes=[];
 function openCabBoxWizard(needs){
   var m=document.getElementById("cabModal"); if(!m) return;
@@ -39356,7 +39379,7 @@ function clShow(v){
     } else clReturnFocus=document.getElementById("bChanList");
   }
   clOpen=apro;
-  if(clOpen && !(state.cab&&state.cab.on)){ state.cab.on=true; __cabRes=null; }
+  /* La Channel list NON accende più il cablaggio da sola (18/12/2026): la lista deriva dagli elementi, i cavi si accendono con «Attiva il cablaggio». */
   clRender();
   if(clOpen){ var c=document.getElementById("clClose"); if(c) c.focus(); }
   else if(clReturnFocus && clReturnFocus.focus && document.contains(clReturnFocus) && clReturnFocus.getClientRects().length){
@@ -43516,6 +43539,18 @@ function chiavePerVersione(doc, varId, opz){
 }
 /* Le chiavi dei link appartengono a QUESTO progetto: Duplica, Importa, copia dal link ed export non le portano mai. */
 function togliChiaviCondivisione(o){ if(lfRecord(o)){ delete o.shareLinks; delete o.shareLegacy; } return o; }
+/* COPIE: I MOTORI NON SI EREDITANO (18/12/2026, Simone: «abbiamo detto che devono restare chiuse, a maggior ragione dato che io utente non le ho
+   lavorate in quel progetto»). Un progetto nato da una copia (file, import, «Importa o copia una scena», Duplica, link condiviso aperto come copia)
+   con la preferenza delle funzioni avanzate SPENTA parte con cablaggio, elettrico e personal monitor spenti (`cab.on`, `elec.on`, `mond.on` = false):
+   i DATI dei motori restano, riaccesi tornano. Con la preferenza accesa niente cambia. `o` = documento (variants[].state) o stato piatto; lo
+   modifica sul posto (è sempre una copia appena letta) e lo restituisce. */
+function motoriSpegniNellaCopia(o){
+  if(!o || typeof o!=="object" || (typeof funzOn==="function" && funzOn("conn"))) return o;
+  var spegni=function(st){ if(!st || typeof st!=="object") return; ["cab","elec","mond"].forEach(function(k){ if(st[k] && typeof st[k]==="object" && st[k].on===true) st[k].on=false; }); };
+  if(Array.isArray(o.variants)) o.variants.forEach(function(v){ if(v && typeof v==="object") spegni(v.state); });
+  else spegni(o);
+  return o;
+}
 /* Ripristino di un punto precedente DELLO STESSO progetto: le chiavi create dopo quel punto restano valide (l'unione tiene anche quelle di prima) */
 function unisciChiaviCondivisione(dest, src){
   if(!lfRecord(dest) || !lfRecord(src)) return dest;
@@ -44198,7 +44233,7 @@ function importaFinestra(){
 function docVersioneSola(varId, titolo){
   syncActiveVariant();
   var v=null; VARIANTS.forEach(function(x){ if(x.id===varId) v=x; }); if(!v || !v.state) return null;
-  var st=JSON.parse(JSON.stringify(v.state)); reattachVenueImg(st, v.id);
+  var st=motoriSpegniNellaCopia(JSON.parse(JSON.stringify(v.state))); reattachVenueImg(st, v.id);   /* copia come progetto nuovo: motori spenti se la preferenza lo è (18/12) */
   var tt=String(titolo==null?"":titolo).trim().slice(0,120);
   st.titolo=tt; st.versione=1; st.status="bozza"; delete st.statusAt; delete st.variante; delete st.nataDa; delete st.cosaCambiato; delete st.pdfEsportato; delete st.storico; st.approval={by:"",at:""};
   if(st.venue && st.venue._sameAs!==undefined) delete st.venue._sameAs;
@@ -54984,7 +55019,7 @@ function maybeAskStageSize(explicit){
       if(!authStill(requestUser,requestAuth)) return;
       if(r.error || !r.data){ toast("Duplicazione non riuscita.", true); return; }
       var t=titoloNuovoProgettoScelto(titoloScelto, r.data.title);
-      sb.from("stageplot_projects").insert({ user_id:requestUser, schema_version:SCHEMA_VERSION, title:t, data:togliChiaviCondivisione(typeof senzaNotaPdf==="function"?senzaNotaPdf(r.data.data):r.data.data), venue_image:r.data.venue_image||null, thumbnail:r.data.thumbnail||null }).select("id").single().then(function(w){   /* la copia tiene la planimetria */
+      sb.from("stageplot_projects").insert({ user_id:requestUser, schema_version:SCHEMA_VERSION, title:t, data:motoriSpegniNellaCopia(togliChiaviCondivisione(typeof senzaNotaPdf==="function"?senzaNotaPdf(r.data.data):r.data.data)), venue_image:r.data.venue_image||null, thumbnail:r.data.thumbnail||null }).select("id").single().then(function(w){   /* la copia tiene la planimetria */
         if(!authStill(requestUser,requestAuth)) return;
         if(w.error){ toast("Duplicazione non riuscita: "+w.error.message, true); return; }
         toast("Progetto creato: "+t);

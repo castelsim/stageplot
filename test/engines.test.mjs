@@ -4423,7 +4423,8 @@ t("aprire il layer Input non apre il wizard e non collega niente", () => {
   A.cabActivateFlow();
   eq(JSON.stringify(A.state.cab.manual || {}), primaManual, "nessun collegamento creato aprendo il layer");
   eq(A.state.items.filter(A.cabIsBox).length, 0, "e nessuna stage box aggiunta dal wizard");
-  ok(A.state.cab.on, "il motore si accende: la lista stessa ne deriva");
+  eq(A.state.cab.on, false, "18/12/2026: aprire la lista NON accende il motore (cab.on): la lista deriva dagli elementi, i cavi si chiedono con «Attiva il cablaggio»");
+  A.__cabListaAperta = false;
   ok(appjs.indexOf("openCabBoxWizard(needs); return;") === -1,
      "il wizard non parte più dall'apertura del layer");
 });
@@ -6478,7 +6479,7 @@ t("layer Output: iemant (rack TX in-ear) fa parte della catena", () => {
 });
 
 t("Layer v3: Ingressi/Output sempre in lista, P.M. situazionale, stato motore", () => {
-  reset();
+  reset(); A.__cabListaAperta = false;
   const reg = A.layerRegistry();
   const cin = reg.find(L => L.id === "cabin"), cout = reg.find(L => L.id === "cabout"), el = reg.find(L => L.id === "elec");
   ok(!reg.some(L => L.id === "cabaudio"), "il layer unico cabaudio non esiste piu'");
@@ -33417,10 +33418,15 @@ t("Connessioni spenta: il percorso di PDF e PNG disegna i cavi come prima", () =
   A.__cabStatic = false;
   ok(conFunz(false, {}, () => A.cablingMarkup()).indexOf("cab-line") >= 0, "i motori di disegno usati dal PDF non guardano la funzione");
 });
-t("Connessioni spenta: sul telefono e nel link condiviso il palco è quello di sempre", () => {
+t("Connessioni spenta: il telefono obbedisce come il computer (18/12/2026); il link condiviso mostra i cavi dell'autore", () => {
   palcoConCavi();
-  eq(conFunz(false, { mobile: true }, () => A.sceneMarkup()) === conFunz(true, { mobile: true }, () => A.sceneMarkup()), true, "telefono: spenta = accesa");
-  ok(conFunz(false, { mobile: true }, () => A.sceneMarkup()).indexOf("cab-line") >= 0, "telefono: i cavi si vedono");
+  const telSpento = conFunz(false, { mobile: true }, () => A.sceneMarkup());
+  ["cab-line", "elec-line", "elec-badge", "cab-legend", "net-line"].forEach((c) => ok(telSpento.indexOf(c) < 0, "telefono, spenta: niente «" + c + "»"));
+  ok(!/\d+\/\d+ prese/.test(telSpento), "telefono, spenta: né il badge delle prese (distro, kW)");
+  eq(telSpento === conFunz(false, {}, () => A.sceneMarkup()), true, "telefono spenta = computer spenta");
+  ok(conFunz(true, { mobile: true }, () => A.sceneMarkup()).indexOf("cab-line") >= 0, "telefono, accesa: i cavi si vedono");
+  eq(conFunz(false, { mobile: true }, () => A.connessioniVisibili()), false, "telefono, spenta: connessioniVisibili() = false");
+  eq(conFunz(false, { mobile: true, viewmode: true }, () => A.connessioniVisibili()), true, "telefono + link condiviso: i cavi dell'autore si vedono");
   ok(conFunz(false, { viewmode: true }, () => A.sceneMarkup()).indexOf("cab-line") >= 0, "link condiviso in sola lettura: i cavi si vedono");
   eq(conFunz(false, {}, () => A.connessioniVisibili()), false, "computer, spenta: non visibili");
   eq(conFunz(true, {}, () => A.connessioniVisibili()), true, "computer, accesa: visibili");
@@ -33433,9 +33439,95 @@ t("Connessioni spenta: i cavi coassiali RF spariscono, i coni di copertura resta
   ok(on.indexOf(COAX) >= 0 && on.indexOf(CONO) >= 0, "controllo: con Connessioni accesa ci sono coax e coni");
   ok(off.indexOf(COAX) < 0, "spenta: niente coax");
   ok(off.indexOf(CONO) >= 0 && off.indexOf("rf-layer") >= 0, "spenta: i coni di copertura restano");
-  ok(conFunz(false, { mobile: true }, () => A.sceneMarkup()).indexOf(COAX) >= 0, "telefono: coax visibile");
+  ok(conFunz(false, { mobile: true }, () => A.sceneMarkup()).indexOf(COAX) < 0, "telefono, spenta: niente coax (come il computer)");
+  ok(conFunz(true, { mobile: true }, () => A.sceneMarkup()).indexOf(COAX) >= 0, "telefono, accesa: coax visibile");
   ok(conFunz(false, { viewmode: true }, () => A.sceneMarkup()).indexOf(COAX) >= 0, "link condiviso: coax visibile");
   ok(conFunz(false, {}, () => A.sceneMarkup({ espandi: true })).indexOf(COAX) >= 0, "export: coax visibile");
+});
+/* FUNZIONI AVANZATE CHIUSE NEI PROGETTI (18/12/2026, Simone dall'iPhone nel Saggio bambini: «io utente non le ho lavorate in quel progetto»).
+   2) le copie con la preferenza spenta non ereditano i motori; 3) aprire le liste non accende il cablaggio; 4) «Spegni» rimette on=false senza perdere i dati. */
+console.log("\nFunzioni avanzate chiuse: copie, liste, Spegni:");
+const docMotori = (on) => ({ _doc: 1, active: "V1", variants: [
+  { id: "V1", name: "Versione 1", state: { items: [], cab: { on, manual: { "k": { box: "b1" } }, order: ["a"] }, elec: { on, manual: { x: 1 } }, mond: { on: false } } },
+  { id: "V2", name: "Versione 2", state: { items: [], cab: { on }, elec: { on, supply: { kind: "rete" } } } }] });
+const conPref = (conn, fn) => { const f0 = A.funzOn; A.funzOn = (id) => id === "conn" ? conn : false; try { return fn(); } finally { A.funzOn = f0; } };
+t("Copie: con la preferenza spenta cab/elec/mond partono spenti in ogni scheda, i dati dei motori restano", () => {
+  const d = conPref(false, () => A.motoriSpegniNellaCopia(docMotori(true)));
+  d.variants.forEach((v) => { eq(v.state.cab.on, false, v.id + ": cab.on false"); eq(v.state.elec.on, false, v.id + ": elec.on false"); eq(v.state.mond ? v.state.mond.on : false, false, v.id + ": mond.on false"); });
+  eq(JSON.stringify(d.variants[0].state.cab.manual), '{"k":{"box":"b1"}}', "i percorsi manuali restano");
+  eq(JSON.stringify(d.variants[0].state.cab.order), '["a"]', "l'ordine resta");
+  eq(JSON.stringify(d.variants[1].state.elec.supply), '{"kind":"rete"}', "l'alimentazione resta");
+  const piatto = conPref(false, () => A.motoriSpegniNellaCopia({ items: [], cab: { on: true }, elec: { on: true } }));
+  eq([piatto.cab.on, piatto.elec.on].join(), "false,false", "anche lo stato piatto");
+});
+t("Copie: con la preferenza accesa niente cambia", () => {
+  const d = conPref(true, () => A.motoriSpegniNellaCopia(docMotori(true)));
+  eq(d.variants.map((v) => v.state.cab.on + "/" + v.state.elec.on).join(), "true/true,true/true", "motori com'erano");
+});
+t("Copie: file / import / scena da un altro progetto (importaDocumentoDaFile) arrivano spenti; con preferenza accesa uguali", () => {
+  const spento = conPref(false, () => A.importaDocumentoDaFile(JSON.parse(JSON.stringify(docMotori(true)))));
+  eq(spento.variants.map((v) => v.state.cab.on + "/" + v.state.elec.on).join(), "false/false,false/false", "importato a preferenza spenta");
+  const riga = conPref(false, () => A.importaDocumentoDaFile({ data: JSON.parse(JSON.stringify(docMotori(true))), venue_image: null }));
+  eq(riga.variants.map((v) => v.state.cab.on).join(), "false,false", "la riga del cloud (data + venue_image) si spegne dentro");
+  const acceso = conPref(true, () => A.importaDocumentoDaFile(JSON.parse(JSON.stringify(docMotori(true)))));
+  eq(acceso.variants.map((v) => v.state.cab.on + "/" + v.state.elec.on).join(), "true/true,true/true", "importato a preferenza accesa");
+});
+t("Copie: Duplica come nuovo progetto, Duplica dalla lista e link condiviso passano da motoriSpegniNellaCopia", () => {
+  ok(/function docVersioneSola\([^)]*\)\{[\s\S]{0,400}motoriSpegniNellaCopia\(JSON\.parse\(JSON\.stringify\(v\.state\)\)\)/.test(appjs), "docVersioneSola");
+  ok(/data:motoriSpegniNellaCopia\(togliChiaviCondivisione\(typeof senzaNotaPdf/.test(appjs), "Duplica dalla lista");
+  ok(/prepareDoc\(pm \? motoriSpegniNellaCopia\(obj\) : obj\)/.test(appjs), "link condiviso aperto come copia");
+  ok(/function importaDocumentoDaFile\(parsed\)\{ return motoriSpegniNellaCopia\(/.test(appjs), "file e import");
+  ok(!/function activatePreparedProject\([^)]*\)\{[\s\S]{0,1500}motoriSpegniNellaCopia/.test(appjs), "aprire un progetto esistente (activatePreparedProject) NON li spegne");
+});
+t("Liste: aprire la Channel list non accende il cablaggio, la lista si compone lo stesso e il PDF funziona", () => {
+  palcoConCavi(); A.state.cab.on = false; A.__cabRes = null;
+  A.clShow(true);
+  eq(A.state.cab.on, false, "clShow(true): cab.on resta false");
+  const pl = A.patchList(); ok(pl.rows.length > 0, "la lista Input ha le righe con il cablaggio spento (" + pl.rows.length + ")");
+  eq(A.state.cab.on, false, "patchList non accende nulla");
+  A.clShow(false);
+});
+t("Liste: aprire la lista Input dal layer (cabActivateFlow) non accende cab.on; «Attiva il cablaggio» sì, «Spegni» lo rimette senza perdere i dati", () => {
+  palcoConCavi(); A.state.cab.on = false; A.__cabListaAperta = false; A.__cabRes = null;
+  const man0 = JSON.stringify(A.state.cab.manual);
+  let L = A.layerRegistry().filter((l) => l.id === "cabin")[0];
+  eq(L.engineOn, false, "prima: il layer Input è la riga-invito");
+  A.cabActivateFlow();
+  eq(A.state.cab.on, false, "cabActivateFlow: cab.on resta false");
+  L = A.layerRegistry().filter((l) => l.id === "cabin")[0];
+  eq(L.engineOn, true, "dopo: la lista Input è aperta");
+  eq(L.motore.on, false, "il motore risulta spento");
+  ok(typeof L.motore.attiva === "function", "c'è il pulsante «Attiva il cablaggio»");
+  L.motore.attiva();
+  eq(A.state.cab.on, true, "«Attiva il cablaggio»: cab.on true");
+  L = A.layerRegistry().filter((l) => l.id === "cabin")[0];
+  eq(L.motore.on, true, "ora il motore è acceso");
+  L.motore.spegni();
+  eq(A.state.cab.on, false, "«Spegni il cablaggio»: cab.on false");
+  eq(JSON.stringify(A.state.cab.manual), man0, "i percorsi manuali sono intatti");
+  A.__cabListaAperta = false;
+});
+t("Spegni elettrico e personal monitor: on=false, dati intatti, riaccesi tornano", () => {
+  palcoConCavi();
+  const man0 = JSON.stringify(A.state.elec.manual), feeds0 = JSON.stringify(A.state.elec.feeds || null);
+  let E = A.layerRegistry().filter((l) => l.id === "elec")[0];
+  eq(E.motore.on, true, "elettrico acceso: il pulsante è «Spegni»");
+  E.motore.spegni();
+  eq(A.state.elec.on, false, "elec.on false");
+  eq(JSON.stringify(A.state.elec.manual), man0, "elec.manual intatto");
+  eq(JSON.stringify(A.state.elec.feeds || null), feeds0, "elec.feeds intatto");
+  A.state.mond = A.state.mond || {}; A.state.mond.on = true; A.state.mond.manual = { m: 1 };
+  const M = A.layerRegistry().filter((l) => l.id === "mond")[0];
+  M.motore.spegni();
+  eq(A.state.mond.on, false, "mond.on false"); eq(JSON.stringify(A.state.mond.manual), '{"m":1}', "mond.manual intatto");
+  A.state.elec.on = true;
+  ok(conFunz(true, {}, () => A.sceneMarkup()).indexOf("elec-line") >= 0, "riacceso, i dati tornano a disegnarsi");
+});
+t("Funzioni avanzate chiuse: il sorgente non accende più cab.on nell'apertura delle liste", () => {
+  const i = appjs.indexOf("function clShow(v){"); ok(i > 0, "clShow c'è");
+  ok(!/state\.cab\.on\s*=\s*true/.test(appjs.slice(i, i + 1800)), "clShow non scrive cab.on = true");
+  const j = appjs.indexOf("function cabActivateFlow(layerId){"); ok(j > 0, "cabActivateFlow c'è");
+  ok(!/state\.cab\.on\s*=\s*true/.test(appjs.slice(j, appjs.indexOf("\n}", j))), "cabActivateFlow non scrive cab.on = true");
 });
 t("Connessioni spenta: il filtro è uno solo, in overlayLayerMarkup (non sparso nei motori)", () => {
   const i = appjs.indexOf("function overlayLayerMarkup(esporta){");
@@ -44306,7 +44398,7 @@ t("Link fisso L2 · le chiavi non escono: Duplica come nuovo progetto, export JS
   const imp = A.importaDocumentoDaFile(JSON.parse(JSON.stringify(intero))); eq([imp.shareLinks, imp.shareLegacy], [undefined, undefined], "importa da file");
   const imp2 = A.importaDocumentoDaFile({ data: JSON.parse(JSON.stringify(intero)), venue_image: null }); eq([imp2.shareLinks, imp2.shareLegacy], [undefined, undefined], "importa dalla riga del cloud");
   ok(/togliChiaviCondivisione\(copyData\)/.test(appjs), "copia dal link");
-  ok(/data:togliChiaviCondivisione\(typeof senzaNotaPdf/.test(appjs), "Duplica dalla lista");
+  ok(/data:motoriSpegniNellaCopia\(togliChiaviCondivisione\(typeof senzaNotaPdf/.test(appjs), "Duplica dalla lista");
   ok(/togliChiaviCondivisione\(DOC_EXTRA\);   \/\* link fisso/.test(appjs), "Duplica del progetto bloccato (dupOpenCurrent)");
   ok((appjs.match(/docToJSONFull\(\{senzaLink:true\}\)/g) || []).length === 2, "i due export su file");
   A.DOC_EXTRA = {}; reset();

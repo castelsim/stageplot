@@ -897,5 +897,9 @@
   "lista.continuaNuovo": "Continue as a new project",
   "lista.nuovoCreato": "✓ Created as a new project.",
   "lista.nonSpostato": "Not moved: the project is locked or has already changed elsewhere. List refreshed.",
-  "lista.nonEliminato": "Nothing was removed: it was restored elsewhere or is locked, and stays where it is. List refreshed."
+  "lista.nonEliminato": "Nothing was removed: it was restored elsewhere or is locked, and stays where it is. List refreshed.",
+  "motori.attivaCablaggio": "Turn on cabling",
+  "motori.spegniCablaggio": "Turn off cabling",
+  "motori.spegniElettrico": "Turn off power",
+  "motori.spegniPM": "Turn off personal monitor"
 }
