@@ -29513,6 +29513,13 @@ t("B2-D coro: «Leggii senza» = identico a oggi, «con» = tutti i coristi legg
   const src = appjs.slice(appjs.indexOf("function coroDaCatalogo"), appjs.indexOf("window.__coroDaCatalogo"));
   ok(/\["sop","con","ten","bas"\]/.test(src), "il totale del messaggio somma solo le quattro sezioni");
 });
+t("B2-D coro: «Leggii con» vale anche per «Formazione tipica» (rilettura #334)", () => {
+  const f = appjs.slice(appjs.indexOf("function chiediOrganico"), appjs.indexOf("function chiediOrganico") + 4000);
+  ok(/getElementById\("bsStd"\)\.onclick=function\(\)\{ var conL=\(chiave==="coro" && lgSel && lgSel\.checked\); chiudi\(\); dopo\(conL \? Object\.assign\(valoriOrganico\("coro"\),\{leggii:true\}\) : null\); \};/.test(f),
+    "«Formazione tipica» con «con» scelto: i valori di partenza più leggii:true (prima: null, e i leggii si perdevano)");
+  const o = Object.assign(A.valoriOrganico("coro"), { leggii: true });
+  ok(A.ORGANICI.coro.build(o).filter((x) => x.type === "corista").every((x) => x.leggio === true), "e il generatore li mette a tutti");
+});
 /* «E poi?» — L2 dell'onboarding (06/12/2026) */
 t("primoPasso2Decidi: chi vede la riga «E poi?» e con quali tasti", () => {
   const base = { mobile: true, altrui: false, bloccato: false, editorElemento: false, deep: false, stato: "1", elementi: 1, tipi: ["cantante"] };

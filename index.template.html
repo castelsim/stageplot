@@ -35516,7 +35516,7 @@ function chiediOrganico(chiave, dopo){
   var lg=document.getElementById("bsLeggii"); if(lg) lg.hidden=(chiave!=="coro");
   var lgSel=document.getElementById("bsLeggiiCon"); if(lgSel) lgSel.checked=false;
   document.getElementById("bsGo").onclick=function(){ if(chiave==="coro" && lgSel && lgSel.checked) org.leggii=true; chiudi(); dopo(org); };
-  document.getElementById("bsStd").onclick=function(){ chiudi(); dopo(null); };   /* null = i valori di partenza */
+  document.getElementById("bsStd").onclick=function(){ var conL=(chiave==="coro" && lgSel && lgSel.checked); chiudi(); dopo(conL ? Object.assign(valoriOrganico("coro"),{leggii:true}) : null); };   /* null = i valori di partenza; col coro e «Leggii: con» i valori di partenza più i leggii (rilettura #334) */
   m.onclick=function(ev){ if(ev.target===m) chiudi(true); };
   document.addEventListener("keydown", esc);
   m.hidden=false;
