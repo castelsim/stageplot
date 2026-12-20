@@ -174,14 +174,14 @@ begin
   if uid is null then
     raise exception 'nessun account con questa email: deve prima accedere una volta' using errcode = 'P0002';
   end if;
-  /* M2: stesse regole di orc_set_member_role. Il proprietario non si tocca da qui; un amministratore (attuale o
-     nuovo) lo imposta solo un proprietario. La riga si blocca: due chiamate insieme non si scavalcano. */
+  /* M2: il proprietario non si tocca da qui (si cambia solo con orc_set_member_role, da un proprietario).
+     Gli altri ruoli, admin compreso, seguono le stesse regole di orc_set_member_role: un admin nomina e
+     declassa gli admin anche dall'elenco dei membri, quindi vietarlo qui non proteggerebbe niente e
+     romperebbe la voce «Amministratore» di «aggiungi membro». La riga si blocca: due chiamate insieme
+     non si scavalcano. */
   select m.role into old_role from public.orc_memberships m where m.org_id = org and m.user_id = uid for update;
   if old_role = 'owner' then
     raise exception 'il ruolo owner non si cambia da qui' using errcode = '42501';
-  end if;
-  if (old_role = 'admin' or new_role = 'admin') and me <> 'owner' then
-    raise exception 'solo un owner imposta o cambia un admin' using errcode = '42501';
   end if;
   insert into public.orc_memberships (org_id, user_id, role) values (org, uid, new_role)
   on conflict (org_id, user_id) do update set role = excluded.role;

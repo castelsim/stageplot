@@ -194,17 +194,26 @@ async function m2a() {
   assert.equal(ruolo.d[0].role, "owner", "il proprietario è ancora proprietario");
 }
 
-run("M2: un admin non imposta né cambia un altro admin; il proprietario sì (controllo positivo)", async () => {
+/* Gli admin si gestiscono con le stesse regole di orc_set_member_role (dove un admin nomina e declassa gli
+   admin): «aggiungi membro» non è più severo dell'elenco dei membri, altrimenti la voce «Amministratore»
+   del modulo si rompe senza proteggere niente. Chi non è owner/admin resta fuori. */
+run("M2: «aggiungi membro» tratta gli admin come l'elenco dei membri; production e owner restano ai loro limiti", async () => {
   try { await m2b(); } finally { await ripristina(); }
 });
 async function m2b() {
   const a = await rpc(env, T.adminA, "orc_add_member_by_email", { org: D.A, member_email: mail("adminA2"), new_role: "admin" });
-  assert.ok(!a.ok && a.d.code === "42501", "admin che nomina un admin: negato " + messaggio(a));
-  assert.ok((await rpc(env, T.ownerA, "orc_add_member_by_email", { org: D.A, member_email: mail("adminA2"), new_role: "admin" })).ok, "il proprietario nomina un admin");
+  assert.ok(a.ok, "un admin nomina un admin, come dall'elenco dei membri " + messaggio(a));
   const b = await rpc(env, T.adminA, "orc_add_member_by_email", { org: D.A, member_email: mail("adminA2"), new_role: "viewer" });
-  assert.ok(!b.ok && b.d.code === "42501", "admin che declassa un admin: negato " + messaggio(b));
+  assert.ok(b.ok, "un admin declassa un admin, come dall'elenco dei membri " + messaggio(b));
+  const viaElenco = await rpc(env, T.adminA, "orc_set_member_role", { org: D.A, target: U.adminA2, new_role: "admin" });
+  assert.ok(viaElenco.ok, "stessa regola in orc_set_member_role " + messaggio(viaElenco));
+  const p = await rpc(env, T.prodA, "orc_add_member_by_email", { org: D.A, member_email: mail("adminA2"), new_role: "viewer" });
+  assert.ok(!p.ok && p.d.code === "42501", "production non gestisce i membri " + messaggio(p));
+  const o = await rpc(env, T.adminA, "orc_add_member_by_email", { org: D.A, member_email: mail("adminA2"), new_role: "owner" });
+  assert.ok(!o.ok && o.d.code === "22023", "owner non si assegna da «aggiungi membro» " + messaggio(o));
   assert.ok((await rpc(env, T.adminA, "orc_add_member_by_email", { org: D.A, member_email: mail("cliente"), new_role: "section" })).ok, "l'admin gestisce gli altri ruoli (controllo positivo)");
-  assert.ok((await rpc(env, T.ownerA, "orc_add_member_by_email", { org: D.A, member_email: mail("adminA2"), new_role: "production" })).ok, "il proprietario declassa un admin");
+  const ruolo = await rest(env, admin(env), `orc_memberships?select=role&org_id=eq.${D.A}&user_id=eq.${U.adminA2}`);
+  assert.equal(ruolo.d[0].role, "admin", "esito finale coerente");
 }
 
 /* ───────────────────────────────────────────────────────────────── M3 · niente cancellazione diretta dei musicisti */
