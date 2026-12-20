@@ -902,5 +902,8 @@
   "motori.spegniCablaggio": "Spegni il cablaggio",
   "motori.spegniElettrico": "Spegni l'elettrico",
   "motori.spegniPM": "Spegni il personal monitor",
-  "mon.nomeAuto.toast": "Spia di {nome}"
+  "mon.nomeAuto.toast": "Spia di {nome}",
+  "pan.latiVersoDirettore": "Gira verso di me chi sta di lato ({n})",
+  "toast.giratiVersoDirettore": "Girati {n} musicisti verso il direttore",
+  "toast.giratoVersoDirettore": "Girato verso il direttore"
 }
