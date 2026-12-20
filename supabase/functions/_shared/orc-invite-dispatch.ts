@@ -69,7 +69,7 @@ export async function dispatchInvitations(
     let delivered = false, lastError = "";
     const effectiveMode = opts.mode === "log" || isReservedAddress(email) ? "log" : "send";
     if (effectiveMode === "log") {
-      console.info("orc-invite [log]", row.id, inv.notification_kind, "→", email.replace(/^(.).*@/, "$1***@"), mail.subject);
+      console.info("orc-invite [log]", row.id, inv.notification_kind, "→ (destinatario omesso)", mail.subject);
       delivered = true;
     } else {
       try {

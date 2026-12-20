@@ -1,7 +1,7 @@
 // supabase/functions/retention-purge/index.ts
 //
 // La retention promessa nell'informativa, finalmente eseguita. Chiamata una volta al giorno dal workflow
-// `retention-purge.yml`, con lo stesso segreto dei worker di consulenze e convocazioni.
+// `retention-purge.yml`, con un segreto suo (RETENTION_WORKER_SECRET; ripiego temporaneo sul vecchio finché non è impostato).
 //
 // PERCHÉ ESISTE. Dal 0033 (luglio) la purga era una funzione SQL da schedulare con pg_cron, «best-effort»:
 // se pg_cron non c'era, la migrazione stampava un avviso e andava avanti. In produzione pg_cron non c'è,
@@ -19,8 +19,10 @@
 //   5. gli account del pubblico fermi da 12 mesi (D9): li sceglie e li prepara il database
 //      (`bgl_account_da_pulire`, `bgl_account_prepara_eliminazione`), li cancella l'Admin API (D3), uno per uno.
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2.108.2";
+import { autorizzaWorker } from "../_shared/worker-secret.ts";
 import { serviceRoleKey, usingLegacyKey } from "../_shared/service-role-key.ts";
-import { chunks, expiredDayFolders, lastExpiredDay, SHOT_BUCKET } from "../_shared/retention.ts";
+import { chunks, esitoPurgaFallita, expiredDayFolders, lastExpiredDay, SHOT_BUCKET } from "../_shared/retention.ts";
+import { eliminaFileUtente, fileDepsDaStorage } from "../_shared/file-utente.ts";
 import { pulisciAccount, pulisciLocandine } from "../_shared/bgl-pulizia.ts";
 
 const PAGE = 1000;
@@ -31,16 +33,6 @@ function json(body: unknown, status = 200): Response {
     status,
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
   });
-}
-
-async function secretMatches(received: string, expected: string): Promise<boolean> {
-  if (!received || !expected) return false;
-  const enc = new TextEncoder();
-  const [l, r] = await Promise.all([crypto.subtle.digest("SHA-256", enc.encode(received)), crypto.subtle.digest("SHA-256", enc.encode(expected))]);
-  const a = new Uint8Array(l), b = new Uint8Array(r);
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < Math.min(a.length, b.length); i++) diff |= a[i] ^ b[i];
-  return diff === 0;
 }
 
 /** Tutti i nomi a un livello del bucket, pagina dopo pagina. */
@@ -81,10 +73,9 @@ async function purgeShots(supabase: SupabaseClient, now: Date) {
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
-  const expected = Deno.env.get("CONSULTATION_WORKER_SECRET") ?? "";
-  const received = req.headers.get("x-stageplot-worker-secret") ?? "";
-  if (!expected) return json({ error: "worker not configured" }, 503);
-  if (!await secretMatches(received, expected)) return json({ error: "unauthorized" }, 401);
+  // un segreto per worker (20/12/2026, B16): RETENTION_WORKER_SECRET, con ripiego temporaneo sul vecchio finché non è impostato
+  const auth = await autorizzaWorker(req, Deno.env, "retention");
+  if (!auth.ok) return json({ error: auth.error }, auth.status);
   const roleKey = serviceRoleKey(Deno.env);
   if (!roleKey) return json({ error: "service role key missing" }, 503);
   if (usingLegacyKey(Deno.env)) console.info("retention-purge: chiave service_role legacy in uso");
@@ -104,8 +95,14 @@ Deno.serve(async (req) => {
         return { error: error ? { message: error.message } : null, tolti: (data ?? []).length };
       },
     }, new Date());
+    const fileDeps = fileDepsDaStorage(supabase);
     const account = await pulisciAccount({
       rpc,
+      /* B22: prima i file dell'utente nello storage, poi l'account (un errore sui file = l'account resta, al giro dopo si riprova) */
+      fileUtente: async (uid) => {
+        try { await eliminaFileUtente(fileDeps, uid); return { error: null }; }
+        catch (e) { return { error: { message: e instanceof Error ? e.message : "unknown" } }; }
+      },
       elimina: async (uid) => {
         const { error } = await supabase.auth.admin.deleteUser(uid);
         return { error: error ? { message: error.message } : null };
@@ -113,8 +110,10 @@ Deno.serve(async (req) => {
     });
     return json({ ok: true, tables, ...shots, ...locandine, ...account });
   } catch (e) {
-    /* rosso vero: il workflow fallisce e se ne accorge qualcuno, invece di un avviso che nessuno legge */
-    console.error("retention-purge fallita:", e instanceof Error ? e.message : "unknown");
-    return json({ ok: false, error: e instanceof Error ? e.message : "unknown" }, 500);
+    /* rosso vero: il workflow fallisce e se ne accorge qualcuno, invece di un avviso che nessuno legge.
+       La risposta è generica (B15, 20/12/2026): il dettaglio degli errori sta solo nel log della funzione. */
+    const esito = esitoPurgaFallita(e);
+    console.error(esito.log);
+    return json(esito.body, esito.status);
   }
 });
