@@ -39666,7 +39666,7 @@ function latAuto(it){ return typeof it.rotAuto==="number" && monGradi((it.rot||0
    da noi e non è più laterale torna a 0. Non scrive niente. */
 function orientaVersoRiferimento(items, refs, opz){
   opz=opz||{}; refs=(refs||[]).filter(Boolean); if(!refs.length) return [];
-  var solo=opz.ids ? opz.ids.map(String) : null, out=[];
+  var solo=opz.ids ? opz.ids.map(String) : null, out=[], vicini=(items||[]).filter(latSolido), deciso={};
   (items||[]).forEach(function(it){
     if(solo && solo.indexOf(String(it.id))<0) return;
     if(!latIdoneo(it) || !itemEditable(it)) return;
@@ -39678,9 +39678,40 @@ function orientaVersoRiferimento(items, refs, opz){
     var b=orientBase(it); if(b===null) b=0;
     var f=Math.atan2(-dx,dy)*180/Math.PI, rot=monGradi(Math.round(f-b)), rotN=((rot%360)+360)%360;
     if(monGradi(rotN-(it.rot||0))===0) return;   /* già a posto */
-    out.push({id:it.id, rot:rotN});
+    var rotOk=latSenzaInvasione(it, it.rot||0, rotN, vicini, deciso);   /* rilettura #335: niente leggii o sedie dentro il vicino */
+    if(rotOk===null || monGradi(rotOk-(it.rot||0))===0) return;
+    deciso[it.id]=rotOk; out.push({id:it.id, rot:rotOk});
   });
   return out;
+}
+/* Rilettura #335 (20/12/2026): girare in blocco una FILA di fiati stretta faceva entrare leggii e sedie nel vicino
+   (su 13 orchestre vere del collaudo, 35 coppie con 15 cm o più di invasione nuova: corni, tromboni, legni sulle pedane).
+   Regola: si parte dall'angolo pieno verso il direttore e si scende a passi di 5° verso la posizione di prima finché il
+   rettangolo girato non entra in nessun vicino più di quanto ci entrava già; sotto i 10° di giro non si gira. Vicini = elementi
+   solidi (non pedane, tappeti, podi, segni, spie, cavi); chi è già stato deciso nello stesso giro conta col suo angolo nuovo. */
+var LAT_PASSO=5, LAT_TOLL=3, LAT_NON_SOLIDI=/^(miczone|custshape|forma|metro|testo|freccia|wedge|iem|di|dimono|cavo|stagebox|frame)$/;
+function latSolido(x){ var t=TYPES[x.type]; return !!t && !x.rackId && !t.riser && !ADATTA_FONDI[x.type] && !LAT_NON_SOLIDI.test(x.type); }
+function latRett(it, rot){
+  var t=TYPES[it.type]||{}, w=(+it.w||t.w||60)/2, d=(+it.d||t.d||60)/2, a=(rot||0)*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
+  return [[-w,-d],[w,-d],[w,d],[-w,d]].map(function(p){ return [it.x+p[0]*c-p[1]*s, it.y+p[0]*s+p[1]*c]; });
+}
+function latInvasione(A, B){   /* cm di cui due rettangoli ruotati entrano uno nell'altro (asse di minima sovrapposizione); 0 se staccati */
+  var m=Infinity;
+  [A,B].forEach(function(P){ for(var i=0;i<4;i++){ var p=P[i], q=P[(i+1)%4], nx=q[1]-p[1], ny=p[0]-q[0], l=Math.hypot(nx,ny)||1; nx/=l; ny/=l;
+    var pa=A.map(function(v){ return v[0]*nx+v[1]*ny; }), pb=B.map(function(v){ return v[0]*nx+v[1]*ny; });
+    var o=Math.min(Math.max.apply(null,pa),Math.max.apply(null,pb))-Math.max(Math.min.apply(null,pa),Math.min.apply(null,pb)); if(o<m) m=o; } });
+  return Math.max(0,m);
+}
+/* l'angolo più vicino a `rotN` (partendo da lì verso `r0`) che non crea invasioni nuove; null se nessuno gira di almeno LAT_DRITTO */
+function latSenzaInvasione(it, r0, rotN, vicini, deciso){
+  var delta=monGradi(rotN-r0), segno=delta<0?-1:1, A0=latRett(it,r0), R=Math.hypot(+it.w||60,+it.d||60);
+  var vic=vicini.filter(function(v){ return v.id!==it.id && Math.hypot(v.x-it.x,v.y-it.y) < (R+Math.hypot(+v.w||(TYPES[v.type]||{}).w||60,+v.d||(TYPES[v.type]||{}).d||60))/2+5; })
+    .map(function(v){ var B=latRett(v, deciso[v.id]!=null ? deciso[v.id] : (v.rot||0)); return {B:B, prima:latInvasione(A0,B)}; });
+  for(var g=Math.abs(delta); g>=LAT_DRITTO; g-=LAT_PASSO){
+    var r=r0+segno*g, A=latRett(it,r);
+    if(vic.every(function(v){ return latInvasione(A,v.B) <= v.prima+LAT_TOLL; })) return ((Math.round(r)%360)+360)%360;
+  }
+  return null;
 }
 function latApplica(lista){
   var n=0;

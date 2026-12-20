@@ -49589,10 +49589,26 @@ t("B11 laterali · 6-8: rot ≥ 10° a mano resta; rotAuto si ricalcola; una rot
 });
 t("B11 laterali · 9: P1 idempotente — il secondo clic gira 0, Annulla è un solo passo", () => {
   A.loadDoc({ _v: A.SCHEMA_VERSION, items: [], inputs: [], outputs: [] }); A.state.stage.w = 1000; A.state.stage.d = 800; A.resetHistory();
-  A.state.items = [{ id: "p", type: "podio", x: 500, y: 300, rot: 0, w: 100, d: 100 }, ...[150, 250, 750, 850].map((x, i) => ({ id: "v" + i, type: "vlnpost", x, y: 400, rot: 0, w: 100, d: 115 }))];
+  A.state.items = [{ id: "p", type: "podio", x: 500, y: 300, rot: 0, w: 100, d: 100 }, ...[100, 300, 700, 900].map((x, i) => ({ id: "v" + i, type: "vlnpost", x, y: 400, rot: 0, w: 100, d: 115 }))];   /* staccati: attaccati a 100 cm non girano più (rilettura #335) */
   eq(A.latCandidati().length, 4);
   eq(A.latGiraTutti(), 4, "primo clic"); A.recordHistory(); eq(A.latGiraTutti(), 0, "secondo clic"); eq(A.latCandidati().length, 0, "il pulsante sparisce");
   A.undo(); ok(A.state.items.filter((i) => i.type === "vlnpost").every((i) => i.rot === 0 && i.rotAuto === undefined), "un solo Annulla rimette tutti");
+});
+t("B11 laterali · 9b (rilettura #335): fila stretta — nessun leggio o sedia entra nel vicino; staccati girano dell'angolo pieno", () => {
+  /* 13 orchestre vere del collaudo: girando in blocco le file di fiati, 35 coppie entravano una nell'altra di 15 cm o più */
+  const fila = (passo) => latPalco([0, 1, 2, 3].map((k) => ({ type: "corno", x: 80 + k * passo, y: 120 })));
+  const inv = (its, rot) => { let peggio = 0; for (let i = 0; i < its.length; i++) for (let j = i + 1; j < its.length; j++) {
+    const a = its[i], b = its[j]; if (a.type !== "corno" || b.type !== "corno") continue;
+    const p0 = A.latInvasione(A.latRett(a, a.rot || 0), A.latRett(b, b.rot || 0)), p1 = A.latInvasione(A.latRett(a, rot[a.id] ?? (a.rot || 0)), A.latRett(b, rot[b.id] ?? (b.rot || 0)));
+    peggio = Math.max(peggio, p1 - p0); } return peggio; };
+  const stretta = fila(A.TYPES.corno.w), rs = latR(stretta), mappa = Object.fromEntries(rs.map((x) => [x.id, x.rot]));
+  ok(inv(stretta, mappa) <= 3, "fila attaccata: invasione nuova ≤ 3 cm (" + inv(stretta, mappa).toFixed(1) + ")");
+  const P = [[60, 100], [300, 100], [60, 520], [300, 520]];   /* tutti laterali, a 2,4 m e più l'uno dall'altro */
+  const rl = latR(latPalco(P.map(([x, y]) => ({ type: "corno", x, y }))));
+  eq(rl.length, 4, "staccati: girano tutti");
+  ok(rl.every((r, k) => gradi(r.rot, latR(latPalco([{ type: "corno", x: P[k][0], y: P[k][1] }]))[0].rot) <= 1), "ognuno dell'angolo pieno, come da solo");
+  const pieni = latR(latPalco([0, 1, 2, 3].map((k) => ({ type: "corno", x: 80 + k * A.TYPES.corno.w, y: 120 })).map((e, k) => ({ ...e, x: e.x + k * 1000 }))));   /* stessa fila, distanti */
+  ok(rs.length < 4 || rs.some((x) => { const q = pieni.find((y) => y.id === x.id); return !q || gradi(x.rot, q.rot) > 1; }), "attaccati: qualcuno gira meno o resta dritto");
 });
 t("B11 laterali · 10: non tocca percussioni, tastiere, pianoforti, cori, band, voci, direttore", () => {
   const tipi = ["timpani", "tastiera", "grancoda", "cantante", "chitarra", "corista", "organoconsole", "celesta", "direttore", "batteria"].filter((x) => A.TYPES[x]);
