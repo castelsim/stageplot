@@ -112,6 +112,7 @@ function reset() {
   delete A.state.docLang; delete A.state.docUnits;   /* lingua e unità del documento (17/11/2026): assenti = italiano e metri */
   delete A.state.organicoOrdine;   /* ordine delle sezioni dell'organico (13/11): assente = Fiati prima */
   delete A.state.storico;   /* storico delle versioni (13/11, S10): si scrive solo esportando; un test che esporta non deve lasciarlo ai successivi */
+  delete A.state.ordineAuto;   /* ordine automatico per profondità (20/12/2026): esiste solo nei progetti nuovi; chi lo prova lo accende (ordineAuto=true) */
   delete A.state.dv;   /* default di serie (13/12/2026): esiste solo nei progetti nuovi; i test partono dal comportamento «vecchio» e chi prova la serie lo accende (dv=1) */
   delete A.state.versione;   /* versione del documento (12/11): campo che esiste solo se impostata; un test che la imposta non deve lasciarla ai successivi */
   delete A.state.customModels;   /* modelli dell'elemento personalizzato (13/10): dal primo Salva di un elemento nuovo nasce anche il modello (Ruling 17), e un test che salva non deve lasciarli ai successivi */
@@ -49770,6 +49771,189 @@ t("Orientamento: direttore, podio e microfoni d'insieme delle formazioni di seri
   eq(storti, [], "tutti rivolti a chi suona");
   /* nessun direttore di serie posato di spalle al coro/all'orchestra */
   ok(!/type:"direttore", x:[^,]+, y:[^,]+, rot:180/.test(appjs), "nessun direttore di serie a rot 180");
+});
+
+
+/* ===== LOTTO PROFONDITÀ (20/12/2026): sovrapposizione automatica per profondità, solo nei progetti NUOVI ===== */
+const pIt = (id, type, x, y, extra) => Object.assign({ id, type, x, y, w: 50, d: 50 }, extra || {});
+const pOrd = (items) => { A.state.items = items; return A.sortedItems().map((x) => x.id).join(","); };
+const pVecchio = (it) => it.type === "custshape" ? 0.5 : (it.z != null ? it.z : ((A.TYPES[it.type] && A.TYPES[it.type].z != null) ? A.TYPES[it.type].z : 2));
+t("Profondità 1 · il flag ordineAuto nasce con ogni progetto NUOVO, non si aggiunge ai vecchi e si normalizza (solo true)", () => {
+  reset();
+  const doc = (extra) => Object.assign({ titolo: "X", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, items: [], inputs: [], outputs: [] }, extra || {});
+  A.loadDoc(doc()); eq(A.state.ordineAuto, undefined, "documento caricato senza flag: resta senza");
+  A.beginNewDocument(doc(), { skipRecovery: true }); eq(A.state.ordineAuto, true, "progetto nuovo (beginNewDocument)");
+  A.beginNewDocument(undefined, { skipRecovery: true }); eq(A.state.ordineAuto, true, "progetto nuovo vuoto");
+  A.loadDoc(doc()); A.azzeraMemoriaDocumento(); eq(A.state.ordineAuto, true, "palco vuoto nuovo (uscita dall'account)");
+  A.loadDoc(doc({ ordineAuto: true })); eq(A.state.ordineAuto, true, "un documento col flag lo tiene");
+  A.loadDoc(doc({ ordineAuto: "yes" })); eq(A.state.ordineAuto, undefined, "valore non booleano: chiave tolta");
+  A.loadDoc(doc({ ordineAuto: 1 })); eq(A.state.ordineAuto, undefined, "1 non è true");
+  A.loadDoc(doc({ ordineAuto: false })); eq(A.state.ordineAuto, undefined, "false: chiave tolta");
+  ok(/dv:1, ordineAuto:true \}/.test(appjs), "anche lo stato iniziale della pagina (primo avvio) lo porta");
+  reset();
+});
+t("Profondità 2 · senza flag effZ è IDENTICO a prima per ogni tipo e il disegno resta nell'ordine di sempre", () => {
+  reset(); delete A.state.ordineAuto;
+  Object.keys(A.TYPES).forEach((k) => [-5000, 0, 400, 800, 99999].forEach((y) => {
+    const it = pIt("q", k, 100, y, { h: 80 }); eq(A.effZ(it), pVecchio(it), "tipo " + k + " y " + y);
+  }));
+  eq(pOrd([pIt("a", "corista", 0, 500), pIt("b", "corista", 0, 300), pIt("c", "dimono", 0, 100), pIt("d", "tastiera", 0, 100)]), "a,b,c,d", "stesso livello = ordine d'inserimento");
+  eq(pOrd([pIt("p1", "pedana", 0, 400, { h: 20 }), pIt("p2", "pedana", 0, 300, { h: 60 })]), "p1,p2", "pedane in ordine d'inserimento");
+  reset();
+});
+t("Profondità 3 · con flag: chi sta più vicino al pubblico sta sopra (coristi), qualunque sia l'ordine d'inserimento", () => {
+  reset(); A.state.ordineAuto = true;
+  eq(pOrd([pIt("davanti", "corista", 0, 500), pIt("dietro", "corista", 0, 300)]), "dietro,davanti", "il corista davanti, aggiunto per primo, sta sopra");
+  eq(pOrd([pIt("c1", "corista", 0, 300), pIt("c2", "corista", 0, 400), pIt("c3", "corista", 0, 500)]), "c1,c2,c3");
+  eq(pOrd([pIt("c3", "corista", 0, 500), pIt("c2", "corista", 0, 400), pIt("c1", "corista", 0, 300)]), "c1,c2,c3", "inserimento inverso, stesso disegno");
+  eq(pOrd([pIt("a", "corista", 0, 300), pIt("b", "corista", 50, 300)]), "a,b", "a pari profondità conta l'inserimento");
+  eq(pOrd([pIt("v2", "musViolino2", 0, 450), pIt("v1", "musViolino1", 0, 350)]), "v1,v2", "i musicisti di archi: la fila davanti sopra");
+  eq(pOrd([pIt("sd", "sediaorch", 0, 500), pIt("sb", "sediaorch", 0, 300)]), "sb,sd", "le sedie: quella davanti sopra");
+  eq(pOrd([pIt("spd", "wedge", 0, 500), pIt("spb", "wedge", 0, 300)]), "spb,spd", "le spie: quella davanti sopra");
+  reset();
+});
+t("Profondità 4 · le fasce: pedane sotto → strumenti → musicisti → leggii → microfoni, aste, DI e spie sopra", () => {
+  reset(); A.state.ordineAuto = true;
+  /* tutti nello stesso punto, inseriti nell'ordine peggiore (dall'alto verso il basso) */
+  const tutti = [pIt("mic", "giraffa", 0, 400), pIt("di", "dimono", 0, 400), pIt("spia", "wedge", 0, 400), pIt("leggio", "leggio", 0, 400),
+    pIt("cant", "cantante", 0, 400), pIt("mus", "musTastiera", 0, 400), pIt("tast", "tastiera", 0, 400), pIt("amp", "comboamp", 0, 400),
+    pIt("ped", "pedanacoro", 0, 400, { h: 20 })];
+  const ord = pOrd(tutti).split(",");
+  const pos = (id) => ord.indexOf(id);
+  ok(pos("ped") < pos("amp") && pos("ped") < pos("tast"), "la pedana sotto gli strumenti");
+  ok(Math.max(pos("amp"), pos("tast")) < Math.min(pos("cant"), pos("mus")), "strumenti sotto i musicisti");
+  ok(Math.max(pos("cant"), pos("mus")) < pos("leggio"), "musicisti sotto il leggio");
+  ok(pos("leggio") < Math.min(pos("mic"), pos("di"), pos("spia")), "leggio sotto microfoni, DI e spie");
+  /* sedute e podio */
+  eq(pOrd([pIt("dir", "direttore", 0, 400), pIt("pod", "podio", 0, 400)]), "pod,dir", "il direttore sta sopra il suo podio");
+  eq(pOrd([pIt("c", "corista", 0, 400), pIt("sed", "sediaorch", 0, 400)]), "sed,c", "la sedia sotto chi siede");
+  /* un microfono sta sopra anche se è molto più indietro di una persona */
+  eq(pOrd([pIt("m", "astamic", 0, 100), pIt("p", "cantante", 0, 700)]), "p,m", "mic sopra la persona anche se più indietro");
+  eq(pOrd([pIt("t", "tastiera", 0, 700), pIt("d", "dimono", 0, 100)]), "t,d", "DI sopra la tastiera anche se più indietro");
+  reset();
+});
+t("Profondità 5 · pedane: la più alta sta sopra, a pari altezza la più vicina al pubblico; le zone microfoniche non cambiano", () => {
+  reset(); A.state.ordineAuto = true;
+  eq(pOrd([pIt("alta", "pedana", 0, 300, { h: 60 }), pIt("bassa", "pedana", 0, 400, { h: 20 })]), "bassa,alta", "la più alta sopra anche se più indietro");
+  eq(pOrd([pIt("a", "pedana", 0, 500, { h: 40 }), pIt("b", "pedana", 0, 300, { h: 40 })]), "b,a", "a pari altezza la più vicina al pubblico");
+  eq(pOrd([pIt("pc", "pedanacoro", 0, 300), pIt("pa", "pedanaarco", 0, 300)]), "pc,pa", "stessa altezza e profondità: inserimento");
+  eq(A.effZ(pIt("z", "miczone", 0, 400)), 0, "la zona microfonica resta a z 0");
+  ok(A.effZ(pIt("p", "pedana", 0, 99999, { h: 400 })) < 0.5, "una pedana restano sotto le forme di «Crea elemento» (0,5)");
+  reset();
+});
+t("Profondità 6 · i livelli di serie non si incrociano mai: scostamento ≥ 0 e sempre sotto il gradino successivo, per ogni tipo e profondità", () => {
+  reset();
+  const tipi = Object.keys(A.TYPES), ys = [-100000, -400, 0, 400, 800, 1200, 100000];
+  const prima = {}; tipi.forEach((k) => { prima[k] = pVecchio(pIt("q", k, 0, 0, { h: 400 })); });
+  A.state.ordineAuto = true;
+  const lo = {}, hi = {};
+  tipi.forEach((k) => { const v = ys.map((y) => A.effZ(pIt("q", k, 0, y, { h: 400 }))); lo[k] = Math.min(...v); hi[k] = Math.max(...v);
+    ok(lo[k] >= prima[k] - 1e-12 && Number.isFinite(hi[k]), k + ": scostamento negativo o non finito");
+    const lim = prima[k] >= 2 ? 1 : (prima[k] === 1.5 ? 0.5 : (prima[k] === 0 ? 0.5 : 0));
+    ok(hi[k] - prima[k] < lim || (lim === 0 && hi[k] === prima[k]), k + ": scostamento " + (hi[k] - prima[k]) + " ≥ " + lim); });
+  tipi.forEach((a) => tipi.forEach((b) => { if (prima[a] < prima[b]) ok(hi[a] < lo[b], a + " (" + prima[a] + ") deve restare sotto " + b + " (" + prima[b] + ")"); }));
+  /* livello 1, forme, testo e metro: nessuno scostamento (l'ordine per centro darebbe risultati sbagliati su oggetti grandi) */
+  ["forma", "tappeto", "tavolo", "truss", "quinta", "schermo", "batteristaR", "percussionistaR", "stoolR", "testo", "metro", "custom"].forEach((k) => eq([lo[k], hi[k]], [prima[k], prima[k]], k + " senza scostamento"));
+  eq(A.effZ(pIt("cs", "custshape", 0, 400)), 0.5, "la forma di «Crea elemento» resta 0,5");
+  reset();
+});
+t("Profondità 7 · a mano vince: «Primo piano / In fondo» (it.z) tengono il loro valore anche con il flag", () => {
+  reset(); A.state.ordineAuto = true;
+  eq(pOrd([pIt("dietro", "corista", 0, 300, { z: 3 }), pIt("davanti", "corista", 0, 500)]), "davanti,dietro", "il corista dietro in primo piano sta sopra");
+  eq(pOrd([pIt("davanti", "corista", 0, 500, { z: -1 }), pIt("dietro", "corista", 0, 300)]), "davanti,dietro", "il corista davanti «in fondo» sta sotto");
+  eq(A.effZ(pIt("m", "giraffa", 0, 400, { z: 0 })), 0, "z:0 manuale resta 0");
+  /* un z manuale UGUALE al livello di serie non riceve lo scostamento: resta il numero scelto, e sta sotto l'automatico del suo livello */
+  eq([A.effZ(pIt("a", "corista", 0, 500, { z: 2 })), A.effZ(pIt("b", "pedana", 0, 500, { z: 0, h: 100 })), A.effZ(pIt("c", "sediaorch", 0, 500, { z: 1.5 }))], [2, 0, 1.5], "z manuale = livello: nessuno scostamento");
+  eq(pOrd([pIt("man", "corista", 0, 500, { z: 2 }), pIt("auto", "corista", 0, 300)]), "man,auto", "il manuale a 2 sta sotto l'automatico del livello (che parte da 2,2)");
+  /* i comandi calcolano su ciò che si vede: «Primo piano» supera davvero tutti, anche i microfoni (0,6+) */
+  const items = [pIt("c1", "corista", 0, 500), pIt("c2", "corista", 0, 300), pIt("m", "giraffa", 0, 100)]; A.state.items = items;
+  const z = A.zDavantiA(items, items[1]); ok(z > A.effZ(items[2]) && z > A.effZ(items[0]), "zDavantiA sopra a tutti: " + z);
+  items[1].z = z; eq(pOrd(items), "c1,m,c2", "dopo «Primo piano» c2 è l'ultimo");
+  const zb = A.zDietroA(items, items[0]); items[0].z = zb; eq(pOrd(items), "c1,m,c2", "«In fondo» su c1 (già primo) non cambia l'ordine");
+  reset();
+});
+t("Profondità 8 · «su di uno / giù di uno»: un solo z scritto (nessuna scrittura collaterale), anche con elementi a 3 mm", () => {
+  reset(); A.state.ordineAuto = true;
+  const items = [pIt("c1", "corista", 0, 500), pIt("c2", "corista", 0, 500.3), pIt("c3", "corista", 0, 500.6), pIt("lontano", "corista", 5000, 900)];
+  eq(pOrd(items), "c1,c2,c3,lontano");
+  const ch = A.zRiordina(items, ["c1"], "su"); eq(Object.keys(ch), ["c1"], "scritto solo c1");
+  items.forEach((it) => { if (ch[it.id] != null) it.z = ch[it.id]; });
+  eq(pOrd(items), "c2,c1,c3,lontano", "c1 ha scavalcato c2 e non c3");
+  const ch2 = A.zRiordina(items, ["c1"], "su"); eq(Object.keys(ch2), ["c1"]);
+  items.forEach((it) => { if (ch2[it.id] != null) it.z = ch2[it.id]; });
+  eq(pOrd(items), "c2,c3,c1,lontano", "e ora c3");
+  const ch3 = A.zRiordina(items, ["c1"], "giu"); items.forEach((it) => { if (ch3[it.id] != null) it.z = ch3[it.id]; });
+  eq(pOrd(items), "c2,c1,c3,lontano", "giù di uno");
+  reset();
+});
+t("Profondità 9 · gli avvisi dei doppioni non cambiano: due DI sovrapposte restano doppioni anche con il flag", () => {
+  reset(); A.state.ordineAuto = true;
+  A.state.items = [pIt("d1", "dimono", 100, 400), pIt("d2", "dimono", 102, 403)];
+  eq(A.doppioniSovrapposti().length, 1, "doppioni trovati nonostante la y diversa");
+  ok(/function effZPiano\(/.test(appjs) && /effZPiano\(a\)!==effZPiano\(b\)/.test(appjs), "il controllo confronta il piano, non lo scostamento");
+  reset();
+});
+t("Profondità 10 · spostare cambia l'ordine e riportare indietro lo ripristina (niente stato nascosto); palco senza profondità o elemento fuori: nessun NaN", () => {
+  reset(); A.state.ordineAuto = true;
+  const a = pIt("a", "corista", 0, 300), b = pIt("b", "corista", 0, 400), items = [a, b];
+  eq(pOrd(items), "a,b"); a.y = 500; eq(pOrd(items), "b,a", "a passa davanti"); a.y = 300; eq(pOrd(items), "a,b", "riportato indietro");
+  A.state.stage.d = 0; ok(Number.isFinite(A.effZ(a)), "stage.d 0"); delete A.state.stage.d; ok(Number.isFinite(A.effZ(a)), "stage.d assente");
+  A.state.stage.d = 800;
+  eq(pOrd([pIt("lo", "corista", 0, -200), pIt("hi", "corista", 0, 1000)]), "lo,hi", "mezzo palco fuori è ancora ordinato");
+  reset();
+});
+t("Profondità 11 · le formazioni di serie (coro, archi e fiati, orchestra, band) escono con l'ordine giusto", () => {
+  reset(); A.state.ordineAuto = true;
+  const casi = [];
+  ["band", "coro", "sinfonica_ridotta", "sinfonica", "orchband", "orchcoro", "orchpop"].forEach((f) => { const d = A.formationData(f); if (d) casi.push(["modello " + f, d.out]); });
+  casi.push(["coro per sezioni", A.buildVoiceOrganicoOut({ sop: 8, con: 8, ten: 6, bas: 6 }, { mics: true, director: true, riser: true })]);
+  casi.push(["archi", A.buildStringOrganicoOut({ v1: 8, v2: 6, vle: 4, vc: 4, cb: 2 }, { podio: true, stereo: true })]);
+  let confronti = 0;
+  casi.forEach(([nome, out]) => {
+    const items = out.map((o, i) => Object.assign({ id: "g" + i }, o)); A.state.items = items;
+    const ord = A.sortedItems().map((x) => x.id), pos = (it) => ord.indexOf(it.id);
+    const per = (f) => items.filter((it) => !it.z && f(it));
+    const persone = per((it) => A.musLayerItem(it.type) || it.type === "corista" || it.type === "cantante" || it.type === "direttore");
+    const mics = per((it) => /^(giraffa|astagigante|astamic|coppiast|micchoir|micover)$/.test(it.type) || it.type === "dimono");
+    const ped = per((it) => it.type === "pedanacoro" || it.type === "pedana" || it.type === "pedanaarco");
+    ped.forEach((p) => persone.forEach((q) => { ok(pos(p) < pos(q), nome + ": pedana sotto " + q.type); confronti++; }));
+    mics.forEach((m) => persone.forEach((q) => { ok(pos(m) > pos(q), nome + ": " + m.type + " sopra " + q.type); confronti++; }));
+    const coristi = per((it) => it.type === "corista");
+    coristi.forEach((a) => coristi.forEach((b) => { if (a.y < b.y) { ok(pos(a) < pos(b), nome + ": corista davanti sopra"); confronti++; } }));
+    const dir = items.filter((it) => it.type === "direttore"), pod = items.filter((it) => it.type === "podio");
+    dir.forEach((d) => pod.forEach((p) => { ok(pos(p) < pos(d), nome + ": direttore sopra il podio"); confronti++; }));
+  });
+  ok(confronti > 300, "controlli fatti: " + confronti);
+  reset();
+});
+t("Profondità 12 · prestazioni: 400 elementi, l'ordinamento resta rapido e senza O(N²)", () => {
+  reset(); A.state.ordineAuto = true;
+  const tipi = ["corista", "musViolino1", "dimono", "giraffa", "tastiera", "pedana", "wedge", "leggio"];
+  const items = []; for (let i = 0; i < 400; i++) items.push(pIt("e" + i, tipi[i % tipi.length], (i * 37) % 1200, (i * 91) % 800));
+  A.state.items = items;
+  const t0 = Date.now(); for (let k = 0; k < 20; k++) A.sortedItems(); const ms = (Date.now() - t0) / 20;
+  ok(ms < 25, "sortedItems con 400 elementi: " + ms.toFixed(1) + " ms");
+  reset();
+});
+t("Profondità 13 · il flag passa da salvataggio e riapertura, e dalle copie del progetto", () => {
+  reset(); A.state.ordineAuto = true;
+  const json = A.stateToJSON(); ok(/"ordineAuto":true/.test(json), "scritto nel salvataggio");
+  A.loadDoc(JSON.parse(json)); eq(A.state.ordineAuto, true, "riaperto");
+  const nuovo = JSON.parse(JSON.stringify(A.state)); A.loadDoc(nuovo); eq(A.state.ordineAuto, true, "copia");
+  delete nuovo.ordineAuto; A.loadDoc(nuovo); eq(A.state.ordineAuto, undefined, "la copia di un vecchio resta vecchia");
+  reset();
+});
+t("Profondità 14 · una scena nuova a palco vuoto resta del suo progetto: nuovo con l'ordine per profondità, vecchio senza", () => {
+  reset(); A.state.ordineAuto = true;
+  const idN = A.createVariant(null, A.activeVar, { variante: "Vuota", vuoto: true });
+  ok(idN, "scena creata"); eq(A.activeVar, idN, "è quella aperta");
+  eq(A.state.items.length, 0, "palco vuoto"); eq(A.state.ordineAuto, true, "progetto nuovo: la scena vuota tiene l'ordine per profondità");
+  const idP = A.createVariant(null, A.activeVar, { variante: "Piena" });
+  eq(A.activeVar, idP); eq(A.state.ordineAuto, true, "una versione copiata lo tiene già");
+  reset(); delete A.state.ordineAuto;
+  A.createVariant(null, A.activeVar, { variante: "Vuota", vuoto: true });
+  eq(A.state.ordineAuto, undefined, "progetto vecchio: la scena vuota resta senza");
+  reset();
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");

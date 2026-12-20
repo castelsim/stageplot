@@ -4748,7 +4748,7 @@ var state = { titolo:"", luogo:"", versione:1, stage:{w:1200,d:800,blocks:[{x:0,
   elec:{on:false,visible:true,opacity:100,auto:true,mode:"manual",labelMode:"hover",supply:null,phase3:true,showLabels:true,showLengths:true,manual:{},uplinks:{}},
   mond:{on:false,visible:true,opacity:100,manual:{}},
   luci:{sospeso:true},
-  dv:1 };   /* dv = «default di serie» (13/12/2026): un progetto NUOVO porta dv:1 e ha i comportamenti di serie nuovi (coppie stereo L dispari, ordine canali per famiglia); senza la chiave tutto resta come prima, byte per byte. */   /* P4: un progetto NUOVO nasce con i cavi delle luci lungo le strutture; un progetto caricato porta solo ciò che ha scritto (senza chiave = spento) */
+  dv:1, ordineAuto:true };   /* ordineAuto (20/12/2026): ordine di sovrapposizione automatico per profondità, solo nei progetti NUOVI (vedi effZ). dv = «default di serie» (13/12/2026): un progetto NUOVO porta dv:1 e ha i comportamenti di serie nuovi (coppie stereo L dispari, ordine canali per famiglia); senza la chiave tutto resta come prima, byte per byte. */   /* P4: un progetto NUOVO nasce con i cavi delle luci lungo le strutture; un progetto caricato porta solo ciò che ha scritto (senza chiave = spento) */
 var stageEdit=false, selBlock=null;   /* modalità "Modifica palco" e blocco selezionato */
 var stagePanelView="palco";   /* quale sezione mostra il pannello palco: "palco" (blocchi) | "planimetria" */
 var eventoEdit=false;                 /* modalità "Evento" (titolo/luogo dietro al bottone) */
@@ -7384,7 +7384,7 @@ function azzeraMemoriaDocumento(){
      quello dell'account appena uscito: rimetterlo (Annulla, o Salva) lo riporterebbe nel browser anonimo. */
   var _custEraAperto=paloTemporaneoAttivo();
   if(_custEraAperto){ window.__custEditor=null; __custVersioneRinviata=null; custEditorClasse(false); }
-  commitPreparedDoc(prepareDoc({titolo:"",luogo:"",stage:{w:1200,d:800,blocks:[{x:0,y:0,w:1200,d:800}]},items:[],inputs:[],outputs:[],luci:{sospeso:true},dv:1}));   /* palco vuoto nuovo: come ogni progetto nuovo (P4) */
+  commitPreparedDoc(prepareDoc({titolo:"",luogo:"",stage:{w:1200,d:800,blocks:[{x:0,y:0,w:1200,d:800}]},items:[],inputs:[],outputs:[],luci:{sospeso:true},dv:1,ordineAuto:true}));   /* palco vuoto nuovo: come ogni progetto nuovo (P4) */
   window.__docLoadBlocked=null; window.__docLoadBlockedRaw=null;
   window.__localConflict=false; localConflictWarned=false;
   detachCloudDoc(true);
@@ -11282,6 +11282,7 @@ function normalizeState(s){
   if(s.luci!=null){ if(s.luci && typeof s.luci==='object' && s.luci.sospeso===true) s.luci={sospeso:true}; else delete s.luci; }
   /* dv (13/12/2026): solo 1 o niente. Con dv:1 la scelta «Torna a numerazione densa» (stereoOdd:false) deve sopravvivere al salvataggio; senza dv resta tutto com'è (stereoOdd non si importa) */
   if(s.dv!=null){ if(+s.dv>=1) s.dv=1; else delete s.dv; }
+  if(s.ordineAuto!==true) delete s.ordineAuto;   /* ordine per profondità (20/12/2026): solo true o niente */
   if(s.dv===1 && s.cab && cb.stereoOdd===false) s.cab.stereoOdd=false;
   if(s.printFrame){ var f=s.printFrame; s.printFrame={x:Math.round(f.x||0), y:Math.round(f.y||0), w:Math.max(50,Math.round(f.w||100)), h:Math.max(50,Math.round(f.h||100))}; }
   dropOrphanLinks(s);   /* ultimo, a mappe già ricostruite: un progetto salvato con voci rimaste senza elemento si apre già pulito, in ogni scena */
@@ -17083,24 +17084,51 @@ function zRiordina(items, ids, dir, tocca){
     }
   }
   /* ordine nuovo → z: chi non rispetta più l'ordine crescente prende un valore fra i vicini */
-  var sg = giu ? -1 : 1, nuovo={}, prev=-Infinity;
+  var sg = giu ? -1 : 1, nuovo={}, prev=-Infinity, _RZ=ordineAutoAttivo() ? 10000000 : 10000;   /* con l'ordine per profondità due elementi vicini differiscono di millesimi: 7 decimali, non 4 */
   for(var a=0;a<L.length;a++){
     var z0=sg*effZ(L[a]);
     if(z0>prev){ nuovo[L[a].id]=z0; prev=z0; continue; }
     var b=a; while(b<L.length && sg*effZ(L[b])<=prev) b++;
     var U = b<L.length ? sg*effZ(L[b]) : prev+(b-a)+1, m=b-a;
-    for(var c=0;c<m;c++){ nuovo[L[a+c].id]=Math.round((prev+(U-prev)*(c+1)/(m+1))*10000)/10000; }
+    for(var c=0;c<m;c++){ nuovo[L[a+c].id]=Math.round((prev+(U-prev)*(c+1)/(m+1))*_RZ)/_RZ; }
     prev=nuovo[L[b-1].id]; a=b-1;
   }
   ord.forEach(function(it){ var z=sg*nuovo[it.id]; if(z!==effZ(it)) out[it.id]=z; });
   return out;
 }
 /* ordine di sovrapposizione: z per tipo, con override manuale it.z (Porta sopra/sotto); stabile sull'ordine d'inserimento */
-function effZ(it){
+function effZPiano(it){
   /* le forme di «Crea elemento» stanno SEMPRE sotto i pezzi veri (dopo il salvataggio sono la base, z 1, posata prima dei
      pezzi): mezzo gradino sotto, e fra loro contano solo l'ordine. Primo piano / In fondo le riordinano fra forme. */
   if(it.type==="custshape") return 0.5;
   return it.z!=null ? it.z : ((TYPES[it.type] && TYPES[it.type].z!=null) ? TYPES[it.type].z : 2); }   /* z:0 valido (prima 0||2=2) */
+/* ORDINE AUTOMATICO PER PROFONDITÀ (20/12/2026, decisione di Simone «sì, dopo i tre lotti»; 33 utenti, 44 progetti usavano «Primo piano / In fondo»
+   a mano: coristi 148 «su», pedane 36 «giù», DI e spie «su»). Solo nei progetti NUOVI (`state.ordineAuto`, come `dv`) e solo per gli elementi senza
+   `it.z`: chi ha usato Primo piano / In fondo a mano vince. Lo scostamento è sempre più piccolo del gradino fra due livelli di serie (pedane 0 ·
+   strutture 1 · sedute 1,5 · resto 2 · testo 3 · metro 4): i livelli non si incrociano mai. Dentro il livello 2 le fasce sono: strumenti a terra
+   (0) · musicisti (0,2) · leggii (0,4) · microfoni, aste, DI e spie (0,6); dentro ogni fascia chi sta più vicino al pubblico (y maggiore, nelle
+   coordinate del documento: la vista girata del telefono ruota solo lo schermo) sta sopra. Le pedane: la più alta sopra, a pari altezza la più
+   vicina al pubblico. Livelli 1, 3 e 4: nessuno scostamento (sono grandi o sono annotazioni: l'ordine per centro darebbe risultati sbagliati). */
+function ordineAutoAttivo(){ return !!(state && state.ordineAuto===true); }
+var PROF_LEGGII={leggio:1, leggiotablet:1}, PROF_PERSONA={tecnico:1, direttore:1}, PROF_SPIE={wedge:1, drumfill:1, hearback:1, iem:1, cuffie:1, astacuffie:1, mixhub:1};
+function profFascia(type){   /* 0 strumenti a terra · 1 musicisti · 2 leggii · 3 microfoni, aste, DI e spie */
+  if(PROF_LEGGII[type]) return 2;
+  if(VOCE[type] || PROF_PERSONA[type] || /^mus[A-Z]/.test(type)) return 1;
+  var T=TYPES[type];
+  if(PROF_SPIE[type] || (T && T.cat==="Microfoni e DI" && type!=="miczone")) return 3;
+  return 0; }
+function profE(it){   /* profondità normalizzata 0..1 (0 = fondo, 1 = verso il pubblico); mezzo palco fuori dal palco è ancora ordinato */
+  var P=state && state.stage ? +state.stage.d : 0; if(!(P>0)) P=800;
+  var e=((+it.y||0)+0.5*P)/(2*P); return e<0 ? 0 : (e>1 ? 1 : e); }
+function effZ(it){
+  var b=effZPiano(it);
+  if(it.z!=null || !ordineAutoAttivo()) return b;
+  var off=0;
+  if(b===0){ if(!isRiser(it)) return b; off=0.01*Math.min(40, Math.round(pedanaH(it)/5))+0.0099*profE(it); }   /* pedane: altezza a gradini di 5 cm (max 0,40), poi la profondità (< 0,01): totale < 0,5 */
+  else if(b===1.5) off=0.4*profE(it);
+  else if(b===2) off=0.2*profFascia(it.type)+0.19*profE(it);
+  else return b;
+  return Math.round((b+off)*10000000)/10000000; }
 function sortedItems(){
   return state.items.map(function(it,i){ return {it:it,i:i}; })
     .sort(function(a,b){ return (effZ(a.it)-effZ(b.it)) || (a.i-b.i); })
@@ -21672,7 +21700,7 @@ function doppioniSovrapposti(){
       if(Math.hypot((b.x||0)-(a.x||0), (b.y||0)-(a.y||0))>DOPPIONE_CM) continue;
       var db=dim(b); if(Math.abs(da[0]-db[0])>1 || Math.abs(da[1]-db[1])>1 || Math.abs(da[2]-db[2])>1) continue;
       var dr=Math.abs(giro(a.rot)-giro(b.rot)); if(Math.min(dr, 360-dr)>1) continue;
-      if(effZ(a)!==effZ(b)) continue;   /* un piano diverso è una sovrapposizione voluta (uno davanti all'altro) */
+      if(effZPiano(a)!==effZPiano(b)) continue;   /* un piano diverso è una sovrapposizione voluta (uno davanti all'altro) */
       if(!g){ g={tieni:a, doppi:[]}; out.push(g); }
       g.doppi.push(b); presi[b.id]=1;
     }
@@ -34150,6 +34178,8 @@ function beginNewDocument(initialState,options){
   if(_nuovo && typeof _nuovo==="object" && !_nuovo._doc && !Array.isArray(_nuovo.variants) && _nuovo.luci===undefined) _nuovo=Object.assign({}, _nuovo, {luci:{sospeso:true}});
   /* dv:1 (13/12/2026, decisione di Simone «solo ciò che nasce da oggi»): i progetti NUOVI hanno i default di serie nuovi; un documento passato intero resta com'è */
   if(_nuovo && typeof _nuovo==="object" && !_nuovo._doc && !Array.isArray(_nuovo.variants) && _nuovo.dv===undefined) _nuovo=Object.assign({}, _nuovo, {dv:1});
+  /* ordineAuto (20/12/2026, decisione di Simone «sì, dopo i tre lotti»): solo i progetti NUOVI hanno l'ordine di sovrapposizione per profondità; un documento passato intero resta com'è */
+  if(_nuovo && typeof _nuovo==="object" && !_nuovo._doc && !Array.isArray(_nuovo.variants) && _nuovo.ordineAuto===undefined) _nuovo=Object.assign({}, _nuovo, {ordineAuto:true});
   commitPreparedDoc(prepareDoc(_nuovo));
   window.__docLoadBlocked=null;
   detachCloudDoc(true);   /* commitPreparedDoc ha già invalidato tutte le callback del documento precedente */
@@ -42915,6 +42945,7 @@ function varianteSceneVuota(copy){
   CAMPI_DOCUMENTO.forEach(function(k){ if(copy[k]===undefined) delete nuova[k]; else nuova[k]=JSON.parse(JSON.stringify(copy[k])); });
   nuova.versione=copy.versione; nuova.status="bozza"; nuova.approval={by:"",at:""};
   if(copy.variante) nuova.variante=copy.variante;
+  if(copy.ordineAuto===true) nuova.ordineAuto=true;   /* ordine per profondità (20/12/2026): una scena vuota di un progetto nuovo resta del progetto nuovo */
   return nuova;
 }
 /* i controlli dei nomi, uguali nella finestra e alla creazione. Restituisce la chiave del messaggio, "" se va bene. */
