@@ -1323,6 +1323,7 @@
         <div style="font-size:11px;color:var(--text-3);margin-top:3px">Diventa un canale collegabile alla stage box.</div>
       </div>
     </div>
+    <div id="pLatiWrap" style="display:none;margin-top:8px"><button class="btn" type="button" id="pLati" style="width:100%"></button></div>
     <div id="pTastiera" style="display:none;border-top:1px solid #eef0f2;margin-top:10px;padding-top:8px">
       <label class="chk"><input type="checkbox" id="pTastLeg1"> ⟦pan.leggio⟧</label>
       <label class="chk"><input type="checkbox" id="pTastLeg2"> 2° Leggio</label>
@@ -26582,6 +26583,10 @@ function renderProps(){
     document.getElementById("pDirMicWrap").style.display = it.mic===true ? "block" : "none";
     document.getElementById("pDirMicType").value = it.micType || "palmare";
   }
+  var plati=document.getElementById("pLatiWrap");   /* B11: compare solo se c'è almeno un laterale da girare */
+  if(plati){ var nl=(isDir || it.type==="podio") && !window.__projLocked ? latCandidati().length : 0;
+    plati.style.display = nl ? "" : "none";
+    if(nl) document.getElementById("pLati").textContent=uiT("pan.latiVersoDirettore",{n:nl}); }
   var ptast=document.getElementById("pTastiera"), isTast=!!TASTIERE[it.type];
   ptast.style.display = isTast ? "block" : "none";
   if(isTast){
@@ -27013,6 +27018,7 @@ document.getElementById("pPuntaGo").addEventListener("click", function(){
   var it=getSel(), v=document.getElementById("pPunta").value; if(!it) return;
   monPuntaVerso(it, v==="centro" ? monCentroPalco() : monPersone().filter(function(p){ return String(p.id)===v; })[0]);
 });
+document.getElementById("pLati").addEventListener("click", latGiraTutti);
 document.getElementById("pPerChiUsa").addEventListener("click", function(){ var it=getSel(); if(it) usaPerChiSuggerito(it.id); });
 document.getElementById("pPerChi").addEventListener("input", function(){ mutSelSoon(function(it){
   if(!PER_CHI[it.type]) return; var v=document.getElementById("pPerChi").value.slice(0,40);
@@ -30910,7 +30916,7 @@ function addItem(type, over, silenzioso){   /* silenzioso (06/10/2026): crea e m
   if(type==="dimono" && !(over && over.diFor)){ try{ diAgganciaAllaPosa(it); }catch(_e){} }   /* DI posata a mano accanto a uno strumento senza DI: se è l'unico, la lega (19/10/2026) */
   if(over && over.x!=null){ var _st=luceAggancia(it); if(_st && typeof showToast==="function") showToast("Faro appeso a "+luceAppesaNome(_st), "ok"); }   /* posato (drag-drop) su una struttura */
   if(vistaAttiva()!=="tutto" && vistaRuolo(it)) vistaLivelli="tutto";   /* l'elemento nuovo non si vedrebbe/prenderebbe in questa vista: si torna a «Tutto» */
-  if(__posaGesto && (type==='wedge' || type==='iem')) __posaEsito=dopoGestoElemento([it.id]);   /* lotto B1: solo la posa fatta con un gesto, mai i generatori (stesso passo di Annulla della posa) */
+  if(__posaGesto) __posaEsito=dopoGestoElemento([it.id]);   /* lotto B1/B11: solo la posa fatta con un gesto (nome della spia, laterali verso il direttore), mai i generatori (stesso passo di Annulla della posa) */
   selectOne(it.id); render(); save(); ensureVisible();
   /* Layer v2 (21/07): CABLAGGIO AUTOMATICO — appena sul palco ci sono stage box e sorgenti, il
      cablaggio si collega da solo (niente bottoni, niente gesti da scoprire). Solo sugli inserimenti
@@ -32391,7 +32397,7 @@ svg.addEventListener("pointermove", function(e){
     sp=svgPoint(e); var rit=state.items.find(function(i){ return i.id===drag.id; });
     if(rit){ var ang=Math.atan2(sp.y-drag.cy, sp.x-drag.cx)*180/Math.PI + 90;   /* maniglia in alto = local up */
       if(!e.shiftKey) ang=Math.round(ang/5)*5;   /* snap 5°, libero con shift */
-      rit.rot=Math.round(((ang%360)+360)%360); drag.moved=true; rotateItemNode(rit); }   /* aggiornamento parziale: solo questo elemento, non l'intera scena */
+      rit.rot=Math.round(((ang%360)+360)%360); delete rit.rotAuto; drag.moved=true; rotateItemNode(rit); }   /* aggiornamento parziale: solo questo elemento, non l'intera scena */
   } else if(drag.mode==="grouprot"){   /* R: rotazione rigida del blocco attorno al suo centro */
     sp=svgPoint(e);
     var gdeg=(Math.atan2(sp.y-drag.pivot[1], sp.x-drag.pivot[0]) - drag.a0)*180/Math.PI;
@@ -34082,7 +34088,7 @@ function buildStringOrganicoOut(counts, opts){
   }
   if(opts.stereo) out.push({type:"coppiast", x:0, y:-125, rot:0, label:"ST archi"});
   if(opts.podio!==false) out.push({type:"podio", x:0, y:0, rot:0, label:"Podio"});
-  return out;
+  return orientaInsieme(out);   /* coppia stereo verso gli archi (20/12) */
 }
 function genStringOrganico(counts, opts, fitStage, clearFirst, force){
   pendingReviewModal="stringModal";
@@ -34613,8 +34619,58 @@ function buildAcousticOut(){
     {type:"wedge", x:110, y:-190, rot:-80, label:"Cajon"}
   ];
 }
+/* Direttore, podio e microfoni d'insieme ORIENTATI verso chi suona (20/12/2026, Simone sul coro di serie:
+   «Il direttore dove guarda?» e «Anche i microfoni guardano al contrario!»). I disegni a rot 0: direttore e
+   podio guardano il fondo (-y), la coppia stereo ha le capsule verso il fondo, giraffa e asta gigante hanno la
+   capsula verso il pubblico (+y). coroCompleto e l'orchestra in vetrina posavano il direttore a 180 (di spalle
+   al coro, rivolto al pubblico) e le aste «Coro L/C/R» puntavano lontano dal coro. Vale SOLO per gli elementi
+   nuovi dei generatori di serie: i progetti salvati non passano di qui. Le etichette restano leggibili da sole. */
+var ORIENTA_FRONTE={direttore:[0,-1], podio:[0,-1], coppiast:[0,-1], giraffa:[0,1], astagigante:[0,1]};
+function orientaRot(tipo, dx, dy){   /* rot (gradi) che fa puntare il «davanti» di `tipo` lungo (dx,dy) */
+  var f=ORIENTA_FRONTE[tipo]; if(!f || (!dx && !dy)) return 0;
+  var g=(Math.atan2(dy,dx)-Math.atan2(f[1],f[0]))*180/Math.PI;
+  g=Math.round(g/5)*5; g=((g%360)+540)%360-180;
+  [0,90,-90,180,-180].forEach(function(s){ if(Math.abs(g-s)<=8) g=s; });   /* quasi dritto = dritto */
+  return g===-180 ? 180 : g;
+}
+/* direzione che divide a metà l'arco occupato da `punti` visti da (px,py): per un ventaglio d'archi col
+   podio al centro è «dritto verso il fondo» anche se i contrabbassi stanno tutti da una parte */
+function orientaBisettrice(px, py, punti){
+  var an=punti.map(function(q){ return Math.atan2(q[1]-py, q[0]-px); }).sort(function(a,b){ return a-b; });
+  if(!an.length) return null;
+  var gap=-1, gi=0;
+  for(var i=0;i<an.length;i++){ var nx=(i+1<an.length)?an[i+1]:an[0]+2*Math.PI; if(nx-an[i]>gap){ gap=nx-an[i]; gi=i; } }
+  var inizio=(gi+1<an.length)?an[gi+1]:an[0], fine=an[gi]; if(fine<inizio) fine+=2*Math.PI;
+  var m=(inizio+fine)/2; return [Math.cos(m), Math.sin(m)];
+}
+function orientaInsieme(out){
+  var pt=function(o){ return [o.x,o.y]; };
+  var mus=out.filter(function(o){ return musLayerItem(o.type) && o.type!=="direttore"; });
+  var cor=out.filter(function(o){ return o.type==="corista"; });
+  /* il coro senza coristi (orchestra con coro: gradoni vuoti) = punti lungo le sue pedane */
+  var coroPt=cor.length ? cor.map(pt) : [];
+  if(!coroPt.length) out.forEach(function(o){ if(o.type==="pedanacoro"){ var w=o.w||400; for(var k=0;k<5;k++) coroPt.push([o.x-w/2+w*(k+0.5)/5, o.y]); } });
+  /* formazione «da coro» (coristi, o gradoni vuoti, almeno quanti gli altri musicisti): il direttore guarda il coro,
+     non il pianoforte di lato; con l'orchestra davanti guarda l'orchestra */
+  var perDir=(coroPt.length && coroPt.length*2>=mus.length) ? coroPt : mus.map(pt);
+  var mics=out.filter(function(o){ return (o.type==="giraffa"||o.type==="astagigante") && /^Coro\b/i.test(o.label||""); });
+  out.forEach(function(o){
+    var v=null;
+    if(o.type==="direttore"||o.type==="podio"){ if(perDir.length) v=orientaBisettrice(o.x,o.y,perDir); }
+    else if(o.type==="coppiast"){ if(mus.length) v=orientaBisettrice(o.x,o.y,mus.map(pt)); }
+    else if(mics.indexOf(o)>=0 && coroPt.length){
+      /* ogni asta riprende la parte di coro che ha davanti (la più vicina in larghezza) */
+      var mia=coroPt.filter(function(c){ var best=null, bd=Infinity; mics.forEach(function(m){ var d=Math.abs(m.x-c[0]); if(d<bd){ bd=d; best=m; } }); return best===o; });
+      if(!mia.length) mia=coroPt;
+      var xs=mia.map(function(c){ return c[0]; }), ys=mia.map(function(c){ return c[1]; });
+      v=[(Math.min.apply(null,xs)+Math.max.apply(null,xs))/2-o.x, (Math.min.apply(null,ys)+Math.max.apply(null,ys))/2-o.y];
+    }
+    if(v) o.rot=orientaRot(o.type, v[0], v[1]);
+  });
+  return out;
+}
 function buildCoroOut(){
-  return [
+  return orientaInsieme([
     /* gradoni del coro in fondo (4 file: S/C davanti, T/B dietro) */
     {type:"pedanacoro", x:0, y:-450, w:780, d:120, label:"Tenori / Bassi"},
     {type:"pedanacoro", x:0, y:-330, w:780, d:120, label:"Soprani / Contralti"},
@@ -34636,7 +34692,7 @@ function buildCoroOut(){
     /* side fill */
     {type:"sidefill", x:-600, y:10, rot:-115, label:"Side fill SX"},
     {type:"sidefill", x:600, y:10, rot:115, label:"Side fill DX"}
-  ];
+  ]);
 }
 function buildQuartettoOut(){
   return [
@@ -34803,7 +34859,7 @@ function buildOrchCoroOut(){
   out.push({type:"pedanacoro", x:0, y:back-75, w:820, d:150, label:"Coro — Soprani / Contralti"});
   out.push({type:"pedanacoro", x:0, y:back-225, w:820, d:150, label:"Coro — Tenori / Bassi"});
   [-280,0,280].forEach(function(x,i){ out.push({type:"giraffa", x:x, y:back+25, rot:0, label:["Coro L","Coro C","Coro R"][i]}); });
-  return out;
+  return orientaInsieme(out);   /* le aste puntavano l'orchestra, non il coro (20/12) */
 }
 
 /* Modale organico */
@@ -34917,7 +34973,7 @@ function buildVoiceOrganicoOut(counts, opts){
   /* il podio va oltre le aste d'insieme: a frontY+150 finiva SOPRA quella centrale (45 cm fra due
      ingombri che ne vogliono 81 — misurato). Il direttore sta davanti al coro e ai suoi microfoni. */
   if(opts.director) out.push({type:"podio", x:0, y:frontY+(opts.mics?230:150), label:"Direttore"});
-  return out;
+  return orientaInsieme(out);   /* aste verso il coro, podio verso il coro (20/12) */
 }
 /* Il coro intero sul palco aperto (voce «Coro» della ricerca). Palco vuoto: si adatta al coro, come un modello;
    palco già disegnato: il coro si posa dietro ciò che c'è e il palco non si tocca (se non entra, l'avviso di sempre). */
@@ -36941,13 +36997,13 @@ function coroCompleto(out){
     if(e.type==="podio") e.label="Direttore";
   });
   var podio=out.filter(function(e){ return e.type==="podio"; })[0];
-  if(podio) out.push({type:"direttore", x:podio.x, y:podio.y, rot:180, label:""});   /* il nome sta sul podio: girato, si leggerebbe capovolto */
+  if(podio) out.push({type:"direttore", x:podio.x, y:podio.y, rot:0, label:""});   /* il nome sta sul podio. rot 0 = guarda il coro: a 180 guardava il pubblico (20/12) */
   var px=sx-230;
   out.push({type:"grancoda", x:px, y:-150, rot:-90, label:"Pianoforte"});
   out.push({type:"wedge", x:px+220, y:-40, rot:-30, label:"Piano"});
   var dx=Math.round(-(px-137)/2 - (-sx)/2);   /* ricentra: il pianoforte allarga solo a sinistra */
   out.forEach(function(e){ e.x=Math.round(e.x+dx); });
-  return out;
+  return orientaInsieme(out);   /* direttore e podio verso il coro, non verso il pianoforte (20/12) */
 }
 /* ORCHESTRA ORDINATA (18/09). Archi a semicerchio attorno al podio — V1 a sinistra del direttore,
    V2, viole, violoncelli a destra — ogni sezione nel suo spicchio, file successive verso il fondo,
@@ -36992,12 +37048,12 @@ function buildOrchestraOrdinata(c){
     yF-=135;
   });
   out.push({type:"podio", x:0, y:0, label:"Direttore"});
-  out.push({type:"direttore", x:0, y:0, rot:180, label:""});   /* rivolto all'orchestra; il nome sta sul podio */
+  out.push({type:"direttore", x:0, y:0, rot:0, label:""});   /* rivolto all'orchestra (rot 0: a 180 guardava il pubblico, 20/12); il nome sta sul podio */
   /* dal fondo verso il pubblico (revisione 25/09): a parità di livello si disegna in ordine d'inserimento,
      e il nome di un leggio sta dalla parte del fondo — il leggio della fila dietro, inserito dopo, lo
      copriva (5 nomi su 21: Vl I 1-2, Vl II 1-2, Vc 1). Ordinando per y crescente la fila dietro si
      disegna prima e i nomi davanti le passano sopra. Ordinamento stabile: a pari y resta l'ordine. */
-  return out.map(function(o,i){ return {o:o,i:i}; }).sort(function(p,q){ return (p.o.y-q.o.y) || (p.i-q.i); }).map(function(p){ return p.o; });
+  return orientaInsieme(out.map(function(o,i){ return {o:o,i:i}; }).sort(function(p,q){ return (p.o.y-q.o.y) || (p.i-q.i); }).map(function(p){ return p.o; }));
 }
 /* CONFERENZA (24/09). Il podio col relatore (lavalier per quando si muove, collo d'oca del podio come
    riserva), il tavolo del panel con il moderatore (palmare) e tre relatori seduti col microfono da
@@ -40749,19 +40805,116 @@ function monNomeAutoSegue(persona){
   if(n){ __cabRes=null; __mondRes=null; }
   return n;
 }
-/* Hook unico «dopo un gesto sugli elementi» (B11 vi aggiungerà il giro dei laterali). `ids`: gli elementi appena posati o spostati.
-   Torna {spie:[…], persona} se ha dato un nome; il chiamante, DOPO aver salvato, mostra il toast. */
+/* ═══ LOTTO B11 (20/12/2026): chi sta di lato guarda il direttore ═══
+   Laterale = |dx| ≥ 150 cm e distanza ≥ 200 cm dal riferimento (podio se c'è, altrimenti direttore; se più d'uno, il più vicino).
+   Idonei: archi, legni (sax compresi), ottoni e arpa; fuori direttore, percussioni, tastiere e pianoforti, cori, band, voci.
+   `rotAuto` = l'angolo scritto da qui: finché rot è quello l'angolo è «nostro» (si ricalcola se lo sposti); una rotazione a mano
+   (maniglia, ±15°, cursore, gruppo, specchio) lo rende diverso e da lì è dell'utente. Mai al caricamento, mai dai generatori. */
+var LAT_DX=150, LAT_DIST=200, LAT_DRITTO=10, LAT_SUB={Archi:1, Legni:1, Ottoni:1};
+function latIdoneo(it){
+  if(!it || it.rackId) return false;
+  var t=TYPES[it.type]; if(!t || t.cat!=="Orchestra") return false;
+  if(t.sub==="Arpa e celesta") return it.type==="arpa" || it.type==="musArpa";
+  return LAT_SUB[t.sub]===1;
+}
+function latRiferimenti(items){
+  var pod=(items||[]).filter(function(x){ return x.type==="podio" || (x.type==="direttore" && x.podio===true); });
+  return pod.length ? pod : (items||[]).filter(function(x){ return x.type==="direttore" || x.type==="musDirettore"; });
+}
+function latAuto(it){ return typeof it.rotAuto==="number" && monGradi((it.rot||0)-it.rotAuto)===0; }
+/* La pura: [{id, rot, azzera?}] per chi va girato. `ids` (opzionale) limita agli elementi toccati dal gesto; con `azzera` chi era girato
+   da noi e non è più laterale torna a 0. Non scrive niente. */
+function orientaVersoRiferimento(items, refs, opz){
+  opz=opz||{}; refs=(refs||[]).filter(Boolean); if(!refs.length) return [];
+  var solo=opz.ids ? opz.ids.map(String) : null, out=[], vicini=(items||[]).filter(latSolido), deciso={};
+  (items||[]).forEach(function(it){
+    if(solo && solo.indexOf(String(it.id))<0) return;
+    if(!latIdoneo(it) || !itemEditable(it)) return;
+    var r=refs.reduce(function(a,b){ return Math.hypot(b.x-it.x,b.y-it.y)<Math.hypot(a.x-it.x,a.y-it.y) ? b : a; });
+    var dx=r.x-it.x, dy=r.y-it.y, auto=latAuto(it), dritto=Math.abs(monGradi(it.rot||0))<LAT_DRITTO;
+    var lat=Math.abs(dx)>=LAT_DX && Math.hypot(dx,dy)>=LAT_DIST;
+    if(!lat){ if(opz.azzera && auto) out.push({id:it.id, rot:0, azzera:true}); return; }
+    if(!auto && !dritto) return;   /* girato a mano da lui: suo */
+    var b=orientBase(it); if(b===null) b=0;
+    var f=Math.atan2(-dx,dy)*180/Math.PI, rot=monGradi(Math.round(f-b)), rotN=((rot%360)+360)%360;
+    if(monGradi(rotN-(it.rot||0))===0) return;   /* già a posto */
+    var rotOk=latSenzaInvasione(it, it.rot||0, rotN, vicini, deciso);   /* rilettura #335: niente leggii o sedie dentro il vicino */
+    if(rotOk===null || monGradi(rotOk-(it.rot||0))===0) return;
+    deciso[it.id]=rotOk; out.push({id:it.id, rot:rotOk});
+  });
+  return out;
+}
+/* Rilettura #335 (20/12/2026): girare in blocco una FILA di fiati stretta faceva entrare leggii e sedie nel vicino
+   (su 13 orchestre vere del collaudo, 35 coppie con 15 cm o più di invasione nuova: corni, tromboni, legni sulle pedane).
+   Regola: si parte dall'angolo pieno verso il direttore e si scende a passi di 5° verso la posizione di prima finché il
+   rettangolo girato non entra in nessun vicino più di quanto ci entrava già; sotto i 10° di giro non si gira. Vicini = elementi
+   solidi (non pedane, tappeti, podi, segni, spie, cavi); chi è già stato deciso nello stesso giro conta col suo angolo nuovo. */
+var LAT_PASSO=5, LAT_TOLL=3, LAT_NON_SOLIDI=/^(miczone|custshape|forma|metro|testo|freccia|wedge|iem|di|dimono|cavo|stagebox|frame)$/;
+function latSolido(x){ var t=TYPES[x.type]; return !!t && !x.rackId && !t.riser && !ADATTA_FONDI[x.type] && !LAT_NON_SOLIDI.test(x.type); }
+function latRett(it, rot){
+  var t=TYPES[it.type]||{}, w=(+it.w||t.w||60)/2, d=(+it.d||t.d||60)/2, a=(rot||0)*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
+  return [[-w,-d],[w,-d],[w,d],[-w,d]].map(function(p){ return [it.x+p[0]*c-p[1]*s, it.y+p[0]*s+p[1]*c]; });
+}
+function latInvasione(A, B){   /* cm di cui due rettangoli ruotati entrano uno nell'altro (asse di minima sovrapposizione); 0 se staccati */
+  var m=Infinity;
+  [A,B].forEach(function(P){ for(var i=0;i<4;i++){ var p=P[i], q=P[(i+1)%4], nx=q[1]-p[1], ny=p[0]-q[0], l=Math.hypot(nx,ny)||1; nx/=l; ny/=l;
+    var pa=A.map(function(v){ return v[0]*nx+v[1]*ny; }), pb=B.map(function(v){ return v[0]*nx+v[1]*ny; });
+    var o=Math.min(Math.max.apply(null,pa),Math.max.apply(null,pb))-Math.max(Math.min.apply(null,pa),Math.min.apply(null,pb)); if(o<m) m=o; } });
+  return Math.max(0,m);
+}
+/* l'angolo più vicino a `rotN` (partendo da lì verso `r0`) che non crea invasioni nuove; null se nessuno gira di almeno LAT_DRITTO */
+function latSenzaInvasione(it, r0, rotN, vicini, deciso){
+  var delta=monGradi(rotN-r0), segno=delta<0?-1:1, A0=latRett(it,r0), R=Math.hypot(+it.w||60,+it.d||60);
+  var vic=vicini.filter(function(v){ return v.id!==it.id && Math.hypot(v.x-it.x,v.y-it.y) < (R+Math.hypot(+v.w||(TYPES[v.type]||{}).w||60,+v.d||(TYPES[v.type]||{}).d||60))/2+5; })
+    .map(function(v){ var B=latRett(v, deciso[v.id]!=null ? deciso[v.id] : (v.rot||0)); return {B:B, prima:latInvasione(A0,B)}; });
+  for(var g=Math.abs(delta); g>=LAT_DRITTO; g-=LAT_PASSO){
+    var r=r0+segno*g, A=latRett(it,r);
+    if(vic.every(function(v){ return latInvasione(A,v.B) <= v.prima+LAT_TOLL; })) return ((Math.round(r)%360)+360)%360;
+  }
+  return null;
+}
+function latApplica(lista){
+  var n=0;
+  lista.forEach(function(x){ var it=(state.items||[]).filter(function(y){ return y.id===x.id; })[0]; if(!it) return;
+    it.rot=x.rot; if(x.azzera) delete it.rotAuto; else { it.rotAuto=x.rot; n++; } });
+  return n;
+}
+function latCandidati(){ return orientaVersoRiferimento(state.items, latRiferimenti(state.items)); }
+/* P1: un clic, un passo di Annulla. */
+function latGiraTutti(){
+  if(window.__projLocked || window.__verChiusa) return 0;
+  var l=latCandidati(); if(!l.length) return 0;
+  primaDiAgire(); var n=latApplica(l); render(); save();
+  if(n) showToastAnnulla(latToast(n));
+  return n;
+}
+function latToast(n){ return n===1 ? uiT("toast.giratoVersoDirettore") : uiT("toast.giratiVersoDirettore",{n:n}); }
+/* P2: alla posa o a fine trascinamento. Spostare il podio/direttore (anche dentro una selezione) non gira nessuno. */
+function latGiraDopoGesto(ids){
+  var items=state.items||[], refs=latRiferimenti(items);
+  if(!refs.length) return 0;
+  var idr=refs.map(function(r){ return String(r.id); });
+  if(ids.some(function(i){ return idr.indexOf(String(i))>=0; })) return 0;
+  return latApplica(orientaVersoRiferimento(items, refs, {ids:ids, azzera:true}));
+}
+/* Hook unico «dopo un gesto sugli elementi». `ids`: gli elementi appena posati o spostati.
+   Torna {nome, persona, spie} se ha dato un nome a una spia (B1) e/o {giro:n} se ha girato dei laterali (B11); il chiamante, DOPO aver salvato, mostra il toast. */
 function dopoGestoElemento(ids){
-  if(window.__projLocked || !ids || !ids.length) return null;
+  if(window.__projLocked || window.__verChiusa || !ids || !ids.length) return null;
+  var esito=null;
   var spie=(state.items||[]).filter(function(x){ return ids.map(String).indexOf(String(x.id))>=0 && (x.type==="wedge" || x.type==="iem") && !(typeof x.perChi==="string" && x.perChi.trim())
     && (x.nomeAuto===true || MON_NOME_DI_SERIE.test(String(x.label||"").trim())); });
-  if(!spie.length) return null;
-  if(spie.some(function(m){ return !monNomeAutoDa(m, state.items); })) return null;   /* un gruppo si nomina solo se ogni spia ha la sua persona univoca */
-  var esito=null;
-  spie.forEach(function(m){ var per=monNomeAutoApplica(m); if(per && !esito) esito={spie:[m.id], persona:per, nome:m.label}; });
+  if(spie.length && !spie.some(function(m){ return !monNomeAutoDa(m, state.items); })){   /* un gruppo si nomina solo se ogni spia ha la sua persona univoca */
+    spie.forEach(function(m){ var per=monNomeAutoApplica(m); if(per && !esito) esito={spie:[m.id], persona:per, nome:m.label}; });
+  }
+  var g=latGiraDopoGesto(ids); if(g){ esito=esito||{}; esito.giro=g; }
   return esito;
 }
-function monNomeAutoToast(esito){ if(esito && esito.nome) showToastAnnulla(uiT("mon.nomeAuto.toast",{nome:esito.nome})); }
+function monNomeAutoToast(esito){
+  if(!esito) return;
+  if(esito.giro) showToastAnnulla(latToast(esito.giro));
+  else if(esito.nome) showToastAnnulla(uiT("mon.nomeAuto.toast",{nome:esito.nome}));
+}
 /* Il pannello: il bersaglio proposto per primo, poi gli altri dal più vicino. Si ricostruisce solo se la tendina non è aperta. */
 function monPuntaPannello(it){
   var w=document.getElementById("pPuntaWrap"), sel=document.getElementById("pPunta"); if(!w||!sel) return;

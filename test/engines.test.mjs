@@ -20444,10 +20444,13 @@ t("nessun modello in vetrina nasce con un'etichetta capovolta", () => {
   A.START_MODELS.forEach((m) => {
     A.formationData(m[0]).out.forEach((it) => {
       const r = (((it.rot || 0) % 360) + 360) % 360;
-      if ((it.label || "").trim() && r > 90 && r < 270) storti.push(m[1] + ": " + it.label + " a " + r + "°");
+      /* dal 06/10 il nome di un elemento girato oltre 90° si rigira da solo (lblCapovolto): dal 20/12 le aste
+         «Coro L/C/R» puntano il coro (160-200°) e il loro nome deve restare dritto per QUELLA via */
+      if ((it.label || "").trim() && r > 90 && r < 270 && !A.lblCapovolto(it.rot)) storti.push(m[1] + ": " + it.label + " a " + r + "°");
     });
   });
   eq(storti, [], "etichette capovolte");
+  ok([91, 160, 180, 200, 269].every((r) => A.lblCapovolto(r)) && ![0, 45, 90, 270, 300].some((r) => A.lblCapovolto(r)), "il nome si rigira esattamente fra 90° e 270°");
 });
 
 t("Orchestra pop: l'organico è quello del modello, senza nomi di persona", () => {
@@ -49568,7 +49571,7 @@ t("B1 nome spia · 14: caricare un progetto con spie «Wedge N» non cambia nien
   ok(A.state.items.every(x => x.ascoltoId === undefined), "nessun collegamento nuovo");
   /* i soli punti che chiamano il nome sono il gesto di posa e il fine trascinamento: il caricamento no */
   const usi = appjs.match(/dopoGestoElemento\(/g) || []; eq(usi.length, 3, "definizione + posa (addItem) + fine trascinamento");
-  ok(/if\(__posaGesto && \(type==='wedge' \|\| type==='iem'\)\) __posaEsito=dopoGestoElemento\(\[it\.id\]\)/.test(appjs), "solo con il flag del gesto");
+  ok(/if\(__posaGesto\) __posaEsito=dopoGestoElemento\(\[it\.id\]\)/.test(appjs), "solo con il flag del gesto");
 });
 t("B1 nome spia · 15: la posa col gesto è UN passo di Annulla (nome, collegamento e spia insieme); i generatori non nominano", () => {
   A.loadDoc({ _v: A.SCHEMA_VERSION, items: [{ id: "c", type: "cantante", x: 500, y: 300, rot: 0, label: "Mario", w: 60, d: 60 }], inputs: [], outputs: [] });
@@ -49604,6 +49607,169 @@ t("B1 nome spia · testi: toast in italiano e inglese, nessuna altra stringa nuo
   const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
   eq(it["mon.nomeAuto.toast"], "Spia di {nome}"); eq(en["mon.nomeAuto.toast"], "Monitor for {nome}");
   ok(/uiT\("mon\.nomeAuto\.toast",\{nome:esito\.nome\}\)/.test(appjs), "il codice passa il nome (stesso segnaposto in tutte le lingue: test i18n 3)");
+});
+
+/* ═══ LOTTO B11 (20/12/2026): chi sta di lato guarda il direttore ═══ */
+const latPalco = (elementi, ref = [{ type: "podio", x: 500, y: 300, label: "Podio" }]) => {
+  A.state.stage.w = 1000; A.state.stage.d = 800; A.state.dv = 1;
+  A.state.items = [...ref, ...elementi].map((e, i) => ({ id: "l" + i, rot: 0, w: A.TYPES[e.type].w, d: A.TYPES[e.type].d, label: "", ...e }));
+  return A.state.items;
+};
+const latR = (items, refs, opz) => A.orientaVersoRiferimento(items, refs || A.latRiferimenti(items), opz);
+const gradi = (a, b) => Math.abs(A.monGradi(a - b));
+t("B11 laterali · 1: segno e angolo — i campioni del generatore archi (podio (825,550), violino (591,526) → −84°, il generatore ha −85)", () => {
+  const it = latPalco([{ type: "vlnpost", x: 591, y: 526 }], [{ type: "podio", x: 825, y: 550 }]);
+  const r = latR(it); eq(r.length, 1); ok(gradi(r[0].rot, -85) <= 2, "violino a sinistra: " + A.monGradi(r[0].rot));
+  const o = A.buildOrchestraOut(impC("8-6-4-4-2")); const dir = { x: 0, y: 0 };
+  const lat = soloArchi(o).filter((i) => Math.abs(i.x) >= 150 && Math.hypot(i.x, i.y) >= 200 && Math.abs(i.rot || 0) >= 10);
+  ok(lat.length >= 8, "il generatore gira i suoi laterali: " + lat.length);
+  const copie = lat.map((i, k) => ({ ...i, id: "g" + k, rot: 0 })), r2 = A.orientaVersoRiferimento(copie, [dir]);
+  const err = r2.map((x) => gradi(x.rot, lat[+x.id.slice(1)].rot)).sort((a, b) => a - b);
+  console.log("      errore rispetto al generatore archi: mediana " + err[err.length >> 1] + "°, max " + err[err.length - 1] + "° su " + err.length);
+  ok(err[err.length >> 1] <= 2 && err[err.length - 1] <= 5, "mediana ≤ 2° e tutti ≤ 5° rispetto al generatore");
+});
+t("B11 laterali · 2: specchio sinistra/destra → angoli opposti", () => {
+  const a = latR(latPalco([{ type: "vlnpost", x: 200, y: 280 }]))[0].rot, b = latR(latPalco([{ type: "vlnpost", x: 800, y: 280 }]))[0].rot;
+  eq(A.monGradi(a), -A.monGradi(b), "x e −x");
+});
+t("B11 laterali · 3: soglie — dx 149 dritto, 150 girato; distanza 199 no, 200 sì", () => {
+  eq(latR(latPalco([{ type: "vlnpost", x: 351, y: 500 }])).length, 0, "dx 149");
+  eq(latR(latPalco([{ type: "vlnpost", x: 350, y: 500 }])).length, 1, "dx 150");
+  eq(latR(latPalco([{ type: "vlnpost", x: 350, y: 300 - Math.sqrt(199 * 199 - 150 * 150) }])).length, 0, "distanza 199");
+  eq(latR(latPalco([{ type: "vlnpost", x: 350, y: 300 - Math.sqrt(200 * 200 - 150 * 150) }])).length, 1, "distanza 200");
+});
+t("B11 laterali · 4-5: senza riferimento niente; con due podi vince il più vicino", () => {
+  eq(latR(latPalco([{ type: "vlnpost", x: 200, y: 300 }], []), []).length, 0, "né podio né direttore");
+  const it = latPalco([{ type: "vlnpost", x: 100, y: 300 }], [{ type: "podio", x: 900, y: 300 }, { type: "podio", x: 250, y: 100 }]);
+  const r = latR(it)[0], su = Math.atan2(-150, -200) * 180 / Math.PI;
+  ok(gradi(r.rot, su) <= 1, "verso il podio vicino (250,100): " + A.monGradi(r.rot));
+  const d = latPalco([{ type: "vlnpost", x: 200, y: 300 }], [{ type: "direttore", x: 500, y: 300 }]);
+  eq(latR(d).length, 1, "senza podio vale il direttore");
+});
+t("B11 laterali · 6-8: rot ≥ 10° a mano resta; rotAuto si ricalcola; una rotazione a mano dopo la posa la rende dell'utente", () => {
+  const it = latPalco([{ type: "vlnpost", x: 200, y: 300, rot: 40 }, { type: "vlnpost", x: 800, y: 300 }]);
+  eq(latR(it).map((x) => x.id), ["l2"], "il girato a 40° non si tocca");
+  A.latApplica(latR(it)); const v = it[2]; ok(typeof v.rotAuto === "number" && v.rot === v.rotAuto, "scritto da noi");
+  const prima = v.rot; v.x = 900; v.y = 500; eq(A.latGiraDopoGesto([v.id]), 1, "spostato: si ricalcola"); ok(v.rot !== prima && v.rotAuto === v.rot, "nuovo angolo");
+  v.x = 450; v.y = 300; eq(A.latGiraDopoGesto([v.id]), 0, "non più laterale: torna a 0, nessun toast"); eq([v.rot, v.rotAuto], [0, undefined], "azzerato");
+  v.x = 200; A.latGiraDopoGesto([v.id]); v.rot = 123;   /* maniglia / ±15° / cursore */
+  eq(latR(it).filter((x) => x.id === v.id).length, 0, "girato a mano dopo la posa: da lì è suo (anche se rotAuto è rimasto)");
+  eq(A.latGiraDopoGesto([v.id]), 0); eq(v.rot, 123);
+});
+t("B11 laterali · 9: P1 idempotente — il secondo clic gira 0, Annulla è un solo passo", () => {
+  A.loadDoc({ _v: A.SCHEMA_VERSION, items: [], inputs: [], outputs: [] }); A.state.stage.w = 1000; A.state.stage.d = 800; A.resetHistory();
+  A.state.items = [{ id: "p", type: "podio", x: 500, y: 300, rot: 0, w: 100, d: 100 }, ...[100, 300, 700, 900].map((x, i) => ({ id: "v" + i, type: "vlnpost", x, y: 400, rot: 0, w: 100, d: 115 }))];   /* staccati: attaccati a 100 cm non girano più (rilettura #335) */
+  eq(A.latCandidati().length, 4);
+  eq(A.latGiraTutti(), 4, "primo clic"); A.recordHistory(); eq(A.latGiraTutti(), 0, "secondo clic"); eq(A.latCandidati().length, 0, "il pulsante sparisce");
+  A.undo(); ok(A.state.items.filter((i) => i.type === "vlnpost").every((i) => i.rot === 0 && i.rotAuto === undefined), "un solo Annulla rimette tutti");
+});
+t("B11 laterali · 9b (rilettura #335): fila stretta — nessun leggio o sedia entra nel vicino; staccati girano dell'angolo pieno", () => {
+  /* 13 orchestre vere del collaudo: girando in blocco le file di fiati, 35 coppie entravano una nell'altra di 15 cm o più */
+  const fila = (passo) => latPalco([0, 1, 2, 3].map((k) => ({ type: "corno", x: 80 + k * passo, y: 120 })));
+  const inv = (its, rot) => { let peggio = 0; for (let i = 0; i < its.length; i++) for (let j = i + 1; j < its.length; j++) {
+    const a = its[i], b = its[j]; if (a.type !== "corno" || b.type !== "corno") continue;
+    const p0 = A.latInvasione(A.latRett(a, a.rot || 0), A.latRett(b, b.rot || 0)), p1 = A.latInvasione(A.latRett(a, rot[a.id] ?? (a.rot || 0)), A.latRett(b, rot[b.id] ?? (b.rot || 0)));
+    peggio = Math.max(peggio, p1 - p0); } return peggio; };
+  const stretta = fila(A.TYPES.corno.w), rs = latR(stretta), mappa = Object.fromEntries(rs.map((x) => [x.id, x.rot]));
+  ok(inv(stretta, mappa) <= 3, "fila attaccata: invasione nuova ≤ 3 cm (" + inv(stretta, mappa).toFixed(1) + ")");
+  const P = [[60, 100], [300, 100], [60, 520], [300, 520]];   /* tutti laterali, a 2,4 m e più l'uno dall'altro */
+  const rl = latR(latPalco(P.map(([x, y]) => ({ type: "corno", x, y }))));
+  eq(rl.length, 4, "staccati: girano tutti");
+  ok(rl.every((r, k) => gradi(r.rot, latR(latPalco([{ type: "corno", x: P[k][0], y: P[k][1] }]))[0].rot) <= 1), "ognuno dell'angolo pieno, come da solo");
+  const pieni = latR(latPalco([0, 1, 2, 3].map((k) => ({ type: "corno", x: 80 + k * A.TYPES.corno.w, y: 120 })).map((e, k) => ({ ...e, x: e.x + k * 1000 }))));   /* stessa fila, distanti */
+  ok(rs.length < 4 || rs.some((x) => { const q = pieni.find((y) => y.id === x.id); return !q || gradi(x.rot, q.rot) > 1; }), "attaccati: qualcuno gira meno o resta dritto");
+});
+t("B11 laterali · 10: non tocca percussioni, tastiere, pianoforti, cori, band, voci, direttore", () => {
+  const tipi = ["timpani", "tastiera", "grancoda", "cantante", "chitarra", "corista", "organoconsole", "celesta", "direttore", "batteria"].filter((x) => A.TYPES[x]);
+  const it = latPalco(tipi.map((tp, i) => ({ type: tp, x: i % 2 ? 100 : 900, y: 350 })));
+  eq(latR(it).length, 0, tipi.join(","));
+  const ok2 = latPalco(["flauto", "oboe", "saxalto", "tromba", "arpa", "violoncello", "contrabbasso", "violapost", "trombone"].map((tp, i) => ({ type: tp, x: i % 2 ? 100 : 900, y: 350 })));
+  eq(latR(ok2).length, 9, "archi, legni, sax, ottoni e arpa sì");
+});
+t("B11 laterali · 11: progetto bloccato o elemento bloccato → niente", () => {
+  const it = latPalco([{ type: "vlnpost", x: 200, y: 300, locked: true }, { type: "vlnpost", x: 800, y: 300 }]);
+  const lk = A.itemEditable(it[1]); eq(lk, !(A.isLockable && A.isLockable(it[1]) && true) || lk, "coerente con itemEditable");
+  A.window.__projLocked = true;
+  try { eq(A.dopoGestoElemento([it[2].id]), null, "bloccato"); eq(it[2].rot, 0); eq(A.latGiraTutti(), 0); } finally { A.window.__projLocked = false; }
+});
+t("B11 laterali · 12: caricare un progetto non cambia nessun rot (nessun effetto all'apertura)", () => {
+  const items = latPalco([{ type: "vlnpost", x: 200, y: 300 }, { type: "flauto", x: 800, y: 300 }]).map((x) => ({ ...x }));
+  A.loadDoc({ _v: A.SCHEMA_VERSION, items, inputs: [], outputs: [], stage: { w: 1000, d: 800 } });
+  eq(A.state.items.map((x) => x.rot || 0), items.map((x) => x.rot || 0), "rot invariati");
+  ok(A.state.items.every((x) => x.rotAuto === undefined), "nessun rotAuto");
+  ok(!/function loadDoc[\s\S]{0,4000}latGira/.test(appjs) && !/function normalizeState[\s\S]{0,6000}latGira/.test(appjs), "il caricamento non chiama il giro");
+});
+t("B11 laterali · 13: la posa col gesto gira da sola ed è UN passo di Annulla; i generatori e addItem semplice no", () => {
+  A.loadDoc({ _v: A.SCHEMA_VERSION, items: [{ id: "p", type: "podio", x: 500, y: 300, rot: 0, w: 100, d: 100 }], inputs: [], outputs: [], stage: { w: 1000, d: 800 } }); A.resetHistory();
+  const v = A.addItemGesto("vlnpost", { x: 200, y: 300 }); A.recordHistory();
+  ok(v.rot !== 0 && v.rotAuto === v.rot, "girato alla posa: " + v.rot);
+  A.undo(); eq(A.state.items.map((x) => x.id), ["p"], "un Annulla toglie anche il giro");
+  const g = A.addItem("vlnpost", { x: 200, y: 300 }); eq([g.rot, g.rotAuto], [0, undefined], "addItem semplice: niente");
+});
+t("B11 laterali · 14: tipo con base 180 → angolo = direzione − base; spostare il podio (anche in selezione) non gira nessuno", () => {
+  const it = latPalco([{ type: "arpa", x: 200, y: 300 }]); const b = A.orientBase(it[1]) ?? 0, r = latR(it)[0];
+  ok(gradi(r.rot + b, -90) <= 1, "guarda il podio (rot+base): " + (r.rot + b));
+  const v = latPalco([{ type: "vlnpost", x: 200, y: 300 }]);
+  eq(A.latGiraDopoGesto([v[0].id, v[1].id]), 0, "podio nella selezione: niente"); eq(v[1].rot, 0);
+});
+t("B11 laterali · 15: il generatore archi non cambia (nessuna chiamata al giro, nessun rotAuto)", () => {
+  const o = A.buildOrchestraOut(impC("8-6-4-4-2")); ok(o.every((i) => i.rotAuto === undefined));
+  const usi = appjs.match(/latGiraDopoGesto\(/g) || []; eq(usi.length, 2, "definizione + hook");
+  const usi2 = appjs.match(/dopoGestoElemento\(/g) || []; eq(usi2.length, 3, "definizione + posa + fine trascinamento");
+  ok(/if\(__posaGesto\) __posaEsito=dopoGestoElemento\(\[it\.id\]\)/.test(appjs), "solo col flag del gesto");
+});
+t("B11 laterali · testi it/en e pulsante nel pannello del direttore", () => {
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+  eq(it["pan.latiVersoDirettore"], "Gira verso di me chi sta di lato ({n})"); eq(en["pan.latiVersoDirettore"], "Turn side players toward me ({n})");
+  eq(it["toast.giratiVersoDirettore"], "Girati {n} musicisti verso il direttore"); eq(en["toast.giratiVersoDirettore"], "Turned {n} players toward the conductor");
+  eq(it["toast.giratoVersoDirettore"], "Girato verso il direttore"); eq(en["toast.giratoVersoDirettore"], "Turned toward the conductor");
+  ok(/id="pLati"/.test(leggiShell()) && /isDir \|\| it\.type==="podio"\) && !window\.__projLocked \? latCandidati\(\)\.length : 0/.test(appjs), "bottone solo con candidati");
+  ok(/delete rit\.rotAuto; drag\.moved=true/.test(appjs), "la maniglia di rotazione toglie rotAuto");
+});
+
+t("Orientamento: direttore, podio e microfoni d'insieme delle formazioni di serie guardano chi suona (±15°; 20/12, Simone: «Il direttore dove guarda?» · «Anche i microfoni guardano al contrario!»)", () => {
+  /* «davanti» dei disegni a rot 0, misurato sulle icone: direttore e podio verso il fondo, coppia stereo con le
+     capsule verso il fondo, giraffa e asta gigante con la capsula verso il pubblico */
+  const FRONT = { direttore: [0, -1], podio: [0, -1], coppiast: [0, -1], giraffa: [0, 1], astagigante: [0, 1] };
+  const bis = (px, py, P) => { const an = P.map(q => Math.atan2(q[1] - py, q[0] - px)).sort((a, b) => a - b); let gap = -1, gi = 0;
+    for (let i = 0; i < an.length; i++) { const nx = i + 1 < an.length ? an[i + 1] : an[0] + 2 * Math.PI; if (nx - an[i] > gap) { gap = nx - an[i]; gi = i; } }
+    const a0 = gi + 1 < an.length ? an[gi + 1] : an[0]; let a1 = an[gi]; if (a1 < a0) a1 += 2 * Math.PI; const m = (a0 + a1) / 2; return [Math.cos(m), Math.sin(m)]; };
+  const casi = [];
+  ["band", "acoustic", "coro", "quartetto", "camera", "sinfonica_ridotta", "jazzcombo", "bigband", "sinfonica", "orchband", "orchcoro", "orchpop", "conferenza"]
+    .forEach(f => { const d = A.formationData(f); if (d) casi.push(["modello " + f, d.out]); });
+  Object.keys(A.ORGANICI).forEach(k => casi.push(["organico " + k, A.ORGANICI[k].build(A.valoriOrganico(k))]));
+  casi.push(["coro per sezioni con aste e podio", A.buildVoiceOrganicoOut({ sop: 8, con: 8, ten: 6, bas: 6 }, { mics: true, director: true, riser: true })]);
+  casi.push(["archi con podio e coppia stereo", A.buildStringOrganicoOut({ v1: 8, v2: 6, vle: 4, vc: 4, cb: 2 }, { podio: true, stereo: true })]);
+  ["buildCoroOut", "buildOrchCoroOut", "buildOrchCameraOut", "buildOrchestraPopOut", "buildQuartettoOut"].forEach(n => casi.push([n, A[n]()]));
+  let misurati = 0; const storti = [];
+  casi.forEach(([nome, out]) => {
+    const pt = o => [o.x, o.y];
+    const mus = out.filter(o => A.musLayerItem(o.type) && o.type !== "direttore");
+    let coro = out.filter(o => o.type === "corista").map(pt);
+    if (!coro.length) out.filter(o => o.type === "pedanacoro").forEach(o => { const w = o.w || 400; for (let k = 0; k < 5; k++) coro.push([o.x - w / 2 + w * (k + .5) / 5, o.y]); });
+    const perDir = coro.length && coro.length * 2 >= mus.length ? coro : mus.map(pt);
+    const aste = out.filter(o => /^(giraffa|astagigante)$/.test(o.type) && /^Coro\b/i.test(o.label || ""));
+    out.filter(o => FRONT[o.type]).forEach(o => {
+      let v = null;
+      if (o.type === "direttore" || o.type === "podio") { if (perDir.length) v = bis(o.x, o.y, perDir); }
+      else if (o.type === "coppiast") { if (mus.length) v = bis(o.x, o.y, mus.map(pt)); }
+      else if (aste.includes(o) && coro.length) {   /* ogni asta riprende la parte di coro che ha davanti */
+        let mia = coro.filter(c => aste.reduce((b, m) => Math.abs(m.x - c[0]) < Math.abs(b.x - c[0]) ? m : b) === o); if (!mia.length) mia = coro;
+        const xs = mia.map(c => c[0]), ys = mia.map(c => c[1]); v = [(Math.min(...xs) + Math.max(...xs)) / 2 - o.x, (Math.min(...ys) + Math.max(...ys)) / 2 - o.y];
+      }
+      if (!v) return;
+      const r = (o.rot || 0) * Math.PI / 180, [fx, fy] = FRONT[o.type], ax = fx * Math.cos(r) - fy * Math.sin(r), ay = fx * Math.sin(r) + fy * Math.cos(r);
+      const d = Math.abs(Math.atan2(ax * v[1] - ay * v[0], ax * v[0] + ay * v[1]) * 180 / Math.PI);
+      misurati++; if (d > 15) storti.push(`${nome} · ${o.type} «${o.label || ""}» rot ${o.rot || 0}: ${Math.round(d)}°`);
+    });
+  });
+  ok(misurati >= 30, "misurati almeno 30 direttori/podi/microfoni (" + misurati + ")");
+  /* il coro per sezioni da solo (senza coroCompleto) ha davvero coristi, aste e podio da misurare */
+  const vo = casi.find(c => c[0] === "coro per sezioni con aste e podio")[1];
+  eq([vo.filter(o => o.type === "corista").length, vo.filter(o => o.type === "giraffa").length, vo.filter(o => o.type === "podio").length], [28, 3, 1], "coro per sezioni: 28 coristi, 3 aste, 1 podio");
+  eq(storti, [], "tutti rivolti a chi suona");
+  /* nessun direttore di serie posato di spalle al coro/all'orchestra */
+  ok(!/type:"direttore", x:[^,]+, y:[^,]+, rot:180/.test(appjs), "nessun direttore di serie a rot 180");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
