@@ -23988,7 +23988,7 @@ t("ogni modello chiede il suo organico, con la stessa finestra", () => {
     ok(new RegExp('"' + k + '"').test(t), "la band chiede «" + k + "»"));
   ["sop","con","ten","bas"].forEach(k =>
     ok(new RegExp('"' + k + '"').test(t), "il coro chiede «" + k + "»"));
-  ok(/buildVoiceOrganicoOut\(o, \{mics:true, director:true, riser:true\}\)/.test(t),
+  ok(/buildVoiceOrganicoOut\(o, \{mics:true, director:true, riser:true, leggii:o\.leggii===true\}\)/.test(t),
      "e il coro riusa il generatore per sezioni che era rimasto senza ingresso");
   ok(/max: 40/.test(t), "con il suo tetto: quaranta voci in una sezione, non sei");
   /* si apre SOLO per i modelli che hanno un organico: sugli altri il palco parte com'era */
@@ -29483,6 +29483,35 @@ t("primo elemento in un tocco: sorgenti (5 tipi veri del catalogo, stesso gesto 
   ok(/primoPassoDecidi\(primoPassoDati\(\)\)\) return '';/.test(fn), "la riga grigia del palco vuoto cede alla scheda per chi è nuovo");
   const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
   for (const k of ["gruppo", "titolo", "voce", "batteria", "chitarra", "basso", "tastiera", "altro", "nota"]) ok(it["primoPasso." + k] && en["primoPasso." + k], "testo " + k + " in italiano e inglese");
+});
+/* LOTTO B2 (20/12/2026) — «Coro» e «Archi e fiati» come ingressi di serie, palco che si adatta da solo, leggii del coro in una scelta */
+t("B2-A card del primo passo: 7 voci + «Cerca altro» nell'ordine, due ingressi nuovi che aprono i generatori, le 5 voci identiche, nessuna nella card «E poi?»", () => {
+  const blocco = appjs.slice(appjs.indexOf("var PRIMOPASSO_TIPI"), appjs.indexOf("window.primoPassoAggiorna=primoPassoAggiorna"));
+  const iA = blocco.indexOf('data-azione="coro"'), iB = blocco.indexOf('data-azione="archi"'), iC = blocco.indexOf("pp1-altro"), iT = blocco.indexOf("PRIMOPASSO_TIPI.forEach");
+  ok(iT > 0 && iT < iA && iA < iB && iB < iC, "ordine: cinque voci, Coro, Archi e fiati, Cerca altro");
+  ok(/azione==="coro"\)\{ chiediOrganico\("coro", function\(scelte\)\{ coroDaCatalogo\(scelte\); \}\)/.test(blocco), "«Coro» = lo stesso gesto della ricerca");
+  ok(/azione==="archi"\)\{ orgImportApri\(\)/.test(blocco), "«Archi e fiati» apre «Importa organico»");
+  const tipi = JSON.parse(blocco.match(/var PRIMOPASSO_TIPI=(\[[^\]]*\])/)[1]);
+  eq(tipi, ["cantante", "batteria", "gtstand", "bassstand", "tastiera"], "le cinque voci di sempre, invariate");
+  const p2 = appjs.slice(appjs.indexOf("function primoPasso2Decidi"), appjs.indexOf("function stageLayerMarkup"));
+  ok(!/data-azione|coroDaCatalogo|orgImportApri/.test(p2), "la card «E poi?» non cambia");
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+  eq([it["primoPasso.coro"], it["primoPasso.archi"], en["primoPasso.coro"], en["primoPasso.archi"]], ["Coro", "Archi e fiati", "Choir", "Strings & winds"], "testi it/en");
+  for (const k of ["orgImp.formula1", "orgImp.formula2", "orgImp.formula3", "coro.leggii", "coro.senza", "coro.con"]) ok(it[k] && en[k], "testo " + k + " it/en");
+  ok(A.primoPassoDecidi({ elementi: 1 }) === false && A.primoPassoDecidi({ elementi: 0 }) === true, "card solo a palco vuoto (come prima)");
+});
+t("B2-D coro: «Leggii senza» = identico a oggi, «con» = tutti i coristi leggio:true; i conteggi non contano il flag", () => {
+  const base = { sop: 8, con: 8, ten: 6, bas: 6 };
+  const senza = A.ORGANICI.coro.build(base), con = A.ORGANICI.coro.build(Object.assign({ leggii: true }, base));
+  const cor = (o) => o.filter((x) => x.type === "corista");
+  eq(cor(senza).length, 28, "28 coristi"); ok(cor(senza).every((x) => !("leggio" in x)), "senza: nessun campo leggio (identico a oggi)");
+  ok(cor(con).length === 28 && cor(con).every((x) => x.leggio === true), "con: tutti leggio:true");
+  eq(con.map((x) => x.type), senza.map((x) => x.type), "stesso disegno, stessi elementi");
+  eq(con.map((x) => [x.x, x.y]), senza.map((x) => [x.x, x.y]), "stesse posizioni");
+  const h = leggiShell();
+  ok(/id="bsLeggii"[^>]*hidden/.test(h) && /⟦coro\.leggii⟧/.test(readFileSync(join(root, "index.template.html"), "utf8")), "la riga «Leggii» c'è, nascosta di serie");
+  const src = appjs.slice(appjs.indexOf("function coroDaCatalogo"), appjs.indexOf("window.__coroDaCatalogo"));
+  ok(/\["sop","con","ten","bas"\]/.test(src), "il totale del messaggio somma solo le quattro sezioni");
 });
 /* «E poi?» — L2 dell'onboarding (06/12/2026) */
 t("primoPasso2Decidi: chi vede la riga «E poi?» e con quali tasti", () => {
@@ -35447,6 +35476,31 @@ t("Import organico: i posti creati ridanno gli stessi numeri nella pagina «Orga
   /* e la stessa importazione con «svuota» torna pari */
   A.orgImportApplica(impC("12-12-6-6-4"), { clear: true, fit: true }); if (A.pendingOut) A.orchWarnContinua();
   eq(A.orgImportDifferenze(impC("12-12-6-6-4")), [], "svuotando il palco il disegno coincide");
+});
+t("B2-B formule degli archi: tre tasti che SOSTITUISCONO il testo; l'anteprima dà 24", () => {
+  const src = appjs.slice(appjs.indexOf("function orgImportApri"), appjs.indexOf("FORMAZIONI TIPO"));
+  for (const f of ["8-6-4-4-2", "6-5-4-3-2", "4-4-2-2-1"]) ok(src.includes('["' + f + '",uiT("orgImp.formula'), "formula " + f);
+  ok(/ta\.value=f\[0\]; aggiorna\(\)/.test(src), "sostituisce (non accoda) e aggiorna l'anteprima");
+  eq(Object.values(impC("8-6-4-4-2")).reduce((a, b) => a + b, 0), 24, "8-6-4-4-2 = 24");
+  eq(Object.values(impC("6-5-4-3-2")).reduce((a, b) => a + b, 0), 20, "6-5-4-3-2 = 20");
+  eq(Object.values(impC("4-4-2-2-1")).reduce((a, b) => a + b, 0), 13, "4-4-2-2-1 = 13");
+});
+t("B2-C «Adatta il palco»: spuntata solo con palco di serie vuoto; 24 archi su 12×8 entrano senza «Organico troppo grande»; senza spunta l'avviso c'è come prima", () => {
+  const serie = () => A.loadDoc({ titolo: "", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, inputs: [], outputs: [], items: [] });
+  serie(); eq(A.orgImportFitDiSerie(), true, "palco di serie, vuoto: spuntata");
+  A.loadDoc({ titolo: "", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, inputs: [], outputs: [], items: [{ id: "a", type: "cantante", x: 600, y: 400, rot: 0, label: "V" }] });
+  eq(A.orgImportFitDiSerie(), false, "con un elemento: spenta (vince la scelta dell'utente)");
+  serie(); A.state.stage.w = 1500; A.state.stage.d = 900; A.state.stage.blocks = [{ x: 0, y: 0, w: 1500, d: 900 }]; A.state.stage.sizeConfirmed = true;
+  const misurato = A.orgImportFitDiSerie();
+  ok(misurato === false || A.palcoIndicativoAmmesso() === true, "palco con misure: " + misurato);
+  const c = impC("8-6-4-4-2"); A.window.__toast = () => {};
+  serie(); A.orgImportApplica(c, { clear: false, fit: true });
+  eq(!!A.pendingOut, false, "spuntata: nessun avviso «troppo grande»");
+  eq(A.state.items.filter((x) => x.type !== "podio").length, 24, "i 24 archi entrano tutti (più il podio del direttore)");
+  serie(); A.orgImportApplica(c, { clear: false, fit: false });
+  eq(!!A.pendingOut, true, "tolta la spunta: l'avviso c'è come prima"); A.pendingOut = null;
+  const src = appjs.slice(appjs.indexOf("function orgImportFitDiSerie"), appjs.indexOf("function orgImportApri") + 200);
+  ok(/palcoIndicativoAmmesso\(\) && \(state\.items\|\|\[\]\)\.length===0/.test(src), "la condizione palcoIndicativoAmmesso c'è (la mutazione la fa cadere)");
 });
 t("Import organico: si trova dalla ricerca («importa organico»), il menu File resta essenziale, nessun documento cambia e niente va nel database", () => {
   const trovati = (q) => A.__spSearch(q).map((e) => e.nome);

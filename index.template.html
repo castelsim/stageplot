@@ -335,6 +335,9 @@
     <h2 id="bsTitolo">Chi sale sul palco?</h2>
     <div class="hint" id="bsNota">Il modello posa le persone con i loro strumenti, al posto giusto.</div>
     <div id="bsRuoli" class="bs-ruoli"></div>
+    <div id="bsLeggii" class="bs-leggii" hidden role="radiogroup" aria-label="⟦coro.leggii⟧"><span>⟦coro.leggii⟧</span>
+      <label><input type="radio" name="bsLeggiiScelta" id="bsLeggiiSenza" checked> ⟦coro.senza⟧</label>
+      <label><input type="radio" name="bsLeggiiScelta" id="bsLeggiiCon"> ⟦coro.con⟧</label></div>
     <div class="bs-foot">
       <button class="btn" id="bsStd">Formazione tipica</button>
       <button class="btn primary" id="bsGo">Crea il palco</button>
@@ -24312,11 +24315,15 @@ function primoPassoAggiorna(){
       var h='<p class="pp1-t">'+esc(uiT("primoPasso.titolo"))+'</p><div class="pp1-chips">';
       var et={ cantante:uiT("primoPasso.voce"), batteria:uiT("primoPasso.batteria"), gtstand:uiT("primoPasso.chitarra"), bassstand:uiT("primoPasso.basso"), tastiera:uiT("primoPasso.tastiera") };
       PRIMOPASSO_TIPI.forEach(function(k){ h+='<button type="button" class="pp1-chip" data-tipo="'+k+'">'+esc(et[k])+'</button>'; });
+      h+='<button type="button" class="pp1-chip" data-tipo="" data-azione="coro">'+esc(uiT("primoPasso.coro"))+'</button>'
+        +'<button type="button" class="pp1-chip" data-tipo="" data-azione="archi">'+esc(uiT("primoPasso.archi"))+'</button>';   /* B2 (20/12): i due generatori che c'erano già, ora in vista; non sono modelli */
       h+='<button type="button" class="pp1-chip pp1-altro" data-tipo="">'+esc(uiT("primoPasso.altro"))+'</button></div><p class="pp1-n">'+esc(uiT("primoPasso.nota"))+'</p>';
       el.innerHTML=h;
       el.addEventListener("click", function(e){
         var b=e.target.closest ? e.target.closest(".pp1-chip") : null; if(!b) return;
-        var tipo=b.getAttribute("data-tipo");
+        var tipo=b.getAttribute("data-tipo"), azione=b.getAttribute("data-azione");
+        if(azione==="coro"){ chiediOrganico("coro", function(scelte){ coroDaCatalogo(scelte); }); primoPassoAggiorna(); return; }   /* lo stesso gesto della ricerca «Coro» */
+        if(azione==="archi"){ orgImportApri(); primoPassoAggiorna(); return; }   /* la finestra «Importa organico» */
         if(!tipo){   /* «Cerca altro»: telefono = cassetto «Aggiungi»; computer = il fuoco sulla ricerca del catalogo */
           if(isMobile()){ if(window.openDrawer) window.openDrawer("cat"); }
           else { var q=document.getElementById("catSearch"); if(q) try{ q.focus(); }catch(_e){} }
@@ -34311,13 +34318,15 @@ function orgImportApplica(counts, opz){
   pendingDopo=function(){
     try{ fit(); }catch(e){}
     var diff=orgImportDifferenze(counts);
-    showToastAnnulla("Creati "+orchTotal(counts)+" posti dall'organico importato"+(diff.length ? " · dichiarato ≠ disegnato: "+diff.slice(0,3).join("; ")+(diff.length>3?"…":"") : ""));
+    var pal=(opz.fit && state.stage) ? " · Palco "+String(Math.round(state.stage.w)/100).replace(".",",")+" × "+String(Math.round(state.stage.d)/100).replace(".",",")+" m" : "";   /* B2: il palco si adatta di serie, il messaggio dice le misure */
+    showToastAnnulla("Creati "+orchTotal(counts)+" posti dall'organico importato"+pal+(diff.length ? " · dichiarato ≠ disegnato: "+diff.slice(0,3).join("; ")+(diff.length>3?"…":"") : ""));
   };
   return placeOut(buildOrchestraOut(counts), !!opz.fit, !!opz.clear, false);
 }
 function showToastAnnulla(msg){
   try{ if(window.__toast) window.__toast(msg, false, {label:"Annulla", run:function(){ undo(); }}); }catch(e){}
 }
+function orgImportFitDiSerie(){ try{ return palcoIndicativoAmmesso() && (state.items||[]).length===0; }catch(_e){ return false; } }
 function orgImportApri(){
   var ov=document.getElementById("orgImpModal");
   if(!ov){
@@ -34325,6 +34334,7 @@ function orgImportApri(){
     ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-labelledby","orgImpTitolo");
     ov.innerHTML='<div class="mcard" style="width:580px;max-width:94vw"><h2 id="orgImpTitolo">Importa l\'organico</h2>'
       + '<p class="hint">Incolla una riga come <b>cr4-tr2-trb3-tu1; fl2-o2-cl2-fg2</b>, la formula degli archi <b>8-6-4-4-2</b> (violini I · II · viole · celli · bassi) oppure righe «sezione, strumento, n.» copiate da Excel. Con le colonne Completo · Medio · Ridotto scegli quale disegnare. Contano solo sezione, strumento e quantità: nomi di persone e dati personali non vengono letti.</p>'
+      + '<div id="orgImpFormule" class="ochk" style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px"></div>'
       + '<textarea id="orgImpTesto" rows="5" spellcheck="false" aria-label="Organico da importare" style="width:100%;box-sizing:border-box;font:13px/1.4 ui-monospace,Menlo,monospace" placeholder="8-6-4-4-2; fl2-o2-cl2-fg2; cr4-tr2-trb3-tu1"></textarea>'
       + '<div id="orgImpVar" hidden style="margin:8px 0"><label>Variante da disegnare <select id="orgImpVarSel"></select></label></div>'
       + '<div id="orgImpAnte" aria-live="polite" style="margin:10px 0;font-size:13px"></div>'
@@ -34366,6 +34376,13 @@ function orgImportApri(){
     ta.addEventListener("input", aggiorna); sel.addEventListener("change", aggiorna);
     ov.querySelector("#orgImpClear").addEventListener("change", aggiorna);
     ov.__agg=aggiorna;
+    /* B2 (20/12): formule degli archi pronte (le tre dei concerti veri); un clic SOSTITUISCE il testo, non lo accoda */
+    var fh=ov.querySelector("#orgImpFormule");
+    [["8-6-4-4-2",uiT("orgImp.formula1")],["6-5-4-3-2",uiT("orgImp.formula2")],["4-4-2-2-1",uiT("orgImp.formula3")]].forEach(function(f){
+      var b=document.createElement("button"); b.type="button"; b.className="btn orgimp-formula"; b.setAttribute("data-formula",f[0]); b.textContent=f[1];
+      b.addEventListener("click", function(){ ta.value=f[0]; aggiorna(); try{ ta.focus(); }catch(_e){} });
+      fh.appendChild(b);
+    });
     function chiudi(){ ov.hidden=true; }
     ov.querySelector("#orgImpNo").addEventListener("click", chiudi);
     ov.addEventListener("click", function(e){ if(e.target===ov) chiudi(); });
@@ -34376,7 +34393,10 @@ function orgImportApri(){
       if(r!==false) chiudi();
     });
   }
-  ov.querySelector("#orgImpTesto").value=""; ov.querySelector("#orgImpClear").checked=false; ov.querySelector("#orgImpFit").checked=false;
+  ov.querySelector("#orgImpTesto").value=""; ov.querySelector("#orgImpClear").checked=false;
+  /* B2 (20/12): il palco di serie, ancora vuoto e senza misure, si adatta da solo (come fa già il coro); con misure o elementi vince la scelta dell'utente.
+     La scelta si ricorda solo per questa apertura: ogni volta si riparte da qui. */
+  ov.querySelector("#orgImpFit").checked=orgImportFitDiSerie();
   ov.__agg(); ov.hidden=false;
   try{ ov.querySelector("#orgImpTesto").focus(); }catch(e){}
 }
@@ -34875,7 +34895,7 @@ function buildVoiceOrganicoOut(counts, opts){
     var m=singers.length; if(!m) return;
     var totW=(m-1)*sp, x0=-totW/2, y=frontY-ri*rowGap;
     if(opts.riser) out.push({type:"pedanacoro", x:0, y:y-12, w:Math.max(400,totW+150), d:120, h:20+ri*20, label:""});
-    singers.forEach(function(s,idx){ out.push({type:"corista", x:Math.round(x0+idx*sp), y:y, rot:0, label:s.lbl, donna:s.donna, micMode:"pano"}); });   /* coro d'insieme: overhead, non un mic a testa */
+    singers.forEach(function(s,idx){ var c={type:"corista", x:Math.round(x0+idx*sp), y:y, rot:0, label:s.lbl, donna:s.donna, micMode:"pano"}; if(opts.leggii) c.leggio=true; out.push(c); });   /* coro d'insieme: overhead, non un mic a testa */
   });
   /* tre aste con lo stesso nome davano tre righe identiche «Coro» nella Input list: al banco non si
      capisce quale sia quale, ed è il patch ambiguo che l'audit del prodotto stesso segnala (06/08) */
@@ -34892,7 +34912,7 @@ function buildVoiceOrganicoOut(counts, opts){
 /* Il coro intero sul palco aperto (voce «Coro» della ricerca). Palco vuoto: si adatta al coro, come un modello;
    palco già disegnato: il coro si posa dietro ciò che c'è e il palco non si tocca (se non entra, l'avviso di sempre). */
 function coroDaCatalogo(scelte){
-  var o=scelte||valoriOrganico("coro"), tot=0; for(var k in o) tot+=o[k]||0;
+  var o=scelte||valoriOrganico("coro"), tot=0; ["sop","con","ten","bas"].forEach(function(k){ tot+=o[k]||0; });
   var out=ORGANICI.coro.build(o);
   pendingReviewModal="coroDaCatalogo";   /* nessuna finestra con questo id: «Rivedi organico» chiude solo l'avviso */
   pendingDopo=function(){ try{ fit(); }catch(e){} showToastAnnulla("Coro posato: "+tot+" voci, con gradoni, microfoni d'insieme, podio e pianoforte. Spostalo dove serve."); };
@@ -35466,7 +35486,7 @@ var ORGANICI = {
     ruoli: [["sop","Soprani",8],["con","Contralti",8],["ten","Tenori",6],["bas","Bassi",6]],
     /* il generatore per sezioni c'era già e disponeva le file: era rimasto senza un ingresso
        nell'interfaccia, raggiungibile solo con ?form= (16/08). */
-    build: function(o){ return coroCompleto(buildVoiceOrganicoOut(o, {mics:true, director:true, riser:true})); }
+    build: function(o){ return coroCompleto(buildVoiceOrganicoOut(o, {mics:true, director:true, riser:true, leggii:o.leggii===true})); }
   }
 };
 
@@ -35492,7 +35512,10 @@ function chiediOrganico(chiave, dopo){
     if(annullato && wlEraAperto && wl) wl.hidden=false;
   }
   function esc(ev){ if(ev.key==="Escape"){ chiudi(true); } }
-  document.getElementById("bsGo").onclick=function(){ chiudi(); dopo(org); };
+  /* B2 (20/12): solo per il coro, «Leggii: senza · con» (di serie senza, come prima) */
+  var lg=document.getElementById("bsLeggii"); if(lg) lg.hidden=(chiave!=="coro");
+  var lgSel=document.getElementById("bsLeggiiCon"); if(lgSel) lgSel.checked=false;
+  document.getElementById("bsGo").onclick=function(){ if(chiave==="coro" && lgSel && lgSel.checked) org.leggii=true; chiudi(); dopo(org); };
   document.getElementById("bsStd").onclick=function(){ chiudi(); dopo(null); };   /* null = i valori di partenza */
   m.onclick=function(ev){ if(ev.target===m) chiudi(true); };
   document.addEventListener("keydown", esc);
