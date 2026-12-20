@@ -2,7 +2,7 @@
    Criterio: da 1024 a 1920 px (con 1180/1194 = iPad in orizzontale, che conta come computer) nessun controllo della riga alta
    (BUTTON/SELECT/A/INPUT) si sovrappone a un altro, in particolare nulla finisce sotto il gruppo «Esporta / Condividi / Accedi»;
    la riga non scorre in orizzontale. Con 1 e 3 versioni, funzioni di base e «tutte le funzioni».
-   Uso: node test/e2e-esporta/intestazione.mjs [cartella-foto] */
+   Uso: node test/e2e-esporta/intestazione.mjs [cartella-foto]   (SP_ROOT=<albero costruito> per provare un'altra copia) */
 import { chromium, pagina } from "./comune.mjs";
 import { mkdirSync } from "node:fs"; import { join } from "node:path";
 const OUT = process.argv[2]; if (OUT) mkdirSync(OUT, { recursive: true });
@@ -12,17 +12,26 @@ const misura = (p) => p.evaluate(() => {
   const hdr = document.querySelector("header");
   const els = [...hdr.querySelectorAll("button,select,a,input")].filter((e) => { const q = e.getBoundingClientRect(); const cs = getComputedStyle(e);
     return q.width > 8 && q.height > 8 && q.top < 70 && cs.visibility !== "hidden" && cs.display !== "none" && !e.hidden && cs.opacity !== "0" && e.type !== "hidden" && !e.closest(".hdr-variants > *"); });   /* le schede delle versioni scorrono DENTRO la loro pastiglia (variantBar, misurata): non sono controlli liberi */
-  const r = els.map((e) => { const q = e.getBoundingClientRect(); return { t: (e.id || e.className || e.textContent || e.tagName).toString().trim().slice(0, 18), l: Math.round(q.left), r: Math.round(q.right) }; });
+  /* 20/12/2026 (UI-15, audit): a 1366 px «Solo oggetti» (il contenitore .snapwrap, non la sola <select> dentro) finiva sotto «Esporta» e passava
+     inosservato perché si misuravano solo i controlli, non le scatole che li contengono. Ora si misurano anche i figli diretti dell'intestazione
+     (scatole intere) e si saltano solo le coppie contenitore/contenuto. */
+  const dir = [...hdr.children].filter((e) => { const q = e.getBoundingClientRect(); const cs = getComputedStyle(e); return q.width > 8 && q.height > 8 && q.top < 70 && cs.visibility !== "hidden" && cs.display !== "none" && !e.hidden && !e.classList.contains("hdr-variants"); });
+  const tutti = [...new Set([...els, ...dir])];
+  const r = tutti.map((e) => { const q = e.getBoundingClientRect(); return { e, t: (e.id || e.className || e.textContent || e.tagName).toString().trim().slice(0, 18), l: Math.round(q.left), r: Math.round(q.right) }; });
   const ov = [];
   for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) { const a = r[i], c = r[j];
+    if (a.e.contains(c.e) || c.e.contains(a.e)) continue;
     if (c.l < a.r - 1 && c.r > a.l + 1) ov.push(a.t + " " + a.l + "-" + a.r + " × " + c.t + " " + c.l + "-" + c.r); }
   return { ov: ov.slice(0, 5), scroll: hdr.scrollWidth - hdr.clientWidth };
 });
-for (const w of [1024, 1100, 1180, 1194, 1280, 1366, 1440, 1536, 1680, 1920]) for (const tutte of [0, 1]) for (const vers of [1, 3]) {
+const LARGHEZZE = process.env.LARGHEZZE ? process.env.LARGHEZZE.split(",").map(Number) : [1024, 1100, 1180, 1194, 1280, 1300, 1366, 1400, 1440, 1480, 1512, 1536, 1600, 1680, 1920];   /* LARGHEZZE=1366,1400 per una prova rapida */
+for (const w of LARGHEZZE) for (const tutte of [0, 1]) for (const vers of [1, 3]) {
   const { ctx, p } = await pagina(b, [w, 800, false]);
   await p.evaluate(([tutte, vers]) => {
     if (tutte) { const c = document.getElementById("funzTutte"); if (c) { c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); } }
     for (let i = 1; i < vers; i++) { try { window.nuovaVersione(); } catch (e) {} }
+    /* come l'utente non registrato: progetto con nome e la pastiglia «Solo su questo dispositivo» (è la situazione del 1366 dell'audit) */
+    try { state.variante = "Scena 1"; window.renderVariantBar && window.renderVariantBar(); window.setDocState && window.setDocState("offline-warn"); const ds = document.getElementById("docState"); if (ds) ds.style.display = ""; } catch (e) {}   /* alternativa «Scena 1 · v1» come nei progetti veri (il titolo resta vuoto: così era a 1366) */
   }, [tutte, vers]);
   await p.waitForTimeout(700);
   const m = await misura(p);

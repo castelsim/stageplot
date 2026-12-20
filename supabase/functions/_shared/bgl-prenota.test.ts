@@ -168,7 +168,7 @@ Deno.test("limiti: per IP e globale → 429 senza prenotare; senza sale resta so
   assertEquals(senza.chiamate.filter((c) => c.fn === "bgl_globale_hit").length, 1, "resta solo il globale");
   assertEquals(senza.chiamate.find((c) => c.fn === "bgl_prenota")!.args.p_ip_hash, null, "e nessuna impronta sulla prenotazione");
   assert(senza.log.some((m) => m.includes("FEEDBACK_IP_SALT assente")));
-  assertEquals(MAX_ORA_IP, 20); assertEquals(MAX_ORA_GLOBALE, 600);
+  assertEquals(MAX_ORA_IP, 20); assertEquals(MAX_ORA_GLOBALE, 120);   // B17 (20/12/2026): da 600 a 120, il volume reale è di qualche decina
 });
 
 Deno.test("REVISIONE: chi è già fermo per il suo IP non consuma il limite globale (la 21ª richiesta non lo tocca)", async () => {

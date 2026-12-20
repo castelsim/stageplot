@@ -51,3 +51,9 @@ export function chunks<T>(items: T[], size: number): T[][] {
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
   return out;
 }
+
+/** B15 (revisione di sicurezza 20/12/2026): la risposta di una purga fallita è generica; il dettaglio (messaggi
+ *  di database e storage, nomi di tabelle e bucket) resta nel log della funzione. */
+export function esitoPurgaFallita(e: unknown): { status: number; body: { ok: false; error: string }; log: string } {
+  return { status: 500, body: { ok: false, error: "purge_failed" }, log: "retention-purge fallita: " + (e instanceof Error ? e.message : "unknown") };
+}
