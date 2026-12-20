@@ -33291,7 +33291,7 @@ function orgImportApri(){
     var fh=ov.querySelector("#orgImpFormule");
     [["8-6-4-4-2",uiT("orgImp.formula1")],["6-5-4-3-2",uiT("orgImp.formula2")],["4-4-2-2-1",uiT("orgImp.formula3")]].forEach(function(f){
       var b=document.createElement("button"); b.type="button"; b.className="btn orgimp-formula"; b.setAttribute("data-formula",f[0]); b.textContent=f[1];
-      b.addEventListener("click", function(){ ta.value=f[0]; aggiorna(); try{ ta.focus(); }catch(_e){} });
+      b.addEventListener("click", function(){ ta.value=f[0]; aggiorna(); try{ if(!isMobile()) ta.focus(); }catch(_e){} });   /* sul telefono il fuoco riaprirebbe la tastiera sopra «Crea i posti» (rilettura #334) */
       fh.appendChild(b);
     });
     function chiudi(){ ov.hidden=true; }
@@ -33309,7 +33309,7 @@ function orgImportApri(){
      La scelta si ricorda solo per questa apertura: ogni volta si riparte da qui. */
   ov.querySelector("#orgImpFit").checked=orgImportFitDiSerie();
   ov.__agg(); ov.hidden=false;
-  try{ ov.querySelector("#orgImpTesto").focus(); }catch(e){}
+  try{ if(!isMobile()) ov.querySelector("#orgImpTesto").focus(); }catch(e){}   /* telefono: niente tastiera all'apertura, si sceglie una formula o si tocca il campo (rilettura #334) */
 }
 
 /* ============ FORMAZIONI TIPO (band, coro, combinazioni) ============ */

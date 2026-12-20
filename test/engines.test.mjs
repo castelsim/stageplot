@@ -29513,6 +29513,11 @@ t("B2-D coro: «Leggii senza» = identico a oggi, «con» = tutti i coristi legg
   const src = appjs.slice(appjs.indexOf("function coroDaCatalogo"), appjs.indexOf("window.__coroDaCatalogo"));
   ok(/\["sop","con","ten","bas"\]/.test(src), "il totale del messaggio somma solo le quattro sezioni");
 });
+t("B2-B «Importa organico» sul telefono: niente fuoco automatico nel campo (la tastiera copriva «Crea i posti» a 320 px; rilettura #334)", () => {
+  const f = appjs.slice(appjs.indexOf("function orgImportApri"), appjs.indexOf("function orgImportApri") + 9000);
+  ok(/ta\.value=f\[0\]; aggiorna\(\); try\{ if\(!isMobile\(\)\) ta\.focus\(\); \}catch\(_e\)\{\}/.test(f), "il tasto-formula non riapre la tastiera sul telefono");
+  ok(/try\{ if\(!isMobile\(\)\) ov\.querySelector\("#orgImpTesto"\)\.focus\(\); \}catch\(e\)\{\}/.test(f), "all'apertura il fuoco va nel campo solo col computer");
+});
 t("B2-D coro: «Leggii con» vale anche per «Formazione tipica» (rilettura #334)", () => {
   const f = appjs.slice(appjs.indexOf("function chiediOrganico"), appjs.indexOf("function chiediOrganico") + 4000);
   ok(/getElementById\("bsStd"\)\.onclick=function\(\)\{ var conL=\(chiave==="coro" && lgSel && lgSel\.checked\); chiudi\(\); dopo\(conL \? Object\.assign\(valoriOrganico\("coro"\),\{leggii:true\}\) : null\); \};/.test(f),
