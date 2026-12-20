@@ -38388,7 +38388,8 @@ function cabMoveInput(key, dir){ _listMove(patchList().rows.map(function(r){retu
 function cabMoveMonitor(id, dir){ _listMove(monitorList().rows.map(function(r){return r.sinkId;}), id, dir, function(o){ state.cab.monOrder=o; }); }
 /* Rinomina dell'elemento dalla riga di una lista. Serve a TUTTE le liste (Input, Monitor, Power):
    il nome è dell'elemento, non del canale — perciò invalida entrambe le cache dei motori. */
-function cabRenameItem(id, v){ var it=(state.items||[]).find(function(i){return i.id===id;}); if(it){ it.label=String(v).slice(0,40); __cabRes=null; __elecRes=null; save(); render(); } }
+function cabRenameItem(id, v){ var it=(state.items||[]).find(function(i){return i.id===id;}); if(it){ it.label=String(v).slice(0,40); delete it.nomeAuto; monNomeAutoSegue(it);   /* lotto B1: nome scritto dalle liste = come dal pannello (rilettura #333) */
+    __cabRes=null; __elecRes=null; save(); render(); } }
 /* applica un ordine manuale (array di chiavi) a righe con campo `keyf`; le chiavi ignote restano in coda nell'ordine di default */
 /* CANALI RISERVATI \u2014 in una channel list professionale un canale tenuto libero di proposito \u00e8 una
    RIGA a tutti gli effetti: ha il suo numero, la sua porta, e nessuna sorgente. Serve a non spezzare una
@@ -39721,7 +39722,7 @@ function dopoGestoElemento(ids){
 function monNomeAutoToast(esito){
   if(!esito) return;
   if(esito.giro) showToastAnnulla(latToast(esito.giro));
-  else if(esito.nome) showToastAnnulla(uiT("mon.nomeAuto.toast",{nome:esito.nome, name:esito.nome}));
+  else if(esito.nome) showToastAnnulla(uiT("mon.nomeAuto.toast",{nome:esito.nome}));
 }
 /* Il pannello: il bersaglio proposto per primo, poi gli altri dal più vicino. Si ricostruisce solo se la tendina non è aperta. */
 function monPuntaPannello(it){
