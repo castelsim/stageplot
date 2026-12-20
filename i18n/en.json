@@ -909,5 +909,6 @@
   "motori.attivaCablaggio": "Turn on cabling",
   "motori.spegniCablaggio": "Turn off cabling",
   "motori.spegniElettrico": "Turn off power",
-  "motori.spegniPM": "Turn off personal monitor"
+  "motori.spegniPM": "Turn off personal monitor",
+  "mon.nomeAuto.toast": "Monitor for {nome}"
 }

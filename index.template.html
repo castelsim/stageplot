@@ -27017,7 +27017,7 @@ document.getElementById("pPerChiUsa").addEventListener("click", function(){ var 
 document.getElementById("pPerChi").addEventListener("input", function(){ mutSelSoon(function(it){
   if(!PER_CHI[it.type]) return; var v=document.getElementById("pPerChi").value.slice(0,40);
   if(v.trim()) it.perChi=v; else delete it.perChi; __cabRes=null; }); });
-document.getElementById("pLabel").addEventListener("input", function(){ mutSelSoon(function(it){ it.label=document.getElementById("pLabel").value; }); });
+document.getElementById("pLabel").addEventListener("input", function(){ mutSelSoon(function(it){ it.label=document.getElementById("pLabel").value; delete it.nomeAuto; monNomeAutoSegue(it); }); });   /* nome scritto a mano = suo per sempre; la persona rinominata trascina le sue spie automatiche (lotto B1) */
 /* Segnalazione 68b902d9 (13/10/2026): nella Nota la barra spaziatrice non scriveva, «Fornitodallacompagnia».
    Mentre si scrive il testo va salvato COM'È: con .trim() a ogni tasto lo spazio appena battuto in fondo
    spariva, render() → renderProps() rimetteva nel campo il testo accorciato, e la parola dopo si attaccava.
@@ -29973,7 +29973,7 @@ function catRilingua(){
     if(over) b.dataset.miniOver=JSON.stringify(over);
     b.dataset.cn=nome; if(shownDim) b.dataset.cd=shownDim;        /* L3.1: l'italiano di partenza (nome e sottotitolo), per riscrivere il testo al cambio di lingua */
     b.innerHTML = miniSvg(k, over)+'<span>'+esc(catTr(nome))+(shownDim?'<small data-u0="'+esc(catDimTr(shownDim))+'">'+esc(uTxt(catDimTr(shownDim)))+'</small>':'')+'</span>';
-    b.addEventListener("click", function(){ addItem(k, rotPosaCatalogo(k, over?JSON.parse(JSON.stringify(over)):undefined)); ricordaRecenteCatalogo(k, nome, over); renderRecenti(); catCompactSoon(); });
+    b.addEventListener("click", function(){ addItemGesto(k, rotPosaCatalogo(k, over?JSON.parse(JSON.stringify(over)):undefined)); ricordaRecenteCatalogo(k, nome, over); renderRecenti(); catCompactSoon(); });
     b.draggable=true;   /* desktop: trascina sul palco per posizionarlo dove vuoi */
     b.addEventListener("dragstart", function(e){
       catIdleCancel();   /* mai richiudere il catalogo a metà drag: Chrome abortirebbe il trascinamento */
@@ -30834,6 +30834,14 @@ function lookCambia(it, mode){
   if(prima!==mode && usaDaPiuY(it.type,"schematico",it.fig)!==usaDaPiuY(it.type,"illustrato",it.fig)) it.rot=(((it.rot||0)+180)%360+360)%360;
   lookReset(it, mode);
 }
+var __posaGesto=false, __posaEsito=null;
+/* Posa fatta da un gesto dell'utente (catalogo: trascina, clic, doppio clic): come addItem, più il nome della spia da chi ascolta. */
+function addItemGesto(type, over){
+  __posaGesto=true; __posaEsito=null;
+  var it; try{ it=addItem(type, over); } finally{ __posaGesto=false; }
+  var e=__posaEsito; __posaEsito=null; monNomeAutoToast(e);
+  return it;
+}
 function addItem(type, over, silenzioso){   /* silenzioso (06/10/2026): crea e mette nello stato, ma non disegna, non salva e non seleziona — lo usa chi ne posa molti in un colpo (anello di altoparlanti) e salva UNA volta */
   if(window.__projLocked || window.__verChiusa) return null;   /* anche una versione chiusa (24/11): la scena non cresce */   /* BLOCCO progetti: nessuna aggiunta di elementi (backstop di TUTTI i path: catalogo, quick-add, drag-drop, fix audit, auto-add cablaggio) */
   var t=TYPES[type];
@@ -30902,6 +30910,7 @@ function addItem(type, over, silenzioso){   /* silenzioso (06/10/2026): crea e m
   if(type==="dimono" && !(over && over.diFor)){ try{ diAgganciaAllaPosa(it); }catch(_e){} }   /* DI posata a mano accanto a uno strumento senza DI: se è l'unico, la lega (19/10/2026) */
   if(over && over.x!=null){ var _st=luceAggancia(it); if(_st && typeof showToast==="function") showToast("Faro appeso a "+luceAppesaNome(_st), "ok"); }   /* posato (drag-drop) su una struttura */
   if(vistaAttiva()!=="tutto" && vistaRuolo(it)) vistaLivelli="tutto";   /* l'elemento nuovo non si vedrebbe/prenderebbe in questa vista: si torna a «Tutto» */
+  if(__posaGesto && (type==='wedge' || type==='iem')) __posaEsito=dopoGestoElemento([it.id]);   /* lotto B1: solo la posa fatta con un gesto, mai i generatori (stesso passo di Annulla della posa) */
   selectOne(it.id); render(); save(); ensureVisible();
   /* Layer v2 (21/07): CABLAGGIO AUTOMATICO — appena sul palco ci sono stage box e sorgenti, il
      cablaggio si collega da solo (niente bottoni, niente gesti da scoprire). Solo sugli inserimenti
@@ -31170,7 +31179,7 @@ function openQuickAdd(sp, cx, cy){
   function pick(e){ var sp2=_qaSp; closeQuickAdd(); if(!sp2 || !e) return;
     if(e.custModelloId){ custPosaDalCatalogo(e.custModelloId, sp2); }   /* elemento di questo progetto: la copia nel punto del doppio clic */
     else if(e.action){ e.action(); }   /* voci speciali (Violino I/II, liste…): azione propria, posizione automatica */
-    else if(e.k){ var over=e.over?JSON.parse(JSON.stringify(e.over)):{}; over.x=sp2.x; over.y=sp2.y; addItem(e.k, rotPosaCatalogo(e.k, over)); }
+    else if(e.k){ var over=e.over?JSON.parse(JSON.stringify(e.over)):{}; over.x=sp2.x; over.y=sp2.y; addItemGesto(e.k, rotPosaCatalogo(e.k, over)); }
   }
   function moveSel(d){ var items=list.querySelectorAll(".qa-item"); if(!items.length) return;
     var ci=0; items.forEach(function(el,i){ if(el.classList.contains("sel")) ci=i; });
@@ -32752,7 +32761,8 @@ svg.addEventListener("pointerup", function(e){
     if(e.shiftKey && selIds().length===1) cabTryInsertAt(svgPoint(e), getSel());   /* Shift al rilascio sopra un cavo = inserisci nel percorso (stile Max) */
     (state.items||[]).forEach(function(x){ if(x.diFor && selSet[x.id]) diSaveOff(x); });   /* DI trascinata a mano: da ora sta li', anche quando lo strumento si sposta */
     luceAgganciaDopoRilascio(selIds());   /* faro lasciato su una truss/americana: «appeso a T…» (solo nuovi rilasci) */
-    renderSnapGuides([]); render(); save(); ensureVisible(); }
+    var _esitoGesto=dopoGestoElemento(selIds());   /* lotto B1: la spia lasciata davanti a una persona prende il suo nome (stesso passo di Annulla dello spostamento) */
+    renderSnapGuides([]); render(); save(); ensureVisible(); monNomeAutoToast(_esitoGesto); }
   else if(drag && drag.mode==="marquee"){
     var r=drag.rect;
     if(r && (r.w>8||r.h>8)){
@@ -32857,7 +32867,7 @@ svg.addEventListener("drop", function(e){
   over.x=placeCoord(p.x,e); over.y=placeCoord(p.y,e);
   var _posa={type:data.k, x:over.x, y:over.y, rot:0};
   if(monAggancioPosa(_posa)){ over.x=_posa.x; over.y=_posa.y; over.rot=_posa.rot; }
-  addItem(data.k, rotPosaCatalogo(data.k, over));
+  addItemGesto(data.k, rotPosaCatalogo(data.k, over));
   catCompactSoon();   /* elemento scelto via drag&drop: il catalogo si ricompatta dopo 10 s di inutilizzo */
 });
 /* il doppio-click è gestito manualmente nel pointerdown (vedi lastDown): il dblclick nativo
@@ -39482,7 +39492,8 @@ function cabMoveInput(key, dir){ _listMove(patchList().rows.map(function(r){retu
 function cabMoveMonitor(id, dir){ _listMove(monitorList().rows.map(function(r){return r.sinkId;}), id, dir, function(o){ state.cab.monOrder=o; }); }
 /* Rinomina dell'elemento dalla riga di una lista. Serve a TUTTE le liste (Input, Monitor, Power):
    il nome è dell'elemento, non del canale — perciò invalida entrambe le cache dei motori. */
-function cabRenameItem(id, v){ var it=(state.items||[]).find(function(i){return i.id===id;}); if(it){ it.label=String(v).slice(0,40); __cabRes=null; __elecRes=null; save(); render(); } }
+function cabRenameItem(id, v){ var it=(state.items||[]).find(function(i){return i.id===id;}); if(it){ it.label=String(v).slice(0,40); delete it.nomeAuto; monNomeAutoSegue(it);   /* lotto B1: nome scritto dalle liste = come dal pannello (rilettura #333) */
+    __cabRes=null; __elecRes=null; save(); render(); } }
 /* applica un ordine manuale (array di chiavi) a righe con campo `keyf`; le chiavi ignote restano in coda nell'ordine di default */
 /* CANALI RISERVATI \u2014 in una channel list professionale un canale tenuto libero di proposito \u00e8 una
    RIGA a tutti gli effetti: ha il suo numero, la sua porta, e nessuna sorgente. Serve a non spezzare una
@@ -40681,6 +40692,76 @@ function monAggancioPosa(mon){
   if((dx*fx+dy*fy)/n<Math.cos(Math.PI/3)) return false;
   monApplica(mon,t); return true;
 }
+/* ═══ LA SPIA PRENDE IL NOME DI CHI ASCOLTA (lotto B1, 20/12/2026) ═══
+   Dai dati (dump 19/12, utenti esterni): 55 autori rinominano a mano la spia o l'IEM col nome di chi li usa, 35 lasciano «Wedge N» e sul
+   foglio non si capisce per chi è. Alla fine di un GESTO dell'utente (posa dal catalogo, quick-add, fine di un trascinamento) una spia col nome
+   di serie, posata davanti a UNA persona sola, prende il suo nome e si collega a lei (ascoltoId, come dal pannello «Ascolto»). Mai al
+   caricamento, mai dai generatori; il nome scritto a mano vince sempre (cade `nomeAuto`); la persona rinominata trascina il nome della spia.
+   `monNomeAutoDa` è pura: legge solo la lista che le si passa e dice a chi tocca, senza scrivere niente. */
+var MON_NOME_SCARTO=40, MON_IEM_MAX=120, MON_NOME_DI_SERIE=/^(Wedge|IEM)\s+\d+$/;
+function monNomeAutoDa(mon, items, senzaNome){
+  if(!mon || (mon.type!=="wedge" && mon.type!=="iem")) return null;
+  if(typeof mon.perChi==="string" && mon.perChi.trim()) return null;   /* «Per chi» scritto: è già un nome suo */
+  if(!(mon.nomeAuto===true || MON_NOME_DI_SERIE.test(String(mon.label||"").trim()))) return null;   /* nome scelto a mano: non si tocca */
+  var cand=[];
+  (items||[]).forEach(function(x){
+    if(x.id===mon.id) return;
+    var eleg=ascoltoEligible(x); if(!eleg && !MON_MIC_PERSONA[x.type]) return;
+    var p=monPuntoPersona(x), d=Math.hypot(p.x-mon.x, p.y-mon.y);
+    cand.push({it:x, eleg:eleg, p:p, d:d, v:d+(eleg?0:MON_ASTA_PENALE)});   /* come monPersoneOrdinate: un'asta pesa meno di una persona */
+  });
+  cand.sort(function(a,b){ return a.v-b.v; });
+  var a=cand[0]; if(!a || !a.eleg) return null;
+  if(a.d>(mon.type==="iem" ? MON_IEM_MAX : MON_AGGANCIO_MAX)) return null;
+  if(mon.type==="wedge"){   /* davanti alla persona, entro 60° dalla direzione in cui guarda: come monAggancioPosa */
+    var r=(a.it.rot||0)*Math.PI/180, fx=-Math.sin(r), fy=Math.cos(r), dx=mon.x-a.p.x, dy=mon.y-a.p.y, n=Math.hypot(dx,dy)||1;
+    if((dx*fx+dy*fy)/n<Math.cos(Math.PI/3)) return null;
+  }
+  var nome=String(a.it.label||"").trim();
+  if(!nome && !senzaNome) return null;   /* persona senza nome: niente da copiare */
+  if(cand[1] && cand[1].v-a.v<MON_NOME_SCARTO) return null;   /* due persone alla pari: la spia è condivisa, non si nomina */
+  return {persona:a.it, nome:nome};
+}
+/* Scrive il nome e il collegamento (stessa convenzione di setAscolto: etichetta = nome del performer). Torna la persona se è cambiato qualcosa. */
+function monNomeAutoApplica(mon){
+  var r=monNomeAutoDa(mon, state.items); if(!r) return null;
+  var per=r.persona, kind=mon.type==="iem" ? "iem" : "wedge";
+  var collegata=per.ascoltoId ? (state.items||[]).some(function(x){ return x.id===per.ascoltoId; }) : false;
+  if(mon.label===r.nome && mon.nomeAuto===true && collegata) return null;   /* niente di nuovo (anche se la persona è collegata a un'altra spia: stesso mix) */
+  if(mon.nomeAuto===true){   /* spostata presso un'altra persona: la vecchia non la punta più (solo se puntava a questa spia) */
+    (state.items||[]).forEach(function(x){ if(x.id!==per.id && x.ascoltoId===mon.id){ delete x.ascoltoId; delete x.ascolto; } });
+  }
+  mon.label=r.nome; mon.nomeAuto=true;
+  if(!collegata){ per.ascoltoId=mon.id; per.ascolto=kind; }   /* persona già collegata a un'altra spia: la spia prende il nome (stesso mix), il collegamento resta com'era */
+  __cabRes=null; __mondRes=null;
+  return per;
+}
+/* Il nome di chi ascolta cambia → lo seguono le sue spie col nome automatico (e solo quelle). */
+function monNomeAutoSegue(persona){
+  if(!persona || !ascoltoEligible(persona)) return 0;
+  var nome=String(persona.label||"").trim(); if(!nome) return 0;   /* campo svuotato a metà: si aspetta la lettera dopo */
+  var n=0;
+  (state.items||[]).forEach(function(x){
+    if(x.nomeAuto!==true || (x.type!=="wedge" && x.type!=="iem") || x.label===nome) return;
+    var r=monNomeAutoDa(x, state.items, true);
+    if((r && r.persona.id===persona.id) || persona.ascoltoId===x.id){ x.label=nome; n++; }
+  });
+  if(n){ __cabRes=null; __mondRes=null; }
+  return n;
+}
+/* Hook unico «dopo un gesto sugli elementi» (B11 vi aggiungerà il giro dei laterali). `ids`: gli elementi appena posati o spostati.
+   Torna {spie:[…], persona} se ha dato un nome; il chiamante, DOPO aver salvato, mostra il toast. */
+function dopoGestoElemento(ids){
+  if(window.__projLocked || !ids || !ids.length) return null;
+  var spie=(state.items||[]).filter(function(x){ return ids.map(String).indexOf(String(x.id))>=0 && (x.type==="wedge" || x.type==="iem") && !(typeof x.perChi==="string" && x.perChi.trim())
+    && (x.nomeAuto===true || MON_NOME_DI_SERIE.test(String(x.label||"").trim())); });
+  if(!spie.length) return null;
+  if(spie.some(function(m){ return !monNomeAutoDa(m, state.items); })) return null;   /* un gruppo si nomina solo se ogni spia ha la sua persona univoca */
+  var esito=null;
+  spie.forEach(function(m){ var per=monNomeAutoApplica(m); if(per && !esito) esito={spie:[m.id], persona:per, nome:m.label}; });
+  return esito;
+}
+function monNomeAutoToast(esito){ if(esito && esito.nome) showToastAnnulla(uiT("mon.nomeAuto.toast",{nome:esito.nome})); }
 /* Il pannello: il bersaglio proposto per primo, poi gli altri dal più vicino. Si ricostruisce solo se la tendina non è aperta. */
 function monPuntaPannello(it){
   var w=document.getElementById("pPuntaWrap"), sel=document.getElementById("pPunta"); if(!w||!sel) return;
@@ -53948,7 +54029,7 @@ function maybeAskStageSize(explicit){
     <div id="cloudBody" style="padding:18px"></div>
   </div>
 </div>
-<div id="cloudToast" role="status" aria-live="polite" hidden style="position:fixed;left:50%;transform:translateX(-50%);z-index:210;background:var(--n-900);color:#fff;padding:10px 16px;border-radius:var(--r-md);font:14px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:90vw;text-align:center;display:flex;align-items:center;gap:14px;justify-content:center"></div>
+<div id="cloudToast" role="status" aria-live="polite" hidden style="position:fixed;left:50%;transform:translateX(-50%);z-index:210;background:var(--n-900);color:#fff;padding:10px 16px;border-radius:var(--r-md);font:14px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:min(90vw,560px);text-align:center;display:flex;align-items:center;gap:14px;justify-content:center"></div>
 
 <!-- ===================== DIALOGO DI CONFERMA (azioni distruttive) ===================== -->
 <div class="modal" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="cfmTitle" hidden>

@@ -26029,7 +26029,7 @@ t("sul telefono il catalogo parte dalla ricerca e dalle categorie a riquadri", (
   ok(/wrap\.classList\.toggle\("drill", willOpen\)/.test(appjs), "e si richiudono tornando indietro");
   /* gli usati di recente: solo sul telefono, e aggiornati da OGNI elemento preso dal catalogo */
   ok(/#catRecenti\{display:none\}/.test(stylesCss.slice(0, stylesCss.lastIndexOf("@media (max-width:880px){"))), "col mouse non si vedono");
-  ok(/addItem\(k, rotPosaCatalogo\(k, over\?JSON\.parse\(JSON\.stringify\(over\)\):undefined\)\); ricordaRecenteCatalogo\(k, nome, over\);/.test(appjs), "ogni elemento preso si ricorda");
+  ok(/addItem(?:Gesto)?\(k, rotPosaCatalogo\(k, over\?JSON\.parse\(JSON\.stringify\(over\)\):undefined\)\); ricordaRecenteCatalogo\(k, nome, over\);/.test(appjs), "ogni elemento preso si ricorda");
   ok(/function openCatalog\(\)\{ closeAll\(\); m3Applica\(\); if\(window\.__renderRecenti\) window\.__renderRecenti\(\);/.test(appjs), "e riaprendo il catalogo si vedono");
   const riapri = appjs.slice(appjs.indexOf("window.__renderRecenti=function(){"), appjs.indexOf("window.__renderRecenti=function(){") + 400);
   ok(/\.cat-head\.open,\.cat-body\.open/.test(riapri) && /wrap\.classList\.remove\("drill"\)/.test(riapri),
@@ -26991,7 +26991,7 @@ t("il messaggio può portare un'azione, e le chiamate di prima non cambiano", ()
      Esporta · Condividi · Menu) per tutti i sette secondi in cui resta. Il «bottom» stava inline
      nell'HTML, dove nessuna media query poteva toccarlo: ora è nel foglio di stile e sul telefono
      sale sopra la barra, con la stessa variabile che usa il riepilogo del modello. */
-  ok(/#cloudToast\{bottom:26px\}/.test(stylesCss), "la posizione è nel CSS, non inline");
+  ok(/#cloudToast\{bottom:26px;width:max-content;overflow-wrap:anywhere\}/.test(stylesCss), "la posizione è nel CSS, non inline (e il messaggio non è limitato a metà schermo: B1; una parola lunga va a capo e i bottoni restano nello schermo)");
   ok(/@media \(max-width:880px\)\{ #cloudToast\{bottom:calc\(var\(--dock-h,64px\) \+ 12px\)\} \}/.test(stylesCss),
      "e su telefono sta sopra il dock");
   const app = leggiShell();
@@ -34679,7 +34679,7 @@ t("punta verso: il comando è nel pannello, nel gruppo Disegno, e parla da solo"
   ok(/id="pPuntaWrap"[\s\S]{0,300}id="pPunta"[\s\S]{0,200}id="pPuntaGo"/.test(html), "tendina e bottone nel markup");
   ok(/group\("Disegno", null, \[[^\]]*"pPuntaWrap","pRotRow"/.test(html), "accanto alla rotazione, così sul telefono resta in vista");
   ok(/id="grpPuntaRow"/.test(html) && /getElementById\("grpPunta"\)\.addEventListener/.test(html), "e il bottone per il gruppo");
-  ok(/monAggancioPosa\(_posa\)\)\{ over\.x=_posa\.x; over\.y=_posa\.y; over\.rot=_posa\.rot; \}\s*addItem\(data\.k, rotPosaCatalogo\(data\.k, over\)\);/.test(html), "il drop dal catalogo aggancia il wedge prima di crearlo: Annulla lo toglie in un colpo solo");
+  ok(/monAggancioPosa\(_posa\)\)\{ over\.x=_posa\.x; over\.y=_posa\.y; over\.rot=_posa\.rot; \}\s*addItem(?:Gesto)?\(data\.k, rotPosaCatalogo\(data\.k, over\)\);/.test(html), "il drop dal catalogo aggancia il wedge prima di crearlo: Annulla lo toglie in un colpo solo");
 });
 /* 11/11/2026 — orientamento (stage plot di una band ricostruito da un rider): tastiere, pad, computer, pedaliera e asta
    microfono «strumento solo» hanno chi li usa dalla parte +y, quindi posati a 0° il musicista guarda il fondale. Nei progetti
@@ -34699,7 +34699,7 @@ t("posati dal catalogo, tastiere/pad/computer/pedaliera/asta nascono col musicis
   ok(A.rotPosaCatalogo("tastiera", undefined).rot == null && A.rotPosaCatalogo("tastiera", undefined).fig === true, "la Tastiera dal catalogo (20/11/2026) nasce col tastierista: nessun giro, tasti verso il pubblico (vedi test «TASTIERISTA»)");
   eq(A.rotPosaCatalogo("tastiera", { look: "schematico" }).rot, 180, "Tastiera «Strumento»: girata, i tasti verso chi suona");
   /* i punti di posa dal catalogo: clic, recenti, ricerca veloce, trascinamento + i cinque tasti del palco vuoto */
-  const usi = appjs.match(/addItem\([a-z.]+, *rotPosaCatalogo\(/g) || [];
+  const usi = appjs.match(/addItem(?:Gesto)?\([a-z.]+, *rotPosaCatalogo\(/g) || [];
   eq(usi.length, 5, "clic, recenti, ricerca veloce, trascinamento e la scheda «Cosa suona sul tuo palco?» (06/12) passano da rotPosaCatalogo");
   ok(/rotazione:"rot in gradi, senso orario; 0 = elemento rivolto verso il pubblico; eccezione: tastiere[^"]*a 180/.test(appjs), "la spiegazione per l'IA dice l'eccezione");
 });
@@ -49463,6 +49463,147 @@ t("Lotto 6 Cestino: ripristino, elenco e vista del Cestino", () => {
   ok(/cloudPerSempre/.test(appjs) && /cloudRipristina/.test(appjs), "Ripristina in vista, Elimina per sempre nel menu");
   ok(/function selezioneCestinabile\(p\)\{ return !!p && !p\.is_locked; \}/.test(appjs), "bloccati non selezionabili");
   ok(/\.in\("id",ids\)\.is\("deleted_at",null\)\.eq\("is_locked",false\)/.test(appjs), "la selezione multipla ripete la guardia dei bloccati lato server");
+});
+
+/* ═══ LOTTO B1 (20/12/2026): la spia prende il nome di chi ascolta e si collega a lui ═══ */
+const nomeSpia = (extra = {}, persone) => {
+  const its = palcoMonitor([{ type: "cantante", x: 500, y: 300, label: "Mario" }, ...(persone || []), { type: "wedge", x: 500, y: 390, label: "Wedge 1", ...extra }]);
+  return { per: its[0], w: its[its.length - 1], its };
+};
+t("B1 nome spia · 1: una voce con la spia davanti (≤170 cm) → nome, nomeAuto e collegamento come da pannello Ascolto", () => {
+  const { per, w } = nomeSpia();
+  ok(A.monNomeAutoDa(w, A.state.items).persona === per, "la pura dice a chi tocca, senza scrivere");
+  eq(w.label, "Wedge 1", "la pura non scrive");
+  ok(A.monNomeAutoApplica(w) === per, "applica");
+  eq([w.label, w.nomeAuto, per.ascoltoId === w.id, per.ascolto], ["Mario", true, true, "wedge"], "nome, nomeAuto, link");
+  eq(A.monNomeAutoApplica(w), null, "la seconda volta non c'è niente di nuovo (niente toast)");
+  const { w: w170 } = nomeSpia({ y: 470 }); ok(A.monNomeAutoDa(w170, A.state.items), "esattamente 170 cm: sì");
+});
+t("B1 nome spia · 2: due persone a distanze simili (< 40 cm di scarto) → la spia è condivisa, niente", () => {
+  const { w } = nomeSpia({ x: 500 }, [{ type: "gtacustica", x: 500, y: 300, label: "Anna" }]);
+  eq(A.monNomeAutoDa(w, A.state.items), null, "stessa posizione");
+  const b = palcoMonitor([{ type: "cantante", x: 460, y: 300, label: "A" }, { type: "cantante", x: 540, y: 300, label: "B" }, { type: "wedge", x: 500, y: 390, label: "Wedge 1" }]);
+  eq(A.monNomeAutoDa(b[2], b), null, "a pari distanza");
+  const c = palcoMonitor([{ type: "cantante", x: 500, y: 300, label: "A" }, { type: "cantante", x: 640, y: 300, label: "B" }, { type: "wedge", x: 500, y: 390, label: "Wedge 1" }]);
+  ok(A.monNomeAutoDa(c[2], c), "con 40+ cm di scarto vince il più vicino");
+});
+t("B1 nome spia · 3-5: dietro la persona, oltre 170 cm, persona senza nome → niente", () => {
+  eq(A.monNomeAutoDa(nomeSpia({ y: 210 }).w, A.state.items), null, "dietro");
+  eq(A.monNomeAutoDa(nomeSpia({ y: 471 }).w, A.state.items), null, "171 cm");
+  const n = nomeSpia(); n.per.label = "  ";
+  eq(A.monNomeAutoDa(n.w, A.state.items), null, "persona senza nome");
+});
+t("B1 nome spia · 6-7: spia rinominata a mano o con «Per chi» → mai toccata", () => {
+  eq(A.monNomeAutoDa(nomeSpia({ label: "Spia basso" }).w, A.state.items), null, "nome suo");
+  eq(A.monNomeAutoDa(nomeSpia({ perChi: "Basso" }).w, A.state.items), null, "perChi");
+});
+t("B1 nome spia · 8: persona già collegata a un'altra spia → nome sì (stesso mix), collegamento NO", () => {
+  const { per, w, its } = nomeSpia();
+  const altra = { id: "altra", type: "wedge", x: 540, y: 395, rot: 0, label: "Wedge 2" }; its.push(altra);
+  A.monNomeAutoApplica(altra); eq(per.ascoltoId, "altra", "la prima è collegata");
+  A.monNomeAutoApplica(w);
+  eq([w.label, w.nomeAuto, per.ascoltoId], ["Mario", true, "altra"], "la seconda prende il nome, il collegamento resta alla prima");
+});
+t("B1 nome spia · 9: la persona rinominata trascina solo le spie con nomeAuto", () => {
+  const { per, w, its } = nomeSpia();
+  const sua = { id: "sua", type: "wedge", x: 520, y: 395, rot: 0, label: "Spia mia" }; its.push(sua);
+  A.monNomeAutoApplica(w); per.label = "Marco"; ok(A.monNomeAutoSegue(per) === 1, "una sola spia segue");
+  eq([w.label, sua.label], ["Marco", "Spia mia"], "quella a mano no");
+  per.label = ""; eq(A.monNomeAutoSegue(per), 0, "campo svuotato a metà: si aspetta");
+  per.label = "Marco R"; A.monNomeAutoSegue(per); eq(w.label, "Marco R", "e poi riprende");
+});
+t("B1 nome spia · 10: nome della spia scritto a mano → nomeAuto cade e da lì è suo", () => {
+  const { per, w } = nomeSpia(); A.monNomeAutoApplica(w);
+  ok(/it\.label=document\.getElementById\("pLabel"\)\.value; delete it\.nomeAuto; monNomeAutoSegue\(it\);/.test(appjs), "il gestore del campo nome fa cadere nomeAuto e chiama «segue»");
+  w.label = "Spia Marietto"; delete w.nomeAuto;
+  per.label = "Altro"; eq(A.monNomeAutoSegue(per), 0); eq(w.label, "Spia Marietto", "non cambia più");
+});
+t("B1 nome spia · 10b: nome scritto dalle liste (doppio clic nella monitor list o nella channel list) = come dal pannello", () => {
+  A.loadDoc({ _v: A.SCHEMA_VERSION, items: [{ id: "c", type: "cantante", x: 500, y: 300, rot: 0, label: "Mario", w: 60, d: 60 }, { id: "w", type: "wedge", x: 500, y: 390, rot: 0, label: "Wedge 1" }], inputs: [], outputs: [] });
+  A.dopoGestoElemento(["w"]);
+  A.cabRenameItem("c", "Marco");
+  eq(A.state.items.find(x => x.id === "w").label, "Marco", "la persona rinominata dalla lista trascina la sua spia automatica");
+  A.cabRenameItem("w", "Marco sx");
+  const w = A.state.items.find(x => x.id === "w");
+  eq([w.label, w.nomeAuto], ["Marco sx", undefined], "la spia rinominata dalla lista perde nomeAuto");
+  w.x = 505; A.dopoGestoElemento(["w"]);
+  eq(A.state.items.find(x => x.id === "w").label, "Marco sx", "e il trascinamento dopo non le rimette il nome della persona");
+});
+t("B1 nome spia · 11: la spia trascinata presso un'altra persona si ricollega (e scollega solo la sua vecchia)", () => {
+  const { per, w, its } = nomeSpia();
+  const luisa = { id: "luisa", type: "cantante", x: 800, y: 300, rot: 0, w: 60, d: 60, label: "Luisa" }; its.push(luisa);
+  A.monNomeAutoApplica(w); eq(per.ascoltoId, w.id);
+  w.x = 800; w.y = 390;
+  ok(A.monNomeAutoApplica(w) === luisa, "ricollega");
+  eq([w.label, luisa.ascoltoId === w.id, per.ascoltoId], ["Luisa", true, undefined], "nuova collegata, vecchia scollegata");
+  const altra = { id: "altra", type: "wedge", x: 560, y: 400, rot: 0, label: "Wedge 9" }; its.push(altra);
+  per.ascoltoId = "altra"; luisa.ascoltoId = w.id; w.x = 500; w.y = 390; A.monNomeAutoApplica(w);
+  eq(per.ascoltoId, "altra", "il link della persona che puntava a un'altra spia non si tocca");
+  eq(luisa.ascoltoId, undefined, "la vecchia (Luisa) puntava a questa spia: scollegata");
+});
+t("B1 nome spia · 12: IEM entro 120 cm dalla persona più vicina", () => {
+  const i = palcoMonitor([{ type: "cantante", x: 500, y: 300, label: "Mario" }, { type: "iem", x: 600, y: 300, label: "IEM 1" }]);
+  ok(A.monNomeAutoApplica(i[1]) === i[0], "a 100 cm");
+  eq([i[1].label, i[0].ascolto, i[0].ascoltoId === i[1].id], ["Mario", "iem", true], "nome e link iem");
+  const l = palcoMonitor([{ type: "cantante", x: 500, y: 300, label: "Mario" }, { type: "iem", x: 621, y: 300, label: "IEM 1" }]);
+  eq(A.monNomeAutoDa(l[1], l), null, "121 cm: niente");
+});
+t("B1 nome spia · 13: sidefill, drumfill e hearback non si nominano mai", () => {
+  ["sidefill", "drumfill", "hearback"].forEach(tipo => {
+    const x = palcoMonitor([{ type: "cantante", x: 500, y: 300, label: "Mario" }, { type: tipo, x: 500, y: 390, label: "Wedge 1" }]);
+    eq(A.monNomeAutoDa(x[1], x), null, tipo); eq(A.dopoGestoElemento([x[1].id]), null, tipo + " (hook)");
+  });
+});
+t("B1 nome spia · 14: caricare un progetto con spie «Wedge N» non cambia niente (JSON identico), e il campo è facoltativo", () => {
+  const doc = { _v: A.SCHEMA_VERSION, items: [
+    { id: "c", type: "cantante", x: 500, y: 300, rot: 0, label: "Mario" },
+    { id: "w", type: "wedge", x: 500, y: 390, rot: 0, label: "Wedge 1" },
+    { id: "i", type: "iem", x: 560, y: 300, rot: 0, label: "IEM 1" }], inputs: [], outputs: [] };
+  A.loadDoc(JSON.parse(JSON.stringify(doc)));
+  const prima = A.docToJSON();
+  A.loadDoc(JSON.parse(prima));
+  eq(A.docToJSON(), prima, "apri-e-salva: identico");
+  const spie = A.state.items.filter(x => x.type === "wedge" || x.type === "iem");
+  ok(spie.every(x => /^(Wedge|IEM) 1$/.test(x.label) && x.nomeAuto === undefined), "nessuna spia nominata né marcata");
+  ok(A.state.items.every(x => x.ascoltoId === undefined), "nessun collegamento nuovo");
+  /* i soli punti che chiamano il nome sono il gesto di posa e il fine trascinamento: il caricamento no */
+  const usi = appjs.match(/dopoGestoElemento\(/g) || []; eq(usi.length, 3, "definizione + posa (addItem) + fine trascinamento");
+  ok(/if\(__posaGesto && \(type==='wedge' \|\| type==='iem'\)\) __posaEsito=dopoGestoElemento\(\[it\.id\]\)/.test(appjs), "solo con il flag del gesto");
+});
+t("B1 nome spia · 15: la posa col gesto è UN passo di Annulla (nome, collegamento e spia insieme); i generatori non nominano", () => {
+  A.loadDoc({ _v: A.SCHEMA_VERSION, items: [{ id: "c", type: "cantante", x: 500, y: 300, rot: 0, label: "Mario", w: 60, d: 60 }], inputs: [], outputs: [] });
+  A.state.stage.w = 1000; A.state.stage.d = 800;
+  A.resetHistory();
+  const w = A.addItemGesto("wedge", { x: 500, y: 390 });
+  A.recordHistory();
+  const per = A.state.items.find(x => x.id === "c");
+  eq([w.label, w.nomeAuto, per.ascoltoId === w.id], ["Mario", true, true], "nominata alla posa");
+  A.undo();
+  eq(A.state.items.map(x => x.id), ["c"], "un solo Annulla toglie la spia");
+  eq([A.state.items[0].ascoltoId, A.state.items[0].ascolto], [undefined, undefined], "e il collegamento della persona");
+  const g = A.addItem("wedge", { x: 500, y: 390 });
+  eq([g.nomeAuto, /^Wedge \d+$/.test(g.label)], [undefined, true], "addItem semplice (generatori, anello, organico): nessun nome");
+});
+t("B1 nome spia · 16: due spie per la stessa persona → lo stesso nome (stesso mix)", () => {
+  const { per, w, its } = nomeSpia();
+  const w2 = { id: "w2", type: "wedge", x: 540, y: 400, rot: 0, label: "Wedge 2" }; its.push(w2);
+  A.monNomeAutoApplica(w); A.monNomeAutoApplica(w2);
+  eq([w.label, w2.label], ["Mario", "Mario"]);
+  per.label = "Gigi"; A.monNomeAutoSegue(per); eq([w.label, w2.label], ["Gigi", "Gigi"], "e seguono insieme");
+});
+t("B1 nome spia · 17: progetto bloccato → niente; gruppo trascinato solo se ogni spia ha la sua persona", () => {
+  const { w } = nomeSpia();
+  A.window.__projLocked = true;
+  try { eq(A.dopoGestoElemento([w.id]), null, "bloccato"); eq(w.label, "Wedge 1"); } finally { A.window.__projLocked = false; }
+  const g = palcoMonitor([{ type: "cantante", x: 200, y: 300, label: "A" }, { type: "wedge", x: 200, y: 390, label: "Wedge 1" }, { type: "wedge", x: 700, y: 390, label: "Wedge 2" }]);
+  eq(A.dopoGestoElemento([g[1].id, g[2].id]), null, "una delle due non ha nessuno: nessuna delle due si nomina");
+  eq([g[1].label, g[2].label], ["Wedge 1", "Wedge 2"]);
+  ok(A.dopoGestoElemento([g[1].id]) && g[1].label === "A", "da sola sì");
+});
+t("B1 nome spia · testi: toast in italiano e inglese, nessuna altra stringa nuova", () => {
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+  eq(it["mon.nomeAuto.toast"], "Spia di {nome}"); eq(en["mon.nomeAuto.toast"], "Monitor for {nome}");
+  ok(/uiT\("mon\.nomeAuto\.toast",\{nome:esito\.nome\}\)/.test(appjs), "il codice passa il nome (stesso segnaposto in tutte le lingue: test i18n 3)");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
