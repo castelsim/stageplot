@@ -26991,7 +26991,7 @@ t("il messaggio può portare un'azione, e le chiamate di prima non cambiano", ()
      Esporta · Condividi · Menu) per tutti i sette secondi in cui resta. Il «bottom» stava inline
      nell'HTML, dove nessuna media query poteva toccarlo: ora è nel foglio di stile e sul telefono
      sale sopra la barra, con la stessa variabile che usa il riepilogo del modello. */
-  ok(/#cloudToast\{bottom:26px;width:max-content\}/.test(stylesCss), "la posizione è nel CSS, non inline (e il messaggio non è limitato a metà schermo: B1)");
+  ok(/#cloudToast\{bottom:26px;width:max-content;overflow-wrap:anywhere\}/.test(stylesCss), "la posizione è nel CSS, non inline (e il messaggio non è limitato a metà schermo: B1; una parola lunga va a capo e i bottoni restano nello schermo)");
   ok(/@media \(max-width:880px\)\{ #cloudToast\{bottom:calc\(var\(--dock-h,64px\) \+ 12px\)\} \}/.test(stylesCss),
      "e su telefono sta sopra il dock");
   const app = leggiShell();
@@ -49451,6 +49451,17 @@ t("B1 nome spia · 10: nome della spia scritto a mano → nomeAuto cade e da lì
   ok(/it\.label=document\.getElementById\("pLabel"\)\.value; delete it\.nomeAuto; monNomeAutoSegue\(it\);/.test(appjs), "il gestore del campo nome fa cadere nomeAuto e chiama «segue»");
   w.label = "Spia Marietto"; delete w.nomeAuto;
   per.label = "Altro"; eq(A.monNomeAutoSegue(per), 0); eq(w.label, "Spia Marietto", "non cambia più");
+});
+t("B1 nome spia · 10b: nome scritto dalle liste (doppio clic nella monitor list o nella channel list) = come dal pannello", () => {
+  A.loadDoc({ _v: A.SCHEMA_VERSION, items: [{ id: "c", type: "cantante", x: 500, y: 300, rot: 0, label: "Mario", w: 60, d: 60 }, { id: "w", type: "wedge", x: 500, y: 390, rot: 0, label: "Wedge 1" }], inputs: [], outputs: [] });
+  A.dopoGestoElemento(["w"]);
+  A.cabRenameItem("c", "Marco");
+  eq(A.state.items.find(x => x.id === "w").label, "Marco", "la persona rinominata dalla lista trascina la sua spia automatica");
+  A.cabRenameItem("w", "Marco sx");
+  const w = A.state.items.find(x => x.id === "w");
+  eq([w.label, w.nomeAuto], ["Marco sx", undefined], "la spia rinominata dalla lista perde nomeAuto");
+  w.x = 505; A.dopoGestoElemento(["w"]);
+  eq(A.state.items.find(x => x.id === "w").label, "Marco sx", "e il trascinamento dopo non le rimette il nome della persona");
 });
 t("B1 nome spia · 11: la spia trascinata presso un'altra persona si ricollega (e scollega solo la sua vecchia)", () => {
   const { per, w, its } = nomeSpia();
