@@ -20444,10 +20444,13 @@ t("nessun modello in vetrina nasce con un'etichetta capovolta", () => {
   A.START_MODELS.forEach((m) => {
     A.formationData(m[0]).out.forEach((it) => {
       const r = (((it.rot || 0) % 360) + 360) % 360;
-      if ((it.label || "").trim() && r > 90 && r < 270) storti.push(m[1] + ": " + it.label + " a " + r + "°");
+      /* dal 06/10 il nome di un elemento girato oltre 90° si rigira da solo (lblCapovolto): dal 20/12 le aste
+         «Coro L/C/R» puntano il coro (160-200°) e il loro nome deve restare dritto per QUELLA via */
+      if ((it.label || "").trim() && r > 90 && r < 270 && !A.lblCapovolto(it.rot)) storti.push(m[1] + ": " + it.label + " a " + r + "°");
     });
   });
   eq(storti, [], "etichette capovolte");
+  ok([91, 160, 180, 200, 269].every((r) => A.lblCapovolto(r)) && ![0, 45, 90, 270, 300].some((r) => A.lblCapovolto(r)), "il nome si rigira esattamente fra 90° e 270°");
 });
 
 t("Orchestra pop: l'organico è quello del modello, senza nomi di persona", () => {
@@ -49656,6 +49659,51 @@ t("B11 laterali · testi it/en e pulsante nel pannello del direttore", () => {
   eq(it["toast.giratoVersoDirettore"], "Girato verso il direttore"); eq(en["toast.giratoVersoDirettore"], "Turned toward the conductor");
   ok(/id="pLati"/.test(leggiShell()) && /isDir \|\| it\.type==="podio"\) && !window\.__projLocked \? latCandidati\(\)\.length : 0/.test(appjs), "bottone solo con candidati");
   ok(/delete rit\.rotAuto; drag\.moved=true/.test(appjs), "la maniglia di rotazione toglie rotAuto");
+});
+
+t("Orientamento: direttore, podio e microfoni d'insieme delle formazioni di serie guardano chi suona (±15°; 20/12, Simone: «Il direttore dove guarda?» · «Anche i microfoni guardano al contrario!»)", () => {
+  /* «davanti» dei disegni a rot 0, misurato sulle icone: direttore e podio verso il fondo, coppia stereo con le
+     capsule verso il fondo, giraffa e asta gigante con la capsula verso il pubblico */
+  const FRONT = { direttore: [0, -1], podio: [0, -1], coppiast: [0, -1], giraffa: [0, 1], astagigante: [0, 1] };
+  const bis = (px, py, P) => { const an = P.map(q => Math.atan2(q[1] - py, q[0] - px)).sort((a, b) => a - b); let gap = -1, gi = 0;
+    for (let i = 0; i < an.length; i++) { const nx = i + 1 < an.length ? an[i + 1] : an[0] + 2 * Math.PI; if (nx - an[i] > gap) { gap = nx - an[i]; gi = i; } }
+    const a0 = gi + 1 < an.length ? an[gi + 1] : an[0]; let a1 = an[gi]; if (a1 < a0) a1 += 2 * Math.PI; const m = (a0 + a1) / 2; return [Math.cos(m), Math.sin(m)]; };
+  const casi = [];
+  ["band", "acoustic", "coro", "quartetto", "camera", "sinfonica_ridotta", "jazzcombo", "bigband", "sinfonica", "orchband", "orchcoro", "orchpop", "conferenza"]
+    .forEach(f => { const d = A.formationData(f); if (d) casi.push(["modello " + f, d.out]); });
+  Object.keys(A.ORGANICI).forEach(k => casi.push(["organico " + k, A.ORGANICI[k].build(A.valoriOrganico(k))]));
+  casi.push(["coro per sezioni con aste e podio", A.buildVoiceOrganicoOut({ sop: 8, con: 8, ten: 6, bas: 6 }, { mics: true, director: true, riser: true })]);
+  casi.push(["archi con podio e coppia stereo", A.buildStringOrganicoOut({ v1: 8, v2: 6, vle: 4, vc: 4, cb: 2 }, { podio: true, stereo: true })]);
+  ["buildCoroOut", "buildOrchCoroOut", "buildOrchCameraOut", "buildOrchestraPopOut", "buildQuartettoOut"].forEach(n => casi.push([n, A[n]()]));
+  let misurati = 0; const storti = [];
+  casi.forEach(([nome, out]) => {
+    const pt = o => [o.x, o.y];
+    const mus = out.filter(o => A.musLayerItem(o.type) && o.type !== "direttore");
+    let coro = out.filter(o => o.type === "corista").map(pt);
+    if (!coro.length) out.filter(o => o.type === "pedanacoro").forEach(o => { const w = o.w || 400; for (let k = 0; k < 5; k++) coro.push([o.x - w / 2 + w * (k + .5) / 5, o.y]); });
+    const perDir = coro.length && coro.length * 2 >= mus.length ? coro : mus.map(pt);
+    const aste = out.filter(o => /^(giraffa|astagigante)$/.test(o.type) && /^Coro\b/i.test(o.label || ""));
+    out.filter(o => FRONT[o.type]).forEach(o => {
+      let v = null;
+      if (o.type === "direttore" || o.type === "podio") { if (perDir.length) v = bis(o.x, o.y, perDir); }
+      else if (o.type === "coppiast") { if (mus.length) v = bis(o.x, o.y, mus.map(pt)); }
+      else if (aste.includes(o) && coro.length) {   /* ogni asta riprende la parte di coro che ha davanti */
+        let mia = coro.filter(c => aste.reduce((b, m) => Math.abs(m.x - c[0]) < Math.abs(b.x - c[0]) ? m : b) === o); if (!mia.length) mia = coro;
+        const xs = mia.map(c => c[0]), ys = mia.map(c => c[1]); v = [(Math.min(...xs) + Math.max(...xs)) / 2 - o.x, (Math.min(...ys) + Math.max(...ys)) / 2 - o.y];
+      }
+      if (!v) return;
+      const r = (o.rot || 0) * Math.PI / 180, [fx, fy] = FRONT[o.type], ax = fx * Math.cos(r) - fy * Math.sin(r), ay = fx * Math.sin(r) + fy * Math.cos(r);
+      const d = Math.abs(Math.atan2(ax * v[1] - ay * v[0], ax * v[0] + ay * v[1]) * 180 / Math.PI);
+      misurati++; if (d > 15) storti.push(`${nome} · ${o.type} «${o.label || ""}» rot ${o.rot || 0}: ${Math.round(d)}°`);
+    });
+  });
+  ok(misurati >= 30, "misurati almeno 30 direttori/podi/microfoni (" + misurati + ")");
+  /* il coro per sezioni da solo (senza coroCompleto) ha davvero coristi, aste e podio da misurare */
+  const vo = casi.find(c => c[0] === "coro per sezioni con aste e podio")[1];
+  eq([vo.filter(o => o.type === "corista").length, vo.filter(o => o.type === "giraffa").length, vo.filter(o => o.type === "podio").length], [28, 3, 1], "coro per sezioni: 28 coristi, 3 aste, 1 podio");
+  eq(storti, [], "tutti rivolti a chi suona");
+  /* nessun direttore di serie posato di spalle al coro/all'orchestra */
+  ok(!/type:"direttore", x:[^,]+, y:[^,]+, rot:180/.test(appjs), "nessun direttore di serie a rot 180");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
