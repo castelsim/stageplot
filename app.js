@@ -33821,6 +33821,13 @@ function buildOrchCoroOut(){
   var m=measureOrchestraOut(out), back=m.minY-30;
   out.push({type:"pedanacoro", x:0, y:back-75, w:820, d:150, label:"Coro — Soprani / Contralti"});
   out.push({type:"pedanacoro", x:0, y:back-225, w:820, d:150, label:"Coro — Tenori / Bassi"});
+  /* Il coro va DISEGNATO (Simone, 20/12/2026: «il coro va disegnato»): prima i gradoni stavano vuoti e le giraffe «Coro» puntavano il nulla.
+     24 coristi (6 per sezione, 12 per gradone, a 64 cm come nel generatore del coro: stanno nei 820 di gradone); chi lo importa ne cambia il numero. */
+  [ [back-75, [["S",true],["C",true]]], [back-225, [["T",false],["B",false]]] ].forEach(function(r){
+    var cs=[]; r[1].forEach(function(sec){ for(var i=1;i<=6;i++) cs.push({lbl:sec[0]+" "+i, donna:sec[1]}); });
+    var x0=-(cs.length-1)*64/2;
+    cs.forEach(function(c,i){ out.push({type:"corista", x:Math.round(x0+i*64), y:r[0], rot:0, label:c.lbl, donna:c.donna, micMode:"pano"}); });
+  });
   [-280,0,280].forEach(function(x,i){ out.push({type:"giraffa", x:x, y:back+25, rot:0, label:["Coro L","Coro C","Coro R"][i]}); });
   return orientaInsieme(out);   /* le aste puntavano l'orchestra, non il coro (20/12) */
 }

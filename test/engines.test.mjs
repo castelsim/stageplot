@@ -49781,10 +49781,19 @@ t("UI-3 · aste d'insieme «Coro»: con pochi coristi le laterali non guardano d
   eq(aste({ sop: 2, con: 2, ten: 1, bas: 1 }).map(x => x.rot), [-145, 180, 145], "6 coristi: la centrale dritta, le laterali di 35° verso l'interno (prima ±125°, quasi di lato)");
   eq(aste({ sop: 1, con: 1, ten: 0, bas: 0 }).map(x => x.rot), [-145, 180, 145], "2 coristi: stesso");
   [{ sop: 1, con: 1, ten: 0, bas: 0 }, { sop: 2, con: 2, ten: 1, bas: 1 }, { sop: 3, con: 3, ten: 2, bas: 2 }].forEach(o => aste(o).forEach(a => ok(Math.abs(Math.abs(a.rot) - 180) <= 45, "«" + a.label + "» a " + a.rot + "°: non di lato")));
-  /* «Orchestra + coro» (voluto): il coro è fatto di gradoni vuoti in fondo e le tre giraffe stanno davanti ai gradoni, rivolte al fondale */
+  /* «Orchestra + coro»: DECISIONE di Simone 20/12/2026 («il coro va disegnato»): coristi sui gradoni, giraffe «Coro» verso di loro */
   const oc = A.buildOrchCoroOut();
-  eq(oc.filter(x => x.type === "pedanacoro").length, 2, "il coro di «Orchestra e coro» sono due gradoni, nessun corista disegnato (voluto: il numero di coristi lo decide chi lo importa)");
-  eq(oc.filter(x => x.type === "giraffa").map(x => x.label + ":" + Math.round(Math.abs(x.rot))), ["Coro L:170", "Coro C:180", "Coro R:170"], "le giraffe guardano il coro, cioè il fondale (170-180°: le laterali un po' verso il centro dei gradoni)");
+  const cori = oc.filter(x => x.type === "corista");
+  eq(oc.filter(x => x.type === "pedanacoro").length, 2, "due gradoni");
+  eq(cori.length, 24, "24 coristi disegnati (6 per sezione), non gradoni vuoti");
+  ok(cori.every(c => oc.some(p => p.type === "pedanacoro" && Math.abs(c.y - p.y) < 1 && Math.abs(c.x) <= p.w / 2 - 30)), "ogni corista sta sul suo gradone");
+  eq(oc.filter(x => x.type === "giraffa").map(x => x.label + ":" + Math.round(x.rot)), ["Coro L:-170", "Coro C:180", "Coro R:170"], "le giraffe guardano il coro (fondale), tutte entro 15° dalla direzione dei coristi");
+  oc.filter(x => x.type === "giraffa").forEach(g => { const cy = cori.reduce((a, c) => a + c.y, 0) / cori.length; ok(g.y > cy, "«" + g.label + "» sta davanti al coro"); ok(Math.abs(Math.abs(g.rot) - 180) <= 15, "«" + g.label + "» a " + g.rot + "°"); });
+  /* con pochi coristi (qui 4, tolti gli altri) le aste restano verso il coro: la centrale dritta, le laterali al più 35° */
+  const pochi = oc.filter(x => x.type !== "corista" || ["S 1", "C 1", "T 1", "B 1"].includes(x.label));
+  const ap = A.orientaInsieme(pochi.map(x => Object.assign({}, x))).filter(x => x.type === "giraffa").sort((a, b) => a.x - b.x);
+  ok(Math.abs(Math.abs(ap[1].rot) - 180) <= 15, "4 coristi: la centrale sul coro (" + ap[1].rot + "°)");
+  ap.forEach(g => ok(Math.abs(Math.abs(g.rot) - 180) <= 35, "4 coristi: «" + g.label + "» a " + g.rot + "°, non di lato"));
 });
 function orchPiazzata(preset) {
   const fd = A.formationData(preset);
@@ -49796,7 +49805,7 @@ const scartoPodio = (it, pod) => Math.abs((((it.rot || 0) - Math.atan2(it.x - po
 t("UI-3 · Adatta palco: gli archi alle estremità continuano a guardare il podio (prima: fino a 63° di scarto)", () => {
   [["sinfonica", 1200, 800], ["sinfonica", 1700, 700], ["orchcoro", 1700, 700]].forEach(([preset, W, D]) => {
     const its = orchPiazzata(preset), pod = its.find(i => i.type === "podio");
-    const gente = () => A.state.items.filter(i => A.orientBase(i) === 0 && i.type !== "direttore");
+    const gente = () => A.state.items.filter(i => A.orientBase(i) === 0 && i.type !== "direttore" && i.type !== "corista");   /* i coristi stanno in fondo e guardano il pubblico: non sono archi attorno al podio */
     const n = gente().length;
     ok(n >= 26, preset + ": almeno 26 musicisti da misurare (" + n + ")");
     ok(Math.max(...gente().map(i => scartoPodio(i, pod))) <= 5, preset + ": prima dell'adattamento tutti verso il podio");
