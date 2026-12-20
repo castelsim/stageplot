@@ -32989,7 +32989,7 @@ function buildStringOrganicoOut(counts, opts){
   }
   if(opts.stereo) out.push({type:"coppiast", x:0, y:-125, rot:0, label:"ST archi"});
   if(opts.podio!==false) out.push({type:"podio", x:0, y:0, rot:0, label:"Podio"});
-  return out;
+  return orientaInsieme(out);   /* coppia stereo verso gli archi (20/12) */
 }
 function genStringOrganico(counts, opts, fitStage, clearFirst, force){
   pendingReviewModal="stringModal";
@@ -33507,8 +33507,58 @@ function buildAcousticOut(){
     {type:"wedge", x:110, y:-190, rot:-80, label:"Cajon"}
   ];
 }
+/* Direttore, podio e microfoni d'insieme ORIENTATI verso chi suona (20/12/2026, Simone sul coro di serie:
+   «Il direttore dove guarda?» e «Anche i microfoni guardano al contrario!»). I disegni a rot 0: direttore e
+   podio guardano il fondo (-y), la coppia stereo ha le capsule verso il fondo, giraffa e asta gigante hanno la
+   capsula verso il pubblico (+y). coroCompleto e l'orchestra in vetrina posavano il direttore a 180 (di spalle
+   al coro, rivolto al pubblico) e le aste «Coro L/C/R» puntavano lontano dal coro. Vale SOLO per gli elementi
+   nuovi dei generatori di serie: i progetti salvati non passano di qui. Le etichette restano leggibili da sole. */
+var ORIENTA_FRONTE={direttore:[0,-1], podio:[0,-1], coppiast:[0,-1], giraffa:[0,1], astagigante:[0,1]};
+function orientaRot(tipo, dx, dy){   /* rot (gradi) che fa puntare il «davanti» di `tipo` lungo (dx,dy) */
+  var f=ORIENTA_FRONTE[tipo]; if(!f || (!dx && !dy)) return 0;
+  var g=(Math.atan2(dy,dx)-Math.atan2(f[1],f[0]))*180/Math.PI;
+  g=Math.round(g/5)*5; g=((g%360)+540)%360-180;
+  [0,90,-90,180,-180].forEach(function(s){ if(Math.abs(g-s)<=8) g=s; });   /* quasi dritto = dritto */
+  return g===-180 ? 180 : g;
+}
+/* direzione che divide a metà l'arco occupato da `punti` visti da (px,py): per un ventaglio d'archi col
+   podio al centro è «dritto verso il fondo» anche se i contrabbassi stanno tutti da una parte */
+function orientaBisettrice(px, py, punti){
+  var an=punti.map(function(q){ return Math.atan2(q[1]-py, q[0]-px); }).sort(function(a,b){ return a-b; });
+  if(!an.length) return null;
+  var gap=-1, gi=0;
+  for(var i=0;i<an.length;i++){ var nx=(i+1<an.length)?an[i+1]:an[0]+2*Math.PI; if(nx-an[i]>gap){ gap=nx-an[i]; gi=i; } }
+  var inizio=(gi+1<an.length)?an[gi+1]:an[0], fine=an[gi]; if(fine<inizio) fine+=2*Math.PI;
+  var m=(inizio+fine)/2; return [Math.cos(m), Math.sin(m)];
+}
+function orientaInsieme(out){
+  var pt=function(o){ return [o.x,o.y]; };
+  var mus=out.filter(function(o){ return musLayerItem(o.type) && o.type!=="direttore"; });
+  var cor=out.filter(function(o){ return o.type==="corista"; });
+  /* il coro senza coristi (orchestra con coro: gradoni vuoti) = punti lungo le sue pedane */
+  var coroPt=cor.length ? cor.map(pt) : [];
+  if(!coroPt.length) out.forEach(function(o){ if(o.type==="pedanacoro"){ var w=o.w||400; for(var k=0;k<5;k++) coroPt.push([o.x-w/2+w*(k+0.5)/5, o.y]); } });
+  /* formazione «da coro» (coristi, o gradoni vuoti, almeno quanti gli altri musicisti): il direttore guarda il coro,
+     non il pianoforte di lato; con l'orchestra davanti guarda l'orchestra */
+  var perDir=(coroPt.length && coroPt.length*2>=mus.length) ? coroPt : mus.map(pt);
+  var mics=out.filter(function(o){ return (o.type==="giraffa"||o.type==="astagigante") && /^Coro\b/i.test(o.label||""); });
+  out.forEach(function(o){
+    var v=null;
+    if(o.type==="direttore"||o.type==="podio"){ if(perDir.length) v=orientaBisettrice(o.x,o.y,perDir); }
+    else if(o.type==="coppiast"){ if(mus.length) v=orientaBisettrice(o.x,o.y,mus.map(pt)); }
+    else if(mics.indexOf(o)>=0 && coroPt.length){
+      /* ogni asta riprende la parte di coro che ha davanti (la più vicina in larghezza) */
+      var mia=coroPt.filter(function(c){ var best=null, bd=Infinity; mics.forEach(function(m){ var d=Math.abs(m.x-c[0]); if(d<bd){ bd=d; best=m; } }); return best===o; });
+      if(!mia.length) mia=coroPt;
+      var xs=mia.map(function(c){ return c[0]; }), ys=mia.map(function(c){ return c[1]; });
+      v=[(Math.min.apply(null,xs)+Math.max.apply(null,xs))/2-o.x, (Math.min.apply(null,ys)+Math.max.apply(null,ys))/2-o.y];
+    }
+    if(v) o.rot=orientaRot(o.type, v[0], v[1]);
+  });
+  return out;
+}
 function buildCoroOut(){
-  return [
+  return orientaInsieme([
     /* gradoni del coro in fondo (4 file: S/C davanti, T/B dietro) */
     {type:"pedanacoro", x:0, y:-450, w:780, d:120, label:"Tenori / Bassi"},
     {type:"pedanacoro", x:0, y:-330, w:780, d:120, label:"Soprani / Contralti"},
@@ -33530,7 +33580,7 @@ function buildCoroOut(){
     /* side fill */
     {type:"sidefill", x:-600, y:10, rot:-115, label:"Side fill SX"},
     {type:"sidefill", x:600, y:10, rot:115, label:"Side fill DX"}
-  ];
+  ]);
 }
 function buildQuartettoOut(){
   return [
@@ -33697,7 +33747,7 @@ function buildOrchCoroOut(){
   out.push({type:"pedanacoro", x:0, y:back-75, w:820, d:150, label:"Coro — Soprani / Contralti"});
   out.push({type:"pedanacoro", x:0, y:back-225, w:820, d:150, label:"Coro — Tenori / Bassi"});
   [-280,0,280].forEach(function(x,i){ out.push({type:"giraffa", x:x, y:back+25, rot:0, label:["Coro L","Coro C","Coro R"][i]}); });
-  return out;
+  return orientaInsieme(out);   /* le aste puntavano l'orchestra, non il coro (20/12) */
 }
 
 /* Modale organico */
@@ -33811,7 +33861,7 @@ function buildVoiceOrganicoOut(counts, opts){
   /* il podio va oltre le aste d'insieme: a frontY+150 finiva SOPRA quella centrale (45 cm fra due
      ingombri che ne vogliono 81 — misurato). Il direttore sta davanti al coro e ai suoi microfoni. */
   if(opts.director) out.push({type:"podio", x:0, y:frontY+(opts.mics?230:150), label:"Direttore"});
-  return out;
+  return orientaInsieme(out);   /* aste verso il coro, podio verso il coro (20/12) */
 }
 /* Il coro intero sul palco aperto (voce «Coro» della ricerca). Palco vuoto: si adatta al coro, come un modello;
    palco già disegnato: il coro si posa dietro ciò che c'è e il palco non si tocca (se non entra, l'avviso di sempre). */
@@ -35832,13 +35882,13 @@ function coroCompleto(out){
     if(e.type==="podio") e.label="Direttore";
   });
   var podio=out.filter(function(e){ return e.type==="podio"; })[0];
-  if(podio) out.push({type:"direttore", x:podio.x, y:podio.y, rot:180, label:""});   /* il nome sta sul podio: girato, si leggerebbe capovolto */
+  if(podio) out.push({type:"direttore", x:podio.x, y:podio.y, rot:0, label:""});   /* il nome sta sul podio. rot 0 = guarda il coro: a 180 guardava il pubblico (20/12) */
   var px=sx-230;
   out.push({type:"grancoda", x:px, y:-150, rot:-90, label:"Pianoforte"});
   out.push({type:"wedge", x:px+220, y:-40, rot:-30, label:"Piano"});
   var dx=Math.round(-(px-137)/2 - (-sx)/2);   /* ricentra: il pianoforte allarga solo a sinistra */
   out.forEach(function(e){ e.x=Math.round(e.x+dx); });
-  return out;
+  return orientaInsieme(out);   /* direttore e podio verso il coro, non verso il pianoforte (20/12) */
 }
 /* ORCHESTRA ORDINATA (18/09). Archi a semicerchio attorno al podio — V1 a sinistra del direttore,
    V2, viole, violoncelli a destra — ogni sezione nel suo spicchio, file successive verso il fondo,
@@ -35883,12 +35933,12 @@ function buildOrchestraOrdinata(c){
     yF-=135;
   });
   out.push({type:"podio", x:0, y:0, label:"Direttore"});
-  out.push({type:"direttore", x:0, y:0, rot:180, label:""});   /* rivolto all'orchestra; il nome sta sul podio */
+  out.push({type:"direttore", x:0, y:0, rot:0, label:""});   /* rivolto all'orchestra (rot 0: a 180 guardava il pubblico, 20/12); il nome sta sul podio */
   /* dal fondo verso il pubblico (revisione 25/09): a parità di livello si disegna in ordine d'inserimento,
      e il nome di un leggio sta dalla parte del fondo — il leggio della fila dietro, inserito dopo, lo
      copriva (5 nomi su 21: Vl I 1-2, Vl II 1-2, Vc 1). Ordinando per y crescente la fila dietro si
      disegna prima e i nomi davanti le passano sopra. Ordinamento stabile: a pari y resta l'ordine. */
-  return out.map(function(o,i){ return {o:o,i:i}; }).sort(function(p,q){ return (p.o.y-q.o.y) || (p.i-q.i); }).map(function(p){ return p.o; });
+  return orientaInsieme(out.map(function(o,i){ return {o:o,i:i}; }).sort(function(p,q){ return (p.o.y-q.o.y) || (p.i-q.i); }).map(function(p){ return p.o; }));
 }
 /* CONFERENZA (24/09). Il podio col relatore (lavalier per quando si muove, collo d'oca del podio come
    riserva), il tavolo del panel con il moderatore (palmare) e tre relatori seduti col microfono da
