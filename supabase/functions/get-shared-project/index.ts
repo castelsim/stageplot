@@ -7,6 +7,8 @@ import {
   rispostaProgettoCondiviso,
 } from "../_shared/project-sharing.ts";
 import { serviceRoleKey } from "../_shared/service-role-key.ts";
+import { clientIp } from "../_shared/feedback-limits.ts";
+import { LINK_MAX_ORA_CARICO, LINK_MAX_ORA_RINFRESCO, LINK_PREFISSO_CARICO, LINK_PREFISSO_RINFRESCO, oltreLimiteIp } from "../_shared/limite-ip.ts";
 
 const ADMIN_ID = "4b899cba-3cc2-4b26-9ef0-c3e915929277";
 const corsHeaders = {
@@ -53,6 +55,16 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_URL")!,
     serviceRoleKey(Deno.env),
   );
+  // Limite per impronta di IP (B7, 20/12/2026), con la stessa tabella di track-landing: chi inonda il link non costa
+  // 2-4 query a richiesta. Due famiglie: il caricamento del link e il rinfresco in diretta (`since`, ogni 2,5 s).
+  // Senza IP o senza sale il limite è spento; un errore del contatore non blocca nessuno.
+  const rinfresco = since !== null;
+  if (await oltreLimiteIp({
+    rpc: async (fn, args) => { const { data, error } = await supabase.rpc(fn, args); return { data, error: error ? { message: error.message } : null }; },
+    ip: clientIp(req.headers), salt: Deno.env.get("LANDING_IP_SALT") || Deno.env.get("FEEDBACK_IP_SALT") || "",
+    prefisso: rinfresco ? LINK_PREFISSO_RINFRESCO : LINK_PREFISSO_CARICO,
+    max: rinfresco ? LINK_MAX_ORA_RINFRESCO : LINK_MAX_ORA_CARICO,
+  })) return json({ error: "troppe richieste" }, 429);
   // 1) prova come token di consulenza (comportamento storico)
   const { data: reqRow, error: reqErr } = await supabase.from(
     "consultation_requests",

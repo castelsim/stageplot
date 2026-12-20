@@ -9,6 +9,7 @@
 // ORC_EMAIL_MODE=log non spedisce (sviluppo): segna «sent» e scrive nel log. Mai email reali nei test.
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2.108.2";
 import { autorizzaWorker } from "../_shared/worker-secret.ts";
+import { rigaLogMail, rigaLogMailSaltata } from "../_shared/log-mail.ts";
 import { serviceRoleKey, usingLegacyKey } from "../_shared/service-role-key.ts";
 import { outboxStatusAfterAttempt } from "../_shared/notification-outbox.ts";
 import { dispatchInvitations } from "../_shared/orc-invite-dispatch.ts";
@@ -55,7 +56,7 @@ async function processClientRequests(supabase: SupabaseClient, resendKey: string
         const m = buildInternalEmail(row, base);
         let ok = false;
         if (!to) { ok = false; }
-        else if (mode === "log") { console.info("orc-notify [log] richiesta →", to, m.subject); ok = true; }
+        else if (mode === "log") { console.info(rigaLogMail("richiesta", to, m.subject)); ok = true; }
         else ok = await tentaInvio(() => send(resendKey, to, m.subject, m.html, m.text, requestKey(id, "internal", attempts)));   /* un errore lanciato non lascia la riga «sending» (17/09) */
         await supabase.from("orc_client_requests").update({
           notification_status: outboxStatusAfterAttempt(ok, attempts),
@@ -74,12 +75,12 @@ async function processClientRequests(supabase: SupabaseClient, resendKey: string
       const dest = String(raw.account_email ?? "");
       let ok = false;
       if (!dest || isReservedClient(dest)) {
-        console.info("orc-notify: conferma non spedita (indirizzo riservato o assente)", dest);
+        console.info(rigaLogMailSaltata(dest));
         await supabase.from("orc_client_requests").update({ ack_status: "none", ack_attempts: attempts }).eq("id", id);
         continue;
       }
       const m = buildClientEmail(row, base);
-      if (mode === "log") { console.info("orc-notify [log] conferma →", dest, m.subject); ok = true; }
+      if (mode === "log") { console.info(rigaLogMail("conferma", dest, m.subject)); ok = true; }
       else ok = await tentaInvio(() => send(resendKey, dest, m.subject, m.html, m.text, requestKey(id, "client", attempts)));
       await supabase.from("orc_client_requests").update({
         ack_status: outboxStatusAfterAttempt(ok, attempts), ack_attempts: attempts,
@@ -118,7 +119,7 @@ async function processQuotes(supabase: SupabaseClient, resendKey: string, mode: 
     };
     const m = buildQuoteEmail(row, base);
     let ok = false;
-    if (mode === "log") { console.info("orc-notify [log] preventivo →", dest, m.subject); ok = true; }
+    if (mode === "log") { console.info(rigaLogMail("preventivo", dest, m.subject)); ok = true; }
     else ok = (await send(resendKey, dest, m.subject, m.html, m.text, quoteKey(id, attempts))).ok;
     await supabase.from("orc_quotes").update({
       notify_status: outboxStatusAfterAttempt(ok, attempts), notify_attempts: attempts, notify_claimed_at: null,

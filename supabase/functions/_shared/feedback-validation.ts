@@ -129,6 +129,16 @@ function techContextPulito(raw: Record<string, unknown>, hint: string | null): R
   return tc;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/* B19 (20/12/2026): il progetto è un UUID o niente. Un id locale (un progetto non ancora nel cloud) faceva fallire
+   l'insert con 22P02 → 500 e la segnalazione si perdeva; ora si salva senza progetto. */
+const progettoUuid = (v: unknown): string | null => (typeof v === "string" && UUID.test(v)) ? v.toLowerCase() : null;
+
+/** Il progetto si lega alla segnalazione solo se c'è un utente verificato: un anonimo non la attacca a un progetto altrui. */
+export function progettoCollegabile(userId: string | null | undefined, projectId: string | null): string | null {
+  return userId ? projectId : null;
+}
+
 export function validateFeedback(payload: unknown): ValidationResult {
   const p = (payload ?? {}) as Record<string, unknown>;
   if (typeof p.honeypot === "string" && p.honeypot.trim() !== "") {
@@ -167,7 +177,7 @@ export function validateFeedback(payload: unknown): ValidationResult {
       // spoofare user_id/user_email. Vengono derivati dal JWT verificato in index.ts.
       user_id: null,
       user_email: null,
-      project_id: (!elemento && typeof p.project_id === "string") ? p.project_id : null,   // l'elemento non porta il progetto
+      project_id: !elemento ? progettoUuid(p.project_id) : null,   // l'elemento non porta il progetto
     },
   };
 }
