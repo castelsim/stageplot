@@ -4775,7 +4775,7 @@ body.dark #pdfPronto{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 #primoPasso .pp1-n{margin:0;font-size:13px;line-height:1.35;color:var(--text-2)}
 #primoPasso button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
-@media (max-width:880px){ #primoPasso{padding:14px 14px 12px} #primoPasso .pp1-chip{min-height:44px;font-size:15px;padding:0 18px} }
+@media (max-width:880px){ #primoPasso{padding:10px 12px 10px;gap:6px} #primoPasso .pp1-chips{gap:6px} #primoPasso .pp1-chip{min-height:44px;font-size:15px;padding:0 16px} #primoPasso .pp1-n{display:none} }   /* B2 (20/12): con 8 tasti la card su telefono resta sotto il 25 % del palco: niente nota, spaziature strette, tasti sempre da 44 px */
 @media print{ #primoPasso{display:none} }
 /* «E poi?» (onboarding L2, 06/12/2026): una riga bassa sul telefono, in una fascia sua sopra il foglio dell'elemento (o sopra il dock).
    `main` cede la stessa altezza (--pp2-h) finché la riga c'è: non copre né il palco né i comandi. Stessi tasti e stesso stile di #primoPasso. */
@@ -5195,6 +5195,12 @@ input[type="checkbox"].cloudSelCb::after,.cloudSelBlocc input[type="checkbox"]::
 #cestinoBar button{appearance:none;font:inherit;font-size:13px;font-weight:600;padding:7px 13px;border-radius:8px;cursor:pointer;flex:none;min-height:36px}
 #cestinoBar #cbcRipristina{background:var(--accent);border:1px solid var(--accent);color:var(--text-on-accent)}
 #cestinoBar #cbcNuovo{background:var(--surface);border:1px solid var(--border);color:var(--text)}
+/* B2 (20/12): «Leggii: senza · con» nella finestra del coro; tasti-formula degli archi */
+#bandSetup .bs-leggii{display:flex;align-items:center;gap:14px;padding:8px 0;border-top:1px solid var(--border)}
+#bandSetup .bs-leggii[hidden]{display:none}
+#bandSetup .bs-leggii span{flex:1}
+#bandSetup .bs-leggii label{display:inline-flex;align-items:center;gap:6px;min-height:36px}
+#orgImpModal .orgimp-formula{min-height:36px}
 </style>
 <!-- Libreria icone SVG (~1,7 MB) estratta dal monolite e caricata ASYNC per l'LCP: non blocca il primo render; popola LIB_ICONS e fa re-render quando arriva -->
 <script async src="/icons.js"></script>
@@ -5454,6 +5460,9 @@ input[type="checkbox"].cloudSelCb::after,.cloudSelBlocc input[type="checkbox"]::
     <h2 id="bsTitolo">Chi sale sul palco?</h2>
     <div class="hint" id="bsNota">Il modello posa le persone con i loro strumenti, al posto giusto.</div>
     <div id="bsRuoli" class="bs-ruoli"></div>
+    <div id="bsLeggii" class="bs-leggii" hidden role="radiogroup" aria-label="Leggii" data-t-aria-label="coro.leggii"><span data-t="coro.leggii">Leggii</span>
+      <label data-t="coro.senza"><input type="radio" name="bsLeggiiScelta" id="bsLeggiiSenza" checked> senza</label>
+      <label data-t="coro.con"><input type="radio" name="bsLeggiiScelta" id="bsLeggiiCon"> con</label></div>
     <div class="bs-foot">
       <button class="btn" id="bsStd">Formazione tipica</button>
       <button class="btn primary" id="bsGo">Crea il palco</button>
