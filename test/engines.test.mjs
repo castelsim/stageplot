@@ -49554,7 +49554,7 @@ t("Orientamento: direttore, podio e microfoni d'insieme delle formazioni di seri
   ["band", "acoustic", "coro", "quartetto", "camera", "sinfonica_ridotta", "jazzcombo", "bigband", "sinfonica", "orchband", "orchcoro", "orchpop", "conferenza"]
     .forEach(f => { const d = A.formationData(f); if (d) casi.push(["modello " + f, d.out]); });
   Object.keys(A.ORGANICI).forEach(k => casi.push(["organico " + k, A.ORGANICI[k].build(A.valoriOrganico(k))]));
-  casi.push(["coro per sezioni con aste e podio", A.buildVoiceOrganicoOut({ s: 8, a: 8, t: 6, b: 6 }, { mics: true, director: true, riser: true })]);
+  casi.push(["coro per sezioni con aste e podio", A.buildVoiceOrganicoOut({ sop: 8, con: 8, ten: 6, bas: 6 }, { mics: true, director: true, riser: true })]);
   casi.push(["archi con podio e coppia stereo", A.buildStringOrganicoOut({ v1: 8, v2: 6, vle: 4, vc: 4, cb: 2 }, { podio: true, stereo: true })]);
   ["buildCoroOut", "buildOrchCoroOut", "buildOrchCameraOut", "buildOrchestraPopOut", "buildQuartettoOut"].forEach(n => casi.push([n, A[n]()]));
   let misurati = 0; const storti = [];
@@ -49580,6 +49580,9 @@ t("Orientamento: direttore, podio e microfoni d'insieme delle formazioni di seri
     });
   });
   ok(misurati >= 30, "misurati almeno 30 direttori/podi/microfoni (" + misurati + ")");
+  /* il coro per sezioni da solo (senza coroCompleto) ha davvero coristi, aste e podio da misurare */
+  const vo = casi.find(c => c[0] === "coro per sezioni con aste e podio")[1];
+  eq([vo.filter(o => o.type === "corista").length, vo.filter(o => o.type === "giraffa").length, vo.filter(o => o.type === "podio").length], [28, 3, 1], "coro per sezioni: 28 coristi, 3 aste, 1 podio");
   eq(storti, [], "tutti rivolti a chi suona");
   /* nessun direttore di serie posato di spalle al coro/all'orchestra */
   ok(!/type:"direttore", x:[^,]+, y:[^,]+, rot:180/.test(appjs), "nessun direttore di serie a rot 180");
