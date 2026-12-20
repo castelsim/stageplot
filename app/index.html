@@ -24,7 +24,7 @@
      due release nello stesso giorno restano distinguibili in telemetria e supporto. In locale/dev
      resta il placeholder. La sentinella del VALORE è distinta dall'identificatore window.__BUILD_ID__
      così il sed della CI non tocca il nome della variabile. -->
-<script>window.__APP_VERSION__="2026.12.18";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
+<script>window.__APP_VERSION__="2026.12.20";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
 <script>/* Handler globale errori (audit R1): un'eccezione non gestita non deve lasciare l'UI muta.
   Log in console + un avviso discreto (throttled), rassicurando che il lavoro non è andato perso.
   Ignora il rumore: "Script error." cross-origin ed errori di caricamento risorse (img/script/link). */
@@ -504,7 +504,7 @@
      poteva toccarlo: su telefono l'avviso finiva SOPRA il dock, coprendo per 27 px i quattro
      bottoni (Aggiungi · Esporta · Condividi · Menu) per i sette secondi in cui resta a schermo.
      Misurato il 01/09. Qui sale sopra la barra, con la stessa variabile che usa il riepilogo. */
-  #cloudToast{bottom:26px}
+  #cloudToast{bottom:26px;width:max-content}   /* lotto B1: con left:50% il messaggio poteva usare solo metà schermo («Spia / di / Anna» su 3 righe sul telefono); max-width:90vw resta il tetto */
   @media (max-width:880px){ #cloudToast{bottom:calc(var(--dock-h,64px) + 12px)} }
   /* toast "nuova versione" (SW): barra fissa in basso, sopra tutto, entrambi i temi */
   #updToast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);
