@@ -902,5 +902,8 @@
   "motori.spegniCablaggio": "Turn off cabling",
   "motori.spegniElettrico": "Turn off power",
   "motori.spegniPM": "Turn off personal monitor",
-  "mon.nomeAuto.toast": "Monitor for {name}"
+  "mon.nomeAuto.toast": "Monitor for {name}",
+  "pan.latiVersoDirettore": "Turn side players toward me ({n})",
+  "toast.giratiVersoDirettore": "Turned {n} players toward the conductor",
+  "toast.giratoVersoDirettore": "Turned toward the conductor"
 }

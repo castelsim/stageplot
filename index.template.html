@@ -1320,6 +1320,7 @@
         <div style="font-size:11px;color:var(--text-3);margin-top:3px">Diventa un canale collegabile alla stage box.</div>
       </div>
     </div>
+    <div id="pLatiWrap" style="display:none;margin-top:8px"><button class="btn" type="button" id="pLati" style="width:100%"></button></div>
     <div id="pTastiera" style="display:none;border-top:1px solid #eef0f2;margin-top:10px;padding-top:8px">
       <label class="chk"><input type="checkbox" id="pTastLeg1"> ⟦pan.leggio⟧</label>
       <label class="chk"><input type="checkbox" id="pTastLeg2"> 2° Leggio</label>
@@ -26575,6 +26576,10 @@ function renderProps(){
     document.getElementById("pDirMicWrap").style.display = it.mic===true ? "block" : "none";
     document.getElementById("pDirMicType").value = it.micType || "palmare";
   }
+  var plati=document.getElementById("pLatiWrap");   /* B11: compare solo se c'è almeno un laterale da girare */
+  if(plati){ var nl=(isDir || it.type==="podio") && !window.__projLocked ? latCandidati().length : 0;
+    plati.style.display = nl ? "" : "none";
+    if(nl) document.getElementById("pLati").textContent=uiT("pan.latiVersoDirettore",{n:nl}); }
   var ptast=document.getElementById("pTastiera"), isTast=!!TASTIERE[it.type];
   ptast.style.display = isTast ? "block" : "none";
   if(isTast){
@@ -27006,6 +27011,7 @@ document.getElementById("pPuntaGo").addEventListener("click", function(){
   var it=getSel(), v=document.getElementById("pPunta").value; if(!it) return;
   monPuntaVerso(it, v==="centro" ? monCentroPalco() : monPersone().filter(function(p){ return String(p.id)===v; })[0]);
 });
+document.getElementById("pLati").addEventListener("click", latGiraTutti);
 document.getElementById("pPerChiUsa").addEventListener("click", function(){ var it=getSel(); if(it) usaPerChiSuggerito(it.id); });
 document.getElementById("pPerChi").addEventListener("input", function(){ mutSelSoon(function(it){
   if(!PER_CHI[it.type]) return; var v=document.getElementById("pPerChi").value.slice(0,40);
@@ -30903,7 +30909,7 @@ function addItem(type, over, silenzioso){   /* silenzioso (06/10/2026): crea e m
   if(type==="dimono" && !(over && over.diFor)){ try{ diAgganciaAllaPosa(it); }catch(_e){} }   /* DI posata a mano accanto a uno strumento senza DI: se è l'unico, la lega (19/10/2026) */
   if(over && over.x!=null){ var _st=luceAggancia(it); if(_st && typeof showToast==="function") showToast("Faro appeso a "+luceAppesaNome(_st), "ok"); }   /* posato (drag-drop) su una struttura */
   if(vistaAttiva()!=="tutto" && vistaRuolo(it)) vistaLivelli="tutto";   /* l'elemento nuovo non si vedrebbe/prenderebbe in questa vista: si torna a «Tutto» */
-  if(__posaGesto && (type==='wedge' || type==='iem')) __posaEsito=dopoGestoElemento([it.id]);   /* lotto B1: solo la posa fatta con un gesto, mai i generatori (stesso passo di Annulla della posa) */
+  if(__posaGesto) __posaEsito=dopoGestoElemento([it.id]);   /* lotto B1/B11: solo la posa fatta con un gesto (nome della spia, laterali verso il direttore), mai i generatori (stesso passo di Annulla della posa) */
   selectOne(it.id); render(); save(); ensureVisible();
   /* Layer v2 (21/07): CABLAGGIO AUTOMATICO — appena sul palco ci sono stage box e sorgenti, il
      cablaggio si collega da solo (niente bottoni, niente gesti da scoprire). Solo sugli inserimenti
@@ -32384,7 +32390,7 @@ svg.addEventListener("pointermove", function(e){
     sp=svgPoint(e); var rit=state.items.find(function(i){ return i.id===drag.id; });
     if(rit){ var ang=Math.atan2(sp.y-drag.cy, sp.x-drag.cx)*180/Math.PI + 90;   /* maniglia in alto = local up */
       if(!e.shiftKey) ang=Math.round(ang/5)*5;   /* snap 5°, libero con shift */
-      rit.rot=Math.round(((ang%360)+360)%360); drag.moved=true; rotateItemNode(rit); }   /* aggiornamento parziale: solo questo elemento, non l'intera scena */
+      rit.rot=Math.round(((ang%360)+360)%360); delete rit.rotAuto; drag.moved=true; rotateItemNode(rit); }   /* aggiornamento parziale: solo questo elemento, non l'intera scena */
   } else if(drag.mode==="grouprot"){   /* R: rotazione rigida del blocco attorno al suo centro */
     sp=svgPoint(e);
     var gdeg=(Math.atan2(sp.y-drag.pivot[1], sp.x-drag.pivot[0]) - drag.a0)*180/Math.PI;
@@ -40725,19 +40731,85 @@ function monNomeAutoSegue(persona){
   if(n){ __cabRes=null; __mondRes=null; }
   return n;
 }
-/* Hook unico «dopo un gesto sugli elementi» (B11 vi aggiungerà il giro dei laterali). `ids`: gli elementi appena posati o spostati.
-   Torna {spie:[…], persona} se ha dato un nome; il chiamante, DOPO aver salvato, mostra il toast. */
+/* ═══ LOTTO B11 (20/12/2026): chi sta di lato guarda il direttore ═══
+   Laterale = |dx| ≥ 150 cm e distanza ≥ 200 cm dal riferimento (podio se c'è, altrimenti direttore; se più d'uno, il più vicino).
+   Idonei: archi, legni (sax compresi), ottoni e arpa; fuori direttore, percussioni, tastiere e pianoforti, cori, band, voci.
+   `rotAuto` = l'angolo scritto da qui: finché rot è quello l'angolo è «nostro» (si ricalcola se lo sposti); una rotazione a mano
+   (maniglia, ±15°, cursore, gruppo, specchio) lo rende diverso e da lì è dell'utente. Mai al caricamento, mai dai generatori. */
+var LAT_DX=150, LAT_DIST=200, LAT_DRITTO=10, LAT_SUB={Archi:1, Legni:1, Ottoni:1};
+function latIdoneo(it){
+  if(!it || it.rackId) return false;
+  var t=TYPES[it.type]; if(!t || t.cat!=="Orchestra") return false;
+  if(t.sub==="Arpa e celesta") return it.type==="arpa" || it.type==="musArpa";
+  return LAT_SUB[t.sub]===1;
+}
+function latRiferimenti(items){
+  var pod=(items||[]).filter(function(x){ return x.type==="podio" || (x.type==="direttore" && x.podio===true); });
+  return pod.length ? pod : (items||[]).filter(function(x){ return x.type==="direttore" || x.type==="musDirettore"; });
+}
+function latAuto(it){ return typeof it.rotAuto==="number" && monGradi((it.rot||0)-it.rotAuto)===0; }
+/* La pura: [{id, rot, azzera?}] per chi va girato. `ids` (opzionale) limita agli elementi toccati dal gesto; con `azzera` chi era girato
+   da noi e non è più laterale torna a 0. Non scrive niente. */
+function orientaVersoRiferimento(items, refs, opz){
+  opz=opz||{}; refs=(refs||[]).filter(Boolean); if(!refs.length) return [];
+  var solo=opz.ids ? opz.ids.map(String) : null, out=[];
+  (items||[]).forEach(function(it){
+    if(solo && solo.indexOf(String(it.id))<0) return;
+    if(!latIdoneo(it) || !itemEditable(it)) return;
+    var r=refs.reduce(function(a,b){ return Math.hypot(b.x-it.x,b.y-it.y)<Math.hypot(a.x-it.x,a.y-it.y) ? b : a; });
+    var dx=r.x-it.x, dy=r.y-it.y, auto=latAuto(it), dritto=Math.abs(monGradi(it.rot||0))<LAT_DRITTO;
+    var lat=Math.abs(dx)>=LAT_DX && Math.hypot(dx,dy)>=LAT_DIST;
+    if(!lat){ if(opz.azzera && auto) out.push({id:it.id, rot:0, azzera:true}); return; }
+    if(!auto && !dritto) return;   /* girato a mano da lui: suo */
+    var b=orientBase(it); if(b===null) b=0;
+    var f=Math.atan2(-dx,dy)*180/Math.PI, rot=monGradi(Math.round(f-b)), rotN=((rot%360)+360)%360;
+    if(monGradi(rotN-(it.rot||0))===0) return;   /* già a posto */
+    out.push({id:it.id, rot:rotN});
+  });
+  return out;
+}
+function latApplica(lista){
+  var n=0;
+  lista.forEach(function(x){ var it=(state.items||[]).filter(function(y){ return y.id===x.id; })[0]; if(!it) return;
+    it.rot=x.rot; if(x.azzera) delete it.rotAuto; else { it.rotAuto=x.rot; n++; } });
+  return n;
+}
+function latCandidati(){ return orientaVersoRiferimento(state.items, latRiferimenti(state.items)); }
+/* P1: un clic, un passo di Annulla. */
+function latGiraTutti(){
+  if(window.__projLocked || window.__verChiusa) return 0;
+  var l=latCandidati(); if(!l.length) return 0;
+  primaDiAgire(); var n=latApplica(l); render(); save();
+  if(n) showToastAnnulla(latToast(n));
+  return n;
+}
+function latToast(n){ return n===1 ? uiT("toast.giratoVersoDirettore") : uiT("toast.giratiVersoDirettore",{n:n}); }
+/* P2: alla posa o a fine trascinamento. Spostare il podio/direttore (anche dentro una selezione) non gira nessuno. */
+function latGiraDopoGesto(ids){
+  var items=state.items||[], refs=latRiferimenti(items);
+  if(!refs.length) return 0;
+  var idr=refs.map(function(r){ return String(r.id); });
+  if(ids.some(function(i){ return idr.indexOf(String(i))>=0; })) return 0;
+  return latApplica(orientaVersoRiferimento(items, refs, {ids:ids, azzera:true}));
+}
+/* Hook unico «dopo un gesto sugli elementi». `ids`: gli elementi appena posati o spostati.
+   Torna {nome, persona, spie} se ha dato un nome a una spia (B1) e/o {giro:n} se ha girato dei laterali (B11); il chiamante, DOPO aver salvato, mostra il toast. */
 function dopoGestoElemento(ids){
-  if(window.__projLocked || !ids || !ids.length) return null;
+  if(window.__projLocked || window.__verChiusa || !ids || !ids.length) return null;
+  var esito=null;
   var spie=(state.items||[]).filter(function(x){ return ids.map(String).indexOf(String(x.id))>=0 && (x.type==="wedge" || x.type==="iem") && !(typeof x.perChi==="string" && x.perChi.trim())
     && (x.nomeAuto===true || MON_NOME_DI_SERIE.test(String(x.label||"").trim())); });
-  if(!spie.length) return null;
-  if(spie.some(function(m){ return !monNomeAutoDa(m, state.items); })) return null;   /* un gruppo si nomina solo se ogni spia ha la sua persona univoca */
-  var esito=null;
-  spie.forEach(function(m){ var per=monNomeAutoApplica(m); if(per && !esito) esito={spie:[m.id], persona:per, nome:m.label}; });
+  if(spie.length && !spie.some(function(m){ return !monNomeAutoDa(m, state.items); })){   /* un gruppo si nomina solo se ogni spia ha la sua persona univoca */
+    spie.forEach(function(m){ var per=monNomeAutoApplica(m); if(per && !esito) esito={spie:[m.id], persona:per, nome:m.label}; });
+  }
+  var g=latGiraDopoGesto(ids); if(g){ esito=esito||{}; esito.giro=g; }
   return esito;
 }
-function monNomeAutoToast(esito){ if(esito && esito.nome) showToastAnnulla(uiT("mon.nomeAuto.toast",{nome:esito.nome, name:esito.nome})); }
+function monNomeAutoToast(esito){
+  if(!esito) return;
+  if(esito.giro) showToastAnnulla(latToast(esito.giro));
+  else if(esito.nome) showToastAnnulla(uiT("mon.nomeAuto.toast",{nome:esito.nome, name:esito.nome}));
+}
 /* Il pannello: il bersaglio proposto per primo, poi gli altri dal più vicino. Si ricostruisce solo se la tendina non è aperta. */
 function monPuntaPannello(it){
   var w=document.getElementById("pPuntaWrap"), sel=document.getElementById("pPunta"); if(!w||!sel) return;
