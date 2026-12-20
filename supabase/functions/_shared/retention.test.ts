@@ -1,5 +1,5 @@
 import { assertEquals, assertThrows } from "jsr:@std/assert@1";
-import { chunks, expiredDayFolders, lastExpiredDay } from "./retention.ts";
+import { chunks, esitoPurgaFallita, expiredDayFolders, lastExpiredDay } from "./retention.ts";
 
 const ORA = new Date("2026-09-11T08:00:00Z");
 
@@ -53,4 +53,17 @@ Deno.test("l'ultimo giorno scaduto è lo stesso confine delle cartelle, detto co
     const confine = lastExpiredDay(now);
     assertEquals(expiredDayFolders(giorni, now), giorni.filter((g) => g <= confine).sort(), now.toISOString());
   }
+});
+
+/* B15 (revisione di sicurezza 20/12/2026): la risposta di errore della purga non porta il testo dell'errore
+   (messaggi di database e storage, nomi di tabelle e bucket): il dettaglio resta nel log della funzione. */
+Deno.test("purga fallita: risposta generica, dettaglio solo nel log", () => {
+  const e = new Error('tabelle: relation "public.feedback" does not exist (bucket feedback-shots)');
+  const r = esitoPurgaFallita(e);
+  assertEquals(r.status, 500);
+  assertEquals(r.body, { ok: false, error: "purge_failed" });
+  assertEquals(JSON.stringify(r.body).includes("feedback"), false);
+  assertEquals(r.log.includes("public.feedback"), true);
+  assertEquals(esitoPurgaFallita("stringa").body, { ok: false, error: "purge_failed" });
+  assertEquals(esitoPurgaFallita(null).log.length > 0, true);
 });

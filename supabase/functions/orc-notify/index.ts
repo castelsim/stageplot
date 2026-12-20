@@ -8,6 +8,7 @@
 //      Resend con Idempotency-Key, e CANCELLA il segreto. Dopo, il token esiste solo nel link.
 // ORC_EMAIL_MODE=log non spedisce (sviluppo): segna «sent» e scrive nel log. Mai email reali nei test.
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2.108.2";
+import { autorizzaWorker } from "../_shared/worker-secret.ts";
 import { serviceRoleKey, usingLegacyKey } from "../_shared/service-role-key.ts";
 import { outboxStatusAfterAttempt } from "../_shared/notification-outbox.ts";
 import { dispatchInvitations } from "../_shared/orc-invite-dispatch.ts";
@@ -24,16 +25,6 @@ function json(body: unknown, status = 200): Response {
     status,
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
   });
-}
-
-async function secretMatches(received: string, expected: string): Promise<boolean> {
-  if (!received || !expected) return false;
-  const enc = new TextEncoder();
-  const [l, r] = await Promise.all([crypto.subtle.digest("SHA-256", enc.encode(received)), crypto.subtle.digest("SHA-256", enc.encode(expected))]);
-  const a = new Uint8Array(l), b = new Uint8Array(r);
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < Math.min(a.length, b.length); i++) diff |= a[i] ^ b[i];
-  return diff === 0;
 }
 
 /* «Richiedi musicisti»: due email per richiesta — una alla società (che deve poter decidere subito) e la
@@ -139,10 +130,9 @@ async function processQuotes(supabase: SupabaseClient, resendKey: string, mode: 
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
-  const expected = Deno.env.get("CONSULTATION_WORKER_SECRET") ?? "";
-  const received = req.headers.get("x-stageplot-worker-secret") ?? "";
-  if (!expected) return json({ error: "worker not configured" }, 503);
-  if (!await secretMatches(received, expected)) return json({ error: "unauthorized" }, 401);
+  // un segreto per worker (20/12/2026, B16): ORC_WORKER_SECRET, con ripiego temporaneo sul vecchio finché non è impostato
+  const auth = await autorizzaWorker(req, Deno.env, "orc");
+  if (!auth.ok) return json({ error: auth.error }, auth.status);
   const mode = (Deno.env.get("ORC_EMAIL_MODE") ?? "send").toLowerCase();
   const resendKey = Deno.env.get("RESEND_API_KEY") ?? "";
   if (mode !== "log" && !resendKey) return json({ error: "notification provider not configured" }, 503);

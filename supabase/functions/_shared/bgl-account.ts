@@ -14,6 +14,8 @@ export type DepsAccount = {
   utente: (token: string) => Promise<Utente | null>;
   rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
   elimina: (uid: string) => Promise<{ error: { message: string } | null }>;
+  /** B22 (20/12/2026): i file dell'utente nello storage, tolti PRIMA dell'account; un errore = l'account resta e si riprova */
+  fileUtente?: (uid: string) => Promise<{ error: { message: string } | null }>;
   env: EnvLike;
   log?: (m: string) => void;
 };
@@ -38,6 +40,10 @@ export async function gestisciAccount(req: Request, deps: DepsAccount): Promise<
     if (error || !data || typeof data !== "object") { log("bgl-account: database: " + (error ? error.message : "vuoto")); return no("errore_interno", 500); }
     const d = data as Record<string, unknown>;
     if (d.ok !== true) return d.errore === "account_in_uso" ? no("account_in_uso", 409) : no("errore_interno", 500);
+    if (deps.fileUtente) {
+      const f = await deps.fileUtente(u.id);
+      if (f.error) { log("bgl-account: file: " + f.error.message); return no("errore_interno", 500); }
+    }
     const r = await deps.elimina(u.id);
     if (r.error) { log("bgl-account: Admin API: " + r.error.message); return no("errore_interno", 500); }
     return json({ ok: true, disdette: d.disdette ?? 0, anonimizzate: d.anonimizzate ?? 0 });
