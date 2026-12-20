@@ -44035,6 +44035,7 @@ function varianteSceneVuota(copy){
   CAMPI_DOCUMENTO.forEach(function(k){ if(copy[k]===undefined) delete nuova[k]; else nuova[k]=JSON.parse(JSON.stringify(copy[k])); });
   nuova.versione=copy.versione; nuova.status="bozza"; nuova.approval={by:"",at:""};
   if(copy.variante) nuova.variante=copy.variante;
+  if(copy.ordineAuto===true) nuova.ordineAuto=true;   /* ordine per profondità (20/12/2026): una scena vuota di un progetto nuovo resta del progetto nuovo */
   return nuova;
 }
 /* i controlli dei nomi, uguali nella finestra e alla creazione. Restituisce la chiave del messaggio, "" se va bene. */

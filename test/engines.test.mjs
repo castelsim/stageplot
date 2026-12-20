@@ -49943,6 +49943,18 @@ t("Profondità 13 · il flag passa da salvataggio e riapertura, e dalle copie de
   delete nuovo.ordineAuto; A.loadDoc(nuovo); eq(A.state.ordineAuto, undefined, "la copia di un vecchio resta vecchia");
   reset();
 });
+t("Profondità 14 · una scena nuova a palco vuoto resta del suo progetto: nuovo con l'ordine per profondità, vecchio senza", () => {
+  reset(); A.state.ordineAuto = true;
+  const idN = A.createVariant(null, A.activeVar, { variante: "Vuota", vuoto: true });
+  ok(idN, "scena creata"); eq(A.activeVar, idN, "è quella aperta");
+  eq(A.state.items.length, 0, "palco vuoto"); eq(A.state.ordineAuto, true, "progetto nuovo: la scena vuota tiene l'ordine per profondità");
+  const idP = A.createVariant(null, A.activeVar, { variante: "Piena" });
+  eq(A.activeVar, idP); eq(A.state.ordineAuto, true, "una versione copiata lo tiene già");
+  reset(); delete A.state.ordineAuto;
+  A.createVariant(null, A.activeVar, { variante: "Vuota", vuoto: true });
+  eq(A.state.ordineAuto, undefined, "progetto vecchio: la scena vuota resta senza");
+  reset();
+});
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
