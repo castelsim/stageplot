@@ -901,5 +901,6 @@
   "motori.attivaCablaggio": "Attiva il cablaggio",
   "motori.spegniCablaggio": "Spegni il cablaggio",
   "motori.spegniElettrico": "Spegni l'elettrico",
-  "motori.spegniPM": "Spegni il personal monitor"
+  "motori.spegniPM": "Spegni il personal monitor",
+  "mon.nomeAuto.toast": "Spia di {nome}"
 }
