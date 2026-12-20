@@ -39652,7 +39652,7 @@ function dopoGestoElemento(ids){
   spie.forEach(function(m){ var per=monNomeAutoApplica(m); if(per && !esito) esito={spie:[m.id], persona:per, nome:m.label}; });
   return esito;
 }
-function monNomeAutoToast(esito){ if(esito && esito.nome) showToastAnnulla(uiT("mon.nomeAuto.toast",{nome:esito.nome, name:esito.nome})); }
+function monNomeAutoToast(esito){ if(esito && esito.nome) showToastAnnulla(uiT("mon.nomeAuto.toast",{nome:esito.nome})); }
 /* Il pannello: il bersaglio proposto per primo, poi gli altri dal più vicino. Si ricostruisce solo se la tendina non è aperta. */
 function monPuntaPannello(it){
   var w=document.getElementById("pPuntaWrap"), sel=document.getElementById("pPunta"); if(!w||!sel) return;

@@ -49536,8 +49536,8 @@ t("B1 nome spia · 17: progetto bloccato → niente; gruppo trascinato solo se o
 });
 t("B1 nome spia · testi: toast in italiano e inglese, nessuna altra stringa nuova", () => {
   const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
-  eq(it["mon.nomeAuto.toast"], "Spia di {nome}"); eq(en["mon.nomeAuto.toast"], "Monitor for {name}");
-  ok(/uiT\("mon\.nomeAuto\.toast",\{nome:esito\.nome, name:esito\.nome\}\)/.test(appjs), "il codice passa il nome per entrambi i segnaposto");
+  eq(it["mon.nomeAuto.toast"], "Spia di {nome}"); eq(en["mon.nomeAuto.toast"], "Monitor for {nome}");
+  ok(/uiT\("mon\.nomeAuto\.toast",\{nome:esito\.nome\}\)/.test(appjs), "il codice passa il nome (stesso segnaposto in tutte le lingue: test i18n 3)");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
