@@ -22,7 +22,7 @@ export const SEGRETI_WORKER: Record<NomeWorker, string> = {
 export function segretoAtteso(env: EnvLike, worker: NomeWorker): string {
   const suo = (env.get(SEGRETI_WORKER[worker]) ?? "").trim();
   if (suo) return suo;
-  if (worker === "consultation") return "";
+  /* ripiego: per le consulenze `suo` È già il vecchio nome, quindi qui arriva vuoto e resta vuoto */
   return (env.get(SEGRETI_WORKER.consultation) ?? "").trim();
 }
 
