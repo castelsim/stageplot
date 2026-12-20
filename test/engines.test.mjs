@@ -35355,7 +35355,7 @@ t("editor: in alto a sinistra il logo stageplot.it, vettoriale, che porta alla h
   ok(/<span class="sr-only">[^<]*stage plot in scala/.test(h1), "la frase per screen reader e motori di ricerca resta");
   const mtop = html.slice(html.indexOf('<div id="mTop">'), html.indexOf('<div id="mTop">') + 3000);
   ok(/<a class="mtop-logo" href="\/" aria-label="stageplot\.it[^"]*">\s*<svg[^>]*viewBox="0 0 460 460"/.test(mtop), "sul telefono il simbolo, accanto al titolo");
-  ok(/@media \(min-width:881px\) and \(max-width:1210px\)\{[^}]*header \.brand \.brand-full\{display:none\}/.test(stylesCss), "fra 881 e 1210 px solo il simbolo");
+  ok(/@media \(min-width:881px\) and \(max-width:1400px\)\{[^}]*header \.brand \.brand-full\{display:none\}/.test(stylesCss), "fra 881 e 1400 px solo il simbolo (UI-15: a 1366 px il nome intero spingeva «Solo oggetti» sotto «Esporta»)");
 });
 
 /* ═══ DISTINTA DEL PALCO (13/11/2026, G3): moduli 2×1 per quota + accessori contati; opzione del rider, spenta di serie ═══ */
@@ -45429,7 +45429,7 @@ t("Pezzetti · pastiglia del salvataggio: l'ora è un pezzo a sé che non si tag
     ok(/\bdc-min\b/.test(el.className) && /\bon\b/.test(el.className), el.className);
     ok(/^Salvato online · \d\d:\d\d$/.test(el.title), "la frase intera resta nel title: " + el.title);
     eq(el.style.minWidth, "74px", "minimo misurato: ora 30,2 + icona 12 + due spazi da 5 + margini 18 + bordo 2 + 1, arrotondato in su");
-    ok(!/dc-min|dc-k/.test(elM.className + elM.innerHTML) && !elM.innerHTML.includes("\u0001") && /Online · \d\d:\d\d$/.test(elM.innerHTML), "sul telefono niente cambia: " + elM.innerHTML.slice(-30));
+    ok(!/dc-min|dc-k/.test(elM.className + elM.innerHTML) && !elM.innerHTML.includes("\u0001") && /Online · \d\d:\d\d(<\/span>)?$/.test(elM.innerHTML), "sul telefono niente minimo né ora a parte (solo il testo è in un dc-t perché i puntini funzionino, UI-03): " + elM.innerHTML.slice(-30));
     A.setDocState("saving"); eq(el.style.minWidth, "74px", "mentre salva la larghezza minima è la stessa: i bottoni accanto non si spostano a ogni salvataggio");
     for (const m of ["local", "offline-warn", "error", "locked", "blocked"]) {
       A.setDocState(m);

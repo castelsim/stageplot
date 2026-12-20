@@ -94,7 +94,7 @@
      e' intatto, e nessuna deriva dove non lo e'. (02/09) */
   body{font-family:var(--font-ui);font-size:var(--t-base);
     color:var(--text);background:var(--surface);display:grid;
-    grid-template-rows:52px 1fr 26px;grid-template-columns:var(--cat,220px) 1fr var(--rail,310px);   /* panel-refine: colonne compatte come il prototipo (erano 250/360); --rail = colonna destra ridimensionabile con maniglia */
+    grid-template-rows:52px 1fr auto;grid-template-columns:var(--cat,220px) 1fr var(--rail,310px);   /* panel-refine: colonne compatte come il prototipo (erano 250/360); --rail = colonna destra ridimensionabile con maniglia */
     grid-template-areas:"top top top" "cat main props" "foot foot foot";overflow:hidden}
   /* SCHERMI STRETTI, ma non ancora telefono (31/08). Le due colonne restavano a 220+310 = 530 px
      fissi fino al passaggio a mobile: su un laptop 1366 sono il 39% dello schermo mangiato prima
@@ -119,7 +119,9 @@
   header .brand a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
   header .brand svg{height:26px;width:auto;display:block}
   header .brand .brand-sym{display:none}
-  @media (min-width:881px) and (max-width:1210px){ header .brand .brand-full{display:none} header .brand .brand-sym{display:block} header .brand{margin-right:4px} }
+  /* UI-15 (20/12/2026): il marchio per esteso lascia il posto al simbolo fino a 1400 px (prima 1210). A 1366 px (il portatile più diffuso) la riga alta traboccava di 37 px
+     e «Solo oggetti» finiva sotto «Esporta», con la pastiglia di stato ridotta a «So…»: il marchio scritto vale ~95 px, il simbolo 30 */
+  @media (min-width:881px) and (max-width:1400px){ header .brand .brand-full{display:none} header .brand .brand-sym{display:block} header .brand{margin-right:4px} }
   .mtop-logo{flex:0 0 auto;display:flex;align-items:center;margin-right:10px;border-radius:7px}
   .mtop-logo svg{width:30px;height:30px;display:block}
   /* GRUPPO AZIONI SEMPRE IN VISTA (04/08). L'header scorre in orizzontale (overflow-x:auto) e sotto i
@@ -169,9 +171,13 @@
     header input#titolo{min-width:64px}
     header select.hdr-status{flex:0 .5 auto;min-width:56px}
   }
-  @media (min-width:881px) and (max-width:1100px){ header select.hdr-status{min-width:44px} header input#titolo{min-width:56px} }
+  @media (min-width:881px) and (max-width:1100px){ header select.hdr-status{min-width:44px} header input#titolo{min-width:56px}
+    header #variantBar{min-width:0;flex:0 1 110px} }   /* 20/12: con alternativa «Scena 1 · v1» + pastiglia a 1024 px la riga scorreva di 19 px e «Griglia» finiva sotto «Esporta»; la scheda cede e scorre nella sua pastiglia */
   /* BARRA COMPATTA (18/11): la mette barraCompattaAggiorna SOLO quando il titolo non ci sta nel campo; con un titolo che ci sta la barra è quella di sempre.
      Scritta dopo i gradini @media di sopra: a parità di specificità vince l'ultima. */
+  /* UI-08 (20/12/2026): tra 1401 e 1520 px la pastiglia «Solo su questo dispositivo» scendeva a 33-62 px e si leggeva «So…». Qui resta l'icona (e l'ora, se c'è: «☁ 14:32»),
+     la frase intera è nel title; gli avvisi (rosso) tengono sempre la loro frase. Sotto 1400 px basta il simbolo al posto del marchio (UI-15). */
+  @media (min-width:1401px) and (max-width:1520px){ header .doc-chip:not(.warn) .dc-t{display:none} }
   header.bar-compatta{gap:4px}
   header.bar-compatta .tbdiv{display:none}
   header.bar-compatta .btn{padding-left:9px;padding-right:9px}
@@ -241,7 +247,14 @@
   /* Opzione 2: niente linee tratteggiate tra toggle/slider nel pannello (copre anche i controlli COMP dinamici, es. batteria) */
   #props #selProps .chk{border-bottom:none;padding:4px 0}
   #props #selProps .sldrow{border-bottom:none;padding:5px 0}
-  #props #selProps .sldrow>output{font-weight:600;color:var(--text);min-width:22px;text-align:right;font-size:12px}
+  /* UI-05 + OT-4 (20/12/2026): una sola riga-slider per tutto il pannello proprietà: etichetta a larghezza FISSA, binario flessibile, valore a larghezza FISSA e a destra.
+     Prima il valore era a 22 px («14») o più largo («-90°», «standard») e l'etichetta a «almeno 76»: «Distanza nome» spingeva il binario ~9 px più a destra e
+     «Distanza leggio» ne aveva uno da 59 px. Le due misure sono variabili, così si cambiano in un punto solo. */
+  #props #selProps{--sld-lbl:88px;--sld-val:34px}
+  #props #selProps .sldrow>label{flex:0 0 var(--sld-lbl);width:var(--sld-lbl);min-width:0;box-sizing:border-box}
+  #props #selProps .sldrow>output{flex:0 0 var(--sld-val);width:var(--sld-val);min-width:0;box-sizing:border-box;white-space:nowrap;font-weight:600;color:var(--text);text-align:right;font-size:12px}
+  #props #selProps #pLblOffWrap input[type="range"]{flex:1 1 60px;min-width:60px}   /* «Distanza nome»: 88+60+34+20 = 202 px, sta su una riga anche col pannello stretto di 1024 px (203); col pannello di serie (235) il binario è a 93 */
+  #props #selProps #pLegDistVal{flex:0 0 auto;width:auto;min-width:var(--sld-val)}   /* il valore «standard» è una parola: si prende il suo posto, il binario parte e finisce dove sempre */
   /* ===== Header A′ (UI/UX standardization 02/07): File, nome progetto, chip stato, tint, avatar ===== */
   .btn.ghost{background:transparent}
   .btn.ghost:hover{background:var(--n-100)}
@@ -650,9 +663,12 @@
   #props #pRotRow{position:relative}
   #props #pRotRow::after{content:"";position:absolute;left:50%;bottom:9px;width:1px;height:7px;
     background:var(--border);pointer-events:none}
-  #props #pRotVal{min-width:34px;text-align:right}
+  #props #pRotVal{text-align:right}
   footer{grid-area:foot;display:flex;align-items:center;gap:18px;padding:0 14px;border-top:1px solid var(--border);
     font-size:12px;color:var(--text-2);white-space:nowrap;overflow:hidden}
+  /* UI-10 (20/12/2026): il piè di pagina contiene solo #scaleInfo, sempre [hidden]: restava una fascia vuota di 26 px sotto l'editor. La riga della griglia è ora «auto»
+     e, senza nessun figlio in vista, il piè non c'è (quando un giorno ci sarà qualcosa da scrivere, ricompare da solo con la sua altezza). */
+  footer:not(:has(> :not([hidden]))){display:none}
   /* SVG — palco */
   .stage-fill{fill:#fff;stroke:none}
   .stageblk{fill:var(--select-fill);stroke:var(--accent);stroke-width:2;stroke-dasharray:7 5;cursor:move}
@@ -2452,8 +2468,16 @@ svg.names-hidden .orc-name{display:none}
   }
   /* audit M-22: i controlli icona dei layer (S/occhio/lucchetto/cestino) erano ~20-22px → sotto la
      soglia touch. Su puntatore grosso allargo le colonne e alzo il target a 44px. */
-  @media (pointer:coarse){.layer-icons{grid-template-columns:repeat(4,minmax(36px,1fr));gap:4px}.layer-ico{padding:6px}}
-  /* ===== Pannello informativo SEO "Cos'è uno stage plot" (overlay, non tocca il grid) ===== */
+  /* UI-01 (20/12/2026, audit): sul dito occhio e lucchetto delle Liste erano GIGANTI e incastrati (iPhone 17). La riga ha 4 «slot» da 22 px (`.layer-slots`) e dentro
+     bottoni da 44 px (regola dei bersagli, più sotto): il bottone usciva dallo slot e l'`svg{width:100%;height:100%}` globale (riga ~530) ingrandiva il disegno fino a
+     riempirlo. Sul dito ora: slot 40×44, bottone grande quanto lo slot, disegno a 18 px (con il mouse non cambia niente). La «S» resta piccola: il tocco da 44 lo dà `::after`. */
+  @media (pointer:coarse){
+    .layer-slots{grid-template-columns:repeat(4,40px);gap:0}
+    .layer-slot{width:40px;height:44px}
+    .layer-slot .layer-ico{min-width:0;width:40px;height:44px;padding:0;justify-content:center}
+    .layer-slot .layer-ico svg{width:18px;height:18px;flex:0 0 auto}
+    .layer-slot .layer-ico.layer-solo,.layer-slot .layer-solo{width:19px;height:19px;min-width:0;min-height:0}
+  }  /* ===== Pannello informativo SEO "Cos'è uno stage plot" (overlay, non tocca il grid) ===== */
   #learn{position:fixed;inset:0;z-index:70;background:rgba(17,24,39,.55);display:none;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:24px 16px}
   #learn.open{display:block}
   .learn-card{max-width:760px;margin:0 auto;background:var(--surface);color:var(--text);border-radius:16px;padding:30px clamp(20px,4vw,44px) 40px;box-shadow:var(--elev-4);line-height:1.6}
