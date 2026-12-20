@@ -20,6 +20,10 @@ export function datoNonFidato(v: unknown, max = MAX_VALORE_DATI): string {
   else if (typeof v === "string") s = v;
   else { try { s = JSON.stringify(v) ?? String(v); } catch { s = "n/d"; } }
   if (s.length > max) s = s.slice(0, max) + "…";
+  /* rilettura 20/12: prima di cercare i delimitatori, la forma NFKC (lettere e «>» a larghezza piena → normali) e via
+     i caratteri di formato invisibili (larghezza zero, trattino morbido, direzione): «TESTO_…» non passa più. Nel
+     prompt le emoji composte si separano; il messaggio intero resta nella mail, sopra, con esc(). */
+  s = s.normalize("NFKC").replace(/\p{Cf}/gu, "");
   return s.replace(MARCATORE_QUALSIASI, "[delimitatore rimosso]").replace(/<{3,}/g, "<<").replace(/>{3,}/g, ">>");
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
