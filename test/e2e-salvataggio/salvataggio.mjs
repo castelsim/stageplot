@@ -1,0 +1,200 @@
+/* Banco di prova nel browser del SALVATAGGIO (20/12/2026, lotto «salvataggio A1»), FUORI dalla CI come gli altri e2e-*.
+   Due schede (o due dispositivi) contro un cloud FINTO condiviso (cloud-finto.mjs): nessuna rete, nessun dato vero.
+   Uso:  node test/e2e-salvataggio/salvataggio.mjs [scenario...]      (scenari: a101 a102 a103 a104 conflitto)
+         SP_ROOT=<albero da provare> PW_BROWSER=chromium|webkit  node test/e2e-salvataggio/salvataggio.mjs
+   Playwright viene da STAGEPLOT/review (REVIEW_DIR). Esce con codice 1 se un controllo fallisce. */
+import { createRequire } from "node:module";
+import { readFileSync, existsSync, statSync } from "node:fs";
+import { join, extname, dirname } from "node:path";
+import { homedir } from "node:os";
+import { fileURLToPath } from "node:url";
+import { Db, FINTO_JS, PID } from "./cloud-finto.mjs";
+const require = createRequire((process.env.REVIEW_DIR || homedir() + "/COWORK/STAGEPLOT/review") + "/package.json");
+const pw = require("playwright");
+const ROOT = process.env.SP_ROOT || join(dirname(fileURLToPath(import.meta.url)), "../..");
+const T = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json", ".txt": "text/plain" };
+let n = 0, ko = 0; const ok = (c, m) => { n++; if (!c) ko++; console.log((c ? "  ok  " : "  KO  ") + m); };
+const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
+const browser = await pw[process.env.PW_BROWSER || "chromium"].launch();
+
+async function contesto(db) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 800 }, serviceWorkers: "block", locale: "it-IT", timezoneId: "Europe/Rome" });
+  await ctx.exposeFunction("__dbRun", (spec, scheda) => db.run(JSON.parse(spec), scheda));
+  await ctx.addInitScript(() => { try { if (!localStorage.getItem("__seeded")) { localStorage.setItem("__seeded", "1"); localStorage.setItem("sp_onboarded", "1"); localStorage.setItem("sp_welcome", "1");
+    localStorage.setItem("sb-vsodplqkuvnsdiikvmjb-auth-token", JSON.stringify({ access_token: "finto", user: { id: "11111111-1111-4111-8111-111111111111" } })); } } catch (e) {} });
+  await ctx.route("**/*", (r) => {
+    const u = new URL(r.request().url()); if (u.hostname !== "stageplot.it") return r.abort();
+    if (u.pathname === "/vendor/supabase.min.js") return r.fulfill({ status: 200, contentType: "text/javascript", body: FINTO_JS });
+    let f = join(ROOT, decodeURIComponent(u.pathname)); if (existsSync(f) && statSync(f).isDirectory()) f = join(f, "index.html");
+    if (!existsSync(f)) return r.fulfill({ status: 404, body: "" });
+    r.fulfill({ status: 200, contentType: T[extname(f)] || "application/octet-stream", body: readFileSync(f) });
+  });
+  return ctx;
+}
+async function scheda(ctx, nome, quanti = 1) {
+  const p = await ctx.newPage(); p.__err = [];
+  await p.addInitScript((n) => { window.__scheda = n; }, nome);
+  p.on("pageerror", (e) => { p.__err.push(e.message); if (process.env.SP_DEBUG) console.log("   [errore " + nome + "]", e.message.slice(0, 200)); });
+  if (process.env.SP_DEBUG) p.on("console", (m) => console.log("   [console " + nome + "]", m.text().slice(0, 200)));
+  await p.goto("https://stageplot.it/app/?p=" + PID, { waitUntil: "load" });
+  await p.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 });
+  await p.waitForFunction((q) => typeof state !== "undefined" && state.items && state.items.length >= q, quanti, { timeout: 15000 });
+  await dorme(800);
+  return p;
+}
+const aggiungi = (p, k) => p.evaluate((k) => { for (let i = 0; i < k; i++) addItem("wedge", { x: 100 + i * 120, y: 100 }); }, k);
+const info = (p) => p.evaluate(() => ({ n: state.items.length, titolo: state.titolo, barra: !!document.getElementById("conflictBar"), chip: (document.getElementById("docState") || {}).textContent || "", invito: window.__invitoAccesso || null,
+  tagInvito: (document.getElementById("aiTag") || {}).textContent || "", versioni: (function () { try { return JSON.parse(localStorage.getItem("stageplot_versions") || "[]").map((v) => v.name); } catch (e) { return "err"; } })(), slot: !!localStorage.getItem("stageplot_v1") }));
+async function rispondi(p, cosa, attesaMs = 15000) {   /* risponde alla finestra di conferma dell'app: «ok» = Esci comunque, «no» = Resta; ritorna il testo */
+  await p.waitForFunction(() => { const m = document.getElementById("confirmModal"); return m && !m.hidden; }, null, { timeout: attesaMs });
+  const msg = await p.evaluate(() => document.getElementById("cfmMsg").textContent);
+  await p.evaluate((c) => document.getElementById(c === "ok" ? "cfmOk" : "cfmCancel").click(), cosa);
+  return msg;
+}
+const esci = async (p) => {   /* come l'utente: apre il menu dell'account e preme «Esci» */
+  await p.evaluate(() => document.getElementById("accountBtn").click());
+  await p.waitForSelector("#cloudSignout", { state: "attached", timeout: 8000 });
+  await p.evaluate(() => document.getElementById("cloudSignout").click());
+};
+/* come un utente che preme «Esci comunque» a ogni domanda: ritorna i testi delle domande fatte (vuoto = uscita senza domande) */
+async function esciComunque(p, tot = 30000) {
+  const msgs = []; await esci(p); const t0 = Date.now();
+  while (Date.now() - t0 < tot) {
+    if (await p.evaluate(() => window.__invitoAccesso === "uscita")) break;
+    const vis = await p.evaluate(() => { const m = document.getElementById("confirmModal"); return m && !m.hidden ? document.getElementById("cfmMsg").textContent : null; });
+    if (vis) { msgs.push(vis); await p.evaluate(() => document.getElementById("cfmOk").click()); }
+    await dorme(300);
+  }
+  return msgs;
+}
+const scenari = {};
+
+/* A1-01 · B (altra scheda) ha modifiche non ancora online; in A si preme «Esci» */
+scenari.a101 = async () => {
+  console.log("A1-01a: B ha modifiche in sospeso e la rete c'è → l'uscita le mette online prima");
+  let db = new Db(); db.seed("Prova", 1); let ctx = await contesto(db);
+  let A = await scheda(ctx, "A"), B = await scheda(ctx, "B");
+  await aggiungi(B, 2); await dorme(500);
+  ok(db.nItems() === 1, "prima dell'uscita il cloud ha ancora 1 elemento (B non ha salvato)");
+  const m1 = await esciComunque(A); await dorme(1500);
+  const b = await info(B);
+  ok(m1.length === 0, "l'uscita non fa domande inutili (domande: " + m1.length + (m1[0] ? " · «" + m1[0].slice(0, 50) + "…»" : "") + ")");
+  ok(db.nItems() === 3, "dopo l'uscita il cloud ha i 3 elementi di B (" + db.nItems() + ")");
+  ok(b.invito === "uscita", "B mostra l'invito ad accedere"); await ctx.close();
+
+  console.log("A1-01b: B ha modifiche in sospeso e NON riesce a salvare → A chiede conferma; «Esci comunque» → B le conserva in un punto di ripristino e lo dice");
+  db = new Db(); db.seed("Prova", 1); ctx = await contesto(db); A = await scheda(ctx, "A"); B = await scheda(ctx, "B");
+  await aggiungi(B, 2); db.offline.add("B"); await dorme(500);
+  const m2 = await esciComunque(A); await dorme(1500); const msg = m2.join(" | ");
+  ok(/un'altra scheda|another tab/i.test(msg), "A avvisa che un'altra scheda ha lavoro non online: «" + msg.slice(0, 70) + "»");
+  const b2 = await info(B);
+  ok(db.nItems() === 1, "il cloud resta com'era (1)");
+  ok(b2.invito === "uscita", "B mostra l'invito");
+  ok(Array.isArray(b2.versioni) && b2.versioni.some((v) => /non salvate|not saved/i.test(v)), "B ha un punto di ripristino con le sue modifiche: " + JSON.stringify(b2.versioni));
+  const punto = await B.evaluate(() => { try { const v = JSON.parse(localStorage.getItem("stageplot_versions"))[0]; const d = JSON.parse(v.data); const st = d.variants ? d.variants[0].state : d; return st.items.length; } catch (e) { return -1; } });
+  ok(punto === 3, "il punto di ripristino contiene i 3 elementi (" + punto + ")");
+  ok(/ripristino|restore/i.test(b2.tagInvito) && b2.tagInvito.length > 60, "l'invito lo dice all'utente: «" + b2.tagInvito.slice(0, 90) + "…»"); await ctx.close();
+
+  console.log("A1-01c: B non riesce a salvare, A risponde «Resta» → nessuna uscita, B intatta");
+  db = new Db(); db.seed("Prova", 1); ctx = await contesto(db); A = await scheda(ctx, "A"); B = await scheda(ctx, "B");
+  await aggiungi(B, 2); db.offline.add("B"); await dorme(500);
+  await esci(A); await rispondi(A, "no", 20000); await dorme(1200);
+  const a3 = await info(A), b3 = await info(B);
+  ok(a3.invito === null && b3.invito === null && b3.n === 3, "né A né B sono uscite, B ha ancora 3 elementi (" + b3.n + ")"); await ctx.close();
+};
+
+/* A1-02 · risposta del salvataggio persa (una scheda sola) */
+scenari.a102 = async () => {
+  console.log("A1-02: il salvataggio arriva al cloud ma la risposta si perde → nessun falso conflitto");
+  const db = new Db(); db.seed("Prova", 1); const ctx = await contesto(db); const A = await scheda(ctx, "A");
+  await aggiungi(A, 1); db.dropNextUpdate = true;
+  await A.evaluate(() => new Promise((r) => flushCloudAutosave(() => r())));   /* 1° tentativo: scritto, risposta persa */
+  await dorme(500); await A.evaluate(() => cloudAutosaveNow()); await dorme(1500);   /* 2° tentativo (il retry) */
+  if (process.env.SP_DUMP) { const d = await A.evaluate(() => [window.__dbgLocal, window.__dbgRemote]); console.log("LOCAL ", d[0]); console.log("REMOTE", d[1]); }
+  const a = await info(A);
+  ok(db.nItems() === 2, "il cloud ha i 2 elementi (" + db.nItems() + ")");
+  ok(!a.barra, "nessuna barra «modificato altrove»");
+  ok(!/altrove|altra scheda|ricarica/i.test(a.chip), "la pastiglia non parla di conflitto: «" + a.chip.trim() + "»");
+  await A.reload({ waitUntil: "load" }); await A.waitForFunction(() => window.__cloudAuthResolved === true); await dorme(2500);
+  const a2 = await info(A);
+  ok(!a2.barra && a2.n === 2, "anche dopo la ricarica nessun conflitto e 2 elementi (" + a2.n + ")"); await ctx.close();
+};
+
+scenari.a102b = async () => {
+  console.log("A1-02b: risposta persa e la scheda viene ricaricata prima del secondo tentativo → al riavvio nessun falso conflitto");
+  const db = new Db(); db.seed("Prova", 1); const ctx = await contesto(db); const A = await scheda(ctx, "A");
+  await aggiungi(A, 1); db.dropNextUpdate = true;
+  await A.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(300);
+  await A.reload({ waitUntil: "load" }); await A.waitForFunction(() => window.__cloudAuthResolved === true); await dorme(3000);
+  const a = await info(A);
+  ok(db.nItems() === 2, "il cloud ha i 2 elementi"); ok(!a.barra && a.n === 2, "nessuna barra di conflitto, 2 elementi (" + a.n + ")");
+  ok(!/altrove|altra scheda|ricarica/i.test(a.chip), "la pastiglia non parla di conflitto: «" + a.chip.trim() + "»"); await ctx.close();
+};
+
+/* A1-03 · titolo/lucchetto/Cestino cambiati da un altro dispositivo */
+scenari.a103 = async () => {
+  console.log("A1-03a: rinomina + Cestino/ripristino dal telefono, il PC ha modifiche non salvate → si salva senza conflitto e la rinomina resta");
+  let db = new Db(); db.seed("Prova", 1); let ctx = await contesto(db); let A = await scheda(ctx, "A");
+  await aggiungi(A, 1);   /* modifica locale, non ancora online */
+  db.esterno({ title: "Titolo dal telefono" }); db.esterno({ deleted_at: "2026-12-20T11:00:00Z" }); db.esterno({ deleted_at: null });
+  await A.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1200);
+  let a = await info(A);
+  ok(db.nItems() === 2, "il cloud ha il lavoro del PC (2 elementi: " + db.nItems() + ")");
+  ok(!a.barra, "nessuna barra di conflitto");
+  ok(db.riga().title === "Titolo dal telefono", "la rinomina del telefono non è stata cancellata: «" + db.riga().title + "»");
+  ok(a.titolo === "Titolo dal telefono", "il PC mostra il nuovo titolo: «" + a.titolo + "»"); await ctx.close();
+
+  console.log("A1-03d: come 03a ma la scheda viene ricaricata prima (il contenuto online noto si rilegge dal cloud alla ricarica)");
+  db = new Db(); db.seed("Prova", 1); ctx = await contesto(db); A = await scheda(ctx, "A");
+  await aggiungi(A, 1); await A.evaluate(() => { save(); }); await dorme(300);
+  await A.reload({ waitUntil: "load" }); await A.waitForFunction(() => window.__cloudAuthResolved === true); await dorme(2500);
+  db.esterno({ title: "Titolo dal telefono" });
+  await A.evaluate(() => { addItem("wedge", { x: 400, y: 100 }); }); await A.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1500); a = await info(A);
+  ok(!a.barra, "nessuna barra di conflitto"); ok(db.nItems() === 3 && db.riga().title === "Titolo dal telefono", "il cloud ha 3 elementi e il titolo del telefono (" + db.nItems() + ", «" + db.riga().title + "»)"); await ctx.close();
+
+  console.log("A1-03b: lucchetto acceso dal telefono → resta conflitto (non si riscrive un progetto bloccato)");
+  db = new Db(); db.seed("Prova", 1); ctx = await contesto(db); A = await scheda(ctx, "A");
+  await aggiungi(A, 1); db.esterno({ is_locked: true });
+  await A.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1200); a = await info(A);
+  ok(a.barra, "barra di conflitto presente"); ok(db.nItems() === 1, "il cloud non è stato toccato"); await ctx.close();
+
+  console.log("A1-03c: titolo cambiato sia sul PC sia sul telefono → conflitto vero");
+  db = new Db(); db.seed("Prova", 1); ctx = await contesto(db); A = await scheda(ctx, "A");
+  await A.evaluate(() => { state.titolo = "Titolo dal PC"; save(); }); db.esterno({ title: "Titolo dal telefono" });
+  await A.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1200); a = await info(A);
+  ok(a.barra, "barra di conflitto presente"); ok(db.riga().title === "Titolo dal telefono", "il titolo del telefono non è stato sovrascritto"); await ctx.close();
+};
+
+/* conflitto vero: il contenuto cambia da un altro dispositivo — il controllo di versione deve continuare a funzionare */
+scenari.conflitto = async () => {
+  console.log("Conflitto vero: un altro dispositivo cambia il CONTENUTO → barra di conflitto, nessuna sovrascrittura");
+  const db = new Db(); db.seed("Prova", 1); const ctx = await contesto(db); const A = await scheda(ctx, "A");
+  await aggiungi(A, 1); db.contenutoEsterno((st) => st.items.push({ id: "z9", type: "cantante", x: 500, y: 500, rot: 0, label: "Altrove" }));
+  await A.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1200); const a = await info(A);
+  ok(a.barra, "barra di conflitto presente"); ok(db.nItems() === 2 && db.riga().data.variants[0].state.items.some((i) => i.id === "z9"), "il cloud conserva il lavoro dell'altro dispositivo");
+  ok(/Modificato altrove|Changed elsewhere/.test(a.chip) && !/ricarica/i.test(a.chip), "A1-11: la pastiglia dice cosa fare davvero: «" + a.chip.trim() + "»");
+  await ctx.close();
+};
+
+/* A1-04 · dopo «Carica la versione più recente» le modifiche scartate stanno in un punto di ripristino: dirlo, e non cancellarlo in silenzio */
+scenari.a104 = async () => {
+  console.log("A1-04: «Carica la versione più recente» nomina il punto di ripristino; «Esci» avvisa prima di cancellarlo");
+  const db = new Db(); db.seed("Prova", 1); const ctx = await contesto(db); const A = await scheda(ctx, "A");
+  await aggiungi(A, 2); db.contenutoEsterno((st) => st.items.push({ id: "z9", type: "cantante", x: 500, y: 500, rot: 0, label: "Altrove" }));
+  await A.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1000);
+  await A.evaluate(() => document.getElementById("cbLoad").click()); await dorme(1500);
+  const toast = await A.evaluate(() => (document.getElementById("cloudToast") || {}).textContent || "");
+  ok(/ripristino|restore/i.test(toast), "il messaggio dice dove sono finite le modifiche: «" + toast.slice(0, 110) + "»");
+  const a = await info(A); ok(a.versioni.length >= 1 && a.n === 2, "punto di ripristino presente, ora online c'è la versione dell'altro dispositivo (" + a.n + " elementi)");
+  await esci(A); const msg = await rispondi(A, "no", 8000);
+  ok(/ripristin|restore/i.test(msg) && /cancell|delet/i.test(msg), "«Esci» avvisa che i punti con modifiche mai online vengono cancellati: " + msg.slice(0, 80));
+  await dorme(500); ok((await info(A)).invito === null, "con «Resta» non si esce e i punti restano");
+  await esci(A); await rispondi(A, "ok", 8000); await A.waitForFunction(() => window.__invitoAccesso === "uscita", null, { timeout: 15000 });
+  ok(true, "con «Esci comunque» si esce"); await ctx.close();
+};
+
+const scelti = process.argv.slice(2).filter((a) => scenari[a]); const lista = scelti.length ? scelti : Object.keys(scenari);
+for (const s of lista) { try { await scenari[s](); } catch (e) { ok(false, s + " ECCEZIONE: " + String(e.message).split("\n")[0]); } }
+await browser.close();
+console.log("\n" + (ko ? "KO: " + ko + " su " + n : "tutto ok: " + n + " controlli"));
+process.exit(ko ? 1 : 0);
