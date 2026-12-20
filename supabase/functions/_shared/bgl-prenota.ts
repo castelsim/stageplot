@@ -27,8 +27,9 @@ import { tokenDa, type Utente } from "./bgl-utente.ts";
 export const MAX_CORPO = 8 * 1024;
 /** Richieste di prenotazione in un'ora dalla stessa impronta di IP. */
 export const MAX_ORA_IP = 20;
-/** Richieste di prenotazione in un'ora da tutta internet (regge anche se l'IP è falso). */
-export const MAX_ORA_GLOBALE = 600;
+/** Richieste di prenotazione in un'ora da tutta internet (regge anche se l'IP è falso). Era 600: troppo per
+ *  un volume reale di qualche decina l'ora e per il numero di mail che poteva far partire (B17, 20/12/2026). */
+export const MAX_ORA_GLOBALE = 120;
 /** Il contatore globale usa la tabella dei limiti per IP con un'impronta che nessun IP può avere
  *  (lo incrementa `bgl_globale_hit` nel database). */
 export const CHIAVE_GLOBALE = "0".repeat(64);

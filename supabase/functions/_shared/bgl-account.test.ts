@@ -4,12 +4,13 @@ import { type DepsAccount, gestisciAccount } from "./bgl-account.ts";
 import type { Utente } from "./bgl-utente.ts";
 
 const MARIA: Utente = { id: "9a8b0000-0000-4000-8000-000000000009", email: "maria@example.invalid", verificata: true };
-function finto(o: { db?: unknown; elimina?: { message: string } | null } = {}) {
+function finto(o: { db?: unknown; elimina?: { message: string } | null; file?: { message: string } | null } = {}) {
   const ordine: string[] = [];
   const deps: DepsAccount = {
     utente: (t) => Promise.resolve(t === "buono" ? MARIA : null),
     rpc: (fn, args) => { ordine.push(fn + ":" + String(args.p_uid)); return Promise.resolve({ data: o.db ?? { ok: true, disdette: 1, anonimizzate: 2 }, error: null }); },
     elimina: (uid) => { ordine.push("elimina:" + uid); return Promise.resolve({ error: o.elimina ?? null }); },
+    fileUtente: (uid) => { ordine.push("file:" + uid); return Promise.resolve({ error: o.file ?? null }); },
     env: { get: () => undefined }, log: () => {},
   };
   return { deps, ordine };
@@ -22,7 +23,8 @@ Deno.test("elimina: PRIMA il database (disdette e anonimizzazione), POI l'accoun
   const f = finto();
   const r = await gestisciAccount(req({ azione: "elimina" }), f.deps);
   assertEquals([r.status, await r.json()], [200, { ok: true, disdette: 1, anonimizzate: 2 }]);
-  assertEquals(f.ordine, ["bgl_account_prepara_eliminazione:" + MARIA.id, "elimina:" + MARIA.id]);
+  assertEquals(f.ordine, ["bgl_account_prepara_eliminazione:" + MARIA.id, "file:" + MARIA.id, "elimina:" + MARIA.id],
+    "B22: tra la preparazione e la cancellazione dell'account si tolgono i suoi file");
 });
 
 Deno.test("elimina: un account che usa StagePlot non si cancella da qui (409) e l'Admin API non si chiama", async () => {
@@ -36,4 +38,11 @@ Deno.test("elimina: senza token 401; azione sbagliata 400; GET 405; Admin API gi
   assertEquals((await gestisciAccount(req({ azione: "cancella-tutto" }), finto().deps)).status, 400);
   assertEquals((await gestisciAccount(req(null, "buono", "GET"), finto().deps)).status, 405);
   assertEquals((await gestisciAccount(req({ azione: "elimina" }), finto({ elimina: { message: "giù" } }).deps)).status, 500);
+});
+
+Deno.test("elimina (B22): se i file non si tolgono l'account NON si cancella (500, si può riprovare)", async () => {
+  const f = finto({ file: { message: "storage giù" } });
+  const r = await gestisciAccount(req({ azione: "elimina" }), f.deps);
+  assertEquals(r.status, 500);
+  assertEquals(f.ordine.some((x) => x.startsWith("elimina:")), false);
 });

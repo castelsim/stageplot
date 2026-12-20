@@ -22,27 +22,38 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      WORKER_SECRET: ${{ secrets.CONSULTATION_WORKER_SECRET }}
+      # un segreto per worker (20/12/2026, B16): RETENTION_WORKER_SECRET; finché non esiste vale il vecchio
+      WORKER_SECRET: ${{ secrets.RETENTION_WORKER_SECRET || secrets.CONSULTATION_WORKER_SECRET }}
     steps:
       - name: Applica la retention promessa
         shell: bash
         run: |
           set -euo pipefail
           if [[ -z "$WORKER_SECRET" ]]; then
-            echo "::error::Segreto del worker assente (CONSULTATION_WORKER_SECRET)."
+            echo "::error::Segreto del worker assente (RETENTION_WORKER_SECRET)."
             exit 1
           fi
-          response="$(
-            curl --fail-with-body --silent --show-error \
+          # Il repo è pubblico e i log dei run sono leggibili da tutti (B15, 20/12/2026): la risposta della funzione
+          # NON si stampa. Si controlla lo stato e `ok`, e si scrivono solo i conteggi (numeri), mai testi.
+          out="$RUNNER_TEMP/purge.json"
+          status="$(
+            curl --silent --show-error \
               --proto '=https' \
               --max-redirs 0 \
               --max-time 480 \
               --request POST \
               --header "x-stageplot-worker-secret: $WORKER_SECRET" \
+              --output "$out" \
+              --write-out '%{http_code}' \
               "https://vsodplqkuvnsdiikvmjb.supabase.co/functions/v1/retention-purge"
           )"
-          echo "$response"
-          if ! jq -e '.ok == true' >/dev/null <<<"$response"; then
-            echo "::error::La purga non ha confermato: $response"
+          if [[ "$status" != "200" ]]; then
+            echo "::error::La purga ha risposto con stato $status (dettaglio nel log della funzione)."
             exit 1
           fi
+          if ! jq -e '.ok == true' "$out" >/dev/null; then
+            echo "::error::La purga non ha confermato (dettaglio nel log della funzione)."
+            exit 1
+          fi
+          jq -c '{ok} + (del(.ok, .tables) | with_entries(select(.value | type == "number")))
+                 + {tables: ((.tables // {}) | if type == "object" then with_entries(select(.value | type == "number")) else {} end)}' "$out"

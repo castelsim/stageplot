@@ -52,3 +52,16 @@ Deno.test("account: per ognuno prima la preparazione, poi la cancellazione; chi 
   assertEquals(ordine, ["bgl_account_da_pulire", "bgl_account_prepara_eliminazione", "elimina a", "bgl_account_prepara_eliminazione",
     "bgl_account_prepara_eliminazione", "elimina c"]);
 });
+
+Deno.test("account (B22): prima i file dell'utente, poi l'account; se i file non si tolgono l'account resta e si riprova", async () => {
+  const A = "0b8d0000-0000-4000-8000-00000000000a", B = "0b8d0000-0000-4000-8000-00000000000b";
+  const ordine: string[] = [];
+  const r = await pulisciAccount({
+    rpc: (fn) => fn === "bgl_account_da_pulire"
+      ? Promise.resolve({ data: [A, B], error: null }) : Promise.resolve({ data: { ok: true }, error: null }),
+    fileUtente: (uid) => { ordine.push("file " + uid.slice(-1)); return Promise.resolve({ error: uid === B ? { message: "storage giù" } : null }); },
+    elimina: (uid) => { ordine.push("elimina " + uid.slice(-1)); return Promise.resolve({ error: null }); },
+  }, 200);
+  assertEquals(r, { account_puliti: 1, account_falliti: 1 });
+  assertEquals(ordine, ["file a", "elimina a", "file b"]);
+});

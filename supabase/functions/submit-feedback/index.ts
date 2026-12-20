@@ -1,13 +1,14 @@
 // supabase/functions/submit-feedback/index.ts
 import { createClient } from "jsr:@supabase/supabase-js@2.108.2";
 import { corsHeaders } from "../_shared/cors.ts";
-import { elementoRichiedeUtente, validateFeedback } from "../_shared/feedback-validation.ts";
+import { elementoRichiedeUtente, progettoCollegabile, validateFeedback } from "../_shared/feedback-validation.ts";
 import { buildFeedbackEmail, feedbackAttachment } from "../_shared/feedback-prompt.ts";
 import { sendEmail } from "../_shared/email.ts";
 import { redactSnapshotForFeedback } from "../_shared/project-sharing.ts";
 import { serviceRoleKey } from "../_shared/service-role-key.ts";
 import { insertFeedbackRow } from "../_shared/feedback-insert.ts";
-import { clientIp, corpoTroppoGrande, FILTRO_SENZA_ADMIN, limiteInvio, oltreLimite, oraPiena, soggettoAlTettoGlobale } from "../_shared/feedback-limits.ts";
+import { clientIp, FILTRO_SENZA_ADMIN, limiteInvio, MAX_BODY_BYTES, oltreLimite, oraPiena, soggettoAlTettoGlobale } from "../_shared/feedback-limits.ts";
+import { leggiCorpoLimitato } from "../_shared/corpo-limitato.ts";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -24,11 +25,13 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
 
-  // Tetto al corpo (16/09): la funzione è pubblica. Si LEGGE prima e si misura dopo: rispondere senza aver
-  // consumato il corpo lasciava la connessione appesa, e in produzione il client riceveva un 503 dopo due
-  // minuti invece del 413 (provato il 16/09 con 4,7 MB).
-  const raw = await req.text().catch(() => "");
-  if (corpoTroppoGrande(new TextEncoder().encode(raw).length)) return json({ error: "richiesta troppo grande" }, 413);
+  // Tetto al corpo (16/09): la funzione è pubblica. Il corpo si consuma SEMPRE fino in fondo: rispondere senza averlo
+  // letto lasciava la connessione appesa, e in produzione il client riceveva un 503 dopo due minuti invece del 413
+  // (provato il 16/09 con 4,7 MB). Dal 20/12 lo si legge a pezzi contando i byte (B19): oltre il tetto non si tiene
+  // più in memoria, si butta mentre passa.
+  const corpo = await leggiCorpoLimitato(req, MAX_BODY_BYTES);
+  if (corpo.troppoGrande) return json({ error: "richiesta troppo grande" }, 413);
+  const raw = corpo.testo;
   let payload: unknown = null;
   try { payload = JSON.parse(raw); } catch { payload = null; }
   const v = validateFeedback(payload);
@@ -55,6 +58,8 @@ Deno.serve(async (req) => {
   // Un elemento inviato per revisione (Crea elemento, 13/10/2026) aspetta la risposta nell'app: senza un utente
   // vero non c'è a chi darla. Si rifiuta QUI, prima dei contatori, del caricamento dell'anteprima e della riga.
   if (elementoRichiedeUtente(f.hint, f.user_id)) return json({ error: "login_richiesto" }, 401);
+  // Il progetto si lega solo con un utente verificato (B19, 20/12/2026): un anonimo non attacca segnalazioni a progetti altrui.
+  f.project_id = progettoCollegabile(f.user_id, f.project_id);
 
   // Tetto GLOBALE (16/09): regge anche se l'IP è falsificato. Pochi invii al giorno sono la norma.
   // L'amministratore è esente (17/11, decisione di Simone) e le sue righe non contano nel tetto degli altri.

@@ -32,7 +32,12 @@ export async function pulisciLocandine(deps: PuliziaDeps, ora: Date): Promise<{ 
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export type PuliziaAccountDeps = { rpc: Rpc; elimina: (uid: string) => Promise<{ error: { message: string } | null }> };
+export type PuliziaAccountDeps = {
+  rpc: Rpc;
+  elimina: (uid: string) => Promise<{ error: { message: string } | null }>;
+  /** B22 (20/12/2026): toglie i file dell'utente dallo storage PRIMA di cancellare l'account; un errore = l'account resta */
+  fileUtente?: (uid: string) => Promise<{ error: { message: string } | null }>;
+};
 
 /** Gli account del pubblico fermi da 12 mesi (specifica §3.4): per ognuno il database prepara (e ricontrolla che sia
  *  ancora «solo biglietteria»: nel frattempo può aver cominciato a usare StagePlot), poi l'Admin API cancella.
@@ -46,6 +51,10 @@ export async function pulisciAccount(deps: PuliziaAccountDeps, limite = 200): Pr
     const p = await deps.rpc("bgl_account_prepara_eliminazione", { p_uid: id });
     const d = p.data as { ok?: boolean } | null;
     if (p.error || !d || d.ok !== true) { falliti++; continue; }
+    if (deps.fileUtente) {
+      const f = await deps.fileUtente(id);
+      if (f.error) { falliti++; continue; }   // l'account resta: al giro dopo si riprova, i file non restano orfani
+    }
     const r = await deps.elimina(id);
     if (r.error) falliti++; else puliti++;
   }
