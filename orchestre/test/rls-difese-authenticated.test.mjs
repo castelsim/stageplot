@@ -31,6 +31,28 @@ function psqlTutto(testo) {
 }
 
 
+
+/* Una copia dello SCHEMA (non dei dati) in un database a parte: la prova «stato di produzione» concede e revoca su tutte le tabelle, e
+   sul database condiviso bloccherebbe per un attimo le altre prove che creano utenti in parallelo. */
+function inContenitore(args, input) {
+  return new Promise((ok) => {
+    const p = spawn("docker", ["exec", "-i", dbContainer(), ...args]);
+    let out = "", err = "";
+    p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (err += d));
+    p.on("close", (code) => ok({ code, out, err }));
+    p.stdin.end(input || "");
+  });
+}
+async function copiaSchema() {
+  const nome = "scratch_l2_" + s.replace(/\W/g, "").toLowerCase().slice(-8);
+  const c = await inContenitore(["psql", "-U", "postgres", "-qAt", "-c", `drop database if exists ${nome}`, "-c", `create database ${nome}`]);
+  assert.equal(c.code, 0, c.err);
+  const d = await inContenitore(["pg_dump", "-U", "postgres", "--schema-only", "--no-owner", "--no-privileges", "-n", "public", "-n", "auth", "-n", "storage", "-n", "extensions", "postgres"]);
+  assert.equal(d.code, 0, d.err.slice(0, 300));
+  await inContenitore(["psql", "-U", "postgres", "-d", nome, "-q", "-At"], d.out);   /* qualche errore di estensioni è atteso e non conta */
+  return nome;
+}
+
 /* Esegue dei passi COME `authenticated` (con l'uid dato) in una transazione che poi si annulla. Prima concede i permessi di serie di
    Supabase sulle tabelle indicate: il database locale non li ha su tutte (in produzione sì), e qui interessa la policy, non il grant.
    Ogni passo è [etichetta, istruzione]; risultato: { etichetta: "ok" | messaggio d'errore }. */
@@ -159,10 +181,10 @@ select json_build_object(
       ('analytics_events', 'INSERT'), ('equip_product', 'SELECT'), ('orc_organizations', 'UPDATE'), ('orc_files', 'INSERT'), ('orc_files', 'DELETE'), ('inv_articoli', 'DELETE'), ('sp_request_events', 'INSERT')) t(nome, priv)
       where not has_table_privilege('authenticated', ('public.' || t.nome)::regclass, t.priv)));
 rollback;`;
-  /* il database è condiviso con le altre prove che girano in parallelo: un deadlock o un blocco di concorrenza si ritenta (3 volte);
-     un errore vero della migrazione si ripresenta identico a ogni tentativo */
+  const nome = await copiaSchema();
   let r;
-  for (let t = 0; t < 3; t++) { r = await psql(q); if (r.code === 0) break; await new Promise((ok) => setTimeout(ok, 500 + 700 * t)); }
+  try { r = await inContenitore(["psql", "-U", "postgres", "-d", nome, "-At", "-v", "ON_ERROR_STOP=1"], q); }
+  finally { await inContenitore(["psql", "-U", "postgres", "-qAt", "-c", `drop database if exists ${nome} with (force)`]); }
   assert.equal(r.code, 0, r.err.slice(-700));
   const j = JSON.parse(r.out.split("\n").filter((x) => x.startsWith("{")).pop());
   assert.deepEqual(j.fissi_rimasti, [], "ancora concessi: " + JSON.stringify(j.fissi_rimasti));
