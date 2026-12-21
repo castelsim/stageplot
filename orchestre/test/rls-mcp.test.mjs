@@ -236,10 +236,10 @@ run("0102 D1: una chiave scaduta non entra (crea, elenco, leggi); senza scadenza
   assert.ok(!JSON.stringify(m.d).includes("scade_il"), "nessuna interfaccia: l'elenco delle chiavi non cambia");
 });
 
-run("0102 D4: `_v` che non è un intero piccolo → documento_non_valido, e la richiesta resta contata (nessuna eccezione, nessuna transazione annullata)", async () => {
+run("0102 D4: `_v` che non è un intero da 1 a 99 (D5) → documento_non_valido, e la richiesta resta contata (nessuna eccezione, nessuna transazione annullata)", async () => {
   const a = await account("mcp-d4", s); await abilita(a.uid);
   const k = await chiave(a);
-  const cattivi = ["cinque", "5.5", 5.5, true, null, [5], { n: 5 }, 12345, -1, 1e3 + 0.1, "7", 99999999999];
+  const cattivi = ["cinque", "5.5", 5.5, true, null, [5], { n: 5 }, 12345, -1, 0, 100, 9999, 1e3 + 0.1, "7", 99999999999];
   let n = 0;
   for (const v of cattivi) {
     const r = await crea(k.chiave, "Con _v storto", doc({ _v: v }));
@@ -248,7 +248,7 @@ run("0102 D4: `_v` che non è un intero piccolo → documento_non_valido, e la r
   }
   assert.equal(await conteggio(k), n, "ogni richiesta rifiutata è contata in mcp_uso");
   assert.equal(await sql(`select count(*) from public.stageplot_projects where user_id = '${a.uid}';`), 0);
-  for (const v of [1, 5, 9999]) assert.equal((await crea(k.chiave, "ok " + v, doc({ _v: v }))).d.ok, true, "_v = " + v);
+  for (const v of [1, 5, 99]) assert.equal((await crea(k.chiave, "ok " + v, doc({ _v: v }))).d.ok, true, "_v = " + v);
   const senza = doc(); delete senza._v;
   const rs = await crea(k.chiave, "senza _v", senza);
   assert.equal(rs.d.ok, true, "senza `_v` si usa 5 come prima");

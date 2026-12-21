@@ -10,7 +10,7 @@
 -- 2. `mcp_chiave_apri(chiave)`: UN solo punto che riconosce la chiave (forma, impronta, non revocata, non scaduta, account abilitato),
 --    conta la frequenza (60/minuto, 2000/24 ore) e aggiorna `usata_il`. Non è eseguibile da nessun ruolo: la chiamano solo le tre RPC
 --    dell'agente, così revoca, scadenza e limiti non possono dimenticarsi in una di esse.
--- 3. `mcp_crea_progetto` (riscritta sul punto di ingresso) + D4: `_v` deve essere un intero di 1-4 cifre, altrimenti
+-- 3. `mcp_crea_progetto` (riscritta sul punto di ingresso) + D4: `_v` deve essere un intero da 1 a 99, altrimenti
 --    `documento_non_valido`. Prima il cast `(p_data ->> '_v')::integer` sollevava un'eccezione e annullava il conto di `mcp_uso`.
 -- 4. `mcp_elenco(chiave, cerca)`: al massimo 50 progetti (id, titolo, date, bloccato), mai quelli nel Cestino.
 -- 5. `mcp_leggi(chiave, id)`: palco, scene, elementi (id, tipo, etichetta, posizione, misure, sedia/leggio/ampli). MAI `share_token`,
@@ -82,9 +82,9 @@ begin
      or (case when jsonb_typeof(p_data -> 'variants') = 'array' then jsonb_array_length(p_data -> 'variants') else 0 end) not between 1 and 20 then
     return jsonb_build_object('ok', false, 'errore', 'documento_non_valido');
   end if;
-  -- D4: `_v`, se c'è, è un intero piccolo. Senza questo controllo il cast sotto solleva un'eccezione (testo, 5.5, 1e3, numeri enormi)
+  -- D4: `_v`, se c'è, è un intero da 1 a 99 (D5). Senza questo controllo il cast sotto solleva un'eccezione (testo, 5.5, 1e3, numeri enormi)
   -- e la transazione si annulla con il conto di `mcp_uso`: chi ha la chiave potrebbe aggirare i limiti di frequenza.
-  if p_data ? '_v' and (jsonb_typeof(p_data -> '_v') is distinct from 'number' or (p_data ->> '_v') !~ '^[0-9]{1,4}$') then
+  if p_data ? '_v' and (jsonb_typeof(p_data -> '_v') is distinct from 'number' or (p_data ->> '_v') !~ '^[1-9][0-9]?$') then
     return jsonb_build_object('ok', false, 'errore', 'documento_non_valido');
   end if;
   if octet_length(p_data::text) > 2 * 1024 * 1024 then
