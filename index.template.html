@@ -23110,7 +23110,7 @@ function pedanaH(it){ var T=TYPES[it.type]||{}; return (it.h!=null && isFinite(+
    100×30 h15/h30/h45 = 2 scale da 3 gradini) non è materiale da noleggiare come pedana: il service la fornisce a parte. REGOLA, una sola per
    cartiglio, riepilogo, distinta, foglio per il teatro e sicurezza: un pezzo `pedana` con h>0, lato lungo ≤150 cm e lato corto ≤40 cm è un GRADINO
    (la stessa soglia che il foglio per il teatro usava già). I gradini si dispongono in fila: due gradini sono della stessa scala se si toccano
-   sul lato CORTO (scarto ≤10 cm) e si sovrappongono per metà almeno sul lato lungo; due scale affiancate (si toccano sul lato lungo) restano due.
+   sul lato CORTO (scarto ≤10 cm) e si sovrappongono per metà almeno sul lato lungo; due scale affiancate (si toccano sul lato lungo) restano due. Le alzate devono essere DIVERSE (crescenti): pezzi accostati della stessa altezza sono gradini isolati (D2, Simone 22/12/2026: «gradini separati»).
    Pezzi più lunghi di 150 cm (es. un gradino lungo 8×0,3 davanti a tutto il palco) restano pedane: è la scelta prudente, perché una pedana non
    contata è un pezzo che manca al montaggio, un gradino contato in più è solo una riga. Un gradino isolato è «1 gradino isolato», non una scala.
    Il progetto non si modifica: la regola vale solo nel conteggio. */
@@ -23127,6 +23127,7 @@ function gradiniScale(items){
   var bb=g.map(function(x){ var a=itemAabb(x,0), lx=(a.x1-a.x0)>=(a.y1-a.y0); return {a:a, lx:lx}; });
   for(var i=0;i<n;i++) for(var j=i+1;j<n;j++){
     if(bb[i].lx!==bb[j].lx) continue;
+    if(pedanaH(g[i])===pedanaH(g[j])) continue;   /* D2 (22/12/2026, Simone: «gradini separati»): una scala ha alzate DIVERSE; pezzi accostati alla stessa quota sono gradini isolati */
     var A=bb[i].a, B=bb[j].a, lx=bb[i].lx;
     var cL0=lx?A.x0:A.y0, cL1=lx?A.x1:A.y1, dL0=lx?B.x0:B.y0, dL1=lx?B.x1:B.y1;      /* lato lungo */
     var cS0=lx?A.y0:A.x0, cS1=lx?A.y1:A.x1, dS0=lx?B.y0:B.x0, dS1=lx?B.y1:B.x1;      /* lato corto */

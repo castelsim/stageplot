@@ -4351,6 +4351,19 @@ t("Gradini: 3 pedane + 2 scale da 3 gradini (misure generiche), in tutte le usci
   eq([A.state.items.length, A.state.items.map((x) => x.type + x.w + "x" + x.d + "h" + x.h).join("|")], [nPezzi, tipi], "il progetto non è stato toccato");
   reset();
 });
+/* D2 (22/12/2026, Simone: «gradini separati»): una scala ha alzate DIVERSE; pezzi accostati della stessa altezza sono gradini isolati. Dati sintetici. */
+t("Gradini D2: stessa altezza accostati = gradini isolati; solo alzate diverse fanno scala", () => {
+  reset();
+  for (let i = 0; i < 6; i++) add("pedana", 1000, i * 30, { w: 90, d: 30, h: 20 });
+  eq(A.gradiniScale().map((g) => g.length), [1, 1, 1, 1, 1, 1], "6 pezzi 30×90 h20 accostati: 6 gradini isolati");
+  eq(A.gradiniTesto(), "6 gradini isolati", "cartiglio: nessuna scala");
+  reset();
+  for (let i = 0; i < 3; i++) add("pedana", 1000, i * 30, { w: 90, d: 30, h: 15 * (i + 1) });
+  eq(A.gradiniScale().map((g) => g.length), [3], "scala h15/h30/h45: 1 scala da 3");
+  add("pedana", 1000, 90, { w: 90, d: 30, h: 45 });
+  eq(A.gradiniScale().map((g) => g.length).sort(), [1, 3], "scala da 3 + un h45 accanto al h45: 1 scala da 3 + 1 isolato");
+  reset();
+});
 /* rilettura PR 350 (21/12/2026): C1 cartiglio a una voce, C2 foglio teatro dalla fonte unica, C3 inglese con una sola pedana. Misure generiche. */
 t("Gradini: moduli nella voce delle pedane (C1), foglio teatro come il cartiglio (C2), inglese con una pedana sola (C3)", () => {
   reset();
