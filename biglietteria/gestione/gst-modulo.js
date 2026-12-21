@@ -304,6 +304,12 @@
       return;
     }
     M.errori = {};
+    /* spettacolo già salvato: date invariate non si rimandano (il database accetta solo date da un anno fa a cinque anni avanti,
+       ma uno spettacolo passato deve restare modificabile: titolo, descrizione, locandina) */
+    if (M.id && M.ev) {
+      if (R.dati.inizio && Date.parse(R.dati.inizio) === Date.parse(M.ev.inizio)) delete R.dati.inizio;
+      if (R.dati.chiusura && Date.parse(R.dati.chiusura) === Date.parse(M.ev.chiusura)) delete R.dati.chiusura;
+    }
     if (!M.id || M.salaCambiata) { R.dati.pianta = M.pianta; R.dati.project_id = M.progetto; }
     if (pubblica === "si") { R.dati.pubblicato = true; R.dati.stato = "aperta"; }
     else if (pubblica === "no" && !M.id) R.dati.pubblicato = false;

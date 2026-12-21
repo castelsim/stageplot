@@ -132,6 +132,10 @@ export async function gestisciPrenota(req: Request, deps: Deps): Promise<Respons
       p_slug: p.e, p_posti: p.posti, p_nome: p.nome, p_cognome: p.cognome, p_email: p.email,
       p_ip_hash: ipHash, p_token: p.token, ...(userId ? { p_user_id: userId } : {}),
     });
+    if (error && (error as { code?: string }).code === "42501") {
+      /* organizzatore non più abilitato mentre la pagina era aperta (0100): per il pubblico l'evento non c'è più */
+      return no("evento_inesistente", HTTP.evento_inesistente);
+    }
     if (error || !data || typeof data !== "object") {
       log("bgl-prenota: database: " + (error ? error.message : "risposta vuota"));
       return no("errore_interno", 500);
