@@ -1,3 +1,4 @@
+import { autorizzaWorker } from "../_shared/worker-secret.ts";
 import {
   createClient,
   type SupabaseClient,
@@ -39,25 +40,6 @@ function esc(value: unknown): string {
     /[&<>]/g,
     (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[char]!),
   );
-}
-
-async function secretMatches(
-  received: string,
-  expected: string,
-): Promise<boolean> {
-  if (!received || !expected) return false;
-  const encoder = new TextEncoder();
-  const [left, right] = await Promise.all([
-    crypto.subtle.digest("SHA-256", encoder.encode(received)),
-    crypto.subtle.digest("SHA-256", encoder.encode(expected)),
-  ]);
-  const a = new Uint8Array(left);
-  const b = new Uint8Array(right);
-  let different = a.length ^ b.length;
-  for (let index = 0; index < Math.min(a.length, b.length); index++) {
-    different |= a[index] ^ b[index];
-  }
-  return different === 0;
 }
 
 async function resetStaleClaims(
@@ -433,12 +415,9 @@ async function countDeadLetters(supabase: DbClient): Promise<DeadLetters> {
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
-  const expectedSecret = Deno.env.get("CONSULTATION_WORKER_SECRET") ?? "";
-  const receivedSecret = req.headers.get("x-stageplot-worker-secret") ?? "";
-  if (!expectedSecret) return json({ error: "worker not configured" }, 503);
-  if (!await secretMatches(receivedSecret, expectedSecret)) {
-    return json({ error: "unauthorized" }, 401);
-  }
+  // un segreto per worker (20/12/2026, B16): questo resta CONSULTATION_WORKER_SECRET
+  const auth = await autorizzaWorker(req, Deno.env, "consultation");
+  if (!auth.ok) return json({ error: auth.error }, auth.status);
 
   const resendKey = Deno.env.get("RESEND_API_KEY") ?? "";
   const notifyEmail = Deno.env.get("NOTIFY_EMAIL") ?? "";

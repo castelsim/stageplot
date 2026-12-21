@@ -45,6 +45,9 @@ jobs:
         # 17/09: gira anche se il passo delle consulenze fallisce. Prima una sola notifica di pagamento
         # fallita (dead letter) fermava per sempre convocazioni, richieste e scadenze degli inviti.
         if: always()
+        # un segreto per worker (20/12/2026, B16): ORC_WORKER_SECRET; finché non esiste vale il vecchio
+        env:
+          ORC_SECRET: ${{ secrets.ORC_WORKER_SECRET || secrets.CONSULTATION_WORKER_SECRET }}
         shell: bash
         run: |
           set -euo pipefail
@@ -54,10 +57,10 @@ jobs:
               --max-redirs 0 \
               --max-time 240 \
               --request POST \
-              --header "x-stageplot-worker-secret: $WORKER_SECRET" \
+              --header "x-stageplot-worker-secret: $ORC_SECRET" \
               "https://vsodplqkuvnsdiikvmjb.supabase.co/functions/v1/orc-notify"
           )"
           if ! jq -e '.ok == true' >/dev/null <<<"$response"; then
-            echo "::error::orc-notify non ha restituito una conferma valida: $response"
+            echo "::error::orc-notify non ha restituito una conferma valida (dettaglio nel log della funzione)."
             exit 1
           fi

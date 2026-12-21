@@ -197,9 +197,9 @@ Deno.test("elemento: arrivano solo disegno, misure e descrizione (niente progett
   assertEquals(r.value.project_snapshot, null);
   assertEquals(r.value.meta, { app_version: "2026.10.13", language: "it" });
   /* gli altri tipi tengono tutto come prima */
-  const b = validateFeedback({ message: "messaggio vero", hint: "bug", project_id: "p-1", meta: { page_url: "u" }, tech_context: { stage_w: 1200 } });
+  const b = validateFeedback({ message: "messaggio vero", hint: "bug", project_id: "0b8d0000-0000-4000-8000-0000000000aa", meta: { page_url: "u" }, tech_context: { stage_w: 1200 } });
   if (!b.ok) throw new Error("rifiutato");
-  assertEquals([b.value.project_id, b.value.meta.page_url, b.value.tech_context.stage_w], ["p-1", "u", 1200]);
+  assertEquals([b.value.project_id, b.value.meta.page_url, b.value.tech_context.stage_w], ["0b8d0000-0000-4000-8000-0000000000aa", "u", 1200]);
 });
 
 Deno.test("messaggio: via i caratteri di controllo e di direzione (restano a capo e tabulazione)", () => {
@@ -225,4 +225,28 @@ Deno.test("messaggio: emoji composte, persiano, hindi e a capo di Windows restan
   assertEquals(m("ciao‮ mondo\u001b[2J"), "ciao  mondo [2J", "direzione ed ESC via come prima");
   const e = elementoPulito({ nome: "Proiettore 👨‍👩‍👧", desc: "می‌خواهم‮" })!;
   assertEquals([e.nome, e.desc], ["Proiettore 👨‍👩‍👧", "می‌خواهم"]);
+});
+
+/* B19 (revisione di sicurezza 20/12/2026): un project_id che non è un UUID (un progetto non ancora nel cloud, un id
+   locale) non deve far fallire l'insert con 22P02 → 500 perdendo la segnalazione: si salva SENZA progetto. */
+import { progettoCollegabile } from "./feedback-validation.ts";
+Deno.test("project_id che non è un UUID → null: la segnalazione si salva senza progetto", () => {
+  const v = (project_id: unknown) => {
+    const r = validateFeedback({ message: "messaggio vero", hint: "bug", project_id });
+    if (!r.ok) throw new Error("atteso ok");
+    return r.value.project_id;
+  };
+  assertEquals(v("0b8d0000-0000-4000-8000-0000000000aa"), "0b8d0000-0000-4000-8000-0000000000aa");
+  assertEquals(v("0B8D0000-0000-4000-8000-0000000000AA"), "0b8d0000-0000-4000-8000-0000000000aa", "maiuscole → minuscole");
+  for (const brutto of ["p-1", "", "local-123", "0b8d0000-0000-4000-8000-0000000000aa'; drop", "0b8d0000-0000-4000-8000-0000000000aaa", 12, {}, [], null]) {
+    assertEquals(v(brutto), null, JSON.stringify(brutto));
+  }
+});
+
+Deno.test("progetto collegabile: solo con un utente verificato (un anonimo non lega segnalazioni a progetti altrui)", () => {
+  const P = "0b8d0000-0000-4000-8000-0000000000aa";
+  assertEquals(progettoCollegabile("0b8d0000-0000-4000-8000-0000000000bb", P), P);
+  assertEquals(progettoCollegabile(null, P), null);
+  assertEquals(progettoCollegabile(undefined, P), null);
+  assertEquals(progettoCollegabile("0b8d0000-0000-4000-8000-0000000000bb", null), null);
 });

@@ -1,0 +1,48 @@
+# Controllo esterno del sito (21/12/2026, QUALITÀ A5-03): dai server di GitHub, non dal Mac di Simone.
+# Scarica /, /app/ e /app.js di stageplot.it con curl --fail; se una richiesta cade o il bundle è palesemente rotto
+# il run diventa rosso e GitHub manda la mail (notifiche Actions). Solo GET pubblici: nessun segreto, nessuna scrittura.
+#
+# FREQUENZA E COSTO. Un job da 15 s si fattura 1 minuto. Ogni 15 minuti sarebbero ~2.880 min/mese: troppo se il repo
+# diventa privato (piano Pro 3.000, già ~2.600 usati: FUOCO 22/12). Ogni 2 ore = 12 run/giorno ≈ 360 min/mese.
+# Finché il repo è pubblico i minuti sono gratuiti; dopo la riduzione dei controlli orari si può scendere a ogni ora
+# («17 * * * *», ≈ 720 min/mese). Il presidio sul Mac resta il controllo fine, una volta al giorno.
+name: Sorveglianza sito
+
+on:
+  schedule:
+    - cron: "23 */2 * * *"   # GitHub non garantisce la puntualità: ritardi di qualche minuto sono normali
+  workflow_dispatch:
+    inputs:
+      base:
+        description: "Indirizzo da controllare (solo per le prove: lasciare vuoto)"
+        required: false
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: sorveglianza
+  cancel-in-progress: true
+
+jobs:
+  controlla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      BASE: ${{ github.event.inputs.base || 'https://stageplot.it' }}
+    steps:
+      - name: Pagine e bundle rispondono
+        run: |
+          set -eu
+          mkdir out
+          for p in / /app/ /app.js; do
+            f="out/$(echo "$p" | tr '/' '_')"
+            curl --fail --silent --show-error --location --max-time 30 --retry 2 --retry-delay 5 \
+                 -o "$f" -w "$p → %{http_code} %{size_download} byte\n" "$BASE$p"
+          done
+          # app.js sano pesa ~4,7 MB: sotto 1 MB è un deploy rotto o una pagina d'errore
+          test "$(wc -c < out/_app.js)" -gt 1000000 || { echo "app.js troppo piccolo"; exit 1; }
+          grep -q "supabase" out/_app.js || { echo "app.js senza Supabase: bundle sospetto"; exit 1; }
+          grep -qi "<title" out/_ || { echo "home senza titolo"; exit 1; }
+          # l'editor pubblicato deve avere il build ID timbrato dal deploy (7 caratteri esadecimali), non il segnaposto
+          grep -Eq '__BUILD_ID__="[0-9a-f]{7}"' out/_app_ || { echo "/app/ senza build ID timbrato"; exit 1; }
