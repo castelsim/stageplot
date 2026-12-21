@@ -238,6 +238,48 @@ scenari.a104 = async () => {
   ok(true, "con «Esci comunque» si esce"); await ctx.close();
 };
 
+/* CESTINO NON RINASCE (21/12/2026): un progetto spostato nel Cestino da un'altra scheda (o dal server, es. progetto creato dall'MCP)
+   non deve rinascere come progetto NUOVO quando l'app si riapre da zero con la copia locale dell'ultimo documento. */
+scenari.cestino = async () => {
+  const nRighe = (db) => db.rows.length;
+  const apriDaZero = async (A) => { await A.goto("https://stageplot.it/app/", { waitUntil: "load" }); await A.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(2500); };
+  const tocca = async (A) => { await A.evaluate(() => { addItem("wedge", { x: 400, y: 100 }); }); await A.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1500); };
+
+  console.log("CESTINO-a: aperto in A, cestinato da fuori mentre A è aperta → A si stacca; riapertura da zero + modifica: nessuna riga nuova");
+  let db = new Db(); db.seed("Prova", 2); let ctx = await contesto(db); let A = await scheda(ctx, "A", 2);
+  db.esterno({ deleted_at: "2026-12-21T20:51:00Z" });
+  await tocca(A);
+  ok(nRighe(db) === 1, "dopo il Cestino da fuori, A non crea righe (" + nRighe(db) + ")");
+  ok(await A.evaluate(() => !!document.getElementById("cestinoBar")), "A mostra la barra «nel Cestino»");
+  await apriDaZero(A);
+  ok(await A.evaluate(() => !!document.getElementById("cestinoBar")), "riapertura da zero: la barra «nel Cestino» c'è ancora");
+  await tocca(A);
+  ok(nRighe(db) === 1, "riapertura da zero + modifica: il cloud resta con 1 sola riga, nessun progetto nato dal Cestino (" + nRighe(db) + ")");
+  await A.evaluate(() => { save(); }); await dorme(11000);
+  ok(nRighe(db) === 1, "nemmeno l'autosave a 10 s crea righe (" + nRighe(db) + ")");
+  await ctx.close();
+
+  console.log("CESTINO-b: A chiusa, il progetto va nel Cestino (come l'MCP/altro dispositivo); riapertura da zero due volte → nessuna riga nuova");
+  db = new Db(); db.seed("Prova", 2); ctx = await contesto(db); A = await scheda(ctx, "A", 2);
+  await A.evaluate(() => { save(); }); await dorme(500);
+  db.esterno({ deleted_at: "2026-12-21T20:51:00Z" });
+  await apriDaZero(A); await tocca(A);
+  ok(nRighe(db) === 1, "prima riapertura: nessuna riga nuova (" + nRighe(db) + ")");
+  await apriDaZero(A); await tocca(A);
+  ok(nRighe(db) === 1, "seconda riapertura: nessuna riga nuova (" + nRighe(db) + ")");
+  await ctx.close();
+
+  console.log("CESTINO-c: «Continua come progetto nuovo» resta una scelta esplicita: crea UNA riga e poi il marcatore sparisce");
+  db = new Db(); db.seed("Prova", 2); ctx = await contesto(db); A = await scheda(ctx, "A", 2);
+  db.esterno({ deleted_at: "2026-12-21T20:51:00Z" }); await tocca(A);
+  await apriDaZero(A);
+  await A.evaluate(() => document.getElementById("cbcNuovo").click()); await dorme(2500);
+  ok(nRighe(db) === 2, "con la scelta esplicita nasce 1 progetto nuovo (" + nRighe(db) + ")");
+  await apriDaZero(A); await tocca(A);
+  ok(nRighe(db) === 2 && !(await A.evaluate(() => !!document.getElementById("cestinoBar"))), "dopo la scelta, riaprire non ricrea e la barra non c'è più (" + nRighe(db) + ")");
+  await ctx.close();
+};
+
 const scelti = process.argv.slice(2).filter((a) => scenari[a]); const lista = scelti.length ? scelti : Object.keys(scenari);
 for (const s of lista) { try { await scenari[s](); } catch (e) { ok(false, s + " ECCEZIONE: " + String(e.message).split("\n")[0]); } }
 await browser.close();
