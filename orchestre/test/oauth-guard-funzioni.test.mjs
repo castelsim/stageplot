@@ -33,7 +33,7 @@ const GUARD = /rifiutaTokenOAuth\s*\(|motivoRifiuto\s*\(/;
 function sorgenti(nome) {
   const principale = leggi(`${nome}/index.ts`);
   const importati = [...principale.matchAll(/from\s+["']\.\.\/_shared\/([\w.-]+)\.ts["']/g)].map((m) => `_shared/${m[1]}.ts`)
-    .filter((p) => existsSync(join(FUNZIONI, p)));
+    .filter((p) => p !== "_shared/rifiuta-token-oauth.ts" && existsSync(join(FUNZIONI, p))); // il modulo del guard definisce la funzione: non è una chiamata
   return [`${nome}/index.ts`, ...importati].map((p) => ({ p, s: senzaCommenti(leggi(p)) }));
 }
 
