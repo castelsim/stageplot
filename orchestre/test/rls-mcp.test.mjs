@@ -1,0 +1,208 @@
+/* Server MCP, lotto 1 (migrazione 0101): chiavi personali `spk_…` e `mcp_crea_progetto`. Si prova sul Postgres locale:
+   la chiave di A scrive solo nell'account di A (mai in quello di B, qualunque cosa dica il documento), una chiave revocata o
+   di un account non più abilitato non funziona, nel database resta solo l'impronta, il tetto dei 500 progetti e i limiti di
+   frequenza (60 al minuto, 2000 al giorno) scattano. Utenti @example.invalid, nessun dato vero. */
+import assert from "node:assert/strict";
+import { env, run, rest, rpc, psql, account, stamp } from "./_bgl.mjs";
+
+const s = stamp();
+async function sql(q) {
+  const r = await psql(q);
+  assert.equal(r.code, 0, r.err || q);
+  const t = r.out.trim();
+  return t ? JSON.parse(t) : null;
+}
+const abilita = (uid) => psql(`insert into public.mcp_abilitati (user_id) values ('${uid}') on conflict do nothing;`);
+const doc = (extra = {}) => ({ _doc: 1, _v: 5, active: "v1", variants: [{ id: "v1", name: "Scena 1",
+  state: { _v: 5, stage: { w: 1000, d: 800, blocks: [{ x: 0, y: 0, w: 1000, d: 800 }] }, items: [], inputs: [], outputs: [], _generatore: "mcp" } }], ...extra });
+const crea = (chiave, titolo = "Prova MCP", data = doc()) => rpc(env, env.ANON_KEY, "mcp_crea_progetto", { p_chiave: chiave, p_titolo: titolo, p_data: data });
+async function chiave(a, nome = "Prova") {
+  const r = await rpc(env, a.tok, "mcp_chiave_crea", { p_nome: nome });
+  assert.equal(r.d.ok, true, JSON.stringify(r.d));
+  return r.d;
+}
+
+run("0101: chi non è abilitato non crea chiavi e non vede la voce; l'anonimo non può nemmeno chiamare la gestione", async () => {
+  const x = await account("mcp-x", s);
+  const r = await rpc(env, x.tok, "mcp_chiave_crea", { p_nome: "x" });
+  assert.deepEqual([r.d.ok, r.d.errore], [false, "non_abilitato"]);
+  const m = await rpc(env, x.tok, "mcp_chiavi_mie", {});
+  assert.deepEqual(m.d, { abilitato: false, chiavi: [] });
+  for (const f of ["mcp_chiave_crea", "mcp_chiave_revoca", "mcp_chiavi_mie"]) {
+    const an = await rpc(env, env.ANON_KEY, f, f === "mcp_chiave_crea" ? { p_nome: "x" } : f === "mcp_chiave_revoca" ? { p_id: "00000000-0000-0000-0000-000000000000" } : {});
+    assert.ok([401, 403, 404].includes(an.status), f + " da anonimo → " + an.status);
+  }
+});
+
+run("0101: le tabelle non si leggono né si scrivono dall'API, nemmeno da chi è abilitato (la chiave e l'impronta non escono da una SELECT)", async () => {
+  const a = await account("mcp-t", s); await abilita(a.uid); await chiave(a);
+  for (const t of ["mcp_chiavi", "mcp_uso"]) {
+    const l = await rest(env, a.tok, t + "?select=*");
+    assert.ok(!l.ok && [401, 403, 404].includes(l.status), `${t} letta da authenticated → ${l.status} ${JSON.stringify(l.d).slice(0, 100)}`);
+    const w = await rest(env, a.tok, t, { method: "POST", body: { user_id: a.uid } });
+    assert.ok(!w.ok, t + " scritta da authenticated");
+  }
+  const ab = await rest(env, a.tok, "mcp_abilitati?select=user_id");
+  assert.deepEqual(ab.d.map((x) => x.user_id), [a.uid], "vede solo la propria riga di mcp_abilitati");
+  const ins = await rest(env, a.tok, "mcp_abilitati", { method: "POST", body: { user_id: a.uid } });
+  assert.ok(!ins.ok, "non si abilita da solo");
+  for (const t of ["mcp_abilitati", "mcp_chiavi", "mcp_uso"]) {
+    const an = await rest(env, env.ANON_KEY, t + "?select=*");
+    assert.ok(!an.ok && [401, 403, 404].includes(an.status), t + " letta da anon");
+  }
+});
+
+run("0101: la chiave si mostra una volta; nel database c'è solo l'impronta; l'elenco non la contiene", async () => {
+  const a = await account("mcp-a1", s); await abilita(a.uid);
+  const k = await chiave(a, "Il mio Mac");
+  assert.match(k.chiave, /^spk_[0-9a-f]{64}$/);
+  assert.equal(k.prefisso, k.chiave.slice(0, 8));
+  const rigaOgg = await sql(`select row_to_json(c) from public.mcp_chiavi c where c.id = '${k.id}';`);
+  const riga = JSON.stringify(rigaOgg);
+  assert.ok(!riga.includes(k.chiave), "la chiave in chiaro NON deve stare nella riga");
+  const imp = await sql(`select json_build_object('uguale', c.impronta = encode(sha256(convert_to('${k.chiave}', 'utf8')), 'hex')) from public.mcp_chiavi c where c.id = '${k.id}';`);
+  assert.equal(imp.uguale, true, "l'impronta è lo sha256 della chiave");
+  const dovunque = await sql(`select count(*) from (select row_to_json(t)::text x from public.mcp_chiavi t union all select row_to_json(t)::text from public.mcp_uso t) y where x like '%${k.chiave}%';`);
+  assert.equal(dovunque, 0);
+  const m = await rpc(env, a.tok, "mcp_chiavi_mie", {});
+  assert.equal(m.d.abilitato, true);
+  assert.equal(m.d.chiavi.length, 1);
+  assert.deepEqual(Object.keys(m.d.chiavi[0]).sort(), ["creata_il", "id", "nome", "prefisso", "revocata_il", "usata_il"]);
+  assert.ok(!JSON.stringify(m.d).includes(k.chiave) && !JSON.stringify(m.d).includes(rigaOgg.impronta), "né la chiave né l'impronta nell'elenco");
+});
+
+run("0101: al massimo 5 chiavi attive; revocandone una se ne può creare un'altra; B non revoca le chiavi di A", async () => {
+  const a = await account("mcp-a2", s); await abilita(a.uid);
+  const b = await account("mcp-b2", s); await abilita(b.uid);
+  const ks = [];
+  for (let i = 0; i < 5; i++) ks.push(await chiave(a, "k" + i));
+  const sesta = await rpc(env, a.tok, "mcp_chiave_crea", { p_nome: "sesta" });
+  assert.deepEqual([sesta.d.ok, sesta.d.errore], [false, "troppe_chiavi"]);
+  const altrui = await rpc(env, b.tok, "mcp_chiave_revoca", { p_id: ks[0].id });
+  assert.equal(altrui.d.ok, false, "B non revoca la chiave di A");
+  assert.equal((await crea(ks[0].chiave)).d.ok, true, "la chiave di A funziona ancora");
+  assert.equal((await rpc(env, a.tok, "mcp_chiave_revoca", { p_id: ks[0].id })).d.ok, true);
+  assert.equal((await rpc(env, a.tok, "mcp_chiave_revoca", { p_id: ks[0].id })).d.ok, false, "già revocata");
+  assert.equal((await rpc(env, a.tok, "mcp_chiave_crea", { p_nome: "dopo" })).d.ok, true);
+});
+
+run("0101: la chiave di A crea il progetto nell'account di A, mai in quello di B, qualunque cosa dica il documento", async () => {
+  const a = await account("mcp-a3", s); await abilita(a.uid);
+  const b = await account("mcp-b3", s); await abilita(b.uid);
+  const ka = await chiave(a);
+  const veleno = doc({ user_id: b.uid, userId: b.uid, owner: b.uid });
+  veleno.variants[0].state.user_id = b.uid;
+  const r = await crea(ka.chiave, "Quartetto", veleno);
+  assert.equal(r.d.ok, true, JSON.stringify(r.d));
+  const p = await sql(`select row_to_json(p) from public.stageplot_projects p where p.id = '${r.d.id}';`);
+  assert.equal(p.user_id, a.uid, "il proprietario è quello della chiave");
+  assert.equal(p.title, "Quartetto");
+  assert.equal(p.data._doc, 1);
+  assert.equal(p.data.variants[0].state._generatore, "mcp", "il marcatore del generatore sopravvive");
+  assert.equal(p.deleted_at, null);
+  const daA = await rest(env, a.tok, "stageplot_projects?select=id&id=eq." + r.d.id);
+  assert.equal(daA.d.length, 1, "A lo vede");
+  const daB = await rest(env, b.tok, "stageplot_projects?select=id&id=eq." + r.d.id);
+  assert.equal(daB.d.length, 0, "B non lo vede");
+  const inB = await sql(`select count(*) from public.stageplot_projects where user_id = '${b.uid}';`);
+  assert.equal(inB, 0, "nessun progetto è nato nell'account di B");
+});
+
+run("0101: chiavi sbagliate, inventate o con la forma giusta ma sconosciuta non entrano", async () => {
+  for (const c of [null, "", "x", "spk_corta", "ABC_" + "a".repeat(64), "spk_" + "0".repeat(64), "spk_" + "a".repeat(400)]) {
+    const r = await crea(c);
+    assert.equal(r.d.ok, false, String(c).slice(0, 20));
+    assert.equal(r.d.errore, "chiave_non_valida", String(c).slice(0, 20) + " " + JSON.stringify(r.d));
+  }
+});
+
+run("0101: una chiave revocata viene rifiutata; così una chiave il cui account non è più abilitato", async () => {
+  const a = await account("mcp-a4", s); await abilita(a.uid);
+  const k1 = await chiave(a, "da revocare");
+  const k2 = await chiave(a, "da disabilitare");
+  assert.equal((await crea(k1.chiave)).d.ok, true);
+  await rpc(env, a.tok, "mcp_chiave_revoca", { p_id: k1.id });
+  const dopo = await crea(k1.chiave);
+  assert.deepEqual([dopo.d.ok, dopo.d.errore], [false, "chiave_non_valida"], "chiave revocata");
+  const n0 = await sql(`select count(*) from public.stageplot_projects where user_id = '${a.uid}';`);
+  assert.equal((await crea(k2.chiave)).d.ok, true);
+  await psql(`delete from public.mcp_abilitati where user_id = '${a.uid}';`);
+  const fuori = await crea(k2.chiave);
+  assert.deepEqual([fuori.d.ok, fuori.d.errore], [false, "chiave_non_valida"], "account non più abilitato");
+  assert.equal(await sql(`select count(*) from public.stageplot_projects where user_id = '${a.uid}';`), n0 + 1, "nessun progetto in più dopo i rifiuti");
+});
+
+run("0101: titolo e documento: controllo minimo (tipo, scene, dimensione); la richiesta rifiutata conta nella frequenza", async () => {
+  const a = await account("mcp-a5", s); await abilita(a.uid);
+  const k = await chiave(a);
+  const casi = [
+    ["titolo_non_valido", "", doc()], ["titolo_non_valido", "   ", doc()], ["titolo_non_valido", "x".repeat(121), doc()], ["titolo_non_valido", "a\u0007b", doc()],
+    ["documento_non_valido", "ok", null], ["documento_non_valido", "ok", [1]], ["documento_non_valido", "ok", doc({ _doc: 2 })],
+    ["documento_non_valido", "ok", { _doc: 1 }], ["documento_non_valido", "ok", doc({ variants: [] })], ["documento_non_valido", "ok", doc({ variants: "x" })],
+    ["documento_non_valido", "ok", doc({ variants: Array.from({ length: 21 }, (_, i) => ({ id: "v" + i, name: "n", state: {} })) })],
+    ["documento_troppo_grande", "ok", doc({ grosso: "x".repeat(2 * 1024 * 1024 + 10) })],
+  ];
+  for (const [att, t, d] of casi) {
+    const r = await crea(k.chiave, t, d);
+    assert.equal(r.d.errore, att, `${att}: ${JSON.stringify(r.d)}`);
+  }
+  assert.equal(await sql(`select count(*) from public.stageplot_projects where user_id = '${a.uid}';`), 0, "nessun progetto creato");
+  const conta = await sql(`select coalesce(sum(n), 0) from public.mcp_uso where chiave_id = '${k.id}';`);
+  assert.equal(conta, casi.length, "anche le richieste rifiutate sono contate");
+  assert.equal((await crea(k.chiave, "venti scene", doc({ variants: Array.from({ length: 20 }, (_, i) => ({ id: "v" + i, name: "n" + i, state: {} })) }))).d.ok, true, "20 scene vanno bene");
+});
+
+run("0101: tetto di 500 progetti per account, ricontrollato nella RPC (il trigger scatta solo per authenticated)", async () => {
+  const a = await account("mcp-a6", s); await abilita(a.uid);
+  const k = await chiave(a);
+  await psql(`insert into public.stageplot_projects (user_id, title, data) select '${a.uid}', 'p' || g, '{"_doc":1}'::jsonb from generate_series(1, 499) g;`);
+  assert.equal((await crea(k.chiave, "il cinquecentesimo")).d.ok, true);
+  const r = await crea(k.chiave, "il 501");
+  assert.deepEqual([r.d.ok, r.d.errore], [false, "troppi_progetti"]);
+  await psql(`update public.stageplot_projects set deleted_at = now() where user_id = '${a.uid}' and title = 'p1';`);
+  assert.equal((await crea(k.chiave, "dopo il Cestino")).d.ok, true, "i progetti nel Cestino non contano");
+});
+
+run("0101: frequenza: oltre 60 richieste al minuto e oltre 2000 nelle ultime 24 ore la chiave viene fermata", async () => {
+  const a = await account("mcp-a7", s); await abilita(a.uid);
+  const k = await chiave(a);
+  // nella stessa transazione now() non cambia: nessun rischio di scavalcare il minuto
+  const q = await psql(`begin;
+    insert into public.mcp_uso (chiave_id, minuto, n) values ('${k.id}', date_trunc('minute', now()), 59);
+    select public.mcp_crea_progetto('${k.chiave}', 'sessantesima', '${JSON.stringify(doc())}'::jsonb)->>'ok';
+    select public.mcp_crea_progetto('${k.chiave}', 'sessantunesima', '${JSON.stringify(doc())}'::jsonb)->>'errore';
+    rollback;`);
+  assert.equal(q.code, 0, q.err);
+  assert.deepEqual(q.out.trim().split("\n").filter((l) => l && !/^(BEGIN|INSERT|ROLLBACK)/.test(l)), ["true", "troppe_richieste"]);
+  const g = await psql(`begin;
+    insert into public.mcp_uso (chiave_id, minuto, n) values ('${k.id}', now() - interval '3 hours', 1999);
+    select public.mcp_crea_progetto('${k.chiave}', 'ok', '${JSON.stringify(doc())}'::jsonb)->>'ok';
+    select public.mcp_crea_progetto('${k.chiave}', 'oltre', '${JSON.stringify(doc())}'::jsonb)->>'errore';
+    rollback;`);
+  assert.equal(g.code, 0, g.err);
+  assert.deepEqual(g.out.trim().split("\n").filter((l) => l && !/^(BEGIN|INSERT|ROLLBACK)/.test(l)), ["true", "troppe_richieste"], "tetto giornaliero (1999 + 1 = 2000 passa, la successiva è la 2001ª)");
+  // la richiesta normale, dopo, passa
+  assert.equal((await crea(k.chiave)).d.ok, true);
+});
+
+run("0101: `usata_il` si aggiorna quando la chiave viene usata", async () => {
+  const a = await account("mcp-a8", s); await abilita(a.uid);
+  const k = await chiave(a);
+  assert.equal(await sql(`select (usata_il is null) from public.mcp_chiavi where id = '${k.id}';`), true);
+  await crea(k.chiave);
+  assert.equal(await sql(`select (usata_il is not null) from public.mcp_chiavi where id = '${k.id}';`), true);
+});
+
+run("0101: le funzioni hanno search_path fisso e sono security definer; solo mcp_crea_progetto è eseguibile da anon", async () => {
+  const r = await sql(`select json_agg(json_build_object('f', p.proname, 'def', p.prosecdef, 'sp', coalesce(p.proconfig::text, ''), 'anon', has_function_privilege('anon', p.oid, 'execute'),
+      'auth', has_function_privilege('authenticated', p.oid, 'execute'), 'public', has_function_privilege('public', p.oid, 'execute')) order by p.proname)
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'mcp\\_%';`);
+  assert.deepEqual(r.map((x) => x.f), ["mcp_chiave_crea", "mcp_chiave_revoca", "mcp_chiavi_mie", "mcp_crea_progetto"]);
+  for (const x of r) {
+    assert.equal(x.def, true, x.f + " security definer");
+    assert.match(x.sp, /search_path/, x.f + " search_path fisso");
+    assert.equal(x.public, false, x.f + " non è di PUBLIC");
+    assert.equal(x.auth, true, x.f + " per authenticated");
+    assert.equal(x.anon, x.f === "mcp_crea_progetto", x.f + " anon");
+  }
+});
