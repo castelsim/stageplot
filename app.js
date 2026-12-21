@@ -6651,8 +6651,14 @@ function invitoSalvaNascondi(){ var el=document.getElementById("pdfInvitoSalva")
    Memoria locale: UNA chiave di interfaccia, `sp_invitoCasa` ("1" = mostrato, "no" = spento o fatto), tenuta all'uscita dall'account.
    HTML fuori dal disegno: mai nel PDF, nel PNG, nel progetto salvato. Nessun evento, nessuna rete. */
 var INVITO_CASA_KEY="sp_invitoCasa";
+/* UI-2 (21/12/2026): l'invito dura al massimo UN GIORNO dalla prima comparsa, anche in una sessione rimasta aperta. La chiave scrive "1@<ms>"
+   (il vecchio "1" senza ora resta com'era: «una volta sola», lo decide `gia`). Ora illeggibile = non scaduto (mai nascondere per errore). */
+function invitoCasaScaduto(valore, ora){
+  var m=/^1@(\d+)$/.exec(String(valore==null ? "" : valore)); if(!m) return false;
+  return (+ora) - (+m[1]) > 24*3600*1000;
+}
 function invitoCasaDecidi(o){   /* → "ios" | "android" | null */
-  if(!o || !o.mobile || o.standalone || o.utente || o.altrui || o.bloccato || o.pp2 || o.interrotto || o.gia) return null;
+  if(!o || !o.mobile || o.standalone || o.utente || o.altrui || o.bloccato || o.pp2 || o.interrotto || o.gia || o.scaduto) return null;
   var n=o.elementi|0;
   if(!(n>=3 || (o.esportato && n>=1))) return null;
   if(o.ios) return "ios";
@@ -6728,7 +6734,8 @@ function invitoCasaDati(){
   return { mobile:isMobile() && window.innerHeight>=500, standalone:amb.standalone, ios:amb.ios, android:amb.android,
     utente:!!(C && C.user && C.user()), altrui:foreignDoc(), bloccato:!!window.__projLocked,
     pp2:document.body.classList.contains("pp2-on"), interrotto:primoPasso2Interrotto(),
-    gia:(st==="no") || (st==="1" && !invitoCasaInSessione), elementi:(state.items||[]).length, esportato:invitoCasaEsportato };
+    gia:(st==="no") || ((st==="1" || /^1@/.test(st||"")) && !invitoCasaInSessione), scaduto:invitoCasaScaduto(st, Date.now()),
+    elementi:(state.items||[]).length, esportato:invitoCasaEsportato };
 }
 var INVITO_CASA_SVG={
   condividi:'<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10V2M5.2 4.6L8 1.8l2.8 2.8M4.5 6.5H3.8v7.2h8.4V6.5h-.7"/></svg>',
@@ -6762,13 +6769,14 @@ function invitoCasaAggiorna(){
     var k=tipo+"|"+I18N.lang;
     if(el.getAttribute("data-k")!==k){
       var h='<div class="ic-testo"><div class="ic-r1"><span class="ic-t">'+esc(uiT("invitoCasa.titolo"))+'</span>'
-        +'<button type="button" class="ic-accedi">'+esc(uiT("invitoCasa.accedi"))+'</button></div><div class="ic-r2">';
-      if(tipo==="ios") h+='<span class="ic-p"><b>1</b>'+INVITO_CASA_SVG.condividi+esc(uiT("invitoCasa.condividi"))+'</span><span class="ic-p"><b>2</b>'+INVITO_CASA_SVG.aggiungi+esc(uiT("invitoCasa.aggiungi"))+'</span>';
-      else h+='<button type="button" class="ic-installa">'+esc(uiT("invitoCasa.installa"))+'</button>';
-      h+='</div></div><button type="button" class="ic-x" aria-label="'+esc(uiT("invitoCasa.chiudi"))+'" title="'+esc(uiT("invitoCasa.chiudi"))+'">'+INVITO_CASA_SVG.chiudi+'</button>';
+        +'<button type="button" class="ic-accedi">'+esc(uiT("invitoCasa.accedi"))+'</button></div>';
+      if(tipo==="ios") h+='<div class="ic-r2"><span class="ic-p">'+INVITO_CASA_SVG.condividi+esc(uiT("invitoCasa.condividi"))+'</span><span class="ic-sep" aria-hidden="true">›</span><span class="ic-p">'+INVITO_CASA_SVG.aggiungi+esc(uiT("invitoCasa.aggiungi"))+'</span></div>';
+      h+='</div>';
+      if(tipo!=="ios") h+='<button type="button" class="ic-installa">'+esc(uiT("invitoCasa.installa"))+'</button>';   /* Android: «Installa» a destra, la fascia resta di una riga */
+      h+='<button type="button" class="ic-x" aria-label="'+esc(uiT("invitoCasa.chiudi"))+'" title="'+esc(uiT("invitoCasa.chiudi"))+'">'+INVITO_CASA_SVG.chiudi+'</button>';
       el.innerHTML=h; el.setAttribute("data-k",k);
     }
-    if(!invitoCasaInSessione){ invitoCasaInSessione=true; invitoCasaScrivi("1"); }   /* mostrato: «una volta sola» */
+    if(!invitoCasaInSessione){ invitoCasaInSessione=true; invitoCasaScrivi("1@"+Date.now()); }   /* mostrato: «una volta sola», e al massimo un giorno (UI-2) */
     document.body.classList.add("casa-on"); el.hidden=false;
   }catch(e){}
 }
@@ -12289,6 +12297,10 @@ function shapeGeom(it){
    UNKNOWN_ITEM_TYPE). FASE 2 (24–48 h dopo): cambiare il `false` in `true`. È una funzione che torna un letterale, non una
    var: una var più in basso nel file sarebbe undefined per il codice di avvio (AGENTS.md §8). I test la sostituiscono. */
 function custIngressiAttivi(){ return true; }   /* FASE 2 (14/10/2026): acceso dopo il deploy di submit-feedback (POST anonimo «elemento» → 401 verificato). Per spegnere gli ingressi: false (MAI un revert dell'app: i progetti con elementi personalizzati devono restare leggibili) */
+/* UI-2 (21/12/2026, Simone: «nascondi crea elemento»): sul TELEFONO «Crea elemento» e «Non c'è? Crealo» non si vedono (portavano solo a «Si crea dal
+   computer»). Si nasconde la VOCE: l'interruttore (custIngressiAttivi) e le guardie (custDisegnaArea, custSoloDalComputer, Modifica elemento) restano
+   come sono, e dal computer niente cambia. Gli elementi personalizzati già nel progetto si vedono, si spostano ed escono nei PDF anche dal telefono. */
+function custCreaVisibile(){ return custIngressiAttivi() && !isMobile(); }
 /* INTERRUTTORE DEI CONTORNI (16/10/2026, stesso rilascio in due fasi): FASE 1 = l'app sa leggere, disegnare ed esportare
    archi e fori, ma nessun gesto li crea (doppio clic, «Modifica contorno», Arrotonda restano spenti). Un'app vecchia che
    salva un contorno lo perde (archi dritti, fori via): prima tutti devono avere quella nuova. FASE 2 (24–48 h dopo, dopo il
@@ -29538,7 +29550,7 @@ function catRilingua(){
   function searchMatches(query){
     var nq=_deacc(String(query||"").trim());
     if(!nq) return [];
-    var m=entries.filter(function(e){ return (e._kw.indexOf(nq)>-1 || qaWordStart(e._en, nq)) && !(e.custNo && custEditorAttivo()) && !(e.custIngresso && !custIngressiAttivi()); });   /* substring su nome+categoria+alias; ogni entry una sola volta → nessun duplicato */
+    var m=entries.filter(function(e){ return (e._kw.indexOf(nq)>-1 || qaWordStart(e._en, nq)) && !(e.custNo && custEditorAttivo()) && !(e.custIngresso && !custCreaVisibile()); });   /* substring su nome+categoria+alias; ogni entry una sola volta → nessun duplicato */
     /* STESSO ordinamento della finestrella del doppio clic (qaSearch): nome che inizia con la query →
        query a inizio parola nel nome → a inizio parola in un campo forte → a metà parola → sola
        categoria. Prima la barra guardava solo "il nome contiene la query", e cercando "kb" (tastiere)
@@ -29558,7 +29570,7 @@ function catRilingua(){
     });
     m.sort(function(a,b){ return (a._rank-b._rank) || a._nname.localeCompare(b._nname); });
     if(!m.length){   /* niente di esatto: per somiglianza (refusi), ma solo fra le voci che la ricerca esatta avrebbe potuto dare */
-      var cand=entries.filter(function(e){ return !(e.custNo && custEditorAttivo()) && !(e.custIngresso && !custIngressiAttivi()); });
+      var cand=entries.filter(function(e){ return !(e.custNo && custEditorAttivo()) && !(e.custIngresso && !custCreaVisibile()); });
       var sim=ricercaPerSomiglianza(nq, cand.map(function(e){ return e._kw+" "+e._en; }), cand.map(function(e){ return e._nname; }));
       m=sim.slice(0,12).map(function(i){ return cand[i]; });
       m.simili=m.length>0; m.tipo=m.length ? sim.tipo : "";   /* parole · refuso · parziale (vedi ricercaPerSomiglianza) */
@@ -29607,7 +29619,7 @@ function catRilingua(){
   /* «Non c'è? Crealo» (13/10/2026): l'uscita della ricerca verso «Crea elemento», col nome già scritto. Nell'editor no
      (non si crea un elemento dentro un altro), né dove non si scrive. Sul telefono c'è: dice che si fa dal computer. */
   function crealoBtn(dove, testo, fondo){
-    if(!custIngressiAttivi() || custEditorAttivo() || custSolaLettura()) return;   /* fase 1 del rilascio: nessuno crea ancora */
+    if(!custCreaVisibile() || custEditorAttivo() || custSolaLettura()) return;   /* fase 1 del rilascio: nessuno crea ancora; telefono: si crea dal computer, la voce non c'è (UI-2) */
     var b=document.createElement("button"); b.type="button"; b.className=fondo ? "btn cust-crealo cust-crealo-fondo" : "btn cust-crealo";
     b.innerHTML=CUST_ICON+custCrealoHtml(testo);
     b.addEventListener("click", function(){ endCatSearch(); closeMobileDrawers(); custDisegnaArea(custNomeDaRicerca(testo)); });
@@ -53509,8 +53521,8 @@ function maybeAskStageSize(explicit){
     }
     bodyEl.innerHTML=
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">'+
-        '<span style="color:var(--text-2);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Connesso come <strong style="color:var(--text)">'+esc(cloudUser.email||"")+'</strong></span>'+
-        '<button id="cloudSignout" style="border:1px solid var(--border-strong);background:var(--surface);color:var(--text);border-radius:7px;padding:5px 11px;cursor:pointer;white-space:nowrap">Esci</button>'+
+        '<span class="cloudWho">Connesso come <strong>'+esc(cloudUser.email||"")+'</strong></span>'+
+        '<button id="cloudSignout" class="cloudSignout">Esci</button>'+
       '</div>'+
       '<p style="color:var(--text-3);font-size:12px;margin:0 0 8px">I tuoi progetti si salvano online automaticamente mentre lavori (V. stato accanto al nome del progetto).</p>'+
       ((cloudProjects.length+cloudCestino.length)>=PROGETTI_RICERCA_MIN ? '<input type="search" id="cloudCerca" class="cloudCerca" placeholder="Cerca per titolo…" aria-label="Cerca un progetto per titolo" autocomplete="off" value="'+esc(cloudCerca)+'">' : '')+
