@@ -160,7 +160,7 @@ Deno.test("il database rifiuta la chiave → 401; limite di frequenza → 429 co
   const a = finto({ ok: false, errore: "chiave_non_valida" });
   const r1 = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" })), a.deps);
   assertEquals(r1.status, 401);
-  assertEquals(r1.headers.get("www-authenticate"), SFIDA_ATTESA);
+  assertEquals(r1.headers.get("www-authenticate"), 'Bearer error="invalid_token"');   // chiave respinta: niente resource_metadata, il client non avvia l'OAuth
   await r1.body?.cancel();
   const b = finto({ ok: false, errore: "troppe_richieste" });
   const r2 = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" })), b.deps);
@@ -322,7 +322,7 @@ Deno.test("elenco e lettura: chiave rifiutata → 401, troppe richieste → 429,
     const a = fintoLettura({ ok: false, errore: "chiave_non_valida" }, { ok: false, errore: "chiave_non_valida" });
     const r1 = await gestisciMcp(post(chiama(cosa, args)), a.deps);
     assertEquals(r1.status, 401, cosa);
-    assertEquals(r1.headers.get("www-authenticate"), SFIDA_ATTESA);
+    assertEquals(r1.headers.get("www-authenticate"), 'Bearer error="invalid_token"');
     await r1.body?.cancel();
     const b = fintoLettura({ ok: false, errore: "troppe_richieste" }, { ok: false, errore: "troppe_richieste" });
     const r2 = await gestisciMcp(post(chiama(cosa, args)), b.deps);

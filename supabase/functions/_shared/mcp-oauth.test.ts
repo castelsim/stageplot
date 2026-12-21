@@ -1,6 +1,6 @@
-import { assert, assertEquals, assertRejects, assertStringIncludes } from "jsr:@std/assert@1";
+import { assert, assertEquals, assertRejects, assertStringIncludes, assertThrows } from "jsr:@std/assert@1";
 import {
-  type ChiaveJwk, controllaPerInsert, creaProgettoUtente, fornitoreJwks, metadataRisorsa, PERCORSO_METADATA, RISORSA_MCP, SFIDA_401, URL_METADATA,
+  type ChiaveJwk, controllaPerInsert, creaProgettoUtente, fornitoreJwks, leggiClientAmmessi, metadataRisorsa, sessioneViva, sessioneVivaDaStato, utenteAbilitato, PERCORSO_METADATA, RISORSA_MCP, SFIDA_401, SFIDA_401_TOKEN, URL_METADATA,
   verificaTokenUtente,
 } from "./mcp-oauth.ts";
 import { type Deps, type DepsUtente, gestisciMcp } from "./mcp-server.ts";
@@ -137,6 +137,7 @@ Deno.test("metadata: `resource` è IDENTICO all'URL del server e la sfida 401 pu
   assert(m.scopes_supported.length > 0 && m.resource_name);
   assertEquals(new URL(URL_METADATA).origin + "/", m.resource, "l'indirizzo dei metadata sta sullo stesso server");
   assertEquals(SFIDA_401, `Bearer resource_metadata="https://mcp.stageplot.it${PERCORSO_METADATA}"`);
+  assertEquals(SFIDA_401_TOKEN, `Bearer error="invalid_token", resource_metadata="https://mcp.stageplot.it${PERCORSO_METADATA}"`);
 });
 
 // ─────────────────────────────────────────────────────────────────────────────────── il gestore, con il token utente
@@ -188,7 +189,7 @@ Deno.test("token rifiutato (client_id mancante, scaduto, firma): 401 con la stes
     const { deps, log, chiamate } = ambiente();
     const r = await gestisciMcp(post(lista, t), deps);
     assertEquals(r.status, 401);
-    assertEquals(r.headers.get("www-authenticate"), SFIDA_401);
+    assertEquals(r.headers.get("www-authenticate"), SFIDA_401_TOKEN);
     const corpo = await r.text();
     assert(!corpo.includes(t) && !log.join("\n").includes(t) && !log.join("\n").includes(t.split(".")[1]), "il token non si riporta");
     assertEquals(chiamate, { chiave: 0, sessione: 0, abilitato: 0 }, "nessuna chiamata a rete dopo un token rifiutato");
@@ -242,7 +243,7 @@ Deno.test("sessione revocata (App collegate → Revoca): 401 subito, anche se il
   const { deps, salvate } = ambiente({ viva: false });
   const r = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" }), await token()), deps);
   assertEquals(r.status, 401);
-  assertEquals(r.headers.get("www-authenticate"), SFIDA_401);
+  assertEquals(r.headers.get("www-authenticate"), SFIDA_401_TOKEN);
   assertEquals(salvate.length, 0);
 });
 Deno.test("account non abilitato al connettore: 403, nulla viene scritto", async () => {
@@ -262,7 +263,7 @@ Deno.test("token rifiutato dall'API del database (JWT scaduto lì): 401, non un 
   const { deps } = ambiente({ esito: { ok: false, errore: "chiave_non_valida" } });
   const r = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" }), await token()), deps);
   assertEquals(r.status, 401);
-  assertEquals(r.headers.get("www-authenticate"), SFIDA_401);
+  assertEquals(r.headers.get("www-authenticate"), SFIDA_401_TOKEN);
 });
 Deno.test("tetto dei 500 progetti con token utente: messaggio chiaro, nessun 401", async () => {
   const { deps } = ambiente({ esito: { ok: false, errore: "troppi_progetti" } });
@@ -374,4 +375,60 @@ Deno.test("creaProgettoUtente: un documento non valido non arriva al database", 
   const { cliente, viste } = clienteFinto({ data: { id: ID }, error: null });
   assertEquals((await creaProgettoUtente(cliente, UID_A, "", DOC)).errore, "titolo_non_valido");
   assertEquals(viste.length, 0);
+});
+
+// ─────────────────────────────────────────────────────────────────────────────────── C3: la logica di index.ts, ora provabile
+Deno.test("sessioneVivaDaStato: 200 viva; 401 e 403 chiusa; ogni altro stato è un guasto (lancia, mai «viva»)", () => {
+  assertEquals(sessioneVivaDaStato(200), true);
+  assertEquals(sessioneVivaDaStato(401), false);
+  assertEquals(sessioneVivaDaStato(403), false);
+  for (const st of [204, 400, 404, 429, 500, 502, 503]) assertThrows(() => sessioneVivaDaStato(st), Error, "auth");
+});
+Deno.test("sessioneViva: chiede /user al server Auth col token e la chiave pubblica; rete giù → lancia", async () => {
+  let visto: { url: string; auth: string | null; apikey: string | null } | null = null;
+  const f = (stato: number) => (url: string, init: RequestInit) => {
+    const h = new Headers(init.headers);
+    visto = { url, auth: h.get("authorization"), apikey: h.get("apikey") };
+    return Promise.resolve({ status: stato, body: null });
+  };
+  assertEquals(await sessioneViva(f(200), ISS, "pub", "tok"), true);
+  assertEquals(visto, { url: ISS + "/user", auth: "Bearer tok", apikey: "pub" });
+  assertEquals(await sessioneViva(f(403), ISS, "pub", "tok"), false);
+  await assertRejects(() => sessioneViva(f(500), ISS, "pub", "tok"));
+  await assertRejects(() => sessioneViva(() => Promise.reject(new Error("rete")), ISS, "pub", "tok"));
+});
+Deno.test("leggiClientAmmessi: spazi, virgole doppie e vuoto", () => {
+  assertEquals(leggiClientAmmessi(" a , b,,c ,"), ["a", "b", "c"]);
+  assertEquals(leggiClientAmmessi("a"), ["a"]);
+  assertEquals(leggiClientAmmessi(""), []);
+  assertEquals(leggiClientAmmessi(" , ,"), []);
+  assertEquals(leggiClientAmmessi(undefined), []);
+  assertEquals(leggiClientAmmessi(null), []);
+});
+const clienteAbilitati = (esito: { data: { user_id?: unknown } | null; error: unknown }) => {
+  const visto: string[] = [];
+  const c = {
+    from: (t: string) => { visto.push("from:" + t); return {
+      select: (col: string) => { visto.push("select:" + col); return {
+        eq: (k: string, v: string) => { visto.push(`eq:${k}=${v}`); return { maybeSingle: () => Promise.resolve(esito) }; },
+      }; },
+    }; },
+  };
+  return { c, visto };
+};
+Deno.test("utenteAbilitato: vale solo la riga del PROPRIO uid; riga di un altro uid o assente = no; errore = lancia", async () => {
+  const ok = clienteAbilitati({ data: { user_id: UID_A }, error: null });
+  assertEquals(await utenteAbilitato(ok.c, UID_A), true);
+  assertEquals(ok.visto, ["from:mcp_abilitati", "select:user_id", "eq:user_id=" + UID_A]);
+  assertEquals(await utenteAbilitato(clienteAbilitati({ data: { user_id: UID_B }, error: null }).c, UID_A), false, "riga di un altro account");
+  assertEquals(await utenteAbilitato(clienteAbilitati({ data: null, error: null }).c, UID_A), false);
+  await assertRejects(() => utenteAbilitato(clienteAbilitati({ data: null, error: { code: "x" } }).c, UID_A));
+  await assertRejects(() => utenteAbilitato(clienteAbilitati({ data: { user_id: UID_A }, error: { code: "x" } }).c, UID_A), Error, "db");
+});
+Deno.test("D4: i 401 si leggono dal browser (Expose-Headers con www-authenticate) e la chiave respinta non porta resource_metadata", async () => {
+  const { deps } = ambiente();
+  const r = await gestisciMcp(post(lista, null, { Origin: "https://claude.ai" }), deps);
+  assertEquals(r.status, 401);
+  assertStringIncludes((r.headers.get("access-control-expose-headers") ?? "").toLowerCase(), "www-authenticate");
+  await r.body?.cancel();
 });

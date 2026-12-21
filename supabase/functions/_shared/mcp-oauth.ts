@@ -145,6 +145,43 @@ export function metadataRisorsa(authServer: string) {
 
 /** Il valore dell'intestazione `WWW-Authenticate` dei 401. */
 export const SFIDA_401 = `Bearer resource_metadata="${URL_METADATA}"`;
+/** Credenziale presente ma respinta (token scaduto, revocato, non nostro): RFC 6750 §3 vuole `error="invalid_token"`; il client capisce che deve rifare il login. */
+export const SFIDA_401_TOKEN = `Bearer error="invalid_token", resource_metadata="${URL_METADATA}"`;
+/** Chiave `spk_…` respinta: `invalid_token` ma SENZA `resource_metadata`, così un client con chiave sbagliata non avvia il flusso OAuth. */
+export const SFIDA_401_CHIAVE = 'Bearer error="invalid_token"';
+
+// ───────────────────────────────────────────────────────────────────────────────── logica di sicurezza di `mcp/index.ts`, con rete e database iniettati
+/** Che cosa dice il server Auth (`GET /auth/v1/user`) della sessione del token: 200 viva; 401/403 chiusa o revocata; ogni altro stato è un guasto (lancia → 503, mai «viva» per sbaglio). */
+export function sessioneVivaDaStato(status: number): boolean {
+  if (status === 200) return true;
+  if (status === 401 || status === 403) return false;
+  throw new Error("auth");
+}
+/** Chiede al server Auth se la sessione del token esiste ancora: una revoca da «App collegate» vale subito, non alla scadenza del JWT. */
+export async function sessioneViva(
+  fetchFn: (url: string, init: RequestInit) => Promise<{ status: number; body?: { cancel: () => Promise<void> } | null }>,
+  authServer: string, chiavePubblica: string, token: string,
+): Promise<boolean> {
+  const r = await fetchFn(authServer + "/user", { headers: { Authorization: "Bearer " + token, apikey: chiavePubblica }, signal: AbortSignal.timeout(5000) });
+  await r.body?.cancel();
+  return sessioneVivaDaStato(r.status);
+}
+/** `MCP_OAUTH_CLIENT_IDS`: elenco separato da virgole; spazi e voci vuote si scartano; vuota o assente = nessun client ammesso. */
+export function leggiClientAmmessi(valore: string | undefined | null): string[] {
+  return (valore ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+}
+/** La parte del client Supabase che serve a leggere la propria riga di `mcp_abilitati` (sotto RLS, col token dell'utente). */
+export type ClienteSelect = {
+  from: (t: string) => {
+    select: (c: string) => { eq: (k: string, v: string) => { maybeSingle: () => PromiseLike<{ data: { user_id?: unknown } | null; error: unknown }> } };
+  };
+};
+/** L'account è abilitato solo se la riga letta è la SUA: un errore lancia (503), una riga di un altro uid non vale. */
+export async function utenteAbilitato(cliente: ClienteSelect, uid: string): Promise<boolean> {
+  const { data, error } = await cliente.from("mcp_abilitati").select("user_id").eq("user_id", uid).maybeSingle();
+  if (error) throw new Error("db");
+  return data?.user_id === uid;
+}
 
 // ───────────────────────────────────────────────────────────────────────────────── scrivere come l'utente (sotto RLS)
 /** La parte del client Supabase che serve: `from(t).insert(r).select(c).single()`. Il client è creato con il token DELL'UTENTE e la chiave pubblica. */

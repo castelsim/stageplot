@@ -20,7 +20,7 @@
 import { createMcpHandler, McpServer } from "npm:@modelcontextprotocol/server@2.6.0";
 import { z } from "npm:zod@4.6.7";
 import { leggiCorpoLimitato } from "./corpo-limitato.ts";
-import { type EsitoCrea, type EsitoToken, FORMA_JWT, metadataRisorsa, PERCORSO_METADATA, SFIDA_401 } from "./mcp-oauth.ts";
+import { type EsitoCrea, type EsitoToken, FORMA_JWT, metadataRisorsa, PERCORSO_METADATA, SFIDA_401, SFIDA_401_CHIAVE, SFIDA_401_TOKEN } from "./mcp-oauth.ts";
 import { CATALOGO, cercaTipi, costruisciDocumento, LIMITI, linkProgetto, pulisciTesto } from "./mcp-documento.ts";
 
 export const MAX_CORPO = 256 * 1024;
@@ -72,7 +72,7 @@ const cors = (origin: string | null): Record<string, string> =>
       "Access-Control-Allow-Origin": origin,
       "Access-Control-Allow-Headers": "authorization, content-type, accept, mcp-protocol-version, mcp-method, mcp-name, x-client-info",
       "Access-Control-Allow-Methods": "POST, OPTIONS",
-      "Access-Control-Expose-Headers": "mcp-protocol-version",
+      "Access-Control-Expose-Headers": "mcp-protocol-version, www-authenticate, mcp-session-id",
       "Vary": "Origin",
     }
     : { "Vary": "Origin" };
@@ -109,7 +109,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function erroreRpc(r: { ok?: boolean; errore?: string } | null | undefined, segnali: { rifiutata: boolean; troppe: boolean }, predefinito: string) {
   if (r?.errore === "chiave_non_valida") { segnali.rifiutata = true; return errore("Chiave non valida, scaduta o revocata."); }
   if (r?.errore === "troppe_richieste") { segnali.troppe = true; return errore("Troppe richieste: riprova fra un minuto."); }
-  if (r?.errore === "non_trovato") return errore("Progetto non trovato (non esiste, è nel Cestino o non è di chi ha dato la chiave).");
+  if (r?.errore === "non_trovato") return errore("Progetto non trovato (non esiste, è nel Cestino o non è del tuo account).");
   return errore(predefinito);
 }
 
@@ -163,7 +163,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
 
   server.registerTool("crea_progetto", {
     title: "Crea un progetto",
-    description: "Crea un progetto NUOVO su stageplot.it nell'account di chi ha dato la chiave, con una scena, il palco e al massimo " +
+    description: "Crea un progetto NUOVO su stageplot.it nell'account di chi ti ha collegato (la chiave personale o l'accesso con stageplot.it), con una scena, il palco e al massimo " +
       `${LIMITI.elementi} elementi. Non modifica né cancella nulla di esistente. Risponde con il link che apre il progetto nell'editor: ` +
       "il PDF si scarica da lì. Coordinate in cm; l'origine è l'angolo in alto a sinistra del palco visto dalla platea.",
     inputSchema: z.object({
@@ -187,7 +187,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       return testo({
         id: r.id, titolo: r.titolo ?? c.titolo, link: linkProgetto(r.id), elementi_creati: c.creati,
         ...(c.avvisi.length ? { avvisi: c.avvisi } : {}),
-        nota: "Apri il link con l'account di chi ha creato la chiave: il progetto sta nei suoi «I miei progetti».",
+        nota: "Apri il link con il tuo account stageplot.it: il progetto sta in «I miei progetti».",
       });
     }
     if (r?.errore === "chiave_non_valida" || r?.errore === "troppe_richieste") return erroreRpc(r, segnali, "");
@@ -198,7 +198,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
 
   server.registerTool("elenco_progetti", {
     title: "Elenco dei progetti",
-    description: "Elenca al massimo 50 progetti dell'account di chi ha dato la chiave (non quelli nel Cestino), dal più recente: id, titolo, date, " +
+    description: "Elenca al massimo 50 progetti dell'account collegato con la chiave personale (non quelli nel Cestino), dal più recente: id, titolo, date, " +
       "se è bloccato e il link che lo apre nell'editor. Con `cerca` filtra per parole del titolo. Sola lettura. " + AVVISO_DATI,
     inputSchema: z.object({ cerca: z.string().max(60).optional().describe("parole da cercare nel titolo (testo semplice)") }),
     annotations: { title: "Elenco dei progetti", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -222,7 +222,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
 
   server.registerTool("leggi_progetto", {
     title: "Leggi un progetto",
-    description: "Legge un progetto dell'account di chi ha dato la chiave: palco, scene ed elementi (tipo, etichetta, posizione e misure in cm), " +
+    description: "Legge un progetto dell'account collegato con la chiave personale: palco, scene ed elementi (tipo, etichetta, posizione e misure in cm), " +
       "più `aggiornato_il` (serve per le modifiche future). Mai contatti, note, planimetria, canali né link di condivisione. Al massimo 20 scene e " +
       "300 elementi per scena (`elementi_totali` dice quanti ce ne sono). Sola lettura. " + AVVISO_DATI,
     inputSchema: z.object({ id: z.string().describe("id del progetto, da elenco_progetti (formato uuid)") }),
@@ -273,8 +273,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
 }
 
 /** Il 401 di ogni richiesta senza credenziali valide: la sfida porta l'indirizzo dei metadata (RFC 9728 §5.1), da cui il client avvia il login. */
-const non401 = (messaggio: string, origin: string | null) =>
-  risposta(401, { code: -32001, message: messaggio }, { "WWW-Authenticate": SFIDA_401 }, origin);
+const non401 = (messaggio: string, origin: string | null, sfida: string = SFIDA_401) =>
+  risposta(401, { code: -32001, message: messaggio }, { "WWW-Authenticate": sfida }, origin);
 
 export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
   const origin = req.headers.get("origin");
@@ -304,14 +304,14 @@ export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
       esito = await deps.utente.verifica(credenziale);
       if (!esito.ok) {
         deps.log?.("mcp: token rifiutato (" + esito.motivo + ")");
-        return non401("Token non valido, scaduto o non emesso per questo connettore", origin);
+        return non401("Token non valido, scaduto o non emesso per questo connettore", origin, SFIDA_401_TOKEN);
       }
       [viva, abilitato] = await Promise.all([deps.utente.sessioneViva(credenziale), deps.utente.abilitato(credenziale, esito.uid)]);
     } catch (e) {
       deps.log?.("mcp: autenticazione non disponibile: " + (e instanceof Error ? e.name : "?"));
       return risposta(503, { code: -32003, message: "Autenticazione non raggiungibile: riprova fra poco" }, { "Retry-After": "5" }, origin);
     }
-    if (!viva) return non401("Sessione chiusa o revocata", origin);
+    if (!viva) return non401("Sessione chiusa o revocata", origin, SFIDA_401_TOKEN);
     if (!abilitato) return risposta(403, { code: -32004, message: "Questo account non è ancora abilitato al connettore stageplot.it" }, {}, origin);
     accesso = { tipo: "utente", token: credenziale, uid: esito.uid };
   }
@@ -337,7 +337,7 @@ export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
     deps.log?.("mcp: errore SDK: " + (e instanceof Error ? e.name : "?"));
     return risposta(500, { code: -32603, message: "Errore interno" }, {}, origin);
   }
-  if (segnali.rifiutata) return non401(accesso.tipo === "chiave" ? "Chiave non valida o revocata" : "Token non valido o scaduto", origin);
+  if (segnali.rifiutata) return accesso.tipo === "chiave" ? non401("Chiave non valida o revocata", origin, SFIDA_401_CHIAVE) : non401("Token non valido o scaduto", origin, SFIDA_401_TOKEN);
   if (segnali.troppe) return risposta(429, { code: -32002, message: "Troppe richieste" }, { "Retry-After": "60" }, origin);
   const h = new Headers(res.headers);
   for (const [k, v] of Object.entries(cors(origin))) h.set(k, v);

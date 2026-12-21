@@ -12,7 +12,7 @@
 // Con il token utente la funzione lavora come l'utente, sotto RLS, con la chiave pubblica del sito: mai la service role.
 import { createClient } from "jsr:@supabase/supabase-js@2.108.2";
 import { type EsitoElenco, type EsitoLeggi, type EsitoRpc, gestisciMcp } from "../_shared/mcp-server.ts";
-import { type ChiaveJwk, creaProgettoUtente, fornitoreJwks, verificaTokenUtente } from "../_shared/mcp-oauth.ts";
+import { type ChiaveJwk, type ClienteSelect, creaProgettoUtente, fornitoreJwks, leggiClientAmmessi, sessioneViva, utenteAbilitato, verificaTokenUtente } from "../_shared/mcp-oauth.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -21,7 +21,7 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_AN
 const urlProgetto = Deno.env.get("SUPABASE_URL")!;
 const chiavePubblica = Deno.env.get("SUPABASE_ANON_KEY")!;
 const authServer = urlProgetto + "/auth/v1";
-const clientIdAmmessi = (Deno.env.get("MCP_OAUTH_CLIENT_IDS") ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+const clientIdAmmessi = leggiClientAmmessi(Deno.env.get("MCP_OAUTH_CLIENT_IDS"));
 
 const jwks = fornitoreJwks(async () => {
   const r = await fetch(authServer + "/.well-known/jwks.json", { signal: AbortSignal.timeout(5000) });
@@ -41,18 +41,8 @@ Deno.serve((req) =>
       authServer,
       verifica: (token) => verificaTokenUtente(token, { issuer: authServer, clientIdAmmessi, chiave: jwks }),
       // il server Auth controlla che la sessione del token esista ancora: una revoca da «App collegate» vale subito, non alla scadenza del JWT
-      sessioneViva: async (token) => {
-        const r = await fetch(authServer + "/user", { headers: { Authorization: "Bearer " + token, apikey: chiavePubblica }, signal: AbortSignal.timeout(5000) });
-        await r.body?.cancel();
-        if (r.status === 200) return true;
-        if (r.status === 401 || r.status === 403) return false;
-        throw new Error("auth");
-      },
-      abilitato: async (token, uid) => {
-        const { data, error } = await comeUtente(token).from("mcp_abilitati").select("user_id").eq("user_id", uid).maybeSingle();
-        if (error) throw new Error("db");
-        return data?.user_id === uid;
-      },
+      sessioneViva: (token) => sessioneViva(fetch, authServer, chiavePubblica, token),
+      abilitato: (token, uid) => utenteAbilitato(comeUtente(token) as unknown as ClienteSelect, uid),
       creaProgetto: (token, uid, titolo, documento) => creaProgettoUtente(comeUtente(token), uid, titolo, documento),
     },
     creaProgetto: async (chiave, titolo, documento) => {
