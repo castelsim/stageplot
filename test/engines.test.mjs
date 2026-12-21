@@ -3270,7 +3270,7 @@ t("sink dinamici: chiavi cavo codificate e nessun handler/selector costruito da 
   ok(!/data-cab="'\+(?:l\.key|selCab)\+/.test(appjs), "nessuna chiave cavo interpolata senza esc");
   ok(!appjs.includes('onclick="window.__fixStagebox'), "nessun inline handler con ID stagebox");
   ok(!/querySelector\([^\n]*data-mus[^\n]*x\.id/.test(appjs), "nessun selector dinamico per ID musicista");
-  ok(/function saveProject\(onSaved, silent, lockHeld\)\{\s*\/\*[^]*?if\(window\.__docLoadBlocked\)/.test(appjs),
+  ok(/function saveProject\(onSaved, silent, lockHeld(?:, riprese)?\)\{\s*\/\*[^]*?if\(window\.__docLoadBlocked\)/.test(appjs),
     "il salvataggio cloud manuale rispetta il blocco documento");
   const copyFlow = appjs.slice(appjs.indexOf("function completeCopyFromToken"), appjs.indexOf("function loadProjects"));
   ok(!/cloudCurrentId=null[^]*importProject/.test(copyFlow),
@@ -12383,6 +12383,7 @@ t("I2: un modello posato dalla ricerca rapida vicino a un angolo resta dentro il
 /* I3 — uscita dall'account in un'altra scheda con l'editor aperto */
 t("I3: uscita dall'account da un'altra scheda con l'editor aperto: si chiude senza rimettere il progetto dell'account", () => conUscitaSandbox(() => {
   A.loadDoc({ titolo: "Progetto dell'account", items: [{ id: "i1", type: "cantante", x: 350, y: 330 }], inputs: [], outputs: [] });
+  A.__cloudNeedsFlush = () => false; A.__bootCloudPending = false;   /* tutto già online: senza lavoro in sospeso l'editor si chiude (con lavoro in sospeso NON si azzera: prova «Crea elemento APERTO» più sotto) */
   ok(A.custEditorApri(C1_R, { includi: true }), "editor aperto");
   eq(A.uscitaDaAltraScheda(), true, "gestito");
   eq(A.custEditorAttivo(), false, "l'editor è chiuso");
@@ -28374,6 +28375,7 @@ function conUscitaSandbox(fn) {
     invito: A.__invitoAccesso, flush: A.flushCloudAutosave, needs: A.__cloudNeedsFlush, conf: A.confirmDialog,
     blocked: A.__docLoadBlocked, locked: A.__projLocked, doc: A.docToJSON(), toast: A.__toast };
   A.__consultMode = false; A.__docLoadBlocked = null; A.__projLocked = false; A.__invitoAccesso = null; A.__toast = () => {};
+  A.uidAccountNoto = null;   /* l'ultimo account visto non passa da una prova all'altra */
   A.document = { body: { classList: { contains: () => false, add() {}, remove() {} } }, getElementById: () => null };
   A.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => null };
   try { return fn(); } finally {
@@ -28381,7 +28383,7 @@ function conUscitaSandbox(fn) {
     A.localStorage = old.storage; A.document = old.document; A.__cloud = old.cloud; A.__consultMode = old.consult;
     A.__invitoAccesso = old.invito; A.flushCloudAutosave = old.flush; A.__cloudNeedsFlush = old.needs; A.confirmDialog = old.conf;
     A.__docLoadBlocked = old.blocked; A.__projLocked = old.locked; A.__toast = old.toast;
-    A.localExpectedRevision = null; A.__localConflict = false;
+    A.localExpectedRevision = null; A.__localConflict = false; A.uidAccountNoto = null;
     A.loadDoc(JSON.parse(old.doc));
   }
 }
@@ -28448,6 +28450,267 @@ t("uscita: prima si salva online quello che manca; se non si può, si chiede (Re
   A.preparaUscita((ok) => { esito = ok; });
   eq(esito, true, "Esci comunque");
 }));
+
+/* ===== SALVATAGGIO A1 (20/12/2026): perdita di lavoro con più schede, punti di ripristino, falsi conflitti ===== */
+const slotAltra = (pending, rev = "altra:1:x") => JSON.stringify({ titolo: "Progetto", _local: { cloudId: "p-1", cloudPending: pending, localRevision: rev } });
+t("A1-01 uscita: un'altra scheda ha modifiche non ancora online → le si chiede di salvare e si aspetta; se ci riesce si esce senza domande", () => conUscitaSandbox(() => {
+  const vecchioTO = A.setTimeout, chieste = []; let giri = 0, esito;
+  const ls = mappaStorage({ stageplot_v1: slotAltra(true) }); const scritte = [];
+  const setIt = ls.setItem; ls.setItem = (k, v) => { scritte.push(k); setIt(k, v); };
+  A.localStorage = ls; A.localExpectedRevision = "mia:1:y";
+  A.confirmDialog = (o) => { chieste.push(o); return risposta(false); };
+  A.__cloudNeedsFlush = () => false;
+  A.setTimeout = (f) => { giri++; if (giri === 3) ls.setItem("stageplot_v1", slotAltra(false, "altra:2:x")); f(); return 0; };   /* l'altra scheda salva al terzo giro */
+  try {
+    A.preparaUscita((ok) => { esito = ok; });
+    ok(scritte.includes("sp_uscita_prepara"), "il segnale «salva ora» parte verso le altre schede");
+    eq([esito, chieste.length], [true, 0], "salvato in tempo: si esce senza domande");
+    ok(giri >= 3 && giri < 10, "ha aspettato qualche giro, non tutto il tempo (" + giri + ")");
+  } finally { A.setTimeout = vecchioTO; }
+}));
+t("A1-01 uscita: l'altra scheda non riesce a salvare → una domanda sola («Resta» ferma l'uscita, «Esci comunque» la lascia andare)", () => conUscitaSandbox(() => {
+  const vecchioTO = A.setTimeout, chieste = []; let esito, risp = false;
+  A.localStorage = mappaStorage({ stageplot_v1: slotAltra(true) }); A.localExpectedRevision = "mia:1:y";
+  A.confirmDialog = (o) => { chieste.push(o); return risposta(risp); };
+  A.__cloudNeedsFlush = () => false; A.setTimeout = (f) => { f(); return 0; };
+  try {
+    A.preparaUscita((ok) => { esito = ok; });
+    eq([esito, chieste.length], [false, 1], "Resta");
+    ok(/altra scheda/i.test(chieste[0].message) && /non ancora online/.test(chieste[0].message) && /punto di ripristino/.test(chieste[0].message), "dice cosa succede: «" + chieste[0].message.slice(0, 60) + "…»");
+    risp = true; A.preparaUscita((ok) => { esito = ok; });
+    eq(esito, true, "Esci comunque");
+    /* il lavoro in sospeso è di QUESTA scheda (stessa revisione): non è «un'altra scheda», lo guarda già il suo flush */
+    A.localStorage = mappaStorage({ stageplot_v1: slotAltra(true, "mia:1:y") }); chieste.length = 0;
+    A.preparaUscita((ok) => { esito = ok; });
+    eq([esito, chieste.length], [true, 0], "il pending proprio non conta come «altra scheda»");
+    /* l'altra scheda non ha niente in sospeso */
+    A.localStorage = mappaStorage({ stageplot_v1: slotAltra(false) });
+    A.preparaUscita((ok) => { esito = ok; });
+    eq([esito, chieste.length], [true, 0], "altra scheda al sicuro: niente domande");
+  } finally { A.setTimeout = vecchioTO; }
+}));
+t("A1-01 uscita da un'altra scheda: se QUESTA scheda ha modifiche non ancora online le conserva in un punto di ripristino e lo dice; se non riesce non azzera niente", () => conUscitaSandbox(() => {
+  const ls = mappaStorage({}); A.localStorage = ls;
+  A.loadDoc({ titolo: "Concerto di prova", items: [{ id: "a1", type: "cantante", x: 300, y: 300, rot: 0, label: "Voce" }], inputs: [], outputs: [] });
+  A.__cloudNeedsFlush = () => true;
+  const vecchiaS = A.saveVersion; let toasts = [];
+  A.__toast = (m) => toasts.push(m);
+  /* a) il punto di ripristino non si può creare: il documento resta aperto, nessun invito, avviso */
+  A.saveVersion = () => false;
+  eq(A.uscitaDaAltraScheda(), false, "non gestita");
+  eq(A.state.titolo, "Concerto di prova", "il documento è ancora lì");
+  ok(toasts.length === 1, "l'utente è avvisato");
+  A.saveVersion = vecchiaS; toasts = [];
+  /* b) tutto bene: punto creato (tipo «conflitto»), memoria azzerata, invito con la nota */
+  eq(A.uscitaDaAltraScheda(), true, "gestita");
+  const vs = JSON.parse(ls.getItem("stageplot_versions") || "[]");
+  eq([vs.length, vs[0] && vs[0].tipo], [1, "conflitto"], "un punto di ripristino con le modifiche");
+  ok(/Concerto di prova/.test(vs[0].data), "contiene il progetto");
+  eq(A.state.titolo, "", "poi la memoria si azzera");
+  eq(A.__invitoAccesso, "uscita", "invito mostrato");
+  /* c) niente in sospeso: nessun punto */
+  ls.removeItem("stageplot_versions");
+  A.loadDoc({ titolo: "Altro", items: [{ id: "a1", type: "cantante", x: 300, y: 300, rot: 0, label: "Voce" }], inputs: [], outputs: [] });
+  A.__cloudNeedsFlush = () => false; A.__bootCloudPending = false;
+  eq(A.uscitaDaAltraScheda(), true, "gestita");
+  eq(ls.getItem("stageplot_versions"), null, "nessun punto se tutto è già online");
+}));
+t("A1-02 firma canonica: prova di COMPORTAMENTO (chiavi in ordine diverso = uguale; array riordinato, null/assente, \"1\"/1, titolo diverso = diversi)", () => {
+  const f = (d, v) => A.contenutoCanonico(d, v);
+  const base = { titolo: "Prova", stage: { w: 1000, d: 800 }, items: [{ id: "a", x: 1, y: 2, label: "Voce" }, { id: "b", x: 3, y: 4, label: "Chitarra" }], inputs: [{ n: 1, nome: "Voce" }] };
+  const f0 = f(base, "v");
+  ok(typeof f0 === "string" && f0.length > 0, "la firma esiste");
+  eq(f(base, "v"), f0, "stesso documento = stessa firma");
+  /* chiavi in ordine diverso, a ogni livello (jsonb non conserva l'ordine): UGUALE */
+  const rimescolato = { inputs: [{ nome: "Voce", n: 1 }], items: [{ label: "Voce", y: 2, x: 1, id: "a" }, { label: "Chitarra", y: 4, x: 3, id: "b" }], stage: { d: 800, w: 1000 }, titolo: "Prova" };
+  eq(f(rimescolato, "v"), f0, "chiavi in ordine diverso (anche annidate) = UGUALE");
+  /* tutto ciò che cambia il contenuto: DIVERSO */
+  const diverso = (d, perche, v = "v") => ok(f(d, v) !== f0, perche);
+  diverso({ ...base, items: [base.items[1], base.items[0]] }, "array riordinato = DIVERSO (l'ordine degli elementi conta)");
+  diverso({ ...base, items: [base.items[0]] }, "un elemento in meno = DIVERSO");
+  diverso({ ...base, titolo: "Altro" }, "titolo diverso = DIVERSO");
+  diverso({ ...base, items: [{ ...base.items[0], x: "1" }, base.items[1]] }, "\"1\" contro 1 = DIVERSO");
+  diverso({ ...base, items: [{ ...base.items[0], label: null }, base.items[1]] }, "null contro valore = DIVERSO");
+  const senzaLabel = { ...base.items[0] }; delete senzaLabel.label;
+  const conNull = { ...base.items[0], label: null };
+  ok(f({ ...base, items: [senzaLabel, base.items[1]] }, "v") !== f({ ...base, items: [conNull, base.items[1]] }, "v"), "null contro chiave assente = DIVERSO");
+  diverso(base, "firma della planimetria diversa = DIVERSO", "altra-planimetria");
+});
+t("A1-01 uscita da un'altra scheda con l'editor «Crea elemento» APERTO e lavoro non online: niente azzeramento (era `null` e la scheda si azzerava, lavoro perso)", () => conUscitaSandbox(() => {
+  A.loadDoc({ titolo: "Progetto con lavoro in sospeso", items: [{ id: "i1", type: "cantante", x: 350, y: 330 }], inputs: [], outputs: [] });
+  A.__cloudNeedsFlush = () => true;
+  const toasts = []; A.__toast = (m, e) => toasts.push([m, e]);
+  ok(A.custEditorApri(C1_R, { includi: true }), "editor aperto");
+  eq(A.conservaLavoroNonSalvato(), false, "non si può conservare: `false`, non `null`");
+  eq(A.uscitaDaAltraScheda(), false, "non gestita: niente azzeramento");
+  eq(A.custEditorAttivo(), true, "l'editor è ancora aperto");
+  eq(A.__invitoAccesso, null, "nessun invito di uscita");
+  eq(toasts.length, 1, "l'utente è avvisato");
+  ok(/Scarica/i.test(toasts[0][0]) && toasts[0][1] === true, "l'avviso dice di scaricare il file: «" + String(toasts[0][0]).slice(0, 60) + "…»");
+  /* chiuso l'editor il progetto vero è ancora lì */
+  A.custEditorAnnulla();
+  eq(A.state.titolo, "Progetto con lavoro in sospeso", "il progetto non è stato azzerato");
+  /* senza lavoro in sospeso l'editor si chiude come sempre (I3) */
+  A.__cloudNeedsFlush = () => false; A.__bootCloudPending = false;
+  ok(A.custEditorApri(C1_R, { includi: true }), "editor aperto di nuovo");
+  eq(A.conservaLavoroNonSalvato(), null, "niente in sospeso: nulla da conservare");
+  A.custEditorAnnulla();
+}));
+t("A1-01 privacy: il punto di ripristino «conflitto» è dell'account che l'ha fatto (uid): altri account e anonimi non lo vedono né lo aprono; entra un altro account = cancellato; dopo 14 giorni sparisce", () => conUscitaSandbox(() => {
+  const ls = mappaStorage({}); A.localStorage = ls;
+  const utente = (id) => { A.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => (id ? { id } : null) }; };
+  const punti = () => JSON.parse(ls.getItem("stageplot_versions") || "[]");
+  const toasts = []; A.__toast = (m) => toasts.push(m);
+  A.loadDoc({ titolo: "Lavoro di U1", items: [{ id: "a1", type: "cantante", x: 300, y: 300, rot: 0, label: "Voce" }], inputs: [], outputs: [] });
+  A.__cloudNeedsFlush = () => true;
+  /* nasce con l'account in sessione */
+  utente("u1");
+  ok(A.saveVersion("Modifiche non salvate", true, "conflitto") === true, "punto creato");
+  eq(punti()[0].uid, "u1", "il punto porta l'uid dell'account");
+  /* nasce a sessione già chiusa dall'altra scheda: si usa l'ultimo account visto in questa scheda */
+  ls.removeItem("stageplot_versions"); utente(null);
+  ok(A.saveVersion("Dopo l'uscita", true, "conflitto") === true, "punto creato senza sessione");
+  eq(punti()[0].uid, "u1", "uid = ultimo account noto");
+  /* un punto fatto a mano su un lavoro SENZA progetto online non ha uid */
+  A.saveVersion("A mano", true);
+  eq(punti()[0].uid, undefined, "il punto a mano senza progetto online non è legato a un account");
+  /* un punto qualsiasi (anche senza tipo, come «Conflitto tra schede») di un progetto ONLINE contiene dati dell'account: porta l'uid, ma non scade */
+  A.__cloud = { setCurrentId() {}, currentId: () => "p-online", currentRev: () => null, user: () => ({ id: "u1" }) };
+  A.saveVersion("Conflitto tra schede 10:23", true);
+  eq([punti()[0].uid, punti()[0].tipo], ["u1", undefined], "punto di un progetto online = dell'account");
+  ok(!A.puntoScaduto({ uid: "u1", date: Date.now() - 40 * 86400000 }), "un punto che non è «conflitto» non scade");
+  const conSenzaTipo = punti().findIndex((v) => v.name === "Conflitto tra schede 10:23");
+  utente("u2"); eq(A.puntoVisibile(punti()[conSenzaTipo]), false, "altro account: non vede nemmeno quello senza tipo");
+  /* tolto questo punto di prova, il resto del test conta solo i punti «conflitto» e quello a mano */
+  ls.setItem("stageplot_versions", JSON.stringify(punti().filter((v) => v.name !== "Conflitto tra schede 10:23")));
+  A.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => null };
+  /* ora c'è anche un punto a mano e uno di u1 */
+  const idxU1 = punti().findIndex((v) => v.uid === "u1"), idxMano = punti().findIndex((v) => !v.uid);
+  /* ANONIMO: non vede, non apre, non si conta all'uscita */
+  utente(null);
+  eq(A.puntoVisibile(punti()[idxU1]), false, "anonimo: non lo vede");
+  eq(A.puntoVisibile(punti()[idxMano]), true, "anonimo: vede il suo punto a mano");
+  eq(A.puntiDaConflittoRecenti(), 0, "anonimo: non conta quello di u1 tra gli avvisi");
+  toasts.length = 0; eq(A.restoreVersion(idxU1), false, "anonimo: «Ripristina» è rifiutato");
+  ok(toasts.length === 1 && /altro account/.test(toasts[0]), "…e lo dice");
+  eq(A.state.titolo, "Lavoro di U1", "il documento aperto non è cambiato");
+  /* ALTRO ACCOUNT */
+  utente("u2");
+  eq(A.puntoVisibile(punti()[idxU1]), false, "altro account: non lo vede");
+  eq(A.restoreVersion(idxU1), false, "altro account: non lo apre");
+  eq(A.puntiDaConflittoRecenti(), 0, "altro account: nessun avviso");
+  /* STESSO ACCOUNT */
+  utente("u1");
+  eq(A.puntoVisibile(punti()[idxU1]), true, "stesso account: lo vede");
+  eq(A.puntiDaConflittoRecenti(), 1, "stesso account: l'uscita lo segnala");
+  /* entra un ALTRO account: il punto di u1 viene cancellato, quello a mano resta */
+  eq(A.purgaPuntiAccount("u2"), 1, "all'accesso di u2 se ne cancella uno");
+  eq(punti().filter((v) => v.uid === "u1").length, 0, "il punto di u1 non c'è più");
+  eq(punti().filter((v) => !v.uid).length, 1, "il punto a mano resta");
+  /* nessun account che entra (anonimo) non cancella i punti di u1: tornerà con lo stesso account */
+  utente("u1"); A.saveVersion("Ancora di u1", true, "conflitto");
+  eq(A.purgaPuntiAccount(null), 0, "nessun accesso: non si cancella niente");
+  /* 14 giorni: scaduto sparisce, anche per lo stesso account */
+  const vs = punti(); vs.find((v) => v.uid === "u1").date = Date.now() - 15 * 86400000; ls.setItem("stageplot_versions", JSON.stringify(vs));
+  eq(A.puntoVisibile(punti().find((v) => v.uid === "u1")), false, "dopo 14 giorni lo stesso account non lo vede più");
+  eq(A.purgaPuntiAccount("u1"), 1, "e viene cancellato");
+  eq(punti().filter((v) => v.uid).length, 0, "nessun punto con uid rimasto");
+  utente(null);
+  /* il codice di accesso lo chiama davvero */
+  const src = leggiTemplate();
+  ok(/if\(nextId && typeof accountCambiato==="function"\) accountCambiato\(nextId\)/.test(src), "setCloudUser avvisa quando l'account cambia");
+}));
+t("A1-01 privacy: dopo l'uscita («Esci» o «Continua senza account») il lavoro senza account non eredita l'uid dell'account di prima", () => conUscitaSandbox(() => {
+  const ls = mappaStorage({}); A.localStorage = ls;
+  A.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => ({ id: "u1" }) };
+  A.loadDoc({ titolo: "Lavoro", items: [{ id: "a1", type: "cantante", x: 300, y: 300, rot: 0, label: "Voce" }], inputs: [], outputs: [] });
+  A.__cloudNeedsFlush = () => true;
+  A.saveVersion("p1", true, "conflitto");
+  eq(JSON.parse(ls.getItem("stageplot_versions"))[0].uid, "u1", "con l'account in sessione il punto è suo");
+  A.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => null };
+  A.pulisciDatiAccount(ls, mappaStorage({}));
+  eq(A.uidAccountNoto, null, "uscito: nessun account noto");
+  A.loadDoc({ titolo: "Lavoro anonimo", items: [{ id: "a1", type: "cantante", x: 300, y: 300, rot: 0, label: "Voce" }], inputs: [], outputs: [] });
+  A.saveVersion("conflitto da anonimo", true, "conflitto");
+  const v = JSON.parse(ls.getItem("stageplot_versions"))[0];
+  eq(v.uid, undefined, "il punto dell'anonimo non porta l'uid dell'account di prima");
+  eq(A.puntoVisibile(v), true, "e l'anonimo che l'ha creato lo vede (è l'unica copia del suo lavoro)");
+}));
+t("A1-01 privacy: il pannello «Punti di ripristino» mostra solo i punti visibili e gli indici restano quelli dell'elenco intero", () => conUscitaSandbox(() => {
+  const ls = mappaStorage({}); A.localStorage = ls;
+  const utente = (id) => { A.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => (id ? { id } : null) }; };
+  const ora = Date.now();
+  ls.setItem("stageplot_versions", JSON.stringify([
+    { name: "Mio-anonimo", date: ora, data: "{}" },
+    { name: "Segreto-di-u1", date: ora, tipo: "conflitto", uid: "u1", data: "{}" },
+    { name: "Altro-mio", date: ora - 1000, data: "{}" },
+  ]));
+  const lista = { innerHTML: "" }, pannello = { hidden: true };
+  A.document = { body: { classList: { contains: () => false, add() {}, remove() {}, toggle() {} } },
+    getElementById: (id) => (id === "versPanel" ? pannello : id === "versList" ? lista : null) };
+  A.versEdit = true;
+  try {
+    utente(null); A.renderVersionPanel();
+    ok(/Mio-anonimo/.test(lista.innerHTML) && /Altro-mio/.test(lista.innerHTML), "anonimo: vede i suoi punti");
+    ok(!/Segreto-di-u1/.test(lista.innerHTML), "anonimo: NON vede quello di u1");
+    ok(/restoreVersion\(2\)/.test(lista.innerHTML) && /deleteVersion\(2\)/.test(lista.innerHTML), "«Altro-mio» agisce sull'indice 2 dell'elenco intero (non 1 di quello filtrato)");
+    ok(!/restoreVersion\(1\)/.test(lista.innerHTML), "nessun pulsante sull'indice del punto nascosto");
+    utente("u2"); A.renderVersionPanel();
+    ok(!/Segreto-di-u1/.test(lista.innerHTML), "altro account: non lo vede");
+    eq(JSON.parse(ls.getItem("stageplot_versions")).some((v) => v.uid === "u1"), false, "e aprendo il pannello con l'altro account il punto di u1 è cancellato");
+    ls.setItem("stageplot_versions", JSON.stringify([{ name: "Segreto-di-u1", date: ora, tipo: "conflitto", uid: "u1", data: "{}" }]));
+    utente("u1"); A.renderVersionPanel();
+    ok(/Segreto-di-u1/.test(lista.innerHTML), "stesso account: lo vede");
+  } finally { A.versEdit = false; }
+}));
+t("A1-04 uscita: i punti di ripristino nati da un conflitto (modifiche mai online) vengono segnalati prima di cancellarli; vecchi o normali no", () => conUscitaSandbox(() => {
+  const chieste = []; let esito;
+  const ora = Date.now(), giorno = 86400000;
+  A.confirmDialog = (o) => { chieste.push(o); return risposta(true); };
+  A.__cloudNeedsFlush = () => false;
+  const conVersioni = (v) => { A.localStorage = mappaStorage({ stageplot_versions: JSON.stringify(v) }); chieste.length = 0; A.preparaUscita((ok) => { esito = ok; }); };
+  conVersioni([{ name: "Punto mio", date: ora, data: "{}" }, { name: "Salvato il 3/12", date: ora - 2 * giorno, data: "{}" }]);
+  eq([esito, chieste.length], [true, 0], "punti normali: nessun avviso");
+  conVersioni([{ name: "Prima dell'aggiornamento", date: ora - 30 * giorno, tipo: "conflitto", data: "{}" }]);
+  eq([esito, chieste.length], [true, 0], "punto di conflitto vecchio di 30 giorni: nessun avviso");
+  conVersioni([{ name: "Prima dell'aggiornamento 14:32", date: ora - 3600000, tipo: "conflitto", data: "{}" }]);
+  eq(chieste.length, 1, "punto di conflitto recente: un avviso");
+  ok(/1 punto di ripristino/.test(chieste[0].message) && /cancellato/.test(chieste[0].message), "dice quanti e che si cancellano: «" + chieste[0].message.slice(0, 70) + "…»");
+  conVersioni([{ name: "a", date: ora, tipo: "conflitto", data: "{}" }, { name: "b", date: ora, tipo: "conflitto", data: "{}" }]);
+  ok(/2 punti di ripristino/.test(chieste[0].message), "plurale");
+  /* con anche il lavoro proprio non salvato: UNA domanda con i due avvisi */
+  A.__cloudNeedsFlush = () => true; A.flushCloudAutosave = (done) => done(false);
+  conVersioni([{ name: "a", date: ora, tipo: "conflitto", data: "{}" }]);
+  eq(chieste.length, 1, "una domanda sola");
+  ok(/non sono ancora online/.test(chieste[0].message) && /punto di ripristino/.test(chieste[0].message), "con tutti e due gli avvisi");
+}));
+t("A1-04 il punto creato da «Carica la versione più recente», dal conflitto fra schede e dalla chiusura dell'editor ha il tipo «conflitto» e il messaggio lo nomina", () => {
+  const src = leggiTemplate();
+  ok(/saveVersion\(nomePunto,true,"conflitto"\)/.test(src), "«Carica la versione più recente» marca il punto");
+  ok(/saveVersion\(_nomeConfl,true,\(_cloudDirty\|\|window\.__bootCloudPending===true\)\?"conflitto":undefined\)/.test(src), "il conflitto fra schede marca il punto solo se questa scheda ha lavoro suo non online");
+  ok(/saveVersion\(rinv, true, "conflitto"\)/.test(src), "il punto rinviato dall'editor «Crea elemento» lo marca");
+  ok(/toast\(uiT\("cloud\.caricataConPunto",\{nome:nomePunto\}\)\)/.test(src), "il messaggio dopo il caricamento nomina il punto");
+  ok(!/toast\("✓ Caricata la versione più recente\."\)/.test(src), "il vecchio messaggio muto non c'è più");
+  ok(/function saveVersion\(name,includeImages,tipo\)/.test(src) && /if\(tipo\)\{ row\.tipo=tipo;/.test(src), "saveVersion registra il tipo");
+});
+t("A1-02/A1-03/A1-11 salvataggio: prima di dichiarare il conflitto si guarda se il CONTENUTO è cambiato; il testo della pastiglia non dice «ricarica» per il cloud", () => {
+  const src = leggiTemplate();
+  const sp = src.slice(src.indexOf("  function saveProject(onSaved"), src.indexOf("  /* apre la copia nell'editor con /app/?p=<id>"));
+  const pg = sp.slice(sp.indexOf('r.error.code==="PGRST116"'));
+  ok(/select\("id,updated_at,deleted_at,data,venue_image,title,is_locked"\)/.test(pg), "zero righe toccate: legge anche contenuto, titolo e lucchetto");
+  ok(pg.indexOf("classificaRigaOnline(") > 0 && pg.indexOf("classificaRigaOnline(") < pg.indexOf("enterConflict();"), "la classificazione precede il conflitto");
+  ok(/cl\.esito==="stesso"[^]*?setRev\(chk\.data\.updated_at\)[^]*?done\(targetId\)/.test(pg), "risposta persa: si adotta la revisione e il salvataggio è riuscito");
+  ok(/cl\.esito==="metadati" && \(riprese\|\|0\)<2[^]*?saveProject\(onSaved,silent,true,\(riprese\|\|0\)\+1\)/.test(pg), "solo metadati cambiati: nuova revisione e nuovo tentativo, al massimo due volte");
+  const rc = src.slice(src.indexOf("  function reconcileBootAndResume(){"), src.indexOf("  function init(){"));
+  ok(/r\.data\.updated_at!==expected[^]*?classificaRigaOnline\([^]*?enterConflict/.test(rc), "anche al riavvio: revisione diversa → si guarda il contenuto prima");
+  const cl = src.slice(src.indexOf("  function classificaRigaOnline("), src.indexOf("  function applicaTitoloEsterno("));
+  ok(/row\.is_locked\) return \{esito:"diverso"\}/.test(cl), "progetto bloccato altrove: sempre conflitto");
+  ok(/titoloMio!==info\.titolo\) return \{esito:"diverso"/.test(cl), "titolo cambiato da due parti: conflitto");
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8"));
+  ok(!/ricarica/i.test(it["tel.salva.conflittoCloud"]) && !/ricarica/i.test(it["tel.salva.conflittoCloudM"]), "i testi per il cloud non dicono «ricarica la pagina»");
+  ok(/_cc\?uiT\("tel\.salva\.conflittoCloud"\):uiT\("tel\.salva\.conflitto"\)/.test(src), "la pastiglia usa il testo giusto per il cloud");
+  ok(/function contenutoCanonico\(data,venueSig\)/.test(src) && /Object\.keys\(v\)\.sort\(\)/.test(src), "firma canonica: l'ordine delle chiavi non conta");
+});
 
 t("uscita: signOut passa da preparaUscita, pulisce e mostra l'invito (non più «il progetto resta»)", () => {
   const src = leggiTemplate();
@@ -35140,7 +35403,7 @@ t("documento identico all'ultima versione online: niente scrittura (updated_at r
    gestione biglietteria: C.save → saveProject) riscrivevano sempre title+data+thumbnail. Provato nel browser con Supabase finto
    (note/prove_browser_2026-11-11/apri2.mjs, scenario «condividi»): 0 scritture dopo l'apertura, 2 dopo Condividi. */
 t("salvataggio esplicito (Condividi, contatti, biglietteria): documento identico all'ultima versione online → nessuna scrittura", () => {
-  const i = appjs.indexOf("function saveProject(onSaved, silent, lockHeld)");
+  const i = appjs.indexOf("function saveProject(onSaved, silent, lockHeld");
   ok(i > 0, "saveProject c'è");
   const corpo = appjs.slice(i, appjs.indexOf("function drainCloudWriteQueue", i) > i ? appjs.indexOf("function drainCloudWriteQueue", i) : i + 12000);
   const guardia = corpo.indexOf("cloudGiaAllineato()");
@@ -43387,14 +43650,14 @@ t("Versioni L1 · invito dopo Condividi: «Segna come Inviata» solo per una Boz
   ok(/<div id="shareInvitoInviata" class="share-invito" hidden>/.test(leggiShell()), "la riga nel pannello Condividi");
 });
 t("Versioni L1 · punti di ripristino: niente parola «versione» nelle scritte visibili; chiavi locali e dati invariati", () => {
-  const sv = appjs.slice(appjs.indexOf("function saveVersion(name,includeImages){"), appjs.indexOf("function toggleVersionEdit(){"));
+  const sv = appjs.slice(appjs.indexOf("function saveVersion(name,includeImages"), appjs.indexOf("function toggleVersionEdit(){"));
   const visibile = sv.replace(/\/\*[\s\S]*?\*\//g, "").replace(/saveVersion|loadVersions|deleteVersion|toggleVersionEdit|renderVersionPanel|VER_KEY|venueImageBundleSig|venueRefForVersion|versionPanel|ripristinare una versione|Versione non|versioni\.|\bversion\b/g, "");
   ok(!/Versione\b|versione salvat|versioni salvat|Nessuna versione/.test(visibile.replace(/Versione non valida/g, "")), "il pannello e i messaggi non dicono più «versione»");
   ok(/name:name\|\|'Punto di ripristino'/.test(sv) && /Nessun punto di ripristino\./.test(sv) && /aria-label="Elimina il punto di ripristino"/.test(sv) && /Punto di ripristino non salvato/.test(sv) && /Punto di ripristino non valido/.test(sv), "le scritte");
   ok(/potate===1\?" punto di ripristino è stato eliminato":" punti di ripristino sono stati eliminati"/.test(sv), "il messaggio dei punti potati");
   ok(/saveVersion\("Salvato il "\+d\.getDate\(\)/.test(appjs), "il nome del salvataggio automatico");
   const html = leggiShell();
-  ok(/var VER_KEY=/.test(appjs) && /id="versPanel"/.test(html) && /function saveVersion\(name,includeImages\)/.test(appjs), "chiavi, id e funzioni restano");
+  ok(/var VER_KEY=/.test(appjs) && /id="versPanel"/.test(html) && /function saveVersion\(name,includeImages(?:,tipo)?\)/.test(appjs), "chiavi, id e funzioni restano");
   ok(/Non sono versioni \(altre disposizioni della serata\) né copie \(altri progetti\)\./.test(html), "la frase del pannello");
   ok(/"Punti di ripristino", "tornare a un punto precedente"/.test(appjs), "la voce di ricerca");
 });
@@ -49457,7 +49720,7 @@ t("Lotto 6 Cestino: OGNI update su stageplot_projects (salvataggio, titolo, lucc
   const op = appjs.slice(appjs.indexOf("function openProject"), appjs.indexOf("function openProject") + 900);
   ok(/\.eq\("id",id\)\.is\("deleted_at",null\)\.single\(\)/.test(op), "openProject filtra deleted_at");
   ok(/select\("id,updated_at,deleted_at"\)\.eq\("id",probeId\)/.test(appjs) && /deleted_at\)\{ staccaCestinato\(probeId\)/.test(appjs), "la verifica prima del salvataggio guarda deleted_at");
-  ok(/select\("id,updated_at,deleted_at"\)\.eq\("id",targetId\)/.test(appjs) && /chk\.data\.deleted_at\)\{ staccaCestinato\(targetId\)/.test(appjs), "il ramo «zero righe» guarda deleted_at");
+  ok(/select\("id,updated_at,deleted_at(?:,data,venue_image,title,is_locked)?"\)\.eq\("id",targetId\)/.test(appjs) && /chk\.data\.deleted_at\)\{ staccaCestinato\(targetId\)/.test(appjs), "il ramo «zero righe» guarda deleted_at");
   ok(/updated_at,is_locked,deleted_at/.test(appjs) && /r\.data\.deleted_at\)\{ exitConflict\(\); staccaCestinato/.test(appjs), "avvio e «Carica la versione più recente» guardano deleted_at (D5)");
 });
 t("Lotto 6 Cestino (D1): dopo lo stacco l'autosave NON fa INSERT; la barra offre Ripristina o «Continua come progetto nuovo»", () => {

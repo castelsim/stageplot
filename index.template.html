@@ -9108,12 +9108,28 @@ function markLocalConflict(){
     /* con «Crea elemento» aperto lo stato vivo è il palco temporaneo e saveVersion rifiuta: il punto di ripristino del
        progetto vero si crea alla chiusura dell'editor (custRipristina), e non va perso per sempre (revisione finale, I4) */
     if(paloTemporaneoAttivo()) __custVersioneRinviata=_nomeConfl;
-    else try{ if(typeof saveVersion==="function") saveVersion(_nomeConfl,true); }catch(_recoveryErr){}
+    else try{
+      /* «conflitto» (= l'uscita avvisa prima di cancellarlo) solo se QUESTA scheda ha lavoro suo non ancora online: altrimenti il punto
+         contiene soltanto ciò che è già online e l'avviso sarebbe un falso allarme */
+      if(typeof saveVersion==="function") saveVersion(_nomeConfl,true,(_cloudDirty||window.__bootCloudPending===true)?"conflitto":undefined);
+    }catch(_recoveryErr){}
     if(window.__toast) window.__toast("Un'altra scheda ha modificato questo progetto. Salvataggio sospeso: ricarica la pagina prima di continuare.",true);
   }
 }
 function projectContentSig(data,venueSig){
   try{ return venueDataHash(JSON.stringify(data)+"|venue:"+String(venueSig||"")); }catch(e){ return null; }
+}
+/* Firma CANONICA (chiavi in ordine alfabeto): la firma sopra dipende dall'ORDINE delle chiavi, che nel database (jsonb) e dopo prepareDoc
+   non è quello del documento in memoria, anche a contenuto identico. Serve solo a confrontare «il documento online» con «il mio»
+   (A1-02/A1-03, 20/12/2026): le firme di sempre restano com'erano. */
+function contenutoCanonico(data,venueSig){
+  try{
+    var json=JSON.stringify(data,function(k,v){
+      if(v && typeof v==="object" && !Array.isArray(v)){ var o={}; Object.keys(v).sort().forEach(function(kk){ o[kk]=v[kk]; }); return o; }
+      return v;
+    });
+    return venueDataHash(json+"|venue:"+String(venueSig||""));
+  }catch(e){ return null; }
 }
 /* classifica l'origine dell'evento: separa il traffico reale (prod) dallo sviluppo (localhost) nei dati */
 function analyticsEnv(h){ h=(h!=null?h:location.hostname); return /(^|\.)stageplot\.it$/.test(h)?"prod":((h==="localhost"||h==="127.0.0.1"||h==="[::1]"||!h)?"localhost":"other"); }
@@ -9473,6 +9489,7 @@ window.addEventListener("storage",function(e){
    | sb-*-auth-token*                        | local   | CANCELLA   | sessione Supabase (la toglie già signOut: qui per sicurezza)
    | sp_founder                              | local   | CANCELLA   | «questo browser è di Simone»: la landing non lo conta (29/09); legato all'account
    | sp_uscita                               | local   | (segnale)  | avvisa le altre schede; si scrive e si toglie subito
+   | sp_uscita_prepara                       | local   | (segnale)  | «salva ora»: chiede alle altre schede di mettere online il lavoro in sospeso prima dell'uscita (A1-01, 20/12)
    | cloudReopen, copyFromToken              | session | CANCELLA   | azioni in sospeso legate all'account
    | orcOpenProject, copiaDi:<utente>:<link> | session | CANCELLA   | progetto Orchestre da aprire, copie già fatte da un link
    | sp_sid, sp_accesso_google               | session | CANCELLA   | sessione delle statistiche (legata all'utente), segno del login
@@ -9490,7 +9507,7 @@ window.addEventListener("storage",function(e){
    | sp_rail, sp_vistaRuotata                |         |            |
    La rubrica NON è nel browser: sta nell'account (window.__cloud.rubrica, cache solo in memoria).
    Una chiave nuova va aggiunta qui: il test «ogni chiave scritta dall'app è classificata» la cerca. */
-var USCITA_SEGNALE="sp_uscita";
+var USCITA_SEGNALE="sp_uscita", USCITA_PREPARA="sp_uscita_prepara";
 var USCITA_TIENI_LOCAL={stageplot_theme:1, sp_welcome:1, sp_onboarded:1, sp_dragHint:1, sp_pp2:1, sp_funzioni:1, sp_props_pro:1,
   sp_exportNudge:1, sp_rigaProgetto:1, sp_parere:1, sp_catRecenti:1, sp_advListe:1, sp_assPos:1, sp_noAssunzioni:1, sp_rail:1, sp_vistaRuotata:1, sp_unitaCA:1};
 var USCITA_TIENI_SESSION={sp_loginPrompt:1};
@@ -9502,7 +9519,7 @@ function uscitaChiaveDaCancellare(k, area){
       k==="sp_sid" || k==="sp_accesso_google" || k==="sp_google_accesso";
   }
   if(USCITA_TIENI_LOCAL[k]) return false;
-  return k===LS_KEY || k.indexOf(LS_KEY+"_")===0 || k===VER_KEY || /^sb-.+-auth-token/.test(k) || k===USCITA_SEGNALE || k==="sp_founder";
+  return k===LS_KEY || k.indexOf(LS_KEY+"_")===0 || k===VER_KEY || /^sb-.+-auth-token/.test(k) || k===USCITA_SEGNALE || k===USCITA_PREPARA || k==="sp_founder";
 }
 function uscitaChiavi(st){
   var ks=[]; if(!st) return ks;
@@ -9516,6 +9533,7 @@ USCITA_TIENI_LOCAL.sp_invitoCasa=1;   /* M2 mobile: invito «aggiungi alla Home�
 /* Lo stato in memoria torna quello di un progetto vuoto, senza passare da save(): niente punto di
    ripristino (conterrebbe il progetto che si sta togliendo) e niente scrittura locale. */
 function azzeraMemoriaDocumento(){
+  uidAccountNoto=null;   /* fuori dall'account (uscita, «Continua senza account»): il lavoro che nasce dopo non è di nessun account (rilettura Opus, P1) */
   /* «Crea elemento» aperto (revisione finale, I3): l'editor si chiude SENZA ripristino. Il progetto messo da parte è
      quello dell'account appena uscito: rimetterlo (Annulla, o Salva) lo riporterebbe nel browser anonimo. */
   var _custEraAperto=paloTemporaneoAttivo();
@@ -9556,6 +9574,76 @@ function pulisciDatiAccount(ls, ss){
   window.__localStorageUnavailable=false; __localSaveWarned=false;
   return tolte;
 }
+/* ALTRE SCHEDE E PUNTI DI RIPRISTINO PRIMA DI USCIRE (A1-01 e A1-04, 20/12/2026). Lo spazio locale è uno solo per tutte le schede
+   del browser: se un'altra scheda ha lì modifiche non ancora online (`_local.cloudPending`), «Esci» di questa scheda le cancellava
+   senza che nessuno se ne accorgesse (provato con due schede e un cloud finto). Ora: (1) si chiede all'altra scheda di salvare
+   subito (la sessione è ancora valida), si aspetta fino a ~10 s; (2) se non ci riesce (offline, errore) si chiede conferma;
+   (3) uscire cancella anche i punti di ripristino, e quelli nati da un conflitto o da un'altra scheda sono modifiche che online
+   non ci sono mai arrivate: si avvisa. Mai cancellare modifiche non salvate in silenzio. */
+function lavoroInSospesoAltraScheda(){
+  try{
+    var raw=localStorage.getItem(LS_KEY); if(!raw) return false;
+    var L=JSON.parse(raw)._local;
+    if(!L || L.cloudPending!==true) return false;
+    return localRevisionFromRaw(raw)!==localExpectedRevision;   /* le revisioni scritte da questa scheda sono le sue: il suo lavoro lo guarda __cloudNeedsFlush */
+  }catch(e){ return false; }
+}
+var USCITA_ATTESA_GIRI=40, USCITA_ATTESA_MS=250;   /* 40 × 250 ms = 10 s */
+function uscitaAttendiAltraScheda(fatto){
+  try{ localStorage.setItem(USCITA_PREPARA, String(Date.now())); localStorage.removeItem(USCITA_PREPARA); }catch(e){}
+  if(window.__toast) window.__toast(uiT("uscita.salvoAltraScheda"));
+  var giri=0;
+  (function giro(){
+    if(!lavoroInSospesoAltraScheda()){ fatto(true); return; }
+    if(++giri>=USCITA_ATTESA_GIRI){ fatto(false); return; }
+    setTimeout(giro, USCITA_ATTESA_MS);
+  })();
+}
+/* l'altra scheda sta uscendo: chi ha lavoro non ancora online lo mette online ora, finché la sessione c'è ancora */
+window.addEventListener("storage",function(e){
+  if(!e || e.key!==USCITA_PREPARA || !e.newValue || foreignDoc()) return;
+  try{ if(typeof flushCloudAutosave==="function" && ((window.__cloudNeedsFlush && window.__cloudNeedsFlush()) || window.__bootCloudPending===true)) flushCloudAutosave(); }catch(err){}
+});
+var USCITA_PUNTI_GIORNI=14;
+/* PRIVACY DEI PUNTI DI RIPRISTINO (revisione Opus 20/12/2026). Il punto lasciato da «un'altra scheda è uscita» nasce DOPO che
+   l'uscita ha ripulito il browser: senza un legame con l'account lo vedeva chiunque usasse quel browser (anonimo o con un altro
+   account) e «Ripristina» lo trasformava in un progetto nuovo del suo account. Ora il punto «conflitto» porta il `uid` dell'account
+   a cui appartiene: si mostra e si apre solo con lo stesso account, si cancella quando entra un ALTRO account e dopo 14 giorni.
+   I punti senza `uid` (lavoro senza account) restano com'erano; la scadenza dei 14 giorni vale solo per i punti «conflitto». */
+var uidAccountNoto=null;   /* l'ultimo account visto in QUESTA scheda: serve quando la sessione è già stata chiusa da un'altra scheda */
+function uidAccountCorrente(){
+  var u=null; try{ var C=window.__cloud; u=C&&typeof C.user==="function"?C.user():null; }catch(e){}
+  if(u&&u.id){ uidAccountNoto=String(u.id); return uidAccountNoto; }
+  return null;
+}
+function puntoScaduto(v){ return !!(v && v.uid && v.tipo==="conflitto" && Date.now()-(v.date||0)>=USCITA_PUNTI_GIORNI*86400000); }
+function puntoVisibile(v){
+  if(!v) return false;
+  if(!v.uid) return true;
+  if(puntoScaduto(v)) return false;
+  var u=uidAccountCorrente(); return !!u && u===v.uid;
+}
+/* togli dal browser i punti con `uid` scaduti o di un altro account (uidAttuale = account che sta entrando; null = nessuno) */
+function purgaPuntiAccount(uidAttuale){
+  try{
+    var vs=loadVersions(), tenuti=vs.filter(function(v){
+      if(!v || !v.uid) return true;
+      if(puntoScaduto(v)) return false;
+      return !(uidAttuale && v.uid!==uidAttuale);
+    });
+    if(tenuti.length!==vs.length) localStorage.setItem(VER_KEY, JSON.stringify(tenuti));
+    return vs.length-tenuti.length;
+  }catch(e){ return 0; }
+}
+/* chiamata da setCloudUser quando l'account cambia (accesso, uscita, cambio) */
+function accountCambiato(nextId){
+  if(nextId){ uidAccountNoto=String(nextId); purgaPuntiAccount(uidAccountNoto); try{ if(typeof renderVersionPanel==="function") renderVersionPanel(); }catch(e){} }
+}
+function puntiDaConflittoRecenti(){
+  var n=0, ora=Date.now(), lim=USCITA_PUNTI_GIORNI*86400000;
+  try{ loadVersions().forEach(function(v){ if(v && v.tipo==="conflitto" && ora-(v.date||0)<lim && puntoVisibile(v)) n++; }); }catch(e){}
+  return n;
+}
 /* Prima di uscire, niente lavoro perso: se il cloud è indietro si salva ORA; se non riesce (rete, tempo
    scaduto: fetchConTempo) si chiede. cb(true) = si può uscire, cb(false) = si resta. */
 function preparaUscita(cb){
@@ -9575,26 +9663,45 @@ function preparaUscita(cb){
       });
     return;
   }
-  try{ if(!window.__projLocked && !foreignDoc() && typeof save==="function") save(); }catch(e){}   /* l'ultimo carattere scritto entra nel salvataggio */
+  /* l'ultimo carattere scritto entra nel salvataggio. Non se lo spazio locale è di un'altra scheda o questa è già in conflitto fra schede:
+     save() non può scrivere (e armerebbe un «salvataggio in sospeso» che non esiste, con la domanda falsa «le ultime modifiche non sono ancora online») */
+  var slotNostro=true;
+  try{ slotNostro=(localExpectedRevision==null || localRevisionFromRaw(localStorage.getItem(LS_KEY))===localExpectedRevision); }catch(e){}
+  try{ if(!window.__projLocked && !foreignDoc() && !window.__localConflict && slotNostro && typeof save==="function") save(); }catch(e){}
+  /* i tre controlli si accodano; gli avvisi si raccolgono e si chiede UNA volta sola */
+  var avvisi=[];
+  function fine(){ if(!avvisi.length) cb(true); else chiedi(avvisi.join(" ")); }
+  function passoPunti(){
+    var n=puntiDaConflittoRecenti();
+    if(n) avvisi.push(uiT("uscita.puntiConflitto",{n:n}));
+    fine();
+  }
+  function passoAltraScheda(){
+    if(!lavoroInSospesoAltraScheda()){ passoPunti(); return; }
+    uscitaAttendiAltraScheda(function(ok){
+      if(!ok) avvisi.push(uiT("uscita.altraScheda"));
+      passoPunti();
+    });
+  }
   var serve=!!(window.__cloudNeedsFlush && window.__cloudNeedsFlush());
-  if(!serve){ cb(true); return; }
+  if(!serve){ passoAltraScheda(); return; }
   var msg="Le ultime modifiche non sono ancora online. Se esci ora restano solo su questo computer e verranno cancellate.";
-  if(typeof window.flushCloudAutosave!=="function"){ chiedi(msg); return; }
+  if(typeof window.flushCloudAutosave!=="function"){ avvisi.push(msg); passoAltraScheda(); return; }
   if(window.__toast) window.__toast("Salvo le ultime modifiche online…");
-  window.flushCloudAutosave(function(ok){ if(ok) cb(true); else chiedi(msg); });
+  window.flushCloudAutosave(function(ok){ if(!ok) avvisi.push(msg); passoAltraScheda(); });
 }
 /* L'invito ad accedere AL POSTO del progetto: finestra #accessoInvito (stessi pezzi del benvenuto) e
    il resto della pagina nascosto (body.accesso-invito). modo "uscita" = appena usciti; "scaduta" = al
    boot c'è un progetto dell'account ma nessuna sessione: il progetto resta nel browser (accedendo si
    ritrova, anche con le modifiche non ancora online) ma non si mostra. */
-function mostraInvitoAccesso(modo){
+function mostraInvitoAccesso(modo, nota){
   window.__invitoAccesso=modo||"uscita";
   var m=document.getElementById("accessoInvito"); if(!m) return;
   var scad=window.__invitoAccesso==="scaduta";
   var t=document.getElementById("aiTitle"), g=document.getElementById("aiTag"), b=document.getElementById("aiBadge");
   if(b) b.textContent=scad?"Sessione scaduta":"Account";
   if(t) t.textContent=scad?"Accedi per ritrovare il tuo progetto":"Sei uscito dal tuo account";
-  if(g) g.textContent=scad?"Il progetto aperto l'ultima volta è salvato nel tuo account: accedi con Google e lo ritrovi com'era.":"I tuoi progetti sono al sicuro online. Accedi con Google per ritrovarli.";
+  if(g) g.textContent=(scad?"Il progetto aperto l'ultima volta è salvato nel tuo account: accedi con Google e lo ritrovi com'era.":"I tuoi progetti sono al sicuro online. Accedi con Google per ritrovarli.")+(nota?" "+nota:"");
   try{ document.body.classList.add("accesso-invito"); }catch(e){}
   m.hidden=false;
   try{ var a=document.getElementById("aiAccedi"); if(a) a.focus(); }catch(e){}
@@ -9620,11 +9727,35 @@ function invitoAlBoot(haSessione, rientro){
    sessione revocata (uscita da un altro dispositivo) risponde invece con un errore del server, e lì sì. */
 function sessioneNonRaggiungibile(err){ return !!(err && (err.name==="AuthRetryableFetchError" || err.status===0)); }
 /* Un'altra scheda è uscita dall'account: questa smette di mostrare il progetto (le chiavi le ha già tolte lei). */
+/* Un'altra scheda è uscita dall'account: prima di azzerare, se QUESTA scheda ha modifiche non ancora online (cloud dopo 10 s,
+   rete assente) le si conserva in un punto di ripristino e lo si dice (A1-01, 20/12/2026). La sessione è già chiusa dall'altra
+   scheda, quindi online non si può più: il punto di ripristino è la rete. Se anche quello non riesce non si azzera niente. */
+function conservaLavoroNonSalvato(){
+  var inSospeso=false;
+  try{ inSospeso=!!((window.__cloudNeedsFlush && window.__cloudNeedsFlush()) || window.__bootCloudPending===true); }catch(e){}
+  if(!inSospeso) return null;
+  /* editor «Crea elemento» aperto: lo stato vivo è il palco temporaneo, saveVersion rifiuta e il progetto vero è messo da parte
+     (revisione I3: alla chiusura dell'editor non torna). Qui il lavoro non salvato c'è ma NON si può conservare: tornare `null`
+     («niente da conservare») azzererebbe la scheda e lo perderebbe, mentre l'avviso promette un punto di ripristino (revisione Opus 20/12).
+     Si torna `false`: niente azzeramento, avviso «scarica il file». */
+  try{ if(paloTemporaneoAttivo()) return false; }catch(e){}
+  try{ if(typeof hasMeaningfulDocument==="function" && !hasMeaningfulDocument(true)) return null; }catch(e){}
+  var titolo=""; try{ titolo=String((state&&state.titolo)||(state&&state.luogo)||"").trim().slice(0,60); }catch(e){}
+  var d=new Date(), ora=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+  var ok=false;
+  try{ ok=typeof saveVersion==="function" && saveVersion(uiT("uscita.nomePunto",{ora:ora}),true,"conflitto")===true; }catch(e){ ok=false; }
+  return ok ? {titolo:titolo||uiT("uscita.senzaTitolo")} : false;
+}
 function uscitaDaAltraScheda(){
   if(foreignDoc()) return false;
+  var salvato=conservaLavoroNonSalvato();
+  if(salvato===false){
+    if(window.__toast) window.__toast(uiT("uscita.recuperoFallito"),true);
+    return false;   /* niente azzeramento: il documento resta aperto, l'utente può scaricarlo */
+  }
   azzeraMemoriaDocumento();
   localExpectedRevision="";
-  mostraInvitoAccesso("uscita");
+  mostraInvitoAccesso("uscita", salvato ? uiT("uscita.recuperoAvviso",{titolo:salvato.titolo}) : null);
   return true;
 }
 window.addEventListener("storage",function(e){ if(e && e.key===USCITA_SEGNALE && e.newValue) uscitaDaAltraScheda(); });
@@ -9867,7 +9998,10 @@ function setDocState(mode){
   else if(mode==="blocked"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.blocco"); htmlM=CHIP_SVG.warn+uiT("tel.salva.bloccoM"); }
   else if(mode==="local-error"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.memoria"); htmlM=CHIP_SVG.warn+uiT("tel.salva.memoriaM"); }
   else if(mode==="error"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.errore"); htmlM=CHIP_SVG.warn+uiT("tel.salva.erroreM"); }   /* ciclo 12: ora il retry avviene davvero */
-  else if(mode==="conflict"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.conflitto"); htmlM=CHIP_SVG.warn+uiT("tel.salva.conflittoM"); }   /* «scegli come continuare» prometteva una scelta che non compare da nessuna parte: la pastiglia dice le due vie vere (06/08) */
+  else if(mode==="conflict"){ cls+=" warn";
+    /* conflitto con il CLOUD (barra in alto con due pulsanti): ricaricare la pagina non lo risolve (A1-11, 20/12) */
+    var _cc=!!(window.__cloudConflict && !window.__localConflict);
+    html=CHIP_SVG.warn+(_cc?uiT("tel.salva.conflittoCloud"):uiT("tel.salva.conflitto")); htmlM=CHIP_SVG.warn+(_cc?uiT("tel.salva.conflittoCloudM"):uiT("tel.salva.conflittoM")); }   /* «scegli come continuare» prometteva una scelta che non compare da nessuna parte: la pastiglia dice le due vie vere (06/08) */
   else if(mode==="locked"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.bloccato"); htmlM=CHIP_SVG.warn+uiT("tel.salva.bloccatoM"); }   /* il lucchetto ferma l'autosave: senza questo la pastiglia restava su «Salvataggio…» per sempre */
   else { html=CHIP_SVG.ok+uiT("tel.salva.dispositivo"); htmlM=CHIP_SVG.ok+uiT("tel.salva.dispositivoM"); }
   /* il testo in uno <span> suo: quando la barra è stretta la pastiglia si restringe (flex-shrink) e deve
@@ -14787,7 +14921,7 @@ function custRipristina(){
   if(_cloudDirty && window.scheduleCloudAutosave) scheduleCloudAutosave();   /* un salvataggio del progetto vero rimandato durante l'editor */
   /* il punto di ripristino di un conflitto fra schede arrivato a editor aperto (I4): adesso lo stato è il progetto vero */
   var rinv=__custVersioneRinviata; __custVersioneRinviata=null;
-  if(rinv) try{ saveVersion(rinv, true); }catch(e){}
+  if(rinv) try{ saveVersion(rinv, true, "conflitto"); }catch(e){}
   return E;
 }
 function custEditorAnnulla(){ if(!custEditorAttivo()) return; custRipristina(); custEditorRidisegna(); }
@@ -42790,11 +42924,16 @@ function venueRefForVersion(sig){
   try{ if(!localStorage.getItem(staged.key)) return null; }catch(_venueReadErr){ return null; }
   return {sig:sig,key:staged.key};
 }
-function saveVersion(name,includeImages){
+function saveVersion(name,includeImages,tipo){
   if(paloTemporaneoAttivo()) return false;   /* editor «Crea elemento» aperto: lo stato vivo è il palco temporaneo: nessun punto di ripristino */
   var vs=loadVersions();
   var C=window.__cloud, cid=(C&&typeof C.currentId==="function")?(C.currentId()||null):(window.__bootCloudId||null);
   var row={name:name||'Punto di ripristino', date:Date.now(), cloudId:cid};
+  if(tipo){ row.tipo=tipo;   /* "conflitto" = modifiche mai arrivate online (conflitto o altra scheda): l'uscita dall'account avvisa prima di cancellarle */
+  }
+  /* un punto che contiene un progetto ONLINE (cloudId) o modifiche mai arrivate online è dell'account che le ha fatte: gli altri non lo vedono */
+  var _uidPunto=(tipo==="conflitto"||cid) ? (uidAccountCorrente()||uidAccountNoto) : null;
+  if(_uidPunto) row.uid=_uidPunto;
   var sig=venueImageBundleSig(), ref=venueRefForVersion(sig);
   /* PRIMA il riferimento, POI la copia. Il recovery dev'essere autosufficiente solo dove non può
      esistere un blob locale (consulenza/viewer: stageVenueImg() non scrive). Bug del 03/08/2026:
@@ -42841,6 +42980,7 @@ function deleteVersion(idx){
 }
 function restoreVersion(idx){
   var vs=loadVersions(); if(!vs[idx]) return;
+  if(!puntoVisibile(vs[idx])){ if(window.__toast) window.__toast("Questo punto di ripristino appartiene a un altro account.",true); return false; }
   try{
     var parsed=JSON.parse(vs[idx].data);   /* errore leggibile prima di qualsiasi side effect */
     var prepared=prepareDoc(parsed);
@@ -42868,10 +43008,12 @@ function restoreVersion(idx){
 function renderVersionPanel(){
   var p=document.getElementById('versPanel'); if(!p) return;
   p.hidden=!versEdit; if(!versEdit) return;
+  purgaPuntiAccount(uidAccountCorrente());
   var vs=loadVersions();
   var d=document.getElementById('versList');
-  if(!vs.length){ d.innerHTML='<div style="color:var(--text-2);font-size:12px;padding:6px 0">Nessun punto di ripristino.</div>'; return; }
-  d.innerHTML=vs.map(function(v,i){
+  var righe=[]; vs.forEach(function(v,i){ if(puntoVisibile(v)) righe.push([v,i]); });   /* l'indice resta quello dell'elenco intero: restoreVersion/deleteVersion lo usano */
+  if(!righe.length){ d.innerHTML='<div style="color:var(--text-2);font-size:12px;padding:6px 0">Nessun punto di ripristino.</div>'; return; }
+  d.innerHTML=righe.map(function(r){ var v=r[0], i=r[1];
     var dt=new Date(v.date), ds='';
     /* un record senza data valida (archivio di una versione vecchia, o toccato a mano) stampava
        «Invalid Date Invalid Date» accanto al nome: meglio niente che una scritta rotta */
@@ -54390,6 +54532,7 @@ function maybeAskStageSize(explicit){
     }
     cloudUser=next||null;
     funzioniDallAccount(cloudUser);
+    try{ if(nextId && typeof accountCambiato==="function") accountCambiato(nextId); }catch(e){}   /* punti di ripristino di un altro account: via */
   }
   function authStill(userId,generation){
     return generation===authGeneration && !!cloudUser && cloudUser.id===userId;
@@ -54430,7 +54573,43 @@ function maybeAskStageSize(explicit){
     var inline=venueImageBundleFromVariants(prepared.variants,prepared.active);
     var bundle=normalizeVenueImageBundle(rawVenue,prepared.active)||normalizeVenueImageBundle(inline,prepared.active);
     var venueSig=bundle?venueImageBundleSig(bundle):"";
-    return {sig:projectContentSig(doc,venueSig),venueSig:venueSig};
+    var av=null; try{ av=(prepared.variants||[]).filter(function(v){ return v && v.id===prepared.active; })[0]||null; }catch(_av){}
+    var st=(av&&av.state)||{};
+    return {sig:projectContentSig(doc,venueSig),canon:contenutoCanonico(doc,venueSig),venueSig:venueSig,titolo:((st.titolo||st.luogo||"")+"").trim()||"Senza titolo"};
+  }
+  /* FALSI CONFLITTI (A1-02 e A1-03, 20/12/2026). Il controllo di versione è sull'`updated_at`, ma il database lo cambia a OGNI
+     update: anche solo per titolo, lucchetto, link condiviso, Cestino→ripristino; e anche per un salvataggio andato a buon fine di cui
+     la risposta si è persa. Prima di dichiarare «modificato altrove» si guarda se il CONTENUTO è davvero diverso:
+       "stesso"   = online c'è già quello che questa scheda stava mandando (scritto davvero, risposta persa) → si adotta la revisione;
+       "metadati" = online c'è ancora il contenuto che questa scheda aveva visto (cambiato altro: titolo, lucchetto…) → si adotta la
+                    revisione e si rimanda il salvataggio;
+       "diverso"  = il contenuto è cambiato: conflitto vero, come prima.
+     Mai in silenzio per ciò che conta: lucchetto acceso = conflitto; titolo cambiato da due parti = conflitto. */
+  function classificaRigaOnline(row, miaCanon, titoloMio){
+    if(!row || !row.data) return {esito:"diverso"};
+    var info; try{ info=remoteProjectContentInfo(row.data,row.venue_image); }catch(e){ return {esito:"diverso"}; }
+    if(!info || !info.canon) return {esito:"diverso"};
+    if(row.is_locked) return {esito:"diverso"};   /* approvato/bloccato altrove: mai riscriverlo */
+    var colonnaCambiata=(typeof row.title==="string" && row.title!==info.titolo);   /* rinominato dalla lista: cambia solo la colonna */
+    if(miaCanon && info.canon===miaCanon){
+      return {esito: (colonnaCambiata && row.title!==titoloMio) ? "diverso" : "stesso", info:info};
+    }
+    /* l'ultimo contenuto online che questa scheda conosce: vale solo se la sua firma è ancora quella corrente (altrimenti non si sa) */
+    var noto=window.__bootCloudCanon;
+    if(window.__bootCloudSigKnown && noto && noto.canon && noto.sig===window.__bootCloudSig && info.canon===noto.canon){
+      /* la colonna rinominata altrove vince solo se qui il titolo non è stato toccato: altrimenti due modifiche allo stesso dato */
+      if(colonnaCambiata && titoloMio!==info.titolo) return {esito:"diverso", info:info};
+      return {esito:"metadati", info:info, titoloNuovo:colonnaCambiata?row.title:null};
+    }
+    return {esito:"diverso", info:info};
+  }
+  /* ricorda il contenuto canonico dell'ultima versione online conosciuta, legato alla firma corrente */
+  function segnaCloudCanon(canon){ window.__bootCloudCanon=canon?{sig:window.__bootCloudSig,canon:canon}:null; }
+  function applicaTitoloEsterno(t){
+    if(t==null) return;
+    state.titolo=String(t).slice(0,120);
+    try{ TITLE_INPUTS.forEach(function(eid){ var e=document.getElementById(eid); if(e) e.value=state.titolo; }); }catch(_t){}
+    if(typeof setEventInputs==="function") setEventInputs();
   }
   function applyVenueImage(raw, deferPersist){   /* applica `venue_image` (dal cloud) allo state + cache/persist locale per il reload */
     if(!raw) return false;
@@ -54461,8 +54640,8 @@ function maybeAskStageSize(explicit){
       if(paloTemporaneoAttivo()) return custEditorAvvisa();   /* editor «Crea elemento» aperto: prima si chiude */
       /* Rete di sicurezza multi-variante (incluse planimetrie). Se lo snapshot non entra nello storage,
          non sostituire il lavoro locale. */
-      var backed=false;
-      try{ backed=typeof saveVersion==="function" && saveVersion("Prima dell'aggiornamento "+new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}),true); }catch(e){}
+      var backed=false, nomePunto=uiT("cloud.prima",{ora:new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})});
+      try{ backed=typeof saveVersion==="function" && saveVersion(nomePunto,true,"conflitto"); }catch(e){}
       if(!backed){ toast("Impossibile creare il punto di recupero locale. Libera spazio nel browser prima di caricare la versione cloud.",true); return; }
       var conflictId=cloudCurrentId, conflictEpoch=window.__docEpoch||0;
       var conflictSnapshot=docToJSON(), conflictVenueSig=venueImageBundleSig();
@@ -54480,11 +54659,12 @@ function maybeAskStageSize(explicit){
           if(!r.data.venue_image && !state.venue){ window.__bootVenueUnavailable=false; }
           setRev(r.data.updated_at);
           window.__bootCloudSig=projectContentSig(JSON.parse(docToJSON()),venueImgSig()); window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
+          segnaCloudCanon(contenutoCanonico(JSON.parse(docToJSON()),venueImgSig()));
           if(window.applyProjLock) window.applyProjLock(!!r.data.is_locked);
           exitConflict(); var localOk=persistLocalState(true); if(localOk!==false) persistVenueImg();
           if(window.__markCloudClean) window.__markCloudClean();
           if(window.setDocState) window.setDocState("online");
-          toast("✓ Caricata la versione più recente.");
+          toast(uiT("cloud.caricataConPunto",{nome:nomePunto}));
         }catch(e){ toast("Il progetto salvato non è valido.", true); }
       }, function(){ toast("Caricamento non riuscito. Riprova.",true); });
     });
@@ -55060,7 +55240,7 @@ function maybeAskStageSize(explicit){
     inp.onkeydown=function(e){ if(e.key==="Enter") commit(); else if(e.key==="Escape") close(); };
   }
 
-  function saveProject(onSaved, silent, lockHeld){
+  function saveProject(onSaved, silent, lockHeld, riprese){
     /* silent=true → autosave (V2): niente toast, niente prompt nome (default "Senza titolo"), esito via onSaved(id|null) */
     var hasLock=!!lockHeld, finished=false;
     /* Il secondo argomento è il MOTIVO del mancato salvataggio: `null` da solo non distingue
@@ -55164,12 +55344,28 @@ function maybeAskStageSize(explicit){
           if(targetId && r.error.code==="PGRST116"){
             if(cloudCurrentId!==targetId || (window.__docEpoch||0)!==saveEpoch){ done(null); return; }
             /* zero righe toccate: o la riga non esiste più, o esiste con un'ALTRA rev (qualcuno ha salvato altrove) */
-            sb.from("stageplot_projects").select("id,updated_at,deleted_at").eq("id",targetId).maybeSingle().then(function(chk){
+            sb.from("stageplot_projects").select("id,updated_at,deleted_at,data,venue_image,title,is_locked").eq("id",targetId).maybeSingle().then(function(chk){
               if(!authStill(targetUserId,targetAuth)){ done(null); return; }
               if(cloudCurrentId!==targetId || (window.__docEpoch||0)!==saveEpoch){ done(null); return; }
               if(!chk || chk.error){ fail("Impossibile verificare il conflitto cloud. Salvataggio sospeso."); return; }
               if(chk.data && chk.data.deleted_at){ staccaCestinato(targetId); done(null,"cestino"); return; }   /* è nel Cestino: stacca, tieni la copia locale, avvisa */
               if(chk && chk.data && chk.data.id){
+                /* riga viva ma con un'altra revisione: conflitto VERO solo se il contenuto è cambiato (A1-02/A1-03) */
+                var cl=classificaRigaOnline(chk.data, contenutoCanonico(snapshotData,snapshotImgSig), snapshotTitle);
+                if(cl.esito==="stesso"){   /* il salvataggio era andato a buon fine, la risposta si è persa */
+                  setRev(chk.data.updated_at);
+                  if(writeImg) _lastCloudImgSig=snapshotImgSig;
+                  window.__bootCloudSig=snapshotContentSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
+                  segnaCloudCanon(cl.info.canon);
+                  persistLocalState();
+                  if(!silent) { toast("✓ Salvato online."); loadProjects(); }
+                  done(targetId); return;
+                }
+                if(cl.esito==="metadati" && (riprese||0)<2){   /* cambiati solo titolo/lucchetto/link: si riparte dalla revisione nuova */
+                  setRev(chk.data.updated_at);
+                  if(cl.titoloNuovo!=null) applicaTitoloEsterno(cl.titoloNuovo);
+                  saveProject(onSaved,silent,true,(riprese||0)+1); return;
+                }
                 enterConflict();                         /* riga viva ma più avanti: MAI sovrascrivere in silenzio */
                 done(null);
               } else {                                   /* la riga agganciata non esiste più: stacca e salva come progetto nuovo */
@@ -55190,6 +55386,7 @@ function maybeAskStageSize(explicit){
           if(r.data && r.data.updated_at) setRev(r.data.updated_at);
           if(writeImg) _lastCloudImgSig=snapshotImgSig;   /* immagine planimetria ora allineata nel cloud */
           window.__bootCloudSig=snapshotContentSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
+          segnaCloudCanon(contenutoCanonico(snapshotData,snapshotImgSig));
           persistLocalState();   /* riallinea stato+aggancio solo se la risposta appartiene ancora al documento aperto */
         }
         if(wasInsert && stillCurrent) window.__sendEvent({event:"cloud_first_save",props:{}});
@@ -55336,6 +55533,7 @@ function maybeAskStageSize(explicit){
             _lastCloudImgSig = gotImg ? venueImgSig() : ((state.venue && state.venue._dataUrl) ? "__migrate__" : "");   /* immagine solo dentro `data` (progetto vecchio) → migra al prossimo salvataggio */
             if(!r.data.venue_image && !state.venue) window.__bootVenueUnavailable=false;
             window.__bootCloudSig=projectContentSig(JSON.parse(docToJSON()),venueImgSig()); window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
+            segnaCloudCanon(contenutoCanonico(JSON.parse(docToJSON()),venueImgSig()));
             if(window.__markCloudClean) window.__markCloudClean();
             var localOk=persistLocalState(); if(localOk!==false) persistVenueImg();
             if(window.applyProjLock) window.applyProjLock(!!r.data.is_locked);   /* bloccato → editor sola-lettura */
@@ -56182,7 +56380,30 @@ function maybeAskStageSize(explicit){
       if(seq!==authReconcileSeq||id!==cloudCurrentId) return;
       if(r.error){ setDocState("error"); setTimeout(function(){ if(seq===authReconcileSeq) reconcileBootAndResume(); },5000); return; }
       if(r.data && r.data.deleted_at){ staccaCestinato(id); return; }   /* cestinato altrove: «nel Cestino», non «modificato altrove» (il cestinare cambia updated_at) */
-      if(!r.data||!r.data.updated_at||r.data.updated_at!==expected){ enterConflict(); return; }
+      if(!r.data||!r.data.updated_at){ enterConflict(); return; }
+      if(r.data.updated_at!==expected){
+        /* altra revisione online: conflitto VERO solo se è cambiato il contenuto (A1-02/A1-03, 20/12/2026). Risposta di
+           salvataggio persa, rinomina/Cestino/lucchetto/link dal telefono cambiano solo `updated_at`. */
+        sb.from("stageplot_projects").select("id,updated_at,deleted_at,data,venue_image,title,is_locked").eq("id",id).maybeSingle().then(function(r2){
+          if(seq!==authReconcileSeq||id!==cloudCurrentId) return;
+          if(!r2||r2.error){ setDocState("error"); setTimeout(function(){ if(seq===authReconcileSeq) reconcileBootAndResume(); },5000); return; }
+          if(r2.data && r2.data.deleted_at){ staccaCestinato(id); return; }
+          var miaSig, miaCanon, miaTitolo;
+          try{ var miaDoc=JSON.parse(docToJSON()); miaSig=projectContentSig(miaDoc,venueImgSig()); miaCanon=contenutoCanonico(miaDoc,venueImgSig()); miaTitolo=projTitle(); }catch(_e){ enterConflict(); return; }
+          var cl=classificaRigaOnline(r2.data, miaCanon, miaTitolo);
+          if(cl.esito==="diverso"){ enterConflict(); return; }
+          setRev(r2.data.updated_at);
+          if(cl.esito==="stesso"){
+            window.__bootCloudSig=miaSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false; segnaCloudCanon(miaCanon);
+            if(window.__markCloudClean) window.__markCloudClean();
+          } else if(cl.titoloNuovo!=null) applicaTitoloEsterno(cl.titoloNuovo);
+          persistLocalState(true);
+          prosegui(r2);
+        },function(){ if(seq===authReconcileSeq){ setDocState("error"); setTimeout(function(){ if(seq===authReconcileSeq) reconcileBootAndResume(); },5000); } });
+        return;
+      }
+      prosegui(r);
+      function prosegui(r){
       if(window.applyProjLock) window.applyProjLock(!!r.data.is_locked);
       if(!window.__bootCloudSigKnown){
         var remoteInfo,localSig;
@@ -56192,6 +56413,7 @@ function maybeAskStageSize(explicit){
         }catch(_legacyErr){ enterConflict(); return; }
         if(!remoteInfo.sig||remoteInfo.sig!==localSig){ enterConflict(); return; }
         window.__bootCloudSig=localSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
+        segnaCloudCanon(remoteInfo.canon);
         if(window.__markCloudClean) window.__markCloudClean();
       }
       if(window.__bootVenueUnavailable){
@@ -56215,6 +56437,7 @@ function maybeAskStageSize(explicit){
       }
       if(_cloudDirty||window.__bootCloudPending) cloudAutosaveNow();
       else { _lastCloudImgSig=venueImgSig(); setDocState("online"); }
+      }   /* fine prosegui */
     },function(){ if(seq===authReconcileSeq){ setDocState("error"); setTimeout(reconcileBootAndResume,5000); } });
   }
 
