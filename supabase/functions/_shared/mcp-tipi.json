@@ -9906,21 +9906,6 @@
     "ampli",
     "pedaliera"
    ],
-   "misure": {
-    "chiavi": [
-     "pedaliera"
-    ],
-    "tab": {
-     "0": [
-      88,
-      87
-     ],
-     "1": [
-      88,
-      150
-     ]
-    }
-   },
    "serie": {
     "w": 88,
     "d": 87
@@ -9939,21 +9924,6 @@
     "ampli",
     "pedaliera"
    ],
-   "misure": {
-    "chiavi": [
-     "pedaliera"
-    ],
-    "tab": {
-     "0": [
-      86,
-      88
-     ],
-     "1": [
-      86,
-      150
-     ]
-    }
-   },
    "di": {
     "off": [
      65,
@@ -9981,21 +9951,6 @@
     "ampli",
     "pedaliera"
    ],
-   "misure": {
-    "chiavi": [
-     "pedaliera"
-    ],
-    "tab": {
-     "0": [
-      110,
-      90
-     ],
-     "1": [
-      110,
-      150
-     ]
-    }
-   },
    "di": {
     "off": [
      77,
@@ -10049,7 +10004,19 @@
    "ridimensionabile": true,
    "etichetta": "",
    "alias": "forma forme shape area zona evidenzia annotazione",
-   "avvertenza": "Forma libera rettangolare (200×140 cm), ridimensionabile: si usa per aree e passaggi.",
+   "avvertenza": "Forma libera (di serie rettangolo 200×140 cm), ridimensionabile: aree, passaggi e testo libero. `forma` sceglie la figura (rect, circle, tri, rhombus, arrow, line) o \"testo\" = «Solo testo»: 200×70 cm, l'etichetta è il testo.",
+   "forme": {
+    "rect": null,
+    "circle": null,
+    "tri": null,
+    "rhombus": null,
+    "arrow": null,
+    "line": null,
+    "testo": [
+     200,
+     70
+    ]
+   },
    "serie": {
     "w": 200,
     "d": 140
@@ -10077,27 +10044,6 @@
    "serie": {
     "w": 40,
     "d": 40
-   }
-  },
-  "testo": {
-   "nome": "Testo libero",
-   "cat": "Palco e strutture",
-   "ridimensionabile": true,
-   "etichetta": "Testo",
-   "avvertenza": "Testo libero: 200×70 cm, l'etichetta è il testo.",
-   "serie": {
-    "w": 200,
-    "d": 70
-   }
-  },
-  "podiosp": {
-   "nome": "Podio speaker",
-   "cat": "Palco e strutture",
-   "etichetta": "Podio relatore",
-   "avvertenza": "Podio con leggio per il relatore: 62×48 cm.",
-   "serie": {
-    "w": 62,
-    "d": 48
    }
   },
   "musContrabbasso": {

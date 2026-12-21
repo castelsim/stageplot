@@ -111,6 +111,7 @@ const elemento = z.object({
   ampli: z.boolean().optional().describe("ampli dietro al chitarrista: solo dove tipi_elemento elenca l'opzione"),
   pedaliera: z.boolean().optional().describe("pedaliera davanti al chitarrista o bassista: solo dove elencata (allunga la profondità)"),
   panca: z.boolean().optional().describe("panchetta del pianista o tastierista: solo dove elencata"),
+  forma: z.string().optional().describe("solo per il tipo forma: la figura (rect, circle, tri, rhombus, arrow, line) oppure \"testo\" per il testo libero (il testo va in etichetta)"),
   di: z.boolean().optional().describe("DI box dello strumento (elemento in più, di serie sì): false per toglierla; solo dove tipi_elemento la indica"),
   parti: z.record(z.string(), z.union([z.boolean(), z.number(), z.string()])).optional().describe("parti dei tipi a parti (batteria: toms, floor, hihat, crash, ride, kick2…; timpani: count, layout): chiavi e valori in tipi_elemento"),
   intorno: z.array(z.number().int()).optional().describe("solo per miczone: indici (da 0) degli elementi già descritti che la zona deve coprire"),
@@ -124,7 +125,7 @@ function costruisciServer(deps: Deps, chiave: string, segnali: { rifiutata: bool
   server.registerTool("tipi_elemento", {
     title: "Tipi di elemento",
     description: "Elenca le chiavi valide degli elementi che si possono mettere sul palco (strumenti, persone, aste, monitor, pedane, sedie, leggii), " +
-      "con misure di serie in cm e opzioni. Chiamalo PRIMA di crea_progetto: le chiavi non si indovinano. Con `cerca` filtra per nome o categoria.",
+      "con misure di serie in cm e opzioni. Chiamalo PRIMA di crea_progetto: le chiavi non si indovinano. Senza `cerca` l'elenco è compatto (chiave, nome, misure, opzioni); con `cerca` (nome, categoria o sinonimo) ogni voce porta anche avvertenze, parti e DI: per batteria, timpani, pianoforti, chitarristi, zona microfonica o testo libero cerca il tipo prima di usarlo.",
     inputSchema: z.object({ cerca: z.string().max(60).optional().describe("parole da cercare, per esempio «violino» o «monitor»") }),
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, ({ cerca }) => {

@@ -48,6 +48,8 @@ export type TipoCatalogo = {
   speciale?: "zona";
   colori?: string[];
   pad?: number;
+  /** (C2) solo `forma`: figure ammesse (`shape` dell'app) e, dove l'app ne dà, le misure con cui nasce (il testo libero: 200×70) */
+  forme?: Record<string, [number, number] | null>;
 };
 export type ControlloParte = { chiave: string; tipo: "toggle" | "count" | "choice"; min?: number; max?: number; valori?: string[] };
 export type Catalogo = Record<string, TipoCatalogo>;
@@ -56,7 +58,7 @@ export const CATALOGO: Catalogo = (catalogoJson as unknown as { tipi: Catalogo }
 export type ElementoIn = {
   tipo?: unknown; x?: unknown; y?: unknown; rot?: unknown; w?: unknown; d?: unknown;
   etichetta?: unknown; sedia?: unknown; leggio?: unknown; ampli?: unknown;
-  pedaliera?: unknown; panca?: unknown; di?: unknown; parti?: unknown; punti?: unknown; intorno?: unknown;
+  pedaliera?: unknown; panca?: unknown; forma?: unknown; di?: unknown; parti?: unknown; punti?: unknown; intorno?: unknown;
 };
 export type ProgettoIn = { titolo?: unknown; palco?: { w?: unknown; d?: unknown } | null; elementi?: unknown };
 
@@ -79,7 +81,7 @@ const num = (v: unknown): number | null => (typeof v === "number" && Number.isFi
 // ── ricerca nel catalogo (strumento `tipi_elemento`) ────────────────────────────────────────────────────────────────
 export type VoceTipo = {
   tipo: string; nome: string; categoria: string; w: number; d: number; opzioni?: string[]; ridimensionabile?: boolean;
-  avvertenza?: string; parti?: ControlloParte[]; di?: string; zona?: string;
+  avvertenza?: string; parti?: ControlloParte[]; di?: string; zona?: string; forme?: string[];
 };
 const voce = (k: string, t: TipoCatalogo): VoceTipo => {
   const o: VoceTipo = { tipo: k, nome: t.nome, categoria: t.cat, w: t.serie.w, d: t.serie.d };
@@ -88,13 +90,15 @@ const voce = (k: string, t: TipoCatalogo): VoceTipo => {
   if (t.avvertenza) o.avvertenza = t.avvertenza;
   if (t.parti) o.parti = t.parti.controlli;
   if (t.di) o.di = "di serie accanto allo strumento (opzione di: false per toglierla)";
+  if (t.forme) o.forme = Object.keys(t.forme);
   if (t.speciale === "zona") o.zona = "dare `intorno` (indici degli elementi coperti) oppure `punti` (almeno 3 punti [x, y])";
   return o;
 };
 export function cercaTipi(cerca?: unknown, catalogo: Catalogo = CATALOGO, max = 60): VoceTipo[] {
   const q = pulisciTesto(cerca, 60).toLowerCase();
   const tutti = Object.entries(catalogo);
-  if (!q) return tutti.map(([k, t]) => voce(k, t));
+  /* senza ricerca: elenco COMPATTO (tipo, nome, categoria, misure, opzioni): avvertenze, parti e DI di 119 tipi pesano 15 KB a chiamata; per quelle si cerca il tipo */
+  if (!q) return tutti.map(([k, t]) => { const { tipo, nome, categoria, w, d, opzioni, ridimensionabile } = voce(k, t); return { tipo, nome, categoria, w, d, ...(opzioni ? { opzioni } : {}), ...(ridimensionabile ? { ridimensionabile } : {}) }; });
   const parole = q.split(" ").filter(Boolean);
   return tutti
     .filter(([k, t]) => {
@@ -250,6 +254,12 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
         if (!t.di) avvisi.push(`${dove}: «${tipo}» non ha una DI box propria, opzione di ignorata`);
         else conDi = e.di;
       }
+      let shape: string | null = null;
+      if (e.forma != null) {
+        if (!t.forme) avvisi.push(`${dove}: «${tipo}» non ha figure (\`forma\`), ignorata`);
+        else if (typeof e.forma !== "string" || !Object.prototype.hasOwnProperty.call(t.forme, e.forma)) { dettagli.push(`${dove}: forma deve essere una fra ${Object.keys(t.forme).join(", ")}`); return; }
+        else shape = e.forma;
+      }
       if (e.parti != null && !t.parti) avvisi.push(`${dove}: «${tipo}» non ha parti, ignorate`);
       let w = t.serie.w, d = t.serie.d;
       let parts: Record<string, unknown> | null = null;
@@ -267,6 +277,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
         if (!m) { dettagli.push(`${dove}: combinazione di opzioni senza misure (${chiave})`); return; }
         [w, d] = m;
       }
+      if (shape && t.forme?.[shape]) [w, d] = t.forme[shape]!;   // il testo libero nasce 200×70, come nell'app
       if (e.w != null || e.d != null) {
         const ew = e.w == null ? w : num(e.w), ed = e.d == null ? d : num(e.d);
         if (!t.ridimensionabile) avvisi.push(`${dove}: «${tipo}» non si ridimensiona, tenute le misure di serie`);
@@ -276,6 +287,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       }
       const it: Record<string, unknown> = { id: nuovoId(), type: tipo, x: Math.round(x), y: Math.round(y), rot, ...structuredClone(t.serie), w, d };
       if (parts) it.parts = parts;
+      if (shape) it.shape = shape;
       if (e.d != null && t.ridimensionabile && "dAuto" in it) delete it.dAuto;   // scala: la lunghezza data a mano non segue più i gradini
       if (e.etichetta != null) it.label = pulisciTesto(e.etichetta, LIMITI.etichetta);
       else if (t.numerato) { const n = (numeri.get(t.numerato) ?? 0) + 1; numeri.set(t.numerato, n); it.label = `${t.numerato} ${n}`; }

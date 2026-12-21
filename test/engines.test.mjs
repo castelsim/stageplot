@@ -50477,7 +50477,8 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
   }
   t("MCP · L4d1: i tipi composti del catalogo ci sono (parti e opzioni), con misure per ogni combinazione", () => {
     for (const k of ["batteria", "timpani", "percussioni", "cajonpost"]) ok(mcpTipi[k] && mcpTipi[k].parti, k + ": senza parti");
-    for (const k of ["gtstand", "gtacustica", "bassstand"]) ok(mcpTipi[k].misure && mcpTipi[k].opzioni.includes("pedaliera"), k + ": senza misure per la pedaliera");
+    /* C1 (rilettura PR #352): l'apertura dell'app NON allunga con la pedaliera (87 cm, non 150): la tabella `misure` viene dall'apertura vera, quindi qui non c'è */
+    for (const k of ["gtstand", "gtacustica", "bassstand"]) ok(mcpTipi[k].opzioni.includes("pedaliera") && !mcpTipi[k].misure, k + ": la pedaliera non deve cambiare le misure del catalogo");
     for (const k of ["stagepiano", "tastiera", "gtacustica", "bassstand"]) ok(mcpTipi[k].di, k + ": senza la sua DI box");
     ok(richiesteCombinazioni.length > 1000, "poche combinazioni: " + richiesteCombinazioni.length);
   });
@@ -50496,6 +50497,54 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
       eq([n2.w, n2.d], r.attese, k + " " + r.chiave + ": normalizeState cambia le misure");
       for (const f of Object.keys(r.extra)) if (f !== "parti") eq(it[f], r.extra[f], k + " " + r.chiave + ": opzione " + f + " persa");
     });
+  });
+  /* C1 (rilettura PR #352, 22/12/2026): per i tipi ILLUSTRATI le misure dipendono dalle icone. Qui le icone vere sono caricate (come nell'editor)
+     e ogni combinazione delle opzioni (sedia, leggio, ampli, pedaliera, panca) deve aprirsi con le STESSE misure scritte dal costruttore. */
+  t("MCP · L4d1: tipi illustrati, ogni combinazione di opzioni si apre con le icone vere alle misure del costruttore", () => {
+    const L = iconeVere();
+    const richieste = [], voci = [];
+    for (const k of chiaviMcp.filter((x) => (mcpTipi[x].opzioni || []).length && ["arpa", "grancoda", "mezzacoda", "pianoverticale", "stagepiano", "tastiera", "gtstand", "gtacustica", "bassstand"].includes(x))) {
+      const op = mcpTipi[k].opzioni.filter((o) => ["sedia", "leggio", "ampli", "pedaliera", "panca"].includes(o));
+      for (let m = 0; m < (1 << op.length); m++) { const extra = Object.fromEntries(op.map((o, i) => [o, !!(m & (1 << i))])); richieste.push(richiesta(k, extra)); voci.push({ k, extra }); }
+    }
+    ok(richieste.length >= 50, "poche combinazioni: " + richieste.length);
+    const es = costruisci(richieste);
+    if (!es) return;
+    const prima = A.LIB_ICONS; A.LIB_ICONS = L;
+    try {
+      es.forEach((e, i) => {
+        const { k, extra } = voci[i], nome = k + " " + JSON.stringify(extra);
+        ok(e.ok, nome + ": " + JSON.stringify(e));
+        const mio = e.documento.variants[0].state.items[0];
+        const it = A.prepareDoc(JSON.parse(JSON.stringify(e.documento))).variants[0].state.items[0];
+        eq([it.w, it.d], [mio.w, mio.d], nome + ": l'editor (con le icone) apre il documento a misure diverse da quelle del costruttore");
+      });
+    } finally { A.LIB_ICONS = prima; }
+  });
+  t("MCP · C2: `testo` e `podiosp` non sono nel catalogo (catalog:false nell'app); il testo libero è una forma con forma:\"testo\"", () => {
+    for (const k of ["testo", "podiosp"]) { ok(!mcpTipi[k], k + ": nell'app non si crea più, non deve stare nel catalogo"); ok(A.TYPES[k] && A.TYPES[k].catalog === false, k + ": catalog:false nell'app (se cambia, rivedere il catalogo)"); }
+    eq(Object.keys(mcpTipi.forma.forme), A.SHAPES.map((x) => x[0]), "le figure del catalogo sono quelle dell'app");
+    const tmpl = readFileSync(join(root, "index.template.html"), "utf8");
+    ok(tmpl.includes('addItem("forma", {shape:"testo", w:200, d:70})') && mcpTipi.forma.forme.testo.join("×") === "200×70", "misure del testo libero come nell'app");
+    const es = costruisci([
+      richiesta("forma", { forma: "testo", etichetta: "Ingresso artisti" }),
+      richiesta("forma", { forma: "circle", w: 100, d: 100 }),
+      richiesta("forma", { forma: "triangolo" }),
+      richiesta("testo", {}),
+      richiesta("podiosp", {}),
+      richiesta("pedana", { forma: "testo" }),
+    ]);
+    if (!es) return;
+    ok(es[0].ok && es[1].ok, JSON.stringify(es[0]));
+    const t0 = es[0].documento.variants[0].state.items[0];
+    eq([t0.type, t0.shape, t0.w, t0.d, t0.label], ["forma", "testo", 200, 70, "Ingresso artisti"], "il testo libero nasce come l'app lo crea");
+    const p = A.prepareDoc(JSON.parse(JSON.stringify(es[0].documento))).variants[0].state.items[0];
+    eq([p.type, p.shape, p.w, p.d, p.label], ["forma", "testo", 200, 70, "Ingresso artisti"], "l'editor lo riapre uguale");
+    const c0 = es[1].documento.variants[0].state.items[0];
+    eq([c0.shape, c0.w, c0.d], ["circle", 100, 100], "cerchio");
+    ok(!es[2].ok && /forma deve essere una fra/.test(es[2].dettagli.join()), "figura sconosciuta rifiutata");
+    ok(!es[3].ok && !es[4].ok, "testo e podiosp sono tipi sconosciuti");
+    ok(es[5].ok && es[5].avvisi.some((a) => /non ha figure/.test(a)) && es[5].documento.variants[0].state.items[0].shape === undefined, "`forma` su un tipo senza figure: avviso e niente shape");
   });
   t("MCP · L4d1: la DI box dello strumento è un elemento legato (diFor/diId), sopravvive ai motori e si può togliere", () => {
     const conDi = chiaviMcp.filter((k) => mcpTipi[k].di);

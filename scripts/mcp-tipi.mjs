@@ -26,7 +26,11 @@ const ESCLUSI = ["miczone", "dimono", "distereo"];
    all'apertura (sandbox senza icone: misure 0×0, per questo restavano fuori dalla v1). */
 const COMPOSTI = ["batteria", "timpani", "percussioni", "cajonpost"];
 const ILLUSTRATI = ["arpa", "grancoda", "mezzacoda", "pianoverticale", "stagepiano", "tastiera", "gtstand", "gtacustica", "bassstand"];
-const SEMPLICI_EXTRA = ["schermo", "proiettore", "stagebox", "forma", "scala", "uscemerg", "testo", "podiosp", "musContrabbasso"];
+/* `testo` (Testo libero) e `podiosp` NON entrano: nell'app hanno `catalog:false` (il testo libero si crea come Forma «Solo testo»,
+   `addItem("forma",{shape:"testo",w:200,d:70})`; il tipo `testo` resta solo per i progetti salvati). Il testo libero dell'agente passa da `forma`
+   con `forma:"testo"` (rilettura PR #352, C2). */
+const FORME_MISURE = { testo: [200, 70] };   /* misure con cui l'app crea la forma «Solo testo» (index.template.html, nuovoTestoLibero) */
+const SEMPLICI_EXTRA = ["schermo", "proiettore", "stagebox", "forma", "scala", "uscemerg", "musContrabbasso"];
 const SPECIALI = ["miczone", "dimono"];
 export const TIPI_L4D1 = [...COMPOSTI, ...ILLUSTRATI, ...SEMPLICI_EXTRA, ...SPECIALI];
 /* avvertenze per tipo: finiscono in `tipi_elemento` (l'agente le legge prima di creare) */
@@ -47,21 +51,32 @@ const AVVERTENZE = {
   schermo: "Schermo / LED wall: 400×30 cm di serie, ridimensionabile. Non è una pedana.",
   proiettore: "Proiettore: 48×38 cm.",
   stagebox: "Stagebox (cassetta di ingresso): piccola, 33×17 cm.",
-  forma: "Forma libera rettangolare (200×140 cm), ridimensionabile: si usa per aree e passaggi.",
+  forma: "Forma libera (di serie rettangolo 200×140 cm), ridimensionabile: aree, passaggi e testo libero. `forma` sceglie la figura (rect, circle, tri, rhombus, arrow, line) o \"testo\" = «Solo testo»: 200×70 cm, l'etichetta è il testo.",
   scala: "Scala di accesso: 80×60 cm; la lunghezza vera dipende dai gradini (si cambia dall'editor).",
   uscemerg: "Uscita di emergenza: 40×40 cm. Va sul bordo del palco.",
-  testo: "Testo libero: 200×70 cm, l'etichetta è il testo.",
-  podiosp: "Podio con leggio per il relatore: 62×48 cm.",
   musContrabbasso: "Contrabbassista con strumento (illustrazione): 70×107 cm.",
   miczone: "Zona microfonica (microfono panoramico): non ha misure di serie. Si dà `intorno` (indici degli elementi coperti, contati da 0 nell'elenco `elementi`: la zona è l'involucro convesso con +25 cm) oppure `punti` (almeno 3 punti [x, y] in cm, dentro il palco). Il colore lo sceglie l'app.",
   dimono: "DI box: 13×10 cm (mono), 19×13 (stereo), 48×24 (multi). Le DI degli strumenti si ottengono con l'opzione `di` dello strumento: qui solo se serve una DI a sé.",
 };
 const FLAG_PROVA = ["sedia", "leggio", "ampli", "pedaliera", "panca"];
 
-/* misure dopo che i motori hanno rielaborato l'elemento (stessa strada di prepareDoc) */
+/* misure dopo che i motori hanno rielaborato l'elemento: la STRADA DI APERTURA vera dell'app (`prepareDoc` → `normalizeState`, con le icone
+   caricate), non `sanitizeItems` da solo: l'editor apre il documento da lì, e le due strade non sempre coincidono (la pedaliera dei
+   chitarristi: sanitizeItems 150 cm, apertura 87 cm — rilettura PR #352, C1). */
 function misureMotori(c, k, base) {
-  const o = c.sanitizeItems([{ id: "p1", type: k, x: 500, y: 500, rot: 0, w: base.w, d: base.d, label: "p", ...base }])[0];
-  return o ? [o.w, o.d] : null;
+  const el = { id: "p1", type: k, x: 500, y: 500, rot: 0, w: base.w, d: base.d, label: "p", ...base };
+  const apri = (item) => {
+    const doc = { _doc: 1, _v: c.SCHEMA_VERSION, active: "V1", variants: [{ id: "V1", name: "S", state: { _v: c.SCHEMA_VERSION, titolo: "", luogo: "", stage: { w: 3000, d: 3000, blocks: [{ x: 0, y: 0, w: 3000, d: 3000 }] }, items: [item], inputs: [], outputs: [] } }] };
+    return c.prepareDoc(JSON.parse(JSON.stringify(doc))).variants[0].state.items.find((i) => i.type === k);
+  };
+  if (!c.COMP[k]) { const o = apri(el); return o ? [o.w, o.d] : null; }
+  /* tipi a PARTI: l'apertura TIENE le misure scritte nel documento (non le ricalcola), le ricalcola sanitizeItems (cambio di parti nell'editor);
+     la tabella viene da lì e qui si controlla che l'apertura la lasci com'è */
+  const o = c.sanitizeItems([el])[0];
+  if (!o) return null;
+  const a = apri({ ...el, w: o.w, d: o.d });
+  if (!a || a.w !== o.w || a.d !== o.d) throw new Error(k + ": l'apertura cambia le misure dei motori");
+  return [o.w, o.d];
 }
 function combinazioni(chiavi) {
   let out = [[]];
@@ -83,6 +98,7 @@ function voceL4d1(c, k) {
   if (c.autoNumbered(k)) e.numerato = c.instrBase(k); else e.etichetta = String(label || "").slice(0, 80);
   if (T.alias) e.alias = String(T.alias).slice(0, 240);
   if (AVVERTENZE[k]) e.avvertenza = AVVERTENZE[k];
+  if (k === "forma") e.forme = Object.fromEntries(c.SHAPES.map((x) => [x[0], FORME_MISURE[x[0]] || null]));
   if (k === "miczone") {
     e.speciale = "zona";
     e.colori = c.MICZONE_COLORS.slice();

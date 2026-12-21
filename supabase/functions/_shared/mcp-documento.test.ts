@@ -155,9 +155,9 @@ Deno.test("L4d1: le parti non si condividono tra elementi (nessun riferimento co
   assert(a.parts !== CATALOGO.timpani.serie.parts);
 });
 
-Deno.test("L4d1: chitarrista con pedaliera — profondità dalla tabella; opzione non ammessa ignorata con avviso", () => {
+Deno.test("L4d1: chitarrista con pedaliera — l'editor la apre alle stesse misure (nessuna tabella); opzione non ammessa ignorata con avviso", () => {
   const [a, b] = dist([{ tipo: "gtstand", x: 500, y: 500 }, { tipo: "gtstand", x: 900, y: 500, pedaliera: true }]);
-  assert((b.d as number) > (a.d as number), "pedaliera allunga");
+  assertEquals([b.w, b.d], [a.w, a.d], "la pedaliera non cambia le misure (C1 rilettura PR #352)");
   assertEquals(b.pedaliera, true);
   const e = ok({ titolo: "x", palco: P, elementi: [{ tipo: "arpa", x: 500, y: 500, pedaliera: true }] }, CATALOGO);
   assert(e.avvisi.some((v) => v.includes("pedaliera")));
@@ -211,4 +211,21 @@ Deno.test("L4d1: tipi_elemento porta le avvertenze, le parti e la DI; il catalog
   assert(cercaTipi("stage piano").find((v) => v.tipo === "stagepiano")!.di);
   assert(cercaTipi("zona").some((v) => v.tipo === "miczone" && v.zona));
   for (const k of ["batteria", "timpani", "arpa", "grancoda", "stagepiano", "tastiera", "gtstand", "gtacustica", "bassstand", "schermo", "miczone"]) assert(CATALOGO[k]?.avvertenza, "manca l'avvertenza: " + k);
+});
+
+Deno.test("C2: il testo libero è una forma con forma:\"testo\" (200×70, testo in etichetta); testo e podiosp non sono tipi; figura sconosciuta rifiutata", () => {
+  const [t, c] = dist([{ tipo: "forma", forma: "testo", x: 500, y: 500, etichetta: "Ingresso" }, { tipo: "forma", forma: "circle", x: 900, y: 500, w: 100, d: 100 }]);
+  assertEquals([t.type, t.shape, t.w, t.d, t.label], ["forma", "testo", 200, 70, "Ingresso"]);
+  assertEquals([c.shape, c.w, c.d], ["circle", 100, 100]);
+  assert(!CATALOGO.testo && !CATALOGO.podiosp);
+  assert(rifiuta([{ tipo: "forma", forma: "triangolo", x: 1, y: 1 }]).includes("forma deve essere una fra"));
+  assert(rifiuta([{ tipo: "testo", x: 1, y: 1 }]).includes("sconosciuto"));
+  assert(cercaTipi("forma").find((v) => v.tipo === "forma")!.forme!.includes("testo"));
+});
+
+Deno.test("D3: senza ricerca l'elenco è compatto (niente avvertenze né parti); con ricerca c'è tutto", () => {
+  const tutti = cercaTipi("");
+  assert(tutti.every((v) => !v.avvertenza && !v.parti && !v.di && !v.zona));
+  assert(JSON.stringify(tutti).length < 12000, "elenco compatto troppo grande: " + JSON.stringify(tutti).length);
+  assert(cercaTipi("batteria").find((v) => v.tipo === "batteria")!.parti);
 });
