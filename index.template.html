@@ -9596,9 +9596,43 @@ window.addEventListener("storage",function(e){
   try{ if(typeof flushCloudAutosave==="function" && ((window.__cloudNeedsFlush && window.__cloudNeedsFlush()) || window.__bootCloudPending===true)) flushCloudAutosave(); }catch(err){}
 });
 var USCITA_PUNTI_GIORNI=14;
+/* PRIVACY DEI PUNTI DI RIPRISTINO (revisione Opus 20/12/2026). Il punto lasciato da «un'altra scheda è uscita» nasce DOPO che
+   l'uscita ha ripulito il browser: senza un legame con l'account lo vedeva chiunque usasse quel browser (anonimo o con un altro
+   account) e «Ripristina» lo trasformava in un progetto nuovo del suo account. Ora il punto «conflitto» porta il `uid` dell'account
+   a cui appartiene: si mostra e si apre solo con lo stesso account, si cancella quando entra un ALTRO account e dopo 14 giorni.
+   I punti senza `uid` (lavoro senza account) restano com'erano; la scadenza dei 14 giorni vale solo per i punti «conflitto». */
+var uidAccountNoto=null;   /* l'ultimo account visto in QUESTA scheda: serve quando la sessione è già stata chiusa da un'altra scheda */
+function uidAccountCorrente(){
+  var u=null; try{ var C=window.__cloud; u=C&&typeof C.user==="function"?C.user():null; }catch(e){}
+  if(u&&u.id){ uidAccountNoto=String(u.id); return uidAccountNoto; }
+  return null;
+}
+function puntoScaduto(v){ return !!(v && v.uid && v.tipo==="conflitto" && Date.now()-(v.date||0)>=USCITA_PUNTI_GIORNI*86400000); }
+function puntoVisibile(v){
+  if(!v) return false;
+  if(!v.uid) return true;
+  if(puntoScaduto(v)) return false;
+  var u=uidAccountCorrente(); return !!u && u===v.uid;
+}
+/* togli dal browser i punti con `uid` scaduti o di un altro account (uidAttuale = account che sta entrando; null = nessuno) */
+function purgaPuntiAccount(uidAttuale){
+  try{
+    var vs=loadVersions(), tenuti=vs.filter(function(v){
+      if(!v || !v.uid) return true;
+      if(puntoScaduto(v)) return false;
+      return !(uidAttuale && v.uid!==uidAttuale);
+    });
+    if(tenuti.length!==vs.length) localStorage.setItem(VER_KEY, JSON.stringify(tenuti));
+    return vs.length-tenuti.length;
+  }catch(e){ return 0; }
+}
+/* chiamata da setCloudUser quando l'account cambia (accesso, uscita, cambio) */
+function accountCambiato(nextId){
+  if(nextId){ uidAccountNoto=String(nextId); purgaPuntiAccount(uidAccountNoto); try{ if(typeof renderVersionPanel==="function") renderVersionPanel(); }catch(e){} }
+}
 function puntiDaConflittoRecenti(){
   var n=0, ora=Date.now(), lim=USCITA_PUNTI_GIORNI*86400000;
-  try{ loadVersions().forEach(function(v){ if(v && v.tipo==="conflitto" && ora-(v.date||0)<lim) n++; }); }catch(e){}
+  try{ loadVersions().forEach(function(v){ if(v && v.tipo==="conflitto" && ora-(v.date||0)<lim && puntoVisibile(v)) n++; }); }catch(e){}
   return n;
 }
 /* Prima di uscire, niente lavoro perso: se il cloud è indietro si salva ORA; se non riesce (rete, tempo
@@ -9692,8 +9726,10 @@ function conservaLavoroNonSalvato(){
   try{ inSospeso=!!((window.__cloudNeedsFlush && window.__cloudNeedsFlush()) || window.__bootCloudPending===true); }catch(e){}
   if(!inSospeso) return null;
   /* editor «Crea elemento» aperto: lo stato vivo è il palco temporaneo, saveVersion rifiuta e il progetto vero è messo da parte
-     (revisione I3: alla chiusura dell'editor non torna). Resta il comportamento di sempre, senza punto di ripristino. */
-  try{ if(paloTemporaneoAttivo()) return null; }catch(e){}
+     (revisione I3: alla chiusura dell'editor non torna). Qui il lavoro non salvato c'è ma NON si può conservare: tornare `null`
+     («niente da conservare») azzererebbe la scheda e lo perderebbe, mentre l'avviso promette un punto di ripristino (revisione Opus 20/12).
+     Si torna `false`: niente azzeramento, avviso «scarica il file». */
+  try{ if(paloTemporaneoAttivo()) return false; }catch(e){}
   try{ if(typeof hasMeaningfulDocument==="function" && !hasMeaningfulDocument(true)) return null; }catch(e){}
   var titolo=""; try{ titolo=String((state&&state.titolo)||(state&&state.luogo)||"").trim().slice(0,60); }catch(e){}
   var d=new Date(), ora=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
@@ -42781,7 +42817,11 @@ function saveVersion(name,includeImages,tipo){
   var vs=loadVersions();
   var C=window.__cloud, cid=(C&&typeof C.currentId==="function")?(C.currentId()||null):(window.__bootCloudId||null);
   var row={name:name||'Punto di ripristino', date:Date.now(), cloudId:cid};
-  if(tipo) row.tipo=tipo;   /* "conflitto" = modifiche mai arrivate online (conflitto o altra scheda): l'uscita dall'account avvisa prima di cancellarle */
+  if(tipo){ row.tipo=tipo;   /* "conflitto" = modifiche mai arrivate online (conflitto o altra scheda): l'uscita dall'account avvisa prima di cancellarle */
+  }
+  /* un punto che contiene un progetto ONLINE (cloudId) o modifiche mai arrivate online è dell'account che le ha fatte: gli altri non lo vedono */
+  var _uidPunto=(tipo==="conflitto"||cid) ? (uidAccountCorrente()||uidAccountNoto) : null;
+  if(_uidPunto) row.uid=_uidPunto;
   var sig=venueImageBundleSig(), ref=venueRefForVersion(sig);
   /* PRIMA il riferimento, POI la copia. Il recovery dev'essere autosufficiente solo dove non può
      esistere un blob locale (consulenza/viewer: stageVenueImg() non scrive). Bug del 03/08/2026:
@@ -42828,6 +42868,7 @@ function deleteVersion(idx){
 }
 function restoreVersion(idx){
   var vs=loadVersions(); if(!vs[idx]) return;
+  if(!puntoVisibile(vs[idx])){ if(window.__toast) window.__toast("Questo punto di ripristino appartiene a un altro account.",true); return false; }
   try{
     var parsed=JSON.parse(vs[idx].data);   /* errore leggibile prima di qualsiasi side effect */
     var prepared=prepareDoc(parsed);
@@ -42855,10 +42896,12 @@ function restoreVersion(idx){
 function renderVersionPanel(){
   var p=document.getElementById('versPanel'); if(!p) return;
   p.hidden=!versEdit; if(!versEdit) return;
+  purgaPuntiAccount(uidAccountCorrente());
   var vs=loadVersions();
   var d=document.getElementById('versList');
-  if(!vs.length){ d.innerHTML='<div style="color:var(--text-2);font-size:12px;padding:6px 0">Nessun punto di ripristino.</div>'; return; }
-  d.innerHTML=vs.map(function(v,i){
+  var righe=[]; vs.forEach(function(v,i){ if(puntoVisibile(v)) righe.push([v,i]); });   /* l'indice resta quello dell'elenco intero: restoreVersion/deleteVersion lo usano */
+  if(!righe.length){ d.innerHTML='<div style="color:var(--text-2);font-size:12px;padding:6px 0">Nessun punto di ripristino.</div>'; return; }
+  d.innerHTML=righe.map(function(r){ var v=r[0], i=r[1];
     var dt=new Date(v.date), ds='';
     /* un record senza data valida (archivio di una versione vecchia, o toccato a mano) stampava
        «Invalid Date Invalid Date» accanto al nome: meglio niente che una scritta rotta */
@@ -54377,6 +54420,7 @@ function maybeAskStageSize(explicit){
     }
     cloudUser=next||null;
     funzioniDallAccount(cloudUser);
+    try{ if(nextId && typeof accountCambiato==="function") accountCambiato(nextId); }catch(e){}   /* punti di ripristino di un altro account: via */
   }
   function authStill(userId,generation){
     return generation===authGeneration && !!cloudUser && cloudUser.id===userId;

@@ -1,6 +1,6 @@
 /* Banco di prova nel browser del SALVATAGGIO (20/12/2026, lotto «salvataggio A1»), FUORI dalla CI come gli altri e2e-*.
    Due schede (o due dispositivi) contro un cloud FINTO condiviso (cloud-finto.mjs): nessuna rete, nessun dato vero.
-   Uso:  node test/e2e-salvataggio/salvataggio.mjs [scenario...]      (scenari: a101 a102 a103 a104 conflitto)
+   Uso:  node test/e2e-salvataggio/salvataggio.mjs [scenario...]      (scenari: a101 a101d a101e a102 a103 a104 conflitto)
          SP_ROOT=<albero da provare> PW_BROWSER=chromium|webkit  node test/e2e-salvataggio/salvataggio.mjs
    Playwright viene da STAGEPLOT/review (REVIEW_DIR). Esce con codice 1 se un controllo fallisce. */
 import { createRequire } from "node:module";
@@ -101,6 +101,51 @@ scenari.a101 = async () => {
   await esci(A); await rispondi(A, "no", 20000); await dorme(1200);
   const a3 = await info(A), b3 = await info(B);
   ok(a3.invito === null && b3.invito === null && b3.n === 3, "né A né B sono uscite, B ha ancora 3 elementi (" + b3.n + ")"); await ctx.close();
+};
+
+/* A1-01d · l'altra scheda ha l'editor «Crea elemento» APERTO con lavoro non online: l'uscita NON la azzera (prima: lavoro perso, avviso falso) */
+scenari.a101d = async () => {
+  console.log("A1-01d: B ha «Crea elemento» aperto e modifiche non online; A esce comunque → B non si azzera e dice di scaricare il file");
+  const db = new Db(); db.seed("Prova", 1); const ctx = await contesto(db); const A = await scheda(ctx, "A"), B = await scheda(ctx, "B");
+  await aggiungi(B, 2); db.offline.add("B"); await dorme(500);
+  const aperto = await B.evaluate(() => !!custEditorApri({ x: 300, y: 300, w: 120, d: 80 }, { includi: true })); ok(aperto, "B: editor «Crea elemento» aperto");
+  await B.evaluate(() => { window.__toasts = []; const o = window.__toast; window.__toast = function (m, e) { window.__toasts.push(String(m)); return o && o.apply(this, arguments); }; });
+  await esciComunque(A); await dorme(1800);
+  const b = await B.evaluate(() => ({ editor: custEditorAttivo(), invito: window.__invitoAccesso || null, toast: window.__toasts.join(" | ") }));
+  ok(b.editor === true && b.invito === null, "B non è stata azzerata: editor ancora aperto, nessun invito (editor " + b.editor + ", invito " + b.invito + ")");
+  ok(/scarica|download/i.test(b.toast), "B dice di scaricare il file: «" + b.toast.slice(0, 80) + "»");
+  await B.evaluate(() => custEditorAnnulla()); await dorme(300);
+  ok((await info(B)).n === 3, "chiuso l'editor il progetto con le modifiche è ancora lì (3 elementi)"); await ctx.close();
+};
+
+/* A1-01e · il punto di ripristino lasciato da B è dell'account: anonimo e altro account non lo vedono, lo stesso account sì, scade dopo 14 giorni */
+scenari.a101e = async () => {
+  console.log("A1-01e: privacy del punto di ripristino lasciato dall'uscita");
+  const db = new Db(); db.seed("Prova", 1); const ctx = await contesto(db); const A = await scheda(ctx, "A"), B = await scheda(ctx, "B");
+  await aggiungi(B, 2); db.offline.add("B"); await dorme(500);
+  await esciComunque(A); await dorme(1500);
+  const lista = (p) => p.evaluate(() => { const vs = loadVersions(); return { tot: vs.length, visibili: vs.filter(puntoVisibile).length, uid: vs.map((v) => v.uid || null) }; });
+  let b = await lista(B);
+  ok(b.tot >= 1 && b.uid.every((u) => u === "11111111-1111-4111-8111-111111111111"), "i punti ci sono e tutti legati all'account (anche «Conflitto tra schede»): " + JSON.stringify(b.uid));
+  ok(b.visibili === 0, "senza accesso (browser anonimo) nessun punto si vede né si apre (visibili: " + b.visibili + " su " + b.tot + ")");
+  const aperto = await B.evaluate(() => { const toccato = state.titolo; const r = restoreVersion(0); return { r, stesso: state.titolo === toccato }; });
+  ok(aperto.r === false && aperto.stesso, "«Ripristina» da anonimo è rifiutato e non cambia il documento");
+  const SESS = JSON.stringify({ access_token: "finto", user: { id: "11111111-1111-4111-8111-111111111111" } });
+  const rientra = async (uid) => { await B.evaluate(([k, uid]) => localStorage.setItem(k, JSON.stringify({ access_token: "finto", user: { id: uid } })), ["sb-vsodplqkuvnsdiikvmjb-auth-token", uid || "11111111-1111-4111-8111-111111111111"]); };
+  /* ALTRO ACCOUNT: il punto porta un altro uid → al rientro sparisce */
+  await B.evaluate(() => { const vs = loadVersions(); vs.forEach((v) => { v.uid = "22222222-2222-4222-8222-222222222222"; }); localStorage.setItem("stageplot_versions", JSON.stringify(vs)); });
+  await rientra(); await B.reload({ waitUntil: "load" }); await B.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(800);
+  b = await lista(B); ok(b.tot === 0, "entra un ALTRO account: il punto di ripristino è cancellato dal browser (rimasti: " + b.tot + ")");
+  /* STESSO ACCOUNT: un punto nuovo, al rientro c'è e si vede */
+  await B.evaluate(() => { saveVersion("Modifiche non salvate", true, "conflitto"); });
+  await B.reload({ waitUntil: "load" }); await B.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(800);
+  b = await lista(B); ok(b.tot === 1 && b.visibili === 1, "stesso account: il punto c'è e si vede (" + JSON.stringify(b) + ")");
+  ok(await B.evaluate(() => { const r = restoreVersion(0); return r !== false; }), "stesso account: «Ripristina» non è rifiutato");
+  /* 14 GIORNI */
+  await B.evaluate(() => { const vs = loadVersions(); vs.forEach((v) => { if (v.tipo === "conflitto") v.date = Date.now() - 15 * 86400000; }); localStorage.setItem("stageplot_versions", JSON.stringify(vs)); });
+  await B.reload({ waitUntil: "load" }); await B.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(800);
+  const resti = await B.evaluate(() => loadVersions().filter((v) => v.tipo === "conflitto").map((v) => v.name));
+  ok(resti.length === 0, "dopo 14 giorni i punti «conflitto» dell'account sono spariti (rimasti: " + resti.join("; ") + ")"); await ctx.close();
 };
 
 /* A1-02 · risposta del salvataggio persa (una scheda sola) */

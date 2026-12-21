@@ -12383,6 +12383,7 @@ t("I2: un modello posato dalla ricerca rapida vicino a un angolo resta dentro il
 /* I3 — uscita dall'account in un'altra scheda con l'editor aperto */
 t("I3: uscita dall'account da un'altra scheda con l'editor aperto: si chiude senza rimettere il progetto dell'account", () => conUscitaSandbox(() => {
   A.loadDoc({ titolo: "Progetto dell'account", items: [{ id: "i1", type: "cantante", x: 350, y: 330 }], inputs: [], outputs: [] });
+  A.__cloudNeedsFlush = () => false; A.__bootCloudPending = false;   /* tutto già online: senza lavoro in sospeso l'editor si chiude (con lavoro in sospeso NON si azzera: prova «Crea elemento APERTO» più sotto) */
   ok(A.custEditorApri(C1_R, { includi: true }), "editor aperto");
   eq(A.uscitaDaAltraScheda(), true, "gestito");
   eq(A.custEditorAttivo(), false, "l'editor è chiuso");
@@ -28513,6 +28514,111 @@ t("A1-01 uscita da un'altra scheda: se QUESTA scheda ha modifiche non ancora onl
   eq(A.uscitaDaAltraScheda(), true, "gestita");
   eq(ls.getItem("stageplot_versions"), null, "nessun punto se tutto è già online");
 }));
+t("A1-02 firma canonica: prova di COMPORTAMENTO (chiavi in ordine diverso = uguale; array riordinato, null/assente, \"1\"/1, titolo diverso = diversi)", () => {
+  const f = (d, v) => A.contenutoCanonico(d, v);
+  const base = { titolo: "Prova", stage: { w: 1000, d: 800 }, items: [{ id: "a", x: 1, y: 2, label: "Voce" }, { id: "b", x: 3, y: 4, label: "Chitarra" }], inputs: [{ n: 1, nome: "Voce" }] };
+  const f0 = f(base, "v");
+  ok(typeof f0 === "string" && f0.length > 0, "la firma esiste");
+  eq(f(base, "v"), f0, "stesso documento = stessa firma");
+  /* chiavi in ordine diverso, a ogni livello (jsonb non conserva l'ordine): UGUALE */
+  const rimescolato = { inputs: [{ nome: "Voce", n: 1 }], items: [{ label: "Voce", y: 2, x: 1, id: "a" }, { label: "Chitarra", y: 4, x: 3, id: "b" }], stage: { d: 800, w: 1000 }, titolo: "Prova" };
+  eq(f(rimescolato, "v"), f0, "chiavi in ordine diverso (anche annidate) = UGUALE");
+  /* tutto ciò che cambia il contenuto: DIVERSO */
+  const diverso = (d, perche, v = "v") => ok(f(d, v) !== f0, perche);
+  diverso({ ...base, items: [base.items[1], base.items[0]] }, "array riordinato = DIVERSO (l'ordine degli elementi conta)");
+  diverso({ ...base, items: [base.items[0]] }, "un elemento in meno = DIVERSO");
+  diverso({ ...base, titolo: "Altro" }, "titolo diverso = DIVERSO");
+  diverso({ ...base, items: [{ ...base.items[0], x: "1" }, base.items[1]] }, "\"1\" contro 1 = DIVERSO");
+  diverso({ ...base, items: [{ ...base.items[0], label: null }, base.items[1]] }, "null contro valore = DIVERSO");
+  const senzaLabel = { ...base.items[0] }; delete senzaLabel.label;
+  const conNull = { ...base.items[0], label: null };
+  ok(f({ ...base, items: [senzaLabel, base.items[1]] }, "v") !== f({ ...base, items: [conNull, base.items[1]] }, "v"), "null contro chiave assente = DIVERSO");
+  diverso(base, "firma della planimetria diversa = DIVERSO", "altra-planimetria");
+});
+t("A1-01 uscita da un'altra scheda con l'editor «Crea elemento» APERTO e lavoro non online: niente azzeramento (era `null` e la scheda si azzerava, lavoro perso)", () => conUscitaSandbox(() => {
+  A.loadDoc({ titolo: "Progetto con lavoro in sospeso", items: [{ id: "i1", type: "cantante", x: 350, y: 330 }], inputs: [], outputs: [] });
+  A.__cloudNeedsFlush = () => true;
+  const toasts = []; A.__toast = (m, e) => toasts.push([m, e]);
+  ok(A.custEditorApri(C1_R, { includi: true }), "editor aperto");
+  eq(A.conservaLavoroNonSalvato(), false, "non si può conservare: `false`, non `null`");
+  eq(A.uscitaDaAltraScheda(), false, "non gestita: niente azzeramento");
+  eq(A.custEditorAttivo(), true, "l'editor è ancora aperto");
+  eq(A.__invitoAccesso, null, "nessun invito di uscita");
+  eq(toasts.length, 1, "l'utente è avvisato");
+  ok(/Scarica/i.test(toasts[0][0]) && toasts[0][1] === true, "l'avviso dice di scaricare il file: «" + String(toasts[0][0]).slice(0, 60) + "…»");
+  /* chiuso l'editor il progetto vero è ancora lì */
+  A.custEditorAnnulla();
+  eq(A.state.titolo, "Progetto con lavoro in sospeso", "il progetto non è stato azzerato");
+  /* senza lavoro in sospeso l'editor si chiude come sempre (I3) */
+  A.__cloudNeedsFlush = () => false; A.__bootCloudPending = false;
+  ok(A.custEditorApri(C1_R, { includi: true }), "editor aperto di nuovo");
+  eq(A.conservaLavoroNonSalvato(), null, "niente in sospeso: nulla da conservare");
+  A.custEditorAnnulla();
+}));
+t("A1-01 privacy: il punto di ripristino «conflitto» è dell'account che l'ha fatto (uid): altri account e anonimi non lo vedono né lo aprono; entra un altro account = cancellato; dopo 14 giorni sparisce", () => conUscitaSandbox(() => {
+  const ls = mappaStorage({}); A.localStorage = ls;
+  const utente = (id) => { A.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => (id ? { id } : null) }; };
+  const punti = () => JSON.parse(ls.getItem("stageplot_versions") || "[]");
+  const toasts = []; A.__toast = (m) => toasts.push(m);
+  A.loadDoc({ titolo: "Lavoro di U1", items: [{ id: "a1", type: "cantante", x: 300, y: 300, rot: 0, label: "Voce" }], inputs: [], outputs: [] });
+  A.__cloudNeedsFlush = () => true;
+  /* nasce con l'account in sessione */
+  utente("u1");
+  ok(A.saveVersion("Modifiche non salvate", true, "conflitto") === true, "punto creato");
+  eq(punti()[0].uid, "u1", "il punto porta l'uid dell'account");
+  /* nasce a sessione già chiusa dall'altra scheda: si usa l'ultimo account visto in questa scheda */
+  ls.removeItem("stageplot_versions"); utente(null);
+  ok(A.saveVersion("Dopo l'uscita", true, "conflitto") === true, "punto creato senza sessione");
+  eq(punti()[0].uid, "u1", "uid = ultimo account noto");
+  /* un punto fatto a mano su un lavoro SENZA progetto online non ha uid */
+  A.saveVersion("A mano", true);
+  eq(punti()[0].uid, undefined, "il punto a mano senza progetto online non è legato a un account");
+  /* un punto qualsiasi (anche senza tipo, come «Conflitto tra schede») di un progetto ONLINE contiene dati dell'account: porta l'uid, ma non scade */
+  A.__cloud = { setCurrentId() {}, currentId: () => "p-online", currentRev: () => null, user: () => ({ id: "u1" }) };
+  A.saveVersion("Conflitto tra schede 10:23", true);
+  eq([punti()[0].uid, punti()[0].tipo], ["u1", undefined], "punto di un progetto online = dell'account");
+  ok(!A.puntoScaduto({ uid: "u1", date: Date.now() - 40 * 86400000 }), "un punto che non è «conflitto» non scade");
+  const conSenzaTipo = punti().findIndex((v) => v.name === "Conflitto tra schede 10:23");
+  utente("u2"); eq(A.puntoVisibile(punti()[conSenzaTipo]), false, "altro account: non vede nemmeno quello senza tipo");
+  /* tolto questo punto di prova, il resto del test conta solo i punti «conflitto» e quello a mano */
+  ls.setItem("stageplot_versions", JSON.stringify(punti().filter((v) => v.name !== "Conflitto tra schede 10:23")));
+  A.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => null };
+  /* ora c'è anche un punto a mano e uno di u1 */
+  const idxU1 = punti().findIndex((v) => v.uid === "u1"), idxMano = punti().findIndex((v) => !v.uid);
+  /* ANONIMO: non vede, non apre, non si conta all'uscita */
+  utente(null);
+  eq(A.puntoVisibile(punti()[idxU1]), false, "anonimo: non lo vede");
+  eq(A.puntoVisibile(punti()[idxMano]), true, "anonimo: vede il suo punto a mano");
+  eq(A.puntiDaConflittoRecenti(), 0, "anonimo: non conta quello di u1 tra gli avvisi");
+  toasts.length = 0; eq(A.restoreVersion(idxU1), false, "anonimo: «Ripristina» è rifiutato");
+  ok(toasts.length === 1 && /altro account/.test(toasts[0]), "…e lo dice");
+  eq(A.state.titolo, "Lavoro di U1", "il documento aperto non è cambiato");
+  /* ALTRO ACCOUNT */
+  utente("u2");
+  eq(A.puntoVisibile(punti()[idxU1]), false, "altro account: non lo vede");
+  eq(A.restoreVersion(idxU1), false, "altro account: non lo apre");
+  eq(A.puntiDaConflittoRecenti(), 0, "altro account: nessun avviso");
+  /* STESSO ACCOUNT */
+  utente("u1");
+  eq(A.puntoVisibile(punti()[idxU1]), true, "stesso account: lo vede");
+  eq(A.puntiDaConflittoRecenti(), 1, "stesso account: l'uscita lo segnala");
+  /* entra un ALTRO account: il punto di u1 viene cancellato, quello a mano resta */
+  eq(A.purgaPuntiAccount("u2"), 1, "all'accesso di u2 se ne cancella uno");
+  eq(punti().filter((v) => v.uid === "u1").length, 0, "il punto di u1 non c'è più");
+  eq(punti().filter((v) => !v.uid).length, 1, "il punto a mano resta");
+  /* nessun account che entra (anonimo) non cancella i punti di u1: tornerà con lo stesso account */
+  utente("u1"); A.saveVersion("Ancora di u1", true, "conflitto");
+  eq(A.purgaPuntiAccount(null), 0, "nessun accesso: non si cancella niente");
+  /* 14 giorni: scaduto sparisce, anche per lo stesso account */
+  const vs = punti(); vs.find((v) => v.uid === "u1").date = Date.now() - 15 * 86400000; ls.setItem("stageplot_versions", JSON.stringify(vs));
+  eq(A.puntoVisibile(punti().find((v) => v.uid === "u1")), false, "dopo 14 giorni lo stesso account non lo vede più");
+  eq(A.purgaPuntiAccount("u1"), 1, "e viene cancellato");
+  eq(punti().filter((v) => v.uid).length, 0, "nessun punto con uid rimasto");
+  utente(null);
+  /* il codice di accesso lo chiama davvero */
+  const src = leggiTemplate();
+  ok(/if\(nextId && typeof accountCambiato==="function"\) accountCambiato\(nextId\)/.test(src), "setCloudUser avvisa quando l'account cambia");
+}));
 t("A1-04 uscita: i punti di ripristino nati da un conflitto (modifiche mai online) vengono segnalati prima di cancellarli; vecchi o normali no", () => conUscitaSandbox(() => {
   const chieste = []; let esito;
   const ora = Date.now(), giorno = 86400000;
@@ -28541,7 +28647,7 @@ t("A1-04 il punto creato da «Carica la versione più recente», dal conflitto f
   ok(/saveVersion\(rinv, true, "conflitto"\)/.test(src), "il punto rinviato dall'editor «Crea elemento» lo marca");
   ok(/toast\(uiT\("cloud\.caricataConPunto",\{nome:nomePunto\}\)\)/.test(src), "il messaggio dopo il caricamento nomina il punto");
   ok(!/toast\("✓ Caricata la versione più recente\."\)/.test(src), "il vecchio messaggio muto non c'è più");
-  ok(/function saveVersion\(name,includeImages,tipo\)/.test(src) && /if\(tipo\) row\.tipo=tipo;/.test(src), "saveVersion registra il tipo");
+  ok(/function saveVersion\(name,includeImages,tipo\)/.test(src) && /if\(tipo\)\{ row\.tipo=tipo;/.test(src), "saveVersion registra il tipo");
 });
 t("A1-02/A1-03/A1-11 salvataggio: prima di dichiarare il conflitto si guarda se il CONTENUTO è cambiato; il testo della pastiglia non dice «ricarica» per il cloud", () => {
   const src = leggiTemplate();
