@@ -188,9 +188,9 @@ run("0101: frequenza: oltre 60 richieste al minuto e oltre 2000 nelle ultime 24 
 run("0101: `usata_il` si aggiorna quando la chiave viene usata", async () => {
   const a = await account("mcp-a8", s); await abilita(a.uid);
   const k = await chiave(a);
-  assert.equal(await sql(`select (usata_il is null) from public.mcp_chiavi where id = '${k.id}';`), true);
+  assert.equal(await sql(`select to_json(usata_il is null) from public.mcp_chiavi where id = '${k.id}';`), true);
   await crea(k.chiave);
-  assert.equal(await sql(`select (usata_il is not null) from public.mcp_chiavi where id = '${k.id}';`), true);
+  assert.equal(await sql(`select to_json(usata_il is not null) from public.mcp_chiavi where id = '${k.id}';`), true);
 });
 
 run("0101: le funzioni hanno search_path fisso e sono security definer; solo mcp_crea_progetto è eseguibile da anon", async () => {
