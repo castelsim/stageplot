@@ -49731,6 +49731,9 @@ t("Cestino non rinasce (21/12): lo stacco lascia un marcatore DUREVOLE nel docum
   const dn = appjs.slice(appjs.indexOf("function documentoNelCestino"), appjs.indexOf("function documentoNelCestino") + 500);
   ok(dn.indexOf("cloudCestinoDoc={id:id") > 0 && dn.indexOf("persistLocalState()") > dn.indexOf("cloudCestinoDoc={id:id"), "il marcatore si persiste DOPO aver impostato lo stato (non prima)");
   ok(/cestinoId: function\(\)\{ return cestinoDocAttivo\(\)/.test(appjs), "window.__cloud.cestinoId esposto");
+  ok(/r\.data && !r\.data\.deleted_at\)\{ cestinoRipristinatoAltrove\(cid\)/.test(appjs), "C1: ripristinato altrove alla riapertura → niente barra, si riapre il progetto");
+  ok(/else if\(cestinoDocAttivo\(\) && cloudCestinoDoc\.id===id\) cestinoRipristinatoAltrove\(id\)/.test(appjs), "C1: ripristino dall'elenco del progetto di cui il documento è staccato");
+  ok(/window\.__bootCestinoId=null;\s*\n?\s*window\.__bootCloudSig=null/.test(appjs), "detachCloudDoc azzera __bootCestinoId");
   ok(/if\(cestinoDocAttivo\(\)\)\{[\s\S]{0,400}select\("id,deleted_at"\)\.eq\("id",cid\)[\s\S]{0,600}cestinoBarraMostra\(\)/.test(appjs), "la riconciliazione al boot mostra la barra senza autosave");
 });
 t("Lotto 6 Cestino (D1): dopo lo stacco l'autosave NON fa INSERT; la barra offre Ripristina o «Continua come progetto nuovo»", () => {
