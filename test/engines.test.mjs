@@ -34184,9 +34184,10 @@ t("lotto A 21/12: firma .byline in riga a 390 px, orchestra senza frasi contrari
   ok(/microfono a clip per esecutore/.test(orc), "orchestra: un microfono a clip per esecutore nei concerti amplificati");
   const es = readFileSync(join(root, "guida/esempi-stage-plot/index.html"), "utf8");
   eq(/apribile e modificabile/i.test(es), false, "esempi: nessuna promessa «apribile e modificabile»");
-  const ancore = [...es.matchAll(/<p><a href="\/app\/">([^<]*)<\/a><\/p>/g)].map((m) => m[1]);
-  eq(ancore.length, 7, "esempi: sette ancore verso /app/");
-  eq(new Set(ancore).size, 7, "esempi: le sette ancore hanno testi diversi: " + ancore.join(" | "));
+  /* dal 21/12 (lotto E) la galleria ha 5 schede con PDF, senza «Disegna nell'editor» né «Apri questo modello» (lotto C) */
+  eq((es.match(/<article class="esempio /g) || []).length, 5, "esempi: cinque schede");
+  eq((es.match(/href="\/img\/esempi-stage-plot\/[a-z-]+\.pdf" download/g) || []).length, 5, "esempi: un PDF da scaricare per scheda");
+  eq(/Apri questo modello|Disegna il palco di/i.test(es), false, "esempi: nessun «Apri questo modello» finché non c'è il lotto C");
 });
 
 t("pagine pubbliche: lingua dichiarata, FAQPage solo con FAQ visibili, PDF modello raggiungibile, niente promesse false", () => {
