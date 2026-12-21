@@ -50734,7 +50734,7 @@ function agenteGenera(){
     var box=document.getElementById("agChiave"); if(!box) return;
     if(!r||r.ok!==true){ agenteMsg(r&&r.errore==="troppe_chiavi"?uiT("agente.troppe"):uiT("agente.errore"), true); return; }
     var cmd='claude mcp add --transport http stageplot '+A.urlMcp+' --header "Authorization: Bearer $STAGEPLOT_MCP_KEY"';
-    box.innerHTML='<div style="border:1px solid var(--border-strong);border-radius:10px;padding:12px;background:var(--n-50,var(--surface))">'+
+    box.innerHTML='<div style="border:1px solid var(--border-strong);border-radius:10px;padding:12px;background:var(--surface-2,var(--surface))">'+
       '<div style="font-size:13px;font-weight:600;margin-bottom:4px">'+esc(uiT("agente.chiaveTitolo"))+'</div>'+
       '<div style="font-size:12px;color:var(--text-2);margin-bottom:8px;line-height:1.4">'+esc(uiT("agente.chiaveAvviso"))+'</div>'+
       '<div style="display:flex;flex-wrap:wrap;gap:8px"><input id="agChiaveVal" type="text" readonly aria-label="'+esc(uiT("agente.chiaveTitolo"))+'" style="flex:1;min-width:200px;box-sizing:border-box;padding:8px 10px;font-size:16px;font-family:ui-monospace,Menlo,monospace;border:1px solid var(--border-strong);border-radius:7px;background:var(--surface);color:var(--text)">'+
