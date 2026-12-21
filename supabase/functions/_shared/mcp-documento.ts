@@ -27,12 +27,14 @@ export type TipoCatalogo = {
   nome: string;
   cat: string;
   sub?: string;
-  w: number;
-  d: number;
-  h?: number;
   ridimensionabile?: true;
-  etichetta: string;
+  /** etichetta fissa dei tipi che non si numerano (pedana: vuota) */
+  etichetta?: string;
+  /** base del nome progressivo («Violino» → «Violino 1», «Violino 2»…), come fa l'app quando si trascina lo strumento sul palco */
+  numerato?: string;
   opzioni?: string[];
+  /** ciò che l'app mette sull'elemento appena creato: misure, sedia, leggio, altezza… */
+  serie: { w: number; d: number; [k: string]: unknown };
   alias?: string;
 };
 export type Catalogo = Record<string, TipoCatalogo>;
@@ -62,7 +64,7 @@ const num = (v: unknown): number | null => (typeof v === "number" && Number.isFi
 // ── ricerca nel catalogo (strumento `tipi_elemento`) ────────────────────────────────────────────────────────────────
 export type VoceTipo = { tipo: string; nome: string; categoria: string; w: number; d: number; opzioni?: string[]; ridimensionabile?: boolean };
 const voce = (k: string, t: TipoCatalogo): VoceTipo => {
-  const o: VoceTipo = { tipo: k, nome: t.nome, categoria: t.cat, w: t.w, d: t.d };
+  const o: VoceTipo = { tipo: k, nome: t.nome, categoria: t.cat, w: t.serie.w, d: t.serie.d };
   if (t.opzioni?.length) o.opzioni = t.opzioni;
   if (t.ridimensionabile) o.ridimensionabile = true;
   return o;
@@ -105,6 +107,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
   else if (grezzi.length > LIMITI.elementi) dettagli.push(`elementi: al massimo ${LIMITI.elementi}`);
 
   const items: Record<string, unknown>[] = [];
+  const numeri = new Map<string, number>();   // nomi progressivi per base («Violino 1», «Violino 2»)
   if (Array.isArray(grezzi) && grezzi.length <= LIMITI.elementi) {
     grezzi.forEach((e: ElementoIn, i: number) => {
       const dove = `elementi[${i}]`;
@@ -121,17 +124,19 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
         if (r === null) { dettagli.push(`${dove}: rot deve essere un numero di gradi`); return; }
         rot = ((Math.round(r) % 360) + 360) % 360;
       }
-      let w = t.w, d = t.d;
+      let w = t.serie.w, d = t.serie.d;
       if (e.w != null || e.d != null) {
-        const ew = e.w == null ? t.w : num(e.w), ed = e.d == null ? t.d : num(e.d);
+        const ew = e.w == null ? w : num(e.w), ed = e.d == null ? d : num(e.d);
         if (!t.ridimensionabile) avvisi.push(`${dove}: «${tipo}» non si ridimensiona, tenute le misure di serie`);
         else if (ew === null || ed === null || ew < LIMITI.misuraMin || ed < LIMITI.misuraMin || ew > LIMITI.misuraMax || ed > LIMITI.misuraMax) {
           dettagli.push(`${dove}: w e d fra ${LIMITI.misuraMin} e ${LIMITI.misuraMax} cm`); return;
         } else { w = Math.round(ew); d = Math.round(ed); }
       }
-      const it: Record<string, unknown> = { id: "i" + (items.length + 1), type: tipo, x: Math.round(x), y: Math.round(y), rot, w, d };
-      if (t.h != null) it.h = t.h;
-      it.label = e.etichetta == null ? t.etichetta : pulisciTesto(e.etichetta, LIMITI.etichetta);
+      const it: Record<string, unknown> = { id: "i" + (items.length + 1), type: tipo, x: Math.round(x), y: Math.round(y), rot, ...t.serie, w, d };
+      if (e.etichetta != null) it.label = pulisciTesto(e.etichetta, LIMITI.etichetta);
+      else if (t.numerato) { const n = (numeri.get(t.numerato) ?? 0) + 1; numeri.set(t.numerato, n); it.label = `${t.numerato} ${n}`; }
+      else it.label = t.etichetta ?? "";
+      if (e.etichetta != null && t.numerato) numeri.set(t.numerato, (numeri.get(t.numerato) ?? 0) + 1);
       for (const opz of ["sedia", "leggio", "ampli"] as const) {
         const v = e[opz];
         if (v == null) continue;

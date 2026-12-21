@@ -4,973 +4,1174 @@
   "tavolopercussioni": {
    "nome": "Tavolo percussioni",
    "cat": "Batteria e percussioni",
-   "w": 120,
-   "d": 60,
    "sub": "Percussioni",
-   "etichetta": "Tavolo percussioni",
+   "numerato": "Tavolo percussioni",
+   "serie": {
+    "w": 120,
+    "d": 60
+   },
    "alias": "tavolo percussioni appoggio piccoli perc trap table"
   },
   "paraventobatt": {
    "nome": "Plexiglass batteria",
    "cat": "Batteria e percussioni",
-   "w": 150,
-   "d": 6,
    "sub": "Percussioni",
    "ridimensionabile": true,
-   "etichetta": "Plexi",
+   "numerato": "Plexiglass batteria",
+   "serie": {
+    "w": 150,
+    "d": 6
+   },
    "alias": "paravento batteria plexi parasuoni parasuoni schermo trasparente drum shield batterista"
   },
   "spdsx": {
    "nome": "SPD-SX (pad)",
    "cat": "Batteria e percussioni",
-   "w": 40,
-   "d": 36,
    "sub": "Percussioni",
-   "etichetta": "SPD-SX (pad)",
+   "numerato": "SPD-SX",
+   "serie": {
+    "w": 40,
+    "d": 36
+   },
    "alias": "drum machine drummachine midi kit midi drum midi drum kit"
   },
   "organoconsole": {
    "nome": "Organo a canne",
    "cat": "Orchestra",
-   "w": 150,
-   "d": 90,
    "sub": "Organo e clavicembalo",
-   "etichetta": "Organo a canne"
+   "numerato": "Organo",
+   "serie": {
+    "w": 150,
+    "d": 90
+   }
   },
   "clavicembalo": {
    "nome": "Clavicembalo",
    "cat": "Orchestra",
-   "w": 95,
-   "d": 240,
    "sub": "Organo e clavicembalo",
-   "etichetta": "Clavicembalo"
-  },
-  "organohammond": {
-   "nome": "Organo Hammond",
-   "cat": "Band e backline",
-   "w": 125,
-   "d": 65,
-   "sub": "Tastiere e piani",
-   "etichetta": "Organo Hammond"
+   "numerato": "Clavicembalo",
+   "serie": {
+    "w": 95,
+    "d": 240
+   }
   },
   "controllermidi": {
    "nome": "Controller MIDI",
    "cat": "Band e backline",
-   "w": 82,
-   "d": 26,
    "sub": "Tastiere e piani",
-   "etichetta": "Controller MIDI",
+   "numerato": "Controller MIDI",
+   "serie": {
+    "w": 82,
+    "d": 26
+   },
    "alias": "kb keys"
   },
   "sub18": {
    "nome": "Sub 18\" (palco)",
    "cat": "Monitor da palco",
-   "w": 60,
-   "d": 70,
-   "etichetta": "Sub 18\" (palco)"
+   "numerato": "Sub",
+   "serie": {
+    "w": 60,
+    "d": 70
+   }
   },
   "cuffie": {
    "nome": "Cuffie",
    "cat": "Monitor da palco",
-   "w": 22,
-   "d": 20,
    "etichetta": "Cuffie",
+   "serie": {
+    "w": 22,
+    "d": 20
+   },
    "alias": "cans headphones"
   },
   "astacuffie": {
    "nome": "Asta cuffie",
    "cat": "Monitor da palco",
-   "w": 24,
-   "d": 30,
-   "etichetta": "Asta cuffie"
+   "etichetta": "Asta cuffie",
+   "serie": {
+    "w": 24,
+    "d": 30
+   }
   },
   "micchoir": {
    "nome": "Mic coro",
    "cat": "Microfoni e DI",
-   "w": 40,
-   "d": 100,
    "sub": "Aste e microfoni",
    "etichetta": "Mic coro",
+   "serie": {
+    "w": 40,
+    "d": 100
+   },
    "alias": "coro cori coristi choir chorus microfono overhead ambiente"
   },
   "micover": {
    "nome": "Overhead sezione",
    "cat": "Microfoni e DI",
-   "w": 64,
-   "d": 92,
    "sub": "Aste e microfoni",
    "etichetta": "Overhead sezione",
+   "serie": {
+    "w": 64,
+    "d": 92
+   },
    "alias": "oh"
   },
   "talkback": {
    "nome": "Talkback",
    "cat": "Microfoni e DI",
-   "w": 25,
-   "d": 38,
    "sub": "Aste e microfoni",
    "etichetta": "Talkback",
+   "serie": {
+    "w": 25,
+    "d": 38
+   },
    "alias": "clearcom clear com intercom comunicazione regia tb"
   },
   "leggiotablet": {
    "nome": "Leggio tablet",
    "cat": "Palco e strutture",
-   "w": 30,
-   "d": 42,
-   "etichetta": "Leggio tablet"
+   "etichetta": "Leggio tablet",
+   "serie": {
+    "w": 30,
+    "d": 42
+   }
   },
   "pedana": {
    "nome": "Pedana",
    "cat": "Palco e strutture",
-   "w": 200,
-   "d": 100,
-   "h": 40,
    "ridimensionabile": true,
-   "etichetta": ""
+   "etichetta": "",
+   "serie": {
+    "w": 200,
+    "d": 100,
+    "h": 40
+   }
   },
   "tappeto": {
    "nome": "Tappeto",
    "cat": "Palco e strutture",
-   "w": 200,
-   "d": 160,
    "ridimensionabile": true,
-   "etichetta": "Tappeto"
+   "etichetta": "Tappeto",
+   "serie": {
+    "w": 200,
+    "d": 160
+   }
   },
   "tavolo": {
    "nome": "Tavolo",
    "cat": "Palco e strutture",
-   "w": 120,
-   "d": 60,
    "ridimensionabile": true,
    "etichetta": "Tavolo",
+   "serie": {
+    "w": 120,
+    "d": 60
+   },
    "alias": "tavolo relatori tavolo dei relatori tavolo conferenza tavolo da conferenza tavolo di presidenza presidenza tavolo riunioni"
   },
   "sedia": {
    "nome": "Sedia",
    "cat": "Palco e strutture",
-   "w": 50,
-   "d": 55,
-   "etichetta": "Sedia"
+   "etichetta": "Sedia",
+   "serie": {
+    "w": 50,
+    "d": 55
+   }
   },
   "sediabianca": {
    "nome": "Sedia bianca",
    "cat": "Palco e strutture",
-   "w": 50,
-   "d": 55,
-   "etichetta": "Sedia"
+   "etichetta": "Sedia",
+   "serie": {
+    "w": 50,
+    "d": 55
+   }
   },
   "sediaorch": {
    "nome": "Sedia orchestra",
    "cat": "Palco e strutture",
-   "w": 44,
-   "d": 48,
-   "etichetta": "Sedia"
+   "etichetta": "Sedia",
+   "serie": {
+    "w": 44,
+    "d": 48
+   }
   },
   "poltrona": {
    "nome": "Poltrona",
    "cat": "Palco e strutture",
-   "w": 85,
-   "d": 85,
    "ridimensionabile": true,
    "etichetta": "Poltrona",
+   "serie": {
+    "w": 85,
+    "d": 85
+   },
    "alias": "poltrona poltrone divano divani sofa armchair lounge salotto intervista talk show reading lettura scenografia arredo"
   },
   "sedialeggio": {
    "nome": "Sedia + leggio",
    "cat": "Palco e strutture",
-   "w": 75,
-   "d": 105,
-   "etichetta": "Sedia+leggio"
+   "etichetta": "Sedia+leggio",
+   "serie": {
+    "w": 75,
+    "d": 105
+   }
   },
   "leggio": {
    "nome": "Leggio",
    "cat": "Palco e strutture",
-   "w": 50,
-   "d": 35,
    "etichetta": "Leggio",
+   "serie": {
+    "w": 50,
+    "d": 35
+   },
    "alias": "leggio leggii music stand spartito leggio conferenza leggio da conferenza leggio relatore leggio oratore"
   },
   "podio": {
    "nome": "Podio direttore",
    "cat": "Palco e strutture",
-   "w": 100,
-   "d": 100,
-   "etichetta": "Podio"
+   "etichetta": "Podio",
+   "serie": {
+    "w": 100,
+    "d": 100
+   }
   },
   "pedanacoro": {
    "nome": "Pedana coro",
    "cat": "Palco e strutture",
-   "w": 400,
-   "d": 120,
-   "h": 20,
    "ridimensionabile": true,
    "etichetta": "",
+   "serie": {
+    "w": 400,
+    "d": 120,
+    "h": 20
+   },
    "alias": "coro cori coristi choir chorus pedana gradoni riser postazione"
   },
   "sgabello": {
    "nome": "Sgabello",
    "cat": "Palco e strutture",
-   "w": 40,
-   "d": 40,
-   "etichetta": "Sgab."
+   "etichetta": "Sgab.",
+   "serie": {
+    "w": 40,
+    "d": 40
+   }
   },
   "corno": {
    "nome": "Corno",
    "cat": "Orchestra",
-   "w": 95,
-   "d": 105,
    "sub": "Ottoni",
-   "etichetta": "Corno",
    "opzioni": [
     "sedia",
     "leggio"
    ],
+   "numerato": "Corno",
+   "serie": {
+    "w": 95,
+    "d": 105,
+    "sedia": true,
+    "leggio": true,
+    "doppia": false,
+    "sep": 90
+   },
    "alias": "hrn horn"
   },
   "tromba": {
    "nome": "Tromba",
    "cat": "Orchestra",
-   "w": 95,
-   "d": 105,
    "sub": "Ottoni",
-   "etichetta": "Tr",
    "opzioni": [
     "sedia",
     "leggio"
    ],
+   "numerato": "Tromba",
+   "serie": {
+    "w": 95,
+    "d": 105,
+    "sedia": true,
+    "leggio": true,
+    "doppia": false,
+    "sep": 90
+   },
    "alias": "tpt trp trumpet"
   },
   "trombone": {
    "nome": "Trombone",
    "cat": "Orchestra",
-   "w": 95,
-   "d": 112,
    "sub": "Ottoni",
-   "etichetta": "Tbn",
    "opzioni": [
     "sedia",
     "leggio"
    ],
+   "numerato": "Trombone",
+   "serie": {
+    "w": 95,
+    "d": 112,
+    "sedia": true,
+    "leggio": true,
+    "doppia": false,
+    "sep": 90
+   },
    "alias": "tromba a coulisse coulisse trombonista tbn trb tbone"
   },
   "tuba": {
    "nome": "Tuba",
    "cat": "Orchestra",
-   "w": 95,
-   "d": 105,
    "sub": "Ottoni",
-   "etichetta": "Tuba",
    "opzioni": [
     "sedia",
     "leggio"
    ],
+   "numerato": "Tuba",
+   "serie": {
+    "w": 95,
+    "d": 105,
+    "sedia": true,
+    "leggio": true,
+    "doppia": false,
+    "sep": 90
+   },
    "alias": "tba"
   },
   "flauto": {
    "nome": "Flauto",
    "cat": "Orchestra",
-   "w": 95,
-   "d": 105,
    "sub": "Legni",
-   "etichetta": "Fl",
-   "opzioni": [
-    "sedia",
-    "leggio"
-   ]
-  },
-  "oboe": {
-   "nome": "Oboe",
-   "cat": "Orchestra",
-   "w": 95,
-   "d": 105,
-   "sub": "Legni",
-   "etichetta": "Ob",
-   "opzioni": [
-    "sedia",
-    "leggio"
-   ]
-  },
-  "clarinetto": {
-   "nome": "Clarinetto",
-   "cat": "Orchestra",
-   "w": 95,
-   "d": 105,
-   "sub": "Legni",
-   "etichetta": "Cl",
-   "opzioni": [
-    "sedia",
-    "leggio"
-   ]
-  },
-  "fagotto": {
-   "nome": "Fagotto",
-   "cat": "Orchestra",
-   "w": 95,
-   "d": 110,
-   "sub": "Legni",
-   "etichetta": "Fg",
    "opzioni": [
     "sedia",
     "leggio"
    ],
+   "numerato": "Flauto",
+   "serie": {
+    "w": 95,
+    "d": 105,
+    "sedia": true,
+    "leggio": true,
+    "doppia": false,
+    "sep": 90
+   }
+  },
+  "oboe": {
+   "nome": "Oboe",
+   "cat": "Orchestra",
+   "sub": "Legni",
+   "opzioni": [
+    "sedia",
+    "leggio"
+   ],
+   "numerato": "Oboe",
+   "serie": {
+    "w": 95,
+    "d": 105,
+    "sedia": true,
+    "leggio": true,
+    "doppia": false,
+    "sep": 90
+   }
+  },
+  "clarinetto": {
+   "nome": "Clarinetto",
+   "cat": "Orchestra",
+   "sub": "Legni",
+   "opzioni": [
+    "sedia",
+    "leggio"
+   ],
+   "numerato": "Clarinetto",
+   "serie": {
+    "w": 95,
+    "d": 105,
+    "sedia": true,
+    "leggio": true,
+    "doppia": false,
+    "sep": 90
+   }
+  },
+  "fagotto": {
+   "nome": "Fagotto",
+   "cat": "Orchestra",
+   "sub": "Legni",
+   "opzioni": [
+    "sedia",
+    "leggio"
+   ],
+   "numerato": "Fagotto",
+   "serie": {
+    "w": 95,
+    "d": 110,
+    "sedia": true,
+    "leggio": true,
+    "doppia": false,
+    "sep": 90
+   },
    "alias": "fg"
   },
   "saxalto": {
    "nome": "Sax alto",
    "cat": "Orchestra",
-   "w": 95,
-   "d": 105,
    "sub": "Legni",
-   "etichetta": "Sax A",
    "opzioni": [
     "sedia",
     "leggio"
-   ]
+   ],
+   "numerato": "Sax alto",
+   "serie": {
+    "w": 95,
+    "d": 105,
+    "sedia": true,
+    "leggio": true,
+    "doppia": false,
+    "sep": 90
+   }
   },
   "saxtenore": {
    "nome": "Sax tenore",
    "cat": "Orchestra",
-   "w": 100,
-   "d": 108,
    "sub": "Legni",
-   "etichetta": "Sax T",
    "opzioni": [
     "sedia",
     "leggio"
-   ]
+   ],
+   "numerato": "Sax tenore",
+   "serie": {
+    "w": 100,
+    "d": 108,
+    "sedia": true,
+    "leggio": true,
+    "doppia": false,
+    "sep": 90
+   }
   },
   "saxbaritono": {
    "nome": "Sax baritono",
    "cat": "Orchestra",
-   "w": 105,
-   "d": 112,
    "sub": "Legni",
-   "etichetta": "Sax Bar",
    "opzioni": [
     "sedia",
     "leggio"
-   ]
+   ],
+   "numerato": "Sax baritono",
+   "serie": {
+    "w": 105,
+    "d": 112,
+    "sedia": true,
+    "leggio": true,
+    "doppia": false,
+    "sep": 90
+   }
   },
   "edrums": {
    "nome": "E-drums",
    "cat": "Batteria e percussioni",
-   "w": 140,
-   "d": 120,
    "sub": "Batterie",
-   "etichetta": "E-drums",
+   "numerato": "E-drums",
+   "serie": {
+    "w": 140,
+    "d": 120
+   },
    "alias": "batteria elettronica batterie elettroniche e drum e drums edrum drum elettronica electronic drum electronic drums"
   },
   "drumshield": {
    "nome": "Drum shield",
    "cat": "Batteria e percussioni",
-   "w": 250,
-   "d": 110,
    "sub": "Batterie",
-   "etichetta": "Shield"
+   "numerato": "Drum shield",
+   "serie": {
+    "w": 250,
+    "d": 110
+   }
   },
   "rullante": {
    "nome": "Rullante",
    "cat": "Batteria e percussioni",
-   "w": 46,
-   "d": 46,
    "sub": "Pezzi singoli",
-   "etichetta": "Snare",
+   "numerato": "Rullante",
+   "serie": {
+    "w": 46,
+    "d": 46
+   },
    "alias": "sn snr sd snare"
   },
   "conga": {
    "nome": "Conga",
    "cat": "Batteria e percussioni",
-   "w": 32,
-   "d": 32,
    "sub": "Pezzi singoli",
-   "etichetta": "Cga",
+   "numerato": "Conga",
+   "serie": {
+    "w": 32,
+    "d": 32
+   },
    "alias": "congas tumbadora latin perc"
   },
   "bongos": {
    "nome": "Bongos",
    "cat": "Batteria e percussioni",
-   "w": 44,
-   "d": 24,
    "sub": "Pezzi singoli",
-   "etichetta": "Bng",
+   "numerato": "Bongos",
+   "serie": {
+    "w": 44,
+    "d": 24
+   },
    "alias": "bongo macho hembra latin perc"
   },
   "djembe": {
    "nome": "Djembe",
    "cat": "Batteria e percussioni",
-   "w": 32,
-   "d": 32,
    "sub": "Percussioni",
-   "etichetta": "Djb",
+   "numerato": "Djembe",
+   "serie": {
+    "w": 32,
+    "d": 32
+   },
    "alias": "djembe djembè percussione africana perc"
   },
   "surdo": {
    "nome": "Surdo",
    "cat": "Batteria e percussioni",
-   "w": 48,
-   "d": 48,
    "sub": "Percussioni",
-   "etichetta": "Srd",
+   "numerato": "Surdo",
+   "serie": {
+    "w": 48,
+    "d": 48
+   },
    "alias": "surdo samba batucada percussione brasiliana perc"
   },
   "tamburello": {
    "nome": "Tamburello",
    "cat": "Batteria e percussioni",
-   "w": 26,
-   "d": 26,
    "sub": "Percussioni",
-   "etichetta": "Tamb",
+   "numerato": "Tamburello",
+   "serie": {
+    "w": 26,
+    "d": 26
+   },
    "alias": "tamburello tamburino tambourine tamb perc"
   },
   "campanaccio": {
    "nome": "Campanaccio",
    "cat": "Batteria e percussioni",
-   "w": 22,
-   "d": 14,
    "sub": "Percussioni",
-   "etichetta": "Cwb",
+   "numerato": "Campanaccio",
+   "serie": {
+    "w": 22,
+    "d": 14
+   },
    "alias": "campanaccio cowbell campana perc"
   },
   "chimes": {
    "nome": "Chimes",
    "cat": "Batteria e percussioni",
-   "w": 64,
-   "d": 28,
    "sub": "Percussioni",
-   "etichetta": "Chm",
+   "numerato": "Chimes",
+   "serie": {
+    "w": 64,
+    "d": 28
+   },
    "alias": "chimes mark tree barra campanelli bar chimes wind chimes perc"
   },
   "templeblocks": {
    "nome": "Temple blocks",
    "cat": "Batteria e percussioni",
-   "w": 65,
-   "d": 28,
    "sub": "Percussioni",
-   "etichetta": "Blk",
+   "numerato": "Temple blocks",
+   "serie": {
+    "w": 65,
+    "d": 28
+   },
    "alias": "temple blocks blocchi di legno legnetti perc"
   },
   "triangoloperc": {
    "nome": "Triangolo",
    "cat": "Batteria e percussioni",
-   "w": 24,
-   "d": 24,
    "sub": "Percussioni",
-   "etichetta": "Trg",
+   "numerato": "Triangolo",
+   "serie": {
+    "w": 24,
+    "d": 24
+   },
    "alias": "triangolo strumento percussione perc"
   },
   "crotali": {
    "nome": "Crotali / Cimbalino",
    "cat": "Batteria e percussioni",
-   "w": 18,
-   "d": 18,
    "sub": "Percussioni",
-   "etichetta": "Crt",
+   "numerato": "Crotali / Cimbalino",
+   "serie": {
+    "w": 18,
+    "d": 18
+   },
    "alias": "crotali crotalo cimbalino cimbali antichi antique cymbals dischi ottone perc"
   },
   "woodblock": {
    "nome": "Wood block",
    "cat": "Batteria e percussioni",
-   "w": 22,
-   "d": 10,
    "sub": "Percussioni",
-   "etichetta": "Wbk",
+   "numerato": "Wood block",
+   "serie": {
+    "w": 22,
+    "d": 10
+   },
    "alias": "wood block woodblock blocco di legno cassa cinese legnetto perc"
   },
   "flexaton": {
    "nome": "Flexaton",
    "cat": "Batteria e percussioni",
-   "w": 34,
-   "d": 12,
    "sub": "Percussioni",
-   "etichetta": "Flx",
+   "numerato": "Flexaton",
+   "serie": {
+    "w": 34,
+    "d": 12
+   },
    "alias": "flexaton flexatone lamella lamina flessibile perc"
   },
   "timbales": {
    "nome": "Timbales",
    "cat": "Batteria e percussioni",
-   "w": 115,
-   "d": 65,
    "sub": "Percussioni",
-   "etichetta": "Timbales"
+   "numerato": "Timbales",
+   "serie": {
+    "w": 115,
+    "d": 65
+   }
   },
   "batteristaR": {
    "nome": "Batterista",
    "cat": "Batteria e percussioni",
-   "w": 65,
-   "d": 81,
    "sub": "Pezzi singoli",
-   "etichetta": "Dr",
+   "numerato": "Batterista",
+   "serie": {
+    "w": 65,
+    "d": 81
+   },
    "alias": "drummer batteristi dr drs drms"
   },
   "grancassa": {
    "nome": "Gran cassa",
    "cat": "Batteria e percussioni",
-   "w": 110,
-   "d": 55,
    "sub": "Percussioni",
-   "etichetta": "Gran cassa",
+   "numerato": "Gran cassa",
+   "serie": {
+    "w": 110,
+    "d": 55
+   },
    "alias": "bd"
   },
   "piatto": {
    "nome": "Piatto sospeso",
    "cat": "Batteria e percussioni",
-   "w": 55,
-   "d": 55,
    "sub": "Pezzi singoli",
-   "etichetta": "Piatto",
+   "numerato": "Piatto",
+   "serie": {
+    "w": 55,
+    "d": 55
+   },
    "alias": "cym crash ride"
   },
   "piatticoppia": {
    "nome": "Piatti a due",
    "cat": "Batteria e percussioni",
-   "w": 62,
-   "d": 48,
    "sub": "Percussioni",
-   "etichetta": "Piatti",
+   "numerato": "Piatti",
+   "serie": {
+    "w": 62,
+    "d": 48
+   },
    "alias": "cym"
   },
   "campane": {
    "nome": "Campane tubolari",
    "cat": "Batteria e percussioni",
-   "w": 105,
-   "d": 40,
    "sub": "Percussioni",
-   "etichetta": "Chimes"
+   "numerato": "Campane",
+   "serie": {
+    "w": 105,
+    "d": 40
+   }
   },
   "tamtam": {
    "nome": "Tam-tam",
    "cat": "Batteria e percussioni",
-   "w": 115,
-   "d": 45,
    "sub": "Percussioni",
-   "etichetta": "Tam-tam",
+   "numerato": "Tam-tam",
+   "serie": {
+    "w": 115,
+    "d": 45
+   },
    "alias": "gong gongs"
   },
   "glockenspiel": {
    "nome": "Glockenspiel",
    "cat": "Batteria e percussioni",
-   "w": 65,
-   "d": 48,
    "sub": "Mallets",
-   "etichetta": "Glock."
+   "numerato": "Glockenspiel",
+   "serie": {
+    "w": 65,
+    "d": 48
+   }
   },
   "xilofono": {
    "nome": "Xilofono",
    "cat": "Batteria e percussioni",
-   "w": 150,
-   "d": 85,
    "sub": "Mallets",
-   "etichetta": "Xylo"
+   "numerato": "Xilofono",
+   "serie": {
+    "w": 150,
+    "d": 85
+   }
   },
   "vibrafono": {
    "nome": "Vibrafono",
    "cat": "Batteria e percussioni",
-   "w": 155,
-   "d": 95,
    "sub": "Mallets",
-   "etichetta": "Vibes"
+   "numerato": "Vibrafono",
+   "serie": {
+    "w": 155,
+    "d": 95
+   }
   },
   "marimba": {
    "nome": "Marimba",
    "cat": "Batteria e percussioni",
-   "w": 255,
-   "d": 105,
    "sub": "Mallets",
-   "etichetta": "Marimba"
+   "numerato": "Marimba",
+   "serie": {
+    "w": 255,
+    "d": 105
+   }
   },
   "comboamp": {
    "nome": "Combo chitarra",
    "cat": "Band e backline",
-   "w": 66,
-   "d": 28,
    "sub": "Ampli",
-   "etichetta": "Gtr amp",
+   "numerato": "Ampli chitarra",
+   "serie": {
+    "w": 66,
+    "d": 28
+   },
    "alias": "amplificatore amplificatori gtr cab guitar cab"
   },
   "stack": {
    "nome": "Stack chitarra",
    "cat": "Band e backline",
-   "w": 78,
-   "d": 38,
    "sub": "Ampli",
-   "etichetta": "Gtr stack",
+   "numerato": "Stack chitarra",
+   "serie": {
+    "w": 78,
+    "d": 38
+   },
    "alias": "amplificatore amplificatori"
   },
   "bassamp": {
    "nome": "Ampli basso",
    "cat": "Band e backline",
-   "w": 68,
-   "d": 43,
    "sub": "Ampli",
-   "etichetta": "Bass amp",
+   "numerato": "Ampli basso",
+   "serie": {
+    "w": 68,
+    "d": 43
+   },
    "alias": "amplificatore amplificatori bass cab"
-  },
-  "keysamp": {
-   "nome": "Ampli keys",
-   "cat": "Band e backline",
-   "w": 57,
-   "d": 38,
-   "sub": "Ampli",
-   "etichetta": "Keys amp",
-   "alias": "kb kys"
   },
   "pianoverticale": {
    "nome": "Piano verticale",
    "cat": "Band e backline",
-   "w": 152,
-   "d": 64,
    "sub": "Tastiere e piani",
-   "etichetta": "Upright",
    "opzioni": [
     "leggio"
    ],
+   "numerato": "Piano verticale",
+   "serie": {
+    "w": 152,
+    "d": 64,
+    "panca": true
+   },
    "alias": "pianista pianisti pianoforte pno"
-  },
-  "tastiera": {
-   "nome": "Tastiera",
-   "cat": "Band e backline",
-   "w": 120,
-   "d": 36,
-   "sub": "Tastiere e piani",
-   "etichetta": "Tastiera",
-   "alias": "tastiera tastiere keyboard synth sintetizzatore synthesizer piano digitale master keyboard workstation singola nord korg roland tastierista tastieristi keyboardist kb kys keys moog"
-  },
-  "moogsub37": {
-   "nome": "Moog Sub 37",
-   "cat": "Band e backline",
-   "w": 68,
-   "d": 38,
-   "sub": "Tastiere e piani",
-   "etichetta": "Sub 37",
-   "alias": "moog sub 37 sub37 subsequent subsequent37 sub phatty synth analogico sintetizzatore monofonico 37 tasti"
   },
   "doppiatastiera": {
    "nome": "Doppia tastiera",
    "cat": "Band e backline",
-   "w": 125,
-   "d": 78,
    "sub": "Tastiere e piani",
-   "etichetta": "2 Keys",
    "opzioni": [
     "leggio"
    ],
+   "numerato": "Tastiere",
+   "serie": {
+    "w": 125,
+    "d": 78,
+    "panca": true
+   },
    "alias": "tastiera tastiere doppia due keyboard keyboards synth sintetizzatore stack tastierista tastieristi keyboardist"
   },
   "celesta": {
    "nome": "Celesta",
    "cat": "Orchestra",
-   "w": 107,
-   "d": 64,
    "sub": "Arpa e celesta",
-   "etichetta": "Celesta",
    "opzioni": [
     "leggio"
-   ]
+   ],
+   "numerato": "Celesta",
+   "serie": {
+    "w": 107,
+    "d": 64,
+    "panca": true
+   }
   },
   "panchetta": {
    "nome": "Panchetta piano",
    "cat": "Band e backline",
-   "w": 75,
-   "d": 35,
    "sub": "Tastiere e piani",
-   "etichetta": "Panca"
-  },
-  "pedaliera": {
-   "nome": "Pedaliera",
-   "cat": "Band e backline",
-   "w": 52,
-   "d": 32,
-   "sub": "Chitarre e bassi",
-   "etichetta": "Pedalboard",
-   "alias": "wah wah-wah pedale pedali pedale wah pedali effetti pedale effetti stompbox distorsore overdrive fuzz delay chorus fx effetti chitarra effetti basso"
-  },
-  "loopstation": {
-   "nome": "Loop station / effetti da tavolo",
-   "cat": "Band e backline",
-   "w": 62,
-   "d": 44,
-   "sub": "DJ ed elettronica",
-   "etichetta": "Loop",
-   "alias": "loop station loopstation looper loop pedal effetti da tavolo effetti tavolo multieffetto da tavolo fx pedaliera da tavolo pedaliera su tavolino"
-  },
-  "theremin": {
-   "nome": "Theremin",
-   "cat": "Band e backline",
-   "w": 50,
-   "d": 45,
-   "sub": "DJ ed elettronica",
-   "etichetta": "Theremin",
-   "alias": "theremin teremin etherwave strumento elettronico ad antenne"
-  },
-  "omnichord": {
-   "nome": "Omnichord",
-   "cat": "Band e backline",
-   "w": 46,
-   "d": 25,
-   "sub": "DJ ed elettronica",
-   "etichetta": "Omnichord",
-   "alias": "omnichord omni chord suzuki om-108 om108 om-84 om84 arpa elettronica strumming strimpellare autoarpa tastiera ad accordi"
+   "numerato": "Panchetta",
+   "serie": {
+    "w": 75,
+    "d": 35
+   }
   },
   "vlnpost": {
    "nome": "Violino",
    "cat": "Orchestra",
-   "w": 100,
-   "d": 115,
    "sub": "Archi",
-   "etichetta": "Vln",
-   "opzioni": [
-    "sedia",
-    "leggio"
-   ]
-  },
-  "violapost": {
-   "nome": "Viola",
-   "cat": "Orchestra",
-   "w": 100,
-   "d": 115,
-   "sub": "Archi",
-   "etichetta": "Vla",
    "opzioni": [
     "sedia",
     "leggio"
    ],
+   "numerato": "Violino",
+   "serie": {
+    "w": 100,
+    "d": 115,
+    "sedia": true,
+    "leggio": true,
+    "doppia": false,
+    "sep": 90
+   }
+  },
+  "violapost": {
+   "nome": "Viola",
+   "cat": "Orchestra",
+   "sub": "Archi",
+   "opzioni": [
+    "sedia",
+    "leggio"
+   ],
+   "numerato": "Viola",
+   "serie": {
+    "w": 100,
+    "d": 115,
+    "sedia": true,
+    "leggio": true,
+    "doppia": false,
+    "sep": 90
+   },
    "alias": "vla"
   },
   "violoncello": {
    "nome": "Violoncello",
    "cat": "Orchestra",
-   "w": 110,
-   "d": 160,
    "sub": "Archi",
-   "etichetta": "Vc",
    "opzioni": [
     "sedia",
     "leggio"
    ],
+   "numerato": "Violoncello",
+   "serie": {
+    "w": 110,
+    "d": 160,
+    "sedia": true,
+    "leggio": true,
+    "doppia": false,
+    "sep": 90
+   },
    "alias": "vc vlc cello"
   },
   "contrabbasso": {
    "nome": "Contrabbasso",
    "cat": "Orchestra",
-   "w": 150,
-   "d": 195,
    "sub": "Archi",
-   "etichetta": "Cb",
    "opzioni": [
     "sedia",
     "leggio"
    ],
+   "numerato": "Contrabbasso",
+   "serie": {
+    "w": 150,
+    "d": 195,
+    "sedia": true,
+    "leggio": true,
+    "doppia": false,
+    "sep": 100
+   },
    "alias": "db cb upright controbasso controbass contrabasso double bass"
   },
   "astamic": {
    "nome": "Asta microfono",
    "cat": "Microfoni e DI",
-   "w": 38,
-   "d": 52,
    "sub": "Aste e microfoni",
-   "etichetta": "Mic",
+   "numerato": "Asta",
+   "serie": {
+    "w": 38,
+    "d": 52
+   },
    "alias": "aste microfoniche astina astine mic stand sm58 shure sm58 e935 e945 sennheiser e935"
   },
   "giraffa": {
    "nome": "Asta giraffa",
    "cat": "Microfoni e DI",
-   "w": 62,
-   "d": 62,
    "sub": "Aste e microfoni",
-   "etichetta": "Boom",
+   "numerato": "Giraffa",
+   "serie": {
+    "w": 62,
+    "d": 62
+   },
    "alias": "aste microfoniche mic stand boom"
   },
   "astabassa": {
    "nome": "Asta bassa",
    "cat": "Microfoni e DI",
-   "w": 50,
-   "d": 42,
    "sub": "Aste e microfoni",
-   "etichetta": "Low mic",
+   "numerato": "Asta bassa",
+   "serie": {
+    "w": 50,
+    "d": 42
+   },
    "alias": "aste microfoniche astina astine mic stand sm57 shure sm57"
   },
   "astagigante": {
    "nome": "Asta gigante",
    "cat": "Microfoni e DI",
-   "w": 150,
-   "d": 215,
    "sub": "Aste e microfoni",
-   "etichetta": "Boom XL",
+   "numerato": "Asta gigante",
+   "serie": {
+    "w": 150,
+    "d": 215
+   },
    "alias": "aste giraffa grande gigante giganti overhead coro boom stand sbraccio contrappeso"
   },
   "coppiast": {
    "nome": "Coppia stereo",
    "cat": "Microfoni e DI",
-   "w": 78,
-   "d": 38,
    "sub": "Aste e microfoni",
-   "etichetta": "ST L/R"
+   "etichetta": "ST L/R",
+   "serie": {
+    "w": 78,
+    "d": 38
+   }
   },
   "wireless": {
    "nome": "Mic wireless",
    "cat": "Microfoni e DI",
-   "w": 34,
-   "d": 34,
    "sub": "Aste e microfoni",
    "etichetta": "WL",
+   "serie": {
+    "w": 34,
+    "d": 34
+   },
    "alias": "radiomicrofono radiomicrofoni radiomic gelato palmare lavalier lavaliere microfono lavalier microfono a clip microfono a cravatta cravatta handheld microfono a mano microfono palmare radiomicrofono palmare beta58 beta 58 shure beta58 beta58"
   },
   "mictavolo": {
    "nome": "Microfono da tavolo",
    "cat": "Microfoni e DI",
-   "w": 24,
-   "d": 40,
    "sub": "Aste e microfoni",
    "etichetta": "Tavolo",
+   "serie": {
+    "w": 24,
+    "d": 40
+   },
    "alias": "collo d'oca gooseneck tavolo relatori panel conferenza"
   },
   "headset": {
    "nome": "Archetto (headset)",
    "cat": "Microfoni e DI",
-   "w": 32,
-   "d": 32,
    "sub": "Aste e microfoni",
    "etichetta": "HS",
+   "serie": {
+    "w": 32,
+    "d": 32
+   },
    "alias": "archetto microfono ad archetto headset headworn dpa 4066 dpa 4088 madonna"
   },
   "relatore": {
    "nome": "Relatore",
    "cat": "Persone e voci",
-   "w": 70,
-   "d": 90,
-   "etichetta": "Relatore",
    "opzioni": [
     "sedia",
     "leggio"
    ],
+   "numerato": "Relatore",
+   "serie": {
+    "w": 70,
+    "d": 90,
+    "mano": false,
+    "leggio": false,
+    "donna": false,
+    "micMode": "lavalier"
+   },
    "alias": "relatore relatrice relatori speaker oratore oratrice presentatore presentatrice keynote conferenza convegno persona lavalier lavaliere relatore con lavalier cravatta"
   },
   "moderatore": {
    "nome": "Moderatore",
    "cat": "Persone e voci",
-   "w": 70,
-   "d": 90,
-   "etichetta": "Moderatore",
    "opzioni": [
     "sedia",
     "leggio"
    ],
+   "numerato": "Moderatore",
+   "serie": {
+    "w": 70,
+    "d": 90,
+    "mano": false,
+    "leggio": false,
+    "donna": false,
+    "micMode": "mano",
+    "sedia": true
+   },
    "alias": "moderatore moderatrice conduttore conduttrice presentatore panel tavola rotonda conferenza convegno persona"
   },
   "attore": {
    "nome": "Attore",
    "cat": "Persone e voci",
-   "w": 70,
-   "d": 90,
-   "etichetta": "Attore",
    "opzioni": [
     "sedia",
     "leggio"
    ],
+   "numerato": "Attore",
+   "serie": {
+    "w": 70,
+    "d": 90,
+    "mano": false,
+    "leggio": false,
+    "donna": false,
+    "micMode": "lavalier"
+   },
    "alias": "attore attrice attori attrici interprete interpreti recitante recitanti performer protagonista teatro prosa spettacolo persona"
   },
   "tecnico": {
    "nome": "Tecnico",
    "cat": "Persone e voci",
-   "w": 70,
-   "d": 90,
-   "etichetta": "Tecnico",
+   "numerato": "Tecnico",
+   "serie": {
+    "w": 70,
+    "d": 90
+   },
    "alias": "tecnico tecnica tecnici tecniche macchinista macchinisti attrezzista attrezzisti stagehand crew runner assistente palco scena backstage intercom persona"
   },
   "cantante": {
    "nome": "Cantante",
    "cat": "Persone e voci",
-   "w": 70,
-   "d": 120,
-   "etichetta": "Voce",
-   "opzioni": [
-    "sedia",
-    "leggio"
-   ],
+   "numerato": "Cantante",
+   "serie": {
+    "w": 70,
+    "d": 120,
+    "mano": false,
+    "leggio": false,
+    "donna": false
+   },
    "alias": "voce principale prima voce cantante cantanti solista soliste voce voci vocalist singer frontman frontwoman lead vocal backing vocal backing vocals seconda voce corista coriste coristi coro cori choir chorus cantore persona"
   },
   "corista": {
    "nome": "Voce",
    "cat": "Persone e voci",
-   "w": 70,
-   "d": 88,
-   "etichetta": "",
    "opzioni": [
     "sedia",
     "leggio"
    ],
+   "etichetta": "Corista 1",
+   "serie": {
+    "w": 70,
+    "d": 88,
+    "mano": false,
+    "leggio": true,
+    "donna": false
+   },
    "alias": "corista coriste coristi backing vocals seconda voce prima voce voce principale cantante cantanti solista soliste voce voci vocalist singer frontman frontwoman lead vocal backing vocal coro cori choir chorus cantore persona vox bgv bv backin"
   },
   "musTromboneBasso": {
    "nome": "Trombone basso",
    "cat": "Orchestra",
-   "w": 61,
-   "d": 114,
    "sub": "Ottoni",
-   "etichetta": "Tbn B"
+   "numerato": "Trombone basso",
+   "serie": {
+    "w": 61,
+    "d": 114
+   }
   },
   "musChitClassica": {
    "nome": "Chitarra classica musicista",
    "cat": "Band e backline",
-   "w": 87,
-   "d": 87,
    "sub": "Chitarre e bassi",
-   "etichetta": "Git cl",
+   "numerato": "Chitarra classica musicista",
+   "serie": {
+    "w": 87,
+    "d": 87
+   },
    "alias": "chitarrista chitarristi guitarist gtr gt"
   },
   "musFisarmonica": {
    "nome": "Fisarmonica musicista",
    "cat": "Band e backline",
-   "w": 82,
-   "d": 96,
    "sub": "Tastiere e piani",
-   "etichetta": "Fis"
+   "numerato": "Fisarmonica musicista",
+   "serie": {
+    "w": 82,
+    "d": 96
+   }
   },
   "direttore": {
    "nome": "Direttore",
    "cat": "Persone e voci",
-   "w": 90,
-   "d": 114,
    "etichetta": "Direttore",
+   "serie": {
+    "w": 90,
+    "d": 114,
+    "podio": false,
+    "leggio": true
+   },
    "alias": "conductor maestro concertatore"
   },
   "wedge": {
    "nome": "Wedge monitor",
    "cat": "Monitor da palco",
-   "w": 60,
-   "d": 52,
-   "etichetta": "MIX",
+   "numerato": "Wedge",
+   "serie": {
+    "w": 60,
+    "d": 52
+   },
    "alias": "spia spie monitor da terra floor monitor mon mons"
   },
   "sidefill": {
    "nome": "Side fill",
    "cat": "Monitor da palco",
-   "w": 60,
-   "d": 70,
-   "etichetta": "SIDE",
+   "numerato": "Side fill",
+   "serie": {
+    "w": 60,
+    "d": 70
+   },
    "alias": "mon mons sf"
   },
   "iem": {
    "nome": "IEM beltpack",
    "cat": "Monitor da palco",
-   "w": 7,
-   "d": 11,
-   "etichetta": "IEM",
+   "numerato": "IEM",
+   "serie": {
+    "w": 7,
+    "d": 11
+   },
    "alias": "in ear inear auricolare auricolari earphone radiotrasmettitore mon mons bodypack body pack"
   },
   "hearback": {
    "nome": "Personal mixer",
    "cat": "Monitor da palco",
-   "w": 15,
-   "d": 26,
    "etichetta": "PM",
+   "serie": {
+    "w": 15,
+    "d": 26
+   },
    "alias": "mon mons"
   },
   "mixhub": {
    "nome": "Hub monitoraggio",
    "cat": "Monitor da palco",
-   "w": 60,
-   "d": 34,
-   "etichetta": "HUB"
+   "etichetta": "HUB",
+   "serie": {
+    "w": 60,
+    "d": 34
+   }
   }
  }
 }

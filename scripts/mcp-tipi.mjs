@@ -17,27 +17,39 @@ const ESCLUSI = ["miczone", "dimono", "distereo"];
 export function generaTipiMcp(codiceApp) {
   const c = loadApp({ codice: codiceApp });
   const T = c.TYPES, COMP = c.COMP || {}, DOPPIE = c.DOUBLE_TYPES || {};
+  const stato = (items) => ({ _doc: 1, variants: [{ id: "V1", name: "Scena 1", state: { stage: { w: 3000, d: 3000, blocks: [{ x: 0, y: 0, w: 3000, d: 3000 }] }, items, inputs: [], outputs: [] } }] });
   const tipi = {};
   for (const k of Object.keys(T)) {
     const t = T[k];
     const dentro = PALCO.includes(k) || (CATEGORIE.includes(t.cat) && t.catalog !== false);
     if (!dentro || ESCLUSI.includes(k) || Object.prototype.hasOwnProperty.call(COMP, k) || Object.prototype.hasOwnProperty.call(DOPPIE, k)) continue;
-    /* le misure di serie sono quelle che i motori danno all'elemento appena creato (`sanitizeItems`), non il grezzo di TYPES:
-       il cantante, per dire, nasce 70×120 per il suo microfono, mentre TYPES dice 70×90 */
-    const s = c.sanitizeItems([{ type: k, x: 0, y: 0, rot: 0 }])[0];
-    if (!s || !(s.w > 0) || !(s.d > 0)) continue;
-    const opzioni = [];
-    if (c.supportsSedia({ type: k })) opzioni.push("sedia");
-    if (c.supportsLeggio({ type: k })) opzioni.push("leggio");
-    if (t.gtr) opzioni.push("ampli");
-    const e = { nome: t.nome, cat: t.cat, w: s.w, d: s.d };
+    /* l'elemento come lo crea l'app quando lo si trascina sul palco (`addItem`, con le sue misure e opzioni di serie).
+       Un tipo che nasce con compagni (la tastiera porta la sua DI box) o con parti proprie resta fuori dalla v1. */
+    c.state.items.length = 0;
+    const nato = c.addItem(k, null, true);
+    if (!nato || c.state.items.length !== 1 || nato.parts || nato.pts) continue;
+    const { id: _i, type: _t, x: _x, y: _y, rot: _r, label, ...serie } = JSON.parse(JSON.stringify(nato));
+    /* misure nulle (i pianoforti: l'app le ricava al disegno) → fuori: un elemento 0×0 in un documento scritto da fuori è fragile */
+    if (!(serie.w > 0) || !(serie.d > 0) || !Number.isFinite(serie.w) || !Number.isFinite(serie.d)) continue;
+    /* andata e ritorno nei motori: il documento col solo questo elemento si apre e ne esce con tipo e misure di serie invariati */
+    let aperto;
+    try { aperto = c.prepareDoc(stato([{ id: "i1", type: k, x: 1500, y: 1500, rot: 90, label, ...serie }])).variants[0].state.items; } catch { continue; }
+    if (aperto.length !== 1 || aperto[0].type !== k || aperto[0].w !== serie.w || aperto[0].d !== serie.d) continue;
+    const e = { nome: t.nome, cat: t.cat };
     if (t.sub) e.sub = t.sub;
-    if (t.riser) e.h = s.h || t.h || 40;
     if (t.resizable) e.ridimensionabile = true;
-    e.etichetta = String(c.defaultLabel(k) || "").slice(0, 80);
+    /* opzioni che l'agente può accendere o spegnere senza cambiare l'ingombro (chitarre e cantante cambiano misura con sedia e leggio: fuori) */
+    const opzioni = [];
+    if (!t.gtr && k !== "cantante") {
+      if (c.supportsSedia({ type: k })) opzioni.push("sedia");
+      if (c.supportsLeggio({ type: k })) opzioni.push("leggio");
+    }
     if (opzioni.length) e.opzioni = opzioni;
+    if (c.autoNumbered(k)) e.numerato = c.instrBase(k); else e.etichetta = String(label || "").slice(0, 80);
+    e.serie = serie;
     if (t.alias) e.alias = String(t.alias).slice(0, 240);
     tipi[k] = e;
   }
+  c.state.items.length = 0;
   return JSON.stringify({ _generato: "node build.mjs (scripts/mcp-tipi.mjs): non modificare a mano", tipi }, null, 1) + "\n";
 }

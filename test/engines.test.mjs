@@ -50101,6 +50101,7 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
   /* una richiesta per tipo (misure di serie), più una per tipo con sedia e leggio dove il catalogo li ammette */
   const palco = { w: 3000, d: 3000 };
   const richiesta = (k, extra) => ({ titolo: "Prova " + k, palco, elementi: [{ tipo: k, x: 1500, y: 1500, rot: 90, ...extra }] });
+  const opzioniDi = (k) => Object.keys(mcpTipi[k].serie).filter((o) => o === "sedia" || o === "leggio");
   const costruisci = (richieste) => {
     const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", join(root, "test/fixtures/mcp-costruisci.ts")], { input: JSON.stringify(richieste), encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
     if (r.error && r.error.code === "ENOENT") { if (process.env.CI) throw new Error("deno non trovato in CI"); return null; }
@@ -50110,15 +50111,15 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
   let esiti = null, esitiOpz = null;
   const opzList = chiaviMcp.filter((k) => (mcpTipi[k].opzioni || []).some((o) => o === "sedia" || o === "leggio"));
   t("MCP · il catalogo è quello dei motori: ogni tipo esiste in TYPES con nome e misure uguali, e non manca nessuno dei tipi semplici", () => {
-    ok(chiaviMcp.length >= 100, "il catalogo ha " + chiaviMcp.length + " tipi");
+    ok(chiaviMcp.length >= 90, "il catalogo ha " + chiaviMcp.length + " tipi");
     for (const k of chiaviMcp) {
       const T = A.TYPES[k];
       ok(T, k + ": non esiste in TYPES");
-      const s = A.sanitizeItems([{ type: k, x: 0, y: 0, rot: 0 }])[0];   /* le misure di serie sono quelle dell'elemento appena creato */
-      eq([mcpTipi[k].nome, mcpTipi[k].w, mcpTipi[k].d], [T.nome, s.w, s.d], k + ": nome o misure diversi dai motori");
+      eq(mcpTipi[k].nome, T.nome, k + ": nome diverso dai motori");
+      ok(mcpTipi[k].serie && mcpTipi[k].serie.w > 0 && mcpTipi[k].serie.d > 0, k + ": mancano le misure di serie");
     }
-    for (const k of ["vlnpost", "violapost", "violoncello", "cantante", "wedge", "astamic", "leggio", "sedia", "pedana", "stagepiano"]) ok(mcpTipi[k], "manca nel catalogo: " + k);
-    for (const k of ["batteria", "timpani", "miczone", "dimono", "pedanaarco", "custshape", "vln1x2"]) ok(!mcpTipi[k], "non deve stare nella v1: " + k);
+    for (const k of ["vlnpost", "violapost", "violoncello", "cantante", "wedge", "astamic", "leggio", "sedia", "pedana", "tromba"]) ok(mcpTipi[k], "manca nel catalogo: " + k);
+    for (const k of ["batteria", "timpani", "miczone", "dimono", "pedanaarco", "custshape", "vln1x2", "tastiera", "stagepiano", "grancoda"]) ok(!mcpTipi[k], "non deve stare nella v1: " + k);
   });
   t("MCP · SCHEMA_APP del costruttore = SCHEMA_VERSION dell'app (se l'app cambia versione il costruttore va riletto)", () => {
     const src = readFileSync(join(root, "supabase/functions/_shared/mcp-documento.ts"), "utf8");
@@ -50135,7 +50136,7 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
       eq(st.stage, { w: 3000, d: 3000, blocks: [{ x: 0, y: 0, w: 3000, d: 3000 }] }, k + ": palco");
       ok(typeof it.id === "string" && /^[A-Za-z0-9]/.test(it.id), k + ": id");
       ok(Number.isFinite(it.w) && it.w > 0 && Number.isFinite(it.d) && it.d > 0, k + ": manca w o d (" + it.w + "×" + it.d + ")");
-      eq([it.type, it.x, it.y, it.rot, it.w, it.d], [k, 1500, 1500, 90, mcpTipi[k].w, mcpTipi[k].d], k + ": voce costruita");
+      eq([it.type, it.x, it.y, it.rot, it.w, it.d], [k, 1500, 1500, 90, mcpTipi[k].serie.w, mcpTipi[k].serie.d], k + ": voce costruita");
       ok(typeof it.label === "string", k + ": etichetta");
     });
   });
@@ -50147,14 +50148,14 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
       try { p = A.prepareDoc(JSON.parse(JSON.stringify(e.documento))); } catch (err) { throw new Error(k + ": prepareDoc ha rifiutato: " + err.message); }
       const st = p.variants[0].state, it = st.items;
       eq(it.length, 1, k + ": l'elemento è stato scartato dai motori");
-      eq([it[0].type, it[0].x, it[0].y, it[0].rot, it[0].w, it[0].d], [k, 1500, 1500, 90, mcpTipi[k].w, mcpTipi[k].d], k + ": cambiato da prepareDoc");
+      eq([it[0].type, it[0].x, it[0].y, it[0].rot, it[0].w, it[0].d], [k, 1500, 1500, 90, mcpTipi[k].serie.w, mcpTipi[k].serie.d], k + ": cambiato da prepareDoc");
       eq(p.variants[0].state._generatore, "mcp", k + ": il marcatore non sopravvive");
       /* un secondo giro: il documento già normalizzato resta uguale (non si «assesta» ancora) */
       const n2 = A.normalizeState(JSON.parse(JSON.stringify(st)));
-      eq([n2.items[0].type, n2.items[0].x, n2.items[0].y, n2.items[0].w, n2.items[0].d], [k, 1500, 1500, mcpTipi[k].w, mcpTipi[k].d], k + ": cambiato da normalizeState");
+      eq([n2.items[0].type, n2.items[0].x, n2.items[0].y, n2.items[0].w, n2.items[0].d], [k, 1500, 1500, mcpTipi[k].serie.w, mcpTipi[k].serie.d], k + ": cambiato da normalizeState");
       /* e coincide con ciò che sanitizeItems fa dello stesso elemento (è la strada dei link #d=) */
       const s = A.sanitizeItems(JSON.parse(JSON.stringify(e.documento.variants[0].state.items)))[0];
-      eq([s.type, s.x, s.y, s.rot, s.w, s.d], [k, 1500, 1500, 90, mcpTipi[k].w, mcpTipi[k].d], k + ": sanitizeItems lo cambia");
+      eq([s.type, s.x, s.y, s.rot, s.w, s.d], [k, 1500, 1500, 90, mcpTipi[k].serie.w, mcpTipi[k].serie.d], k + ": sanitizeItems lo cambia");
     });
   });
   t("MCP · con sedia e leggio accesi (dove il catalogo li ammette) i motori tengono tipo e posizione, e le opzioni", () => {
