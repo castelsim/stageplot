@@ -50486,5 +50486,32 @@ t("MCP: gli import npm: della funzione mcp sono a versione esatta (niente ^ ~ *)
   ok(trovati >= 2, "attesi almeno 2 import npm: (SDK MCP e zod), trovati " + trovati);
 });
 
+/* ---- MCP lotto 2, D5 (rilettura PR #347, 21/12/2026): se si revoca la chiave appena generata, il riquadro «La tua chiave» si svuota ----
+   `agenteDopoRevoca(box, id)` è la funzione dell'editor; `box` qui è un finto #agChiave con le sole due cose che l'editor usa. */
+{
+  const finto = (id, html = "<input value='spk_…'>") => { const at = id == null ? {} : { "data-chiave-id": String(id) };
+    return { innerHTML: html, getAttribute: (k) => (k in at ? at[k] : null), removeAttribute: (k) => { delete at[k]; }, _at: at }; };
+  t("MCP D5 · revocando la chiave mostrata il riquadro si svuota (chiave e comando spariscono) e l'attributo si toglie", () => {
+    const b = finto("c-1");
+    eq(A.agenteDopoRevoca(b, "c-1"), true, "ha svuotato");
+    eq([b.innerHTML, "data-chiave-id" in b._at], ["", false], "box dopo la revoca");
+  });
+  t("MCP D5 · revocando un'ALTRA chiave, o senza riquadro aperto, il riquadro non si tocca", () => {
+    const b = finto("c-1");
+    eq(A.agenteDopoRevoca(b, "c-2"), false, "altra chiave");
+    eq(b.innerHTML, "<input value='spk_…'>", "intatto");
+    eq(A.agenteDopoRevoca(finto(null, ""), "c-1"), false, "riquadro senza chiave");
+    eq(A.agenteDopoRevoca(null, "c-1"), false, "nessun box");
+    eq(A.agenteDopoRevoca(finto(null), undefined), false, "id mancante contro attributo mancante");
+  });
+  t("MCP D5 · collegamento: «Genera» ricorda quale chiave mostra e la revoca riuscita chiama agenteDopoRevoca", () => {
+    const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+    const gen = tpl.slice(tpl.indexOf("function agenteGenera()"), tpl.indexOf("function rubPaintRows()"));
+    ok(/box\.setAttribute\("data-chiave-id",\s*String\(r\.id\)\)/.test(gen), "agenteGenera non segna l'id della chiave mostrata");
+    const dis = tpl.slice(tpl.indexOf("function agenteDisegnaElenco()"), tpl.indexOf("function agenteDopoRevoca("));
+    ok(/if\(r&&r\.ok\)\{\s*agenteDopoRevoca\(document\.getElementById\("agChiave"\),\s*c\.id\)/.test(dis), "la revoca riuscita non chiama agenteDopoRevoca");
+  });
+}
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
