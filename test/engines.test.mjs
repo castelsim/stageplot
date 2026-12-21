@@ -50188,5 +50188,20 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
   });
 }
 
+/* ---- MCP: import npm: della funzione mcp a versione ESATTA (C1, rilettura PR #347, 21/12/2026) ----
+   Il deploy (--use-api) non legge deno.lock: un intervallo (^ ~ *) farebbe cambiare l'SDK di un endpoint pubblico senza revisione. */
+t("MCP: gli import npm: della funzione mcp sono a versione esatta (niente ^ ~ *)", () => {
+  const file = ["supabase/functions/_shared/mcp-server.ts", "supabase/functions/_shared/mcp-documento.ts", "supabase/functions/mcp/index.ts"];
+  let trovati = 0;
+  for (const f of file) {
+    const src = readFileSync(join(root, f), "utf8");
+    for (const m of src.matchAll(/["'`](npm:[^"'`]+)["'`]/g)) {
+      trovati++;
+      ok(/^npm:(@[\w.-]+\/)?[\w.-]+@\d+\.\d+\.\d+([-+][\w.-]+)?(\/.*)?$/.test(m[1]), "import non fissato: " + m[1] + " in " + f);
+    }
+  }
+  ok(trovati >= 2, "attesi almeno 2 import npm: (SDK MCP e zod), trovati " + trovati);
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

@@ -50673,7 +50673,7 @@ window.__openAgenteModal=function(){
   if(!ov){ ov=document.createElement("div"); ov.id="agModal"; ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-labelledby","agTitolo");
     ov.style.cssText="position:fixed;inset:0;z-index:340;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
     ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:560px;width:100%;max-height:85vh;overflow:auto;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)">'+
-      '<h3 id="agTitolo" style="margin:0 0 6px;font-size:18px">'+esc(uiT("agente.titolo"))+'</h3>'+
+      '<h3 id="agTitolo" tabindex="-1" style="margin:0 0 6px;font-size:18px;outline:none">'+esc(uiT("agente.titolo"))+'</h3>'+
       '<p style="margin:0 0 12px;font-size:13px;color:var(--text-2);line-height:1.45">'+esc(uiT("agente.intro"))+'</p>'+
       '<div id="agNuova" style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:12px">'+
         '<label style="flex:1;min-width:180px;font-size:12px;color:var(--text-2)">'+esc(uiT("agente.nome"))+
@@ -50692,6 +50692,8 @@ window.__openAgenteModal=function(){
     if(typeof window.__a11yModal==="function") window.__a11yModal(ov);
   }
   ov.style.display="flex"; ov.querySelector("#agChiave").innerHTML=""; ov.querySelector("#agMsg").textContent="";
+  /* C2 (21/12): il fuoco va al titolo, non al campo «Nome»: su iPhone il campo apre la tastiera, che copre la finestra. Subito, prima del setTimeout della sorveglianza (che non sposta un fuoco già dentro). */
+  try{ ov.querySelector("#agTitolo").focus({preventScroll:true}); }catch(_){}
   agenteDisegnaElenco();
 };
 function agenteMsg(testo, errore){ var m=document.getElementById("agMsg"); if(m){ m.textContent=testo||""; m.style.color=errore?"var(--danger)":"var(--text-3)"; } }
@@ -50748,6 +50750,8 @@ function agenteGenera(){
       try{ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(r.chiave).then(fatto, no); else no(); }catch(e){ no(); }
     });
     var n=document.getElementById("agNome"); if(n) n.value="";
+    /* C2 (21/12): dopo «Genera» la tastiera resta su e copre il riquadro con la chiave: si toglie il fuoco dal campo e si porta il riquadro in vista. */
+    try{ var ae=document.activeElement; if(ae&&ae!==document.body&&ae.blur) ae.blur(); box.scrollIntoView({block:"nearest"}); }catch(_){}
     agenteDisegnaElenco();
   });
 }

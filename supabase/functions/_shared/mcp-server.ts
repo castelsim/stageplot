@@ -12,8 +12,8 @@
 //
 // La funzione non ha la service role né altri segreti: solo la chiave pubblica del sito. La chiave `spk_…` non finisce MAI
 // in un log né in una risposta; l'intestazione Authorization non viene nemmeno passata all'SDK.
-import { createMcpHandler, McpServer } from "npm:@modelcontextprotocol/server@^2.0.0";
-import { z } from "npm:zod@^4.3.6";
+import { createMcpHandler, McpServer } from "npm:@modelcontextprotocol/server@2.6.0";
+import { z } from "npm:zod@4.6.7";
 import { leggiCorpoLimitato } from "./corpo-limitato.ts";
 import { cercaTipi, costruisciDocumento, LIMITI, linkProgetto } from "./mcp-documento.ts";
 
