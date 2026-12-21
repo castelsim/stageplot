@@ -54625,6 +54625,7 @@ function maybeAskStageSize(explicit){
   function cestinoBarraTogli(){ if(cestinoBarra){ try{ cestinoBarra.remove(); }catch(_e){} cestinoBarra=null; } }
   function cestinoBarraMostra(){
     cestinoBarraTogli();
+    try{ closeModal(); }catch(_e){}   /* sovrapposizione provata sul simulatore (22/12): la barra (z-index 200, come «I tuoi progetti») si apriva SOPRA la lista aperta e ne copriva i bottoni; la lista si chiude, la barra resta l'unica cosa da decidere */
     var bar=document.createElement("div"); cestinoBarra=bar;
     bar.id="cestinoBar"; bar.setAttribute("role","alertdialog"); bar.setAttribute("aria-label",uiT("lista.barraCestino"));
     bar.innerHTML='<span class="cb-msg">🗑 <b>'+esc(uiT("lista.barraCestino"))+'</b> '+esc(uiT("lista.barraCestinoSpiega"))+'</span>'+

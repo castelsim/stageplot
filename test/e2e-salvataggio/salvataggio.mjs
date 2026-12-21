@@ -313,6 +313,36 @@ scenari.cestino = async () => {
   await tocca(A);
   ok(nRighe(db) === 1, "la modifica successiva crea 1 progetto nuovo (" + nRighe(db) + ")");
   await ctx.close();
+
+  /* SOVRAPPOSIZIONE (simulatore iOS 22/12): la barra stava sopra «I tuoi progetti» aperta e ne copriva i bottoni */
+  console.log("CESTINO-f: «I tuoi progetti» aperta quando compare la barra → lista chiusa (o nessun pulsante coperto) e barra dentro i bordi a 402 e 320 px");
+  db = new Db(); db.seed("Prova", 2); ctx = await contesto(db); A = await scheda(ctx, "A", 2);
+  await A.setViewportSize({ width: 402, height: 714 });   /* come l'iPhone 17 del simulatore */
+  await A.evaluate(() => document.getElementById("bCloud").click());
+  await A.waitForFunction(() => { const m = document.getElementById("cloudModal"); return m && getComputedStyle(m).display !== "none" && document.querySelector("#cloudBody .cloudRiga"); }, null, { timeout: 8000 });
+  ok(await A.evaluate(() => getComputedStyle(document.getElementById("cloudModal")).display !== "none"), "prima la lista è aperta");
+  /* come l'utente: dal menu «⋯» della riga del progetto aperto → cestino → «Sposta nel Cestino» */
+  await A.evaluate(() => { const r = document.querySelector("#cloudBody .cloudRiga"); r.querySelector(".cloudMore").click(); });
+  await dorme(300); await A.evaluate(() => document.querySelector("#cloudBody .cloudRiga .cloudDel").click());
+  await A.waitForFunction(() => { const m = document.getElementById("confirmModal"); return m && !m.hidden; }, null, { timeout: 8000 }); await dorme(1200);
+  await A.evaluate(() => document.getElementById("cfmOk").click());
+  await A.waitForFunction(() => !!document.getElementById("cestinoBar"), null, { timeout: 8000 }); await dorme(800);
+  const f = await A.evaluate(() => {
+    const bar = document.getElementById("cestinoBar"), m = document.getElementById("cloudModal");
+    const aperta = !!m && getComputedStyle(m).display !== "none";
+    const coperti = []; if (aperta) document.querySelectorAll("#cloudModal button, #cloudModal input").forEach((e) => { const r = e.getBoundingClientRect(); if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight) return;
+      const t = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2))); if (t && bar && bar.contains(t)) coperti.push(e.id || e.className); });
+    const b = bar && bar.getBoundingClientRect();
+    if (aperta && b) { const pn = m.firstElementChild.getBoundingClientRect(); if (b.left < pn.right && b.right > pn.left && b.top < pn.bottom && b.bottom > pn.top) coperti.push("pannello della lista"); }   /* la barra non deve stare sopra la finestra aperta */
+    return { barra: !!bar, aperta, coperti, dentro: !!b && b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight };
+  });
+  ok(f.barra, "la barra «nel Cestino» compare");
+  ok(!f.aperta || f.coperti.length === 0, "lista chiusa oppure nessun pulsante della lista coperto dalla barra (" + JSON.stringify(f) + ")");
+  ok(f.dentro, "la barra sta dentro i bordi a 402×714 (" + JSON.stringify(f) + ")");
+  await A.setViewportSize({ width: 320, height: 560 }); await dorme(600);
+  const piccolo = await A.evaluate(() => { const b = document.getElementById("cestinoBar").getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom), w: innerWidth, h: innerHeight }; });
+  ok(piccolo.l >= 0 && piccolo.r <= piccolo.w && piccolo.t >= 0 && piccolo.b <= piccolo.h, "la barra sta dentro i bordi anche a 320×560 (" + JSON.stringify(piccolo) + ")");
+  await ctx.close();
 };
 
 const scelti = process.argv.slice(2).filter((a) => scenari[a]); const lista = scelti.length ? scelti : Object.keys(scenari);
