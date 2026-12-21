@@ -12611,7 +12611,7 @@ t("fase 1: «Crea elemento» non si trova in ricerca e non si apre niente", () =
   eq(A.custEditorAttivo(), false, "editor chiuso");
   ok(/creaBtn\.classList\.toggle\("cust-off", !on\)/.test(appjs), "il pulsante appuntato prende cust-off");
   ok(/#catalog \.cust-crea\.cust-off\{display:none !important\}/.test(stylesCss), "…e cust-off lo nasconde");
-  ok(/function crealoBtn\(dove, testo, fondo\)\{\s*if\(!custIngressiAttivi\(\)/.test(appjs), "«Non c'è? Crealo» non si costruisce");
+  ok(/function crealoBtn\(dove, testo, fondo\)\{\s*if\(!custCreaVisibile\(\)/.test(appjs) && /function custCreaVisibile\(\)\{ return custIngressiAttivi\(\)/.test(appjs), "«Non c'è? Crealo» non si costruisce (custCreaVisibile include custIngressiAttivi)");
 }));
 t("fase 1: acceso, la stessa ricerca lo propone (controprova)", () => {
   A.custIngressiAttivi = () => true;
@@ -26111,7 +26111,7 @@ t("sul telefono il pannello dell'elemento e' a schede, con una testa che resta i
   ok(/#props #selProps \.pgrp\.tab-off\{display:none !important\}/.test(s), "le altre schede si nascondono con una classe, non in linea");
   ok(/body\.m-has-sel #mPeek\{display:flex\}/.test(s), "la testa resta in vista anche col pannello aperto");
   ok(/body\.m-has-sel\.props-expanded main\{bottom:calc\(var\(--drawer-h\) \+ var\(--peek-h\) \+ 53px/.test(s), "e il palco finisce sopra la testa, non sotto");
-  ok(/#mPeek \.mpk-acts button\{min-height:52px/.test(s), "azioni da 52 px");
+  ok(/#mPeek \.mpk-acts button\{min-height:44px/.test(s), "azioni da 44 px (UI-2, 21/12: erano 52, la testa passa da 118 a 94 px: Simone «mai grande e ingombrante»)");
   ok(/#props #selProps #pLblFull,#props #selProps #pLblAbbr,#props #selProps #pLblHidden\{font-size:15px !important/.test(s), "Intero, Sigla, Nascosto si leggono");
   ok(stylesCss.lastIndexOf("#props #selProps .btn,#props #selProps select") > stylesCss.lastIndexOf("#props .btns .btn{"), "e i 44 px vengono dopo le regole che li rimpicciolivano");
 });
@@ -50038,6 +50038,57 @@ t("Profondità 14 · una scena nuova a palco vuoto resta del suo progetto: nuovo
   A.createVariant(null, A.activeVar, { variante: "Vuota", vuoto: true });
   eq(A.state.ordineAuto, undefined, "progetto vecchio: la scena vuota resta senza");
   reset();
+});
+
+/* ===== UI-2 «telefono più leggero» (21/12/2026): invito a una riga, scheda compatta, «Crea elemento» via dal telefono, scuro, bersagli ===== */
+t("UI-2 · OT-1: l'invito «non perdere il palco» è una fascia fina (36 px) e dura al massimo un giorno", () => {
+  const base = { mobile: true, standalone: false, utente: false, altrui: false, bloccato: false, pp2: false, interrotto: false, gia: false, ios: true, android: false, elementi: 3, esportato: false };
+  eq(A.invitoCasaDecidi(Object.assign({}, base, { scaduto: true })), null, "passato un giorno dalla prima comparsa: sparisce da solo");
+  eq(A.invitoCasaDecidi(Object.assign({}, base, { scaduto: false })), "ios", "prima di un giorno resta");
+  const G = 24 * 3600 * 1000, t0 = 1700000000000;
+  eq(A.invitoCasaScaduto("1@" + t0, t0 + G - 1), false, "23h59: non ancora");
+  eq(A.invitoCasaScaduto("1@" + t0, t0 + G + 1), true, "oltre le 24 ore: scaduto");
+  eq(A.invitoCasaScaduto("1", t0), false, "valore vecchio senza ora (già gestito dalla «una volta sola»): non decide lui");
+  eq(A.invitoCasaScaduto(null, t0), false, "mai mostrato: non è scaduto");
+  eq(A.invitoCasaScaduto("no", t0), false, "spento: lo decide `gia`");
+  eq(A.invitoCasaScaduto("1@boh", t0), false, "ora illeggibile: non nasconde per errore");
+  ok(/body\.casa-on\{--pp2-h:36px\}/.test(stylesCss), "la fascia dell'invito è 36 px (era 64)");
+  ok(!/ic-p b\{/.test(stylesCss) && !/<b>1<\/b>/.test(appjs), "niente più cerchietti numerati");
+  ok(/:root\{--peek-h:94px;/.test(stylesCss), "la scheda dell'elemento selezionato è compatta: 94 px (era 118)");
+  ok(/#mPeek \.mpk-acts button\{min-height:44px/.test(stylesCss), "le quattro azioni restano da 44 px");
+  ok(/#invitoCasa \.ic-x\{[^}]*width:44px;height:100%/.test(stylesCss) && /#invitoCasa \.ic-x::after\{left:0;right:0;top:-9px;bottom:0\}/.test(stylesCss) && /#invitoCasa \.ic-accedi::after,#invitoCasa \.ic-x::after,#invitoCasa \.ic-installa::after\{content:"";position:absolute;left:-6px;right:-6px;top:-15px;bottom:-15px\}/.test(stylesCss), "✕ e «accedi» sono piccoli ma l'area di tocco resta 44 px (pseudo-elemento; ✕ 44 di larghezza, e 44 di altezza con la fascia sotto)");
+  ok(/#invitoCasa\[data-k\^="android"\] \.ic-accedi::after\{top:-21px;bottom:-11px\}/.test(stylesCss) && /#invitoCasa\[data-k\^="android"\] \.ic-installa::after\{top:-16px;bottom:-5px\}/.test(stylesCss), "su Android «accedi» e «Installa» allargano l'area verso l'alto (sotto c'è il dock)");
+});
+t("UI-2 · OT-2: sul telefono «Crea elemento» e «Non c'è? Crealo» non ci sono (portavano solo a «Si crea dal computer»)", () => {
+  const mm = A.matchMedia;
+  try {
+    A.matchMedia = () => ({ matches: true, addEventListener() {}, addListener() {} });
+    eq(A.__spSearch("crea elemento").some(e => e.nome === "Crea elemento"), false, "telefono: la ricerca non lo propone");
+    eq(A.__spSearch("segnaposto").some(e => e.nome === "Crea elemento"), false, "telefono: nemmeno per parola chiave");
+    ok(A.__spSearch("testo libero").some(e => e.nome === "Testo libero"), "telefono: le altre voci ci sono");
+    eq(A.custCreaVisibile(), false, "telefono: la voce non si vede");
+  } finally { A.matchMedia = mm; }
+  eq(A.custCreaVisibile(), true, "computer: si vede");
+  ok(A.__spSearch("crea elemento").some(e => e.nome === "Crea elemento"), "computer: la ricerca lo propone");
+  ok(/@media \(max-width:880px\)\{ #catalog \.cust-crea\{display:none !important\} \}/.test(stylesCss), "il pulsante del catalogo si nasconde col CSS (anche girando il telefono)");
+  ok(/function crealoBtn\(dove, testo, fondo\)\{\s*if\(!custCreaVisibile\(\)/.test(appjs), "«Non c'è? Crealo» non si costruisce sul telefono");
+  ok(/function custDisegnaArea\(nomePreso\)\{[\s\S]{0,160}if\(isMobile\(\)\)\{ guideDialog\(\{title:"Crea elemento"/.test(appjs), "la guardia di custDisegnaArea resta (telefono = «Si crea dal computer»)");
+  ok(/function custIngressiAttivi\(\)\{ return true; \}/.test(appjs), "l'interruttore di «Crea elemento» non si tocca");
+});
+t("UI-2 · UI-04: tema scuro, la pillola del filtro attivo non è più chiara su chiaro", () => {
+  ok(/body\.dark \.cloudFiltro\.on\{background:var\(--accent-tint\)/.test(stylesCss), "scuro: sfondo scuro (accent-tint) sotto il testo chiaro");
+});
+t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza ingrandire il disegno", () => {
+  const tmpl = readFileSync(join(root, "index.template.html"), "utf8");
+  ok(!/id="cloudClose" aria-label="Chiudi" style=/.test(tmpl), "la ✕ di «I tuoi progetti» non ha più lo stile in linea");
+  ok(!/<button id="cloudSignout" style=/.test(tmpl), "«Esci» non ha più lo stile in linea");
+  ok(/id="cloudClose" class="cloudClose"/.test(tmpl) && /id="cloudSignout" class="cloudSignout"/.test(tmpl), "…ha le sue classi");
+  ok(/@media \(max-width:600px\), \(pointer:coarse\)\{[^@]*\.cloudClose\{[^}]*min-width:44px;min-height:44px/.test(stylesCss), "✕: area di tocco 44 px");
+  ok(/\.cloudSignout::after\{content:"";position:absolute;inset:-9px/.test(stylesCss) && /\.cloudFiltro::after\{content:"";position:absolute;inset:-5px/.test(stylesCss), "«Esci» e le pillole: tocco 44 px con pseudo-elemento");
+  ok(/\.cloudSelBtn\{min-height:44px/.test(stylesCss), "«Seleziona»: 44 px");
+  ok(/\.ogrid label\{min-height:44px/.test(stylesCss) && /\.ochk\{min-height:44px/.test(stylesCss), "Orchestre/Archi/Coro/Legni/Ottoni: righe da 44 px");
+  ok(/\.cloudWho\{[^}]*text-overflow:ellipsis/.test(stylesCss), "UI-12: l'email accanto a «Esci» si accorcia con i puntini");
+  ok(/\.wl-skip\{[^}]*color:var\(--text-2\)/.test(stylesCss.slice(stylesCss.indexOf("===== UI-2 «telefono più leggero»"))), "«Continua senza account»: grigio leggibile");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");

@@ -31,7 +31,9 @@ const stato = (p) => p.evaluate(() => {
   const R = (e) => { if (!e || !e.getClientRects().length) return null; const q = e.getBoundingClientRect(); return { l: Math.round(q.left), t: Math.round(q.top), r: Math.round(q.right), b: Math.round(q.bottom), w: Math.round(q.width), h: Math.round(q.height) }; };
   const el = document.getElementById("invitoCasa"), vis = !!el && !el.hidden && el.getClientRects().length > 0;
   const svg = document.querySelector("main svg");
-  const bt = vis ? [...el.querySelectorAll("button")].map((x) => ({ c: x.className, h: Math.round(x.getBoundingClientRect().height), w: Math.round(x.getBoundingClientRect().width) })) : [];
+  /* UI-2 (21/12): i tasti sono piccoli a vedersi ma l'area di tocco resta ≥ 44 px (pseudo-elemento): `a` = altezza di tocco VERA, cercata con elementFromPoint */
+  const tocco = (e) => { const q = e.getBoundingClientRect(), cx = q.left + q.width / 2, dentro = (y) => { const z = document.elementFromPoint(cx, y); return !!z && (z === e || e.contains(z)); }; let su = 0, giu = 0; while (su < 30 && dentro(q.top - su - 1)) su++; while (giu < 30 && dentro(q.bottom + giu)) giu++; return Math.round(q.height + su + giu); };
+  const bt = vis ? [...el.querySelectorAll("button")].map((x) => ({ c: x.className, h: Math.round(x.getBoundingClientRect().height), w: Math.round(x.getBoundingClientRect().width), a: tocco(x) })) : [];
   return { vis, rect: vis ? R(el) : null, testo: vis ? el.textContent.replace(/\s+/g, " ").trim() : "", bt, dentro: vis ? el.scrollHeight <= el.clientHeight + 1 && [...el.querySelectorAll("svg")].every((v) => v.getBoundingClientRect().width <= 20 && v.getBoundingClientRect().height <= 20) : null, main: R(document.querySelector("main")), peek: R(document.getElementById("mPeek")),
     casaOn: document.body.classList.contains("casa-on"), pp2on: document.body.classList.contains("pp2-on"), hasSel: document.body.classList.contains("m-has-sel"), el: state.items.length,
     chiave: localStorage.getItem("sp_invitoCasa"), svgHasIt: !!svg && /invitoCasa|ic-t/.test(svg.innerHTML), proj: /invitoCasa|Per non perdere/.test(localStorage.getItem("stageplot_v1") || ""),
@@ -56,11 +58,12 @@ for (const [nome, vista] of [["iphone", [390, 664, true]], ["telefono_piccolo", 
   s = await stato(p);
   ok(s.vis, "al 3° elemento compare l'invito (" + s.el + " elementi)");
   ok(/Per non perdere il palco/.test(s.testo) && /Condividi/.test(s.testo) && /Aggiungi alla Home/.test(s.testo) && /o accedi/.test(s.testo), "dice: " + s.testo);
-  ok(s.bt.every((x) => x.h >= 44), "tasti alti almeno 44 px: " + s.bt.map((x) => x.c + ":" + x.h).join(" "));
+  ok(s.bt.every((x) => x.a >= 44), "area di tocco dei tasti almeno 44 px: " + s.bt.map((x) => x.c + ":" + x.h + "/" + x.a).join(" "));
+  ok(s.rect.h <= 40, "fascia fina: " + s.rect.h + " px (era 64)");
   ok(s.dentro, "il contenuto sta dentro la riga (icone 15 px, nessun trabocco)");
   ok(s.casaOn && s.rect.l >= 0 && s.rect.r <= vista[0] + 1 && s.scrollW <= vista[0], "dentro lo schermo, nessuno scorrimento orizzontale");
   ok(s.rect.t >= s.main.b - 1 && s.rect.t <= s.main.b + 1, `sta sotto il palco senza coprirlo (riga ${s.rect.t}, palco finisce a ${s.main.b})`);
-  ok(s.chiave === "1", "chiave sp_invitoCasa = 1 (mostrato)");
+  ok(/^1@\d+$/.test(s.chiave), "chiave sp_invitoCasa = 1@ora (mostrato, vale un giorno): " + s.chiave);
   ok(!s.svgHasIt && !s.proj, "non è nel disegno (PDF/PNG) né nel progetto salvato");
   ok(JSON.stringify(s.chiavi.filter((k) => !chiaviPrima.includes(k))) === JSON.stringify(["sp_invitoCasa"]), "una sola chiave locale nuova: sp_invitoCasa (" + s.chiavi.filter((k) => !chiaviPrima.includes(k)).join(",") + ")");
   if (OUT) await p.screenshot({ path: join(OUT, `dopo_${nome}_invito.png`) });
@@ -73,7 +76,7 @@ for (const [nome, vista] of [["iphone", [390, 664, true]], ["telefono_piccolo", 
   /* una volta sola: nuova sessione (ricarica) → non torna se non spento? «1» = mostrato in un'altra sessione = non torna */
   await p.reload({ waitUntil: "load" }); await p.waitForTimeout(2200);
   s = await stato(p);
-  ok(!s.vis && s.chiave === "1", "dopo la ricarica non torna (una volta sola)");
+  ok(!s.vis && /^1@\d+$/.test(s.chiave), "dopo la ricarica non torna (una volta sola)");
   ok(p.__err.length === 0, "nessun errore in console: " + p.__err.join(" | "));
   await ctx.close();
 }
@@ -139,7 +142,7 @@ console.log("== Android: «Installa» da beforeinstallprompt");
   await p.evaluate(() => { window.__inst = 0; const e = new Event("beforeinstallprompt", { cancelable: true }); e.prompt = () => { window.__inst++; return Promise.resolve(); }; e.userChoice = Promise.resolve({ outcome: "accepted" }); window.dispatchEvent(e); });
   await p.waitForTimeout(1500); s = await stato(p);
   ok(s.vis && /Installa/.test(s.testo) && !/Condividi/.test(s.testo), "con l'evento compare «Installa»: " + s.testo);
-  ok(s.bt.every((x) => x.h >= 36) && s.bt.filter((x) => x.c === "ic-installa")[0].h >= 36, "tasto Installa ≥ 36 px, ✕ e «accedi» ≥ 44");
+  ok(s.bt.every((x) => x.a >= 44), "area di tocco di Installa, ✕ e «accedi» ≥ 44 px: " + s.bt.map((x) => x.c + ":" + x.h + "/" + x.a).join(" "));
   if (OUT) await p.screenshot({ path: join(OUT, "dopo_android_412_invito.png") });
   await p.click("#invitoCasa .ic-installa"); await p.waitForTimeout(600); s = await stato(p);
   ok((await p.evaluate(() => window.__inst)) === 1 && !s.vis && s.chiave === "no", "un tocco: parte l'installazione, l'invito sparisce per sempre");

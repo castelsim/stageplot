@@ -2180,30 +2180,30 @@ svg.names-hidden .orc-name{display:none}
     body.cm-open #auditPdf,body.cm-open #auditMetrics{display:none}   /* nel cassetto resta la lista: voto, misure e report sono sul computer */
     /* In «Punti di ripristino» resta solo la lista delle versioni, come fa già «Area stampa». */
     body.vers-edit #selProps,body.vers-edit #noSel,body.vers-edit #groupProps,body.vers-edit #eventoSec{display:none !important}
-    /* LA TESTA DEL FOGLIO DELL'ELEMENTO (13/09): nome e misure, sotto quattro azioni scritte da 52 px.
+    /* LA TESTA DEL FOGLIO DELL'ELEMENTO (13/09): nome e misure, sotto quattro azioni scritte da 44 px (UI-2, 21/12: erano 52, la testa 118 → 94 px).
        Resta in vista anche col pannello aperto, appoggiata sopra di lui. Altezze in due token, così
        palco, testa e cassetto fanno i conti con lo stesso numero. */
-    :root{--peek-h:118px;--drawer-h:42vh}
+    :root{--peek-h:94px;--drawer-h:42vh}
     body.m-has-sel:not(.props-expanded) main{bottom:calc(var(--peek-h) + 53px + var(--pp2-h,0px) + env(safe-area-inset-bottom,0px))}
     #mPeek{display:none;position:fixed;left:0;right:0;top:auto;bottom:calc(53px + env(safe-area-inset-bottom,0px));z-index:31;height:var(--peek-h);box-sizing:border-box;
-      flex-direction:column;gap:6px;padding:4px 12px 10px;background:var(--surface);border-top:1px solid var(--border);border-radius:16px 16px 0 0;box-shadow:0 -6px 20px rgba(0,0,0,.1)}
+      flex-direction:column;gap:2px;padding:2px 12px 8px;background:var(--surface);border-top:1px solid var(--border);border-radius:16px 16px 0 0;box-shadow:0 -6px 20px rgba(0,0,0,.1)}
     body.m-has-sel #mPeek{display:flex}
     body.m-has-sel.props-expanded #mPeek{bottom:calc(var(--drawer-h) + 53px + env(safe-area-inset-bottom,0px))}
-    #mPeek .mpk-top{display:flex;align-items:center;gap:8px;min-height:44px}
+    #mPeek .mpk-top{display:flex;align-items:center;gap:8px;min-height:36px}
     #mPeek .mpk-dot{width:10px;height:10px;border-radius:999px;background:var(--accent);flex:0 0 auto}
-    #mPeek .mpk-name{flex:1;min-width:0;min-height:44px;text-align:left;border:none;background:none;font:700 17px var(--font-ui);color:var(--text);
+    #mPeek .mpk-name{flex:1;min-width:0;min-height:44px;margin:-4px 0;text-align:left;border:none;background:none;font:700 16px var(--font-ui);color:var(--text);
       white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;padding:0}
     #mPeek .mpk-dim{flex:0 0 auto;font-size:13px;color:var(--text-2);font-variant-numeric:tabular-nums}
-    #mPeek .mpk-exp{flex:0 0 auto;width:44px;height:44px;padding:0;border:none;background:none;border-radius:10px;color:var(--accent);
+    #mPeek .mpk-exp{flex:0 0 auto;width:44px;height:44px;margin:-4px 0;padding:0;border:none;background:none;border-radius:10px;color:var(--accent);
       display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
     #mPeek .mpk-exp svg{transition:transform .2s var(--ease)}
     body.props-expanded #mPeek .mpk-exp svg{transform:rotate(180deg)}
     #mPeek .mpk-acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-    #mPeek .mpk-acts button{min-height:52px;margin:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    #mPeek .mpk-acts button{min-height:44px;margin:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
       border:1px solid var(--border);border-radius:12px;background:var(--bg);font:600 12px var(--font-ui);color:var(--text);cursor:pointer}
     #mPeek .mpk-acts button:active{background:var(--n-100)}
     #mPeek .mpk-acts .mpk-del{color:var(--danger);background:var(--danger-bg);border-color:transparent}
-    #mPeek svg{width:20px;height:20px}
+    #mPeek svg{width:18px;height:18px}
     body.dark #mPeek{background:#1b2327;border-top-color:#2c3a3f}
     body.dark #mPeek .mpk-name{color:#e5e7eb}
     /* maniglia per ridurre il pannello espanso a peek */
@@ -4823,23 +4823,30 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
   .pdf-export.m1 .pdf-sheet{height:clamp(80px,40vh,220px);--px-prev-h:clamp(72px,calc(40vh - 8px),212px)}
 }
 /* «Il progetto non si perde» (M2 mobile, 09/12/2026): UN invito, una volta sola, nella stessa fascia bassa di «E poi?» (mai insieme: la
-   funzione invitoCasaDecidi lo vieta). `main` cede l'altezza (--pp2-h) finché la riga c'è; non copre il palco né i comandi. */
+   funzione invitoCasaDecidi lo vieta). `main` cede l'altezza (--pp2-h) finché la riga c'è; non copre il palco né i comandi.
+   UI-2 (21/12/2026, Simone: «tutto molto elegante, mai grande e ingombrante»): fascia FINA da 36 px (era 64), testo da 11 px, niente
+   cerchietti numerati; ✕ e «accedi» sono piccoli a vedersi ma l'area di tocco resta 44 px (pseudo-elemento, come i bersagli del sito). */
 #invitoCasa{display:none}
 @media (max-width:880px){
-  body.casa-on{--pp2-h:64px}
-  #invitoCasa:not([hidden]){display:flex;align-items:center;gap:4px;position:fixed;left:0;right:0;bottom:calc(53px + env(safe-area-inset-bottom,0px));height:var(--pp2-h,64px);box-sizing:border-box;padding:0 4px 0 12px;z-index:29;background:var(--surface,#fff);border-top:1px solid var(--border);color:var(--text)}
+  body.casa-on{--pp2-h:36px}
+  #invitoCasa:not([hidden]){display:flex;align-items:center;gap:0;position:fixed;left:0;right:0;bottom:calc(53px + env(safe-area-inset-bottom,0px));height:var(--pp2-h,36px);box-sizing:border-box;padding:0 0 0 12px;z-index:29;background:var(--surface,#fff);border-top:1px solid var(--border);color:var(--text)}
   body.m-has-sel:not(.props-expanded) #invitoCasa{bottom:calc(var(--peek-h) + 53px + env(safe-area-inset-bottom,0px))}
   body.props-expanded #invitoCasa,body.stage-edit #invitoCasa,body.evento-edit #invitoCasa,body.scaletta-edit #invitoCasa,body.cambi-edit #invitoCasa,body.chan-edit #invitoCasa,body.tech-open #invitoCasa,body.cm-open #invitoCasa,body.area-edit #invitoCasa,body.vers-edit #invitoCasa,body.viewmode #invitoCasa{display:none}
-  #invitoCasa .ic-testo{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}
-  #invitoCasa .ic-r1{display:flex;align-items:center;gap:2px;white-space:nowrap}
-  #invitoCasa .ic-t{font-size:13px;font-weight:700;color:var(--text-2)}
-  #invitoCasa .ic-accedi{border:none;background:none;color:var(--accent-strong);font:inherit;font-size:13px;text-decoration:underline;padding:14px 8px;margin:-14px 0;cursor:pointer}
-  #invitoCasa .ic-r2{display:flex;align-items:center;gap:10px;white-space:nowrap;font-size:13px;line-height:1.25}
+  #invitoCasa .ic-testo{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px}
+  #invitoCasa .ic-r1,#invitoCasa .ic-r2{display:flex;align-items:center;white-space:nowrap;font-size:11px;line-height:14px;color:var(--text-2)}
+  #invitoCasa .ic-t{font-weight:600}
+  #invitoCasa .ic-accedi{position:relative;border:none;background:none;color:var(--accent-strong);font:inherit;text-decoration:underline;padding:0 0 0 6px;margin:0;cursor:pointer}
+  #invitoCasa .ic-accedi::after,#invitoCasa .ic-x::after,#invitoCasa .ic-installa::after{content:"";position:absolute;left:-6px;right:-6px;top:-15px;bottom:-15px}
   #invitoCasa .ic-p{display:inline-flex;align-items:center;gap:4px}
-  #invitoCasa svg{flex:0 0 auto;width:15px!important;height:15px!important;max-width:15px;max-height:15px}
-  #invitoCasa .ic-p b{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:var(--accent-tint);color:var(--accent-strong);font-size:11px;font-weight:700}
-  #invitoCasa .ic-installa{height:36px;border:1px solid var(--accent-soft);background:var(--accent-tint);color:var(--accent-strong);font:inherit;font-size:14px;font-weight:600;padding:0 18px;border-radius:999px;cursor:pointer}
-  #invitoCasa .ic-x{flex:0 0 auto;width:44px;height:44px;border:none;background:none;color:var(--text-2);font-size:16px;line-height:1;cursor:pointer}
+  #invitoCasa .ic-sep{margin:0 6px;color:var(--text-3)}
+  #invitoCasa svg{flex:0 0 auto;width:13px!important;height:13px!important;max-width:13px;max-height:13px}
+  #invitoCasa .ic-installa{position:relative;flex:0 0 auto;height:26px;border:1px solid var(--accent-soft);background:var(--accent-tint);color:var(--accent-strong);font:inherit;font-size:12px;font-weight:600;padding:0 14px;border-radius:999px;cursor:pointer}
+  #invitoCasa .ic-x{position:relative;flex:0 0 auto;width:44px;height:100%;border:none;background:none;color:var(--text-3);padding:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+  #invitoCasa .ic-x::after{left:0;right:0;top:-9px;bottom:0}
+  #invitoCasa .ic-installa::after{top:-9px;bottom:-9px}
+  /* Android: la riga sta al centro della fascia e sotto c'è il dock, che si prenderebbe il tocco: l'area si allarga verso l'alto (sul palco), non verso il basso */
+  #invitoCasa[data-k^="android"] .ic-accedi::after{top:-21px;bottom:-11px}
+  #invitoCasa[data-k^="android"] .ic-installa::after{top:-16px;bottom:-5px}
   #invitoCasa button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 }
 @media print{ #invitoCasa{display:none} }
@@ -4989,6 +4996,13 @@ body.m3-tel #mActions .m3-invito{display:flex;align-items:center;gap:12px;margin
 .cloudFiltri{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .cloudFiltro{border:1px solid var(--border-strong);background:var(--surface);color:var(--text-2);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;min-height:32px}
 .cloudFiltro.on{background:var(--accent-soft,#e6f6f4);color:var(--text);border-color:var(--accent);font-weight:600}
+body.dark .cloudFiltro.on{background:var(--accent-tint);color:var(--text)}   /* UI-04 (21/12): in scuro --accent-soft è chiaro come in chiaro e col testo chiaro sopra dava 1,19:1; --accent-tint è la tinta scura già pronta */
+/* «I tuoi progetti»: la ✕ e «Esci» erano stili in linea (✕ 15×20, Esci 49×28). Ora classi; l'aspetto resta lo stesso, sul dito cresce solo l'area di tocco */
+.cloudClose{margin-left:auto;border:none;background:none;font-size:20px;line-height:1;cursor:pointer;color:var(--text-2);padding:0}
+.cloudSignout{position:relative;flex:none;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);border-radius:7px;padding:5px 11px;cursor:pointer;white-space:nowrap}
+.cloudWho{min-width:0;color:var(--text-2);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* UI-12: l'email si accorcia con i puntini, «Esci» non si schiaccia */
+.cloudWho strong{color:var(--text)}
+#cloudBody .cloudWho{flex:1 1 auto}
 .dupBox{background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:440px;width:100%;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)}
 .dupBox h3{margin:0 0 14px;font-size:18px;overflow-wrap:anywhere}
 .dupOpz{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--border);border-radius:var(--r-md);margin-bottom:8px;cursor:pointer}
@@ -5147,3 +5161,27 @@ input[type="checkbox"].cloudSelCb::after,.cloudSelBlocc input[type="checkbox"]::
 #bandSetup .bs-leggii span{flex:1}
 #bandSetup .bs-leggii label{display:inline-flex;align-items:center;gap:6px;min-height:36px}
 #orgImpModal .orgimp-formula{min-height:36px}
+
+/* ===== UI-2 «telefono più leggero» (21/12/2026, Simone: «tutto molto elegante, mai grande e ingombrante») ===== */
+/* OT-2: sul telefono «Crea elemento» non c'è (porta solo a «Si crea dal computer»); dal computer e dall'iPad largo resta */
+@media (max-width:880px){ #catalog .cust-crea{display:none !important} }
+/* UI-07: bersagli da 44 px per il dito, SENZA ingrandire il disegno: area di tocco più grande (padding con margine negativo o pseudo-elemento),
+   aspetto piccolo e pulito. Stessa soglia dei bersagli del sito: telefono stretto o puntatore grosso. */
+@media (max-width:600px), (pointer:coarse){
+  .cloudClose{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;margin:-12px -13px -12px auto}
+  .cloudSignout::after{content:"";position:absolute;inset:-9px -4px}
+  .cloudFiltri{row-gap:10px}   /* le aree di tocco delle pillole (±5 px) non si sovrappongono fra le righe */
+  .cloudFiltro{min-height:36px}
+  .cloudFiltro{position:relative}
+  .cloudFiltro::after{content:"";position:absolute;inset:-5px 0}
+  .cloudCerca{min-height:44px}
+  .cloudSelBtn{min-height:44px;display:inline-flex;align-items:center;margin:-4px 0}
+  .ogrid label{min-height:44px}
+  .ogrid input{height:36px;box-sizing:border-box}
+  .ochk{min-height:44px;display:flex;align-items:center;gap:8px;margin-top:0}
+  .opreset select{min-height:44px}
+  .wl-skip{min-height:44px}
+  .pdf-export .pdf-navbtn{width:44px;height:44px}
+}
+button.wl-skip{background:none;border:0;padding-left:0;padding-right:0}   /* era il grigio di sistema (239) sotto un testo a 2,2–2,7:1 */
+.wl-skip{color:var(--text-2)}   /* UI-07: «Continua senza account» era text-3 (2,5–2,7:1); text-2 passa 4,5:1 */
