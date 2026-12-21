@@ -177,3 +177,49 @@ revoke all on function public.mcp_chiave_crea(text), public.mcp_chiave_revoca(uu
 grant execute on function public.mcp_chiave_crea(text), public.mcp_chiave_revoca(uuid), public.mcp_chiavi_mie() to authenticated;
 -- La chiamata dell'agente arriva dalla Edge Function con la sola chiave pubblica del sito (anon) o, dal browser, con un account.
 grant execute on function public.mcp_crea_progetto(text, text, jsonb) to anon, authenticated;
+
+-- La pulizia degli account «solo biglietteria» (0078…0097) deve guardare anche le tabelle nuove: un riferimento ad
+-- auth.users non elencato lì farebbe sparire la chiave (cascade) senza che l'utente lo sappia. Il test D9 lo verifica.
+create or replace function public.bgl_account_solo_biglietteria(p_uid uuid)
+returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (select 1 from public.bgl_pubblico where user_id = p_uid)
+     and not exists (select 1 from public.stageplot_projects where user_id = p_uid)
+     and not exists (select 1 from public.stageplot_contacts where user_id = p_uid)
+     and not exists (select 1 from public.bgl_organizzatori where user_id = p_uid)
+     and not exists (select 1 from public.bgl_eventi where user_id = p_uid)
+     and not exists (select 1 from public.orc_profiles where id = p_uid)
+     and not exists (select 1 from public.orc_memberships where user_id = p_uid)
+     and not exists (select 1 from public.orc_musician_profiles where user_id = p_uid)
+     -- e nessun altro dato che la cancellazione dell'account porterebbe via con sé (on delete cascade) o
+     -- staccherebbe da lui: richieste, consensi, file, musicisti, reparti, consulenze. Meglio un «scrivici» in più
+     -- che un dato di lavoro perso per una pulizia automatica.
+     and not exists (select 1 from public.sp_requests where user_id = p_uid)
+     and not exists (select 1 from public.orc_client_requests where user_id = p_uid)
+     and not exists (select 1 from public.orc_consents where user_id = p_uid)
+     and not exists (select 1 from public.orc_files where owner_user_id = p_uid)
+     and not exists (select 1 from public.orc_musicians where user_id = p_uid)
+     and not exists (select 1 from public.stageplot_dept_assign where user_id = p_uid)
+     and not exists (select 1 from public.stageplot_item_contacts where user_id = p_uid)
+     and not exists (select 1 from public.consultation_requests where user_id = p_uid)
+     -- revisione T23: una segnalazione dall'editor (feedback, on delete set null) terrebbe l'email in chiaro staccata
+     -- dall'account; e le colonne «creato da» di Orchestre. Un test controlla che ogni riferimento ad auth.users sia qui.
+     and not exists (select 1 from public.feedback where user_id = p_uid)
+     and not exists (select 1 from public.sp_request_versions where reopened_by = p_uid)
+     and not exists (select 1 from public.orc_organizations where created_by = p_uid)
+     and not exists (select 1 from public.orc_musicians where created_by = p_uid)
+     and not exists (select 1 from public.orc_musician_exclusions where created_by = p_uid)
+     and not exists (select 1 from public.orc_productions where created_by = p_uid)
+     and not exists (select 1 from public.orc_matching_rulesets where created_by = p_uid)
+     and not exists (select 1 from public.orc_matching_runs where ran_by = p_uid)
+     and not exists (select 1 from public.orc_invitations where created_by = p_uid)
+     and not exists (select 1 from public.orc_performance_feedback where author_id = p_uid)
+     and not exists (select 1 from public.orc_evaluations where author_id = p_uid)
+     and not exists (select 1 from public.orc_musician_invites where claimed_by = p_uid)
+     and not exists (select 1 from public.prg_programmi where user_id = p_uid)
+     and not exists (select 1 from public.orc_condition_versions where changed_by = p_uid)
+     and not exists (select 1 from public.inv_inventari where user_id = p_uid)
+     and not exists (select 1 from public.pro_profili where user_id = p_uid)
+     -- server MCP (0101): chi è abilitato o ha una chiave non è «solo biglietteria»
+     and not exists (select 1 from public.mcp_abilitati where user_id = p_uid)
+     and not exists (select 1 from public.mcp_chiavi where user_id = p_uid)
+$$;
