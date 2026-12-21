@@ -55,6 +55,7 @@ export type Esito =
   | { ok: false; errore: string; dettagli: string[] };
 
 // ── testi: mai caratteri di controllo né a-capo dentro titoli ed etichette ──────────────────────────────────────────
+// deno-lint-ignore no-control-regex -- proprio i caratteri di controllo vanno tolti dai testi
 const CONTROLLO = new RegExp("[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]", "g");
 export function pulisciTesto(v: unknown, max: number): string {
   return String(v ?? "").replace(CONTROLLO, " ").replace(/\s+/g, " ").trim().slice(0, max);

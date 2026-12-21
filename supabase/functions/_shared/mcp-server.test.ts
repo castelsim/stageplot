@@ -25,6 +25,7 @@ const intest = (extra: Record<string, string> = {}, chiave: string | null = CHIA
 const post = (corpo: unknown, h: Record<string, string> = {}, chiave: string | null = CHIAVE) =>
   new Request(URL_MCP, { method: "POST", headers: intest(h, chiave), body: typeof corpo === "string" ? corpo : JSON.stringify(corpo) });
 // La risposta può essere JSON o SSE (`data: {...}`): si legge il primo messaggio JSON-RPC in ogni caso.
+// deno-lint-ignore no-explicit-any -- messaggio JSON-RPC letto a pezzi dal test
 async function leggi(r: Response): Promise<any> {
   const t = await r.text();
   const riga = t.split("\n").find((l) => l.startsWith("data:"));
