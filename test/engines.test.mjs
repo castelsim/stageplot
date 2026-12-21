@@ -28375,6 +28375,7 @@ function conUscitaSandbox(fn) {
     invito: A.__invitoAccesso, flush: A.flushCloudAutosave, needs: A.__cloudNeedsFlush, conf: A.confirmDialog,
     blocked: A.__docLoadBlocked, locked: A.__projLocked, doc: A.docToJSON(), toast: A.__toast };
   A.__consultMode = false; A.__docLoadBlocked = null; A.__projLocked = false; A.__invitoAccesso = null; A.__toast = () => {};
+  A.uidAccountNoto = null;   /* l'ultimo account visto non passa da una prova all'altra */
   A.document = { body: { classList: { contains: () => false, add() {}, remove() {} } }, getElementById: () => null };
   A.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => null };
   try { return fn(); } finally {
@@ -28382,7 +28383,7 @@ function conUscitaSandbox(fn) {
     A.localStorage = old.storage; A.document = old.document; A.__cloud = old.cloud; A.__consultMode = old.consult;
     A.__invitoAccesso = old.invito; A.flushCloudAutosave = old.flush; A.__cloudNeedsFlush = old.needs; A.confirmDialog = old.conf;
     A.__docLoadBlocked = old.blocked; A.__projLocked = old.locked; A.__toast = old.toast;
-    A.localExpectedRevision = null; A.__localConflict = false;
+    A.localExpectedRevision = null; A.__localConflict = false; A.uidAccountNoto = null;
     A.loadDoc(JSON.parse(old.doc));
   }
 }
@@ -28618,6 +28619,49 @@ t("A1-01 privacy: il punto di ripristino «conflitto» è dell'account che l'ha 
   /* il codice di accesso lo chiama davvero */
   const src = leggiTemplate();
   ok(/if\(nextId && typeof accountCambiato==="function"\) accountCambiato\(nextId\)/.test(src), "setCloudUser avvisa quando l'account cambia");
+}));
+t("A1-01 privacy: dopo l'uscita («Esci» o «Continua senza account») il lavoro senza account non eredita l'uid dell'account di prima", () => conUscitaSandbox(() => {
+  const ls = mappaStorage({}); A.localStorage = ls;
+  A.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => ({ id: "u1" }) };
+  A.loadDoc({ titolo: "Lavoro", items: [{ id: "a1", type: "cantante", x: 300, y: 300, rot: 0, label: "Voce" }], inputs: [], outputs: [] });
+  A.__cloudNeedsFlush = () => true;
+  A.saveVersion("p1", true, "conflitto");
+  eq(JSON.parse(ls.getItem("stageplot_versions"))[0].uid, "u1", "con l'account in sessione il punto è suo");
+  A.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => null };
+  A.pulisciDatiAccount(ls, mappaStorage({}));
+  eq(A.uidAccountNoto, null, "uscito: nessun account noto");
+  A.loadDoc({ titolo: "Lavoro anonimo", items: [{ id: "a1", type: "cantante", x: 300, y: 300, rot: 0, label: "Voce" }], inputs: [], outputs: [] });
+  A.saveVersion("conflitto da anonimo", true, "conflitto");
+  const v = JSON.parse(ls.getItem("stageplot_versions"))[0];
+  eq(v.uid, undefined, "il punto dell'anonimo non porta l'uid dell'account di prima");
+  eq(A.puntoVisibile(v), true, "e l'anonimo che l'ha creato lo vede (è l'unica copia del suo lavoro)");
+}));
+t("A1-01 privacy: il pannello «Punti di ripristino» mostra solo i punti visibili e gli indici restano quelli dell'elenco intero", () => conUscitaSandbox(() => {
+  const ls = mappaStorage({}); A.localStorage = ls;
+  const utente = (id) => { A.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => (id ? { id } : null) }; };
+  const ora = Date.now();
+  ls.setItem("stageplot_versions", JSON.stringify([
+    { name: "Mio-anonimo", date: ora, data: "{}" },
+    { name: "Segreto-di-u1", date: ora, tipo: "conflitto", uid: "u1", data: "{}" },
+    { name: "Altro-mio", date: ora - 1000, data: "{}" },
+  ]));
+  const lista = { innerHTML: "" }, pannello = { hidden: true };
+  A.document = { body: { classList: { contains: () => false, add() {}, remove() {}, toggle() {} } },
+    getElementById: (id) => (id === "versPanel" ? pannello : id === "versList" ? lista : null) };
+  A.versEdit = true;
+  try {
+    utente(null); A.renderVersionPanel();
+    ok(/Mio-anonimo/.test(lista.innerHTML) && /Altro-mio/.test(lista.innerHTML), "anonimo: vede i suoi punti");
+    ok(!/Segreto-di-u1/.test(lista.innerHTML), "anonimo: NON vede quello di u1");
+    ok(/restoreVersion\(2\)/.test(lista.innerHTML) && /deleteVersion\(2\)/.test(lista.innerHTML), "«Altro-mio» agisce sull'indice 2 dell'elenco intero (non 1 di quello filtrato)");
+    ok(!/restoreVersion\(1\)/.test(lista.innerHTML), "nessun pulsante sull'indice del punto nascosto");
+    utente("u2"); A.renderVersionPanel();
+    ok(!/Segreto-di-u1/.test(lista.innerHTML), "altro account: non lo vede");
+    eq(JSON.parse(ls.getItem("stageplot_versions")).some((v) => v.uid === "u1"), false, "e aprendo il pannello con l'altro account il punto di u1 è cancellato");
+    ls.setItem("stageplot_versions", JSON.stringify([{ name: "Segreto-di-u1", date: ora, tipo: "conflitto", uid: "u1", data: "{}" }]));
+    utente("u1"); A.renderVersionPanel();
+    ok(/Segreto-di-u1/.test(lista.innerHTML), "stesso account: lo vede");
+  } finally { A.versEdit = false; }
 }));
 t("A1-04 uscita: i punti di ripristino nati da un conflitto (modifiche mai online) vengono segnalati prima di cancellarli; vecchi o normali no", () => conUscitaSandbox(() => {
   const chieste = []; let esito;

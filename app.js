@@ -7397,6 +7397,7 @@ USCITA_TIENI_LOCAL.sp_invitoCasa=1;   /* M2 mobile: invito «aggiungi alla Home�
 /* Lo stato in memoria torna quello di un progetto vuoto, senza passare da save(): niente punto di
    ripristino (conterrebbe il progetto che si sta togliendo) e niente scrittura locale. */
 function azzeraMemoriaDocumento(){
+  uidAccountNoto=null;   /* fuori dall'account (uscita, «Continua senza account»): il lavoro che nasce dopo non è di nessun account (rilettura Opus, P1) */
   /* «Crea elemento» aperto (revisione finale, I3): l'editor si chiude SENZA ripristino. Il progetto messo da parte è
      quello dell'account appena uscito: rimetterlo (Annulla, o Salva) lo riporterebbe nel browser anonimo. */
   var _custEraAperto=paloTemporaneoAttivo();
