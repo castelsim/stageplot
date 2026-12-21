@@ -4922,6 +4922,9 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
   #invitoCasa .ic-x{position:relative;flex:0 0 auto;width:44px;height:100%;border:none;background:none;color:var(--text-3);padding:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
   #invitoCasa .ic-x::after{left:0;right:0;top:-9px;bottom:0}
   #invitoCasa .ic-installa::after{top:-9px;bottom:-9px}
+  /* Android: la riga sta al centro della fascia e sotto c'è il dock, che si prenderebbe il tocco: l'area si allarga verso l'alto (sul palco), non verso il basso */
+  #invitoCasa[data-k^="android"] .ic-accedi::after{top:-21px;bottom:-11px}
+  #invitoCasa[data-k^="android"] .ic-installa::after{top:-16px;bottom:-5px}
   #invitoCasa button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 }
 @media print{ #invitoCasa{display:none} }
