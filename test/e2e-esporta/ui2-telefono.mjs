@@ -1,5 +1,5 @@
 /* Banco di prova nel browser del lotto UI-2 «telefono più leggero» (21/12/2026), FUORI dalla CI come gli altri e2e-esporta.
-   Verifica, con iPhone/Safari finto (WebKit se c'è, altrimenti Chromium): invito «non perdere il palco» in una fascia fina (36 px, ≤ 2 righe di testo da 11,5 px), area
+   Verifica, con iPhone/Safari finto (WebKit se c'è, altrimenti Chromium): invito «non perdere il palco» in una fascia fina (36 px, ≤ 2 righe di testo da 11 px), area
    di tocco ✕ ≥ 44 px, scheda dell'elemento compatta (≤ 94 px), palco ≥ 50 % dell'altezza dello schermo anche a 320×568 con elemento
    selezionato; l'invito sparisce al ✕ e dopo un giorno; «Crea elemento» non c'è nel catalogo del telefono e c'è sul computer.
    Uso: node test/e2e-esporta/ui2-telefono.mjs [cartella-foto] */

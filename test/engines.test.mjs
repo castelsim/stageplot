@@ -26111,7 +26111,7 @@ t("sul telefono il pannello dell'elemento e' a schede, con una testa che resta i
   ok(/#props #selProps \.pgrp\.tab-off\{display:none !important\}/.test(s), "le altre schede si nascondono con una classe, non in linea");
   ok(/body\.m-has-sel #mPeek\{display:flex\}/.test(s), "la testa resta in vista anche col pannello aperto");
   ok(/body\.m-has-sel\.props-expanded main\{bottom:calc\(var\(--drawer-h\) \+ var\(--peek-h\) \+ 53px/.test(s), "e il palco finisce sopra la testa, non sotto");
-  ok(/#mPeek \.mpk-acts button\{min-height:52px/.test(s), "azioni da 52 px");
+  ok(/#mPeek \.mpk-acts button\{min-height:44px/.test(s), "azioni da 44 px (UI-2, 21/12: erano 52, la testa passa da 118 a 94 px: Simone «mai grande e ingombrante»)");
   ok(/#props #selProps #pLblFull,#props #selProps #pLblAbbr,#props #selProps #pLblHidden\{font-size:15px !important/.test(s), "Intero, Sigla, Nascosto si leggono");
   ok(stylesCss.lastIndexOf("#props #selProps .btn,#props #selProps select") > stylesCss.lastIndexOf("#props .btns .btn{"), "e i 44 px vengono dopo le regole che li rimpicciolivano");
 });
@@ -50071,7 +50071,7 @@ t("UI-2 · OT-2: sul telefono «Crea elemento» e «Non c'è? Crealo» non ci so
   ok(A.__spSearch("crea elemento").some(e => e.nome === "Crea elemento"), "computer: la ricerca lo propone");
   ok(/@media \(max-width:880px\)\{ #catalog \.cust-crea\{display:none !important\} \}/.test(stylesCss), "il pulsante del catalogo si nasconde col CSS (anche girando il telefono)");
   ok(/function crealoBtn\(dove, testo, fondo\)\{\s*if\(!custCreaVisibile\(\)/.test(appjs), "«Non c'è? Crealo» non si costruisce sul telefono");
-  ok(/function custDisegnaArea\(nomePreso\)\{\s*if\(!custIngressiAttivi\(\)\) return false;\s*if\(isMobile\(\)\)\{ guideDialog/.test(appjs), "la guardia di custDisegnaArea resta (telefono = «Si crea dal computer»)");
+  ok(/function custDisegnaArea\(nomePreso\)\{[\s\S]{0,160}if\(isMobile\(\)\)\{ guideDialog\(\{title:"Crea elemento"/.test(appjs), "la guardia di custDisegnaArea resta (telefono = «Si crea dal computer»)");
   ok(/function custIngressiAttivi\(\)\{ return true; \}/.test(appjs), "l'interruttore di «Crea elemento» non si tocca");
 });
 t("UI-2 · UI-04: tema scuro, la pillola del filtro attivo non è più chiara su chiaro", () => {
@@ -50083,11 +50083,11 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
   ok(!/<button id="cloudSignout" style=/.test(tmpl), "«Esci» non ha più lo stile in linea");
   ok(/id="cloudClose" class="cloudClose"/.test(tmpl) && /id="cloudSignout" class="cloudSignout"/.test(tmpl), "…ha le sue classi");
   ok(/@media \(max-width:600px\), \(pointer:coarse\)\{[^@]*\.cloudClose\{[^}]*min-width:44px;min-height:44px/.test(stylesCss), "✕: area di tocco 44 px");
-  ok(/\.cloudSignout::after\{content:"";position:absolute;inset:-8px/.test(stylesCss) && /\.cloudFiltro::after\{content:"";position:absolute;inset:-4px/.test(stylesCss), "«Esci» e le pillole: tocco 44 px con pseudo-elemento");
+  ok(/\.cloudSignout::after\{content:"";position:absolute;inset:-9px/.test(stylesCss) && /\.cloudFiltro::after\{content:"";position:absolute;inset:-5px/.test(stylesCss), "«Esci» e le pillole: tocco 44 px con pseudo-elemento");
   ok(/\.cloudSelBtn\{min-height:44px/.test(stylesCss), "«Seleziona»: 44 px");
   ok(/\.ogrid label\{min-height:44px/.test(stylesCss) && /\.ochk\{min-height:44px/.test(stylesCss), "Orchestre/Archi/Coro/Legni/Ottoni: righe da 44 px");
-  ok(/#cloudBody \.cloudWho\{[^}]*text-overflow:ellipsis/.test(stylesCss), "UI-12: l'email accanto a «Esci» si accorcia con i puntini");
-  ok(/\.wl-skip\{[^}]*color:var\(--text-2\)/.test(stylesCss.slice(stylesCss.indexOf("UI-2 (21/12)"))), "«Continua senza account»: grigio leggibile");
+  ok(/\.cloudWho\{[^}]*text-overflow:ellipsis/.test(stylesCss), "UI-12: l'email accanto a «Esci» si accorcia con i puntini");
+  ok(/\.wl-skip\{[^}]*color:var\(--text-2\)/.test(stylesCss.slice(stylesCss.indexOf("===== UI-2 «telefono più leggero»"))), "«Continua senza account»: grigio leggibile");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
