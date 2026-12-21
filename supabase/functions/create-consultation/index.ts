@@ -1,6 +1,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2.108.2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { serviceRoleKey } from "../_shared/service-role-key.ts";
+import { rifiutaTokenOAuth } from "../_shared/rifiuta-token-oauth.ts";
 import { leggiCorpoLimitato } from "../_shared/corpo-limitato.ts";
 import { MAX_CORPO_CONSULENZA, nomeUtentePulito, troppeRichieste, validaRichiestaConsulenza } from "../_shared/richiesta-consulenza.ts";
 
@@ -29,6 +30,9 @@ Deno.serve(async (req) => {
   // 1) Utente reale dal JWT
   const authHeader = req.headers.get("Authorization") ?? "";
   const jwt = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : authHeader;
+  // O1b: un token OAuth (client_id) è del solo connettore MCP: qui non vale
+  const oauth = rifiutaTokenOAuth(jwt, corsHeaders);
+  if (oauth) return oauth;
   const { data: userData, error: userErr } = await supabase.auth.getUser(jwt);
   if (userErr || !userData?.user) return json({ error: "non autenticato" }, 401);
   const user = userData.user;

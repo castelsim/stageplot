@@ -22,6 +22,7 @@ import { clientIp } from "./feedback-limits.ts";
 import { tentaInvio } from "./tenta-invio.ts";
 import type { EnvLike } from "./service-role-key.ts";
 import { tokenDa, type Utente } from "./bgl-utente.ts";
+import { CODICE_TOKEN_OAUTH, motivoRifiuto } from "./rifiuta-token-oauth.ts";
 
 /** Il corpo più grande che si accetta: una prenotazione sta in poche centinaia di byte. */
 export const MAX_CORPO = 8 * 1024;
@@ -93,6 +94,8 @@ export async function gestisciPrenota(req: Request, deps: Deps): Promise<Respons
     // una sessione (functions.invoke). Vale come «senza header», non come un accesso scaduto.
     let accesso = tokenDa(req);
     if (accesso && accesso === (deps.env.get("SUPABASE_ANON_KEY") ?? "").trim()) accesso = null;
+    // O1b: un token OAuth (client_id) è del solo connettore MCP: qui non vale
+    if (motivoRifiuto(accesso) === "oauth") return no(CODICE_TOKEN_OAUTH, 401);
     if (accesso) {
       const u = deps.utente ? await deps.utente(accesso) : null;
       if (!u) return no("accesso_scaduto", 401);

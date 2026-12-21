@@ -2,6 +2,7 @@ import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import { CHIAVE_GLOBALE, type Deps, gestisciPrenota, MAX_ORA_GLOBALE, MAX_ORA_IP } from "./bgl-prenota.ts";
 import type { InvioMail } from "./bgl-mail.ts";
 import type { Utente } from "./bgl-utente.ts";
+const BUONO = (() => { const b = (o: unknown) => btoa(JSON.stringify(o)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, ""); return `${b({ alg: "ES256" })}.${b({ role: "authenticated", sub: "u1" })}.firma`; })();
 
 // Biglietteria: la Edge Function `bgl-prenota` con database e Resend finti. Dati inventati.
 const PROD = "https://abcdefghijklmnopqrst.supabase.co";
@@ -253,8 +254,8 @@ const conToken = (t: string) => req(corpo({ email: "scritta.a.mano@example.inval
   headers: { "content-type": "application/json", origin: "https://stageplot.it", "x-real-ip": "203.0.113.7", authorization: "Bearer " + t } });
 
 Deno.test("Google: con un token valido l'email è quella dell'account (non quella del modulo) e la prenotazione si lega all'account", async () => {
-  const f = finto({ utente: (t) => Promise.resolve(t === "buono" ? GOOGLE : null) });
-  const r = await leggi(await gestisciPrenota(conToken("buono"), f.deps));
+  const f = finto({ utente: (t) => Promise.resolve(t === BUONO ? GOOGLE : null) });
+  const r = await leggi(await gestisciPrenota(conToken(BUONO), f.deps));
   assertEquals(r.status, 200);
   const p = f.chiamate.find((c) => c.fn === "bgl_prenota")!;
   assertEquals([p.args.p_email, p.args.p_user_id], ["maria.bianchi@example.invalid", GOOGLE.id]);
@@ -271,7 +272,7 @@ Deno.test("Google: token scaduto o falso → 401 accesso_scaduto, prima di conta
 
 Deno.test("Google: email non verificata → 403", async () => {
   const f = finto({ utente: () => Promise.resolve({ ...GOOGLE, verificata: false }) });
-  assertEquals((await leggi(await gestisciPrenota(conToken("buono"), f.deps))).d.errore, "email_non_verificata");
+  assertEquals((await leggi(await gestisciPrenota(conToken(BUONO), f.deps))).d.errore, "email_non_verificata");
 });
 
 Deno.test("senza Authorization la chiamata al database è identica a prima (nessun p_user_id)", async () => {
@@ -284,7 +285,7 @@ Deno.test("senza Authorization la chiamata al database è identica a prima (ness
 
 Deno.test("limite_account dal database → 409 con gia e max", async () => {
   const f = finto({ utente: () => Promise.resolve(GOOGLE), prenota: { ok: false, errore: "limite_account", gia: 4, max: 4 } });
-  const r = await leggi(await gestisciPrenota(conToken("buono"), f.deps));
+  const r = await leggi(await gestisciPrenota(conToken(BUONO), f.deps));
   assertEquals([r.status, r.d], [409, { ok: false, errore: "limite_account", gia: 4, max: 4 }]);
 });
 
@@ -295,4 +296,16 @@ Deno.test("la chiave pubblica in Authorization (supabase-js senza sessione) vale
   const p = f.chiamate.find((c) => c.fn === "bgl_prenota")!;
   assert(!("p_user_id" in p.args), JSON.stringify(p.args));
   assertEquals(p.args.p_email, "scritta.a.mano@example.invalid");
+});
+
+const OAUTH = (() => { const b = (o: unknown) => btoa(JSON.stringify(o)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, ""); return `${b({ alg: "ES256" })}.${b({ role: "authenticated", sub: "u1", client_id: "client-finto" })}.firma`; })();
+
+Deno.test("prenotazione (O1b): un token OAuth (client_id) non è un accesso: 401 chiaro, nessuna prenotazione, nessuna mail", async () => {
+  let interrogato = false;
+  const f = finto({ utente: () => { interrogato = true; return Promise.resolve({ id: "u1", email: "x@example.invalid", verificata: true }); } });
+  const r = await leggi(await gestisciPrenota(req(corpo(), { headers: { "content-type": "application/json", origin: "https://stageplot.it", authorization: "Bearer " + OAUTH } }), f.deps));
+  assertEquals([r.status, r.d.errore], [401, "token_oauth_non_ammesso"]);
+  assertEquals(interrogato, false);
+  assertEquals(f.chiamate.length, 0);
+  assertEquals(f.mail.length, 0);
 });
