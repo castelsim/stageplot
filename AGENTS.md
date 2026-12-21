@@ -158,6 +158,10 @@ I prossimi moduli previsti (vedi piano): `src/` per canvas, objects, data/serial
 - **Account da cancellare** (biglietteria, 12 mesi / «Elimina il mio account»): una tabella nuova con un riferimento ad
   `auth.users` va aggiunta a `bgl_account_solo_biglietteria`, o la pulizia porterebbe via (cascade) o lascerebbe staccati
   (set null) i suoi dati. Il test «ogni tabella che punta a un account» in `rls-bgl-google` fallisce finché non c'è.
+- **Tabelle nuove e permessi di `authenticated`** (migrazione 0100, 21/12/2026): una tabella creata da migrazione NON parte più con INSERT/UPDATE/DELETE
+  per `authenticated` (restano SELECT, filtrato da RLS). Chi scrive dal client concede esplicitamente (`grant insert, update on public.<t> to authenticated`,
+  meglio per colonna) e scrive la policy dello stesso comando; il test `rls-difese-authenticated` fallisce se resta un permesso senza policy. Il database
+  locale NON ha i permessi di serie di Supabase su tutte le tabelle (la produzione sì): per provare una policy come utente concedi il grant nel test, non fidarti del locale.
 - **Email di contatto dell'organizzatore**: in pagina va solo quella salvata (vuota = nessuna). Mai un ripiego su
   `auth.users.email` nelle letture pubbliche: è spesso l'email personale (revisione del 07/10).
 - **Contorni (16/10/2026)**: una `poly` di «Crea elemento» può avere il terzo numero nel punto (`[x, y, b]`, bulge: b > 0 =

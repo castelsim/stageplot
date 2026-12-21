@@ -90,7 +90,7 @@ run("RF3: spettacolo che non c'è più → «spettacolo_inesistente» CON l'orga
   assert.equal(errore(await anon("bgl_organizzatore_pubblico", { p_slug: "a" })), "organizzatore_inesistente", "formato storto");
 });
 
-run("organizzatore non più abilitato: pagina e schede spariscono; il link ?e= già stampato funziona ancora", async () => {
+run("organizzatore non più abilitato: pagina, schede e anche il link ?e= spariscono (0100, B10: contenuto abusivo = si spegne con l'abilitazione)", async () => {
   const c = await account("spento", S, { abilitato: true });
   const prog = await progetto(c, docSala());
   const org = "teatro-spento-" + S.slice(-5);
@@ -100,5 +100,5 @@ run("organizzatore non più abilitato: pagina e schede spariscono; il link ?e= g
   assert.equal(errore(await anon("bgl_organizzatore_pubblico", { p_slug: org })), "organizzatore_inesistente");
   assert.equal(errore(await anon("bgl_spettacolo_pubblico", { p_org: org, p_slug: sp.slug_breve })), "organizzatore_inesistente");
   const e = await anon("bgl_evento_pubblico", { p_slug: sp.slug });
-  assert.deepEqual([e.d.ok, e.d.organizzatore, e.d.evento.s], [true, null, null]);
+  assert.deepEqual([e.d.ok, errore(e)], [false, "evento_inesistente"]);   /* prima della 0100 il link lungo restava online: [true, organizzatore null] */
 });

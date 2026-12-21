@@ -137,7 +137,16 @@
     function finito() { w.chiudi(true); ctx.fatto(a); }
     function errore(o) { esito.textContent = o && o.errore ? PUB.erroreMov(o) : "Non è andata: riprova."; riabilita(); }
     function offline() { esito.textContent = "Non riesco a collegarmi: riprova."; riabilita(); }
-    function aggiornaStato(val) { return S.c.from("inv_articoli").update({ stato: val, aggiornato: new Date().toISOString() }).eq("id", a.id); }
+    /* lo stato non si scrive più con un UPDATE diretto (migrazione 0100): passa da inv_stato_imposta (membro, riga bloccata, solo «in sede»/«dismesso»,
+       solo se non assegnato). Ripiego TEMPORANEO: se la funzione non esiste ancora (pagine pubblicate prima del `db push`) si fa come prima;
+       dopo il push il ripiego non serve più e va tolto. Restituisce sempre {error}, come prima. */
+    function aggiornaStato(val) {
+      return S.c.rpc("inv_stato_imposta", { p_slug: S.inv.slug, p_codice: a.codice, p_stato: val }).then(function (r) {
+        if (r.error && (r.error.code === "PGRST202" || r.error.code === "42883")) return S.c.from("inv_articoli").update({ stato: val, aggiornato: new Date().toISOString() }).eq("id", a.id);
+        if (!r.error && r.data && r.data.ok === false) return { error: { message: r.data.errore || "non_salvato" } };
+        return r;
+      });
+    }
 
     ok.addEventListener("click", function () {
       if (inCorso) return;
