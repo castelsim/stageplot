@@ -23106,10 +23106,66 @@ function pedanaH(it){ var T=TYPES[it.type]||{}; return (it.h!=null && isFinite(+
    plot dei service. Ogni pedana ha già la sua quota di lato; qui si raggruppano per misura e altezza per il cartiglio.
    Lato lungo prima (100×200 ruotata e 200×100 sono la stessa pedana). Contano le pedane vere: niente h0 (a terra), scale,
    parapetti, rampe e pedane coro (hanno gradoni, non un'altezza sola). */
+/* GRADINI NON SONO PEDANE (21/12/2026; Simone: «non contare gli scalini come pedane!»). Una scala disegnata con pezzi «pedana» (es. 6 pezzi
+   100×30 h15/h30/h45 = 2 scale da 3 gradini) non è materiale da noleggiare come pedana: il service la fornisce a parte. REGOLA, una sola per
+   cartiglio, riepilogo, distinta, foglio per il teatro e sicurezza: un pezzo `pedana` con h>0, lato lungo ≤150 cm e lato corto ≤40 cm è un GRADINO
+   (la stessa soglia che il foglio per il teatro usava già). I gradini si dispongono in fila: due gradini sono della stessa scala se si toccano
+   sul lato CORTO (scarto ≤10 cm) e si sovrappongono per metà almeno sul lato lungo; due scale affiancate (si toccano sul lato lungo) restano due.
+   Pezzi più lunghi di 150 cm (es. un gradino lungo 8×0,3 davanti a tutto il palco) restano pedane: è la scelta prudente, perché una pedana non
+   contata è un pezzo che manca al montaggio, un gradino contato in più è solo una riga. Un gradino isolato è «1 gradino isolato», non una scala.
+   Il progetto non si modifica: la regola vale solo nel conteggio. */
+var GRADINO_LUNGO_MAX_CM=150, GRADINO_CORTO_MAX_CM=40, GRADINO_SCARTO_CM=10;
+function isGradinoPedana(it){
+  if(!it || it.type!=="pedana" || !(pedanaH(it)>0)) return false;
+  var a=Math.round(+it.w||0), b=Math.round(+it.d||0);
+  return Math.max(a,b)<=GRADINO_LUNGO_MAX_CM && Math.min(a,b)<=GRADINO_CORTO_MAX_CM;
+}
+/* gruppi di gradini = scale: [[gradino, gradino, …], …] */
+function gradiniScale(items){
+  var g=(items||state.items||[]).filter(isGradinoPedana), n=g.length, par=g.map(function(_,i){ return i; });
+  var rad=function(i){ while(par[i]!==i){ par[i]=par[par[i]]; i=par[i]; } return i; };
+  var bb=g.map(function(x){ var a=itemAabb(x,0), lx=(a.x1-a.x0)>=(a.y1-a.y0); return {a:a, lx:lx}; });
+  for(var i=0;i<n;i++) for(var j=i+1;j<n;j++){
+    if(bb[i].lx!==bb[j].lx) continue;
+    var A=bb[i].a, B=bb[j].a, lx=bb[i].lx;
+    var cL0=lx?A.x0:A.y0, cL1=lx?A.x1:A.y1, dL0=lx?B.x0:B.y0, dL1=lx?B.x1:B.y1;      /* lato lungo */
+    var cS0=lx?A.y0:A.x0, cS1=lx?A.y1:A.x1, dS0=lx?B.y0:B.x0, dS1=lx?B.y1:B.x1;      /* lato corto */
+    var ov=Math.min(cL1,dL1)-Math.max(cL0,dL0), minL=Math.min(cL1-cL0,dL1-dL0), gap=Math.max(cS0,dS0)-Math.min(cS1,dS1);
+    if(ov>=0.5*minL && gap>=-GRADINO_SCARTO_CM && gap<=GRADINO_SCARTO_CM){ var ri=rad(i), rj=rad(j); if(ri!==rj) par[rj]=ri; }
+  }
+  var m={}, ord=[]; g.forEach(function(x,i){ var r=rad(i); if(!m[r]){ m[r]=[]; ord.push(r); } m[r].push(x); });
+  return ord.map(function(r){ return m[r]; });
+}
+/* MODULI 2×1 PER ALTEZZA (21/12/2026; Simone: «le pedane vanno sempre contate con misure standard come 2x1»): UNA scomposizione per distinta del
+   palco, foglio per il teatro, cartiglio e riepilogo, la stessa del preventivo del service. Ogni pedana = area / 2 m² arrotondata per eccesso
+   (8×2 h60 = 8 moduli); le pedane coro (gradoni) e ad arco (forma curva) restano fuori dai moduli e si dicono a parte; i gradini non sono pedane. */
+function pedaneModuli(items){
+  var gr=pedaneLegenda(items), m={}, tot=0, tondi=0, nArco=0, nCoro=0;
+  gr.forEach(function(g){
+    if(g.arco){ nArco+=g.n; return; } if(g.coro){ nCoro+=g.n; return; }
+    var n=g.n*Math.ceil(g.L*g.P/20000); m[g.h]=(m[g.h]||0)+n; tot+=n; if((g.L*g.P)%20000) tondi+=g.n; });
+  var alt=Object.keys(m).map(Number).sort(function(a,b){ return a-b; });
+  return {tot:tot, perH:m, alt:alt, tondi:tondi, nArco:nArco, nCoro:nCoro};
+}
+/* «16 in tutto · 8 h60 · 4 h40 · 4 h20» (moduli 2×1, dalla quota più alta); vuoto senza moduli */
+function pedaneModuliTesto(items){
+  var d=pedaneModuli(items); if(!d.tot) return "";
+  return d.tot+" in tutto · "+d.alt.slice().reverse().map(function(h){ return d.perH[h]+" "+misQuota(h); }).join(" · ");
+}
+/* «2 scale da 3 gradini» · «1 scala da 2 gradini» · «1 gradino isolato»; vuoto se non ce ne sono */
+function gradiniTesto(items){
+  var sc=gradiniScale(items), per={}, iso=0;
+  sc.forEach(function(g){ if(g.length===1) iso++; else per[g.length]=(per[g.length]||0)+1; });
+  var out=Object.keys(per).map(Number).sort(function(a,b){ return a-b; }).map(function(k){ return per[k]+(per[k]===1?" scala":" scale")+" da "+k+" gradini"; });
+  if(iso) out.push(iso+(iso===1?" gradino isolato":" gradini isolati"));
+  return out.join(", ");
+}
 function pedaneLegenda(items){
   var gruppi={}, ordine=[];
   (items||state.items||[]).forEach(function(it){
-    if(it.type!=="pedana" && it.type!=="pedanacoro" && it.type!=="pedanaarco") return;   /* pedana coro inclusa dal 21/11/2026 (riser:true), in gruppi propri «(coro)»; ad arco dal 20/11/2026, in gruppi propri «ad arco» */
+    if(it.type!=="pedana" && it.type!=="pedanacoro" && it.type!=="pedanaarco") return;
+    if(isGradinoPedana(it)) return;   /* i gradini non sono pedane (21/12/2026): li conta gradiniTesto */
+    /* pedana coro inclusa dal 21/11/2026 (riser:true), in gruppi propri «(coro)»; ad arco dal 20/11/2026, in gruppi propri «ad arco» */
     var h=pedanaH(it); if(!(h>0)) return;
     if(it.type==="pedanaarco"){   /* L = corda, P = freccia (mai scambiate: non è un rettangolo), s = spessore della fascia (0 = piena) */
       var ga=arcoGeom(it.w, it.d, it.spess), bsa=quotaDaTerraOn() ? quotaPianoDi(it) : 0, ka="a"+Math.round(ga.c)+"x"+Math.round(ga.f)+"s"+Math.round(ga.s)+"x"+h+(bsa>0 ? "@"+bsa : "");
@@ -23158,11 +23214,13 @@ function pedanaSigla(g){
   return misPedana(g.L, g.P, g.h, m(g.L)+"×"+m(g.P)+" h"+g.h)+(g.arco && g.s>0 ? " ("+(docEn() ? "width " : "sp. ")+docLen(g.s, m(g.s)+" m")+")" : "")+((g.base>0 && quotaDaTerraOn()) ? " (da terra "+(g.base+g.h)+")" : "")+(g.coro ? " (coro)" : "");
 }
 function pedaneTesto(items){
-  var gr=pedaneLegenda(items); if(!gr.length) return "";
+  var gr=pedaneLegenda(items), gd=gradiniTesto(items);
+  if(!gr.length) return gd;   /* solo gradini: «2 scale da 3 gradini», mai «6 pedane» */
   var tot=gr.reduce(function(s,g){ return s+g.n; },0);
   var ph=(quotaDaTerraOn() && palcoQuotaMax()>0) ? "Palco h"+palcoQuotaMax()+" · " : "";
-  if(gr.length===1 && tot===1) return ph+"1 pedana "+(gr[0].arco ? "ad arco " : "")+pedanaSigla(gr[0]);   /* ad arco: «corda×freccia», mai «da L×P» di un rettangolo */
-  return ph+tot+(tot===1?" pedana: ":" pedane: ")+gr.map(function(g){ return g.n+(g.arco ? " ad arco " : " da ")+pedanaSigla(g); }).join(", ");
+  var coda=gd ? " · "+gd : "";
+  if(gr.length===1 && tot===1) return ph+"1 pedana "+(gr[0].arco ? "ad arco " : "")+pedanaSigla(gr[0])+coda;   /* ad arco: «corda×freccia», mai «da L×P» di un rettangolo */
+  return ph+tot+(tot===1?" pedana: ":" pedane: ")+gr.map(function(g){ return g.n+(g.arco ? " ad arco " : " da ")+pedanaSigla(g); }).join(", ")+coda;
 }
 /* GRADINI DELLA SCALA (11/11/2026; segnalazione CONCERTI del 05/11: «perché disegni molti più gradini di quelli
    che in realtà ci sono»). Alzata di 20 cm (i livelli delle gradinate d'orchestra scendono così: 60 → 40 → 20),
@@ -42414,7 +42472,9 @@ function riepilogoRapidoRighe(){
   if(c.leggii) out.push([uiT("riep.leggii"), String(c.leggii)]);
   var gr=[]; try{ gr=pedaneLegenda(it); }catch(_e){}
   var tp=gr.reduce(function(a,g){ return a+g.n; }, 0);
-  if(tp) out.push([uiT("riep.pedane",{n:tp}), gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? "ad arco " : "")+pedanaSigla(g); }).join(" · ")]);
+  var gdt=gradiniTesto(it), mt=pedaneModuli(it).tot;   /* gradini a parte e moduli 2×1, nella stessa riga: il riepilogo resta di 5 righe al massimo (21/12/2026) */
+  if(tp) out.push([uiT("riep.pedane",{n:tp}), gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? "ad arco " : "")+pedanaSigla(g); }).join(" · ")+(mt ? " · "+mt+(mt===1?" modulo":" moduli")+" 2×1" : "")+(gdt ? " · "+gdt : "")]);
+  else if(gdt) out.push([uiT("riep.scale",{n:gradiniScale(it).length}), gdt]);   /* solo gradini: mai «N pedane» */
   out.push([uiT("riep.palco"), misurePalco()]);
   return out;
 }
@@ -48385,6 +48445,7 @@ function pdfTotals(opts){
   var poltr=poltroneDi(it); if(poltr) out.push(poltr+(poltr===1?" poltrona":" poltrone"));
   sgabelliTesto(it).forEach(function(t){ out.push(t); });   /* quali sgabelli, non solo quanti (16/09) */
   var _ped=pedaneTesto(it); if(_ped) out.push(_ped);   /* quante pedane e di che altezza, raggruppate (12/11) */
+  var _mod=pedaneModuliTesto(it); if(_mod) out.push("Moduli 2×1: "+_mod);   /* le stesse, a moduli standard 2×1 come il preventivo del service (21/12) */
   var _pas=pasCartiglioTesto(it); if(_pas) out.push(_pas);   /* passaggi da tenere liberi (12/12/2026): solo se ce ne sono */
   var _asc=ascoltiTesto(it); if(_asc) out.push(_asc);   /* una riga sola per tutti gli ascolti (12/11, S3); prima «N personal mixer (M hub)», «N spie», «N in-ear» */
   return out;
@@ -50136,13 +50197,12 @@ function materialiPedane(items){
    Opzione del rider (`state.rider.distintaPalco`, spenta di serie: i documenti esistenti restano identici). Fonte unica: pedaneLegenda. */
 function distintaPalco(items){
   items=items||state.items||[];
-  var gr=pedaneLegenda(items).filter(function(g){ return !g.coro && !g.arco; }), righe=[], m={}, tot=0, tondi=0;   /* le pedane coro (gradoni) e quelle ad arco (forma curva) non sono moduli 2×1 */
-  var nArco=pedaneLegenda(items).filter(function(g){ return g.arco; }).reduce(function(a,g){ return a+g.n; }, 0);
-  gr.forEach(function(g){ var n=g.n*Math.ceil(g.L*g.P/20000); m[g.h]=(m[g.h]||0)+n; tot+=n; if((g.L*g.P)%20000) tondi+=g.n; });
+  var pm=pedaneModuli(items), righe=[], m=pm.perH, tot=pm.tot, tondi=pm.tondi, nArco=pm.nArco;   /* le pedane coro (gradoni) e quelle ad arco (forma curva) non sono moduli 2×1; fonte unica pedaneModuli (21/12) */
   if(tot) righe.push("Distinta palco: "+tot+" moduli 2×1 · "+Object.keys(m).map(Number).sort(function(a,b){ return a-b; }).map(function(h){ return m[h]+" "+misQuota(h); }).join(" · "));
   if(tondi) righe.push("Moduli arrotondati per eccesso su "+tondi+(tondi===1?" pedana":" pedane")+" di misura non multipla di 2×1.");
   if(nArco) righe.push(nArco+(nArco===1?" pedana ad arco":" pedane ad arco")+": forma curva, fuori dai moduli 2×1.");
-  var acc=[], sc=items.filter(function(x){ return x.type==="scala"; });
+  var acc=[], sc=items.filter(function(x){ return x.type==="scala"; }), gdi=gradiniTesto(items);
+  if(gdi) acc.push(gdi+" (gradini disegnati come pezzi, non pedane)");
   if(sc.length){
     var gg={}, gk=[]; sc.forEach(function(x){ var k=scalaDescrizione(x), h=scalaH(x); if(!gg[k]){ gg[k]={n:0, h:h, p:scalaPedate(x), k:k, v2:scalaV2(x)}; gk.push(k); } gg[k].n++; });
     gk.sort(function(a,b){ return (gg[a].h-gg[b].h) || (gg[a].p-gg[b].p) || (a<b?-1:1); });
@@ -51634,11 +51694,7 @@ function exportPalcoEsterni(paperKey, scaleSel, orientSel){
    stage plot, «N di M» in fondo, margini di almeno 18 mm. Vive dentro «Esporta avanzato» (chiuso di serie, M-078/13-11). Niente nomi di persone.
    Le scalette del disegno possono essere gradini-pedana (≤ 150×40 cm): si ricompongono in «N scalette da K gradini», e non sono pedane da noleggiare. */
 function foglioGradini(items){
-  return (items||[]).filter(function(x){
-    if(!x || x.type!=="pedana" || !(pedanaH(x)>0)) return false;
-    var a=Math.round(+x.w||0), b=Math.round(+x.d||0);
-    return Math.max(a,b)<=150 && Math.min(a,b)<=40;
-  });
+  return (items||[]).filter(isGradinoPedana);   /* una sola regola con cartiglio e riepilogo (21/12/2026) */
 }
 /* il numero scritto nel campo «sedie» del rider («49», «Sedie SENZA braccioli: 49 (44 musicisti…)»): null se non c'è */
 function foglioSedieScritte(){
@@ -51672,9 +51728,9 @@ function foglioTeatroDati(d){
     if(g.arco){   /* ad arco: corda × freccia (+ spessore), mai il rettangolo che la contiene */
       p.push([g.n+(g.n===1?" pedana ad arco":" pedane ad arco"), m(g.L)+"×"+m(g.P)+" m corda × freccia"+(g.s>0 ? " · spessore "+m(g.s)+" m" : "")+" · altezza "+g.h+" cm"+((g.base>0 && quotaDaTerraOn()) ? " ("+(g.base+g.h)+" cm da terra)" : "")]); return; }
     p.push([g.n+(g.n===1?" pedana":" pedane")+(g.coro ? " coro" : ""), m(g.L)+"×"+m(g.P)+" m · altezza "+g.h+" cm"+((g.base>0 && quotaDaTerraOn()) ? " ("+(g.base+g.h)+" cm da terra)" : "")]); });
-  var grM=gr.filter(function(g){ return !g.coro && !g.arco; });
-  if(grM.length){
-    var mq={}, tot=0, tondi=0; grM.forEach(function(g){ var k=g.n*Math.ceil(g.L*g.P/20000); mq[g.h]=(mq[g.h]||0)+k; tot+=k; if((g.L*g.P)%20000) tondi+=g.n; });
+  var pmod=pedaneModuli(resto);   /* fonte unica dei moduli (21/12/2026) */
+  if(pmod.tot){
+    var mq=pmod.perH, tot=pmod.tot, tondi=pmod.tondi;
     p.push(["Moduli 2×1 m", tot+" in tutto · "+Object.keys(mq).map(Number).sort(function(a,b){ return a-b; }).map(function(h){ return mq[h]+" da "+h+" cm"; }).join(" · ")+(tondi ? " (arrotondati per eccesso su "+tondi+(tondi===1?" pedana":" pedane")+" di misura non multipla)" : "")]);
   }
   var nA=gr.filter(function(g){ return g.arco; }).reduce(function(a,g){ return a+g.n; }, 0);
@@ -51821,7 +51877,7 @@ function sicurezzaSitoDati(d){
   });
   var posti=sicPostiPubblico();
   /* dal disegno del palco */
-  var ped=items.filter(function(it){ return it.type==="pedana" || it.type==="pedanacoro" || it.type==="pedanaarco"; }), str=items.filter(function(it){ return SIC_SITO_STRUTTURE[it.type]===1; });
+  var ped=items.filter(function(it){ return (it.type==="pedana" || it.type==="pedanacoro" || it.type==="pedanaarco") && !isGradinoPedana(it); }), str=items.filter(function(it){ return SIC_SITO_STRUTTURE[it.type]===1; });
   var palco=[];
   if(ped.length){ var hmax=0; ped.forEach(function(it){ hmax=Math.max(hmax, pedanaH(it)); }); palco.push(["Pedane", ped.length+(ped.length===1?" pedana":" pedane")+" · la più alta è di "+Math.round(hmax)+" cm"]); }
   if(str.length) palco.push(["Americane e strutture", str.length+(str.length===1?" elemento":" elementi")+" nel disegno"]);

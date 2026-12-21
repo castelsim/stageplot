@@ -231,6 +231,10 @@ var DOC_EN_REGOLE=[[/^Sorgente senza destinazione: (.+) \(ingressi palco esaurit
   [/^(\d+)× pedana (\d[^·:()]*)$/, "$1× riser $2"],   /* una pedana rettangolare accanto a un arco: il rider non ha più l'intera frase a dizionario */
     [/^(\d+)× pedana ad arco (\d[^·:()]*)$/, "$1× curved riser $2"], [/^(\d+) pedana ad arco (\d[^·:()]*)$/, "$1 curved riser $2"], [/^(\d+) ad arco (\d[^·:()]*)$/, "$1 curved at $2"],
   [/^sp\. (\d[^·:()]*)$/, "width $1"], [/^spessore (\d[^·:()]*)$/, "width $1"], [/^(\d[^·:()]*) corda × freccia$/, "$1 chord × rise"],
+  [/^Moduli 2×1$/, "2×1 modules"],
+  /* gradini disegnati come pezzi, contati a parte dalle pedane (21/12/2026) */
+  [/^(\d+) (scala|scale) da (\d+) gradini$/, function(all, n, _x, k){ return n+(+n===1 ? " staircase" : " staircases")+" of "+k+" steps"; }],
+  [/^(\d+) (gradino isolato|gradini isolati)$/, function(all, n){ return n+(+n===1 ? " single step" : " single steps"); }],
   [/^(\d+) pedana ad arco$/, "$1 curved riser"], [/^(\d+) pedane ad arco$/, "$1 curved risers"], [/^Pedane ad arco$/, "Curved risers"],
   [/^(\d+) in tutto, forma curva: non sono moduli 2×1$/, "$1 in total, curved shape: not 2×1 modules"],
   [/^(\d+) (pedana|pedane) ad arco: forma curva, fuori dai moduli 2×1\.$/, function(all, n){ return n+(+n===1 ? " curved riser" : " curved risers")+": curved shape, outside the 2×1 modules."; }],
