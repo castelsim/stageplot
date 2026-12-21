@@ -613,24 +613,6 @@
    "etichetta": "Keys amp",
    "alias": "kb kys"
   },
-  "grancoda": {
-   "nome": "Piano gran coda",
-   "cat": "Band e backline",
-   "w": 156,
-   "d": 274,
-   "sub": "Tastiere e piani",
-   "etichetta": "Grand",
-   "alias": "pianista pianisti pianoforte pno"
-  },
-  "mezzacoda": {
-   "nome": "Piano mezzacoda",
-   "cat": "Band e backline",
-   "w": 150,
-   "d": 190,
-   "sub": "Tastiere e piani",
-   "etichetta": "Baby grand",
-   "alias": "pianista pianisti pianoforte"
-  },
   "pianoverticale": {
    "nome": "Piano verticale",
    "cat": "Band e backline",
@@ -642,18 +624,6 @@
     "leggio"
    ],
    "alias": "pianista pianisti pianoforte pno"
-  },
-  "stagepiano": {
-   "nome": "Stage piano",
-   "cat": "Band e backline",
-   "w": 138,
-   "d": 42,
-   "sub": "Tastiere e piani",
-   "etichetta": "Keys",
-   "opzioni": [
-    "leggio"
-   ],
-   "alias": "tastiera keyboard piano digitale synth 88 tasti tastierista tastieristi pianista pianisti pianoforte kb kys keys pno"
   },
   "tastiera": {
    "nome": "Tastiera",
@@ -703,48 +673,6 @@
    "d": 35,
    "sub": "Tastiere e piani",
    "etichetta": "Panca"
-  },
-  "gtstand": {
-   "nome": "Chitarra elettrica",
-   "cat": "Band e backline",
-   "w": 44,
-   "d": 104,
-   "sub": "Chitarre e bassi",
-   "etichetta": "Gtr",
-   "opzioni": [
-    "sedia",
-    "leggio",
-    "ampli"
-   ],
-   "alias": "chitarrista chitarristi guitarist gtr gtrs gt"
-  },
-  "gtacustica": {
-   "nome": "Chitarra acustica",
-   "cat": "Band e backline",
-   "w": 46,
-   "d": 110,
-   "sub": "Chitarre e bassi",
-   "etichetta": "Ac. gtr",
-   "opzioni": [
-    "sedia",
-    "leggio",
-    "ampli"
-   ],
-   "alias": "chitarrista chitarristi guitarist"
-  },
-  "bassstand": {
-   "nome": "Basso elettrico",
-   "cat": "Band e backline",
-   "w": 46,
-   "d": 120,
-   "sub": "Chitarre e bassi",
-   "etichetta": "Bass",
-   "opzioni": [
-    "sedia",
-    "leggio",
-    "ampli"
-   ],
-   "alias": "bassista bassisti bass player bs"
   },
   "pedaliera": {
    "nome": "Pedaliera",
@@ -832,15 +760,6 @@
     "leggio"
    ],
    "alias": "db cb upright controbasso controbass contrabasso double bass"
-  },
-  "arpa": {
-   "nome": "Arpa da concerto",
-   "cat": "Orchestra",
-   "w": 54,
-   "d": 134,
-   "sub": "Arpa e celesta",
-   "etichetta": "Arpa",
-   "alias": "harp"
   },
   "astamic": {
    "nome": "Asta microfono",
@@ -961,7 +880,7 @@
    "nome": "Cantante",
    "cat": "Persone e voci",
    "w": 70,
-   "d": 90,
+   "d": 120,
    "etichetta": "Voce",
    "opzioni": [
     "sedia",

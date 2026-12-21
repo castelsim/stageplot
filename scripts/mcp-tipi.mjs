@@ -22,14 +22,17 @@ export function generaTipiMcp(codiceApp) {
     const t = T[k];
     const dentro = PALCO.includes(k) || (CATEGORIE.includes(t.cat) && t.catalog !== false);
     if (!dentro || ESCLUSI.includes(k) || Object.prototype.hasOwnProperty.call(COMP, k) || Object.prototype.hasOwnProperty.call(DOPPIE, k)) continue;
-    if (!(t.w > 0) || !(t.d > 0)) continue;
+    /* le misure di serie sono quelle che i motori danno all'elemento appena creato (`sanitizeItems`), non il grezzo di TYPES:
+       il cantante, per dire, nasce 70×120 per il suo microfono, mentre TYPES dice 70×90 */
+    const s = c.sanitizeItems([{ type: k, x: 0, y: 0, rot: 0 }])[0];
+    if (!s || !(s.w > 0) || !(s.d > 0)) continue;
     const opzioni = [];
     if (c.supportsSedia({ type: k })) opzioni.push("sedia");
     if (c.supportsLeggio({ type: k })) opzioni.push("leggio");
     if (t.gtr) opzioni.push("ampli");
-    const e = { nome: t.nome, cat: t.cat, w: t.w, d: t.d };
+    const e = { nome: t.nome, cat: t.cat, w: s.w, d: s.d };
     if (t.sub) e.sub = t.sub;
-    if (t.riser) e.h = t.h || 40;
+    if (t.riser) e.h = s.h || t.h || 40;
     if (t.resizable) e.ridimensionabile = true;
     e.etichetta = String(c.defaultLabel(k) || "").slice(0, 80);
     if (opzioni.length) e.opzioni = opzioni;
