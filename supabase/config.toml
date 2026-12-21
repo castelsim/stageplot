@@ -68,3 +68,8 @@ verify_jwt = false
 # "Elimina il mio account" dalla biglietteria: il token lo controlla la funzione.
 [functions.bgl-account]
 verify_jwt = false
+
+# Server MCP (lotto 1, 21/12/2026): un agente crea progetti nell'account di chi ha dato la chiave personale `spk_…`. La funzione non ha
+# la service role: riconosce la chiave il database (`mcp_crea_progetto`), quindi qui non c'è nessun JWT da verificare.
+[functions.mcp]
+verify_jwt = false
