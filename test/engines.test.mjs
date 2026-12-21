@@ -49724,6 +49724,18 @@ t("Lotto 6 Cestino: OGNI update su stageplot_projects (salvataggio, titolo, lucc
   ok(/select\("id,updated_at,deleted_at(?:,data,venue_image,title,is_locked)?"\)\.eq\("id",targetId\)/.test(appjs) && /chk\.data\.deleted_at\)\{ staccaCestinato\(targetId\)/.test(appjs), "il ramo «zero righe» guarda deleted_at");
   ok(/updated_at,is_locked,deleted_at/.test(appjs) && /r\.data\.deleted_at\)\{ exitConflict\(\); staccaCestinato/.test(appjs), "avvio e «Carica la versione più recente» guardano deleted_at (D5)");
 });
+t("Cestino non rinasce (21/12): lo stacco lascia un marcatore DUREVOLE nel documento locale, letto al boot, che blocca l'INSERT anche dopo la chiusura della scheda", () => {
+  ok(/localDoc\._local\.cestinoId=_cz/.test(appjs), "persistLocalState scrive _local.cestinoId");
+  ok(/window\.__bootCestinoId=\(typeof parsed\._local\.cestinoId==="string"/.test(appjs), "load() legge _local.cestinoId");
+  ok(/cloudCestinoDoc=\(window\.__bootCestinoId\?\{id:window\.__bootCestinoId/.test(appjs), "al boot lo stato «nel Cestino» riparte dal marcatore");
+  const dn = appjs.slice(appjs.indexOf("function documentoNelCestino"), appjs.indexOf("function documentoNelCestino") + 500);
+  ok(dn.indexOf("cloudCestinoDoc={id:id") > 0 && dn.indexOf("persistLocalState()") > dn.indexOf("cloudCestinoDoc={id:id"), "il marcatore si persiste DOPO aver impostato lo stato (non prima)");
+  ok(/cestinoId: function\(\)\{ return cestinoDocAttivo\(\)/.test(appjs), "window.__cloud.cestinoId esposto");
+  ok(/r\.data && !r\.data\.deleted_at\)\{ cestinoRipristinatoAltrove\(cid\)/.test(appjs), "C1: ripristinato altrove alla riapertura → niente barra, si riapre il progetto");
+  ok(/else if\(cestinoDocAttivo\(\) && cloudCestinoDoc\.id===id\) cestinoRipristinatoAltrove\(id\)/.test(appjs), "C1: ripristino dall'elenco del progetto di cui il documento è staccato");
+  ok(/window\.__bootCestinoId=null;\s*\n?\s*window\.__bootCloudSig=null/.test(appjs), "detachCloudDoc azzera __bootCestinoId");
+  ok(/if\(cestinoDocAttivo\(\)\)\{[\s\S]{0,400}select\("id,deleted_at"\)\.eq\("id",cid\)[\s\S]{0,600}cestinoBarraMostra\(\)/.test(appjs), "la riconciliazione al boot mostra la barra senza autosave");
+});
 t("Lotto 6 Cestino (D1): dopo lo stacco l'autosave NON fa INSERT; la barra offre Ripristina o «Continua come progetto nuovo»", () => {
   const sp = appjs.slice(appjs.indexOf("function saveProject(onSaved, silent, lockHeld)") >= 0 ? appjs.indexOf("function saveProject(onSaved, silent, lockHeld)") : appjs.indexOf("function saveProject("), appjs.indexOf("function saveProject(") + 20000);
   const iG = sp.indexOf("cestinoDocAttivo()"), iIns = sp.indexOf('sb.from("stageplot_projects").insert({ user_id:targetUserId');
@@ -49734,7 +49746,7 @@ t("Lotto 6 Cestino (D1): dopo lo stacco l'autosave NON fa INSERT; la barra offre
   ok(/detachCloudDoc\(\)/.test(fn) && /cloudCestinoDoc=\{id:id, epoch:/.test(fn) && /cestinoBarraMostra\(\)/.test(fn), "documentoNelCestino: stacca, segna lo stato, mostra la barra");
   ok(/cestinaProgetto[\s\S]{0,2500}documentoNelCestino\(id,/.test(appjs.slice(appjs.indexOf("function cestinaProgetto(id)"))), "il progetto aperto cestinato dall'elenco passa dallo stato");
   ok(/function cestinoDocAttivo\(\)\{ return !!cloudCestinoDoc && cloudCestinoDoc\.epoch===\(window\.__docEpoch\|\|0\); \}/.test(appjs), "lo stato vale per l'epoca del documento (Nuovo/Apri lo spengono)");
-  ok(/id="cbcRipristina"/.test(appjs) && /id="cbcNuovo"/.test(appjs) && /cloudCestinoDoc=null; cestinoBarraTogli\(\);\s*if\(window\.scheduleCloudAutosave\)/.test(appjs), "l'INSERT parte solo da «Continua come progetto nuovo»");
+  ok(/id="cbcRipristina"/.test(appjs) && /id="cbcNuovo"/.test(appjs) && /cloudCestinoDoc=null; cestinoBarraTogli\(\);[^\n]*\s*if\(window\.scheduleCloudAutosave\)/.test(appjs), "l'INSERT parte solo da «Continua come progetto nuovo»");
 });
 t("Lotto 6 Cestino (D2, D3): il singolo ripete la guardia del lucchetto nella query; «per sempre» controlla le righe", () => {
   const dp = appjs.slice(appjs.indexOf("function cestinaProgetto(id)"), appjs.indexOf("function cestinaProgetto(id)") + 1500);
