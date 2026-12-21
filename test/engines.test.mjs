@@ -49774,6 +49774,90 @@ t("Orientamento: direttore, podio e microfoni d'insieme delle formazioni di seri
 });
 
 
+/* ---- UI-3 «orientamento residuo» (20/12/2026, audit UI-02): attese FISSE, non ricalcolate con la formula dell'app (nota della rilettura #336) ---- */
+t("UI-3 · aste d'insieme «Coro»: con pochi coristi le laterali non guardano di lato (attese fisse); con un coro pieno non cambia niente", () => {
+  const aste = (o) => A.buildVoiceOrganicoOut(o, { mics: true, director: true, riser: true }).filter(x => x.type === "giraffa").sort((a, b) => a.x - b.x);
+  eq(aste({ sop: 6, con: 6, ten: 6, bas: 6 }).map(x => x.rot), [180, 180, 180], "24 voci: tutte e tre verso il coro (fondale), come prima");
+  eq(aste({ sop: 8, con: 8, ten: 6, bas: 6 }).map(x => x.rot), [160, 180, -160], "28 voci (coro medio di serie): identico a prima (le laterali sono già entro 35°)");
+  eq(aste({ sop: 2, con: 2, ten: 1, bas: 1 }).map(x => x.rot), [-145, 180, 145], "6 coristi: la centrale dritta, le laterali di 35° verso l'interno (prima ±125°, quasi di lato)");
+  eq(aste({ sop: 1, con: 1, ten: 0, bas: 0 }).map(x => x.rot), [-145, 180, 145], "2 coristi: stesso");
+  [{ sop: 1, con: 1, ten: 0, bas: 0 }, { sop: 2, con: 2, ten: 1, bas: 1 }, { sop: 3, con: 3, ten: 2, bas: 2 }].forEach(o => aste(o).forEach(a => ok(Math.abs(Math.abs(a.rot) - 180) <= 45, "«" + a.label + "» a " + a.rot + "°: non di lato")));
+  /* «Orchestra + coro»: DECISIONE di Simone 20/12/2026 («il coro va disegnato»): coristi sui gradoni, giraffe «Coro» verso di loro */
+  const oc = A.buildOrchCoroOut();
+  const cori = oc.filter(x => x.type === "corista");
+  eq(oc.filter(x => x.type === "pedanacoro").length, 2, "due gradoni");
+  eq(cori.length, 24, "24 coristi disegnati (6 per sezione), non gradoni vuoti");
+  ok(cori.every(c => oc.some(p => p.type === "pedanacoro" && Math.abs(c.y - p.y) < 1 && Math.abs(c.x) <= p.w / 2 - 30)), "ogni corista sta sul suo gradone");
+  eq(oc.filter(x => x.type === "giraffa").map(x => x.label + ":" + Math.round(x.rot)), ["Coro L:-170", "Coro C:180", "Coro R:170"], "le giraffe guardano il coro (fondale), tutte entro 15° dalla direzione dei coristi");
+  oc.filter(x => x.type === "giraffa").forEach(g => { const cy = cori.reduce((a, c) => a + c.y, 0) / cori.length; ok(g.y > cy, "«" + g.label + "» sta davanti al coro"); ok(Math.abs(Math.abs(g.rot) - 180) <= 15, "«" + g.label + "» a " + g.rot + "°"); });
+  /* con pochi coristi (qui 4, tolti gli altri) le aste restano verso il coro: la centrale dritta, le laterali al più 35° */
+  const pochi = oc.filter(x => x.type !== "corista" || ["S 1", "C 1", "T 1", "B 1"].includes(x.label));
+  const ap = A.orientaInsieme(pochi.map(x => Object.assign({}, x))).filter(x => x.type === "giraffa").sort((a, b) => a.x - b.x);
+  ok(Math.abs(Math.abs(ap[1].rot) - 180) <= 15, "4 coristi: la centrale sul coro (" + ap[1].rot + "°)");
+  ap.forEach(g => ok(Math.abs(Math.abs(g.rot) - 180) <= 35, "4 coristi: «" + g.label + "» a " + g.rot + "°, non di lato"));
+});
+function orchPiazzata(preset) {
+  const fd = A.formationData(preset);
+  A.state.items = []; A.state.stage = { w: 2000, d: 2000, blocks: [{ x: 0, y: 0, w: 2000, d: 2000 }] };
+  A.placeOut(fd.out, true, true, true);
+  return A.state.items;
+}
+const scartoPodio = (it, pod) => Math.abs((((it.rot || 0) - Math.atan2(it.x - pod.x, -(it.y - pod.y)) * 180 / Math.PI) % 360 + 540) % 360 - 180);
+t("UI-3 · Adatta palco: gli archi alle estremità continuano a guardare il podio (prima: fino a 63° di scarto)", () => {
+  [["sinfonica", 1200, 800], ["sinfonica", 1700, 700], ["orchcoro", 1700, 700]].forEach(([preset, W, D]) => {
+    const its = orchPiazzata(preset), pod = its.find(i => i.type === "podio");
+    const gente = () => A.state.items.filter(i => A.orientBase(i) === 0 && i.type !== "direttore" && i.type !== "corista");   /* i coristi stanno in fondo e guardano il pubblico: non sono archi attorno al podio */
+    const n = gente().length;
+    ok(n >= 26, preset + ": almeno 26 musicisti da misurare (" + n + ")");
+    ok(Math.max(...gente().map(i => scartoPodio(i, pod))) <= 5, preset + ": prima dell'adattamento tutti verso il podio");
+    A.adattaPalcoApplica(W, D, false);
+    const pod2 = A.state.items.find(i => i.type === "podio"), scarti = gente().map(i => scartoPodio(i, pod2));
+    ok(Math.max(...scarti) <= 15, preset + " su " + W + "×" + D + ": scarto massimo dal podio " + Math.round(Math.max(...scarti)) + "° (attesa ≤ 15°)");
+  });
+});
+t("UI-3 · Adatta palco: chi NON guardava il podio non si tocca (voce al pubblico, rotazione scelta a mano)", () => {
+  const its = orchPiazzata("camera"), pod = its.find(i => i.type === "podio");
+  const v = A.addItem("cantante", { x: pod.x + 600, y: pod.y + 300 }) || A.state.items[A.state.items.length - 1]; v.rot = 0;
+  const a = A.state.items.find(i => i.type === "vlnpost" && Math.abs(i.x - pod.x) > 250); a.rot = (a.rot || 0) + 60;   /* un violino girato a mano di 60° */
+  const rot0 = [v.rot, a.rot];
+  A.adattaPalcoApplica(1200, 800, false);
+  eq([v.rot, a.rot], rot0, "cantante e violino girato a mano: stessa rotazione");
+  /* senza podio (un palco qualunque) non gira niente */
+  reset(); const k = add("vlnpost", 300, 300); k.rot = 30; A.adattaPalcoApplica(700, 600, false); eq(k.rot, 30, "senza podio: invariato");
+});
+t("UI-3 · orientDaRivedere dà anche direttore e microfoni (prima 0 su ogni prova): attese fisse, «Giralo» e «È giusto così»", () => {
+  const base = () => palcoOr([
+    { type: "direttore", x: 500, y: 500, rot: 0, label: "Direttore" },
+    { type: "vlnpost", x: 400, y: 300, label: "V1" }, { type: "vlnpost", x: 500, y: 300, label: "V2" }, { type: "vlnpost", x: 600, y: 300, label: "V3" },
+    { type: "giraffa", x: 500, y: 400, rot: 180, label: "Coro C" },
+    { type: "corista", x: 450, y: 200, label: "S" }, { type: "corista", x: 550, y: 200, label: "T" }]);
+  let its = base(), dir = its[0], gir = its[4];
+  eq(A.orientDaRivedere().filter(x => x.att).length, 0, "direttore verso i musicisti (rot 0 = fondale) e giraffa con la capsula sul coro (rot 180): niente da rivedere");
+  dir.rot = 180; const r = A.orientAnalisi(dir);
+  ok(r && r.att === "direttore" && r.verso === 0 && Math.round(r.dev) === 180, "direttore di spalle all'orchestra: segnalato, la rotazione giusta è 0 (dev " + (r && r.dev) + ")");
+  dir.rot = 60; ok(!A.orientAnalisi(dir), "60° di scarto: ancora nessuna segnalazione (soglia: oltre 60°)");
+  dir.rot = 90; ok(A.orientAnalisi(dir), "90°: segnalato");
+  gir.rot = 0; const m = A.orientAnalisi(gir);
+  ok(m && m.att === "mic" && m.verso === 180, "giraffa rivolta al pubblico mentre il coro sta in fondo: segnalata, giusta = 180");
+  gir.rot = 90; ok(!A.orientAnalisi(gir), "capsula a 90° dal coro: una sorgente è ancora davanti, nessuna segnalazione (le laterali a 35-45° vanno bene)");
+  gir.rot = 30; ok(A.orientAnalisi(gir), "capsula a 30° dal pubblico, spalle a tutte le sorgenti: segnalata");
+  /* una giraffa puntata di proposito su un gruppo (tre chitarre a sinistra) con il coro dietro: NON è uno sbaglio (progetto 14 del collaudo) */
+  palcoOr([{ type: "giraffa", x: 300, y: 100, rot: 105, label: "G" }, { type: "musChitClassica", x: 60, y: 130 }, { type: "musChitClassica", x: 150, y: 70 }, { type: "corista", x: 450, y: 60 }, { type: "corista", x: 520, y: 60 }, { type: "corista", x: 590, y: 60 }]);
+  ok(!A.orientAnalisi(A.state.items[0]), "giraffa rivolta a un gruppo vicino: non si segnala");
+  its = base(); dir = its[0]; gir = its[4];
+  /* il pannello: avviso suo, con «Giralo» e «È giusto così»; i musicisti non cambiano */
+  dir.rot = 180; gir.rot = 0;
+  const f = A.auditEngine().findings.filter(x => x.rule === "orientamento");
+  eq(f.length, 1, "un solo avviso (i musicisti sono a posto): quello di direttore e microfono");
+  ok(/2 elementi sono rivolti dalla parte sbagliata \(il direttore e 1 microfono\): è giusto\?/.test(f[0].msg), "frase: " + f[0].msg);
+  f[0].act.run(); eq([dir.rot, gir.rot], [0, 180], "«Giralli»: direttore a 0, giraffa a 180");
+  dir.rot = 180; A.auditEngine().findings.find(x => x.rule === "orientamento").act2.run(); eq(dir.orOk, 180, "«È giusto così» ricordato");
+  ok(!A.orientAnalisi(dir), "e non si riapre finché non lo giri");
+  /* fuori dal palco o senza nessuno da guardare: niente */
+  palcoOr([{ type: "direttore", x: 500, y: 500, rot: 180 }]); ok(!A.orientAnalisi(A.state.items[0]), "direttore solo: niente da guardare");
+  palcoOr([{ type: "giraffa", x: 500, y: 400, rot: 0 }, { type: "corista", x: 500, y: 1200 }]); ok(!A.orientAnalisi(A.state.items[0]), "nessuna sorgente entro 4,5 m: niente");
+});
+
 /* ===== LOTTO PROFONDITÀ (20/12/2026): sovrapposizione automatica per profondità, solo nei progetti NUOVI ===== */
 const pIt = (id, type, x, y, extra) => Object.assign({ id, type, x, y, w: 50, d: 50 }, extra || {});
 const pOrd = (items) => { A.state.items = items; return A.sortedItems().map((x) => x.id).join(","); };
