@@ -108,7 +108,7 @@ Deno.test("il catalogo vero: ricerca per nome, categoria e sinonimo; senza ricer
   assertEquals(cercaTipi("zzzz-niente"), []);
   assert(cercaTipi("a", CATALOGO, 5).length <= 5);
   const v = cercaTipi("violoncello")[0];
-  assertEquals(Object.keys(v).sort().filter((k) => !["opzioni", "ridimensionabile"].includes(k)), ["categoria", "d", "nome", "tipo", "w"]);
+  assertEquals(Object.keys(v).sort().filter((k) => !["opzioni", "ridimensionabile", "avvertenza", "parti", "di", "zona"].includes(k)), ["categoria", "d", "nome", "tipo", "w"]);
 });
 
 Deno.test("il catalogo vero: un quartetto d'archi costruito con le chiavi del catalogo", () => {
@@ -122,4 +122,93 @@ Deno.test("il catalogo vero: un quartetto d'archi costruito con le chiavi del ca
 
 Deno.test("il link apre il progetto nell'editor", () => {
   assertEquals(linkProgetto("5d0c0000-0000-4000-8000-000000000000"), "https://stageplot.it/app/?p=5d0c0000-0000-4000-8000-000000000000");
+});
+
+// ── L4d1 (21/12/2026): tipi composti. Le misure vere sono provate dai motori in engines.test.mjs; qui la logica del costruttore ──
+const P = { w: 2000, d: 1500 };
+const dist = (o: Record<string, unknown>[]) => ok({ titolo: "x", palco: P, elementi: o }, CATALOGO).documento.variants[0].state.items as Record<string, unknown>[];
+const rifiuta = (o: Record<string, unknown>[]): string => {
+  const e = costruisciDocumento({ titolo: "x", palco: P, elementi: o }, CATALOGO);
+  assert(!e.ok, "doveva essere rifiutato: " + JSON.stringify(o));
+  return e.ok ? "" : e.dettagli.join(" | ");
+};
+
+Deno.test("L4d1: batteria — parti omesse = pezzi di serie; parti date = misure dalla tabella; parti sbagliate rifiutate", () => {
+  const [a] = dist([{ tipo: "batteria", x: 500, y: 500 }]);
+  assertEquals([a.w, a.d], [CATALOGO.batteria.serie.w, CATALOGO.batteria.serie.d]);
+  assertEquals((a.parts as Record<string, unknown>).toms, 2);
+  const [b] = dist([{ tipo: "batteria", x: 500, y: 500, parti: { kick2: true } }]);
+  assert((b.w as number) > (a.w as number) && (b.d as number) > (a.d as number), "doppia cassa: ingombro maggiore");
+  assertEquals((b.parts as Record<string, unknown>).kick2, true);
+  assertEquals((b.parts as Record<string, unknown>).toms, 2);   // le altre parti restano di serie
+  assert(rifiuta([{ tipo: "batteria", x: 500, y: 500, parti: { toms: 9 } }]).includes("parti.toms"));
+  assert(rifiuta([{ tipo: "batteria", x: 500, y: 500, parti: { tomtom: 1 } }]).includes("sconosciuta"));
+  assert(rifiuta([{ tipo: "timpani", x: 500, y: 500, parti: { layout: "cerchio" } }]).includes("parti.layout"));
+  assert(rifiuta([{ tipo: "batteria", x: 500, y: 500, parti: [1] }]).includes("oggetto"));
+});
+
+Deno.test("L4d1: le parti non si condividono tra elementi (nessun riferimento comune alla serie del catalogo)", () => {
+  const [a, b] = dist([{ tipo: "timpani", x: 500, y: 500 }, { tipo: "timpani", x: 900, y: 500, parti: { count: 4 } }]);
+  assertEquals((a.parts as Record<string, unknown>).count, 2);
+  assertEquals((b.parts as Record<string, unknown>).count, 4);
+  assertEquals((CATALOGO.timpani.serie.parts as Record<string, unknown>).count, 2);
+  assert(a.parts !== CATALOGO.timpani.serie.parts);
+});
+
+Deno.test("L4d1: chitarrista con pedaliera — profondità dalla tabella; opzione non ammessa ignorata con avviso", () => {
+  const [a, b] = dist([{ tipo: "gtstand", x: 500, y: 500 }, { tipo: "gtstand", x: 900, y: 500, pedaliera: true }]);
+  assert((b.d as number) > (a.d as number), "pedaliera allunga");
+  assertEquals(b.pedaliera, true);
+  const e = ok({ titolo: "x", palco: P, elementi: [{ tipo: "arpa", x: 500, y: 500, pedaliera: true }] }, CATALOGO);
+  assert(e.avvisi.some((v) => v.includes("pedaliera")));
+});
+
+Deno.test("L4d1: DI box dello strumento — elemento legato, ruotato con lo strumento, togliibile; il tetto conta anche le DI", () => {
+  const it = dist([{ tipo: "tastiera", x: 500, y: 500, rot: 90 }, { tipo: "stagepiano", x: 900, y: 500 }]);
+  assertEquals(it.map((x) => x.type), ["tastiera", "dimono", "stagepiano", "dimono"]);
+  assertEquals([it[0].diId, it[1].diFor, it[1].label, it[3].label], [it[1].id, it[0].id, "DI 1", "DI 2"]);
+  const off = CATALOGO.tastiera.di!.off;
+  assertEquals([it[1].x, it[1].y], [Math.round(500 - off[1]), Math.round(500 + off[0])]);   // rot 90: (x,y) → (-y, x)
+  const [s] = dist([{ tipo: "tastiera", x: 500, y: 500, di: false }]);
+  assertEquals(s.diId, undefined);
+  const e = ok({ titolo: "x", palco: P, elementi: [{ tipo: "vlnpost", x: 500, y: 500, di: true }] }, CATALOGO);
+  assert(e.avvisi.some((v) => v.includes("DI box")));
+  const troppi = Array.from({ length: 160 }, (_, i) => ({ tipo: "tastiera", x: 100 + (i % 40) * 40, y: 100 + Math.floor(i / 40) * 40 }));
+  const r = costruisciDocumento({ titolo: "x", palco: P, elementi: troppi }, CATALOGO);
+  assert(!r.ok && r.dettagli.join().includes("DI box"));
+});
+
+Deno.test("L4d1: miczone — intorno e punti; punti fuori dal palco, intorno a elementi che non ci sono, zona senza dati: rifiutati", () => {
+  const els = [{ tipo: "vlnpost", x: 800, y: 600, rot: 180 }, { tipo: "vlnpost", x: 950, y: 600, rot: 180 }, { tipo: "violapost", x: 1100, y: 620, rot: 160 }];
+  const it = dist([...els, { tipo: "miczone", intorno: [0, 1, 2], etichetta: "Archi" }, { tipo: "miczone", punti: [[300, 300], [500, 300], [500, 500]] }]);
+  const z = it.filter((x) => x.type === "miczone");
+  assertEquals(z.length, 2);
+  assertEquals(z[0].label, "Archi");
+  assert((z[0].pts as number[][]).length >= 4);
+  assert(z[0].zcol !== z[1].zcol, "colori diversi");
+  const pts = z[1].pts as number[][];
+  assertEquals(z[1].w, Math.max(...pts.map((p) => p[0])) - Math.min(...pts.map((p) => p[0])));
+  assert(rifiuta([{ tipo: "miczone", punti: [[100, 100], [2500, 100], [500, 500]] }]).includes("fuori dal palco"));
+  assert(rifiuta([{ tipo: "miczone", punti: [[100, 100], [200, 200], [300, 300]] }]).includes("allineati"));
+  assert(rifiuta([{ tipo: "miczone", punti: [[1, 1], [2, 2]] }]).includes("punti"));
+  assert(rifiuta([{ tipo: "miczone", intorno: [0] }]).includes("già descritto"));
+  assert(rifiuta([{ tipo: "miczone", intorno: [5, 6] }, { tipo: "vlnpost", x: 1, y: 1 }]).includes("già descritto"));
+  assert(rifiuta([{ tipo: "miczone" }]).includes("intorno"));
+});
+
+Deno.test("L4d1: miczone intorno a elementi sul bordo — i punti restano nel palco", () => {
+  const it = dist([{ tipo: "vlnpost", x: 30, y: 30 }, { tipo: "vlnpost", x: 180, y: 40 }, { tipo: "violapost", x: 100, y: 200 }, { tipo: "miczone", intorno: [0, 1, 2] }]);
+  const z = it[3];
+  for (const p of z.pts as number[][]) {
+    const ax = (z.x as number) + p[0], ay = (z.y as number) + p[1];
+    assert(ax >= -1 && ay >= -1 && ax <= P.w + 1 && ay <= P.d + 1, `punto fuori: ${ax},${ay}`);
+  }
+});
+
+Deno.test("L4d1: tipi_elemento porta le avvertenze, le parti e la DI; il catalogo nuovo ha le avvertenze di ogni tipo L4d1", () => {
+  const b = cercaTipi("batteria").find((v) => v.tipo === "batteria")!;
+  assert(b.avvertenza && b.parti && b.parti.some((p) => p.chiave === "toms"));
+  assert(cercaTipi("stage piano").find((v) => v.tipo === "stagepiano")!.di);
+  assert(cercaTipi("zona").some((v) => v.tipo === "miczone" && v.zona));
+  for (const k of ["batteria", "timpani", "arpa", "grancoda", "stagepiano", "tastiera", "gtstand", "gtacustica", "bassstand", "schermo", "miczone"]) assert(CATALOGO[k]?.avvertenza, "manca l'avvertenza: " + k);
 });
