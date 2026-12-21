@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import vm from "node:vm";
 import { inflateSync } from "node:zlib";   /* il testo dei PDF pubblicati sta in stream compressi */
-import { execFileSync } from "node:child_process";   /* per far controllare app.js al parser vero */
+import { execFileSync, spawnSync } from "node:child_process";   /* per far controllare app.js al parser vero */
 import { pdfSintetico } from "./pdf-sintetico.mjs";   /* PDF finto per le prove della planimetria da PDF */
 import { createHash } from "node:crypto";   /* lo SHA-256 delle librerie in vendor/ (booleane, 20/10/2026) */
 import { applicaMarcatori } from "../scripts/i18n-build.mjs";
@@ -50371,6 +50371,118 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
   ok(/\.ogrid label\{min-height:44px/.test(stylesCss) && /\.ochk\{min-height:44px/.test(stylesCss), "Orchestre/Archi/Coro/Legni/Ottoni: righe da 44 px");
   ok(/\.cloudWho\{[^}]*text-overflow:ellipsis/.test(stylesCss), "UI-12: l'email accanto a «Esci» si accorcia con i puntini");
   ok(/\.wl-skip\{[^}]*color:var\(--text-2\)/.test(stylesCss.slice(stylesCss.indexOf("===== UI-2 «telefono più leggero»"))), "«Continua senza account»: grigio leggibile");
+});
+
+/* ───────── Server MCP, lotto 1 (21/12/2026): il documento costruito dalla Edge Function passa dai motori VERI dell'app ─────────
+   La funzione non carica app.js (4,7 MB, 2 s di CPU): costruisce il documento da sola con `_shared/mcp-documento.ts`, sul catalogo
+   `_shared/mcp-tipi.json` generato dal build. Qui ogni tipo del catalogo, dal costruttore a `prepareDoc` e `normalizeState`, deve
+   uscire con tipo, posizione e misure invariati: è questo test, non un'ipotesi, a dire che il formato è quello vero. */
+{
+  const mcpTipi = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/mcp-tipi.json"), "utf8")).tipi;
+  const chiaviMcp = Object.keys(mcpTipi);
+  /* una richiesta per tipo (misure di serie), più una per tipo con sedia e leggio dove il catalogo li ammette */
+  const palco = { w: 3000, d: 3000 };
+  const richiesta = (k, extra) => ({ titolo: "Prova " + k, palco, elementi: [{ tipo: k, x: 1500, y: 1500, rot: 90, ...extra }] });
+  const opzioniDi = (k) => Object.keys(mcpTipi[k].serie).filter((o) => o === "sedia" || o === "leggio");
+  const costruisci = (richieste) => {
+    const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", join(root, "test/fixtures/mcp-costruisci.ts")], { input: JSON.stringify(richieste), encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    if (r.error && r.error.code === "ENOENT") { if (process.env.CI) throw new Error("deno non trovato in CI"); return null; }
+    if (r.status !== 0) throw new Error("deno: " + (r.stderr || "").slice(0, 400));
+    return JSON.parse(r.stdout);
+  };
+  let esiti = null, esitiOpz = null;
+  const opzList = chiaviMcp.filter((k) => (mcpTipi[k].opzioni || []).some((o) => o === "sedia" || o === "leggio"));
+  t("MCP · il catalogo è quello dei motori: ogni tipo esiste in TYPES con nome e misure uguali, e non manca nessuno dei tipi semplici", () => {
+    ok(chiaviMcp.length >= 90, "il catalogo ha " + chiaviMcp.length + " tipi");
+    for (const k of chiaviMcp) {
+      const T = A.TYPES[k];
+      ok(T, k + ": non esiste in TYPES");
+      eq(mcpTipi[k].nome, T.nome, k + ": nome diverso dai motori");
+      ok(mcpTipi[k].serie && mcpTipi[k].serie.w > 0 && mcpTipi[k].serie.d > 0, k + ": mancano le misure di serie");
+    }
+    for (const k of ["vlnpost", "violapost", "violoncello", "cantante", "wedge", "astamic", "leggio", "sedia", "pedana", "tromba"]) ok(mcpTipi[k], "manca nel catalogo: " + k);
+    for (const k of ["batteria", "timpani", "miczone", "dimono", "pedanaarco", "custshape", "vln1x2", "tastiera", "stagepiano", "grancoda"]) ok(!mcpTipi[k], "non deve stare nella v1: " + k);
+  });
+  t("MCP · SCHEMA_APP del costruttore = SCHEMA_VERSION dell'app (se l'app cambia versione il costruttore va riletto)", () => {
+    const src = readFileSync(join(root, "supabase/functions/_shared/mcp-documento.ts"), "utf8");
+    eq(Number(src.match(/export const SCHEMA_APP = (\d+)/)[1]), A.SCHEMA_VERSION, "versione del documento");
+  });
+  t("MCP · il costruttore: ogni elemento ha id, tipo, x, y, rot, w, d e label; il marcatore del generatore c'è", () => {
+    esiti = costruisci(chiaviMcp.map((k) => richiesta(k)));
+    if (!esiti) { console.log("      (deno assente: prova saltata)"); return; }
+    esiti.forEach((e, i) => {
+      const k = chiaviMcp[i];
+      ok(e.ok, k + ": costruttore ha rifiutato: " + JSON.stringify(e));
+      const doc = e.documento, st = doc.variants[0].state, it = st.items[0];
+      eq([doc._doc, doc._v, doc.variants.length, st._generatore], [1, A.SCHEMA_VERSION, 1, "mcp"], k + ": busta");
+      eq(st.stage, { w: 3000, d: 3000, blocks: [{ x: 0, y: 0, w: 3000, d: 3000 }] }, k + ": palco");
+      ok(typeof it.id === "string" && /^[A-Za-z0-9]/.test(it.id), k + ": id");
+      ok(Number.isFinite(it.w) && it.w > 0 && Number.isFinite(it.d) && it.d > 0, k + ": manca w o d (" + it.w + "×" + it.d + ")");
+      eq([it.type, it.x, it.y, it.rot, it.w, it.d], [k, 1500, 1500, 90, mcpTipi[k].serie.w, mcpTipi[k].serie.d], k + ": voce costruita");
+      ok(typeof it.label === "string", k + ": etichetta");
+    });
+  });
+  t("MCP · ogni tipo del catalogo passa da prepareDoc e normalizeState veri e ne esce con tipo, posizione e misure invariati", () => {
+    if (!esiti) return;
+    esiti.forEach((e, i) => {
+      const k = chiaviMcp[i];
+      let p;
+      try { p = A.prepareDoc(JSON.parse(JSON.stringify(e.documento))); } catch (err) { throw new Error(k + ": prepareDoc ha rifiutato: " + err.message); }
+      const st = p.variants[0].state, it = st.items;
+      eq(it.length, 1, k + ": l'elemento è stato scartato dai motori");
+      eq([it[0].type, it[0].x, it[0].y, it[0].rot, it[0].w, it[0].d], [k, 1500, 1500, 90, mcpTipi[k].serie.w, mcpTipi[k].serie.d], k + ": cambiato da prepareDoc");
+      eq(p.variants[0].state._generatore, "mcp", k + ": il marcatore non sopravvive");
+      /* un secondo giro: il documento già normalizzato resta uguale (non si «assesta» ancora) */
+      const n2 = A.normalizeState(JSON.parse(JSON.stringify(st)));
+      eq([n2.items[0].type, n2.items[0].x, n2.items[0].y, n2.items[0].w, n2.items[0].d], [k, 1500, 1500, mcpTipi[k].serie.w, mcpTipi[k].serie.d], k + ": cambiato da normalizeState");
+      /* e coincide con ciò che sanitizeItems fa dello stesso elemento (è la strada dei link #d=) */
+      const s = A.sanitizeItems(JSON.parse(JSON.stringify(e.documento.variants[0].state.items)))[0];
+      eq([s.type, s.x, s.y, s.rot, s.w, s.d], [k, 1500, 1500, 90, mcpTipi[k].serie.w, mcpTipi[k].serie.d], k + ": sanitizeItems lo cambia");
+    });
+  });
+  t("MCP · con sedia e leggio accesi (dove il catalogo li ammette) i motori tengono tipo e posizione, e le opzioni", () => {
+    esitiOpz = costruisci(opzList.map((k) => richiesta(k, { sedia: true, leggio: true })));
+    if (!esitiOpz) return;
+    esitiOpz.forEach((e, i) => {
+      const k = opzList[i];
+      ok(e.ok, k + ": " + JSON.stringify(e));
+      const p = A.prepareDoc(JSON.parse(JSON.stringify(e.documento)));
+      const it = p.variants[0].state.items;
+      eq(it.length, 1, k + ": scartato");
+      eq([it[0].type, it[0].x, it[0].y], [k, 1500, 1500], k + ": spostato dai motori");
+      const vuole = mcpTipi[k].opzioni;
+      for (const o of ["sedia", "leggio"]) if (vuole.includes(o)) ok(it[0][o] === true, k + ": l'opzione " + o + " si è persa");
+    });
+  });
+  t("MCP · un progetto intero (quartetto d'archi con leggii, band con spie) si apre e conserva ogni elemento", () => {
+    const quartetto = { titolo: "Quartetto", palco: { w: 1000, d: 800 }, elementi: [
+      { tipo: "vlnpost", x: 400, y: 300, rot: 180, etichetta: "Vln I", sedia: true, leggio: true }, { tipo: "vlnpost", x: 500, y: 300, rot: 180, etichetta: "Vln II", sedia: true, leggio: true },
+      { tipo: "violapost", x: 600, y: 300, rot: 180, etichetta: "Viola Rossi" }, { tipo: "violoncello", x: 700, y: 300, rot: 180, etichetta: "Cello Bianchi" },
+      { tipo: "pedana", x: 500, y: 150, w: 600, d: 200 }, { tipo: "wedge", x: 450, y: 480, rot: 0 }] };
+    const r = costruisci([quartetto]);
+    if (!r) return;
+    ok(r[0].ok, JSON.stringify(r[0]));
+    const p = A.prepareDoc(JSON.parse(JSON.stringify(r[0].documento)));
+    eq(p.variants[0].state.items.map((x) => x.type), ["vlnpost", "vlnpost", "violapost", "violoncello", "pedana", "wedge"], "elementi e ordine");
+    eq(p.variants[0].state.items.map((x) => x.label).slice(0, 4), ["Vln I", "Vln II", "Viola Rossi", "Cello Bianchi"], "etichette");
+    const ped = p.variants[0].state.items[4];
+    eq([ped.w, ped.d], [600, 200], "la pedana ridimensionata tiene le misure");
+  });
+}
+
+/* ---- MCP: import npm: della funzione mcp a versione ESATTA (C1, rilettura PR #347, 21/12/2026) ----
+   Il deploy (--use-api) non legge deno.lock: un intervallo (^ ~ *) farebbe cambiare l'SDK di un endpoint pubblico senza revisione. */
+t("MCP: gli import npm: della funzione mcp sono a versione esatta (niente ^ ~ *)", () => {
+  const file = ["supabase/functions/_shared/mcp-server.ts", "supabase/functions/_shared/mcp-documento.ts", "supabase/functions/mcp/index.ts"];
+  let trovati = 0;
+  for (const f of file) {
+    const src = readFileSync(join(root, f), "utf8");
+    for (const m of src.matchAll(/["'`](npm:[^"'`]+)["'`]/g)) {
+      trovati++;
+      ok(/^npm:(@[\w.-]+\/)?[\w.-]+@\d+\.\d+\.\d+([-+][\w.-]+)?(\/.*)?$/.test(m[1]), "import non fissato: " + m[1] + " in " + f);
+    }
+  }
+  ok(trovati >= 2, "attesi almeno 2 import npm: (SDK MCP e zod), trovati " + trovati);
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");

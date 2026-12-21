@@ -8,8 +8,9 @@ import vm from "node:vm";
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-export function loadApp({ silenzio = true } = {}) {
-  const appjs = readFileSync(join(root, "app.js"), "utf8");
+export function loadApp({ silenzio = true, codice = null } = {}) {
+  /* `codice`: il testo di app.js già in mano (il build lo passa prima di scriverlo su disco) */
+  const appjs = codice != null ? codice : readFileSync(join(root, "app.js"), "utf8");
   const mkU = () => { const f = function () { return U; }; const U = new Proxy(f, {
     get: (t, k) => { if (k === Symbol.toPrimitive) return () => 0; if (k === "length") return 0; return U; },
     apply: () => U, construct: () => U, set: () => true, has: () => true }); return U; };

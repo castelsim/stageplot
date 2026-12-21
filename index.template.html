@@ -50808,6 +50808,95 @@ window.__openRubricaModal=function(){
   }
   ov.style.display="flex"; rubPaintRows();
 };
+/* ===== COLLEGA UN AGENTE: la finestra (21/12/2026) ===== genera, copia, elenca e revoca le chiavi dell'agente (server MCP). */
+window.__openAgenteModal=function(){
+  var A=window.__cloud&&window.__cloud.agente; if(!A) return;
+  var ov=document.getElementById("agModal");
+  if(!ov){ ov=document.createElement("div"); ov.id="agModal"; ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-labelledby","agTitolo");
+    ov.style.cssText="position:fixed;inset:0;z-index:340;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+    ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:560px;width:100%;max-height:85vh;overflow:auto;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)">'+
+      '<h3 id="agTitolo" tabindex="-1" style="margin:0 0 6px;font-size:18px;outline:none">'+esc(uiT("agente.titolo"))+'</h3>'+
+      '<p style="margin:0 0 12px;font-size:13px;color:var(--text-2);line-height:1.45">'+esc(uiT("agente.intro"))+'</p>'+
+      '<div id="agNuova" style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:12px">'+
+        '<label style="flex:1;min-width:180px;font-size:12px;color:var(--text-2)">'+esc(uiT("agente.nome"))+
+          '<input id="agNome" type="text" maxlength="60" autocomplete="off" placeholder="'+esc(uiT("agente.nomeEsempio"))+'" style="display:block;width:100%;box-sizing:border-box;margin-top:3px;padding:8px 10px;font-size:16px;border:1px solid var(--border-strong);border-radius:7px;background:var(--surface);color:var(--text)"></label>'+
+        '<button id="agGenera" type="button" class="btn primary">'+esc(uiT("agente.genera"))+'</button></div>'+
+      '<div id="agMsg" role="status" aria-live="polite" style="font-size:12px;color:var(--text-3);min-height:16px;margin-bottom:6px"></div>'+
+      '<div id="agChiave"></div>'+
+      '<div style="font-size:13px;font-weight:600;margin:14px 0 6px">'+esc(uiT("agente.elenco"))+'</div>'+
+      '<div id="agElenco"></div>'+
+      '<div style="display:flex;justify-content:flex-end;margin-top:16px"><button id="agChiudi" type="button" class="btn primary">'+esc(uiT("agente.chiudi"))+'</button></div></div>';
+    document.body.appendChild(ov);
+    var chiudi=function(){ ov.style.display="none"; var k=ov.querySelector("#agChiave"); if(k) k.innerHTML=""; };   /* la chiave non resta in pagina */
+    ov.addEventListener("click", function(e){ if(e.target===ov) chiudi(); });
+    ov.querySelector("#agChiudi").addEventListener("click", chiudi);
+    ov.querySelector("#agGenera").addEventListener("click", agenteGenera);
+    if(typeof window.__a11yModal==="function") window.__a11yModal(ov);
+  }
+  ov.style.display="flex"; ov.querySelector("#agChiave").innerHTML=""; ov.querySelector("#agMsg").textContent="";
+  /* C2 (21/12): il fuoco va al titolo, non al campo «Nome»: su iPhone il campo apre la tastiera, che copre la finestra. Subito, prima del setTimeout della sorveglianza (che non sposta un fuoco già dentro). */
+  try{ ov.querySelector("#agTitolo").focus({preventScroll:true}); }catch(_){}
+  agenteDisegnaElenco();
+};
+function agenteMsg(testo, errore){ var m=document.getElementById("agMsg"); if(m){ m.textContent=testo||""; m.style.color=errore?"var(--danger)":"var(--text-3)"; } }
+function agenteData(s){ try{ var d=new Date(String(s).replace(/(\.\d{3})\d+/,"$1")); return isNaN(d)?"":d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"}); }catch(e){ return ""; } }
+function agenteDisegnaElenco(){
+  var host=document.getElementById("agElenco"); if(!host) return;
+  host.innerHTML='<div style="font-size:12px;color:var(--text-3)">'+esc(uiT("agente.caricamento"))+'</div>';
+  window.__cloud.agente.elenco(function(d){
+    if(!d){ host.innerHTML='<div style="font-size:12px;color:var(--danger)">'+esc(uiT("agente.errore"))+'</div>'; return; }
+    var righe=d.chiavi||[];
+    if(!righe.length){ host.innerHTML='<div style="font-size:12px;color:var(--text-3)">'+esc(uiT("agente.nessuna"))+'</div>'; return; }
+    host.innerHTML="";
+    righe.forEach(function(c){
+      var rev=!!c.revocata_il, riga=document.createElement("div");
+      riga.style.cssText="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 0;border-top:1px solid var(--border);font-size:13px"+(rev?";opacity:.6":"");
+      var uso=rev?uiT("agente.revocata",{data:agenteData(c.revocata_il)}):(c.usata_il?uiT("agente.usata",{data:agenteData(c.usata_il)}):uiT("agente.mai"));
+      riga.innerHTML='<div style="flex:1;min-width:150px"><b>'+esc(c.nome)+'</b> <code style="color:var(--text-3)">'+esc(c.prefisso)+'…</code>'+
+        '<div style="font-size:12px;color:var(--text-3)">'+esc(uiT("agente.creata",{data:agenteData(c.creata_il)}))+' · '+esc(uso)+'</div></div>';
+      if(!rev){
+        var b=document.createElement("button"); b.type="button"; b.className="btn"; b.textContent=uiT("agente.revoca");
+        b.addEventListener("click", function(){
+          if(!b.__sicuro){ b.__sicuro=true; b.textContent=uiT("agente.revocaSicuro"); b.style.color="var(--danger)"; return; }   /* due tocchi, senza finestre del browser */
+          b.disabled=true;
+          window.__cloud.agente.revoca(c.id, function(r){
+            if(r&&r.ok){ agenteMsg(uiT("agente.revocataOk")); } else { agenteMsg(uiT("agente.errore"), true); }
+            agenteDisegnaElenco();
+          });
+        });
+        riga.appendChild(b);
+      }
+      host.appendChild(riga);
+    });
+  });
+}
+function agenteGenera(){
+  var A=window.__cloud.agente, nome=(document.getElementById("agNome")||{}).value||"", btn=document.getElementById("agGenera");
+  if(btn) btn.disabled=true; agenteMsg("");
+  A.crea(nome, function(r){
+    if(btn) btn.disabled=false;
+    var box=document.getElementById("agChiave"); if(!box) return;
+    if(!r||r.ok!==true){ agenteMsg(r&&r.errore==="troppe_chiavi"?uiT("agente.troppe"):uiT("agente.errore"), true); return; }
+    var cmd='claude mcp add --transport http stageplot '+A.urlMcp+' --header "Authorization: Bearer $STAGEPLOT_MCP_KEY"';
+    box.innerHTML='<div style="border:1px solid var(--border-strong);border-radius:10px;padding:12px;background:var(--surface-2,var(--surface))">'+
+      '<div style="font-size:13px;font-weight:600;margin-bottom:4px">'+esc(uiT("agente.chiaveTitolo"))+'</div>'+
+      '<div style="font-size:12px;color:var(--text-2);margin-bottom:8px;line-height:1.4">'+esc(uiT("agente.chiaveAvviso"))+'</div>'+
+      '<div style="display:flex;flex-wrap:wrap;gap:8px"><input id="agChiaveVal" type="text" readonly aria-label="'+esc(uiT("agente.chiaveTitolo"))+'" style="flex:1;min-width:200px;box-sizing:border-box;padding:8px 10px;font-size:16px;font-family:ui-monospace,Menlo,monospace;border:1px solid var(--border-strong);border-radius:7px;background:var(--surface);color:var(--text)">'+
+      '<button id="agCopia" type="button" class="btn primary">'+esc(uiT("agente.copia"))+'</button></div>'+
+      '<div style="font-size:12px;color:var(--text-2);margin:10px 0 4px">'+esc(uiT("agente.comandoTitolo"))+'</div>'+
+      '<code style="display:block;font-size:12px;padding:8px 10px;border-radius:7px;background:var(--surface);border:1px solid var(--border);overflow-wrap:anywhere;white-space:pre-wrap">'+esc(cmd)+'</code></div>';
+    var val=document.getElementById("agChiaveVal"); val.value=r.chiave;
+    val.addEventListener("focus", function(){ val.select(); });
+    document.getElementById("agCopia").addEventListener("click", function(){
+      var fatto=function(){ agenteMsg(uiT("agente.copiata")); }, no=function(){ val.focus(); val.select(); agenteMsg(uiT("agente.copiaFallita"), true); };
+      try{ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(r.chiave).then(fatto, no); else no(); }catch(e){ no(); }
+    });
+    var n=document.getElementById("agNome"); if(n) n.value="";
+    /* C2 (21/12): dopo «Genera» la tastiera resta su e copre il riquadro con la chiave: si toglie il fuoco dal campo e si porta il riquadro in vista. */
+    try{ var ae=document.activeElement; if(ae&&ae!==document.body&&ae.blur) ae.blur(); box.scrollIntoView({block:"nearest"}); }catch(_){}
+    agenteDisegnaElenco();
+  });
+}
 function rubPaintRows(){
   var host=document.getElementById("rubRows"), cnt=document.getElementById("rubCount"); if(!host) return;
   host.innerHTML='<div style="font-size:12px;color:var(--text-3)">Carico…</div>';
@@ -54926,6 +55015,8 @@ function maybeAskStageSize(explicit){
       '<details class="cloudCopie"><summary>Versione, copia, punto di ripristino: che differenza c\'è?</summary><p>'+esc(FRASE_COPIE)+'</p></details>'+
       '<a href="#" id="cloudRubrica" style="display:block;margin-top:12px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">La mia rubrica…</a>'+
       '<a href="#" id="cloudVersioni" style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">Punti di ripristino…</a>'+
+      /* Collega un agente (21/12/2026): solo per gli account abilitati; nasce nascosta e si mostra se l'account lo è */
+      '<a href="#" id="cloudAgente" hidden style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">'+esc(uiT("agente.voce"))+'</a>'+
       /* Inventario (16/11): attrezzatura numerata con QR. Solo un link: la sezione sta in /inventario/ e non tocca chi fa stage plot. */
       '<a href="/inventario/" target="_blank" rel="noopener" id="cloudInventario" style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">Inventario attrezzatura (con QR)…</a>';
     document.getElementById("cloudSignout").addEventListener("click", signOut);
@@ -54936,6 +55027,9 @@ function maybeAskStageSize(explicit){
     });
     var rubL=document.getElementById("cloudRubrica"); if(rubL) rubL.addEventListener("click", function(e){ e.preventDefault(); if(window.__openRubricaModal) window.__openRubricaModal(); });
     bindVersioniLink();
+    var agL=document.getElementById("cloudAgente");
+    if(agL){ agente.abilitato(function(ab){ var l=document.getElementById("cloudAgente"); if(l) l.hidden=!ab; });
+      agL.addEventListener("click", function(e){ e.preventDefault(); if(window.__openAgenteModal) window.__openAgenteModal(); }); }
     Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudOpen"), function(b){ b.addEventListener("click", function(){ openProject(b.getAttribute("data-id")); }); });
     Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudRename"), function(b){ b.addEventListener("click", function(){ renameProject(b.getAttribute("data-id")); }); });
     Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudDel:not(.cloudPerSempre)"), function(b){ b.addEventListener("click", function(){ cestinaProgetto(b.getAttribute("data-id")); }); });
@@ -56298,6 +56392,34 @@ function maybeAskStageSize(explicit){
     utente:function(){ return cloudUser ? {id:cloudUser.id, email:cloudUser.email||""} : null; },
     progettoId:function(){ return cloudCurrentId||null; }
   };
+  /* ===== COLLEGA UN AGENTE (server MCP, 21/12/2026) =====
+     Chi è abilitato (tabella mcp_abilitati, una riga messa da Simone) genera qui una chiave personale `spk_…` per un agente
+     (Claude Code, claude.ai). La chiave si mostra UNA volta, in questa risposta, e non va in nessuna memoria del browser
+     (USCITA PULITA): vive solo nella finestra aperta. Nel database resta l'impronta. Se la migrazione non è ancora online la
+     RPC risponde con un errore e la voce di menu resta nascosta. */
+  var agenteCache=null;   /* {uid, ab}: solo «sono abilitato?», per non chiederlo a ogni ridisegno della lista */
+  function agenteRpc(fn, args, cb){
+    if(!sb||!cloudUser){ cb(null, "non_autenticato"); return; }
+    var u=cloudUser.id, g=authGeneration;
+    sb.rpc(fn, args||{}).then(function(r){
+      if(!authStill(u,g)) return;   /* nel frattempo è cambiato l'account: la risposta non è più sua */
+      if(r.error||!r.data){ cb(null, "rete"); return; }
+      cb(r.data, null);
+    }, function(){ if(authStill(u,g)) cb(null, "rete"); });
+  }
+  function agenteAbilitatoPer(cb){
+    if(!sb||!cloudUser){ cb(false); return; }
+    if(agenteCache && agenteCache.uid===cloudUser.id){ cb(agenteCache.ab); return; }
+    var uid=cloudUser.id;
+    agenteRpc("mcp_chiavi_mie", {}, function(d){ var ab=!!(d&&d.abilitato); agenteCache={uid:uid, ab:ab}; cb(ab); });
+  }
+  var agente={
+    abilitato:agenteAbilitatoPer,
+    elenco:function(cb){ agenteRpc("mcp_chiavi_mie", {}, function(d,e){ cb(d, e); }); },
+    crea:function(nome, cb){ agenteRpc("mcp_chiave_crea", {p_nome:nome||""}, function(d,e){ cb(d, e); }); },
+    revoca:function(id, cb){ agenteRpc("mcp_chiave_revoca", {p_id:id}, function(d,e){ cb(d, e); }); },
+    urlMcp:SUPABASE_URL+"/functions/v1/mcp"
+  };
   window.__cloud = {
     requests: {
       list:requestsList, create:requestCreate, versions:requestVersions,
@@ -56311,6 +56433,7 @@ function maybeAskStageSize(explicit){
                     invalidate:function(pid){ if(pid) delete icCache[pid]; else icCache={}; } },
     deptAssign: { list:deptAssignList, set:deptAssignSet, remove:deptAssignRemove,
                   invalidate:function(pid){ if(pid) delete daCache[pid]; else daCache={}; } },
+    agente: agente,
     rubrica: { list:rubricaList, upsert:rubricaUpsert, remove:rubricaRemove, touch:rubricaTouch,
                importCandidates:rubricaImportCandidates, invalidate:function(){ rubCache=null; } },
     user: function(){ return cloudUser; },

@@ -6,6 +6,7 @@
  *   app.js         → tutto il JS dell'app (i blocchi <script data-app> del template, concatenati) — caricato DEFER
  *   biglietteria/pianta-posti.js → copia di src/pianta-posti.js (lo stesso testo è dentro app.js) per l'area della
  *                    biglietteria: una sola fonte per la foto della sala (specifica area §4.2)
+ *   supabase/functions/_shared/mcp-tipi.json → catalogo dei tipi del server MCP, letto dai motori veri (scripts/mcp-tipi.mjs)
  *   (icons.js e' un asset statico a se', non generato qui: libreria icone caricata ASYNC)
  *
  * NB: l'editor vive su /app/, la root e' la landing di prodotto (index.html, scritta a mano, NON generata qui):
@@ -24,6 +25,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { applicaMarcatori, chiaviJs, sottoinsiemeJs, jsonSicuro, scriptApp } from "./scripts/i18n-build.mjs";
+import { generaTipiMcp, FILE_TIPI_MCP } from "./scripts/mcp-tipi.mjs";
 import { contaModelli, giornoLocale, leggiDataModifica, leggiFascia, applicaFascia, leggiLastmodHome, applicaLastmodHome } from "./scripts/landing-fascia.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -90,6 +92,7 @@ function build() {
 
 const check = process.argv.includes("--check");
 const { html, appjs } = build();
+const tipiMcp = generaTipiMcp(appjs);
 const stripVer = (s) => s.replace(/window\.__APP_VERSION__="[^"]*"/g, 'window.__APP_VERSION__="__VER__"');
 
 if (check) {
@@ -107,6 +110,12 @@ if (check) {
     console.error("✗ " + PIANTA_PUBBLICA + " NON allineato a src/pianta-posti.js. Esegui: node build.mjs");
     process.exit(1);
   }
+  let curTipi = "__MISSING__";
+  try { curTipi = readFileSync(r(FILE_TIPI_MCP), "utf8"); } catch (e) { /* mancante → disallineato */ }
+  if (curTipi !== tipiMcp) {
+    console.error("✗ " + FILE_TIPI_MCP + " NON allineato ai tipi dell'app. Esegui: node build.mjs");
+    process.exit(1);
+  }
   /* fascia della landing: stessa data in fascia, dateModified e sitemap; numero di modelli = quelli di PRO_DB con fonte */
   const idx = readFileSync(r("index.html"), "utf8"), sm = readFileSync(r("sitemap.xml"), "utf8");
   const iso = leggiDataModifica(idx);
@@ -114,7 +123,7 @@ if (check) {
     console.error("✗ la fascia «Aggiornato il…» di index.html (o il lastmod della home in sitemap.xml) NON è allineata. Esegui: node build.mjs");
     process.exit(1);
   }
-  console.log("✓ app/index.html + app.js + biglietteria/pianta-posti.js + fascia della landing allineati ai sorgenti.");
+  console.log("✓ app/index.html + app.js + biglietteria/pianta-posti.js + catalogo MCP + fascia della landing allineati ai sorgenti.");
 } else {
   /* La data della fascia si sposta a «oggi» solo se il build vede una novità vera: app.js diverso (a parte la versione),
      numero di modelli diverso o fascia ancora assente. Rilanciare il build senza novità non cambia niente. */
@@ -132,5 +141,6 @@ if (check) {
   writeFileSync(r("app/index.html"), html);
   writeFileSync(r("app.js"), appjs);
   writeFileSync(r(PIANTA_PUBBLICA), piantaPubblica());
+  writeFileSync(r(FILE_TIPI_MCP), tipiMcp);
   console.log("✓ app/index.html + app.js + biglietteria/pianta-posti.js generati dai sorgenti" + (idx1 !== idx0 ? " · fascia della landing aggiornata al " + iso : "") + ".");
 }

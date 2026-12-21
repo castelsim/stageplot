@@ -1,0 +1,159 @@
+// supabase/functions/_shared/mcp-server.ts
+//
+// SERVER MCP di stageplot.it (lotto 1, 21/12/2026) — tutta la logica della Edge Function `mcp`, con la dipendenza dal
+// database iniettata, così si prova con `deno test` senza rete. Streamable HTTP SENZA STATO: ogni richiesta è una POST,
+// il server MCP si costruisce da capo a ogni richiesta (`createMcpHandler` dell'SDK ufficiale, che negozia la versione:
+// 2026-07-28 e le precedenti). Niente sessioni, niente GET.
+//
+// Ordine: OPTIONS → Origin (se presente e sconosciuta, 403) → metodo (solo POST, il resto 405) → Authorization Bearer
+// `spk_…` di forma giusta (altrimenti 401) → si LEGGE tutto il corpo contando i byte, tetto 256 KB (rispondere prima di averlo
+// letto dà un 503 dopo due minuti, AGENTS §8; oltre il tetto 413) → SDK. La chiave la verifica il database
+// (`mcp_crea_progetto`): se la rifiuta, la risposta diventa 401; se la frequenza è oltre il limite, 429.
+//
+// La funzione non ha la service role né altri segreti: solo la chiave pubblica del sito. La chiave `spk_…` non finisce MAI
+// in un log né in una risposta; l'intestazione Authorization non viene nemmeno passata all'SDK.
+import { createMcpHandler, McpServer } from "npm:@modelcontextprotocol/server@2.6.0";
+import { z } from "npm:zod@4.6.7";
+import { leggiCorpoLimitato } from "./corpo-limitato.ts";
+import { cercaTipi, costruisciDocumento, LIMITI, linkProgetto } from "./mcp-documento.ts";
+
+export const MAX_CORPO = 256 * 1024;
+export const ORIGINI_AMMESSE = ["https://claude.ai", "https://claude.com", "https://stageplot.it"];
+const FORMA_CHIAVE = /^spk_[0-9a-f]{64}$/;
+
+/** Ciò che la funzione chiede al database. Risponde con il json di `mcp_crea_progetto`. */
+export type EsitoRpc = { ok?: boolean; errore?: string; id?: string; titolo?: string; aggiornato_il?: string };
+export type Deps = {
+  creaProgetto: (chiave: string, titolo: string, documento: unknown) => Promise<EsitoRpc>;
+  /** per i log: mai la chiave, mai il corpo */
+  log?: (riga: string) => void;
+};
+
+const cors = (origin: string | null): Record<string, string> =>
+  origin && ORIGINI_AMMESSE.includes(origin)
+    ? {
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Headers": "authorization, content-type, accept, mcp-protocol-version, mcp-method, mcp-name, x-client-info",
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Expose-Headers": "mcp-protocol-version",
+      "Vary": "Origin",
+    }
+    : { "Vary": "Origin" };
+
+function risposta(status: number, errore: { code: number; message: string }, extra: Record<string, string> = {}, origin: string | null = null) {
+  return new Response(JSON.stringify({ jsonrpc: "2.0", error: errore, id: null }), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(origin), ...extra },
+  });
+}
+
+const testo = (o: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(o, null, 1) }] });
+const errore = (messaggio: string, dettagli?: string[]) => ({
+  isError: true as const,
+  content: [{ type: "text" as const, text: JSON.stringify({ errore: messaggio, ...(dettagli?.length ? { dettagli } : {}) }, null, 1) }],
+});
+
+const MESSAGGI_RPC: Record<string, string> = {
+  titolo_non_valido: "Titolo non valido (da 1 a 120 caratteri, senza caratteri di controllo).",
+  documento_non_valido: "Il database non ha accettato il documento.",
+  documento_troppo_grande: "Il documento è troppo grande.",
+  troppi_progetti: "L'account ha raggiunto il limite di 500 progetti: servono meno progetti prima di crearne un altro.",
+};
+
+const elemento = z.object({
+  tipo: z.string().describe("chiave del tipo, da tipi_elemento (per esempio vlnpost, violoncello, cantante, wedge, pedana, leggio)"),
+  x: z.number().describe("centro dell'elemento, in cm dal bordo sinistro del palco (0 = sinistra, larghezza = destra)"),
+  y: z.number().describe("centro dell'elemento, in cm dal bordo del fondo del palco (0 = fondo, profondità = verso il pubblico)"),
+  rot: z.number().optional().describe("gradi, 0 = guarda il pubblico; ruota in senso orario"),
+  etichetta: z.string().optional().describe("nome mostrato sull'elemento (al massimo 80 caratteri); se manca, il nome progressivo dell'app"),
+  w: z.number().optional().describe("larghezza in cm: solo per i tipi ridimensionabili (pedane, tavoli, tappeti)"),
+  d: z.number().optional().describe("profondità in cm: solo per i tipi ridimensionabili"),
+  sedia: z.boolean().optional().describe("sedia: solo dove tipi_elemento elenca l'opzione"),
+  leggio: z.boolean().optional().describe("leggio: solo dove tipi_elemento elenca l'opzione"),
+});
+
+/** Il server MCP di UNA richiesta. `chiave` arriva dall'intestazione e resta qui dentro. */
+function costruisciServer(deps: Deps, chiave: string, segnali: { rifiutata: boolean; troppe: boolean }) {
+  const server = new McpServer({ name: "stageplot", version: "1.0.0" });
+
+  server.registerTool("tipi_elemento", {
+    title: "Tipi di elemento",
+    description: "Elenca le chiavi valide degli elementi che si possono mettere sul palco (strumenti, persone, aste, monitor, pedane, sedie, leggii), " +
+      "con misure di serie in cm e opzioni. Chiamalo PRIMA di crea_progetto: le chiavi non si indovinano. Con `cerca` filtra per nome o categoria.",
+    inputSchema: z.object({ cerca: z.string().max(60).optional().describe("parole da cercare, per esempio «violino» o «monitor»") }),
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, ({ cerca }) => {
+    const tipi = cercaTipi(cerca);
+    return testo({ totale: tipi.length, tipi });
+  });
+
+  server.registerTool("crea_progetto", {
+    title: "Crea un progetto",
+    description: "Crea un progetto NUOVO su stageplot.it nell'account di chi ha dato la chiave, con una scena, il palco e al massimo " +
+      `${LIMITI.elementi} elementi. Non modifica né cancella nulla di esistente. Risponde con il link che apre il progetto nell'editor: ` +
+      "il PDF si scarica da lì. Coordinate in cm; l'origine è l'angolo in alto a sinistra del palco visto dalla platea.",
+    inputSchema: z.object({
+      titolo: z.string().describe(`titolo del progetto, da 1 a ${LIMITI.titolo} caratteri`),
+      palco: z.object({ w: z.number().describe("larghezza in cm"), d: z.number().describe("profondità in cm") }).optional()
+        .describe(`dimensioni del palco, fra ${LIMITI.palcoMin} e ${LIMITI.palcoMax} cm; se manca 1200×800`),
+      elementi: z.array(elemento).max(LIMITI.elementi).optional().describe("gli elementi da posare, uno per strumento o persona"),
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, async ({ titolo, palco, elementi }) => {
+    const c = costruisciDocumento({ titolo, palco, elementi });
+    if (!c.ok) return errore("Richiesta non valida: nessun progetto creato.", c.dettagli);
+    let r: EsitoRpc;
+    try {
+      r = await deps.creaProgetto(chiave, c.titolo, c.documento);
+    } catch (e) {
+      deps.log?.("mcp: errore database: " + (e instanceof Error ? e.name : "?"));
+      return errore("Il servizio non risponde in questo momento: riprova fra poco.");
+    }
+    if (r?.ok === true && typeof r.id === "string") {
+      return testo({
+        id: r.id, titolo: r.titolo ?? c.titolo, link: linkProgetto(r.id), elementi_creati: c.creati,
+        ...(c.avvisi.length ? { avvisi: c.avvisi } : {}),
+        nota: "Apri il link con l'account di chi ha creato la chiave: il progetto sta nei suoi «I miei progetti».",
+      });
+    }
+    if (r?.errore === "chiave_non_valida") { segnali.rifiutata = true; return errore("Chiave non valida o revocata."); }
+    if (r?.errore === "troppe_richieste") { segnali.troppe = true; return errore("Troppe richieste: riprova fra un minuto."); }
+    return errore(MESSAGGI_RPC[r?.errore ?? ""] ?? "Il progetto non è stato creato.");
+  });
+
+  return server;
+}
+
+export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
+  const origin = req.headers.get("origin");
+  if (origin !== null && !ORIGINI_AMMESSE.includes(origin)) return risposta(403, { code: -32000, message: "Origin non ammessa" });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cors(origin), "Cache-Control": "no-store" } });
+  if (req.method !== "POST") return risposta(405, { code: -32000, message: "Metodo non ammesso: solo POST" }, { Allow: "POST, OPTIONS" }, origin);
+
+  const auth = req.headers.get("authorization") ?? "";
+  const chiave = /^Bearer (\S+)$/i.exec(auth)?.[1] ?? "";
+  // si legge SEMPRE il corpo fino in fondo prima di rispondere (anche se la chiave è sbagliata)
+  const corpo = await leggiCorpoLimitato(req, MAX_CORPO);
+  if (!FORMA_CHIAVE.test(chiave)) {
+    return risposta(401, { code: -32001, message: "Serve la chiave personale: Authorization: Bearer spk_…" }, { "WWW-Authenticate": "Bearer" }, origin);
+  }
+  if (corpo.troppoGrande) return risposta(413, { code: -32000, message: "Richiesta troppo grande (massimo 256 KB)" }, {}, origin);
+
+  const segnali = { rifiutata: false, troppe: false };
+  const intestazioni = new Headers(req.headers);
+  intestazioni.delete("authorization");   // la chiave non passa all'SDK
+  const handler = createMcpHandler(() => costruisciServer(deps, chiave, segnali));
+  let res: Response;
+  try {
+    res = await handler.fetch(new Request(req.url, { method: "POST", headers: intestazioni, body: corpo.testo }));
+  } catch (e) {
+    deps.log?.("mcp: errore SDK: " + (e instanceof Error ? e.name : "?"));
+    return risposta(500, { code: -32603, message: "Errore interno" }, {}, origin);
+  }
+  if (segnali.rifiutata) return risposta(401, { code: -32001, message: "Chiave non valida o revocata" }, { "WWW-Authenticate": "Bearer" }, origin);
+  if (segnali.troppe) return risposta(429, { code: -32002, message: "Troppe richieste" }, { "Retry-After": "60" }, origin);
+  const h = new Headers(res.headers);
+  for (const [k, v] of Object.entries(cors(origin))) h.set(k, v);
+  h.set("Cache-Control", "no-store");
+  return new Response(res.body, { status: res.status, headers: h });
+}
