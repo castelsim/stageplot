@@ -50056,7 +50056,7 @@ t("UI-2 · OT-1: l'invito «non perdere il palco» è una fascia fina (36 px) e 
   ok(!/ic-p b\{/.test(stylesCss) && !/<b>1<\/b>/.test(appjs), "niente più cerchietti numerati");
   ok(/:root\{--peek-h:94px;/.test(stylesCss), "la scheda dell'elemento selezionato è compatta: 94 px (era 118)");
   ok(/#mPeek \.mpk-acts button\{min-height:44px/.test(stylesCss), "le quattro azioni restano da 44 px");
-  ok(/#invitoCasa \.ic-x::after/.test(stylesCss) && /#invitoCasa \.ic-accedi::after/.test(stylesCss), "✕ e «accedi» sono piccoli ma l'area di tocco resta 44 px (pseudo-elemento)");
+  ok(/#invitoCasa \.ic-x\{[^}]*width:44px;height:100%/.test(stylesCss) && /#invitoCasa \.ic-x::after\{left:0;right:0;top:-9px;bottom:0\}/.test(stylesCss) && /#invitoCasa \.ic-accedi::after,#invitoCasa \.ic-x::after,#invitoCasa \.ic-installa::after\{content:"";position:absolute;left:-6px;right:-6px;top:-15px;bottom:-15px\}/.test(stylesCss), "✕ e «accedi» sono piccoli ma l'area di tocco resta 44 px (pseudo-elemento; ✕ 44 di larghezza, e 44 di altezza con la fascia sotto)");
 });
 t("UI-2 · OT-2: sul telefono «Crea elemento» e «Non c'è? Crealo» non ci sono (portavano solo a «Si crea dal computer»)", () => {
   const mm = A.matchMedia;
