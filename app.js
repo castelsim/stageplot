@@ -5448,12 +5448,12 @@ function _docEnStereo(s){
 var _docEnNome=function(x){ var e=docEnEtichetta(x); return e==null ? x : e; };
 var DOC_EN_REGOLE=[[/^Sorgente senza destinazione: (.+) \(ingressi palco esauriti\)(?: — (?:aggiungi una stage box vicino alla regia e marcala come «lato mixer», poi collegali lì a mano\.|collegali a mano alla stage box del mixer \((\w+)\)\.))?$/,
     function(all, n, b){ return "Source with no destination: "+_docEnNome(n)+" (stage inputs used up)"+(/ — aggiungi/.test(all) ? " — add a stage box near FOH, mark it as “mixer side”, then patch them there by hand." : (b ? " — patch them by hand to the mixer stage box ("+b+")." : "")); }],
-  [/^evento (.+)$/, "show $1"], [/^(\d+) da (\d.*)$/, "$1 at $2"], [/^(\d+) pedana (\d.*)$/, "$1 riser $2"], [/^(\d+) pedane (\d.*)$/, "$1 risers $2"], [/^pedana (\d.*)$/, "riser $1"],
+  [/^evento (.+)$/, "show $1"], [/^(\d+) da (\d.*)$/, "$1 at $2"], [/^(\d+) pedana (\d[^·:()]*)$/, "$1 riser $2"], [/^(\d+) pedane (\d.*)$/, "$1 risers $2"], [/^pedana (\d.*)$/, "riser $1"],
   /* pedana ad arco (20/11/2026): corda × freccia (+ spessore della fascia), mai la misura di un rettangolo */
   [/^(\d+)× pedana (\d[^·:()]*)$/, "$1× riser $2"],   /* una pedana rettangolare accanto a un arco: il rider non ha più l'intera frase a dizionario */
     [/^(\d+)× pedana ad arco (\d[^·:()]*)$/, "$1× curved riser $2"], [/^(\d+) pedana ad arco (\d[^·:()]*)$/, "$1 curved riser $2"], [/^(\d+) ad arco (\d[^·:()]*)$/, "$1 curved at $2"],
   [/^sp\. (\d[^·:()]*)$/, "width $1"], [/^spessore (\d[^·:()]*)$/, "width $1"], [/^(\d[^·:()]*) corda × freccia$/, "$1 chord × rise"],
-  [/^Moduli 2×1$/, "2×1 modules"],
+  [/^Moduli 2×1$/, "2×1 modules"], [/^moduli 2×1: (\d+(?:\+\d+)*)$/, "2×1 modules: $1"],
   /* gradini disegnati come pezzi, contati a parte dalle pedane (21/12/2026) */
   [/^(\d+) (scala|scale) da (\d+) gradini$/, function(all, n, _x, k){ return n+(+n===1 ? " staircase" : " staircases")+" of "+k+" steps"; }],
   [/^(\d+) (gradino isolato|gradini isolati)$/, function(all, n){ return n+(+n===1 ? " single step" : " single steps"); }],
@@ -22065,6 +22065,11 @@ function pedaneModuli(items){
 function pedaneModuliTesto(items){
   var d=pedaneModuli(items); if(!d.tot) return "";
   return d.tot+" in tutto · "+d.alt.slice().reverse().map(function(h){ return d.perH[h]+" "+misQuota(h); }).join(" · ");
+}
+/* forma breve per il cartiglio: «8+4+4» (moduli 2×1 dalla quota più alta, come le altezze della riga pedane); vuoto senza moduli */
+function pedaneModuliBreve(items){
+  var d=pedaneModuli(items); if(!d.tot) return "";
+  return d.alt.slice().reverse().map(function(h){ return d.perH[h]; }).join("+");
 }
 /* «2 scale da 3 gradini» · «1 scala da 2 gradini» · «1 gradino isolato»; vuoto se non ce ne sono */
 function gradiniTesto(items){
@@ -47358,8 +47363,9 @@ function pdfTotals(opts){
   if(sedie)  out.push(sedie+(sedie===1?" seduta":" sedute"));
   var poltr=poltroneDi(it); if(poltr) out.push(poltr+(poltr===1?" poltrona":" poltrone"));
   sgabelliTesto(it).forEach(function(t){ out.push(t); });   /* quali sgabelli, non solo quanti (16/09) */
-  var _ped=pedaneTesto(it); if(_ped) out.push(_ped);   /* quante pedane e di che altezza, raggruppate (12/11) */
-  var _mod=pedaneModuliTesto(it); if(_mod) out.push("Moduli 2×1: "+_mod);   /* le stesse, a moduli standard 2×1 come il preventivo del service (21/12) */
+  var _ped=pedaneTesto(it), _mod=pedaneModuliBreve(it);   /* quante pedane e di che altezza, raggruppate (12/11) */
+  /* i moduli standard 2×1 (come il preventivo del service) stanno NELLA STESSA voce delle pedane, in breve: una voce in più alzava il cartiglio e cambiava la scala automatica dei PDF rigenerati (rilettura PR 350, C1; 21/12) */
+  if(_ped) out.push(_mod ? _ped+" · moduli 2×1: "+_mod : _ped);
   var _pas=pasCartiglioTesto(it); if(_pas) out.push(_pas);   /* passaggi da tenere liberi (12/12/2026): solo se ce ne sono */
   var _asc=ascoltiTesto(it); if(_asc) out.push(_asc);   /* una riga sola per tutti gli ascolti (12/11, S3); prima «N personal mixer (M hub)», «N spie», «N in-ear» */
   return out;
@@ -50657,11 +50663,21 @@ function foglioTeatroDati(d){
     Object.keys(gg).sort(function(a,b){ return (gh[a]-gh[b]) || (gp[a]-gp[b]) || (a<b?-1:1); }).forEach(function(k){
       scr.push(/ alzat[ae] da /.test(k) ? gg[k]+(gg[k]===1?" scala":" scale")+" "+misQuota(gh[k], "h"+gh[k])+": "+k : gg[k]+(gg[k]===1?" scaletta":" scalette")+" da "+k); }); }
   if(grad.length){
-    var hs={}; grad.forEach(function(x){ var h=pedanaH(x); hs[h]=(hs[h]||0)+1; });
-    var ks=Object.keys(hs).map(Number).sort(function(a,b){ return a-b; }), uguali=ks.every(function(h){ return hs[h]===hs[ks[0]]; });
-    var larg=Math.max.apply(null, grad.map(function(x){ return Math.max(Math.round(+x.w||0), Math.round(+x.d||0)); }));
-    scr.push(uguali ? hs[ks[0]]+(hs[ks[0]]===1?" scaletta":" scalette")+" da "+ks.length+(ks.length===1?" gradino":" gradini")+" (altezze "+ks.join(", ")+" cm), larghe "+larg+" cm"
-                    : grad.length+" gradini di scalette (altezze "+ks.map(function(h){ return hs[h]+"×"+h; }).join(", ")+" cm)");
+    /* stessa fonte unica del cartiglio (gradiniScale, 21/12/2026): N scalette da K gradini con altezze e larghezza di ciascuna, i gradini soli a parte
+       (prima si raggruppavano per altezze uguali e il teatro leggeva «2 scalette da 4 gradini» dove il cartiglio diceva «2 scale da 3, 2 isolati»; rilettura PR 350, C2) */
+    var gk={}, gord=[], iso=[];
+    gradiniScale(grad).forEach(function(sc){
+      var hh=sc.map(function(x){ return pedanaH(x); }).sort(function(a,b){ return a-b; }), lw=Math.max.apply(null, sc.map(function(x){ return Math.max(Math.round(+x.w||0), Math.round(+x.d||0)); }));
+      if(sc.length===1){ iso.push({h:hh[0], w:lw}); return; }
+      var k=sc.length+"|"+hh.join(",")+"|"+lw; if(!gk[k]){ gk[k]={n:0, k:sc.length, h:hh, w:lw}; gord.push(k); } gk[k].n++;
+    });
+    gord.sort(function(a,b){ return gk[a].k-gk[b].k || gk[a].h[0]-gk[b].h[0] || gk[a].w-gk[b].w; }).forEach(function(k){ var g=gk[k];
+      scr.push(g.n+(g.n===1?" scaletta":" scalette")+" da "+g.k+" gradini (altezze "+g.h.join(", ")+" cm), larghe "+g.w+" cm"); });
+    if(iso.length){
+      iso.sort(function(a,b){ return a.h-b.h || a.w-b.w; });
+      var iw=Math.max.apply(null, iso.map(function(x){ return x.w; }));
+      scr.push(iso.length+(iso.length===1?" gradino isolato":" gradini isolati")+" (altezze "+iso.map(function(x){ return x.h; }).join(", ")+" cm), larghi "+iw+" cm");
+    }
   }
   if(scr.length) p.push(["Scalette di salita", scr.join(" · ")]);
   var pa=items.filter(function(x){ return x.type==="parapetto"; });

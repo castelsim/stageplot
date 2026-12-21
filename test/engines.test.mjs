@@ -4295,7 +4295,7 @@ t("Pedane: il cartiglio le raggruppa per misura e altezza («5 pedane: 2 da 4×2
   add("pedana", 300, 300, { w: 400, d: 200, h: 60 }); add("pedana", 800, 300, { w: 400, d: 200, h: 60 });
   add("pedana", 200, 600, { h: 40 }); add("pedana", 400, 600, { h: 40 }); add("pedana", 600, 600, { h: 40 });
   const riga = () => A.pdfTotals({ tecnici: false }).filter((x) => /pedan/.test(x));
-  eq(riga(), ["5 pedane: 2 da 4×2 h60, 3 da 2×1 h40"], "le più alte per prime");
+  eq(riga(), ["5 pedane: 2 da 4×2 h60, 3 da 2×1 h40 · moduli 2×1: 8+3"], "le più alte per prime, poi i moduli 2×1 nella stessa voce");
   eq(A.pedaneTesto(), "5 pedane: 2 da 4×2 h60, 3 da 2×1 h40", "stessa frase da pedaneTesto()");
   reset();
   add("pedana", 300, 300, { w: 400, d: 200, h: 60 });
@@ -4335,8 +4335,8 @@ t("Gradini: 3 pedane + 2 scale da 3 gradini (misure generiche), in tutte le usci
   const nPezzi = A.state.items.length, tipi = A.state.items.map((x) => x.type + x.w + "x" + x.d + "h" + x.h).join("|");
   const att = "3 pedane: 1 da 8×2 h60, 1 da 8×1 h40, 1 da 8×1 h20 · 2 scale da 3 gradini";
   eq(A.pedaneTesto(), att, "frase di cartiglio: pedane vere + scale a parte");
-  eq(A.pdfTotals({ tecnici: false }).filter((x) => /pedan/.test(x)), [att], "il cartiglio del PDF");
-  eq(A.pdfTotals({ tecnici: false }).filter((x) => /^Moduli 2×1/.test(x)), ["Moduli 2×1: 16 in tutto · 8 h60 · 4 h40 · 4 h20"], "cartiglio: a moduli standard 2×1 per altezza (8+4+4, come il preventivo del service)");
+  eq(A.pdfTotals({ tecnici: false }).filter((x) => /pedan/.test(x)), [att + " · moduli 2×1: 8+4+4"], "il cartiglio del PDF: pedane, scale e moduli 2×1 (8+4+4, come il preventivo del service) nella STESSA voce");
+  eq(A.pdfTotals({ tecnici: false }).filter((x) => /^Moduli/.test(x)), [], "cartiglio: nessuna voce «Moduli» a parte (alzava il cartiglio e cambiava la scala automatica, C1)");
   eq(A.pedaneModuli().tot, 16, "fonte unica dei moduli"); ok(/16 moduli 2×1 · 2 scale da 3 gradini$/.test(A.riepilogoRapidoRighe().find((r) => /^Pedane/.test(r[0]))[1]), "riepilogo: moduli e scale nella riga pedane (max 5 righe)");
   eq(A.pedaneLegenda().reduce((a, g) => a + g.n, 0), 3, "la legenda ha 3 pedane, non 9");
   eq(A.gradiniScale().map((g) => g.length), [3, 3], "due scale da 3 gradini (affiancate: non si fondono in una da 6)");
@@ -4347,8 +4347,31 @@ t("Gradini: 3 pedane + 2 scale da 3 gradini (misure generiche), in tutte le usci
   ok(dist.some((r) => /2 scale da 3 gradini/.test(r)), "distinta: i gradini negli accessori");
   const teatro = JSON.stringify(A.foglioTeatroDati(new Date())); ok((teatro.match(/"1 pedana"/g) || []).length === 3 && !/6 pedane|9 pedane/.test(teatro) && /2 scalette da 3 gradini/.test(teatro) && /16 in tutto/.test(teatro), "foglio per il teatro: 3 pedane (8+4+4 = 16 moduli) e 2 scalette da 3 gradini");
   const sic = JSON.stringify(A.sicurezzaSitoDati(new Date())); ok(/"Pedane","3 pedane · la più alta è di 60 cm"/.test(sic), "sicurezza del sito: 3 pedane (i gradini non contano): " + (sic.match(/"Pedane","[^"]*"/) || ["nessuna"])[0]);
-  A.state.docLang = "en"; eq(A.docTesto(A.pedaneTesto()), "3 risers: 1 at 8×2 h60, 1 at 8×1 h40, 1 at 8×1 h20 · 2 staircases of 3 steps", "inglese"); eq(A.docTesto("Moduli 2×1: 16 in tutto · 8 h60 · 4 h40 · 4 h20"), "2×1 modules: 16 total · 8 h60 · 4 h40 · 4 h20", "inglese: moduli"); delete A.state.docLang;
+  A.state.docLang = "en"; eq(A.docTesto(A.pedaneTesto()), "3 risers: 1 at 8×2 h60, 1 at 8×1 h40, 1 at 8×1 h20 · 2 staircases of 3 steps", "inglese"); eq(A.docTesto("Moduli 2×1: 16 in tutto · 8 h60 · 4 h40 · 4 h20"), "2×1 modules: 16 total · 8 h60 · 4 h40 · 4 h20", "inglese: moduli"); eq(A.docTesto("moduli 2×1: 8+4+4"), "2×1 modules: 8+4+4", "inglese: moduli del cartiglio"); delete A.state.docLang;
   eq([A.state.items.length, A.state.items.map((x) => x.type + x.w + "x" + x.d + "h" + x.h).join("|")], [nPezzi, tipi], "il progetto non è stato toccato");
+  reset();
+});
+/* rilettura PR 350 (21/12/2026): C1 cartiglio a una voce, C2 foglio teatro dalla fonte unica, C3 inglese con una sola pedana. Misure generiche. */
+t("Gradini: moduli nella voce delle pedane (C1), foglio teatro come il cartiglio (C2), inglese con una pedana sola (C3)", () => {
+  reset();
+  /* C1: nessuna voce in più nel cartiglio rispetto a un progetto senza moduli (stesso numero di voci = stessa altezza e stessa scala automatica) */
+  add("pedana", 0, 0, { w: 700, d: 200, h: 60 }); add("pedana", 0, 300, { w: 700, d: 100, h: 40 });
+  const voci = A.pdfTotals({ tecnici: false }); eq(voci.length, 1, "una sola voce di totali: " + JSON.stringify(voci));
+  eq(voci[0], "2 pedane: 1 da 7×2 h60, 1 da 7×1 h40 · moduli 2×1: 7+4", "pedane e moduli insieme");
+  /* C2: 2 scale da 3 gradini + 2 gradini isolati (dati sintetici) */
+  reset();
+  for (const [x0, w] of [[1000, 120], [1300, 100]]) for (let i = 0; i < 3; i++) add("pedana", x0, i * 30, { w, d: 30, h: 15 * (i + 1) });
+  add("pedana", 2000, 0, { w: 90, d: 30, h: 20 }); add("pedana", 2500, 0, { w: 90, d: 30, h: 20 });
+  eq(A.gradiniTesto(), "2 scale da 3 gradini, 2 gradini isolati", "cartiglio: fonte unica");
+  const riga = (A.foglioTeatroDati(new Date()).sezioni.flatMap((x) => x.righe).find((x) => x[0] === "Scalette di salita") || [])[1];
+  eq(riga, "1 scaletta da 3 gradini (altezze 15, 30, 45 cm), larghe 100 cm · 1 scaletta da 3 gradini (altezze 15, 30, 45 cm), larghe 120 cm · 2 gradini isolati (altezze 20, 20 cm), larghi 90 cm", "foglio teatro: 2 scale da 3 e 2 gradini isolati, mai «scalette da 4 gradini»");
+  /* C3: una pedana sola + coda gradini, in inglese */
+  reset();
+  add("pedana", 0, 0, { w: 800, d: 200, h: 40 }); add("pedana", 2000, 0, { w: 90, d: 30, h: 20 }); add("pedana", 2500, 0, { w: 90, d: 30, h: 20 });
+  A.state.docLang = "en"; eq(A.docTesto(A.pedaneTesto()), "1 riser 8×2 h40 · 2 single steps", "una pedana + gradini isolati: niente italiano"); delete A.state.docLang;
+  reset();
+  for (let i = 0; i < 3; i++) add("pedana", 100 + i * 30, 100, { w: 100, d: 30, h: 15 * (i + 1), rot: 90 }); add("pedana", 1000, 0, { w: 400, d: 200, h: 60 });
+  A.state.docLang = "en"; eq(A.docTesto(A.pedaneTesto()), "1 riser 4×2 h60 · 1 staircase of 3 steps", "una pedana + una scala"); delete A.state.docLang;
   reset();
 });
 t("Gradini: scala ruotata di 90°, gradino isolato, solo gradini, casi limite (prudenza)", () => {
@@ -4379,7 +4402,7 @@ t("Pedane: la riga è nel cartiglio vero del PDF, accanto agli altri totali", ()
   reset();
   add("pedana", 300, 300, { w: 400, d: 200, h: 60 }); add("sedia", 300, 500);
   const tot = A.pdfTotals({ tecnici: false });
-  ok(tot.indexOf("1 pedana 4×2 h60") > -1 && tot.some((x) => /sedut/.test(x)), "insieme alle sedute: " + JSON.stringify(tot));
+  ok(tot.indexOf("1 pedana 4×2 h60 · moduli 2×1: 4") > -1 && tot.some((x) => /sedut/.test(x)), "insieme alle sedute: " + JSON.stringify(tot));
   eq(tot.filter((x) => /pedan/.test(x)).length, 1, "una riga sola, non due");
   reset();
 });
