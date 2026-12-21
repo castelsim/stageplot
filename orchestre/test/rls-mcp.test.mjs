@@ -193,16 +193,184 @@ run("0101: `usata_il` si aggiorna quando la chiave viene usata", async () => {
   assert.equal(await sql(`select to_json(usata_il is not null) from public.mcp_chiavi where id = '${k.id}';`), true);
 });
 
-run("0101: le funzioni hanno search_path fisso e sono security definer; solo mcp_crea_progetto è eseguibile da anon", async () => {
+run("0101/0102: le funzioni hanno search_path fisso e sono security definer; l'anonimo esegue solo le tre dell'agente, nessuno il punto d'ingresso", async () => {
   const r = await sql(`select json_agg(json_build_object('f', p.proname, 'def', p.prosecdef, 'sp', coalesce(p.proconfig::text, ''), 'anon', has_function_privilege('anon', p.oid, 'execute'),
       'auth', has_function_privilege('authenticated', p.oid, 'execute'), 'public', has_function_privilege('public', p.oid, 'execute')) order by p.proname)
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'mcp\\_%';`);
-  assert.deepEqual(r.map((x) => x.f), ["mcp_chiave_crea", "mcp_chiave_revoca", "mcp_chiavi_mie", "mcp_crea_progetto"]);
+  assert.deepEqual(r.map((x) => x.f), ["mcp_chiave_apri", "mcp_chiave_crea", "mcp_chiave_revoca", "mcp_chiavi_mie", "mcp_crea_progetto", "mcp_elenco", "mcp_leggi"]);
+  const agente = ["mcp_crea_progetto", "mcp_elenco", "mcp_leggi"];
   for (const x of r) {
     assert.equal(x.def, true, x.f + " security definer");
     assert.match(x.sp, /search_path/, x.f + " search_path fisso");
     assert.equal(x.public, false, x.f + " non è di PUBLIC");
-    assert.equal(x.auth, true, x.f + " per authenticated");
-    assert.equal(x.anon, x.f === "mcp_crea_progetto", x.f + " anon");
+    assert.equal(x.auth, x.f !== "mcp_chiave_apri", x.f + " per authenticated");
+    assert.equal(x.anon, agente.includes(x.f), x.f + " anon");
   }
+});
+
+/* ───────────────────────────────────────────────────────────────────────────── lotto 2 (migrazione 0102) */
+const elenco = (chiave, cerca = null) => rpc(env, env.ANON_KEY, "mcp_elenco", { p_chiave: chiave, p_cerca: cerca });
+const leggi = (chiave, id) => rpc(env, env.ANON_KEY, "mcp_leggi", { p_chiave: chiave, p_id: id });
+const conteggio = (k) => sql(`select coalesce(sum(n), 0) from public.mcp_uso where chiave_id = '${k.id}';`);
+async function progettoDi(uid, titolo, data = doc()) {
+  const r = await psql(`insert into public.stageplot_projects (user_id, title, data) values ('${uid}', $t$${titolo}$t$, $d$${JSON.stringify(data)}$d$::jsonb) returning id;`);
+  assert.equal(r.code, 0, r.err);
+  return r.out.trim().split("\n")[0].trim();
+}
+const item = (id, extra = {}) => ({ id, type: "vlnpost", x: 100, y: 200, rot: 90, w: 50, d: 60, label: "Violino " + id, ...extra });
+
+run("0102 D1: una chiave scaduta non entra (crea, elenco, leggi); senza scadenza o con scadenza futura sì", async () => {
+  const a = await account("mcp-d1", s); await abilita(a.uid);
+  const k = await chiave(a);
+  const pid = await progettoDi(a.uid, "Per la scadenza");
+  assert.equal((await crea(k.chiave)).d.ok, true, "senza scadenza");
+  await psql(`update public.mcp_chiavi set scade_il = now() + interval '1 day' where id = '${k.id}';`);
+  assert.equal((await crea(k.chiave)).d.ok, true, "scadenza futura: crea");
+  assert.equal((await elenco(k.chiave)).d.ok, true, "scadenza futura: elenco");
+  assert.equal((await leggi(k.chiave, pid)).d.ok, true, "scadenza futura: leggi");
+  await psql(`update public.mcp_chiavi set scade_il = now() - interval '1 second' where id = '${k.id}';`);
+  for (const [nome, r] of [["crea", await crea(k.chiave)], ["elenco", await elenco(k.chiave)], ["leggi", await leggi(k.chiave, pid)]]) {
+    assert.deepEqual([r.d.ok, r.d.errore], [false, "chiave_non_valida"], "scaduta: " + nome);
+  }
+  const m = await rpc(env, a.tok, "mcp_chiavi_mie", {});
+  assert.ok(!JSON.stringify(m.d).includes("scade_il"), "nessuna interfaccia: l'elenco delle chiavi non cambia");
+});
+
+run("0102 D4: `_v` che non è un intero piccolo → documento_non_valido, e la richiesta resta contata (nessuna eccezione, nessuna transazione annullata)", async () => {
+  const a = await account("mcp-d4", s); await abilita(a.uid);
+  const k = await chiave(a);
+  const cattivi = ["cinque", "5.5", 5.5, true, null, [5], { n: 5 }, 12345, -1, 1e3 + 0.1, "7", 99999999999];
+  let n = 0;
+  for (const v of cattivi) {
+    const r = await crea(k.chiave, "Con _v storto", doc({ _v: v }));
+    n++;
+    assert.deepEqual([r.d.ok, r.d.errore], [false, "documento_non_valido"], "_v = " + JSON.stringify(v) + " → " + JSON.stringify(r.d));
+  }
+  assert.equal(await conteggio(k), n, "ogni richiesta rifiutata è contata in mcp_uso");
+  assert.equal(await sql(`select count(*) from public.stageplot_projects where user_id = '${a.uid}';`), 0);
+  for (const v of [1, 5, 9999]) assert.equal((await crea(k.chiave, "ok " + v, doc({ _v: v }))).d.ok, true, "_v = " + v);
+  const senza = doc(); delete senza._v;
+  const rs = await crea(k.chiave, "senza _v", senza);
+  assert.equal(rs.d.ok, true, "senza `_v` si usa 5 come prima");
+  assert.equal(await sql(`select schema_version from public.stageplot_projects where id = '${rs.d.id}';`), 5);
+});
+
+run("0102: elenco: solo i progetti vivi di chi ha la chiave, non il Cestino, non quelli di B; la ricerca è testo semplice; al massimo 50", async () => {
+  const a = await account("mcp-e1", s); await abilita(a.uid);
+  const b = await account("mcp-e2", s); await abilita(b.uid);
+  const ka = await chiave(a);
+  const p1 = await progettoDi(a.uid, "Quartetto di prova");
+  const p2 = await progettoDi(a.uid, "Orchestra 100% sinfonica");
+  const p3 = await progettoDi(a.uid, "Orchestra 100x sinfonica");
+  const cestino = await progettoDi(a.uid, "Nel Cestino");
+  await psql(`update public.stageplot_projects set deleted_at = now() where id = '${cestino}';`);
+  const dib = await progettoDi(b.uid, "Progetto di B");
+  const r = await elenco(ka.chiave);
+  assert.equal(r.d.ok, true, JSON.stringify(r.d));
+  const ids = r.d.progetti.map((x) => x.id).sort();
+  assert.deepEqual(ids, [p1, p2, p3].sort(), "solo i vivi di A");
+  assert.ok(!ids.includes(cestino) && !ids.includes(dib));
+  assert.equal(r.d.totale, 3);
+  assert.deepEqual(Object.keys(r.d.progetti[0]).sort(), ["aggiornato_il", "bloccato", "creato_il", "id", "titolo"]);
+  const c1 = await elenco(ka.chiave, "quartetto");
+  assert.deepEqual(c1.d.progetti.map((x) => x.id), [p1], "ricerca senza distinzione di maiuscole");
+  const c2 = await elenco(ka.chiave, "100%");
+  assert.deepEqual(c2.d.progetti.map((x) => x.id), [p2], "il % della ricerca non è un jolly");
+  const c3 = await elenco(ka.chiave, "100_");
+  assert.equal(c3.d.progetti.length, 0, "il _ della ricerca non è un jolly");
+  assert.equal((await elenco(ka.chiave, "Progetto di B")).d.progetti.length, 0, "i progetti di B non si trovano nemmeno cercandoli");
+  await psql(`insert into public.stageplot_projects (user_id, title, data) select '${a.uid}', 'massa ' || g, '{"_doc":1}'::jsonb from generate_series(1, 60) g;`);
+  const molti = await elenco(ka.chiave);
+  assert.equal(molti.d.progetti.length, 50, "al massimo 50");
+  assert.equal(molti.d.totale, 63, "il totale dice quanti sono davvero");
+  const date = molti.d.progetti.map((x) => x.aggiornato_il);
+  assert.deepEqual(date, [...date].sort().reverse(), "dal più recente");
+});
+
+run("0102: leggi: campi del progetto e degli elementi; mai share_token, contatti, pdfHeader, note, planimetria, luogo, canali", async () => {
+  const a = await account("mcp-l1", s); await abilita(a.uid);
+  const ka = await chiave(a);
+  const d = doc();
+  const st = d.variants[0].state;
+  st.items = [item("i1", { sedia: true, leggio: false, nota: "NOTA-SEGRETA", contatto: "CONTATTO-SEGRETO", extra: { x: 1 } }), item("i2", { type: "astamic", label: "Mic" })];
+  Object.assign(st, { luogo: "LUOGO-SEGRETO", pdfHeader: { cliente: "PDFHEADER-SEGRETO" }, notes: "NOTE-SEGRETE", planimetria: { pdf: "PLANIMETRIA-SEGRETA" },
+    contacts: [{ nome: "CONTATTO-SEGRETO" }], inputs: [{ nome: "CANALE-SEGRETO" }], titolo: "TITOLO-STATO" });
+  d.contatti = "CONTATTI-DOC-SEGRETI";
+  const pid = await progettoDi(a.uid, "Progetto da leggere", d);
+  await psql(`update public.stageplot_projects set share_token = 'TOKEN-CONDIVISIONE-SEGRETO', thumbnail = 'MINIATURA-SEGRETA' where id = '${pid}';`);
+  const r = await leggi(ka.chiave, pid);
+  assert.equal(r.d.ok, true, JSON.stringify(r.d));
+  const tutto = JSON.stringify(r.d);
+  for (const veleno of ["SEGRET", "TOKEN", "share_token", "pdfHeader", "planimetria", "contatt", "thumbnail", "MINIATURA", "TITOLO-STATO"]) {
+    assert.ok(!tutto.toLowerCase().includes(veleno.toLowerCase()), "non deve uscire: " + veleno);
+  }
+  assert.deepEqual(Object.keys(r.d).sort(), ["aggiornato_il", "bloccato", "id", "ok", "scene", "titolo"]);
+  assert.equal(r.d.id, pid); assert.equal(r.d.titolo, "Progetto da leggere"); assert.equal(r.d.bloccato, false);
+  assert.equal(r.d.scene.length, 1);
+  const sc = r.d.scene[0];
+  assert.deepEqual([sc.id, sc.nome, sc.palco, sc.elementi_totali], ["v1", "Scena 1", { w: 1000, d: 800 }, 2]);
+  assert.deepEqual(sc.elementi[0], { id: "i1", tipo: "vlnpost", etichetta: "Violino i1", x: 100, y: 200, rot: 90, w: 50, d: 60, sedia: true, leggio: false });
+  assert.equal(sc.elementi[1].tipo, "astamic");
+});
+
+run("0102: leggi: il progetto di B, uno nel Cestino e uno inesistente rispondono tutti `non_trovato`", async () => {
+  const a = await account("mcp-l2", s); await abilita(a.uid);
+  const b = await account("mcp-l3", s); await abilita(b.uid);
+  const ka = await chiave(a);
+  const dib = await progettoDi(b.uid, "Segreto di B");
+  const cest = await progettoDi(a.uid, "Cestinato");
+  await psql(`update public.stageplot_projects set deleted_at = now() where id = '${cest}';`);
+  const vivo = await progettoDi(a.uid, "Vivo");
+  assert.equal((await leggi(ka.chiave, vivo)).d.ok, true);
+  const esiti = [await leggi(ka.chiave, dib), await leggi(ka.chiave, cest), await leggi(ka.chiave, "00000000-0000-4000-8000-000000000000")];
+  for (const r of esiti) assert.deepEqual(r.d, { ok: false, errore: "non_trovato" });
+  assert.ok(!JSON.stringify(esiti).includes("Segreto"));
+});
+
+run("0102: leggi: documento vecchio (stato nudo), campi di tipo sbagliato e testi lunghi non fanno eccezioni; 300 elementi al massimo, 20 scene", async () => {
+  const a = await account("mcp-l4", s); await abilita(a.uid);
+  const ka = await chiave(a);
+  const nudo = await progettoDi(a.uid, "Vecchio", { _v: 3, stage: { w: 900, d: 700 }, items: [item("n1")] });
+  const rn = await leggi(ka.chiave, nudo);
+  assert.equal(rn.d.ok, true, JSON.stringify(rn.d));
+  assert.deepEqual([rn.d.scene.length, rn.d.scene[0].palco, rn.d.scene[0].elementi[0].id], [1, { w: 900, d: 700 }, "n1"]);
+  const strano = await progettoDi(a.uid, "Strano", { _doc: 1, variants: [{ id: 7, name: 5, state: { stage: "x", items: [1, "a", null, { id: {}, type: 5, label: 7, x: "1", y: [2], rot: null, w: true, sedia: "si" }] } }, "x", 5] });
+  const rs = await leggi(ka.chiave, strano);
+  assert.equal(rs.d.ok, true, JSON.stringify(rs.d));
+  assert.deepEqual(rs.d.scene, [{ id: "7", elementi_totali: 1, elementi: [{}] }], "i campi di tipo sbagliato spariscono, nessun errore");
+  const lunghi = await progettoDi(a.uid, "T".repeat(100), { _doc: 1, variants: [{ id: "x".repeat(200), name: "n".repeat(300), state: { items: [item("e", { label: "L".repeat(500), type: "t".repeat(500) })] } }] });
+  const rl = await leggi(ka.chiave, lunghi);
+  const sl = rl.d.scene[0];
+  assert.deepEqual([sl.id.length, sl.nome.length, sl.elementi[0].etichetta.length, sl.elementi[0].tipo.length], [40, 80, 80, 60]);
+  const tanti = await progettoDi(a.uid, "Tanti", { _doc: 1, variants: Array.from({ length: 20 }, (_, i) => ({ id: "v" + i, name: "s" + i, state: { items: i === 0 ? Array.from({ length: 450 }, (_, j) => item("e" + j)) : [] } })) });
+  const rt = await leggi(ka.chiave, tanti);
+  assert.equal(rt.d.scene.length, 20);
+  assert.deepEqual([rt.d.scene[0].elementi.length, rt.d.scene[0].elementi_totali], [300, 450], "300 elementi, ma il totale dice la verità");
+  assert.equal(rt.d.scene[0].elementi[299].id, "e299", "i primi 300, nell'ordine del documento");
+});
+
+run("0102: chiave revocata, inventata o di un account non più abilitato non vede l'elenco né legge; ogni richiesta conta nella frequenza", async () => {
+  const a = await account("mcp-l5", s); await abilita(a.uid);
+  const k1 = await chiave(a, "da revocare"), k2 = await chiave(a, "da disabilitare"), k3 = await chiave(a, "per i limiti");
+  const pid = await progettoDi(a.uid, "Mio");
+  assert.equal((await elenco(k1.chiave)).d.ok, true);
+  await rpc(env, a.tok, "mcp_chiave_revoca", { p_id: k1.id });
+  for (const r of [await elenco(k1.chiave), await leggi(k1.chiave, pid)]) assert.deepEqual([r.d.ok, r.d.errore], [false, "chiave_non_valida"], "revocata");
+  for (const c of [null, "", "spk_corta", "spk_" + "0".repeat(64)]) {
+    for (const r of [await elenco(c), await leggi(c, pid)]) assert.deepEqual([r.d.ok, r.d.errore], [false, "chiave_non_valida"], String(c));
+  }
+  await psql(`delete from public.mcp_abilitati where user_id = '${a.uid}';`);
+  for (const r of [await elenco(k2.chiave), await leggi(k2.chiave, pid)]) assert.deepEqual([r.d.ok, r.d.errore], [false, "chiave_non_valida"], "non più abilitato");
+  await abilita(a.uid);
+  await elenco(k3.chiave); await leggi(k3.chiave, pid); await leggi(k3.chiave, "00000000-0000-4000-8000-000000000000");
+  assert.equal(await conteggio(k3), 3, "elenco, lettura e lettura non trovata sono tutte contate");
+  // 58 già usate nel minuto: elenco = 59ª (passa), lettura = 60ª (passa, errore vuoto), elenco = 61ª (fermata)
+  const q = await psql(`begin;
+    insert into public.mcp_uso (chiave_id, minuto, n) values ('${k3.id}', date_trunc('minute', now()), 58) on conflict (chiave_id, minuto) do update set n = 58;
+    select public.mcp_elenco('${k3.chiave}')->>'ok';
+    select coalesce(public.mcp_leggi('${k3.chiave}', '${pid}')->>'errore', 'nessuno');
+    select public.mcp_elenco('${k3.chiave}')->>'errore';
+    rollback;`);
+  assert.equal(q.code, 0, q.err);
+  assert.deepEqual(q.out.trim().split("\n").filter((l) => l && !/^(BEGIN|INSERT|ROLLBACK)/.test(l)), ["true", "nessuno", "troppe_richieste"], "60 al minuto anche per elenco e lettura");
 });

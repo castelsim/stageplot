@@ -49770,7 +49770,7 @@ function agenteDisegnaElenco(){
           if(!b.__sicuro){ b.__sicuro=true; b.textContent=uiT("agente.revocaSicuro"); b.style.color="var(--danger)"; return; }   /* due tocchi, senza finestre del browser */
           b.disabled=true;
           window.__cloud.agente.revoca(c.id, function(r){
-            if(r&&r.ok){ agenteMsg(uiT("agente.revocataOk")); } else { agenteMsg(uiT("agente.errore"), true); }
+            if(r&&r.ok){ agenteDopoRevoca(document.getElementById("agChiave"), c.id); agenteMsg(uiT("agente.revocataOk")); } else { agenteMsg(uiT("agente.errore"), true); }
             agenteDisegnaElenco();
           });
         });
@@ -49779,6 +49779,11 @@ function agenteDisegnaElenco(){
       host.appendChild(riga);
     });
   });
+}
+/* D5 (21/12): se si revoca la chiave appena generata, il riquadro «La tua chiave» (chiave e comando) non deve restare a video. `box` = #agChiave. */
+function agenteDopoRevoca(box, idRevocato){
+  if(!box || !box.getAttribute || String(box.getAttribute("data-chiave-id")||"")!==String(idRevocato||"")) return false;
+  box.innerHTML=""; box.removeAttribute("data-chiave-id"); return true;
 }
 function agenteGenera(){
   var A=window.__cloud.agente, nome=(document.getElementById("agNome")||{}).value||"", btn=document.getElementById("agGenera");
@@ -49795,6 +49800,7 @@ function agenteGenera(){
       '<button id="agCopia" type="button" class="btn primary">'+esc(uiT("agente.copia"))+'</button></div>'+
       '<div style="font-size:12px;color:var(--text-2);margin:10px 0 4px">'+esc(uiT("agente.comandoTitolo"))+'</div>'+
       '<code style="display:block;font-size:12px;padding:8px 10px;border-radius:7px;background:var(--surface);border:1px solid var(--border);overflow-wrap:anywhere;white-space:pre-wrap">'+esc(cmd)+'</code></div>';
+    if(r.id) box.setAttribute("data-chiave-id", String(r.id));   /* quale chiave mostra il riquadro (D5) */
     var val=document.getElementById("agChiaveVal"); val.value=r.chiave;
     val.addEventListener("focus", function(){ val.select(); });
     document.getElementById("agCopia").addEventListener("click", function(){
