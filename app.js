@@ -49782,7 +49782,7 @@ function agenteDisegnaElenco(){
 }
 /* D5 (21/12): se si revoca la chiave appena generata, il riquadro «La tua chiave» (chiave e comando) non deve restare a video. `box` = #agChiave. */
 function agenteDopoRevoca(box, idRevocato){
-  if(!box || !box.getAttribute || String(box.getAttribute("data-chiave-id")||"")!==String(idRevocato||"")) return false;
+  if(!box || !box.getAttribute || !idRevocato || String(box.getAttribute("data-chiave-id")||"")!==String(idRevocato)) return false;
   box.innerHTML=""; box.removeAttribute("data-chiave-id"); return true;
 }
 function agenteGenera(){
