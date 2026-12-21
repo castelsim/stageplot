@@ -278,6 +278,41 @@ scenari.cestino = async () => {
   await apriDaZero(A); await tocca(A);
   ok(nRighe(db) === 2 && !(await A.evaluate(() => !!document.getElementById("cestinoBar"))), "dopo la scelta, riaprire non ricrea e la barra non c'è più (" + nRighe(db) + ")");
   await ctx.close();
+
+  /* C1 (rilettura Opus 21/12): il progetto è stato ripristinato altrove (altro dispositivo o elenco «Progetti») mentre il documento locale era staccato */
+  console.log("CESTINO-d: ripristinato altrove, riapertura da zero → niente barra falsa, nessuna riga nuova, il progetto si riapre, modifiche locali in un punto di recupero");
+  db = new Db(); db.seed("Prova", 2); ctx = await contesto(db); A = await scheda(ctx, "A", 2);
+  db.esterno({ deleted_at: "2026-12-21T20:51:00Z" }); await tocca(A);   /* A: 3 elementi locali, cloud: 2 */
+  ok(await A.evaluate(() => !!document.getElementById("cestinoBar")), "prima del ripristino la barra «nel Cestino» c'è");
+  db.esterno({ deleted_at: null });
+  await A.goto("https://stageplot.it/app/", { waitUntil: "load" });
+  await A.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 });
+  /* l'apertura del progetto vero può chiedere conferma (documento con modifiche): si risponde «Apri» come l'utente */
+  try { await rispondi(A, "ok", 6000); } catch (e) {}
+  await dorme(2500);
+  const d = await A.evaluate(() => ({ barra: !!document.getElementById("cestinoBar"), n: state.items.length, versioni: (function () { try { return JSON.parse(localStorage.getItem("stageplot_versions") || "[]").map((v) => v.name); } catch (e) { return []; } })(), marc: (function () { try { return !!JSON.parse(localStorage.getItem("stageplot_v1") || "{}")._local.cestinoId; } catch (e) { return "err"; } })() }));
+  ok(!d.barra, "nessuna barra «nel Cestino» falsa");
+  ok(nRighe(db) === 1, "nessuna riga nuova (" + nRighe(db) + ")");
+  ok(d.n === 2, "il progetto ripristinato si è riaperto (2 elementi dal cloud, " + d.n + ")");
+  ok(d.versioni.some((v) => /Prima del ripristino dal Cestino|Prima di aprire/i.test(v)), "le modifiche locali stanno in un punto di recupero: " + JSON.stringify(d.versioni).slice(0, 100));
+  ok(d.marc === false, "il marcatore nel documento locale è caduto");
+  await tocca(A);
+  ok(nRighe(db) === 1 && db.nItems() === 3, "una modifica successiva aggiorna il progetto vero, non ne crea uno nuovo (righe " + nRighe(db) + ", elementi " + db.nItems() + ")");
+  await ctx.close();
+
+  /* C3: «eliminato per sempre» è l'unica uscita automatica dal blocco */
+  console.log("CESTINO-e: eliminato per sempre mentre il documento era staccato → riapertura da zero: niente barra, marcatore tolto, la modifica successiva crea 1 riga");
+  db = new Db(); db.seed("Prova", 2); ctx = await contesto(db); A = await scheda(ctx, "A", 2);
+  db.esterno({ deleted_at: "2026-12-21T20:51:00Z" }); await tocca(A);
+  ok(await A.evaluate(() => !!document.getElementById("cestinoBar")), "prima la barra c'è");
+  db.rows = [];   /* retention-purge o «Elimina per sempre»: la riga non esiste più */
+  await apriDaZero(A);
+  const e = await A.evaluate(() => ({ barra: !!document.getElementById("cestinoBar"), marc: (function () { try { return !!JSON.parse(localStorage.getItem("stageplot_v1") || "{}")._local.cestinoId; } catch (e) { return "err"; } })() }));
+  ok(!e.barra && e.marc === false, "barra assente e marcatore tolto (" + JSON.stringify(e) + ")");
+  ok(nRighe(db) === 0, "la riapertura da sola non crea righe (" + nRighe(db) + ")");
+  await tocca(A);
+  ok(nRighe(db) === 1, "la modifica successiva crea 1 progetto nuovo (" + nRighe(db) + ")");
+  await ctx.close();
 };
 
 const scelti = process.argv.slice(2).filter((a) => scenari[a]); const lista = scelti.length ? scelti : Object.keys(scenari);

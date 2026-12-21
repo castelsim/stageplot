@@ -35333,7 +35333,7 @@ var START_MODELS = [["acoustic","Acustico"],["band","Band"],["jazzcombo","Jazz"]
    NUOVO) così l'autosave non sovrascrive il progetto cloud che era aperto. Stessa logica di "Nuovo" (bNew). */
 function detachCloudDoc(epochAlreadyChanged){
   if(!epochAlreadyChanged) bumpDocumentEpoch();
-  window.__bootCloudMeta=true; window.__bootCloudId=null; window.__bootCloudRev=null;
+  window.__bootCloudMeta=true; window.__bootCloudId=null; window.__bootCloudRev=null; window.__bootCestinoId=null;
   window.__bootCloudSig=null; window.__bootContentSig=null; window.__bootCloudPending=false; window.__bootCloudSigKnown=true; window.__bootVenueUnavailable=false;
   try{ localStorage.removeItem(LS_KEY+"_cloudid"); localStorage.removeItem(LS_KEY+"_cloudrev"); }catch(_e){}
   try{ if(window.__cloud && window.__cloud.setCurrentId) window.__cloud.setCurrentId(null); }catch(_e){}
@@ -55866,6 +55866,18 @@ function maybeAskStageSize(explicit){
       window.flushCloudAutosave(function(ok){ toast(ok?uiT("lista.nuovoCreato"):"Salvataggio non riuscito. Riprova.", !ok); loadProjects(); });
     });
   }
+  /* C1 (rilettura 21/12): il progetto di cui il documento è staccato NON è più nel Cestino (ripristinato dall'elenco «Progetti» o da un altro dispositivo).
+     La barra «nel Cestino» sarebbe falsa e l'INSERT resterebbe bloccato per sempre (salvataggi solo locali, in silenzio). Stessa strada di «Ripristina» della barra:
+     punto di recupero locale con le modifiche, poi si riapre il progetto vero. Il marcatore cade da solo all'apertura (cambia l'epoca): fino ad allora l'INSERT resta vietato. */
+  function cestinoRipristinatoAltrove(id){
+    if(!cestinoDocAttivo() || cloudCestinoDoc.id!==id) return;
+    cestinoBarraTogli();
+    var backed=false;
+    try{ backed=typeof saveVersion==="function" && saveVersion("Prima del ripristino dal Cestino "+new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}),true); }catch(e){}
+    if(!backed){ toast("Impossibile creare il punto di recupero locale. Libera spazio nel browser prima di riaprire il progetto.",true); return; }
+    if(window.__markCloudClean) window.__markCloudClean();
+    openProject(id);
+  }
   function documentoNelCestino(id, msg){
     detachCloudDoc(); if(window.__markCloudClean) window.__markCloudClean();
     cloudCestinoDoc={id:id, epoch:(window.__docEpoch||0)};
@@ -55954,6 +55966,7 @@ function maybeAskStageSize(explicit){
       if(!r.data || !r.data.length){ toast(uiT("lista.cestinoNonRiuscito"),true); loadProjects(); return; }
       cloudFiltro=""; toast(uiT("lista.ripristinato")); loadProjects();
       if(typeof dopo==="function") dopo();
+      else if(cestinoDocAttivo() && cloudCestinoDoc.id===id) cestinoRipristinatoAltrove(id);   /* ripristinato dall'elenco: il documento staccato da questo progetto si riallinea (C1) */
     }, function(){ toast("Ripristino non riuscito. Riprova.",true); });
   }
   /* L'unica cancellazione definitiva rimasta: si raggiunge solo da una riga del Cestino. */
@@ -56501,6 +56514,7 @@ function maybeAskStageSize(explicit){
         sb.from("stageplot_projects").select("id,deleted_at").eq("id",cid).maybeSingle().then(function(r){
           if(seq!==authReconcileSeq || !cestinoDocAttivo() || cloudCestinoDoc.epoch!==cep) return;
           if(r && !r.error && !r.data){ cloudCestinoDoc=null; cestinoBarraTogli(); try{ persistLocalState(); }catch(_e){} return; }   /* eliminato per sempre: il documento può nascere nuovo */
+          if(r && !r.error && r.data && !r.data.deleted_at){ cestinoRipristinatoAltrove(cid); return; }   /* ripristinato altrove: niente barra falsa, si riapre il progetto (C1) */
           if(!cestinoBarra) cestinoBarraMostra();
         },function(){ if(!cestinoBarra) cestinoBarraMostra(); });
         return;
