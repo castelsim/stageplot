@@ -9878,7 +9878,7 @@ function setDocState(mode){
       if(el.style) el.style.minWidth=(/\bdc-min\b/.test(el.className) && dcMinPx) ? dcMinPx+"px" : "";
     }catch(_e){}
     el.title=tip||el.textContent||""; }   /* la pastiglia ha una larghezza massima: la frase intera sta nel title */
-  if(elM){ elM.className=cls+" doc-chip-m"; elM.innerHTML=htmlM; elM.hidden=false; elM.title=(mode==="offline-warn") ? uiT("docState.tipLocaleTel") : ""; }
+  if(elM){ elM.className=cls+" doc-chip-m"; elM.innerHTML=htmlM.replace(/^(<svg[\s\S]*?<\/svg>)?([\s\S]*)$/, function(_,s,tx){ return (s||"")+(tx?'<span class="dc-t">'+tx+'</span>':""); });   /* UI-03 (20/12): il testo in uno <span> suo, come in desktop: dentro un contenitore flex un testo nudo non prende mai i puntini e si tagliava a metà lettera */ elM.hidden=false; elM.title=(mode==="offline-warn") ? uiT("docState.tipLocaleTel") : ""; }
 }
 window.setDocState=setDocState;
 /* Che cosa dice la pastiglia quando il progetto è bloccato (lucchetto messo qui o da un altro
@@ -13967,14 +13967,42 @@ function adattaPalcoCalcola(items, W0, D0, W, D){
 }
 /* Applica al progetto aperto. nuovaScena (default consigliato): l'originale resta com'era in un'altra scena.
    Un solo save() = un solo passo di Annulla. */
+/* ═══ ADATTA PALCO: CHI GUARDAVA IL PODIO CONTINUA A GUARDARLO (20/12/2026, audit UI-02 (c)) ═══
+   `adattaPalcoApplica` sposta le postazioni ma non tocca `rot`: in una sinfonica su un palco 12×8 gli archi alle estremità del ventaglio finivano a
+   fino a 63° dal podio (5 su 40, e 2 su 26 in «Orchestra e coro» su 17×7). Prima dello spostamento si segnano i musicisti che guardavano il podio
+   (a meno di 10° dalla direzione del podio, come li mette il generatore: `rotTo`), dopo si rimette la rotazione verso il podio dalla posizione nuova.
+   Chi non guardava il podio (voce al pubblico, tastiera a 180°, rotazione scelta a mano) non si tocca: si cambia SOLO dove l'intenzione era chiara.
+   Senza podio non fa niente. */
+function adattaRotVersoPodio(it, px, py){ return Math.atan2(it.x-px, -(it.y-py))*180/Math.PI; }
+function adattaMiratiAlPodio(items){
+  var pod=null; (items||[]).forEach(function(i){ if(!pod && i.type==="podio") pod=i; });
+  if(!pod) return null;
+  var lista=[];
+  (items||[]).forEach(function(it){
+    if(it===pod || it.type==="direttore" || it.type==="podio" || it.rackId || it.avvertenza) return;
+    var b; try{ b=orientBase(it); }catch(e){ b=null; } if(b!==0) return;   /* solo chi di serie guarda il pubblico a rot 0: base 180 (tastiere) e accessori restano fuori */
+    var a0=adattaRotVersoPodio(it,pod.x,pod.y);
+    if(Math.abs(monGradi((it.rot||0)-a0))<=10) lista.push({it:it, a0:a0});   /* si ricorda l'angolo di prima: la rotazione segue la VARIAZIONE (le file dritte di legni e ottoni, a 0° con qualche grado di scarto, non scattano verso il podio) */
+  });
+  return { pod:pod, lista:lista };
+}
+function adattaRimiraAlPodio(m){
+  if(!m) return;
+  m.lista.forEach(function(e){
+    var it=e.it, g=Math.round(monGradi((it.rot||0)+(adattaRotVersoPodio(it,m.pod.x,m.pod.y)-e.a0))/5)*5; if(g===-180) g=180;
+    if(g!==monGradi(it.rot||0)){ it.rot=g; delete it.orOk; }
+  });
+}
 function adattaPalcoApplica(W, D, nuovaScena){
   W=Math.max(100,Math.round(W)); D=Math.max(100,Math.round(D));
   var daScena=activeVar;
   if(nuovaScena && typeof createVariant==="function") createVariant("Palco "+adattaM(W)+" × "+adattaM(D)+" m");
   var W0=state.stage.w, D0=state.stage.d;
   var R=adattaPalcoCalcola(state.items, W0, D0, W, D);
+  var _mirati=adattaMiratiAlPodio(state.items);   /* chi guardava il podio PRIMA di spostarsi (20/12: archi in fondo a 63° dal podio) */
   (state.items||[]).forEach(function(it){ var p=R.pos[it.id]; if(!p) return;
     it.x=p.x; it.y=p.y; if(p.w!=null) it.w=p.w; if(p.d!=null) it.d=p.d; });
+  adattaRimiraAlPodio(_mirati);
   var h=(stageBlocks()[0]||{}).h;
   state.stage={ w:W, d:D, blocks:[h?{x:0,y:0,w:W,d:D,h:h}:{x:0,y:0,w:W,d:D}] };
   if(state.printFrame) state.printFrame=null;   /* l'area di stampa era misurata sul palco di prima */
@@ -23373,7 +23401,7 @@ function auditEngine(){
   /* DOVE GUARDA CHI SUONA (15/11/2026): livello «nota» (si legge nel pannello e nel conteggio «cose da guardare», non toglie punti,
      non entra in nessun PDF, non ferma l'esportazione). Una domanda, non un errore: «È giusto così» la chiude per quell'elemento. */
   (function(){
-    var L=orientDaRivedere(); if(!L.length) return;
+    var L=orientDaRivedere().filter(function(x){ return !x.att; }); if(!L.length) return;
     var its=L.map(function(x){ return x.it; });
     var nome=function(it){ return String(it.label||"").trim() || TYPES[it.type].nome; };
     var suona=function(it){ return (USA_DA_PIU_Y[it.type] || OR_PIU_Y_EXTRA[it.type]) ? "Chi suona «"+nome(it)+"»" : "«"+nome(it)+"»"; };
@@ -23382,6 +23410,20 @@ function auditEngine(){
     else msg=L.length+" musicisti guardano il fondale o una quinta ("+its.slice(0,3).map(nome).join(", ")+(its.length>3?"…":"")+"): è giusto?";
     add("nota", msg, "Palco", "Chi suona di solito guarda il pubblico, o il centro del palco se sta di lato. Se è voluto, «È giusto così» lo ricorda.",
         {label:(L.length===1?"Giralo verso il pubblico":"Giralli verso il pubblico"), run:function(){ orientGira(L); }}, "orientamento",
+        {label:"È giusto così", run:function(){ orientGiustoCosi(L); }},
+        {label:"Mostra", run:function(){ auditFixMostraDoppioni(its); }});
+  })();
+  /* DIRETTORE E MICROFONI D'INSIEME (20/12/2026): stesso livello «nota» e stessa chiusura, avviso suo (si legge dopo quello dei musicisti). */
+  (function(){
+    var L=orientDaRivedere().filter(function(x){ return x.att; }); if(!L.length) return;
+    var its=L.map(function(x){ return x.it; });
+    var dir=L.filter(function(x){ return x.att==="direttore"; }).length, mic=L.length-dir;
+    var nome=function(it){ return String(it.label||"").trim() || TYPES[it.type].nome; };
+    var msg;
+    if(L.length===1) msg=(dir ? "Il direttore dà le spalle ai musicisti" : "«"+nome(L[0].it)+"» ha il microfono rivolto lontano da chi canta o suona")+": è giusto?";
+    else msg=L.length+" elementi sono rivolti dalla parte sbagliata ("+(dir?"il direttore":"")+(dir&&mic?" e ":"")+(mic?mic+(mic===1?" microfono":" microfoni"):"")+"): è giusto?";
+    add("nota", msg, "Palco", "Il direttore guarda i musicisti; il microfono d'insieme ha la capsula verso chi riprende. Se è voluto, «È giusto così» lo ricorda.",
+        {label:(L.length===1?"Giralo verso i musicisti":"Giralli"), run:function(){ orientGira(L); }}, "orientamento",
         {label:"È giusto così", run:function(){ orientGiustoCosi(L); }},
         {label:"Mostra", run:function(){ auditFixMostraDoppioni(its); }});
   })();
@@ -34695,6 +34737,17 @@ function orientaInsieme(out){
     }
     if(v) o.rot=orientaRot(o.type, v[0], v[1]);
   });
+  /* POCHI CORISTI (20/12/2026, nota della rilettura #336): con 2-6 coristi tutti al centro le aste «Coro L» e «Coro R», ai lati (±260 cm), si giravano quasi
+     di lato (±110-125°) per puntare quel mucchietto. L'asta laterale guarda dritto davanti come la centrale, al massimo 35° verso l'interno: con un coro pieno
+     (24-28 voci) le tre aste sono comunque a 180 e non cambia niente. */
+  if(mics.length>2){
+    var cen=mics.reduce(function(b,m){ return Math.abs(m.x)<Math.abs(b.x) ? m : b; }, mics[0]);
+    mics.forEach(function(m){
+      if(m===cen || m.rot==null) return;
+      var d=((m.rot-cen.rot)%360+540)%360-180;
+      if(Math.abs(d)>35){ var g=cen.rot+(d>0?35:-35); g=Math.round(g/5)*5; m.rot=((g%360)+540)%360-180; if(m.rot===-180) m.rot=180; }
+    });
+  }
   return out;
 }
 function buildCoroOut(){
@@ -34886,6 +34939,15 @@ function buildOrchCoroOut(){
   var m=measureOrchestraOut(out), back=m.minY-30;
   out.push({type:"pedanacoro", x:0, y:back-75, w:820, d:150, label:"Coro — Soprani / Contralti"});
   out.push({type:"pedanacoro", x:0, y:back-225, w:820, d:150, label:"Coro — Tenori / Bassi"});
+  /* Il coro va DISEGNATO (Simone, 20/12/2026: «il coro va disegnato»): prima i gradoni stavano vuoti e le giraffe «Coro» puntavano il nulla.
+     24 coristi (6 per sezione, 12 per gradone, a 64 cm come nel generatore del coro: stanno nei 820 di gradone); chi lo importa ne cambia il numero.
+     Prima il gradone di DIETRO (T/B), poi quello davanti (S/C): a parità di profondità (fuori dal palco `profE` vale 0 per tutti) e nei progetti senza
+     ordineAuto vince l'ordine di inserimento, e chi sta davanti deve stare sopra (rilettura del merge #339 su #337, test «Profondità 11»). */
+  [ [back-225, [["T",false],["B",false]]], [back-75, [["S",true],["C",true]]] ].forEach(function(r){
+    var cs=[]; r[1].forEach(function(sec){ for(var i=1;i<=6;i++) cs.push({lbl:sec[0]+" "+i, donna:sec[1]}); });
+    var x0=-(cs.length-1)*64/2;
+    cs.forEach(function(c,i){ out.push({type:"corista", x:Math.round(x0+i*64), y:r[0], rot:0, label:c.lbl, donna:c.donna, micMode:"pano"}); });
+  });
   [-280,0,280].forEach(function(x,i){ out.push({type:"giraffa", x:x, y:back+25, rot:0, label:["Coro L","Coro C","Coro R"][i]}); });
   return orientaInsieme(out);   /* le aste puntavano l'orchestra, non il coro (20/12) */
 }
@@ -41018,7 +41080,44 @@ function orientBase(it){
   if(/^mus[A-Z]/.test(ty)) return (schem && DRAW_LOOK[ty]) ? null : 0;
   return null;
 }
+/* ═══ DIRETTORE E MICROFONI TRA LE COSE DA RIVEDERE (20/12/2026, audit UI-02 (d)) ═══
+   `orientDaRivedere()` guardava solo chi suona: su 114 casi dava sempre 0 anche con il direttore di spalle all'orchestra o la giraffa del coro rivolta al fondale.
+   Qui: il direttore deve guardare i musicisti (la bisettrice dell'arco che occupano, come fa il generatore); una giraffa o asta gigante deve avere la capsula verso
+   le sorgenti vicine (coristi e musicisti entro 4,5 m). Si segnala solo l'errore grosso (direttore oltre 60° dall'arco dei musicisti; microfono con le spalle a TUTTE le sorgenti vicine: le aste laterali del coro, a 35-45°,
+   puntano dritto davanti a sé e vanno bene, e una giraffa puntata su un gruppo solo non è uno sbaglio). Stessa chiusura di chi suona: «È giusto così» (`orOk`) e «Giralo» (`verso` = la rotazione giusta). `att` dice cos'è. */
+var OR_ATT_DIR_MAX=60, OR_ATT_MIC_R=450;
+function orientAnalisiAttrezzo(it){
+  if(!it || it.rackId || it.avvertenza) return null;
+  var tipoDir=(it.type==="direttore"), tipoMic=(it.type==="giraffa"||it.type==="astagigante");
+  if(!tipoDir && !tipoMic) return null;
+  var bl=stageBlocks();
+  if(!bl.some(function(b){ return it.x>=b.x && it.x<=b.x+b.w && it.y>=b.y && it.y<=b.y+b.d; })) return null;
+  var rot=monGradi(it.rot||0);
+  if(it.orOk!=null && monGradi(it.orOk-rot)===0) return null;
+  var pts=[];
+  (state.items||[]).forEach(function(o){
+    if(o===it || o.rackId || o.avvertenza || o.type==="direttore" || o.type==="podio") return;
+    if(!(o.type==="corista" || musLayerItem(o.type))) return;
+    if(tipoMic && Math.hypot(o.x-it.x, o.y-it.y)>OR_ATT_MIC_R) return;
+    pts.push([o.x,o.y]);
+  });
+  if(pts.length<(tipoDir?2:1)) return null;
+  var v;
+  if(tipoDir) v=orientaBisettrice(it.x,it.y,pts);
+  else { var cx=0, cy=0; pts.forEach(function(q){ cx+=q[0]; cy+=q[1]; }); v=[cx/pts.length-it.x, cy/pts.length-it.y]; }
+  if(!v || (!v[0] && !v[1])) return null;
+  var ideale=orientaRot(it.type, v[0], v[1]), dev=Math.abs(monGradi(rot-ideale));
+  if(tipoDir){ if(dev<=OR_ATT_DIR_MAX) return null; }
+  else {
+    /* il microfono si segnala SOLO se la capsula dà le spalle a TUTTE le sorgenti vicine (collaudo 20/12, progetto 14: una giraffa puntata di proposito
+       sui tre chitarristi a sinistra, con il coro a destra, non è uno sbaglio): nessuna sorgente entro 90° dall'asse della capsula */
+    var fr=rot*Math.PI/180, fx=-Math.sin(fr), fy=Math.cos(fr);
+    if(pts.some(function(q){ return fx*(q[0]-it.x)+fy*(q[1]-it.y)>0; })) return null;
+  }
+  return {it:it, dev:dev, att:tipoDir?"direttore":"mic", dove:tipoDir?"fuori dall'orchestra":"lontano da chi canta o suona", verso:ideale};
+}
 function orientAnalisi(it){
+  var att=orientAnalisiAttrezzo(it); if(att) return att;
   var base=orientBase(it); if(base===null) return null;
   var bl=stageBlocks();
   if(!bl.some(function(b){ return it.x>=b.x && it.x<=b.x+b.w && it.y>=b.y && it.y<=b.y+b.d; })) return null;
