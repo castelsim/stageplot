@@ -10,11 +10,17 @@
 // letto dà un 503 dopo due minuti, AGENTS §8; oltre il tetto 413) → SDK. La chiave la verifica il database
 // (`mcp_crea_progetto`): se la rifiuta, la risposta diventa 401; se la frequenza è oltre il limite, 429.
 //
+// LOTTO O1 (22/12/2026): accanto alla chiave `spk_…` c'è il TOKEN UTENTE (`Authorization: Bearer <JWT>`, OAuth 2.1 di Supabase Auth, vedi
+// `mcp-oauth.ts`). Con il token utente gli strumenti sono SOLO `tipi_elemento` e `crea_progetto` (elenco/lettura/aggiunta arrivano in O3) e
+// lavorano come l'utente, sotto RLS. Ogni 401 porta `WWW-Authenticate: Bearer resource_metadata="…"` e `GET …/.well-known/oauth-protected-resource`
+// risponde con i metadata RFC 9728. La chiave `spk_…` si comporta come prima.
+//
 // La funzione non ha la service role né altri segreti: solo la chiave pubblica del sito. La chiave `spk_…` non finisce MAI
 // in un log né in una risposta; l'intestazione Authorization non viene nemmeno passata all'SDK.
 import { createMcpHandler, McpServer } from "npm:@modelcontextprotocol/server@2.6.0";
 import { z } from "npm:zod@4.6.7";
 import { leggiCorpoLimitato } from "./corpo-limitato.ts";
+import { type EsitoCrea, type EsitoToken, FORMA_JWT, metadataRisorsa, PERCORSO_METADATA, SFIDA_401, SFIDA_401_CHIAVE, SFIDA_401_TOKEN } from "./mcp-oauth.ts";
 import { CATALOGO, cercaTipi, costruisciDocumento, LIMITI, linkProgetto, pulisciTesto } from "./mcp-documento.ts";
 
 export const MAX_CORPO = 256 * 1024;
@@ -34,7 +40,24 @@ export type EsitoLeggi = {
     elementi?: Record<string, unknown>[];
   }[];
 };
+/** O1: l'ingresso con token utente. Tutto iniettato (rete compresa), così si prova senza rete. */
+export type DepsUtente = {
+  /** `https://<ref>.supabase.co/auth/v1` (primo e unico `authorization_servers` dei metadata) */
+  authServer: string;
+  /** firma, iss, aud, exp, ruolo, sub, client_id ammesso; lancia solo se il JWKS non è raggiungibile (→ 503) */
+  verifica: (token: string) => Promise<EsitoToken>;
+  /** la sessione del token esiste ancora sul server Auth (una revoca da «App collegate» la toglie: il JWT da solo vivrebbe fino a `exp`) */
+  sessioneViva: (token: string) => Promise<boolean>;
+  /** l'account è in `mcp_abilitati` (letto SOTTO RLS con il token dell'utente) */
+  abilitato: (token: string, uid: string) => Promise<boolean>;
+  /** insert in `stageplot_projects` come l'utente (RLS), con le regole di `mcp_crea_progetto` */
+  creaProgetto: (token: string, uid: string, titolo: string, documento: unknown) => Promise<EsitoCrea>;
+};
+type Accesso = { tipo: "chiave"; chiave: string } | { tipo: "utente"; token: string; uid: string };
+
 export type Deps = {
+  /** O1: manca = il token utente non è ammesso (solo la chiave `spk_…`) */
+  utente?: DepsUtente;
   creaProgetto: (chiave: string, titolo: string, documento: unknown) => Promise<EsitoRpc>;
   /** lotto 2: `mcp_elenco` e `mcp_leggi` (json come lo rispondono le RPC) */
   elenco: (chiave: string, cerca: string | null) => Promise<EsitoElenco>;
@@ -49,7 +72,7 @@ const cors = (origin: string | null): Record<string, string> =>
       "Access-Control-Allow-Origin": origin,
       "Access-Control-Allow-Headers": "authorization, content-type, accept, mcp-protocol-version, mcp-method, mcp-name, x-client-info",
       "Access-Control-Allow-Methods": "POST, OPTIONS",
-      "Access-Control-Expose-Headers": "mcp-protocol-version",
+      "Access-Control-Expose-Headers": "mcp-protocol-version, www-authenticate, mcp-session-id",
       "Vary": "Origin",
     }
     : { "Vary": "Origin" };
@@ -86,7 +109,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function erroreRpc(r: { ok?: boolean; errore?: string } | null | undefined, segnali: { rifiutata: boolean; troppe: boolean }, predefinito: string) {
   if (r?.errore === "chiave_non_valida") { segnali.rifiutata = true; return errore("Chiave non valida, scaduta o revocata."); }
   if (r?.errore === "troppe_richieste") { segnali.troppe = true; return errore("Troppe richieste: riprova fra un minuto."); }
-  if (r?.errore === "non_trovato") return errore("Progetto non trovato (non esiste, è nel Cestino o non è di chi ha dato la chiave).");
+  if (r?.errore === "non_trovato") return errore("Progetto non trovato (non esiste, è nel Cestino o non è del tuo account).");
   return errore(predefinito);
 }
 
@@ -119,7 +142,12 @@ const elemento = z.object({
 });
 
 /** Il server MCP di UNA richiesta. `chiave` arriva dall'intestazione e resta qui dentro. */
-function costruisciServer(deps: Deps, chiave: string, segnali: { rifiutata: boolean; troppe: boolean }) {
+function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: boolean; troppe: boolean }) {
+  /** crea il progetto con la strada dell'accesso: RPC con la chiave oppure insert come l'utente (RLS) */
+  const salva = (titolo: string, documento: unknown): Promise<EsitoRpc> =>
+    accesso.tipo === "chiave" ? deps.creaProgetto(accesso.chiave, titolo, documento) : deps.utente!.creaProgetto(accesso.token, accesso.uid, titolo, documento);
+  // la chiave serve solo agli strumenti che passano dalle RPC; con il token utente elenco e lettura arrivano in O3
+  const chiave = accesso.tipo === "chiave" ? accesso.chiave : "";
   const server = new McpServer({ name: "stageplot", version: "1.0.0" });
 
   server.registerTool("tipi_elemento", {
@@ -127,7 +155,7 @@ function costruisciServer(deps: Deps, chiave: string, segnali: { rifiutata: bool
     description: "Elenca le chiavi valide degli elementi che si possono mettere sul palco (strumenti, persone, aste, monitor, pedane, sedie, leggii), " +
       "con misure di serie in cm e opzioni. Chiamalo PRIMA di crea_progetto: le chiavi non si indovinano. Senza `cerca` l'elenco è compatto (chiave, nome, misure, opzioni); con `cerca` (nome, categoria o sinonimo) ogni voce porta anche avvertenze, parti e DI: per batteria, timpani, pianoforti, chitarristi, zona microfonica o testo libero cerca il tipo prima di usarlo.",
     inputSchema: z.object({ cerca: z.string().max(60).optional().describe("parole da cercare, per esempio «violino» o «monitor»") }),
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { title: "Tipi di elemento", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, ({ cerca }) => {
     const tipi = cercaTipi(cerca);
     return testo({ totale: tipi.length, tipi });
@@ -135,7 +163,7 @@ function costruisciServer(deps: Deps, chiave: string, segnali: { rifiutata: bool
 
   server.registerTool("crea_progetto", {
     title: "Crea un progetto",
-    description: "Crea un progetto NUOVO su stageplot.it nell'account di chi ha dato la chiave, con una scena, il palco e al massimo " +
+    description: "Crea un progetto NUOVO su stageplot.it nell'account di chi ti ha collegato (la chiave personale o l'accesso con stageplot.it), con una scena, il palco e al massimo " +
       `${LIMITI.elementi} elementi. Non modifica né cancella nulla di esistente. Risponde con il link che apre il progetto nell'editor: ` +
       "il PDF si scarica da lì. Coordinate in cm; l'origine è l'angolo in alto a sinistra del palco visto dalla platea.",
     inputSchema: z.object({
@@ -144,13 +172,13 @@ function costruisciServer(deps: Deps, chiave: string, segnali: { rifiutata: bool
         .describe(`dimensioni del palco, fra ${LIMITI.palcoMin} e ${LIMITI.palcoMax} cm; se manca 1200×800`),
       elementi: z.array(elemento).max(LIMITI.elementi).optional().describe("gli elementi da posare, uno per strumento o persona"),
     }),
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    annotations: { title: "Crea un progetto", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, async ({ titolo, palco, elementi }) => {
     const c = costruisciDocumento({ titolo, palco, elementi });
     if (!c.ok) return errore("Richiesta non valida: nessun progetto creato.", c.dettagli);
     let r: EsitoRpc;
     try {
-      r = await deps.creaProgetto(chiave, c.titolo, c.documento);
+      r = await salva(c.titolo, c.documento);
     } catch (e) {
       deps.log?.("mcp: errore database: " + (e instanceof Error ? e.name : "?"));
       return errore("Il servizio non risponde in questo momento: riprova fra poco.");
@@ -159,19 +187,21 @@ function costruisciServer(deps: Deps, chiave: string, segnali: { rifiutata: bool
       return testo({
         id: r.id, titolo: r.titolo ?? c.titolo, link: linkProgetto(r.id), elementi_creati: c.creati,
         ...(c.avvisi.length ? { avvisi: c.avvisi } : {}),
-        nota: "Apri il link con l'account di chi ha creato la chiave: il progetto sta nei suoi «I miei progetti».",
+        nota: "Apri il link con il tuo account stageplot.it: il progetto sta in «I miei progetti».",
       });
     }
     if (r?.errore === "chiave_non_valida" || r?.errore === "troppe_richieste") return erroreRpc(r, segnali, "");
     return errore(MESSAGGI_RPC[r?.errore ?? ""] ?? "Il progetto non è stato creato.");
   });
 
+  if (accesso.tipo !== "chiave") return server;   // O1: con il token utente solo tipi_elemento e crea_progetto
+
   server.registerTool("elenco_progetti", {
     title: "Elenco dei progetti",
-    description: "Elenca al massimo 50 progetti dell'account di chi ha dato la chiave (non quelli nel Cestino), dal più recente: id, titolo, date, " +
+    description: "Elenca al massimo 50 progetti dell'account collegato con la chiave personale (non quelli nel Cestino), dal più recente: id, titolo, date, " +
       "se è bloccato e il link che lo apre nell'editor. Con `cerca` filtra per parole del titolo. Sola lettura. " + AVVISO_DATI,
     inputSchema: z.object({ cerca: z.string().max(60).optional().describe("parole da cercare nel titolo (testo semplice)") }),
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { title: "Elenco dei progetti", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, async ({ cerca }) => {
     let r: EsitoElenco;
     try {
@@ -192,11 +222,11 @@ function costruisciServer(deps: Deps, chiave: string, segnali: { rifiutata: bool
 
   server.registerTool("leggi_progetto", {
     title: "Leggi un progetto",
-    description: "Legge un progetto dell'account di chi ha dato la chiave: palco, scene ed elementi (tipo, etichetta, posizione e misure in cm), " +
+    description: "Legge un progetto dell'account collegato con la chiave personale: palco, scene ed elementi (tipo, etichetta, posizione e misure in cm), " +
       "più `aggiornato_il` (serve per le modifiche future). Mai contatti, note, planimetria, canali né link di condivisione. Al massimo 20 scene e " +
       "300 elementi per scena (`elementi_totali` dice quanti ce ne sono). Sola lettura. " + AVVISO_DATI,
     inputSchema: z.object({ id: z.string().describe("id del progetto, da elenco_progetti (formato uuid)") }),
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { title: "Leggi un progetto", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, async ({ id }) => {
     if (!UUID.test(id)) return errore("Id non valido: serve l'id di elenco_progetti (formato uuid).");
     let r: EsitoLeggi;
@@ -242,19 +272,50 @@ function costruisciServer(deps: Deps, chiave: string, segnali: { rifiutata: bool
   return server;
 }
 
+/** Il 401 di ogni richiesta senza credenziali valide: la sfida porta l'indirizzo dei metadata (RFC 9728 §5.1), da cui il client avvia il login. */
+const non401 = (messaggio: string, origin: string | null, sfida: string = SFIDA_401) =>
+  risposta(401, { code: -32001, message: messaggio }, { "WWW-Authenticate": sfida }, origin);
+
 export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
   const origin = req.headers.get("origin");
+  // I metadata della risorsa (RFC 9728): pubblici, senza credenziali, leggibili anche da pagine web (nessun dato riservato).
+  if (req.method === "GET" && deps.utente && new URL(req.url).pathname.endsWith(PERCORSO_METADATA)) {
+    return new Response(JSON.stringify(metadataRisorsa(deps.utente.authServer)), {
+      status: 200,
+      headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*" },
+    });
+  }
   if (origin !== null && !ORIGINI_AMMESSE.includes(origin)) return risposta(403, { code: -32000, message: "Origin non ammessa" });
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cors(origin), "Cache-Control": "no-store" } });
   if (req.method !== "POST") return risposta(405, { code: -32000, message: "Metodo non ammesso: solo POST" }, { Allow: "POST, OPTIONS" }, origin);
 
   const auth = req.headers.get("authorization") ?? "";
-  const chiave = /^Bearer (\S+)$/i.exec(auth)?.[1] ?? "";
-  // si legge SEMPRE il corpo fino in fondo prima di rispondere (anche se la chiave è sbagliata)
+  const credenziale = /^Bearer (\S+)$/i.exec(auth)?.[1] ?? "";
+  // si legge SEMPRE il corpo fino in fondo prima di rispondere (anche se la credenziale è sbagliata)
   const corpo = await leggiCorpoLimitato(req, MAX_CORPO);
-  if (!FORMA_CHIAVE.test(chiave)) {
-    return risposta(401, { code: -32001, message: "Serve la chiave personale: Authorization: Bearer spk_…" }, { "WWW-Authenticate": "Bearer" }, origin);
+
+  let accesso: Accesso | null = null;
+  if (FORMA_CHIAVE.test(credenziale)) {
+    accesso = { tipo: "chiave", chiave: credenziale };
+  } else if (deps.utente && FORMA_JWT.test(credenziale)) {
+    // token utente (O1). Il JWT non finisce mai in un log né in una risposta.
+    let esito: EsitoToken, viva: boolean, abilitato: boolean;
+    try {
+      esito = await deps.utente.verifica(credenziale);
+      if (!esito.ok) {
+        deps.log?.("mcp: token rifiutato (" + esito.motivo + ")");
+        return non401("Token non valido, scaduto o non emesso per questo connettore", origin, SFIDA_401_TOKEN);
+      }
+      [viva, abilitato] = await Promise.all([deps.utente.sessioneViva(credenziale), deps.utente.abilitato(credenziale, esito.uid)]);
+    } catch (e) {
+      deps.log?.("mcp: autenticazione non disponibile: " + (e instanceof Error ? e.name : "?"));
+      return risposta(503, { code: -32003, message: "Autenticazione non raggiungibile: riprova fra poco" }, { "Retry-After": "5" }, origin);
+    }
+    if (!viva) return non401("Sessione chiusa o revocata", origin, SFIDA_401_TOKEN);
+    if (!abilitato) return risposta(403, { code: -32004, message: "Questo account non è ancora abilitato al connettore stageplot.it" }, {}, origin);
+    accesso = { tipo: "utente", token: credenziale, uid: esito.uid };
   }
+  if (!accesso) return non401("Serve una credenziale: accedi con il tuo account stageplot.it oppure usa la chiave personale (Authorization: Bearer spk_…)", origin);
   if (corpo.troppoGrande) return risposta(413, { code: -32000, message: "Richiesta troppo grande (massimo 256 KB)" }, {}, origin);
 
   // D4 (rilettura PR #349): niente batch. Con più messaggi in un POST, un 401/429 sostituirebbe la risposta anche di chiamate già eseguite
@@ -267,8 +328,8 @@ export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
 
   const segnali = { rifiutata: false, troppe: false };
   const intestazioni = new Headers(req.headers);
-  intestazioni.delete("authorization");   // la chiave non passa all'SDK
-  const handler = createMcpHandler(() => costruisciServer(deps, chiave, segnali));
+  intestazioni.delete("authorization");   // la credenziale non passa all'SDK
+  const handler = createMcpHandler(() => costruisciServer(deps, accesso, segnali));
   let res: Response;
   try {
     res = await handler.fetch(new Request(req.url, { method: "POST", headers: intestazioni, body: corpo.testo }));
@@ -276,7 +337,7 @@ export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
     deps.log?.("mcp: errore SDK: " + (e instanceof Error ? e.name : "?"));
     return risposta(500, { code: -32603, message: "Errore interno" }, {}, origin);
   }
-  if (segnali.rifiutata) return risposta(401, { code: -32001, message: "Chiave non valida o revocata" }, { "WWW-Authenticate": "Bearer" }, origin);
+  if (segnali.rifiutata) return accesso.tipo === "chiave" ? non401("Chiave non valida o revocata", origin, SFIDA_401_CHIAVE) : non401("Token non valido o scaduto", origin, SFIDA_401_TOKEN);
   if (segnali.troppe) return risposta(429, { code: -32002, message: "Troppe richieste" }, { "Retry-After": "60" }, origin);
   const h = new Headers(res.headers);
   for (const [k, v] of Object.entries(cors(origin))) h.set(k, v);

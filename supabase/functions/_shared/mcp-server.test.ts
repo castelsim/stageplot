@@ -5,6 +5,8 @@ import { AVVISO_DATI, type Deps, type EsitoElenco, type EsitoLeggi, type EsitoRp
 const CHIAVE = "spk_" + "ab12".repeat(16);
 const ID = "5d0c0000-0000-4000-8000-000000000000";
 const URL_MCP = "https://funzioni.example.invalid/functions/v1/mcp";
+// O1: ogni 401 manda il client a leggere i metadata del connettore (URL definitivo del server: Worker mcp.stageplot.it)
+const SFIDA_ATTESA = 'Bearer resource_metadata="https://mcp.stageplot.it/.well-known/oauth-protected-resource"';
 
 type Chiamata = { chiave: string; titolo: string; documento: Record<string, unknown> };
 function finto(rpc: EsitoRpc | (() => Promise<EsitoRpc>) = { ok: true, id: ID, titolo: "Prova", aggiornato_il: "2026-12-21T10:00:00Z" }) {
@@ -107,7 +109,7 @@ Deno.test("senza chiave o con una chiave di forma sbagliata: 401 con WWW-Authent
     const { deps, chiamate } = finto();
     const r = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" }), {}, chiave), deps);
     assertEquals(r.status, 401, String(chiave));
-    assertEquals(r.headers.get("www-authenticate"), "Bearer");
+    assertEquals(r.headers.get("www-authenticate"), SFIDA_ATTESA);
     assertEquals(chiamate.length, 0);
     await r.body?.cancel();
   }
@@ -158,7 +160,7 @@ Deno.test("il database rifiuta la chiave → 401; limite di frequenza → 429 co
   const a = finto({ ok: false, errore: "chiave_non_valida" });
   const r1 = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" })), a.deps);
   assertEquals(r1.status, 401);
-  assertEquals(r1.headers.get("www-authenticate"), "Bearer");
+  assertEquals(r1.headers.get("www-authenticate"), 'Bearer error="invalid_token"');   // chiave respinta: niente resource_metadata, il client non avvia l'OAuth
   await r1.body?.cancel();
   const b = finto({ ok: false, errore: "troppe_richieste" });
   const r2 = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" })), b.deps);
@@ -320,7 +322,7 @@ Deno.test("elenco e lettura: chiave rifiutata → 401, troppe richieste → 429,
     const a = fintoLettura({ ok: false, errore: "chiave_non_valida" }, { ok: false, errore: "chiave_non_valida" });
     const r1 = await gestisciMcp(post(chiama(cosa, args)), a.deps);
     assertEquals(r1.status, 401, cosa);
-    assertEquals(r1.headers.get("www-authenticate"), "Bearer");
+    assertEquals(r1.headers.get("www-authenticate"), 'Bearer error="invalid_token"');
     await r1.body?.cancel();
     const b = fintoLettura({ ok: false, errore: "troppe_richieste" }, { ok: false, errore: "troppe_richieste" });
     const r2 = await gestisciMcp(post(chiama(cosa, args)), b.deps);

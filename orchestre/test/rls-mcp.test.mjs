@@ -374,3 +374,36 @@ run("0102: chiave revocata, inventata o di un account non più abilitato non ved
   assert.equal(q.code, 0, q.err);
   assert.deepEqual(q.out.trim().split("\n").filter((l) => l && !/^(BEGIN|INSERT|ROLLBACK)/.test(l)), ["true", "nessuno", "troppe_richieste"], "60 al minuto anche per elenco e lettura");
 });
+
+/* O1 (22/12/2026): l'ingresso con TOKEN UTENTE (OAuth). La Edge Function scrive come l'utente con la sola chiave pubblica del sito: qui si prova,
+   con un token vero dell'API locale, ciò su cui si appoggia — la RLS e il trigger dei 500 progetti — e la lettura di `mcp_abilitati` (l'account
+   abilitato vede la propria riga, gli altri niente). Il resto (firma, client_id, sessione) è in `_shared/mcp-oauth.test.ts`. */
+run("O1: come l'utente (RLS) si scrive solo a proprio nome; un altro account è rifiutato; B non vede ciò che crea A", async () => {
+  const a = await account("mcp-o1a", s), b = await account("mcp-o1b", s);
+  const mio = await rest(env, a.tok, "stageplot_projects?select=id,updated_at", { method: "POST", body: { user_id: a.uid, schema_version: 5, title: "Via OAuth", data: doc() }, prefer: "return=representation" });
+  assert.ok(mio.ok, JSON.stringify(mio.d));
+  assert.equal(typeof mio.d[0].id, "string");
+  const altrui = await rest(env, a.tok, "stageplot_projects", { method: "POST", body: { user_id: b.uid, schema_version: 5, title: "Nel conto di B", data: doc() } });
+  assert.ok(!altrui.ok, "A non scrive nell'account di B");
+  assert.equal(altrui.d.code, "42501", "rifiutato dalla RLS: " + JSON.stringify(altrui.d));
+  const visti = await rest(env, b.tok, "stageplot_projects?select=id&title=eq.Via%20OAuth");
+  assert.deepEqual(visti.d, [], "B non vede il progetto di A");
+  const n = await sql(`select count(*) from public.stageplot_projects where user_id = '${b.uid}';`);
+  assert.equal(n, 0);
+});
+
+run("O1: con il token utente il tetto dei 500 progetti scatta (54000) e l'abilitazione si legge solo sulla propria riga", async () => {
+  const q = await account("mcp-o1q", s);
+  const r = await psql(`insert into public.stageplot_projects (user_id, title, data)
+    select '${q.uid}', 'p' || g, '${JSON.stringify(doc())}'::jsonb from generate_series(1, 500) g;`);
+  assert.equal(r.code, 0, r.err);
+  const oltre = await rest(env, q.tok, "stageplot_projects", { method: "POST", body: { user_id: q.uid, schema_version: 5, title: "Il 501°", data: doc() } });
+  assert.ok(!oltre.ok);
+  assert.equal(oltre.d.code, "54000", JSON.stringify(oltre.d));
+  // abilitazione: chi è in mcp_abilitati vede la propria riga; chi non c'è non vede niente (e non vede quella degli altri)
+  const c = await account("mcp-o1c", s); await abilita(c.uid);
+  const sua = await rest(env, c.tok, `mcp_abilitati?select=user_id&user_id=eq.${c.uid}`);
+  assert.deepEqual(sua.d.map((x) => x.user_id), [c.uid]);
+  const altra = await rest(env, q.tok, `mcp_abilitati?select=user_id&user_id=eq.${c.uid}`);
+  assert.deepEqual(altra.d, [], "un account non abilitato non vede le righe degli altri");
+});
