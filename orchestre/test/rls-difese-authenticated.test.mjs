@@ -395,3 +395,12 @@ test("B20: inventario/inv-scheda.js cambia lo stato con inv_stato_imposta; l'UPD
   assert.ok(!/salva\("stato"/.test(area), "l'area non salva lo stato con salva()");
 });
 
+/* ritocchi dei client che accompagnano la 0100 (senza database) */
+test("0100: i client seguono le nuove regole (cache dell'inventario, date invariate, errore 42501 della prenotazione)", () => {
+  const leggi = (r) => readFileSync(fileURLToPath(new URL("../../" + r, import.meta.url)), "utf8");
+  assert.match(leggi("inventario/index.html"), /inv-scheda\.js\?v=([2-9]|\d\d)/, "inv-scheda.js ha cambiato versione (cache del browser)");
+  const gst = leggi("biglietteria/gestione/gst-modulo.js");
+  assert.match(gst, /delete R\.dati\.inizio/, "uno spettacolo già salvato non rimanda la data invariata (bgl_ts rifiuta le date vecchie)");
+  assert.match(leggi("supabase/functions/_shared/bgl-prenota.ts"), /"42501"[\s\S]{0,260}evento_inesistente/, "42501 dal database = evento_inesistente");
+});
+

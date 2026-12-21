@@ -39707,7 +39707,7 @@ t("Inventario/tabella: colonne in px, nessun testo importante tagliato, pulsanti
   ok(/@media \(max-width:960px\)\{[\s\S]*?\.oggetti thead\{display:none\}/.test(css) && /\.area\{max-width:1240px/.test(css), "sotto i 960 px elenco di schede; l'area sta larga 1240 px");
   ok(/\.sch-velo\{position:fixed;inset:0;z-index:30/.test(css) && /\.scheda\{[^}]*max-height:calc\(100dvh - 24px\);overflow:auto/.test(css) && /@media \(max-width:720px\)\{\.sch-velo\{align-items:flex-start/.test(css) && /@media print\{\.sch-velo\{display:none!important\}/.test(css), "dialoghi: dentro lo schermo (anche con la tastiera), scroll interno, mai in stampa");
   ok(/\.scheda \.inv-campo input\{[^}]*font-size:16px/.test(css), "campi a 16 px: iOS non zooma al tocco");
-  ok(/inv-scheda\.js\?v=1"/.test(html) && html.indexOf("inv-scheda.js") > html.indexOf("inv-lib.js") && html.indexOf("inv-scheda.js") < html.indexOf("inv-area.js"), "inv-scheda.js è caricato prima di inv-area.js");
+  ok(/inv-scheda\.js\?v=\d+"/.test(html) && html.indexOf("inv-scheda.js") > html.indexOf("inv-lib.js") && html.indexOf("inv-scheda.js") < html.indexOf("inv-area.js"), "inv-scheda.js è caricato prima di inv-area.js");
   ok(/inv-area\.js\?v=(1[2-9]|[2-9]\d)"/.test(html) && /inv-area\.css\?v=(9|\d\d)"/.test(html) && /\/i\/inv\.js\?v=([7-9]|\d\d)"/.test(html) && /inv\.js\?v=([7-9]|\d\d)"/.test(readFileSync(join(root, "i/index.html"), "utf8")), "?v= alzati (niente cache vecchia) in /inventario/ e in /i/");
 });
 

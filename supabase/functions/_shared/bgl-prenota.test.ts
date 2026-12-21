@@ -15,7 +15,7 @@ const ok = { ok: true, ripetuta: false, mail: true, prenotazione_id: "5d0c0000-0
 
 type Chiamata = { fn: string; args: Record<string, unknown> };
 /* I contatori sono veri (salgono a ogni chiamata, partendo da `contatori`): così si vede CHI li fa salire. */
-function finto(o: { env?: Record<string, string>; prenota?: unknown; errore?: string; contatori?: { globale?: number; ip?: number };
+function finto(o: { env?: Record<string, string>; prenota?: unknown; errore?: string; codice?: string; contatori?: { globale?: number; ip?: number };
   globale?: Record<string, unknown>; invia?: (a: InvioMail) => Promise<{ ok: boolean; status: number }>;
   utente?: (t: string) => Promise<Utente | null> } = {}) {
   const chiamate: Chiamata[] = [], mail: InvioMail[] = [], log: string[] = [];
@@ -32,7 +32,7 @@ function finto(o: { env?: Record<string, string>; prenota?: unknown; errore?: st
         if (o.globale) return Promise.resolve({ data: o.globale, error: null });
         return Promise.resolve({ data: { ok: true, n: ++conta.globale }, error: null });
       }
-      if (o.errore) return Promise.resolve({ data: null, error: { message: o.errore } });
+      if (o.errore) return Promise.resolve({ data: null, error: { message: o.errore, ...(o.codice ? { code: o.codice } : {}) } });
       return Promise.resolve({ data: o.prenota ?? ok, error: null });
     },
     invia: (a) => { mail.push(a); return o.invia ? o.invia(a) : Promise.resolve({ ok: true, status: 200 }); },
@@ -145,6 +145,9 @@ Deno.test("ogni errore del database diventa lo stato HTTP giusto, coi suoi detta
   assertEquals(strano, { status: 500, d: { ok: false, errore: "errore_interno" } });
   const guasto = await leggi(await gestisciPrenota(req(corpo()), finto({ errore: "connection refused" }).deps));
   assertEquals(guasto, { status: 500, d: { ok: false, errore: "errore_interno" } });
+  /* 0100: organizzatore non più abilitato = il database rifiuta con 42501; per il pubblico è un evento che non c'è */
+  const spento = await leggi(await gestisciPrenota(req(corpo()), finto({ errore: "organizzatore non abilitato", codice: "42501" }).deps));
+  assertEquals(spento, { status: 404, d: { ok: false, errore: "evento_inesistente" } });
 });
 
 Deno.test("limiti: per IP e globale → 429 senza prenotare; senza sale resta solo il globale e nessuna impronta", async () => {
