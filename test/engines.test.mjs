@@ -33907,6 +33907,25 @@ t("luci teatro 3: il dimmer DDP-610 ha 6 canali e 32 A per fase, e porta le luci
   ok(d2.prese <= 48, "un numero di canali assurdo viene riportato nei limiti: " + d2.prese);
 });
 
+t("lotto A 21/12: firma .byline in riga a 390 px, orchestra senza frasi contrarie alla KB, esempi senza promesse false", () => {
+  /* La firma «A cura di <strong>…</strong>, …» era un flex con tre elementi: a 390 px andava in colonna
+     («A / cura / di»). Orchestra: la KB vuole un microfono per esecutore nei concerti amplificati, la
+     coppia principale solo per registrare, gradoni dei fiati 40-60 cm. Esempi: i link vanno all'editor
+     vuoto, quindi niente «apribile e modificabile» e nessuna ancora identica ripetuta. */
+  const css = readFileSync(join(root, "guida/style.css"), "utf8");
+  const by = (css.match(/\.byline\{([^}]*)\}/) || ["", ""])[1];
+  ok(by && !/display\s*:\s*(inline-)?flex/.test(by), ".byline non è un flex (andrebbe in colonna su mobile): " + by);
+  const orc = readFileSync(join(root, "stage-plot/orchestra/index.html"), "utf8");
+  eq(/solo spot|20 o 40 cm|coppia principale sopra il direttore ed eventuali spot/i.test(orc), false,
+    "orchestra: niente «solo spot», «20 o 40 cm», coppia principale come base");
+  ok(/microfono a clip per esecutore/.test(orc), "orchestra: un microfono a clip per esecutore nei concerti amplificati");
+  const es = readFileSync(join(root, "guida/esempi-stage-plot/index.html"), "utf8");
+  eq(/apribile e modificabile/i.test(es), false, "esempi: nessuna promessa «apribile e modificabile»");
+  const ancore = [...es.matchAll(/<p><a href="\/app\/">([^<]*)<\/a><\/p>/g)].map((m) => m[1]);
+  eq(ancore.length, 7, "esempi: sette ancore verso /app/");
+  eq(new Set(ancore).size, 7, "esempi: le sette ancore hanno testi diversi: " + ancore.join(" | "));
+});
+
 t("pagine pubbliche: lingua dichiarata, FAQPage solo con FAQ visibili, PDF modello raggiungibile, niente promesse false", () => {
   /* Audit SEO del 02/11/2026. Quattro cose che si rompono in silenzio: la home riscritta a mano il
      23/10 perse <html lang="it"> senza che nessun controllo se ne accorgesse; /guida/microfoni/
