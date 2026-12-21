@@ -50380,7 +50380,7 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
    uscire con tipo, posizione e misure invariati: è questo test, non un'ipotesi, a dire che il formato è quello vero. */
 {
   const mcpTipi = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/mcp-tipi.json"), "utf8")).tipi;
-  const chiaviMcp = Object.keys(mcpTipi);
+  const chiaviMcp = Object.keys(mcpTipi).filter((k) => !mcpTipi[k].speciale);   /* la zona microfonica (poligono) ha il suo test, più sotto */
   /* una richiesta per tipo (misure di serie), più una per tipo con sedia e leggio dove il catalogo li ammette */
   const palco = { w: 3000, d: 3000 };
   const richiesta = (k, extra) => ({ titolo: "Prova " + k, palco, elementi: [{ tipo: k, x: 1500, y: 1500, rot: 90, ...extra }] });
@@ -50402,7 +50402,9 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
       ok(mcpTipi[k].serie && mcpTipi[k].serie.w > 0 && mcpTipi[k].serie.d > 0, k + ": mancano le misure di serie");
     }
     for (const k of ["vlnpost", "violapost", "violoncello", "cantante", "wedge", "astamic", "leggio", "sedia", "pedana", "tromba"]) ok(mcpTipi[k], "manca nel catalogo: " + k);
-    for (const k of ["batteria", "timpani", "miczone", "dimono", "pedanaarco", "custshape", "vln1x2", "tastiera", "stagepiano", "grancoda"]) ok(!mcpTipi[k], "non deve stare nella v1: " + k);
+    for (const k of ["pedanaarco", "custshape", "vln1x2"]) ok(!mcpTipi[k], "non deve stare nel catalogo: " + k);
+    /* L4d1 (21/12/2026): i tipi composti entrano uno per volta, con le misure dei motori */
+    for (const k of ["batteria", "timpani", "percussioni", "arpa", "grancoda", "stagepiano", "tastiera", "gtstand", "bassstand", "schermo", "miczone", "dimono", "scala", "forma"]) ok(mcpTipi[k], "manca nel catalogo L4d1: " + k);
   });
   t("MCP · SCHEMA_APP del costruttore = SCHEMA_VERSION dell'app (se l'app cambia versione il costruttore va riletto)", () => {
     const src = readFileSync(join(root, "supabase/functions/_shared/mcp-documento.ts"), "utf8");
@@ -50430,7 +50432,7 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
       let p;
       try { p = A.prepareDoc(JSON.parse(JSON.stringify(e.documento))); } catch (err) { throw new Error(k + ": prepareDoc ha rifiutato: " + err.message); }
       const st = p.variants[0].state, it = st.items;
-      eq(it.length, 1, k + ": l'elemento è stato scartato dai motori");
+      eq(it.length, mcpTipi[k].di ? 2 : 1, k + ": l'elemento (o la sua DI box) è stato scartato dai motori");
       eq([it[0].type, it[0].x, it[0].y, it[0].rot, it[0].w, it[0].d], [k, 1500, 1500, 90, mcpTipi[k].serie.w, mcpTipi[k].serie.d], k + ": cambiato da prepareDoc");
       eq(p.variants[0].state._generatore, "mcp", k + ": il marcatore non sopravvive");
       /* un secondo giro: il documento già normalizzato resta uguale (non si «assesta» ancora) */
@@ -50438,7 +50440,9 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
       eq([n2.items[0].type, n2.items[0].x, n2.items[0].y, n2.items[0].w, n2.items[0].d], [k, 1500, 1500, mcpTipi[k].serie.w, mcpTipi[k].serie.d], k + ": cambiato da normalizeState");
       /* e coincide con ciò che sanitizeItems fa dello stesso elemento (è la strada dei link #d=) */
       const s = A.sanitizeItems(JSON.parse(JSON.stringify(e.documento.variants[0].state.items)))[0];
-      eq([s.type, s.x, s.y, s.rot, s.w, s.d], [k, 1500, 1500, 90, mcpTipi[k].serie.w, mcpTipi[k].serie.d], k + ": sanitizeItems lo cambia");
+      /* i tipi illustrati (L4d1) hanno le misure dell'illustrazione: questo sandbox non ha icons.js, qui sanitizeItems ricava quelle nude del tipo */
+      const nude = A.TYPES[k].w === mcpTipi[k].serie.w && A.TYPES[k].d === mcpTipi[k].serie.d;
+      eq(nude ? [s.type, s.x, s.y, s.rot, s.w, s.d] : [s.type, s.x, s.y, s.rot], nude ? [k, 1500, 1500, 90, mcpTipi[k].serie.w, mcpTipi[k].serie.d] : [k, 1500, 1500, 90], k + ": sanitizeItems lo cambia");
     });
   });
   t("MCP · con sedia e leggio accesi (dove il catalogo li ammette) i motori tengono tipo e posizione, e le opzioni", () => {
@@ -50449,11 +50453,156 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
       ok(e.ok, k + ": " + JSON.stringify(e));
       const p = A.prepareDoc(JSON.parse(JSON.stringify(e.documento)));
       const it = p.variants[0].state.items;
-      eq(it.length, 1, k + ": scartato");
+      eq(it.length, mcpTipi[k].di ? 2 : 1, k + ": scartato");
       eq([it[0].type, it[0].x, it[0].y], [k, 1500, 1500], k + ": spostato dai motori");
       const vuole = mcpTipi[k].opzioni;
       for (const o of ["sedia", "leggio"]) if (vuole.includes(o)) ok(it[0][o] === true, k + ": l'opzione " + o + " si è persa");
     });
+  });
+  /* ── L4d1 (21/12/2026): tipi composti. Ogni combinazione di opzioni e parti che il catalogo ammette, dal costruttore ai motori veri ── */
+  const composti = chiaviMcp.filter((k) => mcpTipi[k].misure || mcpTipi[k].parti);
+  const richiesteCombinazioni = [];   /* {k, chiave, extra, attese:[w,d]} */
+  for (const k of composti) {
+    const e = mcpTipi[k];
+    if (e.misure) for (const [chiave, dims] of Object.entries(e.misure.tab)) {
+      const extra = Object.fromEntries(e.misure.chiavi.map((f, i) => [f, chiave[i] === "1"]));
+      richiesteCombinazioni.push({ k, chiave, extra, attese: dims });
+    }
+    if (e.parti) for (const [chiave, dims] of Object.entries(e.parti.tab)) {
+      const vals = chiave.split(",");
+      const parti = {};
+      e.parti.chiavi.forEach((c, i) => { const ct = e.parti.controlli.find((x) => x.chiave === c); parti[c] = ct.tipo === "toggle" ? vals[i] === "1" : ct.tipo === "count" ? Number(vals[i]) : vals[i]; });
+      richiesteCombinazioni.push({ k, chiave, extra: { parti }, attese: dims });
+    }
+  }
+  t("MCP · L4d1: i tipi composti del catalogo ci sono (parti e opzioni), con misure per ogni combinazione", () => {
+    for (const k of ["batteria", "timpani", "percussioni", "cajonpost"]) ok(mcpTipi[k] && mcpTipi[k].parti, k + ": senza parti");
+    /* C1 (rilettura PR #352): l'apertura dell'app NON allunga con la pedaliera (87 cm, non 150): la tabella `misure` viene dall'apertura vera, quindi qui non c'è */
+    for (const k of ["gtstand", "gtacustica", "bassstand"]) ok(mcpTipi[k].opzioni.includes("pedaliera") && !mcpTipi[k].misure, k + ": la pedaliera non deve cambiare le misure del catalogo");
+    for (const k of ["stagepiano", "tastiera", "gtacustica", "bassstand"]) ok(mcpTipi[k].di, k + ": senza la sua DI box");
+    ok(richiesteCombinazioni.length > 1000, "poche combinazioni: " + richiesteCombinazioni.length);
+  });
+  t("MCP · L4d1: ogni combinazione di parti e opzioni passa da prepareDoc e normalizeState con le MISURE e le parti invariate", () => {
+    const es = costruisci(richiesteCombinazioni.map((r) => richiesta(r.k, r.extra)));
+    if (!es) return;
+    es.forEach((e, i) => {
+      const r = richiesteCombinazioni[i], k = r.k;
+      ok(e.ok, k + " " + r.chiave + ": rifiutato " + JSON.stringify(e));
+      eq([e.documento.variants[0].state.items[0].w, e.documento.variants[0].state.items[0].d], r.attese, k + " " + r.chiave + ": misure del costruttore");
+      const p = A.prepareDoc(JSON.parse(JSON.stringify(e.documento)));
+      const it = p.variants[0].state.items[0];
+      eq([it.type, it.x, it.y, it.w, it.d], [k, 1500, 1500, ...r.attese], k + " " + r.chiave + ": i motori cambiano tipo, posizione o misure");
+      if (r.extra.parti) eq(it.parts, e.documento.variants[0].state.items[0].parts, k + " " + r.chiave + ": parti cambiate dai motori");
+      const n2 = A.normalizeState(JSON.parse(JSON.stringify(p.variants[0].state))).items[0];
+      eq([n2.w, n2.d], r.attese, k + " " + r.chiave + ": normalizeState cambia le misure");
+      for (const f of Object.keys(r.extra)) if (f !== "parti") eq(it[f], r.extra[f], k + " " + r.chiave + ": opzione " + f + " persa");
+    });
+  });
+  /* C1 (rilettura PR #352, 22/12/2026): per i tipi ILLUSTRATI le misure dipendono dalle icone. Qui le icone vere sono caricate (come nell'editor)
+     e ogni combinazione delle opzioni (sedia, leggio, ampli, pedaliera, panca) deve aprirsi con le STESSE misure scritte dal costruttore. */
+  t("MCP · L4d1: tipi illustrati, ogni combinazione di opzioni si apre con le icone vere alle misure del costruttore", () => {
+    const L = iconeVere();
+    const richieste = [], voci = [];
+    for (const k of chiaviMcp.filter((x) => (mcpTipi[x].opzioni || []).length && ["arpa", "grancoda", "mezzacoda", "pianoverticale", "stagepiano", "tastiera", "gtstand", "gtacustica", "bassstand"].includes(x))) {
+      const op = mcpTipi[k].opzioni.filter((o) => ["sedia", "leggio", "ampli", "pedaliera", "panca"].includes(o));
+      for (let m = 0; m < (1 << op.length); m++) { const extra = Object.fromEntries(op.map((o, i) => [o, !!(m & (1 << i))])); richieste.push(richiesta(k, extra)); voci.push({ k, extra }); }
+    }
+    ok(richieste.length >= 50, "poche combinazioni: " + richieste.length);
+    const es = costruisci(richieste);
+    if (!es) return;
+    const prima = A.LIB_ICONS; A.LIB_ICONS = L;
+    try {
+      es.forEach((e, i) => {
+        const { k, extra } = voci[i], nome = k + " " + JSON.stringify(extra);
+        ok(e.ok, nome + ": " + JSON.stringify(e));
+        const mio = e.documento.variants[0].state.items[0];
+        const it = A.prepareDoc(JSON.parse(JSON.stringify(e.documento))).variants[0].state.items[0];
+        eq([it.w, it.d], [mio.w, mio.d], nome + ": l'editor (con le icone) apre il documento a misure diverse da quelle del costruttore");
+      });
+    } finally { A.LIB_ICONS = prima; }
+  });
+  t("MCP · C2: `testo` e `podiosp` non sono nel catalogo (catalog:false nell'app); il testo libero è una forma con forma:\"testo\"", () => {
+    for (const k of ["testo", "podiosp"]) { ok(!mcpTipi[k], k + ": nell'app non si crea più, non deve stare nel catalogo"); ok(A.TYPES[k] && A.TYPES[k].catalog === false, k + ": catalog:false nell'app (se cambia, rivedere il catalogo)"); }
+    eq(Object.keys(mcpTipi.forma.forme), A.SHAPES.map((x) => x[0]), "le figure del catalogo sono quelle dell'app");
+    const tmpl = readFileSync(join(root, "index.template.html"), "utf8");
+    ok(tmpl.includes('addItem("forma", {shape:"testo", w:200, d:70})') && mcpTipi.forma.forme.testo.join("×") === "200×70", "misure del testo libero come nell'app");
+    const es = costruisci([
+      richiesta("forma", { forma: "testo", etichetta: "Ingresso artisti" }),
+      richiesta("forma", { forma: "circle", w: 100, d: 100 }),
+      richiesta("forma", { forma: "triangolo" }),
+      richiesta("testo", {}),
+      richiesta("podiosp", {}),
+      richiesta("pedana", { forma: "testo" }),
+    ]);
+    if (!es) return;
+    ok(es[0].ok && es[1].ok, JSON.stringify(es[0]));
+    const t0 = es[0].documento.variants[0].state.items[0];
+    eq([t0.type, t0.shape, t0.w, t0.d, t0.label], ["forma", "testo", 200, 70, "Ingresso artisti"], "il testo libero nasce come l'app lo crea");
+    const p = A.prepareDoc(JSON.parse(JSON.stringify(es[0].documento))).variants[0].state.items[0];
+    eq([p.type, p.shape, p.w, p.d, p.label], ["forma", "testo", 200, 70, "Ingresso artisti"], "l'editor lo riapre uguale");
+    const c0 = es[1].documento.variants[0].state.items[0];
+    eq([c0.shape, c0.w, c0.d], ["circle", 100, 100], "cerchio");
+    ok(!es[2].ok && /forma deve essere una fra/.test(es[2].dettagli.join()), "figura sconosciuta rifiutata");
+    ok(!es[3].ok && !es[4].ok, "testo e podiosp sono tipi sconosciuti");
+    ok(es[5].ok && es[5].avvisi.some((a) => /non ha figure/.test(a)) && es[5].documento.variants[0].state.items[0].shape === undefined, "`forma` su un tipo senza figure: avviso e niente shape");
+  });
+  t("MCP · L4d1: la DI box dello strumento è un elemento legato (diFor/diId), sopravvive ai motori e si può togliere", () => {
+    const conDi = chiaviMcp.filter((k) => mcpTipi[k].di);
+    const es = costruisci([...conDi.map((k) => richiesta(k)), ...conDi.map((k) => richiesta(k, { di: false }))]);
+    if (!es) return;
+    conDi.forEach((k, i) => {
+      const a = es[i], b = es[i + conDi.length];
+      ok(a.ok && b.ok, k + ": " + JSON.stringify(a.dettagli || b.dettagli));
+      const iA = a.documento.variants[0].state.items;
+      eq(iA.map((x) => x.type), [k, "dimono"], k + ": strumento e DI");
+      eq([iA[0].diId, iA[1].diFor], [iA[1].id, iA[0].id], k + ": legame DI");
+      ok(iA[1].x >= 0 && iA[1].x <= 3000 && iA[1].y >= 0 && iA[1].y <= 3000, k + ": DI fuori dal palco");
+      eq(iA[1].label, "DI 1", k + ": nome della DI");
+      const p = A.prepareDoc(JSON.parse(JSON.stringify(a.documento))).variants[0].state.items;
+      eq(p.map((x) => x.type), [k, "dimono"], k + ": i motori perdono la DI");
+      eq([p[0].diId, p[1].diFor, p[1].w, p[1].d], [p[1].id, p[0].id, mcpTipi[k].di.w, mcpTipi[k].di.d], k + ": legame o misure della DI cambiati dai motori");
+      eq(b.documento.variants[0].state.items.map((x) => x.type), [k], k + ": di:false lascia la DI");
+      ok(b.documento.variants[0].state.items[0].diId === undefined, k + ": diId senza DI");
+    });
+  });
+  t("MCP · L4d1: la zona microfonica (miczone) è identica a quella che disegna l'app attorno alle stesse postazioni", () => {
+    const quartetto = [["vlnpost", 800, 600, 190], ["vlnpost", 950, 600, 170], ["violapost", 1100, 620, 150], ["violoncello", 1250, 650, 130]];
+    const elementi = quartetto.map(([tipo, x, y, rot]) => ({ tipo, x, y, rot, sedia: true, leggio: true }));
+    const r = costruisci([{ titolo: "Zona", palco: { w: 2000, d: 1500 }, elementi: [...elementi, { tipo: "miczone", intorno: [0, 1, 2, 3], etichetta: "Archi" }, { tipo: "miczone", punti: [[300, 300], [500, 300], [500, 500], [300, 500]] }] }]);
+    if (!r) return;
+    ok(r[0].ok, JSON.stringify(r[0]));
+    const itC = r[0].documento.variants[0].state.items;
+    const zone = itC.filter((x) => x.type === "miczone");
+    eq(zone.length, 2, "due zone");
+    /* gold: la forma dell'app attorno agli stessi elementi */
+    const veri = itC.filter((x) => x.type !== "miczone");
+    const app = A.miczoneShapeFromItems(veri, 25);
+    eq([zone[0].x, zone[0].y, zone[0].pts], [app.x, app.y, app.pts], "forma diversa da quella dell'app");
+    const bb = A.polyBBox(zone[0].pts);
+    eq([zone[0].w, zone[0].d], [Math.round(bb.w), Math.round(bb.d)], "w e d = bbox dei punti");
+    ok(zone[0].zcol && zone[1].zcol && zone[0].zcol !== zone[1].zcol, "colori diversi per zona");
+    eq(zone[0].label, "Archi", "etichetta");
+    const p = A.prepareDoc(JSON.parse(JSON.stringify(r[0].documento))).variants[0].state.items.filter((x) => x.type === "miczone");
+    eq(p.length, 2, "i motori scartano una zona");
+    eq(p.map((z) => [z.x, z.y, z.pts, z.w, z.d, z.zcol]), zone.map((z) => [z.x, z.y, z.pts, z.w, z.d, z.zcol]), "i motori cambiano la zona");
+    const n2 = A.normalizeState(JSON.parse(JSON.stringify(A.prepareDoc(JSON.parse(JSON.stringify(r[0].documento))).variants[0].state))).items.filter((x) => x.type === "miczone");
+    eq(n2.map((z) => [z.x, z.y, z.pts]), zone.map((z) => [z.x, z.y, z.pts]), "normalizeState cambia la zona");
+  });
+  t("MCP · L4d1: rifiuti dei tipi nuovi (parti sconosciute o fuori misura, zona con punti fuori, intorno a un elemento che non c'è)", () => {
+    const palco2 = { w: 1000, d: 800 };
+    const rif = (el) => ({ titolo: "x", palco: palco2, elementi: el });
+    const prove = [
+      rif([{ tipo: "batteria", x: 500, y: 400, parti: { toms: 9 } }]),
+      rif([{ tipo: "batteria", x: 500, y: 400, parti: { piattoni: true } }]),
+      rif([{ tipo: "timpani", x: 500, y: 400, parti: { layout: "cerchio" } }]),
+      rif([{ tipo: "miczone", punti: [[100, 100], [2000, 100], [500, 500]] }]),
+      rif([{ tipo: "miczone", punti: [[100, 100], [200, 200], [300, 300]] }]),
+      rif([{ tipo: "miczone", intorno: [3] }]),
+      rif([{ tipo: "miczone" }]),
+    ];
+    const r = costruisci(prove);
+    if (!r) return;
+    r.forEach((e, i) => ok(!e.ok, "prova " + i + " doveva essere rifiutata: " + JSON.stringify(e).slice(0, 200)));
   });
   t("MCP · un progetto intero (quartetto d'archi con leggii, band con spie) si apre e conserva ogni elemento", () => {
     const quartetto = { titolo: "Quartetto", palco: { w: 1000, d: 800 }, elementi: [

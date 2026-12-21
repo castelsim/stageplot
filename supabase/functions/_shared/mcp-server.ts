@@ -99,14 +99,23 @@ const MESSAGGI_RPC: Record<string, string> = {
 
 const elemento = z.object({
   tipo: z.string().describe("chiave del tipo, da tipi_elemento (per esempio vlnpost, violoncello, cantante, wedge, pedana, leggio)"),
-  x: z.number().describe("centro dell'elemento, in cm dal bordo sinistro del palco (0 = sinistra, larghezza = destra)"),
-  y: z.number().describe("centro dell'elemento, in cm dal bordo del fondo del palco (0 = fondo, profondità = verso il pubblico)"),
+  x: z.number().optional().describe("centro dell'elemento, in cm dal bordo sinistro del palco (0 = sinistra, larghezza = destra)"),
+  y: z.number().optional().describe("centro dell'elemento, in cm dal bordo del fondo del palco (0 = fondo, profondità = verso il pubblico)"),
   rot: z.number().optional().describe("gradi, 0 = guarda il pubblico; ruota in senso orario"),
   etichetta: z.string().optional().describe("nome mostrato sull'elemento (al massimo 80 caratteri); se manca, il nome progressivo dell'app"),
   w: z.number().optional().describe("larghezza in cm: solo per i tipi ridimensionabili (pedane, tavoli, tappeti)"),
   d: z.number().optional().describe("profondità in cm: solo per i tipi ridimensionabili"),
   sedia: z.boolean().optional().describe("sedia: solo dove tipi_elemento elenca l'opzione"),
   leggio: z.boolean().optional().describe("leggio: solo dove tipi_elemento elenca l'opzione"),
+  // L4d1: opzioni e parti dei tipi composti (vedi `avvertenza` di tipi_elemento)
+  ampli: z.boolean().optional().describe("ampli dietro al chitarrista: solo dove tipi_elemento elenca l'opzione"),
+  pedaliera: z.boolean().optional().describe("pedaliera davanti al chitarrista o bassista: solo dove elencata (allunga la profondità)"),
+  panca: z.boolean().optional().describe("panchetta del pianista o tastierista: solo dove elencata"),
+  forma: z.string().optional().describe("solo per il tipo forma: la figura (rect, circle, tri, rhombus, arrow, line) oppure \"testo\" per il testo libero (il testo va in etichetta)"),
+  di: z.boolean().optional().describe("DI box dello strumento (elemento in più, di serie sì): false per toglierla; solo dove tipi_elemento la indica"),
+  parti: z.record(z.string(), z.union([z.boolean(), z.number(), z.string()])).optional().describe("parti dei tipi a parti (batteria: toms, floor, hihat, crash, ride, kick2…; timpani: count, layout): chiavi e valori in tipi_elemento"),
+  intorno: z.array(z.number().int()).optional().describe("solo per miczone: indici (da 0) degli elementi già descritti che la zona deve coprire"),
+  punti: z.array(z.tuple([z.number(), z.number()])).optional().describe("solo per miczone: da 3 punti [x, y] in cm, dentro il palco (alternativa a intorno)"),
 });
 
 /** Il server MCP di UNA richiesta. `chiave` arriva dall'intestazione e resta qui dentro. */
@@ -116,7 +125,7 @@ function costruisciServer(deps: Deps, chiave: string, segnali: { rifiutata: bool
   server.registerTool("tipi_elemento", {
     title: "Tipi di elemento",
     description: "Elenca le chiavi valide degli elementi che si possono mettere sul palco (strumenti, persone, aste, monitor, pedane, sedie, leggii), " +
-      "con misure di serie in cm e opzioni. Chiamalo PRIMA di crea_progetto: le chiavi non si indovinano. Con `cerca` filtra per nome o categoria.",
+      "con misure di serie in cm e opzioni. Chiamalo PRIMA di crea_progetto: le chiavi non si indovinano. Senza `cerca` l'elenco è compatto (chiave, nome, misure, opzioni); con `cerca` (nome, categoria o sinonimo) ogni voce porta anche avvertenze, parti e DI: per batteria, timpani, pianoforti, chitarristi, zona microfonica o testo libero cerca il tipo prima di usarlo.",
     inputSchema: z.object({ cerca: z.string().max(60).optional().describe("parole da cercare, per esempio «violino» o «monitor»") }),
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, ({ cerca }) => {
