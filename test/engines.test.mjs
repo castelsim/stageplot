@@ -4419,6 +4419,20 @@ t("Gradini D4: il riepilogo a schermo passa da uiT, in inglese è tradotto", () 
   ["riep.moduli_one", "riep.moduli_other", "riep.scala_da_one", "riep.scala_da_other", "riep.gradino_isolato_one", "riep.gradino_isolato_other"].forEach((k) => ok(it[k] && en[k], "chiave " + k + " in it e in en"));
   ok(!/" modulo":" moduli"\)\+" 2×1"/.test(appjs), "il riepilogo non ha più «modulo/moduli 2×1» scritto a mano");
 });
+t("Gradini D1 (rilettura PR 372): il risultato non dipende dall'ordine degli elementi, anche con gradini quadrati", () => {
+  const conta = (pezzi) => { const r = []; for (const ord of [pezzi, pezzi.slice().reverse()]) { reset(); ord.forEach((p) => add("pedana", p[0], p[1], p[2])); r.push(A.gradiniScale().map((g) => g.length).sort().join(",")); } reset(); return r; };
+  const due = (pezzi, atteso, msg) => { const [a, b] = conta(pezzi); eq(a, b, msg + ": stesso risultato nei due ordini"); eq(a, atteso, msg); };
+  due([[1000, 1000, { w: 30, d: 30, h: 15 }], [1000, 1030, { w: 30, d: 30, h: 30, rot: 90 }]], "2", "due quadrati, uno girato di 90°: scala in tutti e due gli ordini (come main)");
+  due([[1000, 1000, { w: 30, d: 30, h: 15, rot: 359 }], [1000, 1030, { w: 30, d: 30, h: 30, rot: 0 }]], "2", "quadrati a 359° e 0°: stesso asse canonico");
+  due([[1000, 1000, { w: 30, d: 30, h: 15 }], [1030, 1000, { w: 30, d: 30, h: 30 }]], "1,1", "due quadrati affiancati lungo x: gradini isolati (come main)");
+  for (const rot of [0, 30, 90]) {
+    const r = rot * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+    /* gradino 100×40 con asse lungo a «rot»; quadrato 40×40 in testa al lato corto (lungo l'asse) e poi accostato al lato lungo */
+    due([[1000, 1000, { w: 100, d: 40, h: 30, rot }], [1000 + 70 * c, 1000 + 70 * s, { w: 40, d: 40, h: 15, rot }]], "1,1", "quadrato in testa al gradino a " + rot + "°: mai una scala");
+    due([[1000, 1000, { w: 100, d: 40, h: 30, rot }], [1000 - 40 * s, 1000 + 40 * c, { w: 40, d: 40, h: 15, rot }]], "2", "quadrato sul lato lungo del gradino a " + rot + "°: scala");
+  }
+  due([[1000, 1000, { w: 40, d: 100, h: 30 }], [1040, 1000, { w: 40, d: 40, h: 15 }]], "2", "gradino verticale (w<d) + quadrato sul lato lungo: scala come da orizzontale");
+});
 t("Gradini D5: la riga «Pedane» del rider usa pedaneModuli e con soli gradini li dice", () => {
   reset();
   add("pedana", 0, 0, { w: 300, d: 100, h: 40 }); add("pedana", 600, 0, { w: 400, d: 200, h: 60 });
