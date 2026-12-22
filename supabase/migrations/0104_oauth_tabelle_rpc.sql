@@ -305,7 +305,7 @@ revoke all on function public.mcp_crea_per(uuid, text, jsonb), public.mcp_elenco
   from public, anon, authenticated;
 -- le tre RPC con la chiave: come prima (la Edge Function le chiama con la sola chiave pubblica del sito)
 revoke all on function public.mcp_crea_progetto(text, text, jsonb), public.mcp_elenco(text, text), public.mcp_leggi(text, uuid) from public, anon, authenticated;
-grant execute on function public.mcp_crea_progetto(text, text, jsonb), public.mcp_elenco(text, text), public.mcp_leggi(text, uuid) to anon, authenticated;
+grant execute on function public.mcp_crea_progetto(text, text, jsonb), public.mcp_elenco(text, text), public.mcp_leggi(text, uuid) to anon, authenticated, service_role;
 -- le quattro del token OAuth: solo chi ha un account (`auth.uid()`), e il cancello le lascia ai soli token con `client_id`
 grant execute on function public.mcp_utente_abilitato(), public.mcp_utente_crea(text, jsonb), public.mcp_utente_elenco(text), public.mcp_utente_leggi(uuid) to authenticated;
 

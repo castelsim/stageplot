@@ -92,12 +92,14 @@ run("0100: l'elenco fisso conta 104 privilegi tolti ad authenticated, e nessuno 
   assert.deepEqual(rimasti, [], "privilegi ancora concessi ad authenticated: " + JSON.stringify(rimasti));
 });
 
+/* O3 (0104): ogni tabella ha anche una policy RESTRICTIVE `o3_oauth_nega` (per i token OAuth). Una RESTRICTIVE non concede niente, solo restringe: qui «ha una policy» vuol dire
+   una policy PERMISSIVE, altrimenti la restrittiva coprirebbe ogni permesso e queste prove non fermerebbero più un grant lasciato senza policy. */
 run("0100: nessun (tabella, privilegio) resta ad authenticated senza una policy di quel comando", async () => {
   const r = await sql(`select coalesce(json_agg(c.relname || ':' || p.priv order by c.relname, p.priv), '[]'::json)
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
     cross join (values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE')) p(priv)
     where n.nspname = 'public' and c.relkind in ('r', 'p') and has_table_privilege('authenticated', c.oid, p.priv)
-      and not exists (select 1 from pg_policies pl where pl.schemaname = 'public' and pl.tablename = c.relname and pl.cmd in ('ALL', p.priv)
+      and not exists (select 1 from pg_policies pl where pl.schemaname = 'public' and pl.tablename = c.relname and pl.permissive = 'PERMISSIVE' and pl.cmd in ('ALL', p.priv)
                       and pl.roles && array['authenticated', 'public']::name[]);`);
   assert.deepEqual(r, [], "authenticated ha ancora permessi senza policy: " + JSON.stringify(r) + " — revocali (modello: 0100) o scrivi la policy");
 });
@@ -160,8 +162,14 @@ run("0100 (stato di produzione simulato): con i permessi di serie di Supabase, l
   const lista = REVOCATI.map(([t, p]) => `('${t}', '${p}')`).join(",");
   const q = `begin;
 grant select, insert, update, delete, maintain on all tables in schema public to authenticated;
+-- la 0100 gira in produzione PRIMA della 0104: si tolgono le policy restrittive di O3 dalla copia, altrimenti la rete di sicurezza della 0100 (che conta ogni policy) non revocherebbe le tabelle senza policy di scrittura
+do $o3$ declare r record; begin
+  for r in select schemaname, tablename from pg_policies where policyname = 'o3_oauth_nega' and schemaname = 'public' loop
+    execute format('drop policy o3_oauth_nega on %I.%I', r.schemaname, r.tablename);
+  end loop;
+end $o3$;
 create temp table prima as select c.relname t, p.priv, has_table_privilege('authenticated', c.oid, p.priv) ha,
-  exists (select 1 from pg_policies pl where pl.schemaname = 'public' and pl.tablename = c.relname and pl.cmd in ('ALL', p.priv)
+  exists (select 1 from pg_policies pl where pl.schemaname = 'public' and pl.tablename = c.relname and pl.permissive = 'PERMISSIVE' and pl.cmd in ('ALL', p.priv)
           and pl.roles && array['authenticated', 'public']::name[]) pol
   from pg_class c join pg_namespace n on n.oid = c.relnamespace cross join (values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE')) p(priv)
   where n.nspname = 'public' and c.relkind in ('r', 'p');
@@ -172,7 +180,7 @@ select json_build_object(
   'senza_policy', (select coalesce(json_agg(c.relname || ':' || p.priv), '[]'::json) from pg_class c join pg_namespace n on n.oid = c.relnamespace
       cross join (values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE')) p(priv)
       where n.nspname = 'public' and c.relkind in ('r', 'p') and has_table_privilege('authenticated', c.oid, p.priv)
-        and not exists (select 1 from pg_policies pl where pl.schemaname = 'public' and pl.tablename = c.relname and pl.cmd in ('ALL', p.priv) and pl.roles && array['authenticated', 'public']::name[])),
+        and not exists (select 1 from pg_policies pl where pl.schemaname = 'public' and pl.tablename = c.relname and pl.permissive = 'PERMISSIVE' and pl.cmd in ('ALL', p.priv) and pl.roles && array['authenticated', 'public']::name[])),
   'persi_con_policy', (select coalesce(json_agg(pr.t || ':' || pr.priv), '[]'::json) from prima pr join pg_class c on c.relname = pr.t and c.relnamespace = 'public'::regnamespace
       where pr.ha and pr.pol and not has_table_privilege('authenticated', c.oid, pr.priv)),
   'revocati_n', (select count(*) from prima pr join pg_class c on c.relname = pr.t and c.relnamespace = 'public'::regnamespace where pr.ha and not has_table_privilege('authenticated', c.oid, pr.priv)),

@@ -438,6 +438,8 @@ test("O3 (10): la funzione `mcp` parla con il database, per il token utente, SOL
   assert.deepEqual([...new Set(inOauth)].sort(), ammessiNomi.slice().sort(), "mcp-oauth.ts chiama esattamente le 4 RPC ammesse: " + inOauth.join(","));
   // le RPC con la chiave (anon) stanno in index.ts e passano dal client `db`, mai dal client dell'utente
   for (const m of indexTs.matchAll(/(\w+)\.rpc\(\s*["'`]([A-Za-z0-9_]+)["'`]/g)) assert.equal(m[1], "db", `index.ts: ${m[2]} deve passare dal client con la chiave pubblica (db), non da ${m[1]}`);
+  const tutte = (indexTs.replace(/\/\/.*$/gm, "").match(/\.rpc\(/g) || []).length, daDb = (indexTs.replace(/\/\/.*$/gm, "").match(/\bdb\.rpc\(/g) || []).length;
+  assert.equal(tutte, daDb, "ogni .rpc( di index.ts passa dal client `db` (chiave pubblica): " + tutte + " chiamate, " + daDb + " da db");
   assert.deepEqual(nomi(indexTs).filter((n) => /utente/.test(n)), [], "le RPC del token stanno solo in mcp-oauth.ts");
   // nessun accesso diretto a tabelle con un client: né per l'utente né per altro
   for (const [f, t] of [["mcp-oauth.ts", oauthTs], ["index.ts", indexTs], ["mcp-server.ts", serverTs]]) assert.doesNotMatch(t.replace(/\/\/.*$/gm, ""), /\.from\(\s*["'`]/, f + ": nessuna .from('tabella'): il token OAuth non apre tabelle");

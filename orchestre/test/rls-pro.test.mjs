@@ -54,7 +54,7 @@ run("pro 1: la scheda è del proprietario; un altro account non la legge, non la
 
 run("pro 1b: le quattro policy di pro_profili sono tutte «solo il proprietario» (auth.uid() = user_id), per authenticated e nessun altro ruolo", async () => {
   const r = JSON.parse(await sql(`select json_agg(json_build_object('cmd', cmd, 'roles', roles::text, 'qual', qual, 'check', with_check) order by cmd)
-    from pg_policies where schemaname = 'public' and tablename = 'pro_profili';`));
+    from pg_policies where schemaname = 'public' and tablename = 'pro_profili' and permissive = 'PERMISSIVE';`));   /* O3: la policy RESTRICTIVE o3_oauth_nega non è una di queste */
   assert.deepEqual(r.map((x) => x.cmd), ["DELETE", "INSERT", "SELECT", "UPDATE"], "esattamente quattro policy, una per comando");
   for (const x of r) {
     assert.equal(x.roles, "{authenticated}", x.cmd + ": solo authenticated");
