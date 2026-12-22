@@ -20640,6 +20640,11 @@ const ALT = ["alternative/", "alternative/ridermaker/", "alternative/tecrider/",
 const altHtml = (rel) => readFileSync(join(root, rel, "index.html"), "utf8");
 const deEnt = (s) => s.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, "&");
 
+t("oauth: la pagina di consenso (/oauth/consent/) è nell'allowlist del deploy (senza: 404 online, trovato il 22/12/2026 dopo il merge di #359)", () => {
+  const wf = readFileSync(join(root, ".github/workflows/pages.yml"), "utf8");
+  const allow = wf.slice(wf.indexOf("rsync -a"), wf.indexOf("./_site/"));
+  ok(/\boauth\b/.test(allow), "la cartella oauth non è nell'allowlist del deploy");
+});
 t("alternative: pubblicate dal deploy, in sitemap, in llms.txt e agganciate a pagine sorelle", () => {
   const wf = readFileSync(join(root, ".github/workflows/pages.yml"), "utf8");
   const allow = wf.slice(wf.indexOf("rsync -a"), wf.indexOf("./_site/"));

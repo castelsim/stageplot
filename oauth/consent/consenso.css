@@ -11,3 +11,4 @@
 .cons .nota{color:var(--text-2);font-size:var(--t-body);margin:var(--s-4) 0}
 .cons .azioni{display:flex;flex-direction:column;gap:var(--s-2);margin-top:var(--s-5)}
 @media (min-width:480px){.cons .azioni{flex-direction:row-reverse}.cons .azioni .btn{flex:1}}
+.cons .esci{margin-top:var(--s-3);font-size:var(--t-body);color:var(--text-2);text-decoration:underline;min-height:44px}

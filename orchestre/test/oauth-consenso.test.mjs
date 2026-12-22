@@ -18,6 +18,7 @@ function finto({ sessione = { user: { email: "a@b.it" } }, dettagli, scelta } = 
     } } };
   return { sb, chiamate };
 }
+function conUscita(sb) { const u = []; sb.auth.signOut = async (o) => { u.push(o); return { error: null }; }; return u; }
 function conScambio(sb, esito) {
   const sc = []; let sessione = false;
   sb.auth.getSession = async () => ({ data: { session: sessione ? { user: { email: "a@b.it" } } : null } });
@@ -27,7 +28,7 @@ function conScambio(sb, esito) {
 function uiFinta() {
   const ev = [];
   return { ev, ui: {
-    caricamento: () => ev.push(["car"]), login: (a) => ev.push(["login", a]), errore: (c) => ev.push(["err", c]),
+    caricamento: () => ev.push(["car"]), login: (a, v) => ev.push(["login", a, v]), errore: (c) => ev.push(["err", c]),
     consenso: (i, a) => ev.push(["cons", i, a]), vai: (u) => ev.push(["vai", u]) } };
 }
 const ultimo = (ev) => ev[ev.length - 1];
@@ -198,4 +199,54 @@ test("D4 · il fuoco non va su «Consenti»", () => {
   const js = readFileSync(new URL("../../oauth/consent/consenso.js", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.ok(!/si\.focus/.test(js), "fuoco su Consenti");
   assert.match(js, /h1\.focus/);
+});
+
+test("D1 · redirect_uri non sicuro (o assente): errore PRIMA del consenso, nessun pulsante, nessuna approvazione", async () => {
+  for (const ru of ["cursor://anysphere.cursor/cb", "javascript:alert(1)", "http://evil.example/cb", undefined]) {
+    const { sb, chiamate } = finto({ dettagli: { data: { authorization_id: ID, redirect_uri: ru, client: { name: "X" } }, error: null } }); const { ev, ui } = uiFinta();
+    await C.flusso({ id: ID, sb }, ui);
+    assert.deepEqual(ultimo(ev), ["err", "eDest"], String(ru));
+    assert.ok(!ev.some((e) => e[0] === "cons") && !chiamate.some((c) => c[0] === "approva"));
+  }
+});
+
+test("D1 · loopback http resta ammesso", async () => {
+  const { sb } = finto({ dettagli: { data: { authorization_id: ID, redirect_uri: "http://localhost:33418/callback", client: { name: "Claude Code" } }, error: null } }); const { ev, ui } = uiFinta();
+  await C.flusso({ id: ID, sb }, ui);
+  assert.equal(ultimo(ev)[0], "cons");
+});
+
+test("D2 · «Non sei tu?»: signOut locale e di nuovo il login con lo stesso authorization_id", async () => {
+  const { sb } = finto(); const u = conUscita(sb); const { ev, ui } = uiFinta(); const dati = [];
+  await C.flusso({ id: ID, sb, accedi: async (b) => { dati.push(["g", b]); return true; }, riserva: () => {} }, ui);
+  const az = ultimo(ev)[2]; assert.equal(typeof az.esci, "function");
+  await az.esci();
+  assert.deepEqual(u, [{ scope: "local" }]);
+  assert.equal(ultimo(ev)[0], "login");
+  await ultimo(ev)[1].accedi();
+  assert.deepEqual(dati, [["g", "/oauth/consent/?authorization_id=" + ID]]);
+});
+
+test("D2 · l'email mostrata è quella del server, non della sessione locale", async () => {
+  const { sb } = finto({ sessione: { user: { email: "locale@x.it" } } }); const { ev, ui } = uiFinta();
+  await C.flusso({ id: ID, sb }, ui);
+  assert.equal(ultimo(ev)[1].email, "a@b.it");
+});
+
+test("D3 · 401/403 sui dettagli: signOut locale e login con avviso, non «scaduta»; altri errori restano «scaduta»", async () => {
+  for (const status of [401, 403]) {
+    const { sb } = finto({ dettagli: { data: null, error: { status, message: "jwt" } } }); const u = conUscita(sb); const { ev, ui } = uiFinta();
+    await C.flusso({ id: ID, sb, accedi: async () => true, riserva: () => {} }, ui);
+    assert.deepEqual(u, [{ scope: "local" }]);
+    assert.equal(ultimo(ev)[0], "login"); assert.equal(ultimo(ev)[2], "loginSessione");
+  }
+  const { sb } = finto({ dettagli: { data: null, error: { status: 404, message: "x" } } }); const { ev, ui } = uiFinta();
+  await C.flusso({ id: ID, sb }, ui);
+  assert.deepEqual(ultimo(ev), ["err", "eScaduta"]);
+});
+
+test("D8 · una sola nota (host + revoca), testi it/en con le stesse chiavi", () => {
+  const js = readFileSync(new URL("../../oauth/consent/consenso.js", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.equal((js.match(/nodo\("p", "nota"/g) || []).length, 1);
+  for (const l of ["it", "en"]) { const T = C.testi(l); assert.match(T.nota, /\{host\}/); assert.ok(T.esci && T.loginSessione && T.notaSenzaHost); }
 });
