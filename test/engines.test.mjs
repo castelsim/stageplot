@@ -49143,15 +49143,17 @@ const provaRecuperoConflitto = (App) => {
     eq(App.recuperoConflittoSalva(), true, "una seconda uscita");
     const vs = App.loadVersions();
     eq(vs.length, 1, "un solo punto: il nuovo sostituisce il vecchio"); eq([vs[0].tipo, vs[0].name], ["conflitto", App.RECUPERO_NOME]);
-    ok(vs[0].data.includes("ancora"), "dentro c'è l'ultimo lavoro, quello solo in RAM");
+    ok(vs[0].data.includes("ancora"), "dentro c'è l'ultimo lavoro, quello solo in RAM"); eq(vs[0].uscita, true, "il punto dell'uscita è marcato");
     eq(App.saveVersion("Punto a mano", true), true); eq(App.loadVersions().map((v) => v.tipo || ""), ["", "conflitto"], "un punto fatto a mano, più recente, sta davanti");
+    /* il punto che markLocalConflict scrive all'INIZIO del conflitto (scheda ancora viva): stesso tipo, nessun marcatore d'uscita (rilettura #369) */
+    eq(App.saveVersion("Conflitto tra schede 10:00", true, "conflitto"), true);
     /* il ricaricamento: lo spazio locale ha il progetto dell'altra scheda, la scheda nuova non è più in conflitto */
     App.__localConflict = false;
     App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Altro progetto", items: [], inputs: [], outputs: [] });
-    eq(App.recuperoDaOffrire(), 1, "si propone di riprendere il lavoro non salvato (non il punto fatto a mano)");
-    App.recuperoSegnaOfferto(1);
-    eq(App.recuperoDaOffrire(), -1, "proposto una volta, non si ripropone");
-    eq(App.loadVersions().length, 2, "ma resta nei Punti di ripristino");
+    eq(App.recuperoDaOffrire(), 2, "si propone il lavoro lasciato USCENDO (non il punto a mano, non quello nato all'inizio del conflitto)");
+    App.recuperoSegnaOfferto(2);
+    eq(App.recuperoDaOffrire(), -1, "proposto una volta, non si ripropone, e dopo «Non ora» non salta fuori il punto più vecchio");
+    eq(App.loadVersions().length, 3, "ma resta nei Punti di ripristino");
   } finally {
     App.localStorage = old.st; App.__cloud = old.cl; App.document = old.doc; App.__localConflict = old.conf; App.__localStorageUnavailable = old.un;
     App.loadDoc(JSON.parse(before));
@@ -49162,7 +49164,40 @@ t("Ricaricamento dopo conflitto tra schede: il lavoro solo in RAM si salva come 
   throws(() => provaRecuperoConflitto(mutata("if(!window.__localConflict || paloTemporaneoAttivo()) return false;", "if(paloTemporaneoAttivo()) return false;")), undefined);
   throws(() => provaRecuperoConflitto(mutata("return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME);", "return true;")), undefined);
   throws(() => provaRecuperoConflitto(mutata("v.offerto===true || ", "")), undefined);
-  throws(() => provaRecuperoConflitto(mutata("v.tipo!==\"conflitto\" ||", "false ||")), undefined);
+  /* (la mutazione su `v.tipo!=="conflitto"` non è più distinguibile: il marcatore `uscita` nasce solo sui punti «conflitto»; il controllo resta come difesa) */
+  throws(() => provaRecuperoConflitto(mutata("v.uscita!==true || ", "")), undefined);
+  throws(() => provaRecuperoConflitto(mutata("if(vs[0]) vs[0].uscita=true;", "")), undefined);
+  reset();
+});
+/* PLANIMETRIA OLTRE LA QUOTA (rilettura #369, caso reale del 22/12/2026): lo slot non si scriveva mai e conservava il progetto aperto PRIMA;
+   con il cloud in timeout un ricaricamento riapriva quello. Se il cloud ha già esattamente questa planimetria, lo slot si scrive senza immagine. */
+const provaSlotSoloCloud = (App) => withVenueStore(App, 100 * 1024, ({ store }) => {
+  const oldImg = App.__bootCloudImgSig;
+  try {
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Prima", items: [], inputs: [], outputs: [] });
+    eq(App.persistLocalState(), true, "un progetto leggero entra"); const prima = store.get(App.LS_KEY);
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Grande", venue: heavyVenue(150), items: [{ id: "a", type: "cantante" }], inputs: [], outputs: [] });
+    App.__bootCloudImgSig = "un'altra planimetria";
+    eq(App.persistLocalState(), false, "planimetria cambiata e non ancora online: lo slot resta quello di prima (atomico)"); eq(store.get(App.LS_KEY), prima);
+    App.__bootCloudImgSig = App.venueImageBundleSig(); App.venueStageFailedSig = null;
+    eq(App.persistLocalState(), true, "il cloud ha la stessa planimetria: lo slot si scrive");
+    const L = JSON.parse(store.get(App.LS_KEY));
+    eq([L.variants[0].state.titolo, L._local.cloudId, L._local.venueUnavailable, L._local.venueSig], ["Grande", "prj-prova-grande", true, null], "slot del progetto aperto, senza immagine, da riprendere dal cloud");
+    ok(!/QQQQ/.test(store.get(App.LS_KEY)), "nessun base64 nello slot");
+    eq([App.__bootVenueUnavailable, App.__localStorageUnavailable], [false, false], "la sessione ha la planimetria in memoria: i salvataggi cloud non si fermano");
+    App.state.items.push({ id: "b", type: "cantante" }); eq(App.persistLocalState(), true, "e le modifiche successive continuano a entrare");
+    eq(JSON.parse(store.get(App.LS_KEY)).variants[0].state.items.length, 2);
+    App.__cloud = { currentId: () => null, currentRev: () => null, user: () => null }; App.state.items.push({ id: "c", type: "cantante" });
+    eq(App.persistLocalState(), false, "senza progetto online niente scorciatoia: la planimetria esiste solo qui");
+  } finally { App.__bootCloudImgSig = oldImg; }
+});
+t("Planimetria oltre la quota: se il cloud ha la stessa, lo slot si scrive senza immagine (il ricaricamento non riapre il progetto di prima); mutazioni rosse", () => {
+  provaSlotSoloCloud(A);
+  throws(() => provaSlotSoloCloud(mutata("if(cloudId && currentVenueSig && typeof window.__bootCloudImgSig===\"string\" && currentVenueSig===window.__bootCloudImgSig){", "if(false){")), undefined);
+  throws(() => provaSlotSoloCloud(mutata(" && currentVenueSig===window.__bootCloudImgSig){", "){")), undefined);
+  throws(() => provaSlotSoloCloud(mutata("if(cloudId && currentVenueSig && typeof", "if(currentVenueSig && typeof")), undefined);
+  throws(() => provaSlotSoloCloud(mutata("if(soloCloud) venueUnavailable=window.__bootVenueUnavailable===true;", "")), undefined);
+  throws(() => provaSlotSoloCloud(mutata("venueUnavailable:venueUnavailable||soloCloud,", "venueUnavailable:venueUnavailable,")), undefined);
   reset();
 });
 const provaPrincipale5 = (App) => conStub(App, () => {
@@ -49173,6 +49208,16 @@ const provaPrincipale5 = (App) => conStub(App, () => {
   const f = file5(App, [scena5("f1", { name: "Dal file", versione: 3 })]);
   eq(App.importaEsegui(f, "x.json", { schedaId: "f1", dove: "versione", gruppoChiave: "" }), true, "Aggiungi nella Principale");
   eq(App.VARIANTS.length, 3, "la scena è arrivata");
+});
+/* il test sopra prova la funzione; questo prova che il CLIC su «Aggiungi» passa davvero da lei (rilettura #369: tornare a `if(!sc.gruppoChiave)` restava verde) */
+const provaClicAggiungi = (src) => {
+  const i = src.indexOf("function importaFinestra("), f = src.slice(i, src.indexOf("\nfunction ", i + 10));
+  ok(i >= 0 && /sc\.gruppoChiave=\$\("impGr"\)\.value;\s*if\(!importaGruppoValido\(sc\.gruppoChiave\)\)\{\s*errore\(uiT\("imp\.errGruppo"\)\)/.test(f), "il clic controlla la scelta con importaGruppoValido");
+  ok(!/if\(!sc\.gruppoChiave\)/.test(f), "nessun controllo che scambi la chiave vuota per «niente»");
+};
+t("Importa · il clic su «Aggiungi» usa importaGruppoValido (forma); mutazione rossa", () => {
+  provaClicAggiungi(appjs);
+  throws(() => provaClicAggiungi(appjs.replace("if(!importaGruppoValido(sc.gruppoChiave)){", "if(!sc.gruppoChiave){")), undefined);
 });
 t("Importa · «Aggiungi» accetta la Principale (chiave vuota) come alternativa di arrivo; mutazione rossa", () => {
   provaPrincipale5(A);
