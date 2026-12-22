@@ -11,8 +11,8 @@
 // (`mcp_crea_progetto`): se la rifiuta, la risposta diventa 401; se la frequenza è oltre il limite, 429.
 //
 // LOTTO O1 (22/12/2026): accanto alla chiave `spk_…` c'è il TOKEN UTENTE (`Authorization: Bearer <JWT>`, OAuth 2.1 di Supabase Auth, vedi
-// `mcp-oauth.ts`). Con il token utente gli strumenti sono SOLO `tipi_elemento` e `crea_progetto` (elenco/lettura/aggiunta arrivano in O3) e
-// lavorano come l'utente, sotto RLS. Ogni 401 porta `WWW-Authenticate: Bearer resource_metadata="…"` e `GET …/.well-known/oauth-protected-resource`
+// `mcp-oauth.ts`). Con il token utente gli strumenti sono `tipi_elemento`, `crea_progetto`, `elenco_progetti` e `leggi_progetto` (l'aggiunta arriva in L3):
+// lavorano come l'utente attraverso 4 RPC (`mcp_utente_*`, migrazione 0104, O3), mai su una tabella. Ogni 401 porta `WWW-Authenticate: Bearer resource_metadata="…"` e `GET …/.well-known/oauth-protected-resource`
 // risponde con i metadata RFC 9728. La chiave `spk_…` si comporta come prima.
 //
 // La funzione non ha la service role né altri segreti: solo la chiave pubblica del sito. La chiave `spk_…` non finisce MAI
@@ -48,12 +48,14 @@ export type DepsUtente = {
   verifica: (token: string) => Promise<EsitoToken>;
   /** la sessione del token esiste ancora sul server Auth (una revoca da «App collegate» la toglie: il JWT da solo vivrebbe fino a `exp`) */
   sessioneViva: (token: string) => Promise<boolean>;
-  /** l'account è in `mcp_abilitati` (letto SOTTO RLS con il token dell'utente) */
-  abilitato: (token: string, uid: string) => Promise<boolean>;
-  /** insert in `stageplot_projects` come l'utente (RLS), con le regole di `mcp_crea_progetto` */
-  creaProgetto: (token: string, uid: string, titolo: string, documento: unknown) => Promise<EsitoCrea>;
+  /** l'account del token è in `mcp_abilitati` (RPC `mcp_utente_abilitato`, con il token dell'utente) */
+  abilitato: (token: string) => Promise<boolean>;
+  /** RPC `mcp_utente_crea`/`_elenco`/`_leggi`: stessi corpi e stesse regole delle RPC con la chiave, ma l'account è quello del token (`auth.uid()`) */
+  creaProgetto: (token: string, titolo: string, documento: unknown) => Promise<EsitoCrea>;
+  elenco: (token: string, cerca: string | null) => Promise<EsitoElenco>;
+  leggi: (token: string, id: string) => Promise<EsitoLeggi>;
 };
-type Accesso = { tipo: "chiave"; chiave: string } | { tipo: "utente"; token: string; uid: string };
+type Accesso = { tipo: "chiave"; chiave: string } | { tipo: "utente"; token: string };
 
 export type Deps = {
   /** O1: manca = il token utente non è ammesso (solo la chiave `spk_…`) */
@@ -106,8 +108,8 @@ const compatta = (o: Record<string, unknown>) => Object.fromEntries(Object.entri
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** L'esito di una RPC dell'agente che non è andata: i due errori della chiave fanno scattare 401/429 in `gestisciMcp`. */
-function erroreRpc(r: { ok?: boolean; errore?: string } | null | undefined, segnali: { rifiutata: boolean; troppe: boolean }, predefinito: string) {
-  if (r?.errore === "chiave_non_valida") { segnali.rifiutata = true; return errore("Chiave non valida, scaduta o revocata."); }
+function erroreRpc(r: { ok?: boolean; errore?: string } | null | undefined, segnali: { rifiutata: boolean; troppe: boolean }, predefinito: string, accesso: Accesso) {
+  if (r?.errore === "chiave_non_valida") { segnali.rifiutata = true; return errore(accesso.tipo === "chiave" ? "Chiave non valida, scaduta o revocata." : "Accesso non valido o scaduto: rifai il collegamento a stageplot.it."); }
   if (r?.errore === "troppe_richieste") { segnali.troppe = true; return errore("Troppe richieste: riprova fra un minuto."); }
   if (r?.errore === "non_trovato") return errore("Progetto non trovato (non esiste, è nel Cestino o non è del tuo account).");
   return errore(predefinito);
@@ -118,6 +120,7 @@ const MESSAGGI_RPC: Record<string, string> = {
   documento_non_valido: "Il database non ha accettato il documento.",
   documento_troppo_grande: "Il documento è troppo grande.",
   troppi_progetti: "L'account ha raggiunto il limite di 500 progetti: servono meno progetti prima di crearne un altro.",
+  non_abilitato: "Questo account non è abilitato al connettore stageplot.it.",
 };
 
 const elemento = z.object({
@@ -143,11 +146,14 @@ const elemento = z.object({
 
 /** Il server MCP di UNA richiesta. `chiave` arriva dall'intestazione e resta qui dentro. */
 function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: boolean; troppe: boolean }) {
-  /** crea il progetto con la strada dell'accesso: RPC con la chiave oppure insert come l'utente (RLS) */
+  /** crea, elenca e legge con la strada dell'accesso: RPC con la chiave (`mcp_*`) oppure RPC dell'utente (`mcp_utente_*`, account = `auth.uid()` del token) */
   const salva = (titolo: string, documento: unknown): Promise<EsitoRpc> =>
-    accesso.tipo === "chiave" ? deps.creaProgetto(accesso.chiave, titolo, documento) : deps.utente!.creaProgetto(accesso.token, accesso.uid, titolo, documento);
-  // la chiave serve solo agli strumenti che passano dalle RPC; con il token utente elenco e lettura arrivano in O3
-  const chiave = accesso.tipo === "chiave" ? accesso.chiave : "";
+    accesso.tipo === "chiave" ? deps.creaProgetto(accesso.chiave, titolo, documento) : deps.utente!.creaProgetto(accesso.token, titolo, documento);
+  const elencaDb = (cerca: string | null): Promise<EsitoElenco> => accesso.tipo === "chiave" ? deps.elenco(accesso.chiave, cerca) : deps.utente!.elenco(accesso.token, cerca);
+  const leggiDb = (id: string): Promise<EsitoLeggi> => accesso.tipo === "chiave" ? deps.leggi(accesso.chiave, id) : deps.utente!.leggi(accesso.token, id);
+  // le descrizioni non parlano di «chiave» a chi è entrato con l'accesso a stageplot.it (rilettura PR #353, D2)
+  const dove = accesso.tipo === "chiave" ? "nell'account di chi ti ha collegato con la chiave personale" : "nel tuo account stageplot.it";
+  const dellAccount = accesso.tipo === "chiave" ? "dell'account collegato con la chiave personale" : "del tuo account stageplot.it";
   const server = new McpServer({ name: "stageplot", version: "1.0.0" });
 
   server.registerTool("tipi_elemento", {
@@ -163,7 +169,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
 
   server.registerTool("crea_progetto", {
     title: "Crea un progetto",
-    description: "Crea un progetto NUOVO su stageplot.it nell'account di chi ti ha collegato (la chiave personale o l'accesso con stageplot.it), con una scena, il palco e al massimo " +
+    description: `Crea un progetto NUOVO su stageplot.it ${dove}, con una scena, il palco e al massimo ` +
       `${LIMITI.elementi} elementi. Non modifica né cancella nulla di esistente. Risponde con il link che apre il progetto nell'editor: ` +
       "il PDF si scarica da lì. Coordinate in cm; l'origine è l'angolo in alto a sinistra del palco visto dalla platea.",
     inputSchema: z.object({
@@ -190,27 +196,25 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
         nota: "Apri il link con il tuo account stageplot.it: il progetto sta in «I miei progetti».",
       });
     }
-    if (r?.errore === "chiave_non_valida" || r?.errore === "troppe_richieste") return erroreRpc(r, segnali, "");
+    if (r?.errore === "chiave_non_valida" || r?.errore === "troppe_richieste") return erroreRpc(r, segnali, "", accesso);
     return errore(MESSAGGI_RPC[r?.errore ?? ""] ?? "Il progetto non è stato creato.");
   });
 
-  if (accesso.tipo !== "chiave") return server;   // O1: con il token utente solo tipi_elemento e crea_progetto
-
   server.registerTool("elenco_progetti", {
     title: "Elenco dei progetti",
-    description: "Elenca al massimo 50 progetti dell'account collegato con la chiave personale (non quelli nel Cestino), dal più recente: id, titolo, date, " +
+    description: `Elenca al massimo 50 progetti ${dellAccount} (non quelli nel Cestino), dal più recente: id, titolo, date, ` +
       "se è bloccato e il link che lo apre nell'editor. Con `cerca` filtra per parole del titolo. Sola lettura. " + AVVISO_DATI,
     inputSchema: z.object({ cerca: z.string().max(60).optional().describe("parole da cercare nel titolo (testo semplice)") }),
     annotations: { title: "Elenco dei progetti", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, async ({ cerca }) => {
     let r: EsitoElenco;
     try {
-      r = await deps.elenco(chiave, cerca ? pulisciTesto(cerca, 60) : null);
+      r = await elencaDb(cerca ? pulisciTesto(cerca, 60) : null);
     } catch (e) {
       deps.log?.("mcp: errore database: " + (e instanceof Error ? e.name : "?"));
       return errore("Il servizio non risponde in questo momento: riprova fra poco.");
     }
-    if (r?.ok !== true || !Array.isArray(r.progetti)) return erroreRpc(r, segnali, "Elenco non disponibile.");
+    if (r?.ok !== true || !Array.isArray(r.progetti)) return erroreRpc(r, segnali, "Elenco non disponibile.", accesso);
     const progetti = r.progetti.slice(0, 50).filter((p) => typeof p?.id === "string" && UUID.test(p.id as string)).map((p) =>
       compatta({
         id: p.id, link: linkProgetto(p.id as string), aggiornato_il: typeof p.aggiornato_il === "string" ? p.aggiornato_il : undefined,
@@ -222,7 +226,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
 
   server.registerTool("leggi_progetto", {
     title: "Leggi un progetto",
-    description: "Legge un progetto dell'account collegato con la chiave personale: palco, scene ed elementi (tipo, etichetta, posizione e misure in cm), " +
+    description: `Legge un progetto ${dellAccount}: palco, scene ed elementi (tipo, etichetta, posizione e misure in cm), ` +
       "più `aggiornato_il` (serve per le modifiche future). Mai contatti, note, planimetria, canali né link di condivisione. Al massimo 20 scene e " +
       "300 elementi per scena (`elementi_totali` dice quanti ce ne sono). Sola lettura. " + AVVISO_DATI,
     inputSchema: z.object({ id: z.string().describe("id del progetto, da elenco_progetti (formato uuid)") }),
@@ -231,12 +235,12 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     if (!UUID.test(id)) return errore("Id non valido: serve l'id di elenco_progetti (formato uuid).");
     let r: EsitoLeggi;
     try {
-      r = await deps.leggi(chiave, id.toLowerCase());
+      r = await leggiDb(id.toLowerCase());
     } catch (e) {
       deps.log?.("mcp: errore database: " + (e instanceof Error ? e.name : "?"));
       return errore("Il servizio non risponde in questo momento: riprova fra poco.");
     }
-    if (r?.ok !== true || !Array.isArray(r.scene) || typeof r.id !== "string") return erroreRpc(r, segnali, "Lettura non disponibile.");
+    if (r?.ok !== true || !Array.isArray(r.scene) || typeof r.id !== "string") return erroreRpc(r, segnali, "Lettura non disponibile.", accesso);
     const scene = r.scene.slice(0, 20).map((sc, si) => {
       const elementi = (Array.isArray(sc?.elementi) ? sc.elementi : []).slice(0, 300).map((e, i) => {
         const tipo = typeof e?.tipo === "string" ? e.tipo : "";
@@ -306,14 +310,14 @@ export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
         deps.log?.("mcp: token rifiutato (" + esito.motivo + ")");
         return non401("Token non valido, scaduto o non emesso per questo connettore", origin, SFIDA_401_TOKEN);
       }
-      [viva, abilitato] = await Promise.all([deps.utente.sessioneViva(credenziale), deps.utente.abilitato(credenziale, esito.uid)]);
+      [viva, abilitato] = await Promise.all([deps.utente.sessioneViva(credenziale), deps.utente.abilitato(credenziale)]);
     } catch (e) {
       deps.log?.("mcp: autenticazione non disponibile: " + (e instanceof Error ? e.name : "?"));
       return risposta(503, { code: -32003, message: "Autenticazione non raggiungibile: riprova fra poco" }, { "Retry-After": "5" }, origin);
     }
     if (!viva) return non401("Sessione chiusa o revocata", origin, SFIDA_401_TOKEN);
     if (!abilitato) return risposta(403, { code: -32004, message: "Questo account non è ancora abilitato al connettore stageplot.it" }, {}, origin);
-    accesso = { tipo: "utente", token: credenziale, uid: esito.uid };
+    accesso = { tipo: "utente", token: credenziale };
   }
   if (!accesso) return non401("Serve una credenziale: accedi con il tuo account stageplot.it oppure usa la chiave personale (Authorization: Bearer spk_…)", origin);
   if (corpo.troppoGrande) return risposta(413, { code: -32000, message: "Richiesta troppo grande (massimo 256 KB)" }, {}, origin);
