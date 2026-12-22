@@ -229,3 +229,14 @@ Deno.test("D3: senza ricerca l'elenco è compatto (niente avvertenze né parti);
   assert(JSON.stringify(tutti).length < 12000, "elenco compatto troppo grande: " + JSON.stringify(tutti).length);
   assert(cercaTipi("batteria").find((v) => v.tipo === "batteria")!.parti);
 });
+
+Deno.test("tipi_elemento: «testo», «scritta», «label», «text» portano a `forma` (testo libero); «etichetta» resta fuori (ambigua), le altre ricerche invariate", () => {
+  for (const q of ["testo", "scritta", "label", "text", "Testo", "testo libero"]) {
+    assertEquals(cercaTipi(q).map((v) => v.tipo), ["forma"], `«${q}» deve dare solo forma`);
+  }
+  assert(cercaTipi("testo")[0].forme?.includes("testo"), "la forma porta la figura «testo»");
+  assertEquals(cercaTipi("etichetta"), [], "«etichetta» è ambigua (ogni elemento ha la sua): non è un sinonimo");
+  assertEquals(cercaTipi("tavolo testo"), [], "tutte le parole devono corrispondere");
+  assert(cercaTipi("forma").some((v) => v.tipo === "forma"));
+  assert(cercaTipi("violino").every((v) => v.tipo !== "forma"), "i sinonimi non sporcano le altre ricerche");
+});
