@@ -7620,6 +7620,13 @@ var VENUE_MAXSIDE=2000, VENUE_MAXBYTES=600*1024, VENUE_MINGAIN=0.25;
    scritte sfumano. Si rende fino a 4096 px sul lato lungo (area ≤ 12 Mpx: il canvas massimo di Safari/iOS
    è ≈16,7 Mpx) e si tiene un peso fino a 1,5 MB (il limite del cloud è 15 MB). Le immagini (JPG/PNG/...) restano a 2000. */
 var VENUE_PDF_MAXSIDE=4096, VENUE_PDF_FALLBACKSIDE=2048, VENUE_PDF_MAXAREA=12e6, VENUE_PDF_IMGBYTES=1536*1024;
+/* TETTO ALLA PLANIMETRIA IMPORTATA (22/12/2026, «TETTO PLANIMETRIA»). Un progetto con planimetria da 9,3 MB non si salvava più
+   (corpo 10,5 MB, statement_timeout 8 s). Prima: le immagini scendevano a 2000 px/600 KB, ma se la ricompressione non produceva un
+   candidato (null) restava l'ORIGINALE intero. Ora: foto e scansioni a 3000 px sul lato lungo e 1,5 MB (lo stesso peso delle piante da PDF,
+   che con vecchia+nuova copia offline sta nella quota di ≈5M caratteri); TETTO DURO 2 MB: se l'immagine non ci sta si scende a 2000, 1600,
+   1280 px e, solo allora, si rifiuta con un messaggio. Leggibilità: una pianta a 3000 px su un edificio di 30 m dà 1 px = 1 cm; stampata
+   A3 1:100 (il palco di 20 m occupa 200 mm) sono ≈250 dpi, più dei 170 dpi dei 2000 px. WebP prima del JPEG (alone sulle linee). */
+var VENUE_IMG_MAXSIDE=3000, VENUE_IMG_MAXBYTES=1536*1024, VENUE_TETTO_BYTES=2*1024*1024;
 function venueDataUrlBytes(durl){
   var s=String(durl||""), i=s.indexOf(","); if(i<0) return 0;
   var b64=s.slice(i+1), pad=(b64.slice(-2).match(/=/g)||[]).length;
@@ -7700,6 +7707,43 @@ function venueRecompress1(img,iw,ih,source,lim){
   var best=venuePickSmallest(cands,venueDataUrlBytes(source));
   /* col solo ridimensionamento i pixel cambiano comunque: va applicato anche senza guadagno di peso */
   return best || (sc<1 ? cands[0] : null);
+}
+/* Ricompressione con TETTO DURO: prima la scala normale (lim), poi lati sempre più piccoli finché il peso entra in `tetto`.
+   Torna {durl,w,h} entro il tetto, oppure null se nemmeno a 1280 px ci si sta (o il canvas non c'è). Chi la chiama decide: se la
+   sorgente già sta nel tetto la tiene com'è, altrimenti rifiuta. */
+function venueRecompressTetto(img,iw,ih,source,lim,tetto){
+  var T=tetto||VENUE_TETTO_BYTES, got=venueRecompress(img,iw,ih,source,lim);
+  if(got && venueDataUrlBytes(got.durl)<=T) return got;
+  var lati=[2000,1600,1280], k, g;
+  for(k=0;k<lati.length;k++){
+    g=venueRecompress1(img,iw,ih,source,{maxSide:lati[k],maxBytes:T});
+    if(g && venueDataUrlBytes(g.durl)<=T) return g;
+  }
+  return venueRipiegoTetto(img,iw,ih,T);
+}
+/* RIPIEGO che non rifiuta una planimetria vera (rilettura #370, 22/12/2026). Safari/iOS non codifica WebP nel canvas e la scala qui
+   sopra prova solo WebP: un PNG trasparente pesante restava senza candidati e veniva rifiutato proprio a chi lavora dal telefono.
+   Dal lato più grande: PNG ridotto (tiene la trasparenza), poi JPEG su fondo BIANCO (la planimetria sta sotto il palco al 40% di
+   opacità e la stampa è su bianco: il fondo non si nota). Torna {durl,w,h,fondoBianco} entro il tetto, o null se il canvas manca. */
+function venueRipiegoTetto(img,iw,ih,T){
+  if(typeof document==="undefined"||!document.createElement) return null;
+  var lati=[2000,1600,1280,1024], maxs=Math.max(iw,ih), k, q, d;
+  for(k=0;k<lati.length;k++){
+    if(k>0 && maxs<=lati[k]) break;   /* già alla misura vera: un lato più piccolo non cambia nulla */
+    var sc=(maxs>lati[k]&&maxs>0)?lati[k]/maxs:1, cw=Math.max(1,Math.round(iw*sc)), ch=Math.max(1,Math.round(ih*sc));
+    var cv=document.createElement("canvas"); if(!cv) return null;
+    cv.width=cw; cv.height=ch;
+    var cg=cv.getContext&&cv.getContext("2d"); if(!cg) return null;
+    try{ cg.drawImage(img,0,0,cw,ch); }catch(e){ return null; }
+    var alpha=venueHasAlpha(cg,cw,ch);
+    if(alpha){ try{ d=cv.toDataURL("image/png"); if(d && d.indexOf("data:image/png")===0 && venueDataUrlBytes(d)<=T) return {durl:d,w:cw,h:ch}; }catch(e){} }
+    try{ cg.fillStyle="#fff"; cg.fillRect(0,0,cw,ch); cg.drawImage(img,0,0,cw,ch); }catch(e){ return null; }   /* bianco pieno sotto, poi l'immagine */
+    for(q=0;q<2;q++){
+      try{ d=cv.toDataURL("image/jpeg",q?0.7:0.85); }catch(e){ d=""; }
+      if(d && d.indexOf("data:image/jpeg")===0 && venueDataUrlBytes(d)<=T) return {durl:d,w:cw,h:ch,fondoBianco:alpha};
+    }
+  }
+  return null;
 }
 /* ===== Blob planimetria orfani =====
    Le chiavi sono indirizzate dal CONTENUTO e non venivano mai rimosse: sostituendo la planimetria
@@ -23141,18 +23185,34 @@ function isGradinoPedana(it){
   var a=Math.round(+it.w||0), b=Math.round(+it.d||0);
   return Math.max(a,b)<=GRADINO_LUNGO_MAX_CM && Math.min(a,b)<=GRADINO_CORTO_MAX_CM;
 }
-/* gruppi di gradini = scale: [[gradino, gradino, …], …] */
+/* gruppi di gradini = scale: [[gradino, gradino, …], …]
+   D1 (22/12/2026, rilettura PR 350): la geometria è quella RUOTATA del gradino, non il rettangolo d'ingombro: una scala girata di 15° o 30° non si spezza.
+   Il confronto si fa nel sistema locale del primo gradino: asse lungo, scarto lungo (sovrapposizione) e varco sul lato corto; due gradini sono nella
+   stessa fila solo se hanno lo stesso asse lungo (entro 2°). Per angoli multipli di 90° dà gli stessi numeri del vecchio rettangolo d'ingombro. */
+var GRADINO_ANGOLO_TOL=2;
+function gradinoGeom(x){
+  var w=+x.w||0, d=+x.d||0, lungoX=w>=d, quad=Math.round(w)===Math.round(d), r=+x.rot||0;
+  /* rilettura PR 372 (22/12/2026): un quadrato non ha un asse; gli si dà quello CANONICO (rotazione ridotta a [-45°,45°)), così 0/90/180/270
+     danno l'asse x come il vecchio ingombro e il risultato non dipende dall'ordine degli elementi */
+  var a=(quad ? ((r%90)+135)%90-45 : r+(lungoX?0:90))*Math.PI/180;
+  return {cx:+x.x||0, cy:+x.y||0, L:Math.max(w,d), S:Math.min(w,d), ux:Math.cos(a), uy:Math.sin(a), quad:quad};
+}
 function gradiniScale(items){
   var g=(items||state.items||[]).filter(isGradinoPedana), n=g.length, par=g.map(function(_,i){ return i; });
   var rad=function(i){ while(par[i]!==i){ par[i]=par[par[i]]; i=par[i]; } return i; };
-  var bb=g.map(function(x){ var a=itemAabb(x,0), lx=(a.x1-a.x0)>=(a.y1-a.y0); return {a:a, lx:lx}; });
+  var gm=g.map(gradinoGeom);
   for(var i=0;i<n;i++) for(var j=i+1;j<n;j++){
-    if(bb[i].lx!==bb[j].lx) continue;
     if(pedanaH(g[i])===pedanaH(g[j])) continue;   /* D2 (22/12/2026, Simone: «gradini separati»): una scala ha alzate DIVERSE; pezzi accostati alla stessa quota sono gradini isolati */
-    var A=bb[i].a, B=bb[j].a, lx=bb[i].lx;
-    var cL0=lx?A.x0:A.y0, cL1=lx?A.x1:A.y1, dL0=lx?B.x0:B.y0, dL1=lx?B.x1:B.y1;      /* lato lungo */
-    var cS0=lx?A.y0:A.x0, cS1=lx?A.y1:A.x1, dS0=lx?B.y0:B.x0, dS1=lx?B.y1:B.x1;      /* lato corto */
-    var ov=Math.min(cL1,dL1)-Math.max(cL0,dL0), minL=Math.min(cL1-cL0,dL1-dL0), gap=Math.max(cS0,dS0)-Math.min(cS1,dS1);
+    var A=gm[i], B=gm[j];
+    if(A.quad && !B.quad){ A=gm[j]; B=gm[i]; }   /* quadrato + rettangolo: il sistema è quello del rettangolo, che ha un asse vero (rilettura PR 372) */
+    /* asse lungo: parallelo (un gradino quadrato non ha un asse: basta il parallelismo modulo 90°) */
+    var cr=Math.abs(A.ux*B.uy-A.uy*B.ux), dt=Math.abs(A.ux*B.ux+A.uy*B.uy), tol=Math.sin(GRADINO_ANGOLO_TOL*Math.PI/180);
+    var par0=cr<=tol, par90=dt<=tol;
+    if(!(par0 || ((A.quad||B.quad) && par90))) continue;
+    var ux=A.ux, uy=A.uy, vx=-uy, vy=ux, dx=B.cx-A.cx, dy=B.cy-A.cy;
+    var aL=dx*ux+dy*uy, bS=dx*vx+dy*vy;                                        /* scarto lungo e scarto corto del centro di B nel sistema di A */
+    var Lb=par0 ? B.L : B.S, Sb=par0 ? B.S : B.L;
+    var ov=Math.min(A.L/2, aL+Lb/2)-Math.max(-A.L/2, aL-Lb/2), minL=Math.min(A.L,Lb), gap=Math.abs(bS)-(A.S+Sb)/2;
     if(ov>=0.5*minL && gap>=-GRADINO_SCARTO_CM && gap<=GRADINO_SCARTO_CM){ var ri=rad(i), rj=rad(j); if(ri!==rj) par[rj]=ri; }
   }
   var m={}, ord=[]; g.forEach(function(x,i){ var r=rad(i); if(!m[r]){ m[r]=[]; ord.push(r); } m[r].push(x); });
@@ -23179,12 +23239,24 @@ function pedaneModuliBreve(items){
   var d=pedaneModuli(items); if(!d.tot) return "";
   return d.alt.slice().reverse().map(function(h){ return d.perH[h]; }).join("+");
 }
-/* «2 scale da 3 gradini» · «1 scala da 2 gradini» · «1 gradino isolato»; vuoto se non ce ne sono */
-function gradiniTesto(items){
+/* «2 scale da 3 gradini» · «1 scala da 2 gradini» · «1 gradino isolato»; vuoto se non ce ne sono. Italiano fisso: è il testo dei DOCUMENTI
+   (cartiglio, distinta, rider), che docTesto traduce poi in inglese. */
+function gradiniParti(items){
   var sc=gradiniScale(items), per={}, iso=0;
   sc.forEach(function(g){ if(g.length===1) iso++; else per[g.length]=(per[g.length]||0)+1; });
-  var out=Object.keys(per).map(Number).sort(function(a,b){ return a-b; }).map(function(k){ return per[k]+(per[k]===1?" scala":" scale")+" da "+k+" gradini"; });
-  if(iso) out.push(iso+(iso===1?" gradino isolato":" gradini isolati"));
+  return {per:per, iso:iso, ks:Object.keys(per).map(Number).sort(function(a,b){ return a-b; })};
+}
+function gradiniTesto(items){
+  var d=gradiniParti(items);
+  var out=d.ks.map(function(k){ return d.per[k]+(d.per[k]===1?" scala":" scale")+" da "+k+" gradini"; });
+  if(d.iso) out.push(d.iso+(d.iso===1?" gradino isolato":" gradini isolati"));
+  return out.join(", ");
+}
+/* lo stesso testo per lo SCHERMO (D4, 22/12/2026): passa da uiT, quindi segue la lingua dell'app */
+function gradiniTestoUi(items){
+  var d=gradiniParti(items);
+  var out=d.ks.map(function(k){ return uiT("riep.scala_da",{n:d.per[k], k:k}); });
+  if(d.iso) out.push(uiT("riep.gradino_isolato",{n:d.iso}));
   return out.join(", ");
 }
 function pedaneLegenda(items){
@@ -23321,14 +23393,16 @@ function scalaRiepilogo(it){
 }
 /* LE SCALE DEL CATALOGO NEL CARTIGLIO (22/12/2026; chiude il rilievo D6 della rilettura PR 350): «2 scale da 3 gradini, larghe 80 cm»,
    raggruppate per gradini e larghezza. I gradini fatti con pezzi pedana restano di `gradiniTesto` (altri oggetti: mai contati due volte). */
-function scaleCatalogoTesto(items){
+function scaleCatalogoTesto(items, ui){   /* ui=true: lingua dell'app (riepilogo a schermo, uiT); altrimenti lingua del documento (cartiglio, docT) */
   var sc=(items||state.items||[]).filter(function(x){ return x.type==="scala"; }), g={}, ord=[];
   sc.forEach(function(x){
     var k=scalaPedate(x), w=Math.round(+x.w||0), key=k+"|"+w;
     if(!g[key]){ g[key]={n:0, k:k, w:w}; ord.push(key); } g[key].n++; });
   ord.sort(function(a,b){ return g[a].k-g[b].k || g[a].w-g[b].w; });
   return ord.map(function(key){ var o=g[key];
-    return docT("scala.cart", {n:o.n, k:o.k, gr:docT("scala.gradino", {n:o.k}), l:docLen(o.w, o.w+" cm")}); }).join(" · ");
+    var par={n:o.n, k:o.k, l:docLen(o.w, o.w+" cm")};
+    if(ui){ par.gr=uiT("scala.gradino", {n:o.k}); return uiT("scala.cart", par); }
+    par.gr=docT("scala.gradino", {n:o.k}); return docT("scala.cart", par); }).join(" · ");
 }
 /* PEDANA: misure e altezze con un clic (14/11/2026, lotto A3 di MIGLIORARE_STAGEPLOT). Il modulo europeo è 2×1 m, ma per
    avere 1×1, 2×0,5 o 2×2 servivano più gesti sui campi L e P. Le scorciatoie scrivono SOLO w, d e h: stessi dati di prima,
@@ -42569,8 +42643,8 @@ function riepilogoRapidoRighe(){
   if(c.leggii) out.push([uiT("riep.leggii"), String(c.leggii)]);
   var gr=[]; try{ gr=pedaneLegenda(it); }catch(_e){}
   var tp=gr.reduce(function(a,g){ return a+g.n; }, 0);
-  var gdt=gradiniTesto(it), mt=pedaneModuli(it).tot, sct=scaleCatalogoTesto(it); if(sct) gdt=gdt ? gdt+" · "+sct : sct;   /* + le scale del catalogo (22/12/2026) */   /* gradini a parte e moduli 2×1, nella stessa riga: il riepilogo resta di 5 righe al massimo (21/12/2026) */
-  if(tp) out.push([uiT("riep.pedane",{n:tp}), gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? "ad arco " : "")+pedanaSigla(g); }).join(" · ")+(mt ? " · "+mt+(mt===1?" modulo":" moduli")+" 2×1" : "")+(gdt ? " · "+gdt : "")]);
+  var gdt=gradiniTestoUi(it), mt=pedaneModuli(it).tot, sct=scaleCatalogoTesto(it, true); if(sct) gdt=gdt ? gdt+" · "+sct : sct;   /* gradini a parte, scale del catalogo (22/12/2026) e moduli 2×1, nella stessa riga: il riepilogo resta di 5 righe al massimo (21/12/2026) */
+  if(tp) out.push([uiT("riep.pedane",{n:tp}), gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? "ad arco " : "")+pedanaSigla(g); }).join(" · ")+(mt ? " · "+uiT("riep.moduli",{n:mt}) : "")+(gdt ? " · "+gdt : "")]);
   else if(gdt) out.push([uiT("riep.scale",{n:gradiniScale(it).length+it.filter(function(x){ return x.type==="scala"; }).length}), gdt]);   /* solo gradini: mai «N pedane» */
   out.push([uiT("riep.palco"), misurePalco()]);
   return out;
@@ -43264,13 +43338,17 @@ function venueLoadFile(file,lim){
          salvabile (quota localStorage, payload cloud). La soglia di solo-pixel lasciava passare
          intatte le scansioni pesanti — vedi venueNeedsCompression. */
       var iw=img.naturalWidth, ih=img.naturalHeight, durl=source;
-      if(venueNeedsCompression(source,iw,ih,lim)){
-        var got=venueRecompress(img,iw,ih,source,lim);
+      var limite=lim||{maxSide:VENUE_IMG_MAXSIDE,maxBytes:VENUE_IMG_MAXBYTES};   /* PDF: i suoi limiti; foto e scansioni: 3000 px / 1,5 MB */
+      if(venueNeedsCompression(source,iw,ih,limite)){
+        var got=venueRecompressTetto(img,iw,ih,source,limite,VENUE_TETTO_BYTES);
         if(got){
-          var primaKB=Math.round(venueDataUrlBytes(source)/1024), dopoKB=Math.round(venueDataUrlBytes(got.durl)/1024);
+          var prima=venueDataUrlBytes(source), dopo=venueDataUrlBytes(got.durl);
           durl=got.durl; iw=got.w; ih=got.h;
-          if(primaKB-dopoKB>200 && window.__toast)
-            window.__toast("Planimetria alleggerita: "+fmtPeso(primaKB*1024)+" → "+fmtPeso(dopoKB*1024)+".");
+          if(window.__toast && (prima>VENUE_TETTO_BYTES || prima-dopo>200*1024))
+            window.__toast("Planimetria ridotta per il salvataggio: "+fmtPeso(prima)+" → "+fmtPeso(dopo)+" ("+Math.max(iw,ih)+" px"+(got.fondoBianco?", fondo bianco al posto del trasparente":"")+").");
+        } else if(venueDataUrlBytes(source)>VENUE_TETTO_BYTES){
+          if(window.__toast) window.__toast("Planimetria troppo pesante ("+fmtPeso(venueDataUrlBytes(source))+"): questo dispositivo non riesce a ridurla. Salvala come JPG o PDF e importala di nuovo.",true);
+          return;   /* mai l'originale pesante: non si salverebbe più */
         }
       }
       if(!stillCurrent()) return;   /* il downscale può essere costoso: ricontrolla prima del commit */
@@ -50287,14 +50365,15 @@ function materialiPresa(items){
   return o.join(" · ");
 }
 function materialiPedane(items){
-  var gr=pedaneLegenda(items); if(!gr.length) return "";
+  var gr=pedaneLegenda(items);
+  if(!gr.length){ var gd=gradiniTesto(items); return gd ? "Gradini: "+gd : ""; }   /* D5 (22/12/2026): con soli gradini la riga li dice, senza chiamarli pedane */
   var t="Pedane: "+pedaneTesto(items, true);   /* true: le scale del catalogo qui restano «con N scalette» come sempre; nel cartiglio sono nella frase (22/12/2026), mai due volte nello stesso testo */
   var sc=(items||[]).filter(function(x){ return x.type==="scala"; }).length;
   if(sc) t+=", con "+sc+(sc===1?" scaletta":" scalette");
   var grM=gr.filter(function(g){ return !g.coro && !g.arco; });   /* le pedane coro (21/11) e quelle ad arco (20/11) stanno nella frase, non nei moduli 2×1 */
   if(grM.some(function(g){ return g.L*g.P!==20000; })){   /* i palchisti contano i moduli 2×1, non le pedane intere */
-    var m={}; grM.forEach(function(g){ m[g.h]=(m[g.h]||0)+g.n*Math.ceil(g.L*g.P/20000); });
-    t+=" · moduli 2×1: "+Object.keys(m).map(Number).sort(function(a,b){ return a-b; }).map(function(h){ return m[h]+" "+misQuota(h); }).join(" · ");
+    var pm=pedaneModuli(items);   /* fonte unica dei moduli (D5, 22/12/2026) */
+    t+=" · moduli 2×1: "+pm.alt.map(function(h){ return pm.perH[h]+" "+misQuota(h); }).join(" · ");
   }
   return t;
 }
