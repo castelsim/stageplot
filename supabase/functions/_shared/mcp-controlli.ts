@@ -323,19 +323,31 @@ export function controlla(ing: InputControllo): Controllo {
     return { c, duePersone, sogliaMus, grave: duePersone ? c.pen > sogliaMus : c.pen >= S("c02_errore_cm") };
   };
   {
+    // X1 (rilettura #367): le coppie di musicisti «strette» (non gravi) sono la pratica normale di un'orchestra: UNA nota aggregata, mai un avviso per coppia
+    // (riempivano il tetto e nascondevano C05/C07/C14).
+    const stretti: { a: E; b: E; pen: number }[] = [];
     for (let i = 0; i < fg.length; i++) for (let j = i + 1; j < fg.length; j++) {
       const a = fg[i], b = fg[j], so = sovrapposizione(a, b);
       if (!so) continue;
       const { c, duePersone, sogliaMus, grave } = so;
+      if (duePersone && !grave) { stretti.push({ a, b, pen: c.pen }); continue; }
       // si sposta chi non è un musicista; fra pari, il secondo. Un centimetro in più perché non si tocchino più.
       const sposta = a.mus && !b.mus ? b : (b.mus && !a.mus ? a : b);
       const altro = sposta === a ? b : a;
       const sgn = sposta === b ? 1 : -1, passo = Math.ceil(c.pen) + 1;
       const nx = r1(sposta.x + sgn * c.ax[0] * passo), ny = r1(sposta.y + sgn * c.ax[1] * passo);
       (grave ? out.errori : out.avvisi).push({
-        id: "C02", elementi: [a.id, b.id], cosa: duePersone && !grave ? `${nomeEl(a)} e ${nomeEl(b)} sono stretti` : `${nomeEl(a)} e ${nomeEl(b)} si sovrappongono`, misura: `${cm(c.pen)} di sovrapposizione`,
-        atteso: grave ? "nessuna sovrapposizione" : duePersone ? `meno di ${r1(sogliaMus)} cm fra due musicisti` : `meno di ${S("c02_avviso_cm")} cm`,
+        id: "C02", elementi: [a.id, b.id], cosa: `${nomeEl(a)} e ${nomeEl(b)} si sovrappongono`, misura: `${cm(c.pen)} di sovrapposizione`,
+        atteso: grave ? "nessuna sovrapposizione" : `meno di ${S("c02_avviso_cm")} cm`,
         rimedio: `sposta ${sposta.id} a x=${nx}, y=${ny}: oggi tocca ${altro.id} di ${cm(c.pen)}, dopo lo spostamento no`, proposta: [{ id: sposta.id, x: nx, y: ny }],
+      });
+    }
+    if (stretti.length) {
+      const max = Math.max(...stretti.map((t) => t.pen));
+      out.note.push({
+        id: "C02", elementi: [...new Set(stretti.slice(0, 3).flatMap((t) => [t.a.id, t.b.id]))],
+        cosa: `${stretti.length} ${stretti.length === 1 ? "coppia di musicisti stretta" : "coppie di musicisti strette"} (ingombri di sedia e leggio che si toccano, senza arrivare a un errore)`,
+        misura: `fino a ${cm(max)} di sovrapposizione`, atteso: "nessun intervento necessario se i musicisti stanno comodi",
       });
     }
   }
@@ -611,16 +623,19 @@ export function controlla(ing: InputControllo): Controllo {
     }
   }
 
-  // C17 · pedane (nota)
+  // C17 · pedane (nota): UNA sola per progetto (D4 della rilettura #367), con gli id delle pedane interessate
   {
     const veri = pedane.filter((p) => !(Math.max(p.w, p.d) <= S("c17_gradino_cm")[0] && Math.min(p.w, p.d) <= S("c17_gradino_cm")[1]));
     const scale = els.filter((e) => G.scale.has(e.tipo));
+    const senzaH: string[] = [], senzaScale: string[] = [];
     for (const p of veri) {
-      if (p.h == null) { if (ing.conAltezze !== false) out.note.push({ id: "C17", elementi: [p.id], cosa: `la pedana ${p.id} non ha l'altezza dichiarata`, atteso: "altezza in centimetri" }); }
-      else if (p.h >= S("c17_alta_cm") && !scale.some((s) => dist(s, p) <= Math.max(p.w, p.d) / 2 + S("c17_scala_cm"))) {
-        out.note.push({ id: "C17", elementi: [p.id], cosa: `la pedana ${p.id} è alta ${cm(p.h)} e non ha scale vicine: parapetto e scale da chiedere`, atteso: "scale e parapetto verificati con chi monta" });
-      }
+      if (p.h == null) { if (ing.conAltezze !== false) senzaH.push(p.id); }
+      else if (p.h >= S("c17_alta_cm") && !scale.some((s) => dist(s, p) <= Math.max(p.w, p.d) / 2 + S("c17_scala_cm"))) senzaScale.push(p.id);
     }
+    const parti: string[] = [];
+    if (senzaH.length) parti.push(`${senzaH.length} ${senzaH.length === 1 ? "pedana senza" : "pedane senza"} altezza dichiarata (${senzaH.slice(0, 5).join(", ")}${senzaH.length > 5 ? "…" : ""})`);
+    if (senzaScale.length) parti.push(`${senzaScale.length} ${senzaScale.length === 1 ? "pedana alta senza scale vicine" : "pedane alte senza scale vicine"} (${senzaScale.slice(0, 5).join(", ")}${senzaScale.length > 5 ? "…" : ""}): parapetto e scale da chiedere`);
+    if (parti.length) out.note.push({ id: "C17", elementi: [...senzaH, ...senzaScale].slice(0, 10), cosa: parti.join("; "), atteso: "altezze in centimetri, scale e parapetto verificati con chi monta" });
   }
 
   // C18 · percorsi (nota)
@@ -663,7 +678,8 @@ export function controlla(ing: InputControllo): Controllo {
   {
     const perId = new Map(els.map((e) => [e.id, e]));
     const inFg = new Set(fg.map((e) => e.id));
-    const fuori = (e: E) => palcoDefinito && perf.includes(e) && e.tipo !== "miczone" && (() => {
+    const perfId = new Set(perf.map((q) => q.id));
+    const fuori = (e: E) => palcoDefinito && perfId.has(e.id) && e.tipo !== "miczone" && (() => {
       const ang = angoli(e), tol = S("c03_tolleranza_cm");
       const lx = Math.min(...ang.map((p) => p[0])), hx = Math.max(...ang.map((p) => p[0])), ly = Math.min(...ang.map((p) => p[1])), hy = Math.max(...ang.map((p) => p[1]));
       const sporge = Math.max(Math.min(...blocchi.map((b) => b.x)) - lx, hx - Math.max(...blocchi.map((b) => b.x + b.w)), Math.min(...blocchi.map((b) => b.y)) - ly, hy - Math.max(...blocchi.map((b) => b.y + b.d)));

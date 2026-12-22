@@ -66,9 +66,12 @@ Deno.test("C02 sovrapposizioni: fra musicisti errore solo oltre 25 cm («stretti
   // fra due violinisti (larghezza 100): 3 cm = niente, 6 cm = «stretti» (avviso), 24 cm = avviso, 30 cm = errore
   const coppia = (x: number) => run([arco("vlnpost", 500, 400), arco("vlnpost", x, 400)]);
   assertEquals(ids(tutti(coppia(597)), "C02").length, 0, "3 cm: l'ingombro di sedia e leggio ha margine");
-  assertEquals([ids(coppia(594).avvisi, "C02").length, ids(coppia(594).errori, "C02").length], [1, 0]);
-  assertStringIncludes(ids(coppia(594).avvisi, "C02")[0].cosa, "stretti");
-  assertEquals([ids(coppia(576).avvisi, "C02").length, ids(coppia(576).errori, "C02").length], [1, 0], "24 cm: ancora avviso");
+  // X1: «stretti» = una nota aggregata, mai un avviso (non cambia il voto, non riempie il tetto)
+  assertEquals([ids(coppia(594).avvisi, "C02").length, ids(coppia(594).errori, "C02").length, ids(coppia(594).note, "C02").length], [0, 0, 1]);
+  assertEquals(coppia(594).voto, "ok");
+  assertStringIncludes(ids(coppia(594).note, "C02")[0].cosa, "stretta");
+  assertEquals(ids(coppia(594).note, "C02")[0].proposta, undefined);
+  assertEquals([ids(coppia(576).avvisi, "C02").length, ids(coppia(576).note, "C02").length], [0, 1], "24 cm: ancora solo nota");
   assertEquals([ids(coppia(570).avvisi, "C02").length, ids(coppia(570).errori, "C02").length], [0, 1], "30 cm: errore");
   // fra musicista e oggetto resta 4 cm: 3 cm avviso, 6 cm errore
   const conSedia = (x: number) => run([arco("vlnpost", 500, 400), el("comboamp", x, 400, 0, { w: 100, d: 100 })]);
@@ -142,7 +145,7 @@ Deno.test("C05 orientamento: il davanti verso il fondale è un errore; i lateral
   assertEquals(ids(run([el("direttore", 600, 600, 0)]).errori, "C05").length, 0);
   // laterali: con un direttore e 8 musicisti, chi sta a 300 cm dall'asse e non guarda il podio ha un avviso, con rot nuova a 5°
   const dir = el("direttore", 600, 650, 0);
-  const lati = [-3, -2, -1, 1, 2, 3, 4, 5].map((k) => arco("violapost", 600 + k * 110, 400));
+  const lati = [-4, -3, -2, -1, 1, 2, 3, 4].map((k) => arco("violapost", 600 + k * 110, 400));
   const laterale = run([dir, ...lati]);
   assert(ids(laterale.avvisi, "C05").length >= 1, "i laterali dritti, lontani dal podio, avvisano");
   const g = ids(laterale.avvisi, "C05")[0].proposta![0].rot!;
@@ -405,4 +408,30 @@ Deno.test("C04: «sta sulla pedana» lo decide il centro; il pianoforte a coda c
   assertEquals(ids(tutti(run([gradone, el("grancoda", 600, 380, 0)])), "C04").length, 0, "centro fuori dal gradone, la coda ci sale sopra");
   assertEquals(ids(tutti(run([gradone, el("corista", 600, 355, 0)])), "C04").length, 0, "centro fuori: non è del gradone");
   assertEquals(ids(run([gradone, el("corista", 600, 335, 0)]).errori, "C04").length, 1, "centro dentro, ma sporge dal bordo davanti: a cavallo");
+});
+
+Deno.test("X1: molte coppie «stretti» = UNA nota C02 aggregata, e C05/C07 restano visibili (tetto non riempito)", () => {
+  // 3 file di 11 violini a 94 cm: i vicini si toccano di 6 cm (coppie «strette»)
+  const files = Array.from({ length: 3 }, (_, f) => Array.from({ length: 11 }, (_, k) => arco("vlnpost", 40 + k * 94, 300 + f * 180)));
+  const items = [el("direttore", 600, 700, 0), ...files.flat()];
+  const c = run(items, { palco: { w: 1200, d: 800 } });
+  assertEquals(ids(c.avvisi, "C02").length, 0);
+  assertEquals(ids(c.note, "C02").length, 1);
+  assertStringIncludes(ids(c.note, "C02")[0].cosa, "coppie di musicisti strette");
+  assertEquals(c.omessi?.avvisi ?? 0, 0);
+});
+
+Deno.test("D4: una sola nota C17 per progetto, con tutte le pedane", () => {
+  const c = run([el("pedana", 300, 300, 0, { w: 200, d: 100 }), el("pedana", 700, 300, 0, { w: 200, d: 100 }), el("pedana", 700, 600, 0, { w: 200, d: 100 })]);
+  assertEquals(ids(c.note, "C17").length, 1);
+  assertEquals(ids(c.note, "C17")[0].elementi.length, 3);
+});
+
+Deno.test("X2: un rimedio che porterebbe l'elemento fuori dal palco perde la proposta (confronto per id)", () => {
+  const items = [el("cantante", 700, 300), el("stack", 740, 300)];
+  const c = controlla({ palco: { w: 800, d: 600 }, items, modo: "nuovo" });
+  const t = [...c.errori, ...c.avvisi].find((x) => x.id === "C02")!;
+  assert(t, "la sovrapposizione c'è");
+  assertEquals(t.proposta, undefined, "lo spostamento esce dal palco: niente proposta");
+  assertStringIncludes(t.rimedio!, "non basta");
 });
