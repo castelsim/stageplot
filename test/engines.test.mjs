@@ -51245,6 +51245,7 @@ t("llms.txt: il numero di modelli verificati è quello del catalogo (come la fas
     ok(/mailto:info@stageplot\.it/.test(g), "serve il contatto");
     ok(/__appPronta/.test(g), "l'avviso si basa su __appPronta");
     const ultimo = appjs.lastIndexOf("__appPronta"); ok(ultimo > 0, "app.js non imposta __appPronta");
+    ok(/window\.__appPronta=true/.test(appjs.slice(ultimo - 10, ultimo + 30)), "app.js deve contenere window.__appPronta=true (non un nome simile)");
     ok(appjs.length - ultimo < 4000, "__appPronta va impostata alla FINE dell'avvio, non all'inizio (un errore a metà non verrebbe visto)");
   });
   t("A6-01: con app.js buono l'avviso non compare, con app.js rotto sì (vm, finestra finta)", () => {
