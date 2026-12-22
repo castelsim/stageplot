@@ -1,6 +1,6 @@
 /* Banco di prova nel browser del SALVATAGGIO (20/12/2026, lotto «salvataggio A1»), FUORI dalla CI come gli altri e2e-*.
    Due schede (o due dispositivi) contro un cloud FINTO condiviso (cloud-finto.mjs): nessuna rete, nessun dato vero.
-   Uso:  node test/e2e-salvataggio/salvataggio.mjs [scenario...]      (scenari: a101 a101d a101e a102 a103 a104 conflitto)
+   Uso:  node test/e2e-salvataggio/salvataggio.mjs [scenario...]      (scenari: a101 a101d a101e a102 a103 a104 conflitto salvaleggero)
          SP_ROOT=<albero da provare> PW_BROWSER=chromium|webkit  node test/e2e-salvataggio/salvataggio.mjs
    Playwright viene da STAGEPLOT/review (REVIEW_DIR). Esce con codice 1 se un controllo fallisce. */
 import { createRequire } from "node:module";
@@ -236,6 +236,39 @@ scenari.a104 = async () => {
   await dorme(500); ok((await info(A)).invito === null, "con «Resta» non si esce e i punti restano");
   await esci(A); await rispondi(A, "ok", 8000); await A.waitForFunction(() => window.__invitoAccesso === "uscita", null, { timeout: 15000 });
   ok(true, "con «Esci comunque» si esce"); await ctx.close();
+};
+
+/* SALVA LEGGERO (22/12/2026): un progetto con planimetria grande non deve rimandarla a ogni salvataggio, nemmeno il primo dopo un ricaricamento,
+   e la risposta del salvataggio porta solo `id, updated_at` (prima: la riga intera, planimetria compresa → timeout di 8 s sul progetto da 10 MB). */
+scenari.salvaleggero = async () => {
+  console.log("SALVA-LEGGERO: planimetria grande nel cloud; ricarico l'app; modifico e salvo → il PATCH non porta venue_image e chiede solo id e updated_at");
+  const db = new Db(); const r0 = db.seed("Prova", 1);
+  const png1 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+  const PNG = "data:image/png;base64," + Buffer.concat([png1, Buffer.alloc(450000, 7)]).toString("base64");   /* PNG valido + coda: ~600 KB di testo */
+  r0.venue_image = JSON.stringify({ _venueDoc: 1, active: "v1", images: { v1: { name: "pianta", _dataUrl: PNG, _imgW: 1, _imgH: 1 } } });
+  const ctx = await contesto(db); const A = await scheda(ctx, "A");
+  const conImg = await A.evaluate(() => !!venueImageBundleSig()); ok(conImg, "la planimetria del cloud è caricata nell'editor");
+  const salva = async (k) => { db.log.length = 0; await A.evaluate((k) => { addItem("wedge", { x: 100 + k * 130, y: 150 }); }, k); await A.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1200); return db.log.filter((l) => l.op === "update"); };
+  let up = await salva(1);
+  ok(up.length >= 1 && up.every((l) => !l.chiavi.includes("venue_image")), "salvataggio normale: il corpo non contiene venue_image (" + JSON.stringify(up.map((l) => l.chiavi)) + ")");
+  ok(up.length >= 1 && up.every((l) => l.cols === "id,updated_at"), "la risposta chiede solo id,updated_at (" + JSON.stringify(up.map((l) => l.cols)) + ")");
+  /* ricaricamento da zero con una modifica non ancora salvata: è il caso che prima rimandava i 9 MB */
+  await A.evaluate(() => { addItem("wedge", { x: 700, y: 200 }); }); await dorme(100);
+  db.log.length = 0; await A.goto("https://stageplot.it/app/", { waitUntil: "load" });
+  await A.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(3500);
+  up = db.log.filter((l) => l.op === "update");
+  const dopo = await A.evaluate(() => !!venueImageBundleSig());
+  ok(dopo, "dopo il ricaricamento la planimetria c'è ancora");
+  ok(up.length >= 1, "dopo il ricaricamento la modifica non salvata va online (" + up.length + " update)");
+  ok(up.every((l) => !l.chiavi.includes("venue_image")), "il primo salvataggio dopo il ricaricamento NON rimanda la planimetria (" + JSON.stringify(up.map((l) => l.chiavi)) + ")");
+  ok(typeof db.riga().venue_image === "string" && db.riga().venue_image.length > 600000, "la planimetria nel cloud è intatta (mai azzerata)");
+  /* se la planimetria cambia davvero, invece, va scritta */
+  db.log.length = 0;
+  await A.evaluate((png) => { state.venue = Object.assign({}, state.venue, { _dataUrl: png, _imgW: 1, _imgH: 1, name: "nuova" }); if (typeof save === "function") save(); }, "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+  await A.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1500);
+  up = db.log.filter((l) => l.op === "update");
+  ok(up.some((l) => l.chiavi.includes("venue_image")), "se la planimetria cambia davvero, il salvataggio la scrive (" + JSON.stringify(up.map((l) => l.chiavi)) + ")");
+  await ctx.close();
 };
 
 /* CESTINO NON RINASCE (21/12/2026): un progetto spostato nel Cestino da un'altra scheda (o dal server, es. progetto creato dall'MCP)
