@@ -7293,7 +7293,7 @@ t("anteprima grande: blocca resta nella finestra, misura fissa", () => {
   ok(/if\(cls!=="cloudLock"\) chiudiAnteprima\(true\);/.test(appjs), "Blocca/Sblocca non chiude l'anteprima");
   ok(/if\(pv && !pv\.hidden\)\{ var pvId=pv\.getAttribute\("data-id"\);[\s\S]{0,160}apriAnteprima\(pvId, null, true\)/.test(appjs), "a lista ridisegnata l'anteprima si aggiorna (lucchetto nuovo) senza rubare il fuoco");
   ok(/#cloudPrev \.cp-box\{[^}]*height:min\(720px,90vh\)/.test(stylesCss), "altezza fissa: i pulsanti non si spostano da un progetto all'altro");
-  ok(/#confirmModal\{z-index:300\}/.test(stylesCss) && /#cloudPrev\{position:fixed;inset:0;z-index:210/.test(stylesCss), "la conferma del blocco sta sopra l'anteprima");
+  ok(/#confirmModal\{z-index:300\}/.test(stylesCss) && /#cloudPrev\{position:fixed;(?:top:[^;]+;right:[^;]+;bottom:[^;]+;left:[^;]+;)?inset:0;z-index:210/.test(stylesCss), "la conferma del blocco sta sopra l'anteprima");
 });
 t("elenco progetti: miniature leggere, sicure, e anteprima grande", () => {
   const f = appjs.slice(appjs.indexOf("function loadProjects(){"), appjs.indexOf("function openProject(id,"));
@@ -50016,7 +50016,7 @@ t("Scarica PDF dal link: genera lo STESSO PDF dell'autore (stessa funzione, stes
   ok(/pdfScelteEsporta\(pagine, false\)/.test(f) && /preselezione==="scheda"/.test(f), "pagine: la scelta di serie del computer (palco + scheda tecnica)");
   ok(/if\(k!=="todefine"\) sel\[k\]=true/.test(f), "la pagina «Criticità e aspetti da definire» (nota per l'autore) NON esce dal link");
   ok(!/__consultMode\s*=[^=]/.test(f) && !/classList\.(remove|add)\("viewmode"\)/.test(f), "mai toccare __consultMode né viewmode: la pagina resta in sola lettura (foreignDoc() sempre vero) per tutta la generazione");
-  ok(/id="viewPdfWait"|vel\.id="viewPdfWait"/.test(f) && /position:fixed;inset:0/.test(f) && /document\.body\.appendChild\(vel\)/.test(f), "cartello a tutto schermo «Sto preparando il PDF…»");
+  ok(/id="viewPdfWait"|vel\.id="viewPdfWait"/.test(f) && /position:fixed;(?:top:[^;]+;right:[^;]+;bottom:[^;]+;left:[^;]+;)?inset:0/.test(f) && /document\.body\.appendChild\(vel\)/.test(f), "cartello a tutto schermo «Sto preparando il PDF…»");
   ok(/addEventListener\("keydown", pdfLinkTasti, true\)/.test(f) && /removeEventListener\("keydown", pdfLinkTasti, true\)/.test(f), "tastiera bloccata durante la generazione e liberata alla fine");
   ok(/window\.__pdfLinkInCorso=true/.test(f) && /window\.__pdfLinkInCorso=false/.test(f), "segnale «in corso» acceso e spento (ferma il rinfresco della diretta)");
   ok(/window\.__pdfLinkProgetto=!!pdfLinkOpts\.progetto/.test(f) && /window\.__pdfLinkSuperata=/.test(f), "i due segnali (link progetto, versione superata) si accendono nella funzione e si spengono in fine()");
@@ -50901,7 +50901,7 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
   ok(!/<button id="cloudSignout" style=/.test(tmpl), "«Esci» non ha più lo stile in linea");
   ok(/id="cloudClose" class="cloudClose"/.test(tmpl) && /id="cloudSignout" class="cloudSignout"/.test(tmpl), "…ha le sue classi");
   ok(/@media \(max-width:600px\), \(pointer:coarse\)\{[^@]*\.cloudClose\{[^}]*min-width:44px;min-height:44px/.test(stylesCss), "✕: area di tocco 44 px");
-  ok(/\.cloudSignout::after\{content:"";position:absolute;inset:-9px/.test(stylesCss) && /\.cloudFiltro::after\{content:"";position:absolute;inset:-5px/.test(stylesCss), "«Esci» e le pillole: tocco 44 px con pseudo-elemento");
+  ok(/\.cloudSignout::after\{content:"";position:absolute;(?:top:[^;]+;right:[^;]+;bottom:[^;]+;left:[^;]+;)?inset:-9px/.test(stylesCss) && /\.cloudFiltro::after\{content:"";position:absolute;(?:top:[^;]+;right:[^;]+;bottom:[^;]+;left:[^;]+;)?inset:-5px/.test(stylesCss), "«Esci» e le pillole: tocco 44 px con pseudo-elemento");
   ok(/\.cloudSelBtn\{min-height:44px/.test(stylesCss), "«Seleziona»: 44 px");
   ok(/\.ogrid label\{min-height:44px/.test(stylesCss) && /\.ochk\{min-height:44px/.test(stylesCss), "Orchestre/Archi/Coro/Legni/Ottoni: righe da 44 px");
   ok(/\.cloudWho\{[^}]*text-overflow:ellipsis/.test(stylesCss), "UI-12: l'email accanto a «Esci» si accorcia con i puntini");
@@ -51363,6 +51363,103 @@ t("llms.txt: il numero di modelli verificati è quello del catalogo (come la fas
   });
 }
 
+
+/* ───────── Lotto 6 «Browser vecchi» (A6-01/02/03/11, 22/12/2026) ─────────
+   Il livello di sintassi si misura con il parser vero (acorn di Node, via --expose-internals): nessuna dipendenza. */
+{
+  const livello = (testo, massimo = 2022) => {
+    const r = spawnSync(process.execPath, ["--expose-internals", "-e",
+      `const a=require('internal/deps/acorn/acorn/dist/acorn');const s=require('fs').readFileSync(0,'utf8');let r=0;for(const v of [5,2015,2016,2017,2018,2019,2020,2021,2022]){try{a.parse(s,{ecmaVersion:v,sourceType:'script'});r=v;break}catch(e){}}console.log(r)`],
+      { input: testo, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    if (r.status !== 0) throw new Error("parser non disponibile: " + (r.stderr || "").slice(0, 200));
+    return Number(r.stdout.trim());
+  };
+  const SENTINELLA = "data-browser-vecchi";
+  const guardia = () => { const m = readFileSync(join(root, "index.template.html"), "utf8").match(/<script data-browser-vecchi>([\s\S]*?)<\/script>/); return m ? m[1] : null; };
+
+  t("A6-11: app.js resta ES2017 (una freccia in più è ok, un ?. no: sposterebbe il minimo a Safari 13.1)", () => {
+    ok(livello(appjs) > 0 && livello(appjs) <= 2017, "app.js richiede ES" + livello(appjs) + ": il minimo dichiarato nella guida salirebbe");
+  });
+  t("A6-11: le librerie in vendor/ non salgono di livello senza che nessuno se ne accorga", () => {
+    const tetto = { "vendor/clipper.min.js": 5, "vendor/qrcode.min.js": 5, "vendor/supabase.min.js": 2021, "vendor/pdf.min.js": 2022, "icons.js": 5, "sw.js": 5, "accedi/google/avvio.js": 5 };
+    for (const [f, max] of Object.entries(tetto)) { const l = livello(readFileSync(join(root, f), "utf8")); ok(l > 0 && l <= max, f + " richiede ES" + l + " (tetto " + max + "): aggiornare guida e avviso"); }
+  });
+  t("A6-11: lo script dell'avviso è ES5 puro e sta in testa alla shell, prima di app.js", () => {
+    const g = guardia(); ok(g, "manca <script " + SENTINELLA + "> nel template");
+    eq(livello(g), 5, "lo script dell'avviso deve funzionare sui browser più vecchi");
+    const sh = readFileSync(join(root, "app/index.html"), "utf8");
+    const i = sh.indexOf(SENTINELLA), j = sh.indexOf('<script defer src="/app.js">');
+    ok(i > 0 && j > i, "nella shell l'avviso deve precedere app.js");
+    ok(i < sh.indexOf('<script defer src="/vendor/supabase.min.js">'), "deve precedere anche supabase");
+  });
+  t("A6-01: l'avviso è bilingue, ha un contatto e usa __appPronta; l'app la imposta alla fine", () => {
+    const g = guardia(); ok(g, "script mancante");
+    ok(/Il tuo browser|browser/.test(g) && /Your browser|browser is/i.test(g), "serve italiano E inglese");
+    ok(/mailto:info@stageplot\.it/.test(g), "serve il contatto");
+    ok(/__appPronta/.test(g), "l'avviso si basa su __appPronta");
+    const ultimo = appjs.lastIndexOf("__appPronta"); ok(ultimo > 0, "app.js non imposta __appPronta");
+    ok(/window\.__appPronta=true/.test(appjs.slice(ultimo - 10, ultimo + 30)), "app.js deve contenere window.__appPronta=true (non un nome simile)");
+    ok(appjs.length - ultimo < 4000, "__appPronta va impostata alla FINE dell'avvio, non all'inizio (un errore a metà non verrebbe visto)");
+  });
+  t("A6-01: con app.js buono l'avviso non compare, con app.js rotto sì (vm, finestra finta)", () => {
+    const g = guardia(); ok(g, "script mancante");
+    const prova = (ricetta) => {
+      const el = () => ({ style: {}, setAttribute() {}, appendChild() {}, addEventListener() {}, set innerHTML(v) { this._h = v; }, get innerHTML() { return this._h; } });
+      let aggiunto = 0; const timers = []; const ev = {};
+      const doc = { readyState: "complete", documentElement: { appendChild() { aggiunto++; } }, body: null, createElement: el, createTextNode: () => el(), getElementById: () => null, addEventListener() {} };
+      const win = { document: doc, addEventListener: (n, f) => { (ev[n] = ev[n] || []).push(f); }, setTimeout: (f, ms) => { timers.push([f, ms]); return 1; }, location: { search: "" } };
+      win.window = win; vm.createContext(win); vm.runInContext(g, win);
+      ricetta(win, ev); for (const [f] of timers.splice(0)) f();
+      return aggiunto;
+    };
+    eq(prova((w) => { w.__appPronta = true; }), 0, "app.js buono: nessun avviso");
+    ok(prova(() => {}) > 0, "app.js mai partito: avviso dopo il tempo d'attesa");
+    ok(prova((w, ev) => { (ev.error || []).forEach((f) => f({ target: w, filename: "https://stageplot.it/app.js", message: "SyntaxError" })); }) > 0, "errore di sintassi in app.js: avviso subito");
+    /* rilettura 377: shell nuova + app.js di prima dalla cache del SW (gara di 4 s persa solo da app.js): l'app gira, niente avviso */
+    eq(prova((w) => { w.uiT = function () {}; }), 0, "app.js VECCHIO (uiT c'è, __appInizio no): l'app è partita, l'avviso sarebbe un falso allarme");
+    ok(prova((w) => { w.uiT = function () {}; w.__appInizio = true; }) > 0, "app.js nuovo fermo a metà (__appInizio sì, __appPronta no): avviso");
+  });
+  t("A6-01 (rilettura 377): __appInizio è la prima istruzione di app.js e uiT è dichiarata al primo livello", () => {
+    const testa = appjs.slice(0, 200); ok(/^\s*"use strict";\s*try\{ window\.__appInizio=true; \}catch\(e\)\{\}/.test(testa), "app.js deve aprirsi con window.__appInizio=true");
+    ok(/^function uiT\(/m.test(appjs), "lo script «browser vecchi» riconosce un app.js di prima da uiT: se la si rinomina, aggiornare controlla()");
+  });
+  t("A6-02: ogni inset:… a pagina intera ha il ripiego top/right/bottom/left (CSS e stili in riga)", () => {
+    const fonti = { "src/styles.css": stylesCss, "index.template.html": readFileSync(join(root, "index.template.html"), "utf8") };
+    const mancanti = [];
+    for (const [nome, testo] of Object.entries(fonti)) for (const m of testo.matchAll(/(?<![-\w])inset:\s*(-?[\d.]+(?:px)?|calc\([^;}"]*\))(?:\s+[^;}"]+)?\s*[;}"]/g)) {
+      const pre = testo.slice(Math.max(0, m.index - 220), m.index), post = testo.slice(m.index, m.index + 260);
+      if (/box-shadow:\s*[^;{}]*$/.test(pre) || /box-shadow:inset/.test(pre.slice(-30))) continue;
+      const blocco = pre.slice(pre.lastIndexOf("{") + 1) + post.slice(0, post.search(/[}"]/));
+      if (!/(^|[;\s])top:/.test(blocco) || !/(^|[;\s])left:/.test(blocco)) mancanti.push(nome + ": …" + testo.slice(m.index - 25, m.index + 40).replace(/\n/g, " "));
+    }
+    eq(mancanti, [], "inset senza ripiego (Safari < 14.1, Chrome < 87)");
+  });
+  t("A6-03: whenSupabase si ferma dopo ~8 s e chiama il ripiego (prima girava per sempre)", () => {
+    const tp = readFileSync(join(root, "index.template.html"), "utf8");
+    const f = tp.match(/function whenSupabase\([^)]*\)\{[^\n]*\}/); ok(f, "whenSupabase non trovata");
+    let cleared = 0, tick = null, cb = 0, fl = 0;
+    const win = { supabase: undefined, setInterval: (fn) => { tick = fn; return 7; }, clearInterval: () => { cleared++; } };
+    win.window = win; vm.createContext(win); vm.runInContext(f[0].replace(/\/\*.*\*\//, "").replace(/setInterval/g, "window.setInterval").replace(/clearInterval/g, "window.clearInterval") + "; window.__w = whenSupabase;", win);
+    win.__w(() => cb++, () => fl++);
+    for (let i = 0; i < 90; i++) tick(); eq([cleared, fl], [0, 0], "entro 7 s deve ancora riprovare");
+    for (let i = 0; i < 30; i++) if (!cleared) tick();
+    eq([cleared, fl, cb], [1, 1, 0], "dopo ~8 s: un solo clearInterval, il ripiego chiamato, mai la callback");
+    win.supabase = { createClient() {} }; cleared = 0; let c2 = 0; win.__w(() => c2++, () => { throw new Error("non doveva"); }); eq(c2, 1, "supabase presente: callback subito");
+  });
+  t("A6-03: il pannello cloud senza modulo di accesso dice i minimi veri (Safari 14, Chrome/Edge 85, Firefox 79) e il caso «connessione»", () => {
+    const tp = readFileSync(join(root, "index.template.html"), "utf8");
+    const riga = tp.split("\n").find((r) => /if\(!sb\)\{ bodyEl\.innerHTML=/.test(r)); ok(riga, "ramo !sb di renderModal non trovato");
+    ok(/Safari 14/.test(riga) && /Edge 85/.test(riga) && /Firefox 79/.test(riga), "i minimi dell'accesso (Safari 14, Chrome o Edge 85, Firefox 79) devono stare nel pannello");
+    ok(/connessione/.test(riga) && /browser è troppo vecchio/.test(riga), "il pannello deve nominare entrambe le cause");
+    ok(/Questo link richiede un browser più recente \(Safari 14, Chrome 85 o Firefox 79/.test(tp), "il link condiviso senza modulo di accesso deve spiegare il perché");
+  });
+  t("A6-01: la guida dichiara i browser supportati (e il README)", () => {
+    const g = readFileSync(join(root, "guida/index.html"), "utf8");
+    ok(/id="browser-supportati"/.test(g), "l'ancora #browser-supportati (la usa il README) non c'è");
+    ok(/Browser supportati/.test(g) && /Chrome/.test(g) && /Safari/.test(g) && /Firefox/.test(g), "manca il paragrafo «Browser supportati» in guida/index.html");
+    ok(/Safari 14/.test(g) && /Edge 85/.test(g) && /Firefox 79/.test(g), "la guida deve spiegare l'accesso (Safari 14 / Chrome o Edge 85 / Firefox 79)");
+  });
+}
 /* ═══ SCALA: GRADINI E LARGHEZZA NELL'INSPECTOR (22/12/2026, Simone: «un'icona per le scale; sull'inspector mettiamo il numero di scalini e dimensione e in automatico abbiamo la scala») ═══ */
 const nLinee = (svg) => (svg.match(/<line /g) || []).length;
 t("Scala/inspector: `ng` (gradini scelti) vale solo se è un intero 1-8; senza, tutto come prima (v2 e storica)", () => {
