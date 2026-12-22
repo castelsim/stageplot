@@ -950,5 +950,11 @@
   "agente.errore": "Non è andata: riprova fra poco.",
   "agente.troppe": "Hai già 5 chiavi attive: revocane una.",
   "agente.chiudi": "Chiudi",
-  "agente.caricamento": "Carico…"
+  "agente.caricamento": "Carico…",
+  "agente.app.titolo": "App collegate",
+  "agente.app.intro": "Le app a cui hai dato il consenso dalla pagina di collegamento (per esempio Claude). Revocando, l'app smette di funzionare subito.",
+  "agente.app.nessuna": "Nessuna app collegata.",
+  "agente.app.senzaNome": "App senza nome",
+  "agente.app.consentita": "consentita il {data}",
+  "agente.app.revocata": "App scollegata: smette di funzionare subito."
 }

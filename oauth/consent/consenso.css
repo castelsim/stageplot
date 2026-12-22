@@ -1,0 +1,13 @@
+/* Pagina di consenso OAuth (/oauth/consent/): solo ciò che ui.css non ha. */
+.cons h1{font-size:var(--t-xl);line-height:1.25;margin:0 0 var(--s-3);overflow-wrap:anywhere;outline:none}
+.cons .chi{color:var(--text-2);font-size:var(--t-body);margin:0 0 var(--s-4);overflow-wrap:anywhere}
+.cons h2{font-size:var(--t-md);margin:var(--s-4) 0 var(--s-2)}
+.cons ul{list-style:none;margin:0;padding:0}
+.cons li{display:flex;gap:var(--s-2);align-items:flex-start;padding:var(--s-2) 0;border-top:1px solid var(--border);font-size:var(--t-md);line-height:1.4}
+.cons li:first-child{border-top:0}
+.cons li .seg{flex:0 0 20px;width:20px;text-align:center;font-weight:700}
+.cons .si .seg{color:var(--success)}
+.cons .no .seg{color:var(--danger);font-size:1.25em;line-height:1}
+.cons .nota{color:var(--text-2);font-size:var(--t-body);margin:var(--s-4) 0}
+.cons .azioni{display:flex;flex-direction:column;gap:var(--s-2);margin-top:var(--s-5)}
+@media (min-width:480px){.cons .azioni{flex-direction:row-reverse}.cons .azioni .btn{flex:1}}
