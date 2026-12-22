@@ -9116,6 +9116,52 @@ function markLocalConflict(){
     if(window.__toast) window.__toast("Un'altra scheda ha modificato questo progetto. Salvataggio sospeso: ricarica la pagina prima di continuare.",true);
   }
 }
+/* LAVORO SOLO IN RAM DOPO UN CONFLITTO TRA SCHEDE (22/12/2026). Con il conflitto il salvataggio locale è sospeso: le modifiche fatte DOPO vivono solo
+   nella scheda, e un ricaricamento («Leave site?») le perdeva: lo spazio locale conteneva il progetto dell'altra scheda e l'app riapriva quello.
+   Rimedio in due metà: (1) all'uscita dalla scheda in conflitto si scrive un punto di ripristino «conflitto» (un solo, sempre lo stesso nome:
+   si sostituisce); (2) al caricamento successivo, se c'è un punto così non ancora proposto, lo si PROPONE (Riprendi / Non ora). «Riprendi» passa
+   da restoreVersion → conferma «Ripristinare…?»: niente viene scritto sul cloud senza quel sì. «Non ora» lo segna come proposto, ma il punto resta in «Punti di ripristino». */
+var RECUPERO_NOME="Lavoro non salvato (scheda in conflitto)";
+function recuperoConflittoSalva(){
+  if(!window.__localConflict || paloTemporaneoAttivo()) return false;
+  var fatto=false;
+  try{ fatto=saveVersion(RECUPERO_NOME,true,"conflitto")===true; }catch(e2){ return false; }
+  if(!fatto) return false;
+  try{   /* il punto nuovo è in testa; i vecchi con lo stesso nome si tolgono DOPO (se il salvataggio fallisce non si perde niente) */
+    var vs=loadVersions().filter(function(v,i){ return i===0 || !(v && v.tipo==="conflitto" && v.name===RECUPERO_NOME); });
+    localStorage.setItem(VER_KEY, JSON.stringify(vs));
+  }catch(e){}
+  return true;
+}
+/* l'indice del punto da proporre, o -1: il più recente di tipo «conflitto», visibile a questo account, mai proposto, con un contenuto diverso da quello aperto ora */
+function recuperoDaOffrire(){
+  var vs=loadVersions(), attuale=""; try{ attuale=docToJSON(); }catch(e){}
+  var best=-1;
+  vs.forEach(function(v,i){
+    if(!v || v.tipo!=="conflitto" || v.offerto===true || typeof v.data!=="string" || !puntoVisibile(v) || v.data===attuale) return;
+    if(best<0 || (v.date||0)>(vs[best].date||0)) best=i;
+  });
+  return best;
+}
+function recuperoSegnaOfferto(i){
+  try{ var vs=loadVersions(); if(vs[i]){ vs[i].offerto=true; localStorage.setItem(VER_KEY, JSON.stringify(vs)); } }catch(e){}
+}
+function recuperoOfferta(){
+  if(window.__localConflict || window.__docLoadBlocked || paloTemporaneoAttivo()) return false;
+  var i=recuperoDaOffrire(); if(i<0) return false;
+  var v=loadVersions()[i], dt=new Date(v.date), quando=(dt && isFinite(dt.getTime())) ? dt.toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit"})+" "+dt.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}) : "";
+  var old=document.getElementById("recuperoOfferta"); if(old) old.remove();
+  var box=document.createElement("div"); box.id="recuperoOfferta"; box.setAttribute("role","alertdialog"); box.setAttribute("aria-labelledby","recuperoTit");
+  box.style.cssText="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:330;max-width:min(560px,calc(100vw - 24px));background:var(--surface,#fff);color:var(--text,#111);border:1px solid var(--border,#cbd5e1);border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.25);padding:14px 16px;font-size:14px;line-height:1.4";
+  box.innerHTML='<strong id="recuperoTit">Lavoro non salvato ritrovato'+(quando ? " ("+esc(quando)+")" : "")+'</strong>'+
+    '<p style="margin:6px 0 10px">Una scheda aperta in conflitto è stata chiusa con modifiche che non erano state salvate. «Riprendi» ti chiede conferma prima di sostituire il progetto aperto; non scrive niente online da solo. «Non ora» lo lascia nei Punti di ripristino.</p>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" id="recuperoNo">Non ora</button><button type="button" class="btn primary" id="recuperoSi">Riprendi</button></div>';
+  document.body.appendChild(box);
+  box.querySelector("#recuperoNo").onclick=function(){ recuperoSegnaOfferto(i); box.remove(); };
+  box.querySelector("#recuperoSi").onclick=function(){ recuperoSegnaOfferto(i); box.remove(); restoreVersion(i); };
+  return true;
+}
+window.addEventListener("load", function(){ setTimeout(function(){ try{ recuperoOfferta(); }catch(e){} }, 3000); });
 function projectContentSig(data,venueSig){
   try{ return venueDataHash(JSON.stringify(data)+"|venue:"+String(venueSig||"")); }catch(e){ return null; }
 }
@@ -9786,6 +9832,7 @@ window.addEventListener("beforeunload",function(e){
      dopo il primo errore di quota (06/08); il terzo era rimasto fuori (14/08) ed è il più insidioso,
      perché lì NON salva né in locale né sul cloud (`__docLoadBlocked` ferma entrambi) e l'unico
      segnale è una pastiglia in un angolo. Chi monta uno stage plot di corsa non la guarda. */
+  try{ recuperoConflittoSalva(); }catch(_rc){}   /* chi sta uscendo da una scheda in conflitto lascia un punto con ciò che c'è solo in RAM (22/12) */
   if(!uscitaDaChiedere()) return;   /* … e il quarto: un disegno di «Crea elemento» non salvato */
   e.preventDefault(); e.returnValue="";
 });   /* dopo un conflitto multi-tab gli edit restano solo in memoria: non chiudere senza esportarli */
@@ -44635,6 +44682,11 @@ function importaEsegui(prepared, nomeFile, sc){
   }
   return true;
 }
+/* la scelta dell'alternativa di arrivo è valida? La Principale (senza nome) ha chiave VUOTA "": vuota è una chiave vera, non «niente» (22/12/2026) */
+function importaGruppoValido(chiave){
+  if(typeof chiave!=="string") return false;
+  return gruppiVarianti().some(function(g){ return g.chiave===chiave && g.chiave.slice(0,2)!=="l:"; });
+}
 function importaComeNuovaVersione(){
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return; }
   if(!window.jsonSoloCollegati()) return;   /* il JSON solo da collegati (decisione del 15/09) */
@@ -44760,7 +44812,7 @@ function importaFinestra(){
       sc.variante=$("impVarNome").value; sc.attuale=$("impAtt").value;
       var k=varianteNuovaControllo(sc.variante, sc.attuale, varianteGruppoAttivo());
       if(k){ errore(varianteErrTesto(k)); (k==="var.errAttualeVuoto"||k==="var.errUguali" ? $("impAtt") : $("impVarNome")).focus(); return; }
-    } else { sc.gruppoChiave=$("impGr").value; if(!sc.gruppoChiave){ errore(uiT("imp.errGruppo")); return; } }
+    } else { sc.gruppoChiave=$("impGr").value; if(!importaGruppoValido(sc.gruppoChiave)){ errore(uiT("imp.errGruppo")); return; } }
     var prep=S.prepared, nf=S.nomeFile; chiudi(); importaEsegui(prep, nf, sc);
   };
   /* l'elenco dei miei altri progetti (sola lettura) */

@@ -49125,6 +49125,60 @@ const provaVersione5 = (App) => conStub(App, () => {
   eq(App.DOC_EXTRA.shareLegacy, undefined, "nessun nome scritto, nessun shareLegacy");
   const n0 = App.VARIANTS.length; eq(App.importaEsegui(f, "x.json", { schedaId: "f1", dove: "versione", gruppoChiave: "n:non-c-e" }), false, "alternativa che non c'è: niente"); eq(App.VARIANTS.length, n0);
 });
+/* Lavoro solo in RAM dopo un conflitto tra schede: all'uscita un punto «conflitto», al ritorno la proposta di riprenderlo (22/12/2026) */
+const provaRecuperoConflitto = (App) => {
+  const old = { st: App.localStorage, cl: App.__cloud, doc: App.document, conf: App.__localConflict, un: App.__localStorageUnavailable };
+  const before = App.docToJSON(), store = new Map();
+  try {
+    App.localStorage = { getItem: (k) => store.has(k) ? store.get(k) : null, setItem: (k, v) => { store.set(k, v); }, removeItem: (k) => store.delete(k) };
+    App.__cloud = { currentId: () => null, currentRev: () => null, user: () => null };
+    App.document = { body: { classList: { contains: () => false } }, getElementById: () => null };
+    App.__localConflict = false; App.__localStorageUnavailable = false;
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Prova recupero", items: [], inputs: [], outputs: [] });
+    eq(App.recuperoConflittoSalva(), false, "senza conflitto non scrive niente"); eq(App.loadVersions().length, 0);
+    App.__localConflict = true;
+    App.state.titolo = "Lavoro dopo il conflitto";
+    eq(App.recuperoConflittoSalva(), true, "in conflitto: punto scritto");
+    App.state.titolo = "Lavoro dopo il conflitto, ancora";
+    eq(App.recuperoConflittoSalva(), true, "una seconda uscita");
+    const vs = App.loadVersions();
+    eq(vs.length, 1, "un solo punto: il nuovo sostituisce il vecchio"); eq([vs[0].tipo, vs[0].name], ["conflitto", App.RECUPERO_NOME]);
+    ok(vs[0].data.includes("ancora"), "dentro c'è l'ultimo lavoro, quello solo in RAM");
+    eq(App.saveVersion("Punto a mano", true), true); eq(App.loadVersions().map((v) => v.tipo || ""), ["", "conflitto"], "un punto fatto a mano, più recente, sta davanti");
+    /* il ricaricamento: lo spazio locale ha il progetto dell'altra scheda, la scheda nuova non è più in conflitto */
+    App.__localConflict = false;
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Altro progetto", items: [], inputs: [], outputs: [] });
+    eq(App.recuperoDaOffrire(), 1, "si propone di riprendere il lavoro non salvato (non il punto fatto a mano)");
+    App.recuperoSegnaOfferto(1);
+    eq(App.recuperoDaOffrire(), -1, "proposto una volta, non si ripropone");
+    eq(App.loadVersions().length, 2, "ma resta nei Punti di ripristino");
+  } finally {
+    App.localStorage = old.st; App.__cloud = old.cl; App.document = old.doc; App.__localConflict = old.conf; App.__localStorageUnavailable = old.un;
+    App.loadDoc(JSON.parse(before));
+  }
+};
+t("Ricaricamento dopo conflitto tra schede: il lavoro solo in RAM si salva come punto e si propone di riprenderlo; mutazioni rosse", () => {
+  provaRecuperoConflitto(A);
+  throws(() => provaRecuperoConflitto(mutata("if(!window.__localConflict || paloTemporaneoAttivo()) return false;", "if(paloTemporaneoAttivo()) return false;")), undefined);
+  throws(() => provaRecuperoConflitto(mutata("return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME);", "return true;")), undefined);
+  throws(() => provaRecuperoConflitto(mutata("v.offerto===true || ", "")), undefined);
+  throws(() => provaRecuperoConflitto(mutata("v.tipo!==\"conflitto\" ||", "false ||")), undefined);
+  reset();
+});
+const provaPrincipale5 = (App) => conStub(App, () => {
+  docVarX(App, [{ id: "p1", versione: 1, name: "Prima" }, { id: "p2", versione: 2, name: "Seconda" }], "p1");
+  const gs = App.gruppiVarianti(); eq(gs.length, 1, "una sola alternativa: la Principale"); eq(gs[0].chiave, "", "la Principale ha chiave vuota");
+  eq(App.importaGruppoValido(""), true, "la chiave vuota (Principale) è una scelta valida");
+  eq(App.importaGruppoValido("n:non-c-e"), false, "alternativa che non c'è"); eq(App.importaGruppoValido(undefined), false, "nessuna scelta"); eq(App.importaGruppoValido(null), false, "null");
+  const f = file5(App, [scena5("f1", { name: "Dal file", versione: 3 })]);
+  eq(App.importaEsegui(f, "x.json", { schedaId: "f1", dove: "versione", gruppoChiave: "" }), true, "Aggiungi nella Principale");
+  eq(App.VARIANTS.length, 3, "la scena è arrivata");
+});
+t("Importa · «Aggiungi» accetta la Principale (chiave vuota) come alternativa di arrivo; mutazione rossa", () => {
+  provaPrincipale5(A);
+  throws(() => provaPrincipale5(mutata("if(typeof chiave!==\"string\") return false;", "if(!chiave) return false;")), undefined);
+  reset();
+});
 t("Importa L5 · nuova versione di una alternativa: numero tenuto dentro l'alternativa, storico della sua ultima versione, planimetria e cambi, note interne fuori; mutazioni rosse", () => {
   provaVersione5(A);
   throws(() => provaVersione5(mutata("ui=versioneUltimaId(altDest);", "ui=versioneUltimaId();")), undefined);
