@@ -22,6 +22,8 @@ create table if not exists public.errori_counters (
   primary key (day, tipo, build, browser, os)
 );
 alter table public.errori_counters enable row level security;
+-- come feedback e uso_counters (0100): nessun permesso di tabella al browser, nemmeno con le grant di serie di Supabase; scrive solo la funzione con la service key.
+revoke all on table public.errori_counters from anon, authenticated;
 
 alter table public.errori_counters drop constraint if exists errori_counters_shape;
 alter table public.errori_counters

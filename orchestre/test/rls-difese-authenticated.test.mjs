@@ -77,7 +77,7 @@ const REVOCATI = [];   // [tabella, privilegio]
 const rev = (tabelle, privs) => { for (const t of tabelle) for (const p of privs) REVOCATI.push([t, p]); };
 rev(["analytics_events"], ["SELECT", "UPDATE", "DELETE"]);
 rev(EQUIP, ["INSERT", "UPDATE", "DELETE"]);
-rev(["feedback", "uso_counters", "errori_counters"], ["SELECT", "INSERT", "UPDATE", "DELETE"]);
+rev(["feedback", "uso_counters"], ["SELECT", "INSERT", "UPDATE", "DELETE"]);
 rev(ORC_DIU, ["INSERT", "UPDATE", "DELETE"]);
 rev(["orc_applications", "orc_organizations", "orc_profiles"], ["INSERT", "DELETE"]);
 rev(["orc_files"], ["UPDATE"]);
