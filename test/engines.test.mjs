@@ -34583,6 +34583,77 @@ t("planimetria da PDF (20/11, rilettura #174): se a 4096 px il peso non entra ne
     eq(k.w, 2000, "immagine normale (senza limiti da PDF): 2000 px come sempre");
   } finally { A.document = d0; }
 });
+t("tetto planimetria (22/12): foto e scansioni a 3000 px/1,5 MB, tetto duro 2 MB, le piante da PDF già dentro", () => {
+  eq([A.VENUE_IMG_MAXSIDE, A.VENUE_IMG_MAXBYTES, A.VENUE_TETTO_BYTES], [3000, 1536 * 1024, 2 * 1024 * 1024], "limiti delle immagini importate");
+  ok(A.VENUE_IMG_MAXBYTES <= A.VENUE_TETTO_BYTES && A.VENUE_PDF_IMGBYTES <= A.VENUE_TETTO_BYTES, "i pesi normali stanno sotto il tetto duro");
+  eq(A.venueNeedsCompression("data:image/png;base64,AAAA", 2900, 2000, { maxSide: A.VENUE_IMG_MAXSIDE, maxBytes: A.VENUE_IMG_MAXBYTES }), false, "2900 px leggera: resta com'è");
+});
+t("tetto planimetria (22/12): se il peso non entra si scende 3000 → 2560 → 2000 → 1600 → 1280 px; oltre, null (mai l'originale pesante)", () => {
+  const d0 = A.document;
+  const mk = (perPx) => ({ createElement: () => ({ width: 0, height: 0, getContext: () => ({ drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(160).fill(255) }) }),
+    toDataURL(tipo) { return "data:" + tipo + ";base64," + "A".repeat(this.width * perPx); } }) });   /* perPx = caratteri base64 per pixel di larghezza */
+  const lim = { maxSide: A.VENUE_IMG_MAXSIDE, maxBytes: A.VENUE_IMG_MAXBYTES }, src = "data:image/png;base64," + "A".repeat(12000000);
+  try {
+    A.document = mk(600);   /* 450 B/px: 3000 px = 1,35 MB */
+    eq(A.venueRecompressTetto({}, 6000, 4000, src, lim).w, 3000, "entra a 3000 px: si tiene la qualità piena");
+    A.document = mk(1000);   /* 750 B/px: 3000 = 2,25 MB, 2560 = 1,9 MB (> 1,5 normale ma ≤ 2 tetto) */
+    const g = A.venueRecompressTetto({}, 6000, 4000, src, lim);
+    ok(g && A.venueDataUrlBytes(g.durl) <= A.VENUE_TETTO_BYTES && g.w <= 3000, "oltre il peso normale ma dentro il tetto: scende e resta ≤ 2 MB (" + (g && g.w) + " px)");
+    A.document = mk(2000);   /* 1500 B/px: 2000 = 3 MB, 1600 = 2,4 MB, 1280 = 1,92 MB */
+    const h = A.venueRecompressTetto({}, 6000, 4000, src, lim);
+    eq(h && h.w, 1280, "scala di riduzione fino a 1280 px");
+    A.document = mk(5000);   /* nemmeno a 1280 px */
+    eq(A.venueRecompressTetto({}, 6000, 4000, src, lim), null, "troppo pesante anche a 1280 px: null");
+  } finally { A.document = d0; }
+});
+t("tetto planimetria, rilettura #370 (22/12): su Safari (niente WebP) un PNG TRASPARENTE pesante non si rifiuta: PNG ridotto se entra, se no JPEG su fondo bianco", () => {
+  const d0 = A.document;
+  /* tela «Safari»: toDataURL("image/webp") torna un PNG; perPx = caratteri base64 per pixel di larghezza, per tipo */
+  const mk = (per, alfa, log) => ({ createElement: () => ({ width: 0, height: 0,
+    getContext() { return { drawImage() { log && log.push("draw"); }, fillRect() { log && log.push("fill:" + this.fillStyle); }, fillStyle: "",
+      getImageData: () => ({ data: new Uint8ClampedArray(160).fill(alfa) }) }; },
+    toDataURL(tipo) { const t = tipo === "image/webp" || !tipo ? "image/png" : tipo; return "data:" + t + ";base64," + "A".repeat(this.width * per[t]); } }) });
+  const lim = { maxSide: A.VENUE_IMG_MAXSIDE, maxBytes: A.VENUE_IMG_MAXBYTES }, src = "data:image/png;base64," + "A".repeat(12000000);
+  try {
+    const log = [];
+    A.document = mk({ "image/png": 3000, "image/jpeg": 1000 }, 0, log);   /* PNG 2000 px = 4,5 MB (non entra nemmeno a 1024), JPEG 2000 px = 1,5 MB */
+    const g = A.venueRecompressTetto({}, 2800, 2000, src, lim);
+    ok(g && /^data:image\/jpeg/.test(g.durl) && A.venueDataUrlBytes(g.durl) <= A.VENUE_TETTO_BYTES && g.w === 2000, "JPEG a 2000 px entro il tetto: " + (g && g.w));
+    eq(g && g.fondoBianco, true, "segnala il fondo bianco al posto della trasparenza");
+    ok(log.indexOf("fill:#fff") >= 0 && log.lastIndexOf("draw") > log.indexOf("fill:#fff"), "fondo bianco pieno SOTTO l'immagine (riempito, poi ridisegnata)");
+    A.document = mk({ "image/png": 800, "image/jpeg": 1000 }, 0);   /* PNG 2000 px = 1,2 MB: entra e tiene la trasparenza */
+    const h = A.venueRecompressTetto({}, 2800, 2000, src, lim);
+    ok(h && /^data:image\/png/.test(h.durl) && !h.fondoBianco, "PNG ridotto che entra: si tiene la trasparenza");
+    A.document = mk({ "image/png": 3000, "image/jpeg": 1500 }, 255);   /* Safari, opaca, JPEG a 2000 = 2,25 MB: si scende a 1600 */
+    const o = A.venueRecompressTetto({}, 6000, 4000, src, lim);
+    ok(o && /^data:image\/jpeg/.test(o.durl) && A.venueDataUrlBytes(o.durl) <= A.VENUE_TETTO_BYTES && !o.fondoBianco, "opaca su Safari oltre il tetto: JPEG più piccolo, mai rifiutata (" + (o && o.w) + " px)");
+  } finally { A.document = d0; }
+});
+ta("tetto planimetria (22/12): venueLoadFile riduce e avvisa; l'immagine piccola resta com'è; se non si riesce a stare nel tetto rifiuta e NON tiene l'originale", async () => {
+  const B = loadApp();   /* istanza propria: il test è asincrono e gira accanto agli altri */
+  const msg = []; let sorgente = "", dim = [0, 0], perPx = 600;
+  B.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ({ drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(160).fill(255) }) }),
+    toDataURL(tipo) { return "data:" + tipo + ";base64," + "A".repeat(this.width * perPx); } }), getElementById: () => null };
+  B.FileReader = function () { this.readAsDataURL = () => { this.result = sorgente; Promise.resolve().then(() => this.onload && this.onload()); }; };
+  B.Image = function () { Object.defineProperty(this, "src", { set: () => Promise.resolve().then(() => { this.naturalWidth = dim[0]; this.naturalHeight = dim[1]; this.onload && this.onload(); }) }); };
+  B.__toast = (m, e) => msg.push([m, !!e]);
+  B.save = () => {}; B.render = () => {}; B.renderVenuePanel = () => {}; B.venueCalibStart = () => {};   /* il DOM finto non regge il disegno: qui conta solo cosa entra in state.venue */
+  const aspetta = async () => { for (let k = 0; k < 50; k++) await Promise.resolve(); };   /* solo microtask: nessun timer, che altri test possono aver sostituito */
+  const carica = async (nome) => { B.state.venue = null; msg.length = 0; try { B.venueLoadFile({ name: nome, type: "image/png", size: 10 }); } catch (e) {} await aspetta(); };
+  try {
+    sorgente = "data:image/png;base64," + "A".repeat(12000000); dim = [6000, 4000]; perPx = 600;   /* 9 MB, 6000 px */
+    await carica("grande.png");
+    ok(B.state.venue && B.venueDataUrlBytes(B.state.venue._dataUrl) <= B.VENUE_TETTO_BYTES && B.state.venue._imgW === 3000, "ridotta a 3000 px, entro 2 MB " + JSON.stringify([B.state.venue && B.state.venue._imgW, msg]));
+    ok(msg.some((m) => !m[1] && /ridotta/.test(m[0]) && /8,6 MB/.test(m[0])), "messaggio breve con prima → dopo: " + JSON.stringify(msg));
+    sorgente = "data:image/png;base64," + "A".repeat(400000); dim = [1500, 1000];   /* 300 KB */
+    await carica("piccola.png");
+    ok(B.state.venue && B.state.venue._dataUrl === sorgente && !msg.length, "piccola: invariata e senza messaggi");
+    sorgente = "data:image/png;base64," + "A".repeat(12000000); dim = [6000, 4000]; perPx = 5000;   /* non riducibile */
+    await carica("impossibile.png");
+    eq(B.state.venue, null, "non si tiene l'originale da 9 MB");
+    ok(msg.some((m) => m[1] && /troppo pesante/.test(m[0])), "messaggio di rifiuto: " + JSON.stringify(msg));
+  } finally { /* istanza usa e getta */ }
+});
 ta("planimetria da PDF (20/11): resa a 4096 px; se toBlob/canvas falliscono ripiega a 2048; limiti passati a venueLoadFile", async () => {
   const B = loadApp();
   const d0 = B.document, L0 = B.pdfjsLib, F0 = B.File, lf0 = B.venueLoadFile, tp = B.__toast;
