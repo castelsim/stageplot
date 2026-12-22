@@ -6148,6 +6148,14 @@ button.wl-skip{background:none;border:0;padding-left:0;padding-right:0}   /* era
       <div class="lbl-note" id="pScalaRealeTxt" style="font-size:11px;margin:0 0 4px"></div>
       <button type="button" class="adv-btn" id="bScalaReale">Lunghezza reale</button>
     </div>
+    <!-- 22/12/2026: scala = icona di lato, gradini (automatico o 1-8), larghezza con scelte rapide e riga di riepilogo. Scrivono `ng` e `w` (e la lunghezza): nessun progetto salvato ha `ng`. -->
+    <div id="pScalaWrap" style="display:none;margin-top:6px">
+      <div class="lbl-note" style="font-size:11px;margin:0 0 3px"><label for="pScalaNg" data-t="scala.gradini_lbl">Gradini</label></div>
+      <select id="pScalaNg" aria-label="Numero di gradini della scala" data-t-aria-label="scala.gradini_aria"></select>
+      <div class="lbl-note" style="font-size:11px;margin:6px 0 3px" data-t="scala.largh_lbl">Larghezza (cm)</div>
+      <div class="seg" id="pScalaRap" role="group" aria-label="Larghezza della scala in centimetri" data-t-aria-label="scala.largh_aria"></div>
+      <div class="lbl-note" id="pScalaRiep" style="font-size:11px;margin:6px 0 0" aria-live="polite"></div>
+    </div>
     <!-- 15/11/2026 (S22): pedana la cui misura si conferma al sopralluogo → bordo tratteggiato e «da confermare» accanto alla quota -->
     <div id="pPedConfWrap" style="display:none;margin-top:6px"><label class="chk"><input type="checkbox" id="pPedConf"> Misura da confermare</label><div class="lbl-note" style="font-size:11px;margin:3px 0 0">Si rileva al sopralluogo: bordo tratteggiato e «da confermare» accanto alla quota.</div></div>
     <div id="pBloccaWrap" style="display:none;margin-top:6px"><label class="chk"><input type="checkbox" id="pBlocca"> <span id="pBloccaTxt">Blocca (non si sposta; il doppio clic ci passa sopra)</span></label></div>
