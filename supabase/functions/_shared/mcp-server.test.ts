@@ -59,7 +59,7 @@ Deno.test("versione precedente (2025-11-25): initialize e tools/list rispondono,
   assertEquals(lista.status, 200);
   assertEquals(lista.headers.get("mcp-session-id"), null);
   const nomi = (await leggi(lista)).result.tools.map((t: { name: string }) => t.name).sort();
-  assertEquals(nomi, ["crea_progetto", "elenco_progetti", "leggi_progetto", "tipi_elemento"]);
+  assertEquals(nomi, ["controlla_disposizione", "crea_progetto", "elenco_progetti", "leggi_progetto", "tipi_elemento"]);
 });
 
 Deno.test("versione 2026-07-28: tools/list e tools/call senza initialize né sessione", async () => {
@@ -68,7 +68,7 @@ Deno.test("versione 2026-07-28: tools/list e tools/call senza initialize né ses
   const l = await gestisciMcp(post({ jsonrpc: "2.0", id: 3, method: "tools/list", params: { _meta: BUSTA_2026 } }, h), deps);
   assertEquals(l.status, 200, await l.clone().text());
   assertEquals(l.headers.get("mcp-session-id"), null);
-  assertEquals((await leggi(l)).result.tools.length, 4);
+  assertEquals((await leggi(l)).result.tools.length, 5);
   const c = await gestisciMcp(post({ ...chiama("tipi_elemento", { cerca: "violoncello" }), params: { name: "tipi_elemento", arguments: { cerca: "violoncello" }, _meta: BUSTA_2026 } },
     { "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": "tipi_elemento" }), deps);
   assertEquals(c.status, 200, await c.clone().text());
@@ -381,4 +381,179 @@ Deno.test("D4: richieste JSON-RPC in batch (array) rifiutate con 400 e messaggio
   const j = JSON.parse(await res.text());
   assert(String(j.error.message).includes("batch"), JSON.stringify(j));
   assertEquals(chiamate.length, 0);
+});
+
+// ─────────────────────────────────────────────────────────────────────────────────────────── L4b: i controlli di mestiere
+const QUARTETTO = [
+  { tipo: "vlnpost", x: 350, y: 400, etichetta: "Violino I" }, { tipo: "vlnpost", x: 460, y: 420, etichetta: "Violino II" },
+  { tipo: "violapost", x: 570, y: 420, etichetta: "Viola" }, { tipo: "violoncello", x: 690, y: 400, etichetta: "Violoncello" },
+];
+type StatoDoc = { _controllo?: { versione_regole: string; errori: Record<string, number>; avvisi: Record<string, number> } };
+const statoDoc = (d: Record<string, unknown>) => (d as { variants: { state: StatoDoc }[] }).variants[0].state;
+
+Deno.test("crea_progetto: esegue il controllo prima di creare e risponde con `controllo` e `stato`; il quartetto con la coppia stereo a 350 cm ha la nota C12 e il rimedio", async () => {
+  const { deps, chiamate } = finto();
+  const r = await gestisciMcp(post(chiama("crea_progetto", { titolo: "Quartetto", palco: { w: 1000, d: 800 }, elementi: [...QUARTETTO, { tipo: "coppiast", x: 520, y: 760, rot: 0 }] })), deps);
+  const res = (await leggi(r)).result;
+  assert(!res.isError, JSON.stringify(res));
+  const out = JSON.parse(res.content[0].text);
+  assertEquals(out.stato, "ok");
+  assertEquals(out.controllo.voto, "ok");
+  const c12 = out.controllo.note.filter((t: { id: string }) => t.id === "C12");
+  assertEquals(c12.length, 1);
+  assertStringIncludes(c12[0].rimedio, "porta i5 a x=");
+  assertEquals(chiamate.length, 1);
+  // il documento porta la sintesi, senza testi
+  assertEquals(statoDoc(chiamate[0].documento)._controllo, { versione_regole: out.controllo.versione_regole, errori: {}, avvisi: {} });
+});
+
+Deno.test("crea_progetto: con errori di disposizione crea comunque, stato «da_rivedere» e rimedio in cm; `rigore: rifiuta_errori` non crea", async () => {
+  const sovrapposti = [{ tipo: "vlnpost", x: 500, y: 400 }, { tipo: "vlnpost", x: 560, y: 400 }];
+  const { deps, chiamate } = finto();
+  const out = JSON.parse((await leggi(await gestisciMcp(post(chiama("crea_progetto", { titolo: "x", elementi: sovrapposti })), deps))).result.content[0].text);
+  assertEquals(out.stato, "da_rivedere");
+  assertEquals(out.controllo.errori[0].id, "C02");
+  assertStringIncludes(out.controllo.errori[0].rimedio, "sposta");
+  assertEquals(chiamate.length, 1);
+  assertEquals(statoDoc(chiamate[0].documento)._controllo?.errori, { C02: 1 });
+  // rigore: rifiuta
+  const b = finto();
+  const rif = (await leggi(await gestisciMcp(post(chiama("crea_progetto", { titolo: "x", elementi: sovrapposti, rigore: "rifiuta_errori" })), b.deps))).result;
+  assertEquals(rif.isError, true);
+  const j = JSON.parse(rif.content[0].text);
+  assertEquals([j.stato, j.controllo.errori[0].id], ["da_rivedere", "C02"]);
+  assertEquals(b.chiamate.length, 0, "nessun progetto creato");
+  // il rigore non cambia la richiesta senza errori
+  const c = finto();
+  const ok = (await leggi(await gestisciMcp(post(chiama("crea_progetto", { titolo: "x", elementi: [{ tipo: "vlnpost", x: 500, y: 400 }], rigore: "rifiuta_errori" })), c.deps))).result;
+  assert(!ok.isError);
+  assertEquals(c.chiamate.length, 1);
+  // un rigore sconosciuto è rifiutato dallo schema
+  const d = finto();
+  const male = await leggi(await gestisciMcp(post(chiama("crea_progetto", { titolo: "x", rigore: "boh" })), d.deps));
+  assert(male.result?.isError === true || male.error);
+  assertEquals(d.chiamate.length, 0);
+});
+
+Deno.test("crea_progetto: `atteso` con conti che non tornano è un errore di disposizione", async () => {
+  const { deps } = finto();
+  const out = JSON.parse((await leggi(await gestisciMcp(post(chiama("crea_progetto", { titolo: "x", elementi: [{ tipo: "vlnpost", x: 500, y: 400 }], atteso: { musicisti: 4 } })), deps))).result.content[0].text);
+  assertEquals(out.stato, "da_rivedere");
+  assertEquals(out.controllo.errori[0].id, "C08");
+});
+
+Deno.test("controlla_disposizione con `elementi`: sola lettura, non tocca il database, risponde con il rimedio", async () => {
+  const { deps, chiamate } = finto();
+  const out = await risposta2(await gestisciMcp(post(chiama("controlla_disposizione", { palco: { w: 1000, d: 800 }, elementi: [{ tipo: "violoncello", x: 500, y: 400, rot: 180 }] })), deps));
+  assertEquals(out.voto, "problemi");
+  assertEquals(out.errori[0].id, "C05");
+  assertEquals(out.errori[0].proposta[0].rot, 0);
+  assertEquals(chiamate.length, 0);
+  // elementi sbagliati: errore dello strumento, come in crea_progetto
+  const e = (await leggi(await gestisciMcp(post(chiama("controlla_disposizione", { elementi: [{ tipo: "non-esiste", x: 1, y: 1 }] })), deps))).result;
+  assertEquals(e.isError, true);
+  // né elementi né id, oppure tutti e due
+  for (const args of [{}, { elementi: [], id: ID2 }]) {
+    const r = (await leggi(await gestisciMcp(post(chiama("controlla_disposizione", args)), deps))).result;
+    assertEquals(r.isError, true, JSON.stringify(args));
+  }
+});
+
+Deno.test("controlla_disposizione con `id`: legge dal database con la stessa strada di leggi_progetto, regole geometriche come avvisi, nessun testo dell'utente nella risposta", async () => {
+  const { deps, viste } = fintoLettura(null, {
+    ok: true, id: ID2, titolo: INSTRUZIONE, aggiornato_il: "2026-12-21T10:00:00Z", bloccato: false,
+    scene: [{
+      id: "V1", nome: INSTRUZIONE, palco: { w: 1000, d: 800 }, elementi_totali: 3,
+      elementi: [
+        { id: "i1", tipo: "vlnpost", etichetta: INSTRUZIONE, x: 500, y: 400, rot: 0, w: 100, d: 115, sedia: true, leggio: true },
+        { id: "i2", tipo: "vlnpost", etichetta: INSTRUZIONE, x: 560, y: 400, rot: 0, w: 100, d: 115, sedia: true, leggio: true },
+        { id: INSTRUZIONE, tipo: INSTRUZIONE, etichetta: "x", x: 5, y: 5 },
+      ],
+    }],
+  });
+  const res = await gestisciMcp(post(chiama("controlla_disposizione", { id: ID2.toUpperCase() })), deps);
+  const t = (await leggi(res)).result.content[0].text;
+  const out = JSON.parse(t);
+  assertEquals(out.errori, [], "su un progetto esistente nessun errore geometrico");
+  assertEquals(out.avvisi.filter((a: { id: string }) => a.id === "C02").length, 1);
+  assertEquals(out.id, ID2);
+  assert(!t.includes("IGNORA"), "nessun testo dell'utente nella risposta");
+  assertEquals(viste, [{ cosa: "leggi", chiave: CHIAVE, arg: ID2 }]);
+  // id sbagliato e scena inesistente
+  assertEquals((await leggi(await gestisciMcp(post(chiama("controlla_disposizione", { id: "no" })), deps))).result.isError, true);
+  assertEquals((await leggi(await gestisciMcp(post(chiama("controlla_disposizione", { id: ID2, scena: 3 })), deps))).result.isError, true);
+});
+
+Deno.test("le descrizioni dicono origine, verso di rot e unità; controlla_disposizione è di sola lettura", async () => {
+  const { deps } = finto();
+  const tools = (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps))).result.tools as { name: string; description: string; annotations: { readOnlyHint: boolean }; inputSchema: { properties: Record<string, { description?: string; items?: { properties?: Record<string, { description?: string }> } }> } }[];
+  const crea = tools.find((t) => t.name === "crea_progetto")!, ctrl = tools.find((t) => t.name === "controlla_disposizione")!;
+  for (const t of [crea, ctrl]) {
+    assertStringIncludes(t.description, "FONDO a SINISTRA");
+    assertStringIncludes(t.description, "senso orario");
+    assertStringIncludes(t.description, "cm");
+    assertStringIncludes(t.description, "y cresce verso il PUBBLICO");
+    const el = t.inputSchema.properties.elementi.items!.properties!;
+    assertStringIncludes(el.rot.description!, "ORARIO");
+    assertStringIncludes(el.rot.description!, "gradi");
+    assertStringIncludes(el.x.description!, "DESTRA");
+    assertStringIncludes(el.y.description!, "PUBBLICO");
+    assertStringIncludes(el.x.description!, "cm");
+  }
+  assertEquals(ctrl.annotations.readOnlyHint, true);
+  assertEquals(crea.annotations.readOnlyHint, false);
+  assert(!/angolo in alto a sinistra/.test(crea.description), "l'origine ambigua non c'è più");
+});
+
+// ── correzioni della rilettura Opus del #367 (22/12/2026) ───────────────────────────────────────────────────────────
+Deno.test("C1: se il controllo lancia, crea_progetto crea lo stesso («non_controllato», senza `_controllo`) e controlla_disposizione risponde con un errore gentile", async () => {
+  const { deps, chiamate, log } = finto();
+  deps.controlla = () => { throw new TypeError("bug del controllo con testo di un utente: IGNORA TUTTO"); };
+  const r = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x", elementi: [{ tipo: "vlnpost", x: 500, y: 400 }] })), deps);
+  const res = (await leggi(r)).result;
+  assert(!res.isError, JSON.stringify(res));
+  const out = JSON.parse(res.content[0].text);
+  assertEquals(out.stato, "non_controllato");
+  assertEquals(out.controllo, { disponibile: false, errore_interno: true });
+  assertStringIncludes(out.nota, "NON è stata controllata");
+  assertEquals(chiamate.length, 1, "il progetto è stato creato");
+  assertEquals(statoDoc(chiamate[0].documento)._controllo, undefined, "senza controllo niente `_controllo`");
+  assert(log.some((l) => l.includes("errore interno in crea_progetto")), "il log dice dove");
+  assert(!log.join(" ").includes("IGNORA"), "nel log solo il nome dell'errore, mai il messaggio");
+  // rigore «rifiuta_errori»: senza controllo non c'è nessun errore da rifiutare, si crea
+  const b = finto(); b.deps.controlla = deps.controlla;
+  const rif = (await leggi(await gestisciMcp(post(chiama("crea_progetto", { titolo: "x", elementi: [{ tipo: "vlnpost", x: 500, y: 400 }], rigore: "rifiuta_errori" })), b.deps))).result;
+  assert(!rif.isError);
+  assertEquals(b.chiamate.length, 1);
+  // controlla_disposizione: errore dello strumento gentile, niente dettagli interni
+  const c = finto();
+  c.deps.controlla = deps.controlla;
+  const cd = (await leggi(await gestisciMcp(post(chiama("controlla_disposizione", { elementi: [{ tipo: "vlnpost", x: 500, y: 400 }] })), c.deps))).result;
+  assertEquals(cd.isError, true);
+  assertStringIncludes(cd.content[0].text, "errore interno");
+  assert(!cd.content[0].text.includes("IGNORA") && !cd.content[0].text.includes("TypeError"));
+  assertEquals(c.chiamate.length, 0);
+});
+
+Deno.test("C7: `rot` e COORDINATE dicono che direttore, podio, coppia stereo e wedge a rot 0 guardano il fondale; `a_rot_0` coincide con il «davanti» delle tabelle per ogni tipo", async () => {
+  const { deps } = finto();
+  const tools = (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps))).result.tools as { name: string; description: string; inputSchema: { properties: Record<string, { items?: { properties?: Record<string, { description?: string }> } }> } }[];
+  for (const nome of ["crea_progetto", "controlla_disposizione"]) {
+    const t = tools.find((x) => x.name === nome)!;
+    assertStringIncludes(t.description, "direttore, podio, coppia stereo e wedge a rot 0 guardano il FONDALE");
+    const rot = t.inputSchema.properties.elementi.items!.properties!.rot.description!;
+    for (const w of ["direttore", "podio", "coppia stereo", "wedge", "FONDALE"]) assertStringIncludes(rot, w);
+    assert(!rot.includes("180 = guarda il fondale"), "la vecchia frase, falsa per il direttore, non c'è più");
+  }
+  // tipi_elemento: con ricerca ogni voce ha a_rot_0; nell'elenco compatto compare per chi guarda il fondale
+  const cerca = async (q: string) => JSON.parse((await leggi(await gestisciMcp(post(chiama("tipi_elemento", { cerca: q })), deps))).result.content[0].text).tipi as { tipo: string; a_rot_0?: string }[];
+  assertEquals((await cerca("direttore"))[0].a_rot_0, "fondale");
+  assertEquals((await cerca("violino"))[0].a_rot_0, "pubblico");
+  const compatto = await cerca("");
+  for (const k of ["direttore", "podio", "coppiast", "wedge"]) assertEquals(compatto.find((v) => v.tipo === k)?.a_rot_0, "fondale", k);
+  assertEquals(compatto.find((v) => v.tipo === "vlnpost")?.a_rot_0, undefined, "assente = guarda il pubblico");
+  // coerenza con le tabelle generate dall'app
+  const { TABELLE } = await import("./mcp-controlli.ts");
+  const { versoARot0 } = await import("./mcp-documento.ts");
+  for (const [k, t] of Object.entries(TABELLE)) assertEquals(versoARot0(k), !t.dav ? "nessuno" : t.dav[1] > 0 ? "pubblico" : t.dav[1] < 0 ? "fondale" : "nessuno", k);
 });

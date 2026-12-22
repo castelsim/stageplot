@@ -108,7 +108,7 @@ Deno.test("il catalogo vero: ricerca per nome, categoria e sinonimo; senza ricer
   assertEquals(cercaTipi("zzzz-niente"), []);
   assert(cercaTipi("a", CATALOGO, 5).length <= 5);
   const v = cercaTipi("violoncello")[0];
-  assertEquals(Object.keys(v).sort().filter((k) => !["opzioni", "ridimensionabile", "avvertenza", "parti", "di", "zona"].includes(k)), ["categoria", "d", "nome", "tipo", "w"]);
+  assertEquals(Object.keys(v).sort().filter((k) => !["opzioni", "ridimensionabile", "avvertenza", "parti", "di", "zona", "a_rot_0"].includes(k)), ["categoria", "d", "nome", "tipo", "w"]);
 });
 
 Deno.test("il catalogo vero: un quartetto d'archi costruito con le chiavi del catalogo", () => {

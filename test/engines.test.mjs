@@ -3352,6 +3352,19 @@ t("lifecycle cloud: snapshot immutabile, revision guard e cambio progetto fail-c
     autosaveFlow.includes('setDocState("conflict")') &&
     autosaveFlow.includes("resolveCloudFlush(false)"),
   "una planimetria locale mancante non può propagare venue_image=null al cloud");
+  /* SALVA LEGGERO (22/12/2026): il salvataggio chiede indietro solo id e updated_at e non rimanda una planimetria invariata, nemmeno dopo un ricaricamento */
+  ok(!/\.select\(\)\.single\(\)/.test(saveFlow) && (saveFlow.match(/\.select\("id,updated_at"\)\.single\(\)/g) || []).length === 2,
+    "UPDATE e INSERT del progetto chiedono indietro solo id,updated_at (mai select(*): la riga con la planimetria è di MB)");
+  ok(/window\.__bootCloudImgSig==="string"[^;]*window\.__bootCloudId===targetId[^;]*__bootCloudSigKnown[^;]*!window\.__bootVenueUnavailable\) _lastCloudImgSig=window\.__bootCloudImgSig/.test(saveFlow) &&
+    saveFlow.indexOf("_lastCloudImgSig=window.__bootCloudImgSig") < saveFlow.indexOf("var writeImg=wasInsert"),
+    "dopo un ricaricamento la firma della planimetria del cloud si semina PRIMA di decidere se rimandarla (solo per lo stesso progetto)");
+  ok(/function setCloudImgSig\(v\)\{ _lastCloudImgSig=v; window\.__bootCloudImgSig=\(typeof v==="string"\)\?v:null; \}/.test(appjs) && !/[^\w.]_lastCloudImgSig\s*=\s*(?!v;|window\.__bootCloudImgSig)[^=]/.test(appjs.replace("var _lastCloudImgSig=null;","")),
+    "la firma del cloud si cambia solo da setCloudImgSig (RAM e slot locale restano allineati)");
+  ok(/cloudImgSig:?[^;]{0,80}typeof window\.__bootCloudImgSig==="string" && cloudId\) localDoc\._local\.cloudImgSig=window\.__bootCloudImgSig/.test(appjs) || /localDoc\._local\.cloudImgSig=window\.__bootCloudImgSig/.test(appjs),
+    "lo slot locale ricorda la firma della planimetria del cloud (cloudImgSig)");
+  ok(/window\.__bootCloudImgSig=typeof parsed\._local\.cloudImgSig==="string"/.test(appjs), "al boot la firma si rilegge dallo slot locale");
+  ok(appjs.includes('var seminaImg=typeof window.__bootCloudImgSig!=="string" && !window.__bootVenueUnavailable;') && appjs.includes("||seminaImg;") && appjs.includes("setCloudImgSig(_ri.venueSig)"),
+    "slot senza firma della planimetria (scritto dal codice di prima): al boot la firma si legge dal CLOUD, mai dal documento locale");
   /* la guardia è una funzione (uscitaDaChiedere, 13/10): si prova il comportamento, del gestore si guarda solo che la usi */
   ok(/beforeunload",function\(e\)\{[\s\S]{0,1200}?if\(!uscitaDaChiedere\(\)\) return;/.test(appjs), "il gestore di uscita usa la guardia");
   {
@@ -4295,7 +4308,7 @@ t("Pedane: il cartiglio le raggruppa per misura e altezza («5 pedane: 2 da 4×2
   add("pedana", 300, 300, { w: 400, d: 200, h: 60 }); add("pedana", 800, 300, { w: 400, d: 200, h: 60 });
   add("pedana", 200, 600, { h: 40 }); add("pedana", 400, 600, { h: 40 }); add("pedana", 600, 600, { h: 40 });
   const riga = () => A.pdfTotals({ tecnici: false }).filter((x) => /pedan/.test(x));
-  eq(riga(), ["5 pedane: 2 da 4×2 h60, 3 da 2×1 h40"], "le più alte per prime");
+  eq(riga(), ["5 pedane: 2 da 4×2 h60, 3 da 2×1 h40 · moduli 2×1: 8+3"], "le più alte per prime, poi i moduli 2×1 nella stessa voce");
   eq(A.pedaneTesto(), "5 pedane: 2 da 4×2 h60, 3 da 2×1 h40", "stessa frase da pedaneTesto()");
   reset();
   add("pedana", 300, 300, { w: 400, d: 200, h: 60 });
@@ -4326,12 +4339,192 @@ t("Pedane: lati ruotati e decimali italiani, l'altezza di serie vale 40, a terra
   eq(A.pdfTotals({ tecnici: false }).filter((x) => /pedan/.test(x)), [], "e il cartiglio tace");
   reset();
 });
+/* ═══ GRADINI NON SONO PEDANE (21/12/2026; Simone: «non contare gli scalini come pedane!»). Una scala disegnata con pezzi «pedana»
+   (100×30 h15/h30/h45) si conta a parte («2 scale da 3 gradini»): le pedane vere restano quelle del preventivo a moduli 2×1. ═══ */
+t("Gradini: 3 pedane + 2 scale da 3 gradini (misure generiche), in tutte le uscite, e il progetto non cambia", () => {
+  reset();
+  add("pedana", 0, 0, { w: 800, d: 200, h: 60 }); add("pedana", 0, 300, { w: 800, d: 100, h: 40 }); add("pedana", 0, 500, { w: 800, d: 100, h: 20 });
+  for (const x0 of [1000, 1100]) for (let i = 0; i < 3; i++) add("pedana", x0, i * 30, { w: 100, d: 30, h: 15 * (i + 1) });
+  const nPezzi = A.state.items.length, tipi = A.state.items.map((x) => x.type + x.w + "x" + x.d + "h" + x.h).join("|");
+  const att = "3 pedane: 1 da 8×2 h60, 1 da 8×1 h40, 1 da 8×1 h20 · 2 scale da 3 gradini";
+  eq(A.pedaneTesto(), att, "frase di cartiglio: pedane vere + scale a parte");
+  eq(A.pdfTotals({ tecnici: false }).filter((x) => /pedan/.test(x)), [att + " · moduli 2×1: 8+4+4"], "il cartiglio del PDF: pedane, scale e moduli 2×1 (8+4+4, come il preventivo del service) nella STESSA voce");
+  eq(A.pdfTotals({ tecnici: false }).filter((x) => /^Moduli/.test(x)), [], "cartiglio: nessuna voce «Moduli» a parte (alzava il cartiglio e cambiava la scala automatica, C1)");
+  eq(A.pedaneModuli().tot, 16, "fonte unica dei moduli"); ok(/16 moduli 2×1 · 2 scale da 3 gradini$/.test(A.riepilogoRapidoRighe().find((r) => /^Pedane/.test(r[0]))[1]), "riepilogo: moduli e scale nella riga pedane (max 5 righe)");
+  eq(A.pedaneLegenda().reduce((a, g) => a + g.n, 0), 3, "la legenda ha 3 pedane, non 9");
+  eq(A.gradiniScale().map((g) => g.length), [3, 3], "due scale da 3 gradini (affiancate: non si fondono in una da 6)");
+  const righe = A.riepilogoRapidoRighe();
+  eq(righe.filter((r) => /^Pedane?$/.test(r[0])).length, 1, "riepilogo: una riga pedane"); ok(/^Pedane$/.test(righe.find((r) => /^Pedane?$/.test(r[0]))[0]), "etichetta «Pedane» (3)");
+  ok(righe.length <= 5, "riepilogo: al massimo 5 righe");
+  const dist = A.distintaPalco().righe; ok(/^Distinta palco: 16 moduli 2×1 · 4 h20 · 4 h40 · 8 h60$/.test(dist[0]) || /16 moduli/.test(dist[0]), "distinta: 16 moduli (8+4+4), i gradini non contano: " + dist[0]);
+  ok(dist.some((r) => /2 scale da 3 gradini/.test(r)), "distinta: i gradini negli accessori");
+  const teatro = JSON.stringify(A.foglioTeatroDati(new Date())); ok((teatro.match(/"1 pedana"/g) || []).length === 3 && !/6 pedane|9 pedane/.test(teatro) && /2 scalette da 3 gradini/.test(teatro) && /16 in tutto/.test(teatro), "foglio per il teatro: 3 pedane (8+4+4 = 16 moduli) e 2 scalette da 3 gradini");
+  const sic = JSON.stringify(A.sicurezzaSitoDati(new Date())); ok(/"Pedane","3 pedane · la più alta è di 60 cm"/.test(sic), "sicurezza del sito: 3 pedane (i gradini non contano): " + (sic.match(/"Pedane","[^"]*"/) || ["nessuna"])[0]);
+  A.state.docLang = "en"; eq(A.docTesto(A.pedaneTesto()), "3 risers: 1 at 8×2 h60, 1 at 8×1 h40, 1 at 8×1 h20 · 2 staircases of 3 steps", "inglese"); eq(A.docTesto("Moduli 2×1: 16 in tutto · 8 h60 · 4 h40 · 4 h20"), "2×1 modules: 16 total · 8 h60 · 4 h40 · 4 h20", "inglese: moduli"); eq(A.docTesto("moduli 2×1: 8+4+4"), "2×1 modules: 8+4+4", "inglese: moduli del cartiglio"); delete A.state.docLang;
+  eq([A.state.items.length, A.state.items.map((x) => x.type + x.w + "x" + x.d + "h" + x.h).join("|")], [nPezzi, tipi], "il progetto non è stato toccato");
+  reset();
+});
+/* D2 (22/12/2026, Simone: «gradini separati»): una scala ha alzate DIVERSE; pezzi accostati della stessa altezza sono gradini isolati. Dati sintetici. */
+t("Gradini D2: stessa altezza accostati = gradini isolati; solo alzate diverse fanno scala", () => {
+  reset();
+  for (let i = 0; i < 6; i++) add("pedana", 1000, i * 30, { w: 90, d: 30, h: 20 });
+  eq(A.gradiniScale().map((g) => g.length), [1, 1, 1, 1, 1, 1], "6 pezzi 30×90 h20 accostati: 6 gradini isolati");
+  eq(A.gradiniTesto(), "6 gradini isolati", "cartiglio: nessuna scala");
+  reset();
+  for (let i = 0; i < 3; i++) add("pedana", 1000, i * 30, { w: 90, d: 30, h: 15 * (i + 1) });
+  eq(A.gradiniScale().map((g) => g.length), [3], "scala h15/h30/h45: 1 scala da 3");
+  add("pedana", 1000, 90, { w: 90, d: 30, h: 45 });
+  eq(A.gradiniScale().map((g) => g.length).sort(), [1, 3], "scala da 3 + un h45 accanto al h45: 1 scala da 3 + 1 isolato");
+  reset();
+});
+/* D1/D4/D5 della rilettura PR 350 (22/12/2026). Dati sintetici, misure generiche. */
+t("Gradini D1: una scala ruotata di un angolo qualsiasi resta una scala (geometria ruotata, non l'ingombro)", () => {
+  const scala = (x0, y0, rot, n, w = 100, d = 30) => { const r = rot * Math.PI / 180; for (let k = 0; k < n; k++) add("pedana", x0 - k * d * Math.sin(r), y0 + k * d * Math.cos(r), { w, d, h: 15 * (k + 1), rot }); };
+  for (const rot of [0, 15, 30, 45, 60, 75, 90, 135, 180, 200, 270]) { reset(); scala(1000, 1000, rot, 3); eq(A.gradiniScale().map((g) => g.length), [3], "scala da 3 ruotata di " + rot + "°: una scala sola"); eq(A.gradiniTesto(), "1 scala da 3 gradini", "testo a " + rot + "°"); }
+  reset(); scala(1000, 1000, 30, 3); scala(3000, 1000, 30, 3);
+  eq(A.gradiniScale().map((g) => g.length), [3, 3], "due scale lontane ruotate di 30°: due scale");
+  reset(); scala(1000, 1000, 30, 3); scala(1000 + 100 * Math.cos(30 * Math.PI / 180), 1000 + 100 * Math.sin(30 * Math.PI / 180), 30, 3);
+  eq(A.gradiniScale().map((g) => g.length), [3, 3], "due scale ruotate di 30° affiancate sul lato lungo: restano due (non si fondono in una da 6)");
+  reset(); scala(1000, 1000, 30, 2); add("pedana", 1000 - 2 * 30 * Math.sin(Math.PI / 6) + 200, 1000 + 60 * Math.cos(Math.PI / 6), { w: 100, d: 30, h: 45, rot: 30 });
+  eq(A.gradiniScale().map((g) => g.length).sort(), [1, 2], "un gradino ruotato accanto ma lontano dalla scala: isolato");
+  reset(); add("pedana", 1000, 1000, { w: 100, d: 30, h: 15, rot: 30 }); add("pedana", 1000, 1030, { w: 100, d: 30, h: 30, rot: 120 });
+  eq(A.gradiniScale().map((g) => g.length), [1, 1], "due gradini a 90° tra loro (a T): mai una scala, a qualunque rotazione");
+  reset(); add("pedana", 1000, 1000, { w: 100, d: 30, h: 15, rot: 30 }); add("pedana", 1000 - 30 * Math.sin(40 * Math.PI / 180), 1000 + 30 * Math.cos(40 * Math.PI / 180), { w: 100, d: 30, h: 30, rot: 40 });
+  eq(A.gradiniScale().map((g) => g.length), [1, 1], "due gradini accostati ma sfasati di 10° (assi non paralleli): non sono la stessa fila");
+  reset(); add("pedana", 1000, 1000, { w: 100, d: 30, h: 15, rot: 30 }); add("pedana", 1000 - 30 * Math.sin(Math.PI / 6), 1000 + 30 * Math.cos(Math.PI / 6), { w: 100, d: 30, h: 30, rot: 210 });
+  eq(A.gradiniScale().map((g) => g.length), [2], "gradino girato di 180° (stesso asse): fa scala lo stesso");
+  reset(); add("pedana", 1000, 1000, { w: 30, d: 30, h: 15 }); add("pedana", 1000, 1030, { w: 30, d: 30, h: 30, rot: 90 });
+  eq(A.gradiniScale().map((g) => g.length), [2], "due gradini quadrati, uno girato di 90°: un quadrato non ha un asse, fanno scala come con l'ingombro");
+  reset();
+});
+t("Gradini D4: il riepilogo a schermo passa da uiT, in inglese è tradotto", () => {
+  const en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8")), lingua = A.I18N.lang, dizio = A.I18N.dict.en;
+  const riga = () => A.riepilogoRapidoRighe().find((r) => /^(Pedan|Riser|Scal|Stair)/.test(r[0]));
+  try {
+    A.I18N.dict.en = en;
+    reset(); add("pedana", 0, 0, { w: 300, d: 100, h: 40 });
+    for (let i = 0; i < 3; i++) add("pedana", 1000, i * 30, { w: 100, d: 30, h: 15 * (i + 1) });
+    for (let i = 0; i < 3; i++) add("pedana", 1300, i * 30, { w: 100, d: 30, h: 15 * (i + 1) });
+    add("pedana", 2500, 0, { w: 90, d: 30, h: 20 });
+    A.I18N.lang = "it"; eq(riga()[1], "3×1 h40 · 2 moduli 2×1 · 2 scale da 3 gradini, 1 gradino isolato", "italiano com'era");
+    A.I18N.lang = "en"; const e = riga()[1];
+    ok(/2 2×1 modules/.test(e) && /2 staircases of 3 steps/.test(e) && /1 single step/.test(e), "inglese: " + e);
+    ok(!/modul[io]\b|scal[ae]|gradin|isolat/.test(e), "nessuna parola italiana a schermo: " + e);
+    reset(); add("pedana", 0, 0, { w: 200, d: 100, h: 40 }); A.I18N.lang = "en";
+    ok(/1 2×1 module$/.test(riga()[1]), "un modulo, singolare inglese: " + riga()[1]);
+    reset(); for (let i = 0; i < 3; i++) add("pedana", 1000, i * 30, { w: 100, d: 30, h: 15 * (i + 1) }); A.I18N.lang = "en";
+    eq(riga()[1], "1 staircase of 3 steps", "solo gradini, in inglese"); A.I18N.lang = "it"; eq(riga()[1], "1 scala da 3 gradini", "solo gradini, in italiano");
+  } finally { A.I18N.lang = lingua; A.I18N.dict.en = dizio; reset(); }
+  const it = JSON.parse(readFileSync(new URL("../i18n/it.json", import.meta.url), "utf8"));
+  ["riep.moduli_one", "riep.moduli_other", "riep.scala_da_one", "riep.scala_da_other", "riep.gradino_isolato_one", "riep.gradino_isolato_other"].forEach((k) => ok(it[k] && en[k], "chiave " + k + " in it e in en"));
+  ok(!/" modulo":" moduli"\)\+" 2×1"/.test(appjs), "il riepilogo non ha più «modulo/moduli 2×1» scritto a mano");
+});
+t("Gradini D1 (rilettura PR 372): il risultato non dipende dall'ordine degli elementi, anche con gradini quadrati", () => {
+  const conta = (pezzi) => { const r = []; for (const ord of [pezzi, pezzi.slice().reverse()]) { reset(); ord.forEach((p) => add("pedana", p[0], p[1], p[2])); r.push(A.gradiniScale().map((g) => g.length).sort().join(",")); } reset(); return r; };
+  const due = (pezzi, atteso, msg) => { const [a, b] = conta(pezzi); eq(a, b, msg + ": stesso risultato nei due ordini"); eq(a, atteso, msg); };
+  due([[1000, 1000, { w: 30, d: 30, h: 15 }], [1000, 1030, { w: 30, d: 30, h: 30, rot: 90 }]], "2", "due quadrati, uno girato di 90°: scala in tutti e due gli ordini (come main)");
+  due([[1000, 1000, { w: 30, d: 30, h: 15, rot: 359 }], [1000, 1030, { w: 30, d: 30, h: 30, rot: 0 }]], "2", "quadrati a 359° e 0°: stesso asse canonico");
+  due([[1000, 1000, { w: 30, d: 30, h: 15 }], [1030, 1000, { w: 30, d: 30, h: 30 }]], "1,1", "due quadrati affiancati lungo x: gradini isolati (come main)");
+  for (const rot of [0, 30, 90]) {
+    const r = rot * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+    /* gradino 100×40 con asse lungo a «rot»; quadrato 40×40 in testa al lato corto (lungo l'asse) e poi accostato al lato lungo */
+    due([[1000, 1000, { w: 100, d: 40, h: 30, rot }], [1000 + 70 * c, 1000 + 70 * s, { w: 40, d: 40, h: 15, rot }]], "1,1", "quadrato in testa al gradino a " + rot + "°: mai una scala");
+    due([[1000, 1000, { w: 100, d: 40, h: 30, rot }], [1000 - 40 * s, 1000 + 40 * c, { w: 40, d: 40, h: 15, rot }]], "2", "quadrato sul lato lungo del gradino a " + rot + "°: scala");
+  }
+  due([[1000, 1000, { w: 40, d: 100, h: 30 }], [1040, 1000, { w: 40, d: 40, h: 15 }]], "2", "gradino verticale (w<d) + quadrato sul lato lungo: scala come da orizzontale");
+});
+t("Gradini D5: la riga «Pedane» del rider usa pedaneModuli e con soli gradini li dice", () => {
+  reset();
+  add("pedana", 0, 0, { w: 300, d: 100, h: 40 }); add("pedana", 600, 0, { w: 400, d: 200, h: 60 });
+  eq(A.materialiPedane(), "Pedane: 2 pedane: 1 da 4×2 h60, 1 da 3×1 h40 · moduli 2×1: 2 h40 · 4 h60", "pedane vere: moduli dalla fonte unica, come prima");
+  for (let i = 0; i < 3; i++) add("pedana", 2000, i * 30, { w: 100, d: 30, h: 15 * (i + 1) });
+  ok(/ · 1 scala da 3 gradini · moduli 2×1: 2 h40 · 4 h60$/.test(A.materialiPedane()), "pedane + scala: la scala prima dei moduli: " + A.materialiPedane());
+  ok(/moduli 2×1: 2 h40 · 4 h60/.test(A.materialiPedane()), "i gradini non entrano nei moduli: " + A.materialiPedane());
+  reset(); for (let i = 0; i < 3; i++) add("pedana", 2000, i * 30, { w: 100, d: 30, h: 15 * (i + 1) });
+  eq(A.materialiPedane(), "Gradini: 1 scala da 3 gradini", "solo gradini: il rider li dice (prima taceva), senza chiamarli pedane");
+  reset(); add("pedana", 2000, 0, { w: 90, d: 30, h: 20 });
+  eq(A.materialiPedane(), "Gradini: 1 gradino isolato", "un gradino isolato");
+  reset(); eq(A.materialiPedane(), "", "niente pedane né gradini: niente riga");
+  A.state.docLang = "en"; for (let i = 0; i < 3; i++) add("pedana", 2000, i * 30, { w: 100, d: 30, h: 15 * (i + 1) });
+  eq(A.docTesto(A.materialiPedane()), "Steps: 1 staircase of 3 steps", "inglese: «Steps:»"); delete A.state.docLang;
+  eq((appjs.match(/Math\.ceil\(g\.L\*g\.P\/20000\)/g) || []).length, 1, "la formula dei moduli sta in un posto solo (pedaneModuli)");
+  reset();
+});
+/* rilettura PR 350 (21/12/2026): C1 cartiglio a una voce, C2 foglio teatro dalla fonte unica, C3 inglese con una sola pedana. Misure generiche. */
+t("Gradini: moduli nella voce delle pedane (C1), foglio teatro come il cartiglio (C2), inglese con una pedana sola (C3)", () => {
+  reset();
+  /* C1: nessuna voce in più nel cartiglio rispetto a un progetto senza moduli (stesso numero di voci = stessa altezza e stessa scala automatica) */
+  add("pedana", 0, 0, { w: 700, d: 200, h: 60 }); add("pedana", 0, 300, { w: 700, d: 100, h: 40 });
+  const voci = A.pdfTotals({ tecnici: false }); eq(voci.length, 1, "una sola voce di totali: " + JSON.stringify(voci));
+  eq(voci[0], "2 pedane: 1 da 7×2 h60, 1 da 7×1 h40 · moduli 2×1: 7+4", "pedane e moduli insieme");
+  /* C2: 2 scale da 3 gradini + 2 gradini isolati (dati sintetici) */
+  reset();
+  for (const [x0, w] of [[1000, 120], [1300, 100]]) for (let i = 0; i < 3; i++) add("pedana", x0, i * 30, { w, d: 30, h: 15 * (i + 1) });
+  add("pedana", 2000, 0, { w: 90, d: 30, h: 20 }); add("pedana", 2500, 0, { w: 90, d: 30, h: 20 });
+  eq(A.gradiniTesto(), "2 scale da 3 gradini, 2 gradini isolati", "cartiglio: fonte unica");
+  const riga = (A.foglioTeatroDati(new Date()).sezioni.flatMap((x) => x.righe).find((x) => x[0] === "Scalette di salita") || [])[1];
+  eq(riga, "1 scaletta da 3 gradini (altezze 15, 30, 45 cm), larghe 100 cm · 1 scaletta da 3 gradini (altezze 15, 30, 45 cm), larghe 120 cm · 2 gradini isolati (altezze 20, 20 cm), larghi 90 cm", "foglio teatro: 2 scale da 3 e 2 gradini isolati, mai «scalette da 4 gradini»");
+  /* C3: una pedana sola + coda gradini, in inglese */
+  reset();
+  add("pedana", 0, 0, { w: 800, d: 200, h: 40 }); add("pedana", 2000, 0, { w: 90, d: 30, h: 20 }); add("pedana", 2500, 0, { w: 90, d: 30, h: 20 });
+  A.state.docLang = "en"; eq(A.docTesto(A.pedaneTesto()), "1 riser 8×2 h40 · 2 single steps", "una pedana + gradini isolati: niente italiano"); delete A.state.docLang;
+  reset();
+  for (let i = 0; i < 3; i++) add("pedana", 100 + i * 30, 100, { w: 100, d: 30, h: 15 * (i + 1), rot: 90 }); add("pedana", 1000, 0, { w: 400, d: 200, h: 60 });
+  A.state.docLang = "en"; eq(A.docTesto(A.pedaneTesto()), "1 riser 4×2 h60 · 1 staircase of 3 steps", "una pedana + una scala"); delete A.state.docLang;
+  reset();
+});
+t("Gradini: scala ruotata di 90°, gradino isolato, solo gradini, casi limite (prudenza)", () => {
+  reset();
+  for (let i = 0; i < 3; i++) add("pedana", 100 + i * 30, 100, { w: 100, d: 30, h: 15 * (i + 1), rot: 90 });
+  eq([A.pedaneTesto(), A.pedaneLegenda().length], ["1 scala da 3 gradini", 0], "scala ruotata: una scala, nessuna pedana (mai «3 pedane»)");
+  reset(); add("pedana", 100, 100, { w: 100, d: 30, h: 15 });
+  eq(A.pedaneTesto(), "1 gradino isolato", "gradino isolato: non è una scala");
+  reset(); add("pedana", 100, 100, { w: 100, d: 30, h: 15 }); add("pedana", 100, 400, { w: 100, d: 30, h: 15 });
+  eq(A.pedaneTesto(), "2 gradini isolati", "due gradini lontani: due isolati");
+  reset(); add("pedana", 100, 100, { w: 100, d: 30, h: 15 }); add("pedana", 100, 130, { w: 100, d: 30, h: 30 });
+  eq(A.pedaneTesto(), "1 scala da 2 gradini", "scala da 2"); add("pedana", 100, 185, { w: 100, d: 30, h: 45 }); eq(A.pedaneTesto(), "1 scala da 2 gradini, 1 gradino isolato", "un varco di 25 cm (> 10) spezza: il terzo è isolato"); 
+  reset(); add("pedana", 100, 100, { w: 100, d: 30, h: 15 }); add("pedana", 100, 130, { w: 100, d: 30, h: 30 }); add("pedana", 100, 160, { w: 100, d: 30, h: 45 }); add("pedana", 0, 0, { w: 400, d: 200, h: 60 });
+  eq(A.pedaneTesto(), "1 pedana 4×2 h60 · 1 scala da 3 gradini", "una pedana e una scala: singolare, niente elenco");
+  reset(); add("pedana", 400, 100, { w: 800, d: 30, h: 15 });
+  eq(A.pedaneTesto(), "1 pedana 8×0,3 h15", "gradino lungo 8 m davanti a tutto il palco: resta pedana (prudente: una pedana non contata è un pezzo che manca)");
+  reset(); add("pedana", 100, 100, { w: 100, d: 30, h: 15 }); add("pedana", 115, 165, { w: 30, d: 100, h: 30 });
+  eq(A.pedaneTesto(), "2 gradini isolati", "due gradini a T (uno lungo in x, uno in y) non fanno una scala");
+  reset(); add("pedana", 100, 100, { w: 150, d: 40, h: 20 }); add("pedana", 300, 100, { w: 151, d: 40, h: 20 }); add("pedana", 500, 100, { w: 150, d: 41, h: 20 });
+  eq(A.pedaneTesto(), "2 pedane: 1 da 1,5×0,41 h20, 1 da 1,51×0,4 h20 · 1 gradino isolato", "soglia 150×40 inclusa; 151×40 e 150×41 sono pedane");
+  reset(); add("pedana", 0, 0, { w: 100, d: 100, h: 40 }); add("pedana", 300, 0, { w: 200, d: 50, h: 40 }); add("pedanaarco", 800, 500, { w: 760, d: 229.3, h: 60, spess: 120 });
+  eq([A.pedaneModuli().tot, A.pedaneModuli().tondi, A.pedaneModuli().nArco, A.pedaneModuliTesto()], [2, 2, 1, "2 in tutto · 2 h40"], "1×1 e 2×0,5 = un modulo ciascuno (arrotondato per eccesso, dichiarato); l'arco resta fuori dai moduli");
+  reset(); add("pedana", 100, 100, { w: 100, d: 30, h: 0 });
+  eq(A.pedaneTesto(), "", "h0 (a terra) non conta come gradino né come pedana");
+  reset();
+});
 t("Pedane: la riga è nel cartiglio vero del PDF, accanto agli altri totali", () => {
   reset();
   add("pedana", 300, 300, { w: 400, d: 200, h: 60 }); add("sedia", 300, 500);
   const tot = A.pdfTotals({ tecnici: false });
-  ok(tot.indexOf("1 pedana 4×2 h60") > -1 && tot.some((x) => /sedut/.test(x)), "insieme alle sedute: " + JSON.stringify(tot));
+  ok(tot.indexOf("1 pedana 4×2 h60 · moduli 2×1: 4") > -1 && tot.some((x) => /sedut/.test(x)), "insieme alle sedute: " + JSON.stringify(tot));
   eq(tot.filter((x) => /pedan/.test(x)).length, 1, "una riga sola, non due");
+  reset();
+});
+
+t("Pedane: i moduli 2×1 non alzano mai il cartiglio (scala automatica come prima della PR)", () => {
+  /* progetto vero (22/12/2026): leggii, sedute, sgabello + 5 pedane → la voce allungata andava a capo, cartiglio 27→30,8 mm e A4 da 1:100 a 1:200 */
+  reset();
+  for (let i = 0; i < 12; i++) add("leggio", 100 + i * 40, 100);
+  for (let i = 0; i < 11; i++) add("sedia", 100 + i * 40, 200);
+  add("pedana", 300, 300, { w: 600, d: 200, h: 60 }); add("pedana", 100, 300, { w: 200, d: 200, h: 60 }); add("pedana", 500, 300, { w: 200, d: 200, h: 60 });
+  add("pedana", 300, 500, { w: 600, d: 100, h: 40 }); add("pedana", 100, 500, { w: 200, d: 100, h: 20 });
+  add("pedana", 700, 500, { w: 200, d: 200, h: 80 }); add("pedana", 900, 500, { w: 200, d: 100, h: 30 });
+  const W = A.pdfCartTitleW(297, 10);
+  const righeTot = () => A.pdfCartRighe("", W).blocchi.find((b) => b.k === "tot").righe;
+  ok(A.pdfTotals().some((x) => /moduli 2×1/.test(x)), "le voci complete portano i moduli: " + JSON.stringify(A.pdfTotals()));
+  ok(!A.pdfTotals({ moduli: false }).some((x) => /moduli 2×1/.test(x)), "moduli:false li toglie");
+  const sv = A.pdfTotals; A.pdfTotals = (o) => sv(Object.assign({}, o, { moduli: false }));
+  const base = righeTot().length; A.pdfTotals = sv;
+  eq(righeTot().length, base, "stesse righe dei totali con e senza moduli (no riga in più): " + JSON.stringify(righeTot()));
+  ok(!righeTot().join(" ").includes("moduli 2×1"), "se i moduli costerebbero una riga, restano fuori dal cartiglio");
+  /* un cartiglio con poco dentro ha posto: i moduli restano */
+  reset(); add("pedana", 300, 300, { w: 400, d: 200, h: 60 });
+  ok(righeTot().join(" ").includes("moduli 2×1: 4"), "con poco nel cartiglio i moduli restano: " + JSON.stringify(righeTot()));
   reset();
 });
 
@@ -34463,6 +34656,163 @@ t("planimetria da PDF (20/11, rilettura #174): se a 4096 px il peso non entra ne
     eq(k.w, 2000, "immagine normale (senza limiti da PDF): 2000 px come sempre");
   } finally { A.document = d0; }
 });
+t("tetto planimetria (22/12): foto e scansioni a 3000 px/1,5 MB, tetto duro 2 MB, le piante da PDF già dentro", () => {
+  eq([A.VENUE_IMG_MAXSIDE, A.VENUE_IMG_MAXBYTES, A.VENUE_TETTO_BYTES], [3000, 1536 * 1024, 2 * 1024 * 1024], "limiti delle immagini importate");
+  ok(A.VENUE_IMG_MAXBYTES <= A.VENUE_TETTO_BYTES && A.VENUE_PDF_IMGBYTES <= A.VENUE_TETTO_BYTES, "i pesi normali stanno sotto il tetto duro");
+  eq(A.venueNeedsCompression("data:image/png;base64,AAAA", 2900, 2000, { maxSide: A.VENUE_IMG_MAXSIDE, maxBytes: A.VENUE_IMG_MAXBYTES }), false, "2900 px leggera: resta com'è");
+});
+t("tetto planimetria (22/12): se il peso non entra si scende 3000 → 2560 → 2000 → 1600 → 1280 px; oltre, null (mai l'originale pesante)", () => {
+  const d0 = A.document;
+  const mk = (perPx) => ({ createElement: () => ({ width: 0, height: 0, getContext: () => ({ drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(160).fill(255) }) }),
+    toDataURL(tipo) { return "data:" + tipo + ";base64," + "A".repeat(this.width * perPx); } }) });   /* perPx = caratteri base64 per pixel di larghezza */
+  const lim = { maxSide: A.VENUE_IMG_MAXSIDE, maxBytes: A.VENUE_IMG_MAXBYTES }, src = "data:image/png;base64," + "A".repeat(12000000);
+  try {
+    A.document = mk(600);   /* 450 B/px: 3000 px = 1,35 MB */
+    eq(A.venueRecompressTetto({}, 6000, 4000, src, lim).w, 3000, "entra a 3000 px: si tiene la qualità piena");
+    A.document = mk(1000);   /* 750 B/px: 3000 = 2,25 MB, 2560 = 1,9 MB (> 1,5 normale ma ≤ 2 tetto) */
+    const g = A.venueRecompressTetto({}, 6000, 4000, src, lim);
+    ok(g && A.venueDataUrlBytes(g.durl) <= A.VENUE_TETTO_BYTES && g.w <= 3000, "oltre il peso normale ma dentro il tetto: scende e resta ≤ 2 MB (" + (g && g.w) + " px)");
+    A.document = mk(2000);   /* 1500 B/px: 2000 = 3 MB, 1600 = 2,4 MB, 1280 = 1,92 MB */
+    const h = A.venueRecompressTetto({}, 6000, 4000, src, lim);
+    eq(h && h.w, 1280, "scala di riduzione fino a 1280 px");
+    A.document = mk(5000);   /* nemmeno a 1280 px */
+    eq(A.venueRecompressTetto({}, 6000, 4000, src, lim), null, "troppo pesante anche a 1280 px: null");
+  } finally { A.document = d0; }
+});
+t("tetto planimetria, rilettura #370 (22/12): su Safari (niente WebP) un PNG TRASPARENTE pesante non si rifiuta: PNG ridotto se entra, se no JPEG su fondo bianco", () => {
+  const d0 = A.document;
+  /* tela «Safari»: toDataURL("image/webp") torna un PNG; perPx = caratteri base64 per pixel di larghezza, per tipo */
+  const mk = (per, alfa, log) => ({ createElement: () => ({ width: 0, height: 0,
+    getContext() { return { drawImage() { log && log.push("draw"); }, fillRect() { log && log.push("fill:" + this.fillStyle); }, fillStyle: "",
+      getImageData: () => ({ data: new Uint8ClampedArray(160).fill(alfa) }) }; },
+    toDataURL(tipo) { const t = tipo === "image/webp" || !tipo ? "image/png" : tipo; return "data:" + t + ";base64," + "A".repeat(this.width * per[t]); } }) });
+  const lim = { maxSide: A.VENUE_IMG_MAXSIDE, maxBytes: A.VENUE_IMG_MAXBYTES }, src = "data:image/png;base64," + "A".repeat(12000000);
+  try {
+    const log = [];
+    A.document = mk({ "image/png": 3000, "image/jpeg": 1000 }, 0, log);   /* PNG 2000 px = 4,5 MB (non entra nemmeno a 1024), JPEG 2000 px = 1,5 MB */
+    const g = A.venueRecompressTetto({}, 2800, 2000, src, lim);
+    ok(g && /^data:image\/jpeg/.test(g.durl) && A.venueDataUrlBytes(g.durl) <= A.VENUE_TETTO_BYTES && g.w === 2000, "JPEG a 2000 px entro il tetto: " + (g && g.w));
+    eq(g && g.fondoBianco, true, "segnala il fondo bianco al posto della trasparenza");
+    ok(log.indexOf("fill:#fff") >= 0 && log.lastIndexOf("draw") > log.indexOf("fill:#fff"), "fondo bianco pieno SOTTO l'immagine (riempito, poi ridisegnata)");
+    A.document = mk({ "image/png": 800, "image/jpeg": 1000 }, 0);   /* PNG 2000 px = 1,2 MB: entra e tiene la trasparenza */
+    const h = A.venueRecompressTetto({}, 2800, 2000, src, lim);
+    ok(h && /^data:image\/png/.test(h.durl) && !h.fondoBianco, "PNG ridotto che entra: si tiene la trasparenza");
+    A.document = mk({ "image/png": 3000, "image/jpeg": 1500 }, 255);   /* Safari, opaca, JPEG a 2000 = 2,25 MB: si scende a 1600 */
+    const o = A.venueRecompressTetto({}, 6000, 4000, src, lim);
+    ok(o && /^data:image\/jpeg/.test(o.durl) && A.venueDataUrlBytes(o.durl) <= A.VENUE_TETTO_BYTES && !o.fondoBianco, "opaca su Safari oltre il tetto: JPEG più piccolo, mai rifiutata (" + (o && o.w) + " px)");
+  } finally { A.document = d0; }
+});
+ta("tetto planimetria (22/12): venueLoadFile riduce e avvisa; l'immagine piccola resta com'è; se non si riesce a stare nel tetto rifiuta e NON tiene l'originale", async () => {
+  const B = loadApp();   /* istanza propria: il test è asincrono e gira accanto agli altri */
+  const msg = []; let sorgente = "", dim = [0, 0], perPx = 600;
+  B.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ({ drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(160).fill(255) }) }),
+    toDataURL(tipo) { return "data:" + tipo + ";base64," + "A".repeat(this.width * perPx); } }), getElementById: () => null };
+  B.FileReader = function () { this.readAsDataURL = () => { this.result = sorgente; Promise.resolve().then(() => this.onload && this.onload()); }; };
+  B.Image = function () { Object.defineProperty(this, "src", { set: () => Promise.resolve().then(() => { this.naturalWidth = dim[0]; this.naturalHeight = dim[1]; this.onload && this.onload(); }) }); };
+  B.__toast = (m, e) => msg.push([m, !!e]);
+  B.save = () => {}; B.render = () => {}; B.renderVenuePanel = () => {}; B.venueCalibStart = () => {};   /* il DOM finto non regge il disegno: qui conta solo cosa entra in state.venue */
+  const aspetta = async () => { for (let k = 0; k < 50; k++) await Promise.resolve(); };   /* solo microtask: nessun timer, che altri test possono aver sostituito */
+  const carica = async (nome) => { B.state.venue = null; msg.length = 0; try { B.venueLoadFile({ name: nome, type: "image/png", size: 10 }); } catch (e) {} await aspetta(); };
+  try {
+    sorgente = "data:image/png;base64," + "A".repeat(12000000); dim = [6000, 4000]; perPx = 600;   /* 9 MB, 6000 px */
+    await carica("grande.png");
+    ok(B.state.venue && B.venueDataUrlBytes(B.state.venue._dataUrl) <= B.VENUE_TETTO_BYTES && B.state.venue._imgW === 3000, "ridotta a 3000 px, entro 2 MB " + JSON.stringify([B.state.venue && B.state.venue._imgW, msg]));
+    ok(msg.some((m) => !m[1] && /ridotta/.test(m[0]) && /8,6 MB/.test(m[0])), "messaggio breve con prima → dopo: " + JSON.stringify(msg));
+    sorgente = "data:image/png;base64," + "A".repeat(400000); dim = [1500, 1000];   /* 300 KB */
+    await carica("piccola.png");
+    ok(B.state.venue && B.state.venue._dataUrl === sorgente && !msg.length, "piccola: invariata e senza messaggi");
+    sorgente = "data:image/png;base64," + "A".repeat(12000000); dim = [6000, 4000]; perPx = 5000;   /* non riducibile */
+    await carica("impossibile.png");
+    eq(B.state.venue, null, "non si tiene l'originale da 9 MB");
+    ok(msg.some((m) => m[1] && /troppo pesante/.test(m[0])), "messaggio di rifiuto: " + JSON.stringify(msg));
+  } finally { /* istanza usa e getta */ }
+});
+/* ===== Tetto alla planimetria anche nei percorsi senza import (22/12, «TETTO PLANIMETRIA 2») ===== */
+const tettoEnv = (perPx, dim) => {   /* istanza propria + tela e immagine finte; `dim` = [larghezza, altezza] dell'immagine sorgente */
+  const B = loadApp(), msg = [];
+  B.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ({ drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(160).fill(255) }) }),
+    toDataURL(tipo) { return "data:" + tipo + ";base64," + "A".repeat(this.width * perPx.v); } }), getElementById: () => null };
+  const conta = { immagini: 0 };
+  B.Image = function () { conta.immagini++; Object.defineProperty(this, "src", { set: () => Promise.resolve().then(() => { this.naturalWidth = dim.v[0]; this.naturalHeight = dim.v[1]; this.onload && this.onload(); }) }); };
+  B.__toast = (m, e) => msg.push([m, !!e]);
+  return { B, msg, conta };
+};
+const pesante = "data:image/png;base64," + "A".repeat(12000000), leggera = "data:image/png;base64," + "A".repeat(400000);
+ta("tetto 2 (22/12): venueRiduciVarianti riduce solo ciò che supera 2 MB, una volta per bitmap condivisa, e NON tocca misure né calibrazione", async () => {
+  const { B, conta } = tettoEnv({ v: 600 }, { v: [5999, 4001] });
+  const cal = { p1: { x: 100, y: 200 }, p2: { x: 900, y: 200 }, realCm: 800 };
+  const mk = (id, durl, w, h) => ({ id, name: id, state: { venue: { enabled: true, locked: true, name: "p", x: 10.5, y: -20, w: 1850.25, h: 1233.5, rot: 3, opacity: 40, calibration: JSON.parse(JSON.stringify(cal)), _dataUrl: durl, _imgW: w, _imgH: h } } });
+  const vs = [mk("a", pesante, 5999, 4001), mk("b", pesante, 5999, 4001), mk("c", leggera, 1500, 1000)];
+  const prima = JSON.parse(JSON.stringify(vs.map((v) => { const o = Object.assign({}, v.state.venue); delete o._dataUrl; delete o._imgW; delete o._imgH; return o; })));
+  const info = await new Promise((r) => B.venueRiduciVarianti(vs, r));
+  const dopo = vs.map((v) => { const o = Object.assign({}, v.state.venue); delete o._dataUrl; delete o._imgW; delete o._imgH; return o; });
+  eq(dopo, prima, "x, y, w, h, rotazione, opacità e calibrazione identici");
+  ok(vs[0].state.venue._dataUrl.length < pesante.length && B.venueDataUrlBytes(vs[0].state.venue._dataUrl) <= B.VENUE_TETTO_BYTES, "la bitmap pesante scende sotto 2 MB");
+  eq(vs[0].state.venue._dataUrl, vs[1].state.venue._dataUrl, "la bitmap condivisa si riduce una volta sola");
+  eq(conta.immagini, 1, "…e si decodifica una volta sola (la leggera non si apre nemmeno)");
+  eq(vs[2].state.venue._dataUrl, leggera, "la bitmap leggera resta com'è");
+  eq([vs[2].state.venue._imgW, vs[2].state.venue._imgH], [1500, 1000], "…con le sue misure");
+  const v0 = vs[0].state.venue, asp0 = 5999 / 4001, asp1 = v0._imgW / v0._imgH;
+  ok(v0._imgW === 3000 && Math.abs(asp1 / asp0 - 1) < 0.002, "proporzioni conservate (" + v0._imgW + "×" + v0._imgH + ")");
+  /* la scala sul palco: la planimetria copre ancora w×h cm, quindi i cm per pixel crescono nella stessa misura in cui calano i pixel */
+  const cmPx0 = v0.w / 5999, cmPx1 = v0.w / v0._imgW;
+  ok(Math.abs(cmPx1 / cmPx0 - 5999 / v0._imgW) < 1e-9, "cm per pixel coerenti con la nuova risoluzione");
+  eq(info.ridotte.length, 1, "una riduzione sola in elenco (non due)");
+  eq(info.fallite, 0, "nessun fallimento");
+});
+ta("tetto 2 (22/12): venueRiduciVarianti con bitmap non riducibile la tiene com'è e lo dice (mai perderla)", async () => {
+  const { B } = tettoEnv({ v: 5000 }, { v: [6000, 4000] });
+  const vs = [{ id: "a", state: { venue: { w: 1000, h: 700, _dataUrl: pesante, _imgW: 6000, _imgH: 4000 } } }];
+  const info = await new Promise((r) => B.venueRiduciVarianti(vs, r));
+  eq(vs[0].state.venue._dataUrl, pesante, "originale intatto");
+  eq([info.ridotte.length, info.fallite], [0, 1], "conteggio: nessuna riduzione, un fallimento");
+});
+ta("tetto 2 (22/12): venueRiduciBundle (colonna venue_image del cloud): ridotto se pesa, identico (stessa stringa) se non serve", async () => {
+  const { B } = tettoEnv({ v: 600 }, { v: [6000, 4000] });
+  const grosso = JSON.stringify({ _venueDoc: 1, active: "a", images: { a: { name: "p", _dataUrl: pesante, _imgW: 6000, _imgH: 4000 }, b: { name: "q", _dataUrl: leggera, _imgW: 1500, _imgH: 1000 } } });
+  const r = await new Promise((res) => B.venueRiduciBundle(grosso, (raw, info) => res({ raw, info })));
+  ok(typeof r.raw === "string", "una stringa entra, una stringa esce");
+  const b = JSON.parse(r.raw);
+  ok(B.venueDataUrlBytes(b.images.a._dataUrl) <= B.VENUE_TETTO_BYTES && b.images.a._imgW === 3000, "pesante ridotta a 3000 px");
+  eq([b.images.b._dataUrl, b.images.b._imgW], [leggera, 1500], "leggera uguale");
+  eq(r.info.ridotte.length, 1, "una riduzione");
+  const piccolo = JSON.stringify({ _venueDoc: 1, active: "a", images: { a: { name: "p", _dataUrl: leggera, _imgW: 1500, _imgH: 1000 } } }, null, 1);   /* formattata: una riscrittura la cambierebbe */
+  const s = await new Promise((res) => B.venueRiduciBundle(piccolo, (raw, info) => res({ raw, info })));
+  ok(s.raw === piccolo && s.info.ridotte.length === 0, "niente da ridurre: identica byte per byte");
+  const n = await new Promise((res) => B.venueRiduciBundle(null, (raw, info) => res({ raw, info })));
+  eq(n.raw, null, "senza planimetria: null");
+});
+ta("tetto 2 (22/12): venueRiduciPreparato avvisa UNA volta, solo quando riduce (prima → dopo, la scala non cambia)", async () => {
+  const { B, msg } = tettoEnv({ v: 600 }, { v: [6000, 4000] });
+  const prep = { variants: [{ id: "a", state: { venue: { w: 1000, h: 700, _dataUrl: pesante, _imgW: 6000, _imgH: 4000 } } }], active: "a", extra: {} };
+  await new Promise((r) => B.venueRiduciPreparato(prep, r));
+  eq(msg.length, 1, "un solo messaggio: " + JSON.stringify(msg));
+  ok(!msg[0][1] && /8,6 MB/.test(msg[0][0]) && /scala/i.test(msg[0][0]), "dice prima → dopo e che la scala non cambia: " + msg[0][0]);
+  msg.length = 0;
+  const leggero = { variants: [{ id: "a", state: { venue: { w: 1000, h: 700, _dataUrl: leggera, _imgW: 1500, _imgH: 1000 } } }], active: "a", extra: {} };
+  await new Promise((r) => B.venueRiduciPreparato(leggero, r));
+  eq(msg.length, 0, "planimetria leggera: nessun messaggio");
+  await new Promise((r) => B.venueRiduciPreparato({ variants: [{ id: "a", state: {} }], active: "a", extra: {} }, r));
+  eq(msg.length, 0, "senza planimetria: nessun messaggio");
+});
+ta("tetto 2 (22/12): «Alleggerisci» passa dal tetto con ripiego (Safari, PNG trasparente pesante) e non cambia la scala", async () => {
+  const B = loadApp(), msg = []; let dim = [2800, 2000];
+  const per = { "image/png": 3000, "image/jpeg": 1000 };
+  B.document = { createElement: () => ({ width: 0, height: 0,
+    getContext() { return { drawImage() {}, fillRect() {}, fillStyle: "", getImageData: () => ({ data: new Uint8ClampedArray(160).fill(0) }) }; },
+    toDataURL(tipo) { const t = tipo === "image/webp" || !tipo ? "image/png" : tipo; return "data:" + t + ";base64," + "A".repeat(this.width * per[t]); } }), getElementById: () => null };
+  B.Image = function () { Object.defineProperty(this, "src", { set: () => Promise.resolve().then(() => { this.naturalWidth = dim[0]; this.naturalHeight = dim[1]; this.onload && this.onload(); }) }); };
+  B.__toast = (m, e) => msg.push([m, !!e]);
+  B.save = () => {}; B.render = () => {}; B.renderVenuePanel = () => {}; B.sweepVenueBlobs = () => {};
+  const cal = { p1: { x: 1, y: 2 }, p2: { x: 3, y: 4 }, realCm: 500 };
+  B.state.venue = { enabled: true, w: 2200, h: 1571, x: 5, y: 6, rot: 0, opacity: 40, calibration: cal, _dataUrl: pesante, _imgW: 2800, _imgH: 2000 };
+  B.venueLightenCurrent();
+  for (let k = 0; k < 60; k++) await Promise.resolve();
+  const v = B.state.venue;
+  ok(B.venueDataUrlBytes(v._dataUrl) <= B.VENUE_TETTO_BYTES && v._dataUrl !== pesante, "alleggerita sotto 2 MB (mai «già al minimo»): " + JSON.stringify(msg));
+  eq([v.w, v.h, v.x, v.y, v.calibration], [2200, 1571, 5, 6, cal], "misure e calibrazione invariate");
+  ok(!msg.some((m) => /già al minimo/.test(m[0])), "niente «già al minimo»");
+});
 ta("planimetria da PDF (20/11): resa a 4096 px; se toBlob/canvas falliscono ripiega a 2048; limiti passati a venueLoadFile", async () => {
   const B = loadApp();
   const d0 = B.document, L0 = B.pdfjsLib, F0 = B.File, lf0 = B.venueLoadFile, tp = B.__toast;
@@ -50729,6 +51079,136 @@ t("llms.txt: il numero di modelli verificati è quello del catalogo (come la fas
   const m = readFileSync(join(root, "llms.txt"), "utf8").match(/\b(\d+) modelli di apparecchi verificati/);
   ok(m && Number(m[1]) === n, "llms.txt dice " + (m && m[1]) + ", il catalogo " + n);
 });
+
+/* ───────── Server MCP, lotto 4b (22/12/2026): i controlli di mestiere stanno d'accordo con i motori dell'app ─────────
+   Le tabelle (categoria, misure, davanti, sedute) sono GENERATE dall'app (`scripts/mcp-controlli.mjs`); qui si prova che siano
+   davvero quelle dei motori, che i gruppi di tipi nominati nel modulo esistano, e che sui progetti veri (collaudo + esemplari
+   anonimi) i controlli, letti come «progetto già esistente», non diano nessun errore: se ne esce uno si corregge soglia o regola. */
+{
+  const tabCtl = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/mcp-controlli-tabelle.json"), "utf8")).tipi;
+  t("MCP L4b · le tabelle dei controlli coincidono con i motori: ogni tipo ha misure e «davanti» di orientBase", () => {
+    const chiavi = Object.keys(A.TYPES);
+    eq(Object.keys(tabCtl).length, chiavi.length, "tipi nelle tabelle e nell'app");
+    for (const k of chiavi) {
+      const r = tabCtl[k]; ok(r, k + ": manca nelle tabelle");
+      eq(r.cat, A.TYPES[k].cat, k + ": categoria");
+      ok(Number.isFinite(r.w) && Number.isFinite(r.d), k + ": misure");
+    }
+    /* il «davanti» del direttore, del violino, della coppia stereo e della spia sono quelli dei motori */
+    eq(tabCtl.direttore.dav, [0, -1], "direttore"); eq(tabCtl.vlnpost.dav, [0, 1], "violino"); eq(tabCtl.coppiast.dav, [0, -1], "coppia stereo"); eq(tabCtl.wedge.dav, [0, -1], "wedge");
+  });
+  t("MCP L4b · i gruppi di tipi del modulo dei controlli esistono tutti in TYPES", () => {
+    const src = readFileSync(join(root, "supabase/functions/_shared/mcp-controlli.ts"), "utf8");
+    const g = src.slice(src.indexOf("export const GRUPPI"), src.indexOf("const IN = "));
+    /* i nomi di gruppo (chiavi) non sono tipi: restano solo i valori tra parentesi quadre */
+    const valori = [...g.matchAll(/\[([^\]]*)\]/g)].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]));
+    ok(valori.length > 30, "tipi nei gruppi: " + valori.length);
+    for (const k of valori) ok(A.TYPES[k], "tipo del gruppo che non esiste nell'app: " + k);
+  });
+  t("MCP L4b · progetti veri (collaudo + esemplari anonimi): nessun errore come «progetto esistente»; `_controllo` sopravvive ai motori", () => {
+    const dirs = [];
+    for (let d = root, i = 0; i < 8; i++, d = dirname(d)) {
+      if (existsSync(join(d, "collaudo", "progetti"))) dirs.push(join(d, "collaudo", "progetti"));
+      if (existsSync(join(d, "stageplot-assistant", "esemplari", "_anonimi"))) dirs.push(join(d, "stageplot-assistant", "esemplari", "_anonimi"));
+    }
+    if (!dirs.length) { console.log("      (cartelle private assenti: saltato, come in CI)"); return; }
+    const ingressi = [], nomi = [];
+    for (const dir of dirs) for (const f of readdirSync(dir).filter((n) => n.endsWith(".json") && n !== "CORRISPONDENZA.json").sort()) {
+      const d = JSON.parse(readFileSync(join(dir, f), "utf8"));
+      for (const v of (d.variants || [{ id: "-", state: d }])) {
+        const st = v.state; if (!st || !st.stage) continue;
+        ingressi.push({ palco: { w: st.stage.w, d: st.stage.d, blocks: (st.stage.blocks || []).map((b) => ({ x: b.x, y: b.y, w: b.w, d: b.d })) }, items: st.items || [], modo: "esistente" });
+        nomi.push(f + ":" + v.id);
+      }
+    }
+    const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", join(root, "test/fixtures/mcp-controlla.ts")], { input: JSON.stringify(ingressi), encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    if (r.error && r.error.code === "ENOENT") { if (process.env.CI) throw new Error("deno non trovato in CI"); console.log("      (deno assente: prova saltata)"); return; }
+    if (r.status !== 0) throw new Error("deno: " + (r.stderr || "").slice(0, 400));
+    const esiti = JSON.parse(r.stdout);
+    eq(esiti.length, ingressi.length, "un esito per scena");
+    ok(esiti.length >= 35, "scene controllate: " + esiti.length);
+    esiti.forEach((c, i) => eq(c.errori.map((e) => e.id), [], nomi[i] + ": errori sui progetti veri → correggere la soglia o la regola, non il progetto"));
+    /* il marcatore `_controllo` passa da prepareDoc e normalizeState come `_generatore` */
+    const doc = { _doc: 1, _v: A.SCHEMA_VERSION, variants: [{ id: "V1", name: "V1", state: { stage: { w: 1000, d: 800, blocks: [{ x: 0, y: 0, w: 1000, d: 800 }] }, items: [], _generatore: "mcp", _controllo: { versione_regole: "x", errori: { C02: 1 }, avvisi: {} } } }] };
+    const p = A.prepareDoc(JSON.parse(JSON.stringify(doc)));
+    eq(p.variants[0].state._controllo, doc.variants[0].state._controllo, "_controllo sopravvive a prepareDoc");
+  });
+
+  /* ── correzioni della rilettura Opus del #367 (22/12/2026): i controlli, letti come li subisce un agente (modo «nuovo»), non si lamentano dei motori dell'app ── */
+  const motoriPosati = () => {
+    const A = loadApp();   /* un'app nuova: lo stato dei test precedenti (orientamenti, opzioni) non deve cambiare l'uscita dei motori */
+    const posa = (out, nome) => {
+      const m = A.measureOrchestraOut(out), fp = A.frontPad(m);
+      const W = Math.max(800, Math.ceil((2 * m.maxX + 160) / 50) * 50), D = Math.max(600, Math.ceil((-m.minY + fp + 60) / 50) * 50);
+      const C = { x: W / 2, y: D - fp }; let n = 0;
+      const items = out.map((o) => {
+        let z = A.odim(o);
+        if (o.parts && A.COMP[o.type] && A.COMP[o.type].size) { const cz = A.COMP[o.type].size({ ...o, parts: o.parts }); z = { w: cz[0], d: cz[1] }; }
+        const it = { id: "i" + (++n), type: o.type, x: Math.round(C.x + o.x), y: Math.round(C.y + o.y), rot: Math.round((o.rot || 0) / 5) * 5, w: z.w, d: z.d, label: o.label != null ? o.label : A.defaultLabel(o.type) };
+        for (const k of ["leggio", "sedia", "doppia", "sep"]) if (o[k] != null) it[k] = o[k];
+        if (o.parts) it.parts = JSON.parse(JSON.stringify(o.parts));
+        if (A.TYPES[o.type].riser) it.h = o.h != null ? o.h : (A.TYPES[o.type].h || 40);
+        return it;
+      });
+      return { nome, palco: { w: W, d: D }, items, modo: "nuovo", sovrappostiDallApp: A.assessOut(out, W, D, fp).overlaps };
+    };
+    const L = [];
+    const prova = (nome, f) => L.push(posa(f(), nome));
+    prova("quartetto", () => A.buildQuartettoOut());
+    prova("coro", () => A.buildCoroOut());
+    prova("orchestra+band", () => A.buildOrchBandOut());
+    prova("orchestra+coro", () => A.buildOrchCoroOut());
+    for (const p of A.ORCH_PRESETS) prova("orchestra:" + p.id, () => A.buildOrchestraOut(A.cloneCounts(p.counts || A.defaultOrchCounts())));
+    for (const o of [{}, { voci: 3 }]) prova("band" + JSON.stringify(o), () => A.buildBandOut(o));
+    return L;
+  };
+  const controllaTutti = (ingressi) => {
+    const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", join(root, "test/fixtures/mcp-controlla.ts")], { input: JSON.stringify(ingressi.map(({ palco, items, modo }) => ({ palco, items, modo }))), encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+    if (r.error && r.error.code === "ENOENT") return null;
+    if (r.status !== 0) throw new Error("deno: " + (r.stderr || "").slice(0, 400));
+    return JSON.parse(r.stdout);
+  };
+  t("MCP L4b · i motori dell'app (quartetto, coro, orchestra e preset, orchestra+coro, band) posati come `placeOut` → controlla(modo «nuovo») → 0 errori", () => {
+    const motori = motoriPosati(), esiti = controllaTutti(motori);
+    if (!esiti) { if (process.env.CI) throw new Error("deno non trovato in CI"); console.log("      (deno assente: prova saltata)"); return; }
+    ok(motori.length >= 15, "motori provati: " + motori.length);
+    motori.forEach((m, i) => {
+      const c = esiti[i], idE = c.errori.map((e) => e.id);
+      if (m.nome === "orchestra+band") {
+        /* il motore stesso dell'app dichiara sovrapposizioni (assessOut: «La disposizione automatica crea N sovrapposizioni»): gli errori ammessi sono solo C02, non più di quelle */
+        ok(idE.every((x) => x === "C02") && idE.length <= m.sovrappostiDallApp, m.nome + ": errori " + JSON.stringify(idE) + " contro " + m.sovrappostiDallApp + " dell'app");
+      } else eq(idE, [], m.nome + ": il controllo dà errori a un motore dell'app → correggere soglia o regola, non il motore " + JSON.stringify(c.errori.slice(0, 3).map((e) => [e.id, e.cosa, e.misura])));
+      ok(!c.avvisi.some((a) => a.id === "C07"), m.nome + ": nessun avviso C07 (le file sono quelle del motore) " + JSON.stringify(c.avvisi.filter((a) => a.id === "C07").map((a) => [a.elementi, a.misura, a.atteso])));
+    });
+    /* coro di serie: nessun consiglio di girare le giraffe, le aste dei solisti non sono «orfane», il corista in piedi non ha avvisi di sedute */
+    const iCoro = motori.findIndex((m) => m.nome === "coro"), coro = esiti[iCoro], el = Object.fromEntries(motori[iCoro].items.map((x) => [x.id, x]));
+    eq([...coro.errori, ...coro.avvisi, ...coro.note].filter((x) => x.id === "C11").length, 0, "coro: nessun C11");
+    eq([...coro.errori, ...coro.avvisi].filter((x) => x.id === "C09").length, 0, "coro: nessun avviso C09");
+    esiti.forEach((c, i) => { const tipi = Object.fromEntries(motori[i].items.map((x) => [x.id, x.type]));
+      for (const x of [...c.errori, ...c.avvisi, ...c.note]) if (["C14", "C15"].includes(x.id)) ok(!x.elementi.some((id) => tipi[id] === "iemant"), motori[i].nome + ": " + x.id + " sul rack TX in-ear"); });
+    ok(el, "ok");
+  });
+  t("MCP L4b · «applica il rimedio» non crea errori nuovi (motori dell'app e, se presenti, le 5 baseline L4a)", () => {
+    const ingressi = motoriPosati().filter((m) => m.nome !== "orchestra+band").map(({ nome, palco, items, modo }) => ({ nome, palco, items, modo }));
+    for (let d = root, i = 0; i < 8; i++, d = dirname(d)) {
+      const b = join(d, "analisi", "2026-12-21_MCP", "L4_MISURE", "baseline");
+      if (existsSync(b)) { for (const f of readdirSync(b).filter((n) => /^R[1-5]\.stageplot\.json$/.test(n))) { const st = JSON.parse(readFileSync(join(b, f), "utf8")).variants[0].state; ingressi.push({ nome: f, palco: { w: st.stage.w, d: st.stage.d }, items: st.items, modo: "nuovo" }); } break; }
+    }
+    const base = controllaTutti(ingressi);
+    if (!base) { if (process.env.CI) throw new Error("deno non trovato in CI"); console.log("      (deno assente: prova saltata)"); return; }
+    const varianti = [], origine = [];
+    base.forEach((c, i) => { for (const tr of [...c.errori, ...c.avvisi, ...c.note]) if (tr.proposta && tr.proposta.length) {
+      const items = ingressi[i].items.map((x) => ({ ...x }));
+      for (const p of tr.proposta) { const it = items.find((x) => x.id === p.id); if (!it) continue; if (p.x != null) it.x = p.x; if (p.y != null) it.y = p.y; if (p.rot != null) it.rot = p.rot; }
+      varianti.push({ ...ingressi[i], items }); origine.push({ i, tr }); } });
+    ok(varianti.length >= 3, "rimedi provati: " + varianti.length);
+    const dopo = controllaTutti(varianti);
+    const chiave = (e) => e.id + ":" + e.elementi.join(",");
+    dopo.forEach((c, k) => { const { i, tr } = origine[k], prima = new Set(base[i].errori.map(chiave));
+      const nuovi = c.errori.filter((e) => !prima.has(chiave(e)));
+      eq(nuovi.map((e) => e.id + " " + e.cosa), [], ingressi[i].nome + ": il rimedio «" + tr.rimedio + "» crea errori nuovi"); });
+  });
+}
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
