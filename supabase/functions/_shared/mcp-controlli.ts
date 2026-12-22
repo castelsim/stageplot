@@ -329,7 +329,7 @@ export function controlla(ing: InputControllo): Controllo {
     for (let i = 0; i < fg.length; i++) for (let j = i + 1; j < fg.length; j++) {
       const a = fg[i], b = fg[j], so = sovrapposizione(a, b);
       if (!so) continue;
-      const { c, duePersone, sogliaMus, grave } = so;
+      const { c, duePersone, grave } = so;
       if (duePersone && !grave) { stretti.push({ a, b, pen: c.pen }); continue; }
       // si sposta chi non è un musicista; fra pari, il secondo. Un centimetro in più perché non si tocchino più.
       const sposta = a.mus && !b.mus ? b : (b.mus && !a.mus ? a : b);
