@@ -22,11 +22,12 @@ const FINTO = `(function(){
   var ok=function(d){return Promise.resolve({data:d,error:null});};
   var dett=S.dettagli===undefined?{authorization_id:${JSON.stringify(ID)},redirect_uri:"https://claude.ai/api/mcp/auth_callback",client:{name:"Claude",uri:"https://claude.ai"},user:{email:"prova@example.org"}}:S.dettagli;
   window.supabase={createClient:function(){return{auth:{
-    getSession:function(){return ok({session:(S.senzaSessione||(S.serveCode&&!window.__scambiato))?null:{user:{email:"prova@example.org"}}});},
+    getSession:function(){return ok({session:(window.__uscito||S.senzaSessione||(S.serveCode&&!window.__scambiato))?null:{user:{email:"prova@example.org"}}});},
     exchangeCodeForSession:function(c){L.push(["scambio",c]);window.__scambiato=true;return ok({});},
+    signOut:function(o){L.push(["esci",o&&o.scope]);window.__uscito=true;return ok({});},
     signInWithOAuth:function(o){L.push(["riserva",o.options.redirectTo]);return ok({});},
     oauth:{
-      getAuthorizationDetails:function(id){L.push(["dettagli",id]);return S.dettagliErrore?Promise.resolve({data:null,error:{message:"scaduta"}}):ok(dett);},
+      getAuthorizationDetails:function(id){L.push(["dettagli",id]);return S.dettagliErrore?Promise.resolve({data:null,error:{message:"scaduta",status:S.dettagliErrore===401?401:404}}):ok(dett);},
       approveAuthorization:function(id,o){L.push(["approva",id,!!(o&&o.skipBrowserRedirect)]);return new Promise(function(r){setTimeout(function(){r({data:{redirect_url:"https://claude.ai/api/mcp/auth_callback?code=C1"},error:null});},150);});},
       denyAuthorization:function(id,o){L.push(["nega",id,!!(o&&o.skipBrowserRedirect)]);return ok({redirect_url:"https://claude.ai/api/mcp/auth_callback?error=access_denied"});}
     }}};}};
@@ -115,6 +116,25 @@ for (const [nome, motore] of [["chromium", chromium], ["webkit", webkit]]) {
       ok(/si apre solo da quell'app/.test(await p.locator("#app").innerText()) && JSON.stringify(await log(p)) === "[]", "id mancante o malformato (" + q + "): messaggio e nessuna chiamata");
       await ctx.close();
     }
+    // D1: redirect_uri non sicuro → errore subito, nessun pulsante, nessuna approvazione
+    ({ ctx, p } = await apri(br, vista, { dettagli: { authorization_id: ID, redirect_uri: "cursor://x/cb", client: { name: "X" } } }, "?authorization_id=" + ID));
+    ok(!(await p.locator("button:has-text('Consenti')").count()) && /non è sicuro/.test(await p.locator("#app").innerText()) && !(await log(p)).some((x) => x[0] === "approva"), "D1: rimando non sicuro bloccato PRIMA del consenso");
+    await ctx.close();
+    // D2: «Non sei tu?»
+    ({ ctx, p } = await apri(br, vista, {}, "?authorization_id=" + ID));
+    ok(/Sei dentro come prova@example\.org/.test(await p.locator("#app").innerText()) && await dentro(p, "button.esci"), "D2: «Sei dentro come» e il link per uscire sono nello schermo");
+    ok(await p.locator("#app p.nota").count() === 1, "D8: una sola nota");
+    if (OUT) await p.screenshot({ path: join(OUT, `consenso2_${tag.replace(" ", "_")}.png`), fullPage: true });
+    await p.click("button.esci"); await p.waitForTimeout(400);
+    ok(JSON.stringify((await log(p)).slice(1)) === JSON.stringify([["esci", "local"]]) && await p.locator("h1").innerText() === "Accedi per continuare", "D2: esce (locale) e torna al login");
+    await p.click("button:has-text('accesso di riserva')"); await p.waitForTimeout(300);
+    ok((await log(p)).some((x) => x[0] === "riserva" && x[1] === "https://stageplot.it/oauth/consent/?authorization_id=" + ID), "D2: il ritorno conserva authorization_id");
+    await ctx.close();
+    // D3: 401 → login con avviso, sessione locale chiusa
+    ({ ctx, p } = await apri(br, vista, { dettagliErrore: 401 }, "?authorization_id=" + ID));
+    ok(/La sessione è scaduta/.test(await p.locator("#app").innerText()) && await p.locator("h1").innerText() === "Accedi per continuare" && (await log(p)).some((x) => x[0] === "esci"), "D3: 401 → «sessione scaduta» e login");
+    ok(p.__err.length === 0, "D3: nessun errore in console");
+    await ctx.close();
     ({ ctx, p } = await apri(br, vista, { dettagli: { redirect_url: "javascript:alert(1)" } }, "?authorization_id=" + ID));
     ok(p.__fuori.length === 0 && /non è sicuro/.test(await p.locator("#app").innerText()), "rimando non sicuro: bloccato");
     await ctx.close();

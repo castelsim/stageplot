@@ -56,8 +56,10 @@
       potra: "Potrà", nonPotra: "Non potrà",
       p1: "creare nuovi stage plot nel tuo account", p2: "vedere l'elenco dei tuoi progetti e leggerli",
       n1: "cancellare i tuoi progetti né sostituire quello che hai già disegnato", n2: "usare le altre parti del tuo account: rubrica, Orchestre, biglietteria, pagamenti",
-      dove: "Dopo la scelta tornerai su {host}.",
-      revoca: "Puoi togliere il permesso quando vuoi: nel tuo account, «Collega un agente», sezione «App collegate».",
+      nota: "Dopo la scelta tornerai su {host}. Puoi togliere il permesso quando vuoi da «Collega un agente», sezione «App collegate».",
+      notaSenzaHost: "Puoi togliere il permesso quando vuoi da «Collega un agente», sezione «App collegate».",
+      esci: "Non sei tu? Esci e ricomincia dall'app",
+      loginSessione: "La sessione è scaduta. Accedi di nuovo per continuare.",
       consenti: "Consenti", nega: "Nega", invio: "Un attimo…",
       vai: "Ti riporto all'app…",
       eManca: "Questa pagina serve a collegare un'app e si apre solo da quell'app. Torna all'app e riprova.",
@@ -79,8 +81,10 @@
       potra: "It will be able to", nonPotra: "It will not be able to",
       p1: "create new stage plots in your account", p2: "see the list of your projects and read them",
       n1: "delete your projects or replace what you have already drawn", n2: "use the other parts of your account: contacts, Orchestre, ticketing, payments",
-      dove: "After you choose, you will go back to {host}.",
-      revoca: "You can remove the permission at any time: in your account, «Connect an agent», section «Connected apps».",
+      nota: "After you choose, you will go back to {host}. You can remove the permission at any time from «Connect an agent», section «Connected apps».",
+      notaSenzaHost: "You can remove the permission at any time from «Connect an agent», section «Connected apps».",
+      esci: "Not you? Sign out and start again from the app",
+      loginSessione: "Your session has expired. Sign in again to continue.",
       consenti: "Allow", nega: "Deny", invio: "One moment…",
       vai: "Taking you back to the app…",
       eManca: "This page connects an app and only opens from that app. Go back to the app and try again.",
@@ -125,25 +129,37 @@
         .then(function (r) { if (!dopoScelta(r)) occupato = false; }, function () { occupato = false; ui.errore("eRete"); });
     }
 
+    function login(avviso) {
+      ui.login({
+        accedi: function () { return Promise.resolve(env.accedi(back)).then(function (ok) { if (!ok) env.riserva(back); return ok; }); },
+        riserva: function () { env.riserva(back); }
+      }, avviso);
+    }
+    /* chiude la sessione di questo browser e basta (scope local: gli altri dispositivi restano dentro) */
+    function esciLocale() {
+      return Promise.resolve().then(function () { return sb.auth.signOut ? sb.auth.signOut({ scope: "local" }) : null; }).then(null, function () { /* si prosegue lo stesso */ });
+    }
+
     return scambio.then(function () { return sb.auth.getSession(); }).then(function (r) {
       var sessione = r && r.data && r.data.session;
-      if (!sessione) {
-        ui.login({
-          accedi: function () { return Promise.resolve(env.accedi(back)).then(function (ok) { if (!ok) env.riserva(back); return ok; }); },
-          riserva: function () { env.riserva(back); }
-        });
-        return;
-      }
+      if (!sessione) { login(); return; }
       return sb.auth.oauth.getAuthorizationDetails(id).then(function (r2) {
         var d = r2 && r2.data;
+        /* D3: sessione revocata o scaduta a metà (401/403): non è la richiesta a essere scaduta, si rifà l'accesso con lo stesso id */
+        if (r2 && r2.error && (r2.error.status === 401 || r2.error.status === 403)) { return esciLocale().then(function () { login("loginSessione"); }); }
         if (!r2 || r2.error || !d) { ui.errore("eScaduta"); return; }
         /* niente authorization_id ma un redirect_url: l'utente ha già deciso, si rimanda subito */
         if (!d.authorization_id && d.redirect_url) { dopoScelta({ data: { redirect_url: d.redirect_url } }); return; }
         if (!d.authorization_id) { ui.errore("eScaduta"); return; }
+        /* D1: il rimando si controlla PRIMA di far approvare, non solo dopo: niente consenso salvato verso un indirizzo che poi non si può usare */
+        if (!redirectSicuro(d.redirect_uri)) { ui.errore("eDest"); return; }
         var client = d.client || {};
+        var emailChi = String((d.user && d.user.email) || (sessione.user && sessione.user.email) || "");
         ui.consenso(
-          { app: String(client.name || ""), host: hostDi(d.redirect_uri || "") || hostDi(client.uri || ""), email: String((sessione.user && sessione.user.email) || "") },
+          { app: String(client.name || ""), host: hostDi(d.redirect_uri || "") || hostDi(client.uri || ""), email: emailChi },
           {
+            /* D2: account sbagliato → si chiude la sessione e si torna al login con lo stesso authorization_id */
+            esci: function () { return esciLocale().then(function () { login(); }); },
             consenti: function () { return scegli(function (i, o) { return sb.auth.oauth.approveAuthorization(i, o); }); },
             nega: function () { return scegli(function (i, o) { return sb.auth.oauth.denyAuthorization(i, o); }); }
           }
@@ -182,9 +198,10 @@
       if (codice === "eRete" || codice === "eInvio") app.appendChild(bottone(T.riprova, "block", function () { root.location.reload(); }));
     },
     vai: function (url) { pulisci(); var n = nodo("div", "loading", T.vai); n.setAttribute("role", "status"); app.appendChild(n); root.location.replace(url); },
-    login: function (a) {
+    login: function (a, avviso) {
       pulisci();
       app.appendChild(nodo("h1", "", T.loginTitolo));
+      if (avviso && T[avviso]) app.appendChild(nodo("p", "muted", T[avviso])).setAttribute("role", "status");
       app.appendChild(nodo("p", "muted", T.loginTesto));
       var g = bottone(T.loginGoogle, "primary block", function () { g.disabled = true; g.textContent = T.loginPartenza; a.accedi().then(null, function () { g.disabled = false; g.textContent = T.loginGoogle; }); });
       app.appendChild(g);
@@ -196,15 +213,15 @@
       if (info.email) app.appendChild(nodo("p", "chi", riempi(T.come, { email: info.email })));
       app.appendChild(elenco(T.potra, [T.p1, T.p2], "si"));
       app.appendChild(elenco(T.nonPotra, [T.n1, T.n2], "no"));
-      var dest = info.host || "";
-      if (dest) app.appendChild(nodo("p", "nota", riempi(T.dove, { host: dest })));
-      app.appendChild(nodo("p", "nota", T.revoca));
+      /* D8: una sola nota, piccola */
+      app.appendChild(nodo("p", "nota", info.host ? riempi(T.nota, { host: info.host }) : T.notaSenzaHost));
       var box = nodo("div", "azioni");
       var si = bottone(T.consenti, "primary big", function () { blocca(true); az.consenti().then(function () { blocca(false); }); });
       var no = bottone(T.nega, "big", function () { blocca(true); az.nega().then(function () { blocca(false); }); });
       function blocca(on) { si.disabled = on; no.disabled = on; if (on) si.textContent = T.invio; else si.textContent = T.consenti; }
       box.appendChild(si); box.appendChild(no);
       app.appendChild(box);
+      app.appendChild(bottone(T.esci, "ghost block esci", function () { blocca(true); az.esci(); }));
       /* il fuoco sul titolo, mai su «Consenti»: un Invio premuto mentre la pagina si apre non deve approvare */
       try { h1.focus({ preventScroll: true }); } catch (e) { /* il fuoco è un di più */ }
     }
