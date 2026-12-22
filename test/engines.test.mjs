@@ -43132,7 +43132,9 @@ t("fogli L2 (rilettura): ordine lungo una truss ruotata, fasce di y, nomi doppi,
   });
   t("errori anonimi: la migrazione non apre porte (RLS, nessuna policy, funzione solo service_role, nessun identificativo)", () => {
     ok(/alter table public\.errori_counters\s+enable row level security/.test(migE), "RLS attiva");
-    ok(!/create policy/i.test(migE), "nessuna policy: il browser non scrive");
+    const policy = [...migE.matchAll(/create policy (\w+) on [\w.]+ as (\w+)/gi)].map((m) => m[1] + ":" + m[2].toLowerCase());
+    eq(policy, ["o3_oauth_nega:restrictive"], "nessuna policy che conceda: solo la seconda serratura OAuth, RESTRICTIVE (il browser non scrive)");
+    ok(/revoke all on table public\.errori_counters from anon, authenticated/.test(migE), "nessun permesso di tabella al browser");
     ok(/revoke execute on function public\.errore_counter_hit\(text, text, text, text\) from public, anon, authenticated/.test(migE), "revoca");
     ok(/grant execute on function public\.errore_counter_hit\(text, text, text, text\)\s+to service_role/.test(migE), "solo service_role");
     ok(!/\b(ip|user_agent|session_id|user_id|email|message|url)\b\s+(text|uuid|inet)/i.test(migE), "nessuna colonna identificativa né testo libero");
