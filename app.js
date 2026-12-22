@@ -7036,8 +7036,26 @@ function recuperoOfferta(){
     '<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" id="recuperoNo">Non ora</button><button type="button" class="btn primary" id="recuperoSi">Riprendi</button></div>';
   document.body.appendChild(box);
   box.querySelector("#recuperoNo").onclick=function(){ recuperoSegnaOfferto(i); box.remove(); };
-  box.querySelector("#recuperoSi").onclick=function(){ recuperoSegnaOfferto(i); box.remove(); restoreVersion(i); };
+  box.querySelector("#recuperoSi").onclick=function(){ recuperoSegnaOfferto(i); box.remove(); recuperoRiprendi(i); };
   return true;
+}
+/* «Riprendi». Se il punto è di un ALTRO progetto online (dopo il ricaricamento lo spazio locale aveva il progetto dell'altra scheda), prima si apre
+   quel progetto e poi si ripristina lì: ripristinarlo sopra il progetto aperto lo staccava dal suo e il salvataggio lo INSERIVA come progetto nuovo,
+   un doppione (rilettura #369). Aprire chiede la sua conferma; se è annullata non si ripristina niente. Il punto si ritrova per data e nome:
+   l'apertura aggiunge «Prima di aprire un altro progetto» in testa e gli indici scorrono. */
+function recuperoRiprendi(i){
+  var v=loadVersions()[i]; if(!v) return false;
+  var C=window.__cloud, cur=(C&&typeof C.currentId==="function")?(C.currentId()||null):(window.__bootCloudId||null);
+  var loggato=!!(C && typeof C.user==="function" && C.user());
+  if(v.cloudId && v.cloudId!==cur && loggato && typeof C.open==="function"){
+    var data=v.date, nome=v.name;
+    C.open(v.cloudId, function(){
+      var j=-1; loadVersions().forEach(function(x,k){ if(j<0 && x && x.date===data && x.name===nome && x.uscita===true) j=k; });
+      if(j>=0) restoreVersion(j);
+    });
+    return "apri";
+  }
+  restoreVersion(i); return "ripristina";
 }
 window.addEventListener("load", function(){ setTimeout(function(){ try{ recuperoOfferta(); }catch(e){} }, 3000); });
 function projectContentSig(data,venueSig){

@@ -1,6 +1,6 @@
 /* Banco di prova nel browser del SALVATAGGIO (20/12/2026, lotto «salvataggio A1»), FUORI dalla CI come gli altri e2e-*.
    Due schede (o due dispositivi) contro un cloud FINTO condiviso (cloud-finto.mjs): nessuna rete, nessun dato vero.
-   Uso:  node test/e2e-salvataggio/salvataggio.mjs [scenario...]      (scenari: a101 a101d a101e a102 a103 a104 conflitto salvaleggero vecchioslot cambiataricarica cambiatavecchioslot toltaricarica … quotaricarica conflittoricarica)
+   Uso:  node test/e2e-salvataggio/salvataggio.mjs [scenario...]      (scenari: a101 a101d a101e a102 a103 a104 conflitto salvaleggero vecchioslot cambiataricarica cambiatavecchioslot toltaricarica … quotaricarica conflittoricarica conflittoaltro)
          SP_ROOT=<albero da provare> PW_BROWSER=chromium|webkit  node test/e2e-salvataggio/salvataggio.mjs
    Playwright viene da STAGEPLOT/review (REVIEW_DIR). Esce con codice 1 se un controllo fallisce. */
 import { createRequire } from "node:module";
@@ -476,6 +476,29 @@ scenari.conflittoricarica = async () => {
   await ricarica(A, db); ok(!(await A.evaluate(() => !!document.getElementById("recuperoOfferta"))), "dopo «Non ora» non si ripropone (nemmeno il punto più vecchio)");
   const p = await A.evaluate(() => JSON.parse(localStorage.getItem("stageplot_versions") || "[]").filter((v) => v.uscita).map((v) => JSON.parse(v.data).variants[0].state.items.length));
   ok(p.length === 1 && p[0] === nA, "il punto dell'uscita resta nei Punti di ripristino con tutto il lavoro (" + p + " / " + nA + ")");
+  await ctx.close();
+};
+
+/* RILETTURA #369 · come sopra, ma prima del ricaricamento B passa a un ALTRO progetto: A ricaricata apre quello; «Riprendi» deve riaprire il progetto
+   del lavoro e ripristinarlo lì, mai inserirlo come progetto nuovo (doppione) */
+scenari.conflittoaltro = async () => {
+  console.log("R369-conflitto-altro: B passa a un altro progetto; A ricaricata apre quello; «Riprendi»");
+  const db = new Db(); db.seed("Prova", 1); secondo(db); const ctx = await contesto(db);
+  const A = await scheda(ctx, "A"); db.offline.add("A"); await aggiungi(A, 2); await dorme(1500);
+  const B = await ctx.newPage(); await B.addInitScript(() => { window.__scheda = "B"; }); await B.goto("https://stageplot.it/app/?p=" + PID2, { waitUntil: "load" });
+  await B.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(800);
+  await B.evaluate(() => { addItem("wedge", { x: 800, y: 500 }); }); await B.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1500);
+  await aggiungi(A, 3); await dorme(1000); const nA = await A.evaluate(() => state.items.length);
+  await B.evaluate((id) => window.__cloud.open(id), PID2); await dorme(1200); await rispondi(B, "ok"); await dorme(2500);
+  ok(await B.evaluate((id) => window.__cloud.currentId() === id, PID2), "B è sull'altro progetto");
+  db.offline.delete("A"); await ricarica(A, db);
+  ok(await A.evaluate((id) => window.__cloud.currentId() === id && !!document.getElementById("recuperoOfferta"), PID2), "A ricaricata è sull'altro progetto e propone di riprendere");
+  const righe = db.rows.length; await A.evaluate(() => document.getElementById("recuperoSi").click());
+  const m1 = await rispondi(A, "ok"); ok(/Apri|aprire|punto di recupero/i.test(m1), "prima chiede di riaprire il progetto del lavoro: " + m1.slice(0, 70));
+  await dorme(1500); await rispondi(A, "ok"); await A.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(2000);
+  const a = await A.evaluate(() => ({ cid: window.__cloud.currentId(), n: state.items.length }));
+  ok(a.cid === PID && a.n === nA, "il lavoro è tornato nel SUO progetto (" + JSON.stringify(a) + ")");
+  ok(db.rows.length === righe && db.nItems() === nA, "nel cloud nessun progetto doppio; il progetto ha il lavoro (" + db.rows.length + " righe, " + db.nItems() + " elementi)");
   await ctx.close();
 };
 

@@ -49169,6 +49169,32 @@ t("Ricaricamento dopo conflitto tra schede: il lavoro solo in RAM si salva come 
   throws(() => provaRecuperoConflitto(mutata("if(vs[0]) vs[0].uscita=true;", "")), undefined);
   reset();
 });
+/* «Riprendi» di un punto di un ALTRO progetto online: prima si apre il suo progetto, poi si ripristina lì (prima: ripristino staccato → progetto doppio) */
+const provaRiprendiAltro = (App) => {
+  const old = { st: App.localStorage, cl: App.__cloud, rv: App.restoreVersion };
+  const store = new Map(), chiamate = []; let aperto = null, dopo = null, cur = "prj-altro", utente = { id: "u1" };
+  try {
+    App.localStorage = { getItem: (k) => store.has(k) ? store.get(k) : null, setItem: (k, v) => { store.set(k, v); }, removeItem: (k) => store.delete(k) };
+    App.__cloud = { currentId: () => cur, user: () => utente, open: (id, cb) => { aperto = id; dopo = cb; } };
+    App.restoreVersion = (i) => { chiamate.push(i); };
+    const punto = { name: App.RECUPERO_NOME, date: 111, tipo: "conflitto", uscita: true, cloudId: "prj-lavoro", data: "{}" };
+    store.set(App.VER_KEY, JSON.stringify([punto]));
+    eq(App.recuperoRiprendi(0), "apri", "il punto è di un altro progetto: si apre quello"); eq(aperto, "prj-lavoro"); eq(chiamate, [], "niente ripristino prima dell'apertura");
+    store.set(App.VER_KEY, JSON.stringify([{ name: "Prima di aprire un altro progetto", date: 222 }, punto]));   /* l'apertura aggiunge il suo punto in testa */
+    dopo(); eq(chiamate, [1], "a progetto aperto si ripristina il punto giusto, ritrovato per data e nome");
+    chiamate.length = 0; aperto = null; cur = "prj-lavoro"; store.set(App.VER_KEY, JSON.stringify([punto]));
+    eq(App.recuperoRiprendi(0), "ripristina", "stesso progetto: ripristino diretto"); eq([aperto, chiamate], [null, [0]]);
+    chiamate.length = 0; cur = "prj-altro"; utente = null;
+    eq(App.recuperoRiprendi(0), "ripristina", "senza accesso non si apre niente dal cloud"); eq([aperto, chiamate], [null, [0]]);
+  } finally { App.localStorage = old.st; App.__cloud = old.cl; App.restoreVersion = old.rv; }
+};
+t("Ripresa dopo conflitto · «Riprendi» di un punto di un altro progetto apre prima il suo progetto, poi ripristina lì (mai doppioni); mutazioni rosse", () => {
+  provaRiprendiAltro(A);
+  throws(() => provaRiprendiAltro(mutata("if(v.cloudId && v.cloudId!==cur && loggato && typeof C.open===\"function\"){", "if(false){")), undefined);
+  throws(() => provaRiprendiAltro(mutata("if(j<0 && x && x.date===data && x.name===nome && x.uscita===true) j=k;", "if(j<0) j=k;")), undefined);
+  throws(() => provaRiprendiAltro(mutata(" && loggato && typeof C.open", " && typeof C.open")), undefined);
+  reset();
+});
 /* PLANIMETRIA OLTRE LA QUOTA (rilettura #369, caso reale del 22/12/2026): lo slot non si scriveva mai e conservava il progetto aperto PRIMA;
    con il cloud in timeout un ricaricamento riapriva quello. Se il cloud ha già esattamente questa planimetria, lo slot si scrive senza immagine. */
 const provaSlotSoloCloud = (App) => withVenueStore(App, 100 * 1024, ({ store }) => {
