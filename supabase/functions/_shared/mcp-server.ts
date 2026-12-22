@@ -22,7 +22,7 @@ import { z } from "npm:zod@4.6.7";
 import { leggiCorpoLimitato } from "./corpo-limitato.ts";
 import { type EsitoCrea, type EsitoToken, FORMA_JWT, metadataRisorsa, PERCORSO_METADATA, SFIDA_401, SFIDA_401_CHIAVE, SFIDA_401_TOKEN } from "./mcp-oauth.ts";
 import { CATALOGO, cercaTipi, costruisciDocumento, type Documento, LIMITI, linkProgetto, pulisciTesto } from "./mcp-documento.ts";
-import { type Conteggi, controlla, type Controllo, type ElDoc, type InputControllo, sintesiPerDocumento, soloFormato } from "./mcp-controlli.ts";
+import { type Conteggi, controlla, type Controllo, type ElDoc, type InputControllo, NON_ANCORA_CONTROLLATO, sintesiPerDocumento, soloFormato } from "./mcp-controlli.ts";
 
 export const MAX_CORPO = 256 * 1024;
 export const ORIGINI_AMMESSE = ["https://claude.ai", "https://claude.com", "https://stageplot.it"];
@@ -148,10 +148,11 @@ const elemento = z.object({
 });
 
 const atteso = z.object({
-  musicisti: z.number().int().min(0).max(300).optional(), sedie: z.number().int().min(0).max(300).optional(), sgabelli: z.number().int().min(0).max(300).optional(),
+  musicisti: z.number().int().min(0).max(300).optional().describe("solo chi suona; relatori, attori e moderatori NON sono musicisti (vanno in `persone`)"), persone: z.number().int().min(0).max(300).optional().describe("musicisti, cantanti, relatori, attori e moderatori insieme"), sedie: z.number().int().min(0).max(300).optional(), sgabelli: z.number().int().min(0).max(300).optional(),
   leggii: z.number().int().min(0).max(300).optional(), microfoni: z.number().int().min(0).max(300).optional(), ascolti: z.number().int().min(0).max(300).optional(),
   pedane: z.number().int().min(0).max(300).optional(),
 }).describe("conti che la richiesta dell'utente dà (facoltativo): il controllo li confronta con quelli del palco e li segnala se non tornano");
+const NON_CONTROLLATO = `Resta non ancora controllato (non darlo per verificato): ${NON_ANCORA_CONTROLLATO.map((x) => `${x.id} · ${x.cosa}`).join("; ")}. `;
 const COORDINATE = "Coordinate in cm: origine nell'angolo del FONDO a SINISTRA del palco visto dalla platea; x cresce verso destra, y cresce verso il PUBBLICO (y=0 è il fondo); rot 0 = i musicisti guardano il pubblico, positivo = senso orario visto dall'alto (90 = guarda a sinistra del palco). ATTENZIONE: direttore, podio, coppia stereo e wedge a rot 0 guardano il FONDALE, cioè verso i musicisti (180 = verso il pubblico): `tipi_elemento` lo scrive in `a_rot_0` («fondale») per questi tipi.";
 
 /** il documento appena costruito, nella forma che `controlla` legge */
@@ -267,7 +268,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       "orientamento (nessuno col davanti verso il fondale), direttore, archi a file concentriche, conteggi attesi, sedute e leggii, microfoni, coppia stereo, DI, spie e in-ear, front-line della band, pedane, etichette. " +
       `Passa \`elementi\` (con \`palco\`, come in crea_progetto) per provare una disposizione prima di crearla, oppure \`id\` per un progetto ${dellAccount} (da elenco_progetti, con \`scena\` = numero della scena da 0). ` +
       "Risponde con `voto` («ok», «da_rivedere», «problemi»), `errori`, `avvisi`, `note` (ogni voce: regola, elementi coinvolti, misura trovata, misura attesa e, dove si può, il rimedio in cm con la posizione nuova) e `conti`. " +
-      "Su un progetto già esistente le regole geometriche sono avvisi, non errori. " + COORDINATE + " Sola lettura.",
+      "Attenzione: i rimedi sono locali: applicali e richiama il controllo (uno spostamento può creare un problema vicino). " +
+      "Su un progetto già esistente le regole geometriche sono avvisi, non errori. " + NON_CONTROLLATO + COORDINATE + " Sola lettura.",
     inputSchema: z.object({
       elementi: z.array(elemento).max(LIMITI.elementi).optional().describe("gli elementi da controllare (alternativa a id)"),
       palco: z.object({ w: z.number().describe("larghezza in cm"), d: z.number().describe("profondità in cm") }).optional().describe(`dimensioni del palco; se manca 1200×800`),

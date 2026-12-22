@@ -557,3 +557,15 @@ Deno.test("C7: `rot` e COORDINATE dicono che direttore, podio, coppia stereo e w
   const { versoARot0 } = await import("./mcp-documento.ts");
   for (const [k, t] of Object.entries(TABELLE)) assertEquals(versoARot0(k), !t.dav ? "nessuno" : t.dav[1] > 0 ? "pubblico" : t.dav[1] < 0 ? "fondale" : "nessuno", k);
 });
+
+Deno.test("D2 e D9: la descrizione di controlla_disposizione dice che i rimedi sono locali e cosa NON controlla ancora", async () => {
+  const { deps } = finto();
+  const tools = (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps))).result.tools as { name: string; description: string; inputSchema: { properties: Record<string, { properties?: Record<string, unknown> }> } }[];
+  const d = tools.find((t) => t.name === "controlla_disposizione")!.description;
+  assertStringIncludes(d, "i rimedi sono locali: applicali e richiama il controllo");
+  assertStringIncludes(d, "non ancora controllato");
+  assertStringIncludes(d, "C07");
+  assertStringIncludes(d, "C14");
+  const att = tools.find((t) => t.name === "controlla_disposizione")!.inputSchema.properties.atteso.properties!;
+  assert("persone" in att && "musicisti" in att, "il conto «persone» è accettato");
+});
