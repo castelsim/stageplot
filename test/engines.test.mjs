@@ -51295,6 +51295,7 @@ t("llms.txt: il numero di modelli verificati è quello del catalogo (come la fas
   });
   t("A6-01: la guida dichiara i browser supportati (e il README)", () => {
     const g = readFileSync(join(root, "guida/index.html"), "utf8");
+    ok(/id="browser-supportati"/.test(g), "l'ancora #browser-supportati (la usa il README) non c'è");
     ok(/Browser supportati/.test(g) && /Chrome/.test(g) && /Safari/.test(g) && /Firefox/.test(g), "manca il paragrafo «Browser supportati» in guida/index.html");
     ok(/Safari 14/.test(g) && /Edge 85/.test(g) && /Firefox 79/.test(g), "la guida deve spiegare l'accesso (Safari 14 / Chrome o Edge 85 / Firefox 79)");
   });
