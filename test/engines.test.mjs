@@ -50688,5 +50688,24 @@ t("MCP: gli import npm: della funzione mcp sono a versione esatta (niente ^ ~ *)
   });
 }
 
+/* ---- MCP O2, C2 (rilettura PR #359, 22/12/2026): server OAuth spento = «App collegate» nascosta, nessun errore rosso ---- */
+{
+  t("MCP O2 C2 · 404 / feature_disabled = «spento» (sezione nascosta); rete e 5xx = «errore»; ok = elenco", () => {
+    eq(A.agenteEsitoGrants({ data: null, error: { status: 404, code: "feature_disabled" } }).stato, "spento", "404");
+    eq(A.agenteEsitoGrants({ data: null, error: { code: "feature_disabled" } }).stato, "spento", "solo codice");
+    eq(A.agenteEsitoGrants({ data: null, error: { status: 500 } }).stato, "errore", "5xx");
+    eq(A.agenteEsitoGrants({ data: null, error: { message: "Failed to fetch" } }).stato, "errore", "rete");
+    eq(A.agenteEsitoGrants({ data: [{ client: { id: "c1", name: "Claude" }, granted_at: "2026-12-20" }] }).righe.map((x) => x.nome), ["Claude"], "elenco");
+    eq(A.agenteEsitoGrants({ data: {} }).stato, "errore", "forma imprevista");
+  });
+  t("MCP O2 C2 · collegamento: lo stato «spento» nasconde #agAppSez e la finestra parte con la sezione nascosta", () => {
+    const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+    const dis = tpl.slice(tpl.indexOf("function agenteDisegnaApp()"), tpl.indexOf("function agenteDopoRevoca("));
+    ok(/stato==="spento"\)\{\s*if\(sez\) sez\.style\.display="none"/.test(dis), "agenteDisegnaApp non nasconde con «spento»");
+    ok(/id="agAppSez" style="display:none"/.test(tpl), "la sezione non parte nascosta");
+    ok(/appCollegate:function\(cb\)\{\s*if\(!sb[^\n]*cb\(null,"spento"\)/.test(tpl), "senza API OAuth non è «spento»");
+  });
+}
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
