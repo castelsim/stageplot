@@ -4335,8 +4335,9 @@ t("Pedane: lati ruotati e decimali italiani, l'altezza di serie vale 40, a terra
   eq(A.pedaneTesto(), "1 pedana 2×1 h40", "senza altezza: 40, come la quota nel disegno");
   reset();
   add("pedana", 300, 300, { h: 0 }); add("scala", 300, 450); add("parapetto", 500, 300); add("rampa", 700, 300); add("pedanacoro", 500, 600, { h: 0 });
-  eq(A.pedaneTesto(), "", "h0, scale, parapetti e rampe non entrano (la pedana coro con h0 nemmeno)");
-  eq(A.pdfTotals({ tecnici: false }).filter((x) => /pedan/.test(x)), [], "e il cartiglio tace");
+  eq(A.pedaneTesto(), "1 scala da 1 gradino, larga 80 cm", "h0, parapetti e rampe non entrano (la pedana coro con h0 nemmeno); la scala del catalogo sì, come scala (22/12/2026), mai come pedana");
+  eq(A.pedaneTesto(null, true), "", "senza le scale del catalogo (materiali richiesti): vuoto come prima");
+  eq(A.pdfTotals({ tecnici: false }).filter((x) => /scal/.test(x)), ["1 scala da 1 gradino, larga 80 cm"], "il cartiglio dice la scala, non una pedana");
   reset();
 });
 /* ═══ GRADINI NON SONO PEDANE (21/12/2026; Simone: «non contare gli scalini come pedane!»). Una scala disegnata con pezzi «pedana»
@@ -4525,6 +4526,33 @@ t("Pedane: i moduli 2×1 non alzano mai il cartiglio (scala automatica come prim
   /* un cartiglio con poco dentro ha posto: i moduli restano */
   reset(); add("pedana", 300, 300, { w: 400, d: 200, h: 60 });
   ok(righeTot().join(" ").includes("moduli 2×1: 4"), "con poco nel cartiglio i moduli restano: " + JSON.stringify(righeTot()));
+  reset();
+});
+
+t("Scale del catalogo: nel cartiglio solo se non alzano il cartiglio (scala automatica come prima della PR 374)", () => {
+  /* rilettura PR 374 (22/12/2026), progetti veri: la frase «N scale da K gradini, larghe L cm» andava a capo → A3 da 1:50 a 1:100, A4 da 1:100 a 1:200 */
+  reset();
+  for (let i = 0; i < 12; i++) add("leggio", 100 + i * 40, 100);
+  for (let i = 0; i < 11; i++) add("sedia", 100 + i * 40, 200);
+  add("pedana", 300, 300, { w: 600, d: 200, h: 60 }); add("pedana", 100, 300, { w: 200, d: 200, h: 60 }); add("pedana", 500, 300, { w: 200, d: 200, h: 60 });
+  add("pedana", 300, 500, { w: 600, d: 100, h: 40 }); add("pedana", 100, 500, { w: 200, d: 100, h: 20 });
+  add("scala", 1400, 700, { w: 75 }); add("scala", 1600, 700, { w: 60 });
+  const W = A.pdfCartTitleW(297, 10);
+  const righeTot = () => A.pdfCartRighe("", W).blocchi.find((b) => b.k === "tot").righe;
+  ok(A.pdfTotals().some((x) => /scal[ae] da \d+ gradin/.test(x)), "le voci complete portano le scale: " + JSON.stringify(A.pdfTotals()));
+  ok(!A.pdfTotals({ scale: false }).some((x) => /scal[ae] da \d+ gradin/.test(x)), "scale:false le toglie");
+  const sv = A.pdfTotals; A.pdfTotals = (o) => sv(Object.assign({}, o, { moduli: false, scale: false }));
+  const base = righeTot().length; A.pdfTotals = sv;
+  eq(righeTot().length, base, "stesse righe dei totali con e senza scale e moduli: " + JSON.stringify(righeTot()));
+  /* scale di quattro misure: la frase va a capo anche senza i moduli → fuori anche lei */
+  [[1, 60], [2, 80], [3, 100], [4, 120]].forEach(([ng, w], i) => { const s = add("scala", 1800 + i * 150, 900, { w }); A.scalaImpostaGradini(s, ng); });
+  A.pdfTotals = (o) => sv(Object.assign({}, o, { moduli: false, scale: false }));
+  const base2 = righeTot().length; A.pdfTotals = sv;
+  eq(righeTot().length, base2, "quattro scale diverse: stesse righe di prima della PR: " + JSON.stringify(righeTot()));
+  /* con poco nel cartiglio le scale restano, DOPO i moduli (i moduli sono delle pedane) */
+  reset(); add("pedana", 300, 300, { w: 400, d: 200, h: 60 }); add("scala", 300, 435, { w: 80 });
+  const t1 = righeTot().join(" ");
+  ok(/moduli 2×1: 4 · 1 scala da \d+ gradin[oi], larga 80 cm/.test(t1), "con poco nel cartiglio: pedane · moduli · scale: " + t1);
   reset();
 });
 
@@ -6228,14 +6256,14 @@ t("Misure in uscita: cambiando stile cambiano INSIEME etichetta, legenda, materi
   const lbl = (it) => { A._lblSink = []; A.itemMarkup(it); const l = A._lblSink.join(""); A._lblSink = null; return l; };
   const snap = () => ({ et: lbl(p1), leg: A.pedaneTesto(), mat: A.materialiPedane(), sca: A.scalaQuota(sc), area: A.cartAreaTxt({ w: 1250, h: 800 }), nota: A.stageHeightNote() });
   const std = snap();
-  ok(/8×2 m · h60/.test(std.et) && std.leg === "2 pedane: 1 da 8×2 h60, 1 da 2,5×1 h40" && /h60 · 3 gradini|h40 · 2 gradini|h60 · 2 gradini \+ pedana|h40 · 1 gradino \+ pedana/.test(std.sca) && std.area === "palco 12,5×8 m" && std.nota === " · h 110 cm", "di serie: i testi di sempre: " + JSON.stringify(std));
+  ok(/8×2 m · h60/.test(std.et) && std.leg === "2 pedane: 1 da 8×2 h60, 1 da 2,5×1 h40 · 1 scala da 2 gradini, larga 80 cm" && /h60 · 3 gradini|h40 · 2 gradini|h60 · 2 gradini \+ pedana|h40 · 1 gradino \+ pedana/.test(std.sca) && std.area === "palco 12,5×8 m" && std.nota === " · h 110 cm", "di serie: i testi di sempre: " + JSON.stringify(std));
   ok(/moduli 2×1: .*h60/.test(std.mat) && /h40/.test(std.mat), "e i moduli con «h60»: " + std.mat);
   A.state.misureStile = "mx"; const mx = snap();
-  ok(/8mX2mX60cm/.test(mx.et) && mx.leg === "2 pedane: 1 da 8mX2mX60cm, 1 da 2,5mX1mX40cm" && /60cm|40cm/.test(mx.sca) && mx.area === "palco 12,5mX8m" && mx.nota === " · 110cm" && /60cm/.test(mx.mat), "mx in ogni punto: " + JSON.stringify(mx));
+  ok(/8mX2mX60cm/.test(mx.et) && mx.leg === "2 pedane: 1 da 8mX2mX60cm, 1 da 2,5mX1mX40cm · 1 scala da 2 gradini, larga 80 cm" && /60cm|40cm/.test(mx.sca) && mx.area === "palco 12,5mX8m" && mx.nota === " · 110cm" && /60cm/.test(mx.mat), "mx in ogni punto: " + JSON.stringify(mx));
   A.state.misureStile = "xh"; const xh = snap();
-  ok(/8x2 H60/.test(xh.et) && xh.leg === "2 pedane: 1 da 8x2 H60, 1 da 2,5x1 H40" && /H60|H40/.test(xh.sca) && xh.area === "palco 12,5x8" && xh.nota === " · H110" && /H60/.test(xh.mat), "xh in ogni punto: " + JSON.stringify(xh));
+  ok(/8x2 H60/.test(xh.et) && xh.leg === "2 pedane: 1 da 8x2 H60, 1 da 2,5x1 H40 · 1 scala da 2 gradini, larga 80 cm" && /H60|H40/.test(xh.sca) && xh.area === "palco 12,5x8" && xh.nota === " · H110" && /H60/.test(xh.mat), "xh in ogni punto: " + JSON.stringify(xh));
   A.state.misureStile = "mt"; const mt = snap();
-  ok(/mt 8 x 2 x h 0,60/.test(mt.et) && mt.leg === "2 pedane: 1 da mt 8 x 2 x h 0,60, 1 da mt 2,5 x 1 x h 0,40" && /h 0,60|h 0,40/.test(mt.sca) && mt.area === "palco mt 12,5 x 8" && mt.nota === " · h 1,10" && /h 0,60/.test(mt.mat), "mt in ogni punto: " + JSON.stringify(mt));
+  ok(/mt 8 x 2 x h 0,60/.test(mt.et) && mt.leg === "2 pedane: 1 da mt 8 x 2 x h 0,60, 1 da mt 2,5 x 1 x h 0,40 · 1 scala da 2 gradini, larga 80 cm" && /h 0,60|h 0,40/.test(mt.sca) && mt.area === "palco mt 12,5 x 8" && mt.nota === " · h 1,10" && /h 0,60/.test(mt.mat), "mt in ogni punto: " + JSON.stringify(mt));
   delete A.state.misureStile; eq(snap(), std, "tornando a «come sempre»: identico, carattere per carattere");
   A.state.misureStile = "mx"; A.state.quoteDaTerra = true; ok(/8mX2mX60cm \(da terra 170\)/.test(lbl(p1)), "con la quota da terra (S11): «(da terra 170)» resta dopo la misura: " + lbl(p1).slice(0, 200)); A.state.quoteDaTerra = false;
   reset();
@@ -51432,6 +51460,110 @@ t("llms.txt: il numero di modelli verificati è quello del catalogo (come la fas
     ok(/Safari 14/.test(g) && /Edge 85/.test(g) && /Firefox 79/.test(g), "la guida deve spiegare l'accesso (Safari 14 / Chrome o Edge 85 / Firefox 79)");
   });
 }
+/* ═══ SCALA: GRADINI E LARGHEZZA NELL'INSPECTOR (22/12/2026, Simone: «un'icona per le scale; sull'inspector mettiamo il numero di scalini e dimensione e in automatico abbiamo la scala») ═══ */
+const nLinee = (svg) => (svg.match(/<line /g) || []).length;
+t("Scala/inspector: `ng` (gradini scelti) vale solo se è un intero 1-8; senza, tutto come prima (v2 e storica)", () => {
+  reset(); add("pedana", 400, 300, { h: 60 });
+  const s = add("scala", 400, 395), v = addV1(500, 395);
+  eq([A.scalaNg(s), A.scalaPedate(s), A.scalaLungh(s)], [0, 2, 60], "senza ng: h60 = 2 gradini + pedana (formula nuova)");
+  eq([A.scalaNg(v), A.scalaPedate(v)], [0, 3], "scala storica senza ng: round(60/18) = 3, invariata");
+  for (const bad of [0, -1, 9, 99, 2.5, "x", null, NaN]) { s.ng = bad; eq([A.scalaNg(s), A.scalaPedate(s)], [0, 2], "ng non valido " + String(bad) + ": ignorato"); }
+  for (const n of [1, 4, 8]) { s.ng = n; eq([A.scalaNg(s), A.scalaPedate(s), A.scalaLungh(s)], [n, n, n * 30], "ng " + n + ": gradini e lunghezza (n × 30)"); }
+  v.ng = 5; eq(A.scalaPedate(v), 5, "anche la storica, ma solo se l'utente lo imposta");
+  reset();
+});
+t("Scala/inspector: scalaImpostaGradini scrive ng e la lunghezza, il lato pedana resta fermo; «automatico» toglie ng e torna alla lunghezza del motore", () => {
+  reset(); add("pedana", 400, 300, { h: 60 });
+  for (const rot of [0, 90, 180, 270]) {
+    const s = add("scala", 400, 395, { rot }); const prima = estremoPedana(s);
+    eq(A.scalaImpostaGradini(s, 4), true, "cambia (rot " + rot + ")");
+    eq([s.ng, s.d, s.dAuto], [4, 120, 120], "4 gradini = 120 cm, dAuto aggiornato (rot " + rot + ")");
+    const dopo = estremoPedana(s); ok(Math.abs(dopo[0] - prima[0]) < 0.02 && Math.abs(dopo[1] - prima[1]) < 0.02, "lato pedana fermo (rot " + rot + ")");
+    eq(A.scalaImpostaGradini(s, 4), false, "stesso valore: niente da fare");
+    eq(A.scalaImpostaGradini(s, 0), true, "automatico"); eq([s.ng === undefined, s.d], [true, 60], "ng tolto, lunghezza del motore (h60 → 2 gradini = 60)");
+    const fine = estremoPedana(s); ok(Math.abs(fine[0] - prima[0]) < 0.02 && Math.abs(fine[1] - prima[1]) < 0.02, "lato pedana fermo anche tornando (rot " + rot + ")");
+    A.state.items.splice(A.state.items.indexOf(s), 1);
+  }
+  const l = add("scala", 400, 395); l.locked = true; eq([A.scalaImpostaGradini(l, 3), l.ng], [false, undefined], "scala bloccata: non si tocca");
+  const u = add("scala", 400, 395); eq([A.scalaImpostaGradini(u, 99), u.ng], [true, 8], "oltre 8: si ferma a 8"); eq(A.scalaImpostaGradini(u, -3), true, "negativo = automatico"); eq(u.ng, undefined, "ng tolto");
+  reset();
+});
+t("Scala/inspector: con ng la scala segue il numero scelto anche se l'altezza della pedana cambia; senza ng segue la pedana (comportamento di oggi)", () => {
+  reset(); const ped = add("pedana", 400, 300, { h: 60 }), s = add("scala", 400, 395);
+  A.scalaImpostaGradini(s, 3); ped.h = 100; A.scalaAdegua(s); eq([A.scalaPedate(s), s.d], [3, 90], "pedana più alta: restano 3 gradini");
+  A.scalaImpostaGradini(s, 0); A.scalaAdegua(s); eq([A.scalaPedate(s), s.d], [4, 120], "automatico: h100 = 5 alzate da 20 = 4 gradini + pedana");
+  reset();
+});
+t("Scala/inspector: la scala storica NON cambia in misura né in disegno senza ng; «Lunghezza reale» con ng non forza gv:2", () => {
+  reset(); add("pedana", 400, 300, { h: 60 });
+  const v = addV1(400, 395); delete v.dAuto; const snap = JSON.stringify(v), dis = A.TYPES.scala.draw(v), q = A.scalaQuota(v), d = A.scalaDescrizione(v);
+  A.scalaAdegua(v); eq(JSON.stringify(v), snap, "il motore non la tocca (niente dAuto)");
+  eq([A.TYPES.scala.draw(v), A.scalaQuota(v), A.scalaDescrizione(v)], [dis, q, d], "disegno, quota e descrizione invariati");
+  A.scalaImpostaGradini(v, 4); ok(v.gv == null, "scegliere i gradini non promuove la scala a gv:2"); eq([v.ng, v.d], [4, 120], "ma la misura segue");
+  eq(A.scalaReale(v), null, "lunghezza = 4 × 30: niente pulsante «Lunghezza reale»"); v.d = 200; ok(A.scalaReale(v) && A.scalaReale(v).n === 4, "se la lunghezza si scosta, propone i gradini scelti"); A.scalaRealeApplica([v]); ok(v.gv == null && v.d === 120, "applicata: 120 cm e gv resta com'era");
+  reset();
+});
+t("Scala/inspector: il disegno ha tanti riquadri quanti i gradini scelti (e la freccia di salita)", () => {
+  reset(); add("pedana", 400, 300, { h: 60 }); const s = add("scala", 400, 395);
+  const base = nLinee(A.TYPES.scala.draw(s));
+  const uno = (n) => { const c = Object.assign({}, s, { ng: n, d: n * 30 }); return nLinee(A.TYPES.scala.draw(c)); };
+  for (const n of [2, 3, 5, 8]) eq(uno(n) - uno(2), n - 2, n + " gradini: " + (n - 2) + " divisioni in più di 2 gradini");
+  A.scalaImpostaGradini(s, 0); eq(nLinee(A.TYPES.scala.draw(s)), base, "automatico: come prima");
+  A.scalaImpostaGradini(s, 3); ok(/<path /.test(A.TYPES.scala.draw(s)), "la freccia di salita c'è");
+  reset();
+});
+t("Scala/inspector: scelte rapide di larghezza 60/80/100/120 e campo libero", () => {
+  reset(); const s = add("scala", 400, 395); s.w = 80;
+  eq(A.scalaRapide(s).map((r) => [r.t, r.w, r.on]), [["60", 60, false], ["80", 80, true], ["100", 100, false], ["120", 120, false]], "quattro scelte, quella attuale accesa");
+  s.w = 75; eq(A.scalaRapide(s).filter((r) => r.on).length, 0, "75: nessuna accesa (campo libero)");
+  const x0 = s.x; eq(A.scalaApplicaLarghezza(s, 100), true, "applica"); eq([s.w, s.x], [100, x0], "solo w; centro e lunghezza non cambiano");
+  eq(A.scalaApplicaLarghezza(s, 100), false, "uguale: niente"); eq([A.scalaApplicaLarghezza(s, 5), s.w], [true, 20], "minimo 20 cm"); A.scalaApplicaLarghezza(s, 900); eq(s.w, 300, "massimo 300 cm");
+  s.locked = true; eq(A.scalaApplicaLarghezza(s, 60), false, "bloccata: no"); eq(A.scalaRapide(add("pedana", 1, 1, {})), null, "non è una scala");
+  reset();
+});
+t("Scala/inspector: riga di riepilogo «N gradini · alzata X cm · lunga Y cm» (italiano e inglese)", () => {
+  reset(); add("pedana", 400, 300, { h: 40 }); const s = add("scala", 400, 395);
+  eq(A.scalaRiepilogo(s), "1 gradino + pedana · alzata 20 cm · lunga 30 cm", "automatico, h40: 2 alzate da 20, lunga 30");
+  A.scalaImpostaGradini(s, 3); eq(A.scalaRiepilogo(s), "3 gradini + pedana · alzata 10 cm · lunga 90 cm", "3 gradini + pedana = 4 alzate da 10");
+  A.scalaImpostaGradini(s, 1); eq(A.scalaRiepilogo(s), "1 gradino + pedana · alzata 20 cm · lunga 30 cm", "singolare");
+  const v = addV1(500, 395); v.ng = 2; eq(A.scalaRiepilogo(v), "2 gradini · alzata 20 cm · lunga 60 cm", "storica con ng: i gradini sono le alzate (nessuna pedana a parte)");
+  const lingua = A.I18N.lang, dizio = A.I18N.dict.en;
+  try { A.I18N.dict.en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8")); A.I18N.lang = "en"; A.scalaImpostaGradini(s, 1); eq(A.scalaRiepilogo(s), "1 step + riser · rise 20 cm · 30 cm long", "inglese"); A.scalaImpostaGradini(s, 3); eq(A.scalaRiepilogo(s), "3 steps + riser · rise 10 cm · 90 cm long", "inglese, plurale"); } finally { A.I18N.lang = lingua; A.I18N.dict.en = dizio; }
+  reset();
+});
+t("Scala/inspector: le scale del catalogo entrano nel cartiglio, nel riepilogo e nel foglio come «N scale da K gradini, larghe L cm», senza doppio conteggio", () => {
+  reset(); add("pedana", 400, 300, { w: 200, d: 100, h: 60 });
+  const a = add("scala", 400, 395), b = add("scala", 600, 395), c = add("scala", 800, 395);
+  A.scalaImpostaGradini(a, 3); A.scalaImpostaGradini(b, 3); A.scalaImpostaGradini(c, 2); a.w = 80; b.w = 80; c.w = 60;
+  eq(A.scaleCatalogoTesto(), "1 scala da 2 gradini, larga 60 cm · 2 scale da 3 gradini, larghe 80 cm", "frase unica, raggruppata per gradini e larghezza");
+  const att = "1 pedana 2×1 h60 · 1 scala da 2 gradini, larga 60 cm · 2 scale da 3 gradini, larghe 80 cm";
+  eq(A.pedaneTesto(), att, "legenda del cartiglio");
+  eq(A.pdfTotals({ tecnici: false }).filter((x) => /pedan/.test(x)), ["1 pedana 2×1 h60 · moduli 2×1: 1 · 1 scala da 2 gradini, larga 60 cm · 2 scale da 3 gradini, larghe 80 cm"], "voce del cartiglio: nella STESSA voce delle pedane, dopo i moduli (rilettura PR 374)");
+  ok(/con 3 scalette/.test(A.materialiPedane(A.state.items)) && !/scale da/.test(A.materialiPedane(A.state.items)), "materiali richiesti: invariati («con 3 scalette», niente frase doppia): " + A.materialiPedane(A.state.items));
+  ok(A.riepilogoRapidoRighe().find((r) => /^Pedan/.test(r[0]))[1].includes("2 scale da 3 gradini, larghe 80 cm"), "riepilogo: " + JSON.stringify(A.riepilogoRapidoRighe()));
+  ok(A.riepilogoRapidoRighe().length <= 5, "riepilogo: al massimo 5 righe");
+  ok(/larga 80 cm/.test(JSON.stringify(A.foglioTeatroDati(new Date()))) && /larga 60 cm/.test(JSON.stringify(A.foglioTeatroDati(new Date()))), "foglio per il teatro: la larghezza c'è " + (JSON.stringify(A.foglioTeatroDati(new Date())).match(/Scalette[^\]]*\]/) || ["niente"])[0]);
+  for (let i = 0; i < 3; i++) add("pedana", 1000, i * 30, { w: 100, d: 30, h: 15 * (i + 1) });
+  eq(A.pedaneTesto(), "1 pedana 2×1 h60 · 1 scala da 3 gradini · 1 scala da 2 gradini, larga 60 cm · 2 scale da 3 gradini, larghe 80 cm", "scala di pedane + scale del catalogo: tutte, una volta");
+  reset(); const sola = add("scala", 400, 395); sola.w = 60; A.scalaImpostaGradini(sola, 1); eq(A.pedaneTesto(), "1 scala da 1 gradino, larga 60 cm", "solo scale: la frase c'è");
+  add("pedana", 400, 300, { h: 60 }); A.state.docLang = "en";
+  const lingua = A.I18N.dict.en; try { A.I18N.dict.en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8")); eq(A.docTesto(A.pedaneTesto()), "1 riser 2×1 h60 · 1 staircase of 1 step, 60 cm wide", "inglese"); } finally { A.I18N.dict.en = lingua; delete A.state.docLang; }
+  reset();
+});
+t("Scala/inspector: nessuna scala del catalogo = legenda identica a prima; ng sta nel documento", () => {
+  reset(); add("pedana", 400, 300, { h: 60 });
+  eq(A.pedaneTesto(), "1 pedana 2×1 h60", "senza scale, niente di nuovo"); eq(A.scaleCatalogoTesto(), "", "frase vuota");
+  const s = add("scala", 400, 395); A.scalaImpostaGradini(s, 5);
+  const giro = JSON.parse(JSON.stringify(A.state.items.find((x) => x.type === "scala"))); eq([giro.ng, giro.d, giro.dAuto], [5, 150, 150], "ng nel documento serializzato");
+  reset();
+});
+t("Scala/inspector: icona di lato nel catalogo e nel pannello; ogni testo nuovo è passato da uiT/docT (it e en)", () => {
+  const svg = A.miniSvg("scala"); ok(/class="mini"/.test(svg) && (svg.match(/<path|<rect|<polyline|<polygon/g) || []).length >= 3, "icona di lato con i gradini");
+  ok(!/<line class="ic/.test(svg), "non è più la pianta con le righe"); eq(A.miniSvg("scala", { w: 80, d: 90 }), svg, "anche con misure: la stessa icona di lato");
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+  const chiavi = Object.keys(it).filter((k) => /^scala\./.test(k)); ok(chiavi.length >= 8, "chiavi scala.*: " + chiavi.length);
+  eq(chiavi.filter((k) => !(k in en)), [], "ogni chiave scala.* c'è anche in inglese");
+});
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
