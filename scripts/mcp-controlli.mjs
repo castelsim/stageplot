@@ -6,11 +6,17 @@
      dav  [dx, dy] = dove guarda a rot 0 (y cresce verso il pubblico): ORIENTA_FRONTE (direttore, podio, coppia stereo, giraffa, asta gigante),
           monFronte (spie), altrimenti `orientBase` dell'app (0 = verso il pubblico, 180 = verso il fondale)
      prof 1 = pianoforte a coda, di profilo al pubblico è una posa normale (OR_PROFILO)
+     kit  1 = pezzo di un kit di batteria o percussioni (piatti, tom, cassa, sgabello del batterista…): non conta per le sovrapposizioni e non è una persona (C02, C20)
+     persona 1 = una persona (voce, strumentista, percussionista), non un pezzo di kit né un accessorio: solo a lei serve un nome (C20)
      sch  [senza sedia, con sedia] = il «davanti» quando l'elemento è disegnato schematico (senza figura: null) — solo se diverso da `dav`. */
 import { loadApp } from "../test/sandbox.mjs";
 
 export const FILE_CONTROLLI_MCP = "supabase/functions/_shared/mcp-controlli-tabelle.json";
 
+/** pezzi di un kit di batteria o percussioni (da `DRUM_PARTS` dell'app e dai pezzi sciolti del catalogo) */
+const KIT = ["piatto", "piatticoppia", "tomR", "kickR", "snareR", "floorR", "hihatKR", "crashR", "rideR", "stoolR", "kickdrum", "tomdrum", "hihat", "rullante", "paraventobatt", "drumshield", "campanaccio", "chimes", "templeblocks", "woodblock", "flexaton", "crotali", "triangoloperc", "conga", "quinto", "tumba", "bongos", "timbales", "tavolopercussioni"];
+/** accessori di uno strumentista (suonano con lui, non sono una persona a parte) */
+const ACCESSORI = ["pedaliera", "leslie"];
 export function generaTabelleControlli(codiceApp) {
   const c = loadApp({ codice: codiceApp });
   const vec = (b) => (b === 0 ? [0, 1] : b === 180 ? [0, -1] : null);
@@ -22,6 +28,8 @@ export function generaTabelleControlli(codiceApp) {
     if (t.z != null) e.z = t.z;
     const mus = k !== "direttore" && k !== "podio" && (c.musLayerItem(k) || (c.VOCE[k] && !["relatore", "moderatore", "attore"].includes(k)));
     if (mus) e.mus = 1;
+    if (KIT.includes(k)) e.kit = 1;
+    if (mus && !KIT.includes(k) && !ACCESSORI.includes(k) && (t.cat !== "Batteria e percussioni" || ["batteristaR", "percussionistaR", "percussioni"].includes(k)) && !k.startsWith("mus")) e.persona = 1;
     const base = (extra) => { try { return c.orientBase({ type: k, ...extra }); } catch { return null; } };
     let dav = c.ORIENTA_FRONTE[k] ? [...c.ORIENTA_FRONTE[k]] : null;
     if (!dav && c.monFronte(k)) dav = [0, c.monFronte(k)];

@@ -23,11 +23,13 @@ export const VERSIONE_REGOLE = "2026-12-22.1";
 
 /** UNA RIGA PER SOGLIA: valore, unità, fonte (id della regola KB, oppure «da esemplari» = misurata sui progetti veri, non ancora una regola approvata). */
 export const SOGLIE = {
-  c02_errore_cm:        { v: 4,   fonte: "APP strContaClash −2 cm per lato (K2): due ingombri che si penetrano per più di 4 cm" },
+  c02_errore_cm:        { v: 4,   fonte: "da esemplari: oltre la tolleranza dell'app (assessOut, rettangoli ristretti di 1 cm per lato = 2 cm; NON strContaClash, il cui margine −2 chiede 4 cm d'aria) si concede 2 cm di arrotondamento: errore oltre 4 cm fra un musicista e un oggetto" },
+  c02_mus_avviso_cm:    { v: 4,   fonte: "da esemplari (rilettura #367): fra due MUSICISTI sotto 4 cm l'ingombro di sedia e leggio ha margine, nessun avviso" },
+  c02_mus_errore_cm:    { v: 20,  fonte: "da esemplari (rilettura #367): coristi e violini nelle 50 scene vere si compenetrano di 13 cm (mediana), i coristi dei motori di 6 cm: errore fra due musicisti solo oltre 20 cm" },
+  c02_mus_errore_frac:  { v: 0.25, fonte: "da esemplari (rilettura #367): oppure oltre un quarto del lato minore dei due ingombri (vale il valore più alto dei due)" },
   c02_avviso_cm:        { v: 2,   fonte: "da esemplari (sotto i 2 cm è arrotondamento)" },
   c03_tolleranza_cm:    { v: 5,   fonte: "da esemplari" },
   c04_sporgenza_cm:     { v: 15,  fonte: "KB pedane.impronta-musicista-dentro-pedana (tolleranza da esemplari)" },
-  c04_sopra_cm:         { v: 20,  fonte: "KB musicisti.pedane.mai-fuori-per-farlo-entrare: un punto del musicista a più di 20 cm dentro una pedana = «sta sulla pedana»" },
   palco_min_cm:         { v: 200, fonte: "L1 (misura minima del palco: sotto, il palco non è definito)" },
   c05_fondale_gradi:    { v: 100, fonte: "KB orientamento.mai-verso-il-fondale" },
   c05_fondale_prof_gradi: { v: 135, fonte: "APP OR_PROFILO (pianoforti a coda: di profilo è una posa normale)" },
@@ -38,18 +40,19 @@ export const SOGLIE = {
   c06_avviso_gradi:     { v: 30,  fonte: "L4-0 (22/12): sopra 30° avviso" },
   c06_bordo_min_cm:     { v: 90,  fonte: "L4-0 (22/12): limite basso 90 cm dal bordo" },
   c06_bordo_max_cm:     { v: 230, fonte: "BRIEF-PALCO («12 su 14»)" },
-  c06_archi_cm:         { v: 300, fonte: "da esemplari: nei 10 progetti veri con orchestra e direttore il baricentro dei punti degli archi sta a 114-258 cm (la «80 cm» del BRIEF-PALCO non regge su questa misura: regola da rivedere)" },
+  c06_scarto_nota_cm:   { v: 80,  fonte: "L4-0 § 4.1 (22/12): scarto LATERALE dal baricentro degli archi oltre 80 cm = nota (BRIEF-PALCO: ±0,8 m, 12 su 14)" },
+  c06_scarto_avviso_cm: { v: 150, fonte: "L4-0 § 4.1 (22/12): scarto laterale oltre 150 cm = avviso" },
   c06_bordo_ideale_cm:  { v: 150, fonte: "BRIEF-PALCO (misura proposta dal rimedio)" },
-  c07_raggi_cm:         { v: [235, 375, 535], fonte: "KB archi.fan-concentrico (STR_KB approvato 13/12)" },
-  c07_tolleranza_cm:    { v: 15,  fonte: "KB archi.fan-concentrico" },
+  c07_raggi_cm:         { v: [235, 375, 535], fonte: "KB archi.fan-concentrico (STR_KB.raggi, approvato 13/12)" },
+  c07_passo_cm:         { v: 160, fonte: "APP STR_KB.passoRaggio: oltre la terza fila il raggio cresce di 160 cm (695, 855…)" },
+  c07_tolleranza_dentro_cm: { v: 15, fonte: "KB archi.fan-concentrico: verso il direttore" },
+  c07_tolleranza_fuori_cm:  { v: 85, fonte: "APP STR_KB.spingiMax: l'app spinge in fuori chi tocca, fino a 80 cm a scatti di 5, più l'arrotondamento di x, y e rot all'import (misurato: 455 cm su una fila di 375)" },
   c09_vicino_cm:        { v: 70,  fonte: "da esemplari (una sedia entro 70 cm è la sua)" },
   c10_leggio_cm:        { v: 60,  fonte: "KB leggii.vicini-allo-strumento" },
   c11_min_cm:           { v: 40,  fonte: "ESEMPLARI lezione 5" },
   c11_max_cm:           { v: 110, fonte: "ESEMPLARI lezione 5" },
-  c11_orfano_cm:        { v: 150, fonte: "ESEMPLARI lezione 5" },
+  c11_avviso_cm:        { v: 150, fonte: "L4-0 § 4.2: giraffa oltre 150 cm dall'esecutore più vicino = avviso (110-150 nota)" },
   c11_grande_cm:        { v: 50,  fonte: "da esemplari (sorgenti più larghe di 100 cm: la distanza si conta dal loro mezzo ingombro oltre 50 cm)" },
-  c11_puntamento_gradi: { v: 30,  fonte: "ESEMPLARI lezione 5" },
-  c11_giraffa_cm:       { v: 450, fonte: "APP OR_ATT_MIC_R" },
   c12_min_cm:           { v: 150, fonte: "da approvare (L4-0): parere di Simone 21/12" },
   c12_max_cm:           { v: 250, fonte: "da approvare (L4-0): parere di Simone 21/12" },
   c12_ideale_cm:        { v: 200, fonte: "da approvare (L4-0): misura proposta dal rimedio" },
@@ -62,6 +65,7 @@ export const SOGLIE = {
   c14_gradi:            { v: 10,  fonte: "KB wedge.dritti-verso-chi-ascolta (±10°)" },
   c14_ascoltatore_cm:   { v: 400, fonte: "da esemplari (una spia senza nessuno a 4 m non ha destinatario)" },
   c14_iem_cm:           { v: 60,  fonte: "ESEMPLARI lezione 2" },
+  c14_hearback_cm:      { v: 150, fonte: "da esemplari (rilettura #367): il personal mixer sta fra due leggii o sul leggio di chi sta accanto; oltre 150 cm solo nota" },
   c16_voce_cm:          { v: 120, fonte: "KB band.front-line; decisione E2" },
   c16_voce_spia_cm:     { v: 150, fonte: "KB band.front-line; decisione E2 (con la spia davanti)" },
   c17_gradino_cm:       { v: [150, 40], fonte: "proposta #350 (pezzi fino a 150×40 sono gradini, non pedane)" },
@@ -77,7 +81,7 @@ const S = <K extends keyof typeof SOGLIE>(k: K): (typeof SOGLIE)[K]["v"] => SOGL
 
 // ── tabelle generate dall'app ────────────────────────────────────────────────────────────────────────────────────────
 type Vec = [number, number];
-type Tab = { cat: string; w?: number; d?: number; z?: number; mus?: 1; dav?: Vec; prof?: 1; sch?: (Vec | null)[] };
+type Tab = { cat: string; w?: number; d?: number; z?: number; mus?: 1; kit?: 1; persona?: 1; dav?: Vec; prof?: 1; sch?: (Vec | null)[] };
 export const TABELLE: Record<string, Tab> = (tabelleJson as unknown as { tipi: Record<string, Tab> }).tipi;
 const tab = (tipo: string): Tab | undefined => Object.prototype.hasOwnProperty.call(TABELLE, tipo) ? TABELLE[tipo] : undefined;
 
@@ -114,7 +118,7 @@ export const VERSIONE_CATEGORIE = [...CAT_PERF];
 // ── tipi di ingresso e di uscita ─────────────────────────────────────────────────────────────────────────────────────
 export type ElDoc = {
   id?: unknown; type?: unknown; x?: unknown; y?: unknown; rot?: unknown; w?: unknown; d?: unknown; label?: unknown;
-  sedia?: unknown; leggio?: unknown; look?: unknown; h?: unknown;
+  sedia?: unknown; leggio?: unknown; look?: unknown; h?: unknown; parts?: unknown;
 };
 export type Conteggi = Partial<Record<"musicisti" | "sedie" | "sgabelli" | "leggii" | "microfoni" | "ascolti" | "pedane", number>>;
 export type Blocco = { x: number; y: number; w: number; d: number };
@@ -152,7 +156,7 @@ export type Controllo = {
 // ── elemento normalizzato ────────────────────────────────────────────────────────────────────────────────────────────
 type E = {
   id: string; tipo: string; x: number; y: number; rot: number; w: number; d: number;
-  sedia: boolean; leggio: boolean; look: string; h: number | null; etichetta: string; t: Tab; mus: boolean; perf: boolean;
+  sedia: boolean; inPiedi: boolean; sgabelloDichiarato: boolean | null; leggio: boolean; look: string; h: number | null; etichetta: string; t: Tab; mus: boolean; perf: boolean;
 };
 const ID_EDITOR = /^i[0-9]{1,6}$/;
 const fin = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -182,7 +186,8 @@ function normalizza(items: ElDoc[]): { els: E[]; sconosciuti: number; formato: T
     const w = fin(raw.w) && raw.w > 0 ? raw.w : (t.w ?? 40), d = fin(raw.d) && raw.d > 0 ? raw.d : (t.d ?? 40);
     const mus = !!t.mus;
     els.push({
-      id, tipo, x, y, rot: norm360(fin(raw.rot) ? raw.rot : 0), w, d, sedia: raw.sedia === true, leggio: raw.leggio === true,
+      // `sedia` assente = il default dell'app per quel tipo (un violino nasce seduto): il conto delle sedie e il «davanti» schematico seguono l'app
+      id, tipo, x, y, rot: norm360(fin(raw.rot) ? raw.rot : 0), w, d, sedia: raw.sedia === true || (raw.sedia == null && CATALOGO[tipo]?.serie?.sedia === true), inPiedi: raw.sedia === false, sgabelloDichiarato: raw.parts && typeof raw.parts === "object" ? (raw.parts as Record<string, unknown>).stool === true : null, leggio: raw.leggio === true,
       look: typeof raw.look === "string" ? raw.look : "", h: fin(raw.h) ? raw.h : null,
       etichetta: typeof raw.label === "string" ? raw.label.trim() : "", t, mus, perf: CAT_PERF.has(t.cat) || G.sedie.has(tipo) || G.sgabelli.has(tipo) || G.leggii.has(tipo),
     });
@@ -263,6 +268,9 @@ const cm = (v: number) => `${r1(v)} cm`;
 type Esito = { errori: Trovato[]; avvisi: Trovato[]; note: Trovato[] };
 const vuoto = (): Esito => ({ errori: [], avvisi: [], note: [] });
 
+/** gli elementi che contano per le sovrapposizioni (C02 e il controllo dei rimedi di C07): niente impianto a terra, spie, DI, pedane, microfoni alti, pezzi di kit */
+const fg02 = (perf: E[]) => perf.filter((e) => !G.senza.has(e.tipo) && !G.spie.has(e.tipo) && !G.inEar.has(e.tipo) && !G.di.has(e.tipo) && !G.pedane.has(e.tipo) && !G.micAlti.has(e.tipo) && !e.t.kit && (e.t.z == null || e.t.z > 1));
+
 export function controlla(ing: InputControllo): Controllo {
   const out = vuoto();
   const { els, sconosciuti, formato } = normalizza(Array.isArray(ing.items) ? ing.items : []);
@@ -297,19 +305,36 @@ export function controlla(ing: InputControllo): Controllo {
   };
 
   // C02 · sovrapposizioni
+  const fg = fg02(perf);
+  const seduta = (e: E) => G.sedie.has(e.tipo) || G.sgabelli.has(e.tipo) || e.tipo === "panchetta";
+  // la seduta del proprio strumento (sgabello e panchetta del pianista, sedia dell'archista): per una seduta, chi ha il centro più vicino è il suo musicista
+  const musFg = fg.filter((e) => e.mus);
+  const sedutaPropria = (a: E, b: E) => {
+    const [s, m] = seduta(a) && b.mus ? [a, b] : seduta(b) && a.mus ? [b, a] : [null, null];
+    return !!s && piuVicino(s, musFg) === m;
+  };
+  /** la sovrapposizione di due ingombri, letta come C02: fra due MUSICISTI l'ingombro di sedia e leggio ha margine (errore solo oltre la soglia misurata, «stretti» fra 4 cm e la soglia) */
+  const sovrapposizione = (a: E, b: E) => {
+    const c = compenetra(a, b);
+    if (!c || c.pen < S("c02_avviso_cm") || sedutaPropria(a, b)) return null;
+    const duePersone = a.mus && b.mus;
+    if (duePersone && c.pen < S("c02_mus_avviso_cm")) return null;
+    const sogliaMus = Math.max(S("c02_mus_errore_cm"), S("c02_mus_errore_frac") * Math.min(a.w, a.d, b.w, b.d));
+    return { c, duePersone, sogliaMus, grave: duePersone ? c.pen > sogliaMus : c.pen >= S("c02_errore_cm") };
+  };
   {
-    const fg = perf.filter((e) => !G.senza.has(e.tipo) && !G.spie.has(e.tipo) && !G.inEar.has(e.tipo) && !G.di.has(e.tipo) && !G.pedane.has(e.tipo) && (e.t.z == null || e.t.z > 1));
     for (let i = 0; i < fg.length; i++) for (let j = i + 1; j < fg.length; j++) {
-      const a = fg[i], b = fg[j], c = compenetra(a, b);
-      if (!c || c.pen < S("c02_avviso_cm")) continue;
-      const grave = c.pen >= S("c02_errore_cm");
+      const a = fg[i], b = fg[j], so = sovrapposizione(a, b);
+      if (!so) continue;
+      const { c, duePersone, sogliaMus, grave } = so;
       // si sposta chi non è un musicista; fra pari, il secondo. Un centimetro in più perché non si tocchino più.
       const sposta = a.mus && !b.mus ? b : (b.mus && !a.mus ? a : b);
       const altro = sposta === a ? b : a;
       const sgn = sposta === b ? 1 : -1, passo = Math.ceil(c.pen) + 1;
       const nx = r1(sposta.x + sgn * c.ax[0] * passo), ny = r1(sposta.y + sgn * c.ax[1] * passo);
       (grave ? out.errori : out.avvisi).push({
-        id: "C02", elementi: [a.id, b.id], cosa: `${nomeEl(a)} e ${nomeEl(b)} si sovrappongono`, misura: `${cm(c.pen)} di sovrapposizione`, atteso: grave ? "nessuna sovrapposizione" : `meno di ${S("c02_avviso_cm")} cm`,
+        id: "C02", elementi: [a.id, b.id], cosa: duePersone && !grave ? `${nomeEl(a)} e ${nomeEl(b)} sono stretti` : `${nomeEl(a)} e ${nomeEl(b)} si sovrappongono`, misura: `${cm(c.pen)} di sovrapposizione`,
+        atteso: grave ? "nessuna sovrapposizione" : duePersone ? `meno di ${r1(sogliaMus)} cm fra due musicisti` : `meno di ${S("c02_avviso_cm")} cm`,
         rimedio: `sposta ${sposta.id} a x=${nx}, y=${ny}: oggi tocca ${altro.id} di ${cm(c.pen)}, dopo lo spostamento no`, proposta: [{ id: sposta.id, x: nx, y: ny }],
       });
     }
@@ -345,8 +370,8 @@ export function controlla(ing: InputControllo): Controllo {
     for (const m of mus) {
       if (!pedane.length) break;
       const a = angoli(m), campioni: Vec[] = [[m.x, m.y], ...a, ...a.map((q, i): Vec => [(q[0] + a[(i + 1) % 4][0]) / 2, (q[1] + a[(i + 1) % 4][1]) / 2])];
-      const profondo = campioni.some((q) => pedane.some((p) => dentroPedana(p, q[0], q[1]) >= S("c04_sopra_cm")));
-      if (!profondo) continue;                                              // non sta su nessuna pedana
+      // «sta sulla pedana» lo decide il CENTRO (un angolo dentro non basta: il coro davanti al gradone, la coda del pianoforte sopra il gradone); i pianoforti a coda non sono mai «della pedana»
+      if (m.t.prof || !pedane.some((p) => dentroPedana(p, m.x, m.y) > 0)) continue;
       let sporge = 0;
       for (const q of campioni) sporge = Math.max(sporge, Math.min(...pedane.map((p) => fuoriDa(p, q[0], q[1]))));
       if (sporge <= S("c04_sporgenza_cm")) continue;                        // tutto dentro (o quasi)
@@ -392,13 +417,18 @@ export function controlla(ing: InputControllo): Controllo {
     }
   }
 
-  // C06 · direttore
-  if (dir && mus.filter((e) => e.tipo !== "direttore").length >= S("c06_insieme_min")) {
+  // C06 · direttore (soglie L4-0 § 4.1, mai un errore). Lo scarto dal baricentro è LATERALE (la componente perpendicolare alla bisettrice: con l'ensemble dritto è |x|)
+  const dirC06 = els.find((e) => e.tipo === "direttore") ?? dir;   // con direttore e podio disegnati conta il direttore: la sua rotazione è quella che serve
+  if (dirC06 && mus.filter((e) => e.tipo !== "direttore").length >= S("c06_insieme_min")) {
+    const dir = dirC06;
     const ens = mus.filter((e) => e.tipo !== "direttore");
     const g = bisettrice(dir.x, dir.y, ens.map((o): Vec => [o.x, o.y]));
     const f = guarda(dir), bis = g ? deg(Math.atan2(g[1], g[0])) : null;
     const dAng = f != null && bis != null ? angDiff(f, bis) : null;
-    const bordo = D - dir.y, ba = archi.length ? baricentro(archi) : null, dBar = ba ? dist(dir, ba) : null;
+    const bordo = D - dir.y;
+    const base = archi.length ? archi : ens;   // senza archi, il baricentro è quello di tutti gli esecutori
+    const ba = baricentro(base), perp: Vec = g ? [-g[1], g[0]] : [-1, 0];
+    const lat = (ba.x - dir.x) * perp[0] + (ba.y - dir.y) * perp[1];   // con signo
     const prop: Proposta = { id: dir.id };
     const motivi: string[] = [], rimedi: string[] = [];
     let grave = false;
@@ -408,32 +438,51 @@ export function controlla(ing: InputControllo): Controllo {
       if (dAng > S("c06_avviso_gradi")) grave = true;
     }
     if (bordo < S("c06_bordo_min_cm") || bordo > S("c06_bordo_max_cm")) {
-      const ny = r1(D - S("c06_bordo_ideale_cm")); prop.y = ny; motivi.push(`a ${cm(bordo)} dal bordo del palco`); rimedi.push(`y=${ny}`); grave = true;
+      const ny = r1(D - S("c06_bordo_ideale_cm")); prop.y = ny; motivi.push(`a ${cm(bordo)} dal bordo del palco`); rimedi.push(`y=${ny}`);
     }
-    if (dBar != null && dBar > S("c06_archi_cm")) {
-      motivi.push(`a ${cm(dBar)} dal baricentro degli archi (massimo ${S("c06_archi_cm")} cm)`); grave = true;
+    if (Math.abs(lat) > S("c06_scarto_nota_cm")) {
+      const nx = r1(dir.x + lat * perp[0]), ny = r1(dir.y + lat * perp[1]);
+      prop.x = nx; let r = `x=${nx}`;
+      if (Math.abs(perp[1]) > 0.01 && prop.y == null) { prop.y = ny; r += `, y=${ny}`; }   // ensemble girato: lo spostamento laterale ha anche una parte in y
+      motivi.push(`a ${cm(Math.abs(lat))} di lato dal baricentro degli archi`); rimedi.push(r);
+      if (Math.abs(lat) > S("c06_scarto_avviso_cm")) grave = true;
     }
     if (motivi.length) {
       (grave ? out.avvisi : out.note).push({
         id: "C06", elementi: [dir.id], cosa: `il direttore ${dir.id} non è al suo posto`, misura: motivi.join("; "),
-        atteso: `rivolto al centro dell'ensemble (entro ${S("c06_nota_gradi")}°), fra ${S("c06_bordo_min_cm")} e ${S("c06_bordo_max_cm")} cm dal bordo, a meno di ${S("c06_archi_cm")} cm dal baricentro degli archi`,
+        atteso: `rivolto al centro dell'ensemble (entro ${S("c06_nota_gradi")}°), fra ${S("c06_bordo_min_cm")} e ${S("c06_bordo_max_cm")} cm dal bordo, entro ${S("c06_scarto_nota_cm")} cm di lato dal baricentro degli archi`,
         rimedio: rimedi.length ? `porta ${dir.id} a ${rimedi.join(", ")}` : undefined, proposta: rimedi.length ? [prop] : undefined,
       });
     }
   }
 
-  // C07 · archi a file concentriche attorno al direttore
-  if (dir && archi.length) {
+  // C07 · archi a file concentriche attorno al direttore: come il motore dell'app (STR_KB). Solo con un ensemble vero (≥ 8, come C06): il quartetto non è un ventaglio sul direttore.
+  if (dirC06 && archi.length && mus.filter((e) => e.tipo !== "direttore").length >= S("c06_insieme_min")) {
+    const dir = dirC06;
+    const raggi = S("c07_raggi_cm") as readonly number[];
+    const riga = (k: number) => k < raggi.length ? raggi[k] : raggi[raggi.length - 1] + S("c07_passo_cm") * (k - raggi.length + 1);
+    // una riga per ogni raggio fino al più lontano degli archi (la quarta fila sta a 695, non a 535)
+    const maxR = Math.max(...archi.map((e) => dist(e, dir)));
+    const righe: number[] = []; for (let k = 0; riga(k) - S("c07_tolleranza_dentro_cm") <= maxR + S("c07_tolleranza_fuori_cm"); k++) righe.push(riga(k));
+    const ingombranti = fg02(perf);
     for (const e of archi) {
+      if (e.tipo === "contrabbasso" || e.tipo === "cbx2" || e.tipo === "musContrabbasso") continue;   // i contrabbassi stanno nella fila più esterna (cbUltimo), non su un raggio
       const r = dist(e, dir);
-      const best = (S("c07_raggi_cm") as readonly number[]).reduce((b, v) => (Math.abs(r - v) < Math.abs(r - b) ? v : b));
-      if (Math.abs(r - best) <= S("c07_tolleranza_cm")) continue;
+      // l'app spinge in fuori chi tocca: tolleranza ASIMMETRICA (−15 verso il direttore, +80 in fuori)
+      if (righe.some((v) => r >= v - S("c07_tolleranza_dentro_cm") && r <= v + S("c07_tolleranza_fuori_cm"))) continue;
+      const best = righe.reduce((b, v) => (Math.abs(r - v) < Math.abs(r - b) ? v : b));
       const k = r > 0 ? best / r : 1, nx = r1(dir.x + (e.x - dir.x) * k), ny = r1(dir.y + (e.y - dir.y) * k);
-      out.avvisi.push({
+      // il rimedio radiale si propone solo se non crea una sovrapposizione né un'uscita dal palco: altrimenti si sposta la fila intera
+      const dopo: E = { ...e, x: nx, y: ny };
+      const tocca = ingombranti.some((o) => o !== e && (compenetra(dopo, o)?.pen ?? 0) >= S("c02_errore_cm"));
+      const fuori = palcoDefinito && !blocchi.some((b) => nx >= b.x && nx <= b.x + b.w && ny >= b.y && ny <= b.y + b.d);
+      const base = {
         id: "C07", elementi: [e.id], cosa: `${nomeEl(e)} non sta su una fila concentrica attorno al direttore`, misura: `a ${cm(r)} dal direttore`,
-        atteso: `${(S("c07_raggi_cm") as readonly number[]).join("/")} cm ± ${S("c07_tolleranza_cm")}`,
-        rimedio: `sposta ${e.id} a x=${nx}, y=${ny}: oggi è a ${cm(r)} dal direttore, sulla fila più vicina deve stare a ${best} cm`, proposta: [{ id: e.id, x: nx, y: ny }],
-      });
+        atteso: `${righe.join("/")} cm (−${S("c07_tolleranza_dentro_cm")}/+${S("c07_tolleranza_fuori_cm")})`,
+      };
+      out.avvisi.push(tocca || fuori
+        ? { ...base, rimedio: `spostare la fila intera, non la postazione: ${e.id} è a ${cm(r)} dal direttore e la fila più vicina sta a ${best} cm, ma portarla lì urta un vicino o esce dal palco` }
+        : { ...base, rimedio: `sposta ${e.id} a x=${nx}, y=${ny}: oggi è a ${cm(r)} dal direttore, sulla fila più vicina deve stare a ${best} cm`, proposta: [{ id: e.id, x: nx, y: ny }] });
     }
   }
 
@@ -445,11 +494,14 @@ export function controlla(ing: InputControllo): Controllo {
     }
   }
 
-  // C09 · ogni musicista che deve stare seduto ha la sua seduta
+  // C09 · le sedute (NOTA: «in piedi» è una scelta legittima, il corista nasce in piedi). Si dice solo quando un tipo che nasce seduto è dichiarato in piedi senza una seduta vicina, e per il percussionista senza sgabello (KB musicisti.sedute.ogni-musicista)
   {
-    const sedute = els.filter((e) => G.sedie.has(e.tipo) || G.sgabelli.has(e.tipo));
-    const senza = mus.filter((e) => CATALOGO[e.tipo]?.opzioni?.includes("sedia") && !e.sedia && !sedute.some((s) => dist(s, e) <= S("c09_vicino_cm")));
-    for (const e of senza) out.avvisi.push({ id: "C09", elementi: [e.id], cosa: `${nomeEl(e)} non ha la sua seduta`, atteso: "sedia accesa sull'elemento, oppure una sedia vicina" });
+    const sedute = els.filter((e) => G.sedie.has(e.tipo) || G.sgabelli.has(e.tipo) || e.tipo === "panchetta");
+    const senzaSeduta = (e: E) => !sedute.some((s) => dist(s, e) <= S("c09_vicino_cm"));
+    for (const e of mus) {
+      if (e.inPiedi && CATALOGO[e.tipo]?.serie?.sedia === true && senzaSeduta(e)) out.note.push({ id: "C09", elementi: [e.id], cosa: `${nomeEl(e)} è dichiarato in piedi, senza una seduta vicina`, atteso: "sedia accesa sull'elemento oppure una sedia vicina; se sta in piedi è una scelta da dichiarare" });
+      else if (e.tipo === "percussioni" && e.sgabelloDichiarato === false && senzaSeduta(e)) out.note.push({ id: "C09", elementi: [e.id], cosa: `${nomeEl(e)} non ha lo sgabello`, atteso: "il percussionista ha sempre lo sgabello (parti: stool)" });
+    }
   }
 
   // C10 · leggii orfani (il leggio del direttore sta per conto suo)
@@ -460,25 +512,19 @@ export function controlla(ing: InputControllo): Controllo {
     }
   }
 
-  // C11 · microfoni: distanza dalla sorgente più vicina, puntamento, nessun microfono orfano
+  // C11 · microfoni alti (giraffa, asta gigante): distanza dall'esecutore più vicino (L4-0 § 4.2). 40-110 cm a posto, 110-150 nota, oltre 150 avviso. NIENTE puntamento
+  // (la rotazione non dice dove punta la capsula) e le aste normali (`astamic`) restano fuori: possono riprendere un amplificatore, un coro o un insieme.
   {
-    for (const m of els.filter((e) => G.mic.has(e.tipo) && e.tipo !== "wireless")) {
-      const n = piuVicino(m, mus);
-      if (!n) continue;
-      if (G.micAlti.has(m.tipo)) {
-        const vicini = mus.filter((s) => dist(m, s) <= S("c11_giraffa_cm"));
-        if (!vicini.length) { out.avvisi.push({ id: "C11", elementi: [m.id], cosa: `${nomeEl(m)} è lontano da ogni sorgente`, misura: `a ${cm(dist(m, n))} dalla più vicina`, atteso: `entro ${S("c11_giraffa_cm")} cm` }); continue; }
-        const b = baricentro(vicini), dev = guarda(m) != null ? angDiff(guarda(m)!, verso(m, b)) : null;
-        if (dev != null && vicini.every((s) => angDiff(guarda(m)!, verso(m, s)) > 90)) {
-          const rot = rotVerso(m, b.x - m.x, b.y - m.y);
-          out.avvisi.push({ id: "C11", elementi: [m.id], cosa: `${nomeEl(m)} dà le spalle a tutte le sorgenti vicine`, misura: `a ${r1(dev)}° dal centro delle sorgenti`, atteso: `entro ${S("c11_puntamento_gradi")}°`, rimedio: `gira ${m.id} a rot=${rot}`, proposta: [{ id: m.id, rot }] });
-        }
-        continue;
-      }
-      if (!G.micAsta.has(m.tipo)) continue;
-      const d = distanzaSorgente(m, n);
-      if (d > S("c11_orfano_cm")) out.avvisi.push({ id: "C11", elementi: [m.id, n.id], cosa: `${nomeEl(m)} è un microfono orfano`, misura: `a ${cm(d)} da ${n.id}`, atteso: `entro ${S("c11_orfano_cm")} cm` });
-      else if (d < S("c11_min_cm") || d > S("c11_max_cm")) out.avvisi.push({ id: "C11", elementi: [m.id, n.id], cosa: `${nomeEl(m)} non è alla distanza giusta da ${n.id}`, misura: cm(d), atteso: `${S("c11_min_cm")}-${S("c11_max_cm")} cm` });
+    const gradoni = els.filter((e) => e.tipo === "pedanacoro");   // un coro può essere disegnato solo dai gradoni
+    const distGradone = (m: E, p: E) => { const [lx, ly] = aLocale(p, m.x, m.y); return Math.hypot(Math.max(0, Math.abs(lx) - p.w / 2), Math.max(0, Math.abs(ly) - p.d / 2)); };
+    for (const m of els.filter((e) => G.micAlti.has(e.tipo))) {
+      const dMus = mus.length ? Math.min(...mus.map((s) => distanzaSorgente(m, s))) : Infinity;
+      const dGr = gradoni.length ? Math.min(...gradoni.map((p) => distGradone(m, p))) : Infinity;
+      const d = Math.min(dMus, dGr);
+      if (!Number.isFinite(d)) continue;
+      const n = dMus <= dGr ? piuVicino(m, mus) : null;
+      if (d > S("c11_avviso_cm")) out.avvisi.push({ id: "C11", elementi: n ? [m.id, n.id] : [m.id], cosa: `${nomeEl(m)} non ha una sorgente vicina`, misura: `a ${cm(d)} dalla più vicina`, atteso: `entro ${S("c11_max_cm")} cm (oltre ${S("c11_avviso_cm")} cm è un microfono senza sorgente)` });
+      else if (d > S("c11_max_cm")) out.note.push({ id: "C11", elementi: n ? [m.id, n.id] : [m.id], cosa: `${nomeEl(m)} è un po' lontano dalla sua sorgente`, misura: `a ${cm(d)} dalla più vicina`, atteso: `${S("c11_min_cm")}-${S("c11_max_cm")} cm` });
     }
   }
 
@@ -508,9 +554,14 @@ export function controlla(ing: InputControllo): Controllo {
 
   // C14 · spie e in-ear
   {
-    const ascoltatori = mus.filter((m) => m.tipo !== "direttore");
-    for (const s of els.filter((e) => e.tipo === "wedge" || G.inEar.has(e.tipo))) {   // side fill e drum fill suonano da lontano di proposito: nessun controllo
+    // ascolta anche il direttore (o il podio); `iemant` è il rack TX dell'in-ear (sta in regia monitor) e `hearback` il personal mixer (sta fra due leggii): non hanno la distanza di una spia
+    const ascoltatori = [...mus, ...els.filter((e) => e.tipo === "direttore" || e.tipo === "podio")];
+    for (const s of els.filter((e) => e.tipo === "wedge" || (G.inEar.has(e.tipo) && e.tipo !== "iemant"))) {   // side fill e drum fill suonano da lontano di proposito: nessun controllo
       const n = piuVicino(s, ascoltatori);
+      if (s.tipo === "hearback") {
+        if (n && dist(s, n) > S("c14_hearback_cm")) out.note.push({ id: "C14", elementi: [s.id, n.id], cosa: `${nomeEl(s)} è lontano dal musicista`, misura: `a ${cm(dist(s, n))} da ${n.id}`, atteso: `entro ${S("c14_hearback_cm")} cm` });
+        continue;
+      }
       if (!n || dist(s, n) > S("c14_ascoltatore_cm")) { out.avvisi.push({ id: "C14", elementi: [s.id], cosa: `${nomeEl(s)} non ha nessuno vicino che la ascolti`, atteso: `un musicista entro ${S("c14_ascoltatore_cm")} cm` }); continue; }
       const d = dist(s, n);
       if (G.inEar.has(s.tipo)) {
@@ -539,7 +590,7 @@ export function controlla(ing: InputControllo): Controllo {
 
   // C15 · ogni ascolto ha il destinatario nell'etichetta (nota)
   {
-    for (const s of els.filter((e) => G.spie.has(e.tipo) || G.inEar.has(e.tipo))) {
+    for (const s of els.filter((e) => G.spie.has(e.tipo) || (G.inEar.has(e.tipo) && e.tipo !== "iemant"))) {
       const c = CATALOGO[s.tipo];
       const base = (c?.numerato ?? c?.etichetta ?? "").toLowerCase();
       const et = s.etichetta.toLowerCase();
@@ -580,10 +631,10 @@ export function controlla(ing: InputControllo): Controllo {
   // C19 · default non approvati usati (nota, mai errore)
   for (const t of ing.defaultDichiarati ?? []) out.note.push({ id: "C19", elementi: [], cosa: `default dichiarato: ${String(t).slice(0, 160)}` });
 
-  // C20 · etichette: nessun musicista senza nome, nessun doppione
+  // C20 · etichette: nessuna PERSONA senza nome, nessun doppione (i pezzi di un kit, gli accessori e la batteria, che nasce con l'etichetta vuota, non sono persone)
   {
     const visti = new Map<string, E>();
-    for (const m of mus) {
+    for (const m of mus.filter((e) => e.t.persona)) {
       if (!m.etichetta) { out.avvisi.push({ id: "C20", elementi: [m.id], cosa: `${nomeEl(m)} non ha un nome`, atteso: "un'etichetta per ogni musicista" }); continue; }
       const k = m.etichetta.toLowerCase(), g = visti.get(k);
       if (g) out.avvisi.push({ id: "C20", elementi: [g.id, m.id], cosa: `${g.id} e ${m.id} hanno la stessa etichetta`, atteso: "un nome diverso per ogni musicista" });
@@ -604,6 +655,40 @@ export function controlla(ing: InputControllo): Controllo {
       const m2 = (W * D) / 1e4 / gente;
       conti.m2_per_musicista = Math.round(m2 * 100) / 100;
       if (m2 < S("c22_m2")) out.note.push({ id: "C22", elementi: [], cosa: "palco stretto per questo organico (regola non ancora approvata)", misura: `${m2.toFixed(1)} m² per musicista`, atteso: `almeno ${S("c22_m2")} m²` });
+    }
+  }
+
+  // I RIMEDI SONO LOCALI (rilettura #367, C8 e D2): una proposta si tiene solo se, applicata, non crea una sovrapposizione grave né un'uscita dal palco che prima non c'erano.
+  // Altrimenti si toglie la proposta e si dice che serve riorganizzare la zona, non spostare un elemento.
+  {
+    const perId = new Map(els.map((e) => [e.id, e]));
+    const inFg = new Set(fg.map((e) => e.id));
+    const fuori = (e: E) => palcoDefinito && perf.includes(e) && e.tipo !== "miczone" && (() => {
+      const ang = angoli(e), tol = S("c03_tolleranza_cm");
+      const lx = Math.min(...ang.map((p) => p[0])), hx = Math.max(...ang.map((p) => p[0])), ly = Math.min(...ang.map((p) => p[1])), hy = Math.max(...ang.map((p) => p[1]));
+      const sporge = Math.max(Math.min(...blocchi.map((b) => b.x)) - lx, hx - Math.max(...blocchi.map((b) => b.x + b.w)), Math.min(...blocchi.map((b) => b.y)) - ly, hy - Math.max(...blocchi.map((b) => b.y + b.d)));
+      return !(blocchi.some((b) => e.x >= b.x - tol && e.x <= b.x + b.w + tol && e.y >= b.y - tol && e.y <= b.y + b.d + tol) && sporge <= tol);
+    })();
+    const creaProblemi = (prop: Proposta[]): boolean => {
+      const nuovi = new Map<string, E>();
+      for (const p of prop) { const e = perId.get(p.id); if (e) nuovi.set(p.id, { ...e, x: p.x ?? e.x, y: p.y ?? e.y, rot: p.rot != null ? norm360(p.rot) : e.rot }); }
+      for (const [id, nuovo] of nuovi) {
+        const vecchio = perId.get(id)!;
+        if (fuori(nuovo) && !fuori(vecchio)) return true;
+        if (!inFg.has(id)) continue;
+        for (const o of fg) {
+          if (o.id === id) continue;
+          const oN = nuovi.get(o.id) ?? o;
+          const dopo = sovrapposizione(nuovo, oN);
+          if (dopo?.grave && !sovrapposizione(vecchio, o)?.grave) return true;
+        }
+      }
+      return false;
+    };
+    for (const t of [...out.errori, ...out.avvisi, ...out.note]) {
+      if (!t.proposta || !creaProblemi(t.proposta)) continue;
+      t.rimedio = `spostare ${t.proposta.map((p) => p.id).join(", ")} da solo non basta: ${t.rimedio ? `«${t.rimedio.split(":")[0]}» ` : "lo spostamento "}urterebbe un vicino o uscirebbe dal palco. Serve riorganizzare la zona (per esempio spostare la fila intera)`;
+      delete t.proposta;
     }
   }
 

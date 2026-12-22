@@ -67,6 +67,8 @@ export type Deps = {
   leggi: (chiave: string, id: string) => Promise<EsitoLeggi>;
   /** per i log: mai la chiave, mai il corpo */
   log?: (riga: string) => void;
+  /** solo per le prove (rilettura #367, C1): sostituisce `controlla` per provare che un'eccezione del controllo non blocchi mai la creazione */
+  controlla?: typeof controlla;
 };
 
 const cors = (origin: string | null): Record<string, string> =>
@@ -128,7 +130,7 @@ const elemento = z.object({
   tipo: z.string().describe("chiave del tipo, da tipi_elemento (per esempio vlnpost, violoncello, cantante, wedge, pedana, leggio)"),
   x: z.number().optional().describe("centro dell'elemento in cm. Origine: l'angolo del FONDO a SINISTRA del palco, visto dalla platea. x cresce verso DESTRA (0 = bordo sinistro, larghezza del palco = bordo destro)"),
   y: z.number().optional().describe("centro dell'elemento in cm. y cresce verso il PUBBLICO: 0 = fondo del palco, profondità del palco = bordo davanti"),
-  rot: z.number().optional().describe("gradi, 0 = l'elemento nasce come in tipi_elemento (musicisti e cantanti guardano il pubblico). Positivo = senso ORARIO visto dall'alto con il pubblico in basso: 90 = guarda a sinistra del palco (la quinta di sinistra, vista dalla platea), 180 = guarda il fondale, 270 = guarda a destra"),
+  rot: z.number().optional().describe("gradi, 0 = l'elemento nasce come in tipi_elemento (dove `a_rot_0` dice «fondale» guarda il fondale): musicisti e cantanti guardano il PUBBLICO, ma direttore, podio, coppia stereo e wedge a rot 0 guardano il FONDALE (cioè verso i musicisti): 180 = li rivolge verso il pubblico. Positivo = senso ORARIO visto dall'alto con il pubblico in basso: 90 = guarda a sinistra del palco (la quinta di sinistra, vista dalla platea), 180 = si gira dalla parte opposta a rot 0 (un musicista guarda il fondale), 270 = guarda a destra"),
   etichetta: z.string().optional().describe("nome mostrato sull'elemento (al massimo 80 caratteri); se manca, il nome progressivo dell'app"),
   w: z.number().optional().describe("larghezza in cm: solo per i tipi ridimensionabili (pedane, tavoli, tappeti)"),
   d: z.number().optional().describe("profondità in cm: solo per i tipi ridimensionabili"),
@@ -150,7 +152,7 @@ const atteso = z.object({
   leggii: z.number().int().min(0).max(300).optional(), microfoni: z.number().int().min(0).max(300).optional(), ascolti: z.number().int().min(0).max(300).optional(),
   pedane: z.number().int().min(0).max(300).optional(),
 }).describe("conti che la richiesta dell'utente dà (facoltativo): il controllo li confronta con quelli del palco e li segnala se non tornano");
-const COORDINATE = "Coordinate in cm: origine nell'angolo del FONDO a SINISTRA del palco visto dalla platea; x cresce verso destra, y cresce verso il PUBBLICO (y=0 è il fondo); rot 0 = i musicisti guardano il pubblico, positivo = senso orario visto dall'alto (90 = guarda a sinistra del palco).";
+const COORDINATE = "Coordinate in cm: origine nell'angolo del FONDO a SINISTRA del palco visto dalla platea; x cresce verso destra, y cresce verso il PUBBLICO (y=0 è il fondo); rot 0 = i musicisti guardano il pubblico, positivo = senso orario visto dall'alto (90 = guarda a sinistra del palco). ATTENZIONE: direttore, podio, coppia stereo e wedge a rot 0 guardano il FONDALE, cioè verso i musicisti (180 = verso il pubblico): `tipi_elemento` lo scrive in `a_rot_0` («fondale») per questi tipi.";
 
 /** il documento appena costruito, nella forma che `controlla` legge */
 function ingressoDaDocumento(doc: Documento, atteso?: Conteggi): InputControllo {
@@ -166,6 +168,11 @@ function ingressoDaLettura(sc: NonNullable<EsitoLeggi["scene"]>[number]): InputC
     palco: { w: typeof sc?.palco?.w === "number" ? sc.palco.w : 0, d: typeof sc?.palco?.d === "number" ? sc.palco.d : 0 },
     items, modo: "esistente", conAltezze: false, omessi: Math.max(0, totali - lista.length),
   };
+}
+/** C1: il controllo ha lanciato un'eccezione → errore gentile (nessun dettaglio interno, nessun testo dell'utente), solo il nome dell'errore nel log */
+function erroreControllo(deps: Deps, e: unknown) {
+  deps.log?.("mcp: controllo: errore interno in controlla_disposizione (" + (e instanceof Error ? e.name : "?") + ")");
+  return errore("Il controllo di mestiere non è riuscito (errore interno): nessun risultato. Riprova più tardi; la richiesta non ha modificato nulla.");
 }
 /** la parte del controllo che si rimanda all'agente: tutto, più lo stato in una parola */
 const stato = (c: Controllo) => (c.errori.length ? "da_rivedere" : "ok");
@@ -213,14 +220,24 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
   }, async ({ titolo, palco, elementi, rigore, atteso: conti }) => {
     const c = costruisciDocumento({ titolo, palco, elementi });
     if (!c.ok) return errore("Richiesta non valida: nessun progetto creato.", c.dettagli);
-    const ctrl = controlla(ingressoDaDocumento(c.documento, conti));
-    const formato = soloFormato(ctrl);
-    if (formato.length) return errore("Richiesta non valida: nessun progetto creato.", formato.map((f) => f.cosa));
-    if (rigore === "rifiuta_errori" && ctrl.errori.length) {
-      return { isError: true as const, content: [{ type: "text" as const, text: JSON.stringify({ errore: "Il controllo ha trovato errori: nessun progetto creato (rigore «rifiuta_errori»). Correggi e riprova.", stato: stato(ctrl), controllo: ctrl }, null, 1) }] };
+    // C1 (rilettura #367): un bug del controllo non blocca MAI la creazione. Se il modulo lancia, si crea come prima del lotto e si dice che non è stato controllato.
+    let ctrl: Controllo | null = null, sintesi: ReturnType<typeof sintesiPerDocumento> | null = null;
+    try {
+      ctrl = (deps.controlla ?? controlla)(ingressoDaDocumento(c.documento, conti));
+      sintesi = sintesiPerDocumento(ctrl);
+    } catch (e) {
+      deps.log?.("mcp: controllo: errore interno in crea_progetto (" + (e instanceof Error ? e.name : "?") + ")");
+      ctrl = null; sintesi = null;
     }
-    // il documento porta con sé l'esito del controllo (non si vede nell'editor): serve a misurare quanto l'utente corregge
-    (c.documento.variants[0].state as Record<string, unknown>)._controllo = sintesiPerDocumento(ctrl);
+    if (ctrl) {
+      const formato = soloFormato(ctrl);
+      if (formato.length) return errore("Richiesta non valida: nessun progetto creato.", formato.map((f) => f.cosa));
+      if (rigore === "rifiuta_errori" && ctrl.errori.length) {
+        return { isError: true as const, content: [{ type: "text" as const, text: JSON.stringify({ errore: "Il controllo ha trovato errori: nessun progetto creato (rigore «rifiuta_errori»). Correggi e riprova.", stato: stato(ctrl), controllo: ctrl }, null, 1) }] };
+      }
+    }
+    // il documento porta con sé l'esito del controllo (non si vede nell'editor): serve a misurare quanto l'utente corregge. Senza controllo, niente `_controllo`.
+    if (sintesi) (c.documento.variants[0].state as Record<string, unknown>)._controllo = sintesi;
     let r: EsitoRpc;
     try {
       r = await salva(c.titolo, c.documento);
@@ -230,10 +247,12 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     }
     if (r?.ok === true && typeof r.id === "string") {
       return testo({
-        id: r.id, titolo: r.titolo ?? c.titolo, link: linkProgetto(r.id), elementi_creati: c.creati, stato: stato(ctrl),
+        id: r.id, titolo: r.titolo ?? c.titolo, link: linkProgetto(r.id), elementi_creati: c.creati, stato: ctrl ? stato(ctrl) : "non_controllato",
         ...(c.avvisi.length ? { avvisi: c.avvisi } : {}),
-        controllo: ctrl,
-        nota: ctrl.errori.length
+        controllo: ctrl ?? { disponibile: false, errore_interno: true },
+        nota: !ctrl
+          ? "Il progetto è stato creato ma il controllo di mestiere non ha funzionato (errore interno): la disposizione NON è stata controllata. Riprova con controlla_disposizione più tardi. Apri il link con il tuo account stageplot.it: sta in «I miei progetti»."
+          : ctrl.errori.length
           ? "Il progetto è stato creato ma il controllo ha trovato errori: applica i rimedi e ricrea il progetto con crea_progetto (quello di prova l'utente lo sposta nel Cestino). Apri il link con il tuo account stageplot.it: sta in «I miei progetti»."
           : "Apri il link con il tuo account stageplot.it: il progetto sta in «I miei progetti».",
       });
@@ -262,7 +281,9 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     if (elementi != null) {
       const c = costruisciDocumento({ titolo: "Controllo", palco, elementi });
       if (!c.ok) return errore("Richiesta non valida: nessun controllo fatto.", c.dettagli);
-      return testo({ ...controlla(ingressoDaDocumento(c.documento, conti)), ...(c.avvisi.length ? { avvisi_di_formato: c.avvisi } : {}) });
+      let esito: Controllo;
+      try { esito = (deps.controlla ?? controlla)(ingressoDaDocumento(c.documento, conti)); } catch (e) { return erroreControllo(deps, e); }
+      return testo({ ...esito, ...(c.avvisi.length ? { avvisi_di_formato: c.avvisi } : {}) });
     }
     if (!UUID.test(id!)) return errore("Id non valido: serve l'id di elenco_progetti (formato uuid).");
     let r: EsitoLeggi;
@@ -275,7 +296,9 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     if (r?.ok !== true || !Array.isArray(r.scene) || typeof r.id !== "string") return erroreRpc(r, segnali, "Lettura non disponibile.", accesso);
     const sc = r.scene[scena ?? 0];
     if (!sc) return errore(`Scena non trovata: il progetto ha ${r.scene.length} scene (numerate da 0).`);
-    return testo({ id: r.id, link: linkProgetto(r.id), scena: scena ?? 0, scene_totali: r.scene.length, ...controlla({ ...ingressoDaLettura(sc), atteso: conti }) });
+    let esito: Controllo;
+    try { esito = (deps.controlla ?? controlla)({ ...ingressoDaLettura(sc), atteso: conti }); } catch (e) { return erroreControllo(deps, e); }
+    return testo({ id: r.id, link: linkProgetto(r.id), scena: scena ?? 0, scene_totali: r.scene.length, ...esito });
   });
 
   server.registerTool("elenco_progetti", {

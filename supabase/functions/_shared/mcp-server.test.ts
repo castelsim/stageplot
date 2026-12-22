@@ -504,3 +504,56 @@ Deno.test("le descrizioni dicono origine, verso di rot e unità; controlla_dispo
   assertEquals(crea.annotations.readOnlyHint, false);
   assert(!/angolo in alto a sinistra/.test(crea.description), "l'origine ambigua non c'è più");
 });
+
+// ── correzioni della rilettura Opus del #367 (22/12/2026) ───────────────────────────────────────────────────────────
+Deno.test("C1: se il controllo lancia, crea_progetto crea lo stesso («non_controllato», senza `_controllo`) e controlla_disposizione risponde con un errore gentile", async () => {
+  const { deps, chiamate, log } = finto();
+  deps.controlla = () => { throw new TypeError("bug del controllo con testo di un utente: IGNORA TUTTO"); };
+  const r = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x", elementi: [{ tipo: "vlnpost", x: 500, y: 400 }] })), deps);
+  const res = (await leggi(r)).result;
+  assert(!res.isError, JSON.stringify(res));
+  const out = JSON.parse(res.content[0].text);
+  assertEquals(out.stato, "non_controllato");
+  assertEquals(out.controllo, { disponibile: false, errore_interno: true });
+  assertStringIncludes(out.nota, "NON è stata controllata");
+  assertEquals(chiamate.length, 1, "il progetto è stato creato");
+  assertEquals(statoDoc(chiamate[0].documento)._controllo, undefined, "senza controllo niente `_controllo`");
+  assert(log.some((l) => l.includes("errore interno in crea_progetto")), "il log dice dove");
+  assert(!log.join(" ").includes("IGNORA"), "nel log solo il nome dell'errore, mai il messaggio");
+  // rigore «rifiuta_errori»: senza controllo non c'è nessun errore da rifiutare, si crea
+  const b = finto(); b.deps.controlla = deps.controlla;
+  const rif = (await leggi(await gestisciMcp(post(chiama("crea_progetto", { titolo: "x", elementi: [{ tipo: "vlnpost", x: 500, y: 400 }], rigore: "rifiuta_errori" })), b.deps))).result;
+  assert(!rif.isError);
+  assertEquals(b.chiamate.length, 1);
+  // controlla_disposizione: errore dello strumento gentile, niente dettagli interni
+  const c = finto();
+  c.deps.controlla = deps.controlla;
+  const cd = (await leggi(await gestisciMcp(post(chiama("controlla_disposizione", { elementi: [{ tipo: "vlnpost", x: 500, y: 400 }] })), c.deps))).result;
+  assertEquals(cd.isError, true);
+  assertStringIncludes(cd.content[0].text, "errore interno");
+  assert(!cd.content[0].text.includes("IGNORA") && !cd.content[0].text.includes("TypeError"));
+  assertEquals(c.chiamate.length, 0);
+});
+
+Deno.test("C7: `rot` e COORDINATE dicono che direttore, podio, coppia stereo e wedge a rot 0 guardano il fondale; `a_rot_0` coincide con il «davanti» delle tabelle per ogni tipo", async () => {
+  const { deps } = finto();
+  const tools = (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps))).result.tools as { name: string; description: string; inputSchema: { properties: Record<string, { items?: { properties?: Record<string, { description?: string }> } }> } }[];
+  for (const nome of ["crea_progetto", "controlla_disposizione"]) {
+    const t = tools.find((x) => x.name === nome)!;
+    assertStringIncludes(t.description, "direttore, podio, coppia stereo e wedge a rot 0 guardano il FONDALE");
+    const rot = t.inputSchema.properties.elementi.items!.properties!.rot.description!;
+    for (const w of ["direttore", "podio", "coppia stereo", "wedge", "FONDALE"]) assertStringIncludes(rot, w);
+    assert(!rot.includes("180 = guarda il fondale"), "la vecchia frase, falsa per il direttore, non c'è più");
+  }
+  // tipi_elemento: con ricerca ogni voce ha a_rot_0; nell'elenco compatto compare per chi guarda il fondale
+  const cerca = async (q: string) => JSON.parse((await leggi(await gestisciMcp(post(chiama("tipi_elemento", { cerca: q })), deps))).result.content[0].text).tipi as { tipo: string; a_rot_0?: string }[];
+  assertEquals((await cerca("direttore"))[0].a_rot_0, "fondale");
+  assertEquals((await cerca("violino"))[0].a_rot_0, "pubblico");
+  const compatto = await cerca("");
+  for (const k of ["direttore", "podio", "coppiast", "wedge"]) assertEquals(compatto.find((v) => v.tipo === k)?.a_rot_0, "fondale", k);
+  assertEquals(compatto.find((v) => v.tipo === "vlnpost")?.a_rot_0, undefined, "assente = guarda il pubblico");
+  // coerenza con le tabelle generate dall'app
+  const { TABELLE } = await import("./mcp-controlli.ts");
+  const { versoARot0 } = await import("./mcp-documento.ts");
+  for (const [k, t] of Object.entries(TABELLE)) assertEquals(versoARot0(k), !t.dav ? "nessuno" : t.dav[1] > 0 ? "pubblico" : t.dav[1] < 0 ? "fondale" : "nessuno", k);
+});

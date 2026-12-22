@@ -50783,6 +50783,81 @@ t("llms.txt: il numero di modelli verificati è quello del catalogo (come la fas
     const p = A.prepareDoc(JSON.parse(JSON.stringify(doc)));
     eq(p.variants[0].state._controllo, doc.variants[0].state._controllo, "_controllo sopravvive a prepareDoc");
   });
+
+  /* ── correzioni della rilettura Opus del #367 (22/12/2026): i controlli, letti come li subisce un agente (modo «nuovo»), non si lamentano dei motori dell'app ── */
+  const motoriPosati = () => {
+    const A = loadApp();   /* un'app nuova: lo stato dei test precedenti (orientamenti, opzioni) non deve cambiare l'uscita dei motori */
+    const posa = (out, nome) => {
+      const m = A.measureOrchestraOut(out), fp = A.frontPad(m);
+      const W = Math.max(800, Math.ceil((2 * m.maxX + 160) / 50) * 50), D = Math.max(600, Math.ceil((-m.minY + fp + 60) / 50) * 50);
+      const C = { x: W / 2, y: D - fp }; let n = 0;
+      const items = out.map((o) => {
+        let z = A.odim(o);
+        if (o.parts && A.COMP[o.type] && A.COMP[o.type].size) { const cz = A.COMP[o.type].size({ ...o, parts: o.parts }); z = { w: cz[0], d: cz[1] }; }
+        const it = { id: "i" + (++n), type: o.type, x: Math.round(C.x + o.x), y: Math.round(C.y + o.y), rot: Math.round((o.rot || 0) / 5) * 5, w: z.w, d: z.d, label: o.label != null ? o.label : A.defaultLabel(o.type) };
+        for (const k of ["leggio", "sedia", "doppia", "sep"]) if (o[k] != null) it[k] = o[k];
+        if (o.parts) it.parts = JSON.parse(JSON.stringify(o.parts));
+        if (A.TYPES[o.type].riser) it.h = o.h != null ? o.h : (A.TYPES[o.type].h || 40);
+        return it;
+      });
+      return { nome, palco: { w: W, d: D }, items, modo: "nuovo", sovrappostiDallApp: A.assessOut(out, W, D, fp).overlaps };
+    };
+    const L = [];
+    const prova = (nome, f) => L.push(posa(f(), nome));
+    prova("quartetto", () => A.buildQuartettoOut());
+    prova("coro", () => A.buildCoroOut());
+    prova("orchestra+band", () => A.buildOrchBandOut());
+    prova("orchestra+coro", () => A.buildOrchCoroOut());
+    for (const p of A.ORCH_PRESETS) prova("orchestra:" + p.id, () => A.buildOrchestraOut(A.cloneCounts(p.counts || A.defaultOrchCounts())));
+    for (const o of [{}, { voci: 3 }]) prova("band" + JSON.stringify(o), () => A.buildBandOut(o));
+    return L;
+  };
+  const controllaTutti = (ingressi) => {
+    const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", join(root, "test/fixtures/mcp-controlla.ts")], { input: JSON.stringify(ingressi.map(({ palco, items, modo }) => ({ palco, items, modo }))), encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+    if (r.error && r.error.code === "ENOENT") return null;
+    if (r.status !== 0) throw new Error("deno: " + (r.stderr || "").slice(0, 400));
+    return JSON.parse(r.stdout);
+  };
+  t("MCP L4b · i motori dell'app (quartetto, coro, orchestra e preset, orchestra+coro, band) posati come `placeOut` → controlla(modo «nuovo») → 0 errori", () => {
+    const motori = motoriPosati(), esiti = controllaTutti(motori);
+    if (!esiti) { if (process.env.CI) throw new Error("deno non trovato in CI"); console.log("      (deno assente: prova saltata)"); return; }
+    ok(motori.length >= 15, "motori provati: " + motori.length);
+    motori.forEach((m, i) => {
+      const c = esiti[i], idE = c.errori.map((e) => e.id);
+      if (m.nome === "orchestra+band") {
+        /* il motore stesso dell'app dichiara sovrapposizioni (assessOut: «La disposizione automatica crea N sovrapposizioni»): gli errori ammessi sono solo C02, non più di quelle */
+        ok(idE.every((x) => x === "C02") && idE.length <= m.sovrappostiDallApp, m.nome + ": errori " + JSON.stringify(idE) + " contro " + m.sovrappostiDallApp + " dell'app");
+      } else eq(idE, [], m.nome + ": il controllo dà errori a un motore dell'app → correggere soglia o regola, non il motore " + JSON.stringify(c.errori.slice(0, 3).map((e) => [e.id, e.cosa, e.misura])));
+      ok(!c.avvisi.some((a) => a.id === "C07"), m.nome + ": nessun avviso C07 (le file sono quelle del motore) " + JSON.stringify(c.avvisi.filter((a) => a.id === "C07").map((a) => [a.elementi, a.misura, a.atteso])));
+    });
+    /* coro di serie: nessun consiglio di girare le giraffe, le aste dei solisti non sono «orfane», il corista in piedi non ha avvisi di sedute */
+    const iCoro = motori.findIndex((m) => m.nome === "coro"), coro = esiti[iCoro], el = Object.fromEntries(motori[iCoro].items.map((x) => [x.id, x]));
+    eq([...coro.errori, ...coro.avvisi, ...coro.note].filter((x) => x.id === "C11").length, 0, "coro: nessun C11");
+    eq([...coro.errori, ...coro.avvisi].filter((x) => x.id === "C09").length, 0, "coro: nessun avviso C09");
+    esiti.forEach((c, i) => { const tipi = Object.fromEntries(motori[i].items.map((x) => [x.id, x.type]));
+      for (const x of [...c.errori, ...c.avvisi, ...c.note]) if (["C14", "C15"].includes(x.id)) ok(!x.elementi.some((id) => tipi[id] === "iemant"), motori[i].nome + ": " + x.id + " sul rack TX in-ear"); });
+    ok(el, "ok");
+  });
+  t("MCP L4b · «applica il rimedio» non crea errori nuovi (motori dell'app e, se presenti, le 5 baseline L4a)", () => {
+    const ingressi = motoriPosati().filter((m) => m.nome !== "orchestra+band").map(({ nome, palco, items, modo }) => ({ nome, palco, items, modo }));
+    for (let d = root, i = 0; i < 8; i++, d = dirname(d)) {
+      const b = join(d, "analisi", "2026-12-21_MCP", "L4_MISURE", "baseline");
+      if (existsSync(b)) { for (const f of readdirSync(b).filter((n) => /^R[1-5]\.stageplot\.json$/.test(n))) { const st = JSON.parse(readFileSync(join(b, f), "utf8")).variants[0].state; ingressi.push({ nome: f, palco: { w: st.stage.w, d: st.stage.d }, items: st.items, modo: "nuovo" }); } break; }
+    }
+    const base = controllaTutti(ingressi);
+    if (!base) { if (process.env.CI) throw new Error("deno non trovato in CI"); console.log("      (deno assente: prova saltata)"); return; }
+    const varianti = [], origine = [];
+    base.forEach((c, i) => { for (const tr of [...c.errori, ...c.avvisi, ...c.note]) if (tr.proposta && tr.proposta.length) {
+      const items = ingressi[i].items.map((x) => ({ ...x }));
+      for (const p of tr.proposta) { const it = items.find((x) => x.id === p.id); if (!it) continue; if (p.x != null) it.x = p.x; if (p.y != null) it.y = p.y; if (p.rot != null) it.rot = p.rot; }
+      varianti.push({ ...ingressi[i], items }); origine.push({ i, tr }); } });
+    ok(varianti.length >= 3, "rimedi provati: " + varianti.length);
+    const dopo = controllaTutti(varianti);
+    const chiave = (e) => e.id + ":" + e.elementi.join(",");
+    dopo.forEach((c, k) => { const { i, tr } = origine[k], prima = new Set(base[i].errori.map(chiave));
+      const nuovi = c.errori.filter((e) => !prima.has(chiave(e)));
+      eq(nuovi.map((e) => e.id + " " + e.cosa), [], ingressi[i].nome + ": il rimedio «" + tr.rimedio + "» crea errori nuovi"); });
+  });
 }
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
