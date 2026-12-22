@@ -926,6 +926,7 @@
   "pan.latiVersoDirettore": "Turn side players toward me ({n})",
   "toast.giratiVersoDirettore": "Turned {n} players toward the conductor",
   "toast.giratoVersoDirettore": "Turned toward the conductor",
+  "pro.voce": "Get listed…",
   "agente.voce": "Connect an agent…",
   "agente.titolo": "Connect an agent",
   "agente.intro": "An agent such as Claude Code or claude.ai can create projects in your account with a personal key. The key only works for this account and can be revoked at any time.",

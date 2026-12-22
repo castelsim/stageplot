@@ -244,6 +244,7 @@ run("B5: il link del professionista rifiuta virgolette, apici, < e >; un https n
   const scheda = (uid, link) => ({ user_id: uid, nome_mostrato: "Prova Link", ruoli: ["fonico_sala"], comune_istat: c, raggio_km: 100, maggiorenne: true, consenso_versione: "2026-12-bozza", link });
   const veri = await sql(`select json_agg(link) from (values ('https://esempio.example.invalid/a?b=1'), ('https://x.example.invalid/pagina')) v(link);`);
   assert.equal(veri.length, 2);
+  await sql(`update public.pro_config set raccolta_aperta = true where id;`).catch(() => {});   /* 0105: di serie la raccolta è spenta e il trigger rifiuta ogni creazione */
   const a = await account("prolink", s);
   const r0 = await rest(env, a.tok, "pro_profili", { method: "POST", body: scheda(a.uid, 'https://x.example.invalid/a"onmouseover="x') });
   assert.ok(!r0.ok && /pro_link_chk|23514/.test(JSON.stringify(r0.d)), "virgolette: " + JSON.stringify(r0.d).slice(0, 160));
@@ -253,7 +254,7 @@ run("B5: il link del professionista rifiuta virgolette, apici, < e >; un https n
   }
   const buono = await rest(env, a.tok, "pro_profili", { method: "POST", body: scheda(a.uid, "https://x.example.invalid/pagina?q=1&r=2") });
   assert.ok(buono.ok, "link normale: " + JSON.stringify(buono.d).slice(0, 200));
-  await sql(`delete from public.pro_profili where user_id = '${a.uid}'; delete from public.geo_comuni where istat = '${c}';`).catch(() => {});
+  await sql(`delete from public.pro_profili where user_id = '${a.uid}'; delete from public.geo_comuni where istat = '${c}'; update public.pro_config set raccolta_aperta = false where id;`).catch(() => {});
 });
 
 /* ───────────────────────────────────────────────────────────────────────── B9 — bgl_ts */

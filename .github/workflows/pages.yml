@@ -86,14 +86,14 @@ jobs:
       - name: Prepara la cartella pubblica (allowlist)
         run: |
           mkdir -p _site
-          rsync -a --exclude='.DS_Store' --exclude='README.md' --exclude='orchestre/test/' --exclude='orchestre/demo/' \
+          rsync -a --exclude='.DS_Store' --exclude='README.md' --exclude='orchestre/test/' --exclude='orchestre/demo/' --exclude='professionisti/dati/' \
             --exclude='i18n/it.json' --exclude='i18n/lingue.json' --exclude='i18n/cricchetto.json' \
             .nojekyll 404.html CNAME LICENSE \
             index.html app app.js icons.js icons-piedi.js icons-pro.js sw.js manifest.webmanifest \
             robots.txt sitemap.xml llms.txt 4d1fdc8b5b357ff5353a9e928c187bff.txt \
             favicon.ico favicon.svg favicon-48.png favicon-96.png \
             apple-touch-icon.png icon-192.png icon-512.png logo-512.png preview.png \
-            accedi alternative biglietteria consulenza guida i i18n img inventario oauth orchestre privacy produzione programma richiesta rider-tecnico-completo stage-plot termini vendor voce workshop \
+            accedi alternative biglietteria consulenza guida i i18n img inventario oauth orchestre privacy produzione professionisti programma richiesta rider-tecnico-completo stage-plot termini vendor voce workshop \
             ./_site/
       - name: Timbra il build ID (SHA del commit) negli asset pubblicati (audit L-03)
         # il placeholder sta nella shell dell'editor (app/index.html), non nella landing

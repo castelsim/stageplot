@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<!-- «Professionisti in zona» (lotto 2): pagina a sé. Parla solo col backend di stageplot.it; comuni.json è un file statico.
+     127.0.0.1/localhost = stack locale delle prove. NON indicizzata e fuori dalla sitemap finché Simone non approva i testi legali. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://vsodplqkuvnsdiikvmjb.supabase.co http://127.0.0.1:54321 http://localhost:54321 http://127.0.0.1:55433 http://localhost:55433; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<script>/* anti-clickjacking, come /biglietteria/ */try{if(window.self!==window.top){var _so=false;try{_so=window.top.location.origin===window.location.origin;}catch(_e){}if(!_so){document.documentElement.style.visibility="hidden";try{window.top.location.replace(window.location.href);}catch(_e){}}}}catch(_e){}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0a0e0e">
+<title>Professionisti in zona | stageplot.it</title>
+<meta name="description" content="Un elenco volontario di chi lavora nello spettacolo, per zona e raggio d'azione. In preparazione.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/professionisti/pro.css?v=1">
+</head>
+<body class="pro">
+<a class="skip" href="#contenuto">Salta al contenuto</a>
+<header class="sp-head">
+  <div class="sp-wrap">
+    <a class="sp-logo" href="/">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2" stroke="#14b8a6" stroke-width="2"/><circle cx="9" cy="10" r="2" fill="#14b8a6"/><path d="M14 14h4" stroke="#14b8a6" stroke-width="2" stroke-linecap="round"/></svg>
+      stageplot.it
+    </a>
+    <nav class="sp-menu" aria-label="Sezioni del sito">
+      <a href="/guida/">Guide</a>
+      <a href="/stage-plot/">Formazioni</a>
+      <a href="/consulenza/">Consulenza</a>
+    </nav>
+    <a class="sp-btn" href="/app/">Apri l'editor</a>
+  </div>
+</header>
+
+<main id="contenuto" class="pro-main">
+  <div id="pro-app" aria-live="polite">
+    <h1>Professionisti in zona</h1>
+    <p class="lead">Un elenco volontario di chi lavora nello spettacolo, per zona e raggio d'azione.</p>
+    <p class="pro-carico" role="status">Un momento…</p>
+    <noscript><p class="pro-nota">Per questa pagina serve JavaScript.</p></noscript>
+  </div>
+</main>
+<div id="pro-toast" class="pro-toast" role="status" aria-live="polite" hidden></div>
+
+<footer class="sp-foot">
+  <div class="sp-wrap">
+    <nav class="gruppo" aria-label="Regole e dati"><span>Regole e dati</span>
+      <a href="/privacy/">Privacy</a>
+      <a href="/termini/">Termini</a>
+      <em class="in-prep">Informativa e regole dell'elenco: in preparazione</em>
+    </nav>
+    <p class="firma">Titolare: Simone Castellan, persona fisica con partita IVA · <a href="mailto:info@stageplot.it">info@stageplot.it</a> · © 2026 stageplot.it</p>
+    <p class="firma">Dati dei comuni: ISTAT (<a href="https://www.istat.it" rel="noopener">istat.it</a>, CC BY 4.0) e <a href="https://www.geonames.org" rel="noopener">GeoNames</a> (CC BY 4.0).</p>
+  </div>
+</footer>
+
+<script src="/accedi/google/avvio.js"></script>
+<script src="/biglietteria/accesso.js?v=1"></script>
+<script src="src/ruoli.js?v=1"></script>
+<script src="src/valida.js?v=1"></script>
+<script src="src/comuni.js?v=1"></script>
+<script src="src/api.js?v=1"></script>
+<script src="src/pagina.js?v=1"></script>
+</body>
+</html>
