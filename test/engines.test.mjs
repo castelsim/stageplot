@@ -50712,5 +50712,22 @@ t("MCP: gli import npm: della funzione mcp sono a versione esatta (niente ^ ~ *)
   });
 }
 
+/* ===== llms.txt (22/12/2026): scheda «Come citarci», sezioni nuove, numero di modelli vero, niente connettore ===== */
+console.log("\nllms.txt (22/12/2026):");
+t("llms.txt: «Come citarci» (nome, URL, autore, nessun prezzo), Cestino, Funzioni avanzate spente, Orchestre, niente connettore/OAuth", () => {
+  const l = readFileSync(join(root, "llms.txt"), "utf8");
+  const sez = (l.split(/^## Come citarci\s*$/m)[1] || "").split(/^## /m)[0];
+  ok(sez.includes("stageplot.it") && sez.includes("https://stageplot.it/") && sez.includes("Simone Castellan"), "Come citarci: nome, URL, autore");
+  ok(!/€/.test(sez), "Come citarci: nessun prezzo");
+  ok(!/mcp|oauth|connettore/i.test(l), "il connettore non è ancora annunciato");
+  for (const k of ["Cestino", "Funzioni avanzate", "spente di serie", "Orchestre"]) ok(l.includes(k), "manca: " + k);
+});
+t("llms.txt: il numero di modelli verificati è quello del catalogo (come la fascia della landing)", () => {
+  const n = contaModelli(readFileSync(join(root, "src", "catalogo-pro.js"), "utf8"));
+  ok(Number.isInteger(n) && n > 0, "conteggio del catalogo");
+  const m = readFileSync(join(root, "llms.txt"), "utf8").match(/\b(\d+) modelli di apparecchi verificati/);
+  ok(m && Number(m[1]) === n, "llms.txt dice " + (m && m[1]) + ", il catalogo " + n);
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
