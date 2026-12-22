@@ -8,6 +8,7 @@ import { bglCors } from "./bgl-cors.ts";
 import { ambienteLocale, BGL_SITE_URL, type InvioMail, mailSpostamento } from "./bgl-mail.ts";
 import { tentaInvio } from "./tenta-invio.ts";
 import { tokenDa, type Utente } from "./bgl-utente.ts";
+import { CODICE_TOKEN_OAUTH, motivoRifiuto } from "./rifiuta-token-oauth.ts";
 import type { EnvLike } from "./service-role-key.ts";
 
 export const MAX_CORPO_AVVISA = 2 * 1024;
@@ -38,6 +39,8 @@ export async function gestisciAvvisa(req: Request, deps: DepsAvvisa): Promise<Re
     const id = x && typeof x.prenotazione_id === "string" && UUID.test(x.prenotazione_id) ? x.prenotazione_id : null;
     if (!id) return no("dati_non_validi", 400);
     const token = tokenDa(req);
+    // O1b: un token OAuth (client_id) è del solo connettore MCP: qui non vale
+    if (motivoRifiuto(token) === "oauth") return no(CODICE_TOKEN_OAUTH, 401);
     const u = token ? await deps.utente(token) : null;
     if (!u) return no("non_autenticato", 401);
     const { data, error } = await deps.rpc("bgl_avviso_spostamento", { p_uid: u.id, p_prenotazione_id: id });

@@ -4,6 +4,8 @@
 // bgl-avvisa (organizzatore), bgl-prenota (pubblico con Google) e bgl-account («Elimina il mio account»).
 // Un token falso, scaduto o revocato, o un errore di rete, valgono «nessun utente»: mai un'eccezione.
 
+import { tokenOAuthDaRifiutare } from "./rifiuta-token-oauth.ts";
+
 export type Utente = { id: string; email: string; verificata: boolean };
 
 export function tokenDa(req: Request): string | null {
@@ -15,6 +17,8 @@ type GetUser = (token: string) => Promise<{ data: { user: { id: string; email?: 
 
 export function utenteDa(getUser: GetUser): (token: string) => Promise<Utente | null> {
   return async (token: string) => {
+    // O1b: un token OAuth (client_id) non è un accesso alla biglietteria; i gestori lo rifiutano già con un 401 chiaro, questa è la seconda difesa
+    if (tokenOAuthDaRifiutare(token)) return null;
     try {
       const { data, error } = await getUser(token);
       if (error || !data || !data.user) return null;

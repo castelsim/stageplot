@@ -94,6 +94,9 @@ const voce = (k: string, t: TipoCatalogo): VoceTipo => {
   if (t.speciale === "zona") o.zona = "dare `intorno` (indici degli elementi coperti) oppure `punti` (almeno 3 punti [x, y])";
   return o;
 };
+/* sinonimi di ricerca (solo per `tipi_elemento`): parole che chi cerca usa e che nel catalogo dell'app non sono negli alias.
+   «testo libero» è la `forma` con figura «testo». «etichetta» NON c'è: ogni elemento ha la sua etichetta, sarebbe ambigua. */
+const SINONIMI_TIPO: Record<string, string> = { forma: "testo libero scritta label text" };
 export function cercaTipi(cerca?: unknown, catalogo: Catalogo = CATALOGO, max = 60): VoceTipo[] {
   const q = pulisciTesto(cerca, 60).toLowerCase();
   const tutti = Object.entries(catalogo);
@@ -102,7 +105,7 @@ export function cercaTipi(cerca?: unknown, catalogo: Catalogo = CATALOGO, max = 
   const parole = q.split(" ").filter(Boolean);
   return tutti
     .filter(([k, t]) => {
-      const pagliaio = `${k} ${t.nome} ${t.cat} ${t.sub ?? ""} ${t.alias ?? ""}`.toLowerCase();
+      const pagliaio = `${k} ${t.nome} ${t.cat} ${t.sub ?? ""} ${t.alias ?? ""} ${SINONIMI_TIPO[k] ?? ""}`.toLowerCase();
       return parole.every((p) => pagliaio.includes(p));
     })
     .slice(0, max)

@@ -18,6 +18,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2.108.2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { serviceRoleKey } from "../_shared/service-role-key.ts";
+import { rifiutaTokenOAuth } from "../_shared/rifiuta-token-oauth.ts";
 import { risposteDaMostrare } from "../_shared/feedback-replies.ts";
 
 function json(body: unknown, status = 200) {
@@ -35,6 +36,9 @@ Deno.serve(async (req) => {
   // La anon key è un Bearer valido per il gateway ma non è una persona: chi non ha fatto login
   // non ha segnalazioni proprie da leggere.
   if (!jwt || jwt === Deno.env.get("SUPABASE_ANON_KEY")) return json({ risposte: [] });
+  // O1b: un token OAuth (client_id) è del solo connettore MCP: qui non vale
+  const oauth = rifiutaTokenOAuth(jwt, corsHeaders);
+  if (oauth) return oauth;
 
   const supabase = createClient(Deno.env.get("SUPABASE_URL")!, serviceRoleKey(Deno.env));
 
