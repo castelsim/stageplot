@@ -231,6 +231,7 @@ var DOC_EN_REGOLE=[[/^Sorgente senza destinazione: (.+) \(ingressi palco esaurit
   [/^(\d+)× pedana (\d[^·:()]*)$/, "$1× riser $2"],   /* una pedana rettangolare accanto a un arco: il rider non ha più l'intera frase a dizionario */
     [/^(\d+)× pedana ad arco (\d[^·:()]*)$/, "$1× curved riser $2"], [/^(\d+) pedana ad arco (\d[^·:()]*)$/, "$1 curved riser $2"], [/^(\d+) ad arco (\d[^·:()]*)$/, "$1 curved at $2"],
   [/^sp\. (\d[^·:()]*)$/, "width $1"], [/^spessore (\d[^·:()]*)$/, "width $1"], [/^(\d[^·:()]*) corda × freccia$/, "$1 chord × rise"],
+  [/^Gradini$/, "Steps"],   /* intestazione della riga «Gradini:» del rider quando ci sono solo gradini (D5, 22/12/2026) */
   [/^Moduli 2×1$/, "2×1 modules"], [/^moduli 2×1: (\d+(?:\+\d+)*)$/, "2×1 modules: $1"],
   /* gradini disegnati come pezzi, contati a parte dalle pedane (21/12/2026) */
   [/^(\d+) (scala|scale) da (\d+) gradini$/, function(all, n, _x, k){ return n+(+n===1 ? " staircase" : " staircases")+" of "+k+" steps"; }],

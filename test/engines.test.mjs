@@ -4377,6 +4377,59 @@ t("Gradini D2: stessa altezza accostati = gradini isolati; solo alzate diverse f
   eq(A.gradiniScale().map((g) => g.length).sort(), [1, 3], "scala da 3 + un h45 accanto al h45: 1 scala da 3 + 1 isolato");
   reset();
 });
+/* D1/D4/D5 della rilettura PR 350 (22/12/2026). Dati sintetici, misure generiche. */
+t("Gradini D1: una scala ruotata di un angolo qualsiasi resta una scala (geometria ruotata, non l'ingombro)", () => {
+  const scala = (x0, y0, rot, n, w = 100, d = 30) => { const r = rot * Math.PI / 180; for (let k = 0; k < n; k++) add("pedana", x0 - k * d * Math.sin(r), y0 + k * d * Math.cos(r), { w, d, h: 15 * (k + 1), rot }); };
+  for (const rot of [0, 15, 30, 45, 60, 75, 90, 135, 180, 200, 270]) { reset(); scala(1000, 1000, rot, 3); eq(A.gradiniScale().map((g) => g.length), [3], "scala da 3 ruotata di " + rot + "°: una scala sola"); eq(A.gradiniTesto(), "1 scala da 3 gradini", "testo a " + rot + "°"); }
+  reset(); scala(1000, 1000, 30, 3); scala(3000, 1000, 30, 3);
+  eq(A.gradiniScale().map((g) => g.length), [3, 3], "due scale lontane ruotate di 30°: due scale");
+  reset(); scala(1000, 1000, 30, 3); scala(1000 + 100 * Math.cos(30 * Math.PI / 180), 1000 + 100 * Math.sin(30 * Math.PI / 180), 30, 3);
+  eq(A.gradiniScale().map((g) => g.length), [3, 3], "due scale ruotate di 30° affiancate sul lato lungo: restano due (non si fondono in una da 6)");
+  reset(); scala(1000, 1000, 30, 2); add("pedana", 1000 - 2 * 30 * Math.sin(Math.PI / 6) + 200, 1000 + 60 * Math.cos(Math.PI / 6), { w: 100, d: 30, h: 45, rot: 30 });
+  eq(A.gradiniScale().map((g) => g.length).sort(), [1, 2], "un gradino ruotato accanto ma lontano dalla scala: isolato");
+  reset(); add("pedana", 1000, 1000, { w: 100, d: 30, h: 15, rot: 30 }); add("pedana", 1000, 1030, { w: 100, d: 30, h: 30, rot: 120 });
+  eq(A.gradiniScale().map((g) => g.length), [1, 1], "due gradini a 90° tra loro (a T): mai una scala, a qualunque rotazione");
+  reset();
+});
+t("Gradini D4: il riepilogo a schermo passa da uiT, in inglese è tradotto", () => {
+  const en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8")), lingua = A.I18N.lang, dizio = A.I18N.dict.en;
+  const riga = () => A.riepilogoRapidoRighe().find((r) => /^(Pedan|Riser|Scal|Stair)/.test(r[0]));
+  try {
+    A.I18N.dict.en = en;
+    reset(); add("pedana", 0, 0, { w: 300, d: 100, h: 40 });
+    for (let i = 0; i < 3; i++) add("pedana", 1000, i * 30, { w: 100, d: 30, h: 15 * (i + 1) });
+    for (let i = 0; i < 3; i++) add("pedana", 1300, i * 30, { w: 100, d: 30, h: 15 * (i + 1) });
+    add("pedana", 2500, 0, { w: 90, d: 30, h: 20 });
+    A.I18N.lang = "it"; eq(riga()[1], "3×1 h40 · 2 moduli 2×1 · 2 scale da 3 gradini, 1 gradino isolato", "italiano com'era");
+    A.I18N.lang = "en"; const e = riga()[1];
+    ok(/2 2×1 modules/.test(e) && /2 staircases of 3 steps/.test(e) && /1 single step/.test(e), "inglese: " + e);
+    ok(!/modul[io]\b|scal[ae]|gradin|isolat/.test(e), "nessuna parola italiana a schermo: " + e);
+    reset(); add("pedana", 0, 0, { w: 200, d: 100, h: 40 }); A.I18N.lang = "en";
+    ok(/1 2×1 module$/.test(riga()[1]), "un modulo, singolare inglese: " + riga()[1]);
+    reset(); for (let i = 0; i < 3; i++) add("pedana", 1000, i * 30, { w: 100, d: 30, h: 15 * (i + 1) }); A.I18N.lang = "en";
+    eq(riga()[1], "1 staircase of 3 steps", "solo gradini, in inglese"); A.I18N.lang = "it"; eq(riga()[1], "1 scala da 3 gradini", "solo gradini, in italiano");
+  } finally { A.I18N.lang = lingua; A.I18N.dict.en = dizio; reset(); }
+  const it = JSON.parse(readFileSync(new URL("../i18n/it.json", import.meta.url), "utf8"));
+  ["riep.moduli_one", "riep.moduli_other", "riep.scala_da_one", "riep.scala_da_other", "riep.gradino_isolato_one", "riep.gradino_isolato_other"].forEach((k) => ok(it[k] && en[k], "chiave " + k + " in it e in en"));
+  ok(!/" modulo":" moduli"\)\+" 2×1"/.test(appjs), "il riepilogo non ha più «modulo/moduli 2×1» scritto a mano");
+});
+t("Gradini D5: la riga «Pedane» del rider usa pedaneModuli e con soli gradini li dice", () => {
+  reset();
+  add("pedana", 0, 0, { w: 300, d: 100, h: 40 }); add("pedana", 600, 0, { w: 400, d: 200, h: 60 });
+  eq(A.materialiPedane(), "Pedane: 2 pedane: 1 da 4×2 h60, 1 da 3×1 h40 · moduli 2×1: 2 h40 · 4 h60", "pedane vere: moduli dalla fonte unica, come prima");
+  for (let i = 0; i < 3; i++) add("pedana", 2000, i * 30, { w: 100, d: 30, h: 15 * (i + 1) });
+  ok(/ · 1 scala da 3 gradini · moduli 2×1: 2 h40 · 4 h60$/.test(A.materialiPedane()), "pedane + scala: la scala prima dei moduli: " + A.materialiPedane());
+  ok(/moduli 2×1: 2 h40 · 4 h60/.test(A.materialiPedane()), "i gradini non entrano nei moduli: " + A.materialiPedane());
+  reset(); for (let i = 0; i < 3; i++) add("pedana", 2000, i * 30, { w: 100, d: 30, h: 15 * (i + 1) });
+  eq(A.materialiPedane(), "Gradini: 1 scala da 3 gradini", "solo gradini: il rider li dice (prima taceva), senza chiamarli pedane");
+  reset(); add("pedana", 2000, 0, { w: 90, d: 30, h: 20 });
+  eq(A.materialiPedane(), "Gradini: 1 gradino isolato", "un gradino isolato");
+  reset(); eq(A.materialiPedane(), "", "niente pedane né gradini: niente riga");
+  A.state.docLang = "en"; for (let i = 0; i < 3; i++) add("pedana", 2000, i * 30, { w: 100, d: 30, h: 15 * (i + 1) });
+  eq(A.docTesto(A.materialiPedane()), "Steps: 1 staircase of 3 steps", "inglese: «Steps:»"); delete A.state.docLang;
+  eq((appjs.match(/Math\.ceil\(g\.L\*g\.P\/20000\)/g) || []).length, 1, "la formula dei moduli sta in un posto solo (pedaneModuli)");
+  reset();
+});
 /* rilettura PR 350 (21/12/2026): C1 cartiglio a una voce, C2 foglio teatro dalla fonte unica, C3 inglese con una sola pedana. Misure generiche. */
 t("Gradini: moduli nella voce delle pedane (C1), foglio teatro come il cartiglio (C2), inglese con una pedana sola (C3)", () => {
   reset();
