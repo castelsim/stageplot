@@ -7606,6 +7606,13 @@ var VENUE_MAXSIDE=2000, VENUE_MAXBYTES=600*1024, VENUE_MINGAIN=0.25;
    scritte sfumano. Si rende fino a 4096 px sul lato lungo (area ≤ 12 Mpx: il canvas massimo di Safari/iOS
    è ≈16,7 Mpx) e si tiene un peso fino a 1,5 MB (il limite del cloud è 15 MB). Le immagini (JPG/PNG/...) restano a 2000. */
 var VENUE_PDF_MAXSIDE=4096, VENUE_PDF_FALLBACKSIDE=2048, VENUE_PDF_MAXAREA=12e6, VENUE_PDF_IMGBYTES=1536*1024;
+/* TETTO ALLA PLANIMETRIA IMPORTATA (22/12/2026, «TETTO PLANIMETRIA»). Un progetto con planimetria da 9,3 MB non si salvava più
+   (corpo 10,5 MB, statement_timeout 8 s). Prima: le immagini scendevano a 2000 px/600 KB, ma se la ricompressione non produceva un
+   candidato (null) restava l'ORIGINALE intero. Ora: foto e scansioni a 3000 px sul lato lungo e 1,5 MB (lo stesso peso delle piante da PDF,
+   che con vecchia+nuova copia offline sta nella quota di ≈5M caratteri); TETTO DURO 2 MB: se l'immagine non ci sta si scende a 2000, 1600,
+   1280 px e, solo allora, si rifiuta con un messaggio. Leggibilità: una pianta a 3000 px su un edificio di 30 m dà 1 px = 1 cm; stampata
+   A3 1:100 (il palco di 20 m occupa 200 mm) sono ≈250 dpi, più dei 170 dpi dei 2000 px. WebP prima del JPEG (alone sulle linee). */
+var VENUE_IMG_MAXSIDE=3000, VENUE_IMG_MAXBYTES=1536*1024, VENUE_TETTO_BYTES=2*1024*1024;
 function venueDataUrlBytes(durl){
   var s=String(durl||""), i=s.indexOf(","); if(i<0) return 0;
   var b64=s.slice(i+1), pad=(b64.slice(-2).match(/=/g)||[]).length;
@@ -7686,6 +7693,19 @@ function venueRecompress1(img,iw,ih,source,lim){
   var best=venuePickSmallest(cands,venueDataUrlBytes(source));
   /* col solo ridimensionamento i pixel cambiano comunque: va applicato anche senza guadagno di peso */
   return best || (sc<1 ? cands[0] : null);
+}
+/* Ricompressione con TETTO DURO: prima la scala normale (lim), poi lati sempre più piccoli finché il peso entra in `tetto`.
+   Torna {durl,w,h} entro il tetto, oppure null se nemmeno a 1280 px ci si sta (o il canvas non c'è). Chi la chiama decide: se la
+   sorgente già sta nel tetto la tiene com'è, altrimenti rifiuta. */
+function venueRecompressTetto(img,iw,ih,source,lim,tetto){
+  var T=tetto||VENUE_TETTO_BYTES, got=venueRecompress(img,iw,ih,source,lim);
+  if(got && venueDataUrlBytes(got.durl)<=T) return got;
+  var lati=[2000,1600,1280], k, g;
+  for(k=0;k<lati.length;k++){
+    g=venueRecompress1(img,iw,ih,source,{maxSide:lati[k],maxBytes:T});
+    if(g && venueDataUrlBytes(g.durl)<=T) return g;
+  }
+  return null;
 }
 /* ===== Blob planimetria orfani =====
    Le chiavi sono indirizzate dal CONTENUTO e non venivano mai rimosse: sostituendo la planimetria
@@ -43114,13 +43134,17 @@ function venueLoadFile(file,lim){
          salvabile (quota localStorage, payload cloud). La soglia di solo-pixel lasciava passare
          intatte le scansioni pesanti — vedi venueNeedsCompression. */
       var iw=img.naturalWidth, ih=img.naturalHeight, durl=source;
-      if(venueNeedsCompression(source,iw,ih,lim)){
-        var got=venueRecompress(img,iw,ih,source,lim);
+      var limite=lim||{maxSide:VENUE_IMG_MAXSIDE,maxBytes:VENUE_IMG_MAXBYTES};   /* PDF: i suoi limiti; foto e scansioni: 3000 px / 1,5 MB */
+      if(venueNeedsCompression(source,iw,ih,limite)){
+        var got=venueRecompressTetto(img,iw,ih,source,limite,VENUE_TETTO_BYTES);
         if(got){
-          var primaKB=Math.round(venueDataUrlBytes(source)/1024), dopoKB=Math.round(venueDataUrlBytes(got.durl)/1024);
+          var prima=venueDataUrlBytes(source), dopo=venueDataUrlBytes(got.durl);
           durl=got.durl; iw=got.w; ih=got.h;
-          if(primaKB-dopoKB>200 && window.__toast)
-            window.__toast("Planimetria alleggerita: "+fmtPeso(primaKB*1024)+" → "+fmtPeso(dopoKB*1024)+".");
+          if(window.__toast && (prima>VENUE_TETTO_BYTES || prima-dopo>200*1024))
+            window.__toast("Planimetria ridotta per il salvataggio: "+fmtPeso(prima)+" → "+fmtPeso(dopo)+" ("+Math.max(iw,ih)+" px).");
+        } else if(venueDataUrlBytes(source)>VENUE_TETTO_BYTES){
+          if(window.__toast) window.__toast("Planimetria troppo pesante ("+fmtPeso(venueDataUrlBytes(source))+") e non riducibile: usa un file più leggero.",true);
+          return;   /* mai l'originale pesante: non si salverebbe più */
         }
       }
       if(!stillCurrent()) return;   /* il downscale può essere costoso: ricontrolla prima del commit */
