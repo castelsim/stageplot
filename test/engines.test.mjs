@@ -7265,7 +7265,7 @@ t("anteprima grande: blocca resta nella finestra, misura fissa", () => {
   ok(/if\(cls!=="cloudLock"\) chiudiAnteprima\(true\);/.test(appjs), "Blocca/Sblocca non chiude l'anteprima");
   ok(/if\(pv && !pv\.hidden\)\{ var pvId=pv\.getAttribute\("data-id"\);[\s\S]{0,160}apriAnteprima\(pvId, null, true\)/.test(appjs), "a lista ridisegnata l'anteprima si aggiorna (lucchetto nuovo) senza rubare il fuoco");
   ok(/#cloudPrev \.cp-box\{[^}]*height:min\(720px,90vh\)/.test(stylesCss), "altezza fissa: i pulsanti non si spostano da un progetto all'altro");
-  ok(/#confirmModal\{z-index:300\}/.test(stylesCss) && /#cloudPrev\{position:fixed;inset:0;z-index:210/.test(stylesCss), "la conferma del blocco sta sopra l'anteprima");
+  ok(/#confirmModal\{z-index:300\}/.test(stylesCss) && /#cloudPrev\{position:fixed;(?:top:[^;]+;right:[^;]+;bottom:[^;]+;left:[^;]+;)?inset:0;z-index:210/.test(stylesCss), "la conferma del blocco sta sopra l'anteprima");
 });
 t("elenco progetti: miniature leggere, sicure, e anteprima grande", () => {
   const f = appjs.slice(appjs.indexOf("function loadProjects(){"), appjs.indexOf("function openProject(id,"));
@@ -49988,7 +49988,7 @@ t("Scarica PDF dal link: genera lo STESSO PDF dell'autore (stessa funzione, stes
   ok(/pdfScelteEsporta\(pagine, false\)/.test(f) && /preselezione==="scheda"/.test(f), "pagine: la scelta di serie del computer (palco + scheda tecnica)");
   ok(/if\(k!=="todefine"\) sel\[k\]=true/.test(f), "la pagina «Criticità e aspetti da definire» (nota per l'autore) NON esce dal link");
   ok(!/__consultMode\s*=[^=]/.test(f) && !/classList\.(remove|add)\("viewmode"\)/.test(f), "mai toccare __consultMode né viewmode: la pagina resta in sola lettura (foreignDoc() sempre vero) per tutta la generazione");
-  ok(/id="viewPdfWait"|vel\.id="viewPdfWait"/.test(f) && /position:fixed;inset:0/.test(f) && /document\.body\.appendChild\(vel\)/.test(f), "cartello a tutto schermo «Sto preparando il PDF…»");
+  ok(/id="viewPdfWait"|vel\.id="viewPdfWait"/.test(f) && /position:fixed;(?:top:[^;]+;right:[^;]+;bottom:[^;]+;left:[^;]+;)?inset:0/.test(f) && /document\.body\.appendChild\(vel\)/.test(f), "cartello a tutto schermo «Sto preparando il PDF…»");
   ok(/addEventListener\("keydown", pdfLinkTasti, true\)/.test(f) && /removeEventListener\("keydown", pdfLinkTasti, true\)/.test(f), "tastiera bloccata durante la generazione e liberata alla fine");
   ok(/window\.__pdfLinkInCorso=true/.test(f) && /window\.__pdfLinkInCorso=false/.test(f), "segnale «in corso» acceso e spento (ferma il rinfresco della diretta)");
   ok(/window\.__pdfLinkProgetto=!!pdfLinkOpts\.progetto/.test(f) && /window\.__pdfLinkSuperata=/.test(f), "i due segnali (link progetto, versione superata) si accendono nella funzione e si spengono in fine()");
@@ -50873,7 +50873,7 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
   ok(!/<button id="cloudSignout" style=/.test(tmpl), "«Esci» non ha più lo stile in linea");
   ok(/id="cloudClose" class="cloudClose"/.test(tmpl) && /id="cloudSignout" class="cloudSignout"/.test(tmpl), "…ha le sue classi");
   ok(/@media \(max-width:600px\), \(pointer:coarse\)\{[^@]*\.cloudClose\{[^}]*min-width:44px;min-height:44px/.test(stylesCss), "✕: area di tocco 44 px");
-  ok(/\.cloudSignout::after\{content:"";position:absolute;inset:-9px/.test(stylesCss) && /\.cloudFiltro::after\{content:"";position:absolute;inset:-5px/.test(stylesCss), "«Esci» e le pillole: tocco 44 px con pseudo-elemento");
+  ok(/\.cloudSignout::after\{content:"";position:absolute;(?:top:[^;]+;right:[^;]+;bottom:[^;]+;left:[^;]+;)?inset:-9px/.test(stylesCss) && /\.cloudFiltro::after\{content:"";position:absolute;(?:top:[^;]+;right:[^;]+;bottom:[^;]+;left:[^;]+;)?inset:-5px/.test(stylesCss), "«Esci» e le pillole: tocco 44 px con pseudo-elemento");
   ok(/\.cloudSelBtn\{min-height:44px/.test(stylesCss), "«Seleziona»: 44 px");
   ok(/\.ogrid label\{min-height:44px/.test(stylesCss) && /\.ochk\{min-height:44px/.test(stylesCss), "Orchestre/Archi/Coro/Legni/Ottoni: righe da 44 px");
   ok(/\.cloudWho\{[^}]*text-overflow:ellipsis/.test(stylesCss), "UI-12: l'email accanto a «Esci» si accorcia con i puntini");
