@@ -9,10 +9,12 @@
 // O1 (22/12/2026): accanto alla chiave `spk_…` c'è il TOKEN UTENTE di Supabase Auth (OAuth 2.1). Configurazione NON segreta:
 //   MCP_OAUTH_CLIENT_IDS = elenco, separato da virgole, dei `client_id` OAuth ammessi (i nostri client preregistrati: Claude, ChatGPT).
 //   Vuota o assente = nessun token utente vale (resta la sola chiave `spk_…`). Un token senza `client_id` (sessione del browser) non vale mai.
-// Con il token utente la funzione lavora come l'utente, sotto RLS, con la chiave pubblica del sito: mai la service role.
+// Con il token utente la funzione lavora come l'utente con la chiave pubblica del sito, mai con la service role, e SOLO attraverso 4 RPC (`mcp_utente_*`,
+// migrazione 0104, O3): il cancello di PostgREST nega al token OAuth ogni tabella e ogni altra RPC. Perciò qui non c'è nessun `.from(tabella)`: un test lo vieta.
+// ORDINE DI RILASCIO: `db push` della 0104 PRIMA del deploy di questa funzione (le RPC devono esistere).
 import { createClient } from "jsr:@supabase/supabase-js@2.108.2";
 import { type EsitoElenco, type EsitoLeggi, type EsitoRpc, gestisciMcp } from "../_shared/mcp-server.ts";
-import { type ChiaveJwk, type ClienteSelect, creaProgettoUtente, fornitoreJwks, leggiClientAmmessi, sessioneViva, utenteAbilitato, verificaTokenUtente } from "../_shared/mcp-oauth.ts";
+import { type ChiaveJwk, type ClienteRpc, creaProgettoUtente, elencoUtente, fornitoreJwks, leggiClientAmmessi, leggiUtente, sessioneViva, utenteAbilitato, verificaTokenUtente } from "../_shared/mcp-oauth.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -28,12 +30,13 @@ const jwks = fornitoreJwks(async () => {
   if (!r.ok) throw new Error("jwks");
   return await r.json() as { keys: ChiaveJwk[] };
 });
-/** un client Supabase che parla col token DELL'UTENTE (RLS), mai con la service role */
+/** un client Supabase che parla col token DELL'UTENTE, mai con la service role; serve solo per le RPC `mcp_utente_*` (il cancello nega tutto il resto).
+ *  Il cast evita TS2589 (tipo troppo profondo del client): le funzioni di `mcp-oauth.ts` vedono solo `rpc()`. */
 const comeUtente = (token: string) =>
   createClient(urlProgetto, chiavePubblica, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: "Bearer " + token } },
-  });
+  }) as unknown as ClienteRpc;
 
 Deno.serve((req) =>
   gestisciMcp(req, {
@@ -42,8 +45,10 @@ Deno.serve((req) =>
       verifica: (token) => verificaTokenUtente(token, { issuer: authServer, clientIdAmmessi, chiave: jwks }),
       // il server Auth controlla che la sessione del token esista ancora: una revoca da «App collegate» vale subito, non alla scadenza del JWT
       sessioneViva: (token) => sessioneViva(fetch, authServer, chiavePubblica, token),
-      abilitato: (token, uid) => utenteAbilitato(comeUtente(token) as unknown as ClienteSelect, uid),
-      creaProgetto: (token, uid, titolo, documento) => creaProgettoUtente(comeUtente(token), uid, titolo, documento),
+      abilitato: (token) => utenteAbilitato(comeUtente(token)),
+      creaProgetto: (token, titolo, documento) => creaProgettoUtente(comeUtente(token), titolo, documento),
+      elenco: async (token, cerca) => await elencoUtente(comeUtente(token), cerca) as EsitoElenco,
+      leggi: async (token, id) => await leggiUtente(comeUtente(token), id) as EsitoLeggi,
     },
     creaProgetto: async (chiave, titolo, documento) => {
       const { data, error } = await db.rpc("mcp_crea_progetto", { p_chiave: chiave, p_titolo: titolo, p_data: documento });

@@ -10,8 +10,8 @@
 // hanno scope. La specifica MCP chiede di verificare che il token sia destinato al server «o altrimenti» che il server sia il destinatario
 // previsto: la verifica «altrimenti» è: firma ES256 dal JWKS del progetto, `iss`, `aud`, `exp`, `role`, `sub` e soprattutto `client_id`
 // PRESENTE e FRA I CLIENT AMMESSI. Un normale token di sessione del browser non ha `client_id` e non vale: vale solo un token emesso
-// dal flusso OAuth a uno dei nostri client (preregistrati, DCR spenta). Il resto lo fa il database: gli strumenti lavorano come l'UTENTE,
-// sotto RLS, mai con la service role.
+// dal flusso OAuth a uno dei nostri client (preregistrati, DCR spenta). Il resto lo fa il database: gli strumenti lavorano come l'UTENTE
+// (`auth.uid()` del token), solo attraverso 4 RPC (migrazione 0104, O3), mai con la service role e mai su una tabella.
 
 /** URL esatto del server MCP, come lo vedono i client (Worker Cloudflare `mcp.stageplot.it`, decisione di Simone 21/12/2026).
  *  Il campo `resource` dei metadata (RFC 9728 §3.3) DEVE coincidere con questa stringa. */
@@ -170,57 +170,50 @@ export async function sessioneViva(
 export function leggiClientAmmessi(valore: string | undefined | null): string[] {
   return (valore ?? "").split(",").map((x) => x.trim()).filter(Boolean);
 }
-/** La parte del client Supabase che serve a leggere la propria riga di `mcp_abilitati` (sotto RLS, col token dell'utente). */
-export type ClienteSelect = {
-  from: (t: string) => {
-    select: (c: string) => { eq: (k: string, v: string) => { maybeSingle: () => PromiseLike<{ data: { user_id?: unknown } | null; error: unknown }> } };
-  };
-};
-/** L'account è abilitato solo se la riga letta è la SUA: un errore lancia (503), una riga di un altro uid non vale. */
-export async function utenteAbilitato(cliente: ClienteSelect, uid: string): Promise<boolean> {
-  const { data, error } = await cliente.from("mcp_abilitati").select("user_id").eq("user_id", uid).maybeSingle();
-  if (error) throw new Error("db");
-  return data?.user_id === uid;
-}
+// ───────────────────────────────────────────────────────────────────────────────── il database come l'utente: SOLO le 4 RPC ammesse (migrazione 0104, O3)
+// Il token OAuth non apre nessuna tabella: il cancello di PostgREST (`sicurezza.oauth_cancello`) lascia passare soltanto `POST /rpc/mcp_utente_abilitato|crea|elenco|leggi`.
+// Qui NON si usa mai `.from(tabella)`: un test (`rls-difese-oauth`, caso 10) legge questo file e fallisce se compare, o se un nome qui sotto non è nella lista del cancello.
+// L'account è quello del TOKEN (`auth.uid()` dentro la RPC); nessuna di queste funzioni passa un `user_id`.
 
-// ───────────────────────────────────────────────────────────────────────────────── scrivere come l'utente (sotto RLS)
-/** La parte del client Supabase che serve: `from(t).insert(r).select(c).single()`. Il client è creato con il token DELL'UTENTE e la chiave pubblica. */
-export type ClienteInsert = {
-  from: (t: string) => {
-    insert: (riga: Record<string, unknown>) => {
-      select: (c: string) => { single: () => PromiseLike<{ data: { id?: unknown; updated_at?: unknown } | null; error: { code?: string } | null }> };
-    };
-  };
+/** La parte del client Supabase che serve: `rpc(nome, argomenti)`. Il client è creato con il token DELL'UTENTE e la chiave pubblica. */
+export type ClienteRpc = {
+  rpc: (nome: string, argomenti?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string } | null }>;
 };
 export type EsitoCrea = { ok?: boolean; errore?: string; id?: string; titolo?: string; aggiornato_il?: string };
+/** Il json che rispondono le RPC (`{ok, errore, …}`): la funzione `mcp` lo restringe al tipo di ogni strumento. */
+export type EsitoGenerico = { ok?: boolean; errore?: string; [campo: string]: unknown };
 
-/** Le stesse regole di `mcp_crea_progetto` (0101), applicate fuori dal database: titolo, forma del documento, dimensione. Il tetto dei 500
- *  progetti lo fa il trigger `stageplot_projects_quota` (0071), che per il ruolo `authenticated` scatta da solo. */
-export function controllaPerInsert(titolo: string, documento: unknown): string | null {
-  const t = (titolo ?? "").trim();
-  if (!t || t.length > 120 || /\p{Cc}/u.test(t)) return "titolo_non_valido";
-  const d = documento as { _doc?: unknown; variants?: unknown } | null;
-  if (!d || typeof d !== "object" || Array.isArray(d) || d._doc !== 1 || !Array.isArray(d.variants) || d.variants.length < 1 || d.variants.length > 20) return "documento_non_valido";
-  if (new TextEncoder().encode(JSON.stringify(documento)).length > 2 * 1024 * 1024) return "documento_troppo_grande";
-  return null;
-}
-
-/** Inserisce il progetto nell'account `uid` (quello del token verificato: mai altro) con il client dell'utente. La RLS («auth.uid() = user_id»)
- *  è la seconda difesa: anche se `uid` fosse sbagliato, il database rifiuta. Gli errori si riportano per codice, mai per messaggio. */
-export async function creaProgettoUtente(cliente: ClienteInsert, uid: string, titolo: string, documento: unknown): Promise<EsitoCrea> {
-  const rifiuto = controllaPerInsert(titolo, documento);
-  if (rifiuto) return { ok: false, errore: rifiuto };
-  const v = (documento as { _v?: unknown })._v;
-  const { data, error } = await cliente.from("stageplot_projects")
-    .insert({ user_id: uid, schema_version: typeof v === "number" && Number.isInteger(v) ? v : 5, title: titolo.trim(), data: documento })
-    .select("id,updated_at").single();
-  if (error) {
-    const c = error.code ?? "";
-    if (c === "54000") return { ok: false, errore: "troppi_progetti" };               // trigger dei 500 progetti
-    if (c === "23514") return { ok: false, errore: "documento_troppo_grande" };       // vincoli di dimensione della tabella
-    if (c.startsWith("PGRST3")) return { ok: false, errore: "chiave_non_valida" };   // JWT scaduto o rifiutato dall'API (PGRST301/303); l'RLS (42501) è un errore del servizio, non del token
+/** L'esito di una RPC del token. Gli errori del database si riportano per codice, mai per messaggio. PGRST301/303 = il JWT non vale per l'API (scaduto, rifiutato): token da rifare
+ *  (401). Ogni altro errore, risposta non-oggetto o `403 PT403` del cancello (una RPC ammessa che non passa è un guasto nostro) lancia: la funzione risponde 503, mai «token sbagliato».
+ *  `non_autenticato` e `solo_oauth` (il token non ha `sub` o `client_id`: la funzione li aveva già verificati) valgono come token da rifare. */
+function esitoRpc(r: { data: unknown; error: { code?: string } | null }): EsitoGenerico {
+  if (r.error) {
+    const c = r.error.code ?? "";
+    if (c === "PGRST301" || c === "PGRST303") return { ok: false, errore: "chiave_non_valida" };
     throw new Error("db");
   }
-  if (!data || typeof data.id !== "string") throw new Error("db");
-  return { ok: true, id: data.id, titolo: titolo.trim(), aggiornato_il: typeof data.updated_at === "string" ? data.updated_at : undefined };
+  const d = r.data;
+  if (!d || typeof d !== "object" || Array.isArray(d) || typeof (d as EsitoGenerico).ok !== "boolean") throw new Error("db");
+  const e = (d as EsitoGenerico).errore;
+  if (e === "non_autenticato" || e === "solo_oauth") return { ok: false, errore: "chiave_non_valida" };
+  return d as EsitoGenerico;
+}
+
+/** L'account del token è in `mcp_abilitati`? La RPC risponde un booleano: solo `true` vale; un errore lancia (503). */
+export async function utenteAbilitato(cliente: ClienteRpc): Promise<boolean> {
+  const { data, error } = await cliente.rpc("mcp_utente_abilitato", {});
+  if (error) throw new Error("db");
+  return data === true;
+}
+/** Crea il progetto nell'account del token. Titolo, forma del documento, dimensione, tetto di 500 progetti e frequenza li controlla la RPC (stesse regole della chiave). */
+export async function creaProgettoUtente(cliente: ClienteRpc, titolo: string, documento: unknown): Promise<EsitoCrea> {
+  const r = esitoRpc(await cliente.rpc("mcp_utente_crea", { p_titolo: titolo, p_data: documento }));
+  if (r.ok === true && typeof r.id !== "string") throw new Error("db");
+  return r as EsitoCrea;
+}
+export async function elencoUtente(cliente: ClienteRpc, cerca: string | null): Promise<EsitoGenerico> {
+  return esitoRpc(await cliente.rpc("mcp_utente_elenco", { p_cerca: cerca }));
+}
+export async function leggiUtente(cliente: ClienteRpc, id: string): Promise<EsitoGenerico> {
+  return esitoRpc(await cliente.rpc("mcp_utente_leggi", { p_id: id }));
 }

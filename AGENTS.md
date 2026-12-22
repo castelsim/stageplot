@@ -172,3 +172,6 @@ I prossimi moduli previsti (vedi piano): `src/` per canvas, objects, data/serial
   `applyHistory` la riallinea (`custContornoDopoStoria`), non va mai nel documento. Le booleane (Unisci/Sottrai/Interseca, 20/10)
   usano `vendor/clipper.min.js` (caricata al primo uso): se la si aggiorna, lo SHA-256 in `vendor/README.md` va rifatto (un test
   lo confronta) e `custBooleana` riceve la libreria come parametro (nei test: la stessa, caricata nel sandbox).
+- **Cancello PostgREST (`pgrst.db_pre_request = sicurezza.oauth_cancello`, migrazione 0104)**: mai `alter role authenticator reset all`
+  (toglie anche `statement_timeout`, `lock_timeout` e `session_preload_libraries`); si spegne con `reset pgrst.db_pre_request` PRIMA di
+  cancellare o rinominare la funzione o lo schema `sicurezza` (nessun `drop schema … cascade` con il cancello acceso: ferma tutta l'API).

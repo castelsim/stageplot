@@ -193,17 +193,20 @@ run("0101: `usata_il` si aggiorna quando la chiave viene usata", async () => {
   assert.equal(await sql(`select to_json(usata_il is not null) from public.mcp_chiavi where id = '${k.id}';`), true);
 });
 
-run("0101/0102: le funzioni hanno search_path fisso e sono security definer; l'anonimo esegue solo le tre dell'agente, nessuno il punto d'ingresso", async () => {
+run("0101/0102/0104: le funzioni hanno search_path fisso e sono security definer; l'anonimo esegue solo le tre dell'agente; authenticated solo la gestione delle chiavi e le 4 del token OAuth; i punti d'ingresso e i corpi `_per` nessuno", async () => {
   const r = await sql(`select json_agg(json_build_object('f', p.proname, 'def', p.prosecdef, 'sp', coalesce(p.proconfig::text, ''), 'anon', has_function_privilege('anon', p.oid, 'execute'),
       'auth', has_function_privilege('authenticated', p.oid, 'execute'), 'public', has_function_privilege('public', p.oid, 'execute')) order by p.proname)
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'mcp\\_%';`);
-  assert.deepEqual(r.map((x) => x.f), ["mcp_chiave_apri", "mcp_chiave_crea", "mcp_chiave_revoca", "mcp_chiavi_mie", "mcp_crea_progetto", "mcp_elenco", "mcp_leggi"]);
+  assert.deepEqual(r.map((x) => x.f), ["mcp_chiave_apri", "mcp_chiave_crea", "mcp_chiave_revoca", "mcp_chiavi_mie", "mcp_crea_per", "mcp_crea_progetto", "mcp_elenco", "mcp_elenco_per", "mcp_leggi", "mcp_leggi_per",
+    "mcp_utente_abilitato", "mcp_utente_apri", "mcp_utente_crea", "mcp_utente_elenco", "mcp_utente_leggi"]);
   const agente = ["mcp_crea_progetto", "mcp_elenco", "mcp_leggi"];
+  // nessuno li esegue: i punti d'ingresso e i corpi che ricevono l'account già verificato (un `p_uid` dall'API sarebbe una porta aperta)
+  const interne = ["mcp_chiave_apri", "mcp_utente_apri", "mcp_crea_per", "mcp_elenco_per", "mcp_leggi_per"];
   for (const x of r) {
     assert.equal(x.def, true, x.f + " security definer");
     assert.match(x.sp, /search_path/, x.f + " search_path fisso");
     assert.equal(x.public, false, x.f + " non è di PUBLIC");
-    assert.equal(x.auth, x.f !== "mcp_chiave_apri", x.f + " per authenticated");
+    assert.equal(x.auth, !interne.includes(x.f), x.f + " per authenticated");
     assert.equal(x.anon, agente.includes(x.f), x.f + " anon");
   }
 });
@@ -377,8 +380,10 @@ run("0102: chiave revocata, inventata o di un account non più abilitato non ved
 
 /* O1 (22/12/2026): l'ingresso con TOKEN UTENTE (OAuth). La Edge Function scrive come l'utente con la sola chiave pubblica del sito: qui si prova,
    con un token vero dell'API locale, ciò su cui si appoggia — la RLS e il trigger dei 500 progetti — e la lettura di `mcp_abilitati` (l'account
-   abilitato vede la propria riga, gli altri niente). Il resto (firma, client_id, sessione) è in `_shared/mcp-oauth.test.ts`. */
-run("O1: come l'utente (RLS) si scrive solo a proprio nome; un altro account è rifiutato; B non vede ciò che crea A", async () => {
+   abilitato vede la propria riga, gli altri niente). Il resto (firma, client_id, sessione) è in `_shared/mcp-oauth.test.ts`.
+   O3 (0104): questi due test restano per la SESSIONE normale dell'app (stessa tabella, stessa RLS). Un token OAuth non scrive più così: il cancello
+   gli nega ogni tabella e passa solo dalle RPC `mcp_utente_*` (prove in `rls-difese-oauth.test.mjs`). */
+run("O1 (sessione normale): come l'utente (RLS) si scrive solo a proprio nome; un altro account è rifiutato; B non vede ciò che crea A", async () => {
   const a = await account("mcp-o1a", s), b = await account("mcp-o1b", s);
   const mio = await rest(env, a.tok, "stageplot_projects?select=id,updated_at", { method: "POST", body: { user_id: a.uid, schema_version: 5, title: "Via OAuth", data: doc() }, prefer: "return=representation" });
   assert.ok(mio.ok, JSON.stringify(mio.d));
@@ -392,7 +397,7 @@ run("O1: come l'utente (RLS) si scrive solo a proprio nome; un altro account è 
   assert.equal(n, 0);
 });
 
-run("O1: con il token utente il tetto dei 500 progetti scatta (54000) e l'abilitazione si legge solo sulla propria riga", async () => {
+run("O1 (sessione normale): il tetto dei 500 progetti scatta (54000) e l'abilitazione si legge solo sulla propria riga", async () => {
   const q = await account("mcp-o1q", s);
   const r = await psql(`insert into public.stageplot_projects (user_id, title, data)
     select '${q.uid}', 'p' || g, '${JSON.stringify(doc())}'::jsonb from generate_series(1, 500) g;`);
