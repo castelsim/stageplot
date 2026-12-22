@@ -47364,7 +47364,7 @@ function pdfTotals(opts){
   if(sedie)  out.push(sedie+(sedie===1?" seduta":" sedute"));
   var poltr=poltroneDi(it); if(poltr) out.push(poltr+(poltr===1?" poltrona":" poltrone"));
   sgabelliTesto(it).forEach(function(t){ out.push(t); });   /* quali sgabelli, non solo quanti (16/09) */
-  var _ped=pedaneTesto(it), _mod=pedaneModuliBreve(it);   /* quante pedane e di che altezza, raggruppate (12/11) */
+  var _ped=pedaneTesto(it), _mod=(opts && opts.moduli===false) ? "" : pedaneModuliBreve(it);   /* quante pedane e di che altezza, raggruppate (12/11); moduli:false = senza i moduli 2×1 (vedi pdfCartRighe) */
   /* i moduli standard 2×1 (come il preventivo del service) stanno NELLA STESSA voce delle pedane, in breve: una voce in più alzava il cartiglio e cambiava la scala automatica dei PDF rigenerati (rilettura PR 350, C1; 21/12) */
   if(_ped) out.push(_mod ? _ped+" · moduli 2×1: "+_mod : _ped);
   var _pas=pasCartiglioTesto(it); if(_pas) out.push(_pas);   /* passaggi da tenere liberi (12/12/2026): solo se ce ne sono */
@@ -47539,6 +47539,16 @@ function pdfCartRighe(header, titleW){
   var _tot=[]; try{ _tot=pdfTotals(); }catch(e){}
   if(_tot.length){
     var tot=pdfCartBlocco("tot", _tot, titleW, 8.5, 7, 4, 3.8, false);
+    /* i moduli 2×1 sono un di più: se la voce delle pedane, allungata, aggiunge una riga al blocco dei totali (e quindi alza il cartiglio e cambia la
+       scala automatica), si tolgono dal cartiglio (restano in distinta, riepilogo e foglio teatro). Verifica su progetti veri, 22/12/2026: scena con 34 canali,
+       leggii, sedute e 5 pedane → A4 da 1:100 a 1:200 */
+    try{
+      var _base=pdfTotals({moduli:false});
+      if(_base.join("|")!==_tot.join("|")){
+        var tot0=pdfCartBlocco("tot", _base, titleW, 8.5, 7, 4, 3.8, false);
+        if(tot0.righe.length<tot.righe.length || (tot0.righe.length===tot.righe.length && tot0.pt>tot.pt)) tot=tot0;
+      }
+    }catch(e){}
     tot.y0=y+5; B.push(tot); y=tot.y0+(tot.righe.length-1)*tot.passo;
   }
   if(header && String(header).trim()){

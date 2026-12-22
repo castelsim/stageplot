@@ -4420,6 +4420,28 @@ t("Pedane: la riga è nel cartiglio vero del PDF, accanto agli altri totali", ()
   reset();
 });
 
+t("Pedane: i moduli 2×1 non alzano mai il cartiglio (scala automatica come prima della PR)", () => {
+  /* progetto vero (22/12/2026): leggii, sedute, sgabello + 5 pedane → la voce allungata andava a capo, cartiglio 27→30,8 mm e A4 da 1:100 a 1:200 */
+  reset();
+  for (let i = 0; i < 12; i++) add("leggio", 100 + i * 40, 100);
+  for (let i = 0; i < 11; i++) add("sedia", 100 + i * 40, 200);
+  add("pedana", 300, 300, { w: 600, d: 200, h: 60 }); add("pedana", 100, 300, { w: 200, d: 200, h: 60 }); add("pedana", 500, 300, { w: 200, d: 200, h: 60 });
+  add("pedana", 300, 500, { w: 600, d: 100, h: 40 }); add("pedana", 100, 500, { w: 200, d: 100, h: 20 });
+  add("pedana", 700, 500, { w: 200, d: 200, h: 80 }); add("pedana", 900, 500, { w: 200, d: 100, h: 30 });
+  const W = A.pdfCartTitleW(297, 10);
+  const righeTot = () => A.pdfCartRighe("", W).blocchi.find((b) => b.k === "tot").righe;
+  ok(A.pdfTotals().some((x) => /moduli 2×1/.test(x)), "le voci complete portano i moduli: " + JSON.stringify(A.pdfTotals()));
+  ok(!A.pdfTotals({ moduli: false }).some((x) => /moduli 2×1/.test(x)), "moduli:false li toglie");
+  const sv = A.pdfTotals; A.pdfTotals = (o) => sv(Object.assign({}, o, { moduli: false }));
+  const base = righeTot().length; A.pdfTotals = sv;
+  eq(righeTot().length, base, "stesse righe dei totali con e senza moduli (no riga in più): " + JSON.stringify(righeTot()));
+  ok(!righeTot().join(" ").includes("moduli 2×1"), "se i moduli costerebbero una riga, restano fuori dal cartiglio");
+  /* un cartiglio con poco dentro ha posto: i moduli restano */
+  reset(); add("pedana", 300, 300, { w: 400, d: 200, h: 60 });
+  ok(righeTot().join(" ").includes("moduli 2×1: 4"), "con poco nel cartiglio i moduli restano: " + JSON.stringify(righeTot()));
+  reset();
+});
+
 t("A2: oltre 2 m il Decreto Palchi, per la pedana e per il palco", () => {
   reset();
   add("pedana", 300, 300, { h: 200 }); add("parapetto", 300, 245, { w: 200, d: 8 }); add("scala", 435, 300);
