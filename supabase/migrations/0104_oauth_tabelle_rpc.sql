@@ -3,7 +3,7 @@
 --
 -- PERCHÉ. Supabase non ha «scope»: un token OAuth (agente Claude/ChatGPT, claim `client_id`) ha lo stesso `role = authenticated` e lo
 -- stesso `sub` di una sessione dell'app, quindi con le sole policy di oggi potrebbe leggere e cancellare progetti, rubrica e dati di terzi
--- (musicisti, preventivi) e soprattutto chiamare le 140 RPC dell'utente: `mcp_chiave_crea` (trasforma un token breve e revocabile in una
+-- (musicisti, preventivi) e soprattutto chiamare le 140 RPC dell'utente (numeri letti prima di questa migrazione; con le 4 nuove sono 144): `mcp_chiave_crea` (trasforma un token breve e revocabile in una
 -- chiave `spk_` PERMANENTE), `orc_invite`/`orc_quote_send` (mettono in coda email a terzi), cancellazioni, pubblicazioni, esportazioni.
 -- Il connettore deve poter fare quattro cose e basta: sapere se l'account è abilitato, creare un progetto, elencare i propri progetti,
 -- leggerne uno. Questa migrazione chiude tutto il resto PER DIFETTO, in due strati:
@@ -13,7 +13,7 @@
 --     o la richiesta chiede uno schema diverso da `public`, risponde 403 `token_oauth_non_ammesso`. Copre tabelle E funzioni (anche le 137
 --     SECURITY DEFINER, dove le policy non valgono: il proprietario aggira l'RLS). Una tabella o una RPC creata domani è chiusa da subito.
 --     [Provato in locale il 22/12/2026: PostgREST 14 legge `pgrst.db_pre_request`; `request.path` è `/rpc/<f>` o `/<tabella>`, SENZA `/rest/v1`.]
---  2. LA SECONDA SERRATURA: una policy RESTRICTIVE `o3_oauth_nega` su ognuna delle 88 tabelle di `public` e su `realtime.messages`: con il
+--  2. LA SECONDA SERRATURA: una policy RESTRICTIVE `o3_oauth_nega` su ognuna delle 89 tabelle di `public` (le 88 di prima più `mcp_uso_utente`) e su `realtime.messages` (90 policy): con il
 --     claim `client_id` nessuna riga si legge o si scrive. Vale se il cancello venisse tolto (`alter role … reset`), per Realtime (che non passa
 --     da PostgREST) e per ogni percorso futuro. Non apre nulla: si combina in AND con le policy che già ci sono.
 --
