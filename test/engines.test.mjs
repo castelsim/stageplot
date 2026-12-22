@@ -20840,6 +20840,20 @@ t("la landing mostra il prodotto vero, e il prodotto vero arriva in produzione",
 
 
 
+/* 22/12/2026, lotto «landing migliora»: la home porta nel corpo (non solo nel piè) i link alle pagine per formazione e un
+   elenco leggibile di ciò che l'editor fa; l'apertura ha il foglio vero accanto al testo sul computer; i bersagli di tocco
+   dei link ripetuti sono da 44 px. */
+t("la home: link alle formazioni nel corpo, elenco «cosa trovi», hero a due colonne e bersagli da 44 px", () => {
+  const corpo = landing.slice(landing.indexOf("<main"), landing.indexOf("</main>"));
+  const dirs = readdirSync(join(root, "stage-plot"), { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(join(root, "stage-plot", d.name, "index.html"))).map((d) => d.name);
+  ok(dirs.length >= 10, "ci sono le pagine per formazione: " + dirs.length);
+  for (const d of dirs) ok(corpo.indexOf('href="/stage-plot/' + d + '/"') > -1, "il corpo della home linka /stage-plot/" + d + "/ (non solo il piè)");
+  eq((corpo.match(/<ul class="cose">[\s\S]*?<\/ul>/) || [""])[0].match(/<li>/g).length, 6, "l'elenco «Cosa trovi nell'editor» ha sei voci");
+  ok(/Destra e sinistra dalla platea/.test(corpo), "e dice destra/sinistra dalla platea (decisione di Simone)");
+  ok(!/\d\s?€|abbonament/i.test(corpo.slice(corpo.indexOf('class="cose"'), corpo.indexOf('id="rider"'))), "senza prezzi né abbonamenti nell'elenco");
+  ok(/@media \(min-width:1000px\)\{\s*\.hero \.wrap\{display:grid/.test(landing), "sul computer l'apertura è a due colonne: il foglio vero sta in prima schermata");
+  ok(/\.formazioni a\{[^}]*min-height:44px/.test(landing) && /summary\{[^}]*min-height:44px/.test(landing) && /footer a\{[^}]*padding-block:12px/.test(landing), "bersagli di tocco da 44 px su formazioni, domande e piè");
+});
 t("l'anteprima social è disegnata sulla landing di oggi", () => {
   /* STORIA (10/09). preview.png è l'immagine che Google, WhatsApp e i social mostrano al posto del
      sito, ed è referenziata da OGNI pagina. Era un PNG statico senza sorgente: l'8/08 qualcuno
