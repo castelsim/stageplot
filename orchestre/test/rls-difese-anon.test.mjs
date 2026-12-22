@@ -16,14 +16,16 @@ async function sql(q) {
   return t ? JSON.parse(t) : null;
 }
 
-/* le 10 RPC pubbliche (biglietteria, inventario /i/, programma di sala, richiesta/candidatura Orchestre, server MCP): le sole
+/* le 12 RPC pubbliche (biglietteria, inventario /i/, programma di sala, richiesta/candidatura Orchestre, server MCP): le sole
    funzioni non-trigger che `anon` può eseguire. Una nuova RPC pubblica va aggiunta qui di proposito, mai per caso.
    `mcp_crea_progetto` (0101, 21/12/2026): la chiama la Edge Function `mcp` con la sola chiave pubblica del sito, per non avere la
    service role. Non fidata di nessun parametro: la chiave `spk_…` è riconosciuta dalla sua impronta, il proprietario del progetto è
-   quello della chiave, i limiti di frequenza e di numero di progetti stanno dentro. Prova: `rls-mcp.test.mjs`. */
+   quello della chiave, i limiti di frequenza e di numero di progetti stanno dentro. Prova: `rls-mcp.test.mjs`.
+   `mcp_elenco` e `mcp_leggi` (0102, lotto 2): stesso motivo e stesse regole (chiave riconosciuta dall'impronta, revocata o scaduta = rifiutata,
+   frequenza contata); leggono solo i progetti vivi del proprietario della chiave e non fanno mai uscire share_token, contatti, note, planimetria. */
 const RPC_PUBBLICHE = [
   "bgl_disdici", "bgl_evento_pubblico", "bgl_mia_prenotazione", "bgl_organizzatore_pubblico", "bgl_spettacolo_pubblico",
-  "inv_articolo_pubblico", "inv_elenco_pubblico", "mcp_crea_progetto", "orc_service_org_public", "prg_programma_pubblico",
+  "inv_articolo_pubblico", "inv_elenco_pubblico", "mcp_crea_progetto", "mcp_elenco", "mcp_leggi", "orc_service_org_public", "prg_programma_pubblico",
 ];
 
 /* ───────────────────────────────────────────────────────────── catalogo: i permessi veri, letti dal database */
@@ -52,7 +54,7 @@ run("0095: una tabella creata ORA da migrazione non parte con i permessi di anon
   assert.equal(j.anon, false, "anon non deve avere permessi sulla tabella nuova");
 });
 
-run("0095: anon esegue solo le 10 RPC pubbliche (nessuna altra funzione non-trigger)", async () => {
+run("0095: anon esegue solo le 12 RPC pubbliche (nessuna altra funzione non-trigger)", async () => {
   const r = await sql(`select coalesce(json_agg(p.proname order by p.proname), '[]'::json) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     join pg_type t on t.oid = p.prorettype
     where n.nspname = 'public' and p.prokind = 'f' and t.typname not in ('trigger', 'event_trigger') and has_function_privilege('anon', p.oid, 'execute')

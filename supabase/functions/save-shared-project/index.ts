@@ -3,6 +3,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2.108.2";
 import { consultationShareIsActive } from "../_shared/consultation-access.ts";
 import { validateConsultationSave } from "../_shared/consultation-save.ts";
 import { serviceRoleKey } from "../_shared/service-role-key.ts";
+import { rifiutaTokenOAuth } from "../_shared/rifiuta-token-oauth.ts";
 
 const ADMIN_ID = "4b899cba-3cc2-4b26-9ef0-c3e915929277";
 const MAX_REQUEST_BYTES = 22 * 1024 * 1024;
@@ -52,6 +53,9 @@ Deno.serve(async (req) => {
   const jwt = authHeader.startsWith("Bearer ")
     ? authHeader.slice(7)
     : authHeader;
+  // O1b: un token OAuth (client_id) è del solo connettore MCP: qui non vale
+  const oauth = rifiutaTokenOAuth(jwt, corsHeaders);
+  if (oauth) return oauth;
   const { data: userData, error: userErr } = await supabase.auth.getUser(jwt);
   if (userErr || !userData?.user || userData.user.id !== ADMIN_ID) {
     return json({ error: "non autorizzato" }, 403);

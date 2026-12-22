@@ -9431,6 +9431,10 @@ function persistLocalState(forceLockedMetadata){
     var localRevision=localWriterId+":"+(++localWriteCounter)+":"+Date.now().toString(36);
     localDoc._local={cloudId:cloudId, cloudRev:cloudRev, venueSig:stagedVenue.sig, venueKey:stagedVenue.key,
       venueUnavailable:venueUnavailable, contentSig:contentSig, cloudSig:cloudSig, cloudPending:pending};
+    if(typeof window.__bootCloudImgSig==="string" && cloudId) localDoc._local.cloudImgSig=window.__bootCloudImgSig;
+    /* CESTINO NON RINASCE (21/12/2026): il documento staccato perché il suo progetto è finito nel Cestino non ha più cloudId; senza questo
+       marcatore, alla riapertura da zero (stato in RAM perso) il primo salvataggio avrebbe fatto un INSERT e il progetto sarebbe rinato come nuovo. */
+    try{ var _cz=(window.__cloud&&window.__cloud.cestinoId)?window.__cloud.cestinoId():(window.__bootCestinoId||null); if(_cz) localDoc._local.cestinoId=_cz; }catch(_e){}
     localDoc._local.localRevision=localRevision;
     payload=JSON.stringify(localDoc);
     localStorage.setItem(LS_KEY,payload);
@@ -13561,7 +13565,8 @@ function normalizeState(s){
 function load(){
   window.__docLoadBlocked=null;
   window.__bootCloudMeta=false; window.__bootVenueMeta=false; window.__bootCloudId=null; window.__bootCloudRev=null; window.__bootVenueSig=null; window.__bootVenueKey=null;
-  window.__bootContentSig=null; window.__bootCloudSig=null; window.__bootCloudPending=false; window.__bootCloudSigKnown=false; window.__bootVenueUnavailable=false;
+  window.__bootContentSig=null; window.__bootCloudSig=null; window.__bootCloudPending=false; window.__bootCloudImgSig=null; window.__bootCloudSigKnown=false; window.__bootVenueUnavailable=false;
+  window.__bootCestinoId=null;
   var raw=null, parsed=null, storageError=null, storageRef=null;
   try{ storageRef=window.localStorage; raw=storageRef.getItem(LS_KEY); }
   catch(e){ storageError=e; window.__localStorageUnavailable=true; }
@@ -13574,12 +13579,14 @@ function load(){
         window.__bootCloudMeta=true;
         window.__bootVenueMeta=Object.prototype.hasOwnProperty.call(parsed._local,"venueSig");
         window.__bootCloudId=typeof parsed._local.cloudId==="string" ? parsed._local.cloudId : null;
+        window.__bootCestinoId=(typeof parsed._local.cestinoId==="string" && !window.__bootCloudId) ? parsed._local.cestinoId : null;   /* documento staccato dal Cestino: niente INSERT automatico */
         window.__bootCloudRev=typeof parsed._local.cloudRev==="string" ? parsed._local.cloudRev : null;
         window.__bootVenueSig=typeof parsed._local.venueSig==="string" ? parsed._local.venueSig : null;
         window.__bootVenueKey=typeof parsed._local.venueKey==="string" ? parsed._local.venueKey : null;
         window.__bootContentSig=typeof parsed._local.contentSig==="string" ? parsed._local.contentSig : null;
         window.__bootCloudSig=typeof parsed._local.cloudSig==="string" ? parsed._local.cloudSig : null;
         window.__bootCloudPending=parsed._local.cloudPending===true;
+        window.__bootCloudImgSig=typeof parsed._local.cloudImgSig==="string" ? parsed._local.cloudImgSig : null;
         window.__bootCloudSigKnown=typeof parsed._local.cloudSig==="string";
         window.__bootVenueUnavailable=parsed._local.venueUnavailable===true;
       }
@@ -13589,7 +13596,7 @@ function load(){
       window.__docLoadBlocked={code:e&&e.code||"INVALID_DOCUMENT"};
       window.__docLoadBlockedRaw=raw;   /* il testo originale: è l'unica copia, e «Nuovo» lo sovrascrive (17/09) */
       window.__bootCloudMeta=false; window.__bootVenueMeta=false; window.__bootCloudId=null; window.__bootCloudRev=null; window.__bootVenueSig=null; window.__bootVenueKey=null;
-      window.__bootContentSig=null; window.__bootCloudSig=null; window.__bootCloudPending=false; window.__bootCloudSigKnown=false;
+      window.__bootContentSig=null; window.__bootCloudSig=null; window.__bootCloudPending=false; window.__bootCloudImgSig=null; window.__bootCloudSigKnown=false;
       window.__bootVenueUnavailable=false;
       try{ ensureVariants(); }catch(_e){}
       try{ if(window.setDocState) window.setDocState("blocked"); }catch(_e){}
@@ -35392,7 +35399,7 @@ var START_MODELS = [["acoustic","Acustico"],["band","Band"],["jazzcombo","Jazz"]
    NUOVO) così l'autosave non sovrascrive il progetto cloud che era aperto. Stessa logica di "Nuovo" (bNew). */
 function detachCloudDoc(epochAlreadyChanged){
   if(!epochAlreadyChanged) bumpDocumentEpoch();
-  window.__bootCloudMeta=true; window.__bootCloudId=null; window.__bootCloudRev=null;
+  window.__bootCloudMeta=true; window.__bootCloudId=null; window.__bootCloudRev=null; window.__bootCestinoId=null;
   window.__bootCloudSig=null; window.__bootContentSig=null; window.__bootCloudPending=false; window.__bootCloudSigKnown=true; window.__bootVenueUnavailable=false;
   try{ localStorage.removeItem(LS_KEY+"_cloudid"); localStorage.removeItem(LS_KEY+"_cloudrev"); }catch(_e){}
   try{ if(window.__cloud && window.__cloud.setCurrentId) window.__cloud.setCurrentId(null); }catch(_e){}
@@ -50902,6 +50909,10 @@ window.__openAgenteModal=function(){
       '<div id="agChiave"></div>'+
       '<div style="font-size:13px;font-weight:600;margin:14px 0 6px">'+esc(uiT("agente.elenco"))+'</div>'+
       '<div id="agElenco"></div>'+
+      '<div id="agAppSez" style="display:none">'+
+      '<div style="font-size:13px;font-weight:600;margin:18px 0 2px">'+esc(uiT("agente.app.titolo"))+'</div>'+
+      '<p style="margin:0 0 6px;font-size:12px;color:var(--text-3);line-height:1.4">'+esc(uiT("agente.app.intro"))+'</p>'+
+      '<div id="agApp"></div></div>'+
       '<div style="display:flex;justify-content:flex-end;margin-top:16px"><button id="agChiudi" type="button" class="btn primary">'+esc(uiT("agente.chiudi"))+'</button></div></div>';
     document.body.appendChild(ov);
     var chiudi=function(){ ov.style.display="none"; var k=ov.querySelector("#agChiave"); if(k) k.innerHTML=""; };   /* la chiave non resta in pagina */
@@ -50913,7 +50924,7 @@ window.__openAgenteModal=function(){
   ov.style.display="flex"; ov.querySelector("#agChiave").innerHTML=""; ov.querySelector("#agMsg").textContent="";
   /* C2 (21/12): il fuoco va al titolo, non al campo «Nome»: su iPhone il campo apre la tastiera, che copre la finestra. Subito, prima del setTimeout della sorveglianza (che non sposta un fuoco già dentro). */
   try{ ov.querySelector("#agTitolo").focus({preventScroll:true}); }catch(_){}
-  agenteDisegnaElenco();
+  agenteDisegnaElenco(); agenteDisegnaApp();
 };
 function agenteMsg(testo, errore){ var m=document.getElementById("agMsg"); if(m){ m.textContent=testo||""; m.style.color=errore?"var(--danger)":"var(--text-3)"; } }
 function agenteData(s){ try{ var d=new Date(String(s).replace(/(\.\d{3})\d+/,"$1")); return isNaN(d)?"":d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"}); }catch(e){ return ""; } }
@@ -50937,7 +50948,7 @@ function agenteDisegnaElenco(){
           if(!b.__sicuro){ b.__sicuro=true; b.textContent=uiT("agente.revocaSicuro"); b.style.color="var(--danger)"; return; }   /* due tocchi, senza finestre del browser */
           b.disabled=true;
           window.__cloud.agente.revoca(c.id, function(r){
-            if(r&&r.ok){ agenteMsg(uiT("agente.revocataOk")); } else { agenteMsg(uiT("agente.errore"), true); }
+            if(r&&r.ok){ agenteDopoRevoca(document.getElementById("agChiave"), c.id); agenteMsg(uiT("agente.revocataOk")); } else { agenteMsg(uiT("agente.errore"), true); }
             agenteDisegnaElenco();
           });
         });
@@ -50946,6 +50957,52 @@ function agenteDisegnaElenco(){
       host.appendChild(riga);
     });
   });
+}
+/* App collegate (O2, 22/12): l'elenco con «Revoca» a due tocchi, come per le chiavi. */
+/* C2 (22/12): esito della lista dei consensi. Server OAuth spento (404 / feature_disabled) = «spento»: la sezione non si mostra e nessun errore rosso, non c'è niente da riprovare. Rete e 5xx = «errore». */
+function agenteEsitoGrants(r){
+  var e=r&&r.error;
+  if(e){ var st=e.status||e.statusCode; return (st===404||e.code==="feature_disabled"||e.error_code==="feature_disabled")?{stato:"spento"}:{stato:"errore"}; }
+  var d=r&&r.data; if(d&&!Array.isArray(d)) d=d.grants||d.data;
+  if(!Array.isArray(d)) return {stato:"errore"};
+  return {stato:"ok", righe:d.map(function(x){ var c=(x&&x.client)||{}; return { id:String(c.id||(x&&x.client_id)||""), nome:String(c.name||(x&&x.client_name)||""), data:(x&&(x.granted_at||x.created_at))||"" }; }).filter(function(x){ return x.id; })};
+}
+function agenteDisegnaApp(){
+  var host=document.getElementById("agApp"); if(!host) return;
+  var sez=document.getElementById("agAppSez");
+  host.innerHTML='<div style="font-size:12px;color:var(--text-3)">'+esc(uiT("agente.caricamento"))+'</div>';
+  window.__cloud.agente.appCollegate(function(righe, stato){
+    if(stato==="spento"){ if(sez) sez.style.display="none"; host.innerHTML=""; return; }
+    if(sez) sez.style.display="";
+    if(righe==null){ host.innerHTML='<div style="font-size:12px;color:var(--danger)">'+esc(uiT("agente.errore"))+'</div>'; return; }
+    if(!righe.length){ host.innerHTML='<div style="font-size:12px;color:var(--text-3)">'+esc(uiT("agente.app.nessuna"))+'</div>'; return; }
+    host.innerHTML="";
+    righe.forEach(function(a){
+      var riga=document.createElement("div");
+      riga.style.cssText="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 0;border-top:1px solid var(--border);font-size:13px";
+      var quando=a.data?agenteData(a.data):"";
+      riga.innerHTML='<div style="flex:1;min-width:150px"><b>'+esc(a.nome||uiT("agente.app.senzaNome"))+'</b>'+
+        (quando?'<div style="font-size:12px;color:var(--text-3)">'+esc(uiT("agente.app.consentita",{data:quando}))+'</div>':'')+'</div>';
+      var b=document.createElement("button"); b.type="button"; b.className="btn"; b.textContent=uiT("agente.revoca");
+      b.addEventListener("click", function(){
+        if(!b.__sicuro){ b.__sicuro=true; b.textContent=uiT("agente.revocaSicuro"); b.style.color="var(--danger)"; return; }
+        b.disabled=true;
+        window.__cloud.agente.revocaApp(a.id, function(ok){
+          if(ok){ agenteMsg(uiT("agente.app.revocata")); agenteDisegnaApp(); return; }
+          /* D7: l'errore sta accanto alla riga (sul telefono #agMsg, in cima alla finestra, non si vede) */
+          b.disabled=false; var er=riga.querySelector(".agAppErr");
+          if(!er){ er=document.createElement("div"); er.className="agAppErr"; er.setAttribute("role","alert"); er.style.cssText="flex-basis:100%;font-size:12px;color:var(--danger)"; riga.appendChild(er); }
+          er.textContent=uiT("agente.errore");
+        });
+      });
+      riga.appendChild(b); host.appendChild(riga);
+    });
+  });
+}
+/* D5 (21/12): se si revoca la chiave appena generata, il riquadro «La tua chiave» (chiave e comando) non deve restare a video. `box` = #agChiave. */
+function agenteDopoRevoca(box, idRevocato){
+  if(!box || !box.getAttribute || !idRevocato || String(box.getAttribute("data-chiave-id")||"")!==String(idRevocato)) return false;
+  box.innerHTML=""; box.removeAttribute("data-chiave-id"); return true;
 }
 function agenteGenera(){
   var A=window.__cloud.agente, nome=(document.getElementById("agNome")||{}).value||"", btn=document.getElementById("agGenera");
@@ -50962,6 +51019,7 @@ function agenteGenera(){
       '<button id="agCopia" type="button" class="btn primary">'+esc(uiT("agente.copia"))+'</button></div>'+
       '<div style="font-size:12px;color:var(--text-2);margin:10px 0 4px">'+esc(uiT("agente.comandoTitolo"))+'</div>'+
       '<code style="display:block;font-size:12px;padding:8px 10px;border-radius:7px;background:var(--surface);border:1px solid var(--border);overflow-wrap:anywhere;white-space:pre-wrap">'+esc(cmd)+'</code></div>';
+    if(r.id) box.setAttribute("data-chiave-id", String(r.id));   /* quale chiave mostra il riquadro (D5) */
     var val=document.getElementById("agChiaveVal"); val.value=r.chiave;
     val.addEventListener("focus", function(){ val.select(); });
     document.getElementById("agCopia").addEventListener("click", function(){
@@ -54668,7 +54726,7 @@ function maybeAskStageSize(explicit){
      frase falsa, e su rete lenta quegli istanti bastano per chiudere la finestra e non tornare.
      Tre stati, non due: "attesa" finché la risposta non arriva, "errore" se non arriva. */
   var cloudProjectsStato="attesa";
-  var cloudCestino=[], cloudSel=null, cloudCestinoLoadSeq=0, cloudCestinoDoc=null, cestinoBarra=null;   /* cloudCestinoDoc = {id,epoch}: il documento aperto è finito nel Cestino, l'INSERT automatico è vietato */   /* lotto 6: righe del Cestino; cloudSel = insieme degli id scelti (null = selezione spenta) */
+  var cloudCestino=[], cloudSel=null, cloudCestinoLoadSeq=0, cloudCestinoDoc=(window.__bootCestinoId?{id:window.__bootCestinoId, epoch:(window.__docEpoch||0)}:null), cestinoBarra=null;   /* cloudCestinoDoc = {id,epoch}: il documento aperto è finito nel Cestino, l'INSERT automatico è vietato */   /* lotto 6: righe del Cestino; cloudSel = insieme degli id scelti (null = selezione spenta) */
   var cloudCerca="", cloudFiltro="";   /* lotto 1 (13/12): «prove» = solo prove e bozze, vista soltanto */   /* lotto 6: parole cercate nel titolo, solo mentre la finestra è aperta */
   var authGeneration=0, authUserId=null;
   /* Funzioni avanzate nell'account (14/09): la scelta segue la persona su computer e telefono. Sta nei
@@ -54732,6 +54790,9 @@ function maybeAskStageSize(explicit){
   /* PERF planimetria (0013): l'immagine sta in una colonna dedicata `venue_image`, scritta SOLO quando cambia.
      firma leggera dell'immagine corrente; se combacia con l'ultima scritta nel cloud, non la ri-carichiamo. */
   var _lastCloudImgSig=null;
+  /* Firma della planimetria che il cloud ha DAVVERO (22/12/2026): oltre che in RAM, si ricorda nello slot locale (`cloudImgSig`), così dopo un
+     ricaricamento il primo salvataggio non rimanda 10 MB di immagine invariata. Si imposta solo da esiti cloud confermati. */
+  function setCloudImgSig(v){ _lastCloudImgSig=v; window.__bootCloudImgSig=(typeof v==="string")?v:null; }
   function venueImgSig(){ return venueImageBundleSig(); }
   function venueImgField(){ var b=venueImageBundle(); return Object.keys(b.images).length?JSON.stringify(b):null; }
   function safeVenueImageField(raw,fallbackBundle,legacyActive){
@@ -54827,7 +54888,7 @@ function maybeAskStageSize(explicit){
         try{
           importProject(JSON.stringify(r.data.data), {keepCloud:true, autosave:false});
           if(r.data.title!=null){ state.titolo=String(r.data.title).slice(0,120); if(typeof setEventInputs==="function") setEventInputs(); }
-          var gi=applyVenueImage(r.data.venue_image,true); _lastCloudImgSig = gi ? venueImgSig(state.venue) : ((state.venue && state.venue._dataUrl) ? "__migrate__" : "");
+          var gi=applyVenueImage(r.data.venue_image,true); setCloudImgSig(gi ? venueImgSig(state.venue) : ((state.venue && state.venue._dataUrl) ? "__migrate__" : ""));
           if(!r.data.venue_image && !state.venue){ window.__bootVenueUnavailable=false; }
           setRev(r.data.updated_at);
           window.__bootCloudSig=projectContentSig(JSON.parse(docToJSON()),venueImgSig()); window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
@@ -55502,6 +55563,9 @@ function maybeAskStageSize(explicit){
     var wasInsert=!targetId, snapshotTitle=projTitle(), snapshotData=JSON.parse(docToJSON());
     var snapshotImgSig=venueImgSig(state.venue), snapshotVenueImg=venueImgField();
     var snapshotContentSig=projectContentSig(snapshotData,snapshotImgSig);
+    /* Dopo un ricaricamento `_lastCloudImgSig` riparte da null: la firma che il cloud aveva dopo l'ultimo esito confermato sta nello slot locale
+       (`cloudImgSig`) e vale solo per lo stesso progetto. Senza, il primo salvataggio rimanda l'immagine intera (e se fallisce, ogni tentativo). */
+    if(!wasInsert && _lastCloudImgSig===null && typeof window.__bootCloudImgSig==="string" && window.__bootCloudId && window.__bootCloudId===targetId && window.__bootCloudSigKnown && !window.__bootVenueUnavailable) _lastCloudImgSig=window.__bootCloudImgSig;
     var writeImg=wasInsert || (snapshotImgSig!==_lastCloudImgSig);
     function doSave(thumb){
       if(!authStill(targetUserId,targetAuth)){ done(null); return; }
@@ -55510,10 +55574,10 @@ function maybeAskStageSize(explicit){
       if(writeImg) fields.venue_image=snapshotVenueImg;
       var q;
       if(targetId){
-        q=sb.from("stageplot_projects").update(fields).eq("id",targetId).eq("updated_at",targetRev).is("deleted_at",null).select().single();
+        q=sb.from("stageplot_projects").update(fields).eq("id",targetId).eq("updated_at",targetRev).is("deleted_at",null).select("id,updated_at").single();
       } else {
         q=sb.from("stageplot_projects").insert({ user_id:targetUserId, schema_version:SCHEMA_VERSION, title:fields.title,
-          data:fields.data, thumbnail:thumb||null, venue_image:(writeImg?fields.venue_image:null)||null }).select().single();
+          data:fields.data, thumbnail:thumb||null, venue_image:(writeImg?fields.venue_image:null)||null }).select("id,updated_at").single();
       }
       q.then(function(r){
         if(!authStill(targetUserId,targetAuth)){ done(null); return; }
@@ -55531,7 +55595,7 @@ function maybeAskStageSize(explicit){
                 var cl=classificaRigaOnline(chk.data, contenutoCanonico(snapshotData,snapshotImgSig), snapshotTitle);
                 if(cl.esito==="stesso"){   /* il salvataggio era andato a buon fine, la risposta si è persa */
                   setRev(chk.data.updated_at);
-                  if(writeImg) _lastCloudImgSig=snapshotImgSig;
+                  if(writeImg) setCloudImgSig(snapshotImgSig);
                   window.__bootCloudSig=snapshotContentSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
                   segnaCloudCanon(cl.info.canon);
                   persistLocalState();
@@ -55561,7 +55625,7 @@ function maybeAskStageSize(explicit){
         if(stillCurrent){
           cloudCurrentId=resultId; orcSeatsSync();
           if(r.data && r.data.updated_at) setRev(r.data.updated_at);
-          if(writeImg) _lastCloudImgSig=snapshotImgSig;   /* immagine planimetria ora allineata nel cloud */
+          if(writeImg) setCloudImgSig(snapshotImgSig);   /* immagine planimetria ora allineata nel cloud */
           window.__bootCloudSig=snapshotContentSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
           segnaCloudCanon(contenutoCanonico(snapshotData,snapshotImgSig));
           persistLocalState();   /* riallinea stato+aggancio solo se la risposta appartiene ancora al documento aperto */
@@ -55707,7 +55771,7 @@ function maybeAskStageSize(explicit){
               if(typeof setEventInputs==="function") setEventInputs();
             }   /* la colonna title è autorevole: evita read-modify-write del blob durante una rinomina */
             var gotImg=applyVenueImage(r.data.venue_image,true);   /* immagine planimetria dalla colonna dedicata */
-            _lastCloudImgSig = gotImg ? venueImgSig() : ((state.venue && state.venue._dataUrl) ? "__migrate__" : "");   /* immagine solo dentro `data` (progetto vecchio) → migra al prossimo salvataggio */
+            setCloudImgSig(gotImg ? venueImgSig() : ((state.venue && state.venue._dataUrl) ? "__migrate__" : ""));   /* immagine solo dentro `data` (progetto vecchio) → migra al prossimo salvataggio */
             if(!r.data.venue_image && !state.venue) window.__bootVenueUnavailable=false;
             window.__bootCloudSig=projectContentSig(JSON.parse(docToJSON()),venueImgSig()); window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
             segnaCloudCanon(contenutoCanonico(JSON.parse(docToJSON()),venueImgSig()));
@@ -55916,6 +55980,7 @@ function maybeAskStageSize(explicit){
   function cestinoBarraTogli(){ if(cestinoBarra){ try{ cestinoBarra.remove(); }catch(_e){} cestinoBarra=null; } }
   function cestinoBarraMostra(){
     cestinoBarraTogli();
+    try{ closeModal(); }catch(_e){}   /* sovrapposizione provata sul simulatore (22/12): la barra (z-index 200, come «I tuoi progetti») si apriva SOPRA la lista aperta e ne copriva i bottoni; la lista si chiude, la barra resta l'unica cosa da decidere */
     var bar=document.createElement("div"); cestinoBarra=bar;
     bar.id="cestinoBar"; bar.setAttribute("role","alertdialog"); bar.setAttribute("aria-label",uiT("lista.barraCestino"));
     bar.innerHTML='<span class="cb-msg">🗑 <b>'+esc(uiT("lista.barraCestino"))+'</b> '+esc(uiT("lista.barraCestinoSpiega"))+'</span>'+
@@ -55939,14 +56004,27 @@ function maybeAskStageSize(explicit){
     });
     bar.querySelector("#cbcNuovo").addEventListener("click", function(){
       if(!cestinoDocAttivo()){ cestinoBarraTogli(); return; }
-      cloudCestinoDoc=null; cestinoBarraTogli();
+      cloudCestinoDoc=null; cestinoBarraTogli(); try{ persistLocalState(); }catch(_e){}   /* scelta esplicita: il marcatore si toglie */
       if(window.scheduleCloudAutosave) window.scheduleCloudAutosave();
       window.flushCloudAutosave(function(ok){ toast(ok?uiT("lista.nuovoCreato"):"Salvataggio non riuscito. Riprova.", !ok); loadProjects(); });
     });
   }
+  /* C1 (rilettura 21/12): il progetto di cui il documento è staccato NON è più nel Cestino (ripristinato dall'elenco «Progetti» o da un altro dispositivo).
+     La barra «nel Cestino» sarebbe falsa e l'INSERT resterebbe bloccato per sempre (salvataggi solo locali, in silenzio). Stessa strada di «Ripristina» della barra:
+     punto di recupero locale con le modifiche, poi si riapre il progetto vero. Il marcatore cade da solo all'apertura (cambia l'epoca): fino ad allora l'INSERT resta vietato. */
+  function cestinoRipristinatoAltrove(id){
+    if(!cestinoDocAttivo() || cloudCestinoDoc.id!==id) return;
+    cestinoBarraTogli();
+    var backed=false;
+    try{ backed=typeof saveVersion==="function" && saveVersion("Prima del ripristino dal Cestino "+new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}),true); }catch(e){}
+    if(!backed){ toast("Impossibile creare il punto di recupero locale. Libera spazio nel browser prima di riaprire il progetto.",true); return; }
+    if(window.__markCloudClean) window.__markCloudClean();
+    openProject(id);
+  }
   function documentoNelCestino(id, msg){
-    detachCloudDoc(); if(window.__markCloudClean) window.__markCloudClean(); persistLocalState();
+    detachCloudDoc(); if(window.__markCloudClean) window.__markCloudClean();
     cloudCestinoDoc={id:id, epoch:(window.__docEpoch||0)};
+    persistLocalState();   /* DOPO l'impostazione: il marcatore «nel Cestino» finisce nel documento locale e sopravvive alla chiusura della scheda */
     cestinoBarraMostra();
     toast(msg||uiT("lista.salvaNelCestino"),true);
   }
@@ -56031,6 +56109,7 @@ function maybeAskStageSize(explicit){
       if(!r.data || !r.data.length){ toast(uiT("lista.cestinoNonRiuscito"),true); loadProjects(); return; }
       cloudFiltro=""; toast(uiT("lista.ripristinato")); loadProjects();
       if(typeof dopo==="function") dopo();
+      else if(cestinoDocAttivo() && cloudCestinoDoc.id===id) cestinoRipristinatoAltrove(id);   /* ripristinato dall'elenco: il documento staccato da questo progetto si riallinea (C1) */
     }, function(){ toast("Ripristino non riuscito. Riprova.",true); });
   }
   /* L'unica cancellazione definitiva rimasta: si raggiunge solo da una riga del Cestino. */
@@ -56501,7 +56580,22 @@ function maybeAskStageSize(explicit){
     elenco:function(cb){ agenteRpc("mcp_chiavi_mie", {}, function(d,e){ cb(d, e); }); },
     crea:function(nome, cb){ agenteRpc("mcp_chiave_crea", {p_nome:nome||""}, function(d,e){ cb(d, e); }); },
     revoca:function(id, cb){ agenteRpc("mcp_chiave_revoca", {p_id:id}, function(d,e){ cb(d, e); }); },
-    urlMcp:SUPABASE_URL+"/functions/v1/mcp"
+    urlMcp:SUPABASE_URL+"/functions/v1/mcp",
+    /* App collegate (O2, 22/12/2026): le app a cui l'utente ha dato il consenso OAuth (Claude, ChatGPT…). Lo elenca e lo revoca il server di
+       autenticazione con la sessione dell'utente; la revoca chiude le sessioni di quell'app, quindi smette di funzionare subito. */
+    appCollegate:function(cb){
+      if(!sb||!cloudUser||!sb.auth||!sb.auth.oauth||!sb.auth.oauth.listGrants){ cb(null,"spento"); return; }
+      var u=cloudUser.id, g=authGeneration;
+      sb.auth.oauth.listGrants().then(function(r){
+        if(!authStill(u,g)) return;
+        var x=agenteEsitoGrants(r); cb(x.righe||null, x.stato);
+      }, function(e){ if(authStill(u,g)){ var x=agenteEsitoGrants({error:e||{}}); cb(null, x.stato); } });
+    },
+    revocaApp:function(clientId, cb){
+      if(!sb||!cloudUser||!sb.auth||!sb.auth.oauth||!sb.auth.oauth.revokeGrant){ cb(false); return; }
+      var u=cloudUser.id, g=authGeneration;
+      sb.auth.oauth.revokeGrant({clientId:clientId}).then(function(r){ if(authStill(u,g)) cb(!(r&&r.error)); }, function(){ if(authStill(u,g)) cb(false); });
+    }
   };
   window.__cloud = {
     requests: {
@@ -56523,11 +56617,12 @@ function maybeAskStageSize(explicit){
     salvaFunzioni: salvaFunzioniAccount,
     currentId: function(){ return cloudCurrentId; },
     nelCestino: function(){ return cestinoDocAttivo(); },
+    cestinoId: function(){ return cestinoDocAttivo()?cloudCestinoDoc.id:null; },
     currentRev: function(){ return cloudRev; },
     allinea: allineaProgetto, creaProgetto: creaProgettoDa, open: openProject, elencoProgetti: elencoProgetti, leggiProgetto: leggiProgetto,   /* Versioni L2 */
     isWriting: function(){ return cloudWriteBusy||!!cloudWriteQueue.length; },
     whenIdle: function(cb){ if(!cloudWriteBusy&&!cloudWriteQueue.length) cb(); else cloudWriteIdleWaiters.push(cb); },
-    setCurrentId: function(v){ cloudCurrentId=v; if(!v){ setRev(null); _lastCloudImgSig=null; exitConflict(); if(window.applyProjLock) window.applyProjLock(false); } orcSeatsSync(); },
+    setCurrentId: function(v){ cloudCurrentId=v; if(!v){ setRev(null); setCloudImgSig(null); exitConflict(); if(window.applyProjLock) window.applyProjLock(false); } orcSeatsSync(); },
     orc: { sync: orcSeatsSync },   /* documento staccato/nuovo: mai bloccato; reset firma immagine → riscritta al 1° salvataggio */
     signIn: signIn,
     save: saveProject,
@@ -56572,6 +56667,16 @@ function maybeAskStageSize(explicit){
     window.__cloudAuthResolved=true;
     if(!cloudUser) return;
     if(!cloudCurrentId){
+      if(cestinoDocAttivo()){   /* riapertura da zero di un documento staccato dal Cestino: niente autosave, barra «nel Cestino» (se il progetto non esiste più, il marcatore cade) */
+        var cid=cloudCestinoDoc.id, cep=cloudCestinoDoc.epoch;
+        sb.from("stageplot_projects").select("id,deleted_at").eq("id",cid).maybeSingle().then(function(r){
+          if(seq!==authReconcileSeq || !cestinoDocAttivo() || cloudCestinoDoc.epoch!==cep) return;
+          if(r && !r.error && !r.data){ cloudCestinoDoc=null; cestinoBarraTogli(); try{ persistLocalState(); }catch(_e){} return; }   /* eliminato per sempre: il documento può nascere nuovo */
+          if(r && !r.error && r.data && !r.data.deleted_at){ cestinoRipristinatoAltrove(cid); return; }   /* ripristinato altrove: niente barra falsa, si riapre il progetto (C1) */
+          if(!cestinoBarra) cestinoBarraMostra();
+        },function(){ if(!cestinoBarra) cestinoBarraMostra(); });
+        return;
+      }
       if(_cloudDirty||window.__bootCloudPending) cloudAutosaveNow();
       return;
     }
@@ -56580,7 +56685,8 @@ function maybeAskStageSize(explicit){
     /* Il lock è autorevole lato DB e va applicato al boot PRIMA di qualunque autosave. Per i root
        legacy senza firma, una lettura completa permette di adottare il binding soltanto se il
        documento normalizzato è davvero identico; ogni differenza resta un conflitto fail-closed. */
-    var needFull=!window.__bootCloudSigKnown||window.__bootVenueUnavailable;
+    var seminaImg=typeof window.__bootCloudImgSig!=="string" && !window.__bootVenueUnavailable;   /* slot senza firma della planimetria (scritto dal codice di prima): la si legge dal cloud */
+    var needFull=!window.__bootCloudSigKnown||window.__bootVenueUnavailable||seminaImg;
     var fields=needFull?"updated_at,is_locked,deleted_at,data,venue_image":"updated_at,is_locked,deleted_at";
     sb.from("stageplot_projects").select(fields).eq("id",id).maybeSingle().then(function(r){
       if(seq!==authReconcileSeq||id!==cloudCurrentId) return;
@@ -56611,6 +56717,9 @@ function maybeAskStageSize(explicit){
       prosegui(r);
       function prosegui(r){
       if(window.applyProjLock) window.applyProjLock(!!r.data.is_locked);
+      if(seminaImg && _lastCloudImgSig===null && r.data && Object.prototype.hasOwnProperty.call(r.data,"venue_image")){
+        try{ var _ri=remoteProjectContentInfo(r.data.data,r.data.venue_image); if(r.data.venue_image) setCloudImgSig(_ri.venueSig); else if(!_ri.venueSig) setCloudImgSig(""); }catch(_si){}
+      }
       if(!window.__bootCloudSigKnown){
         var remoteInfo,localSig;
         try{
@@ -56625,24 +56734,24 @@ function maybeAskStageSize(explicit){
       if(window.__bootVenueUnavailable){
         if(r.data.venue_image){
           if(!applyVenueImage(r.data.venue_image,true)){ enterConflict(); return; }
-          _lastCloudImgSig=venueImgSig();
+          setCloudImgSig(venueImgSig());
           persistLocalState(true);   /* anche locked: asset recuperato + pointer devono sopravvivere al prossimo boot */
         } else if(window.__bootCloudPending){
           /* La bitmap locale dichiarata non disponibile non esiste neppure nel cloud: non propagare
              un null distruttivo come se fosse una cancellazione intenzionale. */
           enterConflict(); return;
         } else {
-          window.__bootVenueUnavailable=false; _lastCloudImgSig="";
+          window.__bootVenueUnavailable=false; setCloudImgSig("");
         }
       }
       if(r.data.is_locked){
         /* Un edit locale arrivato prima della risoluzione auth non può essere scritto sopra una
            versione approvata: resta disponibile nel conflitto e può essere duplicato. */
         if(_cloudDirty||window.__bootCloudPending){ enterConflict(); return; }
-        _lastCloudImgSig=venueImgSig(); setDocState("online"); return;
+        setCloudImgSig(venueImgSig()); setDocState("online"); return;
       }
       if(_cloudDirty||window.__bootCloudPending) cloudAutosaveNow();
-      else { _lastCloudImgSig=venueImgSig(); setDocState("online"); }
+      else { setCloudImgSig(venueImgSig()); setDocState("online"); }
       }   /* fine prosegui */
     },function(){ if(seq===authReconcileSeq){ setDocState("error"); setTimeout(reconcileBootAndResume,5000); } });
   }

@@ -206,11 +206,11 @@ addEventListener("hashchange", go);})();</script>
   header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);
     -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
   header .wrap{display:flex;align-items:center;justify-content:space-between;padding-block:12px}
-  .logo{display:flex;gap:9px;align-items:center;font-weight:700;font-size:15px;letter-spacing:-.01em;text-decoration:none}
+  .logo{display:flex;gap:9px;align-items:center;font-weight:700;font-size:15px;letter-spacing:-.01em;text-decoration:none;min-height:44px}
   .btn{display:inline-flex;align-items:center;justify-content:center;border-radius:10px;font-weight:650;text-decoration:none;
     transition:transform .15s ease,background .15s ease}
   .btn:focus-visible,a:focus-visible,summary:focus-visible,.pagine:focus-visible{outline:2px solid var(--teal-l);outline-offset:3px}
-  .btn-s{font-size:13.5px;padding:8px 14px;background:var(--teal);color:var(--ink)}
+  .btn-s{font-size:13.5px;padding:10px 14px;min-height:44px;background:var(--teal);color:var(--ink)}
   .btn-l{font-size:15.5px;padding:13px 22px;background:var(--teal);color:var(--ink)}
   .btn:hover{transform:translateY(-1px);background:var(--teal-l)}
   section{padding-block:56px;border-bottom:1px solid var(--line);scroll-margin-top:var(--hh,64px)}
@@ -228,7 +228,7 @@ addEventListener("hashchange", go);})();</script>
   .lead{color:var(--mut);font-size:clamp(15.5px,1.7vw,17px);max-width:58ch;margin:16px 0 24px}
   .lead b{color:var(--text);font-weight:600}
   .cta{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px}
-  .cta .sec{font-size:14.5px;color:var(--mut);text-underline-offset:4px}
+  .cta .sec{font-size:14.5px;color:var(--mut);text-underline-offset:4px;padding-block:12px}
   .cta .sec:hover{color:var(--text)}
   .fatti{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:16px;font:12.5px/1.4 var(--mono);color:var(--mut)}
   .fatti span::before{content:"✓ ";color:var(--teal-l)}
@@ -254,8 +254,18 @@ addEventListener("hashchange", go);})();</script>
   .pagine figcaption{font:11.5px/1.4 var(--mono);color:var(--mut);margin-top:8px}
   .pagine figcaption b{color:var(--text);font-weight:600}
   .didascalia{color:var(--mut);font-size:14.5px;margin:18px 0 0;max-width:62ch}
+  .cose{list-style:none;padding:0;margin:32px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px}
+  .cose li{display:grid;grid-template-columns:auto 1fr;gap:10px;font-size:14.5px;color:var(--mut)}
+  .cose li::before{content:"";width:8px;height:8px;margin-top:8px;border-radius:2px;background:var(--teal)}
+  .cose b{color:var(--text);font-weight:600}
+  .cose-t{margin:40px 0 0;font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;font-family:var(--mono);color:var(--teal-l)}
+  .formazioni{margin:32px 0 0}
+  .formazioni p{margin:0 0 10px;font-size:14.5px;color:var(--mut)}
+  .formazioni div{display:flex;flex-wrap:wrap;gap:8px}
+  .formazioni a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line2);border-radius:999px;background:var(--panel);font-size:14.5px;text-decoration:none;color:var(--text);transition:border-color .15s ease,background .15s ease}
+  .formazioni a:hover{border-color:var(--teal);background:var(--line)}
   .link-rider{display:flex;flex-wrap:wrap;gap:8px 22px;margin:14px 0 0;font-size:14.5px}
-  .link-rider a{color:var(--teal-l);text-underline-offset:4px}
+  .link-rider a{color:var(--teal-l);text-underline-offset:4px;padding-block:8px}
   .chi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:24px}
   .chi div{border-top:2px solid var(--teal);padding-top:12px}
   .chi p{color:var(--mut);margin:6px 0 0;font-size:14.5px}
@@ -264,8 +274,8 @@ addEventListener("hashchange", go);})();</script>
   .regole li{display:grid;grid-template-columns:auto 1fr;gap:10px;font-size:14.5px;color:var(--mut)}
   .regole li b{color:var(--text);font-weight:600}
   .regole li::before{content:"";width:8px;height:8px;margin-top:8px;border-radius:2px;background:var(--teal)}
-  details{border-bottom:1px solid var(--line);padding-block:14px}
-  summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:12px}
+  details{border-bottom:1px solid var(--line);padding-block:4px 14px}
+  summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px}
   summary::-webkit-details-marker{display:none}
   summary h3{font-size:16px;font-weight:620;letter-spacing:0}
   summary::after{content:"+";color:var(--teal-l);font:18px/1 var(--mono)}
@@ -295,9 +305,9 @@ addEventListener("hashchange", go);})();</script>
   }
   footer{padding-block:28px 40px;color:var(--mut);font-size:13.5px;border-top:1px solid var(--line)}
   footer .wrap{display:grid;gap:18px}
-  footer .gruppo{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline}
+  footer .gruppo{display:flex;flex-wrap:wrap;gap:0 16px;align-items:baseline}
   footer .gruppo span{font:11.5px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--teal-l);flex:0 0 100%}
-  footer a{text-decoration:none}
+  footer a{text-decoration:none;display:inline-block;padding-block:12px}
   footer a:hover{color:var(--text);text-decoration:underline}
   footer .firma{font-size:12.5px}
   @media (max-width:760px){
@@ -319,6 +329,21 @@ addEventListener("hashchange", go);})();</script>
     .pagine{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;margin-inline:-16px;padding:2px 16px 10px;scrollbar-width:thin}
     .pagine figure{flex:0 0 62%;scroll-snap-align:center}
     .regole{gap:18px}
+  }
+  /* computer: testo a sinistra, il foglio vero a destra, così il prodotto sta già nella prima schermata (23 dicembre) */
+  @media (min-width:1000px){
+    .hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.92fr);column-gap:56px;align-items:start}
+    .hero .wrap>*{grid-column:1}
+    .hero .wrap>.foglio{grid-column:2;grid-row:1 / span 6;margin:0;max-width:none}
+    .hero h1{font-size:clamp(40px,3.6vw,52px)}
+  }
+  /* telefono: il foglio subito dopo i pulsanti, i dati di freschezza sotto di lui */
+  @media (max-width:760px){
+    .hero .wrap{display:flex;flex-direction:column}
+    .hero .wrap>.foglio{order:2;width:100%}
+    .hero .wrap>.fresca{order:3;margin-top:18px}
+    .cose{grid-template-columns:1fr;margin-top:24px;gap:10px}
+    .formazioni{margin-top:24px}
   }
   @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 </style>
@@ -379,6 +404,15 @@ addEventListener("hashchange", go);})();</script>
         <li><h3>Metti musicisti e strumenti</h3><p>Ogni strumento ha il suo ingombro in scala. Microfoni e monitor finiscono da soli nelle liste.</p></li>
         <li><h3>Esporta il PDF</h3><p>Solo il palco, oppure palco e scheda tecnica. Si stampa al 100%, in scala.</p></li>
       </ol>
+      <h3 class="cose-t">Cosa trovi nell'editor</h3>
+      <ul class="cose">
+        <li><span><b>Stage plot in scala</b> con pedane, gradoni, sedute, leggii e l'ingombro vero di ogni strumento.</span></li>
+        <li><span><b>Channel list e input list</b> numerate, con microfono o DI, phantom e asta per ogni canale.</span></li>
+        <li><span><b>Monitor e mix</b>: wedge, side fill, in-ear e il contenuto di ogni mix.</span></li>
+        <li><span><b>Schema elettrico</b> con carichi, fasi e distribuzione; le potenze sono stime e il PDF lo dice.</span></li>
+        <li><span><b>Rider tecnico in PDF</b>, A3 per il palco e A4 per le liste, senza filigrana.</span></li>
+        <li><span><b>Destra e sinistra dalla platea</b>, come le leggono service e tecnici di sala.</span></li>
+      </ul>
     </div>
   </section>
 
@@ -424,6 +458,22 @@ addEventListener("hashchange", go);})();</script>
         <div><h3>Tecnici e service</h3><p>Ricevi canali, monitor e carichi già ordinati. Con un link in sola lettura li apri nel browser, anche dal telefono.</p></div>
         <div><h3>Organizzatori e teatri</h3><p>Vedi in scala se l'organico ci sta sul palco e che cosa chiede al service.</p></div>
       </div>
+      <nav class="formazioni" aria-label="Scegli la formazione">
+        <p>Una pagina per ogni formazione, con il palco e le richieste tipiche:</p>
+        <div>
+          <a href="/stage-plot/band/">Band</a>
+          <a href="/stage-plot/jazz/">Jazz combo</a>
+          <a href="/stage-plot/coro/">Coro</a>
+          <a href="/stage-plot/orchestra/">Orchestra</a>
+          <a href="/stage-plot/bigband/">Big band</a>
+          <a href="/stage-plot/acustica/">Acustico</a>
+          <a href="/stage-plot/tributo/">Tribute band</a>
+          <a href="/stage-plot/chiesa/">Chiesa</a>
+          <a href="/stage-plot/matrimonio/">Matrimonio</a>
+          <a href="/stage-plot/dj/">DJ set</a>
+          <a href="/stage-plot/festival/">Festival</a>
+        </div>
+      </nav>
     </div>
   </section>
 

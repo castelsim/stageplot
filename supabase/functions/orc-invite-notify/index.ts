@@ -14,6 +14,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2.108.2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { serviceRoleKey } from "../_shared/service-role-key.ts";
+import { rifiutaTokenOAuth } from "../_shared/rifiuta-token-oauth.ts";
 import { dispatchInvitations } from "../_shared/orc-invite-dispatch.ts";
 
 const STAFF = ["owner", "admin", "artistic", "production"];
@@ -37,6 +38,9 @@ Deno.serve(async (req) => {
 
   const authHeader = req.headers.get("Authorization") ?? "";
   const jwt = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : authHeader;
+  // O1b: un token OAuth (client_id) è del solo connettore MCP: qui non vale
+  const oauth = rifiutaTokenOAuth(jwt, corsHeaders);
+  if (oauth) return oauth;
   const { data: userData, error: userErr } = await supabase.auth.getUser(jwt);
   if (userErr || !userData?.user) return json({ error: "non autenticato" }, 401);
 

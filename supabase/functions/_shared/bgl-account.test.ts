@@ -2,12 +2,13 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import { type DepsAccount, gestisciAccount } from "./bgl-account.ts";
 import type { Utente } from "./bgl-utente.ts";
+const BUONO = (() => { const b = (o: unknown) => btoa(JSON.stringify(o)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, ""); return `${b({ alg: "ES256" })}.${b({ role: "authenticated", sub: "u1" })}.firma`; })();
 
 const MARIA: Utente = { id: "9a8b0000-0000-4000-8000-000000000009", email: "maria@example.invalid", verificata: true };
 function finto(o: { db?: unknown; elimina?: { message: string } | null; file?: { message: string } | null } = {}) {
   const ordine: string[] = [];
   const deps: DepsAccount = {
-    utente: (t) => Promise.resolve(t === "buono" ? MARIA : null),
+    utente: (t) => Promise.resolve(t === BUONO ? MARIA : null),
     rpc: (fn, args) => { ordine.push(fn + ":" + String(args.p_uid)); return Promise.resolve({ data: o.db ?? { ok: true, disdette: 1, anonimizzate: 2 }, error: null }); },
     elimina: (uid) => { ordine.push("elimina:" + uid); return Promise.resolve({ error: o.elimina ?? null }); },
     fileUtente: (uid) => { ordine.push("file:" + uid); return Promise.resolve({ error: o.file ?? null }); },
@@ -15,7 +16,7 @@ function finto(o: { db?: unknown; elimina?: { message: string } | null; file?: {
   };
   return { deps, ordine };
 }
-const req = (body: unknown, tok: string | null = "buono", method = "POST") => new Request("http://x/functions/v1/bgl-account", {
+const req = (body: unknown, tok: string | null = BUONO, method = "POST") => new Request("http://x/functions/v1/bgl-account", {
   method, body: method === "POST" ? JSON.stringify(body) : undefined,
   headers: { "content-type": "application/json", origin: "https://stageplot.it", ...(tok ? { authorization: "Bearer " + tok } : {}) } });
 
@@ -36,7 +37,7 @@ Deno.test("elimina: un account che usa StagePlot non si cancella da qui (409) e 
 Deno.test("elimina: senza token 401; azione sbagliata 400; GET 405; Admin API giù 500", async () => {
   assertEquals((await gestisciAccount(req({ azione: "elimina" }, null), finto().deps)).status, 401);
   assertEquals((await gestisciAccount(req({ azione: "cancella-tutto" }), finto().deps)).status, 400);
-  assertEquals((await gestisciAccount(req(null, "buono", "GET"), finto().deps)).status, 405);
+  assertEquals((await gestisciAccount(req(null, BUONO, "GET"), finto().deps)).status, 405);
   assertEquals((await gestisciAccount(req({ azione: "elimina" }), finto({ elimina: { message: "giù" } }).deps)).status, 500);
 });
 
@@ -45,4 +46,13 @@ Deno.test("elimina (B22): se i file non si tolgono l'account NON si cancella (50
   const r = await gestisciAccount(req({ azione: "elimina" }), f.deps);
   assertEquals(r.status, 500);
   assertEquals(f.ordine.some((x) => x.startsWith("elimina:")), false);
+});
+
+const OAUTH = (() => { const b = (o: unknown) => btoa(JSON.stringify(o)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, ""); return `${b({ alg: "ES256" })}.${b({ role: "authenticated", sub: "u1", client_id: "client-finto" })}.firma`; })();
+
+Deno.test("elimina (O1b): un token OAuth (client_id) non cancella nessun account: 401 chiaro, nulla di toccato", async () => {
+  const f = finto();
+  const r = await gestisciAccount(req({ azione: "elimina" }, OAUTH), f.deps);
+  assertEquals([r.status, (await r.json()).errore], [401, "token_oauth_non_ammesso"]);
+  assertEquals(f.ordine, []);
 });

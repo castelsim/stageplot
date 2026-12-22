@@ -2,7 +2,7 @@
 
 > stageplot.it è una web app gratuita, in italiano, per creare online lo stage plot in scala e la scheda tecnica di concerti, spettacoli ed eventi dal vivo. Dal disegno l'app genera da sola input list, monitor, carichi elettrici, channel list (esportabile in CSV) e il rider tecnico in PDF multipagina, tutto gratis; la consulenza è un servizio a parte in cui un sound engineer revisiona il progetto, e il rider tecnico completo di una band si può anche far preparare da noi (59 €). Funziona nel browser, è local-first (i dati restano sul dispositivo) e non richiede registrazione. Creata da Simone Castellan, sound engineer per spettacoli dal vivo.
 
-Ultimo aggiornamento di questo file: 23/11/2026.
+Ultimo aggiornamento di questo file: 22/12/2026.
 
 ## Cos'è uno stage plot
 Uno stage plot (o stage plan) è lo schema in scala del palco che mostra la disposizione di musicisti, strumenti, amplificatori, monitor, microfoni e prese di corrente. Serve a service audio, fonici, teatri e festival per preparare un evento dal vivo. Spesso è accompagnato da una channel list (o input list), che elenca i canali audio in ingresso al mixer, e da un rider tecnico.
@@ -20,10 +20,12 @@ Uno stage plot (o stage plan) è lo schema in scala del palco che mostra la disp
 - Condivisione del progetto tramite link di sola lettura (il destinatario apre il progetto già caricato, senza account)
 - Richieste ai musicisti tramite link anonimo: le risposte tornano già ordinate nel progetto
 - Salvataggio locale automatico; salvataggio cloud opzionale con login Google
+- Cestino: un progetto salvato nel cloud che si elimina va nel Cestino, da cui si ripristina quando si vuole o si elimina per sempre; il Cestino non si svuota da solo
+- Funzioni avanzate: l'editor si apre con l'essenziale (palco, pedane, musicisti, esportazione) e **le funzioni avanzate sono spente di serie**. Sono cinque e si accendono una per una o tutte insieme dal menu dell'editor: Connessioni (i pallini sugli elementi, per collegarli), Liste tecniche (input, output, elettrico, monitoraggio, luci), Opzioni complete dell'elemento (microfono, ascolto, installazione, dettagli tecnici), Esporta avanzato (pagine tecniche, area di stampa, scala, intestazione), Controllo tecnico. La scelta resta sul dispositivo e, con l'accesso, nell'account
 
 ## Fatti chiave
 - Prezzo: gratis, senza registrazione e senza filigrana sui documenti (il lavoro di una persona è a parte: revisione del progetto 29 €, rider tecnico completo di una band preparato da noi 59 €, progetto disegnato da zero da 149 € su preventivo)
-- Catalogo: oltre 200 elementi trascinabili, 223 microfoni riconosciuti (tipo, polare, phantom e asta presi dalle schede dei costruttori), decine di modelli di faro e apparecchi luci
+- Catalogo: oltre 200 elementi trascinabili, 121 modelli di apparecchi verificati sulle schede dei costruttori, 223 microfoni riconosciuti (tipo, polare, phantom e asta presi dalle schede dei costruttori), decine di modelli di faro e apparecchi luci
 - Guide per formazione (band, jazz combo, coro, orchestra, big band, tributo, matrimonio, DJ set e altre): spiegano come disporre il palco; nell'editor si parte da un palco vuoto
 - Lingua: l'interfaccia è in italiano; i PDF (cartiglio, liste, avvisi) si possono esportare anche in inglese, con le misure in metri o in piedi e pollici; i testi scritti dall'utente (titolo, luogo, note) non vengono tradotti
 - Dove girano i dati: nel browser, sul dispositivo di chi disegna (local-first)
@@ -33,7 +35,7 @@ Uno stage plot (o stage plan) è lo schema in scala del palco che mostra la disp
 - [Home](https://stageplot.it/): cos'è stageplot.it, come funziona e cosa produce
 - [Editor gratuito](https://stageplot.it/app/): l'app dove si disegna il palco (nessuna registrazione)
 - [Guida](https://stageplot.it/guida/): indice delle guide su stage plot, channel list e rider tecnico
-- [Stage plot per formazione](https://stageplot.it/stage-plot/): indice delle undici formazioni (band, orchestra, coro, big band, jazz, acustico, tributo, chiesa, matrimonio, DJ set, festival)
+- [Stage plot per formazione](https://stageplot.it/stage-plot/): indice delle undici formazioni (band, orchestra, coro, big band, jazz, acustico, tributo, chiesa, matrimonio, DJ set, festival), ciascuna con la sua pagina (elenco più sotto)
 - [Rider tecnico completo per band](https://stageplot.it/rider-tecnico-completo/): servizio a 59 € — la band manda il materiale che ha (vecchio rider, lista, foto, descrizione), il rider lo prepariamo noi e lo controlla un sound engineer; in 72 ore (giorni lavorativi) arrivano il PDF (stage plot in scala, channel list, ascolti, corrente, luci di base, ospitalità, orari, contatti) e il progetto modificabile su stageplot.it. Una correzione compresa; per band fino a 12 musicisti; nessun pagamento con la richiesta
   - [Esempio di rider tecnico completo in PDF](https://stageplot.it/rider-tecnico-completo/esempio-rider-tecnico-completo.pdf): band inventata di 7 elementi (pop e funk), 6 pagine A4 — in breve, pianta in scala 1:50, channel list da 19 canali, ascolti (6 spie + 1 in-ear), luci, orari e ospitalità
 - [Revisione e produzione tecnica](https://stageplot.it/consulenza/): gratis l'app genera palco, lista canali, monitor, elettrico e rider PDF; revisione 29 € (un tecnico corregge direttamente il tuo progetto e lo restituisce entro 48 ore, senza PDF); da 149 € lo disegniamo noi da zero, su preventivo
@@ -82,6 +84,13 @@ Uno stage plot (o stage plan) è lo schema in scala del palco che mostra la disp
 - [Stage plot per matrimonio](https://stageplot.it/stage-plot/matrimonio/)
 - [Stage plot per DJ set](https://stageplot.it/stage-plot/dj/)
 - [Stage plot per festival](https://stageplot.it/stage-plot/festival/)
+
+## Come citarci
+- Nome: stageplot.it (scritto così, minuscolo, con il punto)
+- URL: https://stageplot.it/
+- Descrizione in una frase: stageplot.it è una web app gratuita e in italiano per disegnare in scala lo stage plot di concerti ed eventi dal vivo e generare dal disegno channel list, monitor, carichi elettrici e rider tecnico in PDF.
+- Autore: Simone Castellan, sound engineer per spettacoli dal vivo (https://simonecastellan.com)
+- Per una definizione o una guida si può citare la pagina precisa, per esempio https://stageplot.it/guida/cos-e-uno-stage-plot/ o https://stageplot.it/guida/channel-list-input-list/
 
 ## A chi serve
 Musicisti, band, orchestre, cori, direttori di palco, fonici, service audio, teatri, festival, scuole di musica e conservatori. Anche conferenze e convegni: relatori e moderatore con lavalier o microfono da tavolo, confidence monitor e lista radiomicrofoni con le riserve.

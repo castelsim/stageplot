@@ -3352,6 +3352,19 @@ t("lifecycle cloud: snapshot immutabile, revision guard e cambio progetto fail-c
     autosaveFlow.includes('setDocState("conflict")') &&
     autosaveFlow.includes("resolveCloudFlush(false)"),
   "una planimetria locale mancante non può propagare venue_image=null al cloud");
+  /* SALVA LEGGERO (22/12/2026): il salvataggio chiede indietro solo id e updated_at e non rimanda una planimetria invariata, nemmeno dopo un ricaricamento */
+  ok(!/\.select\(\)\.single\(\)/.test(saveFlow) && (saveFlow.match(/\.select\("id,updated_at"\)\.single\(\)/g) || []).length === 2,
+    "UPDATE e INSERT del progetto chiedono indietro solo id,updated_at (mai select(*): la riga con la planimetria è di MB)");
+  ok(/window\.__bootCloudImgSig==="string"[^;]*window\.__bootCloudId===targetId[^;]*__bootCloudSigKnown[^;]*!window\.__bootVenueUnavailable\) _lastCloudImgSig=window\.__bootCloudImgSig/.test(saveFlow) &&
+    saveFlow.indexOf("_lastCloudImgSig=window.__bootCloudImgSig") < saveFlow.indexOf("var writeImg=wasInsert"),
+    "dopo un ricaricamento la firma della planimetria del cloud si semina PRIMA di decidere se rimandarla (solo per lo stesso progetto)");
+  ok(/function setCloudImgSig\(v\)\{ _lastCloudImgSig=v; window\.__bootCloudImgSig=\(typeof v==="string"\)\?v:null; \}/.test(appjs) && !/[^\w.]_lastCloudImgSig\s*=\s*(?!v;|window\.__bootCloudImgSig)[^=]/.test(appjs.replace("var _lastCloudImgSig=null;","")),
+    "la firma del cloud si cambia solo da setCloudImgSig (RAM e slot locale restano allineati)");
+  ok(/cloudImgSig:?[^;]{0,80}typeof window\.__bootCloudImgSig==="string" && cloudId\) localDoc\._local\.cloudImgSig=window\.__bootCloudImgSig/.test(appjs) || /localDoc\._local\.cloudImgSig=window\.__bootCloudImgSig/.test(appjs),
+    "lo slot locale ricorda la firma della planimetria del cloud (cloudImgSig)");
+  ok(/window\.__bootCloudImgSig=typeof parsed\._local\.cloudImgSig==="string"/.test(appjs), "al boot la firma si rilegge dallo slot locale");
+  ok(appjs.includes('var seminaImg=typeof window.__bootCloudImgSig!=="string" && !window.__bootVenueUnavailable;') && appjs.includes("||seminaImg;") && appjs.includes("setCloudImgSig(_ri.venueSig)"),
+    "slot senza firma della planimetria (scritto dal codice di prima): al boot la firma si legge dal CLOUD, mai dal documento locale");
   /* la guardia è una funzione (uscitaDaChiedere, 13/10): si prova il comportamento, del gestore si guarda solo che la usi */
   ok(/beforeunload",function\(e\)\{[\s\S]{0,1200}?if\(!uscitaDaChiedere\(\)\) return;/.test(appjs), "il gestore di uscita usa la guardia");
   {
@@ -20747,6 +20760,11 @@ const ALT = ["alternative/", "alternative/ridermaker/", "alternative/tecrider/",
 const altHtml = (rel) => readFileSync(join(root, rel, "index.html"), "utf8");
 const deEnt = (s) => s.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, "&");
 
+t("oauth: la pagina di consenso (/oauth/consent/) è nell'allowlist del deploy (senza: 404 online, trovato il 22/12/2026 dopo il merge di #359)", () => {
+  const wf = readFileSync(join(root, ".github/workflows/pages.yml"), "utf8");
+  const allow = wf.slice(wf.indexOf("rsync -a"), wf.indexOf("./_site/"));
+  ok(/\boauth\b/.test(allow), "la cartella oauth non è nell'allowlist del deploy");
+});
 t("alternative: pubblicate dal deploy, in sitemap, in llms.txt e agganciate a pagine sorelle", () => {
   const wf = readFileSync(join(root, ".github/workflows/pages.yml"), "utf8");
   const allow = wf.slice(wf.indexOf("rsync -a"), wf.indexOf("./_site/"));
@@ -20947,6 +20965,20 @@ t("la landing mostra il prodotto vero, e il prodotto vero arriva in produzione",
 
 
 
+/* 22/12/2026, lotto «landing migliora»: la home porta nel corpo (non solo nel piè) i link alle pagine per formazione e un
+   elenco leggibile di ciò che l'editor fa; l'apertura ha il foglio vero accanto al testo sul computer; i bersagli di tocco
+   dei link ripetuti sono da 44 px. */
+t("la home: link alle formazioni nel corpo, elenco «cosa trovi», hero a due colonne e bersagli da 44 px", () => {
+  const corpo = landing.slice(landing.indexOf("<main"), landing.indexOf("</main>"));
+  const dirs = readdirSync(join(root, "stage-plot"), { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(join(root, "stage-plot", d.name, "index.html"))).map((d) => d.name);
+  ok(dirs.length >= 10, "ci sono le pagine per formazione: " + dirs.length);
+  for (const d of dirs) ok(corpo.indexOf('href="/stage-plot/' + d + '/"') > -1, "il corpo della home linka /stage-plot/" + d + "/ (non solo il piè)");
+  eq((corpo.match(/<ul class="cose">[\s\S]*?<\/ul>/) || [""])[0].match(/<li>/g).length, 6, "l'elenco «Cosa trovi nell'editor» ha sei voci");
+  ok(/Destra e sinistra dalla platea/.test(corpo), "e dice destra/sinistra dalla platea (decisione di Simone)");
+  ok(!/\d\s?€|abbonament/i.test(corpo.slice(corpo.indexOf('class="cose"'), corpo.indexOf('id="rider"'))), "senza prezzi né abbonamenti nell'elenco");
+  ok(/@media \(min-width:1000px\)\{\s*\.hero \.wrap\{display:grid/.test(landing), "sul computer l'apertura è a due colonne: il foglio vero sta in prima schermata");
+  ok(/\.formazioni a\{[^}]*min-height:44px/.test(landing) && /summary\{[^}]*min-height:44px/.test(landing) && /footer a\{[^}]*padding-block:12px/.test(landing), "bersagli di tocco da 44 px su formazioni, domande e piè");
+});
 t("l'anteprima social è disegnata sulla landing di oggi", () => {
   /* STORIA (10/09). preview.png è l'immagine che Google, WhatsApp e i social mostrano al posto del
      sito, ed è referenziata da OGNI pagina. Era un PNG statico senza sorgente: l'8/08 qualcuno
@@ -49831,6 +49863,18 @@ t("Lotto 6 Cestino: OGNI update su stageplot_projects (salvataggio, titolo, lucc
   ok(/select\("id,updated_at,deleted_at(?:,data,venue_image,title,is_locked)?"\)\.eq\("id",targetId\)/.test(appjs) && /chk\.data\.deleted_at\)\{ staccaCestinato\(targetId\)/.test(appjs), "il ramo «zero righe» guarda deleted_at");
   ok(/updated_at,is_locked,deleted_at/.test(appjs) && /r\.data\.deleted_at\)\{ exitConflict\(\); staccaCestinato/.test(appjs), "avvio e «Carica la versione più recente» guardano deleted_at (D5)");
 });
+t("Cestino non rinasce (21/12): lo stacco lascia un marcatore DUREVOLE nel documento locale, letto al boot, che blocca l'INSERT anche dopo la chiusura della scheda", () => {
+  ok(/localDoc\._local\.cestinoId=_cz/.test(appjs), "persistLocalState scrive _local.cestinoId");
+  ok(/window\.__bootCestinoId=\(typeof parsed\._local\.cestinoId==="string"/.test(appjs), "load() legge _local.cestinoId");
+  ok(/cloudCestinoDoc=\(window\.__bootCestinoId\?\{id:window\.__bootCestinoId/.test(appjs), "al boot lo stato «nel Cestino» riparte dal marcatore");
+  const dn = appjs.slice(appjs.indexOf("function documentoNelCestino"), appjs.indexOf("function documentoNelCestino") + 500);
+  ok(dn.indexOf("cloudCestinoDoc={id:id") > 0 && dn.indexOf("persistLocalState()") > dn.indexOf("cloudCestinoDoc={id:id"), "il marcatore si persiste DOPO aver impostato lo stato (non prima)");
+  ok(/cestinoId: function\(\)\{ return cestinoDocAttivo\(\)/.test(appjs), "window.__cloud.cestinoId esposto");
+  ok(/r\.data && !r\.data\.deleted_at\)\{ cestinoRipristinatoAltrove\(cid\)/.test(appjs), "C1: ripristinato altrove alla riapertura → niente barra, si riapre il progetto");
+  ok(/else if\(cestinoDocAttivo\(\) && cloudCestinoDoc\.id===id\) cestinoRipristinatoAltrove\(id\)/.test(appjs), "C1: ripristino dall'elenco del progetto di cui il documento è staccato");
+  ok(/window\.__bootCestinoId=null;\s*\n?\s*window\.__bootCloudSig=null/.test(appjs), "detachCloudDoc azzera __bootCestinoId");
+  ok(/if\(cestinoDocAttivo\(\)\)\{[\s\S]{0,400}select\("id,deleted_at"\)\.eq\("id",cid\)[\s\S]{0,600}cestinoBarraMostra\(\)/.test(appjs), "la riconciliazione al boot mostra la barra senza autosave");
+});
 t("Lotto 6 Cestino (D1): dopo lo stacco l'autosave NON fa INSERT; la barra offre Ripristina o «Continua come progetto nuovo»", () => {
   const sp = appjs.slice(appjs.indexOf("function saveProject(onSaved, silent, lockHeld)") >= 0 ? appjs.indexOf("function saveProject(onSaved, silent, lockHeld)") : appjs.indexOf("function saveProject("), appjs.indexOf("function saveProject(") + 20000);
   const iG = sp.indexOf("cestinoDocAttivo()"), iIns = sp.indexOf('sb.from("stageplot_projects").insert({ user_id:targetUserId');
@@ -49841,7 +49885,7 @@ t("Lotto 6 Cestino (D1): dopo lo stacco l'autosave NON fa INSERT; la barra offre
   ok(/detachCloudDoc\(\)/.test(fn) && /cloudCestinoDoc=\{id:id, epoch:/.test(fn) && /cestinoBarraMostra\(\)/.test(fn), "documentoNelCestino: stacca, segna lo stato, mostra la barra");
   ok(/cestinaProgetto[\s\S]{0,2500}documentoNelCestino\(id,/.test(appjs.slice(appjs.indexOf("function cestinaProgetto(id)"))), "il progetto aperto cestinato dall'elenco passa dallo stato");
   ok(/function cestinoDocAttivo\(\)\{ return !!cloudCestinoDoc && cloudCestinoDoc\.epoch===\(window\.__docEpoch\|\|0\); \}/.test(appjs), "lo stato vale per l'epoca del documento (Nuovo/Apri lo spengono)");
-  ok(/id="cbcRipristina"/.test(appjs) && /id="cbcNuovo"/.test(appjs) && /cloudCestinoDoc=null; cestinoBarraTogli\(\);\s*if\(window\.scheduleCloudAutosave\)/.test(appjs), "l'INSERT parte solo da «Continua come progetto nuovo»");
+  ok(/id="cbcRipristina"/.test(appjs) && /id="cbcNuovo"/.test(appjs) && /cloudCestinoDoc=null; cestinoBarraTogli\(\);[^\n]*\s*if\(window\.scheduleCloudAutosave\)/.test(appjs), "l'INSERT parte solo da «Continua come progetto nuovo»");
 });
 t("Lotto 6 Cestino (D2, D3): il singolo ripete la guardia del lucchetto nella query; «per sempre» controlla le righe", () => {
   const dp = appjs.slice(appjs.indexOf("function cestinaProgetto(id)"), appjs.indexOf("function cestinaProgetto(id)") + 1500);
@@ -50487,7 +50531,7 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
    uscire con tipo, posizione e misure invariati: è questo test, non un'ipotesi, a dire che il formato è quello vero. */
 {
   const mcpTipi = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/mcp-tipi.json"), "utf8")).tipi;
-  const chiaviMcp = Object.keys(mcpTipi);
+  const chiaviMcp = Object.keys(mcpTipi).filter((k) => !mcpTipi[k].speciale);   /* la zona microfonica (poligono) ha il suo test, più sotto */
   /* una richiesta per tipo (misure di serie), più una per tipo con sedia e leggio dove il catalogo li ammette */
   const palco = { w: 3000, d: 3000 };
   const richiesta = (k, extra) => ({ titolo: "Prova " + k, palco, elementi: [{ tipo: k, x: 1500, y: 1500, rot: 90, ...extra }] });
@@ -50509,7 +50553,9 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
       ok(mcpTipi[k].serie && mcpTipi[k].serie.w > 0 && mcpTipi[k].serie.d > 0, k + ": mancano le misure di serie");
     }
     for (const k of ["vlnpost", "violapost", "violoncello", "cantante", "wedge", "astamic", "leggio", "sedia", "pedana", "tromba"]) ok(mcpTipi[k], "manca nel catalogo: " + k);
-    for (const k of ["batteria", "timpani", "miczone", "dimono", "pedanaarco", "custshape", "vln1x2", "tastiera", "stagepiano", "grancoda"]) ok(!mcpTipi[k], "non deve stare nella v1: " + k);
+    for (const k of ["pedanaarco", "custshape", "vln1x2"]) ok(!mcpTipi[k], "non deve stare nel catalogo: " + k);
+    /* L4d1 (21/12/2026): i tipi composti entrano uno per volta, con le misure dei motori */
+    for (const k of ["batteria", "timpani", "percussioni", "arpa", "grancoda", "stagepiano", "tastiera", "gtstand", "bassstand", "schermo", "miczone", "dimono", "scala", "forma"]) ok(mcpTipi[k], "manca nel catalogo L4d1: " + k);
   });
   t("MCP · SCHEMA_APP del costruttore = SCHEMA_VERSION dell'app (se l'app cambia versione il costruttore va riletto)", () => {
     const src = readFileSync(join(root, "supabase/functions/_shared/mcp-documento.ts"), "utf8");
@@ -50537,7 +50583,7 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
       let p;
       try { p = A.prepareDoc(JSON.parse(JSON.stringify(e.documento))); } catch (err) { throw new Error(k + ": prepareDoc ha rifiutato: " + err.message); }
       const st = p.variants[0].state, it = st.items;
-      eq(it.length, 1, k + ": l'elemento è stato scartato dai motori");
+      eq(it.length, mcpTipi[k].di ? 2 : 1, k + ": l'elemento (o la sua DI box) è stato scartato dai motori");
       eq([it[0].type, it[0].x, it[0].y, it[0].rot, it[0].w, it[0].d], [k, 1500, 1500, 90, mcpTipi[k].serie.w, mcpTipi[k].serie.d], k + ": cambiato da prepareDoc");
       eq(p.variants[0].state._generatore, "mcp", k + ": il marcatore non sopravvive");
       /* un secondo giro: il documento già normalizzato resta uguale (non si «assesta» ancora) */
@@ -50545,7 +50591,9 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
       eq([n2.items[0].type, n2.items[0].x, n2.items[0].y, n2.items[0].w, n2.items[0].d], [k, 1500, 1500, mcpTipi[k].serie.w, mcpTipi[k].serie.d], k + ": cambiato da normalizeState");
       /* e coincide con ciò che sanitizeItems fa dello stesso elemento (è la strada dei link #d=) */
       const s = A.sanitizeItems(JSON.parse(JSON.stringify(e.documento.variants[0].state.items)))[0];
-      eq([s.type, s.x, s.y, s.rot, s.w, s.d], [k, 1500, 1500, 90, mcpTipi[k].serie.w, mcpTipi[k].serie.d], k + ": sanitizeItems lo cambia");
+      /* i tipi illustrati (L4d1) hanno le misure dell'illustrazione: questo sandbox non ha icons.js, qui sanitizeItems ricava quelle nude del tipo */
+      const nude = A.TYPES[k].w === mcpTipi[k].serie.w && A.TYPES[k].d === mcpTipi[k].serie.d;
+      eq(nude ? [s.type, s.x, s.y, s.rot, s.w, s.d] : [s.type, s.x, s.y, s.rot], nude ? [k, 1500, 1500, 90, mcpTipi[k].serie.w, mcpTipi[k].serie.d] : [k, 1500, 1500, 90], k + ": sanitizeItems lo cambia");
     });
   });
   t("MCP · con sedia e leggio accesi (dove il catalogo li ammette) i motori tengono tipo e posizione, e le opzioni", () => {
@@ -50556,11 +50604,156 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
       ok(e.ok, k + ": " + JSON.stringify(e));
       const p = A.prepareDoc(JSON.parse(JSON.stringify(e.documento)));
       const it = p.variants[0].state.items;
-      eq(it.length, 1, k + ": scartato");
+      eq(it.length, mcpTipi[k].di ? 2 : 1, k + ": scartato");
       eq([it[0].type, it[0].x, it[0].y], [k, 1500, 1500], k + ": spostato dai motori");
       const vuole = mcpTipi[k].opzioni;
       for (const o of ["sedia", "leggio"]) if (vuole.includes(o)) ok(it[0][o] === true, k + ": l'opzione " + o + " si è persa");
     });
+  });
+  /* ── L4d1 (21/12/2026): tipi composti. Ogni combinazione di opzioni e parti che il catalogo ammette, dal costruttore ai motori veri ── */
+  const composti = chiaviMcp.filter((k) => mcpTipi[k].misure || mcpTipi[k].parti);
+  const richiesteCombinazioni = [];   /* {k, chiave, extra, attese:[w,d]} */
+  for (const k of composti) {
+    const e = mcpTipi[k];
+    if (e.misure) for (const [chiave, dims] of Object.entries(e.misure.tab)) {
+      const extra = Object.fromEntries(e.misure.chiavi.map((f, i) => [f, chiave[i] === "1"]));
+      richiesteCombinazioni.push({ k, chiave, extra, attese: dims });
+    }
+    if (e.parti) for (const [chiave, dims] of Object.entries(e.parti.tab)) {
+      const vals = chiave.split(",");
+      const parti = {};
+      e.parti.chiavi.forEach((c, i) => { const ct = e.parti.controlli.find((x) => x.chiave === c); parti[c] = ct.tipo === "toggle" ? vals[i] === "1" : ct.tipo === "count" ? Number(vals[i]) : vals[i]; });
+      richiesteCombinazioni.push({ k, chiave, extra: { parti }, attese: dims });
+    }
+  }
+  t("MCP · L4d1: i tipi composti del catalogo ci sono (parti e opzioni), con misure per ogni combinazione", () => {
+    for (const k of ["batteria", "timpani", "percussioni", "cajonpost"]) ok(mcpTipi[k] && mcpTipi[k].parti, k + ": senza parti");
+    /* C1 (rilettura PR #352): l'apertura dell'app NON allunga con la pedaliera (87 cm, non 150): la tabella `misure` viene dall'apertura vera, quindi qui non c'è */
+    for (const k of ["gtstand", "gtacustica", "bassstand"]) ok(mcpTipi[k].opzioni.includes("pedaliera") && !mcpTipi[k].misure, k + ": la pedaliera non deve cambiare le misure del catalogo");
+    for (const k of ["stagepiano", "tastiera", "gtacustica", "bassstand"]) ok(mcpTipi[k].di, k + ": senza la sua DI box");
+    ok(richiesteCombinazioni.length > 1000, "poche combinazioni: " + richiesteCombinazioni.length);
+  });
+  t("MCP · L4d1: ogni combinazione di parti e opzioni passa da prepareDoc e normalizeState con le MISURE e le parti invariate", () => {
+    const es = costruisci(richiesteCombinazioni.map((r) => richiesta(r.k, r.extra)));
+    if (!es) return;
+    es.forEach((e, i) => {
+      const r = richiesteCombinazioni[i], k = r.k;
+      ok(e.ok, k + " " + r.chiave + ": rifiutato " + JSON.stringify(e));
+      eq([e.documento.variants[0].state.items[0].w, e.documento.variants[0].state.items[0].d], r.attese, k + " " + r.chiave + ": misure del costruttore");
+      const p = A.prepareDoc(JSON.parse(JSON.stringify(e.documento)));
+      const it = p.variants[0].state.items[0];
+      eq([it.type, it.x, it.y, it.w, it.d], [k, 1500, 1500, ...r.attese], k + " " + r.chiave + ": i motori cambiano tipo, posizione o misure");
+      if (r.extra.parti) eq(it.parts, e.documento.variants[0].state.items[0].parts, k + " " + r.chiave + ": parti cambiate dai motori");
+      const n2 = A.normalizeState(JSON.parse(JSON.stringify(p.variants[0].state))).items[0];
+      eq([n2.w, n2.d], r.attese, k + " " + r.chiave + ": normalizeState cambia le misure");
+      for (const f of Object.keys(r.extra)) if (f !== "parti") eq(it[f], r.extra[f], k + " " + r.chiave + ": opzione " + f + " persa");
+    });
+  });
+  /* C1 (rilettura PR #352, 22/12/2026): per i tipi ILLUSTRATI le misure dipendono dalle icone. Qui le icone vere sono caricate (come nell'editor)
+     e ogni combinazione delle opzioni (sedia, leggio, ampli, pedaliera, panca) deve aprirsi con le STESSE misure scritte dal costruttore. */
+  t("MCP · L4d1: tipi illustrati, ogni combinazione di opzioni si apre con le icone vere alle misure del costruttore", () => {
+    const L = iconeVere();
+    const richieste = [], voci = [];
+    for (const k of chiaviMcp.filter((x) => (mcpTipi[x].opzioni || []).length && ["arpa", "grancoda", "mezzacoda", "pianoverticale", "stagepiano", "tastiera", "gtstand", "gtacustica", "bassstand"].includes(x))) {
+      const op = mcpTipi[k].opzioni.filter((o) => ["sedia", "leggio", "ampli", "pedaliera", "panca"].includes(o));
+      for (let m = 0; m < (1 << op.length); m++) { const extra = Object.fromEntries(op.map((o, i) => [o, !!(m & (1 << i))])); richieste.push(richiesta(k, extra)); voci.push({ k, extra }); }
+    }
+    ok(richieste.length >= 50, "poche combinazioni: " + richieste.length);
+    const es = costruisci(richieste);
+    if (!es) return;
+    const prima = A.LIB_ICONS; A.LIB_ICONS = L;
+    try {
+      es.forEach((e, i) => {
+        const { k, extra } = voci[i], nome = k + " " + JSON.stringify(extra);
+        ok(e.ok, nome + ": " + JSON.stringify(e));
+        const mio = e.documento.variants[0].state.items[0];
+        const it = A.prepareDoc(JSON.parse(JSON.stringify(e.documento))).variants[0].state.items[0];
+        eq([it.w, it.d], [mio.w, mio.d], nome + ": l'editor (con le icone) apre il documento a misure diverse da quelle del costruttore");
+      });
+    } finally { A.LIB_ICONS = prima; }
+  });
+  t("MCP · C2: `testo` e `podiosp` non sono nel catalogo (catalog:false nell'app); il testo libero è una forma con forma:\"testo\"", () => {
+    for (const k of ["testo", "podiosp"]) { ok(!mcpTipi[k], k + ": nell'app non si crea più, non deve stare nel catalogo"); ok(A.TYPES[k] && A.TYPES[k].catalog === false, k + ": catalog:false nell'app (se cambia, rivedere il catalogo)"); }
+    eq(Object.keys(mcpTipi.forma.forme), A.SHAPES.map((x) => x[0]), "le figure del catalogo sono quelle dell'app");
+    const tmpl = readFileSync(join(root, "index.template.html"), "utf8");
+    ok(tmpl.includes('addItem("forma", {shape:"testo", w:200, d:70})') && mcpTipi.forma.forme.testo.join("×") === "200×70", "misure del testo libero come nell'app");
+    const es = costruisci([
+      richiesta("forma", { forma: "testo", etichetta: "Ingresso artisti" }),
+      richiesta("forma", { forma: "circle", w: 100, d: 100 }),
+      richiesta("forma", { forma: "triangolo" }),
+      richiesta("testo", {}),
+      richiesta("podiosp", {}),
+      richiesta("pedana", { forma: "testo" }),
+    ]);
+    if (!es) return;
+    ok(es[0].ok && es[1].ok, JSON.stringify(es[0]));
+    const t0 = es[0].documento.variants[0].state.items[0];
+    eq([t0.type, t0.shape, t0.w, t0.d, t0.label], ["forma", "testo", 200, 70, "Ingresso artisti"], "il testo libero nasce come l'app lo crea");
+    const p = A.prepareDoc(JSON.parse(JSON.stringify(es[0].documento))).variants[0].state.items[0];
+    eq([p.type, p.shape, p.w, p.d, p.label], ["forma", "testo", 200, 70, "Ingresso artisti"], "l'editor lo riapre uguale");
+    const c0 = es[1].documento.variants[0].state.items[0];
+    eq([c0.shape, c0.w, c0.d], ["circle", 100, 100], "cerchio");
+    ok(!es[2].ok && /forma deve essere una fra/.test(es[2].dettagli.join()), "figura sconosciuta rifiutata");
+    ok(!es[3].ok && !es[4].ok, "testo e podiosp sono tipi sconosciuti");
+    ok(es[5].ok && es[5].avvisi.some((a) => /non ha figure/.test(a)) && es[5].documento.variants[0].state.items[0].shape === undefined, "`forma` su un tipo senza figure: avviso e niente shape");
+  });
+  t("MCP · L4d1: la DI box dello strumento è un elemento legato (diFor/diId), sopravvive ai motori e si può togliere", () => {
+    const conDi = chiaviMcp.filter((k) => mcpTipi[k].di);
+    const es = costruisci([...conDi.map((k) => richiesta(k)), ...conDi.map((k) => richiesta(k, { di: false }))]);
+    if (!es) return;
+    conDi.forEach((k, i) => {
+      const a = es[i], b = es[i + conDi.length];
+      ok(a.ok && b.ok, k + ": " + JSON.stringify(a.dettagli || b.dettagli));
+      const iA = a.documento.variants[0].state.items;
+      eq(iA.map((x) => x.type), [k, "dimono"], k + ": strumento e DI");
+      eq([iA[0].diId, iA[1].diFor], [iA[1].id, iA[0].id], k + ": legame DI");
+      ok(iA[1].x >= 0 && iA[1].x <= 3000 && iA[1].y >= 0 && iA[1].y <= 3000, k + ": DI fuori dal palco");
+      eq(iA[1].label, "DI 1", k + ": nome della DI");
+      const p = A.prepareDoc(JSON.parse(JSON.stringify(a.documento))).variants[0].state.items;
+      eq(p.map((x) => x.type), [k, "dimono"], k + ": i motori perdono la DI");
+      eq([p[0].diId, p[1].diFor, p[1].w, p[1].d], [p[1].id, p[0].id, mcpTipi[k].di.w, mcpTipi[k].di.d], k + ": legame o misure della DI cambiati dai motori");
+      eq(b.documento.variants[0].state.items.map((x) => x.type), [k], k + ": di:false lascia la DI");
+      ok(b.documento.variants[0].state.items[0].diId === undefined, k + ": diId senza DI");
+    });
+  });
+  t("MCP · L4d1: la zona microfonica (miczone) è identica a quella che disegna l'app attorno alle stesse postazioni", () => {
+    const quartetto = [["vlnpost", 800, 600, 190], ["vlnpost", 950, 600, 170], ["violapost", 1100, 620, 150], ["violoncello", 1250, 650, 130]];
+    const elementi = quartetto.map(([tipo, x, y, rot]) => ({ tipo, x, y, rot, sedia: true, leggio: true }));
+    const r = costruisci([{ titolo: "Zona", palco: { w: 2000, d: 1500 }, elementi: [...elementi, { tipo: "miczone", intorno: [0, 1, 2, 3], etichetta: "Archi" }, { tipo: "miczone", punti: [[300, 300], [500, 300], [500, 500], [300, 500]] }] }]);
+    if (!r) return;
+    ok(r[0].ok, JSON.stringify(r[0]));
+    const itC = r[0].documento.variants[0].state.items;
+    const zone = itC.filter((x) => x.type === "miczone");
+    eq(zone.length, 2, "due zone");
+    /* gold: la forma dell'app attorno agli stessi elementi */
+    const veri = itC.filter((x) => x.type !== "miczone");
+    const app = A.miczoneShapeFromItems(veri, 25);
+    eq([zone[0].x, zone[0].y, zone[0].pts], [app.x, app.y, app.pts], "forma diversa da quella dell'app");
+    const bb = A.polyBBox(zone[0].pts);
+    eq([zone[0].w, zone[0].d], [Math.round(bb.w), Math.round(bb.d)], "w e d = bbox dei punti");
+    ok(zone[0].zcol && zone[1].zcol && zone[0].zcol !== zone[1].zcol, "colori diversi per zona");
+    eq(zone[0].label, "Archi", "etichetta");
+    const p = A.prepareDoc(JSON.parse(JSON.stringify(r[0].documento))).variants[0].state.items.filter((x) => x.type === "miczone");
+    eq(p.length, 2, "i motori scartano una zona");
+    eq(p.map((z) => [z.x, z.y, z.pts, z.w, z.d, z.zcol]), zone.map((z) => [z.x, z.y, z.pts, z.w, z.d, z.zcol]), "i motori cambiano la zona");
+    const n2 = A.normalizeState(JSON.parse(JSON.stringify(A.prepareDoc(JSON.parse(JSON.stringify(r[0].documento))).variants[0].state))).items.filter((x) => x.type === "miczone");
+    eq(n2.map((z) => [z.x, z.y, z.pts]), zone.map((z) => [z.x, z.y, z.pts]), "normalizeState cambia la zona");
+  });
+  t("MCP · L4d1: rifiuti dei tipi nuovi (parti sconosciute o fuori misura, zona con punti fuori, intorno a un elemento che non c'è)", () => {
+    const palco2 = { w: 1000, d: 800 };
+    const rif = (el) => ({ titolo: "x", palco: palco2, elementi: el });
+    const prove = [
+      rif([{ tipo: "batteria", x: 500, y: 400, parti: { toms: 9 } }]),
+      rif([{ tipo: "batteria", x: 500, y: 400, parti: { piattoni: true } }]),
+      rif([{ tipo: "timpani", x: 500, y: 400, parti: { layout: "cerchio" } }]),
+      rif([{ tipo: "miczone", punti: [[100, 100], [2000, 100], [500, 500]] }]),
+      rif([{ tipo: "miczone", punti: [[100, 100], [200, 200], [300, 300]] }]),
+      rif([{ tipo: "miczone", intorno: [3] }]),
+      rif([{ tipo: "miczone" }]),
+    ];
+    const r = costruisci(prove);
+    if (!r) return;
+    r.forEach((e, i) => ok(!e.ok, "prova " + i + " doveva essere rifiutata: " + JSON.stringify(e).slice(0, 200)));
   });
   t("MCP · un progetto intero (quartetto d'archi con leggii, band con spie) si apre e conserva ogni elemento", () => {
     const quartetto = { titolo: "Quartetto", palco: { w: 1000, d: 800 }, elementi: [
@@ -50592,6 +50785,200 @@ t("MCP: gli import npm: della funzione mcp sono a versione esatta (niente ^ ~ *)
   }
   ok(trovati >= 2, "attesi almeno 2 import npm: (SDK MCP e zod), trovati " + trovati);
 });
+
+/* ---- MCP lotto 2, D5 (rilettura PR #347, 21/12/2026): se si revoca la chiave appena generata, il riquadro «La tua chiave» si svuota ----
+   `agenteDopoRevoca(box, id)` è la funzione dell'editor; `box` qui è un finto #agChiave con le sole due cose che l'editor usa. */
+{
+  const finto = (id, html = "<input value='spk_…'>") => { const at = id == null ? {} : { "data-chiave-id": String(id) };
+    return { innerHTML: html, getAttribute: (k) => (k in at ? at[k] : null), removeAttribute: (k) => { delete at[k]; }, _at: at }; };
+  t("MCP D5 · revocando la chiave mostrata il riquadro si svuota (chiave e comando spariscono) e l'attributo si toglie", () => {
+    const b = finto("c-1");
+    eq(A.agenteDopoRevoca(b, "c-1"), true, "ha svuotato");
+    eq([b.innerHTML, "data-chiave-id" in b._at], ["", false], "box dopo la revoca");
+  });
+  t("MCP D5 · revocando un'ALTRA chiave, o senza riquadro aperto, il riquadro non si tocca", () => {
+    const b = finto("c-1");
+    eq(A.agenteDopoRevoca(b, "c-2"), false, "altra chiave");
+    eq(b.innerHTML, "<input value='spk_…'>", "intatto");
+    eq(A.agenteDopoRevoca(finto(null, ""), "c-1"), false, "riquadro senza chiave");
+    eq(A.agenteDopoRevoca(null, "c-1"), false, "nessun box");
+    eq(A.agenteDopoRevoca(finto(null), undefined), false, "id mancante contro attributo mancante");
+  });
+  t("MCP D5 · collegamento: «Genera» ricorda quale chiave mostra e la revoca riuscita chiama agenteDopoRevoca", () => {
+    const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+    const gen = tpl.slice(tpl.indexOf("function agenteGenera()"), tpl.indexOf("function rubPaintRows()"));
+    ok(/box\.setAttribute\("data-chiave-id",\s*String\(r\.id\)\)/.test(gen), "agenteGenera non segna l'id della chiave mostrata");
+    const dis = tpl.slice(tpl.indexOf("function agenteDisegnaElenco()"), tpl.indexOf("function agenteDopoRevoca("));
+    ok(/if\(r&&r\.ok\)\{\s*agenteDopoRevoca\(document\.getElementById\("agChiave"\),\s*c\.id\)/.test(dis), "la revoca riuscita non chiama agenteDopoRevoca");
+  });
+}
+
+/* ---- MCP O2, C2 (rilettura PR #359, 22/12/2026): server OAuth spento = «App collegate» nascosta, nessun errore rosso ---- */
+{
+  t("MCP O2 C2 · 404 / feature_disabled = «spento» (sezione nascosta); rete e 5xx = «errore»; ok = elenco", () => {
+    eq(A.agenteEsitoGrants({ data: null, error: { status: 404, code: "feature_disabled" } }).stato, "spento", "404");
+    eq(A.agenteEsitoGrants({ data: null, error: { code: "feature_disabled" } }).stato, "spento", "solo codice");
+    eq(A.agenteEsitoGrants({ data: null, error: { status: 500 } }).stato, "errore", "5xx");
+    eq(A.agenteEsitoGrants({ data: null, error: { message: "Failed to fetch" } }).stato, "errore", "rete");
+    eq(A.agenteEsitoGrants({ data: [{ client: { id: "c1", name: "Claude" }, granted_at: "2026-12-20" }] }).righe.map((x) => x.nome), ["Claude"], "elenco");
+    eq(A.agenteEsitoGrants({ data: {} }).stato, "errore", "forma imprevista");
+  });
+  t("MCP O2 C2 · collegamento: lo stato «spento» nasconde #agAppSez e la finestra parte con la sezione nascosta", () => {
+    const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+    const dis = tpl.slice(tpl.indexOf("function agenteDisegnaApp()"), tpl.indexOf("function agenteDopoRevoca("));
+    ok(/stato==="spento"\)\{\s*if\(sez\) sez\.style\.display="none"/.test(dis), "agenteDisegnaApp non nasconde con «spento»");
+    ok(/id="agAppSez" style="display:none"/.test(tpl), "la sezione non parte nascosta");
+    ok(/appCollegate:function\(cb\)\{\s*if\(!sb[^\n]*cb\(null,"spento"\)/.test(tpl), "senza API OAuth non è «spento»");
+  });
+}
+
+/* ===== llms.txt (22/12/2026): scheda «Come citarci», sezioni nuove, numero di modelli vero, niente connettore ===== */
+console.log("\nllms.txt (22/12/2026):");
+t("llms.txt: «Come citarci» (nome, URL, autore, nessun prezzo), Cestino, Funzioni avanzate spente, niente Orchestre (nascosta), niente connettore/OAuth", () => {
+  const l = readFileSync(join(root, "llms.txt"), "utf8");
+  const sez = (l.split(/^## Come citarci\s*$/m)[1] || "").split(/^## /m)[0];
+  ok(sez.includes("stageplot.it") && sez.includes("https://stageplot.it/") && sez.includes("Simone Castellan"), "Come citarci: nome, URL, autore");
+  ok(!/€/.test(sez), "Come citarci: nessun prezzo");
+  ok(!/mcp|oauth|connettore/i.test(l), "il connettore non è ancora annunciato");
+  for (const k of ["Cestino", "Funzioni avanzate", "spente di serie"]) ok(l.includes(k), "manca: " + k);
+  ok(!/\/orchestre\//i.test(l) && !l.includes("Orchestre ("), "llms.txt non deve citare l'app Orchestre (tenuta nascosta, decisione 22/12)");
+});
+t("llms.txt: il numero di modelli verificati è quello del catalogo (come la fascia della landing)", () => {
+  const n = contaModelli(readFileSync(join(root, "src", "catalogo-pro.js"), "utf8"));
+  ok(Number.isInteger(n) && n > 0, "conteggio del catalogo");
+  const m = readFileSync(join(root, "llms.txt"), "utf8").match(/\b(\d+) modelli di apparecchi verificati/);
+  ok(m && Number(m[1]) === n, "llms.txt dice " + (m && m[1]) + ", il catalogo " + n);
+});
+
+/* ───────── Server MCP, lotto 4b (22/12/2026): i controlli di mestiere stanno d'accordo con i motori dell'app ─────────
+   Le tabelle (categoria, misure, davanti, sedute) sono GENERATE dall'app (`scripts/mcp-controlli.mjs`); qui si prova che siano
+   davvero quelle dei motori, che i gruppi di tipi nominati nel modulo esistano, e che sui progetti veri (collaudo + esemplari
+   anonimi) i controlli, letti come «progetto già esistente», non diano nessun errore: se ne esce uno si corregge soglia o regola. */
+{
+  const tabCtl = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/mcp-controlli-tabelle.json"), "utf8")).tipi;
+  t("MCP L4b · le tabelle dei controlli coincidono con i motori: ogni tipo ha misure e «davanti» di orientBase", () => {
+    const chiavi = Object.keys(A.TYPES);
+    eq(Object.keys(tabCtl).length, chiavi.length, "tipi nelle tabelle e nell'app");
+    for (const k of chiavi) {
+      const r = tabCtl[k]; ok(r, k + ": manca nelle tabelle");
+      eq(r.cat, A.TYPES[k].cat, k + ": categoria");
+      ok(Number.isFinite(r.w) && Number.isFinite(r.d), k + ": misure");
+    }
+    /* il «davanti» del direttore, del violino, della coppia stereo e della spia sono quelli dei motori */
+    eq(tabCtl.direttore.dav, [0, -1], "direttore"); eq(tabCtl.vlnpost.dav, [0, 1], "violino"); eq(tabCtl.coppiast.dav, [0, -1], "coppia stereo"); eq(tabCtl.wedge.dav, [0, -1], "wedge");
+  });
+  t("MCP L4b · i gruppi di tipi del modulo dei controlli esistono tutti in TYPES", () => {
+    const src = readFileSync(join(root, "supabase/functions/_shared/mcp-controlli.ts"), "utf8");
+    const g = src.slice(src.indexOf("export const GRUPPI"), src.indexOf("const IN = "));
+    /* i nomi di gruppo (chiavi) non sono tipi: restano solo i valori tra parentesi quadre */
+    const valori = [...g.matchAll(/\[([^\]]*)\]/g)].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]));
+    ok(valori.length > 30, "tipi nei gruppi: " + valori.length);
+    for (const k of valori) ok(A.TYPES[k], "tipo del gruppo che non esiste nell'app: " + k);
+  });
+  t("MCP L4b · progetti veri (collaudo + esemplari anonimi): nessun errore come «progetto esistente»; `_controllo` sopravvive ai motori", () => {
+    const dirs = [];
+    for (let d = root, i = 0; i < 8; i++, d = dirname(d)) {
+      if (existsSync(join(d, "collaudo", "progetti"))) dirs.push(join(d, "collaudo", "progetti"));
+      if (existsSync(join(d, "stageplot-assistant", "esemplari", "_anonimi"))) dirs.push(join(d, "stageplot-assistant", "esemplari", "_anonimi"));
+    }
+    if (!dirs.length) { console.log("      (cartelle private assenti: saltato, come in CI)"); return; }
+    const ingressi = [], nomi = [];
+    for (const dir of dirs) for (const f of readdirSync(dir).filter((n) => n.endsWith(".json") && n !== "CORRISPONDENZA.json").sort()) {
+      const d = JSON.parse(readFileSync(join(dir, f), "utf8"));
+      for (const v of (d.variants || [{ id: "-", state: d }])) {
+        const st = v.state; if (!st || !st.stage) continue;
+        ingressi.push({ palco: { w: st.stage.w, d: st.stage.d, blocks: (st.stage.blocks || []).map((b) => ({ x: b.x, y: b.y, w: b.w, d: b.d })) }, items: st.items || [], modo: "esistente" });
+        nomi.push(f + ":" + v.id);
+      }
+    }
+    const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", join(root, "test/fixtures/mcp-controlla.ts")], { input: JSON.stringify(ingressi), encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    if (r.error && r.error.code === "ENOENT") { if (process.env.CI) throw new Error("deno non trovato in CI"); console.log("      (deno assente: prova saltata)"); return; }
+    if (r.status !== 0) throw new Error("deno: " + (r.stderr || "").slice(0, 400));
+    const esiti = JSON.parse(r.stdout);
+    eq(esiti.length, ingressi.length, "un esito per scena");
+    ok(esiti.length >= 35, "scene controllate: " + esiti.length);
+    esiti.forEach((c, i) => eq(c.errori.map((e) => e.id), [], nomi[i] + ": errori sui progetti veri → correggere la soglia o la regola, non il progetto"));
+    /* il marcatore `_controllo` passa da prepareDoc e normalizeState come `_generatore` */
+    const doc = { _doc: 1, _v: A.SCHEMA_VERSION, variants: [{ id: "V1", name: "V1", state: { stage: { w: 1000, d: 800, blocks: [{ x: 0, y: 0, w: 1000, d: 800 }] }, items: [], _generatore: "mcp", _controllo: { versione_regole: "x", errori: { C02: 1 }, avvisi: {} } } }] };
+    const p = A.prepareDoc(JSON.parse(JSON.stringify(doc)));
+    eq(p.variants[0].state._controllo, doc.variants[0].state._controllo, "_controllo sopravvive a prepareDoc");
+  });
+
+  /* ── correzioni della rilettura Opus del #367 (22/12/2026): i controlli, letti come li subisce un agente (modo «nuovo»), non si lamentano dei motori dell'app ── */
+  const motoriPosati = () => {
+    const A = loadApp();   /* un'app nuova: lo stato dei test precedenti (orientamenti, opzioni) non deve cambiare l'uscita dei motori */
+    const posa = (out, nome) => {
+      const m = A.measureOrchestraOut(out), fp = A.frontPad(m);
+      const W = Math.max(800, Math.ceil((2 * m.maxX + 160) / 50) * 50), D = Math.max(600, Math.ceil((-m.minY + fp + 60) / 50) * 50);
+      const C = { x: W / 2, y: D - fp }; let n = 0;
+      const items = out.map((o) => {
+        let z = A.odim(o);
+        if (o.parts && A.COMP[o.type] && A.COMP[o.type].size) { const cz = A.COMP[o.type].size({ ...o, parts: o.parts }); z = { w: cz[0], d: cz[1] }; }
+        const it = { id: "i" + (++n), type: o.type, x: Math.round(C.x + o.x), y: Math.round(C.y + o.y), rot: Math.round((o.rot || 0) / 5) * 5, w: z.w, d: z.d, label: o.label != null ? o.label : A.defaultLabel(o.type) };
+        for (const k of ["leggio", "sedia", "doppia", "sep"]) if (o[k] != null) it[k] = o[k];
+        if (o.parts) it.parts = JSON.parse(JSON.stringify(o.parts));
+        if (A.TYPES[o.type].riser) it.h = o.h != null ? o.h : (A.TYPES[o.type].h || 40);
+        return it;
+      });
+      return { nome, palco: { w: W, d: D }, items, modo: "nuovo", sovrappostiDallApp: A.assessOut(out, W, D, fp).overlaps };
+    };
+    const L = [];
+    const prova = (nome, f) => L.push(posa(f(), nome));
+    prova("quartetto", () => A.buildQuartettoOut());
+    prova("coro", () => A.buildCoroOut());
+    prova("orchestra+band", () => A.buildOrchBandOut());
+    prova("orchestra+coro", () => A.buildOrchCoroOut());
+    for (const p of A.ORCH_PRESETS) prova("orchestra:" + p.id, () => A.buildOrchestraOut(A.cloneCounts(p.counts || A.defaultOrchCounts())));
+    for (const o of [{}, { voci: 3 }]) prova("band" + JSON.stringify(o), () => A.buildBandOut(o));
+    return L;
+  };
+  const controllaTutti = (ingressi) => {
+    const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", join(root, "test/fixtures/mcp-controlla.ts")], { input: JSON.stringify(ingressi.map(({ palco, items, modo }) => ({ palco, items, modo }))), encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+    if (r.error && r.error.code === "ENOENT") return null;
+    if (r.status !== 0) throw new Error("deno: " + (r.stderr || "").slice(0, 400));
+    return JSON.parse(r.stdout);
+  };
+  t("MCP L4b · i motori dell'app (quartetto, coro, orchestra e preset, orchestra+coro, band) posati come `placeOut` → controlla(modo «nuovo») → 0 errori", () => {
+    const motori = motoriPosati(), esiti = controllaTutti(motori);
+    if (!esiti) { if (process.env.CI) throw new Error("deno non trovato in CI"); console.log("      (deno assente: prova saltata)"); return; }
+    ok(motori.length >= 15, "motori provati: " + motori.length);
+    motori.forEach((m, i) => {
+      const c = esiti[i], idE = c.errori.map((e) => e.id);
+      if (m.nome === "orchestra+band") {
+        /* il motore stesso dell'app dichiara sovrapposizioni (assessOut: «La disposizione automatica crea N sovrapposizioni»): gli errori ammessi sono solo C02, non più di quelle */
+        ok(idE.every((x) => x === "C02") && idE.length <= m.sovrappostiDallApp, m.nome + ": errori " + JSON.stringify(idE) + " contro " + m.sovrappostiDallApp + " dell'app");
+      } else eq(idE, [], m.nome + ": il controllo dà errori a un motore dell'app → correggere soglia o regola, non il motore " + JSON.stringify(c.errori.slice(0, 3).map((e) => [e.id, e.cosa, e.misura])));
+      ok(!c.avvisi.some((a) => a.id === "C07"), m.nome + ": nessun avviso C07 (le file sono quelle del motore) " + JSON.stringify(c.avvisi.filter((a) => a.id === "C07").map((a) => [a.elementi, a.misura, a.atteso])));
+    });
+    /* coro di serie: nessun consiglio di girare le giraffe, le aste dei solisti non sono «orfane», il corista in piedi non ha avvisi di sedute */
+    const iCoro = motori.findIndex((m) => m.nome === "coro"), coro = esiti[iCoro], el = Object.fromEntries(motori[iCoro].items.map((x) => [x.id, x]));
+    eq([...coro.errori, ...coro.avvisi, ...coro.note].filter((x) => x.id === "C11").length, 0, "coro: nessun C11");
+    eq([...coro.errori, ...coro.avvisi].filter((x) => x.id === "C09").length, 0, "coro: nessun avviso C09");
+    esiti.forEach((c, i) => { const tipi = Object.fromEntries(motori[i].items.map((x) => [x.id, x.type]));
+      for (const x of [...c.errori, ...c.avvisi, ...c.note]) if (["C14", "C15"].includes(x.id)) ok(!x.elementi.some((id) => tipi[id] === "iemant"), motori[i].nome + ": " + x.id + " sul rack TX in-ear"); });
+    ok(el, "ok");
+  });
+  t("MCP L4b · «applica il rimedio» non crea errori nuovi (motori dell'app e, se presenti, le 5 baseline L4a)", () => {
+    const ingressi = motoriPosati().filter((m) => m.nome !== "orchestra+band").map(({ nome, palco, items, modo }) => ({ nome, palco, items, modo }));
+    for (let d = root, i = 0; i < 8; i++, d = dirname(d)) {
+      const b = join(d, "analisi", "2026-12-21_MCP", "L4_MISURE", "baseline");
+      if (existsSync(b)) { for (const f of readdirSync(b).filter((n) => /^R[1-5]\.stageplot\.json$/.test(n))) { const st = JSON.parse(readFileSync(join(b, f), "utf8")).variants[0].state; ingressi.push({ nome: f, palco: { w: st.stage.w, d: st.stage.d }, items: st.items, modo: "nuovo" }); } break; }
+    }
+    const base = controllaTutti(ingressi);
+    if (!base) { if (process.env.CI) throw new Error("deno non trovato in CI"); console.log("      (deno assente: prova saltata)"); return; }
+    const varianti = [], origine = [];
+    base.forEach((c, i) => { for (const tr of [...c.errori, ...c.avvisi, ...c.note]) if (tr.proposta && tr.proposta.length) {
+      const items = ingressi[i].items.map((x) => ({ ...x }));
+      for (const p of tr.proposta) { const it = items.find((x) => x.id === p.id); if (!it) continue; if (p.x != null) it.x = p.x; if (p.y != null) it.y = p.y; if (p.rot != null) it.rot = p.rot; }
+      varianti.push({ ...ingressi[i], items }); origine.push({ i, tr }); } });
+    ok(varianti.length >= 3, "rimedi provati: " + varianti.length);
+    const dopo = controllaTutti(varianti);
+    const chiave = (e) => e.id + ":" + e.elementi.join(",");
+    dopo.forEach((c, k) => { const { i, tr } = origine[k], prima = new Set(base[i].errori.map(chiave));
+      const nuovi = c.errori.filter((e) => !prima.has(chiave(e)));
+      eq(nuovi.map((e) => e.id + " " + e.cosa), [], ingressi[i].nome + ": il rimedio «" + tr.rimedio + "» crea errori nuovi"); });
+  });
+}
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

@@ -1,6 +1,6 @@
 /* Banco di prova nel browser del SALVATAGGIO (20/12/2026, lotto «salvataggio A1»), FUORI dalla CI come gli altri e2e-*.
    Due schede (o due dispositivi) contro un cloud FINTO condiviso (cloud-finto.mjs): nessuna rete, nessun dato vero.
-   Uso:  node test/e2e-salvataggio/salvataggio.mjs [scenario...]      (scenari: a101 a101d a101e a102 a103 a104 conflitto)
+   Uso:  node test/e2e-salvataggio/salvataggio.mjs [scenario...]      (scenari: a101 a101d a101e a102 a103 a104 conflitto salvaleggero vecchioslot cambiataricarica cambiatavecchioslot toltaricarica)
          SP_ROOT=<albero da provare> PW_BROWSER=chromium|webkit  node test/e2e-salvataggio/salvataggio.mjs
    Playwright viene da STAGEPLOT/review (REVIEW_DIR). Esce con codice 1 se un controllo fallisce. */
 import { createRequire } from "node:module";
@@ -236,6 +236,200 @@ scenari.a104 = async () => {
   await dorme(500); ok((await info(A)).invito === null, "con «Resta» non si esce e i punti restano");
   await esci(A); await rispondi(A, "ok", 8000); await A.waitForFunction(() => window.__invitoAccesso === "uscita", null, { timeout: 15000 });
   ok(true, "con «Esci comunque» si esce"); await ctx.close();
+};
+
+/* SALVA LEGGERO (22/12/2026): un progetto con planimetria grande non deve rimandarla a ogni salvataggio, nemmeno il primo dopo un ricaricamento,
+   e la risposta del salvataggio porta solo `id, updated_at` (prima: la riga intera, planimetria compresa → timeout di 8 s sul progetto da 10 MB). */
+scenari.salvaleggero = async () => {
+  console.log("SALVA-LEGGERO: planimetria grande nel cloud; ricarico l'app; modifico e salvo → il PATCH non porta venue_image e chiede solo id e updated_at");
+  const db = new Db(); const r0 = db.seed("Prova", 1);
+  const png1 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+  const PNG = "data:image/png;base64," + Buffer.concat([png1, Buffer.alloc(450000, 7)]).toString("base64");   /* PNG valido + coda: ~600 KB di testo */
+  r0.venue_image = JSON.stringify({ _venueDoc: 1, active: "v1", images: { v1: { name: "pianta", _dataUrl: PNG, _imgW: 1, _imgH: 1 } } });
+  const ctx = await contesto(db); const A = await scheda(ctx, "A");
+  const conImg = await A.evaluate(() => !!venueImageBundleSig()); ok(conImg, "la planimetria del cloud è caricata nell'editor");
+  const salva = async (k) => { db.log.length = 0; await A.evaluate((k) => { addItem("wedge", { x: 100 + k * 130, y: 150 }); }, k); await A.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1200); return db.log.filter((l) => l.op === "update"); };
+  let up = await salva(1);
+  ok(up.length >= 1 && up.every((l) => !l.chiavi.includes("venue_image")), "salvataggio normale: il corpo non contiene venue_image (" + JSON.stringify(up.map((l) => l.chiavi)) + ")");
+  ok(up.length >= 1 && up.every((l) => l.cols === "id,updated_at"), "la risposta chiede solo id,updated_at (" + JSON.stringify(up.map((l) => l.cols)) + ")");
+  /* ricaricamento da zero con una modifica non ancora salvata: è il caso che prima rimandava i 9 MB */
+  await A.evaluate(() => { addItem("wedge", { x: 700, y: 200 }); }); await dorme(100);
+  db.log.length = 0; await A.goto("https://stageplot.it/app/", { waitUntil: "load" });
+  await A.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(3500);
+  up = db.log.filter((l) => l.op === "update");
+  const dopo = await A.evaluate(() => !!venueImageBundleSig());
+  ok(dopo, "dopo il ricaricamento la planimetria c'è ancora");
+  ok(up.length >= 1, "dopo il ricaricamento la modifica non salvata va online (" + up.length + " update)");
+  ok(up.every((l) => !l.chiavi.includes("venue_image")), "il primo salvataggio dopo il ricaricamento NON rimanda la planimetria (" + JSON.stringify(up.map((l) => l.chiavi)) + ")");
+  ok(typeof db.riga().venue_image === "string" && db.riga().venue_image.length > 600000, "la planimetria nel cloud è intatta (mai azzerata)");
+  /* se la planimetria cambia davvero, invece, va scritta */
+  db.log.length = 0;
+  await A.evaluate((png) => { state.venue = Object.assign({}, state.venue, { _dataUrl: png, _imgW: 1, _imgH: 1, name: "nuova" }); if (typeof save === "function") save(); }, "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+  await A.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1500);
+  up = db.log.filter((l) => l.op === "update");
+  ok(up.some((l) => l.chiavi.includes("venue_image")), "se la planimetria cambia davvero, il salvataggio la scrive (" + JSON.stringify(up.map((l) => l.chiavi)) + ")");
+  await ctx.close();
+};
+
+/* RILETTURA PR 368 (22/12/2026): R368-a slot scritto dal codice di prima (senza cloudImgSig) + modifica in sospeso; R368-b planimetria cambiata e ricaricamento;
+   R368-c planimetria tolta e ricaricamento. R368-b/c proteggono i dati: la firma seminata non deve mai nascondere un cambio vero. */
+const PNG1B = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+function grande(db) { const r0 = db.seed("Prova", 1);
+  const png1 = Buffer.from(PNG1B.split(",")[1], "base64");
+  const PNG = "data:image/png;base64," + Buffer.concat([png1, Buffer.alloc(450000, 7)]).toString("base64");
+  r0.venue_image = JSON.stringify({ _venueDoc: 1, active: "v1", images: { v1: { name: "pianta", _dataUrl: PNG, _imgW: 1, _imgH: 1 } } }); return r0; }
+async function ricarica(A, db) { db.log.length = 0; await A.goto("https://stageplot.it/app/", { waitUntil: "load" });
+  await A.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(3500); return db.log.filter((l) => l.op === "update"); }
+const salvaOra = (A) => A.evaluate(() => new Promise((r) => flushCloudAutosave(() => r())));
+scenari.vecchioslot = async () => {
+  console.log("R368-a: slot scritto dal codice di prima (senza cloudImgSig) + modifica in sospeso → ricarico");
+  const db = new Db(); grande(db); const ctx = await contesto(db); const A = await scheda(ctx, "A");
+  await A.evaluate(() => { addItem("wedge", { x: 300, y: 150 }); }); await salvaOra(A); await dorme(800);
+  await A.evaluate(() => { addItem("wedge", { x: 700, y: 200 }); }); await dorme(100);
+  const tolta = await A.evaluate(() => { const s = JSON.parse(localStorage.getItem(LS_KEY)); const c = s._local.cloudImgSig; delete s._local.cloudImgSig; localStorage.setItem(LS_KEY, JSON.stringify(s)); return { c: typeof c, pend: s._local.cloudPending }; });
+  ok(tolta.c === "string", "R368-a: lo slot aveva la firma e ora gliela tolgo (come uno slot del codice vecchio)");
+  const up = await ricarica(A, db);
+  ok(up.length >= 1 && up.every((l) => !l.chiavi.includes("venue_image")), "R368-a: slot vecchio + modifica in sospeso: il primo PATCH NON porta la planimetria (" + JSON.stringify(up.map((l) => l.chiavi)) + ")");
+  ok(typeof db.riga().venue_image === "string" && db.riga().venue_image.length > 600000, "R368-a: planimetria nel cloud intatta");
+  await ctx.close();
+};
+scenari.cambiataricarica = async () => {
+  console.log("R368-b: planimetria CAMBIATA e ricaricamento prima che il salvataggio parta → deve arrivare nel cloud");
+  const db = new Db(); grande(db); const ctx = await contesto(db); const A = await scheda(ctx, "A");
+  await A.evaluate(() => { addItem("wedge", { x: 300, y: 150 }); }); await salvaOra(A); await dorme(800);
+  await A.evaluate((png) => { state.venue = Object.assign({}, state.venue, { _dataUrl: png, _imgW: 1, _imgH: 1, name: "nuova" }); save(); }, PNG1B); await dorme(100);
+  const up = await ricarica(A, db);
+  ok(up.some((l) => l.chiavi.includes("venue_image")), "R368-b: dopo il ricaricamento la planimetria cambiata viene scritta");
+  ok(typeof db.riga().venue_image === "string" && db.riga().venue_image.indexOf("nuova") >= 0 && db.riga().venue_image.length < 10000, "R368-b: nel cloud c'è la planimetria nuova");
+  await ctx.close();
+};
+scenari.cambiatavecchioslot = async () => {
+  console.log("R368-d: slot SENZA cloudImgSig (codice di prima) + planimetria cambiata + ricaricamento → la nuova va nel cloud");
+  const db = new Db(); grande(db); const ctx = await contesto(db); const A = await scheda(ctx, "A");
+  await A.evaluate(() => { addItem("wedge", { x: 300, y: 150 }); }); await salvaOra(A); await dorme(800);
+  await A.evaluate((png) => { state.venue = Object.assign({}, state.venue, { _dataUrl: png, _imgW: 1, _imgH: 1, name: "nuova" }); save(); }, PNG1B); await dorme(100);
+  await A.evaluate(() => { const s = JSON.parse(localStorage.getItem(LS_KEY)); delete s._local.cloudImgSig; localStorage.setItem(LS_KEY, JSON.stringify(s)); });
+  const up = await ricarica(A, db);
+  ok(up.some((l) => l.chiavi.includes("venue_image")), "R368-d: planimetria cambiata con slot vecchio: viene scritta");
+  ok(typeof db.riga().venue_image === "string" && db.riga().venue_image.indexOf("nuova") >= 0 && db.riga().venue_image.length < 10000, "R368-d: nel cloud c'è la planimetria nuova");
+  await ctx.close();
+};
+scenari.toltaricarica = async () => {
+  console.log("R368-c: planimetria TOLTA e ricaricamento prima che il salvataggio parta → il cloud la toglie (scelta vera dell'utente)");
+  const db = new Db(); grande(db); const ctx = await contesto(db); const A = await scheda(ctx, "A");
+  await A.evaluate(() => { addItem("wedge", { x: 300, y: 150 }); }); await salvaOra(A); await dorme(800);
+  await A.evaluate(() => { state.venue = null; clearVenueImg(); save(); }); await dorme(100);
+  await ricarica(A, db);
+  const loc = await A.evaluate(() => !!venueImageBundleSig());
+  ok(!loc && db.riga().venue_image == null, "R368-c: tolta in locale e nel cloud");
+  await ctx.close();
+};
+
+/* CESTINO NON RINASCE (21/12/2026): un progetto spostato nel Cestino da un'altra scheda (o dal server, es. progetto creato dall'MCP)
+   non deve rinascere come progetto NUOVO quando l'app si riapre da zero con la copia locale dell'ultimo documento. */
+scenari.cestino = async () => {
+  const nRighe = (db) => db.rows.length;
+  const apriDaZero = async (A) => { await A.goto("https://stageplot.it/app/", { waitUntil: "load" }); await A.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(2500); };
+  const tocca = async (A) => { await A.evaluate(() => { addItem("wedge", { x: 400, y: 100 }); }); await A.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1500); };
+
+  console.log("CESTINO-a: aperto in A, cestinato da fuori mentre A è aperta → A si stacca; riapertura da zero + modifica: nessuna riga nuova");
+  let db = new Db(); db.seed("Prova", 2); let ctx = await contesto(db); let A = await scheda(ctx, "A", 2);
+  db.esterno({ deleted_at: "2026-12-21T20:51:00Z" });
+  await tocca(A);
+  ok(nRighe(db) === 1, "dopo il Cestino da fuori, A non crea righe (" + nRighe(db) + ")");
+  ok(await A.evaluate(() => !!document.getElementById("cestinoBar")), "A mostra la barra «nel Cestino»");
+  await apriDaZero(A);
+  ok(await A.evaluate(() => !!document.getElementById("cestinoBar")), "riapertura da zero: la barra «nel Cestino» c'è ancora");
+  await tocca(A);
+  ok(nRighe(db) === 1, "riapertura da zero + modifica: il cloud resta con 1 sola riga, nessun progetto nato dal Cestino (" + nRighe(db) + ")");
+  await A.evaluate(() => { save(); }); await dorme(11000);
+  ok(nRighe(db) === 1, "nemmeno l'autosave a 10 s crea righe (" + nRighe(db) + ")");
+  await ctx.close();
+
+  console.log("CESTINO-b: A chiusa, il progetto va nel Cestino (come l'MCP/altro dispositivo); riapertura da zero due volte → nessuna riga nuova");
+  db = new Db(); db.seed("Prova", 2); ctx = await contesto(db); A = await scheda(ctx, "A", 2);
+  await A.evaluate(() => { save(); }); await dorme(500);
+  db.esterno({ deleted_at: "2026-12-21T20:51:00Z" });
+  await apriDaZero(A); await tocca(A);
+  ok(nRighe(db) === 1, "prima riapertura: nessuna riga nuova (" + nRighe(db) + ")");
+  await apriDaZero(A); await tocca(A);
+  ok(nRighe(db) === 1, "seconda riapertura: nessuna riga nuova (" + nRighe(db) + ")");
+  await ctx.close();
+
+  console.log("CESTINO-c: «Continua come progetto nuovo» resta una scelta esplicita: crea UNA riga e poi il marcatore sparisce");
+  db = new Db(); db.seed("Prova", 2); ctx = await contesto(db); A = await scheda(ctx, "A", 2);
+  db.esterno({ deleted_at: "2026-12-21T20:51:00Z" }); await tocca(A);
+  await apriDaZero(A);
+  await A.evaluate(() => document.getElementById("cbcNuovo").click()); await dorme(2500);
+  ok(nRighe(db) === 2, "con la scelta esplicita nasce 1 progetto nuovo (" + nRighe(db) + ")");
+  await apriDaZero(A); await tocca(A);
+  ok(nRighe(db) === 2 && !(await A.evaluate(() => !!document.getElementById("cestinoBar"))), "dopo la scelta, riaprire non ricrea e la barra non c'è più (" + nRighe(db) + ")");
+  await ctx.close();
+
+  /* C1 (rilettura Opus 21/12): il progetto è stato ripristinato altrove (altro dispositivo o elenco «Progetti») mentre il documento locale era staccato */
+  console.log("CESTINO-d: ripristinato altrove, riapertura da zero → niente barra falsa, nessuna riga nuova, il progetto si riapre, modifiche locali in un punto di recupero");
+  db = new Db(); db.seed("Prova", 2); ctx = await contesto(db); A = await scheda(ctx, "A", 2);
+  db.esterno({ deleted_at: "2026-12-21T20:51:00Z" }); await tocca(A);   /* A: 3 elementi locali, cloud: 2 */
+  ok(await A.evaluate(() => !!document.getElementById("cestinoBar")), "prima del ripristino la barra «nel Cestino» c'è");
+  db.esterno({ deleted_at: null });
+  await A.goto("https://stageplot.it/app/", { waitUntil: "load" });
+  await A.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 });
+  /* l'apertura del progetto vero può chiedere conferma (documento con modifiche): si risponde «Apri» come l'utente */
+  try { await rispondi(A, "ok", 6000); } catch (e) {}
+  await dorme(2500);
+  const d = await A.evaluate(() => ({ barra: !!document.getElementById("cestinoBar"), n: state.items.length, versioni: (function () { try { return JSON.parse(localStorage.getItem("stageplot_versions") || "[]").map((v) => v.name); } catch (e) { return []; } })(), marc: (function () { try { return !!JSON.parse(localStorage.getItem("stageplot_v1") || "{}")._local.cestinoId; } catch (e) { return "err"; } })() }));
+  ok(!d.barra, "nessuna barra «nel Cestino» falsa");
+  ok(nRighe(db) === 1, "nessuna riga nuova (" + nRighe(db) + ")");
+  ok(d.n === 2, "il progetto ripristinato si è riaperto (2 elementi dal cloud, " + d.n + ")");
+  ok(d.versioni.some((v) => /Prima del ripristino dal Cestino|Prima di aprire/i.test(v)), "le modifiche locali stanno in un punto di recupero: " + JSON.stringify(d.versioni).slice(0, 100));
+  ok(d.marc === false, "il marcatore nel documento locale è caduto");
+  await tocca(A);
+  ok(nRighe(db) === 1 && db.nItems() === 3, "una modifica successiva aggiorna il progetto vero, non ne crea uno nuovo (righe " + nRighe(db) + ", elementi " + db.nItems() + ")");
+  await ctx.close();
+
+  /* C3: «eliminato per sempre» è l'unica uscita automatica dal blocco */
+  console.log("CESTINO-e: eliminato per sempre mentre il documento era staccato → riapertura da zero: niente barra, marcatore tolto, la modifica successiva crea 1 riga");
+  db = new Db(); db.seed("Prova", 2); ctx = await contesto(db); A = await scheda(ctx, "A", 2);
+  db.esterno({ deleted_at: "2026-12-21T20:51:00Z" }); await tocca(A);
+  ok(await A.evaluate(() => !!document.getElementById("cestinoBar")), "prima la barra c'è");
+  db.rows = [];   /* retention-purge o «Elimina per sempre»: la riga non esiste più */
+  await apriDaZero(A);
+  const e = await A.evaluate(() => ({ barra: !!document.getElementById("cestinoBar"), marc: (function () { try { return !!JSON.parse(localStorage.getItem("stageplot_v1") || "{}")._local.cestinoId; } catch (e) { return "err"; } })() }));
+  ok(!e.barra && e.marc === false, "barra assente e marcatore tolto (" + JSON.stringify(e) + ")");
+  ok(nRighe(db) === 0, "la riapertura da sola non crea righe (" + nRighe(db) + ")");
+  await tocca(A);
+  ok(nRighe(db) === 1, "la modifica successiva crea 1 progetto nuovo (" + nRighe(db) + ")");
+  await ctx.close();
+
+  /* SOVRAPPOSIZIONE (simulatore iOS 22/12): la barra stava sopra «I tuoi progetti» aperta e ne copriva i bottoni */
+  console.log("CESTINO-f: «I tuoi progetti» aperta quando compare la barra → lista chiusa (o nessun pulsante coperto) e barra dentro i bordi a 402 e 320 px");
+  db = new Db(); db.seed("Prova", 2); ctx = await contesto(db); A = await scheda(ctx, "A", 2);
+  await A.setViewportSize({ width: 402, height: 714 });   /* come l'iPhone 17 del simulatore */
+  await A.evaluate(() => document.getElementById("bCloud").click());
+  await A.waitForFunction(() => { const m = document.getElementById("cloudModal"); return m && getComputedStyle(m).display !== "none" && document.querySelector("#cloudBody .cloudRiga"); }, null, { timeout: 8000 });
+  ok(await A.evaluate(() => getComputedStyle(document.getElementById("cloudModal")).display !== "none"), "prima la lista è aperta");
+  /* come l'utente: dal menu «⋯» della riga del progetto aperto → cestino → «Sposta nel Cestino» */
+  await A.evaluate(() => { const r = document.querySelector("#cloudBody .cloudRiga"); r.querySelector(".cloudMore").click(); });
+  await dorme(300); await A.evaluate(() => document.querySelector("#cloudBody .cloudRiga .cloudDel").click());
+  await A.waitForFunction(() => { const m = document.getElementById("confirmModal"); return m && !m.hidden; }, null, { timeout: 8000 }); await dorme(1200);
+  await A.evaluate(() => document.getElementById("cfmOk").click());
+  await A.waitForFunction(() => !!document.getElementById("cestinoBar"), null, { timeout: 8000 }); await dorme(800);
+  const f = await A.evaluate(() => {
+    const bar = document.getElementById("cestinoBar"), m = document.getElementById("cloudModal");
+    const aperta = !!m && getComputedStyle(m).display !== "none";
+    const coperti = []; if (aperta) document.querySelectorAll("#cloudModal button, #cloudModal input").forEach((e) => { const r = e.getBoundingClientRect(); if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight) return;
+      const t = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2))); if (t && bar && bar.contains(t)) coperti.push(e.id || e.className); });
+    const b = bar && bar.getBoundingClientRect();
+    if (aperta && b) { const pn = m.firstElementChild.getBoundingClientRect(); if (b.left < pn.right && b.right > pn.left && b.top < pn.bottom && b.bottom > pn.top) coperti.push("pannello della lista"); }   /* la barra non deve stare sopra la finestra aperta */
+    return { barra: !!bar, aperta, coperti, dentro: !!b && b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight };
+  });
+  ok(f.barra, "la barra «nel Cestino» compare");
+  ok(!f.aperta || f.coperti.length === 0, "lista chiusa oppure nessun pulsante della lista coperto dalla barra (" + JSON.stringify(f) + ")");
+  ok(f.dentro, "la barra sta dentro i bordi a 402×714 (" + JSON.stringify(f) + ")");
+  await A.setViewportSize({ width: 320, height: 560 }); await dorme(600);
+  const piccolo = await A.evaluate(() => { const b = document.getElementById("cestinoBar").getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom), w: innerWidth, h: innerHeight }; });
+  ok(piccolo.l >= 0 && piccolo.r <= piccolo.w && piccolo.t >= 0 && piccolo.b <= piccolo.h, "la barra sta dentro i bordi anche a 320×560 (" + JSON.stringify(piccolo) + ")");
+  await ctx.close();
 };
 
 const scelti = process.argv.slice(2).filter((a) => scenari[a]); const lista = scelti.length ? scelti : Object.keys(scenari);

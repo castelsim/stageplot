@@ -7,6 +7,7 @@ import {
   rispostaProgettoCondiviso,
 } from "../_shared/project-sharing.ts";
 import { serviceRoleKey } from "../_shared/service-role-key.ts";
+import { rifiutaTokenOAuth } from "../_shared/rifiuta-token-oauth.ts";
 import { clientIp } from "../_shared/feedback-limits.ts";
 import { LINK_MAX_ORA_CARICO, LINK_MAX_ORA_RINFRESCO, LINK_PREFISSO_CARICO, LINK_PREFISSO_RINFRESCO, oltreLimiteIp } from "../_shared/limite-ip.ts";
 
@@ -106,6 +107,9 @@ Deno.serve(async (req) => {
   if (kind === "consultation") {
     const authHeader = req.headers.get("Authorization") ?? "";
     const jwt = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+    // O1b: un token OAuth (client_id) è del solo connettore MCP: qui non vale
+    const oauth = rifiutaTokenOAuth(jwt, corsHeaders);
+    if (oauth) return oauth;
     if (jwt) {
       const { data: userData } = await supabase.auth.getUser(jwt);
       consultationAdmin = userData?.user?.id === ADMIN_ID;

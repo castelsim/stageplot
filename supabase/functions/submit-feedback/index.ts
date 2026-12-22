@@ -6,6 +6,7 @@ import { buildFeedbackEmail, feedbackAttachment } from "../_shared/feedback-prom
 import { sendEmail } from "../_shared/email.ts";
 import { redactSnapshotForFeedback } from "../_shared/project-sharing.ts";
 import { serviceRoleKey } from "../_shared/service-role-key.ts";
+import { rifiutaTokenOAuth } from "../_shared/rifiuta-token-oauth.ts";
 import { insertFeedbackRow } from "../_shared/feedback-insert.ts";
 import { clientIp, FILTRO_SENZA_ADMIN, limiteInvio, MAX_BODY_BYTES, oltreLimite, oraPiena, soggettoAlTettoGlobale } from "../_shared/feedback-limits.ts";
 import { leggiCorpoLimitato } from "../_shared/corpo-limitato.ts";
@@ -51,6 +52,9 @@ Deno.serve(async (req) => {
   // ne ricaviamo l'utente reale. Un payload con user_id/user_email arbitrari viene ignorato.
   const authHeader = req.headers.get("Authorization") ?? "";
   const jwt = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+  // O1b: un token OAuth (client_id) è del solo connettore MCP: qui non vale
+  const oauth = rifiutaTokenOAuth(jwt, corsHeaders);
+  if (oauth) return oauth;
   if (jwt && jwt !== Deno.env.get("SUPABASE_ANON_KEY")) {
     const { data: u } = await supabase.auth.getUser(jwt);
     if (u?.user) { f.user_id = u.user.id; f.user_email = u.user.email ?? null; }
