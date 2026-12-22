@@ -50830,6 +50830,9 @@ window.__openAgenteModal=function(){
       '<div id="agChiave"></div>'+
       '<div style="font-size:13px;font-weight:600;margin:14px 0 6px">'+esc(uiT("agente.elenco"))+'</div>'+
       '<div id="agElenco"></div>'+
+      '<div style="font-size:13px;font-weight:600;margin:18px 0 2px">'+esc(uiT("agente.app.titolo"))+'</div>'+
+      '<p style="margin:0 0 6px;font-size:12px;color:var(--text-3);line-height:1.4">'+esc(uiT("agente.app.intro"))+'</p>'+
+      '<div id="agApp"></div>'+
       '<div style="display:flex;justify-content:flex-end;margin-top:16px"><button id="agChiudi" type="button" class="btn primary">'+esc(uiT("agente.chiudi"))+'</button></div></div>';
     document.body.appendChild(ov);
     var chiudi=function(){ ov.style.display="none"; var k=ov.querySelector("#agChiave"); if(k) k.innerHTML=""; };   /* la chiave non resta in pagina */
@@ -50841,7 +50844,7 @@ window.__openAgenteModal=function(){
   ov.style.display="flex"; ov.querySelector("#agChiave").innerHTML=""; ov.querySelector("#agMsg").textContent="";
   /* C2 (21/12): il fuoco va al titolo, non al campo «Nome»: su iPhone il campo apre la tastiera, che copre la finestra. Subito, prima del setTimeout della sorveglianza (che non sposta un fuoco già dentro). */
   try{ ov.querySelector("#agTitolo").focus({preventScroll:true}); }catch(_){}
-  agenteDisegnaElenco();
+  agenteDisegnaElenco(); agenteDisegnaApp();
 };
 function agenteMsg(testo, errore){ var m=document.getElementById("agMsg"); if(m){ m.textContent=testo||""; m.style.color=errore?"var(--danger)":"var(--text-3)"; } }
 function agenteData(s){ try{ var d=new Date(String(s).replace(/(\.\d{3})\d+/,"$1")); return isNaN(d)?"":d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"}); }catch(e){ return ""; } }
@@ -50872,6 +50875,30 @@ function agenteDisegnaElenco(){
         riga.appendChild(b);
       }
       host.appendChild(riga);
+    });
+  });
+}
+/* App collegate (O2, 22/12): l'elenco con «Revoca» a due tocchi, come per le chiavi. */
+function agenteDisegnaApp(){
+  var host=document.getElementById("agApp"); if(!host) return;
+  host.innerHTML='<div style="font-size:12px;color:var(--text-3)">'+esc(uiT("agente.caricamento"))+'</div>';
+  window.__cloud.agente.appCollegate(function(righe){
+    if(righe==null){ host.innerHTML='<div style="font-size:12px;color:var(--danger)">'+esc(uiT("agente.errore"))+'</div>'; return; }
+    if(!righe.length){ host.innerHTML='<div style="font-size:12px;color:var(--text-3)">'+esc(uiT("agente.app.nessuna"))+'</div>'; return; }
+    host.innerHTML="";
+    righe.forEach(function(a){
+      var riga=document.createElement("div");
+      riga.style.cssText="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 0;border-top:1px solid var(--border);font-size:13px";
+      var quando=a.data?agenteData(a.data):"";
+      riga.innerHTML='<div style="flex:1;min-width:150px"><b>'+esc(a.nome||uiT("agente.app.senzaNome"))+'</b>'+
+        (quando?'<div style="font-size:12px;color:var(--text-3)">'+esc(uiT("agente.app.consentita",{data:quando}))+'</div>':'')+'</div>';
+      var b=document.createElement("button"); b.type="button"; b.className="btn"; b.textContent=uiT("agente.revoca");
+      b.addEventListener("click", function(){
+        if(!b.__sicuro){ b.__sicuro=true; b.textContent=uiT("agente.revocaSicuro"); b.style.color="var(--danger)"; return; }
+        b.disabled=true;
+        window.__cloud.agente.revocaApp(a.id, function(ok){ agenteMsg(ok?uiT("agente.app.revocata"):uiT("agente.errore"), !ok); agenteDisegnaApp(); });
+      });
+      riga.appendChild(b); host.appendChild(riga);
     });
   });
 }
@@ -56444,7 +56471,24 @@ function maybeAskStageSize(explicit){
     elenco:function(cb){ agenteRpc("mcp_chiavi_mie", {}, function(d,e){ cb(d, e); }); },
     crea:function(nome, cb){ agenteRpc("mcp_chiave_crea", {p_nome:nome||""}, function(d,e){ cb(d, e); }); },
     revoca:function(id, cb){ agenteRpc("mcp_chiave_revoca", {p_id:id}, function(d,e){ cb(d, e); }); },
-    urlMcp:SUPABASE_URL+"/functions/v1/mcp"
+    urlMcp:SUPABASE_URL+"/functions/v1/mcp",
+    /* App collegate (O2, 22/12/2026): le app a cui l'utente ha dato il consenso OAuth (Claude, ChatGPT…). Lo elenca e lo revoca il server di
+       autenticazione con la sessione dell'utente; la revoca chiude le sessioni di quell'app, quindi smette di funzionare subito. */
+    appCollegate:function(cb){
+      if(!sb||!cloudUser||!sb.auth||!sb.auth.oauth||!sb.auth.oauth.listGrants){ cb(null); return; }
+      var u=cloudUser.id, g=authGeneration;
+      sb.auth.oauth.listGrants().then(function(r){
+        if(!authStill(u,g)) return;
+        var d=r&&r.data; if(d&&!Array.isArray(d)) d=d.grants||d.data;
+        if(r&&r.error||!Array.isArray(d)){ cb(null); return; }
+        cb(d.map(function(x){ var c=x.client||{}; return { id:String(c.id||x.client_id||""), nome:String(c.name||x.client_name||""), data:x.granted_at||x.created_at||"" }; }).filter(function(x){ return x.id; }));
+      }, function(){ if(authStill(u,g)) cb(null); });
+    },
+    revocaApp:function(clientId, cb){
+      if(!sb||!cloudUser||!sb.auth||!sb.auth.oauth||!sb.auth.oauth.revokeGrant){ cb(false); return; }
+      var u=cloudUser.id, g=authGeneration;
+      sb.auth.oauth.revokeGrant({clientId:clientId}).then(function(r){ if(authStill(u,g)) cb(!(r&&r.error)); }, function(){ if(authStill(u,g)) cb(false); });
+    }
   };
   window.__cloud = {
     requests: {

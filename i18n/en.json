@@ -950,5 +950,11 @@
   "agente.errore": "That did not work: please try again shortly.",
   "agente.troppe": "You already have 5 active keys: revoke one.",
   "agente.chiudi": "Close",
-  "agente.caricamento": "Loading…"
+  "agente.caricamento": "Loading…",
+  "agente.app.titolo": "Connected apps",
+  "agente.app.intro": "The apps you allowed from the connection page (for example Claude). When you revoke one, it stops working at once.",
+  "agente.app.nessuna": "No connected apps.",
+  "agente.app.senzaNome": "Unnamed app",
+  "agente.app.consentita": "allowed on {data}",
+  "agente.app.revocata": "App disconnected: it stops working at once."
 }
