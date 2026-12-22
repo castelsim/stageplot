@@ -34504,16 +34504,16 @@ ta("tetto planimetria (22/12): venueLoadFile riduce e avvisa; l'immagine piccola
   const msg = []; let sorgente = "", dim = [0, 0], perPx = 600;
   B.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ({ drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(160).fill(255) }) }),
     toDataURL(tipo) { return "data:" + tipo + ";base64," + "A".repeat(this.width * perPx); } }), getElementById: () => null };
-  B.FileReader = function () { this.readAsDataURL = () => { this.result = sorgente; setTimeout(() => this.onload && this.onload()); }; };
-  B.Image = function () { Object.defineProperty(this, "src", { set: () => setTimeout(() => { this.naturalWidth = dim[0]; this.naturalHeight = dim[1]; this.onload && this.onload(); }) }); };
+  B.FileReader = function () { this.readAsDataURL = () => { this.result = sorgente; Promise.resolve().then(() => this.onload && this.onload()); }; };
+  B.Image = function () { Object.defineProperty(this, "src", { set: () => Promise.resolve().then(() => { this.naturalWidth = dim[0]; this.naturalHeight = dim[1]; this.onload && this.onload(); }) }); };
   B.__toast = (m, e) => msg.push([m, !!e]);
   B.save = () => {}; B.render = () => {}; B.renderVenuePanel = () => {}; B.venueCalibStart = () => {};   /* il DOM finto non regge il disegno: qui conta solo cosa entra in state.venue */
-  const aspetta = () => new Promise((r) => setTimeout(r, 30));
+  const aspetta = async () => { for (let k = 0; k < 50; k++) await Promise.resolve(); };   /* solo microtask: nessun timer, che altri test possono aver sostituito */
   const carica = async (nome) => { B.state.venue = null; msg.length = 0; try { B.venueLoadFile({ name: nome, type: "image/png", size: 10 }); } catch (e) {} await aspetta(); };
   try {
     sorgente = "data:image/png;base64," + "A".repeat(12000000); dim = [6000, 4000]; perPx = 600;   /* 9 MB, 6000 px */
     await carica("grande.png");
-    ok(B.state.venue && B.venueDataUrlBytes(B.state.venue._dataUrl) <= B.VENUE_TETTO_BYTES && B.state.venue._imgW === 3000, "ridotta a 3000 px, entro 2 MB");
+    ok(B.state.venue && B.venueDataUrlBytes(B.state.venue._dataUrl) <= B.VENUE_TETTO_BYTES && B.state.venue._imgW === 3000, "ridotta a 3000 px, entro 2 MB " + JSON.stringify([B.state.venue && B.state.venue._imgW, msg]));
     ok(msg.some((m) => !m[1] && /ridotta/.test(m[0]) && /8,6 MB/.test(m[0])), "messaggio breve con prima → dopo: " + JSON.stringify(msg));
     sorgente = "data:image/png;base64," + "A".repeat(400000); dim = [1500, 1000];   /* 300 KB */
     await carica("piccola.png");
