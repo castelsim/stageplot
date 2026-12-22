@@ -42,7 +42,8 @@
     }catch(e){}
   }
   function nascondi(){ try{ if(banda&&banda.parentNode) banda.parentNode.removeChild(banda); }catch(e){} banda=null; }
-  function controlla(){ if(!pronta) mostra(); }
+  /* Rilettura 377: shell nuova + app.js VECCHIO (il SW fa gareggiare /app/ e /app.js ciascuno per conto suo, 4 s; con la rete mobile la shell arriva e app.js no) = app partita ma senza __appPronta. Le funzioni di app.js (uiT) esistono solo se il file è stato interpretato; __appInizio (prima riga di app.js) lo mette solo un app.js nuovo: se manca e uiT c'è, è partito un app.js di prima e l'avviso non deve uscire. */
+  function controlla(){ if(pronta) return; try{ if(!window.__appInizio&&typeof window.uiT==="function") return; }catch(e){} mostra(); }
   try{ Object.defineProperty(window,"__appPronta",{configurable:true,get:function(){ return pronta; },set:function(v){ pronta=!!v; if(pronta) nascondi(); }}); }catch(e){}
   window.addEventListener("error",function(e){
     try{

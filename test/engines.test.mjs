@@ -51387,6 +51387,13 @@ t("llms.txt: il numero di modelli verificati è quello del catalogo (come la fas
     eq(prova((w) => { w.__appPronta = true; }), 0, "app.js buono: nessun avviso");
     ok(prova(() => {}) > 0, "app.js mai partito: avviso dopo il tempo d'attesa");
     ok(prova((w, ev) => { (ev.error || []).forEach((f) => f({ target: w, filename: "https://stageplot.it/app.js", message: "SyntaxError" })); }) > 0, "errore di sintassi in app.js: avviso subito");
+    /* rilettura 377: shell nuova + app.js di prima dalla cache del SW (gara di 4 s persa solo da app.js): l'app gira, niente avviso */
+    eq(prova((w) => { w.uiT = function () {}; }), 0, "app.js VECCHIO (uiT c'è, __appInizio no): l'app è partita, l'avviso sarebbe un falso allarme");
+    ok(prova((w) => { w.uiT = function () {}; w.__appInizio = true; }) > 0, "app.js nuovo fermo a metà (__appInizio sì, __appPronta no): avviso");
+  });
+  t("A6-01 (rilettura 377): __appInizio è la prima istruzione di app.js e uiT è dichiarata al primo livello", () => {
+    const testa = appjs.slice(0, 200); ok(/^\s*"use strict";\s*try\{ window\.__appInizio=true; \}catch\(e\)\{\}/.test(testa), "app.js deve aprirsi con window.__appInizio=true");
+    ok(/^function uiT\(/m.test(appjs), "lo script «browser vecchi» riconosce un app.js di prima da uiT: se la si rinomina, aggiornare controlla()");
   });
   t("A6-02: ogni inset:… a pagina intera ha il ripiego top/right/bottom/left (CSS e stili in riga)", () => {
     const fonti = { "src/styles.css": stylesCss, "index.template.html": readFileSync(join(root, "index.template.html"), "utf8") };

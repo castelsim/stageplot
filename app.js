@@ -1,5 +1,6 @@
 
 "use strict";
+try{ window.__appInizio=true; }catch(e){} /* A6-01, rilettura 377: prima riga di app.js (vedi controlla() dello script «browser vecchi»). */
 /* ============ I18N (lotto L2, 30/11/2026): i testi dell'interfaccia in più lingue, UNA modifica sola ============
    Fonte unica: i18n/it.json (l'italiano). Le altre lingue sono file con le STESSE chiavi: i18n/en.json, …
    Una chiave che manca in una lingua mostra l'italiano (mai un campo vuoto) e il test i18n la segnala.
