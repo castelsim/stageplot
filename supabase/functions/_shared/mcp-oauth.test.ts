@@ -204,7 +204,7 @@ Deno.test("token valido: tools/list mostra i 4 strumenti (O3: anche elenco e let
   const r = await gestisciMcp(post(lista, await token()), deps);
   assertEquals(r.status, 200);
   const nomi = (await leggi(r)).result.tools.map((t: { name: string }) => t.name).sort();
-  assertEquals(nomi, ["crea_progetto", "elenco_progetti", "leggi_progetto", "tipi_elemento"]);
+  assertEquals(nomi, ["controlla_disposizione", "crea_progetto", "elenco_progetti", "leggi_progetto", "tipi_elemento"]);
   assertEquals(chiamate.chiave, 0);
 });
 Deno.test("crea_progetto con token utente: passa il TOKEN alla RPC (l'account lo decide il database); il corpo non può indicare un altro account", async () => {
@@ -337,7 +337,7 @@ Deno.test("la chiave spk_ resta com'era: 4 strumenti, nessuna verifica del token
   const r = await gestisciMcp(post(lista, chiave), deps);
   assertEquals(r.status, 200);
   const nomi = (await leggi(r)).result.tools.map((t: { name: string }) => t.name).sort();
-  assertEquals(nomi, ["crea_progetto", "elenco_progetti", "leggi_progetto", "tipi_elemento"]);
+  assertEquals(nomi, ["controlla_disposizione", "crea_progetto", "elenco_progetti", "leggi_progetto", "tipi_elemento"]);
   assertEquals([chiamate.sessione, chiamate.abilitato], [0, 0]);
 });
 

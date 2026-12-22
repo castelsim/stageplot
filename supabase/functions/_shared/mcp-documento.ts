@@ -9,6 +9,7 @@
 // ne esce con tipo, posizione e misure invariati. Se l'app cambia SCHEMA_VERSION quel test diventa rosso finché non si
 // aggiorna `SCHEMA_APP` qui sotto.
 import catalogoJson from "./mcp-tipi.json" with { type: "json" };
+import tabelleControlli from "./mcp-controlli-tabelle.json" with { type: "json" };
 
 /** Versione del documento che l'app scrive oggi (SCHEMA_VERSION di index.template.html). */
 export const SCHEMA_APP = 5;
@@ -82,9 +83,17 @@ const num = (v: unknown): number | null => (typeof v === "number" && Number.isFi
 export type VoceTipo = {
   tipo: string; nome: string; categoria: string; w: number; d: number; opzioni?: string[]; ridimensionabile?: boolean;
   avvertenza?: string; parti?: ControlloParte[]; di?: string; zona?: string; forme?: string[];
+  /** C7 (rilettura #367): verso dove guarda l'elemento a rot 0 — «pubblico», «fondale» (direttore, podio, coppia stereo, wedge) o «nessuno» (non ha un davanti). Generato dalle tabelle dell'app. Nell'elenco compatto compare solo «fondale» (assente = guarda il pubblico, o non ha un davanti). */
+  a_rot_0?: "pubblico" | "fondale" | "nessuno";
 };
+/** dalle tabelle generate dall'app (`mcp-controlli-tabelle.json`): `dav` = [dx, dy] del «davanti» a rot 0, y cresce verso il pubblico */
+export function versoARot0(tipo: string): "pubblico" | "fondale" | "nessuno" {
+  const t = (tabelleControlli as unknown as { tipi: Record<string, { dav?: [number, number] }> }).tipi;
+  const dav = Object.prototype.hasOwnProperty.call(t, tipo) ? t[tipo].dav : undefined;
+  return !dav ? "nessuno" : dav[1] > 0 ? "pubblico" : dav[1] < 0 ? "fondale" : "nessuno";
+}
 const voce = (k: string, t: TipoCatalogo): VoceTipo => {
-  const o: VoceTipo = { tipo: k, nome: t.nome, categoria: t.cat, w: t.serie.w, d: t.serie.d };
+  const o: VoceTipo = { tipo: k, nome: t.nome, categoria: t.cat, w: t.serie.w, d: t.serie.d, a_rot_0: versoARot0(k) };
   if (t.opzioni?.length) o.opzioni = t.opzioni;
   if (t.ridimensionabile) o.ridimensionabile = true;
   if (t.avvertenza) o.avvertenza = t.avvertenza;
@@ -101,7 +110,7 @@ export function cercaTipi(cerca?: unknown, catalogo: Catalogo = CATALOGO, max = 
   const q = pulisciTesto(cerca, 60).toLowerCase();
   const tutti = Object.entries(catalogo);
   /* senza ricerca: elenco COMPATTO (tipo, nome, categoria, misure, opzioni): avvertenze, parti e DI di 119 tipi pesano 15 KB a chiamata; per quelle si cerca il tipo */
-  if (!q) return tutti.map(([k, t]) => { const { tipo, nome, categoria, w, d, opzioni, ridimensionabile } = voce(k, t); return { tipo, nome, categoria, w, d, ...(opzioni ? { opzioni } : {}), ...(ridimensionabile ? { ridimensionabile } : {}) }; });
+  if (!q) return tutti.map(([k, t]) => { const { tipo, nome, categoria, w, d, opzioni, ridimensionabile, a_rot_0 } = voce(k, t); return { tipo, nome, categoria, w, d, ...(a_rot_0 === "fondale" ? { a_rot_0 } : {}), ...(opzioni ? { opzioni } : {}), ...(ridimensionabile ? { ridimensionabile } : {}) }; });
   const parole = q.split(" ").filter(Boolean);
   return tutti
     .filter(([k, t]) => {
