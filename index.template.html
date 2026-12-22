@@ -7731,6 +7731,80 @@ function venueRipiegoTetto(img,iw,ih,T){
   }
   return null;
 }
+/* ===== TETTO ANCHE NEI PERCORSI SENZA «IMPORTA PLANIMETRIA» (22/12/2026, «TETTO PLANIMETRIA 2»; rilettura #370 punto 4) =====
+   Import da .stageplot.json, copia dal cloud o da link, «duplica versione» e «Alleggerisci» portavano la planimetria com'era: un progetto da
+   9 MB tornava a 10 MB e non si salvava più (timeout 8 s). Qui passano dalla STESSA riduzione dell'import (venueRecompressTetto, con il suo
+   ripiego per Safari): stesso tetto (2 MB), stessi limiti (3000 px, 1,5 MB). Si riduce SOLO ciò che supera il tetto; il resto resta com'è
+   (stessa stringa). Cambiano soltanto i pixel e `_imgW/_imgH`: w, h, x, y, rotazione e calibrazione sono in centimetri e non si toccano,
+   quindi la scala sul palco resta giusta. Una bitmap che non si riesce a ridurre resta com'era (mai perderla) e si dice.
+   Asincrone (l'immagine si decodifica con Image): cb sempre, anche senza niente da fare. Una bitmap alla volta, per non gonfiare la memoria. */
+function venueRiduciUno(durl,iw,ih,cb){
+  var prima=venueDataUrlBytes(durl);
+  if(prima<=VENUE_TETTO_BYTES || typeof Image==="undefined"){ cb(prima<=VENUE_TETTO_BYTES ? null : {fallita:true,prima:prima}); return; }
+  var img=new Image(), fatto=false;
+  function fine(r){ if(fatto) return; fatto=true; cb(r); }
+  img.onload=function(){
+    var w=img.naturalWidth||iw, h=img.naturalHeight||ih, got=null;
+    try{ got=venueRecompressTetto(img,w,h,durl,{maxSide:VENUE_IMG_MAXSIDE,maxBytes:VENUE_IMG_MAXBYTES},VENUE_TETTO_BYTES); }catch(e){ got=null; }
+    var d=got ? safeVenueDataUrl(got.durl) : null;
+    if(!d || venueDataUrlBytes(d)>=prima){ fine({fallita:true,prima:prima}); return; }
+    fine({durl:d,w:got.w,h:got.h,prima:prima,dopo:venueDataUrlBytes(d),fondoBianco:!!got.fondoBianco});
+  };
+  img.onerror=function(){ fine({fallita:true,prima:prima}); };
+  img.src=durl;
+}
+/* lista = [{durl,w,h}] (anche con doppioni): cb(mappa durl → esito|null, info{ridotte:[{prima,dopo,px,fondoBianco}],fallite:n}) */
+function venueRiduciLista(lista,cb){
+  var visti=Object.create(null), da=[], mappa=Object.create(null), info={ridotte:[],fallite:0};
+  (lista||[]).forEach(function(x){ if(x && x.durl && !visti[x.durl]){ visti[x.durl]=1; da.push(x); } });
+  var i=0;
+  (function passo(){
+    if(i>=da.length){ cb(mappa,info); return; }
+    var x=da[i++];
+    venueRiduciUno(x.durl,x.w,x.h,function(r){
+      mappa[x.durl]=r;
+      if(r && r.fallita) info.fallite++;
+      else if(r) info.ridotte.push({prima:r.prima,dopo:r.dopo,px:Math.max(r.w,r.h),fondoBianco:r.fondoBianco});
+      passo();
+    });
+  })();
+}
+/* varianti di un documento già validato (prepareDoc): cambia sul posto `_dataUrl/_imgW/_imgH` della planimetria di ogni scena */
+function venueRiduciVarianti(variants,cb){
+  var lista=[];
+  (variants||[]).forEach(function(v){ var ve=v && v.state && v.state.venue; if(ve && typeof ve==="object" && ve._dataUrl) lista.push({durl:ve._dataUrl,w:ve._imgW,h:ve._imgH}); });
+  venueRiduciLista(lista,function(mappa,info){
+    (variants||[]).forEach(function(v){ var ve=v && v.state && v.state.venue, r=ve && mappa[ve._dataUrl];
+      if(r && !r.fallita){ ve._dataUrl=r.durl; ve._imgW=r.w; ve._imgH=r.h; } });
+    cb(info);
+  });
+}
+/* la colonna `venue_image` del cloud (stringa JSON o oggetto): cb(nuovo, info). Niente da ridurre → torna `raw` IDENTICO */
+function venueRiduciBundle(raw,cb){
+  var b=raw ? normalizeVenueImageBundle(raw,activeVar) : null;
+  if(!b){ cb(raw,{ridotte:[],fallite:0}); return; }
+  var lista=Object.keys(b.images).map(function(k){ var r=b.images[k]; return {durl:r._dataUrl,w:r._imgW,h:r._imgH}; });
+  venueRiduciLista(lista,function(mappa,info){
+    if(!info.ridotte.length){ cb(raw,info); return; }
+    Object.keys(b.images).forEach(function(k){ var im=b.images[k], r=mappa[im._dataUrl]; if(r && !r.fallita){ im._dataUrl=r.durl; im._imgW=r.w; im._imgH=r.h; } });
+    cb(typeof raw==="string" ? JSON.stringify(b) : b, info);
+  });
+}
+/* un solo avviso, breve, e solo quando ha ridotto (o non ha potuto: lì è un errore, perché il progetto potrebbe non salvarsi) */
+function venueRiduciAvvisa(info){
+  if(!info || !window.__toast) return;
+  if(info.ridotte.length){
+    var prima=0, dopo=0, px=0, bianco=false;
+    info.ridotte.forEach(function(r){ prima+=r.prima; dopo+=r.dopo; px=Math.max(px,r.px); if(r.fondoBianco) bianco=true; });
+    window.__toast("Planimetria ridotta per il salvataggio: "+fmtPeso(prima)+" → "+fmtPeso(dopo)+" ("+px+" px"+(bianco?", fondo bianco al posto del trasparente":"")+"). La scala sul palco non è cambiata.");
+  } else if(info.fallite){
+    window.__toast("La planimetria supera "+fmtPeso(VENUE_TETTO_BYTES)+" e questo dispositivo non riesce a ridurla: il progetto potrebbe non salvarsi. Aprilo da Chrome e usa «Alleggerisci».",true);
+  }
+}
+/* documento preparato (prepareDoc): riduce, avvisa e poi cb() */
+function venueRiduciPreparato(prep,cb){
+  venueRiduciVarianti(prep && prep.variants,function(info){ venueRiduciAvvisa(info); cb(info); });
+}
 /* ===== Blob planimetria orfani =====
    Le chiavi sono indirizzate dal CONTENUTO e non venivano mai rimosse: sostituendo la planimetria
    se ne accumulava una nuova da megabyte e la vecchia restava in archivio per sempre. */
@@ -43610,7 +43684,11 @@ function venueLightenCurrent(){
   var img=new Image();
   img.onload=function(){
     if(state.venue!==v || v._dataUrl!==src) return;   /* cambiata nel frattempo: non sovrascrivere */
-    var got=venueRecompress(img, img.naturalWidth||v._imgW, img.naturalHeight||v._imgH, src);
+    var iw0=img.naturalWidth||v._imgW, ih0=img.naturalHeight||v._imgH;
+    var got=venueRecompress(img, iw0, ih0, src);
+    /* oltre il tetto (2 MB) la strada è quella dell'import, col suo ripiego (22/12/2026): su Safari un PNG trasparente pesante restava «già al minimo» */
+    if(prima>VENUE_TETTO_BYTES && (!got || venueDataUrlBytes(got.durl)>VENUE_TETTO_BYTES))
+      got=venueRecompressTetto(img, iw0, ih0, src, {maxSide:VENUE_IMG_MAXSIDE,maxBytes:VENUE_IMG_MAXBYTES}, VENUE_TETTO_BYTES) || got;
     if(!got){ if(window.__toast) window.__toast("Questa planimetria è già al minimo: non si guadagna nulla a ricomprimerla."); return; }
     var durl=safeVenueDataUrl(got.durl);
     if(!durl){ if(window.__toast) window.__toast("Ricompressione non riuscita.",true); return; }
@@ -44862,7 +44940,7 @@ function importaFinestra(){
       if(mio!==S.seq) return;
       if(!r){ stato(""); errore(uiT("imp.errLettura")); return; }
       var prep; try{ prep=importaPreparaDaProgetto(r); }catch(err){ stato(""); errore((err && err.code && err.message) || uiT("imp.errValido")); return; }
-      preparato(prep, r.title);
+      venueRiduciPreparato(prep,function(){ if(mio===S.seq) preparato(prep, r.title); });   /* la copia nel documento corrente non porta una planimetria oltre 2 MB (22/12/2026) */
     });
   }
   function leggiFile(f){
@@ -44872,7 +44950,7 @@ function importaFinestra(){
       if(mio!==S.seq) return;
       var prep; try{ var parsed=JSON.parse(String(rd.result)); if(!parsed || typeof parsed!=="object") throw new Error("Formato non valido"); prep=prepareDoc(importaDocumentoDaFile(parsed)); }
       catch(err){ errore((err && err.code && err.message) || uiT("imp.errFile")); return; }
-      preparato(prep, f.name);
+      venueRiduciPreparato(prep,function(){ if(mio===S.seq) preparato(prep, f.name); });   /* planimetria oltre 2 MB: ridotta come all'import (22/12/2026) */
     };
     rd.onerror=function(){ if(mio===S.seq) errore(uiT("imp.errFile")); };
     rd.readAsText(f);
@@ -44945,9 +45023,11 @@ function duplicaVersioneComeProgetto(varId, titolo){
       });
     } else {
       var prepared; try{ prepared=prepareDoc(JSON.parse(JSON.stringify(d.doc))); }catch(err){ if(window.__toast) window.__toast("Duplicazione non riuscita: il documento non è valido.", true); return; }
+      venueRiduciPreparato(prepared,function(){   /* la nuova versione porta la planimetria entro 2 MB (22/12/2026) */
       guardDocumentReplacement({ reason:"duplicare una versione", title:"Aprire «"+nome.slice(0,80)+"» come progetto nuovo?", confirmText:"Crea il progetto",
         message:"Si apre una copia con questa sola versione; il progetto che hai ora resta salvato (e ha un punto di ripristino)." }, function(){
         activatePreparedProject(prepared); if(window.__toast) window.__toast("✓ Nuovo progetto: "+nome+" (solo su questo dispositivo: accedi per salvarlo online).");
+      });
       });
     }
   }, { soloLettura:true });   /* duplicare non tocca l'originale: vale anche su un progetto bloccato */
@@ -45525,10 +45605,12 @@ function pdfNomeFileTesto(){
            è valida»…): buttare la diagnosi mandava a cestinare file buoni salvati da una versione più
            nuova. Il messaggio generico resta solo per il JSON illeggibile, che parla inglese. */
         io("✗ "+((err&&err.code&&err.message)||"File non valido: non è un progetto Stage Plot."), true); return; }
-      guardDocumentReplacement({reason:"aprire "+String(f.name||"un file").slice(0,60),
-        title:"Aprire questo progetto?",confirmText:"Apri progetto"},function(){
-        activatePreparedProject(prepared);
-        io(""); closeShare();
+      venueRiduciPreparato(prepared,function(){   /* planimetria oltre 2 MB: ridotta come all'import (22/12/2026) */
+        guardDocumentReplacement({reason:"aprire "+String(f.name||"un file").slice(0,60),
+          title:"Aprire questo progetto?",confirmText:"Apri progetto"},function(){
+          activatePreparedProject(prepared);
+          io(""); closeShare();
+        });
       });
     };
     rd.onerror=function(){ io("✗ Impossibile leggere il file.", true); };
@@ -55769,8 +55851,11 @@ function maybeAskStageSize(explicit){
         }catch(e){ toast("Copia non valida.", true); return; }
         /* Crea la copia senza mai sostituire automaticamente l'unico slot locale: dopo OAuth potrebbe
            contenere modifiche non ancora arrivate al cloud che nessun flag volatile può dimostrare sicure. */
+        venueRiduciBundle(copyVenue,function(copyVenueRidotta,infoRid){   /* planimetria oltre 2 MB: la copia nasce ridotta (22/12/2026) */
+        if(!authStill(copyUserId,copyAuth)) return;
+        venueRiduciAvvisa(infoRid);
         sb.from("stageplot_projects").insert({user_id:copyUserId,schema_version:SCHEMA_VERSION,title:copyTitle,
-          data:copyData,thumbnail:null,venue_image:copyVenue}).select().single().then(function(r){
+          data:copyData,thumbnail:null,venue_image:copyVenueRidotta}).select().single().then(function(r){
           if(!authStill(copyUserId,copyAuth)) return;
           if(r.error||!r.data||!r.data.id){ toast("Impossibile creare la copia. Riproveremo al prossimo accesso.",true); return; }
           try{ sessionStorage.removeItem("copyFromToken"); sessionStorage.removeItem("copyFromChiave"); }catch(e){}   /* non ritentare un insert già riuscito */
@@ -55783,6 +55868,7 @@ function maybeAskStageSize(explicit){
           segnaCopiaFatta(r.data.id);
           loadProjects();
         }, function(){ if(authStill(copyUserId,copyAuth)) toast("Impossibile creare la copia. Riproveremo al prossimo accesso.",true); });
+        });
       })
       .catch(function(){ if(authStill(copyUserId,copyAuth)) toast("Impossibile completare la copia.", true); });
   }
@@ -55887,11 +55973,15 @@ function maybeAskStageSize(explicit){
   function creaProgettoDa(spec, cb){
     if(!sb || !cloudUser){ cb(null); return; }
     var requestUser=cloudUser.id, requestAuth=authGeneration;
-    sb.from("stageplot_projects").insert({ user_id:requestUser, schema_version:SCHEMA_VERSION, title:String((spec&&spec.title)||"Senza titolo").slice(0,120), data:(spec&&spec.data), venue_image:(spec&&spec.venue_image)||null }).select("id").single().then(function(w){
+    venueRiduciBundle((spec&&spec.venue_image)||null,function(venueRidotta,infoRid){   /* la copia nasce con la planimetria entro 2 MB (22/12/2026) */
+    if(!authStill(requestUser,requestAuth)){ cb(null); return; }
+    venueRiduciAvvisa(infoRid);
+    sb.from("stageplot_projects").insert({ user_id:requestUser, schema_version:SCHEMA_VERSION, title:String((spec&&spec.title)||"Senza titolo").slice(0,120), data:(spec&&spec.data), venue_image:venueRidotta||null }).select("id").single().then(function(w){
       if(!authStill(requestUser,requestAuth)){ cb(null); return; }
       if(w.error || !w.data || !/^[0-9a-f-]{36}$/i.test(String(w.data.id))){ cb(null, w.error&&w.error.message); return; }
       loadProjects(); cb(w.data.id);
     }, function(e){ cb(null, e&&e.message); });
+    });
   }
   /* Importa e copia (lotto 5, 13/12/2026): SOLA LETTURA di un altro progetto dell'account. Solo `select`: nessuna scrittura, mai un token. Le chiavi dei link
      (shareLinks, shareLegacy) le toglie chi chiama (togliChiaviCondivisione). cb(lista|null) / cb({title,data,venue_image,updated_at}|null) */
@@ -55934,7 +56024,11 @@ function maybeAskStageSize(explicit){
       if(!authStill(requestUser,requestAuth)) return;
       if(r.error || !r.data){ toast("Duplicazione non riuscita.", true); return; }
       var t=titoloNuovoProgettoScelto(titoloScelto, r.data.title);
-      sb.from("stageplot_projects").insert({ user_id:requestUser, schema_version:SCHEMA_VERSION, title:t, data:motoriSpegniNellaCopia(togliChiaviCondivisione(typeof senzaNotaPdf==="function"?senzaNotaPdf(r.data.data):r.data.data)), venue_image:r.data.venue_image||null, thumbnail:r.data.thumbnail||null }).select("id").single().then(function(w){   /* la copia tiene la planimetria */
+      /* la copia tiene la planimetria, ma entro il tetto di 2 MB (22/12/2026): l'originale nel cloud non si tocca */
+      venueRiduciBundle(r.data.venue_image||null,function(venueRidotta,infoRid){
+      if(!authStill(requestUser,requestAuth)) return;
+      venueRiduciAvvisa(infoRid);
+      sb.from("stageplot_projects").insert({ user_id:requestUser, schema_version:SCHEMA_VERSION, title:t, data:motoriSpegniNellaCopia(togliChiaviCondivisione(typeof senzaNotaPdf==="function"?senzaNotaPdf(r.data.data):r.data.data)), venue_image:venueRidotta||null, thumbnail:r.data.thumbnail||null }).select("id").single().then(function(w){
         if(!authStill(requestUser,requestAuth)) return;
         if(w.error){ toast("Duplicazione non riuscita: "+w.error.message, true); return; }
         toast("Progetto creato: "+t);
@@ -55944,6 +56038,7 @@ function maybeAskStageSize(explicit){
            progetto in corso e chiude la finestra. Senza id (risposta anomala) resta nell'elenco. */
         var nuovo=w.data && w.data.id;
         if(nuovo && /^[0-9a-f-]{36}$/i.test(String(nuovo))) openProject(nuovo);
+      });
       });
     });
     }
