@@ -6,8 +6,10 @@
 // deve respingerlo: altrimenti un agente tratto in inganno (prompt injection) o un token trapelato potrebbe fare, da qui, tutto
 // ciò che l'utente fa nell'app, comprese le funzioni che spediscono email a suo nome.
 //
-// Il guard decodifica il payload (la FIRMA l'ha già verificata chi chiama: il gateway con verify_jwt=true, oppure `auth.getUser`)
-// e non fa nessuna rete. Va chiamato PRIMA di `auth.getUser(jwt)`, con il token appena letto dall'intestazione.
+// Il guard decodifica il payload SENZA verificare la firma e non fa nessuna rete: può solo RIFIUTARE, mai concedere. La verifica
+// resta al gateway (verify_jwt=true) e/o a `auth.getUser` sulla STESSA stringa, che nelle funzioni con verify_jwt=false viene dopo.
+// I gestori `bgl-*` rifiutano solo `"oauth"` (l'illeggibile prosegue verso getUser, che dà 401 come prima); le funzioni con il
+// guard nel file rifiutano anche `"illeggibile"`: la differenza è innocua. Va chiamato PRIMA di `auth.getUser(jwt)`, con il token appena letto dall'intestazione.
 //   · senza credenziale (assente, vuota)         → null: il guard non risponde, la funzione fa quello che faceva
 //   · chiave API nuova (`sb_publishable_…`, `sb_secret_…`) → null: non è un JWT utente e non ha `client_id`
 //   · JWT con il claim `client_id` (anche vuoto) → 401 `token_oauth_non_ammesso`

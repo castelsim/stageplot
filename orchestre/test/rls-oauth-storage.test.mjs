@@ -67,7 +67,7 @@ run("0103: lo STESSO utente con un token OAuth (client_id) non carica, non legge
   assert.equal(await ok.text(), "%PDF-1.4 prova", "contenuto invariato");
 });
 
-run("0103: client_id vuoto conta come token OAuth (si guarda la presenza, non il valore); vale per ogni bucket", async () => {
+run("0103: client_id vuoto (stringa) conta come token OAuth: la policy guarda `->> 'client_id' is null`, quindi vale per ogni valore non nullo; vale per ogni bucket", async () => {
   const a = await account("oas-c", s);
   const p = `profiles/${a.uid}/v-${s}.pdf`;
   assert.equal((await carica(a.tok, "orc-files", p)).status, 200);
