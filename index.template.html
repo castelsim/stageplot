@@ -961,6 +961,14 @@
       <div class="lbl-note" id="pScalaRealeTxt" style="font-size:11px;margin:0 0 4px"></div>
       <button type="button" class="adv-btn" id="bScalaReale">Lunghezza reale</button>
     </div>
+    <!-- 22/12/2026: scala = icona di lato, gradini (automatico o 1-8), larghezza con scelte rapide e riga di riepilogo. Scrivono `ng` e `w` (e la lunghezza): nessun progetto salvato ha `ng`. -->
+    <div id="pScalaWrap" style="display:none;margin-top:6px">
+      <div class="lbl-note" style="font-size:11px;margin:0 0 3px"><label for="pScalaNg">⟦scala.gradini_lbl⟧</label></div>
+      <select id="pScalaNg" aria-label="⟦scala.gradini_aria⟧"></select>
+      <div class="lbl-note" style="font-size:11px;margin:6px 0 3px">⟦scala.largh_lbl⟧</div>
+      <div class="seg" id="pScalaRap" role="group" aria-label="⟦scala.largh_aria⟧"></div>
+      <div class="lbl-note" id="pScalaRiep" style="font-size:11px;margin:6px 0 0" aria-live="polite"></div>
+    </div>
     <!-- 15/11/2026 (S22): pedana la cui misura si conferma al sopralluogo → bordo tratteggiato e «da confermare» accanto alla quota -->
     <div id="pPedConfWrap" style="display:none;margin-top:6px"><label class="chk"><input type="checkbox" id="pPedConf"> Misura da confermare</label><div class="lbl-note" style="font-size:11px;margin:3px 0 0">Si rileva al sopralluogo: bordo tratteggiato e «da confermare» accanto alla quota.</div></div>
     <div id="pBloccaWrap" style="display:none;margin-top:6px"><label class="chk"><input type="checkbox" id="pBlocca"> <span id="pBloccaTxt">Blocca (non si sposta; il doppio clic ci passa sopra)</span></label></div>
@@ -3397,6 +3405,12 @@ var METRO_MINI='<svg class="mini" viewBox="0 0 32 32" width="32" height="32" ari
   '<path d="M3.5 10.5v11M28.5 10.5v11M4 16h6.5M21.5 16h6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'+
   '<path d="M4 16l5-2.6v5.2zM28 16l-5-2.6v5.2z" fill="currentColor"/>'+
   '<text x="16" y="19.4" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">m</text></svg>';
+/* ICONA DELLA SCALA (22/12/2026, Simone: «un'icona per le scale»): vista di LATO con tre gradini che salgono alla pedana, scura su chiaro come le altre
+   (currentColor, riempimento tenue). Sta nel catalogo, nella ricerca e nel pannello; sul palco la scala resta dall'alto, in pianta. */
+var SCALA_MINI='<svg class="mini" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">'+
+  '<path d="M4 26.5V20.5H10.5V14.5H17V8.5H28V26.5Z" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>'+
+  '<path d="M10.5 26.5V20.5M17 26.5V14.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-opacity=".55"/>'+
+  '<path d="M2.5 26.5H29.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
 function metroSvg(it){
   var g=metroGeom(it), x0=-g.w/2, x1=g.w/2, s='';
   var lx0=x0 + g.aL*0.5, lx1=x1 - g.aL*0.5;                       /* sotto le frecce la linea non serve: il tappo tondo bucherebbe la punta */
@@ -23226,8 +23240,9 @@ function pedanaSigla(g){
   var m=function(cm){ return (cm/100).toLocaleString("it-IT",{maximumFractionDigits:2}); };
   return misPedana(g.L, g.P, g.h, m(g.L)+"×"+m(g.P)+" h"+g.h)+(g.arco && g.s>0 ? " ("+(docEn() ? "width " : "sp. ")+docLen(g.s, m(g.s)+" m")+")" : "")+((g.base>0 && quotaDaTerraOn()) ? " (da terra "+(g.base+g.h)+")" : "")+(g.coro ? " (coro)" : "");
 }
-function pedaneTesto(items){
-  var gr=pedaneLegenda(items), gd=gradiniTesto(items);
+function pedaneTesto(items, senzaScaleCatalogo){
+  var gr=pedaneLegenda(items), gd=gradiniTesto(items), sc=senzaScaleCatalogo ? "" : scaleCatalogoTesto(items);
+  if(sc) gd=gd ? gd+" · "+sc : sc;   /* le scale del catalogo, nella stessa voce dei gradini fatti con pezzi pedana (22/12/2026) */
   if(!gr.length) return gd;   /* solo gradini: «2 scale da 3 gradini», mai «6 pedane» */
   var tot=gr.reduce(function(s,g){ return s+g.n; },0);
   var ph=(quotaDaTerraOn() && palcoQuotaMax()>0) ? "Palco h"+palcoQuotaMax()+" · " : "";
@@ -23262,8 +23277,59 @@ function scalaV2(it){ return !!(it && +it.gv>=2); }
 function scalaAlzate(h){ h=+h; if(!isFinite(h)) h=40; return Math.max(1, Math.min(SCALA_ALZATE_MAX, Math.ceil(h/SCALA_ALZATA_MAX_CM-1e-9))); }
 function scalaPedateV2(h){ return Math.max(0, scalaAlzate(h)-1); }
 /* pedate DISEGNATE della scala `it` (minimo 1: la scala resta visibile anche a h20) con la formula della sua versione */
-function scalaPedate(it){ var h=scalaH(it); return scalaV2(it) ? Math.max(1, scalaPedateV2(h)) : scalaGradini(h); }
+function scalaPedate(it){ var ng=scalaNg(it); if(ng) return ng; var h=scalaH(it); return scalaV2(it) ? Math.max(1, scalaPedateV2(h)) : scalaGradini(h); }
 function scalaLungh(it){ return scalaPedate(it)*SCALA_PEDATA_CM; }
+/* GRADINI SCELTI DALL'UTENTE NELL'INSPECTOR (22/12/2026, Simone: «sull'inspector mettiamo il numero di scalini e dimensione e in automatico
+   abbiamo la scala»). `ng` = quanti gradini (pedate disegnate) vuole l'utente: intero 1-8; assente o non valido = AUTOMATICO, cioè il
+   comportamento di sempre (dall'altezza della pedana). Vale per ogni scala, v2 o storica, ma SOLO se l'utente lo imposta: nessun progetto
+   salvato ha `ng`, quindi nessuna scala già salvata cambia in misura o in disegno (16/11, «mai cambiare una misura salvata»). Scegliere i
+   gradini NON promuove la scala a gv:2 (la convenzione dell'alzata resta la sua). Lunghezza = ng × 30 cm, lato pedana fermo, come il motore. */
+var SCALA_NG_MAX=8, SCALA_LARGHEZZE_RAPIDE=[60,80,100,120], SCALA_LARGH_MIN=20, SCALA_LARGH_MAX=300;
+function scalaNg(it){ var n=it ? +it.ng : 0; return (isFinite(n) && n===Math.floor(n) && n>=1 && n<=SCALA_NG_MAX) ? n : 0; }
+/* n = 1-8 → gradini scelti; 0 / negativo / non numero → automatico (toglie `ng` e rimette la lunghezza del motore). → true se è cambiato qualcosa */
+function scalaImpostaGradini(it, n){
+  if(!it || it.type!=="scala" || it.locked) return false;
+  n=Math.round(+n); var ng=(isFinite(n) && n>=1) ? Math.min(SCALA_NG_MAX, n) : 0, prima=scalaNg(it);
+  var d=+it.d||(scalaV2(it) ? (TYPES.scala&&TYPES.scala.d) : 90)||90;
+  if(ng===prima && (ng ? Math.abs(d-ng*SCALA_PEDATA_CM)<0.5 : it.ng===undefined)) return false;
+  if(ng) it.ng=ng; else delete it.ng;
+  scalaImpostaLunghezza(it, scalaLungh(it), d);
+  return true;
+}
+/* larghezza (campo `w`): quattro scelte rapide e campo libero; il centro non si muove, la lunghezza non cambia */
+function scalaRapide(it){
+  if(!it || it.type!=="scala") return null;
+  var w=Math.round(+it.w||0);
+  return SCALA_LARGHEZZE_RAPIDE.map(function(v){ return {t:String(v), w:v, on:(w===v)}; });
+}
+function scalaApplicaLarghezza(it, w){
+  if(!it || it.type!=="scala" || it.locked) return false;
+  w=Math.round(+w); if(!isFinite(w)) return false; w=Math.max(SCALA_LARGH_MIN, Math.min(SCALA_LARGH_MAX, w));
+  if(Math.abs((+it.w||0)-w)<0.5) return false; it.w=w; return true;
+}
+/* alzate della scala: con `ng` sono i gradini (+ la pedana, ultimo gradino, nelle scale v2); senza, dall'altezza come sempre */
+function scalaAlzateIt(it){
+  var ng=scalaNg(it); if(ng) return scalaV2(it) ? ng+1 : ng;
+  var h=scalaH(it); return scalaV2(it) ? scalaAlzate(h) : scalaGradini(h);
+}
+/* riga sotto i campi: «3 gradini + pedana · alzata 10 cm · lunga 90 cm» (alzata = altezza ÷ alzate, la pedana è l'ultimo gradino) */
+function scalaRiepilogo(it){
+  var h=scalaH(it), v2=scalaV2(it), n=scalaPedate(it), a=scalaAlzateIt(it), al=Math.round(h/a*10)/10;
+  var L=function(cm){ return docLen(cm, String(Math.round(cm*10)/10).replace(".",",")+" cm"); };
+  var par={n:n, alz:L(al), lung:L(n*SCALA_PEDATA_CM)};
+  return v2 ? uiT("scala.riep_pedana", par) : uiT("scala.riep", par);
+}
+/* LE SCALE DEL CATALOGO NEL CARTIGLIO (22/12/2026; chiude il rilievo D6 della rilettura PR 350): «2 scale da 3 gradini, larghe 80 cm»,
+   raggruppate per gradini e larghezza. I gradini fatti con pezzi pedana restano di `gradiniTesto` (altri oggetti: mai contati due volte). */
+function scaleCatalogoTesto(items){
+  var sc=(items||state.items||[]).filter(function(x){ return x.type==="scala"; }), g={}, ord=[];
+  sc.forEach(function(x){
+    var k=scalaPedate(x), w=Math.round(+x.w||0), key=k+"|"+w;
+    if(!g[key]){ g[key]={n:0, k:k, w:w}; ord.push(key); } g[key].n++; });
+  ord.sort(function(a,b){ return g[a].k-g[b].k || g[a].w-g[b].w; });
+  return ord.map(function(key){ var o=g[key];
+    return docT("scala.cart", {n:o.n, k:o.k, gr:docT("scala.gradino", {n:o.k}), l:docLen(o.w, o.w+" cm")}); }).join(" · ");
+}
 /* PEDANA: misure e altezze con un clic (14/11/2026, lotto A3 di MIGLIORARE_STAGEPLOT). Il modulo europeo è 2×1 m, ma per
    avere 1×1, 2×0,5 o 2×2 servivano più gesti sui campi L e P. Le scorciatoie scrivono SOLO w, d e h: stessi dati di prima,
    nessun campo nuovo. Valgono per la pedana semplice; le pedane con forma propria (coro a gradoni…) hanno le loro misure. */
@@ -23318,14 +23384,14 @@ function scalaImpostaLunghezza(it, L, d){
 var SCALA_REALE_SOGLIA=0.10;
 function scalaReale(it){
   if(!it || it.type!=="scala" || it.locked) return null;
-  var h=scalaH(it), v2=scalaV2(it), nNew=Math.max(1, scalaPedateV2(h)), L=nNew*SCALA_PEDATA_CM, d=+it.d||(v2 ? (TYPES.scala&&TYPES.scala.d) : 90)||90;
+  var h=scalaH(it), v2=scalaV2(it), nNew=scalaNg(it) || Math.max(1, scalaPedateV2(h)), L=nNew*SCALA_PEDATA_CM, d=+it.d||(v2 ? (TYPES.scala&&TYPES.scala.d) : 90)||90;
   var nAtt=scalaPedate(it);   /* pedate che la scala ha adesso (formula della sua versione) */
   /* scala storica: il pulsante c'è anche se la lunghezza è giusta ma il disegno ha più pedate di quelle vere (12/12/2026) */
   if(Math.abs(d-L)<=L*SCALA_REALE_SOGLIA && (v2 || nAtt===nNew)) return null;
   return { n:nNew, L:L, d:d, pedata:d/nAtt, alzate:scalaAlzate(h), v2:v2 };
 }
 function scalaRealeApplica(its){   /* → quante scale ha cambiato; chi chiama fa primaDiAgire() prima e render()+save() dopo (un solo Annulla) */
-  var c=0; (its||[]).forEach(function(it){ var r=scalaReale(it); if(!r) return; it.gv=2; scalaImpostaLunghezza(it, r.L, r.d); c++; }); return c;
+  var c=0; (its||[]).forEach(function(it){ var r=scalaReale(it); if(!r) return; if(!scalaNg(it)) it.gv=2; scalaImpostaLunghezza(it, r.L, r.d); c++; }); return c;
 }
 function scalaRealeTesto(r){
   var L=function(cm){ return docLen(cm, misN(cm)+" m"); };
@@ -23356,13 +23422,13 @@ function scalaDimSide(it){
 }
 function scalaQuota(it){
   var h=scalaH(it);
-  if(scalaV2(it)){ var p=scalaPedateV2(h); return misQuota(h, 'h'+h)+' · '+(p===0 ? 'basta 1 alzata' : p+(p===1?' gradino':' gradini')+' + pedana'); }
-  var n=scalaGradini(h); return misQuota(h, 'h'+h)+' · '+n+(n===1?' gradino':' gradini'); }
+  if(scalaV2(it)){ var p=scalaNg(it)||scalaPedateV2(h); return misQuota(h, 'h'+h)+' · '+(p===0 ? 'basta 1 alzata' : p+(p===1?' gradino':' gradini')+' + pedana'); }
+  var n=scalaNg(it)||scalaGradini(h); return misQuota(h, 'h'+h)+' · '+n+(n===1?' gradino':' gradini'); }
 /* testo per il service: entrambe le convenzioni dei cataloghi («2 gradini + pedana» = «3 alzate da 20 cm»; Svelt: la piattaforma è gradino) */
 function scalaDescrizione(it){
   var h=scalaH(it);
-  if(!scalaV2(it)){ var n=scalaGradini(h); return n+(n===1?" gradino":" gradini"); }
-  var p=scalaPedateV2(h), a=scalaAlzate(h), al=Math.round(h/a*10)/10;
+  if(!scalaV2(it)){ var n=scalaNg(it)||scalaGradini(h); return n+(n===1?" gradino":" gradini"); }
+  var p=scalaNg(it)||scalaPedateV2(h), a=scalaNg(it) ? p+1 : scalaAlzate(h), al=Math.round(h/a*10)/10;
   return (p===0 ? "nessun gradino" : p+(p===1?" gradino":" gradini")+" + pedana")+", "+a+(a===1?" alzata":" alzate")+" da "+docLen(al, String(al).replace(".",",")+" cm")+(a>=3?", corrimano consigliato":"");   /* l'alzata nell'unità del documento: metri/cm, piedi o entrambi (12/12/2026) */
 }
 function itemAabb(it, pad){
@@ -23694,11 +23760,11 @@ function auditEngine(){
   /* CORRIMANO sulle scale NUOVE (12/12/2026; studio scale: nei cataloghi è sempre un accessorio a parte, la prassi — BGN ASI 4.06 — è un corrimano
      oltre i 2 gradini): promemoria non bloccante dalle 3 alzate (h50 in su), niente disegno automatico. Le scale storiche non cambiano. */
   (function(){
-    var sc=items.filter(function(x){ return x.type==="scala" && scalaV2(x) && scalaAlzate(scalaH(x))>=3; });
+    var sc=items.filter(function(x){ return x.type==="scala" && scalaV2(x) && scalaAlzateIt(x)>=3; });
     var parap=items.filter(function(x){ return x.type==="parapetto"; });
     sc=sc.filter(function(x){ var a=itemAabb(x,15); return !parap.some(function(p){ return aabbTocca(a,itemAabb(p,0)); }); });
     if(!sc.length) return;
-    add("nota", sc.length===1 ? "Scala h"+scalaH(sc[0])+" ("+scalaAlzate(scalaH(sc[0]))+" alzate): prevedere un corrimano." : sc.length+" scale con 3 alzate o più: prevedere il corrimano.",
+    add("nota", sc.length===1 ? "Scala h"+scalaH(sc[0])+" ("+scalaAlzateIt(sc[0])+" alzate): prevedere un corrimano." : sc.length+" scale con 3 alzate o più: prevedere il corrimano.",
         "Palco", "Nei cataloghi il corrimano è un accessorio a parte; la prassi lo vuole oltre i 2 gradini. Se non serve, ignora.", {label:"Mostra", run:function(){ auditFixMostraDoppioni(sc); }}, "scala-corrimano");
   })();
   /* VOCE RIPRESA DUE VOLTE (20/10): un avviso solo, coi nomi della voce e del microfono posato accanto. */
@@ -26737,6 +26803,23 @@ function renderProps(){
     }
     riempi("pPedMis", r.misure, function(o){ return {w:o.w, d:o.d}; });
     riempi("pPedAlt", r.altezze, function(o){ return {h:o.h}; });
+  })();
+  (function(){   /* scala (22/12/2026): gradini scelti, larghezza rapida e riepilogo */
+    var w=document.getElementById("pScalaWrap"); if(!w) return;
+    var sc=(it.type==="scala" && !it.locked);
+    w.style.display = sc ? "block" : "none"; if(!sc) return;
+    var sel=document.getElementById("pScalaNg"), cur=scalaNg(it); sel.innerHTML="";
+    var o0=document.createElement("option"); o0.value="0"; o0.textContent=uiT("scala.gradini_auto"); sel.appendChild(o0);
+    for(var n=1;n<=SCALA_NG_MAX;n++){ var o=document.createElement("option"); o.value=String(n); o.textContent=uiT("scala.gradini_n",{n:n}); sel.appendChild(o); }
+    sel.value=String(cur);
+    sel.onchange=function(){ var v=+sel.value; mutSel(function(x){ scalaImpostaGradini(x, v); }); renderProps(); };
+    var seg=document.getElementById("pScalaRap"); seg.innerHTML="";
+    scalaRapide(it).forEach(function(o){
+      var b=document.createElement("button"); b.type="button"; b.className="adv-btn"+(o.on?" on":""); b.textContent=o.t; b.title=o.w+" cm"; b.setAttribute("aria-pressed", o.on?"true":"false");
+      b.onclick=function(){ mutSel(function(x){ scalaApplicaLarghezza(x, o.w); }); renderProps(); };
+      seg.appendChild(b);
+    });
+    document.getElementById("pScalaRiep").textContent=scalaRiepilogo(it);
   })();
   (function(){   /* «Lunghezza reale» (22/11): solo se la scala è lontana da gradini × 30 cm */
     var w=document.getElementById("pScalaRealeWrap"); if(!w) return;
@@ -30054,6 +30137,7 @@ function miniSvg(k, over, pad){
   /* il metro in miniatura (14/10/2026): 2 m dentro 32 px erano un tratto da 0,3 px e due puntini, cioè niente.
      Il suo segno, a misura di icona: trattini, frecce piene e la linea interrotta attorno alla «m». */
   if(k==="metro" && !over) return METRO_MINI;
+  if(k==="scala") return SCALA_MINI;   /* vista di lato, con o senza misure (22/12/2026) */
   var t=TYPES[k];
   var it={type:k, w:(over&&over.w)||t.w, d:(over&&over.d)||t.d, h:(over&&over.h)||t.h||40};
   if(over) Object.keys(over).forEach(function(kk){ if(it[kk]==null) it[kk]=over[kk]; });   /* flag (sedia/leggio/ampli…) → anteprima coerente */
@@ -42485,9 +42569,9 @@ function riepilogoRapidoRighe(){
   if(c.leggii) out.push([uiT("riep.leggii"), String(c.leggii)]);
   var gr=[]; try{ gr=pedaneLegenda(it); }catch(_e){}
   var tp=gr.reduce(function(a,g){ return a+g.n; }, 0);
-  var gdt=gradiniTesto(it), mt=pedaneModuli(it).tot;   /* gradini a parte e moduli 2×1, nella stessa riga: il riepilogo resta di 5 righe al massimo (21/12/2026) */
+  var gdt=gradiniTesto(it), mt=pedaneModuli(it).tot, sct=scaleCatalogoTesto(it); if(sct) gdt=gdt ? gdt+" · "+sct : sct;   /* + le scale del catalogo (22/12/2026) */   /* gradini a parte e moduli 2×1, nella stessa riga: il riepilogo resta di 5 righe al massimo (21/12/2026) */
   if(tp) out.push([uiT("riep.pedane",{n:tp}), gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? "ad arco " : "")+pedanaSigla(g); }).join(" · ")+(mt ? " · "+mt+(mt===1?" modulo":" moduli")+" 2×1" : "")+(gdt ? " · "+gdt : "")]);
-  else if(gdt) out.push([uiT("riep.scale",{n:gradiniScale(it).length}), gdt]);   /* solo gradini: mai «N pedane» */
+  else if(gdt) out.push([uiT("riep.scale",{n:gradiniScale(it).length+it.filter(function(x){ return x.type==="scala"; }).length}), gdt]);   /* solo gradini: mai «N pedane» */
   out.push([uiT("riep.palco"), misurePalco()]);
   return out;
 }
@@ -50204,7 +50288,7 @@ function materialiPresa(items){
 }
 function materialiPedane(items){
   var gr=pedaneLegenda(items); if(!gr.length) return "";
-  var t="Pedane: "+pedaneTesto(items);
+  var t="Pedane: "+pedaneTesto(items, true);   /* true: le scale del catalogo qui restano «con N scalette» come sempre; nel cartiglio sono nella frase (22/12/2026), mai due volte nello stesso testo */
   var sc=(items||[]).filter(function(x){ return x.type==="scala"; }).length;
   if(sc) t+=", con "+sc+(sc===1?" scaletta":" scalette");
   var grM=gr.filter(function(g){ return !g.coro && !g.arco; });   /* le pedane coro (21/11) e quelle ad arco (20/11) stanno nella frase, non nei moduli 2×1 */
@@ -51814,9 +51898,11 @@ function foglioTeatroDati(d){
   if(dc) p.push(["Da confermare", dc+(dc===1?" pedana con misura":" pedane con misura")+" da verificare al sopralluogo"]);
   var scr=[], scale=items.filter(function(x){ return x.type==="scala"; });
   if(scale.length){ var gg={}, gh={}, gp={};
-    scale.forEach(function(x){ var k=scalaDescrizione(x); gg[k]=(gg[k]||0)+1; gh[k]=scalaH(x); gp[k]=scalaPedate(x); });
-    Object.keys(gg).sort(function(a,b){ return (gh[a]-gh[b]) || (gp[a]-gp[b]) || (a<b?-1:1); }).forEach(function(k){
-      scr.push(/ alzat[ae] da /.test(k) ? gg[k]+(gg[k]===1?" scala":" scale")+" "+misQuota(gh[k], "h"+gh[k])+": "+k : gg[k]+(gg[k]===1?" scaletta":" scalette")+" da "+k); }); }
+    var gw={};   /* la larghezza di ciascun gruppo (22/12/2026): scale uguali ma di larghezza diversa = voci diverse */
+    scale.forEach(function(x){ var w=Math.round(+x.w||0), k=scalaDescrizione(x)+"\u0001"+w; gg[k]=(gg[k]||0)+1; gh[k]=scalaH(x); gp[k]=scalaPedate(x); gw[k]=w; });
+    Object.keys(gg).sort(function(a,b){ return (gh[a]-gh[b]) || (gp[a]-gp[b]) || (gw[a]-gw[b]) || (a<b?-1:1); }).forEach(function(kk){
+      var k=kk.split("\u0001")[0], lw=", "+docT("scala.largh", {n:gg[kk], l:docLen(gw[kk], gw[kk]+" cm")});
+      scr.push(/ alzat[ae] da /.test(k) ? gg[kk]+(gg[kk]===1?" scala":" scale")+" "+misQuota(gh[kk], "h"+gh[kk])+": "+k+lw : gg[kk]+(gg[kk]===1?" scaletta":" scalette")+" da "+k+lw); }); }
   if(grad.length){
     /* stessa fonte unica del cartiglio (gradiniScale, 21/12/2026): N scalette da K gradini con altezze e larghezza di ciascuna, i gradini soli a parte
        (prima si raggruppavano per altezze uguali e il teatro leggeva «2 scalette da 4 gradini» dove il cartiglio diceva «2 scale da 3, 2 isolati»; rilettura PR 350, C2) */
