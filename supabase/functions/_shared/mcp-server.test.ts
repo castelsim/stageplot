@@ -568,4 +568,7 @@ Deno.test("D2 e D9: la descrizione di controlla_disposizione dice che i rimedi s
   assertStringIncludes(d, "C14");
   const att = tools.find((t) => t.name === "controlla_disposizione")!.inputSchema.properties.atteso.properties!;
   assert("persone" in att && "musicisti" in att, "il conto «persone» è accettato");
+  // seconda rilettura #371: «solo chi suona» spingeva l'agente a togliere i cantanti da `musicisti` (C08 falso: il conto li comprende)
+  const dm = JSON.stringify(att.musicisti);
+  assertStringIncludes(dm, "cantanti e coristi compresi");
 });

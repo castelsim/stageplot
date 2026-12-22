@@ -471,14 +471,27 @@ Deno.test("D3: C04 = margine ≥ 0: sporgere di 0-15 cm è un AVVISO, oltre 15 u
   assertEquals(ids(poco.errori, "C04").length, 0, "10 cm: non è un errore");
   assertEquals(ids(poco.avvisi, "C04").length, 1, "ma non è nemmeno «a posto»: avviso");
   assertEquals(ids(run([ped, arco("vlnpost", 670, 400)]).errori, "C04").length, 1, "oltre 15 cm: errore");
-  // il contrabbasso (ingombro 150×195) su una pedana profonda 150 sporge dal fondo di ~22-30 cm: eccezione della KB = nota, mai errore né avviso
-  const cb = run([el("pedana", 600, 400, 0, { w: 400, d: 150, h: 40 }), arco("contrabbasso", 600, 400)]);
+  // il contrabbasso (ingombro 150×195) a filo del bordo davanti di una pedana profonda 170 (y 315-485) sporge dal FONDO di 25 cm:
+  // eccezione della KB = nota, mai errore né avviso
+  const ped170 = (rot: number) => el("pedana", 600, 400, rot, { w: 400, d: 170, h: 40 });
+  const cb = run([ped170(0), arco("contrabbasso", 600, 387.5)]);
   assertEquals(ids(cb.errori, "C04").length + ids(cb.avvisi, "C04").length, 0, JSON.stringify(ids(tutti(cb), "C04")));
   const nota = ids(cb.note, "C04");
   assertEquals(nota.length, 1);
   assertStringIncludes(nota[0].cosa, "contrabbasso");
+  // il «fondo» è quello del palco (y=0), anche con la pedana girata di 180°
+  assertEquals(ids(run([ped170(180), arco("contrabbasso", 600, 387.5)]).note, "C04").length, 1, "pedana a 180°: sporge sempre verso il fondale");
   // il contrabbasso che sporge molto di più (> 30) non è l'eccezione: errore
   assertEquals(ids(run([el("pedana", 600, 400, 0, { w: 400, d: 100, h: 40 }), arco("contrabbasso", 600, 400)]).errori, "C04").length, 1);
+  // seconda rilettura #371: l'eccezione è SOLO dal fondo. Davanti (verso il pubblico) o di lato lo strumento esce dal bordo: vale la regola di tutti
+  const davanti = run([ped170(0), arco("contrabbasso", 600, 412.5)]);          // a filo del fondo: sporge di 25 cm DAVANTI
+  assertEquals(ids(davanti.errori, "C04").length, 1, "sporge davanti di 25 cm: errore, non nota");
+  assertEquals(ids(davanti.note, "C04").length, 0);
+  const centrato = run([el("pedana", 600, 400, 0, { w: 400, d: 150, h: 40 }), arco("contrabbasso", 600, 400)]);   // 22,5 davanti e 22,5 dietro
+  assertEquals(ids(centrato.errori, "C04").length, 1, "centrato su 150: sporge anche davanti, errore");
+  const lato = run([el("pedana", 600, 400, 0, { w: 140, d: 250, h: 40 }), arco("contrabbasso", 600, 400)]);   // 5 cm per lato, niente dal fondo
+  assertEquals(ids(lato.avvisi, "C04").length, 1, "sporge di lato di 5 cm: avviso come per tutti");
+  assertEquals(ids(lato.note, "C04").length, 0);
 });
 
 Deno.test("D7: i conti separano «persone» da «musicisti»: relatori, attori e moderatori non sono musicisti", () => {
@@ -491,6 +504,10 @@ Deno.test("D7: i conti separano «persone» da «musicisti»: relatori, attori e
   assertEquals(ids(run(conf, { atteso: { persone: 3 } }).errori, "C08").length, 1);
   // una conferenza senza musicisti: «0 musicisti» è vero
   assertEquals(ids(run(conf.slice(0, 3), { atteso: { musicisti: 0, persone: 3 } }).errori, "C08").length, 0);
+  // seconda rilettura #371: cantanti e coristi SONO musicisti (la descrizione di `atteso.musicisti` lo dice)
+  const band = [el("cantante", 400, 600), el("corista", 500, 600), arco("vlnpost", 700, 400)];
+  assertEquals(run(band).conti.musicisti, 3);
+  assertEquals(ids(run(band, { atteso: { musicisti: 3, persone: 3 } }).errori, "C08").length, 0);
 });
 
 Deno.test("D8: C06 usa il direttore e non il podio, anche se il podio viene prima nell'elenco", () => {

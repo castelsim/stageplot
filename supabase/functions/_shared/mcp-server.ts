@@ -148,7 +148,7 @@ const elemento = z.object({
 });
 
 const atteso = z.object({
-  musicisti: z.number().int().min(0).max(300).optional().describe("solo chi suona; relatori, attori e moderatori NON sono musicisti (vanno in `persone`)"), persone: z.number().int().min(0).max(300).optional().describe("musicisti, cantanti, relatori, attori e moderatori insieme"), sedie: z.number().int().min(0).max(300).optional(), sgabelli: z.number().int().min(0).max(300).optional(),
+  musicisti: z.number().int().min(0).max(300).optional().describe("chi suona o canta (cantanti e coristi compresi, il direttore no); relatori, attori e moderatori NON sono musicisti (vanno in `persone`)"), persone: z.number().int().min(0).max(300).optional().describe("musicisti (cantanti e coristi compresi), relatori, attori e moderatori insieme; il direttore no"), sedie: z.number().int().min(0).max(300).optional(), sgabelli: z.number().int().min(0).max(300).optional(),
   leggii: z.number().int().min(0).max(300).optional(), microfoni: z.number().int().min(0).max(300).optional(), ascolti: z.number().int().min(0).max(300).optional(),
   pedane: z.number().int().min(0).max(300).optional(),
 }).describe("conti che la richiesta dell'utente dà (facoltativo): il controllo li confronta con quelli del palco e li segnala se non tornano");

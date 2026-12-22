@@ -389,15 +389,27 @@ export function controlla(ing: InputControllo): Controllo {
   {
     const dentroPedana = (p: E, x: number, y: number) => { const [lx, ly] = aLocale(p, x, y); return Math.min(p.w / 2 - Math.abs(lx), p.d / 2 - Math.abs(ly)); };   // > 0 dentro, < 0 fuori (distanza dal bordo)
     const fuoriDa = (p: E, x: number, y: number) => { const [lx, ly] = aLocale(p, x, y); return Math.hypot(Math.max(0, Math.abs(lx) - p.w / 2), Math.max(0, Math.abs(ly) - p.d / 2)); };
+    // il punto (fuori dalla pedana p) è oltre il bordo di FONDO: il vettore che lo porta fuori, riportato nel palco, va verso y=0 più che di lato
+    const versoFondo = (p: E, x: number, y: number) => {
+      const [lx, ly] = aLocale(p, x, y), ox = Math.sign(lx) * Math.max(0, Math.abs(lx) - p.w / 2), oy = Math.sign(ly) * Math.max(0, Math.abs(ly) - p.d / 2);
+      const c = Math.cos(rad(p.rot)), s = Math.sin(rad(p.rot)), wx = ox * c - oy * s, wy = ox * s + oy * c;
+      return wy < 0 && Math.abs(wx) <= -wy;
+    };
     for (const m of mus) {
       if (!pedane.length) break;
       const a = angoli(m), campioni: Vec[] = [[m.x, m.y], ...a, ...a.map((q, i): Vec => [(q[0] + a[(i + 1) % 4][0]) / 2, (q[1] + a[(i + 1) % 4][1]) / 2])];
       // «sta sulla pedana» lo decide il CENTRO (un angolo dentro non basta: il coro davanti al gradone, la coda del pianoforte sopra il gradone); i pianoforti a coda non sono mai «della pedana»
       if (m.t.prof || !pedane.some((p) => dentroPedana(p, m.x, m.y) > 0)) continue;
-      let sporge = 0;
-      for (const q of campioni) sporge = Math.max(sporge, Math.min(...pedane.map((p) => fuoriDa(p, q[0], q[1]))));
-      if (sporge <= S("c04_margine_cm")) continue;                          // tutto dentro (margine ≥ 0)
       const propria = pedane.filter((p) => dentroPedana(p, m.x, m.y) > 0).sort((p, q) => dentroPedana(q, m.x, m.y) - dentroPedana(p, m.x, m.y))[0];
+      // soloFondo: ogni punto che sporge esce dal bordo di FONDO della sua pedana (verso y=0, nel sistema del palco). Serve all'eccezione
+      // del contrabbasso, che la KB ammette solo «dal fondo»: davanti o di lato lo strumento uscirebbe dal bordo (seconda rilettura #371)
+      let sporge = 0, soloFondo = true;
+      for (const q of campioni) {
+        const f = Math.min(...pedane.map((p) => fuoriDa(p, q[0], q[1])));
+        sporge = Math.max(sporge, f);
+        if (f > S("c04_margine_cm") && !(propria && versoFondo(propria, q[0], q[1]))) soloFondo = false;
+      }
+      if (sporge <= S("c04_margine_cm")) continue;                          // tutto dentro (margine ≥ 0)
       let proposta: Proposta[] | undefined, rimedio: string | undefined;
       if (propria) {
         const loc = a.map((q) => aLocale(propria, q[0], q[1])), lxs = loc.map((q) => q[0]), lys = loc.map((q) => q[1]);
@@ -412,7 +424,7 @@ export function controlla(ing: InputControllo): Controllo {
         } else rimedio = `${m.id} (${cm(larg)}×${cm(prof)}) non entra nella pedana ${propria.id} (${cm(propria.w)}×${cm(propria.d)}): serve una pedana più grande, non un musicista spostato`;
       }
       // eccezione scritta nella KB: il contrabbasso sporge dal fondo di 22-30 cm; è una domanda da fare, non un difetto
-      if (CONTRABBASSI.has(m.tipo) && sporge <= S("c04_contrabbasso_cm")) {
+      if (CONTRABBASSI.has(m.tipo) && soloFondo && sporge <= S("c04_contrabbasso_cm")) {
         out.note.push({ id: "C04", elementi: [m.id, ...(propria ? [propria.id] : [])], cosa: `il contrabbasso ${m.id} sporge dal fondo della pedana: eccezione nota della KB, da chiedere all'utente`, misura: `sporge di ${cm(sporge)}`, atteso: "tutto l'ingombro dentro la pedana, salvo il contrabbasso (22-30 cm dal fondo)" });
         continue;
       }
