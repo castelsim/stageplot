@@ -34,6 +34,12 @@ alter table public.errori_counters
       and count >= 0
     );
 
+-- Seconda serratura dei token OAuth (0104 § 6): ogni tabella di public ha `o3_oauth_nega` RESTRICTIVE; una tabella nata dopo la 0104 la vuole (lo verifica il test rls-difese-oauth).
+drop policy if exists o3_oauth_nega on public.errori_counters;
+create policy o3_oauth_nega on public.errori_counters as restrictive for all to authenticated
+  using (not coalesce((select auth.jwt()) ? 'client_id', false))
+  with check (not coalesce((select auth.jwt()) ? 'client_id', false));
+
 -- Incremento atomico di oggi; il giorno lo decide il server.
 create or replace function public.errore_counter_hit(p_tipo text, p_build text, p_browser text, p_os text)
 returns void

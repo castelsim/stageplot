@@ -77,7 +77,7 @@ const REVOCATI = [];   // [tabella, privilegio]
 const rev = (tabelle, privs) => { for (const t of tabelle) for (const p of privs) REVOCATI.push([t, p]); };
 rev(["analytics_events"], ["SELECT", "UPDATE", "DELETE"]);
 rev(EQUIP, ["INSERT", "UPDATE", "DELETE"]);
-rev(["feedback", "uso_counters"], ["SELECT", "INSERT", "UPDATE", "DELETE"]);
+rev(["feedback", "uso_counters", "errori_counters"], ["SELECT", "INSERT", "UPDATE", "DELETE"]);
 rev(ORC_DIU, ["INSERT", "UPDATE", "DELETE"]);
 rev(["orc_applications", "orc_organizations", "orc_profiles"], ["INSERT", "DELETE"]);
 rev(["orc_files"], ["UPDATE"]);
@@ -142,6 +142,7 @@ run("0100: dall'API un utente con account riceve 403 sulle tabelle chiuse; resta
     ["POST", "feedback", { message: "x" }],
     ["GET", "feedback?select=id&limit=1"],
     ["GET", "uso_counters?select=*&limit=1"],
+    ["GET", "errori_counters?select=*&limit=1"],
     ["GET", "analytics_events?select=id&limit=1"],
     ["PATCH", "orc_instruments?code=eq.x", { name: "y" }],
     ["DELETE", "orc_audit_log?id=eq.0"],

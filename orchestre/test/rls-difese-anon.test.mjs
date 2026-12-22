@@ -99,6 +99,7 @@ run("0095: l'anonimo non scrive nelle tabelle di progetti, richieste, feedback e
     ["stageplot_contacts", { user_id: U0, name: "x" }, { name: "y" }, "id=eq." + U0],
     ["feedback", { message: "x" }, { message: "y" }, "id=eq." + U0],
     ["uso_counters", { day: "2026-01-01", event: "x", lang: "it", device: "d", account: "a" }, { count: 5 }, "event=eq.x"],
+    ["errori_counters", { day: "2026-01-01", tipo: "js_error", build: "0123456", browser: "chrome", os: "mac" }, { count: 5 }, "tipo=eq.js_error"],
     ["analytics_events", { event: "app_open", session_id: "x", props: {} }, { event: "export" }, "id=eq.0"],
     ["orc_musicians", { org_id: U0, first_name: "x", last_name: "y" }, { first_name: "z" }, "id=eq." + U0],
   ]) {
