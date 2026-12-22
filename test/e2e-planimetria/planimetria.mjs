@@ -63,5 +63,48 @@ for (const [c, r] of out) {
   ok(r.toasts.some((t) => /ridotta/i.test(t[0])), "«" + c.nome + "»: messaggio «ridotta»");
 }
 ok(out.slice(0, 2).every(([, r]) => r.lato >= 2000), "lato lungo ≥ 2000 px (leggibile in A3 1:100)");
+/* ===== Percorsi senza «Importa planimetria» (22/12/2026, «TETTO PLANIMETRIA 2»): documento preparato, colonna cloud, Alleggerisci ===== */
+for (const alpha of [false, true]) {
+  const r = await p.evaluate(async (alpha) => {
+    const W = 6000, H = 4000, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
+    if (!alpha) { g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); }
+    g.strokeStyle = "#222"; g.lineWidth = 2; for (let i = 0; i < 40; i++) g.strokeRect(W * (0.05 + (i % 8) * 0.11), H * (0.08 + Math.floor(i / 8) * 0.17), W * 0.09, H * 0.14);
+    const id = g.getImageData(0, 0, W, H), d = id.data; let sd = 777;
+    for (let i = 0; i < d.length; i += 4) { sd = (sd * 1103515245 + 12345) & 0x7fffffff; const q = alpha ? ((sd >> 8) & 3) * 20 : ((sd >> 8) & 31) * 8; d[i] = Math.abs(d[i] - q); d[i + 1] = Math.abs(d[i + 1] - q); d[i + 2] = Math.abs(d[i + 2] - q);   /* sottratto: sul bianco una somma si fermerebbe a 255 */ if (alpha) d[i + 3] = 90; }
+    g.putImageData(id, 0, 0);
+    const durl = cv.toDataURL("image/png"), pesoB = (u) => Math.floor((u.length - u.indexOf(",") - 1) * 3 / 4);
+    const cal = { p1: { x: 100, y: 200 }, p2: { x: 900, y: 200 }, realCm: 800 };
+    const mkVen = () => ({ enabled: true, locked: true, name: "p", x: 12.5, y: -30, w: 1850, h: 1233.3, rot: 2, opacity: 40, calibration: JSON.parse(JSON.stringify(cal)), _dataUrl: durl, _imgW: W, _imgH: H });
+    const misure = (v) => JSON.stringify([v.x, v.y, v.w, v.h, v.rot, v.opacity, v.calibration]);
+    const toasts = []; const tp = window.__toast; window.__toast = (m, e) => { toasts.push([m, !!e]); };
+    const out = { prima: pesoB(durl) };
+    /* 1. documento preparato (file .stageplot.json, copia da un altro progetto, duplica versione) */
+    const prep = { variants: [{ id: "a", state: { venue: mkVen() } }, { id: "b", state: { venue: mkVen() } }], active: "a", extra: {} };
+    await new Promise((res) => venueRiduciPreparato(prep, res));
+    const v0 = prep.variants[0].state.venue; out.prep = { dopo: pesoB(v0._dataUrl), lato: Math.max(v0._imgW, v0._imgH), misure: misure(v0) === misure(mkVen()), asp: (v0._imgW / v0._imgH) / (W / H), tipo: v0._dataUrl.slice(5, v0._dataUrl.indexOf(";")) };
+    /* il file ridotto è davvero un'immagine leggibile con le misure dichiarate */
+    const im = new Image(); await new Promise((res) => { im.onload = res; im.onerror = res; im.src = v0._dataUrl; }); out.prep.reale = [im.naturalWidth, im.naturalHeight, v0._imgW, v0._imgH];
+    out.prep.toast = toasts.length;
+    /* 2. colonna venue_image del cloud (copia dal cloud o da link) */
+    const col = JSON.stringify({ _venueDoc: 1, active: "a", images: { a: { name: "p", _dataUrl: durl, _imgW: W, _imgH: H } } });
+    toasts.length = 0; const ris = await new Promise((res) => venueRiduciBundle(col, (raw, info) => res({ raw, info })));
+    const bb = JSON.parse(ris.raw); out.col = { dopo: pesoB(bb.images.a._dataUrl), lato: bb.images.a._imgW };
+    /* 3. Alleggerisci su una planimetria già caricata */
+    state.venue = mkVen(); cacheVenueImg(state.venue, activeVar); toasts.length = 0;
+    venueLightenCurrent();
+    for (let i = 0; i < 300 && state.venue._dataUrl === durl && !toasts.some((t) => t[1] || /minimo/.test(t[0])); i++) await new Promise((res) => setTimeout(res, 100));
+    out.all = { dopo: pesoB(state.venue._dataUrl), misure: misure(state.venue) === misure(mkVen()), toasts: toasts.map((t) => t[0]) };
+    window.__toast = tp; return out;
+  }, alpha);
+  const nome = alpha ? "PNG con trasparenza 6000×4000" : "PNG opaco 6000×4000";
+  console.log("· " + nome + ": " + (r.prima / 1048576).toFixed(1) + " MB → doc " + (r.prep.dopo / 1048576).toFixed(2) + " MB (" + r.prep.lato + " px, " + r.prep.tipo + "), colonna " + (r.col.dopo / 1048576).toFixed(2) + " MB, Alleggerisci " + (r.all.dopo / 1048576).toFixed(2) + " MB");
+  ok(r.prep.dopo > 0 && r.prep.dopo <= TETTO, "«" + nome + "»: documento preparato entro 2 MB");
+  ok(r.prep.misure, "«" + nome + "»: x, y, w, h, rotazione, opacità e calibrazione identiche dopo la riduzione");
+  ok(Math.abs(r.prep.asp - 1) < 0.002, "«" + nome + "»: proporzioni conservate (scala in cm per pixel coerente)");
+  ok(r.prep.reale[0] === r.prep.reale[2] && r.prep.reale[1] === r.prep.reale[3], "«" + nome + "»: _imgW/_imgH dicono la misura vera del file ridotto " + JSON.stringify(r.prep.reale));
+  ok(r.prep.toast === 1, "«" + nome + "»: un solo messaggio, e c'è");
+  ok(r.col.dopo > 0 && r.col.dopo <= TETTO, "«" + nome + "»: colonna venue_image entro 2 MB");
+  ok(r.all.dopo > 0 && r.all.dopo <= TETTO && r.all.misure && !r.all.toasts.some((t) => /minimo/.test(t)), "«" + nome + "»: Alleggerisci porta sotto 2 MB senza toccare la scala, mai «già al minimo» " + JSON.stringify(r.all.toasts));
+}
 ok(!err.length, "nessun errore di pagina" + (err.length ? ": " + err[0] : ""));
 console.log((ko ? "KO " : "OK ") + (n - ko) + "/" + n); await browser.close(); process.exit(ko ? 1 : 0);

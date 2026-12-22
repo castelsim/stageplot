@@ -34654,6 +34654,92 @@ ta("tetto planimetria (22/12): venueLoadFile riduce e avvisa; l'immagine piccola
     ok(msg.some((m) => m[1] && /troppo pesante/.test(m[0])), "messaggio di rifiuto: " + JSON.stringify(msg));
   } finally { /* istanza usa e getta */ }
 });
+/* ===== Tetto alla planimetria anche nei percorsi senza import (22/12, «TETTO PLANIMETRIA 2») ===== */
+const tettoEnv = (perPx, dim) => {   /* istanza propria + tela e immagine finte; `dim` = [larghezza, altezza] dell'immagine sorgente */
+  const B = loadApp(), msg = [];
+  B.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ({ drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(160).fill(255) }) }),
+    toDataURL(tipo) { return "data:" + tipo + ";base64," + "A".repeat(this.width * perPx.v); } }), getElementById: () => null };
+  const conta = { immagini: 0 };
+  B.Image = function () { conta.immagini++; Object.defineProperty(this, "src", { set: () => Promise.resolve().then(() => { this.naturalWidth = dim.v[0]; this.naturalHeight = dim.v[1]; this.onload && this.onload(); }) }); };
+  B.__toast = (m, e) => msg.push([m, !!e]);
+  return { B, msg, conta };
+};
+const pesante = "data:image/png;base64," + "A".repeat(12000000), leggera = "data:image/png;base64," + "A".repeat(400000);
+ta("tetto 2 (22/12): venueRiduciVarianti riduce solo ciò che supera 2 MB, una volta per bitmap condivisa, e NON tocca misure né calibrazione", async () => {
+  const { B, conta } = tettoEnv({ v: 600 }, { v: [5999, 4001] });
+  const cal = { p1: { x: 100, y: 200 }, p2: { x: 900, y: 200 }, realCm: 800 };
+  const mk = (id, durl, w, h) => ({ id, name: id, state: { venue: { enabled: true, locked: true, name: "p", x: 10.5, y: -20, w: 1850.25, h: 1233.5, rot: 3, opacity: 40, calibration: JSON.parse(JSON.stringify(cal)), _dataUrl: durl, _imgW: w, _imgH: h } } });
+  const vs = [mk("a", pesante, 5999, 4001), mk("b", pesante, 5999, 4001), mk("c", leggera, 1500, 1000)];
+  const prima = JSON.parse(JSON.stringify(vs.map((v) => { const o = Object.assign({}, v.state.venue); delete o._dataUrl; delete o._imgW; delete o._imgH; return o; })));
+  const info = await new Promise((r) => B.venueRiduciVarianti(vs, r));
+  const dopo = vs.map((v) => { const o = Object.assign({}, v.state.venue); delete o._dataUrl; delete o._imgW; delete o._imgH; return o; });
+  eq(dopo, prima, "x, y, w, h, rotazione, opacità e calibrazione identici");
+  ok(vs[0].state.venue._dataUrl.length < pesante.length && B.venueDataUrlBytes(vs[0].state.venue._dataUrl) <= B.VENUE_TETTO_BYTES, "la bitmap pesante scende sotto 2 MB");
+  eq(vs[0].state.venue._dataUrl, vs[1].state.venue._dataUrl, "la bitmap condivisa si riduce una volta sola");
+  eq(conta.immagini, 1, "…e si decodifica una volta sola (la leggera non si apre nemmeno)");
+  eq(vs[2].state.venue._dataUrl, leggera, "la bitmap leggera resta com'è");
+  eq([vs[2].state.venue._imgW, vs[2].state.venue._imgH], [1500, 1000], "…con le sue misure");
+  const v0 = vs[0].state.venue, asp0 = 5999 / 4001, asp1 = v0._imgW / v0._imgH;
+  ok(v0._imgW === 3000 && Math.abs(asp1 / asp0 - 1) < 0.002, "proporzioni conservate (" + v0._imgW + "×" + v0._imgH + ")");
+  /* la scala sul palco: la planimetria copre ancora w×h cm, quindi i cm per pixel crescono nella stessa misura in cui calano i pixel */
+  const cmPx0 = v0.w / 5999, cmPx1 = v0.w / v0._imgW;
+  ok(Math.abs(cmPx1 / cmPx0 - 5999 / v0._imgW) < 1e-9, "cm per pixel coerenti con la nuova risoluzione");
+  eq(info.ridotte.length, 1, "una riduzione sola in elenco (non due)");
+  eq(info.fallite, 0, "nessun fallimento");
+});
+ta("tetto 2 (22/12): venueRiduciVarianti con bitmap non riducibile la tiene com'è e lo dice (mai perderla)", async () => {
+  const { B } = tettoEnv({ v: 5000 }, { v: [6000, 4000] });
+  const vs = [{ id: "a", state: { venue: { w: 1000, h: 700, _dataUrl: pesante, _imgW: 6000, _imgH: 4000 } } }];
+  const info = await new Promise((r) => B.venueRiduciVarianti(vs, r));
+  eq(vs[0].state.venue._dataUrl, pesante, "originale intatto");
+  eq([info.ridotte.length, info.fallite], [0, 1], "conteggio: nessuna riduzione, un fallimento");
+});
+ta("tetto 2 (22/12): venueRiduciBundle (colonna venue_image del cloud): ridotto se pesa, identico (stessa stringa) se non serve", async () => {
+  const { B } = tettoEnv({ v: 600 }, { v: [6000, 4000] });
+  const grosso = JSON.stringify({ _venueDoc: 1, active: "a", images: { a: { name: "p", _dataUrl: pesante, _imgW: 6000, _imgH: 4000 }, b: { name: "q", _dataUrl: leggera, _imgW: 1500, _imgH: 1000 } } });
+  const r = await new Promise((res) => B.venueRiduciBundle(grosso, (raw, info) => res({ raw, info })));
+  ok(typeof r.raw === "string", "una stringa entra, una stringa esce");
+  const b = JSON.parse(r.raw);
+  ok(B.venueDataUrlBytes(b.images.a._dataUrl) <= B.VENUE_TETTO_BYTES && b.images.a._imgW === 3000, "pesante ridotta a 3000 px");
+  eq([b.images.b._dataUrl, b.images.b._imgW], [leggera, 1500], "leggera uguale");
+  eq(r.info.ridotte.length, 1, "una riduzione");
+  const piccolo = JSON.stringify({ _venueDoc: 1, active: "a", images: { a: { name: "p", _dataUrl: leggera, _imgW: 1500, _imgH: 1000 } } }, null, 1);   /* formattata: una riscrittura la cambierebbe */
+  const s = await new Promise((res) => B.venueRiduciBundle(piccolo, (raw, info) => res({ raw, info })));
+  ok(s.raw === piccolo && s.info.ridotte.length === 0, "niente da ridurre: identica byte per byte");
+  const n = await new Promise((res) => B.venueRiduciBundle(null, (raw, info) => res({ raw, info })));
+  eq(n.raw, null, "senza planimetria: null");
+});
+ta("tetto 2 (22/12): venueRiduciPreparato avvisa UNA volta, solo quando riduce (prima → dopo, la scala non cambia)", async () => {
+  const { B, msg } = tettoEnv({ v: 600 }, { v: [6000, 4000] });
+  const prep = { variants: [{ id: "a", state: { venue: { w: 1000, h: 700, _dataUrl: pesante, _imgW: 6000, _imgH: 4000 } } }], active: "a", extra: {} };
+  await new Promise((r) => B.venueRiduciPreparato(prep, r));
+  eq(msg.length, 1, "un solo messaggio: " + JSON.stringify(msg));
+  ok(!msg[0][1] && /8,6 MB/.test(msg[0][0]) && /scala/i.test(msg[0][0]), "dice prima → dopo e che la scala non cambia: " + msg[0][0]);
+  msg.length = 0;
+  const leggero = { variants: [{ id: "a", state: { venue: { w: 1000, h: 700, _dataUrl: leggera, _imgW: 1500, _imgH: 1000 } } }], active: "a", extra: {} };
+  await new Promise((r) => B.venueRiduciPreparato(leggero, r));
+  eq(msg.length, 0, "planimetria leggera: nessun messaggio");
+  await new Promise((r) => B.venueRiduciPreparato({ variants: [{ id: "a", state: {} }], active: "a", extra: {} }, r));
+  eq(msg.length, 0, "senza planimetria: nessun messaggio");
+});
+ta("tetto 2 (22/12): «Alleggerisci» passa dal tetto con ripiego (Safari, PNG trasparente pesante) e non cambia la scala", async () => {
+  const B = loadApp(), msg = []; let dim = [2800, 2000];
+  const per = { "image/png": 3000, "image/jpeg": 1000 };
+  B.document = { createElement: () => ({ width: 0, height: 0,
+    getContext() { return { drawImage() {}, fillRect() {}, fillStyle: "", getImageData: () => ({ data: new Uint8ClampedArray(160).fill(0) }) }; },
+    toDataURL(tipo) { const t = tipo === "image/webp" || !tipo ? "image/png" : tipo; return "data:" + t + ";base64," + "A".repeat(this.width * per[t]); } }), getElementById: () => null };
+  B.Image = function () { Object.defineProperty(this, "src", { set: () => Promise.resolve().then(() => { this.naturalWidth = dim[0]; this.naturalHeight = dim[1]; this.onload && this.onload(); }) }); };
+  B.__toast = (m, e) => msg.push([m, !!e]);
+  B.save = () => {}; B.render = () => {}; B.renderVenuePanel = () => {}; B.sweepVenueBlobs = () => {};
+  const cal = { p1: { x: 1, y: 2 }, p2: { x: 3, y: 4 }, realCm: 500 };
+  B.state.venue = { enabled: true, w: 2200, h: 1571, x: 5, y: 6, rot: 0, opacity: 40, calibration: cal, _dataUrl: pesante, _imgW: 2800, _imgH: 2000 };
+  B.venueLightenCurrent();
+  for (let k = 0; k < 60; k++) await Promise.resolve();
+  const v = B.state.venue;
+  ok(B.venueDataUrlBytes(v._dataUrl) <= B.VENUE_TETTO_BYTES && v._dataUrl !== pesante, "alleggerita sotto 2 MB (mai «già al minimo»): " + JSON.stringify(msg));
+  eq([v.w, v.h, v.x, v.y, v.calibration], [2200, 1571, 5, 6, cal], "misure e calibrazione invariate");
+  ok(!msg.some((m) => /già al minimo/.test(m[0])), "niente «già al minimo»");
+});
 ta("planimetria da PDF (20/11): resa a 4096 px; se toBlob/canvas falliscono ripiega a 2048; limiti passati a venueLoadFile", async () => {
   const B = loadApp();
   const d0 = B.document, L0 = B.pdfjsLib, F0 = B.File, lf0 = B.venueLoadFile, tp = B.__toast;
