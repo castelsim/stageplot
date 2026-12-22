@@ -7,6 +7,7 @@
 
 import { bglCors } from "./bgl-cors.ts";
 import { tokenDa, type Utente } from "./bgl-utente.ts";
+import { CODICE_TOKEN_OAUTH, motivoRifiuto } from "./rifiuta-token-oauth.ts";
 import type { EnvLike } from "./service-role-key.ts";
 
 export const MAX_CORPO_ACCOUNT = 1024;
@@ -34,6 +35,8 @@ export async function gestisciAccount(req: Request, deps: DepsAccount): Promise<
     try { x = JSON.parse(new TextDecoder().decode(corpo)); } catch { x = null; }
     if (!x || x.azione !== "elimina") return no("dati_non_validi", 400);
     const token = tokenDa(req);
+    // O1b: un token OAuth (client_id) è del solo connettore MCP: qui non vale
+    if (motivoRifiuto(token) === "oauth") return no(CODICE_TOKEN_OAUTH, 401);
     const u = token ? await deps.utente(token) : null;
     if (!u) return no("non_autenticato", 401);
     const { data, error } = await deps.rpc("bgl_account_prepara_eliminazione", { p_uid: u.id });
