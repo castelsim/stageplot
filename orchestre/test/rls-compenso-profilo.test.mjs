@@ -44,7 +44,7 @@ run("ognuno legge il compenso del suo ruolo, mai quello degli altri — nell'are
   const vc = (await rpc(env, T.vc, "orc_my_invitations", {})).d;
   assert.equal(vl[0].fee_note, "250 € a persona", "la violinista legge il compenso del violino");
   assert.equal(vc[0].fee_note, "rimborso viaggio per tutti", "il violoncello non ha un compenso suo: legge quello comune");
-  assert.equal(JSON.stringify(vc).includes("250"), false, "e non vede quello del violino");
+  assert.equal(vc.some((x) => String(x.fee_note ?? "").includes("250")), false, "e non vede quello del violino");   /* solo il compenso: cercare «250» in tutto il JSON falliva a caso sugli UUID e sulle date */
   /* la pagina del link: la funzione la chiama solo il servizio, con l'impronta del token */
   for (const [r, atteso] of [[R_VL, "250 € a persona"], [R_VC, "rimborso viaggio per tutti"]]) {
     const inv = (await rest(env, admin(env), "orc_invitations?select=id&role_id=eq." + r)).d[0].id;
