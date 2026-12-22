@@ -4389,6 +4389,12 @@ t("Gradini D1: una scala ruotata di un angolo qualsiasi resta una scala (geometr
   eq(A.gradiniScale().map((g) => g.length).sort(), [1, 2], "un gradino ruotato accanto ma lontano dalla scala: isolato");
   reset(); add("pedana", 1000, 1000, { w: 100, d: 30, h: 15, rot: 30 }); add("pedana", 1000, 1030, { w: 100, d: 30, h: 30, rot: 120 });
   eq(A.gradiniScale().map((g) => g.length), [1, 1], "due gradini a 90° tra loro (a T): mai una scala, a qualunque rotazione");
+  reset(); add("pedana", 1000, 1000, { w: 100, d: 30, h: 15, rot: 30 }); add("pedana", 1000 - 30 * Math.sin(40 * Math.PI / 180), 1000 + 30 * Math.cos(40 * Math.PI / 180), { w: 100, d: 30, h: 30, rot: 40 });
+  eq(A.gradiniScale().map((g) => g.length), [1, 1], "due gradini accostati ma sfasati di 10° (assi non paralleli): non sono la stessa fila");
+  reset(); add("pedana", 1000, 1000, { w: 100, d: 30, h: 15, rot: 30 }); add("pedana", 1000 - 30 * Math.sin(Math.PI / 6), 1000 + 30 * Math.cos(Math.PI / 6), { w: 100, d: 30, h: 30, rot: 210 });
+  eq(A.gradiniScale().map((g) => g.length), [2], "gradino girato di 180° (stesso asse): fa scala lo stesso");
+  reset(); add("pedana", 1000, 1000, { w: 30, d: 30, h: 15 }); add("pedana", 1000, 1030, { w: 30, d: 30, h: 30, rot: 90 });
+  eq(A.gradiniScale().map((g) => g.length), [2], "due gradini quadrati, uno girato di 90°: un quadrato non ha un asse, fanno scala come con l'ingombro");
   reset();
 });
 t("Gradini D4: il riepilogo a schermo passa da uiT, in inglese è tradotto", () => {
