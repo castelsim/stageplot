@@ -27,9 +27,19 @@
 -- richiesta senza quel claim (anon, sessioni, service role) e le policy nuove, per loro, valgono sempre «vero».
 -- ORDINE: `db push` 0104 PRIMA del deploy della funzione `mcp` che chiama le RPC nuove. RITORNO INDIETRO (cancello soltanto, in 1 secondo):
 --   alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config';
+-- ATTENZIONE: mai `alter role authenticator reset all` (toglierebbe anche `statement_timeout`, `lock_timeout` e `session_preload_libraries=supautils, safeupdate`);
+-- il cancello si spegne PRIMA di cancellare o rinominare `sicurezza.oauth_cancello` o lo schema `sicurezza`: con il cancello acceso e la funzione assente
+-- si ferma tutta l'API (l'editor SQL del pannello funziona comunque).
 --
 -- Prova: `orchestre/test/rls-difese-oauth.test.mjs` (Supabase locale, API vera, ogni tabella e ogni RPC generate dal catalogo) e `rls-mcp`.
 -- Idempotente: si può ripassare senza effetti.
+
+-- Tempo massimo di attesa dei lock (vale solo per la connessione di questa `db push`). PERCHÉ: `create policy` prende un lock esclusivo su ogni
+-- tabella, 90 volte nella stessa transazione, e il ruolo che applica la migrazione non ha né `lock_timeout` né `statement_timeout`. Il backup orario
+-- (`supabase db dump`, cioè pg_dump) tiene un lock di lettura su tutte le tabelle per tutta la durata del dump: se la migrazione parte durante un
+-- dump, resta in attesa e dietro di lei si mettono in coda le richieste dell'app, che falliscono dopo 8 s. Con 5 s la `db push` si ferma con
+-- «canceling statement due to lock timeout», tutto torna indietro e si ripete dopo.
+set lock_timeout = '5s';
 
 -- ═══════════════════════════════════════════════════════════════ 1. lo schema «sicurezza» (non esposto dall'API)
 create schema if not exists sicurezza;
@@ -240,7 +250,7 @@ alter table public.mcp_uso_utente enable row level security;
 revoke all on table public.mcp_uso_utente from public, anon, authenticated;
 
 -- Riconosce l'account dal token (`auth.uid()`): serve il claim `client_id` (il browser non ne ha bisogno: ha le sue strade), l'abilitazione, e conta
--- la frequenza (la riga si scrive anche se la richiesta viene rifiutata). Non è eseguibile da nessun ruolo: la chiamano solo le tre RPC qui sotto.
+-- la frequenza (la riga si scrive anche se la richiesta viene rifiutata). Non è eseguibile da anon né da authenticated (service_role sì, per i privilegi predefiniti di `postgres`: innocuo, scrive già ovunque): la chiamano solo le tre RPC qui sotto.
 create or replace function public.mcp_utente_apri()
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
