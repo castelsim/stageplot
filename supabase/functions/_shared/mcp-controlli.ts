@@ -29,7 +29,9 @@ export const SOGLIE = {
   c02_mus_errore_frac:  { v: 0.25, fonte: "da esemplari (rilettura #367): oppure oltre un quarto del lato minore dei due ingombri (vale il valore più alto dei due)" },
   c02_avviso_cm:        { v: 2,   fonte: "da esemplari (sotto i 2 cm è arrotondamento)" },
   c03_tolleranza_cm:    { v: 5,   fonte: "da esemplari" },
-  c04_sporgenza_cm:     { v: 15,  fonte: "KB pedane.impronta-musicista-dentro-pedana (tolleranza da esemplari)" },
+  c04_margine_cm:       { v: 0.5, fonte: "KB pedane.impronta-musicista-dentro-pedana: «margine ≥ 0 sui quattro lati» (mezzo cm = arrotondamento di x, y e rot)" },
+  c04_sporgenza_cm:     { v: 15,  fonte: "KB pedane.impronta-musicista-dentro-pedana (da esemplari): fra il margine e questa soglia è un avviso, oltre è un errore" },
+  c04_contrabbasso_cm:  { v: 30,  fonte: "KB pedane.impronta-musicista-dentro-pedana, eccezione: il contrabbasso sporge dal fondo di 22-30 cm (domanda [DA VERIFICARE], non regola)" },
   palco_min_cm:         { v: 200, fonte: "L1 (misura minima del palco: sotto, il palco non è definito)" },
   c05_fondale_gradi:    { v: 100, fonte: "KB orientamento.mai-verso-il-fondale" },
   c05_fondale_prof_gradi: { v: 135, fonte: "APP OR_PROFILO (pianoforti a coda: di profilo è una posa normale)" },
@@ -106,6 +108,7 @@ export const GRUPPI = {
   bandRitmica: ["batteria", "gtstand", "gtacustica", "bassstand", "bassamp", "comboamp", "stack"],
 } as const;
 const IN = (g: readonly string[]) => new Set<string>(g);
+const CONTRABBASSI = new Set(["contrabbasso", "cbx2", "musContrabbasso"]);
 const G = {
   sedie: IN(GRUPPI.sedie), sgabelli: IN(GRUPPI.sgabelli), leggii: IN(GRUPPI.leggii), micAsta: IN(GRUPPI.microfoniAsta), micAlti: IN(GRUPPI.microfoniAlti),
   mic: IN(GRUPPI.microfoni), spie: IN(GRUPPI.spie), inEar: IN(GRUPPI.inEar), di: IN(GRUPPI.di), pedane: IN(GRUPPI.pedane), archi: IN(GRUPPI.archi),
@@ -120,7 +123,7 @@ export type ElDoc = {
   id?: unknown; type?: unknown; x?: unknown; y?: unknown; rot?: unknown; w?: unknown; d?: unknown; label?: unknown;
   sedia?: unknown; leggio?: unknown; look?: unknown; h?: unknown; parts?: unknown;
 };
-export type Conteggi = Partial<Record<"musicisti" | "sedie" | "sgabelli" | "leggii" | "microfoni" | "ascolti" | "pedane", number>>;
+export type Conteggi = Partial<Record<"musicisti" | "persone" | "sedie" | "sgabelli" | "leggii" | "microfoni" | "ascolti" | "pedane", number>>;
 export type Blocco = { x: number; y: number; w: number; d: number };
 export type InputControllo = {
   palco: { w: number; d: number; blocks?: Blocco[] };
@@ -142,6 +145,13 @@ export type InputControllo = {
   /** false = le altezze delle pedane non si conoscono (`leggi_progetto` non le dà): C17 non dice «altezza non dichiarata» */
   conAltezze?: boolean;
 };
+/** D9 (rilettura #367): ciò che i controlli NON verificano ancora per intero (la descrizione dello strumento lo dice, così l'agente non lo dà per controllato) */
+export const NON_ANCORA_CONTROLLATO: { id: string; cosa: string }[] = [
+  { id: "C07", cosa: "file concentriche degli archi: le coppie di archi su un leggio solo (2 per leggio) non sono verificate" },
+  { id: "C14", cosa: "spie e in-ear: le spie gemelle simmetriche e le due etichette per postazione non sono verificate" },
+];
+/** tipi di «Persone e voci» che parlano o recitano: contano come persone, non come musicisti (C08) */
+const NON_MUSICISTI = new Set(["relatore", "attore", "moderatore"]);
 export type Proposta = { id: string; x?: number; y?: number; rot?: number };
 export type Trovato = { id: string; elementi: string[]; cosa: string; misura?: string; atteso?: string; rimedio?: string; proposta?: Proposta[] };
 export type Controllo = {
@@ -294,7 +304,7 @@ export function controlla(ing: InputControllo): Controllo {
 
   // conti
   const conti: Record<string, number> = {
-    musicisti: mus.length, direttore: els.filter((e) => e.tipo === "direttore").length,
+    musicisti: mus.filter((e) => !NON_MUSICISTI.has(e.tipo)).length, persone: mus.length, direttore: els.filter((e) => e.tipo === "direttore").length,
     sedie: els.filter((e) => G.sedie.has(e.tipo) || e.sedia).length,
     sgabelli: els.filter((e) => G.sgabelli.has(e.tipo)).length,
     leggii: els.filter((e) => G.leggii.has(e.tipo) || e.leggio).length,
@@ -379,15 +389,27 @@ export function controlla(ing: InputControllo): Controllo {
   {
     const dentroPedana = (p: E, x: number, y: number) => { const [lx, ly] = aLocale(p, x, y); return Math.min(p.w / 2 - Math.abs(lx), p.d / 2 - Math.abs(ly)); };   // > 0 dentro, < 0 fuori (distanza dal bordo)
     const fuoriDa = (p: E, x: number, y: number) => { const [lx, ly] = aLocale(p, x, y); return Math.hypot(Math.max(0, Math.abs(lx) - p.w / 2), Math.max(0, Math.abs(ly) - p.d / 2)); };
+    // il punto (fuori dalla pedana p) è oltre il bordo di FONDO: il vettore che lo porta fuori, riportato nel palco, va verso y=0 più che di lato
+    const versoFondo = (p: E, x: number, y: number) => {
+      const [lx, ly] = aLocale(p, x, y), ox = Math.sign(lx) * Math.max(0, Math.abs(lx) - p.w / 2), oy = Math.sign(ly) * Math.max(0, Math.abs(ly) - p.d / 2);
+      const c = Math.cos(rad(p.rot)), s = Math.sin(rad(p.rot)), wx = ox * c - oy * s, wy = ox * s + oy * c;
+      return wy < 0 && Math.abs(wx) <= -wy;
+    };
     for (const m of mus) {
       if (!pedane.length) break;
       const a = angoli(m), campioni: Vec[] = [[m.x, m.y], ...a, ...a.map((q, i): Vec => [(q[0] + a[(i + 1) % 4][0]) / 2, (q[1] + a[(i + 1) % 4][1]) / 2])];
       // «sta sulla pedana» lo decide il CENTRO (un angolo dentro non basta: il coro davanti al gradone, la coda del pianoforte sopra il gradone); i pianoforti a coda non sono mai «della pedana»
       if (m.t.prof || !pedane.some((p) => dentroPedana(p, m.x, m.y) > 0)) continue;
-      let sporge = 0;
-      for (const q of campioni) sporge = Math.max(sporge, Math.min(...pedane.map((p) => fuoriDa(p, q[0], q[1]))));
-      if (sporge <= S("c04_sporgenza_cm")) continue;                        // tutto dentro (o quasi)
       const propria = pedane.filter((p) => dentroPedana(p, m.x, m.y) > 0).sort((p, q) => dentroPedana(q, m.x, m.y) - dentroPedana(p, m.x, m.y))[0];
+      // soloFondo: ogni punto che sporge esce dal bordo di FONDO della sua pedana (verso y=0, nel sistema del palco). Serve all'eccezione
+      // del contrabbasso, che la KB ammette solo «dal fondo»: davanti o di lato lo strumento uscirebbe dal bordo (seconda rilettura #371)
+      let sporge = 0, soloFondo = true;
+      for (const q of campioni) {
+        const f = Math.min(...pedane.map((p) => fuoriDa(p, q[0], q[1])));
+        sporge = Math.max(sporge, f);
+        if (f > S("c04_margine_cm") && !(propria && versoFondo(propria, q[0], q[1]))) soloFondo = false;
+      }
+      if (sporge <= S("c04_margine_cm")) continue;                          // tutto dentro (margine ≥ 0)
       let proposta: Proposta[] | undefined, rimedio: string | undefined;
       if (propria) {
         const loc = a.map((q) => aLocale(propria, q[0], q[1])), lxs = loc.map((q) => q[0]), lys = loc.map((q) => q[1]);
@@ -401,7 +423,13 @@ export function controlla(ing: InputControllo): Controllo {
           rimedio = `sposta ${m.id} a x=${r1(nx)}, y=${r1(ny)}: oggi sporge di ${cm(sporge)} dalla pedana ${propria.id}`;
         } else rimedio = `${m.id} (${cm(larg)}×${cm(prof)}) non entra nella pedana ${propria.id} (${cm(propria.w)}×${cm(propria.d)}): serve una pedana più grande, non un musicista spostato`;
       }
-      out.errori.push({ id: "C04", elementi: [m.id, ...(propria ? [propria.id] : [])], cosa: `${nomeEl(m)} è a cavallo del bordo di una pedana`, misura: `sporge di ${cm(sporge)}`, atteso: "tutto l'ingombro del musicista dentro la pedana", rimedio, proposta });
+      // eccezione scritta nella KB: il contrabbasso sporge dal fondo di 22-30 cm; è una domanda da fare, non un difetto
+      if (CONTRABBASSI.has(m.tipo) && soloFondo && sporge <= S("c04_contrabbasso_cm")) {
+        out.note.push({ id: "C04", elementi: [m.id, ...(propria ? [propria.id] : [])], cosa: `il contrabbasso ${m.id} sporge dal fondo della pedana: eccezione nota della KB, da chiedere all'utente`, misura: `sporge di ${cm(sporge)}`, atteso: "tutto l'ingombro dentro la pedana, salvo il contrabbasso (22-30 cm dal fondo)" });
+        continue;
+      }
+      const t: Trovato = { id: "C04", elementi: [m.id, ...(propria ? [propria.id] : [])], cosa: `${nomeEl(m)} è a cavallo del bordo di una pedana`, misura: `sporge di ${cm(sporge)}`, atteso: "tutto l'ingombro del musicista dentro la pedana (margine ≥ 0)", rimedio, proposta };
+      (sporge > S("c04_sporgenza_cm") ? out.errori : out.avvisi).push(t);
     }
   }
 
@@ -478,7 +506,7 @@ export function controlla(ing: InputControllo): Controllo {
     const righe: number[] = []; for (let k = 0; riga(k) - S("c07_tolleranza_dentro_cm") <= maxR + S("c07_tolleranza_fuori_cm"); k++) righe.push(riga(k));
     const ingombranti = fg02(perf);
     for (const e of archi) {
-      if (e.tipo === "contrabbasso" || e.tipo === "cbx2" || e.tipo === "musContrabbasso") continue;   // i contrabbassi stanno nella fila più esterna (cbUltimo), non su un raggio
+      if (CONTRABBASSI.has(e.tipo)) continue;   // i contrabbassi stanno nella fila più esterna (cbUltimo), non su un raggio
       const r = dist(e, dir);
       // l'app spinge in fuori chi tocca: tolleranza ASIMMETRICA (−15 verso il direttore, +80 in fuori)
       if (righe.some((v) => r >= v - S("c07_tolleranza_dentro_cm") && r <= v + S("c07_tolleranza_fuori_cm"))) continue;
@@ -540,20 +568,24 @@ export function controlla(ing: InputControllo): Controllo {
     }
   }
 
-  // C12 · coppia stereo / ambientale: NOTA (la regola non è ancora approvata)
-  if (mus.length) {
+  // C12 · coppia stereo / ambientale: NOTA (la regola non è ancora approvata). Con un direttore tace (la coppia resta a 125 cm dal podio, L4-0 § 1).
+  if (mus.length && !els.some((e) => e.tipo === "direttore")) {
     const b = baricentro(mus);
     for (const c of els.filter((e) => e.tipo === "coppiast")) {
       const d = dist(c, b), lx = Math.abs(c.x - b.x), f = guarda(c), dev = f != null ? angDiff(f, verso(c, b)) : 0;
       if (d >= S("c12_min_cm") && d <= S("c12_max_cm") && lx <= S("c12_asse_cm") && dev <= S("c12_gradi")) continue;
-      // verso il pubblico se è già davanti ai musicisti, altrimenti dietro: si tiene il lato in cui si trova
-      const lato = c.y >= b.y ? 1 : -1, ny = r1(b.y + lato * S("c12_ideale_cm")), nx = r1(b.x);
-      const rot = rotVerso(c, b.x - nx, b.y - ny);
+      // SEMPRE davanti ai musicisti (verso il pubblico), mai dietro, e dentro il palco: y limitata a D − metà profondità; se davanti non resta la fascia minima, si chiede
+      const mezza = (c.t.d ?? 38) / 2, ymax = palcoDefinito ? D - mezza : Infinity;
+      const nx = r1(b.x), ny = r1(Math.min(b.y + S("c12_ideale_cm"), ymax));
+      const entra = ny - b.y >= S("c12_min_cm");
       const motivi = [d < S("c12_min_cm") || d > S("c12_max_cm") ? `a ${cm(d)} dal centro dei musicisti` : "", lx > S("c12_asse_cm") ? `${cm(lx)} fuori dall'asse` : "", dev > S("c12_gradi") ? `rivolta a ${r1(dev)}° dal centro` : ""].filter(Boolean);
+      const rot = entra ? rotVerso(c, b.x - nx, b.y - ny) : 0;
       out.note.push({
         id: "C12", elementi: [c.id], cosa: `la coppia stereo ${c.id} non è nella fascia indicata (regola non ancora approvata)`, misura: motivi.join("; "),
         atteso: `${S("c12_min_cm")}-${S("c12_max_cm")} cm dal centro dei musicisti, entro ${S("c12_asse_cm")} cm dall'asse, rivolta al centro`,
-        rimedio: `porta ${c.id} a x=${nx}, y=${ny}, rot=${rot}: oggi è a ${cm(d)} dal centro dei musicisti, la fascia è ${S("c12_min_cm")}-${S("c12_max_cm")} cm`, proposta: [{ id: c.id, x: nx, y: ny, rot }],
+        ...(entra
+          ? { rimedio: `porta ${c.id} a x=${nx}, y=${ny}, rot=${rot} (davanti ai musicisti): oggi è a ${cm(d)} dal centro dei musicisti, la fascia è ${S("c12_min_cm")}-${S("c12_max_cm")} cm`, proposta: [{ id: c.id, x: nx, y: ny, rot }] }
+          : { rimedio: `palco stretto: davanti ai musicisti restano ${cm(Math.max(0, ymax - b.y))} e la fascia chiede almeno ${S("c12_min_cm")} cm. La coppia non si mette dietro: chiedi se spostare i musicisti verso il fondo o accettare la coppia più vicina` }),
       });
     }
   }

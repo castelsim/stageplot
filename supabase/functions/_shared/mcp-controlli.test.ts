@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { controlla, type Controllo, type ElDoc, GRUPPI, type InputControllo, SOGLIE, sintesiPerDocumento, soloFormato, TABELLE, type Trovato, VERSIONE_REGOLE } from "./mcp-controlli.ts";
+import { controlla, type Controllo, type ElDoc, GRUPPI, type InputControllo, NON_ANCORA_CONTROLLATO, SOGLIE, sintesiPerDocumento, soloFormato, TABELLE, type Trovato, VERSIONE_REGOLE } from "./mcp-controlli.ts";
 
 // Controlli di mestiere (L4b): ogni controllo ha un caso buono e uno cattivo; i rimedi in cm si applicano e si ricontrolla (0 errori). Dati inventati.
 const PALCO = { w: 1200, d: 800 };
@@ -434,4 +434,91 @@ Deno.test("X2: un rimedio che porterebbe l'elemento fuori dal palco perde la pro
   assert(t, "la sovrapposizione c'è");
   assertEquals(t.proposta, undefined, "lo spostamento esce dal palco: niente proposta");
   assertStringIncludes(t.rimedio!, "non basta");
+});
+
+// ── Lotto L4c (rilievi D della rilettura #367) ──────────────────────────────────────────────────────────────────────
+
+Deno.test("D1: il rimedio di C12 sta SEMPRE davanti ai musicisti (mai dietro), dentro il palco; palco stretto = si chiede; con un direttore C12 tace", () => {
+  const quartetto = (y: number) => [arco("vlnpost", 350, y), arco("vlnpost", 460, y), arco("violapost", 570, y), arco("violoncello", 690, y)];
+  // coppia dietro i musicisti e fuori fascia: il rimedio la porta DAVANTI (y maggiore del centro), non la lascia dietro
+  const dietro = run([...quartetto(500), el("coppiast", 520, 50, 180)]);
+  const t = ids(dietro.note, "C12")[0];
+  assert(t, "la nota c'è");
+  assert(t.proposta && t.proposta[0].y! > 500, `davanti: ${JSON.stringify(t.proposta)}`);
+  // quartetto in proscenio (centro y=700 su 800): davanti non c'è posto per 200 cm; la proposta, se c'è, resta dentro il palco
+  const prosc = run([...quartetto(700), el("coppiast", 520, 300, 0)]);
+  const p = ids(prosc.note, "C12")[0];
+  assert(p, "la nota c'è");
+  if (p.proposta) assert(p.proposta[0].y! <= 800 - 38 / 2 && p.proposta[0].y! > 700, `dentro il palco e davanti: ${JSON.stringify(p.proposta)}`);
+  else assertStringIncludes(p.rimedio!, "palco stretto");
+  // palco strettissimo: nemmeno 150 cm davanti → niente proposta, si chiede
+  const stretto = run([...quartetto(700), el("coppiast", 520, 300, 0)], { palco: { w: 1200, d: 800 } });
+  const s = ids(stretto.note, "C12")[0];
+  assertEquals(s.proposta, undefined, "davanti restano meno di 150 cm: non si propone");
+  assertStringIncludes(s.rimedio!, "palco stretto");
+  // ogni proposta applicata chiude la nota e non porta fuori palco
+  const ok = applicaERicontrolla([...quartetto(400), el("coppiast", 520, 50, 180)], "C12");
+  assertEquals(ids(tutti(ok.ultimo), "C12").length, 0);
+  assertEquals(ids(tutti(ok.ultimo), "C03").length, 0);
+  // con un direttore C12 tace
+  assertEquals(ids(tutti(run([el("direttore", 520, 600, 0), ...quartetto(400), el("coppiast", 520, 750, 0)])), "C12").length, 0);
+});
+
+Deno.test("D3: C04 = margine ≥ 0: sporgere di 0-15 cm è un AVVISO, oltre 15 un errore; il contrabbasso (22-30 cm) è l'eccezione scritta come nota", () => {
+  const ped = el("pedana", 600, 400, 0, { w: 200, d: 150, h: 40 });
+  // violino 100×115 su pedana 200×150: sporge di 10 cm a destra (centro a 660: bordo del violino 710, pedana 700)
+  const poco = run([ped, arco("vlnpost", 660, 400)]);
+  assertEquals(ids(poco.errori, "C04").length, 0, "10 cm: non è un errore");
+  assertEquals(ids(poco.avvisi, "C04").length, 1, "ma non è nemmeno «a posto»: avviso");
+  assertEquals(ids(run([ped, arco("vlnpost", 670, 400)]).errori, "C04").length, 1, "oltre 15 cm: errore");
+  // il contrabbasso (ingombro 150×195) a filo del bordo davanti di una pedana profonda 170 (y 315-485) sporge dal FONDO di 25 cm:
+  // eccezione della KB = nota, mai errore né avviso
+  const ped170 = (rot: number) => el("pedana", 600, 400, rot, { w: 400, d: 170, h: 40 });
+  const cb = run([ped170(0), arco("contrabbasso", 600, 387.5)]);
+  assertEquals(ids(cb.errori, "C04").length + ids(cb.avvisi, "C04").length, 0, JSON.stringify(ids(tutti(cb), "C04")));
+  const nota = ids(cb.note, "C04");
+  assertEquals(nota.length, 1);
+  assertStringIncludes(nota[0].cosa, "contrabbasso");
+  // il «fondo» è quello del palco (y=0), anche con la pedana girata di 180°
+  assertEquals(ids(run([ped170(180), arco("contrabbasso", 600, 387.5)]).note, "C04").length, 1, "pedana a 180°: sporge sempre verso il fondale");
+  // il contrabbasso che sporge molto di più (> 30) non è l'eccezione: errore
+  assertEquals(ids(run([el("pedana", 600, 400, 0, { w: 400, d: 100, h: 40 }), arco("contrabbasso", 600, 400)]).errori, "C04").length, 1);
+  // seconda rilettura #371: l'eccezione è SOLO dal fondo. Davanti (verso il pubblico) o di lato lo strumento esce dal bordo: vale la regola di tutti
+  const davanti = run([ped170(0), arco("contrabbasso", 600, 412.5)]);          // a filo del fondo: sporge di 25 cm DAVANTI
+  assertEquals(ids(davanti.errori, "C04").length, 1, "sporge davanti di 25 cm: errore, non nota");
+  assertEquals(ids(davanti.note, "C04").length, 0);
+  const centrato = run([el("pedana", 600, 400, 0, { w: 400, d: 150, h: 40 }), arco("contrabbasso", 600, 400)]);   // 22,5 davanti e 22,5 dietro
+  assertEquals(ids(centrato.errori, "C04").length, 1, "centrato su 150: sporge anche davanti, errore");
+  const lato = run([el("pedana", 600, 400, 0, { w: 140, d: 250, h: 40 }), arco("contrabbasso", 600, 400)]);   // 5 cm per lato, niente dal fondo
+  assertEquals(ids(lato.avvisi, "C04").length, 1, "sporge di lato di 5 cm: avviso come per tutti");
+  assertEquals(ids(lato.note, "C04").length, 0);
+});
+
+Deno.test("D7: i conti separano «persone» da «musicisti»: relatori, attori e moderatori non sono musicisti", () => {
+  const conf = [el("relatore", 300, 400), el("moderatore", 500, 400), el("attore", 700, 400), arco("vlnpost", 900, 400)];
+  const c = run(conf);
+  assertEquals(c.conti.musicisti, 1);
+  assertEquals(c.conti.persone, 4);
+  assertEquals(ids(run(conf, { atteso: { musicisti: 1 } }).errori, "C08").length, 0);
+  assertEquals(ids(run(conf, { atteso: { persone: 4 } }).errori, "C08").length, 0);
+  assertEquals(ids(run(conf, { atteso: { persone: 3 } }).errori, "C08").length, 1);
+  // una conferenza senza musicisti: «0 musicisti» è vero
+  assertEquals(ids(run(conf.slice(0, 3), { atteso: { musicisti: 0, persone: 3 } }).errori, "C08").length, 0);
+  // seconda rilettura #371: cantanti e coristi SONO musicisti (la descrizione di `atteso.musicisti` lo dice)
+  const band = [el("cantante", 400, 600), el("corista", 500, 600), arco("vlnpost", 700, 400)];
+  assertEquals(run(band).conti.musicisti, 3);
+  assertEquals(ids(run(band, { atteso: { musicisti: 3, persone: 3 } }).errori, "C08").length, 0);
+});
+
+Deno.test("D8: C06 usa il direttore e non il podio, anche se il podio viene prima nell'elenco", () => {
+  const archi = [-4, -3, -2, -1, 1, 2, 3, 4].map((k) => arco("vlnpost", 600 + k * 110, 430));
+  const c = run([el("podio", 600, 650, 0), el("direttore", 600, 650, 180), ...archi]);   // podio giusto (guarda i musicisti), direttore girato verso il pubblico
+  const t = ids(c.avvisi, "C06");
+  assertEquals(t.length, 1, "è la rotazione del direttore che conta");
+  assertEquals(t[0].elementi.length, 1);
+});
+
+Deno.test("D9: C07 e C14 incompleti: la costante `NON_ANCORA_CONTROLLATO` li dichiara", () => {
+  assertEquals(NON_ANCORA_CONTROLLATO.map((x) => x.id).sort(), ["C07", "C14"]);
+  for (const x of NON_ANCORA_CONTROLLATO) assert(x.cosa.length > 20);
 });
