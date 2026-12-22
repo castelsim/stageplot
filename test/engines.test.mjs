@@ -51210,5 +51210,82 @@ t("llms.txt: il numero di modelli verificati è quello del catalogo (come la fas
   });
 }
 
+
+/* ───────── Lotto 6 «Browser vecchi» (A6-01/02/03/11, 22/12/2026) ─────────
+   Il livello di sintassi si misura con il parser vero (acorn di Node, via --expose-internals): nessuna dipendenza. */
+{
+  const livello = (testo, massimo = 2022) => {
+    const r = spawnSync(process.execPath, ["--expose-internals", "-e",
+      `const a=require('internal/deps/acorn/acorn/dist/acorn');const s=require('fs').readFileSync(0,'utf8');let r=0;for(const v of [5,2015,2016,2017,2018,2019,2020,2021,2022]){try{a.parse(s,{ecmaVersion:v,sourceType:'script'});r=v;break}catch(e){}}console.log(r)`],
+      { input: testo, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    if (r.status !== 0) throw new Error("parser non disponibile: " + (r.stderr || "").slice(0, 200));
+    return Number(r.stdout.trim());
+  };
+  const SENTINELLA = "data-browser-vecchi";
+  const guardia = () => { const m = readFileSync(join(root, "index.template.html"), "utf8").match(/<script data-browser-vecchi>([\s\S]*?)<\/script>/); return m ? m[1] : null; };
+
+  t("A6-11: app.js resta ES2017 (una freccia in più è ok, un ?. no: sposterebbe il minimo a Safari 13.1)", () => {
+    ok(livello(appjs) > 0 && livello(appjs) <= 2017, "app.js richiede ES" + livello(appjs) + ": il minimo dichiarato nella guida salirebbe");
+  });
+  t("A6-11: le librerie in vendor/ non salgono di livello senza che nessuno se ne accorga", () => {
+    const tetto = { "vendor/clipper.min.js": 5, "vendor/qrcode.min.js": 5, "vendor/supabase.min.js": 2021, "vendor/pdf.min.js": 2022, "icons.js": 5, "sw.js": 5, "accedi/google/avvio.js": 5 };
+    for (const [f, max] of Object.entries(tetto)) { const l = livello(readFileSync(join(root, f), "utf8")); ok(l > 0 && l <= max, f + " richiede ES" + l + " (tetto " + max + "): aggiornare guida e avviso"); }
+  });
+  t("A6-11: lo script dell'avviso è ES5 puro e sta in testa alla shell, prima di app.js", () => {
+    const g = guardia(); ok(g, "manca <script " + SENTINELLA + "> nel template");
+    eq(livello(g), 5, "lo script dell'avviso deve funzionare sui browser più vecchi");
+    const sh = readFileSync(join(root, "app/index.html"), "utf8");
+    const i = sh.indexOf(SENTINELLA), j = sh.indexOf('<script defer src="/app.js">');
+    ok(i > 0 && j > i, "nella shell l'avviso deve precedere app.js");
+    ok(i < sh.indexOf('<script defer src="/vendor/supabase.min.js">'), "deve precedere anche supabase");
+  });
+  t("A6-01: l'avviso è bilingue, ha un contatto e usa __appPronta; l'app la imposta alla fine", () => {
+    const g = guardia(); ok(g, "script mancante");
+    ok(/Il tuo browser|browser/.test(g) && /Your browser|browser is/i.test(g), "serve italiano E inglese");
+    ok(/mailto:info@stageplot\.it/.test(g), "serve il contatto");
+    ok(/__appPronta/.test(g), "l'avviso si basa su __appPronta");
+    const ultimo = appjs.lastIndexOf("__appPronta"); ok(ultimo > 0, "app.js non imposta __appPronta");
+    ok(appjs.length - ultimo < 4000, "__appPronta va impostata alla FINE dell'avvio, non all'inizio (un errore a metà non verrebbe visto)");
+  });
+  t("A6-01: con app.js buono l'avviso non compare, con app.js rotto sì (vm, finestra finta)", () => {
+    const g = guardia(); ok(g, "script mancante");
+    const prova = (ricetta) => {
+      const el = () => ({ style: {}, setAttribute() {}, appendChild() {}, addEventListener() {}, set innerHTML(v) { this._h = v; }, get innerHTML() { return this._h; } });
+      let aggiunto = 0; const timers = []; const ev = {};
+      const doc = { readyState: "complete", documentElement: { appendChild() { aggiunto++; } }, body: null, createElement: el, createTextNode: () => el(), getElementById: () => null, addEventListener() {} };
+      const win = { document: doc, addEventListener: (n, f) => { (ev[n] = ev[n] || []).push(f); }, setTimeout: (f, ms) => { timers.push([f, ms]); return 1; }, location: { search: "" } };
+      win.window = win; vm.createContext(win); vm.runInContext(g, win);
+      ricetta(win, ev); for (const [f] of timers.splice(0)) f();
+      return aggiunto;
+    };
+    eq(prova((w) => { w.__appPronta = true; }), 0, "app.js buono: nessun avviso");
+    ok(prova(() => {}) > 0, "app.js mai partito: avviso dopo il tempo d'attesa");
+    ok(prova((w, ev) => { (ev.error || []).forEach((f) => f({ target: w, filename: "https://stageplot.it/app.js", message: "SyntaxError" })); }) > 0, "errore di sintassi in app.js: avviso subito");
+  });
+  t("A6-02: ogni inset:… a pagina intera ha il ripiego top/right/bottom/left (CSS e stili in riga)", () => {
+    const fonti = { "src/styles.css": stylesCss, "index.template.html": readFileSync(join(root, "index.template.html"), "utf8") };
+    const mancanti = [];
+    for (const [nome, testo] of Object.entries(fonti)) for (const m of testo.matchAll(/(?<![-\w])inset:\s*(-?[\d.]+(?:px)?|calc\([^;}"]*\))(?:\s+[^;}"]+)?\s*[;}"]/g)) {
+      const pre = testo.slice(Math.max(0, m.index - 220), m.index), post = testo.slice(m.index, m.index + 260);
+      if (/box-shadow:\s*[^;{}]*$/.test(pre) || /box-shadow:inset/.test(pre.slice(-30))) continue;
+      const blocco = pre.slice(pre.lastIndexOf("{") + 1) + post.slice(0, post.search(/[}"]/));
+      if (!/(^|[;\s])top:/.test(blocco) || !/(^|[;\s])left:/.test(blocco)) mancanti.push(nome + ": …" + testo.slice(m.index - 25, m.index + 40).replace(/\n/g, " "));
+    }
+    eq(mancanti, [], "inset senza ripiego (Safari < 14.1, Chrome < 87)");
+  });
+  t("A6-03: whenSupabase non gira per sempre e il pannello cloud dice la verità sui browser vecchi", () => {
+    const tp = readFileSync(join(root, "index.template.html"), "utf8");
+    const f = tp.match(/function whenSupabase\([^)]*\)\{[^\n]*\}/); ok(f, "whenSupabase non trovata");
+    ok(/clearInterval/.test(f[0]) && /(fallito|fail|scad|timeout|tentativi|Date\.now)/i.test(f[0]), "whenSupabase deve fermarsi dopo un po'");
+    ok(/Safari 14/.test(tp) && /Chrome 85/.test(tp), "il pannello cloud deve dire i minimi (Safari 14, Chrome 85)");
+    ok(!/Il modulo cloud non è disponibile \(connessione assente\)\. Puoi/.test(tp), "il vecchio testo «connessione assente» e basta non basta più");
+  });
+  t("A6-01: la guida dichiara i browser supportati (e il README)", () => {
+    const g = readFileSync(join(root, "guida/index.html"), "utf8");
+    ok(/Browser supportati/.test(g) && /Chrome/.test(g) && /Safari/.test(g) && /Firefox/.test(g), "manca il paragrafo «Browser supportati» in guida/index.html");
+    ok(/Safari 14/.test(g) && /Chrome 85/.test(g), "la guida deve spiegare l'accesso (Safari 14 / Chrome 85)");
+  });
+}
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
