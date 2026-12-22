@@ -34755,6 +34755,92 @@ ta("tetto planimetria (22/12): venueLoadFile riduce e avvisa; l'immagine piccola
     ok(msg.some((m) => m[1] && /troppo pesante/.test(m[0])), "messaggio di rifiuto: " + JSON.stringify(msg));
   } finally { /* istanza usa e getta */ }
 });
+/* ===== Tetto alla planimetria anche nei percorsi senza import (22/12, «TETTO PLANIMETRIA 2») ===== */
+const tettoEnv = (perPx, dim) => {   /* istanza propria + tela e immagine finte; `dim` = [larghezza, altezza] dell'immagine sorgente */
+  const B = loadApp(), msg = [];
+  B.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ({ drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(160).fill(255) }) }),
+    toDataURL(tipo) { return "data:" + tipo + ";base64," + "A".repeat(this.width * perPx.v); } }), getElementById: () => null };
+  const conta = { immagini: 0 };
+  B.Image = function () { conta.immagini++; Object.defineProperty(this, "src", { set: () => Promise.resolve().then(() => { this.naturalWidth = dim.v[0]; this.naturalHeight = dim.v[1]; this.onload && this.onload(); }) }); };
+  B.__toast = (m, e) => msg.push([m, !!e]);
+  return { B, msg, conta };
+};
+const pesante = "data:image/png;base64," + "A".repeat(12000000), leggera = "data:image/png;base64," + "A".repeat(400000);
+ta("tetto 2 (22/12): venueRiduciVarianti riduce solo ciò che supera 2 MB, una volta per bitmap condivisa, e NON tocca misure né calibrazione", async () => {
+  const { B, conta } = tettoEnv({ v: 600 }, { v: [5999, 4001] });
+  const cal = { p1: { x: 100, y: 200 }, p2: { x: 900, y: 200 }, realCm: 800 };
+  const mk = (id, durl, w, h) => ({ id, name: id, state: { venue: { enabled: true, locked: true, name: "p", x: 10.5, y: -20, w: 1850.25, h: 1233.5, rot: 3, opacity: 40, calibration: JSON.parse(JSON.stringify(cal)), _dataUrl: durl, _imgW: w, _imgH: h } } });
+  const vs = [mk("a", pesante, 5999, 4001), mk("b", pesante, 5999, 4001), mk("c", leggera, 1500, 1000)];
+  const prima = JSON.parse(JSON.stringify(vs.map((v) => { const o = Object.assign({}, v.state.venue); delete o._dataUrl; delete o._imgW; delete o._imgH; return o; })));
+  const info = await new Promise((r) => B.venueRiduciVarianti(vs, r));
+  const dopo = vs.map((v) => { const o = Object.assign({}, v.state.venue); delete o._dataUrl; delete o._imgW; delete o._imgH; return o; });
+  eq(dopo, prima, "x, y, w, h, rotazione, opacità e calibrazione identici");
+  ok(vs[0].state.venue._dataUrl.length < pesante.length && B.venueDataUrlBytes(vs[0].state.venue._dataUrl) <= B.VENUE_TETTO_BYTES, "la bitmap pesante scende sotto 2 MB");
+  eq(vs[0].state.venue._dataUrl, vs[1].state.venue._dataUrl, "la bitmap condivisa si riduce una volta sola");
+  eq(conta.immagini, 1, "…e si decodifica una volta sola (la leggera non si apre nemmeno)");
+  eq(vs[2].state.venue._dataUrl, leggera, "la bitmap leggera resta com'è");
+  eq([vs[2].state.venue._imgW, vs[2].state.venue._imgH], [1500, 1000], "…con le sue misure");
+  const v0 = vs[0].state.venue, asp0 = 5999 / 4001, asp1 = v0._imgW / v0._imgH;
+  ok(v0._imgW === 3000 && Math.abs(asp1 / asp0 - 1) < 0.002, "proporzioni conservate (" + v0._imgW + "×" + v0._imgH + ")");
+  /* la scala sul palco: la planimetria copre ancora w×h cm, quindi i cm per pixel crescono nella stessa misura in cui calano i pixel */
+  const cmPx0 = v0.w / 5999, cmPx1 = v0.w / v0._imgW;
+  ok(Math.abs(cmPx1 / cmPx0 - 5999 / v0._imgW) < 1e-9, "cm per pixel coerenti con la nuova risoluzione");
+  eq(info.ridotte.length, 1, "una riduzione sola in elenco (non due)");
+  eq(info.fallite, 0, "nessun fallimento");
+});
+ta("tetto 2 (22/12): venueRiduciVarianti con bitmap non riducibile la tiene com'è e lo dice (mai perderla)", async () => {
+  const { B } = tettoEnv({ v: 5000 }, { v: [6000, 4000] });
+  const vs = [{ id: "a", state: { venue: { w: 1000, h: 700, _dataUrl: pesante, _imgW: 6000, _imgH: 4000 } } }];
+  const info = await new Promise((r) => B.venueRiduciVarianti(vs, r));
+  eq(vs[0].state.venue._dataUrl, pesante, "originale intatto");
+  eq([info.ridotte.length, info.fallite], [0, 1], "conteggio: nessuna riduzione, un fallimento");
+});
+ta("tetto 2 (22/12): venueRiduciBundle (colonna venue_image del cloud): ridotto se pesa, identico (stessa stringa) se non serve", async () => {
+  const { B } = tettoEnv({ v: 600 }, { v: [6000, 4000] });
+  const grosso = JSON.stringify({ _venueDoc: 1, active: "a", images: { a: { name: "p", _dataUrl: pesante, _imgW: 6000, _imgH: 4000 }, b: { name: "q", _dataUrl: leggera, _imgW: 1500, _imgH: 1000 } } });
+  const r = await new Promise((res) => B.venueRiduciBundle(grosso, (raw, info) => res({ raw, info })));
+  ok(typeof r.raw === "string", "una stringa entra, una stringa esce");
+  const b = JSON.parse(r.raw);
+  ok(B.venueDataUrlBytes(b.images.a._dataUrl) <= B.VENUE_TETTO_BYTES && b.images.a._imgW === 3000, "pesante ridotta a 3000 px");
+  eq([b.images.b._dataUrl, b.images.b._imgW], [leggera, 1500], "leggera uguale");
+  eq(r.info.ridotte.length, 1, "una riduzione");
+  const piccolo = JSON.stringify({ _venueDoc: 1, active: "a", images: { a: { name: "p", _dataUrl: leggera, _imgW: 1500, _imgH: 1000 } } }, null, 1);   /* formattata: una riscrittura la cambierebbe */
+  const s = await new Promise((res) => B.venueRiduciBundle(piccolo, (raw, info) => res({ raw, info })));
+  ok(s.raw === piccolo && s.info.ridotte.length === 0, "niente da ridurre: identica byte per byte");
+  const n = await new Promise((res) => B.venueRiduciBundle(null, (raw, info) => res({ raw, info })));
+  eq(n.raw, null, "senza planimetria: null");
+});
+ta("tetto 2 (22/12): venueRiduciPreparato avvisa UNA volta, solo quando riduce (prima → dopo, la scala non cambia)", async () => {
+  const { B, msg } = tettoEnv({ v: 600 }, { v: [6000, 4000] });
+  const prep = { variants: [{ id: "a", state: { venue: { w: 1000, h: 700, _dataUrl: pesante, _imgW: 6000, _imgH: 4000 } } }], active: "a", extra: {} };
+  await new Promise((r) => B.venueRiduciPreparato(prep, r));
+  eq(msg.length, 1, "un solo messaggio: " + JSON.stringify(msg));
+  ok(!msg[0][1] && /8,6 MB/.test(msg[0][0]) && /scala/i.test(msg[0][0]), "dice prima → dopo e che la scala non cambia: " + msg[0][0]);
+  msg.length = 0;
+  const leggero = { variants: [{ id: "a", state: { venue: { w: 1000, h: 700, _dataUrl: leggera, _imgW: 1500, _imgH: 1000 } } }], active: "a", extra: {} };
+  await new Promise((r) => B.venueRiduciPreparato(leggero, r));
+  eq(msg.length, 0, "planimetria leggera: nessun messaggio");
+  await new Promise((r) => B.venueRiduciPreparato({ variants: [{ id: "a", state: {} }], active: "a", extra: {} }, r));
+  eq(msg.length, 0, "senza planimetria: nessun messaggio");
+});
+ta("tetto 2 (22/12): «Alleggerisci» passa dal tetto con ripiego (Safari, PNG trasparente pesante) e non cambia la scala", async () => {
+  const B = loadApp(), msg = []; let dim = [2800, 2000];
+  const per = { "image/png": 3000, "image/jpeg": 1000 };
+  B.document = { createElement: () => ({ width: 0, height: 0,
+    getContext() { return { drawImage() {}, fillRect() {}, fillStyle: "", getImageData: () => ({ data: new Uint8ClampedArray(160).fill(0) }) }; },
+    toDataURL(tipo) { const t = tipo === "image/webp" || !tipo ? "image/png" : tipo; return "data:" + t + ";base64," + "A".repeat(this.width * per[t]); } }), getElementById: () => null };
+  B.Image = function () { Object.defineProperty(this, "src", { set: () => Promise.resolve().then(() => { this.naturalWidth = dim[0]; this.naturalHeight = dim[1]; this.onload && this.onload(); }) }); };
+  B.__toast = (m, e) => msg.push([m, !!e]);
+  B.save = () => {}; B.render = () => {}; B.renderVenuePanel = () => {}; B.sweepVenueBlobs = () => {};
+  const cal = { p1: { x: 1, y: 2 }, p2: { x: 3, y: 4 }, realCm: 500 };
+  B.state.venue = { enabled: true, w: 2200, h: 1571, x: 5, y: 6, rot: 0, opacity: 40, calibration: cal, _dataUrl: pesante, _imgW: 2800, _imgH: 2000 };
+  B.venueLightenCurrent();
+  for (let k = 0; k < 60; k++) await Promise.resolve();
+  const v = B.state.venue;
+  ok(B.venueDataUrlBytes(v._dataUrl) <= B.VENUE_TETTO_BYTES && v._dataUrl !== pesante, "alleggerita sotto 2 MB (mai «già al minimo»): " + JSON.stringify(msg));
+  eq([v.w, v.h, v.x, v.y, v.calibration], [2200, 1571, 5, 6, cal], "misure e calibrazione invariate");
+  ok(!msg.some((m) => /già al minimo/.test(m[0])), "niente «già al minimo»");
+});
 ta("planimetria da PDF (20/11): resa a 4096 px; se toBlob/canvas falliscono ripiega a 2048; limiti passati a venueLoadFile", async () => {
   const B = loadApp();
   const d0 = B.document, L0 = B.pdfjsLib, F0 = B.File, lf0 = B.venueLoadFile, tp = B.__toast;
@@ -49403,6 +49489,131 @@ const provaVersione5 = (App) => conStub(App, () => {
   eq(App.gruppiVarianti().map((x) => [x.nome, x.idx.length]), [["Completa", 3], ["Ridotta", 1]], "«Completa» ha ora 3 versioni, «Ridotta» una");
   eq(App.DOC_EXTRA.shareLegacy, undefined, "nessun nome scritto, nessun shareLegacy");
   const n0 = App.VARIANTS.length; eq(App.importaEsegui(f, "x.json", { schedaId: "f1", dove: "versione", gruppoChiave: "n:non-c-e" }), false, "alternativa che non c'è: niente"); eq(App.VARIANTS.length, n0);
+});
+/* Lavoro solo in RAM dopo un conflitto tra schede: all'uscita un punto «conflitto», al ritorno la proposta di riprenderlo (22/12/2026) */
+const provaRecuperoConflitto = (App) => {
+  const old = { st: App.localStorage, cl: App.__cloud, doc: App.document, conf: App.__localConflict, un: App.__localStorageUnavailable };
+  const before = App.docToJSON(), store = new Map();
+  try {
+    App.localStorage = { getItem: (k) => store.has(k) ? store.get(k) : null, setItem: (k, v) => { store.set(k, v); }, removeItem: (k) => store.delete(k) };
+    App.__cloud = { currentId: () => null, currentRev: () => null, user: () => null };
+    App.document = { body: { classList: { contains: () => false } }, getElementById: () => null };
+    App.__localConflict = false; App.__localStorageUnavailable = false;
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Prova recupero", items: [], inputs: [], outputs: [] });
+    eq(App.recuperoConflittoSalva(), false, "senza conflitto non scrive niente"); eq(App.loadVersions().length, 0);
+    App.__localConflict = true;
+    App.state.titolo = "Lavoro dopo il conflitto";
+    eq(App.recuperoConflittoSalva(), true, "in conflitto: punto scritto");
+    App.state.titolo = "Lavoro dopo il conflitto, ancora";
+    eq(App.recuperoConflittoSalva(), true, "una seconda uscita");
+    const vs = App.loadVersions();
+    eq(vs.length, 1, "un solo punto: il nuovo sostituisce il vecchio"); eq([vs[0].tipo, vs[0].name], ["conflitto", App.RECUPERO_NOME]);
+    ok(vs[0].data.includes("ancora"), "dentro c'è l'ultimo lavoro, quello solo in RAM"); eq(vs[0].uscita, true, "il punto dell'uscita è marcato");
+    eq(App.saveVersion("Punto a mano", true), true); eq(App.loadVersions().map((v) => v.tipo || ""), ["", "conflitto"], "un punto fatto a mano, più recente, sta davanti");
+    /* il punto che markLocalConflict scrive all'INIZIO del conflitto (scheda ancora viva): stesso tipo, nessun marcatore d'uscita (rilettura #369) */
+    eq(App.saveVersion("Conflitto tra schede 10:00", true, "conflitto"), true);
+    /* il ricaricamento: lo spazio locale ha il progetto dell'altra scheda, la scheda nuova non è più in conflitto */
+    App.__localConflict = false;
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Altro progetto", items: [], inputs: [], outputs: [] });
+    eq(App.recuperoDaOffrire(), 2, "si propone il lavoro lasciato USCENDO (non il punto a mano, non quello nato all'inizio del conflitto)");
+    App.recuperoSegnaOfferto(2);
+    eq(App.recuperoDaOffrire(), -1, "proposto una volta, non si ripropone, e dopo «Non ora» non salta fuori il punto più vecchio");
+    eq(App.loadVersions().length, 3, "ma resta nei Punti di ripristino");
+  } finally {
+    App.localStorage = old.st; App.__cloud = old.cl; App.document = old.doc; App.__localConflict = old.conf; App.__localStorageUnavailable = old.un;
+    App.loadDoc(JSON.parse(before));
+  }
+};
+t("Ricaricamento dopo conflitto tra schede: il lavoro solo in RAM si salva come punto e si propone di riprenderlo; mutazioni rosse", () => {
+  provaRecuperoConflitto(A);
+  throws(() => provaRecuperoConflitto(mutata("if(!window.__localConflict || paloTemporaneoAttivo()) return false;", "if(paloTemporaneoAttivo()) return false;")), undefined);
+  throws(() => provaRecuperoConflitto(mutata("return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME);", "return true;")), undefined);
+  throws(() => provaRecuperoConflitto(mutata("v.offerto===true || ", "")), undefined);
+  /* (la mutazione su `v.tipo!=="conflitto"` non è più distinguibile: il marcatore `uscita` nasce solo sui punti «conflitto»; il controllo resta come difesa) */
+  throws(() => provaRecuperoConflitto(mutata("v.uscita!==true || ", "")), undefined);
+  throws(() => provaRecuperoConflitto(mutata("if(vs[0]) vs[0].uscita=true;", "")), undefined);
+  reset();
+});
+/* «Riprendi» di un punto di un ALTRO progetto online: prima si apre il suo progetto, poi si ripristina lì (prima: ripristino staccato → progetto doppio) */
+const provaRiprendiAltro = (App) => {
+  const old = { st: App.localStorage, cl: App.__cloud, rv: App.restoreVersion };
+  const store = new Map(), chiamate = []; let aperto = null, dopo = null, cur = "prj-altro", utente = { id: "u1" };
+  try {
+    App.localStorage = { getItem: (k) => store.has(k) ? store.get(k) : null, setItem: (k, v) => { store.set(k, v); }, removeItem: (k) => store.delete(k) };
+    App.__cloud = { currentId: () => cur, user: () => utente, open: (id, cb) => { aperto = id; dopo = cb; } };
+    App.restoreVersion = (i) => { chiamate.push(i); };
+    const punto = { name: App.RECUPERO_NOME, date: 111, tipo: "conflitto", uscita: true, cloudId: "prj-lavoro", data: "{}" };
+    store.set(App.VER_KEY, JSON.stringify([punto]));
+    eq(App.recuperoRiprendi(0), "apri", "il punto è di un altro progetto: si apre quello"); eq(aperto, "prj-lavoro"); eq(chiamate, [], "niente ripristino prima dell'apertura");
+    store.set(App.VER_KEY, JSON.stringify([{ name: "Prima di aprire un altro progetto", date: 222 }, punto]));   /* l'apertura aggiunge il suo punto in testa */
+    dopo(); eq(chiamate, [1], "a progetto aperto si ripristina il punto giusto, ritrovato per data e nome");
+    chiamate.length = 0; aperto = null; cur = "prj-lavoro"; store.set(App.VER_KEY, JSON.stringify([punto]));
+    eq(App.recuperoRiprendi(0), "ripristina", "stesso progetto: ripristino diretto"); eq([aperto, chiamate], [null, [0]]);
+    chiamate.length = 0; cur = "prj-altro"; utente = null;
+    eq(App.recuperoRiprendi(0), "ripristina", "senza accesso non si apre niente dal cloud"); eq([aperto, chiamate], [null, [0]]);
+  } finally { App.localStorage = old.st; App.__cloud = old.cl; App.restoreVersion = old.rv; }
+};
+t("Ripresa dopo conflitto · «Riprendi» di un punto di un altro progetto apre prima il suo progetto, poi ripristina lì (mai doppioni); mutazioni rosse", () => {
+  provaRiprendiAltro(A);
+  throws(() => provaRiprendiAltro(mutata("if(v.cloudId && v.cloudId!==cur && loggato && typeof C.open===\"function\"){", "if(false){")), undefined);
+  throws(() => provaRiprendiAltro(mutata("if(j<0 && x && x.date===data && x.name===nome && x.uscita===true) j=k;", "if(j<0) j=k;")), undefined);
+  throws(() => provaRiprendiAltro(mutata(" && loggato && typeof C.open", " && typeof C.open")), undefined);
+  reset();
+});
+/* PLANIMETRIA OLTRE LA QUOTA (rilettura #369, caso reale del 22/12/2026): lo slot non si scriveva mai e conservava il progetto aperto PRIMA;
+   con il cloud in timeout un ricaricamento riapriva quello. Se il cloud ha già esattamente questa planimetria, lo slot si scrive senza immagine. */
+const provaSlotSoloCloud = (App) => withVenueStore(App, 100 * 1024, ({ store }) => {
+  const oldImg = App.__bootCloudImgSig;
+  try {
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Prima", items: [], inputs: [], outputs: [] });
+    eq(App.persistLocalState(), true, "un progetto leggero entra"); const prima = store.get(App.LS_KEY);
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Grande", venue: heavyVenue(150), items: [{ id: "a", type: "cantante" }], inputs: [], outputs: [] });
+    App.__bootCloudImgSig = "un'altra planimetria";
+    eq(App.persistLocalState(), false, "planimetria cambiata e non ancora online: lo slot resta quello di prima (atomico)"); eq(store.get(App.LS_KEY), prima);
+    App.__bootCloudImgSig = App.venueImageBundleSig(); App.venueStageFailedSig = null;
+    eq(App.persistLocalState(), true, "il cloud ha la stessa planimetria: lo slot si scrive");
+    const L = JSON.parse(store.get(App.LS_KEY));
+    eq([L.variants[0].state.titolo, L._local.cloudId, L._local.venueUnavailable, L._local.venueSig], ["Grande", "prj-prova-grande", true, null], "slot del progetto aperto, senza immagine, da riprendere dal cloud");
+    ok(!/QQQQ/.test(store.get(App.LS_KEY)), "nessun base64 nello slot");
+    eq([App.__bootVenueUnavailable, App.__localStorageUnavailable], [false, false], "la sessione ha la planimetria in memoria: i salvataggi cloud non si fermano");
+    App.state.items.push({ id: "b", type: "cantante" }); eq(App.persistLocalState(), true, "e le modifiche successive continuano a entrare");
+    eq(JSON.parse(store.get(App.LS_KEY)).variants[0].state.items.length, 2);
+    App.__cloud = { currentId: () => null, currentRev: () => null, user: () => null }; App.state.items.push({ id: "c", type: "cantante" });
+    eq(App.persistLocalState(), false, "senza progetto online niente scorciatoia: la planimetria esiste solo qui");
+  } finally { App.__bootCloudImgSig = oldImg; }
+});
+t("Planimetria oltre la quota: se il cloud ha la stessa, lo slot si scrive senza immagine (il ricaricamento non riapre il progetto di prima); mutazioni rosse", () => {
+  provaSlotSoloCloud(A);
+  throws(() => provaSlotSoloCloud(mutata("if(cloudId && currentVenueSig && typeof window.__bootCloudImgSig===\"string\" && currentVenueSig===window.__bootCloudImgSig){", "if(false){")), undefined);
+  throws(() => provaSlotSoloCloud(mutata(" && currentVenueSig===window.__bootCloudImgSig){", "){")), undefined);
+  throws(() => provaSlotSoloCloud(mutata("if(cloudId && currentVenueSig && typeof", "if(currentVenueSig && typeof")), undefined);
+  throws(() => provaSlotSoloCloud(mutata("if(soloCloud) venueUnavailable=window.__bootVenueUnavailable===true;", "")), undefined);
+  throws(() => provaSlotSoloCloud(mutata("venueUnavailable:venueUnavailable||soloCloud,", "venueUnavailable:venueUnavailable,")), undefined);
+  reset();
+});
+const provaPrincipale5 = (App) => conStub(App, () => {
+  docVarX(App, [{ id: "p1", versione: 1, name: "Prima" }, { id: "p2", versione: 2, name: "Seconda" }], "p1");
+  const gs = App.gruppiVarianti(); eq(gs.length, 1, "una sola alternativa: la Principale"); eq(gs[0].chiave, "", "la Principale ha chiave vuota");
+  eq(App.importaGruppoValido(""), true, "la chiave vuota (Principale) è una scelta valida");
+  eq(App.importaGruppoValido("n:non-c-e"), false, "alternativa che non c'è"); eq(App.importaGruppoValido(undefined), false, "nessuna scelta"); eq(App.importaGruppoValido(null), false, "null");
+  const f = file5(App, [scena5("f1", { name: "Dal file", versione: 3 })]);
+  eq(App.importaEsegui(f, "x.json", { schedaId: "f1", dove: "versione", gruppoChiave: "" }), true, "Aggiungi nella Principale");
+  eq(App.VARIANTS.length, 3, "la scena è arrivata");
+});
+/* il test sopra prova la funzione; questo prova che il CLIC su «Aggiungi» passa davvero da lei (rilettura #369: tornare a `if(!sc.gruppoChiave)` restava verde) */
+const provaClicAggiungi = (src) => {
+  const i = src.indexOf("function importaFinestra("), f = src.slice(i, src.indexOf("\nfunction ", i + 10));
+  ok(i >= 0 && /sc\.gruppoChiave=\$\("impGr"\)\.value;\s*if\(!importaGruppoValido\(sc\.gruppoChiave\)\)\{\s*errore\(uiT\("imp\.errGruppo"\)\)/.test(f), "il clic controlla la scelta con importaGruppoValido");
+  ok(!/if\(!sc\.gruppoChiave\)/.test(f), "nessun controllo che scambi la chiave vuota per «niente»");
+};
+t("Importa · il clic su «Aggiungi» usa importaGruppoValido (forma); mutazione rossa", () => {
+  provaClicAggiungi(appjs);
+  throws(() => provaClicAggiungi(appjs.replace("if(!importaGruppoValido(sc.gruppoChiave)){", "if(!sc.gruppoChiave){")), undefined);
+});
+t("Importa · «Aggiungi» accetta la Principale (chiave vuota) come alternativa di arrivo; mutazione rossa", () => {
+  provaPrincipale5(A);
+  throws(() => provaPrincipale5(mutata("if(typeof chiave!==\"string\") return false;", "if(!chiave) return false;")), undefined);
+  reset();
 });
 t("Importa L5 · nuova versione di una alternativa: numero tenuto dentro l'alternativa, storico della sua ultima versione, planimetria e cambi, note interne fuori; mutazioni rosse", () => {
   provaVersione5(A);

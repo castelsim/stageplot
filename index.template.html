@@ -7745,6 +7745,80 @@ function venueRipiegoTetto(img,iw,ih,T){
   }
   return null;
 }
+/* ===== TETTO ANCHE NEI PERCORSI SENZA «IMPORTA PLANIMETRIA» (22/12/2026, «TETTO PLANIMETRIA 2»; rilettura #370 punto 4) =====
+   Import da .stageplot.json, copia dal cloud o da link, «duplica versione» e «Alleggerisci» portavano la planimetria com'era: un progetto da
+   9 MB tornava a 10 MB e non si salvava più (timeout 8 s). Qui passano dalla STESSA riduzione dell'import (venueRecompressTetto, con il suo
+   ripiego per Safari): stesso tetto (2 MB), stessi limiti (3000 px, 1,5 MB). Si riduce SOLO ciò che supera il tetto; il resto resta com'è
+   (stessa stringa). Cambiano soltanto i pixel e `_imgW/_imgH`: w, h, x, y, rotazione e calibrazione sono in centimetri e non si toccano,
+   quindi la scala sul palco resta giusta. Una bitmap che non si riesce a ridurre resta com'era (mai perderla) e si dice.
+   Asincrone (l'immagine si decodifica con Image): cb sempre, anche senza niente da fare. Una bitmap alla volta, per non gonfiare la memoria. */
+function venueRiduciUno(durl,iw,ih,cb){
+  var prima=venueDataUrlBytes(durl);
+  if(prima<=VENUE_TETTO_BYTES || typeof Image==="undefined"){ cb(prima<=VENUE_TETTO_BYTES ? null : {fallita:true,prima:prima}); return; }
+  var img=new Image(), fatto=false;
+  function fine(r){ if(fatto) return; fatto=true; cb(r); }
+  img.onload=function(){
+    var w=img.naturalWidth||iw, h=img.naturalHeight||ih, got=null;
+    try{ got=venueRecompressTetto(img,w,h,durl,{maxSide:VENUE_IMG_MAXSIDE,maxBytes:VENUE_IMG_MAXBYTES},VENUE_TETTO_BYTES); }catch(e){ got=null; }
+    var d=got ? safeVenueDataUrl(got.durl) : null;
+    if(!d || venueDataUrlBytes(d)>=prima){ fine({fallita:true,prima:prima}); return; }
+    fine({durl:d,w:got.w,h:got.h,prima:prima,dopo:venueDataUrlBytes(d),fondoBianco:!!got.fondoBianco});
+  };
+  img.onerror=function(){ fine({fallita:true,prima:prima}); };
+  img.src=durl;
+}
+/* lista = [{durl,w,h}] (anche con doppioni): cb(mappa durl → esito|null, info{ridotte:[{prima,dopo,px,fondoBianco}],fallite:n}) */
+function venueRiduciLista(lista,cb){
+  var visti=Object.create(null), da=[], mappa=Object.create(null), info={ridotte:[],fallite:0};
+  (lista||[]).forEach(function(x){ if(x && x.durl && !visti[x.durl]){ visti[x.durl]=1; da.push(x); } });
+  var i=0;
+  (function passo(){
+    if(i>=da.length){ cb(mappa,info); return; }
+    var x=da[i++];
+    venueRiduciUno(x.durl,x.w,x.h,function(r){
+      mappa[x.durl]=r;
+      if(r && r.fallita) info.fallite++;
+      else if(r) info.ridotte.push({prima:r.prima,dopo:r.dopo,px:Math.max(r.w,r.h),fondoBianco:r.fondoBianco});
+      passo();
+    });
+  })();
+}
+/* varianti di un documento già validato (prepareDoc): cambia sul posto `_dataUrl/_imgW/_imgH` della planimetria di ogni scena */
+function venueRiduciVarianti(variants,cb){
+  var lista=[];
+  (variants||[]).forEach(function(v){ var ve=v && v.state && v.state.venue; if(ve && typeof ve==="object" && ve._dataUrl) lista.push({durl:ve._dataUrl,w:ve._imgW,h:ve._imgH}); });
+  venueRiduciLista(lista,function(mappa,info){
+    (variants||[]).forEach(function(v){ var ve=v && v.state && v.state.venue, r=ve && mappa[ve._dataUrl];
+      if(r && !r.fallita){ ve._dataUrl=r.durl; ve._imgW=r.w; ve._imgH=r.h; } });
+    cb(info);
+  });
+}
+/* la colonna `venue_image` del cloud (stringa JSON o oggetto): cb(nuovo, info). Niente da ridurre → torna `raw` IDENTICO */
+function venueRiduciBundle(raw,cb){
+  var b=raw ? normalizeVenueImageBundle(raw,activeVar) : null;
+  if(!b){ cb(raw,{ridotte:[],fallite:0}); return; }
+  var lista=Object.keys(b.images).map(function(k){ var r=b.images[k]; return {durl:r._dataUrl,w:r._imgW,h:r._imgH}; });
+  venueRiduciLista(lista,function(mappa,info){
+    if(!info.ridotte.length){ cb(raw,info); return; }
+    Object.keys(b.images).forEach(function(k){ var im=b.images[k], r=mappa[im._dataUrl]; if(r && !r.fallita){ im._dataUrl=r.durl; im._imgW=r.w; im._imgH=r.h; } });
+    cb(typeof raw==="string" ? JSON.stringify(b) : b, info);
+  });
+}
+/* un solo avviso, breve, e solo quando ha ridotto (o non ha potuto: lì è un errore, perché il progetto potrebbe non salvarsi) */
+function venueRiduciAvvisa(info){
+  if(!info || !window.__toast) return;
+  if(info.ridotte.length){
+    var prima=0, dopo=0, px=0, bianco=false;
+    info.ridotte.forEach(function(r){ prima+=r.prima; dopo+=r.dopo; px=Math.max(px,r.px); if(r.fondoBianco) bianco=true; });
+    window.__toast("Planimetria ridotta per il salvataggio: "+fmtPeso(prima)+" → "+fmtPeso(dopo)+" ("+px+" px"+(bianco?", fondo bianco al posto del trasparente":"")+"). La scala sul palco non è cambiata.");
+  } else if(info.fallite){
+    window.__toast("La planimetria supera "+fmtPeso(VENUE_TETTO_BYTES)+" e questo dispositivo non riesce a ridurla: il progetto potrebbe non salvarsi. Aprilo da Chrome e usa «Alleggerisci».",true);
+  }
+}
+/* documento preparato (prepareDoc): riduce, avvisa e poi cb() */
+function venueRiduciPreparato(prep,cb){
+  venueRiduciVarianti(prep && prep.variants,function(info){ venueRiduciAvvisa(info); cb(info); });
+}
 /* ===== Blob planimetria orfani =====
    Le chiavi sono indirizzate dal CONTENUTO e non venivano mai rimosse: sostituendo la planimetria
    se ne accumulava una nuova da megabyte e la vecchia restava in archivio per sempre. */
@@ -9174,6 +9248,76 @@ function markLocalConflict(){
     if(window.__toast) window.__toast("Un'altra scheda ha modificato questo progetto. Salvataggio sospeso: ricarica la pagina prima di continuare.",true);
   }
 }
+/* LAVORO SOLO IN RAM DOPO UN CONFLITTO TRA SCHEDE (22/12/2026). Con il conflitto il salvataggio locale è sospeso: le modifiche fatte DOPO vivono solo
+   nella scheda, e un ricaricamento («Leave site?») le perdeva: lo spazio locale conteneva il progetto dell'altra scheda e l'app riapriva quello.
+   Rimedio in due metà: (1) all'uscita dalla scheda in conflitto si scrive un punto di ripristino «conflitto» (un solo, sempre lo stesso nome:
+   si sostituisce); (2) al caricamento successivo, se c'è un punto così non ancora proposto, lo si PROPONE (Riprendi / Non ora). «Riprendi» passa
+   da restoreVersion → conferma «Ripristinare…?»: niente viene scritto sul cloud senza quel sì. «Non ora» lo segna come proposto, ma il punto resta in «Punti di ripristino». */
+var RECUPERO_NOME="Lavoro non salvato (scheda in conflitto)";
+function recuperoConflittoSalva(){
+  if(!window.__localConflict || paloTemporaneoAttivo()) return false;
+  var fatto=false;
+  try{ fatto=saveVersion(RECUPERO_NOME,true,"conflitto")===true; }catch(e2){ return false; }
+  if(!fatto) return false;
+  try{   /* il punto nuovo è in testa; i vecchi con lo stesso nome si tolgono DOPO (se il salvataggio fallisce non si perde niente) */
+    var vs=loadVersions().filter(function(v,i){ return i===0 || !(v && v.tipo==="conflitto" && v.name===RECUPERO_NOME); });
+    if(vs[0]) vs[0].uscita=true;   /* il marcatore della proposta: solo i punti scritti USCENDO da una scheda in conflitto */
+    localStorage.setItem(VER_KEY, JSON.stringify(vs));
+  }catch(e){}
+  return true;
+}
+/* l'indice del punto da proporre, o -1: il più recente scritto all'USCITA da una scheda in conflitto (`uscita`), visibile a questo account, mai proposto,
+   con un contenuto diverso da quello aperto ora. Il punto «Conflitto tra schede HH:MM» nasce mentre la scheda è ancora aperta: proporlo faceva comparire
+   «una scheda… è stata chiusa» nell'altra scheda viva e, dopo «Non ora», lo riproponeva al ricaricamento successivo (rilettura #369). */
+function recuperoDaOffrire(){
+  var vs=loadVersions(), attuale=""; try{ attuale=docToJSON(); }catch(e){}
+  var best=-1;
+  vs.forEach(function(v,i){
+    if(!v || v.tipo!=="conflitto" || v.uscita!==true || v.offerto===true || typeof v.data!=="string" || !puntoVisibile(v) || v.data===attuale) return;
+    if(best<0 || (v.date||0)>(vs[best].date||0)) best=i;
+  });
+  return best;
+}
+function recuperoSegnaOfferto(i){
+  try{ var vs=loadVersions(); if(vs[i]){ vs[i].offerto=true; localStorage.setItem(VER_KEY, JSON.stringify(vs)); } }catch(e){}
+}
+function recuperoOfferta(){
+  if(window.__localConflict || window.__docLoadBlocked || paloTemporaneoAttivo()) return false;
+  var i=recuperoDaOffrire(); if(i<0) return false;
+  var v=loadVersions()[i], dt=new Date(v.date), quando=(dt && isFinite(dt.getTime())) ? dt.toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit"})+" "+dt.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}) : "";
+  var old=document.getElementById("recuperoOfferta"); if(old) old.remove();
+  var box=document.createElement("div"); box.id="recuperoOfferta"; box.setAttribute("role","alertdialog"); box.setAttribute("aria-labelledby","recuperoTit");
+  var dock=document.getElementById("mDock"), dockH=0;   /* telefono: la barra in basso (Aggiungi/Elementi/Esporta/Menu) resta scoperta */
+  try{ if(dock && getComputedStyle(dock).display!=="none") dockH=Math.round(dock.getBoundingClientRect().height)||0; }catch(_d){}
+  /* niente left:50% + transform: la larghezza disponibile diventava metà schermo (riquadro di 200 px a 390) */
+  box.style.cssText="position:fixed;left:12px;right:12px;margin:0 auto;bottom:calc("+(dockH?dockH+10:18)+"px + env(safe-area-inset-bottom,0px));z-index:330;max-width:560px;box-sizing:border-box;background:var(--surface,#fff);color:var(--text,#111);border:1px solid var(--border,#cbd5e1);border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.25);padding:14px 16px;font-size:14px;line-height:1.4";
+  box.innerHTML='<strong id="recuperoTit">Lavoro non salvato ritrovato'+(quando ? " ("+esc(quando)+")" : "")+'</strong>'+
+    '<p style="margin:6px 0 10px">Una scheda aperta in conflitto è stata chiusa con modifiche che non erano state salvate. «Riprendi» ti chiede conferma prima di sostituire il progetto aperto; non scrive niente online da solo. «Non ora» lo lascia nei Punti di ripristino.</p>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" id="recuperoNo">Non ora</button><button type="button" class="btn primary" id="recuperoSi">Riprendi</button></div>';
+  document.body.appendChild(box);
+  box.querySelector("#recuperoNo").onclick=function(){ recuperoSegnaOfferto(i); box.remove(); };
+  box.querySelector("#recuperoSi").onclick=function(){ recuperoSegnaOfferto(i); box.remove(); recuperoRiprendi(i); };
+  return true;
+}
+/* «Riprendi». Se il punto è di un ALTRO progetto online (dopo il ricaricamento lo spazio locale aveva il progetto dell'altra scheda), prima si apre
+   quel progetto e poi si ripristina lì: ripristinarlo sopra il progetto aperto lo staccava dal suo e il salvataggio lo INSERIVA come progetto nuovo,
+   un doppione (rilettura #369). Aprire chiede la sua conferma; se è annullata non si ripristina niente. Il punto si ritrova per data e nome:
+   l'apertura aggiunge «Prima di aprire un altro progetto» in testa e gli indici scorrono. */
+function recuperoRiprendi(i){
+  var v=loadVersions()[i]; if(!v) return false;
+  var C=window.__cloud, cur=(C&&typeof C.currentId==="function")?(C.currentId()||null):(window.__bootCloudId||null);
+  var loggato=!!(C && typeof C.user==="function" && C.user());
+  if(v.cloudId && v.cloudId!==cur && loggato && typeof C.open==="function"){
+    var data=v.date, nome=v.name;
+    C.open(v.cloudId, function(){
+      var j=-1; loadVersions().forEach(function(x,k){ if(j<0 && x && x.date===data && x.name===nome && x.uscita===true) j=k; });
+      if(j>=0) restoreVersion(j);
+    });
+    return "apri";
+  }
+  restoreVersion(i); return "ripristina";
+}
+window.addEventListener("load", function(){ setTimeout(function(){ try{ recuperoOfferta(); }catch(e){} }, 3000); });
 function projectContentSig(data,venueSig){
   try{ return venueDataHash(JSON.stringify(data)+"|venue:"+String(venueSig||"")); }catch(e){ return null; }
 }
@@ -9466,18 +9610,26 @@ function persistLocalState(forceLockedMetadata){
       cloudId=C.currentId()||null;
       cloudRev=(typeof C.currentRev==="function" ? C.currentRev() : null)||null;
     }
-    var currentVenueSig=venueImageBundleSig();
+    var currentVenueSig=venueImageBundleSig(), soloCloud=false;
     if(currentVenueSig!==venuePersistedSig){
       stagedVenue=stageVenueImg();
       /* Il documento leggero non contiene il base64. Se il nuovo bundle non entra nello storage, non
          committiamo neppure il root: così l'ultima coppia documento+planimetrie durevole resta atomica
-         e un'aggiunta troppo grande non rende irraggiungibili anche gli asset già salvati. */
-      if(stagedVenue===false) throw new Error("VENUE_STAGE_FAILED");
+         e un'aggiunta troppo grande non rende irraggiungibili anche gli asset già salvati.
+         ECCEZIONE (rilettura #369, 22/12/2026): se il progetto è online e il cloud ha GIÀ esattamente questa planimetria, lo slot si scrive
+         lo stesso, senza immagine e con `venueUnavailable` (all'avvio la planimetria si riprende dal cloud, mai un null verso il cloud).
+         Senza, una planimetria oltre la quota del browser (caso reale: 9,3 MB) lasciava nello slot il progetto aperto PRIMA: con il cloud
+         in timeout un ricaricamento riapriva quello e il lavoro non salvato spariva. */
+      if(stagedVenue===false){
+        if(cloudId && currentVenueSig && typeof window.__bootCloudImgSig==="string" && currentVenueSig===window.__bootCloudImgSig){ stagedVenue={sig:null,key:null,changed:false}; soloCloud=true; }
+        else throw new Error("VENUE_STAGE_FAILED");
+      }
     } else stagedVenue={sig:venuePersistedSig==null?currentVenueSig:venuePersistedSig,key:venuePersistedKey||null,changed:false};
     var localDoc=JSON.parse(docToJSON());   /* documento COMPLETO (tutte le varianti) */
     var venueUnavailable=window.__bootVenueUnavailable===true;
     if(currentVenueSig&&stagedVenue.sig===currentVenueSig) venueUnavailable=false;
     else if(currentVenueSig!==stagedVenue.sig) venueUnavailable=true;
+    if(soloCloud) venueUnavailable=window.__bootVenueUnavailable===true;   /* la SESSIONE ha la planimetria in memoria: il suo flag non cambia (con true si fermerebbero i salvataggi cloud) */
     var contentSig=projectContentSig(localDoc,currentVenueSig), cloudSig=window.__bootCloudSig||null;
     /* Dirty è una proprietà del documento, non della sessione: “utente loggato” da solo non deve
        resuscitare una copia appena eliminata. Viceversa il flag viene armato PRIMA del commit locale,
@@ -9488,7 +9640,7 @@ function persistLocalState(forceLockedMetadata){
        più nascere la coppia pericolosa “contenuto A + cloud ID B”. Le vecchie chiavi restano solo mirror. */
     var localRevision=localWriterId+":"+(++localWriteCounter)+":"+Date.now().toString(36);
     localDoc._local={cloudId:cloudId, cloudRev:cloudRev, venueSig:stagedVenue.sig, venueKey:stagedVenue.key,
-      venueUnavailable:venueUnavailable, contentSig:contentSig, cloudSig:cloudSig, cloudPending:pending};
+      venueUnavailable:venueUnavailable||soloCloud, contentSig:contentSig, cloudSig:cloudSig, cloudPending:pending};
     if(typeof window.__bootCloudImgSig==="string" && cloudId) localDoc._local.cloudImgSig=window.__bootCloudImgSig;
     /* CESTINO NON RINASCE (21/12/2026): il documento staccato perché il suo progetto è finito nel Cestino non ha più cloudId; senza questo
        marcatore, alla riapertura da zero (stato in RAM perso) il primo salvataggio avrebbe fatto un INSERT e il progetto sarebbe rinato come nuovo. */
@@ -9508,7 +9660,7 @@ function persistLocalState(forceLockedMetadata){
     }
     return false;   /* non aggiornare MAI associazione/revisione se il documento non è stato scritto */
   }
-  if(stagedVenue){
+  if(stagedVenue && !soloCloud){
     venuePersistedSig=stagedVenue.sig; venuePersistedKey=stagedVenue.key;
     /* Niente garbage collection opportunistica: due tab possono avere root diversi ancora aperti.
        La pulizia richiederà una futura procedura coordinata; la priorità qui è non invalidare pointer vivi. */
@@ -9844,6 +9996,7 @@ window.addEventListener("beforeunload",function(e){
      dopo il primo errore di quota (06/08); il terzo era rimasto fuori (14/08) ed è il più insidioso,
      perché lì NON salva né in locale né sul cloud (`__docLoadBlocked` ferma entrambi) e l'unico
      segnale è una pastiglia in un angolo. Chi monta uno stage plot di corsa non la guarda. */
+  try{ recuperoConflittoSalva(); }catch(_rc){}   /* chi sta uscendo da una scheda in conflitto lascia un punto con ciò che c'è solo in RAM (22/12) */
   if(!uscitaDaChiedere()) return;   /* … e il quarto: un disegno di «Crea elemento» non salvato */
   e.preventDefault(); e.returnValue="";
 });   /* dopo un conflitto multi-tab gli edit restano solo in memoria: non chiudere senza esportarli */
@@ -43696,7 +43849,11 @@ function venueLightenCurrent(){
   var img=new Image();
   img.onload=function(){
     if(state.venue!==v || v._dataUrl!==src) return;   /* cambiata nel frattempo: non sovrascrivere */
-    var got=venueRecompress(img, img.naturalWidth||v._imgW, img.naturalHeight||v._imgH, src);
+    var iw0=img.naturalWidth||v._imgW, ih0=img.naturalHeight||v._imgH;
+    var got=venueRecompress(img, iw0, ih0, src);
+    /* oltre il tetto (2 MB) la strada è quella dell'import, col suo ripiego (22/12/2026): su Safari un PNG trasparente pesante restava «già al minimo» */
+    if(prima>VENUE_TETTO_BYTES && (!got || venueDataUrlBytes(got.durl)>VENUE_TETTO_BYTES))
+      got=venueRecompressTetto(img, iw0, ih0, src, {maxSide:VENUE_IMG_MAXSIDE,maxBytes:VENUE_IMG_MAXBYTES}, VENUE_TETTO_BYTES) || got;
     if(!got){ if(window.__toast) window.__toast("Questa planimetria è già al minimo: non si guadagna nulla a ricomprimerla."); return; }
     var durl=safeVenueDataUrl(got.durl);
     if(!durl){ if(window.__toast) window.__toast("Ricompressione non riuscita.",true); return; }
@@ -44863,6 +45020,11 @@ function importaEsegui(prepared, nomeFile, sc){
   }
   return true;
 }
+/* la scelta dell'alternativa di arrivo è valida? La Principale (senza nome) ha chiave VUOTA "": vuota è una chiave vera, non «niente» (22/12/2026) */
+function importaGruppoValido(chiave){
+  if(typeof chiave!=="string") return false;
+  return gruppiVarianti().some(function(g){ return g.chiave===chiave && g.chiave.slice(0,2)!=="l:"; });
+}
 function importaComeNuovaVersione(){
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return; }
   if(!window.jsonSoloCollegati()) return;   /* il JSON solo da collegati (decisione del 15/09) */
@@ -44948,7 +45110,7 @@ function importaFinestra(){
       if(mio!==S.seq) return;
       if(!r){ stato(""); errore(uiT("imp.errLettura")); return; }
       var prep; try{ prep=importaPreparaDaProgetto(r); }catch(err){ stato(""); errore((err && err.code && err.message) || uiT("imp.errValido")); return; }
-      preparato(prep, r.title);
+      venueRiduciPreparato(prep,function(){ if(mio===S.seq) preparato(prep, r.title); });   /* la copia nel documento corrente non porta una planimetria oltre 2 MB (22/12/2026) */
     });
   }
   function leggiFile(f){
@@ -44958,7 +45120,7 @@ function importaFinestra(){
       if(mio!==S.seq) return;
       var prep; try{ var parsed=JSON.parse(String(rd.result)); if(!parsed || typeof parsed!=="object") throw new Error("Formato non valido"); prep=prepareDoc(importaDocumentoDaFile(parsed)); }
       catch(err){ errore((err && err.code && err.message) || uiT("imp.errFile")); return; }
-      preparato(prep, f.name);
+      venueRiduciPreparato(prep,function(){ if(mio===S.seq) preparato(prep, f.name); });   /* planimetria oltre 2 MB: ridotta come all'import (22/12/2026) */
     };
     rd.onerror=function(){ if(mio===S.seq) errore(uiT("imp.errFile")); };
     rd.readAsText(f);
@@ -44988,7 +45150,7 @@ function importaFinestra(){
       sc.variante=$("impVarNome").value; sc.attuale=$("impAtt").value;
       var k=varianteNuovaControllo(sc.variante, sc.attuale, varianteGruppoAttivo());
       if(k){ errore(varianteErrTesto(k)); (k==="var.errAttualeVuoto"||k==="var.errUguali" ? $("impAtt") : $("impVarNome")).focus(); return; }
-    } else { sc.gruppoChiave=$("impGr").value; if(!sc.gruppoChiave){ errore(uiT("imp.errGruppo")); return; } }
+    } else { sc.gruppoChiave=$("impGr").value; if(!importaGruppoValido(sc.gruppoChiave)){ errore(uiT("imp.errGruppo")); return; } }
     var prep=S.prepared, nf=S.nomeFile; chiudi(); importaEsegui(prep, nf, sc);
   };
   /* l'elenco dei miei altri progetti (sola lettura) */
@@ -45031,9 +45193,11 @@ function duplicaVersioneComeProgetto(varId, titolo){
       });
     } else {
       var prepared; try{ prepared=prepareDoc(JSON.parse(JSON.stringify(d.doc))); }catch(err){ if(window.__toast) window.__toast("Duplicazione non riuscita: il documento non è valido.", true); return; }
+      venueRiduciPreparato(prepared,function(){   /* la nuova versione porta la planimetria entro 2 MB (22/12/2026) */
       guardDocumentReplacement({ reason:"duplicare una versione", title:"Aprire «"+nome.slice(0,80)+"» come progetto nuovo?", confirmText:"Crea il progetto",
         message:"Si apre una copia con questa sola versione; il progetto che hai ora resta salvato (e ha un punto di ripristino)." }, function(){
         activatePreparedProject(prepared); if(window.__toast) window.__toast("✓ Nuovo progetto: "+nome+" (solo su questo dispositivo: accedi per salvarlo online).");
+      });
       });
     }
   }, { soloLettura:true });   /* duplicare non tocca l'originale: vale anche su un progetto bloccato */
@@ -45611,10 +45775,12 @@ function pdfNomeFileTesto(){
            è valida»…): buttare la diagnosi mandava a cestinare file buoni salvati da una versione più
            nuova. Il messaggio generico resta solo per il JSON illeggibile, che parla inglese. */
         io("✗ "+((err&&err.code&&err.message)||"File non valido: non è un progetto Stage Plot."), true); return; }
-      guardDocumentReplacement({reason:"aprire "+String(f.name||"un file").slice(0,60),
-        title:"Aprire questo progetto?",confirmText:"Apri progetto"},function(){
-        activatePreparedProject(prepared);
-        io(""); closeShare();
+      venueRiduciPreparato(prepared,function(){   /* planimetria oltre 2 MB: ridotta come all'import (22/12/2026) */
+        guardDocumentReplacement({reason:"aprire "+String(f.name||"un file").slice(0,60),
+          title:"Aprire questo progetto?",confirmText:"Apri progetto"},function(){
+          activatePreparedProject(prepared);
+          io(""); closeShare();
+        });
       });
     };
     rd.onerror=function(){ io("✗ Impossibile leggere il file.", true); };
@@ -55868,8 +56034,11 @@ function maybeAskStageSize(explicit){
         }catch(e){ toast("Copia non valida.", true); return; }
         /* Crea la copia senza mai sostituire automaticamente l'unico slot locale: dopo OAuth potrebbe
            contenere modifiche non ancora arrivate al cloud che nessun flag volatile può dimostrare sicure. */
+        venueRiduciBundle(copyVenue,function(copyVenueRidotta,infoRid){   /* planimetria oltre 2 MB: la copia nasce ridotta (22/12/2026) */
+        if(!authStill(copyUserId,copyAuth)) return;
+        venueRiduciAvvisa(infoRid);
         sb.from("stageplot_projects").insert({user_id:copyUserId,schema_version:SCHEMA_VERSION,title:copyTitle,
-          data:copyData,thumbnail:null,venue_image:copyVenue}).select().single().then(function(r){
+          data:copyData,thumbnail:null,venue_image:copyVenueRidotta}).select().single().then(function(r){
           if(!authStill(copyUserId,copyAuth)) return;
           if(r.error||!r.data||!r.data.id){ toast("Impossibile creare la copia. Riproveremo al prossimo accesso.",true); return; }
           try{ sessionStorage.removeItem("copyFromToken"); sessionStorage.removeItem("copyFromChiave"); }catch(e){}   /* non ritentare un insert già riuscito */
@@ -55882,6 +56051,7 @@ function maybeAskStageSize(explicit){
           segnaCopiaFatta(r.data.id);
           loadProjects();
         }, function(){ if(authStill(copyUserId,copyAuth)) toast("Impossibile creare la copia. Riproveremo al prossimo accesso.",true); });
+        });
       })
       .catch(function(){ if(authStill(copyUserId,copyAuth)) toast("Impossibile completare la copia.", true); });
   }
@@ -55986,11 +56156,15 @@ function maybeAskStageSize(explicit){
   function creaProgettoDa(spec, cb){
     if(!sb || !cloudUser){ cb(null); return; }
     var requestUser=cloudUser.id, requestAuth=authGeneration;
-    sb.from("stageplot_projects").insert({ user_id:requestUser, schema_version:SCHEMA_VERSION, title:String((spec&&spec.title)||"Senza titolo").slice(0,120), data:(spec&&spec.data), venue_image:(spec&&spec.venue_image)||null }).select("id").single().then(function(w){
+    venueRiduciBundle((spec&&spec.venue_image)||null,function(venueRidotta,infoRid){   /* la copia nasce con la planimetria entro 2 MB (22/12/2026) */
+    if(!authStill(requestUser,requestAuth)){ cb(null); return; }
+    venueRiduciAvvisa(infoRid);
+    sb.from("stageplot_projects").insert({ user_id:requestUser, schema_version:SCHEMA_VERSION, title:String((spec&&spec.title)||"Senza titolo").slice(0,120), data:(spec&&spec.data), venue_image:venueRidotta||null }).select("id").single().then(function(w){
       if(!authStill(requestUser,requestAuth)){ cb(null); return; }
       if(w.error || !w.data || !/^[0-9a-f-]{36}$/i.test(String(w.data.id))){ cb(null, w.error&&w.error.message); return; }
       loadProjects(); cb(w.data.id);
     }, function(e){ cb(null, e&&e.message); });
+    });
   }
   /* Importa e copia (lotto 5, 13/12/2026): SOLA LETTURA di un altro progetto dell'account. Solo `select`: nessuna scrittura, mai un token. Le chiavi dei link
      (shareLinks, shareLegacy) le toglie chi chiama (togliChiaviCondivisione). cb(lista|null) / cb({title,data,venue_image,updated_at}|null) */
@@ -56033,7 +56207,11 @@ function maybeAskStageSize(explicit){
       if(!authStill(requestUser,requestAuth)) return;
       if(r.error || !r.data){ toast("Duplicazione non riuscita.", true); return; }
       var t=titoloNuovoProgettoScelto(titoloScelto, r.data.title);
-      sb.from("stageplot_projects").insert({ user_id:requestUser, schema_version:SCHEMA_VERSION, title:t, data:motoriSpegniNellaCopia(togliChiaviCondivisione(typeof senzaNotaPdf==="function"?senzaNotaPdf(r.data.data):r.data.data)), venue_image:r.data.venue_image||null, thumbnail:r.data.thumbnail||null }).select("id").single().then(function(w){   /* la copia tiene la planimetria */
+      /* la copia tiene la planimetria, ma entro il tetto di 2 MB (22/12/2026): l'originale nel cloud non si tocca */
+      venueRiduciBundle(r.data.venue_image||null,function(venueRidotta,infoRid){
+      if(!authStill(requestUser,requestAuth)) return;
+      venueRiduciAvvisa(infoRid);
+      sb.from("stageplot_projects").insert({ user_id:requestUser, schema_version:SCHEMA_VERSION, title:t, data:motoriSpegniNellaCopia(togliChiaviCondivisione(typeof senzaNotaPdf==="function"?senzaNotaPdf(r.data.data):r.data.data)), venue_image:venueRidotta||null, thumbnail:r.data.thumbnail||null }).select("id").single().then(function(w){
         if(!authStill(requestUser,requestAuth)) return;
         if(w.error){ toast("Duplicazione non riuscita: "+w.error.message, true); return; }
         toast("Progetto creato: "+t);
@@ -56043,6 +56221,7 @@ function maybeAskStageSize(explicit){
            progetto in corso e chiude la finestra. Senza id (risposta anomala) resta nell'elenco. */
         var nuovo=w.data && w.data.id;
         if(nuovo && /^[0-9a-f-]{36}$/i.test(String(nuovo))) openProject(nuovo);
+      });
       });
     });
     }
