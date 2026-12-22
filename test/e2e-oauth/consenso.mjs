@@ -22,7 +22,8 @@ const FINTO = `(function(){
   var ok=function(d){return Promise.resolve({data:d,error:null});};
   var dett=S.dettagli===undefined?{authorization_id:${JSON.stringify(ID)},redirect_uri:"https://claude.ai/api/mcp/auth_callback",client:{name:"Claude",uri:"https://claude.ai"},user:{email:"prova@example.org"}}:S.dettagli;
   window.supabase={createClient:function(){return{auth:{
-    getSession:function(){return ok({session:S.senzaSessione?null:{user:{email:"prova@example.org"}}});},
+    getSession:function(){return ok({session:(S.senzaSessione||(S.serveCode&&!window.__scambiato))?null:{user:{email:"prova@example.org"}}});},
+    exchangeCodeForSession:function(c){L.push(["scambio",c]);window.__scambiato=true;return ok({});},
     signInWithOAuth:function(o){L.push(["riserva",o.options.redirectTo]);return ok({});},
     oauth:{
       getAuthorizationDetails:function(id){L.push(["dettagli",id]);return S.dettagliErrore?Promise.resolve({data:null,error:{message:"scaduta"}}):ok(dett);},
@@ -61,7 +62,7 @@ for (const [nome, motore] of [["chromium", chromium], ["webkit", webkit]]) {
     let { ctx, p } = await apri(br, vista, {}, "?authorization_id=" + ID);
     ok(await p.locator("h1").innerText() === "Claude vuole collegarsi al tuo account", "titolo con il nome dell'app");
     const testo = await p.locator("#app").innerText();
-    ok(/creare nuovi stage plot/.test(testo) && /cancellare i progetti che hai già/.test(testo), "dice cosa potrà e cosa no");
+    ok(/creare nuovi stage plot/.test(testo) && /cancellare i tuoi progetti né sostituire/.test(testo) && !/password|modificare i progetti/.test(testo), "dice cosa potrà e cosa no");
     ok(/prova@example\.org/.test(testo) && /claude\.ai/.test(testo), "dice chi entra e dove si torna");
     ok(await senzaScorrimento(p), "nessuno scorrimento orizzontale");
     ok(p.__err.length === 0, "nessun errore in console " + p.__err.join("|"));   /* prima della foto: lo screenshot di WebKit inietta uno stile e la CSP lo segnala */
@@ -92,6 +93,13 @@ for (const [nome, motore] of [["chromium", chromium], ["webkit", webkit]]) {
     ({ ctx, p } = await apri(br, vista, { senzaSessione: true }, "?authorization_id=" + ID));
     await p.click("button:has-text('accesso di riserva')"); await p.waitForTimeout(300);
     ok(JSON.stringify(await log(p)) === JSON.stringify([["riserva", "https://stageplot.it/oauth/consent/?authorization_id=" + ID]]), "accesso di riserva: torna qui con lo stesso id");
+    await ctx.close();
+    // 3b. ritorno dall'accesso con ?code= (C1 della rilettura): scambio, indirizzo ripulito, consenso
+    ({ ctx, p } = await apri(br, vista, { serveCode: true }, "?authorization_id=" + ID + "&code=cod-1234-abcd"));
+    ok(JSON.stringify(await log(p)) === JSON.stringify([["scambio", "cod-1234-abcd"], ["dettagli", ID]]), "ritorno con ?code=: scambio e poi i dettagli con lo stesso id");
+    ok(await p.locator("button:has-text('Consenti')").count() === 1, "ritorno con ?code=: si vede il consenso, non il login");
+    ok(!/code=/.test(p.url()) && p.url().includes("authorization_id=" + ID), "il code sparisce dall'indirizzo, resta authorization_id");
+    ok(await p.evaluate(() => document.activeElement && document.activeElement.tagName === "H1"), "il fuoco è sul titolo, non su Consenti");
     await ctx.close();
     // 4. già consentito
     ({ ctx, p } = await apri(br, vista, { dettagli: { redirect_url: "https://claude.ai/cb?code=OLD" } }, "?authorization_id=" + ID));

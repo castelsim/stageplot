@@ -1,5 +1,5 @@
 /* Pagina di consenso OAuth (/oauth/consent/): solo ciò che ui.css non ha. */
-.cons h1{font-size:var(--t-xl);line-height:1.25;margin:0 0 var(--s-3)}
+.cons h1{font-size:var(--t-xl);line-height:1.25;margin:0 0 var(--s-3);overflow-wrap:anywhere;outline:none}
 .cons .chi{color:var(--text-2);font-size:var(--t-body);margin:0 0 var(--s-4);overflow-wrap:anywhere}
 .cons h2{font-size:var(--t-md);margin:var(--s-4) 0 var(--s-2)}
 .cons ul{list-style:none;margin:0;padding:0}

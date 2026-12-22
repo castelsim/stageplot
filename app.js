@@ -49740,9 +49740,10 @@ window.__openAgenteModal=function(){
       '<div id="agChiave"></div>'+
       '<div style="font-size:13px;font-weight:600;margin:14px 0 6px">'+esc(uiT("agente.elenco"))+'</div>'+
       '<div id="agElenco"></div>'+
+      '<div id="agAppSez" style="display:none">'+
       '<div style="font-size:13px;font-weight:600;margin:18px 0 2px">'+esc(uiT("agente.app.titolo"))+'</div>'+
       '<p style="margin:0 0 6px;font-size:12px;color:var(--text-3);line-height:1.4">'+esc(uiT("agente.app.intro"))+'</p>'+
-      '<div id="agApp"></div>'+
+      '<div id="agApp"></div></div>'+
       '<div style="display:flex;justify-content:flex-end;margin-top:16px"><button id="agChiudi" type="button" class="btn primary">'+esc(uiT("agente.chiudi"))+'</button></div></div>';
     document.body.appendChild(ov);
     var chiudi=function(){ ov.style.display="none"; var k=ov.querySelector("#agChiave"); if(k) k.innerHTML=""; };   /* la chiave non resta in pagina */
@@ -49789,10 +49790,21 @@ function agenteDisegnaElenco(){
   });
 }
 /* App collegate (O2, 22/12): l'elenco con «Revoca» a due tocchi, come per le chiavi. */
+/* C2 (22/12): esito della lista dei consensi. Server OAuth spento (404 / feature_disabled) = «spento»: la sezione non si mostra e nessun errore rosso, non c'è niente da riprovare. Rete e 5xx = «errore». */
+function agenteEsitoGrants(r){
+  var e=r&&r.error;
+  if(e){ var st=e.status||e.statusCode; return (st===404||e.code==="feature_disabled"||e.error_code==="feature_disabled")?{stato:"spento"}:{stato:"errore"}; }
+  var d=r&&r.data; if(d&&!Array.isArray(d)) d=d.grants||d.data;
+  if(!Array.isArray(d)) return {stato:"errore"};
+  return {stato:"ok", righe:d.map(function(x){ var c=(x&&x.client)||{}; return { id:String(c.id||(x&&x.client_id)||""), nome:String(c.name||(x&&x.client_name)||""), data:(x&&(x.granted_at||x.created_at))||"" }; }).filter(function(x){ return x.id; })};
+}
 function agenteDisegnaApp(){
   var host=document.getElementById("agApp"); if(!host) return;
+  var sez=document.getElementById("agAppSez");
   host.innerHTML='<div style="font-size:12px;color:var(--text-3)">'+esc(uiT("agente.caricamento"))+'</div>';
-  window.__cloud.agente.appCollegate(function(righe){
+  window.__cloud.agente.appCollegate(function(righe, stato){
+    if(stato==="spento"){ if(sez) sez.style.display="none"; host.innerHTML=""; return; }
+    if(sez) sez.style.display="";
     if(righe==null){ host.innerHTML='<div style="font-size:12px;color:var(--danger)">'+esc(uiT("agente.errore"))+'</div>'; return; }
     if(!righe.length){ host.innerHTML='<div style="font-size:12px;color:var(--text-3)">'+esc(uiT("agente.app.nessuna"))+'</div>'; return; }
     host.innerHTML="";
@@ -49806,7 +49818,13 @@ function agenteDisegnaApp(){
       b.addEventListener("click", function(){
         if(!b.__sicuro){ b.__sicuro=true; b.textContent=uiT("agente.revocaSicuro"); b.style.color="var(--danger)"; return; }
         b.disabled=true;
-        window.__cloud.agente.revocaApp(a.id, function(ok){ agenteMsg(ok?uiT("agente.app.revocata"):uiT("agente.errore"), !ok); agenteDisegnaApp(); });
+        window.__cloud.agente.revocaApp(a.id, function(ok){
+          if(ok){ agenteMsg(uiT("agente.app.revocata")); agenteDisegnaApp(); return; }
+          /* D7: l'errore sta accanto alla riga (sul telefono #agMsg, in cima alla finestra, non si vede) */
+          b.disabled=false; var er=riga.querySelector(".agAppErr");
+          if(!er){ er=document.createElement("div"); er.className="agAppErr"; er.setAttribute("role","alert"); er.style.cssText="flex-basis:100%;font-size:12px;color:var(--danger)"; riga.appendChild(er); }
+          er.textContent=uiT("agente.errore");
+        });
       });
       riga.appendChild(b); host.appendChild(riga);
     });
@@ -55262,14 +55280,12 @@ function maybeAskStageSize(explicit){
     /* App collegate (O2, 22/12/2026): le app a cui l'utente ha dato il consenso OAuth (Claude, ChatGPT…). Lo elenca e lo revoca il server di
        autenticazione con la sessione dell'utente; la revoca chiude le sessioni di quell'app, quindi smette di funzionare subito. */
     appCollegate:function(cb){
-      if(!sb||!cloudUser||!sb.auth||!sb.auth.oauth||!sb.auth.oauth.listGrants){ cb(null); return; }
+      if(!sb||!cloudUser||!sb.auth||!sb.auth.oauth||!sb.auth.oauth.listGrants){ cb(null,"spento"); return; }
       var u=cloudUser.id, g=authGeneration;
       sb.auth.oauth.listGrants().then(function(r){
         if(!authStill(u,g)) return;
-        var d=r&&r.data; if(d&&!Array.isArray(d)) d=d.grants||d.data;
-        if(r&&r.error||!Array.isArray(d)){ cb(null); return; }
-        cb(d.map(function(x){ var c=x.client||{}; return { id:String(c.id||x.client_id||""), nome:String(c.name||x.client_name||""), data:x.granted_at||x.created_at||"" }; }).filter(function(x){ return x.id; }));
-      }, function(){ if(authStill(u,g)) cb(null); });
+        var x=agenteEsitoGrants(r); cb(x.righe||null, x.stato);
+      }, function(e){ if(authStill(u,g)){ var x=agenteEsitoGrants({error:e||{}}); cb(null, x.stato); } });
     },
     revocaApp:function(clientId, cb){
       if(!sb||!cloudUser||!sb.auth||!sb.auth.oauth||!sb.auth.oauth.revokeGrant){ cb(false); return; }

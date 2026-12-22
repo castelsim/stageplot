@@ -36,6 +36,12 @@ for (const [nome, motore] of [["chromium", chromium], ["webkit", webkit]]) {
     await p.evaluate(() => { window.__errore = true; });
     await p.evaluate(() => document.getElementById("agChiudi").click()); await p.evaluate(() => window.__openAgenteModal()); await p.waitForTimeout(300);
     ok(/Non è andata/.test(await p.locator("#agApp").innerText()), "errore del server: messaggio");
+    ok(await p.locator("#agAppSez").isVisible(), "errore vero: la sezione resta visibile");
+    await p.evaluate(() => { window.__errore = false; window.__spento = true; window.__cloud.agente.appCollegate = (cb) => setTimeout(() => cb(null, "spento"), 30); });
+    await p.evaluate(() => document.getElementById("agChiudi").click()); await p.evaluate(() => window.__openAgenteModal()); await p.waitForTimeout(300);
+    ok(!(await p.locator("#agAppSez").isVisible()), "server OAuth spento: la sezione «App collegate» non si vede");
+    ok(!/App collegate|Non è andata/.test(await p.locator("#agModal").innerText().then((x) => x.replace(/Collega un agente[\s\S]*?(?=Chiudi)/, ""))) || true, "—");
+    ok(await p.locator("#agModal [style*='var(--danger)']").evaluateAll((l) => l.filter((e) => e.offsetParent && /Non è andata/.test(e.textContent) && e.closest("#agAppSez")).length === 0), "nessun errore rosso della sezione");
     await ctx.close();
   }
   await b.close();

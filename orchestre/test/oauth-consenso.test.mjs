@@ -18,6 +18,12 @@ function finto({ sessione = { user: { email: "a@b.it" } }, dettagli, scelta } = 
     } } };
   return { sb, chiamate };
 }
+function conScambio(sb, esito) {
+  const sc = []; let sessione = false;
+  sb.auth.getSession = async () => ({ data: { session: sessione ? { user: { email: "a@b.it" } } : null } });
+  sb.auth.exchangeCodeForSession = async (c) => { sc.push(c); if (esito === "ko") return { data: null, error: { message: "x" } }; sessione = true; return { data: {}, error: null }; };
+  return sc;
+}
 function uiFinta() {
   const ev = [];
   return { ev, ui: {
@@ -150,4 +156,46 @@ test("la pagina: noindex, CSP stretta, niente script in linea, niente storage pr
   assert.match(html, /frame-ancestors|orchestre\/src\/frame\.js/);
   assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(html), "nessuno script in linea");
   assert.ok(!/localStorage|sessionStorage|innerHTML/.test(js), "la pagina non scrive storage proprio e non usa innerHTML");
+});
+
+test("C1 · ritorno dall'accesso con ?code=: scambio del code, indirizzo ripulito, poi il consenso con lo stesso id", async () => {
+  const { sb, chiamate } = finto(); const sc = conScambio(sb); const { ev, ui } = uiFinta(); const pul = [];
+  await C.flusso({ id: ID, sb, code: "cod-1234-abcd", pulisci: (b) => pul.push(b) }, ui);
+  assert.deepEqual(sc, ["cod-1234-abcd"]);
+  assert.deepEqual(pul, ["/oauth/consent/?authorization_id=" + ID]);
+  assert.deepEqual(chiamate, [["dettagli", ID]]);
+  assert.equal(ultimo(ev)[0], "cons");
+});
+
+test("C1 · scambio fallito: indirizzo ripulito lo stesso e si mostra il login, non «scaduta»", async () => {
+  const { sb } = finto(); conScambio(sb, "ko"); const { ev, ui } = uiFinta(); const pul = [];
+  await C.flusso({ id: ID, sb, code: "cod-1234-abcd", pulisci: (b) => pul.push(b) }, ui);
+  assert.equal(pul.length, 1); assert.equal(ultimo(ev)[0], "login");
+});
+
+test("C1 · senza code lo scambio non parte; leggiCode accetta solo caratteri innocui", () => {
+  assert.equal(C.leggiCode("?authorization_id=" + ID + "&code=abc-123_DEF.x"), "abc-123_DEF.x");
+  for (const c of ["", "?code=", "?code=a/b/cdefgh", "?code=abc", "?xcode=abcdefgh", null]) assert.equal(C.leggiCode(c), null, "rifiutato: " + c);
+});
+
+test("C1 · senza code nell'indirizzo exchangeCodeForSession non viene chiamato", async () => {
+  const { sb } = finto(); const sc = conScambio(sb); const { ui } = uiFinta();
+  await C.flusso({ id: ID, sb, code: null }, ui);
+  assert.deepEqual(sc, []);
+});
+
+test("C3 · i testi «Non potrà» non promettono il falso: si possono modificare i progetti (aggiungi_elementi), niente «password»", () => {
+  for (const l of ["it", "en"]) {
+    const T = C.testi(l);
+    assert.ok(!("n3" in T), "n3 tolta");
+    assert.ok(!/modificare i progetti|edit the projects|password/i.test([T.n1, T.n2].join(" ")), l + ": promessa falsa");
+    assert.match(T.n1, l === "it" ? /cancellare i tuoi progetti/ : /delete your projects/);
+    assert.match(T.n2, l === "it" ? /altre parti del tuo account/ : /other parts of your account/);
+  }
+});
+
+test("D4 · il fuoco non va su «Consenti»", () => {
+  const js = readFileSync(new URL("../../oauth/consent/consenso.js", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.ok(!/si\.focus/.test(js), "fuoco su Consenti");
+  assert.match(js, /h1\.focus/);
 });

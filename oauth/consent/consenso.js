@@ -33,6 +33,15 @@
     return null;
   }
 
+  /* Ritorno dall'accesso di riserva (PKCE): Supabase torna con `?code=…` e va scambiato, altrimenti la sessione non nasce e si gira in tondo. */
+  function leggiCode(search) {
+    var m = /(?:^|[?&])code=([^&#]*)/.exec(String(search || ""));
+    if (!m) return null;
+    var v;
+    try { v = decodeURIComponent(m[1]); } catch (e) { return null; }
+    return /^[A-Za-z0-9._~-]{6,512}$/.test(v) ? v : null;
+  }
+
   function hostDi(url) { try { return new URL(String(url)).host; } catch (e) { return ""; } }
 
   var TESTI = {
@@ -43,10 +52,10 @@
       loginGoogle: "Accedi con Google", loginRiserva: "Usa l'accesso di riserva", loginPartenza: "Ti porto su Google…",
       titolo: "{app} vuole collegarsi al tuo account",
       senzaNome: "Un'app",
-      come: "Stai entrando come {email}",
+      come: "Sei dentro come {email}",
       potra: "Potrà", nonPotra: "Non potrà",
       p1: "creare nuovi stage plot nel tuo account", p2: "vedere l'elenco dei tuoi progetti e leggerli",
-      n1: "cancellare i progetti che hai già", n2: "modificare i progetti che hai già", n3: "vedere la tua password",
+      n1: "cancellare i tuoi progetti né sostituire quello che hai già disegnato", n2: "usare le altre parti del tuo account: rubrica, Orchestre, biglietteria, pagamenti",
       dove: "Dopo la scelta tornerai su {host}.",
       revoca: "Puoi togliere il permesso quando vuoi: nel tuo account, «Collega un agente», sezione «App collegate».",
       consenti: "Consenti", nega: "Nega", invio: "Un attimo…",
@@ -66,10 +75,10 @@
       loginGoogle: "Sign in with Google", loginRiserva: "Use the backup sign-in", loginPartenza: "Taking you to Google…",
       titolo: "{app} wants to connect to your account",
       senzaNome: "An app",
-      come: "You are signing in as {email}",
+      come: "Signed in as {email}",
       potra: "It will be able to", nonPotra: "It will not be able to",
       p1: "create new stage plots in your account", p2: "see the list of your projects and read them",
-      n1: "delete the projects you already have", n2: "edit the projects you already have", n3: "see your password",
+      n1: "delete your projects or replace what you have already drawn", n2: "use the other parts of your account: contacts, Orchestre, ticketing, payments",
       dove: "After you choose, you will go back to {host}.",
       revoca: "You can remove the permission at any time: in your account, «Connect an agent», section «Connected apps».",
       consenti: "Allow", nega: "Deny", invio: "One moment…",
@@ -94,6 +103,12 @@
     if (!sb || !sb.auth || !sb.auth.oauth) { ui.errore("eLib"); return Promise.resolve(); }
     var back = PERCORSO + "?authorization_id=" + encodeURIComponent(id);
     ui.caricamento();
+    function pulisci() { if (env.pulisci) { try { env.pulisci(back); } catch (e) { /* solo l'indirizzo */ } } }
+    /* C1: ritorno con ?code= → scambio, poi si toglie il code dall'indirizzo. Se lo scambio fallisce si prosegue: senza sessione esce il login. */
+    var scambio = Promise.resolve();
+    if (env.code && sb.auth.exchangeCodeForSession) {
+      scambio = Promise.resolve().then(function () { return sb.auth.exchangeCodeForSession(env.code); }).then(pulisci, pulisci);
+    }
 
     function dopoScelta(r) {
       if (!r || r.error || !r.data || !r.data.redirect_url) { ui.errore("eInvio"); return false; }
@@ -110,7 +125,7 @@
         .then(function (r) { if (!dopoScelta(r)) occupato = false; }, function () { occupato = false; ui.errore("eRete"); });
     }
 
-    return Promise.resolve().then(function () { return sb.auth.getSession(); }).then(function (r) {
+    return scambio.then(function () { return sb.auth.getSession(); }).then(function (r) {
       var sessione = r && r.data && r.data.session;
       if (!sessione) {
         ui.login({
@@ -137,7 +152,7 @@
     }, function () { ui.errore("eRete"); });
   }
 
-  var api = { PERCORSO: PERCORSO, leggiId: leggiId, redirectSicuro: redirectSicuro, testi: testi, flusso: flusso };
+  var api = { PERCORSO: PERCORSO, leggiId: leggiId, leggiCode: leggiCode, redirectSicuro: redirectSicuro, testi: testi, flusso: flusso };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   root.spConsenso = api;
 
@@ -177,10 +192,10 @@
     },
     consenso: function (info, az) {
       pulisci(); app.classList.add("cons");
-      app.appendChild(nodo("h1", "", riempi(T.titolo, { app: info.app || T.senzaNome })));
+      var h1 = nodo("h1", "", riempi(T.titolo, { app: info.app || T.senzaNome })); h1.tabIndex = -1; app.appendChild(h1);
       if (info.email) app.appendChild(nodo("p", "chi", riempi(T.come, { email: info.email })));
       app.appendChild(elenco(T.potra, [T.p1, T.p2], "si"));
-      app.appendChild(elenco(T.nonPotra, [T.n1, T.n2, T.n3], "no"));
+      app.appendChild(elenco(T.nonPotra, [T.n1, T.n2], "no"));
       var dest = info.host || "";
       if (dest) app.appendChild(nodo("p", "nota", riempi(T.dove, { host: dest })));
       app.appendChild(nodo("p", "nota", T.revoca));
@@ -190,14 +205,16 @@
       function blocca(on) { si.disabled = on; no.disabled = on; if (on) si.textContent = T.invio; else si.textContent = T.consenti; }
       box.appendChild(si); box.appendChild(no);
       app.appendChild(box);
-      try { si.focus({ preventScroll: true }); } catch (e) { /* il fuoco è un di più */ }
+      /* il fuoco sul titolo, mai su «Consenti»: un Invio premuto mentre la pagina si apre non deve approvare */
+      try { h1.focus({ preventScroll: true }); } catch (e) { /* il fuoco è un di più */ }
     }
   };
 
   var lib = root.supabase, G = root.spGoogle;
   var sb = lib && lib.createClient ? lib.createClient(SB_URL, SB_ANON, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: "pkce" } }) : null;
   flusso({
-    id: leggiId(root.location.search), sb: sb,
+    id: leggiId(root.location.search), sb: sb, code: leggiCode(root.location.search),
+    pulisci: function (back) { if (root.history && root.history.replaceState) root.history.replaceState(null, "", back); },
     accedi: function (back) { return G ? G.accedi(back) : Promise.resolve(false); },
     riserva: function (back) { if (sb) sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: root.location.origin + back } }); }
   }, ui);
