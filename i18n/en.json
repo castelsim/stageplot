@@ -884,6 +884,8 @@
   "riep.leggii": "Music stands",
   "riep.pedane_one": "Riser",
   "riep.pedane_other": "Risers",
+  "riep.scale_one": "Stair",
+  "riep.scale_other": "Stairs",
   "riep.palco": "Stage",
   "lista.filtroCestino": "Trash {n}",
   "lista.cestinoDal": "in Trash since {data}",

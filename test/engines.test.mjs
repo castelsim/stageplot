@@ -4308,7 +4308,7 @@ t("Pedane: il cartiglio le raggruppa per misura e altezza («5 pedane: 2 da 4×2
   add("pedana", 300, 300, { w: 400, d: 200, h: 60 }); add("pedana", 800, 300, { w: 400, d: 200, h: 60 });
   add("pedana", 200, 600, { h: 40 }); add("pedana", 400, 600, { h: 40 }); add("pedana", 600, 600, { h: 40 });
   const riga = () => A.pdfTotals({ tecnici: false }).filter((x) => /pedan/.test(x));
-  eq(riga(), ["5 pedane: 2 da 4×2 h60, 3 da 2×1 h40"], "le più alte per prime");
+  eq(riga(), ["5 pedane: 2 da 4×2 h60, 3 da 2×1 h40 · moduli 2×1: 8+3"], "le più alte per prime, poi i moduli 2×1 nella stessa voce");
   eq(A.pedaneTesto(), "5 pedane: 2 da 4×2 h60, 3 da 2×1 h40", "stessa frase da pedaneTesto()");
   reset();
   add("pedana", 300, 300, { w: 400, d: 200, h: 60 });
@@ -4339,12 +4339,119 @@ t("Pedane: lati ruotati e decimali italiani, l'altezza di serie vale 40, a terra
   eq(A.pdfTotals({ tecnici: false }).filter((x) => /pedan/.test(x)), [], "e il cartiglio tace");
   reset();
 });
+/* ═══ GRADINI NON SONO PEDANE (21/12/2026; Simone: «non contare gli scalini come pedane!»). Una scala disegnata con pezzi «pedana»
+   (100×30 h15/h30/h45) si conta a parte («2 scale da 3 gradini»): le pedane vere restano quelle del preventivo a moduli 2×1. ═══ */
+t("Gradini: 3 pedane + 2 scale da 3 gradini (misure generiche), in tutte le uscite, e il progetto non cambia", () => {
+  reset();
+  add("pedana", 0, 0, { w: 800, d: 200, h: 60 }); add("pedana", 0, 300, { w: 800, d: 100, h: 40 }); add("pedana", 0, 500, { w: 800, d: 100, h: 20 });
+  for (const x0 of [1000, 1100]) for (let i = 0; i < 3; i++) add("pedana", x0, i * 30, { w: 100, d: 30, h: 15 * (i + 1) });
+  const nPezzi = A.state.items.length, tipi = A.state.items.map((x) => x.type + x.w + "x" + x.d + "h" + x.h).join("|");
+  const att = "3 pedane: 1 da 8×2 h60, 1 da 8×1 h40, 1 da 8×1 h20 · 2 scale da 3 gradini";
+  eq(A.pedaneTesto(), att, "frase di cartiglio: pedane vere + scale a parte");
+  eq(A.pdfTotals({ tecnici: false }).filter((x) => /pedan/.test(x)), [att + " · moduli 2×1: 8+4+4"], "il cartiglio del PDF: pedane, scale e moduli 2×1 (8+4+4, come il preventivo del service) nella STESSA voce");
+  eq(A.pdfTotals({ tecnici: false }).filter((x) => /^Moduli/.test(x)), [], "cartiglio: nessuna voce «Moduli» a parte (alzava il cartiglio e cambiava la scala automatica, C1)");
+  eq(A.pedaneModuli().tot, 16, "fonte unica dei moduli"); ok(/16 moduli 2×1 · 2 scale da 3 gradini$/.test(A.riepilogoRapidoRighe().find((r) => /^Pedane/.test(r[0]))[1]), "riepilogo: moduli e scale nella riga pedane (max 5 righe)");
+  eq(A.pedaneLegenda().reduce((a, g) => a + g.n, 0), 3, "la legenda ha 3 pedane, non 9");
+  eq(A.gradiniScale().map((g) => g.length), [3, 3], "due scale da 3 gradini (affiancate: non si fondono in una da 6)");
+  const righe = A.riepilogoRapidoRighe();
+  eq(righe.filter((r) => /^Pedane?$/.test(r[0])).length, 1, "riepilogo: una riga pedane"); ok(/^Pedane$/.test(righe.find((r) => /^Pedane?$/.test(r[0]))[0]), "etichetta «Pedane» (3)");
+  ok(righe.length <= 5, "riepilogo: al massimo 5 righe");
+  const dist = A.distintaPalco().righe; ok(/^Distinta palco: 16 moduli 2×1 · 4 h20 · 4 h40 · 8 h60$/.test(dist[0]) || /16 moduli/.test(dist[0]), "distinta: 16 moduli (8+4+4), i gradini non contano: " + dist[0]);
+  ok(dist.some((r) => /2 scale da 3 gradini/.test(r)), "distinta: i gradini negli accessori");
+  const teatro = JSON.stringify(A.foglioTeatroDati(new Date())); ok((teatro.match(/"1 pedana"/g) || []).length === 3 && !/6 pedane|9 pedane/.test(teatro) && /2 scalette da 3 gradini/.test(teatro) && /16 in tutto/.test(teatro), "foglio per il teatro: 3 pedane (8+4+4 = 16 moduli) e 2 scalette da 3 gradini");
+  const sic = JSON.stringify(A.sicurezzaSitoDati(new Date())); ok(/"Pedane","3 pedane · la più alta è di 60 cm"/.test(sic), "sicurezza del sito: 3 pedane (i gradini non contano): " + (sic.match(/"Pedane","[^"]*"/) || ["nessuna"])[0]);
+  A.state.docLang = "en"; eq(A.docTesto(A.pedaneTesto()), "3 risers: 1 at 8×2 h60, 1 at 8×1 h40, 1 at 8×1 h20 · 2 staircases of 3 steps", "inglese"); eq(A.docTesto("Moduli 2×1: 16 in tutto · 8 h60 · 4 h40 · 4 h20"), "2×1 modules: 16 total · 8 h60 · 4 h40 · 4 h20", "inglese: moduli"); eq(A.docTesto("moduli 2×1: 8+4+4"), "2×1 modules: 8+4+4", "inglese: moduli del cartiglio"); delete A.state.docLang;
+  eq([A.state.items.length, A.state.items.map((x) => x.type + x.w + "x" + x.d + "h" + x.h).join("|")], [nPezzi, tipi], "il progetto non è stato toccato");
+  reset();
+});
+/* D2 (22/12/2026, Simone: «gradini separati»): una scala ha alzate DIVERSE; pezzi accostati della stessa altezza sono gradini isolati. Dati sintetici. */
+t("Gradini D2: stessa altezza accostati = gradini isolati; solo alzate diverse fanno scala", () => {
+  reset();
+  for (let i = 0; i < 6; i++) add("pedana", 1000, i * 30, { w: 90, d: 30, h: 20 });
+  eq(A.gradiniScale().map((g) => g.length), [1, 1, 1, 1, 1, 1], "6 pezzi 30×90 h20 accostati: 6 gradini isolati");
+  eq(A.gradiniTesto(), "6 gradini isolati", "cartiglio: nessuna scala");
+  reset();
+  for (let i = 0; i < 3; i++) add("pedana", 1000, i * 30, { w: 90, d: 30, h: 15 * (i + 1) });
+  eq(A.gradiniScale().map((g) => g.length), [3], "scala h15/h30/h45: 1 scala da 3");
+  add("pedana", 1000, 90, { w: 90, d: 30, h: 45 });
+  eq(A.gradiniScale().map((g) => g.length).sort(), [1, 3], "scala da 3 + un h45 accanto al h45: 1 scala da 3 + 1 isolato");
+  reset();
+});
+/* rilettura PR 350 (21/12/2026): C1 cartiglio a una voce, C2 foglio teatro dalla fonte unica, C3 inglese con una sola pedana. Misure generiche. */
+t("Gradini: moduli nella voce delle pedane (C1), foglio teatro come il cartiglio (C2), inglese con una pedana sola (C3)", () => {
+  reset();
+  /* C1: nessuna voce in più nel cartiglio rispetto a un progetto senza moduli (stesso numero di voci = stessa altezza e stessa scala automatica) */
+  add("pedana", 0, 0, { w: 700, d: 200, h: 60 }); add("pedana", 0, 300, { w: 700, d: 100, h: 40 });
+  const voci = A.pdfTotals({ tecnici: false }); eq(voci.length, 1, "una sola voce di totali: " + JSON.stringify(voci));
+  eq(voci[0], "2 pedane: 1 da 7×2 h60, 1 da 7×1 h40 · moduli 2×1: 7+4", "pedane e moduli insieme");
+  /* C2: 2 scale da 3 gradini + 2 gradini isolati (dati sintetici) */
+  reset();
+  for (const [x0, w] of [[1000, 120], [1300, 100]]) for (let i = 0; i < 3; i++) add("pedana", x0, i * 30, { w, d: 30, h: 15 * (i + 1) });
+  add("pedana", 2000, 0, { w: 90, d: 30, h: 20 }); add("pedana", 2500, 0, { w: 90, d: 30, h: 20 });
+  eq(A.gradiniTesto(), "2 scale da 3 gradini, 2 gradini isolati", "cartiglio: fonte unica");
+  const riga = (A.foglioTeatroDati(new Date()).sezioni.flatMap((x) => x.righe).find((x) => x[0] === "Scalette di salita") || [])[1];
+  eq(riga, "1 scaletta da 3 gradini (altezze 15, 30, 45 cm), larghe 100 cm · 1 scaletta da 3 gradini (altezze 15, 30, 45 cm), larghe 120 cm · 2 gradini isolati (altezze 20, 20 cm), larghi 90 cm", "foglio teatro: 2 scale da 3 e 2 gradini isolati, mai «scalette da 4 gradini»");
+  /* C3: una pedana sola + coda gradini, in inglese */
+  reset();
+  add("pedana", 0, 0, { w: 800, d: 200, h: 40 }); add("pedana", 2000, 0, { w: 90, d: 30, h: 20 }); add("pedana", 2500, 0, { w: 90, d: 30, h: 20 });
+  A.state.docLang = "en"; eq(A.docTesto(A.pedaneTesto()), "1 riser 8×2 h40 · 2 single steps", "una pedana + gradini isolati: niente italiano"); delete A.state.docLang;
+  reset();
+  for (let i = 0; i < 3; i++) add("pedana", 100 + i * 30, 100, { w: 100, d: 30, h: 15 * (i + 1), rot: 90 }); add("pedana", 1000, 0, { w: 400, d: 200, h: 60 });
+  A.state.docLang = "en"; eq(A.docTesto(A.pedaneTesto()), "1 riser 4×2 h60 · 1 staircase of 3 steps", "una pedana + una scala"); delete A.state.docLang;
+  reset();
+});
+t("Gradini: scala ruotata di 90°, gradino isolato, solo gradini, casi limite (prudenza)", () => {
+  reset();
+  for (let i = 0; i < 3; i++) add("pedana", 100 + i * 30, 100, { w: 100, d: 30, h: 15 * (i + 1), rot: 90 });
+  eq([A.pedaneTesto(), A.pedaneLegenda().length], ["1 scala da 3 gradini", 0], "scala ruotata: una scala, nessuna pedana (mai «3 pedane»)");
+  reset(); add("pedana", 100, 100, { w: 100, d: 30, h: 15 });
+  eq(A.pedaneTesto(), "1 gradino isolato", "gradino isolato: non è una scala");
+  reset(); add("pedana", 100, 100, { w: 100, d: 30, h: 15 }); add("pedana", 100, 400, { w: 100, d: 30, h: 15 });
+  eq(A.pedaneTesto(), "2 gradini isolati", "due gradini lontani: due isolati");
+  reset(); add("pedana", 100, 100, { w: 100, d: 30, h: 15 }); add("pedana", 100, 130, { w: 100, d: 30, h: 30 });
+  eq(A.pedaneTesto(), "1 scala da 2 gradini", "scala da 2"); add("pedana", 100, 185, { w: 100, d: 30, h: 45 }); eq(A.pedaneTesto(), "1 scala da 2 gradini, 1 gradino isolato", "un varco di 25 cm (> 10) spezza: il terzo è isolato"); 
+  reset(); add("pedana", 100, 100, { w: 100, d: 30, h: 15 }); add("pedana", 100, 130, { w: 100, d: 30, h: 30 }); add("pedana", 100, 160, { w: 100, d: 30, h: 45 }); add("pedana", 0, 0, { w: 400, d: 200, h: 60 });
+  eq(A.pedaneTesto(), "1 pedana 4×2 h60 · 1 scala da 3 gradini", "una pedana e una scala: singolare, niente elenco");
+  reset(); add("pedana", 400, 100, { w: 800, d: 30, h: 15 });
+  eq(A.pedaneTesto(), "1 pedana 8×0,3 h15", "gradino lungo 8 m davanti a tutto il palco: resta pedana (prudente: una pedana non contata è un pezzo che manca)");
+  reset(); add("pedana", 100, 100, { w: 100, d: 30, h: 15 }); add("pedana", 115, 165, { w: 30, d: 100, h: 30 });
+  eq(A.pedaneTesto(), "2 gradini isolati", "due gradini a T (uno lungo in x, uno in y) non fanno una scala");
+  reset(); add("pedana", 100, 100, { w: 150, d: 40, h: 20 }); add("pedana", 300, 100, { w: 151, d: 40, h: 20 }); add("pedana", 500, 100, { w: 150, d: 41, h: 20 });
+  eq(A.pedaneTesto(), "2 pedane: 1 da 1,5×0,41 h20, 1 da 1,51×0,4 h20 · 1 gradino isolato", "soglia 150×40 inclusa; 151×40 e 150×41 sono pedane");
+  reset(); add("pedana", 0, 0, { w: 100, d: 100, h: 40 }); add("pedana", 300, 0, { w: 200, d: 50, h: 40 }); add("pedanaarco", 800, 500, { w: 760, d: 229.3, h: 60, spess: 120 });
+  eq([A.pedaneModuli().tot, A.pedaneModuli().tondi, A.pedaneModuli().nArco, A.pedaneModuliTesto()], [2, 2, 1, "2 in tutto · 2 h40"], "1×1 e 2×0,5 = un modulo ciascuno (arrotondato per eccesso, dichiarato); l'arco resta fuori dai moduli");
+  reset(); add("pedana", 100, 100, { w: 100, d: 30, h: 0 });
+  eq(A.pedaneTesto(), "", "h0 (a terra) non conta come gradino né come pedana");
+  reset();
+});
 t("Pedane: la riga è nel cartiglio vero del PDF, accanto agli altri totali", () => {
   reset();
   add("pedana", 300, 300, { w: 400, d: 200, h: 60 }); add("sedia", 300, 500);
   const tot = A.pdfTotals({ tecnici: false });
-  ok(tot.indexOf("1 pedana 4×2 h60") > -1 && tot.some((x) => /sedut/.test(x)), "insieme alle sedute: " + JSON.stringify(tot));
+  ok(tot.indexOf("1 pedana 4×2 h60 · moduli 2×1: 4") > -1 && tot.some((x) => /sedut/.test(x)), "insieme alle sedute: " + JSON.stringify(tot));
   eq(tot.filter((x) => /pedan/.test(x)).length, 1, "una riga sola, non due");
+  reset();
+});
+
+t("Pedane: i moduli 2×1 non alzano mai il cartiglio (scala automatica come prima della PR)", () => {
+  /* progetto vero (22/12/2026): leggii, sedute, sgabello + 5 pedane → la voce allungata andava a capo, cartiglio 27→30,8 mm e A4 da 1:100 a 1:200 */
+  reset();
+  for (let i = 0; i < 12; i++) add("leggio", 100 + i * 40, 100);
+  for (let i = 0; i < 11; i++) add("sedia", 100 + i * 40, 200);
+  add("pedana", 300, 300, { w: 600, d: 200, h: 60 }); add("pedana", 100, 300, { w: 200, d: 200, h: 60 }); add("pedana", 500, 300, { w: 200, d: 200, h: 60 });
+  add("pedana", 300, 500, { w: 600, d: 100, h: 40 }); add("pedana", 100, 500, { w: 200, d: 100, h: 20 });
+  add("pedana", 700, 500, { w: 200, d: 200, h: 80 }); add("pedana", 900, 500, { w: 200, d: 100, h: 30 });
+  const W = A.pdfCartTitleW(297, 10);
+  const righeTot = () => A.pdfCartRighe("", W).blocchi.find((b) => b.k === "tot").righe;
+  ok(A.pdfTotals().some((x) => /moduli 2×1/.test(x)), "le voci complete portano i moduli: " + JSON.stringify(A.pdfTotals()));
+  ok(!A.pdfTotals({ moduli: false }).some((x) => /moduli 2×1/.test(x)), "moduli:false li toglie");
+  const sv = A.pdfTotals; A.pdfTotals = (o) => sv(Object.assign({}, o, { moduli: false }));
+  const base = righeTot().length; A.pdfTotals = sv;
+  eq(righeTot().length, base, "stesse righe dei totali con e senza moduli (no riga in più): " + JSON.stringify(righeTot()));
+  ok(!righeTot().join(" ").includes("moduli 2×1"), "se i moduli costerebbero una riga, restano fuori dal cartiglio");
+  /* un cartiglio con poco dentro ha posto: i moduli restano */
+  reset(); add("pedana", 300, 300, { w: 400, d: 200, h: 60 });
+  ok(righeTot().join(" ").includes("moduli 2×1: 4"), "con poco nel cartiglio i moduli restano: " + JSON.stringify(righeTot()));
   reset();
 });
 
