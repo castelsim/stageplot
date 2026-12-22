@@ -4529,6 +4529,33 @@ t("Pedane: i moduli 2×1 non alzano mai il cartiglio (scala automatica come prim
   reset();
 });
 
+t("Scale del catalogo: nel cartiglio solo se non alzano il cartiglio (scala automatica come prima della PR 374)", () => {
+  /* rilettura PR 374 (22/12/2026), progetti veri: la frase «N scale da K gradini, larghe L cm» andava a capo → A3 da 1:50 a 1:100, A4 da 1:100 a 1:200 */
+  reset();
+  for (let i = 0; i < 12; i++) add("leggio", 100 + i * 40, 100);
+  for (let i = 0; i < 11; i++) add("sedia", 100 + i * 40, 200);
+  add("pedana", 300, 300, { w: 600, d: 200, h: 60 }); add("pedana", 100, 300, { w: 200, d: 200, h: 60 }); add("pedana", 500, 300, { w: 200, d: 200, h: 60 });
+  add("pedana", 300, 500, { w: 600, d: 100, h: 40 }); add("pedana", 100, 500, { w: 200, d: 100, h: 20 });
+  add("scala", 1400, 700, { w: 75 }); add("scala", 1600, 700, { w: 60 });
+  const W = A.pdfCartTitleW(297, 10);
+  const righeTot = () => A.pdfCartRighe("", W).blocchi.find((b) => b.k === "tot").righe;
+  ok(A.pdfTotals().some((x) => /scal[ae] da \d+ gradin/.test(x)), "le voci complete portano le scale: " + JSON.stringify(A.pdfTotals()));
+  ok(!A.pdfTotals({ scale: false }).some((x) => /scal[ae] da \d+ gradin/.test(x)), "scale:false le toglie");
+  const sv = A.pdfTotals; A.pdfTotals = (o) => sv(Object.assign({}, o, { moduli: false, scale: false }));
+  const base = righeTot().length; A.pdfTotals = sv;
+  eq(righeTot().length, base, "stesse righe dei totali con e senza scale e moduli: " + JSON.stringify(righeTot()));
+  /* scale di quattro misure: la frase va a capo anche senza i moduli → fuori anche lei */
+  [[1, 60], [2, 80], [3, 100], [4, 120]].forEach(([ng, w], i) => { const s = add("scala", 1800 + i * 150, 900, { w }); A.scalaImpostaGradini(s, ng); });
+  A.pdfTotals = (o) => sv(Object.assign({}, o, { moduli: false, scale: false }));
+  const base2 = righeTot().length; A.pdfTotals = sv;
+  eq(righeTot().length, base2, "quattro scale diverse: stesse righe di prima della PR: " + JSON.stringify(righeTot()));
+  /* con poco nel cartiglio le scale restano, DOPO i moduli (i moduli sono delle pedane) */
+  reset(); add("pedana", 300, 300, { w: 400, d: 200, h: 60 }); add("scala", 300, 435, { w: 80 });
+  const t1 = righeTot().join(" ");
+  ok(/moduli 2×1: 4 · 1 scala da \d+ gradin[oi], larga 80 cm/.test(t1), "con poco nel cartiglio: pedane · moduli · scale: " + t1);
+  reset();
+});
+
 t("A2: oltre 2 m il Decreto Palchi, per la pedana e per il palco", () => {
   reset();
   add("pedana", 300, 300, { h: 200 }); add("parapetto", 300, 245, { w: 200, d: 8 }); add("scala", 435, 300);
@@ -51203,7 +51230,7 @@ t("Scala/inspector: le scale del catalogo entrano nel cartiglio, nel riepilogo e
   eq(A.scaleCatalogoTesto(), "1 scala da 2 gradini, larga 60 cm · 2 scale da 3 gradini, larghe 80 cm", "frase unica, raggruppata per gradini e larghezza");
   const att = "1 pedana 2×1 h60 · 1 scala da 2 gradini, larga 60 cm · 2 scale da 3 gradini, larghe 80 cm";
   eq(A.pedaneTesto(), att, "legenda del cartiglio");
-  eq(A.pdfTotals({ tecnici: false }).filter((x) => /pedan/.test(x)), [att + " · moduli 2×1: 1"], "voce del cartiglio: nella STESSA voce delle pedane");
+  eq(A.pdfTotals({ tecnici: false }).filter((x) => /pedan/.test(x)), ["1 pedana 2×1 h60 · moduli 2×1: 1 · 1 scala da 2 gradini, larga 60 cm · 2 scale da 3 gradini, larghe 80 cm"], "voce del cartiglio: nella STESSA voce delle pedane, dopo i moduli (rilettura PR 374)");
   ok(/con 3 scalette/.test(A.materialiPedane(A.state.items)) && !/scale da/.test(A.materialiPedane(A.state.items)), "materiali richiesti: invariati («con 3 scalette», niente frase doppia): " + A.materialiPedane(A.state.items));
   ok(A.riepilogoRapidoRighe().find((r) => /^Pedan/.test(r[0]))[1].includes("2 scale da 3 gradini, larghe 80 cm"), "riepilogo: " + JSON.stringify(A.riepilogoRapidoRighe()));
   ok(A.riepilogoRapidoRighe().length <= 5, "riepilogo: al massimo 5 righe");

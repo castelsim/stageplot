@@ -47526,9 +47526,13 @@ function pdfTotals(opts){
   if(sedie)  out.push(sedie+(sedie===1?" seduta":" sedute"));
   var poltr=poltroneDi(it); if(poltr) out.push(poltr+(poltr===1?" poltrona":" poltrone"));
   sgabelliTesto(it).forEach(function(t){ out.push(t); });   /* quali sgabelli, non solo quanti (16/09) */
-  var _ped=pedaneTesto(it), _mod=(opts && opts.moduli===false) ? "" : pedaneModuliBreve(it);   /* quante pedane e di che altezza, raggruppate (12/11); moduli:false = senza i moduli 2×1 (vedi pdfCartRighe) */
+  var _ped=pedaneTesto(it, true), _mod=(opts && opts.moduli===false) ? "" : pedaneModuliBreve(it);   /* quante pedane e di che altezza, raggruppate (12/11); moduli:false = senza i moduli 2×1 (vedi pdfCartRighe) */
+  /* le scale del catalogo (22/12/2026, PR 374) DOPO i moduli, così «moduli 2×1: 7+4» resta attaccato alle pedane; scale:false = senza (vedi pdfCartRighe) */
+  var _sc=(opts && opts.scale===false) ? "" : scaleCatalogoTesto(it);
   /* i moduli standard 2×1 (come il preventivo del service) stanno NELLA STESSA voce delle pedane, in breve: una voce in più alzava il cartiglio e cambiava la scala automatica dei PDF rigenerati (rilettura PR 350, C1; 21/12) */
-  if(_ped) out.push(_mod ? _ped+" · moduli 2×1: "+_mod : _ped);
+  var _pv=_ped ? (_mod ? _ped+" · moduli 2×1: "+_mod : _ped) : "";
+  if(_sc) _pv=_pv ? _pv+" · "+_sc : _sc;
+  if(_pv) out.push(_pv);
   var _pas=pasCartiglioTesto(it); if(_pas) out.push(_pas);   /* passaggi da tenere liberi (12/12/2026): solo se ce ne sono */
   var _asc=ascoltiTesto(it); if(_asc) out.push(_asc);   /* una riga sola per tutti gli ascolti (12/11, S3); prima «N personal mixer (M hub)», «N spie», «N in-ear» */
   return out;
@@ -47704,11 +47708,18 @@ function pdfCartRighe(header, titleW){
     /* i moduli 2×1 sono un di più: se la voce delle pedane, allungata, aggiunge una riga al blocco dei totali (e quindi alza il cartiglio e cambia la
        scala automatica), si tolgono dal cartiglio (restano in distinta, riepilogo e foglio teatro). Verifica su progetti veri, 22/12/2026: scena con 34 canali,
        leggii, sedute e 5 pedane → A4 da 1:100 a 1:200 */
+    /* lo stesso per le scale del catalogo (rilettura PR 374, 22/12/2026: Valdagno A3 da 1:50 a 1:100, Accademico «Luci» A4 da 1:100 a 1:200).
+       Ordine: tutto · senza scale (= come prima della PR 374) · senza moduli · senza entrambi; vince il primo che non costa righe né corpo
+       rispetto a «senza entrambi». Così la scala automatica non cambia MAI per colpa di moduli o scale; le scale restano in riepilogo e foglio teatro. */
     try{
-      var _base=pdfTotals({moduli:false});
+      var _base=pdfTotals({moduli:false, scale:false});
       if(_base.join("|")!==_tot.join("|")){
         var tot0=pdfCartBlocco("tot", _base, titleW, 8.5, 7, 4, 3.8, false);
-        if(tot0.righe.length<tot.righe.length || (tot0.righe.length===tot.righe.length && tot0.pt>tot.pt)) tot=tot0;
+        var _ok=function(b){ return b.righe.length<tot0.righe.length || (b.righe.length===tot0.righe.length && b.pt>=tot0.pt); };
+        if(!_ok(tot)){
+          var _alt=[pdfTotals({scale:false}), pdfTotals({moduli:false})].map(function(v){ return pdfCartBlocco("tot", v, titleW, 8.5, 7, 4, 3.8, false); }).filter(_ok);
+          tot=_alt.length ? _alt[0] : tot0;
+        }
       }
     }catch(e){}
     tot.y0=y+5; B.push(tot); y=tot.y0+(tot.righe.length-1)*tot.passo;
