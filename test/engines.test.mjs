@@ -51273,17 +51273,29 @@ t("llms.txt: il numero di modelli verificati è quello del catalogo (come la fas
     }
     eq(mancanti, [], "inset senza ripiego (Safari < 14.1, Chrome < 87)");
   });
-  t("A6-03: whenSupabase non gira per sempre e il pannello cloud dice la verità sui browser vecchi", () => {
+  t("A6-03: whenSupabase si ferma dopo ~8 s e chiama il ripiego (prima girava per sempre)", () => {
     const tp = readFileSync(join(root, "index.template.html"), "utf8");
     const f = tp.match(/function whenSupabase\([^)]*\)\{[^\n]*\}/); ok(f, "whenSupabase non trovata");
-    ok(/clearInterval/.test(f[0]) && /(fallito|fail|scad|timeout|tentativi|Date\.now)/i.test(f[0]), "whenSupabase deve fermarsi dopo un po'");
-    ok(/Safari 14/.test(tp) && /Chrome 85/.test(tp), "il pannello cloud deve dire i minimi (Safari 14, Chrome 85)");
-    ok(!/Il modulo cloud non è disponibile \(connessione assente\)\. Puoi/.test(tp), "il vecchio testo «connessione assente» e basta non basta più");
+    let cleared = 0, tick = null, cb = 0, fl = 0;
+    const win = { supabase: undefined, setInterval: (fn) => { tick = fn; return 7; }, clearInterval: () => { cleared++; } };
+    win.window = win; vm.createContext(win); vm.runInContext(f[0].replace(/\/\*.*\*\//, "").replace(/setInterval/g, "window.setInterval").replace(/clearInterval/g, "window.clearInterval") + "; window.__w = whenSupabase;", win);
+    win.__w(() => cb++, () => fl++);
+    for (let i = 0; i < 90; i++) tick(); eq([cleared, fl], [0, 0], "entro 7 s deve ancora riprovare");
+    for (let i = 0; i < 30; i++) if (!cleared) tick();
+    eq([cleared, fl, cb], [1, 1, 0], "dopo ~8 s: un solo clearInterval, il ripiego chiamato, mai la callback");
+    win.supabase = { createClient() {} }; cleared = 0; let c2 = 0; win.__w(() => c2++, () => { throw new Error("non doveva"); }); eq(c2, 1, "supabase presente: callback subito");
+  });
+  t("A6-03: il pannello cloud senza modulo di accesso dice i minimi veri (Safari 14, Chrome/Edge 85, Firefox 79) e il caso «connessione»", () => {
+    const tp = readFileSync(join(root, "index.template.html"), "utf8");
+    const riga = tp.split("\n").find((r) => /if\(!sb\)\{ bodyEl\.innerHTML=/.test(r)); ok(riga, "ramo !sb di renderModal non trovato");
+    ok(/Safari 14/.test(riga) && /Edge 85/.test(riga) && /Firefox 79/.test(riga), "i minimi dell'accesso (Safari 14, Chrome o Edge 85, Firefox 79) devono stare nel pannello");
+    ok(/connessione/.test(riga) && /browser è troppo vecchio/.test(riga), "il pannello deve nominare entrambe le cause");
+    ok(/Questo link richiede un browser più recente \(Safari 14, Chrome 85 o Firefox 79/.test(tp), "il link condiviso senza modulo di accesso deve spiegare il perché");
   });
   t("A6-01: la guida dichiara i browser supportati (e il README)", () => {
     const g = readFileSync(join(root, "guida/index.html"), "utf8");
     ok(/Browser supportati/.test(g) && /Chrome/.test(g) && /Safari/.test(g) && /Firefox/.test(g), "manca il paragrafo «Browser supportati» in guida/index.html");
-    ok(/Safari 14/.test(g) && /Chrome 85/.test(g), "la guida deve spiegare l'accesso (Safari 14 / Chrome 85)");
+    ok(/Safari 14/.test(g) && /Edge 85/.test(g) && /Firefox 79/.test(g), "la guida deve spiegare l'accesso (Safari 14 / Chrome o Edge 85 / Firefox 79)");
   });
 }
 
