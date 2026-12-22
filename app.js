@@ -7205,6 +7205,62 @@ function usoConta(event,props){
   }catch(e){}
 }
 window.usoConta=usoConta;
+/* ===== Contatori anonimi degli errori (22/12/2026, lotto 3 qualità, A5-01) =====
+   Stessa strada di usoConta (track-landing, text/plain + sendBeacon), terza famiglia: QUATTRO parole da elenco chiuso
+   (tipo · build · famiglia di browser · sistema). Mai il testo dell'errore, mai un URL, mai dati del progetto.
+   Tipi: js_error · promise · salvataggio_fallito · librerie_pdf · png · quota_locale. Una volta per scheda e per tipo
+   (sessionStorage + memoria). Non si conta: fuori da stageplot.it, «Do Not Track», segno del fondatore, automazione. */
+function erroreAmbiente(ua,maxTouch){
+  ua=String(ua||"");
+  var browser="altro";
+  if(/EdgiOS|EdgA|Edg\//.test(ua)) browser="edge";
+  else if(/SamsungBrowser/.test(ua)) browser="samsung";
+  else if(/FxiOS|Firefox\//.test(ua)) browser="firefox";
+  else if(/CriOS|Chrome\//.test(ua)) browser="chrome";
+  else if(/Safari\//.test(ua)) browser="safari";
+  var os="altro";
+  if(/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && maxTouch>1)) os="ios";   /* iPadOS si presenta come Mac: il tocco lo tradisce */
+  else if(/Android/.test(ua)) os="android";
+  else if(/Windows/.test(ua)) os="windows";
+  else if(/Macintosh|Mac OS X/.test(ua)) os="mac";
+  else if(/Linux|X11|CrOS/.test(ua)) os="linux";
+  return {browser:browser, os:os};
+}
+var ERRORE_TIPI=["js_error","promise","salvataggio_fallito","librerie_pdf","png","quota_locale"];
+/* puro: dato l'ambiente decide se contare e cosa mandare (null = niente) */
+function erroreCorpo(tipo,amb){
+  amb=amb||{};
+  if(ERRORE_TIPI.indexOf(tipo)<0) return null;
+  if(amb.host!=="stageplot.it" || amb.dnt || amb.founder || amb.webdriver || amb.visto) return null;
+  var b=String(amb.build||"").toLowerCase().slice(0,12);
+  if(!/^[0-9a-f]{7,12}$/.test(b)) return null;   /* build di sviluppo o ignota: non si conta */
+  var a=erroreAmbiente(amb.ua, amb.maxTouch|0);
+  return { event:"errore", tipo:tipo, build:b, browser:a.browser, os:a.os };
+}
+function erroreConta(tipo){
+  try{
+    var vistiMem=(window.__erroriVisti=window.__erroriVisti||{});
+    var chiave="sp_err_"+tipo, visto=!!vistiMem[tipo];
+    try{ if(sessionStorage.getItem(chiave)==="1") visto=true; }catch(e){}
+    var founder=false; try{ founder=localStorage.getItem("sp_founder")==="1"; }catch(e){}
+    var corpo=erroreCorpo(tipo,{
+      host:location.hostname, dnt:(navigator.doNotTrack==="1"||window.doNotTrack==="1"), founder:founder,
+      webdriver:!!navigator.webdriver, visto:visto, build:window.__BUILD_ID__,
+      ua:navigator.userAgent, maxTouch:navigator.maxTouchPoints||0 });
+    if(!corpo) return;
+    vistiMem[tipo]=true;
+    try{ sessionStorage.setItem(chiave,"1"); }catch(e){}
+    var USO_API="https://vsodplqkuvnsdiikvmjb.supabase.co/functions/v1/track-landing";
+    var testo=JSON.stringify(corpo);
+    try{
+      if(navigator.sendBeacon && navigator.sendBeacon(USO_API, new Blob([testo],{type:"text/plain;charset=UTF-8"}))) return;
+      var r=fetch(USO_API,{method:"POST",body:testo,keepalive:true,headers:{"Content-Type":"text/plain;charset=UTF-8"}});
+      if(r && r.catch) r.catch(function(){});
+    }catch(e){}
+  }catch(e){}
+}
+window.erroreConta=erroreConta;
+try{ var _q=window.__erroriPrima||[]; window.__erroriPrima=[]; _q.forEach(function(t){ erroreConta(t); }); }catch(_e){}
 /* Tappe dell'imbuto (30/11/2026): chiamata da addItem DOPO l'inserimento. Una per scheda e per tappa (il dedup è in usoConta);
    qui solo un controllo a costo zero per non rifare i conti a ogni elemento posato. Niente id, niente contenuto del palco. */
 function usoTappe(it,n){
@@ -7440,6 +7496,7 @@ function persistLocalState(forceLockedMetadata){
        non eliminarli qui. Senza un GC coordinato/refcount, anche una chiave apparentemente orfana
        potrebbe essere diventata autorevole tra la stage write e questo fallimento del root. */
     window.__localStorageUnavailable=true;
+    try{ if(window.erroreConta) window.erroreConta("quota_locale"); }catch(_e){}   /* contatore anonimo: solo il tipo (22/12, A5-01) */
     if(!__localSaveWarned){ __localSaveWarned=true;
       try{ if(window.setDocState) window.setDocState("local-error"); if(window.__toast) window.__toast("Salvataggio sul dispositivo non disponibile. Accedi per salvare il progetto online o libera spazio nel browser.",true); }catch(_e){}
     }
@@ -7808,6 +7865,7 @@ function stageVenueImg(){
       }
     }catch(_e2){}
     venueStageFailedSig=sig||null;
+    try{ if(window.erroreConta) window.erroreConta("quota_locale"); }catch(_e){}
     if(window.__toast) window.__toast(e&&e.name==="QuotaExceededError"
       ?"Planimetria troppo pesante per la copia offline. L’ultima copia completa sul dispositivo resta intatta; accedi per salvare il progetto online."
       :"Impossibile salvare la planimetria offline. L’ultima copia completa sul dispositivo resta intatta; accedi per salvare il progetto online.", true);
@@ -8124,6 +8182,7 @@ function cloudAutosaveNow(){
       resolveCloudFlushWhenIdle(true);
     } else {
       setDocState("error"); resolveCloudFlush(false); scheduleCloudRetry();
+      try{ erroreConta("salvataggio_fallito"); }catch(_e){}
     }
   }, true);
 }
@@ -45661,7 +45720,7 @@ function loadJsPDF(){
   __pdfLibsPromise=new Promise(function(res,rej){
     var s=document.createElement("script"); s.src="/vendor/pdf.min.js"; s.async=true;
     s.onload=function(){ if(window.jspdf && window.jspdf.jsPDF){ pdfTestoNeroInstalla(); res(); } else rej(new Error("jsPDF non disponibile dopo il caricamento")); };
-    s.onerror=function(){ __pdfLibsPromise=null; rej(new Error("Impossibile caricare le librerie PDF")); };
+    s.onerror=function(){ __pdfLibsPromise=null; try{ erroreConta("librerie_pdf"); }catch(_e){} rej(new Error("Impossibile caricare le librerie PDF")); };
     document.head.appendChild(s);
   });
   return __pdfLibsPromise;
@@ -51392,7 +51451,7 @@ function exportPngCorpo(fine){
     finally{ if(!_share) fine(); }
     if(!_share) maybeLoginNudge();
   };
-  img.onerror=function(){ URL.revokeObjectURL(url); fine(); showToast("PNG non generato: riprova.","err"); };
+  img.onerror=function(){ URL.revokeObjectURL(url); fine(); try{ erroreConta("png"); }catch(_e){} showToast("PNG non generato: riprova.","err"); };
   img.src=url;
   return true;
 }

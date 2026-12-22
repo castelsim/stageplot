@@ -43058,6 +43058,100 @@ t("fogli L2 (rilettura): ordine lungo una truss ruotata, fasce di y, nomi doppi,
   });
 }
 
+/* ===== Contatori anonimi degli errori (22/12/2026, lotto 3 qualità, A5-01) ===== */
+{
+  const appSrc = readFileSync(join(root, "app.js"), "utf8");
+  const migE = readFileSync(join(root, "supabase/migrations/0106_errori_counters.sql"), "utf8");
+  const tsE = readFileSync(join(root, "supabase/functions/_shared/landing-metrics.ts"), "utf8");
+  const BUILD = "5c988d07a1b2c3d4e5f6";
+  const UA_IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 16_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.4 Mobile/15E148 Safari/604.1";
+  /* esegue erroreConta VERA con un ambiente finto e dice cosa è partito */
+  const giroErr = (tipo, amb = {}) => {
+    const inviati = [], sess = amb.sess || {};
+    const sal = ["location", "navigator", "sessionStorage", "localStorage", "fetch", "Blob", "__BUILD_ID__"].map((k) => [k, A[k]]);
+    A.location = { hostname: "stageplot.it", ...(amb.location || {}) };
+    A.__BUILD_ID__ = "build" in amb ? amb.build : BUILD;
+    A.navigator = { doNotTrack: "0", webdriver: false, userAgent: amb.ua || UA_IOS, maxTouchPoints: 5,
+      sendBeacon: (u, b) => { inviati.push(b.parts); return true; }, ...(amb.navigator || {}) };
+    A.sessionStorage = { getItem: (k) => sess[k] ?? null, setItem: (k, v) => { sess[k] = v; } };
+    A.localStorage = { getItem: (k) => (amb.loc || {})[k] ?? null };
+    A.fetch = (u, o) => { inviati.push([o.body]); return Promise.resolve(); };
+    A.Blob = function (parts) { this.parts = parts; };
+    try { A.erroreConta(tipo); } finally { sal.forEach(([k, v]) => { A[k] = v; }); }
+    return inviati.map((x) => JSON.parse(x[0]));
+  };
+  const resetE = () => { A.__erroriVisti = {}; };
+
+  t("errori anonimi: un colpo con SOLO tipo, build, browser e sistema (nessun testo, URL o dato del progetto)", () => {
+    resetE();
+    const r = giroErr("salvataggio_fallito");
+    eq(r, [{ event: "errore", tipo: "salvataggio_fallito", build: "5c988d07a1b2", browser: "safari", os: "ios" }], "corpo esatto, build tagliata a 12");
+    eq(Object.keys(r[0]).sort(), ["browser", "build", "event", "os", "tipo"]);
+  });
+  t("errori anonimi: una volta sola per scheda e per tipo; un altro tipo conta, una scheda nuova conta", () => {
+    resetE(); const sess = {};
+    eq(giroErr("js_error", { sess }).length, 1, "primo");
+    eq(giroErr("js_error", { sess }).length, 0, "secondo della stessa scheda: niente");
+    eq(giroErr("png", { sess }).length, 1, "altro tipo: sì");
+    resetE(); eq(giroErr("js_error", { sess }).length, 0, "ricarica: il segno in sessionStorage tiene");
+    resetE(); eq(giroErr("js_error", { sess: {} }).length, 1, "scheda nuova");
+  });
+  t("errori anonimi: fuori da stageplot.it, DNT, fondatore, automazione, build di sviluppo, tipo inventato = niente", () => {
+    resetE(); eq(giroErr("js_error", { location: { hostname: "localhost" } }), [], "fuori sito");
+    resetE(); eq(giroErr("js_error", { navigator: { doNotTrack: "1" } }), [], "DNT");
+    resetE(); eq(giroErr("js_error", { loc: { sp_founder: "1" } }), [], "fondatore");
+    resetE(); eq(giroErr("js_error", { navigator: { webdriver: true } }), [], "automazione");
+    resetE(); eq(giroErr("js_error", { build: "__BUILD_SHA_PLACEHOLDER__" }), [], "build di sviluppo");
+    resetE(); eq(giroErr("TypeError: x", {}), [], "tipo fuori elenco");
+  });
+  t("errori anonimi: famiglie di browser e sistemi riconosciuti dallo user agent (che non parte mai)", () => {
+    const f = (ua, tt = 0) => { const a = A.erroreAmbiente(ua, tt); return a.browser + "/" + a.os; };
+    eq(f(UA_IOS), "safari/ios");
+    eq(f("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 CriOS/120.0 Safari/604.1"), "chrome/ios");
+    eq(f("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 FxiOS/120.0 Safari/605.1"), "firefox/ios");
+    eq(f("Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36 SamsungBrowser/23.0"), "samsung/android");
+    eq(f("Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36"), "chrome/android");
+    eq(f("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36 Edg/120.0"), "edge/windows");
+    eq(f("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7; rv:121.0) Gecko/20100101 Firefox/121.0"), "firefox/mac");
+    eq(f("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15"), "safari/mac");
+    eq(f("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15", 5), "safari/ios", "iPad che si presenta come Mac");
+    eq(f("Mozilla/5.0 (X11; Linux x86_64; rv:121.0) Gecko/20100101 Firefox/121.0"), "firefox/linux");
+    eq(f("curl/8.0"), "altro/altro");
+    eq(f(""), "altro/altro");
+  });
+  t("errori anonimi: elenchi uguali in client, validazione server e CHECK del database", () => {
+    const lista = (src, re) => [...((src.match(re) || [])[1] || "").matchAll(/["'](\w+)["']/g)].map((m) => m[1]).sort();
+    eq(lista(appSrc, /var ERRORE_TIPI=\[([^\]]*)\]/), lista(tsE, /TIPI_ERRORE = \[([^\]]*)\]/), "tipi client = server");
+    eq(lista(tsE, /TIPI_ERRORE = \[([^\]]*)\]/), lista(migE, /tipo in \(([^)]*)\)/), "tipi server = database");
+    eq(lista(tsE, /BROWSER_ERRORE = \[([^\]]*)\]/), lista(migE, /browser in \(([^)]*)\)/), "browser server = database");
+    eq(lista(tsE, /OS_ERRORE = \[([^\]]*)\]/), lista(migE, /os in \(([^)]*)\)/), "sistemi server = database");
+    const fam = appSrc.slice(appSrc.indexOf("function erroreAmbiente("), appSrc.indexOf("var ERRORE_TIPI"));
+    const nomi = new Set([...fam.matchAll(/(?:browser|os)="(\w+)"/g)].map((m) => m[1]));
+    const consentiti = new Set([...lista(tsE, /BROWSER_ERRORE = \[([^\]]*)\]/), ...lista(tsE, /OS_ERRORE = \[([^\]]*)\]/)]);
+    ok([...nomi].every((n) => consentiti.has(n)), "ogni nome che il client può produrre è nell'elenco ammesso: " + [...nomi].filter((n) => !consentiti.has(n)));
+  });
+  t("errori anonimi: la migrazione non apre porte (RLS, nessuna policy, funzione solo service_role, nessun identificativo)", () => {
+    ok(/alter table public\.errori_counters\s+enable row level security/.test(migE), "RLS attiva");
+    ok(!/create policy/i.test(migE), "nessuna policy: il browser non scrive");
+    ok(/revoke execute on function public\.errore_counter_hit\(text, text, text, text\) from public, anon, authenticated/.test(migE), "revoca");
+    ok(/grant execute on function public\.errore_counter_hit\(text, text, text, text\)\s+to service_role/.test(migE), "solo service_role");
+    ok(!/\b(ip|user_agent|session_id|user_id|email|message|url)\b\s+(text|uuid|inet)/i.test(migE), "nessuna colonna identificativa né testo libero");
+    const idx = readFileSync(join(root, "supabase/functions/track-landing/index.ts"), "utf8");
+    ok(/errore_counter_hit/.test(idx) && /validaErrore/.test(idx), "la funzione instrada gli errori");
+    ok(/if \(error\) console\.error\("contatore errori:"/.test(idx), "RPC mancante (migrazione non applicata): errore registrato, risposta 204");
+  });
+  t("errori anonimi: i sei punti di aggancio ci sono, ognuno dentro try e senza passare il testo dell'errore", () => {
+    const shell = readFileSync(join(root, "app/index.html"), "utf8");   /* i gestori globali stanno nella testata della shell, non in app.js */
+    ok(/conta\("js_error"\);\s*notify\("error"/.test(shell) && /conta\("promise"\); notify/.test(shell), "i due gestori globali");
+    ok(/setDocState\("error"\); resolveCloudFlush\(false\); scheduleCloudRetry\(\);\s*try\{ erroreConta\("salvataggio_fallito"\)/.test(appSrc), "salvataggio cloud fallito");
+    ok(/try\{ erroreConta\("librerie_pdf"\)/.test(appSrc), "librerie PDF");
+    ok(/try\{ erroreConta\("png"\)/.test(appSrc), "PNG");
+    eq((appSrc.match(/erroreConta\("quota_locale"\)/g) || []).length, 2, "quota locale: salvataggio del progetto e planimetria");
+    const f = appSrc.slice(appSrc.indexOf("function erroreAmbiente("), appSrc.indexOf("window.erroreConta=erroreConta"));
+    ok(!/document\.cookie|localStorage\.setItem|\.message|location\.(href|search|pathname)|indexedDB/.test(f), "niente cookie, scritture persistenti, testo dell'errore o URL");
+  });
+}
+
 /* ═══ LAYER LOTTO 3 — Programma luci (24/11/2026) ═══ */
 console.log("\nProgramma luci, lotto 3 (24/11/2026):");
 function docFintoPL() {   // jsPDF finto: registra testi e pagine, misura 1,6 mm per carattere
