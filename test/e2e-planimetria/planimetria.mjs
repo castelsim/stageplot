@@ -57,9 +57,9 @@ for (const c of casi) {
 const TETTO = 2 * 1048576;
 for (const [c, r] of out) {
   if (c.piccola) { ok(Math.abs(r.dopo - r.prima) <= 2 && r.lato === c.w && !r.toasts.length, "«" + c.nome + "»: invariata, nessun messaggio"); continue; }
-  const rifiutata = r.dopo === 0 && r.toasts.some((t) => t[1] && /troppo pesante/.test(t[0]));
-  if (c.alpha && rifiutata) { ok(true, "«" + c.nome + "»: rifiutata con messaggio (Safari: niente WebP, il JPEG perderebbe la trasparenza)"); continue; }
-  ok(r.dopo > 0 && r.dopo <= TETTO, "«" + c.nome + "»: peso entro 2 MB");
+  /* rilettura #370: mai rifiutata, nemmeno su Safari (niente WebP): PNG ridotto o JPEG su fondo bianco */
+  ok(r.dopo > 0 && r.dopo <= TETTO, "«" + c.nome + "»: peso entro 2 MB, mai rifiutata");
+  if (c.alpha && r.tipo === "image/jpeg") ok(r.toasts.some((t) => /fondo bianco/.test(t[0])), "«" + c.nome + "»: JPEG su fondo bianco, detto nel messaggio");
   ok(r.toasts.some((t) => /ridotta/i.test(t[0])), "«" + c.nome + "»: messaggio «ridotta»");
 }
 ok(out.slice(0, 2).every(([, r]) => r.lato >= 2000), "lato lungo ≥ 2000 px (leggibile in A3 1:100)");

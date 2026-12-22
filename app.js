@@ -5150,6 +5150,30 @@ function venueRecompressTetto(img,iw,ih,source,lim,tetto){
     g=venueRecompress1(img,iw,ih,source,{maxSide:lati[k],maxBytes:T});
     if(g && venueDataUrlBytes(g.durl)<=T) return g;
   }
+  return venueRipiegoTetto(img,iw,ih,T);
+}
+/* RIPIEGO che non rifiuta una planimetria vera (rilettura #370, 22/12/2026). Safari/iOS non codifica WebP nel canvas e la scala qui
+   sopra prova solo WebP: un PNG trasparente pesante restava senza candidati e veniva rifiutato proprio a chi lavora dal telefono.
+   Dal lato più grande: PNG ridotto (tiene la trasparenza), poi JPEG su fondo BIANCO (la planimetria sta sotto il palco al 40% di
+   opacità e la stampa è su bianco: il fondo non si nota). Torna {durl,w,h,fondoBianco} entro il tetto, o null se il canvas manca. */
+function venueRipiegoTetto(img,iw,ih,T){
+  if(typeof document==="undefined"||!document.createElement) return null;
+  var lati=[2000,1600,1280,1024], maxs=Math.max(iw,ih), k, q, d;
+  for(k=0;k<lati.length;k++){
+    if(k>0 && maxs<=lati[k]) break;   /* già alla misura vera: un lato più piccolo non cambia nulla */
+    var sc=(maxs>lati[k]&&maxs>0)?lati[k]/maxs:1, cw=Math.max(1,Math.round(iw*sc)), ch=Math.max(1,Math.round(ih*sc));
+    var cv=document.createElement("canvas"); if(!cv) return null;
+    cv.width=cw; cv.height=ch;
+    var cg=cv.getContext&&cv.getContext("2d"); if(!cg) return null;
+    try{ cg.drawImage(img,0,0,cw,ch); }catch(e){ return null; }
+    var alpha=venueHasAlpha(cg,cw,ch);
+    if(alpha){ try{ d=cv.toDataURL("image/png"); if(d && d.indexOf("data:image/png")===0 && venueDataUrlBytes(d)<=T) return {durl:d,w:cw,h:ch}; }catch(e){} }
+    try{ cg.fillStyle="#fff"; cg.fillRect(0,0,cw,ch); cg.drawImage(img,0,0,cw,ch); }catch(e){ return null; }   /* bianco pieno sotto, poi l'immagine */
+    for(q=0;q<2;q++){
+      try{ d=cv.toDataURL("image/jpeg",q?0.7:0.85); }catch(e){ d=""; }
+      if(d && d.indexOf("data:image/jpeg")===0 && venueDataUrlBytes(d)<=T) return {durl:d,w:cw,h:ch,fondoBianco:alpha};
+    }
+  }
   return null;
 }
 /* ===== Blob planimetria orfani =====
@@ -42051,9 +42075,9 @@ function venueLoadFile(file,lim){
           var prima=venueDataUrlBytes(source), dopo=venueDataUrlBytes(got.durl);
           durl=got.durl; iw=got.w; ih=got.h;
           if(window.__toast && (prima>VENUE_TETTO_BYTES || prima-dopo>200*1024))
-            window.__toast("Planimetria ridotta per il salvataggio: "+fmtPeso(prima)+" → "+fmtPeso(dopo)+" ("+Math.max(iw,ih)+" px).");
+            window.__toast("Planimetria ridotta per il salvataggio: "+fmtPeso(prima)+" → "+fmtPeso(dopo)+" ("+Math.max(iw,ih)+" px"+(got.fondoBianco?", fondo bianco al posto del trasparente":"")+").");
         } else if(venueDataUrlBytes(source)>VENUE_TETTO_BYTES){
-          if(window.__toast) window.__toast("Planimetria troppo pesante ("+fmtPeso(venueDataUrlBytes(source))+") e non riducibile: usa un file più leggero.",true);
+          if(window.__toast) window.__toast("Planimetria troppo pesante ("+fmtPeso(venueDataUrlBytes(source))+"): questo dispositivo non riesce a ridurla. Salvala come JPG o PDF e importala di nuovo.",true);
           return;   /* mai l'originale pesante: non si salverebbe più */
         }
       }

@@ -34499,6 +34499,29 @@ t("tetto planimetria (22/12): se il peso non entra si scende 3000 → 2560 → 2
     eq(A.venueRecompressTetto({}, 6000, 4000, src, lim), null, "troppo pesante anche a 1280 px: null");
   } finally { A.document = d0; }
 });
+t("tetto planimetria, rilettura #370 (22/12): su Safari (niente WebP) un PNG TRASPARENTE pesante non si rifiuta: PNG ridotto se entra, se no JPEG su fondo bianco", () => {
+  const d0 = A.document;
+  /* tela «Safari»: toDataURL("image/webp") torna un PNG; perPx = caratteri base64 per pixel di larghezza, per tipo */
+  const mk = (per, alfa, log) => ({ createElement: () => ({ width: 0, height: 0,
+    getContext() { return { drawImage() { log && log.push("draw"); }, fillRect() { log && log.push("fill:" + this.fillStyle); }, fillStyle: "",
+      getImageData: () => ({ data: new Uint8ClampedArray(160).fill(alfa) }) }; },
+    toDataURL(tipo) { const t = tipo === "image/webp" || !tipo ? "image/png" : tipo; return "data:" + t + ";base64," + "A".repeat(this.width * per[t]); } }) });
+  const lim = { maxSide: A.VENUE_IMG_MAXSIDE, maxBytes: A.VENUE_IMG_MAXBYTES }, src = "data:image/png;base64," + "A".repeat(12000000);
+  try {
+    const log = [];
+    A.document = mk({ "image/png": 3000, "image/jpeg": 1000 }, 0, log);   /* PNG 2000 px = 4,5 MB (non entra nemmeno a 1024), JPEG 2000 px = 1,5 MB */
+    const g = A.venueRecompressTetto({}, 2800, 2000, src, lim);
+    ok(g && /^data:image\/jpeg/.test(g.durl) && A.venueDataUrlBytes(g.durl) <= A.VENUE_TETTO_BYTES && g.w === 2000, "JPEG a 2000 px entro il tetto: " + (g && g.w));
+    eq(g && g.fondoBianco, true, "segnala il fondo bianco al posto della trasparenza");
+    ok(log.indexOf("fill:#fff") >= 0 && log.lastIndexOf("draw") > log.indexOf("fill:#fff"), "fondo bianco pieno SOTTO l'immagine (riempito, poi ridisegnata)");
+    A.document = mk({ "image/png": 800, "image/jpeg": 1000 }, 0);   /* PNG 2000 px = 1,2 MB: entra e tiene la trasparenza */
+    const h = A.venueRecompressTetto({}, 2800, 2000, src, lim);
+    ok(h && /^data:image\/png/.test(h.durl) && !h.fondoBianco, "PNG ridotto che entra: si tiene la trasparenza");
+    A.document = mk({ "image/png": 3000, "image/jpeg": 1500 }, 255);   /* Safari, opaca, JPEG a 2000 = 2,25 MB: si scende a 1600 */
+    const o = A.venueRecompressTetto({}, 6000, 4000, src, lim);
+    ok(o && /^data:image\/jpeg/.test(o.durl) && A.venueDataUrlBytes(o.durl) <= A.VENUE_TETTO_BYTES && !o.fondoBianco, "opaca su Safari oltre il tetto: JPEG più piccolo, mai rifiutata (" + (o && o.w) + " px)");
+  } finally { A.document = d0; }
+});
 ta("tetto planimetria (22/12): venueLoadFile riduce e avvisa; l'immagine piccola resta com'è; se non si riesce a stare nel tetto rifiuta e NON tiene l'originale", async () => {
   const B = loadApp();   /* istanza propria: il test è asincrono e gira accanto agli altri */
   const msg = []; let sorgente = "", dim = [0, 0], perPx = 600;
