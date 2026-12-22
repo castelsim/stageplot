@@ -7303,6 +7303,7 @@ function persistLocalState(forceLockedMetadata){
     var localRevision=localWriterId+":"+(++localWriteCounter)+":"+Date.now().toString(36);
     localDoc._local={cloudId:cloudId, cloudRev:cloudRev, venueSig:stagedVenue.sig, venueKey:stagedVenue.key,
       venueUnavailable:venueUnavailable, contentSig:contentSig, cloudSig:cloudSig, cloudPending:pending};
+    if(typeof window.__bootCloudImgSig==="string" && cloudId) localDoc._local.cloudImgSig=window.__bootCloudImgSig;
     /* CESTINO NON RINASCE (21/12/2026): il documento staccato perché il suo progetto è finito nel Cestino non ha più cloudId; senza questo
        marcatore, alla riapertura da zero (stato in RAM perso) il primo salvataggio avrebbe fatto un INSERT e il progetto sarebbe rinato come nuovo. */
     try{ var _cz=(window.__cloud&&window.__cloud.cestinoId)?window.__cloud.cestinoId():(window.__bootCestinoId||null); if(_cz) localDoc._local.cestinoId=_cz; }catch(_e){}
@@ -11436,7 +11437,7 @@ function normalizeState(s){
 function load(){
   window.__docLoadBlocked=null;
   window.__bootCloudMeta=false; window.__bootVenueMeta=false; window.__bootCloudId=null; window.__bootCloudRev=null; window.__bootVenueSig=null; window.__bootVenueKey=null;
-  window.__bootContentSig=null; window.__bootCloudSig=null; window.__bootCloudPending=false; window.__bootCloudSigKnown=false; window.__bootVenueUnavailable=false;
+  window.__bootContentSig=null; window.__bootCloudSig=null; window.__bootCloudPending=false; window.__bootCloudImgSig=null; window.__bootCloudSigKnown=false; window.__bootVenueUnavailable=false;
   window.__bootCestinoId=null;
   var raw=null, parsed=null, storageError=null, storageRef=null;
   try{ storageRef=window.localStorage; raw=storageRef.getItem(LS_KEY); }
@@ -11457,6 +11458,7 @@ function load(){
         window.__bootContentSig=typeof parsed._local.contentSig==="string" ? parsed._local.contentSig : null;
         window.__bootCloudSig=typeof parsed._local.cloudSig==="string" ? parsed._local.cloudSig : null;
         window.__bootCloudPending=parsed._local.cloudPending===true;
+        window.__bootCloudImgSig=typeof parsed._local.cloudImgSig==="string" ? parsed._local.cloudImgSig : null;
         window.__bootCloudSigKnown=typeof parsed._local.cloudSig==="string";
         window.__bootVenueUnavailable=parsed._local.venueUnavailable===true;
       }
@@ -11466,7 +11468,7 @@ function load(){
       window.__docLoadBlocked={code:e&&e.code||"INVALID_DOCUMENT"};
       window.__docLoadBlockedRaw=raw;   /* il testo originale: è l'unica copia, e «Nuovo» lo sovrascrive (17/09) */
       window.__bootCloudMeta=false; window.__bootVenueMeta=false; window.__bootCloudId=null; window.__bootCloudRev=null; window.__bootVenueSig=null; window.__bootVenueKey=null;
-      window.__bootContentSig=null; window.__bootCloudSig=null; window.__bootCloudPending=false; window.__bootCloudSigKnown=false;
+      window.__bootContentSig=null; window.__bootCloudSig=null; window.__bootCloudPending=false; window.__bootCloudImgSig=null; window.__bootCloudSigKnown=false;
       window.__bootVenueUnavailable=false;
       try{ ensureVariants(); }catch(_e){}
       try{ if(window.setDocState) window.setDocState("blocked"); }catch(_e){}
@@ -53492,6 +53494,9 @@ function maybeAskStageSize(explicit){
   /* PERF planimetria (0013): l'immagine sta in una colonna dedicata `venue_image`, scritta SOLO quando cambia.
      firma leggera dell'immagine corrente; se combacia con l'ultima scritta nel cloud, non la ri-carichiamo. */
   var _lastCloudImgSig=null;
+  /* Firma della planimetria che il cloud ha DAVVERO (22/12/2026): oltre che in RAM, si ricorda nello slot locale (`cloudImgSig`), così dopo un
+     ricaricamento il primo salvataggio non rimanda 10 MB di immagine invariata. Si imposta solo da esiti cloud confermati. */
+  function setCloudImgSig(v){ _lastCloudImgSig=v; window.__bootCloudImgSig=(typeof v==="string")?v:null; }
   function venueImgSig(){ return venueImageBundleSig(); }
   function venueImgField(){ var b=venueImageBundle(); return Object.keys(b.images).length?JSON.stringify(b):null; }
   function safeVenueImageField(raw,fallbackBundle,legacyActive){
@@ -53587,7 +53592,7 @@ function maybeAskStageSize(explicit){
         try{
           importProject(JSON.stringify(r.data.data), {keepCloud:true, autosave:false});
           if(r.data.title!=null){ state.titolo=String(r.data.title).slice(0,120); if(typeof setEventInputs==="function") setEventInputs(); }
-          var gi=applyVenueImage(r.data.venue_image,true); _lastCloudImgSig = gi ? venueImgSig(state.venue) : ((state.venue && state.venue._dataUrl) ? "__migrate__" : "");
+          var gi=applyVenueImage(r.data.venue_image,true); setCloudImgSig(gi ? venueImgSig(state.venue) : ((state.venue && state.venue._dataUrl) ? "__migrate__" : ""));
           if(!r.data.venue_image && !state.venue){ window.__bootVenueUnavailable=false; }
           setRev(r.data.updated_at);
           window.__bootCloudSig=projectContentSig(JSON.parse(docToJSON()),venueImgSig()); window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
@@ -54262,6 +54267,9 @@ function maybeAskStageSize(explicit){
     var wasInsert=!targetId, snapshotTitle=projTitle(), snapshotData=JSON.parse(docToJSON());
     var snapshotImgSig=venueImgSig(state.venue), snapshotVenueImg=venueImgField();
     var snapshotContentSig=projectContentSig(snapshotData,snapshotImgSig);
+    /* Dopo un ricaricamento `_lastCloudImgSig` riparte da null: la firma che il cloud aveva dopo l'ultimo esito confermato sta nello slot locale
+       (`cloudImgSig`) e vale solo per lo stesso progetto. Senza, il primo salvataggio rimanda l'immagine intera (e se fallisce, ogni tentativo). */
+    if(!wasInsert && _lastCloudImgSig===null && typeof window.__bootCloudImgSig==="string" && window.__bootCloudId && window.__bootCloudId===targetId && window.__bootCloudSigKnown && !window.__bootVenueUnavailable) _lastCloudImgSig=window.__bootCloudImgSig;
     var writeImg=wasInsert || (snapshotImgSig!==_lastCloudImgSig);
     function doSave(thumb){
       if(!authStill(targetUserId,targetAuth)){ done(null); return; }
@@ -54270,10 +54278,10 @@ function maybeAskStageSize(explicit){
       if(writeImg) fields.venue_image=snapshotVenueImg;
       var q;
       if(targetId){
-        q=sb.from("stageplot_projects").update(fields).eq("id",targetId).eq("updated_at",targetRev).is("deleted_at",null).select().single();
+        q=sb.from("stageplot_projects").update(fields).eq("id",targetId).eq("updated_at",targetRev).is("deleted_at",null).select("id,updated_at").single();
       } else {
         q=sb.from("stageplot_projects").insert({ user_id:targetUserId, schema_version:SCHEMA_VERSION, title:fields.title,
-          data:fields.data, thumbnail:thumb||null, venue_image:(writeImg?fields.venue_image:null)||null }).select().single();
+          data:fields.data, thumbnail:thumb||null, venue_image:(writeImg?fields.venue_image:null)||null }).select("id,updated_at").single();
       }
       q.then(function(r){
         if(!authStill(targetUserId,targetAuth)){ done(null); return; }
@@ -54291,7 +54299,7 @@ function maybeAskStageSize(explicit){
                 var cl=classificaRigaOnline(chk.data, contenutoCanonico(snapshotData,snapshotImgSig), snapshotTitle);
                 if(cl.esito==="stesso"){   /* il salvataggio era andato a buon fine, la risposta si è persa */
                   setRev(chk.data.updated_at);
-                  if(writeImg) _lastCloudImgSig=snapshotImgSig;
+                  if(writeImg) setCloudImgSig(snapshotImgSig);
                   window.__bootCloudSig=snapshotContentSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
                   segnaCloudCanon(cl.info.canon);
                   persistLocalState();
@@ -54321,7 +54329,7 @@ function maybeAskStageSize(explicit){
         if(stillCurrent){
           cloudCurrentId=resultId; orcSeatsSync();
           if(r.data && r.data.updated_at) setRev(r.data.updated_at);
-          if(writeImg) _lastCloudImgSig=snapshotImgSig;   /* immagine planimetria ora allineata nel cloud */
+          if(writeImg) setCloudImgSig(snapshotImgSig);   /* immagine planimetria ora allineata nel cloud */
           window.__bootCloudSig=snapshotContentSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
           segnaCloudCanon(contenutoCanonico(snapshotData,snapshotImgSig));
           persistLocalState();   /* riallinea stato+aggancio solo se la risposta appartiene ancora al documento aperto */
@@ -54467,7 +54475,7 @@ function maybeAskStageSize(explicit){
               if(typeof setEventInputs==="function") setEventInputs();
             }   /* la colonna title è autorevole: evita read-modify-write del blob durante una rinomina */
             var gotImg=applyVenueImage(r.data.venue_image,true);   /* immagine planimetria dalla colonna dedicata */
-            _lastCloudImgSig = gotImg ? venueImgSig() : ((state.venue && state.venue._dataUrl) ? "__migrate__" : "");   /* immagine solo dentro `data` (progetto vecchio) → migra al prossimo salvataggio */
+            setCloudImgSig(gotImg ? venueImgSig() : ((state.venue && state.venue._dataUrl) ? "__migrate__" : ""));   /* immagine solo dentro `data` (progetto vecchio) → migra al prossimo salvataggio */
             if(!r.data.venue_image && !state.venue) window.__bootVenueUnavailable=false;
             window.__bootCloudSig=projectContentSig(JSON.parse(docToJSON()),venueImgSig()); window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
             segnaCloudCanon(contenutoCanonico(JSON.parse(docToJSON()),venueImgSig()));
@@ -55318,7 +55326,7 @@ function maybeAskStageSize(explicit){
     allinea: allineaProgetto, creaProgetto: creaProgettoDa, open: openProject, elencoProgetti: elencoProgetti, leggiProgetto: leggiProgetto,   /* Versioni L2 */
     isWriting: function(){ return cloudWriteBusy||!!cloudWriteQueue.length; },
     whenIdle: function(cb){ if(!cloudWriteBusy&&!cloudWriteQueue.length) cb(); else cloudWriteIdleWaiters.push(cb); },
-    setCurrentId: function(v){ cloudCurrentId=v; if(!v){ setRev(null); _lastCloudImgSig=null; exitConflict(); if(window.applyProjLock) window.applyProjLock(false); } orcSeatsSync(); },
+    setCurrentId: function(v){ cloudCurrentId=v; if(!v){ setRev(null); setCloudImgSig(null); exitConflict(); if(window.applyProjLock) window.applyProjLock(false); } orcSeatsSync(); },
     orc: { sync: orcSeatsSync },   /* documento staccato/nuovo: mai bloccato; reset firma immagine → riscritta al 1° salvataggio */
     signIn: signIn,
     save: saveProject,
@@ -55381,7 +55389,8 @@ function maybeAskStageSize(explicit){
     /* Il lock è autorevole lato DB e va applicato al boot PRIMA di qualunque autosave. Per i root
        legacy senza firma, una lettura completa permette di adottare il binding soltanto se il
        documento normalizzato è davvero identico; ogni differenza resta un conflitto fail-closed. */
-    var needFull=!window.__bootCloudSigKnown||window.__bootVenueUnavailable;
+    var seminaImg=typeof window.__bootCloudImgSig!=="string" && !window.__bootVenueUnavailable;   /* slot senza firma della planimetria (scritto dal codice di prima): la si legge dal cloud */
+    var needFull=!window.__bootCloudSigKnown||window.__bootVenueUnavailable||seminaImg;
     var fields=needFull?"updated_at,is_locked,deleted_at,data,venue_image":"updated_at,is_locked,deleted_at";
     sb.from("stageplot_projects").select(fields).eq("id",id).maybeSingle().then(function(r){
       if(seq!==authReconcileSeq||id!==cloudCurrentId) return;
@@ -55412,6 +55421,9 @@ function maybeAskStageSize(explicit){
       prosegui(r);
       function prosegui(r){
       if(window.applyProjLock) window.applyProjLock(!!r.data.is_locked);
+      if(seminaImg && _lastCloudImgSig===null && r.data && Object.prototype.hasOwnProperty.call(r.data,"venue_image")){
+        try{ var _ri=remoteProjectContentInfo(r.data.data,r.data.venue_image); if(r.data.venue_image) setCloudImgSig(_ri.venueSig); else if(!_ri.venueSig) setCloudImgSig(""); }catch(_si){}
+      }
       if(!window.__bootCloudSigKnown){
         var remoteInfo,localSig;
         try{
@@ -55426,24 +55438,24 @@ function maybeAskStageSize(explicit){
       if(window.__bootVenueUnavailable){
         if(r.data.venue_image){
           if(!applyVenueImage(r.data.venue_image,true)){ enterConflict(); return; }
-          _lastCloudImgSig=venueImgSig();
+          setCloudImgSig(venueImgSig());
           persistLocalState(true);   /* anche locked: asset recuperato + pointer devono sopravvivere al prossimo boot */
         } else if(window.__bootCloudPending){
           /* La bitmap locale dichiarata non disponibile non esiste neppure nel cloud: non propagare
              un null distruttivo come se fosse una cancellazione intenzionale. */
           enterConflict(); return;
         } else {
-          window.__bootVenueUnavailable=false; _lastCloudImgSig="";
+          window.__bootVenueUnavailable=false; setCloudImgSig("");
         }
       }
       if(r.data.is_locked){
         /* Un edit locale arrivato prima della risoluzione auth non può essere scritto sopra una
            versione approvata: resta disponibile nel conflitto e può essere duplicato. */
         if(_cloudDirty||window.__bootCloudPending){ enterConflict(); return; }
-        _lastCloudImgSig=venueImgSig(); setDocState("online"); return;
+        setCloudImgSig(venueImgSig()); setDocState("online"); return;
       }
       if(_cloudDirty||window.__bootCloudPending) cloudAutosaveNow();
-      else { _lastCloudImgSig=venueImgSig(); setDocState("online"); }
+      else { setCloudImgSig(venueImgSig()); setDocState("online"); }
       }   /* fine prosegui */
     },function(){ if(seq===authReconcileSeq){ setDocState("error"); setTimeout(reconcileBootAndResume,5000); } });
   }

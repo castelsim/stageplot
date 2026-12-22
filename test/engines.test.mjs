@@ -3352,6 +3352,19 @@ t("lifecycle cloud: snapshot immutabile, revision guard e cambio progetto fail-c
     autosaveFlow.includes('setDocState("conflict")') &&
     autosaveFlow.includes("resolveCloudFlush(false)"),
   "una planimetria locale mancante non può propagare venue_image=null al cloud");
+  /* SALVA LEGGERO (22/12/2026): il salvataggio chiede indietro solo id e updated_at e non rimanda una planimetria invariata, nemmeno dopo un ricaricamento */
+  ok(!/\.select\(\)\.single\(\)/.test(saveFlow) && (saveFlow.match(/\.select\("id,updated_at"\)\.single\(\)/g) || []).length === 2,
+    "UPDATE e INSERT del progetto chiedono indietro solo id,updated_at (mai select(*): la riga con la planimetria è di MB)");
+  ok(/window\.__bootCloudImgSig==="string"[^;]*window\.__bootCloudId===targetId[^;]*__bootCloudSigKnown[^;]*!window\.__bootVenueUnavailable\) _lastCloudImgSig=window\.__bootCloudImgSig/.test(saveFlow) &&
+    saveFlow.indexOf("_lastCloudImgSig=window.__bootCloudImgSig") < saveFlow.indexOf("var writeImg=wasInsert"),
+    "dopo un ricaricamento la firma della planimetria del cloud si semina PRIMA di decidere se rimandarla (solo per lo stesso progetto)");
+  ok(/function setCloudImgSig\(v\)\{ _lastCloudImgSig=v; window\.__bootCloudImgSig=\(typeof v==="string"\)\?v:null; \}/.test(appjs) && !/[^\w.]_lastCloudImgSig\s*=\s*(?!v;|window\.__bootCloudImgSig)[^=]/.test(appjs.replace("var _lastCloudImgSig=null;","")),
+    "la firma del cloud si cambia solo da setCloudImgSig (RAM e slot locale restano allineati)");
+  ok(/cloudImgSig:?[^;]{0,80}typeof window\.__bootCloudImgSig==="string" && cloudId\) localDoc\._local\.cloudImgSig=window\.__bootCloudImgSig/.test(appjs) || /localDoc\._local\.cloudImgSig=window\.__bootCloudImgSig/.test(appjs),
+    "lo slot locale ricorda la firma della planimetria del cloud (cloudImgSig)");
+  ok(/window\.__bootCloudImgSig=typeof parsed\._local\.cloudImgSig==="string"/.test(appjs), "al boot la firma si rilegge dallo slot locale");
+  ok(appjs.includes('var seminaImg=typeof window.__bootCloudImgSig!=="string" && !window.__bootVenueUnavailable;') && appjs.includes("||seminaImg;") && appjs.includes("setCloudImgSig(_ri.venueSig)"),
+    "slot senza firma della planimetria (scritto dal codice di prima): al boot la firma si legge dal CLOUD, mai dal documento locale");
   /* la guardia è una funzione (uscitaDaChiedere, 13/10): si prova il comportamento, del gestore si guarda solo che la usi */
   ok(/beforeunload",function\(e\)\{[\s\S]{0,1200}?if\(!uscitaDaChiedere\(\)\) return;/.test(appjs), "il gestore di uscita usa la guardia");
   {

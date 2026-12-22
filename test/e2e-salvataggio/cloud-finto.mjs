@@ -24,12 +24,13 @@ export class Db {
     const match = (r) => st.f.every((f) => { const v = r[f.c]; switch (f.k) { case "eq": return f.v === null ? v == null : v === f.v; case "is": return f.v === null ? v == null : v === f.v; case "neq": return v !== f.v; case "in": return f.v.indexOf(v) >= 0; default: return true; } });
     const cl = (x) => (x == null ? x : JSON.parse(JSON.stringify(x)));
     let out;
-    this.log.push({ scheda, tab: st.table, op: st.op, f: st.f.map((x) => x.k + ":" + x.c) });
+    this.log.push({ scheda, tab: st.table, op: st.op, f: st.f.map((x) => x.k + ":" + x.c), chiavi: st.payload ? Object.keys(st.payload) : null, cols: st.cols || null });
     if (st.table !== "stageplot_projects") out = [];
     else if (st.op === "insert") { const p = cl(st.payload); const r = Object.assign({ id: "bbbbbbbb-bbbb-4bbb-8bbb-" + String(this.rows.length).padStart(12, "0"), created_at: this.now(), updated_at: this.now(), is_locked: false, deleted_at: null, share_token: null }, p); this.rows.push(r); out = [r]; }
     else if (st.op === "update") { out = this.rows.filter(match); out.forEach((r) => { Object.assign(r, cl(st.payload)); r.updated_at = this.now(); }); }
     else { out = this.rows.filter(match); st.ord.forEach((o) => { out = out.slice().sort((a, b) => (a[o.c] > b[o.c] ? 1 : a[o.c] < b[o.c] ? -1 : 0) * (o.asc ? 1 : -1)); }); if (st.lim != null) out = out.slice(0, st.lim); }
     const ret = st.op === "select" || st.ret; let data = ret ? cl(out) : null;
+    if (data && st.cols) { const cc = st.cols.split(",").map((x) => x.trim()); data = data.map((r) => { const o = {}; cc.forEach((c) => { o[c] = r[c]; }); return o; }); }   /* `.select("a,b")` rimanda solo quelle colonne, come PostgREST */
     const drop = st.op === "update" && this.dropNextUpdate && out.length > 0; if (drop) this.dropNextUpdate = false;
     if (st.mode === "single") { if (!ret) return { data: null, error: null }; if (data.length !== 1) return { data: null, error: { message: "JSON object requested, multiple (or no) rows returned", code: "PGRST116" } }; data = data[0]; }
     if (st.mode === "maybe") data = data && data[0] || null;
@@ -46,7 +47,7 @@ export const FINTO_JS = `(function(){
     function run(){ return window.__dbRun(JSON.stringify(st),window.__scheda||"?").then(function(r){ if(r&&r.__drop) throw new TypeError("Failed to fetch"); return r; }); }
     var b=new Proxy({},{get:function(_,k){
       if(k==="then") return function(res,rej){ return run().then(res,rej); };
-      if(k==="select"){ return function(){ if(st.op!=="select") st.ret=true; return b; }; }
+      if(k==="select"){ return function(c){ if(st.op!=="select") st.ret=true; if(typeof c==="string"&&c!=="*") st.cols=c; return b; }; }
       if(k==="insert"||k==="update"||k==="upsert"){ return function(p){ st.op=k; st.payload=p; return b; }; }
       if(k==="delete"){ return function(){ st.op="delete"; return b; }; }
       if(["eq","neq","is","in"].indexOf(k)>=0){ return function(c,v){ st.f.push({k:k,c:c,v:v}); return b; }; }
