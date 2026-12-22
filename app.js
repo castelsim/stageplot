@@ -11468,7 +11468,7 @@ function load(){
       window.__docLoadBlocked={code:e&&e.code||"INVALID_DOCUMENT"};
       window.__docLoadBlockedRaw=raw;   /* il testo originale: è l'unica copia, e «Nuovo» lo sovrascrive (17/09) */
       window.__bootCloudMeta=false; window.__bootVenueMeta=false; window.__bootCloudId=null; window.__bootCloudRev=null; window.__bootVenueSig=null; window.__bootVenueKey=null;
-      window.__bootContentSig=null; window.__bootCloudSig=null; window.__bootCloudPending=false; window.__bootCloudSigKnown=false;
+      window.__bootContentSig=null; window.__bootCloudSig=null; window.__bootCloudPending=false; window.__bootCloudImgSig=null; window.__bootCloudSigKnown=false;
       window.__bootVenueUnavailable=false;
       try{ ensureVariants(); }catch(_e){}
       try{ if(window.setDocState) window.setDocState("blocked"); }catch(_e){}
@@ -55389,7 +55389,8 @@ function maybeAskStageSize(explicit){
     /* Il lock è autorevole lato DB e va applicato al boot PRIMA di qualunque autosave. Per i root
        legacy senza firma, una lettura completa permette di adottare il binding soltanto se il
        documento normalizzato è davvero identico; ogni differenza resta un conflitto fail-closed. */
-    var needFull=!window.__bootCloudSigKnown||window.__bootVenueUnavailable;
+    var seminaImg=typeof window.__bootCloudImgSig!=="string" && !window.__bootVenueUnavailable;   /* slot senza firma della planimetria (scritto dal codice di prima): la si legge dal cloud */
+    var needFull=!window.__bootCloudSigKnown||window.__bootVenueUnavailable||seminaImg;
     var fields=needFull?"updated_at,is_locked,deleted_at,data,venue_image":"updated_at,is_locked,deleted_at";
     sb.from("stageplot_projects").select(fields).eq("id",id).maybeSingle().then(function(r){
       if(seq!==authReconcileSeq||id!==cloudCurrentId) return;
@@ -55420,6 +55421,9 @@ function maybeAskStageSize(explicit){
       prosegui(r);
       function prosegui(r){
       if(window.applyProjLock) window.applyProjLock(!!r.data.is_locked);
+      if(seminaImg && _lastCloudImgSig===null && r.data && Object.prototype.hasOwnProperty.call(r.data,"venue_image")){
+        try{ var _ri=remoteProjectContentInfo(r.data.data,r.data.venue_image); if(r.data.venue_image) setCloudImgSig(_ri.venueSig); else if(!_ri.venueSig) setCloudImgSig(""); }catch(_si){}
+      }
       if(!window.__bootCloudSigKnown){
         var remoteInfo,localSig;
         try{

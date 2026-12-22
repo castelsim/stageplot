@@ -3363,6 +3363,8 @@ t("lifecycle cloud: snapshot immutabile, revision guard e cambio progetto fail-c
   ok(/cloudImgSig:?[^;]{0,80}typeof window\.__bootCloudImgSig==="string" && cloudId\) localDoc\._local\.cloudImgSig=window\.__bootCloudImgSig/.test(appjs) || /localDoc\._local\.cloudImgSig=window\.__bootCloudImgSig/.test(appjs),
     "lo slot locale ricorda la firma della planimetria del cloud (cloudImgSig)");
   ok(/window\.__bootCloudImgSig=typeof parsed\._local\.cloudImgSig==="string"/.test(appjs), "al boot la firma si rilegge dallo slot locale");
+  ok(appjs.includes('var seminaImg=typeof window.__bootCloudImgSig!=="string" && !window.__bootVenueUnavailable;') && appjs.includes("||seminaImg;") && appjs.includes("setCloudImgSig(_ri.venueSig)"),
+    "slot senza firma della planimetria (scritto dal codice di prima): al boot la firma si legge dal CLOUD, mai dal documento locale");
   /* la guardia è una funzione (uscitaDaChiedere, 13/10): si prova il comportamento, del gestore si guarda solo che la usi */
   ok(/beforeunload",function\(e\)\{[\s\S]{0,1200}?if\(!uscitaDaChiedere\(\)\) return;/.test(appjs), "il gestore di uscita usa la guardia");
   {
