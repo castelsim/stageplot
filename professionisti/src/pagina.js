@@ -63,6 +63,7 @@
     disegna(titolo("Hai una scheda in elenco.").concat([
       h("p", { class: "pro-nota", text: "«" + (nome || "") + "» · la raccolta delle schede è ferma per ora: puoi solo toglierla." }),
       avvisoInizio("Le modifiche riapriranno con l'elenco."),
+      S.errore ? h("p", { class: "errore", role: "alert", text: S.errore }) : null,
       h("div", { class: "pro-azioni" }, [azioneTogli()])]));
   }
 
@@ -85,11 +86,11 @@
   function sottoRuoli() {
     var out = [];
     if (S.f.ruoli.indexOf("musicista") >= 0) {
-      var sel = h("select", { id: "pro-strumento", "aria-label": "Aggiungi uno strumento" }, [h("option", { value: "", text: "Aggiungi uno strumento…" })]);
+      var sel = h("select", { id: "pro-strumento", "aria-label": "Aggiungi uno strumento" }, [h("option", { value: "", text: "Aggiungi uno strumento (fino a " + R.MAX_STRUMENTI + ")…" })]);
       R.STRUMENTI.forEach(function (s) { if (S.f.strumenti.indexOf(s[0]) < 0) sel.appendChild(h("option", { value: s[0], text: s[1] })); });
       sel.disabled = S.f.strumenti.length >= R.MAX_STRUMENTI;
       sel.addEventListener("change", function () { if (sel.value) { cambia({ strumenti: S.f.strumenti.concat([sel.value]) }); ridisegnaPasso1(); } });
-      out.push(h("div", { class: "pro-campo pro-sub" }, [
+      out.push(h("div", { class: "pro-campo pro-sub pro-strum" }, [
         h("div", { class: "etic" }, [h("span", { text: "Strumento" }), h("span", { class: "nota", text: "fino a " + R.MAX_STRUMENTI })]),
         h("div", { class: "pro-chips", style: S.f.strumenti.length ? "margin-bottom:6px" : null }, S.f.strumenti.map(function (c) {
           return h("button", { class: "chip x", type: "button", "aria-label": "Togli " + R.nome(R.STRUMENTI, c), text: R.nome(R.STRUMENTI, c),
@@ -161,7 +162,7 @@
     var nome = h("input", { type: "text", id: "pro-nome", maxlength: "60", autocomplete: "off", value: S.f.nome, placeholder: "Nome e cognome, nome d'arte o azienda" });
     nome.addEventListener("input", function () { S.f.nome = nome.value; aggiorna(); });
     return h("section", { class: "pro-passo passo-1", "aria-labelledby": "pro-p1" }, [
-      h("h2", { id: "pro-p1", text: "Cosa fai e dove" }),
+      h("h2", { id: "pro-p1" }, ["Cosa fai e dove", h("span", { class: "pro-n", text: " · 1 di 2" })]),
       h("div", { class: "pro-campo" }, [h("label", { for: "pro-nome" }, [h("span", { text: "Nome che si vede" })]), nome]),
       h("div", { class: "pro-campo", id: "pro-ruoli" }, [h("div", { class: "etic" }, [h("span", { text: "Cosa fai" }), h("span", { class: "nota", text: "fino a " + R.MAX_RUOLI })]),
         h("div", { class: "pro-chips", id: "pro-chips-ruoli" }, chipRuoli()), h("div", { id: "pro-sotto" }, sottoRuoli())]),
@@ -191,7 +192,7 @@
       chip.length ? h("div", { class: "chip-riga" }, chip) : null,
       p.descrizione ? h("p", { class: "desc", text: p.descrizione }) : null,
       p.link ? h("p", { class: "desc", text: p.link }) : null,
-      h("div", { class: "piede" }, [h("span", { class: "finto", "aria-hidden": "true", text: "Chiedi contatto" }), h("span", { text: "Su stageplot.it dal 2026" })])]);
+      h("div", { class: "piede" }, [h("span", { class: "finto", "aria-hidden": "true", text: "Chiedi contatto · presto" }), h("span", { text: "Su stageplot.it dal 2026" })])]);
   }
   function ridisegnaAnteprima() {
     var box = document.getElementById("pro-anteprima"); if (box) { vuota(box); box.appendChild(cardAnteprima()); }
@@ -219,11 +220,11 @@
 
   function azioneTogli() {
     if (S.conferma) {
-      return h("span", { class: "pro-conferma" }, [h("span", { text: "Togliere la scheda? Viene cancellata." }),
+      return h("span", { class: "pro-conferma" }, [h("span", { text: "Cancellare la scheda?" }),
         h("button", { class: "btn pericolo", type: "button", id: "pro-togli-si", text: "Sì, togli", onclick: togli }),
         h("button", { class: "btn secondario", type: "button", text: "No", onclick: function () { S.conferma = false; riDisegnaTutto(); } })]);
     }
-    return h("button", { class: "btn secondario", type: "button", id: "pro-togli", text: "Togli la scheda", onclick: function () { S.conferma = true; riDisegnaTutto(); } });
+    return h("button", { class: "btn secondario", type: "button", id: "pro-togli", text: "Togli la scheda", onclick: function () { S.conferma = true; var t = document.getElementById("pro-toast"); if (t) t.hidden = true; riDisegnaTutto(); } });
   }
 
   function passo2() {
@@ -240,7 +241,7 @@
     pausa.addEventListener("change", function () { S.f.inPausa = pausa.checked; aggiorna(); });
     var esiste = !!S.mia;
     return h("section", { class: "pro-passo passo-2", "aria-labelledby": "pro-p2" }, [
-      h("h2", { id: "pro-p2", text: "Così ti vedono gli altri" }),
+      h("h2", { id: "pro-p2" }, ["Così ti vedono gli altri", h("span", { class: "pro-n", text: " · 2 di 2" })]),
       h("div", { id: "pro-anteprima" }, [cardAnteprima()]),
       h("div", { class: "pro-campo" }, [h("label", { for: "pro-descr" }, [h("span", { text: "Due righe su di te" }), h("span", { class: "nota" }, [h("span", { id: "pro-conta", text: V.lungh(S.f.descrizione) + " / " + R.MAX_DESCRIZIONE })])]), descr,
         h("p", { class: "errore", id: "pro-err-descr", hidden: true })]),
@@ -251,10 +252,10 @@
         h("div", { class: "pro-campo", style: "margin-top:8px" }, [h("label", { for: "pro-link" }, [h("span", { text: "Sito o pagina" }), h("span", { class: "nota", text: "facoltativo" })]), link, h("p", { class: "errore", id: "pro-err-link", hidden: true })]),
         h("div", { class: "pro-check" }, [pausa, h("label", { for: "pro-pausa", text: "In pausa: non compari, la scheda resta." })])]),
       h("p", { class: "pro-stato", id: "pro-stato", "data-on": "false", "data-pub": "false", text: V.rigaStato(S.f, comuneScelto(), !!S.mia) }),
-      S.stato && !S.stato.ricerca ? avvisoInizio("La ricerca si apre quando in una zona ci sono abbastanza persone. Te lo diciamo qui, senza mandarti mail.") : null,
+      S.stato && !S.stato.ricerca ? avvisoInizio(h("span", {}, ["La ricerca si apre quando in una zona ci sono abbastanza persone.", h("span", { class: "solo-pc", text: " Te lo diciamo qui, senza mandarti mail." })])) : null,
       h("div", { class: "pro-azioni" }, [
         h("button", { class: "btn secondario solo-tel", type: "button", text: "Indietro", onclick: function () { vaiPasso(1); } }),
-        h("button", { class: "btn primary", id: "pro-pubblica", type: "button", text: esiste ? "Salva le modifiche" : "Pubblica la scheda", disabled: true, onclick: pubblica }),
+        S.conferma ? null : h("button", { class: "btn primary", id: "pro-pubblica", type: "button", text: esiste ? "Salva le modifiche" : "Pubblica la scheda", disabled: true, onclick: pubblica }),
         esiste ? h("span", { id: "pro-togli-box" }, [azioneTogli()]) : null]),
       h("p", { class: "pro-perche", id: "pro-perche", "aria-live": "polite" }),
       S.errore ? h("p", { class: "errore", role: "alert", text: S.errore }) : null
@@ -262,7 +263,7 @@
   }
 
   function vaiPasso(n) { S.passo = n; var f = document.getElementById("pro-form"); if (f) f.setAttribute("data-passo", String(n)); window.scrollTo(0, 0); }
-  function riDisegnaTutto() { disegnaForm(); }
+  function riDisegnaTutto() { if (S.stato && S.stato.raccolta) disegnaForm(); else statoSoloTogli(); }   /* a raccolta chiusa la conferma resta nella schermata «solo togli», non apre il modulo */
   function disegnaForm() {
     var nuovo = !S.mia;
     disegna([h("h1", { text: "Professionisti in zona" }),
@@ -297,12 +298,12 @@
       if (st === "senza_rete") return statoSenzaRete();
       if (st !== "dentro") return statoSpento(true);
       S.uid = r.sessione.user && r.sessione.user.id;
-      return Promise.all([api.stato(), api.mia().then(null, function () { return null; })]).then(function (x) {
+      return Promise.all([api.stato(), api.mia()]).then(function (x) {
         S.stato = x[0]; S.mia = x[1]; S.f = V.daRiga(S.mia);
         if (!S.stato.raccolta) return S.mia ? statoSoloTogli() : statoSpento(false);
         var pronto = S.mia ? C.carica().then(function (ind) { S.ind = ind; }, function () {}) : Promise.resolve();
         return pronto.then(disegnaForm);
-      });
+      }, statoSenzaRete);   /* lettura della scheda fallita = niente modulo vuoto (si rischierebbe un conflitto di chiave) */
     }, statoSenzaRete);
   }
   avvia();

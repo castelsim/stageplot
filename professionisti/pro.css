@@ -91,7 +91,7 @@
 .pro .pro-card .chip-riga{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 6px}
 .pro .pro-card .desc{margin:0 0 6px;font-size:14.5px;overflow-wrap:anywhere}
 .pro .pro-card .piede{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
-.pro .pro-card .finto{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:8px;background:#9bd7cf;color:#0b2b27;font-weight:650;font-size:13.5px}
+.pro .pro-card .finto{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:8px;background:none;border:1px dashed var(--line-s);color:var(--muted);font-weight:500;font-size:13px}
 .pro .pro-card .vuota{color:var(--muted);font-size:14px;margin:0}
 .pro .pro-stato{display:flex;gap:8px;align-items:baseline;background:var(--panel);border-radius:9px;padding:6px 12px;font-size:13.5px;color:var(--ink);margin:0 0 8px}
 .pro .pro-stato::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:#b8b5a8;position:relative;top:-1px}
@@ -118,25 +118,32 @@
 .pro .pro-altre[open] summary::before{content:"▾"}
 .pro .pro-conferma{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:14.5px}
 .pro .solo-tel{display:none}
+.pro .pro-n{display:none}
 /* telefono: un passo alla volta */
 @media (max-width:760px){
   .pro .pro-form{display:block}
   .pro .pro-form[data-passo="1"] .passo-2,.pro .pro-form[data-passo="2"] .passo-1{display:none}
   .pro .solo-tel{display:flex}
-  .pro .pro-main{padding-top:10px;padding-bottom:14px}
+  .pro .pro-n{display:inline}
+  .pro .pro-main{padding-top:6px;padding-bottom:14px}
   .pro .lead.form-lead,.pro .pro-campo .aiuto{display:none}
   .pro .lead{font-size:15px;margin-bottom:8px}
   .pro h1{font-size:22px}
-  .pro .pro-passo>h2{margin-bottom:6px}
-  .pro .pro-campo{margin-bottom:8px}
+  .pro .pro-passo>h2{margin-bottom:5px}
+  .pro .pro-campo{margin-bottom:6px}
+  .pro .solo-pc{display:none}
+  .pro h1{margin-bottom:0}
   .pro .pro-card{padding:8px 12px}
-  .pro .pro-card .piede,.pro .pro-stato[data-pub=false]{display:none}   /* telefono: la barra di Safari lascia ~700 px; il finto «Chiedi contatto» e «non sei ancora in elenco» non servono prima di pubblicare */
+  .pro .pro-card .piede{display:none}   /* telefono: la barra di Safari lascia ~700 px; il finto «Chiedi contatto» e «non sei ancora in elenco» non servono prima di pubblicare */
   .pro .pro-card .chi span{font-size:13px}
-  .pro textarea{min-height:64px}
+  .pro textarea{min-height:56px}
   .pro .pro-perche:empty{display:none}
   .pro .pro-altre{margin:2px 0 2px}
   .pro .pro-azioni{margin-top:6px}
   .pro .pro-chips{gap:4px}
+  .pro .pro-stato{padding:3px 10px;font-size:12.5px;margin-bottom:6px}
+  .pro .passo-1 .pro-campo>label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}   /* nome e comune: il segnaposto basta, l'etichetta resta per chi usa lo screen reader */
+  .pro .pro-strum .etic{display:none}
   .pro .pro-azioni .btn.primary{flex:1}
 }
 @media (prefers-reduced-motion:reduce){.pro *{transition:none!important}}

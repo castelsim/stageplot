@@ -147,12 +147,12 @@ test("pro-ui 9: i comuni si cercano senza maiuscole, accenti e apostrofi; sotto 
 });
 
 /* ── api: «Togli la scheda» CANCELLA la riga; la configurazione si legge da pro_stato() */
-function clienteFinto() {
+function clienteFinto(righe = [{ user_id: "11111111-1111-4111-8111-111111111111" }]) {
   const log = [];
   const catena = (tab) => {
     const q = { tab, ops: [] };
     const m = new Proxy(q, { get: (t, k) => {
-      if (k === "then") return (ok) => ok({ data: [], error: null });
+      if (k === "then") return (ok) => ok({ data: righe, error: null });
       return (...a) => { log.push([tab, String(k), ...a]); return m; };
     } });
     return m;
@@ -170,6 +170,17 @@ test("pro-ui 10: «Togli la scheda» cancella la riga (delete), non la nasconde 
   assert.deepEqual(log.find((l) => l[1] === "eq").slice(2), ["user_id", "11111111-1111-4111-8111-111111111111"], "solo la propria riga");
   const st = await api.stato();
   assert.deepEqual(st, { ok: true, raccolta: true, ricerca: false, schede: null });
+  delete globalThis.BGLAccesso;
+});
+
+test("pro-ui 10b: «Togli» con 0 righe cancellate è un ERRORE (la scheda non è sparita), mai «tolta»", async () => {
+  for (const righe of [[], null]) {
+    const { cl } = clienteFinto(righe);
+    globalThis.BGLAccesso = { cliente: () => Promise.resolve(cl) };
+    const api = A.crea({ api: "http://x.invalid", anon: "x" });
+    await assert.rejects(() => api.togli("11111111-1111-4111-8111-111111111111"), (e) => /togli_0/.test(JSON.stringify(e)), "righe=" + JSON.stringify(righe));
+  }
+  assert.match(A.messaggioErrore({ message: "togli_0" }), /non risulta tolta/);
   delete globalThis.BGLAccesso;
 });
 
@@ -228,4 +239,24 @@ test("pro-ui 15: nell'editor la riga «Mettiti in elenco» nasce nascosta e si m
   assert.equal(JSON.parse(leggi("i18n/it.json"))["pro.voce"], "Mettiti in elenco…");
   assert.equal(JSON.parse(leggi("i18n/en.json"))["pro.voce"], "Get listed…");
   assert.match(leggi("app.js"), /id="cloudProfessionisti" hidden/, "è nel bundle");
+});
+
+test("pro-ui 16: errore di «Togli» visibile anche a raccolta chiusa; lettura fallita = niente modulo vuoto; «Chiedi contatto» finto è spento e dice «presto»", () => {
+  const js = leggi("professionisti/src/pagina.js").replace(/\/\*[\s\S]*?\*\//g, "");
+  const i0 = js.indexOf("function statoSoloTogli"), solo = js.slice(i0, js.indexOf("function ", i0 + 10));
+  assert.match(solo, /S\.errore \? h\("p", \{ class: "errore", role: "alert"/, "D2: statoSoloTogli disegna S.errore");
+  assert.match(js, /function riDisegnaTutto\(\) \{ if \(S\.stato && S\.stato\.raccolta\) disegnaForm\(\); else statoSoloTogli\(\); \}/, "a raccolta chiusa la conferma di Togli non apre il modulo");
+  assert.match(js, /api\.stato\(\), api\.mia\(\)\]\)\.then\(function \(x\) \{[\s\S]*?return pronto\.then\(disegnaForm\);\s*\}, statoSenzaRete\)/, "D3: lettura fallita -> statoSenzaRete");
+  assert.ok(!/api\.mia\(\)\.then\(null/.test(js), "D3: nessun «lettura fallita = null»");
+  assert.match(js, /class: "finto"[^)]*text: "Chiedi contatto · presto"/, "D4: dice «presto»");
+  const css = leggi("professionisti/pro.css");
+  assert.match(css, /\.finto\{[^}]*background:none;border:1px dashed/, "D4: tratteggiato e senza riempimento");
+});
+
+test("pro-ui 17: telefono: «1 di 2» sui due passi; conferma di «Togli» al posto di «Salva» (nessuno scorrimento a 1440×800)", () => {
+  const js = leggi("professionisti/src/pagina.js").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(js, /" · 1 di 2"/); assert.match(js, /" · 2 di 2"/);
+  assert.match(js, /S\.conferma \? null : h\("button", \{ class: "btn primary", id: "pro-pubblica"/, "D5: con la conferma aperta «Salva» non c'è");
+  assert.match(js, /S\.conferma = true; var t = document\.getElementById\("pro-toast"\); if \(t\) t\.hidden = true/, "D5: il toast non copre la conferma");
+  assert.match(leggi("professionisti/pro.css"), /\.pro-n\{display:inline\}/);
 });

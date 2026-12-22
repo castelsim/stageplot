@@ -26,6 +26,7 @@
   function messaggioErrore(e) {
     var t = JSON.stringify(e || {});
     if (/raccolta_chiusa/.test(t)) return "La raccolta delle schede non è ancora aperta.";
+    if (/togli_0/.test(t)) return "La scheda non risulta tolta: riprova fra poco.";
     if (/pro_nome_chk/.test(t)) return "Il nome non è valido: niente email né numeri di telefono.";
     if (/pro_descrizione_chk/.test(t)) return "Nella descrizione niente email né numeri di telefono.";
     if (/pro_link_chk/.test(t)) return "Il sito deve iniziare con https://";
@@ -51,7 +52,11 @@
     /* togli: la riga viene CANCELLATA, non nascosta (PROGETTO § 1.6). Si controlla che sia sparita davvero. */
     function togli(uid) {
       return c().then(function (cl) { return cl.from("pro_profili").delete().eq("user_id", uid).select(); })
-        .then(function (r) { if (r.error) throw r.error; return true; });
+        .then(function (r) {
+          if (r.error) throw r.error;
+          if (!r.data || r.data.length !== 1) throw { message: "togli_0" };   /* 0 righe cancellate = NON è stata tolta: mai dire «tolta» */
+          return true;
+        });
     }
     return { stato: stato, mia: mia, salva: salva, togli: togli };
   }
