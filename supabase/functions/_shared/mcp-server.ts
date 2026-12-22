@@ -21,7 +21,8 @@ import { createMcpHandler, McpServer } from "npm:@modelcontextprotocol/server@2.
 import { z } from "npm:zod@4.6.7";
 import { leggiCorpoLimitato } from "./corpo-limitato.ts";
 import { type EsitoCrea, type EsitoToken, FORMA_JWT, metadataRisorsa, PERCORSO_METADATA, SFIDA_401, SFIDA_401_CHIAVE, SFIDA_401_TOKEN } from "./mcp-oauth.ts";
-import { CATALOGO, cercaTipi, costruisciDocumento, LIMITI, linkProgetto, pulisciTesto } from "./mcp-documento.ts";
+import { CATALOGO, cercaTipi, costruisciDocumento, type Documento, LIMITI, linkProgetto, pulisciTesto } from "./mcp-documento.ts";
+import { type Conteggi, controlla, type Controllo, type ElDoc, type InputControllo, sintesiPerDocumento, soloFormato } from "./mcp-controlli.ts";
 
 export const MAX_CORPO = 256 * 1024;
 export const ORIGINI_AMMESSE = ["https://claude.ai", "https://claude.com", "https://stageplot.it"];
@@ -125,9 +126,9 @@ const MESSAGGI_RPC: Record<string, string> = {
 
 const elemento = z.object({
   tipo: z.string().describe("chiave del tipo, da tipi_elemento (per esempio vlnpost, violoncello, cantante, wedge, pedana, leggio)"),
-  x: z.number().optional().describe("centro dell'elemento, in cm dal bordo sinistro del palco (0 = sinistra, larghezza = destra)"),
-  y: z.number().optional().describe("centro dell'elemento, in cm dal bordo del fondo del palco (0 = fondo, profondità = verso il pubblico)"),
-  rot: z.number().optional().describe("gradi, 0 = guarda il pubblico; ruota in senso orario"),
+  x: z.number().optional().describe("centro dell'elemento in cm. Origine: l'angolo del FONDO a SINISTRA del palco, visto dalla platea. x cresce verso DESTRA (0 = bordo sinistro, larghezza del palco = bordo destro)"),
+  y: z.number().optional().describe("centro dell'elemento in cm. y cresce verso il PUBBLICO: 0 = fondo del palco, profondità del palco = bordo davanti"),
+  rot: z.number().optional().describe("gradi, 0 = l'elemento nasce come in tipi_elemento (musicisti e cantanti guardano il pubblico). Positivo = senso ORARIO visto dall'alto con il pubblico in basso: 90 = guarda a sinistra del palco (la quinta di sinistra, vista dalla platea), 180 = guarda il fondale, 270 = guarda a destra"),
   etichetta: z.string().optional().describe("nome mostrato sull'elemento (al massimo 80 caratteri); se manca, il nome progressivo dell'app"),
   w: z.number().optional().describe("larghezza in cm: solo per i tipi ridimensionabili (pedane, tavoli, tappeti)"),
   d: z.number().optional().describe("profondità in cm: solo per i tipi ridimensionabili"),
@@ -143,6 +144,31 @@ const elemento = z.object({
   intorno: z.array(z.number().int()).optional().describe("solo per miczone: indici (da 0) degli elementi già descritti che la zona deve coprire"),
   punti: z.array(z.tuple([z.number(), z.number()])).optional().describe("solo per miczone: da 3 punti [x, y] in cm, dentro il palco (alternativa a intorno)"),
 });
+
+const atteso = z.object({
+  musicisti: z.number().int().min(0).max(300).optional(), sedie: z.number().int().min(0).max(300).optional(), sgabelli: z.number().int().min(0).max(300).optional(),
+  leggii: z.number().int().min(0).max(300).optional(), microfoni: z.number().int().min(0).max(300).optional(), ascolti: z.number().int().min(0).max(300).optional(),
+  pedane: z.number().int().min(0).max(300).optional(),
+}).describe("conti che la richiesta dell'utente dà (facoltativo): il controllo li confronta con quelli del palco e li segnala se non tornano");
+const COORDINATE = "Coordinate in cm: origine nell'angolo del FONDO a SINISTRA del palco visto dalla platea; x cresce verso destra, y cresce verso il PUBBLICO (y=0 è il fondo); rot 0 = i musicisti guardano il pubblico, positivo = senso orario visto dall'alto (90 = guarda a sinistra del palco).";
+
+/** il documento appena costruito, nella forma che `controlla` legge */
+function ingressoDaDocumento(doc: Documento, atteso?: Conteggi): InputControllo {
+  const st = doc.variants[0].state as { stage: { w: number; d: number }; items: ElDoc[] };
+  return { palco: { w: st.stage.w, d: st.stage.d }, items: st.items, atteso, modo: "nuovo" };
+}
+/** un progetto letto dall'account (RPC di L2): solo i campi che l'RPC dà; le altezze delle pedane non ci sono */
+function ingressoDaLettura(sc: NonNullable<EsitoLeggi["scene"]>[number]): InputControllo {
+  const lista = (Array.isArray(sc?.elementi) ? sc.elementi : []).slice(0, LIMITI.elementi);
+  const totali = typeof sc?.elementi_totali === "number" ? sc.elementi_totali : lista.length;
+  const items: ElDoc[] = lista.map((e) => ({ id: e?.id, type: e?.tipo, x: e?.x, y: e?.y, rot: e?.rot, w: e?.w, d: e?.d, label: e?.etichetta, sedia: e?.sedia, leggio: e?.leggio }));
+  return {
+    palco: { w: typeof sc?.palco?.w === "number" ? sc.palco.w : 0, d: typeof sc?.palco?.d === "number" ? sc.palco.d : 0 },
+    items, modo: "esistente", conAltezze: false, omessi: Math.max(0, totali - lista.length),
+  };
+}
+/** la parte del controllo che si rimanda all'agente: tutto, più lo stato in una parola */
+const stato = (c: Controllo) => (c.errori.length ? "da_rivedere" : "ok");
 
 /** Il server MCP di UNA richiesta. `chiave` arriva dall'intestazione e resta qui dentro. */
 function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: boolean; troppe: boolean }) {
@@ -171,17 +197,30 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     title: "Crea un progetto",
     description: `Crea un progetto NUOVO su stageplot.it ${dove}, con una scena, il palco e al massimo ` +
       `${LIMITI.elementi} elementi. Non modifica né cancella nulla di esistente. Risponde con il link che apre il progetto nell'editor: ` +
-      "il PDF si scarica da lì. Coordinate in cm; l'origine è l'angolo in alto a sinistra del palco visto dalla platea.",
+      "il PDF si scarica da lì. " + COORDINATE + " " +
+      "PRIMA di creare il server esegue i controlli di mestiere (sovrapposizioni, fuori palco, pedane, orientamento, direttore, archi, microfoni, spie…) e risponde con `controllo` " +
+      "(errori, avvisi, note, ciascuno con il rimedio in cm dove si può) e `stato`: «ok», oppure «da_rivedere» se ci sono errori. Di serie il progetto viene creato lo stesso (si può correggere e ricreare); " +
+      "con `rigore: \"rifiuta_errori\"` un progetto con errori NON viene creato. I soli errori di formato (tipo sconosciuto, numeri non validi, fuori dal palco di partenza) rifiutano sempre.",
     inputSchema: z.object({
       titolo: z.string().describe(`titolo del progetto, da 1 a ${LIMITI.titolo} caratteri`),
       palco: z.object({ w: z.number().describe("larghezza in cm"), d: z.number().describe("profondità in cm") }).optional()
         .describe(`dimensioni del palco, fra ${LIMITI.palcoMin} e ${LIMITI.palcoMax} cm; se manca 1200×800`),
       elementi: z.array(elemento).max(LIMITI.elementi).optional().describe("gli elementi da posare, uno per strumento o persona"),
+      rigore: z.enum(["crea_con_avvisi", "rifiuta_errori"]).optional().describe("«crea_con_avvisi» (di serie): crea anche con errori di disposizione e li segnala; «rifiuta_errori»: non crea se il controllo trova errori"),
+      atteso: atteso.optional(),
     }),
     annotations: { title: "Crea un progetto", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-  }, async ({ titolo, palco, elementi }) => {
+  }, async ({ titolo, palco, elementi, rigore, atteso: conti }) => {
     const c = costruisciDocumento({ titolo, palco, elementi });
     if (!c.ok) return errore("Richiesta non valida: nessun progetto creato.", c.dettagli);
+    const ctrl = controlla(ingressoDaDocumento(c.documento, conti));
+    const formato = soloFormato(ctrl);
+    if (formato.length) return errore("Richiesta non valida: nessun progetto creato.", formato.map((f) => f.cosa));
+    if (rigore === "rifiuta_errori" && ctrl.errori.length) {
+      return { isError: true as const, content: [{ type: "text" as const, text: JSON.stringify({ errore: "Il controllo ha trovato errori: nessun progetto creato (rigore «rifiuta_errori»). Correggi e riprova.", stato: stato(ctrl), controllo: ctrl }, null, 1) }] };
+    }
+    // il documento porta con sé l'esito del controllo (non si vede nell'editor): serve a misurare quanto l'utente corregge
+    (c.documento.variants[0].state as Record<string, unknown>)._controllo = sintesiPerDocumento(ctrl);
     let r: EsitoRpc;
     try {
       r = await salva(c.titolo, c.documento);
@@ -191,13 +230,52 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     }
     if (r?.ok === true && typeof r.id === "string") {
       return testo({
-        id: r.id, titolo: r.titolo ?? c.titolo, link: linkProgetto(r.id), elementi_creati: c.creati,
+        id: r.id, titolo: r.titolo ?? c.titolo, link: linkProgetto(r.id), elementi_creati: c.creati, stato: stato(ctrl),
         ...(c.avvisi.length ? { avvisi: c.avvisi } : {}),
-        nota: "Apri il link con il tuo account stageplot.it: il progetto sta in «I miei progetti».",
+        controllo: ctrl,
+        nota: ctrl.errori.length
+          ? "Il progetto è stato creato ma il controllo ha trovato errori: applica i rimedi e ricrea il progetto con crea_progetto (quello di prova l'utente lo sposta nel Cestino). Apri il link con il tuo account stageplot.it: sta in «I miei progetti»."
+          : "Apri il link con il tuo account stageplot.it: il progetto sta in «I miei progetti».",
       });
     }
     if (r?.errore === "chiave_non_valida" || r?.errore === "troppe_richieste") return erroreRpc(r, segnali, "", accesso);
     return errore(MESSAGGI_RPC[r?.errore ?? ""] ?? "Il progetto non è stato creato.");
+  });
+
+  server.registerTool("controlla_disposizione", {
+    title: "Controlla una disposizione",
+    description: "Controlla una disposizione del palco con le regole di mestiere di stageplot.it, SENZA creare nulla: sovrapposizioni, elementi fuori dal palco, musicisti a cavallo di una pedana, " +
+      "orientamento (nessuno col davanti verso il fondale), direttore, archi a file concentriche, conteggi attesi, sedute e leggii, microfoni, coppia stereo, DI, spie e in-ear, front-line della band, pedane, etichette. " +
+      `Passa \`elementi\` (con \`palco\`, come in crea_progetto) per provare una disposizione prima di crearla, oppure \`id\` per un progetto ${dellAccount} (da elenco_progetti, con \`scena\` = numero della scena da 0). ` +
+      "Risponde con `voto` («ok», «da_rivedere», «problemi»), `errori`, `avvisi`, `note` (ogni voce: regola, elementi coinvolti, misura trovata, misura attesa e, dove si può, il rimedio in cm con la posizione nuova) e `conti`. " +
+      "Su un progetto già esistente le regole geometriche sono avvisi, non errori. " + COORDINATE + " Sola lettura.",
+    inputSchema: z.object({
+      elementi: z.array(elemento).max(LIMITI.elementi).optional().describe("gli elementi da controllare (alternativa a id)"),
+      palco: z.object({ w: z.number().describe("larghezza in cm"), d: z.number().describe("profondità in cm") }).optional().describe(`dimensioni del palco; se manca 1200×800`),
+      atteso: atteso.optional(),
+      id: z.string().optional().describe("id di un progetto del tuo account, da elenco_progetti (formato uuid; alternativa a elementi)"),
+      scena: z.number().int().min(0).max(19).optional().describe("con id: numero della scena da controllare, da 0 (di serie la prima)"),
+    }),
+    annotations: { title: "Controlla una disposizione", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async ({ elementi, palco, atteso: conti, id, scena }) => {
+    if ((elementi != null) === (id != null)) return errore("Dai `elementi` (con `palco`) oppure l'`id` di un progetto: uno solo dei due.");
+    if (elementi != null) {
+      const c = costruisciDocumento({ titolo: "Controllo", palco, elementi });
+      if (!c.ok) return errore("Richiesta non valida: nessun controllo fatto.", c.dettagli);
+      return testo({ ...controlla(ingressoDaDocumento(c.documento, conti)), ...(c.avvisi.length ? { avvisi_di_formato: c.avvisi } : {}) });
+    }
+    if (!UUID.test(id!)) return errore("Id non valido: serve l'id di elenco_progetti (formato uuid).");
+    let r: EsitoLeggi;
+    try {
+      r = await leggiDb(id!.toLowerCase());
+    } catch (e) {
+      deps.log?.("mcp: errore database: " + (e instanceof Error ? e.name : "?"));
+      return errore("Il servizio non risponde in questo momento: riprova fra poco.");
+    }
+    if (r?.ok !== true || !Array.isArray(r.scene) || typeof r.id !== "string") return erroreRpc(r, segnali, "Lettura non disponibile.", accesso);
+    const sc = r.scene[scena ?? 0];
+    if (!sc) return errore(`Scena non trovata: il progetto ha ${r.scene.length} scene (numerate da 0).`);
+    return testo({ id: r.id, link: linkProgetto(r.id), scena: scena ?? 0, scene_totali: r.scene.length, ...controlla({ ...ingressoDaLettura(sc), atteso: conti }) });
   });
 
   server.registerTool("elenco_progetti", {

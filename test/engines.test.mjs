@@ -50730,5 +50730,60 @@ t("llms.txt: il numero di modelli verificati è quello del catalogo (come la fas
   ok(m && Number(m[1]) === n, "llms.txt dice " + (m && m[1]) + ", il catalogo " + n);
 });
 
+/* ───────── Server MCP, lotto 4b (22/12/2026): i controlli di mestiere stanno d'accordo con i motori dell'app ─────────
+   Le tabelle (categoria, misure, davanti, sedute) sono GENERATE dall'app (`scripts/mcp-controlli.mjs`); qui si prova che siano
+   davvero quelle dei motori, che i gruppi di tipi nominati nel modulo esistano, e che sui progetti veri (collaudo + esemplari
+   anonimi) i controlli, letti come «progetto già esistente», non diano nessun errore: se ne esce uno si corregge soglia o regola. */
+{
+  const tabCtl = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/mcp-controlli-tabelle.json"), "utf8")).tipi;
+  t("MCP L4b · le tabelle dei controlli coincidono con i motori: ogni tipo ha misure e «davanti» di orientBase", () => {
+    const chiavi = Object.keys(A.TYPES);
+    eq(Object.keys(tabCtl).length, chiavi.length, "tipi nelle tabelle e nell'app");
+    for (const k of chiavi) {
+      const r = tabCtl[k]; ok(r, k + ": manca nelle tabelle");
+      eq(r.cat, A.TYPES[k].cat, k + ": categoria");
+      ok(Number.isFinite(r.w) && Number.isFinite(r.d), k + ": misure");
+    }
+    /* il «davanti» del direttore, del violino, della coppia stereo e della spia sono quelli dei motori */
+    eq(tabCtl.direttore.dav, [0, -1], "direttore"); eq(tabCtl.vlnpost.dav, [0, 1], "violino"); eq(tabCtl.coppiast.dav, [0, -1], "coppia stereo"); eq(tabCtl.wedge.dav, [0, -1], "wedge");
+  });
+  t("MCP L4b · i gruppi di tipi del modulo dei controlli esistono tutti in TYPES", () => {
+    const src = readFileSync(join(root, "supabase/functions/_shared/mcp-controlli.ts"), "utf8");
+    const g = src.slice(src.indexOf("export const GRUPPI"), src.indexOf("const IN = "));
+    /* i nomi di gruppo (chiavi) non sono tipi: restano solo i valori tra parentesi quadre */
+    const valori = [...g.matchAll(/\[([^\]]*)\]/g)].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]));
+    ok(valori.length > 30, "tipi nei gruppi: " + valori.length);
+    for (const k of valori) ok(A.TYPES[k], "tipo del gruppo che non esiste nell'app: " + k);
+  });
+  t("MCP L4b · progetti veri (collaudo + esemplari anonimi): nessun errore come «progetto esistente»; `_controllo` sopravvive ai motori", () => {
+    const dirs = [];
+    for (let d = root, i = 0; i < 8; i++, d = dirname(d)) {
+      if (existsSync(join(d, "collaudo", "progetti"))) dirs.push(join(d, "collaudo", "progetti"));
+      if (existsSync(join(d, "stageplot-assistant", "esemplari", "_anonimi"))) dirs.push(join(d, "stageplot-assistant", "esemplari", "_anonimi"));
+    }
+    if (!dirs.length) { console.log("      (cartelle private assenti: saltato, come in CI)"); return; }
+    const ingressi = [], nomi = [];
+    for (const dir of dirs) for (const f of readdirSync(dir).filter((n) => n.endsWith(".json") && n !== "CORRISPONDENZA.json").sort()) {
+      const d = JSON.parse(readFileSync(join(dir, f), "utf8"));
+      for (const v of (d.variants || [{ id: "-", state: d }])) {
+        const st = v.state; if (!st || !st.stage) continue;
+        ingressi.push({ palco: { w: st.stage.w, d: st.stage.d, blocks: (st.stage.blocks || []).map((b) => ({ x: b.x, y: b.y, w: b.w, d: b.d })) }, items: st.items || [], modo: "esistente" });
+        nomi.push(f + ":" + v.id);
+      }
+    }
+    const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", join(root, "test/fixtures/mcp-controlla.ts")], { input: JSON.stringify(ingressi), encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    if (r.error && r.error.code === "ENOENT") { if (process.env.CI) throw new Error("deno non trovato in CI"); console.log("      (deno assente: prova saltata)"); return; }
+    if (r.status !== 0) throw new Error("deno: " + (r.stderr || "").slice(0, 400));
+    const esiti = JSON.parse(r.stdout);
+    eq(esiti.length, ingressi.length, "un esito per scena");
+    ok(esiti.length >= 35, "scene controllate: " + esiti.length);
+    esiti.forEach((c, i) => eq(c.errori.map((e) => e.id), [], nomi[i] + ": errori sui progetti veri → correggere la soglia o la regola, non il progetto"));
+    /* il marcatore `_controllo` passa da prepareDoc e normalizeState come `_generatore` */
+    const doc = { _doc: 1, _v: A.SCHEMA_VERSION, variants: [{ id: "V1", name: "V1", state: { stage: { w: 1000, d: 800, blocks: [{ x: 0, y: 0, w: 1000, d: 800 }] }, items: [], _generatore: "mcp", _controllo: { versione_regole: "x", errori: { C02: 1 }, avvisi: {} } } }] };
+    const p = A.prepareDoc(JSON.parse(JSON.stringify(doc)));
+    eq(p.variants[0].state._controllo, doc.variants[0].state._controllo, "_controllo sopravvive a prepareDoc");
+  });
+}
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
