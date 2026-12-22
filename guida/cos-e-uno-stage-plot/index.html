@@ -28,7 +28,7 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/favicon.svg">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="stylesheet" href="/guida/style.css">
+  <link rel="stylesheet" href="/guida/style.css?v=2">
   <script type="application/ld+json">
   {
     "@context":"https://schema.org",
@@ -50,18 +50,24 @@
   }
   </script>
 </head>
-<body>
-  <header class="topbar">
-    <a class="brand" href="/"><span class="mark">SP</span><span>stageplot.it</span></a>
-    <nav class="nav">
-      <a href="/app/">Tool gratuito</a>
-      <a href="/guida/">Guida</a>
-      <a href="/consulenza/">Consulenza</a>
-    </nav>
-    <a class="btn primary" href="/app/">Apri l'editor</a>
+<body class="tl">
+  <a class="skip" href="#contenuto">Salta al contenuto</a>
+  <header class="sp-head">
+    <div class="sp-wrap">
+      <a class="sp-logo" href="/">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2" stroke="#14b8a6" stroke-width="2"/><circle cx="9" cy="10" r="2" fill="#14b8a6"/><path d="M14 14h4" stroke="#14b8a6" stroke-width="2" stroke-linecap="round"/></svg>
+        stageplot.it
+      </a>
+      <nav class="sp-menu" aria-label="Sezioni del sito">
+        <a href="/guida/">Guide</a>
+        <a href="/stage-plot/">Formazioni</a>
+        <a href="/consulenza/">Consulenza</a>
+      </nav>
+      <a class="sp-btn" href="/app/">Apri l'editor</a>
+    </div>
   </header>
 
-  <main>
+  <main id="contenuto">
     <nav class="crumbs" aria-label="Breadcrumb">
       <a href="/">Home</a> › <a href="/guida/">Guida</a> › Cos'è uno stage plot
     </nav>
@@ -76,7 +82,7 @@
 
     <h2>Qual è la definizione di stage plot?</h2>
     <p>Uno <strong>stage plot</strong> (in italiano «pianta del palco», a volte <em>stage plan</em>) è lo schema in scala del palco che mostra, visto dall'alto e dal lato del pubblico, dove si trovano musicisti, strumenti, amplificatori, monitor, microfoni e prese di corrente durante un concerto o uno spettacolo dal vivo. È pensato perché chiunque lo legga — un <strong>service audio</strong>, il fonico di sala, i tecnici o il personale del teatro — capisca l'allestimento in pochi secondi. Per una band, per esempio, mostra la batteria sul fondo, gli amplificatori dietro ai musicisti e i monitor rivolti verso ognuno; per un coro, le sezioni sui gradoni e i microfoni d'insieme. È quindi uno strumento di comunicazione tra l'artista e chi gestisce suono e palco e, insieme alla <a href="/guida/channel-list-input-list/">channel list</a> e alle note tecniche, forma il <a href="/guida/rider-tecnico/">rider tecnico</a>.</p>
-    <figure style="margin:22px 0"><img src="/stage-plot/previews/band.svg" alt="Esempio di stage plot di una band in scala: batteria sul fondo, basso e chitarra ai lati, monitor a pavimento e microfoni" loading="lazy" width="1520" height="615" style="width:100%;height:auto;border:1px solid #e6e1d8;border-radius:12px;background:#f4f1ea"><figcaption style="font-size:13px;color:#5b6675;margin-top:8px;text-align:center">Esempio di stage plot di una band, disegnato in scala con stageplot.it.</figcaption></figure>
+    <figure style="margin:22px 0"><img src="/stage-plot/previews/band.svg" alt="Esempio di stage plot di una band in scala: batteria sul fondo, basso e chitarra ai lati, monitor a pavimento e microfoni" loading="lazy" width="1520" height="615" style="width:100%;height:auto;border:1px solid #e6e1d8;border-radius:12px;background:#f4f1ea"><figcaption style="font-size:14px;color:var(--muted);margin-top:8px;text-align:center">Esempio di stage plot di una band, disegnato in scala con stageplot.it.</figcaption></figure>
 
     <h2>Cosa contiene uno stage plot?</h2>
     <ul>
@@ -113,7 +119,7 @@
       <h2>Crea il tuo stage plot gratis</h2>
       <p>Disegna il palco in scala nel browser, senza registrazione, ed esporta in PDF.</p>
       <div class="cta-actions">
-        <a class="btn primary" href="/app/" style="background:#fff;color:#101820;border-color:#fff">Apri l'editor gratuito</a>
+        <a class="btn primary" href="/app/">Apri l'editor gratuito</a>
         <a class="btn consul" href="/guida/come-fare-uno-stage-plot/">Come si fa, passo per passo</a>
       </div>
     </div>
@@ -144,10 +150,43 @@
   </aside>
   </main>
 
-  <footer>
-    <div class="inner">
-      <p><a href="/app/">Tool gratuito</a> · <a href="/stage-plot/">Stage plot</a> · <a href="/guida/">Guida</a> · <a href="/consulenza/">Consulenza</a> · <a href="/privacy/">Privacy</a> · <a href="/termini/">Termini</a> · <a href="https://www.instagram.com/stageplot.it/" target="_blank" rel="me noopener">Instagram</a></p>
-      <p>Guida a cura di Simone Castellan — sound engineer per spettacoli dal vivo. © 2026 stageplot.it.</p>
+  <footer class="sp-foot">
+    <div class="sp-wrap">
+      <nav class="gruppo" aria-label="Guide"><span>Guide</span>
+        <a href="/guida/cos-e-uno-stage-plot/">Cos'è uno stage plot (stage plan)</a>
+        <a href="/guida/come-fare-uno-stage-plot/">Come fare uno stage plot</a>
+        <a href="/guida/stage-plot-in-scala/">Stage plot in scala</a>
+        <a href="/guida/scheda-tecnica-band/">Scheda tecnica</a>
+        <a href="/guida/rider-tecnico/">Rider tecnico</a>
+        <a href="/guida/channel-list-input-list/">Channel list</a>
+        <a href="/guida/assorbimento-elettrico-palco/">Assorbimento elettrico</a>
+        <a href="/guida/esempi-stage-plot/">Esempi di stage plot</a>
+        <a href="/guida/microfoni/">Microfoni riconosciuti</a>
+        <a href="/guida/">Tutte le guide</a>
+      </nav>
+      <nav class="gruppo" aria-label="Stage plot per formazione"><span>Stage plot per formazione</span>
+        <a href="/stage-plot/band/">Band</a>
+        <a href="/stage-plot/jazz/">Jazz combo</a>
+        <a href="/stage-plot/coro/">Coro</a>
+        <a href="/stage-plot/bigband/">Big band</a>
+        <a href="/stage-plot/acustica/">Acustico</a>
+        <a href="/stage-plot/tributo/">Tribute band</a>
+        <a href="/stage-plot/orchestra/">Orchestra</a>
+        <a href="/stage-plot/chiesa/">Chiesa</a>
+        <a href="/stage-plot/matrimonio/">Matrimonio</a>
+        <a href="/stage-plot/dj/">DJ set</a>
+        <a href="/stage-plot/festival/">Festival</a>
+        <a href="/stage-plot/">Tutte le formazioni</a>
+      </nav>
+      <nav class="gruppo" aria-label="Altro"><span>Altro</span>
+        <a href="/app/">Editor gratuito</a>
+        <a href="/consulenza/">Consulenza</a>
+        <a href="/alternative/">Alternative a Ridermaker e TecRider</a>
+        <a href="/termini/">Termini</a>
+        <a href="/privacy/">Privacy</a>
+        <a href="https://www.instagram.com/stageplot.it/" target="_blank" rel="me noopener">Instagram</a>
+      </nav>
+      <p class="firma">© 2026 stageplot.it — Simone Castellan</p>
     </div>
   </footer>
 </body>

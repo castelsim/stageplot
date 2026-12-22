@@ -18,6 +18,7 @@ import { pdfSintetico } from "./pdf-sintetico.mjs";   /* PDF finto per le prove 
 import { createHash } from "node:crypto";   /* lo SHA-256 delle librerie in vendor/ (booleane, 20/10/2026) */
 import { applicaMarcatori } from "../scripts/i18n-build.mjs";
 import { contaModelli, costruisciFascia, applicaFascia, leggiDataModifica, leggiFascia, applicaLastmodHome, leggiLastmodHome } from "../scripts/landing-fascia.mjs";   /* fascia «Aggiornato il…» della landing (P2, 02/12) */   /* test dei testi marcati nell'HTML (I18N L2) */
+import { generaHeader, generaFooter, paginePubbliche, applica as applicaTelaio, SKIP as SKIP_TELAIO, VERSIONE_CSS } from "../scripts/telaio-pagine.mjs";   /* telaio comune delle pagine di contenuto (lotto L1, 22/12/2026) */
 import { datiDallaLanding } from "../ops/anteprima-social.mjs";   /* l'anteprima social si pesca dalla landing: qui si verifica che sia ancora quella */
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -50687,6 +50688,47 @@ t("MCP: gli import npm: della funzione mcp sono a versione esatta (niente ^ ~ *)
     ok(/if\(r&&r\.ok\)\{\s*agenteDopoRevoca\(document\.getElementById\("agChiave"\),\s*c\.id\)/.test(dis), "la revoca riuscita non chiama agenteDopoRevoca");
   });
 }
+
+/* ===== TELAIO COMUNE delle pagine di contenuto (lotto L1, 22/12/2026) ================================
+   /guida/*, /stage-plot/*, /alternative/* hanno la stessa intestazione scura, lo stesso piè a tre gruppi, il link «Salta al
+   contenuto», un solo <main id="contenuto"> e un solo H1; il foglio di stile ha il minimo di 14 px e i bersagli da 44 px.
+   Il guscio lo scrive scripts/telaio-pagine.mjs (non a mano 38 volte): qui si controlla che nessuna pagina ne esca. */
+t("telaio comune: ogni pagina di guida, formazione e confronto ha lo stesso header e footer, skip link, un solo main e un solo H1", () => {
+  const pagine = paginePubbliche();
+  ok(pagine.length >= 36, "le pagine del telaio sono almeno 36: " + pagine.length);
+  const H = generaHeader(), F = generaFooter();
+  for (const rel of pagine) {
+    const h = readFileSync(join(root, rel), "utf8");
+    ok(h.includes(H), rel + ": intestazione diversa dal telaio");
+    ok(h.includes(F), rel + ": piè di pagina diverso dal telaio");
+    ok(h.includes(SKIP_TELAIO) && h.indexOf(SKIP_TELAIO) < h.indexOf("<header"), rel + ": manca il link «Salta al contenuto» prima dell'intestazione");
+    eq((h.match(/<main[ >]/g) || []).length, 1, rel + ": un solo <main>");
+    ok(h.includes('<main id="contenuto">'), rel + ": <main id=\"contenuto\">");
+    eq((h.match(/<h1[ >]/g) || []).length, 1, rel + ": un solo H1");
+    ok(/<body class="tl">/.test(h), rel + ": body.tl");
+    ok(h.includes('href="/guida/style.css?v=' + VERSIONE_CSS + '"'), rel + ": foglio di stile del telaio");
+    eq((h.match(/<footer/g) || []).length, 1, rel + ": un solo piè");
+    eq((h.match(/<nav class="gruppo"/g) || []).length, 3, rel + ": tre gruppi nel piè");
+    ok(!/class="(topbar|mark)"/.test(h), rel + ": niente più intestazione e logo «SP» di prima");
+    eq(applicaTelaio(h), h, rel + ": il generatore non cambierebbe niente (pagina allineata)");
+  }
+});
+
+t("telaio comune: il foglio di stile ha minimo 14 px, bersagli da 44 px e i colori di un solo accento", () => {
+  const css = readFileSync(join(root, "guida/style.css"), "utf8");
+  const nuovo = css.slice(0, css.indexOf("/* ===== LEGACY"));
+  ok(nuovo.length > 5000, "il blocco del telaio c'è e precede il legacy");
+  const piccoli = [...nuovo.matchAll(/font(?:-size)?\s*:\s*([0-9.]+)px/g)].map((m) => +m[1]).filter((n) => n < 14);
+  eq(piccoli, [], "nessun carattere sotto i 14 px nel telaio");
+  ok(/\.tl \.sp-foot a\{[^}]*min-height:44px/.test(nuovo), "i link del piè sono alti 44 px");
+  ok(/\.tl \.sp-menu a\{[^}]*min-height:44px/.test(nuovo) && /\.tl \.sp-btn\{[^}]*min-height:44px/.test(nuovo), "menu e pulsante dell'intestazione da 44 px");
+  ok(/\.tl \.faq summary\{[^}]*min-height:44px/.test(nuovo) && /\.tl \.crumbs a\{[^}]*min-height:44px/.test(nuovo), "domande e briciole da 44 px");
+  ok(/\.tl \.skip:focus\{left:16px/.test(nuovo), "lo skip link compare col fuoco");
+  ok(!/#b45309|#f1d6b3|#fbeede/i.test(nuovo), "niente arancione nel telaio (accento unico teal)");
+  ok(/prefers-reduced-motion/.test(nuovo), "movimento ridotto rispettato");
+  /* le due pagine che usano ancora lo stile vecchio (L4, L2) non devono perdere le regole di prima */
+  ok(/\.topbar\{/.test(css) && /\.brand\{/.test(css), "il blocco legacy resta per produzione/ e rider-tecnico-completo/");
+});
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

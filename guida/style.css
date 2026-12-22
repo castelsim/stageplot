@@ -1,3 +1,121 @@
+/* ===== TELAIO COMUNE (lotto L1, 22/12/2026) — pagine di contenuto: body.tl ==============================
+   Stesso linguaggio della landing: intestazione e piè scuri (nero fumo, un solo accento teal), corpo chiaro per la
+   lettura lunga, caratteri di sistema, minimo 14 px, bersagli da 44 px. Tutto è sotto `.tl`: le pagine che usano ancora
+   lo stile vecchio (produzione/, rider-tecnico-completo/, vedi in fondo) non cambiano finché non passano ai lotti L4/L2. */
+.tl{--bg:#0a0e0e;--panel-d:#101616;--line-d:#1f2a29;--text-d:#e9f1ef;--mut-d:#8ca39e;--teal:#14b8a6;--teal-l:#2dd4bf;--teal-ink:#0b2b27;
+  --paper:#fbfaf6;--ink:#1f2421;--muted:#566059;--line:#e3e0d6;--panel:#f3f1ea;--accent:#0f766e;--accent-soft:#e2f3f0;--dark:#0a0e0e;--white:#fff;--good:#166534;--maxw:780px;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 var(--font);-webkit-font-smoothing:antialiased}
+.tl *{box-sizing:border-box}
+.tl img{max-width:100%}
+.tl a{color:var(--accent);text-underline-offset:3px}
+.tl a:hover{color:#0b5f58}
+.tl a:focus-visible,.tl summary:focus-visible,.tl .btn:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.tl .skip{position:absolute;left:-9999px;top:8px;z-index:30;background:var(--teal);color:var(--teal-ink);padding:10px 16px;border-radius:8px;font-weight:650;text-decoration:none}
+.tl .skip:focus{left:16px;outline:2px solid var(--teal-l);outline-offset:3px}
+/* intestazione */
+.tl .sp-head{position:sticky;top:0;z-index:20;background:rgba(10,14,14,.92);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--line-d);color:var(--text-d)}
+.tl .sp-wrap{max-width:1080px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
+.tl .sp-head .sp-wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:10px}
+.tl .sp-logo{display:flex;gap:9px;align-items:center;min-height:44px;font-weight:700;font-size:15px;letter-spacing:-.01em;color:var(--text-d);text-decoration:none}
+.tl .sp-logo:hover{color:#fff}
+.tl .sp-menu{display:flex;gap:2px;margin-inline:auto;padding-inline:16px}
+.tl .sp-menu a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:8px;font-size:14px;color:var(--mut-d);text-decoration:none;white-space:nowrap;transition:color .15s ease,background .15s ease}
+.tl .sp-menu a:hover{color:var(--text-d);background:var(--panel-d)}
+.tl .sp-head a:focus-visible{outline:2px solid var(--teal-l);outline-offset:-2px}
+.tl .sp-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;border-radius:10px;background:var(--teal);color:var(--teal-ink);font-weight:650;font-size:14px;text-decoration:none;white-space:nowrap;transition:background .15s ease}
+.tl .sp-btn:hover{background:var(--teal-l);color:var(--teal-ink)}
+/* pagina */
+.tl main{max-width:var(--maxw);margin:0 auto;padding:0 clamp(16px,4vw,28px) 72px}
+.tl .crumbs{font-size:14px;color:var(--muted);padding:18px 0 0}
+.tl .crumbs a{color:var(--muted);text-decoration:none;display:inline-block;padding:11px 2px;min-height:44px;line-height:22px}
+.tl .crumbs a:hover{color:var(--accent);text-decoration:underline}
+.tl h1,.tl h2,.tl h3{text-wrap:balance;color:var(--ink)}
+.tl h1{font-size:clamp(30px,5vw,44px);line-height:1.1;letter-spacing:-.02em;font-weight:750;margin:6px 0 8px}
+.tl .lead{font-size:clamp(18px,2vw,20px);color:var(--muted);margin:0 0 8px}
+.tl .lead strong{color:var(--ink)}
+.tl .byline{display:block;font-size:14px;line-height:1.5;color:var(--muted);margin:18px 0 26px;padding-bottom:22px;border-bottom:1px solid var(--line)}
+.tl .byline .dot{display:inline-block;width:8px;height:8px;margin-right:9px;vertical-align:middle;position:relative;top:-1px;border-radius:999px;background:var(--teal)}
+.tl h2{font-size:clamp(23px,3vw,29px);line-height:1.18;letter-spacing:-.015em;font-weight:720;margin:44px 0 12px}
+.tl h3{font-size:19px;line-height:1.3;font-weight:680;margin:28px 0 8px}
+.tl p{margin:0 0 16px}
+.tl ul,.tl ol{margin:0 0 18px;padding-left:22px}
+.tl li{margin:7px 0}
+.tl .toc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 22px;margin:8px 0 28px}
+.tl .toc strong{display:block;font:14px/1.4 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+.tl .toc ol{margin:0;padding-left:20px}
+.tl .toc a{text-decoration:none;color:var(--ink);display:inline-block;padding:11px 0;min-height:44px}
+.tl .toc a:hover{color:var(--accent);text-decoration:underline}
+.tl .callout{background:var(--accent-soft);border:1px solid #bfe3dd;border-left:4px solid var(--teal);border-radius:12px;padding:16px 20px;margin:22px 0}
+.tl .callout p{margin:0}
+.tl .steps{counter-reset:step;list-style:none;padding:0;margin:18px 0}
+.tl .steps li{position:relative;padding:0 0 18px 52px;margin:0}
+.tl .steps li::before{counter-increment:step;content:counter(step);position:absolute;left:0;top:0;width:34px;height:34px;display:grid;place-items:center;border-radius:9px;background:var(--dark);color:var(--teal-l);font-weight:800;font-size:15px}
+.tl .steps li strong{display:block;margin-bottom:3px}
+.tl .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin:18px 0 8px}
+.tl .cards a{display:block;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:18px 20px;text-decoration:none;color:var(--ink);background:var(--white);transition:border-color .15s ease,background .15s ease}
+.tl .cards a:hover{border-color:var(--teal);background:var(--panel);color:var(--ink)}
+.tl .cards strong{display:block;font-size:16px;margin-bottom:4px}
+.tl .cards span{font-size:14px;color:var(--muted)}
+/* pulsanti */
+.tl .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:11px 20px;border:1px solid var(--line);border-radius:10px;background:var(--white);color:var(--ink);text-decoration:none;font-weight:650;font-size:15px;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+.tl .btn:hover{color:var(--ink);border-color:var(--teal)}
+.tl .btn.primary{border-color:var(--teal);background:var(--teal);color:var(--teal-ink)}
+.tl .btn.primary:hover{background:var(--teal-l);border-color:var(--teal-l);color:var(--teal-ink)}
+.tl .btn.consul{border-color:#3a4c4a;background:transparent;color:var(--text-d)}
+.tl .btn.consul:hover{border-color:var(--teal-l);color:#fff}
+.tl .cta-box{background:var(--bg);color:var(--text-d);border-radius:16px;padding:28px clamp(20px,4vw,36px);margin:44px 0 8px;box-shadow:0 0 0 1px var(--line-d)}
+.tl .cta-box h2{color:#fff;margin:0 0 8px}
+.tl .cta-box p{color:var(--mut-d);margin:0 0 18px}
+.tl .cta-box a:not(.btn){color:var(--teal-l)}
+.tl .cta-actions{display:flex;flex-wrap:wrap;gap:12px}
+.tl .msg-box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:18px 0 22px}
+.tl .msg-label{font:14px/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.tl .msg-testo{background:var(--white);border:1px solid var(--line);border-radius:9px;padding:12px 14px;margin:0 0 14px;user-select:all}
+.tl .msg-testo:focus-visible,.tl .msg-box .btn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.tl .msg-azioni{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.tl .msg-esito{font-weight:600;color:var(--good);min-height:1.4em}
+.tl .msg-link{margin:14px 0 0;font-size:15px}
+.tl .related{border-top:1px solid var(--line);margin-top:44px;padding-top:8px}
+.tl .faq details{border:1px solid var(--line);border-radius:10px;background:var(--white);padding:0 18px;margin-bottom:10px}
+.tl .faq summary{cursor:pointer;font-weight:650;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px;padding:11px 0}
+.tl .faq summary::-webkit-details-marker{display:none}
+.tl .faq summary::after{content:"+";color:var(--accent);font-weight:700;font-size:20px;line-height:1}
+.tl .faq details[open] summary::after{content:"\2013"}
+.tl .faq p{margin:0 0 16px;color:var(--muted)}
+.tl table.ch-table{width:100%;border-collapse:collapse;margin:18px 0;font-size:14.5px}
+.tl .ch-table th,.tl .ch-table td{border:1px solid var(--line);padding:9px 11px;text-align:left}
+.tl .ch-table th{background:var(--panel);font-weight:700}
+.tl .ch-table caption{caption-side:bottom;color:var(--muted);font-size:14px;margin-top:8px;text-align:left}
+.tl .author-card{margin:40px 0 8px;padding:18px 20px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.tl .author-card .ac-name{margin:0 0 6px;font-weight:800;color:var(--ink);font-size:16px}
+.tl .author-card .ac-name span{font-weight:500;color:var(--muted)}
+.tl .author-card .ac-bio{margin:0 0 8px;font-size:14.5px;color:var(--muted);line-height:1.6}
+.tl .author-card .ac-link a{display:inline-flex;align-items:center;min-height:44px;font-size:14.5px;color:var(--accent);text-decoration:none;font-weight:650}
+.tl .author-card .ac-link a:hover{text-decoration:underline}
+/* piè di pagina: come la landing, tre gruppi */
+.tl .sp-foot{padding-block:28px 40px;background:var(--bg);color:var(--mut-d);font-size:14px;border-top:1px solid var(--line-d)}
+.tl .sp-foot .sp-wrap{display:grid;gap:18px}
+.tl .sp-foot .gruppo{display:flex;flex-wrap:wrap;gap:0 16px;align-items:baseline}
+.tl .sp-foot .gruppo span{font:14px/1.4 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--teal-l);flex:0 0 100%}
+.tl .sp-foot a{color:var(--mut-d);text-decoration:none;display:inline-block;padding-block:12px;min-height:44px;line-height:20px}
+.tl .sp-foot a:hover{color:var(--text-d);text-decoration:underline}
+.tl .sp-foot a:focus-visible{outline:2px solid var(--teal-l);outline-offset:2px}
+.tl .sp-foot .firma{margin:0;font-size:14px}
+@media (max-width:720px){
+  .tl .sp-menu{display:none}
+  .tl .cta-actions .btn{width:100%}
+  .tl .ch-table{font-size:14px;display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .tl .ch-table th,.tl .ch-table td{padding:7px 8px}
+  .tl .sp-foot .gruppo{gap:0 14px}
+}
+@media (prefers-reduced-motion:reduce){.tl *{transition:none!important}.tl{scroll-behavior:auto}}
+html{scroll-behavior:smooth}
+@media print{.tl .sp-head,.tl .sp-foot,.tl .skip,.tl .cta-box{display:none}.tl{background:#fff;font-size:12pt}}
+
+/* ===== LEGACY (stile di prima del 22/12/2026) — usato ancora da produzione/ (L4) e rider-tecnico-completo/ (L2) =====
+   Da togliere quando quelle due pagine passano al telaio. Le pagine con <body class="tl"> non lo usano: ogni loro
+   regola sta sopra, sotto `.tl`. */
 :root{--ink:#17212f;--muted:#5b6675;--line:#e1e6ed;--panel:#f6f8fb;--accent:#b45309;--accent-soft:#fbeede;--dark:#101820;--white:#fff;--good:#166534;--maxw:760px}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--white);line-height:1.65;-webkit-font-smoothing:antialiased}
