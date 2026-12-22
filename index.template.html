@@ -23171,18 +23171,34 @@ function isGradinoPedana(it){
   var a=Math.round(+it.w||0), b=Math.round(+it.d||0);
   return Math.max(a,b)<=GRADINO_LUNGO_MAX_CM && Math.min(a,b)<=GRADINO_CORTO_MAX_CM;
 }
-/* gruppi di gradini = scale: [[gradino, gradino, …], …] */
+/* gruppi di gradini = scale: [[gradino, gradino, …], …]
+   D1 (22/12/2026, rilettura PR 350): la geometria è quella RUOTATA del gradino, non il rettangolo d'ingombro: una scala girata di 15° o 30° non si spezza.
+   Il confronto si fa nel sistema locale del primo gradino: asse lungo, scarto lungo (sovrapposizione) e varco sul lato corto; due gradini sono nella
+   stessa fila solo se hanno lo stesso asse lungo (entro 2°). Per angoli multipli di 90° dà gli stessi numeri del vecchio rettangolo d'ingombro. */
+var GRADINO_ANGOLO_TOL=2;
+function gradinoGeom(x){
+  var w=+x.w||0, d=+x.d||0, lungoX=w>=d, quad=Math.round(w)===Math.round(d), r=+x.rot||0;
+  /* rilettura PR 372 (22/12/2026): un quadrato non ha un asse; gli si dà quello CANONICO (rotazione ridotta a [-45°,45°)), così 0/90/180/270
+     danno l'asse x come il vecchio ingombro e il risultato non dipende dall'ordine degli elementi */
+  var a=(quad ? ((r%90)+135)%90-45 : r+(lungoX?0:90))*Math.PI/180;
+  return {cx:+x.x||0, cy:+x.y||0, L:Math.max(w,d), S:Math.min(w,d), ux:Math.cos(a), uy:Math.sin(a), quad:quad};
+}
 function gradiniScale(items){
   var g=(items||state.items||[]).filter(isGradinoPedana), n=g.length, par=g.map(function(_,i){ return i; });
   var rad=function(i){ while(par[i]!==i){ par[i]=par[par[i]]; i=par[i]; } return i; };
-  var bb=g.map(function(x){ var a=itemAabb(x,0), lx=(a.x1-a.x0)>=(a.y1-a.y0); return {a:a, lx:lx}; });
+  var gm=g.map(gradinoGeom);
   for(var i=0;i<n;i++) for(var j=i+1;j<n;j++){
-    if(bb[i].lx!==bb[j].lx) continue;
     if(pedanaH(g[i])===pedanaH(g[j])) continue;   /* D2 (22/12/2026, Simone: «gradini separati»): una scala ha alzate DIVERSE; pezzi accostati alla stessa quota sono gradini isolati */
-    var A=bb[i].a, B=bb[j].a, lx=bb[i].lx;
-    var cL0=lx?A.x0:A.y0, cL1=lx?A.x1:A.y1, dL0=lx?B.x0:B.y0, dL1=lx?B.x1:B.y1;      /* lato lungo */
-    var cS0=lx?A.y0:A.x0, cS1=lx?A.y1:A.x1, dS0=lx?B.y0:B.x0, dS1=lx?B.y1:B.x1;      /* lato corto */
-    var ov=Math.min(cL1,dL1)-Math.max(cL0,dL0), minL=Math.min(cL1-cL0,dL1-dL0), gap=Math.max(cS0,dS0)-Math.min(cS1,dS1);
+    var A=gm[i], B=gm[j];
+    if(A.quad && !B.quad){ A=gm[j]; B=gm[i]; }   /* quadrato + rettangolo: il sistema è quello del rettangolo, che ha un asse vero (rilettura PR 372) */
+    /* asse lungo: parallelo (un gradino quadrato non ha un asse: basta il parallelismo modulo 90°) */
+    var cr=Math.abs(A.ux*B.uy-A.uy*B.ux), dt=Math.abs(A.ux*B.ux+A.uy*B.uy), tol=Math.sin(GRADINO_ANGOLO_TOL*Math.PI/180);
+    var par0=cr<=tol, par90=dt<=tol;
+    if(!(par0 || ((A.quad||B.quad) && par90))) continue;
+    var ux=A.ux, uy=A.uy, vx=-uy, vy=ux, dx=B.cx-A.cx, dy=B.cy-A.cy;
+    var aL=dx*ux+dy*uy, bS=dx*vx+dy*vy;                                        /* scarto lungo e scarto corto del centro di B nel sistema di A */
+    var Lb=par0 ? B.L : B.S, Sb=par0 ? B.S : B.L;
+    var ov=Math.min(A.L/2, aL+Lb/2)-Math.max(-A.L/2, aL-Lb/2), minL=Math.min(A.L,Lb), gap=Math.abs(bS)-(A.S+Sb)/2;
     if(ov>=0.5*minL && gap>=-GRADINO_SCARTO_CM && gap<=GRADINO_SCARTO_CM){ var ri=rad(i), rj=rad(j); if(ri!==rj) par[rj]=ri; }
   }
   var m={}, ord=[]; g.forEach(function(x,i){ var r=rad(i); if(!m[r]){ m[r]=[]; ord.push(r); } m[r].push(x); });
@@ -23209,12 +23225,24 @@ function pedaneModuliBreve(items){
   var d=pedaneModuli(items); if(!d.tot) return "";
   return d.alt.slice().reverse().map(function(h){ return d.perH[h]; }).join("+");
 }
-/* «2 scale da 3 gradini» · «1 scala da 2 gradini» · «1 gradino isolato»; vuoto se non ce ne sono */
-function gradiniTesto(items){
+/* «2 scale da 3 gradini» · «1 scala da 2 gradini» · «1 gradino isolato»; vuoto se non ce ne sono. Italiano fisso: è il testo dei DOCUMENTI
+   (cartiglio, distinta, rider), che docTesto traduce poi in inglese. */
+function gradiniParti(items){
   var sc=gradiniScale(items), per={}, iso=0;
   sc.forEach(function(g){ if(g.length===1) iso++; else per[g.length]=(per[g.length]||0)+1; });
-  var out=Object.keys(per).map(Number).sort(function(a,b){ return a-b; }).map(function(k){ return per[k]+(per[k]===1?" scala":" scale")+" da "+k+" gradini"; });
-  if(iso) out.push(iso+(iso===1?" gradino isolato":" gradini isolati"));
+  return {per:per, iso:iso, ks:Object.keys(per).map(Number).sort(function(a,b){ return a-b; })};
+}
+function gradiniTesto(items){
+  var d=gradiniParti(items);
+  var out=d.ks.map(function(k){ return d.per[k]+(d.per[k]===1?" scala":" scale")+" da "+k+" gradini"; });
+  if(d.iso) out.push(d.iso+(d.iso===1?" gradino isolato":" gradini isolati"));
+  return out.join(", ");
+}
+/* lo stesso testo per lo SCHERMO (D4, 22/12/2026): passa da uiT, quindi segue la lingua dell'app */
+function gradiniTestoUi(items){
+  var d=gradiniParti(items);
+  var out=d.ks.map(function(k){ return uiT("riep.scala_da",{n:d.per[k], k:k}); });
+  if(d.iso) out.push(uiT("riep.gradino_isolato",{n:d.iso}));
   return out.join(", ");
 }
 function pedaneLegenda(items){
@@ -42529,8 +42557,8 @@ function riepilogoRapidoRighe(){
   if(c.leggii) out.push([uiT("riep.leggii"), String(c.leggii)]);
   var gr=[]; try{ gr=pedaneLegenda(it); }catch(_e){}
   var tp=gr.reduce(function(a,g){ return a+g.n; }, 0);
-  var gdt=gradiniTesto(it), mt=pedaneModuli(it).tot;   /* gradini a parte e moduli 2×1, nella stessa riga: il riepilogo resta di 5 righe al massimo (21/12/2026) */
-  if(tp) out.push([uiT("riep.pedane",{n:tp}), gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? "ad arco " : "")+pedanaSigla(g); }).join(" · ")+(mt ? " · "+mt+(mt===1?" modulo":" moduli")+" 2×1" : "")+(gdt ? " · "+gdt : "")]);
+  var gdt=gradiniTestoUi(it), mt=pedaneModuli(it).tot;   /* gradini a parte e moduli 2×1, nella stessa riga: il riepilogo resta di 5 righe al massimo (21/12/2026) */
+  if(tp) out.push([uiT("riep.pedane",{n:tp}), gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? "ad arco " : "")+pedanaSigla(g); }).join(" · ")+(mt ? " · "+uiT("riep.moduli",{n:mt}) : "")+(gdt ? " · "+gdt : "")]);
   else if(gdt) out.push([uiT("riep.scale",{n:gradiniScale(it).length}), gdt]);   /* solo gradini: mai «N pedane» */
   out.push([uiT("riep.palco"), misurePalco()]);
   return out;
@@ -50251,14 +50279,15 @@ function materialiPresa(items){
   return o.join(" · ");
 }
 function materialiPedane(items){
-  var gr=pedaneLegenda(items); if(!gr.length) return "";
+  var gr=pedaneLegenda(items);
+  if(!gr.length){ var gd=gradiniTesto(items); return gd ? "Gradini: "+gd : ""; }   /* D5 (22/12/2026): con soli gradini la riga li dice, senza chiamarli pedane */
   var t="Pedane: "+pedaneTesto(items);
   var sc=(items||[]).filter(function(x){ return x.type==="scala"; }).length;
   if(sc) t+=", con "+sc+(sc===1?" scaletta":" scalette");
   var grM=gr.filter(function(g){ return !g.coro && !g.arco; });   /* le pedane coro (21/11) e quelle ad arco (20/11) stanno nella frase, non nei moduli 2×1 */
   if(grM.some(function(g){ return g.L*g.P!==20000; })){   /* i palchisti contano i moduli 2×1, non le pedane intere */
-    var m={}; grM.forEach(function(g){ m[g.h]=(m[g.h]||0)+g.n*Math.ceil(g.L*g.P/20000); });
-    t+=" · moduli 2×1: "+Object.keys(m).map(Number).sort(function(a,b){ return a-b; }).map(function(h){ return m[h]+" "+misQuota(h); }).join(" · ");
+    var pm=pedaneModuli(items);   /* fonte unica dei moduli (D5, 22/12/2026) */
+    t+=" · moduli 2×1: "+pm.alt.map(function(h){ return pm.perH[h]+" "+misQuota(h); }).join(" · ");
   }
   return t;
 }
