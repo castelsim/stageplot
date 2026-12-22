@@ -3,7 +3,7 @@
 -- Perché: il parere legale sul quesito dell'elenco (PROGETTO § 2.7) non è ancora arrivato, quindi la raccolta non si accende per tutti.
 -- Cosa fa: una colonna nuova in `pro_config` (`raccolta_aperta`, falso di serie) e `pro_stato()` che la dice (`raccolta`: aperta per
 -- me = interruttore acceso oppure il mio account è tra quelli in `anteprima`). Un trigger rifiuta la CREAZIONE di una scheda a chi
--- non ha la raccolta aperta: la pagina è statica e chiunque potrebbe chiamare l'API a mano. Modificare o cancellare la propria
+-- non ha la raccolta aperta (solo se chiama dall'API con un account; il lato server non è toccato): la pagina è statica e chiunque potrebbe chiamare l'API a mano. Modificare o cancellare la propria
 -- scheda resta sempre possibile (chi ha una scheda può sempre toglierla).
 -- Accendere la raccolta per tutti = una riga: `update public.pro_config set raccolta_aperta = true;` (con `db push` di Simone).
 -- Idempotente.
@@ -20,7 +20,9 @@ grant execute on function public.pro_raccolta_per(uuid) to service_role;
 create or replace function public.pro_profili_solo_se_raccolta()
 returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 begin
-  if not public.pro_raccolta_per(new.user_id) then
+  /* solo chi chiama dall'API con un account (auth.uid() presente) è soggetto all'interruttore: gli inserimenti lato server
+     (migrazioni, SQL di manutenzione, funzioni con la chiave di servizio) non passano da qui e non sono bloccati */
+  if auth.uid() is not null and not public.pro_raccolta_per(new.user_id) then
     raise exception 'raccolta_chiusa' using errcode = 'P0001', hint = 'La raccolta delle schede non è ancora aperta.';
   end if;
   return new;

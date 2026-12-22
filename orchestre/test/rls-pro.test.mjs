@@ -293,6 +293,17 @@ run("pro 10: raccolta SPENTA di serie: nessuno crea una scheda; anteprima sì; a
   await sql(`update public.pro_config set raccolta_aperta = false, anteprima = '{}' where id`);   /* a fine corsa la base torna com'è in produzione */
 });
 
+run("pro 10b: lato server (psql, chiave di servizio) la creazione non passa dall'interruttore: solo chi chiama con un account è soggetto", async () => {
+  await prepara();
+  await sql(`update public.pro_config set raccolta_aperta = false, anteprima = '{}' where id`);
+  const a = await account("pro-r4", S);
+  const r = await psql(`insert into public.pro_profili (user_id, nome_mostrato, ruoli, comune_istat, raggio_km, maggiorenne, consenso_versione)
+    values ('${a.uid}', 'Prova Server', array['luci'], '${C1}', 100, true, '2026-12-bozza')`);
+  assert.equal(r.code, 0, "inserimento lato server con raccolta chiusa: " + r.err);
+  assert.equal(await sql(`select count(*) from public.pro_profili where user_id = '${a.uid}'`), "1");
+  await pulisci();
+});
+
 run("pro 11: la funzione pro_raccolta_per e il trigger non si chiamano da fuori (solo il server)", async () => {
   const q = JSON.parse(await sql(`select json_build_object(
     'anon_r', has_function_privilege('anon','public.pro_raccolta_per(uuid)','execute'),

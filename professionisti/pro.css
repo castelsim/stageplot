@@ -130,6 +130,12 @@
   .pro .pro-passo>h2{margin-bottom:6px}
   .pro .pro-campo{margin-bottom:8px}
   .pro .pro-card{padding:8px 12px}
+  .pro .pro-card .piede,.pro .pro-stato[data-pub=false]{display:none}   /* telefono: la barra di Safari lascia ~700 px; il finto «Chiedi contatto» e «non sei ancora in elenco» non servono prima di pubblicare */
+  .pro .pro-card .chi span{font-size:13px}
+  .pro textarea{min-height:64px}
+  .pro .pro-perche:empty{display:none}
+  .pro .pro-altre{margin:2px 0 2px}
+  .pro .pro-azioni{margin-top:6px}
   .pro .pro-chips{gap:4px}
   .pro .pro-azioni .btn.primary{flex:1}
 }

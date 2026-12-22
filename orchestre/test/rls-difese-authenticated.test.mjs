@@ -241,20 +241,21 @@ run("B14: una richiesta ai tecnici può puntare solo a un progetto e a un contat
 run("B5: il link del professionista rifiuta virgolette, apici, < e >; un https normale passa", async () => {
   const c = "9900" + (Date.now() % 90 + 10);
   await sql(`insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values ('${c}', 'Comune di prova', 'ZZ', 'Regione di prova', 45.5, 12.0) on conflict (istat) do nothing;`).catch(() => {});
-  const scheda = (uid, link) => ({ user_id: uid, nome_mostrato: "Prova Link", ruoli: ["fonico_sala"], comune_istat: c, raggio_km: 100, maggiorenne: true, consenso_versione: "2026-12-bozza", link });
+  /* 0105: da API un account crea la scheda solo con la raccolta aperta, e l'interruttore è uno stato comune a tutti i test (rls-pro.test.mjs lo
+     muove): qui si prova il VINCOLO del link, quindi si inserisce lato server (psql), dove il trigger della raccolta non interviene. */
+  const lit = (t) => "'" + String(t).replace(/'/g, "''") + "'";
+  const ins = (uid, link) => psql(`insert into public.pro_profili (user_id, nome_mostrato, ruoli, comune_istat, raggio_km, maggiorenne, consenso_versione, link)
+    values ('${uid}', 'Prova Link', array['fonico_sala'], '${c}', 100, true, '2026-12-bozza', ${lit(link)})`);
   const veri = await sql(`select json_agg(link) from (values ('https://esempio.example.invalid/a?b=1'), ('https://x.example.invalid/pagina')) v(link);`);
   assert.equal(veri.length, 2);
-  await sql(`update public.pro_config set raccolta_aperta = true where id;`).catch(() => {});   /* 0105: di serie la raccolta è spenta e il trigger rifiuta ogni creazione */
   const a = await account("prolink", s);
-  const r0 = await rest(env, a.tok, "pro_profili", { method: "POST", body: scheda(a.uid, 'https://x.example.invalid/a"onmouseover="x') });
-  assert.ok(!r0.ok && /pro_link_chk|23514/.test(JSON.stringify(r0.d)), "virgolette: " + JSON.stringify(r0.d).slice(0, 160));
-  for (const male of ["https://x.example.invalid/<b>", "https://x.example.invalid/'a", "https://x.example.invalid/a>", "https://x.example.invalid/a b"]) {
-    const r = await rest(env, a.tok, "pro_profili", { method: "POST", body: scheda(a.uid, male) });
-    assert.ok(!r.ok && /pro_link_chk|23514/.test(JSON.stringify(r.d)), male + " → " + JSON.stringify(r.d).slice(0, 160));
+  for (const male of ['https://x.example.invalid/a"onmouseover="x', "https://x.example.invalid/<b>", "https://x.example.invalid/'a", "https://x.example.invalid/a>", "https://x.example.invalid/a b"]) {
+    const r = await ins(a.uid, male);
+    assert.ok(r.code !== 0 && /pro_link_chk/.test(r.err), male + " → " + String(r.err).slice(0, 160));
   }
-  const buono = await rest(env, a.tok, "pro_profili", { method: "POST", body: scheda(a.uid, "https://x.example.invalid/pagina?q=1&r=2") });
-  assert.ok(buono.ok, "link normale: " + JSON.stringify(buono.d).slice(0, 200));
-  await sql(`delete from public.pro_profili where user_id = '${a.uid}'; delete from public.geo_comuni where istat = '${c}'; update public.pro_config set raccolta_aperta = false where id;`).catch(() => {});
+  const buono = await ins(a.uid, "https://x.example.invalid/pagina?q=1&r=2");
+  assert.equal(buono.code, 0, "link normale: " + String(buono.err).slice(0, 200));
+  await sql(`delete from public.pro_profili where user_id = '${a.uid}'; delete from public.geo_comuni where istat = '${c}'`).catch(() => {});
 });
 
 /* ───────────────────────────────────────────────────────────────────────── B9 — bgl_ts */

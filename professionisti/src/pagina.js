@@ -196,7 +196,7 @@
   function ridisegnaAnteprima() {
     var box = document.getElementById("pro-anteprima"); if (box) { vuota(box); box.appendChild(cardAnteprima()); }
     var st = document.getElementById("pro-stato");
-    if (st) { st.textContent = V.rigaStato(S.f, comuneScelto(), !!S.mia); st.setAttribute("data-on", S.mia && !S.f.inPausa ? "true" : "false"); }
+    if (st) { st.textContent = V.rigaStato(S.f, comuneScelto(), !!S.mia); st.setAttribute("data-on", S.mia && !S.f.inPausa ? "true" : "false"); st.setAttribute("data-pub", S.mia ? "true" : "false"); }
     var cnt = document.getElementById("pro-conta"); if (cnt) cnt.textContent = V.lungh(S.f.descrizione) + " / " + R.MAX_DESCRIZIONE;
     var er = document.getElementById("pro-err-descr"), v = V.valida(S.f).errori;
     if (er) { er.textContent = v.descrizione || ""; er.hidden = !v.descrizione; }
@@ -227,7 +227,7 @@
   }
 
   function passo2() {
-    var descr = h("textarea", { id: "pro-descr", rows: "3", maxlength: String(R.MAX_DESCRIZIONE + 40), placeholder: "Es.: fonico di sala e di palco, 12 anni tra teatri e piazze." }, []);
+    var descr = h("textarea", { id: "pro-descr", rows: "2", maxlength: String(R.MAX_DESCRIZIONE + 40), placeholder: "Es.: fonico di sala e di palco, 12 anni tra teatri e piazze." }, []);
     descr.value = S.f.descrizione;
     descr.addEventListener("input", function () { S.f.descrizione = descr.value; aggiorna(); });
     var c18 = h("input", { type: "checkbox", id: "pro-18" }); c18.checked = !!S.f.maggiorenne;
@@ -250,7 +250,7 @@
       h("details", { class: "pro-altre" }, [h("summary", { text: "Altre opzioni" }),
         h("div", { class: "pro-campo", style: "margin-top:8px" }, [h("label", { for: "pro-link" }, [h("span", { text: "Sito o pagina" }), h("span", { class: "nota", text: "facoltativo" })]), link, h("p", { class: "errore", id: "pro-err-link", hidden: true })]),
         h("div", { class: "pro-check" }, [pausa, h("label", { for: "pro-pausa", text: "In pausa: non compari, la scheda resta." })])]),
-      h("p", { class: "pro-stato", id: "pro-stato", "data-on": "false", text: V.rigaStato(S.f, comuneScelto(), !!S.mia) }),
+      h("p", { class: "pro-stato", id: "pro-stato", "data-on": "false", "data-pub": "false", text: V.rigaStato(S.f, comuneScelto(), !!S.mia) }),
       S.stato && !S.stato.ricerca ? avvisoInizio("La ricerca si apre quando in una zona ci sono abbastanza persone. Te lo diciamo qui, senza mandarti mail.") : null,
       h("div", { class: "pro-azioni" }, [
         h("button", { class: "btn secondario solo-tel", type: "button", text: "Indietro", onclick: function () { vaiPasso(1); } }),
