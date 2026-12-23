@@ -227,5 +227,11 @@ export function generaTipiMcp(codiceApp) {
     tipi[k] = v;
   }
   ci.state.items.length = 0;
+  /* U2 (23/12/2026): nome inglese preso dal dizionario dell'app per i documenti (DOC_EN_TIPI, src/documento-estero-en.js): nessuna traduzione inventata, se manca niente campo */
+  const en = ci.DOC_EN_TIPI || {};
+  for (const k of Object.keys(tipi)) {
+    const n = en[k] && typeof en[k].nome === "string" ? en[k].nome.trim() : "";
+    if (n) tipi[k] = { ...tipi[k], nome_en: n };
+  }
   return JSON.stringify({ _generato: "node build.mjs (scripts/mcp-tipi.mjs): non modificare a mano", tipi }, null, 1) + "\n";
 }

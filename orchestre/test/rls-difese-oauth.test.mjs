@@ -6,7 +6,7 @@
    cancello, farebbe fallire questo test. Utenti @example.invalid, dati finti. */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -24,6 +24,13 @@ function firma(uid, extra = {}) {
   return `${h}.${p}.${createHmac("sha256", env.JWT_SECRET).update(h + "." + p).digest("base64url")}`;
 }
 const oauth = (uid, extra = {}) => firma(uid, { client_id: "client-finto-claude", ...extra });
+/* U1 (0107): il token OAuth vero porta `session_id`, e le RPC pretendono che la sessione esista ancora in auth.sessions (revoca immediata). Qui la sessione si crea a mano. */
+async function oauthViva(uid, extra = {}) {
+  const sid = randomUUID();
+  const r = await psql(`insert into auth.sessions (id, user_id, created_at, updated_at) values ('${sid}', '${uid}', now(), now());`);
+  assert.equal(r.code, 0, r.err);
+  return { tok: oauth(uid, { session_id: sid, ...extra }), sid };
+}
 async function api(tok, metodo, percorso, { body, h = {} } = {}) {
   const r = await fetch(env.API_URL + "/rest/v1/" + percorso, {
     method: metodo, headers: { apikey: env.ANON_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json", ...h },
@@ -278,7 +285,7 @@ const R = (tok, f, body) => api(tok, "POST", "rpc/" + f, { body });
 run("O3 (6): le 4 RPC ammesse funzionano con il token OAuth e isolano gli account (A non vede B, `leggi` non fa uscire share_token, contatti, note)", async () => {
   const a = await account("o3-a", s), b = await account("o3-b", s), c = await account("o3-c", s), x = await account("o3-x", s);
   await abilita(a.uid); await abilita(b.uid);                       // c e x NON sono abilitati
-  const ta = oauth(a.uid), tb = oauth(b.uid), tc = oauth(c.uid);
+  const ta = (await oauthViva(a.uid)).tok, tb = (await oauthViva(b.uid)).tok, tc = (await oauthViva(c.uid)).tok;
 
   assert.deepEqual([(await R(ta, "mcp_utente_abilitato", {})).d, (await R(tb, "mcp_utente_abilitato", {})).d, (await R(tc, "mcp_utente_abilitato", {})).d], [true, true, false], "abilitato");
   assert.equal((await R(a.tok, "mcp_utente_abilitato", {})).d, true, "la sessione normale può chiedere se è abilitata (è già visibile in mcp_abilitati)");
@@ -346,9 +353,43 @@ run("O3 (6): le 4 RPC ammesse funzionano con il token OAuth e isolano gli accoun
   void x;
 });
 
+run("U1 (0107): REVOCA IMMEDIATA — senza `session_id`, con sessione inesistente, di un altro account o cancellata a metà, le RPC rispondono `sessione_chiusa` e non scrivono né contano nulla", async () => {
+  const a = await account("u1-a", s), b = await account("u1-b", s);
+  await abilita(a.uid); await abilita(b.uid);
+  const chiusa = (r, n) => assert.deepEqual([r.d.ok, r.d.errore], [false, "sessione_chiusa"], n);
+  const tutte = async (tok) => [["crea", await R(tok, "mcp_utente_crea", { p_titolo: "x", p_data: doc() })], ["elenco", await R(tok, "mcp_utente_elenco", {})], ["leggi", await R(tok, "mcp_utente_leggi", { p_id: "00000000-0000-4000-8000-000000000000" })]];
+  // 1. senza session_id (è il token finto di prima)
+  for (const [n, r] of await tutte(oauth(a.uid))) chiusa(r, "senza session_id: " + n);
+  assert.equal((await R(oauth(a.uid), "mcp_utente_abilitato", {})).d, false, "abilitato senza session_id");
+  // 2. session_id che non è un uuid, o uuid inesistente
+  for (const sid of ["non-un-uuid", "", 42, "00000000-0000-4000-8000-000000000000", randomUUID()]) {
+    const t = oauth(a.uid, { session_id: sid });
+    for (const [n, r] of await tutte(t)) chiusa(r, `session_id ${JSON.stringify(sid)}: ${n}`);
+    assert.equal((await R(t, "mcp_utente_abilitato", {})).d, false, `abilitato, session_id ${JSON.stringify(sid)}`);
+  }
+  // 3. la sessione di un ALTRO account
+  const dib = await oauthViva(b.uid);
+  const rubata = oauth(a.uid, { session_id: dib.sid });
+  for (const [n, r] of await tutte(rubata)) chiusa(r, "sessione di B nel token di A: " + n);
+  assert.equal((await R(rubata, "mcp_utente_abilitato", {})).d, false, "abilitato, sessione di B nel token di A");
+  assert.equal(await sql(`select count(*) from public.stageplot_projects where user_id = '${a.uid}';`), 0, "niente scritto");
+  assert.equal(await sql(`select coalesce(sum(n), 0) from public.mcp_uso_utente where user_id = '${a.uid}';`), 0, "niente contato");
+  // 4. sessione viva: funziona; poi cancellata (= revoca da «App collegate»): la chiamata dopo è chiusa
+  const va = await oauthViva(a.uid);
+  assert.equal((await R(va.tok, "mcp_utente_abilitato", {})).d, true);
+  assert.equal((await R(va.tok, "mcp_utente_elenco", {})).d.ok, true, "prima della revoca funziona");
+  assert.equal((await R(va.tok, "mcp_utente_crea", { p_titolo: "Prima della revoca", p_data: doc() })).d.ok, true);
+  await psql(`delete from auth.sessions where id = '${va.sid}';`);
+  assert.equal((await R(va.tok, "mcp_utente_abilitato", {})).d, false, "abilitato dopo la revoca");
+  for (const [n, r] of await tutte(va.tok)) chiusa(r, "dopo la revoca: " + n);
+  assert.equal(await sql(`select count(*) from public.stageplot_projects where user_id = '${a.uid}';`), 1, "dopo la revoca non si scrive");
+  // 5. la sessione di B è rimasta viva: la revoca di A non la tocca
+  assert.equal((await R(dib.tok, "mcp_utente_elenco", {})).d.ok, true);
+});
+
 run("O3 (7): tetto dei 500 progetti e limiti di frequenza (60 al minuto, 2000 nelle 24 ore) valgono anche per il token OAuth", async () => {
   const q = await account("o3-q", s); await abilita(q.uid);
-  const tq = oauth(q.uid);
+  const tq = (await oauthViva(q.uid)).tok;
   const r = await psql(`insert into public.stageplot_projects (user_id, title, data) select '${q.uid}', 'p' || g, '${JSON.stringify(doc())}'::jsonb from generate_series(1, 500) g;`);
   assert.equal(r.code, 0, r.err);
   assert.deepEqual((await R(tq, "mcp_utente_crea", { p_titolo: "Il 501°", p_data: doc() })).d, { ok: false, errore: "troppi_progetti" });
@@ -358,7 +399,7 @@ run("O3 (7): tetto dei 500 progetti e limiti di frequenza (60 al minuto, 2000 ne
 
   // al minuto: si porta il contatore a 60 e la richiesta dopo è la 61ª
   const f = await account("o3-f", s); await abilita(f.uid);
-  const tf = oauth(f.uid);
+  const tf = (await oauthViva(f.uid)).tok;
   let esito;
   for (let tentativo = 0; tentativo < 3; tentativo++) {                // il minuto potrebbe cambiare fra la riga e la chiamata
     await psql(`delete from public.mcp_uso_utente where user_id = '${f.uid}'; insert into public.mcp_uso_utente (user_id, minuto, n) values ('${f.uid}', date_trunc('minute', now()), 60);`);

@@ -1,5 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { eUso, normalizzaProvenienza, validaColpo, validaUso } from "./landing-metrics.ts";
+import { eErrore, eUso, normalizzaProvenienza, validaColpo, validaErrore, validaUso } from "./landing-metrics.ts";
 
 Deno.test("una visita senza bottone è valida", () => {
   const r = validaColpo({ event: "view", ref: "" });
@@ -87,4 +87,49 @@ Deno.test("uso: lingua, dispositivo, account o evento fuori elenco = rifiutati",
   const r = validaUso({ ...base, id: "abc" });
   if (r.ok) assertEquals(Object.keys(r.value).sort(), ["account", "device", "event", "lang"]);
   assertEquals(validaUso(null).ok, false);
+});
+
+const ERR = { event: "errore", tipo: "js_error", build: "5c988d07a1b2", browser: "safari", os: "ios" };
+
+Deno.test("errore: payload valido accettato e riconosciuto", () => {
+  assertEquals(eErrore(ERR), true);
+  assertEquals(eUso(ERR), false);
+  const r = validaErrore(ERR);
+  assertEquals(r.ok, true);
+  if (r.ok) assertEquals(r.value, { tipo: "js_error", build: "5c988d07a1b2", browser: "safari", os: "ios" });
+});
+
+Deno.test("errore: tutti i sei tipi dell'elenco chiuso passano", () => {
+  for (const tipo of ["js_error", "promise", "salvataggio_fallito", "librerie_pdf", "png", "quota_locale"]) {
+    assertEquals(validaErrore({ ...ERR, tipo }).ok, true, tipo);
+  }
+});
+
+Deno.test("errore: tipo, browser, sistema fuori elenco rifiutati", () => {
+  assertEquals(validaErrore({ ...ERR, tipo: "TypeError: x is undefined" }).ok, false);
+  assertEquals(validaErrore({ ...ERR, browser: "Mozilla/5.0 (iPhone)" }).ok, false);
+  assertEquals(validaErrore({ ...ERR, os: "ios 16.4" }).ok, false);
+  assertEquals(validaErrore({ ...ERR, tipo: undefined }).ok, false);
+});
+
+Deno.test("errore: la build è solo esadecimale corto, mai testo libero", () => {
+  assertEquals(validaErrore({ ...ERR, build: "dev" }).ok, false);
+  assertEquals(validaErrore({ ...ERR, build: "https://x.it/?a=1" }).ok, false);
+  assertEquals(validaErrore({ ...ERR, build: "5c988d" }).ok, false);          // troppo corta
+  assertEquals(validaErrore({ ...ERR, build: "5c988d07a1b2c" }).ok, false);   // troppo lunga
+  assertEquals(validaErrore({ ...ERR, build: "5C988D07A1B2" }).ok, false);    // maiuscole: il commit è minuscolo
+});
+
+Deno.test("errore: campi extra con testo (messaggio, url) non entrano nel valore", () => {
+  const r = validaErrore({ ...ERR, message: "Cannot read x", url: "https://stageplot.it/app/?p=1", progetto: "Valdagno" });
+  assertEquals(r.ok, true);
+  if (r.ok) assertEquals(Object.keys(r.value).sort(), ["browser", "build", "os", "tipo"]);
+});
+
+Deno.test("errore: payload non oggetto o evento sbagliato rifiutati", () => {
+  assertEquals(validaErrore(null).ok, false);
+  assertEquals(validaErrore("errore").ok, false);
+  assertEquals(validaErrore({ ...ERR, event: "view" }).ok, false);
+  assertEquals(eErrore({ event: "view" }), false);
+  assertEquals(eErrore(null), false);
 });
