@@ -140,7 +140,7 @@ console.log("== versione superata");
   const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 90000 }), p.click("#viewPdf")]); const f = join(TMP, "superata.pdf"); await dl.saveAs(f);
   ok(/Superata/.test(dl.suggestedFilename()), "il nome file dice «Superata»: " + dl.suggestedFilename());
   ok(/v3 · \d{2}\/\d{2}\/\d{4} · Superata/.test(tuttoTesto(f)), "il piè dice «v3 · data · Superata»");
-  ok(new RegExp("del " + new Date().toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric" }).replace(/\//g, "-")).test(dl.suggestedFilename()), "la data è quella di generazione, come per ogni PDF");
+  ok(new RegExp("del " + new Date().toLocaleDateString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", year: "numeric" }).replace(/\//g, "-")).test(dl.suggestedFilename()), "la data è quella di generazione, come per ogni PDF");
   const [dl2] = await Promise.all([p.waitForEvent("download", { timeout: 90000 }), p.click("#viewPdf")]); await dl2.saveAs(join(TMP, "s2.pdf"));
   const flag = await p.evaluate(() => window.__pdfLinkSuperata);
   ok(flag === false, "dopo il download il marchio «Superata» è spento (non resta addosso al documento)");
