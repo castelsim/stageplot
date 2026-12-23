@@ -27,7 +27,7 @@ import { type Conteggi, controlla, type Controllo, type ElDoc, type InputControl
 export const MAX_CORPO = 256 * 1024;
 export const ORIGINI_AMMESSE = ["https://claude.ai", "https://claude.com", "https://stageplot.it"];
 const FORMA_CHIAVE = /^spk_[0-9a-f]{64}$/;
-export const VERSIONE_SERVER = "1.1.0";
+export const VERSIONE_SERVER = "1.1.1";
 /** U2: il campo `instructions` dell'inizializzazione MCP (inglese, ≤ 1.200 caratteri) */
 export const ISTRUZIONI = "stageplot.it draws stage plots (to-scale stage floor plans: musicians, instruments, microphones, monitors, risers) and opens them in an online editor where the user checks, edits and exports a PDF. " +
   "Tool and field names are Italian; descriptions are English. Suggested flow: (1) tipi_elemento, with `cerca` = English or Italian words, comma-separated for several instruments, to get valid element keys; " +
@@ -42,9 +42,9 @@ export type EsitoElenco = {
   progetti?: { id?: unknown; titolo?: unknown; aggiornato_il?: unknown; creato_il?: unknown; bloccato?: unknown }[];
 };
 export type EsitoLeggi = {
-  ok?: boolean; errore?: string; id?: unknown; titolo?: unknown; aggiornato_il?: unknown; bloccato?: unknown;
+  ok?: boolean; errore?: string; id?: unknown; titolo?: unknown; aggiornato_il?: unknown; bloccato?: unknown; attiva?: unknown;
   scene?: {
-    id?: unknown; nome?: unknown; palco?: { w?: unknown; d?: unknown }; elementi_totali?: unknown;
+    id?: unknown; nome?: unknown; alternativa?: unknown; palco?: { w?: unknown; d?: unknown }; elementi_totali?: unknown;
     elementi?: Record<string, unknown>[];
   }[];
 };
@@ -170,6 +170,12 @@ function ingressoDaDocumento(doc: Documento, atteso?: Conteggi): InputControllo 
   return { palco: { w: st.stage.w, d: st.stage.d }, items: st.items, atteso, modo: "nuovo" };
 }
 /** un progetto letto dall'account (RPC di L2): solo i campi che l'RPC dà; le altezze delle pedane non ci sono */
+/** indice della scena aperta nell'editor all'ultimo salvataggio (id con forma valida e presente tra le scene); altrimenti -1 */
+function indiceScenaAttiva(r: EsitoLeggi): number {
+  if (typeof r.attiva !== "string" || !ID_SCENA.test(r.attiva) || !Array.isArray(r.scene)) return -1;
+  return r.scene.findIndex((s) => s?.id === r.attiva);
+}
+
 function ingressoDaLettura(sc: NonNullable<EsitoLeggi["scene"]>[number]): InputControllo {
   const lista = (Array.isArray(sc?.elementi) ? sc.elementi : []).slice(0, LIMITI.elementi);
   const totali = typeof sc?.elementi_totali === "number" ? sc.elementi_totali : lista.length;
@@ -292,7 +298,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       palco: z.object({ w: z.number().describe("width in cm"), d: z.number().describe("depth in cm") }).optional().describe(`stage size; 1200×800 if missing`),
       atteso: atteso.optional(),
       id: z.string().optional().describe("id of a project in your account, from elenco_progetti (uuid format; alternative to elementi)"),
-      scena: z.number().int().min(0).max(19).optional().describe("with id: scene number to check, from 0 (default: the first)"),
+      scena: z.number().int().min(0).max(19).optional().describe("with id: scene number to check, from 0 (default: the active scene, the one open in the editor at the last save; the first if unknown)"),
     }),
     annotations: { title: "Check a layout", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, async ({ elementi, palco, atteso: conti, id, scena }) => {
@@ -313,11 +319,12 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       return errore("The service is not responding right now: try again shortly.");
     }
     if (r?.ok !== true || !Array.isArray(r.scene) || typeof r.id !== "string") return erroreRpc(r, segnali, "Reading is not available.", accesso);
-    const sc = r.scene[scena ?? 0];
+    const usata = scena ?? Math.max(0, indiceScenaAttiva(r));
+    const sc = r.scene[usata];
     if (!sc) return errore(`Scene not found: the project has ${r.scene.length} scenes (numbered from 0).`);
     let esito: Controllo;
     try { esito = (deps.controlla ?? controlla)({ ...ingressoDaLettura(sc), atteso: conti }); } catch (e) { return erroreControllo(deps, e); }
-    return testo({ id: r.id, link: linkProgetto(r.id), scena: scena ?? 0, scene_totali: r.scene.length, ...esito });
+    return testo({ id: r.id, link: linkProgetto(r.id), scena: usata, scene_totali: r.scene.length, ...esito });
   });
 
   server.registerTool("elenco_progetti", {
@@ -347,7 +354,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
   server.registerTool("leggi_progetto", {
     title: "Read a project",
     description: `Reads a project ${dellAccount}: stage (\`palco\`), scenes (\`scene\`) and elements (\`tipo\` = type, \`dati_utente.etichetta\` = label, position x/y, rotation rot and sizes w/d in cm; ids \"i1\"…\"iN\" are the same ids used by controlla_disposizione), ` +
-      "plus `aggiornato_il` (updated at). Never contacts, notes, floor plan, channels or sharing links. At most 20 scenes and " +
+      "plus `aggiornato_il` (updated at) and `scena_attiva` (the scene that was open in the editor at the last save: `indice` = its position counted from 0, `dati_utente.nome` = its name; if unknown, the first scene with a `nota`); a scene may carry `dati_utente.alternativa` (the user's name for that alternative). Never contacts, notes, floor plan, channels or sharing links. At most 20 scenes and " +
       "300 elements per scene (`elementi_totali` says how many there are). Read-only. " + AVVISO_DATI,
     inputSchema: z.object({ id: z.string().describe("project id, from elenco_progetti (uuid format)") }),
     annotations: { title: "Read a project", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -384,12 +391,20 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
         palco: sc?.palco ? compatta({ w: numero(sc.palco.w), d: numero(sc.palco.d) }) : undefined,
         elementi_totali: numero(sc?.elementi_totali) ?? elementi.length,
         elementi,
-        dati_utente: compatta({ nome: pulito(sc?.nome, 80), id_originale: sidAltro || undefined }),
+        dati_utente: compatta({ nome: pulito(sc?.nome, 80), alternativa: pulito(sc?.alternativa, 80) || undefined, id_originale: sidAltro || undefined }),
       });
+    });
+    const ia = indiceScenaAttiva(r);
+    const ind = Math.max(0, ia);
+    const scenaAttiva = scene.length === 0 ? undefined : compatta({
+      indice: ind,
+      id: ia >= 0 ? (r.scene![ia]?.id as string) : undefined,
+      dati_utente: compatta({ nome: pulito(r.scene![ind]?.nome, 80) }),
+      nota: ia >= 0 ? undefined : "active scene unknown: first scene",
     });
     return testo({
       avviso: AVVISO_DATI, id: r.id, link: linkProgetto(r.id), aggiornato_il: typeof r.aggiornato_il === "string" ? r.aggiornato_il : undefined,
-      bloccato: booleano(r.bloccato), scene, dati_utente: { titolo: pulito(r.titolo, LIMITI.titolo) },
+      bloccato: booleano(r.bloccato), scena_attiva: scenaAttiva, scene, dati_utente: { titolo: pulito(r.titolo, LIMITI.titolo) },
     });
   });
 
