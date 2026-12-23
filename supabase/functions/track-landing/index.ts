@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
   try {
     const payload = await req.json().catch(() => null);
     // Due famiglie, stesso cancello: i colpi della landing e le misure d'uso dell'editor (0093).
-    const err = eErrore(payload);   // terza famiglia (0106): errori del browser, solo parole da elenco chiuso
+    const err = eErrore(payload);   // terza famiglia (0108): errori del browser, solo parole da elenco chiuso
     const ve = err ? validaErrore(payload) : null;
     const uso = !err && eUso(payload);
     const vu = uso ? validaUso(payload) : null;
@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
     }
 
     if (ve && ve.ok) {
-      // se la migration 0106 non è ancora applicata l'RPC non esiste: si registra l'errore e si esce 204
+      // se la migration 0108 non è ancora applicata l'RPC non esiste: si registra l'errore e si esce 204
       const { error } = await supabase.rpc("errore_counter_hit", {
         p_tipo: ve.value.tipo,
         p_build: ve.value.build,

@@ -1,4 +1,4 @@
--- 0106 · Contatori anonimi degli errori del browser (22/12/2026, lotto 3 della revisione di qualità, A5-01).
+-- 0108 · Contatori anonimi degli errori del browser (22/12/2026, lotto 3 della revisione di qualità, A5-01).
 -- File preparato: NON applicato. Lo lancia Simone (`supabase db push --linked --dry-run` prima, poi senza `--dry-run`),
 -- poi il deploy `supabase functions deploy track-landing --project-ref vsodplqkuvnsdiikvmjb --use-api`.
 -- Ordine: PRIMA questa migrazione, POI la funzione, POI il sito (altrimenti i colpi escono 204 e si perdono, senza danno).

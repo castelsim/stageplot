@@ -117,7 +117,7 @@ export function validaUso(payload: unknown): { ok: true; value: ColpoUso } | { o
 // Contatori anonimi degli errori del browser (22/12/2026, lotto 3 della revisione di qualità, A5-01).
 // Stessa regola: dal client entrano solo parole di un elenco chiuso. NIENTE testo dell'errore, URL o dati del progetto.
 // Contatore giornaliero per tipo × build × famiglia di browser × sistema. Chi aggiunge un valore tocca anche il CHECK
-// (migration 0106) e la tabella `ERRORE_*` in index.template.html.
+// (migration 0108) e la tabella `ERRORE_*` in index.template.html.
 
 export const TIPI_ERRORE = ["js_error", "promise", "salvataggio_fallito", "librerie_pdf", "png", "quota_locale"] as const;
 export const BROWSER_ERRORE = ["chrome", "safari", "firefox", "edge", "samsung", "altro"] as const;

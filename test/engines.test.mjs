@@ -43396,7 +43396,7 @@ t("fogli L2 (rilettura): ordine lungo una truss ruotata, fasce di y, nomi doppi,
 /* ===== Contatori anonimi degli errori (22/12/2026, lotto 3 qualità, A5-01) ===== */
 {
   const appSrc = readFileSync(join(root, "app.js"), "utf8");
-  const migE = readFileSync(join(root, "supabase/migrations/0106_errori_counters.sql"), "utf8");
+  const migE = readFileSync(join(root, "supabase/migrations/0108_errori_counters.sql"), "utf8");
   const tsE = readFileSync(join(root, "supabase/functions/_shared/landing-metrics.ts"), "utf8");
   const BUILD = "5c988d07a1b2c3d4e5f6";
   const UA_IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 16_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.4 Mobile/15E148 Safari/604.1";
