@@ -8268,8 +8268,10 @@ function classificaErroreCloud(err, status){
   if(/stageplot_projects_data_max/.test(testo)) return {definitivo:true, chiave:"troppoGrande"};
   if(/stageplot_projects_venue_max/.test(testo)) return {definitivo:true, chiave:"planimetriaGrande"};
   if(st===413) return {definitivo:true, chiave:"troppoGrande"};
-  if(code==="42501" || st===403) return {definitivo:true, chiave:"permesso"};
-  if(/^2[23]/.test(code)) return {definitivo:true, chiave:"rifiuto"};   /* dati non validi (22…), vincoli violati (23…: check, chiave, not null) */
+  /* le regole sul `code` valgono solo con una RISPOSTA del server (st>0): senza risposta (st=0: rete, timeout) il `code` può essere quello di una DOMException del browser
+     (22 = QuotaExceeded, 23 = Timeout) e non un SQLSTATE: farebbe passare un guasto passeggero per un rifiuto definitivo, senza più ritenti */
+  if(st===403 || (st>0 && code==="42501")) return {definitivo:true, chiave:"permesso"};
+  if(st>0 && /^2[23]/.test(code)) return {definitivo:true, chiave:"rifiuto"};   /* dati non validi (22…), vincoli violati (23…: check, chiave, not null) */
   if(st>=400 && st<500 && st!==401 && st!==408 && st!==425 && st!==429) return {definitivo:true, chiave:"rifiuto"};
   return {definitivo:false, chiave:null};
 }
@@ -54866,7 +54868,7 @@ function maybeAskStageSize(explicit){
         window.__bootCloudSig=snapshotContentSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
         segnaCloudCanon(contenutoCanonico(snapshotData,snapshotImgSig));
         window.__cloudRifiuto=null; window.__cloudRifiutoToast=null;
-        if(wasInsert) _insertPendente=null;   /* l'id è ormai quello del progetto */
+        if(wasInsert){ _insertPendente=null; window.__bootInsert=null; }   /* l'id è ormai quello del progetto: né l'id in memoria né quello letto dallo slot si riusano più */
         persistLocalState();   /* riallinea stato+aggancio solo se la risposta appartiene ancora al documento aperto */
       }
       if(wasInsert && stillCurrent) window.__sendEvent({event:"cloud_first_save",props:{}});
@@ -54893,16 +54895,16 @@ function maybeAskStageSize(explicit){
           if(wasInsert && newId && r.error.code==="23505"){
             /* A1-06: l'id è già nel cloud = il nostro INSERT di prima è andato a buon fine e la risposta si è persa. La riga è dell'account (RLS):
                se ha lo stesso contenuto è fatta; se nel frattempo il documento è cambiato si adotta la riga e si aggiorna (UPDATE con la sua revisione). */
-            sb.from("stageplot_projects").select("id,updated_at,deleted_at,data,venue_image,title,is_locked").eq("id",newId).maybeSingle().then(function(chk){
+            sb.from("stageplot_projects").select("id,updated_at,deleted_at,data,venue_image,title,is_locked").eq("id",newId).eq("user_id",targetUserId).maybeSingle().then(function(chk){
               if(!authStill(targetUserId,targetAuth)){ done(null); return; }
               if(cloudCurrentId!==targetId || (window.__docEpoch||0)!==saveEpoch){ done(null); return; }
               if(!chk || chk.error){ fail("Salvataggio non riuscito. Verifica la connessione."); return; }
-              if(!chk.data || !chk.data.id){ _insertPendente=null; fail("Salvataggio non riuscito. Riprovo."); return; }   /* id non nostro (impossibile in pratica): un id nuovo al prossimo tentativo */
+              if(!chk.data || !chk.data.id){ _insertPendente=null; window.__bootInsert=null; fail("Salvataggio non riuscito. Riprovo."); return; }   /* id non nostro (impossibile in pratica): un id NUOVO al prossimo tentativo, anche se veniva dallo slot (altrimenti si ripeterebbe all'infinito) */
               var cl=classificaRigaOnline(chk.data, contenutoCanonico(snapshotData,snapshotImgSig), snapshotTitle);
               if(cl.esito==="stesso"){ esitoOk({data:{id:newId, updated_at:chk.data.updated_at}}); return; }
               if((riprese||0)>=2){ fail("Salvataggio non riuscito. Riprovo."); return; }
               cloudCurrentId=newId; setRev(chk.data.updated_at); setCloudImgSig(null);   /* la riga c'è: da qui è un UPDATE, e la planimetria si riscrive */
-              _insertPendente=null; persistLocalState(); ricorri((riprese||0)+1);
+              _insertPendente=null; window.__bootInsert=null; persistLocalState(); ricorri((riprese||0)+1);
             }, function(){ if(authStill(targetUserId,targetAuth)) fail("Salvataggio non riuscito. Verifica la connessione."); else done(null); });
             return;
           }
@@ -54926,6 +54928,9 @@ function maybeAskStageSize(explicit){
                   if(!silent) { toast("✓ Salvato online."); loadProjects(); }
                   done(targetId); return;
                 }
+                /* risposta TARDIVA: il guardiano ha già chiuso questo tentativo e un tentativo dopo può aver scritto (la sua risposta magari è ancora in volo). Il confronto qui sotto
+                   è col documento di ALLORA: dichiarerebbe un falso conflitto sul lavoro appena salvato, o rilancerebbe una scrittura fuori dal blocco. Non decide più niente: il tentativo dopo rilegge da sé. */
+                if(finished) return;
                 if(cl.esito==="metadati" && (riprese||0)<2){   /* cambiati solo titolo/lucchetto/link: si riparte dalla revisione nuova */
                   setRev(chk.data.updated_at);
                   if(cl.titoloNuovo!=null) applicaTitoloEsterno(cl.titoloNuovo);
