@@ -34,7 +34,7 @@
         var a=d.createElement("a"); a.setAttribute("href","mailto:info@stageplot.it"); a.style.cssText="color:#92400e;font-weight:700"; a.textContent="info@stageplot.it"; p.appendChild(a);
         b.appendChild(p);
       }
-      var x=d.createElement("button"); x.setAttribute("type","button"); x.setAttribute("aria-label","Chiudi / Close"); x.textContent="\u2715";
+      var x=d.createElement("button"); x.setAttribute("type","button"); x.setAttribute("aria-label","Chiudi / Close"); x.textContent="\u00d7";   /* il segno × (U+00D7) e non la croce U+2715: su Safari iOS quella è un riquadro con «?» (rilettura 377) */
       x.style.cssText="position:absolute;top:6px;right:8px;width:32px;height:32px;border:0;background:transparent;font-size:24px;line-height:1;cursor:pointer;color:#92400e";
       x.onclick=function(){ nascondi(); };
       b.appendChild(x);
@@ -70,7 +70,7 @@
      due release nello stesso giorno restano distinguibili in telemetria e supporto. In locale/dev
      resta il placeholder. La sentinella del VALORE è distinta dall'identificatore window.__BUILD_ID__
      così il sed della CI non tocca il nome della variabile. -->
-<script>window.__APP_VERSION__="2026.12.22";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
+<script>window.__APP_VERSION__="2026.12.23";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
 <script>/* Handler globale errori (audit R1): un'eccezione non gestita non deve lasciare l'UI muta.
   Log in console + un avviso discreto (throttled), rassicurando che il lavoro non è andato perso.
   Ignora il rumore: "Script error." cross-origin ed errori di caricamento risorse (img/script/link). */
@@ -2373,6 +2373,7 @@ svg.names-hidden .orc-name{display:none}
     body.dark #mDock{background:#1b2327;border-top-color:#2c3a3f}
     body.dark #mDock button:first-child{color:var(--accent-bright)}
     body:has(#svg.dragging) #mDock{transform:translateY(120%);transition:transform 160ms var(--ease)}
+    body.svg-drag #mDock{transform:translateY(120%);transition:transform 160ms var(--ease)}   /* A6-05: senza :has(), la classe la mette il JS (osservatore su #svg) */
     /* menu-sheet a un livello (aperto da dock "Menu" o ⋯) */
     /* Il menu è un elenco a gruppi su fondo neutro, e SCORRE (13/09): la maniglia per buttarlo giù è
        la striscia in cima (`.sheet-hand`), non più lo pseudo-elemento — trascinare le righe scorre. */
@@ -2718,7 +2719,10 @@ body.miczone-lock #layMicZones{ pointer-events:none; }
 #lockBar[hidden] { display: none; }
 /* 17/12 (Simone, iPhone): la barra sta SOPRA il pannello dell'editor (mPeek z 31) ma SOTTO ogni finestra (.modal 50, «I tuoi progetti» 200, channel list 300)
    e sparisce mentre «I tuoi progetti» è aperta: a 211 copriva il menu «⋯» e le righe. */
-body:has(#cloudModal[style*="flex"]) #lockBar, body.cl-open #lockBar { display: none; }
+body:has(#cloudModal[style*="flex"]) #lockBar { display: none; }
+/* A6-05 (23/12/2026): senza :has() (Firefox < 121, Safari < 15.4, Chrome < 105) un selettore sconosciuto invalida TUTTA la regola, anche il selettore buono:
+   per questo le due regole sono separate. body.cloud-aperto la mette onOpen/onClose delle finestre; body.cl-open è la channel list a schermo intero. */
+body.cl-open #lockBar, body.cloud-aperto #lockBar { display: none; }
 #lockBar svg { width: 15px; height: 15px; flex: 0 0 auto; }
 #lockBar .lb-msg { display: inline-flex; align-items: center; white-space: nowrap; }
 #lockBar b { font-weight: 700; margin-right: .3em; }   /* 17/12: nel flex lo spazio fra «bloccato» e «—» spariva */
@@ -2851,9 +2855,14 @@ body.viewmode.consult-viewer.cl-view #props #chanlist{ display:block; max-width:
 #variantMenu .mi:disabled,#variantMenu .mi[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
 /* Versione chiusa (Inviata / Approvata / Superata): la scena si guarda e si ristampa, non si tocca. Il banner sta sopra il palco, senza spostare niente. */
 #verBanner{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:30;box-sizing:border-box;max-width:min(94%,760px);display:flex;align-items:center;gap:10px;flex-wrap:wrap;
-  padding:7px 12px;border:1px solid #d97706;border-radius:10px;background:color-mix(in srgb,#d97706 13%,var(--surface));color:var(--text);font-size:13px;line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+  padding:7px 12px;border:1px solid #d97706;border-radius:10px;background:var(--surface);color:var(--text);font-size:13px;line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 #verBanner[hidden]{display:none}
-#verBanner[data-stato="superato"]{border-color:#94a3b8;background:color-mix(in srgb,#94a3b8 12%,var(--surface))}   /* L2b: Superata = grigio quieto, non arancione */
+#verBanner[data-stato="superato"]{border-color:#94a3b8}
+/* A6-04 (23/12/2026): color-mix() sta in @supports. Un ripiego scritto PRIMA non basta: una dichiarazione che contiene var() è valida al parsing e, se il browser non conosce color-mix(), diventa «unset» (sfondo trasparente) senza ripiegare sulla riga prima. Safari < 16.2, Chrome < 111, Firefox < 113 restano con lo sfondo pieno (var(--surface)). */
+@supports (background:color-mix(in srgb,#000 50%,#fff)){
+  #verBanner{background:color-mix(in srgb,#d97706 13%,var(--surface))}
+  #verBanner[data-stato="superato"]{background:color-mix(in srgb,#94a3b8 12%,var(--surface))}
+}   /* L2b: Superata = grigio quieto, non arancione */
 #verBanner[data-stato="superato"] .vb-dot{background:#94a3b8}
 #verBanner .vb-dot{width:9px;height:9px;border-radius:50%;background:#d97706;flex:0 0 auto}
 #verBanner .vb-testo{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1 1 220px}
@@ -4474,6 +4483,7 @@ body.dark .cfm-ico.neutro{background:#12333a;color:#7dd3c8}
 }
 @media (max-width:880px){
   body:has(.modal:not([hidden])) #cloudToast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}
+  body.modal-aperta #cloudToast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}   /* A6-05: ripiego senza :has() (classe messa da onOpen/onClose) */
 }
 
 /* L0.2 · Produzione di questo progetto (16/11/2026): sezione chiusa di serie nella finestra Produzione */
@@ -4711,7 +4721,8 @@ body.cb-ro #props #cambiSec .sc-add{display:none}
 body.cb-ro .cb-row input{opacity:.8}
 /* Il palco «dopo il cambio N»: lo stesso palco temporaneo di «Crea elemento», ma col palco vero. Banner in alto, sul palco, come quello delle versioni chiuse. */
 #cambioBanner{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:32;box-sizing:border-box;max-width:min(94%,760px);display:flex;align-items:center;gap:10px;flex-wrap:wrap;
-  padding:7px 12px;border:1px solid var(--accent);border-radius:10px;background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--text);font-size:13px;line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.14)}
+  padding:7px 12px;border:1px solid var(--accent);border-radius:10px;background:var(--surface);color:var(--text);font-size:13px;line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.14)}
+@supports (background:color-mix(in srgb,#000 50%,#fff)){ #cambioBanner{background:color-mix(in srgb,var(--accent) 12%,var(--surface))} }   /* A6-04: vedi #verBanner */
 #cambioBanner[hidden]{display:none}
 #cambioBanner .vb-dot{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:0 0 auto}
 #cambioBanner .vb-testo{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1 1 220px}
