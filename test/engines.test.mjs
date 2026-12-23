@@ -115,6 +115,7 @@ function reset() {
   delete A.state.ordineAuto;   /* ordine automatico per profondità (20/12/2026): esiste solo nei progetti nuovi; chi lo prova lo accende (ordineAuto=true) */
   delete A.state.dv;   /* default di serie (13/12/2026): esiste solo nei progetti nuovi; i test partono dal comportamento «vecchio» e chi prova la serie lo accende (dv=1) */
   delete A.state.versione;   /* versione del documento (12/11): campo che esiste solo se impostata; un test che la imposta non deve lasciarla ai successivi */
+  delete A.state.funzioniAutore; A.__linkProgetto = false;   /* scelta dell'autore sulle funzioni avanzate (23/12/2026): esiste solo se qualcuna era accesa; un test che la scrive non deve lasciarla ai successivi */
   delete A.state.customModels;   /* modelli dell'elemento personalizzato (13/10): dal primo Salva di un elemento nuovo nasce anche il modello (Ruling 17), e un test che salva non deve lasciarli ai successivi */
   A.state.stage = { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] };   /* palco default: base per isFreshBlankProject */
   /* cab.home va azzerato come le luci e lookDefault: dal 02/09 un test puo' CREARE il punto
@@ -660,7 +661,7 @@ t("conteggi di musicisti, sedute e leggii: OGNI tipo di musicista del catalogo, 
 });
 t("Esporta a funzioni avanzate spente: solo il palco, niente scelta, niente avviso channel list, niente pacchetto/CSV/formati (14/12)", () => {
   /* decisione di Simone 14/12 20:33. Criterio unico: funzExportTecnico() = «Liste tecniche» o «Esporta avanzato» accesa (JS e CSS dicono lo stesso). */
-  ok(/function funzExportTecnico\(\)\{ return typeof funzOn==="function" \? \(funzOn\("liste"\) \|\| funzOn\("esporta"\)\) : true; \}/.test(appjs), "c'è il criterio unico");
+  ok(/function funzExportTecnico\(\)\{ return funzDelDocumento\("liste"\) \|\| funzDelDocumento\("esporta"\); \}/.test(appjs), "c'è il criterio unico (dal 23/12 letto dal documento nella vista da link: funzDelDocumento)");
   ok(/if\(funzExportTecnico\(\) && pdfScelteEsporta\(_pdfTechPages,_tel\)\.preselezione==="scheda"\)/.test(appjs), "a funzioni spente all'apertura NON si preseleziona «Palco e scheda tecnica»");
   ok(/var mostra=funzExportTecnico\(\) && disp && n>0 && !_pdfPillSel\.inputlist;/.test(appjs), "e l'avviso «Channel list non inclusa» non compare");
   const css = stylesCss.slice(stylesCss.indexOf("ESPORTA A FUNZIONI AVANZATE SPENTE"));
@@ -5376,7 +5377,7 @@ t("progetto da link: il cartiglio non prende il nome di chi guarda, e il titolo 
   eq(A.state.titolo, "Tributo 10x10", "il titolo della colonna vince su quello nel file");
   A.titoloDelLink({ title: "   ", data: {} });
   eq(A.state.titolo, "Tributo 10x10", "colonna vuota: resta quello che c'è");
-  const f1 = appjs.slice(appjs.indexOf("function startSharedProject(token, d, chiave){"), appjs.indexOf("function startSharedProject(token, d, chiave){") + 500);
+  const f1 = appjs.slice(appjs.indexOf("function startSharedProject(token, d, chiave){"), appjs.indexOf("function startSharedProject(token, d, chiave){") + 900);   /* 23/12: +400, c'è la riga del flag __linkProgetto prima dell'import */
   ok(/importProject\(JSON\.stringify\(d\.data\)[^;]*;\s*titoloDelLink\(d\);/.test(f1), "link di sola visione: titolo applicato dopo l'import");
   const f2 = appjs.slice(appjs.indexOf("function startSession(sb, token, d, isEditor){"), appjs.indexOf("function startSession(sb, token, d, isEditor){") + 900);
   ok(/importProject\(JSON\.stringify\(d\.data\)[^;]*;\s*titoloDelLink\(d\);/.test(f2), "consulenza: titolo applicato dopo l'import");
@@ -8822,7 +8823,7 @@ t("senza «Esporta avanzato» il cartiglio non scrive peso, rack e canali", () =
   ok(/\d+ canali/.test(con), "con Esporta avanzato i canali ci sono: " + con);
   ok(!/canali/.test(senza), "senza, no: " + senza);
   ok(/leggi/.test(senza) && /Ascolti: 1 wedge/.test(senza), "leggii e ascolti restano: servono a chi allestisce: " + senza);   /* 12/11: «spia» → riga «Ascolti:» */
-  ok(/function pdfDatiTecnici\(\)\{\s*try\{ return typeof funzOn!=="function" \|\| !!funzOn\("esporta"\);/.test(appjs), "la regola è la funzione Esporta avanzato");
+  ok(/function pdfDatiTecnici\(\)\{\s*try\{ return typeof funzOn!=="function" \|\| !!funzDelDocumento\("esporta"\);/.test(appjs), "la regola è la funzione Esporta avanzato (nel link, quella dell'AUTORE scritta nel documento: funzDelDocumento, 23/12)");
   /* 06/10/2026: il peso in più vuole la casella «Pesi (kg)» (pdfPesiOn), il rack resta com'era */
   ok(/var _tecn=pdfDatiTecnici\(\);[^\n]*\n\s*var _wt=\(_tecn&&pdfPesiOn\(\)\)\?totalWeightKg\(\):0;[^\n]*\n\s*var _ru=_tecn\?totalRackU\(\):0;/.test(appjs), "nel PDF peso e rack seguono la stessa regola");
   /* dal 13/10 la riga la compone una funzione sola (pdfCartSub, via pdfCartRighe) per PDF e anteprima */
@@ -26662,6 +26663,113 @@ t("Funzioni avanzate: si parte dall'essenziale e ogni funzione si accende da Fil
   ok(/cavoInvitoRitira\(true\)/.test(appjs.slice(appjs.indexOf("function cavoInvitoMostra(){"), appjs.indexOf("(function(){\n  var segna"))) && /__funzAvvisoNo===epoch/.test(fa), "la ✕ lo ritira e lo ricorda per il progetto; il documento aperto resta zitto (24/11: chip discreto)");
 });
 
+/* ═══ FUNZIONI AVANZATE NEL LINK: LA SCELTA DELL'AUTORE (23/12/2026, opzione A della rilettura PR #389) ═══
+   Il PDF e le liste del link seguivano il browser di chi guarda (classi f-* del body), non il progetto: un progetto a funzioni aperte
+   visto da un service con un browser pulito perdeva la channel list; un progetto chiuso visto da chi ha le funzioni accese la mostrava (M-113).
+   Ora il documento porta la scelta dell'autore (`funzioniAutore`, solo i `true`, assente = tutto chiuso) e il link la segue. */
+t("link: PDF e liste seguono la SCELTA DELL'AUTORE nel documento, mai il browser di chi guarda (4 combinazioni autore aperto/chiuso × visitatore acceso/spento)", () => {
+  const funzOnVera = A.funzOn;
+  try {
+    reset(); A.__linkProgetto = true;
+    for (const autoreAperto of [true, false]) for (const guardaAcceso of [true, false]) {
+      if (autoreAperto) A.state.funzioniAutore = { liste: true, esporta: true }; else delete A.state.funzioniAutore;
+      A.funzOn = () => guardaAcceso;   /* il browser di chi guarda: tutte le funzioni accese o tutte spente */
+      const chi = "autore " + (autoreAperto ? "APERTO" : "chiuso") + " · chi guarda " + (guardaAcceso ? "acceso" : "spento");
+      eq(A.funzExportTecnico(), autoreAperto, "PDF dal link, pagine tecniche: " + chi);
+      eq(A.pdfDatiTecnici(), autoreAperto, "PDF dal link, dati tecnici nel piè: " + chi);
+      eq(A.pdfCanaliOn(), autoreAperto, "PDF dal link, canali nel cartiglio: " + chi);
+    }
+    /* un autore con SOLO «Liste tecniche» o SOLO «Esporta avanzato» apre già l'export tecnico (come l'Esporta dell'autore) */
+    A.funzOn = () => false;
+    A.state.funzioniAutore = { liste: true }; eq(A.funzExportTecnico(), true, "solo Liste tecniche");
+    A.state.funzioniAutore = { esporta: true }; eq(A.funzExportTecnico(), true, "solo Esporta avanzato");
+    A.state.funzioniAutore = { conn: true, opzioni: true, controllo: true }; eq(A.funzExportTecnico(), false, "Connessioni, Opzioni e Controllo non aprono l'export tecnico");
+    /* fuori dal link niente cambia: lavora chi ha il progetto, e vale il suo browser */
+    A.__linkProgetto = false; A.state.funzioniAutore = { liste: true, esporta: true };
+    A.funzOn = () => false; eq(A.funzExportTecnico(), false, "nell'editor, funzioni spente: il campo nel documento non conta");
+    A.funzOn = () => true; delete A.state.funzioniAutore; eq(A.funzExportTecnico(), true, "nell'editor, funzioni accese: come sempre");
+  } finally { A.funzOn = funzOnVera; A.__linkProgetto = false; delete A.state.funzioniAutore; }
+});
+t("link: le LISTE tecniche (channel list, monitor list, carichi, RF) compaiono solo se l'autore ha le funzioni aperte; le altre schede no", () => {
+  const funzOnVera = A.funzOn;
+  try {
+    for (const autoreAperto of [true, false]) for (const guardaAcceso of [true, false]) {
+      reset(); A.state.cab.on = true; add("astamic", 300, 300); add("wireless", 400, 300); add("wedge", 350, 350); A.__cabRes = null;
+      A.__linkProgetto = true; A.funzOn = () => guardaAcceso;
+      if (autoreAperto) A.state.funzioniAutore = { liste: true };
+      const chiavi = A.availableViewerLists().map((l) => l.key);
+      const chi = "autore " + (autoreAperto ? "APERTO" : "chiuso") + " · chi guarda " + (guardaAcceso ? "acceso" : "spento") + " → " + chiavi;
+      for (const k of ["inputlist", "monitorlist", "rf"]) eq(chiavi.includes(k), autoreAperto, k + ": " + chi);
+      ok(chiavi.includes("rider"), "il rider resta: " + chi);
+    }
+    /* fuori dal link (l'editor non usa queste schede) la lista è quella di sempre */
+    reset(); A.state.cab.on = true; add("astamic", 300, 300); A.__cabRes = null; A.__linkProgetto = false; A.funzOn = () => false;
+    ok(A.availableViewerLists().some((l) => l.key === "inputlist"), "fuori dal link nessun filtro");
+  } finally { A.funzOn = funzOnVera; A.__linkProgetto = false; }
+});
+t("funzioni avanzate: l'AUTORE scrive la sua scelta nel documento (solo i true, in ogni scena); chiusa = nessun campo", () => {
+  const funzOnVera = A.funzOn;
+  try {
+    reset(); A.funzOn = (id) => id === "liste" || id === "conn"; A.createVariant("seconda"); A.switchVariant(A.VARIANTS[0].id);
+    A.docToJSON();   /* ogni salvataggio passa da qui (syncActiveVariant) */
+    const prima = JSON.parse(A.docToJSON());
+    prima.variants.forEach((v, i) => eq(v.state.funzioniAutore, { conn: true, liste: true }, "scena " + (i + 1) + ": la scelta dell'autore, solo i true"));
+    ok(A.CAMPI_DOCUMENTO.includes("funzioniAutore"), "è un campo del DOCUMENTO: uguale in ogni scena, non conta come modifica del disegno");
+    /* chiude tutto: il campo sparisce da ogni scena (assente = chiuso, come ogni progetto vecchio) */
+    A.funzOn = () => false;
+    const dopo = JSON.parse(A.docToJSON());
+    dopo.variants.forEach((v, i) => ok(!("funzioniAutore" in v.state), "scena " + (i + 1) + ": con tutto chiuso nessun campo (il documento resta quello di prima)"));
+    /* chi guarda un progetto altrui (link, consulenza) non scrive MAI la sua scelta nel documento di un altro */
+    A.funzOn = () => true; A.__consultMode = true;
+    const altrui = JSON.parse(A.docToJSON());
+    altrui.variants.forEach((v) => ok(!("funzioniAutore" in v.state), "documento di un altro: non si timbra"));
+  } finally { A.funzOn = funzOnVera; A.__consultMode = false; }
+});
+t("funzioni avanzate: il campo si ripulisce all'apertura (valori strani non accendono niente) e un progetto VECCHIO senza campo è chiuso", () => {
+  reset();
+  /* prepareDoc è la strada di ogni apertura (importProject nel sandbox non si usa: AGENTS.md § trappole) */
+  const base = (extra) => Object.assign({ _v: A.SCHEMA_VERSION, items: [{ id: "a", type: "cantante" }], inputs: [], outputs: [] }, extra);
+  const apri = (extra) => A.prepareDoc(base(extra)).variants[0].state;
+  eq(JSON.parse(JSON.stringify(apri({ funzioniAutore: { liste: true, conn: "si", esporta: 1, altro: true } }).funzioniAutore)), { liste: true }, "vale solo true; le chiavi sconosciute cadono");
+  ok(!("funzioniAutore" in apri({ funzioniAutore: "x" })), "un valore che non è un oggetto sparisce");
+  ok(!("funzioniAutore" in apri({ funzioniAutore: ["liste"] })), "un array sparisce");
+  ok(!("funzioniAutore" in apri({ funzioniAutore: { liste: false } })), "un oggetto senza nessun true sparisce (assente = chiuso)");
+  /* una COPIA (file, Duplica, link aperto come copia) non porta la scelta dell'autore del progetto di partenza; la VISTA sì (è il documento dell'autore) */
+  const conScelta = () => base({ funzioniAutore: { liste: true } });
+  ok(!("funzioniAutore" in A.importaDocumentoDaFile(conScelta())), "una copia da file/link non eredita la scelta dell'altro: la scrive chi la fa, al primo salvataggio");
+  eq(A.importaDocumentoDaFileInterno(conScelta()).funzioniAutore, { liste: true }, "la vista da link la mantiene");
+  const vecchio = apri({});
+  ok(!("funzioniAutore" in vecchio), "un progetto vecchio non ha il campo");
+  const funzOnVera = A.funzOn, statoVero = A.state;
+  try { A.state = vecchio; A.__linkProgetto = true; A.funzOn = () => true; eq(A.funzExportTecnico(), false, "progetto vecchio senza campo, visto da un link con un browser acceso: CHIUSO (regola prudente, M-118)"); }
+  finally { A.funzOn = funzOnVera; A.state = statoVero; A.__linkProgetto = false; }
+});
+t("link: la vista NON è una copia, i motori restano come li ha lasciati l'autore; una copia vera li spegne se le funzioni sono spente", () => {
+  const funzOnVera = A.funzOn;
+  const doc = JSON.stringify({ _v: A.SCHEMA_VERSION, items: [{ id: "a", type: "cantante" }], inputs: [], outputs: [], cab: { on: true }, elec: { on: true }, mond: { on: true } });
+  try {
+    reset(); A.funzOn = () => false;   /* chi guarda ha la preferenza spenta */
+    A.importProject(doc, { autosave: false, persist: false, keepCloud: true, vista: true });
+    eq([A.state.cab.on, A.state.elec.on, A.state.mond.on], [true, true, true], "vista da link / consulenza: cablaggio, elettrico e monitor come li ha l'autore");
+    reset(); A.funzOn = () => false;
+    A.importProject(doc, { autosave: false, persist: false, keepCloud: true });   /* stesse opzioni, senza `vista`: è una copia (senza keepCloud il sandbox si blocca: AGENTS.md) */
+    eq([A.state.cab.on, A.state.elec.on, A.state.mond.on], [false, false, false], "una copia vera (file, Duplica, link aperto come copia): motori spenti, come dal 18/12 (M-118)");
+  } finally { A.funzOn = funzOnVera; }
+});
+t("link: il codice usa il criterio dell'autore (sorgenti): timbro nel salvataggio, vista senza spegnimento motori, flag del link, PDF dal link", () => {
+  ok(/function funzDelDocumento\(id\)\{[^}]*window\.__linkProgetto===true[^}]*state\.funzioniAutore[^}]*\[id\]===true/.test(appjs), "funzDelDocumento legge il campo del documento nel link");
+  const sync = appjs.slice(appjs.indexOf("function syncActiveVariant(){"), appjs.indexOf("function syncActiveVariant(){") + 600);
+  ok(/funzioniAutoreTimbra\(\)/.test(sync) && sync.indexOf("funzioniAutoreTimbra()") < sync.indexOf("stateToJSON()"), "ogni serializzazione timbra PRIMA di scrivere la scena");
+  const fi = appjs.slice(appjs.indexOf("function funzImposta(cambi, opts){"), appjs.indexOf("function funzUsateDalProgetto("));
+  ok(/funzioniAutoreTimbra\(\)/.test(fi) && /scheduleCloudAutosave/.test(fi), "cambiare le funzioni aggiorna il documento e accende il salvataggio online (il link segue la scelta, non la prossima modifica)");
+  ok(/function importProject\(json, opts\)\{[\s\S]*?opts&&opts\.vista[\s\S]*?\n\}/.test(appjs), "importProject sa che una vista non è una copia");
+  const viewer = appjs.slice(appjs.indexOf("Sessione live (?view=TOKEN)"), appjs.indexOf("function showBar(role, meta)"));
+  const chiamate = viewer.match(/importProject\(JSON\.stringify\((?:d|next|full)\.data\),\{[^}]*\}\)/g) || [];
+  ok(chiamate.length === 3 && chiamate.every((c) => /vista:true/.test(c)), "le tre aperture del link e della consulenza (prima, rinfresco, consulente) passano vista:true: " + chiamate.length);
+  ok(/function startSharedProject\([^)]*\)\{[\s\S]*?window\.__linkProgetto=true;[\s\S]*?importProject\(/.test(viewer), "il flag del link progetto è alzato PRIMA di aprire il documento");
+  ok(/if\(funzExportTecnico\(\) && sc\.preselezione==="scheda"\) sc\.sugg\.forEach/.test(viewer), "il PDF dal link: pagine tecniche solo se l'autore ha aperto le funzioni");
+});
+
 t("in Base, col mouse, Esporta chiede poco e le liste non ci sono", () => {
   /* 14/09 — Simone: «aggiungi anche esporta e liste tecniche semplificate», poi «la versione
      semplificata non ha liste». Dalla sera del 14/09 sono due funzioni a se': Esporta avanzato e Liste tecniche. */
@@ -39523,7 +39631,7 @@ t("P1 palco 8×6: un progetto con elementi (palco default) chiude la finestra; i
   ok(A.__stageSizeOpen === false, "finestra chiusa"); eq(A.state.stage.w, 1200);
   const src = leggiTemplate();
   ok(/function activatePreparedProject\(prepared, opts\)\{[\s\S]{0,900}commitPreparedDoc\(prepared\)/.test(src), "activatePreparedProject (import, trascinamento, cloud, elenco) → commitPreparedDoc");
-  ok(/function importProject\(json, opts\)\{[\s\S]{0,500}activatePreparedProject\(prepareDoc\(importaDocumentoDaFile\(s\)\),opts\)/.test(src), "importProject → activatePreparedProject (passando da importaDocumentoDaFile: planimetria, 25/11)");
+  ok(/function importProject\(json, opts\)\{[\s\S]{0,900}activatePreparedProject\(prepareDoc\(opts&&opts\.vista \? importaDocumentoDaFileInterno\(s\) : importaDocumentoDaFile\(s\)\),opts\)/.test(src), "importProject → activatePreparedProject (passando da importaDocumentoDaFile: planimetria, 25/11; la vista da link, che non è una copia, salta solo il passo «copia» — togli chiavi e spegni motori — e tiene la lettura della planimetria: 23/12)");
   A.loadDoc(docP1(STAGE_1200));
 });
 t("P1 palco 8×6: apertura dal cloud (commitPreparedDoc, come activatePreparedProject keepCloud) chiude la finestra", () => {

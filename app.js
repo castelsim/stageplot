@@ -5783,7 +5783,7 @@ DOC_EN["Per un locale di pubblico spettacolo il DM #/#/# (#) ne chiede uno ogni 
 DOC_EN["Sicurezza"]="Safety";
 
 DOC_EN["BACKDROP · ROSSO"]="BACKDROP · RED"; DOC_EN["BACKDROP · GRIGIO"]="BACKDROP · GREY"; DOC_EN["BACKDROP · BIANCO"]="BACKDROP · WHITE";   /* colore del fondale (18/11): il dizionario generato non lo conosce */
-var CAMPI_DOCUMENTO=["docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
+var CAMPI_DOCUMENTO=["docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito","funzioniAutore"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · funzioniAutore (23/12/2026): la scelta dell'AUTORE sulle funzioni avanzate (solo i true, assente = tutte chiuse), la segue il link (PDF e liste); si scrive a ogni salvataggio, mai da chi guarda · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
 function propagaCampiDocumento(v){
   var src=v&&v.state; if(!src) return;
   VARIANTS.forEach(function(o){
@@ -5796,7 +5796,7 @@ function propagaCampiDocumento(v){
 }
 /* Con l'editor «Crea elemento» aperto lo stato vivo è il palco temporaneo: la scena attiva in VARIANTS resta quella vera
    (sincronizzata all'apertura), così chiunque serializzi il documento (cloud, export, versioni) scrive il progetto vero. */
-function syncActiveVariant(){ if(window.__custEditor) return; ensureVariants(); if(window.__verChiusa) proteggiVersioneChiusa(); var v=activeVarObj(); if(v){ cacheVenueImg(state&&state.venue,v.id); v.state=JSON.parse(stateToJSON()); propagaCampiDocumento(v); } }
+function syncActiveVariant(){ if(window.__custEditor) return; ensureVariants(); if(window.__verChiusa) proteggiVersioneChiusa(); var v=activeVarObj(); if(v){ cacheVenueImg(state&&state.venue,v.id); funzioniAutoreTimbra(); v.state=JSON.parse(stateToJSON()); propagaCampiDocumento(v); } }
 function documentEnvelope(active,variants,extra){
   var out={}; Object.keys(extra||DOC_EXTRA||{}).forEach(function(k){ out[k]=(extra||DOC_EXTRA)[k]; });
   out._doc=1; out.active=active; out.variants=variants; return out;
@@ -8622,7 +8622,8 @@ function importProject(json, opts){
   if(paloTemporaneoAttivo()) throw new Error(custEditorMsg());   /* editor «Crea elemento» aperto: lo stato vivo è il palco temporaneo */
   var s=JSON.parse(json);                                   /* lancia se non è JSON valido */
   if(!s || typeof s!=="object") throw new Error("Formato non valido");
-  activatePreparedProject(prepareDoc(importaDocumentoDaFile(s)),opts);   /* valida tutto prima del primo side effect */
+  /* `vista` (23/12/2026): link condiviso e consulenza NON sono copie: i motori restano come li ha lasciati l'autore (prima si spegnevano con la preferenza di chi guarda, e il consulente li salvava spenti nel documento del cliente) */
+  activatePreparedProject(prepareDoc(opts&&opts.vista ? importaDocumentoDaFileInterno(s) : importaDocumentoDaFile(s)),opts);   /* valida tutto prima del primo side effect */
 }
 function normalizeChannelRow(r){
   r=r||{};
@@ -11016,7 +11017,7 @@ function pdfSuggestedKeys(pages){
    il pacchetto e il CSV per la console si vedono se è accesa «Liste tecniche» (le liste esistono) o «Esporta avanzato»: chi vede le liste deve poterle
    esportare. Spente tutte e due: solo il palco, niente scelta «Palco e scheda tecnica», niente avviso «Channel list non inclusa». I dati del progetto non
    si toccano: riaccesa la funzione, tutto torna. Lo stesso criterio è nel CSS (body:not(.f-liste):not(.f-esporta)). */
-function funzExportTecnico(){ return typeof funzOn==="function" ? (funzOn("liste") || funzOn("esporta")) : true; }
+function funzExportTecnico(){ return funzDelDocumento("liste") || funzDelDocumento("esporta"); }
 function pdfScelteEsporta(pages, telefono){
   var sugg=pdfSuggestedKeys(pages);
   /* TELEFONO (M1, decisione di Simone 09/12/2026): da telefono il PDF di serie e' «Solo palco» (la scheda tecnica non si vede ne' si modifica dal
@@ -11508,6 +11509,7 @@ function normalizeState(s){
   if(s.organicoOrdine!=="voci" && s.organicoOrdine!=="partitura") delete s.organicoOrdine;   /* ordine delle sezioni del foglio Organico (13/11): assente = Fiati prima */
   if(s.sicurezzaSito!==true) delete s.sicurezzaSito;   /* foglio «Sicurezza del sito» (12/12/2026): spento di serie, solo un true esplicito lo accende */
   if(s.pdfPesi!==true) delete s.pdfPesi;   /* kg nel PDF: solo un true esplicito li accende (06/10/2026) */
+  if(s.funzioniAutore!==undefined){ var _fa=funzioniAutorePulite(s.funzioniAutore); if(_fa) s.funzioniAutore=_fa; else delete s.funzioniAutore; }   /* scelta dell'autore (23/12/2026): solo i true; un valore strano non apre niente */
   var _vers=(typeof s.versione==="number"||typeof s.versione==="string") ? +s.versione : NaN;   /* versione del documento (12/11): intero 1-999, altrimenti assente */
   if(_vers%1===0 && _vers>=1 && _vers<=999) s.versione=_vers; else delete s.versione;
   if(s.statoDoc!=="provvisorio" && s.statoDoc!=="definitivo") delete s.statoDoc;   /* stato del documento (15/11, S22): solo i due valori, assente = nessuno */
@@ -27920,6 +27922,34 @@ function funzLeggiLocale(){
   return funzNormalizza(o, vecchio);
 }
 function funzOn(id){ return document.body.classList.contains("f-"+id); }
+/* LE FUNZIONI AVANZATE NEL LINK SEGUONO L'AUTORE, NON CHI GUARDA (23/12/2026, opzione A della rilettura PR #389; M-113 e M-118).
+   Le classi f-* del body sono la PREFERENZA di chi ha la pagina aperta. Nell'editor è giusto così (lavora lui). Nel link condiviso chi guarda è un
+   altro: un service con un browser pulito perdeva la channel list di un progetto a funzioni aperte, e chi ha le funzioni accese la vedeva in un
+   progetto che l'autore teneva chiuso. Il documento porta quindi la scelta dell'autore (`funzioniAutore`, solo i `true`; assente = tutte chiuse,
+   la regola prudente per i progetti vecchi) e nel link (`window.__linkProgetto`, alzato da startSharedProject) tutto ciò che decide
+   «liste e pagine tecniche sì o no» la legge da lì. I MOTORI invece non si toccano: la vista non è una copia (importProject con `vista`). */
+function funzDelDocumento(id){
+  if(window.__linkProgetto===true){ var f=state && state.funzioniAutore; return !!(f && typeof f==="object" && f[id]===true); }
+  return typeof funzOn==="function" ? funzOn(id) : true;
+}
+/* Solo i true, nell'ordine delle funzioni; null se non ne resta nessuna (campo assente = tutto chiuso). Gli oggetti strani (stringa, array) non aprono niente. */
+function funzioniAutorePulite(o){
+  if(!o || typeof o!=="object" || Array.isArray(o)) return null;
+  var out={}, n=0; FUNZIONI.forEach(function(f){ if(o[f.id]===true){ out[f.id]=true; n++; } });
+  return n ? out : null;
+}
+/* L'AUTORE scrive la sua scelta nel documento, a ogni salvataggio (syncActiveVariant) e quando cambia le funzioni (funzImposta). Mai chi guarda un
+   documento altrui (link, consulenza) e mai un progetto bloccato. Restituisce true se il documento è cambiato. Confronti stretti (=== true):
+   funzOn è un booleano nel browser. */
+function funzioniAutoreTimbra(){
+  if(typeof state==="undefined" || !state || window.__consultMode===true || window.__linkProgetto===true || window.__projLocked===true) return false;
+  try{ if(document.body.classList.contains("viewmode")===true) return false; }catch(_e){ return false; }
+  var nuovo={}, n=0; FUNZIONI.forEach(function(f){ if(funzOn(f.id)===true){ nuovo[f.id]=true; n++; } });
+  var prima=funzioniAutorePulite(state.funzioniAutore);
+  if(JSON.stringify(n?nuovo:null)===JSON.stringify(prima)) return false;
+  if(n) state.funzioniAutore=nuovo; else delete state.funzioniAutore;
+  return true;
+}
 function funzStato(){ var o={}; FUNZIONI.forEach(function(f){ o[f.id]=funzOn(f.id); }); return o; }
 function funzApplicaClassi(o){ FUNZIONI.forEach(function(f){ document.body.classList.toggle("f-"+f.id, !!o[f.id]); }); }
 /* Il ripristino è la prima cosa: l'etichetta della finestra Esporta si leggeva PRIMA, e chi aveva
@@ -27938,6 +27968,8 @@ function funzImposta(cambi, opts){
      la riga da cui spegnerli (14/09). */
   if(prima.liste && !dopo.liste && typeof inListMode==="function" && inListMode() && typeof exitListMode==="function") exitListMode();
   funzApplicaClassi(dopo);
+  /* il link segue la scelta dell'autore (23/12/2026): scritta nel progetto aperto e subito online, senza aspettare la prossima modifica del disegno; dall'account no (non è una scelta fatta qui) */
+  if(!(opts&&opts.daAccount) && funzioniAutoreTimbra()){ try{ if(typeof persistLocalState==="function") persistLocalState(); }catch(_e){} if(window.scheduleCloudAutosave) scheduleCloudAutosave(); }
   document.body.classList.remove("props-tutte");
   try{ localStorage.setItem("sp_funzioni", JSON.stringify(dopo)); localStorage.removeItem("sp_props_pro"); }catch(e){}
   if(!(opts&&opts.daAccount) && window.__cloud && typeof window.__cloud.salvaFunzioni==="function") window.__cloud.salvaFunzioni(dopo);
@@ -43604,7 +43636,7 @@ function chiavePerVersione(doc, varId, opz){
   return {chiave:k, nuova:true, patch:patch};
 }
 /* Le chiavi dei link appartengono a QUESTO progetto: Duplica, Importa, copia dal link ed export non le portano mai. */
-function togliChiaviCondivisione(o){ if(lfRecord(o)){ delete o.shareLinks; delete o.shareLegacy; } return o; }
+function togliChiaviCondivisione(o){ if(lfRecord(o)){ delete o.shareLinks; delete o.shareLegacy; delete o.funzioniAutore; if(Array.isArray(o.variants)) o.variants.forEach(function(v){ if(lfRecord(v) && lfRecord(v.state)) delete v.state.funzioniAutore; }); } return o; }   /* e la scelta sulle funzioni avanzate: la copia è di chi la fa (la scrive al primo salvataggio) */
 /* COPIE: I MOTORI NON SI EREDITANO (18/12/2026, Simone: «abbiamo detto che devono restare chiuse, a maggior ragione dato che io utente non le ho
    lavorate in quel progetto»). Un progetto nato da una copia (file, import, «Importa o copia una scena», Duplica, link condiviso aperto come copia)
    con la preferenza delle funzioni avanzate SPENTA parte con cablaggio, elettrico e personal monitor spenti (`cab.on`, `elec.on`, `mond.on` = false):
@@ -47908,7 +47940,7 @@ function niceBarMeters(N){            /* barra di scala: ~25-40 mm sul foglio */
    (16/09, Simone: «sto usando la versione base e non dovrebbero esserci»). Leggii, sedute e ascolti
    restano: servono a chi allestisce. Fuori dall'editor (senza le funzioni) si stampa tutto. */
 function pdfDatiTecnici(){
-  try{ return typeof funzOn!=="function" || !!funzOn("esporta"); }catch(e){ return true; }
+  try{ return typeof funzOn!=="function" || !!funzDelDocumento("esporta"); }catch(e){ return true; }
 }
 /* PESI NEL PDF (06/10/2026, Simone: «sul pdf che stampo ci sono i kg, dev'essere un'opzione disattivata di
    default»). Il peso stimato dell'allestimento usciva nella testata del palco, nel rider («peso allestimento
@@ -47921,7 +47953,7 @@ function pdfPesiOn(){ return !!(state && state.pdfPesi===true) && pdfDatiTecnici
    guardato né corretto, e sul foglio che va al service può essere un'informazione sbagliata. Quindi: solo con le Liste
    tecniche accese, oltre a Esporta avanzato (pdfDatiTecnici). Fuori dall'editor (senza le funzioni) come prima. */
 function pdfCanaliOn(){
-  try{ return typeof funzOn!=="function" || !!funzOn("liste"); }catch(e){ return true; }
+  try{ return typeof funzOn!=="function" || !!funzDelDocumento("liste"); }catch(e){ return true; }
 }
 function pdfTotals(opts){
   var it=state.items||[], out=[];
@@ -48714,8 +48746,10 @@ function organicoPdf(shared){
 /* T3 — liste disponibili nel link condiviso (solo quelle con dati). Riusa pdfListConfig → tabelle reali. */
 function availableViewerLists(){
   var order=["scaletta","organico","inputlist","monitorlist","loadlist","backline","rf","notelist"], cfg=pdfListConfig(), out=[];   /* scaletta (10/10): subito dopo il rider */
+  /* Nel link le liste dei motori (channel list, monitor list, carichi, RF) ci sono solo se l'AUTORE ha le funzioni aperte (23/12/2026, M-113): non il browser di chi guarda */
+  var listeChiuse=window.__linkProgetto===true && !funzDelDocumento("liste");
   if((state.items||[]).length) out.push({key:"rider", title:nomeDocumento()});   /* T2: il rider (riepilogo derivato) apre il pacchetto */
-  order.forEach(function(k){ if(eventoAcustico() && pdfPaginaSoloAudio(k)) return; var c=cfg[k]; if(!c||!c.data) return; var d; try{ d=c.data(); }catch(e){ return; }
+  order.forEach(function(k){ if(listeChiuse && (k==="inputlist"||k==="monitorlist"||k==="loadlist"||k==="rf")) return; if(eventoAcustico() && pdfPaginaSoloAudio(k)) return; var c=cfg[k]; if(!c||!c.data) return; var d; try{ d=c.data(); }catch(e){ return; }
     if(d && d.rows && d.rows.length) out.push({key:k, title:c.title}); });
   return out;
 }
@@ -53151,7 +53185,7 @@ function gallery(){
     document.body.classList.remove("consult-pending","consult-viewer","consult-editor");
     if(!isEditor){ document.body.classList.add("viewmode","consult-viewer"); }   /* 1C: il cliente vede la channel list live (read-only) — preserva i dati */
     if(isEditor){ document.body.classList.remove("viewmode"); document.body.classList.add("consult-editor"); }   /* 1B: sblocca channel list + UI editor, prima di importProject (normalizeState legge il flag) */
-    importProject(JSON.stringify(d.data),{keepCloud:true,persist:false,autosave:false});
+    importProject(JSON.stringify(d.data),{keepCloud:true,persist:false,autosave:false,vista:true});
     titoloDelLink(d);   /* come nel link di sola visione: il nome attuale del progetto */
     if(window.__applyVenueImage) window.__applyVenueImage(d.venue_image);   /* planimetria dalla colonna dedicata (0013) */
     if(isEditor && d.is_locked && window.applyProjLock) window.applyProjLock(true);
@@ -53197,7 +53231,7 @@ function gallery(){
           if(!next||next.error||next.kind!=="consultation"||!next.updated_at) throw new Error("refresh");
           if(next.unchanged===true || next.updated_at===revision){ fresh("in diretta"); return; }
           try{
-            importProject(JSON.stringify(next.data),{keepCloud:true,persist:false,autosave:false});
+            importProject(JSON.stringify(next.data),{keepCloud:true,persist:false,autosave:false,vista:true});
             if(window.__applyVenueImage) window.__applyVenueImage(next.venue_image);
             revision=next.updated_at;
             fresh("aggiornato");
@@ -53246,7 +53280,7 @@ function gallery(){
       var paper=pdfFormatoLeggi(null, "local");   /* il foglio ricordato dall'autore sta nel suo browser, non nel progetto: valore di serie */
       var header=pdfHeaderPropose(state, null);
       var pagine=(window.__pdfChiaviTecniche?window.__pdfChiaviTecniche():[]).map(function(k){ return {key:k}; }), sc=pdfScelteEsporta(pagine, false), sel={};
-      if(sc.preselezione==="scheda") sc.sugg.forEach(function(k){ if(k!=="todefine") sel[k]=true; });   /* «Criticità e aspetti da definire» è una nota per l'autore: dal link, che arriva ai terzi, non esce (decisione di Simone 13/12) */
+      if(funzExportTecnico() && sc.preselezione==="scheda") sc.sugg.forEach(function(k){ if(k!=="todefine") sel[k]=true; });   /* le pagine tecniche escono se l'AUTORE ha le funzioni aperte (scelta nel documento, 23/12/2026), non se le ha chi guarda: stesso PDF dell'Esporta dell'autore */   /* «Criticità e aspetti da definire» è una nota per l'autore: dal link, che arriva ai terzi, non esce (decisione di Simone 13/12) */
       window.__pdfPages=sel; window.__pdfScaletta=false; window.__pdfQr=null; window.__pdfScope="full";
       window.__pdfListaFmt={formato:"semplice", perPagina:32, outFormato:"semplice", cambiFormato:"b"};
       var orient=pdfBestOrient(paper, "auto", header), N=resolveScale(paper, "auto", orient, cartHFor(header, paper, orient));
@@ -53270,7 +53304,8 @@ function gallery(){
     document.body.classList.remove("consult-pending");
     document.body.classList.add("viewmode");
     senzaNoteInterne(d.data);   /* le note interne (cosa è cambiato, nata da) non arrivano a chi guarda */
-    importProject(JSON.stringify(d.data),{keepCloud:true,persist:false,autosave:false});
+    window.__linkProgetto=true;   /* da qui funzioni avanzate, liste e PDF seguono la scelta dell'autore scritta nel documento (funzDelDocumento) */
+    importProject(JSON.stringify(d.data),{keepCloud:true,persist:false,autosave:false,vista:true});
     titoloDelLink(d);   /* il nome attuale del progetto, non quello rimasto dentro il file */
     if(window.__applyVenueImage) window.__applyVenueImage(d.venue_image);   /* planimetria dalla colonna dedicata (0013) */
     try{ setupViewerTabs(); }catch(e){}   /* T3: tab liste tecniche (Input/Monitor/Carichi/RF/Backline) nel link condiviso */
