@@ -296,7 +296,8 @@
     header select.hdr-status{flex:0 .5 auto;min-width:56px}
   }
   @media (min-width:881px) and (max-width:1100px){ header select.hdr-status{min-width:44px} header input#titolo{min-width:56px}
-    header #variantBar{min-width:0;flex:0 1 110px} }   /* 20/12: con alternativa «Scena 1 · v1» + pastiglia a 1024 px la riga scorreva di 19 px e «Griglia» finiva sotto «Esporta»; la scheda cede e scorre nella sua pastiglia */
+    header #variantBar{min-width:0;flex:0 1 220px}
+    header .doc-chip:not(.warn) .dc-t{display:none} }   /* 23/12: sotto 1100 px la pastiglia «Solo su questo dispositivo» (già troncata in «Solo su quest…») lascia l'icona, come tra 1401 e 1520 (UI-08), e la scheda parte da 220 px e cede solo se serve: il nome dell'alternativa si legge (con 54 px restava «· v7»). 20/12: con alternativa «Scena 1 · v1» + pastiglia a 1024 px la riga scorreva di 19 px e «Griglia» finiva sotto «Esporta»; la scheda cede e scorre nella sua pastiglia */
   /* BARRA COMPATTA (18/11): la mette barraCompattaAggiorna SOLO quando il titolo non ci sta nel campo; con un titolo che ci sta la barra è quella di sempre.
      Scritta dopo i gradini @media di sopra: a parità di specificità vince l'ultima. */
   /* UI-08 (20/12/2026): tra 1401 e 1520 px la pastiglia «Solo su questo dispositivo» scendeva a 33-62 px e si leggeva «So…». Qui resta l'icona (e l'ora, se c'è: «☁ 14:32»),
@@ -7224,7 +7225,7 @@ button.wl-skip{background:none;border:0;padding-left:0;padding-right:0}   /* era
     <button class="mrow" data-act="cloud"><span class="mrow-t" data-t="tel.menu.iMieiProgetti">I miei progetti</span></button>
     <!-- Varianti (13/09). Sul telefono l'header è nascosto per intero, e con lui la barra delle
          varianti e la voce «Nuova variante» del menu File. -->
-    <button class="mrow" id="mAltOpen" data-act="alt-open" hidden><span class="mrow-t" data-t="alt.mobileRiga">Alternative e versioni…</span><span class="mrow-v" id="mAltLbl"></span></button>
+    <button class="mrow" data-m3="versioni" id="mAltOpen" data-act="alt-open" hidden><span class="mrow-t" data-t="alt.mobileRiga">Alternative e versioni…</span><span class="mrow-v" id="mAltLbl"></span></button>
     <div class="mrow-acts" id="mVarGrid" data-m3="versioni" hidden></div>
     <div class="mrow mrow-var" id="mVarStatoRow" data-m3="versioni"><span class="mrow-t" data-t="tel.menu.stato">Stato</span><select id="mVarStato" aria-label="Stato della versione" data-t-aria-label="tel.menu.statoVersione"></select></div>
     <p class="mrow-nota" data-m3="versioni" data-t="tel.menu.notaVersione">Versione = la stessa serata con un'altra disposizione. Un altro progetto: «Duplica» in I miei progetti.</p>

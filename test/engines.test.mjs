@@ -30183,6 +30183,8 @@ t("M3 telefono: sorgenti (si nasconde con una classe, mai si rimuove un nodo; so
   const css = readFileSync(join(root, "src/styles.css"), "utf8");
   ok(/\.m3-nascosta\{display:none !important\}/.test(css) && /body\.m3-tel #mActions \.m3-invito\{display:flex/.test(css) && /#mActions \.m3-invito\{display:none\}/.test(css), "CSS: classe che nasconde e invito visibile solo con body.m3-tel");
   for (const k of ["versioni", "disegno", "lingua", "unita", "aggancio", "scaletta", "cambi", "area", "ripristino", "ipotesi", "manca", "funzioni"]) ok(html.includes('data-m3="' + k + '"'), "voce del menu marcata: " + k);
+  /* 23/12/2026: la PR delle alternative (#309) aggiunse la riga «Alternative e versioni…» senza il marcatore: restava nel menu del telefono anche con una sola versione (12 righe invece di 11, e2e m3 rosso). Il ciclo sopra non se ne accorge, perché altri nodi hanno già data-m3="versioni". */
+  ok(/<button[^>]*\bdata-m3="versioni"[^>]*\bid="mAltOpen"/.test(html), "la riga «Alternative e versioni…» è marcata data-m3=\"versioni\": col progetto a una sola versione sparisce dal menu del telefono");
   ok(["id=\"mVarGrid\"", "id=\"mVarStatoRow\"", "id=\"mSnap\"", "id=\"mDocLangRow\"", "id=\"mUnitRow\"", "id=\"mCaviRow\""].every((x) => html.includes(x)), "i nodi avanzati sono ancora nel markup (l'avvio li cerca per id)");
   ok(/id="m3Invito"[^>]*><p>[^<]+<\/p><button[^>]*data-act="share"/.test(html), "l'invito è una riga con «Copia il link» che apre Condividi");
   ok(/head\.dataset\.cat=c; body\.dataset\.cat=c;/.test(appjs), "le categorie del catalogo sono marcate (data-cat)");
@@ -36101,6 +36103,12 @@ t("editor: in alto a sinistra il logo stageplot.it, vettoriale, che porta alla h
   ok(/<a class="mtop-logo" href="\/" aria-label="stageplot\.it[^"]*">\s*<svg[^>]*viewBox="0 0 460 460"/.test(mtop), "sul telefono il simbolo, accanto al titolo");
   ok(/@media \(min-width:881px\) and \(max-width:1400px\)\{[^}]*header \.brand \.brand-full\{display:none\}/.test(stylesCss), "fra 881 e 1400 px solo il simbolo (UI-15: a 1366 px il nome intero spingeva «Solo oggetti» sotto «Esporta»)");
 });
+t("intestazione fino a 1100 px: la scheda delle alternative non si schiaccia a «· vN» (il nome si legge)", () => {
+  /* 23/12/2026: l'e2e alternative.mjs era rosso a 984 px da UI-1 (20/12): la scheda delle alternative cedeva fino a 54 px e il pulsante mostrava solo «· v7». Fino a 1100 px la scheda parte da 220 px (cede solo se serve: l'e2e intestazione la schiaccia a 1024) e la pastiglia non rossa lascia l'icona, come tra 1401 e 1520. */
+  const m1100 = /@media \(min-width:881px\) and \(max-width:1100px\)\{[^@]*?header #variantBar\{min-width:0;flex:0 1 (\d+)px\}\s*header \.doc-chip:not\(\.warn\) \.dc-t\{display:none\} \}/.exec(stylesCss);
+  ok(!!m1100 && +m1100[1] >= 180, "fino a 1100 px la scheda delle alternative parte da ≥ 180 px e la pastiglia «Solo su questo dispositivo» lascia l'icona (così il nome dell'alternativa si legge)");
+});
+
 
 /* ═══ DISTINTA DEL PALCO (13/11/2026, G3): moduli 2×1 per quota + accessori contati; opzione del rider, spenta di serie ═══ */
 const dpIt = (type, x, y, extra) => Object.assign({ id: type + x + "_" + y, type, x, y }, extra || {});
@@ -50144,6 +50152,7 @@ t("Scarica PDF dal link: genera lo STESSO PDF dell'autore (stessa funzione, stes
   ok(/pdfFormatoLeggi\(null, "local"\)/.test(f), "foglio di serie, non quello ricordato nel browser di chi guarda");
   ok(/pdfHeaderPropose\(state, null\)/.test(f), "intestazione salvata nel progetto, mai il nome di chi guarda");
   ok(/pdfScelteEsporta\(pagine, false\)/.test(f) && /preselezione==="scheda"/.test(f), "pagine: la scelta di serie del computer (palco + scheda tecnica)");
+  ok(/if\(funzExportTecnico\(\) && sc\.preselezione==="scheda"\)/.test(f), "a funzioni avanzate spente il PDF del link è «solo palco», come l'Esporta dell'autore (criterio unico funzExportTecnico, 14/12; il link lo seguiva ancora: e2e scarica-link rosso dal 15/12)");
   ok(/if\(k!=="todefine"\) sel\[k\]=true/.test(f), "la pagina «Criticità e aspetti da definire» (nota per l'autore) NON esce dal link");
   ok(!/__consultMode\s*=[^=]/.test(f) && !/classList\.(remove|add)\("viewmode"\)/.test(f), "mai toccare __consultMode né viewmode: la pagina resta in sola lettura (foreignDoc() sempre vero) per tutta la generazione");
   ok(/id="viewPdfWait"|vel\.id="viewPdfWait"/.test(f) && /position:fixed;(?:top:[^;]+;right:[^;]+;bottom:[^;]+;left:[^;]+;)?inset:0/.test(f) && /document\.body\.appendChild\(vel\)/.test(f), "cartello a tutto schermo «Sto preparando il PDF…»");

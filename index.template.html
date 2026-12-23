@@ -2026,7 +2026,7 @@
     <button class="mrow" data-act="cloud"><span class="mrow-t">⟦tel.menu.iMieiProgetti⟧</span></button>
     <!-- Varianti (13/09). Sul telefono l'header è nascosto per intero, e con lui la barra delle
          varianti e la voce «Nuova variante» del menu File. -->
-    <button class="mrow" id="mAltOpen" data-act="alt-open" hidden><span class="mrow-t">⟦alt.mobileRiga⟧</span><span class="mrow-v" id="mAltLbl"></span></button>
+    <button class="mrow" data-m3="versioni" id="mAltOpen" data-act="alt-open" hidden><span class="mrow-t">⟦alt.mobileRiga⟧</span><span class="mrow-v" id="mAltLbl"></span></button>
     <div class="mrow-acts" id="mVarGrid" data-m3="versioni" hidden></div>
     <div class="mrow mrow-var" id="mVarStatoRow" data-m3="versioni"><span class="mrow-t">⟦tel.menu.stato⟧</span><select id="mVarStato" aria-label="⟦tel.menu.statoVersione⟧"></select></div>
     <p class="mrow-nota" data-m3="versioni">⟦tel.menu.notaVersione⟧</p>
@@ -54236,7 +54236,7 @@ function gallery(){
       var paper=pdfFormatoLeggi(null, "local");   /* il foglio ricordato dall'autore sta nel suo browser, non nel progetto: valore di serie */
       var header=pdfHeaderPropose(state, null);
       var pagine=(window.__pdfChiaviTecniche?window.__pdfChiaviTecniche():[]).map(function(k){ return {key:k}; }), sc=pdfScelteEsporta(pagine, false), sel={};
-      if(sc.preselezione==="scheda") sc.sugg.forEach(function(k){ if(k!=="todefine") sel[k]=true; });   /* «Criticità e aspetti da definire» è una nota per l'autore: dal link, che arriva ai terzi, non esce (decisione di Simone 13/12) */
+      if(funzExportTecnico() && sc.preselezione==="scheda") sc.sugg.forEach(function(k){ if(k!=="todefine") sel[k]=true; });   /* come l'Esporta dell'autore (14/12): a funzioni avanzate spente esce solo il palco; il link seguiva ancora la scheda tecnica (e2e scarica-link rosso dal 15/12) */   /* «Criticità e aspetti da definire» è una nota per l'autore: dal link, che arriva ai terzi, non esce (decisione di Simone 13/12) */
       window.__pdfPages=sel; window.__pdfScaletta=false; window.__pdfQr=null; window.__pdfScope="full";
       window.__pdfListaFmt={formato:"semplice", perPagina:32, outFormato:"semplice", cambiFormato:"b"};
       var orient=pdfBestOrient(paper, "auto", header), N=resolveScale(paper, "auto", orient, cartHFor(header, paper, orient));
