@@ -32054,6 +32054,54 @@ async function pdfFinto(opts) {
    fra disegno e cartiglio ne restano 8: col disegno che riempie il foglio la barra cadeva DENTRO il cartiglio.
    Per ogni altezza del cartiglio (testi corti e lunghi, col QR e senza), A4/A3/A2, verticale/orizzontale:
    barra sotto il disegno e sopra il cartiglio, con aria da tutte e due le parti; anteprima uguale. */
+/* L7.1 (23/12/2026): jsPDF 4.2.1 lascia due riferimenti GLOBALI all'ULTIMO documento (`jsPDF.API.setLineDashPattern` e le variabili del
+   plugin context2d): a 158 elementi 131 MB, a 632 490 MB restavano in memoria dopo l'export. Il wrapper installato da
+   pdfTestoNeroInstalla() crea e butta un documento vuoto (costruttore ORIGINALE) a documento finito (save/output), e solo se nel
+   frattempo non ne è nato un altro: a metà disegno di un altro documento dirotterebbe il plugin. Finto jsPDF che, come il vero,
+   punta `API.ultimo` all'ultimo documento creato. */
+function jsPdfConGlobali() {
+  const F = function (o) {
+    const d = { opt: o, creati: F.creati.length, text() {}, getTextWidth: () => 1, splitTextToSize: (t) => [t], getStringUnitWidth: () => 1, setTextColor() {},
+      save() { F.salvati++; return o && o.promessa ? new Promise((r) => { d.risolvi = () => r(d); }) : d; }, output() { return new ArrayBuffer(8); } };
+    F.creati.push(d); F.API.ultimo = d; return d;
+  };
+  F.API = {}; F.creati = []; F.salvati = 0;
+  return F;
+}
+/* nel sandbox i timer non girano (sono finti): si raccolgono i setTimeout del codice e si lanciano a mano, dopo aver svuotato le microtask */
+let codaTimer = [];
+const tick = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); const c = codaTimer.splice(0); c.forEach((f) => f()); for (let i = 0; i < 5; i++) await Promise.resolve(); };
+taPdf("L7.1 PDF: a documento finito (save/output) l'ultimo PDF non resta agganciato ai globali di jsPDF", async () => {
+  const prima = A.jspdf, st0 = A.setTimeout;
+  try {
+    A.setTimeout = (f) => { codaTimer.push(f); return 0; }; codaTimer = [];
+    const F = jsPdfConGlobali(); A.jspdf = { jsPDF: F }; A.pdfTestoNeroInstalla();
+    const J = A.jspdf.jsPDF;
+    /* save */
+    const d1 = new J({ unit: "mm", format: "a3" });
+    eq(F.API.ultimo.opt.format, "a3", "mentre il documento è aperto i globali puntano a lui (serve al disegno)");
+    d1.text("x", 1, 1);
+    await tick(); eq(F.API.ultimo.opt.format, "a3", "senza save/output nessun rilascio: il documento è ancora in lavorazione");
+    d1.save("a.pdf"); eq(F.salvati, 1, "save arriva alla libreria");
+    eq(F.API.ultimo.opt.format, "a3", "il rilascio non avviene dentro il giro di save (il documento è appena finito)");
+    await tick(); ok(F.API.ultimo !== d1, "dopo save i globali non puntano più al documento finito");
+    eq(F.API.ultimo.opt.format, "a4", "puntano al documento vuoto (costruttore originale, nessuna traduzione né filtro)");
+    ok(!F.API.ultimo.__pdfSeq, "il documento vuoto non passa dal wrapper");
+    /* output */
+    const d2 = new J({ unit: "mm", format: "a2" });
+    const bytes = d2.output("arraybuffer"); ok(bytes instanceof ArrayBuffer, "output restituisce ciò che restituiva");
+    await tick(); ok(F.API.ultimo !== d2, "dopo output i globali non puntano più al documento finito");
+    /* due documenti di fila senza attesa: il primo salta il rilascio (il secondo è in lavorazione), lo fa il secondo */
+    const d3 = new J({ unit: "mm", format: "a3" }); d3.save("3.pdf");
+    const d4 = new J({ unit: "mm", format: "a2" });          /* nasce prima che scatti il rilascio di d3 */
+    await tick(); eq(F.API.ultimo, d4, "d4 in lavorazione: nessun rilascio lo dirotta");
+    d4.output("arraybuffer"); await tick(); ok(F.API.ultimo !== d4 && F.API.ultimo !== d3, "finito d4, rilascio");
+    /* save che restituisce una promessa: si rilascia dopo la risoluzione, non prima */
+    const d5 = new J({ unit: "mm", format: "a3", promessa: true }); d5.save("5.pdf");
+    await tick(); eq(F.API.ultimo, d5, "promessa non ancora risolta: nessun rilascio");
+    d5.risolvi(); await tick(); ok(F.API.ultimo !== d5, "promessa risolta: rilascio");
+  } finally { A.jspdf = prima; A.setTimeout = st0; codaTimer = []; }
+});
 taPdf("planimetria: buildPdfDoc passa a ogni pagina l'area di disegno del foglio", async () => {
   const prima = { jspdf: A.jspdf, l: A.loadJsPDF, d: A.drawStageVector, pg: A.__pdfPages };
   const chiamate = [];

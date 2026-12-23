@@ -47108,11 +47108,37 @@ function pdfTestoWinAnsiDoc(d){
   });
   d.__winansi=true; return d;
 }
+/* LIBERARE L'ULTIMO PDF (L7.1, 23/12/2026). jsPDF 4.2.1 lascia due riferimenti GLOBALI al documento appena fatto:
+   `jsPDF.API.setLineDashPattern` (una funzione dell'istanza copiata sull'oggetto condiviso) e le variabili del plugin
+   context2d (assegnate a ogni evento `initialized`). Così l'ultimo PDF, con tutte le pagine, resta in memoria finché
+   non se ne crea un altro: 131 MB a 158 elementi, 490 MB a 632. Basta creare e buttare un documento vuoto
+   (costruttore ORIGINALE, senza traduzioni né filtri): riassegna i due punti a sé stesso, pochi KB.
+   Si fa SOLO a documento finito (dopo `save`/`output`, fuori dal giro corrente) e solo se nel frattempo non ne è nato
+   un altro: il plugin context2d usa quelle variabili mentre disegna, e un documento vuoto creato a metà export
+   dirotterebbe il disegno di un altro. Due export di fila: il primo salta il rilascio, lo fa il secondo. */
+function pdfRilasciaDoc(Orig, seq, mioSeq){
+  if(seq.n!==mioSeq) return false;   /* è nato un documento più nuovo: ci pensa lui a documento finito */
+  try{ new Orig({unit:"mm", format:"a4"}); return true; }catch(_e){ return false; }
+}
+function pdfRilascioAFine(d, Orig, seq){
+  var mio=d.__pdfSeq=(++seq.n);
+  function programma(){ setTimeout(function(){ pdfRilasciaDoc(Orig, seq, mio); }, 0); }
+  ["save","output"].forEach(function(nome){
+    var o=d[nome]; if(typeof o!=="function") return;
+    d[nome]=function(){
+      var r=o.apply(this,arguments);
+      if(r && typeof r.then==="function") r.then(programma, programma); else programma();
+      return r;
+    };
+  });
+  return d;
+}
 function pdfTestoNeroInstalla(){
   var J=window.jspdf; if(!J || typeof J.jsPDF!=="function" || J.jsPDF.__testoNero) return;
-  var Orig=J.jsPDF;
+  var Orig=J.jsPDF, seq={n:0};
   var Avvolto=function(){
     var d=new (Function.prototype.bind.apply(Orig,[null].concat(Array.prototype.slice.call(arguments))))();
+    pdfRilascioAFine(d, Orig, seq);   /* a documento finito (save/output) libera l'ultimo PDF dalla memoria */
     return pdfLinguaDoc(pdfTestoWinAnsiDoc(pdfTestoNeroDoc(d)));   /* lingua del documento (17/11/2026): traduce prima di tutto il resto */
   };
   Object.keys(Orig).forEach(function(k){ Avvolto[k]=Orig[k]; });
@@ -53038,6 +53064,15 @@ function pdfChannelPage(doc, L, paperKey){
       + '@media(max-width:880px){svg{max-height:var(--px-prev-h,34vh)}}</style>';
     return { set innerHTML(v){ r.innerHTML = STILE + v; } };
   }
+  /* L7.2 (23/12/2026): a finestra chiusa l'anteprima non serve e teneva nell'ombra l'SVG dell'ultima pagina
+     (~16.600 elementi, +32.000 nodi vivi dopo un export). Si svuota ogni volta che la finestra si nasconde, da
+     qualunque via (pulsante, Esc, clic fuori, fine export, ponte verso Condividi): chi la chiude imposta `hidden`,
+     e basta guardare quello. La riapertura la ridisegna comunque (`renderPreview` riscrive tutto). */
+  function pdfAnteprimaSvuota(){
+    var h=document.getElementById("pdfPreview"), o=h && h.__ombra;
+    if(o && o.__root){ try{ o.__root.innerHTML=""; }catch(_e){} }
+  }
+  try{ new MutationObserver(function(){ if(modal.hidden) pdfAnteprimaSvuota(); }).observe(modal, {attributes:true, attributeFilter:["hidden"]}); }catch(_e){}
   /* Le due scelte in cima alla finestra: evidenziata quella che descrive la selezione, riepilogo delle pagine
      che usciranno (stesso elenco dell'anteprima), seconda scelta spenta con la ragione se il progetto non ha
      niente da allegare. Se le pillole sono state ritoccate a mano non si evidenzia nessuna delle due. */
