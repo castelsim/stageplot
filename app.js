@@ -26109,8 +26109,8 @@ function renderProps(){
   var _pn=pannelloNomeUi(it);   /* selettore Intero/Sigla/Nascosto e le due caselle: vedi pannelloNomeUi */
   document.getElementById("pAbbrWrap").style.display = _pn.sigla ? "block" : "none";
   document.getElementById("pLabelWrap").style.display = _pn.nome ? "block" : "none";
-  var _pw=document.getElementById("pPersonaWrap"); if(_pw){ var _pv=(etichetteModo()!=="strumento" && contactEligible(it.type)); _pw.style.display=_pv ? "block" : "none"; if(_pv){ var _pi=document.getElementById("pPersona"); if(_pi && document.activeElement!==_pi) _pi.value=it.persona||""; } }   /* nome di chi suona: solo se l'etichetta mostra le persone (23/12/2026) */   /* Opzione 2: una sola casella — nome pieno in Intero, sigla in Sigla */
   document.getElementById("pLblModeWrap").style.display=_pn.modo ? "block" : "none";
+  var _pw=document.getElementById("pPersonaWrap"); if(_pw){ var _pv=(etichetteModo()!=="strumento" && contactEligible(it.type)); _pw.style.display=_pv ? "block" : "none"; if(_pv){ var _pi=document.getElementById("pPersona"); if(_pi && document.activeElement!==_pi) _pi.value=it.persona||""; } }   /* nome di chi suona: solo se l'etichetta mostra le persone (23/12/2026) */   /* Opzione 2: una sola casella — nome pieno in Intero, sigla in Sigla */
   var _ab=document.getElementById("pAbbr"); _ab.value=it.abbr||""; _ab.placeholder=abbrOf({type:it.type,label:it.label})||"sigla";
   var lookw=document.getElementById("pLookWrap");   /* Unifica icone: toggle Aspetto per le postazioni con illustrazione */
   if(lookw){ var isArt=hasLookToggle(it); lookw.style.display=isArt?"block":"none";
@@ -31461,6 +31461,8 @@ function renderMobileList(){
     if(rr) rr.setAttribute("aria-checked", vistaRuotataPref() ? "true" : "false");
     var cr=document.getElementById("mCaviRow");   /* C4: la voce c'è solo se il progetto ha almeno due famiglie di cavi */
     if(cr){ cr.hidden=!caviUnitiDisponibile(); cr.setAttribute("aria-checked", caviUnitiStato().on===true ? "true" : "false"); }
+    var er=document.getElementById("mEtichRow");   /* etichette (23/12): la voce c'è solo se sul palco c'è almeno una postazione di persona, come nel pannello */
+    if(er){ er.hidden=!(state.items||[]).some(function(it){ return it && contactEligible(it.type); }); txt("mMenuEtich", {strumento:"Strumento", persona:"Persona", entrambi:"Entrambi"}[etichetteModo()]); }
     syncSnapSelects();
     if(window.syncDisegnoMenu) window.syncDisegnoMenu();
     m3Applica();   /* M3: cosa si vede nel menu del telefono */
@@ -31475,6 +31477,7 @@ function renderMobileList(){
       var a=b.getAttribute("data-act"); if(!a) return;
       /* il tema si cambia restando nel menu: l'interruttore mostra subito lo stato nuovo */
       if(a==="theme"){ proxy("bTheme"); renderMobileMenu(); return; }
+      if(a==="etichette"){ var _om=["strumento","persona","entrambi"]; etichetteImpostaModo(_om[(_om.indexOf(etichetteModo())+1)%3]); renderMobileMenu(); return; }   /* un tocco = il modo dopo; resta nel menu e mostra il valore nuovo */
       if(a==="rot"){ impostaVistaRuotata(!vistaRuotataPref()); renderMobileMenu(); return; }   /* anche questo resta nel menu: si vede lo stato nuovo */
       setTimeout(function(){
         toggleMobileMenu(false);

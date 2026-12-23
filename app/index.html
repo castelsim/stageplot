@@ -5329,8 +5329,8 @@ button.wl-skip{background:none;border:0;padding-left:0;padding-right:0}   /* era
 /* Etichette strumento / persona / entrambi (23/12/2026): una riga compatta sotto il riepilogo, stesso peso dei controlli segmentati già usati */
 .etich-sec{margin:10px 0 4px}
 .etich-hd{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-3);margin:0 0 5px}
-.etich-sec .di-seg button{padding:5px 3px;font-size:11.5px}
-.etich-nota{font-size:11.5px;line-height:1.35;color:var(--text-2);margin:5px 0 0}
+.etich-sec .di-seg button{padding:5px 3px;font-size:12px}
+.etich-nota{font-size:12px;line-height:1.35;color:var(--text-2);margin:5px 0 0}
 .etich-orc{width:100%;margin-top:6px;height:30px;font-size:12px;padding:0 8px}
 </style>
 <!-- Libreria icone SVG (~1,7 MB) estratta dal monolite e caricata ASYNC per l'LCP: non blocca il primo render; popola LIB_ICONS e fa re-render quando arriva -->
@@ -7279,6 +7279,7 @@ button.wl-skip{background:none;border:0;padding-left:0;padding-right:0}   /* era
     <button class="mrow" data-act="vers" data-m3="ripristino"><span class="mrow-t" data-t="tel.menu.ripristino">Punti di ripristino</span></button>
     <button class="mrow" data-act="ipotesi" data-m3="ipotesi"><span class="mrow-t" data-t="tel.menu.ipotizzato">Cosa abbiamo ipotizzato</span></button>
     <button class="mrow" data-act="manca" data-m3="manca"><span class="mrow-t" data-t="tel.menu.cosaManca">Cosa manca nel progetto</span><span class="mrow-v" id="mMenuManca"></span></button>
+    <button class="mrow" data-act="etichette" id="mEtichRow" hidden><span class="mrow-t">Etichette<small class="mrow-s">Cosa scrivere sotto i musicisti</small></span><span class="mrow-v" id="mMenuEtich"></span></button>
     <button class="mrow" data-act="cavi" role="switch" aria-checked="false" id="mCaviRow" hidden><span class="mrow-t" data-t="tel.menu.tuttiCavi">Tutti i cavi<small class="mrow-s" data-t="tel.menu.tuttiCaviNota">Audio, rete, corrente e DMX insieme, con la legenda</small></span><span class="mswitch" aria-hidden="true"></span></button>
   </div>
   <div class="sh" data-t="tel.menu.app">App</div>

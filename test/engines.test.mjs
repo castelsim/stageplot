@@ -737,6 +737,11 @@ t("etichette strumento / persona / entrambi: di serie solo strumento, una sola r
   ok(/id="pPersona"[^>]*maxlength="40"/.test(html), "campo «Nome di chi suona»");
   ok(/var CAMPI_DOCUMENTO=\["etichette",/.test(appjs), "è un campo del documento: vale per tutte le scene");
   eq((appjs.match(/function etichettaConPersona\(/g) || []).length, 1, "una funzione sola decide");
+  /* telefono (23/12): l'interruttore è raggiungibile anche dal Menu, dove non c'è il pannello destro */
+  ok(/<button class="mrow" data-act="etichette" id="mEtichRow" hidden>/.test(html), "Menu del telefono: la riga «Etichette» c'è, nascosta di serie");
+  ok(/id="mMenuEtich"/.test(html), "e mostra il valore in corso");
+  ok(/a==="etichette"\)\{[^}]*\["strumento","persona","entrambi"\][^}]*etichetteImpostaModo\(/.test(appjs), "un tocco passa al modo dopo (strumento → persona → entrambi → strumento) con la stessa funzione del pannello");
+  ok(/er\.hidden=!\(state\.items\|\|\[\]\)\.some\(function\(it\)\{ return it && contactEligible\(it\.type\)/.test(appjs), "la riga compare solo se c'è una postazione di persona, come nel pannello");
 });
 t("arpa: nasce col leggio (regola di Simone del 20/10) e il cartiglio conta i leggii di arpa, piani e percussioni", () => {
   reset();
