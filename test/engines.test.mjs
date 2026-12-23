@@ -51613,6 +51613,20 @@ t("llms.txt: il numero di modelli verificati è quello del catalogo (come la fas
     eq(elenco.slice().sort(), noti.slice().sort(), "una finestra nuova in ESC_MODALS va classificata qui: si apre con hidden (PER_HIDDEN) o con style.display (PER_STILE, e allora l'apertura deve togliere anche hidden)");
     for (const [id, re] of Object.entries(Object.assign({}, PER_HIDDEN, PER_STILE))) ok(re.test(tp), id + ": l'apertura non rimette hidden=false come deve (dopo Esc la finestra non si riaprirebbe)");
   });
+  /* «Collega un agente» (agModal): Esc la chiude con chiudi() (la chiave esce dalla pagina), in cattura, solo se è visibile (23/12/2026, rilettura PR 384). */
+  t("Esc chiude «Collega un agente» con chiudi() (chiave tolta), solo da aperta, senza chiudere «I tuoi progetti» sotto", () => {
+    const tp = readFileSync(join(root, "index.template.html"), "utf8"), a = tp.indexOf("window.__openAgenteModal=function(){"); ok(a > 0, "__openAgenteModal non trovata");
+    const blocco = tp.slice(a, tp.indexOf("\n};", a)), riga = blocco.split("\n").find((r) => /addEventListener\("keydown"/.test(r)); ok(riga, "agModal: manca il gestore di Esc");
+    ok(!/"agModal"/.test((tp.match(/var ESC_MODALS=\[[^\]]*\]/) || [""])[0]), "agModal non va in ESC_MODALS: hidden=true lascerebbe la chiave nella pagina");
+    let fn = null, cattura = null, chiuse = 0;
+    const ov = { style: { display: "flex" }, getClientRects: () => (ov.style.display === "none" ? [] : [1]) };
+    vm.runInNewContext(riga, { ov, chiudi: () => { chiuse++; ov.style.display = "none"; }, document: { addEventListener: (tipo, f, c) => { if (tipo === "keydown") { fn = f; cattura = c; } } } });
+    ok(fn, "il gestore non si registra su document"); ok(cattura === true, "il gestore deve stare in cattura (prima di escCloseTopModal e dell'Esc di «I tuoi progetti»)");
+    const ev = (key) => { const e = { key, fermato: false, prevenuto: false, preventDefault() { this.prevenuto = true; }, stopPropagation() { this.fermato = true; } }; fn(e); return e; };
+    let e = ev("Enter"); ok(chiuse === 0 && !e.fermato, "un tasto diverso da Esc non chiude e non si ferma");
+    e = ev("Escape"); ok(chiuse === 1 && e.fermato && e.prevenuto, "Esc chiude con chiudi() e non arriva alle finestre sotto");
+    e = ev("Escape"); ok(chiuse === 1 && !e.fermato, "a finestra chiusa Esc passa oltre (a «I tuoi progetti» o al palco)");
+  });
   t("A6-06: il flex gap non ha ripiego perché il minimo garantito (guida) è Safari ≥ 14.1; se il minimo scendesse, il ripiego va scritto", () => {
     const g = readFileSync(join(root, "guida/index.html"), "utf8");
     const v = g.match(/Safari (\d+(?:\.\d+)?) o più recente \(iPhone/); ok(v, "la guida non dichiara il Safari garantito");

@@ -50185,6 +50185,10 @@ window.__openAgenteModal=function(){
     ov.addEventListener("click", function(e){ if(e.target===ov) chiudi(); });
     ov.querySelector("#agChiudi").addEventListener("click", chiudi);
     ov.querySelector("#agGenera").addEventListener("click", agenteGenera);
+    /* Esc chiude «Collega un agente» (23/12/2026, rilettura PR 384). Non sta in ESC_MODALS: chiudere vuol dire anche togliere la chiave
+       dalla pagina (chiudi()), non solo nasconderla con hidden. In cattura, come le altre finestre a sé: chiude SOLO lei e non
+       «I tuoi progetti» che sta sotto (si apre da lì); sopra di lei non si apre nessuna finestra (la revoca è a due tocchi). */
+    document.addEventListener("keydown", function(e){ if(e.key==="Escape" && ov.style.display!=="none" && ov.getClientRects().length){ e.preventDefault(); e.stopPropagation(); chiudi(); } }, true);
     if(typeof window.__a11yModal==="function") window.__a11yModal(ov);
   }
   ov.style.display="flex"; ov.querySelector("#agChiave").innerHTML=""; ov.querySelector("#agMsg").textContent="";
