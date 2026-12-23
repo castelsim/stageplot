@@ -490,6 +490,18 @@ t("zona spostata, ruotata, ridimensionata, con vertici cambiati sul posto, tolta
   const w = add("miczone", 300, 300); w.w = 200; w.d = 200; A.state.items.splice(A.state.items.indexOf(w), 1); A.state.items.push(add("vlnpost", 10, 10)); controllaZone("una zona tolta e un elemento aggiunto");
   A.state.items = A.state.items.slice(); controllaZone("array sostituito");
 });
+t("un solo campo per volta, senza render (rilettura PR #385): solo rotazione, solo larghezza, solo profondità, zona rimessa nello stesso array", () => {
+  /* ogni passo cambia UNA sola voce della firma: se una sparisse dal controllo, la risposta resterebbe quella vecchia */
+  reset(); const v = add("vlnpost", 300, 420); const z = add("miczone", 300, 300); z.w = 400; z.d = 100; z.rot = 0;
+  ok(A.itemInMicZone(v) === null, "fuori: sotto la zona bassa e larga");
+  z.rot = 90; ok(A.itemInMicZone(v) === z, "solo la rotazione: ora la zona lo copre"); controllaZone("solo rotazione");
+  z.rot = 0; ok(A.itemInMicZone(v) === null, "rotazione tolta");
+  z.d = 300; ok(A.itemInMicZone(v) === z, "solo la profondità"); controllaZone("solo profondità");
+  z.d = 100; v.x = 560; v.y = 300; ok(A.itemInMicZone(v) === null, "a destra, fuori");
+  z.w = 600; ok(A.itemInMicZone(v) === z, "solo la larghezza"); controllaZone("solo larghezza");
+  const L = A.state.items, i = L.indexOf(z); L.splice(i, 1); ok(A.itemInMicZone(v) === null, "zona tolta dallo stesso array");
+  L.push(z); ok(A.state.items === L && A.itemInMicZone(v) === z, "zona rimessa nello stesso array, senza addItem né render"); controllaZone("stesso array, lunghezza cambiata");
+});
 t("layout casuale con molte zone (coperture, ruote, poligoni): 300 mosse, sempre uguale al riferimento; micZoneSources = filtro di sempre", () => {
   reset(); let seed = 12345; const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
   const tipi = ["vlnpost", "violoncello", "cantante", "corista", "gtacustica", "tromba", "snareR"];
