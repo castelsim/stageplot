@@ -1,5 +1,6 @@
 
 "use strict";
+try{ window.__appInizio=true; }catch(e){} /* A6-01, rilettura 377: prima riga di app.js (vedi controlla() dello script «browser vecchi»). */
 /* ============ I18N (lotto L2, 30/11/2026): i testi dell'interfaccia in più lingue, UNA modifica sola ============
    Fonte unica: i18n/it.json (l'italiano). Le altre lingue sono file con le STESSE chiavi: i18n/en.json, …
    Una chiave che manca in una lingua mostra l'italiano (mai un campo vuoto) e il test i18n la segnala.
@@ -6624,7 +6625,7 @@ function promptRenameVariant(id){
   var v=null; for(var i=0;i<VARIANTS.length;i++){ if(VARIANTS[i].id===id) v=VARIANTS[i]; } if(!v) return;
   var ov=document.getElementById("varRenameModal");
   if(!ov){ ov=document.createElement("div"); ov.id="varRenameModal";
-    ov.style.cssText="position:fixed;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+    ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
     ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:360px;width:100%;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)">'+
       '<h3 style="margin:0 0 12px;font-size:18px">Rinomina versione</h3>'+
       '<input id="varRenameInput" type="text" maxlength="60" placeholder="Nome della versione" style="width:100%;border:1px solid var(--border);border-radius:var(--r-md);padding:11px 12px;font-size:15px;box-sizing:border-box;background:var(--surface);color:var(--text)">'+
@@ -25098,7 +25099,7 @@ function renderRackPanel(it){
 function openRackFront(it){
   var ov=document.getElementById("rackFrontModal");
   if(!ov){ ov=document.createElement("div"); ov.id="rackFrontModal";
-    ov.style.cssText="position:fixed;inset:0;z-index:340;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+    ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:340;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
     ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);padding:20px;box-shadow:var(--elev-4);max-height:88vh;overflow:auto"><h3 id="rfTitle" style="margin:0 0 10px;font-size:15px"></h3><div id="rfBody"></div><div style="display:flex;margin-top:12px"><button type="button" class="btn" id="rfClose" style="margin-left:auto">Chiudi</button></div></div>';
     document.body.appendChild(ov);
     ov.addEventListener("click", function(e){ if(e.target===ov) ov.style.display="none"; });
@@ -43684,7 +43685,7 @@ function promptNuovaVariante(){
   var ov=document.getElementById("varNewModal");
   if(ov) ov.remove();
   ov=document.createElement("div"); ov.id="varNewModal";
-  ov.style.cssText="position:fixed;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+  ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
   ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-labelledby","varNewTit");
   var proposta=g && g.chiave.slice(0,2)==="l:" ? g.nome : "";
   ov.innerHTML='<div class="dupBox">'+
@@ -43722,7 +43723,7 @@ function promptRinominaVariante(){
   var g=varianteGruppoAttivo(); if(!g) return;
   var ov=document.getElementById("varRenVarModal"); if(ov) ov.remove();
   ov=document.createElement("div"); ov.id="varRenVarModal";
-  ov.style.cssText="position:fixed;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+  ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
   ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-labelledby","varRenVarTit");
   ov.innerHTML='<div class="dupBox"><h3 id="varRenVarTit">'+esc(uiT("var.rinominaTitolo"))+'</h3>'+
     '<p class="varNewSp">'+esc(uiT("var.rinominaSpiega"))+'</p>'+
@@ -43943,7 +43944,7 @@ function importaComeNuovaVersione(){
 function importaFinestra(){
   var C=window.__cloud||{}, ov=document.getElementById("impNewModal"); if(ov) ov.remove();
   ov=document.createElement("div"); ov.id="impNewModal";
-  ov.style.cssText="position:fixed;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+  ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
   ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-labelledby","impNewTit");
   var tit=String(state.titolo||"questo progetto").slice(0,60);
   ov.innerHTML='<div class="dupBox impBox">'+
@@ -44116,7 +44117,7 @@ function promptDuplicaVersione(varId){
   var proposta=((titoloSenzaVersione(state.titolo)||"Progetto")+" – ridotto").slice(0,120);
   var ov=document.getElementById("varDupModal");
   if(!ov){ ov=document.createElement("div"); ov.id="varDupModal";
-    ov.style.cssText="position:fixed;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+    ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
     ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:400px;width:100%;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)">'+
       '<h3 style="margin:0 0 6px;font-size:18px">Duplica come nuovo progetto</h3>'+
       '<p id="varDupNota" style="margin:0 0 12px;font-size:13px;color:var(--text-2)"></p>'+
@@ -49797,7 +49798,7 @@ function openItemContactModal(it){
   var ov=document.getElementById("icModal");
   if(!ov){
     ov=document.createElement("div"); ov.id="icModal";
-    ov.style.cssText="position:fixed;inset:0;z-index:350;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+    ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:350;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
     ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:460px;width:100%;max-height:86vh;overflow:auto;padding:20px;box-shadow:var(--elev-4)">'+
       '<h3 id="icTitle" style="margin:0 0 2px;font-size:15px"></h3>'+
       '<div style="font-size:12px;color:var(--text-2);margin-bottom:12px">Il contatto resta nel tuo account: non entra nel progetto, nei link condivisi né nei PDF.</div>'+
@@ -50121,7 +50122,7 @@ function addProdDept(name){
 window.__openRubricaModal=function(){
   var ov=document.getElementById("rubModal");
   if(!ov){ ov=document.createElement("div"); ov.id="rubModal";
-    ov.style.cssText="position:fixed;inset:0;z-index:340;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+    ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:340;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
     ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:560px;width:100%;max-height:80vh;overflow:auto;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)">'+
       '<h3 style="margin:0 0 4px;font-size:18px">La mia rubrica</h3>'+
       '<div id="rubCount" style="font-size:12px;color:var(--text-3);margin-bottom:10px"></div>'+
@@ -50144,7 +50145,7 @@ window.__openAgenteModal=function(){
   var A=window.__cloud&&window.__cloud.agente; if(!A) return;
   var ov=document.getElementById("agModal");
   if(!ov){ ov=document.createElement("div"); ov.id="agModal"; ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-labelledby","agTitolo");
-    ov.style.cssText="position:fixed;inset:0;z-index:340;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+    ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:340;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
     ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:560px;width:100%;max-height:85vh;overflow:auto;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)">'+
       '<h3 id="agTitolo" tabindex="-1" style="margin:0 0 6px;font-size:18px;outline:none">'+esc(uiT("agente.titolo"))+'</h3>'+
       '<p style="margin:0 0 12px;font-size:13px;color:var(--text-2);line-height:1.45">'+esc(uiT("agente.intro"))+'</p>'+
@@ -52842,7 +52843,7 @@ function gallery(){
   function mostraAttesa(){
     if(document.getElementById("viewWait")) return;
     var w=document.createElement("div"); w.id="viewWait"; w.setAttribute("role","status"); w.setAttribute("aria-live","polite");
-    w.style.cssText="position:fixed;inset:0;z-index:340;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg,#f8fafc);font-family:var(--font-ui,system-ui,sans-serif);color:var(--text,#0f172a);text-align:center";
+    w.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:340;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg,#f8fafc);font-family:var(--font-ui,system-ui,sans-serif);color:var(--text,#0f172a);text-align:center";
     w.innerHTML='<div style="max-width:320px"><b style="display:block;font-size:17px;margin-bottom:6px">Sto aprendo il progetto…</b>'+
       '<span style="font-size:14px;color:var(--text-2,#475569)">Un momento: il documento arriva dal server.</span></div>';
     document.body.appendChild(w);
@@ -52874,7 +52875,7 @@ function gallery(){
               startSession(sb,vt,full,true);
             }).catch(function(){ viewerFailed("Accesso da consulente non riuscito: il documento completo non è stato caricato."); });
         });
-      });
+      }, function(){ viewerFailed("Questo link richiede un browser più recente (Safari 14, Chrome 85 o Firefox 79 in su): il tuo non riesce a caricare il modulo di accesso."); });   /* A6-03 */
     })
     .catch(function(){ viewerFailed(rispostaArrivata
       ? "Il progetto è arrivato ma non è stato possibile aprirlo: può essere stato creato con una versione più recente di stageplot.it."
@@ -52964,7 +52965,7 @@ function gallery(){
     var testo=btn?btn.textContent:"";
     if(btn){ btn.disabled=true; btn.textContent="Genero il PDF…"; }
     var vel=document.createElement("div"); vel.id="viewPdfWait"; vel.setAttribute("role","status"); vel.setAttribute("aria-live","polite");
-    vel.style.cssText="position:fixed;inset:0;z-index:360;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(15,23,42,.55);color:#fff;font:700 17px system-ui,sans-serif;text-align:center;cursor:progress";
+    vel.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:360;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(15,23,42,.55);color:#fff;font:700 17px system-ui,sans-serif;text-align:center;cursor:progress";
     vel.textContent="Sto preparando il PDF…";
     document.body.appendChild(vel);
     document.addEventListener("keydown", pdfLinkTasti, true); document.addEventListener("keyup", pdfLinkTasti, true);
@@ -53035,7 +53036,7 @@ function gallery(){
       }
     });
   }
-  function whenSupabase(cb){ if(window.supabase&&window.supabase.createClient) return cb(); var t=setInterval(function(){ if(window.supabase&&window.supabase.createClient){ clearInterval(t); cb(); } },80); }
+  function whenSupabase(cb,fail){ if(window.supabase&&window.supabase.createClient) return cb(); var n=0, t=setInterval(function(){ if(window.supabase&&window.supabase.createClient){ clearInterval(t); cb(); } else if(++n>=100){ clearInterval(t); if(fail) fail(); } },80); }   /* A6-03: 8 s e poi basta (prima girava per sempre); su Safari < 14 e Chrome < 85 supabase.min.js non si interpreta e window.supabase non nasce mai */
 
   /* Il documento condiviso non è arrivato. Il palco di default NON deve restare in vista: un 12×8
      vuoto disegnato bene, con «FONDO PALCO» e la legenda dei layer, un tecnico di sala lo legge come
@@ -54199,7 +54200,7 @@ function maybeAskStageSize(explicit){
 
   function renderModal(){
     if(!bodyEl) return;
-    if(!sb){ bodyEl.innerHTML='<p style="margin:0;color:var(--text-2)">Il modulo cloud non è disponibile (connessione assente). Puoi continuare a usare il tool: il progetto resta su questo dispositivo finché la connessione non torna.</p>'; return; }
+    if(!sb){ bodyEl.innerHTML='<p style="margin:0;color:var(--text-2);line-height:1.5">Il modulo di accesso non si è caricato. Le cause possibili sono due: la connessione è assente (il progetto resta su questo dispositivo finché non torna), oppure il browser è troppo vecchio: l\'accesso richiede Safari 14 (iPhone e iPad con iOS 14), Chrome o Edge 85, Firefox 79 o più recenti. Puoi continuare a usare il tool senza accedere.</p>'; return; }   /* A6-03 */
     if(!cloudUser){
       bodyEl.innerHTML=
         '<p style="margin:0 0 14px;color:var(--text-2);line-height:1.5">Accedi per salvare i tuoi stage plot online e ritrovarli da qualsiasi dispositivo. Il login è facoltativo: il tool funziona anche senza.</p>'+
@@ -54572,7 +54573,7 @@ function maybeAskStageSize(explicit){
     if(!ov){
       ov=document.createElement("div");
       ov.id="nameModal"; ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-label","Nome del progetto");
-      ov.style.cssText="position:fixed;inset:0;z-index:300;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+      ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:300;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
       ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:380px;width:100%;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)">'+
         '<h3 style="margin:0 0 6px;font-size:18px">Dai un nome al progetto</h3>'+
         '<p style="margin:0 0 12px;color:var(--text-2);font-size:14px;line-height:1.5">Serve per ritrovarlo e per inviarlo alla Consulenza Tecnica. Es. Concerto Verona, Matrimonio Rossi, Orchestra Estate, Teatro Comunale.</p>'+
@@ -55018,7 +55019,7 @@ function maybeAskStageSize(explicit){
     var ov=document.getElementById("dupModal");
     if(!ov){
       ov=document.createElement("div"); ov.id="dupModal";
-      ov.style.cssText="position:fixed;inset:0;z-index:320;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:18px";
+      ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:320;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:18px";
       ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-labelledby","dupTit");
       ov.innerHTML='<div class="dupBox">'+
         '<h3 id="dupTit"></h3>'+
@@ -55065,7 +55066,7 @@ function maybeAskStageSize(explicit){
     var ov=document.getElementById("renameModal");
     if(!ov){
       ov=document.createElement("div"); ov.id="renameModal"; ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-label","Rinomina progetto");
-      ov.style.cssText="position:fixed;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+      ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
       ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:380px;width:100%;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)">'+
         '<h3 style="margin:0 0 12px;font-size:18px">Rinomina progetto</h3>'+
         '<input id="renameInput" type="text" maxlength="120" placeholder="Nuovo nome" style="width:100%;border:1px solid var(--border);border-radius:var(--r-md);padding:11px 12px;font-size:15px;box-sizing:border-box;background:var(--surface);color:var(--text)">'+
@@ -56514,3 +56515,5 @@ function maybeAskStageSize(explicit){
     collectAndSend(ctx.project_id);
   });
 })();
+/* A6-01 (22/12/2026): ultima riga dell'ultimo blocco. Lo script «browser vecchi» in testa alla pagina la aspetta: se manca dopo il caricamento mostra l'avviso. */
+try{ window.__appPronta=true; }catch(e){}
