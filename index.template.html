@@ -2073,7 +2073,7 @@
     <button class="mrow" data-act="vers" data-m3="ripristino"><span class="mrow-t">⟦tel.menu.ripristino⟧</span></button>
     <button class="mrow" data-act="ipotesi" data-m3="ipotesi"><span class="mrow-t">⟦tel.menu.ipotizzato⟧</span></button>
     <button class="mrow" data-act="manca" data-m3="manca"><span class="mrow-t">⟦tel.menu.cosaManca⟧</span><span class="mrow-v" id="mMenuManca"></span></button>
-    <button class="mrow" data-act="etichette" id="mEtichRow" hidden><span class="mrow-t">Etichette<small class="mrow-s">Cosa scrivere sotto i musicisti</small></span><span class="mrow-v" id="mMenuEtich"></span></button>
+    <button class="mrow" data-act="etichette" id="mEtichRow" hidden><span class="mrow-t">⟦tel.menu.etichette⟧<small class="mrow-s">⟦tel.menu.etichetteNota⟧</small></span><span class="mrow-v" id="mMenuEtich"></span></button>
     <button class="mrow" data-act="cavi" role="switch" aria-checked="false" id="mCaviRow" hidden><span class="mrow-t">⟦tel.menu.tuttiCavi⟧<small class="mrow-s">⟦tel.menu.tuttiCaviNota⟧</small></span><span class="mswitch" aria-hidden="true"></span></button>
   </div>
   <div class="sh">⟦tel.menu.app⟧</div>
@@ -32613,7 +32613,7 @@ function renderMobileList(){
     var cr=document.getElementById("mCaviRow");   /* C4: la voce c'è solo se il progetto ha almeno due famiglie di cavi */
     if(cr){ cr.hidden=!caviUnitiDisponibile(); cr.setAttribute("aria-checked", caviUnitiStato().on===true ? "true" : "false"); }
     var er=document.getElementById("mEtichRow");   /* etichette (23/12): la voce c'è solo se sul palco c'è almeno una postazione di persona, come nel pannello */
-    if(er){ er.hidden=!(state.items||[]).some(function(it){ return it && contactEligible(it.type); }); txt("mMenuEtich", {strumento:"Strumento", persona:"Persona", entrambi:"Entrambi"}[etichetteModo()]); }
+    if(er){ er.hidden=!(state.items||[]).some(function(it){ return it && contactEligible(it.type); }); txt("mMenuEtich", (function(m){ return m==="persona" ? uiT("tel.menu.etichettePersona") : m==="entrambi" ? uiT("tel.menu.etichetteEntrambi") : uiT("tel.menu.etichetteStrumento"); })(etichetteModo())); }
     syncSnapSelects();
     if(window.syncDisegnoMenu) window.syncDisegnoMenu();
     m3Applica();   /* M3: cosa si vede nel menu del telefono */
