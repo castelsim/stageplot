@@ -52155,5 +52155,63 @@ t("Spazio 23-12 · Salva (⌘S) di un progetto online con l'archivio pieno: ness
   ok(/^Salvato il /.test(nomi[0]) && nomi.length === 3, "senza account: il punto del Salva c'è e ne è stato tolto uno: " + nomi.join(" | "));
 }));
 
+/* Rilettura #387 (23/12/2026). (1) Il TETTO dei 30 punti toglieva il più vecchio che non fosse un punto d'uscita, anche se era un «conflitto» (modifiche
+   mai arrivate online) e anche al Salva di un progetto online: dopo trenta Salva con contenuti diversi il lavoro mai arrivato online spariva, senza avviso.
+   Ora tetto e archivio pieno tolgono nello stesso ordine: copie, poi «conflitto», per ultimi i punti d'uscita non proposti. (2) Le guardie della
+   deduplicazione (punto d'uscita, account, planimetria) non avevano una prova: tolte, i test restavano verdi. */
+t("Spazio 23-12 · tetto dei 30: un punto «conflitto» mai ripreso non esce prima delle copie, nemmeno col Salva di un progetto online", () => conUscitaSandbox(() => {
+  const ls = mappaStorage({}); A.localStorage = ls;
+  const punti = () => JSON.parse(ls.getItem("stageplot_versions") || "[]");
+  A.loadDoc(docSpazio("Tetto"));
+  ok(A.saveVersion("Lavoro mai online", true, "conflitto") === true, "il punto «conflitto»");
+  for (let i = 0; i < 33; i++) { A.state.titolo = "Copia " + i; ok(A.saveVersion("Salvato " + i, true) === true, "copia " + i); }
+  A.save = () => true; A.flushCloudAutosave = (cb) => cb(true);
+  A.__cloud = { setCurrentId() {}, currentId: () => "p-online", currentRev: () => null, user: () => ({ id: "u1" }) };
+  A.state.titolo = "Online"; A.fileSaveVersion();
+  const vs = punti();
+  eq(vs.length, 30, "il tetto dei 30");
+  ok(/^Salvato il /.test(vs[0].name), "in testa il Salva del progetto online");
+  ok(vs.some((v) => v.name === "Lavoro mai online" && v.tipo === "conflitto"), "il lavoro mai arrivato online resta: " + vs.map((v) => v.name).join(" | "));
+  ok(!vs.some((v) => v.name === "Salvato 4") && vs.some((v) => v.name === "Salvato 5"), "sono uscite le copie più vecchie (0-4)");
+}));
+t("Spazio 23-12 · potaVecchi a gradini: prima le copie, poi i «conflitto», per ultimi i punti d'uscita non proposti; mai il punto in testa", () => {
+  const pt = (n, extra) => Object.assign({ name: "P" + n, date: n }, extra || {});
+  const vs = [pt(9), pt(8, { tipo: "conflitto" }), pt(7), pt(6, { tipo: "conflitto", uscita: true }), pt(5, { tipo: "conflitto" })];
+  eq(A.potaVecchi(vs.slice(), 1).map((v) => v.name), ["P9", "P8", "P6", "P5"], "una copia");
+  eq(A.potaVecchi(vs.slice(), 2).map((v) => v.name), ["P9", "P8", "P6"], "poi il «conflitto» più vecchio");
+  eq(A.potaVecchi(vs.slice(), 3).map((v) => v.name), ["P9", "P6"], "poi l'altro «conflitto»");
+  eq(A.potaVecchi(vs.slice(), 9).map((v) => v.name), ["P9"], "per ultimo il punto d'uscita, mai quello in testa");
+});
+t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di account diversi o con planimetrie diverse", () => conUscitaSandbox(() => {
+  const ls = mappaStorage({}); A.localStorage = ls;
+  const punti = () => JSON.parse(ls.getItem("stageplot_versions") || "[]");
+  const ritocca = (f) => { const vs = punti(); f(vs[0]); ls.setItem("stageplot_versions", JSON.stringify(vs)); };
+  A.loadDoc(docSpazio("Guardie"));
+  /* punto lasciato uscendo da una scheda in conflitto, non ancora proposto: stesso contenuto del Salva che segue */
+  ok(A.saveVersion("Lavoro non salvato (scheda in conflitto)", true, "conflitto") === true);
+  ritocca((v) => { v.uscita = true; });
+  ok(A.saveVersion("Salvato il 23/12 12:00", true) === true);
+  eq(punti().map((v) => [v.name, v.uscita === true]), [["Salvato il 23/12 12:00", false], ["Lavoro non salvato (scheda in conflitto)", true]], "il punto d'uscita resta, col suo segno");
+  /* stesso contenuto, due account (punti «conflitto» senza progetto online) */
+  ls.setItem("stageplot_versions", "[]");
+  A.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => ({ id: "u1" }) };
+  ok(A.saveVersion("Conflitto u1", true, "conflitto") === true);
+  A.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => ({ id: "u2" }) };
+  ok(A.saveVersion("Conflitto u2", true, "conflitto") === true);
+  eq(punti().map((v) => v.uid), ["u2", "u1"], "ogni account tiene il suo");
+  /* stesso documento, planimetria diversa (riferimento locale o del cloud) */
+  A.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => null };
+  ls.setItem("stageplot_versions", "[]");
+  ok(A.saveVersion("Con planimetria", true) === true);
+  ritocca((v) => { v.venueSig = "firma-pianta"; v.venueKey = "stageplot_venue_x"; });
+  ok(A.saveVersion("Senza planimetria", true) === true);
+  eq(punti().map((v) => v.name), ["Senza planimetria", "Con planimetria"], "planimetria locale diversa: due punti");
+  ls.setItem("stageplot_versions", "[]");
+  ok(A.saveVersion("Con planimetria del cloud", true) === true);
+  ritocca((v) => { v.venueCloudSig = "firma-cloud"; });
+  ok(A.saveVersion("Senza planimetria", true) === true);
+  eq(punti().map((v) => v.name), ["Senza planimetria", "Con planimetria del cloud"], "planimetria del cloud diversa: due punti");
+}));
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

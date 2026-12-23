@@ -42347,10 +42347,18 @@ function venueRefForVersion(sig){
 }
 /* un punto d'uscita da una scheda in conflitto, non ancora proposto o ripreso: contiene lavoro che esiste SOLO lì. La potatura (tetto di 30 punti, quota piena) toglie prima tutto il resto */
 function puntoDaTenere(v){ return !!(v && v.uscita===true && v.offerto!==true); }
-function potaVecchi(vs,quanti){   /* toglie dalla coda `quanti` punti, saltando quelli da tenere; se non bastano toglie anche loro (meglio dell'impossibilità di salvare) */
-  var da=quanti;
-  for(var k=vs.length-1;k>=1 && da>0;k--){ if(!puntoDaTenere(vs[k])){ vs.splice(k,1); da--; } }
-  while(da>0 && vs.length>1){ vs.pop(); da--; }
+/* gradino di un punto per la potatura: 0 = copia di ciò che è nel progetto; 1 = «conflitto» (modifiche mai arrivate online); 2 = punto lasciato uscendo da
+   una scheda in conflitto e non ancora proposto (`puntoDaTenere`, #386: lavoro che esiste solo lì) */
+function gradinoPunto(v){ return puntoDaTenere(v) ? 2 : (v && v.tipo==="conflitto") ? 1 : 0; }
+/* toglie `quanti` punti, uno alla volta il più vecchio del gradino più basso; mai quello in testa (il nuovo). Se non bastano le copie tocca ai
+   «conflitto» e poi ai punti d'uscita (meglio dell'impossibilità di salvare). Lo usano il tetto dei 30 e l'archivio pieno: prima della rilettura
+   #387 il tetto saltava solo i punti d'uscita e trenta Salva di fila portavano via un «conflitto» mai arrivato online, senza avviso. */
+function potaVecchi(vs,quanti){
+  for(var da=quanti; da>0 && vs.length>1; da--){
+    var via=-1;
+    for(var i=vs.length-1;i>0;i--){ if(via<0 || gradinoPunto(vs[i])<gradinoPunto(vs[via])) via=i; }
+    vs.splice(via,1);
+  }
   return vs;
 }
 function saveVersion(name,includeImages,tipo,opz){
@@ -42386,7 +42394,7 @@ function saveVersion(name,includeImages,tipo,opz){
   if(vs.some(function(v){ return stessoPunto(v) && v.tipo==="conflitto"; })) row.tipo="conflitto";
   vs=vs.filter(function(v){ return !stessoPunto(v); });
   vs.unshift(row);
-  if(vs.length>30) vs=potaVecchi(vs,vs.length-30);   /* tetto dei 30: i punti d'uscita non proposti per ultimi (#386) */
+  if(vs.length>30) vs=potaVecchi(vs,vs.length-30);   /* tetto dei 30: prima le copie, poi i «conflitto», per ultimi i punti d'uscita non proposti */
   /* Se non entra, sacrifica i punti più VECCHI e ritenta: il punto di recupero appena creato vale più dello storico, e arrendersi qui blocca
      l'apertura dei progetti. Mai in silenzio. Dal 23/12/2026 uno alla volta (prima un quarto dell'elenco per giro: con punti da mezzo milione di
      caratteri se ne perdevano tre dove ne bastava uno) e per ultimi i punti «conflitto», che sono modifiche mai arrivate online: le altre sono
@@ -42396,13 +42404,8 @@ function saveVersion(name,includeImages,tipo,opz){
     try{ localStorage.setItem(VER_KEY, JSON.stringify(vs)); break; }
     catch(e){
       if(opz&&opz.senzaPotare) return false;
-      /* chi si toglie: il più vecchio del gradino più basso. 0 = copie di ciò che è nel progetto; 1 = «conflitto» (modifiche mai arrivate online);
-         2 = punto lasciato uscendo da una scheda in conflitto e non ancora proposto (`puntoDaTenere`, #386: lavoro che esiste solo lì) */
-      var gradino=function(v){ return puntoDaTenere(v) ? 2 : (v && v.tipo==="conflitto") ? 1 : 0; };
-      var via=-1;
-      for(var i=vs.length-1;i>0;i--){ if(via<0 || gradino(vs[i])<gradino(vs[via])) via=i; }
-      if(via<1) return false;   /* resta solo il punto nuovo e non entra nemmeno lui */
-      vs.splice(via,1); potate++;
+      if(vs.length<=1) return false;   /* resta solo il punto nuovo e non entra nemmeno lui */
+      potaVecchi(vs,1); potate++;   /* il più vecchio del gradino più basso (gradinoPunto) */
     }
   }
   /* Non è un errore (il punto nuovo c'è): l'avviso dice cosa è successo, che i progetti online non c'entrano e dove guardare (23/12/2026: il
