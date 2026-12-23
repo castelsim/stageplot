@@ -23601,9 +23601,14 @@ function scaleCatalogoTesto(items, ui){   /* ui=true: lingua dell'app (riepilogo
   ord.sort(function(a,b){ return g[a].k-g[b].k || g[a].w-g[b].w; });
   return ord.map(function(key){ var o=g[key];
     if(ui) return uiT("scala.cart", {n:o.n, k:o.k, l:docLen(o.w, o.w+" cm"), gr:uiT("scala.gradino", {n:o.k})});
-    /* documento: italiano fisso, come gradiniTesto; l'inglese lo fa docTesto con le regole di documento-estero.js. Con l'app in italiano il dizionario
-       inglese non è caricato e docT ripiegava sull'italiano a metà («1 staircase of 2 steps, larga 80 cm», rilievo D1 della rilettura PR 374, 22/12/2026). */
-    return o.n+(o.n===1?" scala":" scale")+" da "+o.k+(o.k===1?" gradino":" gradini")+", "+(o.n===1?"larga ":"larghe ")+docLen(o.w, o.w+" cm"); }).join(" · ");
+    /* documento: la frase nasce GIÀ nella lingua del documento, senza dizionari. Con l'app in italiano il dizionario inglese non è caricato e docT
+       ripiegava sull'italiano a metà («1 staircase of 2 steps, larga 80 cm», rilievo D1 della rilettura PR 374, 22/12/2026). Non italiano + docTesto:
+       con le unità «entrambe» docLen mette «(3' 3")» dentro la frase prima della traduzione, la regola «larga …» spostava «wide» dopo la parentesi e
+       _docUnitaTesto riconvertiva i cm («100 cm (3' 3") wide (3' 3")», e le scale dopo restavano in italiano; rilettura PR 378, 23/12/2026).
+       Le stringhe inglesi sono quelle di en.json (scala.cart / scala.gradino): con l'app in inglese il testo è identico a prima. */
+    var l=docLen(o.w, o.w+" cm");
+    if(docEn()) return o.n+(o.n===1?" staircase":" staircases")+" of "+o.k+(o.k===1?" step":" steps")+", "+l+" wide";
+    return o.n+(o.n===1?" scala":" scale")+" da "+o.k+(o.k===1?" gradino":" gradini")+", "+(o.n===1?"larga ":"larghe ")+l; }).join(" · ");
 }
 /* PEDANA: misure e altezze con un clic (14/11/2026, lotto A3 di MIGLIORARE_STAGEPLOT). Il modulo europeo è 2×1 m, ma per
    avere 1×1, 2×0,5 o 2×2 servivano più gesti sui campi L e P. Le scorciatoie scrivono SOLO w, d e h: stessi dati di prima,

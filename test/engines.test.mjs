@@ -51590,6 +51590,14 @@ t("Scale/rifiniture D1: app in italiano e documento in inglese, la frase delle s
     A.state.docLang = "it"; delete A.I18N.dict.en; eq(A.docTesto(A.scaleCatalogoTesto()), "1 scala da 1 gradino, larga 60 cm · 2 scale da 3 gradini, larghe 80 cm", "documento italiano: invariato");
     A.state.docUnits = "ft"; A.state.docLang = "en";
     ok(/staircase of 1 step, [^·]*wide/.test(A.docTesto(A.scaleCatalogoTesto())) && !/larg|gradin|scal/.test(A.docTesto(A.scaleCatalogoTesto())), "anche in piedi: " + A.docTesto(A.scaleCatalogoTesto()));
+    /* unità «entrambe» (rilettura PR 378): la parentesi dei piedi entrava nella frase italiana prima della traduzione → «60 cm (2') wide (2')» e scale rimaste in italiano */
+    const ENTRAMBE = "1 staircase of 1 step, 60 cm (2') wide · 2 staircases of 3 steps, 80 cm (2' 7\") wide";
+    A.state.docUnits = "both"; delete A.I18N.dict.en; A.I18N.lang = "it";
+    eq(A.docTesto(A.scaleCatalogoTesto()), ENTRAMBE, "entrambe, app in italiano: piedi una volta sola, tutto inglese");
+    eq(A.docTesto(A.pedaneTesto()), "1 riser 2×1 h60 (6' 7\" × 3' 3\" · h 2') · " + ENTRAMBE, "entrambe, legenda del cartiglio");
+    A.I18N.dict.en = enDizio(); A.I18N.lang = "en";
+    eq(A.docTesto(A.scaleCatalogoTesto()), ENTRAMBE, "entrambe, app in inglese: identico");
+    eq(A.docTesto(A.materialiPedane(A.state.items)).includes(ENTRAMBE), true, "entrambe, rider: " + A.docTesto(A.materialiPedane(A.state.items)));
   } finally { A.I18N.lang = lingua; if (dizio) A.I18N.dict.en = dizio; else delete A.I18N.dict.en; delete A.state.docLang; delete A.state.docUnits; }
   reset();
 });
