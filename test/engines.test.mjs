@@ -26761,7 +26761,7 @@ t("link: il codice usa il criterio dell'autore (sorgenti): timbro nel salvataggi
   const sync = appjs.slice(appjs.indexOf("function syncActiveVariant(){"), appjs.indexOf("function syncActiveVariant(){") + 600);
   ok(/funzioniAutoreTimbra\(\)/.test(sync) && sync.indexOf("funzioniAutoreTimbra()") < sync.indexOf("stateToJSON()"), "ogni serializzazione timbra PRIMA di scrivere la scena");
   const fi = appjs.slice(appjs.indexOf("function funzImposta(cambi, opts){"), appjs.indexOf("function funzUsateDalProgetto("));
-  ok(/funzioniAutoreTimbra\(\)/.test(fi) && /scheduleCloudAutosave/.test(fi), "cambiare le funzioni aggiorna il documento e accende il salvataggio online (il link segue la scelta, non la prossima modifica)");
+  ok(/if\(!\(opts&&opts\.daAccount\) && funzioniAutoreTimbra\(\)\)\{/.test(fi) && /scheduleCloudAutosave/.test(fi), "cambiare le funzioni aggiorna il documento e accende il salvataggio online (il link segue la scelta, non la prossima modifica)");
   ok(/function importProject\(json, opts\)\{[\s\S]*?opts&&opts\.vista[\s\S]*?\n\}/.test(appjs), "importProject sa che una vista non è una copia");
   const viewer = appjs.slice(appjs.indexOf("Sessione live (?view=TOKEN)"), appjs.indexOf("function showBar(role, meta)"));
   const chiamate = viewer.match(/importProject\(JSON\.stringify\((?:d|next|full)\.data\),\{[^}]*\}\)/g) || [];
