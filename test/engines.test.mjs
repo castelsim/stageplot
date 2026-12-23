@@ -696,6 +696,11 @@ t("riepilogo a nulla selezionato: persone, sedie, leggii, pedane, palco; solo i 
 t("conteggi in testa all'anteprima di stampa: una fonte sola con Stato e cartiglio, esatti per tipo, solo schermo (23/12)", () => {
   reset();
   eq(A.conteggiAnteprimaTesto(), "", "palco vuoto: nessuna riga");
+  add("sedia", 100, 100); add("leggio", 200, 100);
+  eq(A.conteggiAnteprimaTesto(), "1 sedia \u00b7 1 leggio", "numeri a mano, singolare: una sedia e un leggio (non «1 sedie», «1 leggii»)");
+  add("sedia", 300, 100);
+  ok(/^2 sedie \u00b7 1 leggio$/.test(A.conteggiAnteprimaTesto()), "due sedie: plurale");
+  reset();
   add("violapost", 300, 300); add("musChitClassica", 500, 300); add("vlnpost", 700, 300, { doppia: true });
   add("sedia", 300, 500); add("leggio", 520, 500); add("pedana", 700, 500, { w: 400, d: 200, h: 60 });
   const C = A.conteggiEsatti(), acc = A.countAccessori(), mus = A.musicistiFamiglie(A.state.items).tot;
@@ -740,6 +745,16 @@ t("I miei modelli: salva palco e organico senza dati dell'evento, copia profonda
   ok(!/Concerto Prova|Teatro Prova|Persona|brano/.test(JSON.stringify(r.modello)), "nessun dato dell'evento dentro il modello");
   A.state.items[0].x = 9999; eq(r.modello.stato.items[0].x !== 9999, true, "copia profonda: cambiare il progetto non cambia il modello");
   eq(A.modelloMioDaStato("a".repeat(80), A.state, 1).modello.nome.length, 40, "nome al massimo 40 caratteri");
+  /* rilettura Opus 23/12: i nomi di chi suona (etichette «Persona») non entrano nel modello; tetto sul totale della chiave */
+  A.state.items[0].persona = "Nome Segreto Prova";
+  const rp = A.modelloMioDaStato("Con nomi", A.state, 5);
+  ok(rp.ok && !/Nome Segreto Prova|persona/.test(JSON.stringify(rp.modello)), "nessun nome di persona nel modello salvato");
+  eq(A.state.items[0].persona, "Nome Segreto Prova", "e il progetto in lavoro li conserva");
+  const mezzo = { stage: { w: 1200, d: 800 }, items: [{ type: "sedia", x: 1, y: 1, nota: "x".repeat(140000) }] };
+  let lt = [];
+  for (let k = 0; k < 8; k++) lt = A.modelloMioAggiungi(lt, A.modelloMioDaStato("Grande " + k, mezzo, 100 + k).modello);
+  ok(JSON.stringify(lt).length <= 600000, "il totale resta entro 600 KB (" + JSON.stringify(lt).length + ")");
+  eq(lt[0].nome, "Grande 7", "l'ultimo salvato c'è sempre: cadono i più vecchi");
   /* elenco: stesso nome = aggiorna; tetto di 12 */
   let l = A.modelloMioAggiungi([], r.modello);
   l = A.modelloMioAggiungi(l, A.modelloMioDaStato("IL MIO PALCO", A.state, 2000).modello);
@@ -23470,7 +23485,7 @@ t("modelli spenti: il primo avvio apre «Quanto è grande il tuo palco?», non i
 t("modelli spenti: «Nuovo» non apre #modelPicker ma fa «Palco vuoto»", () => {
   const i = appjs.indexOf("window.openModelPicker=function");
   const f = appjs.slice(i, i + 700);
-  ok(/window\.openNewDialog=function\(\)\{ if\(modelliAttivi\(\)\) window\.openModelPicker\(\); else if\(window\.proxyClick\) window\.proxyClick\("bNew"\); \};/.test(f), "openNewDialog: spenti → proxyClick('bNew'), come #mpEmpty");
+  ok(/window\.openNewDialog=function\(\)\{ var l=riempiMiei\(\); if\(modelliAttivi\(\) \|\| l\.length\) window\.openModelPicker\(\); else if\(window\.proxyClick\) window\.proxyClick\("bNew"\); \};/.test(appjs.slice(appjs.indexOf("window.openNewDialog=function"), appjs.indexOf("window.openNewDialog=function") + 300)), "openNewDialog: modelli spenti e nessun modello suo → proxyClick('bNew'), come #mpEmpty (con modelli suoi apre la scelta)");
   ok(!/openNewDialog=window\.openModelPicker/.test(appjs), "non è più un alias del picker");
   /* #mpEmpty fa la stessa cosa (chiude il picker e passa a bNew): conferme e consulenza stanno in bNew */
   ok(/mpe\.addEventListener\("click", function\(\)\{ mp\.hidden=true; if\(window\.proxyClick\) window\.proxyClick\("bNew"\); \}\)/.test(appjs), "«Palco vuoto» passa da bNew");

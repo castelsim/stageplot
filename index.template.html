@@ -31385,7 +31385,7 @@ function catRilingua(){
   fnEntry("Unità di misura", "metri ⇄ piedi e pollici", LISTA_ICON, function(){ unitaCambia(docUnita()==="ft" ? "m" : "ft"); ["unitSel","unitSelM"].forEach(function(id){ var e=document.getElementById(id); if(e) e.value=docUnita(); }); },
           "unita misure metri piedi pollici ft feet inches metrico imperiale conversione", "unita metri pollici");   /* «piedi» resta dei musicisti in piedi */
   fnEntry("Salva e accedi", "I miei progetti, salvataggio online con Google", LISTA_ICON, fnClick("bCloud"),
-          "salva salvare salvataggio accedi accesso login entra registrati account google cloud progetti miei online sincronizza");
+          "salva salvare salvataggio accedi accesso login entra registrati account google cloud progetti miei online sincronizza", "salva salvare");   /* primo per «salva»: «Salva come mio modello» (23/12) non gli passa davanti */
   fnEntry("Condividi", "un link: chi lo apre vede il palco e le liste", EXPORT_ICON, fnClick("bShareHdr"),
           "condividi condividere link manda invia mostra collega");
   fnEntry("Luogo, data e ora", "i dati dell'evento", LISTA_ICON, function(){ if(!eventoEdit) toggleEvento(); },
@@ -43163,8 +43163,8 @@ function conteggiEsatti(items){
 function conteggiAnteprimaTesto(items){
   var C=conteggiEsatti(items), p=[];
   if(C.musicisti) p.push(C.musicisti+" "+String(eventoConferenza() ? uiT("riep.persone",{n:C.musicisti}) : uiT("riep.musicisti",{n:C.musicisti})).toLowerCase());
-  if(C.sedie) p.push(C.sedie+" "+String(uiT("riep.sedie")).toLowerCase());
-  if(C.leggii) p.push(C.leggii+" "+String(uiT("riep.leggii")).toLowerCase());
+  if(C.sedie) p.push(C.sedie+" "+String(C.sedie===1 ? uiT("riep.sedia1") : uiT("riep.sedie")).toLowerCase());   /* «1 sedia», non «1 sedie» */
+  if(C.leggii) p.push(C.leggii+" "+String(C.leggii===1 ? uiT("riep.leggio1") : uiT("riep.leggii")).toLowerCase());
   if(C.pedane) p.push(C.pedane+" "+String(uiT("riep.pedane",{n:C.pedane})).toLowerCase());
   return p.join(" \u00b7 ");
 }
@@ -55149,7 +55149,7 @@ if(typeof renderVariantBar==="function") renderVariantBar();   /* T6: mostra la 
    scaletta, versioni, cavi né funzioni avanzate: chi riparte da lì ha un progetto NUOVO (regola «un concerto = un progetto»; i progetti nuovi
    nascono con le funzioni avanzate spente). Vive solo su questo dispositivo (localStorage), come le altre preferenze: niente database, niente
    dati sul server. Tetti: 12 modelli, 150 KB l'uno, nome di 40 caratteri. Le funzioni sono pure e provate in test; l'interfaccia le chiama. */
-var MIEI_MODELLI_MAX=12, MIEI_MODELLI_BYTE=150000;
+var MIEI_MODELLI_MAX=12, MIEI_MODELLI_BYTE=150000, MIEI_MODELLI_TOT=600000;   /* TOT: tetto sul totale della chiave, perché lo spazio del browser è uno solo (progetto in lavoro e punti di recupero) */
 function modelliMieiLeggi(){
   var r=[]; try{ r=JSON.parse(localStorage.getItem(LS_KEY+"_miei_modelli")||"[]"); }catch(_e){ r=[]; }
   return (Array.isArray(r)?r:[]).filter(function(m){ return m && typeof m.id==="string" && typeof m.nome==="string" && m.stato && Array.isArray(m.stato.items); });
@@ -55161,13 +55161,17 @@ function modelloMioDaStato(nome, st, adesso){
   if(!nome) return {ok:false, motivo:"nome"};
   if(!st || !Array.isArray(st.items) || !st.items.length) return {ok:false, motivo:"vuoto"};
   var copia; try{ copia=JSON.parse(JSON.stringify({stage:st.stage, items:st.items})); }catch(_e){ return {ok:false, motivo:"copia"}; }
+  /* i nomi di chi suona (etichette «Persona», 23/12) sono di quel concerto: un modello è una formazione, non porta nomi di persone */
+  copia.items.forEach(function(it){ if(it && typeof it==="object") delete it.persona; });
   if(JSON.stringify(copia).length>MIEI_MODELLI_BYTE) return {ok:false, motivo:"troppo"};
   return {ok:true, modello:{id:"m"+(adesso||Date.now()).toString(36)+Math.floor(Math.random()*1296).toString(36), nome:nome, quando:(adesso||Date.now()), stato:copia}};
 }
 function modelloMioAggiungi(lista, m){
   var l=(lista||[]).filter(function(x){ return x.nome.toLowerCase()!==m.nome.toLowerCase(); });   /* stesso nome = lo aggiorna */
   l.unshift(m);
-  return l.slice(0, MIEI_MODELLI_MAX);
+  l=l.slice(0, MIEI_MODELLI_MAX);
+  while(l.length>1 && JSON.stringify(l).length>MIEI_MODELLI_TOT) l.pop();   /* tetto sul totale: cadono i più vecchi, mai quello appena salvato */
+  return l;
 }
 function modelloMioNuovoStato(m){
   var c=JSON.parse(JSON.stringify(m.stato));
