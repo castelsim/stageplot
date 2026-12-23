@@ -8143,7 +8143,7 @@ function applyShareOptsEverywhere(opts){
   if(state) state.shareOpts={copy:o.copy, contacts:o.contacts};
   return o;
 }
-function bumpDocumentEpoch(){ window.__docEpoch=(window.__docEpoch||0)+1; return window.__docEpoch; }
+function bumpDocumentEpoch(){ window.__docEpoch=(window.__docEpoch||0)+1; window.__bootInsert=null; return window.__docEpoch; }   /* un altro documento: l'id pendente del precedente non vale più */
 function commitPreparedDoc(prepared){
   /* Commit atomico: nessuno stato globale cambia finché ogni variante non è stata validata e normalizzata. */
   window.__respLoadSeq=(window.__respLoadSeq||0)+1; window.__respData=null;   /* nessun contatto account attraversa il progetto */
@@ -9689,6 +9689,9 @@ function persistLocalState(forceLockedMetadata){
     localDoc._local={cloudId:cloudId, cloudRev:cloudRev, venueSig:stagedVenue.sig, venueKey:stagedVenue.key,
       venueUnavailable:venueUnavailable||soloCloud, contentSig:contentSig, cloudSig:cloudSig, cloudPending:pending};
     if(typeof window.__bootCloudImgSig==="string" && cloudId) localDoc._local.cloudImgSig=window.__bootCloudImgSig;
+    /* A1-06 (23/12/2026): l'id scelto dal client per l'INSERT di un progetto NUOVO resta nello slot finché l'INSERT non è confermato: se la risposta
+       si perde e la scheda viene ricaricata (iPhone che scarta la scheda), il tentativo dopo manda lo stesso id e il server dice «già c'è» invece di crearne un altro. */
+    try{ var _ip=(C&&typeof C.insertPendente==="function")?C.insertPendente():null; if(_ip && !cloudId){ localDoc._local.insertId=_ip.id; localDoc._local.insertUid=_ip.uid; } }catch(_ie){}
     /* CESTINO NON RINASCE (21/12/2026): il documento staccato perché il suo progetto è finito nel Cestino non ha più cloudId; senza questo
        marcatore, alla riapertura da zero (stato in RAM perso) il primo salvataggio avrebbe fatto un INSERT e il progetto sarebbe rinato come nuovo. */
     try{ var _cz=(window.__cloud&&window.__cloud.cestinoId)?window.__cloud.cestinoId():(window.__bootCestinoId||null); if(_cz) localDoc._local.cestinoId=_cz; }catch(_e){}
@@ -10264,6 +10267,7 @@ function setDocState(mode){
     /* conflitto con il CLOUD (barra in alto con due pulsanti): ricaricare la pagina non lo risolve (A1-11, 20/12) */
     var _cc=!!(window.__cloudConflict && !window.__localConflict);
     html=CHIP_SVG.warn+(_cc?uiT("tel.salva.conflittoCloud"):uiT("tel.salva.conflitto")); htmlM=CHIP_SVG.warn+(_cc?uiT("tel.salva.conflittoCloudM"):uiT("tel.salva.conflittoM")); }   /* «scegli come continuare» prometteva una scelta che non compare da nessuna parte: la pastiglia dice le due vie vere (06/08) */
+  else if(mode==="rejected"){ cls+=" warn"; html=CHIP_SVG.warn+"\u0001"+uiT("tel.salva.rifiutato"); htmlM=CHIP_SVG.warn+uiT("tel.salva.rifiutatoM"); tip=(window.__cloudRifiuto&&window.__cloudRifiuto.msg)||""; }   /* A1-07 (23/12): il server rifiuta il progetto, riprovare non serve: lo dice, con il perché nel title */
   else if(mode==="locked"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.bloccato"); htmlM=CHIP_SVG.warn+uiT("tel.salva.bloccatoM"); }   /* il lucchetto ferma l'autosave: senza questo la pastiglia restava su «Salvataggio…» per sempre */
   else { html=CHIP_SVG.ok+uiT("tel.salva.dispositivo"); htmlM=CHIP_SVG.ok+uiT("tel.salva.dispositivoM"); }
   /* il testo in uno <span> suo: quando la barra è stretta la pastiglia si restringe (flex-shrink) e deve
@@ -10272,14 +10276,16 @@ function setDocState(mode){
      (durante il salvataggio, senza icona, a una «S»): lo stato del salvataggio non si leggeva più. Ciò che sta dopo \u0001 è il nucleo
      (`.dc-k`, l'ora): non si restringe mai; cede solo la frase che lo precede. `dc-min` dà alla pastiglia il minimo per icona + ora,
      uguale mentre salva e a salvataggio fatto, così i bottoni accanto non si spostano a ogni salvataggio. */
-  if(el){ el.className=cls+((mode==="online"||mode==="saving")?" dc-min":""); el.innerHTML=html.replace(/^(<svg[\s\S]*?<\/svg>)?([\s\S]*)$/, function(_,s,tx){ var q=tx.split("\u0001"); return (s||"")+(q[0]?'<span class="dc-t">'+q[0]+'</span>':"")+(q[1]?'<span class="dc-k">'+q[1]+'</span>':""); }); el.hidden=false;
+  if(el){ el.className=cls+((mode==="online"||mode==="saving"||mode==="rejected")?" dc-min":""); el.innerHTML=html.replace(/^(<svg[\s\S]*?<\/svg>)?([\s\S]*)$/, function(_,s,tx){ var q=tx.split("\u0001"); return (s||"")+(q[0]?'<span class="dc-t">'+q[0]+'</span>':"")+(q[1]?'<span class="dc-k">'+q[1]+'</span>':""); }); el.hidden=false;
     /* il minimo ESATTO si misura (dipende dal carattere): margini interni e bordo + icona + ora + i due spazi fra i pezzi. Con un minimo
        «a occhio» restava in vista un pezzetto della «S» o si tagliava l'ultima cifra. Mentre salva vale l'ultimo misurato. */
     try{
       var _k=el.querySelector ? el.querySelector(".dc-k") : null, _kw=_k ? _k.getBoundingClientRect().width : 0;
+      var _mioMin=0;
       if(_kw>0){ var _cs=getComputedStyle(el), _sv=el.querySelector("svg"), _gap=parseFloat(_cs.columnGap)||0;
-        dcMinPx=Math.ceil(_kw+(_sv ? _sv.getBoundingClientRect().width+_gap : 0)+_gap+parseFloat(_cs.paddingLeft)+parseFloat(_cs.paddingRight)+parseFloat(_cs.borderLeftWidth)+parseFloat(_cs.borderRightWidth)+1); }
-      if(el.style) el.style.minWidth=(/\bdc-min\b/.test(el.className) && dcMinPx) ? dcMinPx+"px" : "";
+        _mioMin=Math.ceil(_kw+(_sv ? _sv.getBoundingClientRect().width+_gap : 0)+_gap+parseFloat(_cs.paddingLeft)+parseFloat(_cs.paddingRight)+parseFloat(_cs.borderLeftWidth)+parseFloat(_cs.borderRightWidth)+1);
+        if(mode!=="rejected") dcMinPx=_mioMin; }   /* «rifiutato» ha il suo minimo (la frase, non l'ora): non cambia quello di «Salvataggio…» */
+      if(el.style) el.style.minWidth=(/\bdc-min\b/.test(el.className) && (mode==="rejected" ? _mioMin : dcMinPx)) ? (mode==="rejected" ? _mioMin : dcMinPx)+"px" : "";
     }catch(_e){}
     el.title=tip||el.textContent||""; }   /* la pastiglia ha una larghezza massima: la frase intera sta nel title */
   if(elM){ elM.className=cls+" doc-chip-m"; elM.innerHTML=htmlM.replace(/^(<svg[\s\S]*?<\/svg>)?([\s\S]*)$/, function(_,s,tx){ return (s||"")+(tx?'<span class="dc-t">'+tx+'</span>':""); });   /* UI-03 (20/12): il testo in uno <span> suo, come in desktop: dentro un contenitore flex un testo nudo non prende mai i puntini e si tagliava a metà lettera */ elM.hidden=false; elM.title=(mode==="offline-warn") ? uiT("docState.tipLocaleTel") : ""; }
@@ -10372,6 +10378,12 @@ function cloudAutosaveNow(){
          torna su uno stato vero — il progetto è salvato sul dispositivo, l'online riparte dopo. */
       setDocState("local");
       resolveCloudFlush(false);
+    } else if(motivo==="rifiutato"){
+      /* A1-07 (23/12): il server ha risposto con un errore che non passa da solo (documento oltre il tetto, limite progetti, permesso, richiesta
+         rifiutata). Niente «riprovo da solo» e niente ritenti ogni minuto: la pastiglia dice la verità e il perché; _cloudDirty resta acceso
+         (il lavoro NON è online: «Esci» lo dice) e la prossima modifica dell'utente riprova una volta, dopo il solito intervallo. */
+      setDocState("rejected"); _cloudRetryStep=0;
+      resolveCloudFlush(false);
     } else if(motivo==="cestino"){
       /* Documento nel Cestino (lotto 6): niente INSERT, niente retry, niente pastiglia rossa; la barra «nel Cestino» dice cosa fare. */
       setDocState("local"); _cloudRetryStep=0;
@@ -10411,6 +10423,52 @@ function scheduleCloudAutosave(){
    che riprova da solo). Lo stallo resta scritto nella console e in window.__cloudStalli: la prossima volta
    c'è la prova, non un'ipotesi. Letture 20 s, scritture 60 s (un progetto grande con la planimetria pesa MB). */
 var CLOUD_TEMPO_LETTURA=20000, CLOUD_TEMPO_SCRITTURA=60000;
+/* SALVATAGGIO ONLINE CHE NON RESTA FERMO (23/12/2026, A1-05): la miniatura si genera prima di ogni scrittura e il caricamento dell'immagine
+   (`Image.onload`) non ha un tempo massimo: se non scatta mai, il salvataggio restava «in corso» per sempre (pastiglia «Salvataggio…» che sembra
+   normale, «Esci» e «Cambia progetto» fermi sul toast «Salvo le ultime modifiche online…»). Scaduta la miniatura si salva SENZA (il cloud tiene la
+   vecchia); scaduta la catena intera si chiude il tentativo come un errore di rete (e si ritenta). Sono `var` globali: i banchi li accorciano. */
+var SALVA_MINIATURA_MS=8000, SALVA_CATENA_MS=90000;
+/* Tetti del database (0071: documento 6 MB, planimetria 16 MB; l'editor ferma già la consulenza a 5 e 15). Il salvataggio normale li controlla qui,
+   prima di spedire megabyte che il server rifiuterebbe sempre (A1-07); SALVA_AVVISO_BYTES = quando avvisare che ci si avvicina. */
+var SALVA_DATA_MAX=5*1024*1024, SALVA_VENUE_MAX=15*1024*1024, SALVA_AVVISO_BYTES=4*1024*1024;
+/* A1-07: un errore del server si ritenta SOLO se può passare da solo. Documento oltre il tetto, 501° progetto, vincolo violato, permesso negato,
+   richiesta rifiutata (4xx): riprovare ogni minuto all'infinito è una promessa falsa («riprovo da solo») e l'utente non sa che il progetto non è
+   online. `err` = l'errore di PostgREST (code = SQLSTATE o PGRSTxxx), `status` = lo stato HTTP (0 = nessuna risposta: rete, timeout).
+   Ritorna {definitivo, chiave}: `chiave` è il motivo mostrato (troppoGrande, planimetriaGrande, quota, permesso, rifiuto). 401/408/425/429 e ogni 5xx
+   (compreso 57014 «statement timeout») restano ritentabili. */
+function classificaErroreCloud(err, status){
+  var code=String((err&&err.code)||""), testo=String((err&&err.message)||"")+" "+String((err&&err.details)||""), st=Number(status)||0;
+  if(code==="54000" && /troppi progetti|\b500\b/i.test(testo)) return {definitivo:true, chiave:"quota"};
+  if(/stageplot_projects_data_max/.test(testo)) return {definitivo:true, chiave:"troppoGrande"};
+  if(/stageplot_projects_venue_max/.test(testo)) return {definitivo:true, chiave:"planimetriaGrande"};
+  if(st===413) return {definitivo:true, chiave:"troppoGrande"};
+  if(code==="42501" || st===403) return {definitivo:true, chiave:"permesso"};
+  if(/^2[23]/.test(code)) return {definitivo:true, chiave:"rifiuto"};   /* dati non validi (22…), vincoli violati (23…: check, chiave, not null) */
+  if(st>=400 && st<500 && st!==401 && st!==408 && st!==425 && st!==429) return {definitivo:true, chiave:"rifiuto"};
+  return {definitivo:false, chiave:null};
+}
+/* il testo del motivo (le chiavi in chiaro: il controllo dei testi le deve trovare) */
+function testoRifiutoCloud(chiave, p){
+  switch(chiave){
+    case "troppoGrande": return uiT("salva.rifiuto.troppoGrande",p);
+    case "planimetriaGrande": return uiT("salva.rifiuto.planimetriaGrande",p);
+    case "quota": return uiT("salva.rifiuto.quota",p);
+    case "permesso": return uiT("salva.rifiuto.permesso",p);
+    default: return uiT("salva.rifiuto.altro",p);
+  }
+}
+/* A1-06: l'id di un progetto nuovo lo sceglie il CLIENTE, prima dell'INSERT: se la risposta si perde, il tentativo dopo manda lo STESSO id e il
+   server lo rifiuta per chiave duplicata (23505) invece di creare un secondo progetto. Null solo senza alcuna fonte casuale (si torna a prima). */
+function uuidNuovo(){
+  var c=window.crypto;
+  try{ if(c && typeof c.randomUUID==="function"){ var u=c.randomUUID(); if(typeof u==="string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(u)) return u; } }catch(_e){}
+  try{ if(c && typeof c.getRandomValues==="function"){
+    var b=new Uint8Array(16); c.getRandomValues(b); b[6]=(b[6]&15)|64; b[8]=(b[8]&63)|128;
+    var s=""; for(var i=0;i<16;i++) s+=("0"+b[i].toString(16)).slice(-2);
+    return s.slice(0,8)+"-"+s.slice(8,12)+"-"+s.slice(12,16)+"-"+s.slice(16,20)+"-"+s.slice(20);
+  } }catch(_e2){}
+  return null;
+}
 function fetchConTempo(url, opts, fetchVero, tempoMs){
   opts=opts||{}; fetchVero=fetchVero||window.fetch.bind(window);
   var metodo=String(opts.method||"GET").toUpperCase();
@@ -13850,6 +13908,8 @@ function load(){
       }
       loadDoc(parsed);   /* doc (varianti) o legacy piatto → variante singola */
       ensureItemIds();
+      /* l'id pendente dell'INSERT (A1-06) vale per questo documento finché non viene sostituito (bumpDocumentEpoch lo spegne) */
+      window.__bootInsert=(parsed && parsed._local && !window.__bootCloudId && typeof parsed._local.insertId==="string" && typeof parsed._local.insertUid==="string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(parsed._local.insertId)) ? {id:parsed._local.insertId, uid:parsed._local.insertUid} : null;
     }catch(e){
       window.__docLoadBlocked={code:e&&e.code||"INVALID_DOCUMENT"};
       window.__docLoadBlockedRaw=raw;   /* il testo originale: è l'unica copia, e «Nuovo» lo sovrascrive (17/09) */
@@ -55156,6 +55216,7 @@ function maybeAskStageSize(explicit){
   function authStill(userId,generation){
     return generation===authGeneration && !!cloudUser && cloudUser.id===userId;
   }
+  var _insertPendente=null;   /* A1-06: {id, epoch, uid} dell'INSERT in corso di un documento NUOVO: lo stesso id a ogni tentativo */
   var cloudWriteBusy=false, cloudWriteQueue=[], cloudWriteIdleWaiters=[];   /* un solo INSERT/UPDATE alla volta: evita duplicati e falsi conflitti */
   function notifyCloudWriteIdle(){
     if(cloudWriteBusy||cloudWriteQueue.length) return;
@@ -55869,13 +55930,13 @@ function maybeAskStageSize(explicit){
 
   function saveProject(onSaved, silent, lockHeld, riprese){
     /* silent=true → autosave (V2): niente toast, niente prompt nome (default "Senza titolo"), esito via onSaved(id|null) */
-    var hasLock=!!lockHeld, finished=false;
+    var hasLock=!!lockHeld, finished=false, wd=null;   /* wd = guardiano del tempo massimo di TUTTA la catena (A1-05) */
     /* Il secondo argomento è il MOTIVO del mancato salvataggio: `null` da solo non distingue
        «non c'era niente da salvare» (documento vuoto: va benissimo) da «ho provato e non ci sono
        riuscito». Chi ascolta li trattava allo stesso modo, e un documento appena creato faceva
        comparire «Salvataggio interrotto» chiudendo l'utente fuori dai propri progetti (04/08). */
     function done(id, motivo){
-      if(finished) return; finished=true;
+      if(finished) return; finished=true; clearTimeout(wd);
       if(hasLock){ cloudWriteBusy=false; hasLock=false; }
       try{ if(typeof onSaved==="function") onSaved(id||null, motivo||null); }catch(e){}
       if(!cloudWriteBusy) drainCloudWriteQueue();
@@ -55883,6 +55944,18 @@ function maybeAskStageSize(explicit){
     function fail(msg){
       if(!silent && msg) toast(msg,true);
       done(null);
+    }
+    /* la stessa scrittura riparte con lo stesso blocco (rev nuova, riga persa, riga adottata): questo tentativo cede il guardiano al nuovo */
+    function ricorri(riprese2){ clearTimeout(wd); saveProject(onSaved,silent,true,riprese2); }
+    /* A1-07: il server ha detto no e riprovare non serve: il motivo in chiaro, la pastiglia «rifiutato», nessun ritento */
+    function rifiutato(ce, extra){
+      var par={max:Math.round((ce.chiave==="planimetriaGrande"?SALVA_VENUE_MAX:SALVA_DATA_MAX)/1048576), mb:"", codice:""};   /* i segnaposto ci sono sempre, anche se l'errore viene dal server */
+      for(var kx in (extra||{})) par[kx]=extra[kx];
+      var msg=testoRifiutoCloud(ce.chiave, par);
+      window.__cloudRifiuto={chiave:ce.chiave, msg:msg};
+      var segno=ce.chiave+"@"+(window.__docEpoch||0);
+      if(!silent || window.__cloudRifiutoToast!==segno){ window.__cloudRifiutoToast=segno; toast(msg,true); }   /* l'autosave lo dice una volta per documento e motivo */
+      done(null,"rifiutato");
     }
     if(window.__docLoadBlocked){
       fail("Documento incompatibile: salvataggio sospeso per evitare sovrascritture."); return;
@@ -55924,6 +55997,13 @@ function maybeAskStageSize(explicit){
       }
       cloudWriteBusy=true; hasLock=true;
     }
+    /* A1-05: tempo massimo dell'intera scrittura. fetchConTempo ferma già le richieste di rete (60 s); questo guardiano copre tutto il resto (miniatura,
+       promesse che non si chiudono): scaduto, il tentativo finisce come un errore di rete, si libera il blocco e l'autosave ritenta. */
+    wd=setTimeout(function(){
+      if(finished) return;
+      try{ console.warn("[cloud] salvataggio senza esito in "+Math.round(SALVA_CATENA_MS/1000)+" s: chiuso, riprovo"); (window.__cloudStalli=window.__cloudStalli||[]).push({quando:new Date().toISOString(), metodo:"SAVE", dove:"saveProject", ms:SALVA_CATENA_MS}); }catch(_w){}
+      fail(uiT("salva.nessunaRisposta"));
+    }, SALVA_CATENA_MS);
 
     /* Fail-closed: un UPDATE senza revisione nota può sovrascrivere modifiche remote. Prima la legge,
        poi riparte solo se documento e associazione sono ancora gli stessi. */
@@ -55939,7 +56019,7 @@ function maybeAskStageSize(explicit){
              mostrando: adottare la rev e scrivere renderebbe stale data autorevole. Richiedi una scelta. */
           enterConflict(); if(!silent) toast("Versione cloud da verificare prima del salvataggio.",true); done(null);
         } else {   /* record rimosso: il documento corrente può rinascere solo come nuovo progetto */
-          cloudCurrentId=null; setRev(null); persistLocalState(); saveProject(onSaved,silent,true);
+          cloudCurrentId=null; setRev(null); persistLocalState(); ricorri();
         }
       }, function(){ fail("Impossibile verificare la versione cloud. Salvataggio sospeso."); });
       return;
@@ -55949,13 +56029,50 @@ function maybeAskStageSize(explicit){
        arrivata dopo l'apertura di B può completare A, ma non può riagganciare o persistere B sopra A. */
     var saveEpoch=window.__docEpoch||0, targetId=cloudCurrentId, targetRev=cloudRev,
         targetUserId=cloudUser.id, targetAuth=authGeneration;
-    var wasInsert=!targetId, snapshotTitle=projTitle(), snapshotData=JSON.parse(docToJSON());
+    var wasInsert=!targetId, snapshotTitle=projTitle(), snapshotStr=docToJSON(), snapshotData=JSON.parse(snapshotStr);
     var snapshotImgSig=venueImgSig(state.venue), snapshotVenueImg=venueImgField();
     var snapshotContentSig=projectContentSig(snapshotData,snapshotImgSig);
     /* Dopo un ricaricamento `_lastCloudImgSig` riparte da null: la firma che il cloud aveva dopo l'ultimo esito confermato sta nello slot locale
        (`cloudImgSig`) e vale solo per lo stesso progetto. Senza, il primo salvataggio rimanda l'immagine intera (e se fallisce, ogni tentativo). */
     if(!wasInsert && _lastCloudImgSig===null && typeof window.__bootCloudImgSig==="string" && window.__bootCloudId && window.__bootCloudId===targetId && window.__bootCloudSigKnown && !window.__bootVenueUnavailable) _lastCloudImgSig=window.__bootCloudImgSig;
     var writeImg=wasInsert || (snapshotImgSig!==_lastCloudImgSig);
+    /* A1-06: l'id di un progetto NUOVO lo sceglie il cliente e resta lo stesso a ogni tentativo dello stesso documento. Se l'INSERT è arrivato ma la
+       risposta si è persa, il tentativo dopo manda lo stesso id: il server dice «chiave duplicata» (23505) e qui si ADOTTA la riga, invece di crearne un'altra. */
+    var newId=null;
+    if(wasInsert){
+      if(_insertPendente && _insertPendente.epoch===saveEpoch && _insertPendente.uid===targetUserId) newId=_insertPendente.id;
+      else if(window.__bootInsert && window.__bootInsert.uid===targetUserId){   /* scheda ricaricata dopo un INSERT dalla risposta persa: stesso id dello slot */
+        newId=window.__bootInsert.id; _insertPendente={id:newId, epoch:saveEpoch, uid:targetUserId};
+      } else { newId=uuidNuovo(); _insertPendente=newId?{id:newId, epoch:saveEpoch, uid:targetUserId}:null; }
+      if(newId) persistLocalState();   /* l'id nello slot PRIMA della richiesta: se la scheda se ne va a metà, il tentativo dopo lo ritrova */
+    }
+    /* A1-07: i tetti del database si controllano QUI, prima di spedire megabyte che il server rifiuterebbe sempre. Misura in byte solo se il testo è lungo. */
+    function byteUtf8(t){ try{ return new TextEncoder().encode(t).byteLength; }catch(_b){ return t.length; } }
+    var datiByte=snapshotStr.length>SALVA_AVVISO_BYTES/3 ? byteUtf8(snapshotStr) : snapshotStr.length;
+    if(datiByte>SALVA_DATA_MAX){ rifiutato({chiave:"troppoGrande"},{mb:(datiByte/1048576).toFixed(1), max:Math.round(SALVA_DATA_MAX/1048576)}); return; }
+    if(writeImg && snapshotVenueImg && snapshotVenueImg.length>SALVA_VENUE_MAX/3 && byteUtf8(snapshotVenueImg)>SALVA_VENUE_MAX){ rifiutato({chiave:"planimetriaGrande"},{max:Math.round(SALVA_VENUE_MAX/1048576)}); return; }
+    if(datiByte>SALVA_AVVISO_BYTES && window.__cloudPesanteAvvisato!==saveEpoch){   /* ci si avvicina al tetto: lo si dice una volta per documento, finché si può ancora fare qualcosa */
+      window.__cloudPesanteAvvisato=saveEpoch; toast(uiT("salva.pesante",{mb:(datiByte/1048576).toFixed(1), max:Math.round(SALVA_DATA_MAX/1048576)}),false);
+    }
+    /* L'esito di una scrittura riuscita (INSERT o UPDATE, o riga adottata): aggancia, ricorda cosa ha il cloud, chiude. */
+    function esitoOk(r){
+      var resultId=(r.data&&r.data.id)||targetId;
+      var stillCurrent=authStill(targetUserId,targetAuth) &&
+        (window.__docEpoch||0)===saveEpoch && cloudCurrentId===targetId;
+      if(stillCurrent){
+        cloudCurrentId=resultId; orcSeatsSync();
+        if(r.data && r.data.updated_at) setRev(r.data.updated_at);
+        if(writeImg) setCloudImgSig(snapshotImgSig);   /* immagine planimetria ora allineata nel cloud */
+        window.__bootCloudSig=snapshotContentSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
+        segnaCloudCanon(contenutoCanonico(snapshotData,snapshotImgSig));
+        window.__cloudRifiuto=null; window.__cloudRifiutoToast=null;
+        if(wasInsert) _insertPendente=null;   /* l'id è ormai quello del progetto */
+        persistLocalState();   /* riallinea stato+aggancio solo se la risposta appartiene ancora al documento aperto */
+      }
+      if(wasInsert && stillCurrent) window.__sendEvent({event:"cloud_first_save",props:{}});
+      if(!silent && stillCurrent){ toast("✓ Salvato online."); loadProjects(); }
+      done(resultId);
+    }
     function doSave(thumb){
       if(!authStill(targetUserId,targetAuth)){ done(null); return; }
       var fields={ title:snapshotTitle, data:snapshotData };   /* T6: snapshot COMPLETO e immutabile di tutte le varianti */
@@ -55965,12 +56082,30 @@ function maybeAskStageSize(explicit){
       if(targetId){
         q=sb.from("stageplot_projects").update(fields).eq("id",targetId).eq("updated_at",targetRev).is("deleted_at",null).select("id,updated_at").single();
       } else {
-        q=sb.from("stageplot_projects").insert({ user_id:targetUserId, schema_version:SCHEMA_VERSION, title:fields.title,
-          data:fields.data, thumbnail:thumb||null, venue_image:(writeImg?fields.venue_image:null)||null }).select("id,updated_at").single();
+        var riga={ user_id:targetUserId, schema_version:SCHEMA_VERSION, title:fields.title,
+          data:fields.data, thumbnail:thumb||null, venue_image:(writeImg?fields.venue_image:null)||null };
+        if(newId) riga.id=newId;   /* A1-06 */
+        q=sb.from("stageplot_projects").insert(riga).select("id,updated_at").single();
       }
       q.then(function(r){
         if(!authStill(targetUserId,targetAuth)){ done(null); return; }
         if(r.error){
+          if(wasInsert && newId && r.error.code==="23505"){
+            /* A1-06: l'id è già nel cloud = il nostro INSERT di prima è andato a buon fine e la risposta si è persa. La riga è dell'account (RLS):
+               se ha lo stesso contenuto è fatta; se nel frattempo il documento è cambiato si adotta la riga e si aggiorna (UPDATE con la sua revisione). */
+            sb.from("stageplot_projects").select("id,updated_at,deleted_at,data,venue_image,title,is_locked").eq("id",newId).maybeSingle().then(function(chk){
+              if(!authStill(targetUserId,targetAuth)){ done(null); return; }
+              if(cloudCurrentId!==targetId || (window.__docEpoch||0)!==saveEpoch){ done(null); return; }
+              if(!chk || chk.error){ fail("Salvataggio non riuscito. Verifica la connessione."); return; }
+              if(!chk.data || !chk.data.id){ _insertPendente=null; fail("Salvataggio non riuscito. Riprovo."); return; }   /* id non nostro (impossibile in pratica): un id nuovo al prossimo tentativo */
+              var cl=classificaRigaOnline(chk.data, contenutoCanonico(snapshotData,snapshotImgSig), snapshotTitle);
+              if(cl.esito==="stesso"){ esitoOk({data:{id:newId, updated_at:chk.data.updated_at}}); return; }
+              if((riprese||0)>=2){ fail("Salvataggio non riuscito. Riprovo."); return; }
+              cloudCurrentId=newId; setRev(chk.data.updated_at); setCloudImgSig(null);   /* la riga c'è: da qui è un UPDATE, e la planimetria si riscrive */
+              _insertPendente=null; persistLocalState(); ricorri((riprese||0)+1);
+            }, function(){ if(authStill(targetUserId,targetAuth)) fail("Salvataggio non riuscito. Verifica la connessione."); else done(null); });
+            return;
+          }
           if(targetId && r.error.code==="PGRST116"){
             if(cloudCurrentId!==targetId || (window.__docEpoch||0)!==saveEpoch){ done(null); return; }
             /* zero righe toccate: o la riga non esiste più, o esiste con un'ALTRA rev (qualcuno ha salvato altrove) */
@@ -55994,46 +56129,39 @@ function maybeAskStageSize(explicit){
                 if(cl.esito==="metadati" && (riprese||0)<2){   /* cambiati solo titolo/lucchetto/link: si riparte dalla revisione nuova */
                   setRev(chk.data.updated_at);
                   if(cl.titoloNuovo!=null) applicaTitoloEsterno(cl.titoloNuovo);
-                  saveProject(onSaved,silent,true,(riprese||0)+1); return;
+                  ricorri((riprese||0)+1); return;
                 }
                 enterConflict();                         /* riga viva ma più avanti: MAI sovrascrivere in silenzio */
                 done(null);
               } else {                                   /* la riga agganciata non esiste più: stacca e salva come progetto nuovo */
                 cloudCurrentId=null; setRev(null);
                 try{ localStorage.removeItem(LS_KEY+"_cloudid"); window.__bootCloudId=null; }catch(e){}
-                persistLocalState(); saveProject(onSaved,silent,true);
+                persistLocalState(); ricorri();
               }
             }, function(){ done(null); });
             return;
           }
+          /* A1-07: errore che non passa da solo → motivo in chiaro e stop; il resto (rete, 5xx, timeout, sessione) si ritenta come prima */
+          var ce=classificaErroreCloud(r.error, r.status);
+          if(ce.definitivo){ rifiutato(ce, {codice:String(r.error.code||r.status||"")}); return; }
           fail("Salvataggio non riuscito: "+r.error.message); return;
         }
-        var resultId=(r.data&&r.data.id)||targetId;
-        var stillCurrent=authStill(targetUserId,targetAuth) &&
-          (window.__docEpoch||0)===saveEpoch && cloudCurrentId===targetId;
-        if(stillCurrent){
-          cloudCurrentId=resultId; orcSeatsSync();
-          if(r.data && r.data.updated_at) setRev(r.data.updated_at);
-          if(writeImg) setCloudImgSig(snapshotImgSig);   /* immagine planimetria ora allineata nel cloud */
-          window.__bootCloudSig=snapshotContentSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
-          segnaCloudCanon(contenutoCanonico(snapshotData,snapshotImgSig));
-          persistLocalState();   /* riallinea stato+aggancio solo se la risposta appartiene ancora al documento aperto */
-        }
-        if(wasInsert && stillCurrent) window.__sendEvent({event:"cloud_first_save",props:{}});
-        if(!silent && stillCurrent){ toast("✓ Salvato online."); loadProjects(); }
-        done(resultId);
+        esitoOk(r);
       }, function(){
         if(!authStill(targetUserId,targetAuth)){ done(null); return; }
         fail("Salvataggio non riuscito. Verifica la connessione.");
       });
     }
-    /* genera la miniatura del rendering vero (non blocca il salvataggio se fallisce) */
-    var saved=false;
+    /* genera la miniatura del rendering vero (non blocca il salvataggio se fallisce; A1-05: né se NON si chiude mai — dopo SALVA_MINIATURA_MS si salva senza) */
+    var saved=false, thumbT=null;
+    function vaiConMiniatura(t){
+      if(saved) return; saved=true; clearTimeout(thumbT);
+      try{ doSave(t); }catch(eS){ fail("Salvataggio non riuscito."); }
+    }
     try {
-      genThumbnail()
-        .then(function(t){ if(!saved){ saved=true; doSave(t); } })
-        .catch(function(){ if(!saved){ saved=true; doSave(null); } });
-    } catch(e){ if(!saved){ saved=true; doSave(null); } }
+      thumbT=setTimeout(function(){ try{ console.warn("[cloud] miniatura senza esito in "+Math.round(SALVA_MINIATURA_MS/1000)+" s: salvo senza"); }catch(_m){} vaiConMiniatura(null); }, SALVA_MINIATURA_MS);
+      genThumbnail().then(vaiConMiniatura, function(){ vaiConMiniatura(null); });
+    } catch(e){ vaiConMiniatura(null); }
   }
 
   /* apre la copia nell'editor con /app/?p=<id>: la stessa strada di Orchestre, con tutte le protezioni di openProject */
@@ -57023,6 +57151,7 @@ function maybeAskStageSize(explicit){
     currentRev: function(){ return cloudRev; },
     allinea: allineaProgetto, creaProgetto: creaProgettoDa, open: openProject, elencoProgetti: elencoProgetti, leggiProgetto: leggiProgetto,   /* Versioni L2 */
     isWriting: function(){ return cloudWriteBusy||!!cloudWriteQueue.length; },
+    insertPendente: function(){ return (_insertPendente && _insertPendente.epoch===(window.__docEpoch||0)) ? {id:_insertPendente.id, uid:_insertPendente.uid} : null; },   /* A1-06: per lo slot locale */
     whenIdle: function(cb){ if(!cloudWriteBusy&&!cloudWriteQueue.length) cb(); else cloudWriteIdleWaiters.push(cb); },
     setCurrentId: function(v){ cloudCurrentId=v; if(!v){ setRev(null); setCloudImgSig(null); exitConflict(); if(window.applyProjLock) window.applyProjLock(false); } orcSeatsSync(); },
     orc: { sync: orcSeatsSync },   /* documento staccato/nuovo: mai bloccato; reset firma immagine → riscritta al 1° salvataggio */
