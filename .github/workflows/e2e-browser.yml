@@ -1,0 +1,67 @@
+# Banchi di prova nel browser (Chromium) sulle PULL REQUEST (23/12/2026).
+#
+# Perché: i banchi di test/e2e-esporta/ giravano solo a mano, sul Mac. Il 23/12 cinque erano rossi su `main` da 3-10 giorni
+# (alternative, m3, primopasso, scarica-link, prova) e nessuno lo sapeva: i test del sorgente (engines.test.mjs) non vedono
+# larghezze, sovrapposizioni, menu del telefono né PDF veri. Qui girano in un job SEPARATO da «Controlli PR»: parte insieme a lui
+# e dura meno (≈ 3 minuti contro 7-10), quindi la PR non aspetta di più.
+#
+# Costo: solo le PR che toccano l'app o i banchi (filtro `paths`), così non si consumano minuti per un cambio di testi o di funzioni
+# del database. Il repo è pubblico (minuti gratis); se tornasse privato: ≈ 3 minuti per PR.
+# Quali banchi: elenco in test/e2e-esporta/ci.sh (E2E_BANCHI). Un banco nuovo si aggiunge lì quando è verde su `main`.
+name: E2E browser (PR)
+
+on:
+  pull_request:
+    paths:
+      - "index.template.html"
+      - "src/**"
+      - "app/**"
+      - "app.js"
+      - "icons*.js"
+      - "accedi/**"
+      - "i18n/**"
+      - "vendor/**"
+      - "build.mjs"
+      - "test/e2e-esporta/**"
+      - ".github/workflows/e2e-browser.yml"
+  workflow_dispatch:
+    inputs:
+      tutti:
+        description: "Anche i banchi lunghi (100-135 s l'uno)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-browser-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PW_VERSION: "1.62.0"   # la stessa di STAGEPLOT/review sul Mac
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Playwright e Chromium (fuori dal repo, come sul Mac)
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund "playwright@${PW_VERSION}"
+          npx playwright install --with-deps chromium
+          echo "REVIEW_DIR=$RUNNER_TEMP/pw" >> "$GITHUB_ENV"
+      - name: Strumenti PDF (scarica-link confronta il testo dei PDF)
+        run: command -v pdftotext >/dev/null && command -v pdfinfo >/dev/null || sudo apt-get install -y --no-install-recommends poppler-utils
+      - name: La shell dell'app è allineata ai sorgenti
+        run: node build.mjs --check
+      - name: Banchi di prova nel browser
+        env:
+          E2E_TUTTI: ${{ github.event.inputs.tutti == 'true' && '1' || '0' }}
+        run: bash test/e2e-esporta/ci.sh

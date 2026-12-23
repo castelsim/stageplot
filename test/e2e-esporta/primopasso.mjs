@@ -36,7 +36,7 @@ for (const [nome, vista, mob] of [["desktop", [1280, 720, false], false], ["ipho
   ok(s.ssAperta && !s.vis, "con «Quanto è grande il tuo palco?» aperta la scheda aspetta");
   await p.click("#ssGo"); await p.waitForTimeout(1200);
   s = await stato(p);
-  ok(s.vis && s.chips.join("|") === "Voce|Batteria|Chitarra|Basso|Tastiera|Cerca altro ›", "compare dopo le misure: " + s.chips.join(" · "));
+  ok(s.vis && s.chips.join("|") === "Voce|Batteria|Chitarra|Basso|Tastiera|Coro|Archi e fiati|Cerca altro ›", "compare dopo le misure: " + s.chips.join(" · "));
   ok(s.dentro, "sta dentro l'area del palco e dello schermo");
   ok(Math.abs(s.centro[0] - s.centroMain[0]) <= 2 && Math.abs(s.centro[1] - s.centroMain[1]) <= 2, "è al centro dell'area del palco");
   ok(!s.hintSvg, "la riga grigia (ruotata sul telefono) non c'è più: una frase sola");

@@ -65,11 +65,11 @@ for (const [nome, v] of [["pc", VISTE.pc], ["iphone", VISTE.iphone]]) {
   const f = join(TMP, "link-" + nome + ".pdf"); await dl.saveAs(f);
   ok(dl.suggestedFilename() === A.nome, "nome file come quello dell'autore: " + dl.suggestedFilename());
   const SA = senzaCriticita(A.f);
-  ok(SA.tolte === 1, "l'editor ha la pagina «Criticità» (il progetto finto ha un avviso)");
-  ok(pagine(f) === pagine(A.f) - 1, "il link ha le stesse pagine dell'editor meno la Criticità (" + pagine(f) + " su " + pagine(A.f) + ")");
+  ok(SA.tolte === 0, "l'editor, con le impostazioni di serie, NON ha la pagina «Criticità» (E7, 13/12/2026: è una nota per l'autore; il progetto finto ha un avviso)");
+  ok(pagine(f) === pagine(A.f), "il link ha le stesse pagine dell'editor di serie (" + pagine(f) + " su " + pagine(A.f) + ")");
   ok(!/Criticit|aspetti da definire/i.test(tuttoTesto(f)), "nel PDF del link non c'è la pagina «Criticità e aspetti da definire»");
   ok(!/BOZZA|note interne|da definire/i.test(tuttoTesto(f).replace(/Bozza/g, "")) , "nessuna nota interna (BOZZA, da definire) nel PDF del link");
-  ok(senzaCriticita(f).testo === SA.testo, "testo identico a quello dell'editor, pagina per pagina, tolta la Criticità (data, ora e «di N» mascherati)");
+  ok(senzaCriticita(f).testo === SA.testo, "testo identico a quello dell'editor di serie, pagina per pagina (data, ora e «di N» mascherati)");
   const dopo = await p.evaluate(() => ({ vm: document.body.classList.contains("viewmode"), btn: document.getElementById("viewPdf").textContent, dis: document.getElementById("viewPdf").disabled, ls: Object.keys(localStorage).filter((k) => /progett|sp_proj|sp_slot|autosave/i.test(k)) }));
   ok(dopo.vm && dopo.btn === "Scarica PDF" && !dopo.dis, "dopo il download resta in sola lettura e il pulsante torna com'era");
   const gap = await p.evaluate(() => ["viewSave", "viewCopy"].map((i) => { const e = document.getElementById(i); return e && !e.hidden; }));
