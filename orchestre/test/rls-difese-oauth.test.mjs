@@ -317,7 +317,7 @@ run("O3 (6): le 4 RPC ammesse funzionano con il token OAuth e isolano gli accoun
   assert.equal(lg.d.ok, true, JSON.stringify(lg.d));
   const tutto = JSON.stringify(lg.d).toLowerCase();
   for (const veleno of ["segret", "token", "share_token", "pdfheader", "contatt", "thumbnail", "miniatura"]) assert.ok(!tutto.includes(veleno), "non deve uscire: " + veleno);
-  assert.deepEqual(Object.keys(lg.d).sort(), ["aggiornato_il", "bloccato", "id", "ok", "scene", "titolo"]);
+  assert.deepEqual(Object.keys(lg.d).sort(), ["aggiornato_il", "attiva", "bloccato", "id", "ok", "scene", "titolo"]);
   assert.equal(lg.d.scene[0].elementi[0].tipo, "vlnpost");
   // B non legge il progetto di A (e un id inesistente risponde allo stesso modo)
   for (const id of [cr.d.id, "00000000-0000-4000-8000-000000000000"]) assert.deepEqual((await R(tb, "mcp_utente_leggi", { p_id: id })).d, { ok: false, errore: "non_trovato" });

@@ -307,7 +307,7 @@ run("0102: leggi: campi del progetto e degli elementi; mai share_token, contatti
   for (const veleno of ["SEGRET", "TOKEN", "share_token", "pdfHeader", "planimetria", "contatt", "thumbnail", "MINIATURA", "TITOLO-STATO"]) {
     assert.ok(!tutto.toLowerCase().includes(veleno.toLowerCase()), "non deve uscire: " + veleno);
   }
-  assert.deepEqual(Object.keys(r.d).sort(), ["aggiornato_il", "bloccato", "id", "ok", "scene", "titolo"]);
+  assert.deepEqual(Object.keys(r.d).sort(), ["aggiornato_il", "attiva", "bloccato", "id", "ok", "scene", "titolo"]);
   assert.equal(r.d.id, pid); assert.equal(r.d.titolo, "Progetto da leggere"); assert.equal(r.d.bloccato, false);
   assert.equal(r.d.scene.length, 1);
   const sc = r.d.scene[0];
