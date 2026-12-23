@@ -81,13 +81,17 @@
     var now=Date.now(); if(now-last<8000) return; last=now;   /* max 1 avviso ogni 8s */
     try{ if(window.__toast) window.__toast("Si è verificato un problema imprevisto. Il tuo lavoro non è andato perso; se qualcosa non risponde, ricarica la pagina.", true); }catch(e){}
   }
+  /* Contatore anonimo (22/12/2026, A5-01): solo il TIPO, mai il testo. window.erroreConta nasce più in basso (accanto a usoConta):
+     un errore che arriva prima si accoda in __erroriPrima e parte appena la funzione esiste. */
+  function conta(tipo){ try{ if(window.erroreConta) window.erroreConta(tipo); else (window.__erroriPrima=window.__erroriPrima||[]).push(tipo); }catch(_e){} }
   window.addEventListener("error", function(e){
     if(!e||!e.message||e.message==="Script error.") return;                              /* cross-origin opaco */
     var t=e.target; if(t&&(t.tagName==="IMG"||t.tagName==="SCRIPT"||t.tagName==="LINK")) return;  /* risorsa non caricata: non blocca l'app */
+    conta("js_error");
     notify("error", e.message+(e.filename?(" @ "+e.filename+":"+e.lineno):""));
   });
   window.addEventListener("unhandledrejection", function(e){
-    var r=e&&e.reason; notify("unhandledrejection", (r&&(r.message||(""+r)))||"promise rejection");
+    var r=e&&e.reason; conta("promise"); notify("unhandledrejection", (r&&(r.message||(""+r)))||"promise rejection");
   });
 })();</script>
 <!-- Stage Plot · © 2026 Simone Castellan · simonecastellan.com · uso libero, paternità riservata -->
@@ -684,6 +688,7 @@
       <div class="di-note"><b>Passiva/Attiva</b>: le attive richiedono alimentazione (phantom 48V o batteria) — segnato in channel list. Modello reale qui sotto.</div>
     </div>
     <div id="pLabelWrap"><input aria-label="⟦pan.ariaEtichetta⟧" type="text" id="pLabel"></div>
+    <div id="pPersonaWrap" style="display:none"><input aria-label="Nome di chi suona" type="text" id="pPersona" maxlength="40" autocomplete="off" placeholder="Nome di chi suona"></div>
     <!-- POSTI NUMERATI (06/10): la sedia del pubblico dice qual è il suo posto, o che non ne ha ancora uno -->
     <div id="pPostoWrap" class="prop-card" style="display:none">
       <div class="prop-card__head">⟦pan.posto⟧</div>
@@ -1711,6 +1716,13 @@
          colonna vuota sembra un difetto. Dice cosa si fa qui e dove sono le liste. -->
     <!-- Riepilogo breve, sempre visibile a nulla selezionato (Simone 14/12/2026, anche a funzioni spente): persone, sedie, leggii, pedane, palco. Solo i conteggi > 0. -->
     <div id="riepSec" class="riep-sec" style="display:none"></div>
+    <!-- Etichette del disegno: strumento (di serie) · persona · entrambi (23/12/2026). Compare solo se sul palco c'è almeno una postazione di persona. -->
+    <div id="etichSec" class="etich-sec" style="display:none">
+      <div class="etich-hd">Etichette</div>
+      <div class="di-seg" id="etichSeg" role="group" aria-label="Cosa scrivere sotto i musicisti"><button type="button" data-v="strumento">Strumento</button><button type="button" data-v="persona">Persona</button><button type="button" data-v="entrambi">Entrambi</button></div>
+      <div class="etich-nota" id="etichNota"></div>
+      <button type="button" class="btn etich-orc" id="etichOrc" hidden>Prendi i nomi da Orchestre</button>
+    </div>
     <p class="sempl-hint" id="semplHint">Seleziona un elemento sul palco per cambiarne nome, accessori e misure.</p>
     <!-- Inspector B "lista piatta" (scelta Simone 08/07): STATO + PROGETTO a righe chiave-valore -->
     <div id="statoSec" style="display:none"></div>
@@ -2061,6 +2073,7 @@
     <button class="mrow" data-act="vers" data-m3="ripristino"><span class="mrow-t">⟦tel.menu.ripristino⟧</span></button>
     <button class="mrow" data-act="ipotesi" data-m3="ipotesi"><span class="mrow-t">⟦tel.menu.ipotizzato⟧</span></button>
     <button class="mrow" data-act="manca" data-m3="manca"><span class="mrow-t">⟦tel.menu.cosaManca⟧</span><span class="mrow-v" id="mMenuManca"></span></button>
+    <button class="mrow" data-act="etichette" id="mEtichRow" hidden><span class="mrow-t">⟦tel.menu.etichette⟧<small class="mrow-s">⟦tel.menu.etichetteNota⟧</small></span><span class="mrow-v" id="mMenuEtich"></span></button>
     <button class="mrow" data-act="cavi" role="switch" aria-checked="false" id="mCaviRow" hidden><span class="mrow-t">⟦tel.menu.tuttiCavi⟧<small class="mrow-s">⟦tel.menu.tuttiCaviNota⟧</small></span><span class="mswitch" aria-hidden="true"></span></button>
   </div>
   <div class="sh">⟦tel.menu.app⟧</div>
@@ -7966,7 +7979,7 @@ function nextVariantName(){ return "Versione "+versioneNumeroNuovo(); }
 /*__DOCUMENTO_ESTERO__*/
 /*__DOCUMENTO_ESTERO_EN__*/
 DOC_EN["BACKDROP · ROSSO"]="BACKDROP · RED"; DOC_EN["BACKDROP · GRIGIO"]="BACKDROP · GREY"; DOC_EN["BACKDROP · BIANCO"]="BACKDROP · WHITE";   /* colore del fondale (18/11): il dizionario generato non lo conosce */
-var CAMPI_DOCUMENTO=["docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
+var CAMPI_DOCUMENTO=["etichette","docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito","funzioniAutore"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · funzioniAutore (23/12/2026): la scelta dell'AUTORE sulle funzioni avanzate (solo i true, assente = tutte chiuse), la segue il link (PDF e liste); si scrive a ogni salvataggio, mai da chi guarda · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
 function propagaCampiDocumento(v){
   var src=v&&v.state; if(!src) return;
   VARIANTS.forEach(function(o){
@@ -7979,7 +7992,7 @@ function propagaCampiDocumento(v){
 }
 /* Con l'editor «Crea elemento» aperto lo stato vivo è il palco temporaneo: la scena attiva in VARIANTS resta quella vera
    (sincronizzata all'apertura), così chiunque serializzi il documento (cloud, export, versioni) scrive il progetto vero. */
-function syncActiveVariant(){ if(window.__custEditor) return; ensureVariants(); if(window.__verChiusa) proteggiVersioneChiusa(); var v=activeVarObj(); if(v){ cacheVenueImg(state&&state.venue,v.id); v.state=JSON.parse(stateToJSON()); propagaCampiDocumento(v); } }
+function syncActiveVariant(){ if(window.__custEditor) return; ensureVariants(); if(window.__verChiusa) proteggiVersioneChiusa(); var v=activeVarObj(); if(v){ cacheVenueImg(state&&state.venue,v.id); funzioniAutoreTimbra(); v.state=JSON.parse(stateToJSON()); propagaCampiDocumento(v); } }
 function documentEnvelope(active,variants,extra){
   var out={}; Object.keys(extra||DOC_EXTRA||{}).forEach(function(k){ out[k]=(extra||DOC_EXTRA)[k]; });
   out._doc=1; out.active=active; out.variants=variants; return out;
@@ -9493,6 +9506,62 @@ function usoConta(event,props){
   }catch(e){}
 }
 window.usoConta=usoConta;
+/* ===== Contatori anonimi degli errori (22/12/2026, lotto 3 qualità, A5-01) =====
+   Stessa strada di usoConta (track-landing, text/plain + sendBeacon), terza famiglia: QUATTRO parole da elenco chiuso
+   (tipo · build · famiglia di browser · sistema). Mai il testo dell'errore, mai un URL, mai dati del progetto.
+   Tipi: js_error · promise · salvataggio_fallito · librerie_pdf · png · quota_locale. Una volta per scheda e per tipo
+   (sessionStorage + memoria). Non si conta: fuori da stageplot.it, «Do Not Track», segno del fondatore, automazione. */
+function erroreAmbiente(ua,maxTouch){
+  ua=String(ua||"");
+  var browser="altro";
+  if(/EdgiOS|EdgA|Edg\//.test(ua)) browser="edge";
+  else if(/SamsungBrowser/.test(ua)) browser="samsung";
+  else if(/FxiOS|Firefox\//.test(ua)) browser="firefox";
+  else if(/CriOS|Chrome\//.test(ua)) browser="chrome";
+  else if(/Safari\//.test(ua)) browser="safari";
+  var os="altro";
+  if(/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && maxTouch>1)) os="ios";   /* iPadOS si presenta come Mac: il tocco lo tradisce */
+  else if(/Android/.test(ua)) os="android";
+  else if(/Windows/.test(ua)) os="windows";
+  else if(/Macintosh|Mac OS X/.test(ua)) os="mac";
+  else if(/Linux|X11|CrOS/.test(ua)) os="linux";
+  return {browser:browser, os:os};
+}
+var ERRORE_TIPI=["js_error","promise","salvataggio_fallito","librerie_pdf","png","quota_locale"];
+/* puro: dato l'ambiente decide se contare e cosa mandare (null = niente) */
+function erroreCorpo(tipo,amb){
+  amb=amb||{};
+  if(ERRORE_TIPI.indexOf(tipo)<0) return null;
+  if(amb.host!=="stageplot.it" || amb.dnt || amb.founder || amb.webdriver || amb.visto) return null;
+  var b=String(amb.build||"").toLowerCase().slice(0,12);
+  if(!/^[0-9a-f]{7,12}$/.test(b)) return null;   /* build di sviluppo o ignota: non si conta */
+  var a=erroreAmbiente(amb.ua, amb.maxTouch|0);
+  return { event:"errore", tipo:tipo, build:b, browser:a.browser, os:a.os };
+}
+function erroreConta(tipo){
+  try{
+    var vistiMem=(window.__erroriVisti=window.__erroriVisti||{});
+    var chiave="sp_err_"+tipo, visto=!!vistiMem[tipo];
+    try{ if(sessionStorage.getItem(chiave)==="1") visto=true; }catch(e){}
+    var founder=false; try{ founder=localStorage.getItem("sp_founder")==="1"; }catch(e){}
+    var corpo=erroreCorpo(tipo,{
+      host:location.hostname, dnt:(navigator.doNotTrack==="1"||window.doNotTrack==="1"), founder:founder,
+      webdriver:!!navigator.webdriver, visto:visto, build:window.__BUILD_ID__,
+      ua:navigator.userAgent, maxTouch:navigator.maxTouchPoints||0 });
+    if(!corpo) return;
+    vistiMem[tipo]=true;
+    try{ sessionStorage.setItem(chiave,"1"); }catch(e){}
+    var USO_API="https://vsodplqkuvnsdiikvmjb.supabase.co/functions/v1/track-landing";
+    var testo=JSON.stringify(corpo);
+    try{
+      if(navigator.sendBeacon && navigator.sendBeacon(USO_API, new Blob([testo],{type:"text/plain;charset=UTF-8"}))) return;
+      var r=fetch(USO_API,{method:"POST",body:testo,keepalive:true,headers:{"Content-Type":"text/plain;charset=UTF-8"}});
+      if(r && r.catch) r.catch(function(){});
+    }catch(e){}
+  }catch(e){}
+}
+window.erroreConta=erroreConta;
+try{ var _q=window.__erroriPrima||[]; window.__erroriPrima=[]; _q.forEach(function(t){ erroreConta(t); }); }catch(_e){}
 /* Tappe dell'imbuto (30/11/2026): chiamata da addItem DOPO l'inserimento. Una per scheda e per tappa (il dedup è in usoConta);
    qui solo un controllo a costo zero per non rifare i conti a ogni elemento posato. Niente id, niente contenuto del palco. */
 function usoTappe(it,n){
@@ -9739,6 +9808,7 @@ function persistLocalState(forceLockedMetadata){
        non eliminarli qui. Senza un GC coordinato/refcount, anche una chiave apparentemente orfana
        potrebbe essere diventata autorevole tra la stage write e questo fallimento del root. */
     window.__localStorageUnavailable=true;
+    try{ if(window.erroreConta) window.erroreConta("quota_locale"); }catch(_e){}   /* contatore anonimo: solo il tipo (22/12, A5-01) */
     if(!__localSaveWarned){ __localSaveWarned=true;
       try{ if(window.setDocState) window.setDocState("local-error"); if(window.__toast) window.__toast("Salvataggio sul dispositivo non disponibile. Accedi per salvare il progetto online o libera spazio nel browser.",true); }catch(_e){}
     }
@@ -10108,6 +10178,7 @@ function stageVenueImg(){
       }
     }catch(_e2){}
     venueStageFailedSig=sig||null;
+    try{ if(window.erroreConta) window.erroreConta("quota_locale"); }catch(_e){}
     if(window.__toast) window.__toast(e&&e.name==="QuotaExceededError"
       ?"Planimetria troppo pesante per la copia offline. L’ultima copia completa sul dispositivo resta intatta; accedi per salvare il progetto online."
       :"Impossibile salvare la planimetria offline. L’ultima copia completa sul dispositivo resta intatta; accedi per salvare il progetto online.", true);
@@ -10433,6 +10504,7 @@ function cloudAutosaveNow(){
       resolveCloudFlushWhenIdle(true);
     } else {
       setDocState("error"); resolveCloudFlush(false); scheduleCloudRetry();
+      try{ erroreConta("salvataggio_fallito"); }catch(_e){}
     }
   }, true);
 }
@@ -10805,7 +10877,8 @@ function importProject(json, opts){
   if(paloTemporaneoAttivo()) throw new Error(custEditorMsg());   /* editor «Crea elemento» aperto: lo stato vivo è il palco temporaneo */
   var s=JSON.parse(json);                                   /* lancia se non è JSON valido */
   if(!s || typeof s!=="object") throw new Error("Formato non valido");
-  activatePreparedProject(prepareDoc(importaDocumentoDaFile(s)),opts);   /* valida tutto prima del primo side effect */
+  /* `vista` (23/12/2026): link condiviso e consulenza NON sono copie: i motori restano come li ha lasciati l'autore (prima si spegnevano con la preferenza di chi guarda, e il consulente li salvava spenti nel documento del cliente) */
+  activatePreparedProject(prepareDoc(opts&&opts.vista ? importaDocumentoDaFileInterno(s) : importaDocumentoDaFile(s)),opts);   /* valida tutto prima del primo side effect */
 }
 function normalizeChannelRow(r){
   r=r||{};
@@ -13199,7 +13272,7 @@ function pdfSuggestedKeys(pages){
    il pacchetto e il CSV per la console si vedono se è accesa «Liste tecniche» (le liste esistono) o «Esporta avanzato»: chi vede le liste deve poterle
    esportare. Spente tutte e due: solo il palco, niente scelta «Palco e scheda tecnica», niente avviso «Channel list non inclusa». I dati del progetto non
    si toccano: riaccesa la funzione, tutto torna. Lo stesso criterio è nel CSS (body:not(.f-liste):not(.f-esporta)). */
-function funzExportTecnico(){ return typeof funzOn==="function" ? (funzOn("liste") || funzOn("esporta")) : true; }
+function funzExportTecnico(){ return funzDelDocumento("liste") || funzDelDocumento("esporta"); }
 function pdfScelteEsporta(pages, telefono){
   var sugg=pdfSuggestedKeys(pages);
   /* TELEFONO (M1, decisione di Simone 09/12/2026): da telefono il PDF di serie e' «Solo palco» (la scheda tecnica non si vede ne' si modifica dal
@@ -13392,6 +13465,7 @@ function normalizeLoadedItems(arr){
       if(typeof it.label2==="string" || typeof it.label2==="number") it.label2=String(it.label2);
       else delete it.label2;
     }
+    if(it.persona!=null){ var _pe=(typeof it.persona==="string"||typeof it.persona==="number") ? String(it.persona).replace(/\s+/g," ").trim().slice(0,40) : ""; if(_pe) it.persona=_pe; else delete it.persona; }   /* nome di chi suona (23/12/2026): testo breve o via */
     postoSanifica(it);   /* posti numerati (06/10): fila/posto/settore da file altrui → tipi e lunghezze garantiti, o via */
     if(it.micMod!=null && (typeof it.micMod!=="string" || it.micMod.length>40)) delete it.micMod;   /* modello scelto dalla ricerca (03/12/2026): testo breve; la chiave si controlla all'uso (micModDi), così un modello tolto dal catalogo non rompe il file */
     if(it.note!=null){   /* nota dell'elemento: testo altrui in arrivo da file/link/cloud → tipo e lunghezza garantiti qui */
@@ -13678,6 +13752,7 @@ function normalizeState(s){
   if(s.sonorizzazione!=="acustico" && s.sonorizzazione!=="misto") delete s.sonorizzazione;   /* sonorizzazione (12/11): assente = amplificato, com'è sempre stato; esiste solo se scelta */
   if(s.orari && typeof s.orari==="object"){ var _or=orariNorm(s.orari); if(Object.keys(_or).length) s.orari=_or; else delete s.orari; } else delete s.orari;   /* orari (12/11): solo voci valide, «HH:MM»; assente se vuoto */
   if(s.docLang!=="en" && s.docLang!=="it") delete s.docLang;   /* lingua del documento (17/11/2026): "en"; dal 22/11 anche "it" esplicito; assente = come l'app (oggi italiano) */
+  if(s.etichette!=="persona" && s.etichette!=="entrambi") delete s.etichette;   /* etichette (23/12/2026): «persona» o «entrambi»; assente = solo strumento, di serie (privacy) */
   if(s.docUnits!=="ft" && s.docUnits!=="both") delete s.docUnits;   /* unità del documento (17/11/2026): "ft" o "both", assente = metri */
   { var _zg=Math.round(+s.zonaGap); if(_zg>0) s.zonaGap=Math.min(_zg,200); else delete s.zonaGap; }   /* distanza extra di FONDO PALCO e PUBBLICO dal palco, cm (24/11/2026): assente = come sempre */
   if(s.latiTeatro!==true) delete s.latiTeatro;   /* giardino e corte: spenti di serie, solo un true esplicito li accende (12/11/2026) */
@@ -13691,6 +13766,7 @@ function normalizeState(s){
   if(s.organicoOrdine!=="voci" && s.organicoOrdine!=="partitura") delete s.organicoOrdine;   /* ordine delle sezioni del foglio Organico (13/11): assente = Fiati prima */
   if(s.sicurezzaSito!==true) delete s.sicurezzaSito;   /* foglio «Sicurezza del sito» (12/12/2026): spento di serie, solo un true esplicito lo accende */
   if(s.pdfPesi!==true) delete s.pdfPesi;   /* kg nel PDF: solo un true esplicito li accende (06/10/2026) */
+  if(s.funzioniAutore!==undefined){ var _fa=funzioniAutorePulite(s.funzioniAutore); if(_fa) s.funzioniAutore=_fa; else delete s.funzioniAutore; }   /* scelta dell'autore (23/12/2026): solo i true; un valore strano non apre niente */
   var _vers=(typeof s.versione==="number"||typeof s.versione==="string") ? +s.versione : NaN;   /* versione del documento (12/11): intero 1-999, altrimenti assente */
   if(_vers%1===0 && _vers>=1 && _vers<=999) s.versione=_vers; else delete s.versione;
   if(s.statoDoc!=="provvisorio" && s.statoDoc!=="definitivo") delete s.statoDoc;   /* stato del documento (15/11, S22): solo i due valori, assente = nessuno */
@@ -14013,6 +14089,8 @@ function stateForPublicShare(input){
   /* il permesso è del LINK, quindi del documento: la scena mostrata non lo decide */
   var opts=(typeof shareOptsDoc==="function") ? shareOptsDoc()
     : (out.shareOpts&&typeof out.shareOpts==="object"?out.shareOpts:null);
+  /* i nomi di persone nel link solo se l'autore ha scelto «Persona» o «Entrambi» (23/12/2026): altrimenti non partono nemmeno nel file del link */
+  if(out.etichette!=="persona" && out.etichette!=="entrambi") (out.items||[]).forEach(function(it){ if(it && typeof it==="object") delete it.persona; });
   if(window.__projLocked || !(opts&&opts.contacts===true)){
     delete out.contacts; delete out.techContact; delete out.pdfHeader;
     if(out.approval&&typeof out.approval==="object") delete out.approval.by;
@@ -14095,6 +14173,7 @@ function sanitizeItems(arr){
     if(it.sgab!=null && SGAB_ALTO[it.type] && it.type!=="musChitClassica" && !(it.posa==="piedi" && it.look!=="schematico")) delete it.sgab;   /* lo sgabello alto delle chitarre non classiche esiste solo In piedi: altrove sarebbe uno sgabello nello schema senza essere contato */   /* platea: passi e corridoio, ripuliti poi da normalizeLoadedItems; fila/posto/settore: posti numerati */
     if(it.orOk!=null){ var _ok=Math.round(+it.orOk); if(isFinite(_ok)) it.orOk=_ok; else delete it.orOk; }   /* «È giusto così» sull'orientamento (15/11): la rotazione che l'utente ha confermato, numero intero */
     if(it.leggioDist!=null){ var _ld=leggioDist(it); if(_ld && leggioDistSupported(it)) it.leggioDist=_ld; else delete it.leggioDist; }   /* distanza del leggio: numero intero nei limiti, solo dove c'è un leggio da spostare; 0 = standard, non si scrive */
+    if(it.persona!=null){ var _pe=(typeof it.persona==="string"||typeof it.persona==="number") ? String(it.persona).replace(/\s+/g," ").trim().slice(0,40) : ""; if(_pe) it.persona=_pe; else delete it.persona; }   /* nome di chi suona (23/12/2026): testo breve o via */
     postoSanifica(it);   /* posti numerati (06/10): tipi e lunghezze garantiti */
     if(it.type==="dimono"){   /* DI box: normalizza gli assi + footprint (migra il vecchio diLook del selettore) */
       if(it.diLook){ if(it.diLook==="stereo") it.diCh=it.diCh||"stereo"; else if(it.diLook==="rack") it.diCh=it.diCh||"multi"; else if(it.diLook==="attiva") it.diType=it.diType||"attiva"; else if(it.diLook==="schema") it.diSchema=true; delete it.diLook; }
@@ -25555,10 +25634,12 @@ function rfMarkup(esporta){
    - il telefono (isMobile) obbedisce alla preferenza come il computer (18/12/2026, Simone dall'iPhone: cavi, distro e kW
      nel Saggio bambini «e io utente non le ho lavorate»): le funzioni avanzate spente = niente cablaggio disegnato, anche sul telefono;
    - il link condiviso in sola lettura (`viewmode`) mostra i cavi che l'autore ha voluto mostrare: chi guarda non
-     ha niente da accendere. */
+     ha niente da accendere. Nel link PROGETTO (`__linkProgetto`, dal 23/12/2026 la vista non spegne più i motori) li decide
+     «Connessioni» dell'AUTORE scritta nel documento (funzDelDocumento): un progetto chiuso con cab.on nei dati non li mostra a
+     nessuno, come nel suo editor (M-118; rilettura PR #391). La consulenza resta com'era. */
 function connessioniVisibili(esporta){
   if(esporta || window.__cabStatic) return true;
-  if(document.body.classList.contains("viewmode")) return true;
+  if(document.body.classList.contains("viewmode")) return window.__linkProgetto===true ? funzDelDocumento("conn") : true;
   return funzOn("conn");
 }
 function overlayLayerMarkup(esporta){
@@ -27185,8 +27266,9 @@ function renderProps(){
   document.getElementById("pLblHidden").className = "btn"+(_lm==="hidden"?" primary":"");
   var _pn=pannelloNomeUi(it);   /* selettore Intero/Sigla/Nascosto e le due caselle: vedi pannelloNomeUi */
   document.getElementById("pAbbrWrap").style.display = _pn.sigla ? "block" : "none";
-  document.getElementById("pLabelWrap").style.display = _pn.nome ? "block" : "none";   /* Opzione 2: una sola casella — nome pieno in Intero, sigla in Sigla */
+  document.getElementById("pLabelWrap").style.display = _pn.nome ? "block" : "none";
   document.getElementById("pLblModeWrap").style.display=_pn.modo ? "block" : "none";
+  var _pw=document.getElementById("pPersonaWrap"); if(_pw){ var _pv=(etichetteModo()!=="strumento" && contactEligible(it.type)); _pw.style.display=_pv ? "block" : "none"; if(_pv){ var _pi=document.getElementById("pPersona"); if(_pi && document.activeElement!==_pi) _pi.value=it.persona||""; } }   /* nome di chi suona: solo se l'etichetta mostra le persone (23/12/2026) */   /* Opzione 2: una sola casella — nome pieno in Intero, sigla in Sigla */
   var _ab=document.getElementById("pAbbr"); _ab.value=it.abbr||""; _ab.placeholder=abbrOf({type:it.type,label:it.label})||"sigla";
   var lookw=document.getElementById("pLookWrap");   /* Unifica icone: toggle Aspetto per le postazioni con illustrazione */
   if(lookw){ var isArt=hasLookToggle(it); lookw.style.display=isArt?"block":"none";
@@ -27813,8 +27895,23 @@ function lblText(raw, it, isPrimary){
   var mode=it.labelMode||"full";   /* default = nome INTERO (Simone 27/07): la sigla è una scelta, non il punto di partenza */
   if(mode==="hidden") return "";
   var _p=(isPrimary && isPassivo(it)) ? " · P" : "";   /* PA passiva (24/11): il segno P accanto al nome, solo sulle casse passive */
-  if(mode==="abbr") return (isPrimary ? abbrOf(it) : abbrOf({type:it.type, label:raw}))+_p;   /* il 2° strumento della postazione a 2 usa la stessa logica (sigla + numero) */
-  return raw+_p;
+  if(mode==="abbr") return etichettaConPersona((isPrimary ? abbrOf(it) : abbrOf({type:it.type, label:raw}))+_p, it, isPrimary);   /* il 2° strumento della postazione a 2 usa la stessa logica (sigla + numero) */
+  return etichettaConPersona(raw+_p, it, isPrimary);
+}
+/* ETICHETTE: STRUMENTO / PERSONA / ENTRAMBI (23/12/2026, spunto Podium 3). Un interruttore del DOCUMENTO (`state.etichette`): di serie
+   «strumento» (la chiave non c'è) = nessun nome di persona da nessuna parte, per la privacy. Con «persona» il nome di chi suona (`it.persona`,
+   scritto dall'autore) prende il posto dello strumento; con «entrambi» sta accanto («Vln I.1 · Anna»). Questa è l'UNICA funzione che
+   decide: la usano il disegno a schermo, il PDF, il PNG e il link condiviso (tutti ridisegnano la stessa scena), quindi non possono divergere.
+   Senza nome scritto resta lo strumento. Solo l'etichetta principale (la seconda di una postazione a due non ha il suo nome). */
+function etichetteModo(){ var m=state && state.etichette; return (m==="persona"||m==="entrambi") ? m : "strumento"; }
+function personaDi(it){
+  if(!it || etichetteModo()==="strumento" || !contactEligible(it.type)) return "";
+  return typeof it.persona==="string" ? it.persona.trim().slice(0,40) : "";
+}
+function etichettaConPersona(txt, it, isPrimary){
+  if(!isPrimary) return txt;
+  var p=personaDi(it); if(!p) return txt;
+  return (etichetteModo()==="persona" || !txt) ? p : txt+" \u00b7 "+p;
 }
 /* `primaDiAgire()` in testa ai due helper che salvano SUBITO: sono la porta da cui passano le
    azioni discrete del pannello (specchia, primo piano, in fondo, rotazione, spunte…), 65 usi in
@@ -27845,6 +27942,9 @@ document.getElementById("pPerChiUsa").addEventListener("click", function(){ var 
 document.getElementById("pPerChi").addEventListener("input", function(){ mutSelSoon(function(it){
   if(!PER_CHI[it.type]) return; var v=document.getElementById("pPerChi").value.slice(0,40);
   if(v.trim()) it.perChi=v; else delete it.perChi; __cabRes=null; }); });
+document.getElementById("pPersona").addEventListener("input", function(){ mutSelSoon(function(it){
+  var v=String(document.getElementById("pPersona").value||"").slice(0,40);
+  if(v.trim()) it.persona=v; else delete it.persona; }); });
 document.getElementById("pLabel").addEventListener("input", function(){ mutSelSoon(function(it){ it.label=document.getElementById("pLabel").value; delete it.nomeAuto; monNomeAutoSegue(it); }); });   /* nome scritto a mano = suo per sempre; la persona rinominata trascina le sue spie automatiche (lotto B1) */
 /* Segnalazione 68b902d9 (13/10/2026): nella Nota la barra spaziatrice non scriveva, «Fornitodallacompagnia».
    Mentre si scrive il testo va salvato COM'È: con .trim() a ogni tasto lo spazio appena battuto in fondo
@@ -29065,6 +29165,34 @@ function funzLeggiLocale(){
   return funzNormalizza(o, vecchio);
 }
 function funzOn(id){ return document.body.classList.contains("f-"+id); }
+/* LE FUNZIONI AVANZATE NEL LINK SEGUONO L'AUTORE, NON CHI GUARDA (23/12/2026, opzione A della rilettura PR #389; M-113 e M-118).
+   Le classi f-* del body sono la PREFERENZA di chi ha la pagina aperta. Nell'editor è giusto così (lavora lui). Nel link condiviso chi guarda è un
+   altro: un service con un browser pulito perdeva la channel list di un progetto a funzioni aperte, e chi ha le funzioni accese la vedeva in un
+   progetto che l'autore teneva chiuso. Il documento porta quindi la scelta dell'autore (`funzioniAutore`, solo i `true`; assente = tutte chiuse,
+   la regola prudente per i progetti vecchi) e nel link (`window.__linkProgetto`, alzato da startSharedProject) tutto ciò che decide
+   «liste e pagine tecniche sì o no» la legge da lì. I MOTORI invece non si toccano: la vista non è una copia (importProject con `vista`). */
+function funzDelDocumento(id){
+  if(window.__linkProgetto===true){ var f=state && state.funzioniAutore; return !!(f && typeof f==="object" && f[id]===true); }
+  return typeof funzOn==="function" ? funzOn(id) : true;
+}
+/* Solo i true, nell'ordine delle funzioni; null se non ne resta nessuna (campo assente = tutto chiuso). Gli oggetti strani (stringa, array) non aprono niente. */
+function funzioniAutorePulite(o){
+  if(!o || typeof o!=="object" || Array.isArray(o)) return null;
+  var out={}, n=0; FUNZIONI.forEach(function(f){ if(o[f.id]===true){ out[f.id]=true; n++; } });
+  return n ? out : null;
+}
+/* L'AUTORE scrive la sua scelta nel documento, a ogni salvataggio (syncActiveVariant) e quando cambia le funzioni (funzImposta). Mai chi guarda un
+   documento altrui (link, consulenza) e mai un progetto bloccato. Restituisce true se il documento è cambiato. Confronti stretti (=== true):
+   funzOn è un booleano nel browser. */
+function funzioniAutoreTimbra(){
+  if(typeof state==="undefined" || !state || window.__consultMode===true || window.__linkProgetto===true || window.__projLocked===true) return false;
+  try{ if(document.body.classList.contains("viewmode")===true) return false; }catch(_e){ return false; }
+  var nuovo={}, n=0; FUNZIONI.forEach(function(f){ if(funzOn(f.id)===true){ nuovo[f.id]=true; n++; } });
+  var prima=funzioniAutorePulite(state.funzioniAutore);
+  if(JSON.stringify(n?nuovo:null)===JSON.stringify(prima)) return false;
+  if(n) state.funzioniAutore=nuovo; else delete state.funzioniAutore;
+  return true;
+}
 function funzStato(){ var o={}; FUNZIONI.forEach(function(f){ o[f.id]=funzOn(f.id); }); return o; }
 function funzApplicaClassi(o){ FUNZIONI.forEach(function(f){ document.body.classList.toggle("f-"+f.id, !!o[f.id]); }); }
 /* Il ripristino è la prima cosa: l'etichetta della finestra Esporta si leggeva PRIMA, e chi aveva
@@ -29083,6 +29211,8 @@ function funzImposta(cambi, opts){
      la riga da cui spegnerli (14/09). */
   if(prima.liste && !dopo.liste && typeof inListMode==="function" && inListMode() && typeof exitListMode==="function") exitListMode();
   funzApplicaClassi(dopo);
+  /* il link segue la scelta dell'autore (23/12/2026): scritta nel progetto aperto e subito online, senza aspettare la prossima modifica del disegno; dall'account no (non è una scelta fatta qui) */
+  if(!(opts&&opts.daAccount) && funzioniAutoreTimbra()){ try{ if(typeof persistLocalState==="function") persistLocalState(); }catch(_e){} if(window.scheduleCloudAutosave) scheduleCloudAutosave(); }
   document.body.classList.remove("props-tutte");
   try{ localStorage.setItem("sp_funzioni", JSON.stringify(dopo)); localStorage.removeItem("sp_props_pro"); }catch(e){}
   if(!(opts&&opts.daAccount) && window.__cloud && typeof window.__cloud.salvaFunzioni==="function") window.__cloud.salvaFunzioni(dopo);
@@ -32491,6 +32621,8 @@ function renderMobileList(){
     if(rr) rr.setAttribute("aria-checked", vistaRuotataPref() ? "true" : "false");
     var cr=document.getElementById("mCaviRow");   /* C4: la voce c'è solo se il progetto ha almeno due famiglie di cavi */
     if(cr){ cr.hidden=!caviUnitiDisponibile(); cr.setAttribute("aria-checked", caviUnitiStato().on===true ? "true" : "false"); }
+    var er=document.getElementById("mEtichRow");   /* etichette (23/12): la voce c'è solo se sul palco c'è almeno una postazione di persona, come nel pannello */
+    if(er){ er.hidden=!(state.items||[]).some(function(it){ return it && contactEligible(it.type); }); txt("mMenuEtich", (function(m){ return m==="persona" ? uiT("tel.menu.etichettePersona") : m==="entrambi" ? uiT("tel.menu.etichetteEntrambi") : uiT("tel.menu.etichetteStrumento"); })(etichetteModo())); }
     syncSnapSelects();
     if(window.syncDisegnoMenu) window.syncDisegnoMenu();
     m3Applica();   /* M3: cosa si vede nel menu del telefono */
@@ -32505,6 +32637,7 @@ function renderMobileList(){
       var a=b.getAttribute("data-act"); if(!a) return;
       /* il tema si cambia restando nel menu: l'interruttore mostra subito lo stato nuovo */
       if(a==="theme"){ proxy("bTheme"); renderMobileMenu(); return; }
+      if(a==="etichette"){ var _om=["strumento","persona","entrambi"]; etichetteImpostaModo(_om[(_om.indexOf(etichetteModo())+1)%3]); renderMobileMenu(); return; }   /* un tocco = il modo dopo; resta nel menu e mostra il valore nuovo */
       if(a==="rot"){ impostaVistaRuotata(!vistaRuotataPref()); renderMobileMenu(); return; }   /* anche questo resta nel menu: si vede lo stato nuovo */
       setTimeout(function(){
         toggleMobileMenu(false);
@@ -43057,8 +43190,41 @@ function renderRiepilogoRapido(){
   el.innerHTML=R.map(function(r){ return '<div class="insp-row"><b>'+esc(r[0])+'</b><small>'+esc(r[1])+'</small></div>'; }).join("");
   el.style.display="block";
 }
+/* L'interruttore delle etichette (23/12/2026): compare a nulla selezionato, solo se sul palco c'è una postazione di persona */
+function renderEtichette(){
+  var el=document.getElementById("etichSec"); if(!el) return;
+  var ha=(state.items||[]).some(function(it){ return it && contactEligible(it.type); });
+  if(!ha){ el.style.display="none"; return; }
+  el.style.display="block";
+  var m=etichetteModo();
+  Array.prototype.forEach.call(document.querySelectorAll("#etichSeg button"), function(b){ var on=b.getAttribute("data-v")===m; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on?"true":"false"); });
+  var n=document.getElementById("etichNota");
+  if(n) n.textContent = m==="strumento" ? "Nessun nome di persona nel disegno, nel PDF o nel link." : "I nomi scritti compaiono anche nel PDF e nel link condiviso. Scrivili nell'elemento, sotto il nome.";
+  var o=document.getElementById("etichOrc"), nomi=false;
+  try{ nomi=m!=="strumento" && !!orcSeats.pid && (state.items||[]).some(function(it){ var r=orcSeatsFor(it); return r && r.some(function(x){ return String(x.musician_name||"").trim(); }); }); }catch(_e){}
+  if(o) o.hidden=!nomi;
+}
+function etichetteImpostaModo(v){
+  primaDiAgire();
+  if(v==="persona" || v==="entrambi") state.etichette=v; else delete state.etichette;
+  render(); save();
+}
+/* «Prendi i nomi da Orchestre»: copia nel disegno i nomi dei musicisti assegnati ai posti. È una scelta esplicita, una volta: dopo sono testo del progetto. */
+function etichettePrendiDaOrchestre(){
+  primaDiAgire(); var n=0;
+  (state.items||[]).forEach(function(it){
+    if(!it || !contactEligible(it.type)) return;
+    var r=orcSeatsFor(it); if(!r) return;
+    var w=""; r.forEach(function(x){ if(!w && String(x.musician_name||"").trim()) w=String(x.musician_name).replace(/\s+/g," ").trim().slice(0,40); });
+    if(w && it.persona!==w){ it.persona=w; n++; }
+  });
+  render(); save();
+  if(window.__toast) window.__toast(n ? n+(n===1?" nome preso da Orchestre.":" nomi presi da Orchestre.") : "Nessun nome nuovo da prendere.");
+}
+Array.prototype.forEach.call(document.querySelectorAll("#etichSeg button"), function(b){ b.addEventListener("click", function(){ etichetteImpostaModo(b.getAttribute("data-v")); }); });
+(function(){ var o=document.getElementById("etichOrc"); if(o) o.addEventListener("click", etichettePrendiDaOrchestre); })();
 function renderInspectorB(){
-  renderRiepilogoRapido();
+  renderRiepilogoRapido(); renderEtichette();
   var st=document.getElementById("statoSec"), pg=document.getElementById("progSec");
   if(!st || !pg) return;
   var hasItems=(state.items||[]).length>0;
@@ -44772,7 +44938,7 @@ function chiavePerVersione(doc, varId, opz){
   return {chiave:k, nuova:true, patch:patch};
 }
 /* Le chiavi dei link appartengono a QUESTO progetto: Duplica, Importa, copia dal link ed export non le portano mai. */
-function togliChiaviCondivisione(o){ if(lfRecord(o)){ delete o.shareLinks; delete o.shareLegacy; } return o; }
+function togliChiaviCondivisione(o){ if(lfRecord(o)){ delete o.shareLinks; delete o.shareLegacy; delete o.funzioniAutore; if(Array.isArray(o.variants)) o.variants.forEach(function(v){ if(lfRecord(v) && lfRecord(v.state)) delete v.state.funzioniAutore; }); } return o; }   /* e la scelta sulle funzioni avanzate: la copia è di chi la fa (la scrive al primo salvataggio) */
 /* COPIE: I MOTORI NON SI EREDITANO (18/12/2026, Simone: «abbiamo detto che devono restare chiuse, a maggior ragione dato che io utente non le ho
    lavorate in quel progetto»). Un progetto nato da una copia (file, import, «Importa o copia una scena», Duplica, link condiviso aperto come copia)
    con la preferenza delle funzioni avanzate SPENTA parte con cablaggio, elettrico e personal monitor spenti (`cab.on`, `elec.on`, `mond.on` = false):
@@ -47246,7 +47412,7 @@ function loadJsPDF(){
   __pdfLibsPromise=new Promise(function(res,rej){
     var s=document.createElement("script"); s.src="/vendor/pdf.min.js"; s.async=true;
     s.onload=function(){ if(window.jspdf && window.jspdf.jsPDF){ pdfTestoNeroInstalla(); res(); } else rej(new Error("jsPDF non disponibile dopo il caricamento")); };
-    s.onerror=function(){ __pdfLibsPromise=null; rej(new Error("Impossibile caricare le librerie PDF")); };
+    s.onerror=function(){ __pdfLibsPromise=null; try{ erroreConta("librerie_pdf"); }catch(_e){} rej(new Error("Impossibile caricare le librerie PDF")); };
     document.head.appendChild(s);
   });
   return __pdfLibsPromise;
@@ -49076,7 +49242,7 @@ function niceBarMeters(N){            /* barra di scala: ~25-40 mm sul foglio */
    (16/09, Simone: «sto usando la versione base e non dovrebbero esserci»). Leggii, sedute e ascolti
    restano: servono a chi allestisce. Fuori dall'editor (senza le funzioni) si stampa tutto. */
 function pdfDatiTecnici(){
-  try{ return typeof funzOn!=="function" || !!funzOn("esporta"); }catch(e){ return true; }
+  try{ return typeof funzOn!=="function" || !!funzDelDocumento("esporta"); }catch(e){ return true; }
 }
 /* PESI NEL PDF (06/10/2026, Simone: «sul pdf che stampo ci sono i kg, dev'essere un'opzione disattivata di
    default»). Il peso stimato dell'allestimento usciva nella testata del palco, nel rider («peso allestimento
@@ -49089,7 +49255,7 @@ function pdfPesiOn(){ return !!(state && state.pdfPesi===true) && pdfDatiTecnici
    guardato né corretto, e sul foglio che va al service può essere un'informazione sbagliata. Quindi: solo con le Liste
    tecniche accese, oltre a Esporta avanzato (pdfDatiTecnici). Fuori dall'editor (senza le funzioni) come prima. */
 function pdfCanaliOn(){
-  try{ return typeof funzOn!=="function" || !!funzOn("liste"); }catch(e){ return true; }
+  try{ return typeof funzOn!=="function" || !!funzDelDocumento("liste"); }catch(e){ return true; }
 }
 function pdfTotals(opts){
   var it=state.items||[], out=[];
@@ -49882,8 +50048,10 @@ function organicoPdf(shared){
 /* T3 — liste disponibili nel link condiviso (solo quelle con dati). Riusa pdfListConfig → tabelle reali. */
 function availableViewerLists(){
   var order=["scaletta","organico","inputlist","monitorlist","loadlist","backline","rf","notelist"], cfg=pdfListConfig(), out=[];   /* scaletta (10/10): subito dopo il rider */
+  /* Nel link le liste dei motori (channel list, monitor list, carichi, RF) ci sono solo se l'AUTORE ha le funzioni aperte (23/12/2026, M-113): non il browser di chi guarda */
+  var listeChiuse=window.__linkProgetto===true && !funzDelDocumento("liste");
   if((state.items||[]).length) out.push({key:"rider", title:nomeDocumento()});   /* T2: il rider (riepilogo derivato) apre il pacchetto */
-  order.forEach(function(k){ if(eventoAcustico() && pdfPaginaSoloAudio(k)) return; var c=cfg[k]; if(!c||!c.data) return; var d; try{ d=c.data(); }catch(e){ return; }
+  order.forEach(function(k){ if(listeChiuse && (k==="inputlist"||k==="monitorlist"||k==="loadlist"||k==="rf")) return; if(eventoAcustico() && pdfPaginaSoloAudio(k)) return; var c=cfg[k]; if(!c||!c.data) return; var d; try{ d=c.data(); }catch(e){ return; }
     if(d && d.rows && d.rows.length) out.push({key:k, title:c.title}); });
   return out;
 }
@@ -52992,7 +53160,7 @@ function exportPngCorpo(fine){
     finally{ if(!_share) fine(); }
     if(!_share) maybeLoginNudge();
   };
-  img.onerror=function(){ URL.revokeObjectURL(url); fine(); showToast("PNG non generato: riprova.","err"); };
+  img.onerror=function(){ URL.revokeObjectURL(url); fine(); try{ erroreConta("png"); }catch(_e){} showToast("PNG non generato: riprova.","err"); };
   img.src=url;
   return true;
 }
@@ -54326,7 +54494,7 @@ function gallery(){
     document.body.classList.remove("consult-pending","consult-viewer","consult-editor");
     if(!isEditor){ document.body.classList.add("viewmode","consult-viewer"); }   /* 1C: il cliente vede la channel list live (read-only) — preserva i dati */
     if(isEditor){ document.body.classList.remove("viewmode"); document.body.classList.add("consult-editor"); }   /* 1B: sblocca channel list + UI editor, prima di importProject (normalizeState legge il flag) */
-    importProject(JSON.stringify(d.data),{keepCloud:true,persist:false,autosave:false});
+    importProject(JSON.stringify(d.data),{keepCloud:true,persist:false,autosave:false,vista:true});
     titoloDelLink(d);   /* come nel link di sola visione: il nome attuale del progetto */
     if(window.__applyVenueImage) window.__applyVenueImage(d.venue_image);   /* planimetria dalla colonna dedicata (0013) */
     if(isEditor && d.is_locked && window.applyProjLock) window.applyProjLock(true);
@@ -54372,7 +54540,7 @@ function gallery(){
           if(!next||next.error||next.kind!=="consultation"||!next.updated_at) throw new Error("refresh");
           if(next.unchanged===true || next.updated_at===revision){ fresh("in diretta"); return; }
           try{
-            importProject(JSON.stringify(next.data),{keepCloud:true,persist:false,autosave:false});
+            importProject(JSON.stringify(next.data),{keepCloud:true,persist:false,autosave:false,vista:true});
             if(window.__applyVenueImage) window.__applyVenueImage(next.venue_image);
             revision=next.updated_at;
             fresh("aggiornato");
@@ -54421,7 +54589,7 @@ function gallery(){
       var paper=pdfFormatoLeggi(null, "local");   /* il foglio ricordato dall'autore sta nel suo browser, non nel progetto: valore di serie */
       var header=pdfHeaderPropose(state, null);
       var pagine=(window.__pdfChiaviTecniche?window.__pdfChiaviTecniche():[]).map(function(k){ return {key:k}; }), sc=pdfScelteEsporta(pagine, false), sel={};
-      if(sc.preselezione==="scheda") sc.sugg.forEach(function(k){ if(k!=="todefine") sel[k]=true; });   /* «Criticità e aspetti da definire» è una nota per l'autore: dal link, che arriva ai terzi, non esce (decisione di Simone 13/12) */
+      if(funzExportTecnico() && sc.preselezione==="scheda") sc.sugg.forEach(function(k){ if(k!=="todefine") sel[k]=true; });   /* le pagine tecniche escono se l'AUTORE ha le funzioni aperte (scelta nel documento, 23/12/2026), non se le ha chi guarda: stesso PDF dell'Esporta dell'autore */   /* «Criticità e aspetti da definire» è una nota per l'autore: dal link, che arriva ai terzi, non esce (decisione di Simone 13/12) */
       window.__pdfPages=sel; window.__pdfScaletta=false; window.__pdfQr=null; window.__pdfScope="full";
       window.__pdfListaFmt={formato:"semplice", perPagina:32, outFormato:"semplice", cambiFormato:"b"};
       var orient=pdfBestOrient(paper, "auto", header), N=resolveScale(paper, "auto", orient, cartHFor(header, paper, orient));
@@ -54445,7 +54613,8 @@ function gallery(){
     document.body.classList.remove("consult-pending");
     document.body.classList.add("viewmode");
     senzaNoteInterne(d.data);   /* le note interne (cosa è cambiato, nata da) non arrivano a chi guarda */
-    importProject(JSON.stringify(d.data),{keepCloud:true,persist:false,autosave:false});
+    window.__linkProgetto=true;   /* da qui funzioni avanzate, liste e PDF seguono la scelta dell'autore scritta nel documento (funzDelDocumento) */
+    importProject(JSON.stringify(d.data),{keepCloud:true,persist:false,autosave:false,vista:true});
     titoloDelLink(d);   /* il nome attuale del progetto, non quello rimasto dentro il file */
     if(window.__applyVenueImage) window.__applyVenueImage(d.venue_image);   /* planimetria dalla colonna dedicata (0013) */
     try{ setupViewerTabs(); }catch(e){}   /* T3: tab liste tecniche (Input/Monitor/Carichi/RF/Backline) nel link condiviso */
@@ -54669,6 +54838,8 @@ function orcSeatsMarkup(){
   var out="";
   (state.items||[]).forEach(function(it){
     var rows=orcSeatsFor(it); if(!rows) return;
+    /* con le etichette «persona» o «entrambi» il nome della persona è già scritto nel disegno (23/12/2026): non si ripete sotto, si tolgono solo le righe uguali */
+    if(etichetteModo()!=="strumento"){ var _pp=personaDi(it); if(_pp) rows=rows.filter(function(r){ return String(r.musician_name||"").replace(/\s+/g," ").trim()!==_pp; }); if(!rows.length) return; }
     /* sotto il nome se il nome è sotto, sotto il disegno se il nome sta sopra lo schienale */
     var _ea=arteDi(it), y0=lblSopraDi(it) ? (_ea.y1+lblStacco(14)+12) : (lblBaseY(it, lblSizeOf(it)||14)+18);
     out+='<g class="orc-seat" transform="translate('+it.x+' '+it.y+')">';

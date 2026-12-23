@@ -13,9 +13,7 @@ cd "$(dirname "$0")/../.."
 # Di serie: i sei che erano rossi o coprono la barra e il telefono, più i banchi brevi (≤ 70 s). Misurati il 23/12 sul Mac: ≈ 570 s di banco in
 # totale, ≈ 200 s con 3 alla volta. Restano fuori (100-135 s l'uno: finestra-ui, matrice, invitocasa, pulsanti, sagoma, schermi, esporta-semplice):
 # si lanciano con E2E_TUTTI=1 (anche dal pulsante «Run workflow», input «tutti»). m3-progetti vuole i progetti veri del collaudo: solo sul Mac.
-# scarica-link è FUORI dall'elenco finché non entra la PR «funzioni avanzate: scelta dell'autore nel documento» (23/12/2026, opzione A):
-# il PDF del link oggi segue il browser di chi guarda e il banco è rosso per questo (2 pagine contro 1). Rimetterlo in elenco con quella PR.
-BASE="alternative m3 primopasso prova intestazione mobile-esporta ui2-telefono primopasso2 importa pronto correzioni ricerca scala-inspector quota15 tabelle wedge-taglie"
+BASE="alternative m3 primopasso scarica-link prova intestazione mobile-esporta ui2-telefono primopasso2 importa pronto correzioni ricerca scala-inspector quota15 tabelle wedge-taglie"
 LUNGHI="finestra-ui matrice invitocasa pulsanti sagoma schermi esporta-semplice"
 if [ "${E2E_TUTTI:-0}" = "1" ]; then BASE="$BASE $LUNGHI"; fi
 BANCHI=(${E2E_BANCHI:-$BASE})

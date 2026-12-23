@@ -36,7 +36,7 @@ for (const [nome, vista] of [["iphone_390", [390, 664, true]], ["android_360", [
   console.log("== " + nome + ": palco semplice");
   const { ctx, p } = await apri(vista);
   await monta(p, BASE); const m = await menu(p);
-  ok(m.tel, "classe m3-tel accesa"); ok(m.righe <= 11, "menu ≤ 11 righe (" + m.righe + "): " + m.testi.join(" · ")); ok(m.invito, "l'invito «apri dal computer» c'è");
+  ok(m.tel, "classe m3-tel accesa"); ok(m.righe <= 12, "menu ≤ 12 righe (" + m.righe + "): " + m.testi.join(" · ")); ok(m.invito, "l'invito «apri dal computer» c'è");
   ok(m.nodi, "i nodi avanzati sono ancora nel DOM (solo nascosti)");
   if (OUT) await p.screenshot({ path: join(OUT, nome + "_menu_dopo.png") });
   const c = await catalogo(p);
@@ -72,7 +72,7 @@ for (const [nome, vista] of [["ipad_820", [820, 1180, true]], ["ipad_744", [744,
   await ctx.close(); }
 
 console.log("== telefono in orizzontale basso 750×340");
-{ const { ctx, p } = await apri([750, 340, true]); await monta(p, BASE); const m = await menu(p); ok(m.tel && m.righe <= 11, "menu ridotto anche in orizzontale (" + m.righe + ")"); await ctx.close(); }
+{ const { ctx, p } = await apri([750, 340, true]); await monta(p, BASE); const m = await menu(p); ok(m.tel && m.righe <= 12, "menu ridotto anche in orizzontale (" + m.righe + ")"); await ctx.close(); }
 
 console.log("== «Copia il link» apre Condividi");
 { const { ctx, p } = await apri([390, 664, true]); await monta(p, BASE); await menu(p);
