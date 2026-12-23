@@ -34544,6 +34544,25 @@ t("lotto A 21/12: firma .byline in riga a 390 px, orchestra senza frasi contrari
   eq(/Apri questo modello|Disegna il palco di/i.test(es), false, "esempi: nessun «Apri questo modello» finché non c'è il lotto C");
 });
 
+t("Novità richieste da voi: una pagina pubblica IT con l'inglese alternabile, solo funzioni con data, nessun dato degli utenti, collegata e in sitemap", () => {
+  /* 23/12/2026 (spunto Podium n.1). Il repo è PUBBLICO: la pagina elenca solo funzioni, mai nomi, email, città o eventi. Ogni pagina indicizzabile
+     è <html lang="it"> (test sotto): l'inglese sta nella stessa pagina, in span lang="en", e si accende con #en (CSS, niente script). */
+  const h = readFileSync(join(root, "guida/novita/index.html"), "utf8");
+  const voci = h.match(/<li><time datetime="\d{4}-\d{2}-\d{2}">.*?<\/li>/g) || [];
+  ok(voci.length >= 8, "almeno otto voci, ognuna con data, titolo e una riga");
+  voci.forEach((v) => { eq((v.match(/class="t-it"/g) || []).length, 3, "ogni voce ha data, titolo e riga in italiano"); eq((v.match(/class="t-en" lang="en"/g) || []).length, 3, "…e in inglese"); });
+  ok(/<html lang="it">/.test(h) && /#en:target/.test(h) && /\.t-en\{display:none\}/.test(h), "italiano di serie, inglese a richiesta con #en");
+  eq(/[\w.+-]+@[\w-]+\.[a-z]{2,}/i.test(h), false, "nessun indirizzo email nella pagina");
+  eq(/<script[^>]+src=/i.test(h), false, "nessuno script esterno");
+  const date = [...h.matchAll(/<time datetime="(\d{4}-\d{2}-\d{2})"/g)].map((m) => m[1]);
+  eq(date, [...date].sort().reverse(), "dalla più recente alla più vecchia");
+  ok(date.every((d) => d <= "2026-12-23"), "solo cose già online: nessuna data futura");
+  const sm = readFileSync(join(root, "sitemap.xml"), "utf8");
+  ok(sm.includes("<loc>https://stageplot.it/guida/novita/</loc>"), "in sitemap");
+  ok(readFileSync(join(root, "guida/index.html"), "utf8").includes('href="/guida/novita/"'), "collegata dalla guida");
+  ok(readFileSync(join(root, "index.html"), "utf8").includes('href="/guida/novita/"'), "collegata dal footer della home");
+});
+
 t("pagine pubbliche: lingua dichiarata, FAQPage solo con FAQ visibili, PDF modello raggiungibile, niente promesse false", () => {
   /* Audit SEO del 02/11/2026. Quattro cose che si rompono in silenzio: la home riscritta a mano il
      23/10 perse <html lang="it"> senza che nessun controllo se ne accorgesse; /guida/microfoni/
