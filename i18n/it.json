@@ -964,6 +964,7 @@
   "pan.latiVersoDirettore": "Gira verso di me chi sta di lato ({n})",
   "toast.giratiVersoDirettore": "Girati {n} musicisti verso il direttore",
   "toast.giratoVersoDirettore": "Girato verso il direttore",
+  "pro.voce": "Mettiti in elenco…",
   "agente.voce": "Collega un agente…",
   "agente.titolo": "Collega un agente",
   "agente.intro": "Un agente come Claude Code o claude.ai può creare progetti nel tuo account con una chiave personale. La chiave vale solo per questo account e si può revocare in qualsiasi momento.",
