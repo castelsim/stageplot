@@ -29,7 +29,7 @@
     if (/togli_0/.test(t)) return "La scheda non risulta tolta: riprova fra poco.";
     if (/pro_nome_chk/.test(t)) return "Il nome non è valido: niente email né numeri di telefono.";
     if (/pro_descrizione_chk/.test(t)) return "Nella descrizione niente email né numeri di telefono.";
-    if (/pro_link_chk/.test(t)) return "Il sito deve iniziare con https://";
+    if (/pro_link_chk/.test(t)) return "Metti un sito o una pagina social (https://), non un numero di telefono o una chat.";
     if (/pro_[a-z_]*chk|23514/.test(t)) return "Controlla i campi: qualcosa non è valido.";
     return "Non è andata: riprova fra poco.";
   }

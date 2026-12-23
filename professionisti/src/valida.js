@@ -6,6 +6,11 @@
   var RE_EMAIL = /[^\s@]+@[^\s@]+/;
   var RE_TEL = /[0-9]([\s./()+-]*[0-9]){6,}/;   // 7 cifre o più, anche separate: rifiuta pure «2019 2024» (meglio un «riscrivila» in più)
 
+  /* Nel campo «sito» non vanno scorciatoie verso un numero o una chat privata: tel:, wa.me, t.me e numeri di 7 cifre o più (ok di Simone 22/12/2026).
+     Stessa regola del vincolo pro_link_chk (migrazione 0109). */
+  var RE_LINK_CHAT = /^(https?:\/\/)?([^\/?#@\s]*@)?(www\.)?(wa\.me|t\.me)([\/:?#]|$)/i;
+  var MSG_LINK_CONTATTO = "Metti un sito o una pagina social, non un numero di telefono o una chat.";
+  function contattoDiretto(l) { l = String(l || "").trim(); return /^tel:/i.test(l) || RE_LINK_CHAT.test(l) || RE_TEL.test(l); }
   function lungh(t) { return Array.from(String(t == null ? "" : t)).length; }
   function contieneContatto(t) { t = String(t == null ? "" : t); return RE_EMAIL.test(t) || RE_TEL.test(t); }
   function unici(a) { var v = {}, ok = true; (a || []).forEach(function (x) { if (v[x]) ok = false; v[x] = 1; }); return ok; }
@@ -45,7 +50,8 @@
     if (lungh(d) > R.MAX_DESCRIZIONE) e.descrizione = "Al massimo " + R.MAX_DESCRIZIONE + " caratteri.";
     else if (contieneContatto(d)) e.descrizione = "Email e numeri di telefono non si scrivono qui: i contatti passano da stageplot.it.";
     var l = String(f.link || "").trim();
-    if (l && (!/^https:\/\/[^\s"'<>]+$/.test(l) || lungh(l) > R.MAX_LINK)) e.link = "Scrivi un indirizzo che inizia con https://";
+    if (l && contattoDiretto(l)) e.link = MSG_LINK_CONTATTO;
+    else if (l && (!/^https:\/\/[^\s"'<>]+$/.test(l) || lungh(l) > R.MAX_LINK)) e.link = "Scrivi un indirizzo che inizia con https://";
     return { ok: Object.keys(e).length === 0, errori: e };
   }
   /* «Pubblica» è acceso solo con i contenuti validi E le due caselle (PROGETTO § 2.2: separate, vuote di serie). */
