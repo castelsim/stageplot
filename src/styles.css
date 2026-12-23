@@ -5197,3 +5197,10 @@ input[type="checkbox"].cloudSelCb::after,.cloudSelBlocc input[type="checkbox"]::
 }
 button.wl-skip{background:none;border:0;padding-left:0;padding-right:0}   /* era il grigio di sistema (239) sotto un testo a 2,2–2,7:1 */
 .wl-skip{color:var(--text-2)}   /* UI-07: «Continua senza account» era text-3 (2,5–2,7:1); text-2 passa 4,5:1 */
+
+/* Etichette strumento / persona / entrambi (23/12/2026): una riga compatta sotto il riepilogo, stesso peso dei controlli segmentati già usati */
+.etich-sec{margin:10px 0 4px}
+.etich-hd{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-3);margin:0 0 5px}
+.etich-sec .di-seg button{padding:5px 3px;font-size:12px}
+.etich-nota{font-size:12px;line-height:1.35;color:var(--text-2);margin:5px 0 0}
+.etich-orc{width:100%;margin-top:6px;height:30px;font-size:12px;padding:0 8px}
