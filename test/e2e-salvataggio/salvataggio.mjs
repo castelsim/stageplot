@@ -1,6 +1,6 @@
 /* Banco di prova nel browser del SALVATAGGIO (20/12/2026, lotto «salvataggio A1»), FUORI dalla CI come gli altri e2e-*.
    Due schede (o due dispositivi) contro un cloud FINTO condiviso (cloud-finto.mjs): nessuna rete, nessun dato vero.
-   Uso:  node test/e2e-salvataggio/salvataggio.mjs [scenario...]      (scenari: a101 a101d a101e a102 a103 a104 conflitto salvaleggero vecchioslot cambiataricarica cambiatavecchioslot toltaricarica … quotaricarica conflittoricarica conflittoaltro)
+   Uso:  node test/e2e-salvataggio/salvataggio.mjs [scenario...]      (scenari: a101 a101d a101e a102 a103 a104 conflitto salvaleggero vecchioslot cambiataricarica cambiatavecchioslot toltaricarica … quotaricarica conflittoricarica conflittoaltro conflittoquota linkaltro linkaltroprotegge)
          SP_ROOT=<albero da provare> PW_BROWSER=chromium|webkit  node test/e2e-salvataggio/salvataggio.mjs
    Playwright viene da STAGEPLOT/review (REVIEW_DIR). Esce con codice 1 se un controllo fallisce. */
 import { createRequire } from "node:module";
@@ -499,6 +499,73 @@ scenari.conflittoaltro = async () => {
   const a = await A.evaluate(() => ({ cid: window.__cloud.currentId(), n: state.items.length }));
   ok(a.cid === PID && a.n === nA, "il lavoro è tornato nel SUO progetto (" + JSON.stringify(a) + ")");
   ok(db.rows.length === righe && db.nItems() === nA, "nel cloud nessun progetto doppio; il progetto ha il lavoro (" + db.rows.length + " righe, " + db.nItems() + " elementi)");
+  await ctx.close();
+};
+
+/* LOTTO «SCHEDE E LINK» (23/12/2026) · (a) conflitto tra schede + planimetria oltre la quota: il lavoro fatto DOPO il conflitto si ritrova
+   al ricaricamento (il punto d'uscita riferisce la planimetria del cloud, non ne copia 9 MB); «Riprendi» riapre il progetto, ripristina, e solo
+   dopo il «Ripristina» il lavoro va online, senza toccare la planimetria né fare progetti doppi. */
+const venueGrande = () => JSON.stringify({ _venueDoc: 1, active: "v1", images: { v1: { name: "pianta", _dataUrl: "data:image/png;base64," + Buffer.concat([Buffer.from(PNG1B.split(",")[1], "base64"), Buffer.alloc(4500000, 7)]).toString("base64"), _imgW: 1, _imgH: 1 } } });
+scenari.conflittoquota = async () => {
+  console.log("R369-fuorilotto-a: planimetria oltre quota + conflitto tra schede + lavoro dopo il conflitto + ricarico");
+  const db = new Db(); const r0 = db.seed("Prova", 1); r0.venue_image = venueGrande(); secondo(db); const ctx = await contesto(db);
+  const A = await ctx.newPage(); await A.addInitScript(() => { window.__scheda = "A"; });
+  await A.goto("https://stageplot.it/app/?p=" + PID2, { waitUntil: "load" }); await A.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(1500);
+  await A.evaluate((id) => { window.__cloud.open(id); }, PID); await dorme(1500);
+  await A.evaluate(() => { const m = document.getElementById("confirmModal"); if (m && !m.hidden) document.getElementById("cfmOk").click(); }); await dorme(3000);
+  ok(await A.evaluate(() => state.titolo === "Prova" && !!venueImageBundleSig()), "A ha aperto il progetto con la planimetria grande");
+  db.offline.add("A"); await aggiungi(A, 2); await dorme(1500);
+  const B = await ctx.newPage(); await B.addInitScript(() => { window.__scheda = "B"; }); await B.goto("https://stageplot.it/app/?p=" + PID2, { waitUntil: "load" });
+  await B.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(800);
+  await B.evaluate(() => { addItem("wedge", { x: 800, y: 500 }); }); await B.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1500);
+  ok(await A.evaluate(() => !!window.__localConflict), "A è in conflitto");
+  await aggiungi(A, 3); await dorme(1000); const nA = await A.evaluate(() => state.items.length);
+  db.offline.delete("A"); db.log.length = 0; await ricarica(A, db); await dorme(1500);
+  ok(await A.evaluate(() => !!document.getElementById("recuperoOfferta")), "al ricaricamento A propone di riprendere il lavoro (anche con la planimetria oltre quota)");
+  const punti = await A.evaluate(() => JSON.parse(localStorage.getItem("stageplot_versions") || "[]").filter((v) => v.uscita).map((v) => ({ n: JSON.parse(v.data).variants[0].state.items.length, dim: v.data.length })));
+  ok(punti.length === 1 && punti[0].n === nA && punti[0].dim < 200000, "il punto d'uscita ha tutto il lavoro (" + nA + " elementi) e non copia la planimetria (" + JSON.stringify(punti) + ")");
+  ok(db.log.filter((l) => l.tab === "stageplot_projects" && l.op !== "select").length === 0, "prima del «Riprendi» nessuna scrittura sul progetto");
+  const righe = db.rows.length; await A.evaluate(() => document.getElementById("recuperoSi").click());
+  await rispondi(A, "ok"); await dorme(1500);
+  const m2 = await rispondi(A, "ok").catch(() => null); await dorme(1500);
+  await A.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(2000);
+  const a = await A.evaluate(() => ({ cid: window.__cloud.currentId(), n: state.items.length, img: !!venueImageBundleSig() }));
+  ok(a.cid === PID && a.n === nA && a.img, "il lavoro è tornato nel SUO progetto, con la planimetria (" + JSON.stringify(a) + ")");
+  ok(db.rows.length === righe && db.nItems() === nA && db.riga().venue_image.length > 6000000, "cloud: lavoro salvato, planimetria intatta, nessun progetto doppio (" + db.rows.length + " righe, " + db.nItems() + " elementi)");
+  await ctx.close();
+};
+/* (b) un link /app/?p=<progetto> aperto in una scheda NUOVA mostra il progetto del link, non quello dello slot (di un'altra scheda o di prima), senza domande:
+   lo slot è al sicuro nel cloud, non c'è niente da proteggere. Con lavoro NON ancora online nello slot la protezione resta (domanda + punto di recupero). */
+async function schedaConLink(ctx, nome, db) {
+  const B = await ctx.newPage(); await B.addInitScript((n) => { window.__scheda = n; }, nome);
+  await B.goto("https://stageplot.it/app/?p=" + PID2, { waitUntil: "load" });
+  await B.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(4500); return B;
+}
+const statoLink = (B) => B.evaluate(() => { const m = document.getElementById("confirmModal"); return { modale: m && !m.hidden ? document.getElementById("cfmMsg").textContent.slice(0, 60) : null, cid: window.__cloud.currentId(), t: state.titolo, n: state.items.length, url: location.search }; });
+scenari.linkaltro = async () => {
+  console.log("R369-fuorilotto-b: lo slot ha il progetto A (al sicuro nel cloud); scheda nuova con ?p=<progetto B>");
+  const db = new Db(); db.seed("Prova", 1); secondo(db); const ctx = await contesto(db);
+  const A = await scheda(ctx, "A"); await dorme(500);
+  const B = await schedaConLink(ctx, "B", db); const b = await statoLink(B);
+  ok(b.modale === null, "nessuna domanda: il link si apre da solo (" + JSON.stringify(b.modale) + ")");
+  ok(b.cid === PID2 && b.t === "Altro" && b.n === 2, "la scheda col link mostra il progetto del link (" + JSON.stringify(b) + ")");
+  ok(b.url === "", "il parametro ?p= è sparito dall'indirizzo");
+  const a = await A.evaluate(() => ({ cid: window.__cloud.currentId(), t: state.titolo }));
+  ok(a.cid === PID && a.t === "Prova", "la scheda A resta sul suo progetto (" + JSON.stringify(a) + ")");
+  ok(db.rows.length === 2 && db.log.filter((l) => l.tab === "stageplot_projects" && l.op !== "select").length === 0, "nessuna scrittura sul cloud, nessun progetto doppio");
+  await ctx.close();
+};
+scenari.linkaltroprotegge = async () => {
+  console.log("R369-fuorilotto-b2: lo slot ha lavoro NON ancora online; scheda nuova con ?p=<altro progetto>: la protezione resta");
+  const db = new Db(); db.seed("Prova", 1); secondo(db); const ctx = await contesto(db);
+  const A = await scheda(ctx, "A"); db.offline.add("A"); await aggiungi(A, 2); await dorme(1500); db.offline.delete("A");
+  const B = await schedaConLink(ctx, "B", db); const b = await statoLink(B);
+  ok(b.modale !== null && b.cid === PID, "il lavoro dello slot non si sostituisce in silenzio: domanda e progetto di prima (" + JSON.stringify(b) + ")");
+  await rispondi(B, "ok"); await dorme(2500); const c = await statoLink(B);
+  ok(c.cid === PID2 && c.t === "Altro", "dopo il sì si apre il progetto del link (" + JSON.stringify(c) + ")");
+  const p = await B.evaluate(() => JSON.parse(localStorage.getItem("stageplot_versions") || "[]").map((v) => v.name));
+  ok(p.some((n) => /Prima di aprire/.test(n)), "resta il punto di recupero del lavoro di prima (" + JSON.stringify(p) + ")");
+  ok(db.rows.length === 2 && db.nItems() >= 3, "nessun progetto doppio; il lavoro di prima è nel suo progetto (" + db.rows.length + " righe, " + db.nItems() + " elementi)");
   await ctx.close();
 };
 
