@@ -874,11 +874,12 @@ scenari.puntiprotetti = async () => {
     const vs = JSON.parse(localStorage.getItem("stageplot_versions") || "[]");
     vs.push({ name: RECUPERO_NOME, date: 1000, tipo: "conflitto", uscita: true, cloudId: window.__cloud.currentId(), uid: uidAccountCorrente(), data: docToJSON() });
     localStorage.setItem("stageplot_versions", JSON.stringify(vs));
-    for (let i = 0; i < 40; i++) saveVersion("Punto " + i, true);
+    /* contenuti diversi: dal 23/12 (#387) un punto identico al precedente lo sostituisce e 40 copie uguali non arriverebbero mai al tetto */
+    for (let i = 0; i < 40; i++) { state.titolo = "Prova " + i; saveVersion("Punto " + i, true); }
     const dopo = JSON.parse(localStorage.getItem("stageplot_versions") || "[]");
     return { tot: dopo.length, uscita: dopo.filter((v) => v.uscita === true && v.date === 1000).length };
   });
-  ok(r.uscita === 1 && r.tot <= 31, "il punto d'uscita non ripreso resta (" + JSON.stringify(r) + ")");
+  ok(r.uscita === 1 && r.tot <= 31 && r.tot >= 30, "il punto d'uscita non ripreso resta, e il tetto è stato raggiunto (" + JSON.stringify(r) + ")");
   await ctx.close();
 };
 
