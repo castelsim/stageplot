@@ -22,6 +22,7 @@ async function prepara() {
   await sql(`insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
     ('${C1}', 'Comune di Prova Uno', 'ZZ', 'Regione di Prova', 45.5, 12.0), ('${C2}', 'Comune di Prova Due', 'ZZ', 'Regione di Prova', 45.9, 12.4)
     on conflict (istat) do nothing;
+    update public.pro_config set raccolta_aperta = true, ricerca_aperta = false, anteprima = '{}';   /* lotto 2: i test di lotto 1 creano schede, quindi la raccolta è aperta (di serie è spenta: pro 10) */
     delete from public.pro_profili;`);   /* base locale di prova: nessuna scheda avanzata da una corsa interrotta */
 }
 async function pulisci() {
@@ -171,7 +172,7 @@ run("pro 6: pro_stato dice se la ricerca è aperta per me (chiusa, anteprima, ap
   await prepara();
   const a = await account("pro-g", S), b = await account("pro-h", S);
   const st = async (x) => (await rpc(env, x.tok, "pro_stato", {})).d;
-  assert.deepEqual(await st(a), { ok: true, aperta: false, schede: null }, "chiusa di serie");
+  assert.deepEqual(await st(a), { ok: true, aperta: false, raccolta: true, schede: null }, "chiusa di serie");
   await sql(`update public.pro_config set anteprima = array['${a.uid}']::uuid[] where id`);
   assert.equal((await st(a)).aperta, true, "in anteprima vede aperta");
   assert.equal((await st(b)).aperta, false, "gli altri no");
@@ -256,4 +257,61 @@ run("pro 10: consenso_il lo decide il server: il client non la sceglie, si aggio
   assert.ok(Math.abs(Date.parse((await mie(a)).d[0].consenso_il) - Date.now()) < 60000, "versione nuova: consenso_il = ora del server");
   assert.equal(await sql(`select has_column_privilege('authenticated','public.pro_profili','consenso_il','insert') or has_column_privilege('authenticated','public.pro_profili','consenso_il','update')`), "f");
   await pulisci();
+});
+
+/* ───────────────────────────────────────────────────────────── 7. raccolta spenta di serie (lotto 2, migrazione 0105) */
+
+run("pro 10: raccolta SPENTA di serie: nessuno crea una scheda; anteprima sì; accesa a tutti sì; modificare e cancellare restano sempre possibili", async () => {
+  await prepara();
+  const a = await account("pro-r1", S), b = await account("pro-r2", S);
+  const st = async (x) => (await rpc(env, x.tok, "pro_stato", {})).d;
+  /* la colonna nasce falsa: una base nuova (db reset) parte spenta */
+  assert.equal(await sql(`select column_default from information_schema.columns where table_schema='public' and table_name='pro_config' and column_name='raccolta_aperta'`), "false", "default spento");
+  await sql(`update public.pro_config set raccolta_aperta = false where id`);
+  assert.equal((await st(a)).raccolta, false, "pro_stato: raccolta chiusa");
+  const no = await crea(a);
+  assert.equal(no.ok, false, "con la raccolta chiusa la scheda non si crea (neanche chiamando l'API a mano)");
+  assert.match(JSON.stringify(no.d), /raccolta_chiusa/, "il motivo è dichiarato");
+  assert.equal(await sql(`select count(*) from public.pro_profili where user_id = '${a.uid}'`), "0");
+  /* anteprima: solo gli account indicati */
+  await sql(`update public.pro_config set anteprima = array['${a.uid}']::uuid[] where id`);
+  assert.equal((await st(a)).raccolta, true, "in anteprima vede la raccolta aperta");
+  assert.equal((await st(b)).raccolta, false, "gli altri no");
+  assert.ok((await crea(a)).ok, "l'account in anteprima crea la scheda");
+  assert.equal((await crea(b)).ok, false, "B, fuori anteprima, no");
+  /* acceso a tutti */
+  await sql(`update public.pro_config set anteprima = '{}', raccolta_aperta = true where id`);
+  assert.equal((await st(b)).raccolta, true);
+  assert.ok((await crea(b)).ok, "raccolta aperta: B crea");
+  /* richiusa: chi ha una scheda la modifica e la toglie comunque */
+  await sql(`update public.pro_config set raccolta_aperta = false where id`);
+  assert.ok((await rest(env, b.tok, "pro_profili?user_id=eq." + b.uid, { method: "PATCH", body: { descrizione: "Ancora modificabile." } })).ok, "modifica con raccolta chiusa");
+  const d = await rest(env, b.tok, "pro_profili?user_id=eq." + b.uid, { method: "DELETE" });
+  assert.ok(d.ok, "cancella con raccolta chiusa");
+  assert.equal(await sql(`select count(*) from public.pro_profili where user_id = '${b.uid}'`), "0", "riga cancellata davvero");
+  await pulisci();
+  await sql(`update public.pro_config set raccolta_aperta = false, anteprima = '{}' where id`);   /* a fine corsa la base torna com'è in produzione */
+});
+
+run("pro 10b: lato server (psql, chiave di servizio) la creazione non passa dall'interruttore: solo chi chiama con un account è soggetto", async () => {
+  await prepara();
+  await sql(`update public.pro_config set raccolta_aperta = false, anteprima = '{}' where id`);
+  const a = await account("pro-r4", S);
+  const r = await psql(`insert into public.pro_profili (user_id, nome_mostrato, ruoli, comune_istat, raggio_km, maggiorenne, consenso_versione)
+    values ('${a.uid}', 'Prova Server', array['luci'], '${C1}', 100, true, '2026-12-bozza')`);
+  assert.equal(r.code, 0, "inserimento lato server con raccolta chiusa: " + r.err);
+  assert.equal(await sql(`select count(*) from public.pro_profili where user_id = '${a.uid}'`), "1");
+  await pulisci();
+});
+
+run("pro 11: la funzione pro_raccolta_per e il trigger non si chiamano da fuori (solo il server)", async () => {
+  const q = JSON.parse(await sql(`select json_build_object(
+    'anon_r', has_function_privilege('anon','public.pro_raccolta_per(uuid)','execute'),
+    'auth_r', has_function_privilege('authenticated','public.pro_raccolta_per(uuid)','execute'),
+    'auth_t', has_function_privilege('authenticated','public.pro_profili_solo_se_raccolta()','execute'),
+    'sec_def', (select prosecdef from pg_proc where proname='pro_raccolta_per'))`));
+  assert.deepEqual(q, { anon_r: false, auth_r: false, auth_t: false, sec_def: true });
+  const a = await account("pro-r3", S);
+  const r = await rpc(env, a.tok, "pro_raccolta_per", { p_uid: a.uid });
+  assert.equal(r.ok, false, "un utente non chiama pro_raccolta_per");
 });
