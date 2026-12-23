@@ -49557,7 +49557,7 @@ const provaVersione5 = (App) => conStub(App, () => {
 });
 /* Lavoro solo in RAM dopo un conflitto tra schede: all'uscita un punto «conflitto», al ritorno la proposta di riprenderlo (22/12/2026) */
 const provaRecuperoConflitto = (App) => {
-  const old = { st: App.localStorage, cl: App.__cloud, doc: App.document, conf: App.__localConflict, un: App.__localStorageUnavailable };
+  const old = { st: App.localStorage, cl: App.__cloud, doc: App.document, conf: App.__localConflict, un: App.__localStorageUnavailable, sc: App.recuperoScheda };
   const before = App.docToJSON(), store = new Map();
   try {
     App.localStorage = { getItem: (k) => store.has(k) ? store.get(k) : null, setItem: (k, v) => { store.set(k, v); }, removeItem: (k) => store.delete(k) };
@@ -49570,11 +49570,15 @@ const provaRecuperoConflitto = (App) => {
     App.state.titolo = "Lavoro dopo il conflitto";
     eq(App.recuperoConflittoSalva(), true, "in conflitto: punto scritto");
     App.state.titolo = "Lavoro dopo il conflitto, ancora";
-    eq(App.recuperoConflittoSalva(), true, "una seconda uscita");
-    const vs = App.loadVersions();
-    eq(vs.length, 1, "un solo punto: il nuovo sostituisce il vecchio"); eq([vs[0].tipo, vs[0].name], ["conflitto", App.RECUPERO_NOME]);
-    ok(vs[0].data.includes("ancora"), "dentro c'è l'ultimo lavoro, quello solo in RAM"); eq(vs[0].uscita, true, "il punto dell'uscita è marcato");
-    eq(App.saveVersion("Punto a mano", true), true); eq(App.loadVersions().map((v) => v.tipo || ""), ["", "conflitto"], "un punto fatto a mano, più recente, sta davanti");
+    App.recuperoScheda = "un-altra-scheda";   /* il punto viene da un'ALTRA scheda (un altro caricamento della pagina) */
+    eq(App.recuperoConflittoSalva(), true, "una seconda uscita, con lavoro DIVERSO (un'altra scheda in conflitto)");
+    let vs = App.loadVersions();
+    eq(vs.length, 2, "due punti: il secondo NON cancella il primo, che non è mai stato proposto (rilettura #380, seguito 3)"); eq([vs[0].tipo, vs[0].name], ["conflitto", App.RECUPERO_NOME]);
+    ok(vs[0].data.includes("ancora") && !vs[1].data.includes("ancora") && vs[1].data.includes("Lavoro dopo il conflitto"), "il più recente davanti, e dietro il lavoro dell'altra scheda"); eq([vs[0].uscita, vs[1].uscita], [true, true], "i punti dell'uscita sono marcati");
+    App.recuperoScheda = "terza-scheda";   /* da un'altra scheda ancora: solo il contenuto uguale può toglierlo (la stessa scheda lo toglierebbe comunque) */
+    eq(App.recuperoConflittoSalva(), true, "una terza uscita con lo STESSO contenuto della seconda (nessun lavoro in più)");
+    eq(App.loadVersions().length, 2, "lo stesso contenuto sostituisce, non si accumula");
+    eq(App.saveVersion("Punto a mano", true), true); eq(App.loadVersions().map((v) => v.tipo || ""), ["", "conflitto", "conflitto"], "un punto fatto a mano, più recente, sta davanti");
     /* il punto che markLocalConflict scrive all'INIZIO del conflitto (scheda ancora viva): stesso tipo, nessun marcatore d'uscita (rilettura #369) */
     eq(App.saveVersion("Conflitto tra schede 10:00", true, "conflitto"), true);
     /* il ricaricamento: lo spazio locale ha il progetto dell'altra scheda, la scheda nuova non è più in conflitto */
@@ -49582,22 +49586,99 @@ const provaRecuperoConflitto = (App) => {
     App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Altro progetto", items: [], inputs: [], outputs: [] });
     eq(App.recuperoDaOffrire(), 2, "si propone il lavoro lasciato USCENDO (non il punto a mano, non quello nato all'inizio del conflitto)");
     App.recuperoSegnaOfferto(2);
-    eq(App.recuperoDaOffrire(), -1, "proposto una volta, non si ripropone, e dopo «Non ora» non salta fuori il punto più vecchio");
-    eq(App.loadVersions().length, 3, "ma resta nei Punti di ripristino");
+    eq(App.recuperoDaOffrire(), 3, "proposto il più recente, resta da proporre il lavoro dell'altra scheda");
+    App.recuperoSegnaOfferto(3);
+    eq(App.recuperoDaOffrire(), -1, "proposti entrambi una volta, non si ripropongono, e non salta fuori il punto nato all'inizio del conflitto");
+    eq(App.loadVersions().length, 4, "ma restano nei Punti di ripristino");
+    /* un'ulteriore uscita con lavoro nuovo toglie solo i punti GIÀ proposti */
+    App.__localConflict = true; App.state.titolo = "Terzo lavoro"; eq(App.recuperoConflittoSalva(), true);
+    eq(App.loadVersions().filter((v) => v.uscita === true).length, 1, "i due punti già proposti si tolgono (nessun lavoro da perdere), resta il nuovo");
+    App.__localConflict = false;
   } finally {
-    App.localStorage = old.st; App.__cloud = old.cl; App.document = old.doc; App.__localConflict = old.conf; App.__localStorageUnavailable = old.un;
+    App.localStorage = old.st; App.__cloud = old.cl; App.document = old.doc; App.__localConflict = old.conf; App.__localStorageUnavailable = old.un; App.recuperoScheda = old.sc;
     App.loadDoc(JSON.parse(before));
   }
 };
 t("Ricaricamento dopo conflitto tra schede: il lavoro solo in RAM si salva come punto e si propone di riprenderlo; mutazioni rosse", () => {
   provaRecuperoConflitto(A);
   throws(() => provaRecuperoConflitto(mutata("if(!window.__localConflict || paloTemporaneoAttivo()) return false;", "if(paloTemporaneoAttivo()) return false;")), undefined);
-  throws(() => provaRecuperoConflitto(mutata("return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME);", "return true;")), undefined);
+  throws(() => provaRecuperoConflitto(mutata("return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda);", "return true;")), undefined);
+  throws(() => provaRecuperoConflitto(mutata("return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda);", "return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME);")), undefined);   /* come prima di #380: la seconda uscita cancella la prima */
+  throws(() => provaRecuperoConflitto(mutata("(v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda)", "(v.uscita===true && v.offerto!==true && v.scheda!==recuperoScheda)")), undefined);   /* lo stesso contenuto si accumula */
+  throws(() => provaRecuperoConflitto(mutata("(v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda)", "(v.uscita===true && v.data!==nuovoDati && v.scheda!==recuperoScheda)")), undefined);   /* i punti già proposti restano per sempre */
   throws(() => provaRecuperoConflitto(mutata("v.offerto===true || ", "")), undefined);
   /* (la mutazione su `v.tipo!=="conflitto"` non è più distinguibile: il marcatore `uscita` nasce solo sui punti «conflitto»; il controllo resta come difesa) */
   throws(() => provaRecuperoConflitto(mutata("v.uscita!==true || ", "")), undefined);
   throws(() => provaRecuperoConflitto(mutata("if(vs[0]) vs[0].uscita=true;", "")), undefined);
   reset();
+});
+/* La STESSA scheda in conflitto esce due volte («Lasciare il sito?» → Resta → altro lavoro → esce): il punto nuovo sostituisce il suo vecchio, che è lavoro
+   superato; tenuto, dopo «Riprendi» del nuovo veniva riproposto e riportava online lo stato vecchio (rilettura #386, provato nel browser) */
+const provaStessaScheda = (App) => {
+  const old = { st: App.localStorage, cl: App.__cloud, doc: App.document, conf: App.__localConflict, sc: App.recuperoScheda };
+  const before = App.docToJSON(), store = new Map();
+  try {
+    App.localStorage = { getItem: (k) => store.has(k) ? store.get(k) : null, setItem: (k, v) => { store.set(k, v); }, removeItem: (k) => store.delete(k) };
+    App.__cloud = { currentId: () => null, currentRev: () => null, user: () => null };
+    App.document = { body: { classList: { contains: () => false } }, getElementById: () => null };
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Altra scheda", items: [], inputs: [], outputs: [] });
+    App.__localConflict = true; App.recuperoScheda = "scheda-C"; eq(App.recuperoConflittoSalva(), true, "l'uscita di un'altra scheda, C");
+    App.recuperoScheda = "scheda-A"; App.state.titolo = "Lavoro di A"; eq(App.recuperoConflittoSalva(), true, "A esce, ma l'utente resta");
+    App.state.titolo = "Lavoro di A, con altro lavoro"; eq(App.recuperoConflittoSalva(), true, "A esce davvero");
+    const vs = App.loadVersions().filter((v) => v.uscita === true);
+    eq(vs.length, 2, "un punto per scheda: quello di C e l'ultimo di A");
+    ok(vs[0].data.includes("con altro lavoro") && vs[1].data.includes("Altra scheda"), "davanti l'ultimo lavoro di A, dietro quello di C");
+    eq([vs[0].scheda, vs[1].scheda], ["scheda-A", "scheda-C"], "ogni punto sa da quale scheda viene");
+  } finally {
+    App.localStorage = old.st; App.__cloud = old.cl; App.document = old.doc; App.__localConflict = old.conf; App.recuperoScheda = old.sc;
+    App.loadDoc(JSON.parse(before));
+  }
+};
+t("Conflitto tra schede · la stessa scheda che esce due volte lascia un punto solo, le schede diverse uno ciascuna; mutazioni rosse", () => {
+  provaStessaScheda(A);
+  throws(() => provaStessaScheda(mutata(" && v.scheda!==recuperoScheda); });", "); });")), undefined);
+  throws(() => provaStessaScheda(mutata("vs[0].scheda=recuperoScheda;", "")), undefined);
+  ok(typeof A.recuperoScheda === "string" && A.recuperoScheda.length > 6 && A.recuperoScheda !== loadApp().recuperoScheda, "un identificativo diverso a ogni caricamento");
+});
+/* Potatura dei punti di ripristino: i punti d'uscita non ancora proposti (lavoro che esiste solo lì) si tolgono per ultimi (rilettura #380, seguito 3) */
+const provaPotaturaProtetta = (App) => {
+  const pt = (n, extra) => Object.assign({ name: "P" + n, date: n }, extra || {});
+  const vs = [pt(9), pt(8), pt(7), pt(6, { uscita: true }), pt(5), pt(4, { uscita: true, offerto: true }), pt(3)];
+  eq(App.potaVecchi(vs.slice(), 3).map((v) => v.name), ["P9", "P8", "P7", "P6"], "tolti dalla coda i punti comuni e quello già proposto; resta quello d'uscita non proposto");
+  eq(App.potaVecchi(vs.slice(), 6).map((v) => v.name), ["P9"], "se non bastano si tolgono anche i protetti (mai bloccare il salvataggio), sempre dalla coda, mai il punto nuovo in testa");
+  eq(App.puntoDaTenere(pt(1, { uscita: true })), true); eq(App.puntoDaTenere(pt(1, { uscita: true, offerto: true })), false); eq(App.puntoDaTenere(pt(1)), false);
+};
+t("Punti di ripristino · la potatura salta i punti d'uscita non ancora proposti; mutazioni rosse", () => {
+  provaPotaturaProtetta(A);
+  throws(() => provaPotaturaProtetta(mutata("function puntoDaTenere(v){ return !!(v && v.uscita===true && v.offerto!==true); }", "function puntoDaTenere(v){ return false; }")), undefined);
+  throws(() => provaPotaturaProtetta(mutata("function puntoDaTenere(v){ return !!(v && v.uscita===true && v.offerto!==true); }", "function puntoDaTenere(v){ return !!(v && v.uscita===true); }")), undefined);
+  throws(() => provaPotaturaProtetta(mutata("while(da>0 && vs.length>1){ vs.pop(); da--; }", "")), undefined);
+});
+/* «Riprendi» (seguiti #380): la proposta si consuma SOLO a ripristino riuscito, non compare con la planimetria non arrivata, e il messaggio dice la verità. Forma + mutazioni;
+   il comportamento vero sta nei banchi e2e-salvataggio (riprendioffline, riprenditolta). */
+t("«Riprendi» · non consuma prima del ripristino, non propone senza planimetria, messaggio giusto; mutazioni rosse", () => {
+  const prova = (src) => {
+    const i = src.indexOf("function recuperoOfferta(){"), f = src.slice(i, src.indexOf("function recuperoSegnaOffertoPunto", i));
+    ok(/if\(window\.__bootVenueUnavailable===true\) return false;/.test(f), "la proposta aspetta la planimetria");
+    ok(/#recuperoSi"\)\.onclick=function\(\)\{ box\.remove\(\); recuperoRiprendi\(i\); \};/.test(f), "«Riprendi» non consuma la proposta da solo");
+    ok(/#recuperoNo"\)\.onclick=function\(\)\{ recuperoSegnaOfferto\(i\);/.test(f), "«Non ora» la consuma");
+    const j = src.indexOf("function recuperoRiprendi(i){"), g = src.slice(j, src.indexOf("function recuperoProva", j));
+    ok(/restoreVersion\(j,fatto\)/.test(g) && /restoreVersion\(i,fatto\)/.test(g), "il segno passa dal ripristino riuscito, in tutte e due le strade");
+    const k = src.indexOf("function restoreVersion(idx,onFatto){"), h = src.slice(k, src.indexOf("function renderVersionPanel", k));
+    ok(/render\(\);\s*if\(typeof onFatto==="function"\)/.test(h), "onFatto parte dopo il ripristino");
+    ok(/if\(window\.__bootVenueUnavailable===true\)\{\s*if\(window\.__toast\) window\.__toast\("La planimetria di questo progetto non è ancora arrivata/.test(h), "con la planimetria non arrivata non si ripristina e il messaggio lo dice");
+    ok(/planimetriaCambiata=true;/.test(h) && /con la planimetria di adesso\?/.test(h), "planimetria cambiata o tolta: si chiede conferma «con la planimetria di adesso»");
+    ok(/apri prima quel progetto, poi ripristina/.test(h), "«apri prima quel progetto» resta solo per il progetto davvero diverso");
+    ok(/function recuperoProva\(n\)/.test(src) && /setTimeout\(function\(\)\{ recuperoProva\(0\); \}, 3000\)/.test(src), "la proposta si riprova finché la planimetria non arriva");
+  };
+  prova(appjs);
+  const m = (da, a) => { ok(appjs.split(da).length === 2, "da rompere: " + da.slice(0, 60)); return appjs.replace(da, a); };
+  throws(() => prova(m("  if(window.__bootVenueUnavailable===true) return false;   /* la planimetria del progetto", "  /* la planimetria del progetto")), undefined);
+  throws(() => prova(m('#recuperoSi").onclick=function(){ box.remove(); recuperoRiprendi(i); };', '#recuperoSi").onclick=function(){ recuperoSegnaOfferto(i); box.remove(); recuperoRiprendi(i); };')), undefined);
+  throws(() => prova(m("restoreVersion(j,fatto)", "restoreVersion(j)")), undefined);
+  throws(() => prova(m("restoreVersion(i,fatto)", "restoreVersion(i)")), undefined);
+  throws(() => prova(m("if(typeof onFatto===\"function\")", "if(false)")), undefined);
+  throws(() => prova(m("        planimetriaCambiata=true;", "        ")), undefined);
 });
 /* «Riprendi» di un punto di un ALTRO progetto online: prima si apre il suo progetto, poi si ripristina lì (prima: ripristino staccato → progetto doppio) */
 const provaRiprendiAltro = (App) => {
@@ -49680,11 +49761,21 @@ const provaPuntoSoloCloud = (App) => withVenueStore(App, 100 * 1024, () => {
     eq([App.state.items.length, App.state.titolo], [2, "Grande"], "ripristinato il lavoro");
     ok(!!App.venueImageBundleSig(), "la planimetria aperta è rimasta (la bitmap non si perde nel ripristino)");
     /* ripristino dove la planimetria aperta è un'altra, o il progetto è un altro: niente, con un avviso */
+    /* stesso progetto, planimetria aperta DIVERSA (cambiata o tolta altrove, 23/12 seguito 1): si ripristina solo dopo una conferma che lo dice, con la planimetria di adesso */
     App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Altra pianta", venue: Object.assign(heavyVenue(10), { name: "altra.png" }), items: [], inputs: [], outputs: [] });
-    eq(App.restoreVersion(0), false, "un'altra planimetria aperta: non si ripristina"); eq(App.state.titolo, "Altra pianta");
+    const sigAltra = App.venueImageBundleSig(), chieste = []; App.confirmDialog = (q) => { chieste.push(q.title); return { then: (cb) => { cb(true); } }; };
+    App.restoreVersion(0);
+    eq(chieste.length, 1, "una sola conferma"); ok(/con la planimetria di adesso\?/.test(chieste[0]), "e dice che torna con la planimetria di adesso: " + chieste[0]);
+    eq([App.state.titolo, App.state.items.length], ["Grande", 2], "il lavoro è tornato"); eq(App.venueImageBundleSig(), sigAltra, "con la planimetria che c'era aperta, non con un'altra");
+    /* planimetria non ancora arrivata (rete giù al ricarico): niente ripristino, mai */
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Altra pianta", venue: Object.assign(heavyVenue(10), { name: "altra.png" }), items: [], inputs: [], outputs: [] });
+    App.__bootVenueUnavailable = true; chieste.length = 0;
+    const iPunto = App.loadVersions().findIndex((v) => v.uscita === true); ok(iPunto >= 0, "il punto d'uscita c'è ancora (il ripristino ha aggiunto il suo punto davanti)");
+    eq(App.restoreVersion(iPunto), false, "planimetria non arrivata: non si ripristina"); eq([App.state.titolo, chieste.length], ["Altra pianta", 0]);
+    App.__bootVenueUnavailable = false;
     App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Grande", venue: heavyVenue(150), items: [], inputs: [], outputs: [] });
     const cl = App.__cloud; App.__cloud = { currentId: () => "prj-un-altro", currentRev: () => "r", user: () => null };
-    eq(App.restoreVersion(0), false, "un altro progetto aperto: non si ripristina"); eq(App.state.items.length, 0);
+    eq(App.restoreVersion(iPunto), false, "un altro progetto aperto: non si ripristina"); eq(App.state.items.length, 0);
     App.__cloud = cl;
   } finally { App.__bootCloudImgSig = oldImg; App.confirmDialog = oldConf; App.__cloudNeedsFlush = oldNF; for (const f in vecchie) App[f] = vecchie[f]; }
 });
@@ -49696,6 +49787,8 @@ t("Conflitto + planimetria oltre la quota: il punto d'uscita riferisce la planim
   throws(() => provaPuntoSoloCloud(mutata("&& vs[idx].cloudId===current && venueImageBundleSig()===vs[idx].venueCloudSig)){", "&& vs[idx].cloudId===current)){")), undefined);
   throws(() => provaPuntoSoloCloud(mutata("if(vs[idx].venueCloudSig && !(vs[idx].cloudId && current", "if(false && vs[idx].venueCloudSig && !(vs[idx].cloudId && current")), undefined);
   throws(() => provaPuntoSoloCloud(mutata("else if(venueCloud) replaceVenueImageBundle(venueCloud);", "")), undefined);
+  throws(() => provaPuntoSoloCloud(mutata("        planimetriaCambiata=true;", "        return false;")), undefined);
+  throws(() => provaPuntoSoloCloud(mutata("        if(window.__bootVenueUnavailable===true){\n          if(window.__toast) window.__toast(\"La planimetria di questo progetto non è ancora arrivata", "        if(false){\n          if(window.__toast) window.__toast(\"La planimetria di questo progetto non è ancora arrivata")), undefined);
   reset();
 });
 /* Link /app/?p=<progetto> in una scheda nuova (23/12/2026): lo apre senza domanda SOLO se il documento aperto non ha niente da perdere. La funzione sta nella chiusura del
