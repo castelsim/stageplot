@@ -57,7 +57,7 @@ Deno.test("C02 sovrapposizioni: fra musicisti errore solo oltre 25 cm («stretti
   const cattivo = [arco("vlnpost", 500, 400), arco("vlnpost", 560, 400)];
   const c = run(cattivo);
   assertEquals(ids(c.errori, "C02").length, 1);
-  assertStringIncludes(ids(c.errori, "C02")[0].rimedio!, "sposta");
+  assertStringIncludes(ids(c.errori, "C02")[0].rimedio!, "move");
   const r = applicaERicontrolla(cattivo, "C02");
   assertEquals(r.giri, 1, "un solo rimedio basta: lo spostamento va nel verso giusto");
   assertEquals(r.ultimo.errori.length, 0);
@@ -69,7 +69,7 @@ Deno.test("C02 sovrapposizioni: fra musicisti errore solo oltre 25 cm («stretti
   // X1: «stretti» = una nota aggregata, mai un avviso (non cambia il voto, non riempie il tetto)
   assertEquals([ids(coppia(594).avvisi, "C02").length, ids(coppia(594).errori, "C02").length, ids(coppia(594).note, "C02").length], [0, 0, 1]);
   assertEquals(coppia(594).voto, "ok");
-  assertStringIncludes(ids(coppia(594).note, "C02")[0].cosa, "stretta");
+  assertStringIncludes(ids(coppia(594).note, "C02")[0].cosa, "tight");
   assertEquals(ids(coppia(594).note, "C02")[0].proposta, undefined);
   assertEquals([ids(coppia(576).avvisi, "C02").length, ids(coppia(576).note, "C02").length], [0, 1], "24 cm: ancora solo nota");
   assertEquals([ids(coppia(570).avvisi, "C02").length, ids(coppia(570).errori, "C02").length], [0, 1], "30 cm: errore");
@@ -106,7 +106,7 @@ Deno.test("C03 fuori dal palco: errore con rimedio; dentro niente; palco non def
   assertEquals(ids(tutti(run([arco("violoncello", 40, 400)])), "C03").length, 1, "a sinistra");
   const piccolo = controlla({ palco: { w: 50, d: 50 }, items: [arco("violoncello", 600, -100)] });
   assertEquals(ids(piccolo.errori, "C03").length, 0);
-  assert(piccolo.note.some((t) => t.id === "C01" && t.cosa.includes("non è definito")));
+  assert(piccolo.note.some((t) => t.id === "C01" && t.cosa.includes("is not defined")));
 });
 
 Deno.test("C04 musicista dentro la pedana: a cavallo = errore con rimedio; dentro e su moduli affiancati va bene", () => {
@@ -166,7 +166,7 @@ Deno.test("C06 direttore: rivolto all'ensemble, 90-230 cm dal bordo (nota), scar
   // al bordo (40 cm): solo una nota, con la y nuova
   const bordo = run([el("direttore", 600, 760, 0), ...archi]);
   assertEquals(ids(bordo.avvisi, "C06").length, 0, "il bordo è una nota, non un avviso");
-  assertStringIncludes(ids(bordo.note, "C06")[0].misura!, "dal bordo");
+  assertStringIncludes(ids(bordo.note, "C06")[0].misura!, "from the stage edge");
   assertEquals(ids(bordo.note, "C06")[0].proposta![0].y, 650);
   // meno di 8 musicisti: nessun controllo
   assertEquals(ids(tutti(run([el("direttore", 600, 760, 180), ...archi.slice(0, 3)])), "C06").length, 0);
@@ -174,7 +174,7 @@ Deno.test("C06 direttore: rivolto all'ensemble, 90-230 cm dal bordo (nota), scar
   const lato = (dx: number) => run([el("direttore", 600 + dx, 650, 0), ...archi]);
   assertEquals(ids(tutti(lato(60)), "C06").length, 0, "60 cm: dentro gli 80");
   assertEquals([ids(lato(120).note, "C06").length, ids(lato(120).avvisi, "C06").length], [1, 0]);
-  assertStringIncludes(ids(lato(120).note, "C06")[0].misura!, "di lato");
+  assertStringIncludes(ids(lato(120).note, "C06")[0].misura!, "sideways");
   const spostato = [el("direttore", 720, 650, 0), ...archi];
   assertEquals(applicaERicontrolla(spostato, "C06").ultimo.note.filter((t) => t.id === "C06").length, 0, "il rimedio riporta il direttore sull'asse");
   assertEquals([ids(lato(200).note, "C06").length, ids(lato(200).avvisi, "C06").length], [0, 1]);
@@ -199,7 +199,7 @@ Deno.test("C07 archi a file concentriche: raggi 235/375/535/695, tolleranza −1
   // a 330 non è su nessuna fila (fra 315 e 360): avviso con rimedio radiale a 375 o 235
   pezzi_ids.clear(); const f = un(arco("vlnpost", 600, 700 - 330)); const c = prova(f);
   assertEquals(nC07(c).length, 1);
-  assertStringIncludes(nC07(c)[0].rimedio!, "sposta");
+  assertStringIncludes(nC07(c)[0].rimedio!, "move");
   // un contrabbasso fuori raggio non è un avviso (sta nella fila più esterna)
   pezzi_ids.clear(); assertEquals(nC07(prova(un(arco("contrabbasso", 600, 700 - 330)))).length, 0);
   // con meno di 8 musicisti (un quartetto) nessun controllo
@@ -216,7 +216,7 @@ Deno.test("C07: il rimedio radiale non si propone se urta un vicino (si dice di 
   const t = ids(c.avvisi, "C07").filter((x) => x.elementi[0] === a.id)[0];
   assert(t, "l'avviso c'è");
   assertEquals(t.proposta, undefined);
-  assertStringIncludes(t.rimedio!, "spostare la fila intera");
+  assertStringIncludes(t.rimedio!, "move the whole row");
 });
 
 Deno.test("C08 conteggi attesi: errore se non tornano, niente se tornano o se non sono dati", () => {
@@ -375,7 +375,7 @@ Deno.test("il quartetto del 21/12 con la coppia stereo a 350 cm: avvisa (nota C1
   assertEquals(c.voto, "ok", "una nota non abbassa il voto");
   assertEquals(ids(c.note, "C12").length, 1);
   assert(ids(c.note, "C12")[0].misura!.includes("350") || ids(c.note, "C12")[0].misura!.includes("34") || ids(c.note, "C12")[0].misura!.includes("35"), ids(c.note, "C12")[0].misura);
-  assert(/porta i\d+ a x=\d+, y=\d+, rot=\d+/.test(ids(c.note, "C12")[0].rimedio!), ids(c.note, "C12")[0].rimedio);
+  assert(/move i\d+ to x=\d+, y=\d+, rot=\d+/.test(ids(c.note, "C12")[0].rimedio!), ids(c.note, "C12")[0].rimedio);
 });
 
 Deno.test("sicurezza dei risultati: nessuna etichetta scritta da un utente esce nella risposta (M4)", () => {
@@ -417,7 +417,7 @@ Deno.test("X1: molte coppie «stretti» = UNA nota C02 aggregata, e C05/C07 rest
   const c = run(items, { palco: { w: 1200, d: 800 } });
   assertEquals(ids(c.avvisi, "C02").length, 0);
   assertEquals(ids(c.note, "C02").length, 1);
-  assertStringIncludes(ids(c.note, "C02")[0].cosa, "coppie di musicisti strette");
+  assertStringIncludes(ids(c.note, "C02")[0].cosa, "pairs of musicians");
   assertEquals(c.omessi?.avvisi ?? 0, 0);
 });
 
@@ -433,7 +433,7 @@ Deno.test("X2: un rimedio che porterebbe l'elemento fuori dal palco perde la pro
   const t = [...c.errori, ...c.avvisi].find((x) => x.id === "C02")!;
   assert(t, "la sovrapposizione c'è");
   assertEquals(t.proposta, undefined, "lo spostamento esce dal palco: niente proposta");
-  assertStringIncludes(t.rimedio!, "non basta");
+  assertStringIncludes(t.rimedio!, "is not enough");
 });
 
 // ── Lotto L4c (rilievi D della rilettura #367) ──────────────────────────────────────────────────────────────────────
@@ -450,12 +450,12 @@ Deno.test("D1: il rimedio di C12 sta SEMPRE davanti ai musicisti (mai dietro), d
   const p = ids(prosc.note, "C12")[0];
   assert(p, "la nota c'è");
   if (p.proposta) assert(p.proposta[0].y! <= 800 - 38 / 2 && p.proposta[0].y! > 700, `dentro il palco e davanti: ${JSON.stringify(p.proposta)}`);
-  else assertStringIncludes(p.rimedio!, "palco stretto");
+  else assertStringIncludes(p.rimedio!, "narrow stage");
   // palco strettissimo: nemmeno 150 cm davanti → niente proposta, si chiede
   const stretto = run([...quartetto(700), el("coppiast", 520, 300, 0)], { palco: { w: 1200, d: 800 } });
   const s = ids(stretto.note, "C12")[0];
   assertEquals(s.proposta, undefined, "davanti restano meno di 150 cm: non si propone");
-  assertStringIncludes(s.rimedio!, "palco stretto");
+  assertStringIncludes(s.rimedio!, "narrow stage");
   // ogni proposta applicata chiude la nota e non porta fuori palco
   const ok = applicaERicontrolla([...quartetto(400), el("coppiast", 520, 50, 180)], "C12");
   assertEquals(ids(tutti(ok.ultimo), "C12").length, 0);
@@ -478,7 +478,7 @@ Deno.test("D3: C04 = margine ≥ 0: sporgere di 0-15 cm è un AVVISO, oltre 15 u
   assertEquals(ids(cb.errori, "C04").length + ids(cb.avvisi, "C04").length, 0, JSON.stringify(ids(tutti(cb), "C04")));
   const nota = ids(cb.note, "C04");
   assertEquals(nota.length, 1);
-  assertStringIncludes(nota[0].cosa, "contrabbasso");
+  assertStringIncludes(nota[0].cosa, "double bass");
   // il «fondo» è quello del palco (y=0), anche con la pedana girata di 180°
   assertEquals(ids(run([ped170(180), arco("contrabbasso", 600, 387.5)]).note, "C04").length, 1, "pedana a 180°: sporge sempre verso il fondale");
   // il contrabbasso che sporge molto di più (> 30) non è l'eccezione: errore

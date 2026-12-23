@@ -51543,9 +51543,9 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
     eq([p.type, p.shape, p.w, p.d, p.label], ["forma", "testo", 200, 70, "Ingresso artisti"], "l'editor lo riapre uguale");
     const c0 = es[1].documento.variants[0].state.items[0];
     eq([c0.shape, c0.w, c0.d], ["circle", 100, 100], "cerchio");
-    ok(!es[2].ok && /forma deve essere una fra/.test(es[2].dettagli.join()), "figura sconosciuta rifiutata");
+    ok(!es[2].ok && /forma must be one of/.test(es[2].dettagli.join()), "figura sconosciuta rifiutata");
     ok(!es[3].ok && !es[4].ok, "testo e podiosp sono tipi sconosciuti");
-    ok(es[5].ok && es[5].avvisi.some((a) => /non ha figure/.test(a)) && es[5].documento.variants[0].state.items[0].shape === undefined, "`forma` su un tipo senza figure: avviso e niente shape");
+    ok(es[5].ok && es[5].avvisi.some((a) => /has no shapes/.test(a)) && es[5].documento.variants[0].state.items[0].shape === undefined, "`forma` su un tipo senza figure: avviso e niente shape");
   });
   t("MCP · L4d1: la DI box dello strumento è un elemento legato (diFor/diId), sopravvive ai motori e si può togliere", () => {
     const conDi = chiaviMcp.filter((k) => mcpTipi[k].di);

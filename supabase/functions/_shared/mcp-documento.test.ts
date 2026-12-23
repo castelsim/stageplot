@@ -52,8 +52,8 @@ Deno.test("opzioni: sedia e leggio solo dove il catalogo le ammette; altrove ign
   assertEquals([it[0].sedia, it[0].leggio], [false, false]);
   assertEquals("sedia" in it[1], false);
   assertEquals(e.avvisi.length, 1);
-  assert(e.avvisi[0].includes("asta"));
-  assert(no({ titolo: "x", elementi: [el({ sedia: "si" })] }).includes("vero o falso"));
+  assert(e.avvisi[0].includes("has no option"));
+  assert(no({ titolo: "x", elementi: [el({ sedia: "si" })] }).includes("true or false"));
 });
 
 Deno.test("misure: w e d solo sui tipi ridimensionabili, nei limiti; sugli altri tenute le misure di serie con un avviso", () => {
@@ -62,8 +62,8 @@ Deno.test("misure: w e d solo sui tipi ridimensionabili, nei limiti; sugli altri
   assertEquals([it[0].w, it[0].d, it[0].h, it[0].label], [600, 150, 40, ""]);
   assertEquals([it[1].w, it[1].d], [100, 115]);
   assertEquals(e.avvisi.length, 1);
-  assert(no({ titolo: "x", elementi: [{ tipo: "pedana", x: 500, y: 300, w: 5, d: 100 }] }).includes("fra 10 e 3000"));
-  assert(no({ titolo: "x", elementi: [{ tipo: "pedana", x: 500, y: 300, w: "a" as unknown as number }] }).includes("fra 10 e 3000"));
+  assert(no({ titolo: "x", elementi: [{ tipo: "pedana", x: 500, y: 300, w: 5, d: 100 }] }).includes("between 10 and 3000"));
+  assert(no({ titolo: "x", elementi: [{ tipo: "pedana", x: 500, y: 300, w: "a" as unknown as number }] }).includes("between 10 and 3000"));
 });
 
 Deno.test("rifiuti: titolo, palco, elenco, tipo sconosciuto, numeri non finiti, fuori dal palco; nessun progetto a metà", () => {
@@ -73,14 +73,14 @@ Deno.test("rifiuti: titolo, palco, elenco, tipo sconosciuto, numeri non finiti, 
   assert(no({ titolo: "x", palco: { w: NaN, d: 800 } }).includes("palco"));
   assert(no({ titolo: "x", palco: "grande" as unknown as { w: number } }).includes("palco"));
   assert(no({ titolo: "x", palco: { w: 99999, d: 800 } }).includes("palco"));
-  assert(no({ titolo: "x", elementi: "no" }).includes("elenco"));
-  assert(no({ titolo: "x", elementi: [null] }).includes("oggetto"));
-  assert(no({ titolo: "x", elementi: [{ tipo: "inesistente", x: 1, y: 1 }] }).includes("sconosciuto"));
-  assert(no({ titolo: "x", elementi: [{ x: 1, y: 1 }] }).includes("sconosciuto"));
-  for (const x of [NaN, Infinity, "5", null]) assert(no({ titolo: "x", elementi: [el({ x })] }).includes("x e y"));
+  assert(no({ titolo: "x", elementi: "no" }).includes("list"));
+  assert(no({ titolo: "x", elementi: [null] }).includes("object"));
+  assert(no({ titolo: "x", elementi: [{ tipo: "inesistente", x: 1, y: 1 }] }).includes("unknown"));
+  assert(no({ titolo: "x", elementi: [{ x: 1, y: 1 }] }).includes("unknown"));
+  for (const x of [NaN, Infinity, "5", null]) assert(no({ titolo: "x", elementi: [el({ x })] }).includes("x and y"));
   assert(no({ titolo: "x", elementi: [el({ rot: "dritto" })] }).includes("rot"));
-  assert(no({ titolo: "x", palco: { w: 1000, d: 800 }, elementi: [el({ x: 1001 })] }).includes("fuori dal palco"));
-  assert(no({ titolo: "x", palco: { w: 1000, d: 800 }, elementi: [el({ y: -1 })] }).includes("fuori dal palco"));
+  assert(no({ titolo: "x", palco: { w: 1000, d: 800 }, elementi: [el({ x: 1001 })] }).includes("outside the"));
+  assert(no({ titolo: "x", palco: { w: 1000, d: 800 }, elementi: [el({ y: -1 })] }).includes("outside the"));
   // un solo elemento sbagliato fa rifiutare tutto, e li dice (al massimo 12)
   const molti = Array.from({ length: 30 }, () => ({ tipo: "no", x: 1, y: 1 }));
   const e = costruisciDocumento({ titolo: "x", elementi: molti }, FINTO);
@@ -94,7 +94,7 @@ Deno.test("tetto di 300 elementi; 300 vanno bene", () => {
 
 Deno.test("nomi di tipo pericolosi (prototype, constructor, __proto__) non sono tipi", () => {
   for (const tipo of ["__proto__", "constructor", "toString", "hasOwnProperty", "prototype"]) {
-    assert(no({ titolo: "x", elementi: [{ tipo, x: 1, y: 1 }] }).includes("sconosciuto"), tipo);
+    assert(no({ titolo: "x", elementi: [{ tipo, x: 1, y: 1 }] }).includes("unknown"), tipo);
   }
   assertEquals(({} as Record<string, unknown>).polluted, undefined);
 });
@@ -108,7 +108,7 @@ Deno.test("il catalogo vero: ricerca per nome, categoria e sinonimo; senza ricer
   assertEquals(cercaTipi("zzzz-niente"), []);
   assert(cercaTipi("a", CATALOGO, 5).length <= 5);
   const v = cercaTipi("violoncello")[0];
-  assertEquals(Object.keys(v).sort().filter((k) => !["opzioni", "ridimensionabile", "avvertenza", "parti", "di", "zona", "a_rot_0"].includes(k)), ["categoria", "d", "nome", "tipo", "w"]);
+  assertEquals(Object.keys(v).sort().filter((k) => !["opzioni", "ridimensionabile", "avvertenza", "parti", "di", "zona", "a_rot_0"].includes(k)), ["categoria", "d", "nome", "nome_en", "tipo", "w"]);
 });
 
 Deno.test("il catalogo vero: un quartetto d'archi costruito con le chiavi del catalogo", () => {
@@ -142,9 +142,9 @@ Deno.test("L4d1: batteria — parti omesse = pezzi di serie; parti date = misure
   assertEquals((b.parts as Record<string, unknown>).kick2, true);
   assertEquals((b.parts as Record<string, unknown>).toms, 2);   // le altre parti restano di serie
   assert(rifiuta([{ tipo: "batteria", x: 500, y: 500, parti: { toms: 9 } }]).includes("parti.toms"));
-  assert(rifiuta([{ tipo: "batteria", x: 500, y: 500, parti: { tomtom: 1 } }]).includes("sconosciuta"));
+  assert(rifiuta([{ tipo: "batteria", x: 500, y: 500, parti: { tomtom: 1 } }]).includes("unknown part"));
   assert(rifiuta([{ tipo: "timpani", x: 500, y: 500, parti: { layout: "cerchio" } }]).includes("parti.layout"));
-  assert(rifiuta([{ tipo: "batteria", x: 500, y: 500, parti: [1] }]).includes("oggetto"));
+  assert(rifiuta([{ tipo: "batteria", x: 500, y: 500, parti: [1] }]).includes("object"));
 });
 
 Deno.test("L4d1: le parti non si condividono tra elementi (nessun riferimento comune alla serie del catalogo)", () => {
@@ -188,11 +188,11 @@ Deno.test("L4d1: miczone — intorno e punti; punti fuori dal palco, intorno a e
   assert(z[0].zcol !== z[1].zcol, "colori diversi");
   const pts = z[1].pts as number[][];
   assertEquals(z[1].w, Math.max(...pts.map((p) => p[0])) - Math.min(...pts.map((p) => p[0])));
-  assert(rifiuta([{ tipo: "miczone", punti: [[100, 100], [2500, 100], [500, 500]] }]).includes("fuori dal palco"));
-  assert(rifiuta([{ tipo: "miczone", punti: [[100, 100], [200, 200], [300, 300]] }]).includes("allineati"));
+  assert(rifiuta([{ tipo: "miczone", punti: [[100, 100], [2500, 100], [500, 500]] }]).includes("outside the"));
+  assert(rifiuta([{ tipo: "miczone", punti: [[100, 100], [200, 200], [300, 300]] }]).includes("collinear"));
   assert(rifiuta([{ tipo: "miczone", punti: [[1, 1], [2, 2]] }]).includes("punti"));
-  assert(rifiuta([{ tipo: "miczone", intorno: [0] }]).includes("già descritto"));
-  assert(rifiuta([{ tipo: "miczone", intorno: [5, 6] }, { tipo: "vlnpost", x: 1, y: 1 }]).includes("già descritto"));
+  assert(rifiuta([{ tipo: "miczone", intorno: [0] }]).includes("described before"));
+  assert(rifiuta([{ tipo: "miczone", intorno: [5, 6] }, { tipo: "vlnpost", x: 1, y: 1 }]).includes("described before"));
   assert(rifiuta([{ tipo: "miczone" }]).includes("intorno"));
 });
 
@@ -218,15 +218,15 @@ Deno.test("C2: il testo libero è una forma con forma:\"testo\" (200×70, testo 
   assertEquals([t.type, t.shape, t.w, t.d, t.label], ["forma", "testo", 200, 70, "Ingresso"]);
   assertEquals([c.shape, c.w, c.d], ["circle", 100, 100]);
   assert(!CATALOGO.testo && !CATALOGO.podiosp);
-  assert(rifiuta([{ tipo: "forma", forma: "triangolo", x: 1, y: 1 }]).includes("forma deve essere una fra"));
-  assert(rifiuta([{ tipo: "testo", x: 1, y: 1 }]).includes("sconosciuto"));
+  assert(rifiuta([{ tipo: "forma", forma: "triangolo", x: 1, y: 1 }]).includes("forma must be one of"));
+  assert(rifiuta([{ tipo: "testo", x: 1, y: 1 }]).includes("unknown"));
   assert(cercaTipi("forma").find((v) => v.tipo === "forma")!.forme!.includes("testo"));
 });
 
 Deno.test("D3: senza ricerca l'elenco è compatto (niente avvertenze né parti); con ricerca c'è tutto", () => {
   const tutti = cercaTipi("");
   assert(tutti.every((v) => !v.avvertenza && !v.parti && !v.di && !v.zona));
-  assert(JSON.stringify(tutti).length < 12000, "elenco compatto troppo grande: " + JSON.stringify(tutti).length);
+  assert(JSON.stringify(tutti).length < 20000, "elenco compatto troppo grande: " + JSON.stringify(tutti).length);
   assert(cercaTipi("batteria").find((v) => v.tipo === "batteria")!.parti);
 });
 
@@ -239,4 +239,46 @@ Deno.test("tipi_elemento: «testo», «scritta», «label», «text» portano a 
   assertEquals(cercaTipi("tavolo testo"), [], "tutte le parole devono corrispondere");
   assert(cercaTipi("forma").some((v) => v.tipo === "forma"));
   assert(cercaTipi("violino").every((v) => v.tipo !== "forma"), "i sinonimi non sporcano le altre ricerche");
+});
+
+// ── U2 (23/12/2026): nomi inglesi, ricerca in inglese, ordine delle corrispondenze ──
+Deno.test("U2: ogni tipo del catalogo ha `nome_en` (dal dizionario dell'app) e la ricerca lo trova", () => {
+  for (const [k, t] of Object.entries(CATALOGO)) assert(typeof t.nome_en === "string" && t.nome_en.length > 0, k + " senza nome_en");
+  assertEquals(cercaTipi("violoncello")[0].nome_en, "Cello");
+  const compatto = cercaTipi("");
+  assert(compatto.every((v) => v.nome_en));
+});
+
+Deno.test("U2: 15 parole inglesi trovano il tipo giusto (cerca)", () => {
+  const casi: [string, string][] = [
+    ["double bass", "contrabbasso"], ["drums", "batteria"], ["drum kit", "batteria"], ["grand piano", "grancoda"], ["music stand", "leggio"],
+    ["monitor wedge", "wedge"], ["drummer", "batteristaR"], ["cello", "violoncello"], ["violin", "vlnpost"], ["tenor sax", "saxtenore"],
+    ["saxophone", "saxtenore"], ["singer", "cantante"], ["conductor", "direttore"], ["upright piano", "pianoverticale"], ["microphone", "astamic"],
+  ];
+  for (const [q, tipo] of casi) {
+    const r = cercaTipi(q).map((v) => v.tipo);
+    assert(r.includes(tipo), `«${q}» non trova ${tipo}: ${r.slice(0, 8).join(", ")}`);
+  }
+  // le parole più specifiche portano in testa il tipo giusto
+  assertEquals(cercaTipi("double bass")[0].tipo, "contrabbasso");
+  assertEquals(cercaTipi("grand piano")[0].tipo, "grancoda");
+  assertEquals(cercaTipi("music stand")[0].tipo, "leggio");
+  assertEquals(cercaTipi("monitor wedge")[0].tipo, "wedge");
+});
+
+Deno.test("U2: cerca «batteria» mette in testa le corrispondenze esatte (batteria, poi batteristaR), il resto dopo", () => {
+  const r = cercaTipi("batteria").map((v) => v.tipo);
+  assertEquals(r[0], "batteria");
+  assert(r.indexOf("batteristaR") > 0 && r.indexOf("batteristaR") <= 3, "batteristaR in testa: " + r.slice(0, 6).join(", "));
+  assert(r.indexOf("batteristaR") < r.indexOf("conga"), "le percussioni di sola categoria vengono dopo");
+  // un nome esatto in inglese vale come in italiano
+  assertEquals(cercaTipi("Drum kit")[0].tipo, "batteria");
+});
+
+Deno.test("U2: `cerca` con più termini separati da virgola = una ricerca per termine, risultati uniti senza doppioni", () => {
+  const r = cercaTipi("grand piano, double bass, drums, tenor sax, wedge").map((v) => v.tipo);
+  for (const t of ["grancoda", "contrabbasso", "batteria", "saxtenore", "wedge"]) assert(r.includes(t), t + " manca: " + r.join(","));
+  assertEquals(new Set(r).size, r.length, "doppioni");
+  assert(r.length <= 60);
+  assertEquals(cercaTipi("grand piano,").map((v) => v.tipo), cercaTipi("grand piano").map((v) => v.tipo), "una virgola finale non cambia nulla");
 });
