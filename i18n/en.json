@@ -903,6 +903,7 @@
   "scala.largh_lbl": "Width (cm)",
   "scala.largh_aria": "Stair width in centimetres",
   "scala.gradini_aria": "Number of steps of the stair",
+  "riep.arco": "curved",
   "riep.moduli_one": "{n} 2×1 module",
   "riep.moduli_other": "{n} 2×1 modules",
   "riep.scala_da_one": "{n} staircase of {k} steps",
