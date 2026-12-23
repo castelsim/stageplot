@@ -34,7 +34,7 @@
         var a=d.createElement("a"); a.setAttribute("href","mailto:info@stageplot.it"); a.style.cssText="color:#92400e;font-weight:700"; a.textContent="info@stageplot.it"; p.appendChild(a);
         b.appendChild(p);
       }
-      var x=d.createElement("button"); x.setAttribute("type","button"); x.setAttribute("aria-label","Chiudi / Close"); x.textContent="\u2715";
+      var x=d.createElement("button"); x.setAttribute("type","button"); x.setAttribute("aria-label","Chiudi / Close"); x.textContent="\u00d7";   /* il segno × (U+00D7) e non la croce U+2715: su Safari iOS quella è un riquadro con «?» (rilettura 377) */
       x.style.cssText="position:absolute;top:6px;right:8px;width:32px;height:32px;border:0;background:transparent;font-size:24px;line-height:1;cursor:pointer;color:#92400e";
       x.onclick=function(){ nascondi(); };
       b.appendChild(x);
@@ -7566,6 +7566,8 @@ function itemsOnRiser(r){
 }
 var vb = {x:-100,y:-150,w:1500,h:1100};
 var svg = document.getElementById("svg");
+/* A6-05 (23/12/2026): sul telefono il dock sparisce mentre si trascina sul palco; senza :has() (Firefox < 121, Safari < 15.4, Chrome < 105) la classe sta su body. */
+try{ if(svg && window.MutationObserver) new MutationObserver(function(){ document.body.classList.toggle("svg-drag", svg.classList.contains("dragging")); }).observe(svg,{attributes:true,attributeFilter:["class"]}); }catch(_e){}
 
 function uid(){ return "i"+(nextId++); }
 /* id di un GRUPPO nuovo, mai uno già in uso. nextId si ricalcola dagli id degli elementi, i gruppi hanno id propri: dopo una
@@ -54018,7 +54020,7 @@ function gallery(){
               startSession(sb,vt,full,true);
             }).catch(function(){ viewerFailed("Accesso da consulente non riuscito: il documento completo non è stato caricato."); });
         });
-      }, function(){ viewerFailed("Questo link richiede un browser più recente (Safari 14, Chrome 85 o Firefox 79 in su): il tuo non riesce a caricare il modulo di accesso."); });   /* A6-03 */
+      }, function(){ viewerFailed("Non è stato possibile caricare il modulo di accesso: può essere la connessione assente, oppure il browser è troppo vecchio (servono Safari 14, Chrome 85 o Firefox 79 o più recenti). Ricarica la pagina o riprova con un altro browser."); });   /* A6-03 */
     })
     .catch(function(){ viewerFailed(rispostaArrivata
       ? "Il progetto è arrivato ma non è stato possibile aprirlo: può essere stato creato con una versione più recente di stageplot.it."
@@ -54598,6 +54600,14 @@ else {
       });
     } else { bgInert.forEach(function(el){ el.removeAttribute("inert"); }); bgInert=[]; }
   }
+  /* A6-05 (23/12/2026): classi su body per i CSS che prima usavano :has() (non capito da Firefox < 121, Safari < 15.4, Chrome < 105):
+     cloud-aperto = «I tuoi progetti» aperta (la barra «Progetto bloccato» sparisce), modal-aperta = c'è una .modal (l'avviso va in alto). */
+  function segnaFinestre(){
+    try{
+      var c=false, mo=false; openStack.forEach(function(x){ if(x.id==="cloudModal") c=true; if(x.classList&&x.classList.contains("modal")) mo=true; });
+      document.body.classList.toggle("cloud-aperto",c); document.body.classList.toggle("modal-aperta",mo);
+    }catch(_){}
+  }
   function onOpen(m){
     if(openStack.indexOf(m)>=0) return;
     /* PERF-A11Y-02 (review 27/07): il MutationObserver qui sotto è ASINCRONO, quindi per le modali
@@ -54616,7 +54626,7 @@ else {
       if(mn) trigger=document.getElementById(mn.id==="helpMenu"?"helpBtn":"fileBtn")||trigger;
     }
     returnFocus.set(m, trigger || null);
-    openStack.push(m); setBgInert(true);
+    openStack.push(m); setBgInert(true); segnaFinestre();
     /* Se il fuoco è già dentro, la finestra l'ha messo dove serve: non si sposta sul primo elemento.
        Il benvenuto dava il fuoco a «Crea il palco» e qui finiva su «Acustico», che si accendeva con
        l'anello mentre il modello scelto era Band: sembravano scelti tutti e due (18/09). */
@@ -54629,6 +54639,7 @@ else {
     var i=openStack.indexOf(m); if(i<0) return;
     openStack.splice(i,1);
     if(!openStack.length) setBgInert(false);
+    segnaFinestre();
     var ret=returnFocus.get(m); returnFocus.delete(m);
     /* Solo se c'è davvero un trigger ESTERNO da riprendere, e se è ancora focalizzabile: un focus()
        su un elemento nascosto non fallisce con un errore, sposta il focus su <body> in silenzio. */
