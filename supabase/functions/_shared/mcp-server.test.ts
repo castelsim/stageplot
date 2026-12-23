@@ -499,6 +499,15 @@ Deno.test("le descrizioni dicono origine, verso di rot e unità; controlla_dispo
     assertStringIncludes(el.x.description!, "RIGHT");
     assertStringIncludes(el.y.description!, "AUDIENCE");
     assertStringIncludes(el.x.description!, "cm");
+    // rilettura PR #393: rot 90 guarda verso x = 0 (sinistra VISTA DALLA PLATEA). In inglese teatrale «stage left» è la sinistra dell'artista
+    // (= destra del pubblico): mai usarlo come verso di rot 90, si scrive la direzione in coordinate.
+    for (const d of [t.description, el.rot.description!]) {
+      assertStringIncludes(d, "90 = faces toward x = 0");
+      assert(!/faces stage left/i.test(d), "«stage left» ambiguo: " + d.slice(0, 80));
+    }
+    // gli id «iN» di `intorno` sono quelli di QUESTA lista, non quelli letti da un progetto esistente (che possono avere buchi)
+    assertStringIncludes(el.intorno.description!, "Ids read from an existing project with leggi_progetto do not apply here");
+    assert(!/ids shown by controlla_disposizione and leggi_progetto/.test(el.intorno.description!));
   }
   assertEquals(ctrl.annotations.readOnlyHint, true);
   assertEquals(crea.annotations.readOnlyHint, false);
