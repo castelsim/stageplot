@@ -1,11 +1,12 @@
 /* Cloud FINTO per i banchi del salvataggio (20/12/2026): nessuna rete, nessun dato vero. Il «database» sta in questo processo Node
    e lo condividono tutte le schede/contesti del banco: così si riproducono i casi a due schede o due dispositivi.
    Replica ciò che conta del vero: filtri eq/is/in, `.select().single()` con PGRST116 se 0 righe, `updated_at` che cambia a OGNI update
-   (trigger 0011, anche per titolo/lucchetto/Cestino). Non replica RLS, trigger né vincoli. Mai progetti di utenti. */
+   (trigger 0011, anche per titolo/lucchetto/Cestino). Non replica RLS, trigger né vincoli. Mai progetti di utenti.
+   `occulti` (23/12/2026) = righe che ESISTONO (l'INSERT con quell'id dà 23505) ma che le letture non vedono: un progetto di un altro account sotto RLS. */
 export const USER = { id: "11111111-1111-4111-8111-111111111111", email: "prova@collaudo.invalid" };
 export const PID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 export class Db {
-  constructor() { this.t = Date.parse("2026-12-20T10:00:00Z"); this.rows = []; this.dropNextUpdate = false; this.dropNextInsert = false; this.hangNext = null; this.ritardo = 0; this.errNext = []; this.log = []; this.offline = new Set(); }
+  constructor() { this.t = Date.parse("2026-12-20T10:00:00Z"); this.rows = []; this.dropNextUpdate = false; this.dropNextInsert = false; this.hangNext = null; this.ritardo = 0; this.errNext = []; this.log = []; this.offline = new Set(); this.occulti = []; }
   now() { this.t += 1000; return new Date(this.t).toISOString(); }
   seed(titolo = "Prova", items = 1) {
     const it = []; for (let i = 0; i < items; i++) it.push({ id: "i" + (i + 1), type: "cantante", x: 300 + i * 100, y: 300, rot: 0, label: "Voce " + (i + 1) });
@@ -32,7 +33,7 @@ export class Db {
     const ie = this.errNext.findIndex((e) => e.op === st.op); if (ie >= 0) { const e = this.errNext.splice(ie, 1)[0]; return { data: null, error: e.error, status: e.status }; }
     if (st.table !== "stageplot_projects") out = [];
     else if (st.op === "insert") { const p = cl(st.payload);
-      if (p.id && this.rows.some((r) => r.id === p.id)) return { data: null, error: { code: "23505", message: 'duplicate key value violates unique constraint "stageplot_projects_pkey"', details: "Key (id)=(" + p.id + ") already exists." }, status: 409 };   /* come Postgres: chiave primaria già presente */ const r = Object.assign({ id: "bbbbbbbb-bbbb-4bbb-8bbb-" + String(this.rows.length).padStart(12, "0"), created_at: this.now(), updated_at: this.now(), is_locked: false, deleted_at: null, share_token: null }, p); this.rows.push(r); out = [r]; }
+      if (p.id && this.rows.concat(this.occulti).some((r) => r.id === p.id)) return { data: null, error: { code: "23505", message: 'duplicate key value violates unique constraint "stageplot_projects_pkey"', details: "Key (id)=(" + p.id + ") already exists." }, status: 409 };   /* come Postgres: chiave primaria già presente */ const r = Object.assign({ id: "bbbbbbbb-bbbb-4bbb-8bbb-" + String(this.rows.length).padStart(12, "0"), created_at: this.now(), updated_at: this.now(), is_locked: false, deleted_at: null, share_token: null }, p); this.rows.push(r); out = [r]; }
     else if (st.op === "update") { out = this.rows.filter(match); out.forEach((r) => { Object.assign(r, cl(st.payload)); r.updated_at = this.now(); }); }
     else { out = this.rows.filter(match); st.ord.forEach((o) => { out = out.slice().sort((a, b) => (a[o.c] > b[o.c] ? 1 : a[o.c] < b[o.c] ? -1 : 0) * (o.asc ? 1 : -1)); }); if (st.lim != null) out = out.slice(0, st.lim); }
     const ret = st.op === "select" || st.ret; let data = ret ? cl(out) : null;

@@ -1,6 +1,6 @@
 /* Banco di prova nel browser del SALVATAGGIO (20/12/2026, lotto «salvataggio A1»), FUORI dalla CI come gli altri e2e-*.
    Due schede (o due dispositivi) contro un cloud FINTO condiviso (cloud-finto.mjs): nessuna rete, nessun dato vero.
-   Uso:  node test/e2e-salvataggio/salvataggio.mjs [scenario...]      (scenari: a101 a101d a101e a102 a103 a104 conflitto salvaleggero vecchioslot cambiataricarica cambiatavecchioslot toltaricarica … quotaricarica conflittoricarica conflittoaltro conflittoquota linkaltro linkaltroprotegge a105 a105b a106 a107 a108 riprendioffline riprenditolta linklocale dueconflitti stessascheda puntiprotetti)
+   Uso:  node test/e2e-salvataggio/salvataggio.mjs [scenario...]      (scenari: a101 a101d a101e a102 a103 a104 conflitto salvaleggero vecchioslot cambiataricarica cambiatavecchioslot toltaricarica … quotaricarica conflittoricarica conflittoaltro conflittoquota linkaltro linkaltroprotegge a105 a105b a106 a107 a108 riprendioffline riprenditolta linklocale dueconflitti stessascheda puntiprotetti a109 a110)
          SP_ROOT=<albero da provare> PW_BROWSER=chromium|webkit  node test/e2e-salvataggio/salvataggio.mjs
    Playwright viene da STAGEPLOT/review (REVIEW_DIR). Esce con codice 1 se un controllo fallisce. */
 import { createRequire } from "node:module";
@@ -881,6 +881,71 @@ scenari.puntiprotetti = async () => {
   });
   ok(r.uscita === 1 && r.tot <= 31 && r.tot >= 30, "il punto d'uscita non ripreso resta, e il tetto è stato raggiunto (" + JSON.stringify(r) + ")");
   await ctx.close();
+};
+
+
+/* ===== SEGUITI della #381 (23/12/2026, rilettura PR381): id pendente che non si spegne, cambio di account, risposta tardiva dopo il guardiano ===== */
+const ALTRO_UID = "22222222-2222-4222-8222-222222222222";
+const idSlot = (p) => p.evaluate(() => { try { return JSON.parse(localStorage.getItem("stageplot_v1"))._local.insertId || null; } catch (e) { return "err"; } });
+async function nuovaConRispostaPersa(db, ctx) {   /* documento NUOVO, INSERT arrivato al server ma risposta persa: lo slot ricorda l'id; poi si ricarica la scheda */
+  let A = await nuovaScheda(ctx, "A"); await aggiungi(A, 2); db.dropNextInsert = true; await salvaOra(A); await dorme(600);
+  const X = righeProg(db, "insert")[0].id; return { A, X };
+}
+const ricaricaSemplice = async (A) => { await A.reload({ waitUntil: "load" }); await A.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(1500); };
+const attendiStato = (A, stato, ms = 8000) => A.waitForFunction((s) => window.__docStateUltimo === s, stato, { timeout: ms }).then(() => true, () => false);
+scenari.a109 = async () => {
+  console.log("A1-06e: l'id dello slot collide con una riga che il nostro account NON vede (altro account, RLS) → il tentativo dopo usa un id NUOVO e va online, senza ripetere all'infinito lo stesso id");
+  let db = new Db(); let ctx = await contesto(db); let { A, X } = await nuovaConRispostaPersa(db, ctx);
+  db.occulti.push(...db.rows.splice(0));   /* ora X «appartiene a un altro»: esiste ma non si legge */
+  await ricaricaSemplice(A);
+  for (let i = 0; i < 8 && !db.rows.length; i++) { await A.evaluate(() => cloudAutosaveNow()); await dorme(900); }   /* l'autosave del boot e questi giri: ogni tentativo che manda l'id dello slot viene rifiutato (23505) */
+  await attendiStato(A, "online", 6000);
+  const ins = righeProg(db, "insert"), ci = await chip(A);
+  ok(ins.filter((l) => l.id === X).length >= 2, "dopo la ricarica l'id dello slot è stato davvero provato e rifiutato (23505): " + ins.map((l) => (l.id || "-").slice(0, 8)).join(", "));
+  ok(ins[ins.length - 1].id !== X, "poi il tentativo dopo manda un id NUOVO (" + ins[ins.length - 1].id.slice(0, 8) + " ≠ " + X.slice(0, 8) + ")");
+  ok(db.rows.length === 1 && db.rows[0].data.variants[0].state.items.length === 2 && ci.stato === "online", "il progetto è online con i 2 elementi (" + db.rows.length + " righe, stato «" + ci.stato + "»)");
+  ok(await A.evaluate(() => window.__bootInsert === null), "l'id pendente dello slot è spento"); await ctx.close();
+
+  console.log("A1-06f: difesa in profondità — la riga con quell'id è LEGGIBILE ma di un altro account (senza RLS): non si adotta e non si scrive sopra");
+  db = new Db(); ctx = await contesto(db); ({ A, X } = await nuovaConRispostaPersa(db, ctx));
+  db.rows[0].user_id = ALTRO_UID; const altra = JSON.stringify(db.rows[0]);   /* la riga di un altro, che il banco (senza RLS) lascia leggere */
+  await ricaricaSemplice(A); await salvaOra(A); await dorme(500);
+  await A.evaluate(() => cloudAutosaveNow()); await attendiStato(A, "online", 6000);
+  ok(JSON.stringify(db.rows.find((r) => r.id === X)) === altra, "la riga dell'altro account è intatta (nessun UPDATE sopra di lei)");
+  ok(db.rows.length === 2 && db.rows.some((r) => r.id !== X && r.user_id !== ALTRO_UID), "il nostro lavoro è in una riga sua, con un id nuovo (" + db.rows.length + " righe)"); await ctx.close();
+
+  console.log("A1-06g: dopo l'adozione dell'id dello slot l'id pendente si spegne: se poi la riga sparisce dal cloud, il progetto rinasce con un id nuovo");
+  db = new Db(); ctx = await contesto(db); ({ A, X } = await nuovaConRispostaPersa(db, ctx));
+  await ricaricaSemplice(A); await salvaOra(A); await attendiStato(A, "online", 6000);
+  ok(db.rows.length === 1 && db.rows[0].id === X && (await A.evaluate(() => window.__bootInsert === null)), "adottata la riga X; l'id pendente è spento");
+  db.rows.length = 0; await aggiungi(A, 1); db.log.length = 0; await salvaOra(A); await attendiStato(A, "online", 6000); await dorme(300);
+  const ins2 = righeProg(db, "insert");
+  ok(ins2.length === 1 && ins2[0].id !== X && db.rows.length === 1, "il progetto rinato ha un id nuovo, non quello vecchio dello slot (" + ins2.map((l) => (l.id || "-").slice(0, 8)).join(",") + ")"); await ctx.close();
+
+  console.log("A1-06h: cambio di ACCOUNT con un INSERT pendente nello slot → il nuovo account usa un id nuovo, mai quello dell'altro");
+  db = new Db(); ctx = await contesto(db); ({ A, X } = await nuovaConRispostaPersa(db, ctx));
+  await ctx.addInitScript((u) => { try { if (localStorage.getItem("__cambiaUid") !== "1") return; localStorage.removeItem("__cambiaUid"); const v = JSON.parse(localStorage.getItem("stageplot_v1")); v._local.insertUid = u; localStorage.setItem("stageplot_v1", JSON.stringify(v)); } catch (e) {} }, ALTRO_UID);
+  await A.evaluate(() => localStorage.setItem("__cambiaUid", "1"));   /* al prossimo caricamento lo slot risulta di un ALTRO account (la pagina lo riscrive allo scarico: si cambia dopo) */
+  await ricaricaSemplice(A); await salvaOra(A); await attendiStato(A, "online", 6000); await dorme(500);
+  const ins3 = righeProg(db, "insert");
+  ok(ins3.length >= 2 && ins3.filter((l) => l.id === X).length === 1, "dopo il cambio di account nessun INSERT riusa l'id dello slot dell'altro (" + ins3.map((l) => (l.id || "-").slice(0, 8)).join(",") + ", slot " + X.slice(0, 8) + ")");
+  ok(db.rows.length === 2, "il progetto di prima (X) non è toccato e il lavoro del nuovo account è in una riga sua (" + db.rows.length + " righe)"); await ctx.close();
+};
+scenari.a110 = async () => {
+  const E = (code, message, status, op = "update") => ({ op, status, error: { code, message, details: "", hint: "" } });
+  console.log("A1-05c: la risposta di un tentativo chiuso dal guardiano arriva TARDI (dice «zero righe») mentre il tentativo dopo ha già scritto ma la sua risposta è ancora in volo → nessun falso conflitto");
+  const db = new Db(); db.seed("Prova", 1); const ctx = await contesto(db); const A = await scheda(ctx, "A");
+  await A.evaluate(() => { window.SALVA_CATENA_MS = 1500; });
+  await aggiungi(A, 1); db.errNext.push(E("PGRST116", "JSON object requested, multiple (or no) rows returned", 406)); db.ritardo = 3500;
+  await salvaOra(A);   /* torna alla chiusura del guardiano (1,5 s): la risposta del primo tentativo arriva tra 2 s */
+  ok(!(await chip(A)).saving, "il guardiano ha chiuso il tentativo");
+  db.ritardo = 3300; await aggiungi(A, 1); await A.evaluate(() => cloudAutosaveNow());   /* il tentativo dopo scrive subito, ma la sua risposta arriva dopo quella tardiva */
+  await dorme(2400);
+  ok(db.nItems() === 3, "il server ha già i 3 elementi del tentativo dopo (" + db.nItems() + ")");
+  await attendiStato(A, "online", 9000); await dorme(500);
+  const a = await A.evaluate(() => ({ barra: !!document.getElementById("conflictBar"), conf: !!window.__localConflict })), ci = await chip(A);
+  ok(!a.barra && !a.conf, "nessuna barra di conflitto: la risposta tardiva non decide più niente (barra " + a.barra + ")");
+  ok(ci.stato === "online" && db.nItems() === 3, "online con i 3 elementi (stato «" + ci.stato + "»)"); await ctx.close();
 };
 
 const scelti = process.argv.slice(2).filter((a) => scenari[a]); const lista = scelti.length ? scelti : Object.keys(scenari);

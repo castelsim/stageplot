@@ -52022,14 +52022,19 @@ const provaClassificaErrore = (App) => {
   /* ritentabili: rete, timeout del server, 5xx, sessione che si rinnova, troppe richieste */
   for (const [e, st, perche] of [[{ code: "", message: "TypeError: Failed to fetch" }, 0, "rete"], [{ code: "57014", message: "canceling statement due to statement timeout" }, 500, "statement timeout"],
     [{ code: "", message: "Bad Gateway" }, 502, "502"], [{ code: "", message: "Service Unavailable" }, 503, "503"], [{ code: "PGRST303", message: "JWT expired" }, 401, "sessione scaduta"],
-    [{ code: "", message: "Too many" }, 429, "429"], [{ code: "", message: "timeout" }, 408, "408"], [undefined, undefined, "niente"]]) eq(C(e, st).definitivo, false, "si ritenta: " + perche);
+    [{ code: "", message: "Too many" }, 429, "429"], [{ code: "", message: "timeout" }, 408, "408"], [undefined, undefined, "niente"],
+    /* seguiti #381 (23/12): senza risposta del server (st=0) un `code` 22/23 è di una DOMException del browser (QuotaExceeded, Timeout), non un SQLSTATE */
+    [{ code: 22, message: "QuotaExceededError" }, 0, "DOMException QuotaExceeded (code 22) senza risposta"], [{ code: 23, message: "TimeoutError" }, 0, "DOMException Timeout (code 23) senza risposta"],
+    [{ code: "23", message: "TimeoutError" }, 0, "code 23 come testo, senza risposta"], [{ code: "42501", message: "x" }, 0, "42501 senza risposta"]]) eq(C(e, st).definitivo, false, "si ritenta: " + perche);
 };
 t("Salvataggio A1-07 · classificaErroreCloud: tetti, quota, permesso e richieste rifiutate sono definitivi; rete, timeout e 5xx si ritentano; mutazioni rosse", () => {
   provaClassificaErrore(A);
   throws(() => provaClassificaErrore(mutata('if(code==="54000" && /troppi progetti|\\b500\\b/i.test(testo)) return {definitivo:true, chiave:"quota"};', "")), undefined);
   throws(() => provaClassificaErrore(mutata('if(/stageplot_projects_data_max/.test(testo)) return {definitivo:true, chiave:"troppoGrande"};', "")), undefined);
-  throws(() => provaClassificaErrore(mutata('if(code==="42501" || st===403)', 'if(false)')), undefined);
-  throws(() => provaClassificaErrore(mutata("if(/^2[23]/.test(code))", "if(/^2[23]|^5/.test(code))")), undefined);   /* 57014 non è un rifiuto */
+  throws(() => provaClassificaErrore(mutata('if(st===403 || (st>0 && code==="42501"))', 'if(false)')), undefined);
+  throws(() => provaClassificaErrore(mutata("if(st>0 && /^2[23]/.test(code))", "if(st>0 && /^2[23]|^5/.test(code))")), undefined);   /* 57014 non è un rifiuto */
+  throws(() => provaClassificaErrore(mutata("if(st>0 && /^2[23]/.test(code))", "if(/^2[23]/.test(code))")), undefined);   /* seguito 4: il code 22/23 di una DOMException (st=0) non è un rifiuto */
+  throws(() => provaClassificaErrore(mutata('(st>0 && code==="42501")', '(code==="42501")')), undefined);
   throws(() => provaClassificaErrore(mutata("st!==401 && st!==408 && st!==425 && st!==429", "true")), undefined);   /* la sessione che si rinnova (401) non è un rifiuto */
   throws(() => provaClassificaErrore(mutata("if(st>=400 && st<500 &&", "if(st>=400 &&")), undefined);   /* un 5xx non è un rifiuto */
   reset();
@@ -52057,7 +52062,11 @@ const provaFormaSalvataggio = (src) => {
   ok(/if\(newId\) riga\.id=newId;/.test(f), "l'INSERT porta l'id del client");
   ok(/if\(wasInsert && newId && r\.error\.code==="23505"\)\{[^]*?cl\.esito==="stesso"\)\{ esitoOk\(\{data:\{id:newId, updated_at:chk\.data\.updated_at\}\}\); return; \}/.test(f), "chiave duplicata sul nostro id: riga adottata, e se è uguale è fatta");
   ok(/cloudCurrentId=newId; setRev\(chk\.data\.updated_at\); setCloudImgSig\(null\);[^]*?ricorri\(\(riprese\|\|0\)\+1\);/.test(f), "riga adottata con contenuto diverso: da qui è un UPDATE con la sua revisione");
-  ok(/if\(wasInsert\) _insertPendente=null;/.test(f), "a INSERT riuscito l'id pendente si azzera");
+  ok(/if\(wasInsert\)\{ _insertPendente=null; window\.__bootInsert=null; \}/.test(f), "a INSERT riuscito l'id pendente si azzera, anche quello letto dallo slot (seguito 1)");
+  ok(/if\(!chk\.data \|\| !chk\.data\.id\)\{ _insertPendente=null; window\.__bootInsert=null; fail\(/.test(f), "chiave duplicata su una riga che non è nostra: l'id dello slot si spegne, il tentativo dopo ne usa uno nuovo (seguito 1)");
+  ok(/_insertPendente=null; window\.__bootInsert=null; persistLocalState\(\); ricorri\(/.test(f), "riga adottata: l'id dello slot non serve più");
+  ok(/\.eq\("id",newId\)\.eq\("user_id",targetUserId\)\.maybeSingle\(\)/.test(f), "l'adozione legge solo righe del nostro account (difesa in profondità sotto la RLS)");
+  ok(/if\(finished\) return;\s*if\(cl\.esito==="metadati"/.test(f), "una risposta tardiva (tentativo già chiuso dal guardiano) non dichiara conflitti né rilancia scritture (seguito 3)");
   /* A1-07 · tetti prima della rete, errori definitivi con motivo e stop */
   ok(/if\(datiByte>SALVA_DATA_MAX\)\{ rifiutato\(\{chiave:"troppoGrande"\}/.test(f), "documento oltre il tetto: rifiutato senza chiamare il server");
   ok(/writeImg && snapshotVenueImg && [^]*?byteUtf8\(snapshotVenueImg\)>SALVA_VENUE_MAX\)\{ rifiutato\(\{chiave:"planimetriaGrande"\}/.test(f), "planimetria oltre il tetto: stessa cosa");
@@ -52079,7 +52088,12 @@ t("Salvataggio A1-05/06/07 · forma di saveProject e dell'autosave (miniatura, g
   throws(() => provaFormaSalvataggio(mutaSrc("_insertPendente.epoch===saveEpoch && ", "")), undefined);
   throws(() => provaFormaSalvataggio(mutaSrc('r.error.code==="23505"', 'r.error.code==="23506"')), undefined);
   throws(() => provaFormaSalvataggio(mutaSrc('if(cl.esito==="stesso"){ esitoOk({data:{id:newId,', 'if(false){ esitoOk({data:{id:newId,')), undefined);
-  throws(() => provaFormaSalvataggio(mutaSrc("if(wasInsert) _insertPendente=null;", "")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc("if(wasInsert){ _insertPendente=null; window.__bootInsert=null; }", "if(wasInsert) _insertPendente=null;")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc("if(wasInsert){ _insertPendente=null; window.__bootInsert=null; }", "")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc("{ _insertPendente=null; window.__bootInsert=null; fail(", "{ _insertPendente=null; fail(")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc("_insertPendente=null; window.__bootInsert=null; persistLocalState(); ricorri(", "_insertPendente=null; persistLocalState(); ricorri(")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc('.eq("id",newId).eq("user_id",targetUserId).maybeSingle()', '.eq("id",newId).maybeSingle()')), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc("if(finished) return;\n                if(cl.esito===\"metadati\"", "if(cl.esito===\"metadati\"")), undefined);
   throws(() => provaFormaSalvataggio(mutaSrc("if(datiByte>SALVA_DATA_MAX){", "if(false){")), undefined);
   throws(() => provaFormaSalvataggio(mutaSrc("if(ce.definitivo){ rifiutato(ce,", "if(false){ rifiutato(ce,")), undefined);
   throws(() => provaFormaSalvataggio(mutaSrc('done(null,"rifiutato");', "done(null);")), undefined);
