@@ -6,6 +6,8 @@
 import { chromium, pagina } from "./comune.mjs";
 import { mkdirSync } from "node:fs"; import { join } from "node:path";
 const OUT = process.argv[2]; if (OUT) mkdirSync(OUT, { recursive: true });
+/* L'app usa il font di sistema (San Francisco sul Mac, Roboto/Liberation su Linux): su Linux le stesse lettere larghe 3 px in più lasciano al nome 92 px invece di 95 (CI, 23/12/2026). Sul Mac la soglia resta 95. */
+const SOGLIA_NOME = process.platform === "darwin" ? 95 : 88;
 let n = 0, ko = 0; const ok = (c, m) => { n++; if (!c) { ko++; console.log("  ✗", m); } else console.log("  ✓", m); };
 const b = await chromium.launch();
 const itm = (id, x) => ({ id, type: "batteria", x, y: 300, rot: 0 });
@@ -38,7 +40,7 @@ for (const [w, h, mob] of [[1440, 800, false], [1280, 720, false], [984, 700, fa
     const { ctx, p } = await apri(w, h, mob, doc);
     if (!mob) {
       const m = await barra(p);
-      if (nAlt > 1) ok(m.nomeIntero || m.nomeW >= (w >= 1101 ? 95 : 65), `${tag} ${nome}: del nome dell'alternativa si leggono ${m.nomeW} px (≥ ${w >= 1101 ? 95 : 65}, o per intero)`);
+      if (nAlt > 1) { const min = w >= 1101 ? SOGLIA_NOME : 65; ok(m.nomeIntero || m.nomeW >= min, `${tag} ${nome}: del nome dell'alternativa si leggono ${m.nomeW} px (≥ ${min}, o per intero)`); }
       ok(m.w <= 181 && m.w >= (w >= 1101 ? 169 : 139) || nAlt === 1, `${tag} ${nome}: il pulsante sta entro 180 px (${m.w})`);
       ok(m.visibile && m.vIntero && m.scroll <= 1 && m.sx <= 1 && m.ov.length === 0, `${tag} ${nome}: «${m.testo}» (${m.w} px) — nessuna sovrapposizione, riga non scorre, «· vN» intero${m.ov.length ? " ✗ " + m.ov.join(", ") : ""}`);
       ok(m.titolo >= 50, `${tag} ${nome}: il titolo resta leggibile (${m.titolo} px)`);

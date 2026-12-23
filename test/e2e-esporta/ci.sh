@@ -18,6 +18,7 @@ LUNGHI="finestra-ui matrice invitocasa pulsanti sagoma schermi esporta-semplice"
 if [ "${E2E_TUTTI:-0}" = "1" ]; then BASE="$BASE $LUNGHI"; fi
 BANCHI=(${E2E_BANCHI:-$BASE})
 OUT="${TMPDIR:-/tmp}/e2e-esporta-ci"; rm -rf "$OUT"; mkdir -p "$OUT"
+export E2E_SOLO_CHROMIUM=1   # in CI c'è solo Chromium (scala-inspector prova anche WebKit sul Mac)
 export LARGHEZZE="${LARGHEZZE:-1024,1100,1180,1366,1440,1920}"   # intestazione: 6 larghezze (le 15 complete durano 3-4 minuti)
 
 giro() {
