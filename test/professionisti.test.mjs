@@ -1,0 +1,262 @@
+/* «Professionisti in zona», lotto 2: la pagina «Mettiti in elenco». Regole pure (src/valida.js, ruoli.js, comuni.js, api.js) e
+   forma della pagina e dell'editor. Nessun database, nessuna rete, nomi di fantasia. La prova nel browser (due passi del telefono,
+   nessuno scorrimento) e la RLS con Supabase locale stanno altrove (orchestre/test/rls-pro.test.mjs, Playwright nella PR). */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+import { createRequire } from "node:module";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const req = createRequire(import.meta.url);
+const R = req("../professionisti/src/ruoli.js");
+const V = req("../professionisti/src/valida.js");
+const C = req("../professionisti/src/comuni.js");
+const A = req("../professionisti/src/api.js");
+const leggi = (p) => readFileSync(join(root, p), "utf8");
+const sql97 = leggi("supabase/migrations/0097_pro_profili.sql");
+const sql105 = leggi("supabase/migrations/0105_pro_raccolta.sql");
+
+/* una scheda valida e completa; `x` sovrascrive */
+const buona = (x = {}) => ({ ...V.vuota(), nome: "Prova Uno", ruoli: ["fonico_sala"], comune: "990001", raggio: 100, maggiorenne: true, consenso: true, ...x });
+
+test("pro-ui 1: gli elenchi chiusi sono gli stessi dei vincoli del database (ruoli, generi, raggi) e di Orchestre (strumenti)", () => {
+  const arr = (nome) => (sql97.match(new RegExp(nome + " *<@ *array\\[([^\\]]+)\\]"))[1].match(/'([a-z_]+)'/g) || []).map((s) => s.slice(1, -1));
+  assert.deepEqual(R.RUOLI.map((r) => r[0]), arr("ruoli"), "ruoli = pro_ruoli_chk");
+  assert.deepEqual(R.GENERI.map((r) => r[0]), arr("generi"), "generi = pro_generi_chk");
+  assert.deepEqual(R.RAGGI.map((r) => r[0]).filter((x) => x != null), (sql97.match(/raggio_km in \(([^)]+)\)/)[1]).split(",").map(Number), "raggi = pro_raggio_chk");
+  const s42 = leggi("supabase/migrations/0042_orc_catalogs.sql");
+  const orc = (s42.match(/insert into public\.orc_instruments[\s\S]*?on conflict/)[0].match(/^ \('([a-z_]+)','([^']+)'/gm) || []).map((l) => l.match(/\('([a-z_]+)','([^']+)'/).slice(1));
+  assert.equal(orc.length, 51, "gli strumenti di Orchestre nella 0042");
+  assert.deepEqual(R.STRUMENTI, orc, "strumenti = orc_instruments (codice e nome)");
+  assert.ok(R.RUOLI.length === 12 && R.GENERI.length === 10);
+  /* niente parole da intermediazione (PROGETTO § 2.7) nei nomi che l'utente legge */
+  for (const [, n] of [...R.RUOLI, ...R.GENERI]) assert.ok(!/offert|candidat|curricul|assunz/i.test(n), n);
+});
+
+test("pro-ui 2: la descrizione e il nome rifiutano email e numeri di telefono, come i vincoli del database", () => {
+  for (const d of ["scrivimi a nico@esempio.invalid", "chiama 333 1234567", "tel. +39 0423 123456", "anni 2019 2024", "2019-2024 teatri"]) {
+    assert.ok(V.valida(buona({ descrizione: d })).errori.descrizione, "da rifiutare: " + d);
+  }
+  assert.equal(V.valida(buona({ descrizione: "Fonico dal 2019 al 2024, 12 anni tra teatri e piazze." })).errori.descrizione, undefined, "«dal 2019 al 2024» passa");
+  assert.ok(V.valida(buona({ nome: "Nico nico@esempio.invalid" })).errori.nome, "email nel nome");
+  assert.ok(V.valida(buona({ nome: "3331234567" })).errori.nome, "telefono nel nome");
+  assert.ok(V.valida(buona({ nome: "A" })).errori.nome, "nome troppo corto");
+  assert.ok(V.valida(buona({ nome: "x".repeat(61) })).errori.nome, "nome troppo lungo");
+  assert.ok(V.valida(buona({ descrizione: "x".repeat(281) })).errori.descrizione, "281 caratteri");
+  assert.equal(V.valida(buona({ descrizione: "x".repeat(280) })).errori.descrizione, undefined, "280 passano");
+});
+
+test("pro-ui 3: ruoli da 1 a 3; strumento solo con «Musicista», generi solo con «DJ»; elenchi chiusi", () => {
+  assert.ok(V.valida(buona({ ruoli: [] })).errori.ruoli, "nessun ruolo");
+  assert.ok(V.valida(buona({ ruoli: ["luci", "video", "rigger", "dj"] })).errori.ruoli, "quattro ruoli");
+  assert.ok(V.valida(buona({ ruoli: ["sviluppatore"] })).errori.ruoli, "ruolo fuori elenco");
+  assert.ok(V.valida(buona({ ruoli: ["luci", "luci"] })).errori.ruoli, "ruolo ripetuto");
+  assert.ok(V.valida(buona({ ruoli: ["musicista"], strumenti: [] })).errori.strumenti, "musicista senza strumento");
+  assert.equal(V.valida(buona({ ruoli: ["musicista"], strumenti: ["violino", "viola"] })).ok, true);
+  assert.ok(V.valida(buona({ ruoli: ["musicista"], strumenti: ["violino", "viola", "oboe", "flauto"] })).errori.strumenti, "quattro strumenti");
+  assert.ok(V.valida(buona({ ruoli: ["luci"], strumenti: ["violino"] })).errori.strumenti, "strumento senza «Musicista»");
+  assert.ok(V.valida(buona({ ruoli: ["luci"], generi: ["latino"] })).errori.generi, "genere senza «DJ»");
+  assert.equal(V.valida(buona({ ruoli: ["dj"], generi: ["latino", "house_elettronica"] })).ok, true);
+  assert.ok(V.valida(buona({ ruoli: ["dj"], generi: ["latino", "revival", "liscio", "lounge"] })).errori.generi, "quattro generi");
+  /* togliere «Musicista» fa sparire gli strumenti (ripulisci), così il database non rifiuta una scheda che l'utente non vede */
+  assert.deepEqual(V.ripulisci(buona({ ruoli: ["luci"], strumenti: ["violino"], generi: ["latino"] })).strumenti, []);
+  assert.deepEqual(V.ripulisci(buona({ ruoli: ["luci"], strumenti: ["violino"], generi: ["latino"] })).generi, []);
+});
+
+test("pro-ui 4: comune, raggio e sito: serve un comune scelto, un raggio dell'elenco, un sito https", () => {
+  assert.ok(V.valida(buona({ comune: "" })).errori.comune, "comune vuoto");
+  assert.ok(V.valida(buona({ comune: "Castelfranco" })).errori.comune, "comune a parole: serve il codice scelto dall'elenco");
+  assert.ok(V.valida(buona({ raggio: 77 })).errori.raggio, "raggio fuori elenco");
+  assert.equal(V.valida(buona({ raggio: null })).ok, true, "tutta Italia");
+  assert.ok(V.valida(buona({ link: "http://esempio.invalid" })).errori.link, "http non basta");
+  assert.ok(V.valida(buona({ link: "https://esempio.invalid/a b" })).errori.link, "spazi");
+  assert.ok(V.valida(buona({ link: 'https://esempio.invalid/a"onmouseover="x' })).errori.link, "virgolette");
+  assert.equal(V.valida(buona({ link: "https://esempio.invalid/pagina?q=1" })).ok, true);
+  assert.equal(R.RAGGIO_DI_SERIE, 100);
+});
+
+test("pro-ui 5: «Pubblica» è spento senza le due caselle (separate, vuote di serie) e senza dati validi", () => {
+  assert.equal(V.vuota().maggiorenne, false); assert.equal(V.vuota().consenso, false);
+  assert.equal(V.puoPubblicare(buona()), true, "tutto in regola");
+  assert.equal(V.puoPubblicare(buona({ maggiorenne: false })), false, "manca «ho almeno 18 anni»");
+  assert.equal(V.puoPubblicare(buona({ consenso: false })), false, "manca il consenso");
+  assert.equal(V.puoPubblicare(buona({ maggiorenne: "true" })), false, "solo true vero");
+  assert.equal(V.puoPubblicare(buona({ nome: "" })), false, "dati non validi");
+});
+
+test("pro-ui 6: la riga salvata ha solo le colonne scrivibili e porta maggiorenne e versione del consenso; roundtrip con daRiga", () => {
+  const f = buona({ ruoli: ["musicista", "dj"], strumenti: ["violino"], generi: ["latino"], descrizione: " Due righe. ", link: " https://esempio.invalid " });
+  const riga = V.aRiga(f);
+  assert.deepEqual(Object.keys(riga).sort(), ["comune_istat", "consenso_versione", "descrizione", "generi", "in_pausa", "link", "maggiorenne", "nome_mostrato", "raggio_km", "ruoli", "strumenti"].sort());
+  assert.equal(riga.maggiorenne, true); assert.equal(riga.consenso_versione, R.CONSENSO_VERSIONE);
+  assert.equal(riga.descrizione, "Due righe."); assert.equal(riga.link, "https://esempio.invalid");
+  assert.equal(V.aRiga(buona({ link: "  " })).link, null, "sito vuoto = null");
+  /* le colonne che il database NON lascia scrivere non partono mai */
+  for (const k of ["user_id", "scheda_id", "consenso_il", "creato_il", "aggiornato_il"]) assert.ok(!(k in riga), k);
+  const g = V.daRiga({ ...riga, consenso_versione: R.CONSENSO_VERSIONE });
+  assert.deepEqual([g.nome, g.ruoli, g.strumenti, g.generi, g.comune, g.raggio], [f.nome, f.ruoli, f.strumenti, f.generi, f.comune, f.raggio]);
+  assert.equal(g.maggiorenne && g.consenso, true, "stessa versione: le caselle restano");
+  const h = V.daRiga({ ...riga, consenso_versione: "2026-11-vecchia" });
+  assert.equal(h.maggiorenne || h.consenso, false, "versione cambiata: si riaccettano");
+  assert.equal(V.vuota().raggio, 100);
+});
+
+test("pro-ui 7: l'anteprima mostra ESATTAMENTE i dati della scheda, niente di più (e niente email, consenso, pausa)", () => {
+  const c = { nome: "Castelfranco Veneto", prov: "TV" };
+  const f = buona({ nome: "Marta Prova", ruoli: ["fonico_sala", "musicista", "dj"], strumenti: ["violino"], generi: ["latino"], descrizione: "Dodici anni tra teatri e piazze.", link: "https://esempio.invalid", raggio: 50, inPausa: true });
+  const p = V.anteprima(f, c);
+  assert.deepEqual(Object.keys(p).sort(), ["descrizione", "generi", "iniziali", "link", "luogo", "nome", "raggio", "raggioNome", "ruoli", "strumenti"].sort(), "campi esatti");
+  assert.equal(p.nome, "Marta Prova"); assert.equal(p.iniziali, "MP"); assert.equal(p.luogo, "Castelfranco Veneto (TV)");
+  assert.equal(p.raggio, "si sposta fino a 50 km");
+  assert.deepEqual(p.ruoli, ["Fonico di sala (FOH)", "Musicista", "DJ"]); assert.deepEqual(p.strumenti, ["Violino"]); assert.deepEqual(p.generi, ["Latino"]);
+  assert.equal(p.descrizione, "Dodici anni tra teatri e piazze."); assert.equal(p.link, "https://esempio.invalid");
+  assert.equal(V.anteprima(buona({ raggio: null }), c).raggio, "si sposta in tutta Italia");
+  /* l'anteprima di chi toglie «Musicista» non mostra più lo strumento: è ciò che esce davvero (aRiga lo ripulisce allo stesso modo) */
+  const g = buona({ ruoli: ["luci"], strumenti: ["violino"] });
+  assert.deepEqual(V.anteprima(g, c).strumenti, []); assert.deepEqual(V.aRiga(g).strumenti, []);
+  assert.equal(V.iniziali("nico"), "N"); assert.equal(V.iniziali("  "), "?");
+});
+
+test("pro-ui 8: la riga di stato dice in una frase cosa succede", () => {
+  const c = { nome: "Cassola", prov: "VI" };
+  assert.equal(V.rigaStato(buona(), c, false), "Non sei ancora in elenco");
+  assert.equal(V.rigaStato(buona({ ruoli: ["luci", "video"], raggio: 100 }), c, true), "Scheda attiva · visibile agli utenti registrati · Cassola, 100 km · 2 ruoli");
+  assert.equal(V.rigaStato(buona({ raggio: null }), c, true), "Scheda attiva · visibile agli utenti registrati · Cassola, tutta Italia · 1 ruolo");
+  assert.match(V.rigaStato(buona({ inPausa: true }), c, true), /^Scheda in pausa · non compari/);
+});
+
+test("pro-ui 9: i comuni si cercano senza maiuscole, accenti e apostrofi; sotto 2 caratteri niente elenco", () => {
+  const ind = C.indice([["024116", "Castelfranco Veneto", "TV", "Veneto", 45.67, 11.93], ["024113", "Cassola", "VI", "Veneto", 45.74, 11.78], ["040012", "Forlì", "FC", "Emilia-Romagna", 44.2, 12.0],
+    ["023091", "Sant'Anna d'Alfaedo", "VR", "Veneto", 45.6, 10.9], ["099999", "Villa Castelfranco", "ZZ", "Regione di Prova", 40, 12]]);
+  assert.equal(C.norma("Forlì"), "forli"); assert.equal(C.norma("Sant'Anna d'Alfaedo"), "sant anna d alfaedo");
+  assert.equal(C.cerca(ind, "forli")[0].nome, "Forlì");
+  assert.equal(C.cerca(ind, "FORLÌ")[0].nome, "Forlì");
+  assert.deepEqual(C.cerca(ind, "cas").map((c) => c.nome), ["Cassola", "Castelfranco Veneto", "Villa Castelfranco"], "prima chi inizia con il testo (per lunghezza), poi chi lo contiene a inizio parola");
+  assert.equal(C.cerca(ind, "castelfranco")[0].nome, "Castelfranco Veneto");
+  assert.ok(C.cerca(ind, "castelfranco").some((c) => c.nome === "Villa Castelfranco"), "dopo, chi lo contiene a inizio parola");
+  assert.equal(C.cerca(ind, "anna")[0].nome, "Sant'Anna d'Alfaedo", "a inizio parola anche con l'apostrofo");
+  assert.deepEqual(C.cerca(ind, "c"), [], "un carattere: niente"); assert.deepEqual(C.cerca(ind, "zzzz"), []);
+  assert.equal(C.cerca(ind, "ca", 1).length, 1, "al massimo `max`");
+  assert.equal(C.etichetta(ind.perIstat["024113"]), "Cassola (VI)");
+  /* il file vero: 7.894 righe e i comuni di casa */
+  const vero = C.indice(JSON.parse(leggi("professionisti/comuni.json")));
+  assert.equal(vero.lista.length, 7894);
+  assert.equal(C.cerca(vero, "castelfranco veneto")[0].prov, "TV");
+});
+
+/* ── api: «Togli la scheda» CANCELLA la riga; la configurazione si legge da pro_stato() */
+function clienteFinto(righe = [{ user_id: "11111111-1111-4111-8111-111111111111" }]) {
+  const log = [];
+  const catena = (tab) => {
+    const q = { tab, ops: [] };
+    const m = new Proxy(q, { get: (t, k) => {
+      if (k === "then") return (ok) => ok({ data: righe, error: null });
+      return (...a) => { log.push([tab, String(k), ...a]); return m; };
+    } });
+    return m;
+  };
+  return { log, cl: { from: catena, rpc: (fn, args) => { log.push(["rpc", fn, args]); return Promise.resolve({ data: { ok: true, raccolta: true, aperta: false, schede: null }, error: null }); } } };
+}
+test("pro-ui 10: «Togli la scheda» cancella la riga (delete), non la nasconde (niente in_pausa, niente update)", async () => {
+  const { log, cl } = clienteFinto();
+  globalThis.BGLAccesso = { cliente: () => Promise.resolve(cl) };
+  const api = A.crea({ api: "http://x.invalid", anon: "x" });
+  await api.togli("11111111-1111-4111-8111-111111111111");
+  const ops = log.map((l) => l.slice(0, 2).join("."));
+  assert.ok(ops.includes("pro_profili.delete"), "delete: " + ops);
+  assert.ok(!ops.some((o) => /update|insert|upsert/.test(o)), "nessun update/insert: " + ops);
+  assert.deepEqual(log.find((l) => l[1] === "eq").slice(2), ["user_id", "11111111-1111-4111-8111-111111111111"], "solo la propria riga");
+  const st = await api.stato();
+  assert.deepEqual(st, { ok: true, raccolta: true, ricerca: false, schede: null });
+  delete globalThis.BGLAccesso;
+});
+
+test("pro-ui 10b: «Togli» con 0 righe cancellate è un ERRORE (la scheda non è sparita), mai «tolta»", async () => {
+  for (const righe of [[], null]) {
+    const { cl } = clienteFinto(righe);
+    globalThis.BGLAccesso = { cliente: () => Promise.resolve(cl) };
+    const api = A.crea({ api: "http://x.invalid", anon: "x" });
+    await assert.rejects(() => api.togli("11111111-1111-4111-8111-111111111111"), (e) => /togli_0/.test(JSON.stringify(e)), "righe=" + JSON.stringify(righe));
+  }
+  assert.match(A.messaggioErrore({ message: "togli_0" }), /non risulta tolta/);
+  delete globalThis.BGLAccesso;
+});
+
+test("pro-ui 11: l'esito di pro_stato() è letto con prudenza: qualunque cosa strana = raccolta chiusa", () => {
+  assert.deepEqual(A.leggiStato(null), { ok: false, raccolta: false, ricerca: false });
+  assert.equal(A.leggiStato({ ok: true }).raccolta, false, "chiave assente = chiusa");
+  assert.equal(A.leggiStato({ ok: true, raccolta: "true" }).raccolta, false, "solo true vero");
+  assert.equal(A.leggiStato({ ok: false, errore: "non_autenticato", raccolta: true }).raccolta, false);
+  assert.equal(A.leggiStato({ ok: true, raccolta: true, aperta: true, schede: 12 }).schede, 12);
+  assert.match(A.messaggioErrore({ message: "raccolta_chiusa" }), /non è ancora aperta/);
+  assert.match(A.messaggioErrore({ code: "23514", message: "pro_descrizione_chk" }), /descrizione/);
+});
+
+test("pro-ui 12: la raccolta è SPENTA di serie (colonna falsa, trigger in creazione, pro_stato la dice) e si accende solo con una migrazione", () => {
+  assert.match(sql105, /add column if not exists raccolta_aperta boolean not null default false/);
+  assert.match(sql105, /before insert on public\.pro_profili/);
+  assert.match(sql105, /raise exception 'raccolta_chiusa'/);
+  assert.match(sql105, /'raccolta', coalesce\(c\.raccolta_aperta, false\) or uid = any\(coalesce\(c\.anteprima/);
+  assert.ok(!/update public\.pro_config|insert into public\.pro_config/.test(sql105.replace(/--[^\n]*/g, "")), "la migrazione non accende nulla");
+  assert.ok(!/(before|after) (update|delete)/.test(sql105), "modificare e cancellare la propria scheda resta sempre possibile");
+  assert.match(sql105, /revoke all on function public\.pro_raccolta_per\(uuid\) from public, anon, authenticated/);
+});
+
+test("pro-ui 13: la pagina è noindex, fuori dalla sitemap, con attribuzione dei dati e titolare; nessun innerHTML", () => {
+  const html = leggi("professionisti/index.html");
+  assert.match(html, /<meta name="robots" content="noindex,nofollow">/);
+  assert.ok(!/professionisti/.test(leggi("sitemap.xml")), "fuori dalla sitemap");
+  assert.ok(!/professionisti/.test(leggi("robots.txt")) || /Disallow: \/professionisti/.test(leggi("robots.txt")));
+  assert.match(html, /geonames\.org/); assert.match(html, /istat\.it/); assert.match(html, /CC BY 4\.0/);
+  assert.match(html, /Titolare: Simone Castellan/);
+  assert.match(html, /in preparazione/i, "le regole dell'elenco sono «in preparazione», non ancora in privacy/termini");
+  assert.match(html, /Content-Security-Policy/); assert.match(html, /connect-src 'self' https:\/\/vsodplqkuvnsdiikvmjb\.supabase\.co/);
+  assert.ok(!/<form[\s>]/i.test(html), "nessun form che invii altrove");
+  for (const f of ["pagina", "api", "comuni", "valida", "ruoli"]) {
+    const js = leggi("professionisti/src/" + f + ".js").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");   /* senza commenti */
+    assert.ok(!/innerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/.test(js), f + ": niente HTML dinamico");
+    assert.ok(!/localStorage|sessionStorage/.test(js), f + ": niente storage (nessuna chiave nuova da classificare)");
+  }
+  for (const f of ["privacy/index.html", "termini/index.html"]) assert.ok(!/Elenco dei professionisti/.test(leggi(f)), f + ": i testi legali stanno in bozza fuori dal repo, non in pagina (PR delle pagine legali)");
+});
+
+test("pro-ui 14: la pagina mostra il modulo solo con la raccolta aperta; con la raccolta chiusa solo la spiegazione e «apriamo presto»", () => {
+  const js = leggi("professionisti/src/pagina.js").replace(/\/\*[\s\S]*?\*\//g, "");   /* senza commenti: conta il codice */
+  assert.match(js, /if \(!S\.stato\.raccolta\) return S\.mia \? statoSoloTogli\(\) : statoSpento\(false\)/, "raccolta chiusa: niente modulo");
+  assert.match(js, /Siamo all'inizio, apriamo presto/);
+  assert.match(js, /if \(st !== "dentro"\) return statoSpento\(true\)/, "senza accesso: niente modulo");
+  assert.ok(js.indexOf("disegnaForm") > 0 && !/disegnaForm\(\);\s*\n\s*avvia\(\)/.test(js));
+});
+
+test("pro-ui 15: nell'editor la riga «Mettiti in elenco» nasce nascosta e si mostra SOLO se pro_stato() dice raccolta aperta per me", () => {
+  const t = leggi("index.template.html");
+  assert.match(t, /<a href="\/professionisti\/"[^>]*id="cloudProfessionisti" hidden /, "nasce nascosta");
+  assert.match(t, /agenteRpc\("pro_stato", \{\}, function\(d\)\{ var ap=!!\(d&&d\.ok===true&&d\.raccolta===true\)/, "visibile solo con raccolta === true");
+  assert.match(t, /l\.hidden=!ap/);
+  assert.ok(!/localStorage[^\n]*proRaccolta|proRaccolta[^\n]*localStorage/.test(t), "la risposta sta in memoria, non nel browser");
+  assert.equal(JSON.parse(leggi("i18n/it.json"))["pro.voce"], "Mettiti in elenco…");
+  assert.equal(JSON.parse(leggi("i18n/en.json"))["pro.voce"], "Get listed…");
+  assert.match(leggi("app.js"), /id="cloudProfessionisti" hidden/, "è nel bundle");
+});
+
+test("pro-ui 16: errore di «Togli» visibile anche a raccolta chiusa; lettura fallita = niente modulo vuoto; «Chiedi contatto» finto è spento e dice «presto»", () => {
+  const js = leggi("professionisti/src/pagina.js").replace(/\/\*[\s\S]*?\*\//g, "");
+  const i0 = js.indexOf("function statoSoloTogli"), solo = js.slice(i0, js.indexOf("function ", i0 + 10));
+  assert.match(solo, /S\.errore \? h\("p", \{ class: "errore", role: "alert"/, "D2: statoSoloTogli disegna S.errore");
+  assert.match(js, /function riDisegnaTutto\(\) \{ if \(S\.stato && S\.stato\.raccolta\) disegnaForm\(\); else statoSoloTogli\(\); \}/, "a raccolta chiusa la conferma di Togli non apre il modulo");
+  assert.match(js, /api\.stato\(\), api\.mia\(\)\]\)\.then\(function \(x\) \{[\s\S]*?return pronto\.then\(disegnaForm\);\s*\}, statoSenzaRete\)/, "D3: lettura fallita -> statoSenzaRete");
+  assert.ok(!/api\.mia\(\)\.then\(null/.test(js), "D3: nessun «lettura fallita = null»");
+  assert.match(js, /class: "finto"[^)]*text: "Chiedi contatto · presto"/, "D4: dice «presto»");
+  const css = leggi("professionisti/pro.css");
+  assert.match(css, /\.finto\{[^}]*background:none;border:1px dashed/, "D4: tratteggiato e senza riempimento");
+});
+
+test("pro-ui 17: telefono: «1 di 2» sui due passi; conferma di «Togli» al posto di «Salva» (nessuno scorrimento a 1440×800)", () => {
+  const js = leggi("professionisti/src/pagina.js").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(js, /" · 1 di 2"/); assert.match(js, /" · 2 di 2"/);
+  assert.match(js, /S\.conferma \? null : h\("button", \{ class: "btn primary", id: "pro-pubblica"/, "D5: con la conferma aperta «Salva» non c'è");
+  assert.match(js, /S\.conferma = true; var t = document\.getElementById\("pro-toast"\); if \(t\) t\.hidden = true/, "D5: il toast non copre la conferma");
+  assert.match(leggi("professionisti/pro.css"), /\.pro-n\{display:inline\}/);
+});
