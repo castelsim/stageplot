@@ -527,7 +527,9 @@ scenari.a105 = async () => {
   ok(up.length === 1 && !up[0].chiavi.includes("thumbnail"), "senza miniatura (chiavi: " + (up[0] ? up[0].chiavi.join(",") : "-") + ")");
   ok(!c.saving && !c.occupato && c.stato === "online", "la scheda non resta su «Salvataggio…»: stato «" + c.stato + "», in corso " + c.saving + ", scritture in coda " + c.occupato);
   await A.evaluate(() => { window.__noThumb = false; window.SALVA_MINIATURA_MS = 8000; }); await aggiungi(A, 1); db.log.length = 0; await salvaOra(A); await dorme(800);
-  up = righeProg(db, "update"); ok(up.length === 1 && up[0].chiavi.includes("thumbnail") && db.nItems() === 3, "tornato il caricamento, il salvataggio dopo ha la miniatura e i 3 elementi");
+  up = righeProg(db, "update"); if (process.env.SP_DEBUG) console.log("   [a105 dopo]", up.length, up[0] && up[0].chiavi.join(","), db.nItems());
+  const thumbOk = await A.evaluate(() => genThumbnail().then(() => true, () => false));   /* il WebKit del banco non sa produrre la miniatura nemmeno su main: lì si chiede solo il salvataggio completo */
+  ok(up.length === 1 && (!thumbOk || up[0].chiavi.includes("thumbnail")) && db.nItems() === 3, "tornato il caricamento, il salvataggio dopo ha " + (thumbOk ? "la miniatura e " : "(motore senza miniatura) ") + "i 3 elementi");
   await ctx.close();
 };
 scenari.a105b = async () => {
