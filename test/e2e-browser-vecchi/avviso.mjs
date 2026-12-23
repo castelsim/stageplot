@@ -15,7 +15,9 @@ const SCENARI = {
   buono: (corpo) => corpo,
   "sintassi rotta": () => "var x = ;\n)(",   /* come un browser che non capisce una freccia o un ?. */
   "app.js non arriva": null,                 /* richiesta caduta */
-  "app.js parte ma non finisce": (corpo) => corpo.replace(/try\{ window\.__appPronta=true; \}catch\(e\)\{\}/, ""),
+  /* L7.4 (23/12): tollera gli spazi, perché in deploy app.js è minificato (esbuild toglie spazi e «;» finale: try{window.__appPronta=true}catch(e){}).
+     Se non trova la riga il banco si ferma: altrimenti lo scenario proverebbe un'app che parte e darebbe un falso rosso. */
+  "app.js parte ma non finisce": (corpo) => { const r = /try\s*\{\s*window\.__appPronta\s*=\s*true\s*;?\s*\}\s*catch\s*\(e\)\s*\{\s*\}/; if (!r.test(corpo)) throw new Error("avviso.mjs: la riga window.__appPronta=true non si trova in app.js"); return corpo.replace(r, ""); },
 };
 const VISTE = { pc: [1440, 800, false], iphone: [390, 844, true] };
 let fail = 0;

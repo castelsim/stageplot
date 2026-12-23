@@ -451,6 +451,70 @@ t("zone: colori tutti diversi alla creazione (zcol dalla palette)", () => {
   if (z1.zcol === z2.zcol || z2.zcol === z3.zcol || z1.zcol === z3.zcol) throw new Error("colori duplicati: " + [z1.zcol, z2.zcol, z3.zcol].join(","));
 });
 
+console.log("\nZone dei microfoni in cache (L7.6, 23/12/2026): stesse risposte di prima, anche dopo ogni mossa");
+/* riferimento = la regola di sempre, scritta per esteso (nessuna cache): vince la PRIMA zona nell'ordine di state.items, la zona non contiene sé stessa */
+const zonaRif = (it) => { for (const z of A.state.items) { if (z.type !== "miczone" || z.id === it.id) continue; if (A.pointInPoly(it.x, it.y, A.miczoneAbsPts(z))) return z; } return null; };
+const controllaZone = (msg) => { for (const it of A.state.items) { const a = A.itemInMicZone(it), b = zonaRif(it); if (a !== b) throw new Error(msg + ": " + it.type + " " + it.id + " → " + (a && a.id) + " invece di " + (b && b.id)); } };
+t("zone sovrapposte: vince la PRIMA zona nell'ordine di state.items; spostando l'ordine cambia subito", () => {
+  reset(); const v = add("vlnpost", 300, 300);
+  const za = add("miczone", 300, 300); za.w = 300; za.d = 200; const zb = add("miczone", 320, 300); zb.w = 300; zb.d = 200;
+  ok(A.itemInMicZone(v) === za, "la prima in elenco");
+  eq(A.micZoneSources(za).length, 1, "il violino conta per la prima"); eq(A.micZoneSources(zb).length, 0, "e non per la seconda");
+  A.state.items.splice(A.state.items.indexOf(zb), 1); A.state.items.splice(0, 0, zb);   /* la seconda passa davanti, stessa lunghezza */
+  ok(A.itemInMicZone(v) === zb, "ordine cambiato: ora vince l'altra");
+  eq(A.micZoneSources(za).length, 0); eq(A.micZoneSources(zb).length, 1);
+  controllaZone("dopo il riordino");
+});
+t("la zona non contiene sé stessa; due zone una nel centro dell'altra si vedono a vicenda, la prima vince", () => {
+  reset(); const za = add("miczone", 300, 300); za.w = 300; za.d = 200; const zb = add("miczone", 340, 300); zb.w = 300; zb.d = 200;
+  ok(A.itemInMicZone(za) === zb, "la prima è dentro la seconda"); ok(A.itemInMicZone(zb) === za, "e viceversa");
+  const lontana = add("miczone", 2000, 2000); lontana.w = 50; lontana.d = 50; ok(A.itemInMicZone(lontana) === null, "una zona fuori da tutte");
+  controllaZone("zone che si coprono");
+});
+t("elemento trascinato dentro e fuori da una zona: il risultato segue subito, senza render né attesa", () => {
+  reset(); const v = add("vlnpost", 1500, 1500); const z = add("miczone", 300, 300); z.w = 220; z.d = 150;
+  ok(A.itemInMicZone(v) === null && A.micZoneSources(z).length === 0, "fuori all'inizio");
+  eq(chans(v).length >= 1, true, "fuori: ha il suo microfono");
+  v.x = 300; v.y = 300; ok(A.itemInMicZone(v) === z, "trascinato dentro"); eq(A.micZoneSources(z).length, 1); eq(chans(v).length, 0, "dentro: coperto dalla zona");
+  v.x = 1500; v.y = 1500; ok(A.itemInMicZone(v) === null, "trascinato fuori"); eq(A.micZoneSources(z).length, 0); ok(chans(v).length >= 1, "fuori: il suo microfono è tornato");
+  for (let x = 0; x <= 600; x += 25) { v.x = x; v.y = 300; controllaZone("passo " + x); }   /* un trascinamento a passi: ogni passo uguale al riferimento */
+});
+t("zona spostata, ruotata, ridimensionata, con vertici cambiati sul posto, tolta o aggiunta: sempre uguale al riferimento", () => {
+  reset(); const a = add("vlnpost", 300, 300), b = add("vlnpost", 700, 300), c = add("violoncello", 700, 600);
+  const z = add("miczone", 300, 300); z.w = 220; z.d = 150; controllaZone("inizio");
+  z.x = 700; controllaZone("zona spostata"); z.rot = 90; z.w = 100; z.d = 600; controllaZone("zona ruotata e allungata");
+  z.pts = [[-60, -60], [60, -60], [60, 60], [-60, 60]]; z.x = 700; z.y = 300; z.rot = 0; controllaZone("poligono");
+  z.pts[1][0] = 400; controllaZone("un vertice spostato sul posto (come il trascinamento del vertice)"); z.pts[2][1] = 900; controllaZone("un altro vertice");
+  const z2 = add("miczone", 700, 600); z2.w = 200; z2.d = 200; controllaZone("zona aggiunta"); ok(A.itemInMicZone(c) === z || A.itemInMicZone(c) === z2, "il violoncello è coperto da una delle due");
+  A.state.items.splice(A.state.items.indexOf(z), 1); controllaZone("zona tolta"); ok(A.itemInMicZone(c) === z2 && A.itemInMicZone(b) === null);
+  const w = add("miczone", 300, 300); w.w = 200; w.d = 200; A.state.items.splice(A.state.items.indexOf(w), 1); A.state.items.push(add("vlnpost", 10, 10)); controllaZone("una zona tolta e un elemento aggiunto");
+  A.state.items = A.state.items.slice(); controllaZone("array sostituito");
+});
+t("un solo campo per volta, senza render (rilettura PR #385): solo rotazione, solo larghezza, solo profondità, zona rimessa nello stesso array", () => {
+  /* ogni passo cambia UNA sola voce della firma: se una sparisse dal controllo, la risposta resterebbe quella vecchia */
+  reset(); const v = add("vlnpost", 300, 420); const z = add("miczone", 300, 300); z.w = 400; z.d = 100; z.rot = 0;
+  ok(A.itemInMicZone(v) === null, "fuori: sotto la zona bassa e larga");
+  z.rot = 90; ok(A.itemInMicZone(v) === z, "solo la rotazione: ora la zona lo copre"); controllaZone("solo rotazione");
+  z.rot = 0; ok(A.itemInMicZone(v) === null, "rotazione tolta");
+  z.d = 300; ok(A.itemInMicZone(v) === z, "solo la profondità"); controllaZone("solo profondità");
+  z.d = 100; v.x = 560; v.y = 300; ok(A.itemInMicZone(v) === null, "a destra, fuori");
+  z.w = 600; ok(A.itemInMicZone(v) === z, "solo la larghezza"); controllaZone("solo larghezza");
+  const L = A.state.items, i = L.indexOf(z); L.splice(i, 1); ok(A.itemInMicZone(v) === null, "zona tolta dallo stesso array");
+  L.push(z); ok(A.state.items === L && A.itemInMicZone(v) === z, "zona rimessa nello stesso array, senza addItem né render"); controllaZone("stesso array, lunghezza cambiata");
+});
+t("layout casuale con molte zone (coperture, ruote, poligoni): 300 mosse, sempre uguale al riferimento; micZoneSources = filtro di sempre", () => {
+  reset(); let seed = 12345; const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  const tipi = ["vlnpost", "violoncello", "cantante", "corista", "gtacustica", "tromba", "snareR"];
+  for (let i = 0; i < 60; i++) add(tipi[i % tipi.length], rnd() * 1500, rnd() * 900);
+  for (let i = 0; i < 6; i++) { const z = add("miczone", rnd() * 1500, rnd() * 900); z.w = 150 + rnd() * 400; z.d = 100 + rnd() * 300; z.rot = rnd() * 180; if (i % 2) { z.pts = [[-z.w / 2, -z.d / 2], [z.w / 2, -z.d / 3], [z.w / 3, z.d / 2], [-z.w / 3, z.d / 3]]; } }
+  const vecchio = (zone) => A.state.items.filter((it) => (A.VOCE[it.type] ? A.micModeOf(it) === "pano" : A.isAudioSource(it)) && zonaRif(it) === zone && !A.effOwnMic(it));
+  for (let k = 0; k < 300; k++) {
+    const it = A.state.items[Math.floor(rnd() * A.state.items.length)]; it.x = rnd() * 1500; it.y = rnd() * 900; if (it.type === "miczone" && k % 3 === 0) it.rot = rnd() * 180;
+    controllaZone("mossa " + k);
+    for (const z of A.state.items.filter((q) => q.type === "miczone")) { const n = A.micZoneSources(z), r = vecchio(z); if (n.length !== r.length || n.some((q, i) => q !== r[i])) throw new Error("micZoneSources diverge dal filtro di sempre alla mossa " + k); }
+  }
+});
+
 console.log("\nContratto side-effect (audit M-15): i motori di calcolo NON salvano né renderizzano");
 t("i motori puri (audio/elec/mond/audit) non chiamano save() né render()", () => {
   reset();
@@ -3337,7 +3401,7 @@ t("boot consulenza: il confine read-only precede rete e scenari QA", () => {
 });
 t("lifecycle cloud: snapshot immutabile, revision guard e cambio progetto fail-closed", () => {
   const saveFlow = appjs.slice(appjs.indexOf("function saveProject"), appjs.indexOf("function completeCopyFromToken"));
-  ok(saveFlow.includes("snapshotData=JSON.parse(docToJSON())"), "payload catturato prima dell'asincronia");
+  ok(saveFlow.includes("snapshotStr=docToJSON(), snapshotData=JSON.parse(snapshotStr)"), "payload catturato prima dell'asincronia");
   ok(saveFlow.includes('.eq("updated_at",targetRev)'), "ogni update porta la revisione catturata");
   ok(saveFlow.includes("if(cloudCurrentId && !cloudRev)"), "revisione ignota gestita prima dell'update");
   const unknownRev = saveFlow.slice(saveFlow.indexOf("if(cloudCurrentId && !cloudRev)"), saveFlow.indexOf("/* Snapshot immutabile"));
@@ -28940,7 +29004,7 @@ t("A1-02/A1-03/A1-11 salvataggio: prima di dichiarare il conflitto si guarda se 
   ok(/select\("id,updated_at,deleted_at,data,venue_image,title,is_locked"\)/.test(pg), "zero righe toccate: legge anche contenuto, titolo e lucchetto");
   ok(pg.indexOf("classificaRigaOnline(") > 0 && pg.indexOf("classificaRigaOnline(") < pg.indexOf("enterConflict();"), "la classificazione precede il conflitto");
   ok(/cl\.esito==="stesso"[^]*?setRev\(chk\.data\.updated_at\)[^]*?done\(targetId\)/.test(pg), "risposta persa: si adotta la revisione e il salvataggio è riuscito");
-  ok(/cl\.esito==="metadati" && \(riprese\|\|0\)<2[^]*?saveProject\(onSaved,silent,true,\(riprese\|\|0\)\+1\)/.test(pg), "solo metadati cambiati: nuova revisione e nuovo tentativo, al massimo due volte");
+  ok(/cl\.esito==="metadati" && \(riprese\|\|0\)<2[^]*?ricorri\(\(riprese\|\|0\)\+1\)/.test(pg), "solo metadati cambiati: nuova revisione e nuovo tentativo, al massimo due volte");
   const rc = src.slice(src.indexOf("  function reconcileBootAndResume(){"), src.indexOf("  function init(){"));
   ok(/r\.data\.updated_at!==expected[^]*?classificaRigaOnline\([^]*?enterConflict/.test(rc), "anche al riavvio: revisione diversa → si guarda il contenuto prima");
   const cl = src.slice(src.indexOf("  function classificaRigaOnline("), src.indexOf("  function applicaTitoloEsterno("));
@@ -29098,7 +29162,7 @@ t("Solo pedane automatico: si accende quando la mano seleziona SOLO pedane, non 
   eq(A.soloOn("pedane"), false, "selezione dal codice: non si accende");
   scegli([]);
   /* il render lo chiama davvero, prima di pruneSolo; i gesti della mano alzano la bandierina */
-  ok(/function render\(\)\{\s*soloPedaneAuto\(\);[^\n]*\n\s*pruneSolo\(\);/.test(appjs), "render() → soloPedaneAuto() → pruneSolo()");
+  ok(/function render\(\)\{\s*(?:micZonaInvalida\(\);\s*)?soloPedaneAuto\(\);[^\n]*\n\s*pruneSolo\(\);/.test(appjs), "render() → soloPedaneAuto() → pruneSolo()");   /* L7.6: prima può esserci la sola invalidazione della cache delle zone */
   ok(/if\(!selSet\[id\]\)\{ selectClick\(id\); soloPedGesto=true; \}/.test(appjs), "clic sul disegno");
   ok(/toggleSelId\(id\); soloPedGesto=true; render\(\);/.test(appjs), "shift+clic");
   ok(/selectClick\(nid\); soloPedGesto=true; render\(\);/.test(appjs), "clic ripetuto (cicloSotto)");
@@ -35803,7 +35867,7 @@ t("documento identico all'ultima versione online: niente scrittura (updated_at r
 t("salvataggio esplicito (Condividi, contatti, biglietteria): documento identico all'ultima versione online → nessuna scrittura", () => {
   const i = appjs.indexOf("function saveProject(onSaved, silent, lockHeld");
   ok(i > 0, "saveProject c'è");
-  const corpo = appjs.slice(i, appjs.indexOf("function drainCloudWriteQueue", i) > i ? appjs.indexOf("function drainCloudWriteQueue", i) : i + 12000);
+  const corpo = appjs.slice(i, appjs.indexOf("function drainCloudWriteQueue", i) > i ? appjs.indexOf("function drainCloudWriteQueue", i) : i + 24000);
   const guardia = corpo.indexOf("cloudGiaAllineato()");
   const coda = corpo.indexOf("cloudWriteBusy=true; hasLock=true;");
   const scrittura = corpo.indexOf('.update(fields)');
@@ -50419,7 +50483,7 @@ t("Cestino non rinasce (21/12): lo stacco lascia un marcatore DUREVOLE nel docum
 });
 t("Lotto 6 Cestino (D1): dopo lo stacco l'autosave NON fa INSERT; la barra offre Ripristina o «Continua come progetto nuovo»", () => {
   const sp = appjs.slice(appjs.indexOf("function saveProject(onSaved, silent, lockHeld)") >= 0 ? appjs.indexOf("function saveProject(onSaved, silent, lockHeld)") : appjs.indexOf("function saveProject("), appjs.indexOf("function saveProject(") + 20000);
-  const iG = sp.indexOf("cestinoDocAttivo()"), iIns = sp.indexOf('sb.from("stageplot_projects").insert({ user_id:targetUserId');
+  const iG = sp.indexOf("cestinoDocAttivo()"), iIns = sp.indexOf('sb.from("stageplot_projects").insert(riga)');
   ok(iG > 0 && iIns > iG, "la guardia del Cestino sta PRIMA di ogni insert");
   ok(/if\(!cloudCurrentId && cestinoDocAttivo\(\)\)\{[^}]*done\(null, "cestino"\)/.test(sp), "senza aggancio e documento nel Cestino: done(null,\"cestino\"), mai INSERT");
   ok(/motivo==="cestino"\)\{[\s\S]{0,300}setDocState\("local"\)[\s\S]{0,120}resolveCloudFlush\(false\)/.test(appjs), "cloudAutosaveNow: nessun retry né pastiglia rossa");
@@ -51660,6 +51724,66 @@ t("llms.txt: il numero di modelli verificati è quello del catalogo (come la fas
     ok(/classList\.toggle\("cloud-aperto"/.test(tp) && /classList\.toggle\("modal-aperta"/.test(tp), "onOpen/onClose delle finestre devono mettere cloud-aperto e modal-aperta");
     ok(/classList\.toggle\("svg-drag"/.test(tp), "il trascinamento sul palco deve mettere svg-drag su body");
   });
+  /* ── Guardie in CI per le classi su body e per Esc → riapri (23/12/2026, rilettura PR 379: M10-M12 le prendeva solo il banco browser fuori CI) ── */
+  const corpoFunzione = (src, nome) => {   /* testo tra le graffe della funzione `nome` (parentesi bilanciate, stringhe e commenti inclusi: nelle funzioni provate non ne hanno di sbilanciate) */
+    const i = src.indexOf("function " + nome + "("); if (i < 0) return null;
+    const a = src.indexOf("{", src.indexOf(")", i)); let d = 0;
+    for (let k = a; k < src.length; k++) { if (src[k] === "{") d++; else if (src[k] === "}" && --d === 0) return src.slice(a + 1, k); }
+    return null;
+  };
+  const guardiaFinestre = () => { const tp = readFileSync(join(root, "index.template.html"), "utf8"), i = tp.indexOf("var MODAL_SEL=", tp.indexOf("function isVisible(m)") - 4000); ok(i > 0, "blocco a11y delle finestre non trovato"); return tp.slice(i, tp.indexOf("window.__a11yModal=sorveglia;", i)); };
+  t("A6-05 (guardia): onOpen e onClose delle finestre chiamano segnaFinestre() (senza, cloud-aperto/modal-aperta restano appese e la barra «bloccato» non torna)", () => {
+    const g = guardiaFinestre();
+    for (const f of ["onOpen", "onClose"]) { const c = corpoFunzione(g, f); ok(c, f + " non trovata"); ok(/\bsegnaFinestre\(\)/.test(c), f + " deve chiamare segnaFinestre()"); }
+  });
+  t("A6-05 (guardia): segnaFinestre accende cloud-aperto solo con #cloudModal in pila e modal-aperta solo con una .modal, e le spegne a pila vuota", () => {
+    const g = guardiaFinestre(), c = corpoFunzione(g, "segnaFinestre"); ok(c, "segnaFinestre non trovata");
+    const prova = (pila) => { const cl = new Set(); const document = { body: { classList: { toggle: (n, f) => { f ? cl.add(n) : cl.delete(n); } } } };
+      vm.runInNewContext("(function(openStack){" + c + "})", { document })(pila); return [...cl].sort(); };
+    const fin = (id, classi) => ({ id, classList: { contains: (n) => classi.includes(n) } });
+    eq(prova([]), [], "pila vuota: nessuna classe");
+    eq(prova([fin("cloudModal", [])]), ["cloud-aperto"], "«I tuoi progetti» aperta");
+    eq(prova([fin("x", ["modal"])]), ["modal-aperta"], "una .modal aperta");
+    eq(prova([fin("cloudModal", []), fin("y", ["modal"])]), ["cloud-aperto", "modal-aperta"], "tutte e due");
+    eq(prova([fin("clDlg", []), fin("learn", [])]), [], "channel list e guida non sono né cloudModal né .modal");
+  });
+  t("A6-05 (guardia): svg-drag segue SOLO la classe dragging di #svg (osservatore sempre acceso = dock nascosto per sempre)", () => {
+    const tp = readFileSync(join(root, "index.template.html"), "utf8"), riga = tp.split("\n").find((r) => /toggle\("svg-drag"/.test(r)); ok(riga, "osservatore di svg-drag non trovato");
+    ok(/attributeFilter:\["class"\]/.test(riga), "deve osservare solo l'attributo class di #svg");
+    const cl = new Set(); let cb = null, dragging = false;
+    const ctx = { svg: { classList: { contains: (n) => n === "dragging" && dragging } }, window: { MutationObserver: true },
+      MutationObserver: function (f) { cb = f; this.observe = () => {}; }, document: { body: { classList: { toggle: (n, f) => { f ? cl.add(n) : cl.delete(n); } } } } };
+    vm.runInNewContext(riga.replace(/window\.MutationObserver/, "window.MutationObserver"), ctx); ok(cb, "l'osservatore non è stato creato");
+    cb(); eq([...cl], [], "senza dragging su #svg, niente svg-drag");
+    dragging = true; cb(); eq([...cl], ["svg-drag"], "con dragging su #svg, svg-drag");
+    dragging = false; cb(); eq([...cl], [], "finito il trascinamento, svg-drag si spegne");
+  });
+  /* Esc → riapri: la finestra chiusa con Esc (hidden=true) deve potersi riaprire. Le finestre che si aprono con style.display
+     devono togliere anche hidden (difetto preesistente dal 06/08 su «I tuoi progetti» e sulla rubrica, corretto il 23/12/2026).
+     Il comportamento vero lo prova test/e2e-browser-vecchi/esc-riapri.mjs (fuori CI); qui la guardia statica. */
+  t("Esc → riapri: ogni finestra in ESC_MODALS è classificata, e chi si apre con style.display toglie anche hidden", () => {
+    const tp = readFileSync(join(root, "index.template.html"), "utf8");
+    const elenco = JSON.parse(tp.match(/var ESC_MODALS=(\[[^\]]*\])/)[1]);
+    const PER_HIDDEN = { prodModal: /m\.hidden=false;\s*var dp=/, learn: /panel\.hidden=false;/, clDlg: /dlg\.hidden=!clOpen;/, csvPicker: /getElementById\("csvPicker"\); if\(m\) m\.hidden=false/ };
+    const PER_STILE = { cloudModal: /function openModal\(\)\{ if\(!modalEl\) return; modalEl\.hidden=false; modalEl\.style\.display="flex";/, rubModal: /ov\.hidden=false; ov\.style\.display="flex"; rubPaintRows\(\);/ };
+    const noti = Object.keys(PER_HIDDEN).concat(Object.keys(PER_STILE));
+    eq(elenco.slice().sort(), noti.slice().sort(), "una finestra nuova in ESC_MODALS va classificata qui: si apre con hidden (PER_HIDDEN) o con style.display (PER_STILE, e allora l'apertura deve togliere anche hidden)");
+    for (const [id, re] of Object.entries(Object.assign({}, PER_HIDDEN, PER_STILE))) ok(re.test(tp), id + ": l'apertura non rimette hidden=false come deve (dopo Esc la finestra non si riaprirebbe)");
+  });
+  /* «Collega un agente» (agModal): Esc la chiude con chiudi() (la chiave esce dalla pagina), in cattura, solo se è visibile (23/12/2026, rilettura PR 384). */
+  t("Esc chiude «Collega un agente» con chiudi() (chiave tolta), solo da aperta, senza chiudere «I tuoi progetti» sotto", () => {
+    const tp = readFileSync(join(root, "index.template.html"), "utf8"), a = tp.indexOf("window.__openAgenteModal=function(){"); ok(a > 0, "__openAgenteModal non trovata");
+    const blocco = tp.slice(a, tp.indexOf("\n};", a)), riga = blocco.split("\n").find((r) => /addEventListener\("keydown"/.test(r)); ok(riga, "agModal: manca il gestore di Esc");
+    ok(!/"agModal"/.test((tp.match(/var ESC_MODALS=\[[^\]]*\]/) || [""])[0]), "agModal non va in ESC_MODALS: hidden=true lascerebbe la chiave nella pagina");
+    let fn = null, cattura = null, chiuse = 0;
+    const ov = { style: { display: "flex" }, getClientRects: () => (ov.style.display === "none" ? [] : [1]) };
+    vm.runInNewContext(riga, { ov, chiudi: () => { chiuse++; ov.style.display = "none"; }, document: { addEventListener: (tipo, f, c) => { if (tipo === "keydown") { fn = f; cattura = c; } } } });
+    ok(fn, "il gestore non si registra su document"); ok(cattura === true, "il gestore deve stare in cattura (prima di escCloseTopModal e dell'Esc di «I tuoi progetti»)");
+    const ev = (key) => { const e = { key, fermato: false, prevenuto: false, preventDefault() { this.prevenuto = true; }, stopPropagation() { this.fermato = true; } }; fn(e); return e; };
+    let e = ev("Enter"); ok(chiuse === 0 && !e.fermato, "un tasto diverso da Esc non chiude e non si ferma");
+    e = ev("Escape"); ok(chiuse === 1 && e.fermato && e.prevenuto, "Esc chiude con chiudi() e non arriva alle finestre sotto");
+    e = ev("Escape"); ok(chiuse === 1 && !e.fermato, "a finestra chiusa Esc passa oltre (a «I tuoi progetti» o al palco)");
+  });
   t("A6-06: il flex gap non ha ripiego perché il minimo garantito (guida) è Safari ≥ 14.1; se il minimo scendesse, il ripiego va scritto", () => {
     const g = readFileSync(join(root, "guida/index.html"), "utf8");
     const v = g.match(/Safari (\d+(?:\.\d+)?) o più recente \(iPhone/); ok(v, "la guida non dichiara il Safari garantito");
@@ -51775,6 +51899,110 @@ t("Scala/inspector: icona di lato nel catalogo e nel pannello; ogni testo nuovo 
   const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
   const chiavi = Object.keys(it).filter((k) => /^scala\./.test(k)); ok(chiavi.length >= 8, "chiavi scala.*: " + chiavi.length);
   eq(chiavi.filter((k) => !(k in en)), [], "ogni chiave scala.* c'è anche in inglese");
+});
+
+/* ===== LOTTO 5 (23/12/2026): salvataggio cloud più robusto (A1-05 miniatura/catena, A1-06 id dal client, A1-07 errori del server) ===== */
+const provaClassificaErrore = (App) => {
+  const C = (err, st) => App.classificaErroreCloud(err, st);
+  eq(C({ code: "54000", message: "stageplot: troppi progetti su questo account (500): elimina quelli che non servono" }, 400), { definitivo: true, chiave: "quota" }, "501° progetto");
+  eq(C({ code: "23514", message: 'new row for relation "stageplot_projects" violates check constraint "stageplot_projects_data_max"' }, 400), { definitivo: true, chiave: "troppoGrande" }, "documento oltre 6 MB");
+  eq(C({ code: "23514", message: 'violates check constraint "stageplot_projects_venue_max"' }, 400), { definitivo: true, chiave: "planimetriaGrande" }, "planimetria oltre 16 MB");
+  eq(C({ code: "23514", message: 'violates check constraint "stageplot_projects_title_max"' }, 400), { definitivo: true, chiave: "rifiuto" }, "altro vincolo violato");
+  eq(C({ code: "", message: "Payload Too Large" }, 413), { definitivo: true, chiave: "troppoGrande" }, "413");
+  eq(C({ code: "42501", message: "new row violates row-level security policy" }, 403), { definitivo: true, chiave: "permesso" }, "permesso negato");
+  eq(C({ code: "22P02", message: "invalid input syntax" }, 400), { definitivo: true, chiave: "rifiuto" }, "dati non validi (classe 22)");
+  eq(C({ code: "23502", message: "null value" }, 400), { definitivo: true, chiave: "rifiuto" }, "not null (classe 23)");
+  eq(C({ code: "PGRST102", message: "Empty or invalid json" }, 400), { definitivo: true, chiave: "rifiuto" }, "richiesta rifiutata (4xx)");
+  /* ritentabili: rete, timeout del server, 5xx, sessione che si rinnova, troppe richieste */
+  for (const [e, st, perche] of [[{ code: "", message: "TypeError: Failed to fetch" }, 0, "rete"], [{ code: "57014", message: "canceling statement due to statement timeout" }, 500, "statement timeout"],
+    [{ code: "", message: "Bad Gateway" }, 502, "502"], [{ code: "", message: "Service Unavailable" }, 503, "503"], [{ code: "PGRST303", message: "JWT expired" }, 401, "sessione scaduta"],
+    [{ code: "", message: "Too many" }, 429, "429"], [{ code: "", message: "timeout" }, 408, "408"], [undefined, undefined, "niente"]]) eq(C(e, st).definitivo, false, "si ritenta: " + perche);
+};
+t("Salvataggio A1-07 · classificaErroreCloud: tetti, quota, permesso e richieste rifiutate sono definitivi; rete, timeout e 5xx si ritentano; mutazioni rosse", () => {
+  provaClassificaErrore(A);
+  throws(() => provaClassificaErrore(mutata('if(code==="54000" && /troppi progetti|\\b500\\b/i.test(testo)) return {definitivo:true, chiave:"quota"};', "")), undefined);
+  throws(() => provaClassificaErrore(mutata('if(/stageplot_projects_data_max/.test(testo)) return {definitivo:true, chiave:"troppoGrande"};', "")), undefined);
+  throws(() => provaClassificaErrore(mutata('if(code==="42501" || st===403)', 'if(false)')), undefined);
+  throws(() => provaClassificaErrore(mutata("if(/^2[23]/.test(code))", "if(/^2[23]|^5/.test(code))")), undefined);   /* 57014 non è un rifiuto */
+  throws(() => provaClassificaErrore(mutata("st!==401 && st!==408 && st!==425 && st!==429", "true")), undefined);   /* la sessione che si rinnova (401) non è un rifiuto */
+  throws(() => provaClassificaErrore(mutata("if(st>=400 && st<500 &&", "if(st>=400 &&")), undefined);   /* un 5xx non è un rifiuto */
+  reset();
+});
+t("Salvataggio A1-06 · uuidNuovo dà un uuid ben formato (versione 4) oppure null, mai altro", () => {
+  const u = A.uuidNuovo(); ok(u === null || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(u), "uuid ben formato: " + u);
+  ok(/b\[6\]=\(b\[6\]&15\)\|64; b\[8\]=\(b\[8\]&63\)\|128;/.test(appjs), "senza randomUUID l'uuid ripiega su getRandomValues con i bit di versione e variante");
+  ok(/typeof u==="string" && \/\^\[0-9a-f\]\{8\}/.test(appjs), "un randomUUID che non torna una stringa valida non viene usato");
+});
+const corpoSave = (src) => { const i = src.indexOf("function saveProject(onSaved, silent, lockHeld, riprese){"); return src.slice(i, src.indexOf("function apriCopia(id)", i)); };
+const provaFormaSalvataggio = (src) => {
+  const f = corpoSave(src); ok(f.length > 8000, "saveProject trovata");
+  /* A1-05 · miniatura: tempo massimo, poi si salva senza; esito unico (saved) */
+  ok(/thumbT=setTimeout\(function\(\)\{[^}]*SALVA_MINIATURA_MS[^]*?vaiConMiniatura\(null\); \}, SALVA_MINIATURA_MS\);/.test(f), "la miniatura ha un tempo massimo e scaduto salva senza");
+  ok(/genThumbnail\(\)\.then\(vaiConMiniatura, function\(\)\{ vaiConMiniatura\(null\); \}\)/.test(f), "la miniatura riuscita o fallita passa dallo stesso punto");
+  ok(/function vaiConMiniatura\(t\)\{\s*if\(saved\) return; saved=true; clearTimeout\(thumbT\);/.test(f), "una sola scrittura, e il timer si ferma");
+  /* A1-05 · guardiano della catena: armato dopo il blocco, fermato da done e ceduto a chi riparte */
+  ok(/wd=setTimeout\(function\(\)\{\s*if\(finished\) return;[^]*?fail\(uiT\("salva\.nessunaRisposta"\)\);\s*\}, SALVA_CATENA_MS\);/.test(f), "la catena ha un guardiano che chiude il tentativo come errore");
+  ok(f.indexOf("wd=setTimeout(") > f.indexOf("cloudWriteBusy=true; hasLock=true;"), "il guardiano parte dopo aver preso il blocco");
+  ok(/if\(finished\) return; finished=true; clearTimeout\(wd\);/.test(f), "done ferma il guardiano");
+  ok(/function ricorri\(riprese2\)\{ clearTimeout\(wd\); saveProject\(onSaved,silent,true,riprese2\); \}/.test(f), "chi riparte con lo stesso blocco cede il guardiano");
+  eq((f.match(/saveProject\(onSaved,silent,true/g) || []).length, 1, "nessun'altra ripartenza con il blocco oltre a ricorri (altrimenti due guardiani sullo stesso blocco)");
+  /* A1-06 · id dal client, lo stesso a ogni tentativo; chiave duplicata = riga nostra */
+  ok(/if\(_insertPendente && _insertPendente\.epoch===saveEpoch && _insertPendente\.uid===targetUserId\) newId=_insertPendente\.id;/.test(f), "l'id si riusa a ogni tentativo dello stesso documento e dello stesso account");
+  ok(/if\(newId\) riga\.id=newId;/.test(f), "l'INSERT porta l'id del client");
+  ok(/if\(wasInsert && newId && r\.error\.code==="23505"\)\{[^]*?cl\.esito==="stesso"\)\{ esitoOk\(\{data:\{id:newId, updated_at:chk\.data\.updated_at\}\}\); return; \}/.test(f), "chiave duplicata sul nostro id: riga adottata, e se è uguale è fatta");
+  ok(/cloudCurrentId=newId; setRev\(chk\.data\.updated_at\); setCloudImgSig\(null\);[^]*?ricorri\(\(riprese\|\|0\)\+1\);/.test(f), "riga adottata con contenuto diverso: da qui è un UPDATE con la sua revisione");
+  ok(/if\(wasInsert\) _insertPendente=null;/.test(f), "a INSERT riuscito l'id pendente si azzera");
+  /* A1-07 · tetti prima della rete, errori definitivi con motivo e stop */
+  ok(/if\(datiByte>SALVA_DATA_MAX\)\{ rifiutato\(\{chiave:"troppoGrande"\}/.test(f), "documento oltre il tetto: rifiutato senza chiamare il server");
+  ok(/writeImg && snapshotVenueImg && [^]*?byteUtf8\(snapshotVenueImg\)>SALVA_VENUE_MAX\)\{ rifiutato\(\{chiave:"planimetriaGrande"\}/.test(f), "planimetria oltre il tetto: stessa cosa");
+  ok(/var ce=classificaErroreCloud\(r\.error, r\.status\);\s*if\(ce\.definitivo\)\{ rifiutato\(ce, /.test(f), "l'errore del server è classificato; il definitivo non va a «riprovo da solo»");
+  ok(/done\(null,"rifiutato"\);/.test(f), "l'esito «rifiutato» arriva all'autosave");
+  ok(/window\.__cloudRifiuto=null; window\.__cloudRifiutoToast=null;/.test(f), "un salvataggio riuscito azzera il rifiuto");
+  const au = src.slice(src.indexOf("function cloudAutosaveNow(){"), src.indexOf("function scheduleCloudAutosave(){"));
+  ok(/motivo==="rifiutato"\)\{[^]*?setDocState\("rejected"\); _cloudRetryStep=0;\s*resolveCloudFlush\(false\);\s*\} else if/.test(au) && !/motivo==="rifiutato"\)\{[^]*?scheduleCloudRetry/.test(au.split("motivo===\"cestino\"")[0].split("motivo===\"rifiutato\"")[1] || ""), "l'autosave mostra «rifiutato» e NON programma un ritento");
+};
+const mutaSrc = (da, a) => { ok(appjs.split(da).length === 2, "la riga da rompere c'è una volta sola: " + da.slice(0, 60)); return appjs.replace(da, a); };
+t("Salvataggio A1-05/06/07 · forma di saveProject e dell'autosave (miniatura, guardiano, id del client, errori definitivi); mutazioni rosse", () => {
+  provaFormaSalvataggio(appjs);
+  throws(() => provaFormaSalvataggio(mutaSrc("vaiConMiniatura(null); }, SALVA_MINIATURA_MS);", "vaiConMiniatura(null); }, 1e9);")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc("thumbT=setTimeout(function(){", "thumbT=0&&setTimeout(function(){")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc("}, SALVA_CATENA_MS);", "}, 1e9);")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc("if(finished) return; finished=true; clearTimeout(wd);", "if(finished) return; finished=true;")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc("function ricorri(riprese2){ clearTimeout(wd); saveProject", "function ricorri(riprese2){ saveProject")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc("if(newId) riga.id=newId;", "")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc("_insertPendente.epoch===saveEpoch && ", "")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc('r.error.code==="23505"', 'r.error.code==="23506"')), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc('if(cl.esito==="stesso"){ esitoOk({data:{id:newId,', 'if(false){ esitoOk({data:{id:newId,')), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc("if(wasInsert) _insertPendente=null;", "")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc("if(datiByte>SALVA_DATA_MAX){", "if(false){")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc("if(ce.definitivo){ rifiutato(ce,", "if(false){ rifiutato(ce,")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc('done(null,"rifiutato");', "done(null);")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc('setDocState("rejected"); _cloudRetryStep=0;\n      resolveCloudFlush(false);', 'setDocState("rejected"); _cloudRetryStep=0;\n      resolveCloudFlush(false); scheduleCloudRetry();')), undefined);
+});
+const provaIdPendenteNelloSlot = (src) => {
+  ok(/var _ip=\(C&&typeof C\.insertPendente==="function"\)\?C\.insertPendente\(\):null; if\(_ip && !cloudId\)\{ localDoc\._local\.insertId=_ip\.id; localDoc\._local\.insertUid=_ip\.uid; \}/.test(src), "lo slot locale ricorda l'id dell'INSERT finché il progetto non è online");
+  ok(/window\.__bootInsert=\(parsed && parsed\._local && !window\.__bootCloudId && typeof parsed\._local\.insertId==="string"/.test(src), "al riavvio l'id si rilegge, solo se il documento non è già online");
+  ok(/function bumpDocumentEpoch\(\)\{[^}]*window\.__bootInsert=null;/.test(src), "un altro documento spegne l'id del precedente");
+  ok(/else if\(window\.__bootInsert && window\.__bootInsert\.uid===targetUserId\)\{[^]*?newId=window\.__bootInsert\.id;/.test(src), "il salvataggio dopo la ricarica riusa l'id dello slot, solo per lo stesso account");
+  ok(/if\(newId\) persistLocalState\(\);/.test(src), "l'id va nello slot PRIMA della richiesta");
+  ok(/insertPendente: function\(\)\{ return \(_insertPendente && _insertPendente\.epoch===\(window\.__docEpoch\|\|0\)\)/.test(src), "lo slot legge l'id solo del documento aperto");
+};
+t("Salvataggio A1-06 · l'id pendente dell'INSERT sta nello slot locale (risposta persa + scheda ricaricata = nessun doppione); mutazioni rosse", () => {
+  provaIdPendenteNelloSlot(appjs);
+  throws(() => provaIdPendenteNelloSlot(mutaSrc("localDoc._local.insertId=_ip.id; localDoc._local.insertUid=_ip.uid;", "")), undefined);
+  throws(() => provaIdPendenteNelloSlot(mutaSrc("&& !window.__bootCloudId && typeof parsed._local.insertId", "&& typeof parsed._local.insertId")), undefined);
+  throws(() => provaIdPendenteNelloSlot(mutaSrc("window.__bootInsert=null; return window.__docEpoch;", "return window.__docEpoch;")), undefined);
+  throws(() => provaIdPendenteNelloSlot(mutaSrc("window.__bootInsert && window.__bootInsert.uid===targetUserId", "window.__bootInsert")), undefined);
+  throws(() => provaIdPendenteNelloSlot(mutaSrc("if(newId) persistLocalState();", "")), undefined);
+  throws(() => provaIdPendenteNelloSlot(mutaSrc("_insertPendente && _insertPendente.epoch===(window.__docEpoch||0)) ? {id:", "_insertPendente) ? {id:")), undefined);
+});
+t("Salvataggio A1-07 · testi: ogni motivo ha il suo testo in italiano e inglese, con gli stessi segnaposto", () => {
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+  const chiavi = ["tel.salva.rifiutato", "tel.salva.rifiutatoM", "salva.nessunaRisposta", "salva.pesante", "salva.rifiuto.troppoGrande", "salva.rifiuto.planimetriaGrande", "salva.rifiuto.quota", "salva.rifiuto.permesso", "salva.rifiuto.altro"];
+  const sp = (s) => [...String(s).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
+  for (const k of chiavi) { ok(typeof it[k] === "string" && it[k].length > 8, k + " in italiano"); ok(typeof en[k] === "string", k + " in inglese"); eq(sp(en[k]), sp(it[k]), k + ": stessi segnaposto"); }
+  ok(!/riprov/i.test(it["tel.salva.rifiutato"]) && !/riprov/i.test(it["salva.rifiuto.altro"].replace("Riprovare non serve", "")), "un rifiuto non promette di riprovare");
+  for (const c of ["troppoGrande", "planimetriaGrande", "quota", "permesso", "rifiuto"]) { const v = A.testoRifiutoCloud(c, { max: 5, mb: "5.4", codice: "X" }); ok(typeof v === "string" && !/\{\w+\}/.test(v), "testo del motivo «" + c + "» senza segnaposto rimasti: " + String(v).slice(0, 50)); }
 });
 
 /* Rifiniture delle scale (22/12/2026): «ad arco» a schermo, frase delle scale nel documento tutto italiano o tutto inglese, rider coi conteggi esatti */
