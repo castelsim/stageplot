@@ -307,7 +307,7 @@ run("0102: leggi: campi del progetto e degli elementi; mai share_token, contatti
   for (const veleno of ["SEGRET", "TOKEN", "share_token", "pdfHeader", "planimetria", "contatt", "thumbnail", "MINIATURA", "TITOLO-STATO"]) {
     assert.ok(!tutto.toLowerCase().includes(veleno.toLowerCase()), "non deve uscire: " + veleno);
   }
-  assert.deepEqual(Object.keys(r.d).sort(), ["aggiornato_il", "bloccato", "id", "ok", "scene", "titolo"]);
+  assert.deepEqual(Object.keys(r.d).sort(), ["aggiornato_il", "attiva", "bloccato", "id", "ok", "scene", "titolo"]);
   assert.equal(r.d.id, pid); assert.equal(r.d.titolo, "Progetto da leggere"); assert.equal(r.d.bloccato, false);
   assert.equal(r.d.scene.length, 1);
   const sc = r.d.scene[0];
@@ -411,4 +411,28 @@ run("O1 (sessione normale): il tetto dei 500 progetti scatta (54000) e l'abilita
   assert.deepEqual(sua.d.map((x) => x.user_id), [c.uid]);
   const altra = await rest(env, q.tok, `mcp_abilitati?select=user_id&user_id=eq.${c.uid}`);
   assert.deepEqual(altra.d, [], "un account non abilitato non vede le righe degli altri");
+});
+
+/* ───────────────────────────────────────────────────────────────────────────── L1 (migrazione 0111): scena attiva */
+run("0111: leggi: `attiva` e `alternativa` escono per il titolare; forma sbagliata o scena assente → null; B non legge `attiva` del progetto di A", async () => {
+  const a = await account("mcp-s1", s); await abilita(a.uid);
+  const b = await account("mcp-s2", s); await abilita(b.uid);
+  const ka = await chiave(a), kb = await chiave(b);
+  const dati = (active) => ({ active, variants: [
+    { id: "V1", name: "Prima", state: { stage: { w: 1000, d: 800 }, items: [] } },
+    { id: "V2", name: "Seconda", state: { variante: "Piano B", stage: { w: 1000, d: 800 }, items: [] } },
+  ] });
+  const ok = await progettoDi(a.uid, "Con attiva", dati("V2"));
+  const r = (await leggi(ka.chiave, ok)).d;
+  assert.equal(r.ok, true);
+  assert.equal(r.attiva, "V2");
+  assert.equal(r.scene[1].alternativa, "Piano B");
+  assert.equal(r.scene[0].alternativa, undefined);
+  for (const brutta of ["../x", "v2", "V99", 7, null]) {
+    const p = await progettoDi(a.uid, "Attiva brutta", dati(brutta));
+    assert.equal((await leggi(ka.chiave, p)).d.attiva ?? null, null, String(brutta));
+  }
+  const dalAltro = (await leggi(kb.chiave, ok)).d;
+  assert.deepEqual(dalAltro, { ok: false, errore: "non_trovato" });
+  assert.ok(!JSON.stringify(dalAltro).includes("V2"), "B non vede la scena attiva di A");
 });
