@@ -5219,3 +5219,6 @@ button.wl-skip{background:none;border:0;padding-left:0;padding-right:0}   /* era
 .etich-sec .di-seg button{padding:5px 3px;font-size:12px}
 .etich-nota{font-size:12px;line-height:1.35;color:var(--text-2);margin:5px 0 0}
 .etich-orc{width:100%;margin-top:6px;height:30px;font-size:12px;padding:0 8px}
+
+/* MODO RENDERING (?render=1, L2a 24/12/2026): nessuna finestra, scheda o avviso sopra il disegno. */
+html[data-render] .modal, html[data-render] .wl-card, html[data-render] #fbBox, html[data-render] #updToast, html[data-render] #avvisoBrowserVecchio, html[data-render] .toast{ display:none!important; }

@@ -7234,6 +7234,7 @@ function contenutoCanonico(data,venueSig){
 /* classifica l'origine dell'evento: separa il traffico reale (prod) dallo sviluppo (localhost) nei dati */
 function analyticsEnv(h){ h=(h!=null?h:location.hostname); return /(^|\.)stageplot\.it$/.test(h)?"prod":((h==="localhost"||h==="127.0.0.1"||h==="[::1]"||!h)?"localhost":"other"); }
 function track(event, props){
+  if(window.__RENDER===true) return;
   try{ if(event==="export") exportNudgeSegna("fatto"); }catch(e){}
   if(event==="export") invitoCasaEsportato=true;   /* M2: dopo il primo export può comparire l'invito «non perdere il palco» */
   if(event==="export" && window.__pdfDaBarra && props && props.format==="pdf"){ props={format:"pdf", from:"barra"}; window.__pdfDaBarra=false; }   /* PDF partito dalla barra «palco pronto» (P2, 30/11): `from` è già nell'allowlist 0035 */   /* chi esporta ha trovato il pulsante: l'invito non serve più */
@@ -7283,6 +7284,7 @@ function usoCorpo(event,props,amb){
   return { event:nome, lang:usoLingua(amb.lingue), device:amb.mobile?"telefono":"computer", account:amb.account?"si":"no" };
 }
 function usoConta(event,props){
+  if(window.__RENDER===true) return;   /* modo rendering: nessuna misura */
   try{
     var nome=usoNome(event,props); if(!nome) return;
     var USO_API="https://vsodplqkuvnsdiikvmjb.supabase.co/functions/v1/track-landing";
@@ -7343,6 +7345,7 @@ function erroreCorpo(tipo,amb){
   return { event:"errore", tipo:tipo, build:b, browser:a.browser, os:a.os };
 }
 function erroreConta(tipo){
+  if(window.__RENDER===true) return;
   try{
     var vistiMem=(window.__erroriVisti=window.__erroriVisti||{});
     var chiave="sp_err_"+tipo, visto=!!vistiMem[tipo];
@@ -51775,6 +51778,11 @@ function exportSicurezzaSito(){
     return true;
   }).catch(function(e){ info.className="mstatus err"; info.textContent=uiT("esporta.errore",{msg:(e&&e.message||e)}); return false; });
 }
+/* IL PDF DELL'EDITOR, UNA VOLTA SOLA (24/12/2026, L2a): exportPdf (bottone) e il modo rendering (?render=1) costruiscono il documento e il nome
+   file da qui. foglio = "palco" per la sola pagina «Palco». Restituisce Promise {doc, nome}; non salva niente. */
+function pdfCostruisciDoc(paperKey, N, orient, header, foglio){
+  return buildPdfDoc(paperKey, N, orient, header, foglio).then(function(doc){ return {doc:doc, nome:nomeFilePdf(paperKey, N, orient)}; });
+}
 function exportPdf(paperKey, scaleSel, orient, header){
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return Promise.resolve(false); }   /* editor «Crea elemento» aperto: lo stato vivo è il palco temporaneo: niente export */
   var info=document.getElementById("pdfInfo");
@@ -51792,8 +51800,9 @@ function exportPdf(paperKey, scaleSel, orient, header){
   /* Restituisce la promessa: è l'UNICO modo per sapere quando l'export è davvero finito. Il bottone
      si riaccendeva a cronometro (2500 ms fissi) e su un progetto pesante tornava cliccabile mentre
      svg2pdf era ancora sul main thread — due clic, due file, due passate. */
-  return buildPdfDoc(paperKey, N, orient, header).then(function(doc){
-    pdfSave(doc, nomeFilePdf(paperKey, N, orient));
+  return pdfCostruisciDoc(paperKey, N, orient, header).then(function(r){
+    var doc=r.doc;
+    pdfSave(doc, r.nome);
     if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
     /* dire la verità a valle: il ritaglio e le pagine non disegnate non devono sparire dietro un "✓" */
     var _avvisi=[];
@@ -51945,8 +51954,13 @@ function exportPng(fatto){
   }
   return exportPngCorpo(fine);
 }
-function exportPngCorpo(fine){
-  var PX=4000;
+/* IL DISEGNO DEL PNG, UNA VOLTA SOLA (24/12/2026, L2a): lo usano il bottone «PNG» dell'editor (exportPngCorpo) e il modo rendering
+   (window.__stageplotRender, ?render=1): stesse funzioni, stesso pixel. Restituisce una Promise {c: canvas, pxW, pxH}; non scarica,
+   non condivide, non mostra niente. opz.latoMaxPx = lato lungo in pixel (di serie 4000, come l'editor).
+   A CALLBACK, non Promise: il bottone deve chiudere l'attesa nello stesso istante in cui la Image risponde (test «il PNG dichiara l'attesa»):
+   onOk({c: canvas, pxW, pxH}) a disegno finito, onErr(errore) se l'immagine non si carica o il canvas esplode. */
+function pngCostruisci(opz, onOk, onErr){
+  var PX=(opz && opz.latoMaxPx>0) ? Math.round(opz.latoMaxPx) : 4000;
   var vbP=pngVbCentrato(), vbBase=vbP, riga=pngRigaVersione(), intest=pngIntestazione();   /* il palco al centro dell'immagine; con la planimetria accesa il riquadro si allarga attorno al palco, simmetrico */
   vbP=pngVbConRiga(vbP, riga, intest);   /* con la versione e/o l'intestazione: fascia sopra e sotto, centro invariato */
   var dimP=vbP;   /* le proporzioni del riquadro disegnato (area + scritte del palco + pianta), non della sola area */
@@ -51970,14 +51984,25 @@ function exportPngCorpo(fine){
   var img=new Image();
   img.onload=function(){
     URL.revokeObjectURL(url);
-    /* finally: se il canvas esplode (memoria, tainted) l'attesa deve chiudersi lo stesso, altrimenti
-       il bottone resta spento per sempre e l'app sembra rotta senza dire perché. */
-    var _share=false;
+    var r;
     try{
       var c=document.createElement("canvas"); c.width=pxW; c.height=pxH;
       var ctx=c.getContext("2d");
       ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,pxW,pxH);
       ctx.drawImage(img,0,0,pxW,pxH);
+      r={c:c, pxW:pxW, pxH:pxH};
+    }catch(e){ onErr(e); return; }   /* canvas che esplode (memoria, tainted): chi chiama chiude la sua attesa */
+    onOk(r);
+  };
+  img.onerror=function(){ URL.revokeObjectURL(url); onErr(new Error("png")); };
+  img.src=url;
+}
+function exportPngCorpo(fine){
+  pngCostruisci(null, function(r){
+    /* finally: se il canvas esplode (memoria, tainted) l'attesa deve chiudersi lo stesso, altrimenti
+       il bottone resta spento per sempre e l'app sembra rotta senza dire perché. */
+    var _share=false, c=r.c;
+    try{
       var _pngNome=nomeConStato(fileName()+".png");   /* audit L-01: nome canonico (= titolo progetto, come i PDF), non il legacy state.nome */
       function scarica(){
         var a=document.createElement("a");
@@ -52002,9 +52027,7 @@ function exportPngCorpo(fine){
     }
     finally{ if(!_share) fine(); }
     if(!_share) maybeLoginNudge();
-  };
-  img.onerror=function(){ URL.revokeObjectURL(url); fine(); try{ erroreConta("png"); }catch(_e){} showToast("PNG non generato: riprova.","err"); };
-  img.src=url;
+  }, function(){ fine(); try{ erroreConta("png"); }catch(_e){} showToast("PNG non generato: riprova.","err"); });
   return true;
 }
 /* Miniatura JPEG per l'anteprima in consulenza: SOLO il palco (perimetro/moduli),
@@ -57163,4 +57186,67 @@ function maybeAskStageSize(explicit){
   });
 })();
 /* A6-01 (22/12/2026): ultima riga dell'ultimo blocco. Lo script «browser vecchi» in testa alla pagina la aspetta: se manca dopo il caricamento mostra l'avviso. */
+/* ===== MODO RENDERING (24/12/2026, L2a del blocco «cartellina dal telefono») =====
+   Con ?render=1 (vedi lo script in testa alla pagina) un Chromium headless apre /app/?render=1, passa un documento in memoria e
+   ottiene lo stesso PNG o la stessa pagina «Palco» del PDF dell'editor: pngCostruisci e pdfCostruisciDoc sono le funzioni del bottone,
+   non copie. Niente login, niente salvataggio, niente rete verso altri siti. Senza ?render=1 questa funzione NON esiste.
+   window.__stageplotRender(doc, opzioni) → Promise<{ok, formato, base64, nome_file, larghezza_px, altezza_px, avvisi[]}> | {ok:false, errore}
+   opzioni = {documento:"stageplot", scena: indice|id, formato:"png"|"pdf", etichette:"strumento"|"persona"|"entrambi",
+              evento:{titolo, luogo, evDate, evTime}, lato_max_px, pdf:{carta, scala, orientamento, intestazione}}   (PDF: di serie le impostazioni del pannello Esporta) */
+if(window.__RENDER===true){
+  (function(){
+    function b64DaBlob(bl){ return new Promise(function(ok, ko){ var fr=new FileReader(); fr.onload=function(){ var d=String(fr.result||""); ok(d.slice(d.indexOf(",")+1)); }; fr.onerror=function(){ ko(new Error("lettura")); }; fr.readAsDataURL(bl); }); }
+    function scenaApri(sc){
+      var v=null, i;
+      if(sc==null) v=activeVarObj();
+      else if(typeof sc==="number") v=VARIANTS[sc]||null;
+      else { for(i=0;i<VARIANTS.length;i++){ if(String(VARIANTS[i].id)===String(sc)) v=VARIANTS[i]; } }
+      if(!v||!v.state) throw new Error("scena non trovata");
+      activeVar=v.id; state=v.state; delete state._v; reattachVenueImg(state, v.id);
+      try{ recalcStageBBox(); }catch(e){}
+    }
+    function evento(ev){
+      if(!ev||typeof ev!=="object") return;
+      ["titolo","luogo","evDate","evTime"].forEach(function(k){ if(typeof ev[k]==="string") state[k]=ev[k]; });
+    }
+    window.__stageplotRender=function(doc, opz){
+      opz=opz||{};
+      return Promise.resolve().then(function(){
+        if(!doc||typeof doc!=="object") throw new Error("documento non valido");
+        if((opz.documento||"stageplot")!=="stageplot") throw new Error("documento non supportato: "+opz.documento);
+        var formato=opz.formato==="pdf"?"pdf":"png";
+        loadDoc(doc);
+        scenaApri(opz.scena);
+        if(opz.etichette==="persona"||opz.etichette==="entrambi") state.etichette=opz.etichette; else if(opz.etichette==="strumento") delete state.etichette;
+        evento(opz.evento);
+        render();   /* come l'editor dopo ogni apertura: il disegno dell'editor calcola cose (es. etichette spostate per non sovrapporsi) che l'export poi riusa */
+        var avvisi=[];
+        if(formato==="png"){
+          /* icons-pro.js (icone realistiche) arriva a richiesta: senza aspettarla il PNG uscirebbe col disegno generico (il PDF la aspetta già, buildPdfDoc) */
+          return piediEsportaAttendi().then(function(){ return (typeof proEsportaAttendi==="function") ? proEsportaAttendi() : null; }).then(function(){ return new Promise(function(ok, ko){ pngCostruisci({latoMaxPx:opz.lato_max_px}, ok, ko); }); }).then(function(r){
+            return new Promise(function(ok, ko){ r.c.toBlob(function(bl){ bl ? ok(bl) : ko(new Error("png vuoto")); }, "image/png"); }).then(b64DaBlob).then(function(b64){
+              return {ok:true, formato:"png", base64:b64, nome_file:nomeConStato(fileName()+".png"), larghezza_px:r.pxW, altezza_px:r.pxH, avvisi:avvisi};
+            });
+          });
+        }
+        var q=opz.pdf||{}, el=function(id){ return document.getElementById(id); };
+        var paper=q.carta||(el("pdfPaper")&&el("pdfPaper").value)||"a4", header=(typeof q.intestazione==="string")?q.intestazione:((el("pdfHeader")&&el("pdfHeader").value)||"");
+        var sel=q.scala?String(q.scala):pdfScaleValue(), orient=q.orientamento||pdfOrientValue(paper, sel, header);
+        var N=resolveScale(paper, sel, orient, cartHFor(header, paper, orient));
+        if(!N) throw new Error("il palco non entra nel foglio scelto");
+        if(pdfStageBox(N, paper, orient, cartHFor(header, paper, orient)).cropped) avvisi.push("stampata solo la parte centrale che ci sta nel foglio");
+        return pdfCostruisciDoc(paper, N, orient, header, "palco").then(function(r){
+          if(r.doc.__viewFails && r.doc.__viewFails.length) avvisi.push("pagine non disegnate: "+r.doc.__viewFails.join(", "));
+          var d=r.doc.output("datauristring"), pg=r.doc.internal.pageSize;
+          return {ok:true, formato:"pdf", base64:d.slice(d.indexOf("base64,")+7), nome_file:nomeConStato(r.nome), larghezza_px:Math.round(pg.getWidth()), altezza_px:Math.round(pg.getHeight()), pagine:r.doc.internal.getNumberOfPages(), avvisi:avvisi};
+        });
+      }).catch(function(e){ return {ok:false, errore:String(e&&e.message||e||"errore")}; });
+    };
+    function pronto(){
+      var f=(document.fonts&&document.fonts.ready)?document.fonts.ready:Promise.resolve();
+      f.then(function(){ return (typeof piediEsportaAttendi==="function")?piediEsportaAttendi().catch(function(){}):null; }).then(function(){ window.__stageplotRenderPronto=true; }, function(){ window.__stageplotRenderPronto=true; });
+    }
+    if(document.readyState==="complete") pronto(); else addEventListener("load", pronto);
+  })();
+}
 try{ window.__appPronta=true; }catch(e){}

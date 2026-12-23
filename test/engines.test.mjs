@@ -16360,7 +16360,7 @@ t("Esporta dice se il progetto è cambiato dopo l'ultimo PDF", () => {
   ok(/nessuna modifica dopo/.test(A.pdfUltimoTesto(riaperto)), "riaprire il progetto non è una modifica: " + A.pdfUltimoTesto(riaperto));
   A.state.items[0].x += 50;
   ok(/^Modificato dopo l'ultimo PDF/.test(A.pdfUltimoTesto(A.state)), "spostato un elemento, la nota deve dirlo");
-  ok(/pdfSave\(doc, nomeFilePdf\(paperKey, N, orient\)\);\s*if\(typeof segnaPdfEsportato==="function"\) segnaPdfEsportato\(\);/.test(appjs), "l'export riuscito deve lasciare la nota");
+  ok(/pdfSave\(doc, r\.nome\);\s*if\(typeof segnaPdfEsportato==="function"\) segnaPdfEsportato\(\);/.test(appjs), "l'export riuscito deve lasciare la nota");
   ok(/renderFuoriPalco\(\);\s*(?:renderCoroMuto\(\);\s*)?renderPdfUltimo\(\);/.test(appjs), "la nota va mostrata all'apertura di Esporta");   /* 29/09: fra i due c'è l'avviso del coro */
 });
 /* Revisione 25/09: il PDF «solo palco» lasciava fuori la channel list senza dirlo. */
@@ -22506,7 +22506,8 @@ t("Nome del file: «Titolo - vN del GG-MM-AAAA - A3 orizz 1-50.pdf», uguale al 
 });
 t("Nome del file e piè di pagina: l'export e ogni pagina usano la versione", () => {
   const exp = appjs.slice(appjs.indexOf("function exportPdf("), appjs.indexOf("function exportPdf(") + 3500);
-  ok(/pdfSave\(doc, nomeFilePdf\(paperKey, N, orient\)\);/.test(exp), "exportPdf salva col nome nuovo");
+  ok(/pdfSave\(doc, r\.nome\);/.test(exp), "exportPdf salva col nome nuovo");
+  ok(/function pdfCostruisciDoc[\s\S]{0,300}nome:nomeFilePdf\(paperKey, N, orient\)/.test(appjs), "e il nome nuovo nasce in pdfCostruisciDoc (stesso per il modo rendering)");
   const sei = appjs.slice(appjs.indexOf("function setEventInputs"), appjs.indexOf("function setEventInputs") + 1200);
   ok(/pdfNomeFileTesto\(\)/.test(sei), "e la promessa «Il file uscirà come…» dice lo stesso nome");
   eq(A.pdfNomeFileTesto(), "stage-plot.pdf", "nel sandbox (senza finestra) ricade sul nome di prima");
@@ -36898,7 +36899,7 @@ t("Stato del documento: nome del file (PDF con e senza versione, PNG, zip); senz
   eq(A.pdfNomeFileTesto(), "stage-plot-bibione-definitivo.pdf", "la promessa «Il file uscirà come…»");
   A.state.versione = 3; eq(A.pacchettoNomeFile("channel list", { data: "20261112", versione: 3, stato: A.statoDocEtichetta(), nome: "Bibione" }), "20261112 v3 Definitivo channel list Bibione", "zip");
   eq(A.pacchettoNomeFile("channel list", { data: "20261112", versione: 3, nome: "Bibione" }), "20261112 v3 channel list Bibione", "zip senza stato: come prima");
-  ok(/pdfSave\(doc, nomeFilePdf\(paperKey, N, orient\)\)/.test(appjs) && /function pdfSave\(doc, name\)\{ name=nomeConStato\(name\)/.test(appjs), "ogni PDF passa da pdfSave col suffisso");
+  ok(/pdfSave\(doc, r\.nome\)/.test(appjs) && /nome:nomeFilePdf\(paperKey, N, orient\)/.test(appjs) && /function pdfSave\(doc, name\)\{ name=nomeConStato\(name\)/.test(appjs), "ogni PDF passa da pdfSave col suffisso");
   ok(/var _pngNome=nomeConStato\(fileName\(\)\+"\.png"\)/.test(appjs), "il PNG");
   ok(/stato: statoDocEtichetta\(\)/.test(appjs), "e le opzioni del pacchetto");
   reset();
@@ -42106,7 +42107,7 @@ t("PNG solo palco: niente cavi, pallini, legenda, uscita multicore né elettrico
   ok(png.indexOf('id="layItems"') >= 0 || /data-id="/.test(png), "gli elementi del palco restano");
   eq(png, A.stageSceneSvg(null, { focus: "clean" }), "uguale alla scena «pulita» del PDF del palco (senza zone mic)");
   eq([A.state.cab.on, A.state.elec.on], [true, true], "i motori restano accesi: cambia solo il PNG");
-  ok(/function exportPngCorpo[\s\S]{0,800}pngSceneSvg\(vbP\)/.test(appjs), "exportPngCorpo usa pngSceneSvg");
+  ok(/function pngCostruisci[\s\S]{0,1200}pngSceneSvg\(vbP\)/.test(appjs) && /function exportPngCorpo[\s\S]{0,200}pngCostruisci\(null,/.test(appjs), "exportPngCorpo disegna con pngCostruisci, che usa pngSceneSvg");
   reset();
 });
 
@@ -52739,6 +52740,81 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
   ok(A.saveVersion("Senza planimetria", true) === true);
   eq(punti().map((v) => v.name), ["Senza planimetria", "Con planimetria del cloud"], "planimetria del cloud diversa: due punti");
 }));
+
+/* ---- MODO RENDERING (?render=1, L2a del blocco «cartellina dal telefono», 24/12/2026) ----
+   Un Chromium headless apre /app/?render=1 e chiede PNG/PDF identici a quelli dell'editor. Qui: lo script iniziale fa davvero ciò che promette
+   (eseguito in un vm con location.search finto), i punti dell'app che salvano, misurano o registrano il service worker sono chiusi dietro
+   window.__RENDER, e il disegno è UNO solo (pngCostruisci / pdfCostruisciDoc, usate dal bottone e dal modo rendering).
+   La prova nel browser vero (pixel per pixel, nessuna rete) è test/e2e-render/banco.mjs. */
+{
+  const shell = leggiShell();
+  const iniz = shell.indexOf("MODO RENDERING (24/12/2026");
+  const fineScript = iniz < 0 ? -1 : shell.indexOf("</script>", iniz);
+  const testoEarly = iniz < 0 ? "" : shell.slice(shell.lastIndexOf("<script>", iniz) + 8, fineScript);
+  /* esegue lo script iniziale con una «finestra» finta; spia = localStorage vero (se qualcuno lo tocca, conta) */
+  const provaEarly = (search) => {
+    const spia = { n: 0, getItem() { spia.n++; return null; }, setItem() { spia.n++; }, removeItem() { spia.n++; }, clear() { spia.n++; } };
+    const attr = {}, w = { location: { search }, localStorage: spia, sessionStorage: { ...spia }, document: { documentElement: { setAttribute: (k, v) => { attr[k] = v; } } } };
+    w.window = w; vm.createContext(w); vm.runInContext(testoEarly, w);
+    return { w, spia, attr };
+  };
+  t("modo rendering: lo script iniziale c'è, è il primo della pagina e definisce storage, supabase e __RENDER", () => {
+    if (iniz < 0) throw new Error("manca lo script «MODO RENDERING» in testa alla pagina");
+    if (!(iniz < shell.indexOf("anti-clickjacking"))) throw new Error("deve girare PRIMA di ogni altro script");
+    const iApp = shell.indexOf("/app.js"); if (iApp < 0 || !(iniz < iApp)) throw new Error("deve girare prima di app.js");
+    for (const k of ["localStorage", "sessionStorage", "supabase"]) if (!new RegExp('defineProperty\\(window,"' + k + '"').test(testoEarly)) throw new Error("non ridefinisce window." + k);
+    if (!/window\.__RENDER=true/.test(testoEarly)) throw new Error("non imposta __RENDER");
+  });
+  t("modo rendering: con ?render=1 lo storage è in memoria (il vero non si tocca) e Supabase non nasce", () => {
+    const { w, spia, attr } = provaEarly("?render=1");
+    eq(w.__RENDER, true);
+    eq(attr["data-render"], "1");
+    w.localStorage.setItem("x", "1"); w.sessionStorage.setItem("y", "2"); w.localStorage.getItem("x");
+    eq(spia.n, 0, "il localStorage vero è stato toccato");
+    eq(w.localStorage.getItem("x"), "1"); eq(w.localStorage.getItem("mai-scritta"), null);
+    eq(w.localStorage.getItem("sp_onboarded"), "1");   // benvenuto e suggerimenti «già visti», in memoria
+    w.supabase = { createClient() {} }; eq(w.supabase, undefined, "window.supabase deve restare vuoto");
+  });
+  t("modo rendering: senza ?render=1 lo script non cambia niente (editor di sempre)", () => {
+    for (const q of ["", "?view=abc", "?render=0", "?xrender=1", "?render=10", "?p=1&render=2"]) {
+      const { w, spia, attr } = provaEarly(q);
+      eq(w.__RENDER, undefined, q); eq(attr["data-render"], undefined, q);
+      w.localStorage.setItem("x", "1"); eq(spia.n, 1, "con «" + q + "» il localStorage deve restare quello vero");
+      w.supabase = 5; eq(w.supabase, 5, q);
+    }
+    eq(provaEarly("?a=1&render=1&b=2").w.__RENDER, true); eq(provaEarly("?render=1").w.__RENDER, true);
+  });
+  t("modo rendering: service worker, misure, errori e avvisi chiusi dietro __RENDER", () => {
+    if (!/if \("serviceWorker" in navigator && window\.__RENDER!==true\)/.test(shell)) throw new Error("la registrazione del service worker non è chiusa");
+    for (const fn of ["track(event, props)", "usoConta(event,props)", "erroreConta(tipo)"]) {
+      const i = appjs.indexOf("function " + fn + "{"); if (i < 0) throw new Error("manca " + fn);
+      if (!/^\s*if\(window\.__RENDER===true\) return;/.test(appjs.slice(i + fn.length + 10, i + fn.length + 60))) throw new Error(fn + ": non esce subito in modo rendering");
+    }
+    if (!/if\(window\.__RENDER===true\) return;\s*\/\* modo rendering: nessun avviso a video/.test(shell)) throw new Error("l'avviso degli errori imprevisti non è chiuso");
+    if (!/if\(banda\|\|pronta\|\|window\.__RENDER===true\) return;/.test(shell)) throw new Error("l'avviso «browser vecchio» non è chiuso");
+  });
+  t("modo rendering: __stageplotRender esiste solo dentro if(window.__RENDER===true) e usa le funzioni dell'editor", () => {
+    const def = [...appjs.matchAll(/window\.__stageplotRender\s*=/g)];
+    eq(def.length, 1, "una sola definizione");
+    const i = appjs.indexOf("if(window.__RENDER===true){\n  (function(){\n    function b64DaBlob");
+    if (i < 0 || !(i < def[0].index)) throw new Error("la definizione non sta dentro if(window.__RENDER===true)");
+    const corpo = appjs.slice(i, i + 9000);
+    for (const f of ["pngCostruisci(", "pdfCostruisciDoc(", "nomeConStato(", "loadDoc(doc)", "piediEsportaAttendi()", "proEsportaAttendi"]) if (!corpo.includes(f)) throw new Error("il modo rendering non chiama " + f);
+    if (!/return \{ok:false, errore:/.test(corpo)) throw new Error("manca la risposta {ok:false, errore}");
+  });
+  t("modo rendering: il bottone PNG e il bottone PDF usano le stesse funzioni (niente copie del disegno)", () => {
+    const png = appjs.slice(appjs.indexOf("function exportPngCorpo(fine){"), appjs.indexOf("function exportPngCorpo(fine){") + 600);
+    if (!png.includes("pngCostruisci(null,")) throw new Error("exportPngCorpo non passa da pngCostruisci");
+    const pdf = appjs.slice(appjs.indexOf("function exportPdf(paperKey"), appjs.indexOf("function exportPdf(paperKey") + 4500);
+    if (!pdf.includes("pdfCostruisciDoc(paperKey, N, orient, header)")) throw new Error("exportPdf non passa da pdfCostruisciDoc");
+    eq(typeof A.pngCostruisci, "function"); eq(typeof A.pdfCostruisciDoc, "function");
+    // il canvas del PNG nasce in un solo posto: pngCostruisci (exportPngCorpo scarica/condivide e basta)
+    const corpoPng = appjs.slice(appjs.indexOf("function exportPngCorpo(fine){"), appjs.indexOf("/* Miniatura JPEG per l'anteprima"));
+    if (/drawImage|createElement\("canvas"\)\s*;\s*c\.width/.test(corpoPng)) throw new Error("exportPngCorpo disegna da sola: deve usare pngCostruisci");
+    const costr = appjs.slice(appjs.indexOf("function pngCostruisci(opz, onOk, onErr){"), appjs.indexOf("function exportPngCorpo(fine){"));
+    eq((costr.match(/ctx\.drawImage\(img,0,0,pxW,pxH\)/g) || []).length, 1, "il disegno su canvas del PNG deve stare in pngCostruisci, una volta");
+  });
+}
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
