@@ -693,6 +693,97 @@ t("riepilogo a nulla selezionato: persone, sedie, leggii, pedane, palco; solo i 
   ok(/uiT\("riep\.musicisti",\{n:P\}\)/.test(appjs) && /uiT\("riep\.sedie"\)/.test(appjs) && /uiT\("riep\.leggii"\)/.test(appjs) && /uiT\("riep\.pedane",\{n:tp\}\)/.test(appjs) && /uiT\("riep\.palco"\)/.test(appjs), "le etichette del riepilogo passano da I18N, non sono scritte fisse");
   ok(/<div id="riepSec"/.test(leggiShell()) && !/body:not\(\.f-liste\)[^{]*#riepSec/.test(stylesCss), "e non lo nasconde nessuna funzione spenta");
 });
+t("conteggi in testa all'anteprima di stampa: una fonte sola con Stato e cartiglio, esatti per tipo, solo schermo (23/12)", () => {
+  reset();
+  eq(A.conteggiAnteprimaTesto(), "", "palco vuoto: nessuna riga");
+  add("sedia", 100, 100); add("leggio", 200, 100);
+  eq(A.conteggiAnteprimaTesto(), "1 sedia \u00b7 1 leggio", "numeri a mano, singolare: una sedia e un leggio (non «1 sedie», «1 leggii»)");
+  add("sedia", 300, 100);
+  ok(/^2 sedie \u00b7 1 leggio$/.test(A.conteggiAnteprimaTesto()), "due sedie: plurale");
+  reset();
+  add("violapost", 300, 300); add("musChitClassica", 500, 300); add("vlnpost", 700, 300, { doppia: true });
+  add("sedia", 300, 500); add("leggio", 520, 500); add("pedana", 700, 500, { w: 400, d: 200, h: 60 });
+  const C = A.conteggiEsatti(), acc = A.countAccessori(), mus = A.musicistiFamiglie(A.state.items).tot;
+  eq(C.musicisti, mus, "musicisti = musicistiFamiglie (la stessa del Controllo)");
+  eq(C.sedie, acc.sedie, "sedie = countAccessori (la stessa dello Stato)");
+  eq(C.leggii, acc.leggii, "leggii = countAccessori");
+  const testo = A.conteggiAnteprimaTesto();
+  const num = (re) => { const m = re.exec(testo); return m ? +m[1] : 0; };
+  eq(num(/(\d+) musicist/), mus, "la riga dice i musicisti esatti: " + testo);
+  eq(num(/(\d+) sedie/), acc.sedie, "la riga dice le sedie esatte");
+  eq(num(/(\d+) leggii/), acc.leggii, "la riga dice i leggii esatti");
+  /* il cartiglio del PDF conta con la sua formula (pdfTotals): i numeri devono coincidere */
+  const tot = A.pdfTotals({ tecnici: false, canali: false });
+  const dalPdf = (re) => { const m = tot.map((x) => re.exec(x)).find(Boolean); return m ? +m[1] : 0; };
+  eq(dalPdf(/^(\d+) sedut[ae]$/), num(/(\d+) sedie/), "PDF e anteprima: stesse sedute");
+  eq(dalPdf(/^(\d+) leggi[io]$/), num(/(\d+) leggii/), "PDF e anteprima: stessi leggii");
+  eq(dalPdf(/^(\d+) pedan[ae]/), num(/(\d+) pedan/), "PDF e anteprima: stesse pedane");
+  eq(num(/(\d+) pedan/), 1, "una pedana");
+  /* i gradini non sono pedane: due gradini di alzate diverse non fanno salire il conto */
+  const prima = num(/(\d+) pedan/);
+  add("pedana", 100, 100, { w: 100, d: 30, h: 15 }); add("pedana", 100, 130, { w: 100, d: 30, h: 30 });
+  const dopo = /(\d+) pedan/.exec(A.conteggiAnteprimaTesto()); eq(dopo ? +dopo[1] : 0, dalPdf2(), "gradini: anteprima e cartiglio dicono lo stesso");
+  function dalPdf2() { const m = A.pdfTotals({ tecnici: false, canali: false }).map((x) => /^(\d+) pedan[ae]/.exec(x)).find(Boolean); return m ? +m[1] : 0; }
+  ok(dopo ? +dopo[1] === prima : true, "i due gradini non diventano pedane");
+  /* cablaggio: la riga sta sopra l'anteprima, si ridisegna con essa e non entra in nessun PDF */
+  const html = leggiShell();
+  ok(/id="pdfConteggi"[^>]*hidden><\/div>\s*<div id="pdfPreview"/.test(html), "la riga sta subito sopra l'anteprima, nascosta finché è vuota");
+  ok(/pdfRenderRiga\(\); pdfRenderConteggi\(\);/.test(appjs), "si ridisegna insieme alla riga di riepilogo");
+  eq((appjs.match(/conteggiAnteprimaTesto\(/g) || []).length, 2, "conteggiAnteprimaTesto: solo la definizione e la riga dell'Esporta (mai nel PDF)");
+});
+t("I miei modelli: salva palco e organico senza dati dell'evento, copia profonda, tetti, «Nuovo» li mostra (23/12)", () => {
+  reset();
+  eq(A.modelloMioDaStato("", { items: [{ type: "sedia" }] }).motivo, "nome", "serve un nome");
+  eq(A.modelloMioDaStato("X", { items: [] }).motivo, "vuoto", "palco vuoto: niente modello");
+  const grande = { stage: { w: 1200, d: 800 }, items: [{ type: "sedia", nota: "x".repeat(200000) }] };
+  eq(A.modelloMioDaStato("X", grande).motivo, "troppo", "oltre 150 KB: rifiutato");
+  add("violapost", 300, 300); add("sedia", 500, 300);
+  A.state.titolo = "Concerto Prova"; A.state.luogo = "Teatro Prova"; A.state.scaletta = [{ t: "brano" }]; A.state.contacts = [{ n: "Persona" }];
+  const r = A.modelloMioDaStato("  Il   mio  palco ", A.state, 1000);
+  ok(r.ok, "salvato"); eq(r.modello.nome, "Il mio palco", "nome pulito (spazi doppi tolti)");
+  eq(Object.keys(r.modello.stato).sort(), ["items", "stage"], "SOLO palco e elementi: niente titolo, luogo, scaletta, contatti");
+  ok(!/Concerto Prova|Teatro Prova|Persona|brano/.test(JSON.stringify(r.modello)), "nessun dato dell'evento dentro il modello");
+  A.state.items[0].x = 9999; eq(r.modello.stato.items[0].x !== 9999, true, "copia profonda: cambiare il progetto non cambia il modello");
+  eq(A.modelloMioDaStato("a".repeat(80), A.state, 1).modello.nome.length, 40, "nome al massimo 40 caratteri");
+  /* rilettura Opus 23/12: i nomi di chi suona (etichette «Persona») non entrano nel modello; tetto sul totale della chiave */
+  A.state.items[0].persona = "Nome Segreto Prova";
+  const rp = A.modelloMioDaStato("Con nomi", A.state, 5);
+  ok(rp.ok && !/Nome Segreto Prova|persona/.test(JSON.stringify(rp.modello)), "nessun nome di persona nel modello salvato");
+  eq(A.state.items[0].persona, "Nome Segreto Prova", "e il progetto in lavoro li conserva");
+  const mezzo = { stage: { w: 1200, d: 800 }, items: [{ type: "sedia", x: 1, y: 1, nota: "x".repeat(140000) }] };
+  let lt = [];
+  for (let k = 0; k < 8; k++) lt = A.modelloMioAggiungi(lt, A.modelloMioDaStato("Grande " + k, mezzo, 100 + k).modello);
+  ok(JSON.stringify(lt).length <= 600000, "il totale resta entro 600 KB (" + JSON.stringify(lt).length + ")");
+  eq(lt[0].nome, "Grande 7", "l'ultimo salvato c'è sempre: cadono i più vecchi");
+  /* elenco: stesso nome = aggiorna; tetto di 12 */
+  let l = A.modelloMioAggiungi([], r.modello);
+  l = A.modelloMioAggiungi(l, A.modelloMioDaStato("IL MIO PALCO", A.state, 2000).modello);
+  eq(l.length, 1, "stesso nome (maiuscole a parte) lo aggiorna, non lo duplica");
+  for (let i = 0; i < 20; i++) l = A.modelloMioAggiungi(l, A.modelloMioDaStato("M" + i, A.state, 3000 + i).modello);
+  eq(l.length, 12, "al massimo 12 modelli; i più vecchi escono");
+  eq(l[0].nome, "M19", "l'ultimo salvato è il primo");
+  /* progetto nuovo dal modello */
+  const n = A.modelloMioNuovoStato(r.modello);
+  eq([n.titolo, n.luogo, n.inputs.length, n.outputs.length], ["", "", 0, 0], "il progetto nuovo non porta titolo, luogo né liste");
+  eq(n.items.length, r.modello.stato.items.length, "porta tutti gli elementi");
+  n.items[0].x = 1; ok(r.modello.stato.items[0].x !== 1, "e sono copie: il modello resta com'era");
+  /* memoria del dispositivo */
+  const mem = {}; const vecchia = A.localStorage;
+  A.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
+  try {
+    eq(A.modelliMieiLeggi(), [], "all'inizio nessuno");
+    reset(); add("sedia", 300, 300); eq(A.modelloMioSalva("Uno").ok, true, "salva"); eq(A.modelliMieiLeggi().map((m) => m.nome), ["Uno"], "riletto dalla memoria");
+    const chiave = Object.keys(mem).find((k) => /_miei_modelli$/.test(k)); ok(!!chiave, "chiave dei modelli nella memoria"); mem[chiave] = "{non json"; eq(A.modelliMieiLeggi(), [], "memoria rovinata: elenco vuoto, nessun errore");
+    A.localStorage.setItem(chiave, JSON.stringify([{ id: "x", nome: "Buono", stato: { items: [] } }, { id: 5 }, null]));
+    eq(A.modelliMieiLeggi().map((m) => m.nome), ["Buono"], "voci malformate scartate");
+  } finally { A.localStorage = vecchia; }
+  /* interfaccia: la finestra Nuovo si apre se ci sono modelli suoi, anche coi modelli di serie spenti */
+  const html = leggiShell();
+  ok(/id="mpMieiBox" hidden>[\s\S]*id="mpMiei"[\s\S]*id="mpStdBox"/.test(html), "sezione «I miei modelli» sopra quella di serie");
+  ok(/window\.openNewDialog=function\(\)\{ var l=riempiMiei\(\); if\(modelliAttivi\(\) \|\| l\.length\) window\.openModelPicker\(\)/.test(appjs), "Nuovo mostra la finestra se ci sono modelli personali");
+  ok(/fnEntry\("Salva come mio modello"/.test(appjs), "voce nel menu");
+  ok(/beginNewDocument\(modelloMioNuovoStato\(m\)/.test(appjs), "il progetto nuovo passa dal punto unico (funzioni avanzate spente, M-118)");
+});
 t("etichette strumento / persona / entrambi: di serie solo strumento, una sola regola per schermo, PDF, PNG e link, il link non mostra mai nomi se non scelti (23/12)", () => {
   reset();
   const v = add("vlnpost", 300, 300), sx = add("sedia", 500, 300), b = add("batteria", 700, 300);
@@ -23394,7 +23485,7 @@ t("modelli spenti: il primo avvio apre «Quanto è grande il tuo palco?», non i
 t("modelli spenti: «Nuovo» non apre #modelPicker ma fa «Palco vuoto»", () => {
   const i = appjs.indexOf("window.openModelPicker=function");
   const f = appjs.slice(i, i + 700);
-  ok(/window\.openNewDialog=function\(\)\{ if\(modelliAttivi\(\)\) window\.openModelPicker\(\); else if\(window\.proxyClick\) window\.proxyClick\("bNew"\); \};/.test(f), "openNewDialog: spenti → proxyClick('bNew'), come #mpEmpty");
+  ok(/window\.openNewDialog=function\(\)\{ var l=riempiMiei\(\); if\(modelliAttivi\(\) \|\| l\.length\) window\.openModelPicker\(\); else if\(window\.proxyClick\) window\.proxyClick\("bNew"\); \};/.test(appjs.slice(appjs.indexOf("window.openNewDialog=function"), appjs.indexOf("window.openNewDialog=function") + 300)), "openNewDialog: modelli spenti e nessun modello suo → proxyClick('bNew'), come #mpEmpty (con modelli suoi apre la scelta)");
   ok(!/openNewDialog=window\.openModelPicker/.test(appjs), "non è più un alias del picker");
   /* #mpEmpty fa la stessa cosa (chiude il picker e passa a bNew): conferme e consulenza stanno in bNew */
   ok(/mpe\.addEventListener\("click", function\(\)\{ mp\.hidden=true; if\(window\.proxyClick\) window\.proxyClick\("bNew"\); \}\)/.test(appjs), "«Palco vuoto» passa da bNew");

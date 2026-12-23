@@ -2562,8 +2562,14 @@
       <span style="font-weight:700">Palco vuoto</span>
       <span style="font-size:12px;color:var(--text-2);font-weight:400">Parti da zero e componi tu la formazione</span>
     </button>
-    <div class="hint" style="margin-top:12px;text-transform:uppercase;letter-spacing:.04em;font-size:11px;color:var(--text-3)">Oppure parti da un modello</div>
+    <div id="mpMieiBox" hidden>
+      <div class="hint mp-sez">I miei modelli</div>
+      <div class="mp-miei" id="mpMiei"></div>
+    </div>
+    <div id="mpStdBox">
+    <div class="hint mp-sez" style="margin-top:12px">Oppure parti da un modello</div>
     <div class="wl-mods" id="mpMods" style="margin:8px 0 4px"></div>
+    </div>
     <div style="display:flex;margin-top:14px"><button class="btn" id="mpClose" style="margin-left:auto">Annulla</button></div>
   </div>
 </div>
@@ -2893,6 +2899,7 @@
         </div>
       </div>
       <div class="pdf-exp-main">
+        <div class="pdf-conteggi" id="pdfConteggi" role="status" aria-live="polite" hidden></div>
         <div id="pdfPreview" class="pdf-sheet"></div>
         <div class="pdf-nav">
           <button class="pdf-navbtn" id="pdfPrev" type="button" aria-label="⟦esporta.paginaPrecedente⟧">‹</button>
@@ -31378,7 +31385,7 @@ function catRilingua(){
   fnEntry("Unità di misura", "metri ⇄ piedi e pollici", LISTA_ICON, function(){ unitaCambia(docUnita()==="ft" ? "m" : "ft"); ["unitSel","unitSelM"].forEach(function(id){ var e=document.getElementById(id); if(e) e.value=docUnita(); }); },
           "unita misure metri piedi pollici ft feet inches metrico imperiale conversione", "unita metri pollici");   /* «piedi» resta dei musicisti in piedi */
   fnEntry("Salva e accedi", "I miei progetti, salvataggio online con Google", LISTA_ICON, fnClick("bCloud"),
-          "salva salvare salvataggio accedi accesso login entra registrati account google cloud progetti miei online sincronizza");
+          "salva salvare salvataggio accedi accesso login entra registrati account google cloud progetti miei online sincronizza", "salva salvare");   /* primo per «salva»: «Salva come mio modello» (23/12) non gli passa davanti */
   fnEntry("Condividi", "un link: chi lo apre vede il palco e le liste", EXPORT_ICON, fnClick("bShareHdr"),
           "condividi condividere link manda invia mostra collega");
   fnEntry("Luogo, data e ora", "i dati dell'evento", LISTA_ICON, function(){ if(!eventoEdit) toggleEvento(); },
@@ -31389,6 +31396,8 @@ function catRilingua(){
           "area stampa cornice inquadratura ritaglio margini");
   fnEntry("Funzioni avanzate", "connessioni e liste tecniche: input, cavi, corrente", LISTA_ICON, function(){ funzApriFinestra(); },
           "funzioni avanzate connessioni cavi corrente cablaggio liste tecniche collegamenti consumi consumo potenza watt ampere elettrico piano elettrico tutti i cavi cablaggi");
+  fnEntry("Salva come mio modello", "palco e organico, senza titolo né dati", LISTA_ICON, function(){ modelloMioSalvaDialogo(); },
+          "salva modello mio miei modelli template base punto di partenza riusa organico palco");
   fnEntry("Nuovo progetto", "un palco vuoto o da un modello", LISTA_ICON, function(){ if(window.openNewDialog) window.openNewDialog(); else fnClick("bNew")(); },
           "nuovo progetto nuova pagina modello vuoto ricomincia");
   fnEntry("Guida", "cos'è uno stage plot e come si usa", LISTA_ICON, function(){ var h=document.querySelector('#helpMenu [data-help="learn"]'); if(h) h.click(); },
@@ -43137,16 +43146,37 @@ function techAccordionOpen(which){
 /* RIEPILOGO A NULLA SELEZIONATO (14/12/2026, Simone: «un riepilogo breve e sempre visibile, anche a funzioni spente»). Nessuna logica nuova:
    persone = musicistiFamiglie (la stessa del Controllo), sedie e leggii = countAccessori (la stessa dello Stato e del cartiglio), pedane =
    pedaneLegenda, palco = misurePalco. Solo le voci con un conteggio > 0, al massimo 5 righe; si ridisegna a ogni modifica (renderInspectorB). */
+/* I CONTEGGI ESATTI, UNA FONTE SOLA (23/12/2026, spunto Podium 4: «conteggi in testa all'anteprima di stampa»). Non ricalcola niente:
+   musicisti = musicistiFamiglie, sedie e leggii = countAccessori (la stessa regola del cartiglio), pedane = pedaneLegenda (gradini e
+   scale a parte). Li usano il riepilogo a nulla selezionato e la riga in testa all'anteprima dell'Esporta: due viste, gli stessi numeri. */
+function conteggiEsatti(items){
+  var it=items||state.items||[], out={musicisti:0, sedie:0, leggii:0, pedane:0, gr:[]};
+  if(!it.length) return out;
+  try{ out.musicisti=musicistiFamiglie(it).tot; }catch(_e){}
+  var c=countAccessori(); out.sedie=c.sedie; out.leggii=c.leggii;
+  try{ out.gr=pedaneLegenda(it); }catch(_e){}
+  out.pedane=out.gr.reduce(function(a,g){ return a+g.n; }, 0);
+  return out;
+}
+/* La riga di testo in testa all'anteprima dell'Esporta: «41 musicisti · 25 sedie · 30 leggii · 3 pedane». Solo schermo, non entra in nessun PDF
+   (il cartiglio del PDF porta già leggii, sedute e pedane con la sua formula, pdfTotals). Vuota se il palco è vuoto. */
+function conteggiAnteprimaTesto(items){
+  var C=conteggiEsatti(items), p=[];
+  if(C.musicisti) p.push(C.musicisti+" "+String(eventoConferenza() ? uiT("riep.persone",{n:C.musicisti}) : uiT("riep.musicisti",{n:C.musicisti})).toLowerCase());
+  if(C.sedie) p.push(C.sedie+" "+String(C.sedie===1 ? uiT("riep.sedia1") : uiT("riep.sedie")).toLowerCase());   /* «1 sedia», non «1 sedie» */
+  if(C.leggii) p.push(C.leggii+" "+String(C.leggii===1 ? uiT("riep.leggio1") : uiT("riep.leggii")).toLowerCase());
+  if(C.pedane) p.push(C.pedane+" "+String(uiT("riep.pedane",{n:C.pedane})).toLowerCase());
+  return p.join(" \u00b7 ");
+}
 function riepilogoRapidoRighe(){
   var it=state.items||[], out=[];
   if(!it.length) return out;
-  var P=0; try{ P=musicistiFamiglie(it).tot; }catch(_e){}
+  var C=conteggiEsatti(it), P=C.musicisti;
   if(P) out.push([eventoConferenza() ? uiT("riep.persone",{n:P}) : uiT("riep.musicisti",{n:P}), String(P)]);
-  var c=countAccessori();
-  if(c.sedie) out.push([uiT("riep.sedie"), String(c.sedie)]);
-  if(c.leggii) out.push([uiT("riep.leggii"), String(c.leggii)]);
-  var gr=[]; try{ gr=pedaneLegenda(it); }catch(_e){}
-  var tp=gr.reduce(function(a,g){ return a+g.n; }, 0);
+  if(C.sedie) out.push([uiT("riep.sedie"), String(C.sedie)]);
+  if(C.leggii) out.push([uiT("riep.leggii"), String(C.leggii)]);
+  var gr=C.gr;
+  var tp=C.pedane;
   var gdt=gradiniTestoUi(it), mt=pedaneModuli(it).tot, sct=scaleCatalogoTesto(it, true); if(sct) gdt=gdt ? gdt+" · "+sct : sct;   /* gradini a parte, scale del catalogo (22/12/2026) e moduli 2×1, nella stessa riga: il riepilogo resta di 5 righe al massimo (21/12/2026) */
   if(tp) out.push([uiT("riep.pedane",{n:tp}), gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? uiT("riep.arco")+" " : "")+pedanaSigla(g); }).join(" · ")+(mt ? " · "+uiT("riep.moduli",{n:mt}) : "")+(gdt ? " · "+gdt : "")]);
   else if(gdt) out.push([uiT("riep.scale",{n:gradiniScale(it).length+it.filter(function(x){ return x.type==="scala"; }).length}), gdt]);   /* solo gradini: mai «N pedane» */
@@ -53345,6 +53375,13 @@ function pdfChannelPage(doc, L, paperKey){
     if(el.textContent!==txt) el.textContent=txt;
     el.hidden=!txt;
   }
+  /* I conteggi in testa all'anteprima (23/12/2026): si ridisegnano insieme alla riga e all'anteprima, dalla stessa fonte dello Stato. */
+  function pdfRenderConteggi(){
+    var el=document.getElementById("pdfConteggi"); if(!el) return;
+    var txt=""; try{ txt=conteggiAnteprimaTesto(); }catch(_e){}
+    if(el.textContent!==txt) el.textContent=txt;
+    el.hidden=!txt;
+  }
   /* «Altre opzioni» (V1, 23/11): il contatore delle opzioni diverse da quelle di serie, letto dai controlli veri. Solo schermo. */
   function pdfRenderAltre(){
     var n=document.getElementById("pdfAltreN"); if(!n) return;
@@ -53506,7 +53543,7 @@ function pdfChannelPage(doc, L, paperKey){
   function renderPreview(){
     var host=document.getElementById("pdfPreview"); if(!host) return;
     pdfRenderScelte();   /* riepilogo e scelta seguono ogni cambio (pillole, scaletta, avviso «Aggiungi») */
-    pdfRenderRiga();
+    pdfRenderRiga(); pdfRenderConteggi();
     pdfRenderAltre();
     /* stessa altezza di cartiglio di refresh() e dell'export: senza, l'anteprima poteva disegnare a
        una scala e la riga di stato dichiararne un'altra */
@@ -55107,6 +55144,76 @@ else {
 }catch(_e){} })();
 resetHistory();   /* la sessione iniziale è la base: undo non torna prima del caricamento */
 if(typeof renderVariantBar==="function") renderVariantBar();   /* T6: mostra la barra varianti se il documento caricato ne ha ≥2 */
+/* ===== I MIEI MODELLI (23/12/2026, spunto Podium 4): «Salva come mio modello» con un clic =====
+   Un modello personale è il PALCO e l'ORGANICO di un progetto (misure del palco, pedane e tutti gli elementi), senza titolo, luogo, data, contatti,
+   scaletta, versioni, cavi né funzioni avanzate: chi riparte da lì ha un progetto NUOVO (regola «un concerto = un progetto»; i progetti nuovi
+   nascono con le funzioni avanzate spente). Vive solo su questo dispositivo (localStorage), come le altre preferenze: niente database, niente
+   dati sul server. Tetti: 12 modelli, 150 KB l'uno, nome di 40 caratteri. Le funzioni sono pure e provate in test; l'interfaccia le chiama. */
+var MIEI_MODELLI_MAX=12, MIEI_MODELLI_BYTE=150000, MIEI_MODELLI_TOT=600000;   /* TOT: tetto sul totale della chiave, perché lo spazio del browser è uno solo (progetto in lavoro e punti di recupero) */
+function modelliMieiLeggi(){
+  var r=[]; try{ r=JSON.parse(localStorage.getItem(LS_KEY+"_miei_modelli")||"[]"); }catch(_e){ r=[]; }
+  return (Array.isArray(r)?r:[]).filter(function(m){ return m && typeof m.id==="string" && typeof m.nome==="string" && m.stato && Array.isArray(m.stato.items); });
+}
+function modelliMieiScrivi(l){ try{ localStorage.setItem(LS_KEY+"_miei_modelli", JSON.stringify(l)); return true; }catch(_e){ return false; } }
+/* Dal progetto aperto: solo palco e elementi, copiati in profondità. Torna {ok, modello} oppure {ok:false, motivo}. */
+function modelloMioDaStato(nome, st, adesso){
+  nome=String(nome==null?"":nome).replace(/\s+/g," ").trim().slice(0,40);
+  if(!nome) return {ok:false, motivo:"nome"};
+  if(!st || !Array.isArray(st.items) || !st.items.length) return {ok:false, motivo:"vuoto"};
+  var copia; try{ copia=JSON.parse(JSON.stringify({stage:st.stage, items:st.items})); }catch(_e){ return {ok:false, motivo:"copia"}; }
+  /* i nomi di chi suona (etichette «Persona», 23/12) sono di quel concerto: un modello è una formazione, non porta nomi di persone */
+  copia.items.forEach(function(it){ if(it && typeof it==="object") delete it.persona; });
+  if(JSON.stringify(copia).length>MIEI_MODELLI_BYTE) return {ok:false, motivo:"troppo"};
+  return {ok:true, modello:{id:"m"+(adesso||Date.now()).toString(36)+Math.floor(Math.random()*1296).toString(36), nome:nome, quando:(adesso||Date.now()), stato:copia}};
+}
+function modelloMioAggiungi(lista, m){
+  var l=(lista||[]).filter(function(x){ return x.nome.toLowerCase()!==m.nome.toLowerCase(); });   /* stesso nome = lo aggiorna */
+  l.unshift(m);
+  l=l.slice(0, MIEI_MODELLI_MAX);
+  while(l.length>1 && JSON.stringify(l).length>MIEI_MODELLI_TOT) l.pop();   /* tetto sul totale: cadono i più vecchi, mai quello appena salvato */
+  return l;
+}
+function modelloMioNuovoStato(m){
+  var c=JSON.parse(JSON.stringify(m.stato));
+  var sg=c.stage&&c.stage.w>0&&c.stage.d>0 ? c.stage : {w:1200,d:800,blocks:[{x:0,y:0,w:1200,d:800}]};
+  return {titolo:"", luogo:"", tipoEvento:"concerto", stage:sg, items:c.items, inputs:[], outputs:[]};
+}
+function modelloMioSalva(nome){
+  var r=modelloMioDaStato(nome, state);
+  if(!r.ok) return r;
+  var l=modelloMioAggiungi(modelliMieiLeggi(), r.modello);
+  if(!modelliMieiScrivi(l)) return {ok:false, motivo:"spazio"};
+  return {ok:true, modello:r.modello, n:l.length};
+}
+function modelloMioSalvaDialogo(){
+  if(!(state.items||[]).length){ guideDialog({title:"Il palco è vuoto", msg:"Un modello è un palco con la sua formazione: disegna qualcosa e poi salvalo."}); return; }
+  var corpo=document.createElement("div"); corpo.className="mm-corpo";
+  var inp=document.createElement("input"); inp.type="text"; inp.maxLength=40; inp.className="mm-nome"; inp.placeholder="Nome del modello"; inp.setAttribute("aria-label","Nome del modello");
+  inp.value=String(state.titolo||"").trim().slice(0,40);
+  var nota=document.createElement("small"); nota.textContent="Si salva il palco con la formazione, senza titolo, luogo e data. Resta su questo dispositivo.";
+  corpo.appendChild(inp); corpo.appendChild(nota);
+  guideDialog({title:"Salva come mio modello", corpo:corpo, action:{label:"Salva", run:function(){
+    var r=modelloMioSalva(inp.value);
+    var mess={nome:"Scrivi un nome per il modello.", vuoto:"Il palco è vuoto.", troppo:"Questo palco è troppo grande per un modello.", spazio:"Non c'è spazio per salvarlo su questo dispositivo.", copia:"Non è stato possibile copiare il palco."};
+    if(window.__toast) window.__toast(r.ok ? "Modello «"+r.modello.nome+"» salvato." : (mess[r.motivo]||"Non salvato."), !r.ok);
+  }}});
+  setTimeout(function(){ try{ inp.focus(); inp.select(); }catch(_e){} }, 30);
+}
+function modelloMioCrea(id, after){
+  var m=modelliMieiLeggi().filter(function(x){ return x.id===id; })[0]; if(!m) return;
+  guardDocumentReplacement({reason:"modello "+m.nome, title:"Creare un progetto dal modello «"+m.nome+"»?", confirmText:"Crea progetto"}, function(){
+    if(!beginNewDocument(modelloMioNuovoStato(m), {skipRecovery:true, reason:"modello "+m.nome})) return;
+    resetMetaLayersUI();
+    if(typeof setEventInputs==="function") setEventInputs();
+    try{ localStorage.setItem("sp_onboarded","1"); }catch(_e){}
+    var wl=document.getElementById("welcome"); if(wl) wl.hidden=true;
+    render(); if(typeof fitStage==="function") fitStage(); render();
+    if(typeof after==="function") after();
+  });
+}
+function modelloMioElimina(id){
+  modelliMieiScrivi(modelliMieiLeggi().filter(function(x){ return x.id!==id; }));
+}
 /* Modelli di partenza (ciclo 9, decisione C): chip nel welcome + picker "Nuovo da modello" (menu File).
    Fonte unica START_MODELS; il click piazza la formazione e chiude l'overlay di provenienza. */
 (function(){
@@ -55153,7 +55260,26 @@ if(typeof renderVariantBar==="function") renderVariantBar();   /* T6: mostra la 
     window.openModelPicker=function(){ mp.hidden=false; };
     /* unico ingresso di "Nuovo…": menu File e sheet mobile. Con i modelli spenti non c'è niente da scegliere:
        si fa direttamente «Palco vuoto» (conferme e consulenza le gestisce il comando bNew). */
-    window.openNewDialog=function(){ if(modelliAttivi()) window.openModelPicker(); else if(window.proxyClick) window.proxyClick("bNew"); };
+    /* I miei modelli (23/12/2026): la finestra «Nuovo» si apre anche con i modelli di serie spenti, se l'utente ne ha salvato qualcuno suo; allora
+       mostra solo «Palco vuoto» e «I miei modelli». */
+    function riempiMiei(){
+      var box=document.getElementById("mpMieiBox"), host=document.getElementById("mpMiei"), std=document.getElementById("mpStdBox");
+      var l=modelliMieiLeggi(); if(!box||!host) return l;
+      if(std) std.hidden=!modelliAttivi();
+      box.hidden=!l.length; host.innerHTML="";
+      l.forEach(function(m){
+        var riga=document.createElement("div"); riga.className="mp-miei-riga";
+        var b=document.createElement("button"); b.type="button"; b.className="btn mp-miei-b";
+        var n=(m.stato.items||[]).length;
+        b.innerHTML='<span class="mp-miei-n">'+esc(m.nome)+'</span><span class="mp-miei-s">'+n+(n===1?" elemento":" elementi")+'</span>';
+        b.addEventListener("click", function(){ mp.hidden=true; modelloMioCrea(m.id); });
+        var x=document.createElement("button"); x.type="button"; x.className="mp-miei-x"; x.textContent="\u00d7"; x.setAttribute("aria-label","Elimina il modello "+m.nome);
+        x.addEventListener("click", function(){ guideDialog({title:"Eliminare il modello «"+m.nome+"»?", msg:"I progetti già creati da questo modello non cambiano.", action:{label:"Elimina", danger:true, run:function(){ modelloMioElimina(m.id); riempiMiei(); if(!modelliMieiLeggi().length && !modelliAttivi()) mp.hidden=true; }}}); });
+        riga.appendChild(b); riga.appendChild(x); host.appendChild(riga);
+      });
+      return l;
+    }
+    window.openNewDialog=function(){ var l=riempiMiei(); if(modelliAttivi() || l.length) window.openModelPicker(); else if(window.proxyClick) window.proxyClick("bNew"); };
   }
 })();
 /* ===== Dimensioni del primo palco (progetto nuovo, ancora senza palco) =====
