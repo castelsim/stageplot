@@ -912,6 +912,7 @@
   "scala.largh_lbl": "Larghezza (cm)",
   "scala.largh_aria": "Larghezza della scala in centimetri",
   "scala.gradini_aria": "Numero di gradini della scala",
+  "riep.arco": "ad arco",
   "riep.moduli_one": "{n} modulo 2×1",
   "riep.moduli_other": "{n} moduli 2×1",
   "riep.scala_da_one": "{n} scala da {k} gradini",

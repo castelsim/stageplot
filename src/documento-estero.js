@@ -234,7 +234,8 @@ var DOC_EN_REGOLE=[[/^Sorgente senza destinazione: (.+) \(ingressi palco esaurit
   [/^Gradini$/, "Steps"],   /* intestazione della riga «Gradini:» del rider quando ci sono solo gradini (D5, 22/12/2026) */
   [/^Moduli 2×1$/, "2×1 modules"], [/^moduli 2×1: (\d+(?:\+\d+)*)$/, "2×1 modules: $1"],
   /* gradini disegnati come pezzi, contati a parte dalle pedane (21/12/2026) */
-  [/^(\d+) (scala|scale) da (\d+) gradini$/, function(all, n, _x, k){ return n+(+n===1 ? " staircase" : " staircases")+" of "+k+" steps"; }],
+  [/^(\d+) (scala|scale) da (\d+) (gradino|gradini)$/, function(all, n, _x, k){ return n+(+n===1 ? " staircase" : " staircases")+" of "+k+(+k===1 ? " step" : " steps"); }],
+  [/^(larga|larghe) (\d.*)$/, "$2 wide"],   /* «2 scale da 3 gradini, larghe 80 cm»: la larghezza (D1, 22/12/2026) */
   [/^(\d+) (gradino isolato|gradini isolati)$/, function(all, n){ return n+(+n===1 ? " single step" : " single steps"); }],
   [/^(\d+) pedana ad arco$/, "$1 curved riser"], [/^(\d+) pedane ad arco$/, "$1 curved risers"], [/^Pedane ad arco$/, "Curved risers"],
   [/^(\d+) in tutto, forma curva: non sono moduli 2×1$/, "$1 in total, curved shape: not 2×1 modules"],
