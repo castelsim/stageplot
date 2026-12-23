@@ -10,7 +10,8 @@ export const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 export function loadApp({ silenzio = true, codice = null } = {}) {
   /* `codice`: il testo di app.js già in mano (il build lo passa prima di scriverlo su disco) */
-  const appjs = codice != null ? codice : readFileSync(join(root, "app.js"), "utf8");
+  /* STAGEPLOT_APPJS=<percorso>: prova un altro app.js (L7.4: il minificato del deploy) con le stesse suite, es. il collaudo sui 30 progetti veri */
+  const appjs = codice != null ? codice : readFileSync(process.env.STAGEPLOT_APPJS || join(root, "app.js"), "utf8");
   const mkU = () => { const f = function () { return U; }; const U = new Proxy(f, {
     get: (t, k) => { if (k === Symbol.toPrimitive) return () => 0; if (k === "length") return 0; return U; },
     apply: () => U, construct: () => U, set: () => true, has: () => true }); return U; };

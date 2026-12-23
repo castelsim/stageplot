@@ -32,3 +32,6 @@ collaudo/
 # Diario tecnico delle sessioni: dal 29/10 sta fuori dal repo pubblico, nella cartella privata accanto
 # (note/handoff_codice.md). Una copia qui dentro non deve poter finire in un commit.
 handoff.md
+
+# L7.4: esbuild del deploy (installato al momento con npm ci, mai nel repo)
+scripts/esbuild-deploy/node_modules/

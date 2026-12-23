@@ -110,10 +110,10 @@ console.log("== durante la generazione: niente editor");
   ok(testo(f) === testo(A.f).replace(/Criticità[\s\S]*$/, "") || senzaCriticita(f).testo === senzaCriticita(A.f).testo, "il PDF è quello di sempre (nessun elemento in più)");
   await ctx.close();
 }
-/* il rinfresco della diretta si ferma mentre si genera (stesso controllo nel codice che lo lancia) */
+/* il rinfresco della diretta si ferma mentre si genera (stesso controllo nel codice che lo lancia). L7.4: tollera gli spazi, perché in deploy app.js è minificato. */
 {
   const src = readFileSync(join(ROOT, "app.js"), "utf8");
-  ok(/if\(busy\|\|document\.hidden\|\|window\.__pdfLinkInCorso\) return; busy=true;/.test(src), "il rinfresco ogni 2,5 s non parte durante «Scarica PDF»");
+  ok(/if\(busy\|\|document\.hidden\|\|window\.__pdfLinkInCorso\)\s*return;\s*busy=true;/.test(src), "il rinfresco ogni 2,5 s non parte durante «Scarica PDF»");
 }
 
 /* BLOCCANTE 2: il cliente della consulenza in diretta riceve la channel list MANUALE del consulente (come il consulente), non quella ricavata dagli elementi */
