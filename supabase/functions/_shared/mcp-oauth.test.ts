@@ -299,10 +299,11 @@ Deno.test("account in elenco di blocco (U4): 403 con messaggio «blocked», null
   assertEquals(salvate.length, 0);
   assertStringIncludes(JSON.stringify(await r.json()), "blocked");
 });
-Deno.test("U4: la funzione non dice più «non abilitato» a chi entra con OAuth (nessun testo né errore residuo)", async () => {
-  const sorgente = await Deno.readTextFile(new URL("./mcp-server.ts", import.meta.url));
-  assert(!/not (yet )?enabled for the stageplot\.it connector/.test(sorgente), "messaggio «non abilitato» ancora nel server");
-  assert(!sorgente.includes("non_abilitato"), "errore non_abilitato ancora nel server");
+Deno.test("U4: un eventuale `non_abilitato` residuo dalla RPC non produce più testi su «abilitazione» (messaggio generico); il 403 del cancello parla di blocco", async () => {
+  const r = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" }), await token()), ambiente({ esito: { ok: false, errore: "non_abilitato" } }).deps);
+  assertEquals(r.status, 200);
+  const t = (await leggi(r)).result.content[0].text as string;
+  assert(!/enabled/i.test(t), "testo su abilitazione ancora presente: " + t);
 });
 Deno.test("JWKS non raggiungibile: 503 con Retry-After (non 401: il token potrebbe essere buono)", async () => {
   const { deps, log } = ambiente({ jwksKo: true });
