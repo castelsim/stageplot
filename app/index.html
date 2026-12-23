@@ -1749,6 +1749,9 @@ svg.names-hidden .orc-name{display:none}
   /* riga di riepilogo (A0): fuori dall'area che scorre, quindi sempre visibile; solo schermo */
   .pdf-exp-riga{flex:0 0 auto;margin:0 0 12px;padding:6px 10px;border-radius:8px;background:var(--surface-raised);border:1px solid var(--border);color:var(--text);font-size:13px;font-weight:600;line-height:1.3;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pdf-exp-riga[hidden]{display:none}
+  /* conteggi in testa all'anteprima (23/12/2026): una riga piccola, come la riga di riepilogo */
+  .pdf-conteggi{margin:0 0 8px;font-size:12.5px;font-weight:600;line-height:1.3;color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pdf-conteggi[hidden]{display:none}
   @media(max-width:480px){.pdf-exp-riga{font-size:12px;padding:5px 8px;margin-bottom:8px}}
   /* `minmax(0,1fr)` e non `1fr` (10/09): `1fr` porta con sé `min-width:auto`, quindi la colonna
      NON si restringe sotto la larghezza minima del suo contenuto. Misurato: la griglia chiedeva
@@ -5321,6 +5324,19 @@ input[type="checkbox"].cloudSelCb::after,.cloudSelBlocc input[type="checkbox"]::
 }
 button.wl-skip{background:none;border:0;padding-left:0;padding-right:0}   /* era il grigio di sistema (239) sotto un testo a 2,2–2,7:1 */
 .wl-skip{color:var(--text-2)}   /* UI-07: «Continua senza account» era text-3 (2,5–2,7:1); text-2 passa 4,5:1 */
+
+/* I miei modelli (23/12/2026): righe compatte, × piccolo con area toccabile da 40 px senza ingrandire l'aspetto */
+.mp-sez{margin-top:12px;text-transform:uppercase;letter-spacing:.04em;font-size:11px;color:var(--text-3)}
+.mp-miei{margin:8px 0 4px;display:flex;flex-direction:column;gap:6px}
+.mp-miei-riga{display:flex;align-items:center;gap:4px}
+.mp-miei-b{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;height:auto;padding:7px 11px;text-align:left}
+.mp-miei-n{font-weight:700;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp-miei-s{font-size:11.5px;color:var(--text-2);font-weight:400}
+.mp-miei-x{flex:0 0 auto;width:40px;height:40px;border:0;background:transparent;color:var(--text-3);font-size:17px;line-height:1;cursor:pointer;border-radius:8px}
+.mp-miei-x:hover{background:var(--surface-raised);color:var(--text)}
+.mm-corpo{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}
+.mm-nome{height:32px;padding:0 9px;font-size:13px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text)}
+.mm-corpo small{font-size:11.5px;color:var(--text-2)}
 </style>
 <!-- Libreria icone SVG (~1,7 MB) estratta dal monolite e caricata ASYNC per l'LCP: non blocca il primo render; popola LIB_ICONS e fa re-render quando arriva -->
 <script async src="/icons.js"></script>
@@ -7748,8 +7764,14 @@ button.wl-skip{background:none;border:0;padding-left:0;padding-right:0}   /* era
       <span style="font-weight:700">Palco vuoto</span>
       <span style="font-size:12px;color:var(--text-2);font-weight:400">Parti da zero e componi tu la formazione</span>
     </button>
-    <div class="hint" style="margin-top:12px;text-transform:uppercase;letter-spacing:.04em;font-size:11px;color:var(--text-3)">Oppure parti da un modello</div>
+    <div id="mpMieiBox" hidden>
+      <div class="hint mp-sez">I miei modelli</div>
+      <div class="mp-miei" id="mpMiei"></div>
+    </div>
+    <div id="mpStdBox">
+    <div class="hint mp-sez" style="margin-top:12px">Oppure parti da un modello</div>
     <div class="wl-mods" id="mpMods" style="margin:8px 0 4px"></div>
+    </div>
     <div style="display:flex;margin-top:14px"><button class="btn" id="mpClose" style="margin-left:auto">Annulla</button></div>
   </div>
 </div>
@@ -8079,6 +8101,7 @@ button.wl-skip{background:none;border:0;padding-left:0;padding-right:0}   /* era
         </div>
       </div>
       <div class="pdf-exp-main">
+        <div class="pdf-conteggi" id="pdfConteggi" role="status" aria-live="polite" hidden></div>
         <div id="pdfPreview" class="pdf-sheet"></div>
         <div class="pdf-nav">
           <button class="pdf-navbtn" id="pdfPrev" type="button" aria-label="Pagina precedente" data-t-aria-label="esporta.paginaPrecedente">‹</button>
