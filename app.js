@@ -50253,7 +50253,7 @@ window.__openRubricaModal=function(){
        rubrica e finisce sulla pagina coperta dall'overlay, ed Esc non la chiude (25/08). */
     if(typeof window.__a11yModal==="function") window.__a11yModal(ov);
   }
-  ov.style.display="flex"; rubPaintRows();
+  ov.hidden=false; ov.style.display="flex"; rubPaintRows();   /* Esc la chiude con hidden=true: senza toglierlo la rubrica non si riaprirebbe (23/12/2026) */
 };
 /* ===== COLLEGA UN AGENTE: la finestra (21/12/2026) ===== genera, copia, elenca e revoca le chiavi dell'agente (server MCP). */
 window.__openAgenteModal=function(){
@@ -50282,6 +50282,10 @@ window.__openAgenteModal=function(){
     ov.addEventListener("click", function(e){ if(e.target===ov) chiudi(); });
     ov.querySelector("#agChiudi").addEventListener("click", chiudi);
     ov.querySelector("#agGenera").addEventListener("click", agenteGenera);
+    /* Esc chiude «Collega un agente» (23/12/2026, rilettura PR 384). Non sta in ESC_MODALS: chiudere vuol dire anche togliere la chiave
+       dalla pagina (chiudi()), non solo nasconderla con hidden. In cattura, come le altre finestre a sé: chiude SOLO lei e non
+       «I tuoi progetti» che sta sotto (si apre da lì); sopra di lei non si apre nessuna finestra (la revoca è a due tocchi). */
+    document.addEventListener("keydown", function(e){ if(e.key==="Escape" && ov.style.display!=="none" && ov.getClientRects().length){ e.preventDefault(); e.stopPropagation(); chiudi(); } }, true);
     if(typeof window.__a11yModal==="function") window.__a11yModal(ov);
   }
   ov.style.display="flex"; ov.querySelector("#agChiave").innerHTML=""; ov.querySelector("#agMsg").textContent="";
@@ -54275,7 +54279,10 @@ function maybeAskStageSize(explicit){
     });
   }
   function modalOpen(){ return modalEl && modalEl.style.display!=="none"; }
-  function openModal(){ if(!modalEl) return; modalEl.style.display="flex"; renderModal(); if(cloudUser) loadProjects(); }
+  /* Esc su «I tuoi progetti» (escCloseTopModal) mette hidden=true, e [hidden]{display:none!important} vince su style.display:
+  chi riapriva rimetteva solo il display e la finestra non tornava più fino al ricaricamento (preesistente dal 06/08, corretto il 23/12/2026):
+  chi apre per style.display toglie anche hidden. */
+  function openModal(){ if(!modalEl) return; modalEl.hidden=false; modalEl.style.display="flex"; renderModal(); if(cloudUser) loadProjects(); }
   function closeModal(){ cloudCerca=""; cloudFiltro=""; if(modalEl) modalEl.style.display="none"; cloudSel=null; var pv=document.getElementById("cloudPrev"); if(pv) pv.hidden=true; }
 
   /* Lotto 1: due filtri, «Tutti» e «Prove e bozze». Compaiono solo se c'è almeno una prova o una bozza (o il filtro è acceso). */
