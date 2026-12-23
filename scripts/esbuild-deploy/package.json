@@ -1,0 +1,8 @@
+{
+  "name": "stageplot-esbuild-deploy",
+  "private": true,
+  "description": "Solo per il deploy (L7.4): minifica app.js (spazi e commenti) con esbuild a versione e hash fissati. Nessuna dipendenza dell'app.",
+  "dependencies": {
+    "esbuild": "0.28.2"
+  }
+}
