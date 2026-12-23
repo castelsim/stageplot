@@ -451,6 +451,70 @@ t("zone: colori tutti diversi alla creazione (zcol dalla palette)", () => {
   if (z1.zcol === z2.zcol || z2.zcol === z3.zcol || z1.zcol === z3.zcol) throw new Error("colori duplicati: " + [z1.zcol, z2.zcol, z3.zcol].join(","));
 });
 
+console.log("\nZone dei microfoni in cache (L7.6, 23/12/2026): stesse risposte di prima, anche dopo ogni mossa");
+/* riferimento = la regola di sempre, scritta per esteso (nessuna cache): vince la PRIMA zona nell'ordine di state.items, la zona non contiene sé stessa */
+const zonaRif = (it) => { for (const z of A.state.items) { if (z.type !== "miczone" || z.id === it.id) continue; if (A.pointInPoly(it.x, it.y, A.miczoneAbsPts(z))) return z; } return null; };
+const controllaZone = (msg) => { for (const it of A.state.items) { const a = A.itemInMicZone(it), b = zonaRif(it); if (a !== b) throw new Error(msg + ": " + it.type + " " + it.id + " → " + (a && a.id) + " invece di " + (b && b.id)); } };
+t("zone sovrapposte: vince la PRIMA zona nell'ordine di state.items; spostando l'ordine cambia subito", () => {
+  reset(); const v = add("vlnpost", 300, 300);
+  const za = add("miczone", 300, 300); za.w = 300; za.d = 200; const zb = add("miczone", 320, 300); zb.w = 300; zb.d = 200;
+  ok(A.itemInMicZone(v) === za, "la prima in elenco");
+  eq(A.micZoneSources(za).length, 1, "il violino conta per la prima"); eq(A.micZoneSources(zb).length, 0, "e non per la seconda");
+  A.state.items.splice(A.state.items.indexOf(zb), 1); A.state.items.splice(0, 0, zb);   /* la seconda passa davanti, stessa lunghezza */
+  ok(A.itemInMicZone(v) === zb, "ordine cambiato: ora vince l'altra");
+  eq(A.micZoneSources(za).length, 0); eq(A.micZoneSources(zb).length, 1);
+  controllaZone("dopo il riordino");
+});
+t("la zona non contiene sé stessa; due zone una nel centro dell'altra si vedono a vicenda, la prima vince", () => {
+  reset(); const za = add("miczone", 300, 300); za.w = 300; za.d = 200; const zb = add("miczone", 340, 300); zb.w = 300; zb.d = 200;
+  ok(A.itemInMicZone(za) === zb, "la prima è dentro la seconda"); ok(A.itemInMicZone(zb) === za, "e viceversa");
+  const lontana = add("miczone", 2000, 2000); lontana.w = 50; lontana.d = 50; ok(A.itemInMicZone(lontana) === null, "una zona fuori da tutte");
+  controllaZone("zone che si coprono");
+});
+t("elemento trascinato dentro e fuori da una zona: il risultato segue subito, senza render né attesa", () => {
+  reset(); const v = add("vlnpost", 1500, 1500); const z = add("miczone", 300, 300); z.w = 220; z.d = 150;
+  ok(A.itemInMicZone(v) === null && A.micZoneSources(z).length === 0, "fuori all'inizio");
+  eq(chans(v).length >= 1, true, "fuori: ha il suo microfono");
+  v.x = 300; v.y = 300; ok(A.itemInMicZone(v) === z, "trascinato dentro"); eq(A.micZoneSources(z).length, 1); eq(chans(v).length, 0, "dentro: coperto dalla zona");
+  v.x = 1500; v.y = 1500; ok(A.itemInMicZone(v) === null, "trascinato fuori"); eq(A.micZoneSources(z).length, 0); ok(chans(v).length >= 1, "fuori: il suo microfono è tornato");
+  for (let x = 0; x <= 600; x += 25) { v.x = x; v.y = 300; controllaZone("passo " + x); }   /* un trascinamento a passi: ogni passo uguale al riferimento */
+});
+t("zona spostata, ruotata, ridimensionata, con vertici cambiati sul posto, tolta o aggiunta: sempre uguale al riferimento", () => {
+  reset(); const a = add("vlnpost", 300, 300), b = add("vlnpost", 700, 300), c = add("violoncello", 700, 600);
+  const z = add("miczone", 300, 300); z.w = 220; z.d = 150; controllaZone("inizio");
+  z.x = 700; controllaZone("zona spostata"); z.rot = 90; z.w = 100; z.d = 600; controllaZone("zona ruotata e allungata");
+  z.pts = [[-60, -60], [60, -60], [60, 60], [-60, 60]]; z.x = 700; z.y = 300; z.rot = 0; controllaZone("poligono");
+  z.pts[1][0] = 400; controllaZone("un vertice spostato sul posto (come il trascinamento del vertice)"); z.pts[2][1] = 900; controllaZone("un altro vertice");
+  const z2 = add("miczone", 700, 600); z2.w = 200; z2.d = 200; controllaZone("zona aggiunta"); ok(A.itemInMicZone(c) === z || A.itemInMicZone(c) === z2, "il violoncello è coperto da una delle due");
+  A.state.items.splice(A.state.items.indexOf(z), 1); controllaZone("zona tolta"); ok(A.itemInMicZone(c) === z2 && A.itemInMicZone(b) === null);
+  const w = add("miczone", 300, 300); w.w = 200; w.d = 200; A.state.items.splice(A.state.items.indexOf(w), 1); A.state.items.push(add("vlnpost", 10, 10)); controllaZone("una zona tolta e un elemento aggiunto");
+  A.state.items = A.state.items.slice(); controllaZone("array sostituito");
+});
+t("un solo campo per volta, senza render (rilettura PR #385): solo rotazione, solo larghezza, solo profondità, zona rimessa nello stesso array", () => {
+  /* ogni passo cambia UNA sola voce della firma: se una sparisse dal controllo, la risposta resterebbe quella vecchia */
+  reset(); const v = add("vlnpost", 300, 420); const z = add("miczone", 300, 300); z.w = 400; z.d = 100; z.rot = 0;
+  ok(A.itemInMicZone(v) === null, "fuori: sotto la zona bassa e larga");
+  z.rot = 90; ok(A.itemInMicZone(v) === z, "solo la rotazione: ora la zona lo copre"); controllaZone("solo rotazione");
+  z.rot = 0; ok(A.itemInMicZone(v) === null, "rotazione tolta");
+  z.d = 300; ok(A.itemInMicZone(v) === z, "solo la profondità"); controllaZone("solo profondità");
+  z.d = 100; v.x = 560; v.y = 300; ok(A.itemInMicZone(v) === null, "a destra, fuori");
+  z.w = 600; ok(A.itemInMicZone(v) === z, "solo la larghezza"); controllaZone("solo larghezza");
+  const L = A.state.items, i = L.indexOf(z); L.splice(i, 1); ok(A.itemInMicZone(v) === null, "zona tolta dallo stesso array");
+  L.push(z); ok(A.state.items === L && A.itemInMicZone(v) === z, "zona rimessa nello stesso array, senza addItem né render"); controllaZone("stesso array, lunghezza cambiata");
+});
+t("layout casuale con molte zone (coperture, ruote, poligoni): 300 mosse, sempre uguale al riferimento; micZoneSources = filtro di sempre", () => {
+  reset(); let seed = 12345; const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  const tipi = ["vlnpost", "violoncello", "cantante", "corista", "gtacustica", "tromba", "snareR"];
+  for (let i = 0; i < 60; i++) add(tipi[i % tipi.length], rnd() * 1500, rnd() * 900);
+  for (let i = 0; i < 6; i++) { const z = add("miczone", rnd() * 1500, rnd() * 900); z.w = 150 + rnd() * 400; z.d = 100 + rnd() * 300; z.rot = rnd() * 180; if (i % 2) { z.pts = [[-z.w / 2, -z.d / 2], [z.w / 2, -z.d / 3], [z.w / 3, z.d / 2], [-z.w / 3, z.d / 3]]; } }
+  const vecchio = (zone) => A.state.items.filter((it) => (A.VOCE[it.type] ? A.micModeOf(it) === "pano" : A.isAudioSource(it)) && zonaRif(it) === zone && !A.effOwnMic(it));
+  for (let k = 0; k < 300; k++) {
+    const it = A.state.items[Math.floor(rnd() * A.state.items.length)]; it.x = rnd() * 1500; it.y = rnd() * 900; if (it.type === "miczone" && k % 3 === 0) it.rot = rnd() * 180;
+    controllaZone("mossa " + k);
+    for (const z of A.state.items.filter((q) => q.type === "miczone")) { const n = A.micZoneSources(z), r = vecchio(z); if (n.length !== r.length || n.some((q, i) => q !== r[i])) throw new Error("micZoneSources diverge dal filtro di sempre alla mossa " + k); }
+  }
+});
+
 console.log("\nContratto side-effect (audit M-15): i motori di calcolo NON salvano né renderizzano");
 t("i motori puri (audio/elec/mond/audit) non chiamano save() né render()", () => {
   reset();
@@ -29098,7 +29162,7 @@ t("Solo pedane automatico: si accende quando la mano seleziona SOLO pedane, non 
   eq(A.soloOn("pedane"), false, "selezione dal codice: non si accende");
   scegli([]);
   /* il render lo chiama davvero, prima di pruneSolo; i gesti della mano alzano la bandierina */
-  ok(/function render\(\)\{\s*soloPedaneAuto\(\);[^\n]*\n\s*pruneSolo\(\);/.test(appjs), "render() → soloPedaneAuto() → pruneSolo()");
+  ok(/function render\(\)\{\s*(?:micZonaInvalida\(\);\s*)?soloPedaneAuto\(\);[^\n]*\n\s*pruneSolo\(\);/.test(appjs), "render() → soloPedaneAuto() → pruneSolo()");   /* L7.6: prima può esserci la sola invalidazione della cache delle zone */
   ok(/if\(!selSet\[id\]\)\{ selectClick\(id\); soloPedGesto=true; \}/.test(appjs), "clic sul disegno");
   ok(/toggleSelId\(id\); soloPedGesto=true; render\(\);/.test(appjs), "shift+clic");
   ok(/selectClick\(nid\); soloPedGesto=true; render\(\);/.test(appjs), "clic ripetuto (cicloSotto)");
