@@ -42,6 +42,8 @@ for (const [nome, vista] of Object.entries(VISTE).filter(([k]) => !process.env.V
     const vb = () => p.evaluate(() => { const h = document.getElementById("pdfPreview"); const r = h.__ombra && h.__ombra.__root; const sv = r && r.querySelector("svg"); return sv ? sv.getAttribute("viewBox") : ""; });
     const a4 = await cartiglio(), vb4 = await vb();
     ok(/A4/.test(a4), "di serie il foglio è A4 (cartiglio)");
+    /* telefono (M1, 09/12/2026): il formato sta dietro «Opzioni», chiuse di serie; il test le apriva solo sul computer, dove non c'è il tasto */
+    if (vista[2]) { await p.tap("#m1OpzBtn"); await p.waitForTimeout(300); ok(await p.evaluate(() => document.getElementById("m1OpzBtn").getAttribute("aria-expanded") === "true"), "da telefono «Opzioni» si apre e mostra «Formato e scala»"); }
     await p.evaluate(() => { const d = document.getElementById("pxFormato"); if (d && !d.open) d.querySelector(":scope>summary").click(); }); await p.waitForTimeout(300); // #286: «Formato e scala» è un pannello chiuso
     await (vista[2] ? p.tap('[data-chips="pdfPaper"] button[data-v="a3"]') : p.click('[data-chips="pdfPaper"] button[data-v="a3"]')); await p.waitForTimeout(500);
     const a3 = await cartiglio(), vb3 = await vb();
@@ -70,12 +72,14 @@ for (const [nome, vista] of Object.entries(VISTE).filter(([k]) => !process.env.V
       return { compatti: document.querySelector("#pdfModal .pdf-export").classList.contains("px-compatti"), scroll: b.scrollHeight - b.clientHeight, fuori: d("pdfFuoriPalco"), prima: d("pdfPrimaDi"),
         titoloFuori: document.querySelector("#pdfFuoriPalco b") && document.querySelector("#pdfFuoriPalco b").innerText, bottoneRimedio: d("pdfFuoriFix"),
         testoFuori: document.getElementById("pdfFuoriPalco").innerText, testoPrima: document.getElementById("pdfPrimaDi").innerText,
-        go: vis(document.getElementById("pdfGo")), altri: vis(document.getElementById("pdfAltriFile")), prev: vis(document.getElementById("pdfPreview")),
+        go: vis(document.getElementById("pdfGo")), altri: vis(document.getElementById("pdfAltriFile")), prev: vis(document.getElementById("pdfPreview")), opz: vis(document.getElementById("m1OpzBtn")),
         altreRiassunto: (() => { const s = document.querySelector("#pdfAltre>summary").getBoundingClientRect(), c = b.getBoundingClientRect(); return s.top >= c.top && s.bottom <= c.bottom + 1; })() }; });
     r = await q2(); await foto(p2, nome + "_due_avvisi");
     ok(r.fuori && r.prima && r.compatti, "2 avvisi: la finestra passa al modo compatto");
     ok(r.scroll <= 1, "2 avvisi: il corpo della finestra NON scorre (eccedenza " + r.scroll + " px)");
-    ok(r.go && r.altri && r.prev && r.altreRiassunto, "2 avvisi: «Scarica PDF», «Altri file», anteprima e «Altre opzioni» restano in vista");
+    /* telefono (M1, 09/12/2026): «Altri file» e «Altre opzioni» stanno dietro il tasto «Opzioni»; in vista devono restare «Scarica PDF», l'anteprima e quel tasto */
+    if (vista[2]) ok(r.go && r.prev && r.opz, "2 avvisi (telefono): «Scarica PDF», anteprima e «Opzioni» restano in vista");
+    else ok(r.go && r.altri && r.prev && r.altreRiassunto, "2 avvisi: «Scarica PDF», «Altri file», anteprima e «Altre opzioni» restano in vista");
     ok(/24 elementi su 2\d sono fuori dal palco/.test(r.titoloFuori) && r.bottoneRimedio, "2 avvisi: il titolo (con i numeri) e «Adatta il palco» restano in vista");
     ok(/Prima di esportare: 1 cosa da guardare/.test(r.testoPrima), "2 avvisi: «Prima di esportare» dice quante cose (" + r.testoPrima.split("\n")[0].trim() + ")");
     ok(!/forse è il palco a essere sbagliato/.test(r.testoFuori) && !/«Vox 4»/.test(r.testoPrima), "2 avvisi: il resto del testo è dietro «Dettagli»");
