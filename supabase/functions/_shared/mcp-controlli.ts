@@ -147,8 +147,8 @@ export type InputControllo = {
 };
 /** D9 (rilettura #367): ciò che i controlli NON verificano ancora per intero (la descrizione dello strumento lo dice, così l'agente non lo dà per controllato) */
 export const NON_ANCORA_CONTROLLATO: { id: string; cosa: string }[] = [
-  { id: "C07", cosa: "file concentriche degli archi: le coppie di archi su un leggio solo (2 per leggio) non sono verificate" },
-  { id: "C14", cosa: "spie e in-ear: le spie gemelle simmetriche e le due etichette per postazione non sono verificate" },
+  { id: "C07", cosa: "concentric string rows: pairs of string players sharing one music stand (2 per stand) are not verified" },
+  { id: "C14", cosa: "wedges and in-ears: symmetric twin wedges and two labels per position are not verified" },
 ];
 /** tipi di «Persone e voci» che parlano o recitano: contano come persone, non come musicisti (C08) */
 const NON_MUSICISTI = new Set(["relatore", "attore", "moderatore"]);
@@ -190,7 +190,7 @@ function normalizza(items: ElDoc[]): { els: E[]; sconosciuti: number; formato: T
     if (!t) { sconosciuti++; return; }
     const x = raw.x, y = raw.y;
     if (!fin(x) || !fin(y) || (raw.rot != null && !fin(raw.rot)) || (raw.w != null && !fin(raw.w)) || (raw.d != null && !fin(raw.d))) {
-      formato.push({ id: "C01", elementi: [id], cosa: `${id} (${tipo}): posizione, rotazione o misure non sono numeri finiti`, atteso: "numeri in centimetri" });
+      formato.push({ id: "C01", elementi: [id], cosa: `${id} (${tipo}): position, rotation or size are not finite numbers`, atteso: "numbers in centimetres" });
       return;
     }
     const w = fin(raw.w) && raw.w > 0 ? raw.w : (t.w ?? 40), d = fin(raw.d) && raw.d > 0 ? raw.d : (t.d ?? 40);
@@ -288,13 +288,13 @@ export function controlla(ing: InputControllo): Controllo {
 
   // C01 · formato
   out.errori.push(...formato);
-  if (!(W > 0) || !(D > 0)) out.errori.push({ id: "C01", elementi: [], cosa: "il palco non ha misure valide", atteso: "w e d in centimetri, maggiori di zero" });
-  if ((Array.isArray(ing.items) ? ing.items.length : 0) > S("elementi_max")) out.errori.push({ id: "C01", elementi: [], cosa: `ci sono più di ${S("elementi_max")} elementi`, atteso: `al massimo ${S("elementi_max")}` });
-  if (sconosciuti) out.note.push({ id: "C01", elementi: [], cosa: `${sconosciuti} elementi di un tipo che il controllo non conosce sono stati saltati` });
-  if (ing.omessi && ing.omessi > 0) out.note.push({ id: "C01", elementi: [], cosa: `controllati i primi ${els.length + sconosciuti} elementi: altri ${ing.omessi} non sono stati letti` });
+  if (!(W > 0) || !(D > 0)) out.errori.push({ id: "C01", elementi: [], cosa: "the stage has no valid dimensions", atteso: "w and d in centimetres, greater than zero" });
+  if ((Array.isArray(ing.items) ? ing.items.length : 0) > S("elementi_max")) out.errori.push({ id: "C01", elementi: [], cosa: `there are more than ${S("elementi_max")} elements`, atteso: `at most ${S("elementi_max")}` });
+  if (sconosciuti) out.note.push({ id: "C01", elementi: [], cosa: `${sconosciuti} elements of a type the check does not know were skipped` });
+  if (ing.omessi && ing.omessi > 0) out.note.push({ id: "C01", elementi: [], cosa: `checked the first ${els.length + sconosciuti} elements: another ${ing.omessi} were not read` });
 
   const palcoDefinito = W >= S("palco_min_cm") && D >= S("palco_min_cm");
-  if (W > 0 && D > 0 && !palcoDefinito) out.note.push({ id: "C01", elementi: [], cosa: `il palco non è definito (${cm(W)}×${cm(D)}): il controllo «fuori dal palco» è saltato`, atteso: `almeno ${S("palco_min_cm")} cm per lato` });
+  if (W > 0 && D > 0 && !palcoDefinito) out.note.push({ id: "C01", elementi: [], cosa: `the stage is not defined (${cm(W)}×${cm(D)}): the "off stage" check was skipped`, atteso: `at least ${S("palco_min_cm")} cm per side` });
   const blocchi: Blocco[] = ing.palco?.blocks?.length ? ing.palco.blocks : [{ x: 0, y: 0, w: W, d: D }];
   const mus = els.filter((e) => e.mus);
   const dir = els.find((e) => e.tipo === "direttore" || e.tipo === "podio") ?? null;
@@ -347,17 +347,17 @@ export function controlla(ing: InputControllo): Controllo {
       const sgn = sposta === b ? 1 : -1, passo = Math.ceil(c.pen) + 1;
       const nx = r1(sposta.x + sgn * c.ax[0] * passo), ny = r1(sposta.y + sgn * c.ax[1] * passo);
       (grave ? out.errori : out.avvisi).push({
-        id: "C02", elementi: [a.id, b.id], cosa: `${nomeEl(a)} e ${nomeEl(b)} si sovrappongono`, misura: `${cm(c.pen)} di sovrapposizione`,
-        atteso: grave ? "nessuna sovrapposizione" : `meno di ${S("c02_avviso_cm")} cm`,
-        rimedio: `sposta ${sposta.id} a x=${nx}, y=${ny}: oggi tocca ${altro.id} di ${cm(c.pen)}, dopo lo spostamento no`, proposta: [{ id: sposta.id, x: nx, y: ny }],
+        id: "C02", elementi: [a.id, b.id], cosa: `${nomeEl(a)} and ${nomeEl(b)} overlap`, misura: `${cm(c.pen)} of overlap`,
+        atteso: grave ? "no overlap" : `less than ${S("c02_avviso_cm")} cm`,
+        rimedio: `move ${sposta.id} to x=${nx}, y=${ny}: it now overlaps ${altro.id} by ${cm(c.pen)}, after the move it does not`, proposta: [{ id: sposta.id, x: nx, y: ny }],
       });
     }
     if (stretti.length) {
       const max = Math.max(...stretti.map((t) => t.pen));
       out.note.push({
         id: "C02", elementi: [...new Set(stretti.slice(0, 3).flatMap((t) => [t.a.id, t.b.id]))],
-        cosa: `${stretti.length} ${stretti.length === 1 ? "coppia di musicisti stretta" : "coppie di musicisti strette"} (ingombri di sedia e leggio che si toccano, senza arrivare a un errore)`,
-        misura: `fino a ${cm(max)} di sovrapposizione`, atteso: "nessun intervento necessario se i musicisti stanno comodi",
+        cosa: `${stretti.length} tight ${stretti.length === 1 ? "pair of musicians" : "pairs of musicians"} (chair and music-stand footprints touch, short of an error)`,
+        misura: `up to ${cm(max)} of overlap`, atteso: "no action needed if the musicians have room",
       });
     }
   }
@@ -379,9 +379,9 @@ export function controlla(ing: InputControllo): Controllo {
         const dx = Math.max(0, minX - lx) - Math.max(0, hx - maxX), dy = Math.max(0, minY - ly) - Math.max(0, hy - maxY);
         const nx = r1(e.x + dx + Math.sign(dx) * 0.5), ny = r1(e.y + dy + Math.sign(dy) * 0.5);
         proposta = [{ id: e.id, x: nx, y: ny }];
-        rimedio = `sposta ${e.id} a x=${nx}, y=${ny}: oggi esce dal palco di ${cm(sporge)}`;
+        rimedio = `move ${e.id} to x=${nx}, y=${ny}: it now extends ${cm(sporge)} past the stage edge`;
       }
-      out.errori.push({ id: "C03", elementi: [e.id], cosa: `${nomeEl(e)} esce dal palco`, misura: centroDentro ? `sporge di ${cm(sporge)}` : "il centro è fuori dal palco", atteso: "tutto l'ingombro dentro il palco", rimedio, proposta });
+      out.errori.push({ id: "C03", elementi: [e.id], cosa: `${nomeEl(e)} is off the stage`, misura: centroDentro ? `extends ${cm(sporge)} past the edge` : "the centre is off the stage", atteso: "the whole footprint inside the stage", rimedio, proposta });
     }
   }
 
@@ -420,15 +420,15 @@ export function controlla(ing: InputControllo): Controllo {
           const dly = Math.max(0, -propria.d / 2 - Math.min(...lys)) - Math.max(0, Math.max(...lys) - propria.d / 2);
           const [nx, ny] = daLocale(propria, cx + dlx + Math.sign(dlx) * 0.5, cy + dly + Math.sign(dly) * 0.5);
           proposta = [{ id: m.id, x: r1(nx), y: r1(ny) }];
-          rimedio = `sposta ${m.id} a x=${r1(nx)}, y=${r1(ny)}: oggi sporge di ${cm(sporge)} dalla pedana ${propria.id}`;
-        } else rimedio = `${m.id} (${cm(larg)}×${cm(prof)}) non entra nella pedana ${propria.id} (${cm(propria.w)}×${cm(propria.d)}): serve una pedana più grande, non un musicista spostato`;
+          rimedio = `move ${m.id} to x=${r1(nx)}, y=${r1(ny)}: it now extends ${cm(sporge)} past riser ${propria.id}`;
+        } else rimedio = `${m.id} (${cm(larg)}×${cm(prof)}) does not fit on riser ${propria.id} (${cm(propria.w)}×${cm(propria.d)}): a bigger riser is needed, not a moved musician`;
       }
       // eccezione scritta nella KB: il contrabbasso sporge dal fondo di 22-30 cm; è una domanda da fare, non un difetto
       if (CONTRABBASSI.has(m.tipo) && soloFondo && sporge <= S("c04_contrabbasso_cm")) {
-        out.note.push({ id: "C04", elementi: [m.id, ...(propria ? [propria.id] : [])], cosa: `il contrabbasso ${m.id} sporge dal fondo della pedana: eccezione nota della KB, da chiedere all'utente`, misura: `sporge di ${cm(sporge)}`, atteso: "tutto l'ingombro dentro la pedana, salvo il contrabbasso (22-30 cm dal fondo)" });
+        out.note.push({ id: "C04", elementi: [m.id, ...(propria ? [propria.id] : [])], cosa: `double bass ${m.id} extends past the back of the riser: a known exception in the knowledge base, ask the user`, misura: `extends ${cm(sporge)}`, atteso: "whole footprint inside the riser, except the double bass (22-30 cm past the back)" });
         continue;
       }
-      const t: Trovato = { id: "C04", elementi: [m.id, ...(propria ? [propria.id] : [])], cosa: `${nomeEl(m)} è a cavallo del bordo di una pedana`, misura: `sporge di ${cm(sporge)}`, atteso: "tutto l'ingombro del musicista dentro la pedana (margine ≥ 0)", rimedio, proposta };
+      const t: Trovato = { id: "C04", elementi: [m.id, ...(propria ? [propria.id] : [])], cosa: `${nomeEl(m)} straddles the edge of a riser`, misura: `extends ${cm(sporge)}`, atteso: "the musician's whole footprint inside the riser (margin ≥ 0)", rimedio, proposta };
       (sporge > S("c04_sporgenza_cm") ? out.errori : out.avvisi).push(t);
     }
   }
@@ -441,7 +441,7 @@ export function controlla(ing: InputControllo): Controllo {
       const limite = e.t.prof ? S("c05_fondale_prof_gradi") : S("c05_fondale_gradi");
       if (dev > limite) {
         const rot = rotVerso(e, 0, 1);
-        out.errori.push({ id: "C05", elementi: [e.id], cosa: `${nomeEl(e)} guarda il fondale`, misura: `a ${r1(dev)}° dal pubblico`, atteso: `entro ${limite}° dal pubblico`, rimedio: `gira ${e.id} a rot=${rot}`, proposta: [{ id: e.id, rot }] });
+        out.errori.push({ id: "C05", elementi: [e.id], cosa: `${nomeEl(e)} faces the backdrop`, misura: `${r1(dev)}° away from the audience`, atteso: `within ${limite}° of the audience`, rimedio: `rotate ${e.id} to rot=${rot}`, proposta: [{ id: e.id, rot }] });
       }
     }
     const insieme = mus.filter((e) => e.tipo !== "direttore");
@@ -452,7 +452,7 @@ export function controlla(ing: InputControllo): Controllo {
         if (dev <= S("c05_laterali_gradi")) continue;
         if (angDiff(guarda(e)!, 90) > S("c05_fondale_gradi")) continue;   // già segnalato come «guarda il fondale»
         const rot = rotVerso(e, dir.x - e.x, dir.y - e.y);
-        out.avvisi.push({ id: "C05", elementi: [e.id], cosa: `${nomeEl(e)} è lontano dall'asse del direttore e non guarda il podio`, misura: `a ${r1(dev)}° dal podio`, atteso: `entro ${S("c05_laterali_gradi")}° dal podio`, rimedio: `gira ${e.id} a rot=${rot}`, proposta: [{ id: e.id, rot }] });
+        out.avvisi.push({ id: "C05", elementi: [e.id], cosa: `${nomeEl(e)} is far from the conductor's axis and does not face the podium`, misura: `${r1(dev)}° away from the podium`, atteso: `within ${S("c05_laterali_gradi")}° of the podium`, rimedio: `rotate ${e.id} to rot=${rot}`, proposta: [{ id: e.id, rot }] });
       }
     }
   }
@@ -474,24 +474,24 @@ export function controlla(ing: InputControllo): Controllo {
     let grave = false;
     if (dAng != null && dAng > S("c06_nota_gradi")) {
       const rot = rotVerso(dir, g![0], g![1]);
-      prop.rot = rot; motivi.push(`rivolto a ${r1(dAng)}° dal centro dell'ensemble`); rimedi.push(`rot=${rot}`);
+      prop.rot = rot; motivi.push(`facing ${r1(dAng)}° away from the centre of the ensemble`); rimedi.push(`rot=${rot}`);
       if (dAng > S("c06_avviso_gradi")) grave = true;
     }
     if (bordo < S("c06_bordo_min_cm") || bordo > S("c06_bordo_max_cm")) {
-      const ny = r1(D - S("c06_bordo_ideale_cm")); prop.y = ny; motivi.push(`a ${cm(bordo)} dal bordo del palco`); rimedi.push(`y=${ny}`);
+      const ny = r1(D - S("c06_bordo_ideale_cm")); prop.y = ny; motivi.push(`${cm(bordo)} from the stage edge`); rimedi.push(`y=${ny}`);
     }
     if (Math.abs(lat) > S("c06_scarto_nota_cm")) {
       const nx = r1(dir.x + lat * perp[0]), ny = r1(dir.y + lat * perp[1]);
       prop.x = nx; let r = `x=${nx}`;
       if (Math.abs(perp[1]) > 0.01 && prop.y == null) { prop.y = ny; r += `, y=${ny}`; }   // ensemble girato: lo spostamento laterale ha anche una parte in y
-      motivi.push(`a ${cm(Math.abs(lat))} di lato dal baricentro degli archi`); rimedi.push(r);
+      motivi.push(`${cm(Math.abs(lat))} sideways from the strings' centre of mass`); rimedi.push(r);
       if (Math.abs(lat) > S("c06_scarto_avviso_cm")) grave = true;
     }
     if (motivi.length) {
       (grave ? out.avvisi : out.note).push({
-        id: "C06", elementi: [dir.id], cosa: `il direttore ${dir.id} non è al suo posto`, misura: motivi.join("; "),
-        atteso: `rivolto al centro dell'ensemble (entro ${S("c06_nota_gradi")}°), fra ${S("c06_bordo_min_cm")} e ${S("c06_bordo_max_cm")} cm dal bordo, entro ${S("c06_scarto_nota_cm")} cm di lato dal baricentro degli archi`,
-        rimedio: rimedi.length ? `porta ${dir.id} a ${rimedi.join(", ")}` : undefined, proposta: rimedi.length ? [prop] : undefined,
+        id: "C06", elementi: [dir.id], cosa: `conductor ${dir.id} is not in the right place`, misura: motivi.join("; "),
+        atteso: `facing the centre of the ensemble (within ${S("c06_nota_gradi")}°), ${S("c06_bordo_min_cm")} to ${S("c06_bordo_max_cm")} cm from the edge, within ${S("c06_scarto_nota_cm")} cm sideways of the strings' centre of mass`,
+        rimedio: rimedi.length ? `move ${dir.id} to ${rimedi.join(", ")}` : undefined, proposta: rimedi.length ? [prop] : undefined,
       });
     }
   }
@@ -517,12 +517,12 @@ export function controlla(ing: InputControllo): Controllo {
       const tocca = ingombranti.some((o) => o !== e && (compenetra(dopo, o)?.pen ?? 0) >= S("c02_errore_cm"));
       const fuori = palcoDefinito && !blocchi.some((b) => nx >= b.x && nx <= b.x + b.w && ny >= b.y && ny <= b.y + b.d);
       const base = {
-        id: "C07", elementi: [e.id], cosa: `${nomeEl(e)} non sta su una fila concentrica attorno al direttore`, misura: `a ${cm(r)} dal direttore`,
+        id: "C07", elementi: [e.id], cosa: `${nomeEl(e)} is not on a concentric row around the conductor`, misura: `${cm(r)} from the conductor`,
         atteso: `${righe.join("/")} cm (−${S("c07_tolleranza_dentro_cm")}/+${S("c07_tolleranza_fuori_cm")})`,
       };
       out.avvisi.push(tocca || fuori
-        ? { ...base, rimedio: `spostare la fila intera, non la postazione: ${e.id} è a ${cm(r)} dal direttore e la fila più vicina sta a ${best} cm, ma portarla lì urta un vicino o esce dal palco` }
-        : { ...base, rimedio: `sposta ${e.id} a x=${nx}, y=${ny}: oggi è a ${cm(r)} dal direttore, sulla fila più vicina deve stare a ${best} cm`, proposta: [{ id: e.id, x: nx, y: ny }] });
+        ? { ...base, rimedio: `move the whole row, not the single seat: ${e.id} is ${cm(r)} from the conductor and the nearest row is at ${best} cm, but moving it there hits a neighbour or leaves the stage` }
+        : { ...base, rimedio: `move ${e.id} to x=${nx}, y=${ny}: it is now ${cm(r)} from the conductor, on the nearest row it must be ${best} cm away`, proposta: [{ id: e.id, x: nx, y: ny }] });
     }
   }
 
@@ -530,7 +530,7 @@ export function controlla(ing: InputControllo): Controllo {
   if (ing.atteso) {
     for (const [k, v] of Object.entries(ing.atteso)) {
       if (!fin(v) || !(k in conti)) continue;
-      if (conti[k] !== v) out.errori.push({ id: "C08", elementi: [], cosa: `i ${k} non sono quelli chiesti`, misura: `${conti[k]}`, atteso: `${v}` });
+      if (conti[k] !== v) out.errori.push({ id: "C08", elementi: [], cosa: `the count of ${k} is not the one requested`, misura: `${conti[k]}`, atteso: `${v}` });
     }
   }
 
@@ -539,8 +539,8 @@ export function controlla(ing: InputControllo): Controllo {
     const sedute = els.filter((e) => G.sedie.has(e.tipo) || G.sgabelli.has(e.tipo) || e.tipo === "panchetta");
     const senzaSeduta = (e: E) => !sedute.some((s) => dist(s, e) <= S("c09_vicino_cm"));
     for (const e of mus) {
-      if (e.inPiedi && CATALOGO[e.tipo]?.serie?.sedia === true && senzaSeduta(e)) out.note.push({ id: "C09", elementi: [e.id], cosa: `${nomeEl(e)} è dichiarato in piedi, senza una seduta vicina`, atteso: "sedia accesa sull'elemento oppure una sedia vicina; se sta in piedi è una scelta da dichiarare" });
-      else if (e.tipo === "percussioni" && e.sgabelloDichiarato === false && senzaSeduta(e)) out.note.push({ id: "C09", elementi: [e.id], cosa: `${nomeEl(e)} non ha lo sgabello`, atteso: "il percussionista ha sempre lo sgabello (parti: stool)" });
+      if (e.inPiedi && CATALOGO[e.tipo]?.serie?.sedia === true && senzaSeduta(e)) out.note.push({ id: "C09", elementi: [e.id], cosa: `${nomeEl(e)} is declared standing, with no seat nearby`, atteso: "chair switched on for the element, or a chair nearby; if the player stands, that is a choice to state" });
+      else if (e.tipo === "percussioni" && e.sgabelloDichiarato === false && senzaSeduta(e)) out.note.push({ id: "C09", elementi: [e.id], cosa: `${nomeEl(e)} has no stool`, atteso: "the percussionist always has a stool (parti: stool)" });
     }
   }
 
@@ -548,7 +548,7 @@ export function controlla(ing: InputControllo): Controllo {
   {
     for (const l of els.filter((e) => e.tipo === "leggio" || e.tipo === "leggiotablet")) {
       const vicino = mus.some((m) => dist(m, l) <= S("c10_leggio_cm")) || (dir && dist(dir, l) <= S("c10_leggio_cm"));
-      if (!vicino) out.avvisi.push({ id: "C10", elementi: [l.id], cosa: `il leggio ${l.id} non è vicino a nessun musicista`, atteso: `entro ${S("c10_leggio_cm")} cm da chi lo usa` });
+      if (!vicino) out.avvisi.push({ id: "C10", elementi: [l.id], cosa: `music stand ${l.id} is not near any musician`, atteso: `within ${S("c10_leggio_cm")} cm of the player` });
     }
   }
 
@@ -563,8 +563,8 @@ export function controlla(ing: InputControllo): Controllo {
       const d = Math.min(dMus, dGr);
       if (!Number.isFinite(d)) continue;
       const n = dMus <= dGr ? piuVicino(m, mus) : null;
-      if (d > S("c11_avviso_cm")) out.avvisi.push({ id: "C11", elementi: n ? [m.id, n.id] : [m.id], cosa: `${nomeEl(m)} non ha una sorgente vicina`, misura: `a ${cm(d)} dalla più vicina`, atteso: `entro ${S("c11_max_cm")} cm (oltre ${S("c11_avviso_cm")} cm è un microfono senza sorgente)` });
-      else if (d > S("c11_max_cm")) out.note.push({ id: "C11", elementi: n ? [m.id, n.id] : [m.id], cosa: `${nomeEl(m)} è un po' lontano dalla sua sorgente`, misura: `a ${cm(d)} dalla più vicina`, atteso: `${S("c11_min_cm")}-${S("c11_max_cm")} cm` });
+      if (d > S("c11_avviso_cm")) out.avvisi.push({ id: "C11", elementi: n ? [m.id, n.id] : [m.id], cosa: `${nomeEl(m)} has no source nearby`, misura: `${cm(d)} from the nearest`, atteso: `within ${S("c11_max_cm")} cm (beyond ${S("c11_avviso_cm")} cm the microphone has no source)` });
+      else if (d > S("c11_max_cm")) out.note.push({ id: "C11", elementi: n ? [m.id, n.id] : [m.id], cosa: `${nomeEl(m)} is a little far from its source`, misura: `${cm(d)} from the nearest`, atteso: `${S("c11_min_cm")}-${S("c11_max_cm")} cm` });
     }
   }
 
@@ -578,14 +578,14 @@ export function controlla(ing: InputControllo): Controllo {
       const mezza = (c.t.d ?? 38) / 2, ymax = palcoDefinito ? D - mezza : Infinity;
       const nx = r1(b.x), ny = r1(Math.min(b.y + S("c12_ideale_cm"), ymax));
       const entra = ny - b.y >= S("c12_min_cm");
-      const motivi = [d < S("c12_min_cm") || d > S("c12_max_cm") ? `a ${cm(d)} dal centro dei musicisti` : "", lx > S("c12_asse_cm") ? `${cm(lx)} fuori dall'asse` : "", dev > S("c12_gradi") ? `rivolta a ${r1(dev)}° dal centro` : ""].filter(Boolean);
+      const motivi = [d < S("c12_min_cm") || d > S("c12_max_cm") ? `${cm(d)} from the centre of the musicians` : "", lx > S("c12_asse_cm") ? `${cm(lx)} off the axis` : "", dev > S("c12_gradi") ? `facing ${r1(dev)}° away from the centre` : ""].filter(Boolean);
       const rot = entra ? rotVerso(c, b.x - nx, b.y - ny) : 0;
       out.note.push({
-        id: "C12", elementi: [c.id], cosa: `la coppia stereo ${c.id} non è nella fascia indicata (regola non ancora approvata)`, misura: motivi.join("; "),
-        atteso: `${S("c12_min_cm")}-${S("c12_max_cm")} cm dal centro dei musicisti, entro ${S("c12_asse_cm")} cm dall'asse, rivolta al centro`,
+        id: "C12", elementi: [c.id], cosa: `stereo pair ${c.id} is outside the indicated range (rule not yet approved)`, misura: motivi.join("; "),
+        atteso: `${S("c12_min_cm")}-${S("c12_max_cm")} cm from the centre of the musicians, within ${S("c12_asse_cm")} cm of the axis, facing the centre`,
         ...(entra
-          ? { rimedio: `porta ${c.id} a x=${nx}, y=${ny}, rot=${rot} (davanti ai musicisti): oggi è a ${cm(d)} dal centro dei musicisti, la fascia è ${S("c12_min_cm")}-${S("c12_max_cm")} cm`, proposta: [{ id: c.id, x: nx, y: ny, rot }] }
-          : { rimedio: `palco stretto: davanti ai musicisti restano ${cm(Math.max(0, ymax - b.y))} e la fascia chiede almeno ${S("c12_min_cm")} cm. La coppia non si mette dietro: chiedi se spostare i musicisti verso il fondo o accettare la coppia più vicina` }),
+          ? { rimedio: `move ${c.id} to x=${nx}, y=${ny}, rot=${rot} (in front of the musicians): it is now ${cm(d)} from the centre of the musicians, the range is ${S("c12_min_cm")}-${S("c12_max_cm")} cm`, proposta: [{ id: c.id, x: nx, y: ny, rot }] }
+          : { rimedio: `narrow stage: only ${cm(Math.max(0, ymax - b.y))} remain in front of the musicians and the range needs at least ${S("c12_min_cm")} cm. The pair is not placed behind them: ask whether to move the musicians upstage or accept the pair closer` }),
       });
     }
   }
@@ -593,7 +593,7 @@ export function controlla(ing: InputControllo): Controllo {
   // C13 · DI box vicine alla sorgente
   for (const di of els.filter((e) => G.di.has(e.tipo))) {
     const n = piuVicino(di, mus);
-    if (n && dist(di, n) > S("c13_cm")) out.avvisi.push({ id: "C13", elementi: [di.id, n.id], cosa: `la DI ${di.id} è lontana dalla sua sorgente`, misura: `a ${cm(dist(di, n))} da ${n.id}`, atteso: `entro ${S("c13_cm")} cm` });
+    if (n && dist(di, n) > S("c13_cm")) out.avvisi.push({ id: "C13", elementi: [di.id, n.id], cosa: `DI box ${di.id} is far from its source`, misura: `${cm(dist(di, n))} from ${n.id}`, atteso: `within ${S("c13_cm")} cm` });
   }
 
   // C14 · spie e in-ear
@@ -603,13 +603,13 @@ export function controlla(ing: InputControllo): Controllo {
     for (const s of els.filter((e) => e.tipo === "wedge" || (G.inEar.has(e.tipo) && e.tipo !== "iemant"))) {   // side fill e drum fill suonano da lontano di proposito: nessun controllo
       const n = piuVicino(s, ascoltatori);
       if (s.tipo === "hearback") {
-        if (n && dist(s, n) > S("c14_hearback_cm")) out.note.push({ id: "C14", elementi: [s.id, n.id], cosa: `${nomeEl(s)} è lontano dal musicista`, misura: `a ${cm(dist(s, n))} da ${n.id}`, atteso: `entro ${S("c14_hearback_cm")} cm` });
+        if (n && dist(s, n) > S("c14_hearback_cm")) out.note.push({ id: "C14", elementi: [s.id, n.id], cosa: `${nomeEl(s)} is far from the musician`, misura: `${cm(dist(s, n))} from ${n.id}`, atteso: `within ${S("c14_hearback_cm")} cm` });
         continue;
       }
-      if (!n || dist(s, n) > S("c14_ascoltatore_cm")) { out.avvisi.push({ id: "C14", elementi: [s.id], cosa: `${nomeEl(s)} non ha nessuno vicino che la ascolti`, atteso: `un musicista entro ${S("c14_ascoltatore_cm")} cm` }); continue; }
+      if (!n || dist(s, n) > S("c14_ascoltatore_cm")) { out.avvisi.push({ id: "C14", elementi: [s.id], cosa: `${nomeEl(s)} has nobody nearby to listen to it`, atteso: `a musician within ${S("c14_ascoltatore_cm")} cm` }); continue; }
       const d = dist(s, n);
       if (G.inEar.has(s.tipo)) {
-        if (d > S("c14_iem_cm")) out.avvisi.push({ id: "C14", elementi: [s.id, n.id], cosa: `${nomeEl(s)} è lontano dal musicista`, misura: `a ${cm(d)} da ${n.id}`, atteso: `entro ${S("c14_iem_cm")} cm` });
+        if (d > S("c14_iem_cm")) out.avvisi.push({ id: "C14", elementi: [s.id, n.id], cosa: `${nomeEl(s)} is far from the musician`, misura: `${cm(d)} from ${n.id}`, atteso: `within ${S("c14_iem_cm")} cm` });
         continue;
       }
       const f = guarda(s), dev = f != null ? angDiff(f, verso(s, n)) : 0;
@@ -619,15 +619,15 @@ export function controlla(ing: InputControllo): Controllo {
       if (d < S("c14_min_cm") || d > S("c14_max_cm")) {
         const k = S("c14_ideale_cm") / (d || 1);
         nx = r1(n.x + (s.x - n.x) * k); ny = r1(n.y + (s.y - n.y) * k);
-        prop.x = nx; prop.y = ny; motivi.push(`a ${cm(d)} da ${n.id}`); rimedi.push(`x=${nx}, y=${ny}`);
+        prop.x = nx; prop.y = ny; motivi.push(`${cm(d)} from ${n.id}`); rimedi.push(`x=${nx}, y=${ny}`);
       }
       const rotNuova = rotVerso(s, n.x - nx, n.y - ny);
-      if (dev > S("c14_gradi")) { prop.rot = rotNuova; motivi.push(`puntata a ${r1(dev)}° da chi ascolta`); rimedi.push(`rot=${rotNuova}`); }
+      if (dev > S("c14_gradi")) { prop.rot = rotNuova; motivi.push(`aimed ${r1(dev)}° away from the listener`); rimedi.push(`rot=${rotNuova}`); }
       else if (prop.x != null) { prop.rot = rotNuova; rimedi.push(`rot=${rotNuova}`); }
       if (motivi.length) out.avvisi.push({
-        id: "C14", elementi: [s.id, n.id], cosa: `la spia ${s.id} non è messa bene per ${n.id}`, misura: motivi.join("; "),
-        atteso: `${S("c14_min_cm")}-${S("c14_max_cm")} cm da chi ascolta, puntata entro ${S("c14_gradi")}°`,
-        rimedio: `porta ${s.id} a ${rimedi.join(", ")}`, proposta: [prop],
+        id: "C14", elementi: [s.id, n.id], cosa: `wedge ${s.id} is not well placed for ${n.id}`, misura: motivi.join("; "),
+        atteso: `${S("c14_min_cm")}-${S("c14_max_cm")} cm from the listener, aimed within ${S("c14_gradi")}°`,
+        rimedio: `move ${s.id} to ${rimedi.join(", ")}`, proposta: [prop],
       });
     }
   }
@@ -639,7 +639,7 @@ export function controlla(ing: InputControllo): Controllo {
       const base = (c?.numerato ?? c?.etichetta ?? "").toLowerCase();
       const et = s.etichetta.toLowerCase();
       if (!et || (base && new RegExp("^" + base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "( [0-9]+)?$").test(et))) {
-        out.note.push({ id: "C15", elementi: [s.id], cosa: `${nomeEl(s)} non dice per chi suona`, atteso: "il destinatario nell'etichetta (per esempio «Wedge cantante»)" });
+        out.note.push({ id: "C15", elementi: [s.id], cosa: `${nomeEl(s)} does not say who it is for`, atteso: "the listener in the label (for example \"Wedge singer\")" });
       }
     }
   }
@@ -651,7 +651,7 @@ export function controlla(ing: InputControllo): Controllo {
       const min = conSpia ? S("c16_voce_spia_cm") : S("c16_voce_cm");
       if (bordo >= min) continue;
       const ny = r1(D - min);
-      out.avvisi.push({ id: "C16", elementi: [v.id], cosa: `${nomeEl(v)} è troppo vicino al bordo del palco`, misura: `a ${cm(bordo)} dal bordo`, atteso: `almeno ${min} cm${conSpia ? " (con la spia davanti)" : ""}`, rimedio: `porta ${v.id} a y=${ny}`, proposta: [{ id: v.id, y: ny }] });
+      out.avvisi.push({ id: "C16", elementi: [v.id], cosa: `${nomeEl(v)} is too close to the stage edge`, misura: `${cm(bordo)} from the edge`, atteso: `at least ${min} cm${conSpia ? " (with a wedge in front)" : ""}`, rimedio: `move ${v.id} to y=${ny}`, proposta: [{ id: v.id, y: ny }] });
     }
   }
 
@@ -665,26 +665,26 @@ export function controlla(ing: InputControllo): Controllo {
       else if (p.h >= S("c17_alta_cm") && !scale.some((s) => dist(s, p) <= Math.max(p.w, p.d) / 2 + S("c17_scala_cm"))) senzaScale.push(p.id);
     }
     const parti: string[] = [];
-    if (senzaH.length) parti.push(`${senzaH.length} ${senzaH.length === 1 ? "pedana senza" : "pedane senza"} altezza dichiarata (${senzaH.slice(0, 5).join(", ")}${senzaH.length > 5 ? "…" : ""})`);
-    if (senzaScale.length) parti.push(`${senzaScale.length} ${senzaScale.length === 1 ? "pedana alta senza scale vicine" : "pedane alte senza scale vicine"} (${senzaScale.slice(0, 5).join(", ")}${senzaScale.length > 5 ? "…" : ""}): parapetto e scale da chiedere`);
-    if (parti.length) out.note.push({ id: "C17", elementi: [...senzaH, ...senzaScale].slice(0, 10), cosa: parti.join("; "), atteso: "altezze in centimetri, scale e parapetto verificati con chi monta" });
+    if (senzaH.length) parti.push(`${senzaH.length} ${senzaH.length === 1 ? "riser" : "risers"} with no declared height (${senzaH.slice(0, 5).join(", ")}${senzaH.length > 5 ? "…" : ""})`);
+    if (senzaScale.length) parti.push(`${senzaScale.length} tall ${senzaScale.length === 1 ? "riser" : "risers"} with no stairs nearby (${senzaScale.slice(0, 5).join(", ")}${senzaScale.length > 5 ? "…" : ""}): guard rail and stairs to be checked`);
+    if (parti.length) out.note.push({ id: "C17", elementi: [...senzaH, ...senzaScale].slice(0, 10), cosa: parti.join("; "), atteso: "heights in centimetres, stairs and guard rail checked with the crew who builds the stage" });
   }
 
   // C18 · percorsi (nota)
   if (els.some((e) => G.tavoli.has(e.tipo)) && !els.some((e) => e.tipo === "forma")) {
-    out.note.push({ id: "C18", elementi: [], cosa: "ci sono tavoli o pubblico vicino al palco e nessun passaggio disegnato: percorsi DA VERIFICARE" });
+    out.note.push({ id: "C18", elementi: [], cosa: "there are tables or audience near the stage and no walkway drawn: routes TO BE CHECKED" });
   }
 
   // C19 · default non approvati usati (nota, mai errore)
-  for (const t of ing.defaultDichiarati ?? []) out.note.push({ id: "C19", elementi: [], cosa: `default dichiarato: ${String(t).slice(0, 160)}` });
+  for (const t of ing.defaultDichiarati ?? []) out.note.push({ id: "C19", elementi: [], cosa: `declared default: ${String(t).slice(0, 160)}` });
 
   // C20 · etichette: nessuna PERSONA senza nome, nessun doppione (i pezzi di un kit, gli accessori e la batteria, che nasce con l'etichetta vuota, non sono persone)
   {
     const visti = new Map<string, E>();
     for (const m of mus.filter((e) => e.t.persona)) {
-      if (!m.etichetta) { out.avvisi.push({ id: "C20", elementi: [m.id], cosa: `${nomeEl(m)} non ha un nome`, atteso: "un'etichetta per ogni musicista" }); continue; }
+      if (!m.etichetta) { out.avvisi.push({ id: "C20", elementi: [m.id], cosa: `${nomeEl(m)} has no name`, atteso: "a label for every musician" }); continue; }
       const k = m.etichetta.toLowerCase(), g = visti.get(k);
-      if (g) out.avvisi.push({ id: "C20", elementi: [g.id, m.id], cosa: `${g.id} e ${m.id} hanno la stessa etichetta`, atteso: "un nome diverso per ogni musicista" });
+      if (g) out.avvisi.push({ id: "C20", elementi: [g.id, m.id], cosa: `${g.id} and ${m.id} have the same label`, atteso: "a different name for every musician" });
       else visti.set(k, m);
     }
   }
@@ -692,7 +692,7 @@ export function controlla(ing: InputControllo): Controllo {
   // C21 · funzioni avanzate chiuse (errore solo per il profilo «proprietario»)
   if (ing.avanzate) {
     const aperte = (["cab", "elec", "mond"] as const).filter((k) => ing.avanzate![k] === true);
-    if (aperte.length) (ing.profilo === "proprietario" ? out.errori : out.note).push({ id: "C21", elementi: [], cosa: "ci sono funzioni avanzate accese", misura: aperte.join(", "), atteso: "tutte spente" });
+    if (aperte.length) (ing.profilo === "proprietario" ? out.errori : out.note).push({ id: "C21", elementi: [], cosa: "advanced features are switched on", misura: aperte.join(", "), atteso: "all switched off" });
   }
 
   // C22 · densità (nota)
@@ -701,7 +701,7 @@ export function controlla(ing: InputControllo): Controllo {
     if (gente >= S("c22_insieme_min") && W > 0 && D > 0) {
       const m2 = (W * D) / 1e4 / gente;
       conti.m2_per_musicista = Math.round(m2 * 100) / 100;
-      if (m2 < S("c22_m2")) out.note.push({ id: "C22", elementi: [], cosa: "palco stretto per questo organico (regola non ancora approvata)", misura: `${m2.toFixed(1)} m² per musicista`, atteso: `almeno ${S("c22_m2")} m²` });
+      if (m2 < S("c22_m2")) out.note.push({ id: "C22", elementi: [], cosa: "stage is tight for this line-up (rule not yet approved)", misura: `${m2.toFixed(1)} m² per musician`, atteso: `at least ${S("c22_m2")} m²` });
     }
   }
 
@@ -735,7 +735,7 @@ export function controlla(ing: InputControllo): Controllo {
     };
     for (const t of [...out.errori, ...out.avvisi, ...out.note]) {
       if (!t.proposta || !creaProblemi(t.proposta)) continue;
-      t.rimedio = `spostare ${t.proposta.map((p) => p.id).join(", ")} da solo non basta: ${t.rimedio ? `«${t.rimedio.split(":")[0]}» ` : "lo spostamento "}urterebbe un vicino o uscirebbe dal palco. Serve riorganizzare la zona (per esempio spostare la fila intera)`;
+      t.rimedio = `moving ${t.proposta.map((p) => p.id).join(", ")} alone is not enough: ${t.rimedio ? `"${t.rimedio.split(":")[0]}" ` : "the move "}would hit a neighbour or leave the stage. The area needs reorganising (for example move the whole row)`;
       delete t.proposta;
     }
   }

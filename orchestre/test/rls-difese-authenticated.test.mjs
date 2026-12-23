@@ -142,6 +142,7 @@ run("0100: dall'API un utente con account riceve 403 sulle tabelle chiuse; resta
     ["POST", "feedback", { message: "x" }],
     ["GET", "feedback?select=id&limit=1"],
     ["GET", "uso_counters?select=*&limit=1"],
+    ["GET", "errori_counters?select=*&limit=1"],
     ["GET", "analytics_events?select=id&limit=1"],
     ["PATCH", "orc_instruments?code=eq.x", { name: "y" }],
     ["DELETE", "orc_audit_log?id=eq.0"],

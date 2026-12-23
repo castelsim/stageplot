@@ -115,6 +115,7 @@ function reset() {
   delete A.state.ordineAuto;   /* ordine automatico per profondità (20/12/2026): esiste solo nei progetti nuovi; chi lo prova lo accende (ordineAuto=true) */
   delete A.state.dv;   /* default di serie (13/12/2026): esiste solo nei progetti nuovi; i test partono dal comportamento «vecchio» e chi prova la serie lo accende (dv=1) */
   delete A.state.versione;   /* versione del documento (12/11): campo che esiste solo se impostata; un test che la imposta non deve lasciarla ai successivi */
+  delete A.state.funzioniAutore; A.__linkProgetto = false;   /* scelta dell'autore sulle funzioni avanzate (23/12/2026): esiste solo se qualcuna era accesa; un test che la scrive non deve lasciarla ai successivi */
   delete A.state.customModels;   /* modelli dell'elemento personalizzato (13/10): dal primo Salva di un elemento nuovo nasce anche il modello (Ruling 17), e un test che salva non deve lasciarli ai successivi */
   A.state.stage = { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] };   /* palco default: base per isFreshBlankProject */
   /* cab.home va azzerato come le luci e lookDefault: dal 02/09 un test puo' CREARE il punto
@@ -660,7 +661,7 @@ t("conteggi di musicisti, sedute e leggii: OGNI tipo di musicista del catalogo, 
 });
 t("Esporta a funzioni avanzate spente: solo il palco, niente scelta, niente avviso channel list, niente pacchetto/CSV/formati (14/12)", () => {
   /* decisione di Simone 14/12 20:33. Criterio unico: funzExportTecnico() = «Liste tecniche» o «Esporta avanzato» accesa (JS e CSS dicono lo stesso). */
-  ok(/function funzExportTecnico\(\)\{ return typeof funzOn==="function" \? \(funzOn\("liste"\) \|\| funzOn\("esporta"\)\) : true; \}/.test(appjs), "c'è il criterio unico");
+  ok(/function funzExportTecnico\(\)\{ return funzDelDocumento\("liste"\) \|\| funzDelDocumento\("esporta"\); \}/.test(appjs), "c'è il criterio unico (dal 23/12 letto dal documento nella vista da link: funzDelDocumento)");
   ok(/if\(funzExportTecnico\(\) && pdfScelteEsporta\(_pdfTechPages,_tel\)\.preselezione==="scheda"\)/.test(appjs), "a funzioni spente all'apertura NON si preseleziona «Palco e scheda tecnica»");
   ok(/var mostra=funzExportTecnico\(\) && disp && n>0 && !_pdfPillSel\.inputlist;/.test(appjs), "e l'avviso «Channel list non inclusa» non compare");
   const css = stylesCss.slice(stylesCss.indexOf("ESPORTA A FUNZIONI AVANZATE SPENTE"));
@@ -5376,7 +5377,7 @@ t("progetto da link: il cartiglio non prende il nome di chi guarda, e il titolo 
   eq(A.state.titolo, "Tributo 10x10", "il titolo della colonna vince su quello nel file");
   A.titoloDelLink({ title: "   ", data: {} });
   eq(A.state.titolo, "Tributo 10x10", "colonna vuota: resta quello che c'è");
-  const f1 = appjs.slice(appjs.indexOf("function startSharedProject(token, d, chiave){"), appjs.indexOf("function startSharedProject(token, d, chiave){") + 500);
+  const f1 = appjs.slice(appjs.indexOf("function startSharedProject(token, d, chiave){"), appjs.indexOf("function startSharedProject(token, d, chiave){") + 900);   /* 23/12: +400, c'è la riga del flag __linkProgetto prima dell'import */
   ok(/importProject\(JSON\.stringify\(d\.data\)[^;]*;\s*titoloDelLink\(d\);/.test(f1), "link di sola visione: titolo applicato dopo l'import");
   const f2 = appjs.slice(appjs.indexOf("function startSession(sb, token, d, isEditor){"), appjs.indexOf("function startSession(sb, token, d, isEditor){") + 900);
   ok(/importProject\(JSON\.stringify\(d\.data\)[^;]*;\s*titoloDelLink\(d\);/.test(f2), "consulenza: titolo applicato dopo l'import");
@@ -8822,7 +8823,7 @@ t("senza «Esporta avanzato» il cartiglio non scrive peso, rack e canali", () =
   ok(/\d+ canali/.test(con), "con Esporta avanzato i canali ci sono: " + con);
   ok(!/canali/.test(senza), "senza, no: " + senza);
   ok(/leggi/.test(senza) && /Ascolti: 1 wedge/.test(senza), "leggii e ascolti restano: servono a chi allestisce: " + senza);   /* 12/11: «spia» → riga «Ascolti:» */
-  ok(/function pdfDatiTecnici\(\)\{\s*try\{ return typeof funzOn!=="function" \|\| !!funzOn\("esporta"\);/.test(appjs), "la regola è la funzione Esporta avanzato");
+  ok(/function pdfDatiTecnici\(\)\{\s*try\{ return typeof funzOn!=="function" \|\| !!funzDelDocumento\("esporta"\);/.test(appjs), "la regola è la funzione Esporta avanzato (nel link, quella dell'AUTORE scritta nel documento: funzDelDocumento, 23/12)");
   /* 06/10/2026: il peso in più vuole la casella «Pesi (kg)» (pdfPesiOn), il rack resta com'era */
   ok(/var _tecn=pdfDatiTecnici\(\);[^\n]*\n\s*var _wt=\(_tecn&&pdfPesiOn\(\)\)\?totalWeightKg\(\):0;[^\n]*\n\s*var _ru=_tecn\?totalRackU\(\):0;/.test(appjs), "nel PDF peso e rack seguono la stessa regola");
   /* dal 13/10 la riga la compone una funzione sola (pdfCartSub, via pdfCartRighe) per PDF e anteprima */
@@ -26662,6 +26663,113 @@ t("Funzioni avanzate: si parte dall'essenziale e ogni funzione si accende da Fil
   ok(/cavoInvitoRitira\(true\)/.test(appjs.slice(appjs.indexOf("function cavoInvitoMostra(){"), appjs.indexOf("(function(){\n  var segna"))) && /__funzAvvisoNo===epoch/.test(fa), "la ✕ lo ritira e lo ricorda per il progetto; il documento aperto resta zitto (24/11: chip discreto)");
 });
 
+/* ═══ FUNZIONI AVANZATE NEL LINK: LA SCELTA DELL'AUTORE (23/12/2026, opzione A della rilettura PR #389) ═══
+   Il PDF e le liste del link seguivano il browser di chi guarda (classi f-* del body), non il progetto: un progetto a funzioni aperte
+   visto da un service con un browser pulito perdeva la channel list; un progetto chiuso visto da chi ha le funzioni accese la mostrava (M-113).
+   Ora il documento porta la scelta dell'autore (`funzioniAutore`, solo i `true`, assente = tutto chiuso) e il link la segue. */
+t("link: PDF e liste seguono la SCELTA DELL'AUTORE nel documento, mai il browser di chi guarda (4 combinazioni autore aperto/chiuso × visitatore acceso/spento)", () => {
+  const funzOnVera = A.funzOn;
+  try {
+    reset(); A.__linkProgetto = true;
+    for (const autoreAperto of [true, false]) for (const guardaAcceso of [true, false]) {
+      if (autoreAperto) A.state.funzioniAutore = { liste: true, esporta: true }; else delete A.state.funzioniAutore;
+      A.funzOn = () => guardaAcceso;   /* il browser di chi guarda: tutte le funzioni accese o tutte spente */
+      const chi = "autore " + (autoreAperto ? "APERTO" : "chiuso") + " · chi guarda " + (guardaAcceso ? "acceso" : "spento");
+      eq(A.funzExportTecnico(), autoreAperto, "PDF dal link, pagine tecniche: " + chi);
+      eq(A.pdfDatiTecnici(), autoreAperto, "PDF dal link, dati tecnici nel piè: " + chi);
+      eq(A.pdfCanaliOn(), autoreAperto, "PDF dal link, canali nel cartiglio: " + chi);
+    }
+    /* un autore con SOLO «Liste tecniche» o SOLO «Esporta avanzato» apre già l'export tecnico (come l'Esporta dell'autore) */
+    A.funzOn = () => false;
+    A.state.funzioniAutore = { liste: true }; eq(A.funzExportTecnico(), true, "solo Liste tecniche");
+    A.state.funzioniAutore = { esporta: true }; eq(A.funzExportTecnico(), true, "solo Esporta avanzato");
+    A.state.funzioniAutore = { conn: true, opzioni: true, controllo: true }; eq(A.funzExportTecnico(), false, "Connessioni, Opzioni e Controllo non aprono l'export tecnico");
+    /* fuori dal link niente cambia: lavora chi ha il progetto, e vale il suo browser */
+    A.__linkProgetto = false; A.state.funzioniAutore = { liste: true, esporta: true };
+    A.funzOn = () => false; eq(A.funzExportTecnico(), false, "nell'editor, funzioni spente: il campo nel documento non conta");
+    A.funzOn = () => true; delete A.state.funzioniAutore; eq(A.funzExportTecnico(), true, "nell'editor, funzioni accese: come sempre");
+  } finally { A.funzOn = funzOnVera; A.__linkProgetto = false; delete A.state.funzioniAutore; }
+});
+t("link: le LISTE tecniche (channel list, monitor list, carichi, RF) compaiono solo se l'autore ha le funzioni aperte; le altre schede no", () => {
+  const funzOnVera = A.funzOn;
+  try {
+    for (const autoreAperto of [true, false]) for (const guardaAcceso of [true, false]) {
+      reset(); A.state.cab.on = true; add("astamic", 300, 300); add("wireless", 400, 300); add("wedge", 350, 350); A.__cabRes = null;
+      A.__linkProgetto = true; A.funzOn = () => guardaAcceso;
+      if (autoreAperto) A.state.funzioniAutore = { liste: true };
+      const chiavi = A.availableViewerLists().map((l) => l.key);
+      const chi = "autore " + (autoreAperto ? "APERTO" : "chiuso") + " · chi guarda " + (guardaAcceso ? "acceso" : "spento") + " → " + chiavi;
+      for (const k of ["inputlist", "monitorlist", "rf"]) eq(chiavi.includes(k), autoreAperto, k + ": " + chi);
+      ok(chiavi.includes("rider"), "il rider resta: " + chi);
+    }
+    /* fuori dal link (l'editor non usa queste schede) la lista è quella di sempre */
+    reset(); A.state.cab.on = true; add("astamic", 300, 300); A.__cabRes = null; A.__linkProgetto = false; A.funzOn = () => false;
+    ok(A.availableViewerLists().some((l) => l.key === "inputlist"), "fuori dal link nessun filtro");
+  } finally { A.funzOn = funzOnVera; A.__linkProgetto = false; }
+});
+t("funzioni avanzate: l'AUTORE scrive la sua scelta nel documento (solo i true, in ogni scena); chiusa = nessun campo", () => {
+  const funzOnVera = A.funzOn;
+  try {
+    reset(); A.funzOn = (id) => id === "liste" || id === "conn"; A.createVariant("seconda"); A.switchVariant(A.VARIANTS[0].id);
+    A.docToJSON();   /* ogni salvataggio passa da qui (syncActiveVariant) */
+    const prima = JSON.parse(A.docToJSON());
+    prima.variants.forEach((v, i) => eq(v.state.funzioniAutore, { conn: true, liste: true }, "scena " + (i + 1) + ": la scelta dell'autore, solo i true"));
+    ok(A.CAMPI_DOCUMENTO.includes("funzioniAutore"), "è un campo del DOCUMENTO: uguale in ogni scena, non conta come modifica del disegno");
+    /* chiude tutto: il campo sparisce da ogni scena (assente = chiuso, come ogni progetto vecchio) */
+    A.funzOn = () => false;
+    const dopo = JSON.parse(A.docToJSON());
+    dopo.variants.forEach((v, i) => ok(!("funzioniAutore" in v.state), "scena " + (i + 1) + ": con tutto chiuso nessun campo (il documento resta quello di prima)"));
+    /* chi guarda un progetto altrui (link, consulenza) non scrive MAI la sua scelta nel documento di un altro */
+    A.funzOn = () => true; A.__consultMode = true;
+    const altrui = JSON.parse(A.docToJSON());
+    altrui.variants.forEach((v) => ok(!("funzioniAutore" in v.state), "documento di un altro: non si timbra"));
+  } finally { A.funzOn = funzOnVera; A.__consultMode = false; }
+});
+t("funzioni avanzate: il campo si ripulisce all'apertura (valori strani non accendono niente) e un progetto VECCHIO senza campo è chiuso", () => {
+  reset();
+  /* prepareDoc è la strada di ogni apertura (importProject nel sandbox non si usa: AGENTS.md § trappole) */
+  const base = (extra) => Object.assign({ _v: A.SCHEMA_VERSION, items: [{ id: "a", type: "cantante" }], inputs: [], outputs: [] }, extra);
+  const apri = (extra) => A.prepareDoc(base(extra)).variants[0].state;
+  eq(JSON.parse(JSON.stringify(apri({ funzioniAutore: { liste: true, conn: "si", esporta: 1, altro: true } }).funzioniAutore)), { liste: true }, "vale solo true; le chiavi sconosciute cadono");
+  ok(!("funzioniAutore" in apri({ funzioniAutore: "x" })), "un valore che non è un oggetto sparisce");
+  ok(!("funzioniAutore" in apri({ funzioniAutore: ["liste"] })), "un array sparisce");
+  ok(!("funzioniAutore" in apri({ funzioniAutore: { liste: false } })), "un oggetto senza nessun true sparisce (assente = chiuso)");
+  /* una COPIA (file, Duplica, link aperto come copia) non porta la scelta dell'autore del progetto di partenza; la VISTA sì (è il documento dell'autore) */
+  const conScelta = () => base({ funzioniAutore: { liste: true } });
+  ok(!("funzioniAutore" in A.importaDocumentoDaFile(conScelta())), "una copia da file/link non eredita la scelta dell'altro: la scrive chi la fa, al primo salvataggio");
+  eq(A.importaDocumentoDaFileInterno(conScelta()).funzioniAutore, { liste: true }, "la vista da link la mantiene");
+  const vecchio = apri({});
+  ok(!("funzioniAutore" in vecchio), "un progetto vecchio non ha il campo");
+  const funzOnVera = A.funzOn, statoVero = A.state;
+  try { A.state = vecchio; A.__linkProgetto = true; A.funzOn = () => true; eq(A.funzExportTecnico(), false, "progetto vecchio senza campo, visto da un link con un browser acceso: CHIUSO (regola prudente, M-118)"); }
+  finally { A.funzOn = funzOnVera; A.state = statoVero; A.__linkProgetto = false; }
+});
+t("link: la vista NON è una copia, i motori restano come li ha lasciati l'autore; una copia vera li spegne se le funzioni sono spente", () => {
+  const funzOnVera = A.funzOn;
+  const doc = JSON.stringify({ _v: A.SCHEMA_VERSION, items: [{ id: "a", type: "cantante" }], inputs: [], outputs: [], cab: { on: true }, elec: { on: true }, mond: { on: true } });
+  try {
+    reset(); A.funzOn = () => false;   /* chi guarda ha la preferenza spenta */
+    A.importProject(doc, { autosave: false, persist: false, keepCloud: true, vista: true });
+    eq([A.state.cab.on, A.state.elec.on, A.state.mond.on], [true, true, true], "vista da link / consulenza: cablaggio, elettrico e monitor come li ha l'autore");
+    reset(); A.funzOn = () => false;
+    A.importProject(doc, { autosave: false, persist: false, keepCloud: true });   /* stesse opzioni, senza `vista`: è una copia (senza keepCloud il sandbox si blocca: AGENTS.md) */
+    eq([A.state.cab.on, A.state.elec.on, A.state.mond.on], [false, false, false], "una copia vera (file, Duplica, link aperto come copia): motori spenti, come dal 18/12 (M-118)");
+  } finally { A.funzOn = funzOnVera; }
+});
+t("link: il codice usa il criterio dell'autore (sorgenti): timbro nel salvataggio, vista senza spegnimento motori, flag del link, PDF dal link", () => {
+  ok(/function funzDelDocumento\(id\)\{[^}]*window\.__linkProgetto===true[^}]*state\.funzioniAutore[^}]*\[id\]===true/.test(appjs), "funzDelDocumento legge il campo del documento nel link");
+  const sync = appjs.slice(appjs.indexOf("function syncActiveVariant(){"), appjs.indexOf("function syncActiveVariant(){") + 600);
+  ok(/funzioniAutoreTimbra\(\)/.test(sync) && sync.indexOf("funzioniAutoreTimbra()") < sync.indexOf("stateToJSON()"), "ogni serializzazione timbra PRIMA di scrivere la scena");
+  const fi = appjs.slice(appjs.indexOf("function funzImposta(cambi, opts){"), appjs.indexOf("function funzUsateDalProgetto("));
+  ok(/if\(!\(opts&&opts\.daAccount\) && funzioniAutoreTimbra\(\)\)\{/.test(fi) && /scheduleCloudAutosave/.test(fi), "cambiare le funzioni aggiorna il documento e accende il salvataggio online (il link segue la scelta, non la prossima modifica)");
+  ok(/function importProject\(json, opts\)\{[\s\S]*?opts&&opts\.vista[\s\S]*?\n\}/.test(appjs), "importProject sa che una vista non è una copia");
+  const viewer = appjs.slice(appjs.indexOf("Sessione live (?view=TOKEN)"), appjs.indexOf("function showBar(role, meta)"));
+  const chiamate = viewer.match(/importProject\(JSON\.stringify\((?:d|next|full)\.data\),\{[^}]*\}\)/g) || [];
+  ok(chiamate.length === 3 && chiamate.every((c) => /vista:true/.test(c)), "le tre aperture del link e della consulenza (prima, rinfresco, consulente) passano vista:true: " + chiamate.length);
+  ok(/function startSharedProject\([^)]*\)\{[\s\S]*?window\.__linkProgetto=true;[\s\S]*?importProject\(/.test(viewer), "il flag del link progetto è alzato PRIMA di aprire il documento");
+  ok(/if\(funzExportTecnico\(\) && sc\.preselezione==="scheda"\) sc\.sugg\.forEach/.test(viewer), "il PDF dal link: pagine tecniche solo se l'autore ha aperto le funzioni");
+});
+
 t("in Base, col mouse, Esporta chiede poco e le liste non ci sono", () => {
   /* 14/09 — Simone: «aggiungi anche esporta e liste tecniche semplificate», poi «la versione
      semplificata non ha liste». Dalla sera del 14/09 sono due funzioni a se': Esporta avanzato e Liste tecniche. */
@@ -34093,6 +34201,28 @@ t("Connessioni spenta: il telefono obbedisce come il computer (18/12/2026); il l
   eq(conFunz(false, {}, () => A.connessioniVisibili()), false, "computer, spenta: non visibili");
   eq(conFunz(true, {}, () => A.connessioniVisibili()), true, "computer, accesa: visibili");
 });
+t("link PROGETTO: cavi e corrente sul palco seguono «Connessioni» dell'AUTORE nel documento, non chi guarda (rilettura PR #391, 23/12/2026, M-118)", () => {
+  /* la vista da link non spegne più i motori (importProject con `vista`): senza questa regola un progetto CHIUSO con cab.on nei dati mostrava a tutti cavi, distro e kW */
+  try {
+    for (const autoreConn of [true, false]) for (const guardaConn of [true, false]) for (const mobile of [false, true]) {
+      palcoConCavi(); A.__linkProgetto = true;
+      if (autoreConn) A.state.funzioniAutore = { conn: true }; else A.state.funzioniAutore = { liste: true, esporta: true };   /* chiuso = Connessioni non aperta, anche con le liste aperte */
+      const chi = "autore " + (autoreConn ? "Connessioni APERTA" : "Connessioni chiusa") + " · chi guarda " + (guardaConn ? "acceso" : "spento") + (mobile ? " · telefono" : "");
+      eq(conFunz(guardaConn, { viewmode: true, mobile }, () => A.connessioniVisibili()), autoreConn, "connessioniVisibili: " + chi);
+      const m = conFunz(guardaConn, { viewmode: true, mobile }, () => A.sceneMarkup());
+      ["cab-line", "elec-line", "elec-badge"].forEach((c) => eq(m.indexOf(c) >= 0, autoreConn, "«" + c + "» sul palco del link: " + chi));
+      ok(m.indexOf('id="layItems"') > 0, "gli elementi restano disegnati: " + chi);
+    }
+    /* progetto vecchio senza campo, nel link: chiuso */
+    palcoConCavi(); A.__linkProgetto = true; delete A.state.funzioniAutore;
+    eq(conFunz(true, { viewmode: true }, () => A.connessioniVisibili()), false, "progetto vecchio senza campo: nessun cavo nel link, anche a chi ha le funzioni accese");
+    /* la CONSULENZA (viewmode senza __linkProgetto) e l'export restano come prima */
+    A.__linkProgetto = false;
+    eq(conFunz(false, { viewmode: true }, () => A.connessioniVisibili()), true, "consulenza in sola lettura: come prima");
+    A.__linkProgetto = true;
+    eq(conFunz(false, { viewmode: true }, () => A.connessioniVisibili(true)), true, "export (PNG/PDF): come prima, li decide chi esporta");
+  } finally { A.__linkProgetto = false; delete A.state.funzioniAutore; }
+});
 t("Connessioni spenta: i cavi coassiali RF spariscono, i coni di copertura restano", () => {
   palcoConCavi();
   add("rxrf", 500, 300); add("rfant", 200, 150);
@@ -39542,7 +39672,7 @@ t("P1 palco 8×6: un progetto con elementi (palco default) chiude la finestra; i
   ok(A.__stageSizeOpen === false, "finestra chiusa"); eq(A.state.stage.w, 1200);
   const src = leggiTemplate();
   ok(/function activatePreparedProject\(prepared, opts\)\{[\s\S]{0,900}commitPreparedDoc\(prepared\)/.test(src), "activatePreparedProject (import, trascinamento, cloud, elenco) → commitPreparedDoc");
-  ok(/function importProject\(json, opts\)\{[\s\S]{0,500}activatePreparedProject\(prepareDoc\(importaDocumentoDaFile\(s\)\),opts\)/.test(src), "importProject → activatePreparedProject (passando da importaDocumentoDaFile: planimetria, 25/11)");
+  ok(/function importProject\(json, opts\)\{[\s\S]{0,900}activatePreparedProject\(prepareDoc\(opts&&opts\.vista \? importaDocumentoDaFileInterno\(s\) : importaDocumentoDaFile\(s\)\),opts\)/.test(src), "importProject → activatePreparedProject (passando da importaDocumentoDaFile: planimetria, 25/11; la vista da link, che non è una copia, salta solo il passo «copia» — togli chiavi e spegni motori — e tiene la lettura della planimetria: 23/12)");
   A.loadDoc(docP1(STAGE_1200));
 });
 t("P1 palco 8×6: apertura dal cloud (commitPreparedDoc, come activatePreparedProject keepCloud) chiude la finestra", () => {
@@ -43279,6 +43409,102 @@ t("fogli L2 (rilettura): ordine lungo una truss ruotata, fasce di y, nomi doppi,
     const idx = readFileSync(join(root, "supabase/functions/track-landing/index.ts"), "utf8");
     ok(/uso_counter_hit/.test(idx) && /validaUso/.test(idx), "la funzione instrada le misure d'uso");
     ok(/if \(error\) console\.error\("contatore uso:"/.test(idx), "RPC mancante (migrazione non applicata): errore registrato, risposta 204");
+  });
+}
+
+/* ===== Contatori anonimi degli errori (22/12/2026, lotto 3 qualità, A5-01) ===== */
+{
+  const appSrc = readFileSync(join(root, "app.js"), "utf8");
+  const migE = readFileSync(join(root, "supabase/migrations/0108_errori_counters.sql"), "utf8");
+  const tsE = readFileSync(join(root, "supabase/functions/_shared/landing-metrics.ts"), "utf8");
+  const BUILD = "5c988d07a1b2c3d4e5f6";
+  const UA_IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 16_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.4 Mobile/15E148 Safari/604.1";
+  /* esegue erroreConta VERA con un ambiente finto e dice cosa è partito */
+  const giroErr = (tipo, amb = {}) => {
+    const inviati = [], sess = amb.sess || {};
+    const sal = ["location", "navigator", "sessionStorage", "localStorage", "fetch", "Blob", "__BUILD_ID__"].map((k) => [k, A[k]]);
+    A.location = { hostname: "stageplot.it", ...(amb.location || {}) };
+    A.__BUILD_ID__ = "build" in amb ? amb.build : BUILD;
+    A.navigator = { doNotTrack: "0", webdriver: false, userAgent: amb.ua || UA_IOS, maxTouchPoints: 5,
+      sendBeacon: (u, b) => { inviati.push(b.parts); return true; }, ...(amb.navigator || {}) };
+    A.sessionStorage = { getItem: (k) => sess[k] ?? null, setItem: (k, v) => { sess[k] = v; } };
+    A.localStorage = { getItem: (k) => (amb.loc || {})[k] ?? null };
+    A.fetch = (u, o) => { inviati.push([o.body]); return Promise.resolve(); };
+    A.Blob = function (parts) { this.parts = parts; };
+    try { A.erroreConta(tipo); } finally { sal.forEach(([k, v]) => { A[k] = v; }); }
+    return inviati.map((x) => JSON.parse(x[0]));
+  };
+  const resetE = () => { A.__erroriVisti = {}; };
+
+  t("errori anonimi: un colpo con SOLO tipo, build, browser e sistema (nessun testo, URL o dato del progetto)", () => {
+    resetE();
+    const r = giroErr("salvataggio_fallito");
+    eq(r, [{ event: "errore", tipo: "salvataggio_fallito", build: "5c988d07a1b2", browser: "safari", os: "ios" }], "corpo esatto, build tagliata a 12");
+    eq(Object.keys(r[0]).sort(), ["browser", "build", "event", "os", "tipo"]);
+  });
+  t("errori anonimi: una volta sola per scheda e per tipo; un altro tipo conta, una scheda nuova conta", () => {
+    resetE(); const sess = {};
+    eq(giroErr("js_error", { sess }).length, 1, "primo");
+    eq(giroErr("js_error", { sess }).length, 0, "secondo della stessa scheda: niente");
+    eq(giroErr("png", { sess }).length, 1, "altro tipo: sì");
+    resetE(); eq(giroErr("js_error", { sess }).length, 0, "ricarica: il segno in sessionStorage tiene");
+    resetE(); eq(giroErr("js_error", { sess: {} }).length, 1, "scheda nuova");
+  });
+  t("errori anonimi: fuori da stageplot.it, DNT, fondatore, automazione, build di sviluppo, tipo inventato = niente", () => {
+    resetE(); eq(giroErr("js_error", { location: { hostname: "localhost" } }), [], "fuori sito");
+    resetE(); eq(giroErr("js_error", { navigator: { doNotTrack: "1" } }), [], "DNT");
+    resetE(); eq(giroErr("js_error", { loc: { sp_founder: "1" } }), [], "fondatore");
+    resetE(); eq(giroErr("js_error", { navigator: { webdriver: true } }), [], "automazione");
+    resetE(); eq(giroErr("js_error", { build: "__BUILD_SHA_PLACEHOLDER__" }), [], "build di sviluppo");
+    resetE(); eq(giroErr("TypeError: x", {}), [], "tipo fuori elenco");
+  });
+  t("errori anonimi: famiglie di browser e sistemi riconosciuti dallo user agent (che non parte mai)", () => {
+    const f = (ua, tt = 0) => { const a = A.erroreAmbiente(ua, tt); return a.browser + "/" + a.os; };
+    eq(f(UA_IOS), "safari/ios");
+    eq(f("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 CriOS/120.0 Safari/604.1"), "chrome/ios");
+    eq(f("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 FxiOS/120.0 Safari/605.1"), "firefox/ios");
+    eq(f("Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36 SamsungBrowser/23.0"), "samsung/android");
+    eq(f("Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36"), "chrome/android");
+    eq(f("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36 Edg/120.0"), "edge/windows");
+    eq(f("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7; rv:121.0) Gecko/20100101 Firefox/121.0"), "firefox/mac");
+    eq(f("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15"), "safari/mac");
+    eq(f("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15", 5), "safari/ios", "iPad che si presenta come Mac");
+    eq(f("Mozilla/5.0 (X11; Linux x86_64; rv:121.0) Gecko/20100101 Firefox/121.0"), "firefox/linux");
+    eq(f("curl/8.0"), "altro/altro");
+    eq(f(""), "altro/altro");
+  });
+  t("errori anonimi: elenchi uguali in client, validazione server e CHECK del database", () => {
+    const lista = (src, re) => [...((src.match(re) || [])[1] || "").matchAll(/["'](\w+)["']/g)].map((m) => m[1]).sort();
+    eq(lista(appSrc, /var ERRORE_TIPI=\[([^\]]*)\]/), lista(tsE, /TIPI_ERRORE = \[([^\]]*)\]/), "tipi client = server");
+    eq(lista(tsE, /TIPI_ERRORE = \[([^\]]*)\]/), lista(migE, /tipo in \(([^)]*)\)/), "tipi server = database");
+    eq(lista(tsE, /BROWSER_ERRORE = \[([^\]]*)\]/), lista(migE, /browser in \(([^)]*)\)/), "browser server = database");
+    eq(lista(tsE, /OS_ERRORE = \[([^\]]*)\]/), lista(migE, /os in \(([^)]*)\)/), "sistemi server = database");
+    const fam = appSrc.slice(appSrc.indexOf("function erroreAmbiente("), appSrc.indexOf("var ERRORE_TIPI"));
+    const nomi = new Set([...fam.matchAll(/(?:browser|os)="(\w+)"/g)].map((m) => m[1]));
+    const consentiti = new Set([...lista(tsE, /BROWSER_ERRORE = \[([^\]]*)\]/), ...lista(tsE, /OS_ERRORE = \[([^\]]*)\]/)]);
+    ok([...nomi].every((n) => consentiti.has(n)), "ogni nome che il client può produrre è nell'elenco ammesso: " + [...nomi].filter((n) => !consentiti.has(n)));
+  });
+  t("errori anonimi: la migrazione non apre porte (RLS, nessuna policy, funzione solo service_role, nessun identificativo)", () => {
+    ok(/alter table public\.errori_counters\s+enable row level security/.test(migE), "RLS attiva");
+    const policy = [...migE.matchAll(/create policy (\w+) on [\w.]+ as (\w+)/gi)].map((m) => m[1] + ":" + m[2].toLowerCase());
+    eq(policy, ["o3_oauth_nega:restrictive"], "nessuna policy che conceda: solo la seconda serratura OAuth, RESTRICTIVE (il browser non scrive)");
+    ok(/revoke all on table public\.errori_counters from anon, authenticated/.test(migE), "nessun permesso di tabella al browser");
+    ok(/revoke execute on function public\.errore_counter_hit\(text, text, text, text\) from public, anon, authenticated/.test(migE), "revoca");
+    ok(/grant execute on function public\.errore_counter_hit\(text, text, text, text\)\s+to service_role/.test(migE), "solo service_role");
+    ok(!/\b(ip|user_agent|session_id|user_id|email|message|url)\b\s+(text|uuid|inet)/i.test(migE), "nessuna colonna identificativa né testo libero");
+    const idx = readFileSync(join(root, "supabase/functions/track-landing/index.ts"), "utf8");
+    ok(/errore_counter_hit/.test(idx) && /validaErrore/.test(idx), "la funzione instrada gli errori");
+    ok(/if \(error\) console\.error\("contatore errori:"/.test(idx), "RPC mancante (migrazione non applicata): errore registrato, risposta 204");
+  });
+  t("errori anonimi: i sei punti di aggancio ci sono, ognuno dentro try e senza passare il testo dell'errore", () => {
+    const shell = readFileSync(join(root, "app/index.html"), "utf8");   /* i gestori globali stanno nella testata della shell, non in app.js */
+    ok(/conta\("js_error"\);\s*notify\("error"/.test(shell) && /conta\("promise"\); notify/.test(shell), "i due gestori globali");
+    ok(/setDocState\("error"\); resolveCloudFlush\(false\); scheduleCloudRetry\(\);\s*try\{ erroreConta\("salvataggio_fallito"\)/.test(appSrc), "salvataggio cloud fallito");
+    ok(/try\{ erroreConta\("librerie_pdf"\)/.test(appSrc), "librerie PDF");
+    ok(/try\{ erroreConta\("png"\)/.test(appSrc), "PNG");
+    eq((appSrc.match(/erroreConta\("quota_locale"\)/g) || []).length, 2, "quota locale: salvataggio del progetto e planimetria");
+    const f = appSrc.slice(appSrc.indexOf("function erroreAmbiente("), appSrc.indexOf("window.erroreConta=erroreConta"));
+    ok(!/document\.cookie|localStorage\.setItem|\.message|location\.(href|search|pathname)|indexedDB/.test(f), "niente cookie, scritture persistenti, testo dell'errore o URL");
   });
 }
 
@@ -51432,9 +51658,9 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
     eq([p.type, p.shape, p.w, p.d, p.label], ["forma", "testo", 200, 70, "Ingresso artisti"], "l'editor lo riapre uguale");
     const c0 = es[1].documento.variants[0].state.items[0];
     eq([c0.shape, c0.w, c0.d], ["circle", 100, 100], "cerchio");
-    ok(!es[2].ok && /forma deve essere una fra/.test(es[2].dettagli.join()), "figura sconosciuta rifiutata");
+    ok(!es[2].ok && /forma must be one of/.test(es[2].dettagli.join()), "figura sconosciuta rifiutata");
     ok(!es[3].ok && !es[4].ok, "testo e podiosp sono tipi sconosciuti");
-    ok(es[5].ok && es[5].avvisi.some((a) => /non ha figure/.test(a)) && es[5].documento.variants[0].state.items[0].shape === undefined, "`forma` su un tipo senza figure: avviso e niente shape");
+    ok(es[5].ok && es[5].avvisi.some((a) => /has no shapes/.test(a)) && es[5].documento.variants[0].state.items[0].shape === undefined, "`forma` su un tipo senza figure: avviso e niente shape");
   });
   t("MCP · L4d1: la DI box dello strumento è un elemento legato (diFor/diId), sopravvive ai motori e si può togliere", () => {
     const conDi = chiaviMcp.filter((k) => mcpTipi[k].di);

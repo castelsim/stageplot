@@ -266,12 +266,12 @@ Deno.test("O3: elenco e lettura con il token — token rifiutato dal database �
     assertEquals(rn.status, 200, nome);
     const jn = await leggi(rn);
     assert(jn.result.isError, nome);
-    assert(!JSON.stringify(jn).toLowerCase().includes("chiave"), nome + ": nessuna parola «chiave» per chi è entrato con l'accesso");
+    assert(!JSON.stringify(jn).toLowerCase().includes("personal key"), nome + ": nessuna parola «personal key» per chi è entrato con l'accesso");
     const { deps } = ambiente();
     deps.utente![chiave === "elenco" ? "elenco" : "leggi"] = () => Promise.reject(new Error("db"));
     const rk = await gestisciMcp(post(chiama(nome, args), await token()), deps);
     assertEquals(rk.status, 200, nome);
-    assertStringIncludes((await leggi(rk)).result.content[0].text, "non risponde");
+    assertStringIncludes((await leggi(rk)).result.content[0].text, "not responding");
   }
 });
 Deno.test("O3 D2: le descrizioni degli strumenti non parlano di «chiave personale» a chi è entrato col token; con la chiave sì", async () => {
@@ -283,7 +283,7 @@ Deno.test("O3 D2: le descrizioni degli strumenti non parlano di «chiave persona
     assert(/stageplot\.it/.test(t.description), t.name);
   }
   const conChiave = (await tools("spk_" + "ab12".repeat(16))).filter((t) => t.name !== "tipi_elemento");
-  assert(conChiave.every((t) => /chiave personale/.test(t.description)), "con la chiave le descrizioni restano com'erano");
+  assert(conChiave.every((t) => /personal key/.test(t.description)), "con la chiave le descrizioni restano com'erano");
 });
 Deno.test("sessione revocata (App collegate → Revoca): 401 subito, anche se il JWT non è ancora scaduto", async () => {
   const { deps, salvate } = ambiente({ viva: false });
@@ -305,6 +305,20 @@ Deno.test("JWKS non raggiungibile: 503 con Retry-After (non 401: il token potreb
   assertEquals(r.headers.get("retry-after"), "5");
   assert(log.length === 1 && !log[0].includes("rete"));
 });
+Deno.test("U1 (0107): con il TOKEN, `sessione_chiusa` dalle tre RPC → 401 con la sfida OAuth completa (resource_metadata); che non scriva nulla lo prova rls-difese-oauth", async () => {
+  const c = ambiente({ esito: { ok: false, errore: "sessione_chiusa" } });
+  const r = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" }), await token()), c.deps);
+  assertEquals(r.status, 401, "crea");
+  assertEquals(r.headers.get("www-authenticate"), SFIDA_401_TOKEN, "crea");
+  await r.body?.cancel();
+  for (const nome of ["elenco_progetti", "leggi_progetto"] as const) {
+    const chiave = nome === "elenco_progetti" ? "elenco" : "leggi";
+    const r2 = await gestisciMcp(post(chiama(nome, nome === "leggi_progetto" ? { id: ID } : {}), await token()), ambiente({ [chiave]: { ok: false, errore: "sessione_chiusa" } }).deps);
+    assertEquals(r2.status, 401, nome);
+    assertEquals(r2.headers.get("www-authenticate"), SFIDA_401_TOKEN, nome);
+    await r2.body?.cancel();
+  }
+});
 Deno.test("token rifiutato dall'API del database (JWT scaduto lì): 401, non un errore del servizio", async () => {
   const { deps } = ambiente({ esito: { ok: false, errore: "chiave_non_valida" } });
   const r = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" }), await token()), deps);
@@ -317,13 +331,13 @@ Deno.test("O3: troppe richieste dalla RPC dell'utente → 429; account non più 
   await r.body?.cancel();
   const n = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" }), await token()), ambiente({ esito: { ok: false, errore: "non_abilitato" } }).deps);
   assertEquals(n.status, 200);
-  assertStringIncludes((await leggi(n)).result.content[0].text, "non è abilitato");
+  assertStringIncludes((await leggi(n)).result.content[0].text, "not enabled");
 });
 Deno.test("tetto dei 500 progetti con token utente: messaggio chiaro, nessun 401", async () => {
   const { deps } = ambiente({ esito: { ok: false, errore: "troppi_progetti" } });
   const r = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" }), await token()), deps);
   assertEquals(r.status, 200);
-  assertStringIncludes((await leggi(r)).result.content[0].text, "500 progetti");
+  assertStringIncludes((await leggi(r)).result.content[0].text, "500 projects");
 });
 Deno.test("un JWT senza dipendenza utente (funzione senza OAuth) è un 401 come una chiave sbagliata", async () => {
   const { deps } = ambiente();

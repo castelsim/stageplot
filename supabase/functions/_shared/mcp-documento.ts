@@ -26,6 +26,8 @@ export const LIMITI = {
 
 export type TipoCatalogo = {
   nome: string;
+  /** U2: nome inglese preso dal dizionario dell'app (DOC_EN_TIPI), assente se l'app non lo ha */
+  nome_en?: string;
   cat: string;
   sub?: string;
   ridimensionabile?: true;
@@ -77,11 +79,13 @@ const CONTROLLO = new RegExp("[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]", "
 export function pulisciTesto(v: unknown, max: number): string {
   return String(v ?? "").replace(CONTROLLO, " ").replace(/\s+/g, " ").trim().slice(0, max);
 }
+/** U2: riferimento a un elemento per id, come lo scrivono il controllo e leggi_progetto («i1» = primo elemento) */
+const ID_RIF = /^i[0-9]{1,6}$/;
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 // ── ricerca nel catalogo (strumento `tipi_elemento`) ────────────────────────────────────────────────────────────────
 export type VoceTipo = {
-  tipo: string; nome: string; categoria: string; w: number; d: number; opzioni?: string[]; ridimensionabile?: boolean;
+  tipo: string; nome: string; nome_en?: string; categoria: string; w: number; d: number; opzioni?: string[]; ridimensionabile?: boolean;
   avvertenza?: string; parti?: ControlloParte[]; di?: string; zona?: string; forme?: string[];
   /** C7 (rilettura #367): verso dove guarda l'elemento a rot 0 — «pubblico», «fondale» (direttore, podio, coppia stereo, wedge) o «nessuno» (non ha un davanti). Generato dalle tabelle dell'app. Nell'elenco compatto compare solo «fondale» (assente = guarda il pubblico, o non ha un davanti). */
   a_rot_0?: "pubblico" | "fondale" | "nessuno";
@@ -93,32 +97,56 @@ export function versoARot0(tipo: string): "pubblico" | "fondale" | "nessuno" {
   return !dav ? "nessuno" : dav[1] > 0 ? "pubblico" : dav[1] < 0 ? "fondale" : "nessuno";
 }
 const voce = (k: string, t: TipoCatalogo): VoceTipo => {
-  const o: VoceTipo = { tipo: k, nome: t.nome, categoria: t.cat, w: t.serie.w, d: t.serie.d, a_rot_0: versoARot0(k) };
+  const o: VoceTipo = { tipo: k, nome: t.nome, ...(t.nome_en ? { nome_en: t.nome_en } : {}), categoria: t.cat, w: t.serie.w, d: t.serie.d, a_rot_0: versoARot0(k) };
   if (t.opzioni?.length) o.opzioni = t.opzioni;
   if (t.ridimensionabile) o.ridimensionabile = true;
   if (t.avvertenza) o.avvertenza = t.avvertenza;
   if (t.parti) o.parti = t.parti.controlli;
-  if (t.di) o.di = "di serie accanto allo strumento (opzione di: false per toglierla)";
+  if (t.di) o.di = "a DI box is added next to the instrument by default (option di: false removes it)";
   if (t.forme) o.forme = Object.keys(t.forme);
-  if (t.speciale === "zona") o.zona = "dare `intorno` (indici degli elementi coperti) oppure `punti` (almeno 3 punti [x, y])";
+  if (t.speciale === "zona") o.zona = "give `intorno` (indices or ids of the elements to cover) or `punti` (at least 3 points [x, y])";
   return o;
 };
 /* sinonimi di ricerca (solo per `tipi_elemento`): parole che chi cerca usa e che nel catalogo dell'app non sono negli alias.
    «testo libero» è la `forma` con figura «testo». «etichetta» NON c'è: ogni elemento ha la sua etichetta, sarebbe ambigua. */
-const SINONIMI_TIPO: Record<string, string> = { forma: "testo libero scritta label text" };
+const SINONIMI_TIPO: Record<string, string> = { forma: "testo libero scritta label text free text" };
+/* U2: parole inglesi di uso comune che nel catalogo non compaiono (nome_en e alias non le hanno): la parola cercata si legge come quella del catalogo */
+const SINONIMI_QUERY: Record<string, string> = { saxophone: "sax", saxophones: "sax", microphone: "mic", microphones: "mic", mics: "mic", guitarist: "guitar", bassist: "bass", vocalist: "singer", vocalists: "singer", loudspeaker: "speaker" };
+const singolare = (w: string) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
+const radice = (w: string) => w.slice(0, Math.max(4, w.length - 2));
 export function cercaTipi(cerca?: unknown, catalogo: Catalogo = CATALOGO, max = 60): VoceTipo[] {
+  /* U2: più termini separati da virgola («grand piano, double bass, drums») = una ricerca per termine, risultati uniti senza doppioni (un solo giro invece di uno per strumento) */
+  const testoCerca = pulisciTesto(cerca, 120);
+  if (testoCerca.includes(",")) {
+    const termini = [...new Set(testoCerca.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean))].slice(0, 12);
+    if (termini.length > 1) {
+      const visti = new Set<string>(), tutti: VoceTipo[] = [];
+      for (const t of termini) for (const v of cercaTipi(t, catalogo, 12)) if (!visti.has(v.tipo)) { visti.add(v.tipo); tutti.push(v); }
+      return tutti.slice(0, max);
+    }
+    return cercaTipi(termini[0] ?? "", catalogo, max);
+  }
   const q = pulisciTesto(cerca, 60).toLowerCase();
   const tutti = Object.entries(catalogo);
-  /* senza ricerca: elenco COMPATTO (tipo, nome, categoria, misure, opzioni): avvertenze, parti e DI di 119 tipi pesano 15 KB a chiamata; per quelle si cerca il tipo */
-  if (!q) return tutti.map(([k, t]) => { const { tipo, nome, categoria, w, d, opzioni, ridimensionabile, a_rot_0 } = voce(k, t); return { tipo, nome, categoria, w, d, ...(a_rot_0 === "fondale" ? { a_rot_0 } : {}), ...(opzioni ? { opzioni } : {}), ...(ridimensionabile ? { ridimensionabile } : {}) }; });
-  const parole = q.split(" ").filter(Boolean);
-  return tutti
-    .filter(([k, t]) => {
-      const pagliaio = `${k} ${t.nome} ${t.cat} ${t.sub ?? ""} ${t.alias ?? ""} ${SINONIMI_TIPO[k] ?? ""}`.toLowerCase();
-      return parole.every((p) => pagliaio.includes(p));
-    })
-    .slice(0, max)
-    .map(([k, t]) => voce(k, t));
+  /* senza ricerca: elenco COMPATTO (tipo, nome, nome_en, categoria, misure, opzioni): avvertenze, parti e DI di 119 tipi pesano 15 KB a chiamata; per quelle si cerca il tipo */
+  if (!q) return tutti.map(([k, t]) => { const { tipo, nome, nome_en, categoria, w, d, opzioni, ridimensionabile, a_rot_0 } = voce(k, t); return { tipo, nome, ...(nome_en ? { nome_en } : {}), categoria, w, d, ...(a_rot_0 === "fondale" ? { a_rot_0 } : {}), ...(opzioni ? { opzioni } : {}), ...(ridimensionabile ? { ridimensionabile } : {}) }; });
+  const parole = q.split(" ").filter(Boolean).map((p) => SINONIMI_QUERY[p] ?? p);
+  const tondo = parole.join(" ");
+  const trovati: { k: string; t: TipoCatalogo; grado: number }[] = [];
+  for (const [k, t] of tutti) {
+    const pagliaio = `${k} ${t.nome} ${t.nome_en ?? ""} ${t.cat} ${t.sub ?? ""} ${t.alias ?? ""} ${SINONIMI_TIPO[k] ?? ""}`.toLowerCase();
+    // ogni parola deve comparire (anche al singolare: «drums» trova «drum kit»)
+    if (!parole.every((p) => pagliaio.includes(p) || pagliaio.includes(singolare(p)))) continue;
+    /* grado di corrispondenza: 0 = la ricerca è esattamente la chiave o il nome (italiano o inglese); 1 = ogni parola comincia una parola della chiave o dei nomi
+       (la radice: «batteria» porta in testa anche «Batterista»); 2 = il resto (categoria, alias) */
+    const nomi = [k.toLowerCase(), t.nome.toLowerCase(), (t.nome_en ?? "").toLowerCase()];
+    const sing = parole.map(singolare).join(" ");
+    const esatto = nomi.some((n) => n === tondo || n === sing);
+    const parolePerNome = nomi.flatMap((n) => n.split(/[^a-z0-9àèéìòù]+/).filter(Boolean));
+    const inizio = parole.every((p) => parolePerNome.some((w) => w.startsWith(radice(singolare(p)))));
+    trovati.push({ k, t, grado: esatto ? 0 : inizio ? 1 : 2 });
+  }
+  return trovati.sort((a, b) => a.grado - b.grado).slice(0, max).map(({ k, t }) => voce(k, t));
 }
 
 // ── geometria della zona microfonica: identica a `miczoneShapeFromItems`/`itemCorners`/`convexHull` dell'app ───────────
@@ -155,14 +183,14 @@ const chiaveParte = (v: unknown) => (v === true ? "1" : v === false ? "0" : Stri
 function partiValide(t: TipoCatalogo, grezze: unknown): { parts: Record<string, unknown> } | { errore: string } {
   const base = { ...((t.serie.parts as Record<string, unknown>) ?? {}) };
   if (grezze == null) return { parts: base };
-  if (typeof grezze !== "object" || Array.isArray(grezze)) return { errore: "parti deve essere un oggetto (per esempio {\"toms\":3})" };
+  if (typeof grezze !== "object" || Array.isArray(grezze)) return { errore: "parti must be an object (for example {\"toms\":3})" };
   const ctl = new Map((t.parti?.controlli ?? []).map((c) => [c.chiave, c]));
   for (const [k, v] of Object.entries(grezze as Record<string, unknown>)) {
     const c = ctl.get(k);
-    if (!c) return { errore: `parti.${k}: parte sconosciuta (valide: ${[...ctl.keys()].join(", ")})` };
-    if (c.tipo === "toggle") { if (typeof v !== "boolean") return { errore: `parti.${k}: vero o falso` }; }
-    else if (c.tipo === "count") { if (typeof v !== "number" || !Number.isInteger(v) || v < (c.min ?? 0) || v > (c.max ?? 0)) return { errore: `parti.${k}: intero da ${c.min} a ${c.max}` }; }
-    else if (!c.valori?.includes(v as string)) return { errore: `parti.${k}: uno fra ${c.valori?.join(", ")}` };
+    if (!c) return { errore: `parti.${k}: unknown part (valid: ${[...ctl.keys()].join(", ")})` };
+    if (c.tipo === "toggle") { if (typeof v !== "boolean") return { errore: `parti.${k}: true or false` }; }
+    else if (c.tipo === "count") { if (typeof v !== "number" || !Number.isInteger(v) || v < (c.min ?? 0) || v > (c.max ?? 0)) return { errore: `parti.${k}: integer from ${c.min} to ${c.max}` }; }
+    else if (!c.valori?.includes(v as string)) return { errore: `parti.${k}: one of ${c.valori?.join(", ")}` };
     base[k] = v;
   }
   return { parts: base };
@@ -174,48 +202,49 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
   const dettagli: string[] = [];
   const avvisi: string[] = [];
   const titolo = pulisciTesto(input?.titolo, LIMITI.titolo + 1);
-  if (!titolo) dettagli.push("titolo: obbligatorio");
-  else if (titolo.length > LIMITI.titolo) dettagli.push(`titolo: al massimo ${LIMITI.titolo} caratteri`);
+  if (!titolo) dettagli.push("titolo: required");
+  else if (titolo.length > LIMITI.titolo) dettagli.push(`titolo: at most ${LIMITI.titolo} characters`);
 
   let pw: number = LIMITI.palcoDefault.w, pd: number = LIMITI.palcoDefault.d;
   if (input?.palco != null) {
     const p = input.palco;
     const w = typeof p === "object" ? num(p.w) : null, d = typeof p === "object" ? num(p.d) : null;
-    if (w === null || d === null) dettagli.push("palco: servono w e d, numeri in centimetri");
+    if (w === null || d === null) dettagli.push("palco: w and d are required, numbers in centimetres");
     else if (w < LIMITI.palcoMin || w > LIMITI.palcoMax || d < LIMITI.palcoMin || d > LIMITI.palcoMax) {
-      dettagli.push(`palco: w e d fra ${LIMITI.palcoMin} e ${LIMITI.palcoMax} cm`);
+      dettagli.push(`palco: w and d between ${LIMITI.palcoMin} and ${LIMITI.palcoMax} cm`);
     } else { pw = Math.round(w); pd = Math.round(d); }
   }
 
   const grezzi = input?.elementi == null ? [] : input.elementi;
-  if (!Array.isArray(grezzi)) dettagli.push("elementi: deve essere un elenco");
-  else if (grezzi.length > LIMITI.elementi) dettagli.push(`elementi: al massimo ${LIMITI.elementi}`);
+  if (!Array.isArray(grezzi)) dettagli.push("elementi: must be a list");
+  else if (grezzi.length > LIMITI.elementi) dettagli.push(`elementi: at most ${LIMITI.elementi}`);
 
   const items: Record<string, unknown>[] = [];
   const numeri = new Map<string, number>();   // nomi progressivi per base («Violino 1», «Violino 2»)
-  const perIndice = new Map<number, { x: number; y: number; w: number; d: number; rot: number }>();   // per `intorno` delle zone
+  const perIndice = new Map<number, { x: number; y: number; w: number; d: number; rot: number }>();   // per `intorno` delle zone (indice nell'elenco `elementi`)
+  const perId = new Map<string, { x: number; y: number; w: number; d: number; rot: number }>();   // U2: `intorno` accetta anche l'id "iN" che il controllo e leggi_progetto usano
   const OPZ = ["sedia", "leggio", "ampli", "pedaliera", "panca"] as const;
   if (Array.isArray(grezzi) && grezzi.length <= LIMITI.elementi) {
     grezzi.forEach((e: ElementoIn, i: number) => {
       const dove = `elementi[${i}]`;
-      if (!e || typeof e !== "object" || Array.isArray(e)) { dettagli.push(`${dove}: deve essere un oggetto`); return; }
+      if (!e || typeof e !== "object" || Array.isArray(e)) { dettagli.push(`${dove}: must be an object`); return; }
       const tipo = typeof e.tipo === "string" ? e.tipo : "";
       const t = Object.prototype.hasOwnProperty.call(catalogo, tipo) ? catalogo[tipo] : undefined;
-      if (!t) { dettagli.push(`${dove}: tipo «${pulisciTesto(tipo, 40)}» sconosciuto (vedi tipi_elemento)`); return; }
+      if (!t) { dettagli.push(`${dove}: unknown tipo "${pulisciTesto(tipo, 40)}" (see tipi_elemento)`); return; }
       const nuovoId = () => "i" + (items.length + 1);
       /* ── zona microfonica: poligono, senza x e y ── */
       if (t.speciale === "zona") {
         let x = 0, y = 0, pts: Pt[] = [];
         if (e.intorno != null) {
-          if (!Array.isArray(e.intorno) || !e.intorno.length || e.intorno.length > 80 || e.intorno.some((n) => !Number.isInteger(n))) { dettagli.push(`${dove}: intorno è un elenco di indici di elementi (interi, da 0)`); return; }
+          if (!Array.isArray(e.intorno) || !e.intorno.length || e.intorno.length > 80 || e.intorno.some((n) => !(Number.isInteger(n) || (typeof n === "string" && ID_RIF.test(n))))) { dettagli.push(`${dove}: intorno is a list of element references (integer indices from 0, or ids such as "i1")`); return; }
           const coperti: { x: number; y: number; w: number; d: number; rot: number }[] = [];
-          for (const n of e.intorno as number[]) {
-            const el = perIndice.get(n);
-            if (!el) { dettagli.push(`${dove}: intorno[${n}] non è un elemento già descritto prima della zona (o è una zona)`); return; }
+          for (const n of e.intorno as (number | string)[]) {
+            const el = typeof n === "string" ? perId.get(n) : perIndice.get(n);
+            if (!el) { dettagli.push(`${dove}: intorno entry ${JSON.stringify(n)} is not an element described before the zone (or it is a zone)`); return; }
             coperti.push(el);
           }
           const z = zonaIntorno(coperti, t.pad ?? 25);
-          if (!z) { dettagli.push(`${dove}: gli elementi dati non formano un'area (servono almeno due elementi non allineati)`); return; }
+          if (!z) { dettagli.push(`${dove}: the given elements do not form an area (at least two non-aligned elements are needed)`); return; }
           /* la zona resta dentro il palco: i punti oltre il bordo si riportano sul bordo, poi si ricalcola il baricentro */
           const ass = z.pts.map((p): Pt => [z.x + p[0], z.y + p[1]]);
           const dentro = ass.map((p): Pt => [Math.min(pw, Math.max(0, p[0])), Math.min(pd, Math.max(0, p[1]))]);
@@ -225,15 +254,15 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
             pts = dentro.map((p): Pt => [Math.round(p[0] - x), Math.round(p[1] - y)]);
           }
         } else if (e.punti != null) {
-          if (!Array.isArray(e.punti) || e.punti.length < 3 || e.punti.length > 40 || !e.punti.every(ptNum)) { dettagli.push(`${dove}: punti = da 3 a 40 punti [x, y] in cm`); return; }
+          if (!Array.isArray(e.punti) || e.punti.length < 3 || e.punti.length > 40 || !e.punti.every(ptNum)) { dettagli.push(`${dove}: punti = 3 to 40 points [x, y] in cm`); return; }
           const ass = e.punti as Pt[];
           const fuori = ass.findIndex((p) => p[0] < 0 || p[0] > pw || p[1] < 0 || p[1] > pd);
-          if (fuori >= 0) { dettagli.push(`${dove}: punti[${fuori}] (${Math.round(ass[fuori][0])}, ${Math.round(ass[fuori][1])}) è fuori dal palco ${pw}×${pd}`); return; }
+          if (fuori >= 0) { dettagli.push(`${dove}: punti[${fuori}] (${Math.round(ass[fuori][0])}, ${Math.round(ass[fuori][1])}) is outside the ${pw}×${pd} stage`); return; }
           const hull = involucro(ass);
-          if (hull.length < 3) { dettagli.push(`${dove}: i punti sono allineati: non formano un'area`); return; }
+          if (hull.length < 3) { dettagli.push(`${dove}: the points are collinear: they do not form an area`); return; }
           x = Math.round(hull.reduce((a, p) => a + p[0], 0) / hull.length); y = Math.round(hull.reduce((a, p) => a + p[1], 0) / hull.length);
           pts = hull.map((p): Pt => [Math.round(p[0] - x), Math.round(p[1] - y)]);
-        } else { dettagli.push(`${dove}: la zona vuole \`intorno\` (indici degli elementi) oppure \`punti\``); return; }
+        } else { dettagli.push(`${dove}: a zone needs \`intorno\` (element references) or \`punti\``); return; }
         const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
         const w = Math.max(1, Math.round(Math.max(...xs) - Math.min(...xs))), d = Math.max(1, Math.round(Math.max(...ys) - Math.min(...ys)));
         const usati = new Set(items.filter((q) => q.type === tipo).map((q) => q.zcol));
@@ -243,12 +272,12 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
         return;
       }
       const x = num(e.x), y = num(e.y);
-      if (x === null || y === null) { dettagli.push(`${dove}: servono x e y, numeri in centimetri`); return; }
-      if (x < 0 || x > pw || y < 0 || y > pd) { dettagli.push(`${dove}: (${Math.round(x)}, ${Math.round(y)}) è fuori dal palco ${pw}×${pd}`); return; }
+      if (x === null || y === null) { dettagli.push(`${dove}: x and y are required, numbers in centimetres`); return; }
+      if (x < 0 || x > pw || y < 0 || y > pd) { dettagli.push(`${dove}: (${Math.round(x)}, ${Math.round(y)}) is outside the ${pw}×${pd} stage`); return; }
       let rot = 0;
       if (e.rot != null) {
         const r = num(e.rot);
-        if (r === null) { dettagli.push(`${dove}: rot deve essere un numero di gradi`); return; }
+        if (r === null) { dettagli.push(`${dove}: rot must be a number of degrees`); return; }
         rot = ((Math.round(r) % 360) + 360) % 360;
       }
       /* opzioni vere o false: lette e controllate PRIMA delle misure, che ne dipendono */
@@ -256,23 +285,23 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       for (const o of OPZ) {
         const v = e[o];
         if (v == null) continue;
-        if (typeof v !== "boolean") { dettagli.push(`${dove}: ${o} deve essere vero o falso`); return; }
-        if (!t.opzioni?.includes(o)) avvisi.push(`${dove}: «${tipo}» non ha l'opzione ${o}, ignorata`);
+        if (typeof v !== "boolean") { dettagli.push(`${dove}: ${o} must be true or false`); return; }
+        if (!t.opzioni?.includes(o)) avvisi.push(`${dove}: "${tipo}" has no option ${o}, ignored`);
         else opz[o] = v;
       }
       let conDi = !!t.di;
       if (e.di != null) {
-        if (typeof e.di !== "boolean") { dettagli.push(`${dove}: di deve essere vero o falso`); return; }
-        if (!t.di) avvisi.push(`${dove}: «${tipo}» non ha una DI box propria, opzione di ignorata`);
+        if (typeof e.di !== "boolean") { dettagli.push(`${dove}: di must be true or false`); return; }
+        if (!t.di) avvisi.push(`${dove}: "${tipo}" has no DI box of its own, option di ignored`);
         else conDi = e.di;
       }
       let shape: string | null = null;
       if (e.forma != null) {
-        if (!t.forme) avvisi.push(`${dove}: «${tipo}» non ha figure (\`forma\`), ignorata`);
-        else if (typeof e.forma !== "string" || !Object.prototype.hasOwnProperty.call(t.forme, e.forma)) { dettagli.push(`${dove}: forma deve essere una fra ${Object.keys(t.forme).join(", ")}`); return; }
+        if (!t.forme) avvisi.push(`${dove}: "${tipo}" has no shapes (\`forma\`), ignored`);
+        else if (typeof e.forma !== "string" || !Object.prototype.hasOwnProperty.call(t.forme, e.forma)) { dettagli.push(`${dove}: forma must be one of ${Object.keys(t.forme).join(", ")}`); return; }
         else shape = e.forma;
       }
-      if (e.parti != null && !t.parti) avvisi.push(`${dove}: «${tipo}» non ha parti, ignorate`);
+      if (e.parti != null && !t.parti) avvisi.push(`${dove}: "${tipo}" has no parts, ignored`);
       let w = t.serie.w, d = t.serie.d;
       let parts: Record<string, unknown> | null = null;
       if (t.parti) {
@@ -281,20 +310,20 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
         parts = pv.parts;
         const chiave = t.parti.chiavi.map((k) => chiaveParte(parts![k])).join(",");
         const m = t.parti.tab[chiave];
-        if (!m) { dettagli.push(`${dove}: combinazione di parti senza misure (${chiave})`); return; }
+        if (!m) { dettagli.push(`${dove}: combination of parts with no known size (${chiave})`); return; }
         [w, d] = m;
       } else if (t.misure) {
         const chiave = t.misure.chiavi.map((k) => ((k in opz ? opz[k] : t.serie[k] === true) ? "1" : "0")).join("");
         const m = t.misure.tab[chiave];
-        if (!m) { dettagli.push(`${dove}: combinazione di opzioni senza misure (${chiave})`); return; }
+        if (!m) { dettagli.push(`${dove}: combination of options with no known size (${chiave})`); return; }
         [w, d] = m;
       }
       if (shape && t.forme?.[shape]) [w, d] = t.forme[shape]!;   // il testo libero nasce 200×70, come nell'app
       if (e.w != null || e.d != null) {
         const ew = e.w == null ? w : num(e.w), ed = e.d == null ? d : num(e.d);
-        if (!t.ridimensionabile) avvisi.push(`${dove}: «${tipo}» non si ridimensiona, tenute le misure di serie`);
+        if (!t.ridimensionabile) avvisi.push(`${dove}: "${tipo}" cannot be resized, default size kept`);
         else if (ew === null || ed === null || ew < LIMITI.misuraMin || ed < LIMITI.misuraMin || ew > LIMITI.misuraMax || ed > LIMITI.misuraMax) {
-          dettagli.push(`${dove}: w e d fra ${LIMITI.misuraMin} e ${LIMITI.misuraMax} cm`); return;
+          dettagli.push(`${dove}: w and d between ${LIMITI.misuraMin} and ${LIMITI.misuraMax} cm`); return;
         } else { w = Math.round(ew); d = Math.round(ed); }
       }
       const it: Record<string, unknown> = { id: nuovoId(), type: tipo, x: Math.round(x), y: Math.round(y), rot, ...structuredClone(t.serie), w, d };
@@ -308,6 +337,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       Object.assign(it, opz);
       items.push(it);
       perIndice.set(i, { x: it.x as number, y: it.y as number, w, d, rot });
+      perId.set(it.id as string, { x: it.x as number, y: it.y as number, w, d, rot });
       /* la DI box dello strumento: un elemento a parte, legato allo strumento (come fa l'app) */
       if (conDi && t.di) {
         const a = rot * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a), [ox, oy] = t.di.off;
@@ -321,7 +351,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       }
     });
   }
-  if (items.length > LIMITI.elementi) dettagli.push(`elementi: con le DI box e i compagni sono ${items.length}, al massimo ${LIMITI.elementi}`);
+  if (items.length > LIMITI.elementi) dettagli.push(`elementi: with the DI boxes and companions there are ${items.length}, at most ${LIMITI.elementi}`);
   if (dettagli.length) return { ok: false, errore: "richiesta_non_valida", dettagli: dettagli.slice(0, 12) };
 
   const documento: Documento = {

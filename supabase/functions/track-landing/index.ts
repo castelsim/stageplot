@@ -9,7 +9,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2.108.2";
 import { corsHeaders } from "../_shared/cors.ts";
-import { eUso, validaColpo, validaUso } from "../_shared/landing-metrics.ts";
+import { eErrore, eUso, validaColpo, validaErrore, validaUso } from "../_shared/landing-metrics.ts";
 import { serviceRoleKey } from "../_shared/service-role-key.ts";
 import { clientIp } from "../_shared/feedback-limits.ts";
 
@@ -35,9 +35,12 @@ Deno.serve(async (req) => {
   try {
     const payload = await req.json().catch(() => null);
     // Due famiglie, stesso cancello: i colpi della landing e le misure d'uso dell'editor (0093).
-    const uso = eUso(payload);
+    const err = eErrore(payload);   // terza famiglia (0108): errori del browser, solo parole da elenco chiuso
+    const ve = err ? validaErrore(payload) : null;
+    const uso = !err && eUso(payload);
     const vu = uso ? validaUso(payload) : null;
-    const v = uso ? null : validaColpo(payload);
+    const v = err || uso ? null : validaColpo(payload);
+    if (ve && !ve.ok) return fine(400);
     if (vu && !vu.ok) return fine(400);
     if (v && !v.ok) return fine(400);
 
@@ -69,6 +72,17 @@ Deno.serve(async (req) => {
       else if (typeof tot === "number" && tot > TETTO_GLOBALE_ORA) return fine(429);
     }
 
+    if (ve && ve.ok) {
+      // se la migration 0108 non è ancora applicata l'RPC non esiste: si registra l'errore e si esce 204
+      const { error } = await supabase.rpc("errore_counter_hit", {
+        p_tipo: ve.value.tipo,
+        p_build: ve.value.build,
+        p_browser: ve.value.browser,
+        p_os: ve.value.os,
+      });
+      if (error) console.error("contatore errori:", error.message);
+      return fine();
+    }
     if (vu && vu.ok) {
       // se la migration 0093 non è ancora applicata l'RPC non esiste: si registra l'errore e si esce 204
       const { error } = await supabase.rpc("uso_counter_hit", {

@@ -112,3 +112,34 @@ export function validaUso(payload: unknown): { ok: true; value: ColpoUso } | { o
   if (!dentro(p.account, ACCOUNT_USO)) return { ok: false, error: "account" };
   return { ok: true, value: { event: p.event as string, lang: p.lang as string, device: p.device as string, account: p.account as string } };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Contatori anonimi degli errori del browser (22/12/2026, lotto 3 della revisione di qualità, A5-01).
+// Stessa regola: dal client entrano solo parole di un elenco chiuso. NIENTE testo dell'errore, URL o dati del progetto.
+// Contatore giornaliero per tipo × build × famiglia di browser × sistema. Chi aggiunge un valore tocca anche il CHECK
+// (migration 0108) e la tabella `ERRORE_*` in index.template.html.
+
+export const TIPI_ERRORE = ["js_error", "promise", "salvataggio_fallito", "librerie_pdf", "png", "quota_locale"] as const;
+export const BROWSER_ERRORE = ["chrome", "safari", "firefox", "edge", "samsung", "altro"] as const;
+export const OS_ERRORE = ["ios", "android", "mac", "windows", "linux", "altro"] as const;
+/** i primi caratteri esadecimali del commit pubblicato: uno schema fisso, non un testo libero */
+export const BUILD_ERRORE = /^[0-9a-f]{7,12}$/;
+
+export type ColpoErrore = { tipo: string; build: string; browser: string; os: string };
+
+/** true se il payload è un errore del browser (si valida con validaErrore). */
+export function eErrore(payload: unknown): boolean {
+  return !!payload && typeof payload === "object" && (payload as Record<string, unknown>).event === "errore";
+}
+
+export function validaErrore(payload: unknown): { ok: true; value: ColpoErrore } | { ok: false; error: string } {
+  if (!payload || typeof payload !== "object") return { ok: false, error: "payload" };
+  const p = payload as Record<string, unknown>;
+  const dentro = (v: unknown, elenco: readonly string[]) => typeof v === "string" && elenco.includes(v);
+  if (p.event !== "errore") return { ok: false, error: "evento" };
+  if (!dentro(p.tipo, TIPI_ERRORE)) return { ok: false, error: "tipo" };
+  if (typeof p.build !== "string" || !BUILD_ERRORE.test(p.build)) return { ok: false, error: "build" };
+  if (!dentro(p.browser, BROWSER_ERRORE)) return { ok: false, error: "browser" };
+  if (!dentro(p.os, OS_ERRORE)) return { ok: false, error: "sistema" };
+  return { ok: true, value: { tipo: p.tipo as string, build: p.build, browser: p.browser as string, os: p.os as string } };
+}

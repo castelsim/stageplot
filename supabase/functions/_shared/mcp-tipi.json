@@ -10,7 +10,8 @@
     "w": 120,
     "d": 60
    },
-   "alias": "tavolo percussioni appoggio piccoli perc trap table"
+   "alias": "tavolo percussioni appoggio piccoli perc trap table",
+   "nome_en": "Percussion table"
   },
   "paraventobatt": {
    "nome": "Plexiglass batteria",
@@ -22,7 +23,8 @@
     "w": 150,
     "d": 6
    },
-   "alias": "paravento batteria plexi parasuoni parasuoni schermo trasparente drum shield batterista"
+   "alias": "paravento batteria plexi parasuoni parasuoni schermo trasparente drum shield batterista",
+   "nome_en": "Drum screen (acrylic)"
   },
   "spdsx": {
    "nome": "SPD-SX (pad)",
@@ -33,7 +35,8 @@
     "w": 40,
     "d": 36
    },
-   "alias": "drum machine drummachine midi kit midi drum midi drum kit"
+   "alias": "drum machine drummachine midi kit midi drum midi drum kit",
+   "nome_en": "SPD-SX (pad)"
   },
   "organoconsole": {
    "nome": "Organo a canne",
@@ -43,7 +46,8 @@
    "serie": {
     "w": 150,
     "d": 90
-   }
+   },
+   "nome_en": "Pipe organ"
   },
   "clavicembalo": {
    "nome": "Clavicembalo",
@@ -53,7 +57,8 @@
    "serie": {
     "w": 95,
     "d": 240
-   }
+   },
+   "nome_en": "Harpsichord"
   },
   "controllermidi": {
    "nome": "Controller MIDI",
@@ -64,7 +69,8 @@
     "w": 82,
     "d": 26
    },
-   "alias": "kb keys"
+   "alias": "kb keys",
+   "nome_en": "MIDI controller"
   },
   "sub18": {
    "nome": "Sub 18\" (palco)",
@@ -73,7 +79,8 @@
    "serie": {
     "w": 60,
     "d": 70
-   }
+   },
+   "nome_en": "Sub 18\" (stage)"
   },
   "cuffie": {
    "nome": "Cuffie",
@@ -83,7 +90,8 @@
     "w": 22,
     "d": 20
    },
-   "alias": "cans headphones"
+   "alias": "cans headphones",
+   "nome_en": "Headphones"
   },
   "astacuffie": {
    "nome": "Asta cuffie",
@@ -92,7 +100,8 @@
    "serie": {
     "w": 24,
     "d": 30
-   }
+   },
+   "nome_en": "Headphone stand"
   },
   "micchoir": {
    "nome": "Mic coro",
@@ -103,7 +112,8 @@
     "w": 40,
     "d": 100
    },
-   "alias": "coro cori coristi choir chorus microfono overhead ambiente"
+   "alias": "coro cori coristi choir chorus microfono overhead ambiente",
+   "nome_en": "Choir mic"
   },
   "micover": {
    "nome": "Overhead sezione",
@@ -114,7 +124,8 @@
     "w": 64,
     "d": 92
    },
-   "alias": "oh"
+   "alias": "oh",
+   "nome_en": "Section overhead"
   },
   "talkback": {
    "nome": "Talkback",
@@ -125,7 +136,8 @@
     "w": 25,
     "d": 38
    },
-   "alias": "clearcom clear com intercom comunicazione regia tb"
+   "alias": "clearcom clear com intercom comunicazione regia tb",
+   "nome_en": "Talkback"
   },
   "leggiotablet": {
    "nome": "Leggio tablet",
@@ -134,7 +146,8 @@
    "serie": {
     "w": 30,
     "d": 42
-   }
+   },
+   "nome_en": "Tablet music stand"
   },
   "pedana": {
    "nome": "Pedana",
@@ -145,7 +158,8 @@
     "w": 200,
     "d": 100,
     "h": 40
-   }
+   },
+   "nome_en": "Riser"
   },
   "tappeto": {
    "nome": "Tappeto",
@@ -155,7 +169,8 @@
    "serie": {
     "w": 200,
     "d": 160
-   }
+   },
+   "nome_en": "Rug"
   },
   "tavolo": {
    "nome": "Tavolo",
@@ -166,7 +181,8 @@
     "w": 120,
     "d": 60
    },
-   "alias": "tavolo relatori tavolo dei relatori tavolo conferenza tavolo da conferenza tavolo di presidenza presidenza tavolo riunioni"
+   "alias": "tavolo relatori tavolo dei relatori tavolo conferenza tavolo da conferenza tavolo di presidenza presidenza tavolo riunioni",
+   "nome_en": "Table"
   },
   "sedia": {
    "nome": "Sedia",
@@ -175,7 +191,8 @@
    "serie": {
     "w": 50,
     "d": 55
-   }
+   },
+   "nome_en": "Chair"
   },
   "sediabianca": {
    "nome": "Sedia bianca",
@@ -184,7 +201,8 @@
    "serie": {
     "w": 50,
     "d": 55
-   }
+   },
+   "nome_en": "White chair"
   },
   "sediaorch": {
    "nome": "Sedia orchestra",
@@ -193,7 +211,8 @@
    "serie": {
     "w": 44,
     "d": 48
-   }
+   },
+   "nome_en": "Orchestra chair"
   },
   "poltrona": {
    "nome": "Poltrona",
@@ -204,7 +223,8 @@
     "w": 85,
     "d": 85
    },
-   "alias": "poltrona poltrone divano divani sofa armchair lounge salotto intervista talk show reading lettura scenografia arredo"
+   "alias": "poltrona poltrone divano divani sofa armchair lounge salotto intervista talk show reading lettura scenografia arredo",
+   "nome_en": "Armchair"
   },
   "sedialeggio": {
    "nome": "Sedia + leggio",
@@ -213,7 +233,8 @@
    "serie": {
     "w": 75,
     "d": 105
-   }
+   },
+   "nome_en": "Chair + music stand"
   },
   "leggio": {
    "nome": "Leggio",
@@ -223,7 +244,8 @@
     "w": 50,
     "d": 35
    },
-   "alias": "leggio leggii music stand spartito leggio conferenza leggio da conferenza leggio relatore leggio oratore"
+   "alias": "leggio leggii music stand spartito leggio conferenza leggio da conferenza leggio relatore leggio oratore",
+   "nome_en": "Music stand"
   },
   "podio": {
    "nome": "Podio direttore",
@@ -232,7 +254,8 @@
    "serie": {
     "w": 100,
     "d": 100
-   }
+   },
+   "nome_en": "Conductor podium"
   },
   "pedanacoro": {
    "nome": "Pedana coro",
@@ -244,7 +267,8 @@
     "d": 120,
     "h": 20
    },
-   "alias": "coro cori coristi choir chorus pedana gradoni riser postazione"
+   "alias": "coro cori coristi choir chorus pedana gradoni riser postazione",
+   "nome_en": "Choir riser"
   },
   "sgabello": {
    "nome": "Sgabello",
@@ -253,7 +277,8 @@
    "serie": {
     "w": 40,
     "d": 40
-   }
+   },
+   "nome_en": "Stool"
   },
   "corno": {
    "nome": "Corno",
@@ -272,7 +297,8 @@
     "doppia": false,
     "sep": 90
    },
-   "alias": "hrn horn"
+   "alias": "hrn horn",
+   "nome_en": "Horn"
   },
   "tromba": {
    "nome": "Tromba",
@@ -291,7 +317,8 @@
     "doppia": false,
     "sep": 90
    },
-   "alias": "tpt trp trumpet"
+   "alias": "tpt trp trumpet",
+   "nome_en": "Trumpet"
   },
   "trombone": {
    "nome": "Trombone",
@@ -310,7 +337,8 @@
     "doppia": false,
     "sep": 90
    },
-   "alias": "tromba a coulisse coulisse trombonista tbn trb tbone"
+   "alias": "tromba a coulisse coulisse trombonista tbn trb tbone",
+   "nome_en": "Trombone"
   },
   "tuba": {
    "nome": "Tuba",
@@ -329,7 +357,8 @@
     "doppia": false,
     "sep": 90
    },
-   "alias": "tba"
+   "alias": "tba",
+   "nome_en": "Tuba"
   },
   "flauto": {
    "nome": "Flauto",
@@ -347,7 +376,8 @@
     "leggio": true,
     "doppia": false,
     "sep": 90
-   }
+   },
+   "nome_en": "Flute"
   },
   "oboe": {
    "nome": "Oboe",
@@ -365,7 +395,8 @@
     "leggio": true,
     "doppia": false,
     "sep": 90
-   }
+   },
+   "nome_en": "Oboe"
   },
   "clarinetto": {
    "nome": "Clarinetto",
@@ -383,7 +414,8 @@
     "leggio": true,
     "doppia": false,
     "sep": 90
-   }
+   },
+   "nome_en": "Clarinet"
   },
   "fagotto": {
    "nome": "Fagotto",
@@ -402,7 +434,8 @@
     "doppia": false,
     "sep": 90
    },
-   "alias": "fg"
+   "alias": "fg",
+   "nome_en": "Bassoon"
   },
   "saxalto": {
    "nome": "Sax alto",
@@ -420,7 +453,8 @@
     "leggio": true,
     "doppia": false,
     "sep": 90
-   }
+   },
+   "nome_en": "Alto sax"
   },
   "saxtenore": {
    "nome": "Sax tenore",
@@ -438,7 +472,8 @@
     "leggio": true,
     "doppia": false,
     "sep": 90
-   }
+   },
+   "nome_en": "Tenor sax"
   },
   "saxbaritono": {
    "nome": "Sax baritono",
@@ -456,7 +491,8 @@
     "leggio": true,
     "doppia": false,
     "sep": 90
-   }
+   },
+   "nome_en": "Baritone sax"
   },
   "edrums": {
    "nome": "E-drums",
@@ -467,7 +503,8 @@
     "w": 140,
     "d": 120
    },
-   "alias": "batteria elettronica batterie elettroniche e drum e drums edrum drum elettronica electronic drum electronic drums"
+   "alias": "batteria elettronica batterie elettroniche e drum e drums edrum drum elettronica electronic drum electronic drums",
+   "nome_en": "E-drums"
   },
   "drumshield": {
    "nome": "Drum shield",
@@ -477,7 +514,8 @@
    "serie": {
     "w": 250,
     "d": 110
-   }
+   },
+   "nome_en": "Drum shield"
   },
   "rullante": {
    "nome": "Rullante",
@@ -488,7 +526,8 @@
     "w": 46,
     "d": 46
    },
-   "alias": "sn snr sd snare"
+   "alias": "sn snr sd snare",
+   "nome_en": "Snare drum"
   },
   "conga": {
    "nome": "Conga",
@@ -499,7 +538,8 @@
     "w": 32,
     "d": 32
    },
-   "alias": "congas tumbadora latin perc"
+   "alias": "congas tumbadora latin perc",
+   "nome_en": "Conga"
   },
   "bongos": {
    "nome": "Bongos",
@@ -510,7 +550,8 @@
     "w": 44,
     "d": 24
    },
-   "alias": "bongo macho hembra latin perc"
+   "alias": "bongo macho hembra latin perc",
+   "nome_en": "Bongos"
   },
   "djembe": {
    "nome": "Djembe",
@@ -521,7 +562,8 @@
     "w": 32,
     "d": 32
    },
-   "alias": "djembe djembè percussione africana perc"
+   "alias": "djembe djembè percussione africana perc",
+   "nome_en": "Djembe"
   },
   "surdo": {
    "nome": "Surdo",
@@ -532,7 +574,8 @@
     "w": 48,
     "d": 48
    },
-   "alias": "surdo samba batucada percussione brasiliana perc"
+   "alias": "surdo samba batucada percussione brasiliana perc",
+   "nome_en": "Surdo"
   },
   "tamburello": {
    "nome": "Tamburello",
@@ -543,7 +586,8 @@
     "w": 26,
     "d": 26
    },
-   "alias": "tamburello tamburino tambourine tamb perc"
+   "alias": "tamburello tamburino tambourine tamb perc",
+   "nome_en": "Tambourine"
   },
   "campanaccio": {
    "nome": "Campanaccio",
@@ -554,7 +598,8 @@
     "w": 22,
     "d": 14
    },
-   "alias": "campanaccio cowbell campana perc"
+   "alias": "campanaccio cowbell campana perc",
+   "nome_en": "Cowbell"
   },
   "chimes": {
    "nome": "Chimes",
@@ -565,7 +610,8 @@
     "w": 64,
     "d": 28
    },
-   "alias": "chimes mark tree barra campanelli bar chimes wind chimes perc"
+   "alias": "chimes mark tree barra campanelli bar chimes wind chimes perc",
+   "nome_en": "Chimes"
   },
   "templeblocks": {
    "nome": "Temple blocks",
@@ -576,7 +622,8 @@
     "w": 65,
     "d": 28
    },
-   "alias": "temple blocks blocchi di legno legnetti perc"
+   "alias": "temple blocks blocchi di legno legnetti perc",
+   "nome_en": "Temple blocks"
   },
   "triangoloperc": {
    "nome": "Triangolo",
@@ -587,7 +634,8 @@
     "w": 24,
     "d": 24
    },
-   "alias": "triangolo strumento percussione perc"
+   "alias": "triangolo strumento percussione perc",
+   "nome_en": "Triangle"
   },
   "crotali": {
    "nome": "Crotali / Cimbalino",
@@ -598,7 +646,8 @@
     "w": 18,
     "d": 18
    },
-   "alias": "crotali crotalo cimbalino cimbali antichi antique cymbals dischi ottone perc"
+   "alias": "crotali crotalo cimbalino cimbali antichi antique cymbals dischi ottone perc",
+   "nome_en": "Crotales / Antique cymbals"
   },
   "woodblock": {
    "nome": "Wood block",
@@ -609,7 +658,8 @@
     "w": 22,
     "d": 10
    },
-   "alias": "wood block woodblock blocco di legno cassa cinese legnetto perc"
+   "alias": "wood block woodblock blocco di legno cassa cinese legnetto perc",
+   "nome_en": "Wood block"
   },
   "flexaton": {
    "nome": "Flexaton",
@@ -620,7 +670,8 @@
     "w": 34,
     "d": 12
    },
-   "alias": "flexaton flexatone lamella lamina flessibile perc"
+   "alias": "flexaton flexatone lamella lamina flessibile perc",
+   "nome_en": "Flexatone"
   },
   "timbales": {
    "nome": "Timbales",
@@ -630,7 +681,8 @@
    "serie": {
     "w": 115,
     "d": 65
-   }
+   },
+   "nome_en": "Timbales"
   },
   "batteristaR": {
    "nome": "Batterista",
@@ -641,7 +693,8 @@
     "w": 65,
     "d": 81
    },
-   "alias": "drummer batteristi dr drs drms"
+   "alias": "drummer batteristi dr drs drms",
+   "nome_en": "Drummer"
   },
   "grancassa": {
    "nome": "Gran cassa",
@@ -652,7 +705,8 @@
     "w": 110,
     "d": 55
    },
-   "alias": "bd"
+   "alias": "bd",
+   "nome_en": "Bass drum"
   },
   "piatto": {
    "nome": "Piatto sospeso",
@@ -663,7 +717,8 @@
     "w": 55,
     "d": 55
    },
-   "alias": "cym crash ride"
+   "alias": "cym crash ride",
+   "nome_en": "Suspended cymbal"
   },
   "piatticoppia": {
    "nome": "Piatti a due",
@@ -674,7 +729,8 @@
     "w": 62,
     "d": 48
    },
-   "alias": "cym"
+   "alias": "cym",
+   "nome_en": "Crash cymbals (pair)"
   },
   "campane": {
    "nome": "Campane tubolari",
@@ -684,7 +740,8 @@
    "serie": {
     "w": 105,
     "d": 40
-   }
+   },
+   "nome_en": "Tubular bells"
   },
   "tamtam": {
    "nome": "Tam-tam",
@@ -695,7 +752,8 @@
     "w": 115,
     "d": 45
    },
-   "alias": "gong gongs"
+   "alias": "gong gongs",
+   "nome_en": "Tam-tam"
   },
   "glockenspiel": {
    "nome": "Glockenspiel",
@@ -705,7 +763,8 @@
    "serie": {
     "w": 65,
     "d": 48
-   }
+   },
+   "nome_en": "Glockenspiel"
   },
   "xilofono": {
    "nome": "Xilofono",
@@ -715,7 +774,8 @@
    "serie": {
     "w": 150,
     "d": 85
-   }
+   },
+   "nome_en": "Xylophone"
   },
   "vibrafono": {
    "nome": "Vibrafono",
@@ -725,7 +785,8 @@
    "serie": {
     "w": 155,
     "d": 95
-   }
+   },
+   "nome_en": "Vibraphone"
   },
   "marimba": {
    "nome": "Marimba",
@@ -735,7 +796,8 @@
    "serie": {
     "w": 255,
     "d": 105
-   }
+   },
+   "nome_en": "Marimba"
   },
   "comboamp": {
    "nome": "Combo chitarra",
@@ -746,7 +808,8 @@
     "w": 66,
     "d": 28
    },
-   "alias": "amplificatore amplificatori gtr cab guitar cab"
+   "alias": "amplificatore amplificatori gtr cab guitar cab",
+   "nome_en": "Guitar combo amp"
   },
   "stack": {
    "nome": "Stack chitarra",
@@ -757,7 +820,8 @@
     "w": 78,
     "d": 38
    },
-   "alias": "amplificatore amplificatori"
+   "alias": "amplificatore amplificatori",
+   "nome_en": "Guitar stack"
   },
   "bassamp": {
    "nome": "Ampli basso",
@@ -768,7 +832,8 @@
     "w": 68,
     "d": 43
    },
-   "alias": "amplificatore amplificatori bass cab"
+   "alias": "amplificatore amplificatori bass cab",
+   "nome_en": "Bass amp"
   },
   "pianoverticale": {
    "nome": "Piano verticale",
@@ -783,7 +848,8 @@
     "d": 64,
     "panca": true
    },
-   "alias": "pianista pianisti pianoforte pno"
+   "alias": "pianista pianisti pianoforte pno",
+   "nome_en": "Upright piano"
   },
   "doppiatastiera": {
    "nome": "Doppia tastiera",
@@ -798,7 +864,8 @@
     "d": 78,
     "panca": true
    },
-   "alias": "tastiera tastiere doppia due keyboard keyboards synth sintetizzatore stack tastierista tastieristi keyboardist"
+   "alias": "tastiera tastiere doppia due keyboard keyboards synth sintetizzatore stack tastierista tastieristi keyboardist",
+   "nome_en": "Double keyboard"
   },
   "celesta": {
    "nome": "Celesta",
@@ -812,7 +879,8 @@
     "w": 107,
     "d": 64,
     "panca": true
-   }
+   },
+   "nome_en": "Celesta"
   },
   "panchetta": {
    "nome": "Panchetta piano",
@@ -822,7 +890,8 @@
    "serie": {
     "w": 75,
     "d": 35
-   }
+   },
+   "nome_en": "Piano bench"
   },
   "vlnpost": {
    "nome": "Violino",
@@ -840,7 +909,8 @@
     "leggio": true,
     "doppia": false,
     "sep": 90
-   }
+   },
+   "nome_en": "Violin"
   },
   "violapost": {
    "nome": "Viola",
@@ -859,7 +929,8 @@
     "doppia": false,
     "sep": 90
    },
-   "alias": "vla"
+   "alias": "vla",
+   "nome_en": "Viola"
   },
   "violoncello": {
    "nome": "Violoncello",
@@ -878,7 +949,8 @@
     "doppia": false,
     "sep": 90
    },
-   "alias": "vc vlc cello"
+   "alias": "vc vlc cello",
+   "nome_en": "Cello"
   },
   "contrabbasso": {
    "nome": "Contrabbasso",
@@ -897,7 +969,8 @@
     "doppia": false,
     "sep": 100
    },
-   "alias": "db cb upright controbasso controbass contrabasso double bass"
+   "alias": "db cb upright controbasso controbass contrabasso double bass",
+   "nome_en": "Double bass"
   },
   "astamic": {
    "nome": "Asta microfono",
@@ -908,7 +981,8 @@
     "w": 38,
     "d": 52
    },
-   "alias": "aste microfoniche astina astine mic stand sm58 shure sm58 e935 e945 sennheiser e935"
+   "alias": "aste microfoniche astina astine mic stand sm58 shure sm58 e935 e945 sennheiser e935",
+   "nome_en": "Mic stand"
   },
   "giraffa": {
    "nome": "Asta giraffa",
@@ -919,7 +993,8 @@
     "w": 62,
     "d": 62
    },
-   "alias": "aste microfoniche mic stand boom"
+   "alias": "aste microfoniche mic stand boom",
+   "nome_en": "Boom stand"
   },
   "astabassa": {
    "nome": "Asta bassa",
@@ -930,7 +1005,8 @@
     "w": 50,
     "d": 42
    },
-   "alias": "aste microfoniche astina astine mic stand sm57 shure sm57"
+   "alias": "aste microfoniche astina astine mic stand sm57 shure sm57",
+   "nome_en": "Low stand"
   },
   "astagigante": {
    "nome": "Asta gigante",
@@ -941,7 +1017,8 @@
     "w": 150,
     "d": 215
    },
-   "alias": "aste giraffa grande gigante giganti overhead coro boom stand sbraccio contrappeso"
+   "alias": "aste giraffa grande gigante giganti overhead coro boom stand sbraccio contrappeso",
+   "nome_en": "Extra-tall boom stand"
   },
   "coppiast": {
    "nome": "Coppia stereo",
@@ -951,7 +1028,8 @@
    "serie": {
     "w": 78,
     "d": 38
-   }
+   },
+   "nome_en": "Stereo pair"
   },
   "wireless": {
    "nome": "Mic wireless",
@@ -962,7 +1040,8 @@
     "w": 34,
     "d": 34
    },
-   "alias": "radiomicrofono radiomicrofoni radiomic gelato palmare lavalier lavaliere microfono lavalier microfono a clip microfono a cravatta cravatta handheld microfono a mano microfono palmare radiomicrofono palmare beta58 beta 58 shure beta58 beta58"
+   "alias": "radiomicrofono radiomicrofoni radiomic gelato palmare lavalier lavaliere microfono lavalier microfono a clip microfono a cravatta cravatta handheld microfono a mano microfono palmare radiomicrofono palmare beta58 beta 58 shure beta58 beta58",
+   "nome_en": "Wireless mic"
   },
   "mictavolo": {
    "nome": "Microfono da tavolo",
@@ -973,7 +1052,8 @@
     "w": 24,
     "d": 40
    },
-   "alias": "collo d'oca gooseneck tavolo relatori panel conferenza"
+   "alias": "collo d'oca gooseneck tavolo relatori panel conferenza",
+   "nome_en": "Table mic"
   },
   "headset": {
    "nome": "Archetto (headset)",
@@ -984,7 +1064,8 @@
     "w": 32,
     "d": 32
    },
-   "alias": "archetto microfono ad archetto headset headworn dpa 4066 dpa 4088 madonna"
+   "alias": "archetto microfono ad archetto headset headworn dpa 4066 dpa 4088 madonna",
+   "nome_en": "Headset mic"
   },
   "relatore": {
    "nome": "Relatore",
@@ -1002,7 +1083,8 @@
     "donna": false,
     "micMode": "lavalier"
    },
-   "alias": "relatore relatrice relatori speaker oratore oratrice presentatore presentatrice keynote conferenza convegno persona lavalier lavaliere relatore con lavalier cravatta"
+   "alias": "relatore relatrice relatori speaker oratore oratrice presentatore presentatrice keynote conferenza convegno persona lavalier lavaliere relatore con lavalier cravatta",
+   "nome_en": "Speaker"
   },
   "moderatore": {
    "nome": "Moderatore",
@@ -1021,7 +1103,8 @@
     "micMode": "mano",
     "sedia": true
    },
-   "alias": "moderatore moderatrice conduttore conduttrice presentatore panel tavola rotonda conferenza convegno persona"
+   "alias": "moderatore moderatrice conduttore conduttrice presentatore panel tavola rotonda conferenza convegno persona",
+   "nome_en": "Moderator"
   },
   "attore": {
    "nome": "Attore",
@@ -1039,7 +1122,8 @@
     "donna": false,
     "micMode": "lavalier"
    },
-   "alias": "attore attrice attori attrici interprete interpreti recitante recitanti performer protagonista teatro prosa spettacolo persona"
+   "alias": "attore attrice attori attrici interprete interpreti recitante recitanti performer protagonista teatro prosa spettacolo persona",
+   "nome_en": "Actor"
   },
   "tecnico": {
    "nome": "Tecnico",
@@ -1049,7 +1133,8 @@
     "w": 70,
     "d": 90
    },
-   "alias": "tecnico tecnica tecnici tecniche macchinista macchinisti attrezzista attrezzisti stagehand crew runner assistente palco scena backstage intercom persona"
+   "alias": "tecnico tecnica tecnici tecniche macchinista macchinisti attrezzista attrezzisti stagehand crew runner assistente palco scena backstage intercom persona",
+   "nome_en": "Technician"
   },
   "cantante": {
    "nome": "Cantante",
@@ -1062,7 +1147,8 @@
     "leggio": false,
     "donna": false
    },
-   "alias": "voce principale prima voce cantante cantanti solista soliste voce voci vocalist singer frontman frontwoman lead vocal backing vocal backing vocals seconda voce corista coriste coristi coro cori choir chorus cantore persona"
+   "alias": "voce principale prima voce cantante cantanti solista soliste voce voci vocalist singer frontman frontwoman lead vocal backing vocal backing vocals seconda voce corista coriste coristi coro cori choir chorus cantore persona",
+   "nome_en": "Singer"
   },
   "corista": {
    "nome": "Voce",
@@ -1079,7 +1165,8 @@
     "leggio": true,
     "donna": false
    },
-   "alias": "corista coriste coristi backing vocals seconda voce prima voce voce principale cantante cantanti solista soliste voce voci vocalist singer frontman frontwoman lead vocal backing vocal coro cori choir chorus cantore persona vox bgv bv backin"
+   "alias": "corista coriste coristi backing vocals seconda voce prima voce voce principale cantante cantanti solista soliste voce voci vocalist singer frontman frontwoman lead vocal backing vocal coro cori choir chorus cantore persona vox bgv bv backin",
+   "nome_en": "Vocal"
   },
   "musTromboneBasso": {
    "nome": "Trombone basso",
@@ -1089,7 +1176,8 @@
    "serie": {
     "w": 61,
     "d": 114
-   }
+   },
+   "nome_en": "Bass trombone player"
   },
   "musChitClassica": {
    "nome": "Chitarra classica musicista",
@@ -1100,7 +1188,8 @@
     "w": 87,
     "d": 87
    },
-   "alias": "chitarrista chitarristi guitarist gtr gt"
+   "alias": "chitarrista chitarristi guitarist gtr gt",
+   "nome_en": "Classical guitar player"
   },
   "musFisarmonica": {
    "nome": "Fisarmonica musicista",
@@ -1110,7 +1199,8 @@
    "serie": {
     "w": 82,
     "d": 96
-   }
+   },
+   "nome_en": "Accordion player"
   },
   "direttore": {
    "nome": "Direttore",
@@ -1122,7 +1212,8 @@
     "podio": false,
     "leggio": true
    },
-   "alias": "conductor maestro concertatore"
+   "alias": "conductor maestro concertatore",
+   "nome_en": "Conductor"
   },
   "wedge": {
    "nome": "Wedge monitor",
@@ -1132,7 +1223,8 @@
     "w": 60,
     "d": 52
    },
-   "alias": "spia spie monitor da terra floor monitor mon mons"
+   "alias": "spia spie monitor da terra floor monitor mon mons",
+   "nome_en": "Wedge"
   },
   "sidefill": {
    "nome": "Side fill",
@@ -1142,7 +1234,8 @@
     "w": 60,
     "d": 70
    },
-   "alias": "mon mons sf"
+   "alias": "mon mons sf",
+   "nome_en": "Side fill"
   },
   "iem": {
    "nome": "IEM beltpack",
@@ -1152,7 +1245,8 @@
     "w": 7,
     "d": 11
    },
-   "alias": "in ear inear auricolare auricolari earphone radiotrasmettitore mon mons bodypack body pack"
+   "alias": "in ear inear auricolare auricolari earphone radiotrasmettitore mon mons bodypack body pack",
+   "nome_en": "IEM beltpack"
   },
   "hearback": {
    "nome": "Personal mixer",
@@ -1162,7 +1256,8 @@
     "w": 15,
     "d": 26
    },
-   "alias": "mon mons"
+   "alias": "mon mons",
+   "nome_en": "Personal mixer"
   },
   "mixhub": {
    "nome": "Hub monitoraggio",
@@ -1171,7 +1266,8 @@
    "serie": {
     "w": 60,
     "d": 34
-   }
+   },
+   "nome_en": "Monitor hub"
   },
   "batteria": {
    "nome": "Batteria",
@@ -7410,7 +7506,8 @@
      "lefty": false,
      "leggio": false
     }
-   }
+   },
+   "nome_en": "Drum kit"
   },
   "timpani": {
    "nome": "Timpani",
@@ -7636,7 +7733,8 @@
      "stool": true,
      "leggio": false
     }
-   }
+   },
+   "nome_en": "Timpani"
   },
   "percussioni": {
    "nome": "Percussionista",
@@ -9761,7 +9859,8 @@
      "mus": true,
      "stool": true
     }
-   }
+   },
+   "nome_en": "Percussionist"
   },
   "cajonpost": {
    "nome": "Cajon",
@@ -9797,7 +9896,8 @@
     "parts": {
      "mus": true
     }
-   }
+   },
+   "nome_en": "Cajon"
   },
   "arpa": {
    "nome": "Arpa da concerto",
@@ -9810,7 +9910,8 @@
     "w": 162,
     "d": 171,
     "leggio": true
-   }
+   },
+   "nome_en": "Concert harp"
   },
   "grancoda": {
    "nome": "Piano gran coda",
@@ -9826,7 +9927,8 @@
     "w": 135,
     "d": 238,
     "panca": true
-   }
+   },
+   "nome_en": "Grand piano"
   },
   "mezzacoda": {
    "nome": "Piano mezzacoda",
@@ -9842,7 +9944,8 @@
     "w": 148,
     "d": 201,
     "panca": true
-   }
+   },
+   "nome_en": "Baby grand piano"
   },
   "stagepiano": {
    "nome": "Stage piano",
@@ -9869,7 +9972,8 @@
     "w": 132,
     "d": 117,
     "panca": true
-   }
+   },
+   "nome_en": "Stage piano"
   },
   "tastiera": {
    "nome": "Tastiera",
@@ -9891,7 +9995,8 @@
    "serie": {
     "w": 120,
     "d": 36
-   }
+   },
+   "nome_en": "Keyboard"
   },
   "gtstand": {
    "nome": "Chitarra elettrica",
@@ -9909,7 +10014,8 @@
    "serie": {
     "w": 88,
     "d": 87
-   }
+   },
+   "nome_en": "Electric guitar"
   },
   "gtacustica": {
    "nome": "Chitarra acustica",
@@ -9936,7 +10042,8 @@
    "serie": {
     "w": 86,
     "d": 88
-   }
+   },
+   "nome_en": "Acoustic guitar"
   },
   "bassstand": {
    "nome": "Basso elettrico",
@@ -9963,7 +10070,8 @@
    "serie": {
     "w": 110,
     "d": 90
-   }
+   },
+   "nome_en": "Electric bass"
   },
   "schermo": {
    "nome": "LED wall",
@@ -9975,7 +10083,8 @@
    "serie": {
     "w": 400,
     "d": 30
-   }
+   },
+   "nome_en": "LED wall"
   },
   "proiettore": {
    "nome": "Proiettore",
@@ -9985,7 +10094,8 @@
    "serie": {
     "w": 48,
     "d": 38
-   }
+   },
+   "nome_en": "Projector"
   },
   "stagebox": {
    "nome": "Stagebox",
@@ -9996,7 +10106,8 @@
    "serie": {
     "w": 33,
     "d": 17
-   }
+   },
+   "nome_en": "Stage box"
   },
   "forma": {
    "nome": "Forma",
@@ -10020,7 +10131,8 @@
    "serie": {
     "w": 200,
     "d": 140
-   }
+   },
+   "nome_en": "Shape"
   },
   "scala": {
    "nome": "Scala accesso",
@@ -10034,7 +10146,8 @@
     "d": 60,
     "gv": 2,
     "dAuto": 60
-   }
+   },
+   "nome_en": "Access stairs"
   },
   "uscemerg": {
    "nome": "Uscita di emergenza",
@@ -10044,7 +10157,8 @@
    "serie": {
     "w": 40,
     "d": 40
-   }
+   },
+   "nome_en": "Emergency exit"
   },
   "musContrabbasso": {
    "nome": "Contrabbasso musicista",
@@ -10055,7 +10169,8 @@
    "serie": {
     "w": 70,
     "d": 107
-   }
+   },
+   "nome_en": "Double bass player"
   },
   "miczone": {
    "nome": "Microfono panoramico (zona)",
@@ -10079,7 +10194,8 @@
    "serie": {
     "w": 220,
     "d": 150
-   }
+   },
+   "nome_en": "Zone mic (area)"
   },
   "dimono": {
    "nome": "DI box",
@@ -10091,7 +10207,8 @@
    "serie": {
     "w": 13,
     "d": 10
-   }
+   },
+   "nome_en": "DI box"
   }
  }
 }
