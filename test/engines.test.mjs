@@ -28931,7 +28931,7 @@ t("A1-04 il punto creato da «Carica la versione più recente», dal conflitto f
   ok(/saveVersion\(rinv, true, "conflitto"\)/.test(src), "il punto rinviato dall'editor «Crea elemento» lo marca");
   ok(/toast\(uiT\("cloud\.caricataConPunto",\{nome:nomePunto\}\)\)/.test(src), "il messaggio dopo il caricamento nomina il punto");
   ok(!/toast\("✓ Caricata la versione più recente\."\)/.test(src), "il vecchio messaggio muto non c'è più");
-  ok(/function saveVersion\(name,includeImages,tipo\)/.test(src) && /if\(tipo\)\{ row\.tipo=tipo;/.test(src), "saveVersion registra il tipo");
+  ok(/function saveVersion\(name,includeImages,tipo(?:,opz)?\)/.test(src) && /if\(tipo\)\{ row\.tipo=tipo;/.test(src), "saveVersion registra il tipo");
 });
 t("A1-02/A1-03/A1-11 salvataggio: prima di dichiarare il conflitto si guarda se il CONTENUTO è cambiato; il testo della pastiglia non dice «ricarica» per il cloud", () => {
   const src = leggiTemplate();
@@ -38046,7 +38046,7 @@ t("Lotto 1 elenco: Duplica… sceglie fra nuova versione e nuovo progetto; la co
   ok(/else openProject\(id, function\(\)\{ promptNuovaVariante\(\); \}\)/.test(sc), "progetto chiuso: lo si apre e poi si apre «Nuova variante»");
   ok(/dupProject\(id, nomeScelto\)/.test(sc), "nuovo progetto col nome scritto");
   const op = appjs.slice(appjs.indexOf("function openProject"), appjs.indexOf("function openProject") + 4500);
-  ok(/function openProject\(id, dopo\)/.test(op) && /if\(typeof dopo==="function"\) setTimeout/.test(op), "l'azione «dopo» parte solo a progetto aperto");
+  ok(/function openProject\(id, dopo(?:, daLink)?\)/.test(op) && /if\(typeof dopo==="function"\) setTimeout/.test(op), "l'azione «dopo» parte solo a progetto aperto");
 });
 t("Lotto 6 Cestino: «Elimina» non cancella; il delete() sta solo in eliminaPerSempre; il lucchetto vale come prima", () => {
   const dp = appjs.slice(appjs.indexOf("function cestinaProgetto(id)"), appjs.indexOf("function cestinaProgetto(id)") + 6000);
@@ -38781,7 +38781,7 @@ t("Orchestre ORC16d A: aprire /app/?p=<uuid> (o tornare dal login) è un'apertur
   eq(A.orcAperturaInCorso("", null), false); eq(A.orcAperturaInCorso("?p=abc", ""), false, "non è un uuid"); eq(A.orcAperturaInCorso("?view=t&p=" + id, null), false, "?view= resta autorevole");
   const m = appjs.slice(appjs.indexOf("function maybeAskStageSize(explicit){"));
   ok(/if\(!explicit && window\.__orcApertura\) return;/.test(m.slice(0, 400)), "la richiesta automatica aspetta; quella esplicita («Palco») no");
-  ok(/function openProject\(id, dopo\)\{[^\n]*\n\s*if\(!sb \|\| !cloudUser\) return;\s*window\.__orcApertura=false;/.test(appjs), "all'apertura la guardia si spegne");
+  ok(/function openProject\(id, dopo(?:, daLink)?\)\{[^\n]*\n\s*if\(!sb \|\| !cloudUser\) return;\s*window\.__orcApertura=false;/.test(appjs), "all'apertura la guardia si spegne");
   ok(leggiTemplate().includes("function orcAperturaInCorso("), "sta nel sorgente, non solo nel generato");
 });
 t("Orchestre ORC16d A: ricerca che perdona i refusi — solo se l'esatta non trova, parole corte mai corrette", () => {
@@ -44055,7 +44055,7 @@ t("Versioni L1 · punti di ripristino: niente parola «versione» nelle scritte 
   ok(/potate===1\?" punto di ripristino è stato eliminato":" punti di ripristino sono stati eliminati"/.test(sv), "il messaggio dei punti potati");
   ok(/saveVersion\("Salvato il "\+d\.getDate\(\)/.test(appjs), "il nome del salvataggio automatico");
   const html = leggiShell();
-  ok(/var VER_KEY=/.test(appjs) && /id="versPanel"/.test(html) && /function saveVersion\(name,includeImages(?:,tipo)?\)/.test(appjs), "chiavi, id e funzioni restano");
+  ok(/var VER_KEY=/.test(appjs) && /id="versPanel"/.test(html) && /function saveVersion\(name,includeImages(?:,tipo(?:,opz)?)?\)/.test(appjs), "chiavi, id e funzioni restano");
   ok(/Non sono versioni \(altre disposizioni della serata\) né copie \(altri progetti\)\./.test(html), "la frase del pannello");
   ok(/"Punti di ripristino", "tornare a un punto precedente"/.test(appjs), "la voce di ricerca");
 });
@@ -49591,6 +49591,71 @@ t("Planimetria oltre la quota: se il cloud ha la stessa, lo slot si scrive senza
   throws(() => provaSlotSoloCloud(mutata("venueUnavailable:venueUnavailable||soloCloud,", "venueUnavailable:venueUnavailable,")), undefined);
   reset();
 });
+/* Conflitto tra schede + planimetria oltre la quota (23/12/2026): il punto dell'uscita riferisce la planimetria del CLOUD invece di copiarla (non entra);
+   si ripristina solo nel suo progetto e con quella stessa planimetria aperta */
+const provaPuntoSoloCloud = (App) => withVenueStore(App, 100 * 1024, () => {
+  const oldImg = App.__bootCloudImgSig, oldConf = App.confirmDialog, oldNF = App.__cloudNeedsFlush, vecchie = {};
+  try {
+    for (const f of ["render", "renderChannels", "fit", "renderVariantBar", "setEventInputs"]) { vecchie[f] = App[f]; App[f] = () => {}; }   /* il disegno non serve: qui si prova il documento */
+    App.confirmDialog = () => ({ then: (cb) => { cb(true); } }); App.__cloudNeedsFlush = () => false;   /* chi preme «Ripristina»; account collegato: il punto di recupero che non entra non blocca */
+    App.__cloud = { currentId: () => "prj-prova-grande", currentRev: () => "rev-1", user: () => ({ id: "u1" }) };
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Grande", venue: heavyVenue(150), items: [{ id: "a", type: "cantante" }], inputs: [], outputs: [] });
+    App.__localConflict = true; App.__bootCloudImgSig = "un'altra planimetria";
+    eq(App.recuperoConflittoSalva(), false, "il cloud ha un'altra planimetria: la copia intera non entra, nessun punto (come prima)"); eq(App.loadVersions().length, 0);
+    App.__bootCloudImgSig = App.venueImageBundleSig();
+    App.state.items.push({ id: "b", type: "cantante" });
+    eq(App.recuperoConflittoSalva(), true, "il cloud ha la stessa planimetria: il punto si scrive");
+    const v = App.loadVersions()[0];
+    eq([v.tipo, v.uscita, v.cloudId, v.venueCloudSig], ["conflitto", true, "prj-prova-grande", App.venueImageBundleSig()], "punto d'uscita con la firma della planimetria del cloud");
+    ok(!/QQQQ/.test(v.data) && v.venueSig === undefined && v.venueKey === undefined, "nessuna copia della planimetria dentro il punto");
+    eq(JSON.parse(v.data).variants[0].state.items.length, 2, "dentro c'è il lavoro fatto dopo il conflitto");
+    /* ripristino: stesso progetto e stessa planimetria aperta → lavoro e planimetria tornano */
+    App.__localConflict = false; App.state.items.length = 0; App.state.titolo = "Cambiato";
+    App.restoreVersion(0);
+    eq([App.state.items.length, App.state.titolo], [2, "Grande"], "ripristinato il lavoro");
+    ok(!!App.venueImageBundleSig(), "la planimetria aperta è rimasta (la bitmap non si perde nel ripristino)");
+    /* ripristino dove la planimetria aperta è un'altra, o il progetto è un altro: niente, con un avviso */
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Altra pianta", venue: Object.assign(heavyVenue(10), { name: "altra.png" }), items: [], inputs: [], outputs: [] });
+    eq(App.restoreVersion(0), false, "un'altra planimetria aperta: non si ripristina"); eq(App.state.titolo, "Altra pianta");
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Grande", venue: heavyVenue(150), items: [], inputs: [], outputs: [] });
+    const cl = App.__cloud; App.__cloud = { currentId: () => "prj-un-altro", currentRev: () => "r", user: () => null };
+    eq(App.restoreVersion(0), false, "un altro progetto aperto: non si ripristina"); eq(App.state.items.length, 0);
+    App.__cloud = cl;
+  } finally { App.__bootCloudImgSig = oldImg; App.confirmDialog = oldConf; App.__cloudNeedsFlush = oldNF; for (const f in vecchie) App[f] = vecchie[f]; }
+});
+t("Conflitto + planimetria oltre la quota: il punto d'uscita riferisce la planimetria del cloud e si ripristina solo nel suo progetto; mutazioni rosse", () => {
+  provaPuntoSoloCloud(A);
+  throws(() => provaPuntoSoloCloud(mutata("else if(opz&&opz.soloCloud&&sig&&cid&&typeof window.__bootCloudImgSig===\"string\"&&window.__bootCloudImgSig===sig){", "else if(false){")), undefined);
+  throws(() => provaPuntoSoloCloud(mutata("&&window.__bootCloudImgSig===sig){ row.data=docToJSON(); row.venueCloudSig=sig; }", "){ row.data=docToJSON(); row.venueCloudSig=sig; }")), undefined);
+  throws(() => provaPuntoSoloCloud(mutata("saveVersion(RECUPERO_NOME,true,\"conflitto\",{soloCloud:true})", "saveVersion(RECUPERO_NOME,true,\"conflitto\")")), undefined);
+  throws(() => provaPuntoSoloCloud(mutata("&& vs[idx].cloudId===current && venueImageBundleSig()===vs[idx].venueCloudSig)){", "&& vs[idx].cloudId===current)){")), undefined);
+  throws(() => provaPuntoSoloCloud(mutata("if(vs[idx].venueCloudSig && !(vs[idx].cloudId && current", "if(false && vs[idx].venueCloudSig && !(vs[idx].cloudId && current")), undefined);
+  throws(() => provaPuntoSoloCloud(mutata("else if(venueCloud) replaceVenueImageBundle(venueCloud);", "")), undefined);
+  reset();
+});
+/* Link /app/?p=<progetto> in una scheda nuova (23/12/2026): lo apre senza domanda SOLO se il documento aperto non ha niente da perdere. La funzione sta nella chiusura del
+   cloud (non raggiungibile da qui): si prova la forma sul sorgente costruito; il comportamento vero è nel banco e2e `linkaltro` / `linkaltroprotegge`. */
+const provaLinkSenzaDomanda = (src) => {
+  const i = src.indexOf("function documentoAlSicuro(){"), f = src.slice(i, src.indexOf("function openProject(", i));
+  ok(i >= 0, "esiste documentoAlSicuro");
+  for (const c of ["cloudCurrentId", "!_cloudDirty", "!window.__bootCloudPending", "__cloudNeedsFlush", "!window.__localConflict", "!window.__docLoadBlocked", "!window.__bootVenueUnavailable", "cestinoDocAttivo"]) ok(f.includes(c), "documentoAlSicuro controlla " + c);
+  const o = src.slice(src.indexOf("function openProject(id, dopo, daLink){"), src.indexOf("function allineaProgetto("));
+  ok(/var senzaDomanda=\(daLink===true && documentoAlSicuro\(\)\);/.test(o), "la decisione si prende all'ARRIVO del link, prima del salvataggio delle modifiche in sospeso");
+  ok(/skipConfirm:\(senzaDomanda && documentoAlSicuro\(\)\)/.test(o), "e si ricontrolla al momento di sostituire");
+  ok((src.match(/openProject\(_oid,null,true\)/g) || []).length === 1 && (src.match(/openProject\(_oid2,null,true\)/g) || []).length === 1, "i due punti d'ingresso del link (sessione già pronta / accesso dopo) passano daLink");
+  ok(!/openProject\(b\.getAttribute\("data-id"\),[^)]*true/.test(src) && !/openProject\(pid,[^)]*true/.test(src), "«I miei progetti» e l'anteprima continuano a chiedere (daLink solo dal link)");
+};
+t("Link ?p= in una scheda nuova: si apre senza domanda solo se il documento aperto è al sicuro nel cloud (forma); mutazioni rosse", () => {
+  provaLinkSenzaDomanda(appjs);
+  const r = (da, a) => { ok(appjs.split(da).length === 2, "da rompere, una volta: " + da.slice(0, 50)); return appjs.replace(da, a); };
+  throws(() => provaLinkSenzaDomanda(r("skipConfirm:(senzaDomanda && documentoAlSicuro())", "skipConfirm:false")), undefined);
+  throws(() => provaLinkSenzaDomanda(r("skipConfirm:(senzaDomanda && documentoAlSicuro())", "skipConfirm:senzaDomanda")), undefined);
+  throws(() => provaLinkSenzaDomanda(r("var senzaDomanda=(daLink===true && documentoAlSicuro());", "var senzaDomanda=(daLink===true);")), undefined);
+  throws(() => provaLinkSenzaDomanda(r("var senzaDomanda=(daLink===true && documentoAlSicuro());", "var senzaDomanda=documentoAlSicuro();")), undefined);
+  throws(() => provaLinkSenzaDomanda(r("return !!(cloudCurrentId && !_cloudDirty && ", "return !!(cloudCurrentId && ")), undefined);
+  throws(() => provaLinkSenzaDomanda(r("var _oid=orcOpen; orcOpen=null; openProject(_oid,null,true); return; }", "var _oid=orcOpen; orcOpen=null; openProject(_oid); return; }")), undefined);
+  throws(() => provaLinkSenzaDomanda(r("openProject(_oid2,null,true); }", "openProject(_oid2); }")), undefined);
+});
 const provaPrincipale5 = (App) => conStub(App, () => {
   docVarX(App, [{ id: "p1", versione: 1, name: "Prima" }, { id: "p2", versione: 2, name: "Seconda" }], "p1");
   const gs = App.gruppiVarianti(); eq(gs.length, 1, "una sola alternativa: la Principale"); eq(gs[0].chiave, "", "la Principale ha chiave vuota");
@@ -50240,7 +50305,7 @@ t("Lotto 6 Cestino: OGNI update su stageplot_projects (salvataggio, titolo, lucc
   const senza = tutti.filter((u) => !/^[\s\S]{0,300}\.(is\("deleted_at",null\)|not\("deleted_at","is",null\))/.test(u) && !/^\{share_token:null\}\)\.eq\("id",id\)/.test(u));
   eq(senza.length, 0, "ogni update(...) ha il filtro su deleted_at (salvo la revoca del link, che deve passare sempre): " + senza.map((u) => u.slice(0, 50)).join(" | "));
   ok(/update\(fields\)\.eq\("id",id\)\.eq\("updated_at",expected\)\.is\("deleted_at",null\)/.test(appjs), "updateProjectMetadataCas (lucchetto, token, chiave) filtra deleted_at");
-  const op = appjs.slice(appjs.indexOf("function openProject"), appjs.indexOf("function openProject") + 900);
+  const op = appjs.slice(appjs.indexOf("function openProject"), appjs.indexOf("function openProject") + 1400);
   ok(/\.eq\("id",id\)\.is\("deleted_at",null\)\.single\(\)/.test(op), "openProject filtra deleted_at");
   ok(/select\("id,updated_at,deleted_at"\)\.eq\("id",probeId\)/.test(appjs) && /deleted_at\)\{ staccaCestinato\(probeId\)/.test(appjs), "la verifica prima del salvataggio guarda deleted_at");
   ok(/select\("id,updated_at,deleted_at(?:,data,venue_image,title,is_locked)?"\)\.eq\("id",targetId\)/.test(appjs) && /chk\.data\.deleted_at\)\{ staccaCestinato\(targetId\)/.test(appjs), "il ramo «zero righe» guarda deleted_at");
