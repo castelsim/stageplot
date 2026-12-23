@@ -42076,7 +42076,15 @@ t("Contorno della sagoma al posto del rettangolo (11/12 19:19): <use> filtrato n
   const mus = add("cantante", 500, 500), ped = add("pedana", 300, 300, { w: 200, d: 120 });
   const sc = A.sceneMarkup();
   const gm = sc.slice(sc.indexOf('data-id="' + mus.id + '"')), gp = sc.slice(sc.indexOf('data-id="' + ped.id + '"'));
-  ok(new RegExp('<g id="sa-' + mus.id + '" class="sag-art">').test(sc) && new RegExp('<use class="sag-cont" href="#sa-' + mus.id + '"/>').test(sc), "scena: il musicista ha il gruppo dell'arte e il <use> del contorno");
+  ok(new RegExp('<g id="sa-' + mus.id + '" class="sag-art">').test(sc), "scena: il musicista ha il gruppo dell'arte con id");
+  /* L7.3 (23/12/2026): il <use> che clona tutta l'icona nasce SOLO per i selezionati (a 158 elementi erano ~37.000 nodi nell'ombra, anche con display:none); in hover lo crea sagomaHoverSu */
+  ok(!/sag-cont/.test(sc), "scena: nessun musicista selezionato → nessun <use> del contorno");
+  A.selectOne(mus.id);
+  try {
+    const scS = A.sceneMarkup();
+    ok(new RegExp('class="sag-art">[\\s\\S]*?</g><use class="sag-cont" href="#sa-' + mus.id + '"/>').test(scS) && (scS.match(/class="sag-cont"/g) || []).length === 1, "scena: il selezionato ha il suo <use> subito dopo il gruppo dell'arte, e solo lui");
+    ok(/<g class="item sag selected" data-id="/.test(scS), "scena: il selezionato porta la classe selected (la regola CSS del contorno verde)");
+  } finally { A.clearSelection(); }
   ok(!/sag-cont|sag-art/.test(gp.slice(0, gp.indexOf("</g></g>") > 0 ? gp.indexOf("</g></g>") : 400)), "scena: la pedana non ha il contorno di sagoma");
   ok(/<rect class="selbox"/.test(gp), "scena: la pedana ha ancora il suo rettangolo di selezione");
   /* fuori dalla scena (miniature, anteprime) e in stampa: nessun id duplicato, nessun <use> */
@@ -42091,6 +42099,54 @@ t("Contorno della sagoma al posto del rettangolo (11/12 19:19): <use> filtrato n
   ok(typeof A.sagomaFiltri === "function", "sagomaFiltri: il raggio si riallinea ai pixel a ogni zoom");
   /* 17/12/2026: col dito il raggio (12 px ≈ 20 cm a zoom basso) superava il 15 % del riquadro e il contorno veniva tagliato a pezzi: regione in unità dell'elemento */
   ok(/<filter id="'\+id\+'" filterUnits="userSpaceOnUse" x="-400" y="-400" width="800" height="800"/.test(appjs) && !/x="-0\.15" y="-0\.15" width="1\.3"/.test(appjs), "filtri #sagC/#sagH: regione fissa ±400 cm, non il 15 % del riquadro (contorno intero su telefono)");
+});
+t("L7.3 contorno in hover: il <use> nasce solo per l'elemento sotto il puntatore, si sposta, sparisce all'uscita, si rifà dopo un render", () => {
+  /* finto DOM minimo: un nodo ha figli, attributi e classi; basta per insertBefore/removeChild/querySelector(".sag-art") */
+  const nodo = (nome, cls) => {
+    const n = { nome, cls: cls || [], at: {}, ch: [], parentNode: null,
+      getAttribute(k) { return k in this.at ? this.at[k] : null; }, setAttribute(k, v) { this.at[k] = String(v); },
+      get id() { return this.at.id || ""; },
+      classList: { contains: (c) => n.cls.includes(c) },
+      get nextSibling() { const i = this.parentNode ? this.parentNode.ch.indexOf(this) : -1; return i >= 0 ? this.parentNode.ch[i + 1] || null : null; },
+      insertBefore(c, rif) { if (c.parentNode) c.parentNode.removeChild(c); c.parentNode = this; const i = rif ? this.ch.indexOf(rif) : -1; if (i < 0) this.ch.push(c); else this.ch.splice(i, 0, c); return c; },
+      removeChild(c) { this.ch = this.ch.filter((x) => x !== c); c.parentNode = null; return c; },
+      querySelector(q) { const c = q.replace(".", ""); const r = (x) => { for (const f of x.ch) { if (f.cls.includes(c)) return f; const d = r(f); if (d) return d; } return null; }; return r(this); } };
+    return n;
+  };
+  const radice = nodo("svg");
+  const musico = (id, selezionato) => { const g = nodo("g", ["item", "sag"].concat(selezionato ? ["selected"] : [])); g.setAttribute("data-id", id); radice.insertBefore(g, null); const rot = nodo("g"); g.insertBefore(rot, null); const art = nodo("g", ["sag-art"]); art.setAttribute("id", "sa-" + id); rot.insertBefore(art, null); rot.insertBefore(nodo("g", ["altro"]), null); return g; };
+  const usi = (g) => g.ch[0].ch.filter((c) => c.nome === "use");
+  const doc0 = A.document, idx0 = A.itemNodeIndex;
+  try {
+    A.document = { createElementNS: (ns, nome) => nodo(nome) };
+    const g1 = musico("m1"), g2 = musico("m2"), gs = musico("m3", true);
+    A.sagomaHoverSu(g1);
+    eq(usi(g1).length, 1, "hover: un solo <use> sull'elemento sotto il puntatore");
+    const u = usi(g1)[0];
+    eq([u.getAttribute("class"), u.getAttribute("href")], ["sag-cont", "#sa-m1"], "il <use> è quello del markup: classe sag-cont, href al gruppo dell'arte");
+    eq(g1.ch[0].ch.indexOf(u), g1.ch[0].ch.indexOf(g1.ch[0].ch.find((c) => c.cls.includes("sag-art"))) + 1, "sta subito dopo il gruppo dell'arte (come nel markup)");
+    A.sagomaHoverSu(g1); eq(usi(g1).length, 1, "ancora sullo stesso elemento (cambia solo il pezzo di disegno sotto il puntatore): nessun secondo <use>");
+    A.sagomaHoverSu(g2); eq([usi(g1).length, usi(g2).length], [0, 1], "passando a un altro: il primo lo perde, il secondo lo prende");
+    A.sagomaHoverSu(null); eq([usi(g1).length, usi(g2).length], [0, 0], "fuori da ogni musicista: nessun <use> in giro");
+    A.sagomaHoverSu(gs); eq(usi(gs).length, 0, "un elemento già selezionato ha il suo dal markup: l'hover non ne aggiunge un altro");
+    A.sagomaHoverSu(null);
+    /* dopo un render la scena è riscritta: i nodi sono nuovi, il puntatore è rimasto dov'era */
+    A.sagomaHoverSu(g1);
+    const g1b = musico("m1"); A.itemNodeIndex = new Map([["m1", g1b]]);
+    A.sagomaHoverRiapplica();
+    eq([usi(g1).length, usi(g1b).length], [0, 1], "scena riscritta: il <use> si rifà sul nodo nuovo e non resta sul vecchio");
+    A.sagomaHoverRiapplica(); eq(usi(g1b).length, 1, "Riapplica due volte di fila: ancora uno solo");
+    const g1c = musico("m1", true); A.itemNodeIndex = new Map([["m1", g1c]]); A.sagomaHoverRiapplica();
+    eq(usi(g1c).length, 0, "dopo il render l'elemento è diventato selezionato (il suo <use> è nel markup): nessun doppione");
+    A.itemNodeIndex = new Map(); A.sagomaHoverRiapplica();
+    eq(A._sagHoverId, null, "l'elemento non c'è più nella scena: l'hover si azzera");
+    A.sagomaHoverSu(null);
+    /* la regola di prima non è cambiata: stesso CSS, e gli ascoltatori sono sul palco */
+    ok(/svg\.addEventListener\("pointerover", function\(e\)\{[^}]*closest\("\.item\.sag"\)/.test(appjs), "pointerover sul palco → l'elemento .item.sag sotto il puntatore");
+    ok(/svg\.addEventListener\("pointerleave", function\(e\)\{ if\(e\.pointerType!=="touch"\) sagomaHoverSu\(null\); \}\)/.test(appjs), "uscita del puntatore dal palco: via il contorno (col dito resta, come il :hover del tocco)");
+    ok(/function reindexItemNodes\(\)\{[\s\S]*?if\(_sagHoverId && !\(_sagHoverUso && _sagHoverUso\.isConnected\)\) sagomaHoverRiapplica\(\);/.test(appjs), "reindexItemNodes (dopo ogni scena riscritta) rifà l'hover sul nodo nuovo");
+    ok(/itemNodeIndex\.set\(String\(it\.id\),nw\); if\(_sagHoverId===String\(it\.id\)\) sagomaHoverRiapplica\(\);/.test(appjs), "redrawItemNode (nodo sostituito durante trascinamento/rotazione) rifà l'hover");
+  } finally { A.document = doc0; A.itemNodeIndex = idx0; A.sagomaHoverSu(null); }
 });
 t("Bug iPhone 17/12 sera: barra «Progetto bloccato» sotto le finestre, menu ⋯ che scorre, pillole a capo, «Seleziona» non è una pillola", () => {
   const z = (id) => { const m = new RegExp(id + " \\{ position: fixed;[^}]*?z-index: (\\d+)").exec(stylesCss); return m ? +m[1] : NaN; };

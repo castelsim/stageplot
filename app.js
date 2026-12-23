@@ -247,7 +247,7 @@ var _sceneArt=null;   /* attivo SOLO dentro sceneMarkup() per il video: {chiave:
 function libIconScene(key){
   if(!_sceneArt) return libIcon(key);                 /* export, anteprime, catalogo: espanso come sempre */
   if(!LIB_ICONS[key]) return '';
-  if(!_sceneArt[key]) _sceneArt[key]=libIconCon(key, "SA_"+key+"_");
+  if(!_sceneArt[key]) _sceneArt[key]=libIconCon(key, "SA_"+key+"_").replace(/>\s+</g,"><");   /* L7.3: le icone sono export di Illustrator con a-capo e rientri fra un tag e l'altro: a schermo ~15.000 nodi di testo vuoto per 158 elementi (nessuna icona ha <text>); solo nella scena, l'export non passa di qui */
   return '<use href="#sa_'+key+'"/>';
 }
 function sceneArtDefs(){
@@ -17288,9 +17288,11 @@ function itemMarkup(it){
   if(postoTipo(it)) s += postoMarkup(it);
   /* CONTORNO DELLA SAGOMA (11/12/2026, Simone: «il rettangolo adesso dovrebbe non essere più un rettangolo ma il contorno dell'area selezionabile
      precisa»): a schermo l'arte dei musicisti sta in un gruppo con id e un <use> filtrato (filtri #sagC / #sagH: dilata di 4 px, sottrae il dilatato
-     eroso di 2 px) ne disegna il bordo; appare da selezionato o in hover (CSS). Solo nella scena (_lblSink), mai in stampa né in miniatura. */
+     eroso di 2 px) ne disegna il bordo; appare da selezionato o in hover (CSS). Solo nella scena (_lblSink), mai in stampa né in miniatura.
+     23/12/2026 (L7.3): il <use> clona tutta l'icona (con 158 elementi ~37.000 nodi nell'ombra, anche con display:none): qui nasce SOLO per i
+     selezionati; per l'elemento sotto il puntatore lo crea sagomaHoverSu (pointerover) e lo toglie all'uscita. */
   if(_sag && _lblSink){
-    s = s.slice(0,_arteDa)+'<g id="sa-'+attrId+'" class="sag-art">'+s.slice(_arteDa)+'</g><use class="sag-cont" href="#sa-'+attrId+'"/>';
+    s = s.slice(0,_arteDa)+'<g id="sa-'+attrId+'" class="sag-art">'+s.slice(_arteDa)+'</g>'+(selSet[it.id] ? '<use class="sag-cont" href="#sa-'+attrId+'"/>' : '');
   }
   /* Le MANIGLIE dell'elemento selezionato NON stanno qui: vivono nel layer sopra tutto
      (selHandlesMarkup / layHandles). Dentro il gruppo dell'elemento finivano sotto al disegno
@@ -24681,6 +24683,44 @@ if(typeof svg!=="undefined" && svg && svg.addEventListener) svg.addEventListener
   var n=e.target && e.target.closest ? e.target.closest(".item") : null;
   if(n && n.getAttribute("data-fit")!=="1") aderisciRiquadro(n);
 });
+/* CONTORNO IN HOVER (L7.3, 23/12/2026): il <use class="sag-cont"> dell'elemento sotto il puntatore nasce qui e muore all'uscita (i selezionati
+   lo hanno già dal markup di itemMarkup). Prima ce n'era uno per musicista, nascosto dal CSS ma vivo: ~37.000 nodi nell'ombra a 158 elementi
+   e un ricalcolo di stile più lungo a ogni render. Il CSS è lo stesso (.item.sag:hover:not(.selected) .sag-cont). Col tocco il :hover resta
+   sull'ultimo elemento toccato finché non si tocca altro: stessa cosa qui (l'uscita del dito non lo toglie). */
+var _sagHoverId=null, _sagHoverUso=null;
+function sagomaHoverCrea(g){
+  if(!g || !g.classList || !g.classList.contains("sag") || g.classList.contains("selected")) return null;   /* il selezionato ha già il suo */
+  var art=g.querySelector(".sag-art"); if(!art || !art.id || !art.parentNode) return null;
+  var u=document.createElementNS("http://www.w3.org/2000/svg","use");
+  u.setAttribute("class","sag-cont"); u.setAttribute("href","#"+art.id);
+  art.parentNode.insertBefore(u, art.nextSibling);
+  return u;
+}
+function sagomaHoverTogli(){
+  var u=_sagHoverUso; _sagHoverUso=null; _sagHoverId=null;
+  if(u && u.parentNode) u.parentNode.removeChild(u);
+}
+function sagomaHoverSu(g){   /* g = il .item.sag sotto il puntatore, o null */
+  var id=g ? g.getAttribute("data-id") : null;
+  if(id===_sagHoverId) return;
+  sagomaHoverTogli();
+  if(!g) return;
+  _sagHoverId=id; _sagHoverUso=sagomaHoverCrea(g);
+}
+function sagomaHoverRiapplica(){   /* dopo render() e redrawItemNode(): i nodi sono nuovi, il puntatore è rimasto dov'era */
+  if(!_sagHoverId) return;
+  var id=_sagHoverId, u=_sagHoverUso; _sagHoverUso=null;
+  if(u && u.parentNode) u.parentNode.removeChild(u);
+  var g=itemNodeIndex.get(id);
+  if(g && g.parentNode && g.classList.contains("sag")) _sagHoverUso=sagomaHoverCrea(g); else _sagHoverId=null;
+}
+if(typeof svg!=="undefined" && svg && svg.addEventListener){
+  svg.addEventListener("pointerover", function(e){
+    if(!e.target || !e.target.closest) return;
+    sagomaHoverSu(e.target.closest(".item.sag"));
+  });
+  svg.addEventListener("pointerleave", function(e){ if(e.pointerType!=="touch") sagomaHoverSu(null); });
+}
 var _refitRaf=0;
 var _sagMuovTo=0;
 function aderisciSelezionePresto(){   /* dopo zoom e pizzico, che cambiano la scala senza ridisegnare */
@@ -24817,6 +24857,7 @@ function reindexItemNodes(){
   }
   var lbs=svg.querySelectorAll(".item-lbls[data-for]");
   for(var j=0;j<lbs.length;j++){ var k2=lbs[j].getAttribute("data-for"); if(!itemLblIndex.has(k2)) itemLblIndex.set(k2,lbs[j]); }
+  if(_sagHoverId && !(_sagHoverUso && _sagHoverUso.isConnected)) sagomaHoverRiapplica();   /* scena riscritta: il contorno in hover si rifà sul nodo nuovo (L7.3) */
 }
 function itemLblNode(id){
   var wanted=String(id), n=itemLblIndex.get(wanted);
@@ -24898,7 +24939,7 @@ function redrawItemNode(it){
   _lblSchermo=true; _lblSink=[]; var _mk, _lb; try{ _mk=itemMarkup(it); _lb=_lblSink; } finally { _lblSink=null; }   /* il nome va nel suo livello, non nel gruppo */
   var tmp=document.createElementNS("http://www.w3.org/2000/svg","svg"); tmp.innerHTML=_mk;   /* parsing in namespace SVG (come svg.innerHTML) */
   var nw=tmp.firstElementChild;
-  if(nw){ n.parentNode.replaceChild(nw, n); itemNodeIndex.set(String(it.id),nw);
+  if(nw){ n.parentNode.replaceChild(nw, n); itemNodeIndex.set(String(it.id),nw); if(_sagHoverId===String(it.id)) sagomaHoverRiapplica();
     var oldL=itemLblNode(it.id), lay=document.getElementById("layLbl"), nwL=null;
     if(_lb.length){ var tl=document.createElementNS("http://www.w3.org/2000/svg","svg"); tl.innerHTML=_lb[0].replace('<g class="item-lbls','<g'+lblShowAttr(it)+' class="item-lbls'); nwL=tl.firstElementChild; }
     if(oldL && nwL) oldL.parentNode.replaceChild(nwL, oldL);
