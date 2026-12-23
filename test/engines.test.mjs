@@ -32056,6 +32056,54 @@ async function pdfFinto(opts) {
    fra disegno e cartiglio ne restano 8: col disegno che riempie il foglio la barra cadeva DENTRO il cartiglio.
    Per ogni altezza del cartiglio (testi corti e lunghi, col QR e senza), A4/A3/A2, verticale/orizzontale:
    barra sotto il disegno e sopra il cartiglio, con aria da tutte e due le parti; anteprima uguale. */
+/* L7.1 (23/12/2026): jsPDF 4.2.1 lascia due riferimenti GLOBALI all'ULTIMO documento (`jsPDF.API.setLineDashPattern` e le variabili del
+   plugin context2d): a 158 elementi 131 MB, a 632 490 MB restavano in memoria dopo l'export. Il wrapper installato da
+   pdfTestoNeroInstalla() crea e butta un documento vuoto (costruttore ORIGINALE) a documento finito (save/output), e solo se nel
+   frattempo non ne è nato un altro: a metà disegno di un altro documento dirotterebbe il plugin. Finto jsPDF che, come il vero,
+   punta `API.ultimo` all'ultimo documento creato. */
+function jsPdfConGlobali() {
+  const F = function (o) {
+    const d = { opt: o, creati: F.creati.length, text() {}, getTextWidth: () => 1, splitTextToSize: (t) => [t], getStringUnitWidth: () => 1, setTextColor() {},
+      save() { F.salvati++; return o && o.promessa ? new Promise((r) => { d.risolvi = () => r(d); }) : d; }, output() { return new ArrayBuffer(8); } };
+    F.creati.push(d); F.API.ultimo = d; return d;
+  };
+  F.API = {}; F.creati = []; F.salvati = 0;
+  return F;
+}
+/* nel sandbox i timer non girano (sono finti): si raccolgono i setTimeout del codice e si lanciano a mano, dopo aver svuotato le microtask */
+let codaTimer = [];
+const tick = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); const c = codaTimer.splice(0); c.forEach((f) => f()); for (let i = 0; i < 5; i++) await Promise.resolve(); };
+taPdf("L7.1 PDF: a documento finito (save/output) l'ultimo PDF non resta agganciato ai globali di jsPDF", async () => {
+  const prima = A.jspdf, st0 = A.setTimeout;
+  try {
+    A.setTimeout = (f) => { codaTimer.push(f); return 0; }; codaTimer = [];
+    const F = jsPdfConGlobali(); A.jspdf = { jsPDF: F }; A.pdfTestoNeroInstalla();
+    const J = A.jspdf.jsPDF;
+    /* save */
+    const d1 = new J({ unit: "mm", format: "a3" });
+    eq(F.API.ultimo.opt.format, "a3", "mentre il documento è aperto i globali puntano a lui (serve al disegno)");
+    d1.text("x", 1, 1);
+    await tick(); eq(F.API.ultimo.opt.format, "a3", "senza save/output nessun rilascio: il documento è ancora in lavorazione");
+    d1.save("a.pdf"); eq(F.salvati, 1, "save arriva alla libreria");
+    eq(F.API.ultimo.opt.format, "a3", "il rilascio non avviene dentro il giro di save (il documento è appena finito)");
+    await tick(); ok(F.API.ultimo !== d1, "dopo save i globali non puntano più al documento finito");
+    eq(F.API.ultimo.opt.format, "a4", "puntano al documento vuoto (costruttore originale, nessuna traduzione né filtro)");
+    ok(!F.API.ultimo.__pdfSeq, "il documento vuoto non passa dal wrapper");
+    /* output */
+    const d2 = new J({ unit: "mm", format: "a2" });
+    const bytes = d2.output("arraybuffer"); ok(bytes instanceof ArrayBuffer, "output restituisce ciò che restituiva");
+    await tick(); ok(F.API.ultimo !== d2, "dopo output i globali non puntano più al documento finito");
+    /* due documenti di fila senza attesa: il primo salta il rilascio (il secondo è in lavorazione), lo fa il secondo */
+    const d3 = new J({ unit: "mm", format: "a3" }); d3.save("3.pdf");
+    const d4 = new J({ unit: "mm", format: "a2" });          /* nasce prima che scatti il rilascio di d3 */
+    await tick(); eq(F.API.ultimo, d4, "d4 in lavorazione: nessun rilascio lo dirotta");
+    d4.output("arraybuffer"); await tick(); ok(F.API.ultimo !== d4 && F.API.ultimo !== d3, "finito d4, rilascio");
+    /* save che restituisce una promessa: si rilascia dopo la risoluzione, non prima */
+    const d5 = new J({ unit: "mm", format: "a3", promessa: true }); d5.save("5.pdf");
+    await tick(); eq(F.API.ultimo, d5, "promessa non ancora risolta: nessun rilascio");
+    d5.risolvi(); await tick(); ok(F.API.ultimo !== d5, "promessa risolta: rilascio");
+  } finally { A.jspdf = prima; A.setTimeout = st0; codaTimer = []; }
+});
 taPdf("planimetria: buildPdfDoc passa a ogni pagina l'area di disegno del foglio", async () => {
   const prima = { jspdf: A.jspdf, l: A.loadJsPDF, d: A.drawStageVector, pg: A.__pdfPages };
   const chiamate = [];
@@ -42036,7 +42084,15 @@ t("Contorno della sagoma al posto del rettangolo (11/12 19:19): <use> filtrato n
   const mus = add("cantante", 500, 500), ped = add("pedana", 300, 300, { w: 200, d: 120 });
   const sc = A.sceneMarkup();
   const gm = sc.slice(sc.indexOf('data-id="' + mus.id + '"')), gp = sc.slice(sc.indexOf('data-id="' + ped.id + '"'));
-  ok(new RegExp('<g id="sa-' + mus.id + '" class="sag-art">').test(sc) && new RegExp('<use class="sag-cont" href="#sa-' + mus.id + '"/>').test(sc), "scena: il musicista ha il gruppo dell'arte e il <use> del contorno");
+  ok(new RegExp('<g id="sa-' + mus.id + '" class="sag-art">').test(sc), "scena: il musicista ha il gruppo dell'arte con id");
+  /* L7.3 (23/12/2026): il <use> che clona tutta l'icona nasce SOLO per i selezionati (a 158 elementi erano ~37.000 nodi nell'ombra, anche con display:none); in hover lo crea sagomaHoverSu */
+  ok(!/sag-cont/.test(sc), "scena: nessun musicista selezionato → nessun <use> del contorno");
+  A.selectOne(mus.id);
+  try {
+    const scS = A.sceneMarkup();
+    ok(new RegExp('class="sag-art">[\\s\\S]*?</g><use class="sag-cont" href="#sa-' + mus.id + '"/>').test(scS) && (scS.match(/class="sag-cont"/g) || []).length === 1, "scena: il selezionato ha il suo <use> subito dopo il gruppo dell'arte, e solo lui");
+    ok(/<g class="item sag selected" data-id="/.test(scS), "scena: il selezionato porta la classe selected (la regola CSS del contorno verde)");
+  } finally { A.clearSelection(); }
   ok(!/sag-cont|sag-art/.test(gp.slice(0, gp.indexOf("</g></g>") > 0 ? gp.indexOf("</g></g>") : 400)), "scena: la pedana non ha il contorno di sagoma");
   ok(/<rect class="selbox"/.test(gp), "scena: la pedana ha ancora il suo rettangolo di selezione");
   /* fuori dalla scena (miniature, anteprime) e in stampa: nessun id duplicato, nessun <use> */
@@ -42051,6 +42107,54 @@ t("Contorno della sagoma al posto del rettangolo (11/12 19:19): <use> filtrato n
   ok(typeof A.sagomaFiltri === "function", "sagomaFiltri: il raggio si riallinea ai pixel a ogni zoom");
   /* 17/12/2026: col dito il raggio (12 px ≈ 20 cm a zoom basso) superava il 15 % del riquadro e il contorno veniva tagliato a pezzi: regione in unità dell'elemento */
   ok(/<filter id="'\+id\+'" filterUnits="userSpaceOnUse" x="-400" y="-400" width="800" height="800"/.test(appjs) && !/x="-0\.15" y="-0\.15" width="1\.3"/.test(appjs), "filtri #sagC/#sagH: regione fissa ±400 cm, non il 15 % del riquadro (contorno intero su telefono)");
+});
+t("L7.3 contorno in hover: il <use> nasce solo per l'elemento sotto il puntatore, si sposta, sparisce all'uscita, si rifà dopo un render", () => {
+  /* finto DOM minimo: un nodo ha figli, attributi e classi; basta per insertBefore/removeChild/querySelector(".sag-art") */
+  const nodo = (nome, cls) => {
+    const n = { nome, cls: cls || [], at: {}, ch: [], parentNode: null,
+      getAttribute(k) { return k in this.at ? this.at[k] : null; }, setAttribute(k, v) { this.at[k] = String(v); },
+      get id() { return this.at.id || ""; },
+      classList: { contains: (c) => n.cls.includes(c) },
+      get nextSibling() { const i = this.parentNode ? this.parentNode.ch.indexOf(this) : -1; return i >= 0 ? this.parentNode.ch[i + 1] || null : null; },
+      insertBefore(c, rif) { if (c.parentNode) c.parentNode.removeChild(c); c.parentNode = this; const i = rif ? this.ch.indexOf(rif) : -1; if (i < 0) this.ch.push(c); else this.ch.splice(i, 0, c); return c; },
+      removeChild(c) { this.ch = this.ch.filter((x) => x !== c); c.parentNode = null; return c; },
+      querySelector(q) { const c = q.replace(".", ""); const r = (x) => { for (const f of x.ch) { if (f.cls.includes(c)) return f; const d = r(f); if (d) return d; } return null; }; return r(this); } };
+    return n;
+  };
+  const radice = nodo("svg");
+  const musico = (id, selezionato) => { const g = nodo("g", ["item", "sag"].concat(selezionato ? ["selected"] : [])); g.setAttribute("data-id", id); radice.insertBefore(g, null); const rot = nodo("g"); g.insertBefore(rot, null); const art = nodo("g", ["sag-art"]); art.setAttribute("id", "sa-" + id); rot.insertBefore(art, null); rot.insertBefore(nodo("g", ["altro"]), null); return g; };
+  const usi = (g) => g.ch[0].ch.filter((c) => c.nome === "use");
+  const doc0 = A.document, idx0 = A.itemNodeIndex;
+  try {
+    A.document = { createElementNS: (ns, nome) => nodo(nome) };
+    const g1 = musico("m1"), g2 = musico("m2"), gs = musico("m3", true);
+    A.sagomaHoverSu(g1);
+    eq(usi(g1).length, 1, "hover: un solo <use> sull'elemento sotto il puntatore");
+    const u = usi(g1)[0];
+    eq([u.getAttribute("class"), u.getAttribute("href")], ["sag-cont", "#sa-m1"], "il <use> è quello del markup: classe sag-cont, href al gruppo dell'arte");
+    eq(g1.ch[0].ch.indexOf(u), g1.ch[0].ch.indexOf(g1.ch[0].ch.find((c) => c.cls.includes("sag-art"))) + 1, "sta subito dopo il gruppo dell'arte (come nel markup)");
+    A.sagomaHoverSu(g1); eq(usi(g1).length, 1, "ancora sullo stesso elemento (cambia solo il pezzo di disegno sotto il puntatore): nessun secondo <use>");
+    A.sagomaHoverSu(g2); eq([usi(g1).length, usi(g2).length], [0, 1], "passando a un altro: il primo lo perde, il secondo lo prende");
+    A.sagomaHoverSu(null); eq([usi(g1).length, usi(g2).length], [0, 0], "fuori da ogni musicista: nessun <use> in giro");
+    A.sagomaHoverSu(gs); eq(usi(gs).length, 0, "un elemento già selezionato ha il suo dal markup: l'hover non ne aggiunge un altro");
+    A.sagomaHoverSu(null);
+    /* dopo un render la scena è riscritta: i nodi sono nuovi, il puntatore è rimasto dov'era */
+    A.sagomaHoverSu(g1);
+    const g1b = musico("m1"); A.itemNodeIndex = new Map([["m1", g1b]]);
+    A.sagomaHoverRiapplica();
+    eq([usi(g1).length, usi(g1b).length], [0, 1], "scena riscritta: il <use> si rifà sul nodo nuovo e non resta sul vecchio");
+    A.sagomaHoverRiapplica(); eq(usi(g1b).length, 1, "Riapplica due volte di fila: ancora uno solo");
+    const g1c = musico("m1", true); A.itemNodeIndex = new Map([["m1", g1c]]); A.sagomaHoverRiapplica();
+    eq(usi(g1c).length, 0, "dopo il render l'elemento è diventato selezionato (il suo <use> è nel markup): nessun doppione");
+    A.itemNodeIndex = new Map(); A.sagomaHoverRiapplica();
+    eq(A._sagHoverId, null, "l'elemento non c'è più nella scena: l'hover si azzera");
+    A.sagomaHoverSu(null);
+    /* la regola di prima non è cambiata: stesso CSS, e gli ascoltatori sono sul palco */
+    ok(/svg\.addEventListener\("pointerover", function\(e\)\{[^}]*closest\("\.item\.sag"\)/.test(appjs), "pointerover sul palco → l'elemento .item.sag sotto il puntatore");
+    ok(/svg\.addEventListener\("pointerleave", function\(e\)\{ if\(e\.pointerType!=="touch"\) sagomaHoverSu\(null\); \}\)/.test(appjs), "uscita del puntatore dal palco: via il contorno (col dito resta, come il :hover del tocco)");
+    ok(/function reindexItemNodes\(\)\{[\s\S]*?if\(_sagHoverId && !\(_sagHoverUso && _sagHoverUso\.isConnected\)\) sagomaHoverRiapplica\(\);/.test(appjs), "reindexItemNodes (dopo ogni scena riscritta) rifà l'hover sul nodo nuovo");
+    ok(/itemNodeIndex\.set\(String\(it\.id\),nw\); if\(_sagHoverId===String\(it\.id\)\) sagomaHoverRiapplica\(\);/.test(appjs), "redrawItemNode (nodo sostituito durante trascinamento/rotazione) rifà l'hover");
+  } finally { A.document = doc0; A.itemNodeIndex = idx0; A.sagomaHoverSu(null); }
 });
 t("Bug iPhone 17/12 sera: barra «Progetto bloccato» sotto le finestre, menu ⋯ che scorre, pillole a capo, «Seleziona» non è una pillola", () => {
   const z = (id) => { const m = new RegExp(id + " \\{ position: fixed;[^}]*?z-index: (\\d+)").exec(stylesCss); return m ? +m[1] : NaN; };
@@ -49565,7 +49669,7 @@ const provaVersione5 = (App) => conStub(App, () => {
 });
 /* Lavoro solo in RAM dopo un conflitto tra schede: all'uscita un punto «conflitto», al ritorno la proposta di riprenderlo (22/12/2026) */
 const provaRecuperoConflitto = (App) => {
-  const old = { st: App.localStorage, cl: App.__cloud, doc: App.document, conf: App.__localConflict, un: App.__localStorageUnavailable };
+  const old = { st: App.localStorage, cl: App.__cloud, doc: App.document, conf: App.__localConflict, un: App.__localStorageUnavailable, sc: App.recuperoScheda };
   const before = App.docToJSON(), store = new Map();
   try {
     App.localStorage = { getItem: (k) => store.has(k) ? store.get(k) : null, setItem: (k, v) => { store.set(k, v); }, removeItem: (k) => store.delete(k) };
@@ -49578,11 +49682,15 @@ const provaRecuperoConflitto = (App) => {
     App.state.titolo = "Lavoro dopo il conflitto";
     eq(App.recuperoConflittoSalva(), true, "in conflitto: punto scritto");
     App.state.titolo = "Lavoro dopo il conflitto, ancora";
-    eq(App.recuperoConflittoSalva(), true, "una seconda uscita");
-    const vs = App.loadVersions();
-    eq(vs.length, 1, "un solo punto: il nuovo sostituisce il vecchio"); eq([vs[0].tipo, vs[0].name], ["conflitto", App.RECUPERO_NOME]);
-    ok(vs[0].data.includes("ancora"), "dentro c'è l'ultimo lavoro, quello solo in RAM"); eq(vs[0].uscita, true, "il punto dell'uscita è marcato");
-    eq(App.saveVersion("Punto a mano", true), true); eq(App.loadVersions().map((v) => v.tipo || ""), ["", "conflitto"], "un punto fatto a mano, più recente, sta davanti");
+    App.recuperoScheda = "un-altra-scheda";   /* il punto viene da un'ALTRA scheda (un altro caricamento della pagina) */
+    eq(App.recuperoConflittoSalva(), true, "una seconda uscita, con lavoro DIVERSO (un'altra scheda in conflitto)");
+    let vs = App.loadVersions();
+    eq(vs.length, 2, "due punti: il secondo NON cancella il primo, che non è mai stato proposto (rilettura #380, seguito 3)"); eq([vs[0].tipo, vs[0].name], ["conflitto", App.RECUPERO_NOME]);
+    ok(vs[0].data.includes("ancora") && !vs[1].data.includes("ancora") && vs[1].data.includes("Lavoro dopo il conflitto"), "il più recente davanti, e dietro il lavoro dell'altra scheda"); eq([vs[0].uscita, vs[1].uscita], [true, true], "i punti dell'uscita sono marcati");
+    App.recuperoScheda = "terza-scheda";   /* da un'altra scheda ancora: solo il contenuto uguale può toglierlo (la stessa scheda lo toglierebbe comunque) */
+    eq(App.recuperoConflittoSalva(), true, "una terza uscita con lo STESSO contenuto della seconda (nessun lavoro in più)");
+    eq(App.loadVersions().length, 2, "lo stesso contenuto sostituisce, non si accumula");
+    eq(App.saveVersion("Punto a mano", true), true); eq(App.loadVersions().map((v) => v.tipo || ""), ["", "conflitto", "conflitto"], "un punto fatto a mano, più recente, sta davanti");
     /* il punto che markLocalConflict scrive all'INIZIO del conflitto (scheda ancora viva): stesso tipo, nessun marcatore d'uscita (rilettura #369) */
     eq(App.saveVersion("Conflitto tra schede 10:00", true, "conflitto"), true);
     /* il ricaricamento: lo spazio locale ha il progetto dell'altra scheda, la scheda nuova non è più in conflitto */
@@ -49590,22 +49698,99 @@ const provaRecuperoConflitto = (App) => {
     App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Altro progetto", items: [], inputs: [], outputs: [] });
     eq(App.recuperoDaOffrire(), 2, "si propone il lavoro lasciato USCENDO (non il punto a mano, non quello nato all'inizio del conflitto)");
     App.recuperoSegnaOfferto(2);
-    eq(App.recuperoDaOffrire(), -1, "proposto una volta, non si ripropone, e dopo «Non ora» non salta fuori il punto più vecchio");
-    eq(App.loadVersions().length, 3, "ma resta nei Punti di ripristino");
+    eq(App.recuperoDaOffrire(), 3, "proposto il più recente, resta da proporre il lavoro dell'altra scheda");
+    App.recuperoSegnaOfferto(3);
+    eq(App.recuperoDaOffrire(), -1, "proposti entrambi una volta, non si ripropongono, e non salta fuori il punto nato all'inizio del conflitto");
+    eq(App.loadVersions().length, 4, "ma restano nei Punti di ripristino");
+    /* un'ulteriore uscita con lavoro nuovo toglie solo i punti GIÀ proposti */
+    App.__localConflict = true; App.state.titolo = "Terzo lavoro"; eq(App.recuperoConflittoSalva(), true);
+    eq(App.loadVersions().filter((v) => v.uscita === true).length, 1, "i due punti già proposti si tolgono (nessun lavoro da perdere), resta il nuovo");
+    App.__localConflict = false;
   } finally {
-    App.localStorage = old.st; App.__cloud = old.cl; App.document = old.doc; App.__localConflict = old.conf; App.__localStorageUnavailable = old.un;
+    App.localStorage = old.st; App.__cloud = old.cl; App.document = old.doc; App.__localConflict = old.conf; App.__localStorageUnavailable = old.un; App.recuperoScheda = old.sc;
     App.loadDoc(JSON.parse(before));
   }
 };
 t("Ricaricamento dopo conflitto tra schede: il lavoro solo in RAM si salva come punto e si propone di riprenderlo; mutazioni rosse", () => {
   provaRecuperoConflitto(A);
   throws(() => provaRecuperoConflitto(mutata("if(!window.__localConflict || paloTemporaneoAttivo()) return false;", "if(paloTemporaneoAttivo()) return false;")), undefined);
-  throws(() => provaRecuperoConflitto(mutata("return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME);", "return true;")), undefined);
+  throws(() => provaRecuperoConflitto(mutata("return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda);", "return true;")), undefined);
+  throws(() => provaRecuperoConflitto(mutata("return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda);", "return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME);")), undefined);   /* come prima di #380: la seconda uscita cancella la prima */
+  throws(() => provaRecuperoConflitto(mutata("(v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda)", "(v.uscita===true && v.offerto!==true && v.scheda!==recuperoScheda)")), undefined);   /* lo stesso contenuto si accumula */
+  throws(() => provaRecuperoConflitto(mutata("(v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda)", "(v.uscita===true && v.data!==nuovoDati && v.scheda!==recuperoScheda)")), undefined);   /* i punti già proposti restano per sempre */
   throws(() => provaRecuperoConflitto(mutata("v.offerto===true || ", "")), undefined);
   /* (la mutazione su `v.tipo!=="conflitto"` non è più distinguibile: il marcatore `uscita` nasce solo sui punti «conflitto»; il controllo resta come difesa) */
   throws(() => provaRecuperoConflitto(mutata("v.uscita!==true || ", "")), undefined);
   throws(() => provaRecuperoConflitto(mutata("if(vs[0]) vs[0].uscita=true;", "")), undefined);
   reset();
+});
+/* La STESSA scheda in conflitto esce due volte («Lasciare il sito?» → Resta → altro lavoro → esce): il punto nuovo sostituisce il suo vecchio, che è lavoro
+   superato; tenuto, dopo «Riprendi» del nuovo veniva riproposto e riportava online lo stato vecchio (rilettura #386, provato nel browser) */
+const provaStessaScheda = (App) => {
+  const old = { st: App.localStorage, cl: App.__cloud, doc: App.document, conf: App.__localConflict, sc: App.recuperoScheda };
+  const before = App.docToJSON(), store = new Map();
+  try {
+    App.localStorage = { getItem: (k) => store.has(k) ? store.get(k) : null, setItem: (k, v) => { store.set(k, v); }, removeItem: (k) => store.delete(k) };
+    App.__cloud = { currentId: () => null, currentRev: () => null, user: () => null };
+    App.document = { body: { classList: { contains: () => false } }, getElementById: () => null };
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Altra scheda", items: [], inputs: [], outputs: [] });
+    App.__localConflict = true; App.recuperoScheda = "scheda-C"; eq(App.recuperoConflittoSalva(), true, "l'uscita di un'altra scheda, C");
+    App.recuperoScheda = "scheda-A"; App.state.titolo = "Lavoro di A"; eq(App.recuperoConflittoSalva(), true, "A esce, ma l'utente resta");
+    App.state.titolo = "Lavoro di A, con altro lavoro"; eq(App.recuperoConflittoSalva(), true, "A esce davvero");
+    const vs = App.loadVersions().filter((v) => v.uscita === true);
+    eq(vs.length, 2, "un punto per scheda: quello di C e l'ultimo di A");
+    ok(vs[0].data.includes("con altro lavoro") && vs[1].data.includes("Altra scheda"), "davanti l'ultimo lavoro di A, dietro quello di C");
+    eq([vs[0].scheda, vs[1].scheda], ["scheda-A", "scheda-C"], "ogni punto sa da quale scheda viene");
+  } finally {
+    App.localStorage = old.st; App.__cloud = old.cl; App.document = old.doc; App.__localConflict = old.conf; App.recuperoScheda = old.sc;
+    App.loadDoc(JSON.parse(before));
+  }
+};
+t("Conflitto tra schede · la stessa scheda che esce due volte lascia un punto solo, le schede diverse uno ciascuna; mutazioni rosse", () => {
+  provaStessaScheda(A);
+  throws(() => provaStessaScheda(mutata(" && v.scheda!==recuperoScheda); });", "); });")), undefined);
+  throws(() => provaStessaScheda(mutata("vs[0].scheda=recuperoScheda;", "")), undefined);
+  ok(typeof A.recuperoScheda === "string" && A.recuperoScheda.length > 6 && A.recuperoScheda !== loadApp().recuperoScheda, "un identificativo diverso a ogni caricamento");
+});
+/* Potatura dei punti di ripristino: i punti d'uscita non ancora proposti (lavoro che esiste solo lì) si tolgono per ultimi (rilettura #380, seguito 3) */
+const provaPotaturaProtetta = (App) => {
+  const pt = (n, extra) => Object.assign({ name: "P" + n, date: n }, extra || {});
+  const vs = [pt(9), pt(8), pt(7), pt(6, { uscita: true }), pt(5), pt(4, { uscita: true, offerto: true }), pt(3)];
+  eq(App.potaVecchi(vs.slice(), 3).map((v) => v.name), ["P9", "P8", "P7", "P6"], "tolti dalla coda i punti comuni e quello già proposto; resta quello d'uscita non proposto");
+  eq(App.potaVecchi(vs.slice(), 6).map((v) => v.name), ["P9"], "se non bastano si tolgono anche i protetti (mai bloccare il salvataggio), sempre dalla coda, mai il punto nuovo in testa");
+  eq(App.puntoDaTenere(pt(1, { uscita: true })), true); eq(App.puntoDaTenere(pt(1, { uscita: true, offerto: true })), false); eq(App.puntoDaTenere(pt(1)), false);
+};
+t("Punti di ripristino · la potatura salta i punti d'uscita non ancora proposti; mutazioni rosse", () => {
+  provaPotaturaProtetta(A);
+  throws(() => provaPotaturaProtetta(mutata("function puntoDaTenere(v){ return !!(v && v.uscita===true && v.offerto!==true); }", "function puntoDaTenere(v){ return false; }")), undefined);
+  throws(() => provaPotaturaProtetta(mutata("function puntoDaTenere(v){ return !!(v && v.uscita===true && v.offerto!==true); }", "function puntoDaTenere(v){ return !!(v && v.uscita===true); }")), undefined);
+  throws(() => provaPotaturaProtetta(mutata("while(da>0 && vs.length>1){ vs.pop(); da--; }", "")), undefined);
+});
+/* «Riprendi» (seguiti #380): la proposta si consuma SOLO a ripristino riuscito, non compare con la planimetria non arrivata, e il messaggio dice la verità. Forma + mutazioni;
+   il comportamento vero sta nei banchi e2e-salvataggio (riprendioffline, riprenditolta). */
+t("«Riprendi» · non consuma prima del ripristino, non propone senza planimetria, messaggio giusto; mutazioni rosse", () => {
+  const prova = (src) => {
+    const i = src.indexOf("function recuperoOfferta(){"), f = src.slice(i, src.indexOf("function recuperoSegnaOffertoPunto", i));
+    ok(/if\(window\.__bootVenueUnavailable===true\) return false;/.test(f), "la proposta aspetta la planimetria");
+    ok(/#recuperoSi"\)\.onclick=function\(\)\{ box\.remove\(\); recuperoRiprendi\(i\); \};/.test(f), "«Riprendi» non consuma la proposta da solo");
+    ok(/#recuperoNo"\)\.onclick=function\(\)\{ recuperoSegnaOfferto\(i\);/.test(f), "«Non ora» la consuma");
+    const j = src.indexOf("function recuperoRiprendi(i){"), g = src.slice(j, src.indexOf("function recuperoProva", j));
+    ok(/restoreVersion\(j,fatto\)/.test(g) && /restoreVersion\(i,fatto\)/.test(g), "il segno passa dal ripristino riuscito, in tutte e due le strade");
+    const k = src.indexOf("function restoreVersion(idx,onFatto){"), h = src.slice(k, src.indexOf("function renderVersionPanel", k));
+    ok(/render\(\);\s*if\(typeof onFatto==="function"\)/.test(h), "onFatto parte dopo il ripristino");
+    ok(/if\(window\.__bootVenueUnavailable===true\)\{\s*if\(window\.__toast\) window\.__toast\("La planimetria di questo progetto non è ancora arrivata/.test(h), "con la planimetria non arrivata non si ripristina e il messaggio lo dice");
+    ok(/planimetriaCambiata=true;/.test(h) && /con la planimetria di adesso\?/.test(h), "planimetria cambiata o tolta: si chiede conferma «con la planimetria di adesso»");
+    ok(/apri prima quel progetto, poi ripristina/.test(h), "«apri prima quel progetto» resta solo per il progetto davvero diverso");
+    ok(/function recuperoProva\(n\)/.test(src) && /setTimeout\(function\(\)\{ recuperoProva\(0\); \}, 3000\)/.test(src), "la proposta si riprova finché la planimetria non arriva");
+  };
+  prova(appjs);
+  const m = (da, a) => { ok(appjs.split(da).length === 2, "da rompere: " + da.slice(0, 60)); return appjs.replace(da, a); };
+  throws(() => prova(m("  if(window.__bootVenueUnavailable===true) return false;   /* la planimetria del progetto", "  /* la planimetria del progetto")), undefined);
+  throws(() => prova(m('#recuperoSi").onclick=function(){ box.remove(); recuperoRiprendi(i); };', '#recuperoSi").onclick=function(){ recuperoSegnaOfferto(i); box.remove(); recuperoRiprendi(i); };')), undefined);
+  throws(() => prova(m("restoreVersion(j,fatto)", "restoreVersion(j)")), undefined);
+  throws(() => prova(m("restoreVersion(i,fatto)", "restoreVersion(i)")), undefined);
+  throws(() => prova(m("if(typeof onFatto===\"function\")", "if(false)")), undefined);
+  throws(() => prova(m("        planimetriaCambiata=true;", "        ")), undefined);
 });
 /* «Riprendi» di un punto di un ALTRO progetto online: prima si apre il suo progetto, poi si ripristina lì (prima: ripristino staccato → progetto doppio) */
 const provaRiprendiAltro = (App) => {
@@ -49688,11 +49873,21 @@ const provaPuntoSoloCloud = (App) => withVenueStore(App, 100 * 1024, () => {
     eq([App.state.items.length, App.state.titolo], [2, "Grande"], "ripristinato il lavoro");
     ok(!!App.venueImageBundleSig(), "la planimetria aperta è rimasta (la bitmap non si perde nel ripristino)");
     /* ripristino dove la planimetria aperta è un'altra, o il progetto è un altro: niente, con un avviso */
+    /* stesso progetto, planimetria aperta DIVERSA (cambiata o tolta altrove, 23/12 seguito 1): si ripristina solo dopo una conferma che lo dice, con la planimetria di adesso */
     App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Altra pianta", venue: Object.assign(heavyVenue(10), { name: "altra.png" }), items: [], inputs: [], outputs: [] });
-    eq(App.restoreVersion(0), false, "un'altra planimetria aperta: non si ripristina"); eq(App.state.titolo, "Altra pianta");
+    const sigAltra = App.venueImageBundleSig(), chieste = []; App.confirmDialog = (q) => { chieste.push(q.title); return { then: (cb) => { cb(true); } }; };
+    App.restoreVersion(0);
+    eq(chieste.length, 1, "una sola conferma"); ok(/con la planimetria di adesso\?/.test(chieste[0]), "e dice che torna con la planimetria di adesso: " + chieste[0]);
+    eq([App.state.titolo, App.state.items.length], ["Grande", 2], "il lavoro è tornato"); eq(App.venueImageBundleSig(), sigAltra, "con la planimetria che c'era aperta, non con un'altra");
+    /* planimetria non ancora arrivata (rete giù al ricarico): niente ripristino, mai */
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Altra pianta", venue: Object.assign(heavyVenue(10), { name: "altra.png" }), items: [], inputs: [], outputs: [] });
+    App.__bootVenueUnavailable = true; chieste.length = 0;
+    const iPunto = App.loadVersions().findIndex((v) => v.uscita === true); ok(iPunto >= 0, "il punto d'uscita c'è ancora (il ripristino ha aggiunto il suo punto davanti)");
+    eq(App.restoreVersion(iPunto), false, "planimetria non arrivata: non si ripristina"); eq([App.state.titolo, chieste.length], ["Altra pianta", 0]);
+    App.__bootVenueUnavailable = false;
     App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Grande", venue: heavyVenue(150), items: [], inputs: [], outputs: [] });
     const cl = App.__cloud; App.__cloud = { currentId: () => "prj-un-altro", currentRev: () => "r", user: () => null };
-    eq(App.restoreVersion(0), false, "un altro progetto aperto: non si ripristina"); eq(App.state.items.length, 0);
+    eq(App.restoreVersion(iPunto), false, "un altro progetto aperto: non si ripristina"); eq(App.state.items.length, 0);
     App.__cloud = cl;
   } finally { App.__bootCloudImgSig = oldImg; App.confirmDialog = oldConf; App.__cloudNeedsFlush = oldNF; for (const f in vecchie) App[f] = vecchie[f]; }
 });
@@ -49704,6 +49899,8 @@ t("Conflitto + planimetria oltre la quota: il punto d'uscita riferisce la planim
   throws(() => provaPuntoSoloCloud(mutata("&& vs[idx].cloudId===current && venueImageBundleSig()===vs[idx].venueCloudSig)){", "&& vs[idx].cloudId===current)){")), undefined);
   throws(() => provaPuntoSoloCloud(mutata("if(vs[idx].venueCloudSig && !(vs[idx].cloudId && current", "if(false && vs[idx].venueCloudSig && !(vs[idx].cloudId && current")), undefined);
   throws(() => provaPuntoSoloCloud(mutata("else if(venueCloud) replaceVenueImageBundle(venueCloud);", "")), undefined);
+  throws(() => provaPuntoSoloCloud(mutata("        planimetriaCambiata=true;", "        return false;")), undefined);
+  throws(() => provaPuntoSoloCloud(mutata("        if(window.__bootVenueUnavailable===true){\n          if(window.__toast) window.__toast(\"La planimetria di questo progetto non è ancora arrivata", "        if(false){\n          if(window.__toast) window.__toast(\"La planimetria di questo progetto non è ancora arrivata")), undefined);
   reset();
 });
 /* Link /app/?p=<progetto> in una scheda nuova (23/12/2026): lo apre senza domanda SOLO se il documento aperto non ha niente da perdere. La funzione sta nella chiusura del
