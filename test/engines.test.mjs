@@ -8800,7 +8800,7 @@ t("Materiali richiesti: sedie, leggii, sgabelli, podio, pedane per misura e modu
   ok(/2 sgabelli/.test(t), "sgabelli per tipo (come il cartiglio): " + t);
   ok(/Podio[^\n]*1/.test(t), "podio: " + t);
   ok(/12 pedane: 12 da 2×1 h40/.test(t), "pedane dalla legenda del cartiglio (#56): " + t);
-  ok(/con 2 scalette/.test(t), "con scalette: " + t);
+  ok(/2 scale da \d+ gradin[io], larghe \d+ cm/.test(t) && !/scalett/.test(t), "con scalette (frase del cartiglio, D2 22/12): " + t);
   ok(/Prese 230 V vicino a: [^\n]*chitarra[^\n]*tastiere|Prese 230 V vicino a: [^\n]*tastiere[^\n]*chitarra/.test(t), "prese vicino a chitarra e tastiere: " + t);
   ok(/Ciabatte: 2/.test(t), "ciabatte: " + t);
   /* i numeri del cartiglio e della sezione cambiano insieme */
@@ -8899,7 +8899,7 @@ t("Materiali richiesti, casi limite: la casella vale solo true; direttore con le
   const t = A.materialiRichiesti().testo;
   ok(/Leggii: 1 \(\+1 direttore\)/.test(t), "il leggio del direttore è a parte: " + t);
   ok(/Podio: 1/.test(t), "il direttore sul podio conta un podio: " + t);
-  ok(/con 1 scaletta(?!e)/.test(t), "una scala = «1 scaletta» al singolare: " + t);
+  ok(/1 scala da \d+ gradin[io], larga \d+ cm/.test(t), "una scala = «1 scala» al singolare, con gradini e larghezza: " + t);
   ok(/moduli 2×1: 2 h60/.test(t), "una pedana 3×1 = 2 moduli (per eccesso): " + t);
   reset();
 });
@@ -51593,7 +51593,7 @@ t("Scala/inspector: le scale del catalogo entrano nel cartiglio, nel riepilogo e
   const att = "1 pedana 2×1 h60 · 1 scala da 2 gradini, larga 60 cm · 2 scale da 3 gradini, larghe 80 cm";
   eq(A.pedaneTesto(), att, "legenda del cartiglio");
   eq(A.pdfTotals({ tecnici: false }).filter((x) => /pedan/.test(x)), ["1 pedana 2×1 h60 · moduli 2×1: 1 · 1 scala da 2 gradini, larga 60 cm · 2 scale da 3 gradini, larghe 80 cm"], "voce del cartiglio: nella STESSA voce delle pedane, dopo i moduli (rilettura PR 374)");
-  ok(/con 3 scalette/.test(A.materialiPedane(A.state.items)) && !/scale da/.test(A.materialiPedane(A.state.items)), "materiali richiesti: invariati («con 3 scalette», niente frase doppia): " + A.materialiPedane(A.state.items));
+  ok(/1 scala da 2 gradini, larga 60 cm · 2 scale da 3 gradini, larghe 80 cm/.test(A.materialiPedane(A.state.items)) && !/scalett/.test(A.materialiPedane(A.state.items)), "materiali richiesti: la frase del cartiglio, una volta sola (D2): " + A.materialiPedane(A.state.items));
   ok(A.riepilogoRapidoRighe().find((r) => /^Pedan/.test(r[0]))[1].includes("2 scale da 3 gradini, larghe 80 cm"), "riepilogo: " + JSON.stringify(A.riepilogoRapidoRighe()));
   ok(A.riepilogoRapidoRighe().length <= 5, "riepilogo: al massimo 5 righe");
   ok(/larga 80 cm/.test(JSON.stringify(A.foglioTeatroDati(new Date()))) && /larga 60 cm/.test(JSON.stringify(A.foglioTeatroDati(new Date()))), "foglio per il teatro: la larghezza c'è " + (JSON.stringify(A.foglioTeatroDati(new Date())).match(/Scalette[^\]]*\]/) || ["niente"])[0]);
@@ -51617,6 +51617,59 @@ t("Scala/inspector: icona di lato nel catalogo e nel pannello; ogni testo nuovo 
   const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
   const chiavi = Object.keys(it).filter((k) => /^scala\./.test(k)); ok(chiavi.length >= 8, "chiavi scala.*: " + chiavi.length);
   eq(chiavi.filter((k) => !(k in en)), [], "ogni chiave scala.* c'è anche in inglese");
+});
+
+/* Rifiniture delle scale (22/12/2026): «ad arco» a schermo, frase delle scale nel documento tutto italiano o tutto inglese, rider coi conteggi esatti */
+const enDizio = () => JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+t("Scale/rifiniture: «ad arco» del riepilogo segue la lingua dell'app", () => {
+  reset(); add("pedanaarco", 800, 500, { w: 600, d: 150, h: 40 });
+  const riga = () => A.riepilogoRapidoRighe().find((r) => /^(Pedan|Riser)/.test(r[0]))[1];
+  ok(/ad arco/.test(riga()), "italiano: " + riga());
+  const lingua = A.I18N.lang, dizio = A.I18N.dict.en;
+  try { A.I18N.dict.en = enDizio(); A.I18N.lang = "en"; ok(/curved/.test(riga()) && !/ad arco/.test(riga()), "inglese: " + riga()); }
+  finally { A.I18N.lang = lingua; A.I18N.dict.en = dizio; }
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")); ok("riep.arco" in it && "riep.arco" in enDizio(), "chiave riep.arco in it e en");
+  reset();
+});
+t("Scale/rifiniture D1: app in italiano e documento in inglese, la frase delle scale è tutta inglese (dizionario inglese NON caricato)", () => {
+  reset(); add("pedana", 400, 300, { w: 200, d: 100, h: 60 });
+  const a = add("scala", 400, 395), b = add("scala", 600, 395), c = add("scala", 800, 395);
+  A.scalaImpostaGradini(a, 3); A.scalaImpostaGradini(b, 3); A.scalaImpostaGradini(c, 1); a.w = 80; b.w = 80; c.w = 60;
+  const dizio = A.I18N.dict.en, lingua = A.I18N.lang;
+  try {
+    delete A.I18N.dict.en; A.I18N.lang = "it"; A.state.docLang = "en";
+    eq(A.docTesto(A.scaleCatalogoTesto()), "1 staircase of 1 step, 60 cm wide · 2 staircases of 3 steps, 80 cm wide", "senza dizionario inglese: nessuna parola italiana");
+    eq(A.docTesto(A.pedaneTesto()), "1 riser 2×1 h60 · 1 staircase of 1 step, 60 cm wide · 2 staircases of 3 steps, 80 cm wide", "legenda del cartiglio in inglese");
+    A.I18N.dict.en = enDizio(); eq(A.docTesto(A.scaleCatalogoTesto()), "1 staircase of 1 step, 60 cm wide · 2 staircases of 3 steps, 80 cm wide", "con il dizionario inglese: identico");
+    A.state.docLang = "it"; delete A.I18N.dict.en; eq(A.docTesto(A.scaleCatalogoTesto()), "1 scala da 1 gradino, larga 60 cm · 2 scale da 3 gradini, larghe 80 cm", "documento italiano: invariato");
+    A.state.docUnits = "ft"; A.state.docLang = "en";
+    ok(/staircase of 1 step, [^·]*wide/.test(A.docTesto(A.scaleCatalogoTesto())) && !/larg|gradin|scal/.test(A.docTesto(A.scaleCatalogoTesto())), "anche in piedi: " + A.docTesto(A.scaleCatalogoTesto()));
+    /* unità «entrambe» (rilettura PR 378): la parentesi dei piedi entrava nella frase italiana prima della traduzione → «60 cm (2') wide (2')» e scale rimaste in italiano */
+    const ENTRAMBE = "1 staircase of 1 step, 60 cm (2') wide · 2 staircases of 3 steps, 80 cm (2' 7\") wide";
+    A.state.docUnits = "both"; delete A.I18N.dict.en; A.I18N.lang = "it";
+    eq(A.docTesto(A.scaleCatalogoTesto()), ENTRAMBE, "entrambe, app in italiano: piedi una volta sola, tutto inglese");
+    eq(A.docTesto(A.pedaneTesto()), "1 riser 2×1 h60 (6' 7\" × 3' 3\" · h 2') · " + ENTRAMBE, "entrambe, legenda del cartiglio");
+    A.I18N.dict.en = enDizio(); A.I18N.lang = "en";
+    eq(A.docTesto(A.scaleCatalogoTesto()), ENTRAMBE, "entrambe, app in inglese: identico");
+    eq(A.docTesto(A.materialiPedane(A.state.items)).includes(ENTRAMBE), true, "entrambe, rider: " + A.docTesto(A.materialiPedane(A.state.items)));
+  } finally { A.I18N.lang = lingua; if (dizio) A.I18N.dict.en = dizio; else delete A.I18N.dict.en; delete A.state.docLang; delete A.state.docUnits; }
+  reset();
+});
+t("Scale/rifiniture D2: «Materiali richiesti» dice quante scale, quanti gradini e quanto larghe (stessa frase del cartiglio), in italiano e in inglese", () => {
+  reset(); add("pedana", 400, 300, { w: 200, d: 100, h: 60 });
+  const a = add("scala", 400, 395), b = add("scala", 600, 395), c = add("scala", 800, 395);
+  A.scalaImpostaGradini(a, 3); A.scalaImpostaGradini(b, 3); A.scalaImpostaGradini(c, 2); a.w = 80; b.w = 80; c.w = 60;
+  const m = A.materialiPedane(A.state.items);
+  ok(m.includes("1 scala da 2 gradini, larga 60 cm · 2 scale da 3 gradini, larghe 80 cm"), "frase del cartiglio: " + m);
+  ok(!/scalett/.test(m), "niente «con N scalette» né doppio conteggio: " + m);
+  eq((m.match(/scal[ae] da/g) || []).length, 2, "due gruppi, una volta sola");
+  eq(A.docTesto(m).includes("1 staircase of 2 steps, 60 cm wide · 2 staircases of 3 steps, 80 cm wide") || (A.state.docLang = "en", A.docTesto(m).includes("1 staircase of 2 steps, 60 cm wide · 2 staircases of 3 steps, 80 cm wide")), true, "inglese: " + A.docTesto(m));
+  delete A.state.docLang;
+  const sc = add("scala", 100, 780); sc.w = 100; A.scalaImpostaGradini(sc, 1);
+  ok(/1 scala da 1 gradino, larga 1 m|1 scala da 1 gradino, larga 100 cm/.test(A.materialiPedane(A.state.items)), "una scala sola, singolare");
+  reset(); const sola = add("scala", 400, 395); sola.w = 60; A.scalaImpostaGradini(sola, 2);
+  eq(A.materialiPedane(A.state.items), "Gradini: 1 scala da 2 gradini, larga 60 cm", "scale senza pedane: il rider le nomina (prima taceva)");
+  reset();
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");

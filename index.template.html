@@ -23602,9 +23602,15 @@ function scaleCatalogoTesto(items, ui){   /* ui=true: lingua dell'app (riepilogo
     if(!g[key]){ g[key]={n:0, k:k, w:w}; ord.push(key); } g[key].n++; });
   ord.sort(function(a,b){ return g[a].k-g[b].k || g[a].w-g[b].w; });
   return ord.map(function(key){ var o=g[key];
-    var par={n:o.n, k:o.k, l:docLen(o.w, o.w+" cm")};
-    if(ui){ par.gr=uiT("scala.gradino", {n:o.k}); return uiT("scala.cart", par); }
-    par.gr=docT("scala.gradino", {n:o.k}); return docT("scala.cart", par); }).join(" · ");
+    if(ui) return uiT("scala.cart", {n:o.n, k:o.k, l:docLen(o.w, o.w+" cm"), gr:uiT("scala.gradino", {n:o.k})});
+    /* documento: la frase nasce GIÀ nella lingua del documento, senza dizionari. Con l'app in italiano il dizionario inglese non è caricato e docT
+       ripiegava sull'italiano a metà («1 staircase of 2 steps, larga 80 cm», rilievo D1 della rilettura PR 374, 22/12/2026). Non italiano + docTesto:
+       con le unità «entrambe» docLen mette «(3' 3")» dentro la frase prima della traduzione, la regola «larga …» spostava «wide» dopo la parentesi e
+       _docUnitaTesto riconvertiva i cm («100 cm (3' 3") wide (3' 3")», e le scale dopo restavano in italiano; rilettura PR 378, 23/12/2026).
+       Le stringhe inglesi sono quelle di en.json (scala.cart / scala.gradino): con l'app in inglese il testo è identico a prima. */
+    var l=docLen(o.w, o.w+" cm");
+    if(docEn()) return o.n+(o.n===1?" staircase":" staircases")+" of "+o.k+(o.k===1?" step":" steps")+", "+l+" wide";
+    return o.n+(o.n===1?" scala":" scale")+" da "+o.k+(o.k===1?" gradino":" gradini")+", "+(o.n===1?"larga ":"larghe ")+l; }).join(" · ");
 }
 /* PEDANA: misure e altezze con un clic (14/11/2026, lotto A3 di MIGLIORARE_STAGEPLOT). Il modulo europeo è 2×1 m, ma per
    avere 1×1, 2×0,5 o 2×2 servivano più gesti sui campi L e P. Le scorciatoie scrivono SOLO w, d e h: stessi dati di prima,
@@ -42846,7 +42852,7 @@ function riepilogoRapidoRighe(){
   var gr=[]; try{ gr=pedaneLegenda(it); }catch(_e){}
   var tp=gr.reduce(function(a,g){ return a+g.n; }, 0);
   var gdt=gradiniTestoUi(it), mt=pedaneModuli(it).tot, sct=scaleCatalogoTesto(it, true); if(sct) gdt=gdt ? gdt+" · "+sct : sct;   /* gradini a parte, scale del catalogo (22/12/2026) e moduli 2×1, nella stessa riga: il riepilogo resta di 5 righe al massimo (21/12/2026) */
-  if(tp) out.push([uiT("riep.pedane",{n:tp}), gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? "ad arco " : "")+pedanaSigla(g); }).join(" · ")+(mt ? " · "+uiT("riep.moduli",{n:mt}) : "")+(gdt ? " · "+gdt : "")]);
+  if(tp) out.push([uiT("riep.pedane",{n:tp}), gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? uiT("riep.arco")+" " : "")+pedanaSigla(g); }).join(" · ")+(mt ? " · "+uiT("riep.moduli",{n:mt}) : "")+(gdt ? " · "+gdt : "")]);
   else if(gdt) out.push([uiT("riep.scale",{n:gradiniScale(it).length+it.filter(function(x){ return x.type==="scala"; }).length}), gdt]);   /* solo gradini: mai «N pedane» */
   out.push([uiT("riep.palco"), misurePalco()]);
   return out;
@@ -50592,10 +50598,8 @@ function materialiPresa(items){
 }
 function materialiPedane(items){
   var gr=pedaneLegenda(items);
-  if(!gr.length){ var gd=gradiniTesto(items); return gd ? "Gradini: "+gd : ""; }   /* D5 (22/12/2026): con soli gradini la riga li dice, senza chiamarli pedane */
-  var t="Pedane: "+pedaneTesto(items, true);   /* true: le scale del catalogo qui restano «con N scalette» come sempre; nel cartiglio sono nella frase (22/12/2026), mai due volte nello stesso testo */
-  var sc=(items||[]).filter(function(x){ return x.type==="scala"; }).length;
-  if(sc) t+=", con "+sc+(sc===1?" scaletta":" scalette");
+  if(!gr.length){ var gd=gradiniTesto(items), sct=scaleCatalogoTesto(items); if(sct) gd=gd ? gd+" · "+sct : sct; return gd ? "Gradini: "+gd : ""; }   /* D5 (22/12/2026): con soli gradini la riga li dice, senza chiamarli pedane */
+  var t="Pedane: "+pedaneTesto(items);   /* con le scale del catalogo nella stessa frase del cartiglio e del riepilogo, «2 scale da 3 gradini, larghe 80 cm» (D2, 22/12/2026; prima «con N scalette» senza gradini né larghezza) */
   var grM=gr.filter(function(g){ return !g.coro && !g.arco; });   /* le pedane coro (21/11) e quelle ad arco (20/11) stanno nella frase, non nei moduli 2×1 */
   if(grM.some(function(g){ return g.L*g.P!==20000; })){   /* i palchisti contano i moduli 2×1, non le pedane intere */
     var pm=pedaneModuli(items);   /* fonte unica dei moduli (D5, 22/12/2026) */
