@@ -56,7 +56,7 @@ export type DepsUtente = {
   verifica: (token: string) => Promise<EsitoToken>;
   /** la sessione del token esiste ancora sul server Auth (una revoca da «App collegate» la toglie: il JWT da solo vivrebbe fino a `exp`) */
   sessioneViva: (token: string) => Promise<boolean>;
-  /** l'account del token è in `mcp_abilitati` (RPC `mcp_utente_abilitato`, con il token dell'utente) */
+  /** l'account del token NON è in `mcp_bloccati` (RPC `mcp_utente_abilitato`, con il token dell'utente; U4: il connettore è aperto a tutti, salvo l'elenco di blocco) */
   abilitato: (token: string) => Promise<boolean>;
   /** RPC `mcp_utente_crea`/`_elenco`/`_leggi`: stessi corpi e stesse regole delle RPC con la chiave, ma l'account è quello del token (`auth.uid()`) */
   creaProgetto: (token: string, titolo: string, documento: unknown) => Promise<EsitoCrea>;
@@ -123,6 +123,7 @@ function erroreRpc(r: { ok?: boolean; errore?: string } | null | undefined, segn
   // U1 (0107): the OAuth session was closed (revoked from "Connected apps") → 401 with the challenge, so the client reconnects
   if (r?.errore === "sessione_chiusa") { segnali.rifiutata = true; return errore("Connection revoked or expired: reconnect stageplot.it."); }
   if (r?.errore === "troppe_richieste") { segnali.troppe = true; return errore("Too many requests: try again in a minute."); }
+  if (r?.errore === "bloccato") return errore(MESSAGGI_RPC.bloccato);
   if (r?.errore === "non_trovato") return errore("Project not found (it does not exist, it is in the Trash or it does not belong to your account).");
   return errore(predefinito);
 }
@@ -132,7 +133,8 @@ const MESSAGGI_RPC: Record<string, string> = {
   documento_non_valido: "The database did not accept the document.",
   documento_troppo_grande: "The document is too large.",
   troppi_progetti: "The account has reached the limit of 500 projects: delete some before creating another.",
-  non_abilitato: "This account is not enabled for the stageplot.it connector.",
+  troppi_progetti_oggi: "Daily limit reached: this account has already created 50 projects in the last 24 hours through the connector. Try again later.",
+  bloccato: "This account has been blocked from the stageplot.it connector. Contact stageplot.it support if you think this is a mistake.",
 };
 
 const elemento = z.object({
@@ -451,7 +453,7 @@ export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
       return risposta(503, { code: -32003, message: "Authentication unreachable: try again shortly" }, { "Retry-After": "5" }, origin);
     }
     if (!viva) return non401("Session closed or revoked", origin, SFIDA_401_TOKEN);
-    if (!abilitato) return risposta(403, { code: -32004, message: "This account is not yet enabled for the stageplot.it connector" }, {}, origin);
+    if (!abilitato) return risposta(403, { code: -32004, message: "This account is blocked from the stageplot.it connector" }, {}, origin);
     accesso = { tipo: "utente", token: credenziale };
   }
   if (!accesso) return non401("A credential is required: sign in with your stageplot.it account or use the personal key (Authorization: Bearer spk_…)", origin);

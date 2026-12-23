@@ -199,7 +199,7 @@ function esitoRpc(r: { data: unknown; error: { code?: string } | null }): EsitoG
   return d as EsitoGenerico;
 }
 
-/** L'account del token è in `mcp_abilitati`? La RPC risponde un booleano: solo `true` vale; un errore lancia (503). */
+/** L'account del token può usare il connettore (sessione viva e non in `mcp_bloccati`)? La RPC risponde un booleano: solo `true` vale; un errore lancia (503). */
 export async function utenteAbilitato(cliente: ClienteRpc): Promise<boolean> {
   const { data, error } = await cliente.rpc("mcp_utente_abilitato", {});
   if (error) throw new Error("db");
