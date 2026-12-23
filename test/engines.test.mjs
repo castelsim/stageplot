@@ -28982,6 +28982,20 @@ t("uscita: si cancellano documento, planimetrie, ripristini, sessione; restano l
   eq(A.localExpectedRevision, "", "il documento sparito non diventa un conflitto fra schede");
 }));
 
+t("uscita: «I miei modelli» restano sul dispositivo; le altre chiavi private con lo stesso prefisso spariscono", () => conUscitaSandbox(() => {
+  const ls = mappaStorage({
+    stageplot_v1: JSON.stringify({ titolo: "P", _local: { cloudId: "p-1" } }), stageplot_v1_miei_modelli: JSON.stringify([{ id: "m1", nome: "Trio", stato: { items: [] } }]),
+    stageplot_v1_cloudid: "p-1", stageplot_v1_cloudrev: "r-1", "stageplot_v1_venue.h_1": "{}", stageplot_versions: "[{}]", sp_welcome: "1",
+  });
+  const ss = mappaStorage({ sp_sid: "s" });
+  ok(!A.uscitaChiaveDaCancellare("stageplot_v1_miei_modelli", "local"), "la chiave dei modelli non è da cancellare");
+  A.localStorage = ls;
+  A.loadDoc({ titolo: "P", items: [], inputs: [], outputs: [] });
+  A.__bootCloudId = "p-1";
+  A.pulisciDatiAccount(ls, ss);
+  eq(ls.chiavi(), ["sp_welcome", "stageplot_v1_miei_modelli"], "dopo l'uscita restano le preferenze e i modelli; progetto, cloud, planimetrie e ripristini spariscono");
+}));
+
 t("uscita: prima si salva online quello che manca; se non si può, si chiede (Resta / Esci comunque)", () => conUscitaSandbox(() => {
   let flush = 0, esito;
   const chieste = [];
