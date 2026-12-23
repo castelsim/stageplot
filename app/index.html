@@ -5321,6 +5321,13 @@ input[type="checkbox"].cloudSelCb::after,.cloudSelBlocc input[type="checkbox"]::
 }
 button.wl-skip{background:none;border:0;padding-left:0;padding-right:0}   /* era il grigio di sistema (239) sotto un testo a 2,2–2,7:1 */
 .wl-skip{color:var(--text-2)}   /* UI-07: «Continua senza account» era text-3 (2,5–2,7:1); text-2 passa 4,5:1 */
+
+/* Etichette strumento / persona / entrambi (23/12/2026): una riga compatta sotto il riepilogo, stesso peso dei controlli segmentati già usati */
+.etich-sec{margin:10px 0 4px}
+.etich-hd{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-3);margin:0 0 5px}
+.etich-sec .di-seg button{padding:5px 3px;font-size:11.5px}
+.etich-nota{font-size:11.5px;line-height:1.35;color:var(--text-2);margin:5px 0 0}
+.etich-orc{width:100%;margin-top:6px;height:30px;font-size:12px;padding:0 8px}
 </style>
 <!-- Libreria icone SVG (~1,7 MB) estratta dal monolite e caricata ASYNC per l'LCP: non blocca il primo render; popola LIB_ICONS e fa re-render quando arriva -->
 <script async src="/icons.js"></script>
@@ -5883,6 +5890,7 @@ button.wl-skip{background:none;border:0;padding-left:0;padding-right:0}   /* era
       <div class="di-note"><b>Passiva/Attiva</b>: le attive richiedono alimentazione (phantom 48V o batteria) — segnato in channel list. Modello reale qui sotto.</div>
     </div>
     <div id="pLabelWrap"><input aria-label="Etichetta" data-t-aria-label="pan.ariaEtichetta" type="text" id="pLabel"></div>
+    <div id="pPersonaWrap" style="display:none"><input aria-label="Nome di chi suona" type="text" id="pPersona" maxlength="40" autocomplete="off" placeholder="Nome di chi suona"></div>
     <!-- POSTI NUMERATI (06/10): la sedia del pubblico dice qual è il suo posto, o che non ne ha ancora uno -->
     <div id="pPostoWrap" class="prop-card" style="display:none">
       <div class="prop-card__head" data-t="pan.posto">Posto</div>
@@ -6910,6 +6918,13 @@ button.wl-skip{background:none;border:0;padding-left:0;padding-right:0}   /* era
          colonna vuota sembra un difetto. Dice cosa si fa qui e dove sono le liste. -->
     <!-- Riepilogo breve, sempre visibile a nulla selezionato (Simone 14/12/2026, anche a funzioni spente): persone, sedie, leggii, pedane, palco. Solo i conteggi > 0. -->
     <div id="riepSec" class="riep-sec" style="display:none"></div>
+    <!-- Etichette del disegno: strumento (di serie) · persona · entrambi (23/12/2026). Compare solo se sul palco c'è almeno una postazione di persona. -->
+    <div id="etichSec" class="etich-sec" style="display:none">
+      <div class="etich-hd">Etichette</div>
+      <div class="di-seg" id="etichSeg" role="group" aria-label="Cosa scrivere sotto i musicisti"><button type="button" data-v="strumento">Strumento</button><button type="button" data-v="persona">Persona</button><button type="button" data-v="entrambi">Entrambi</button></div>
+      <div class="etich-nota" id="etichNota"></div>
+      <button type="button" class="btn etich-orc" id="etichOrc" hidden>Prendi i nomi da Orchestre</button>
+    </div>
     <p class="sempl-hint" id="semplHint">Seleziona un elemento sul palco per cambiarne nome, accessori e misure.</p>
     <!-- Inspector B "lista piatta" (scelta Simone 08/07): STATO + PROGETTO a righe chiave-valore -->
     <div id="statoSec" style="display:none"></div>

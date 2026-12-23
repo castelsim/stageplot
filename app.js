@@ -5783,7 +5783,7 @@ DOC_EN["Per un locale di pubblico spettacolo il DM #/#/# (#) ne chiede uno ogni 
 DOC_EN["Sicurezza"]="Safety";
 
 DOC_EN["BACKDROP · ROSSO"]="BACKDROP · RED"; DOC_EN["BACKDROP · GRIGIO"]="BACKDROP · GREY"; DOC_EN["BACKDROP · BIANCO"]="BACKDROP · WHITE";   /* colore del fondale (18/11): il dizionario generato non lo conosce */
-var CAMPI_DOCUMENTO=["docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
+var CAMPI_DOCUMENTO=["etichette","docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
 function propagaCampiDocumento(v){
   var src=v&&v.state; if(!src) return;
   VARIANTS.forEach(function(o){
@@ -11209,6 +11209,7 @@ function normalizeLoadedItems(arr){
       if(typeof it.label2==="string" || typeof it.label2==="number") it.label2=String(it.label2);
       else delete it.label2;
     }
+    if(it.persona!=null){ var _pe=(typeof it.persona==="string"||typeof it.persona==="number") ? String(it.persona).replace(/\s+/g," ").trim().slice(0,40) : ""; if(_pe) it.persona=_pe; else delete it.persona; }   /* nome di chi suona (23/12/2026): testo breve o via */
     postoSanifica(it);   /* posti numerati (06/10): fila/posto/settore da file altrui → tipi e lunghezze garantiti, o via */
     if(it.micMod!=null && (typeof it.micMod!=="string" || it.micMod.length>40)) delete it.micMod;   /* modello scelto dalla ricerca (03/12/2026): testo breve; la chiave si controlla all'uso (micModDi), così un modello tolto dal catalogo non rompe il file */
     if(it.note!=null){   /* nota dell'elemento: testo altrui in arrivo da file/link/cloud → tipo e lunghezza garantiti qui */
@@ -11495,6 +11496,7 @@ function normalizeState(s){
   if(s.sonorizzazione!=="acustico" && s.sonorizzazione!=="misto") delete s.sonorizzazione;   /* sonorizzazione (12/11): assente = amplificato, com'è sempre stato; esiste solo se scelta */
   if(s.orari && typeof s.orari==="object"){ var _or=orariNorm(s.orari); if(Object.keys(_or).length) s.orari=_or; else delete s.orari; } else delete s.orari;   /* orari (12/11): solo voci valide, «HH:MM»; assente se vuoto */
   if(s.docLang!=="en" && s.docLang!=="it") delete s.docLang;   /* lingua del documento (17/11/2026): "en"; dal 22/11 anche "it" esplicito; assente = come l'app (oggi italiano) */
+  if(s.etichette!=="persona" && s.etichette!=="entrambi") delete s.etichette;   /* etichette (23/12/2026): «persona» o «entrambi»; assente = solo strumento, di serie (privacy) */
   if(s.docUnits!=="ft" && s.docUnits!=="both") delete s.docUnits;   /* unità del documento (17/11/2026): "ft" o "both", assente = metri */
   { var _zg=Math.round(+s.zonaGap); if(_zg>0) s.zonaGap=Math.min(_zg,200); else delete s.zonaGap; }   /* distanza extra di FONDO PALCO e PUBBLICO dal palco, cm (24/11/2026): assente = come sempre */
   if(s.latiTeatro!==true) delete s.latiTeatro;   /* giardino e corte: spenti di serie, solo un true esplicito li accende (12/11/2026) */
@@ -11830,6 +11832,8 @@ function stateForPublicShare(input){
   /* il permesso è del LINK, quindi del documento: la scena mostrata non lo decide */
   var opts=(typeof shareOptsDoc==="function") ? shareOptsDoc()
     : (out.shareOpts&&typeof out.shareOpts==="object"?out.shareOpts:null);
+  /* i nomi di persone nel link solo se l'autore ha scelto «Persona» o «Entrambi» (23/12/2026): altrimenti non partono nemmeno nel file del link */
+  if(out.etichette!=="persona" && out.etichette!=="entrambi") (out.items||[]).forEach(function(it){ if(it && typeof it==="object") delete it.persona; });
   if(window.__projLocked || !(opts&&opts.contacts===true)){
     delete out.contacts; delete out.techContact; delete out.pdfHeader;
     if(out.approval&&typeof out.approval==="object") delete out.approval.by;
@@ -11912,6 +11916,7 @@ function sanitizeItems(arr){
     if(it.sgab!=null && SGAB_ALTO[it.type] && it.type!=="musChitClassica" && !(it.posa==="piedi" && it.look!=="schematico")) delete it.sgab;   /* lo sgabello alto delle chitarre non classiche esiste solo In piedi: altrove sarebbe uno sgabello nello schema senza essere contato */   /* platea: passi e corridoio, ripuliti poi da normalizeLoadedItems; fila/posto/settore: posti numerati */
     if(it.orOk!=null){ var _ok=Math.round(+it.orOk); if(isFinite(_ok)) it.orOk=_ok; else delete it.orOk; }   /* «È giusto così» sull'orientamento (15/11): la rotazione che l'utente ha confermato, numero intero */
     if(it.leggioDist!=null){ var _ld=leggioDist(it); if(_ld && leggioDistSupported(it)) it.leggioDist=_ld; else delete it.leggioDist; }   /* distanza del leggio: numero intero nei limiti, solo dove c'è un leggio da spostare; 0 = standard, non si scrive */
+    if(it.persona!=null){ var _pe=(typeof it.persona==="string"||typeof it.persona==="number") ? String(it.persona).replace(/\s+/g," ").trim().slice(0,40) : ""; if(_pe) it.persona=_pe; else delete it.persona; }   /* nome di chi suona (23/12/2026): testo breve o via */
     postoSanifica(it);   /* posti numerati (06/10): tipi e lunghezze garantiti */
     if(it.type==="dimono"){   /* DI box: normalizza gli assi + footprint (migra il vecchio diLook del selettore) */
       if(it.diLook){ if(it.diLook==="stereo") it.diCh=it.diCh||"stereo"; else if(it.diLook==="rack") it.diCh=it.diCh||"multi"; else if(it.diLook==="attiva") it.diType=it.diType||"attiva"; else if(it.diLook==="schema") it.diSchema=true; delete it.diLook; }
@@ -26040,7 +26045,8 @@ function renderProps(){
   document.getElementById("pLblHidden").className = "btn"+(_lm==="hidden"?" primary":"");
   var _pn=pannelloNomeUi(it);   /* selettore Intero/Sigla/Nascosto e le due caselle: vedi pannelloNomeUi */
   document.getElementById("pAbbrWrap").style.display = _pn.sigla ? "block" : "none";
-  document.getElementById("pLabelWrap").style.display = _pn.nome ? "block" : "none";   /* Opzione 2: una sola casella — nome pieno in Intero, sigla in Sigla */
+  document.getElementById("pLabelWrap").style.display = _pn.nome ? "block" : "none";
+  var _pw=document.getElementById("pPersonaWrap"); if(_pw){ var _pv=(etichetteModo()!=="strumento" && contactEligible(it.type)); _pw.style.display=_pv ? "block" : "none"; if(_pv){ var _pi=document.getElementById("pPersona"); if(_pi && document.activeElement!==_pi) _pi.value=it.persona||""; } }   /* nome di chi suona: solo se l'etichetta mostra le persone (23/12/2026) */   /* Opzione 2: una sola casella — nome pieno in Intero, sigla in Sigla */
   document.getElementById("pLblModeWrap").style.display=_pn.modo ? "block" : "none";
   var _ab=document.getElementById("pAbbr"); _ab.value=it.abbr||""; _ab.placeholder=abbrOf({type:it.type,label:it.label})||"sigla";
   var lookw=document.getElementById("pLookWrap");   /* Unifica icone: toggle Aspetto per le postazioni con illustrazione */
@@ -26668,8 +26674,23 @@ function lblText(raw, it, isPrimary){
   var mode=it.labelMode||"full";   /* default = nome INTERO (Simone 27/07): la sigla è una scelta, non il punto di partenza */
   if(mode==="hidden") return "";
   var _p=(isPrimary && isPassivo(it)) ? " · P" : "";   /* PA passiva (24/11): il segno P accanto al nome, solo sulle casse passive */
-  if(mode==="abbr") return (isPrimary ? abbrOf(it) : abbrOf({type:it.type, label:raw}))+_p;   /* il 2° strumento della postazione a 2 usa la stessa logica (sigla + numero) */
-  return raw+_p;
+  if(mode==="abbr") return etichettaConPersona((isPrimary ? abbrOf(it) : abbrOf({type:it.type, label:raw}))+_p, it, isPrimary);   /* il 2° strumento della postazione a 2 usa la stessa logica (sigla + numero) */
+  return etichettaConPersona(raw+_p, it, isPrimary);
+}
+/* ETICHETTE: STRUMENTO / PERSONA / ENTRAMBI (23/12/2026, spunto Podium 3). Un interruttore del DOCUMENTO (`state.etichette`): di serie
+   «strumento» (la chiave non c'è) = nessun nome di persona da nessuna parte, per la privacy. Con «persona» il nome di chi suona (`it.persona`,
+   scritto dall'autore) prende il posto dello strumento; con «entrambi» sta accanto («Vln I.1 · Anna»). Questa è l'UNICA funzione che
+   decide: la usano il disegno a schermo, il PDF, il PNG e il link condiviso (tutti ridisegnano la stessa scena), quindi non possono divergere.
+   Senza nome scritto resta lo strumento. Solo l'etichetta principale (la seconda di una postazione a due non ha il suo nome). */
+function etichetteModo(){ var m=state && state.etichette; return (m==="persona"||m==="entrambi") ? m : "strumento"; }
+function personaDi(it){
+  if(!it || etichetteModo()==="strumento" || !contactEligible(it.type)) return "";
+  return typeof it.persona==="string" ? it.persona.trim().slice(0,40) : "";
+}
+function etichettaConPersona(txt, it, isPrimary){
+  if(!isPrimary) return txt;
+  var p=personaDi(it); if(!p) return txt;
+  return (etichetteModo()==="persona" || !txt) ? p : txt+" \u00b7 "+p;
 }
 /* `primaDiAgire()` in testa ai due helper che salvano SUBITO: sono la porta da cui passano le
    azioni discrete del pannello (specchia, primo piano, in fondo, rotazione, spunte…), 65 usi in
@@ -26700,6 +26721,9 @@ document.getElementById("pPerChiUsa").addEventListener("click", function(){ var 
 document.getElementById("pPerChi").addEventListener("input", function(){ mutSelSoon(function(it){
   if(!PER_CHI[it.type]) return; var v=document.getElementById("pPerChi").value.slice(0,40);
   if(v.trim()) it.perChi=v; else delete it.perChi; __cabRes=null; }); });
+document.getElementById("pPersona").addEventListener("input", function(){ mutSelSoon(function(it){
+  var v=String(document.getElementById("pPersona").value||"").slice(0,40);
+  if(v.trim()) it.persona=v; else delete it.persona; }); });
 document.getElementById("pLabel").addEventListener("input", function(){ mutSelSoon(function(it){ it.label=document.getElementById("pLabel").value; delete it.nomeAuto; monNomeAutoSegue(it); }); });   /* nome scritto a mano = suo per sempre; la persona rinominata trascina le sue spie automatiche (lotto B1) */
 /* Segnalazione 68b902d9 (13/10/2026): nella Nota la barra spaziatrice non scriveva, «Fornitodallacompagnia».
    Mentre si scrive il testo va salvato COM'È: con .trim() a ogni tasto lo spazio appena battuto in fondo
@@ -41889,8 +41913,41 @@ function renderRiepilogoRapido(){
   el.innerHTML=R.map(function(r){ return '<div class="insp-row"><b>'+esc(r[0])+'</b><small>'+esc(r[1])+'</small></div>'; }).join("");
   el.style.display="block";
 }
+/* L'interruttore delle etichette (23/12/2026): compare a nulla selezionato, solo se sul palco c'è una postazione di persona */
+function renderEtichette(){
+  var el=document.getElementById("etichSec"); if(!el) return;
+  var ha=(state.items||[]).some(function(it){ return it && contactEligible(it.type); });
+  if(!ha){ el.style.display="none"; return; }
+  el.style.display="block";
+  var m=etichetteModo();
+  Array.prototype.forEach.call(document.querySelectorAll("#etichSeg button"), function(b){ var on=b.getAttribute("data-v")===m; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on?"true":"false"); });
+  var n=document.getElementById("etichNota");
+  if(n) n.textContent = m==="strumento" ? "Nessun nome di persona nel disegno, nel PDF o nel link." : "I nomi scritti compaiono anche nel PDF e nel link condiviso. Scrivili nell'elemento, sotto il nome.";
+  var o=document.getElementById("etichOrc"), nomi=false;
+  try{ nomi=m!=="strumento" && !!orcSeats.pid && (state.items||[]).some(function(it){ var r=orcSeatsFor(it); return r && r.some(function(x){ return String(x.musician_name||"").trim(); }); }); }catch(_e){}
+  if(o) o.hidden=!nomi;
+}
+function etichetteImpostaModo(v){
+  primaDiAgire();
+  if(v==="persona" || v==="entrambi") state.etichette=v; else delete state.etichette;
+  render(); save();
+}
+/* «Prendi i nomi da Orchestre»: copia nel disegno i nomi dei musicisti assegnati ai posti. È una scelta esplicita, una volta: dopo sono testo del progetto. */
+function etichettePrendiDaOrchestre(){
+  primaDiAgire(); var n=0;
+  (state.items||[]).forEach(function(it){
+    if(!it || !contactEligible(it.type)) return;
+    var r=orcSeatsFor(it); if(!r) return;
+    var w=""; r.forEach(function(x){ if(!w && String(x.musician_name||"").trim()) w=String(x.musician_name).replace(/\s+/g," ").trim().slice(0,40); });
+    if(w && it.persona!==w){ it.persona=w; n++; }
+  });
+  render(); save();
+  if(window.__toast) window.__toast(n ? n+(n===1?" nome preso da Orchestre.":" nomi presi da Orchestre.") : "Nessun nome nuovo da prendere.");
+}
+Array.prototype.forEach.call(document.querySelectorAll("#etichSeg button"), function(b){ b.addEventListener("click", function(){ etichetteImpostaModo(b.getAttribute("data-v")); }); });
+(function(){ var o=document.getElementById("etichOrc"); if(o) o.addEventListener("click", etichettePrendiDaOrchestre); })();
 function renderInspectorB(){
-  renderRiepilogoRapido();
+  renderRiepilogoRapido(); renderEtichette();
   var st=document.getElementById("statoSec"), pg=document.getElementById("progSec");
   if(!st || !pg) return;
   var hasItems=(state.items||[]).length>0;
@@ -53494,6 +53551,8 @@ function orcSeatsMarkup(){
   var out="";
   (state.items||[]).forEach(function(it){
     var rows=orcSeatsFor(it); if(!rows) return;
+    /* con le etichette «persona» o «entrambi» il nome della persona è già scritto nel disegno (23/12/2026): non si ripete sotto, si tolgono solo le righe uguali */
+    if(etichetteModo()!=="strumento"){ var _pp=personaDi(it); if(_pp) rows=rows.filter(function(r){ return String(r.musician_name||"").replace(/\s+/g," ").trim()!==_pp; }); if(!rows.length) return; }
     /* sotto il nome se il nome è sotto, sotto il disegno se il nome sta sopra lo schienale */
     var _ea=arteDi(it), y0=lblSopraDi(it) ? (_ea.y1+lblStacco(14)+12) : (lblBaseY(it, lblSizeOf(it)||14)+18);
     out+='<g class="orc-seat" transform="translate('+it.x+' '+it.y+')">';

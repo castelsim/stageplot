@@ -692,6 +692,51 @@ t("riepilogo a nulla selezionato: persone, sedie, leggii, pedane, palco; solo i 
   ok(/uiT\("riep\.musicisti",\{n:P\}\)/.test(appjs) && /uiT\("riep\.sedie"\)/.test(appjs) && /uiT\("riep\.leggii"\)/.test(appjs) && /uiT\("riep\.pedane",\{n:tp\}\)/.test(appjs) && /uiT\("riep\.palco"\)/.test(appjs), "le etichette del riepilogo passano da I18N, non sono scritte fisse");
   ok(/<div id="riepSec"/.test(leggiShell()) && !/body:not\(\.f-liste\)[^{]*#riepSec/.test(stylesCss), "e non lo nasconde nessuna funzione spenta");
 });
+t("etichette strumento / persona / entrambi: di serie solo strumento, una sola regola per schermo, PDF, PNG e link, il link non mostra mai nomi se non scelti (23/12)", () => {
+  reset();
+  const v = add("vlnpost", 300, 300), sx = add("sedia", 500, 300), b = add("batteria", 700, 300);
+  v.persona = "Anna Prova"; sx.persona = "Nome Su Sedia"; b.persona = "Bruno Prova";
+  const L = (it, prim = true) => A.lblText(prim ? it.label : it.label2, it, prim);
+  const strumento = L(v);
+  ok(strumento && !/Anna/.test(strumento), "di serie: lo strumento, nessun nome (anche con it.persona scritto)");
+  eq(A.etichetteModo(), "strumento", "modo di serie");
+  /* persona */
+  A.state.etichette = "persona";
+  eq(L(v), "Anna Prova", "persona: il nome prende il posto dello strumento");
+  eq(L(sx), A.lblText(sx.label, Object.assign({}, sx, { persona: "" }), true), "persona: una sedia non è una persona, il suo nome non compare");
+  v.persona = ""; eq(L(v), strumento, "persona senza nome scritto: resta lo strumento");
+  v.persona = "Anna Prova";
+  /* entrambi */
+  A.state.etichette = "entrambi";
+  eq(L(v), strumento + " · Anna Prova", "entrambi: strumento · persona");
+  eq(L(b), A.lblText(b.label, Object.assign({}, b, { persona: "" }), true) + " · Bruno Prova", "entrambi: anche la batteria (postazione di persona)");
+  eq(A.lblText("x", v, false), A.lblText("x", Object.assign({}, v, { persona: "" }), false), "l'etichetta secondaria non porta il nome");
+  v.labelMode = "hidden"; eq(L(v), "", "etichetta nascosta dall'autore: resta nascosta"); v.labelMode = "full";
+  v.labelMode = "abbr"; ok(/ · Anna Prova$/.test(L(v)), "sigla + persona"); v.labelMode = "full";
+  /* schermo, PDF, PNG: la STESSA scena */
+  const sceneNomi = () => [A.stageSceneSvg(null, {}), A.buildExportSvg().svgStr];
+  sceneNomi().forEach((svg) => ok(/Anna Prova/.test(svg), "con «entrambi» il nome è nel disegno (PDF e PNG)"));
+  A.state.etichette = "persona"; sceneNomi().forEach((svg) => ok(/Anna Prova/.test(svg), "con «persona» il nome c'è nel disegno"));
+  delete A.state.etichette; sceneNomi().forEach((svg) => ok(!/Anna Prova|Bruno Prova|Nome Su Sedia/.test(svg), "di serie NESSUN nome di persona né nel PDF né nel PNG"));
+  /* link condiviso: i nomi non partono nemmeno nel file se l'autore non li ha scelti */
+  const link = () => JSON.parse(A.publicShareStateJSON());
+  ok(!/Anna Prova|Bruno Prova/.test(JSON.stringify(link())), "link di serie: nessun nome di persona");
+  A.state.etichette = "entrambi";
+  ok(/Anna Prova/.test(JSON.stringify(link())) && link().etichette === "entrambi", "link con «entrambi»: nomi e modo viaggiano insieme (scelta esplicita dell'autore)");
+  A.state.etichette = "persona"; ok(/Bruno Prova/.test(JSON.stringify(link())), "link con «persona»: i nomi ci sono");
+  delete A.state.etichette; ok(!/Anna Prova/.test(JSON.stringify(link())) && A.state.items.some((i) => i.persona), "tornando a «strumento» i nomi escono dal link ma restano nel progetto privato");
+  /* normalizzazione: valori strani non passano */
+  const n = A.normalizeState({ items: [{ id: "a1", type: "vlnpost", x: 0, y: 0, label: "V", persona: "  Zeta   Prova  " }, { id: "a2", type: "vlnpost", x: 9, y: 9, label: "V", persona: { x: 1 } }, { id: "a3", type: "vlnpost", x: 20, y: 20, label: "V", persona: "k".repeat(100) }], etichette: "tutti" });
+  eq(n.etichette, undefined, "modo sconosciuto = di serie");
+  eq(n.items[0].persona, "Zeta Prova", "spazi normalizzati"); eq(n.items[1].persona, undefined, "non-testo scartato"); eq(n.items[2].persona.length, 40, "tetto di 40 caratteri");
+  eq(A.normalizeState({ items: [], etichette: "entrambi" }).etichette, "entrambi", "«entrambi» sopravvive al salvataggio");
+  /* interfaccia: interruttore, campo, campo documento (vale per tutte le scene) */
+  const html = leggiShell();
+  ok(/id="etichSeg"[^>]*>(?:<button[^>]*data-v="(strumento|persona|entrambi)"[^>]*>[^<]*<\/button>){3}/.test(html), "tre scelte: Strumento, Persona, Entrambi");
+  ok(/id="pPersona"[^>]*maxlength="40"/.test(html), "campo «Nome di chi suona»");
+  ok(/var CAMPI_DOCUMENTO=\["etichette",/.test(appjs), "è un campo del documento: vale per tutte le scene");
+  eq((appjs.match(/function etichettaConPersona\(/g) || []).length, 1, "una funzione sola decide");
+});
 t("arpa: nasce col leggio (regola di Simone del 20/10) e il cartiglio conta i leggii di arpa, piani e percussioni", () => {
   reset();
   const a = add("arpa", 300, 300);
