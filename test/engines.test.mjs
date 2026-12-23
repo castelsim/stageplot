@@ -41984,7 +41984,8 @@ t("Bug iPhone 17/12 sera: barra «Progetto bloccato» sotto le finestre, menu �
   const z = (id) => { const m = new RegExp(id + " \\{ position: fixed;[^}]*?z-index: (\\d+)").exec(stylesCss); return m ? +m[1] : NaN; };
   const zBar = z("#lockBar");
   ok(zBar > 31 && zBar < 50, "#lockBar: sopra il pannello dell'editor (#mPeek 31) e SOTTO ogni finestra (.modal 50, «I tuoi progetti» 200): z=" + zBar);
-  ok(/body:has\(#cloudModal\[style\*="flex"\]\) #lockBar, body\.cl-open #lockBar \{ display: none; \}/.test(stylesCss), "la barra sparisce mentre «I tuoi progetti» o la channel list sono aperte");
+  /* A6-05 (23/12): la regola è in due, perché un :has() sconosciuto invalida tutto l'elenco: :has() per i browser nuovi, classi messe dal JS per tutti */
+  ok(/body:has\(#cloudModal\[style\*="flex"\]\) #lockBar \{ display: none; \}/.test(stylesCss) && /body\.cl-open #lockBar, body\.cloud-aperto #lockBar \{ display: none; \}/.test(stylesCss), "la barra sparisce mentre «I tuoi progetti» o la channel list sono aperte");
   ok(/\.cloudMenu\{position:fixed;z-index:330;max-height:calc\(100vh - 16px\);max-height:calc\(100dvh - 16px\);overflow-y:auto/.test(stylesCss), "il menu ⋯ non esce dallo schermo: max-height + scorrimento interno");
   ok(/if\(top\+mh>vh-8\) top=Math\.max\(8, vh-8-mh\);/.test(appjs), "né sotto né sopra ci sta: il menu si appoggia al bordo basso");
   ok(/\.cloudSelBtn\{border:none;background:none;/.test(stylesCss), "«Seleziona» è un comando (link), non una pillola di filtro");
@@ -51451,7 +51452,60 @@ t("llms.txt: il numero di modelli verificati è quello del catalogo (come la fas
     const riga = tp.split("\n").find((r) => /if\(!sb\)\{ bodyEl\.innerHTML=/.test(r)); ok(riga, "ramo !sb di renderModal non trovato");
     ok(/Safari 14/.test(riga) && /Edge 85/.test(riga) && /Firefox 79/.test(riga), "i minimi dell'accesso (Safari 14, Chrome o Edge 85, Firefox 79) devono stare nel pannello");
     ok(/connessione/.test(riga) && /browser è troppo vecchio/.test(riga), "il pannello deve nominare entrambe le cause");
-    ok(/Questo link richiede un browser più recente \(Safari 14, Chrome 85 o Firefox 79/.test(tp), "il link condiviso senza modulo di accesso deve spiegare il perché");
+    /* rilettura 377 (difetto 2): il link condiviso nomina anche la connessione, come il pannello; mai la colpa solo al browser */
+    const msg = (tp.match(/viewerFailed\("(Non è stato possibile caricare il modulo di accesso[^"]*)"\)/) || [])[1];
+    ok(msg, "il link condiviso senza modulo di accesso deve usare il messaggio nuovo (connessione + browser)");
+    ok(/connessione/.test(msg) && /browser è troppo vecchio/.test(msg), "il messaggio del link deve nominare entrambe le cause");
+    ok(/Safari 14, Chrome 85 o Firefox 79/.test(msg), "il messaggio del link deve dire i minimi veri");
+    ok(!/Questo link richiede un browser più recente/.test(tp), "la formulazione che dava la colpa solo al browser non deve tornare");
+  });
+  t("A6-01 (rilettura 377, difetto 1): la chiusura dell'avviso è × (U+00D7), non ✕ (U+2715: su Safari iOS è un riquadro con «?»)", () => {
+    const g = guardia(); ok(g, "script mancante");
+    ok(!/\\u2715|\u2715|\\u2716|\u2716/.test(g), "l'avviso non deve usare U+2715/U+2716: nel font di sistema di Safari iOS non esistono");
+    ok(/textContent="\\u00d7"/i.test(g), "il tasto di chiusura dell'avviso deve scrivere \\u00d7");
+  });
+  /* A6-04/05: si simula un browser vecchio togliendo dal CSS ciò che non capisce, come fa lui */
+  const regoleCss = () => [...stylesCss.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].trim(), dich: m[2].split(";").map((d) => d.trim()).filter(Boolean) }));
+  const baseSel = (s) => s.replace(/\[[^\]]*\]/g, "").trim();
+  const listaTop = (s) => { const o = []; let d = 0, c = ""; for (const ch of s) { if (ch === "(" || ch === "[") d++; if (ch === ")" || ch === "]") d--; if (ch === "," && !d) { o.push(c.trim()); c = ""; } else c += ch; } o.push(c.trim()); return o; };
+  t("A6-04: tolto ogni color-mix(), ogni sfondo resta definito (Safari < 16.2, Chrome < 111, Firefox < 113 scartano la dichiarazione)", () => {
+    const R = regoleCss(), senza = [];
+    for (const r of R) for (const d of r.dich) {
+      if (!/color-mix\(/.test(d) || /color-mix\(.*,\s*transparent\s*\)/.test(d)) continue;   /* mescolato con «trasparente»: senza la regola resta trasparente, uguale */
+      const prop = d.slice(0, d.indexOf(":")).trim();
+      const c = R.filter((x) => x.sel === r.sel || x.sel === baseSel(r.sel)).some((x) => x.dich.some((y) => !/color-mix\(/.test(y) && y.slice(0, y.indexOf(":")).trim() === prop));
+      if (!c) senza.push(r.sel + " { " + prop + " }");
+    }
+    eq(senza, [], "color-mix senza colore di ripiego: su un browser vecchio resta senza sfondo (le bande si sovrappongono al disegno)");
+  });
+  t("A6-04: ogni color-mix() sta dentro un @supports che lo nomina (un ripiego scritto prima NON basta: con var() dentro la dichiarazione diventa «unset», sfondo trasparente)", () => {
+    const css = stylesCss.replace(/\/\*[\s\S]*?\*\//g, ""), pila = [], fuori = []; let testa = "";
+    for (let i = 0; i < css.length; i++) {
+      const c = css[i];
+      if (c === "{") { pila.push(testa.trim()); testa = ""; } else if (c === "}") { pila.pop(); testa = ""; } else if (c === ";") testa = ""; else testa += c;
+      if (css.startsWith("color-mix(", i) && pila.length && !pila.some((h) => /^@supports/.test(h) && /color-mix\(/.test(h)) && !/^[^;{}]*color-mix\([^;{}]*,\s*transparent\s*\)/.test(css.slice(css.lastIndexOf(";", i) + 1, css.indexOf(";", i) < 0 ? undefined : css.indexOf(";", i)).trim())) fuori.push(pila[pila.length - 1] + " … " + css.slice(i, i + 40));
+    }
+    eq(fuori, [], "color-mix fuori da @supports (color-mix(...))");
+  });
+  t("A6-05: una lista di selettori non mescola :has() e selettori normali (un :has() sconosciuto invalida TUTTA la regola, anche il selettore buono)", () => {
+    const mix = [];
+    for (const r of regoleCss()) { if (/^@/.test(r.sel)) continue; const l = listaTop(r.sel), h = l.filter((x) => /:has\(/.test(x)); if (h.length && h.length < l.length) mix.push(r.sel); }
+    eq(mix, [], "separare in due regole: una col :has(), una senza");
+  });
+  t("A6-05: i tre comportamenti che dipendevano da :has() hanno anche la classe messa dal JS (barra «bloccato» sotto «I tuoi progetti», dock durante il trascinamento, avviso sopra le finestre)", () => {
+    const tp = readFileSync(join(root, "index.template.html"), "utf8"), R = regoleCss();
+    const ha = (sel, prop, val) => R.some((r) => listaTop(r.sel).includes(sel) && r.dich.some((d) => d.replace(/\s+/g, "").startsWith(prop + ":" + val)));
+    ok(ha("body.cloud-aperto #lockBar", "display", "none"), "manca body.cloud-aperto #lockBar{display:none}");
+    ok(ha("body.cl-open #lockBar", "display", "none"), "body.cl-open #lockBar{display:none} deve restare, ma in una regola senza :has()");
+    ok(ha("body.svg-drag #mDock", "transform", "translateY(120%)"), "manca body.svg-drag #mDock{transform:…}");
+    ok(ha("body.modal-aperta #cloudToast", "top", "calc(12px"), "manca body.modal-aperta #cloudToast{top:…}");
+    ok(/classList\.toggle\("cloud-aperto"/.test(tp) && /classList\.toggle\("modal-aperta"/.test(tp), "onOpen/onClose delle finestre devono mettere cloud-aperto e modal-aperta");
+    ok(/classList\.toggle\("svg-drag"/.test(tp), "il trascinamento sul palco deve mettere svg-drag su body");
+  });
+  t("A6-06: il flex gap non ha ripiego perché il minimo garantito (guida) è Safari ≥ 14.1; se il minimo scendesse, il ripiego va scritto", () => {
+    const g = readFileSync(join(root, "guida/index.html"), "utf8");
+    const v = g.match(/Safari (\d+(?:\.\d+)?) o più recente \(iPhone/); ok(v, "la guida non dichiara il Safari garantito");
+    ok(parseFloat(v[1]) >= 14.1, "Safari " + v[1] + " garantito: sotto la 14.1 il gap dei flex non c'è, servono i margini di ripiego (A6-06)");
   });
   t("A6-01: la guida dichiara i browser supportati (e il README)", () => {
     const g = readFileSync(join(root, "guida/index.html"), "utf8");
