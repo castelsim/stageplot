@@ -768,6 +768,7 @@ t("I miei modelli: salva palco e organico senza dati dell'evento, copia profonda
   ok(/window\.openNewDialog=function\(\)\{ var l=riempiMiei\(\); if\(modelliAttivi\(\) \|\| l\.length\) window\.openModelPicker\(\)/.test(appjs), "Nuovo mostra la finestra se ci sono modelli personali");
   ok(/fnEntry\("Salva come mio modello"/.test(appjs), "voce nel menu");
   ok(/beginNewDocument\(modelloMioNuovoStato\(m\)/.test(appjs), "il progetto nuovo passa dal punto unico (funzioni avanzate spente, M-118)");
+});
 t("etichette strumento / persona / entrambi: di serie solo strumento, una sola regola per schermo, PDF, PNG e link, il link non mostra mai nomi se non scelti (23/12)", () => {
   reset();
   const v = add("vlnpost", 300, 300), sx = add("sedia", 500, 300), b = add("batteria", 700, 300);
