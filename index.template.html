@@ -9306,7 +9306,7 @@ var RECUPERO_NOME="Lavoro non salvato (scheda in conflitto)";
 function recuperoConflittoSalva(){
   if(!window.__localConflict || paloTemporaneoAttivo()) return false;
   var fatto=false;
-  try{ fatto=saveVersion(RECUPERO_NOME,true,"conflitto")===true; }catch(e2){ return false; }
+  try{ fatto=saveVersion(RECUPERO_NOME,true,"conflitto",{soloCloud:true})===true; }catch(e2){ return false; }
   if(!fatto) return false;
   try{   /* il punto nuovo è in testa; i vecchi con lo stesso nome si tolgono DOPO (se il salvataggio fallisce non si perde niente) */
     var vs=loadVersions().filter(function(v,i){ return i===0 || !(v && v.tipo==="conflitto" && v.name===RECUPERO_NOME); });
@@ -43363,7 +43363,7 @@ function venueRefForVersion(sig){
   try{ if(!localStorage.getItem(staged.key)) return null; }catch(_venueReadErr){ return null; }
   return {sig:sig,key:staged.key};
 }
-function saveVersion(name,includeImages,tipo){
+function saveVersion(name,includeImages,tipo,opz){
   if(paloTemporaneoAttivo()) return false;   /* editor «Crea elemento» aperto: lo stato vivo è il palco temporaneo: nessun punto di ripristino */
   var vs=loadVersions();
   var C=window.__cloud, cid=(C&&typeof C.currentId==="function")?(C.currentId()||null):(window.__bootCloudId||null);
@@ -43379,6 +43379,10 @@ function saveVersion(name,includeImages,tipo){
      con una planimetria da 8,3 MB già in archivio il punto di recupero ne pretendeva una SECONDA
      copia, la quota la rifiutava e restava impossibile aprire qualsiasi progetto. */
   if(ref){ row.data=docToJSON(); row.venueSig=ref.sig; row.venueKey=ref.key; }
+  /* `soloCloud` (23/12/2026): la planimetria è già nel progetto ONLINE (stessa firma di quella letta dal cloud) e qui non entra (oltre la quota del
+     browser): il punto riferisce quella del cloud invece di copiarla. Senza questo, il punto di un conflitto tra schede non si scriveva e il lavoro
+     fatto dopo il conflitto si perdeva. Si ripristina solo dove quella planimetria è quella aperta (restoreVersion). */
+  else if(opz&&opz.soloCloud&&sig&&cid&&typeof window.__bootCloudImgSig==="string"&&window.__bootCloudImgSig===sig){ row.data=docToJSON(); row.venueCloudSig=sig; }
   else if(includeImages||foreignDoc()) row.data=docToJSONFull();
   else if(sig) return false;   /* planimetria non referenziabile: non salvare una versione monca */
   else row.data=docToJSON();
@@ -43431,6 +43435,12 @@ function restoreVersion(idx){
       if(!versionVenue || venueImageBundleSig(versionVenue)!==vs[idx].venueSig) throw new Error("Version venue mismatch");
     }
     var C=window.__cloud, current=(C&&C.currentId)?(C.currentId()||null):(window.__bootCloudId||null);
+    /* punto con la planimetria «solo nel cloud» (`venueCloudSig`): si ripristina soltanto nel suo progetto online e con quella stessa planimetria aperta */
+    if(vs[idx].venueCloudSig && !(vs[idx].cloudId && current && vs[idx].cloudId===current && venueImageBundleSig()===vs[idx].venueCloudSig)){
+      if(window.__toast) window.__toast("La planimetria di questo punto è nel progetto online: apri prima quel progetto, poi ripristina.",true);
+      return false;
+    }
+    var venueCloud=vs[idx].venueCloudSig ? venueImageBundle() : null;   /* la planimetria aperta (è quella del punto): activatePreparedProject azzera la cache, qui si rimette */
     /* Anche gli snapshot legacy piatti attraversano il confine documento. Un record storico senza project ID
        non deve ereditare l'aggancio cloud corrente e sovrascrivere un progetto diverso al prossimo autosave. */
     var sameCloud=!!(vs[idx].cloudId && current && vs[idx].cloudId===current);
@@ -43439,6 +43449,7 @@ function restoreVersion(idx){
       if(sameCloud) unisciChiaviCondivisione(prepared.extra, DOC_EXTRA);   /* link fisso (25/11): tornare indietro non spegne i link già mandati */
       activatePreparedProject(prepared,{keepCloud:sameCloud,persist:false,autosave:false});
       if(versionVenue) replaceVenueImageBundle(versionVenue);
+      else if(venueCloud) replaceVenueImageBundle(venueCloud);
       reattachVenueImg(state,activeVar); resetHistory(); save();
       render();
     });
@@ -56149,11 +56160,18 @@ function maybeAskStageSize(explicit){
       }, function(){});
   }
 
-  function openProject(id, dopo){   /* `dopo`: azione da fare a progetto aperto (lotto 1: «nuova versione» da Duplica…); se l'apertura è annullata non parte */
+  /* Il documento aperto non ha niente da perdere: è un progetto ONLINE, senza modifiche in sospeso, senza conflitto né blocchi, con la sua planimetria
+     al sicuro nel cloud. Sostituirlo non toglie lavoro a nessuno (23/12/2026: serve all'apertura da link). */
+  function documentoAlSicuro(){
+    return !!(cloudCurrentId && !_cloudDirty && !window.__bootCloudPending && !(window.__cloudNeedsFlush && window.__cloudNeedsFlush())
+      && !window.__localConflict && !window.__docLoadBlocked && !window.__bootVenueUnavailable && !(cestinoDocAttivo && cestinoDocAttivo()));
+  }
+  function openProject(id, dopo, daLink){   /* `dopo`: azione da fare a progetto aperto (lotto 1: «nuova versione» da Duplica…); se l'apertura è annullata non parte. `daLink`: aperto da /app/?p=<uuid> (scelta esplicita di chi ha cliccato il link) */
     if(!sb || !cloudUser) return;
     window.__orcApertura=false;   /* da qui in poi la guardia della richiesta del palco non serve: il progetto si apre (o dà errore) */
     if(paloTemporaneoAttivo()) return custEditorAvvisa();   /* editor «Crea elemento» aperto: prima si chiude */
     var request=++cloudOpenSeq, requestUser=cloudUser.id, requestAuth=authGeneration;
+    var senzaDomanda=(daLink===true && documentoAlSicuro());   /* deciso ORA: se il documento aveva lavoro in sospeso (poi portato online dal salvataggio qui sotto) la domanda resta */
     function fetchAndOpen(){
       if(request!==cloudOpenSeq || !authStill(requestUser,requestAuth)) return;
       var sourceEpoch=window.__docEpoch||0;
@@ -56169,7 +56187,7 @@ function maybeAskStageSize(explicit){
         catch(e){ toast("Il progetto salvato non è valido.", true); return; }
         guardDocumentReplacement({reason:"aprire un altro progetto",title:"Aprire «"+String(r.data.title||"progetto").slice(0,120)+"»?",
           message:"Il progetto corrente avrà un punto di recupero e verrà salvato prima di essere sostituito.",
-          confirmText:"Apri progetto"},function(){
+          confirmText:"Apri progetto", skipConfirm:(senzaDomanda && documentoAlSicuro())},function(){   /* da link e senza lavoro da proteggere: niente domanda, il link è il sì */
           if(request!==cloudOpenSeq || !authStill(requestUser,requestAuth)) return;
           try{
             activatePreparedProject(prepared,{autosave:false});   /* commit soltanto dopo validazione, recovery e flush */
@@ -57213,7 +57231,7 @@ function maybeAskStageSize(explicit){
       if(accessoAppenaFatto && cloudUser && !loginTracked){ loginTracked=true; window.__sendEvent({event:"login_success",props:accessoDaProps()}); }
       updateBtn();
       if(orcOpen){
-        if(cloudUser){ try{ sessionStorage.removeItem("orcOpenProject"); }catch(e){} var _oid=orcOpen; orcOpen=null; openProject(_oid); return; }
+        if(cloudUser){ try{ sessionStorage.removeItem("orcOpenProject"); }catch(e){} var _oid=orcOpen; orcOpen=null; openProject(_oid,null,true); return; }
         try{ sessionStorage.setItem("orcOpenProject", orcOpen); }catch(e){}
         openModal();
       }
@@ -57240,7 +57258,7 @@ function maybeAskStageSize(explicit){
       window.__flushEvents();
       if(cloudUser && !cloudCurrentId && window.__bootCloudId) cloudCurrentId=window.__bootCloudId;   /* riaggancio dopo un re-login nella stessa sessione */
       if(cloudUser && window.__invitoAccesso) chiudiInvitoAccesso();   /* accesso fatto (anche da un'altra scheda): l'invito non serve più */
-      if(cloudUser && orcOpen){ var _oid2=orcOpen; orcOpen=null; try{ sessionStorage.removeItem("orcOpenProject"); }catch(e){} openProject(_oid2); }
+      if(cloudUser && orcOpen){ var _oid2=orcOpen; orcOpen=null; try{ sessionStorage.removeItem("orcOpenProject"); }catch(e){} openProject(_oid2,null,true); }
       orcSeatsSync();
       updateBtn();
       if(window.renderAccountBtn) window.renderAccountBtn();   /* header A′: avatar + chip stato */
