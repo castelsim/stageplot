@@ -51502,6 +51502,52 @@ t("llms.txt: il numero di modelli verificati è quello del catalogo (come la fas
     ok(/classList\.toggle\("cloud-aperto"/.test(tp) && /classList\.toggle\("modal-aperta"/.test(tp), "onOpen/onClose delle finestre devono mettere cloud-aperto e modal-aperta");
     ok(/classList\.toggle\("svg-drag"/.test(tp), "il trascinamento sul palco deve mettere svg-drag su body");
   });
+  /* ── Guardie in CI per le classi su body e per Esc → riapri (23/12/2026, rilettura PR 379: M10-M12 le prendeva solo il banco browser fuori CI) ── */
+  const corpoFunzione = (src, nome) => {   /* testo tra le graffe della funzione `nome` (parentesi bilanciate, stringhe e commenti inclusi: nelle funzioni provate non ne hanno di sbilanciate) */
+    const i = src.indexOf("function " + nome + "("); if (i < 0) return null;
+    const a = src.indexOf("{", src.indexOf(")", i)); let d = 0;
+    for (let k = a; k < src.length; k++) { if (src[k] === "{") d++; else if (src[k] === "}" && --d === 0) return src.slice(a + 1, k); }
+    return null;
+  };
+  const guardiaFinestre = () => { const tp = readFileSync(join(root, "index.template.html"), "utf8"), i = tp.indexOf("var MODAL_SEL=", tp.indexOf("function isVisible(m)") - 4000); ok(i > 0, "blocco a11y delle finestre non trovato"); return tp.slice(i, tp.indexOf("window.__a11yModal=sorveglia;", i)); };
+  t("A6-05 (guardia): onOpen e onClose delle finestre chiamano segnaFinestre() (senza, cloud-aperto/modal-aperta restano appese e la barra «bloccato» non torna)", () => {
+    const g = guardiaFinestre();
+    for (const f of ["onOpen", "onClose"]) { const c = corpoFunzione(g, f); ok(c, f + " non trovata"); ok(/\bsegnaFinestre\(\)/.test(c), f + " deve chiamare segnaFinestre()"); }
+  });
+  t("A6-05 (guardia): segnaFinestre accende cloud-aperto solo con #cloudModal in pila e modal-aperta solo con una .modal, e le spegne a pila vuota", () => {
+    const g = guardiaFinestre(), c = corpoFunzione(g, "segnaFinestre"); ok(c, "segnaFinestre non trovata");
+    const prova = (pila) => { const cl = new Set(); const document = { body: { classList: { toggle: (n, f) => { f ? cl.add(n) : cl.delete(n); } } } };
+      vm.runInNewContext("(function(openStack){" + c + "})", { document })(pila); return [...cl].sort(); };
+    const fin = (id, classi) => ({ id, classList: { contains: (n) => classi.includes(n) } });
+    eq(prova([]), [], "pila vuota: nessuna classe");
+    eq(prova([fin("cloudModal", [])]), ["cloud-aperto"], "«I tuoi progetti» aperta");
+    eq(prova([fin("x", ["modal"])]), ["modal-aperta"], "una .modal aperta");
+    eq(prova([fin("cloudModal", []), fin("y", ["modal"])]), ["cloud-aperto", "modal-aperta"], "tutte e due");
+    eq(prova([fin("clDlg", []), fin("learn", [])]), [], "channel list e guida non sono né cloudModal né .modal");
+  });
+  t("A6-05 (guardia): svg-drag segue SOLO la classe dragging di #svg (osservatore sempre acceso = dock nascosto per sempre)", () => {
+    const tp = readFileSync(join(root, "index.template.html"), "utf8"), riga = tp.split("\n").find((r) => /toggle\("svg-drag"/.test(r)); ok(riga, "osservatore di svg-drag non trovato");
+    ok(/attributeFilter:\["class"\]/.test(riga), "deve osservare solo l'attributo class di #svg");
+    const cl = new Set(); let cb = null, dragging = false;
+    const ctx = { svg: { classList: { contains: (n) => n === "dragging" && dragging } }, window: { MutationObserver: true },
+      MutationObserver: function (f) { cb = f; this.observe = () => {}; }, document: { body: { classList: { toggle: (n, f) => { f ? cl.add(n) : cl.delete(n); } } } } };
+    vm.runInNewContext(riga.replace(/window\.MutationObserver/, "window.MutationObserver"), ctx); ok(cb, "l'osservatore non è stato creato");
+    cb(); eq([...cl], [], "senza dragging su #svg, niente svg-drag");
+    dragging = true; cb(); eq([...cl], ["svg-drag"], "con dragging su #svg, svg-drag");
+    dragging = false; cb(); eq([...cl], [], "finito il trascinamento, svg-drag si spegne");
+  });
+  /* Esc → riapri: la finestra chiusa con Esc (hidden=true) deve potersi riaprire. Le finestre che si aprono con style.display
+     devono togliere anche hidden (difetto preesistente dal 06/08 su «I tuoi progetti» e sulla rubrica, corretto il 23/12/2026).
+     Il comportamento vero lo prova test/e2e-browser-vecchi/esc-riapri.mjs (fuori CI); qui la guardia statica. */
+  t("Esc → riapri: ogni finestra in ESC_MODALS è classificata, e chi si apre con style.display toglie anche hidden", () => {
+    const tp = readFileSync(join(root, "index.template.html"), "utf8");
+    const elenco = JSON.parse(tp.match(/var ESC_MODALS=(\[[^\]]*\])/)[1]);
+    const PER_HIDDEN = { prodModal: /m\.hidden=false;\s*var dp=/, learn: /panel\.hidden=false;/, clDlg: /dlg\.hidden=!clOpen;/, csvPicker: /getElementById\("csvPicker"\); if\(m\) m\.hidden=false/ };
+    const PER_STILE = { cloudModal: /function openModal\(\)\{ if\(!modalEl\) return; modalEl\.hidden=false; modalEl\.style\.display="flex";/, rubModal: /ov\.hidden=false; ov\.style\.display="flex"; rubPaintRows\(\);/ };
+    const noti = Object.keys(PER_HIDDEN).concat(Object.keys(PER_STILE));
+    eq(elenco.slice().sort(), noti.slice().sort(), "una finestra nuova in ESC_MODALS va classificata qui: si apre con hidden (PER_HIDDEN) o con style.display (PER_STILE, e allora l'apertura deve togliere anche hidden)");
+    for (const [id, re] of Object.entries(Object.assign({}, PER_HIDDEN, PER_STILE))) ok(re.test(tp), id + ": l'apertura non rimette hidden=false come deve (dopo Esc la finestra non si riaprirebbe)");
+  });
   t("A6-06: il flex gap non ha ripiego perché il minimo garantito (guida) è Safari ≥ 14.1; se il minimo scendesse, il ripiego va scritto", () => {
     const g = readFileSync(join(root, "guida/index.html"), "utf8");
     const v = g.match(/Safari (\d+(?:\.\d+)?) o più recente \(iPhone/); ok(v, "la guida non dichiara il Safari garantito");

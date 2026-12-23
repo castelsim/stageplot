@@ -50145,7 +50145,7 @@ window.__openRubricaModal=function(){
        rubrica e finisce sulla pagina coperta dall'overlay, ed Esc non la chiude (25/08). */
     if(typeof window.__a11yModal==="function") window.__a11yModal(ov);
   }
-  ov.style.display="flex"; rubPaintRows();
+  ov.hidden=false; ov.style.display="flex"; rubPaintRows();   /* Esc la chiude con hidden=true: senza toglierlo la rubrica non si riaprirebbe (23/12/2026) */
 };
 /* ===== COLLEGA UN AGENTE: la finestra (21/12/2026) ===== genera, copia, elenca e revoca le chiavi dell'agente (server MCP). */
 window.__openAgenteModal=function(){
@@ -54166,7 +54166,10 @@ function maybeAskStageSize(explicit){
     });
   }
   function modalOpen(){ return modalEl && modalEl.style.display!=="none"; }
-  function openModal(){ if(!modalEl) return; modalEl.style.display="flex"; renderModal(); if(cloudUser) loadProjects(); }
+  /* Esc su «I tuoi progetti» (escCloseTopModal) mette hidden=true, e [hidden]{display:none!important} vince su style.display:
+  chi riapriva rimetteva solo il display e la finestra non tornava più fino al ricaricamento (preesistente dal 06/08, corretto il 23/12/2026):
+  chi apre per style.display toglie anche hidden. */
+  function openModal(){ if(!modalEl) return; modalEl.hidden=false; modalEl.style.display="flex"; renderModal(); if(cloudUser) loadProjects(); }
   function closeModal(){ cloudCerca=""; cloudFiltro=""; if(modalEl) modalEl.style.display="none"; cloudSel=null; var pv=document.getElementById("cloudPrev"); if(pv) pv.hidden=true; }
 
   /* Lotto 1: due filtri, «Tutti» e «Prove e bozze». Compaiono solo se c'è almeno una prova o una bozza (o il filtro è acceso). */
