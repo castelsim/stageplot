@@ -176,9 +176,14 @@ for (const autore of ["aperto", "chiuso"]) for (const chi of ["spento", "acceso"
   const A2 = AF[autore];
   const etichetta = "autore " + autore.toUpperCase() + " · chi guarda con le funzioni " + chi;
   const { ctx, p } = await vista(VISTE.pc, { dati: A2.doc, funzChi: chi });
-  const s0 = await p.evaluate(() => ({ fListe: document.body.classList.contains("f-liste"), cabOn: state.cab && state.cab.on === true, linkProg: window.__linkProgetto === true, schede: Array.from(document.querySelectorAll("#viewToggle button[data-vt]")).map((x) => x.getAttribute("data-vt")) }));
+  const s0 = await p.evaluate(() => ({ fListe: document.body.classList.contains("f-liste"), cabOn: state.cab && state.cab.on === true, linkProg: window.__linkProgetto === true, schede: Array.from(document.querySelectorAll("#viewToggle button[data-vt]")).map((x) => x.getAttribute("data-vt")), datiCavi: (cablingMarkup() + netMarkup() + elecMarkup() + monDigMarkup()).length > 0, overlay: (document.getElementById("layOverlay") || {}).innerHTML || "" }));
   ok(s0.fListe === (chi === "acceso"), etichetta + ": il browser di chi guarda è davvero com'è dichiarato");
   ok(s0.linkProg && s0.cabOn, etichetta + ": nella vista i motori NON si spengono (cablaggio come l'ha lasciato l'autore)");
+  /* IL PALCO DEL LINK (rilettura PR #391, 23/12/2026): cavi, rete, corrente e P.M. disegnati solo se l'autore ha «Connessioni» aperta, come nel suo editor
+     (connessioniVisibili). La vista non spegne più i motori: senza questo controllo un progetto CHIUSO con cab.on nei dati li mostrava a tutti (M-118). */
+  const caviSulPalco = /class="(cabgrp|cab-home|cab-inlayer|cab-retlayer)"/.test(s0.overlay);
+  ok(s0.datiCavi, etichetta + ": nei dati il cablaggio c'è (la prova ha senso)");
+  ok(caviSulPalco === (autore === "aperto"), etichetta + ": cavi e corrente sul palco del link " + (autore === "aperto" ? "SÌ" : "NO") + " (disegnati: " + caviSulPalco + ")");
   ok(s0.schede.includes("inputlist") === (autore === "aperto") && s0.schede.includes("monitorlist") === (autore === "aperto"), etichetta + ": le schede Channel list e Monitor list ci sono solo se l'autore ha aperto (" + s0.schede + ")");
   const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 60000 }), p.click("#viewPdf")]);
   const f = join(TMP, "link-" + autore + "-" + chi + ".pdf"); await dl.saveAs(f);

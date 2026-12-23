@@ -34201,6 +34201,28 @@ t("Connessioni spenta: il telefono obbedisce come il computer (18/12/2026); il l
   eq(conFunz(false, {}, () => A.connessioniVisibili()), false, "computer, spenta: non visibili");
   eq(conFunz(true, {}, () => A.connessioniVisibili()), true, "computer, accesa: visibili");
 });
+t("link PROGETTO: cavi e corrente sul palco seguono «Connessioni» dell'AUTORE nel documento, non chi guarda (rilettura PR #391, 23/12/2026, M-118)", () => {
+  /* la vista da link non spegne più i motori (importProject con `vista`): senza questa regola un progetto CHIUSO con cab.on nei dati mostrava a tutti cavi, distro e kW */
+  try {
+    for (const autoreConn of [true, false]) for (const guardaConn of [true, false]) for (const mobile of [false, true]) {
+      palcoConCavi(); A.__linkProgetto = true;
+      if (autoreConn) A.state.funzioniAutore = { conn: true }; else A.state.funzioniAutore = { liste: true, esporta: true };   /* chiuso = Connessioni non aperta, anche con le liste aperte */
+      const chi = "autore " + (autoreConn ? "Connessioni APERTA" : "Connessioni chiusa") + " · chi guarda " + (guardaConn ? "acceso" : "spento") + (mobile ? " · telefono" : "");
+      eq(conFunz(guardaConn, { viewmode: true, mobile }, () => A.connessioniVisibili()), autoreConn, "connessioniVisibili: " + chi);
+      const m = conFunz(guardaConn, { viewmode: true, mobile }, () => A.sceneMarkup());
+      ["cab-line", "elec-line", "elec-badge"].forEach((c) => eq(m.indexOf(c) >= 0, autoreConn, "«" + c + "» sul palco del link: " + chi));
+      ok(m.indexOf('id="layItems"') > 0, "gli elementi restano disegnati: " + chi);
+    }
+    /* progetto vecchio senza campo, nel link: chiuso */
+    palcoConCavi(); A.__linkProgetto = true; delete A.state.funzioniAutore;
+    eq(conFunz(true, { viewmode: true }, () => A.connessioniVisibili()), false, "progetto vecchio senza campo: nessun cavo nel link, anche a chi ha le funzioni accese");
+    /* la CONSULENZA (viewmode senza __linkProgetto) e l'export restano come prima */
+    A.__linkProgetto = false;
+    eq(conFunz(false, { viewmode: true }, () => A.connessioniVisibili()), true, "consulenza in sola lettura: come prima");
+    A.__linkProgetto = true;
+    eq(conFunz(false, { viewmode: true }, () => A.connessioniVisibili(true)), true, "export (PNG/PDF): come prima, li decide chi esporta");
+  } finally { A.__linkProgetto = false; delete A.state.funzioniAutore; }
+});
 t("Connessioni spenta: i cavi coassiali RF spariscono, i coni di copertura restano", () => {
   palcoConCavi();
   add("rxrf", 500, 300); add("rfant", 200, 150);

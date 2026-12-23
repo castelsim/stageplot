@@ -25550,10 +25550,12 @@ function rfMarkup(esporta){
    - il telefono (isMobile) obbedisce alla preferenza come il computer (18/12/2026, Simone dall'iPhone: cavi, distro e kW
      nel Saggio bambini «e io utente non le ho lavorate»): le funzioni avanzate spente = niente cablaggio disegnato, anche sul telefono;
    - il link condiviso in sola lettura (`viewmode`) mostra i cavi che l'autore ha voluto mostrare: chi guarda non
-     ha niente da accendere. */
+     ha niente da accendere. Nel link PROGETTO (`__linkProgetto`, dal 23/12/2026 la vista non spegne più i motori) li decide
+     «Connessioni» dell'AUTORE scritta nel documento (funzDelDocumento): un progetto chiuso con cab.on nei dati non li mostra a
+     nessuno, come nel suo editor (M-118; rilettura PR #391). La consulenza resta com'era. */
 function connessioniVisibili(esporta){
   if(esporta || window.__cabStatic) return true;
-  if(document.body.classList.contains("viewmode")) return true;
+  if(document.body.classList.contains("viewmode")) return window.__linkProgetto===true ? funzDelDocumento("conn") : true;
   return funzOn("conn");
 }
 function overlayLayerMarkup(esporta){
