@@ -44117,7 +44117,7 @@ t("Versioni L1 · punti di ripristino: niente parola «versione» nelle scritte 
   const visibile = sv.replace(/\/\*[\s\S]*?\*\//g, "").replace(/saveVersion|loadVersions|deleteVersion|toggleVersionEdit|renderVersionPanel|VER_KEY|venueImageBundleSig|venueRefForVersion|versionPanel|ripristinare una versione|Versione non|versioni\.|\bversion\b/g, "");
   ok(!/Versione\b|versione salvat|versioni salvat|Nessuna versione/.test(visibile.replace(/Versione non valida/g, "")), "il pannello e i messaggi non dicono più «versione»");
   ok(/name:name\|\|'Punto di ripristino'/.test(sv) && /Nessun punto di ripristino\./.test(sv) && /aria-label="Elimina il punto di ripristino"/.test(sv) && /Punto di ripristino non salvato/.test(sv) && /Punto di ripristino non valido/.test(sv), "le scritte");
-  ok(/potate===1\?" punto di ripristino è stato eliminato":" punti di ripristino sono stati eliminati"/.test(sv), "il messaggio dei punti potati");
+  ok(/uiT\("punti\.potati",\{n:potate\}\)/.test(sv) && !/versione/i.test(A.uiT("punti.potati", { n: 2 }) + A.uiT("punti.potati", { n: 1 }) + A.uiT("punti.apri")), "il messaggio dei punti potati (tradotto dal 23/12, senza «versione»)");
   ok(/saveVersion\("Salvato il "\+d\.getDate\(\)/.test(appjs), "il nome del salvataggio automatico");
   const html = leggiShell();
   ok(/var VER_KEY=/.test(appjs) && /id="versPanel"/.test(html) && /function saveVersion\(name,includeImages(?:,tipo(?:,opz)?)?\)/.test(appjs), "chiavi, id e funzioni restano");
@@ -49579,7 +49579,9 @@ const provaRecuperoConflitto = (App) => {
     eq(App.recuperoConflittoSalva(), true, "una terza uscita con lo STESSO contenuto della seconda (nessun lavoro in più)");
     eq(App.loadVersions().length, 2, "lo stesso contenuto sostituisce, non si accumula");
     eq(App.saveVersion("Punto a mano", true), true); eq(App.loadVersions().map((v) => v.tipo || ""), ["", "conflitto", "conflitto"], "un punto fatto a mano, più recente, sta davanti");
-    /* il punto che markLocalConflict scrive all'INIZIO del conflitto (scheda ancora viva): stesso tipo, nessun marcatore d'uscita (rilettura #369) */
+    /* il punto che markLocalConflict scrive all'INIZIO del conflitto (scheda ancora viva): stesso tipo, nessun marcatore d'uscita (rilettura #369).
+       Con un contenuto suo: dal 23/12 un punto identico al precedente lo sostituisce (prova «Spazio 23-12») */
+    App.state.titolo = "Lavoro all'inizio del conflitto";
     eq(App.saveVersion("Conflitto tra schede 10:00", true, "conflitto"), true);
     /* il ricaricamento: lo spazio locale ha il progetto dell'altra scheda, la scheda nuova non è più in conflitto */
     App.__localConflict = false;
@@ -52057,6 +52059,101 @@ t("Scale/rifiniture D2: «Materiali richiesti» dice quante scale, quanti gradin
   eq(A.materialiPedane(A.state.items), "Gradini: 1 scala da 2 gradini, larga 60 cm", "scale senza pedane: il rider le nomina (prima taceva)");
   reset();
 });
+
+/* SPAZIO ESAURITO (23/12/2026). Caso reale: archivio del browser pieno (~5 milioni di caratteri), 8 punti di ripristino da ~520 mila caratteri
+   ciascuno, tutti copie intere dello stesso progetto a 17 scene; cinque «Prima dell'aggiornamento» scritti in 11 secondi (due coppie identiche
+   byte per byte) e un «Salvato il …» a ogni Salva/⌘S di un progetto già online. Il Salva ha tolto 3 punti vecchi con un avviso rosso
+   «Spazio esaurito… per creare il punto di recupero». Qui: niente copie doppie, si toglie solo il necessario e mai prima i punti «conflitto»,
+   il Salva di un progetto online non toglie niente, l'avviso dice cosa è successo e non è un errore. */
+function storageConQuota(cap, init) {
+  const m = mappaStorage(init), set = m.setItem;
+  const tot = () => m.chiavi().reduce((n, k) => n + k.length + m.getItem(k).length, 0);
+  m.setItem = (k, v) => {
+    const prima = m.getItem(k), n = tot() - (prima == null ? 0 : k.length + prima.length) + k.length + String(v).length;
+    if (n > cap) { const e = new Error("quota"); e.name = "QuotaExceededError"; throw e; }
+    set(k, v);
+  };
+  m.totale = tot;
+  return m;
+}
+const docSpazio = (titolo) => ({ titolo, items: [{ id: "a1", type: "cantante", x: 300, y: 300, rot: 0, label: "Voce" }], inputs: [], outputs: [] });
+const puntoVecchio = (nome, ore, tipo) => Object.assign({ name: nome, date: Date.now() - ore * 3600000, cloudId: null, data: JSON.stringify({ _doc: 1, active: "v", variants: [{ id: "v", name: "Principale", state: { titolo: nome, riempi: "x".repeat(10000) } }] }) }, tipo ? { tipo } : {});
+t("Spazio 23-12 · un punto identico a uno già salvato non si scrive due volte: lo sostituisce, senza perdere «conflitto»", () => conUscitaSandbox(() => {
+  const ls = mappaStorage({}); A.localStorage = ls;
+  const punti = () => JSON.parse(ls.getItem("stageplot_versions") || "[]");
+  A.loadDoc(docSpazio("Prova doppioni"));
+  ok(A.saveVersion("Prima dell'aggiornamento 10:00", true, "conflitto") === true, "primo punto");
+  ok(A.saveVersion("Prima dell'aggiornamento 10:01", true, "conflitto") === true, "secondo clic, stesso contenuto: riesce");
+  eq(punti().map((v) => v.name), ["Prima dell'aggiornamento 10:01"], "una copia sola, con il nome più recente");
+  ok(A.saveVersion("Salvato il 23/12 11:55", true) === true, "Salva senza modifiche");
+  eq(punti().length, 1, "ancora una copia sola");
+  eq(punti()[0].tipo, "conflitto", "il segno «conflitto» del doppione resta (l'uscita dall'account continua ad avvisare)");
+  A.state.items[0].label = "Voce cambiata";
+  ok(A.saveVersion("Salvato il 23/12 11:57", true) === true, "contenuto diverso");
+  eq(punti().map((v) => v.name), ["Salvato il 23/12 11:57", "Salvato il 23/12 11:55"], "contenuto diverso: due punti");
+  /* stesso contenuto ma di un altro progetto online: non è un doppione */
+  A.__cloud = { setCurrentId() {}, currentId: () => "p-online", currentRev: () => null, user: () => ({ id: "u1" }) };
+  ok(A.saveVersion("Salvato il 23/12 12:00", true) === true, "stesso contenuto, progetto online");
+  eq(punti().length, 3, "un punto in più: cambia il progetto a cui appartiene");
+  A.__cloud = { setCurrentId() {}, currentId: () => "p-altro", currentRev: () => null, user: () => ({ id: "u1" }) };
+  ok(A.saveVersion("Salvato il 23/12 12:01", true) === true, "stesso contenuto, stesso account, altro progetto online");
+  eq(punti().map((v) => v.cloudId), ["p-altro", "p-online", null, null], "non sostituisce il punto dell'altro progetto");
+}));
+t("Spazio 23-12 · archivio pieno: si toglie solo il necessario, prima i punti che NON sono «conflitto»; l'avviso spiega e non è un errore", () => conUscitaSandbox(() => {
+  const vecchi = [puntoVecchio("Salvato tre", 1), puntoVecchio("Salvato due", 2), puntoVecchio("Salvato uno", 3), puntoVecchio("Lavoro mai online", 4, "conflitto")];
+  const quota = storageConQuota(1e9, { stageplot_versions: JSON.stringify(vecchi) }).totale() + 600;   /* il punto nuovo (~2-3 mila caratteri) non entra senza togliere UN punto vecchio da ~10 mila */
+  const ls2 = storageConQuota(quota, { stageplot_versions: JSON.stringify(vecchi) }); A.localStorage = ls2;
+  const punti = () => JSON.parse(ls2.getItem("stageplot_versions") || "[]");
+  const avvisi = []; A.__toast = (m, err, az) => avvisi.push({ m, err, az });
+  A.loadDoc(docSpazio("Progetto aperto"));
+  ok(A.saveVersion("Prima di aprire un altro progetto", true) === true, "il punto nuovo entra");
+  eq(punti().map((v) => v.name), ["Prima di aprire un altro progetto", "Salvato tre", "Salvato due", "Lavoro mai online"],
+    "tolto UN punto, il più vecchio fra quelli che non sono «conflitto»; il lavoro mai arrivato online resta");
+  eq(avvisi.length, 1, "un avviso");
+  eq(avvisi[0].m, A.uiT("punti.potati", { n: 1 }), "il testo nuovo");
+  ok(!/Spazio esaurito|punto di recupero/.test(avvisi[0].m), "non più «Spazio esaurito… per creare il punto di recupero»");
+  ok(avvisi[0].err !== true, "non è rosso: non è un errore, il punto nuovo c'è");
+  ok(avvisi[0].az && avvisi[0].az.label === A.uiT("punti.apri") && avvisi[0].az.neutra === true, "con il tasto per aprire i punti di ripristino");
+  /* un punto d'uscita non ancora proposto vale più di un «conflitto» qualsiasi */
+  const conUscita = [puntoVecchio("Conflitto qualsiasi", 1, "conflitto"), Object.assign(puntoVecchio("Lasciato uscendo", 2, "conflitto"), { uscita: true })];
+  const q5 = storageConQuota(1e9, { stageplot_versions: JSON.stringify(conUscita) }).totale() + 600;
+  const ls5 = storageConQuota(q5, { stageplot_versions: JSON.stringify(conUscita) }); A.localStorage = ls5;
+  ok(A.saveVersion("Prima di ripristinare", true) === true, "entra");
+  eq(JSON.parse(ls5.getItem("stageplot_versions")).map((v) => v.name), ["Prima di ripristinare", "Lasciato uscendo"], "tolto il «conflitto» qualsiasi, anche se più recente; resta quello d'uscita");
+  /* solo punti «conflitto» oltre al nuovo: si toglie il più vecchio, come prima */
+  const solo = [puntoVecchio("Conflitto due", 1, "conflitto"), puntoVecchio("Conflitto uno", 2, "conflitto")];
+  const ls3 = storageConQuota(0, { stageplot_versions: JSON.stringify(solo) });
+  const q3 = ls3.totale() + 600; const ls4 = storageConQuota(q3, { stageplot_versions: JSON.stringify(solo) }); A.localStorage = ls4;
+  ok(A.saveVersion("Prima di nuovo progetto", true) === true, "entra anche qui");
+  eq(JSON.parse(ls4.getItem("stageplot_versions")).map((v) => v.name), ["Prima di nuovo progetto", "Conflitto due"], "tolto il più vecchio");
+  /* inglese */
+  const en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8")), lingua = A.I18N.lang, dizio = A.I18N.dict.en;
+  try {
+    A.I18N.dict.en = en; A.I18N.lang = "en";
+    ok(/restore point/.test(A.uiT("punti.potati", { n: 3 })) && /3/.test(A.uiT("punti.potati", { n: 3 })), "in inglese: " + A.uiT("punti.potati", { n: 3 }));
+    ok(/^Restore points$/.test(A.uiT("punti.apri")), "il tasto in inglese");
+  } finally { A.I18N.lang = lingua; if (dizio) A.I18N.dict.en = dizio; else delete A.I18N.dict.en; }
+}));
+t("Spazio 23-12 · Salva (⌘S) di un progetto online con l'archivio pieno: nessun punto vecchio tolto, nessun avviso; senza account fa posto come prima", () => conUscitaSandbox(() => {
+  const vecchi = [puntoVecchio("Prima di aprire", 1), puntoVecchio("Prima di nuovo progetto", 2), puntoVecchio("Salvato ieri", 3)];
+  const base = storageConQuota(1e9, { stageplot_versions: JSON.stringify(vecchi) }), quota = base.totale() + 600;
+  const avvisi = []; A.__toast = (m, err) => avvisi.push({ m, err });
+  A.save = () => true; A.flushCloudAutosave = (cb) => cb(true);
+  A.loadDoc(docSpazio("Progetto online"));
+  /* online, con l'account */
+  let ls = storageConQuota(quota, { stageplot_versions: JSON.stringify(vecchi) }); A.localStorage = ls;
+  A.__cloud = { setCurrentId() {}, currentId: () => "p-online", currentRev: () => null, user: () => ({ id: "u1" }) };
+  ok(typeof A.fileSaveVersion === "function", "Salva raggiungibile");
+  A.fileSaveVersion();
+  eq(JSON.parse(ls.getItem("stageplot_versions")).map((v) => v.name), vecchi.map((v) => v.name), "i punti vecchi restano tutti: il progetto è già online");
+  ok(!avvisi.some((a) => a.m === A.uiT("punti.potati", { n: 1 }) || /Spazio esaurito/.test(a.m)), "nessun avviso di punti tolti");
+  /* senza account il punto del Salva è la storia del progetto: fa posto come prima */
+  ls = storageConQuota(quota, { stageplot_versions: JSON.stringify(vecchi) }); A.localStorage = ls; avvisi.length = 0;
+  A.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => null };
+  A.fileSaveVersion();
+  const nomi = JSON.parse(ls.getItem("stageplot_versions")).map((v) => v.name);
+  ok(/^Salvato il /.test(nomi[0]) && nomi.length === 3, "senza account: il punto del Salva c'è e ne è stato tolto uno: " + nomi.join(" | "));
+}));
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

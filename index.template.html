@@ -43514,22 +43514,39 @@ function saveVersion(name,includeImages,tipo,opz){
   else if(includeImages||foreignDoc()) row.data=docToJSONFull();
   else if(sig) return false;   /* planimetria non referenziabile: non salvare una versione monca */
   else row.data=docToJSON();
+  /* DOPPIONI (23/12/2026): ogni punto è una copia INTERA del progetto (un progetto a 17 scene ≈ 520 mila caratteri, un decimo dell'archivio del
+     browser). «Carica la versione più recente» premuto cinque volte, o Salva/⌘S senza modifiche, scrivevano cinque copie identiche che spingevano
+     fuori lo storico. Un punto con lo stesso contenuto, gli stessi riferimenti alla planimetria e lo stesso proprietario sostituisce quello vecchio:
+     prende il nome e l'ora nuovi e tiene «conflitto» se il vecchio l'aveva (l'uscita dall'account continua ad avvisare). Mai il punto lasciato
+     USCENDO da una scheda in conflitto (`uscita`): è quello che al ricaricamento si propone di riprendere, e il suo marcatore non va perso. */
+  var stessoPunto=function(v){ return !!v && v.uscita!==true && v.data===row.data && (v.cloudId||null)===(row.cloudId||null) && (v.uid||null)===(row.uid||null) &&
+    (v.venueSig||null)===(row.venueSig||null) && (v.venueKey||null)===(row.venueKey||null) && (v.venueCloudSig||null)===(row.venueCloudSig||null); };
+  if(vs.some(function(v){ return stessoPunto(v) && v.tipo==="conflitto"; })) row.tipo="conflitto";
+  vs=vs.filter(function(v){ return !stessoPunto(v); });
   vs.unshift(row);
-  if(vs.length>30) vs=potaVecchi(vs,vs.length-30);
-  /* Se non entra, sacrifica le versioni più VECCHIE e ritenta: il punto di recupero appena creato
-     vale più dello storico, e arrendersi qui blocca l'apertura dei progetti. Mai in silenzio. */
+  if(vs.length>30) vs=potaVecchi(vs,vs.length-30);   /* tetto dei 30: i punti d'uscita non proposti per ultimi (#386) */
+  /* Se non entra, sacrifica i punti più VECCHI e ritenta: il punto di recupero appena creato vale più dello storico, e arrendersi qui blocca
+     l'apertura dei progetti. Mai in silenzio. Dal 23/12/2026 uno alla volta (prima un quarto dell'elenco per giro: con punti da mezzo milione di
+     caratteri se ne perdevano tre dove ne bastava uno) e per ultimi i punti «conflitto», che sono modifiche mai arrivate online: le altre sono
+     copie di ciò che c'è già nel progetto. `opz.senzaPotare`: il punto non vale lo storico (Salva di un progetto già online): se non entra, niente. */
   var potate=0;
   for(;;){
     try{ localStorage.setItem(VER_KEY, JSON.stringify(vs)); break; }
     catch(e){
-      if(vs.length<=1) return false;
-      var tieni=Math.max(1, vs.length-Math.max(1, Math.ceil(vs.length/4)));
-      potate+=vs.length-tieni; vs=potaVecchi(vs,vs.length-tieni);
+      if(opz&&opz.senzaPotare) return false;
+      /* chi si toglie: il più vecchio del gradino più basso. 0 = copie di ciò che è nel progetto; 1 = «conflitto» (modifiche mai arrivate online);
+         2 = punto lasciato uscendo da una scheda in conflitto e non ancora proposto (`puntoDaTenere`, #386: lavoro che esiste solo lì) */
+      var gradino=function(v){ return puntoDaTenere(v) ? 2 : (v && v.tipo==="conflitto") ? 1 : 0; };
+      var via=-1;
+      for(var i=vs.length-1;i>0;i--){ if(via<0 || gradino(vs[i])<gradino(vs[via])) via=i; }
+      if(via<1) return false;   /* resta solo il punto nuovo e non entra nemmeno lui */
+      vs.splice(via,1); potate++;
     }
   }
-  if(potate && window.__toast) window.__toast("Spazio esaurito sul dispositivo: "+potate+
-    (potate===1?" punto di ripristino è stato eliminato":" punti di ripristino sono stati eliminati")+
-    " per creare il punto di recupero.",true);
+  /* Non è un errore (il punto nuovo c'è): l'avviso dice cosa è successo, che i progetti online non c'entrano e dove guardare (23/12/2026: il
+     vecchio «Spazio esaurito… per creare il punto di recupero», in rosso, a ogni ⌘S sembrava un guasto). */
+  if(potate && window.__toast) try{ window.__toast(uiT("punti.potati",{n:potate}), false,
+    {label:uiT("punti.apri"), neutra:true, run:function(){ if(!versEdit) toggleVersionEdit(); }}); }catch(_avvErr){}   /* il punto è già scritto: un avviso che fallisce non lo rende un errore */
   renderVersionPanel();
   return true;
 }
@@ -45766,7 +45783,9 @@ function pdfNomeFileTesto(){
     }
     var localOk=save();
     if(localOk){
-      try{ var d=new Date(); saveVersion("Salvato il "+d.getDate()+"/"+(d.getMonth()+1)+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")); }catch(e){}
+      /* progetto online con l'account (23/12/2026): il cloud ne ha già la copia, questo punto è un di più e con l'archivio pieno non toglie punti vecchi */
+      var _online=false; try{ var _C=window.__cloud; _online=!!(_C && _C.user && _C.user() && typeof _C.currentId==="function" && _C.currentId()); }catch(_oe){}
+      try{ var d=new Date(); saveVersion("Salvato il "+d.getDate()+"/"+(d.getMonth()+1)+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"), false, undefined, {senzaPotare:_online}); }catch(e){}
     }
     if(window.__cloud && window.__cloud.user && window.__cloud.user()){
       if(window.flushCloudAutosave) window.flushCloudAutosave(function(ok){
