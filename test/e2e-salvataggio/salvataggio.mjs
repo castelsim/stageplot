@@ -1,6 +1,6 @@
 /* Banco di prova nel browser del SALVATAGGIO (20/12/2026, lotto «salvataggio A1»), FUORI dalla CI come gli altri e2e-*.
    Due schede (o due dispositivi) contro un cloud FINTO condiviso (cloud-finto.mjs): nessuna rete, nessun dato vero.
-   Uso:  node test/e2e-salvataggio/salvataggio.mjs [scenario...]      (scenari: a101 a101d a101e a102 a103 a104 conflitto salvaleggero vecchioslot cambiataricarica cambiatavecchioslot toltaricarica … quotaricarica conflittoricarica conflittoaltro conflittoquota linkaltro linkaltroprotegge a105 a105b a106 a107 a108 a109 a110)
+   Uso:  node test/e2e-salvataggio/salvataggio.mjs [scenario...]      (scenari: a101 a101d a101e a102 a103 a104 conflitto salvaleggero vecchioslot cambiataricarica cambiatavecchioslot toltaricarica … quotaricarica conflittoricarica conflittoaltro conflittoquota linkaltro linkaltroprotegge a105 a105b a106 a107 a108 riprendioffline riprenditolta linklocale dueconflitti stessascheda puntiprotetti a109 a110)
          SP_ROOT=<albero da provare> PW_BROWSER=chromium|webkit  node test/e2e-salvataggio/salvataggio.mjs
    Playwright viene da STAGEPLOT/review (REVIEW_DIR). Esce con codice 1 se un controllo fallisce. */
 import { createRequire } from "node:module";
@@ -719,6 +719,169 @@ scenari.linkaltroprotegge = async () => {
   await ctx.close();
 };
 
+/* LOTTO «RIPRENDI» (23/12/2026), seguiti della rilettura #380. «Riprendi» con la planimetria aperta diversa da quella del punto di recupero:
+   messaggio giusto, proposta NON consumata finché il ripristino non è riuscito, niente scritto online prima del sì, nessun doppione. */
+async function preparaConflittoQuota(db) {
+  const r0 = db.seed("Prova", 1); r0.venue_image = venueGrande(); secondo(db); const ctx = await contesto(db);
+  const A = await ctx.newPage(); A.__err = []; A.on("pageerror", (e) => A.__err.push(e.message)); await A.addInitScript(() => { window.__scheda = "A"; });
+  await A.goto("https://stageplot.it/app/?p=" + PID2, { waitUntil: "load" }); await A.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(1500);
+  await A.evaluate((id) => { window.__cloud.open(id); }, PID); await dorme(1500);
+  await A.evaluate(() => { const m = document.getElementById("confirmModal"); if (m && !m.hidden) document.getElementById("cfmOk").click(); }); await dorme(3000);
+  db.offline.add("A"); await aggiungi(A, 2); await dorme(1500);
+  const B = await ctx.newPage(); await B.addInitScript(() => { window.__scheda = "B"; }); await B.goto("https://stageplot.it/app/?p=" + PID2, { waitUntil: "load" });
+  await B.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(800);
+  await B.evaluate(() => { addItem("wedge", { x: 800, y: 500 }); }); await B.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1500);
+  await aggiungi(A, 3); await dorme(1000); const nA = await A.evaluate(() => state.items.length);
+  await B.close();
+  return { ctx, A, nA };
+}
+const puntoUscita = (A) => A.evaluate(() => JSON.parse(localStorage.getItem("stageplot_versions") || "[]").filter((v) => v.uscita).map((v) => ({ n: JSON.parse(v.data).variants[0].state.items.length, offerto: v.offerto === true })));
+const spiaToast = (A) => A.evaluate(() => { window.__toasts = []; const o = window.__toast; window.__toast = function (m) { window.__toasts.push(String(m)); return o && o.apply(this, arguments); }; });
+const toasts = (A) => A.evaluate(() => (window.__toasts || []).join(" | "));
+const offertaVisibile = (A) => A.evaluate(() => !!document.getElementById("recuperoOfferta"));
+const nuoveScritture = (db) => db.log.filter((l) => l.tab === "stageplot_projects" && l.op !== "select");
+/* (1a) rete giù al ricarico: la planimetria non è arrivata. Niente proposta (poi arriva); il punto resta intatto; il ripristino dal pannello dice la verità;
+   arrivata la planimetria la proposta compare e «Riprendi» porta online il lavoro nel SUO progetto. */
+scenari.riprendioffline = async () => {
+  console.log("RIPRENDI-1: ricarico con la rete GIÙ (planimetria non arrivata), poi la planimetria arriva");
+  const db = new Db(); const { ctx, A, nA } = await preparaConflittoQuota(db);
+  db.log.length = 0; await A.goto("https://stageplot.it/app/", { waitUntil: "load" }); await dorme(6000);
+  ok(await A.evaluate(() => window.__bootVenueUnavailable === true), "la planimetria non è arrivata (rete giù)");
+  ok(!(await offertaVisibile(A)), "con la planimetria non arrivata la proposta NON compare");
+  await spiaToast(A);
+  await A.evaluate(() => { const i = JSON.parse(localStorage.getItem("stageplot_versions") || "[]").findIndex((v) => v.uscita); restoreVersion(i); }); await dorme(800);
+  const t = await toasts(A);
+  ok(!/apri prima quel progetto/i.test(t) && /planimetria/i.test(t) && /ancora|non è arrivata|riprova/i.test(t), "il messaggio dice che la planimetria non è ancora arrivata, non «apri prima quel progetto» («" + t.slice(0, 120) + "»)");
+  const p0 = await puntoUscita(A); ok(p0.length === 1 && p0[0].n === nA && p0[0].offerto === false, "il punto è intatto e non consumato (" + JSON.stringify(p0) + ")");
+  ok(db.log.filter((l) => l.op !== "select").length === 0 && typeof db.riga().venue_image === "string" && db.riga().venue_image.length > 6000000, "niente scritto online, planimetria del cloud intatta");
+  /* la planimetria arriva (simulata a scheda aperta): la proposta compare da sola, senza ricaricare */
+  await A.evaluate(() => { window.__bootVenueUnavailable = false; }); await dorme(9000);
+  ok(await offertaVisibile(A), "arrivata la planimetria la proposta compare da sola (si riprova finché non arriva)");
+  /* rete tornata, ricarico: la proposta compare e «Riprendi» porta online il lavoro */
+  db.offline.delete("A"); await ricarica(A, db); await dorme(1500);
+  ok(await offertaVisibile(A), "con la planimetria arrivata, dopo il ricarico, la proposta compare");
+  const righe = db.rows.length; await A.evaluate(() => document.getElementById("recuperoSi").click());
+  await rispondi(A, "ok", 8000).catch(() => null); await dorme(1500);
+  await A.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(2000);
+  ok(db.rows.length === righe && db.nItems() === nA && db.riga().venue_image.length > 6000000, "il lavoro è online nel suo progetto, planimetria intatta, nessun doppione (" + db.rows.length + " righe, " + db.nItems() + "/" + nA + ")");
+  ok(A.__err.length === 0, "nessun errore JS (" + A.__err.join(" | ").slice(0, 120) + ")");
+  await ctx.close();
+};
+/* (1b) la planimetria è stata TOLTA nel cloud da un altro dispositivo: il lavoro si può ripristinare con la planimetria di adesso (con conferma);
+   se si annulla la conferma la proposta non si consuma */
+scenari.riprenditolta = async () => {
+  console.log("RIPRENDI-2: planimetria tolta altrove; «Riprendi» annullato e poi confermato");
+  const db = new Db(); const { ctx, A, nA } = await preparaConflittoQuota(db);
+  db.esterno({ venue_image: null }); db.offline.delete("A"); await ricarica(A, db); await dorme(1500);
+  ok(await offertaVisibile(A), "la proposta compare (la planimetria di adesso è nessuna)");
+  const righe = db.rows.length; db.log.length = 0; await spiaToast(A);
+  await A.evaluate(() => document.getElementById("recuperoSi").click());
+  const m1 = await rispondi(A, "no", 5000).catch(() => null); await dorme(800);
+  ok(m1 !== null && /planimetria/i.test(m1), "«Riprendi» chiede conferma e dice che la planimetria è cambiata: «" + String(m1).slice(0, 110) + "»");
+  const t1 = await toasts(A); ok(!/apri prima quel progetto/i.test(t1), "nessun messaggio sbagliato «apri prima quel progetto» («" + t1.slice(0, 80) + "»)");
+  const p1 = await puntoUscita(A); ok(p1.length === 1 && p1[0].offerto === false, "annullata la conferma la proposta NON si consuma (" + JSON.stringify(p1) + ")");
+  ok(nuoveScritture(db).length === 0, "annullato: nessuna scrittura online");
+  await ricarica(A, db); await dorme(1500);
+  ok(await offertaVisibile(A), "al ricarico la proposta si ripresenta");
+  await A.evaluate(() => document.getElementById("recuperoSi").click());
+  await rispondi(A, "ok", 5000).catch(() => null); await dorme(1500);
+  await A.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(2000);
+  const a = await A.evaluate(() => ({ cid: window.__cloud.currentId(), n: state.items.length, img: !!venueImageBundleSig() }));
+  ok(a.cid === PID && a.n === nA && a.img === false, "dopo il sì il lavoro è tornato nel suo progetto con la planimetria di adesso (nessuna) (" + JSON.stringify(a) + ")");
+  ok(db.rows.length === righe && db.nItems() === nA && db.riga().venue_image === null, "cloud: lavoro salvato, la planimetria tolta non torna, nessun doppione (" + db.rows.length + " righe, " + db.nItems() + "/" + nA + ")");
+  const p2 = await puntoUscita(A); ok(p2.length === 1 && p2[0].offerto === true, "riuscito il ripristino la proposta è consumata, il punto resta (" + JSON.stringify(p2) + ")");
+  ok(A.__err.length === 0, "nessun errore JS (" + A.__err.join(" | ").slice(0, 120) + ")");
+  await ctx.close();
+};
+/* (2) slot SOLO LOCALE (progetto mai online) + link ?p=<altro progetto>: la guardia `cloudCurrentId` di documentoAlSicuro deve far chiedere */
+scenari.linklocale = async () => {
+  console.log("LINK-LOCALE: lo slot ha un progetto mai online; scheda nuova con ?p=<altro progetto>");
+  const db = new Db(); db.seed("Prova", 1); secondo(db); const ctx = await contesto(db);
+  const A = await scheda(ctx, "A"); await dorme(500);
+  await A.evaluate(() => { const s = JSON.parse(localStorage.getItem(LS_KEY)); delete s._local; const st = s.variants ? s.variants[0].state : s; st.titolo = "Solo mio"; st.items.push({ id: "z1", type: "wedge", x: 500, y: 500, rot: 0 }, { id: "z2", type: "wedge", x: 600, y: 500, rot: 0 }); localStorage.setItem(LS_KEY, JSON.stringify(s)); localStorage.removeItem(LS_KEY + "_cloudid"); });
+  await A.close(); db.log.length = 0;
+  const B = await schedaConLink(ctx, "B", db); const b = await statoLink(B);
+  ok(b.modale !== null && b.cid !== PID2 && b.t === "Solo mio", "il progetto solo locale non si sostituisce in silenzio: domanda e progetto di prima (" + JSON.stringify(b) + ")");
+  ok(nuoveScritture(db).length === 0, "prima del sì nessuna scrittura sul cloud (" + JSON.stringify(nuoveScritture(db).map((l) => l.op + ":" + (l.chiavi || []).join("/"))) + ")");
+  await rispondi(B, "ok"); await dorme(2500); const c = await statoLink(B);
+  ok(c.cid === PID2 && c.t === "Altro", "dopo il sì si apre il progetto del link (" + JSON.stringify(c) + ")");
+  const p = await B.evaluate(() => JSON.parse(localStorage.getItem("stageplot_versions") || "[]").map((v) => v.name));
+  ok(p.some((n) => /Prima di aprire/.test(n)), "resta il punto di recupero del lavoro locale (" + JSON.stringify(p) + ")");
+  await ctx.close();
+};
+
+/* (3) DUE schede in conflitto con lavoro diverso, chiuse una dopo l'altra: il punto della seconda NON cancella quello della prima (prima c'era un solo punto
+   «conflitto» per browser). Nessuno dei due si perde; si propongono uno alla volta. */
+scenari.dueconflitti = async () => {
+  console.log("DUE-CONFLITTI: schede A e C in conflitto con lavoro diverso, chiuse una dopo l'altra");
+  const db = new Db(); db.seed("Prova", 1); secondo(db); const ctx = await contesto(db);
+  const A = await scheda(ctx, "A"), C = await scheda(ctx, "C"); db.offline.add("A"); db.offline.add("C");
+  await aggiungi(A, 2); await aggiungi(C, 4); await dorme(1500);
+  const B = await ctx.newPage(); await B.addInitScript(() => { window.__scheda = "B"; }); await B.goto("https://stageplot.it/app/?p=" + PID2, { waitUntil: "load" });
+  await B.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(800);
+  await B.evaluate(() => { addItem("wedge", { x: 800, y: 500 }); }); await B.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1500);
+  ok(await A.evaluate(() => !!window.__localConflict) && await C.evaluate(() => !!window.__localConflict), "A e C sono in conflitto");
+  await aggiungi(A, 3); await aggiungi(C, 5); await dorme(1000);
+  const nA = await A.evaluate(() => state.items.length), nC = await C.evaluate(() => state.items.length); ok(nA !== nC, "lavoro diverso nelle due schede (" + nA + " / " + nC + ")");
+  await B.close(); await A.goto("about:blank"); await dorme(800); await C.goto("about:blank"); await dorme(800);
+  const D = await ctx.newPage(); D.__err = []; D.on("pageerror", (e) => D.__err.push(e.message)); await D.addInitScript(() => { window.__scheda = "D"; });
+  db.offline.delete("A"); db.offline.delete("C"); await ricarica(D, db); await dorme(1500);
+  const punti = await puntoUscita(D); const ns = punti.map((x) => x.n).sort((a, b) => a - b);
+  ok(punti.length === 2 && ns[0] === Math.min(nA, nC) && ns[1] === Math.max(nA, nC), "i due punti col lavoro delle due schede ci sono entrambi (" + JSON.stringify(punti) + ")");
+  ok(await offertaVisibile(D), "la proposta compare");
+  await D.evaluate(() => document.getElementById("recuperoNo").click()); await dorme(500);
+  await ricarica(D, db); await dorme(1500);
+  ok(await offertaVisibile(D), "dopo «Non ora» sul primo, al ricarico si propone anche l'altro lavoro");
+  ok(D.__err.length === 0, "nessun errore JS (" + D.__err.join(" | ").slice(0, 120) + ")");
+  await ctx.close();
+};
+/* (3c) la STESSA scheda in conflitto esce due volte («Lasciare il sito?» → Resta → altro lavoro → esce): un punto solo, il più recente. Prima della
+   correzione (rilettura #386) restava anche il vecchio: dopo «Riprendi» del nuovo veniva riproposto e, ripreso, riportava online lo stato vecchio. */
+scenari.stessascheda = async () => {
+  console.log("STESSA-SCHEDA: prima uscita annullata («Resta»), poi lavoro in più e uscita vera");
+  const db = new Db(); db.seed("Prova", 1); secondo(db); const ctx = await contesto(db);
+  const A = await scheda(ctx, "A"); db.offline.add("A");
+  await aggiungi(A, 2); await dorme(1500);
+  const B = await ctx.newPage(); await B.addInitScript(() => { window.__scheda = "B"; }); await B.goto("https://stageplot.it/app/?p=" + PID2, { waitUntil: "load" });
+  await B.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(800);
+  await B.evaluate(() => { addItem("wedge", { x: 800, y: 500 }); }); await B.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1500);
+  ok(await A.evaluate(() => !!window.__localConflict), "A è in conflitto");
+  await aggiungi(A, 1); await dorme(500);
+  let dialoghi = 0; A.on("dialog", (d) => { dialoghi++; d.dismiss().catch(() => {}); });
+  await A.close({ runBeforeUnload: true }); await dorme(1500);
+  ok(!A.isClosed() && dialoghi >= 1, "il browser ha chiesto «Lasciare il sito?» e l'utente è rimasto (" + dialoghi + ")");
+  await aggiungi(A, 3); await dorme(500); const n2 = await A.evaluate(() => state.items.length);
+  await B.close(); A.removeAllListeners("dialog"); A.on("dialog", (d) => d.accept().catch(() => {}));
+  await A.goto("about:blank"); await dorme(800);
+  const D = await ctx.newPage(); D.__err = []; D.on("pageerror", (e) => D.__err.push(e.message)); await D.addInitScript(() => { window.__scheda = "D"; });
+  db.offline.delete("A"); await ricarica(D, db); await dorme(1500);
+  const punti = await puntoUscita(D);
+  ok(punti.length === 1 && punti[0].n === n2, "un punto solo, con l'ultimo lavoro della scheda (" + JSON.stringify(punti) + ", atteso " + n2 + ")");
+  ok(await offertaVisibile(D), "la proposta compare");
+  await D.evaluate(() => document.getElementById("recuperoSi").click()); await rispondi(D, "ok", 8000).catch(() => null); await dorme(1500);
+  await D.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1500);
+  ok(db.nItems() === n2, "il lavoro più recente è online (" + db.nItems() + "/" + n2 + ")");
+  await ricarica(D, db); await dorme(1500);
+  ok(!(await offertaVisibile(D)), "al ricarico non si ripropone niente (" + JSON.stringify(await puntoUscita(D)) + ")");
+  ok(D.__err.length === 0, "nessun errore JS (" + D.__err.join(" | ").slice(0, 120) + ")");
+  await ctx.close();
+};
+/* (3b) i punti di recupero di un lavoro non ancora ripreso non vengono potati dal tetto di 30 punti (la potatura toglie i più vecchi: erano proprio loro) */
+scenari.puntiprotetti = async () => {
+  console.log("PUNTI-PROTETTI: 40 punti nuovi dopo un punto d'uscita non ancora ripreso");
+  const db = new Db(); db.seed("Prova", 1); const ctx = await contesto(db); const A = await scheda(ctx, "A");
+  const r = await A.evaluate(() => {
+    const vs = JSON.parse(localStorage.getItem("stageplot_versions") || "[]");
+    vs.push({ name: RECUPERO_NOME, date: 1000, tipo: "conflitto", uscita: true, cloudId: window.__cloud.currentId(), uid: uidAccountCorrente(), data: docToJSON() });
+    localStorage.setItem("stageplot_versions", JSON.stringify(vs));
+    for (let i = 0; i < 40; i++) saveVersion("Punto " + i, true);
+    const dopo = JSON.parse(localStorage.getItem("stageplot_versions") || "[]");
+    return { tot: dopo.length, uscita: dopo.filter((v) => v.uscita === true && v.date === 1000).length };
+  });
+  ok(r.uscita === 1 && r.tot <= 31, "il punto d'uscita non ripreso resta (" + JSON.stringify(r) + ")");
+  await ctx.close();
+};
+
 
 /* ===== SEGUITI della #381 (23/12/2026, rilettura PR381): id pendente che non si spegne, cambio di account, risposta tardiva dopo il guardiano ===== */
 const ALTRO_UID = "22222222-2222-4222-8222-222222222222";
@@ -783,6 +946,7 @@ scenari.a110 = async () => {
   ok(!a.barra && !a.conf, "nessuna barra di conflitto: la risposta tardiva non decide più niente (barra " + a.barra + ")");
   ok(ci.stato === "online" && db.nItems() === 3, "online con i 3 elementi (stato «" + ci.stato + "»)"); await ctx.close();
 };
+
 const scelti = process.argv.slice(2).filter((a) => scenari[a]); const lista = scelti.length ? scelti : Object.keys(scenari);
 for (const s of lista) { try { await scenari[s](); } catch (e) { ok(false, s + " ECCEZIONE: " + String(e.message).split("\n")[0]); } }
 await browser.close();

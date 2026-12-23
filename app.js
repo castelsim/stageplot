@@ -7127,14 +7127,21 @@ function markLocalConflict(){
    si sostituisce); (2) al caricamento successivo, se c'è un punto così non ancora proposto, lo si PROPONE (Riprendi / Non ora). «Riprendi» passa
    da restoreVersion → conferma «Ripristinare…?»: niente viene scritto sul cloud senza quel sì. «Non ora» lo segna come proposto, ma il punto resta in «Punti di ripristino». */
 var RECUPERO_NOME="Lavoro non salvato (scheda in conflitto)";
+/* questa scheda (questo caricamento della pagina). La STESSA scheda può uscire più volte: «Lasciare il sito?» → Resta → altro lavoro → esce. Il suo punto
+   nuovo contiene tutto quello del vecchio, che va tolto: tenuto, dopo «Riprendi» del nuovo veniva riproposto e riportava online lo stato vecchio (rilettura #386) */
+var recuperoScheda=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);
 function recuperoConflittoSalva(){
   if(!window.__localConflict || paloTemporaneoAttivo()) return false;
   var fatto=false;
   try{ fatto=saveVersion(RECUPERO_NOME,true,"conflitto",{soloCloud:true})===true; }catch(e2){ return false; }
   if(!fatto) return false;
   try{   /* il punto nuovo è in testa; i vecchi con lo stesso nome si tolgono DOPO (se il salvataggio fallisce non si perde niente) */
-    var vs=loadVersions().filter(function(v,i){ return i===0 || !(v && v.tipo==="conflitto" && v.name===RECUPERO_NOME); });
-    if(vs[0]) vs[0].uscita=true;   /* il marcatore della proposta: solo i punti scritti USCENDO da una scheda in conflitto */
+    /* i vecchi punti d'uscita si tolgono solo se non c'è più lavoro da perdere: già proposti (`offerto`) o con lo stesso identico contenuto. Con DUE schede in
+       conflitto chiuse una dopo l'altra il punto della seconda non deve cancellare quello della prima (prima: un solo punto per tutto il browser). Il tetto
+       di 30 punti li protegge a sua volta (puntoDaTenere). */
+    var nuovoDati=(loadVersions()[0]||{}).data;
+    var vs=loadVersions().filter(function(v,i){ return i===0 || !(v && v.tipo==="conflitto" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda); });
+    if(vs[0]){ vs[0].uscita=true; vs[0].scheda=recuperoScheda; }   /* il marcatore della proposta: solo i punti scritti USCENDO da una scheda in conflitto; e di quale scheda */
     localStorage.setItem(VER_KEY, JSON.stringify(vs));
   }catch(e){}
   return true;
@@ -7156,6 +7163,7 @@ function recuperoSegnaOfferto(i){
 }
 function recuperoOfferta(){
   if(window.__localConflict || window.__docLoadBlocked || paloTemporaneoAttivo()) return false;
+  if(window.__bootVenueUnavailable===true) return false;   /* la planimetria del progetto non è ancora arrivata (rete giù al ricarico): «Riprendi» non può ripristinare né salvare; si ripropone appena arriva (recuperoProva) */
   var i=recuperoDaOffrire(); if(i<0) return false;
   var v=loadVersions()[i], dt=new Date(v.date), quando=(dt && isFinite(dt.getTime())) ? dt.toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit"})+" "+dt.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}) : "";
   var old=document.getElementById("recuperoOfferta"); if(old) old.remove();
@@ -7169,28 +7177,45 @@ function recuperoOfferta(){
     '<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" id="recuperoNo">Non ora</button><button type="button" class="btn primary" id="recuperoSi">Riprendi</button></div>';
   document.body.appendChild(box);
   box.querySelector("#recuperoNo").onclick=function(){ recuperoSegnaOfferto(i); box.remove(); };
-  box.querySelector("#recuperoSi").onclick=function(){ recuperoSegnaOfferto(i); box.remove(); recuperoRiprendi(i); };
+  box.querySelector("#recuperoSi").onclick=function(){ box.remove(); recuperoRiprendi(i); };   /* NON si consuma qui: solo a ripristino riuscito (recuperoSegnaOffertoPunto), altrimenti un «no» alla conferma o un ripristino rifiutato farebbero sparire la proposta (rilettura #380, seguito 1) */
   return true;
 }
 /* «Riprendi». Se il punto è di un ALTRO progetto online (dopo il ricaricamento lo spazio locale aveva il progetto dell'altra scheda), prima si apre
    quel progetto e poi si ripristina lì: ripristinarlo sopra il progetto aperto lo staccava dal suo e il salvataggio lo INSERIVA come progetto nuovo,
    un doppione (rilettura #369). Aprire chiede la sua conferma; se è annullata non si ripristina niente. Il punto si ritrova per data e nome:
    l'apertura aggiunge «Prima di aprire un altro progetto» in testa e gli indici scorrono. */
+function recuperoSegnaOffertoPunto(data,nome){   /* per data e nome, non per indice: il ripristino aggiunge «Prima di ripristinare…» in testa e gli indici scorrono */
+  try{
+    var vs=loadVersions(), t=false;
+    vs.forEach(function(x){ if(x && x.uscita===true && x.date===data && x.name===nome){ x.offerto=true; t=true; } });
+    if(t) localStorage.setItem(VER_KEY, JSON.stringify(vs));
+  }catch(e){}
+}
 function recuperoRiprendi(i){
   var v=loadVersions()[i]; if(!v) return false;
+  var dataPunto=v.date, nomePunto=v.name;
+  var fatto=function(){ recuperoSegnaOffertoPunto(dataPunto,nomePunto); };   /* la proposta si consuma SOLO se il ripristino è riuscito */
   var C=window.__cloud, cur=(C&&typeof C.currentId==="function")?(C.currentId()||null):(window.__bootCloudId||null);
   var loggato=!!(C && typeof C.user==="function" && C.user());
   if(v.cloudId && v.cloudId!==cur && loggato && typeof C.open==="function"){
     var data=v.date, nome=v.name;
     C.open(v.cloudId, function(){
       var j=-1; loadVersions().forEach(function(x,k){ if(j<0 && x && x.date===data && x.name===nome && x.uscita===true) j=k; });
-      if(j>=0) restoreVersion(j);
+      if(j>=0) restoreVersion(j,fatto);
     });
     return "apri";
   }
-  restoreVersion(i); return "ripristina";
+  restoreVersion(i,fatto); return "ripristina";
 }
-window.addEventListener("load", function(){ setTimeout(function(){ try{ recuperoOfferta(); }catch(e){} }, 3000); });
+/* prima proposta a 3 s dal caricamento; se c'è un punto da proporre ma la planimetria non è ancora arrivata si riprova ogni 4 s (al massimo ~3 minuti) */
+function recuperoProva(n){
+  var mostrata=false; try{ mostrata=recuperoOfferta(); }catch(e){ return; }
+  if(!mostrata && window.__bootVenueUnavailable===true && n<45){
+    var attesa=false; try{ attesa=recuperoDaOffrire()>=0; }catch(e2){}
+    if(attesa) setTimeout(function(){ recuperoProva(n+1); }, 4000);
+  }
+}
+window.addEventListener("load", function(){ setTimeout(function(){ recuperoProva(0); }, 3000); });
 function projectContentSig(data,venueSig){
   try{ return venueDataHash(JSON.stringify(data)+"|venue:"+String(venueSig||"")); }catch(e){ return null; }
 }
@@ -42322,6 +42347,14 @@ function venueRefForVersion(sig){
   try{ if(!localStorage.getItem(staged.key)) return null; }catch(_venueReadErr){ return null; }
   return {sig:sig,key:staged.key};
 }
+/* un punto d'uscita da una scheda in conflitto, non ancora proposto o ripreso: contiene lavoro che esiste SOLO lì. La potatura (tetto di 30 punti, quota piena) toglie prima tutto il resto */
+function puntoDaTenere(v){ return !!(v && v.uscita===true && v.offerto!==true); }
+function potaVecchi(vs,quanti){   /* toglie dalla coda `quanti` punti, saltando quelli da tenere; se non bastano toglie anche loro (meglio dell'impossibilità di salvare) */
+  var da=quanti;
+  for(var k=vs.length-1;k>=1 && da>0;k--){ if(!puntoDaTenere(vs[k])){ vs.splice(k,1); da--; } }
+  while(da>0 && vs.length>1){ vs.pop(); da--; }
+  return vs;
+}
 function saveVersion(name,includeImages,tipo,opz){
   if(paloTemporaneoAttivo()) return false;   /* editor «Crea elemento» aperto: lo stato vivo è il palco temporaneo: nessun punto di ripristino */
   var vs=loadVersions();
@@ -42346,7 +42379,7 @@ function saveVersion(name,includeImages,tipo,opz){
   else if(sig) return false;   /* planimetria non referenziabile: non salvare una versione monca */
   else row.data=docToJSON();
   vs.unshift(row);
-  if(vs.length>30) vs=vs.slice(0,30);
+  if(vs.length>30) vs=potaVecchi(vs,vs.length-30);
   /* Se non entra, sacrifica le versioni più VECCHIE e ritenta: il punto di recupero appena creato
      vale più dello storico, e arrendersi qui blocca l'apertura dei progetti. Mai in silenzio. */
   var potate=0;
@@ -42355,7 +42388,7 @@ function saveVersion(name,includeImages,tipo,opz){
     catch(e){
       if(vs.length<=1) return false;
       var tieni=Math.max(1, vs.length-Math.max(1, Math.ceil(vs.length/4)));
-      potate+=vs.length-tieni; vs=vs.slice(0,tieni);
+      potate+=vs.length-tieni; vs=potaVecchi(vs,vs.length-tieni);
     }
   }
   if(potate && window.__toast) window.__toast("Spazio esaurito sul dispositivo: "+potate+
@@ -42380,7 +42413,7 @@ function deleteVersion(idx){
   try{ localStorage.setItem(VER_KEY, JSON.stringify(vs)); }catch(e){}
   renderVersionPanel();
 }
-function restoreVersion(idx){
+function restoreVersion(idx,onFatto){
   var vs=loadVersions(); if(!vs[idx]) return;
   if(!puntoVisibile(vs[idx])){ if(window.__toast) window.__toast("Questo punto di ripristino appartiene a un altro account.",true); return false; }
   try{
@@ -42395,15 +42428,29 @@ function restoreVersion(idx){
     }
     var C=window.__cloud, current=(C&&C.currentId)?(C.currentId()||null):(window.__bootCloudId||null);
     /* punto con la planimetria «solo nel cloud» (`venueCloudSig`): si ripristina soltanto nel suo progetto online e con quella stessa planimetria aperta */
+    var planimetriaCambiata=false;
     if(vs[idx].venueCloudSig && !(vs[idx].cloudId && current && vs[idx].cloudId===current && venueImageBundleSig()===vs[idx].venueCloudSig)){
-      if(window.__toast) window.__toast("La planimetria di questo punto è nel progetto online: apri prima quel progetto, poi ripristina.",true);
-      return false;
+      if(vs[idx].cloudId && current && vs[idx].cloudId===current){
+        /* il progetto è già aperto: la planimetria aperta non è quella del punto. O non è ancora arrivata (rete giù: ripristinare e salvare
+           scriverebbe «nessuna planimetria» nel cloud, mai), o è stata tolta/cambiata altrove (rilettura #380, seguito 1) */
+        if(window.__bootVenueUnavailable===true){
+          if(window.__toast) window.__toast("La planimetria di questo progetto non è ancora arrivata (forse manca la rete): riprova tra poco. Il lavoro resta nei Punti di ripristino.",true);
+          return false;
+        }
+        planimetriaCambiata=true;
+      } else {
+        if(window.__toast) window.__toast("La planimetria di questo punto è nel progetto online: apri prima quel progetto, poi ripristina.",true);
+        return false;
+      }
     }
     var venueCloud=vs[idx].venueCloudSig ? venueImageBundle() : null;   /* la planimetria aperta (è quella del punto): activatePreparedProject azzera la cache, qui si rimette */
     /* Anche gli snapshot legacy piatti attraversano il confine documento. Un record storico senza project ID
        non deve ereditare l'aggancio cloud corrente e sovrascrivere un progetto diverso al prossimo autosave. */
     var sameCloud=!!(vs[idx].cloudId && current && vs[idx].cloudId===current);
-    guardDocumentReplacement({reason:"ripristinare una versione",title:"Ripristinare «"+String(vs[idx].name||"Punto di ripristino").slice(0,60)+"»?",
+    var nomePuntoRip=String(vs[idx].name||"Punto di ripristino").slice(0,60);
+    guardDocumentReplacement({reason:"ripristinare una versione",
+      title:planimetriaCambiata ? "Ripristinare «"+nomePuntoRip+"» con la planimetria di adesso?" : "Ripristinare «"+nomePuntoRip+"»?",
+      message:planimetriaCambiata ? "La planimetria di questo progetto è cambiata dopo il salvataggio di questo lavoro (o è stata tolta da un altro dispositivo). Il lavoro torna con la planimetria di adesso; la planimetria online non viene toccata. Verrà creato un punto di recupero del progetto aperto." : undefined,
       confirmText:"Ripristina"},function(){
       if(sameCloud) unisciChiaviCondivisione(prepared.extra, DOC_EXTRA);   /* link fisso (25/11): tornare indietro non spegne i link già mandati */
       activatePreparedProject(prepared,{keepCloud:sameCloud,persist:false,autosave:false});
@@ -42411,6 +42458,7 @@ function restoreVersion(idx){
       else if(venueCloud) replaceVenueImageBundle(venueCloud);
       reattachVenueImg(state,activeVar); resetHistory(); save();
       render();
+      if(typeof onFatto==="function"){ try{ onFatto(); }catch(_of){} }
     });
   }catch(e){ if(window.__toast) window.__toast("Punto di ripristino non valido o non più compatibile.",true); }
 }
