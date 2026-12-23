@@ -13,7 +13,53 @@
      frame-ancestors/sandbox non valgono via meta: clickjacking coperto dal frame-buster sotto. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://vsodplqkuvnsdiikvmjb.supabase.co wss://vsodplqkuvnsdiikvmjb.supabase.co; font-src 'self' data:; object-src 'none'; frame-src 'self' blob:; base-uri 'self'; form-action 'self'">
 <script>/* anti-clickjacking: incorniciata da un ALTRO sito, la pagina si nasconde e prova a uscire. Si nasconde PRIMA di provare a uscire: in Chrome l'uscita bloccata lancia (provato l'11/09), ma un browser che la rifiutasse in silenzio lascerebbe la pagina cliccabile, e nascondersi prima non costa niente. frame-ancestors dentro un <meta> il browser lo ignora, e GitHub Pages non manda header: questa è l'unica difesa. Stessa logica di /orchestre/src/frame.js. */try{if(window.self!==window.top){var _so=false;try{_so=window.top.location.origin===window.location.origin;}catch(_e){}if(!_so){document.documentElement.style.visibility="hidden";document.addEventListener("DOMContentLoaded",function(){var p=document.createElement("p");p.style.cssText="visibility:visible;font:16px/1.5 system-ui,sans-serif;padding:24px;max-width:34em";p.textContent="stageplot.it non si apre dentro la pagina di un altro sito. ";var a=document.createElement("a");a.href=window.location.href;a.target="_top";a.rel="noopener";a.textContent="Aprila da sola";p.appendChild(a);document.body.replaceChildren(p);});try{window.top.location.replace(window.location.href);}catch(_e){}}}}catch(_e){}</script>
-<script>/* SEO (audit SEO-02): un progetto condiviso via ?view= è un link con token e non va indicizzato/archiviato. Additivo: non tocca la logica di condivisione, aggiunge solo un meta robots noindex quando è presente il token. */try{if(/[?&]view=/.test(location.search)){var _r=document.createElement("meta");_r.name="robots";_r.content="noindex,nofollow,noarchive";document.head.appendChild(_r);/* 10/11: finché app.js scarica (1-2 s sul sito) si vedeva l'editor vuoto con «Senza titolo» e «Accedi», come se chi apre il link fosse uscito. Si copre da subito; mostraAttesa (app.js) toglie la classe quando mette il suo cartello. */var _s=document.createElement("style");_s.textContent='html.view-attesa body>*{visibility:hidden!important}html.view-attesa body::before{content:"Sto aprendo il progetto…";position:fixed;inset:0;z-index:340;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg,#f8fafc);color:var(--text,#0f172a);font:700 17px system-ui,sans-serif;visibility:visible}';/* 13/12: NON in head. Il PDF e gli SVG di stampa leggono il CSS con document.querySelector("style"): questo stile, scritto prima del foglio principale, diventava il primo e dal link il palco usciva nero. In coda a <html> resta dopo tutto il resto. */document.documentElement.appendChild(_s);document.documentElement.classList.add("view-attesa");}}catch(e){}</script>
+<script>/* SEO (audit SEO-02): un progetto condiviso via ?view= è un link con token e non va indicizzato/archiviato. Additivo: non tocca la logica di condivisione, aggiunge solo un meta robots noindex quando è presente il token. */try{if(/[?&]view=/.test(location.search)){var _r=document.createElement("meta");_r.name="robots";_r.content="noindex,nofollow,noarchive";document.head.appendChild(_r);/* 10/11: finché app.js scarica (1-2 s sul sito) si vedeva l'editor vuoto con «Senza titolo» e «Accedi», come se chi apre il link fosse uscito. Si copre da subito; mostraAttesa (app.js) toglie la classe quando mette il suo cartello. */var _s=document.createElement("style");_s.textContent='html.view-attesa body>*{visibility:hidden!important}html.view-attesa body::before{content:"Sto aprendo il progetto…";position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:340;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg,#f8fafc);color:var(--text,#0f172a);font:700 17px system-ui,sans-serif;visibility:visible}';/* 13/12: NON in head. Il PDF e gli SVG di stampa leggono il CSS con document.querySelector("style"): questo stile, scritto prima del foglio principale, diventava il primo e dal link il palco usciva nero. In coda a <html> resta dopo tutto il resto. */document.documentElement.appendChild(_s);document.documentElement.classList.add("view-attesa");}}catch(e){}</script>
+<script data-browser-vecchi>/* A6-01 (22/12/2026): se app.js non parte (browser troppo vecchio che non ne interpreta la sintassi, connessione caduta, file non arrivato) la pagina restava una barra muda e il box «Scrivici», che vive dentro app.js, non si raggiungeva. Questo script è volutamente ES5 puro (test «A6-11» lo fa controllare al parser): deve girare anche sui browser che non capiscono il resto. L'app imposta window.__appPronta come ultima riga. Se dopo il caricamento manca, o se app.js dà errore di sintassi o non arriva, compare una banda in italiano e in inglese; se poi l'app parte lo stesso (rete lenta) la banda sparisce da sola. In ?view= la banda sta sotto <html>, fuori dal body nascosto dalla schermata d'attesa. */
+(function(){
+  var banda=null, pronta=false;
+  function mostra(){
+    if(banda||pronta) return;
+    try{
+      var d=document, b=d.createElement("div");
+      b.setAttribute("role","alert"); b.setAttribute("id","avvisoBrowserVecchio");
+      b.style.cssText="position:fixed;top:0;left:0;right:0;z-index:2147483000;background:#fef3c7;color:#1f2937;border-bottom:2px solid #d97706;padding:12px 44px 12px 16px;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25);visibility:visible";
+      var t=[
+        ["it","Lo stage plot non si è avviato.","Il tuo browser è troppo vecchio oppure la connessione si è interrotta. Prova a ricaricare la pagina; se non basta, aggiorna il browser (Chrome o Edge 100+, Safari 15.4+, Firefox 115+).","Serve aiuto? Scrivici a "],
+        ["en","The stage plot did not start.","Your browser is too old, or the connection dropped. Try reloading the page; if that is not enough, update your browser (Chrome or Edge 100+, Safari 15.4+, Firefox 115+).","Need help? Write to us at "]
+      ];
+      for(var i=0;i<t.length;i++){
+        var p=d.createElement("p"); p.setAttribute("lang",t[i][0]); p.style.cssText="margin:"+(i?"8px 0 0":"0")+";max-width:880px";
+        var s=d.createElement("strong"); s.textContent=t[i][1]+" "; p.appendChild(s);
+        p.appendChild(d.createTextNode(t[i][2]+" "+t[i][3]));
+        var a=d.createElement("a"); a.setAttribute("href","mailto:info@stageplot.it"); a.style.cssText="color:#92400e;font-weight:700"; a.textContent="info@stageplot.it"; p.appendChild(a);
+        b.appendChild(p);
+      }
+      var x=d.createElement("button"); x.setAttribute("type","button"); x.setAttribute("aria-label","Chiudi / Close"); x.textContent="\u00d7";   /* il segno × (U+00D7) e non la croce U+2715: su Safari iOS quella è un riquadro con «?» (rilettura 377) */
+      x.style.cssText="position:absolute;top:6px;right:8px;width:32px;height:32px;border:0;background:transparent;font-size:24px;line-height:1;cursor:pointer;color:#92400e";
+      x.onclick=function(){ nascondi(); };
+      b.appendChild(x);
+      banda=b; d.documentElement.appendChild(b);
+    }catch(e){}
+  }
+  function nascondi(){ try{ if(banda&&banda.parentNode) banda.parentNode.removeChild(banda); }catch(e){} banda=null; }
+  /* Rilettura 377: shell nuova + app.js VECCHIO (il SW fa gareggiare /app/ e /app.js ciascuno per conto suo, 4 s; con la rete mobile la shell arriva e app.js no) = app partita ma senza __appPronta. Le funzioni di app.js (uiT) esistono solo se il file è stato interpretato; __appInizio (prima riga di app.js) lo mette solo un app.js nuovo: se manca e uiT c'è, è partito un app.js di prima e l'avviso non deve uscire. */
+  function controlla(){ if(pronta) return; try{ if(!window.__appInizio&&typeof window.uiT==="function") return; }catch(e){} mostra(); }
+  try{ Object.defineProperty(window,"__appPronta",{configurable:true,get:function(){ return pronta; },set:function(v){ pronta=!!v; if(pronta) nascondi(); }}); }catch(e){}
+  window.addEventListener("error",function(e){
+    try{
+      var tg=e&&e.target;
+      if(tg&&tg!==window&&tg.tagName==="SCRIPT"&&/\/app\.js/.test(tg.src||"")){ mostra(); return; }   /* app.js non è arrivato */
+      if(tg===window||!tg){
+        var f=e.filename||"", m=e.message||"";
+        if(/\/app\.js/.test(f)&&((e.error&&e.error.name==="SyntaxError")||/SyntaxError|Syntax error|Unexpected token|Unexpected identifier|Invalid or unexpected|expected expression/i.test(m))) mostra();   /* app.js non si interpreta */
+      }
+    }catch(x){}
+  },true);
+  function dopoCarico(){ setTimeout(controlla,1500); }
+  if(document.readyState==="complete") dopoCarico(); else window.addEventListener("load",dopoCarico);
+})();
+</script>
+<noscript><div style="position:fixed;top:0;left:0;right:0;z-index:2147483000;background:#fef3c7;color:#1f2937;border-bottom:2px solid #d97706;padding:12px 16px;font:14px/1.45 system-ui,sans-serif"><p style="margin:0"><strong>Serve JavaScript.</strong> Lo stage plot funziona solo con JavaScript attivo: attivalo oppure scrivici a info@stageplot.it.</p><p style="margin:8px 0 0" lang="en"><strong>JavaScript is required.</strong> The stage plot needs JavaScript: turn it on or write to info@stageplot.it.</p></div></noscript>
 <!-- Referrer-Policy esplicita (audit M-08): non affidarsi al default del browser. Protegge i token
      dei link di condivisione (nell'URL) da leak via header Referer verso risorse/destinazioni. -->
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -1984,7 +2030,7 @@
     <button class="mrow" data-act="cloud"><span class="mrow-t">⟦tel.menu.iMieiProgetti⟧</span></button>
     <!-- Varianti (13/09). Sul telefono l'header è nascosto per intero, e con lui la barra delle
          varianti e la voce «Nuova variante» del menu File. -->
-    <button class="mrow" id="mAltOpen" data-act="alt-open" hidden><span class="mrow-t">⟦alt.mobileRiga⟧</span><span class="mrow-v" id="mAltLbl"></span></button>
+    <button class="mrow" data-m3="versioni" id="mAltOpen" data-act="alt-open" hidden><span class="mrow-t">⟦alt.mobileRiga⟧</span><span class="mrow-v" id="mAltLbl"></span></button>
     <div class="mrow-acts" id="mVarGrid" data-m3="versioni" hidden></div>
     <div class="mrow mrow-var" id="mVarStatoRow" data-m3="versioni"><span class="mrow-t">⟦tel.menu.stato⟧</span><select id="mVarStato" aria-label="⟦tel.menu.statoVersione⟧"></select></div>
     <p class="mrow-nota" data-m3="versioni">⟦tel.menu.notaVersione⟧</p>
@@ -2969,6 +3015,7 @@
 
 <script data-app>
 "use strict";
+try{ window.__appInizio=true; }catch(e){} /* A6-01, rilettura 377: prima riga di app.js (vedi controlla() dello script «browser vecchi»). */
 /*__I18N__*/
 /* ============ GRADIENTI CONDIVISI (materiali realistici) ============ */
 var DEFS='<defs>'+
@@ -3058,7 +3105,7 @@ var _sceneArt=null;   /* attivo SOLO dentro sceneMarkup() per il video: {chiave:
 function libIconScene(key){
   if(!_sceneArt) return libIcon(key);                 /* export, anteprime, catalogo: espanso come sempre */
   if(!LIB_ICONS[key]) return '';
-  if(!_sceneArt[key]) _sceneArt[key]=libIconCon(key, "SA_"+key+"_");
+  if(!_sceneArt[key]) _sceneArt[key]=libIconCon(key, "SA_"+key+"_").replace(/>\s+</g,"><");   /* L7.3: le icone sono export di Illustrator con a-capo e rientri fra un tag e l'altro: a schermo ~15.000 nodi di testo vuoto per 158 elementi (nessuna icona ha <text>); solo nella scena, l'export non passa di qui */
   return '<use href="#sa_'+key+'"/>';
 }
 function sceneArtDefs(){
@@ -7523,6 +7570,8 @@ function itemsOnRiser(r){
 }
 var vb = {x:-100,y:-150,w:1500,h:1100};
 var svg = document.getElementById("svg");
+/* A6-05 (23/12/2026): sul telefono il dock sparisce mentre si trascina sul palco; senza :has() (Firefox < 121, Safari < 15.4, Chrome < 105) la classe sta su body. */
+try{ if(svg && window.MutationObserver) new MutationObserver(function(){ document.body.classList.toggle("svg-drag", svg.classList.contains("dragging")); }).observe(svg,{attributes:true,attributeFilter:["class"]}); }catch(_e){}
 
 function uid(){ return "i"+(nextId++); }
 /* id di un GRUPPO nuovo, mai uno già in uso. nextId si ricalcola dagli id degli elementi, i gruppi hanno id propri: dopo una
@@ -7914,7 +7963,7 @@ function nextVariantName(){ return "Versione "+versioneNumeroNuovo(); }
 /*__DOCUMENTO_ESTERO__*/
 /*__DOCUMENTO_ESTERO_EN__*/
 DOC_EN["BACKDROP · ROSSO"]="BACKDROP · RED"; DOC_EN["BACKDROP · GRIGIO"]="BACKDROP · GREY"; DOC_EN["BACKDROP · BIANCO"]="BACKDROP · WHITE";   /* colore del fondale (18/11): il dizionario generato non lo conosce */
-var CAMPI_DOCUMENTO=["docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
+var CAMPI_DOCUMENTO=["docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito","funzioniAutore"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · funzioniAutore (23/12/2026): la scelta dell'AUTORE sulle funzioni avanzate (solo i true, assente = tutte chiuse), la segue il link (PDF e liste); si scrive a ogni salvataggio, mai da chi guarda · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
 function propagaCampiDocumento(v){
   var src=v&&v.state; if(!src) return;
   VARIANTS.forEach(function(o){
@@ -7927,7 +7976,7 @@ function propagaCampiDocumento(v){
 }
 /* Con l'editor «Crea elemento» aperto lo stato vivo è il palco temporaneo: la scena attiva in VARIANTS resta quella vera
    (sincronizzata all'apertura), così chiunque serializzi il documento (cloud, export, versioni) scrive il progetto vero. */
-function syncActiveVariant(){ if(window.__custEditor) return; ensureVariants(); if(window.__verChiusa) proteggiVersioneChiusa(); var v=activeVarObj(); if(v){ cacheVenueImg(state&&state.venue,v.id); v.state=JSON.parse(stateToJSON()); propagaCampiDocumento(v); } }
+function syncActiveVariant(){ if(window.__custEditor) return; ensureVariants(); if(window.__verChiusa) proteggiVersioneChiusa(); var v=activeVarObj(); if(v){ cacheVenueImg(state&&state.venue,v.id); funzioniAutoreTimbra(); v.state=JSON.parse(stateToJSON()); propagaCampiDocumento(v); } }
 function documentEnvelope(active,variants,extra){
   var out={}; Object.keys(extra||DOC_EXTRA||{}).forEach(function(k){ out[k]=(extra||DOC_EXTRA)[k]; });
   out._doc=1; out.active=active; out.variants=variants; return out;
@@ -8100,7 +8149,7 @@ function applyShareOptsEverywhere(opts){
   if(state) state.shareOpts={copy:o.copy, contacts:o.contacts};
   return o;
 }
-function bumpDocumentEpoch(){ window.__docEpoch=(window.__docEpoch||0)+1; return window.__docEpoch; }
+function bumpDocumentEpoch(){ window.__docEpoch=(window.__docEpoch||0)+1; window.__bootInsert=null; return window.__docEpoch; }   /* un altro documento: l'id pendente del precedente non vale più */
 function commitPreparedDoc(prepared){
   /* Commit atomico: nessuno stato globale cambia finché ogni variante non è stata validata e normalizzata. */
   window.__respLoadSeq=(window.__respLoadSeq||0)+1; window.__respData=null;   /* nessun contatto account attraversa il progetto */
@@ -8758,7 +8807,7 @@ function promptRenameVariant(id){
   var v=null; for(var i=0;i<VARIANTS.length;i++){ if(VARIANTS[i].id===id) v=VARIANTS[i]; } if(!v) return;
   var ov=document.getElementById("varRenameModal");
   if(!ov){ ov=document.createElement("div"); ov.id="varRenameModal";
-    ov.style.cssText="position:fixed;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+    ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
     ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:360px;width:100%;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)">'+
       '<h3 style="margin:0 0 12px;font-size:18px">Rinomina versione</h3>'+
       '<input id="varRenameInput" type="text" maxlength="60" placeholder="Nome della versione" style="width:100%;border:1px solid var(--border);border-radius:var(--r-md);padding:11px 12px;font-size:15px;box-sizing:border-box;background:var(--surface);color:var(--text)">'+
@@ -9258,14 +9307,21 @@ function markLocalConflict(){
    si sostituisce); (2) al caricamento successivo, se c'è un punto così non ancora proposto, lo si PROPONE (Riprendi / Non ora). «Riprendi» passa
    da restoreVersion → conferma «Ripristinare…?»: niente viene scritto sul cloud senza quel sì. «Non ora» lo segna come proposto, ma il punto resta in «Punti di ripristino». */
 var RECUPERO_NOME="Lavoro non salvato (scheda in conflitto)";
+/* questa scheda (questo caricamento della pagina). La STESSA scheda può uscire più volte: «Lasciare il sito?» → Resta → altro lavoro → esce. Il suo punto
+   nuovo contiene tutto quello del vecchio, che va tolto: tenuto, dopo «Riprendi» del nuovo veniva riproposto e riportava online lo stato vecchio (rilettura #386) */
+var recuperoScheda=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);
 function recuperoConflittoSalva(){
   if(!window.__localConflict || paloTemporaneoAttivo()) return false;
   var fatto=false;
-  try{ fatto=saveVersion(RECUPERO_NOME,true,"conflitto")===true; }catch(e2){ return false; }
+  try{ fatto=saveVersion(RECUPERO_NOME,true,"conflitto",{soloCloud:true})===true; }catch(e2){ return false; }
   if(!fatto) return false;
   try{   /* il punto nuovo è in testa; i vecchi con lo stesso nome si tolgono DOPO (se il salvataggio fallisce non si perde niente) */
-    var vs=loadVersions().filter(function(v,i){ return i===0 || !(v && v.tipo==="conflitto" && v.name===RECUPERO_NOME); });
-    if(vs[0]) vs[0].uscita=true;   /* il marcatore della proposta: solo i punti scritti USCENDO da una scheda in conflitto */
+    /* i vecchi punti d'uscita si tolgono solo se non c'è più lavoro da perdere: già proposti (`offerto`) o con lo stesso identico contenuto. Con DUE schede in
+       conflitto chiuse una dopo l'altra il punto della seconda non deve cancellare quello della prima (prima: un solo punto per tutto il browser). Il tetto
+       di 30 punti li protegge a sua volta (puntoDaTenere). */
+    var nuovoDati=(loadVersions()[0]||{}).data;
+    var vs=loadVersions().filter(function(v,i){ return i===0 || !(v && v.tipo==="conflitto" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda); });
+    if(vs[0]){ vs[0].uscita=true; vs[0].scheda=recuperoScheda; }   /* il marcatore della proposta: solo i punti scritti USCENDO da una scheda in conflitto; e di quale scheda */
     localStorage.setItem(VER_KEY, JSON.stringify(vs));
   }catch(e){}
   return true;
@@ -9287,6 +9343,7 @@ function recuperoSegnaOfferto(i){
 }
 function recuperoOfferta(){
   if(window.__localConflict || window.__docLoadBlocked || paloTemporaneoAttivo()) return false;
+  if(window.__bootVenueUnavailable===true) return false;   /* la planimetria del progetto non è ancora arrivata (rete giù al ricarico): «Riprendi» non può ripristinare né salvare; si ripropone appena arriva (recuperoProva) */
   var i=recuperoDaOffrire(); if(i<0) return false;
   var v=loadVersions()[i], dt=new Date(v.date), quando=(dt && isFinite(dt.getTime())) ? dt.toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit"})+" "+dt.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}) : "";
   var old=document.getElementById("recuperoOfferta"); if(old) old.remove();
@@ -9300,28 +9357,45 @@ function recuperoOfferta(){
     '<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" id="recuperoNo">Non ora</button><button type="button" class="btn primary" id="recuperoSi">Riprendi</button></div>';
   document.body.appendChild(box);
   box.querySelector("#recuperoNo").onclick=function(){ recuperoSegnaOfferto(i); box.remove(); };
-  box.querySelector("#recuperoSi").onclick=function(){ recuperoSegnaOfferto(i); box.remove(); recuperoRiprendi(i); };
+  box.querySelector("#recuperoSi").onclick=function(){ box.remove(); recuperoRiprendi(i); };   /* NON si consuma qui: solo a ripristino riuscito (recuperoSegnaOffertoPunto), altrimenti un «no» alla conferma o un ripristino rifiutato farebbero sparire la proposta (rilettura #380, seguito 1) */
   return true;
 }
 /* «Riprendi». Se il punto è di un ALTRO progetto online (dopo il ricaricamento lo spazio locale aveva il progetto dell'altra scheda), prima si apre
    quel progetto e poi si ripristina lì: ripristinarlo sopra il progetto aperto lo staccava dal suo e il salvataggio lo INSERIVA come progetto nuovo,
    un doppione (rilettura #369). Aprire chiede la sua conferma; se è annullata non si ripristina niente. Il punto si ritrova per data e nome:
    l'apertura aggiunge «Prima di aprire un altro progetto» in testa e gli indici scorrono. */
+function recuperoSegnaOffertoPunto(data,nome){   /* per data e nome, non per indice: il ripristino aggiunge «Prima di ripristinare…» in testa e gli indici scorrono */
+  try{
+    var vs=loadVersions(), t=false;
+    vs.forEach(function(x){ if(x && x.uscita===true && x.date===data && x.name===nome){ x.offerto=true; t=true; } });
+    if(t) localStorage.setItem(VER_KEY, JSON.stringify(vs));
+  }catch(e){}
+}
 function recuperoRiprendi(i){
   var v=loadVersions()[i]; if(!v) return false;
+  var dataPunto=v.date, nomePunto=v.name;
+  var fatto=function(){ recuperoSegnaOffertoPunto(dataPunto,nomePunto); };   /* la proposta si consuma SOLO se il ripristino è riuscito */
   var C=window.__cloud, cur=(C&&typeof C.currentId==="function")?(C.currentId()||null):(window.__bootCloudId||null);
   var loggato=!!(C && typeof C.user==="function" && C.user());
   if(v.cloudId && v.cloudId!==cur && loggato && typeof C.open==="function"){
     var data=v.date, nome=v.name;
     C.open(v.cloudId, function(){
       var j=-1; loadVersions().forEach(function(x,k){ if(j<0 && x && x.date===data && x.name===nome && x.uscita===true) j=k; });
-      if(j>=0) restoreVersion(j);
+      if(j>=0) restoreVersion(j,fatto);
     });
     return "apri";
   }
-  restoreVersion(i); return "ripristina";
+  restoreVersion(i,fatto); return "ripristina";
 }
-window.addEventListener("load", function(){ setTimeout(function(){ try{ recuperoOfferta(); }catch(e){} }, 3000); });
+/* prima proposta a 3 s dal caricamento; se c'è un punto da proporre ma la planimetria non è ancora arrivata si riprova ogni 4 s (al massimo ~3 minuti) */
+function recuperoProva(n){
+  var mostrata=false; try{ mostrata=recuperoOfferta(); }catch(e){ return; }
+  if(!mostrata && window.__bootVenueUnavailable===true && n<45){
+    var attesa=false; try{ attesa=recuperoDaOffrire()>=0; }catch(e2){}
+    if(attesa) setTimeout(function(){ recuperoProva(n+1); }, 4000);
+  }
+}
+window.addEventListener("load", function(){ setTimeout(function(){ recuperoProva(0); }, 3000); });
 function projectContentSig(data,venueSig){
   try{ return venueDataHash(JSON.stringify(data)+"|venue:"+String(venueSig||"")); }catch(e){ return null; }
 }
@@ -9702,6 +9776,9 @@ function persistLocalState(forceLockedMetadata){
     localDoc._local={cloudId:cloudId, cloudRev:cloudRev, venueSig:stagedVenue.sig, venueKey:stagedVenue.key,
       venueUnavailable:venueUnavailable||soloCloud, contentSig:contentSig, cloudSig:cloudSig, cloudPending:pending};
     if(typeof window.__bootCloudImgSig==="string" && cloudId) localDoc._local.cloudImgSig=window.__bootCloudImgSig;
+    /* A1-06 (23/12/2026): l'id scelto dal client per l'INSERT di un progetto NUOVO resta nello slot finché l'INSERT non è confermato: se la risposta
+       si perde e la scheda viene ricaricata (iPhone che scarta la scheda), il tentativo dopo manda lo stesso id e il server dice «già c'è» invece di crearne un altro. */
+    try{ var _ip=(C&&typeof C.insertPendente==="function")?C.insertPendente():null; if(_ip && !cloudId){ localDoc._local.insertId=_ip.id; localDoc._local.insertUid=_ip.uid; } }catch(_ie){}
     /* CESTINO NON RINASCE (21/12/2026): il documento staccato perché il suo progetto è finito nel Cestino non ha più cloudId; senza questo
        marcatore, alla riapertura da zero (stato in RAM perso) il primo salvataggio avrebbe fatto un INSERT e il progetto sarebbe rinato come nuovo. */
     try{ var _cz=(window.__cloud&&window.__cloud.cestinoId)?window.__cloud.cestinoId():(window.__bootCestinoId||null); if(_cz) localDoc._local.cestinoId=_cz; }catch(_e){}
@@ -10279,6 +10356,7 @@ function setDocState(mode){
     /* conflitto con il CLOUD (barra in alto con due pulsanti): ricaricare la pagina non lo risolve (A1-11, 20/12) */
     var _cc=!!(window.__cloudConflict && !window.__localConflict);
     html=CHIP_SVG.warn+(_cc?uiT("tel.salva.conflittoCloud"):uiT("tel.salva.conflitto")); htmlM=CHIP_SVG.warn+(_cc?uiT("tel.salva.conflittoCloudM"):uiT("tel.salva.conflittoM")); }   /* «scegli come continuare» prometteva una scelta che non compare da nessuna parte: la pastiglia dice le due vie vere (06/08) */
+  else if(mode==="rejected"){ cls+=" warn"; html=CHIP_SVG.warn+"\u0001"+uiT("tel.salva.rifiutato"); htmlM=CHIP_SVG.warn+uiT("tel.salva.rifiutatoM"); tip=(window.__cloudRifiuto&&window.__cloudRifiuto.msg)||""; }   /* A1-07 (23/12): il server rifiuta il progetto, riprovare non serve: lo dice, con il perché nel title */
   else if(mode==="locked"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.bloccato"); htmlM=CHIP_SVG.warn+uiT("tel.salva.bloccatoM"); }   /* il lucchetto ferma l'autosave: senza questo la pastiglia restava su «Salvataggio…» per sempre */
   else { html=CHIP_SVG.ok+uiT("tel.salva.dispositivo"); htmlM=CHIP_SVG.ok+uiT("tel.salva.dispositivoM"); }
   /* il testo in uno <span> suo: quando la barra è stretta la pastiglia si restringe (flex-shrink) e deve
@@ -10287,14 +10365,16 @@ function setDocState(mode){
      (durante il salvataggio, senza icona, a una «S»): lo stato del salvataggio non si leggeva più. Ciò che sta dopo \u0001 è il nucleo
      (`.dc-k`, l'ora): non si restringe mai; cede solo la frase che lo precede. `dc-min` dà alla pastiglia il minimo per icona + ora,
      uguale mentre salva e a salvataggio fatto, così i bottoni accanto non si spostano a ogni salvataggio. */
-  if(el){ el.className=cls+((mode==="online"||mode==="saving")?" dc-min":""); el.innerHTML=html.replace(/^(<svg[\s\S]*?<\/svg>)?([\s\S]*)$/, function(_,s,tx){ var q=tx.split("\u0001"); return (s||"")+(q[0]?'<span class="dc-t">'+q[0]+'</span>':"")+(q[1]?'<span class="dc-k">'+q[1]+'</span>':""); }); el.hidden=false;
+  if(el){ el.className=cls+((mode==="online"||mode==="saving"||mode==="rejected")?" dc-min":""); el.innerHTML=html.replace(/^(<svg[\s\S]*?<\/svg>)?([\s\S]*)$/, function(_,s,tx){ var q=tx.split("\u0001"); return (s||"")+(q[0]?'<span class="dc-t">'+q[0]+'</span>':"")+(q[1]?'<span class="dc-k">'+q[1]+'</span>':""); }); el.hidden=false;
     /* il minimo ESATTO si misura (dipende dal carattere): margini interni e bordo + icona + ora + i due spazi fra i pezzi. Con un minimo
        «a occhio» restava in vista un pezzetto della «S» o si tagliava l'ultima cifra. Mentre salva vale l'ultimo misurato. */
     try{
       var _k=el.querySelector ? el.querySelector(".dc-k") : null, _kw=_k ? _k.getBoundingClientRect().width : 0;
+      var _mioMin=0;
       if(_kw>0){ var _cs=getComputedStyle(el), _sv=el.querySelector("svg"), _gap=parseFloat(_cs.columnGap)||0;
-        dcMinPx=Math.ceil(_kw+(_sv ? _sv.getBoundingClientRect().width+_gap : 0)+_gap+parseFloat(_cs.paddingLeft)+parseFloat(_cs.paddingRight)+parseFloat(_cs.borderLeftWidth)+parseFloat(_cs.borderRightWidth)+1); }
-      if(el.style) el.style.minWidth=(/\bdc-min\b/.test(el.className) && dcMinPx) ? dcMinPx+"px" : "";
+        _mioMin=Math.ceil(_kw+(_sv ? _sv.getBoundingClientRect().width+_gap : 0)+_gap+parseFloat(_cs.paddingLeft)+parseFloat(_cs.paddingRight)+parseFloat(_cs.borderLeftWidth)+parseFloat(_cs.borderRightWidth)+1);
+        if(mode!=="rejected") dcMinPx=_mioMin; }   /* «rifiutato» ha il suo minimo (la frase, non l'ora): non cambia quello di «Salvataggio…» */
+      if(el.style) el.style.minWidth=(/\bdc-min\b/.test(el.className) && (mode==="rejected" ? _mioMin : dcMinPx)) ? (mode==="rejected" ? _mioMin : dcMinPx)+"px" : "";
     }catch(_e){}
     el.title=tip||el.textContent||""; }   /* la pastiglia ha una larghezza massima: la frase intera sta nel title */
   if(elM){ elM.className=cls+" doc-chip-m"; elM.innerHTML=htmlM.replace(/^(<svg[\s\S]*?<\/svg>)?([\s\S]*)$/, function(_,s,tx){ return (s||"")+(tx?'<span class="dc-t">'+tx+'</span>':""); });   /* UI-03 (20/12): il testo in uno <span> suo, come in desktop: dentro un contenitore flex un testo nudo non prende mai i puntini e si tagliava a metà lettera */ elM.hidden=false; elM.title=(mode==="offline-warn") ? uiT("docState.tipLocaleTel") : ""; }
@@ -10387,6 +10467,12 @@ function cloudAutosaveNow(){
          torna su uno stato vero — il progetto è salvato sul dispositivo, l'online riparte dopo. */
       setDocState("local");
       resolveCloudFlush(false);
+    } else if(motivo==="rifiutato"){
+      /* A1-07 (23/12): il server ha risposto con un errore che non passa da solo (documento oltre il tetto, limite progetti, permesso, richiesta
+         rifiutata). Niente «riprovo da solo» e niente ritenti ogni minuto: la pastiglia dice la verità e il perché; _cloudDirty resta acceso
+         (il lavoro NON è online: «Esci» lo dice) e la prossima modifica dell'utente riprova una volta, dopo il solito intervallo. */
+      setDocState("rejected"); _cloudRetryStep=0;
+      resolveCloudFlush(false);
     } else if(motivo==="cestino"){
       /* Documento nel Cestino (lotto 6): niente INSERT, niente retry, niente pastiglia rossa; la barra «nel Cestino» dice cosa fare. */
       setDocState("local"); _cloudRetryStep=0;
@@ -10427,6 +10513,54 @@ function scheduleCloudAutosave(){
    che riprova da solo). Lo stallo resta scritto nella console e in window.__cloudStalli: la prossima volta
    c'è la prova, non un'ipotesi. Letture 20 s, scritture 60 s (un progetto grande con la planimetria pesa MB). */
 var CLOUD_TEMPO_LETTURA=20000, CLOUD_TEMPO_SCRITTURA=60000;
+/* SALVATAGGIO ONLINE CHE NON RESTA FERMO (23/12/2026, A1-05): la miniatura si genera prima di ogni scrittura e il caricamento dell'immagine
+   (`Image.onload`) non ha un tempo massimo: se non scatta mai, il salvataggio restava «in corso» per sempre (pastiglia «Salvataggio…» che sembra
+   normale, «Esci» e «Cambia progetto» fermi sul toast «Salvo le ultime modifiche online…»). Scaduta la miniatura si salva SENZA (il cloud tiene la
+   vecchia); scaduta la catena intera si chiude il tentativo come un errore di rete (e si ritenta). Sono `var` globali: i banchi li accorciano. */
+var SALVA_MINIATURA_MS=8000, SALVA_CATENA_MS=90000;
+/* Tetti del database (0071: documento 6 MB, planimetria 16 MB; l'editor ferma già la consulenza a 5 e 15). Il salvataggio normale li controlla qui,
+   prima di spedire megabyte che il server rifiuterebbe sempre (A1-07); SALVA_AVVISO_BYTES = quando avvisare che ci si avvicina. */
+var SALVA_DATA_MAX=5*1024*1024, SALVA_VENUE_MAX=15*1024*1024, SALVA_AVVISO_BYTES=4*1024*1024;
+/* A1-07: un errore del server si ritenta SOLO se può passare da solo. Documento oltre il tetto, 501° progetto, vincolo violato, permesso negato,
+   richiesta rifiutata (4xx): riprovare ogni minuto all'infinito è una promessa falsa («riprovo da solo») e l'utente non sa che il progetto non è
+   online. `err` = l'errore di PostgREST (code = SQLSTATE o PGRSTxxx), `status` = lo stato HTTP (0 = nessuna risposta: rete, timeout).
+   Ritorna {definitivo, chiave}: `chiave` è il motivo mostrato (troppoGrande, planimetriaGrande, quota, permesso, rifiuto). 401/408/425/429 e ogni 5xx
+   (compreso 57014 «statement timeout») restano ritentabili. */
+function classificaErroreCloud(err, status){
+  var code=String((err&&err.code)||""), testo=String((err&&err.message)||"")+" "+String((err&&err.details)||""), st=Number(status)||0;
+  if(code==="54000" && /troppi progetti|\b500\b/i.test(testo)) return {definitivo:true, chiave:"quota"};
+  if(/stageplot_projects_data_max/.test(testo)) return {definitivo:true, chiave:"troppoGrande"};
+  if(/stageplot_projects_venue_max/.test(testo)) return {definitivo:true, chiave:"planimetriaGrande"};
+  if(st===413) return {definitivo:true, chiave:"troppoGrande"};
+  /* le regole sul `code` valgono solo con una RISPOSTA del server (st>0): senza risposta (st=0: rete, timeout) il `code` può essere quello di una DOMException del browser
+     (22 = QuotaExceeded, 23 = Timeout) e non un SQLSTATE: farebbe passare un guasto passeggero per un rifiuto definitivo, senza più ritenti */
+  if(st===403 || (st>0 && code==="42501")) return {definitivo:true, chiave:"permesso"};
+  if(st>0 && /^2[23]/.test(code)) return {definitivo:true, chiave:"rifiuto"};   /* dati non validi (22…), vincoli violati (23…: check, chiave, not null) */
+  if(st>=400 && st<500 && st!==401 && st!==408 && st!==425 && st!==429) return {definitivo:true, chiave:"rifiuto"};
+  return {definitivo:false, chiave:null};
+}
+/* il testo del motivo (le chiavi in chiaro: il controllo dei testi le deve trovare) */
+function testoRifiutoCloud(chiave, p){
+  switch(chiave){
+    case "troppoGrande": return uiT("salva.rifiuto.troppoGrande",p);
+    case "planimetriaGrande": return uiT("salva.rifiuto.planimetriaGrande",p);
+    case "quota": return uiT("salva.rifiuto.quota",p);
+    case "permesso": return uiT("salva.rifiuto.permesso",p);
+    default: return uiT("salva.rifiuto.altro",p);
+  }
+}
+/* A1-06: l'id di un progetto nuovo lo sceglie il CLIENTE, prima dell'INSERT: se la risposta si perde, il tentativo dopo manda lo STESSO id e il
+   server lo rifiuta per chiave duplicata (23505) invece di creare un secondo progetto. Null solo senza alcuna fonte casuale (si torna a prima). */
+function uuidNuovo(){
+  var c=window.crypto;
+  try{ if(c && typeof c.randomUUID==="function"){ var u=c.randomUUID(); if(typeof u==="string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(u)) return u; } }catch(_e){}
+  try{ if(c && typeof c.getRandomValues==="function"){
+    var b=new Uint8Array(16); c.getRandomValues(b); b[6]=(b[6]&15)|64; b[8]=(b[8]&63)|128;
+    var s=""; for(var i=0;i<16;i++) s+=("0"+b[i].toString(16)).slice(-2);
+    return s.slice(0,8)+"-"+s.slice(8,12)+"-"+s.slice(12,16)+"-"+s.slice(16,20)+"-"+s.slice(20);
+  } }catch(_e2){}
+  return null;
+}
 function fetchConTempo(url, opts, fetchVero, tempoMs){
   opts=opts||{}; fetchVero=fetchVero||window.fetch.bind(window);
   var metodo=String(opts.method||"GET").toUpperCase();
@@ -10727,7 +10861,8 @@ function importProject(json, opts){
   if(paloTemporaneoAttivo()) throw new Error(custEditorMsg());   /* editor «Crea elemento» aperto: lo stato vivo è il palco temporaneo */
   var s=JSON.parse(json);                                   /* lancia se non è JSON valido */
   if(!s || typeof s!=="object") throw new Error("Formato non valido");
-  activatePreparedProject(prepareDoc(importaDocumentoDaFile(s)),opts);   /* valida tutto prima del primo side effect */
+  /* `vista` (23/12/2026): link condiviso e consulenza NON sono copie: i motori restano come li ha lasciati l'autore (prima si spegnevano con la preferenza di chi guarda, e il consulente li salvava spenti nel documento del cliente) */
+  activatePreparedProject(prepareDoc(opts&&opts.vista ? importaDocumentoDaFileInterno(s) : importaDocumentoDaFile(s)),opts);   /* valida tutto prima del primo side effect */
 }
 function normalizeChannelRow(r){
   r=r||{};
@@ -13121,7 +13256,7 @@ function pdfSuggestedKeys(pages){
    il pacchetto e il CSV per la console si vedono se è accesa «Liste tecniche» (le liste esistono) o «Esporta avanzato»: chi vede le liste deve poterle
    esportare. Spente tutte e due: solo il palco, niente scelta «Palco e scheda tecnica», niente avviso «Channel list non inclusa». I dati del progetto non
    si toccano: riaccesa la funzione, tutto torna. Lo stesso criterio è nel CSS (body:not(.f-liste):not(.f-esporta)). */
-function funzExportTecnico(){ return typeof funzOn==="function" ? (funzOn("liste") || funzOn("esporta")) : true; }
+function funzExportTecnico(){ return funzDelDocumento("liste") || funzDelDocumento("esporta"); }
 function pdfScelteEsporta(pages, telefono){
   var sugg=pdfSuggestedKeys(pages);
   /* TELEFONO (M1, decisione di Simone 09/12/2026): da telefono il PDF di serie e' «Solo palco» (la scheda tecnica non si vede ne' si modifica dal
@@ -13613,6 +13748,7 @@ function normalizeState(s){
   if(s.organicoOrdine!=="voci" && s.organicoOrdine!=="partitura") delete s.organicoOrdine;   /* ordine delle sezioni del foglio Organico (13/11): assente = Fiati prima */
   if(s.sicurezzaSito!==true) delete s.sicurezzaSito;   /* foglio «Sicurezza del sito» (12/12/2026): spento di serie, solo un true esplicito lo accende */
   if(s.pdfPesi!==true) delete s.pdfPesi;   /* kg nel PDF: solo un true esplicito li accende (06/10/2026) */
+  if(s.funzioniAutore!==undefined){ var _fa=funzioniAutorePulite(s.funzioniAutore); if(_fa) s.funzioniAutore=_fa; else delete s.funzioniAutore; }   /* scelta dell'autore (23/12/2026): solo i true; un valore strano non apre niente */
   var _vers=(typeof s.versione==="number"||typeof s.versione==="string") ? +s.versione : NaN;   /* versione del documento (12/11): intero 1-999, altrimenti assente */
   if(_vers%1===0 && _vers>=1 && _vers<=999) s.versione=_vers; else delete s.versione;
   if(s.statoDoc!=="provvisorio" && s.statoDoc!=="definitivo") delete s.statoDoc;   /* stato del documento (15/11, S22): solo i due valori, assente = nessuno */
@@ -13866,6 +14002,8 @@ function load(){
       }
       loadDoc(parsed);   /* doc (varianti) o legacy piatto → variante singola */
       ensureItemIds();
+      /* l'id pendente dell'INSERT (A1-06) vale per questo documento finché non viene sostituito (bumpDocumentEpoch lo spegne) */
+      window.__bootInsert=(parsed && parsed._local && !window.__bootCloudId && typeof parsed._local.insertId==="string" && typeof parsed._local.insertUid==="string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(parsed._local.insertId)) ? {id:parsed._local.insertId, uid:parsed._local.insertUid} : null;
     }catch(e){
       window.__docLoadBlocked={code:e&&e.code||"INVALID_DOCUMENT"};
       window.__docLoadBlockedRaw=raw;   /* il testo originale: è l'unica copia, e «Nuovo» lo sovrascrive (17/09) */
@@ -19079,9 +19217,11 @@ function itemMarkup(it){
   if(postoTipo(it)) s += postoMarkup(it);
   /* CONTORNO DELLA SAGOMA (11/12/2026, Simone: «il rettangolo adesso dovrebbe non essere più un rettangolo ma il contorno dell'area selezionabile
      precisa»): a schermo l'arte dei musicisti sta in un gruppo con id e un <use> filtrato (filtri #sagC / #sagH: dilata di 4 px, sottrae il dilatato
-     eroso di 2 px) ne disegna il bordo; appare da selezionato o in hover (CSS). Solo nella scena (_lblSink), mai in stampa né in miniatura. */
+     eroso di 2 px) ne disegna il bordo; appare da selezionato o in hover (CSS). Solo nella scena (_lblSink), mai in stampa né in miniatura.
+     23/12/2026 (L7.3): il <use> clona tutta l'icona (con 158 elementi ~37.000 nodi nell'ombra, anche con display:none): qui nasce SOLO per i
+     selezionati; per l'elemento sotto il puntatore lo crea sagomaHoverSu (pointerover) e lo toglie all'uscita. */
   if(_sag && _lblSink){
-    s = s.slice(0,_arteDa)+'<g id="sa-'+attrId+'" class="sag-art">'+s.slice(_arteDa)+'</g><use class="sag-cont" href="#sa-'+attrId+'"/>';
+    s = s.slice(0,_arteDa)+'<g id="sa-'+attrId+'" class="sag-art">'+s.slice(_arteDa)+'</g>'+(selSet[it.id] ? '<use class="sag-cont" href="#sa-'+attrId+'"/>' : '');
   }
   /* Le MANIGLIE dell'elemento selezionato NON stanno qui: vivono nel layer sopra tutto
      (selHandlesMarkup / layHandles). Dentro il gruppo dell'elemento finivano sotto al disegno
@@ -19405,12 +19545,45 @@ function sortedItems(){
 }
 /* ===== MICROFONO PANORAMICO (ZONA) — helper geometrici + inferenza mic ===== */
 /* elemento (centro) dentro una zona? restituisce la PRIMA zona che lo contiene (ordine state.items) */
-function itemInMicZone(it){
-  for(var i=0;i<state.items.length;i++){ var z=state.items[i];
-    if(z.type!=="miczone" || z.id===it.id) continue;
-    if(pointInPoly(it.x, it.y, miczoneAbsPts(z))) return z;   /* ZONA POLIGONALE: dentro il poligono, non più solo l'AABB */
+/* LOTTO 7 / L7.6 (23/12/2026): prima ogni chiamata riscorreva TUTTI gli elementi cercando le zone e ricalcolava il poligono di ognuna
+   (con 632 elementi: 43% di render(), quadratico). Ora le zone (e i loro poligoni in coordinate mondo) si calcolano UNA volta e
+   ogni elemento ricorda la sua zona. La cache vive UN SOLO task sincrono (si svuota da sola a fine microtask) e `render()` la
+   butta all'inizio; in più ogni chiamata la CONTROLLA: stesso array `state.items` e stessa lunghezza, ogni zona ancora allo
+   stesso posto con la stessa geometria (x, y, rot, w, d e vertici letti ogni volta), ogni elemento con le stesse x, y, id.
+   Spostare un elemento dentro/fuori da una zona (o trascinare la zona) cambia subito il risultato, anche senza render().
+   Regola invariata: vince la PRIMA zona nell'ordine di state.items; la zona non contiene sé stessa. */
+var _mzC=null;
+function micZonaInvalida(){ _mzC=null; }
+function _mzSig(z){ var p=(z.pts && z.pts.length>=3) ? z.pts : null, s=[z.x,z.y,z.rot||0,z.w,z.d,p?p.length:0];
+  if(p) for(var i=0;i<p.length;i++) s.push(p[i][0],p[i][1]);
+  return s; }
+function _mzSigOk(e){ var z=e.z, s=e.sig, p=(z.pts && z.pts.length>=3) ? z.pts : null, n=p?p.length:0;
+  if(s.length!==6+2*n || s[0]!==z.x || s[1]!==z.y || s[2]!==(z.rot||0) || s[3]!==z.w || s[4]!==z.d || s[5]!==n) return false;
+  for(var i=0;i<n;i++) if(s[6+2*i]!==p[i][0] || s[7+2*i]!==p[i][1]) return false;
+  return true; }
+function _mzCache(){
+  var items=state.items, n=items.length, c=_mzC;
+  if(c && c.items===items && c.len===n){
+    var ok=true;
+    for(var k=0;k<c.zs.length;k++){ var e=c.zs[k]; if(items[e.idx]!==e.z || e.z.type!=="miczone" || !_mzSigOk(e)){ ok=false; break; } }
+    if(ok) return c;
   }
-  return null;
+  var zs=[];
+  for(var i=0;i<n;i++){ var z=items[i]; if(z.type==="miczone") zs.push({z:z, idx:i, sig:_mzSig(z), poly:miczoneAbsPts(z)}); }
+  c=_mzC={items:items, len:n, zs:zs, mem:new Map()};
+  Promise.resolve().then(function(){ if(_mzC===c) _mzC=null; });   /* vita = un solo task: tra un evento e l'altro si rifà da zero */
+  return c;
+}
+function itemInMicZone(it){
+  var c=_mzCache(), m=c.mem.get(it);
+  if(m && m.x===it.x && m.y===it.y && m.id===it.id) return m.z;
+  var r=null;
+  for(var i=0;i<c.zs.length;i++){ var e=c.zs[i];
+    if(e.z.id===it.id) continue;
+    if(pointInPoly(it.x, it.y, e.poly)){ r=e.z; break; }   /* ZONA POLIGONALE: dentro il poligono, non più solo l'AABB */
+  }
+  c.mem.set(it,{x:it.x, y:it.y, id:it.id, z:r});
+  return r;
 }
 /* Una zona di microfonazione assorbe il mic singolo di una sorgente SOLO se la ripresa panoramica lo
    sostituisce davvero: la sorgente è del tipo che si riprende in modo panoramico/di sezione — ha
@@ -19443,8 +19616,9 @@ function hasChannels(it){ return !!(it && cabItemInputs(it).length); }
    un coro non è mai risultato sorgente di zona: l'etichetta restava «Zona panoramica», il mic restava il
    generico, e FAM_PAN["Persone e voci"] era codice irraggiungibile (06/08). */
 function micZoneSources(zone){ return state.items.filter(function(it){
+  if(itemInMicZone(it)!==zone) return false;   /* prima il test economico (zona in cache): i predicati sono puri, l'ordine non cambia il risultato */
   var copribile = VOCE[it.type] ? micModeOf(it)==="pano" : isAudioSource(it);
-  return copribile && itemInMicZone(it)===zone && !effOwnMic(it); }); }   /* i "kept" (close-obligati/ownMic) non inquinano l'inferenza mic/label */
+  return copribile && !effOwnMic(it); }); }   /* i "kept" (close-obligati/ownMic) non inquinano l'inferenza mic/label */
 /* famiglia (per inferenza mic + etichetta) → [mic, parola per l'etichetta] */
 var FAM_PAN = { "Archi":["KM184","archi"], "Legni":["KM184","legni"], "Ottoni":["KM184","ottoni"],
   "Percussioni":["KM184","percussioni"], "Persone e voci":["KM184","coro"] };
@@ -23616,9 +23790,15 @@ function scaleCatalogoTesto(items, ui){   /* ui=true: lingua dell'app (riepilogo
     if(!g[key]){ g[key]={n:0, k:k, w:w}; ord.push(key); } g[key].n++; });
   ord.sort(function(a,b){ return g[a].k-g[b].k || g[a].w-g[b].w; });
   return ord.map(function(key){ var o=g[key];
-    var par={n:o.n, k:o.k, l:docLen(o.w, o.w+" cm")};
-    if(ui){ par.gr=uiT("scala.gradino", {n:o.k}); return uiT("scala.cart", par); }
-    par.gr=docT("scala.gradino", {n:o.k}); return docT("scala.cart", par); }).join(" · ");
+    if(ui) return uiT("scala.cart", {n:o.n, k:o.k, l:docLen(o.w, o.w+" cm"), gr:uiT("scala.gradino", {n:o.k})});
+    /* documento: la frase nasce GIÀ nella lingua del documento, senza dizionari. Con l'app in italiano il dizionario inglese non è caricato e docT
+       ripiegava sull'italiano a metà («1 staircase of 2 steps, larga 80 cm», rilievo D1 della rilettura PR 374, 22/12/2026). Non italiano + docTesto:
+       con le unità «entrambe» docLen mette «(3' 3")» dentro la frase prima della traduzione, la regola «larga …» spostava «wide» dopo la parentesi e
+       _docUnitaTesto riconvertiva i cm («100 cm (3' 3") wide (3' 3")», e le scale dopo restavano in italiano; rilettura PR 378, 23/12/2026).
+       Le stringhe inglesi sono quelle di en.json (scala.cart / scala.gradino): con l'app in inglese il testo è identico a prima. */
+    var l=docLen(o.w, o.w+" cm");
+    if(docEn()) return o.n+(o.n===1?" staircase":" staircases")+" of "+o.k+(o.k===1?" step":" steps")+", "+l+" wide";
+    return o.n+(o.n===1?" scala":" scale")+" da "+o.k+(o.k===1?" gradino":" gradini")+", "+(o.n===1?"larga ":"larghe ")+l; }).join(" · ");
 }
 /* PEDANA: misure e altezze con un clic (14/11/2026, lotto A3 di MIGLIORARE_STAGEPLOT). Il modulo europeo è 2×1 m, ma per
    avere 1×1, 2×0,5 o 2×2 servivano più gesti sui campi L e P. Le scorciatoie scrivono SOLO w, d e h: stessi dati di prima,
@@ -25433,10 +25613,12 @@ function rfMarkup(esporta){
    - il telefono (isMobile) obbedisce alla preferenza come il computer (18/12/2026, Simone dall'iPhone: cavi, distro e kW
      nel Saggio bambini «e io utente non le ho lavorate»): le funzioni avanzate spente = niente cablaggio disegnato, anche sul telefono;
    - il link condiviso in sola lettura (`viewmode`) mostra i cavi che l'autore ha voluto mostrare: chi guarda non
-     ha niente da accendere. */
+     ha niente da accendere. Nel link PROGETTO (`__linkProgetto`, dal 23/12/2026 la vista non spegne più i motori) li decide
+     «Connessioni» dell'AUTORE scritta nel documento (funzDelDocumento): un progetto chiuso con cab.on nei dati non li mostra a
+     nessuno, come nel suo editor (M-118; rilettura PR #391). La consulenza resta com'era. */
 function connessioniVisibili(esporta){
   if(esporta || window.__cabStatic) return true;
-  if(document.body.classList.contains("viewmode")) return true;
+  if(document.body.classList.contains("viewmode")) return window.__linkProgetto===true ? funzDelDocumento("conn") : true;
   return funzOn("conn");
 }
 function overlayLayerMarkup(esporta){
@@ -25708,6 +25890,44 @@ if(typeof svg!=="undefined" && svg && svg.addEventListener) svg.addEventListener
   var n=e.target && e.target.closest ? e.target.closest(".item") : null;
   if(n && n.getAttribute("data-fit")!=="1") aderisciRiquadro(n);
 });
+/* CONTORNO IN HOVER (L7.3, 23/12/2026): il <use class="sag-cont"> dell'elemento sotto il puntatore nasce qui e muore all'uscita (i selezionati
+   lo hanno già dal markup di itemMarkup). Prima ce n'era uno per musicista, nascosto dal CSS ma vivo: ~37.000 nodi nell'ombra a 158 elementi
+   e un ricalcolo di stile più lungo a ogni render. Il CSS è lo stesso (.item.sag:hover:not(.selected) .sag-cont). Col tocco il :hover resta
+   sull'ultimo elemento toccato finché non si tocca altro: stessa cosa qui (l'uscita del dito non lo toglie). */
+var _sagHoverId=null, _sagHoverUso=null;
+function sagomaHoverCrea(g){
+  if(!g || !g.classList || !g.classList.contains("sag") || g.classList.contains("selected")) return null;   /* il selezionato ha già il suo */
+  var art=g.querySelector(".sag-art"); if(!art || !art.id || !art.parentNode) return null;
+  var u=document.createElementNS("http://www.w3.org/2000/svg","use");
+  u.setAttribute("class","sag-cont"); u.setAttribute("href","#"+art.id);
+  art.parentNode.insertBefore(u, art.nextSibling);
+  return u;
+}
+function sagomaHoverTogli(){
+  var u=_sagHoverUso; _sagHoverUso=null; _sagHoverId=null;
+  if(u && u.parentNode) u.parentNode.removeChild(u);
+}
+function sagomaHoverSu(g){   /* g = il .item.sag sotto il puntatore, o null */
+  var id=g ? g.getAttribute("data-id") : null;
+  if(id===_sagHoverId) return;
+  sagomaHoverTogli();
+  if(!g) return;
+  _sagHoverId=id; _sagHoverUso=sagomaHoverCrea(g);
+}
+function sagomaHoverRiapplica(){   /* dopo render() e redrawItemNode(): i nodi sono nuovi, il puntatore è rimasto dov'era */
+  if(!_sagHoverId) return;
+  var id=_sagHoverId, u=_sagHoverUso; _sagHoverUso=null;
+  if(u && u.parentNode) u.parentNode.removeChild(u);
+  var g=itemNodeIndex.get(id);
+  if(g && g.parentNode && g.classList.contains("sag")) _sagHoverUso=sagomaHoverCrea(g); else _sagHoverId=null;
+}
+if(typeof svg!=="undefined" && svg && svg.addEventListener){
+  svg.addEventListener("pointerover", function(e){
+    if(!e.target || !e.target.closest) return;
+    sagomaHoverSu(e.target.closest(".item.sag"));
+  });
+  svg.addEventListener("pointerleave", function(e){ if(e.pointerType!=="touch") sagomaHoverSu(null); });
+}
 var _refitRaf=0;
 var _sagMuovTo=0;
 function aderisciSelezionePresto(){   /* dopo zoom e pizzico, che cambiano la scala senza ridisegnare */
@@ -25844,6 +26064,7 @@ function reindexItemNodes(){
   }
   var lbs=svg.querySelectorAll(".item-lbls[data-for]");
   for(var j=0;j<lbs.length;j++){ var k2=lbs[j].getAttribute("data-for"); if(!itemLblIndex.has(k2)) itemLblIndex.set(k2,lbs[j]); }
+  if(_sagHoverId && !(_sagHoverUso && _sagHoverUso.isConnected)) sagomaHoverRiapplica();   /* scena riscritta: il contorno in hover si rifà sul nodo nuovo (L7.3) */
 }
 function itemLblNode(id){
   var wanted=String(id), n=itemLblIndex.get(wanted);
@@ -25863,6 +26084,7 @@ function syncItemLbl(it){
 /* visibilità del nome = quella del suo elemento (occhio del layer), come in sceneMarkup */
 function lblShowAttr(it){ return isCover(it) ? '' : ((soloMostra(it) || itemEyeShown(it)) ? '' : ' display="none"'); }
 function render(){
+  micZonaInvalida();
   soloPedaneAuto();   /* «Solo pedane» si accende da solo quando la mano seleziona sole pedane (29/09) */
   pruneSolo(); vistaSync();   /* niente solo fantasma; vista a un tocco */
   try{ scaleAdegua(); }catch(_e){}   /* la lunghezza della scala segue i gradini (13/11) */
@@ -25924,7 +26146,7 @@ function redrawItemNode(it){
   _lblSchermo=true; _lblSink=[]; var _mk, _lb; try{ _mk=itemMarkup(it); _lb=_lblSink; } finally { _lblSink=null; }   /* il nome va nel suo livello, non nel gruppo */
   var tmp=document.createElementNS("http://www.w3.org/2000/svg","svg"); tmp.innerHTML=_mk;   /* parsing in namespace SVG (come svg.innerHTML) */
   var nw=tmp.firstElementChild;
-  if(nw){ n.parentNode.replaceChild(nw, n); itemNodeIndex.set(String(it.id),nw);
+  if(nw){ n.parentNode.replaceChild(nw, n); itemNodeIndex.set(String(it.id),nw); if(_sagHoverId===String(it.id)) sagomaHoverRiapplica();
     var oldL=itemLblNode(it.id), lay=document.getElementById("layLbl"), nwL=null;
     if(_lb.length){ var tl=document.createElementNS("http://www.w3.org/2000/svg","svg"); tl.innerHTML=_lb[0].replace('<g class="item-lbls','<g'+lblShowAttr(it)+' class="item-lbls'); nwL=tl.firstElementChild; }
     if(oldL && nwL) oldL.parentNode.replaceChild(nwL, oldL);
@@ -26252,7 +26474,7 @@ function renderRackPanel(it){
 function openRackFront(it){
   var ov=document.getElementById("rackFrontModal");
   if(!ov){ ov=document.createElement("div"); ov.id="rackFrontModal";
-    ov.style.cssText="position:fixed;inset:0;z-index:340;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+    ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:340;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
     ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);padding:20px;box-shadow:var(--elev-4);max-height:88vh;overflow:auto"><h3 id="rfTitle" style="margin:0 0 10px;font-size:15px"></h3><div id="rfBody"></div><div style="display:flex;margin-top:12px"><button type="button" class="btn" id="rfClose" style="margin-left:auto">Chiudi</button></div></div>';
     document.body.appendChild(ov);
     ov.addEventListener("click", function(e){ if(e.target===ov) ov.style.display="none"; });
@@ -28903,6 +29125,34 @@ function funzLeggiLocale(){
   return funzNormalizza(o, vecchio);
 }
 function funzOn(id){ return document.body.classList.contains("f-"+id); }
+/* LE FUNZIONI AVANZATE NEL LINK SEGUONO L'AUTORE, NON CHI GUARDA (23/12/2026, opzione A della rilettura PR #389; M-113 e M-118).
+   Le classi f-* del body sono la PREFERENZA di chi ha la pagina aperta. Nell'editor è giusto così (lavora lui). Nel link condiviso chi guarda è un
+   altro: un service con un browser pulito perdeva la channel list di un progetto a funzioni aperte, e chi ha le funzioni accese la vedeva in un
+   progetto che l'autore teneva chiuso. Il documento porta quindi la scelta dell'autore (`funzioniAutore`, solo i `true`; assente = tutte chiuse,
+   la regola prudente per i progetti vecchi) e nel link (`window.__linkProgetto`, alzato da startSharedProject) tutto ciò che decide
+   «liste e pagine tecniche sì o no» la legge da lì. I MOTORI invece non si toccano: la vista non è una copia (importProject con `vista`). */
+function funzDelDocumento(id){
+  if(window.__linkProgetto===true){ var f=state && state.funzioniAutore; return !!(f && typeof f==="object" && f[id]===true); }
+  return typeof funzOn==="function" ? funzOn(id) : true;
+}
+/* Solo i true, nell'ordine delle funzioni; null se non ne resta nessuna (campo assente = tutto chiuso). Gli oggetti strani (stringa, array) non aprono niente. */
+function funzioniAutorePulite(o){
+  if(!o || typeof o!=="object" || Array.isArray(o)) return null;
+  var out={}, n=0; FUNZIONI.forEach(function(f){ if(o[f.id]===true){ out[f.id]=true; n++; } });
+  return n ? out : null;
+}
+/* L'AUTORE scrive la sua scelta nel documento, a ogni salvataggio (syncActiveVariant) e quando cambia le funzioni (funzImposta). Mai chi guarda un
+   documento altrui (link, consulenza) e mai un progetto bloccato. Restituisce true se il documento è cambiato. Confronti stretti (=== true):
+   funzOn è un booleano nel browser. */
+function funzioniAutoreTimbra(){
+  if(typeof state==="undefined" || !state || window.__consultMode===true || window.__linkProgetto===true || window.__projLocked===true) return false;
+  try{ if(document.body.classList.contains("viewmode")===true) return false; }catch(_e){ return false; }
+  var nuovo={}, n=0; FUNZIONI.forEach(function(f){ if(funzOn(f.id)===true){ nuovo[f.id]=true; n++; } });
+  var prima=funzioniAutorePulite(state.funzioniAutore);
+  if(JSON.stringify(n?nuovo:null)===JSON.stringify(prima)) return false;
+  if(n) state.funzioniAutore=nuovo; else delete state.funzioniAutore;
+  return true;
+}
 function funzStato(){ var o={}; FUNZIONI.forEach(function(f){ o[f.id]=funzOn(f.id); }); return o; }
 function funzApplicaClassi(o){ FUNZIONI.forEach(function(f){ document.body.classList.toggle("f-"+f.id, !!o[f.id]); }); }
 /* Il ripristino è la prima cosa: l'etichetta della finestra Esporta si leggeva PRIMA, e chi aveva
@@ -28921,6 +29171,8 @@ function funzImposta(cambi, opts){
      la riga da cui spegnerli (14/09). */
   if(prima.liste && !dopo.liste && typeof inListMode==="function" && inListMode() && typeof exitListMode==="function") exitListMode();
   funzApplicaClassi(dopo);
+  /* il link segue la scelta dell'autore (23/12/2026): scritta nel progetto aperto e subito online, senza aspettare la prossima modifica del disegno; dall'account no (non è una scelta fatta qui) */
+  if(!(opts&&opts.daAccount) && funzioniAutoreTimbra()){ try{ if(typeof persistLocalState==="function") persistLocalState(); }catch(_e){} if(window.scheduleCloudAutosave) scheduleCloudAutosave(); }
   document.body.classList.remove("props-tutte");
   try{ localStorage.setItem("sp_funzioni", JSON.stringify(dopo)); localStorage.removeItem("sp_props_pro"); }catch(e){}
   if(!(opts&&opts.daAccount) && window.__cloud && typeof window.__cloud.salvaFunzioni==="function") window.__cloud.salvaFunzioni(dopo);
@@ -42860,7 +43112,7 @@ function riepilogoRapidoRighe(){
   var gr=[]; try{ gr=pedaneLegenda(it); }catch(_e){}
   var tp=gr.reduce(function(a,g){ return a+g.n; }, 0);
   var gdt=gradiniTestoUi(it), mt=pedaneModuli(it).tot, sct=scaleCatalogoTesto(it, true); if(sct) gdt=gdt ? gdt+" · "+sct : sct;   /* gradini a parte, scale del catalogo (22/12/2026) e moduli 2×1, nella stessa riga: il riepilogo resta di 5 righe al massimo (21/12/2026) */
-  if(tp) out.push([uiT("riep.pedane",{n:tp}), gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? "ad arco " : "")+pedanaSigla(g); }).join(" · ")+(mt ? " · "+uiT("riep.moduli",{n:mt}) : "")+(gdt ? " · "+gdt : "")]);
+  if(tp) out.push([uiT("riep.pedane",{n:tp}), gr.map(function(g){ return (tp>1 ? g.n+" × " : "")+(g.arco ? uiT("riep.arco")+" " : "")+pedanaSigla(g); }).join(" · ")+(mt ? " · "+uiT("riep.moduli",{n:mt}) : "")+(gdt ? " · "+gdt : "")]);
   else if(gdt) out.push([uiT("riep.scale",{n:gradiniScale(it).length+it.filter(function(x){ return x.type==="scala"; }).length}), gdt]);   /* solo gradini: mai «N pedane» */
   out.push([uiT("riep.palco"), misurePalco()]);
   return out;
@@ -43371,7 +43623,23 @@ function venueRefForVersion(sig){
   try{ if(!localStorage.getItem(staged.key)) return null; }catch(_venueReadErr){ return null; }
   return {sig:sig,key:staged.key};
 }
-function saveVersion(name,includeImages,tipo){
+/* un punto d'uscita da una scheda in conflitto, non ancora proposto o ripreso: contiene lavoro che esiste SOLO lì. La potatura (tetto di 30 punti, quota piena) toglie prima tutto il resto */
+function puntoDaTenere(v){ return !!(v && v.uscita===true && v.offerto!==true); }
+/* gradino di un punto per la potatura: 0 = copia di ciò che è nel progetto; 1 = «conflitto» (modifiche mai arrivate online); 2 = punto lasciato uscendo da
+   una scheda in conflitto e non ancora proposto (`puntoDaTenere`, #386: lavoro che esiste solo lì) */
+function gradinoPunto(v){ return puntoDaTenere(v) ? 2 : (v && v.tipo==="conflitto") ? 1 : 0; }
+/* toglie `quanti` punti, uno alla volta il più vecchio del gradino più basso; mai quello in testa (il nuovo). Se non bastano le copie tocca ai
+   «conflitto» e poi ai punti d'uscita (meglio dell'impossibilità di salvare). Lo usano il tetto dei 30 e l'archivio pieno: prima della rilettura
+   #387 il tetto saltava solo i punti d'uscita e trenta Salva di fila portavano via un «conflitto» mai arrivato online, senza avviso. */
+function potaVecchi(vs,quanti){
+  for(var da=quanti; da>0 && vs.length>1; da--){
+    var via=-1;
+    for(var i=vs.length-1;i>0;i--){ if(via<0 || gradinoPunto(vs[i])<gradinoPunto(vs[via])) via=i; }
+    vs.splice(via,1);
+  }
+  return vs;
+}
+function saveVersion(name,includeImages,tipo,opz){
   if(paloTemporaneoAttivo()) return false;   /* editor «Crea elemento» aperto: lo stato vivo è il palco temporaneo: nessun punto di ripristino */
   var vs=loadVersions();
   var C=window.__cloud, cid=(C&&typeof C.currentId==="function")?(C.currentId()||null):(window.__bootCloudId||null);
@@ -43387,25 +43655,41 @@ function saveVersion(name,includeImages,tipo){
      con una planimetria da 8,3 MB già in archivio il punto di recupero ne pretendeva una SECONDA
      copia, la quota la rifiutava e restava impossibile aprire qualsiasi progetto. */
   if(ref){ row.data=docToJSON(); row.venueSig=ref.sig; row.venueKey=ref.key; }
+  /* `soloCloud` (23/12/2026): la planimetria è già nel progetto ONLINE (stessa firma di quella letta dal cloud) e qui non entra (oltre la quota del
+     browser): il punto riferisce quella del cloud invece di copiarla. Senza questo, il punto di un conflitto tra schede non si scriveva e il lavoro
+     fatto dopo il conflitto si perdeva. Si ripristina solo dove quella planimetria è quella aperta (restoreVersion). */
+  else if(opz&&opz.soloCloud&&sig&&cid&&typeof window.__bootCloudImgSig==="string"&&window.__bootCloudImgSig===sig){ row.data=docToJSON(); row.venueCloudSig=sig; }
   else if(includeImages||foreignDoc()) row.data=docToJSONFull();
   else if(sig) return false;   /* planimetria non referenziabile: non salvare una versione monca */
   else row.data=docToJSON();
+  /* DOPPIONI (23/12/2026): ogni punto è una copia INTERA del progetto (un progetto a 17 scene ≈ 520 mila caratteri, un decimo dell'archivio del
+     browser). «Carica la versione più recente» premuto cinque volte, o Salva/⌘S senza modifiche, scrivevano cinque copie identiche che spingevano
+     fuori lo storico. Un punto con lo stesso contenuto, gli stessi riferimenti alla planimetria e lo stesso proprietario sostituisce quello vecchio:
+     prende il nome e l'ora nuovi e tiene «conflitto» se il vecchio l'aveva (l'uscita dall'account continua ad avvisare). Mai il punto lasciato
+     USCENDO da una scheda in conflitto (`uscita`): è quello che al ricaricamento si propone di riprendere, e il suo marcatore non va perso. */
+  var stessoPunto=function(v){ return !!v && v.uscita!==true && v.data===row.data && (v.cloudId||null)===(row.cloudId||null) && (v.uid||null)===(row.uid||null) &&
+    (v.venueSig||null)===(row.venueSig||null) && (v.venueKey||null)===(row.venueKey||null) && (v.venueCloudSig||null)===(row.venueCloudSig||null); };
+  if(vs.some(function(v){ return stessoPunto(v) && v.tipo==="conflitto"; })) row.tipo="conflitto";
+  vs=vs.filter(function(v){ return !stessoPunto(v); });
   vs.unshift(row);
-  if(vs.length>30) vs=vs.slice(0,30);
-  /* Se non entra, sacrifica le versioni più VECCHIE e ritenta: il punto di recupero appena creato
-     vale più dello storico, e arrendersi qui blocca l'apertura dei progetti. Mai in silenzio. */
+  if(vs.length>30) vs=potaVecchi(vs,vs.length-30);   /* tetto dei 30: prima le copie, poi i «conflitto», per ultimi i punti d'uscita non proposti */
+  /* Se non entra, sacrifica i punti più VECCHI e ritenta: il punto di recupero appena creato vale più dello storico, e arrendersi qui blocca
+     l'apertura dei progetti. Mai in silenzio. Dal 23/12/2026 uno alla volta (prima un quarto dell'elenco per giro: con punti da mezzo milione di
+     caratteri se ne perdevano tre dove ne bastava uno) e per ultimi i punti «conflitto», che sono modifiche mai arrivate online: le altre sono
+     copie di ciò che c'è già nel progetto. `opz.senzaPotare`: il punto non vale lo storico (Salva di un progetto già online): se non entra, niente. */
   var potate=0;
   for(;;){
     try{ localStorage.setItem(VER_KEY, JSON.stringify(vs)); break; }
     catch(e){
-      if(vs.length<=1) return false;
-      var tieni=Math.max(1, vs.length-Math.max(1, Math.ceil(vs.length/4)));
-      potate+=vs.length-tieni; vs=vs.slice(0,tieni);
+      if(opz&&opz.senzaPotare) return false;
+      if(vs.length<=1) return false;   /* resta solo il punto nuovo e non entra nemmeno lui */
+      potaVecchi(vs,1); potate++;   /* il più vecchio del gradino più basso (gradinoPunto) */
     }
   }
-  if(potate && window.__toast) window.__toast("Spazio esaurito sul dispositivo: "+potate+
-    (potate===1?" punto di ripristino è stato eliminato":" punti di ripristino sono stati eliminati")+
-    " per creare il punto di recupero.",true);
+  /* Non è un errore (il punto nuovo c'è): l'avviso dice cosa è successo, che i progetti online non c'entrano e dove guardare (23/12/2026: il
+     vecchio «Spazio esaurito… per creare il punto di recupero», in rosso, a ogni ⌘S sembrava un guasto). */
+  if(potate && window.__toast) try{ window.__toast(uiT("punti.potati",{n:potate}), false,
+    {label:uiT("punti.apri"), neutra:true, run:function(){ if(!versEdit) toggleVersionEdit(); }}); }catch(_avvErr){}   /* il punto è già scritto: un avviso che fallisce non lo rende un errore */
   renderVersionPanel();
   return true;
 }
@@ -43425,7 +43709,7 @@ function deleteVersion(idx){
   try{ localStorage.setItem(VER_KEY, JSON.stringify(vs)); }catch(e){}
   renderVersionPanel();
 }
-function restoreVersion(idx){
+function restoreVersion(idx,onFatto){
   var vs=loadVersions(); if(!vs[idx]) return;
   if(!puntoVisibile(vs[idx])){ if(window.__toast) window.__toast("Questo punto di ripristino appartiene a un altro account.",true); return false; }
   try{
@@ -43439,16 +43723,38 @@ function restoreVersion(idx){
       if(!versionVenue || venueImageBundleSig(versionVenue)!==vs[idx].venueSig) throw new Error("Version venue mismatch");
     }
     var C=window.__cloud, current=(C&&C.currentId)?(C.currentId()||null):(window.__bootCloudId||null);
+    /* punto con la planimetria «solo nel cloud» (`venueCloudSig`): si ripristina soltanto nel suo progetto online e con quella stessa planimetria aperta */
+    var planimetriaCambiata=false;
+    if(vs[idx].venueCloudSig && !(vs[idx].cloudId && current && vs[idx].cloudId===current && venueImageBundleSig()===vs[idx].venueCloudSig)){
+      if(vs[idx].cloudId && current && vs[idx].cloudId===current){
+        /* il progetto è già aperto: la planimetria aperta non è quella del punto. O non è ancora arrivata (rete giù: ripristinare e salvare
+           scriverebbe «nessuna planimetria» nel cloud, mai), o è stata tolta/cambiata altrove (rilettura #380, seguito 1) */
+        if(window.__bootVenueUnavailable===true){
+          if(window.__toast) window.__toast("La planimetria di questo progetto non è ancora arrivata (forse manca la rete): riprova tra poco. Il lavoro resta nei Punti di ripristino.",true);
+          return false;
+        }
+        planimetriaCambiata=true;
+      } else {
+        if(window.__toast) window.__toast("La planimetria di questo punto è nel progetto online: apri prima quel progetto, poi ripristina.",true);
+        return false;
+      }
+    }
+    var venueCloud=vs[idx].venueCloudSig ? venueImageBundle() : null;   /* la planimetria aperta (è quella del punto): activatePreparedProject azzera la cache, qui si rimette */
     /* Anche gli snapshot legacy piatti attraversano il confine documento. Un record storico senza project ID
        non deve ereditare l'aggancio cloud corrente e sovrascrivere un progetto diverso al prossimo autosave. */
     var sameCloud=!!(vs[idx].cloudId && current && vs[idx].cloudId===current);
-    guardDocumentReplacement({reason:"ripristinare una versione",title:"Ripristinare «"+String(vs[idx].name||"Punto di ripristino").slice(0,60)+"»?",
+    var nomePuntoRip=String(vs[idx].name||"Punto di ripristino").slice(0,60);
+    guardDocumentReplacement({reason:"ripristinare una versione",
+      title:planimetriaCambiata ? "Ripristinare «"+nomePuntoRip+"» con la planimetria di adesso?" : "Ripristinare «"+nomePuntoRip+"»?",
+      message:planimetriaCambiata ? "La planimetria di questo progetto è cambiata dopo il salvataggio di questo lavoro (o è stata tolta da un altro dispositivo). Il lavoro torna con la planimetria di adesso; la planimetria online non viene toccata. Verrà creato un punto di recupero del progetto aperto." : undefined,
       confirmText:"Ripristina"},function(){
       if(sameCloud) unisciChiaviCondivisione(prepared.extra, DOC_EXTRA);   /* link fisso (25/11): tornare indietro non spegne i link già mandati */
       activatePreparedProject(prepared,{keepCloud:sameCloud,persist:false,autosave:false});
       if(versionVenue) replaceVenueImageBundle(versionVenue);
+      else if(venueCloud) replaceVenueImageBundle(venueCloud);
       reattachVenueImg(state,activeVar); resetHistory(); save();
       render();
+      if(typeof onFatto==="function"){ try{ onFatto(); }catch(_of){} }
     });
   }catch(e){ if(window.__toast) window.__toast("Punto di ripristino non valido o non più compatibile.",true); }
 }
@@ -44533,7 +44839,7 @@ function chiavePerVersione(doc, varId, opz){
   return {chiave:k, nuova:true, patch:patch};
 }
 /* Le chiavi dei link appartengono a QUESTO progetto: Duplica, Importa, copia dal link ed export non le portano mai. */
-function togliChiaviCondivisione(o){ if(lfRecord(o)){ delete o.shareLinks; delete o.shareLegacy; } return o; }
+function togliChiaviCondivisione(o){ if(lfRecord(o)){ delete o.shareLinks; delete o.shareLegacy; delete o.funzioniAutore; if(Array.isArray(o.variants)) o.variants.forEach(function(v){ if(lfRecord(v) && lfRecord(v.state)) delete v.state.funzioniAutore; }); } return o; }   /* e la scelta sulle funzioni avanzate: la copia è di chi la fa (la scrive al primo salvataggio) */
 /* COPIE: I MOTORI NON SI EREDITANO (18/12/2026, Simone: «abbiamo detto che devono restare chiuse, a maggior ragione dato che io utente non le ho
    lavorate in quel progetto»). Un progetto nato da una copia (file, import, «Importa o copia una scena», Duplica, link condiviso aperto come copia)
    con la preferenza delle funzioni avanzate SPENTA parte con cablaggio, elettrico e personal monitor spenti (`cab.on`, `elec.on`, `mond.on` = false):
@@ -44838,7 +45144,7 @@ function promptNuovaVariante(){
   var ov=document.getElementById("varNewModal");
   if(ov) ov.remove();
   ov=document.createElement("div"); ov.id="varNewModal";
-  ov.style.cssText="position:fixed;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+  ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
   ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-labelledby","varNewTit");
   var proposta=g && g.chiave.slice(0,2)==="l:" ? g.nome : "";
   ov.innerHTML='<div class="dupBox">'+
@@ -44876,7 +45182,7 @@ function promptRinominaVariante(){
   var g=varianteGruppoAttivo(); if(!g) return;
   var ov=document.getElementById("varRenVarModal"); if(ov) ov.remove();
   ov=document.createElement("div"); ov.id="varRenVarModal";
-  ov.style.cssText="position:fixed;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+  ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
   ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-labelledby","varRenVarTit");
   ov.innerHTML='<div class="dupBox"><h3 id="varRenVarTit">'+esc(uiT("var.rinominaTitolo"))+'</h3>'+
     '<p class="varNewSp">'+esc(uiT("var.rinominaSpiega"))+'</p>'+
@@ -45097,7 +45403,7 @@ function importaComeNuovaVersione(){
 function importaFinestra(){
   var C=window.__cloud||{}, ov=document.getElementById("impNewModal"); if(ov) ov.remove();
   ov=document.createElement("div"); ov.id="impNewModal";
-  ov.style.cssText="position:fixed;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+  ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
   ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-labelledby","impNewTit");
   var tit=String(state.titolo||"questo progetto").slice(0,60);
   ov.innerHTML='<div class="dupBox impBox">'+
@@ -45270,7 +45576,7 @@ function promptDuplicaVersione(varId){
   var proposta=((titoloSenzaVersione(state.titolo)||"Progetto")+" – ridotto").slice(0,120);
   var ov=document.getElementById("varDupModal");
   if(!ov){ ov=document.createElement("div"); ov.id="varDupModal";
-    ov.style.cssText="position:fixed;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+    ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
     ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:400px;width:100%;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)">'+
       '<h3 style="margin:0 0 6px;font-size:18px">Duplica come nuovo progetto</h3>'+
       '<p id="varDupNota" style="margin:0 0 12px;font-size:13px;color:var(--text-2)"></p>'+
@@ -45620,7 +45926,9 @@ function pdfNomeFileTesto(){
     }
     var localOk=save();
     if(localOk){
-      try{ var d=new Date(); saveVersion("Salvato il "+d.getDate()+"/"+(d.getMonth()+1)+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")); }catch(e){}
+      /* progetto online con l'account (23/12/2026): il cloud ne ha già la copia, questo punto è un di più e con l'archivio pieno non toglie punti vecchi */
+      var _online=false; try{ var _C=window.__cloud; _online=!!(_C && _C.user && _C.user() && typeof _C.currentId==="function" && _C.currentId()); }catch(_oe){}
+      try{ var d=new Date(); saveVersion("Salvato il "+d.getDate()+"/"+(d.getMonth()+1)+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"), false, undefined, {senzaPotare:_online}); }catch(e){}
     }
     if(window.__cloud && window.__cloud.user && window.__cloud.user()){
       if(window.flushCloudAutosave) window.flushCloudAutosave(function(ok){
@@ -46962,11 +47270,37 @@ function pdfTestoWinAnsiDoc(d){
   });
   d.__winansi=true; return d;
 }
+/* LIBERARE L'ULTIMO PDF (L7.1, 23/12/2026). jsPDF 4.2.1 lascia due riferimenti GLOBALI al documento appena fatto:
+   `jsPDF.API.setLineDashPattern` (una funzione dell'istanza copiata sull'oggetto condiviso) e le variabili del plugin
+   context2d (assegnate a ogni evento `initialized`). Così l'ultimo PDF, con tutte le pagine, resta in memoria finché
+   non se ne crea un altro: 131 MB a 158 elementi, 490 MB a 632. Basta creare e buttare un documento vuoto
+   (costruttore ORIGINALE, senza traduzioni né filtri): riassegna i due punti a sé stesso, pochi KB.
+   Si fa SOLO a documento finito (dopo `save`/`output`, fuori dal giro corrente) e solo se nel frattempo non ne è nato
+   un altro: il plugin context2d usa quelle variabili mentre disegna, e un documento vuoto creato a metà export
+   dirotterebbe il disegno di un altro. Due export di fila: il primo salta il rilascio, lo fa il secondo. */
+function pdfRilasciaDoc(Orig, seq, mioSeq){
+  if(seq.n!==mioSeq) return false;   /* è nato un documento più nuovo: ci pensa lui a documento finito */
+  try{ new Orig({unit:"mm", format:"a4"}); return true; }catch(_e){ return false; }
+}
+function pdfRilascioAFine(d, Orig, seq){
+  var mio=d.__pdfSeq=(++seq.n);
+  function programma(){ setTimeout(function(){ pdfRilasciaDoc(Orig, seq, mio); }, 0); }
+  ["save","output"].forEach(function(nome){
+    var o=d[nome]; if(typeof o!=="function") return;
+    d[nome]=function(){
+      var r=o.apply(this,arguments);
+      if(r && typeof r.then==="function") r.then(programma, programma); else programma();
+      return r;
+    };
+  });
+  return d;
+}
 function pdfTestoNeroInstalla(){
   var J=window.jspdf; if(!J || typeof J.jsPDF!=="function" || J.jsPDF.__testoNero) return;
-  var Orig=J.jsPDF;
+  var Orig=J.jsPDF, seq={n:0};
   var Avvolto=function(){
     var d=new (Function.prototype.bind.apply(Orig,[null].concat(Array.prototype.slice.call(arguments))))();
+    pdfRilascioAFine(d, Orig, seq);   /* a documento finito (save/output) libera l'ultimo PDF dalla memoria */
     return pdfLinguaDoc(pdfTestoWinAnsiDoc(pdfTestoNeroDoc(d)));   /* lingua del documento (17/11/2026): traduce prima di tutto il resto */
   };
   Object.keys(Orig).forEach(function(k){ Avvolto[k]=Orig[k]; });
@@ -48809,7 +49143,7 @@ function niceBarMeters(N){            /* barra di scala: ~25-40 mm sul foglio */
    (16/09, Simone: «sto usando la versione base e non dovrebbero esserci»). Leggii, sedute e ascolti
    restano: servono a chi allestisce. Fuori dall'editor (senza le funzioni) si stampa tutto. */
 function pdfDatiTecnici(){
-  try{ return typeof funzOn!=="function" || !!funzOn("esporta"); }catch(e){ return true; }
+  try{ return typeof funzOn!=="function" || !!funzDelDocumento("esporta"); }catch(e){ return true; }
 }
 /* PESI NEL PDF (06/10/2026, Simone: «sul pdf che stampo ci sono i kg, dev'essere un'opzione disattivata di
    default»). Il peso stimato dell'allestimento usciva nella testata del palco, nel rider («peso allestimento
@@ -48822,7 +49156,7 @@ function pdfPesiOn(){ return !!(state && state.pdfPesi===true) && pdfDatiTecnici
    guardato né corretto, e sul foglio che va al service può essere un'informazione sbagliata. Quindi: solo con le Liste
    tecniche accese, oltre a Esporta avanzato (pdfDatiTecnici). Fuori dall'editor (senza le funzioni) come prima. */
 function pdfCanaliOn(){
-  try{ return typeof funzOn!=="function" || !!funzOn("liste"); }catch(e){ return true; }
+  try{ return typeof funzOn!=="function" || !!funzDelDocumento("liste"); }catch(e){ return true; }
 }
 function pdfTotals(opts){
   var it=state.items||[], out=[];
@@ -49615,8 +49949,10 @@ function organicoPdf(shared){
 /* T3 — liste disponibili nel link condiviso (solo quelle con dati). Riusa pdfListConfig → tabelle reali. */
 function availableViewerLists(){
   var order=["scaletta","organico","inputlist","monitorlist","loadlist","backline","rf","notelist"], cfg=pdfListConfig(), out=[];   /* scaletta (10/10): subito dopo il rider */
+  /* Nel link le liste dei motori (channel list, monitor list, carichi, RF) ci sono solo se l'AUTORE ha le funzioni aperte (23/12/2026, M-113): non il browser di chi guarda */
+  var listeChiuse=window.__linkProgetto===true && !funzDelDocumento("liste");
   if((state.items||[]).length) out.push({key:"rider", title:nomeDocumento()});   /* T2: il rider (riepilogo derivato) apre il pacchetto */
-  order.forEach(function(k){ if(eventoAcustico() && pdfPaginaSoloAudio(k)) return; var c=cfg[k]; if(!c||!c.data) return; var d; try{ d=c.data(); }catch(e){ return; }
+  order.forEach(function(k){ if(listeChiuse && (k==="inputlist"||k==="monitorlist"||k==="loadlist"||k==="rf")) return; if(eventoAcustico() && pdfPaginaSoloAudio(k)) return; var c=cfg[k]; if(!c||!c.data) return; var d; try{ d=c.data(); }catch(e){ return; }
     if(d && d.rows && d.rows.length) out.push({key:k, title:c.title}); });
   return out;
 }
@@ -50606,10 +50942,8 @@ function materialiPresa(items){
 }
 function materialiPedane(items){
   var gr=pedaneLegenda(items);
-  if(!gr.length){ var gd=gradiniTesto(items); return gd ? "Gradini: "+gd : ""; }   /* D5 (22/12/2026): con soli gradini la riga li dice, senza chiamarli pedane */
-  var t="Pedane: "+pedaneTesto(items, true);   /* true: le scale del catalogo qui restano «con N scalette» come sempre; nel cartiglio sono nella frase (22/12/2026), mai due volte nello stesso testo */
-  var sc=(items||[]).filter(function(x){ return x.type==="scala"; }).length;
-  if(sc) t+=", con "+sc+(sc===1?" scaletta":" scalette");
+  if(!gr.length){ var gd=gradiniTesto(items), sct=scaleCatalogoTesto(items); if(sct) gd=gd ? gd+" · "+sct : sct; return gd ? "Gradini: "+gd : ""; }   /* D5 (22/12/2026): con soli gradini la riga li dice, senza chiamarli pedane */
+  var t="Pedane: "+pedaneTesto(items);   /* con le scale del catalogo nella stessa frase del cartiglio e del riepilogo, «2 scale da 3 gradini, larghe 80 cm» (D2, 22/12/2026; prima «con N scalette» senza gradini né larghezza) */
   var grM=gr.filter(function(g){ return !g.coro && !g.arco; });   /* le pedane coro (21/11) e quelle ad arco (20/11) stanno nella frase, non nei moduli 2×1 */
   if(grM.some(function(g){ return g.L*g.P!==20000; })){   /* i palchisti contano i moduli 2×1, non le pedane intere */
     var pm=pedaneModuli(items);   /* fonte unica dei moduli (D5, 22/12/2026) */
@@ -50953,7 +51287,7 @@ function openItemContactModal(it){
   var ov=document.getElementById("icModal");
   if(!ov){
     ov=document.createElement("div"); ov.id="icModal";
-    ov.style.cssText="position:fixed;inset:0;z-index:350;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+    ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:350;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
     ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:460px;width:100%;max-height:86vh;overflow:auto;padding:20px;box-shadow:var(--elev-4)">'+
       '<h3 id="icTitle" style="margin:0 0 2px;font-size:15px"></h3>'+
       '<div style="font-size:12px;color:var(--text-2);margin-bottom:12px">Il contatto resta nel tuo account: non entra nel progetto, nei link condivisi né nei PDF.</div>'+
@@ -51277,7 +51611,7 @@ function addProdDept(name){
 window.__openRubricaModal=function(){
   var ov=document.getElementById("rubModal");
   if(!ov){ ov=document.createElement("div"); ov.id="rubModal";
-    ov.style.cssText="position:fixed;inset:0;z-index:340;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+    ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:340;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
     ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:560px;width:100%;max-height:80vh;overflow:auto;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)">'+
       '<h3 style="margin:0 0 4px;font-size:18px">La mia rubrica</h3>'+
       '<div id="rubCount" style="font-size:12px;color:var(--text-3);margin-bottom:10px"></div>'+
@@ -51293,14 +51627,14 @@ window.__openRubricaModal=function(){
        rubrica e finisce sulla pagina coperta dall'overlay, ed Esc non la chiude (25/08). */
     if(typeof window.__a11yModal==="function") window.__a11yModal(ov);
   }
-  ov.style.display="flex"; rubPaintRows();
+  ov.hidden=false; ov.style.display="flex"; rubPaintRows();   /* Esc la chiude con hidden=true: senza toglierlo la rubrica non si riaprirebbe (23/12/2026) */
 };
 /* ===== COLLEGA UN AGENTE: la finestra (21/12/2026) ===== genera, copia, elenca e revoca le chiavi dell'agente (server MCP). */
 window.__openAgenteModal=function(){
   var A=window.__cloud&&window.__cloud.agente; if(!A) return;
   var ov=document.getElementById("agModal");
   if(!ov){ ov=document.createElement("div"); ov.id="agModal"; ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-labelledby","agTitolo");
-    ov.style.cssText="position:fixed;inset:0;z-index:340;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+    ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:340;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
     ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:560px;width:100%;max-height:85vh;overflow:auto;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)">'+
       '<h3 id="agTitolo" tabindex="-1" style="margin:0 0 6px;font-size:18px;outline:none">'+esc(uiT("agente.titolo"))+'</h3>'+
       '<p style="margin:0 0 12px;font-size:13px;color:var(--text-2);line-height:1.45">'+esc(uiT("agente.intro"))+'</p>'+
@@ -51322,6 +51656,10 @@ window.__openAgenteModal=function(){
     ov.addEventListener("click", function(e){ if(e.target===ov) chiudi(); });
     ov.querySelector("#agChiudi").addEventListener("click", chiudi);
     ov.querySelector("#agGenera").addEventListener("click", agenteGenera);
+    /* Esc chiude «Collega un agente» (23/12/2026, rilettura PR 384). Non sta in ESC_MODALS: chiudere vuol dire anche togliere la chiave
+       dalla pagina (chiudi()), non solo nasconderla con hidden. In cattura, come le altre finestre a sé: chiude SOLO lei e non
+       «I tuoi progetti» che sta sotto (si apre da lì); sopra di lei non si apre nessuna finestra (la revoca è a due tocchi). */
+    document.addEventListener("keydown", function(e){ if(e.key==="Escape" && ov.style.display!=="none" && ov.getClientRects().length){ e.preventDefault(); e.stopPropagation(); chiudi(); } }, true);
     if(typeof window.__a11yModal==="function") window.__a11yModal(ov);
   }
   ov.style.display="flex"; ov.querySelector("#agChiave").innerHTML=""; ov.querySelector("#agMsg").textContent="";
@@ -52890,6 +53228,15 @@ function pdfChannelPage(doc, L, paperKey){
       + '@media(max-width:880px){svg{max-height:var(--px-prev-h,34vh)}}</style>';
     return { set innerHTML(v){ r.innerHTML = STILE + v; } };
   }
+  /* L7.2 (23/12/2026): a finestra chiusa l'anteprima non serve e teneva nell'ombra l'SVG dell'ultima pagina
+     (~16.600 elementi, +32.000 nodi vivi dopo un export). Si svuota ogni volta che la finestra si nasconde, da
+     qualunque via (pulsante, Esc, clic fuori, fine export, ponte verso Condividi): chi la chiude imposta `hidden`,
+     e basta guardare quello. La riapertura la ridisegna comunque (`renderPreview` riscrive tutto). */
+  function pdfAnteprimaSvuota(){
+    var h=document.getElementById("pdfPreview"), o=h && h.__ombra;
+    if(o && o.__root){ try{ o.__root.innerHTML=""; }catch(_e){} }
+  }
+  try{ new MutationObserver(function(){ if(modal.hidden) pdfAnteprimaSvuota(); }).observe(modal, {attributes:true, attributeFilter:["hidden"]}); }catch(_e){}
   /* Le due scelte in cima alla finestra: evidenziata quella che descrive la selezione, riepilogo delle pagine
      che usciranno (stesso elenco dell'anteprima), seconda scelta spenta con la ragione se il progetto non ha
      niente da allegare. Se le pillole sono state ritoccate a mano non si evidenzia nessuna delle due. */
@@ -53998,7 +54345,7 @@ function gallery(){
   function mostraAttesa(){
     if(document.getElementById("viewWait")) return;
     var w=document.createElement("div"); w.id="viewWait"; w.setAttribute("role","status"); w.setAttribute("aria-live","polite");
-    w.style.cssText="position:fixed;inset:0;z-index:340;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg,#f8fafc);font-family:var(--font-ui,system-ui,sans-serif);color:var(--text,#0f172a);text-align:center";
+    w.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:340;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg,#f8fafc);font-family:var(--font-ui,system-ui,sans-serif);color:var(--text,#0f172a);text-align:center";
     w.innerHTML='<div style="max-width:320px"><b style="display:block;font-size:17px;margin-bottom:6px">Sto aprendo il progetto…</b>'+
       '<span style="font-size:14px;color:var(--text-2,#475569)">Un momento: il documento arriva dal server.</span></div>';
     document.body.appendChild(w);
@@ -54030,7 +54377,7 @@ function gallery(){
               startSession(sb,vt,full,true);
             }).catch(function(){ viewerFailed("Accesso da consulente non riuscito: il documento completo non è stato caricato."); });
         });
-      });
+      }, function(){ viewerFailed("Non è stato possibile caricare il modulo di accesso: può essere la connessione assente, oppure il browser è troppo vecchio (servono Safari 14, Chrome 85 o Firefox 79 o più recenti). Ricarica la pagina o riprova con un altro browser."); });   /* A6-03 */
     })
     .catch(function(){ viewerFailed(rispostaArrivata
       ? "Il progetto è arrivato ma non è stato possibile aprirlo: può essere stato creato con una versione più recente di stageplot.it."
@@ -54041,7 +54388,7 @@ function gallery(){
     document.body.classList.remove("consult-pending","consult-viewer","consult-editor");
     if(!isEditor){ document.body.classList.add("viewmode","consult-viewer"); }   /* 1C: il cliente vede la channel list live (read-only) — preserva i dati */
     if(isEditor){ document.body.classList.remove("viewmode"); document.body.classList.add("consult-editor"); }   /* 1B: sblocca channel list + UI editor, prima di importProject (normalizeState legge il flag) */
-    importProject(JSON.stringify(d.data),{keepCloud:true,persist:false,autosave:false});
+    importProject(JSON.stringify(d.data),{keepCloud:true,persist:false,autosave:false,vista:true});
     titoloDelLink(d);   /* come nel link di sola visione: il nome attuale del progetto */
     if(window.__applyVenueImage) window.__applyVenueImage(d.venue_image);   /* planimetria dalla colonna dedicata (0013) */
     if(isEditor && d.is_locked && window.applyProjLock) window.applyProjLock(true);
@@ -54087,7 +54434,7 @@ function gallery(){
           if(!next||next.error||next.kind!=="consultation"||!next.updated_at) throw new Error("refresh");
           if(next.unchanged===true || next.updated_at===revision){ fresh("in diretta"); return; }
           try{
-            importProject(JSON.stringify(next.data),{keepCloud:true,persist:false,autosave:false});
+            importProject(JSON.stringify(next.data),{keepCloud:true,persist:false,autosave:false,vista:true});
             if(window.__applyVenueImage) window.__applyVenueImage(next.venue_image);
             revision=next.updated_at;
             fresh("aggiornato");
@@ -54120,7 +54467,7 @@ function gallery(){
     var testo=btn?btn.textContent:"";
     if(btn){ btn.disabled=true; btn.textContent="Genero il PDF…"; }
     var vel=document.createElement("div"); vel.id="viewPdfWait"; vel.setAttribute("role","status"); vel.setAttribute("aria-live","polite");
-    vel.style.cssText="position:fixed;inset:0;z-index:360;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(15,23,42,.55);color:#fff;font:700 17px system-ui,sans-serif;text-align:center;cursor:progress";
+    vel.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:360;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(15,23,42,.55);color:#fff;font:700 17px system-ui,sans-serif;text-align:center;cursor:progress";
     vel.textContent="Sto preparando il PDF…";
     document.body.appendChild(vel);
     document.addEventListener("keydown", pdfLinkTasti, true); document.addEventListener("keyup", pdfLinkTasti, true);
@@ -54136,7 +54483,7 @@ function gallery(){
       var paper=pdfFormatoLeggi(null, "local");   /* il foglio ricordato dall'autore sta nel suo browser, non nel progetto: valore di serie */
       var header=pdfHeaderPropose(state, null);
       var pagine=(window.__pdfChiaviTecniche?window.__pdfChiaviTecniche():[]).map(function(k){ return {key:k}; }), sc=pdfScelteEsporta(pagine, false), sel={};
-      if(sc.preselezione==="scheda") sc.sugg.forEach(function(k){ if(k!=="todefine") sel[k]=true; });   /* «Criticità e aspetti da definire» è una nota per l'autore: dal link, che arriva ai terzi, non esce (decisione di Simone 13/12) */
+      if(funzExportTecnico() && sc.preselezione==="scheda") sc.sugg.forEach(function(k){ if(k!=="todefine") sel[k]=true; });   /* le pagine tecniche escono se l'AUTORE ha le funzioni aperte (scelta nel documento, 23/12/2026), non se le ha chi guarda: stesso PDF dell'Esporta dell'autore */   /* «Criticità e aspetti da definire» è una nota per l'autore: dal link, che arriva ai terzi, non esce (decisione di Simone 13/12) */
       window.__pdfPages=sel; window.__pdfScaletta=false; window.__pdfQr=null; window.__pdfScope="full";
       window.__pdfListaFmt={formato:"semplice", perPagina:32, outFormato:"semplice", cambiFormato:"b"};
       var orient=pdfBestOrient(paper, "auto", header), N=resolveScale(paper, "auto", orient, cartHFor(header, paper, orient));
@@ -54160,7 +54507,8 @@ function gallery(){
     document.body.classList.remove("consult-pending");
     document.body.classList.add("viewmode");
     senzaNoteInterne(d.data);   /* le note interne (cosa è cambiato, nata da) non arrivano a chi guarda */
-    importProject(JSON.stringify(d.data),{keepCloud:true,persist:false,autosave:false});
+    window.__linkProgetto=true;   /* da qui funzioni avanzate, liste e PDF seguono la scelta dell'autore scritta nel documento (funzDelDocumento) */
+    importProject(JSON.stringify(d.data),{keepCloud:true,persist:false,autosave:false,vista:true});
     titoloDelLink(d);   /* il nome attuale del progetto, non quello rimasto dentro il file */
     if(window.__applyVenueImage) window.__applyVenueImage(d.venue_image);   /* planimetria dalla colonna dedicata (0013) */
     try{ setupViewerTabs(); }catch(e){}   /* T3: tab liste tecniche (Input/Monitor/Carichi/RF/Backline) nel link condiviso */
@@ -54191,7 +54539,7 @@ function gallery(){
       }
     });
   }
-  function whenSupabase(cb){ if(window.supabase&&window.supabase.createClient) return cb(); var t=setInterval(function(){ if(window.supabase&&window.supabase.createClient){ clearInterval(t); cb(); } },80); }
+  function whenSupabase(cb,fail){ if(window.supabase&&window.supabase.createClient) return cb(); var n=0, t=setInterval(function(){ if(window.supabase&&window.supabase.createClient){ clearInterval(t); cb(); } else if(++n>=100){ clearInterval(t); if(fail) fail(); } },80); }   /* A6-03: 8 s e poi basta (prima girava per sempre); su Safari < 14 e Chrome < 85 supabase.min.js non si interpreta e window.supabase non nasce mai */
 
   /* Il documento condiviso non è arrivato. Il palco di default NON deve restare in vista: un 12×8
      vuoto disegnato bene, con «FONDO PALCO» e la legenda dei layer, un tecnico di sala lo legge come
@@ -54610,6 +54958,14 @@ else {
       });
     } else { bgInert.forEach(function(el){ el.removeAttribute("inert"); }); bgInert=[]; }
   }
+  /* A6-05 (23/12/2026): classi su body per i CSS che prima usavano :has() (non capito da Firefox < 121, Safari < 15.4, Chrome < 105):
+     cloud-aperto = «I tuoi progetti» aperta (la barra «Progetto bloccato» sparisce), modal-aperta = c'è una .modal (l'avviso va in alto). */
+  function segnaFinestre(){
+    try{
+      var c=false, mo=false; openStack.forEach(function(x){ if(x.id==="cloudModal") c=true; if(x.classList&&x.classList.contains("modal")) mo=true; });
+      document.body.classList.toggle("cloud-aperto",c); document.body.classList.toggle("modal-aperta",mo);
+    }catch(_){}
+  }
   function onOpen(m){
     if(openStack.indexOf(m)>=0) return;
     /* PERF-A11Y-02 (review 27/07): il MutationObserver qui sotto è ASINCRONO, quindi per le modali
@@ -54628,7 +54984,7 @@ else {
       if(mn) trigger=document.getElementById(mn.id==="helpMenu"?"helpBtn":"fileBtn")||trigger;
     }
     returnFocus.set(m, trigger || null);
-    openStack.push(m); setBgInert(true);
+    openStack.push(m); setBgInert(true); segnaFinestre();
     /* Se il fuoco è già dentro, la finestra l'ha messo dove serve: non si sposta sul primo elemento.
        Il benvenuto dava il fuoco a «Crea il palco» e qui finiva su «Acustico», che si accendeva con
        l'anello mentre il modello scelto era Band: sembravano scelti tutti e due (18/09). */
@@ -54641,6 +54997,7 @@ else {
     var i=openStack.indexOf(m); if(i<0) return;
     openStack.splice(i,1);
     if(!openStack.length) setBgInert(false);
+    segnaFinestre();
     var ret=returnFocus.get(m); returnFocus.delete(m);
     /* Solo se c'è davvero un trigger ESTERNO da riprendere, e se è ancora focalizzabile: un focus()
        su un elemento nascosto non fallisce con un errore, sposta il focus su <body> in silenzio. */
@@ -55091,7 +55448,7 @@ function maybeAskStageSize(explicit){
   </div>
 </div>
 
-<div id="cloudModal" style="position:fixed;inset:0;z-index:200;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:18px">
+<div id="cloudModal" style="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:200;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:18px">
   <div style="background:var(--surface);color:var(--text);max-width:520px;width:100%;max-height:88vh;overflow:auto;border-radius:var(--r-xl);box-shadow:var(--elev-4);font-family:var(--font-ui)">
     <div style="display:flex;align-items:center;gap:9px;padding:15px 18px;border-bottom:1px solid var(--border)">
       <span style="color:var(--accent);display:inline-flex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px"><path d="M17.5 19a4.5 4.5 0 0 0 .3-9 6 6 0 0 0-11.6 1.6A4 4 0 0 0 6.5 19z"/></svg></span>
@@ -55172,6 +55529,7 @@ function maybeAskStageSize(explicit){
   function authStill(userId,generation){
     return generation===authGeneration && !!cloudUser && cloudUser.id===userId;
   }
+  var _insertPendente=null;   /* A1-06: {id, epoch, uid} dell'INSERT in corso di un documento NUOVO: lo stesso id a ogni tentativo */
   var cloudWriteBusy=false, cloudWriteQueue=[], cloudWriteIdleWaiters=[];   /* un solo INSERT/UPDATE alla volta: evita duplicati e falsi conflitti */
   function notifyCloudWriteIdle(){
     if(cloudWriteBusy||cloudWriteQueue.length) return;
@@ -55428,7 +55786,10 @@ function maybeAskStageSize(explicit){
     });
   }
   function modalOpen(){ return modalEl && modalEl.style.display!=="none"; }
-  function openModal(){ if(!modalEl) return; modalEl.style.display="flex"; renderModal(); if(cloudUser) loadProjects(); }
+  /* Esc su «I tuoi progetti» (escCloseTopModal) mette hidden=true, e [hidden]{display:none!important} vince su style.display:
+  chi riapriva rimetteva solo il display e la finestra non tornava più fino al ricaricamento (preesistente dal 06/08, corretto il 23/12/2026):
+  chi apre per style.display toglie anche hidden. */
+  function openModal(){ if(!modalEl) return; modalEl.hidden=false; modalEl.style.display="flex"; renderModal(); if(cloudUser) loadProjects(); }
   function closeModal(){ cloudCerca=""; cloudFiltro=""; if(modalEl) modalEl.style.display="none"; cloudSel=null; var pv=document.getElementById("cloudPrev"); if(pv) pv.hidden=true; }
 
   /* Lotto 1: due filtri, «Tutti» e «Prove e bozze». Compaiono solo se c'è almeno una prova o una bozza (o il filtro è acceso). */
@@ -55478,7 +55839,7 @@ function maybeAskStageSize(explicit){
 
   function renderModal(){
     if(!bodyEl) return;
-    if(!sb){ bodyEl.innerHTML='<p style="margin:0;color:var(--text-2)">Il modulo cloud non è disponibile (connessione assente). Puoi continuare a usare il tool: il progetto resta su questo dispositivo finché la connessione non torna.</p>'; return; }
+    if(!sb){ bodyEl.innerHTML='<p style="margin:0;color:var(--text-2);line-height:1.5">Il modulo di accesso non si è caricato. Le cause possibili sono due: la connessione è assente (il progetto resta su questo dispositivo finché non torna), oppure il browser è troppo vecchio: l\'accesso richiede Safari 14 (iPhone e iPad con iOS 14), Chrome o Edge 85, Firefox 79 o più recenti. Puoi continuare a usare il tool senza accedere.</p>'; return; }   /* A6-03 */
     if(!cloudUser){
       bodyEl.innerHTML=
         '<p style="margin:0 0 14px;color:var(--text-2);line-height:1.5">Accedi per salvare i tuoi stage plot online e ritrovarli da qualsiasi dispositivo. Il login è facoltativo: il tool funziona anche senza.</p>'+
@@ -55566,6 +55927,9 @@ function maybeAskStageSize(explicit){
       '<a href="#" id="cloudVersioni" style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">Punti di ripristino…</a>'+
       /* Collega un agente (21/12/2026): solo per gli account abilitati; nasce nascosta e si mostra se l'account lo è */
       '<a href="#" id="cloudAgente" hidden style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">'+esc(uiT("agente.voce"))+'</a>'+
+      /* «Mettiti in elenco» (22/12/2026, Professionisti in zona): nasce nascosta e si mostra SOLO se pro_stato() dice che la raccolta è aperta per questo account
+         (di serie è spenta per tutti: oggi nessuno vede differenze). Solo un link: la pagina sta in /professionisti/ e non tocca chi fa stage plot. */
+      '<a href="/professionisti/" target="_blank" rel="noopener" id="cloudProfessionisti" hidden style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">'+esc(uiT("pro.voce"))+'</a>'+
       /* Inventario (16/11): attrezzatura numerata con QR. Solo un link: la sezione sta in /inventario/ e non tocca chi fa stage plot. */
       '<a href="/inventario/" target="_blank" rel="noopener" id="cloudInventario" style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">Inventario attrezzatura (con QR)…</a>';
     document.getElementById("cloudSignout").addEventListener("click", signOut);
@@ -55576,6 +55940,8 @@ function maybeAskStageSize(explicit){
     });
     var rubL=document.getElementById("cloudRubrica"); if(rubL) rubL.addEventListener("click", function(e){ e.preventDefault(); if(window.__openRubricaModal) window.__openRubricaModal(); });
     bindVersioniLink();
+    var proL=document.getElementById("cloudProfessionisti");
+    if(proL) proRaccoltaPer(function(ap){ var l=document.getElementById("cloudProfessionisti"); if(l) l.hidden=!ap; });
     var agL=document.getElementById("cloudAgente");
     if(agL){ agente.abilitato(function(ab){ var l=document.getElementById("cloudAgente"); if(l) l.hidden=!ab; });
       agL.addEventListener("click", function(e){ e.preventDefault(); if(window.__openAgenteModal) window.__openAgenteModal(); }); }
@@ -55851,7 +56217,7 @@ function maybeAskStageSize(explicit){
     if(!ov){
       ov=document.createElement("div");
       ov.id="nameModal"; ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-label","Nome del progetto");
-      ov.style.cssText="position:fixed;inset:0;z-index:300;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+      ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:300;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
       ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:380px;width:100%;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)">'+
         '<h3 style="margin:0 0 6px;font-size:18px">Dai un nome al progetto</h3>'+
         '<p style="margin:0 0 12px;color:var(--text-2);font-size:14px;line-height:1.5">Serve per ritrovarlo e per inviarlo alla Consulenza Tecnica. Es. Concerto Verona, Matrimonio Rossi, Orchestra Estate, Teatro Comunale.</p>'+
@@ -55885,13 +56251,13 @@ function maybeAskStageSize(explicit){
 
   function saveProject(onSaved, silent, lockHeld, riprese){
     /* silent=true → autosave (V2): niente toast, niente prompt nome (default "Senza titolo"), esito via onSaved(id|null) */
-    var hasLock=!!lockHeld, finished=false;
+    var hasLock=!!lockHeld, finished=false, wd=null;   /* wd = guardiano del tempo massimo di TUTTA la catena (A1-05) */
     /* Il secondo argomento è il MOTIVO del mancato salvataggio: `null` da solo non distingue
        «non c'era niente da salvare» (documento vuoto: va benissimo) da «ho provato e non ci sono
        riuscito». Chi ascolta li trattava allo stesso modo, e un documento appena creato faceva
        comparire «Salvataggio interrotto» chiudendo l'utente fuori dai propri progetti (04/08). */
     function done(id, motivo){
-      if(finished) return; finished=true;
+      if(finished) return; finished=true; clearTimeout(wd);
       if(hasLock){ cloudWriteBusy=false; hasLock=false; }
       try{ if(typeof onSaved==="function") onSaved(id||null, motivo||null); }catch(e){}
       if(!cloudWriteBusy) drainCloudWriteQueue();
@@ -55899,6 +56265,18 @@ function maybeAskStageSize(explicit){
     function fail(msg){
       if(!silent && msg) toast(msg,true);
       done(null);
+    }
+    /* la stessa scrittura riparte con lo stesso blocco (rev nuova, riga persa, riga adottata): questo tentativo cede il guardiano al nuovo */
+    function ricorri(riprese2){ clearTimeout(wd); saveProject(onSaved,silent,true,riprese2); }
+    /* A1-07: il server ha detto no e riprovare non serve: il motivo in chiaro, la pastiglia «rifiutato», nessun ritento */
+    function rifiutato(ce, extra){
+      var par={max:Math.round((ce.chiave==="planimetriaGrande"?SALVA_VENUE_MAX:SALVA_DATA_MAX)/1048576), mb:"", codice:""};   /* i segnaposto ci sono sempre, anche se l'errore viene dal server */
+      for(var kx in (extra||{})) par[kx]=extra[kx];
+      var msg=testoRifiutoCloud(ce.chiave, par);
+      window.__cloudRifiuto={chiave:ce.chiave, msg:msg};
+      var segno=ce.chiave+"@"+(window.__docEpoch||0);
+      if(!silent || window.__cloudRifiutoToast!==segno){ window.__cloudRifiutoToast=segno; toast(msg,true); }   /* l'autosave lo dice una volta per documento e motivo */
+      done(null,"rifiutato");
     }
     if(window.__docLoadBlocked){
       fail("Documento incompatibile: salvataggio sospeso per evitare sovrascritture."); return;
@@ -55940,6 +56318,13 @@ function maybeAskStageSize(explicit){
       }
       cloudWriteBusy=true; hasLock=true;
     }
+    /* A1-05: tempo massimo dell'intera scrittura. fetchConTempo ferma già le richieste di rete (60 s); questo guardiano copre tutto il resto (miniatura,
+       promesse che non si chiudono): scaduto, il tentativo finisce come un errore di rete, si libera il blocco e l'autosave ritenta. */
+    wd=setTimeout(function(){
+      if(finished) return;
+      try{ console.warn("[cloud] salvataggio senza esito in "+Math.round(SALVA_CATENA_MS/1000)+" s: chiuso, riprovo"); (window.__cloudStalli=window.__cloudStalli||[]).push({quando:new Date().toISOString(), metodo:"SAVE", dove:"saveProject", ms:SALVA_CATENA_MS}); }catch(_w){}
+      fail(uiT("salva.nessunaRisposta"));
+    }, SALVA_CATENA_MS);
 
     /* Fail-closed: un UPDATE senza revisione nota può sovrascrivere modifiche remote. Prima la legge,
        poi riparte solo se documento e associazione sono ancora gli stessi. */
@@ -55955,7 +56340,7 @@ function maybeAskStageSize(explicit){
              mostrando: adottare la rev e scrivere renderebbe stale data autorevole. Richiedi una scelta. */
           enterConflict(); if(!silent) toast("Versione cloud da verificare prima del salvataggio.",true); done(null);
         } else {   /* record rimosso: il documento corrente può rinascere solo come nuovo progetto */
-          cloudCurrentId=null; setRev(null); persistLocalState(); saveProject(onSaved,silent,true);
+          cloudCurrentId=null; setRev(null); persistLocalState(); ricorri();
         }
       }, function(){ fail("Impossibile verificare la versione cloud. Salvataggio sospeso."); });
       return;
@@ -55965,13 +56350,50 @@ function maybeAskStageSize(explicit){
        arrivata dopo l'apertura di B può completare A, ma non può riagganciare o persistere B sopra A. */
     var saveEpoch=window.__docEpoch||0, targetId=cloudCurrentId, targetRev=cloudRev,
         targetUserId=cloudUser.id, targetAuth=authGeneration;
-    var wasInsert=!targetId, snapshotTitle=projTitle(), snapshotData=JSON.parse(docToJSON());
+    var wasInsert=!targetId, snapshotTitle=projTitle(), snapshotStr=docToJSON(), snapshotData=JSON.parse(snapshotStr);
     var snapshotImgSig=venueImgSig(state.venue), snapshotVenueImg=venueImgField();
     var snapshotContentSig=projectContentSig(snapshotData,snapshotImgSig);
     /* Dopo un ricaricamento `_lastCloudImgSig` riparte da null: la firma che il cloud aveva dopo l'ultimo esito confermato sta nello slot locale
        (`cloudImgSig`) e vale solo per lo stesso progetto. Senza, il primo salvataggio rimanda l'immagine intera (e se fallisce, ogni tentativo). */
     if(!wasInsert && _lastCloudImgSig===null && typeof window.__bootCloudImgSig==="string" && window.__bootCloudId && window.__bootCloudId===targetId && window.__bootCloudSigKnown && !window.__bootVenueUnavailable) _lastCloudImgSig=window.__bootCloudImgSig;
     var writeImg=wasInsert || (snapshotImgSig!==_lastCloudImgSig);
+    /* A1-06: l'id di un progetto NUOVO lo sceglie il cliente e resta lo stesso a ogni tentativo dello stesso documento. Se l'INSERT è arrivato ma la
+       risposta si è persa, il tentativo dopo manda lo stesso id: il server dice «chiave duplicata» (23505) e qui si ADOTTA la riga, invece di crearne un'altra. */
+    var newId=null;
+    if(wasInsert){
+      if(_insertPendente && _insertPendente.epoch===saveEpoch && _insertPendente.uid===targetUserId) newId=_insertPendente.id;
+      else if(window.__bootInsert && window.__bootInsert.uid===targetUserId){   /* scheda ricaricata dopo un INSERT dalla risposta persa: stesso id dello slot */
+        newId=window.__bootInsert.id; _insertPendente={id:newId, epoch:saveEpoch, uid:targetUserId};
+      } else { newId=uuidNuovo(); _insertPendente=newId?{id:newId, epoch:saveEpoch, uid:targetUserId}:null; }
+      if(newId) persistLocalState();   /* l'id nello slot PRIMA della richiesta: se la scheda se ne va a metà, il tentativo dopo lo ritrova */
+    }
+    /* A1-07: i tetti del database si controllano QUI, prima di spedire megabyte che il server rifiuterebbe sempre. Misura in byte solo se il testo è lungo. */
+    function byteUtf8(t){ try{ return new TextEncoder().encode(t).byteLength; }catch(_b){ return t.length; } }
+    var datiByte=snapshotStr.length>SALVA_AVVISO_BYTES/3 ? byteUtf8(snapshotStr) : snapshotStr.length;
+    if(datiByte>SALVA_DATA_MAX){ rifiutato({chiave:"troppoGrande"},{mb:(datiByte/1048576).toFixed(1), max:Math.round(SALVA_DATA_MAX/1048576)}); return; }
+    if(writeImg && snapshotVenueImg && snapshotVenueImg.length>SALVA_VENUE_MAX/3 && byteUtf8(snapshotVenueImg)>SALVA_VENUE_MAX){ rifiutato({chiave:"planimetriaGrande"},{max:Math.round(SALVA_VENUE_MAX/1048576)}); return; }
+    if(datiByte>SALVA_AVVISO_BYTES && window.__cloudPesanteAvvisato!==saveEpoch){   /* ci si avvicina al tetto: lo si dice una volta per documento, finché si può ancora fare qualcosa */
+      window.__cloudPesanteAvvisato=saveEpoch; toast(uiT("salva.pesante",{mb:(datiByte/1048576).toFixed(1), max:Math.round(SALVA_DATA_MAX/1048576)}),false);
+    }
+    /* L'esito di una scrittura riuscita (INSERT o UPDATE, o riga adottata): aggancia, ricorda cosa ha il cloud, chiude. */
+    function esitoOk(r){
+      var resultId=(r.data&&r.data.id)||targetId;
+      var stillCurrent=authStill(targetUserId,targetAuth) &&
+        (window.__docEpoch||0)===saveEpoch && cloudCurrentId===targetId;
+      if(stillCurrent){
+        cloudCurrentId=resultId; orcSeatsSync();
+        if(r.data && r.data.updated_at) setRev(r.data.updated_at);
+        if(writeImg) setCloudImgSig(snapshotImgSig);   /* immagine planimetria ora allineata nel cloud */
+        window.__bootCloudSig=snapshotContentSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
+        segnaCloudCanon(contenutoCanonico(snapshotData,snapshotImgSig));
+        window.__cloudRifiuto=null; window.__cloudRifiutoToast=null;
+        if(wasInsert){ _insertPendente=null; window.__bootInsert=null; }   /* l'id è ormai quello del progetto: né l'id in memoria né quello letto dallo slot si riusano più */
+        persistLocalState();   /* riallinea stato+aggancio solo se la risposta appartiene ancora al documento aperto */
+      }
+      if(wasInsert && stillCurrent) window.__sendEvent({event:"cloud_first_save",props:{}});
+      if(!silent && stillCurrent){ toast("✓ Salvato online."); loadProjects(); }
+      done(resultId);
+    }
     function doSave(thumb){
       if(!authStill(targetUserId,targetAuth)){ done(null); return; }
       var fields={ title:snapshotTitle, data:snapshotData };   /* T6: snapshot COMPLETO e immutabile di tutte le varianti */
@@ -55981,12 +56403,30 @@ function maybeAskStageSize(explicit){
       if(targetId){
         q=sb.from("stageplot_projects").update(fields).eq("id",targetId).eq("updated_at",targetRev).is("deleted_at",null).select("id,updated_at").single();
       } else {
-        q=sb.from("stageplot_projects").insert({ user_id:targetUserId, schema_version:SCHEMA_VERSION, title:fields.title,
-          data:fields.data, thumbnail:thumb||null, venue_image:(writeImg?fields.venue_image:null)||null }).select("id,updated_at").single();
+        var riga={ user_id:targetUserId, schema_version:SCHEMA_VERSION, title:fields.title,
+          data:fields.data, thumbnail:thumb||null, venue_image:(writeImg?fields.venue_image:null)||null };
+        if(newId) riga.id=newId;   /* A1-06 */
+        q=sb.from("stageplot_projects").insert(riga).select("id,updated_at").single();
       }
       q.then(function(r){
         if(!authStill(targetUserId,targetAuth)){ done(null); return; }
         if(r.error){
+          if(wasInsert && newId && r.error.code==="23505"){
+            /* A1-06: l'id è già nel cloud = il nostro INSERT di prima è andato a buon fine e la risposta si è persa. La riga è dell'account (RLS):
+               se ha lo stesso contenuto è fatta; se nel frattempo il documento è cambiato si adotta la riga e si aggiorna (UPDATE con la sua revisione). */
+            sb.from("stageplot_projects").select("id,updated_at,deleted_at,data,venue_image,title,is_locked").eq("id",newId).eq("user_id",targetUserId).maybeSingle().then(function(chk){
+              if(!authStill(targetUserId,targetAuth)){ done(null); return; }
+              if(cloudCurrentId!==targetId || (window.__docEpoch||0)!==saveEpoch){ done(null); return; }
+              if(!chk || chk.error){ fail("Salvataggio non riuscito. Verifica la connessione."); return; }
+              if(!chk.data || !chk.data.id){ _insertPendente=null; window.__bootInsert=null; fail("Salvataggio non riuscito. Riprovo."); return; }   /* id non nostro (impossibile in pratica): un id NUOVO al prossimo tentativo, anche se veniva dallo slot (altrimenti si ripeterebbe all'infinito) */
+              var cl=classificaRigaOnline(chk.data, contenutoCanonico(snapshotData,snapshotImgSig), snapshotTitle);
+              if(cl.esito==="stesso"){ esitoOk({data:{id:newId, updated_at:chk.data.updated_at}}); return; }
+              if((riprese||0)>=2){ fail("Salvataggio non riuscito. Riprovo."); return; }
+              cloudCurrentId=newId; setRev(chk.data.updated_at); setCloudImgSig(null);   /* la riga c'è: da qui è un UPDATE, e la planimetria si riscrive */
+              _insertPendente=null; window.__bootInsert=null; persistLocalState(); ricorri((riprese||0)+1);
+            }, function(){ if(authStill(targetUserId,targetAuth)) fail("Salvataggio non riuscito. Verifica la connessione."); else done(null); });
+            return;
+          }
           if(targetId && r.error.code==="PGRST116"){
             if(cloudCurrentId!==targetId || (window.__docEpoch||0)!==saveEpoch){ done(null); return; }
             /* zero righe toccate: o la riga non esiste più, o esiste con un'ALTRA rev (qualcuno ha salvato altrove) */
@@ -56007,49 +56447,45 @@ function maybeAskStageSize(explicit){
                   if(!silent) { toast("✓ Salvato online."); loadProjects(); }
                   done(targetId); return;
                 }
+                /* risposta TARDIVA: il guardiano ha già chiuso questo tentativo e un tentativo dopo può aver scritto (la sua risposta magari è ancora in volo). Il confronto qui sotto
+                   è col documento di ALLORA: dichiarerebbe un falso conflitto sul lavoro appena salvato, o rilancerebbe una scrittura fuori dal blocco. Non decide più niente: il tentativo dopo rilegge da sé. */
+                if(finished) return;
                 if(cl.esito==="metadati" && (riprese||0)<2){   /* cambiati solo titolo/lucchetto/link: si riparte dalla revisione nuova */
                   setRev(chk.data.updated_at);
                   if(cl.titoloNuovo!=null) applicaTitoloEsterno(cl.titoloNuovo);
-                  saveProject(onSaved,silent,true,(riprese||0)+1); return;
+                  ricorri((riprese||0)+1); return;
                 }
                 enterConflict();                         /* riga viva ma più avanti: MAI sovrascrivere in silenzio */
                 done(null);
               } else {                                   /* la riga agganciata non esiste più: stacca e salva come progetto nuovo */
                 cloudCurrentId=null; setRev(null);
                 try{ localStorage.removeItem(LS_KEY+"_cloudid"); window.__bootCloudId=null; }catch(e){}
-                persistLocalState(); saveProject(onSaved,silent,true);
+                persistLocalState(); ricorri();
               }
             }, function(){ done(null); });
             return;
           }
+          /* A1-07: errore che non passa da solo → motivo in chiaro e stop; il resto (rete, 5xx, timeout, sessione) si ritenta come prima */
+          var ce=classificaErroreCloud(r.error, r.status);
+          if(ce.definitivo){ rifiutato(ce, {codice:String(r.error.code||r.status||"")}); return; }
           fail("Salvataggio non riuscito: "+r.error.message); return;
         }
-        var resultId=(r.data&&r.data.id)||targetId;
-        var stillCurrent=authStill(targetUserId,targetAuth) &&
-          (window.__docEpoch||0)===saveEpoch && cloudCurrentId===targetId;
-        if(stillCurrent){
-          cloudCurrentId=resultId; orcSeatsSync();
-          if(r.data && r.data.updated_at) setRev(r.data.updated_at);
-          if(writeImg) setCloudImgSig(snapshotImgSig);   /* immagine planimetria ora allineata nel cloud */
-          window.__bootCloudSig=snapshotContentSig; window.__bootCloudSigKnown=true; window.__bootCloudPending=false;
-          segnaCloudCanon(contenutoCanonico(snapshotData,snapshotImgSig));
-          persistLocalState();   /* riallinea stato+aggancio solo se la risposta appartiene ancora al documento aperto */
-        }
-        if(wasInsert && stillCurrent) window.__sendEvent({event:"cloud_first_save",props:{}});
-        if(!silent && stillCurrent){ toast("✓ Salvato online."); loadProjects(); }
-        done(resultId);
+        esitoOk(r);
       }, function(){
         if(!authStill(targetUserId,targetAuth)){ done(null); return; }
         fail("Salvataggio non riuscito. Verifica la connessione.");
       });
     }
-    /* genera la miniatura del rendering vero (non blocca il salvataggio se fallisce) */
-    var saved=false;
+    /* genera la miniatura del rendering vero (non blocca il salvataggio se fallisce; A1-05: né se NON si chiude mai — dopo SALVA_MINIATURA_MS si salva senza) */
+    var saved=false, thumbT=null;
+    function vaiConMiniatura(t){
+      if(saved) return; saved=true; clearTimeout(thumbT);
+      try{ doSave(t); }catch(eS){ fail("Salvataggio non riuscito."); }
+    }
     try {
-      genThumbnail()
-        .then(function(t){ if(!saved){ saved=true; doSave(t); } })
-        .catch(function(){ if(!saved){ saved=true; doSave(null); } });
-    } catch(e){ if(!saved){ saved=true; doSave(null); } }
+      thumbT=setTimeout(function(){ try{ console.warn("[cloud] miniatura senza esito in "+Math.round(SALVA_MINIATURA_MS/1000)+" s: salvo senza"); }catch(_m){} vaiConMiniatura(null); }, SALVA_MINIATURA_MS);
+      genThumbnail().then(vaiConMiniatura, function(){ vaiConMiniatura(null); });
+    } catch(e){ vaiConMiniatura(null); }
   }
 
   /* apre la copia nell'editor con /app/?p=<id>: la stessa strada di Orchestre, con tutte le protezioni di openProject */
@@ -56150,11 +56586,18 @@ function maybeAskStageSize(explicit){
       }, function(){});
   }
 
-  function openProject(id, dopo){   /* `dopo`: azione da fare a progetto aperto (lotto 1: «nuova versione» da Duplica…); se l'apertura è annullata non parte */
+  /* Il documento aperto non ha niente da perdere: è un progetto ONLINE, senza modifiche in sospeso, senza conflitto né blocchi, con la sua planimetria
+     al sicuro nel cloud. Sostituirlo non toglie lavoro a nessuno (23/12/2026: serve all'apertura da link). */
+  function documentoAlSicuro(){
+    return !!(cloudCurrentId && !_cloudDirty && !window.__bootCloudPending && !(window.__cloudNeedsFlush && window.__cloudNeedsFlush())
+      && !window.__localConflict && !window.__docLoadBlocked && !window.__bootVenueUnavailable && !(cestinoDocAttivo && cestinoDocAttivo()));
+  }
+  function openProject(id, dopo, daLink){   /* `dopo`: azione da fare a progetto aperto (lotto 1: «nuova versione» da Duplica…); se l'apertura è annullata non parte. `daLink`: aperto da /app/?p=<uuid> (scelta esplicita di chi ha cliccato il link) */
     if(!sb || !cloudUser) return;
     window.__orcApertura=false;   /* da qui in poi la guardia della richiesta del palco non serve: il progetto si apre (o dà errore) */
     if(paloTemporaneoAttivo()) return custEditorAvvisa();   /* editor «Crea elemento» aperto: prima si chiude */
     var request=++cloudOpenSeq, requestUser=cloudUser.id, requestAuth=authGeneration;
+    var senzaDomanda=(daLink===true && documentoAlSicuro());   /* deciso ORA: se il documento aveva lavoro in sospeso (poi portato online dal salvataggio qui sotto) la domanda resta */
     function fetchAndOpen(){
       if(request!==cloudOpenSeq || !authStill(requestUser,requestAuth)) return;
       var sourceEpoch=window.__docEpoch||0;
@@ -56170,7 +56613,7 @@ function maybeAskStageSize(explicit){
         catch(e){ toast("Il progetto salvato non è valido.", true); return; }
         guardDocumentReplacement({reason:"aprire un altro progetto",title:"Aprire «"+String(r.data.title||"progetto").slice(0,120)+"»?",
           message:"Il progetto corrente avrà un punto di recupero e verrà salvato prima di essere sostituito.",
-          confirmText:"Apri progetto"},function(){
+          confirmText:"Apri progetto", skipConfirm:(senzaDomanda && documentoAlSicuro())},function(){   /* da link e senza lavoro da proteggere: niente domanda, il link è il sì */
           if(request!==cloudOpenSeq || !authStill(requestUser,requestAuth)) return;
           try{
             activatePreparedProject(prepared,{autosave:false});   /* commit soltanto dopo validazione, recovery e flush */
@@ -56297,7 +56740,7 @@ function maybeAskStageSize(explicit){
     var ov=document.getElementById("dupModal");
     if(!ov){
       ov=document.createElement("div"); ov.id="dupModal";
-      ov.style.cssText="position:fixed;inset:0;z-index:320;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:18px";
+      ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:320;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:18px";
       ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-labelledby","dupTit");
       ov.innerHTML='<div class="dupBox">'+
         '<h3 id="dupTit"></h3>'+
@@ -56344,7 +56787,7 @@ function maybeAskStageSize(explicit){
     var ov=document.getElementById("renameModal");
     if(!ov){
       ov=document.createElement("div"); ov.id="renameModal"; ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-label","Rinomina progetto");
-      ov.style.cssText="position:fixed;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
+      ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
       ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:380px;width:100%;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)">'+
         '<h3 style="margin:0 0 12px;font-size:18px">Rinomina progetto</h3>'+
         '<input id="renameInput" type="text" maxlength="120" placeholder="Nuovo nome" style="width:100%;border:1px solid var(--border);border-radius:var(--r-md);padding:11px 12px;font-size:15px;box-sizing:border-box;background:var(--surface);color:var(--text)">'+
@@ -56977,6 +57420,14 @@ function maybeAskStageSize(explicit){
      (Claude Code, claude.ai). La chiave si mostra UNA volta, in questa risposta, e non va in nessuna memoria del browser
      (USCITA PULITA): vive solo nella finestra aperta. Nel database resta l'impronta. Se la migrazione non è ancora online la
      RPC risponde con un errore e la voce di menu resta nascosta. */
+  /* «Mettiti in elenco»: la raccolta è aperta per me? Solo la risposta di pro_stato() (raccolta spenta di serie); in memoria, mai in localStorage. */
+  var proRaccoltaCache=null;   /* {uid, ap} */
+  function proRaccoltaPer(cb){
+    if(!sb||!cloudUser){ cb(false); return; }
+    if(proRaccoltaCache && proRaccoltaCache.uid===cloudUser.id){ cb(proRaccoltaCache.ap); return; }
+    var uid=cloudUser.id;
+    agenteRpc("pro_stato", {}, function(d){ var ap=!!(d&&d.ok===true&&d.raccolta===true); proRaccoltaCache={uid:uid, ap:ap}; cb(ap); });
+  }
   var agenteCache=null;   /* {uid, ab}: solo «sono abilitato?», per non chiederlo a ogni ridisegno della lista */
   function agenteRpc(fn, args, cb){
     if(!sb||!cloudUser){ cb(null, "non_autenticato"); return; }
@@ -57039,6 +57490,7 @@ function maybeAskStageSize(explicit){
     currentRev: function(){ return cloudRev; },
     allinea: allineaProgetto, creaProgetto: creaProgettoDa, open: openProject, elencoProgetti: elencoProgetti, leggiProgetto: leggiProgetto,   /* Versioni L2 */
     isWriting: function(){ return cloudWriteBusy||!!cloudWriteQueue.length; },
+    insertPendente: function(){ return (_insertPendente && _insertPendente.epoch===(window.__docEpoch||0)) ? {id:_insertPendente.id, uid:_insertPendente.uid} : null; },   /* A1-06: per lo slot locale */
     whenIdle: function(cb){ if(!cloudWriteBusy&&!cloudWriteQueue.length) cb(); else cloudWriteIdleWaiters.push(cb); },
     setCurrentId: function(v){ cloudCurrentId=v; if(!v){ setRev(null); setCloudImgSig(null); exitConflict(); if(window.applyProjLock) window.applyProjLock(false); } orcSeatsSync(); },
     orc: { sync: orcSeatsSync },   /* documento staccato/nuovo: mai bloccato; reset firma immagine → riscritta al 1° salvataggio */
@@ -57214,7 +57666,7 @@ function maybeAskStageSize(explicit){
       if(accessoAppenaFatto && cloudUser && !loginTracked){ loginTracked=true; window.__sendEvent({event:"login_success",props:accessoDaProps()}); }
       updateBtn();
       if(orcOpen){
-        if(cloudUser){ try{ sessionStorage.removeItem("orcOpenProject"); }catch(e){} var _oid=orcOpen; orcOpen=null; openProject(_oid); return; }
+        if(cloudUser){ try{ sessionStorage.removeItem("orcOpenProject"); }catch(e){} var _oid=orcOpen; orcOpen=null; openProject(_oid,null,true); return; }
         try{ sessionStorage.setItem("orcOpenProject", orcOpen); }catch(e){}
         openModal();
       }
@@ -57241,7 +57693,7 @@ function maybeAskStageSize(explicit){
       window.__flushEvents();
       if(cloudUser && !cloudCurrentId && window.__bootCloudId) cloudCurrentId=window.__bootCloudId;   /* riaggancio dopo un re-login nella stessa sessione */
       if(cloudUser && window.__invitoAccesso) chiudiInvitoAccesso();   /* accesso fatto (anche da un'altra scheda): l'invito non serve più */
-      if(cloudUser && orcOpen){ var _oid2=orcOpen; orcOpen=null; try{ sessionStorage.removeItem("orcOpenProject"); }catch(e){} openProject(_oid2); }
+      if(cloudUser && orcOpen){ var _oid2=orcOpen; orcOpen=null; try{ sessionStorage.removeItem("orcOpenProject"); }catch(e){} openProject(_oid2,null,true); }
       orcSeatsSync();
       updateBtn();
       if(window.renderAccountBtn) window.renderAccountBtn();   /* header A′: avatar + chip stato */
@@ -57808,6 +58260,8 @@ function maybeAskStageSize(explicit){
     collectAndSend(ctx.project_id);
   });
 })();
+/* A6-01 (22/12/2026): ultima riga dell'ultimo blocco. Lo script «browser vecchi» in testa alla pagina la aspetta: se manca dopo il caricamento mostra l'avviso. */
+try{ window.__appPronta=true; }catch(e){}
 </script>
 <script>
 /* PWA offline (audit A2): registra il service worker (sw.js — cache della shell +

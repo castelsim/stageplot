@@ -7,7 +7,8 @@ import { pagina, VISTE } from "./comune.mjs";
 const require = createRequire((process.env.REVIEW_DIR || homedir() + "/COWORK/STAGEPLOT/review") + "/package.json");
 const { chromium, webkit } = require("playwright");
 const out = process.argv[2] || ""; let falliti = 0; const ok = (c, m) => { console.log((c ? "✓ " : "✗ ") + m); if (!c) falliti++; };
-for (const [motore, B] of [["chromium", chromium], ["webkit", webkit]]) {
+/* E2E_SOLO_CHROMIUM=1 (lo mette ci.sh): in CI c'è solo Chromium, WebKit si prova sul Mac */
+for (const [motore, B] of [["chromium", chromium], ["webkit", webkit]].filter(([m]) => !(process.env.E2E_SOLO_CHROMIUM && m !== "chromium"))) {
   const b = await B.launch();
   for (const nome of ["pc", "iphone"]) {
     const { ctx, p } = await pagina(b, VISTE[nome]); const et = motore + "-" + nome;

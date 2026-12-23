@@ -27,10 +27,11 @@ const A = await nomeAutore();
 await ca.close();
 
 /* 2) chi riceve il link: stessa pagina con ?view=, risposta del server simulata */
-async function vista(v, { dark = false, kind = "project", dati = null, piuRecente = false, ritardo = {}, query = "" } = {}) {
+async function vista(v, { dark = false, kind = "project", dati = null, piuRecente = false, ritardo = {}, query = "", funzChi = "spento" } = {}) {   /* funzChi: le funzioni avanzate di CHI GUARDA («acceso» = tutte accese nel suo browser) */
   const [w, h, mob] = v;
   const ctx = await b.newContext({ viewport: { width: w, height: h }, isMobile: mob, hasTouch: mob, deviceScaleFactor: mob ? 2 : 1, serviceWorkers: "block", locale: "it-IT", timezoneId: "Europe/Rome", colorScheme: dark ? "dark" : "light", acceptDownloads: true });
   await ctx.addInitScript(() => { try { localStorage.setItem("sp_onboarded", "1"); localStorage.setItem("sp_welcome", "1"); localStorage.setItem("stageplot_v1", "PROGETTO-LOCALE-DI-CHI-GUARDA"); } catch (e) {} });
+  if (funzChi === "acceso") await ctx.addInitScript(() => { try { localStorage.setItem("sp_funzioni", JSON.stringify({ conn: true, liste: true, opzioni: true, esporta: true, controllo: true })); } catch (e) {} });
   const T = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json", ".ico": "image/x-icon" };
   await ctx.route("**/*", async (r) => {
     const u = new URL(r.request().url());
@@ -65,11 +66,11 @@ for (const [nome, v] of [["pc", VISTE.pc], ["iphone", VISTE.iphone]]) {
   const f = join(TMP, "link-" + nome + ".pdf"); await dl.saveAs(f);
   ok(dl.suggestedFilename() === A.nome, "nome file come quello dell'autore: " + dl.suggestedFilename());
   const SA = senzaCriticita(A.f);
-  ok(SA.tolte === 1, "l'editor ha la pagina «Criticità» (il progetto finto ha un avviso)");
-  ok(pagine(f) === pagine(A.f) - 1, "il link ha le stesse pagine dell'editor meno la Criticità (" + pagine(f) + " su " + pagine(A.f) + ")");
+  ok(SA.tolte === 0, "l'editor, con le impostazioni di serie, NON ha la pagina «Criticità» (E7, 13/12/2026: è una nota per l'autore; il progetto finto ha un avviso)");
+  ok(pagine(f) === pagine(A.f), "il link ha le stesse pagine dell'editor di serie (" + pagine(f) + " su " + pagine(A.f) + ")");
   ok(!/Criticit|aspetti da definire/i.test(tuttoTesto(f)), "nel PDF del link non c'è la pagina «Criticità e aspetti da definire»");
   ok(!/BOZZA|note interne|da definire/i.test(tuttoTesto(f).replace(/Bozza/g, "")) , "nessuna nota interna (BOZZA, da definire) nel PDF del link");
-  ok(senzaCriticita(f).testo === SA.testo, "testo identico a quello dell'editor, pagina per pagina, tolta la Criticità (data, ora e «di N» mascherati)");
+  ok(senzaCriticita(f).testo === SA.testo, "testo identico a quello dell'editor di serie, pagina per pagina (data, ora e «di N» mascherati)");
   const dopo = await p.evaluate(() => ({ vm: document.body.classList.contains("viewmode"), btn: document.getElementById("viewPdf").textContent, dis: document.getElementById("viewPdf").disabled, ls: Object.keys(localStorage).filter((k) => /progett|sp_proj|sp_slot|autosave/i.test(k)) }));
   ok(dopo.vm && dopo.btn === "Scarica PDF" && !dopo.dis, "dopo il download resta in sola lettura e il pulsante torna com'era");
   const gap = await p.evaluate(() => ["viewSave", "viewCopy"].map((i) => { const e = document.getElementById(i); return e && !e.hidden; }));
@@ -110,10 +111,10 @@ console.log("== durante la generazione: niente editor");
   ok(testo(f) === testo(A.f).replace(/Criticità[\s\S]*$/, "") || senzaCriticita(f).testo === senzaCriticita(A.f).testo, "il PDF è quello di sempre (nessun elemento in più)");
   await ctx.close();
 }
-/* il rinfresco della diretta si ferma mentre si genera (stesso controllo nel codice che lo lancia) */
+/* il rinfresco della diretta si ferma mentre si genera (stesso controllo nel codice che lo lancia). L7.4: tollera gli spazi, perché in deploy app.js è minificato. */
 {
   const src = readFileSync(join(ROOT, "app.js"), "utf8");
-  ok(/if\(busy\|\|document\.hidden\|\|window\.__pdfLinkInCorso\) return; busy=true;/.test(src), "il rinfresco ogni 2,5 s non parte durante «Scarica PDF»");
+  ok(/if\(busy\|\|document\.hidden\|\|window\.__pdfLinkInCorso\)\s*return;\s*busy=true;/.test(src), "il rinfresco ogni 2,5 s non parte durante «Scarica PDF»");
 }
 
 /* BLOCCANTE 2: il cliente della consulenza in diretta riceve la channel list MANUALE del consulente (come il consulente), non quella ricavata dagli elementi */
@@ -143,6 +144,54 @@ console.log("== versione superata");
   const [dl2] = await Promise.all([p.waitForEvent("download", { timeout: 90000 }), p.click("#viewPdf")]); await dl2.saveAs(join(TMP, "s2.pdf"));
   const flag = await p.evaluate(() => window.__pdfLinkSuperata);
   ok(flag === false, "dopo il download il marchio «Superata» è spento (non resta addosso al documento)");
+  await ctx.close();
+}
+/* FUNZIONI AVANZATE NEL LINK: LA SCELTA DELL'AUTORE, NON IL BROWSER DI CHI GUARDA (23/12/2026, opzione A della rilettura PR #389; M-113 e M-118).
+   Quattro combinazioni autore aperto/chiuso × chi guarda acceso/spento, sui PDF veri. Il progetto ha SEMPRE i motori accesi nei dati (cab.on) e la
+   channel list ricavata: ciò che cambia è solo la scelta dell'autore scritta nel documento. Prima: autore APERTO + browser pulito = PDF senza channel
+   list (un service la perdeva); autore CHIUSO + funzioni accese in chi guarda = channel list nel PDF (viola M-113). */
+console.log("== funzioni avanzate nel link: la scelta dell'autore, non il browser di chi guarda");
+async function autoreFunz(aperto) {
+  const { ctx, p } = await pagina(b, VISTE.pc);
+  const docF = await p.evaluate((aperto) => {
+    if (aperto) funzImposta({ conn: true, liste: true, esporta: true });   /* come dal menu File → Funzioni avanzate: scrive anche la scelta nel progetto */
+    state.titolo = "Band di prova v3"; state.versione = 3; state.stage = { w: 1400, d: 900, blocks: [{ x: 0, y: 0, w: 1400, d: 900 }] }; recalcStageBBox(); state.items = [];
+    const pon = (t, x, y, label) => { const it = addItem(t, { x, y }, true); if (it) { Object.assign(it, { x, y }); if (label) it.label = label; } };
+    pon("batteria", 700, 300); pon("cantante", 700, 650, "Voce"); pon("wedge", 700, 760, "MIX 1"); pon("tastiera", 300, 400, "Tasti"); pon("bassstand", 1100, 500, "Basso"); pon("gtstand", 1000, 650, "Chitarra");
+    state.cab.on = true;   /* motori accesi nei dati in tutti e due i casi: è la scelta dell'autore a decidere, non il dato */
+    try { autoInputs(); autoOutputs(); } catch (e) {} fit(); render();
+    return docToJSON();
+  }, aperto);
+  const [dl] = await Promise.all([p.waitForEvent("download"), (async () => { await p.evaluate(() => window.openPdfExportModal()); await p.waitForTimeout(800); await p.click("#pdfGo"); })()]);
+  const f = join(TMP, "autore-" + (aperto ? "aperto" : "chiuso") + ".pdf"); await dl.saveAs(f);
+  await ctx.close();
+  return { doc: JSON.parse(docF), f, nome: dl.suggestedFilename() };
+}
+const AF = { aperto: await autoreFunz(true), chiuso: await autoreFunz(false) };
+ok(AF.aperto.doc.variants.every((v) => v.state.funzioniAutore && v.state.funzioniAutore.liste === true && v.state.funzioniAutore.esporta === true), "l'autore con le funzioni accese scrive la sua scelta nel documento (ogni scena)");
+ok(AF.chiuso.doc.variants.every((v) => !("funzioniAutore" in v.state)), "l'autore con le funzioni spente non scrive niente: il documento resta quello di sempre");
+ok(pagine(AF.aperto.f) > 1 && /Channel list/.test(tuttoTesto(AF.aperto.f)), "l'Esporta dell'autore APERTO ha la channel list (" + pagine(AF.aperto.f) + " pag.)");
+ok(pagine(AF.chiuso.f) === 1 && !/Channel list/.test(tuttoTesto(AF.chiuso.f)), "l'Esporta dell'autore CHIUSO è solo il palco, anche coi motori accesi nei dati");
+for (const autore of ["aperto", "chiuso"]) for (const chi of ["spento", "acceso"]) {
+  const A2 = AF[autore];
+  const etichetta = "autore " + autore.toUpperCase() + " · chi guarda con le funzioni " + chi;
+  const { ctx, p } = await vista(VISTE.pc, { dati: A2.doc, funzChi: chi });
+  const s0 = await p.evaluate(() => ({ fListe: document.body.classList.contains("f-liste"), cabOn: state.cab && state.cab.on === true, linkProg: window.__linkProgetto === true, schede: Array.from(document.querySelectorAll("#viewToggle button[data-vt]")).map((x) => x.getAttribute("data-vt")), datiCavi: (cablingMarkup() + netMarkup() + elecMarkup() + monDigMarkup()).length > 0, overlay: (document.getElementById("layOverlay") || {}).innerHTML || "" }));
+  ok(s0.fListe === (chi === "acceso"), etichetta + ": il browser di chi guarda è davvero com'è dichiarato");
+  ok(s0.linkProg && s0.cabOn, etichetta + ": nella vista i motori NON si spengono (cablaggio come l'ha lasciato l'autore)");
+  /* IL PALCO DEL LINK (rilettura PR #391, 23/12/2026): cavi, rete, corrente e P.M. disegnati solo se l'autore ha «Connessioni» aperta, come nel suo editor
+     (connessioniVisibili). La vista non spegne più i motori: senza questo controllo un progetto CHIUSO con cab.on nei dati li mostrava a tutti (M-118). */
+  const caviSulPalco = /class="(cabgrp|cab-home|cab-inlayer|cab-retlayer)"/.test(s0.overlay);
+  ok(s0.datiCavi, etichetta + ": nei dati il cablaggio c'è (la prova ha senso)");
+  ok(caviSulPalco === (autore === "aperto"), etichetta + ": cavi e corrente sul palco del link " + (autore === "aperto" ? "SÌ" : "NO") + " (disegnati: " + caviSulPalco + ")");
+  ok(s0.schede.includes("inputlist") === (autore === "aperto") && s0.schede.includes("monitorlist") === (autore === "aperto"), etichetta + ": le schede Channel list e Monitor list ci sono solo se l'autore ha aperto (" + s0.schede + ")");
+  const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 60000 }), p.click("#viewPdf")]);
+  const f = join(TMP, "link-" + autore + "-" + chi + ".pdf"); await dl.saveAs(f);
+  ok(dl.suggestedFilename() === A2.nome, etichetta + ": nome file come quello dell'autore");
+  ok(pagine(f) === pagine(A2.f), etichetta + ": stesse pagine dell'Esporta dell'autore (" + pagine(f) + " su " + pagine(A2.f) + ")");
+  ok(/Channel list/.test(tuttoTesto(f)) === (autore === "aperto"), etichetta + ": channel list nel PDF " + (autore === "aperto" ? "SÌ" : "NO"));
+  ok(senzaCriticita(f).testo === senzaCriticita(A2.f).testo, etichetta + ": testo identico a quello dell'Esporta dell'autore, pagina per pagina");
+  ok(p.__err.length === 0, etichetta + ": console pulita" + (p.__err.length ? ": " + p.__err.slice(0, 2).join(" | ") : ""));
   await ctx.close();
 }
 await b.close();
