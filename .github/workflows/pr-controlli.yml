@@ -75,3 +75,9 @@ jobs:
         run: node --test orchestre/test/*.test.mjs
       - name: Lint Orchestre
         run: deno lint orchestre/src
+      - name: Minifica app.js (solo spazi e commenti) e prova che l'app minificata parte e dà gli stessi risultati
+        # L7.4 (23/12/2026): in deploy app.js pesa 0,95 MB gzip invece di 1,58. Il file del repo resta com'è (i test ne leggono il testo);
+        # esbuild è a versione e hash fissati (scripts/esbuild-deploy/package-lock.json). Questa prova gira anche sulle PR.
+        run: |
+          scripts/minifica-app.sh "$RUNNER_TEMP/app-min"
+          node test/minificato.test.mjs "$RUNNER_TEMP/app-min/app.js"
