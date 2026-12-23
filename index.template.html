@@ -19391,12 +19391,45 @@ function sortedItems(){
 }
 /* ===== MICROFONO PANORAMICO (ZONA) — helper geometrici + inferenza mic ===== */
 /* elemento (centro) dentro una zona? restituisce la PRIMA zona che lo contiene (ordine state.items) */
-function itemInMicZone(it){
-  for(var i=0;i<state.items.length;i++){ var z=state.items[i];
-    if(z.type!=="miczone" || z.id===it.id) continue;
-    if(pointInPoly(it.x, it.y, miczoneAbsPts(z))) return z;   /* ZONA POLIGONALE: dentro il poligono, non più solo l'AABB */
+/* LOTTO 7 / L7.6 (23/12/2026): prima ogni chiamata riscorreva TUTTI gli elementi cercando le zone e ricalcolava il poligono di ognuna
+   (con 632 elementi: 43% di render(), quadratico). Ora le zone (e i loro poligoni in coordinate mondo) si calcolano UNA volta e
+   ogni elemento ricorda la sua zona. La cache vive UN SOLO task sincrono (si svuota da sola a fine microtask) e `render()` la
+   butta all'inizio; in più ogni chiamata la CONTROLLA: stesso array `state.items` e stessa lunghezza, ogni zona ancora allo
+   stesso posto con la stessa geometria (x, y, rot, w, d e vertici letti ogni volta), ogni elemento con le stesse x, y, id.
+   Spostare un elemento dentro/fuori da una zona (o trascinare la zona) cambia subito il risultato, anche senza render().
+   Regola invariata: vince la PRIMA zona nell'ordine di state.items; la zona non contiene sé stessa. */
+var _mzC=null;
+function micZonaInvalida(){ _mzC=null; }
+function _mzSig(z){ var p=(z.pts && z.pts.length>=3) ? z.pts : null, s=[z.x,z.y,z.rot||0,z.w,z.d,p?p.length:0];
+  if(p) for(var i=0;i<p.length;i++) s.push(p[i][0],p[i][1]);
+  return s; }
+function _mzSigOk(e){ var z=e.z, s=e.sig, p=(z.pts && z.pts.length>=3) ? z.pts : null, n=p?p.length:0;
+  if(s.length!==6+2*n || s[0]!==z.x || s[1]!==z.y || s[2]!==(z.rot||0) || s[3]!==z.w || s[4]!==z.d || s[5]!==n) return false;
+  for(var i=0;i<n;i++) if(s[6+2*i]!==p[i][0] || s[7+2*i]!==p[i][1]) return false;
+  return true; }
+function _mzCache(){
+  var items=state.items, n=items.length, c=_mzC;
+  if(c && c.items===items && c.len===n){
+    var ok=true;
+    for(var k=0;k<c.zs.length;k++){ var e=c.zs[k]; if(items[e.idx]!==e.z || e.z.type!=="miczone" || !_mzSigOk(e)){ ok=false; break; } }
+    if(ok) return c;
   }
-  return null;
+  var zs=[];
+  for(var i=0;i<n;i++){ var z=items[i]; if(z.type==="miczone") zs.push({z:z, idx:i, sig:_mzSig(z), poly:miczoneAbsPts(z)}); }
+  c=_mzC={items:items, len:n, zs:zs, mem:new Map()};
+  Promise.resolve().then(function(){ if(_mzC===c) _mzC=null; });   /* vita = un solo task: tra un evento e l'altro si rifà da zero */
+  return c;
+}
+function itemInMicZone(it){
+  var c=_mzCache(), m=c.mem.get(it);
+  if(m && m.x===it.x && m.y===it.y && m.id===it.id) return m.z;
+  var r=null;
+  for(var i=0;i<c.zs.length;i++){ var e=c.zs[i];
+    if(e.z.id===it.id) continue;
+    if(pointInPoly(it.x, it.y, e.poly)){ r=e.z; break; }   /* ZONA POLIGONALE: dentro il poligono, non più solo l'AABB */
+  }
+  c.mem.set(it,{x:it.x, y:it.y, id:it.id, z:r});
+  return r;
 }
 /* Una zona di microfonazione assorbe il mic singolo di una sorgente SOLO se la ripresa panoramica lo
    sostituisce davvero: la sorgente è del tipo che si riprende in modo panoramico/di sezione — ha
@@ -19429,8 +19462,9 @@ function hasChannels(it){ return !!(it && cabItemInputs(it).length); }
    un coro non è mai risultato sorgente di zona: l'etichetta restava «Zona panoramica», il mic restava il
    generico, e FAM_PAN["Persone e voci"] era codice irraggiungibile (06/08). */
 function micZoneSources(zone){ return state.items.filter(function(it){
+  if(itemInMicZone(it)!==zone) return false;   /* prima il test economico (zona in cache): i predicati sono puri, l'ordine non cambia il risultato */
   var copribile = VOCE[it.type] ? micModeOf(it)==="pano" : isAudioSource(it);
-  return copribile && itemInMicZone(it)===zone && !effOwnMic(it); }); }   /* i "kept" (close-obligati/ownMic) non inquinano l'inferenza mic/label */
+  return copribile && !effOwnMic(it); }); }   /* i "kept" (close-obligati/ownMic) non inquinano l'inferenza mic/label */
 /* famiglia (per inferenza mic + etichetta) → [mic, parola per l'etichetta] */
 var FAM_PAN = { "Archi":["KM184","archi"], "Legni":["KM184","legni"], "Ottoni":["KM184","ottoni"],
   "Percussioni":["KM184","percussioni"], "Persone e voci":["KM184","coro"] };
@@ -25855,6 +25889,7 @@ function syncItemLbl(it){
 /* visibilità del nome = quella del suo elemento (occhio del layer), come in sceneMarkup */
 function lblShowAttr(it){ return isCover(it) ? '' : ((soloMostra(it) || itemEyeShown(it)) ? '' : ' display="none"'); }
 function render(){
+  micZonaInvalida();
   soloPedaneAuto();   /* «Solo pedane» si accende da solo quando la mano seleziona sole pedane (29/09) */
   pruneSolo(); vistaSync();   /* niente solo fantasma; vista a un tocco */
   try{ scaleAdegua(); }catch(_e){}   /* la lunghezza della scala segue i gradini (13/11) */
