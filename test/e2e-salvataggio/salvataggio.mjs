@@ -1,6 +1,6 @@
 /* Banco di prova nel browser del SALVATAGGIO (20/12/2026, lotto «salvataggio A1»), FUORI dalla CI come gli altri e2e-*.
    Due schede (o due dispositivi) contro un cloud FINTO condiviso (cloud-finto.mjs): nessuna rete, nessun dato vero.
-   Uso:  node test/e2e-salvataggio/salvataggio.mjs [scenario...]      (scenari: a101 a101d a101e a102 a103 a104 conflitto salvaleggero vecchioslot cambiataricarica cambiatavecchioslot toltaricarica … quotaricarica conflittoricarica conflittoaltro conflittoquota linkaltro linkaltroprotegge)
+   Uso:  node test/e2e-salvataggio/salvataggio.mjs [scenario...]      (scenari: a101 a101d a101e a102 a103 a104 conflitto salvaleggero vecchioslot cambiataricarica cambiatavecchioslot toltaricarica … quotaricarica conflittoricarica conflittoaltro conflittoquota linkaltro linkaltroprotegge a105 a105b a106 a107 a108)
          SP_ROOT=<albero da provare> PW_BROWSER=chromium|webkit  node test/e2e-salvataggio/salvataggio.mjs
    Playwright viene da STAGEPLOT/review (REVIEW_DIR). Esce con codice 1 se un controllo fallisce. */
 import { createRequire } from "node:module";
@@ -502,6 +502,156 @@ scenari.conflittoaltro = async () => {
   await ctx.close();
 };
 
+
+/* ===== LOTTO 5 (23/12/2026) · salvataggio cloud più robusto: A1-05 miniatura/catena, A1-06 id dal client, A1-07 errori del server ===== */
+const nuovaScheda = async (ctx, nome) => {   /* documento NUOVO (nessun progetto online), utente collegato */
+  const p = await ctx.newPage(); p.__err = []; await p.addInitScript((n) => { window.__scheda = n; }, nome);
+  p.on("pageerror", (e) => { p.__err.push(e.message); if (process.env.SP_DEBUG) console.log("   [errore " + nome + "]", e.message.slice(0, 200)); });
+  await p.goto("https://stageplot.it/app/", { waitUntil: "load" });
+  await p.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(1500); return p;
+};
+const righeProg = (db, op) => db.log.filter((l) => l.tab === "stageplot_projects" && l.op === op);
+const chip = (p) => p.evaluate(() => ({ stato: window.__docStateUltimo, testo: (document.getElementById("docState") || {}).textContent || "", titolo: (document.getElementById("docState") || {}).title || "",
+  saving: typeof _cloudSaving !== "undefined" && _cloudSaving, retry: typeof _cloudRetryT !== "undefined" && _cloudRetryT !== null, rif: window.__cloudRifiuto ? window.__cloudRifiuto.chiave : null,
+  occupato: !!(window.__cloud && window.__cloud.isWriting && window.__cloud.isWriting()) }));
+const senzaImmagini = (p) => p.evaluate(() => { window.__noThumb = true; const d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
+  Object.defineProperty(HTMLImageElement.prototype, "src", { configurable: true, get: d.get, set(v) { if (window.__noThumb && /^blob:/.test(String(v))) return; d.set.call(this, v); } }); });
+
+scenari.a105 = async () => {
+  console.log("A1-05a: la miniatura non si chiude mai (il caricamento dell'immagine non scatta) → il salvataggio parte lo stesso, senza miniatura");
+  const db = new Db(); db.seed("Prova", 1); const ctx = await contesto(db); const A = await scheda(ctx, "A");
+  await A.evaluate(() => { window.SALVA_MINIATURA_MS = 1500; }); await senzaImmagini(A);
+  await aggiungi(A, 1); db.log.length = 0; await A.evaluate(() => { flushCloudAutosave(() => {}); }); await dorme(4500);
+  let up = righeProg(db, "update"); let c = await chip(A);
+  ok(up.length === 1 && db.nItems() === 2, "il cloud ha i 2 elementi con un solo salvataggio (" + up.length + " scritture, " + db.nItems() + " elementi)");
+  ok(up.length === 1 && !up[0].chiavi.includes("thumbnail"), "senza miniatura (chiavi: " + (up[0] ? up[0].chiavi.join(",") : "-") + ")");
+  ok(!c.saving && !c.occupato && c.stato === "online", "la scheda non resta su «Salvataggio…»: stato «" + c.stato + "», in corso " + c.saving + ", scritture in coda " + c.occupato);
+  await A.evaluate(() => { window.__noThumb = false; window.SALVA_MINIATURA_MS = 8000; }); await aggiungi(A, 1); db.log.length = 0; await salvaOra(A); await dorme(800);
+  up = righeProg(db, "update"); if (process.env.SP_DEBUG) console.log("   [a105 dopo]", up.length, up[0] && up[0].chiavi.join(","), db.nItems());
+  const thumbOk = await A.evaluate(() => genThumbnail().then(() => true, () => false));   /* il WebKit del banco non sa produrre la miniatura nemmeno su main: lì si chiede solo il salvataggio completo */
+  ok(up.length === 1 && (!thumbOk || up[0].chiavi.includes("thumbnail")) && db.nItems() === 3, "tornato il caricamento, il salvataggio dopo ha " + (thumbOk ? "la miniatura e " : "(motore senza miniatura) ") + "i 3 elementi");
+  await ctx.close();
+};
+scenari.a105b = async () => {
+  let c;
+  console.log("A1-05b: il server non risponde MAI → dopo il tempo massimo la catena si chiude, la scheda non resta bloccata e il tentativo dopo salva");
+  const db2 = new Db(); db2.seed("Prova", 1); const ctx2 = await contesto(db2); const B = await scheda(ctx2, "B");
+  await B.evaluate(() => { window.SALVA_CATENA_MS = 2500; });
+  await aggiungi(B, 1); db2.hangNext = "update"; db2.log.length = 0; await B.evaluate(() => { flushCloudAutosave(() => {}); }); await dorme(4200);
+  c = await chip(B);
+  ok(!c.saving && !c.occupato, "dopo il tempo massimo non c'è più un salvataggio «in corso» né una coda bloccata (in corso " + c.saving + ", coda " + c.occupato + ")");
+  ok(c.stato === "error" && c.retry, "lo dice e ritenta da solo: stato «" + c.stato + "», ritento programmato " + c.retry);
+  ok(db2.nItems() === 1, "il cloud è com'era (la richiesta non è mai arrivata)");
+  await B.evaluate(() => cloudAutosaveNow()); await dorme(1500);
+  ok(db2.nItems() === 2 && (await chip(B)).stato === "online", "il tentativo dopo salva: 2 elementi, online (" + db2.nItems() + ")");
+  await ctx2.close();
+};
+
+scenari.a106 = async () => {
+  console.log("A1-06a: primo salvataggio di un progetto nuovo, la risposta dell'INSERT si perde → il tentativo dopo NON crea un doppione");
+  let db = new Db(); let ctx = await contesto(db); let A = await nuovaScheda(ctx, "A");
+  await aggiungi(A, 2); db.dropNextInsert = true; await salvaOra(A); await dorme(600);
+  ok(db.rows.length === 1, "dopo la risposta persa nel cloud c'è 1 progetto (" + db.rows.length + ")");
+  await A.evaluate(() => cloudAutosaveNow()); await dorme(2500);
+  let a = await A.evaluate(() => ({ cid: window.__cloud.currentId(), barra: !!document.getElementById("conflictBar") })), ci = await chip(A), ins = righeProg(db, "insert");
+  ok(db.rows.length === 1, "dopo il secondo tentativo ancora 1 progetto, non 2 (" + db.rows.length + ")");
+  ok(ins.length >= 2 && ins.every((l) => l.id && l.id === ins[0].id), "i due tentativi portano lo stesso id scelto dal client (" + ins.map((l) => (l.id || "-").slice(0, 8)).join(", ") + ")");
+  ok(a.cid === db.rows[0].id && !a.barra && ci.stato === "online", "la scheda è agganciata a quel progetto, senza conflitto, online (stato «" + ci.stato + "»)");
+  ok(db.rows[0].data.variants[0].state.items.length === 2, "il progetto ha i 2 elementi"); await ctx.close();
+
+  console.log("A1-06b: come 06a ma, prima del secondo tentativo, si aggiunge un elemento → un solo progetto, con tutti e 3 gli elementi");
+  db = new Db(); ctx = await contesto(db); A = await nuovaScheda(ctx, "A");
+  await aggiungi(A, 2); db.dropNextInsert = true; await salvaOra(A); await dorme(600); await aggiungi(A, 1);
+  await A.evaluate(() => cloudAutosaveNow()); await dorme(3000); ci = await chip(A);
+  ok(db.rows.length === 1, "un solo progetto nel cloud (" + db.rows.length + ")");
+  ok(db.rows.length === 1 && db.rows[0].data.variants[0].state.items.length === 3, "con i 3 elementi (adottato e aggiornato, senza sovrascrivere nulla)");
+  ok(ci.stato === "online" && !(await A.evaluate(() => !!document.getElementById("conflictBar"))), "online, nessuna barra di conflitto"); await ctx.close();
+
+  console.log("A1-06d: la risposta dell'INSERT si perde e la scheda viene RICARICATA prima del secondo tentativo (iPhone che scarta la scheda) → ancora un solo progetto");
+  db = new Db(); ctx = await contesto(db); A = await nuovaScheda(ctx, "A");
+  await aggiungi(A, 2); db.dropNextInsert = true; await salvaOra(A); await dorme(600);
+  ok(db.rows.length === 1, "prima della ricarica nel cloud c'è 1 progetto");
+  const idSlot = await A.evaluate(() => { try { return JSON.parse(localStorage.getItem("stageplot_v1"))._local.insertId || null; } catch (e) { return "err"; } });
+  ok(idSlot === righeProg(db, "insert")[0].id, "lo slot locale ricorda l'id dell'INSERT (" + String(idSlot).slice(0, 8) + ")");
+  await A.reload({ waitUntil: "load" }); await A.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(1500);
+  await A.evaluate(() => { flushCloudAutosave(() => {}); }); await dorme(2500); ci = await chip(A); ins = righeProg(db, "insert");
+  ok(db.rows.length === 1, "dopo la ricarica e il nuovo tentativo ancora 1 progetto, non 2 (" + db.rows.length + ")");
+  ok(ins.length >= 2 && ins.every((l) => l.id === ins[0].id), "i tentativi dopo la ricarica portano lo stesso id");
+  ok(ci.stato === "online" && (await A.evaluate(() => window.__cloud.currentId())) === db.rows[0].id, "online e agganciata a quel progetto (stato «" + ci.stato + "»)");
+  ok(await A.evaluate(() => { try { return !JSON.parse(localStorage.getItem("stageplot_v1"))._local.insertId; } catch (e) { return false; } }), "a progetto agganciato l'id pendente non è più nello slot");
+  await ctx.close();
+
+  console.log("A1-06c: INSERT normale (nessuna risposta persa) → l'id del client è quello del progetto, un solo INSERT");
+  db = new Db(); ctx = await contesto(db); A = await nuovaScheda(ctx, "A"); await aggiungi(A, 1); await salvaOra(A); await dorme(800); ins = righeProg(db, "insert");
+  ok(ins.length === 1 && ins[0].id === db.rows[0].id && (await A.evaluate(() => window.__cloud.currentId())) === db.rows[0].id, "un solo INSERT, con l'id del progetto (" + ins.length + ")");
+  await aggiungi(A, 1); db.log.length = 0; await salvaOra(A); await dorme(800);
+  ok(righeProg(db, "insert").length === 0 && righeProg(db, "update").length === 1 && db.rows.length === 1, "il salvataggio dopo è un UPDATE, mai un altro INSERT"); await ctx.close();
+};
+
+scenari.a107 = async () => {
+  const E = (code, message, status, op = "update") => ({ op, status, error: { code, message, details: "", hint: "" } });
+  console.log("A1-07a: errore DETERMINISTICO del server (documento oltre il tetto) → messaggio vero, nessun «riprovo da solo»");
+  let db = new Db(); db.seed("Prova", 1); let ctx = await contesto(db); let A = await scheda(ctx, "A");
+  await aggiungi(A, 1); db.errNext.push(E("23514", 'new row for relation "stageplot_projects" violates check constraint "stageplot_projects_data_max"', 400)); db.log.length = 0;
+  await salvaOra(A); await dorme(500); let c = await chip(A);
+  ok(c.stato === "rejected" && c.rif === "troppoGrande", "stato «rifiutato» per «troppo grande» (stato «" + c.stato + "», motivo «" + c.rif + "»)");
+  ok(!/riprovo/i.test(c.testo) && /^\s*non online\s*$/i.test(c.testo), "la pastiglia non promette «riprovo da solo»: «" + c.testo.trim() + "»");
+  ok(/5 MB/.test(c.titolo) && /Alleggerisci|alleggerisci|versioni/.test(c.titolo), "il suggerimento dice che fare: «" + c.titolo.slice(0, 90) + "…»");
+  ok(!c.retry, "nessun nuovo tentativo programmato"); await dorme(6500); ok(righeProg(db, "update").length === 1, "dopo 6,5 s il server ha ricevuto UN solo tentativo (" + righeProg(db, "update").length + ")");
+  console.log("A1-07b: l'utente modifica ancora e il server ora accetta → si salva, lo stato rifiutato sparisce");
+  await aggiungi(A, 1); await salvaOra(A); await dorme(800); c = await chip(A);
+  ok(db.nItems() === 3 && c.stato === "online" && c.rif === null, "salvato: 3 elementi, online, motivo azzerato (stato «" + c.stato + "»)"); await ctx.close();
+
+  console.log("A1-07c: 501° progetto (54000) su un progetto NUOVO → rifiutato «limite progetti», niente tentativi all'infinito");
+  db = new Db(); ctx = await contesto(db); A = await nuovaScheda(ctx, "A"); await aggiungi(A, 1);
+  db.errNext.push(E("54000", "stageplot: troppi progetti su questo account (500): elimina quelli che non servono", 400, "insert")); await salvaOra(A); await dorme(500); c = await chip(A);
+  ok(c.stato === "rejected" && c.rif === "quota" && !c.retry && /500/.test(c.titolo), "rifiutato per il limite di 500 progetti, senza ritenti: stato «" + c.stato + "», motivo «" + c.rif + "»");
+  ok(db.rows.length === 0, "nel cloud niente"); await ctx.close();
+
+  console.log("A1-07d: permesso negato (42501) → rifiutato; errore di rete e timeout del server (57014) → si ritenta, come prima");
+  db = new Db(); db.seed("Prova", 1); ctx = await contesto(db); A = await scheda(ctx, "A");
+  await aggiungi(A, 1); db.errNext.push(E("42501", "new row violates row-level security policy", 403)); await salvaOra(A); await dorme(400); c = await chip(A);
+  ok(c.stato === "rejected" && c.rif === "permesso" && !c.retry, "permesso negato: rifiutato, nessun ritento (motivo «" + c.rif + "»)");
+  await aggiungi(A, 1); db.errNext.push(E("", "TypeError: Failed to fetch", 0)); await salvaOra(A); await dorme(400); c = await chip(A);
+  ok(c.stato === "error" && c.retry && /riprovo/i.test(c.testo), "errore di rete: «riprovo da solo» e un tentativo programmato");
+  await A.evaluate(() => cloudAutosaveNow()); await dorme(1200); ok((await chip(A)).stato === "online" && db.nItems() === 3, "il tentativo dopo salva (3 elementi)");
+  await aggiungi(A, 1); db.errNext.push(E("57014", "canceling statement due to statement timeout", 500)); await salvaOra(A); await dorme(400); c = await chip(A);
+  ok(c.stato === "error" && c.retry, "statement timeout (500/57014): si ritenta, non è un rifiuto definitivo"); await ctx.close();
+
+  console.log("A1-07e: controllo sul client — documento oltre il tetto: nessuna richiesta al server, messaggio subito");
+  db = new Db(); db.seed("Prova", 1); ctx = await contesto(db); A = await scheda(ctx, "A");
+  await A.evaluate(() => { window.SALVA_DATA_MAX = 300; }); await aggiungi(A, 1); db.log.length = 0; await salvaOra(A); await dorme(500); c = await chip(A);
+  ok(righeProg(db, "update").length === 0, "nessuna scrittura è partita verso il server (" + righeProg(db, "update").length + ")");
+  ok(c.stato === "rejected" && c.rif === "troppoGrande", "stato «rifiutato» per «troppo grande» già dal client");
+  await A.evaluate(() => { window.SALVA_DATA_MAX = 5 * 1024 * 1024; }); await aggiungi(A, 1); await salvaOra(A); await dorme(800); c = await chip(A);
+  ok(db.nItems() === 3 && c.stato === "online", "rientrato sotto il tetto, il progetto va online con tutto il lavoro (3 elementi)"); await ctx.close();
+};
+
+
+scenari.a108 = async () => {
+  console.log("A1-08a: rete LENTA (le risposte tardano 2,5 s) mentre si continua a lavorare → un solo progetto, tutto il lavoro, nessun conflitto");
+  let db = new Db(); let ctx = await contesto(db); let A = await nuovaScheda(ctx, "A");
+  await aggiungi(A, 2); db.ritardo = 2500; db.log.length = 0; await A.evaluate(() => { flushCloudAutosave(() => {}); }); await dorme(900);
+  await aggiungi(A, 1); await dorme(900); await aggiungi(A, 1);   /* il salvataggio è in volo: due modifiche mentre aspetta la risposta */
+  await dorme(9000); let ci = await chip(A);
+  ok(db.rows.length === 1, "un solo progetto nel cloud (" + db.rows.length + ")");
+  ok(db.rows.length === 1 && db.rows[0].data.variants[0].state.items.length === 4, "con tutti i 4 elementi");
+  ok(righeProg(db, "insert").length === 1, "un solo INSERT (" + righeProg(db, "insert").length + "): le modifiche in volo aspettano e vanno come UPDATE");
+  ok(ci.stato === "online" && !(await A.evaluate(() => !!document.getElementById("conflictBar"))), "online, senza conflitto (stato «" + ci.stato + "»)"); await ctx.close();
+
+  console.log("A1-08b: rete INTERROTTA durante il primo salvataggio (la richiesta non parte), poi torna → un solo progetto con lo stesso id, nessun lavoro perso");
+  db = new Db(); ctx = await contesto(db); A = await nuovaScheda(ctx, "A"); await aggiungi(A, 2); db.offline.add("A"); db.log.length = 0;
+  await salvaOra(A); await dorme(400); ci = await chip(A);
+  ok(db.rows.length === 0 && ci.stato === "error" && ci.retry, "rete giù: nel cloud niente, «riprovo da solo» e un tentativo programmato (stato «" + ci.stato + "»)");
+  await aggiungi(A, 1); db.offline.delete("A"); await A.evaluate(() => cloudAutosaveNow()); await dorme(2500); ci = await chip(A);
+  ok(db.rows.length === 1 && db.rows[0].data.variants[0].state.items.length === 3, "tornata la rete: un progetto con i 3 elementi (" + db.rows.length + ")");
+  ok(ci.stato === "online" && (await A.evaluate(() => window.__cloud.currentId())) === db.rows[0].id, "online e agganciata (stato «" + ci.stato + "»)"); await ctx.close();
+
+  console.log("A1-08c: rete lenta su un progetto GIÀ online: tre modifiche a raffica → nessun falso conflitto, il cloud ha l'ultimo stato");
+  db = new Db(); db.seed("Prova", 1); ctx = await contesto(db); A = await scheda(ctx, "A"); db.ritardo = 2000;
+  await aggiungi(A, 1); await A.evaluate(() => { flushCloudAutosave(() => {}); }); await dorme(700); await aggiungi(A, 1); await dorme(700); await aggiungi(A, 1); await dorme(9000); ci = await chip(A);
+  ok(db.nItems() === 4, "il cloud ha i 4 elementi (" + db.nItems() + ")"); ok(ci.stato === "online" && !(await A.evaluate(() => !!document.getElementById("conflictBar"))), "online, nessun conflitto (stato «" + ci.stato + "»)"); await ctx.close();
+};
 /* LOTTO «SCHEDE E LINK» (23/12/2026) · (a) conflitto tra schede + planimetria oltre la quota: il lavoro fatto DOPO il conflitto si ritrova
    al ricaricamento (il punto d'uscita riferisce la planimetria del cloud, non ne copia 9 MB); «Riprendi» riapre il progetto, ripristina, e solo
    dopo il «Ripristina» il lavoro va online, senza toccare la planimetria né fare progetti doppi. */
