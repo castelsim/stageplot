@@ -17,6 +17,8 @@ on:
       - "src/**"
       - "app/**"
       - "app.js"
+      - "icons*.js"
+      - "accedi/**"
       - "i18n/**"
       - "vendor/**"
       - "build.mjs"

@@ -53222,7 +53222,7 @@ function gallery(){
       var paper=pdfFormatoLeggi(null, "local");   /* il foglio ricordato dall'autore sta nel suo browser, non nel progetto: valore di serie */
       var header=pdfHeaderPropose(state, null);
       var pagine=(window.__pdfChiaviTecniche?window.__pdfChiaviTecniche():[]).map(function(k){ return {key:k}; }), sc=pdfScelteEsporta(pagine, false), sel={};
-      if(funzExportTecnico() && sc.preselezione==="scheda") sc.sugg.forEach(function(k){ if(k!=="todefine") sel[k]=true; });   /* come l'Esporta dell'autore (14/12): a funzioni avanzate spente esce solo il palco; il link seguiva ancora la scheda tecnica (e2e scarica-link rosso dal 15/12) */   /* «Criticità e aspetti da definire» è una nota per l'autore: dal link, che arriva ai terzi, non esce (decisione di Simone 13/12) */
+      if(sc.preselezione==="scheda") sc.sugg.forEach(function(k){ if(k!=="todefine") sel[k]=true; });   /* «Criticità e aspetti da definire» è una nota per l'autore: dal link, che arriva ai terzi, non esce (decisione di Simone 13/12) */
       window.__pdfPages=sel; window.__pdfScaletta=false; window.__pdfQr=null; window.__pdfScope="full";
       window.__pdfListaFmt={formato:"semplice", perPagina:32, outFormato:"semplice", cambiFormato:"b"};
       var orient=pdfBestOrient(paper, "auto", header), N=resolveScale(paper, "auto", orient, cartHFor(header, paper, orient));

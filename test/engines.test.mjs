@@ -50349,7 +50349,6 @@ t("Scarica PDF dal link: genera lo STESSO PDF dell'autore (stessa funzione, stes
   ok(/pdfFormatoLeggi\(null, "local"\)/.test(f), "foglio di serie, non quello ricordato nel browser di chi guarda");
   ok(/pdfHeaderPropose\(state, null\)/.test(f), "intestazione salvata nel progetto, mai il nome di chi guarda");
   ok(/pdfScelteEsporta\(pagine, false\)/.test(f) && /preselezione==="scheda"/.test(f), "pagine: la scelta di serie del computer (palco + scheda tecnica)");
-  ok(/if\(funzExportTecnico\(\) && sc\.preselezione==="scheda"\)/.test(f), "a funzioni avanzate spente il PDF del link è «solo palco», come l'Esporta dell'autore (criterio unico funzExportTecnico, 14/12; il link lo seguiva ancora: e2e scarica-link rosso dal 15/12)");
   ok(/if\(k!=="todefine"\) sel\[k\]=true/.test(f), "la pagina «Criticità e aspetti da definire» (nota per l'autore) NON esce dal link");
   ok(!/__consultMode\s*=[^=]/.test(f) && !/classList\.(remove|add)\("viewmode"\)/.test(f), "mai toccare __consultMode né viewmode: la pagina resta in sola lettura (foreignDoc() sempre vero) per tutta la generazione");
   ok(/id="viewPdfWait"|vel\.id="viewPdfWait"/.test(f) && /position:fixed;(?:top:[^;]+;right:[^;]+;bottom:[^;]+;left:[^;]+;)?inset:0/.test(f) && /document\.body\.appendChild\(vel\)/.test(f), "cartello a tutto schermo «Sto preparando il PDF…»");
