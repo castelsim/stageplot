@@ -77,6 +77,22 @@ test("pro-ui 4: comune, raggio e sito: serve un comune scelto, un raggio dell'el
   assert.equal(R.RAGGIO_DI_SERIE, 100);
 });
 
+test("sito: niente numeri né chat (wa.me, t.me, tel:, 7 cifre o più); i siti e le pagine social normali passano", () => {
+  const MSG = "Metti un sito o una pagina social, non un numero di telefono o una chat.";
+  for (const l of ["https://wa.me/390000000000", "https://WA.ME/prova", "https://www.wa.me/x", "https://t.me/prova", "http://t.me/prova", "t.me/prova", "wa.me/1",
+    "tel:+390000000000", "TEL:0000000", "https://esempio.invalid/0000000", "https://esempio.invalid/?tel=000-0000-000", "https://x.invalid/ciao+00.00.00.00"]) {
+    assert.equal(V.valida(buona({ link: l })).errori.link, MSG, "rifiutato: " + l);
+  }
+  for (const l of ["https://esempio.invalid", "https://www.instagram.com/prova_musica", "https://facebook.com/prova.live", "https://esempio.invalid/anno2019",
+    "https://esempio.invalid/p?q=123456", "https://swa.me/x", "https://esempio.invalid/wa.me", "https://esempio.invalid/t.me/x", "https://tme.invalid/x"]) {
+    assert.equal(V.valida(buona({ link: l })).ok, true, "accettato: " + l);
+  }
+  assert.equal(V.valida(buona({ link: "http://esempio.invalid" })).errori.link, "Scrivi un indirizzo che inizia con https://", "il messaggio sul https resta");
+  /* il database applica la stessa regola (0109): wa.me, t.me e 7 cifre nel vincolo del link */
+  const sql = readFileSync(new URL("../supabase/migrations/0109_pro_link_no_contatti.sql", import.meta.url), "utf8");
+  assert.ok(/pro_link_chk/.test(sql) && /wa\\\.me\|t\\\.me/.test(sql) && /\{6,\}/.test(sql) && /https:\/\//.test(sql), "la migrazione 0109 porta le stesse tre regole");
+});
+
 test("pro-ui 5: «Pubblica» è spento senza le due caselle (separate, vuote di serie) e senza dati validi", () => {
   assert.equal(V.vuota().maggiorenne, false); assert.equal(V.vuota().consenso, false);
   assert.equal(V.puoPubblicare(buona()), true, "tutto in regola");
