@@ -451,6 +451,70 @@ t("zone: colori tutti diversi alla creazione (zcol dalla palette)", () => {
   if (z1.zcol === z2.zcol || z2.zcol === z3.zcol || z1.zcol === z3.zcol) throw new Error("colori duplicati: " + [z1.zcol, z2.zcol, z3.zcol].join(","));
 });
 
+console.log("\nZone dei microfoni in cache (L7.6, 23/12/2026): stesse risposte di prima, anche dopo ogni mossa");
+/* riferimento = la regola di sempre, scritta per esteso (nessuna cache): vince la PRIMA zona nell'ordine di state.items, la zona non contiene sé stessa */
+const zonaRif = (it) => { for (const z of A.state.items) { if (z.type !== "miczone" || z.id === it.id) continue; if (A.pointInPoly(it.x, it.y, A.miczoneAbsPts(z))) return z; } return null; };
+const controllaZone = (msg) => { for (const it of A.state.items) { const a = A.itemInMicZone(it), b = zonaRif(it); if (a !== b) throw new Error(msg + ": " + it.type + " " + it.id + " → " + (a && a.id) + " invece di " + (b && b.id)); } };
+t("zone sovrapposte: vince la PRIMA zona nell'ordine di state.items; spostando l'ordine cambia subito", () => {
+  reset(); const v = add("vlnpost", 300, 300);
+  const za = add("miczone", 300, 300); za.w = 300; za.d = 200; const zb = add("miczone", 320, 300); zb.w = 300; zb.d = 200;
+  ok(A.itemInMicZone(v) === za, "la prima in elenco");
+  eq(A.micZoneSources(za).length, 1, "il violino conta per la prima"); eq(A.micZoneSources(zb).length, 0, "e non per la seconda");
+  A.state.items.splice(A.state.items.indexOf(zb), 1); A.state.items.splice(0, 0, zb);   /* la seconda passa davanti, stessa lunghezza */
+  ok(A.itemInMicZone(v) === zb, "ordine cambiato: ora vince l'altra");
+  eq(A.micZoneSources(za).length, 0); eq(A.micZoneSources(zb).length, 1);
+  controllaZone("dopo il riordino");
+});
+t("la zona non contiene sé stessa; due zone una nel centro dell'altra si vedono a vicenda, la prima vince", () => {
+  reset(); const za = add("miczone", 300, 300); za.w = 300; za.d = 200; const zb = add("miczone", 340, 300); zb.w = 300; zb.d = 200;
+  ok(A.itemInMicZone(za) === zb, "la prima è dentro la seconda"); ok(A.itemInMicZone(zb) === za, "e viceversa");
+  const lontana = add("miczone", 2000, 2000); lontana.w = 50; lontana.d = 50; ok(A.itemInMicZone(lontana) === null, "una zona fuori da tutte");
+  controllaZone("zone che si coprono");
+});
+t("elemento trascinato dentro e fuori da una zona: il risultato segue subito, senza render né attesa", () => {
+  reset(); const v = add("vlnpost", 1500, 1500); const z = add("miczone", 300, 300); z.w = 220; z.d = 150;
+  ok(A.itemInMicZone(v) === null && A.micZoneSources(z).length === 0, "fuori all'inizio");
+  eq(chans(v).length >= 1, true, "fuori: ha il suo microfono");
+  v.x = 300; v.y = 300; ok(A.itemInMicZone(v) === z, "trascinato dentro"); eq(A.micZoneSources(z).length, 1); eq(chans(v).length, 0, "dentro: coperto dalla zona");
+  v.x = 1500; v.y = 1500; ok(A.itemInMicZone(v) === null, "trascinato fuori"); eq(A.micZoneSources(z).length, 0); ok(chans(v).length >= 1, "fuori: il suo microfono è tornato");
+  for (let x = 0; x <= 600; x += 25) { v.x = x; v.y = 300; controllaZone("passo " + x); }   /* un trascinamento a passi: ogni passo uguale al riferimento */
+});
+t("zona spostata, ruotata, ridimensionata, con vertici cambiati sul posto, tolta o aggiunta: sempre uguale al riferimento", () => {
+  reset(); const a = add("vlnpost", 300, 300), b = add("vlnpost", 700, 300), c = add("violoncello", 700, 600);
+  const z = add("miczone", 300, 300); z.w = 220; z.d = 150; controllaZone("inizio");
+  z.x = 700; controllaZone("zona spostata"); z.rot = 90; z.w = 100; z.d = 600; controllaZone("zona ruotata e allungata");
+  z.pts = [[-60, -60], [60, -60], [60, 60], [-60, 60]]; z.x = 700; z.y = 300; z.rot = 0; controllaZone("poligono");
+  z.pts[1][0] = 400; controllaZone("un vertice spostato sul posto (come il trascinamento del vertice)"); z.pts[2][1] = 900; controllaZone("un altro vertice");
+  const z2 = add("miczone", 700, 600); z2.w = 200; z2.d = 200; controllaZone("zona aggiunta"); ok(A.itemInMicZone(c) === z || A.itemInMicZone(c) === z2, "il violoncello è coperto da una delle due");
+  A.state.items.splice(A.state.items.indexOf(z), 1); controllaZone("zona tolta"); ok(A.itemInMicZone(c) === z2 && A.itemInMicZone(b) === null);
+  const w = add("miczone", 300, 300); w.w = 200; w.d = 200; A.state.items.splice(A.state.items.indexOf(w), 1); A.state.items.push(add("vlnpost", 10, 10)); controllaZone("una zona tolta e un elemento aggiunto");
+  A.state.items = A.state.items.slice(); controllaZone("array sostituito");
+});
+t("un solo campo per volta, senza render (rilettura PR #385): solo rotazione, solo larghezza, solo profondità, zona rimessa nello stesso array", () => {
+  /* ogni passo cambia UNA sola voce della firma: se una sparisse dal controllo, la risposta resterebbe quella vecchia */
+  reset(); const v = add("vlnpost", 300, 420); const z = add("miczone", 300, 300); z.w = 400; z.d = 100; z.rot = 0;
+  ok(A.itemInMicZone(v) === null, "fuori: sotto la zona bassa e larga");
+  z.rot = 90; ok(A.itemInMicZone(v) === z, "solo la rotazione: ora la zona lo copre"); controllaZone("solo rotazione");
+  z.rot = 0; ok(A.itemInMicZone(v) === null, "rotazione tolta");
+  z.d = 300; ok(A.itemInMicZone(v) === z, "solo la profondità"); controllaZone("solo profondità");
+  z.d = 100; v.x = 560; v.y = 300; ok(A.itemInMicZone(v) === null, "a destra, fuori");
+  z.w = 600; ok(A.itemInMicZone(v) === z, "solo la larghezza"); controllaZone("solo larghezza");
+  const L = A.state.items, i = L.indexOf(z); L.splice(i, 1); ok(A.itemInMicZone(v) === null, "zona tolta dallo stesso array");
+  L.push(z); ok(A.state.items === L && A.itemInMicZone(v) === z, "zona rimessa nello stesso array, senza addItem né render"); controllaZone("stesso array, lunghezza cambiata");
+});
+t("layout casuale con molte zone (coperture, ruote, poligoni): 300 mosse, sempre uguale al riferimento; micZoneSources = filtro di sempre", () => {
+  reset(); let seed = 12345; const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  const tipi = ["vlnpost", "violoncello", "cantante", "corista", "gtacustica", "tromba", "snareR"];
+  for (let i = 0; i < 60; i++) add(tipi[i % tipi.length], rnd() * 1500, rnd() * 900);
+  for (let i = 0; i < 6; i++) { const z = add("miczone", rnd() * 1500, rnd() * 900); z.w = 150 + rnd() * 400; z.d = 100 + rnd() * 300; z.rot = rnd() * 180; if (i % 2) { z.pts = [[-z.w / 2, -z.d / 2], [z.w / 2, -z.d / 3], [z.w / 3, z.d / 2], [-z.w / 3, z.d / 3]]; } }
+  const vecchio = (zone) => A.state.items.filter((it) => (A.VOCE[it.type] ? A.micModeOf(it) === "pano" : A.isAudioSource(it)) && zonaRif(it) === zone && !A.effOwnMic(it));
+  for (let k = 0; k < 300; k++) {
+    const it = A.state.items[Math.floor(rnd() * A.state.items.length)]; it.x = rnd() * 1500; it.y = rnd() * 900; if (it.type === "miczone" && k % 3 === 0) it.rot = rnd() * 180;
+    controllaZone("mossa " + k);
+    for (const z of A.state.items.filter((q) => q.type === "miczone")) { const n = A.micZoneSources(z), r = vecchio(z); if (n.length !== r.length || n.some((q, i) => q !== r[i])) throw new Error("micZoneSources diverge dal filtro di sempre alla mossa " + k); }
+  }
+});
+
 console.log("\nContratto side-effect (audit M-15): i motori di calcolo NON salvano né renderizzano");
 t("i motori puri (audio/elec/mond/audit) non chiamano save() né render()", () => {
   reset();
@@ -3337,7 +3401,7 @@ t("boot consulenza: il confine read-only precede rete e scenari QA", () => {
 });
 t("lifecycle cloud: snapshot immutabile, revision guard e cambio progetto fail-closed", () => {
   const saveFlow = appjs.slice(appjs.indexOf("function saveProject"), appjs.indexOf("function completeCopyFromToken"));
-  ok(saveFlow.includes("snapshotData=JSON.parse(docToJSON())"), "payload catturato prima dell'asincronia");
+  ok(saveFlow.includes("snapshotStr=docToJSON(), snapshotData=JSON.parse(snapshotStr)"), "payload catturato prima dell'asincronia");
   ok(saveFlow.includes('.eq("updated_at",targetRev)'), "ogni update porta la revisione catturata");
   ok(saveFlow.includes("if(cloudCurrentId && !cloudRev)"), "revisione ignota gestita prima dell'update");
   const unknownRev = saveFlow.slice(saveFlow.indexOf("if(cloudCurrentId && !cloudRev)"), saveFlow.indexOf("/* Snapshot immutabile"));
@@ -4335,8 +4399,9 @@ t("Pedane: lati ruotati e decimali italiani, l'altezza di serie vale 40, a terra
   eq(A.pedaneTesto(), "1 pedana 2×1 h40", "senza altezza: 40, come la quota nel disegno");
   reset();
   add("pedana", 300, 300, { h: 0 }); add("scala", 300, 450); add("parapetto", 500, 300); add("rampa", 700, 300); add("pedanacoro", 500, 600, { h: 0 });
-  eq(A.pedaneTesto(), "", "h0, scale, parapetti e rampe non entrano (la pedana coro con h0 nemmeno)");
-  eq(A.pdfTotals({ tecnici: false }).filter((x) => /pedan/.test(x)), [], "e il cartiglio tace");
+  eq(A.pedaneTesto(), "1 scala da 1 gradino, larga 80 cm", "h0, parapetti e rampe non entrano (la pedana coro con h0 nemmeno); la scala del catalogo sì, come scala (22/12/2026), mai come pedana");
+  eq(A.pedaneTesto(null, true), "", "senza le scale del catalogo (materiali richiesti): vuoto come prima");
+  eq(A.pdfTotals({ tecnici: false }).filter((x) => /scal/.test(x)), ["1 scala da 1 gradino, larga 80 cm"], "il cartiglio dice la scala, non una pedana");
   reset();
 });
 /* ═══ GRADINI NON SONO PEDANE (21/12/2026; Simone: «non contare gli scalini come pedane!»). Una scala disegnata con pezzi «pedana»
@@ -4525,6 +4590,33 @@ t("Pedane: i moduli 2×1 non alzano mai il cartiglio (scala automatica come prim
   /* un cartiglio con poco dentro ha posto: i moduli restano */
   reset(); add("pedana", 300, 300, { w: 400, d: 200, h: 60 });
   ok(righeTot().join(" ").includes("moduli 2×1: 4"), "con poco nel cartiglio i moduli restano: " + JSON.stringify(righeTot()));
+  reset();
+});
+
+t("Scale del catalogo: nel cartiglio solo se non alzano il cartiglio (scala automatica come prima della PR 374)", () => {
+  /* rilettura PR 374 (22/12/2026), progetti veri: la frase «N scale da K gradini, larghe L cm» andava a capo → A3 da 1:50 a 1:100, A4 da 1:100 a 1:200 */
+  reset();
+  for (let i = 0; i < 12; i++) add("leggio", 100 + i * 40, 100);
+  for (let i = 0; i < 11; i++) add("sedia", 100 + i * 40, 200);
+  add("pedana", 300, 300, { w: 600, d: 200, h: 60 }); add("pedana", 100, 300, { w: 200, d: 200, h: 60 }); add("pedana", 500, 300, { w: 200, d: 200, h: 60 });
+  add("pedana", 300, 500, { w: 600, d: 100, h: 40 }); add("pedana", 100, 500, { w: 200, d: 100, h: 20 });
+  add("scala", 1400, 700, { w: 75 }); add("scala", 1600, 700, { w: 60 });
+  const W = A.pdfCartTitleW(297, 10);
+  const righeTot = () => A.pdfCartRighe("", W).blocchi.find((b) => b.k === "tot").righe;
+  ok(A.pdfTotals().some((x) => /scal[ae] da \d+ gradin/.test(x)), "le voci complete portano le scale: " + JSON.stringify(A.pdfTotals()));
+  ok(!A.pdfTotals({ scale: false }).some((x) => /scal[ae] da \d+ gradin/.test(x)), "scale:false le toglie");
+  const sv = A.pdfTotals; A.pdfTotals = (o) => sv(Object.assign({}, o, { moduli: false, scale: false }));
+  const base = righeTot().length; A.pdfTotals = sv;
+  eq(righeTot().length, base, "stesse righe dei totali con e senza scale e moduli: " + JSON.stringify(righeTot()));
+  /* scale di quattro misure: la frase va a capo anche senza i moduli → fuori anche lei */
+  [[1, 60], [2, 80], [3, 100], [4, 120]].forEach(([ng, w], i) => { const s = add("scala", 1800 + i * 150, 900, { w }); A.scalaImpostaGradini(s, ng); });
+  A.pdfTotals = (o) => sv(Object.assign({}, o, { moduli: false, scale: false }));
+  const base2 = righeTot().length; A.pdfTotals = sv;
+  eq(righeTot().length, base2, "quattro scale diverse: stesse righe di prima della PR: " + JSON.stringify(righeTot()));
+  /* con poco nel cartiglio le scale restano, DOPO i moduli (i moduli sono delle pedane) */
+  reset(); add("pedana", 300, 300, { w: 400, d: 200, h: 60 }); add("scala", 300, 435, { w: 80 });
+  const t1 = righeTot().join(" ");
+  ok(/moduli 2×1: 4 · 1 scala da \d+ gradin[oi], larga 80 cm/.test(t1), "con poco nel cartiglio: pedane · moduli · scale: " + t1);
   reset();
 });
 
@@ -6228,14 +6320,14 @@ t("Misure in uscita: cambiando stile cambiano INSIEME etichetta, legenda, materi
   const lbl = (it) => { A._lblSink = []; A.itemMarkup(it); const l = A._lblSink.join(""); A._lblSink = null; return l; };
   const snap = () => ({ et: lbl(p1), leg: A.pedaneTesto(), mat: A.materialiPedane(), sca: A.scalaQuota(sc), area: A.cartAreaTxt({ w: 1250, h: 800 }), nota: A.stageHeightNote() });
   const std = snap();
-  ok(/8×2 m · h60/.test(std.et) && std.leg === "2 pedane: 1 da 8×2 h60, 1 da 2,5×1 h40" && /h60 · 3 gradini|h40 · 2 gradini|h60 · 2 gradini \+ pedana|h40 · 1 gradino \+ pedana/.test(std.sca) && std.area === "palco 12,5×8 m" && std.nota === " · h 110 cm", "di serie: i testi di sempre: " + JSON.stringify(std));
+  ok(/8×2 m · h60/.test(std.et) && std.leg === "2 pedane: 1 da 8×2 h60, 1 da 2,5×1 h40 · 1 scala da 2 gradini, larga 80 cm" && /h60 · 3 gradini|h40 · 2 gradini|h60 · 2 gradini \+ pedana|h40 · 1 gradino \+ pedana/.test(std.sca) && std.area === "palco 12,5×8 m" && std.nota === " · h 110 cm", "di serie: i testi di sempre: " + JSON.stringify(std));
   ok(/moduli 2×1: .*h60/.test(std.mat) && /h40/.test(std.mat), "e i moduli con «h60»: " + std.mat);
   A.state.misureStile = "mx"; const mx = snap();
-  ok(/8mX2mX60cm/.test(mx.et) && mx.leg === "2 pedane: 1 da 8mX2mX60cm, 1 da 2,5mX1mX40cm" && /60cm|40cm/.test(mx.sca) && mx.area === "palco 12,5mX8m" && mx.nota === " · 110cm" && /60cm/.test(mx.mat), "mx in ogni punto: " + JSON.stringify(mx));
+  ok(/8mX2mX60cm/.test(mx.et) && mx.leg === "2 pedane: 1 da 8mX2mX60cm, 1 da 2,5mX1mX40cm · 1 scala da 2 gradini, larga 80 cm" && /60cm|40cm/.test(mx.sca) && mx.area === "palco 12,5mX8m" && mx.nota === " · 110cm" && /60cm/.test(mx.mat), "mx in ogni punto: " + JSON.stringify(mx));
   A.state.misureStile = "xh"; const xh = snap();
-  ok(/8x2 H60/.test(xh.et) && xh.leg === "2 pedane: 1 da 8x2 H60, 1 da 2,5x1 H40" && /H60|H40/.test(xh.sca) && xh.area === "palco 12,5x8" && xh.nota === " · H110" && /H60/.test(xh.mat), "xh in ogni punto: " + JSON.stringify(xh));
+  ok(/8x2 H60/.test(xh.et) && xh.leg === "2 pedane: 1 da 8x2 H60, 1 da 2,5x1 H40 · 1 scala da 2 gradini, larga 80 cm" && /H60|H40/.test(xh.sca) && xh.area === "palco 12,5x8" && xh.nota === " · H110" && /H60/.test(xh.mat), "xh in ogni punto: " + JSON.stringify(xh));
   A.state.misureStile = "mt"; const mt = snap();
-  ok(/mt 8 x 2 x h 0,60/.test(mt.et) && mt.leg === "2 pedane: 1 da mt 8 x 2 x h 0,60, 1 da mt 2,5 x 1 x h 0,40" && /h 0,60|h 0,40/.test(mt.sca) && mt.area === "palco mt 12,5 x 8" && mt.nota === " · h 1,10" && /h 0,60/.test(mt.mat), "mt in ogni punto: " + JSON.stringify(mt));
+  ok(/mt 8 x 2 x h 0,60/.test(mt.et) && mt.leg === "2 pedane: 1 da mt 8 x 2 x h 0,60, 1 da mt 2,5 x 1 x h 0,40 · 1 scala da 2 gradini, larga 80 cm" && /h 0,60|h 0,40/.test(mt.sca) && mt.area === "palco mt 12,5 x 8" && mt.nota === " · h 1,10" && /h 0,60/.test(mt.mat), "mt in ogni punto: " + JSON.stringify(mt));
   delete A.state.misureStile; eq(snap(), std, "tornando a «come sempre»: identico, carattere per carattere");
   A.state.misureStile = "mx"; A.state.quoteDaTerra = true; ok(/8mX2mX60cm \(da terra 170\)/.test(lbl(p1)), "con la quota da terra (S11): «(da terra 170)» resta dopo la misura: " + lbl(p1).slice(0, 200)); A.state.quoteDaTerra = false;
   reset();
@@ -7265,7 +7357,7 @@ t("anteprima grande: blocca resta nella finestra, misura fissa", () => {
   ok(/if\(cls!=="cloudLock"\) chiudiAnteprima\(true\);/.test(appjs), "Blocca/Sblocca non chiude l'anteprima");
   ok(/if\(pv && !pv\.hidden\)\{ var pvId=pv\.getAttribute\("data-id"\);[\s\S]{0,160}apriAnteprima\(pvId, null, true\)/.test(appjs), "a lista ridisegnata l'anteprima si aggiorna (lucchetto nuovo) senza rubare il fuoco");
   ok(/#cloudPrev \.cp-box\{[^}]*height:min\(720px,90vh\)/.test(stylesCss), "altezza fissa: i pulsanti non si spostano da un progetto all'altro");
-  ok(/#confirmModal\{z-index:300\}/.test(stylesCss) && /#cloudPrev\{position:fixed;inset:0;z-index:210/.test(stylesCss), "la conferma del blocco sta sopra l'anteprima");
+  ok(/#confirmModal\{z-index:300\}/.test(stylesCss) && /#cloudPrev\{position:fixed;(?:top:[^;]+;right:[^;]+;bottom:[^;]+;left:[^;]+;)?inset:0;z-index:210/.test(stylesCss), "la conferma del blocco sta sopra l'anteprima");
 });
 t("elenco progetti: miniature leggere, sicure, e anteprima grande", () => {
   const f = appjs.slice(appjs.indexOf("function loadProjects(){"), appjs.indexOf("function openProject(id,"));
@@ -8772,7 +8864,7 @@ t("Materiali richiesti: sedie, leggii, sgabelli, podio, pedane per misura e modu
   ok(/2 sgabelli/.test(t), "sgabelli per tipo (come il cartiglio): " + t);
   ok(/Podio[^\n]*1/.test(t), "podio: " + t);
   ok(/12 pedane: 12 da 2×1 h40/.test(t), "pedane dalla legenda del cartiglio (#56): " + t);
-  ok(/con 2 scalette/.test(t), "con scalette: " + t);
+  ok(/2 scale da \d+ gradin[io], larghe \d+ cm/.test(t) && !/scalett/.test(t), "con scalette (frase del cartiglio, D2 22/12): " + t);
   ok(/Prese 230 V vicino a: [^\n]*chitarra[^\n]*tastiere|Prese 230 V vicino a: [^\n]*tastiere[^\n]*chitarra/.test(t), "prese vicino a chitarra e tastiere: " + t);
   ok(/Ciabatte: 2/.test(t), "ciabatte: " + t);
   /* i numeri del cartiglio e della sezione cambiano insieme */
@@ -8871,7 +8963,7 @@ t("Materiali richiesti, casi limite: la casella vale solo true; direttore con le
   const t = A.materialiRichiesti().testo;
   ok(/Leggii: 1 \(\+1 direttore\)/.test(t), "il leggio del direttore è a parte: " + t);
   ok(/Podio: 1/.test(t), "il direttore sul podio conta un podio: " + t);
-  ok(/con 1 scaletta(?!e)/.test(t), "una scala = «1 scaletta» al singolare: " + t);
+  ok(/1 scala da \d+ gradin[io], larga \d+ cm/.test(t), "una scala = «1 scala» al singolare, con gradini e larghezza: " + t);
   ok(/moduli 2×1: 2 h60/.test(t), "una pedana 3×1 = 2 moduli (per eccesso): " + t);
   reset();
 });
@@ -28903,7 +28995,7 @@ t("A1-04 il punto creato da «Carica la versione più recente», dal conflitto f
   ok(/saveVersion\(rinv, true, "conflitto"\)/.test(src), "il punto rinviato dall'editor «Crea elemento» lo marca");
   ok(/toast\(uiT\("cloud\.caricataConPunto",\{nome:nomePunto\}\)\)/.test(src), "il messaggio dopo il caricamento nomina il punto");
   ok(!/toast\("✓ Caricata la versione più recente\."\)/.test(src), "il vecchio messaggio muto non c'è più");
-  ok(/function saveVersion\(name,includeImages,tipo\)/.test(src) && /if\(tipo\)\{ row\.tipo=tipo;/.test(src), "saveVersion registra il tipo");
+  ok(/function saveVersion\(name,includeImages,tipo(?:,opz)?\)/.test(src) && /if\(tipo\)\{ row\.tipo=tipo;/.test(src), "saveVersion registra il tipo");
 });
 t("A1-02/A1-03/A1-11 salvataggio: prima di dichiarare il conflitto si guarda se il CONTENUTO è cambiato; il testo della pastiglia non dice «ricarica» per il cloud", () => {
   const src = leggiTemplate();
@@ -28912,7 +29004,7 @@ t("A1-02/A1-03/A1-11 salvataggio: prima di dichiarare il conflitto si guarda se 
   ok(/select\("id,updated_at,deleted_at,data,venue_image,title,is_locked"\)/.test(pg), "zero righe toccate: legge anche contenuto, titolo e lucchetto");
   ok(pg.indexOf("classificaRigaOnline(") > 0 && pg.indexOf("classificaRigaOnline(") < pg.indexOf("enterConflict();"), "la classificazione precede il conflitto");
   ok(/cl\.esito==="stesso"[^]*?setRev\(chk\.data\.updated_at\)[^]*?done\(targetId\)/.test(pg), "risposta persa: si adotta la revisione e il salvataggio è riuscito");
-  ok(/cl\.esito==="metadati" && \(riprese\|\|0\)<2[^]*?saveProject\(onSaved,silent,true,\(riprese\|\|0\)\+1\)/.test(pg), "solo metadati cambiati: nuova revisione e nuovo tentativo, al massimo due volte");
+  ok(/cl\.esito==="metadati" && \(riprese\|\|0\)<2[^]*?ricorri\(\(riprese\|\|0\)\+1\)/.test(pg), "solo metadati cambiati: nuova revisione e nuovo tentativo, al massimo due volte");
   const rc = src.slice(src.indexOf("  function reconcileBootAndResume(){"), src.indexOf("  function init(){"));
   ok(/r\.data\.updated_at!==expected[^]*?classificaRigaOnline\([^]*?enterConflict/.test(rc), "anche al riavvio: revisione diversa → si guarda il contenuto prima");
   const cl = src.slice(src.indexOf("  function classificaRigaOnline("), src.indexOf("  function applicaTitoloEsterno("));
@@ -29070,7 +29162,7 @@ t("Solo pedane automatico: si accende quando la mano seleziona SOLO pedane, non 
   eq(A.soloOn("pedane"), false, "selezione dal codice: non si accende");
   scegli([]);
   /* il render lo chiama davvero, prima di pruneSolo; i gesti della mano alzano la bandierina */
-  ok(/function render\(\)\{\s*soloPedaneAuto\(\);[^\n]*\n\s*pruneSolo\(\);/.test(appjs), "render() → soloPedaneAuto() → pruneSolo()");
+  ok(/function render\(\)\{\s*(?:micZonaInvalida\(\);\s*)?soloPedaneAuto\(\);[^\n]*\n\s*pruneSolo\(\);/.test(appjs), "render() → soloPedaneAuto() → pruneSolo()");   /* L7.6: prima può esserci la sola invalidazione della cache delle zone */
   ok(/if\(!selSet\[id\]\)\{ selectClick\(id\); soloPedGesto=true; \}/.test(appjs), "clic sul disegno");
   ok(/toggleSelId\(id\); soloPedGesto=true; render\(\);/.test(appjs), "shift+clic");
   ok(/selectClick\(nid\); soloPedGesto=true; render\(\);/.test(appjs), "clic ripetuto (cicloSotto)");
@@ -31962,6 +32054,54 @@ async function pdfFinto(opts) {
    fra disegno e cartiglio ne restano 8: col disegno che riempie il foglio la barra cadeva DENTRO il cartiglio.
    Per ogni altezza del cartiglio (testi corti e lunghi, col QR e senza), A4/A3/A2, verticale/orizzontale:
    barra sotto il disegno e sopra il cartiglio, con aria da tutte e due le parti; anteprima uguale. */
+/* L7.1 (23/12/2026): jsPDF 4.2.1 lascia due riferimenti GLOBALI all'ULTIMO documento (`jsPDF.API.setLineDashPattern` e le variabili del
+   plugin context2d): a 158 elementi 131 MB, a 632 490 MB restavano in memoria dopo l'export. Il wrapper installato da
+   pdfTestoNeroInstalla() crea e butta un documento vuoto (costruttore ORIGINALE) a documento finito (save/output), e solo se nel
+   frattempo non ne è nato un altro: a metà disegno di un altro documento dirotterebbe il plugin. Finto jsPDF che, come il vero,
+   punta `API.ultimo` all'ultimo documento creato. */
+function jsPdfConGlobali() {
+  const F = function (o) {
+    const d = { opt: o, creati: F.creati.length, text() {}, getTextWidth: () => 1, splitTextToSize: (t) => [t], getStringUnitWidth: () => 1, setTextColor() {},
+      save() { F.salvati++; return o && o.promessa ? new Promise((r) => { d.risolvi = () => r(d); }) : d; }, output() { return new ArrayBuffer(8); } };
+    F.creati.push(d); F.API.ultimo = d; return d;
+  };
+  F.API = {}; F.creati = []; F.salvati = 0;
+  return F;
+}
+/* nel sandbox i timer non girano (sono finti): si raccolgono i setTimeout del codice e si lanciano a mano, dopo aver svuotato le microtask */
+let codaTimer = [];
+const tick = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); const c = codaTimer.splice(0); c.forEach((f) => f()); for (let i = 0; i < 5; i++) await Promise.resolve(); };
+taPdf("L7.1 PDF: a documento finito (save/output) l'ultimo PDF non resta agganciato ai globali di jsPDF", async () => {
+  const prima = A.jspdf, st0 = A.setTimeout;
+  try {
+    A.setTimeout = (f) => { codaTimer.push(f); return 0; }; codaTimer = [];
+    const F = jsPdfConGlobali(); A.jspdf = { jsPDF: F }; A.pdfTestoNeroInstalla();
+    const J = A.jspdf.jsPDF;
+    /* save */
+    const d1 = new J({ unit: "mm", format: "a3" });
+    eq(F.API.ultimo.opt.format, "a3", "mentre il documento è aperto i globali puntano a lui (serve al disegno)");
+    d1.text("x", 1, 1);
+    await tick(); eq(F.API.ultimo.opt.format, "a3", "senza save/output nessun rilascio: il documento è ancora in lavorazione");
+    d1.save("a.pdf"); eq(F.salvati, 1, "save arriva alla libreria");
+    eq(F.API.ultimo.opt.format, "a3", "il rilascio non avviene dentro il giro di save (il documento è appena finito)");
+    await tick(); ok(F.API.ultimo !== d1, "dopo save i globali non puntano più al documento finito");
+    eq(F.API.ultimo.opt.format, "a4", "puntano al documento vuoto (costruttore originale, nessuna traduzione né filtro)");
+    ok(!F.API.ultimo.__pdfSeq, "il documento vuoto non passa dal wrapper");
+    /* output */
+    const d2 = new J({ unit: "mm", format: "a2" });
+    const bytes = d2.output("arraybuffer"); ok(bytes instanceof ArrayBuffer, "output restituisce ciò che restituiva");
+    await tick(); ok(F.API.ultimo !== d2, "dopo output i globali non puntano più al documento finito");
+    /* due documenti di fila senza attesa: il primo salta il rilascio (il secondo è in lavorazione), lo fa il secondo */
+    const d3 = new J({ unit: "mm", format: "a3" }); d3.save("3.pdf");
+    const d4 = new J({ unit: "mm", format: "a2" });          /* nasce prima che scatti il rilascio di d3 */
+    await tick(); eq(F.API.ultimo, d4, "d4 in lavorazione: nessun rilascio lo dirotta");
+    d4.output("arraybuffer"); await tick(); ok(F.API.ultimo !== d4 && F.API.ultimo !== d3, "finito d4, rilascio");
+    /* save che restituisce una promessa: si rilascia dopo la risoluzione, non prima */
+    const d5 = new J({ unit: "mm", format: "a3", promessa: true }); d5.save("5.pdf");
+    await tick(); eq(F.API.ultimo, d5, "promessa non ancora risolta: nessun rilascio");
+    d5.risolvi(); await tick(); ok(F.API.ultimo !== d5, "promessa risolta: rilascio");
+  } finally { A.jspdf = prima; A.setTimeout = st0; codaTimer = []; }
+});
 taPdf("planimetria: buildPdfDoc passa a ogni pagina l'area di disegno del foglio", async () => {
   const prima = { jspdf: A.jspdf, l: A.loadJsPDF, d: A.drawStageVector, pg: A.__pdfPages };
   const chiamate = [];
@@ -35775,7 +35915,7 @@ t("documento identico all'ultima versione online: niente scrittura (updated_at r
 t("salvataggio esplicito (Condividi, contatti, biglietteria): documento identico all'ultima versione online → nessuna scrittura", () => {
   const i = appjs.indexOf("function saveProject(onSaved, silent, lockHeld");
   ok(i > 0, "saveProject c'è");
-  const corpo = appjs.slice(i, appjs.indexOf("function drainCloudWriteQueue", i) > i ? appjs.indexOf("function drainCloudWriteQueue", i) : i + 12000);
+  const corpo = appjs.slice(i, appjs.indexOf("function drainCloudWriteQueue", i) > i ? appjs.indexOf("function drainCloudWriteQueue", i) : i + 24000);
   const guardia = corpo.indexOf("cloudGiaAllineato()");
   const coda = corpo.indexOf("cloudWriteBusy=true; hasLock=true;");
   const scrittura = corpo.indexOf('.update(fields)');
@@ -38018,7 +38158,7 @@ t("Lotto 1 elenco: Duplica… sceglie fra nuova versione e nuovo progetto; la co
   ok(/else openProject\(id, function\(\)\{ promptNuovaVariante\(\); \}\)/.test(sc), "progetto chiuso: lo si apre e poi si apre «Nuova variante»");
   ok(/dupProject\(id, nomeScelto\)/.test(sc), "nuovo progetto col nome scritto");
   const op = appjs.slice(appjs.indexOf("function openProject"), appjs.indexOf("function openProject") + 4500);
-  ok(/function openProject\(id, dopo\)/.test(op) && /if\(typeof dopo==="function"\) setTimeout/.test(op), "l'azione «dopo» parte solo a progetto aperto");
+  ok(/function openProject\(id, dopo(?:, daLink)?\)/.test(op) && /if\(typeof dopo==="function"\) setTimeout/.test(op), "l'azione «dopo» parte solo a progetto aperto");
 });
 t("Lotto 6 Cestino: «Elimina» non cancella; il delete() sta solo in eliminaPerSempre; il lucchetto vale come prima", () => {
   const dp = appjs.slice(appjs.indexOf("function cestinaProgetto(id)"), appjs.indexOf("function cestinaProgetto(id)") + 6000);
@@ -38753,7 +38893,7 @@ t("Orchestre ORC16d A: aprire /app/?p=<uuid> (o tornare dal login) è un'apertur
   eq(A.orcAperturaInCorso("", null), false); eq(A.orcAperturaInCorso("?p=abc", ""), false, "non è un uuid"); eq(A.orcAperturaInCorso("?view=t&p=" + id, null), false, "?view= resta autorevole");
   const m = appjs.slice(appjs.indexOf("function maybeAskStageSize(explicit){"));
   ok(/if\(!explicit && window\.__orcApertura\) return;/.test(m.slice(0, 400)), "la richiesta automatica aspetta; quella esplicita («Palco») no");
-  ok(/function openProject\(id, dopo\)\{[^\n]*\n\s*if\(!sb \|\| !cloudUser\) return;\s*window\.__orcApertura=false;/.test(appjs), "all'apertura la guardia si spegne");
+  ok(/function openProject\(id, dopo(?:, daLink)?\)\{[^\n]*\n\s*if\(!sb \|\| !cloudUser\) return;\s*window\.__orcApertura=false;/.test(appjs), "all'apertura la guardia si spegne");
   ok(leggiTemplate().includes("function orcAperturaInCorso("), "sta nel sorgente, non solo nel generato");
 });
 t("Orchestre ORC16d A: ricerca che perdona i refusi — solo se l'esatta non trova, parole corte mai corrette", () => {
@@ -41936,7 +42076,15 @@ t("Contorno della sagoma al posto del rettangolo (11/12 19:19): <use> filtrato n
   const mus = add("cantante", 500, 500), ped = add("pedana", 300, 300, { w: 200, d: 120 });
   const sc = A.sceneMarkup();
   const gm = sc.slice(sc.indexOf('data-id="' + mus.id + '"')), gp = sc.slice(sc.indexOf('data-id="' + ped.id + '"'));
-  ok(new RegExp('<g id="sa-' + mus.id + '" class="sag-art">').test(sc) && new RegExp('<use class="sag-cont" href="#sa-' + mus.id + '"/>').test(sc), "scena: il musicista ha il gruppo dell'arte e il <use> del contorno");
+  ok(new RegExp('<g id="sa-' + mus.id + '" class="sag-art">').test(sc), "scena: il musicista ha il gruppo dell'arte con id");
+  /* L7.3 (23/12/2026): il <use> che clona tutta l'icona nasce SOLO per i selezionati (a 158 elementi erano ~37.000 nodi nell'ombra, anche con display:none); in hover lo crea sagomaHoverSu */
+  ok(!/sag-cont/.test(sc), "scena: nessun musicista selezionato → nessun <use> del contorno");
+  A.selectOne(mus.id);
+  try {
+    const scS = A.sceneMarkup();
+    ok(new RegExp('class="sag-art">[\\s\\S]*?</g><use class="sag-cont" href="#sa-' + mus.id + '"/>').test(scS) && (scS.match(/class="sag-cont"/g) || []).length === 1, "scena: il selezionato ha il suo <use> subito dopo il gruppo dell'arte, e solo lui");
+    ok(/<g class="item sag selected" data-id="/.test(scS), "scena: il selezionato porta la classe selected (la regola CSS del contorno verde)");
+  } finally { A.clearSelection(); }
   ok(!/sag-cont|sag-art/.test(gp.slice(0, gp.indexOf("</g></g>") > 0 ? gp.indexOf("</g></g>") : 400)), "scena: la pedana non ha il contorno di sagoma");
   ok(/<rect class="selbox"/.test(gp), "scena: la pedana ha ancora il suo rettangolo di selezione");
   /* fuori dalla scena (miniature, anteprime) e in stampa: nessun id duplicato, nessun <use> */
@@ -41952,11 +42100,60 @@ t("Contorno della sagoma al posto del rettangolo (11/12 19:19): <use> filtrato n
   /* 17/12/2026: col dito il raggio (12 px ≈ 20 cm a zoom basso) superava il 15 % del riquadro e il contorno veniva tagliato a pezzi: regione in unità dell'elemento */
   ok(/<filter id="'\+id\+'" filterUnits="userSpaceOnUse" x="-400" y="-400" width="800" height="800"/.test(appjs) && !/x="-0\.15" y="-0\.15" width="1\.3"/.test(appjs), "filtri #sagC/#sagH: regione fissa ±400 cm, non il 15 % del riquadro (contorno intero su telefono)");
 });
+t("L7.3 contorno in hover: il <use> nasce solo per l'elemento sotto il puntatore, si sposta, sparisce all'uscita, si rifà dopo un render", () => {
+  /* finto DOM minimo: un nodo ha figli, attributi e classi; basta per insertBefore/removeChild/querySelector(".sag-art") */
+  const nodo = (nome, cls) => {
+    const n = { nome, cls: cls || [], at: {}, ch: [], parentNode: null,
+      getAttribute(k) { return k in this.at ? this.at[k] : null; }, setAttribute(k, v) { this.at[k] = String(v); },
+      get id() { return this.at.id || ""; },
+      classList: { contains: (c) => n.cls.includes(c) },
+      get nextSibling() { const i = this.parentNode ? this.parentNode.ch.indexOf(this) : -1; return i >= 0 ? this.parentNode.ch[i + 1] || null : null; },
+      insertBefore(c, rif) { if (c.parentNode) c.parentNode.removeChild(c); c.parentNode = this; const i = rif ? this.ch.indexOf(rif) : -1; if (i < 0) this.ch.push(c); else this.ch.splice(i, 0, c); return c; },
+      removeChild(c) { this.ch = this.ch.filter((x) => x !== c); c.parentNode = null; return c; },
+      querySelector(q) { const c = q.replace(".", ""); const r = (x) => { for (const f of x.ch) { if (f.cls.includes(c)) return f; const d = r(f); if (d) return d; } return null; }; return r(this); } };
+    return n;
+  };
+  const radice = nodo("svg");
+  const musico = (id, selezionato) => { const g = nodo("g", ["item", "sag"].concat(selezionato ? ["selected"] : [])); g.setAttribute("data-id", id); radice.insertBefore(g, null); const rot = nodo("g"); g.insertBefore(rot, null); const art = nodo("g", ["sag-art"]); art.setAttribute("id", "sa-" + id); rot.insertBefore(art, null); rot.insertBefore(nodo("g", ["altro"]), null); return g; };
+  const usi = (g) => g.ch[0].ch.filter((c) => c.nome === "use");
+  const doc0 = A.document, idx0 = A.itemNodeIndex;
+  try {
+    A.document = { createElementNS: (ns, nome) => nodo(nome) };
+    const g1 = musico("m1"), g2 = musico("m2"), gs = musico("m3", true);
+    A.sagomaHoverSu(g1);
+    eq(usi(g1).length, 1, "hover: un solo <use> sull'elemento sotto il puntatore");
+    const u = usi(g1)[0];
+    eq([u.getAttribute("class"), u.getAttribute("href")], ["sag-cont", "#sa-m1"], "il <use> è quello del markup: classe sag-cont, href al gruppo dell'arte");
+    eq(g1.ch[0].ch.indexOf(u), g1.ch[0].ch.indexOf(g1.ch[0].ch.find((c) => c.cls.includes("sag-art"))) + 1, "sta subito dopo il gruppo dell'arte (come nel markup)");
+    A.sagomaHoverSu(g1); eq(usi(g1).length, 1, "ancora sullo stesso elemento (cambia solo il pezzo di disegno sotto il puntatore): nessun secondo <use>");
+    A.sagomaHoverSu(g2); eq([usi(g1).length, usi(g2).length], [0, 1], "passando a un altro: il primo lo perde, il secondo lo prende");
+    A.sagomaHoverSu(null); eq([usi(g1).length, usi(g2).length], [0, 0], "fuori da ogni musicista: nessun <use> in giro");
+    A.sagomaHoverSu(gs); eq(usi(gs).length, 0, "un elemento già selezionato ha il suo dal markup: l'hover non ne aggiunge un altro");
+    A.sagomaHoverSu(null);
+    /* dopo un render la scena è riscritta: i nodi sono nuovi, il puntatore è rimasto dov'era */
+    A.sagomaHoverSu(g1);
+    const g1b = musico("m1"); A.itemNodeIndex = new Map([["m1", g1b]]);
+    A.sagomaHoverRiapplica();
+    eq([usi(g1).length, usi(g1b).length], [0, 1], "scena riscritta: il <use> si rifà sul nodo nuovo e non resta sul vecchio");
+    A.sagomaHoverRiapplica(); eq(usi(g1b).length, 1, "Riapplica due volte di fila: ancora uno solo");
+    const g1c = musico("m1", true); A.itemNodeIndex = new Map([["m1", g1c]]); A.sagomaHoverRiapplica();
+    eq(usi(g1c).length, 0, "dopo il render l'elemento è diventato selezionato (il suo <use> è nel markup): nessun doppione");
+    A.itemNodeIndex = new Map(); A.sagomaHoverRiapplica();
+    eq(A._sagHoverId, null, "l'elemento non c'è più nella scena: l'hover si azzera");
+    A.sagomaHoverSu(null);
+    /* la regola di prima non è cambiata: stesso CSS, e gli ascoltatori sono sul palco */
+    ok(/svg\.addEventListener\("pointerover", function\(e\)\{[^}]*closest\("\.item\.sag"\)/.test(appjs), "pointerover sul palco → l'elemento .item.sag sotto il puntatore");
+    ok(/svg\.addEventListener\("pointerleave", function\(e\)\{ if\(e\.pointerType!=="touch"\) sagomaHoverSu\(null\); \}\)/.test(appjs), "uscita del puntatore dal palco: via il contorno (col dito resta, come il :hover del tocco)");
+    ok(/function reindexItemNodes\(\)\{[\s\S]*?if\(_sagHoverId && !\(_sagHoverUso && _sagHoverUso\.isConnected\)\) sagomaHoverRiapplica\(\);/.test(appjs), "reindexItemNodes (dopo ogni scena riscritta) rifà l'hover sul nodo nuovo");
+    ok(/itemNodeIndex\.set\(String\(it\.id\),nw\); if\(_sagHoverId===String\(it\.id\)\) sagomaHoverRiapplica\(\);/.test(appjs), "redrawItemNode (nodo sostituito durante trascinamento/rotazione) rifà l'hover");
+  } finally { A.document = doc0; A.itemNodeIndex = idx0; A.sagomaHoverSu(null); }
+});
 t("Bug iPhone 17/12 sera: barra «Progetto bloccato» sotto le finestre, menu ⋯ che scorre, pillole a capo, «Seleziona» non è una pillola", () => {
   const z = (id) => { const m = new RegExp(id + " \\{ position: fixed;[^}]*?z-index: (\\d+)").exec(stylesCss); return m ? +m[1] : NaN; };
   const zBar = z("#lockBar");
   ok(zBar > 31 && zBar < 50, "#lockBar: sopra il pannello dell'editor (#mPeek 31) e SOTTO ogni finestra (.modal 50, «I tuoi progetti» 200): z=" + zBar);
-  ok(/body:has\(#cloudModal\[style\*="flex"\]\) #lockBar, body\.cl-open #lockBar \{ display: none; \}/.test(stylesCss), "la barra sparisce mentre «I tuoi progetti» o la channel list sono aperte");
+  /* A6-05 (23/12): la regola è in due, perché un :has() sconosciuto invalida tutto l'elenco: :has() per i browser nuovi, classi messe dal JS per tutti */
+  ok(/body:has\(#cloudModal\[style\*="flex"\]\) #lockBar \{ display: none; \}/.test(stylesCss) && /body\.cl-open #lockBar, body\.cloud-aperto #lockBar \{ display: none; \}/.test(stylesCss), "la barra sparisce mentre «I tuoi progetti» o la channel list sono aperte");
   ok(/\.cloudMenu\{position:fixed;z-index:330;max-height:calc\(100vh - 16px\);max-height:calc\(100dvh - 16px\);overflow-y:auto/.test(stylesCss), "il menu ⋯ non esce dallo schermo: max-height + scorrimento interno");
   ok(/if\(top\+mh>vh-8\) top=Math\.max\(8, vh-8-mh\);/.test(appjs), "né sotto né sopra ci sta: il menu si appoggia al bordo basso");
   ok(/\.cloudSelBtn\{border:none;background:none;/.test(stylesCss), "«Seleziona» è un comando (link), non una pillola di filtro");
@@ -44024,10 +44221,10 @@ t("Versioni L1 · punti di ripristino: niente parola «versione» nelle scritte 
   const visibile = sv.replace(/\/\*[\s\S]*?\*\//g, "").replace(/saveVersion|loadVersions|deleteVersion|toggleVersionEdit|renderVersionPanel|VER_KEY|venueImageBundleSig|venueRefForVersion|versionPanel|ripristinare una versione|Versione non|versioni\.|\bversion\b/g, "");
   ok(!/Versione\b|versione salvat|versioni salvat|Nessuna versione/.test(visibile.replace(/Versione non valida/g, "")), "il pannello e i messaggi non dicono più «versione»");
   ok(/name:name\|\|'Punto di ripristino'/.test(sv) && /Nessun punto di ripristino\./.test(sv) && /aria-label="Elimina il punto di ripristino"/.test(sv) && /Punto di ripristino non salvato/.test(sv) && /Punto di ripristino non valido/.test(sv), "le scritte");
-  ok(/potate===1\?" punto di ripristino è stato eliminato":" punti di ripristino sono stati eliminati"/.test(sv), "il messaggio dei punti potati");
+  ok(/uiT\("punti\.potati",\{n:potate\}\)/.test(sv) && !/versione/i.test(A.uiT("punti.potati", { n: 2 }) + A.uiT("punti.potati", { n: 1 }) + A.uiT("punti.apri")), "il messaggio dei punti potati (tradotto dal 23/12, senza «versione»)");
   ok(/saveVersion\("Salvato il "\+d\.getDate\(\)/.test(appjs), "il nome del salvataggio automatico");
   const html = leggiShell();
-  ok(/var VER_KEY=/.test(appjs) && /id="versPanel"/.test(html) && /function saveVersion\(name,includeImages(?:,tipo)?\)/.test(appjs), "chiavi, id e funzioni restano");
+  ok(/var VER_KEY=/.test(appjs) && /id="versPanel"/.test(html) && /function saveVersion\(name,includeImages(?:,tipo(?:,opz)?)?\)/.test(appjs), "chiavi, id e funzioni restano");
   ok(/Non sono versioni \(altre disposizioni della serata\) né copie \(altri progetti\)\./.test(html), "la frase del pannello");
   ok(/"Punti di ripristino", "tornare a un punto precedente"/.test(appjs), "la voce di ricerca");
 });
@@ -49462,6 +49659,291 @@ const provaVersione5 = (App) => conStub(App, () => {
   eq(App.DOC_EXTRA.shareLegacy, undefined, "nessun nome scritto, nessun shareLegacy");
   const n0 = App.VARIANTS.length; eq(App.importaEsegui(f, "x.json", { schedaId: "f1", dove: "versione", gruppoChiave: "n:non-c-e" }), false, "alternativa che non c'è: niente"); eq(App.VARIANTS.length, n0);
 });
+/* Lavoro solo in RAM dopo un conflitto tra schede: all'uscita un punto «conflitto», al ritorno la proposta di riprenderlo (22/12/2026) */
+const provaRecuperoConflitto = (App) => {
+  const old = { st: App.localStorage, cl: App.__cloud, doc: App.document, conf: App.__localConflict, un: App.__localStorageUnavailable, sc: App.recuperoScheda };
+  const before = App.docToJSON(), store = new Map();
+  try {
+    App.localStorage = { getItem: (k) => store.has(k) ? store.get(k) : null, setItem: (k, v) => { store.set(k, v); }, removeItem: (k) => store.delete(k) };
+    App.__cloud = { currentId: () => null, currentRev: () => null, user: () => null };
+    App.document = { body: { classList: { contains: () => false } }, getElementById: () => null };
+    App.__localConflict = false; App.__localStorageUnavailable = false;
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Prova recupero", items: [], inputs: [], outputs: [] });
+    eq(App.recuperoConflittoSalva(), false, "senza conflitto non scrive niente"); eq(App.loadVersions().length, 0);
+    App.__localConflict = true;
+    App.state.titolo = "Lavoro dopo il conflitto";
+    eq(App.recuperoConflittoSalva(), true, "in conflitto: punto scritto");
+    App.state.titolo = "Lavoro dopo il conflitto, ancora";
+    App.recuperoScheda = "un-altra-scheda";   /* il punto viene da un'ALTRA scheda (un altro caricamento della pagina) */
+    eq(App.recuperoConflittoSalva(), true, "una seconda uscita, con lavoro DIVERSO (un'altra scheda in conflitto)");
+    let vs = App.loadVersions();
+    eq(vs.length, 2, "due punti: il secondo NON cancella il primo, che non è mai stato proposto (rilettura #380, seguito 3)"); eq([vs[0].tipo, vs[0].name], ["conflitto", App.RECUPERO_NOME]);
+    ok(vs[0].data.includes("ancora") && !vs[1].data.includes("ancora") && vs[1].data.includes("Lavoro dopo il conflitto"), "il più recente davanti, e dietro il lavoro dell'altra scheda"); eq([vs[0].uscita, vs[1].uscita], [true, true], "i punti dell'uscita sono marcati");
+    App.recuperoScheda = "terza-scheda";   /* da un'altra scheda ancora: solo il contenuto uguale può toglierlo (la stessa scheda lo toglierebbe comunque) */
+    eq(App.recuperoConflittoSalva(), true, "una terza uscita con lo STESSO contenuto della seconda (nessun lavoro in più)");
+    eq(App.loadVersions().length, 2, "lo stesso contenuto sostituisce, non si accumula");
+    eq(App.saveVersion("Punto a mano", true), true); eq(App.loadVersions().map((v) => v.tipo || ""), ["", "conflitto", "conflitto"], "un punto fatto a mano, più recente, sta davanti");
+    /* il punto che markLocalConflict scrive all'INIZIO del conflitto (scheda ancora viva): stesso tipo, nessun marcatore d'uscita (rilettura #369).
+       Con un contenuto suo: dal 23/12 un punto identico al precedente lo sostituisce (prova «Spazio 23-12») */
+    App.state.titolo = "Lavoro all'inizio del conflitto";
+    eq(App.saveVersion("Conflitto tra schede 10:00", true, "conflitto"), true);
+    /* il ricaricamento: lo spazio locale ha il progetto dell'altra scheda, la scheda nuova non è più in conflitto */
+    App.__localConflict = false;
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Altro progetto", items: [], inputs: [], outputs: [] });
+    eq(App.recuperoDaOffrire(), 2, "si propone il lavoro lasciato USCENDO (non il punto a mano, non quello nato all'inizio del conflitto)");
+    App.recuperoSegnaOfferto(2);
+    eq(App.recuperoDaOffrire(), 3, "proposto il più recente, resta da proporre il lavoro dell'altra scheda");
+    App.recuperoSegnaOfferto(3);
+    eq(App.recuperoDaOffrire(), -1, "proposti entrambi una volta, non si ripropongono, e non salta fuori il punto nato all'inizio del conflitto");
+    eq(App.loadVersions().length, 4, "ma restano nei Punti di ripristino");
+    /* un'ulteriore uscita con lavoro nuovo toglie solo i punti GIÀ proposti */
+    App.__localConflict = true; App.state.titolo = "Terzo lavoro"; eq(App.recuperoConflittoSalva(), true);
+    eq(App.loadVersions().filter((v) => v.uscita === true).length, 1, "i due punti già proposti si tolgono (nessun lavoro da perdere), resta il nuovo");
+    App.__localConflict = false;
+  } finally {
+    App.localStorage = old.st; App.__cloud = old.cl; App.document = old.doc; App.__localConflict = old.conf; App.__localStorageUnavailable = old.un; App.recuperoScheda = old.sc;
+    App.loadDoc(JSON.parse(before));
+  }
+};
+t("Ricaricamento dopo conflitto tra schede: il lavoro solo in RAM si salva come punto e si propone di riprenderlo; mutazioni rosse", () => {
+  provaRecuperoConflitto(A);
+  throws(() => provaRecuperoConflitto(mutata("if(!window.__localConflict || paloTemporaneoAttivo()) return false;", "if(paloTemporaneoAttivo()) return false;")), undefined);
+  throws(() => provaRecuperoConflitto(mutata("return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda);", "return true;")), undefined);
+  throws(() => provaRecuperoConflitto(mutata("return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda);", "return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME);")), undefined);   /* come prima di #380: la seconda uscita cancella la prima */
+  throws(() => provaRecuperoConflitto(mutata("(v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda)", "(v.uscita===true && v.offerto!==true && v.scheda!==recuperoScheda)")), undefined);   /* lo stesso contenuto si accumula */
+  throws(() => provaRecuperoConflitto(mutata("(v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda)", "(v.uscita===true && v.data!==nuovoDati && v.scheda!==recuperoScheda)")), undefined);   /* i punti già proposti restano per sempre */
+  throws(() => provaRecuperoConflitto(mutata("v.offerto===true || ", "")), undefined);
+  /* (la mutazione su `v.tipo!=="conflitto"` non è più distinguibile: il marcatore `uscita` nasce solo sui punti «conflitto»; il controllo resta come difesa) */
+  throws(() => provaRecuperoConflitto(mutata("v.uscita!==true || ", "")), undefined);
+  throws(() => provaRecuperoConflitto(mutata("if(vs[0]) vs[0].uscita=true;", "")), undefined);
+  reset();
+});
+/* La STESSA scheda in conflitto esce due volte («Lasciare il sito?» → Resta → altro lavoro → esce): il punto nuovo sostituisce il suo vecchio, che è lavoro
+   superato; tenuto, dopo «Riprendi» del nuovo veniva riproposto e riportava online lo stato vecchio (rilettura #386, provato nel browser) */
+const provaStessaScheda = (App) => {
+  const old = { st: App.localStorage, cl: App.__cloud, doc: App.document, conf: App.__localConflict, sc: App.recuperoScheda };
+  const before = App.docToJSON(), store = new Map();
+  try {
+    App.localStorage = { getItem: (k) => store.has(k) ? store.get(k) : null, setItem: (k, v) => { store.set(k, v); }, removeItem: (k) => store.delete(k) };
+    App.__cloud = { currentId: () => null, currentRev: () => null, user: () => null };
+    App.document = { body: { classList: { contains: () => false } }, getElementById: () => null };
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Altra scheda", items: [], inputs: [], outputs: [] });
+    App.__localConflict = true; App.recuperoScheda = "scheda-C"; eq(App.recuperoConflittoSalva(), true, "l'uscita di un'altra scheda, C");
+    App.recuperoScheda = "scheda-A"; App.state.titolo = "Lavoro di A"; eq(App.recuperoConflittoSalva(), true, "A esce, ma l'utente resta");
+    App.state.titolo = "Lavoro di A, con altro lavoro"; eq(App.recuperoConflittoSalva(), true, "A esce davvero");
+    const vs = App.loadVersions().filter((v) => v.uscita === true);
+    eq(vs.length, 2, "un punto per scheda: quello di C e l'ultimo di A");
+    ok(vs[0].data.includes("con altro lavoro") && vs[1].data.includes("Altra scheda"), "davanti l'ultimo lavoro di A, dietro quello di C");
+    eq([vs[0].scheda, vs[1].scheda], ["scheda-A", "scheda-C"], "ogni punto sa da quale scheda viene");
+  } finally {
+    App.localStorage = old.st; App.__cloud = old.cl; App.document = old.doc; App.__localConflict = old.conf; App.recuperoScheda = old.sc;
+    App.loadDoc(JSON.parse(before));
+  }
+};
+t("Conflitto tra schede · la stessa scheda che esce due volte lascia un punto solo, le schede diverse uno ciascuna; mutazioni rosse", () => {
+  provaStessaScheda(A);
+  throws(() => provaStessaScheda(mutata(" && v.scheda!==recuperoScheda); });", "); });")), undefined);
+  throws(() => provaStessaScheda(mutata("vs[0].scheda=recuperoScheda;", "")), undefined);
+  ok(typeof A.recuperoScheda === "string" && A.recuperoScheda.length > 6 && A.recuperoScheda !== loadApp().recuperoScheda, "un identificativo diverso a ogni caricamento");
+});
+/* Potatura dei punti di ripristino: i punti d'uscita non ancora proposti (lavoro che esiste solo lì) si tolgono per ultimi (rilettura #380, seguito 3) */
+const provaPotaturaProtetta = (App) => {
+  const pt = (n, extra) => Object.assign({ name: "P" + n, date: n }, extra || {});
+  const vs = [pt(9), pt(8), pt(7), pt(6, { uscita: true }), pt(5), pt(4, { uscita: true, offerto: true }), pt(3)];
+  eq(App.potaVecchi(vs.slice(), 3).map((v) => v.name), ["P9", "P8", "P7", "P6"], "tolti dalla coda i punti comuni e quello già proposto; resta quello d'uscita non proposto");
+  eq(App.potaVecchi(vs.slice(), 6).map((v) => v.name), ["P9"], "se non bastano si tolgono anche i protetti (mai bloccare il salvataggio), sempre dalla coda, mai il punto nuovo in testa");
+  eq(App.puntoDaTenere(pt(1, { uscita: true })), true); eq(App.puntoDaTenere(pt(1, { uscita: true, offerto: true })), false); eq(App.puntoDaTenere(pt(1)), false);
+};
+t("Punti di ripristino · la potatura salta i punti d'uscita non ancora proposti; mutazioni rosse", () => {
+  provaPotaturaProtetta(A);
+  throws(() => provaPotaturaProtetta(mutata("function puntoDaTenere(v){ return !!(v && v.uscita===true && v.offerto!==true); }", "function puntoDaTenere(v){ return false; }")), undefined);
+  throws(() => provaPotaturaProtetta(mutata("function puntoDaTenere(v){ return !!(v && v.uscita===true && v.offerto!==true); }", "function puntoDaTenere(v){ return !!(v && v.uscita===true); }")), undefined);
+  throws(() => provaPotaturaProtetta(mutata("while(da>0 && vs.length>1){ vs.pop(); da--; }", "")), undefined);
+});
+/* «Riprendi» (seguiti #380): la proposta si consuma SOLO a ripristino riuscito, non compare con la planimetria non arrivata, e il messaggio dice la verità. Forma + mutazioni;
+   il comportamento vero sta nei banchi e2e-salvataggio (riprendioffline, riprenditolta). */
+t("«Riprendi» · non consuma prima del ripristino, non propone senza planimetria, messaggio giusto; mutazioni rosse", () => {
+  const prova = (src) => {
+    const i = src.indexOf("function recuperoOfferta(){"), f = src.slice(i, src.indexOf("function recuperoSegnaOffertoPunto", i));
+    ok(/if\(window\.__bootVenueUnavailable===true\) return false;/.test(f), "la proposta aspetta la planimetria");
+    ok(/#recuperoSi"\)\.onclick=function\(\)\{ box\.remove\(\); recuperoRiprendi\(i\); \};/.test(f), "«Riprendi» non consuma la proposta da solo");
+    ok(/#recuperoNo"\)\.onclick=function\(\)\{ recuperoSegnaOfferto\(i\);/.test(f), "«Non ora» la consuma");
+    const j = src.indexOf("function recuperoRiprendi(i){"), g = src.slice(j, src.indexOf("function recuperoProva", j));
+    ok(/restoreVersion\(j,fatto\)/.test(g) && /restoreVersion\(i,fatto\)/.test(g), "il segno passa dal ripristino riuscito, in tutte e due le strade");
+    const k = src.indexOf("function restoreVersion(idx,onFatto){"), h = src.slice(k, src.indexOf("function renderVersionPanel", k));
+    ok(/render\(\);\s*if\(typeof onFatto==="function"\)/.test(h), "onFatto parte dopo il ripristino");
+    ok(/if\(window\.__bootVenueUnavailable===true\)\{\s*if\(window\.__toast\) window\.__toast\("La planimetria di questo progetto non è ancora arrivata/.test(h), "con la planimetria non arrivata non si ripristina e il messaggio lo dice");
+    ok(/planimetriaCambiata=true;/.test(h) && /con la planimetria di adesso\?/.test(h), "planimetria cambiata o tolta: si chiede conferma «con la planimetria di adesso»");
+    ok(/apri prima quel progetto, poi ripristina/.test(h), "«apri prima quel progetto» resta solo per il progetto davvero diverso");
+    ok(/function recuperoProva\(n\)/.test(src) && /setTimeout\(function\(\)\{ recuperoProva\(0\); \}, 3000\)/.test(src), "la proposta si riprova finché la planimetria non arriva");
+  };
+  prova(appjs);
+  const m = (da, a) => { ok(appjs.split(da).length === 2, "da rompere: " + da.slice(0, 60)); return appjs.replace(da, a); };
+  throws(() => prova(m("  if(window.__bootVenueUnavailable===true) return false;   /* la planimetria del progetto", "  /* la planimetria del progetto")), undefined);
+  throws(() => prova(m('#recuperoSi").onclick=function(){ box.remove(); recuperoRiprendi(i); };', '#recuperoSi").onclick=function(){ recuperoSegnaOfferto(i); box.remove(); recuperoRiprendi(i); };')), undefined);
+  throws(() => prova(m("restoreVersion(j,fatto)", "restoreVersion(j)")), undefined);
+  throws(() => prova(m("restoreVersion(i,fatto)", "restoreVersion(i)")), undefined);
+  throws(() => prova(m("if(typeof onFatto===\"function\")", "if(false)")), undefined);
+  throws(() => prova(m("        planimetriaCambiata=true;", "        ")), undefined);
+});
+/* «Riprendi» di un punto di un ALTRO progetto online: prima si apre il suo progetto, poi si ripristina lì (prima: ripristino staccato → progetto doppio) */
+const provaRiprendiAltro = (App) => {
+  const old = { st: App.localStorage, cl: App.__cloud, rv: App.restoreVersion };
+  const store = new Map(), chiamate = []; let aperto = null, dopo = null, cur = "prj-altro", utente = { id: "u1" };
+  try {
+    App.localStorage = { getItem: (k) => store.has(k) ? store.get(k) : null, setItem: (k, v) => { store.set(k, v); }, removeItem: (k) => store.delete(k) };
+    App.__cloud = { currentId: () => cur, user: () => utente, open: (id, cb) => { aperto = id; dopo = cb; } };
+    App.restoreVersion = (i) => { chiamate.push(i); };
+    const punto = { name: App.RECUPERO_NOME, date: 111, tipo: "conflitto", uscita: true, cloudId: "prj-lavoro", data: "{}" };
+    store.set(App.VER_KEY, JSON.stringify([punto]));
+    eq(App.recuperoRiprendi(0), "apri", "il punto è di un altro progetto: si apre quello"); eq(aperto, "prj-lavoro"); eq(chiamate, [], "niente ripristino prima dell'apertura");
+    store.set(App.VER_KEY, JSON.stringify([{ name: "Prima di aprire un altro progetto", date: 222 }, punto]));   /* l'apertura aggiunge il suo punto in testa */
+    dopo(); eq(chiamate, [1], "a progetto aperto si ripristina il punto giusto, ritrovato per data e nome");
+    chiamate.length = 0; aperto = null; cur = "prj-lavoro"; store.set(App.VER_KEY, JSON.stringify([punto]));
+    eq(App.recuperoRiprendi(0), "ripristina", "stesso progetto: ripristino diretto"); eq([aperto, chiamate], [null, [0]]);
+    chiamate.length = 0; cur = "prj-altro"; utente = null;
+    eq(App.recuperoRiprendi(0), "ripristina", "senza accesso non si apre niente dal cloud"); eq([aperto, chiamate], [null, [0]]);
+  } finally { App.localStorage = old.st; App.__cloud = old.cl; App.restoreVersion = old.rv; }
+};
+t("Ripresa dopo conflitto · «Riprendi» di un punto di un altro progetto apre prima il suo progetto, poi ripristina lì (mai doppioni); mutazioni rosse", () => {
+  provaRiprendiAltro(A);
+  throws(() => provaRiprendiAltro(mutata("if(v.cloudId && v.cloudId!==cur && loggato && typeof C.open===\"function\"){", "if(false){")), undefined);
+  throws(() => provaRiprendiAltro(mutata("if(j<0 && x && x.date===data && x.name===nome && x.uscita===true) j=k;", "if(j<0) j=k;")), undefined);
+  throws(() => provaRiprendiAltro(mutata(" && loggato && typeof C.open", " && typeof C.open")), undefined);
+  reset();
+});
+/* PLANIMETRIA OLTRE LA QUOTA (rilettura #369, caso reale del 22/12/2026): lo slot non si scriveva mai e conservava il progetto aperto PRIMA;
+   con il cloud in timeout un ricaricamento riapriva quello. Se il cloud ha già esattamente questa planimetria, lo slot si scrive senza immagine. */
+const provaSlotSoloCloud = (App) => withVenueStore(App, 100 * 1024, ({ store }) => {
+  const oldImg = App.__bootCloudImgSig;
+  try {
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Prima", items: [], inputs: [], outputs: [] });
+    eq(App.persistLocalState(), true, "un progetto leggero entra"); const prima = store.get(App.LS_KEY);
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Grande", venue: heavyVenue(150), items: [{ id: "a", type: "cantante" }], inputs: [], outputs: [] });
+    App.__bootCloudImgSig = "un'altra planimetria";
+    eq(App.persistLocalState(), false, "planimetria cambiata e non ancora online: lo slot resta quello di prima (atomico)"); eq(store.get(App.LS_KEY), prima);
+    App.__bootCloudImgSig = App.venueImageBundleSig(); App.venueStageFailedSig = null;
+    eq(App.persistLocalState(), true, "il cloud ha la stessa planimetria: lo slot si scrive");
+    const L = JSON.parse(store.get(App.LS_KEY));
+    eq([L.variants[0].state.titolo, L._local.cloudId, L._local.venueUnavailable, L._local.venueSig], ["Grande", "prj-prova-grande", true, null], "slot del progetto aperto, senza immagine, da riprendere dal cloud");
+    ok(!/QQQQ/.test(store.get(App.LS_KEY)), "nessun base64 nello slot");
+    eq([App.__bootVenueUnavailable, App.__localStorageUnavailable], [false, false], "la sessione ha la planimetria in memoria: i salvataggi cloud non si fermano");
+    App.state.items.push({ id: "b", type: "cantante" }); eq(App.persistLocalState(), true, "e le modifiche successive continuano a entrare");
+    eq(JSON.parse(store.get(App.LS_KEY)).variants[0].state.items.length, 2);
+    App.__cloud = { currentId: () => null, currentRev: () => null, user: () => null }; App.state.items.push({ id: "c", type: "cantante" });
+    eq(App.persistLocalState(), false, "senza progetto online niente scorciatoia: la planimetria esiste solo qui");
+  } finally { App.__bootCloudImgSig = oldImg; }
+});
+t("Planimetria oltre la quota: se il cloud ha la stessa, lo slot si scrive senza immagine (il ricaricamento non riapre il progetto di prima); mutazioni rosse", () => {
+  provaSlotSoloCloud(A);
+  throws(() => provaSlotSoloCloud(mutata("if(cloudId && currentVenueSig && typeof window.__bootCloudImgSig===\"string\" && currentVenueSig===window.__bootCloudImgSig){", "if(false){")), undefined);
+  throws(() => provaSlotSoloCloud(mutata(" && currentVenueSig===window.__bootCloudImgSig){", "){")), undefined);
+  throws(() => provaSlotSoloCloud(mutata("if(cloudId && currentVenueSig && typeof", "if(currentVenueSig && typeof")), undefined);
+  throws(() => provaSlotSoloCloud(mutata("if(soloCloud) venueUnavailable=window.__bootVenueUnavailable===true;", "")), undefined);
+  throws(() => provaSlotSoloCloud(mutata("venueUnavailable:venueUnavailable||soloCloud,", "venueUnavailable:venueUnavailable,")), undefined);
+  reset();
+});
+/* Conflitto tra schede + planimetria oltre la quota (23/12/2026): il punto dell'uscita riferisce la planimetria del CLOUD invece di copiarla (non entra);
+   si ripristina solo nel suo progetto e con quella stessa planimetria aperta */
+const provaPuntoSoloCloud = (App) => withVenueStore(App, 100 * 1024, () => {
+  const oldImg = App.__bootCloudImgSig, oldConf = App.confirmDialog, oldNF = App.__cloudNeedsFlush, vecchie = {};
+  try {
+    for (const f of ["render", "renderChannels", "fit", "renderVariantBar", "setEventInputs"]) { vecchie[f] = App[f]; App[f] = () => {}; }   /* il disegno non serve: qui si prova il documento */
+    App.confirmDialog = () => ({ then: (cb) => { cb(true); } }); App.__cloudNeedsFlush = () => false;   /* chi preme «Ripristina»; account collegato: il punto di recupero che non entra non blocca */
+    App.__cloud = { currentId: () => "prj-prova-grande", currentRev: () => "rev-1", user: () => ({ id: "u1" }) };
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Grande", venue: heavyVenue(150), items: [{ id: "a", type: "cantante" }], inputs: [], outputs: [] });
+    App.__localConflict = true; App.__bootCloudImgSig = "un'altra planimetria";
+    eq(App.recuperoConflittoSalva(), false, "il cloud ha un'altra planimetria: la copia intera non entra, nessun punto (come prima)"); eq(App.loadVersions().length, 0);
+    App.__bootCloudImgSig = App.venueImageBundleSig();
+    App.state.items.push({ id: "b", type: "cantante" });
+    eq(App.recuperoConflittoSalva(), true, "il cloud ha la stessa planimetria: il punto si scrive");
+    const v = App.loadVersions()[0];
+    eq([v.tipo, v.uscita, v.cloudId, v.venueCloudSig], ["conflitto", true, "prj-prova-grande", App.venueImageBundleSig()], "punto d'uscita con la firma della planimetria del cloud");
+    ok(!/QQQQ/.test(v.data) && v.venueSig === undefined && v.venueKey === undefined, "nessuna copia della planimetria dentro il punto");
+    eq(JSON.parse(v.data).variants[0].state.items.length, 2, "dentro c'è il lavoro fatto dopo il conflitto");
+    /* ripristino: stesso progetto e stessa planimetria aperta → lavoro e planimetria tornano */
+    App.__localConflict = false; App.state.items.length = 0; App.state.titolo = "Cambiato";
+    App.restoreVersion(0);
+    eq([App.state.items.length, App.state.titolo], [2, "Grande"], "ripristinato il lavoro");
+    ok(!!App.venueImageBundleSig(), "la planimetria aperta è rimasta (la bitmap non si perde nel ripristino)");
+    /* ripristino dove la planimetria aperta è un'altra, o il progetto è un altro: niente, con un avviso */
+    /* stesso progetto, planimetria aperta DIVERSA (cambiata o tolta altrove, 23/12 seguito 1): si ripristina solo dopo una conferma che lo dice, con la planimetria di adesso */
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Altra pianta", venue: Object.assign(heavyVenue(10), { name: "altra.png" }), items: [], inputs: [], outputs: [] });
+    const sigAltra = App.venueImageBundleSig(), chieste = []; App.confirmDialog = (q) => { chieste.push(q.title); return { then: (cb) => { cb(true); } }; };
+    App.restoreVersion(0);
+    eq(chieste.length, 1, "una sola conferma"); ok(/con la planimetria di adesso\?/.test(chieste[0]), "e dice che torna con la planimetria di adesso: " + chieste[0]);
+    eq([App.state.titolo, App.state.items.length], ["Grande", 2], "il lavoro è tornato"); eq(App.venueImageBundleSig(), sigAltra, "con la planimetria che c'era aperta, non con un'altra");
+    /* planimetria non ancora arrivata (rete giù al ricarico): niente ripristino, mai */
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Altra pianta", venue: Object.assign(heavyVenue(10), { name: "altra.png" }), items: [], inputs: [], outputs: [] });
+    App.__bootVenueUnavailable = true; chieste.length = 0;
+    const iPunto = App.loadVersions().findIndex((v) => v.uscita === true); ok(iPunto >= 0, "il punto d'uscita c'è ancora (il ripristino ha aggiunto il suo punto davanti)");
+    eq(App.restoreVersion(iPunto), false, "planimetria non arrivata: non si ripristina"); eq([App.state.titolo, chieste.length], ["Altra pianta", 0]);
+    App.__bootVenueUnavailable = false;
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Grande", venue: heavyVenue(150), items: [], inputs: [], outputs: [] });
+    const cl = App.__cloud; App.__cloud = { currentId: () => "prj-un-altro", currentRev: () => "r", user: () => null };
+    eq(App.restoreVersion(iPunto), false, "un altro progetto aperto: non si ripristina"); eq(App.state.items.length, 0);
+    App.__cloud = cl;
+  } finally { App.__bootCloudImgSig = oldImg; App.confirmDialog = oldConf; App.__cloudNeedsFlush = oldNF; for (const f in vecchie) App[f] = vecchie[f]; }
+});
+t("Conflitto + planimetria oltre la quota: il punto d'uscita riferisce la planimetria del cloud e si ripristina solo nel suo progetto; mutazioni rosse", () => {
+  provaPuntoSoloCloud(A);
+  throws(() => provaPuntoSoloCloud(mutata("else if(opz&&opz.soloCloud&&sig&&cid&&typeof window.__bootCloudImgSig===\"string\"&&window.__bootCloudImgSig===sig){", "else if(false){")), undefined);
+  throws(() => provaPuntoSoloCloud(mutata("&&window.__bootCloudImgSig===sig){ row.data=docToJSON(); row.venueCloudSig=sig; }", "){ row.data=docToJSON(); row.venueCloudSig=sig; }")), undefined);
+  throws(() => provaPuntoSoloCloud(mutata("saveVersion(RECUPERO_NOME,true,\"conflitto\",{soloCloud:true})", "saveVersion(RECUPERO_NOME,true,\"conflitto\")")), undefined);
+  throws(() => provaPuntoSoloCloud(mutata("&& vs[idx].cloudId===current && venueImageBundleSig()===vs[idx].venueCloudSig)){", "&& vs[idx].cloudId===current)){")), undefined);
+  throws(() => provaPuntoSoloCloud(mutata("if(vs[idx].venueCloudSig && !(vs[idx].cloudId && current", "if(false && vs[idx].venueCloudSig && !(vs[idx].cloudId && current")), undefined);
+  throws(() => provaPuntoSoloCloud(mutata("else if(venueCloud) replaceVenueImageBundle(venueCloud);", "")), undefined);
+  throws(() => provaPuntoSoloCloud(mutata("        planimetriaCambiata=true;", "        return false;")), undefined);
+  throws(() => provaPuntoSoloCloud(mutata("        if(window.__bootVenueUnavailable===true){\n          if(window.__toast) window.__toast(\"La planimetria di questo progetto non è ancora arrivata", "        if(false){\n          if(window.__toast) window.__toast(\"La planimetria di questo progetto non è ancora arrivata")), undefined);
+  reset();
+});
+/* Link /app/?p=<progetto> in una scheda nuova (23/12/2026): lo apre senza domanda SOLO se il documento aperto non ha niente da perdere. La funzione sta nella chiusura del
+   cloud (non raggiungibile da qui): si prova la forma sul sorgente costruito; il comportamento vero è nel banco e2e `linkaltro` / `linkaltroprotegge`. */
+const provaLinkSenzaDomanda = (src) => {
+  const i = src.indexOf("function documentoAlSicuro(){"), f = src.slice(i, src.indexOf("function openProject(", i));
+  ok(i >= 0, "esiste documentoAlSicuro");
+  for (const c of ["cloudCurrentId", "!_cloudDirty", "!window.__bootCloudPending", "__cloudNeedsFlush", "!window.__localConflict", "!window.__docLoadBlocked", "!window.__bootVenueUnavailable", "cestinoDocAttivo"]) ok(f.includes(c), "documentoAlSicuro controlla " + c);
+  const o = src.slice(src.indexOf("function openProject(id, dopo, daLink){"), src.indexOf("function allineaProgetto("));
+  ok(/var senzaDomanda=\(daLink===true && documentoAlSicuro\(\)\);/.test(o), "la decisione si prende all'ARRIVO del link, prima del salvataggio delle modifiche in sospeso");
+  ok(/skipConfirm:\(senzaDomanda && documentoAlSicuro\(\)\)/.test(o), "e si ricontrolla al momento di sostituire");
+  ok((src.match(/openProject\(_oid,null,true\)/g) || []).length === 1 && (src.match(/openProject\(_oid2,null,true\)/g) || []).length === 1, "i due punti d'ingresso del link (sessione già pronta / accesso dopo) passano daLink");
+  ok(!/openProject\(b\.getAttribute\("data-id"\),[^)]*true/.test(src) && !/openProject\(pid,[^)]*true/.test(src), "«I miei progetti» e l'anteprima continuano a chiedere (daLink solo dal link)");
+};
+t("Link ?p= in una scheda nuova: si apre senza domanda solo se il documento aperto è al sicuro nel cloud (forma); mutazioni rosse", () => {
+  provaLinkSenzaDomanda(appjs);
+  const r = (da, a) => { ok(appjs.split(da).length === 2, "da rompere, una volta: " + da.slice(0, 50)); return appjs.replace(da, a); };
+  throws(() => provaLinkSenzaDomanda(r("skipConfirm:(senzaDomanda && documentoAlSicuro())", "skipConfirm:false")), undefined);
+  throws(() => provaLinkSenzaDomanda(r("skipConfirm:(senzaDomanda && documentoAlSicuro())", "skipConfirm:senzaDomanda")), undefined);
+  throws(() => provaLinkSenzaDomanda(r("var senzaDomanda=(daLink===true && documentoAlSicuro());", "var senzaDomanda=(daLink===true);")), undefined);
+  throws(() => provaLinkSenzaDomanda(r("var senzaDomanda=(daLink===true && documentoAlSicuro());", "var senzaDomanda=documentoAlSicuro();")), undefined);
+  throws(() => provaLinkSenzaDomanda(r("return !!(cloudCurrentId && !_cloudDirty && ", "return !!(cloudCurrentId && ")), undefined);
+  throws(() => provaLinkSenzaDomanda(r("var _oid=orcOpen; orcOpen=null; openProject(_oid,null,true); return; }", "var _oid=orcOpen; orcOpen=null; openProject(_oid); return; }")), undefined);
+  throws(() => provaLinkSenzaDomanda(r("openProject(_oid2,null,true); }", "openProject(_oid2); }")), undefined);
+});
+const provaPrincipale5 = (App) => conStub(App, () => {
+  docVarX(App, [{ id: "p1", versione: 1, name: "Prima" }, { id: "p2", versione: 2, name: "Seconda" }], "p1");
+  const gs = App.gruppiVarianti(); eq(gs.length, 1, "una sola alternativa: la Principale"); eq(gs[0].chiave, "", "la Principale ha chiave vuota");
+  eq(App.importaGruppoValido(""), true, "la chiave vuota (Principale) è una scelta valida");
+  eq(App.importaGruppoValido("n:non-c-e"), false, "alternativa che non c'è"); eq(App.importaGruppoValido(undefined), false, "nessuna scelta"); eq(App.importaGruppoValido(null), false, "null");
+  const f = file5(App, [scena5("f1", { name: "Dal file", versione: 3 })]);
+  eq(App.importaEsegui(f, "x.json", { schedaId: "f1", dove: "versione", gruppoChiave: "" }), true, "Aggiungi nella Principale");
+  eq(App.VARIANTS.length, 3, "la scena è arrivata");
+});
+/* il test sopra prova la funzione; questo prova che il CLIC su «Aggiungi» passa davvero da lei (rilettura #369: tornare a `if(!sc.gruppoChiave)` restava verde) */
+const provaClicAggiungi = (src) => {
+  const i = src.indexOf("function importaFinestra("), f = src.slice(i, src.indexOf("\nfunction ", i + 10));
+  ok(i >= 0 && /sc\.gruppoChiave=\$\("impGr"\)\.value;\s*if\(!importaGruppoValido\(sc\.gruppoChiave\)\)\{\s*errore\(uiT\("imp\.errGruppo"\)\)/.test(f), "il clic controlla la scelta con importaGruppoValido");
+  ok(!/if\(!sc\.gruppoChiave\)/.test(f), "nessun controllo che scambi la chiave vuota per «niente»");
+};
+t("Importa · il clic su «Aggiungi» usa importaGruppoValido (forma); mutazione rossa", () => {
+  provaClicAggiungi(appjs);
+  throws(() => provaClicAggiungi(appjs.replace("if(!importaGruppoValido(sc.gruppoChiave)){", "if(!sc.gruppoChiave){")), undefined);
+});
+t("Importa · «Aggiungi» accetta la Principale (chiave vuota) come alternativa di arrivo; mutazione rossa", () => {
+  provaPrincipale5(A);
+  throws(() => provaPrincipale5(mutata("if(typeof chiave!==\"string\") return false;", "if(!chiave) return false;")), undefined);
+  reset();
+});
 t("Importa L5 · nuova versione di una alternativa: numero tenuto dentro l'alternativa, storico della sua ultima versione, planimetria e cambi, note interne fuori; mutazioni rosse", () => {
   provaVersione5(A);
   throws(() => provaVersione5(mutata("ui=versioneUltimaId(altDest);", "ui=versioneUltimaId();")), undefined);
@@ -49863,7 +50345,7 @@ t("Scarica PDF dal link: genera lo STESSO PDF dell'autore (stessa funzione, stes
   ok(/pdfScelteEsporta\(pagine, false\)/.test(f) && /preselezione==="scheda"/.test(f), "pagine: la scelta di serie del computer (palco + scheda tecnica)");
   ok(/if\(k!=="todefine"\) sel\[k\]=true/.test(f), "la pagina «Criticità e aspetti da definire» (nota per l'autore) NON esce dal link");
   ok(!/__consultMode\s*=[^=]/.test(f) && !/classList\.(remove|add)\("viewmode"\)/.test(f), "mai toccare __consultMode né viewmode: la pagina resta in sola lettura (foreignDoc() sempre vero) per tutta la generazione");
-  ok(/id="viewPdfWait"|vel\.id="viewPdfWait"/.test(f) && /position:fixed;inset:0/.test(f) && /document\.body\.appendChild\(vel\)/.test(f), "cartello a tutto schermo «Sto preparando il PDF…»");
+  ok(/id="viewPdfWait"|vel\.id="viewPdfWait"/.test(f) && /position:fixed;(?:top:[^;]+;right:[^;]+;bottom:[^;]+;left:[^;]+;)?inset:0/.test(f) && /document\.body\.appendChild\(vel\)/.test(f), "cartello a tutto schermo «Sto preparando il PDF…»");
   ok(/addEventListener\("keydown", pdfLinkTasti, true\)/.test(f) && /removeEventListener\("keydown", pdfLinkTasti, true\)/.test(f), "tastiera bloccata durante la generazione e liberata alla fine");
   ok(/window\.__pdfLinkInCorso=true/.test(f) && /window\.__pdfLinkInCorso=false/.test(f), "segnale «in corso» acceso e spento (ferma il rinfresco della diretta)");
   ok(/window\.__pdfLinkProgetto=!!pdfLinkOpts\.progetto/.test(f) && /window\.__pdfLinkSuperata=/.test(f), "i due segnali (link progetto, versione superata) si accendono nella funzione e si spengono in fine()");
@@ -50087,7 +50569,7 @@ t("Lotto 6 Cestino: OGNI update su stageplot_projects (salvataggio, titolo, lucc
   const senza = tutti.filter((u) => !/^[\s\S]{0,300}\.(is\("deleted_at",null\)|not\("deleted_at","is",null\))/.test(u) && !/^\{share_token:null\}\)\.eq\("id",id\)/.test(u));
   eq(senza.length, 0, "ogni update(...) ha il filtro su deleted_at (salvo la revoca del link, che deve passare sempre): " + senza.map((u) => u.slice(0, 50)).join(" | "));
   ok(/update\(fields\)\.eq\("id",id\)\.eq\("updated_at",expected\)\.is\("deleted_at",null\)/.test(appjs), "updateProjectMetadataCas (lucchetto, token, chiave) filtra deleted_at");
-  const op = appjs.slice(appjs.indexOf("function openProject"), appjs.indexOf("function openProject") + 900);
+  const op = appjs.slice(appjs.indexOf("function openProject"), appjs.indexOf("function openProject") + 1400);
   ok(/\.eq\("id",id\)\.is\("deleted_at",null\)\.single\(\)/.test(op), "openProject filtra deleted_at");
   ok(/select\("id,updated_at,deleted_at"\)\.eq\("id",probeId\)/.test(appjs) && /deleted_at\)\{ staccaCestinato\(probeId\)/.test(appjs), "la verifica prima del salvataggio guarda deleted_at");
   ok(/select\("id,updated_at,deleted_at(?:,data,venue_image,title,is_locked)?"\)\.eq\("id",targetId\)/.test(appjs) && /chk\.data\.deleted_at\)\{ staccaCestinato\(targetId\)/.test(appjs), "il ramo «zero righe» guarda deleted_at");
@@ -50107,7 +50589,7 @@ t("Cestino non rinasce (21/12): lo stacco lascia un marcatore DUREVOLE nel docum
 });
 t("Lotto 6 Cestino (D1): dopo lo stacco l'autosave NON fa INSERT; la barra offre Ripristina o «Continua come progetto nuovo»", () => {
   const sp = appjs.slice(appjs.indexOf("function saveProject(onSaved, silent, lockHeld)") >= 0 ? appjs.indexOf("function saveProject(onSaved, silent, lockHeld)") : appjs.indexOf("function saveProject("), appjs.indexOf("function saveProject(") + 20000);
-  const iG = sp.indexOf("cestinoDocAttivo()"), iIns = sp.indexOf('sb.from("stageplot_projects").insert({ user_id:targetUserId');
+  const iG = sp.indexOf("cestinoDocAttivo()"), iIns = sp.indexOf('sb.from("stageplot_projects").insert(riga)');
   ok(iG > 0 && iIns > iG, "la guardia del Cestino sta PRIMA di ogni insert");
   ok(/if\(!cloudCurrentId && cestinoDocAttivo\(\)\)\{[^}]*done\(null, "cestino"\)/.test(sp), "senza aggancio e documento nel Cestino: done(null,\"cestino\"), mai INSERT");
   ok(/motivo==="cestino"\)\{[\s\S]{0,300}setDocState\("local"\)[\s\S]{0,120}resolveCloudFlush\(false\)/.test(appjs), "cloudAutosaveNow: nessun retry né pastiglia rossa");
@@ -50748,7 +51230,7 @@ t("UI-2 · UI-07/UI-12: bersagli per il dito nelle finestre secondarie, senza in
   ok(!/<button id="cloudSignout" style=/.test(tmpl), "«Esci» non ha più lo stile in linea");
   ok(/id="cloudClose" class="cloudClose"/.test(tmpl) && /id="cloudSignout" class="cloudSignout"/.test(tmpl), "…ha le sue classi");
   ok(/@media \(max-width:600px\), \(pointer:coarse\)\{[^@]*\.cloudClose\{[^}]*min-width:44px;min-height:44px/.test(stylesCss), "✕: area di tocco 44 px");
-  ok(/\.cloudSignout::after\{content:"";position:absolute;inset:-9px/.test(stylesCss) && /\.cloudFiltro::after\{content:"";position:absolute;inset:-5px/.test(stylesCss), "«Esci» e le pillole: tocco 44 px con pseudo-elemento");
+  ok(/\.cloudSignout::after\{content:"";position:absolute;(?:top:[^;]+;right:[^;]+;bottom:[^;]+;left:[^;]+;)?inset:-9px/.test(stylesCss) && /\.cloudFiltro::after\{content:"";position:absolute;(?:top:[^;]+;right:[^;]+;bottom:[^;]+;left:[^;]+;)?inset:-5px/.test(stylesCss), "«Esci» e le pillole: tocco 44 px con pseudo-elemento");
   ok(/\.cloudSelBtn\{min-height:44px/.test(stylesCss), "«Seleziona»: 44 px");
   ok(/\.ogrid label\{min-height:44px/.test(stylesCss) && /\.ochk\{min-height:44px/.test(stylesCss), "Orchestre/Archi/Coro/Legni/Ottoni: righe da 44 px");
   ok(/\.cloudWho\{[^}]*text-overflow:ellipsis/.test(stylesCss), "UI-12: l'email accanto a «Esci» si accorcia con i puntini");
@@ -51209,6 +51691,631 @@ t("llms.txt: il numero di modelli verificati è quello del catalogo (come la fas
       eq(nuovi.map((e) => e.id + " " + e.cosa), [], ingressi[i].nome + ": il rimedio «" + tr.rimedio + "» crea errori nuovi"); });
   });
 }
+
+
+/* ───────── Lotto 6 «Browser vecchi» (A6-01/02/03/11, 22/12/2026) ─────────
+   Il livello di sintassi si misura con il parser vero (acorn di Node, via --expose-internals): nessuna dipendenza. */
+{
+  const livello = (testo, massimo = 2022) => {
+    const r = spawnSync(process.execPath, ["--expose-internals", "-e",
+      `const a=require('internal/deps/acorn/acorn/dist/acorn');const s=require('fs').readFileSync(0,'utf8');let r=0;for(const v of [5,2015,2016,2017,2018,2019,2020,2021,2022]){try{a.parse(s,{ecmaVersion:v,sourceType:'script'});r=v;break}catch(e){}}console.log(r)`],
+      { input: testo, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    if (r.status !== 0) throw new Error("parser non disponibile: " + (r.stderr || "").slice(0, 200));
+    return Number(r.stdout.trim());
+  };
+  const SENTINELLA = "data-browser-vecchi";
+  const guardia = () => { const m = readFileSync(join(root, "index.template.html"), "utf8").match(/<script data-browser-vecchi>([\s\S]*?)<\/script>/); return m ? m[1] : null; };
+
+  t("A6-11: app.js resta ES2017 (una freccia in più è ok, un ?. no: sposterebbe il minimo a Safari 13.1)", () => {
+    ok(livello(appjs) > 0 && livello(appjs) <= 2017, "app.js richiede ES" + livello(appjs) + ": il minimo dichiarato nella guida salirebbe");
+  });
+  t("A6-11: le librerie in vendor/ non salgono di livello senza che nessuno se ne accorga", () => {
+    const tetto = { "vendor/clipper.min.js": 5, "vendor/qrcode.min.js": 5, "vendor/supabase.min.js": 2021, "vendor/pdf.min.js": 2022, "icons.js": 5, "sw.js": 5, "accedi/google/avvio.js": 5 };
+    for (const [f, max] of Object.entries(tetto)) { const l = livello(readFileSync(join(root, f), "utf8")); ok(l > 0 && l <= max, f + " richiede ES" + l + " (tetto " + max + "): aggiornare guida e avviso"); }
+  });
+  t("A6-11: lo script dell'avviso è ES5 puro e sta in testa alla shell, prima di app.js", () => {
+    const g = guardia(); ok(g, "manca <script " + SENTINELLA + "> nel template");
+    eq(livello(g), 5, "lo script dell'avviso deve funzionare sui browser più vecchi");
+    const sh = readFileSync(join(root, "app/index.html"), "utf8");
+    const i = sh.indexOf(SENTINELLA), j = sh.indexOf('<script defer src="/app.js">');
+    ok(i > 0 && j > i, "nella shell l'avviso deve precedere app.js");
+    ok(i < sh.indexOf('<script defer src="/vendor/supabase.min.js">'), "deve precedere anche supabase");
+  });
+  t("A6-01: l'avviso è bilingue, ha un contatto e usa __appPronta; l'app la imposta alla fine", () => {
+    const g = guardia(); ok(g, "script mancante");
+    ok(/Il tuo browser|browser/.test(g) && /Your browser|browser is/i.test(g), "serve italiano E inglese");
+    ok(/mailto:info@stageplot\.it/.test(g), "serve il contatto");
+    ok(/__appPronta/.test(g), "l'avviso si basa su __appPronta");
+    const ultimo = appjs.lastIndexOf("__appPronta"); ok(ultimo > 0, "app.js non imposta __appPronta");
+    ok(/window\.__appPronta=true/.test(appjs.slice(ultimo - 10, ultimo + 30)), "app.js deve contenere window.__appPronta=true (non un nome simile)");
+    ok(appjs.length - ultimo < 4000, "__appPronta va impostata alla FINE dell'avvio, non all'inizio (un errore a metà non verrebbe visto)");
+  });
+  t("A6-01: con app.js buono l'avviso non compare, con app.js rotto sì (vm, finestra finta)", () => {
+    const g = guardia(); ok(g, "script mancante");
+    const prova = (ricetta) => {
+      const el = () => ({ style: {}, setAttribute() {}, appendChild() {}, addEventListener() {}, set innerHTML(v) { this._h = v; }, get innerHTML() { return this._h; } });
+      let aggiunto = 0; const timers = []; const ev = {};
+      const doc = { readyState: "complete", documentElement: { appendChild() { aggiunto++; } }, body: null, createElement: el, createTextNode: () => el(), getElementById: () => null, addEventListener() {} };
+      const win = { document: doc, addEventListener: (n, f) => { (ev[n] = ev[n] || []).push(f); }, setTimeout: (f, ms) => { timers.push([f, ms]); return 1; }, location: { search: "" } };
+      win.window = win; vm.createContext(win); vm.runInContext(g, win);
+      ricetta(win, ev); for (const [f] of timers.splice(0)) f();
+      return aggiunto;
+    };
+    eq(prova((w) => { w.__appPronta = true; }), 0, "app.js buono: nessun avviso");
+    ok(prova(() => {}) > 0, "app.js mai partito: avviso dopo il tempo d'attesa");
+    ok(prova((w, ev) => { (ev.error || []).forEach((f) => f({ target: w, filename: "https://stageplot.it/app.js", message: "SyntaxError" })); }) > 0, "errore di sintassi in app.js: avviso subito");
+    /* rilettura 377: shell nuova + app.js di prima dalla cache del SW (gara di 4 s persa solo da app.js): l'app gira, niente avviso */
+    eq(prova((w) => { w.uiT = function () {}; }), 0, "app.js VECCHIO (uiT c'è, __appInizio no): l'app è partita, l'avviso sarebbe un falso allarme");
+    ok(prova((w) => { w.uiT = function () {}; w.__appInizio = true; }) > 0, "app.js nuovo fermo a metà (__appInizio sì, __appPronta no): avviso");
+  });
+  t("A6-01 (rilettura 377): __appInizio è la prima istruzione di app.js e uiT è dichiarata al primo livello", () => {
+    const testa = appjs.slice(0, 200); ok(/^\s*"use strict";\s*try\{ window\.__appInizio=true; \}catch\(e\)\{\}/.test(testa), "app.js deve aprirsi con window.__appInizio=true");
+    ok(/^function uiT\(/m.test(appjs), "lo script «browser vecchi» riconosce un app.js di prima da uiT: se la si rinomina, aggiornare controlla()");
+  });
+  t("A6-02: ogni inset:… a pagina intera ha il ripiego top/right/bottom/left (CSS e stili in riga)", () => {
+    const fonti = { "src/styles.css": stylesCss, "index.template.html": readFileSync(join(root, "index.template.html"), "utf8") };
+    const mancanti = [];
+    for (const [nome, testo] of Object.entries(fonti)) for (const m of testo.matchAll(/(?<![-\w])inset:\s*(-?[\d.]+(?:px)?|calc\([^;}"]*\))(?:\s+[^;}"]+)?\s*[;}"]/g)) {
+      const pre = testo.slice(Math.max(0, m.index - 220), m.index), post = testo.slice(m.index, m.index + 260);
+      if (/box-shadow:\s*[^;{}]*$/.test(pre) || /box-shadow:inset/.test(pre.slice(-30))) continue;
+      const blocco = pre.slice(pre.lastIndexOf("{") + 1) + post.slice(0, post.search(/[}"]/));
+      if (!/(^|[;\s])top:/.test(blocco) || !/(^|[;\s])left:/.test(blocco)) mancanti.push(nome + ": …" + testo.slice(m.index - 25, m.index + 40).replace(/\n/g, " "));
+    }
+    eq(mancanti, [], "inset senza ripiego (Safari < 14.1, Chrome < 87)");
+  });
+  t("A6-03: whenSupabase si ferma dopo ~8 s e chiama il ripiego (prima girava per sempre)", () => {
+    const tp = readFileSync(join(root, "index.template.html"), "utf8");
+    const f = tp.match(/function whenSupabase\([^)]*\)\{[^\n]*\}/); ok(f, "whenSupabase non trovata");
+    let cleared = 0, tick = null, cb = 0, fl = 0;
+    const win = { supabase: undefined, setInterval: (fn) => { tick = fn; return 7; }, clearInterval: () => { cleared++; } };
+    win.window = win; vm.createContext(win); vm.runInContext(f[0].replace(/\/\*.*\*\//, "").replace(/setInterval/g, "window.setInterval").replace(/clearInterval/g, "window.clearInterval") + "; window.__w = whenSupabase;", win);
+    win.__w(() => cb++, () => fl++);
+    for (let i = 0; i < 90; i++) tick(); eq([cleared, fl], [0, 0], "entro 7 s deve ancora riprovare");
+    for (let i = 0; i < 30; i++) if (!cleared) tick();
+    eq([cleared, fl, cb], [1, 1, 0], "dopo ~8 s: un solo clearInterval, il ripiego chiamato, mai la callback");
+    win.supabase = { createClient() {} }; cleared = 0; let c2 = 0; win.__w(() => c2++, () => { throw new Error("non doveva"); }); eq(c2, 1, "supabase presente: callback subito");
+  });
+  t("A6-03: il pannello cloud senza modulo di accesso dice i minimi veri (Safari 14, Chrome/Edge 85, Firefox 79) e il caso «connessione»", () => {
+    const tp = readFileSync(join(root, "index.template.html"), "utf8");
+    const riga = tp.split("\n").find((r) => /if\(!sb\)\{ bodyEl\.innerHTML=/.test(r)); ok(riga, "ramo !sb di renderModal non trovato");
+    ok(/Safari 14/.test(riga) && /Edge 85/.test(riga) && /Firefox 79/.test(riga), "i minimi dell'accesso (Safari 14, Chrome o Edge 85, Firefox 79) devono stare nel pannello");
+    ok(/connessione/.test(riga) && /browser è troppo vecchio/.test(riga), "il pannello deve nominare entrambe le cause");
+    /* rilettura 377 (difetto 2): il link condiviso nomina anche la connessione, come il pannello; mai la colpa solo al browser */
+    const msg = (tp.match(/viewerFailed\("(Non è stato possibile caricare il modulo di accesso[^"]*)"\)/) || [])[1];
+    ok(msg, "il link condiviso senza modulo di accesso deve usare il messaggio nuovo (connessione + browser)");
+    ok(/connessione/.test(msg) && /browser è troppo vecchio/.test(msg), "il messaggio del link deve nominare entrambe le cause");
+    ok(/Safari 14, Chrome 85 o Firefox 79/.test(msg), "il messaggio del link deve dire i minimi veri");
+    ok(!/Questo link richiede un browser più recente/.test(tp), "la formulazione che dava la colpa solo al browser non deve tornare");
+  });
+  t("A6-01 (rilettura 377, difetto 1): la chiusura dell'avviso è × (U+00D7), non ✕ (U+2715: su Safari iOS è un riquadro con «?»)", () => {
+    const g = guardia(); ok(g, "script mancante");
+    ok(!/\\u2715|\u2715|\\u2716|\u2716/.test(g), "l'avviso non deve usare U+2715/U+2716: nel font di sistema di Safari iOS non esistono");
+    ok(/textContent="\\u00d7"/i.test(g), "il tasto di chiusura dell'avviso deve scrivere \\u00d7");
+  });
+  /* A6-04/05: si simula un browser vecchio togliendo dal CSS ciò che non capisce, come fa lui */
+  const regoleCss = () => [...stylesCss.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].trim(), dich: m[2].split(";").map((d) => d.trim()).filter(Boolean) }));
+  const baseSel = (s) => s.replace(/\[[^\]]*\]/g, "").trim();
+  const listaTop = (s) => { const o = []; let d = 0, c = ""; for (const ch of s) { if (ch === "(" || ch === "[") d++; if (ch === ")" || ch === "]") d--; if (ch === "," && !d) { o.push(c.trim()); c = ""; } else c += ch; } o.push(c.trim()); return o; };
+  t("A6-04: tolto ogni color-mix(), ogni sfondo resta definito (Safari < 16.2, Chrome < 111, Firefox < 113 scartano la dichiarazione)", () => {
+    const R = regoleCss(), senza = [];
+    for (const r of R) for (const d of r.dich) {
+      if (!/color-mix\(/.test(d) || /color-mix\(.*,\s*transparent\s*\)/.test(d)) continue;   /* mescolato con «trasparente»: senza la regola resta trasparente, uguale */
+      const prop = d.slice(0, d.indexOf(":")).trim();
+      const c = R.filter((x) => x.sel === r.sel || x.sel === baseSel(r.sel)).some((x) => x.dich.some((y) => !/color-mix\(/.test(y) && y.slice(0, y.indexOf(":")).trim() === prop));
+      if (!c) senza.push(r.sel + " { " + prop + " }");
+    }
+    eq(senza, [], "color-mix senza colore di ripiego: su un browser vecchio resta senza sfondo (le bande si sovrappongono al disegno)");
+  });
+  t("A6-04: ogni color-mix() sta dentro un @supports che lo nomina (un ripiego scritto prima NON basta: con var() dentro la dichiarazione diventa «unset», sfondo trasparente)", () => {
+    const css = stylesCss.replace(/\/\*[\s\S]*?\*\//g, ""), pila = [], fuori = []; let testa = "";
+    for (let i = 0; i < css.length; i++) {
+      const c = css[i];
+      if (c === "{") { pila.push(testa.trim()); testa = ""; } else if (c === "}") { pila.pop(); testa = ""; } else if (c === ";") testa = ""; else testa += c;
+      if (css.startsWith("color-mix(", i) && pila.length && !pila.some((h) => /^@supports/.test(h) && /color-mix\(/.test(h)) && !/^[^;{}]*color-mix\([^;{}]*,\s*transparent\s*\)/.test(css.slice(css.lastIndexOf(";", i) + 1, css.indexOf(";", i) < 0 ? undefined : css.indexOf(";", i)).trim())) fuori.push(pila[pila.length - 1] + " … " + css.slice(i, i + 40));
+    }
+    eq(fuori, [], "color-mix fuori da @supports (color-mix(...))");
+  });
+  t("A6-05: una lista di selettori non mescola :has() e selettori normali (un :has() sconosciuto invalida TUTTA la regola, anche il selettore buono)", () => {
+    const mix = [];
+    for (const r of regoleCss()) { if (/^@/.test(r.sel)) continue; const l = listaTop(r.sel), h = l.filter((x) => /:has\(/.test(x)); if (h.length && h.length < l.length) mix.push(r.sel); }
+    eq(mix, [], "separare in due regole: una col :has(), una senza");
+  });
+  t("A6-05: i tre comportamenti che dipendevano da :has() hanno anche la classe messa dal JS (barra «bloccato» sotto «I tuoi progetti», dock durante il trascinamento, avviso sopra le finestre)", () => {
+    const tp = readFileSync(join(root, "index.template.html"), "utf8"), R = regoleCss();
+    const ha = (sel, prop, val) => R.some((r) => listaTop(r.sel).includes(sel) && r.dich.some((d) => d.replace(/\s+/g, "").startsWith(prop + ":" + val)));
+    ok(ha("body.cloud-aperto #lockBar", "display", "none"), "manca body.cloud-aperto #lockBar{display:none}");
+    ok(ha("body.cl-open #lockBar", "display", "none"), "body.cl-open #lockBar{display:none} deve restare, ma in una regola senza :has()");
+    ok(ha("body.svg-drag #mDock", "transform", "translateY(120%)"), "manca body.svg-drag #mDock{transform:…}");
+    ok(ha("body.modal-aperta #cloudToast", "top", "calc(12px"), "manca body.modal-aperta #cloudToast{top:…}");
+    ok(/classList\.toggle\("cloud-aperto"/.test(tp) && /classList\.toggle\("modal-aperta"/.test(tp), "onOpen/onClose delle finestre devono mettere cloud-aperto e modal-aperta");
+    ok(/classList\.toggle\("svg-drag"/.test(tp), "il trascinamento sul palco deve mettere svg-drag su body");
+  });
+  /* ── Guardie in CI per le classi su body e per Esc → riapri (23/12/2026, rilettura PR 379: M10-M12 le prendeva solo il banco browser fuori CI) ── */
+  const corpoFunzione = (src, nome) => {   /* testo tra le graffe della funzione `nome` (parentesi bilanciate, stringhe e commenti inclusi: nelle funzioni provate non ne hanno di sbilanciate) */
+    const i = src.indexOf("function " + nome + "("); if (i < 0) return null;
+    const a = src.indexOf("{", src.indexOf(")", i)); let d = 0;
+    for (let k = a; k < src.length; k++) { if (src[k] === "{") d++; else if (src[k] === "}" && --d === 0) return src.slice(a + 1, k); }
+    return null;
+  };
+  const guardiaFinestre = () => { const tp = readFileSync(join(root, "index.template.html"), "utf8"), i = tp.indexOf("var MODAL_SEL=", tp.indexOf("function isVisible(m)") - 4000); ok(i > 0, "blocco a11y delle finestre non trovato"); return tp.slice(i, tp.indexOf("window.__a11yModal=sorveglia;", i)); };
+  t("A6-05 (guardia): onOpen e onClose delle finestre chiamano segnaFinestre() (senza, cloud-aperto/modal-aperta restano appese e la barra «bloccato» non torna)", () => {
+    const g = guardiaFinestre();
+    for (const f of ["onOpen", "onClose"]) { const c = corpoFunzione(g, f); ok(c, f + " non trovata"); ok(/\bsegnaFinestre\(\)/.test(c), f + " deve chiamare segnaFinestre()"); }
+  });
+  t("A6-05 (guardia): segnaFinestre accende cloud-aperto solo con #cloudModal in pila e modal-aperta solo con una .modal, e le spegne a pila vuota", () => {
+    const g = guardiaFinestre(), c = corpoFunzione(g, "segnaFinestre"); ok(c, "segnaFinestre non trovata");
+    const prova = (pila) => { const cl = new Set(); const document = { body: { classList: { toggle: (n, f) => { f ? cl.add(n) : cl.delete(n); } } } };
+      vm.runInNewContext("(function(openStack){" + c + "})", { document })(pila); return [...cl].sort(); };
+    const fin = (id, classi) => ({ id, classList: { contains: (n) => classi.includes(n) } });
+    eq(prova([]), [], "pila vuota: nessuna classe");
+    eq(prova([fin("cloudModal", [])]), ["cloud-aperto"], "«I tuoi progetti» aperta");
+    eq(prova([fin("x", ["modal"])]), ["modal-aperta"], "una .modal aperta");
+    eq(prova([fin("cloudModal", []), fin("y", ["modal"])]), ["cloud-aperto", "modal-aperta"], "tutte e due");
+    eq(prova([fin("clDlg", []), fin("learn", [])]), [], "channel list e guida non sono né cloudModal né .modal");
+  });
+  t("A6-05 (guardia): svg-drag segue SOLO la classe dragging di #svg (osservatore sempre acceso = dock nascosto per sempre)", () => {
+    const tp = readFileSync(join(root, "index.template.html"), "utf8"), riga = tp.split("\n").find((r) => /toggle\("svg-drag"/.test(r)); ok(riga, "osservatore di svg-drag non trovato");
+    ok(/attributeFilter:\["class"\]/.test(riga), "deve osservare solo l'attributo class di #svg");
+    const cl = new Set(); let cb = null, dragging = false;
+    const ctx = { svg: { classList: { contains: (n) => n === "dragging" && dragging } }, window: { MutationObserver: true },
+      MutationObserver: function (f) { cb = f; this.observe = () => {}; }, document: { body: { classList: { toggle: (n, f) => { f ? cl.add(n) : cl.delete(n); } } } } };
+    vm.runInNewContext(riga.replace(/window\.MutationObserver/, "window.MutationObserver"), ctx); ok(cb, "l'osservatore non è stato creato");
+    cb(); eq([...cl], [], "senza dragging su #svg, niente svg-drag");
+    dragging = true; cb(); eq([...cl], ["svg-drag"], "con dragging su #svg, svg-drag");
+    dragging = false; cb(); eq([...cl], [], "finito il trascinamento, svg-drag si spegne");
+  });
+  /* Esc → riapri: la finestra chiusa con Esc (hidden=true) deve potersi riaprire. Le finestre che si aprono con style.display
+     devono togliere anche hidden (difetto preesistente dal 06/08 su «I tuoi progetti» e sulla rubrica, corretto il 23/12/2026).
+     Il comportamento vero lo prova test/e2e-browser-vecchi/esc-riapri.mjs (fuori CI); qui la guardia statica. */
+  t("Esc → riapri: ogni finestra in ESC_MODALS è classificata, e chi si apre con style.display toglie anche hidden", () => {
+    const tp = readFileSync(join(root, "index.template.html"), "utf8");
+    const elenco = JSON.parse(tp.match(/var ESC_MODALS=(\[[^\]]*\])/)[1]);
+    const PER_HIDDEN = { prodModal: /m\.hidden=false;\s*var dp=/, learn: /panel\.hidden=false;/, clDlg: /dlg\.hidden=!clOpen;/, csvPicker: /getElementById\("csvPicker"\); if\(m\) m\.hidden=false/ };
+    const PER_STILE = { cloudModal: /function openModal\(\)\{ if\(!modalEl\) return; modalEl\.hidden=false; modalEl\.style\.display="flex";/, rubModal: /ov\.hidden=false; ov\.style\.display="flex"; rubPaintRows\(\);/ };
+    const noti = Object.keys(PER_HIDDEN).concat(Object.keys(PER_STILE));
+    eq(elenco.slice().sort(), noti.slice().sort(), "una finestra nuova in ESC_MODALS va classificata qui: si apre con hidden (PER_HIDDEN) o con style.display (PER_STILE, e allora l'apertura deve togliere anche hidden)");
+    for (const [id, re] of Object.entries(Object.assign({}, PER_HIDDEN, PER_STILE))) ok(re.test(tp), id + ": l'apertura non rimette hidden=false come deve (dopo Esc la finestra non si riaprirebbe)");
+  });
+  /* «Collega un agente» (agModal): Esc la chiude con chiudi() (la chiave esce dalla pagina), in cattura, solo se è visibile (23/12/2026, rilettura PR 384). */
+  t("Esc chiude «Collega un agente» con chiudi() (chiave tolta), solo da aperta, senza chiudere «I tuoi progetti» sotto", () => {
+    const tp = readFileSync(join(root, "index.template.html"), "utf8"), a = tp.indexOf("window.__openAgenteModal=function(){"); ok(a > 0, "__openAgenteModal non trovata");
+    const blocco = tp.slice(a, tp.indexOf("\n};", a)), riga = blocco.split("\n").find((r) => /addEventListener\("keydown"/.test(r)); ok(riga, "agModal: manca il gestore di Esc");
+    ok(!/"agModal"/.test((tp.match(/var ESC_MODALS=\[[^\]]*\]/) || [""])[0]), "agModal non va in ESC_MODALS: hidden=true lascerebbe la chiave nella pagina");
+    let fn = null, cattura = null, chiuse = 0;
+    const ov = { style: { display: "flex" }, getClientRects: () => (ov.style.display === "none" ? [] : [1]) };
+    vm.runInNewContext(riga, { ov, chiudi: () => { chiuse++; ov.style.display = "none"; }, document: { addEventListener: (tipo, f, c) => { if (tipo === "keydown") { fn = f; cattura = c; } } } });
+    ok(fn, "il gestore non si registra su document"); ok(cattura === true, "il gestore deve stare in cattura (prima di escCloseTopModal e dell'Esc di «I tuoi progetti»)");
+    const ev = (key) => { const e = { key, fermato: false, prevenuto: false, preventDefault() { this.prevenuto = true; }, stopPropagation() { this.fermato = true; } }; fn(e); return e; };
+    let e = ev("Enter"); ok(chiuse === 0 && !e.fermato, "un tasto diverso da Esc non chiude e non si ferma");
+    e = ev("Escape"); ok(chiuse === 1 && e.fermato && e.prevenuto, "Esc chiude con chiudi() e non arriva alle finestre sotto");
+    e = ev("Escape"); ok(chiuse === 1 && !e.fermato, "a finestra chiusa Esc passa oltre (a «I tuoi progetti» o al palco)");
+  });
+  t("A6-06: il flex gap non ha ripiego perché il minimo garantito (guida) è Safari ≥ 14.1; se il minimo scendesse, il ripiego va scritto", () => {
+    const g = readFileSync(join(root, "guida/index.html"), "utf8");
+    const v = g.match(/Safari (\d+(?:\.\d+)?) o più recente \(iPhone/); ok(v, "la guida non dichiara il Safari garantito");
+    ok(parseFloat(v[1]) >= 14.1, "Safari " + v[1] + " garantito: sotto la 14.1 il gap dei flex non c'è, servono i margini di ripiego (A6-06)");
+  });
+  t("A6-01: la guida dichiara i browser supportati (e il README)", () => {
+    const g = readFileSync(join(root, "guida/index.html"), "utf8");
+    ok(/id="browser-supportati"/.test(g), "l'ancora #browser-supportati (la usa il README) non c'è");
+    ok(/Browser supportati/.test(g) && /Chrome/.test(g) && /Safari/.test(g) && /Firefox/.test(g), "manca il paragrafo «Browser supportati» in guida/index.html");
+    ok(/Safari 14/.test(g) && /Edge 85/.test(g) && /Firefox 79/.test(g), "la guida deve spiegare l'accesso (Safari 14 / Chrome o Edge 85 / Firefox 79)");
+  });
+}
+/* ═══ SCALA: GRADINI E LARGHEZZA NELL'INSPECTOR (22/12/2026, Simone: «un'icona per le scale; sull'inspector mettiamo il numero di scalini e dimensione e in automatico abbiamo la scala») ═══ */
+const nLinee = (svg) => (svg.match(/<line /g) || []).length;
+t("Scala/inspector: `ng` (gradini scelti) vale solo se è un intero 1-8; senza, tutto come prima (v2 e storica)", () => {
+  reset(); add("pedana", 400, 300, { h: 60 });
+  const s = add("scala", 400, 395), v = addV1(500, 395);
+  eq([A.scalaNg(s), A.scalaPedate(s), A.scalaLungh(s)], [0, 2, 60], "senza ng: h60 = 2 gradini + pedana (formula nuova)");
+  eq([A.scalaNg(v), A.scalaPedate(v)], [0, 3], "scala storica senza ng: round(60/18) = 3, invariata");
+  for (const bad of [0, -1, 9, 99, 2.5, "x", null, NaN]) { s.ng = bad; eq([A.scalaNg(s), A.scalaPedate(s)], [0, 2], "ng non valido " + String(bad) + ": ignorato"); }
+  for (const n of [1, 4, 8]) { s.ng = n; eq([A.scalaNg(s), A.scalaPedate(s), A.scalaLungh(s)], [n, n, n * 30], "ng " + n + ": gradini e lunghezza (n × 30)"); }
+  v.ng = 5; eq(A.scalaPedate(v), 5, "anche la storica, ma solo se l'utente lo imposta");
+  reset();
+});
+t("Scala/inspector: scalaImpostaGradini scrive ng e la lunghezza, il lato pedana resta fermo; «automatico» toglie ng e torna alla lunghezza del motore", () => {
+  reset(); add("pedana", 400, 300, { h: 60 });
+  for (const rot of [0, 90, 180, 270]) {
+    const s = add("scala", 400, 395, { rot }); const prima = estremoPedana(s);
+    eq(A.scalaImpostaGradini(s, 4), true, "cambia (rot " + rot + ")");
+    eq([s.ng, s.d, s.dAuto], [4, 120, 120], "4 gradini = 120 cm, dAuto aggiornato (rot " + rot + ")");
+    const dopo = estremoPedana(s); ok(Math.abs(dopo[0] - prima[0]) < 0.02 && Math.abs(dopo[1] - prima[1]) < 0.02, "lato pedana fermo (rot " + rot + ")");
+    eq(A.scalaImpostaGradini(s, 4), false, "stesso valore: niente da fare");
+    eq(A.scalaImpostaGradini(s, 0), true, "automatico"); eq([s.ng === undefined, s.d], [true, 60], "ng tolto, lunghezza del motore (h60 → 2 gradini = 60)");
+    const fine = estremoPedana(s); ok(Math.abs(fine[0] - prima[0]) < 0.02 && Math.abs(fine[1] - prima[1]) < 0.02, "lato pedana fermo anche tornando (rot " + rot + ")");
+    A.state.items.splice(A.state.items.indexOf(s), 1);
+  }
+  const l = add("scala", 400, 395); l.locked = true; eq([A.scalaImpostaGradini(l, 3), l.ng], [false, undefined], "scala bloccata: non si tocca");
+  const u = add("scala", 400, 395); eq([A.scalaImpostaGradini(u, 99), u.ng], [true, 8], "oltre 8: si ferma a 8"); eq(A.scalaImpostaGradini(u, -3), true, "negativo = automatico"); eq(u.ng, undefined, "ng tolto");
+  reset();
+});
+t("Scala/inspector: con ng la scala segue il numero scelto anche se l'altezza della pedana cambia; senza ng segue la pedana (comportamento di oggi)", () => {
+  reset(); const ped = add("pedana", 400, 300, { h: 60 }), s = add("scala", 400, 395);
+  A.scalaImpostaGradini(s, 3); ped.h = 100; A.scalaAdegua(s); eq([A.scalaPedate(s), s.d], [3, 90], "pedana più alta: restano 3 gradini");
+  A.scalaImpostaGradini(s, 0); A.scalaAdegua(s); eq([A.scalaPedate(s), s.d], [4, 120], "automatico: h100 = 5 alzate da 20 = 4 gradini + pedana");
+  reset();
+});
+t("Scala/inspector: la scala storica NON cambia in misura né in disegno senza ng; «Lunghezza reale» con ng non forza gv:2", () => {
+  reset(); add("pedana", 400, 300, { h: 60 });
+  const v = addV1(400, 395); delete v.dAuto; const snap = JSON.stringify(v), dis = A.TYPES.scala.draw(v), q = A.scalaQuota(v), d = A.scalaDescrizione(v);
+  A.scalaAdegua(v); eq(JSON.stringify(v), snap, "il motore non la tocca (niente dAuto)");
+  eq([A.TYPES.scala.draw(v), A.scalaQuota(v), A.scalaDescrizione(v)], [dis, q, d], "disegno, quota e descrizione invariati");
+  A.scalaImpostaGradini(v, 4); ok(v.gv == null, "scegliere i gradini non promuove la scala a gv:2"); eq([v.ng, v.d], [4, 120], "ma la misura segue");
+  eq(A.scalaReale(v), null, "lunghezza = 4 × 30: niente pulsante «Lunghezza reale»"); v.d = 200; ok(A.scalaReale(v) && A.scalaReale(v).n === 4, "se la lunghezza si scosta, propone i gradini scelti"); A.scalaRealeApplica([v]); ok(v.gv == null && v.d === 120, "applicata: 120 cm e gv resta com'era");
+  reset();
+});
+t("Scala/inspector: il disegno ha tanti riquadri quanti i gradini scelti (e la freccia di salita)", () => {
+  reset(); add("pedana", 400, 300, { h: 60 }); const s = add("scala", 400, 395);
+  const base = nLinee(A.TYPES.scala.draw(s));
+  const uno = (n) => { const c = Object.assign({}, s, { ng: n, d: n * 30 }); return nLinee(A.TYPES.scala.draw(c)); };
+  for (const n of [2, 3, 5, 8]) eq(uno(n) - uno(2), n - 2, n + " gradini: " + (n - 2) + " divisioni in più di 2 gradini");
+  A.scalaImpostaGradini(s, 0); eq(nLinee(A.TYPES.scala.draw(s)), base, "automatico: come prima");
+  A.scalaImpostaGradini(s, 3); ok(/<path /.test(A.TYPES.scala.draw(s)), "la freccia di salita c'è");
+  reset();
+});
+t("Scala/inspector: scelte rapide di larghezza 60/80/100/120 e campo libero", () => {
+  reset(); const s = add("scala", 400, 395); s.w = 80;
+  eq(A.scalaRapide(s).map((r) => [r.t, r.w, r.on]), [["60", 60, false], ["80", 80, true], ["100", 100, false], ["120", 120, false]], "quattro scelte, quella attuale accesa");
+  s.w = 75; eq(A.scalaRapide(s).filter((r) => r.on).length, 0, "75: nessuna accesa (campo libero)");
+  const x0 = s.x; eq(A.scalaApplicaLarghezza(s, 100), true, "applica"); eq([s.w, s.x], [100, x0], "solo w; centro e lunghezza non cambiano");
+  eq(A.scalaApplicaLarghezza(s, 100), false, "uguale: niente"); eq([A.scalaApplicaLarghezza(s, 5), s.w], [true, 20], "minimo 20 cm"); A.scalaApplicaLarghezza(s, 900); eq(s.w, 300, "massimo 300 cm");
+  s.locked = true; eq(A.scalaApplicaLarghezza(s, 60), false, "bloccata: no"); eq(A.scalaRapide(add("pedana", 1, 1, {})), null, "non è una scala");
+  reset();
+});
+t("Scala/inspector: riga di riepilogo «N gradini · alzata X cm · lunga Y cm» (italiano e inglese)", () => {
+  reset(); add("pedana", 400, 300, { h: 40 }); const s = add("scala", 400, 395);
+  eq(A.scalaRiepilogo(s), "1 gradino + pedana · alzata 20 cm · lunga 30 cm", "automatico, h40: 2 alzate da 20, lunga 30");
+  A.scalaImpostaGradini(s, 3); eq(A.scalaRiepilogo(s), "3 gradini + pedana · alzata 10 cm · lunga 90 cm", "3 gradini + pedana = 4 alzate da 10");
+  A.scalaImpostaGradini(s, 1); eq(A.scalaRiepilogo(s), "1 gradino + pedana · alzata 20 cm · lunga 30 cm", "singolare");
+  const v = addV1(500, 395); v.ng = 2; eq(A.scalaRiepilogo(v), "2 gradini · alzata 20 cm · lunga 60 cm", "storica con ng: i gradini sono le alzate (nessuna pedana a parte)");
+  const lingua = A.I18N.lang, dizio = A.I18N.dict.en;
+  try { A.I18N.dict.en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8")); A.I18N.lang = "en"; A.scalaImpostaGradini(s, 1); eq(A.scalaRiepilogo(s), "1 step + riser · rise 20 cm · 30 cm long", "inglese"); A.scalaImpostaGradini(s, 3); eq(A.scalaRiepilogo(s), "3 steps + riser · rise 10 cm · 90 cm long", "inglese, plurale"); } finally { A.I18N.lang = lingua; A.I18N.dict.en = dizio; }
+  reset();
+});
+t("Scala/inspector: le scale del catalogo entrano nel cartiglio, nel riepilogo e nel foglio come «N scale da K gradini, larghe L cm», senza doppio conteggio", () => {
+  reset(); add("pedana", 400, 300, { w: 200, d: 100, h: 60 });
+  const a = add("scala", 400, 395), b = add("scala", 600, 395), c = add("scala", 800, 395);
+  A.scalaImpostaGradini(a, 3); A.scalaImpostaGradini(b, 3); A.scalaImpostaGradini(c, 2); a.w = 80; b.w = 80; c.w = 60;
+  eq(A.scaleCatalogoTesto(), "1 scala da 2 gradini, larga 60 cm · 2 scale da 3 gradini, larghe 80 cm", "frase unica, raggruppata per gradini e larghezza");
+  const att = "1 pedana 2×1 h60 · 1 scala da 2 gradini, larga 60 cm · 2 scale da 3 gradini, larghe 80 cm";
+  eq(A.pedaneTesto(), att, "legenda del cartiglio");
+  eq(A.pdfTotals({ tecnici: false }).filter((x) => /pedan/.test(x)), ["1 pedana 2×1 h60 · moduli 2×1: 1 · 1 scala da 2 gradini, larga 60 cm · 2 scale da 3 gradini, larghe 80 cm"], "voce del cartiglio: nella STESSA voce delle pedane, dopo i moduli (rilettura PR 374)");
+  ok(/1 scala da 2 gradini, larga 60 cm · 2 scale da 3 gradini, larghe 80 cm/.test(A.materialiPedane(A.state.items)) && !/scalett/.test(A.materialiPedane(A.state.items)), "materiali richiesti: la frase del cartiglio, una volta sola (D2): " + A.materialiPedane(A.state.items));
+  ok(A.riepilogoRapidoRighe().find((r) => /^Pedan/.test(r[0]))[1].includes("2 scale da 3 gradini, larghe 80 cm"), "riepilogo: " + JSON.stringify(A.riepilogoRapidoRighe()));
+  ok(A.riepilogoRapidoRighe().length <= 5, "riepilogo: al massimo 5 righe");
+  ok(/larga 80 cm/.test(JSON.stringify(A.foglioTeatroDati(new Date()))) && /larga 60 cm/.test(JSON.stringify(A.foglioTeatroDati(new Date()))), "foglio per il teatro: la larghezza c'è " + (JSON.stringify(A.foglioTeatroDati(new Date())).match(/Scalette[^\]]*\]/) || ["niente"])[0]);
+  for (let i = 0; i < 3; i++) add("pedana", 1000, i * 30, { w: 100, d: 30, h: 15 * (i + 1) });
+  eq(A.pedaneTesto(), "1 pedana 2×1 h60 · 1 scala da 3 gradini · 1 scala da 2 gradini, larga 60 cm · 2 scale da 3 gradini, larghe 80 cm", "scala di pedane + scale del catalogo: tutte, una volta");
+  reset(); const sola = add("scala", 400, 395); sola.w = 60; A.scalaImpostaGradini(sola, 1); eq(A.pedaneTesto(), "1 scala da 1 gradino, larga 60 cm", "solo scale: la frase c'è");
+  add("pedana", 400, 300, { h: 60 }); A.state.docLang = "en";
+  const lingua = A.I18N.dict.en; try { A.I18N.dict.en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8")); eq(A.docTesto(A.pedaneTesto()), "1 riser 2×1 h60 · 1 staircase of 1 step, 60 cm wide", "inglese"); } finally { A.I18N.dict.en = lingua; delete A.state.docLang; }
+  reset();
+});
+t("Scala/inspector: nessuna scala del catalogo = legenda identica a prima; ng sta nel documento", () => {
+  reset(); add("pedana", 400, 300, { h: 60 });
+  eq(A.pedaneTesto(), "1 pedana 2×1 h60", "senza scale, niente di nuovo"); eq(A.scaleCatalogoTesto(), "", "frase vuota");
+  const s = add("scala", 400, 395); A.scalaImpostaGradini(s, 5);
+  const giro = JSON.parse(JSON.stringify(A.state.items.find((x) => x.type === "scala"))); eq([giro.ng, giro.d, giro.dAuto], [5, 150, 150], "ng nel documento serializzato");
+  reset();
+});
+t("Scala/inspector: icona di lato nel catalogo e nel pannello; ogni testo nuovo è passato da uiT/docT (it e en)", () => {
+  const svg = A.miniSvg("scala"); ok(/class="mini"/.test(svg) && (svg.match(/<path|<rect|<polyline|<polygon/g) || []).length >= 3, "icona di lato con i gradini");
+  ok(!/<line class="ic/.test(svg), "non è più la pianta con le righe"); eq(A.miniSvg("scala", { w: 80, d: 90 }), svg, "anche con misure: la stessa icona di lato");
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+  const chiavi = Object.keys(it).filter((k) => /^scala\./.test(k)); ok(chiavi.length >= 8, "chiavi scala.*: " + chiavi.length);
+  eq(chiavi.filter((k) => !(k in en)), [], "ogni chiave scala.* c'è anche in inglese");
+});
+
+/* ===== LOTTO 5 (23/12/2026): salvataggio cloud più robusto (A1-05 miniatura/catena, A1-06 id dal client, A1-07 errori del server) ===== */
+const provaClassificaErrore = (App) => {
+  const C = (err, st) => App.classificaErroreCloud(err, st);
+  eq(C({ code: "54000", message: "stageplot: troppi progetti su questo account (500): elimina quelli che non servono" }, 400), { definitivo: true, chiave: "quota" }, "501° progetto");
+  eq(C({ code: "23514", message: 'new row for relation "stageplot_projects" violates check constraint "stageplot_projects_data_max"' }, 400), { definitivo: true, chiave: "troppoGrande" }, "documento oltre 6 MB");
+  eq(C({ code: "23514", message: 'violates check constraint "stageplot_projects_venue_max"' }, 400), { definitivo: true, chiave: "planimetriaGrande" }, "planimetria oltre 16 MB");
+  eq(C({ code: "23514", message: 'violates check constraint "stageplot_projects_title_max"' }, 400), { definitivo: true, chiave: "rifiuto" }, "altro vincolo violato");
+  eq(C({ code: "", message: "Payload Too Large" }, 413), { definitivo: true, chiave: "troppoGrande" }, "413");
+  eq(C({ code: "42501", message: "new row violates row-level security policy" }, 403), { definitivo: true, chiave: "permesso" }, "permesso negato");
+  eq(C({ code: "22P02", message: "invalid input syntax" }, 400), { definitivo: true, chiave: "rifiuto" }, "dati non validi (classe 22)");
+  eq(C({ code: "23502", message: "null value" }, 400), { definitivo: true, chiave: "rifiuto" }, "not null (classe 23)");
+  eq(C({ code: "PGRST102", message: "Empty or invalid json" }, 400), { definitivo: true, chiave: "rifiuto" }, "richiesta rifiutata (4xx)");
+  /* ritentabili: rete, timeout del server, 5xx, sessione che si rinnova, troppe richieste */
+  for (const [e, st, perche] of [[{ code: "", message: "TypeError: Failed to fetch" }, 0, "rete"], [{ code: "57014", message: "canceling statement due to statement timeout" }, 500, "statement timeout"],
+    [{ code: "", message: "Bad Gateway" }, 502, "502"], [{ code: "", message: "Service Unavailable" }, 503, "503"], [{ code: "PGRST303", message: "JWT expired" }, 401, "sessione scaduta"],
+    [{ code: "", message: "Too many" }, 429, "429"], [{ code: "", message: "timeout" }, 408, "408"], [undefined, undefined, "niente"]]) eq(C(e, st).definitivo, false, "si ritenta: " + perche);
+};
+t("Salvataggio A1-07 · classificaErroreCloud: tetti, quota, permesso e richieste rifiutate sono definitivi; rete, timeout e 5xx si ritentano; mutazioni rosse", () => {
+  provaClassificaErrore(A);
+  throws(() => provaClassificaErrore(mutata('if(code==="54000" && /troppi progetti|\\b500\\b/i.test(testo)) return {definitivo:true, chiave:"quota"};', "")), undefined);
+  throws(() => provaClassificaErrore(mutata('if(/stageplot_projects_data_max/.test(testo)) return {definitivo:true, chiave:"troppoGrande"};', "")), undefined);
+  throws(() => provaClassificaErrore(mutata('if(code==="42501" || st===403)', 'if(false)')), undefined);
+  throws(() => provaClassificaErrore(mutata("if(/^2[23]/.test(code))", "if(/^2[23]|^5/.test(code))")), undefined);   /* 57014 non è un rifiuto */
+  throws(() => provaClassificaErrore(mutata("st!==401 && st!==408 && st!==425 && st!==429", "true")), undefined);   /* la sessione che si rinnova (401) non è un rifiuto */
+  throws(() => provaClassificaErrore(mutata("if(st>=400 && st<500 &&", "if(st>=400 &&")), undefined);   /* un 5xx non è un rifiuto */
+  reset();
+});
+t("Salvataggio A1-06 · uuidNuovo dà un uuid ben formato (versione 4) oppure null, mai altro", () => {
+  const u = A.uuidNuovo(); ok(u === null || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(u), "uuid ben formato: " + u);
+  ok(/b\[6\]=\(b\[6\]&15\)\|64; b\[8\]=\(b\[8\]&63\)\|128;/.test(appjs), "senza randomUUID l'uuid ripiega su getRandomValues con i bit di versione e variante");
+  ok(/typeof u==="string" && \/\^\[0-9a-f\]\{8\}/.test(appjs), "un randomUUID che non torna una stringa valida non viene usato");
+});
+const corpoSave = (src) => { const i = src.indexOf("function saveProject(onSaved, silent, lockHeld, riprese){"); return src.slice(i, src.indexOf("function apriCopia(id)", i)); };
+const provaFormaSalvataggio = (src) => {
+  const f = corpoSave(src); ok(f.length > 8000, "saveProject trovata");
+  /* A1-05 · miniatura: tempo massimo, poi si salva senza; esito unico (saved) */
+  ok(/thumbT=setTimeout\(function\(\)\{[^}]*SALVA_MINIATURA_MS[^]*?vaiConMiniatura\(null\); \}, SALVA_MINIATURA_MS\);/.test(f), "la miniatura ha un tempo massimo e scaduto salva senza");
+  ok(/genThumbnail\(\)\.then\(vaiConMiniatura, function\(\)\{ vaiConMiniatura\(null\); \}\)/.test(f), "la miniatura riuscita o fallita passa dallo stesso punto");
+  ok(/function vaiConMiniatura\(t\)\{\s*if\(saved\) return; saved=true; clearTimeout\(thumbT\);/.test(f), "una sola scrittura, e il timer si ferma");
+  /* A1-05 · guardiano della catena: armato dopo il blocco, fermato da done e ceduto a chi riparte */
+  ok(/wd=setTimeout\(function\(\)\{\s*if\(finished\) return;[^]*?fail\(uiT\("salva\.nessunaRisposta"\)\);\s*\}, SALVA_CATENA_MS\);/.test(f), "la catena ha un guardiano che chiude il tentativo come errore");
+  ok(f.indexOf("wd=setTimeout(") > f.indexOf("cloudWriteBusy=true; hasLock=true;"), "il guardiano parte dopo aver preso il blocco");
+  ok(/if\(finished\) return; finished=true; clearTimeout\(wd\);/.test(f), "done ferma il guardiano");
+  ok(/function ricorri\(riprese2\)\{ clearTimeout\(wd\); saveProject\(onSaved,silent,true,riprese2\); \}/.test(f), "chi riparte con lo stesso blocco cede il guardiano");
+  eq((f.match(/saveProject\(onSaved,silent,true/g) || []).length, 1, "nessun'altra ripartenza con il blocco oltre a ricorri (altrimenti due guardiani sullo stesso blocco)");
+  /* A1-06 · id dal client, lo stesso a ogni tentativo; chiave duplicata = riga nostra */
+  ok(/if\(_insertPendente && _insertPendente\.epoch===saveEpoch && _insertPendente\.uid===targetUserId\) newId=_insertPendente\.id;/.test(f), "l'id si riusa a ogni tentativo dello stesso documento e dello stesso account");
+  ok(/if\(newId\) riga\.id=newId;/.test(f), "l'INSERT porta l'id del client");
+  ok(/if\(wasInsert && newId && r\.error\.code==="23505"\)\{[^]*?cl\.esito==="stesso"\)\{ esitoOk\(\{data:\{id:newId, updated_at:chk\.data\.updated_at\}\}\); return; \}/.test(f), "chiave duplicata sul nostro id: riga adottata, e se è uguale è fatta");
+  ok(/cloudCurrentId=newId; setRev\(chk\.data\.updated_at\); setCloudImgSig\(null\);[^]*?ricorri\(\(riprese\|\|0\)\+1\);/.test(f), "riga adottata con contenuto diverso: da qui è un UPDATE con la sua revisione");
+  ok(/if\(wasInsert\) _insertPendente=null;/.test(f), "a INSERT riuscito l'id pendente si azzera");
+  /* A1-07 · tetti prima della rete, errori definitivi con motivo e stop */
+  ok(/if\(datiByte>SALVA_DATA_MAX\)\{ rifiutato\(\{chiave:"troppoGrande"\}/.test(f), "documento oltre il tetto: rifiutato senza chiamare il server");
+  ok(/writeImg && snapshotVenueImg && [^]*?byteUtf8\(snapshotVenueImg\)>SALVA_VENUE_MAX\)\{ rifiutato\(\{chiave:"planimetriaGrande"\}/.test(f), "planimetria oltre il tetto: stessa cosa");
+  ok(/var ce=classificaErroreCloud\(r\.error, r\.status\);\s*if\(ce\.definitivo\)\{ rifiutato\(ce, /.test(f), "l'errore del server è classificato; il definitivo non va a «riprovo da solo»");
+  ok(/done\(null,"rifiutato"\);/.test(f), "l'esito «rifiutato» arriva all'autosave");
+  ok(/window\.__cloudRifiuto=null; window\.__cloudRifiutoToast=null;/.test(f), "un salvataggio riuscito azzera il rifiuto");
+  const au = src.slice(src.indexOf("function cloudAutosaveNow(){"), src.indexOf("function scheduleCloudAutosave(){"));
+  ok(/motivo==="rifiutato"\)\{[^]*?setDocState\("rejected"\); _cloudRetryStep=0;\s*resolveCloudFlush\(false\);\s*\} else if/.test(au) && !/motivo==="rifiutato"\)\{[^]*?scheduleCloudRetry/.test(au.split("motivo===\"cestino\"")[0].split("motivo===\"rifiutato\"")[1] || ""), "l'autosave mostra «rifiutato» e NON programma un ritento");
+};
+const mutaSrc = (da, a) => { ok(appjs.split(da).length === 2, "la riga da rompere c'è una volta sola: " + da.slice(0, 60)); return appjs.replace(da, a); };
+t("Salvataggio A1-05/06/07 · forma di saveProject e dell'autosave (miniatura, guardiano, id del client, errori definitivi); mutazioni rosse", () => {
+  provaFormaSalvataggio(appjs);
+  throws(() => provaFormaSalvataggio(mutaSrc("vaiConMiniatura(null); }, SALVA_MINIATURA_MS);", "vaiConMiniatura(null); }, 1e9);")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc("thumbT=setTimeout(function(){", "thumbT=0&&setTimeout(function(){")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc("}, SALVA_CATENA_MS);", "}, 1e9);")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc("if(finished) return; finished=true; clearTimeout(wd);", "if(finished) return; finished=true;")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc("function ricorri(riprese2){ clearTimeout(wd); saveProject", "function ricorri(riprese2){ saveProject")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc("if(newId) riga.id=newId;", "")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc("_insertPendente.epoch===saveEpoch && ", "")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc('r.error.code==="23505"', 'r.error.code==="23506"')), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc('if(cl.esito==="stesso"){ esitoOk({data:{id:newId,', 'if(false){ esitoOk({data:{id:newId,')), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc("if(wasInsert) _insertPendente=null;", "")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc("if(datiByte>SALVA_DATA_MAX){", "if(false){")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc("if(ce.definitivo){ rifiutato(ce,", "if(false){ rifiutato(ce,")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc('done(null,"rifiutato");', "done(null);")), undefined);
+  throws(() => provaFormaSalvataggio(mutaSrc('setDocState("rejected"); _cloudRetryStep=0;\n      resolveCloudFlush(false);', 'setDocState("rejected"); _cloudRetryStep=0;\n      resolveCloudFlush(false); scheduleCloudRetry();')), undefined);
+});
+const provaIdPendenteNelloSlot = (src) => {
+  ok(/var _ip=\(C&&typeof C\.insertPendente==="function"\)\?C\.insertPendente\(\):null; if\(_ip && !cloudId\)\{ localDoc\._local\.insertId=_ip\.id; localDoc\._local\.insertUid=_ip\.uid; \}/.test(src), "lo slot locale ricorda l'id dell'INSERT finché il progetto non è online");
+  ok(/window\.__bootInsert=\(parsed && parsed\._local && !window\.__bootCloudId && typeof parsed\._local\.insertId==="string"/.test(src), "al riavvio l'id si rilegge, solo se il documento non è già online");
+  ok(/function bumpDocumentEpoch\(\)\{[^}]*window\.__bootInsert=null;/.test(src), "un altro documento spegne l'id del precedente");
+  ok(/else if\(window\.__bootInsert && window\.__bootInsert\.uid===targetUserId\)\{[^]*?newId=window\.__bootInsert\.id;/.test(src), "il salvataggio dopo la ricarica riusa l'id dello slot, solo per lo stesso account");
+  ok(/if\(newId\) persistLocalState\(\);/.test(src), "l'id va nello slot PRIMA della richiesta");
+  ok(/insertPendente: function\(\)\{ return \(_insertPendente && _insertPendente\.epoch===\(window\.__docEpoch\|\|0\)\)/.test(src), "lo slot legge l'id solo del documento aperto");
+};
+t("Salvataggio A1-06 · l'id pendente dell'INSERT sta nello slot locale (risposta persa + scheda ricaricata = nessun doppione); mutazioni rosse", () => {
+  provaIdPendenteNelloSlot(appjs);
+  throws(() => provaIdPendenteNelloSlot(mutaSrc("localDoc._local.insertId=_ip.id; localDoc._local.insertUid=_ip.uid;", "")), undefined);
+  throws(() => provaIdPendenteNelloSlot(mutaSrc("&& !window.__bootCloudId && typeof parsed._local.insertId", "&& typeof parsed._local.insertId")), undefined);
+  throws(() => provaIdPendenteNelloSlot(mutaSrc("window.__bootInsert=null; return window.__docEpoch;", "return window.__docEpoch;")), undefined);
+  throws(() => provaIdPendenteNelloSlot(mutaSrc("window.__bootInsert && window.__bootInsert.uid===targetUserId", "window.__bootInsert")), undefined);
+  throws(() => provaIdPendenteNelloSlot(mutaSrc("if(newId) persistLocalState();", "")), undefined);
+  throws(() => provaIdPendenteNelloSlot(mutaSrc("_insertPendente && _insertPendente.epoch===(window.__docEpoch||0)) ? {id:", "_insertPendente) ? {id:")), undefined);
+});
+t("Salvataggio A1-07 · testi: ogni motivo ha il suo testo in italiano e inglese, con gli stessi segnaposto", () => {
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+  const chiavi = ["tel.salva.rifiutato", "tel.salva.rifiutatoM", "salva.nessunaRisposta", "salva.pesante", "salva.rifiuto.troppoGrande", "salva.rifiuto.planimetriaGrande", "salva.rifiuto.quota", "salva.rifiuto.permesso", "salva.rifiuto.altro"];
+  const sp = (s) => [...String(s).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
+  for (const k of chiavi) { ok(typeof it[k] === "string" && it[k].length > 8, k + " in italiano"); ok(typeof en[k] === "string", k + " in inglese"); eq(sp(en[k]), sp(it[k]), k + ": stessi segnaposto"); }
+  ok(!/riprov/i.test(it["tel.salva.rifiutato"]) && !/riprov/i.test(it["salva.rifiuto.altro"].replace("Riprovare non serve", "")), "un rifiuto non promette di riprovare");
+  for (const c of ["troppoGrande", "planimetriaGrande", "quota", "permesso", "rifiuto"]) { const v = A.testoRifiutoCloud(c, { max: 5, mb: "5.4", codice: "X" }); ok(typeof v === "string" && !/\{\w+\}/.test(v), "testo del motivo «" + c + "» senza segnaposto rimasti: " + String(v).slice(0, 50)); }
+});
+
+/* Rifiniture delle scale (22/12/2026): «ad arco» a schermo, frase delle scale nel documento tutto italiano o tutto inglese, rider coi conteggi esatti */
+const enDizio = () => JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+t("Scale/rifiniture: «ad arco» del riepilogo segue la lingua dell'app", () => {
+  reset(); add("pedanaarco", 800, 500, { w: 600, d: 150, h: 40 });
+  const riga = () => A.riepilogoRapidoRighe().find((r) => /^(Pedan|Riser)/.test(r[0]))[1];
+  ok(/ad arco/.test(riga()), "italiano: " + riga());
+  const lingua = A.I18N.lang, dizio = A.I18N.dict.en;
+  try { A.I18N.dict.en = enDizio(); A.I18N.lang = "en"; ok(/curved/.test(riga()) && !/ad arco/.test(riga()), "inglese: " + riga()); }
+  finally { A.I18N.lang = lingua; A.I18N.dict.en = dizio; }
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")); ok("riep.arco" in it && "riep.arco" in enDizio(), "chiave riep.arco in it e en");
+  reset();
+});
+t("Scale/rifiniture D1: app in italiano e documento in inglese, la frase delle scale è tutta inglese (dizionario inglese NON caricato)", () => {
+  reset(); add("pedana", 400, 300, { w: 200, d: 100, h: 60 });
+  const a = add("scala", 400, 395), b = add("scala", 600, 395), c = add("scala", 800, 395);
+  A.scalaImpostaGradini(a, 3); A.scalaImpostaGradini(b, 3); A.scalaImpostaGradini(c, 1); a.w = 80; b.w = 80; c.w = 60;
+  const dizio = A.I18N.dict.en, lingua = A.I18N.lang;
+  try {
+    delete A.I18N.dict.en; A.I18N.lang = "it"; A.state.docLang = "en";
+    eq(A.docTesto(A.scaleCatalogoTesto()), "1 staircase of 1 step, 60 cm wide · 2 staircases of 3 steps, 80 cm wide", "senza dizionario inglese: nessuna parola italiana");
+    eq(A.docTesto(A.pedaneTesto()), "1 riser 2×1 h60 · 1 staircase of 1 step, 60 cm wide · 2 staircases of 3 steps, 80 cm wide", "legenda del cartiglio in inglese");
+    A.I18N.dict.en = enDizio(); eq(A.docTesto(A.scaleCatalogoTesto()), "1 staircase of 1 step, 60 cm wide · 2 staircases of 3 steps, 80 cm wide", "con il dizionario inglese: identico");
+    A.state.docLang = "it"; delete A.I18N.dict.en; eq(A.docTesto(A.scaleCatalogoTesto()), "1 scala da 1 gradino, larga 60 cm · 2 scale da 3 gradini, larghe 80 cm", "documento italiano: invariato");
+    A.state.docUnits = "ft"; A.state.docLang = "en";
+    ok(/staircase of 1 step, [^·]*wide/.test(A.docTesto(A.scaleCatalogoTesto())) && !/larg|gradin|scal/.test(A.docTesto(A.scaleCatalogoTesto())), "anche in piedi: " + A.docTesto(A.scaleCatalogoTesto()));
+    /* unità «entrambe» (rilettura PR 378): la parentesi dei piedi entrava nella frase italiana prima della traduzione → «60 cm (2') wide (2')» e scale rimaste in italiano */
+    const ENTRAMBE = "1 staircase of 1 step, 60 cm (2') wide · 2 staircases of 3 steps, 80 cm (2' 7\") wide";
+    A.state.docUnits = "both"; delete A.I18N.dict.en; A.I18N.lang = "it";
+    eq(A.docTesto(A.scaleCatalogoTesto()), ENTRAMBE, "entrambe, app in italiano: piedi una volta sola, tutto inglese");
+    eq(A.docTesto(A.pedaneTesto()), "1 riser 2×1 h60 (6' 7\" × 3' 3\" · h 2') · " + ENTRAMBE, "entrambe, legenda del cartiglio");
+    A.I18N.dict.en = enDizio(); A.I18N.lang = "en";
+    eq(A.docTesto(A.scaleCatalogoTesto()), ENTRAMBE, "entrambe, app in inglese: identico");
+    eq(A.docTesto(A.materialiPedane(A.state.items)).includes(ENTRAMBE), true, "entrambe, rider: " + A.docTesto(A.materialiPedane(A.state.items)));
+  } finally { A.I18N.lang = lingua; if (dizio) A.I18N.dict.en = dizio; else delete A.I18N.dict.en; delete A.state.docLang; delete A.state.docUnits; }
+  reset();
+});
+t("Scale/rifiniture D2: «Materiali richiesti» dice quante scale, quanti gradini e quanto larghe (stessa frase del cartiglio), in italiano e in inglese", () => {
+  reset(); add("pedana", 400, 300, { w: 200, d: 100, h: 60 });
+  const a = add("scala", 400, 395), b = add("scala", 600, 395), c = add("scala", 800, 395);
+  A.scalaImpostaGradini(a, 3); A.scalaImpostaGradini(b, 3); A.scalaImpostaGradini(c, 2); a.w = 80; b.w = 80; c.w = 60;
+  const m = A.materialiPedane(A.state.items);
+  ok(m.includes("1 scala da 2 gradini, larga 60 cm · 2 scale da 3 gradini, larghe 80 cm"), "frase del cartiglio: " + m);
+  ok(!/scalett/.test(m), "niente «con N scalette» né doppio conteggio: " + m);
+  eq((m.match(/scal[ae] da/g) || []).length, 2, "due gruppi, una volta sola");
+  eq(A.docTesto(m).includes("1 staircase of 2 steps, 60 cm wide · 2 staircases of 3 steps, 80 cm wide") || (A.state.docLang = "en", A.docTesto(m).includes("1 staircase of 2 steps, 60 cm wide · 2 staircases of 3 steps, 80 cm wide")), true, "inglese: " + A.docTesto(m));
+  delete A.state.docLang;
+  const sc = add("scala", 100, 780); sc.w = 100; A.scalaImpostaGradini(sc, 1);
+  ok(/1 scala da 1 gradino, larga 1 m|1 scala da 1 gradino, larga 100 cm/.test(A.materialiPedane(A.state.items)), "una scala sola, singolare");
+  reset(); const sola = add("scala", 400, 395); sola.w = 60; A.scalaImpostaGradini(sola, 2);
+  eq(A.materialiPedane(A.state.items), "Gradini: 1 scala da 2 gradini, larga 60 cm", "scale senza pedane: il rider le nomina (prima taceva)");
+  reset();
+});
+
+/* SPAZIO ESAURITO (23/12/2026). Caso reale: archivio del browser pieno (~5 milioni di caratteri), 8 punti di ripristino da ~520 mila caratteri
+   ciascuno, tutti copie intere dello stesso progetto a 17 scene; cinque «Prima dell'aggiornamento» scritti in 11 secondi (due coppie identiche
+   byte per byte) e un «Salvato il …» a ogni Salva/⌘S di un progetto già online. Il Salva ha tolto 3 punti vecchi con un avviso rosso
+   «Spazio esaurito… per creare il punto di recupero». Qui: niente copie doppie, si toglie solo il necessario e mai prima i punti «conflitto»,
+   il Salva di un progetto online non toglie niente, l'avviso dice cosa è successo e non è un errore. */
+function storageConQuota(cap, init) {
+  const m = mappaStorage(init), set = m.setItem;
+  const tot = () => m.chiavi().reduce((n, k) => n + k.length + m.getItem(k).length, 0);
+  m.setItem = (k, v) => {
+    const prima = m.getItem(k), n = tot() - (prima == null ? 0 : k.length + prima.length) + k.length + String(v).length;
+    if (n > cap) { const e = new Error("quota"); e.name = "QuotaExceededError"; throw e; }
+    set(k, v);
+  };
+  m.totale = tot;
+  return m;
+}
+const docSpazio = (titolo) => ({ titolo, items: [{ id: "a1", type: "cantante", x: 300, y: 300, rot: 0, label: "Voce" }], inputs: [], outputs: [] });
+const puntoVecchio = (nome, ore, tipo) => Object.assign({ name: nome, date: Date.now() - ore * 3600000, cloudId: null, data: JSON.stringify({ _doc: 1, active: "v", variants: [{ id: "v", name: "Principale", state: { titolo: nome, riempi: "x".repeat(10000) } }] }) }, tipo ? { tipo } : {});
+t("Spazio 23-12 · un punto identico a uno già salvato non si scrive due volte: lo sostituisce, senza perdere «conflitto»", () => conUscitaSandbox(() => {
+  const ls = mappaStorage({}); A.localStorage = ls;
+  const punti = () => JSON.parse(ls.getItem("stageplot_versions") || "[]");
+  A.loadDoc(docSpazio("Prova doppioni"));
+  ok(A.saveVersion("Prima dell'aggiornamento 10:00", true, "conflitto") === true, "primo punto");
+  ok(A.saveVersion("Prima dell'aggiornamento 10:01", true, "conflitto") === true, "secondo clic, stesso contenuto: riesce");
+  eq(punti().map((v) => v.name), ["Prima dell'aggiornamento 10:01"], "una copia sola, con il nome più recente");
+  ok(A.saveVersion("Salvato il 23/12 11:55", true) === true, "Salva senza modifiche");
+  eq(punti().length, 1, "ancora una copia sola");
+  eq(punti()[0].tipo, "conflitto", "il segno «conflitto» del doppione resta (l'uscita dall'account continua ad avvisare)");
+  A.state.items[0].label = "Voce cambiata";
+  ok(A.saveVersion("Salvato il 23/12 11:57", true) === true, "contenuto diverso");
+  eq(punti().map((v) => v.name), ["Salvato il 23/12 11:57", "Salvato il 23/12 11:55"], "contenuto diverso: due punti");
+  /* stesso contenuto ma di un altro progetto online: non è un doppione */
+  A.__cloud = { setCurrentId() {}, currentId: () => "p-online", currentRev: () => null, user: () => ({ id: "u1" }) };
+  ok(A.saveVersion("Salvato il 23/12 12:00", true) === true, "stesso contenuto, progetto online");
+  eq(punti().length, 3, "un punto in più: cambia il progetto a cui appartiene");
+  A.__cloud = { setCurrentId() {}, currentId: () => "p-altro", currentRev: () => null, user: () => ({ id: "u1" }) };
+  ok(A.saveVersion("Salvato il 23/12 12:01", true) === true, "stesso contenuto, stesso account, altro progetto online");
+  eq(punti().map((v) => v.cloudId), ["p-altro", "p-online", null, null], "non sostituisce il punto dell'altro progetto");
+}));
+t("Spazio 23-12 · archivio pieno: si toglie solo il necessario, prima i punti che NON sono «conflitto»; l'avviso spiega e non è un errore", () => conUscitaSandbox(() => {
+  const vecchi = [puntoVecchio("Salvato tre", 1), puntoVecchio("Salvato due", 2), puntoVecchio("Salvato uno", 3), puntoVecchio("Lavoro mai online", 4, "conflitto")];
+  const quota = storageConQuota(1e9, { stageplot_versions: JSON.stringify(vecchi) }).totale() + 600;   /* il punto nuovo (~2-3 mila caratteri) non entra senza togliere UN punto vecchio da ~10 mila */
+  const ls2 = storageConQuota(quota, { stageplot_versions: JSON.stringify(vecchi) }); A.localStorage = ls2;
+  const punti = () => JSON.parse(ls2.getItem("stageplot_versions") || "[]");
+  const avvisi = []; A.__toast = (m, err, az) => avvisi.push({ m, err, az });
+  A.loadDoc(docSpazio("Progetto aperto"));
+  ok(A.saveVersion("Prima di aprire un altro progetto", true) === true, "il punto nuovo entra");
+  eq(punti().map((v) => v.name), ["Prima di aprire un altro progetto", "Salvato tre", "Salvato due", "Lavoro mai online"],
+    "tolto UN punto, il più vecchio fra quelli che non sono «conflitto»; il lavoro mai arrivato online resta");
+  eq(avvisi.length, 1, "un avviso");
+  eq(avvisi[0].m, A.uiT("punti.potati", { n: 1 }), "il testo nuovo");
+  ok(!/Spazio esaurito|punto di recupero/.test(avvisi[0].m), "non più «Spazio esaurito… per creare il punto di recupero»");
+  ok(avvisi[0].err !== true, "non è rosso: non è un errore, il punto nuovo c'è");
+  ok(avvisi[0].az && avvisi[0].az.label === A.uiT("punti.apri") && avvisi[0].az.neutra === true, "con il tasto per aprire i punti di ripristino");
+  /* un punto d'uscita non ancora proposto vale più di un «conflitto» qualsiasi */
+  const conUscita = [puntoVecchio("Conflitto qualsiasi", 1, "conflitto"), Object.assign(puntoVecchio("Lasciato uscendo", 2, "conflitto"), { uscita: true })];
+  const q5 = storageConQuota(1e9, { stageplot_versions: JSON.stringify(conUscita) }).totale() + 600;
+  const ls5 = storageConQuota(q5, { stageplot_versions: JSON.stringify(conUscita) }); A.localStorage = ls5;
+  ok(A.saveVersion("Prima di ripristinare", true) === true, "entra");
+  eq(JSON.parse(ls5.getItem("stageplot_versions")).map((v) => v.name), ["Prima di ripristinare", "Lasciato uscendo"], "tolto il «conflitto» qualsiasi, anche se più recente; resta quello d'uscita");
+  /* solo punti «conflitto» oltre al nuovo: si toglie il più vecchio, come prima */
+  const solo = [puntoVecchio("Conflitto due", 1, "conflitto"), puntoVecchio("Conflitto uno", 2, "conflitto")];
+  const ls3 = storageConQuota(0, { stageplot_versions: JSON.stringify(solo) });
+  const q3 = ls3.totale() + 600; const ls4 = storageConQuota(q3, { stageplot_versions: JSON.stringify(solo) }); A.localStorage = ls4;
+  ok(A.saveVersion("Prima di nuovo progetto", true) === true, "entra anche qui");
+  eq(JSON.parse(ls4.getItem("stageplot_versions")).map((v) => v.name), ["Prima di nuovo progetto", "Conflitto due"], "tolto il più vecchio");
+  /* inglese */
+  const en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8")), lingua = A.I18N.lang, dizio = A.I18N.dict.en;
+  try {
+    A.I18N.dict.en = en; A.I18N.lang = "en";
+    ok(/restore point/.test(A.uiT("punti.potati", { n: 3 })) && /3/.test(A.uiT("punti.potati", { n: 3 })), "in inglese: " + A.uiT("punti.potati", { n: 3 }));
+    ok(/^Restore points$/.test(A.uiT("punti.apri")), "il tasto in inglese");
+  } finally { A.I18N.lang = lingua; if (dizio) A.I18N.dict.en = dizio; else delete A.I18N.dict.en; }
+}));
+t("Spazio 23-12 · Salva (⌘S) di un progetto online con l'archivio pieno: nessun punto vecchio tolto, nessun avviso; senza account fa posto come prima", () => conUscitaSandbox(() => {
+  const vecchi = [puntoVecchio("Prima di aprire", 1), puntoVecchio("Prima di nuovo progetto", 2), puntoVecchio("Salvato ieri", 3)];
+  const base = storageConQuota(1e9, { stageplot_versions: JSON.stringify(vecchi) }), quota = base.totale() + 600;
+  const avvisi = []; A.__toast = (m, err) => avvisi.push({ m, err });
+  A.save = () => true; A.flushCloudAutosave = (cb) => cb(true);
+  A.loadDoc(docSpazio("Progetto online"));
+  /* online, con l'account */
+  let ls = storageConQuota(quota, { stageplot_versions: JSON.stringify(vecchi) }); A.localStorage = ls;
+  A.__cloud = { setCurrentId() {}, currentId: () => "p-online", currentRev: () => null, user: () => ({ id: "u1" }) };
+  ok(typeof A.fileSaveVersion === "function", "Salva raggiungibile");
+  A.fileSaveVersion();
+  eq(JSON.parse(ls.getItem("stageplot_versions")).map((v) => v.name), vecchi.map((v) => v.name), "i punti vecchi restano tutti: il progetto è già online");
+  ok(!avvisi.some((a) => a.m === A.uiT("punti.potati", { n: 1 }) || /Spazio esaurito/.test(a.m)), "nessun avviso di punti tolti");
+  /* senza account il punto del Salva è la storia del progetto: fa posto come prima */
+  ls = storageConQuota(quota, { stageplot_versions: JSON.stringify(vecchi) }); A.localStorage = ls; avvisi.length = 0;
+  A.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => null };
+  A.fileSaveVersion();
+  const nomi = JSON.parse(ls.getItem("stageplot_versions")).map((v) => v.name);
+  ok(/^Salvato il /.test(nomi[0]) && nomi.length === 3, "senza account: il punto del Salva c'è e ne è stato tolto uno: " + nomi.join(" | "));
+}));
+
+/* Rilettura #387 (23/12/2026). (1) Il TETTO dei 30 punti toglieva il più vecchio che non fosse un punto d'uscita, anche se era un «conflitto» (modifiche
+   mai arrivate online) e anche al Salva di un progetto online: dopo trenta Salva con contenuti diversi il lavoro mai arrivato online spariva, senza avviso.
+   Ora tetto e archivio pieno tolgono nello stesso ordine: copie, poi «conflitto», per ultimi i punti d'uscita non proposti. (2) Le guardie della
+   deduplicazione (punto d'uscita, account, planimetria) non avevano una prova: tolte, i test restavano verdi. */
+t("Spazio 23-12 · tetto dei 30: un punto «conflitto» mai ripreso non esce prima delle copie, nemmeno col Salva di un progetto online", () => conUscitaSandbox(() => {
+  const ls = mappaStorage({}); A.localStorage = ls;
+  const punti = () => JSON.parse(ls.getItem("stageplot_versions") || "[]");
+  A.loadDoc(docSpazio("Tetto"));
+  ok(A.saveVersion("Lavoro mai online", true, "conflitto") === true, "il punto «conflitto»");
+  for (let i = 0; i < 33; i++) { A.state.titolo = "Copia " + i; ok(A.saveVersion("Salvato " + i, true) === true, "copia " + i); }
+  A.save = () => true; A.flushCloudAutosave = (cb) => cb(true);
+  A.__cloud = { setCurrentId() {}, currentId: () => "p-online", currentRev: () => null, user: () => ({ id: "u1" }) };
+  A.state.titolo = "Online"; A.fileSaveVersion();
+  const vs = punti();
+  eq(vs.length, 30, "il tetto dei 30");
+  ok(/^Salvato il /.test(vs[0].name), "in testa il Salva del progetto online");
+  ok(vs.some((v) => v.name === "Lavoro mai online" && v.tipo === "conflitto"), "il lavoro mai arrivato online resta: " + vs.map((v) => v.name).join(" | "));
+  ok(!vs.some((v) => v.name === "Salvato 4") && vs.some((v) => v.name === "Salvato 5"), "sono uscite le copie più vecchie (0-4)");
+}));
+t("Spazio 23-12 · potaVecchi a gradini: prima le copie, poi i «conflitto», per ultimi i punti d'uscita non proposti; mai il punto in testa", () => {
+  const pt = (n, extra) => Object.assign({ name: "P" + n, date: n }, extra || {});
+  const vs = [pt(9), pt(8, { tipo: "conflitto" }), pt(7), pt(6, { tipo: "conflitto", uscita: true }), pt(5, { tipo: "conflitto" })];
+  eq(A.potaVecchi(vs.slice(), 1).map((v) => v.name), ["P9", "P8", "P6", "P5"], "una copia");
+  eq(A.potaVecchi(vs.slice(), 2).map((v) => v.name), ["P9", "P8", "P6"], "poi il «conflitto» più vecchio");
+  eq(A.potaVecchi(vs.slice(), 3).map((v) => v.name), ["P9", "P6"], "poi l'altro «conflitto»");
+  eq(A.potaVecchi(vs.slice(), 9).map((v) => v.name), ["P9"], "per ultimo il punto d'uscita, mai quello in testa");
+});
+t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di account diversi o con planimetrie diverse", () => conUscitaSandbox(() => {
+  const ls = mappaStorage({}); A.localStorage = ls;
+  const punti = () => JSON.parse(ls.getItem("stageplot_versions") || "[]");
+  const ritocca = (f) => { const vs = punti(); f(vs[0]); ls.setItem("stageplot_versions", JSON.stringify(vs)); };
+  A.loadDoc(docSpazio("Guardie"));
+  /* punto lasciato uscendo da una scheda in conflitto, non ancora proposto: stesso contenuto del Salva che segue */
+  ok(A.saveVersion("Lavoro non salvato (scheda in conflitto)", true, "conflitto") === true);
+  ritocca((v) => { v.uscita = true; });
+  ok(A.saveVersion("Salvato il 23/12 12:00", true) === true);
+  eq(punti().map((v) => [v.name, v.uscita === true]), [["Salvato il 23/12 12:00", false], ["Lavoro non salvato (scheda in conflitto)", true]], "il punto d'uscita resta, col suo segno");
+  /* stesso contenuto, due account (punti «conflitto» senza progetto online) */
+  ls.setItem("stageplot_versions", "[]");
+  A.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => ({ id: "u1" }) };
+  ok(A.saveVersion("Conflitto u1", true, "conflitto") === true);
+  A.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => ({ id: "u2" }) };
+  ok(A.saveVersion("Conflitto u2", true, "conflitto") === true);
+  eq(punti().map((v) => v.uid), ["u2", "u1"], "ogni account tiene il suo");
+  /* stesso documento, planimetria diversa (riferimento locale o del cloud) */
+  A.__cloud = { setCurrentId() {}, currentId: () => null, currentRev: () => null, user: () => null };
+  ls.setItem("stageplot_versions", "[]");
+  ok(A.saveVersion("Con planimetria", true) === true);
+  ritocca((v) => { v.venueSig = "firma-pianta"; v.venueKey = "stageplot_venue_x"; });
+  ok(A.saveVersion("Senza planimetria", true) === true);
+  eq(punti().map((v) => v.name), ["Senza planimetria", "Con planimetria"], "planimetria locale diversa: due punti");
+  ls.setItem("stageplot_versions", "[]");
+  ok(A.saveVersion("Con planimetria del cloud", true) === true);
+  ritocca((v) => { v.venueCloudSig = "firma-cloud"; });
+  ok(A.saveVersion("Senza planimetria", true) === true);
+  eq(punti().map((v) => v.name), ["Senza planimetria", "Con planimetria del cloud"], "planimetria del cloud diversa: due punti");
+}));
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

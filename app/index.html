@@ -13,7 +13,53 @@
      frame-ancestors/sandbox non valgono via meta: clickjacking coperto dal frame-buster sotto. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://vsodplqkuvnsdiikvmjb.supabase.co wss://vsodplqkuvnsdiikvmjb.supabase.co; font-src 'self' data:; object-src 'none'; frame-src 'self' blob:; base-uri 'self'; form-action 'self'">
 <script>/* anti-clickjacking: incorniciata da un ALTRO sito, la pagina si nasconde e prova a uscire. Si nasconde PRIMA di provare a uscire: in Chrome l'uscita bloccata lancia (provato l'11/09), ma un browser che la rifiutasse in silenzio lascerebbe la pagina cliccabile, e nascondersi prima non costa niente. frame-ancestors dentro un <meta> il browser lo ignora, e GitHub Pages non manda header: questa è l'unica difesa. Stessa logica di /orchestre/src/frame.js. */try{if(window.self!==window.top){var _so=false;try{_so=window.top.location.origin===window.location.origin;}catch(_e){}if(!_so){document.documentElement.style.visibility="hidden";document.addEventListener("DOMContentLoaded",function(){var p=document.createElement("p");p.style.cssText="visibility:visible;font:16px/1.5 system-ui,sans-serif;padding:24px;max-width:34em";p.textContent="stageplot.it non si apre dentro la pagina di un altro sito. ";var a=document.createElement("a");a.href=window.location.href;a.target="_top";a.rel="noopener";a.textContent="Aprila da sola";p.appendChild(a);document.body.replaceChildren(p);});try{window.top.location.replace(window.location.href);}catch(_e){}}}}catch(_e){}</script>
-<script>/* SEO (audit SEO-02): un progetto condiviso via ?view= è un link con token e non va indicizzato/archiviato. Additivo: non tocca la logica di condivisione, aggiunge solo un meta robots noindex quando è presente il token. */try{if(/[?&]view=/.test(location.search)){var _r=document.createElement("meta");_r.name="robots";_r.content="noindex,nofollow,noarchive";document.head.appendChild(_r);/* 10/11: finché app.js scarica (1-2 s sul sito) si vedeva l'editor vuoto con «Senza titolo» e «Accedi», come se chi apre il link fosse uscito. Si copre da subito; mostraAttesa (app.js) toglie la classe quando mette il suo cartello. */var _s=document.createElement("style");_s.textContent='html.view-attesa body>*{visibility:hidden!important}html.view-attesa body::before{content:"Sto aprendo il progetto…";position:fixed;inset:0;z-index:340;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg,#f8fafc);color:var(--text,#0f172a);font:700 17px system-ui,sans-serif;visibility:visible}';/* 13/12: NON in head. Il PDF e gli SVG di stampa leggono il CSS con document.querySelector("style"): questo stile, scritto prima del foglio principale, diventava il primo e dal link il palco usciva nero. In coda a <html> resta dopo tutto il resto. */document.documentElement.appendChild(_s);document.documentElement.classList.add("view-attesa");}}catch(e){}</script>
+<script>/* SEO (audit SEO-02): un progetto condiviso via ?view= è un link con token e non va indicizzato/archiviato. Additivo: non tocca la logica di condivisione, aggiunge solo un meta robots noindex quando è presente il token. */try{if(/[?&]view=/.test(location.search)){var _r=document.createElement("meta");_r.name="robots";_r.content="noindex,nofollow,noarchive";document.head.appendChild(_r);/* 10/11: finché app.js scarica (1-2 s sul sito) si vedeva l'editor vuoto con «Senza titolo» e «Accedi», come se chi apre il link fosse uscito. Si copre da subito; mostraAttesa (app.js) toglie la classe quando mette il suo cartello. */var _s=document.createElement("style");_s.textContent='html.view-attesa body>*{visibility:hidden!important}html.view-attesa body::before{content:"Sto aprendo il progetto…";position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:340;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg,#f8fafc);color:var(--text,#0f172a);font:700 17px system-ui,sans-serif;visibility:visible}';/* 13/12: NON in head. Il PDF e gli SVG di stampa leggono il CSS con document.querySelector("style"): questo stile, scritto prima del foglio principale, diventava il primo e dal link il palco usciva nero. In coda a <html> resta dopo tutto il resto. */document.documentElement.appendChild(_s);document.documentElement.classList.add("view-attesa");}}catch(e){}</script>
+<script data-browser-vecchi>/* A6-01 (22/12/2026): se app.js non parte (browser troppo vecchio che non ne interpreta la sintassi, connessione caduta, file non arrivato) la pagina restava una barra muda e il box «Scrivici», che vive dentro app.js, non si raggiungeva. Questo script è volutamente ES5 puro (test «A6-11» lo fa controllare al parser): deve girare anche sui browser che non capiscono il resto. L'app imposta window.__appPronta come ultima riga. Se dopo il caricamento manca, o se app.js dà errore di sintassi o non arriva, compare una banda in italiano e in inglese; se poi l'app parte lo stesso (rete lenta) la banda sparisce da sola. In ?view= la banda sta sotto <html>, fuori dal body nascosto dalla schermata d'attesa. */
+(function(){
+  var banda=null, pronta=false;
+  function mostra(){
+    if(banda||pronta) return;
+    try{
+      var d=document, b=d.createElement("div");
+      b.setAttribute("role","alert"); b.setAttribute("id","avvisoBrowserVecchio");
+      b.style.cssText="position:fixed;top:0;left:0;right:0;z-index:2147483000;background:#fef3c7;color:#1f2937;border-bottom:2px solid #d97706;padding:12px 44px 12px 16px;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25);visibility:visible";
+      var t=[
+        ["it","Lo stage plot non si è avviato.","Il tuo browser è troppo vecchio oppure la connessione si è interrotta. Prova a ricaricare la pagina; se non basta, aggiorna il browser (Chrome o Edge 100+, Safari 15.4+, Firefox 115+).","Serve aiuto? Scrivici a "],
+        ["en","The stage plot did not start.","Your browser is too old, or the connection dropped. Try reloading the page; if that is not enough, update your browser (Chrome or Edge 100+, Safari 15.4+, Firefox 115+).","Need help? Write to us at "]
+      ];
+      for(var i=0;i<t.length;i++){
+        var p=d.createElement("p"); p.setAttribute("lang",t[i][0]); p.style.cssText="margin:"+(i?"8px 0 0":"0")+";max-width:880px";
+        var s=d.createElement("strong"); s.textContent=t[i][1]+" "; p.appendChild(s);
+        p.appendChild(d.createTextNode(t[i][2]+" "+t[i][3]));
+        var a=d.createElement("a"); a.setAttribute("href","mailto:info@stageplot.it"); a.style.cssText="color:#92400e;font-weight:700"; a.textContent="info@stageplot.it"; p.appendChild(a);
+        b.appendChild(p);
+      }
+      var x=d.createElement("button"); x.setAttribute("type","button"); x.setAttribute("aria-label","Chiudi / Close"); x.textContent="\u00d7";   /* il segno × (U+00D7) e non la croce U+2715: su Safari iOS quella è un riquadro con «?» (rilettura 377) */
+      x.style.cssText="position:absolute;top:6px;right:8px;width:32px;height:32px;border:0;background:transparent;font-size:24px;line-height:1;cursor:pointer;color:#92400e";
+      x.onclick=function(){ nascondi(); };
+      b.appendChild(x);
+      banda=b; d.documentElement.appendChild(b);
+    }catch(e){}
+  }
+  function nascondi(){ try{ if(banda&&banda.parentNode) banda.parentNode.removeChild(banda); }catch(e){} banda=null; }
+  /* Rilettura 377: shell nuova + app.js VECCHIO (il SW fa gareggiare /app/ e /app.js ciascuno per conto suo, 4 s; con la rete mobile la shell arriva e app.js no) = app partita ma senza __appPronta. Le funzioni di app.js (uiT) esistono solo se il file è stato interpretato; __appInizio (prima riga di app.js) lo mette solo un app.js nuovo: se manca e uiT c'è, è partito un app.js di prima e l'avviso non deve uscire. */
+  function controlla(){ if(pronta) return; try{ if(!window.__appInizio&&typeof window.uiT==="function") return; }catch(e){} mostra(); }
+  try{ Object.defineProperty(window,"__appPronta",{configurable:true,get:function(){ return pronta; },set:function(v){ pronta=!!v; if(pronta) nascondi(); }}); }catch(e){}
+  window.addEventListener("error",function(e){
+    try{
+      var tg=e&&e.target;
+      if(tg&&tg!==window&&tg.tagName==="SCRIPT"&&/\/app\.js/.test(tg.src||"")){ mostra(); return; }   /* app.js non è arrivato */
+      if(tg===window||!tg){
+        var f=e.filename||"", m=e.message||"";
+        if(/\/app\.js/.test(f)&&((e.error&&e.error.name==="SyntaxError")||/SyntaxError|Syntax error|Unexpected token|Unexpected identifier|Invalid or unexpected|expected expression/i.test(m))) mostra();   /* app.js non si interpreta */
+      }
+    }catch(x){}
+  },true);
+  function dopoCarico(){ setTimeout(controlla,1500); }
+  if(document.readyState==="complete") dopoCarico(); else window.addEventListener("load",dopoCarico);
+})();
+</script>
+<noscript><div style="position:fixed;top:0;left:0;right:0;z-index:2147483000;background:#fef3c7;color:#1f2937;border-bottom:2px solid #d97706;padding:12px 16px;font:14px/1.45 system-ui,sans-serif"><p style="margin:0"><strong>Serve JavaScript.</strong> Lo stage plot funziona solo con JavaScript attivo: attivalo oppure scrivici a info@stageplot.it.</p><p style="margin:8px 0 0" lang="en"><strong>JavaScript is required.</strong> The stage plot needs JavaScript: turn it on or write to info@stageplot.it.</p></div></noscript>
 <!-- Referrer-Policy esplicita (audit M-08): non affidarsi al default del browser. Protegge i token
      dei link di condivisione (nell'URL) da leak via header Referer verso risorse/destinazioni. -->
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -24,7 +70,7 @@
      due release nello stesso giorno restano distinguibili in telemetria e supporto. In locale/dev
      resta il placeholder. La sentinella del VALORE è distinta dall'identificatore window.__BUILD_ID__
      così il sed della CI non tocca il nome della variabile. -->
-<script>window.__APP_VERSION__="2026.12.22";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
+<script>window.__APP_VERSION__="2026.12.23";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
 <script>/* Handler globale errori (audit R1): un'eccezione non gestita non deve lasciare l'UI muta.
   Log in console + un avviso discreto (throttled), rassicurando che il lavoro non è andato perso.
   Ignora il rumore: "Script error." cross-origin ed errori di caricamento risorse (img/script/link). */
@@ -989,7 +1035,7 @@
   .qa-top{display:flex;align-items:center;gap:9px;padding:0 13px;flex:none}
   .qa-mag{flex:none;width:15px;height:15px;color:#a8a196}   /* la regola globale svg{width:100%} la gonfiava a tutta la finestrella */
   .qa-inpwrap{position:relative;flex:1;min-width:0}
-  .qa-ghost{position:absolute;inset:0;padding:11px 0;font-size:15px;line-height:normal;color:#c4beb4;white-space:nowrap;overflow:hidden;pointer-events:none}
+  .qa-ghost{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;padding:11px 0;font-size:15px;line-height:normal;color:#c4beb4;white-space:nowrap;overflow:hidden;pointer-events:none}
   .qa-input{position:relative;width:100%;box-sizing:border-box;border:0;padding:11px 0;font-size:15px;background:transparent;color:var(--text,#111827);outline:none}
   .quick-add input{border:0!important;outline:0!important;box-shadow:none!important;background-image:none!important}   /* nessun bordo iniettato da estensioni o temi */
   /* …ma i tre !important vietavano anche l'anello del fuoco, che qui serve: chi arriva col Tab non
@@ -1672,7 +1718,7 @@ svg.names-hidden .orc-name{display:none}
   .item:hover:not(.selected) .selbox{stroke:#9aa3af;stroke-width:1.2;stroke-dasharray:6 4;fill:var(--select-fill)}
   .item.selected .selbox{stroke:var(--accent);stroke-width:1.6;stroke-dasharray:7 5;fill:var(--select-fill)}
   /* modale organico orchestra */
-  .modal{position:fixed;inset:0;background:rgba(17,24,39,.45);display:flex;align-items:center;justify-content:center;z-index:50}
+  .modal{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;background:rgba(17,24,39,.45);display:flex;align-items:center;justify-content:center;z-index:50}
   .modal[hidden]{display:none}
   .mcard{background:var(--surface);border-radius:var(--r-xl);padding:18px 20px;width:600px;max-height:88vh;overflow:auto;box-shadow:var(--elev-4)}
   .mcard h2{font-size:16px;margin-bottom:4px}
@@ -1871,7 +1917,7 @@ svg.names-hidden .orc-name{display:none}
   body.cl-open .modal{z-index:320}
   body.cl-open #confirmModal{z-index:340}   /* la conferma resta sopra ogni dialogo, come fuori di qui */
   body.cl-open #cloudToast{z-index:360}     /* e il messaggio si legge sopra tutto */
-  .cl-ov{position:fixed;inset:0;z-index:300;background:rgba(38,33,24,.42);backdrop-filter:blur(2px);
+  .cl-ov{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:300;background:rgba(38,33,24,.42);backdrop-filter:blur(2px);
     display:flex;align-items:center;justify-content:center;padding:24px}
   .cl-ov[hidden]{display:none}
   .cl-win{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--elev-4);
@@ -1957,7 +2003,7 @@ svg.names-hidden .orc-name{display:none}
   .cl-48{width:64px}
   .cl-sw{position:relative;display:inline-block;width:34px;height:19px;vertical-align:middle}
   .cl-sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
-  .cl-sw span{position:absolute;inset:0;background:var(--n-300);border-radius:var(--r-pill);transition:background .15s}
+  .cl-sw span{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;background:var(--n-300);border-radius:var(--r-pill);transition:background .15s}
   .cl-sw span:before{content:"";position:absolute;width:15px;height:15px;left:2px;top:2px;background:#fff;
     border-radius:50%;transition:transform .15s}
   .cl-sw input:checked+span{background:var(--accent)}
@@ -2168,7 +2214,7 @@ svg.names-hidden .orc-name{display:none}
   body.dark #frameBox h3{color:#60a5fa}
   body.dark #frameBox label{color:#cdd9ee}
   /* ===== drawer mobile ===== */
-  #mobBackdrop{display:none;position:fixed;inset:0;background:rgba(17,24,39,.42);z-index:55}
+  #mobBackdrop{display:none;position:fixed;top:0;right:0;bottom:0;left:0;inset:0;background:rgba(17,24,39,.42);z-index:55}
   /* ===== CHROME MOBILE (visibile solo < 880px) ===== */
   /* Una riga da 56 px (13/09): nome del progetto, sotto le misure e lo stato del salvataggio, poi
      annulla e ripeti. Il nome è un campo che non sembra un campo finché non lo tocchi. */
@@ -2197,7 +2243,7 @@ svg.names-hidden .orc-name{display:none}
   .mact-consul{display:block;text-align:center;color:var(--accent);font-weight:600;font-size:13px;text-decoration:none;padding:10px;margin-top:4px}
   .mact-consul:hover{text-decoration:underline}
   /* Export come modale centrato (#framePanel diventa overlay) */
-  body.export-menu #framePanel:not([hidden]){position:fixed;inset:0;z-index:50;display:flex;align-items:flex-start;justify-content:center;
+  body.export-menu #framePanel:not([hidden]){position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:50;display:flex;align-items:flex-start;justify-content:center;
     background:rgba(17,24,39,.45);padding:48px 16px;overflow-y:auto}
   .exp-card{background:var(--surface);border-radius:var(--r-xl);box-shadow:var(--elev-4);width:340px;max-width:100%;padding:16px 18px 18px}
   .exp-head{display:flex;align-items:center;margin-bottom:10px}
@@ -2327,6 +2373,7 @@ svg.names-hidden .orc-name{display:none}
     body.dark #mDock{background:#1b2327;border-top-color:#2c3a3f}
     body.dark #mDock button:first-child{color:var(--accent-bright)}
     body:has(#svg.dragging) #mDock{transform:translateY(120%);transition:transform 160ms var(--ease)}
+    body.svg-drag #mDock{transform:translateY(120%);transition:transform 160ms var(--ease)}   /* A6-05: senza :has(), la classe la mette il JS (osservatore su #svg) */
     /* menu-sheet a un livello (aperto da dock "Menu" o ⋯) */
     /* Il menu è un elenco a gruppi su fondo neutro, e SCORRE (13/09): la maniglia per buttarlo giù è
        la striscia in cima (`.sheet-hand`), non più lo pseudo-elemento — trascinare le righe scorre. */
@@ -2556,7 +2603,7 @@ svg.names-hidden .orc-name{display:none}
     .layer-slot .layer-ico svg{width:18px;height:18px;flex:0 0 auto}
     .layer-slot .layer-ico.layer-solo,.layer-slot .layer-solo{width:19px;height:19px;min-width:0;min-height:0}
   }  /* ===== Pannello informativo SEO "Cos'è uno stage plot" (overlay, non tocca il grid) ===== */
-  #learn{position:fixed;inset:0;z-index:70;background:rgba(17,24,39,.55);display:none;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:24px 16px}
+  #learn{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:70;background:rgba(17,24,39,.55);display:none;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:24px 16px}
   #learn.open{display:block}
   .learn-card{max-width:760px;margin:0 auto;background:var(--surface);color:var(--text);border-radius:16px;padding:30px clamp(20px,4vw,44px) 40px;box-shadow:var(--elev-4);line-height:1.6}
   .learn-card .learn-close{float:right;border:none;background:var(--n-100);border-radius:999px;width:34px;height:34px;font-size:17px;cursor:pointer;color:var(--n-700)}
@@ -2596,11 +2643,11 @@ body.viewmode #viewBar {
   display: flex; align-items: center; gap: 12px;
   padding: 8px 14px; background: #111827; color: #fff; font-size: 14px;
 }
-body.viewmode main { position: fixed; inset: 44px 0 0 0; }
+body.viewmode main { position: fixed; top:44px;right:0;bottom:0;left:0;inset: 44px 0 0 0; }
 /* Link fisso (25/11/2026): fascia sotto la barra del lettore quando esiste una versione più recente. Solo l'avviso, mai il contenuto. */
 #viewPiuRecente{position:fixed;top:44px;left:0;right:0;z-index:49;padding:7px 14px;background:#fef3c7;color:#78350f;border-bottom:1px solid #fcd34d;font-size:13px;line-height:1.35;font-family:var(--font-ui)}
 #viewPiuRecente[hidden]{display:none}
-body.view-piu.viewmode main{inset:calc(44px + var(--piu-h,0px)) 0 0 0}
+body.view-piu.viewmode main{top:calc(44px + var(--piu-h,0px));right:0;bottom:0;left:0;inset:calc(44px + var(--piu-h,0px)) 0 0 0}
 
 
 /* Documento condiviso non arrivato: al posto del disegno, non sopra. Finché il palco resta visibile
@@ -2617,7 +2664,7 @@ body.view-failed #mActions,
 body.view-failed #mPeek,
 body.view-failed > footer { display: none !important; }
 #viewFail {
-  position: fixed; inset: 44px 0 0 0; z-index: 60;
+  position: fixed; top:44px;right:0;bottom:0;left:0;inset: 44px 0 0 0; z-index: 60;
   display: flex; align-items: center; justify-content: center;
   padding: 24px; background: var(--bg); overflow: auto;
 }
@@ -2672,7 +2719,10 @@ body.miczone-lock #layMicZones{ pointer-events:none; }
 #lockBar[hidden] { display: none; }
 /* 17/12 (Simone, iPhone): la barra sta SOPRA il pannello dell'editor (mPeek z 31) ma SOTTO ogni finestra (.modal 50, «I tuoi progetti» 200, channel list 300)
    e sparisce mentre «I tuoi progetti» è aperta: a 211 copriva il menu «⋯» e le righe. */
-body:has(#cloudModal[style*="flex"]) #lockBar, body.cl-open #lockBar { display: none; }
+body:has(#cloudModal[style*="flex"]) #lockBar { display: none; }
+/* A6-05 (23/12/2026): senza :has() (Firefox < 121, Safari < 15.4, Chrome < 105) un selettore sconosciuto invalida TUTTA la regola, anche il selettore buono:
+   per questo le due regole sono separate. body.cloud-aperto la mette onOpen/onClose delle finestre; body.cl-open è la channel list a schermo intero. */
+body.cl-open #lockBar, body.cloud-aperto #lockBar { display: none; }
 #lockBar svg { width: 15px; height: 15px; flex: 0 0 auto; }
 #lockBar .lb-msg { display: inline-flex; align-items: center; white-space: nowrap; }
 #lockBar b { font-weight: 700; margin-right: .3em; }   /* 17/12: nel flex lo spazio fra «bloccato» e «—» spariva */
@@ -2784,7 +2834,7 @@ body.consult-viewer #viewToggle{ display:inline-flex; gap:4px; margin-left:12px;
 #viewToggle button.vt-on{ background:#fff; color:#111827; border-color:#fff; }
 /* toggle su "Channel list": nascondi il canvas, mostra la channel list a piena pagina */
 body.viewmode.consult-viewer.cl-view main{ display:none; }
-body.viewmode.consult-viewer.cl-view #props{ display:block !important; position:fixed; inset:44px 0 0 0; overflow-y:auto; padding:16px 16px 40px; z-index:20; background:var(--surface); }
+body.viewmode.consult-viewer.cl-view #props{ display:block !important; position:fixed; top:44px;right:0;bottom:0;left:0;inset:44px 0 0 0; overflow-y:auto; padding:16px 16px 40px; z-index:20; background:var(--surface); }
 body.viewmode.consult-viewer.cl-view #props #chanlist{ display:block; max-width:900px; margin:0 auto; border:0; padding-top:0; }
 /* T2 — foglio Rider tecnico (documento: sezioni derivate + testo editabile) */
 .pdf-rider-sheet .pdf-rider-sec{ padding:9px 14px; border-top:1px solid #eef1f4; }
@@ -2805,9 +2855,14 @@ body.viewmode.consult-viewer.cl-view #props #chanlist{ display:block; max-width:
 #variantMenu .mi:disabled,#variantMenu .mi[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
 /* Versione chiusa (Inviata / Approvata / Superata): la scena si guarda e si ristampa, non si tocca. Il banner sta sopra il palco, senza spostare niente. */
 #verBanner{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:30;box-sizing:border-box;max-width:min(94%,760px);display:flex;align-items:center;gap:10px;flex-wrap:wrap;
-  padding:7px 12px;border:1px solid #d97706;border-radius:10px;background:color-mix(in srgb,#d97706 13%,var(--surface));color:var(--text);font-size:13px;line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+  padding:7px 12px;border:1px solid #d97706;border-radius:10px;background:var(--surface);color:var(--text);font-size:13px;line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 #verBanner[hidden]{display:none}
-#verBanner[data-stato="superato"]{border-color:#94a3b8;background:color-mix(in srgb,#94a3b8 12%,var(--surface))}   /* L2b: Superata = grigio quieto, non arancione */
+#verBanner[data-stato="superato"]{border-color:#94a3b8}
+/* A6-04 (23/12/2026): color-mix() sta in @supports. Un ripiego scritto PRIMA non basta: una dichiarazione che contiene var() è valida al parsing e, se il browser non conosce color-mix(), diventa «unset» (sfondo trasparente) senza ripiegare sulla riga prima. Safari < 16.2, Chrome < 111, Firefox < 113 restano con lo sfondo pieno (var(--surface)). */
+@supports (background:color-mix(in srgb,#000 50%,#fff)){
+  #verBanner{background:color-mix(in srgb,#d97706 13%,var(--surface))}
+  #verBanner[data-stato="superato"]{background:color-mix(in srgb,#94a3b8 12%,var(--surface))}
+}   /* L2b: Superata = grigio quieto, non arancione */
 #verBanner[data-stato="superato"] .vb-dot{background:#94a3b8}
 #verBanner .vb-dot{width:9px;height:9px;border-radius:50%;background:#d97706;flex:0 0 auto}
 #verBanner .vb-testo{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1 1 220px}
@@ -2834,7 +2889,7 @@ body.ver-chiusa .rot-handle,body.ver-chiusa .rs-handle,body.ver-chiusa .mz-vtx,b
 .var-menu .mi-danger{color:var(--danger)}
 .var-menu .mi[hidden]{display:none}
 /* «Cosa cambia rispetto a…» (19/10/2026): finestra con l'elenco delle differenze fra due varianti; a tutta larghezza sul telefono */
-#varDiffModal{position:fixed;inset:0;z-index:320;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:18px}
+#varDiffModal{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:320;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:18px}
 #varDiffModal .cfr-box{background:var(--surface);color:var(--text);border-radius:var(--r-xl);width:100%;max-width:560px;max-height:min(86vh,720px);display:flex;flex-direction:column;box-shadow:var(--elev-4);font-family:var(--font-ui);overflow:hidden}
 #varDiffModal .cfr-testa{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 18px 6px}
 #varDiffModal h3{margin:0;font-size:18px}
@@ -2861,7 +2916,7 @@ body.ver-chiusa .rot-handle,body.ver-chiusa .rs-handle,body.ver-chiusa .mz-vtx,b
 /* T3 — liste tecniche nel link condiviso normale: tab su una lista → nascondi il canvas, mostra le tabelle a piena pagina */
 #viewLists{ display:none; }
 body.viewmode.lists-view main{ display:none; }
-body.viewmode.lists-view #viewLists{ display:block; position:fixed; inset:44px 0 0 0; overflow-y:auto; padding:20px 16px 48px; z-index:20; background:var(--surface); }
+body.viewmode.lists-view #viewLists{ display:block; position:fixed; top:44px;right:0;bottom:0;left:0;inset:44px 0 0 0; overflow-y:auto; padding:20px 16px 48px; z-index:20; background:var(--surface); }
 body.viewmode.lists-view #viewLists .pdf-list-sheet{ max-width:900px; margin:0 auto; }
 body.viewmode.lists-view #viewLists .pdf-list-tbl{ max-height:none; overflow:visible; }
 /* sola lettura: sezioni sempre aperte, controlli editor nascosti */
@@ -2939,9 +2994,9 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
   font-size:11px;padding:4px 9px;cursor:pointer;min-height:28px}
 #fbBox .fb-shot .via:hover{border-color:#dc2626;color:#dc2626}
 /* il ritaglio sta sopra tutto, anche sopra il box del feedback (z-index 900) */
-#fbCrop{position:fixed;inset:0;z-index:1400;background:#0f172a}
+#fbCrop{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:1400;background:#0f172a}
 #fbCrop[hidden]{display:none}
-#fbCrop canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;cursor:crosshair;touch-action:none}
+#fbCrop canvas{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;width:100%;height:100%;object-fit:contain;cursor:crosshair;touch-action:none}
 /* Il rettangolo è un buco: NON si dipinge sopra, e a oscurare tutto il resto è la sua ombra
    enorme verso l'esterno. Un velo steso su tutto scurirebbe anche il dentro, che è esattamente
    la parte che si sta guardando. */
@@ -3250,7 +3305,7 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
   body.dark #venueCalibPop{background:#1b2327;border-color:#314046}
   .venue-calib-elastic{stroke:#3b82f6;stroke-dasharray:6 4;fill:none}
   /* drop della planimetria sul foglio (UX C) */
-  main.venue-dropping::after{content:"Rilascia qui la planimetria";position:absolute;inset:14px;border:2.5px dashed var(--accent);border-radius:14px;background:rgba(13,148,136,.07);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:var(--accent);z-index:40;pointer-events:none}
+  main.venue-dropping::after{content:"Rilascia qui la planimetria";position:absolute;top:14px;right:14px;bottom:14px;left:14px;inset:14px;border:2.5px dashed var(--accent);border-radius:14px;background:rgba(13,148,136,.07);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:var(--accent);z-index:40;pointer-events:none}
 
 
 /* SEO-08 — robustezza anti-overflow della welcome card su schermi stretti (<~400px). Non-regressivo: agisce solo quando il contenuto starebbe per sforare il contenitore, invisibile altrimenti. Verifica finale su device reale. */
@@ -3262,7 +3317,7 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
    Quando un'azione non può riuscire perché sul palco manca un elemento, l'app non risponde con un
    toast muto ("Tutto già collegato") ma con questa finestra: dice cosa serve e lo aggiunge.
    Design system: superficie/bordi/ombre dai token, bottoni .btn/.btn.primary condivisi. */
-.guide-ov{position:fixed;inset:0;z-index:330;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px}
+.guide-ov{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:330;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px}
 /* max-height + scroll: finche' queste finestre dicevano due righe («manca la stage box») non
    serviva. Dal 02/09 ci passa anche la RISPOSTA a una segnalazione, che e' un testo vero: misurata
    a 529 px, su un telefono piccolo (~550 px utili) i due bottoni finivano FUORI dallo schermo — e
@@ -3975,7 +4030,7 @@ body:not(.f-esporta) #pdfTeatroBox{display:none !important}
 .cloudThumb.vuota{background:var(--surface-raised);cursor:default;border-style:dashed}
 .cloudThumb.vuota span{font-size:9px;line-height:1.15;color:var(--text-3);text-align:center;padding:2px}
 .cloudThumb:focus-visible{outline:2px solid var(--focus-ring,var(--accent));outline-offset:2px}
-#cloudPrev{position:fixed;inset:0;z-index:210;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px}
+#cloudPrev{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:210;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px}
 #cloudPrev[hidden]{display:none}
 #cloudPrev .cp-box{background:var(--surface);color:var(--text);width:100%;max-width:920px;height:min(720px,90vh);   /* dimensione FISSA (26/09, Simone): passando da un progetto all'altro i pulsanti restano allo stesso posto */
   display:flex;flex-direction:column;border-radius:var(--r-xl);box-shadow:var(--elev-4);padding:16px;font-family:var(--font-ui)}
@@ -4160,7 +4215,7 @@ body.dark #custBar{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 #custBar .cb-snap #custPassoLbl{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
 /* «Aggancio» come interruttore a icona (calamita): acceso = pieno, come lo strumento scelto */
 #custBar .cb-ico{position:relative;display:inline-flex;flex:none;cursor:pointer}
-#custBar .cb-ico input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+#custBar .cb-ico input{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 #custBar .cb-ico-v{display:inline-flex;align-items:center;justify-content:center;width:32px;height:30px;border-radius:var(--r-sm);
   background:var(--surface-raised);color:var(--text-2)}
 #custBar .cb-ico:hover .cb-ico-v{color:var(--text)}
@@ -4428,6 +4483,7 @@ body.dark .cfm-ico.neutro{background:#12333a;color:#7dd3c8}
 }
 @media (max-width:880px){
   body:has(.modal:not([hidden])) #cloudToast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}
+  body.modal-aperta #cloudToast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}   /* A6-05: ripiego senza :has() (classe messa da onOpen/onClose) */
 }
 
 /* L0.2 · Produzione di questo progetto (16/11/2026): sezione chiusa di serie nella finestra Produzione */
@@ -4665,7 +4721,8 @@ body.cb-ro #props #cambiSec .sc-add{display:none}
 body.cb-ro .cb-row input{opacity:.8}
 /* Il palco «dopo il cambio N»: lo stesso palco temporaneo di «Crea elemento», ma col palco vero. Banner in alto, sul palco, come quello delle versioni chiuse. */
 #cambioBanner{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:32;box-sizing:border-box;max-width:min(94%,760px);display:flex;align-items:center;gap:10px;flex-wrap:wrap;
-  padding:7px 12px;border:1px solid var(--accent);border-radius:10px;background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--text);font-size:13px;line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.14)}
+  padding:7px 12px;border:1px solid var(--accent);border-radius:10px;background:var(--surface);color:var(--text);font-size:13px;line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.14)}
+@supports (background:color-mix(in srgb,#000 50%,#fff)){ #cambioBanner{background:color-mix(in srgb,var(--accent) 12%,var(--surface))} }   /* A6-04: vedi #verBanner */
 #cambioBanner[hidden]{display:none}
 #cambioBanner .vb-dot{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:0 0 auto}
 #cambioBanner .vb-testo{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1 1 220px}
@@ -5160,7 +5217,7 @@ header.bar-compatta .alt-btn{padding:0 8px;gap:5px}
 .alt-arr{color:var(--n-400);flex:0 0 auto}
 .mi-act{color:var(--accent-strong);font-weight:600}
 /* finestra */
-#altWin{position:fixed;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px}
+#altWin{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px}
 .alt-box{background:var(--surface);color:var(--text);border-radius:var(--r-xl);width:100%;max-width:820px;height:min(620px,92vh);display:flex;flex-direction:column;box-shadow:var(--elev-4);font-family:var(--font-ui);overflow:hidden}
 .alt-tit{display:flex;align-items:center;gap:8px;padding:14px 16px 10px;font-weight:700;font-size:15px;min-width:0}
 .alt-tit>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -5247,11 +5304,11 @@ input[type="checkbox"].cloudSelCb::after,.cloudSelBlocc input[type="checkbox"]::
    aspetto piccolo e pulito. Stessa soglia dei bersagli del sito: telefono stretto o puntatore grosso. */
 @media (max-width:600px), (pointer:coarse){
   .cloudClose{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;margin:-12px -13px -12px auto}
-  .cloudSignout::after{content:"";position:absolute;inset:-9px -4px}
+  .cloudSignout::after{content:"";position:absolute;top:-9px;right:-4px;bottom:-9px;left:-4px;inset:-9px -4px}
   .cloudFiltri{row-gap:10px}   /* le aree di tocco delle pillole (±5 px) non si sovrappongono fra le righe */
   .cloudFiltro{min-height:36px}
   .cloudFiltro{position:relative}
-  .cloudFiltro::after{content:"";position:absolute;inset:-5px 0}
+  .cloudFiltro::after{content:"";position:absolute;top:-5px;right:0;bottom:-5px;left:0;inset:-5px 0}
   .cloudCerca{min-height:44px}
   .cloudSelBtn{min-height:44px;display:inline-flex;align-items:center;margin:-4px 0}
   .ogrid label{min-height:44px}
@@ -6147,6 +6204,14 @@ button.wl-skip{background:none;border:0;padding-left:0;padding-right:0}   /* era
     <div id="pScalaRealeWrap" style="display:none;margin-top:6px">
       <div class="lbl-note" id="pScalaRealeTxt" style="font-size:11px;margin:0 0 4px"></div>
       <button type="button" class="adv-btn" id="bScalaReale">Lunghezza reale</button>
+    </div>
+    <!-- 22/12/2026: scala = icona di lato, gradini (automatico o 1-8), larghezza con scelte rapide e riga di riepilogo. Scrivono `ng` e `w` (e la lunghezza): nessun progetto salvato ha `ng`. -->
+    <div id="pScalaWrap" style="display:none;margin-top:6px">
+      <div class="lbl-note" style="font-size:11px;margin:0 0 3px"><label for="pScalaNg" data-t="scala.gradini_lbl">Gradini</label></div>
+      <select id="pScalaNg" aria-label="Numero di gradini della scala" data-t-aria-label="scala.gradini_aria"></select>
+      <div class="lbl-note" style="font-size:11px;margin:6px 0 3px" data-t="scala.largh_lbl">Larghezza (cm)</div>
+      <div class="seg" id="pScalaRap" role="group" aria-label="Larghezza della scala in centimetri" data-t-aria-label="scala.largh_aria"></div>
+      <div class="lbl-note" id="pScalaRiep" style="font-size:11px;margin:6px 0 0" aria-live="polite"></div>
     </div>
     <!-- 15/11/2026 (S22): pedana la cui misura si conferma al sopralluogo → bordo tratteggiato e «da confermare» accanto alla quota -->
     <div id="pPedConfWrap" style="display:none;margin-top:6px"><label class="chk"><input type="checkbox" id="pPedConf"> Misura da confermare</label><div class="lbl-note" style="font-size:11px;margin:3px 0 0">Si rileva al sopralluogo: bordo tratteggiato e «da confermare» accanto alla quota.</div></div>
@@ -8242,7 +8307,7 @@ button.wl-skip{background:none;border:0;padding-left:0;padding-right:0}   /* era
   </div>
 </div>
 
-<div id="cloudModal" style="position:fixed;inset:0;z-index:200;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:18px">
+<div id="cloudModal" style="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:200;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:18px">
   <div style="background:var(--surface);color:var(--text);max-width:520px;width:100%;max-height:88vh;overflow:auto;border-radius:var(--r-xl);box-shadow:var(--elev-4);font-family:var(--font-ui)">
     <div style="display:flex;align-items:center;gap:9px;padding:15px 18px;border-bottom:1px solid var(--border)">
       <span style="color:var(--accent);display:inline-flex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px"><path d="M17.5 19a4.5 4.5 0 0 0 .3-9 6 6 0 0 0-11.6 1.6A4 4 0 0 0 6.5 19z"/></svg></span>

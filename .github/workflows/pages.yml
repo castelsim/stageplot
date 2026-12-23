@@ -83,6 +83,12 @@ jobs:
         run: node --test orchestre/test/*.test.mjs
       - name: Lint Orchestre
         run: deno lint orchestre/src
+      - name: Minifica app.js (solo spazi e commenti) e prova che l'app minificata parte e dà gli stessi risultati
+        # L7.4 (23/12/2026): in deploy app.js pesa 0,95 MB gzip invece di 1,58. Il file del repo resta com'è (i test ne leggono il testo);
+        # esbuild è a versione e hash fissati (scripts/esbuild-deploy/package-lock.json). Questa prova gira anche sulle PR.
+        run: |
+          scripts/minifica-app.sh "$RUNNER_TEMP/app-min"
+          node test/minificato.test.mjs "$RUNNER_TEMP/app-min/app.js"
       - name: Prepara la cartella pubblica (allowlist)
         run: |
           mkdir -p _site
@@ -95,6 +101,10 @@ jobs:
             apple-touch-icon.png icon-192.png icon-512.png logo-512.png preview.png \
             accedi alternative biglietteria consulenza guida i i18n img inventario oauth orchestre privacy produzione professionisti programma richiesta rider-tecnico-completo stage-plot termini vendor voce workshop \
             ./_site/
+      - name: Pubblica app.js minificato (gli stessi byte provati sopra) con la source map, e riprovalo nella cartella pubblica
+        run: |
+          cp "$RUNNER_TEMP/app-min/app.js" "$RUNNER_TEMP/app-min/app.js.map" _site/
+          node test/minificato.test.mjs _site/app.js
       - name: Timbra il build ID (SHA del commit) negli asset pubblicati (audit L-03)
         # il placeholder sta nella shell dell'editor (app/index.html), non nella landing
         run: sed -i "s/__BUILD_SHA_PLACEHOLDER__/${GITHUB_SHA:0:7}/g" _site/app/index.html
