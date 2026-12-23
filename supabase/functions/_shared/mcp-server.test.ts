@@ -169,6 +169,22 @@ Deno.test("il database rifiuta la chiave → 401; limite di frequenza → 429 co
   await r2.body?.cancel();
 });
 
+Deno.test("U1 (0107): `sessione_chiusa` dalle RPC dell'utente → 401 con la sfida OAuth (il client rifà il collegamento), mai un 200 con il solo messaggio", async () => {
+  const sessioneChiusa = { ok: false, errore: "sessione_chiusa" } as unknown as EsitoRpc;
+  const a = finto(sessioneChiusa);
+  const r1 = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" })), a.deps);
+  assertEquals(r1.status, 401);
+  assertEquals(r1.headers.get("www-authenticate"), 'Bearer error="invalid_token"');   // con la chiave `spk_` la sfida non avvia l'OAuth
+  await r1.body?.cancel();
+  const l = fintoLettura({ ok: false, errore: "sessione_chiusa" } as unknown as EsitoElenco, { ok: false, errore: "sessione_chiusa" } as unknown as EsitoLeggi);
+  const r2 = await gestisciMcp(post(chiama("elenco_progetti", {})), l.deps);
+  assertEquals(r2.status, 401, "elenco");
+  await r2.body?.cancel();
+  const r3 = await gestisciMcp(post(chiama("leggi_progetto", { id: ID })), l.deps);
+  assertEquals(r3.status, 401, "leggi");
+  await r3.body?.cancel();
+});
+
 // ─────────────────────────────────────────────────────────────────────────────────────────── strumenti
 Deno.test("tipi_elemento: elenco completo e ricerca; le chiavi sono quelle del catalogo", async () => {
   const { deps } = finto();

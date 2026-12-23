@@ -305,6 +305,20 @@ Deno.test("JWKS non raggiungibile: 503 con Retry-After (non 401: il token potreb
   assertEquals(r.headers.get("retry-after"), "5");
   assert(log.length === 1 && !log[0].includes("rete"));
 });
+Deno.test("U1 (0107): con il TOKEN, `sessione_chiusa` dalle tre RPC → 401 con la sfida OAuth completa (resource_metadata); che non scriva nulla lo prova rls-difese-oauth", async () => {
+  const c = ambiente({ esito: { ok: false, errore: "sessione_chiusa" } });
+  const r = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" }), await token()), c.deps);
+  assertEquals(r.status, 401, "crea");
+  assertEquals(r.headers.get("www-authenticate"), SFIDA_401_TOKEN, "crea");
+  await r.body?.cancel();
+  for (const nome of ["elenco_progetti", "leggi_progetto"] as const) {
+    const chiave = nome === "elenco_progetti" ? "elenco" : "leggi";
+    const r2 = await gestisciMcp(post(chiama(nome, nome === "leggi_progetto" ? { id: ID } : {}), await token()), ambiente({ [chiave]: { ok: false, errore: "sessione_chiusa" } }).deps);
+    assertEquals(r2.status, 401, nome);
+    assertEquals(r2.headers.get("www-authenticate"), SFIDA_401_TOKEN, nome);
+    await r2.body?.cancel();
+  }
+});
 Deno.test("token rifiutato dall'API del database (JWT scaduto lì): 401, non un errore del servizio", async () => {
   const { deps } = ambiente({ esito: { ok: false, errore: "chiave_non_valida" } });
   const r = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" }), await token()), deps);

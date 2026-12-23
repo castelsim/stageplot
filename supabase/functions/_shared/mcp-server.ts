@@ -120,6 +120,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** L'esito di una RPC dell'agente che non è andata: i due errori della chiave fanno scattare 401/429 in `gestisciMcp`. */
 function erroreRpc(r: { ok?: boolean; errore?: string } | null | undefined, segnali: { rifiutata: boolean; troppe: boolean }, predefinito: string, accesso: Accesso) {
   if (r?.errore === "chiave_non_valida") { segnali.rifiutata = true; return errore(accesso.tipo === "chiave" ? "Invalid, expired or revoked key." : "Access is invalid or expired: reconnect to stageplot.it."); }
+  // U1 (0107): the OAuth session was closed (revoked from "Connected apps") → 401 with the challenge, so the client reconnects
+  if (r?.errore === "sessione_chiusa") { segnali.rifiutata = true; return errore("Connection revoked or expired: reconnect stageplot.it."); }
   if (r?.errore === "troppe_richieste") { segnali.troppe = true; return errore("Too many requests: try again in a minute."); }
   if (r?.errore === "non_trovato") return errore("Project not found (it does not exist, it is in the Trash or it does not belong to your account).");
   return errore(predefinito);
@@ -272,7 +274,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
           : "Open the link with your stageplot.it account: the project is under \"My projects\".",
       });
     }
-    if (r?.errore === "chiave_non_valida" || r?.errore === "troppe_richieste") return erroreRpc(r, segnali, "", accesso);
+    if (r?.errore === "chiave_non_valida" || r?.errore === "sessione_chiusa" || r?.errore === "troppe_richieste") return erroreRpc(r, segnali, "", accesso);
     return errore(MESSAGGI_RPC[r?.errore ?? ""] ?? "The project was not created.");
   });
 
