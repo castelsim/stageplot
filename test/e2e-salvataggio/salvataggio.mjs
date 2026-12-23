@@ -1,6 +1,6 @@
 /* Banco di prova nel browser del SALVATAGGIO (20/12/2026, lotto «salvataggio A1»), FUORI dalla CI come gli altri e2e-*.
    Due schede (o due dispositivi) contro un cloud FINTO condiviso (cloud-finto.mjs): nessuna rete, nessun dato vero.
-   Uso:  node test/e2e-salvataggio/salvataggio.mjs [scenario...]      (scenari: a101 a101d a101e a102 a103 a104 conflitto salvaleggero vecchioslot cambiataricarica cambiatavecchioslot toltaricarica … quotaricarica conflittoricarica conflittoaltro conflittoquota linkaltro linkaltroprotegge riprendioffline riprenditolta linklocale dueconflitti puntiprotetti)
+   Uso:  node test/e2e-salvataggio/salvataggio.mjs [scenario...]      (scenari: a101 a101d a101e a102 a103 a104 conflitto salvaleggero vecchioslot cambiataricarica cambiatavecchioslot toltaricarica … quotaricarica conflittoricarica conflittoaltro conflittoquota linkaltro linkaltroprotegge riprendioffline riprenditolta linklocale dueconflitti stessascheda puntiprotetti)
          SP_ROOT=<albero da provare> PW_BROWSER=chromium|webkit  node test/e2e-salvataggio/salvataggio.mjs
    Playwright viene da STAGEPLOT/review (REVIEW_DIR). Esce con codice 1 se un controllo fallisce. */
 import { createRequire } from "node:module";
@@ -682,6 +682,37 @@ scenari.dueconflitti = async () => {
   await D.evaluate(() => document.getElementById("recuperoNo").click()); await dorme(500);
   await ricarica(D, db); await dorme(1500);
   ok(await offertaVisibile(D), "dopo «Non ora» sul primo, al ricarico si propone anche l'altro lavoro");
+  ok(D.__err.length === 0, "nessun errore JS (" + D.__err.join(" | ").slice(0, 120) + ")");
+  await ctx.close();
+};
+/* (3c) la STESSA scheda in conflitto esce due volte («Lasciare il sito?» → Resta → altro lavoro → esce): un punto solo, il più recente. Prima della
+   correzione (rilettura #386) restava anche il vecchio: dopo «Riprendi» del nuovo veniva riproposto e, ripreso, riportava online lo stato vecchio. */
+scenari.stessascheda = async () => {
+  console.log("STESSA-SCHEDA: prima uscita annullata («Resta»), poi lavoro in più e uscita vera");
+  const db = new Db(); db.seed("Prova", 1); secondo(db); const ctx = await contesto(db);
+  const A = await scheda(ctx, "A"); db.offline.add("A");
+  await aggiungi(A, 2); await dorme(1500);
+  const B = await ctx.newPage(); await B.addInitScript(() => { window.__scheda = "B"; }); await B.goto("https://stageplot.it/app/?p=" + PID2, { waitUntil: "load" });
+  await B.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(800);
+  await B.evaluate(() => { addItem("wedge", { x: 800, y: 500 }); }); await B.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1500);
+  ok(await A.evaluate(() => !!window.__localConflict), "A è in conflitto");
+  await aggiungi(A, 1); await dorme(500);
+  let dialoghi = 0; A.on("dialog", (d) => { dialoghi++; d.dismiss().catch(() => {}); });
+  await A.close({ runBeforeUnload: true }); await dorme(1500);
+  ok(!A.isClosed() && dialoghi >= 1, "il browser ha chiesto «Lasciare il sito?» e l'utente è rimasto (" + dialoghi + ")");
+  await aggiungi(A, 3); await dorme(500); const n2 = await A.evaluate(() => state.items.length);
+  await B.close(); A.removeAllListeners("dialog"); A.on("dialog", (d) => d.accept().catch(() => {}));
+  await A.goto("about:blank"); await dorme(800);
+  const D = await ctx.newPage(); D.__err = []; D.on("pageerror", (e) => D.__err.push(e.message)); await D.addInitScript(() => { window.__scheda = "D"; });
+  db.offline.delete("A"); await ricarica(D, db); await dorme(1500);
+  const punti = await puntoUscita(D);
+  ok(punti.length === 1 && punti[0].n === n2, "un punto solo, con l'ultimo lavoro della scheda (" + JSON.stringify(punti) + ", atteso " + n2 + ")");
+  ok(await offertaVisibile(D), "la proposta compare");
+  await D.evaluate(() => document.getElementById("recuperoSi").click()); await rispondi(D, "ok", 8000).catch(() => null); await dorme(1500);
+  await D.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1500);
+  ok(db.nItems() === n2, "il lavoro più recente è online (" + db.nItems() + "/" + n2 + ")");
+  await ricarica(D, db); await dorme(1500);
+  ok(!(await offertaVisibile(D)), "al ricarico non si ripropone niente (" + JSON.stringify(await puntoUscita(D)) + ")");
   ok(D.__err.length === 0, "nessun errore JS (" + D.__err.join(" | ").slice(0, 120) + ")");
   await ctx.close();
 };

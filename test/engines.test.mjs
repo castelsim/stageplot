@@ -49493,7 +49493,7 @@ const provaVersione5 = (App) => conStub(App, () => {
 });
 /* Lavoro solo in RAM dopo un conflitto tra schede: all'uscita un punto «conflitto», al ritorno la proposta di riprenderlo (22/12/2026) */
 const provaRecuperoConflitto = (App) => {
-  const old = { st: App.localStorage, cl: App.__cloud, doc: App.document, conf: App.__localConflict, un: App.__localStorageUnavailable };
+  const old = { st: App.localStorage, cl: App.__cloud, doc: App.document, conf: App.__localConflict, un: App.__localStorageUnavailable, sc: App.recuperoScheda };
   const before = App.docToJSON(), store = new Map();
   try {
     App.localStorage = { getItem: (k) => store.has(k) ? store.get(k) : null, setItem: (k, v) => { store.set(k, v); }, removeItem: (k) => store.delete(k) };
@@ -49506,11 +49506,13 @@ const provaRecuperoConflitto = (App) => {
     App.state.titolo = "Lavoro dopo il conflitto";
     eq(App.recuperoConflittoSalva(), true, "in conflitto: punto scritto");
     App.state.titolo = "Lavoro dopo il conflitto, ancora";
+    App.recuperoScheda = "un-altra-scheda";   /* il punto viene da un'ALTRA scheda (un altro caricamento della pagina) */
     eq(App.recuperoConflittoSalva(), true, "una seconda uscita, con lavoro DIVERSO (un'altra scheda in conflitto)");
     let vs = App.loadVersions();
     eq(vs.length, 2, "due punti: il secondo NON cancella il primo, che non è mai stato proposto (rilettura #380, seguito 3)"); eq([vs[0].tipo, vs[0].name], ["conflitto", App.RECUPERO_NOME]);
     ok(vs[0].data.includes("ancora") && !vs[1].data.includes("ancora") && vs[1].data.includes("Lavoro dopo il conflitto"), "il più recente davanti, e dietro il lavoro dell'altra scheda"); eq([vs[0].uscita, vs[1].uscita], [true, true], "i punti dell'uscita sono marcati");
-    eq(App.recuperoConflittoSalva(), true, "una terza uscita con lo STESSO contenuto della seconda (la stessa scheda, nessun lavoro in più)");
+    App.recuperoScheda = "terza-scheda";   /* da un'altra scheda ancora: solo il contenuto uguale può toglierlo (la stessa scheda lo toglierebbe comunque) */
+    eq(App.recuperoConflittoSalva(), true, "una terza uscita con lo STESSO contenuto della seconda (nessun lavoro in più)");
     eq(App.loadVersions().length, 2, "lo stesso contenuto sostituisce, non si accumula");
     eq(App.saveVersion("Punto a mano", true), true); eq(App.loadVersions().map((v) => v.tipo || ""), ["", "conflitto", "conflitto"], "un punto fatto a mano, più recente, sta davanti");
     /* il punto che markLocalConflict scrive all'INIZIO del conflitto (scheda ancora viva): stesso tipo, nessun marcatore d'uscita (rilettura #369) */
@@ -49529,22 +49531,50 @@ const provaRecuperoConflitto = (App) => {
     eq(App.loadVersions().filter((v) => v.uscita === true).length, 1, "i due punti già proposti si tolgono (nessun lavoro da perdere), resta il nuovo");
     App.__localConflict = false;
   } finally {
-    App.localStorage = old.st; App.__cloud = old.cl; App.document = old.doc; App.__localConflict = old.conf; App.__localStorageUnavailable = old.un;
+    App.localStorage = old.st; App.__cloud = old.cl; App.document = old.doc; App.__localConflict = old.conf; App.__localStorageUnavailable = old.un; App.recuperoScheda = old.sc;
     App.loadDoc(JSON.parse(before));
   }
 };
 t("Ricaricamento dopo conflitto tra schede: il lavoro solo in RAM si salva come punto e si propone di riprenderlo; mutazioni rosse", () => {
   provaRecuperoConflitto(A);
   throws(() => provaRecuperoConflitto(mutata("if(!window.__localConflict || paloTemporaneoAttivo()) return false;", "if(paloTemporaneoAttivo()) return false;")), undefined);
-  throws(() => provaRecuperoConflitto(mutata("return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati);", "return true;")), undefined);
-  throws(() => provaRecuperoConflitto(mutata("return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati);", "return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME);")), undefined);   /* come prima di #380: la seconda uscita cancella la prima */
-  throws(() => provaRecuperoConflitto(mutata("(v.uscita===true && v.offerto!==true && v.data!==nuovoDati)", "(v.uscita===true && v.offerto!==true)")), undefined);   /* lo stesso contenuto si accumula */
-  throws(() => provaRecuperoConflitto(mutata("(v.uscita===true && v.offerto!==true && v.data!==nuovoDati)", "(v.uscita===true && v.data!==nuovoDati)")), undefined);   /* i punti già proposti restano per sempre */
+  throws(() => provaRecuperoConflitto(mutata("return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda);", "return true;")), undefined);
+  throws(() => provaRecuperoConflitto(mutata("return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda);", "return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME);")), undefined);   /* come prima di #380: la seconda uscita cancella la prima */
+  throws(() => provaRecuperoConflitto(mutata("(v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda)", "(v.uscita===true && v.offerto!==true && v.scheda!==recuperoScheda)")), undefined);   /* lo stesso contenuto si accumula */
+  throws(() => provaRecuperoConflitto(mutata("(v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda)", "(v.uscita===true && v.data!==nuovoDati && v.scheda!==recuperoScheda)")), undefined);   /* i punti già proposti restano per sempre */
   throws(() => provaRecuperoConflitto(mutata("v.offerto===true || ", "")), undefined);
   /* (la mutazione su `v.tipo!=="conflitto"` non è più distinguibile: il marcatore `uscita` nasce solo sui punti «conflitto»; il controllo resta come difesa) */
   throws(() => provaRecuperoConflitto(mutata("v.uscita!==true || ", "")), undefined);
   throws(() => provaRecuperoConflitto(mutata("if(vs[0]) vs[0].uscita=true;", "")), undefined);
   reset();
+});
+/* La STESSA scheda in conflitto esce due volte («Lasciare il sito?» → Resta → altro lavoro → esce): il punto nuovo sostituisce il suo vecchio, che è lavoro
+   superato; tenuto, dopo «Riprendi» del nuovo veniva riproposto e riportava online lo stato vecchio (rilettura #386, provato nel browser) */
+const provaStessaScheda = (App) => {
+  const old = { st: App.localStorage, cl: App.__cloud, doc: App.document, conf: App.__localConflict, sc: App.recuperoScheda };
+  const before = App.docToJSON(), store = new Map();
+  try {
+    App.localStorage = { getItem: (k) => store.has(k) ? store.get(k) : null, setItem: (k, v) => { store.set(k, v); }, removeItem: (k) => store.delete(k) };
+    App.__cloud = { currentId: () => null, currentRev: () => null, user: () => null };
+    App.document = { body: { classList: { contains: () => false } }, getElementById: () => null };
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Altra scheda", items: [], inputs: [], outputs: [] });
+    App.__localConflict = true; App.recuperoScheda = "scheda-C"; eq(App.recuperoConflittoSalva(), true, "l'uscita di un'altra scheda, C");
+    App.recuperoScheda = "scheda-A"; App.state.titolo = "Lavoro di A"; eq(App.recuperoConflittoSalva(), true, "A esce, ma l'utente resta");
+    App.state.titolo = "Lavoro di A, con altro lavoro"; eq(App.recuperoConflittoSalva(), true, "A esce davvero");
+    const vs = App.loadVersions().filter((v) => v.uscita === true);
+    eq(vs.length, 2, "un punto per scheda: quello di C e l'ultimo di A");
+    ok(vs[0].data.includes("con altro lavoro") && vs[1].data.includes("Altra scheda"), "davanti l'ultimo lavoro di A, dietro quello di C");
+    eq([vs[0].scheda, vs[1].scheda], ["scheda-A", "scheda-C"], "ogni punto sa da quale scheda viene");
+  } finally {
+    App.localStorage = old.st; App.__cloud = old.cl; App.document = old.doc; App.__localConflict = old.conf; App.recuperoScheda = old.sc;
+    App.loadDoc(JSON.parse(before));
+  }
+};
+t("Conflitto tra schede · la stessa scheda che esce due volte lascia un punto solo, le schede diverse uno ciascuna; mutazioni rosse", () => {
+  provaStessaScheda(A);
+  throws(() => provaStessaScheda(mutata(" && v.scheda!==recuperoScheda); });", "); });")), undefined);
+  throws(() => provaStessaScheda(mutata("vs[0].scheda=recuperoScheda;", "")), undefined);
+  ok(typeof A.recuperoScheda === "string" && A.recuperoScheda.length > 6 && A.recuperoScheda !== loadApp().recuperoScheda, "un identificativo diverso a ogni caricamento");
 });
 /* Potatura dei punti di ripristino: i punti d'uscita non ancora proposti (lavoro che esiste solo lì) si tolgono per ultimi (rilettura #380, seguito 3) */
 const provaPotaturaProtetta = (App) => {
