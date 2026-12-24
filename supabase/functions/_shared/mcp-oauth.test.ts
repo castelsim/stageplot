@@ -204,7 +204,7 @@ Deno.test("token valido: tools/list mostra i 7 strumenti (O3: anche elenco e let
   const r = await gestisciMcp(post(lista, await token()), deps);
   assertEquals(r.status, 200);
   const nomi = (await leggi(r)).result.tools.map((t: { name: string }) => t.name).sort();
-  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "controlla_disposizione", "crea_progetto", "cronologia_scheda", "elenco_progetti", "esporta_scheda", "esporta_stageplot", "leggi_progetto", "leggi_scheda", "link_vivo", "prossimi_eventi", "ripristina_scheda", "tipi_elemento"]);
+  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "componi_formazione", "controlla_disposizione", "crea_progetto", "cronologia_scheda", "elenco_progetti", "esporta_scheda", "esporta_stageplot", "leggi_progetto", "leggi_scheda", "link_vivo", "prossimi_eventi", "ripristina_scheda", "tipi_elemento"]);
   assertEquals(chiamate.chiave, 0);
 });
 Deno.test("crea_progetto con token utente: passa il TOKEN alla RPC (l'account lo decide il database); il corpo non può indicare un altro account", async () => {
@@ -278,11 +278,11 @@ Deno.test("O3 D2: le descrizioni degli strumenti non parlano di «chiave persona
   const { deps } = ambiente();
   const tools = async (cred: string) => (await leggi(await gestisciMcp(post(lista, cred), deps))).result.tools as { name: string; description: string }[];
   for (const t of await tools(await token())) {
-    if (t.name === "tipi_elemento") continue;
+    if (t.name === "tipi_elemento" || t.name === "componi_formazione") continue;   /* non toccano l'account: nessun accesso da nominare */
     assert(!/chiave personale|spk_/i.test(t.description), t.name + ": " + t.description);
     assert(/stageplot\.it/.test(t.description), t.name);
   }
-  const conChiave = (await tools("spk_" + "ab12".repeat(16))).filter((t) => t.name !== "tipi_elemento");
+  const conChiave = (await tools("spk_" + "ab12".repeat(16))).filter((t) => t.name !== "tipi_elemento" && t.name !== "componi_formazione");
   assert(conChiave.every((t) => /personal key/.test(t.description)), "con la chiave le descrizioni restano com'erano");
 });
 Deno.test("sessione revocata (App collegate → Revoca): 401 subito, anche se il JWT non è ancora scaduto", async () => {
@@ -361,7 +361,7 @@ Deno.test("la chiave spk_ resta com'era: 7 strumenti, nessuna verifica del token
   const r = await gestisciMcp(post(lista, chiave), deps);
   assertEquals(r.status, 200);
   const nomi = (await leggi(r)).result.tools.map((t: { name: string }) => t.name).sort();
-  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "controlla_disposizione", "crea_progetto", "cronologia_scheda", "elenco_progetti", "esporta_scheda", "esporta_stageplot", "leggi_progetto", "leggi_scheda", "link_vivo", "prossimi_eventi", "ripristina_scheda", "tipi_elemento"]);
+  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "componi_formazione", "controlla_disposizione", "crea_progetto", "cronologia_scheda", "elenco_progetti", "esporta_scheda", "esporta_stageplot", "leggi_progetto", "leggi_scheda", "link_vivo", "prossimi_eventi", "ripristina_scheda", "tipi_elemento"]);
   assertEquals([chiamate.sessione, chiamate.abilitato], [0, 0]);
 });
 

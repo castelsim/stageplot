@@ -23,6 +23,7 @@ import { leggiCorpoLimitato } from "./corpo-limitato.ts";
 import { type EsitoCrea, type EsitoToken, FORMA_JWT, metadataRisorsa, PERCORSO_METADATA, SFIDA_401, SFIDA_401_CHIAVE, SFIDA_401_TOKEN } from "./mcp-oauth.ts";
 import { SCHEMI_USCITA } from "./mcp-schemi.ts";
 import { giornoOperativo, giornoSettimana, oraRoma, prossimaVoce, sommaGiorni, traGiorni } from "./mcp-eventi.ts";
+import { componiFormazione, PRESET_ID } from "./mcp-compositore.ts";
 import { CATALOGO, cercaTipi, costruisciDocumento, type Documento, LIMITI, linkProgetto, pulisciTesto } from "./mcp-documento.ts";
 import { type Conteggi, controlla, personeDi, type Controllo, type ElDoc, type InputControllo, NON_ANCORA_CONTROLLATO, sintesiPerDocumento, soloFormato } from "./mcp-controlli.ts";
 
@@ -265,6 +266,9 @@ const elemento = z.object({
   parti: z.record(z.string(), z.union([z.boolean(), z.number(), z.string()])).optional().describe("parts of multi-part types (drum kit \"batteria\": toms, floor, hihat, crash, ride, kick2…; timpani: count, layout): keys and values are listed by tipi_elemento"),
   intorno: z.array(z.union([z.number().int(), z.string().regex(/^i[0-9]{1,6}$/)])).optional().describe("only for miczone (microphone zone): the elements the zone must cover, described earlier in the same list. Each entry is either an index into the `elementi` array counted from 0, or an element id such as \"i1\", meaning the ids the server gives to THIS same list, the ones controlla_disposizione shows when you pass it: \"i1\" = the first element = index 0, as long as no DI box has been added before it (a DI box added automatically for an instrument also takes an id). Ids read from an existing project with leggi_progetto do not apply here"),
   punti: z.array(z.tuple([z.number(), z.number()])).optional().describe("only for miczone: 3 or more points [x, y] in cm, inside the stage (alternative to intorno)"),
+  ownMic: z.boolean().optional().describe("true = the player keeps their own microphone; false = the player is covered by the area microphone zone (miczone) that contains the stand. Used for the string concertino (first chair own mic, the others in the zone)"),
+  vsec: z.number().int().min(1).max(2).optional().describe("only for violin stands: 1 = violins I, 2 = violins II"),
+  h: z.number().min(0).max(200).optional().describe("only for risers (pedana): height in cm"),
 });
 
 const atteso = z.object({
@@ -439,6 +443,51 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     let esito: Controllo;
     try { esito = (deps.controlla ?? controlla)({ ...ingressoDaLettura(sc), atteso: conti }); } catch (e) { return erroreControllo(deps, e); }
     return testo({ id: r.id, link: linkProgetto(r.id), scena: usata, scene_totali: r.scene.length, ...esito });
+  });
+
+  server.registerTool("componi_formazione", {
+    title: "Compose a string group or orchestra",
+    outputSchema: SCHEMI_USCITA.componi_formazione,
+    description: "Composes a string quartet, a string group or a symphony orchestra for you, WITHOUT creating anything: it returns the elements already placed, to the rules of stageplot.it " +
+      "(strings in concentric rows around the conductor at 2.35 / 3.75 / 5.35 m, pairs of players sharing one stand with the pair's label, double basses on the right as seen from the audience, winds in rows behind the strings, " +
+      "percussion at the back on a low riser, harp and piano on the left, the conductor facing the ensemble). " +
+      "Give `tipo` (quartetto_archi, archi = strings only, orchestra) and `palco`, then EITHER `preset` (" + PRESET_ID.join(", ") + ") OR `organico` (archi: v1, v2, vle, vc, cb; legni: fl, ob, cl, fg; ottoni: cor, tr, tbn, tba; percussioni; arpa; pianoforte; direttore) - numbers override the preset. " +
+      "`risposte` holds the user's answers: `ascolti` (nessuno | mixer_per_postazione: one personal mixer per stand), `microfoni` (dpa_concertino = clip-on DPA on the first stand of each string section and one area-microphone zone per section for the others | uno_per_esecutore | nessuno), `pedane` (auto | nessuna). " +
+      "Result keys: `elementi` = the elements in the same format as crea_progetto and controlla_disposizione (pass them on UNCHANGED), `palco_usato` (the stage used: if the stage asked for is too small it is enlarged to the smallest that fits, and `avvisi` says so), `conti` (counts: musicians, chairs, stools, music stands, personal mixers), " +
+      "`assunzioni` (defaults applied: tell the user), `domande` (open questions: those with `bloccante` true make the answer a DRAFT, `provvisoria` true: ask them ONE AT A TIME, each with its advice, then call this tool again with `risposte`), `controllo` (a summary of the professional check, already run: errors should be 0) and `prossimo_passo`. " +
+      "Not handled yet: rock bands, vocalists and choirs (place them with crea_progetto). A string quartet or any group of 6 players or fewer gets no conductor and no podium unless `organico.direttore` is true. If the stage asked for is too small the result is a DRAFT with a blocking question `palco`: never create the project on the enlarged stage without the user's agreement. " +
+      "Then call crea_progetto with `elementi` and `palco_usato`. Never move elements by hand without checking again. " + COORDINATE + " Read-only: it creates nothing.",
+    inputSchema: z.object({
+      tipo: z.enum(["quartetto_archi", "archi", "orchestra"]).describe("quartetto_archi = string quartet (1 + 1 + 1 + 1); archi = a string group of any size; orchestra = strings, winds, brass, percussion, harp, piano"),
+      palco: z.object({ w: z.number().describe("width in cm"), d: z.number().describe("depth in cm") }).optional().describe(`stage size in cm, between ${LIMITI.palcoMin} and ${LIMITI.palcoMax}; 1200×800 if missing. If the line-up does not fit it is enlarged (see palco_usato)`),
+      preset: z.enum(PRESET_ID as [string, ...string[]]).optional().describe("a standard line-up as a starting point; the numbers in `organico` override it"),
+      organico: z.object({
+        archi: z.object({ v1: z.number().int().min(0).max(40).optional(), v2: z.number().int().min(0).max(40).optional(), vle: z.number().int().min(0).max(40).optional(), vc: z.number().int().min(0).max(40).optional(), cb: z.number().int().min(0).max(40).optional() }).optional()
+          .describe("players per string section: v1 violins I, v2 violins II, vle violas, vc cellos, cb double basses"),
+        legni: z.object({ fl: z.number().int().min(0).max(40).optional(), ob: z.number().int().min(0).max(40).optional(), cl: z.number().int().min(0).max(40).optional(), fg: z.number().int().min(0).max(40).optional() }).optional().describe("woodwinds: flutes, oboes, clarinets, bassoons (orchestra only)"),
+        ottoni: z.object({ cor: z.number().int().min(0).max(40).optional(), tr: z.number().int().min(0).max(40).optional(), tbn: z.number().int().min(0).max(40).optional(), tba: z.number().int().min(0).max(40).optional() }).optional().describe("brass: horns, trumpets, trombones, tuba (orchestra only)"),
+        percussioni: z.object({ timpani: z.number().int().min(0).max(3).optional(), gran_cassa: z.number().int().min(0).max(3).optional(), piatti: z.number().int().min(0).max(3).optional(), rullante: z.number().int().min(0).max(3).optional(), campane: z.number().int().min(0).max(3).optional(), tam_tam: z.number().int().min(0).max(3).optional() }).optional().describe("percussion (orchestra only); the timpani are a set of 4"),
+        arpa: z.number().int().min(0).max(2).optional().describe("harps (orchestra only)"),
+        pianoforte: z.enum(["coda", "nessuno"]).optional().describe("grand piano (orchestra only)"),
+        direttore: z.boolean().optional().describe("conductor on a podium, facing the ensemble (default true for more than 6 players, false otherwise)"),
+      }).optional(),
+      risposte: z.object({
+        ascolti: z.enum(["nessuno", "mixer_per_postazione"]).optional().describe("how the players listen on stage: none, or one personal mixer for each stand"),
+        microfoni: z.enum(["nessuno", "dpa_concertino", "uno_per_esecutore"]).optional().describe("microphones on the strings; default dpa_concertino (orchestra and archi) or uno_per_esecutore (quartet)"),
+        pedane: z.enum(["nessuna", "auto"]).optional().describe("auto (default) = a low riser under the percussion line; nessuna = none"),
+        palco: z.enum(["adatta"]).optional().describe("adatta = the user accepts the enlarged stage returned in palco_usato when the stage asked for is too small"),
+      }).optional().describe("the user's answers to the open questions of a previous call"),
+    }),
+    annotations: { title: "Compose a string group or orchestra", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, ({ tipo, palco, preset, organico, risposte }) => {
+    let esito: ReturnType<typeof componiFormazione>;
+    try { esito = componiFormazione({ tipo, palco, preset, organico, risposte }); } catch (e) {
+      deps.log?.("mcp: compositore: errore interno (" + (e instanceof Error ? e.name : "?") + ")");
+      return errore("The composition failed (internal error): nothing was created. Try again later or place the elements by hand with crea_progetto.");
+    }
+    if (!esito.ok) return errore("Invalid request: nothing composed.", esito.dettagli);
+    const { ok: _ok, ...risposta } = esito;
+    return testo(risposta);
   });
 
   server.registerTool("elenco_progetti", {

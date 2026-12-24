@@ -2,7 +2,7 @@ import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import { type Deps, gestisciMcp, INFO_SERVER, VERSIONE_SERVER } from "./mcp-server.ts";
 import { SCHEMI_USCITA } from "./mcp-schemi.ts";
 
-// Q1 (24/12/2026): annotazioni giuste, structuredContent + outputSchema su tutti i 15 strumenti, identità del server. Database finto, dati inventati.
+// Q1 (24/12/2026): annotazioni giuste, structuredContent + outputSchema su tutti i 16 strumenti, identità del server. Database finto, dati inventati.
 const CHIAVE = "spk_" + "ab12".repeat(16);
 const ID = "5d0c0000-0000-4000-8000-000000000000";
 const URL_MCP = "https://funzioni.example.invalid/functions/v1/mcp";
@@ -86,9 +86,9 @@ Deno.test("Q1: initialize porta title, description, websiteUrl, icone PNG e vers
   assertEquals(j.result.capabilities.tools.listChanged, false);
 });
 
-Deno.test("Q1: tutti i 15 strumenti dichiarano un outputSchema di tipo object", async () => {
+Deno.test("Q1: tutti i 16 strumenti dichiarano un outputSchema di tipo object", async () => {
   const tools = await lista();
-  assertEquals(tools.length, 15);
+  assertEquals(tools.length, 16);
   for (const t of tools) assertEquals(t.outputSchema?.type, "object", t.name);
   assertEquals(Object.keys(SCHEMI_USCITA).sort(), tools.map((t) => t.name).sort());
 });
@@ -96,7 +96,7 @@ Deno.test("Q1: tutti i 15 strumenti dichiarano un outputSchema di tipo object", 
 Deno.test("Q1: annotazioni di ogni strumento (tabella intera): chi sostituisce testo è distruttivo, l'export non è idempotente, il link vivo è mondo aperto", async () => {
   const A = (readOnlyHint: boolean, destructiveHint: boolean, idempotentHint: boolean, openWorldHint: boolean) => ({ readOnlyHint, destructiveHint, idempotentHint, openWorldHint });
   const attese: Record<string, Record<string, boolean>> = {
-    tipi_elemento: A(true, false, true, false), crea_progetto: A(false, false, false, false), controlla_disposizione: A(true, false, true, false),
+    tipi_elemento: A(true, false, true, false), crea_progetto: A(false, false, false, false), controlla_disposizione: A(true, false, true, false), componi_formazione: A(true, false, true, false),
     elenco_progetti: A(true, false, true, false), leggi_progetto: A(true, false, true, false), leggi_scheda: A(true, false, true, false),
     aggiorna_sezione: A(false, true, false, false), aggiungi_nota: A(false, false, false, false), cronologia_scheda: A(true, false, true, false),
     ripristina_scheda: A(false, true, false, false), cerca_schede: A(true, false, true, false),
