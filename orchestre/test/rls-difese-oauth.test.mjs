@@ -139,7 +139,7 @@ run("O3 (1b): le 4 coppie ammesse sono ammesse SOLO con il verbo giusto: GET, PU
     const perc = voce.split(" ")[1].slice(1);
     for (const m of ["GET", "PUT", "PATCH", "DELETE"]) {
       // i parametri nell'indirizzo, o PostgREST non trova la funzione (404) prima ancora del cancello
-      const q = m === "GET" && /crea$/.test(perc) ? "?p_titolo=x&p_data=%7B%7D" : m === "GET" && /(leggi|dati_render)$/.test(perc) ? "?p_id=00000000-0000-4000-8000-000000000000" : "";
+      const q = m === "GET" && /crea$/.test(perc) ? "?p_titolo=x&p_data=%7B%7D" : m === "GET" && /link_vivo$/.test(perc) ? "?p_id=00000000-0000-4000-8000-000000000000&p_azione=leggi" : m === "GET" && /(leggi|dati_render)$/.test(perc) ? "?p_id=00000000-0000-4000-8000-000000000000" : "";
       const r = await api(tok, m, perc + q, { body: m === "GET" || m === "DELETE" ? undefined : {} });
       // GET arriva al database (le funzioni sono volatili): lì deve fermarlo il cancello. Gli altri verbi su una RPC li rifiuta già PostgREST (405) senza eseguire nulla.
       assert.ok(negato(r) || (m !== "GET" && r.status === 405 && r.d?.code === "PGRST101"), `${m} ${perc} → ${r.status} ${r.t.slice(0, 100)}`);
