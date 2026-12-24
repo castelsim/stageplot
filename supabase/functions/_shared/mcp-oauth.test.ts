@@ -199,12 +199,12 @@ Deno.test("token rifiutato (client_id mancante, scaduto, firma): 401 con la stes
     assertEquals(chiamate, { chiave: 0, sessione: 0, abilitato: 0 }, "nessuna chiamata a rete dopo un token rifiutato");
   }
 });
-Deno.test("token valido: tools/list mostra i 6 strumenti (O3: anche elenco e lettura); i JWT non passano mai per le RPC a chiave", async () => {
+Deno.test("token valido: tools/list mostra i 7 strumenti (O3: anche elenco e lettura); i JWT non passano mai per le RPC a chiave", async () => {
   const { deps, chiamate } = ambiente();
   const r = await gestisciMcp(post(lista, await token()), deps);
   assertEquals(r.status, 200);
   const nomi = (await leggi(r)).result.tools.map((t: { name: string }) => t.name).sort();
-  assertEquals(nomi, ["controlla_disposizione", "crea_progetto", "elenco_progetti", "esporta_stageplot", "leggi_progetto", "tipi_elemento"]);
+  assertEquals(nomi, ["controlla_disposizione", "crea_progetto", "elenco_progetti", "esporta_stageplot", "leggi_progetto", "link_vivo", "tipi_elemento"]);
   assertEquals(chiamate.chiave, 0);
 });
 Deno.test("crea_progetto con token utente: passa il TOKEN alla RPC (l'account lo decide il database); il corpo non può indicare un altro account", async () => {
@@ -355,13 +355,13 @@ Deno.test("un JWT senza dipendenza utente (funzione senza OAuth) è un 401 come 
   const r = await gestisciMcp(post(lista, await token()), deps);
   assertEquals(r.status, 401);
 });
-Deno.test("la chiave spk_ resta com'era: 6 strumenti, nessuna verifica del token, nessuna chiamata di rete d'autenticazione", async () => {
+Deno.test("la chiave spk_ resta com'era: 7 strumenti, nessuna verifica del token, nessuna chiamata di rete d'autenticazione", async () => {
   const { deps, chiamate } = ambiente();
   const chiave = "spk_" + "ab12".repeat(16);
   const r = await gestisciMcp(post(lista, chiave), deps);
   assertEquals(r.status, 200);
   const nomi = (await leggi(r)).result.tools.map((t: { name: string }) => t.name).sort();
-  assertEquals(nomi, ["controlla_disposizione", "crea_progetto", "elenco_progetti", "esporta_stageplot", "leggi_progetto", "tipi_elemento"]);
+  assertEquals(nomi, ["controlla_disposizione", "crea_progetto", "elenco_progetti", "esporta_stageplot", "leggi_progetto", "link_vivo", "tipi_elemento"]);
   assertEquals([chiamate.sessione, chiamate.abilitato], [0, 0]);
 });
 
@@ -398,10 +398,10 @@ Deno.test("ogni strumento ha title e annotazioni coerenti (readOnlyHint o destru
       assertEquals(a.title, t.title, t.name + ": annotations.title");
       if (a.readOnlyHint) assertEquals(a.destructiveHint, false, t.name + ": uno strumento di sola lettura non distrugge");
     }
-    // nessuno strumento è distruttivo: niente cancella né sovrascrive
-    assert(tools.every((t) => t.annotations?.destructiveHint === false));
-    // crea_progetto scrive (non è di sola lettura); gli altri leggono soltanto
-    for (const t of tools) assertEquals(t.annotations?.readOnlyHint, t.name !== "crea_progetto", t.name);
+    // nessuno strumento cancella o sovrascrive un progetto; SOLO link_vivo (L2e) può spegnere per sempre un link (revoca, rigenera): lo dichiara con destructiveHint
+    assert(tools.every((t) => t.annotations?.destructiveHint === (t.name === "link_vivo")));
+    // crea_progetto e link_vivo scrivono (non sono di sola lettura); gli altri leggono soltanto
+    for (const t of tools) assertEquals(t.annotations?.readOnlyHint, t.name !== "crea_progetto" && t.name !== "link_vivo", t.name);
   }
 });
 

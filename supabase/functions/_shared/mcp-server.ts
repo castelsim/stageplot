@@ -53,12 +53,21 @@ export type EsitoRender = {
   ok?: boolean; errore?: string; link?: unknown; scade_il?: unknown; nome_file?: unknown; formato?: unknown; larghezza_px?: unknown; altezza_px?: unknown;
   anteprima_b64?: unknown; anteprima_mime?: unknown; avvisi?: unknown; generato_il?: unknown;
 };
+/** L2e (0115): ciò che rispondono `mcp_link_vivo` / `mcp_utente_link_vivo` */
+export type EsitoLinkVivo = {
+  ok?: boolean; errore?: string; codice?: unknown; scena?: unknown; creato_il?: unknown; nuovo?: unknown; revocati?: unknown;
+  link?: { codice?: unknown; scena?: unknown; creato_il?: unknown }[];
+};
+export type AzioneLinkVivo = "crea" | "leggi" | "revoca" | "rigenera";
 export type OpzioniRender = { id: string; scena?: number | string; formato: "png" | "pdf"; etichette?: "strumento" | "persona" | "entrambi" };
 /** tetto dell'anteprima inline (progetto § 3.2: ≤ 500 KB, lato lungo 1.200 px): in base64 sono ~667.000 caratteri */
 export const MAX_ANTEPRIMA_BYTE = 500 * 1024;
 const MAX_ANTEPRIMA_B64 = Math.ceil(MAX_ANTEPRIMA_BYTE / 3) * 4;
 /** i soli indirizzi che la funzione restituisce come link di scaricamento */
 export const PREFISSO_LINK = "https://mcp.stageplot.it/f/";
+/** L2e: il link vivo (permanente, mostra l'ultima versione salvata); il codice sono 12 caratteri base62 */
+export const PREFISSO_LINK_VIVO = "https://mcp.stageplot.it/s/";
+const RE_CODICE_VIVO = /^[0-9A-Za-z]{12}$/;
 
 /** O1: l'ingresso con token utente. Tutto iniettato (rete compresa), così si prova senza rete. */
 export type DepsUtente = {
@@ -74,6 +83,8 @@ export type DepsUtente = {
   creaProgetto: (token: string, titolo: string, documento: unknown) => Promise<EsitoCrea>;
   elenco: (token: string, cerca: string | null) => Promise<EsitoElenco>;
   leggi: (token: string, id: string) => Promise<EsitoLeggi>;
+  /** L2e: RPC `mcp_utente_link_vivo` (crea | leggi | revoca | rigenera) */
+  linkVivo?: (token: string, id: string, azione: AzioneLinkVivo, scena: string | null) => Promise<EsitoLinkVivo>;
 };
 type Accesso = { tipo: "chiave"; chiave: string } | { tipo: "utente"; token: string };
 
@@ -86,6 +97,8 @@ export type Deps = {
   leggi: (chiave: string, id: string) => Promise<EsitoLeggi>;
   /** L2b: disegna una scena (Worker `/_render`) con la STESSA credenziale con cui il client ha chiamato (chiave `spk_…` o token); lancia se il servizio non risponde */
   render?: (credenziale: string, opzioni: OpzioniRender) => Promise<EsitoRender>;
+  /** L2e: RPC `mcp_link_vivo` con la chiave `spk_…` */
+  linkVivo?: (chiave: string, id: string, azione: AzioneLinkVivo, scena: string | null) => Promise<EsitoLinkVivo>;
   /** per i log: mai la chiave, mai il corpo */
   log?: (riga: string) => void;
   /** solo per le prove (rilettura #367, C1): sostituisce `controlla` per provare che un'eccezione del controllo non blocchi mai la creazione */
@@ -484,6 +497,63 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
         { type: "text" as const, text: JSON.stringify(dati) },
         ...(anteprimaOk ? [{ type: "image" as const, data: b64, mimeType: mime }] : []),
         { type: "resource_link" as const, uri: link, name: nome, mimeType: mimeFile, description: "Private download link, valid for 60 minutes" },
+      ],
+    };
+  });
+
+  server.registerTool("link_vivo", {
+    title: "Live link to a stage plot",
+    description: `Gives a permanent link (no expiry) that always shows the PNG image of the LATEST saved version of a project ${dellAccount}: when the user edits and saves the stage plot, the same link shows the new version by itself. ` +
+      "Anyone who has the link sees only the image (title block included): no contacts, notes, files or editing access; it is not indexed by search engines. " +
+      "`id` = project from elenco_progetti. `azione`: `crea` (create; if the link already exists it is returned again), `leggi` (list the links of the project), `revoca` (switch the link off for good), `rigenera` (switch the old link off and give a new one). " +
+      "By default the link follows the scene that was open in the editor at the last save; with `scena` (number counted from 0, or the scene id) it is tied to that scene only. Footer of the image: scene name and date of the last change. " +
+      "Answer keys: `link`, `scena` (the scene id, or null = follows the active scene), `creato_il` (created at), `nuovo` (new), `avviso` (warning), `link` as a list for `leggi`, `revocati` (switched off) for `revoca`. " +
+      "Limits: 3 live links per project, 20 per account. Give the user the link and tell them anyone with it can see the image. For a snapshot of one precise moment (or a PDF) use esporta_stageplot instead.",
+    inputSchema: z.object({
+      id: z.string().describe("project id, from elenco_progetti (uuid format)"),
+      azione: z.enum(["crea", "leggi", "revoca", "rigenera"]).describe("crea | leggi | revoca | rigenera"),
+      scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)]).optional()
+        .describe("only for crea, revoca, rigenera: tie the link to this scene (number counted from 0, or scene id); default: the link follows the active scene"),
+    }),
+    annotations: { title: "Live link to a stage plot", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+  }, async ({ id, azione, scena }) => {
+    if (!UUID.test(id)) return errore("Invalid id: use an id from elenco_progetti (uuid format).");
+    const chiamaLink = accesso.tipo === "chiave" ? deps.linkVivo?.bind(null, accesso.chiave) : deps.utente?.linkVivo?.bind(null, accesso.token);
+    if (!chiamaLink) return errore("The live link service is not available right now: try again shortly.");
+    let r: EsitoLinkVivo;
+    try {
+      r = await chiamaLink(id.toLowerCase(), azione, scena === undefined ? null : String(scena));
+    } catch (e) {
+      deps.log?.("mcp: errore del link vivo: " + (e instanceof Error ? e.name : "?"));
+      return errore("The live link service is not available right now: try again shortly.");
+    }
+    if (r?.ok !== true) {
+      if (r?.errore === "non_trovato") return errore("Project not found (or in the Trash): use an id from elenco_progetti.");
+      if (r?.errore === "scena_non_trovata") return errore("Scene not found: use a number from 0 (see `scene` in leggi_progetto) or a scene id.");
+      if (r?.errore === "scena_non_valida") return errore("Invalid scene: a number from 0 to 19 or a scene id.");
+      if (r?.errore === "troppi_link") return errore("Link limit reached: at most 3 live links per project and 20 per account. Switch one off with azione `revoca` first.");
+      return erroreRpc(r, segnali, "The live link service is not available right now: try again shortly.", accesso);
+    }
+    const lista = (l: unknown) => (Array.isArray(l) ? l : []).slice(0, 5).flatMap((x) => {
+      const c = typeof x?.codice === "string" && RE_CODICE_VIVO.test(x.codice) ? x.codice : "";
+      return c ? [compatta({ link: PREFISSO_LINK_VIVO + c, scena: typeof x.scena === "string" ? pulito(x.scena, 40) : null, creato_il: typeof x.creato_il === "string" ? x.creato_il : undefined })] : [];
+    });
+    if (azione === "leggi") return testo({ link: lista(r.link) });
+    if (azione === "revoca") return testo({ revocati: numero(r.revocati) ?? 0, nota: "The link no longer shows anything; anyone who opens it sees `not available`." });
+    const c = typeof r.codice === "string" && RE_CODICE_VIVO.test(r.codice) ? r.codice : "";
+    if (!c) {
+      deps.log?.("mcp: risposta del link vivo senza codice valido");
+      return errore("The live link service is not available right now: try again shortly.");
+    }
+    const link = PREFISSO_LINK_VIVO + c;
+    return {
+      content: [
+        { type: "text" as const, text: JSON.stringify(compatta({
+          link, scena: typeof r.scena === "string" ? pulito(r.scena, 40) : null, creato_il: typeof r.creato_il === "string" ? r.creato_il : undefined, nuovo: booleano(r.nuovo),
+          avviso: "Anyone with this link can see the image of this stage plot (title block included), always the latest saved version, with no expiry. No contacts, notes or editing access. " +
+            "The image may take a few seconds to appear the first time it is opened after a change. Use azione `revoca` or `rigenera` to switch it off.",
+        })) },
+        { type: "resource_link" as const, uri: link, name: "Live link", mimeType: "image/png", description: "Always the latest saved version, no expiry" },
       ],
     };
   });

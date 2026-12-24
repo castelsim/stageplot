@@ -217,3 +217,7 @@ export async function elencoUtente(cliente: ClienteRpc, cerca: string | null): P
 export async function leggiUtente(cliente: ClienteRpc, id: string): Promise<EsitoGenerico> {
   return esitoRpc(await cliente.rpc("mcp_utente_leggi", { p_id: id }));
 }
+/** L2e: link vivo (crea | leggi | revoca | rigenera) nell'account del token; tetti (3 per progetto, 20 per account), proprietà e Cestino li controlla la RPC */
+export async function linkVivoUtente(cliente: ClienteRpc, id: string, azione: string, scena: string | null): Promise<EsitoGenerico> {
+  return esitoRpc(await cliente.rpc("mcp_utente_link_vivo", { p_id: id, p_azione: azione, p_scena: scena }));
+}
