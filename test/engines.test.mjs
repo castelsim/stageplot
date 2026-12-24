@@ -32725,6 +32725,8 @@ t("PDF scaletta: passo ADATTIVO. 12 righe = passo di sempre (7,8 mm); 30 brani c
     const d60 = jsPdfFinto()({ format: "a4" }); A.scalettaPdf(d60);
     const ult = d60.pagine[d60.pagine.length - 1];
     ok(d60.pagine.length - 1 >= 2, "60 brani: più pagine");
+    const y60 = d60.pagine[1].testi.filter((x) => /^Brano \d+$/.test(x.t)).map((x) => x.y);
+    ok(Math.abs((y60[1] - y60[0]) - 7.8) < 0.01, "60 brani (2+ pagine comunque): passo e corpo normali, niente compressione: " + (y60[1] - y60[0]).toFixed(2));
     ok(ult.testi.some((x) => /^Totale/.test(x.t)) && ult.testi.some((x) => /^Brano \d+$/.test(x.t)), "il Totale ha almeno una riga con sé sulla sua pagina");
   } finally { reset(); }
 });

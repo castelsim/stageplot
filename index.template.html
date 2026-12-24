@@ -48811,6 +48811,7 @@ function scalettaPdf(doc, opz){
   if(L.tot>DISP){
     for(pad=2.4; pad>=0.8-1e-9 && L.tot>DISP; pad-=0.2) L=misura(pad, 11);
     var fs=11; while(L.tot>DISP && fs>10){ fs-=0.5; L=misura(0.8, fs); }
+    if(L.tot>DISP) L=misura(2.6, 11);   /* servono comunque 2+ pagine: passo e corpo normali, non si comprime per niente */
   }
   function testa(){
     doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.setTextColor("#334155");
