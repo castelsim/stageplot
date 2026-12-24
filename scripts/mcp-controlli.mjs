@@ -55,6 +55,10 @@ export function generaTabelleControlli(codiceApp) {
       const p = c.POSTAZ[k];
       e.post = { s: [...p.s], dbl: [...p.dbl], sep: p.sep, min: c.minSepType(k) };
       if (c.POSTAZ_ART[k]) e.art = 1;
+    }
+    // POSA_PIEDI vale anche per tipi che NON sono postazioni (chitarre, basso, classica, stage piano): `inPiedi` dell'app non guarda POSTAZ. N12: senza questo flag il connettore contava
+    // ancora sedia, sgabello o panca a chi sta in piedi (regola approvata 19/11: «in piedi… nessuna sedia nel conto»; lo sgabello alto in piedi si conta UNA volta, SGAB_ALTO).
+    {
       const pi = c.POSA_PIEDI[k];
       if (pi) e.piedi = { s: [...pi.s], dbl: pi.dbl ? [...pi.dbl] : null, sep: pi.sep ?? null };
     }
