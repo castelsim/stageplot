@@ -56,10 +56,10 @@ export function listaConvocati(snap) {
     .sort((a, b) => (ORDINE_STATO[a.stato] ?? 9) - (ORDINE_STATO[b.stato] ?? 9) || a.persona.localeCompare(b.persona, "it"));
 }
 
-/* CSV per Excel italiano: separatore «;», BOM, virgolette sempre; le celle che iniziano con = + - @ perdono l'effetto formula. */
+/* CSV per Excel italiano: separatore «;», BOM, virgolette sempre; le celle che iniziano con = + - @ perdono l'effetto formula (anche un ritorno a capo iniziale, B8). */
 export function cella(v) {
   let s = v == null ? "" : String(v).replace(/\r?\n/g, " ");
-  if (/^[=+\-@\t]/.test(s)) s = "'" + s;
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
   return '"' + s.replace(/"/g, '""') + '"';
 }
 export function csv(intestazioni, righe) {

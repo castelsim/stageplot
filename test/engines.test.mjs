@@ -34970,9 +34970,9 @@ t("librerie PDF: vendor/pdf.min.js è jsPDF 4.2.1 + svg2pdf.js 2.9.0, caricabili
   ok(sez.indexOf(sha) > -1, "lo SHA-256 del bundle nel README: " + sha);
   ok(!/jsPDF 2\.5\.1/.test(leggiTemplate()), "il commento dell'editor non dice più la versione vecchia");
 });
-t("librerie PDF: la cache del service worker è v4, così chi torna non esporta con la libreria salvata di prima", () => {
+t("librerie PDF: la cache del service worker è almeno v4, così chi torna non esporta con la libreria salvata di prima", () => {
   const sw = readFileSync(join(root, "sw.js"), "utf8");
-  ok(/var CACHE = CACHE_PREFIX \+ "v4";/.test(sw), "il resto (vendor compreso) è stale-while-revalidate: senza il cambio di cache il primo export dopo il rilascio userebbe jsPDF 2.5.1");
+  ok(/var CACHE = CACHE_PREFIX \+ "v([4-9]|\d\d)";/.test(sw), "il resto (vendor compreso) è stale-while-revalidate: senza il cambio di cache il primo export dopo il rilascio userebbe jsPDF 2.5.1");
 });
 t("escape: ogni esc() pubblicata converte i cinque caratteri, apice singolo compreso (testo e attributi)", () => {
   const funzione = (testo, da) => { let i = testo.indexOf("{", da), n = 0; for (; i < testo.length; i++) { if (testo[i] === "{") n++; else if (testo[i] === "}" && --n === 0) return testo.slice(da, i + 1); } throw new Error("funzione non chiusa"); };
@@ -53610,6 +53610,55 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     ok(!es[8].ok && !es[9].ok);
   });
 }
+
+/* ---- sicurezza 25/12/2026 (sic_8): tetti ai documenti da fuori, sw, CSV ---- */
+function sic8Link(hash) {
+  /* apre un hash e dice se il documento è stato preparato/aperto, e se è comparso l'avviso «troppo grande» */
+  const st = { toast: [], prep: 0, replaceState: 0 };
+  const sv = { setTimeout: A.setTimeout, toast: A.__toast, prepareDoc: A.prepareDoc, replaceState: A.history && A.history.replaceState };
+  A.setTimeout = (fn) => { fn(); return 0; };
+  A.__toast = (m, err) => st.toast.push((err ? "!" : "") + m);
+  A.prepareDoc = function (o) { st.prep++; return sv.prepareDoc(o); };
+  A.location.hash = hash;
+  try { st.ret = A.loadFromHash(); } finally { A.setTimeout = sv.setTimeout; A.__toast = sv.toast; A.prepareDoc = sv.prepareDoc; A.location.hash = ""; }
+  return st;
+}
+const docConElementi = (n) => ({ items: Array.from({ length: n }, (_, i) => ({ id: "e" + i, type: "chair", x: i, y: 0, w: 40, d: 40, rot: 0 })) });
+t("sic_8/B7 · link #p= con troppi elementi: avviso, niente prepareDoc, nessun blocco", () => {
+  const l = sic8Link("#p=" + A.LZString.compressToEncodedURIComponent(JSON.stringify(docConElementi(3001))));
+  eq(l.ret, false); eq(l.prep, 0, "prepareDoc non deve partire"); ok(l.toast.some((m) => /troppo grande/.test(m)), "avviso mostrato: " + JSON.stringify(l.toast));
+});
+t("sic_8/B7 · al limite (3000 elementi) il link si apre; a 3001 no", () => {
+  const l = sic8Link("#p=" + A.LZString.compressToEncodedURIComponent(JSON.stringify(docConElementi(3000))));
+  eq(l.prep, 1, "prepareDoc parte: il tetto non scatta"); eq(l.toast.length, 0);
+});
+t("sic_8/B7 · conta gli elementi di TUTTE le varianti, non solo della prima", () => {
+  const doc = { _doc: 1, active: "a", variants: [1, 2].map((k) => ({ id: "v" + k, name: "V", state: docConElementi(1600) })) };
+  eq(A.contaElementiDoc(doc), 3200); ok(A.docOltreTetti(doc));
+  const l = sic8Link("#p=" + A.LZString.compressToEncodedURIComponent(JSON.stringify(doc)));
+  eq(l.ret, false); eq(l.prep, 0);
+});
+t("sic_8/B7 · testo decompresso oltre 5 MB e link compresso oltre 1 MB: rifiutati prima di prepareDoc", () => {
+  const grosso = JSON.stringify({ items: [], titolo: "x".repeat(5 * 1024 * 1024 + 10) });
+  const l = sic8Link("#p=" + A.LZString.compressToEncodedURIComponent(grosso));
+  eq(l.ret, false); eq(l.prep, 0); ok(l.toast.length === 1);
+  const l2 = sic8Link("#d=" + "A".repeat(1024 * 1024 + 1));
+  eq(l2.ret, false); eq(l2.prep, 0); ok(l2.toast.length === 1);
+});
+t("sic_8/B7 · i tetti stanno anche sull'import di file (file.size prima di leggere, elementi dopo il parse)", () => {
+  const src = leggiTemplate();
+  ok(/if\(f\.size>TETTO_FILE\)\{ io\(/.test(src), "import da menù: controllo di file.size");
+  ok(/if\(f\.size>TETTO_FILE\)\{ errore\(/.test(src), "import «Importa o copia»: controllo di file.size");
+  eq(src.split("if(docOltreTetti(parsed)) throw").length - 1, 2, "entrambi gli import contano gli elementi prima di prepareDoc");
+  eq(A.TETTO_FILE, 10 * 1024 * 1024); eq(A.TETTO_ELEMENTI, 3000); eq(A.TETTO_TESTO, 5 * 1024 * 1024);
+});
+t("sic_8/B6 · sw.js: /oauth/, /richiesta/, /consulenza/ escono dal service worker PRIMA di respondWith, cache bumpata", () => {
+  const sw = readFileSync(join(root, "sw.js"), "utf8");
+  const fetchH = sw.slice(sw.indexOf('addEventListener("fetch"'));
+  const resp = fetchH.indexOf("e.respondWith");
+  for (const p of ['"/oauth/"', '"/richiesta/"', '"/consulenza/"']) { const i = fetchH.indexOf(p); ok(i > -1 && i < resp, p + " esce prima di respondWith"); }
+  ok(/CACHE_PREFIX \+ "v([5-9]|\d\d)"/.test(sw), "la versione della cache è almeno v5");
+});
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
