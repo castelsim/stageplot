@@ -632,3 +632,87 @@ Deno.test("Q5a T8 · C16: voce a 100 cm dal bordo con l'in-ear, 150 con la spia 
   assertEquals(voce(105, el("wedge", 600, 790)), 1, "con la spia davanti: 150");
   assertEquals(voce(155, el("wedge", 600, 790)), 0);
 });
+
+// ── Q5c · regole approvate da Simone il 24/12/2026 (R1, R2, R3) ─────────────────────────────────────────────────────────────────────────────────────────────
+Deno.test("Q5c R1 · C03: una spia che sporge dal bordo anteriore fino a 30 cm è una NOTA; oltre, o con il centro fuori, o se non è una spia, resta come prima", () => {
+  const P = { w: 800, d: 800 };   // palco profondo 800
+  const spie = [150, 300, 450, 600].map((x) => el("wedge", x, 800 + 0, 0, { label: "Wedge voce" }));
+  const c = controlla({ palco: P, items: spie, modo: "esistente" });
+  const c03 = (L: Trovato[]) => ids(L, "C03").length;
+  assertEquals([c03(c.note), c03(c.avvisi), c03(c.errori)], [4, 0, 0], "4 spie a filo bordo: 4 note");
+  assertStringIncludes(ids(c.note, "C03")[0].atteso!, "apron");
+  // 35 cm di sporgenza: avviso (progetto esistente) o errore (nuovo)
+  const troppo = el("wedge", 400, 800 + 25, 0);   // il centro è ancora dentro (tolleranza 5 cm? no: 25 cm oltre → centro fuori): serve un caso con il centro dentro e 35 cm di sporgenza
+  assertEquals(c03(controlla({ palco: P, items: [troppo], modo: "esistente" }).avvisi), 1, "centro a 25 cm fuori: resta avviso");
+  const spia35 = el("wedge", 400, 798, 0);
+  const sp = (items: ElDoc[], modo: "nuovo" | "esistente" = "esistente") => controlla({ palco: P, items, modo });
+  const mis = sp([spia35]);   // sporgenza misurata
+  const ant = Number((ids(mis.note, "C03")[0]?.misura ?? "0").replace(/[^0-9.]/g, "").split(" ")[0] || 0);
+  assert(ant > 0 && ant <= 30, "la spia vera sporge ≤ 30: nota (" + ant + ")");
+  // modo nuovo: la nota c'è lo stesso (non diventa errore)
+  assertEquals([c03(sp(spie, "nuovo").note), c03(sp(spie, "nuovo").errori)], [4, 0]);
+  // sporge anche di lato: avviso
+  assertEquals(c03(sp([el("wedge", 4, 798, 0)]).note), 0, "sporge anche dal lato sinistro");
+  // un elemento che NON è una spia con la stessa sporgenza: come prima (avviso/errore, mai nota)
+  const cant = sp([el("cantante", 400, 800, 0, { d: 46 })]);   // sporge 23 cm, centro dentro: ma non è una spia
+  assertEquals([c03(cant.note), c03(cant.avvisi)], [0, 1]);
+  assertEquals([c03(sp([el("cantante", 400, 800, 0, { d: 46 })], "nuovo").errori)], [1]);
+});
+
+Deno.test("Q5c R1 · la soglia dei 30 cm: con il centro dentro (a 2 cm dal bordo), sporgere 21 cm è nota, 35 cm resta avviso", () => {
+  const P = { w: 800, d: 800 };
+  // profondità della spia d → sporgenza = d/2 − 2 (centro a y=798): d 46 → 21 cm, d 74 → 35 cm
+  const esito = (d: number) => {
+    const c = controlla({ palco: P, items: [el("wedge", 400, 798, 0, { w: 60, d })], modo: "esistente" });
+    return [ids(c.note, "C03").length, ids(c.avvisi, "C03").length];
+  };
+  assertEquals(esito(46), [1, 0], "21 cm: nota");
+  assertEquals(esito(74), [0, 1], "35 cm: avviso");
+  assertEquals(esito(64), [1, 0], "30 cm esatti: nota");
+});
+
+Deno.test("Q5c R2 · C14: una spia sul punto medio di due musicisti affiancati (≤ 120 cm), puntata al punto medio e a 80-160 cm, è giusta", () => {
+  const coppia = (dist: number) => [el("flauto", 600 - dist / 2, 300), el("clarinetto", 600 + dist / 2, 300)];
+  const c14 = (items: ElDoc[]) => ids(run(items).avvisi, "C14").length;
+  // 4 spie, ciascuna sul punto medio di una coppia di fiati: 0 avvisi
+  const quattro = [150, 450, 750, 1050].flatMap((cx) => [el("flauto", cx - 40, 300), el("clarinetto", cx + 40, 300), el("wedge", cx, 410, 0, { label: "Wedge fiati" })]);
+  assertEquals(c14(quattro), 0, "4 spie sul punto medio di coppie di fiati");
+  // la stessa spia con la coppia a 150 cm: non è una coppia, serve ciascuno: avviso (distanza di ogni musicista 110+ e spia non puntata a nessuno)
+  assertEquals(c14([...coppia(150), el("wedge", 600, 410, 0)]) >= 1, true, "a 150 cm l'uno dall'altro: l'avviso resta");
+  // coppia a 120 cm: ok
+  assertEquals(c14([...coppia(120), el("wedge", 600, 410, 0)]), 0);
+  // puntata storta oltre la tolleranza: avviso
+  assertEquals(c14([...coppia(80), el("wedge", 600, 410, 30)]), 1);
+  // troppo vicina (60 cm dal punto medio): avviso
+  assertEquals(c14([...coppia(80), el("wedge", 600, 360, 0)]), 1);
+  // troppo lontana (180 cm): avviso
+  assertEquals(c14([...coppia(80), el("wedge", 600, 480, 0)]) >= 1, true);
+});
+
+Deno.test("Q5c R3 · C16: con orchestra e direttore la voce a ≥ 100 cm dal bordo va bene anche con la spia; sotto 100 resta avviso; senza orchestra vale E2 (150)", () => {
+  const orch = [el("direttore", 600, 520), ...[300, 400, 500, 700, 800, 900].map((x) => el("violoncello", x, 300)), el("batteria", 200, 250)];
+  const voci = (dalBordo: number, extra: ElDoc[]) => ids(run([...extra, el("cantante", 600, 800 - dalBordo), el("wedge", 600, 800 - dalBordo + 60, 180, { label: "Wedge voce" })]).avvisi, "C16").length;
+  assertEquals(voci(105, orch), 0, "orchestra: 105 cm con la spia davanti = giusto");
+  assertEquals(voci(100, orch), 0);
+  assertEquals(voci(90, orch), 1, "orchestra: sotto 100 resta avviso");
+  const band = [el("batteria", 200, 250), el("gtstand", 400, 300), el("bassstand", 800, 300)];
+  assertEquals(voci(120, band), 1, "band senza orchestra: 120 cm con la spia chiede 150 (E2)");
+  assertEquals(voci(150, band), 0);
+  // direttore ma troppo pochi strumenti d'orchestra: non è «con orchestra»
+  assertEquals(voci(105, [el("direttore", 600, 520), el("violoncello", 400, 300), el("batteria", 200, 250)]), 1);
+  // l'orchestra senza direttore non basta
+  assertEquals(voci(105, orch.filter((e) => e.type !== "direttore")), 1);
+});
+
+Deno.test("Q5c · C05: le voci soliste in prima fila rivolte al pubblico non danno avviso (T5, già in Q5a)", () => {
+  const archi = [300, 400, 500, 600, 700, 800, 900, 1000].map((x) => arco("vlnpost", x, 380, 0));   // ≥ 8 musicisti: C05 «laterali» si applica
+  const cant = [250, 350, 850, 950].map((x) => el("cantante", x, 640, 0));
+  const cantanti = cant.map((e) => e.id as string);
+  const c = run([el("direttore", 600, 560, 0), ...archi, ...cant]);
+  const avvisati = new Set(tutti(c).filter((x) => x.id === "C05").flatMap((x) => x.elementi));   // gli archi laterali hanno il loro avviso: qui contano solo le voci
+  assertEquals(cantanti.filter((i) => avvisati.has(i)).length, 0, "nessun avviso C05 sulle voci in prima fila");
+  // controprova: una voce DIETRO gli archi, rot 0 e lontana dall'asse, è avvisata
+  const dietro = el("cantante", 150, 200, 0);
+  const c2 = run([el("direttore", 600, 560, 0), ...archi, dietro]);
+  assertEquals(tutti(c2).filter((x) => x.id === "C05" && x.elementi.includes(dietro.id as string)).length, 1);
+});
