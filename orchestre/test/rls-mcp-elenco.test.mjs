@@ -35,7 +35,10 @@ async function progetto(uid, titolo, data, extra = "") {
 /** una scheda con la sola sezione Info (testo dato), come dopo la prima apertura */
 async function scheda(uid, id, info, revisione = 1) {
   const r = await psql(`insert into public.stageplot_schede (project_id, user_id, revisione) values ('${id}', '${uid}', ${revisione}) on conflict do nothing;
-    insert into public.stageplot_scheda_sezioni (project_id, sezione, user_id, testo, versione, aggiornato_da) values ('${id}', 'info', '${uid}', $t$${info}$t$, 1, 'app') on conflict (project_id, sezione) do update set testo = excluded.testo;`);
+    insert into public.stageplot_scheda_sezioni (project_id, sezione, user_id, testo, versione, aggiornato_da)
+      select '${id}', n, '${uid}', case when n = 'info' then $t$${info}$t$ else '' end, 1, 'app'
+        from unnest(array['info','convocazioni','organico','logistica','pasti','scaletta','mixerini','note','post_concerto']) n
+      on conflict (project_id, sezione) do update set testo = excluded.testo;`);   // tutte e nove, come una scheda vera: gli altri test RLS le trovano complete
   assert.equal(r.code, 0, r.err);
 }
 const elenco = {
