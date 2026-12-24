@@ -10527,10 +10527,11 @@ var SALVA_DATA_MAX=5*1024*1024, SALVA_VENUE_MAX=15*1024*1024, SALVA_AVVISO_BYTES
 /* A1-07: un errore del server si ritenta SOLO se può passare da solo. Documento oltre il tetto, 501° progetto, vincolo violato, permesso negato,
    richiesta rifiutata (4xx): riprovare ogni minuto all'infinito è una promessa falsa («riprovo da solo») e l'utente non sa che il progetto non è
    online. `err` = l'errore di PostgREST (code = SQLSTATE o PGRSTxxx), `status` = lo stato HTTP (0 = nessuna risposta: rete, timeout).
-   Ritorna {definitivo, chiave}: `chiave` è il motivo mostrato (troppoGrande, planimetriaGrande, quota, permesso, rifiuto). 401/408/425/429 e ogni 5xx
+   Ritorna {definitivo, chiave}: `chiave` è il motivo mostrato (troppoGrande, planimetriaGrande, quota, spazio, permesso, rifiuto). 401/408/425/429 e ogni 5xx
    (compreso 57014 «statement timeout») restano ritentabili. */
 function classificaErroreCloud(err, status){
   var code=String((err&&err.code)||""), testo=String((err&&err.message)||"")+" "+String((err&&err.details)||""), st=Number(status)||0;
+  if(code==="54000" && /spazio dell'account esaurito/i.test(testo)) return {definitivo:true, chiave:"spazio"};   /* 0131 (sic_3): tetto di byte per account, Cestino compreso */
   if(code==="54000" && /troppi progetti|\b500\b/i.test(testo)) return {definitivo:true, chiave:"quota"};
   if(/stageplot_projects_data_max/.test(testo)) return {definitivo:true, chiave:"troppoGrande"};
   if(/stageplot_projects_venue_max/.test(testo)) return {definitivo:true, chiave:"planimetriaGrande"};
@@ -10548,6 +10549,7 @@ function testoRifiutoCloud(chiave, p){
     case "troppoGrande": return uiT("salva.rifiuto.troppoGrande",p);
     case "planimetriaGrande": return uiT("salva.rifiuto.planimetriaGrande",p);
     case "quota": return uiT("salva.rifiuto.quota",p);
+    case "spazio": return uiT("salva.rifiuto.spazio",p);
     case "permesso": return uiT("salva.rifiuto.permesso",p);
     default: return uiT("salva.rifiuto.altro",p);
   }

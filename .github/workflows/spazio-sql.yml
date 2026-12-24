@@ -1,0 +1,29 @@
+# Tetto di spazio per account, provato su un Postgres vero (sic_3, 25/12/2026).
+# Applica la migrazione VERA 0131 su un Postgres 16 usa-e-getta e lancia supabase/tests/spazio/tests.sql:
+# sotto il tetto passa, oltre rifiuta (Cestino e via definer comprese), ridurre e cancellare passano sempre, contatore = somma vera.
+
+name: Tetto di spazio (SQL)
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**", "supabase/tests/spazio/**", ".github/workflows/spazio-sql.yml"]
+  pull_request:
+    paths: ["supabase/migrations/**", "supabase/tests/spazio/**", ".github/workflows/spazio-sql.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spazio-sql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  spazio-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Prove SQL del tetto di spazio (migrazione 0131)
+        run: sh supabase/tests/spazio/banco.sh
