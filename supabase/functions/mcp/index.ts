@@ -14,7 +14,7 @@
 // ORDINE DI RILASCIO: `db push` della 0104 PRIMA del deploy di questa funzione (le RPC devono esistere).
 import { createClient } from "jsr:@supabase/supabase-js@2.108.2";
 import { type EsitoElenco, type EsitoLeggi, type EsitoLinkVivo, type EsitoRender, type EsitoRpc, type EsitoScheda, gestisciMcp } from "../_shared/mcp-server.ts";
-import { type ChiaveJwk, type ClienteRpc, creaProgettoUtente, elencoUtente, fornitoreJwks, leggiClientAmmessi, leggiUtente, linkVivoUtente,
+import { argomentiElenco, type ChiaveJwk, type ClienteRpc, creaProgettoUtente, elencoUtente, fornitoreJwks, leggiClientAmmessi, leggiUtente, linkVivoUtente,
   schedaAggiornaUtente, schedaCercaUtente, schedaCronologiaUtente, schedaLeggiUtente, schedaNotaUtente, schedaRipristinaUtente, sessioneViva, utenteAbilitato, verificaTokenUtente } from "../_shared/mcp-oauth.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
@@ -48,7 +48,7 @@ Deno.serve((req) =>
       sessioneViva: (token) => sessioneViva(fetch, authServer, chiavePubblica, token),
       abilitato: (token) => utenteAbilitato(comeUtente(token)),
       creaProgetto: (token, titolo, documento) => creaProgettoUtente(comeUtente(token), titolo, documento),
-      elenco: async (token, cerca) => await elencoUtente(comeUtente(token), cerca) as EsitoElenco,
+      elenco: async (token, cerca, opz) => await elencoUtente(comeUtente(token), cerca, opz) as EsitoElenco,
       leggi: async (token, id) => await leggiUtente(comeUtente(token), id) as EsitoLeggi,
       linkVivo: async (token, id, azione, scena) => await linkVivoUtente(comeUtente(token), id, azione, scena) as EsitoLinkVivo,
       // scheda evento (0116): sei RPC `mcp_utente_scheda_*`, la prima volta come l'utente (mai la service role)
@@ -64,8 +64,8 @@ Deno.serve((req) =>
       if (error) throw new Error("rpc");
       return data as EsitoRpc;
     },
-    elenco: async (chiave, cerca) => {
-      const { data, error } = await db.rpc("mcp_elenco", { p_chiave: chiave, p_cerca: cerca });
+    elenco: async (chiave, cerca, opz) => {
+      const { data, error } = await db.rpc("mcp_elenco", { p_chiave: chiave, ...argomentiElenco(cerca, opz) });
       if (error) throw new Error("rpc");
       return data as EsitoElenco;
     },

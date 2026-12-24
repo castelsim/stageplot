@@ -45010,7 +45010,7 @@ function linkFissoMessaggio(status, code){
   if(status===400) return "Il link non è valido: chiedi il link aggiornato a chi te l'ha mandato.";
   return null;
 }
-function fileName(){ return (state.titolo||"stage-plot").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"stage-plot"; }
+function fileName(){ return (state.titolo||"stage-plot").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"stage-plot"; }   /* Q2 (24/12): «Falzè» → «falze», non «falz» (le lettere accentate perdono solo l'accento) */
 /* ═══ VERSIONE DEL DOCUMENTO (12/11/2026; regola di Simone del 04/11: «mettiamole sempre le versioni in tutti i fogli») ═══
    Un numero nel progetto (`state.versione`, intero 1-999, assente = nessuna) che esce nel piè di ogni pagina («v3 · 12/11/2026»,
    accanto a «1 di N») e nel nome del file dell'Esporta. I progetti dei concerti la scrivono già alla fine del titolo («… Bibione
