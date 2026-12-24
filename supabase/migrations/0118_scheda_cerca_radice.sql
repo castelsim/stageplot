@@ -17,7 +17,10 @@ create or replace function public.sch_radice(p text)
 returns text language sql immutable set search_path = '' as $$
   select case when char_length(public.sch_fold(p)) >= 3 and public.sch_fold(p) ~ '[aeiou]$' then left(public.sch_fold(p), char_length(public.sch_fold(p)) - 1) else public.sch_fold(p) end
 $$;
-revoke all on function public.sch_fold(text), public.sch_radice(text) from public, anon, authenticated;
+revoke all on function public.sch_fold(text) from public, anon, authenticated;
+revoke all on function public.sch_radice(text) from public, anon, authenticated;
+grant execute on function public.sch_fold(text) to service_role;
+grant execute on function public.sch_radice(text) to service_role;
 
 create or replace function public.sch_cerca_per(p_uid uuid, p_parole text, p_quante integer)
 returns jsonb language plpgsql security definer set search_path = '' as $$
