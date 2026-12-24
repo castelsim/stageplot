@@ -8,7 +8,16 @@
      prof 1 = pianoforte a coda, di profilo al pubblico è una posa normale (OR_PROFILO)
      kit  1 = pezzo di un kit di batteria o percussioni (piatti, tom, cassa, sgabello del batterista…): non conta per le sovrapposizioni e non è una persona (C02, C20)
      persona 1 = una persona (voce, strumentista, percussionista), non un pezzo di kit né un accessorio: solo a lei serve un nome (C20)
-     sch  [senza sedia, con sedia] = il «davanti» quando l'elemento è disegnato schematico (senza figura: null) — solo se diverso da `dav`. */
+     sch  [senza sedia, con sedia] = il «davanti» quando l'elemento è disegnato schematico (senza figura: null) — solo se diverso da `dav`.
+   Conti e ingombri delle postazioni (Q5a, 24/12/2026): le stesse tabelle dell'app, mai copiate a mano:
+     post {s, dbl, sep, min}  postazione configurabile (POSTAZ): misure singola e doppia, distanza di serie, minimo fisico (`minSepType`) · art 1 = ha l'illustrazione (POSTAZ_ART)
+     piedi {s, dbl, sep}      stessa postazione in piedi (POSA_PIEDI): misure della figura
+     dt {dbl, sep, min}       tipo «doppia» del generatore (DOUBLE_TYPES: vln1x2, cellix2…): sempre due persone, un leggio
+     sgab n                   sgabelli per postazione (STOOL_POSTAZ: il contrabbasso sta su uno sgabello, non su una sedia)
+     voce 1 · gtr 1 · tast 1  voce (VOCE), chitarra/basso (TYPES.gtr), tastiera con leggio esterno (TASTIERE)
+     lx 1                     leggio «generico» acceso sull'elemento (leggioExtra: arpa, piani, percussioni…)
+     legp 1                   batteria o timpani: il leggio sta nelle `parts` (leggioDiParts)
+     bench 1 · benchOpt 1     tastiera con lo sgabello di serie (KEYS_BENCH) o a scelta (KEYS_BENCH_OPT) · tfig 1 = tastiera con la figura in piedi (TAST_FIG) · salto 1 = può stare su sgabello alto (SGAB_ALTO) */
 import { loadApp } from "../test/sandbox.mjs";
 
 export const FILE_CONTROLLI_MCP = "supabase/functions/_shared/mcp-controlli-tabelle.json";
@@ -42,6 +51,24 @@ export function generaTabelleControlli(codiceApp) {
       if (!eq(s1, dav) || !eq(s2, dav)) e.sch = [s1, s2];
     }
     if (c.OR_PROFILO[k]) e.prof = 1;
+    if (c.POSTAZ[k]) {
+      const p = c.POSTAZ[k];
+      e.post = { s: [...p.s], dbl: [...p.dbl], sep: p.sep, min: c.minSepType(k) };
+      if (c.POSTAZ_ART[k]) e.art = 1;
+      const pi = c.POSA_PIEDI[k];
+      if (pi) e.piedi = { s: [...pi.s], dbl: pi.dbl ? [...pi.dbl] : null, sep: pi.sep ?? null };
+    }
+    if (c.DOUBLE_TYPES[k]) { const d = c.DOUBLE_TYPES[k]; e.dt = { dbl: [...d.dbl], sep: d.sep, min: c.minSepType(k) }; }
+    if (c.STOOL_POSTAZ[k] != null) e.sgab = c.STOOL_POSTAZ[k];
+    if (c.VOCE[k]) e.voce = 1;
+    if (t.gtr) e.gtr = 1;
+    if (c.TASTIERE[k]) e.tast = 1;
+    try { if (c.musLayerItem(k) && !c.supportsLeggio({ type: k }) && k !== "direttore" && k !== "batteria") e.lx = 1; } catch { /* tipo senza regola */ }
+    if (k === "batteria" || k.indexOf("timpani") === 0) e.legp = 1;
+    if (c.KEYS_BENCH[k]) e.bench = 1;
+    if (c.KEYS_BENCH_OPT[k]) e.benchOpt = 1;
+    if (c.TAST_FIG[k]) e.tfig = 1;
+    if (c.SGAB_ALTO[k]) e.salto = 1;
     tipi[k] = e;
   }
   return JSON.stringify({ _generato: "node build.mjs (scripts/mcp-controlli.mjs): non modificare a mano", tipi }) + "\n";

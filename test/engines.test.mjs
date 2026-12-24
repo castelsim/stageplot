@@ -52816,5 +52816,34 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
   });
 }
 
+/* ───────── Server MCP, Q5a (24/12/2026): i conti del controllo sono quelli dell'app ─────────
+   Persone, sedie, sgabelli e leggii di `controlla` (Deno) contro `organicoPosti`, `sedieDi`, `sgabelliDi`, `leggiiConteggio` dell'app vera,
+   su documenti finti con la forma di un palco vero (postazioni doppie, tipi doppi del generatore, pose in piedi, chitarra classica, tastiere, batteria). */
+{
+  const tabQ5 = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/mcp-controlli-tabelle.json"), "utf8")).tipi;
+  let nq = 0;
+  const q = (type, x, y, extra = {}) => ({ id: "i" + (++nq), type, x, y, rot: 0, label: type + nq, ...extra });
+  const docsQ5 = {
+    "orchestra con 6 doppie e 3 singole": [q("direttore", 600, 640, { leggio: true }), q("vlnpost", 300, 300, { doppia: true, sep: 65 }), q("vlnpost", 450, 300, { doppia: true, sep: 75 }), q("vlnpost", 300, 430, { doppia: true, sep: 75 }), q("vlnpost", 450, 430, { doppia: true, sep: 100 }), q("vlnpost", 500, 540), q("violapost", 750, 300, { doppia: true, sep: 75 }), q("violapost", 750, 430), q("violoncello", 900, 300, { doppia: true, sep: 78 }), q("contrabbasso", 1000, 200), q("cantante", 250, 640, { leggio: true }), q("cantante", 350, 640), q("corista", 480, 640), q("corista", 520, 640, { leggio: false })],
+    "tipi doppi del generatore": [q("vln1x2", 300, 300), q("vln2x2", 450, 300), q("violax2", 600, 300), q("cellix2", 750, 300), q("cbx2", 900, 300), q("archi2leggio", 300, 450), q("contrabbasso", 600, 450, { doppia: true }), q("contrabbasso", 800, 450, { sedia: false })],
+    "pose in piedi, classica, tastiere": [q("vlnpost", 300, 300, { posa: "piedi" }), q("vlnpost", 450, 300, { posa: "piedi", doppia: true }), q("saxalto", 600, 300, { posa: "piedi" }), q("tromba", 750, 300, { posa: "piedi", doppia: true }), q("musChitClassica", 300, 450), q("musChitClassica", 450, 450, { sgab: true }), q("musChitClassica", 600, 450, { look: "schematico", sedia: true }), q("stagepiano", 750, 450), q("stagepiano", 900, 450, { panca: false, leggio: true, leggio2: true }), q("tastiera", 300, 600, { panca: true }), q("sgabello", 450, 600), q("panchetta", 600, 600), q("poltrona", 750, 600), q("violapost", 900, 600, { poltrona: true })],
+    "band, batteria, percussioni, timpani": [q("batteria", 600, 200), q("batteria", 800, 200, { parts: { stool: false, leggio: true } }), q("percussioni", 300, 200, { parts: { stool: true } }), q("percussioni", 450, 200), q("timpani", 300, 350), q("gtstand", 450, 350, { sedia: true, leggio: true }), q("gtstand", 600, 350), q("bassstand", 750, 350, { sedia: true }), q("arpa", 900, 350, { leggio: true }), q("sedia", 300, 500), q("sediabianca", 450, 500), q("sedialeggio", 600, 500), q("leggio", 750, 500), q("leggiotablet", 900, 500), q("direttore", 600, 650, { sgab: true })],
+  };
+  t("MCP Q5a · persone, sedie, sgabelli e leggii del controllo = quelli dell'app (4 documenti finti: doppie, generatore, pose in piedi, band)", () => {
+    const nomi = Object.keys(docsQ5), ingressi = nomi.map((n) => ({ palco: { w: 1200, d: 800 }, items: docsQ5[n], modo: "esistente" }));
+    const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", join(root, "test/fixtures/mcp-controlla.ts")], { input: JSON.stringify(ingressi), encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    if (r.error && r.error.code === "ENOENT") { if (process.env.CI) throw new Error("deno non trovato in CI"); console.log("      (deno assente: prova saltata)"); return; }
+    if (r.status !== 0) throw new Error("deno: " + (r.stderr || "").slice(0, 400));
+    const esiti = JSON.parse(r.stdout);
+    nomi.forEach((n, i) => {
+      const cl = JSON.parse(JSON.stringify(docsQ5[n])); let persone = 0, sedie = 0, sgabelli = 0;
+      for (const it of cl) { sedie += A.sedieDi(it); A.sgabelliDi(it).forEach((p) => { sgabelli += p[1]; }); if (tabQ5[it.type] && tabQ5[it.type].mus) persone += A.organicoPosti(it); }
+      const L = A.leggiiConteggio(cl), k = esiti[i].conti;
+      eq({ persone: k.persone, sedie: k.sedie, sgabelli: k.sgabelli, leggii: k.leggii, leggio_direttore: k.leggio_direttore }, { persone, sedie, sgabelli, leggii: L.leggii, leggio_direttore: L.direttore }, n + ": conti del connettore e dell'app");
+    });
+    eq(esiti[0].conti.persone, 9 + 6 + 4, "9 archi + 6 doppie in più + 4 voci");
+  });
+}
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

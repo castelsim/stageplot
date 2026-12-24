@@ -317,13 +317,13 @@ Deno.test("C15 destinatario dell'ascolto nell'etichetta: nota", () => {
   assertEquals(ids(run([el("cantante", 600, 400), el("wedge", 600, 520, 0, { label: "Wedge voce" })]).note, "C15").length, 0);
 });
 
-Deno.test("C16 band: la voce sta a 120 cm dal bordo (150 con la spia davanti)", () => {
+Deno.test("C16 band: la voce sta a 75 cm dal bordo (100 con un in-ear vicino, 150 con la spia davanti)", () => {
   const band = [el("batteria", 600, 200), el("gtstand", 400, 300)];
   assertEquals(ids(tutti(run([...band, el("cantante", 600, 600)])), "C16").length, 0);
   const cattivo = [...band, el("cantante", 600, 740)];
   assertEquals(ids(run(cattivo).avvisi, "C16").length, 1);
   assertEquals(applicaERicontrolla(cattivo, "C16").ultimo.avvisi.filter((t) => t.id === "C16").length, 0);
-  assertEquals(ids(run([...band, el("cantante", 600, 670)]).avvisi, "C16").length, 0, "130 dal bordo: senza spia basta (120)");
+  assertEquals(ids(run([...band, el("cantante", 600, 670)]).avvisi, "C16").length, 0, "130 dal bordo: senza spia basta (75)");
   assertEquals(ids(run([...band, el("cantante", 600, 670), el("wedge", 600, 770)]).avvisi, "C16").length, 1, "130 dal bordo con la spia davanti: servono 150");
 });
 
@@ -521,4 +521,114 @@ Deno.test("D8: C06 usa il direttore e non il podio, anche se il podio viene prim
 Deno.test("D9: C07 e C14 incompleti: la costante `NON_ANCORA_CONTROLLATO` li dichiara", () => {
   assertEquals(NON_ANCORA_CONTROLLATO.map((x) => x.id).sort(), ["C07", "C14"]);
   for (const x of NON_ANCORA_CONTROLLATO) assert(x.cosa.length > 20);
+});
+
+// ── Q5a (24/12/2026): il controllo conta e giudica come l'app. Dati inventati con la FORMA di un palco vero (orchestra con postazioni d'archi doppie, voci in prima linea) ──
+/** orchestra finta: 6 postazioni d'archi doppie + 3 singole, direttore con leggio, 5 voci solisti in prima linea, in un palco 1200×800 (y verso il pubblico) */
+function orchestraDoppie(doppie: boolean): ElDoc[] {
+  const a = (tipo: string, x: number, y: number, extra: Record<string, unknown> = {}) => arco(tipo, x, y, 0, { ...extra, w: 100, d: 115 });
+  const d = (extra: Record<string, unknown> = {}) => doppie ? { doppia: true, ...extra } : extra;
+  return [
+    el("direttore", 600, 640, 0, { leggio: true }),
+    a("vlnpost", 300, 300, d({ sep: 65 })), a("vlnpost", 450, 300, d({ sep: 75 })), a("vlnpost", 300, 430, d({ sep: 75 })), a("vlnpost", 450, 430, d({ sep: 100 })), a("vlnpost", 500, 540),
+    a("violapost", 750, 300, d({ sep: 75 })), a("violapost", 750, 430),
+    a("violoncello", 900, 300, d({ sep: 78 })), a("contrabbasso", 1000, 200),
+    ...[250, 350, 480, 720, 850].map((x) => el("cantante", x, 640, 0)),
+  ];
+}
+
+Deno.test("Q5a T2: le postazioni d'archi doppie sono due persone (6 doppie → +6 musicisti, come l'app); C08 lo vede", () => {
+  const sing = run(orchestraDoppie(false)), dopp = run(orchestraDoppie(true));
+  assertEquals(sing.conti.musicisti, 9 + 5, "9 archi + 5 voci, ognuno una persona");
+  assertEquals(dopp.conti.musicisti, 9 + 5 + 6, "6 postazioni doppie = +6");
+  assertEquals(dopp.conti.persone, dopp.conti.musicisti, "il direttore non è fra i musicisti né fra le persone dei layer");
+  assertEquals(ids(run(orchestraDoppie(true), { atteso: { musicisti: 20 } }).errori, "C08").length, 0);
+  assertEquals(ids(run(orchestraDoppie(true), { atteso: { musicisti: 14 } }).errori, "C08").length, 1, "con l'organico detto a metà l'errore c'è");
+  // una postazione con `doppia: false` o senza il campo resta una persona (i progetti letti prima di Q5b non hanno il campo)
+  assertEquals(run([arco("vlnpost", 500, 400)]).conti.persone, 1);
+  assertEquals(run([arco("vlnpost", 500, 400, 0, { doppia: false })]).conti.persone, 1);
+  // i tipi doppi del generatore sono sempre due, anche senza il campo
+  assertEquals(run([arco("vln1x2", 500, 400), arco("cbx2", 700, 400)]).conti.persone, 4);
+  // un tipo che non è una postazione ignora `doppia`
+  assertEquals(run([el("cantante", 500, 400, 0, { doppia: true })]).conti.persone, 1);
+});
+
+Deno.test("Q5a T3: sedie, sgabelli e leggii come l'app: doppia = 2 sedie, contrabbasso su sgabello, leggio del direttore a parte", () => {
+  const c = run(orchestraDoppie(true));
+  // 6 doppie × 2 + violino singolo + viola singola = 14 sedie; il violoncello doppio conta fra le doppie; il contrabbasso non ha sedia
+  assertEquals(c.conti.sedie, 14);
+  assertEquals(c.conti.sgabelli, 1, "il contrabbasso sta su UNO sgabello");
+  assertEquals(c.conti.leggii, 9, "un leggio per postazione (la doppia ne condivide uno); le voci non l'hanno acceso");
+  assertEquals(c.conti.leggio_direttore, 1, "il leggio del direttore è una riga sua");
+  // una postazione di contrabbassi doppia = due sgabelli; in piedi nessuna sedia; poltrona a parte
+  const cb = run([arco("contrabbasso", 500, 400, 0, { doppia: true }), arco("cbx2", 700, 400)]);
+  assertEquals([cb.conti.sedie, cb.conti.sgabelli], [0, 4]);
+  assertEquals(run([arco("vlnpost", 500, 400, 0, { posa: "piedi" })]).conti.sedie, 0);
+  assertEquals(run([arco("vlnpost", 500, 400, 0, { poltrona: true })]).conti.sedie, 0);
+  // un leggio sciolto e un leggio tablet: il tablet non è un leggio dei musicisti
+  assertEquals(run([el("leggio", 500, 400), el("leggiotablet", 600, 400)]).conti.leggii, 1);
+  // l'elemento direttore non porta mai leggii fra i musicisti, con o senza leggio
+  assertEquals(run([el("direttore", 500, 400, 0, { leggio: true }), el("direttore", 700, 400)]).conti.leggii, 0);
+});
+
+Deno.test("Q5a T4: l'ingombro di una postazione doppia è quello che l'app ricalcola (sep 65 → 150×115), non la larghezza salvata", () => {
+  const letta = (doppia: boolean) => run([arco("vlnpost", 500, 400, 0, { doppia, sep: 65, w: 100, d: 115 }), arco("vlnpost", 590, 400, 0, { w: 100, d: 115 })]);
+  assertEquals(ids(letta(true).errori, "C02").length, 1, "doppia larga 150: tocca la vicina di 35 cm");
+  assertEquals(ids(letta(false).errori, "C02").length, 0, "singola larga 100: 10 cm, solo «stretti»");
+  // il tipo doppio del generatore senza `sep`: 175 di larghezza (sep di serie 90)
+  assertEquals(ids(run([arco("vln1x2", 500, 400, 0, { w: 100 }), arco("vlnpost", 600, 400, 0, { w: 100, d: 115 })]).errori, "C02").length, 1);
+  // il minimo fisico del violoncello (78) e il massimo (300) si rispettano
+  assertEquals(ids(run([arco("violoncello", 100, 400, 0, { doppia: true, sep: 10 }), arco("violoncello", 330, 400, 0, { doppia: true, sep: 10 })]).errori, "C02").length, 0);
+  // in piedi, singola: la figura in piedi, più stretta della seduta
+  assertEquals(ids(run([arco("vlnpost", 500, 400, 0, { posa: "piedi", w: 100, d: 115 }), arco("vlnpost", 594, 400, 0, { posa: "piedi", w: 100, d: 115 })]).errori, "C02").length, 0, "90 di larghezza: 594−500=94, non si toccano");
+});
+
+Deno.test("Q5a T5 · C05: le voci solisti in prima linea guardano il pubblico (rot 0) e non si chiede di girarle verso il podio; le altre sì", () => {
+  const base = orchestraDoppie(true);
+  const cantanti = new Set(base.filter((e) => e.type === "cantante").map((e) => e.id as string));
+  assertEquals(ids(run(base).avvisi, "C05").filter((t) => t.elementi.some((i) => cantanti.has(i))).length, 0, "nessun C05 sulle voci davanti");
+  // una voce con un musicista DAVANTI (y maggiore, stessa colonna) non è in prima linea: il laterale si gira verso il podio come tutti
+  const cant = base.find((e) => e.type === "cantante" && e.x === 250)!;
+  const dietro = [...base, arco("violapost", 250, 720)];
+  assertEquals(ids(run(dietro).avvisi, "C05").filter((t) => t.elementi.includes(cant.id as string)).length, 1);
+  // «mai verso il fondale» resta: una voce girata di 180° è un errore
+  const girata = base.map((e) => e === cant ? { ...e, rot: 180 } : e);
+  assertEquals(ids(run(girata).errori, "C05").length, 1);
+});
+
+Deno.test("Q5a T6 · C14: la spia ha per destinatario chi le sta DAVANTI (cono ±60°), non il più vicino che sta dietro", () => {
+  const trombone = el("trombone", 600, 300), flauto = el("flauto", 600, 460);
+  const spia = el("wedge", 600, 400, 0);   // rot 0 = suona verso il fondo: il trombone, a 100 cm, è chi ascolta; il flauto, a 60 cm dietro la spia, no
+  const c = run([trombone, flauto, spia]);
+  assertEquals(ids(c.avvisi, "C14").filter((t) => t.elementi.includes(flauto.id as string)).length, 0, "il flauto dietro non è il destinatario");
+  assertEquals(ids(c.avvisi, "C14").filter((t) => t.elementi.includes(spia.id as string)).length, 0, "il trombone a 100 cm, in asse: tutto a posto");
+  // se davanti non c'è nessuno si torna al più vicino in assoluto (e la spia è fuori misura: avviso come prima)
+  assertEquals(ids(run([flauto, el("wedge", 600, 400, 0)]).avvisi, "C14").length, 1);
+  // l'etichetta che nomina un musicista decide: la spia «per il flauto» ascolta il flauto anche se il trombone è più vicino
+  const nom = run([{ ...trombone }, { ...flauto, label: "Fl" }, { ...spia, label: "Wedge Fl" }]);
+  assertEquals(ids(nom.avvisi, "C14").filter((t) => t.elementi.includes(flauto.id as string)).length, 1, "nominato: 60 cm sono troppo pochi (min 80)");
+});
+
+Deno.test("Q5a T7 · C14: tolleranza dell'angolo = 10° più il mezzo passo di arrotondamento a 5° (11° va bene, 13° no)", () => {
+  const cant = el("cantante", 600, 400);
+  const con = (rot: number) => run([cant, el("wedge", 600, 520, rot)]);
+  assertEquals(ids(con(0).avvisi, "C14").length, 0);
+  assertEquals(ids(con(11).avvisi, "C14").length, 0, "11° = 10° + 2,5° di arrotondamento");
+  assertEquals(ids(con(13).avvisi, "C14").length, 1);
+  assertEquals(ids(con(349).avvisi, "C14").length, 0, "−11°");
+  assertEquals(ids(con(346).avvisi, "C14").length, 1, "−14°");
+});
+
+Deno.test("Q5a T8 · C16: voce a 100 cm dal bordo con l'in-ear, 150 con la spia davanti, 75 senza niente (decisione E2 e KB)", () => {
+  const band = [el("batteria", 600, 200), el("gtstand", 400, 300)];
+  const voce = (dalBordo: number, ...altri: ElDoc[]) => ids(run([...band, el("cantante", 600, 800 - dalBordo), ...altri]).avvisi, "C16").length;
+  assertEquals(voce(80), 0, "senza niente: 75 bastano");
+  assertEquals(voce(70), 1);
+  assertEquals(voce(105, el("iem", 640, 700)), 0, "con un in-ear vicino: 100");
+  assertEquals(voce(90, el("iem", 640, 710)), 1);
+  assertEquals(voce(105, el("hearback", 640, 700)), 0, "il personal mixer vale come l'in-ear");
+  assertEquals(voce(105, el("iem", 1100, 100)), 0, "un in-ear lontano non conta, ma 105 bastano comunque senza spia");
+  assertEquals(voce(90, el("iem", 1100, 100)), 0, "senza spia né in-ear vicino: 75");
+  assertEquals(voce(105, el("wedge", 600, 790)), 1, "con la spia davanti: 150");
+  assertEquals(voce(155, el("wedge", 600, 790)), 0);
 });

@@ -19,7 +19,7 @@
 import tabelleJson from "./mcp-controlli-tabelle.json" with { type: "json" };
 import { CATALOGO } from "./mcp-documento.ts";
 
-export const VERSIONE_REGOLE = "2026-12-22.1";
+export const VERSIONE_REGOLE = "2026-12-24.1";
 
 /** UNA RIGA PER SOGLIA: valore, unità, fonte (id della regola KB, oppure «da esemplari» = misurata sui progetti veri, non ancora una regola approvata). */
 export const SOGLIE = {
@@ -64,12 +64,19 @@ export const SOGLIE = {
   c14_min_cm:           { v: 80,  fonte: "KB wedge.dritti-verso-chi-ascolta" },
   c14_max_cm:           { v: 160, fonte: "KB wedge.dritti-verso-chi-ascolta" },
   c14_ideale_cm:        { v: 120, fonte: "da esemplari (misura proposta dal rimedio)" },
-  c14_gradi:            { v: 10,  fonte: "KB wedge.dritti-verso-chi-ascolta (±10°)" },
+  c14_gradi:            { v: 10,  fonte: "KB wedge.dritti-verso-chi-ascolta (±10°; la regola chiede rotazioni arrotondate a 5°: la tolleranza è 10° più mezzo passo di arrotondamento, `arrotonda_gradi`/2)" },
+  c14_cono_gradi:       { v: 60,  fonte: "KB wedge.dritti-verso-chi-ascolta («puntati verso la testa di chi ascolta»): chi ascolta sta DAVANTI alla spia, entro ±60° dalla direzione in cui suona" },
   c14_ascoltatore_cm:   { v: 400, fonte: "da esemplari (una spia senza nessuno a 4 m non ha destinatario)" },
   c14_iem_cm:           { v: 60,  fonte: "ESEMPLARI lezione 2" },
   c14_hearback_cm:      { v: 150, fonte: "da esemplari (rilettura #367): il personal mixer sta fra due leggii o sul leggio di chi sta accanto; oltre 150 cm solo nota" },
-  c16_voce_cm:          { v: 120, fonte: "KB band.front-line; decisione E2" },
-  c16_voce_spia_cm:     { v: 150, fonte: "KB band.front-line; decisione E2 (con la spia davanti)" },
+  c16_voce_cm:          { v: 75,  fonte: "KB musicisti.band.front-line (limite basso: voce a 0,75-2,25 m dal bordo)" },
+  c16_voce_iem_cm:      { v: 100, fonte: "decisione E2 (01/10/2026, approvata): con gli in-ear almeno 1,0 m" },
+  c16_iem_vicino_cm:    { v: 150, fonte: "da esemplari: un in-ear o personal mixer entro 150 cm dalla voce è il suo ascolto" },
+  c16_voce_spia_cm:     { v: 150, fonte: "decisione E2 (01/10/2026, approvata): almeno 1,5 m con la spia davanti" },
+  c05_voci_prima_linea_cm: { v: 150, fonte: "KB musicisti.voci.colonna-laterale-verso-centro («i solisti davanti guardano il pubblico, rot 0»): una voce è «in prima linea» se nessun musicista (voci escluse) le sta davanti entro ±150 cm in x" },
+  persona_sep_max_cm:   { v: 300, fonte: "APP recalcItemDims (la distanza interna di una postazione doppia sta fra il minimo fisico e 300 cm)" },
+  persona_sep_serie_cm: { v: 90,  fonte: "APP defSepOf (distanza di serie di una postazione a due: 90 cm, mai sotto il minimo fisico)" },
+  leggio_piedi_cm:      { v: 35,  fonte: "APP recalcItemDims (in piedi il leggio sta davanti ai piedi: +35 cm di profondità per i tipi propri)" },
   c17_gradino_cm:       { v: [150, 40], fonte: "proposta #350 (pezzi fino a 150×40 sono gradini, non pedane)" },
   c17_alta_cm:          { v: 40,  fonte: "KB pedane.sicurezza.*" },
   c17_scala_cm:         { v: 200, fonte: "da esemplari (una scala entro 200 cm serve la pedana)" },
@@ -83,7 +90,12 @@ const S = <K extends keyof typeof SOGLIE>(k: K): (typeof SOGLIE)[K]["v"] => SOGL
 
 // ── tabelle generate dall'app ────────────────────────────────────────────────────────────────────────────────────────
 type Vec = [number, number];
-type Tab = { cat: string; w?: number; d?: number; z?: number; mus?: 1; kit?: 1; persona?: 1; dav?: Vec; prof?: 1; sch?: (Vec | null)[] };
+type Tab = {
+  cat: string; w?: number; d?: number; z?: number; mus?: 1; kit?: 1; persona?: 1; dav?: Vec; prof?: 1; sch?: (Vec | null)[];
+  /** conti e ingombri come l'app (Q5a): vedi `scripts/mcp-controlli.mjs` */
+  post?: { s: Vec; dbl: Vec; sep: number; min: number }; art?: 1; piedi?: { s: Vec; dbl: Vec | null; sep: number | null };
+  dt?: { dbl: Vec; sep: number; min: number }; sgab?: number; voce?: 1; gtr?: 1; tast?: 1; lx?: 1; legp?: 1; bench?: 1; benchOpt?: 1; tfig?: 1; salto?: 1;
+};
 export const TABELLE: Record<string, Tab> = (tabelleJson as unknown as { tipi: Record<string, Tab> }).tipi;
 const tab = (tipo: string): Tab | undefined => Object.prototype.hasOwnProperty.call(TABELLE, tipo) ? TABELLE[tipo] : undefined;
 
@@ -100,6 +112,8 @@ export const GRUPPI = {
   di: ["dimono", "distereo"],
   pedane: ["pedana", "pedanacoro", "pedanaarco"],
   archi: ["vlnpost", "violapost", "violoncello", "contrabbasso", "vln1x2", "vln2x2", "violax2", "cellix2", "cbx2", "archi2leggio", "musViolino1", "musViolino2", "musViola", "musVioloncello", "musContrabbasso"],
+  /** tipi illustrati propri: la sedia è dentro la figura seduta (APP SEDUTO_PROPRIO) */
+  sedutoProprio: ["musFisarmonica", "musTromboneBasso"],
   /** a terra o sullo sfondo: non contano come «sovrapposizione» */
   senzaIngombro: ["miczone", "coppiast", "scala", "rampa", "tappeto", "platea", "gonna", "fondale"],
   scale: ["scala", "rampa"],
@@ -112,7 +126,7 @@ const CONTRABBASSI = new Set(["contrabbasso", "cbx2", "musContrabbasso"]);
 const G = {
   sedie: IN(GRUPPI.sedie), sgabelli: IN(GRUPPI.sgabelli), leggii: IN(GRUPPI.leggii), micAsta: IN(GRUPPI.microfoniAsta), micAlti: IN(GRUPPI.microfoniAlti),
   mic: IN(GRUPPI.microfoni), spie: IN(GRUPPI.spie), inEar: IN(GRUPPI.inEar), di: IN(GRUPPI.di), pedane: IN(GRUPPI.pedane), archi: IN(GRUPPI.archi),
-  senza: IN(GRUPPI.senzaIngombro), scale: IN(GRUPPI.scale), tavoli: IN(GRUPPI.tavoli), band: IN(GRUPPI.bandRitmica),
+  sedutoProprio: IN(GRUPPI.sedutoProprio), senza: IN(GRUPPI.senzaIngombro), scale: IN(GRUPPI.scale), tavoli: IN(GRUPPI.tavoli), band: IN(GRUPPI.bandRitmica),
 };
 /** categorie che l'agente posa e che contano per sovrapposizioni e palco (le altre — luci, corrente, regia, PA, rigging, video — sono impianto) */
 const CAT_PERF = new Set(["Orchestra", "Batteria e percussioni", "Band e backline", "Persone e voci", "Monitor da palco", "Microfoni e DI"]);
@@ -122,6 +136,8 @@ export const VERSIONE_CATEGORIE = [...CAT_PERF];
 export type ElDoc = {
   id?: unknown; type?: unknown; x?: unknown; y?: unknown; rot?: unknown; w?: unknown; d?: unknown; label?: unknown;
   sedia?: unknown; leggio?: unknown; look?: unknown; h?: unknown; parts?: unknown;
+  /** Q5a: campi che cambiano persone, sedute e ingombro (la RPC li esporta dopo Q5b; finché mancano si resta alla misura salvata) */
+  doppia?: unknown; sep?: unknown; posa?: unknown; vsec?: unknown; panca?: unknown; sgab?: unknown; leggio2?: unknown; poltrona?: unknown;
 };
 export type Conteggi = Partial<Record<"musicisti" | "persone" | "sedie" | "sgabelli" | "leggii" | "microfoni" | "ascolti" | "pedane", number>>;
 export type Blocco = { x: number; y: number; w: number; d: number };
@@ -167,6 +183,8 @@ export type Controllo = {
 type E = {
   id: string; tipo: string; x: number; y: number; rot: number; w: number; d: number;
   sedia: boolean; inPiedi: boolean; sgabelloDichiarato: boolean | null; leggio: boolean; look: string; h: number | null; etichetta: string; t: Tab; mus: boolean; perf: boolean;
+  /** Q5a: come nell'app */
+  doppia: boolean; leggioNo: boolean; piedi: boolean; persone: number; sediaRaw: boolean | null; leggio2: boolean; poltrona: boolean; panca: boolean | null; sgabSi: boolean; posaPiedi: boolean; parts: Record<string, unknown>;
 };
 const ID_EDITOR = /^i[0-9]{1,6}$/;
 const fin = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -177,6 +195,23 @@ const angDiff = (a: number, b: number) => Math.abs(((a - b) % 360 + 540) % 360 -
 const r1 = (v: number) => Math.round(v);
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 const nomeEl = (e: E) => `${e.id} (${e.tipo})`;
+
+/** T4 · misure di una postazione come `recalcItemDims` dell'app: doppia = sep + (larghezza doppia − sep di serie) × profondità della doppia; tipo «doppia» del generatore idem;
+ *  singola in piedi = la figura in piedi (POSA_PIEDI). Altrimenti null: resta la misura salvata. Le misure vengono dalle tabelle generate, mai scritte qui. */
+function ingombroPostazione(t: Tab, raw: ElDoc, doppia: boolean, piedi: boolean): Vec | null {
+  const sepScelta = fin(raw.sep) ? raw.sep : null;
+  const calcola = (dbl: Vec, sepSerie: number, min: number): Vec => {
+    const sep = Math.max(min, Math.min(S("persona_sep_max_cm"), sepScelta ?? Math.max(S("persona_sep_serie_cm"), min)));
+    return [Math.round(sep + (dbl[0] - sepSerie)), dbl[1]];
+  };
+  if (t.dt) return calcola(t.dt.dbl, t.dt.sep, t.dt.min);
+  if (t.post && doppia) {
+    const cfg = piedi && t.piedi?.dbl && t.piedi.sep != null ? { dbl: t.piedi.dbl, sep: t.piedi.sep } : t.post;
+    return calcola(cfg.dbl, cfg.sep, t.post.min);
+  }
+  if (t.post && piedi && t.piedi) return [t.piedi.s[0], t.piedi.s[1]];
+  return null;
+}
 
 function normalizza(items: ElDoc[]): { els: E[]; sconosciuti: number; formato: Trovato[] } {
   const els: E[] = [];
@@ -193,13 +228,24 @@ function normalizza(items: ElDoc[]): { els: E[]; sconosciuti: number; formato: T
       formato.push({ id: "C01", elementi: [id], cosa: `${id} (${tipo}): position, rotation or size are not finite numbers`, atteso: "numbers in centimetres" });
       return;
     }
-    const w = fin(raw.w) && raw.w > 0 ? raw.w : (t.w ?? 40), d = fin(raw.d) && raw.d > 0 ? raw.d : (t.d ?? 40);
+    let w = fin(raw.w) && raw.w > 0 ? raw.w : (t.w ?? 40), d = fin(raw.d) && raw.d > 0 ? raw.d : (t.d ?? 40);
     const mus = !!t.mus;
+    const look = typeof raw.look === "string" ? raw.look : "";
+    const doppia = !!t.post && raw.doppia === true;
+    const posaPiedi = raw.posa === "piedi";
+    const piedi = posaPiedi && !!t.piedi && look !== "schematico";   // APP inPiedi
+    // T4 · l'ingombro come lo ricalcola l'app al caricamento (`recalcItemDims`): la larghezza salvata di una postazione doppia può essere quella di una singola
+    const mis = ingombroPostazione(t, raw, doppia, piedi);
+    if (mis) { w = mis[0]; d = mis[1]; }
     els.push({
       // `sedia` assente = il default dell'app per quel tipo (un violino nasce seduto): il conto delle sedie e il «davanti» schematico seguono l'app
       id, tipo, x, y, rot: norm360(fin(raw.rot) ? raw.rot : 0), w, d, sedia: raw.sedia === true || (raw.sedia == null && CATALOGO[tipo]?.serie?.sedia === true), inPiedi: raw.sedia === false, sgabelloDichiarato: raw.parts && typeof raw.parts === "object" ? (raw.parts as Record<string, unknown>).stool === true : null, leggio: raw.leggio === true,
-      look: typeof raw.look === "string" ? raw.look : "", h: fin(raw.h) ? raw.h : null,
+      look, h: fin(raw.h) ? raw.h : null,
       etichetta: typeof raw.label === "string" ? raw.label.trim() : "", t, mus, perf: CAT_PERF.has(t.cat) || G.sedie.has(tipo) || G.sgabelli.has(tipo) || G.leggii.has(tipo),
+      doppia, leggioNo: raw.leggio === false, piedi, posaPiedi, persone: mus ? (t.dt || doppia ? 2 : 1) : 0,   // APP organicoPosti
+      sediaRaw: typeof raw.sedia === "boolean" ? raw.sedia : null, leggio2: raw.leggio2 === true, poltrona: raw.poltrona === true,
+      panca: typeof raw.panca === "boolean" ? raw.panca : null, sgabSi: raw.sgab === true,
+      parts: raw.parts && typeof raw.parts === "object" && !Array.isArray(raw.parts) ? raw.parts as Record<string, unknown> : {},
     });
   });
   return { els, sconosciuti, formato };
@@ -266,11 +312,29 @@ function rotVerso(e: E, dx: number, dy: number): number {
   return norm360(g === -180 ? 180 : g);
 }
 const verso = (da: { x: number; y: number }, a: { x: number; y: number }) => deg(Math.atan2(a.y - da.y, a.x - da.x));
+/** T6 · per chi suona una spia (KB monitoraggio.wedge.dritti-verso-chi-ascolta: «puntati verso la testa di chi ascolta»):
+ *  1) chi è nominato nell'etichetta della spia (l'etichetta del musicista compare intera, fra confini di parola) — il più vicino se sono più d'uno;
+ *  2) altrimenti il più vicino DENTRO il cono di ±60° davanti alla spia (chi sta dietro a una spia non la ascolta);
+ *  3) altrimenti null (si resta al più vicino in assoluto). L'etichetta si usa solo per confrontare, mai nelle risposte (regola 4). */
+function destinatarioSpia(s: E, ascoltatori: E[]): E | null {
+  const et = s.etichetta.toLowerCase();
+  if (et) {
+    const nominati = ascoltatori.filter((a) => {
+      const l = a.etichetta.toLowerCase().trim();
+      return l.length >= 2 && new RegExp("(^|[^a-z0-9])" + l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "([^a-z0-9]|$)").test(et);
+    });
+    if (nominati.length) return piuVicino(s, nominati);
+  }
+  const f = guarda(s);
+  if (f == null) return null;
+  return piuVicino(s, ascoltatori.filter((a) => a !== s && angDiff(f, verso(s, a)) <= S("c14_cono_gradi")));
+}
 /** distanza dalla sorgente: i musicisti molto ingombranti (batteria, pianoforti) si contano dal loro mezzo ingombro oltre `c11_grande_cm` */
 function distanzaSorgente(m: { x: number; y: number }, s: E): number {
   const grande = Math.max(0, Math.max(s.w, s.d) / 2 - S("c11_grande_cm"));
   return Math.max(0, dist(m, s) - grande);
 }
+const sum = (L: E[], f: (e: E) => number) => L.reduce((a, e) => a + f(e), 0);
 const piuVicino = (da: { x: number; y: number }, L: E[]): E | null => L.reduce<E | null>((b, s) => (!b || dist(da, s) < dist(da, b) ? s : b), null);
 const cm = (v: number) => `${r1(v)} cm`;
 
@@ -280,6 +344,57 @@ const vuoto = (): Esito => ({ errori: [], avvisi: [], note: [] });
 
 /** gli elementi che contano per le sovrapposizioni (C02 e il controllo dei rimedi di C07): niente impianto a terra, spie, DI, pedane, microfoni alti, pezzi di kit */
 const fg02 = (perf: E[]) => perf.filter((e) => !G.senza.has(e.tipo) && !G.spie.has(e.tipo) && !G.inEar.has(e.tipo) && !G.di.has(e.tipo) && !G.pedane.has(e.tipo) && !G.micAlti.has(e.tipo) && !e.t.kit && (e.t.z == null || e.t.z > 1));
+
+// ── conti come l'app (Q5a, T2-T3): UNA regola per Stato, riepilogo e cartiglio dell'app, qui ripetuta sulle tabelle generate ───────────────────────────────────
+/** APP optSedia: gtr e voci siedono solo con `sedia: true`; gli altri siedono salvo `sedia: false`; in piedi mai */
+const optSedia = (e: E) => e.piedi ? false : (e.t.gtr || e.t.voce) ? e.sediaRaw === true : e.sediaRaw !== false;
+/** APP chitClSeduta: la chitarra classica siede su «sedia» o su «sgabello», in piedi no */
+function chitClSeduta(e: E): "" | "sedia" | "sgabello" {
+  if (e.tipo !== "musChitClassica" || e.piedi) return "";
+  if (e.look !== "schematico") return e.sgabSi ? "sgabello" : "sedia";
+  return e.sediaRaw === true ? (e.sgabSi ? "sgabello" : "sedia") : "";
+}
+/** APP sedieDi: una postazione doppia vale 2; il contrabbasso sta su uno sgabello; in piedi 0; la poltrona è a parte */
+export function sedieDi(e: E): number {
+  const ty = e.tipo;
+  if (ty === "sedia" || ty === "sediabianca" || ty === "sedialeggio") return 1;
+  if (ty === "musChitClassica") return chitClSeduta(e) === "sedia" ? 1 : 0;
+  if (G.sedutoProprio.has(ty)) return (e.piedi || e.look === "schematico") ? 0 : 1;
+  const isPost = !!e.t.post || !!e.t.dt;
+  if (!isPost && !e.t.voce && !e.t.gtr) return 0;
+  if (!optSedia(e) || e.poltrona) return 0;
+  if (e.t.sgab != null) return 0;
+  return (isPost && (e.doppia || e.t.dt)) ? 2 : 1;
+}
+/** APP sgabelliDi (in totale): sgabello, panchetta, sgabello del batterista, panca delle tastiere, contrabbasso (doppio = 2), batteria, timpani, percussioni, direttore, sgabello alto, chitarra classica */
+export function sgabelliDi(e: E): number {
+  const ty = e.tipo;
+  if (ty === "sgabello" || ty === "panchetta" || ty === "stoolR") return 1;
+  if (!e.piedi && !(e.t.tfig && e.posaPiedi) && ((e.t.bench && e.panca !== false) || (e.t.benchOpt && e.panca === true))) return 1;
+  if (e.t.sgab != null && optSedia(e)) return e.doppia && e.t.sgab < 2 ? 2 : e.t.sgab;
+  if (ty === "batteria" && e.parts.stool !== false) return 1;
+  if (ty.startsWith("timpani") && e.parts.stool !== false) return 1;
+  if (ty === "percussioni" && e.parts.stool === true) return 1;
+  if (ty === "direttore" && e.sgabSi) return 1;
+  if (e.sgabSi && e.t.salto && e.piedi) return 1;
+  if (chitClSeduta(e) === "sgabello") return 1;
+  return 0;
+}
+/** APP leggiiDiItem: «si conta ciò che si disegna»; il leggio del direttore e il leggio tablet stanno a parte */
+export function leggiiDiItem(e: E): number {
+  if (e.tipo === "direttore") return 0;
+  let n = 0;
+  if (e.tipo === "leggio" || e.tipo === "sedialeggio" || e.t.dt) n++;   // le doppie del generatore hanno UN leggio
+  else if (e.t.post) n += ((e.doppia && !postArte(e)) || !e.leggioNo) ? 1 : 0;   // doppia = 1 leggio condiviso; spento solo con `leggio: false`
+  else if (e.t.voce) n += (e.tipo === "corista" ? !e.leggioNo : e.leggio) ? 1 : 0;   // il corista ha il leggio di serie, gli altri solo se acceso
+  else if (e.t.gtr) n += e.leggio ? 1 : 0;
+  else if (e.t.legp && e.parts.leggio === true) n++;
+  if (e.t.tast) n += (e.leggio ? 1 : 0) + (e.leggio2 ? 1 : 0);
+  if (e.leggio && e.t.lx) n++;   // leggio generico: arpa, piani, percussioni…
+  return n;
+}
+/** APP postArtChiave: l'illustrazione della posa (per il leggio di una doppia) */
+const postArte = (e: E) => e.look === "schematico" ? false : e.piedi ? true : !!e.t.art;
 
 export function controlla(ing: InputControllo): Controllo {
   const out = vuoto();
@@ -304,10 +419,11 @@ export function controlla(ing: InputControllo): Controllo {
 
   // conti
   const conti: Record<string, number> = {
-    musicisti: mus.filter((e) => !NON_MUSICISTI.has(e.tipo)).length, persone: mus.length, direttore: els.filter((e) => e.tipo === "direttore").length,
-    sedie: els.filter((e) => G.sedie.has(e.tipo) || e.sedia).length,
-    sgabelli: els.filter((e) => G.sgabelli.has(e.tipo)).length,
-    leggii: els.filter((e) => G.leggii.has(e.tipo) || e.leggio).length,
+    // T2-T3: persone, sedie, sgabelli e leggii come l'app (`organicoPosti`, `sedieDi`, `sgabelliDi`, `leggiiConteggio`); il leggio del direttore a parte
+    musicisti: sum(mus.filter((e) => !NON_MUSICISTI.has(e.tipo)), (e) => e.persone), persone: sum(mus, (e) => e.persone), direttore: els.filter((e) => e.tipo === "direttore").length,
+    sedie: sum(els, sedieDi),
+    sgabelli: sum(els, sgabelliDi),
+    leggii: sum(els, leggiiDiItem), leggio_direttore: els.filter((e) => e.tipo === "direttore" && e.leggio).length,
     microfoni: els.filter((e) => G.mic.has(e.tipo)).length,
     ascolti: els.filter((e) => G.spie.has(e.tipo) || G.inEar.has(e.tipo)).length,
     pedane: pedane.filter((p) => !(Math.max(p.w, p.d) <= S("c17_gradino_cm")[0] && Math.min(p.w, p.d) <= S("c17_gradino_cm")[1])).length,
@@ -446,8 +562,10 @@ export function controlla(ing: InputControllo): Controllo {
     }
     const insieme = mus.filter((e) => e.tipo !== "direttore");
     if (dir && insieme.length >= S("c06_insieme_min")) {
+      // T5 · i solisti in prima linea guardano il pubblico (KB musicisti.voci.colonna-laterale-verso-centro): nessun musicista (voci escluse) sta loro davanti entro ±150 cm
+      const soloDavanti = (v: E) => v.tipo === "cantante" && !mus.some((m) => !m.t.voce && m.id !== v.id && m.y > v.y && Math.abs(m.x - v.x) <= S("c05_voci_prima_linea_cm"));
       for (const e of conDavanti) {
-        if (Math.abs(e.x - dir.x) <= S("c05_laterali_cm") || e.t.prof) continue;
+        if (Math.abs(e.x - dir.x) <= S("c05_laterali_cm") || e.t.prof || soloDavanti(e)) continue;
         const dev = angDiff(guarda(e)!, verso(e, dir));
         if (dev <= S("c05_laterali_gradi")) continue;
         if (angDiff(guarda(e)!, 90) > S("c05_fondale_gradi")) continue;   // già segnalato come «guarda il fondale»
@@ -601,12 +719,13 @@ export function controlla(ing: InputControllo): Controllo {
     // ascolta anche il direttore (o il podio); `iemant` è il rack TX dell'in-ear (sta in regia monitor) e `hearback` il personal mixer (sta fra due leggii): non hanno la distanza di una spia
     const ascoltatori = [...mus, ...els.filter((e) => e.tipo === "direttore" || e.tipo === "podio")];
     for (const s of els.filter((e) => e.tipo === "wedge" || (G.inEar.has(e.tipo) && e.tipo !== "iemant"))) {   // side fill e drum fill suonano da lontano di proposito: nessun controllo
-      const n = piuVicino(s, ascoltatori);
+      let n = piuVicino(s, ascoltatori);
       if (s.tipo === "hearback") {
         if (n && dist(s, n) > S("c14_hearback_cm")) out.note.push({ id: "C14", elementi: [s.id, n.id], cosa: `${nomeEl(s)} is far from the musician`, misura: `${cm(dist(s, n))} from ${n.id}`, atteso: `within ${S("c14_hearback_cm")} cm` });
         continue;
       }
       if (!n || dist(s, n) > S("c14_ascoltatore_cm")) { out.avvisi.push({ id: "C14", elementi: [s.id], cosa: `${nomeEl(s)} has nobody nearby to listen to it`, atteso: `a musician within ${S("c14_ascoltatore_cm")} cm` }); continue; }
+      if (s.tipo === "wedge") n = destinatarioSpia(s, ascoltatori) ?? n;   // T6 · chi ascolta: il nominato, poi chi sta davanti alla spia, poi il più vicino
       const d = dist(s, n);
       if (G.inEar.has(s.tipo)) {
         if (d > S("c14_iem_cm")) out.avvisi.push({ id: "C14", elementi: [s.id, n.id], cosa: `${nomeEl(s)} is far from the musician`, misura: `${cm(d)} from ${n.id}`, atteso: `within ${S("c14_iem_cm")} cm` });
@@ -622,7 +741,7 @@ export function controlla(ing: InputControllo): Controllo {
         prop.x = nx; prop.y = ny; motivi.push(`${cm(d)} from ${n.id}`); rimedi.push(`x=${nx}, y=${ny}`);
       }
       const rotNuova = rotVerso(s, n.x - nx, n.y - ny);
-      if (dev > S("c14_gradi")) { prop.rot = rotNuova; motivi.push(`aimed ${r1(dev)}° away from the listener`); rimedi.push(`rot=${rotNuova}`); }
+      if (dev > S("c14_gradi") + S("arrotonda_gradi") / 2) { prop.rot = rotNuova; motivi.push(`aimed ${r1(dev)}° away from the listener`); rimedi.push(`rot=${rotNuova}`); }
       else if (prop.x != null) { prop.rot = rotNuova; rimedi.push(`rot=${rotNuova}`); }
       if (motivi.length) out.avvisi.push({
         id: "C14", elementi: [s.id, n.id], cosa: `wedge ${s.id} is not well placed for ${n.id}`, misura: motivi.join("; "),
@@ -648,7 +767,9 @@ export function controlla(ing: InputControllo): Controllo {
   if (els.some((e) => G.band.has(e.tipo))) {
     for (const v of els.filter((e) => e.tipo === "cantante")) {
       const bordo = D - v.y, conSpia = els.some((s) => s.tipo === "wedge" && s.y > v.y && Math.abs(s.x - v.x) <= 80 && s.y - v.y <= 160);
-      const min = conSpia ? S("c16_voce_spia_cm") : S("c16_voce_cm");
+      // T8 · soglie della decisione E2: spia davanti 150 cm; con un in-ear o personal mixer vicino 100 cm; altrimenti il limite basso della KB (75 cm)
+      const conIem = els.some((s) => (s.tipo === "iem" || s.tipo === "hearback" || s.tipo === "cuffie") && dist(s, v) <= S("c16_iem_vicino_cm"));
+      const min = conSpia ? S("c16_voce_spia_cm") : conIem ? S("c16_voce_iem_cm") : S("c16_voce_cm");
       if (bordo >= min) continue;
       const ny = r1(D - min);
       out.avvisi.push({ id: "C16", elementi: [v.id], cosa: `${nomeEl(v)} is too close to the stage edge`, misura: `${cm(bordo)} from the edge`, atteso: `at least ${min} cm${conSpia ? " (with a wedge in front)" : ""}`, rimedio: `move ${v.id} to y=${ny}`, proposta: [{ id: v.id, y: ny }] });
@@ -697,7 +818,7 @@ export function controlla(ing: InputControllo): Controllo {
 
   // C22 · densità (nota)
   {
-    const gente = mus.filter((e) => e.tipo !== "direttore").length;
+    const gente = sum(mus.filter((e) => e.tipo !== "direttore"), (e) => e.persone);   // persone, non elementi: una postazione doppia sono due
     if (gente >= S("c22_insieme_min") && W > 0 && D > 0) {
       const m2 = (W * D) / 1e4 / gente;
       conti.m2_per_musicista = Math.round(m2 * 100) / 100;
