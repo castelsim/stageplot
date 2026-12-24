@@ -6202,7 +6202,7 @@ function schCostruisci(tipo, scheda, ctx){
     var tot=doc.getNumberOfPages();
     doc.setPage(tot);
     schPiedeRetro(doc, ctx.ora.testo, tot);
-    schNumeroFronte(doc, tot);
+    if(!ctx.fronteNumerato) schNumeroFronte(doc, tot);   /* il fronte dell'editor ha già il suo «1 di N» (pdfCredit, totale forzato); qui solo se il fronte arriva senza numero */
   } else schPiede(doc, ctx.ora.testo, 1);
   if(tolte && (tipo==="logistica"||tipo==="cartellina_a3")) avvisi.push("numeri di telefono lasciati fuori ("+tolte+"): chiedili con con_telefoni");
   r.avvisi.forEach(function(a){ avvisi.push(a); });
@@ -49382,8 +49382,9 @@ function pdfACapo(doc, txt, x, y, larg, passo){
   });
   return y;
 }
+var PDF_TOT_FORZATO=0;   /* S4 fix 25/12: la cartellina A3 ha il fronte dell'editor + il retro dalla scheda: «1 di 2» anche sul fronte (di solito il totale è quello del solo disegno) */
 function pdfCredit(doc){
-  var n=doc.getNumberOfPages();
+  var n=doc.getNumberOfPages(), nTot=PDF_TOT_FORZATO>=n ? PDF_TOT_FORZATO : n;
   for(var i=1;i<=n;i++){
     doc.setPage(i);
     var ps=doc.internal.pageSize, pw=ps.getWidth(), ph=ps.getHeight();
@@ -49397,10 +49398,10 @@ function pdfCredit(doc){
     /* il numero di pagina (revisione 28/09: su 30 pagine controllate, nessuna numerata — fogli separati fra
        regia e palco non si rimettevano in ordine). Più scuro del credito: questo si deve leggere.
        «1 di N» su ogni foglio, anche quando è uno solo (regola del 06/10 per ogni PDF che esce da qui). */
-    doc.setFontSize(8); doc.setTextColor(107,114,128); doc.text(i+" di "+n, pw/2, ph-16.2, {align:"center"});
+    doc.setFontSize(8); doc.setTextColor(107,114,128); doc.text(i+" di "+nTot, pw/2, ph-16.2, {align:"center"});
     /* la versione accanto al numero di pagina (12/11, regola «versione su ogni foglio»): «v3 · 12/11/2026» */
     var _ver=pieDocumentoEtichetta();
-    if(_ver) doc.text(_ver, pw/2+doc.getTextWidth(i+" di "+n)/2+4, ph-16.2);
+    if(_ver) doc.text(_ver, pw/2+doc.getTextWidth(i+" di "+nTot)/2+4, ph-16.2);
   }
   doc.setPage(n);
 }
@@ -58192,8 +58193,9 @@ function schedaPdfCostruisci(documento, scheda, opz){
     var q=opz.pdf||{}, header=(typeof q.intestazione==="string")?q.intestazione:"", sel=q.scala?String(q.scala):"auto";
     var N=resolveScale("a3", sel, "landscape", cartHFor(header, "a3", "landscape"));
     if(!N) throw new Error("il palco non entra nel foglio A3 orizzontale");
-    return pdfCostruisciDoc("a3", N, "landscape", header, "palco").then(function(r){
-      ctx.doc=r.doc;
+    /* fronte + retro: il numero «1 di 2» lo scrive il piede dell'editor, il retro «2 di 2». La forzatura si accende DENTRO la catena (se buildPdfDoc lancia subito, il ramo d'errore la spegne) */
+    return Promise.resolve().then(function(){ PDF_TOT_FORZATO=2; return pdfCostruisciDoc("a3", N, "landscape", header, "palco"); }).then(function(r){ PDF_TOT_FORZATO=0; return r; }, function(e){ PDF_TOT_FORZATO=0; throw e; }).then(function(r){
+      ctx.doc=r.doc; ctx.fronteNumerato=true;
       var out=schCostruisci(documento, scheda, ctx);
       if(pdfStageBox(N, "a3", "landscape", cartHFor(header, "a3", "landscape")).cropped) out.avvisi.push("stage plot: stampata solo la parte centrale che ci sta nel foglio");
       return out;

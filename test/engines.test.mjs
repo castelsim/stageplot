@@ -9451,7 +9451,7 @@ t("stampando al 100% il cartiglio non finisce dove la stampante non arriva", () 
   eq([L.drawX, L.drawY, L.drawW], [20, 17, L.pw - 40], "in alto e ai lati il disegno è dov'era");
   ok(L.M >= 15 && L.fondo >= 12 && (L.ph - L.fondo - 27) - (L.drawY + L.drawH) >= 8, "fra disegno e cartiglio restano 8 mm per «PUBBLICO» e la barra");
   ok(/ph-16\.2, \{url:"https:\/\/stageplot\.it\/\?utm_source=pdf/.test(appjs) && /doc\.text\(credito, pw-15\.5, ph-16\.2,/.test(appjs), "il credito sta a 16 mm dal bordo");
-  ok(/doc\.text\(i\+" di "\+n, pw\/2, ph-16\.2,/.test(appjs), "e anche «N di M · vN · data»");
+  ok(/doc\.text\(i\+" di "\+nTot, pw\/2, ph-16\.2,/.test(appjs), "e anche «N di M · vN · data» (nTot = totale forzato della cartellina A3, altrimenti le pagine del documento)");
   ok(!/ph-4\.5/.test(appjs.slice(appjs.indexOf("function pdfCredit"), appjs.indexOf("function pdfCredit") + 1500)), "niente più piè a 4,5 mm");
 });
 
@@ -53250,7 +53250,7 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     scaletta: "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n" + BRANI(n) + "\n| " + (n + 1) + " | Brano numero 1 (BIS) | Voce 0 | bis = ripetuto: WA 14/12, Simone il 24/12 |",
     ...extra,
   });
-  const genera = (tipo, scheda, ctx = {}) => SC.schCostruisci(tipo, scheda, { J: ctx.J || SC.jspdf.jsPDF, ora: ctx.ora || ORA, ev: ctx.ev || {}, conTelefoni: !!ctx.conTelefoni, doc: ctx.doc });
+  const genera = (tipo, scheda, ctx = {}) => SC.schCostruisci(tipo, scheda, { J: ctx.J || SC.jspdf.jsPDF, ora: ctx.ora || ORA, ev: ctx.ev || {}, conTelefoni: !!ctx.conTelefoni, doc: ctx.doc, fronteNumerato: !!ctx.fronteNumerato });
   /* testo delle pagine: gli stream Flate che contengono comandi di testo, uno per pagina, in ordine */
   function paginePdf(doc) {
     const buf = Buffer.from(doc.output("arraybuffer")), raw = buf.toString("latin1"), out = [];
@@ -53342,6 +53342,24 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     const J = SC.jspdf.jsPDF, front = new J({ orientation: "landscape", unit: "mm", format: "a3", compress: true }); front.text("FRONTE STAGE PLOT", 20, 20);
     const [p1, p2] = paginePdf(genera("cartellina_a3", SCHEDA(12), { doc: front }).doc);
     ok(p1.includes("1 di 2"), "fronte: «1 di 2»"); ok(p2.includes("24/12/2026 17:05 · 2 di 2"), "retro: ora · «2 di 2»"); ok(!p2.includes("1 di 2") && !p1.includes("2 di 2"));
+  });
+  t("S4 fix · cartellina A3: il fronte dell'editor dice «1 di 2» (piede pdfCredit con totale forzato), mai «1 di 1»; il retro «2 di 2»; il «1 di 2» piccolo non si duplica", () => {
+    const righe = [];
+    const finto = { n: 1, getNumberOfPages() { return this.n; }, setPage() {}, internal: { pageSize: { getWidth: () => 420, getHeight: () => 297 } },
+      setFont() {}, setFontSize() {}, setTextColor() {}, getTextWidth: () => 10, textWithLink() {}, text(t) { righe.push(String(t)); } };
+    A.eval ? A.eval("PDF_TOT_FORZATO=0") : null;
+    A.pdfCredit(finto);
+    ok(righe.includes("1 di 1"), "senza forzatura resta «1 di 1» (gli altri fogli dell'editor non cambiano): " + righe.join("|"));
+    righe.length = 0;
+    vm.runInContext("PDF_TOT_FORZATO=2", A); A.pdfCredit(finto); vm.runInContext("PDF_TOT_FORZATO=0", A);
+    ok(righe.includes("1 di 2") && !righe.includes("1 di 1"), "con totale forzato 2: «1 di 2» sul fronte: " + righe.join("|"));
+    const i = appjs.indexOf("function schedaPdfCostruisci"), f = appjs.slice(i, i + 1800);
+    ok(/Promise\.resolve\(\)\.then\(function\(\)\{ PDF_TOT_FORZATO=2; return pdfCostruisciDoc\([\s\S]*PDF_TOT_FORZATO=0; return r;[\s\S]*PDF_TOT_FORZATO=0; throw e;/.test(f), "forzatura accesa DENTRO la catena (non prima: un lancio sincrono la lascerebbe a 2) e spenta sia a buon fine sia in errore");
+    ok(!/PDF_TOT_FORZATO=2;\s*return Promise|PDF_TOT_FORZATO=2;[^\n]*\n\s*return pdfCostruisciDoc/.test(f), "mai accesa fuori dalla catena");
+    ok(/ctx\.fronteNumerato=true/.test(f), "il piede del fronte non si raddoppia");
+    const J = SC.jspdf.jsPDF, front = new J({ orientation: "landscape", unit: "mm", format: "a3", compress: true }); front.text("FRONTE", 20, 20);
+    const [p1, p2] = paginePdf(genera("cartellina_a3", SCHEDA(12), { doc: front, fronteNumerato: true }).doc);
+    ok(!p1.includes("1 di 2") && p2.includes("2 di 2"), "con fronte già numerato il retro scrive solo «2 di 2»");
   });
   t("S4 · il render del foglio dalla scheda non porta larghezza_px/altezza_px in mm (solo pagine e avvisi)", () => {
     const i = appjs.indexOf("function schedaPdfRender"); const f = appjs.slice(i, i + 700);
