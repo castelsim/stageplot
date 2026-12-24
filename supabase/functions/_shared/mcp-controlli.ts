@@ -19,7 +19,7 @@
 import tabelleJson from "./mcp-controlli-tabelle.json" with { type: "json" };
 import { CATALOGO } from "./mcp-documento.ts";
 
-export const VERSIONE_REGOLE = "2026-12-24.1";
+export const VERSIONE_REGOLE = "2026-12-25.1";
 
 /** UNA RIGA PER SOGLIA: valore, unità, fonte (id della regola KB, oppure «da esemplari» = misurata sui progetti veri, non ancora una regola approvata). */
 export const SOGLIE = {
@@ -29,6 +29,7 @@ export const SOGLIE = {
   c02_mus_errore_frac:  { v: 0.25, fonte: "da esemplari (rilettura #367): oppure oltre un quarto del lato minore dei due ingombri (vale il valore più alto dei due)" },
   c02_avviso_cm:        { v: 2,   fonte: "da esemplari (sotto i 2 cm è arrotondamento)" },
   c03_tolleranza_cm:    { v: 5,   fonte: "da esemplari" },
+  c03_proscenio_cm:     { v: 30,  fonte: "KB monitoraggio.wedge.bordo-proscenio (approvata da Simone il 24/12/2026, R1): una spia con il centro dentro il palco che sporge dal bordo ANTERIORE fino a 30 cm è una scelta di proscenio: nota, non avviso" },
   c04_margine_cm:       { v: 0.5, fonte: "KB pedane.impronta-musicista-dentro-pedana: «margine ≥ 0 sui quattro lati» (mezzo cm = arrotondamento di x, y e rot)" },
   c04_sporgenza_cm:     { v: 15,  fonte: "KB pedane.impronta-musicista-dentro-pedana (da esemplari): fra il margine e questa soglia è un avviso, oltre è un errore" },
   c04_contrabbasso_cm:  { v: 30,  fonte: "KB pedane.impronta-musicista-dentro-pedana, eccezione: il contrabbasso sporge dal fondo di 22-30 cm (domanda [DA VERIFICARE], non regola)" },
@@ -66,6 +67,9 @@ export const SOGLIE = {
   c14_ideale_cm:        { v: 120, fonte: "da esemplari (misura proposta dal rimedio)" },
   c14_gradi:            { v: 10,  fonte: "KB wedge.dritti-verso-chi-ascolta (±10°; la regola chiede rotazioni arrotondate a 5°: la tolleranza è 10° più mezzo passo di arrotondamento, `arrotonda_gradi`/2)" },
   c14_cono_gradi:       { v: 60,  fonte: "KB wedge.dritti-verso-chi-ascolta («puntati verso la testa di chi ascolta»): chi ascolta sta DAVANTI alla spia, entro ±60° dalla direzione in cui suona" },
+  c14_condivisa_coppia_cm: { v: 120, fonte: "KB monitoraggio.wedge.condivisa-fra-due (approvata da Simone il 24/12/2026, R2): due musicisti affiancati sono una coppia da una spia sola se stanno a non più di 120 cm l'uno dall'altro" },
+  c14_condivisa_min_cm: { v: 80,  fonte: "KB monitoraggio.wedge.condivisa-fra-due (R2): distanza della spia dal punto medio della coppia, minimo" },
+  c14_condivisa_max_cm: { v: 160, fonte: "KB monitoraggio.wedge.condivisa-fra-due (R2): distanza della spia dal punto medio della coppia, massimo" },
   c14_ascoltatore_cm:   { v: 400, fonte: "da esemplari (una spia senza nessuno a 4 m non ha destinatario)" },
   c14_iem_cm:           { v: 60,  fonte: "ESEMPLARI lezione 2" },
   c14_hearback_cm:      { v: 150, fonte: "da esemplari (rilettura #367): il personal mixer sta fra due leggii o sul leggio di chi sta accanto; oltre 150 cm solo nota" },
@@ -73,6 +77,8 @@ export const SOGLIE = {
   c16_voce_iem_cm:      { v: 100, fonte: "decisione E2 (01/10/2026, approvata): con gli in-ear almeno 1,0 m" },
   c16_iem_vicino_cm:    { v: 150, fonte: "da esemplari: un in-ear o personal mixer entro 150 cm dalla voce è il suo ascolto" },
   c16_voce_spia_cm:     { v: 150, fonte: "decisione E2 (01/10/2026, approvata): almeno 1,5 m con la spia davanti" },
+  c16_voce_spia_orchestra_cm: { v: 100, fonte: "KB musicisti.voci.soliste-con-orchestra (approvata da Simone il 24/12/2026, R3): con orchestra e direttore, voce solista a ≥ 100 cm dal bordo (dal centro dell'elemento) anche con la spia davanti; E2 (150 cm) resta per le band senza orchestra" },
+  c16_orchestra_min:    { v: 4,   fonte: "criterio operativo di R3, non una regola della KB: «con orchestra» = un direttore o un podio più almeno 4 PERSONE di categoria Orchestra (una postazione doppia sono 2) (archi, fiati, ottoni: una voce con un solo sax e un direttore non è un concerto d'orchestra)" },
   c05_voci_prima_linea_cm: { v: 150, fonte: "KB musicisti.voci.colonna-laterale-verso-centro («i solisti davanti guardano il pubblico, rot 0»): una voce è «in prima linea» se nessun musicista (voci escluse) le sta davanti entro ±150 cm in x" },
   persona_sep_max_cm:   { v: 300, fonte: "APP recalcItemDims (la distanza interna di una postazione doppia sta fra il minimo fisico e 300 cm)" },
   persona_sep_serie_cm: { v: 90,  fonte: "APP defSepOf (distanza di serie di una postazione a due: 90 cm, mai sotto il minimo fisico)" },
@@ -318,22 +324,42 @@ function rotVerso(e: E, dx: number, dy: number): number {
   return norm360(g === -180 ? 180 : g);
 }
 const verso = (da: { x: number; y: number }, a: { x: number; y: number }) => deg(Math.atan2(a.y - da.y, a.x - da.x));
+/** chi l'etichetta della spia nomina (l'etichetta del musicista compare intera, fra confini di parola); serve solo per confrontare, mai nelle risposte */
+function nominatiInEtichetta(s: E, L: E[]): E[] {
+  const et = s.etichetta.toLowerCase();
+  if (!et) return [];
+  return L.filter((a) => {
+    const l = a.etichetta.toLowerCase().trim();
+    return l.length >= 2 && new RegExp("(^|[^a-z0-9])" + l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "([^a-z0-9]|$)").test(et);
+  });
+}
 /** T6 · per chi suona una spia (KB monitoraggio.wedge.dritti-verso-chi-ascolta: «puntati verso la testa di chi ascolta»):
  *  1) chi è nominato nell'etichetta della spia (l'etichetta del musicista compare intera, fra confini di parola) — il più vicino se sono più d'uno;
  *  2) altrimenti il più vicino DENTRO il cono di ±60° davanti alla spia (chi sta dietro a una spia non la ascolta);
  *  3) altrimenti null (si resta al più vicino in assoluto). L'etichetta si usa solo per confrontare, mai nelle risposte (regola 4). */
 function destinatarioSpia(s: E, ascoltatori: E[]): E | null {
-  const et = s.etichetta.toLowerCase();
-  if (et) {
-    const nominati = ascoltatori.filter((a) => {
-      const l = a.etichetta.toLowerCase().trim();
-      return l.length >= 2 && new RegExp("(^|[^a-z0-9])" + l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "([^a-z0-9]|$)").test(et);
-    });
-    if (nominati.length) return piuVicino(s, nominati);
-  }
+  const nominati = nominatiInEtichetta(s, ascoltatori);
+  if (nominati.length) return piuVicino(s, nominati);
   const f = guarda(s);
   if (f == null) return null;
   return piuVicino(s, ascoltatori.filter((a) => a !== s && angDiff(f, verso(s, a)) <= S("c14_cono_gradi")));
+}
+/** R2 · KB monitoraggio.wedge.condivisa-fra-due: la spia serve DUE musicisti affiancati (a non più di 120 cm fra loro) se è puntata al loro punto medio
+ *  (±10° più il mezzo passo di arrotondamento a 5°) e ne sta a 80-160 cm. Vero se esiste almeno una coppia così. */
+function spiaCondivisa(s: E, mus: E[]): boolean {
+  const f = guarda(s);
+  if (f == null) return false;
+  const nominati = nominatiInEtichetta(s, mus);   // se l'etichetta nomina qualcuno (T6), R2 vale solo se è uno della coppia
+  const tol = S("c14_gradi") + S("arrotonda_gradi") / 2;
+  const L = mus.filter((m) => m !== s && m.tipo !== "direttore" && m.tipo !== "podio");
+  for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+    if (dist(L[i], L[j]) > S("c14_condivisa_coppia_cm")) continue;
+    if (nominati.length && !nominati.includes(L[i]) && !nominati.includes(L[j])) continue;
+    const mid = { x: (L[i].x + L[j].x) / 2, y: (L[i].y + L[j].y) / 2 };
+    const d = dist(s, mid);
+    if (d >= S("c14_condivisa_min_cm") && d <= S("c14_condivisa_max_cm") && angDiff(f, verso(s, mid)) <= tol) return true;
+  }
+  return false;
 }
 /** distanza dalla sorgente: i musicisti molto ingombranti (batteria, pianoforti) si contano dal loro mezzo ingombro oltre `c11_grande_cm` */
 function distanzaSorgente(m: { x: number; y: number }, s: E): number {
@@ -496,6 +522,12 @@ export function controlla(ing: InputControllo): Controllo {
       const centroDentro = blocchi.some((b) => e.x >= b.x - tol && e.x <= b.x + b.w + tol && e.y >= b.y - tol && e.y <= b.y + b.d + tol);
       const sporge = Math.max(minX - lx, hx - maxX, minY - ly, hy - maxY);
       if (centroDentro && sporge <= tol) continue;
+      // R1 · una spia (wedge) con il centro dentro che sporge SOLO dal bordo anteriore, fino a 30 cm: scelta di proscenio, nota e non avviso
+      const sporgeAnt = hy - maxY, sporgeAltri = Math.max(minX - lx, hx - maxX, minY - ly);
+      if (e.tipo === "wedge" && centroDentro && sporgeAltri <= tol && sporgeAnt <= S("c03_proscenio_cm")) {
+        out.note.push({ id: "C03", elementi: [e.id], cosa: `${nomeEl(e)} extends ${cm(sporgeAnt)} past the front edge of the stage`, misura: `${cm(sporgeAnt)} past the front edge`, atteso: `at most ${S("c03_proscenio_cm")} cm past the front edge; check that it rests on the stage or the apron` });
+        continue;
+      }
       let proposta: Proposta[] | undefined, rimedio: string | undefined;
       if (blocchi.length === 1 && hx - lx <= maxX - minX && hy - ly <= maxY - minY) {
         const dx = Math.max(0, minX - lx) - Math.max(0, hx - maxX), dy = Math.max(0, minY - ly) - Math.max(0, hy - maxY);
@@ -731,6 +763,7 @@ export function controlla(ing: InputControllo): Controllo {
         continue;
       }
       if (!n || dist(s, n) > S("c14_ascoltatore_cm")) { out.avvisi.push({ id: "C14", elementi: [s.id], cosa: `${nomeEl(s)} has nobody nearby to listen to it`, atteso: `a musician within ${S("c14_ascoltatore_cm")} cm` }); continue; }
+      if (s.tipo === "wedge" && spiaCondivisa(s, mus)) continue;   // R2 · una spia sola per due musicisti affiancati, puntata al loro punto medio: giusta
       if (s.tipo === "wedge") n = destinatarioSpia(s, ascoltatori) ?? n;   // T6 · chi ascolta: il nominato, poi chi sta davanti alla spia, poi il più vicino
       const d = dist(s, n);
       if (G.inEar.has(s.tipo)) {
@@ -771,11 +804,13 @@ export function controlla(ing: InputControllo): Controllo {
 
   // C16 · band: la voce sta a ≥ 1,2 m dal bordo (1,5 m con la spia davanti)
   if (els.some((e) => G.band.has(e.tipo))) {
+    const conOrchestra = els.some((e) => e.tipo === "direttore" || e.tipo === "podio") && sum(mus.filter((e) => e.t.cat === "Orchestra" && e.tipo !== "direttore" && e.tipo !== "podio"), (e) => e.persone) >= S("c16_orchestra_min");
     for (const v of els.filter((e) => e.tipo === "cantante")) {
       const bordo = D - v.y, conSpia = els.some((s) => s.tipo === "wedge" && s.y > v.y && Math.abs(s.x - v.x) <= 80 && s.y - v.y <= 160);
       // T8 · soglie della decisione E2: spia davanti 150 cm; con un in-ear o personal mixer vicino 100 cm; altrimenti il limite basso della KB (75 cm)
       const conIem = els.some((s) => (s.tipo === "iem" || s.tipo === "hearback" || s.tipo === "cuffie") && dist(s, v) <= S("c16_iem_vicino_cm"));
-      const min = conSpia ? S("c16_voce_spia_cm") : conIem ? S("c16_voce_iem_cm") : S("c16_voce_cm");
+      // R3 · con orchestra e direttore la spia davanti chiede 100 cm, non 150 (la decisione E2 resta per le band senza orchestra)
+      const min = conSpia ? (conOrchestra ? S("c16_voce_spia_orchestra_cm") : S("c16_voce_spia_cm")) : conIem ? S("c16_voce_iem_cm") : S("c16_voce_cm");
       if (bordo >= min) continue;
       const ny = r1(D - min);
       out.avvisi.push({ id: "C16", elementi: [v.id], cosa: `${nomeEl(v)} is too close to the stage edge`, misura: `${cm(bordo)} from the edge`, atteso: `at least ${min} cm${conSpia ? " (with a wedge in front)" : ""}`, rimedio: `move ${v.id} to y=${ny}`, proposta: [{ id: v.id, y: ny }] });
