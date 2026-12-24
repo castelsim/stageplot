@@ -1,6 +1,6 @@
 /* MCP L2d (migrazione 0114): le quote dei disegni NUOVI (chiamate dal Worker a cache mancata, prima di Chromium). `mcp_utente_render_conta` (token OAuth) e
    `mcp_render_conta` (chiave `spk_…`) contano in `mcp_render_nuovi` con un solo comando atomico per contatore: 10 al giorno per account fuori riserva,
-   40 in tutto per chi è fuori riserva, 30 per gli account in `mcp_abilitati` (riserva). Numeri in `mcp_impostazioni`. Il giorno è il giorno UTC.
+   32 in tutto per chi è fuori riserva, 30 per gli account in `mcp_abilitati` (riserva). Numeri in `mcp_impostazioni`. Il giorno è il giorno UTC.
    Qui i tetti si abbassano a pochi disegni per non fare centinaia di chiamate; il banco con i numeri di serie e le chiamate in parallelo è
    `STAGEPLOT/analisi/2026-12-21_MCP/_lavoro/l2d/banco.sh`. Utenti @example.invalid, dati finti. */
 import assert from "node:assert/strict";
@@ -25,12 +25,12 @@ async function chiave(a) { const r = await rpc(env, a.tok, "mcp_chiave_crea", { 
 const conta = (tok) => rpc(env, tok, "mcp_utente_render_conta", {});
 const contaChiave = (k) => rpc(env, env.ANON_KEY, "mcp_render_conta", { p_chiave: k });
 const imposta = (g, a, r) => psql(`update public.mcp_impostazioni set valore = case chiave when 'render_tetto_globale' then ${g} when 'render_tetto_account' then ${a} when 'render_riserva' then ${r} end where chiave in ('render_tetto_globale','render_tetto_account','render_riserva'); delete from public.mcp_render_nuovi;`);
-const serie = () => imposta(40, 10, 30);
+const serie = () => imposta(32, 10, 30);
 const giorno = "(now() at time zone 'UTC')::date";
 const n = (chiave) => sql(`select coalesce((select n from public.mcp_render_nuovi where giorno = ${giorno} and chiave = '${chiave}'), 0);`);
 
-run("0114: valori di serie 40 / 10 / 30; impostazioni e contatori non si leggono né si scrivono dall'API (anon, sessione, token OAuth)", async () => {
-  assert.deepEqual(await sql(`select json_object_agg(chiave, valore) from public.mcp_impostazioni;`), { render_tetto_globale: 40, render_tetto_account: 10, render_riserva: 30 });
+run("0114: valori di serie 32 / 10 / 30; impostazioni e contatori non si leggono né si scrivono dall'API (anon, sessione, token OAuth)", async () => {
+  assert.deepEqual(await sql(`select json_object_agg(chiave, valore) from public.mcp_impostazioni;`), { render_tetto_globale: 32, render_tetto_account: 10, render_riserva: 30 });
   const a = await account("qt-tab", s), tok = await tokenViva(a.uid);
   for (const t of [a.tok, tok, env.ANON_KEY]) for (const tab of ["mcp_impostazioni", "mcp_render_nuovi"]) {
     const l = await rest(env, t, tab + "?select=*");
@@ -50,7 +50,7 @@ run("0114: valori di serie 40 / 10 / 30; impostazioni e contatori non si leggono
 run("0114: 10 disegni nuovi al giorno per account (token e chiave sommati); l'11° è troppe_richieste, non limite_servizio", async () => {
   await serie();
   const b = await account("qt-acc-b", s), tok = await tokenViva(b.uid);
-  for (let i = 0; i < 10; i++) assert.equal((await conta(tok)).d.ok, true, "n. " + (i + 1));
+  for (let i = 0; i < 10; i++) { const r = await conta(tok); assert.equal(r.d.ok, true, "n. " + (i + 1)); assert.equal(r.d.riserva, false, "fuori riserva"); }
   assert.equal((await conta(tok)).d.errore, "troppe_richieste");
   assert.equal(await n("u:" + b.uid), 10);
   assert.equal(await n("g"), 10);
@@ -81,7 +81,7 @@ run("0114: riserva (account in mcp_abilitati): conta a parte, funziona col globa
   const x = await account("qt-x", s), y = await account("qt-y", s), tx = await tokenViva(x.uid), ty = await tokenViva(y.uid);
   assert.equal((await conta(tx)).d.ok, true); assert.equal((await conta(ty)).d.ok, true);   // globale 2/2 pieno
   assert.equal((await conta(tx)).d.errore, "troppe_richieste");
-  assert.equal((await conta(t)).d.ok, true, "riserva 1 (token)");
+  const r1t = await conta(t); assert.equal(r1t.d.ok, true, "riserva 1 (token)"); assert.equal(r1t.d.riserva, true, "la risposta dice «riserva»: la valvola a tempo del Worker non la ferma");
   assert.equal((await contaChiave(k)).d.ok, true, "riserva 2 (chiave)");
   assert.equal((await conta(t)).d.ok, true, "riserva 3: oltre il tetto per account di 1");
   assert.equal((await conta(t)).d.errore, "limite_servizio", "4° della riserva");

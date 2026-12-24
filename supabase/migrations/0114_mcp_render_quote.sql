@@ -7,10 +7,12 @@
 --
 -- COSA FA
 --  1. `mcp_impostazioni(chiave, valore)`: i tre numeri di serie. Nessun permesso ad anon/authenticated, RLS + policy RESTRICTIVE `o3_oauth_nega`.
---       render_tetto_globale  = 40   disegni NUOVI al giorno per chi non è in riserva (tutti insieme)
+--       render_tetto_globale  = 32   disegni NUOVI al giorno per chi non è in riserva (tutti insieme)
 --       render_tetto_account  = 10   disegni NUOVI al giorno per ogni account fuori dalla riserva
 --       render_riserva        = 30   disegni NUOVI al giorno, tutti insieme, per gli account già in `mcp_abilitati`
---     (40 + 30 = 70 avvii di Chromium al giorno: ~8 s l'uno = ~9,5 minuti dei 10 del piano Free.)
+--     I tetti contano i disegni, non il tempo (un disegno può durare fino a 30 s): per questo 32 + 30 = 62 avvii (~8 s l'uno = ~8,3 minuti nominali dei 10 del Free) e in più
+--     la VALVOLA A TEMPO del Worker, che legge i millisecondi di browser del giorno (KV `uso:AAAA-MM-GG`) e oltre 6 minuti ferma chi NON è in riserva. Per questo le RPC di
+--     conteggio rispondono `{ok:true, riserva:bool}`: la riserva (30 disegni, ~4 minuti) resta sempre servita.
 --  2. `mcp_render_nuovi(giorno, chiave, n)`: i contatori. Un giorno è il giorno UTC (alle 00:00 UTC ricomincia anche la quota di Cloudflare,
 --     [DA VERIFICARE nel pannello]); chiave = 'g' (globale), 'r' (riserva), 'u:<uuid>' (un account fuori riserva). Si pota da solo (oltre 2 giorni).
 --  3. RPC «conta il disegno nuovo»: la chiama il Worker SOLO a cache mancata e PRIMA di aprire Chromium, con la stessa credenziale del client:
@@ -27,7 +29,10 @@
 --
 -- NON CAMBIA: i tetti per account 20/h e 100/g di `mcp_render_uso` (0113, contano ogni disegno, anche quelli serviti dalla cache) restano com'erano.
 --
--- RITORNO INDIETRO: ripetere `sicurezza.oauth_ammessi()` della 0113 (5 voci), poi
+-- RITORNO INDIETRO: togliere SOLO la propria voce dall'elenco ATTUALE (mai ricrearlo a mano: altre migrazioni, come la scheda evento, ci aggiungono le loro). Niente ricorsione:
+--   do $r$ declare v text[] := array_remove(sicurezza.oauth_ammessi(), 'POST /rpc/mcp_utente_render_conta');
+--   begin execute format('create or replace function sicurezza.oauth_ammessi() returns text[] language sql immutable set search_path = '''' as $q$ select %L::text[] $q$', v); end $r$;
+-- poi
 --   drop function public.mcp_utente_render_conta(), public.mcp_render_conta(text), public.mcp_render_conta_per(uuid);
 --   drop table public.mcp_render_nuovi, public.mcp_impostazioni;
 set lock_timeout = '5s';
@@ -44,7 +49,7 @@ create policy o3_oauth_nega on public.mcp_impostazioni as restrictive for all to
   with check (not coalesce((select auth.jwt()) ? 'client_id', false));
 
 insert into public.mcp_impostazioni (chiave, valore) values
-  ('render_tetto_globale', 40),
+  ('render_tetto_globale', 32),
   ('render_tetto_account', 10),
   ('render_riserva', 30)
 on conflict (chiave) do nothing;
@@ -67,7 +72,7 @@ create or replace function public.mcp_render_conta_per(p_uid uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_giorno date := (now() at time zone 'UTC')::date;
-  v_glob integer := coalesce((select valore from public.mcp_impostazioni where chiave = 'render_tetto_globale'), 40);
+  v_glob integer := coalesce((select valore from public.mcp_impostazioni where chiave = 'render_tetto_globale'), 32);
   v_acc integer := coalesce((select valore from public.mcp_impostazioni where chiave = 'render_tetto_account'), 10);
   v_ris integer := coalesce((select valore from public.mcp_impostazioni where chiave = 'render_riserva'), 30);
   v_n integer;
@@ -76,13 +81,13 @@ begin
   delete from public.mcp_render_nuovi where giorno < v_giorno - 2;
 
   if exists (select 1 from public.mcp_abilitati a where a.user_id = p_uid) then
-    -- riserva: un contatore a parte, i suoi 30 non toccano i 40 degli altri
+    -- riserva: un contatore a parte, i suoi 30 non toccano i 32 degli altri
     if v_ris <= 0 then return jsonb_build_object('ok', false, 'errore', 'limite_servizio'); end if;
     insert into public.mcp_render_nuovi as c (giorno, chiave, n) values (v_giorno, 'r', 1)
       on conflict (giorno, chiave) do update set n = c.n + 1 where c.n < v_ris
       returning c.n into v_n;
     if v_n is null then return jsonb_build_object('ok', false, 'errore', 'limite_servizio'); end if;
-    return jsonb_build_object('ok', true);
+    return jsonb_build_object('ok', true, 'riserva', true);
   end if;
 
   -- 1) la quota dell'account (10): chi la finisce non scopre nulla sul resto
@@ -92,7 +97,7 @@ begin
     returning c.n into v_n;
   if v_n is null then return jsonb_build_object('ok', false, 'errore', 'troppe_richieste'); end if;
 
-  -- 2) il tetto globale (40): se è pieno, il conto dell'account si restituisce (chi chiama a vuoto non brucia la propria quota per niente né quella altrui)
+  -- 2) il tetto globale (32): se è pieno, il conto dell'account si restituisce (chi chiama a vuoto non brucia la propria quota per niente né quella altrui)
   v_n := null;
   if v_glob > 0 then
     insert into public.mcp_render_nuovi as c (giorno, chiave, n) values (v_giorno, 'g', 1)
@@ -103,7 +108,7 @@ begin
     update public.mcp_render_nuovi set n = n - 1 where giorno = v_giorno and chiave = v_k and n > 0;
     return jsonb_build_object('ok', false, 'errore', 'limite_servizio');
   end if;
-  return jsonb_build_object('ok', true);
+  return jsonb_build_object('ok', true, 'riserva', false);
 end $$;
 
 -- con il token OAuth (peso 1 sul conteggio per minuto, come ogni chiamata)
