@@ -651,8 +651,8 @@ Deno.test("Q5c R1 · C03: una spia che sporge dal bordo anteriore fino a 30 cm �
   assert(ant > 0 && ant <= 30, "la spia vera sporge ≤ 30: nota (" + ant + ")");
   // modo nuovo: la nota c'è lo stesso (non diventa errore)
   assertEquals([c03(sp(spie, "nuovo").note), c03(sp(spie, "nuovo").errori)], [4, 0]);
-  // sporge anche di lato: avviso
-  assertEquals(c03(sp([el("wedge", 4, 798, 0)]).note), 0, "sporge anche dal lato sinistro");
+  const lato = sp([el("wedge", 4, 798, 0)]);   // sporge anche dal lato sinistro: avviso, mai nota
+  assertEquals([c03(lato.note), c03(lato.avvisi)], [0, 1]);
   // un elemento che NON è una spia con la stessa sporgenza: come prima (avviso/errore, mai nota)
   const cant = sp([el("cantante", 400, 800, 0, { d: 46 })]);   // sporge 23 cm, centro dentro: ma non è una spia
   assertEquals([c03(cant.note), c03(cant.avvisi)], [0, 1]);
@@ -691,7 +691,7 @@ Deno.test("Q5c R2 · C14: una spia sul punto medio di due musicisti affiancati (
 
 Deno.test("Q5c R3 · C16: con orchestra e direttore la voce a ≥ 100 cm dal bordo va bene anche con la spia; sotto 100 resta avviso; senza orchestra vale E2 (150)", () => {
   const orch = [el("direttore", 600, 520), ...[300, 400, 500, 700, 800, 900].map((x) => el("violoncello", x, 300)), el("batteria", 200, 250)];
-  const voci = (dalBordo: number, extra: ElDoc[]) => ids(run([...extra, el("cantante", 600, 800 - dalBordo), el("wedge", 600, 800 - dalBordo + 60, 180, { label: "Wedge voce" })]).avvisi, "C16").length;
+  const voci = (dalBordo: number, extra: ElDoc[]) => ids(run([...extra, el("cantante", 600, 800 - dalBordo), el("wedge", 600, 800 - dalBordo + 60, 0, { label: "Wedge voce" })]).avvisi, "C16").length;
   assertEquals(voci(105, orch), 0, "orchestra: 105 cm con la spia davanti = giusto");
   assertEquals(voci(100, orch), 0);
   assertEquals(voci(90, orch), 1, "orchestra: sotto 100 resta avviso");
@@ -702,6 +702,26 @@ Deno.test("Q5c R3 · C16: con orchestra e direttore la voce a ≥ 100 cm dal bor
   assertEquals(voci(105, [el("direttore", 600, 520), el("violoncello", 400, 300), el("batteria", 200, 250)]), 1);
   // l'orchestra senza direttore non basta
   assertEquals(voci(105, orch.filter((e) => e.type !== "direttore")), 1);
+});
+
+Deno.test("Q5c R2 · al limite: a 80 cm esatti dal punto medio va bene, a 79 no; l'etichetta che nomina qualcuno fuori dalla coppia toglie R2", () => {
+  const coppia = [el("flauto", 560, 300), el("clarinetto", 640, 300)];
+  const c14 = (items: ElDoc[]) => ids(run(items).avvisi, "C14").length;
+  assertEquals(c14([...coppia, el("wedge", 600, 380, 0)]), 0, "80 cm esatti");
+  assertEquals(c14([...coppia, el("wedge", 600, 379, 0)]), 1, "79 cm: sotto il minimo");
+  assertEquals(c14([...coppia, el("wedge", 600, 460, 0)]), 0, "160 cm esatti");
+  // «Wedge Tromba» nomina uno che sta altrove (a 600 cm): ascolta lui, non la coppia di fiati
+  const tromba = { ...el("tromba", 1100, 300), label: "Tromba" };
+  assertEquals(c14([...coppia, tromba, { ...el("wedge", 600, 380, 0), label: "Wedge Tromba" }]) >= 1, true, "nominato fuori dalla coppia: R2 non vale");
+  // nominato dentro la coppia: R2 vale
+  assertEquals(c14([{ ...coppia[0], label: "Flauto" }, coppia[1], { ...el("wedge", 600, 380, 0), label: "Wedge Flauto" }]), 0);
+});
+
+Deno.test("Q5c R3 · «con orchestra» conta le PERSONE: una postazione doppia sono 2; al limite 3 no, 4 sì", () => {
+  const voce = (extra: ElDoc[]) => ids(run([el("direttore", 600, 520), ...extra, el("batteria", 200, 250), el("cantante", 600, 695), el("wedge", 600, 755, 0, { label: "Wedge voce" })]).avvisi, "C16").length;
+  assertEquals(voce([el("vln1x2", 400, 300), el("vln2x2", 800, 300)]), 0, "due postazioni doppie = 4 violini: orchestra");
+  assertEquals(voce([el("vln1x2", 400, 300), el("violoncello", 800, 300)]), 1, "3 persone: non è orchestra (105 cm con la spia chiedono 150)");
+  assertEquals(voce([el("vln1x2", 400, 300), el("violoncello", 800, 300), el("violoncello", 900, 300)]), 0, "4 persone: orchestra");
 });
 
 Deno.test("Q5c · C05: le voci soliste in prima fila rivolte al pubblico non danno avviso (T5, già in Q5a)", () => {
