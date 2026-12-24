@@ -6,7 +6,8 @@ import { clientIp, corpoTroppoGrande, GLOBAL_MAX_PER_HOUR, MAX_BODY_BYTES, META_
 Deno.test("l'IP viene dalla fonte che il client non scrive, se c'è", () => {
   assertEquals(clientIp(new Headers({ "x-forwarded-for": "6.6.6.6, 1.2.3.4", "cf-connecting-ip": "1.2.3.4" })), "1.2.3.4");
   assertEquals(clientIp(new Headers({ "x-forwarded-for": "6.6.6.6", "x-real-ip": "5.5.5.5" })), "5.5.5.5");
-  assertEquals(clientIp(new Headers({ "x-forwarded-for": " 9.9.9.9 , 8.8.8.8" })), "9.9.9.9");
+  // ripiego: l'ULTIMO valore (lo aggiunge il proxy), non il primo (lo scrive il client) — sic_7, B1
+  assertEquals(clientIp(new Headers({ "x-forwarded-for": " 9.9.9.9 , 8.8.8.8" })), "8.8.8.8");
   assertEquals(clientIp(new Headers()), "");
 });
 

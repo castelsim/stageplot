@@ -16,6 +16,8 @@ import { createClient } from "jsr:@supabase/supabase-js@2.108.2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { serviceRoleKey } from "../_shared/service-role-key.ts";
 import { rifiutaTokenOAuth } from "../_shared/rifiuta-token-oauth.ts";
+import { leggiJsonLimitato, MAX_BODY_NOTIFY } from "../_shared/corpo-limitato.ts";
+import { mascheraEmail } from "../_shared/log-sicuro.ts";
 import { sendEmail } from "../_shared/email.ts";
 import { tentaInvio } from "../_shared/tenta-invio.ts";
 import { isReservedAddress } from "../_shared/orc-client-requests.ts";
@@ -31,7 +33,9 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
 
-  const payload = await req.json().catch(() => null) as { quote_id?: string } | null;
+  const letto = await leggiJsonLimitato(req, MAX_BODY_NOTIFY);
+  if (letto.troppoGrande) return json({ error: "richiesta troppo grande" }, 413);
+  const payload = letto.valore as { quote_id?: string } | null;
   const id = String(payload?.quote_id ?? "");
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return json({ error: "preventivo non valido" }, 400);
 
@@ -86,7 +90,7 @@ Deno.serve(async (req) => {
   const attempts = Number(q.notify_attempts ?? 0) + 1;
   const mail = buildQuoteEmail(row, base);
   let ok = false;
-  if (mode === "log") { console.info("orc-quote-notify [log] →", dest, mail.subject); ok = true; }
+  if (mode === "log") { console.info("orc-quote-notify [log] →", mascheraEmail(dest), mail.subject); ok = true; }
   else ok = await tentaInvio(() => sendEmail({ apiKey: resendKey, to: dest, subject: mail.subject, html: mail.html, idempotencyKey: quoteKey(id, attempts) }));
   /* se non parte adesso torna «pending»: il worker riprova da solo, non si perde niente */
   await supabase.from("orc_quotes").update({ notify_status: ok ? "sent" : "pending", notify_attempts: attempts, notify_claimed_at: null }).eq("id", id);

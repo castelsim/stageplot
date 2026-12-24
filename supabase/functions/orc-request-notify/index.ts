@@ -15,6 +15,8 @@ import { createClient } from "jsr:@supabase/supabase-js@2.108.2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { serviceRoleKey } from "../_shared/service-role-key.ts";
 import { rifiutaTokenOAuth } from "../_shared/rifiuta-token-oauth.ts";
+import { leggiJsonLimitato, MAX_BODY_NOTIFY } from "../_shared/corpo-limitato.ts";
+import { mascheraEmail } from "../_shared/log-sicuro.ts";
 import { sendEmail } from "../_shared/email.ts";
 import { tentaInvio } from "../_shared/tenta-invio.ts";
 import { buildClientEmail, buildInternalEmail, type ClientRequestRow, isReservedAddress, requestKey } from "../_shared/orc-client-requests.ts";
@@ -27,7 +29,9 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
 
-  const payload = await req.json().catch(() => null) as { request_id?: string } | null;
+  const letto = await leggiJsonLimitato(req, MAX_BODY_NOTIFY);
+  if (letto.troppoGrande) return json({ error: "richiesta troppo grande" }, 413);
+  const payload = letto.valore as { request_id?: string } | null;
   const id = String(payload?.request_id ?? "");
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
     return json({ error: "richiesta non valida" }, 400);
@@ -76,7 +80,7 @@ Deno.serve(async (req) => {
       const attempts = Number(row.notification_attempts ?? 0) + 1;
       const m = buildInternalEmail(data, base);
       let ok = false;
-      if (mode === "log") { console.info("orc-request-notify [log] →", notifyTo, m.subject); ok = true; }
+      if (mode === "log") { console.info("orc-request-notify [log] →", mascheraEmail(notifyTo), m.subject); ok = true; }
       else ok = await tentaInvio(() => sendEmail({ apiKey: resendKey, to: notifyTo, subject: m.subject, html: m.html, idempotencyKey: requestKey(id, "internal", attempts) }));
       /* se non parte adesso torna «pending»: il worker riprova da solo, non si perde niente */
       await supabase.from("orc_client_requests").update({
@@ -99,7 +103,7 @@ Deno.serve(async (req) => {
       const attempts = Number(row.ack_attempts ?? 0) + 1;
       const m = buildClientEmail(data);
       let ok = false;
-      if (mode === "log") { console.info("orc-request-notify [log] conferma →", dest, m.subject); ok = true; }
+      if (mode === "log") { console.info("orc-request-notify [log] conferma →", mascheraEmail(dest), m.subject); ok = true; }
       else ok = await tentaInvio(() => sendEmail({ apiKey: resendKey, to: dest, subject: m.subject, html: m.html, idempotencyKey: requestKey(id, "client", attempts) }));
       await supabase.from("orc_client_requests").update({ ack_status: ok ? "sent" : "pending", ack_attempts: attempts }).eq("id", id);
       out.client = ok ? "sent" : "retry";
