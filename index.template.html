@@ -7390,7 +7390,7 @@ var DEFAULT_LABELS = {
 /* ============ STATO ============ */
 var LS_KEY = "stageplot_v1";
 /* Versione di schema del documento (R-ORA-1): ogni blob `data` porta `_v`; migrate() (definita
-   sopra normalizeState) lo aggiorna al load. Oggi =1 → catena vuota (identità). Alzare + aggiungere
+   sopra normalizeState) lo aggiorna al load. Oggi =5 → catena v1→v5 (MIGRATIONS[1..4]). Alzare + aggiungere
    MIGRATIONS[n] quando la forma di `data` cambia, così ogni progetto vecchio si migra da solo. */
 var SCHEMA_VERSION = 5;
 var LS_KEY_VENUE = LS_KEY + "_venue";   /* immagine planimetria: chiave separata, scritta solo quando cambia (vedi persistVenueImg) */
@@ -10973,7 +10973,7 @@ function migrateLabels(it){
 }
 /* Migrazione di versione del documento (R-ORA-1). Gira in cima a normalizeState, che è il collo di
    bottiglia di OGNI load: localStorage (boot), cloud (openProject→importProject), import .json,
-   share/AI (#p=/#d=), undo/redo, realtime. Oggi SCHEMA_VERSION=1 → nessuno step, identità pura.
+   share/AI (#p=/#d=), undo/redo, realtime. Oggi SCHEMA_VERSION=5 → gli step MIGRATIONS[1..4] portano v1→v5.
    Quando la forma di `data` cambierà: alzare SCHEMA_VERSION e aggiungere uno step puro
    MIGRATIONS[n] = function(s){ ...trasforma da v(n) a v(n+1)...; return s; }. */
 var MIGRATIONS = {};
