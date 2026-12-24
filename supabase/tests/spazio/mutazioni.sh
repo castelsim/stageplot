@@ -7,7 +7,7 @@ T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 RESULT=0
 muta() {  # nome, testo da cambiare, testo nuovo
   rm -rf "$T/m"; mkdir "$T/m"; cp "$REAL"/*.sql "$T/m/"
-  python3 - "$T/m/0131_tetto_spazio_per_account.sql" "$2" "$3" <<'PY'
+  python3 - "$(ls "$T"/m/*_tetto_spazio_per_account.sql | head -1)" "$2" "$3" <<'PY'
 import sys
 p, a, b = sys.argv[1:4]
 s = open(p, encoding="utf8").read()

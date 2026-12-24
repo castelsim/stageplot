@@ -1,5 +1,5 @@
 #!/bin/sh
-# Banco SQL del tetto di spazio per account (sic_3, 25/12/2026): Postgres 16 usa-e-getta con la migrazione VERA 0131 e le prove di tests.sql.
+# Banco SQL del tetto di spazio per account (sic_3, 25/12/2026): Postgres 16 usa-e-getta con la migrazione VERA «tetto_spazio_per_account» e le prove di tests.sql.
 # Uso: sh supabase/tests/spazio/banco.sh [file.sql]      (serve Docker)
 set -e
 cd "$(dirname "$0")"
@@ -10,6 +10,6 @@ trap 'docker rm -f "$N" >/dev/null 2>&1' EXIT
 i=0; until docker exec "$N" pg_isready -U postgres >/dev/null 2>&1; do i=$((i+1)); [ $i -gt 60 ] && { echo "Postgres non parte"; exit 1; }; sleep 1; done; sleep 2
 P() { docker exec -i "$N" psql -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
 P < setup.sql
-P < "$M/0131_tetto_spazio_per_account.sql"
+P < "$(ls "$M"/*_tetto_spazio_per_account.sql | head -1)"   # il numero della migrazione lo dà l'ordine di merge: si cerca per nome
 P < "${1:-tests.sql}"
 echo "SPAZIO_SQL_OK"
