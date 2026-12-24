@@ -10,6 +10,6 @@ trap 'docker rm -f "$N" >/dev/null 2>&1' EXIT
 i=0; until docker exec "$N" pg_isready -U postgres >/dev/null 2>&1; do i=$((i+1)); [ $i -gt 60 ] && { echo "Postgres non parte"; exit 1; }; sleep 1; done; sleep 2
 P() { docker exec -i "$N" psql -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
 P < setup.sql
-P -1 < "$(ls "$M"/*_tetto_spazio_per_account.sql | head -1)"   # in UNA transazione, come db push; il numero della migrazione lo dà l'ordine di merge: si cerca per nome
+P < "$(ls "$M"/*_tetto_spazio_per_account.sql | head -1)"   # la transazione è nel file (begin/commit); il numero della migrazione lo dà l'ordine di merge: si cerca per nome
 P < "${1:-tests.sql}"
 echo "SPAZIO_SQL_OK"

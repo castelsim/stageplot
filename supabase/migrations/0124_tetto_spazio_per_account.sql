@@ -25,6 +25,9 @@
 --                           public.stageplot_spazio_tetto(), public.stageplot_peso(jsonb, text, text);
 --   drop table if exists public.stageplot_spazio;
 
+-- UNA transazione esplicita: il lucchetto sui progetti (più sotto) vale solo dentro una transazione, e la CLI non ne apre una da sé.
+begin;
+
 -- il tetto, in UN solo punto (provvisorio: D2)
 create or replace function public.stageplot_spazio_tetto()
 returns bigint language sql immutable set search_path = '' as $$ select (300::bigint * 1024 * 1024) $$;
@@ -127,3 +130,5 @@ create trigger stageplot_spazio_del_trg after delete on public.stageplot_project
 
 -- partenza: i byte di oggi, Cestino compreso. DOPO i trigger e sotto il lucchetto: niente scrittura sfugge al conto
 select public.stageplot_spazio_ricalcola();
+
+commit;
