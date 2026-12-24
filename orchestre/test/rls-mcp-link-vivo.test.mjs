@@ -21,7 +21,7 @@ async function progetto(uid) {
   const data = { _doc: 1, active: "V2", variants: [
     { id: "V1", name: "Uno", state: { items: [], titolo: "T1" } },
     { id: "V2", name: "Due", state: { items: [{ type: "vlnpost", persona: "Nome Segreto" }], titolo: "T2", contacts: "tel segreto", orari: "orario segreto" } }] };
-  const r = await psql(`insert into public.stageplot_projects (id, user_id, title, data, schema_version, share_token) values ('${id}', '${uid}', 'Prova link', $d$${JSON.stringify(data)}$d$::jsonb, 5, 'share-segreto');`);
+  const r = await psql(`insert into public.stageplot_projects (id, user_id, title, data, schema_version, share_token) values ('${id}', '${uid}', 'Prova link', $d$${JSON.stringify(data)}$d$::jsonb, 5, 'share-segreto-${id}');`);
   assert.equal(r.code, 0, r.err);
   return id;
 }
