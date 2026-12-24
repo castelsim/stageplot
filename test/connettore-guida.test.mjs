@@ -123,5 +123,6 @@ test("privacy: la sezione agenti dichiara ogni dato restituito dal server e non 
   const priv = leggi("privacy/index.html").split('id="agenti"')[1].split("<h2>11.")[0];
   for (const parola of ["identificativo del progetto", "data di ultimo aggiornamento", "bloccato", "scene", "elementi", "etichette", "scheda evento", "numeri di telefono oscurati", "Cloudflare", "24 ore", "2 giorni", "30 giorni", "Revoca", "info@stageplot.it", "art. 6.1.b"])
     assert.ok(priv.includes(parola), "privacy § 10 non cita: " + parola);
+  assert.ok(priv.includes("data di ultimo aggiornamento, data e ora dell'evento (le ricaviamo dallo stage plot e dalla scheda evento), se il progetto ha la scheda, stato «bloccato»"), "privacy § 10: manca la frase approvata su data e ora dell'evento e su «se il progetto ha la scheda»");
   assert.match(leggi("privacy/index.html"), /<tr><td>Cloudflare<\/td>/);
 });
