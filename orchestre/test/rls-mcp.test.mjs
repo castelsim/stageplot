@@ -193,15 +193,15 @@ run("0101: `usata_il` si aggiorna quando la chiave viene usata", async () => {
   assert.equal(await sql(`select to_json(usata_il is not null) from public.mcp_chiavi where id = '${k.id}';`), true);
 });
 
-run("0101/0102/0104: le funzioni hanno search_path fisso e sono security definer; l'anonimo esegue solo le quattro dell'agente (0113: + dati_render); authenticated solo la gestione delle chiavi e le 5 del token OAuth; i punti d'ingresso e i corpi `_per` nessuno", async () => {
+run("0101/0102/0104: le funzioni hanno search_path fisso e sono security definer; l'anonimo esegue solo le quattro dell'agente (0113: + dati_render; 0114: + render_conta); authenticated solo la gestione delle chiavi e le 6 del token OAuth; i punti d'ingresso e i corpi `_per` nessuno", async () => {
   const r = await sql(`select json_agg(json_build_object('f', p.proname, 'def', p.prosecdef, 'sp', coalesce(p.proconfig::text, ''), 'anon', has_function_privilege('anon', p.oid, 'execute'),
       'auth', has_function_privilege('authenticated', p.oid, 'execute'), 'public', has_function_privilege('public', p.oid, 'execute')) order by p.proname)
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'mcp\\_%';`);
-  assert.deepEqual(r.map((x) => x.f), ["mcp_chiave_apri", "mcp_chiave_crea", "mcp_chiave_revoca", "mcp_chiavi_mie", "mcp_crea_per", "mcp_crea_progetto", "mcp_dati_render", "mcp_dati_render_per", "mcp_elenco", "mcp_elenco_per", "mcp_leggi", "mcp_leggi_per",
-    "mcp_utente_abilitato", "mcp_utente_apri", "mcp_utente_crea", "mcp_utente_dati_render", "mcp_utente_elenco", "mcp_utente_leggi"]);
-  const agente = ["mcp_crea_progetto", "mcp_elenco", "mcp_leggi", "mcp_dati_render"];   // 0113: + mcp_dati_render (disegno)
+  assert.deepEqual(r.map((x) => x.f), ["mcp_chiave_apri", "mcp_chiave_crea", "mcp_chiave_revoca", "mcp_chiavi_mie", "mcp_crea_per", "mcp_crea_progetto", "mcp_dati_render", "mcp_dati_render_per", "mcp_elenco", "mcp_elenco_per", "mcp_leggi", "mcp_leggi_per", "mcp_render_conta", "mcp_render_conta_per",
+    "mcp_utente_abilitato", "mcp_utente_apri", "mcp_utente_crea", "mcp_utente_dati_render", "mcp_utente_elenco", "mcp_utente_leggi", "mcp_utente_render_conta"]);
+  const agente = ["mcp_crea_progetto", "mcp_elenco", "mcp_leggi", "mcp_dati_render", "mcp_render_conta"];   // 0113: + mcp_dati_render (disegno); 0114: + mcp_render_conta (quote)
   // nessuno li esegue: i punti d'ingresso e i corpi che ricevono l'account già verificato (un `p_uid` dall'API sarebbe una porta aperta)
-  const interne = ["mcp_chiave_apri", "mcp_utente_apri", "mcp_crea_per", "mcp_elenco_per", "mcp_leggi_per", "mcp_dati_render_per"];   // 0113
+  const interne = ["mcp_chiave_apri", "mcp_utente_apri", "mcp_crea_per", "mcp_elenco_per", "mcp_leggi_per", "mcp_dati_render_per", "mcp_render_conta_per"];   // 0113, 0114
   for (const x of r) {
     assert.equal(x.def, true, x.f + " security definer");
     assert.match(x.sp, /search_path/, x.f + " search_path fisso");
