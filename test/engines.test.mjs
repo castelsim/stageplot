@@ -32678,7 +32678,9 @@ taPdf("PDF dal tasto della scaletta: stesso documento di Esporta, una facciata f
     ok(/^Scaletta - Concerto di prova - \d{4}-\d{2}-\d{2} \d{4}\.pdf$/.test(r.nome), "nome file senza «vN»: " + r.nome);
     /* stesso documento di Esporta: le righe della pagina sono quelle di scalettaPdf sul foglio condiviso */
     const dE = jsPdfFintoPdf()({ format: "a4" }); A.scalettaPdf(dE);
-    const solo = (d) => d.pagine.slice(d === dE ? 1 : 0)[0].testi.filter((x) => !/di 1$|stageplot\.it$/.test(x.t)).map((x) => x.t).join("|");
+    const solo = (d) => d.pagine.slice(d === dE ? 1 : 0)[0].testi.filter((x) => !/di 1$|stageplot\.it$|^Concerto di prova/.test(x.t)).map((x) => x.t).join("|");
+    ok(!testi.some((x) => /^Concerto di prova/.test(x) && /v3/.test(x)) && testi.some((x) => x === "Concerto di prova"), "il foglio del tasto non porta la versione («v3») nell'intestazione");
+    ok(dE.pagine[1].testi.some((x) => /^Concerto di prova v3/.test(x.t)), "Esporta invece resta com'era (titolo com'è scritto)");
     eq(solo(r.doc), solo(dE), "stesso testo di Esporta, nessun secondo disegno");
     A.state.scaletta = [{ tipo: "brano", titolo: "", durata: "", note: "" }];
     let ko = false; try { await A.scalettaPdfCostruisci(); } catch (_e) { ko = true; }
@@ -32693,6 +32695,47 @@ t("tasto PDF della scaletta: piccolo accanto a «Fatto», disattivo senza brani,
   ok(/navigator\.canShare\(\{files:\[f\]\}\)[\s\S]{0,200}navigator\.share\(\{files:\[f\], title:r\.nome\}\)/.test(h), "sul telefono: Web Share col file, altrimenti scarica");
   ok(/doc\.deletePage\(1\); pdfCredit\(doc, \{ora:ora\.testo\}\)/.test(h), "piede con giorno e ora");
   ok(/if\(window\.__pdfScaletta===true && !scena\.foglio\) scalettaPdf\(doc\);/.test(h), "Esporta com'è");
+});
+
+t("PDF scaletta: passo ADATTIVO. 12 righe = passo di sempre (7,8 mm); 30 brani con note e titolo lungo = una facciata col Totale; il Totale non resta mai solo (25/12)", () => {
+  reset();
+  try {
+    const mk = (n, extra) => Array.from({ length: n }, (_, i) => Object.assign({ tipo: "brano", titolo: "Brano " + (i + 1), durata: "4:00", note: "" }, extra ? extra(i) : {}));
+    A.state.scaletta = mk(12);
+    const d12 = jsPdfFinto()({ format: "a4" }); ok(A.scalettaPdf(d12) === true, "12 righe stampate");
+    const ys = d12.pagine[1].testi.filter((x) => /^Brano \d+$/.test(x.t)).map((x) => x.y);
+    eq(ys.length, 12, "12 righe");
+    ok(Math.abs((ys[1] - ys[0]) - 7.8) < 0.01, "passo invariato per le liste corte: " + (ys[1] - ys[0]).toFixed(2));
+    A.state.scaletta = mk(30, (i) => i === 3 || i === 11 ? { note: "nota del brano " + (i + 1) } : i === 20 ? { titolo: "Un titolo davvero molto molto lungo che va a capo su più righe nel foglio della scaletta del concerto" } : {});
+    const d30 = jsPdfFinto()({ format: "a4" }); ok(A.scalettaPdf(d30) === true, "30 stampate");
+    eq(d30.pagine.length - 1, 1, "30 brani con 2 note e un titolo lungo: UNA facciata");
+    ok(d30.pagine[1].testi.some((x) => /^Totale/.test(x.t)), "con il Totale sulla stessa facciata");
+    ok(d30.pagine[1].testi.every((x) => x.y < 291), "niente sotto il fondo");
+    /* per ogni lunghezza da 20 a 44 brani: il Totale sta SEMPRE dentro la pagina (baseline ≤ 268 mm, sopra il piede) e mai solo sulla sua pagina */
+    for (let n = 20; n <= 44; n++) {
+      A.state.scaletta = mk(n, (i) => i % 7 === 3 ? { note: "nota " + i } : {});
+      const dn = jsPdfFinto()({ format: "a4" }); A.scalettaPdf(dn);
+      const pu = dn.pagine[dn.pagine.length - 1], tt = pu.testi.filter((x) => /^Totale/.test(x.t));
+      ok(tt.length === 1 && tt[0].y <= 268.5, n + " brani: Totale a y=" + (tt[0] && tt[0].y.toFixed(1)));
+      ok(pu.testi.some((x) => /^Brano \d+$/.test(x.t)), n + " brani: sulla pagina del Totale c'è almeno un brano");
+      if (n <= 30) eq(dn.pagine.length - 1, 1, n + " brani (con note) in una facciata");
+    }
+    /* 60 brani: più pagine, ma il Totale non è mai solo (c'è almeno una riga di brano sulla sua pagina) */
+    A.state.scaletta = mk(60);
+    const d60 = jsPdfFinto()({ format: "a4" }); A.scalettaPdf(d60);
+    const ult = d60.pagine[d60.pagine.length - 1];
+    ok(d60.pagine.length - 1 >= 2, "60 brani: più pagine");
+    ok(ult.testi.some((x) => /^Totale/.test(x.t)) && ult.testi.some((x) => /^Brano \d+$/.test(x.t)), "il Totale ha almeno una riga con sé sulla sua pagina");
+  } finally { reset(); }
+});
+
+t("tasto PDF: il nome del file è lo stesso nei tre percorsi (scheda, condivisione, scarica), senza lo stato (25/12)", () => {
+  const h = readFileSync(join(root, "index.template.html"), "utf8");
+  const f = h.slice(h.indexOf("function scalettaPdfApri(){"), h.indexOf("function scalettaContorno(){"));
+  ok(/function scarica\(r\)\{ r\.doc\.save\(r\.nome\); toastDownloaded\(r\.nome\); \}/.test(f), "scarica col nome costruito, senza passare da nomeConStato");
+  ok(!/pdfSave|nomeConStato/.test(f), "nessun -definitivo/-provvisorio aggiunto da nessun percorso");
+  ok(/finestra\.document|lk\.download=r\.nome/.test(f) && /navigator\.share\(\{files:\[f\], title:r\.nome\}\)/.test(f), "scheda e condivisione usano r.nome");
+  ok(/scalettaPdf\(doc, \{senzaVersione:true\}\)/.test(h), "il foglio del tasto è senza versione");
 });
 
 t("scaletta nell'anteprima e nel link condiviso: stesse righe, voci vuote fuori", () => {

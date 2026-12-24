@@ -33346,7 +33346,7 @@ function scalettaPdfCostruisci(){
   return loadJsPDF().then(function(){
     var ora=schOraRoma(new Date());
     var doc=new window.jspdf.jsPDF({orientation:"portrait", unit:"mm", format:"a4", compress:true});
-    if(scalettaPdf(doc)!==true) throw new Error("scaletta vuota");
+    if(scalettaPdf(doc, {senzaVersione:true})!==true) throw new Error("scaletta vuota");
     doc.deletePage(1); pdfCredit(doc, {ora:ora.testo});
     return {doc:doc, nome:scalettaPdfNome(ora)};
   });
@@ -33358,7 +33358,7 @@ function scalettaPdfApri(){
   var finestra=null;
   if(!touch){ try{ finestra=window.open("", "_blank"); }catch(_e){ finestra=null; } }   /* si apre subito, nel gesto dell'utente: poi riceve il PDF */
   bt.disabled=true;
-  function scarica(r){ pdfSave(r.doc, r.nome); }
+  function scarica(r){ r.doc.save(r.nome); toastDownloaded(r.nome); }   /* stesso nome in tutti e tre i percorsi: senza il suffisso dello stato */
   return scalettaPdfCostruisci().then(function(r){
     if(touch){
       var f=null; try{ f=new File([r.doc.output("blob")], r.nome, {type:"application/pdf"}); }catch(_e){ f=null; }
@@ -48035,41 +48035,58 @@ function backlineListPdf(shared){
    come per tutte. A differenza di pdfListGeneric, titoli e note vanno a capo: una tabella a colonne
    fisse con un titolo lungo lo faceva finire sotto la durata. Le voci vuote non escono (scalettaList).
    Torna false se non c'è niente da stampare: la pagina allora non si aggiunge nemmeno. */
-function scalettaPdf(doc){
+function scalettaPdf(doc, opz){
+  opz=opz||{};
   var d=scalettaList(); if(!d.rows.length) return false;
   doc.addPage("a4","portrait");
   var M=16, R=194, y=PDF_Y0, col="#475569", XT=M+11, XD=R, WT=R-XT-24;
   pdfTestata(doc, col, "STAGE PLOT — Scaletta", dataDocumento(), M, 210);
-  if(state.titolo||state.luogo){ doc.setTextColor("#111827"); doc.setFont("helvetica","bold"); doc.setFontSize(12); y=pdfTitoloLuogo(doc, M, y, 8); }
+  if(state.titolo||state.luogo){ doc.setTextColor("#111827"); doc.setFont("helvetica","bold"); doc.setFontSize(12); y=pdfTitoloLuogo(doc, M, y, 8, opz.senzaVersione ? titoloSenzaVersione(state.titolo) : undefined); }   /* senzaVersione: il foglio a sé (tasto PDF) non porta «vN» (M-108) */
   doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor("#555555");
   doc.text(scalettaRiassunto(d), M, y); y+=8;
+  /* PASSO ADATTIVO (25/12/2026): si misura l'altezza di tutte le righe. Se ci stanno in una facciata col Totale, il passo resta quello di sempre
+     (2,6 mm fra le righe, corpo 11); altrimenti prima si stringe il passo (fino a 0,8 mm), poi il corpo (fino a 10 pt). Se non basta nemmeno così
+     si va a più pagine e il Totale non resta mai solo: l'ultima riga lo segue sulla pagina nuova. */
+  var TOT=9+(d.senzaDurata ? 5 : 0), DISP=274-(y+7)-TOT;   /* y+7 = sotto l'intestazione delle colonne */
+  function misura(pad, fs){
+    var out=[], tot=0;
+    d.rows.forEach(function(r){
+      var f=r.segno ? 9.5 : fs, pt=r.segno ? 4.6 : 5.2*fs/11;
+      doc.setFont("helvetica", r.segno?"bold":"normal"); doc.setFontSize(f);
+      var tl=doc.splitTextToSize(r.testo, WT).slice(0,3);
+      doc.setFontSize(8.5);
+      var nl=r.note ? doc.splitTextToSize(r.note, WT).slice(0,3) : [];
+      var h=tl.length*pt+nl.length*4+pad; tot+=h; out.push({r:r, tl:tl, nl:nl, h:h, f:f, pt:pt});
+    });
+    return {righe:out, tot:tot, pad:pad, fs:fs};
+  }
+  var L=misura(2.6, 11), pad;
+  if(L.tot>DISP){
+    for(pad=2.4; pad>=0.8-1e-9 && L.tot>DISP; pad-=0.2) L=misura(pad, 11);
+    var fs=11; while(L.tot>DISP && fs>10){ fs-=0.5; L=misura(0.8, fs); }
+  }
   function testa(){
     doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.setTextColor("#334155");
     doc.text("#", XT-3, y, {align:"right"}); doc.text("BRANO", XT, y); doc.text("DURATA", XD, y, {align:"right"});
     doc.setDrawColor(col); doc.setLineWidth(0.4); doc.line(M, y+1.6, R, y+1.6); y+=7;
   }
   testa();
-  d.rows.forEach(function(r){
-    doc.setFont("helvetica", r.segno?"bold":"normal"); doc.setFontSize(r.segno?9.5:11);
-    var tl=doc.splitTextToSize(r.testo, WT).slice(0,3);
-    doc.setFontSize(8.5);
-    var nl=r.note ? doc.splitTextToSize(r.note, WT).slice(0,3) : [];
-    var h=tl.length*(r.segno?4.6:5.2)+nl.length*4+1.8;   /* passo 1,8 mm (era 2,6): 30 righe in una facciata (25/12/2026, tasto PDF) */
-    if(y+h>274){ doc.addPage("a4","portrait"); y=PDF_TOP+5; testa(); }   /* la riga intera passa di pagina, con l'intestazione delle colonne */
+  L.righe.forEach(function(q, k){
+    var r=q.r, h=q.h, ultima=(k===L.righe.length-1);
+    if(y+h>274 || (ultima && y+h+TOT>274)){ doc.addPage("a4","portrait"); y=PDF_TOP+5; testa(); }   /* la riga intera passa di pagina, con l'intestazione delle colonne; l'ultima ci va se il Totale non ci starebbe sotto (mai solo) */
     if(r.segno){ doc.setFillColor("#f1f5f9"); doc.rect(M, y-4.2, R-M, h-0.6, "F"); }
     doc.setTextColor(r.segno?"#334155":"#111827");
-    if(r.n){ doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.text(r.n, XT-3, y, {align:"right"}); }
-    doc.setFont("helvetica", r.segno?"bold":"normal"); doc.setFontSize(r.segno?9.5:11);
-    tl.forEach(function(t,k){ doc.text(t, XT, y+k*(r.segno?4.6:5.2)); });
-    if(r.durata){ doc.setFont("helvetica","normal"); doc.setFontSize(r.segno?9.5:11); doc.text(r.durata, XD, y, {align:"right"}); }
+    if(r.n){ doc.setFont("helvetica","bold"); doc.setFontSize(q.f); doc.text(r.n, XT-3, y, {align:"right"}); }
+    doc.setFont("helvetica", r.segno?"bold":"normal"); doc.setFontSize(q.f);
+    q.tl.forEach(function(t,i){ doc.text(t, XT, y+i*q.pt); });
+    if(r.durata){ doc.setFont("helvetica","normal"); doc.setFontSize(q.f); doc.text(r.durata, XD, y, {align:"right"}); }
     else if(!r.segno){ doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.setTextColor("#b45309"); doc.text("—", XD, y, {align:"right"}); }
-    var yn=y+tl.length*(r.segno?4.6:5.2)-0.8;
-    if(nl.length){ doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor("#555555");
-      nl.forEach(function(t,k){ doc.text(t, XT, yn+k*4); }); }
+    var yn=y+q.tl.length*q.pt-0.8;
+    if(q.nl.length){ doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor("#555555");
+      q.nl.forEach(function(t,i){ doc.text(t, XT, yn+i*4); }); }
     y+=h;
   });
   /* il totale chiude la tabella: è il numero che l'organizzazione chiede per primo */
-  if(y+9>274){ doc.addPage("a4","portrait"); y=PDF_TOP+5; }
   doc.setDrawColor("#111827"); doc.setLineWidth(0.5); doc.line(M, y-2.6, R, y-2.6); y+=3;
   doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.setTextColor("#111827");
   doc.text("Totale"+(d.brani ? " · "+(d.brani===1?"1 brano":d.brani+" brani") : ""), XT, y);
@@ -49324,8 +49341,8 @@ function pdfScaleBarPosa(box, N, opz){
 /* «Titolo — luogo» delle pagine-lista: va a capo invece di uscire dal foglio (revisione 28/09: 131 caratteri
    finivano a 595,47 pt su un A4 largo 595,28, e il luogo — quello che serve al service — si perdeva).
    Se non sta su una riga, titolo e luogo vanno su righe loro, come nel cartiglio. Torna la y dopo il blocco. */
-function pdfTitoloLuogo(doc, M, y, passo){
-  var w=doc.internal.pageSize.getWidth()-2*M, t=String(state.titolo||""), l=state.luogo?String(state.luogo):"";
+function pdfTitoloLuogo(doc, M, y, passo, titolo){
+  var w=doc.internal.pageSize.getWidth()-2*M, t=String(titolo!=null ? titolo : (state.titolo||"")), l=state.luogo?String(state.luogo):"";
   var righe=doc.splitTextToSize(t+(l?" — "+l:""), w);
   if(righe.length>1 && t && l) righe=doc.splitTextToSize(t, w).concat(doc.splitTextToSize(l, w));
   righe.forEach(function(r, i){ doc.text(r, M, y+i*5.2); });
