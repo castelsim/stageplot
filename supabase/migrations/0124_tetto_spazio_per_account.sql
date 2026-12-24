@@ -1,4 +1,4 @@
--- 0131 — Tetto di SPAZIO per account (audit di sicurezza 25/12/2026, M3, lotto sic_3).
+-- 0124 — Tetto di SPAZIO per account (audit di sicurezza 25/12/2026, M3, lotto sic_3).
 --
 -- PERCHÉ: la 0071 limita i progetti vivi a 500 per account ma non i byte. Per riga `data` ≤ 6 MB, `thumbnail` ≤ 1 MB,
 -- `venue_image` ≤ 16 MB: ~11 GB per account, e le righe nel Cestino non contavano. Con il disco pieno il database passa in
@@ -61,7 +61,10 @@ returns void language sql security definer set search_path = '' as $$
 $$;
 revoke all on function public.stageplot_spazio_ricalcola() from public, anon, authenticated;
 grant execute on function public.stageplot_spazio_ricalcola() to service_role;   -- il «revoke from public» la toglie anche a lei (regola del repo, test engines)
-select public.stageplot_spazio_ricalcola();   -- partenza: i byte di oggi, Cestino compreso
+
+-- Avvio senza corse: i salvataggi aspettano (la tabella dei progetti si blocca in scrittura fino alla fine della migrazione, ~40 ms), così
+-- il ricalcolo finale vede TUTTO e nessuna scrittura tra «ricalcolo» e «trigger» resta fuori dal conto.
+lock table public.stageplot_projects in share row exclusive mode;
 
 create or replace function public.stageplot_spazio_trg()
 returns trigger language plpgsql security definer set search_path = '' as $$
@@ -121,3 +124,6 @@ revoke all on function public.stageplot_spazio_del_trg() from public, anon, auth
 drop trigger if exists stageplot_spazio_del_trg on public.stageplot_projects;
 create trigger stageplot_spazio_del_trg after delete on public.stageplot_projects
   for each row execute function public.stageplot_spazio_del_trg();
+
+-- partenza: i byte di oggi, Cestino compreso. DOPO i trigger e sotto il lucchetto: niente scrittura sfugge al conto
+select public.stageplot_spazio_ricalcola();

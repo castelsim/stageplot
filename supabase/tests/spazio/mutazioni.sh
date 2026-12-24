@@ -1,5 +1,5 @@
 #!/bin/sh
-# Mutazioni del banco SQL del tetto di spazio: ognuna rompe UNA regola nella 0131 e il banco deve diventare ROSSO.
+# Mutazioni del banco SQL del tetto di spazio: ognuna rompe UNA regola nella 0124 e il banco deve diventare ROSSO.
 # Uso: sh supabase/tests/spazio/mutazioni.sh   (serve Docker; circa 15 secondi a mutazione)
 cd "$(dirname "$0")"
 REAL="$(cd ../../migrations && pwd)"
@@ -27,5 +27,7 @@ begin
   if current_user <> 'authenticated' then return new; end if;"
 muta planimetria_non_conta "coalesce(octet_length(p_venue), 0)" "0"
 muta documento_non_conta "octet_length(p_data::text)::bigint" "0::bigint"
+muta cambio_proprietario "      update public.stageplot_spazio set bytes = greatest(0, bytes - v_vecchio) where user_id = old.user_id;
+      v_vecchio := 0;" ""
 muta niente_rifiuto "    raise exception using errcode = '54000'," "    raise notice using errcode = '54000'," 
 exit $RESULT

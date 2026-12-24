@@ -8750,7 +8750,7 @@ var SALVA_DATA_MAX=5*1024*1024, SALVA_VENUE_MAX=15*1024*1024, SALVA_AVVISO_BYTES
    (compreso 57014 «statement timeout») restano ritentabili. */
 function classificaErroreCloud(err, status){
   var code=String((err&&err.code)||""), testo=String((err&&err.message)||"")+" "+String((err&&err.details)||""), st=Number(status)||0;
-  if(code==="54000" && /spazio dell'account esaurito/i.test(testo)) return {definitivo:true, chiave:"spazio"};   /* 0131 (sic_3): tetto di byte per account, Cestino compreso */
+  if(code==="54000" && /spazio dell'account esaurito/i.test(testo)) return {definitivo:true, chiave:"spazio"};   /* 0124 (sic_3): tetto di byte per account, Cestino compreso */
   if(code==="54000" && /troppi progetti|\b500\b/i.test(testo)) return {definitivo:true, chiave:"quota"};
   if(/stageplot_projects_data_max/.test(testo)) return {definitivo:true, chiave:"troppoGrande"};
   if(/stageplot_projects_venue_max/.test(testo)) return {definitivo:true, chiave:"planimetriaGrande"};

@@ -1,4 +1,4 @@
--- Prove del tetto di spazio (0131). Il tetto vero è 300 MB: qui lo si abbassa a 1000 byte SOLO nella sessione di prova
+-- Prove del tetto di spazio (0124). Il tetto vero è 300 MB: qui lo si abbassa a 1000 byte SOLO nella sessione di prova
 -- (create or replace della sola funzione del tetto), così i casi sono esatti al byte. Dati INVENTATI.
 -- peso di una riga = octet_length(data::text) + thumbnail + venue_image; data = '{}' pesa 2 byte.
 create or replace function public.stageplot_spazio_tetto() returns bigint language sql immutable set search_path = '' as $$ select 1000::bigint $$;
@@ -98,6 +98,16 @@ begin
   delete from auth.users where id = c;
   assert not exists (select 1 from public.stageplot_spazio where user_id = c), 'contatore dell''account eliminato';
   assert not exists (select 1 from public.stageplot_projects where user_id = c), 'progetti dell''account eliminato';
+
+  -- 7b. la riga cambia proprietario: libera lo spazio del vecchio e lo addebita al nuovo (con il tetto: anche il nuovo lo rispetta)
+  insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000e1');
+  assert (select bytes from public.stageplot_spazio where user_id = f) = 100, 'f prima del trasferimento';
+  update public.stageplot_projects set user_id = '00000000-0000-0000-0000-0000000000e1' where user_id = f;
+  assert (select bytes from public.stageplot_spazio where user_id = f) = 0, 'il vecchio proprietario è liberato: ' || (select bytes::text from public.stageplot_spazio where user_id = f);
+  assert (select bytes from public.stageplot_spazio where user_id = '00000000-0000-0000-0000-0000000000e1') = 100, 'il nuovo proprietario è addebitato';
+  insert into public.stageplot_projects (user_id, thumbnail) values (f, repeat('x', 448));   -- f a 450
+  begin update public.stageplot_projects set user_id = f where user_id = '00000000-0000-0000-0000-0000000000e1'; assert false, 'il trasferimento oltre il tetto del nuovo proprietario';
+  exception when sqlstate '54000' then null; end;
 
   -- 8. il ricalcolo riallinea un contatore sballato
   update public.stageplot_spazio set bytes = 1 where user_id = b;
