@@ -96,7 +96,7 @@ Deno.test("Q7: RPC che lancia o servizio assente = errore generico, senza la chi
 Deno.test("Q7: il titolo del progetto è testo dell'utente: tagliato e senza controlli; descrizione e annotazioni come decise (destructive, idempotent, non open-world)", async () => {
   const { deps } = finto({ ...OK, titolo: "A\u0007" + "b".repeat(300) });
   const d = JSON.parse((await leggi(await gestisciMcp(post(cestina({ id: ID })), deps))).result.content[0].text);
-  assert(d.titolo.length <= 120 && !/[\u0000-\u001f]/.test(d.titolo));
+  assert(d.titolo.length <= 120 && ![...d.titolo].some((c: string) => c.charCodeAt(0) < 32));
   const t = (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps))).result.tools.find((x: { name: string }) => x.name === "cestina_progetto");
   assertEquals(t.annotations, { title: "Move a draft to the Trash", readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false });
   for (const frase of ["NOT a delete", "last 24 hours", "never opened and saved in the editor", "never erased for good"]) assertStringIncludes(t.description, frase);
