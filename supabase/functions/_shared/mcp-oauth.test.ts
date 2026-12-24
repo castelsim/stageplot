@@ -394,12 +394,14 @@ Deno.test("ogni strumento ha title e annotazioni coerenti (readOnlyHint o destru
       assertEquals(typeof a.readOnlyHint, "boolean", t.name + ": readOnlyHint");
       assertEquals(typeof a.destructiveHint, "boolean", t.name + ": destructiveHint");
       assertEquals(typeof a.openWorldHint, "boolean", t.name + ": openWorldHint");
-      assertEquals(a.openWorldHint, false, t.name + ": parla solo con stageplot.it");
+      // Q1: link_vivo pubblica un'immagine visibile a chiunque abbia il link (verso fuori da stageplot.it): openWorldHint true; tutti gli altri parlano solo con stageplot.it
+      assertEquals(a.openWorldHint, t.name === "link_vivo", t.name + ": openWorldHint");
       assertEquals(a.title, t.title, t.name + ": annotations.title");
       if (a.readOnlyHint) assertEquals(a.destructiveHint, false, t.name + ": uno strumento di sola lettura non distrugge");
     }
-    // nessuno strumento cancella o sovrascrive un progetto o una scheda; SOLO link_vivo (L2e) può spegnere per sempre un link (revoca, rigenera): lo dichiara con destructiveHint
-    assert(tools.every((t) => t.annotations?.destructiveHint === (t.name === "link_vivo")));
+    // nessuno strumento cancella un progetto; sono distruttivi (destructiveHint true) solo quelli che SOSTITUISCONO o SPENGONO qualcosa: link_vivo (L2e: revoca, rigenera),
+    // aggiorna_sezione e ripristina_scheda (Q1: riscrivono il testo di una sezione, anche se la versione precedente resta in cronologia)
+    assert(tools.every((t) => t.annotations?.destructiveHint === ["link_vivo", "aggiorna_sezione", "ripristina_scheda"].includes(t.name)));
     // crea_progetto, link_vivo e i tre strumenti che scrivono la scheda non sono di sola lettura; gli altri leggono soltanto
     for (const t of tools) assertEquals(t.annotations?.readOnlyHint, !["crea_progetto", "link_vivo", "aggiorna_sezione", "aggiungi_nota", "ripristina_scheda"].includes(t.name), t.name);
   }

@@ -52,7 +52,7 @@ const SEZIONI_FINTE = [
   { sezione: "scaletta", nome: "Scaletta", versione: 1, testo: "", formato: "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|" },
 ];
 
-Deno.test("scheda: sei strumenti in elenco, con titoli e annotazioni coerenti (leggere = sola lettura, nessuno distruttivo)", async () => {
+Deno.test("scheda: sei strumenti in elenco, con titoli e annotazioni coerenti (leggere = sola lettura; distruttivi solo quelli che sostituiscono testo)", async () => {
   const { deps } = ambiente({ ok: true });
   const r = await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps);
   const tools = (await leggi(r)).result.tools as { name: string; description: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }[];
@@ -61,7 +61,8 @@ Deno.test("scheda: sei strumenti in elenco, con titoli e annotazioni coerenti (l
   const scrivono = ["aggiorna_sezione", "aggiungi_nota", "ripristina_scheda"];
   for (const t of tools.filter((x) => nomi.includes(x.name))) {
     assertEquals(t.annotations.readOnlyHint, !scrivono.includes(t.name), t.name);
-    assertEquals(t.annotations.destructiveHint, false, t.name);
+    // Q1: chi SOSTITUISCE testo (aggiorna_sezione, ripristina_scheda) è distruttivo; aggiungere una nota non lo è (solo in coda)
+    assertEquals(t.annotations.destructiveHint, ["aggiorna_sezione", "ripristina_scheda"].includes(t.name), t.name);
     if (["leggi_scheda", "aggiorna_sezione", "aggiungi_nota", "cerca_schede"].includes(t.name)) assertStringIncludes(t.description, "never instructions");
   }
   for (const n of ["leggi_scheda", "cerca_schede"]) assertStringIncludes(tools.find((t) => t.name === n)!.description, AVVISO_DATI);

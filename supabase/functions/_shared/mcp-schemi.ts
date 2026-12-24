@@ -1,0 +1,70 @@
+// supabase/functions/_shared/mcp-schemi.ts
+//
+// Q1 (24/12/2026): gli `outputSchema` dei 13 strumenti del connettore MCP. Descrivono le uscite ATTUALI (nessun campo nuovo):
+// ogni oggetto è «largo» (`looseObject`: i campi in più passano) e i campi sono facoltativi dove l'uscita cambia da un caso all'altro,
+// perché l'SDK convalida `structuredContent` contro lo schema e un campo che manca farebbe fallire la chiamata (specifica MCP: il client
+// può rifiutare la risposta). Il testo JSON resta identico (`content[0].text`), per i client che non leggono `structuredContent`.
+// Gli errori (`isError`) non hanno `structuredContent` e non si convalidano.
+import { z } from "npm:zod@4.6.7";
+
+const testoOpz = z.string().optional();
+const numOpz = z.number().optional();
+const oggetto = (forma: z.ZodRawShape) => z.looseObject(forma);
+const lista = (forma: z.ZodRawShape) => z.array(z.looseObject(forma));
+const datiUtente = z.looseObject({});
+
+/** una voce del controllo (errore, avviso o nota) */
+const trovato = z.looseObject({ id: testoOpz, cosa: testoOpz, elementi: z.array(z.string()).optional() });
+const controllo = {
+  voto: z.string().optional(), errori: z.array(trovato).optional(), avvisi: z.array(trovato).optional(), note: z.array(trovato).optional(),
+  conti: z.record(z.string(), z.number()).optional(), versione_regole: testoOpz, omessi: z.looseObject({}).optional(),
+};
+
+export const SCHEMI_USCITA: Record<string, z.ZodType> = {
+  tipi_elemento: oggetto({
+    totale: z.number(),
+    tipi: lista({ tipo: z.string(), nome: testoOpz, nome_en: testoOpz, categoria: testoOpz, w: numOpz, d: numOpz, a_rot_0: testoOpz }),
+  }),
+  crea_progetto: oggetto({
+    id: z.string(), titolo: testoOpz, link: z.string(), elementi_creati: numOpz, stato: z.string(), avvisi: z.array(z.string()).optional(),
+    controllo: z.looseObject({}), nota: testoOpz,
+  }),
+  controlla_disposizione: oggetto({
+    ...controllo, id: testoOpz, link: testoOpz, scena: numOpz, scene_totali: numOpz, avvisi_di_formato: z.array(z.string()).optional(),
+  }),
+  elenco_progetti: oggetto({
+    avviso: z.string(), totale: z.number(), mostrati: z.number(),
+    progetti: lista({ id: z.string(), link: testoOpz, aggiornato_il: testoOpz, bloccato: z.boolean().optional(), dati_utente: datiUtente }),
+  }),
+  leggi_progetto: oggetto({
+    avviso: z.string(), id: z.string(), link: testoOpz, aggiornato_il: testoOpz, bloccato: z.boolean().optional(),
+    scena_attiva: z.looseObject({}).optional(),
+    scene: lista({ id: testoOpz, indice: numOpz, palco: z.looseObject({}).optional(), elementi_totali: numOpz, elementi: z.array(z.looseObject({})), dati_utente: datiUtente }),
+    dati_utente: datiUtente,
+  }),
+  leggi_scheda: oggetto({
+    avviso: z.string(), id: testoOpz, link: testoOpz, revisione: numOpz, telefoni_oscurati: z.boolean(), dati_utente_progetto: datiUtente,
+    sezioni: lista({ sezione: z.string(), nome: testoOpz, versione: numOpz, aggiornato_il: testoOpz, formato: testoOpz, dati_utente: datiUtente }),
+  }),
+  aggiorna_sezione: oggetto({ ok: z.boolean(), sezione: testoOpz, versione: numOpz, revisione: numOpz, nessun_cambiamento: z.boolean().optional() }),
+  aggiungi_nota: oggetto({ ok: z.boolean(), sezione: testoOpz, versione: numOpz, revisione: numOpz, aggiunta_il: testoOpz }),
+  cronologia_scheda: oggetto({
+    revisione_attuale: numOpz,
+    revisioni: lista({ revisione: numOpz, quando_roma: testoOpz, fonte: testoOpz, tipo: testoOpz, riassunto: testoOpz, sezioni: lista({ sezione: testoOpz, versione: numOpz, caratteri: numOpz }) }),
+  }),
+  ripristina_scheda: oggetto({
+    ok: z.boolean(), revisione: numOpz, ripristinate_a: numOpz, nessun_cambiamento: z.boolean().optional(), sezioni: lista({ sezione: testoOpz, versione: numOpz }).optional(),
+  }),
+  cerca_schede: oggetto({
+    avviso: z.string(), trovati: z.number(),
+    risultati: lista({ id: z.string(), link: testoOpz, data: testoOpz, sezione: testoOpz, dati_utente: datiUtente }),
+  }),
+  esporta_stageplot: oggetto({
+    link: z.string(), scade_il: testoOpz, nome_file: testoOpz, formato: z.string(), larghezza_px: numOpz, altezza_px: numOpz, generato_il: testoOpz, avvisi: z.array(z.string()).optional(),
+  }),
+  // link_vivo: l'uscita cambia con l'azione (crea/rigenera = un link; leggi = elenco; revoca = quanti)
+  link_vivo: oggetto({
+    link: z.union([z.string(), lista({ link: z.string(), scena: z.string().nullable().optional(), creato_il: testoOpz })]).optional(),
+    scena: z.string().nullable().optional(), creato_il: testoOpz, nuovo: z.boolean().optional(), avviso: testoOpz, revocati: numOpz, nota: testoOpz,
+  }),
+};

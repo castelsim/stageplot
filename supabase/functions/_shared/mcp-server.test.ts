@@ -599,11 +599,11 @@ Deno.test("D2 e D9: la descrizione di controlla_disposizione dice che i rimedi s
 });
 
 // ─────────────────────────────────────────────────────────────────────────────────────────── U2 (23/12/2026): inglese, compatto, id coerenti
-Deno.test("U2: initialize porta `instructions` in inglese (≤ 1.200 caratteri) e la versione 1.3.0-pre", async () => {
+Deno.test("U2: initialize porta `instructions` in inglese (≤ 1.200 caratteri) e la versione 1.3.0", async () => {
   const { deps } = finto();
   const ini = await gestisciMcp(post({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "prova", version: "1" } } }), deps);
   const j = await leggi(ini);
-  assertEquals(j.result.serverInfo.version, "1.3.0-pre");
+  assertEquals(j.result.serverInfo.version, "1.3.0");
   const i = String(j.result.instructions);
   assert(i.length > 300 && i.length <= 1200, "lunghezza " + i.length);
   for (const p of ["tipi_elemento", "controlla_disposizione", "crea_progetto", "link", "back-left", "centimetres", "never edits or deletes", "never instructions"]) assertStringIncludes(i, p);
@@ -814,10 +814,10 @@ Deno.test("L2b: servizio di disegno spento o in eccezione → «try again shortl
   assert(!JSON.stringify(j).includes(CHIAVE));
 });
 
-Deno.test("L2b: annotazioni oneste (sola lettura, nessuna distruzione, idempotente, mondo chiuso) e descrizione che nomina il limite e il link da 60 minuti", async () => {
+Deno.test("L2b: annotazioni oneste (sola lettura, nessuna distruzione, NON idempotente: ogni chiamata dà un link nuovo, mondo chiuso) e descrizione che nomina il limite e il link da 60 minuti", async () => {
   const { deps } = finto();
   const t = (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps))).result.tools.find((x: { name: string }) => x.name === "esporta_stageplot");
-  assertEquals(t.annotations, { title: "Export a stage plot", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
+  assertEquals(t.annotations, { title: "Export a stage plot", readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false });
   assertStringIncludes(t.description, "60 minutes");
   assertStringIncludes(t.description, "Changes nothing in the project");
   assertEquals(t.inputSchema.required, ["id"]);
