@@ -14,7 +14,7 @@ import { env, run, stamp, account, psql, dbContainer, admin } from "./_bgl.mjs";
 
 const s = stamp();
 /* LA lista degli ammessi, scritta a mano di proposito: se `sicurezza.oauth_ammessi()` cambia senza cambiare qui (e senza la rilettura), il test è rosso. */
-const AMMESSI = ["POST /rpc/mcp_utente_abilitato", "POST /rpc/mcp_utente_crea", "POST /rpc/mcp_utente_elenco", "POST /rpc/mcp_utente_leggi", "POST /rpc/mcp_utente_dati_render", "POST /rpc/mcp_utente_render_conta"];
+const AMMESSI = ["POST /rpc/mcp_utente_abilitato", "POST /rpc/mcp_utente_crea", "POST /rpc/mcp_utente_elenco", "POST /rpc/mcp_utente_leggi", "POST /rpc/mcp_utente_dati_render", "POST /rpc/mcp_utente_render_conta", "POST /rpc/mcp_utente_link_vivo"];
 const MESSAGGIO = "token_oauth_non_ammesso";
 const lib = (p) => readFileSync(fileURLToPath(new URL("../../" + p, import.meta.url)), "utf8");
 
@@ -158,10 +158,10 @@ run("O3 (1b): le 4 coppie ammesse sono ammesse SOLO con il verbo giusto: GET, PU
   assert.ok(negato(await api(tok, "GET", "")), "GET /rest/v1/ (OpenAPI)");
 });
 
-run("O3 (2): la lista degli ammessi nel database è ESATTAMENTE la lista fissa del test (6 voci, tutte POST /rpc/mcp_utente_*)", async () => {
+run("O3 (2): la lista degli ammessi nel database è ESATTAMENTE la lista fissa del test (7 voci, tutte POST /rpc/mcp_utente_*)", async () => {
   const r = await sql(`select to_json(sicurezza.oauth_ammessi());`);
   assert.deepEqual(r, AMMESSI);
-  for (const v of r) assert.match(v, /^POST \/rpc\/mcp_utente_(abilitato|crea|elenco|leggi|dati_render|render_conta)$/);
+  for (const v of r) assert.match(v, /^POST \/rpc\/mcp_utente_(abilitato|crea|elenco|leggi|dati_render|render_conta|link_vivo)$/);
 });
 
 run("O3 (3): catalogo — ogni tabella di public e realtime.messages ha `o3_oauth_nega` RESTRICTIVE, per ogni comando, per authenticated, con l'espressione esatta; il cancello è acceso", async () => {

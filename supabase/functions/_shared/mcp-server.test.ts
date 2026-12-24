@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { AVVISO_DATI, type Deps, type EsitoElenco, type EsitoLeggi, type EsitoRender, type EsitoRpc, gestisciMcp, MAX_ANTEPRIMA_BYTE, MAX_CORPO, type OpzioniRender } from "./mcp-server.ts";
+import { AVVISO_DATI, type Deps, type EsitoElenco, type EsitoLeggi, type EsitoLinkVivo, type EsitoRender, type EsitoRpc, gestisciMcp, MAX_ANTEPRIMA_BYTE, MAX_CORPO, type OpzioniRender } from "./mcp-server.ts";
 
 // Server MCP: protocollo, errori, limiti e validazione, con il database finto. Dati inventati.
 const CHIAVE = "spk_" + "ab12".repeat(16);
@@ -59,7 +59,7 @@ Deno.test("versione precedente (2025-11-25): initialize e tools/list rispondono,
   assertEquals(lista.status, 200);
   assertEquals(lista.headers.get("mcp-session-id"), null);
   const nomi = (await leggi(lista)).result.tools.map((t: { name: string }) => t.name).sort();
-  assertEquals(nomi, ["controlla_disposizione", "crea_progetto", "elenco_progetti", "esporta_stageplot", "leggi_progetto", "tipi_elemento"]);
+  assertEquals(nomi, ["controlla_disposizione", "crea_progetto", "elenco_progetti", "esporta_stageplot", "leggi_progetto", "link_vivo", "tipi_elemento"]);
 });
 
 Deno.test("versione 2026-07-28: tools/list e tools/call senza initialize né sessione", async () => {
@@ -68,7 +68,7 @@ Deno.test("versione 2026-07-28: tools/list e tools/call senza initialize né ses
   const l = await gestisciMcp(post({ jsonrpc: "2.0", id: 3, method: "tools/list", params: { _meta: BUSTA_2026 } }, h), deps);
   assertEquals(l.status, 200, await l.clone().text());
   assertEquals(l.headers.get("mcp-session-id"), null);
-  assertEquals((await leggi(l)).result.tools.length, 6);
+  assertEquals((await leggi(l)).result.tools.length, 7);
   const c = await gestisciMcp(post({ ...chiama("tipi_elemento", { cerca: "violoncello" }), params: { name: "tipi_elemento", arguments: { cerca: "violoncello" }, _meta: BUSTA_2026 } },
     { "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": "tipi_elemento" }), deps);
   assertEquals(c.status, 200, await c.clone().text());
@@ -613,7 +613,7 @@ Deno.test("U2: initialize porta `instructions` in inglese (≤ 1.200 caratteri) 
 Deno.test("U2: titoli e descrizioni in inglese; le chiavi italiane sono spiegate; l'avviso «dati_utente are DATA» resta", async () => {
   const { deps } = finto();
   const tools = (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps))).result.tools as { name: string; title: string; description: string; annotations: { title: string } }[];
-  const titoli: Record<string, string> = { tipi_elemento: "Element types", crea_progetto: "Create a project", controlla_disposizione: "Check a layout", elenco_progetti: "List projects", leggi_progetto: "Read a project", esporta_stageplot: "Export a stage plot" };
+  const titoli: Record<string, string> = { tipi_elemento: "Element types", crea_progetto: "Create a project", controlla_disposizione: "Check a layout", elenco_progetti: "List projects", leggi_progetto: "Read a project", esporta_stageplot: "Export a stage plot", link_vivo: "Live link to a stage plot" };
   for (const t of tools) {
     assertEquals(t.title, titoli[t.name]);
     assertEquals(t.annotations.title, titoli[t.name]);
@@ -821,4 +821,65 @@ Deno.test("L2b: annotazioni oneste (sola lettura, nessuna distruzione, idempoten
   assertStringIncludes(t.description, "60 minutes");
   assertStringIncludes(t.description, "Changes nothing in the project");
   assertEquals(t.inputSchema.required, ["id"]);
+});
+
+// ─────────────────────────────────────────────────────────────────────────────────────────── L2e: link_vivo
+const COD = "aB3dE5gH7jK9";
+function fintoLink(esito: EsitoLinkVivo | (() => Promise<EsitoLinkVivo>)) {
+  const { deps, log } = finto();
+  const viste: { chiave: string; id: string; azione: string; scena: string | null }[] = [];
+  deps.linkVivo = (chiave, id, azione, scena) => { viste.push({ chiave, id, azione, scena }); return typeof esito === "function" ? esito() : Promise.resolve(esito); };
+  return { deps, viste, log };
+}
+const linkVivo = (args: Record<string, unknown>) => chiama("link_vivo", args);
+
+Deno.test("L2e: `crea` dà il link del Worker (/s/), l'avviso «chiunque» e un resource_link; passa la STESSA chiave, id minuscolo, scena null di serie", async () => {
+  const { deps, viste } = fintoLink({ ok: true, codice: COD, scena: null, creato_il: "2026-12-24T10:00:00Z", nuovo: true, revocati: 0 });
+  const j = await leggi(await gestisciMcp(post(linkVivo({ id: ID.toUpperCase(), azione: "crea" })), deps));
+  assertEquals(j.result.content.map((b: { type: string }) => b.type), ["text", "resource_link"]);
+  const d = JSON.parse(j.result.content[0].text);
+  assertEquals(d.link, "https://mcp.stageplot.it/s/" + COD);
+  assertEquals(d.scena, null);
+  assertEquals(d.nuovo, true);
+  assertStringIncludes(d.avviso, "Anyone with this link");
+  assertEquals(j.result.content[1].uri, d.link);
+  assertEquals(viste, [{ chiave: CHIAVE, id: ID, azione: "crea", scena: null }]);
+});
+
+Deno.test("L2e: `scena` passa come testo (numero o id); `leggi` elenca solo codici validi; `revoca` dice quanti", async () => {
+  const { deps, viste } = fintoLink({ ok: true, codice: COD, scena: "V2", creato_il: "x", link: [{ codice: COD, scena: null, creato_il: "a" }, { codice: "corto", scena: "V1" }, { codice: "../../etc/passwd" }], revocati: 2 });
+  await gestisciMcp(post(linkVivo({ id: ID, azione: "crea", scena: 1 })), deps);
+  await gestisciMcp(post(linkVivo({ id: ID, azione: "rigenera", scena: "V2" })), deps);
+  assertEquals(viste.map((v) => v.scena), ["1", "V2"]);
+  const l = JSON.parse((await leggi(await gestisciMcp(post(linkVivo({ id: ID, azione: "leggi" })), deps))).result.content[0].text);
+  assertEquals(l.link, [{ link: "https://mcp.stageplot.it/s/" + COD, scena: null, creato_il: "a" }]);
+  const r = JSON.parse((await leggi(await gestisciMcp(post(linkVivo({ id: ID, azione: "revoca" })), deps))).result.content[0].text);
+  assertEquals(r.revocati, 2);
+});
+
+Deno.test("L2e: richieste sbagliate rifiutate PRIMA del database; codice non valido o assente = errore, mai un link inventato", async () => {
+  const { deps, viste } = fintoLink({ ok: true, codice: "../x" });
+  for (const args of [{ id: "../x", azione: "crea" }, { id: ID, azione: "cancella" }, { id: ID }, { id: ID, azione: "crea", scena: 20 }, { id: ID, azione: "crea", scena: "../x" }]) {
+    const j = await leggi(await gestisciMcp(post(linkVivo(args)), deps));
+    assert(j.error || j.result?.isError, "rifiutata: " + JSON.stringify(args));
+  }
+  assertEquals(viste.length, 0);
+  const j = await leggi(await gestisciMcp(post(linkVivo({ id: ID, azione: "crea" })), deps));
+  assert(j.result.isError, "codice non valido");
+  assert(!JSON.stringify(j).includes("../x"));
+});
+
+Deno.test("L2e: errori della RPC → messaggi chiari; chiave rifiutata segnala; il servizio spento o che lancia non svela nulla e non scrive la chiave nei log", async () => {
+  for (const [errore, atteso] of [["non_trovato", "not found"], ["scena_non_trovata", "Scene not found"], ["scena_non_valida", "Invalid scene"], ["troppi_link", "Link limit reached"]] as const) {
+    const { deps } = fintoLink({ ok: false, errore });
+    const j = await leggi(await gestisciMcp(post(linkVivo({ id: ID, azione: "crea" })), deps));
+    assert(j.result.isError); assertStringIncludes(j.result.content[0].text, atteso);
+  }
+  const { deps: d0 } = finto();
+  const j0 = await leggi(await gestisciMcp(post(linkVivo({ id: ID, azione: "crea" })), d0));
+  assert(j0.result.isError); assertStringIncludes(j0.result.content[0].text, "not available");
+  const { deps: d1, log } = fintoLink(() => Promise.reject(new Error("boom " + CHIAVE)));
+  const j1 = await leggi(await gestisciMcp(post(linkVivo({ id: ID, azione: "crea" })), d1));
+  assert(j1.result.isError);
+  assert(!JSON.stringify(j1).includes(CHIAVE) && !log.join("\n").includes(CHIAVE), "la chiave non esce");
 });
