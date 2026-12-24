@@ -2,7 +2,7 @@ import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import { type Deps, gestisciMcp, INFO_SERVER, VERSIONE_SERVER } from "./mcp-server.ts";
 import { SCHEMI_USCITA } from "./mcp-schemi.ts";
 
-// Q1 (24/12/2026): annotazioni giuste, structuredContent + outputSchema su tutti i 13 strumenti, identità del server. Database finto, dati inventati.
+// Q1 (24/12/2026): annotazioni giuste, structuredContent + outputSchema su tutti i 14 strumenti, identità del server. Database finto, dati inventati.
 const CHIAVE = "spk_" + "ab12".repeat(16);
 const ID = "5d0c0000-0000-4000-8000-000000000000";
 const URL_MCP = "https://funzioni.example.invalid/functions/v1/mcp";
@@ -24,6 +24,7 @@ const deps: Deps = {
     ripristina: { ok: true, revisione: 7, ripristinate_a: 4, sezioni: [{ sezione: "info", versione: 4 }] },
     cerca: { ok: true, risultati: [{ id: ID, data: "27/12/2026", sezione: "info", progetto: "Serata di prova", estratto: "Evento: prova" }] },
   } as Record<string, Record<string, unknown>>)[fn]),
+  eventi: () => Promise.resolve({ ok: true, eventi: [{ id: ID, titolo: "Serata di prova", data: "2026-12-27", fonte_data: "documento", ora: "18:00", luogo: "Teatro Finto" }], altri: 0, senza_data: { totale: 0, recenti: [] } }),
   render: () => Promise.resolve({ ok: true, link: "https://mcp.stageplot.it/f/abc", scade_il: "2026-12-24T11:00:00Z", nome_file: "prova.png", formato: "png", larghezza_px: 100, altezza_px: 80, anteprima_b64: PNG_1PX, anteprima_mime: "image/png", generato_il: "2026-12-24T10:00:00Z" }),
   linkVivo: (_c, _id, azione) => Promise.resolve(azione === "leggi"
     ? { ok: true, link: [{ codice: COD, scena: null, creato_il: "2026-12-24T10:00:00Z" }] }
@@ -43,7 +44,7 @@ const lista = async () => (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", 
   name: string; outputSchema?: { type?: string }; annotations: Record<string, boolean>;
 }[];
 
-/** una chiamata riuscita per ognuno dei 13 strumenti */
+/** una chiamata riuscita per ognuno dei 14 strumenti */
 const CASI: [string, Record<string, unknown>][] = [
   ["tipi_elemento", { cerca: "violin" }],
   ["crea_progetto", { titolo: "Prova", elementi: [{ tipo: "cantante", x: 500, y: 300 }] }],
@@ -61,6 +62,7 @@ const CASI: [string, Record<string, unknown>][] = [
   ["link_vivo", { id: ID, azione: "crea" }],
   ["link_vivo", { id: ID, azione: "leggi" }],
   ["link_vivo", { id: ID, azione: "revoca" }],
+  ["prossimi_eventi", { giorni: 7 }],
 ];
 
 Deno.test("Q1: initialize porta title, description, websiteUrl, icone PNG e versione stabile (senza «-pre»); nessun listChanged", async () => {
@@ -84,9 +86,9 @@ Deno.test("Q1: initialize porta title, description, websiteUrl, icone PNG e vers
   assertEquals(j.result.capabilities.tools.listChanged, false);
 });
 
-Deno.test("Q1: tutti i 13 strumenti dichiarano un outputSchema di tipo object", async () => {
+Deno.test("Q1: tutti i 14 strumenti dichiarano un outputSchema di tipo object", async () => {
   const tools = await lista();
-  assertEquals(tools.length, 13);
+  assertEquals(tools.length, 14);
   for (const t of tools) assertEquals(t.outputSchema?.type, "object", t.name);
   assertEquals(Object.keys(SCHEMI_USCITA).sort(), tools.map((t) => t.name).sort());
 });
@@ -98,7 +100,7 @@ Deno.test("Q1: annotazioni di ogni strumento (tabella intera): chi sostituisce t
     elenco_progetti: A(true, false, true, false), leggi_progetto: A(true, false, true, false), leggi_scheda: A(true, false, true, false),
     aggiorna_sezione: A(false, true, false, false), aggiungi_nota: A(false, false, false, false), cronologia_scheda: A(true, false, true, false),
     ripristina_scheda: A(false, true, false, false), cerca_schede: A(true, false, true, false),
-    esporta_stageplot: A(true, false, false, false), link_vivo: A(false, true, false, true),
+    esporta_stageplot: A(true, false, false, false), link_vivo: A(false, true, false, true), prossimi_eventi: A(true, false, true, false),
   };
   for (const t of await lista()) {
     const { title: _t, ...resto } = t.annotations;
