@@ -268,7 +268,8 @@ test("la pagina non va su Google, non passa il link ad altri siti, e parla solo 
   assert.match(h, /<meta name="referrer" content="no-referrer">/);
   const csp = (h.match(/Content-Security-Policy" content="([^"]+)"/) || [])[1] || "";
   assert.match(csp, /default-src 'self'/);
-  assert.match(csp, /connect-src https:\/\/vsodplqkuvnsdiikvmjb\.supabase\.co http:\/\/127\.0\.0\.1:54321 http:\/\/localhost:54321;/);
+  assert.match(csp, /connect-src https:\/\/vsodplqkuvnsdiikvmjb\.supabase\.co;/);
+  assert.doesNotMatch(csp, /127\.0\.0\.1|localhost/, "B10: nessun indirizzo di sviluppo nella CSP online");
   assert.match(csp, /form-action 'none'/);
   assert.match(csp, /object-src 'none'/);
   assert.match(h, /window\.self!==window\.top/, "anti-incorniciamento");
@@ -570,7 +571,8 @@ test("la pagina carica gli indirizzi prima di bgl.js e mostra le locandine dello
   const h = leggi("biglietteria/index.html");
   assert.ok(h.indexOf('<script src="indirizzi.js?v=1"></script>') > 0 && h.indexOf('<script src="indirizzi.js') < h.indexOf('<script src="bgl.js'));
   const csp = (h.match(/Content-Security-Policy" content="([^"]+)"/) || [])[1] || "";
-  assert.match(csp, /img-src 'self' data: https:\/\/vsodplqkuvnsdiikvmjb\.supabase\.co http:\/\/127\.0\.0\.1:54321 http:\/\/localhost:54321;/);
+  assert.match(csp, /img-src 'self' data: https:\/\/vsodplqkuvnsdiikvmjb\.supabase\.co;/);
+  assert.doesNotMatch(csp, /127\.0\.0\.1|localhost/, "B10: nessun indirizzo di sviluppo nella CSP online");
   assert.match(h, /bgl\.js\?v=10/); assert.match(h, /bgl\.css\?v=9/);
   /* la pagina usa gli stessi indirizzi del resto della biglietteria, non una copia */
   const js = leggi("biglietteria/bgl.js");

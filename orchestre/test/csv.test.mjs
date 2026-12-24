@@ -114,3 +114,9 @@ test("ORC16: doppioni nel file contano una volta (vale l'ultima); stato e livell
   assert.ok(errors.some((e) => /Riga 2.*stato «boh» non riconosciuto/.test(e)), errors.join("|"));
   assert.ok(errors.some((e) => /Riga 2.*livello «9» di viola fuori scala/.test(e)), errors.join("|"));
 });
+
+test("B8 · cella(): anche un ritorno a capo iniziale perde l'effetto formula (come la biglietteria)", async () => {
+  const { cella } = await import("../src/domain/stampe.js");
+  for (const v of ["=1+1", "+1", "-1", "@x", "\tx", "\r=cmd()", "\rx"]) assert.match(cella(v), /^"'/, JSON.stringify(v));
+  assert.equal(cella("ciao"), '"ciao"');
+});

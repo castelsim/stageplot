@@ -12405,16 +12405,37 @@ function sanitizeItems(arr){
     });
   })();
 }
+/* TETTI AI DOCUMENTI CHE ARRIVANO DA FUORI (sicurezza 25/12/2026, B7): un link #p=/#d= o un file fatti apposta non devono
+   bloccare la scheda prima della domanda «Aprire?». Il progetto vero più grande (30 di collaudo) pesa 141 KB e ha 477
+   elementi; un progetto con 14 versioni arriva a ~3200 elementi, una planimetria vera da 9,3 MB diventa ~12,4 MB in base64 e il
+   cloud arriva a 15 MB: 30000 elementi (prepareDoc ~226 ms) e 32 MB lasciano passare tutto il reale, comprese le copie d'emergenza. Il link compresso ha un tetto suo (la decompressione LZ non si
+   interrompe a metà, quindi il tetto sul testo già decompresso non basta da solo contro un link-bomba). */
+var TETTO_TESTO=5*1024*1024, TETTO_LINK_COMPRESSO=1024*1024, TETTO_ELEMENTI=30000, TETTO_FILE=32*1024*1024;
+function contaElementiDoc(o){
+  if(!o || typeof o!=="object") return 0;
+  var n=0, vs=Array.isArray(o.variants)?o.variants:null;
+  if(vs) vs.forEach(function(v){ var st=v&&v.state; if(st && Array.isArray(st.items)) n+=st.items.length; });
+  else if(Array.isArray(o.items)) n=o.items.length;
+  return n;
+}
+function docOltreTetti(o){ return contaElementiDoc(o)>TETTO_ELEMENTI; }
+function linkTroppoGrande(){
+  try{ history.replaceState(null,"",location.pathname+location.search); }catch(e){}   /* l'hash enorme non resta in barra: non si riprova a ogni ricarica */
+  setTimeout(function(){ showToast("Il link è troppo grande per essere aperto.",true); },800);   /* il toast nasce a fine script: all'avvio non c'è ancora */
+}
 function loadFromHash(){
   try{
     var pm=(location.hash.match(/[#&]p=([^&]+)/)||[])[1];        /* formato compatto (Condividi) */
     var dm=(location.hash.match(/[#&]d=([^&]+)/)||[])[1];        /* formato JSON base64 (generato dall'AI) */
     if(!pm && !dm) return false;
+    if((pm||dm).length>TETTO_LINK_COMPRESSO){ linkTroppoGrande(); return false; }   /* PRIMA di decomprimere */
     var raw;
     if(pm) raw=LZString.decompressFromEncodedURIComponent(pm);
     else   raw=b64urlToStr(dm);
     if(!raw) return false;
+    if(raw.length>TETTO_TESTO){ linkTroppoGrande(); return false; }
     var obj=JSON.parse(raw);
+    if(docOltreTetti(obj)){ linkTroppoGrande(); return false; }   /* PRIMA di prepareDoc */
     if(dm) obj.items=sanitizeItems(obj.items);                   /* JSON AI: ripulisci e rendi validi gli elementi */
     var prepared=prepareDoc(pm ? motoriSpegniNellaCopia(obj) : obj);   /* valida prima di qualsiasi sostituzione; il link condiviso aperto come copia non porta i motori accesi */
     guardDocumentReplacement({reason:pm?"aprire un link condiviso":"aprire un progetto generato",
@@ -45234,10 +45255,11 @@ function importaFinestra(){
   }
   function leggiFile(f){
     var mio=++S.seq; nessuna(); errore(""); $("impFileNome").textContent=String(f.name||"").slice(0,60);
+    if(f.size>TETTO_FILE){ errore("Il file è troppo grande per essere aperto."); return; }   /* prima di leggerlo (B7) */
     var rd=new FileReader();
     rd.onload=function(){
       if(mio!==S.seq) return;
-      var prep; try{ var parsed=JSON.parse(String(rd.result)); if(!parsed || typeof parsed!=="object") throw new Error("Formato non valido"); prep=prepareDoc(importaDocumentoDaFile(parsed)); }
+      var prep; try{ var parsed=JSON.parse(String(rd.result)); if(!parsed || typeof parsed!=="object") throw new Error("Formato non valido"); if(docOltreTetti(parsed)) throw {code:"TROPPI",message:"Il file contiene troppi elementi per essere aperto."}; prep=prepareDoc(importaDocumentoDaFile(parsed)); }
       catch(err){ errore((err && err.code && err.message) || uiT("imp.errFile")); return; }
       venueRiduciPreparato(prep,function(){ if(mio===S.seq) preparato(prep, f.name); });   /* planimetria oltre 2 MB: ridotta come all'import (22/12/2026) */
     };
@@ -45882,12 +45904,14 @@ function pdfNomeFileTesto(){
   document.getElementById("importFile").addEventListener("change", function(e){
     var f=e.target.files && e.target.files[0]; e.target.value="";
     if(!f) return;
+    if(f.size>TETTO_FILE){ io("✗ Il file è troppo grande per essere aperto.", true); return; }   /* prima di leggerlo (B7) */
     var rd=new FileReader();
     rd.onload=function(){
       var prepared;
       try{
         var parsed=JSON.parse(String(rd.result));
         if(!parsed||typeof parsed!=="object") throw new Error("Formato non valido");
+        if(docOltreTetti(parsed)) throw {code:"TROPPI",message:"Il file contiene troppi elementi per essere aperto."};
         prepared=prepareDoc(importaDocumentoDaFile(parsed));   /* valida interamente prima di chiedere di sostituire il documento; porta con sé la planimetria (25/11) */
       }catch(err){
         /* prepareDoc sa già DIRE cosa non va («richiede una versione più recente», «la variante 1 non
