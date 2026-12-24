@@ -53408,6 +53408,24 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     ok(/PT403/.test(sql) && /token_oauth_non_ammesso/.test(sql), "mcp_uid_app solleva 403");
     ok(/\^scheda_\(leggi\|aggiorna\|cronologia\|ripristina\)\$/.test(leggiTemplate()), "il client passa solo le RPC ammesse");
   });
+  t("N8-1 spazi dedicati (0125) · porte: l'app passa da mcp_uid_app (403 ai token OAuth) e mai da anon; la chiave solo anon; il cancello OAuth ha le due porte; interruttore spento di serie; le sp_* solo service_role", () => {
+    const sql = readFileSync(join(root, "supabase/migrations/0125_spazi_dedicati.sql"), "utf8");
+    for (const f of ["spazio_leggi", "spazio_modifica"]) {
+      const corpo = new RegExp("create or replace function public\\." + f + "\\([\\s\\S]*?\\$\\$;", "i").exec(sql);
+      ok(corpo && /mcp_uid_app\(\)/.test(corpo[0]), f + ": passa da mcp_uid_app() (403 ai token OAuth)");
+      ok(!new RegExp("grant execute on function public\\." + f + "\\([^)]*\\) to[^;\\n]*\\banon\\b", "i").test(sql), f + ": mai a anon");
+    }
+    for (const f of ["mcp_utente_spazio_leggi", "mcp_utente_spazio_modifica"]) {
+      ok(new RegExp("grant execute on function public\\." + f + "\\([^)]*\\) to authenticated, service_role").test(sql), f + ": solo authenticated (il cancello lascia passare i soli token) e service_role");
+      ok(sql.includes("'POST /rpc/" + f + "'"), f + ": nell'elenco del cancello OAuth");
+    }
+    for (const f of ["mcp_spazio_leggi", "mcp_spazio_modifica"]) ok(new RegExp("grant execute on function public\\." + f + "\\([^)]*\\) to anon, authenticated, service_role").test(sql), f + ": con la chiave `spk_` (anon)");
+    ok(/'spazi', 0\)/.test(sql), "interruttore `spazi` spento di serie");
+    ok(/like 'sp\\_%'[\s\S]*grant execute on function %s to service_role/.test(sql), "tutte le sp_* solo a service_role");
+    ok(!/grant execute on function public\.sp_[a-z_]+\([^)]*\) to[^;\n]*(anon|authenticated)/.test(sql), "nessuna sp_* ad anon o authenticated");
+    ok(/create trigger sp_spazi_utente/.test(sql), "il proprietario della riga è quello del progetto (trigger)");
+    ok(/create policy o3_oauth_nega on public\.stageplot_spazi as restrictive/.test(sql), "policy restrittiva per i token OAuth");
+  });
 }
 
 /* ===== S4 (24/12/2026): i fogli della cartellina dalla scheda evento (src/scheda-pdf.js) =====
@@ -53591,6 +53609,16 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     ok(/window\.__schedaCloud\s*=/.test(appjs) && /schedaBtn\("pdf",t,"sc-ghost"/.test(appjs) && /pdfB\("cartellina_a3"/.test(appjs) && /corpo\+=schedaPdfHtml\(s\)/.test(appjs), "bottoni PDF nel pannello Scheda");
     ok(!/pdfSchedaDocs|data-schedadoc/.test(leggiShell()), "niente doppioni nel menù Esporta");
     ok(/schedaPdfCostruisci\(documento, sc, \{con_telefoni:true\}\)/.test(appjs), "il bottone usa la stessa costruzione");
+  });
+  t("N8-1 · lo specchio SQL della scaletta (0125) letto dal PDF del fonico: N°, Titolo, Chi canta; bis dal «(BIS)»; Note, ora, microfoni e «da chiarire» NON escono", () => {
+    /* la STESSA stringa è prodotta da sp_scaletta_md e provata in supabase/tests/spazi/tests.sql (§ 9) */
+    const SPECCHIO = "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n|  | ▸ Parlato · Saluti | parla: Presentatrice Finta | 21:05 |\n| 1 | Primo Brano | Anna Verdi | chitarra in rilievo · 21:10 |\n|  | PAUSA · Pausa breve |  |  |\n| 2 | Secondo Brano | da chiarire | da chiarire |\n| 3 | Ultimo Brano (BIS) | Tutti |  |\n|  | FINE |  |  |";
+    const sc = SC.schScaletta({ scaletta: SPECCHIO });
+    eq(sc.brani, 2, "due brani numerati"); eq(sc.bis, 1, "un bis riconosciuto dal «(BIS)»");
+    const bis = sc.righe.find((r) => r.tipo === "bis"); eq(bis.titolo, "Ultimo Brano", "il bis senza «(BIS)» nel titolo"); eq(bis.chi, "Tutti");
+    const x = paginePdf(genera("scaletta_fonico", SCHEDA(1, { scaletta: SPECCHIO })).doc)[0];
+    for (const att of ["Primo Brano", "Anna Verdi", "Secondo Brano", "Ultimo Brano", "BIS"]) ok(x.includes(att), "manca «" + att + "»");
+    for (const no of ["chitarra in rilievo", "21:10", "da chiarire", "(BIS)"]) ok(!x.includes(no), "non dovrebbe esserci «" + no + "»");
   });
 }
 
