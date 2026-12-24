@@ -22,7 +22,7 @@
 --   drop trigger if exists stageplot_spazio_trg on public.stageplot_projects;
 --   drop trigger if exists stageplot_spazio_del_trg on public.stageplot_projects;
 --   drop function if exists public.stageplot_spazio_trg(), public.stageplot_spazio_del_trg(), public.stageplot_spazio_ricalcola(),
---                           public.stageplot_spazio_tetto(), public.stageplot_peso(text, jsonb, text, jsonb);
+--                           public.stageplot_spazio_tetto(), public.stageplot_peso(jsonb, text, text);
 --   drop table if exists public.stageplot_spazio;
 
 -- il tetto, in UN solo punto (provvisorio: D2)
@@ -35,6 +35,10 @@ returns bigint language sql immutable set search_path = '' as $$
   select octet_length(p_data::text)::bigint + coalesce(octet_length(p_thumbnail), 0) + coalesce(octet_length(p_venue), 0)
 $$;
 
+-- tetto e peso li chiamano solo le funzioni qui sotto (definer): nessun utente, nemmeno anon, le esegue (test 0095 delle RPC pubbliche)
+revoke all on function public.stageplot_spazio_tetto(), public.stageplot_peso(jsonb, text, text) from public, anon, authenticated;
+grant execute on function public.stageplot_spazio_tetto(), public.stageplot_peso(jsonb, text, text) to service_role;
+
 -- il contatore: una riga per account. RLS accesa e NESSUNA policy, nessun permesso a anon/authenticated: lo tocca solo il trigger.
 create table if not exists public.stageplot_spazio (
   user_id uuid primary key references auth.users(id) on delete cascade,
@@ -42,6 +46,10 @@ create table if not exists public.stageplot_spazio (
 );
 alter table public.stageplot_spazio enable row level security;
 revoke all on public.stageplot_spazio from public, anon, authenticated;
+-- come ogni tabella di public (test O3 del catalogo): i token OAuth dei connettori non passano, qualunque cosa si aggiunga un domani
+drop policy if exists o3_oauth_nega on public.stageplot_spazio;
+create policy o3_oauth_nega on public.stageplot_spazio as restrictive for all to authenticated
+  using (not coalesce((select auth.jwt()) ? 'client_id', false)) with check (not coalesce((select auth.jwt()) ? 'client_id', false));
 
 -- ricalcolo (anche come manutenzione se il contatore si disallineasse, p. es. dopo un TRUNCATE): solo service role / proprietario
 create or replace function public.stageplot_spazio_ricalcola()
