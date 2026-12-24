@@ -2,10 +2,13 @@
 -- Oggi l'isolamento dei token OAuth sta in `alter role authenticator set pgrst.db_pre_request = 'sicurezza.oauth_cancello'` (0104). Un ripristino da backup,
 -- un `reset all` o un aggiornamento della piattaforma lo toglierebbero in silenzio: questa migrazione toglie il «punto unico». L'app (sessione del browser,
 -- senza claim `client_id`) si comporta come prima; le chiavi `spk_` non passano di qui.
--- Già coperte (usano `public.mcp_uid_app()` della 0116, che rifiuta il token): mcp_chiave_crea, mcp_chiave_permessi_imposta, mcp_permessi_imposta, mcp_chiavi_mie.
+-- Già coperte (usano `public.mcp_uid_app()` della 0116, che rifiuta il token): mcp_chiave_crea, mcp_chiave_permessi_imposta, mcp_permessi_imposta.
+-- Passano da `mcp_uid_app()` in questa migrazione: mcp_chiave_revoca (0101) e mcp_chiavi_mie (0116, usava auth.uid()).
 -- Ridefinite qui, ognuna dall'ULTIMA definizione + una riga in testa al corpo: orc_invite (0099), orc_quote_send (0060), orc_invitation_action (0068),
 -- orc_invitation_relink (0087), orc_reconfirm_request (0099), orc_musician_purge (0088), orc_team_delete (0089), bgl_elimina (0074),
--- orc_export_my_data (0048, da `language sql` a plpgsql), orc_request_deletion (0048); mcp_chiave_revoca (0101) è nel blocco 2 sotto.
+-- orc_export_my_data (0048, da `language sql` a plpgsql), orc_request_deletion (0048), orc_add_member_by_email (0099: aggiunge come admin
+-- qualunque account = accesso permanente alla rubrica), inv_membro_aggiungi (0085), orc_set_member_role (0099), bgl_annulla (0072), bgl_sposta (0077),
+-- orc_import_musicians (0043). Nessuna è usata dal connettore: l'MCP passa solo da mcp_utente_*.
 -- RITORNO INDIETRO: rieseguire le definizioni dei file indicati accanto a ciascuna funzione (grant invariati: `create or replace` li conserva) e
 --   `drop function sicurezza.rifiuta_token_oauth();` per ultimo. Funzione nuova, nessuna tabella toccata.
 
@@ -272,3 +275,287 @@ begin
   insert into public.orc_audit_log (org_id, actor_id, action, entity, entity_id) values (null, auth.uid(), 'privacy.deletion_requested', 'orc_musician_profiles', auth.uid()::text);
 end $$;
 
+-- ═══ orc_add_member_by_email (ultima definizione: 0099_ruoli_e_identita.sql)
+CREATE OR REPLACE FUNCTION public.orc_add_member_by_email(org uuid, member_email text, new_role text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  me text := public.orc_member_role(org);
+  uid uuid;
+  old_role text;
+begin
+  perform sicurezza.rifiuta_token_oauth();
+  if me is null or me not in ('owner','admin') then
+    raise exception 'non autorizzato' using errcode = '42501';
+  end if;
+  if new_role not in ('admin','artistic','production','section','viewer') then
+    raise exception 'ruolo non valido: %', new_role using errcode = '22023';
+  end if;
+  select u.id into uid from auth.users u where lower(u.email) = lower(trim(member_email)) and u.email_confirmed_at is not null limit 1;
+  if uid is null then
+    raise exception 'nessun account con questa email: deve prima accedere una volta' using errcode = 'P0002';
+  end if;
+  /* M2: il proprietario non si tocca da qui (si cambia solo con orc_set_member_role, da un proprietario).
+     Gli altri ruoli, admin compreso, seguono le stesse regole di orc_set_member_role: un admin nomina e
+     declassa gli admin anche dall'elenco dei membri, quindi vietarlo qui non proteggerebbe niente e
+     romperebbe la voce «Amministratore» di «aggiungi membro». La riga si blocca: due chiamate insieme
+     non si scavalcano. */
+  select m.role into old_role from public.orc_memberships m where m.org_id = org and m.user_id = uid for update;
+  if old_role = 'owner' then
+    raise exception 'il ruolo owner non si cambia da qui' using errcode = '42501';
+  end if;
+  insert into public.orc_memberships (org_id, user_id, role) values (org, uid, new_role)
+  on conflict (org_id, user_id) do update set role = excluded.role;
+  insert into public.orc_profiles (id) values (uid) on conflict do nothing;
+  insert into public.orc_audit_log (org_id, actor_id, action, entity, entity_id, payload)
+  values (org, auth.uid(), 'membership.add', 'orc_memberships', uid::text, jsonb_build_object('role', new_role, 'from', old_role));
+  return uid;
+end $function$;
+
+-- ═══ inv_membro_aggiungi (ultima definizione: 0085_inventario.sql)
+create or replace function public.inv_membro_aggiungi(p_inv uuid, p_email text)
+returns jsonb language plpgsql volatile security definer set search_path = public, pg_temp as $$
+declare uid uuid := auth.uid(); em text := lower(btrim(coalesce(p_email, '')));
+begin
+  perform sicurezza.rifiuta_token_oauth();
+  if uid is null then return jsonb_build_object('ok', false, 'errore', 'non_autenticato'); end if;
+  if not public.inv_e_proprietario(p_inv) then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;
+  if char_length(em) > 120 or em !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then return jsonb_build_object('ok', false, 'errore', 'dati_non_validi', 'campo', 'email'); end if;
+  if (select count(*) from public.inv_membri where inventario_id = p_inv) >= 20 and not exists (select 1 from public.inv_membri where inventario_id = p_inv and email = em) then
+    return jsonb_build_object('ok', false, 'errore', 'troppi_membri');
+  end if;
+  insert into public.inv_membri (inventario_id, email) values (p_inv, em) on conflict do nothing;
+  return jsonb_build_object('ok', true, 'email', em);
+end $$;
+
+-- ═══ orc_set_member_role (ultima definizione: 0099_ruoli_e_identita.sql)
+CREATE OR REPLACE FUNCTION public.orc_set_member_role(org uuid, target uuid, new_role text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  me text := public.orc_member_role(org);
+  old_role text;
+  owners int;
+begin
+  perform sicurezza.rifiuta_token_oauth();
+  if me is null or me not in ('owner','admin') then
+    raise exception 'non autorizzato' using errcode = '42501';
+  end if;
+  if new_role not in ('owner','admin','artistic','production','section','viewer','remove') then
+    raise exception 'ruolo non valido: %', new_role using errcode = '22023';
+  end if;
+  /* B11: i proprietari si bloccano (in ordine fisso) e il ruolo di chi chiama si rilegge dopo l'attesa */
+  perform 1 from public.orc_memberships m where m.org_id = org and m.role = 'owner' order by m.user_id for update;
+  me := public.orc_member_role(org);
+  if me is null or me not in ('owner','admin') then
+    raise exception 'non autorizzato' using errcode = '42501';
+  end if;
+  select m.role into old_role from public.orc_memberships m where m.org_id = org and m.user_id = target for update;
+  if old_role is null then raise exception 'membro inesistente' using errcode = 'P0002'; end if;
+  if (old_role = 'owner' or new_role = 'owner') and me <> 'owner' then
+    raise exception 'solo un owner tocca il ruolo owner' using errcode = '42501';
+  end if;
+  if old_role = 'owner' and new_role <> 'owner' then
+    select count(*) into owners from public.orc_memberships m where m.org_id = org and m.role = 'owner';
+    if owners <= 1 then raise exception 'ultimo owner: non si può degradare' using errcode = '23514'; end if;
+  end if;
+  if new_role = 'remove' then
+    delete from public.orc_memberships m where m.org_id = org and m.user_id = target;
+  else
+    update public.orc_memberships m set role = new_role where m.org_id = org and m.user_id = target;
+  end if;
+  insert into public.orc_audit_log (org_id, actor_id, action, entity, entity_id, payload)
+  values (org, auth.uid(), 'membership.role', 'orc_memberships', target::text,
+          jsonb_build_object('from', old_role, 'to', new_role));
+end $function$;
+
+-- ═══ bgl_annulla (ultima definizione: 0072_biglietteria.sql)
+create or replace function public.bgl_annulla(p_prenotazione_id uuid, p_posti text[] default null)
+returns jsonb language plpgsql volatile security definer set search_path = public, pg_temp as $$
+declare uid uuid := auth.uid(); p public.bgl_prenotazioni; n int; resto int;
+begin
+  perform sicurezza.rifiuta_token_oauth();
+  if uid is null then return jsonb_build_object('ok', false, 'errore', 'non_autenticato'); end if;
+  select p0.* into p from public.bgl_prenotazioni p0 join public.bgl_eventi e on e.id = p0.evento_id
+   where p0.id = p_prenotazione_id and e.user_id = uid for update of p0;
+  if p.id is null then return jsonb_build_object('ok', false, 'errore', 'non_tuo'); end if;
+  if p.stato <> 'attiva' then return jsonb_build_object('ok', false, 'errore', 'gia_disdetta'); end if;
+  if p_posti is null then
+    delete from public.bgl_posti where prenotazione_id = p.id;
+  else
+    delete from public.bgl_posti where prenotazione_id = p.id and posto = any(p_posti);
+  end if;
+  get diagnostics n = row_count;
+  select count(*) into resto from public.bgl_posti where prenotazione_id = p.id;
+  if resto = 0 then
+    update public.bgl_prenotazioni set stato = 'annullata', chiusa_il = now() where id = p.id;
+  end if;
+  return jsonb_build_object('ok', true, 'liberati', n);
+end $$;
+
+-- ═══ bgl_sposta (ultima definizione: 0077_bgl_area_sposta.sql)
+create or replace function public.bgl_sposta(p_prenotazione_id uuid, p_posti text[])
+returns jsonb language plpgsql volatile security definer set search_path = public, pg_temp as $$
+declare
+  uid uuid := auth.uid(); e public.bgl_eventi; p public.bgl_prenotazioni;
+  v_posti text[]; v_ora text[]; v_chiavi text[]; v_mancanti text[]; v_presi text[];
+begin
+  perform sicurezza.rifiuta_token_oauth();
+  if uid is null then return jsonb_build_object('ok', false, 'errore', 'non_autenticato'); end if;
+  if not public.bgl_abilitato_uid(uid) then return jsonb_build_object('ok', false, 'errore', 'non_abilitato'); end if;
+  select e0.* into e from public.bgl_eventi e0
+   where e0.id = (select q.evento_id from public.bgl_prenotazioni q where q.id = p_prenotazione_id) and e0.user_id = uid
+   for update;
+  if e.id is null then return jsonb_build_object('ok', false, 'errore', 'non_tuo'); end if;
+  select * into p from public.bgl_prenotazioni where id = p_prenotazione_id for update;
+  if p.stato <> 'attiva' then return jsonb_build_object('ok', false, 'errore', 'gia_disdetta'); end if;
+  if public.bgl_stato_pubblico(e.stato, e.inizio, e.chiusura) = 'conclusa' then
+    return jsonb_build_object('ok', false, 'errore', 'evento_concluso');
+  end if;
+  select coalesce(array_agg(x order by i), '{}') into v_posti
+    from (select distinct on (x) x, i from unnest(coalesce(p_posti, '{}')) with ordinality u(x, i) order by x, i) d;
+  if cardinality(v_posti) = 0 or exists (select 1 from unnest(v_posti) x where not public.bgl_chiave_ok(x)) then
+    return jsonb_build_object('ok', false, 'errore', 'dati_non_validi', 'campo', 'posti');
+  end if;
+  select coalesce(array_agg(posto order by posto), '{}') into v_ora from public.bgl_posti where prenotazione_id = p.id;
+  if cardinality(v_posti) <> cardinality(v_ora) then
+    return jsonb_build_object('ok', false, 'errore', 'numero_diverso', 'prima', cardinality(v_ora));
+  end if;
+  v_chiavi := public.bgl_chiavi(e.pianta);
+  select coalesce(array_agg(x), '{}') into v_mancanti from unnest(v_posti) x where not (x = any(v_chiavi));
+  if cardinality(v_mancanti) > 0 then return jsonb_build_object('ok', false, 'errore', 'posto_inesistente', 'posti', to_jsonb(v_mancanti)); end if;
+  select coalesce(array_agg(posto order by posto), '{}') into v_presi
+    from public.bgl_posti where evento_id = e.id and posto = any(v_posti) and prenotazione_id <> p.id;
+  if cardinality(v_presi) > 0 then return jsonb_build_object('ok', false, 'errore', 'posto_preso', 'presi', to_jsonb(v_presi)); end if;
+  begin
+    delete from public.bgl_posti where prenotazione_id = p.id;
+    insert into public.bgl_posti (evento_id, posto, prenotazione_id) select e.id, x, p.id from unnest(v_posti) x;
+  exception when unique_violation then
+    select coalesce(array_agg(posto order by posto), '{}') into v_presi
+      from public.bgl_posti where evento_id = e.id and posto = any(v_posti) and prenotazione_id <> p.id;
+    return jsonb_build_object('ok', false, 'errore', 'posto_preso', 'presi', to_jsonb(v_presi));
+  end;
+  update public.bgl_prenotazioni set posti = v_posti, spostata_il = now() where id = p.id;
+  update public.bgl_eventi
+     set riservati = coalesce((select array_agg(r order by i) from unnest(riservati) with ordinality u(r, i) where not (r = any(v_posti))), '{}'),
+         riservati_per = riservati_per - v_posti, aggiornato_il = now()
+   where id = e.id;
+  return jsonb_build_object('ok', true, 'prima', to_jsonb(v_ora), 'posti', to_jsonb(v_posti));
+end $$;
+
+-- ═══ orc_import_musicians (ultima definizione: 0043_orc_roster.sql)
+create or replace function public.orc_import_musicians(org uuid, rows jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  r jsonb; ins jsonb; sk jsonb; rp jsonb; tg jsonb;
+  mid uuid; rid uuid;
+  n_new int := 0; n_upd int := 0; n_err int := 0;
+  errs jsonb := '[]'::jsonb;
+  em text; fn text; ln text; was_new boolean;
+begin
+  perform sicurezza.rifiuta_token_oauth();
+  if not public.orc_is_staff(org) then raise exception 'non autorizzato' using errcode = '42501'; end if;
+  if jsonb_typeof(rows) <> 'array' then raise exception 'rows deve essere un array' using errcode = '22023'; end if;
+  for r in select * from jsonb_array_elements(rows) loop
+    begin
+      fn := trim(coalesce(r ->> 'first_name', '')); ln := trim(coalesce(r ->> 'last_name', ''));
+      em := lower(trim(coalesce(r ->> 'email', '')));
+      if fn = '' or ln = '' then raise exception 'nome o cognome mancante'; end if;
+      mid := null;
+      if em <> '' then
+        select m.id into mid from public.orc_musicians m where m.org_id = org and lower(m.email) = em and m.deleted_at is null;
+      end if;
+      if mid is null then
+        insert into public.orc_musicians (org_id, first_name, last_name, email, phone, city, province, area, has_car,
+          max_distance_km, travel_ok, tour_ok, status, source, bio, notes_private, created_by)
+        values (org, fn, ln, em, coalesce(r ->> 'phone', ''), coalesce(r ->> 'city', ''), coalesce(r ->> 'province', ''),
+          coalesce(r ->> 'area', ''), coalesce((r ->> 'has_car')::boolean, false), nullif(r ->> 'max_distance_km', '')::int,
+          coalesce((r ->> 'travel_ok')::boolean, true), coalesce((r ->> 'tour_ok')::boolean, false),
+          coalesce(nullif(r ->> 'status', ''), 'active'), 'import', coalesce(r ->> 'bio', ''), coalesce(r ->> 'notes_private', ''), auth.uid())
+        returning id into mid;
+        was_new := true;
+      else
+        update public.orc_musicians set first_name = fn, last_name = ln,
+          phone = coalesce(r ->> 'phone', phone), city = coalesce(r ->> 'city', city), province = coalesce(r ->> 'province', province),
+          area = coalesce(r ->> 'area', area), has_car = coalesce((r ->> 'has_car')::boolean, has_car),
+          max_distance_km = coalesce(nullif(r ->> 'max_distance_km', '')::int, max_distance_km),
+          travel_ok = coalesce((r ->> 'travel_ok')::boolean, travel_ok), tour_ok = coalesce((r ->> 'tour_ok')::boolean, tour_ok),
+          status = coalesce(nullif(r ->> 'status', ''), status), bio = coalesce(r ->> 'bio', bio),
+          notes_private = coalesce(r ->> 'notes_private', notes_private)
+        where id = mid;
+        was_new := false;
+      end if;
+      if r ? 'instruments' then
+        delete from public.orc_musician_instruments where musician_id = mid;
+        for ins in select * from jsonb_array_elements(r -> 'instruments') loop
+          insert into public.orc_musician_instruments (musician_id, instrument_code, is_primary, level, doubling)
+          values (mid, ins ->> 'code', coalesce((ins ->> 'primary')::boolean, false), nullif(ins ->> 'level', '')::int, coalesce((ins ->> 'doubling')::boolean, false))
+          on conflict (musician_id, instrument_code) do update set is_primary = excluded.is_primary, level = excluded.level, doubling = excluded.doubling;
+        end loop;
+      end if;
+      if r ? 'skills' then
+        delete from public.orc_musician_skills where musician_id = mid;
+        for sk in select * from jsonb_array_elements(r -> 'skills') loop
+          insert into public.orc_musician_skills (musician_id, skill_code, level, source)
+          values (mid, sk ->> 'code', coalesce(nullif(sk ->> 'level', '')::int, 1), coalesce(nullif(sk ->> 'source', ''), 'declared'))
+          on conflict (musician_id, skill_code) do update set level = excluded.level, source = excluded.source;
+        end loop;
+      end if;
+      if r ? 'repertoire' then
+        delete from public.orc_musician_repertoire where musician_id = mid;
+        for rp in select * from jsonb_array_elements(r -> 'repertoire') loop
+          select x.id into rid from public.orc_repertoire x where x.org_id = org and x.kind = (rp ->> 'kind') and lower(x.name) = lower(trim(rp ->> 'name'));
+          if rid is null then
+            insert into public.orc_repertoire (org_id, kind, name) values (org, rp ->> 'kind', trim(rp ->> 'name')) returning id into rid;
+          end if;
+          insert into public.orc_musician_repertoire (musician_id, repertoire_id, source, note)
+          values (mid, rid, coalesce(nullif(rp ->> 'source', ''), 'declared'), coalesce(rp ->> 'note', ''))
+          on conflict (musician_id, repertoire_id) do update set source = excluded.source, note = excluded.note;
+        end loop;
+      end if;
+      if r ? 'tags' then
+        delete from public.orc_musician_tags where musician_id = mid;
+        for tg in select * from jsonb_array_elements(r -> 'tags') loop
+          insert into public.orc_musician_tags (musician_id, tag) values (mid, trim(tg #>> '{}')) on conflict do nothing;
+        end loop;
+      end if;
+      -- i contatori si toccano solo a riga completata: un errore più sotto annulla la sotto-transazione
+      -- (musicista compreso), ma non le variabili
+      if was_new then n_new := n_new + 1; else n_upd := n_upd + 1; end if;
+    exception when others then
+      n_err := n_err + 1;
+      errs := errs || jsonb_build_object('row', coalesce(fn || ' ' || ln, '?'), 'error', sqlerrm);
+    end;
+  end loop;
+  insert into public.orc_audit_log (org_id, actor_id, action, entity, payload)
+  values (org, auth.uid(), 'musicians.import', 'orc_musicians', jsonb_build_object('new', n_new, 'updated', n_upd, 'errors', n_err));
+  return jsonb_build_object('new', n_new, 'updated', n_upd, 'errors', n_err, 'details', errs);
+end $$;
+
+-- ═══ mcp_chiavi_mie (ultima definizione: 0116_scheda_evento.sql)
+create or replace function public.mcp_chiavi_mie()
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_uid uuid := public.mcp_uid_app();
+begin
+  if v_uid is null or not exists (select 1 from public.mcp_abilitati a where a.user_id = v_uid) then return jsonb_build_object('abilitato', false, 'chiavi', '[]'::jsonb); end if;
+  return jsonb_build_object('abilitato', true, 'chiavi', coalesce((
+    select jsonb_agg(jsonb_build_object('id', c.id, 'nome', c.nome, 'prefisso', c.prefisso, 'creata_il', c.creata_il, 'usata_il', c.usata_il, 'revocata_il', c.revocata_il,
+                                        'scrittura', c.scrittura, 'aggiunte', c.aggiunte) order by c.creata_il desc)
+    from public.mcp_chiavi c where c.user_id = v_uid), '[]'::jsonb));
+end $$;
+
+-- ═══ sonda del cancello per il presidio (sola lettura, solo service_role)
+-- Il presidio giornaliero (fuori dal repo) chiede con la chiave di servizio se `pgrst.db_pre_request` punta ancora al cancello della 0104.
+-- Non è eseguibile da anon né authenticated: un token OAuth (che passa da `authenticated`) non può nemmeno chiamarla.
+create or replace function public.sic_cancello_attivo()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce((select 'pgrst.db_pre_request=sicurezza.oauth_cancello' = any (r.rolconfig) from pg_catalog.pg_roles r where r.rolname = 'authenticator'), false)
+$$;
+revoke all on function public.sic_cancello_attivo() from public, anon, authenticated;
+grant execute on function public.sic_cancello_attivo() to service_role;

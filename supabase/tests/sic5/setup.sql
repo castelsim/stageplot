@@ -9,3 +9,6 @@ create table public.mcp_chiavi (id uuid primary key default gen_random_uuid(), u
 create table public.orc_invitations (id uuid primary key);
 create table public.orc_musicians (id uuid primary key);
 create table public.orc_teams (id uuid primary key);
+create table public.bgl_prenotazioni (id uuid primary key); create table public.bgl_eventi (id uuid primary key);
+create function public.orc_member_role(uuid) returns text language sql as $$ select null::text $$;  -- usata negli inizializzatori di DECLARE (girano prima della guardia: sola lettura)
+create role authenticator nologin;

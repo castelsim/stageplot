@@ -1,5 +1,5 @@
 /* sic_5 (M8, migrazione 0133): oltre al CANCELLO (`pgrst.db_pre_request`, 0104) le RPC che mandano mail a terzi, cancellano o esportano rifiutano
-   il token OAuth (claim `client_id`) DENTRO il corpo, con `sicurezza.rifiuta_token_oauth()` (o `mcp_uid_app()` per le funzioni mcp_*).
+   il token OAuth (claim `client_id`) DENTRO il corpo, con `sicurezza.rifiuta_token_oauth()` (o `mcp_uid_app()` per le funzioni mcp_*, `mcp_chiavi_mie` compresa dalla 0133).
    Si prova chiamando le funzioni DIRETTAMENTE nel database come `authenticated` (il cancello, che sta davanti all'API, qui non c'entra: è proprio
    il caso «il cancello è sparito»). Con il token → 403 `token_oauth_non_ammesso` prima di qualunque altra cosa; con la sessione dell'app → un altro
    esito (di solito «non autorizzato»: i dati sono finti), mai quel rifiuto. Utenti finti, nessun dato vero. */
@@ -11,6 +11,7 @@ import { run, dbContainer } from "./_bgl.mjs";
 /* L'ELENCO, scritto a mano di proposito: una funzione nuova che manda mail, cancella o esporta si aggiunge qui (e alla 0133). */
 const FUNZIONI = ["orc_invite", "orc_quote_send", "orc_invitation_action", "orc_invitation_relink", "orc_reconfirm_request", "orc_musician_purge",
   "orc_team_delete", "bgl_elimina", "orc_export_my_data", "orc_request_deletion",
+  "orc_add_member_by_email", "inv_membro_aggiungi", "orc_set_member_role", "bgl_annulla", "bgl_sposta", "orc_import_musicians",
   "mcp_chiave_crea", "mcp_chiave_revoca", "mcp_chiave_permessi_imposta", "mcp_permessi_imposta", "mcp_chiavi_mie"];
 const MESSAGGIO = "token_oauth_non_ammesso";
 const D = "$" + "x" + "$";
@@ -64,15 +65,12 @@ run("sic_5 (3): l'elenco copre tutte le funzioni che mettono mail in coda o canc
   /* inventario dal catalogo: funzioni di `public` eseguibili da authenticated, SECURITY DEFINER, il cui testo contiene un `delete from` o una
      coda di notifiche e che usano l'identità (auth.uid / orc_is_staff). Quelle fuori elenco devono stare qui con il motivo. */
   const FUORI = {
-    bgl_annulla: "annulla prenotazioni PROPRIE dell'utente (sedie) — non è una cancellazione di dati dell'account",
-    bgl_disdici_mia: "disdetta della propria prenotazione",
-    bgl_sposta: "sposta i posti delle proprie prenotazioni",
-    orc_import_musicians: "import di righe in rubrica (sostituisce righe dell'org)",
-    orc_quote_save: "salva la bozza del preventivo (cancella le righe della bozza)",
-    orc_set_member_role: "cambia ruolo a un membro dell'org",
+    bgl_disdici_mia: "disdetta della PROPRIA prenotazione (l'utente cancella solo il suo)",
+    orc_quote_save: "salva la bozza del preventivo (cancella le righe della bozza, non manda nulla)",
     orc_stageplot_unlink: "scollega un collegamento (nessun dato cancellato oltre al legame)",
     mcp_utente_apri: "interna del connettore: è fatta per i token OAuth (ammessa dal cancello)",
   };
+
   const r = await psqlTutto(`select coalesce(json_agg(p.proname order by p.proname), '[]') from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and p.prosecdef
     and has_function_privilege('authenticated', p.oid, 'execute') and (p.prosrc ~* 'delete\\s+from' or p.prosrc ~* 'notif\\w*_status\\s*=\\s*''pending''|notify_status\\s*=\\s*''pending''')
     and (p.prosrc ~* 'auth\\.uid\\(\\)' or p.prosrc ~* 'orc_is_staff');`);
