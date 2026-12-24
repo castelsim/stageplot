@@ -27,7 +27,7 @@ import { type Conteggi, controlla, type Controllo, type ElDoc, type InputControl
 export const MAX_CORPO = 256 * 1024;
 export const ORIGINI_AMMESSE = ["https://claude.ai", "https://claude.com", "https://stageplot.it"];
 const FORMA_CHIAVE = /^spk_[0-9a-f]{64}$/;
-export const VERSIONE_SERVER = "1.1.1";
+export const VERSIONE_SERVER = "1.2.0-pre";
 /** U2: il campo `instructions` dell'inizializzazione MCP (inglese, ≤ 1.200 caratteri) */
 export const ISTRUZIONI = "stageplot.it draws stage plots (to-scale stage floor plans: musicians, instruments, microphones, monitors, risers) and opens them in an online editor where the user checks, edits and exports a PDF. " +
   "Tool and field names are Italian; descriptions are English. Suggested flow: (1) tipi_elemento, with `cerca` = English or Italian words, comma-separated for several instruments, to get valid element keys; " +
@@ -48,6 +48,18 @@ export type EsitoLeggi = {
     elementi?: Record<string, unknown>[];
   }[];
 };
+/** L2b: ciò che risponde il Worker `/_render` (la funzione non ne fida: forma, tetti e indirizzo si ricontrollano qui sotto) */
+export type EsitoRender = {
+  ok?: boolean; errore?: string; link?: unknown; scade_il?: unknown; nome_file?: unknown; formato?: unknown; larghezza_px?: unknown; altezza_px?: unknown;
+  anteprima_b64?: unknown; anteprima_mime?: unknown; avvisi?: unknown; generato_il?: unknown;
+};
+export type OpzioniRender = { id: string; scena?: number | string; formato: "png" | "pdf"; etichette?: "strumento" | "persona" | "entrambi" };
+/** tetto dell'anteprima inline (progetto § 3.2: ≤ 500 KB, lato lungo 1.200 px): in base64 sono ~667.000 caratteri */
+export const MAX_ANTEPRIMA_BYTE = 500 * 1024;
+const MAX_ANTEPRIMA_B64 = Math.ceil(MAX_ANTEPRIMA_BYTE / 3) * 4;
+/** i soli indirizzi che la funzione restituisce come link di scaricamento */
+export const PREFISSO_LINK = "https://mcp.stageplot.it/f/";
+
 /** O1: l'ingresso con token utente. Tutto iniettato (rete compresa), così si prova senza rete. */
 export type DepsUtente = {
   /** `https://<ref>.supabase.co/auth/v1` (primo e unico `authorization_servers` dei metadata) */
@@ -72,6 +84,8 @@ export type Deps = {
   /** lotto 2: `mcp_elenco` e `mcp_leggi` (json come lo rispondono le RPC) */
   elenco: (chiave: string, cerca: string | null) => Promise<EsitoElenco>;
   leggi: (chiave: string, id: string) => Promise<EsitoLeggi>;
+  /** L2b: disegna una scena (Worker `/_render`) con la STESSA credenziale con cui il client ha chiamato (chiave `spk_…` o token); lancia se il servizio non risponde */
+  render?: (credenziale: string, opzioni: OpzioniRender) => Promise<EsitoRender>;
   /** per i log: mai la chiave, mai il corpo */
   log?: (riga: string) => void;
   /** solo per le prove (rilettura #367, C1): sostituisce `controlla` per provare che un'eccezione del controllo non blocchi mai la creazione */
@@ -408,6 +422,68 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       avviso: AVVISO_DATI, id: r.id, link: linkProgetto(r.id), aggiornato_il: typeof r.aggiornato_il === "string" ? r.aggiornato_il : undefined,
       bloccato: booleano(r.bloccato), scena_attiva: scenaAttiva, scene, dati_utente: { titolo: pulito(r.titolo, LIMITI.titolo) },
     });
+  });
+
+  server.registerTool("esporta_stageplot", {
+    title: "Export a stage plot",
+    description: `Exports a scene of a project ${dellAccount} as PNG or as a PDF page drawn by the stageplot.it editor itself (same drawing, labels and title block). ` +
+      "Returns a preview and a private download link valid for 60 minutes: give the user the link; on a phone they open it and share the image (e.g. on WhatsApp). " +
+      "`id` = project from elenco_progetti; `scena` = scene number counted from 0 or the scene id (default: the active scene, the one open in the editor at the last save); " +
+      "`formato` = png (default) or pdf; `etichette` = what the labels show: strumento (instrument), persona (person) or entrambi (both); default: the project's choice. " +
+      "Answer keys: `link`, `scade_il` (expires at), `nome_file`, `formato`, `larghezza_px`, `altezza_px`, `avvisi` (warnings). " +
+      "Changes nothing in the project: it only creates a temporary file that disappears by itself. Limits: 20 exports an hour, 100 a day.",
+    inputSchema: z.object({
+      id: z.string().describe("project id, from elenco_progetti (uuid format)"),
+      scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)]).optional()
+        .describe("scene number counted from 0, or the scene id (as in leggi_progetto); default: the active scene"),
+      formato: z.enum(["png", "pdf"]).optional().describe("png (default) or pdf"),
+      etichette: z.enum(["strumento", "persona", "entrambi"]).optional().describe("labels: instrument, person or both; default: the project's choice"),
+    }),
+    annotations: { title: "Export a stage plot", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async ({ id, scena, formato, etichette }) => {
+    if (!UUID.test(id)) return errore("Invalid id: use an id from elenco_progetti (uuid format).");
+    if (!deps.render) return errore("The drawing service is not available right now: try again shortly.");
+    const credenziale = accesso.tipo === "chiave" ? accesso.chiave : accesso.token;
+    let r: EsitoRender;
+    try {
+      r = await deps.render(credenziale, { id: id.toLowerCase(), ...(scena !== undefined ? { scena } : {}), formato: formato ?? "png", ...(etichette ? { etichette } : {}) });
+    } catch (e) {
+      deps.log?.("mcp: errore del servizio di disegno: " + (e instanceof Error ? e.name : "?"));
+      return errore("The drawing service is not available right now: try again shortly.");
+    }
+    if (r?.ok !== true) {
+      if (r?.errore === "scena_non_trovata") return errore("Scene not found: use a number from 0 (see `scene` in leggi_progetto) or a scene id.");
+      if (r?.errore === "scena_non_valida") return errore("Invalid scene: a number from 0 to 19 or a scene id.");
+      if (r?.errore === "troppo_grande") return errore("The export is too large to be offered for download (25 MB maximum): try png, or a project with fewer elements.");
+      if (r?.errore === "render_fallito") return errore("The drawing failed: no file created. Try again shortly.");
+      return erroreRpc(r, segnali, "The drawing service is not available right now: try again shortly.", accesso);
+    }
+    const link = typeof r.link === "string" && r.link.startsWith(PREFISSO_LINK) ? r.link : "";
+    if (!link) {
+      deps.log?.("mcp: risposta del disegno senza link valido");
+      return errore("The drawing service is not available right now: try again shortly.");
+    }
+    const fmt = r.formato === "pdf" ? "pdf" : "png";
+    const nome = pulito(r.nome_file, 120) || "stage-plot." + fmt;
+    const mimeFile = fmt === "pdf" ? "application/pdf" : "image/png";
+    const avvisi = Array.isArray(r.avvisi) ? r.avvisi.filter((a): a is string => typeof a === "string").slice(0, 5).map((a) => pulisciTesto(a, 200)) : [];
+    // anteprima: solo PNG o JPEG, base64 vero e sotto il tetto; altrimenti si offre il solo link (e lo si dice)
+    const b64 = typeof r.anteprima_b64 === "string" ? r.anteprima_b64 : "";
+    const mime = r.anteprima_mime === "image/jpeg" ? "image/jpeg" : r.anteprima_mime === "image/png" ? "image/png" : "";
+    const anteprimaOk = b64.length > 0 && b64.length <= MAX_ANTEPRIMA_B64 && mime !== "" && /^[A-Za-z0-9+/]+={0,2}$/.test(b64);
+    if (b64.length > 0 && !anteprimaOk) avvisi.push("preview not shown (too large or not valid): use the link");
+    const dati = compatta({
+      link, scade_il: typeof r.scade_il === "string" ? r.scade_il : undefined, nome_file: nome, formato: fmt,
+      larghezza_px: numero(r.larghezza_px), altezza_px: numero(r.altezza_px), generato_il: typeof r.generato_il === "string" ? r.generato_il : undefined,
+      avvisi: avvisi.length ? avvisi : undefined,
+    });
+    return {
+      content: [
+        { type: "text" as const, text: JSON.stringify(dati) },
+        ...(anteprimaOk ? [{ type: "image" as const, data: b64, mimeType: mime }] : []),
+        { type: "resource_link" as const, uri: link, name: nome, mimeType: mimeFile, description: "Private download link, valid for 60 minutes" },
+      ],
+    };
   });
 
   return server;
