@@ -21953,7 +21953,7 @@ t("la privacy racconta i conteggi, e la data lo dice", () => {
   ok(/aggregat/i.test(p) && /nessun cookie/i.test(p), "dice che sono aggregati e senza cookie");
   ok(/Do Not Track/.test(p), "dichiara il rispetto del Do Not Track");
   ok(/impronta \(hash\) non reversibile dell'indirizzo IP/.test(p) && !/impronta anonima/.test(p), "dichiara l'impronta dell'IP per il rate limit");
-  ok(/Ultimo aggiornamento: 23 dicembre 2026/.test(p), "la data dell'ultimo aggiornamento è quella giusta (23/12: contatori anonimi degli errori)");
+  ok(/Ultimo aggiornamento: 24 dicembre 2026/.test(p), "la data dell'ultimo aggiornamento è quella giusta (24/12: connettore per assistenti, sezione 10; 23/12: contatori anonimi degli errori)");
   ok(/Contatori anonimi degli errori:<\/strong>/.test(p) && /elenco chiuso di sei voci/.test(p) && /«Conteggi d'uso dell'editor» e «Contatori anonimi degli errori»/.test(p), "c'è la sezione sui contatori anonimi degli errori e il rimando in «Uso senza login»");
   ok(/registro tecnico temporaneo dei cambiamenti/.test(p) && /codice pseudonimo al posto del tuo account/.test(p) && /mai testi, nomi, titoli o contatti; il registro viene cancellato dopo 8 settimane/.test(p), "§ 2: il registro pseudonimo temporaneo è dichiarato (8 settimane, niente testi)");
   ok(/registro tecnico pseudonimo[^<]*conservato per un massimo di 8 settimane/.test(p), "§ 5: registro pseudonimo conservato al massimo 8 settimane");
@@ -34869,8 +34869,11 @@ t("pagine pubbliche: lingua dichiarata, FAQPage solo con FAQ visibili, PDF model
   const indicizzabili = pagine.filter((x) => !/name="robots" content="noindex/.test(x.html));
   ok(indicizzabili.length >= 30, "il giro delle pagine non ha trovato niente: " + indicizzabili.length);
 
-  eq(indicizzabili.filter((x) => !/<html[^>]*\blang="it"/.test(x.html)).map((x) => "/" + x.rel),
+  /* 24/12/2026 (U3): le pagine sotto /en/ sono in inglese e lo dichiarano */
+  eq(indicizzabili.filter((x) => !/^en\//.test(x.rel) && !/<html[^>]*\blang="it"/.test(x.html)).map((x) => "/" + x.rel),
     [], "pagine indicizzabili senza <html lang=\"it\">");
+  eq(indicizzabili.filter((x) => /^en\//.test(x.rel) && !/<html[^>]*\blang="en"/.test(x.html)).map((x) => "/" + x.rel),
+    [], "pagine inglesi senza <html lang=\"en\">");
 
   /* Si confrontano le sole lettere e cifre: indipendente da entità (&euro;, &laquo;), apostrofi e spazi. */
   const pulisci = (h) => h.replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<[^>]+>/g, " ")
@@ -52021,7 +52024,9 @@ t("llms.txt: «Come citarci» (nome, URL, autore, nessun prezzo), Cestino, Funzi
   const sez = (l.split(/^## Come citarci\s*$/m)[1] || "").split(/^## /m)[0];
   ok(sez.includes("stageplot.it") && sez.includes("https://stageplot.it/") && sez.includes("Simone Castellan"), "Come citarci: nome, URL, autore");
   ok(!/€/.test(sez), "Come citarci: nessun prezzo");
-  ok(!/mcp|oauth|connettore/i.test(l), "il connettore non è ancora annunciato");
+  /* 24/12/2026 (U3): la guida del connettore è pubblica; l'unica riga ammessa è quella che rimanda a /guida/connettore/ */
+  ok(!/mcp|oauth|connettore/i.test(l.split("\n").filter((r) => !r.includes("/guida/connettore/")).join("\n")), "il connettore è annunciato solo dalla riga che rimanda alla guida");
+  ok(l.includes("https://stageplot.it/guida/connettore/"), "la guida del connettore è in llms.txt");
   for (const k of ["Cestino", "Funzioni avanzate", "spente di serie"]) ok(l.includes(k), "manca: " + k);
   ok(!/\/orchestre\//i.test(l) && !l.includes("Orchestre ("), "llms.txt non deve citare l'app Orchestre (tenuta nascosta, decisione 22/12)");
 });

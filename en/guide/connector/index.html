@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- CSP defence in depth (audit S3): static page, own resources only. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connect stageplot.it to Claude, ChatGPT or Codex</title>
+  <meta name="description" content="How to connect an AI assistant to your stageplot.it account: what it can do, what data it sees, how to revoke access.">
+  <link rel="canonical" href="https://stageplot.it/en/guide/connector/">
+  <link rel="alternate" hreflang="it" href="https://stageplot.it/guida/connettore/">
+  <link rel="alternate" hreflang="en" href="https://stageplot.it/en/guide/connector/">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="robots" content="index,follow">
+  <style>
+    :root{ --ink:#17212f; --muted:#5b6675; --accent:#b45309; --dark:#101820; --line:#e7ebf0; }
+    *{ box-sizing:border-box; }
+    body{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--ink); background:#fff; line-height:1.65; -webkit-font-smoothing:antialiased; }
+    .wrap{ max-width:720px; margin:0 auto; padding:32px 22px 80px; }
+    header{ display:flex; align-items:center; gap:12px; padding-bottom:22px; border-bottom:1px solid var(--line); margin-bottom:30px; }
+    .mark{ display:inline-grid; place-items:center; width:40px; height:40px; border-radius:10px; background:var(--dark); color:#fff; font-weight:800; font-size:15px; }
+    .mark a{ color:#fff; text-decoration:none; }
+    .lang{ margin-left:auto; font-size:14px; }
+    h1{ font-size:clamp(26px,5vw,34px); letter-spacing:-.02em; margin:0 0 4px; }
+    .updated{ color:var(--muted); font-size:14px; margin:0 0 28px; }
+    h2{ font-size:19px; margin:32px 0 8px; letter-spacing:-.01em; }
+    p,li{ color:#27313f; }
+    a{ color:var(--accent); }
+    ul,ol{ padding-left:22px; }
+    li{ margin:5px 0; }
+    code{ background:#f2f5f8; padding:1px 5px; border-radius:4px; font-size:.92em; word-break:break-all; }
+    .box{ background:#f7f9fb; border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:16px 0; }
+    .tab-scorre{ overflow-x:auto; -webkit-overflow-scrolling:touch; margin:12px 0; }
+    table{ border-collapse:collapse; width:100%; font-size:14.5px; }
+    th,td{ text-align:left; padding:9px 10px; border:1px solid var(--line); vertical-align:top; }
+    th{ background:#f2f5f8; font-weight:600; }
+    footer{ margin-top:46px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:14px; display:flex; gap:18px; flex-wrap:wrap; }
+    footer a{ color:var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="mark"><a href="/">SP</a></span>
+      <strong>Stage Plot</strong>
+      <a class="lang" href="/guida/connettore/" hreflang="it" lang="it">Italiano</a>
+    </header>
+
+    <h1>Connect stageplot.it to Claude, ChatGPT or Codex</h1>
+    <p class="updated">Last updated: 24 December 2026</p>
+
+    <p>The stageplot.it connector lets an AI assistant work on your stage plots: look up element types, check a layout against professional rules, create a project in your account, read your projects, export a PNG or PDF, and read or update the event sheet (times, line-up, logistics, meals, setlist). You then open the result in the editor, check it, adjust it and export the PDF as usual.</p>
+
+    <div class="box">
+      Connector address: <code>https://mcp.stageplot.it/</code><br>
+      You need a stageplot.it account (Google sign-in). Any account can connect it.
+    </div>
+
+    <h2>How to connect</h2>
+    <p>Connecting uses your stageplot.it account sign-in (OAuth): this is the normal way for Claude, ChatGPT and Codex. The personal key you can generate from "Connect an agent" is only for Claude Code in a terminal.</p>
+    <p><strong>Claude (claude.ai and apps)</strong></p>
+    <ol>
+      <li>Open Settings → Connectors and look for "stageplot.it" (or add a custom connector with the address above).</li>
+      <li>Choose "Connect": a stageplot.it page opens where you sign in and allow access.</li>
+      <li>Go back to Claude and ask, for example: "Create a stage plot for a jazz quartet on an 8×6 m stage."</li>
+    </ol>
+    <p><strong>ChatGPT</strong></p>
+    <ol>
+      <li>Open the connectors (or plugins) settings and look for "stageplot.it"; custom connectors require a plan that allows them.</li>
+      <li>Choose "Connect" and allow access from the stageplot.it page.</li>
+      <li>Ask, for example: "List my stageplot.it projects."</li>
+    </ol>
+    <p><strong>Codex</strong><br>Add the connector from the plugin list or, for manual setup, enter <code>https://mcp.stageplot.it/</code> and complete sign-in when prompted.</p>
+
+    <h2>What it can do</h2>
+    <div class="tab-scorre"><table>
+      <tr><th>Tool</th><th>What it does</th><th>Does it change anything?</th></tr>
+      <tr><td><code>tipi_elemento</code> (Element types)</td><td>Searches the catalogue of element types (instruments, people, stands, monitors, risers, chairs, music stands) with default names and sizes.</td><td>No</td></tr>
+      <tr><td><code>controlla_disposizione</code> (Check a layout)</td><td>Checks a layout (overlaps, elements off the stage, orientation, microphones, monitors…) against professional rules and proposes fixes in centimetres. Creates nothing.</td><td>No</td></tr>
+      <tr><td><code>crea_progetto</code> (Create a project)</td><td>Creates a new project in your account with the stage and elements you describe, and gives you a link to open it in the editor.</td><td>Adds a new project; existing ones are not touched</td></tr>
+      <tr><td><code>elenco_progetti</code> (List projects)</td><td>Shows your cloud projects (title, date, link).</td><td>No</td></tr>
+      <tr><td><code>leggi_progetto</code> (Read a project)</td><td>Reads one of your projects: stage, scenes, elements, labels, positions.</td><td>No</td></tr>
+      <tr><td><code>esporta_stageplot</code> (Export a stage plot)</td><td>Draws a scene as a PNG or a PDF page, identical to the editor drawing, and gives a private download link valid for 60&nbsp;minutes.</td><td>No (creates a temporary file only)</td></tr>
+      <tr><td><code>link_vivo</code> (Live link)</td><td>Creates a permanent link that always shows the latest saved image of a stage plot (handy to share from a phone). Anyone with the link sees the image. It can be switched off or regenerated at any time.</td><td>Creates, switches off or regenerates the link</td></tr>
+      <tr><td><code>leggi_scheda</code>, <code>cerca_schede</code>, <code>cronologia_scheda</code></td><td>Read the event sheet of a project (times, line-up, logistics, meals, setlist, personal mixers, notes, post-concert), search words across the sheets of your projects, and list what changed. Phone numbers are masked unless explicitly requested.</td><td>No</td></tr>
+      <tr><td><code>prossimi_eventi</code> (Upcoming events)</td><td>Lists your upcoming events (from today, up to 31 days ahead) and, if you ask, one sheet section for each (line-up, call times, meals, setlist, logistics…), in a single call. If two sources disagree on the date it says so. Phone numbers are masked unless explicitly requested.</td><td>No</td></tr>
+      <tr><td><code>aggiungi_nota</code> (Add a note)</td><td>Adds a dated line at the end of a free-text section of the sheet (notes, info, logistics, meals, post-concert). Never deletes or overwrites anything.</td><td>Adds text</td></tr>
+      <tr><td><code>aggiorna_sezione</code>, <code>ripristina_scheda</code></td><td>Rewrite one sheet section (version-checked: if somebody changed it meanwhile nothing is written) or put the sheet back to an earlier revision. Every change keeps the previous version, so it can be undone.</td><td>Yes, only if you turned writing on for this connection</td></tr>
+    </table></div>
+
+    <h2>What assistants are allowed to do</h2>
+    <ul>
+      <li><strong>On by default</strong>: read, search, check, export, create a new project, create and switch off live links, and add notes to the sheet.</li>
+      <li><strong>Only if you allow it</strong>: rewrite sheet sections and restore an earlier version. This "writing" permission is off until you turn it on, app by app, on stageplot.it: "Connect an agent" → "Connected apps", switch "Can rewrite the sheet sections". Next to it is "Can add notes" (on by default): turn it off if you want a read-only assistant. Every change stays in the sheet history.</li>
+    </ul>
+
+    <h2>What it does not do</h2>
+    <ul>
+      <li>It does not delete or replace existing stage plots: the drawing of an existing project is only changed in the editor.</li>
+      <li>It cannot see other people's projects.</li>
+      <li>It does not receive your email address or account identifier, nor sharing links or attached files.</li>
+      <li>It makes no payments and sells nothing.</li>
+      <li>We do not store your conversations with the assistant: what you tell the assistant stays between you and its provider.</li>
+    </ul>
+
+    <h2>Usage limits</h2>
+    <p>To protect the service: at most 60 requests a minute and 2,000 a day per account; 50 new projects in any 24 hours (500 projects in total); 20 exports an hour and 100 a day; 3 live links per project and 20 per account; each sheet section holds up to 20,000 characters. When a limit is hit the assistant gets a clear message and you can try again later.</p>
+
+    <h2>Example requests</h2>
+    <ul>
+      <li>"Create an 8×6 m stage plot for a jazz quartet (grand piano, double bass, drums, tenor sax) with monitors, check it and give me the link."</li>
+      <li>"Check the layout of my project 'Jazz night' and tell me what to fix."</li>
+      <li>"List my stageplot.it projects and describe the stage of the latest one."</li>
+      <li>"Make me an image of the 'Jazz night' stage plot to send on WhatsApp."</li>
+      <li>"Who plays bass at the 22 December concert?" (reads the Line-up section of the sheet)</li>
+    </ul>
+
+    <h2>Common problems</h2>
+    <ul>
+      <li><strong>I can't see the connector</strong>: it depends on your plan and region in the assistant; check its settings or use manual setup with the address above.</li>
+      <li><strong>Sign-in fails or has expired</strong>: disconnect and reconnect, signing in with the same account you use to save projects.</li>
+      <li><strong>My projects are not found</strong>: the assistant only sees projects saved online in your account; projects stored only in the browser are not visible.</li>
+      <li><strong>"Writing is not enabled"</strong>: the assistant tried to rewrite a sheet section but you have not allowed it; see "What assistants are allowed to do".</li>
+      <li><strong>"The section changed"</strong>: somebody edited the section after the assistant read it; nothing was written and the assistant can re-read it and try again.</li>
+      <li><strong>"Too many requests" or a daily limit</strong>: try again in a few minutes, or tomorrow for daily limits. The editor always works.</li>
+    </ul>
+
+    <h2>How to revoke access</h2>
+    <ol>
+      <li>On stageplot.it: "Connect an agent" → "Connected apps" → "Revoke" next to the assistant. Access stops immediately.</li>
+      <li>In the assistant: remove the connector in its settings.</li>
+      <li>Or write to <a href="mailto:info@stageplot.it">info@stageplot.it</a>.</li>
+    </ol>
+    <p>Projects already created stay in your account; you can delete them from the "Cloud" panel. A live link is switched off by asking the assistant to revoke it (action "revoca").</p>
+
+    <h2 id="privacy">Privacy: data shared through the connector (summary)</h2>
+    <p>The full, binding text is the <a href="/privacy/#agenti">Privacy Policy (Italian), section 10</a>; this is its English summary.</p>
+    <ul>
+      <li><strong>Controller</strong>: Simone Castellan, Cassola (VI), Italy. Contact and security reports: <a href="mailto:info@stageplot.it">info@stageplot.it</a>.</li>
+      <li><strong>What the assistant receives, only when it asks</strong>: project id, link, last-updated date, locked state; scenes (id, name, alternative name); elements (type, position, rotation, size, label); text you wrote in your projects (titles, labels, names); and, for the event sheet, the section texts (times, line-up names and roles, logistics, meals, setlist, notes) with phone numbers masked unless you ask for them. <strong>Never</strong>: your email address, account identifier, sharing links, attached files, floor plans or channel lists.</li>
+      <li><strong>What we receive from the assistant</strong>: the commands it sends (for example the title and elements of a new project, or the text of a sheet section); we save them in your account like any other project data, with the time and source of each sheet revision.</li>
+      <li><strong>What we do not collect</strong>: your conversations with the assistant, its memory or its other tools. Those stay between you and the assistant's provider (for example Anthropic or OpenAI), which is not our processor.</li>
+      <li><strong>Where data is kept</strong>: Supabase, European Union (Frankfurt). The connector is served through Cloudflare (Workers, temporary file storage and a headless browser used only to draw your exports); drawn exports are kept for at most 24 hours, and a live link keeps only its latest image until you switch it off or delete the project. When an assistant reads a project, the content goes to the assistant's provider, which may be outside the EU: connecting an assistant is your choice.</li>
+      <li><strong>Technical logs</strong>: per-account counters of requests (how many, when) are deleted after 2 days; other platform logs are kept by our providers for at most 30 days and do not contain the content of your projects.</li>
+      <li><strong>Legal basis and rights</strong>: performing the service you ask for (GDPR art. 6(1)(b)); your rights (access, rectification, erasure, restriction, objection, portability, complaint to the Italian data protection authority) are in section 7 of the Privacy Policy.</li>
+    </ul>
+
+    <h2 id="terms">Terms of use through assistants (summary)</h2>
+    <p>The full, binding text is the <a href="/termini/#agenti">Terms of Service (Italian), section 11</a>.</p>
+    <ul>
+      <li>You are responsible for what an assistant does with your access, as if you did it yourself; connect only assistants you trust, and always check what an assistant creates before printing, sharing or handing it over: an assistant can get quantities, positions or names wrong.</li>
+      <li>Your projects remain yours, including the text an assistant writes in them.</li>
+      <li>The connector works only on the projects of your account. Do not use it to reach other people's data, to get around rate limits, or to create unlawful content. We may limit, suspend or revoke an assistant's access in case of abuse or for security reasons, without notice if necessary.</li>
+      <li>Assistants (Claude, ChatGPT, Codex and similar) are third-party services with their own terms; we are not responsible for them and cannot guarantee that an assistant always works with the connector or that its answers are correct.</li>
+      <li>The connector is provided "as is", without a guarantee of continuous availability; we may change, limit or stop it, also to follow the rules of the platforms that host it.</li>
+    </ul>
+
+    <h2>Contact</h2>
+    <p>Support and security reports: <a href="mailto:info@stageplot.it">info@stageplot.it</a>. Data controller: Simone Castellan.</p>
+
+    <footer>
+      <a href="/app/">← Back to the tool</a>
+      <a href="/privacy/">Privacy (IT)</a>
+      <a href="/termini/">Terms (IT)</a>
+      <span>© Stage Plot — Simone Castellan</span>
+    </footer>
+  </div>
+</body>
+</html>
