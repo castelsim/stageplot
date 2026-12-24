@@ -20,7 +20,7 @@ try{ window.__appInizio=true; }catch(e){} /* A6-01, rilettura 377: prima riga di
    Lingua dell'app: con ?lang=en (inglese, si ricorda: vedi più sotto) o ?lang=xx (pseudo-lingua: ogni testo diventa «[Ŝàlvà~~~]», più
    lungo del 35 %, per vedere subito cosa non è estratto e cosa trabocca; non si ricorda mai). Nessun selettore, nessun rilevamento dal
    browser: sono L3.5. La lingua dell'app è una preferenza della persona, MAI nel progetto (docLang resta quella del documento). */
-var I18N_BUILD={"it":{"agente.app.consentita":"consentita il {data}","agente.app.intro":"Le app a cui hai dato il consenso dalla pagina di collegamento (per esempio Claude). Revocando, l'app smette di funzionare subito.","agente.app.nessuna":"Nessuna app collegata.","agente.app.revocata":"App scollegata: smette di funzionare subito.","agente.app.senzaNome":"App senza nome","agente.app.titolo":"App collegate","agente.caricamento":"Carico…","agente.chiaveAvviso":"Si mostra una sola volta: copiala adesso. Non incollarla in una chat: mettila in una variabile d'ambiente.","agente.chiaveTitolo":"La tua chiave","agente.chiudi":"Chiudi","agente.comandoTitolo":"Per Claude Code: metti la chiave nella variabile STAGEPLOT_MCP_KEY e lancia nel Terminale","agente.copia":"Copia","agente.copiaFallita":"Copia non riuscita: la chiave è selezionata, copiala a mano.","agente.copiata":"Chiave copiata.","agente.creata":"creata il {data}","agente.elenco":"Le tue chiavi","agente.errore":"Non è andata: riprova fra poco.","agente.genera":"Genera una chiave","agente.intro":"Un agente come Claude Code o claude.ai può creare progetti nel tuo account con una chiave personale. La chiave vale solo per questo account e si può revocare in qualsiasi momento.","agente.introApp":"Claude, ChatGPT e altre app si collegano al tuo account stageplot.it dalla loro pagina dei connettori: ti chiedono il consenso e possono creare e leggere i tuoi progetti. Da qui vedi le app collegate e le scolleghi.","agente.mai":"mai usata","agente.nessuna":"Nessuna chiave ancora.","agente.nome":"Nome della chiave (per riconoscerla)","agente.nomeEsempio":"Il mio Mac","agente.perm.nota":"Di serie un'app può aggiungere note alla scheda evento; riscriverne le sezioni lo decidi tu, app per app. Ogni modifica resta nella cronologia.","agente.perm.note":"Può aggiungere note","agente.perm.scrivi":"Può riscrivere le sezioni della scheda","agente.revoca":"Revoca","agente.revocaSicuro":"Revoca davvero","agente.revocata":"revocata il {data}","agente.revocataOk":"Chiave revocata: smette di funzionare subito.","agente.titolo":"Collega un agente","agente.troppe":"Hai già 5 chiavi attive: revocane una.","agente.usata":"usata il {data}","agente.voce":"Collega un agente…","alt.aperta":"aperta","alt.apri":"Apri","alt.bloccato":"Il progetto è bloccato: sbloccalo per scrivere la nota.","alt.chiudi":"Chiudi","alt.confronta":"Cosa cambia rispetto a…","alt.dammiNome":"Dai un nome all'alternativa…","alt.doppio":"numero doppio","alt.doppioTitolo":"Un'altra versione porta lo stesso numero","alt.duplica":"Duplica come progetto…","alt.elenco":"Alternative","alt.elimina":"Elimina","alt.eliminaChiusa":"Una versione Inviata o Approvata non si elimina: prima rimettila in Bozza","alt.finTitolo":"Alternative e versioni · {titolo}","alt.link":"link","alt.linkTitolo":"Questa versione ha un link condiviso: il link resta su questa versione","alt.nVersioni":"{n} versioni","alt.nataDa":"Nata da «{x}»","alt.nataDaL":"Nata da","alt.nataDaNessuna":"nessuna (alternativa a sé)","alt.nataDaQuesta":"questa che hai aperto","alt.notaEtichetta":"Cosa è cambiato","alt.notaPlaceholder":"Cosa è cambiato in questa versione? (facoltativo)","alt.notaVuota":"Nessuna nota","alt.numera":"Numera 1, 2, 3…","alt.nuovaAlt":"+ Nuova alternativa…","alt.nuovaVersione":"+ Nuova versione","alt.pulsanteTitolo":"Alternative e versioni di questo progetto","alt.rinomina":"Rinomina l'alternativa…","alt.riparti":"Riparti da questa","alt.ripartiTitolo":"Crea la versione successiva, copia di questa: questa resta com'è","alt.uguale":"uguale a {x}","alt.unaVersione":"{n} versione","barra.libero":"Libero","barra.soloOggetti":"Solo oggetti","cat.accessi":"Accessi","cat.accessori":"Accessori","cat.allenHeath":"Allen & Heath","cat.allestimento":"Allestimento","cat.antenneModelli":"Antenne · modelli","cat.antenneSplitter":"Antenne · splitter e combiner","cat.archi":"Archi","cat.arpaCelesta":"Arpa e celesta","cat.arraySub":"Array e sub","cat.arredoLeggii":"Arredo e leggii","cat.asteMicrofoni":"Aste e microfoni","cat.audio":"Audio","cat.az.anello":"Anello di altoparlanti","cat.az.anelloDim":"4, 6 o 8 casse attorno al pubblico","cat.az.areaStampa":"Area di stampa","cat.az.areaStampaDim":"quale parte del palco esce sul foglio","cat.az.cambiPalco":"Cambi di palco","cat.az.cambiPalcoDim":"chi esce, entra o si sposta durante lo spettacolo","cat.az.channelList":"Channel list","cat.az.channelListDim":"gli ingressi, per il service","cat.az.condividi":"Condividi","cat.az.condividiDim":"un link: chi lo apre vede il palco e le liste","cat.az.coro":"Coro","cat.az.coroDim":"quante voci per sezione, su gradoni, con pianoforte","cat.az.cosaManca":"Cosa manca?","cat.az.cosaMancaDim":"controlla il progetto","cat.az.creaElemento":"Crea elemento","cat.az.creaElementoDim":"disegna o componi, in scala","cat.az.dalComputer":"disponibile dal computer","cat.az.esporta":"Esporta","cat.az.esportaDim":"PDF, PNG, CSV per la console","cat.az.forma":"Forma","cat.az.formaDim":"rettangolo, cerchio, freccia… con colore e testo","cat.az.frequenzeRf":"Frequenze radio (RF)","cat.az.frequenzeRfDim":"si scrivono su ogni radiomic e in-ear","cat.az.funzionePrefisso":"Funzione · ","cat.az.funzioniAvanzate":"Funzioni avanzate","cat.az.funzioniAvanzateDim":"connessioni e liste tecniche: input, cavi, corrente","cat.az.guida":"Guida","cat.az.guidaDim":"cos'è uno stage plot e come si usa","cat.az.importaOrganico":"Importa organico","cat.az.importaOrganicoDim":"da una riga o da Excel, con anteprima","cat.az.luogoDataOra":"Luogo, data e ora","cat.az.luogoDataOraDim":"i dati dell'evento","cat.az.metro":"Metro","cat.az.metroDim":"linea misura","cat.az.monitorList":"Monitor list","cat.az.monitorListDim":"le mandate degli ascolti","cat.az.nuovaVersione":"Nuova versione","cat.az.nuovaVersioneDim":"copia dell'ultima versione, da cambiare","cat.az.nuovoProgetto":"Nuovo progetto","cat.az.nuovoProgettoDim":"un palco vuoto o da un modello","cat.az.palco":"Palco","cat.az.palcoDim":"blocchi, misure e altezze","cat.az.pedana":"Pedana","cat.az.pedanaDim":"2×1 m · si allunga e ruota","cat.az.planimetria":"Planimetria","cat.az.planimetriaDim":"immagine di sfondo","cat.az.puntiRipristino":"Punti di ripristino","cat.az.puntiRipristinoDim":"tornare a un punto precedente","cat.az.salvaAccedi":"Salva e accedi","cat.az.salvaAccediDim":"I miei progetti, salvataggio online con Google","cat.az.scaletta":"Scaletta","cat.az.scalettaDim":"brani in ordine, con le durate","cat.az.tema":"Tema chiaro / scuro","cat.az.temaDim":"cambia l'aspetto dell'editor","cat.az.testoLibero":"Testo libero","cat.az.testoLiberoDim":"box di testo","cat.az.unitaMisura":"Unità di misura","cat.az.unitaMisuraDim":"metri ⇄ piedi e pollici","cat.backline":"Backline","cat.batteria":"Batteria","cat.chitarreBassi":"Chitarre e bassi","cat.consoleModelli":"Console digitali · modelli","cat.di":"DI","cat.digicoMidas":"DiGiCo · Midas","cat.dispositivi":"Dispositivi","cat.distribuzione":"Distribuzione","cat.djElettronica":"DJ ed elettronica","cat.elettrico":"Elettrico","cat.fillRack":"Fill e rack","cat.formeNote":"Forme e note","cat.generatori":"Generatori","cat.illuminazioneServizio":"Illuminazione di servizio","cat.impiantoPiccolo":"Impianto piccolo","cat.inEarTrasmettitori":"In-ear · trasmettitori","cat.legni":"Legni","cat.luci":"Luci","cat.luciVideo":"Luci e video","cat.mallets":"Mallets","cat.microfoniDi":"Microfoni e DI","cat.monitor":"Monitor","cat.organoClavicembalo":"Organo e clavicembalo","cat.ottoni":"Ottoni","cat.palcoPedane":"Palco e pedane","cat.pedaneGradoni":"Pedane e gradoni","cat.percorsiCavi":"Percorsi cavi","cat.percussioni":"Percussioni","cat.persone":"Persone","cat.postazioniRegia":"Postazioni regia","cat.prese":"Prese","cat.radioRicevitori":"Radiomicrofoni · ricevitori","cat.reteFibra":"Rete · fibra","cat.reteSwitch":"Rete · switch","cat.rigging":"Rigging","cat.scenografia":"Scenografia","cat.sicurezza":"Sicurezza","cat.stageboxCablaggio":"Stagebox e cablaggio","cat.stageboxRackModelli":"Stage box e rack · modelli","cat.strumenti":"Strumenti","cat.subSnake":"Sub-snake analogici · modelli","cat.tastierePiani":"Tastiere e piani","cat.teatro":"Teatro","cat.torri":"Torri","cat.video":"Video","cat.videoStudio":"Video e studio","cat.yamaha":"Yamaha","cloud.caricataConPunto":"✓ Caricata la versione più recente. Le tue modifiche precedenti sono in «Punti di ripristino» («{nome}»).","cloud.prima":"Prima dell'aggiornamento {ora}","cosaManca.diDoppia":"DI doppia: «{nome}» porta già la sua DI, probabile canale in più.","cosaManca.diDoppiaPerche":"Accanto a questo strumento c'è anche una DI del catalogo: nella channel list arrivano due canali dove ne basta uno. Se la DI serve davvero (per esempio per una seconda uscita), lascia tutto com'è; altrimenti toglila.","cosaManca.nessunAvviso":"Nessun avviso","cosaManca.nessunAvvisoBreve":"nessun avviso","cosaManca.nessunAvvisoDisegno":"Nessun avviso sul disegno.","cosaManca.nessunaCriticitaDisegno":"Nessuna criticità rilevata sul disegno.","cosaManca.nonVerifica":"L'app non verifica vie di esodo, carichi sospesi e impianti: li verifica chi firma.","cosaManca.sicEstintori":"Nel disegno non c'è nessun estintore.","cosaManca.sicEstintoriPerche":"Per un locale di pubblico spettacolo il DM 19/08/1996 (15.2) ne chiede uno ogni 200 m² di pavimento, almeno 2 per piano. Se ci sono ma non sono disegnati, l'app non lo sa: lo verifica chi firma.","cosaManca.sicFamiglia":"Sicurezza","cosaManca.sicFile":"Platea: file di {fila} sedie di seguito.","cosaManca.sicFilePerche":"Se sono sedie temporanee, il DM 19/08/1996 (3.2) le vuole collegate rigidamente in file, a gruppi di al massimo 10 sedie per fila e 10 file. Applicabilità da verificare con la Commissione.","cosaManca.sicFilePiu":"{blocchi} blocchi di platea hanno file con più di 10 sedie di seguito (fino a {fila}).","cosaManca.sicLucePerche":"Il DM 19/08/1996 (Titolo XIII) vuole l'illuminazione di sicurezza lungo le vie di uscita. L'app guarda solo se c'è una luce disegnata entro 5 m, non misura i lux: lo verifica chi firma l'impianto.","cosaManca.sicLuce_one":"{n} uscita senza una luce di emergenza disegnata vicino.","cosaManca.sicLuce_other":"{n} uscite senza una luce di emergenza disegnata vicino.","cosaManca.sicMostra":"Mostra","cosaManca.sicPalco":"La prima fila di sedie del pubblico è a {dist} dal palco.","cosaManca.sicPalcoPerche":"Il DM 19/08/1996 (5.3) chiede almeno 2 m tra pubblico e scena quando la scena è integrata nella sala: se vale per il tuo palco è da verificare con la Commissione.","cosaManca.sicPalcoTocca":"La prima fila di sedie del pubblico tocca il palco.","cosaManca.sicUsciteNessuna":"Pubblico: {posti} posti a sedere. Nel disegno non c'è nessuna uscita di sicurezza.","cosaManca.sicUscitePerche":"Per un locale con più di 150 persone il DM 19/08/1996 (4.3.2) ne chiede almeno 3, in posizioni ragionevolmente contrapposte. Lo verifica chi firma l'agibilità.","cosaManca.sicUscite_one":"Pubblico: {posti} posti a sedere. Nel disegno c'è {n} uscita di sicurezza.","cosaManca.sicUscite_other":"Pubblico: {posti} posti a sedere. Nel disegno ci sono {n} uscite di sicurezza.","docState.tipLocale":"Salvato su questo dispositivo. Accedi per ritrovarlo ovunque.","docState.tipLocaleTel":"Salvato solo su questo telefono. Se non apri stageplot.it per una settimana il browser può cancellarlo: aggiungilo alla schermata Home oppure accedi.","esporta.annulla":"Annulla","esporta.chiudi":"Chiudi","esporta.docComeApp":"Come l'app · {lingua}","esporta.errore":"Errore: {msg}","esporta.foglioCambiScaricato_one":"✓ Foglio dei cambi scaricato ({n} pagina).","esporta.foglioCambiScaricato_other":"✓ Foglio dei cambi scaricato ({n} pagine).","esporta.foglioTeatroScaricato_one":"✓ Foglio per il teatro scaricato ({n} pagina, A4).","esporta.foglioTeatroScaricato_other":"✓ Foglio per il teatro scaricato ({n} pagine, A4).","esporta.generoBreve":"Genero…","esporta.generoFoglioCambi":"Genero il foglio dei cambi…","esporta.generoFoglioTeatro":"Genero il foglio per il teatro…","esporta.generoPalcoEsterni":"Genero il palco per esterni…","esporta.generoPdf":"Genero il PDF…","esporta.generoSicSito":"Genero il foglio «Sicurezza del sito»…","esporta.opzioniFatto":"Fatto","esporta.orientOrizzontale":"orizzontale","esporta.orientVerticale":"verticale","esporta.pacchettoProgresso":"Genero {i} di {n}: {nome}…","esporta.palcoEsterniScaricato":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}).","esporta.palcoEsterniScaricatoParziale":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}) — stampata solo la parte centrale che ci sta nel foglio.","esporta.sicSitoScaricato_one":"✓ Foglio «Sicurezza del sito» scaricato ({n} pagina, A4).","esporta.sicSitoScaricato_other":"✓ Foglio «Sicurezza del sito» scaricato ({n} pagine, A4).","esporta.usciraUnPdf":"Uscirà un PDF:","imp.aggiungi":"Aggiungi","imp.daDove":"Da dove?","imp.daFile":"da un file .json","imp.daProgetto":"da un altro mio progetto","imp.dove":"Dove va?","imp.doveAlternativa":"nuova alternativa","imp.doveVersione":"nuova versione dell'alternativa","imp.errElenco":"Non riesco a leggere l'elenco dei progetti.","imp.errFile":"File non valido: non è un progetto Stage Plot.","imp.errGruppo":"Scegli l'alternativa a cui aggiungere la versione.","imp.errLettura":"Non riesco a leggere quel progetto: riprova tra un momento.","imp.errNome":"C'è già una scheda con questo nome.","imp.errScheda":"Non trovo la scheda da portare.","imp.errValido":"Il progetto salvato non è valido.","imp.fatto":"✓ Scena aggiunta: v{n}, in lavorazione.","imp.laPianta":"la planimetria","imp.leggo":"Leggo il progetto…","imp.leggoElenco":"Cerco i tuoi progetti…","imp.nElementi":"{n} elementi","imp.ncambi":"{n} cambi di palco","imp.nessunProgetto":"Non ci sono altri progetti nel tuo account.","imp.nome":"Nome della scheda","imp.nomeAlternativa":"Nome dell'alternativa","imp.nonCambiaFile":"Il file non cambia. Titolo, luogo e data restano quelli di questo progetto.","imp.nonCambiaProgetto":"Il progetto da cui copi non cambia e i suoi link restano come sono. Titolo, luogo e data restano quelli di questo progetto.","imp.numeroLibero":"Sarà la v{n} (è libera in questa alternativa: la teniamo).","imp.numeroNuovo":"Sarà la v{n}.","imp.numeroOccupato":"La v{v} c'è già in questa alternativa: la scena diventa la v{n}.","imp.porta":"Arriva con: {cosa}.","imp.progetto":"Progetto","imp.scegliFile":"Scegli il file…","imp.scegliProgetto":"Scegli un progetto…","imp.scheda":"Scheda da portare","imp.senzaTitolo":"Senza titolo","imp.titolo":"Importa o copia una scena in «{titolo}»","imp.uncambio":"1 cambio di palco","invitoCasa.accedi":"o accedi","invitoCasa.aggiungi":"Aggiungi alla Home","invitoCasa.chiudi":"Non mostrare più","invitoCasa.condividi":"Condividi","invitoCasa.gruppo":"Non perdere il palco","invitoCasa.installa":"Installa","invitoCasa.titolo":"Per non perdere il palco:","lista.altreAzioni":"Altre azioni","lista.altreAzioniDi":"Altre azioni per «{titolo}»","lista.annulla":"Annulla","lista.barraCestino":"Questo progetto è nel Cestino.","lista.barraCestinoSpiega":"Le modifiche restano su questo dispositivo.","lista.blocca":"Blocca","lista.bloccato":"Bloccato","lista.bloccatoPerSempre":"Il progetto è bloccato: sbloccalo prima di eliminarlo.","lista.cestTitolo":"Spostare «{titolo}» nel Cestino?","lista.cestinoDal":"nel Cestino dal {data}","lista.cestinoNonRiuscito":"Operazione non riuscita: il progetto è già cambiato altrove. Elenco aggiornato.","lista.cestinoNota":"Il Cestino non si svuota da solo: ripristina o elimina per sempre quando vuoi.","lista.cfmCestino":"Va nel Cestino: lo puoi ripristinare quando vuoi.","lista.cfmCestinoLink":"Il link condiviso smette di funzionare finché è nel Cestino.","lista.cfmConLinkN":"{n} hanno un link condiviso: chi lo ha non lo vedrà più:","lista.cfmPerSempre":"Non si potrà più recuperare. Il link condiviso non funzionerà più.","lista.continuaNuovo":"Continua come progetto nuovo","lista.crea":"Crea","lista.dupNome":"Nome del nuovo progetto","lista.dupProgetto":"Un nuovo progetto per un altro organico","lista.dupProgettoDett":"Parte da questa disposizione, ma è un progetto a sé.","lista.dupTitolo":"Duplica «{titolo}»","lista.dupVersione":"Una nuova variante in questo progetto","lista.dupVersioneDett":"Stesso organico, un'altra richiesta (es. con / senza pedana): il progetto si apre e si crea la variante.","lista.duplica":"Duplica…","lista.eAltri":"…e altri {n}","lista.elimTitolo":"Eliminare «{titolo}»?","lista.elimina":"Elimina","lista.eliminaPerSempre":"Elimina per sempre…","lista.eliminatoPerSempre":"Eliminato per sempre.","lista.evento":"Evento {data}","lista.eventoDiscorde":"Date discordi: documento {doc} · scheda {scheda}","lista.filtri":"Filtra l'elenco","lista.filtroCestino":"Cestino {n}","lista.filtroPassati":"Passati {n}","lista.filtroProssimi":"Prossimi {n}","lista.filtroProve":"Prove e bozze {n}","lista.filtroSenzaData":"Senza data {n}","lista.filtroTutti":"Tutti {n}","lista.link":"Link di condivisione…","lista.linkAttivo":"Link attivo","lista.linkMenuAttivo":"Link di condivisione (attivo)…","lista.linkSpentoCestino":"link spento finché è nel Cestino","lista.nessunTitolo":"Nessun progetto con «{q}» nel titolo.","lista.nessunaProva":"Nessuna prova o bozza: l'elenco è in ordine.","lista.nonEliminato":"Nessun progetto cancellato: è stato ripristinato altrove o è bloccato, e resta dov'è. Elenco aggiornato.","lista.nonSelezionabile":"Bloccato: sbloccalo per poterlo spostare nel Cestino","lista.nonSpostato":"Non spostato: il progetto è bloccato o è già cambiato altrove. Elenco aggiornato.","lista.nuovoCreato":"✓ Creato come progetto nuovo.","lista.rinomina":"Rinomina…","lista.ripristina":"Ripristina","lista.ripristinato":"Ripristinato: lo trovi in Tutti.","lista.salvaNelCestino":"Questo progetto è nel Cestino: ripristinalo dall'elenco per salvarlo online. La copia sul dispositivo resta.","lista.sblocca":"Sblocca","lista.seleziona":"Seleziona","lista.selezionaDi":"Seleziona «{titolo}»","lista.selezionaFine":"Fine selezione","lista.spostaCestino":"Sposta nel Cestino","lista.spostaN":"Sposta {n} progetti nel Cestino","lista.spostatiN":"Spostati nel Cestino: {n}.","lista.spostato":"Spostato nel Cestino.","lista.spostatoAperto":"Spostato nel Cestino; la copia sul dispositivo resta.","lista.suggerimentoData":"Metti la data dell'evento nell'intestazione del progetto per vederlo in Prossimi o Passati.","lista.vuotoPassati":"Nessun progetto con una data passata.","lista.vuotoProssimi":"Nessun progetto con una data da oggi in poi.","lista.vuotoSenzaData":"Tutti i progetti hanno una data.","mon.nomeAuto.toast":"Spia di {nome}","motori.attivaCablaggio":"Attiva il cablaggio","motori.spegniCablaggio":"Spegni il cablaggio","motori.spegniElettrico":"Spegni l'elettrico","motori.spegniPM":"Spegni il personal monitor","nodo.info":"Universi: {universi}. Cavo di rete dalla console: {m} m (taglio {taglio}).","nodo.lineeSpente":"Accendi le Linee DMX (pannello di un faro, parte DMX): partiranno dalle porte di questo nodo, con un cavo di rete dalla console.","nodo.nessunUniverso":"Nessun universo su questo nodo: bastano le porte degli altri nodi, o la patch non ha ancora universi.","nodo.porta":"porta {n}","nodo.reteMsg":"Cavo di rete dalla console a «{nome}»: {m} m, oltre i 100 m di un tratto in rame.","nodo.retePerche":"Un cavo Cat5e o Cat6 regge 100 m per tratto: metti uno switch a metà strada (da lì si riparte) o passa in fibra.","nodo.senzaConsole":"Manca la console luci fuori dal rack: il cavo di rete parte da lei.","orgImp.formula1":"Archi 8-6-4-4-2","orgImp.formula2":"Archi 6-5-4-3-2","orgImp.formula3":"Archi 4-4-2-2-1","pa.mistoMsg":"Casse di tipo diverso sullo stesso canale: serve un altro finale o un canale in più.","pa.mistoPerche":"Sub, spie e array non vanno in parallelo sullo stesso canale: hanno risposta e carico diversi. Canali interessati: {canali}. L'export non si ferma.","pan.g.accessori":"Accessori","pan.g.americana":"Americana","pan.g.appendimento":"Appendimento","pan.g.ascolto":"Ascolto","pan.g.dettagliTecnici":"Dettagli tecnici","pan.g.disegno":"Disegno","pan.g.dmx":"DMX","pan.g.etichetta":"Etichetta","pan.g.installazione":"Installazione","pan.g.microfono":"Microfono","pan.g.mostraTutte":"Mostra tutte le opzioni","pan.g.mostraTutteNota":"microfono, ascolto, dettagli tecnici","pan.g.nascondiTecniche":"Nascondi le opzioni tecniche","pan.g.nascondiTecnico":"Nascondi le opzioni da tecnico","pan.g.nota":"Nota","pan.g.notaAppendimento":"carico e portata scritti","pan.g.notaAscolto":"cosa usa per sentirsi","pan.g.notaDmx":"canali, universo e indirizzo","pan.g.notaNota":"quello che il disegno non dice","pan.g.opzioniTecniche":"Opzioni tecniche","pan.g.opzioniTecnico":"Opzioni da tecnico","pan.g.partiPannello":"Parti del pannello","pan.g.responsabile":"Responsabile e contatto","pan.g.stageBox":"Stage box","pan.ingombro":"Ingombro: {w}×{d} cm","pan.latiVersoDirettore":"Gira verso di me chi sta di lato ({n})","pan.modelloMicPredef":"{nome} (predefinito)","pan.pasUso.artisti":"Artisti e tecnici","pan.pasUso.carico":"Carico strumenti","pan.pasUso.esodo":"Via d'esodo","pan.pasUso.nessuno":"Passaggio generico","pan.pasUso.pubblico":"Pubblico","pan.pasUso.servizio":"Camerieri e servizio","pan.phNotaDefault":"es. fornito dalla band","primoPasso.altro":"Cerca altro ›","primoPasso.archi":"Archi e fiati","primoPasso.basso":"Basso","primoPasso.batteria":"Batteria","primoPasso.chitarra":"Chitarra","primoPasso.coro":"Coro","primoPasso.gruppo":"Metti il primo elemento sul palco","primoPasso.nota":"Un elemento alla volta, in scala reale.","primoPasso.tastiera":"Tastiera","primoPasso.titolo":"Cosa suona sul tuo palco?","primoPasso.voce":"Voce","primoPasso2.altro":"Altro ›","primoPasso2.chiudi":"Non mostrare più","primoPasso2.gruppo":"Aggiungi altri elementi al palco","primoPasso2.titolo":"E poi?","pro.voce":"Mettiti in elenco…","proprieta.microfono":"Microfono: {nome}","proprieta.microfonoTorna":"Torna al microfono predefinito","punti.apri":"Punti di ripristino","punti.potati_one":"Archivio del browser pieno: per fare posto alla nuova copia di sicurezza è stato tolto {n} punto di ripristino vecchio. I progetti salvati online non cambiano.","punti.potati_other":"Archivio del browser pieno: per fare posto alla nuova copia di sicurezza sono stati tolti {n} punti di ripristino vecchi. I progetti salvati online non cambiano.","riep.arco":"ad arco","riep.gradino_isolato_one":"{n} gradino isolato","riep.gradino_isolato_other":"{n} gradini isolati","riep.leggii":"Leggii","riep.leggio1":"Leggio","riep.moduli_one":"{n} modulo 2×1","riep.moduli_other":"{n} moduli 2×1","riep.musicisti_one":"Musicista","riep.musicisti_other":"Musicisti","riep.palco":"Palco","riep.pedane_one":"Pedana","riep.pedane_other":"Pedane","riep.persone_one":"Persona","riep.persone_other":"Persone","riep.scala_da_one":"{n} scala da {k} gradini","riep.scala_da_other":"{n} scale da {k} gradini","riep.scale_one":"Scala","riep.scale_other":"Scale","riep.sedia1":"Sedia","riep.sedie":"Sedie","salva.nessunaRisposta":"Il salvataggio online non ha risposto: il lavoro è al sicuro su questo dispositivo, riprovo da solo.","salva.pesante":"Il progetto è molto pesante ({mb} MB): oltre {max} MB non si può salvare online. Togli qualche versione o alleggerisci la planimetria.","salva.rifiuto.altro":"Il server ha rifiutato il salvataggio (codice {codice}). Riprovare non serve: il lavoro resta su questo dispositivo, scarica il file .stageplot.json e scrivici dal box «Scrivici».","salva.rifiuto.permesso":"Il server non permette di salvare questo progetto. Il lavoro resta su questo dispositivo: esci e rientra; se resta così, scrivici dal box «Scrivici».","salva.rifiuto.planimetriaGrande":"La planimetria è troppo pesante per il salvataggio online (oltre {max} MB). Il lavoro resta su questo dispositivo: usane una più leggera, oppure scarica il file .stageplot.json.","salva.rifiuto.quota":"Hai raggiunto il limite di 500 progetti online. Il lavoro resta su questo dispositivo: sposta nel Cestino quelli che non servono, poi riprova.","salva.rifiuto.troppoGrande":"Il progetto è troppo pesante per il salvataggio online (oltre {max} MB). Il lavoro resta su questo dispositivo: togli qualche versione o alleggerisci la planimetria, oppure scarica il file .stageplot.json.","scala.cart_one":"{n} scala da {k} {gr}, larga {l}","scala.cart_other":"{n} scale da {k} {gr}, larghe {l}","scala.gradini_auto":"Automatico (dalla pedana)","scala.gradini_n_one":"{n} gradino","scala.gradini_n_other":"{n} gradini","scala.gradino_one":"gradino","scala.gradino_other":"gradini","scala.largh_one":"larga {l}","scala.largh_other":"larghe {l}","scala.riep_one":"{n} gradino · alzata {alz} · lunga {lung}","scala.riep_other":"{n} gradini · alzata {alz} · lunga {lung}","scala.riep_pedana_one":"{n} gradino + pedana · alzata {alz} · lunga {lung}","scala.riep_pedana_other":"{n} gradini + pedana · alzata {alz} · lunga {lung}","scheda.aggRiga":"+ riga","scheda.annulla":"Annulla","scheda.anteprima":"Anteprima","scheda.attuale":"attuale","scheda.bloccatoLettura":"Progetto bloccato: scheda in sola lettura.","scheda.carico":"Carico la scheda…","scheda.chiudi":"Chiudi","scheda.conferma":"Conferma","scheda.conflitto":"Questa sezione è stata modificata altrove mentre scrivevi.","scheda.continua":"Continua a scrivere","scheda.copiata":"Scheda copiata nel nuovo progetto","scheda.cronVuota":"Nessuna modifica registrata.","scheda.cronologia":"Cronologia","scheda.da":"da {chi}","scheda.daChiarire":"da chiarire: {n}","scheda.elimRiga":"Elimina riga","scheda.erroreServer":"Non riesco a leggere o salvare la scheda ({c}).","scheda.fuoriRete":"Fuori rete: copia di sola lettura dell'ultima lettura ({quando}). Per modificare serve la rete.","scheda.giu":"Sposta giù","scheda.indietro":"Indietro","scheda.modifica":"Modifica","scheda.modificaSez":"Modifica {s}","scheda.nonSalvata":"Non salvata: riprova.","scheda.nonTrovata":"Scheda non trovata.","scheda.nonValida":"Il testo non è valido.","scheda.origApp":"app","scheda.origChiave":"chiave personale","scheda.origMcp":"app collegata","scheda.prendiNuovo":"Prendi il nuovo","scheda.revisione":"revisione {n}","scheda.riga":"Riga {n}","scheda.righe":"Righe","scheda.ripristina":"Ripristina","scheda.ripristinata":"Sezione ripristinata","scheda.riprova":"Riprova","scheda.salva":"Salva","scheda.salvando":"Salvo…","scheda.salvata":"Scheda salvata","scheda.scarta":"Scarta","scheda.scartare":"Scartare le modifiche?","scheda.serveRete":"Serve la rete.","scheda.su":"Sposta su","scheda.testo":"Testo","scheda.tieniIl":"Tieni il mio","scheda.tipoNota":"nota","scheda.tipoRiempimento":"primo riempimento","scheda.tipoRipristino":"ripristino","scheda.tipoScrittura":"modifica","scheda.titolo":"Scheda evento","scheda.vediNuovo":"Vedi la versione nuova","scheda.vuota":"Vuota","tel.cat.aggiungi":"Aggiungi","tel.cat.cerca":"Cerca: chitarra, wedge, cassa attiva…","tel.cat.cercaAria":"Cerca elemento nel catalogo","tel.cat.chiudi":"Chiudi","tel.cat.elementiProgetto":"Elementi di questo progetto","tel.cat.incolla":"Incolla ({n})","tel.cat.mostraTutti":"Mostra tutti (+{n})","tel.cat.nessunElemento":"Nessun elemento trovato","tel.cat.recenti":"Usati di recente","tel.cat.simili":"Nessun risultato esatto per «{q}»: ecco i più simili","tel.lista.nessuno":"Nessuno","tel.lista.scegli":"Scegli {nome}","tel.lista.selezionato_one":"{n} selezionato","tel.lista.selezionato_other":"{n} selezionati","tel.lista.tutti":"Tutti","tel.lista.vuoto":"Il palco è vuoto: premi «Aggiungi» per mettere il primo elemento.","tel.menu.aPosto":"a posto","tel.menu.accedi":"Accedi","tel.menu.accediTitolo":"Accedi per salvare online","tel.menu.account":"Account","tel.menu.brano_one":"{n} brano","tel.menu.brano_other":"{n} brani","tel.menu.cambio_one":"{n} cambio","tel.menu.cambio_other":"{n} cambi","tel.menu.daGuardare":"{n} da guardare","tel.menu.daScrivere":"da scrivere","tel.menu.daSistemare":"{n} da sistemare","tel.menu.diTot":"{n} di {tot}","tel.menu.etichetteEntrambi":"Entrambi","tel.menu.etichettePersona":"Persona","tel.menu.etichetteStrumento":"Strumento","tel.menu.nessuno":"nessuno","tel.menu.perSalvareOnline":"per salvare online","tel.menu.spente":"spente","tel.menu.tutteAccese":"tutte accese","tel.palco.misure":"Palco {m}","tel.peek.elemento":"Elemento","tel.peek.trascina":"Trascinalo per spostarlo. Toccalo per il nome e il resto.","tel.peek.trascinaPc":"Trascinalo per spostarlo · maniglia in alto per ruotarlo · pannello a destra per nome, copia, elimina","tel.salva.bloccato":"Progetto bloccato — le modifiche restano su questo dispositivo","tel.salva.bloccatoM":"Bloccato — non salvo online","tel.salva.blocco":"Documento incompatibile — salvataggio sospeso","tel.salva.bloccoM":"Salvataggio sospeso","tel.salva.conflitto":"Aperto in un'altra scheda — salvataggio sospeso, ricarica la pagina","tel.salva.conflittoCloud":"Modificato altrove — scegli come continuare nella barra in alto","tel.salva.conflittoCloudM":"Modificato altrove","tel.salva.conflittoM":"Altra scheda — non salvo","tel.salva.dispositivo":"Salvato sul dispositivo","tel.salva.dispositivoM":"Salvato","tel.salva.errore":"Salvataggio interrotto — riprovo da solo","tel.salva.erroreM":"Riprovo…","tel.salva.memoria":"Salvataggio sul dispositivo non disponibile","tel.salva.memoriaM":"Memoria non disponibile","tel.salva.quiM":"Su questo dispositivo","tel.salva.rifiutato":"Non online","tel.salva.rifiutatoM":"Non online","tel.salva.sOnline":"Salvato online · ","tel.salva.sOnlineM":"Online · ","tel.salva.salvo":"Salvataggio…","tel.salva.soloQui":"Solo su questo dispositivo · Accedi","toast.giratiVersoDirettore":"Girati {n} musicisti verso il direttore","toast.giratoVersoDirettore":"Girato verso il direttore","uscita.altraScheda":"Un'altra scheda di questo browser ha modifiche non ancora online. Se esci ora restano solo in un punto di ripristino su questo computer, finché non riaccedi.","uscita.nomePunto":"Modifiche non salvate online {ora}","uscita.puntiConflitto_one":"Hai {n} punto di ripristino con modifiche che non sono mai arrivate online (nato da un conflitto o da un'altra scheda). Uscendo viene cancellato da questo computer: se ti serve, aprilo prima da «Punti di ripristino».","uscita.puntiConflitto_other":"Hai {n} punti di ripristino con modifiche che non sono mai arrivate online (nati da un conflitto o da un'altra scheda). Uscendo vengono cancellati da questo computer: se ti servono, aprili prima da «Punti di ripristino».","uscita.recuperoAvviso":"In un'altra scheda c'erano modifiche non ancora salvate online («{titolo}»): le ho tenute in «Punti di ripristino» di questo browser. Dopo l'accesso le ritrovi lì.","uscita.recuperoFallito":"Un'altra scheda è uscita dall'account, ma qui ci sono modifiche non ancora salvate online e non riesco a conservarle. Scarica il file del progetto prima di chiudere.","uscita.salvoAltraScheda":"Salvo le modifiche dell'altra scheda…","uscita.senzaTitolo":"senza titolo","var.addImporta":"Importa o copia una scena…","var.altroOrganico":"Altro organico? Crea un nuovo progetto","var.annulla":"Annulla","var.attualeL":"Come si chiama l'alternativa che hai adesso?","var.crea":"Crea alternativa","var.creata":"✓ Alternativa «{nome}» creata: v{n}, in lavorazione.","var.errAttualeVuoto":"Scrivi il nome dell'alternativa che hai adesso.","var.errEsiste":"C'è già un'alternativa con questo nome.","var.errLink":"Non riesco a controllare i link del progetto: riprova tra un momento.","var.errNuovoVuoto":"Scrivi il nome dell'alternativa.","var.errUguali":"I due nomi devono essere diversi.","var.maxVersioni":"Hai raggiunto il numero massimo di versioni ({n}).","var.nuovaL":"Come si chiama quella nuova?","var.nuovaSpiega":"Un'alternativa è un altro organico o un altro teatro per lo stesso concerto, con le sue versioni (es. orchestra completa / ridotta, con / senza pedana).","var.nuovaTitolo":"Nuova alternativa","var.parteAperta":"la versione aperta (v{n})","var.parteDa":"Parte da:","var.parteVuoto":"palco vuoto","var.principale":"Principale","var.puntoNonCreato":"Punto di ripristino non creato: i nomi restano come sono.","var.puntoPrima":"Prima di dare un nome all'alternativa","var.puntoRinomina":"Prima di rinominare l'alternativa","var.rinominaNome":"Nome dell'alternativa","var.rinominaSpiega":"Il nome vale per tutte le versioni di questa alternativa.","var.rinominaTitolo":"Rinomina l'alternativa","var.rinominata":"✓ Alternativa rinominata: {nome}","var.salva":"Salva","var.sara":"Sarà la v{n}, in lavorazione."},"lingue":["en"]};
+var I18N_BUILD={"it":{"agente.app.consentita":"consentita il {data}","agente.app.intro":"Le app a cui hai dato il consenso dalla pagina di collegamento (per esempio Claude). Revocando, l'app smette di funzionare subito.","agente.app.nessuna":"Nessuna app collegata.","agente.app.revocata":"App scollegata: smette di funzionare subito.","agente.app.senzaNome":"App senza nome","agente.app.titolo":"App collegate","agente.caricamento":"Carico…","agente.chiaveAvviso":"Si mostra una sola volta: copiala adesso. Non incollarla in una chat: mettila in una variabile d'ambiente.","agente.chiaveTitolo":"La tua chiave","agente.chiudi":"Chiudi","agente.comandoTitolo":"Per Claude Code: metti la chiave nella variabile STAGEPLOT_MCP_KEY e lancia nel Terminale","agente.copia":"Copia","agente.copiaFallita":"Copia non riuscita: la chiave è selezionata, copiala a mano.","agente.copiata":"Chiave copiata.","agente.creata":"creata il {data}","agente.elenco":"Le tue chiavi","agente.errore":"Non è andata: riprova fra poco.","agente.genera":"Genera una chiave","agente.intro":"Un agente come Claude Code o claude.ai può creare progetti nel tuo account con una chiave personale. La chiave vale solo per questo account e si può revocare in qualsiasi momento.","agente.introApp":"Claude, ChatGPT e altre app si collegano al tuo account stageplot.it dalla loro pagina dei connettori: ti chiedono il consenso e possono creare e leggere i tuoi progetti. Da qui vedi le app collegate e le scolleghi.","agente.mai":"mai usata","agente.nessuna":"Nessuna chiave ancora.","agente.nome":"Nome della chiave (per riconoscerla)","agente.nomeEsempio":"Il mio Mac","agente.perm.nota":"Di serie un'app può aggiungere note alla scheda evento; riscriverne le sezioni lo decidi tu, app per app. Ogni modifica resta nella cronologia.","agente.perm.note":"Può aggiungere note","agente.perm.scrivi":"Può riscrivere le sezioni della scheda","agente.revoca":"Revoca","agente.revocaSicuro":"Revoca davvero","agente.revocata":"revocata il {data}","agente.revocataOk":"Chiave revocata: smette di funzionare subito.","agente.titolo":"Collega un agente","agente.troppe":"Hai già 5 chiavi attive: revocane una.","agente.usata":"usata il {data}","agente.voce":"Collega un agente…","alt.aperta":"aperta","alt.apri":"Apri","alt.bloccato":"Il progetto è bloccato: sbloccalo per scrivere la nota.","alt.chiudi":"Chiudi","alt.confronta":"Cosa cambia rispetto a…","alt.dammiNome":"Dai un nome all'alternativa…","alt.doppio":"numero doppio","alt.doppioTitolo":"Un'altra versione porta lo stesso numero","alt.duplica":"Duplica come progetto…","alt.elenco":"Alternative","alt.elimina":"Elimina","alt.eliminaChiusa":"Una versione Inviata o Approvata non si elimina: prima rimettila in Bozza","alt.finTitolo":"Alternative e versioni · {titolo}","alt.link":"link","alt.linkTitolo":"Questa versione ha un link condiviso: il link resta su questa versione","alt.nVersioni":"{n} versioni","alt.nataDa":"Nata da «{x}»","alt.nataDaL":"Nata da","alt.nataDaNessuna":"nessuna (alternativa a sé)","alt.nataDaQuesta":"questa che hai aperto","alt.notaEtichetta":"Cosa è cambiato","alt.notaPlaceholder":"Cosa è cambiato in questa versione? (facoltativo)","alt.notaVuota":"Nessuna nota","alt.numera":"Numera 1, 2, 3…","alt.nuovaAlt":"+ Nuova alternativa…","alt.nuovaVersione":"+ Nuova versione","alt.pulsanteTitolo":"Alternative e versioni di questo progetto","alt.rinomina":"Rinomina l'alternativa…","alt.riparti":"Riparti da questa","alt.ripartiTitolo":"Crea la versione successiva, copia di questa: questa resta com'è","alt.uguale":"uguale a {x}","alt.unaVersione":"{n} versione","barra.libero":"Libero","barra.soloOggetti":"Solo oggetti","cat.accessi":"Accessi","cat.accessori":"Accessori","cat.allenHeath":"Allen & Heath","cat.allestimento":"Allestimento","cat.antenneModelli":"Antenne · modelli","cat.antenneSplitter":"Antenne · splitter e combiner","cat.archi":"Archi","cat.arpaCelesta":"Arpa e celesta","cat.arraySub":"Array e sub","cat.arredoLeggii":"Arredo e leggii","cat.asteMicrofoni":"Aste e microfoni","cat.audio":"Audio","cat.az.anello":"Anello di altoparlanti","cat.az.anelloDim":"4, 6 o 8 casse attorno al pubblico","cat.az.areaStampa":"Area di stampa","cat.az.areaStampaDim":"quale parte del palco esce sul foglio","cat.az.cambiPalco":"Cambi di palco","cat.az.cambiPalcoDim":"chi esce, entra o si sposta durante lo spettacolo","cat.az.channelList":"Channel list","cat.az.channelListDim":"gli ingressi, per il service","cat.az.condividi":"Condividi","cat.az.condividiDim":"un link: chi lo apre vede il palco e le liste","cat.az.coro":"Coro","cat.az.coroDim":"quante voci per sezione, su gradoni, con pianoforte","cat.az.cosaManca":"Cosa manca?","cat.az.cosaMancaDim":"controlla il progetto","cat.az.creaElemento":"Crea elemento","cat.az.creaElementoDim":"disegna o componi, in scala","cat.az.dalComputer":"disponibile dal computer","cat.az.esporta":"Esporta","cat.az.esportaDim":"PDF, PNG, CSV per la console","cat.az.forma":"Forma","cat.az.formaDim":"rettangolo, cerchio, freccia… con colore e testo","cat.az.frequenzeRf":"Frequenze radio (RF)","cat.az.frequenzeRfDim":"si scrivono su ogni radiomic e in-ear","cat.az.funzionePrefisso":"Funzione · ","cat.az.funzioniAvanzate":"Funzioni avanzate","cat.az.funzioniAvanzateDim":"connessioni e liste tecniche: input, cavi, corrente","cat.az.guida":"Guida","cat.az.guidaDim":"cos'è uno stage plot e come si usa","cat.az.importaOrganico":"Importa organico","cat.az.importaOrganicoDim":"da una riga o da Excel, con anteprima","cat.az.luogoDataOra":"Luogo, data e ora","cat.az.luogoDataOraDim":"i dati dell'evento","cat.az.metro":"Metro","cat.az.metroDim":"linea misura","cat.az.monitorList":"Monitor list","cat.az.monitorListDim":"le mandate degli ascolti","cat.az.nuovaVersione":"Nuova versione","cat.az.nuovaVersioneDim":"copia dell'ultima versione, da cambiare","cat.az.nuovoProgetto":"Nuovo progetto","cat.az.nuovoProgettoDim":"un palco vuoto o da un modello","cat.az.palco":"Palco","cat.az.palcoDim":"blocchi, misure e altezze","cat.az.pedana":"Pedana","cat.az.pedanaDim":"2×1 m · si allunga e ruota","cat.az.planimetria":"Planimetria","cat.az.planimetriaDim":"immagine di sfondo","cat.az.puntiRipristino":"Punti di ripristino","cat.az.puntiRipristinoDim":"tornare a un punto precedente","cat.az.salvaAccedi":"Salva e accedi","cat.az.salvaAccediDim":"I miei progetti, salvataggio online con Google","cat.az.scaletta":"Scaletta","cat.az.scalettaDim":"brani in ordine, con le durate","cat.az.tema":"Tema chiaro / scuro","cat.az.temaDim":"cambia l'aspetto dell'editor","cat.az.testoLibero":"Testo libero","cat.az.testoLiberoDim":"box di testo","cat.az.unitaMisura":"Unità di misura","cat.az.unitaMisuraDim":"metri ⇄ piedi e pollici","cat.backline":"Backline","cat.batteria":"Batteria","cat.chitarreBassi":"Chitarre e bassi","cat.consoleModelli":"Console digitali · modelli","cat.di":"DI","cat.digicoMidas":"DiGiCo · Midas","cat.dispositivi":"Dispositivi","cat.distribuzione":"Distribuzione","cat.djElettronica":"DJ ed elettronica","cat.elettrico":"Elettrico","cat.fillRack":"Fill e rack","cat.formeNote":"Forme e note","cat.generatori":"Generatori","cat.illuminazioneServizio":"Illuminazione di servizio","cat.impiantoPiccolo":"Impianto piccolo","cat.inEarTrasmettitori":"In-ear · trasmettitori","cat.legni":"Legni","cat.luci":"Luci","cat.luciVideo":"Luci e video","cat.mallets":"Mallets","cat.microfoniDi":"Microfoni e DI","cat.monitor":"Monitor","cat.organoClavicembalo":"Organo e clavicembalo","cat.ottoni":"Ottoni","cat.palcoPedane":"Palco e pedane","cat.pedaneGradoni":"Pedane e gradoni","cat.percorsiCavi":"Percorsi cavi","cat.percussioni":"Percussioni","cat.persone":"Persone","cat.postazioniRegia":"Postazioni regia","cat.prese":"Prese","cat.radioRicevitori":"Radiomicrofoni · ricevitori","cat.reteFibra":"Rete · fibra","cat.reteSwitch":"Rete · switch","cat.rigging":"Rigging","cat.scenografia":"Scenografia","cat.sicurezza":"Sicurezza","cat.stageboxCablaggio":"Stagebox e cablaggio","cat.stageboxRackModelli":"Stage box e rack · modelli","cat.strumenti":"Strumenti","cat.subSnake":"Sub-snake analogici · modelli","cat.tastierePiani":"Tastiere e piani","cat.teatro":"Teatro","cat.torri":"Torri","cat.video":"Video","cat.videoStudio":"Video e studio","cat.yamaha":"Yamaha","cloud.caricataConPunto":"✓ Caricata la versione più recente. Le tue modifiche precedenti sono in «Punti di ripristino» («{nome}»).","cloud.prima":"Prima dell'aggiornamento {ora}","cosaManca.diDoppia":"DI doppia: «{nome}» porta già la sua DI, probabile canale in più.","cosaManca.diDoppiaPerche":"Accanto a questo strumento c'è anche una DI del catalogo: nella channel list arrivano due canali dove ne basta uno. Se la DI serve davvero (per esempio per una seconda uscita), lascia tutto com'è; altrimenti toglila.","cosaManca.nessunAvviso":"Nessun avviso","cosaManca.nessunAvvisoBreve":"nessun avviso","cosaManca.nessunAvvisoDisegno":"Nessun avviso sul disegno.","cosaManca.nessunaCriticitaDisegno":"Nessuna criticità rilevata sul disegno.","cosaManca.nonVerifica":"L'app non verifica vie di esodo, carichi sospesi e impianti: li verifica chi firma.","cosaManca.sicEstintori":"Nel disegno non c'è nessun estintore.","cosaManca.sicEstintoriPerche":"Per un locale di pubblico spettacolo il DM 19/08/1996 (15.2) ne chiede uno ogni 200 m² di pavimento, almeno 2 per piano. Se ci sono ma non sono disegnati, l'app non lo sa: lo verifica chi firma.","cosaManca.sicFamiglia":"Sicurezza","cosaManca.sicFile":"Platea: file di {fila} sedie di seguito.","cosaManca.sicFilePerche":"Se sono sedie temporanee, il DM 19/08/1996 (3.2) le vuole collegate rigidamente in file, a gruppi di al massimo 10 sedie per fila e 10 file. Applicabilità da verificare con la Commissione.","cosaManca.sicFilePiu":"{blocchi} blocchi di platea hanno file con più di 10 sedie di seguito (fino a {fila}).","cosaManca.sicLucePerche":"Il DM 19/08/1996 (Titolo XIII) vuole l'illuminazione di sicurezza lungo le vie di uscita. L'app guarda solo se c'è una luce disegnata entro 5 m, non misura i lux: lo verifica chi firma l'impianto.","cosaManca.sicLuce_one":"{n} uscita senza una luce di emergenza disegnata vicino.","cosaManca.sicLuce_other":"{n} uscite senza una luce di emergenza disegnata vicino.","cosaManca.sicMostra":"Mostra","cosaManca.sicPalco":"La prima fila di sedie del pubblico è a {dist} dal palco.","cosaManca.sicPalcoPerche":"Il DM 19/08/1996 (5.3) chiede almeno 2 m tra pubblico e scena quando la scena è integrata nella sala: se vale per il tuo palco è da verificare con la Commissione.","cosaManca.sicPalcoTocca":"La prima fila di sedie del pubblico tocca il palco.","cosaManca.sicUsciteNessuna":"Pubblico: {posti} posti a sedere. Nel disegno non c'è nessuna uscita di sicurezza.","cosaManca.sicUscitePerche":"Per un locale con più di 150 persone il DM 19/08/1996 (4.3.2) ne chiede almeno 3, in posizioni ragionevolmente contrapposte. Lo verifica chi firma l'agibilità.","cosaManca.sicUscite_one":"Pubblico: {posti} posti a sedere. Nel disegno c'è {n} uscita di sicurezza.","cosaManca.sicUscite_other":"Pubblico: {posti} posti a sedere. Nel disegno ci sono {n} uscite di sicurezza.","docState.tipLocale":"Salvato su questo dispositivo. Accedi per ritrovarlo ovunque.","docState.tipLocaleTel":"Salvato solo su questo telefono. Se non apri stageplot.it per una settimana il browser può cancellarlo: aggiungilo alla schermata Home oppure accedi.","esporta.annulla":"Annulla","esporta.chiudi":"Chiudi","esporta.dallaScheda":"Dalla scheda evento","esporta.docComeApp":"Come l'app · {lingua}","esporta.errore":"Errore: {msg}","esporta.foglioCambiScaricato_one":"✓ Foglio dei cambi scaricato ({n} pagina).","esporta.foglioCambiScaricato_other":"✓ Foglio dei cambi scaricato ({n} pagine).","esporta.foglioTeatroScaricato_one":"✓ Foglio per il teatro scaricato ({n} pagina, A4).","esporta.foglioTeatroScaricato_other":"✓ Foglio per il teatro scaricato ({n} pagine, A4).","esporta.generoBreve":"Genero…","esporta.generoFoglioCambi":"Genero il foglio dei cambi…","esporta.generoFoglioTeatro":"Genero il foglio per il teatro…","esporta.generoPalcoEsterni":"Genero il palco per esterni…","esporta.generoPdf":"Genero il PDF…","esporta.generoSicSito":"Genero il foglio «Sicurezza del sito»…","esporta.opzioniFatto":"Fatto","esporta.orientOrizzontale":"orizzontale","esporta.orientVerticale":"verticale","esporta.pacchettoProgresso":"Genero {i} di {n}: {nome}…","esporta.palcoEsterniScaricato":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}).","esporta.palcoEsterniScaricatoParziale":"Palco per esterni scaricato ({foglio} {orient}, scala 1:{scala}) — stampata solo la parte centrale che ci sta nel foglio.","esporta.schedaCartellina":"Cartellina A3","esporta.schedaConvocazioni":"Convocazioni e orari","esporta.schedaErrore":"Non riesco a leggere la scheda: riprova tra poco.","esporta.schedaGenero":"Genero il foglio dalla scheda…","esporta.schedaLogistica":"Logistica","esporta.schedaScaletta":"Scaletta per il fonico","esporta.schedaScaricato":"✓ Scaricato: {nome}","esporta.schedaVuota":"La scheda non ha ancora i dati per questo foglio.","esporta.sicSitoScaricato_one":"✓ Foglio «Sicurezza del sito» scaricato ({n} pagina, A4).","esporta.sicSitoScaricato_other":"✓ Foglio «Sicurezza del sito» scaricato ({n} pagine, A4).","esporta.usciraUnPdf":"Uscirà un PDF:","imp.aggiungi":"Aggiungi","imp.daDove":"Da dove?","imp.daFile":"da un file .json","imp.daProgetto":"da un altro mio progetto","imp.dove":"Dove va?","imp.doveAlternativa":"nuova alternativa","imp.doveVersione":"nuova versione dell'alternativa","imp.errElenco":"Non riesco a leggere l'elenco dei progetti.","imp.errFile":"File non valido: non è un progetto Stage Plot.","imp.errGruppo":"Scegli l'alternativa a cui aggiungere la versione.","imp.errLettura":"Non riesco a leggere quel progetto: riprova tra un momento.","imp.errNome":"C'è già una scheda con questo nome.","imp.errScheda":"Non trovo la scheda da portare.","imp.errValido":"Il progetto salvato non è valido.","imp.fatto":"✓ Scena aggiunta: v{n}, in lavorazione.","imp.laPianta":"la planimetria","imp.leggo":"Leggo il progetto…","imp.leggoElenco":"Cerco i tuoi progetti…","imp.nElementi":"{n} elementi","imp.ncambi":"{n} cambi di palco","imp.nessunProgetto":"Non ci sono altri progetti nel tuo account.","imp.nome":"Nome della scheda","imp.nomeAlternativa":"Nome dell'alternativa","imp.nonCambiaFile":"Il file non cambia. Titolo, luogo e data restano quelli di questo progetto.","imp.nonCambiaProgetto":"Il progetto da cui copi non cambia e i suoi link restano come sono. Titolo, luogo e data restano quelli di questo progetto.","imp.numeroLibero":"Sarà la v{n} (è libera in questa alternativa: la teniamo).","imp.numeroNuovo":"Sarà la v{n}.","imp.numeroOccupato":"La v{v} c'è già in questa alternativa: la scena diventa la v{n}.","imp.porta":"Arriva con: {cosa}.","imp.progetto":"Progetto","imp.scegliFile":"Scegli il file…","imp.scegliProgetto":"Scegli un progetto…","imp.scheda":"Scheda da portare","imp.senzaTitolo":"Senza titolo","imp.titolo":"Importa o copia una scena in «{titolo}»","imp.uncambio":"1 cambio di palco","invitoCasa.accedi":"o accedi","invitoCasa.aggiungi":"Aggiungi alla Home","invitoCasa.chiudi":"Non mostrare più","invitoCasa.condividi":"Condividi","invitoCasa.gruppo":"Non perdere il palco","invitoCasa.installa":"Installa","invitoCasa.titolo":"Per non perdere il palco:","lista.altreAzioni":"Altre azioni","lista.altreAzioniDi":"Altre azioni per «{titolo}»","lista.annulla":"Annulla","lista.barraCestino":"Questo progetto è nel Cestino.","lista.barraCestinoSpiega":"Le modifiche restano su questo dispositivo.","lista.blocca":"Blocca","lista.bloccato":"Bloccato","lista.bloccatoPerSempre":"Il progetto è bloccato: sbloccalo prima di eliminarlo.","lista.cestTitolo":"Spostare «{titolo}» nel Cestino?","lista.cestinoDal":"nel Cestino dal {data}","lista.cestinoNonRiuscito":"Operazione non riuscita: il progetto è già cambiato altrove. Elenco aggiornato.","lista.cestinoNota":"Il Cestino non si svuota da solo: ripristina o elimina per sempre quando vuoi.","lista.cfmCestino":"Va nel Cestino: lo puoi ripristinare quando vuoi.","lista.cfmCestinoLink":"Il link condiviso smette di funzionare finché è nel Cestino.","lista.cfmConLinkN":"{n} hanno un link condiviso: chi lo ha non lo vedrà più:","lista.cfmPerSempre":"Non si potrà più recuperare. Il link condiviso non funzionerà più.","lista.continuaNuovo":"Continua come progetto nuovo","lista.crea":"Crea","lista.dupNome":"Nome del nuovo progetto","lista.dupProgetto":"Un nuovo progetto per un altro organico","lista.dupProgettoDett":"Parte da questa disposizione, ma è un progetto a sé.","lista.dupTitolo":"Duplica «{titolo}»","lista.dupVersione":"Una nuova variante in questo progetto","lista.dupVersioneDett":"Stesso organico, un'altra richiesta (es. con / senza pedana): il progetto si apre e si crea la variante.","lista.duplica":"Duplica…","lista.eAltri":"…e altri {n}","lista.elimTitolo":"Eliminare «{titolo}»?","lista.elimina":"Elimina","lista.eliminaPerSempre":"Elimina per sempre…","lista.eliminatoPerSempre":"Eliminato per sempre.","lista.evento":"Evento {data}","lista.eventoDiscorde":"Date discordi: documento {doc} · scheda {scheda}","lista.filtri":"Filtra l'elenco","lista.filtroCestino":"Cestino {n}","lista.filtroPassati":"Passati {n}","lista.filtroProssimi":"Prossimi {n}","lista.filtroProve":"Prove e bozze {n}","lista.filtroSenzaData":"Senza data {n}","lista.filtroTutti":"Tutti {n}","lista.link":"Link di condivisione…","lista.linkAttivo":"Link attivo","lista.linkMenuAttivo":"Link di condivisione (attivo)…","lista.linkSpentoCestino":"link spento finché è nel Cestino","lista.nessunTitolo":"Nessun progetto con «{q}» nel titolo.","lista.nessunaProva":"Nessuna prova o bozza: l'elenco è in ordine.","lista.nonEliminato":"Nessun progetto cancellato: è stato ripristinato altrove o è bloccato, e resta dov'è. Elenco aggiornato.","lista.nonSelezionabile":"Bloccato: sbloccalo per poterlo spostare nel Cestino","lista.nonSpostato":"Non spostato: il progetto è bloccato o è già cambiato altrove. Elenco aggiornato.","lista.nuovoCreato":"✓ Creato come progetto nuovo.","lista.rinomina":"Rinomina…","lista.ripristina":"Ripristina","lista.ripristinato":"Ripristinato: lo trovi in Tutti.","lista.salvaNelCestino":"Questo progetto è nel Cestino: ripristinalo dall'elenco per salvarlo online. La copia sul dispositivo resta.","lista.sblocca":"Sblocca","lista.seleziona":"Seleziona","lista.selezionaDi":"Seleziona «{titolo}»","lista.selezionaFine":"Fine selezione","lista.spostaCestino":"Sposta nel Cestino","lista.spostaN":"Sposta {n} progetti nel Cestino","lista.spostatiN":"Spostati nel Cestino: {n}.","lista.spostato":"Spostato nel Cestino.","lista.spostatoAperto":"Spostato nel Cestino; la copia sul dispositivo resta.","lista.suggerimentoData":"Metti la data dell'evento nell'intestazione del progetto per vederlo in Prossimi o Passati.","lista.vuotoPassati":"Nessun progetto con una data passata.","lista.vuotoProssimi":"Nessun progetto con una data da oggi in poi.","lista.vuotoSenzaData":"Tutti i progetti hanno una data.","mon.nomeAuto.toast":"Spia di {nome}","motori.attivaCablaggio":"Attiva il cablaggio","motori.spegniCablaggio":"Spegni il cablaggio","motori.spegniElettrico":"Spegni l'elettrico","motori.spegniPM":"Spegni il personal monitor","nodo.info":"Universi: {universi}. Cavo di rete dalla console: {m} m (taglio {taglio}).","nodo.lineeSpente":"Accendi le Linee DMX (pannello di un faro, parte DMX): partiranno dalle porte di questo nodo, con un cavo di rete dalla console.","nodo.nessunUniverso":"Nessun universo su questo nodo: bastano le porte degli altri nodi, o la patch non ha ancora universi.","nodo.porta":"porta {n}","nodo.reteMsg":"Cavo di rete dalla console a «{nome}»: {m} m, oltre i 100 m di un tratto in rame.","nodo.retePerche":"Un cavo Cat5e o Cat6 regge 100 m per tratto: metti uno switch a metà strada (da lì si riparte) o passa in fibra.","nodo.senzaConsole":"Manca la console luci fuori dal rack: il cavo di rete parte da lei.","orgImp.formula1":"Archi 8-6-4-4-2","orgImp.formula2":"Archi 6-5-4-3-2","orgImp.formula3":"Archi 4-4-2-2-1","pa.mistoMsg":"Casse di tipo diverso sullo stesso canale: serve un altro finale o un canale in più.","pa.mistoPerche":"Sub, spie e array non vanno in parallelo sullo stesso canale: hanno risposta e carico diversi. Canali interessati: {canali}. L'export non si ferma.","pan.g.accessori":"Accessori","pan.g.americana":"Americana","pan.g.appendimento":"Appendimento","pan.g.ascolto":"Ascolto","pan.g.dettagliTecnici":"Dettagli tecnici","pan.g.disegno":"Disegno","pan.g.dmx":"DMX","pan.g.etichetta":"Etichetta","pan.g.installazione":"Installazione","pan.g.microfono":"Microfono","pan.g.mostraTutte":"Mostra tutte le opzioni","pan.g.mostraTutteNota":"microfono, ascolto, dettagli tecnici","pan.g.nascondiTecniche":"Nascondi le opzioni tecniche","pan.g.nascondiTecnico":"Nascondi le opzioni da tecnico","pan.g.nota":"Nota","pan.g.notaAppendimento":"carico e portata scritti","pan.g.notaAscolto":"cosa usa per sentirsi","pan.g.notaDmx":"canali, universo e indirizzo","pan.g.notaNota":"quello che il disegno non dice","pan.g.opzioniTecniche":"Opzioni tecniche","pan.g.opzioniTecnico":"Opzioni da tecnico","pan.g.partiPannello":"Parti del pannello","pan.g.responsabile":"Responsabile e contatto","pan.g.stageBox":"Stage box","pan.ingombro":"Ingombro: {w}×{d} cm","pan.latiVersoDirettore":"Gira verso di me chi sta di lato ({n})","pan.modelloMicPredef":"{nome} (predefinito)","pan.pasUso.artisti":"Artisti e tecnici","pan.pasUso.carico":"Carico strumenti","pan.pasUso.esodo":"Via d'esodo","pan.pasUso.nessuno":"Passaggio generico","pan.pasUso.pubblico":"Pubblico","pan.pasUso.servizio":"Camerieri e servizio","pan.phNotaDefault":"es. fornito dalla band","primoPasso.altro":"Cerca altro ›","primoPasso.archi":"Archi e fiati","primoPasso.basso":"Basso","primoPasso.batteria":"Batteria","primoPasso.chitarra":"Chitarra","primoPasso.coro":"Coro","primoPasso.gruppo":"Metti il primo elemento sul palco","primoPasso.nota":"Un elemento alla volta, in scala reale.","primoPasso.tastiera":"Tastiera","primoPasso.titolo":"Cosa suona sul tuo palco?","primoPasso.voce":"Voce","primoPasso2.altro":"Altro ›","primoPasso2.chiudi":"Non mostrare più","primoPasso2.gruppo":"Aggiungi altri elementi al palco","primoPasso2.titolo":"E poi?","pro.voce":"Mettiti in elenco…","proprieta.microfono":"Microfono: {nome}","proprieta.microfonoTorna":"Torna al microfono predefinito","punti.apri":"Punti di ripristino","punti.potati_one":"Archivio del browser pieno: per fare posto alla nuova copia di sicurezza è stato tolto {n} punto di ripristino vecchio. I progetti salvati online non cambiano.","punti.potati_other":"Archivio del browser pieno: per fare posto alla nuova copia di sicurezza sono stati tolti {n} punti di ripristino vecchi. I progetti salvati online non cambiano.","riep.arco":"ad arco","riep.gradino_isolato_one":"{n} gradino isolato","riep.gradino_isolato_other":"{n} gradini isolati","riep.leggii":"Leggii","riep.leggio1":"Leggio","riep.moduli_one":"{n} modulo 2×1","riep.moduli_other":"{n} moduli 2×1","riep.musicisti_one":"Musicista","riep.musicisti_other":"Musicisti","riep.palco":"Palco","riep.pedane_one":"Pedana","riep.pedane_other":"Pedane","riep.persone_one":"Persona","riep.persone_other":"Persone","riep.scala_da_one":"{n} scala da {k} gradini","riep.scala_da_other":"{n} scale da {k} gradini","riep.scale_one":"Scala","riep.scale_other":"Scale","riep.sedia1":"Sedia","riep.sedie":"Sedie","salva.nessunaRisposta":"Il salvataggio online non ha risposto: il lavoro è al sicuro su questo dispositivo, riprovo da solo.","salva.pesante":"Il progetto è molto pesante ({mb} MB): oltre {max} MB non si può salvare online. Togli qualche versione o alleggerisci la planimetria.","salva.rifiuto.altro":"Il server ha rifiutato il salvataggio (codice {codice}). Riprovare non serve: il lavoro resta su questo dispositivo, scarica il file .stageplot.json e scrivici dal box «Scrivici».","salva.rifiuto.permesso":"Il server non permette di salvare questo progetto. Il lavoro resta su questo dispositivo: esci e rientra; se resta così, scrivici dal box «Scrivici».","salva.rifiuto.planimetriaGrande":"La planimetria è troppo pesante per il salvataggio online (oltre {max} MB). Il lavoro resta su questo dispositivo: usane una più leggera, oppure scarica il file .stageplot.json.","salva.rifiuto.quota":"Hai raggiunto il limite di 500 progetti online. Il lavoro resta su questo dispositivo: sposta nel Cestino quelli che non servono, poi riprova.","salva.rifiuto.troppoGrande":"Il progetto è troppo pesante per il salvataggio online (oltre {max} MB). Il lavoro resta su questo dispositivo: togli qualche versione o alleggerisci la planimetria, oppure scarica il file .stageplot.json.","scala.cart_one":"{n} scala da {k} {gr}, larga {l}","scala.cart_other":"{n} scale da {k} {gr}, larghe {l}","scala.gradini_auto":"Automatico (dalla pedana)","scala.gradini_n_one":"{n} gradino","scala.gradini_n_other":"{n} gradini","scala.gradino_one":"gradino","scala.gradino_other":"gradini","scala.largh_one":"larga {l}","scala.largh_other":"larghe {l}","scala.riep_one":"{n} gradino · alzata {alz} · lunga {lung}","scala.riep_other":"{n} gradini · alzata {alz} · lunga {lung}","scala.riep_pedana_one":"{n} gradino + pedana · alzata {alz} · lunga {lung}","scala.riep_pedana_other":"{n} gradini + pedana · alzata {alz} · lunga {lung}","scheda.aggRiga":"+ riga","scheda.annulla":"Annulla","scheda.anteprima":"Anteprima","scheda.attuale":"attuale","scheda.bloccatoLettura":"Progetto bloccato: scheda in sola lettura.","scheda.carico":"Carico la scheda…","scheda.chiudi":"Chiudi","scheda.conferma":"Conferma","scheda.conflitto":"Questa sezione è stata modificata altrove mentre scrivevi.","scheda.continua":"Continua a scrivere","scheda.copiata":"Scheda copiata nel nuovo progetto","scheda.cronVuota":"Nessuna modifica registrata.","scheda.cronologia":"Cronologia","scheda.da":"da {chi}","scheda.daChiarire":"da chiarire: {n}","scheda.elimRiga":"Elimina riga","scheda.erroreServer":"Non riesco a leggere o salvare la scheda ({c}).","scheda.fuoriRete":"Fuori rete: copia di sola lettura dell'ultima lettura ({quando}). Per modificare serve la rete.","scheda.giu":"Sposta giù","scheda.indietro":"Indietro","scheda.modifica":"Modifica","scheda.modificaSez":"Modifica {s}","scheda.nonSalvata":"Non salvata: riprova.","scheda.nonTrovata":"Scheda non trovata.","scheda.nonValida":"Il testo non è valido.","scheda.origApp":"app","scheda.origChiave":"chiave personale","scheda.origMcp":"app collegata","scheda.prendiNuovo":"Prendi il nuovo","scheda.revisione":"revisione {n}","scheda.riga":"Riga {n}","scheda.righe":"Righe","scheda.ripristina":"Ripristina","scheda.ripristinata":"Sezione ripristinata","scheda.riprova":"Riprova","scheda.salva":"Salva","scheda.salvando":"Salvo…","scheda.salvata":"Scheda salvata","scheda.scarta":"Scarta","scheda.scartare":"Scartare le modifiche?","scheda.serveRete":"Serve la rete.","scheda.su":"Sposta su","scheda.testo":"Testo","scheda.tieniIl":"Tieni il mio","scheda.tipoNota":"nota","scheda.tipoRiempimento":"primo riempimento","scheda.tipoRipristino":"ripristino","scheda.tipoScrittura":"modifica","scheda.titolo":"Scheda evento","scheda.vediNuovo":"Vedi la versione nuova","scheda.vuota":"Vuota","tel.cat.aggiungi":"Aggiungi","tel.cat.cerca":"Cerca: chitarra, wedge, cassa attiva…","tel.cat.cercaAria":"Cerca elemento nel catalogo","tel.cat.chiudi":"Chiudi","tel.cat.elementiProgetto":"Elementi di questo progetto","tel.cat.incolla":"Incolla ({n})","tel.cat.mostraTutti":"Mostra tutti (+{n})","tel.cat.nessunElemento":"Nessun elemento trovato","tel.cat.recenti":"Usati di recente","tel.cat.simili":"Nessun risultato esatto per «{q}»: ecco i più simili","tel.lista.nessuno":"Nessuno","tel.lista.scegli":"Scegli {nome}","tel.lista.selezionato_one":"{n} selezionato","tel.lista.selezionato_other":"{n} selezionati","tel.lista.tutti":"Tutti","tel.lista.vuoto":"Il palco è vuoto: premi «Aggiungi» per mettere il primo elemento.","tel.menu.aPosto":"a posto","tel.menu.accedi":"Accedi","tel.menu.accediTitolo":"Accedi per salvare online","tel.menu.account":"Account","tel.menu.brano_one":"{n} brano","tel.menu.brano_other":"{n} brani","tel.menu.cambio_one":"{n} cambio","tel.menu.cambio_other":"{n} cambi","tel.menu.daGuardare":"{n} da guardare","tel.menu.daScrivere":"da scrivere","tel.menu.daSistemare":"{n} da sistemare","tel.menu.diTot":"{n} di {tot}","tel.menu.etichetteEntrambi":"Entrambi","tel.menu.etichettePersona":"Persona","tel.menu.etichetteStrumento":"Strumento","tel.menu.nessuno":"nessuno","tel.menu.perSalvareOnline":"per salvare online","tel.menu.spente":"spente","tel.menu.tutteAccese":"tutte accese","tel.palco.misure":"Palco {m}","tel.peek.elemento":"Elemento","tel.peek.trascina":"Trascinalo per spostarlo. Toccalo per il nome e il resto.","tel.peek.trascinaPc":"Trascinalo per spostarlo · maniglia in alto per ruotarlo · pannello a destra per nome, copia, elimina","tel.salva.bloccato":"Progetto bloccato — le modifiche restano su questo dispositivo","tel.salva.bloccatoM":"Bloccato — non salvo online","tel.salva.blocco":"Documento incompatibile — salvataggio sospeso","tel.salva.bloccoM":"Salvataggio sospeso","tel.salva.conflitto":"Aperto in un'altra scheda — salvataggio sospeso, ricarica la pagina","tel.salva.conflittoCloud":"Modificato altrove — scegli come continuare nella barra in alto","tel.salva.conflittoCloudM":"Modificato altrove","tel.salva.conflittoM":"Altra scheda — non salvo","tel.salva.dispositivo":"Salvato sul dispositivo","tel.salva.dispositivoM":"Salvato","tel.salva.errore":"Salvataggio interrotto — riprovo da solo","tel.salva.erroreM":"Riprovo…","tel.salva.memoria":"Salvataggio sul dispositivo non disponibile","tel.salva.memoriaM":"Memoria non disponibile","tel.salva.quiM":"Su questo dispositivo","tel.salva.rifiutato":"Non online","tel.salva.rifiutatoM":"Non online","tel.salva.sOnline":"Salvato online · ","tel.salva.sOnlineM":"Online · ","tel.salva.salvo":"Salvataggio…","tel.salva.soloQui":"Solo su questo dispositivo · Accedi","toast.giratiVersoDirettore":"Girati {n} musicisti verso il direttore","toast.giratoVersoDirettore":"Girato verso il direttore","uscita.altraScheda":"Un'altra scheda di questo browser ha modifiche non ancora online. Se esci ora restano solo in un punto di ripristino su questo computer, finché non riaccedi.","uscita.nomePunto":"Modifiche non salvate online {ora}","uscita.puntiConflitto_one":"Hai {n} punto di ripristino con modifiche che non sono mai arrivate online (nato da un conflitto o da un'altra scheda). Uscendo viene cancellato da questo computer: se ti serve, aprilo prima da «Punti di ripristino».","uscita.puntiConflitto_other":"Hai {n} punti di ripristino con modifiche che non sono mai arrivate online (nati da un conflitto o da un'altra scheda). Uscendo vengono cancellati da questo computer: se ti servono, aprili prima da «Punti di ripristino».","uscita.recuperoAvviso":"In un'altra scheda c'erano modifiche non ancora salvate online («{titolo}»): le ho tenute in «Punti di ripristino» di questo browser. Dopo l'accesso le ritrovi lì.","uscita.recuperoFallito":"Un'altra scheda è uscita dall'account, ma qui ci sono modifiche non ancora salvate online e non riesco a conservarle. Scarica il file del progetto prima di chiudere.","uscita.salvoAltraScheda":"Salvo le modifiche dell'altra scheda…","uscita.senzaTitolo":"senza titolo","var.addImporta":"Importa o copia una scena…","var.altroOrganico":"Altro organico? Crea un nuovo progetto","var.annulla":"Annulla","var.attualeL":"Come si chiama l'alternativa che hai adesso?","var.crea":"Crea alternativa","var.creata":"✓ Alternativa «{nome}» creata: v{n}, in lavorazione.","var.errAttualeVuoto":"Scrivi il nome dell'alternativa che hai adesso.","var.errEsiste":"C'è già un'alternativa con questo nome.","var.errLink":"Non riesco a controllare i link del progetto: riprova tra un momento.","var.errNuovoVuoto":"Scrivi il nome dell'alternativa.","var.errUguali":"I due nomi devono essere diversi.","var.maxVersioni":"Hai raggiunto il numero massimo di versioni ({n}).","var.nuovaL":"Come si chiama quella nuova?","var.nuovaSpiega":"Un'alternativa è un altro organico o un altro teatro per lo stesso concerto, con le sue versioni (es. orchestra completa / ridotta, con / senza pedana).","var.nuovaTitolo":"Nuova alternativa","var.parteAperta":"la versione aperta (v{n})","var.parteDa":"Parte da:","var.parteVuoto":"palco vuoto","var.principale":"Principale","var.puntoNonCreato":"Punto di ripristino non creato: i nomi restano come sono.","var.puntoPrima":"Prima di dare un nome all'alternativa","var.puntoRinomina":"Prima di rinominare l'alternativa","var.rinominaNome":"Nome dell'alternativa","var.rinominaSpiega":"Il nome vale per tutte le versioni di questa alternativa.","var.rinominaTitolo":"Rinomina l'alternativa","var.rinominata":"✓ Alternativa rinominata: {nome}","var.salva":"Salva","var.sara":"Sarà la v{n}, in lavorazione."},"lingue":["en"]};
 var I18N={lang:"it", dict:{it:(I18N_BUILD.it||{})}, caricando:{}, orig:(typeof WeakMap==="function"?new WeakMap():null)};
 
 /* Pseudo-lingua: lettere accentate, testo più lungo del 35 %, segnaposto {x}, tag e &entità intatti */
@@ -5781,6 +5781,434 @@ DOC_EN["Per un locale con più di # persone il DM #/#/# (#.#) ne chiede almeno #
 DOC_EN["Nel disegno non c'è nessun estintore."]="There is no fire extinguisher in the drawing.";
 DOC_EN["Per un locale di pubblico spettacolo il DM #/#/# (#) ne chiede uno ogni # m² di pavimento, almeno # per piano. Se ci sono ma non sono disegnati, l'app non lo sa: lo verifica chi firma."]="For a public entertainment venue, Italian DM #/#/# (#) requires one every # m² of floor, at least # per floor. If they are there but not drawn, the app cannot know: whoever signs off checks it.";
 DOC_EN["Sicurezza"]="Safety";
+
+/* DALLA SCHEDA EVENTO AI PDF DELLA CARTELLINA (24/12/2026, lotto S4 del blocco «cartellina dal telefono»).
+   Dalle sezioni di testo della scheda (Markdown: info, convocazioni, pasti, logistica, scaletta…) escono quattro fogli:
+     scaletta_fonico     A4, UNA facciata, tabella con bordi: N° · Titolo · Chi canta (bis indicato). Il foglio gira: niente note, fonti, «da chiarire».
+     convocazioni_orari  A4: Ora · Cosa · Chi · Dove (convocazioni «a leggio») + riquadro «Cibo dell'orchestra». Qui «da chiarire» si vede (il foglio è per Simone).
+     logistica           A4 dalla sezione Logistica, senza fonti.
+     cartellina_a3       retro dell'A3 v2 (M-123): a sinistra intestazione, Convocazioni e orari, Cibo, contatti in piccolo; a destra la scaletta per il fonico.
+                         Il fronte (lo stage plot) lo disegna chi chiama con pdfCostruisciDoc, poi si aggiunge il retro con schCartellinaRetro.
+   Regole di questo file: SOLO dichiarazioni di funzione (all'avvio una `var` scritta più in basso vale undefined, AGENTS §8 «Boot»); nessun dato dell'app letto
+   da qui (tutto arriva dagli argomenti), così lo stesso codice gira nell'editor, nel modo rendering (?render=1) e nei test con jsPDF vero.
+   Fogli: piede «GG/MM/AAAA HH:MM · 1 di N» (ora di generazione, fuso di Roma), margini ≥ 15 mm, nome «Scaletta - Luogo GG.MM.AA - AAAA-MM-GG HHMM.pdf».
+   Righe prudenti: ciò che non si capisce va nel PDF così com'è (senza la fonte), mai inventato. */
+
+/* ---------- ora e nomi ---------- */
+function schOraRoma(d){
+  d=d instanceof Date&&!isNaN(d.getTime()) ? d : new Date();
+  var p={};
+  new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Rome", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", hourCycle:"h23"})
+    .formatToParts(d).forEach(function(x){ p[x.type]=x.value; });
+  return {testo:p.day+"/"+p.month+"/"+p.year+" "+p.hour+":"+p.minute, file:p.year+"-"+p.month+"-"+p.day+" "+p.hour+p.minute};
+}
+var SCH_TITOLI={scaletta_fonico:"Scaletta", convocazioni_orari:"Convocazioni e orari", logistica:"Logistica", cartellina_a3:"Cartellina A3"};
+function schDocumentiValidi(){ return ["scaletta_fonico","convocazioni_orari","logistica","cartellina_a3"]; }
+function schNomeFile(tipo, info, ora){
+  var luogo=(info.citta||info.luogoBreve||"").replace(/[\\\/:*?"<>|\u0000-\u001f]+/g," ").replace(/\s+/g," ").trim();
+  var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(info.dataIso||""), data=m?m[3]+"."+m[2]+"."+m[1].slice(2):"";
+  var parti=[SCH_TITOLI[tipo]||"Scheda"];
+  var mezzo=[luogo, data].filter(Boolean).join(" ");
+  if(mezzo) parti.push(mezzo);
+  parti.push(ora.file);
+  return parti.join(" - ")+".pdf";
+}
+
+/* ---------- pulizia delle righe ---------- */
+/* Una nota è «interna» (non deve finire in un PDF che gira) se cita un canale o una fonte (mail, WA, locandina…), un nome proprio seguito da una data
+   («Anna Rossi 15/12», «Simone il 17/12»), oppure è un'etichetta di lavoro («DA VERIFICARE», «da chiarire», «dedotto», e in quadre anche «CERTO», «scheda»).
+   «(ordinanza n. 2 del 02/02/2024)» resta: la data viene dopo una parola minuscola. Vale per le parentesi tonde e per le quadre. */
+function schParentesiFonte(c){
+  return /\b(font[ei]|WA|WhatsApp|e-?mail|mail|locandina|checklist|verbale|telefonata|chiamata|vocale)\b/i.test(c)
+    || /[A-ZÀ-Ý][a-zà-ÿ]+,?\s+(?:il\s+)?\d{1,2}\/\d{1,2}/.test(c);
+}
+function schNotaInterna(c, quadra){
+  return schParentesiFonte(c) || /\b(da\s+verificare|da\s+chiarire|dedotto|simone\s+il)\b/i.test(c) || (quadra && /\b(certo|scheda)\b/i.test(c));
+}
+function schQuadraInterna(c){ return schNotaInterna(c, true); }
+function schTogliMaschere(s){
+  var n=0;
+  s=String(s==null?"":s).replace(/[,;]?\s*(?:(?:tel|telefono|cell|cellulare)\.?\s*)?•{3}\s*\d{4}/gi, function(){ n++; return ""; });
+  return {testo:s, tolte:n};
+}
+/* Lettura a parentesi BILANCIATE: se un livello (anche annidato) cita una fonte, via tutto il blocco; altrimenti il blocco resta e si puliscono i livelli dentro.
+   «Brano (fonte: WA (Mario) 12/12)» → «Brano». Parentesi non chiuse: il testo resta com'è. */
+function schToglieBlocchi(s){
+  var out="", i=0, n=s.length;
+  while(i<n){
+    var ch=s.charAt(i), chiusa=ch==="("?")":ch==="["?"]":"";
+    if(!chiusa){ out+=ch; i++; continue; }
+    var liv=0, j=i, k;
+    for(k=i;k<n;k++){ var c=s.charAt(k); if(c==="("||c==="[") liv++; else if(c===")"||c==="]"){ liv--; if(liv===0){ j=k; break; } } }
+    if(liv!==0 || j===i){ out+=ch; i++; continue; }                       /* non bilanciata: lasciata */
+    var dentro=s.slice(i+1,j), quadra=ch==="[";
+    if(s.charAt(j)!==chiusa){ out+=ch; i++; continue; }
+    if(schNotaInterna(dentro, quadra)) out=out.replace(/[ \t]+$/,"");
+    else out+=ch+schToglieBlocchi(dentro)+s.charAt(j);
+    i=j+1;
+  }
+  return out;
+}
+function schPulisci(s){
+  s=schToglieBlocchi(String(s==null?"":s));
+  s=s.replace(/\s*\bFont[ei]:[^\n]*?(?:\.(?=\s|$)|$)/gi, "");                                         /* frasi «Fonte: …» fino al punto (i punti dentro un dominio non chiudono) */
+  s=s.replace(/\s*\b[A-ZÀ-Ý][a-zà-ÿ]+\s+il\s+\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\s*:?[^\n]*?(?:\.(?=\s|$)|$)/g, "");   /* «Simone il 17/12: …» fino al punto */
+  s=s.replace(/\s+[—–-]\s*(?:font[ei]|WA|WhatsApp|e-?mail|mail|locandina|checklist|verbale|telefonata|chiamata|vocale)\b[^\n]*$/i, "");   /* «… — WA 21/12», «… — fonte …» in coda */
+  s=s.replace(/\s*\b(?:DA VERIFICARE|DEDOTTO|CERTO)\b/g, "");                                            /* etichette di lavoro scritte in maiuscolo senza parentesi */
+  return s.replace(/[ \t]{2,}/g," ").replace(/\s+([,.;:])/g,"$1").replace(/[,;:\s]+$/,"").trim();
+}
+function schChi(s){
+  var t=schPulisci(s).replace(/\bda\s+(?:chiarire|sapere|verificare)\b/gi,"").replace(/[ \t]{2,}/g," ").replace(/^[\s,;:+\/-]+|[\s,;:+\/-]+$/g,"").trim();
+  return /^(—|-|–)?$/.test(t) ? "" : t;
+}
+
+/* ---------- tabelle Markdown ---------- */
+function schCelle(riga){
+  var t=String(riga==null?"":riga).trim();
+  if(t.charAt(0)!=="|") return null;
+  t=t.slice(1).replace(/\|\s*$/,"");
+  var out=[], cur="", i, c;
+  for(i=0;i<t.length;i++){
+    c=t.charAt(i);
+    if(c==="\\" && t.charAt(i+1)==="|"){ cur+="|"; i++; }
+    else if(c==="|"){ out.push(cur.trim()); cur=""; }
+    else cur+=c;
+  }
+  out.push(cur.trim());
+  return out;
+}
+function schTabella(testo){
+  var righe=[], testa=null;
+  String(testo==null?"":testo).split("\n").forEach(function(r){
+    var c=schCelle(r); if(!c) return;
+    if(c.every(function(x){ return /^:?-{2,}:?$/.test(x); })) return;   /* la riga di separazione */
+    if(!testa){ testa=c; return; }
+    righe.push(c);
+  });
+  return {testa:testa||[], righe:righe};
+}
+function schColonna(testa, nomi, def){
+  var i, k;
+  for(i=0;i<testa.length;i++){ var h=String(testa[i]).toLowerCase().replace(/[^a-zà-ÿ0-9°]+/g,""); for(k=0;k<nomi.length;k++){ if(h===nomi[k]) return i; } }
+  if(def>=0 && def<testa.length && /^(note|nota|fonte|fonti|annotazioni)$/.test(String(testa[def]).toLowerCase().replace(/[^a-zà-ÿ0-9°]+/g,""))) return -1;
+  return def;
+}
+function schCella(r, i){ return i>=0 && i<r.length ? r[i] : ""; }
+
+/* ---------- le sezioni ---------- */
+function schSezioni(scheda){
+  var o={}, ok=["info","convocazioni","organico","logistica","pasti","scaletta","mixerini","note","post_concerto"];
+  if(scheda && typeof scheda==="object") ok.forEach(function(k){ if(typeof scheda[k]==="string") o[k]=scheda[k]; });
+  return o;
+}
+var SCH_GIORNI=["domenica","lunedì","martedì","mercoledì","giovedì","venerdì","sabato"];
+function schInfo(sc, ev){
+  ev=ev||{};
+  var o={titolo:"", data:"", dataIso:"", giorno:"", ora:"", luogo:"", luogoBreve:"", citta:""}, extra="";
+  String(sc.info||"").split("\n").forEach(function(r){
+    var m=/^\s*([A-Za-zÀ-ÿ ]{2,20}):\s*(.+)$/.exec(r); if(!m) return;
+    var k=m[1].toLowerCase().trim(), v=m[2].trim();
+    if((k==="evento"||k==="titolo") && !o.titolo) o.titolo=schPulisci(v);
+    else if(k==="data" && !o.data){
+      var d=/(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(v);
+      if(d){ o.dataIso=d[3]+"-"+("0"+d[2]).slice(-2)+"-"+("0"+d[1]).slice(-2); o.data=("0"+d[1]).slice(-2)+"/"+("0"+d[2]).slice(-2)+"/"+d[3]; }
+      var g=/\(([a-zà-ÿ]+)\)/i.exec(v); if(g) extra=g[1].toLowerCase();
+    }
+    else if(k==="ora" && !o.ora){ var h=/(\d{1,2})[:.](\d{2})/.exec(v); if(h) o.ora=("0"+h[1]).slice(-2)+":"+h[2]; }
+    else if(k==="luogo" && !o.luogo) o.luogo=schPulisci(v);
+  });
+  if(!o.titolo) o.titolo=schPulisci(ev.titolo||"");
+  if(!o.luogo) o.luogo=schPulisci(ev.luogo||"");
+  if(!o.dataIso && /^\d{4}-\d{2}-\d{2}$/.test(ev.evDate||"")){ var e=ev.evDate.split("-"); o.dataIso=ev.evDate; o.data=e[2]+"/"+e[1]+"/"+e[0]; }
+  if(!o.ora && /^\d{1,2}[:.]\d{2}$/.test(ev.evTime||"")) o.ora=ev.evTime.replace(".",":");
+  if(o.dataIso){
+    var dt=new Date(o.dataIso+"T12:00:00Z");
+    o.giorno=extra||(isNaN(dt.getTime())?"":SCH_GIORNI[dt.getUTCDay()]);
+  }
+  var cap=/\b\d{5}\s+([A-Za-zÀ-ÿ' ]+?)\s*(?:\(|,|$)/.exec(o.luogo);
+  o.citta=cap?cap[1].trim():"";
+  o.luogoBreve=o.luogo.split(",")[0].trim();
+  return o;
+}
+
+function schScaletta(sc){
+  var t=schTabella(sc.scaletta), cn=schColonna(t.testa,["n°","n","num","numero"],0), ct=schColonna(t.testa,["titolo","brano"],1), cc=schColonna(t.testa,["chicanta","voce","cantante","chi"],-1);
+  var righe=[], brani=0, bis=0;
+  t.righe.forEach(function(r){
+    var num=schPulisci(schCella(r,cn)), tit=schChi(schCella(r,ct)), chi=schChi(schCella(r,cc));
+    if(!num && !tit) return;
+    var eBis=/^bis\b/i.test(num) || /\(\s*bis\s*\)/i.test(tit);
+    if(eBis){ bis++; righe.push({tipo:"bis", n:"BIS", titolo:tit.replace(/\s*\(\s*bis\s*\)/i,"").trim(), chi:chi}); }
+    else if(/^\d+$/.test(num)){ brani++; righe.push({tipo:"brano", n:num, titolo:tit, chi:chi}); }
+    else righe.push({tipo:"riga", testo:[num,tit].filter(Boolean).join(": ")});   /* Pausa, Intro, Cambio, parlati */
+  });
+  return {righe:righe, brani:brani, bis:bis};
+}
+function schConvocazioni(sc){
+  var t=schTabella(sc.convocazioni), co=schColonna(t.testa,["ora","orario"],0), cc=schColonna(t.testa,["cosa"],1), ch=schColonna(t.testa,["chi"],2), cd=schColonna(t.testa,["dove"],3);
+  var righe=[];
+  t.righe.forEach(function(r){
+    var o={ora:schPulisci(schCella(r,co)), cosa:schPulisci(schCella(r,cc)), chi:schPulisci(schCella(r,ch)), dove:schPulisci(schCella(r,cd))};
+    if(!o.ora && !o.cosa) return;
+    o.leggio=/leggio/i.test(o.cosa+" "+o.chi);
+    righe.push(o);
+  });
+  /* M-122: la convocazione a leggio c'è sempre; se la scheda non la dice, il foglio lo dice */
+  if(righe.length && !righe.some(function(r){ return r.leggio; })) righe.push({ora:"da chiarire", cosa:"Convocazione a leggio", chi:"", dove:"", leggio:true});
+  return righe;
+}
+function schRigheTesto(testo, conTel){
+  var tolte=0, out=[];
+  String(testo==null?"":testo).split("\n").forEach(function(r){
+    var m=schTogliMaschere(r); tolte+=m.tolte;
+    var p=schPulisci(m.testo.replace(/^\s*[-*•]\s+/,"")); if(p) out.push(p);
+  });
+  return {righe:out, tolte:tolte};
+}
+function schCibo(sc){
+  var r=schRigheTesto(sc.pasti).righe;
+  var orch=r.filter(function(x){ return /^(orchestra|band|musicist|cibo|cena|pranzo|pasti)/i.test(x); });
+  var scelte=orch.length?orch:r;
+  return scelte.length?scelte:["da chiarire"];
+}
+function schLogistica(sc){
+  var r=schRigheTesto(sc.logistica), out=[];
+  r.righe.forEach(function(x){
+    var m=/^([^:\d]{2,48}):\s+(.+)$/.exec(x);
+    out.push(m?{label:m[1].trim(), testo:m[2].trim()}:{label:"", testo:x});
+  });
+  return {voci:out, tolte:r.tolte};
+}
+function schContatti(sc){
+  return schLogistica(sc).voci.filter(function(v){ return /^(referente|contatt|luogo|teatro|comune|produzione|service|organizzazione|ufficio)/i.test(v.label); });
+}
+
+/* ---------- disegno ---------- */
+function schFont(doc, pt, bold, italic){
+  doc.setFont("helvetica", bold ? (italic?"bolditalic":"bold") : (italic?"italic":"normal"));
+  doc.setFontSize(pt); doc.setTextColor("#000000");
+}
+var SCH_MM_PT=0.3528;
+/* testo a capo in w mm; torna la y sotto l'ultima riga. dis===false: solo si misura */
+function schBlocco(doc, testo, x, y, w, pt, bold, dis, opz){
+  opz=opz||{};
+  var lh=pt*SCH_MM_PT*(opz.lh||1.22);
+  schFont(doc, pt, bold, opz.italic);
+  var righe=doc.splitTextToSize(String(testo==null?"":testo), w), i;
+  if(dis!==false){ if(opz.grigio) doc.setTextColor("#555555"); for(i=0;i<righe.length;i++) doc.text(righe[i], x, y+pt*SCH_MM_PT*0.82+i*lh); }
+  return y+righe.length*lh;
+}
+/* tabella con bordi. cfg = {x, y, col:[mm], testa:[..]|null, righe:[{c:[..], b, hl, fill, span, i}], al:["left"|"center"|"right"], pt, yMax, nuovaPagina:fn()→y, dis}
+   torna {y, pagine}; con dis===false misura soltanto (nessuna nuova pagina) */
+function schTab(doc, cfg){
+  var pt=cfg.pt, lh=pt*SCH_MM_PT*1.22, pad=Math.max(0.8, pt*0.105), px=1.6, y=cfg.y, pagine=1, dis=cfg.dis!==false;
+  var tot=cfg.col.reduce(function(a,b){ return a+b; },0);
+  var righe=(cfg.testa?[{c:cfg.testa, b:true, fill:"#e5e7eb", testa:true}]:[]).concat(cfg.righe);
+  righe.forEach(function(r){
+    var cols=r.span ? [tot] : cfg.col;
+    schFont(doc, pt, r.b||r.hl, r.i);
+    var linee=cols.map(function(w,k){ return doc.splitTextToSize(String(r.c[k]==null?"":r.c[k]), w-2*px); });
+    var n=Math.max.apply(null, linee.map(function(l){ return Math.max(1,l.length); }));
+    var h=n*lh+2*pad;
+    if(dis && y+h>cfg.yMax && cfg.nuovaPagina){
+      y=cfg.nuovaPagina(); pagine++;
+      if(cfg.testa && !r.testa){   /* la riga passa di pagina intera, con l'intestazione delle colonne */
+        var ht=lh+2*pad; schFont(doc, pt, true); doc.setDrawColor("#000000"); doc.setLineWidth(0.25); doc.setFillColor("#e5e7eb");
+        var xx=cfg.x; cfg.col.forEach(function(w,k){ doc.rect(xx,y,w,ht,"FD"); doc.text(String(cfg.testa[k]||""), xx+px, y+pad+pt*SCH_MM_PT*0.82); xx+=w; });
+        y+=ht; schFont(doc, pt, r.b||r.hl, r.i);
+      }
+    }
+    if(dis){
+      var x=cfg.x;
+      doc.setDrawColor("#000000"); doc.setLineWidth(r.hl?0.5:0.25);
+      cols.forEach(function(w,k){
+        if(r.fill){ doc.setFillColor(r.fill); doc.rect(x,y,w,h,"FD"); } else doc.rect(x,y,w,h,"S");
+        var al=(cfg.al&&cfg.al[k])||"left", tx=al==="center"?x+w/2:(al==="right"?x+w-px:x+px);
+        schFont(doc, pt, r.b||r.hl, r.i);
+        linee[k].forEach(function(t,j){ doc.text(t, tx, y+pad+pt*SCH_MM_PT*0.82+j*lh, al==="left"?undefined:{align:al}); });
+        x+=w;
+      });
+    }
+    y+=h;
+  });
+  return {y:y, pagine:pagine};
+}
+/* il corpo più grande (fino a ptMax) con cui la tabella sta in hMax mm; se nemmeno a ptMin ci sta, ptMin e `sta:false` */
+function schAdatta(doc, mk, hMax, ptMax, ptMin){
+  var pt;
+  for(pt=ptMax; pt>=ptMin-0.001; pt-=0.5){
+    var c=mk(pt); c.dis=false; var r=schTab(doc, c);
+    if(r.y-c.y<=hMax) return {pt:pt, sta:true};
+  }
+  return {pt:ptMin, sta:false};
+}
+function schPiede(doc, oraTesto, primo){
+  var n=doc.getNumberOfPages(), i;
+  for(i=primo||1;i<=n;i++){
+    doc.setPage(i);
+    var ps=doc.internal.pageSize, ph=ps.getHeight(), cx=ps.getWidth()>300 ? 105 : ps.getWidth()/2;
+    doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(107,114,128);
+    doc.text(oraTesto+" · "+(primo?i-primo+1:i)+" di "+(primo?n-primo+1:n), cx, ph-16.2, {align:"center"});
+  }
+  doc.setPage(n);
+}
+/* Cartellina A3 in un PDF solo: «1 di 2» piccolo nel margine basso del fronte (il disegno non si tocca), «2 di 2» sul retro con il resto del piede.
+   Regola: «N di M» su ogni pagina. */
+function schPiedeRetro(doc, oraTesto, tot){
+  var ps=doc.internal.pageSize;
+  doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(107,114,128);
+  doc.text(oraTesto+" · "+tot+" di "+tot, 105, ps.getHeight()-16.2, {align:"center"});
+}
+function schNumeroFronte(doc, totale){
+  doc.setPage(1);
+  var ps=doc.internal.pageSize;
+  doc.setFont("helvetica","normal"); doc.setFontSize(6.5); doc.setTextColor(107,114,128);
+  doc.text("1 di "+totale, ps.getWidth()/2, ps.getHeight()-5, {align:"center"});
+  doc.setPage(doc.getNumberOfPages());
+}
+function schIntestazione(doc, etichetta, info, oraAgg, x0, w){
+  var y=18;
+  schFont(doc, 9, true); doc.text(etichetta.toUpperCase(), x0, y+3);
+  if(oraAgg){ schFont(doc, 8.5, false); doc.text("aggiornato al "+oraAgg, x0+w, y+3, {align:"right"}); }
+  y=schBlocco(doc, info.titolo||"Evento", x0, y+6, w, 17, true);
+  var sotto=[[info.data, info.giorno].filter(Boolean).join(" "), info.luogoBreve||info.luogo].filter(Boolean).join(" · ");
+  if(sotto) y=schBlocco(doc, sotto, x0, y+1, w, 10.5, false);
+  doc.setDrawColor("#000000"); doc.setLineWidth(0.5); doc.line(x0, y+2.5, x0+w, y+2.5);
+  return y+6;
+}
+
+var SCH_X=16, SCH_W=178, SCH_YMAX=270;
+
+function schRigheScaletta(s){
+  return s.righe.map(function(r){
+    return r.tipo==="riga" ? {c:[r.testo], span:true, fill:"#eeeeee", i:true} : {c:[r.n, r.titolo, r.chi], b:r.tipo==="bis"};
+  });
+}
+function schScalettaFonico(doc, sc, ctx, info){
+  var s=schScaletta(sc);
+  if(!s.brani && !s.bis) throw new Error("scheda_vuota: scaletta");
+  var y=schIntestazione(doc, "Scaletta per il fonico", info, "", SCH_X, SCH_W);
+  var col=[14,112,52], righe=schRigheScaletta(s);
+  var mk=function(pt){ return {x:SCH_X, y:y, col:col, testa:["N°","Titolo","Chi canta"], righe:righe, al:["center","left","left"], pt:pt, yMax:SCH_YMAX}; };
+  var a=schAdatta(doc, mk, SCH_YMAX-y, 12, 6.5), avvisi=[];
+  var c=mk(a.pt); c.nuovaPagina=function(){ doc.addPage("a4","portrait"); return 20; };
+  schTab(doc, c);
+  if(!a.sta) avvisi.push("scaletta su più pagine: troppe righe per una facciata");
+  return {avvisi:avvisi, brani:s.brani};
+}
+function schCiboRiquadro(doc, x, y, w, righe, pt, dis){
+  var h0=y;
+  var yy=y+2.2; yy=schBlocco(doc, "CIBO DELL'ORCHESTRA", x+3, yy, w-6, pt*0.75, true, dis);
+  righe.forEach(function(r){ yy=schBlocco(doc, r, x+3, yy+0.6, w-6, pt, true, dis); });
+  yy+=2.2;
+  if(dis!==false){ doc.setDrawColor("#000000"); doc.setLineWidth(0.6); doc.rect(x, h0, w, yy-h0, "S"); }
+  return yy;
+}
+function schConvocazioniA4(doc, sc, ctx, info){
+  var r=schConvocazioni(sc);
+  if(!r.length) throw new Error("scheda_vuota: convocazioni");
+  var y=schIntestazione(doc, "Convocazioni e orari", info, ctx.ora.testo, SCH_X, SCH_W);
+  var righe=r.map(function(x){ return {c:[x.ora, x.cosa, x.chi, x.dove], hl:x.leggio}; });
+  var t=schTab(doc, {x:SCH_X, y:y, col:[28,72,44,34], testa:["Ora","Cosa","Chi","Dove"], righe:righe, pt:10, yMax:SCH_YMAX-30, nuovaPagina:function(){ doc.addPage("a4","portrait"); return 20; }});
+  var cibo=schCibo(sc), yy=t.y+7, h=schCiboRiquadro(doc, SCH_X, yy, SCH_W, cibo, 11, false)-yy;
+  if(yy+h>SCH_YMAX){ doc.addPage("a4","portrait"); yy=20; }
+  schCiboRiquadro(doc, SCH_X, yy, SCH_W, cibo, 11, true);
+  return {avvisi:[]};
+}
+function schLogisticaA4(doc, sc, ctx, info){
+  var l=schLogistica(sc);
+  if(!l.voci.length) throw new Error("scheda_vuota: logistica");
+  var y=schIntestazione(doc, "Logistica", info, "", SCH_X, SCH_W);
+  l.voci.forEach(function(v){
+    var wl=v.label?44:0, pt=10.5, hl=v.label?schBlocco(doc, v.label, SCH_X, y, wl-3, pt, true, false):y, ht=schBlocco(doc, v.testo, SCH_X+wl, y, SCH_W-wl, pt, false, false);
+    var h=Math.max(hl,ht)-y;
+    if(y+h>SCH_YMAX){ doc.addPage("a4","portrait"); y=20; }
+    if(v.label) schBlocco(doc, v.label, SCH_X, y, wl-3, pt, true);
+    schBlocco(doc, v.testo, SCH_X+wl, y, SCH_W-wl, pt, false);
+    y+=h+2.2;
+    doc.setDrawColor("#cccccc"); doc.setLineWidth(0.2); doc.line(SCH_X, y-1.1, SCH_X+SCH_W, y-1.1);
+  });
+  return {avvisi:[]};
+}
+
+/* retro dell'A3: metà sinistra = intestazione, Convocazioni e orari, Cibo, contatti in piccolo; metà destra = scaletta per il fonico (cartellina A3 v2, M-123) */
+function schCartellinaRetro(doc, sc, ctx, info){
+  var conv=schConvocazioni(sc), scal=schScaletta(sc), avvisi=[];
+  if(!conv.length && !scal.brani && !scal.bis) throw new Error("scheda_vuota: convocazioni e scaletta");
+  doc.addPage("a3","landscape");
+  var X0=20, W=175, XR=228, WR=176, YMAX=272;
+  /* sinistra: si prova da corpo 1 in giù finché sta; poi si disegna */
+  var cibo=schCibo(sc), cont=schContatti(sc);
+  var righeOrari=conv.map(function(x){
+    var cosa=x.cosa; if(x.chi && cosa.toLowerCase().indexOf(x.chi.toLowerCase())<0 && !/^(tutti|band|orchestra)$/i.test(x.chi)) cosa+=" — "+x.chi;
+    return {c:[x.ora, cosa], hl:x.leggio};
+  });
+  var sx=1, fatto=false, s;
+  function sinistra(k, dis){
+    var y=22;
+    y=schBlocco(doc, "CONCERTO", X0, y, W, 11*k, true, dis);
+    y=schBlocco(doc, (info.data||"").replace(/\//g,"."), X0, y+2, W, 42*k, true, dis, {lh:1.05});
+    if(info.giorno) y=schBlocco(doc, info.giorno, X0, y+1, W, 19*k, false, dis);
+    y=schBlocco(doc, info.titolo||"Evento", X0, y+7*k, W, 30*k, true, dis, {lh:1.1});
+    var sotto=info.luogoBreve||info.luogo; if(sotto) y=schBlocco(doc, sotto, X0, y+2, W, 14*k, false, dis);
+    if(dis!==false){ doc.setDrawColor("#000000"); doc.setLineWidth(0.6); doc.line(X0, y+4, X0+W, y+4); }
+    y+=9;
+    if(righeOrari.length){
+      y=schBlocco(doc, "CONVOCAZIONI E ORARI", X0, y, W, 10*k, true, dis);
+      if(dis!==false){ schFont(doc, 9*k, false); doc.text("aggiornato al "+ctx.ora.testo, X0+W, y-3.4*k, {align:"right"}); }
+      y=schTab(doc, {x:X0, y:y+1.5, col:[30*k+4, W-30*k-4], righe:righeOrari, pt:12*k, yMax:YMAX, dis:dis}).y+5;
+    }
+    y=schCiboRiquadro(doc, X0, y, W, cibo, 13*k, dis)+5;
+    if(cont.length){
+      y=schBlocco(doc, "CONTATTI", X0, y, W, 8*k, true, dis);
+      cont.forEach(function(v){ y=schBlocco(doc, (v.label?v.label+": ":"")+v.testo, X0, y+0.8, W, 8.5*k, false, dis); });
+    }
+    return y;
+  }
+  for(sx=1; sx>=0.55; sx-=0.05){ if(sinistra(sx, false)<=YMAX){ fatto=true; break; } }
+  if(!fatto) { sx=0.55; avvisi.push("copertina molto fitta: corpo ridotto"); }
+  s=Math.max(0.55, sx); sinistra(s, true);
+  /* destra: la scaletta per il fonico */
+  var y=18; y=schBlocco(doc, "Scaletta per il fonico", XR, y, WR, 13, true); y=schBlocco(doc, [info.titolo, info.data].filter(Boolean).join(" · "), XR, y+0.5, WR, 9, false)+3;
+  if(scal.brani||scal.bis){
+    var col=[12,100,64], righe=schRigheScaletta(scal);
+    var mk=function(pt){ return {x:XR, y:y, col:col, testa:["N°","Titolo","Chi canta"], righe:righe, al:["center","left","left"], pt:pt, yMax:YMAX}; };
+    var a=schAdatta(doc, mk, YMAX-y, 11, 6.5);
+    schTab(doc, mk(a.pt));
+    if(!a.sta) avvisi.push("scaletta troppo lunga per la facciata dell'A3");
+  } else schBlocco(doc, "da chiarire", XR, y, WR, 11, false);
+  doc.setDrawColor("#000000"); doc.setLineWidth(0.4);   /* tacche di piega al centro */
+  doc.line(210, 6, 210, 14); doc.line(210, 283, 210, 291);
+  return {avvisi:avvisi};
+}
+
+/* ---------- ingresso unico ----------
+   ctx = {J: costruttore jsPDF, ora: Date (di serie adesso), ev: {titolo,luogo,evDate,evTime} dal documento, conTelefoni: bool}
+   Torna {doc, nome, avvisi[], info, ora}. cartellina_a3: il doc con il fronte lo passa chi chiama (ctx.doc), qui si aggiunge il retro. */
+function schCostruisci(tipo, scheda, ctx){
+  if(schDocumentiValidi().indexOf(tipo)<0) throw new Error("documento non supportato: "+tipo);
+  var sc=schSezioni(scheda), avvisi=[], tolte=0;
+  var o=ctx.ora instanceof Date ? ctx.ora : new Date(); ctx=Object.assign({}, ctx, {ora:schOraRoma(o)});
+  if(!ctx.conTelefoni){   /* telefoni: in uscita erano già oscurati dal server; qui si tolgono le maschere («••• 4567») invece di stamparle */
+    Object.keys(sc).forEach(function(k){ var m=schTogliMaschere(sc[k]); if(k==="logistica") tolte+=m.tolte; sc[k]=m.testo; });   /* l'avviso conta solo dove i numeri servirebbero */
+  }
+  var info=schInfo(sc, ctx.ev);
+  var doc=ctx.doc || new ctx.J({orientation:"portrait", unit:"mm", format:"a4", compress:true}), r;
+  if(tipo==="scaletta_fonico") r=schScalettaFonico(doc, sc, ctx, info);
+  else if(tipo==="convocazioni_orari") r=schConvocazioniA4(doc, sc, ctx, info);
+  else if(tipo==="logistica") r=schLogisticaA4(doc, sc, ctx, info);
+  else r=schCartellinaRetro(doc, sc, ctx, info);
+  if(tipo==="cartellina_a3"){
+    var tot=doc.getNumberOfPages();
+    doc.setPage(tot);
+    schPiedeRetro(doc, ctx.ora.testo, tot);
+    schNumeroFronte(doc, tot);
+  } else schPiede(doc, ctx.ora.testo, 1);
+  if(tolte && (tipo==="logistica"||tipo==="cartellina_a3")) avvisi.push("numeri di telefono lasciati fuori ("+tolte+"): chiedili con con_telefoni");
+  r.avvisi.forEach(function(a){ avvisi.push(a); });
+  try{ doc.setProperties({title:SCH_TITOLI[tipo]+" — "+(info.titolo||"")}); }catch(e){}
+  return {doc:doc, nome:schNomeFile(tipo, info, ctx.ora), avvisi:avvisi, info:info, ora:ctx.ora};
+}
 
 DOC_EN["BACKDROP · ROSSO"]="BACKDROP · RED"; DOC_EN["BACKDROP · GRIGIO"]="BACKDROP · GREY"; DOC_EN["BACKDROP · BIANCO"]="BACKDROP · WHITE";   /* colore del fondale (18/11): il dizionario generato non lo conosce */
 var CAMPI_DOCUMENTO=["etichette","docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito","funzioniAutore"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · funzioniAutore (23/12/2026): la scelta dell'AUTORE sulle funzioni avanzate (solo i true, assente = tutte chiuse), la segue il link (PDF e liste); si scrive a ogni salvataggio, mai da chi guarda · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
@@ -43535,6 +43963,12 @@ function schedaCampiHtml(s){
       }).join("")+'</div></div>';
   }).join("")+'</div><button type="button" class="sc-add" data-sc="riga-add">'+esc(uiT("scheda.aggRiga"))+'</button>';
 }
+/* S4 (24/12/2026): piede «PDF» del pannello Scheda — i fogli della cartellina fatti dalla scheda (stesso disegno del modo rendering). Sta fuori dalla lista delle sezioni (che non ha bottoni di testo). */
+function schedaPdfHtml(s){
+  var pdfB=function(d,t){ return schedaBtn("pdf",t,"sc-ghost",' data-d="'+d+'"'+(s.pdfInCorso?" disabled":"")); };
+  return '<div class="sc-pdf"><div class="sc-pdf-h">'+esc(uiT("esporta.dallaScheda"))+' · PDF</div><div class="sc-pdfb">'+pdfB("scaletta_fonico",uiT("esporta.schedaScaletta"))+pdfB("convocazioni_orari",uiT("esporta.schedaConvocazioni"))+
+    pdfB("logistica",uiT("esporta.schedaLogistica"))+pdfB("cartellina_a3",uiT("esporta.schedaCartellina"))+'</div>'+(s.pdfMsg?'<div class="sc-av'+(s.pdfMsg.ko?" sc-err":"")+'" role="status">'+esc(s.pdfMsg.testo)+'</div>':'')+'</div>';
+}
 function schedaDisegna(){
   var ov=document.getElementById("schedaOv"); if(!ov||!SC) return;
   var s=SC, sola=schedaSola(), h="", testa="", corpo="", piede="";
@@ -43563,6 +43997,7 @@ function schedaDisegna(){
         '<div class="sc-sh"><button type="button" class="sc-nome" data-sc="apri" data-s="'+esc(z.sezione)+'" aria-expanded="'+(aperta?"true":"false")+'"><span class="sc-car" aria-hidden="true">▸</span><span class="sc-nm">'+esc(nm)+'</span>'+tag+'</button></div>'+
         (aperta?'<div class="sc-sc"><div class="sc-tools">'+(sola?"":schedaIco("mod",SCHEDA_ICO_MOD,uiT("scheda.modificaSez",{s:nm}),' data-s="'+esc(z.sezione)+'"'))+schedaIco("cron",SCHEDA_ICO_CRON,uiT("scheda.cronologia")+" · "+nm,' data-s="'+esc(z.sezione)+'"')+'</div><div class="sc-md">'+(vuota?'<p class="sc-vuota">'+esc(uiT("scheda.vuota"))+'</p>':schedaMdHtml(z.testo))+'</div></div>':'')+'</div>';
     }).join("");
+    if(!s.offline) corpo+=schedaPdfHtml(s);   /* S4: piede «PDF» con i fogli della cartellina */
   } else if(s.vista==="modifica"){
     var tab=s.tab, tabella=!!s.mod;
     if(s.conflitto){
@@ -43686,6 +44121,11 @@ function schedaGuscio(){
     else if(a==="rip"){ SC.chiedi="ripristina:"+b.getAttribute("data-r"); schedaDisegna(); }
     else if(a==="rip-no"){ SC.chiedi=null; schedaDisegna(); }
     else if(a==="rip-si") schedaRipristina(parseInt(b.getAttribute("data-r"),10));
+    else if(a==="pdf"){
+      var dd=b.getAttribute("data-d"); if(!dd||!window.__schedaCloud||SC.pdfInCorso) return;
+      SC.pdfInCorso=true; SC.pdfMsg={testo:uiT("esporta.schedaGenero"), ko:false}; schedaDisegna();
+      window.__schedaCloud.scarica(dd, function(t, ko){ if(!SC) return; SC.pdfMsg={testo:t, ko:ko}; SC.pdfInCorso=(t===uiT("esporta.schedaGenero")); schedaDisegna(); });
+    }
   });
   ov.addEventListener("input", function(e){
     if(!SC||!e.target) return;
@@ -56853,6 +57293,29 @@ function maybeAskStageSize(explicit){
   /* Ponte per la biglietteria: dall'editor si chiede SOLO se l'account è abilitato (per mostrare il pulsante); tutto il
      resto lo fa l'area /biglietteria/gestione/ (specifica area §2.5). Senza sessione non parte nessuna richiesta. */
   var BGL_RPC_AMMESSE=/^bgl_abilitato$/;
+  /* DALLA SCHEDA AI PDF (24/12/2026, S4): i quattro bottoni «PDF» del pannello Scheda. Legge la scheda del progetto salvato con la funzione dell'app (`scheda_leggi`: il proprietario vede i numeri interi),
+     poi costruisce il PDF con le stesse funzioni del modo rendering (schedaPdfCostruisci). Il pannello Scheda esiste solo con account e progetto salvato. */
+  var schedaInCorso=false;
+  window.__schedaCloud={
+    scarica:function(documento, esito){
+      var id=cloudCurrentId;
+      function di(t, ko){ try{ if(esito) esito(t, !!ko); }catch(_e){} }
+      if(schedaInCorso || !id) return;
+      schedaInCorso=true; di(uiT("esporta.schedaGenero"));
+      agenteRpc("scheda_leggi", {p_id:id}, function(d, e){
+        if(!d || d.ok!==true || !Array.isArray(d.sezioni)){ schedaInCorso=false; di(uiT("esporta.schedaErrore"), true); return; }
+        var sc={}; d.sezioni.forEach(function(z){ if(z && typeof z.sezione==="string") sc[z.sezione]=typeof z.testo==="string"?z.testo:""; });
+        schedaPdfCostruisci(documento, sc, {con_telefoni:true}).then(function(r){
+          r.doc.save(r.nome); toastDownloaded(r.nome);
+          di(uiT("esporta.schedaScaricato",{nome:r.nome})+(r.avvisi.length?" \u26a0 "+r.avvisi.join(" \u00b7 "):""));
+          try{ track("export",{format:"pdf-scheda-"+documento}); }catch(_e){}
+        }).catch(function(err){
+          var m=String(err&&err.message||err||"");
+          di(/^scheda_vuota/.test(m) ? uiT("esporta.schedaVuota") : uiT("esporta.schedaErrore"), true);
+        }).then(function(){ schedaInCorso=false; });
+      });
+    }
+  };
   window.__bglCloud = {
     rpc:function(fn, args){
       var nonAut={data:null, error:{code:"non_autenticato", message:"non_autenticato"}};
@@ -57718,6 +58181,31 @@ function maybeAskStageSize(explicit){
   });
 })();
 /* A6-01 (22/12/2026): ultima riga dell'ultimo blocco. Lo script «browser vecchi» in testa alla pagina la aspetta: se manca dopo il caricamento mostra l'avviso. */
+/* FOGLI DALLA SCHEDA EVENTO (24/12/2026, S4): UNA sola costruzione per il bottone del pannello Esporta (schedaPdfScarica) e per il modo rendering (schedaPdfRender).
+   Il PDF si costruisce da schCostruisci (src/scheda-pdf.js); per la cartellina A3 il fronte è la pagina «Palco» dell'editor a 1:auto su A3 orizzontale. Torna Promise {doc, nome, avvisi}. */
+function schedaPdfCostruisci(documento, scheda, opz){
+  opz=opz||{};
+  return loadJsPDF().then(function(){
+    var ctx={J:window.jspdf.jsPDF, ora:opz.ora?new Date(opz.ora):new Date(), conTelefoni:opz.con_telefoni===true,
+      ev:{titolo:state.titolo, luogo:state.luogo, evDate:state.evDate, evTime:state.evTime}};
+    if(documento!=="cartellina_a3") return schCostruisci(documento, scheda, ctx);
+    var q=opz.pdf||{}, header=(typeof q.intestazione==="string")?q.intestazione:"", sel=q.scala?String(q.scala):"auto";
+    var N=resolveScale("a3", sel, "landscape", cartHFor(header, "a3", "landscape"));
+    if(!N) throw new Error("il palco non entra nel foglio A3 orizzontale");
+    return pdfCostruisciDoc("a3", N, "landscape", header, "palco").then(function(r){
+      ctx.doc=r.doc;
+      var out=schCostruisci(documento, scheda, ctx);
+      if(pdfStageBox(N, "a3", "landscape", cartHFor(header, "a3", "landscape")).cropped) out.avvisi.push("stage plot: stampata solo la parte centrale che ci sta nel foglio");
+      return out;
+    });
+  });
+}
+function schedaPdfRender(documento, opz){
+  return schedaPdfCostruisci(documento, opz.scheda, opz).then(function(r){
+    var d=r.doc.output("datauristring");
+    return {ok:true, formato:"pdf", base64:d.slice(d.indexOf("base64,")+7), nome_file:r.nome, pagine:r.doc.internal.getNumberOfPages(), avvisi:r.avvisi};
+  });
+}
 /* ===== MODO RENDERING (24/12/2026, L2a del blocco «cartellina dal telefono») =====
    Con ?render=1 (vedi lo script in testa alla pagina) un Chromium headless apre /app/?render=1, passa un documento in memoria e
    ottiene lo stesso PNG o la stessa pagina «Palco» del PDF dell'editor: pngCostruisci e pdfCostruisciDoc sono le funzioni del bottone,
@@ -57745,14 +58233,16 @@ if(window.__RENDER===true){
       opz=opz||{};
       return Promise.resolve().then(function(){
         if(!doc||typeof doc!=="object") throw new Error("documento non valido");
-        if((opz.documento||"stageplot")!=="stageplot") throw new Error("documento non supportato: "+opz.documento);
-        var formato=opz.formato==="pdf"?"pdf":"png";
+        var docum=opz.documento||"stageplot";
+        if(docum!=="stageplot" && schDocumentiValidi().indexOf(docum)<0) throw new Error("documento non supportato: "+docum);
+        var formato=(opz.formato==="pdf"||docum!=="stageplot")?"pdf":"png";
         loadDoc(doc);
         scenaApri(opz.scena);
         if(opz.etichette==="persona"||opz.etichette==="entrambi") state.etichette=opz.etichette; else if(opz.etichette==="strumento") delete state.etichette;
         evento(opz.evento);
         render();   /* come l'editor dopo ogni apertura: il disegno dell'editor calcola cose (es. etichette spostate per non sovrapporsi) che l'export poi riusa */
         var avvisi=[];
+        if(docum!=="stageplot") return schedaPdfRender(docum, opz);   /* fogli dalla scheda evento (S4): stesso codice dei bottoni del pannello Esporta */
         if(formato==="png"){
           /* icons-pro.js (icone realistiche) arriva a richiesta: senza aspettarla il PNG uscirebbe col disegno generico (il PDF la aspetta già, buildPdfDoc) */
           return piediEsportaAttendi().then(function(){ return (typeof proEsportaAttendi==="function") ? proEsportaAttendi() : null; }).then(function(){ return new Promise(function(ok, ko){ pngCostruisci({latoMaxPx:opz.lato_max_px}, ok, ko); }); }).then(function(r){

@@ -87,7 +87,25 @@ export type EsitoLinkVivo = {
   link?: { codice?: unknown; scena?: unknown; creato_il?: unknown }[];
 };
 export type AzioneLinkVivo = "crea" | "leggi" | "revoca" | "rigenera";
-export type OpzioniRender = { id: string; scena?: number | string; formato: "png" | "pdf"; etichette?: "strumento" | "persona" | "entrambi" };
+export type DocumentoScheda = "scaletta_fonico" | "convocazioni_orari" | "logistica" | "cartellina_a3";
+/** tetto totale dei testi della scheda che si mandano al disegno (caratteri) */
+export const TETTO_SCHEDA_TOTALE = 150000;
+/** toglie i caratteri di controllo tranne a capo e tabulazione (filtro per codice, non per espressione regolare) */
+export function senzaControllo(t: string): string {
+  let o = "";
+  for (const c of t) {
+    const k = c.codePointAt(0)!;
+    if ((k <= 8) || k === 11 || k === 12 || (k >= 14 && k <= 31) || k === 127) continue;
+    o += c;
+  }
+  return o;
+}
+const DOCUMENTI_SCHEDA = ["scaletta_fonico", "convocazioni_orari", "logistica", "cartellina_a3"] as const;
+/** `documento` + `scheda` (sezione → testo, già letta dalla funzione con i permessi dell'account): S4, i fogli della cartellina dalla scheda evento */
+export type OpzioniRender = {
+  id: string; scena?: number | string; formato: "png" | "pdf"; etichette?: "strumento" | "persona" | "entrambi";
+  documento?: DocumentoScheda; scheda?: Record<string, string>; con_telefoni?: boolean;
+};
 /** tetto dell'anteprima inline (progetto § 3.2: ≤ 500 KB, lato lungo 1.200 px): in base64 sono ~667.000 caratteri */
 export const MAX_ANTEPRIMA_BYTE = 500 * 1024;
 const MAX_ANTEPRIMA_B64 = Math.ceil(MAX_ANTEPRIMA_BYTE / 3) * 4;
@@ -845,6 +863,44 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       eventi, altri: numero(r.altri) ?? 0, senza_data: { totale: numero(sd.totale) ?? 0, recenti },
     }));
   });
+  /** risposta comune di esporta_stageplot ed esporta_scheda: il Worker ha disegnato, qui si ricontrolla tutto (link, anteprima, tetti) */
+  const rispostaFile = (r: EsitoRender, nomeDef: string, extra: Record<string, unknown> = {}) => {
+    if (r?.ok !== true) {
+      if (r?.errore === "scena_non_trovata") return errore("Scene not found: use a number from 0 (see `scene` in leggi_progetto) or a scene id.");
+      if (r?.errore === "scena_non_valida") return errore("Invalid scene: a number from 0 to 19 or a scene id.");
+      if (r?.errore === "troppo_grande") return errore("The export is too large to be offered for download (25 MB maximum): try png, or a project with fewer elements.");
+      if (r?.errore === "render_fallito") return errore("The drawing failed: no file created. Try again shortly.");
+      if (r?.errore === "scheda_vuota") return errore("The event sheet does not have the data for this document yet (e.g. an empty setlist or no call times): fill that section first.");
+      return erroreRpc(r, segnali, "The drawing service is not available right now: try again shortly.", accesso);
+    }
+    const link = typeof r.link === "string" && r.link.startsWith(PREFISSO_LINK) ? r.link : "";
+    if (!link) {
+      deps.log?.("mcp: risposta del disegno senza link valido");
+      return errore("The drawing service is not available right now: try again shortly.");
+    }
+    const fmt = r.formato === "pdf" ? "pdf" : "png";
+    const nome = pulito(r.nome_file, 120) || nomeDef + "." + fmt;
+    const mimeFile = fmt === "pdf" ? "application/pdf" : "image/png";
+    const avvisi = Array.isArray(r.avvisi) ? r.avvisi.filter((a): a is string => typeof a === "string").slice(0, 5).map((a) => pulisciTesto(a, 200)) : [];
+    // anteprima: solo PNG o JPEG, base64 vero e sotto il tetto; altrimenti si offre il solo link (e lo si dice)
+    const b64 = typeof r.anteprima_b64 === "string" ? r.anteprima_b64 : "";
+    const mime = r.anteprima_mime === "image/jpeg" ? "image/jpeg" : r.anteprima_mime === "image/png" ? "image/png" : "";
+    const anteprimaOk = b64.length > 0 && b64.length <= MAX_ANTEPRIMA_B64 && mime !== "" && /^[A-Za-z0-9+/]+={0,2}$/.test(b64);
+    if (b64.length > 0 && !anteprimaOk) avvisi.push("preview not shown (too large or not valid): use the link");
+    const dati = compatta({
+      link, scade_il_roma: romaGMA(r.scade_il), nome_file: nome, formato: fmt,
+      larghezza_px: numero(r.larghezza_px), altezza_px: numero(r.altezza_px), generato_il_roma: romaGMA(r.generato_il),
+      avvisi: avvisi.length ? avvisi : undefined, ...extra,
+    });
+    return {
+      structuredContent: JSON.parse(JSON.stringify(dati)) as Record<string, unknown>,
+      content: [
+        { type: "text" as const, text: JSON.stringify(dati) },
+        ...(anteprimaOk ? [{ type: "image" as const, data: b64, mimeType: mime }] : []),
+        { type: "resource_link" as const, uri: link, name: nome, mimeType: mimeFile, description: "Private download link, valid for 60 minutes" },
+      ],
+    };
+  };
 
   server.registerTool("esporta_stageplot", {
     title: "Export a stage plot",
@@ -874,40 +930,56 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       deps.log?.("mcp: errore del servizio di disegno: " + (e instanceof Error ? e.name : "?"));
       return errore("The drawing service is not available right now: try again shortly.");
     }
-    if (r?.ok !== true) {
-      if (r?.errore === "scena_non_trovata") return errore("Scene not found: use a number from 0 (see `scene` in leggi_progetto) or a scene id.");
-      if (r?.errore === "scena_non_valida") return errore("Invalid scene: a number from 0 to 19 or a scene id.");
-      if (r?.errore === "troppo_grande") return errore("The export is too large to be offered for download (25 MB maximum): try png, or a project with fewer elements.");
-      if (r?.errore === "render_fallito") return errore("The drawing failed: no file created. Try again shortly.");
-      return erroreRpc(r, segnali, "The drawing service is not available right now: try again shortly.", accesso);
+    return rispostaFile(r, "stage-plot");
+  });
+
+  server.registerTool("esporta_scheda", {
+    title: "Export a sheet from the event sheet",
+    outputSchema: SCHEMI_USCITA.esporta_scheda,
+    description: `Builds a printable PDF from the event sheet (scheda evento) of a project ${dellAccount}, laid out like the sheets of the paper folder: ` +
+      "`documento` = scaletta_fonico (setlist for the sound engineer: A4, one page, table N° | Title | Who sings, encore marked; no notes, no sources), " +
+      "convocazioni_orari (call times and schedule: Ora | Cosa | Chi | Dove, call times \"a leggio\", plus a box with the orchestra's food; unclear items show as \"da chiarire\"), " +
+      "logistica (logistics, A4, without sources), cartellina_a3 (A3 sheet: front = the stage plot of the active scene or of `scena`; back = call times, food and small contacts | setlist for the sound engineer). " +
+      "Every sheet has the generation date and time and \"1 of N\" in the footer. Returns a private download link valid for 60 minutes: give the user the link; on a phone they open it and share the PDF. " +
+      "Phone numbers are left out unless `con_telefoni` is true (set it only when the user wants contacts with numbers, e.g. cartellina_a3 or logistica). " +
+      "A section with no data (e.g. an empty setlist) gives an error: fill it first with aggiorna_sezione. " +
+      "Answer keys: `link`, `scade_il_roma` (expires at, Rome time), `nome_file`, `formato`, `documento`, `generato_il_roma`, `avvisi` (warnings). " +
+      "Changes nothing in the project or the sheet: it only creates a temporary file that disappears by itself. Same limits as esporta_stageplot: 20 exports an hour, 100 a day.",
+    inputSchema: z.object({
+      id: idScheda,
+      documento: z.enum(DOCUMENTI_SCHEDA).describe("scaletta_fonico | convocazioni_orari | logistica | cartellina_a3"),
+      formato: z.enum(["pdf"]).optional().describe("pdf (the only format, default)"),
+      con_telefoni: z.boolean().optional().describe("true to print phone numbers (default false: left out)"),
+      scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)]).optional()
+        .describe("only for cartellina_a3: the scene drawn on the front (number counted from 0, or scene id); default: the active scene"),
+    }),
+    annotations: { title: "Export a sheet from the event sheet", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async ({ id, documento, con_telefoni, scena }) => {
+    if (!UUID.test(id)) return errore("Invalid id: use an id from elenco_progetti (uuid format).");
+    if (!deps.render) return errore("The drawing service is not available right now: try again shortly.");
+    const c = await chiamaScheda("leggi", { p_id: id.toLowerCase(), p_sezione: null, p_telefoni: con_telefoni === true });
+    if ("err" in c) return c.err;
+    if (c.r.ok !== true || !Array.isArray(c.r.sezioni)) return erroreScheda(c.r);
+    // il testo della scheda è un dato: si passa com'è al disegno (solo sezioni note, tetto 20.000 caratteri, senza caratteri di controllo)
+    const scheda: Record<string, string> = {};
+    for (const x of c.r.sezioni as Record<string, unknown>[]) {
+      if (typeof x?.sezione === "string" && /^[a-z_]{2,20}$/.test(x.sezione) && typeof x.testo === "string") {
+        scheda[x.sezione] = senzaControllo(x.testo).slice(0, 20000);
+      }
     }
-    const link = typeof r.link === "string" && r.link.startsWith(PREFISSO_LINK) ? r.link : "";
-    if (!link) {
-      deps.log?.("mcp: risposta del disegno senza link valido");
+    // tetto TOTALE sul testo che parte verso il Worker (le sezioni sono al massimo 9 × 20.000, ma non si fida di nessun database)
+    if (Object.values(scheda).reduce((a, v) => a + v.length, 0) > TETTO_SCHEDA_TOTALE) {
+      return errore("The event sheet is too large to be exported as a document (more than 150,000 characters in total): shorten the longest sections and try again.");
+    }
+    const credenziale = accesso.tipo === "chiave" ? accesso.chiave : accesso.token;
+    let r: EsitoRender;
+    try {
+      r = await deps.render(credenziale, { id: id.toLowerCase(), documento, formato: "pdf", scheda, ...(con_telefoni === true ? { con_telefoni: true } : {}), ...(documento === "cartellina_a3" && scena !== undefined ? { scena } : {}) });
+    } catch (e) {
+      deps.log?.("mcp: errore del servizio di disegno: " + (e instanceof Error ? e.name : "?"));
       return errore("The drawing service is not available right now: try again shortly.");
     }
-    const fmt = r.formato === "pdf" ? "pdf" : "png";
-    const nome = pulito(r.nome_file, 120) || "stage-plot." + fmt;
-    const mimeFile = fmt === "pdf" ? "application/pdf" : "image/png";
-    const avvisi = Array.isArray(r.avvisi) ? r.avvisi.filter((a): a is string => typeof a === "string").slice(0, 5).map((a) => pulisciTesto(a, 200)) : [];
-    // anteprima: solo PNG o JPEG, base64 vero e sotto il tetto; altrimenti si offre il solo link (e lo si dice)
-    const b64 = typeof r.anteprima_b64 === "string" ? r.anteprima_b64 : "";
-    const mime = r.anteprima_mime === "image/jpeg" ? "image/jpeg" : r.anteprima_mime === "image/png" ? "image/png" : "";
-    const anteprimaOk = b64.length > 0 && b64.length <= MAX_ANTEPRIMA_B64 && mime !== "" && /^[A-Za-z0-9+/]+={0,2}$/.test(b64);
-    if (b64.length > 0 && !anteprimaOk) avvisi.push("preview not shown (too large or not valid): use the link");
-    const dati = compatta({
-      link, scade_il_roma: romaGMA(r.scade_il), nome_file: nome, formato: fmt,
-      larghezza_px: numero(r.larghezza_px), altezza_px: numero(r.altezza_px), generato_il_roma: romaGMA(r.generato_il),
-      avvisi: avvisi.length ? avvisi : undefined,
-    });
-    return {
-      structuredContent: JSON.parse(JSON.stringify(dati)) as Record<string, unknown>,
-      content: [
-        { type: "text" as const, text: JSON.stringify(dati) },
-        ...(anteprimaOk ? [{ type: "image" as const, data: b64, mimeType: mime }] : []),
-        { type: "resource_link" as const, uri: link, name: nome, mimeType: mimeFile, description: "Private download link, valid for 60 minutes" },
-      ],
-    };
+    return rispostaFile(r, "scheda", { documento });
   });
 
   server.registerTool("link_vivo", {
