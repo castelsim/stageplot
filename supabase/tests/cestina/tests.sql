@@ -96,6 +96,37 @@ select pg_temp.chk((select updated_at = created_at from public.stageplot_project
 select pg_temp.chk(public.mcp_cestina_progetto(pg_temp.k('aa11'), :'pb') ->> 'errore' = 'modificato_nell_editor', 'bloccato senza updated_at mosso');
 select pg_temp.chk(public.mcp_cestina_progetto(pg_temp.k('aa11'), :'pl') ->> 'errore' = 'modificato_nell_editor', 'condiviso senza updated_at mosso');
 
+-- 4c. lavoro umano che NON muove updated_at: scheda scritta dall'app, reparti, contatti, richieste, biglietti, consulenza, Orchestre → `lavoro_nell_app`; il riempimento automatico no
+select public.mcp_crea_per('00000000-0000-0000-0000-00000000000a', 'Bozza riempita', pg_temp.doc()) ->> 'id' as pf \gset
+insert into public.stageplot_scheda_storico (project_id, fonte, tipo) values (:'pf', 'app', 'riempimento'), (:'pf', 'mcp', 'nota'), (:'pf', 'chiave', 'scrittura');
+select pg_temp.chk((select updated_at = created_at from public.stageplot_projects where id = :'pf'), 'premessa: la scheda non muove la riga del progetto');
+select pg_temp.chk((public.mcp_cestina_progetto(pg_temp.k('aa11'), :'pf') ->> 'ok')::boolean, 'riempimento automatico e scritture del connettore NON bloccano il Cestino');
+select public.mcp_crea_per('00000000-0000-0000-0000-00000000000a', 'Bozza scheda app', pg_temp.doc()) ->> 'id' as ps \gset
+insert into public.stageplot_scheda_storico (project_id, fonte, tipo) values (:'ps', 'app', 'riempimento'), (:'ps', 'app', 'scrittura');
+select pg_temp.chk(public.mcp_cestina_progetto(pg_temp.k('aa11'), :'ps') ->> 'errore' = 'lavoro_nell_app', 'scheda scritta dall''app');
+select public.mcp_crea_per('00000000-0000-0000-0000-00000000000a', 'Bozza ripristino app', pg_temp.doc()) ->> 'id' as pn \gset
+insert into public.stageplot_scheda_storico (project_id, fonte, tipo) values (:'pn', 'app', 'ripristino');
+select pg_temp.chk(public.mcp_cestina_progetto(pg_temp.k('aa11'), :'pn') ->> 'errore' = 'lavoro_nell_app', 'ripristino della scheda dall''app');
+select public.mcp_crea_per('00000000-0000-0000-0000-00000000000a', 'Bozza reparti', pg_temp.doc()) ->> 'id' as pd \gset
+insert into public.stageplot_dept_assign (project_id) values (:'pd');
+select pg_temp.chk(public.mcp_cestina_progetto(pg_temp.k('aa11'), :'pd') ->> 'errore' = 'lavoro_nell_app', 'reparti');
+select public.mcp_crea_per('00000000-0000-0000-0000-00000000000a', 'Bozza contatti', pg_temp.doc()) ->> 'id' as pt \gset
+insert into public.stageplot_item_contacts (project_id, item_id) values (:'pt', 'i1');
+select pg_temp.chk(public.mcp_cestina_progetto(pg_temp.k('aa11'), :'pt') ->> 'errore' = 'lavoro_nell_app', 'contatti');
+select public.mcp_crea_per('00000000-0000-0000-0000-00000000000a', 'Bozza richieste', pg_temp.doc()) ->> 'id' as pq2 \gset
+insert into public.sp_requests (project_id) values (:'pq2');
+select pg_temp.chk(public.mcp_cestina_progetto(pg_temp.k('aa11'), :'pq2') ->> 'errore' = 'lavoro_nell_app', 'richieste di setup');
+select public.mcp_crea_per('00000000-0000-0000-0000-00000000000a', 'Bozza biglietti', pg_temp.doc()) ->> 'id' as pg \gset
+insert into public.bgl_eventi (project_id) values (:'pg');
+select pg_temp.chk(public.mcp_cestina_progetto(pg_temp.k('aa11'), :'pg') ->> 'errore' = 'lavoro_nell_app', 'biglietteria');
+select public.mcp_crea_per('00000000-0000-0000-0000-00000000000a', 'Bozza consulenza due', pg_temp.doc()) ->> 'id' as pk \gset
+insert into public.consultation_requests (project_id) values (:'pk');
+select pg_temp.chk(public.mcp_cestina_progetto(pg_temp.k('aa11'), :'pk') ->> 'errore' = 'lavoro_nell_app', 'consulenza');
+select public.mcp_crea_per('00000000-0000-0000-0000-00000000000a', 'Bozza orchestre', pg_temp.doc()) ->> 'id' as po \gset
+insert into public.orc_stageplot_links (project_id) values (:'po');
+select pg_temp.chk(public.mcp_cestina_progetto(pg_temp.k('aa11'), :'po') ->> 'errore' = 'lavoro_nell_app', 'Orchestre');
+select pg_temp.chk((select count(*) from public.stageplot_projects where id in (:'ps', :'pn', :'pd', :'pt', :'pq2', :'pg', :'pk', :'po') and deleted_at is not null) = 0, 'nessuno degli otto cestinato');
+
 -- 5. le 24 ore: a 25 ore rifiutato (anche se intatto), a 23 ore va
 select public.mcp_crea_per('00000000-0000-0000-0000-00000000000a', 'Bozza vecchia', pg_temp.doc()) ->> 'id' as pv \gset
 select public.mcp_crea_per('00000000-0000-0000-0000-00000000000a', 'Bozza quasi', pg_temp.doc()) ->> 'id' as pq \gset

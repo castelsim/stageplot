@@ -1052,7 +1052,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     title: "Move a draft to the Trash",
     outputSchema: SCHEMI_USCITA.cestina_progetto,
     description: `Moves to the Trash a project ${dellAccount} that THIS connector created (crea_progetto) as a test or by mistake. It is NOT a delete: the project stays in the Trash of the stageplot.it editor ("Trash", restorable from there) and is never erased for good. ` +
-      "It works ONLY if ALL of these are true: the project was created through the connector (never one made in the editor); it was created in the last 24 hours; and it was never opened and saved in the editor (any edit, save, share link or lock made there makes it refuse). " +
+      "It works ONLY if ALL of these are true: the project was created through the connector (never one made in the editor); it was created in the last 24 hours; and it was never opened and saved in the editor (any edit, save, share link or lock made there, or work added in the app such as event-sheet text written by hand, contacts or tickets, makes it refuse). " +
       "Otherwise it refuses and says which condition failed: then only the user can move it to the Trash, from the editor. `id` = project id from crea_progetto or elenco_progetti. " +
       "Answer keys: `id`, `titolo` (title), `cestinato_il_roma` (moved at, Rome time), `gia_nel_cestino` (true if it was already in the Trash: nothing was changed), `nota` (note). Calling it again on the same project is safe. " +
       "Ask the user before using it, unless they asked for the cleanup: it removes the project from \"My projects\" and switches off its live link.",
@@ -1073,6 +1073,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       if (r?.errore === "creato_nell_editor") return errore("This project was not created by the connector (it was made in the editor): it can only be moved to the Trash from the stageplot.it app.");
       if (r?.errore === "oltre_24_ore") return errore("This project was created more than 24 hours ago: it can only be moved to the Trash from the stageplot.it app.");
       if (r?.errore === "modificato_nell_editor") return errore("This project was edited in the editor (or locked, or shared from it): it can only be trashed from the app.");
+      if (r?.errore === "lavoro_nell_app") return errore("Work was added to this project in the stageplot.it app (event sheet, contacts, requests, tickets or a consultation): it can only be moved to the Trash from the app.");
       if (r?.errore === "consulenza_attiva") return errore("This project has an active consultation request: it can only be moved to the Trash from the stageplot.it app.");
       return erroreRpc(r, segnali, "The Trash service is not available right now: try again shortly.", accesso);
     }

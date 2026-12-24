@@ -15,6 +15,8 @@
 --         Nessuno strumento MCP aggiorna la riga del progetto (la scheda e i link vivi stanno in tabelle proprie), quindi l'MCP non sporca la prova.
 --         Un'apertura in sola lettura, senza salvataggio, non lascia traccia sul server: è un limite noto (il progetto finisce comunque nel Cestino, recuperabile);
 --       · non bloccato (`is_locked`) e senza link di condivisione (`share_token`): sono scelte dell'utente nell'editor (altrimenti `modificato_nell_editor`);
+--       · senza lavoro umano fatto altrove sullo stesso progetto: scheda scritta dall'app (storico con fonte 'app' e tipo diverso da 'riempimento'), reparti e contatti,
+--         richieste di setup, biglietteria, consulenza, collegamenti di Orchestre (altrimenti `lavoro_nell_app`): non muovono `updated_at`;
 --       · senza una consulenza attiva (la guardia 0023 solleva 23503: `consulenza_attiva`).
 --     Idempotente: un progetto del connettore GIÀ nel Cestino risponde `ok` con `gia_nel_cestino: true` (il secondo tentativo non fallisce e non cambia nulla).
 --     MAI eliminazione definitiva: solo `deleted_at`. Il link di condivisione dell'editor e il link vivo (che filtrano `deleted_at`) smettono di mostrare il progetto.
@@ -119,6 +121,17 @@ begin
   -- mai toccato dall'editor: ogni update (trigger 0011) porta updated_at a now(); alla creazione i due istanti sono uguali
   if v_p.updated_at is distinct from v_p.created_at or v_p.is_locked is true or v_p.share_token is not null then
     return jsonb_build_object('ok', false, 'errore', 'modificato_nell_editor');
+  end if;
+  -- lavoro UMANO sul progetto che non passa dalla riga del progetto (nessun update, quindi `updated_at` non si muove): la scheda scritta dall'app, i contatti e i reparti,
+  -- le richieste di setup, i biglietti, la consulenza, i collegamenti di Orchestre. Il «riempimento» automatico della scheda all'apertura non conta (lo fa l'app da sola).
+  if exists (select 1 from public.stageplot_scheda_storico x where x.project_id = v_p.id and x.fonte = 'app' and x.tipo <> 'riempimento')
+     or exists (select 1 from public.stageplot_dept_assign x where x.project_id = v_p.id)
+     or exists (select 1 from public.stageplot_item_contacts x where x.project_id = v_p.id)
+     or exists (select 1 from public.sp_requests x where x.project_id = v_p.id)
+     or exists (select 1 from public.bgl_eventi x where x.project_id = v_p.id)
+     or exists (select 1 from public.consultation_requests x where x.project_id = v_p.id)
+     or exists (select 1 from public.orc_stageplot_links x where x.project_id = v_p.id) then
+    return jsonb_build_object('ok', false, 'errore', 'lavoro_nell_app');
   end if;
 
   begin

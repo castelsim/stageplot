@@ -36,4 +36,15 @@ muta token_senza_apri "v_a := public.mcp_utente_apri();
   return public.mcp_cestina_per"
 muta cestinato_dell_editor_visibile "if v_p.deleted_at is not null then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;
     return jsonb_build_object('ok', false, 'errore', 'creato_nell_editor');" "return jsonb_build_object('ok', false, 'errore', 'creato_nell_editor');"
+muta senza_for_update "where p.id = p_id and p.user_id = p_uid
+     for update;" "where p.id = p_id and p.user_id = p_uid;"
+muta senza_scheda_app "exists (select 1 from public.stageplot_scheda_storico x where x.project_id = v_p.id and x.fonte = 'app' and x.tipo <> 'riempimento')" "false"
+muta riempimento_conta "x.fonte = 'app' and x.tipo <> 'riempimento')" "x.fonte = 'app')"
+muta scheda_connettore_conta "x.fonte = 'app' and x.tipo <> 'riempimento')" "x.tipo <> 'riempimento')"
+muta senza_reparti "or exists (select 1 from public.stageplot_dept_assign x where x.project_id = v_p.id)" ""
+muta senza_contatti "or exists (select 1 from public.stageplot_item_contacts x where x.project_id = v_p.id)" ""
+muta senza_richieste "or exists (select 1 from public.sp_requests x where x.project_id = v_p.id)" ""
+muta senza_biglietti "or exists (select 1 from public.bgl_eventi x where x.project_id = v_p.id)" ""
+muta senza_consulenza_tabella "or exists (select 1 from public.consultation_requests x where x.project_id = v_p.id)" ""
+muta senza_orchestre "or exists (select 1 from public.orc_stageplot_links x where x.project_id = v_p.id)" ""
 exit $RESULT

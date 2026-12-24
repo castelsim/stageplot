@@ -52,6 +52,7 @@ Deno.test("Q7: ogni condizione non rispettata dà un errore chiaro che dice QUAL
     ["creato_nell_editor", "made in the editor"],
     ["oltre_24_ore", "more than 24 hours ago"],
     ["modificato_nell_editor", "edited in the editor"],
+    ["lavoro_nell_app", "Work was added"],
     ["consulenza_attiva", "active consultation"],
     ["non_trovato", "not found"],
     ["bloccato", "blocked"],

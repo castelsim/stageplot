@@ -142,7 +142,7 @@ run("O3 (1b): le 4 coppie ammesse sono ammesse SOLO con il verbo giusto: GET, PU
       // i parametri nell'indirizzo, o PostgREST non trova la funzione (404) prima ancora del cancello
 const ID = "p_id=00000000-0000-4000-8000-000000000000";
       const Q = { scheda_leggi: "?" + ID, scheda_cronologia: "?" + ID, scheda_aggiorna: "?" + ID + "&p_sezione=note&p_testo=x&p_versione=1", scheda_nota: "?" + ID + "&p_testo=x",
-        scheda_ripristina: "?" + ID + "&p_revisione=1", scheda_cerca: "?p_parole=xx", prossimi_eventi: "?p_dal=2026-12-24&p_al=2026-12-30" };
+        scheda_ripristina: "?" + ID + "&p_revisione=1", scheda_cerca: "?p_parole=xx", prossimi_eventi: "?p_dal=2026-12-24&p_al=2026-12-30", cestina_progetto: "?" + ID };
             const q = m === "GET" && /crea$/.test(perc) ? "?p_titolo=x&p_data=%7B%7D" : m === "GET" && /link_vivo$/.test(perc) ? "?p_id=00000000-0000-4000-8000-000000000000&p_azione=leggi" : m === "GET" && /(leggi|dati_render)$/.test(perc) && !/scheda/.test(perc) ? "?" + ID : m === "GET" && Q[perc.replace(/^rpc\/mcp_utente_/, "")] ? Q[perc.replace(/^rpc\/mcp_utente_/, "")] : "";
       const r = await api(tok, m, perc + q, { body: m === "GET" || m === "DELETE" ? undefined : {} });
       // GET arriva al database (le funzioni sono volatili): lì deve fermarlo il cancello. Gli altri verbi su una RPC li rifiuta già PostgREST (405) senza eseguire nulla.
@@ -165,7 +165,7 @@ const ID = "p_id=00000000-0000-4000-8000-000000000000";
 run("O3 (2): la lista degli ammessi nel database è ESATTAMENTE la lista fissa del test (14 voci, tutte POST /rpc/mcp_utente_*)", async () => {
   const r = await sql(`select to_json(sicurezza.oauth_ammessi());`);
   assert.deepEqual(r, AMMESSI);
-  for (const v of r) assert.match(v, /^POST \/rpc\/mcp_utente_(abilitato|crea|elenco|leggi|dati_render|render_conta|link_vivo|prossimi_eventi|scheda_(leggi|aggiorna|nota|cronologia|ripristina|cerca))$/);
+  for (const v of r) assert.match(v, /^POST \/rpc\/mcp_utente_(abilitato|crea|elenco|leggi|dati_render|render_conta|link_vivo|prossimi_eventi|cestina_progetto|scheda_(leggi|aggiorna|nota|cronologia|ripristina|cerca))$/);
 });
 
 run("O3 (3): catalogo — ogni tabella di public e realtime.messages ha `o3_oauth_nega` RESTRICTIVE, per ogni comando, per authenticated, con l'espressione esatta; il cancello è acceso", async () => {

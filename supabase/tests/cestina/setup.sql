@@ -26,3 +26,13 @@ begin
   return new;
 end $$;
 create trigger finta_guardia_t before update of deleted_at on public.stageplot_projects for each row execute function public.finta_guardia();
+
+-- tabelle con `project_id` dove sta il lavoro umano (colonne minime; in produzione sono quelle delle migrazioni 0016, 0017, 0034, 0072, 0002/0003, 0049)
+create table public.stageplot_scheda_storico (id bigint generated always as identity primary key, project_id uuid not null references public.stageplot_projects(id) on delete cascade,
+  fonte text not null check (fonte in ('app','chiave','mcp')), tipo text not null check (tipo in ('scrittura','nota','ripristino','riempimento')));
+create table public.stageplot_dept_assign (id uuid primary key default gen_random_uuid(), project_id uuid not null);
+create table public.stageplot_item_contacts (project_id uuid not null, item_id text not null, primary key (project_id, item_id));
+create table public.sp_requests (id uuid primary key default gen_random_uuid(), project_id uuid not null references public.stageplot_projects(id) on delete cascade);
+create table public.bgl_eventi (id uuid primary key default gen_random_uuid(), project_id uuid references public.stageplot_projects(id) on delete set null);
+create table public.consultation_requests (id uuid primary key default gen_random_uuid(), project_id uuid references public.stageplot_projects(id) on delete set null);
+create table public.orc_stageplot_links (id uuid primary key default gen_random_uuid(), project_id uuid not null);
