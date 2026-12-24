@@ -2393,11 +2393,6 @@
       <h2 style="flex:1;margin:0">Condividi progetto</h2>
       <span id="shareState" class="share-state">Non condiviso</span>
     </div>
-    <!-- elementi tenuti per backward compat JS -->
-    <div id="shareTabs" hidden style="display:none">
-      <button class="btn primary" id="shareTabLink">🔗 Link del progetto</button>
-      <button class="btn" id="shareTabPdf">📄 PDF in scala</button>
-    </div>
     <div id="shareLinkBox">
       <div id="shareIntro" style="display:flex;gap:14px;margin:12px 0 0;align-items:flex-start">
         <div id="shareMini" style="width:120px;height:84px;flex:0 0 auto;background:var(--surface-raised);border-radius:9px;overflow:hidden;display:flex;align-items:center;justify-content:center"></div>
@@ -39742,7 +39737,6 @@ function renderPmAccList(){
   var _mc=macchineAscolto(); if(_mc) s+='<div class="insp-row"><b>Macchine e aste</b><small>'+esc(macchineTesto(_mc))+'</small></div>';
   el.innerHTML=s;
 }
-var cabOpen=false;   /* legacy: pannello tolto */
 /* famiglia del cavo selezionato: serve al comando «Segmenta», che vale per tutte e tre */
 function cabSelFam(){
   if(selCab) return {fam:"cab", key:selCab, store:(state.cab&&state.cab.manual)};
@@ -43122,11 +43116,11 @@ function techAccordionOpen(which){
      non la riportava (il flag non si ripristina): solo un reload. I layer si escludono gia' da
      soli, quindi l'esclusivita' qui serve solo alle tre sezioni che NON sono corpo di un layer. */
   var mia=ACC_DEL_LAYER[layerAccOpen]||null;   /* la lista che il layer aperto sta mostrando: intoccabile */
-  auditOpen=cabOpen=elecOpen=false;            /* questi tre non sono mai il corpo di un layer */
+  auditOpen=elecOpen=false;                    /* queste non sono mai il corpo di un layer */
   if(mia!=="patch") patchOpen=false;
   if(mia!=="mon")   monOpen=false;
   if(mia!=="load")  loadOpen=false;
-  if(which==="audit")auditOpen=true; else if(which==="cab")cabOpen=true; else if(which==="elec")elecOpen=true;
+  if(which==="audit")auditOpen=true; else if(which==="elec")elecOpen=true;
   else if(which==="patch")patchOpen=true; else if(which==="mon")monOpen=true; else if(which==="load")loadOpen=true;
 }
 /* Maniglia di ridimensionamento della colonna destra (solo desktop). Trascina la cucitura canvas↔props:
@@ -46613,8 +46607,6 @@ function pdfNomeFileTesto(){
     document.getElementById("versName").value="";
   });
   document.getElementById("bHdrImport").addEventListener("click", function(){ document.getElementById("importJson").click(); });
-  document.getElementById("shareTabLink").addEventListener("click", function(){ openShare(); });
-  document.getElementById("shareTabPdf").addEventListener("click", function(){ closeShare(); document.getElementById("bPdf").click(); });
   document.getElementById("shareGoPdf").addEventListener("click", function(){ closeShare(); document.getElementById("bPdf").click(); });
   modal.addEventListener("click", function(e){ if(e.target===modal) closeShare(); });
   document.addEventListener("keydown", function(e){ if(!modal.hidden && e.key==="Escape") closeShare(); });
