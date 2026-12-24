@@ -204,7 +204,7 @@ Deno.test("token valido: tools/list mostra i 7 strumenti (O3: anche elenco e let
   const r = await gestisciMcp(post(lista, await token()), deps);
   assertEquals(r.status, 200);
   const nomi = (await leggi(r)).result.tools.map((t: { name: string }) => t.name).sort();
-  assertEquals(nomi, ["controlla_disposizione", "crea_progetto", "elenco_progetti", "esporta_stageplot", "leggi_progetto", "link_vivo", "tipi_elemento"]);
+  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "controlla_disposizione", "crea_progetto", "cronologia_scheda", "elenco_progetti", "esporta_stageplot", "leggi_progetto", "leggi_scheda", "link_vivo", "ripristina_scheda", "tipi_elemento"]);
   assertEquals(chiamate.chiave, 0);
 });
 Deno.test("crea_progetto con token utente: passa il TOKEN alla RPC (l'account lo decide il database); il corpo non può indicare un altro account", async () => {
@@ -361,7 +361,7 @@ Deno.test("la chiave spk_ resta com'era: 7 strumenti, nessuna verifica del token
   const r = await gestisciMcp(post(lista, chiave), deps);
   assertEquals(r.status, 200);
   const nomi = (await leggi(r)).result.tools.map((t: { name: string }) => t.name).sort();
-  assertEquals(nomi, ["controlla_disposizione", "crea_progetto", "elenco_progetti", "esporta_stageplot", "leggi_progetto", "link_vivo", "tipi_elemento"]);
+  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "controlla_disposizione", "crea_progetto", "cronologia_scheda", "elenco_progetti", "esporta_stageplot", "leggi_progetto", "leggi_scheda", "link_vivo", "ripristina_scheda", "tipi_elemento"]);
   assertEquals([chiamate.sessione, chiamate.abilitato], [0, 0]);
 });
 
@@ -398,10 +398,10 @@ Deno.test("ogni strumento ha title e annotazioni coerenti (readOnlyHint o destru
       assertEquals(a.title, t.title, t.name + ": annotations.title");
       if (a.readOnlyHint) assertEquals(a.destructiveHint, false, t.name + ": uno strumento di sola lettura non distrugge");
     }
-    // nessuno strumento cancella o sovrascrive un progetto; SOLO link_vivo (L2e) può spegnere per sempre un link (revoca, rigenera): lo dichiara con destructiveHint
+    // nessuno strumento cancella o sovrascrive un progetto o una scheda; SOLO link_vivo (L2e) può spegnere per sempre un link (revoca, rigenera): lo dichiara con destructiveHint
     assert(tools.every((t) => t.annotations?.destructiveHint === (t.name === "link_vivo")));
-    // crea_progetto e link_vivo scrivono (non sono di sola lettura); gli altri leggono soltanto
-    for (const t of tools) assertEquals(t.annotations?.readOnlyHint, t.name !== "crea_progetto" && t.name !== "link_vivo", t.name);
+    // crea_progetto, link_vivo e i tre strumenti che scrivono la scheda non sono di sola lettura; gli altri leggono soltanto
+    for (const t of tools) assertEquals(t.annotations?.readOnlyHint, !["crea_progetto", "link_vivo", "aggiorna_sezione", "aggiungi_nota", "ripristina_scheda"].includes(t.name), t.name);
   }
 });
 

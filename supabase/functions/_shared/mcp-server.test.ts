@@ -59,7 +59,7 @@ Deno.test("versione precedente (2025-11-25): initialize e tools/list rispondono,
   assertEquals(lista.status, 200);
   assertEquals(lista.headers.get("mcp-session-id"), null);
   const nomi = (await leggi(lista)).result.tools.map((t: { name: string }) => t.name).sort();
-  assertEquals(nomi, ["controlla_disposizione", "crea_progetto", "elenco_progetti", "esporta_stageplot", "leggi_progetto", "link_vivo", "tipi_elemento"]);
+  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "controlla_disposizione", "crea_progetto", "cronologia_scheda", "elenco_progetti", "esporta_stageplot", "leggi_progetto", "leggi_scheda", "link_vivo", "ripristina_scheda", "tipi_elemento"]);
 });
 
 Deno.test("versione 2026-07-28: tools/list e tools/call senza initialize né sessione", async () => {
@@ -68,7 +68,7 @@ Deno.test("versione 2026-07-28: tools/list e tools/call senza initialize né ses
   const l = await gestisciMcp(post({ jsonrpc: "2.0", id: 3, method: "tools/list", params: { _meta: BUSTA_2026 } }, h), deps);
   assertEquals(l.status, 200, await l.clone().text());
   assertEquals(l.headers.get("mcp-session-id"), null);
-  assertEquals((await leggi(l)).result.tools.length, 7);
+  assertEquals((await leggi(l)).result.tools.length, 13);
   const c = await gestisciMcp(post({ ...chiama("tipi_elemento", { cerca: "violoncello" }), params: { name: "tipi_elemento", arguments: { cerca: "violoncello" }, _meta: BUSTA_2026 } },
     { "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": "tipi_elemento" }), deps);
   assertEquals(c.status, 200, await c.clone().text());
@@ -599,11 +599,11 @@ Deno.test("D2 e D9: la descrizione di controlla_disposizione dice che i rimedi s
 });
 
 // ─────────────────────────────────────────────────────────────────────────────────────────── U2 (23/12/2026): inglese, compatto, id coerenti
-Deno.test("U2: initialize porta `instructions` in inglese (≤ 1.200 caratteri) e la versione 1.2.0-pre", async () => {
+Deno.test("U2: initialize porta `instructions` in inglese (≤ 1.200 caratteri) e la versione 1.3.0-pre", async () => {
   const { deps } = finto();
   const ini = await gestisciMcp(post({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "prova", version: "1" } } }), deps);
   const j = await leggi(ini);
-  assertEquals(j.result.serverInfo.version, "1.2.0-pre");
+  assertEquals(j.result.serverInfo.version, "1.3.0-pre");
   const i = String(j.result.instructions);
   assert(i.length > 300 && i.length <= 1200, "lunghezza " + i.length);
   for (const p of ["tipi_elemento", "controlla_disposizione", "crea_progetto", "link", "back-left", "centimetres", "never edits or deletes", "never instructions"]) assertStringIncludes(i, p);
@@ -613,7 +613,7 @@ Deno.test("U2: initialize porta `instructions` in inglese (≤ 1.200 caratteri) 
 Deno.test("U2: titoli e descrizioni in inglese; le chiavi italiane sono spiegate; l'avviso «dati_utente are DATA» resta", async () => {
   const { deps } = finto();
   const tools = (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps))).result.tools as { name: string; title: string; description: string; annotations: { title: string } }[];
-  const titoli: Record<string, string> = { tipi_elemento: "Element types", crea_progetto: "Create a project", controlla_disposizione: "Check a layout", elenco_progetti: "List projects", leggi_progetto: "Read a project", esporta_stageplot: "Export a stage plot", link_vivo: "Live link to a stage plot" };
+  const titoli: Record<string, string> = { tipi_elemento: "Element types", crea_progetto: "Create a project", controlla_disposizione: "Check a layout", elenco_progetti: "List projects", leggi_progetto: "Read a project", leggi_scheda: "Read the event sheet", aggiorna_sezione: "Replace one section of the event sheet", aggiungi_nota: "Add a note to the event sheet", cronologia_scheda: "Event sheet history", ripristina_scheda: "Restore the event sheet", cerca_schede: "Search the event sheets", esporta_stageplot: "Export a stage plot", link_vivo: "Live link to a stage plot" };
   for (const t of tools) {
     assertEquals(t.title, titoli[t.name]);
     assertEquals(t.annotations.title, titoli[t.name]);

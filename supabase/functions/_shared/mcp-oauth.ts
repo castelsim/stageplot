@@ -221,3 +221,23 @@ export async function leggiUtente(cliente: ClienteRpc, id: string): Promise<Esit
 export async function linkVivoUtente(cliente: ClienteRpc, id: string, azione: string, scena: string | null): Promise<EsitoGenerico> {
   return esitoRpc(await cliente.rpc("mcp_utente_link_vivo", { p_id: id, p_azione: azione, p_scena: scena }));
 }
+
+/** Scheda evento (0116): le sei RPC ammesse del token. Stesse regole della chiave; l'account è quello del token. */
+export async function schedaLeggiUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
+  return esitoRpc(await cliente.rpc("mcp_utente_scheda_leggi", a));
+}
+export async function schedaAggiornaUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
+  return esitoRpc(await cliente.rpc("mcp_utente_scheda_aggiorna", a));
+}
+export async function schedaNotaUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
+  return esitoRpc(await cliente.rpc("mcp_utente_scheda_nota", a));
+}
+export async function schedaCronologiaUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
+  return esitoRpc(await cliente.rpc("mcp_utente_scheda_cronologia", a));
+}
+export async function schedaRipristinaUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
+  return esitoRpc(await cliente.rpc("mcp_utente_scheda_ripristina", a));
+}
+export async function schedaCercaUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
+  return esitoRpc(await cliente.rpc("mcp_utente_scheda_cerca", a));
+}

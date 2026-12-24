@@ -13,8 +13,9 @@
 // migrazione 0104, O3): il cancello di PostgREST nega al token OAuth ogni tabella e ogni altra RPC. Perciò qui non c'è nessun `.from(tabella)`: un test lo vieta.
 // ORDINE DI RILASCIO: `db push` della 0104 PRIMA del deploy di questa funzione (le RPC devono esistere).
 import { createClient } from "jsr:@supabase/supabase-js@2.108.2";
-import { type EsitoElenco, type EsitoLeggi, type EsitoLinkVivo, type EsitoRender, type EsitoRpc, gestisciMcp } from "../_shared/mcp-server.ts";
-import { type ChiaveJwk, type ClienteRpc, creaProgettoUtente, elencoUtente, fornitoreJwks, leggiClientAmmessi, leggiUtente, linkVivoUtente, sessioneViva, utenteAbilitato, verificaTokenUtente } from "../_shared/mcp-oauth.ts";
+import { type EsitoElenco, type EsitoLeggi, type EsitoLinkVivo, type EsitoRender, type EsitoRpc, type EsitoScheda, gestisciMcp } from "../_shared/mcp-server.ts";
+import { type ChiaveJwk, type ClienteRpc, creaProgettoUtente, elencoUtente, fornitoreJwks, leggiClientAmmessi, leggiUtente, linkVivoUtente,
+  schedaAggiornaUtente, schedaCercaUtente, schedaCronologiaUtente, schedaLeggiUtente, schedaNotaUtente, schedaRipristinaUtente, sessioneViva, utenteAbilitato, verificaTokenUtente } from "../_shared/mcp-oauth.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -50,6 +51,12 @@ Deno.serve((req) =>
       elenco: async (token, cerca) => await elencoUtente(comeUtente(token), cerca) as EsitoElenco,
       leggi: async (token, id) => await leggiUtente(comeUtente(token), id) as EsitoLeggi,
       linkVivo: async (token, id, azione, scena) => await linkVivoUtente(comeUtente(token), id, azione, scena) as EsitoLinkVivo,
+      // scheda evento (0116): sei RPC `mcp_utente_scheda_*`, la prima volta come l'utente (mai la service role)
+      scheda: async (token, fn, a) => {
+        const c = comeUtente(token);
+        const f = { leggi: schedaLeggiUtente, aggiorna: schedaAggiornaUtente, nota: schedaNotaUtente, cronologia: schedaCronologiaUtente, ripristina: schedaRipristinaUtente, cerca: schedaCercaUtente }[fn];
+        return await f(c, a) as EsitoScheda;
+      },
     },
     creaProgetto: async (chiave, titolo, documento) => {
       const { data, error } = await db.rpc("mcp_crea_progetto", { p_chiave: chiave, p_titolo: titolo, p_data: documento });
@@ -72,6 +79,12 @@ Deno.serve((req) =>
       const { data, error } = await db.rpc("mcp_link_vivo", { p_chiave: chiave, p_id: id, p_azione: azione, p_scena: scena });
       if (error) throw new Error("rpc");
       return data as EsitoLinkVivo;
+    },
+    // scheda evento (0116): le sei RPC con la chiave `spk_…` (`mcp_scheda_*`), dal client con la sola chiave pubblica
+    scheda: async (chiave, fn, a) => {
+      const { data, error } = await db.rpc("mcp_scheda_" + fn, { p_chiave: chiave, ...a });
+      if (error) throw new Error("rpc");
+      return data as EsitoScheda;
     },
     // L2b: il disegno lo fa il Worker `mcp.stageplot.it` (Chromium headless). Si passa la STESSA credenziale del client (mai scritta in un log né in un errore);
     // il Worker la usa per leggere la scena con la RPC giusta. Nessun segreto nuovo qui. Tetto di attesa 40 s (il Worker ne dà 25 al browser).
