@@ -192,3 +192,27 @@ Deno.test("con il token utente le sei RPC passano da `utente.scheda` (token), ma
     assertStringIncludes(k.d.errore, "not available");
   }
 });
+
+Deno.test("Organico (0117): le descrizioni dicono dove leggere «chi suona»; la sezione passa a leggi_scheda e aggiorna_sezione come qualunque altra; i nove blocchi escono tutti", async () => {
+  const { deps } = ambiente({ ok: true });
+  const r = await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps);
+  const tools = (await leggi(r)).result.tools as { name: string; description: string }[];
+  const d = (n: string) => tools.find((t) => t.name === n)!.description;
+  for (const n of ["leggi_scheda", "aggiorna_sezione"]) assertStringIncludes(d(n), "organico");
+  assertStringIncludes(d("leggi_scheda"), "who plays");
+  assertStringIncludes(d("leggi_scheda"), "all nine");
+  assertStringIncludes(d("aggiorna_sezione"), "| Ruolo | Nome | Note |");
+  const nove = ["info", "convocazioni", "organico", "logistica", "pasti", "scaletta", "mixerini", "note", "post_concerto"].map((x, i) => ({ sezione: x, nome: x, versione: 1, testo: x === "organico" ? "| Ruolo | Nome | Note |\n|---|---|---|\n| Tastiera | Persona A | |" : "" + i }));
+  const a = ambiente({ ok: true, id: ID, revisione: 1, sezioni: nove });
+  const c = esito((await usa(a.deps, "leggi_scheda", { id: ID })).j);
+  assertEquals(c.d.sezioni.length, 9);
+  assertEquals(c.d.sezioni[2].dati_utente.testo, "| Ruolo | Nome | Note |\n|---|---|---|\n| Tastiera | Persona A | |");
+  const k = ambiente({ ok: true, sezione: "organico", versione: 2, revisione: 2 });
+  const w = esito((await usa(k.deps, "aggiorna_sezione", { id: ID, sezione: "Organico", testo: "| Ruolo | Nome | Note |\n|---|---|---|", versione: 1 })).j);
+  assertEquals([w.errore, w.d.sezione], [false, "organico"]);
+  assertEquals(k.viste[0].args.p_sezione, "Organico");
+  const f = ambiente({ ok: false, errore: "forma_non_valida", elenco: ["riga 1: intestazione attesa «| Ruolo | Nome | Note |»"], formato: "| Ruolo | Nome | Note |\n|---|---|---|" });
+  const e = esito((await usa(f.deps, "aggiorna_sezione", { id: ID, sezione: "organico", testo: "x", versione: 1 })).j);
+  assertEquals(e.errore, true);
+  assertStringIncludes(JSON.stringify(e.d.dettagli), "Ruolo | Nome | Note");
+});
