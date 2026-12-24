@@ -12,13 +12,24 @@
      generato in locale (vendor/qrcode.min.js): nessun dominio esterno in img-src.
      frame-ancestors/sandbox non valgono via meta: clickjacking coperto dal frame-buster sotto. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://vsodplqkuvnsdiikvmjb.supabase.co wss://vsodplqkuvnsdiikvmjb.supabase.co; font-src 'self' data:; object-src 'none'; frame-src 'self' blob:; base-uri 'self'; form-action 'self'">
+<script>/* MODO RENDERING (24/12/2026, lotto L2a del blocco «cartellina dal telefono»): con ?render=1 un Chromium headless apre l'app SENZA login, SENZA salvare e SENZA rete verso altri siti, per disegnare PNG/PDF identici a quelli dell'editor (window.__stageplotRender, in fondo ad app.js). Questo blocco gira PRIMA di tutto il resto: storage in memoria (nessuna lettura né scrittura vera), Supabase che non nasce, niente avvisi. Senza ?render=1 non fa niente. */
+(function(){
+  var r=false; try{ r=/[?&]render=1(&|$)/.test(location.search); }catch(e){}
+  if(!r) return;
+  window.__RENDER=true;
+  function mem(seed){ var d=Object.create(null); if(seed) for(var k in seed) d[k]=seed[k]; return { getItem:function(k){ return (k in d)?d[k]:null; }, setItem:function(k,v){ d[k]=String(v); }, removeItem:function(k){ delete d[k]; }, clear:function(){ d=Object.create(null); }, key:function(i){ return Object.keys(d)[i]||null; }, get length(){ return Object.keys(d).length; } }; }
+  try{ Object.defineProperty(window,"localStorage",{value:mem({sp_onboarded:"1",sp_welcome:"1"}),configurable:true}); }catch(e){}   /* benvenuto e suggerimenti «già visti»: in memoria, mai su disco */
+  try{ Object.defineProperty(window,"sessionStorage",{value:mem(),configurable:true}); }catch(e){}
+  try{ Object.defineProperty(window,"supabase",{get:function(){ return undefined; },set:function(){},configurable:true}); }catch(e){}   /* vendor/supabase.min.js può caricarsi, ma window.supabase resta vuoto: ogni punto dell'app che lo cerca fa la strada «CDN non caricato» */
+  try{ document.documentElement.setAttribute("data-render","1"); }catch(e){}
+})();</script>
 <script>/* anti-clickjacking: incorniciata da un ALTRO sito, la pagina si nasconde e prova a uscire. Si nasconde PRIMA di provare a uscire: in Chrome l'uscita bloccata lancia (provato l'11/09), ma un browser che la rifiutasse in silenzio lascerebbe la pagina cliccabile, e nascondersi prima non costa niente. frame-ancestors dentro un <meta> il browser lo ignora, e GitHub Pages non manda header: questa è l'unica difesa. Stessa logica di /orchestre/src/frame.js. */try{if(window.self!==window.top){var _so=false;try{_so=window.top.location.origin===window.location.origin;}catch(_e){}if(!_so){document.documentElement.style.visibility="hidden";document.addEventListener("DOMContentLoaded",function(){var p=document.createElement("p");p.style.cssText="visibility:visible;font:16px/1.5 system-ui,sans-serif;padding:24px;max-width:34em";p.textContent="stageplot.it non si apre dentro la pagina di un altro sito. ";var a=document.createElement("a");a.href=window.location.href;a.target="_top";a.rel="noopener";a.textContent="Aprila da sola";p.appendChild(a);document.body.replaceChildren(p);});try{window.top.location.replace(window.location.href);}catch(_e){}}}}catch(_e){}</script>
 <script>/* SEO (audit SEO-02): un progetto condiviso via ?view= è un link con token e non va indicizzato/archiviato. Additivo: non tocca la logica di condivisione, aggiunge solo un meta robots noindex quando è presente il token. */try{if(/[?&]view=/.test(location.search)){var _r=document.createElement("meta");_r.name="robots";_r.content="noindex,nofollow,noarchive";document.head.appendChild(_r);/* 10/11: finché app.js scarica (1-2 s sul sito) si vedeva l'editor vuoto con «Senza titolo» e «Accedi», come se chi apre il link fosse uscito. Si copre da subito; mostraAttesa (app.js) toglie la classe quando mette il suo cartello. */var _s=document.createElement("style");_s.textContent='html.view-attesa body>*{visibility:hidden!important}html.view-attesa body::before{content:"Sto aprendo il progetto…";position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:340;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg,#f8fafc);color:var(--text,#0f172a);font:700 17px system-ui,sans-serif;visibility:visible}';/* 13/12: NON in head. Il PDF e gli SVG di stampa leggono il CSS con document.querySelector("style"): questo stile, scritto prima del foglio principale, diventava il primo e dal link il palco usciva nero. In coda a <html> resta dopo tutto il resto. */document.documentElement.appendChild(_s);document.documentElement.classList.add("view-attesa");}}catch(e){}</script>
 <script data-browser-vecchi>/* A6-01 (22/12/2026): se app.js non parte (browser troppo vecchio che non ne interpreta la sintassi, connessione caduta, file non arrivato) la pagina restava una barra muda e il box «Scrivici», che vive dentro app.js, non si raggiungeva. Questo script è volutamente ES5 puro (test «A6-11» lo fa controllare al parser): deve girare anche sui browser che non capiscono il resto. L'app imposta window.__appPronta come ultima riga. Se dopo il caricamento manca, o se app.js dà errore di sintassi o non arriva, compare una banda in italiano e in inglese; se poi l'app parte lo stesso (rete lenta) la banda sparisce da sola. In ?view= la banda sta sotto <html>, fuori dal body nascosto dalla schermata d'attesa. */
 (function(){
   var banda=null, pronta=false;
   function mostra(){
-    if(banda||pronta) return;
+    if(banda||pronta||window.__RENDER===true) return;
     try{
       var d=document, b=d.createElement("div");
       b.setAttribute("role","alert"); b.setAttribute("id","avvisoBrowserVecchio");
@@ -78,12 +89,13 @@
   var last=0;
   function notify(kind, msg){
     try{ console.error("[stageplot]", kind, msg); }catch(e){}
+    if(window.__RENDER===true) return;   /* modo rendering: nessun avviso a video */
     var now=Date.now(); if(now-last<8000) return; last=now;   /* max 1 avviso ogni 8s */
     try{ if(window.__toast) window.__toast("Si è verificato un problema imprevisto. Il tuo lavoro non è andato perso; se qualcosa non risponde, ricarica la pagina.", true); }catch(e){}
   }
   /* Contatore anonimo (22/12/2026, A5-01): solo il TIPO, mai il testo. window.erroreConta nasce più in basso (accanto a usoConta):
      un errore che arriva prima si accoda in __erroriPrima e parte appena la funzione esiste. */
-  function conta(tipo){ try{ if(window.erroreConta) window.erroreConta(tipo); else (window.__erroriPrima=window.__erroriPrima||[]).push(tipo); }catch(_e){} }
+  function conta(tipo){ try{ if(window.__RENDER===true) return; if(window.erroreConta) window.erroreConta(tipo); else (window.__erroriPrima=window.__erroriPrima||[]).push(tipo); }catch(_e){} }
   window.addEventListener("error", function(e){
     if(!e||!e.message||e.message==="Script error.") return;                              /* cross-origin opaco */
     var t=e.target; if(t&&(t.tagName==="IMG"||t.tagName==="SCRIPT"||t.tagName==="LINK")) return;  /* risorsa non caricata: non blocca l'app */
@@ -5347,6 +5359,9 @@ button.wl-skip{background:none;border:0;padding-left:0;padding-right:0}   /* era
 .etich-sec .di-seg button{padding:5px 3px;font-size:12px}
 .etich-nota{font-size:12px;line-height:1.35;color:var(--text-2);margin:5px 0 0}
 .etich-orc{width:100%;margin-top:6px;height:30px;font-size:12px;padding:0 8px}
+
+/* MODO RENDERING (?render=1, L2a 24/12/2026): nessuna finestra, scheda o avviso sopra il disegno. */
+html[data-render] .modal, html[data-render] .wl-card, html[data-render] #fbBox, html[data-render] #updToast, html[data-render] #avvisoBrowserVecchio, html[data-render] .toast{ display:none!important; }
 </style>
 <!-- Libreria icone SVG (~1,7 MB) estratta dal monolite e caricata ASYNC per l'LCP: non blocca il primo render; popola LIB_ICONS e fa re-render quando arriva -->
 <script async src="/icons.js"></script>
@@ -8400,7 +8415,7 @@ button.wl-skip{background:none;border:0;padding-left:0;padding-right:0}   /* era
    aggiornamento in background a ogni visita online). Dopo il load per non pesare
    sull'avvio; il catch vuoto è voluto: la registrazione è best-effort, senza SW
    l'app funziona come prima. */
-if ("serviceWorker" in navigator) {
+if ("serviceWorker" in navigator && window.__RENDER!==true) {
   addEventListener("load", function () {
     navigator.serviceWorker.register("/sw.js").catch(function () {});
   });
