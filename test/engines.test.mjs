@@ -7503,7 +7503,7 @@ t("anteprima grande: blocca resta nella finestra, misura fissa", () => {
 });
 t("elenco progetti: miniature leggere, sicure, e anteprima grande", () => {
   const f = appjs.slice(appjs.indexOf("function loadProjects(){"), appjs.indexOf("function openProject(id,"));
-  ok(/select\("id,title,updated_at,share_token,is_locked(,ev0:data->variants->0->state->>evDate,evF:data->>evDate)?(,luogoDoc:data->variants->0->state->>luogo)?"\)/.test(f) && !/thumbnail/.test(f), "la lista resta leggera: niente immagini nella query dell'elenco");
+  ok(/select\("id,title,updated_at,share_token,is_locked(,ev0:data->variants->0->state->>evDate,evF:data->>evDate)?"\)/.test(f) && !/thumbnail/.test(f), "la lista resta leggera: niente immagini nella query dell'elenco");
   const g = appjs.slice(appjs.indexOf("var miniature={}, miniatureInCorso=false;"), appjs.indexOf("try{ window.__cloudAnteprima="));
   ok(/mancano\.slice\(i,i\+6\)/.test(g) && /select\("id,thumbnail"\)\.in\("id"/.test(g), "le miniature arrivano dopo, a gruppi di 6");
   ok(/!modalOpen\(\)/.test(g), "e solo a finestra aperta");
@@ -28954,6 +28954,11 @@ t("uscita: ogni chiave che l'app scrive nel browser è classificata (cancella o 
   const orfane = [...scritte].filter((s) => { const [area, k] = s.split(":");
     return !(area === "local" ? tieniL[k] : tieniS[k]) && !A.uscitaChiaveDaCancellare(k, area); });
   eq(orfane, [], "chiavi scritte dall'app ma assenti dalla tabella dell'uscita");
+  /* chiavi DINAMICHE (setItem(funzione(...), …)): si prova la funzione con un id finto e la chiave risultante deve essere classificata per prefisso */
+  const dinamiche = [...src.matchAll(/(local|session)Storage\.setItem\(\s*([A-Za-z_$][\w$]*)\(/g)];
+  ok(dinamiche.some((m) => m[2] === "schedaCopiaChiave"), "l'inventario vede la chiave dinamica della scheda");
+  dinamiche.forEach((m) => { const f = A[m[2]]; ok(typeof f === "function", m[2] + " è una funzione dell'app");
+    const k = f("id-finto-1"); ok((m[1] === "local" ? tieniL[k] : tieniS[k]) || A.uscitaChiaveDaCancellare(k, m[1]), "chiave dinamica non classificata: " + k); });
   ok(scritte.size >= 15, "l'inventario trova le chiavi (" + scritte.size + ")");
   /* le chiavi scritte con una costante */
   ["stageplot_v1", "stageplot_v1_cloudid", "stageplot_v1_cloudrev", "stageplot_v1_venue", "stageplot_v1_venue.abc_123", "stageplot_versions",
@@ -38411,7 +38416,7 @@ t("Filtro per data (17/12): «oggi» è la data LOCALE, in qualunque fuso del pr
   });
 });
 t("Filtro per data (17/12): l'elenco legge la data con i due percorsi JSON, mostra le pillole e «Evento …» nella riga", () => {
-  ok(/select\("id,title,updated_at,share_token,is_locked,ev0:data->variants->0->state->>evDate,evF:data->>evDate(,luogoDoc:data->variants->0->state->>luogo)?"\)/.test(appjs), "loadProjects seleziona ev0 ed evF (e, dal 24/12, il luogo del documento)");
+  ok(/select\("id,title,updated_at,share_token,is_locked,ev0:data->variants->0->state->>evDate,evF:data->>evDate"\)/.test(appjs), "loadProjects seleziona ev0 ed evF");
   const f = appjs.slice(appjs.indexOf("function filtriHtml"), appjs.indexOf("function filtriHtml") + 1400);
   ["prossimi", "passati", "senzadata"].forEach((k) => ok(f.includes('chip("' + k + '"'), "pillola " + k));
   ok(f.indexOf('chip("prossimi"') < f.indexOf('chip("passati"') && f.indexOf('chip("passati"') < f.indexOf('chip("senzadata"') && f.indexOf('chip("senzadata"') < f.indexOf('chip("prove"'), "ordine Tutti · Prossimi · Passati · Senza data · Prove");
@@ -52962,15 +52967,36 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     eq(A.schedaSolaLettura(false, true, false), false, "non bloccato: si scrive");
     eq(A.schedaSolaLettura(false, false), true, "fuori rete: sola lettura");
   });
-  t("S3 scheda · «I tuoi progetti»: data e luogo dalla scheda, uguali = una volta, diverse = discordi (mai scegliere)", () => {
-    eq(A.schedaEventoRiga({ ev0: "2026-12-27", evS: "2026-12-27", luogoS: "Sala Prova", luogoDoc: "Teatro" }), { data: "2026-12-27", discordi: null, luogo: "Sala Prova", ora: "" }, "uguali + luogo della scheda");
-    eq(A.schedaEventoRiga({ evS: "2026-12-28", luogoDoc: "Teatro" }), { data: "2026-12-28", discordi: null, luogo: "Teatro", ora: "" }, "solo scheda; luogo del documento se la scheda non lo dice");
-    eq(A.schedaEventoRiga({ ev0: "2026-12-27", evS: "2026-12-28" }), { data: "", discordi: { documento: "2026-12-27", scheda: "2026-12-28" }, luogo: "", ora: "" }, "discordi");
-    eq(A.schedaEventoRiga({ ev0: "2026-12-27" }).data, "2026-12-27", "solo documento");
-    eq(A.schedaEventoRiga({ evS: "2026-02-30" }).data, "", "data della scheda non vera = nessuna");
+  t("S3 scheda · «I tuoi progetti»: data, ora e luogo arrivano dal server (regola 0119/0121) e si mostrano così come sono, senza ricalcolarli", () => {
+    eq(A.schedaEventoRiga({ evSrv: { data: "2026-06-06", ora: "21:00", luogo: "Sala Due" }, ev0: "2026-01-01" }), { data: "2026-06-06", discordi: null, luogo: "Sala Due", ora: "21:00" }, "vale il server, non la prima alternativa (ev0)");
+    eq(A.schedaEventoRiga({ evSrv: { date_discordi: { documento: "2026-12-27", scheda: "2026-12-28" }, luogo: "Teatro" }, ev0: "2026-12-27" }),
+      { data: "", discordi: { documento: "2026-12-27", scheda: "2026-12-28" }, luogo: "Teatro", ora: "" }, "discordi come arrivano: mai scegliere");
+    eq(A.schedaEventoRiga({ evSrv: {}, ev0: "2026-01-01" }).data, "", "il server ha risposto e non c'è data: la prima alternativa non si spaccia per data");
+    eq(A.schedaEventoRiga({ evSrv: { data: "2026-02-30" } }).data, "", "data non vera = nessuna");
+    eq(A.schedaEventoRiga({ ev0: "2026-12-27" }), { data: "2026-12-27", discordi: null, luogo: "", ora: "" }, "senza risposta del server: data del documento come prima");
     eq(A.schedaEventoRiga(null).data, "", "nessun progetto");
-    eq(A.progettoDataEvento({ evS: "2026-12-28" }), "2026-12-28", "per i filtri: la scheda vale se il documento non ha data");
-    eq(A.progettoDataEvento({ ev0: "2026-12-27", evS: "2026-12-28" }), "2026-12-27", "per i filtri: il documento resta primo");
+    eq(A.progettoDataEvento({ evSrv: { data: "2026-06-06" }, ev0: "2026-01-01" }), "2026-06-06", "per i filtri vale il server");
+    eq(A.progettoDataEvento({ evSrv: { date_discordi: { documento: "2026-12-27", scheda: "2026-12-28" } } }), "2026-12-27", "discordi: per i filtri la data del documento");
+    eq(A.progettoDataEvento({ evSrv: {}, ev0: "2026-01-01" }), "", "server senza data: nessuna");
+    eq(A.progettoDataEvento({ ev0: "2026-12-27" }), "2026-12-27", "senza server: il documento");
+  });
+  t("S3 scheda · la risposta del server si applica alle righe: chi non c'è nell'elenco resta senza data (non si ripiega sulla prima alternativa)", () => {
+    const ps = [{ id: "a", ev0: "2026-01-01" }, { id: "b", ev0: "2026-02-02" }];
+    eq(A.schedaEventiApplica(ps, [{ id: "a", data: "2026-06-06", luogo: "Sala Due" }]), true, "cambia");
+    eq(ps[0].evSrv, { id: "a", data: "2026-06-06", luogo: "Sala Due" }); eq(ps[1].evSrv, {}, "b: il server ha risposto, nessun evento");
+    eq(A.progettoDataEvento(ps[1]), "", "b non prende ev0"); eq(A.schedaEventiApplica(ps, [{ id: "a", data: "2026-06-06", luogo: "Sala Due" }]), false, "stessa risposta: niente da ridisegnare");
+  });
+  t("S3 scheda · scheda_eventi_miei: la 0122 usa ev_evento e il luogo della 0121 (PRIMA il documento, alternativa ATTIVA), mai variants[0]", () => {
+    const sql = readFileSync(join(root, "supabase/migrations/0122_scheda_pannello_app.sql"), "utf8");
+    const f = /create or replace function public\.scheda_eventi_miei\(\)[\s\S]*?end \$\$;/.exec(sql)[0];
+    ok(/public\.ev_evento\(p\.data, i\.testo\)/.test(f), "data e ora = ev_evento(documento, Info)");
+    const luogo = "coalesce(nullif(public.sch_t(public.ev_stato_attivo(p.data) -> 'luogo', 120), ''),";
+    const m121 = readFileSync(join(root, "supabase/migrations/0121_mcp_prossimi_eventi.sql"), "utf8");
+    ok(f.includes(luogo) && m121.includes(luogo), "luogo: prima il documento (alternativa attiva), come la 0121");
+    const rx = "(regexp_match(i.testo, '^[ \\t]*Luogo[ \\t]*:[ \\t]*(.+?)[ \\t]*$', 'ni'))[1])";
+    ok(f.includes(rx) && m121.includes(rx.replace(/i\.testo/, "i.testo")), "poi la riga «Luogo:» della scheda, stessa espressione");
+    ok(!/variants/.test(f), "mai la prima alternativa");
+    ok(/'date_discordi', x\.ev -> 'date_discordi'/.test(f), "date discordi consegnate così come sono");
   });
   t("S3 scheda · sezione «vuota» = solo il modello a tabella o nulla", () => {
     ok(A.schedaVuota("") && A.schedaVuota("| N° | Titolo |\n|---|---|") && !A.schedaVuota("| N° | Titolo |\n|---|---|\n| 1 | Brano |") && !A.schedaVuota("Evento: X"));
@@ -52990,6 +53016,7 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     const rpc = (fn, args, cb) => {
       chiamate.push([fn, args]);
       if (opz.rete === false) { cb(null, "rete"); return; }
+      if (opz.errore) { cb(null, opz.errore); return; }
       const r = (opz.risposte && opz.risposte[fn]) ? opz.risposte[fn](args, db) : null;
       if (r) { cb(r, null); return; }
       if (fn === "scheda_leggi") {
@@ -53007,7 +53034,7 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     };
     const vecchi = { cloud: A.__cloud, ls: A.localStorage, locked: A.__projLocked, regola: A.SCHEDA_SCRIVIBILE_SE_BLOCCATO, SC: A.SC };
     A.__cloud = { currentId: () => ID, user: () => ({ id: "u1", email: "x@y.z" }), currentRev: () => null, setCurrentId() {}, scheda: { rpc }, agente: { appCollegate: (cb) => cb([{ id: "c1", nome: "Claude" }]) } };
-    A.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
+    A.localStorage = { get length() { return Object.keys(mem).length; }, key: (i) => Object.keys(mem)[i] ?? null, getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
     A.__projLocked = !!opz.bloccato;
     if (opz.regola !== undefined) A.SCHEDA_SCRIVIBILE_SE_BLOCCATO = opz.regola;
     A.SC = null;
@@ -53138,6 +53165,58 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
   });
   t("S3 righe · etichetta di stato: «Vuota» o «da chiarire: N», niente altro", () => {
     eq(A.schedaConta("a da chiarire b\nDA CHIARIRE"), 2); eq(A.schedaConta(""), 0); eq(A.schedaConta(null), 0);
+  });
+  t("S3 fuori rete · solo un errore di RETE mostra la copia; un 403 o un errore del server mostrano un errore chiaro, mai la copia", () => {
+    const copia = { uid: "u1", t: 1, titolo: "Prova", rev: 4, sezioni: [{ sezione: "info", testo: "Data: 27/12/2026", versione: 3 }] };
+    let b = bancoScheda({ errore: "http_403", copia }); try {
+      A.schedaApri(); ok(A.SC.offline === false, "non è «fuori rete»"); eq(A.SC.sezioni.length, 0, "nessuna copia spacciata per la scheda");
+      ok(A.SC.msg && /http_403/.test(A.SC.msg.testo), "errore chiaro con il codice: " + (A.SC.msg && A.SC.msg.testo));
+    } finally { b.fine(); }
+    b = bancoScheda({ errore: "http_500", copia }); try { A.schedaApri(); ok(!A.SC.offline && A.SC.msg && /http_500/.test(A.SC.msg.testo), "500: errore"); } finally { b.fine(); }
+    b = bancoScheda({ rete: false, copia }); try { A.schedaApri(); ok(A.SC.offline === true && A.SC.sezioni.length === 1, "rete vera: la copia in sola lettura"); } finally { b.fine(); }
+    b = bancoScheda({ errore: "http_403" }); try {
+      A.schedaApri(); A.SC.vista = "modifica"; A.SC.sel = "info"; A.SC.bozza = "x"; A.SC.base = 1; A.SC.sezioni = [{ sezione: "info", testo: "y", versione: 1 }]; A.schedaSalva();
+      ok(/http_403/.test(A.SC.msg.testo) && !/Serve la rete/.test(A.SC.msg.testo), "salvando: un 403 non è «serve la rete»");
+    } finally { b.fine(); }
+  });
+  t("S3 fuori rete · come sb.rpc risponde: «rete» solo senza codice HTTP", () => {
+    eq(A.schedaRpcEsito({ error: { message: "TypeError: Failed to fetch" }, status: 0 }), { data: null, err: "rete" });
+    eq(A.schedaRpcEsito({ error: { message: "x" } }), { data: null, err: "rete" }, "nessuno status = la richiesta non è arrivata");
+    eq(A.schedaRpcEsito({ error: { code: "PT403" }, status: 403 }), { data: null, err: "http_403" });
+    eq(A.schedaRpcEsito({ error: { message: "boom" }, status: 500 }), { data: null, err: "http_500" });
+    eq(A.schedaRpcEsito({ data: null, error: null, status: 200 }), { data: null, err: "http_vuoto" });
+    eq(A.schedaRpcEsito({ data: { ok: true }, error: null }), { data: { ok: true }, err: null });
+    eq(A.schedaRpcEsito(null), { data: null, err: "rete" });
+    ok(/scheda: \{ rpc:function\(fn, args, cb\)\{[\s\S]{0,260}schedaRpcDett\(fn, args, cb\)/.test(leggiTemplate()), "la scheda usa la RPC che distingue gli errori");
+  });
+  t("S3 copia locale · si tengono solo le ultime 10 (la più vecchia esce) e la chiave è nell'inventario dell'uscita", () => {
+    const b = bancoScheda(); try {
+      for (let i = 0; i < 12; i++) b.mem[A.schedaCopiaChiave("vecchia-" + i)] = JSON.stringify({ uid: "u1", t: 100 + i, sezioni: [] });
+      b.mem.stageplot_theme = "dark";
+      A.schedaApri();   // legge e salva la copia del progetto aperto (la più recente)
+      const chiavi = Object.keys(b.mem).filter((k) => k.indexOf(A.schedaCopiaChiave("")) === 0);
+      eq(chiavi.length, 10, "dieci copie in tutto"); ok(chiavi.includes(A.schedaCopiaChiave(ID)), "quella appena letta resta");
+      ok(!chiavi.includes(A.schedaCopiaChiave("vecchia-0")) && !chiavi.includes(A.schedaCopiaChiave("vecchia-2")) && chiavi.includes(A.schedaCopiaChiave("vecchia-11")), "escono le più vecchie");
+      eq(b.mem.stageplot_theme, "dark", "le altre chiavi non si toccano");
+    } finally { b.fine(); }
+    ok(A.uscitaChiaveDaCancellare(A.schedaCopiaChiave("11111111-1111-1111-1111-111111111111"), "local"), "all'uscita dall'account la copia della scheda si cancella");
+    ok(/stageplot_v1_scheda_<id progetto>\s+\| local\s+\| CANCELLA/.test(leggiTemplate()), "è nella tabella INVENTARIO");
+  });
+  t("S3 righe · casi non canonici: celle mancanti, |a|b|, :---:, CRLF, separatore |-|-|, senza separatore — il contenuto non cambia e l'intestazione non si duplica", () => {
+    const col = A.SCHEDA_COLONNE.convocazioni, ris = (md) => A.schedaModelloMd(A.schedaTabellaModello(md, col));
+    const idem = (md) => { const u = ris(md); eq(ris(u), u, "stabile al secondo giro"); return u; };
+    eq(idem("| Ora | Cosa | Chi |\n|---|---|---|\n| 14:00 | Arrivo |"), "| Ora | Cosa | Chi |\n|---|---|---|\n| 14:00 | Arrivo | |", "celle mancanti");
+    eq(idem("|Ora|Cosa|\n|---|---|\n|14:00|Arrivo|"), "| Ora | Cosa |\n|---|---|\n| 14:00 | Arrivo |", "senza spazi");
+    eq(idem("| Ora | Cosa |\n|:---:|---:|\n| 14:00 | Arrivo |"), "| Ora | Cosa |\n|:---:|---:|\n| 14:00 | Arrivo |", ":---: (l'allineamento resta)");
+    eq(idem("| Ora | Cosa |\r\n|---|---|\r\n| 14:00 | Arrivo |\r\n"), "| Ora | Cosa |\n|---|---|\n| 14:00 | Arrivo |\n", "CRLF → LF, stesso contenuto");
+    const m1 = A.schedaTabellaModello("| Ora | Cosa |\n|-|-|\n| 14:00 | Arrivo |", col);
+    eq(m1.rows, [["14:00", "Arrivo"]], "separatore |-|-|: UNA riga di dati, non tre"); eq(idem("| Ora | Cosa |\n|-|-|\n| 14:00 | Arrivo |"), "| Ora | Cosa |\n|-|-|\n| 14:00 | Arrivo |");
+    const m2 = A.schedaTabellaModello("| Ora | Cosa | Chi | Dove | Nota |\n| 14:00 | Arrivo | | | |", col);
+    eq(m2.rows, [["14:00", "Arrivo", "", "", ""]], "senza separatore con la sua intestazione: non si duplica");
+    eq(idem("| Ora | Cosa | Chi | Dove | Nota |\n| 14:00 | Arrivo | | | |"), "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 14:00 | Arrivo | | | |");
+    const m3 = A.schedaTabellaModello("| 14:00 | Arrivo |\n| 16:00 | Prova |", col);
+    eq(m3.rows.length, 2, "senza separatore e senza intestazione: due righe di dati"); eq(m3.cols, col, "intestazione standard aggiunta una volta");
+    const html = A.schedaMdHtml("| Ora | Cosa |\n|-|-|\n| 14:00 | Arrivo |"); ok(/<thead>/.test(html) && !/<td>-<\/td>/.test(html), "anche la tabella letta riconosce |-|-|");
   });
   t("S3 sicurezza · le RPC della scheda dell'app respingono i token OAuth e anon; il client usa solo le RPC ammesse", () => {
     const m = (n) => readFileSync(join(root, "supabase/migrations", n), "utf8");

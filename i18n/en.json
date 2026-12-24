@@ -822,6 +822,7 @@
   "scheda.scarta": "Discard",
   "scheda.continua": "Keep writing",
   "scheda.fuoriRete": "Offline: read-only copy of the last time it was read ({quando}). You need a connection to edit.",
+  "scheda.erroreServer": "Could not read or save the sheet ({c}).",
   "scheda.serveRete": "A connection is needed.",
   "scheda.bloccatoLettura": "Project locked: the sheet is read-only.",
   "scheda.nonTrovata": "Sheet not found.",

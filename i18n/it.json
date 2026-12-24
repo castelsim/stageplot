@@ -822,6 +822,7 @@
   "scheda.scarta": "Scarta",
   "scheda.continua": "Continua a scrivere",
   "scheda.fuoriRete": "Fuori rete: copia di sola lettura dell'ultima lettura ({quando}). Per modificare serve la rete.",
+  "scheda.erroreServer": "Non riesco a leggere o salvare la scheda ({c}).",
   "scheda.serveRete": "Serve la rete.",
   "scheda.bloccatoLettura": "Progetto bloccato: scheda in sola lettura.",
   "scheda.nonTrovata": "Scheda non trovata.",
