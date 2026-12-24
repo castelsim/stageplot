@@ -53625,16 +53625,18 @@ function sic8Link(hash) {
 }
 const docConElementi = (n) => ({ items: Array.from({ length: n }, (_, i) => ({ id: "e" + i, type: "chair", x: i, y: 0, w: 40, d: 40, rot: 0 })) });
 t("sic_8/B7 · link #p= con troppi elementi: avviso, niente prepareDoc, nessun blocco", () => {
-  const l = sic8Link("#p=" + A.LZString.compressToEncodedURIComponent(JSON.stringify(docConElementi(3001))));
+  const l = sic8Link("#p=" + A.LZString.compressToEncodedURIComponent(JSON.stringify(docConElementi(30001))));
   eq(l.ret, false); eq(l.prep, 0, "prepareDoc non deve partire"); ok(l.toast.some((m) => /troppo grande/.test(m)), "avviso mostrato: " + JSON.stringify(l.toast));
 });
-t("sic_8/B7 · al limite (3000 elementi) il link si apre; a 3001 no", () => {
-  const l = sic8Link("#p=" + A.LZString.compressToEncodedURIComponent(JSON.stringify(docConElementi(3000))));
+t("sic_8/B7 · al limite (30000 elementi) il link si apre; a 30001 no; 14 versioni da 230 elementi passano", () => {
+  const catorde = { _doc: 1, active: "v0", variants: Array.from({ length: 14 }, (_, k) => ({ id: "v" + k, name: "V", state: docConElementi(230) })) };
+  eq(A.contaElementiDoc(catorde), 3220); ok(!A.docOltreTetti(catorde), "14 versioni da 230 elementi: sotto il tetto");
+  const l = sic8Link("#p=" + A.LZString.compressToEncodedURIComponent(JSON.stringify(docConElementi(30000))));
   eq(l.prep, 1, "prepareDoc parte: il tetto non scatta"); eq(l.toast.length, 0);
 });
 t("sic_8/B7 · conta gli elementi di TUTTE le varianti, non solo della prima", () => {
-  const doc = { _doc: 1, active: "a", variants: [1, 2].map((k) => ({ id: "v" + k, name: "V", state: docConElementi(1600) })) };
-  eq(A.contaElementiDoc(doc), 3200); ok(A.docOltreTetti(doc));
+  const doc = { _doc: 1, active: "a", variants: [1, 2].map((k) => ({ id: "v" + k, name: "V", state: docConElementi(15001) })) };
+  eq(A.contaElementiDoc(doc), 30002); ok(A.docOltreTetti(doc));
   const l = sic8Link("#p=" + A.LZString.compressToEncodedURIComponent(JSON.stringify(doc)));
   eq(l.ret, false); eq(l.prep, 0);
 });
@@ -53650,7 +53652,7 @@ t("sic_8/B7 · i tetti stanno anche sull'import di file (file.size prima di legg
   ok(/if\(f\.size>TETTO_FILE\)\{ io\(/.test(src), "import da menù: controllo di file.size");
   ok(/if\(f\.size>TETTO_FILE\)\{ errore\(/.test(src), "import «Importa o copia»: controllo di file.size");
   eq(src.split("if(docOltreTetti(parsed)) throw").length - 1, 2, "entrambi gli import contano gli elementi prima di prepareDoc");
-  eq(A.TETTO_FILE, 10 * 1024 * 1024); eq(A.TETTO_ELEMENTI, 3000); eq(A.TETTO_TESTO, 5 * 1024 * 1024);
+  eq(A.TETTO_FILE, 32 * 1024 * 1024); eq(A.TETTO_ELEMENTI, 30000); eq(A.TETTO_TESTO, 5 * 1024 * 1024);
 });
 t("sic_8/B6 · sw.js: /oauth/, /richiesta/, /consulenza/ escono dal service worker PRIMA di respondWith, cache bumpata", () => {
   const sw = readFileSync(join(root, "sw.js"), "utf8");

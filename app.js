@@ -12441,9 +12441,10 @@ function sanitizeItems(arr){
 }
 /* TETTI AI DOCUMENTI CHE ARRIVANO DA FUORI (sicurezza 25/12/2026, B7): un link #p=/#d= o un file fatti apposta non devono
    bloccare la scheda prima della domanda «Aprire?». Il progetto vero più grande (30 di collaudo) pesa 141 KB e ha 477
-   elementi: i tetti lasciano un margine di decine di volte. Il link compresso ha un tetto suo (la decompressione LZ non si
+   elementi; un progetto con 14 versioni arriva a ~3200 elementi, una planimetria vera da 9,3 MB diventa ~12,4 MB in base64 e il
+   cloud arriva a 15 MB: 30000 elementi (prepareDoc ~226 ms) e 32 MB lasciano passare tutto il reale, comprese le copie d'emergenza. Il link compresso ha un tetto suo (la decompressione LZ non si
    interrompe a metà, quindi il tetto sul testo già decompresso non basta da solo contro un link-bomba). */
-var TETTO_TESTO=5*1024*1024, TETTO_LINK_COMPRESSO=1024*1024, TETTO_ELEMENTI=3000, TETTO_FILE=10*1024*1024;
+var TETTO_TESTO=5*1024*1024, TETTO_LINK_COMPRESSO=1024*1024, TETTO_ELEMENTI=30000, TETTO_FILE=32*1024*1024;
 function contaElementiDoc(o){
   if(!o || typeof o!=="object") return 0;
   var n=0, vs=Array.isArray(o.variants)?o.variants:null;

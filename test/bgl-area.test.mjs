@@ -72,7 +72,7 @@ test("la pagina dell'area: noindex, niente referrer, CSP stretta, script nell'or
   assert.match(h, /<meta name="referrer" content="no-referrer">/);
   const csp = (h.match(/Content-Security-Policy" content="([^"]+)"/) || [])[1] || "";
   assert.match(csp, /default-src 'self'/); assert.match(csp, /object-src 'none'/); assert.match(csp, /form-action 'none'/);
-  assert.match(csp, /img-src 'self' data: blob: https:\/\/vsodplqkuvnsdiikvmjb\.supabase\.co http:\/\/127\.0\.0\.1:54321 http:\/\/localhost:54321;/);
+  assert.match(csp, /img-src 'self' data: blob: https:\/\/vsodplqkuvnsdiikvmjb\.supabase\.co;/);
   assert.match(h, /window\.self!==window\.top/, "anti-incorniciamento");
   const ordine = ["/accedi/google/avvio.js", "../indirizzi.js", "../bgl.js", "../pianta-posti.js", "../accesso.js", "gst.js", "gst-immagine.js", "gst-app.js"];
   const pos = ordine.map((s) => h.indexOf('src="' + s));
