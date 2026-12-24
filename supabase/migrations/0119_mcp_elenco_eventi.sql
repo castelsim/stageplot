@@ -107,7 +107,7 @@ $$;
 -- ═══════════════════════════════════════════════ 2. l'elenco
 -- una voce dell'elenco: i campi di sempre + l'evento (`data`, `fonte_data`, `date_discordi`, `ora`, `fonte_ora`, `ore_discordi`) + `ha_scheda`
 create or replace function public.mcp_elenco_voce(p_id uuid, p_titolo text, p_agg timestamptz, p_creato timestamptz, p_bloccato boolean, p_ev jsonb, p_ha_scheda boolean)
-returns jsonb language sql immutable set search_path = '' as $$
+returns jsonb language sql immutable security definer set search_path = '' as $$
   select jsonb_strip_nulls(jsonb_build_object('id', p_id, 'titolo', left(p_titolo, 120), 'aggiornato_il', p_agg, 'creato_il', p_creato, 'bloccato', coalesce(p_bloccato, false),
            'ha_scheda', coalesce(p_ha_scheda, false)) || coalesce(p_ev, '{}'::jsonb))
 $$;
