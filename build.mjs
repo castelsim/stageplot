@@ -45,6 +45,8 @@ const INJECTIONS = [
   /* documento per l'estero (17/11/2026): lingua del documento IT/EN, unità m / ft-in, traduttore dei PDF; poi il dizionario inglese */
   { marker: "/*__DOCUMENTO_ESTERO__*/", file: "src/documento-estero.js" },
   { marker: "/*__DOCUMENTO_ESTERO_EN__*/", file: "src/documento-estero-en.js" },
+  /* dalla scheda evento ai PDF della cartellina (24/12/2026, S4): scaletta per il fonico, convocazioni e orari, logistica, retro dell'A3 */
+  { marker: "/*__SCHEDA_PDF__*/", file: "src/scheda-pdf.js" },
   /* icone «in piedi» (19/11/2026): secondo file pigro icons-piedi.js, attesa e stop dell'export (lotto L1 dello split di icons.js) */
   { marker: "/*__ICONE_PIEDI__*/", file: "src/icone-piedi.js" },
   /* testi dell'interfaccia in più lingue (30/11/2026, lotto I18N L2): uiT(), docT(), applicazione ai testi dell'HTML, pseudo-lingua */

@@ -53231,5 +53231,171 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
   });
 }
 
+/* ===== S4 (24/12/2026): i fogli della cartellina dalla scheda evento (src/scheda-pdf.js) =====
+   jsPDF VERO (vendor/pdf.min.js) in un sandbox a parte: i PDF escono davvero e se ne legge il testo dagli stream. Dati INVENTATI. */
+{
+  const ctxS = { console, TextEncoder, TextDecoder, URL, Intl, Date, setTimeout, clearTimeout, atob: (s) => Buffer.from(s, "base64").toString("binary"), btoa: (s) => Buffer.from(s, "binary").toString("base64") };
+  ctxS.window = ctxS; ctxS.self = ctxS; ctxS.globalThis = ctxS; ctxS.navigator = { userAgent: "node" }; ctxS.document = { createElement: () => ({ getContext: () => null }) };
+  vm.createContext(ctxS);
+  vm.runInContext(readFileSync(join(root, "vendor/pdf.min.js"), "utf8"), ctxS);
+  vm.runInContext(readFileSync(join(root, "src/scheda-pdf.js"), "utf8"), ctxS);
+  const SC = ctxS;
+  const ORA = new Date("2026-12-24T16:05:00Z");   /* a Roma sono le 17:05 */
+  const BRANI = (n) => Array.from({ length: n }, (_, i) => `| ${i + 1} | Brano numero ${i + 1} | ${i % 3 === 0 ? "da chiarire" : "Voce " + (i % 4)} | elenco del 14/10 [fonte: WA Simone il 10/04] |`).join("\n");
+  const SCHEDA = (n = 12, extra = {}) => ({
+    info: "Evento: Serata di prova [fonte: scheda luoghi, edizioni 2024]\nData: 03/05/2027 (lunedì)\nOra: 21:00\nLuogo: Teatro Prova, Via Roma 1, 31000 Esempiopoli (TV) [DA VERIFICARE]",
+    convocazioni: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 15:30 | Convocazione band, a leggio | Band | Teatro Prova | WA Gaia 01/12 |\n| 16:00 | Convocazione orchestra, a leggio | Orchestra | Teatro Prova | mail 03/12 |\n| 21:00 | Concerto | Tutti | Teatro Prova | locandina |\n| da chiarire | Smontaggio | da chiarire | Teatro Prova | nessuna fonte |",
+    pasti: "Orchestra: panini alle 19:30 offerti dal Comune (Simone, 23/12/2026).\nTecnici luci: pranzo alle 13:00 (Anna Rossi 15/12).",
+    logistica: "Referente (Organizzazione): Mario Rossi, ••• 1234\nZTL: nessuna. Fonte: sito del Comune, letta il 24/12/2026.\nScarico: da chiarire (nessuna richiesta) [da chiarire con il teatro]\nPedane: 2 da 1×2 m (Anna 15/12; Simone 17/12: tutto a posto).\nParcheggio: cortile del teatro (ordinanza n. 2 del 02/02/2024).",
+    scaletta: "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n" + BRANI(n) + "\n| " + (n + 1) + " | Brano numero 1 (BIS) | Voce 0 | bis = ripetuto: WA 14/12, Simone il 24/12 |",
+    ...extra,
+  });
+  const genera = (tipo, scheda, ctx = {}) => SC.schCostruisci(tipo, scheda, { J: ctx.J || SC.jspdf.jsPDF, ora: ctx.ora || ORA, ev: ctx.ev || {}, conTelefoni: !!ctx.conTelefoni, doc: ctx.doc });
+  /* testo delle pagine: gli stream Flate che contengono comandi di testo, uno per pagina, in ordine */
+  function paginePdf(doc) {
+    const buf = Buffer.from(doc.output("arraybuffer")), raw = buf.toString("latin1"), out = [];
+    for (const m of raw.matchAll(/stream\r?\n/g)) {
+      const da = m.index + m[0].length, a = raw.indexOf("endstream", da);
+      let s; try { s = inflateSync(buf.subarray(da, a)).toString("latin1"); } catch (_e) { continue; }
+      if (!/\bTj\b/.test(s)) continue;
+      out.push([...s.matchAll(/\(((?:\\.|[^\\)])*)\)\s*Tj/g)].map((x) => x[1].replace(/\\([()\\])/g, "$1")).join("\n"));
+    }
+    return out;
+  }
+  const tutto = (doc) => paginePdf(doc).join("\n");
+
+  t("S4 · pulizia: parentesi tonde con fonti, quadre interne (luogo con nota), «Fonte: …», maschere dei telefoni", () => {
+    eq(SC.schPulisci("Teatro Prova, via Roma 1, Esempiopoli [fonte: scheda luoghi, edizioni 2024…]"), "Teatro Prova, via Roma 1, Esempiopoli", "nota interna dentro il luogo");
+    eq(SC.schPulisci("Sala [DA VERIFICARE] prima"), "Sala prima");
+    eq(SC.schPulisci("Via Roma [da chiarire: scarico] 5"), "Via Roma 5");
+    eq(SC.schPulisci("Palco 8 m [Simone il 24/12]"), "Palco 8 m");
+    eq(SC.schPulisci("Pedane 2 (Anna 15/12; Simone 17/12: ok)"), "Pedane 2");
+    eq(SC.schPulisci("Pranzo (WhatsApp 13/12) alle 13"), "Pranzo alle 13");
+    eq(SC.schPulisci("ZTL: nessuna. Fonte: sito del Comune, letta il 24/12/2026."), "ZTL: nessuna.");
+    eq(SC.schPulisci("Parcheggio (ordinanza n. 2 del 02/02/2024)"), "Parcheggio (ordinanza n. 2 del 02/02/2024)", "una data dopo una parola minuscola è un'informazione, non una fonte");
+    eq(SC.schPulisci("Corno [2] e (live) ottoni"), "Corno [2] e (live) ottoni", "parentesi senza fonte restano");
+    eq(SC.schPulisci("Brano (fonte: WA (Mario) 12/12)"), "Brano", "parentesi annidate: se un livello cita una fonte via tutto il blocco");
+    eq(SC.schPulisci("Brano (live) (Mario) fine"), "Brano (live) (Mario) fine", "annidate senza fonte restano");
+    eq(SC.schPulisci("Aperta (non chiusa"), "Aperta (non chiusa", "parentesi non chiusa: testo intatto");
+    eq(SC.schPulisci("Sala (DA VERIFICARE) x"), "Sala x"); eq(SC.schPulisci("Corno (dedotto) e (da chiarire) ok"), "Corno e ok");
+    eq(SC.schPulisci("Via [CERTO] 5 [DEDOTTO]"), "Via 5"); eq(SC.schPulisci("Posto DA VERIFICARE ok"), "Posto ok");
+    eq(SC.schPulisci("Pedane 2. Simone il 17/12: tutto a posto."), "Pedane 2.", "«Simone il GG/MM: …» senza parentesi");
+    eq(SC.schPulisci("Scarico retro — WA 21/12"), "Scarico retro", "«— WA …» in coda");
+    eq(SC.schPulisci("Scarico dal retro — fonte sito del teatro"), "Scarico dal retro", "«— fonte …» in coda");
+    eq(SC.schChi("Ada (da chiarire)"), "Ada"); eq(SC.schChi("Ada + coro [DEDOTTO]"), "Ada + coro");
+    eq(SC.schTogliMaschere("Mario Rossi, ••• 1234 e Luca, tel. ••• 9876").testo, "Mario Rossi e Luca");
+    eq(SC.schChi("da chiarire"), "");
+    eq(SC.schChi("Ada + coro (WA 10/04)"), "Ada + coro");
+  });
+  t("S4 · scaletta per il fonico: righe attese, bis, NIENTE fonti né «WA» né «Simone il» né colonna Note né «da chiarire»; «1 di 1» e data/ora di Roma", () => {
+    const r = genera("scaletta_fonico", SCHEDA(12));
+    const p = paginePdf(r.doc);
+    eq(p.length, 1, "una facciata");
+    const x = p[0];
+    for (const att of ["SCALETTA PER IL FONICO", "Serata di prova", "Brano numero 1", "Brano numero 12", "Chi canta", "Titolo", "BIS", "Voce 1", "03/05/2027 lunedì"]) ok(x.includes(att), "manca «" + att + "»");
+    for (const no of ["WA", "Simone il", "fonte", "DA VERIFICARE", "da chiarire", "Note", "elenco del", "scheda luoghi", "(BIS)"]) ok(!x.includes(no), "non dovrebbe esserci «" + no + "»");
+    ok(x.includes("24/12/2026 17:05 · 1 di 1"), "piede con l'ora di Roma (16:05 UTC = 17:05) e «1 di 1»: " + x.slice(-60));
+    eq(r.nome, "Scaletta - Esempiopoli 03.05.27 - 2026-12-24 1705.pdf");
+    eq(r.avvisi, []);
+  });
+  t("S4 · scaletta: UNA facciata fino a 30 brani (più il bis), oltre si dichiara su più pagine; riga «Pausa» a tutta larghezza", () => {
+    for (const n of [1, 12, 29, 30]) eq(paginePdf(genera("scaletta_fonico", SCHEDA(n)).doc).length, 1, n + " brani in una facciata");
+    const lunga = genera("scaletta_fonico", SCHEDA(80));
+    ok(paginePdf(lunga.doc).length > 1, "80 brani: più pagine");
+    ok(lunga.avvisi.some((a) => /più pagine/.test(a)), "e lo dice: " + JSON.stringify(lunga.avvisi));
+    const conPausa = SCHEDA(3); conPausa.scaletta = conPausa.scaletta.replace("| 2 |", "| Pausa | | | |\n| 2 |");
+    ok(tutto(genera("scaletta_fonico", conPausa).doc).includes("Pausa"), "la pausa c'è");
+  });
+  t("S4 · convocazioni e orari: Ora · Cosa · Chi · Dove, «a leggio», riquadro Cibo dell'orchestra (solo le righe dell'orchestra), «da chiarire» visibile, fonti no", () => {
+    const x = tutto(genera("convocazioni_orari", SCHEDA(3)).doc);
+    for (const att of ["CONVOCAZIONI E ORARI", "Ora", "Cosa", "Chi", "Dove", "Convocazione band, a leggio", "Convocazione orchestra, a leggio", "15:30", "da chiarire", "CIBO DELL'ORCHESTRA", "panini alle 19:30 offerti dal Comune", "aggiornato al 24/12/2026 17:05", "1 di 1"]) ok(x.includes(att), "manca «" + att + "»");
+    for (const no of ["WA Gaia", "locandina", "Simone, 23", "Tecnici luci", "nessuna fonte"]) ok(!x.includes(no), "non dovrebbe esserci «" + no + "»");
+    const senza = SCHEDA(3, { convocazioni: SCHEDA().convocazioni.replace(/a leggio/g, "") });
+    ok(tutto(genera("convocazioni_orari", senza).doc).includes("Convocazione a leggio"), "senza «a leggio» il foglio lo segnala (M-122)");
+    ok(tutto(genera("convocazioni_orari", SCHEDA(3, { pasti: "" })).doc).includes("CIBO DELL'ORCHESTRA"), "senza pasti il riquadro dice «da chiarire»");
+  });
+  t("S4 · logistica: voci senza fonti, ordine della scheda, senza telefoni di serie e con i telefoni se richiesti", () => {
+    const r = genera("logistica", SCHEDA(3));
+    const x = tutto(r.doc);
+    for (const att of ["LOGISTICA", "Referente", "Mario Rossi", "ZTL", "nessuna.", "Scarico", "da chiarire (nessuna richiesta)", "Pedane", "2 da 1", "ordinanza n. 2 del 02/02/2024", "1 di 1"]) ok(x.includes(att), "manca «" + att + "»");
+    for (const no of ["1234", "•", "Fonte", "sito del Comune", "Anna 15", "Simone 17", "con il teatro"]) ok(!x.includes(no), "non dovrebbe esserci «" + no + "»");
+    ok(r.avvisi.some((a) => /telefono/.test(a)), "dice che i numeri sono fuori: " + JSON.stringify(r.avvisi));
+    const sc = SCHEDA(3, { logistica: "Referente (Organizzazione): Mario Rossi, 345 1234567" });
+    ok(tutto(genera("logistica", sc, { conTelefoni: true }).doc).includes("345 1234567"), "con i telefoni richiesti i numeri interi restano");
+  });
+  t("S4 · scaletta: «da chiarire» via OVUNQUE (anche nel titolo); senza colonna «Chi canta» una colonna Fonte/Note non diventa «chi canta»", () => {
+    const sc = SCHEDA(3); sc.scaletta = "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | Brano da chiarire | Ada (da chiarire) | x |\n| 2 | da chiarire | da chiarire | y |\n| 3 | Terzo | Bea | z |";
+    const x = tutto(genera("scaletta_fonico", sc).doc);
+    ok(!/da chiarire/i.test(x), "«da chiarire» non c'è: " + x.slice(0, 200)); ok(x.includes("Ada") && x.includes("Bea") && x.includes("Terzo"));
+    const senza = SCHEDA(3); senza.scaletta = "| N° | Titolo | Fonte |\n|---|---|---|\n| 1 | Primo | Sito del Comune |\n| 2 | Secondo | Verbale del 12 |\n| 3 | Terzo | locandina |";
+    const y = tutto(genera("scaletta_fonico", senza).doc);
+    ok(y.includes("Primo") && y.includes("Terzo"), "i titoli ci sono");
+    for (const no of ["Sito del Comune", "Verbale", "locandina"]) ok(!y.includes(no), "la fonte non è «chi canta»: " + no);
+    const senza3 = SCHEDA(3); senza3.scaletta = "| N° | Titolo | Dove |\n|---|---|---|\n| 1 | Primo | Sala Grande |";
+    ok(!tutto(genera("scaletta_fonico", senza3).doc).includes("Sala Grande"), "senza colonna «Chi canta» la terza colonna qualsiasi non diventa «chi canta»");
+    const conv = SCHEDA(3); conv.convocazioni = "| Ora | Cosa | Fonte |\n|---|---|---|\n| 15:30 | Convocazione band | Sito del Comune |";
+    const cx = tutto(genera("convocazioni_orari", conv).doc); ok(cx.includes("15:30") && !cx.includes("Sito del Comune"), "convocazioni: una colonna Fonte non finisce in «Chi»");
+    const senza2 = SCHEDA(3); senza2.scaletta = "| N° | Titolo | Note |\n|---|---|---|\n| 1 | Primo | Ada |";
+    ok(!tutto(genera("scaletta_fonico", senza2).doc).includes("Ada"), "una colonna Note in terza posizione non è «chi canta»");
+  });
+  t("S4 · cartellina A3: numerazione «1 di 2» sul fronte (piccolo, nel margine basso) e «2 di 2» sul retro; i fogli A4 «1 di 1»", () => {
+    const J = SC.jspdf.jsPDF, front = new J({ orientation: "landscape", unit: "mm", format: "a3", compress: true }); front.text("FRONTE STAGE PLOT", 20, 20);
+    const [p1, p2] = paginePdf(genera("cartellina_a3", SCHEDA(12), { doc: front }).doc);
+    ok(p1.includes("1 di 2"), "fronte: «1 di 2»"); ok(p2.includes("24/12/2026 17:05 · 2 di 2"), "retro: ora · «2 di 2»"); ok(!p2.includes("1 di 2") && !p1.includes("2 di 2"));
+  });
+  t("S4 · il render del foglio dalla scheda non porta larghezza_px/altezza_px in mm (solo pagine e avvisi)", () => {
+    const i = appjs.indexOf("function schedaPdfRender"); const f = appjs.slice(i, i + 700);
+    ok(/pagine:r\.doc\.internal\.getNumberOfPages\(\)/.test(f) && !/larghezza_px|altezza_px/.test(f), f.slice(0, 300));
+  });
+  t("S4 · cartellina A3: due pagine A3 orizzontali (fronte di chi chiama + retro), retro con convocazioni, cibo, contatti e scaletta", () => {
+    const J = SC.jspdf.jsPDF, front = new J({ orientation: "landscape", unit: "mm", format: "a3", compress: true }); front.text("FRONTE STAGE PLOT", 20, 20);
+    const r = genera("cartellina_a3", SCHEDA(12), { doc: front });
+    eq(r.doc.getNumberOfPages(), 2);
+    const [p1, p2] = paginePdf(r.doc);
+    ok(p1.includes("FRONTE STAGE PLOT") && !p1.includes("Brano numero"), "il fronte resta di chi chiama");
+    for (const att of ["CONCERTO", "03.05.2027", "lunedì", "Serata di prova", "CONVOCAZIONI E ORARI", "Convocazione orchestra, a leggio", "CIBO DELL'ORCHESTRA", "CONTATTI", "Scaletta per il fonico", "Brano numero 12", "BIS", "2 di 2"]) ok(p2.includes(att), "retro: manca «" + att + "»");
+    for (const no of ["WA", "fonte", "Simone il", "DA VERIFICARE", "1234"]) ok(!p2.includes(no), "retro: non dovrebbe esserci «" + no + "»");
+    const ps = r.doc.internal.pageSize; eq([Math.round(ps.getWidth()), Math.round(ps.getHeight())], [420, 297]);
+    eq(r.nome, "Cartellina A3 - Esempiopoli 03.05.27 - 2026-12-24 1705.pdf");
+  });
+  t("S4 · margini: nessun testo a meno di 15 mm dai bordi, su tutti i fogli (A4 e A3), con 30 brani e righe lunghe", () => {
+    const J0 = SC.jspdf.jsPDF, rec = [];
+    function J(o) { const d = new J0(o), tx = d.text.bind(d); d.text = (s, x, y, op) => { const pag = d.internal.getCurrentPageInfo().pageNumber, ps = d.internal.pageSize;
+      (Array.isArray(s) ? s : [s]).forEach((r) => { const w = d.getTextWidth(String(r)), al = op && op.align, x0 = al === "center" ? x - w / 2 : al === "right" ? x - w : x; rec.push({ x0, x1: x0 + w, y, W: ps.getWidth(), H: ps.getHeight(), r: String(r).slice(0, 30) }); });
+      return tx(s, x, y, op); }; return d; }
+    const lunga = SCHEDA(30, { logistica: Array.from({ length: 40 }, (_, i) => "Voce " + i + ": " + "testo molto lungo ".repeat(12)).join("\n") });
+    lunga.info = lunga.info.replace("Serata di prova", "Una serata con un titolo davvero molto lungo che va a capo su più righe nel foglio");
+    for (const tipo of ["scaletta_fonico", "convocazioni_orari", "logistica"]) genera(tipo, lunga, { J });
+    const fr = new J({ orientation: "landscape", unit: "mm", format: "a3", compress: true }); genera("cartellina_a3", lunga, { doc: fr, J });
+    ok(rec.length > 200, "testi registrati: " + rec.length);
+    const fuori = rec.filter((e) => !/^1 di 2$/.test(e.r) && (e.x0 < 15 - 0.01 || e.x1 > e.W - 15 + 0.01 || e.y > e.H - 15 || e.y < 15));   /* «1 di 2» del fronte sta apposta nel margine, piccolo */
+    ok(fuori.length === 0, "testi nei margini: " + JSON.stringify(fuori.slice(0, 3)));
+  });
+  t("S4 · sezioni vuote: scheda_vuota (scaletta, convocazioni, logistica, cartellina senza niente); la cartellina regge una sezione sola", () => {
+    const err = (tipo, sc) => { try { genera(tipo, sc); return ""; } catch (e) { return e.message; } };
+    ok(/^scheda_vuota/.test(err("scaletta_fonico", SCHEDA(3, { scaletta: "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|" }))), "scaletta vuota");
+    ok(/^scheda_vuota/.test(err("convocazioni_orari", SCHEDA(3, { convocazioni: "" }))), "convocazioni vuote");
+    ok(/^scheda_vuota/.test(err("logistica", SCHEDA(3, { logistica: "" }))), "logistica vuota");
+    ok(/^scheda_vuota/.test(err("cartellina_a3", { info: "Evento: X" })), "cartellina vuota");
+    eq(err("cartellina_a3", SCHEDA(3, { scaletta: "" })), "", "senza scaletta la cartellina esce lo stesso");
+    ok(/non supportato/.test(err("organico", SCHEDA(3))), "documento sconosciuto");
+  });
+  t("S4 · ingresso: sezioni sconosciute o non testo ignorate; intestazione dal documento se la scheda non ha Info; nomi dei file", () => {
+    const x = tutto(genera("logistica", { ...SCHEDA(3), strana: "NON_DEVE_PASSARE", note: 7, info: "" }, { ev: { titolo: "Titolo dal documento", luogo: "Teatro X, Via Y 2, 12345 Cittadella (PD)", evDate: "2027-06-01", evTime: "20.30" } }).doc);
+    ok(!x.includes("NON_DEVE_PASSARE"));
+    ok(x.includes("Titolo dal documento") && x.includes("01/06/2027 martedì"), "intestazione dal documento: " + x.slice(0, 160));
+    eq(SC.schNomeFile("logistica", { citta: "Cittadella", dataIso: "2026-12-27" }, { file: "2026-12-24 1705" }), "Logistica - Cittadella 27.12.26 - 2026-12-24 1705.pdf");
+    eq(SC.schNomeFile("logistica", { citta: "Via/Roma:1", dataIso: "" }, { file: "2026-12-24 1705" }), "Logistica - Via Roma 1 - 2026-12-24 1705.pdf", "caratteri vietati nei nomi dei file");
+    eq(SC.schOraRoma(new Date("2026-07-01T22:30:00Z")).testo, "02/07/2026 00:30", "ora legale: mezzanotte passata a Roma");
+  });
+  t("S4 · cablaggio: il modulo è dentro l'app (app.js) e il modo rendering e i bottoni usano le stesse funzioni", () => {
+    ok(/function schCostruisci\(/.test(appjs), "schCostruisci in app.js");
+    ok(/function schedaPdfCostruisci\(/.test(appjs) && /schedaPdfRender\(docum, opz\)/.test(appjs), "modo rendering → schedaPdfRender");
+    ok(/window\.__schedaCloud\s*=/.test(appjs) && /schedaBtn\("pdf",t,"sc-ghost"/.test(appjs) && /pdfB\("cartellina_a3"/.test(appjs) && /corpo\+=schedaPdfHtml\(s\)/.test(appjs), "bottoni PDF nel pannello Scheda");
+    ok(!/pdfSchedaDocs|data-schedadoc/.test(leggiShell()), "niente doppioni nel menù Esporta");
+    ok(/schedaPdfCostruisci\(documento, sc, \{con_telefoni:true\}\)/.test(appjs), "il bottone usa la stessa costruzione");
+  });
+}
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

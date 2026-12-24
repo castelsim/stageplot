@@ -1,0 +1,427 @@
+/* DALLA SCHEDA EVENTO AI PDF DELLA CARTELLINA (24/12/2026, lotto S4 del blocco «cartellina dal telefono»).
+   Dalle sezioni di testo della scheda (Markdown: info, convocazioni, pasti, logistica, scaletta…) escono quattro fogli:
+     scaletta_fonico     A4, UNA facciata, tabella con bordi: N° · Titolo · Chi canta (bis indicato). Il foglio gira: niente note, fonti, «da chiarire».
+     convocazioni_orari  A4: Ora · Cosa · Chi · Dove (convocazioni «a leggio») + riquadro «Cibo dell'orchestra». Qui «da chiarire» si vede (il foglio è per Simone).
+     logistica           A4 dalla sezione Logistica, senza fonti.
+     cartellina_a3       retro dell'A3 v2 (M-123): a sinistra intestazione, Convocazioni e orari, Cibo, contatti in piccolo; a destra la scaletta per il fonico.
+                         Il fronte (lo stage plot) lo disegna chi chiama con pdfCostruisciDoc, poi si aggiunge il retro con schCartellinaRetro.
+   Regole di questo file: SOLO dichiarazioni di funzione (all'avvio una `var` scritta più in basso vale undefined, AGENTS §8 «Boot»); nessun dato dell'app letto
+   da qui (tutto arriva dagli argomenti), così lo stesso codice gira nell'editor, nel modo rendering (?render=1) e nei test con jsPDF vero.
+   Fogli: piede «GG/MM/AAAA HH:MM · 1 di N» (ora di generazione, fuso di Roma), margini ≥ 15 mm, nome «Scaletta - Luogo GG.MM.AA - AAAA-MM-GG HHMM.pdf».
+   Righe prudenti: ciò che non si capisce va nel PDF così com'è (senza la fonte), mai inventato. */
+
+/* ---------- ora e nomi ---------- */
+function schOraRoma(d){
+  d=d instanceof Date&&!isNaN(d.getTime()) ? d : new Date();
+  var p={};
+  new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Rome", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", hourCycle:"h23"})
+    .formatToParts(d).forEach(function(x){ p[x.type]=x.value; });
+  return {testo:p.day+"/"+p.month+"/"+p.year+" "+p.hour+":"+p.minute, file:p.year+"-"+p.month+"-"+p.day+" "+p.hour+p.minute};
+}
+var SCH_TITOLI={scaletta_fonico:"Scaletta", convocazioni_orari:"Convocazioni e orari", logistica:"Logistica", cartellina_a3:"Cartellina A3"};
+function schDocumentiValidi(){ return ["scaletta_fonico","convocazioni_orari","logistica","cartellina_a3"]; }
+function schNomeFile(tipo, info, ora){
+  var luogo=(info.citta||info.luogoBreve||"").replace(/[\\\/:*?"<>|\u0000-\u001f]+/g," ").replace(/\s+/g," ").trim();
+  var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(info.dataIso||""), data=m?m[3]+"."+m[2]+"."+m[1].slice(2):"";
+  var parti=[SCH_TITOLI[tipo]||"Scheda"];
+  var mezzo=[luogo, data].filter(Boolean).join(" ");
+  if(mezzo) parti.push(mezzo);
+  parti.push(ora.file);
+  return parti.join(" - ")+".pdf";
+}
+
+/* ---------- pulizia delle righe ---------- */
+/* Una nota è «interna» (non deve finire in un PDF che gira) se cita un canale o una fonte (mail, WA, locandina…), un nome proprio seguito da una data
+   («Anna Rossi 15/12», «Simone il 17/12»), oppure è un'etichetta di lavoro («DA VERIFICARE», «da chiarire», «dedotto», e in quadre anche «CERTO», «scheda»).
+   «(ordinanza n. 2 del 02/02/2024)» resta: la data viene dopo una parola minuscola. Vale per le parentesi tonde e per le quadre. */
+function schParentesiFonte(c){
+  return /\b(font[ei]|WA|WhatsApp|e-?mail|mail|locandina|checklist|verbale|telefonata|chiamata|vocale)\b/i.test(c)
+    || /[A-ZÀ-Ý][a-zà-ÿ]+,?\s+(?:il\s+)?\d{1,2}\/\d{1,2}/.test(c);
+}
+function schNotaInterna(c, quadra){
+  return schParentesiFonte(c) || /\b(da\s+verificare|da\s+chiarire|dedotto|simone\s+il)\b/i.test(c) || (quadra && /\b(certo|scheda)\b/i.test(c));
+}
+function schQuadraInterna(c){ return schNotaInterna(c, true); }
+function schTogliMaschere(s){
+  var n=0;
+  s=String(s==null?"":s).replace(/[,;]?\s*(?:(?:tel|telefono|cell|cellulare)\.?\s*)?•{3}\s*\d{4}/gi, function(){ n++; return ""; });
+  return {testo:s, tolte:n};
+}
+/* Lettura a parentesi BILANCIATE: se un livello (anche annidato) cita una fonte, via tutto il blocco; altrimenti il blocco resta e si puliscono i livelli dentro.
+   «Brano (fonte: WA (Mario) 12/12)» → «Brano». Parentesi non chiuse: il testo resta com'è. */
+function schToglieBlocchi(s){
+  var out="", i=0, n=s.length;
+  while(i<n){
+    var ch=s.charAt(i), chiusa=ch==="("?")":ch==="["?"]":"";
+    if(!chiusa){ out+=ch; i++; continue; }
+    var liv=0, j=i, k;
+    for(k=i;k<n;k++){ var c=s.charAt(k); if(c==="("||c==="[") liv++; else if(c===")"||c==="]"){ liv--; if(liv===0){ j=k; break; } } }
+    if(liv!==0 || j===i){ out+=ch; i++; continue; }                       /* non bilanciata: lasciata */
+    var dentro=s.slice(i+1,j), quadra=ch==="[";
+    if(s.charAt(j)!==chiusa){ out+=ch; i++; continue; }
+    if(schNotaInterna(dentro, quadra)) out=out.replace(/[ \t]+$/,"");
+    else out+=ch+schToglieBlocchi(dentro)+s.charAt(j);
+    i=j+1;
+  }
+  return out;
+}
+function schPulisci(s){
+  s=schToglieBlocchi(String(s==null?"":s));
+  s=s.replace(/\s*\bFont[ei]:[^\n]*?(?:\.(?=\s|$)|$)/gi, "");                                         /* frasi «Fonte: …» fino al punto (i punti dentro un dominio non chiudono) */
+  s=s.replace(/\s*\b[A-ZÀ-Ý][a-zà-ÿ]+\s+il\s+\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\s*:?[^\n]*?(?:\.(?=\s|$)|$)/g, "");   /* «Simone il 17/12: …» fino al punto */
+  s=s.replace(/\s+[—–-]\s*(?:font[ei]|WA|WhatsApp|e-?mail|mail|locandina|checklist|verbale|telefonata|chiamata|vocale)\b[^\n]*$/i, "");   /* «… — WA 21/12», «… — fonte …» in coda */
+  s=s.replace(/\s*\b(?:DA VERIFICARE|DEDOTTO|CERTO)\b/g, "");                                            /* etichette di lavoro scritte in maiuscolo senza parentesi */
+  return s.replace(/[ \t]{2,}/g," ").replace(/\s+([,.;:])/g,"$1").replace(/[,;:\s]+$/,"").trim();
+}
+function schChi(s){
+  var t=schPulisci(s).replace(/\bda\s+(?:chiarire|sapere|verificare)\b/gi,"").replace(/[ \t]{2,}/g," ").replace(/^[\s,;:+\/-]+|[\s,;:+\/-]+$/g,"").trim();
+  return /^(—|-|–)?$/.test(t) ? "" : t;
+}
+
+/* ---------- tabelle Markdown ---------- */
+function schCelle(riga){
+  var t=String(riga==null?"":riga).trim();
+  if(t.charAt(0)!=="|") return null;
+  t=t.slice(1).replace(/\|\s*$/,"");
+  var out=[], cur="", i, c;
+  for(i=0;i<t.length;i++){
+    c=t.charAt(i);
+    if(c==="\\" && t.charAt(i+1)==="|"){ cur+="|"; i++; }
+    else if(c==="|"){ out.push(cur.trim()); cur=""; }
+    else cur+=c;
+  }
+  out.push(cur.trim());
+  return out;
+}
+function schTabella(testo){
+  var righe=[], testa=null;
+  String(testo==null?"":testo).split("\n").forEach(function(r){
+    var c=schCelle(r); if(!c) return;
+    if(c.every(function(x){ return /^:?-{2,}:?$/.test(x); })) return;   /* la riga di separazione */
+    if(!testa){ testa=c; return; }
+    righe.push(c);
+  });
+  return {testa:testa||[], righe:righe};
+}
+function schColonna(testa, nomi, def){
+  var i, k;
+  for(i=0;i<testa.length;i++){ var h=String(testa[i]).toLowerCase().replace(/[^a-zà-ÿ0-9°]+/g,""); for(k=0;k<nomi.length;k++){ if(h===nomi[k]) return i; } }
+  if(def>=0 && def<testa.length && /^(note|nota|fonte|fonti|annotazioni)$/.test(String(testa[def]).toLowerCase().replace(/[^a-zà-ÿ0-9°]+/g,""))) return -1;
+  return def;
+}
+function schCella(r, i){ return i>=0 && i<r.length ? r[i] : ""; }
+
+/* ---------- le sezioni ---------- */
+function schSezioni(scheda){
+  var o={}, ok=["info","convocazioni","organico","logistica","pasti","scaletta","mixerini","note","post_concerto"];
+  if(scheda && typeof scheda==="object") ok.forEach(function(k){ if(typeof scheda[k]==="string") o[k]=scheda[k]; });
+  return o;
+}
+var SCH_GIORNI=["domenica","lunedì","martedì","mercoledì","giovedì","venerdì","sabato"];
+function schInfo(sc, ev){
+  ev=ev||{};
+  var o={titolo:"", data:"", dataIso:"", giorno:"", ora:"", luogo:"", luogoBreve:"", citta:""}, extra="";
+  String(sc.info||"").split("\n").forEach(function(r){
+    var m=/^\s*([A-Za-zÀ-ÿ ]{2,20}):\s*(.+)$/.exec(r); if(!m) return;
+    var k=m[1].toLowerCase().trim(), v=m[2].trim();
+    if((k==="evento"||k==="titolo") && !o.titolo) o.titolo=schPulisci(v);
+    else if(k==="data" && !o.data){
+      var d=/(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(v);
+      if(d){ o.dataIso=d[3]+"-"+("0"+d[2]).slice(-2)+"-"+("0"+d[1]).slice(-2); o.data=("0"+d[1]).slice(-2)+"/"+("0"+d[2]).slice(-2)+"/"+d[3]; }
+      var g=/\(([a-zà-ÿ]+)\)/i.exec(v); if(g) extra=g[1].toLowerCase();
+    }
+    else if(k==="ora" && !o.ora){ var h=/(\d{1,2})[:.](\d{2})/.exec(v); if(h) o.ora=("0"+h[1]).slice(-2)+":"+h[2]; }
+    else if(k==="luogo" && !o.luogo) o.luogo=schPulisci(v);
+  });
+  if(!o.titolo) o.titolo=schPulisci(ev.titolo||"");
+  if(!o.luogo) o.luogo=schPulisci(ev.luogo||"");
+  if(!o.dataIso && /^\d{4}-\d{2}-\d{2}$/.test(ev.evDate||"")){ var e=ev.evDate.split("-"); o.dataIso=ev.evDate; o.data=e[2]+"/"+e[1]+"/"+e[0]; }
+  if(!o.ora && /^\d{1,2}[:.]\d{2}$/.test(ev.evTime||"")) o.ora=ev.evTime.replace(".",":");
+  if(o.dataIso){
+    var dt=new Date(o.dataIso+"T12:00:00Z");
+    o.giorno=extra||(isNaN(dt.getTime())?"":SCH_GIORNI[dt.getUTCDay()]);
+  }
+  var cap=/\b\d{5}\s+([A-Za-zÀ-ÿ' ]+?)\s*(?:\(|,|$)/.exec(o.luogo);
+  o.citta=cap?cap[1].trim():"";
+  o.luogoBreve=o.luogo.split(",")[0].trim();
+  return o;
+}
+
+function schScaletta(sc){
+  var t=schTabella(sc.scaletta), cn=schColonna(t.testa,["n°","n","num","numero"],0), ct=schColonna(t.testa,["titolo","brano"],1), cc=schColonna(t.testa,["chicanta","voce","cantante","chi"],-1);
+  var righe=[], brani=0, bis=0;
+  t.righe.forEach(function(r){
+    var num=schPulisci(schCella(r,cn)), tit=schChi(schCella(r,ct)), chi=schChi(schCella(r,cc));
+    if(!num && !tit) return;
+    var eBis=/^bis\b/i.test(num) || /\(\s*bis\s*\)/i.test(tit);
+    if(eBis){ bis++; righe.push({tipo:"bis", n:"BIS", titolo:tit.replace(/\s*\(\s*bis\s*\)/i,"").trim(), chi:chi}); }
+    else if(/^\d+$/.test(num)){ brani++; righe.push({tipo:"brano", n:num, titolo:tit, chi:chi}); }
+    else righe.push({tipo:"riga", testo:[num,tit].filter(Boolean).join(": ")});   /* Pausa, Intro, Cambio, parlati */
+  });
+  return {righe:righe, brani:brani, bis:bis};
+}
+function schConvocazioni(sc){
+  var t=schTabella(sc.convocazioni), co=schColonna(t.testa,["ora","orario"],0), cc=schColonna(t.testa,["cosa"],1), ch=schColonna(t.testa,["chi"],2), cd=schColonna(t.testa,["dove"],3);
+  var righe=[];
+  t.righe.forEach(function(r){
+    var o={ora:schPulisci(schCella(r,co)), cosa:schPulisci(schCella(r,cc)), chi:schPulisci(schCella(r,ch)), dove:schPulisci(schCella(r,cd))};
+    if(!o.ora && !o.cosa) return;
+    o.leggio=/leggio/i.test(o.cosa+" "+o.chi);
+    righe.push(o);
+  });
+  /* M-122: la convocazione a leggio c'è sempre; se la scheda non la dice, il foglio lo dice */
+  if(righe.length && !righe.some(function(r){ return r.leggio; })) righe.push({ora:"da chiarire", cosa:"Convocazione a leggio", chi:"", dove:"", leggio:true});
+  return righe;
+}
+function schRigheTesto(testo, conTel){
+  var tolte=0, out=[];
+  String(testo==null?"":testo).split("\n").forEach(function(r){
+    var m=schTogliMaschere(r); tolte+=m.tolte;
+    var p=schPulisci(m.testo.replace(/^\s*[-*•]\s+/,"")); if(p) out.push(p);
+  });
+  return {righe:out, tolte:tolte};
+}
+function schCibo(sc){
+  var r=schRigheTesto(sc.pasti).righe;
+  var orch=r.filter(function(x){ return /^(orchestra|band|musicist|cibo|cena|pranzo|pasti)/i.test(x); });
+  var scelte=orch.length?orch:r;
+  return scelte.length?scelte:["da chiarire"];
+}
+function schLogistica(sc){
+  var r=schRigheTesto(sc.logistica), out=[];
+  r.righe.forEach(function(x){
+    var m=/^([^:\d]{2,48}):\s+(.+)$/.exec(x);
+    out.push(m?{label:m[1].trim(), testo:m[2].trim()}:{label:"", testo:x});
+  });
+  return {voci:out, tolte:r.tolte};
+}
+function schContatti(sc){
+  return schLogistica(sc).voci.filter(function(v){ return /^(referente|contatt|luogo|teatro|comune|produzione|service|organizzazione|ufficio)/i.test(v.label); });
+}
+
+/* ---------- disegno ---------- */
+function schFont(doc, pt, bold, italic){
+  doc.setFont("helvetica", bold ? (italic?"bolditalic":"bold") : (italic?"italic":"normal"));
+  doc.setFontSize(pt); doc.setTextColor("#000000");
+}
+var SCH_MM_PT=0.3528;
+/* testo a capo in w mm; torna la y sotto l'ultima riga. dis===false: solo si misura */
+function schBlocco(doc, testo, x, y, w, pt, bold, dis, opz){
+  opz=opz||{};
+  var lh=pt*SCH_MM_PT*(opz.lh||1.22);
+  schFont(doc, pt, bold, opz.italic);
+  var righe=doc.splitTextToSize(String(testo==null?"":testo), w), i;
+  if(dis!==false){ if(opz.grigio) doc.setTextColor("#555555"); for(i=0;i<righe.length;i++) doc.text(righe[i], x, y+pt*SCH_MM_PT*0.82+i*lh); }
+  return y+righe.length*lh;
+}
+/* tabella con bordi. cfg = {x, y, col:[mm], testa:[..]|null, righe:[{c:[..], b, hl, fill, span, i}], al:["left"|"center"|"right"], pt, yMax, nuovaPagina:fn()→y, dis}
+   torna {y, pagine}; con dis===false misura soltanto (nessuna nuova pagina) */
+function schTab(doc, cfg){
+  var pt=cfg.pt, lh=pt*SCH_MM_PT*1.22, pad=Math.max(0.8, pt*0.105), px=1.6, y=cfg.y, pagine=1, dis=cfg.dis!==false;
+  var tot=cfg.col.reduce(function(a,b){ return a+b; },0);
+  var righe=(cfg.testa?[{c:cfg.testa, b:true, fill:"#e5e7eb", testa:true}]:[]).concat(cfg.righe);
+  righe.forEach(function(r){
+    var cols=r.span ? [tot] : cfg.col;
+    schFont(doc, pt, r.b||r.hl, r.i);
+    var linee=cols.map(function(w,k){ return doc.splitTextToSize(String(r.c[k]==null?"":r.c[k]), w-2*px); });
+    var n=Math.max.apply(null, linee.map(function(l){ return Math.max(1,l.length); }));
+    var h=n*lh+2*pad;
+    if(dis && y+h>cfg.yMax && cfg.nuovaPagina){
+      y=cfg.nuovaPagina(); pagine++;
+      if(cfg.testa && !r.testa){   /* la riga passa di pagina intera, con l'intestazione delle colonne */
+        var ht=lh+2*pad; schFont(doc, pt, true); doc.setDrawColor("#000000"); doc.setLineWidth(0.25); doc.setFillColor("#e5e7eb");
+        var xx=cfg.x; cfg.col.forEach(function(w,k){ doc.rect(xx,y,w,ht,"FD"); doc.text(String(cfg.testa[k]||""), xx+px, y+pad+pt*SCH_MM_PT*0.82); xx+=w; });
+        y+=ht; schFont(doc, pt, r.b||r.hl, r.i);
+      }
+    }
+    if(dis){
+      var x=cfg.x;
+      doc.setDrawColor("#000000"); doc.setLineWidth(r.hl?0.5:0.25);
+      cols.forEach(function(w,k){
+        if(r.fill){ doc.setFillColor(r.fill); doc.rect(x,y,w,h,"FD"); } else doc.rect(x,y,w,h,"S");
+        var al=(cfg.al&&cfg.al[k])||"left", tx=al==="center"?x+w/2:(al==="right"?x+w-px:x+px);
+        schFont(doc, pt, r.b||r.hl, r.i);
+        linee[k].forEach(function(t,j){ doc.text(t, tx, y+pad+pt*SCH_MM_PT*0.82+j*lh, al==="left"?undefined:{align:al}); });
+        x+=w;
+      });
+    }
+    y+=h;
+  });
+  return {y:y, pagine:pagine};
+}
+/* il corpo più grande (fino a ptMax) con cui la tabella sta in hMax mm; se nemmeno a ptMin ci sta, ptMin e `sta:false` */
+function schAdatta(doc, mk, hMax, ptMax, ptMin){
+  var pt;
+  for(pt=ptMax; pt>=ptMin-0.001; pt-=0.5){
+    var c=mk(pt); c.dis=false; var r=schTab(doc, c);
+    if(r.y-c.y<=hMax) return {pt:pt, sta:true};
+  }
+  return {pt:ptMin, sta:false};
+}
+function schPiede(doc, oraTesto, primo){
+  var n=doc.getNumberOfPages(), i;
+  for(i=primo||1;i<=n;i++){
+    doc.setPage(i);
+    var ps=doc.internal.pageSize, ph=ps.getHeight(), cx=ps.getWidth()>300 ? 105 : ps.getWidth()/2;
+    doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(107,114,128);
+    doc.text(oraTesto+" · "+(primo?i-primo+1:i)+" di "+(primo?n-primo+1:n), cx, ph-16.2, {align:"center"});
+  }
+  doc.setPage(n);
+}
+/* Cartellina A3 in un PDF solo: «1 di 2» piccolo nel margine basso del fronte (il disegno non si tocca), «2 di 2» sul retro con il resto del piede.
+   Regola: «N di M» su ogni pagina. */
+function schPiedeRetro(doc, oraTesto, tot){
+  var ps=doc.internal.pageSize;
+  doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(107,114,128);
+  doc.text(oraTesto+" · "+tot+" di "+tot, 105, ps.getHeight()-16.2, {align:"center"});
+}
+function schNumeroFronte(doc, totale){
+  doc.setPage(1);
+  var ps=doc.internal.pageSize;
+  doc.setFont("helvetica","normal"); doc.setFontSize(6.5); doc.setTextColor(107,114,128);
+  doc.text("1 di "+totale, ps.getWidth()/2, ps.getHeight()-5, {align:"center"});
+  doc.setPage(doc.getNumberOfPages());
+}
+function schIntestazione(doc, etichetta, info, oraAgg, x0, w){
+  var y=18;
+  schFont(doc, 9, true); doc.text(etichetta.toUpperCase(), x0, y+3);
+  if(oraAgg){ schFont(doc, 8.5, false); doc.text("aggiornato al "+oraAgg, x0+w, y+3, {align:"right"}); }
+  y=schBlocco(doc, info.titolo||"Evento", x0, y+6, w, 17, true);
+  var sotto=[[info.data, info.giorno].filter(Boolean).join(" "), info.luogoBreve||info.luogo].filter(Boolean).join(" · ");
+  if(sotto) y=schBlocco(doc, sotto, x0, y+1, w, 10.5, false);
+  doc.setDrawColor("#000000"); doc.setLineWidth(0.5); doc.line(x0, y+2.5, x0+w, y+2.5);
+  return y+6;
+}
+
+var SCH_X=16, SCH_W=178, SCH_YMAX=270;
+
+function schRigheScaletta(s){
+  return s.righe.map(function(r){
+    return r.tipo==="riga" ? {c:[r.testo], span:true, fill:"#eeeeee", i:true} : {c:[r.n, r.titolo, r.chi], b:r.tipo==="bis"};
+  });
+}
+function schScalettaFonico(doc, sc, ctx, info){
+  var s=schScaletta(sc);
+  if(!s.brani && !s.bis) throw new Error("scheda_vuota: scaletta");
+  var y=schIntestazione(doc, "Scaletta per il fonico", info, "", SCH_X, SCH_W);
+  var col=[14,112,52], righe=schRigheScaletta(s);
+  var mk=function(pt){ return {x:SCH_X, y:y, col:col, testa:["N°","Titolo","Chi canta"], righe:righe, al:["center","left","left"], pt:pt, yMax:SCH_YMAX}; };
+  var a=schAdatta(doc, mk, SCH_YMAX-y, 12, 6.5), avvisi=[];
+  var c=mk(a.pt); c.nuovaPagina=function(){ doc.addPage("a4","portrait"); return 20; };
+  schTab(doc, c);
+  if(!a.sta) avvisi.push("scaletta su più pagine: troppe righe per una facciata");
+  return {avvisi:avvisi, brani:s.brani};
+}
+function schCiboRiquadro(doc, x, y, w, righe, pt, dis){
+  var h0=y;
+  var yy=y+2.2; yy=schBlocco(doc, "CIBO DELL'ORCHESTRA", x+3, yy, w-6, pt*0.75, true, dis);
+  righe.forEach(function(r){ yy=schBlocco(doc, r, x+3, yy+0.6, w-6, pt, true, dis); });
+  yy+=2.2;
+  if(dis!==false){ doc.setDrawColor("#000000"); doc.setLineWidth(0.6); doc.rect(x, h0, w, yy-h0, "S"); }
+  return yy;
+}
+function schConvocazioniA4(doc, sc, ctx, info){
+  var r=schConvocazioni(sc);
+  if(!r.length) throw new Error("scheda_vuota: convocazioni");
+  var y=schIntestazione(doc, "Convocazioni e orari", info, ctx.ora.testo, SCH_X, SCH_W);
+  var righe=r.map(function(x){ return {c:[x.ora, x.cosa, x.chi, x.dove], hl:x.leggio}; });
+  var t=schTab(doc, {x:SCH_X, y:y, col:[28,72,44,34], testa:["Ora","Cosa","Chi","Dove"], righe:righe, pt:10, yMax:SCH_YMAX-30, nuovaPagina:function(){ doc.addPage("a4","portrait"); return 20; }});
+  var cibo=schCibo(sc), yy=t.y+7, h=schCiboRiquadro(doc, SCH_X, yy, SCH_W, cibo, 11, false)-yy;
+  if(yy+h>SCH_YMAX){ doc.addPage("a4","portrait"); yy=20; }
+  schCiboRiquadro(doc, SCH_X, yy, SCH_W, cibo, 11, true);
+  return {avvisi:[]};
+}
+function schLogisticaA4(doc, sc, ctx, info){
+  var l=schLogistica(sc);
+  if(!l.voci.length) throw new Error("scheda_vuota: logistica");
+  var y=schIntestazione(doc, "Logistica", info, "", SCH_X, SCH_W);
+  l.voci.forEach(function(v){
+    var wl=v.label?44:0, pt=10.5, hl=v.label?schBlocco(doc, v.label, SCH_X, y, wl-3, pt, true, false):y, ht=schBlocco(doc, v.testo, SCH_X+wl, y, SCH_W-wl, pt, false, false);
+    var h=Math.max(hl,ht)-y;
+    if(y+h>SCH_YMAX){ doc.addPage("a4","portrait"); y=20; }
+    if(v.label) schBlocco(doc, v.label, SCH_X, y, wl-3, pt, true);
+    schBlocco(doc, v.testo, SCH_X+wl, y, SCH_W-wl, pt, false);
+    y+=h+2.2;
+    doc.setDrawColor("#cccccc"); doc.setLineWidth(0.2); doc.line(SCH_X, y-1.1, SCH_X+SCH_W, y-1.1);
+  });
+  return {avvisi:[]};
+}
+
+/* retro dell'A3: metà sinistra = intestazione, Convocazioni e orari, Cibo, contatti in piccolo; metà destra = scaletta per il fonico (cartellina A3 v2, M-123) */
+function schCartellinaRetro(doc, sc, ctx, info){
+  var conv=schConvocazioni(sc), scal=schScaletta(sc), avvisi=[];
+  if(!conv.length && !scal.brani && !scal.bis) throw new Error("scheda_vuota: convocazioni e scaletta");
+  doc.addPage("a3","landscape");
+  var X0=20, W=175, XR=228, WR=176, YMAX=272;
+  /* sinistra: si prova da corpo 1 in giù finché sta; poi si disegna */
+  var cibo=schCibo(sc), cont=schContatti(sc);
+  var righeOrari=conv.map(function(x){
+    var cosa=x.cosa; if(x.chi && cosa.toLowerCase().indexOf(x.chi.toLowerCase())<0 && !/^(tutti|band|orchestra)$/i.test(x.chi)) cosa+=" — "+x.chi;
+    return {c:[x.ora, cosa], hl:x.leggio};
+  });
+  var sx=1, fatto=false, s;
+  function sinistra(k, dis){
+    var y=22;
+    y=schBlocco(doc, "CONCERTO", X0, y, W, 11*k, true, dis);
+    y=schBlocco(doc, (info.data||"").replace(/\//g,"."), X0, y+2, W, 42*k, true, dis, {lh:1.05});
+    if(info.giorno) y=schBlocco(doc, info.giorno, X0, y+1, W, 19*k, false, dis);
+    y=schBlocco(doc, info.titolo||"Evento", X0, y+7*k, W, 30*k, true, dis, {lh:1.1});
+    var sotto=info.luogoBreve||info.luogo; if(sotto) y=schBlocco(doc, sotto, X0, y+2, W, 14*k, false, dis);
+    if(dis!==false){ doc.setDrawColor("#000000"); doc.setLineWidth(0.6); doc.line(X0, y+4, X0+W, y+4); }
+    y+=9;
+    if(righeOrari.length){
+      y=schBlocco(doc, "CONVOCAZIONI E ORARI", X0, y, W, 10*k, true, dis);
+      if(dis!==false){ schFont(doc, 9*k, false); doc.text("aggiornato al "+ctx.ora.testo, X0+W, y-3.4*k, {align:"right"}); }
+      y=schTab(doc, {x:X0, y:y+1.5, col:[30*k+4, W-30*k-4], righe:righeOrari, pt:12*k, yMax:YMAX, dis:dis}).y+5;
+    }
+    y=schCiboRiquadro(doc, X0, y, W, cibo, 13*k, dis)+5;
+    if(cont.length){
+      y=schBlocco(doc, "CONTATTI", X0, y, W, 8*k, true, dis);
+      cont.forEach(function(v){ y=schBlocco(doc, (v.label?v.label+": ":"")+v.testo, X0, y+0.8, W, 8.5*k, false, dis); });
+    }
+    return y;
+  }
+  for(sx=1; sx>=0.55; sx-=0.05){ if(sinistra(sx, false)<=YMAX){ fatto=true; break; } }
+  if(!fatto) { sx=0.55; avvisi.push("copertina molto fitta: corpo ridotto"); }
+  s=Math.max(0.55, sx); sinistra(s, true);
+  /* destra: la scaletta per il fonico */
+  var y=18; y=schBlocco(doc, "Scaletta per il fonico", XR, y, WR, 13, true); y=schBlocco(doc, [info.titolo, info.data].filter(Boolean).join(" · "), XR, y+0.5, WR, 9, false)+3;
+  if(scal.brani||scal.bis){
+    var col=[12,100,64], righe=schRigheScaletta(scal);
+    var mk=function(pt){ return {x:XR, y:y, col:col, testa:["N°","Titolo","Chi canta"], righe:righe, al:["center","left","left"], pt:pt, yMax:YMAX}; };
+    var a=schAdatta(doc, mk, YMAX-y, 11, 6.5);
+    schTab(doc, mk(a.pt));
+    if(!a.sta) avvisi.push("scaletta troppo lunga per la facciata dell'A3");
+  } else schBlocco(doc, "da chiarire", XR, y, WR, 11, false);
+  doc.setDrawColor("#000000"); doc.setLineWidth(0.4);   /* tacche di piega al centro */
+  doc.line(210, 6, 210, 14); doc.line(210, 283, 210, 291);
+  return {avvisi:avvisi};
+}
+
+/* ---------- ingresso unico ----------
+   ctx = {J: costruttore jsPDF, ora: Date (di serie adesso), ev: {titolo,luogo,evDate,evTime} dal documento, conTelefoni: bool}
+   Torna {doc, nome, avvisi[], info, ora}. cartellina_a3: il doc con il fronte lo passa chi chiama (ctx.doc), qui si aggiunge il retro. */
+function schCostruisci(tipo, scheda, ctx){
+  if(schDocumentiValidi().indexOf(tipo)<0) throw new Error("documento non supportato: "+tipo);
+  var sc=schSezioni(scheda), avvisi=[], tolte=0;
+  var o=ctx.ora instanceof Date ? ctx.ora : new Date(); ctx=Object.assign({}, ctx, {ora:schOraRoma(o)});
+  if(!ctx.conTelefoni){   /* telefoni: in uscita erano già oscurati dal server; qui si tolgono le maschere («••• 4567») invece di stamparle */
+    Object.keys(sc).forEach(function(k){ var m=schTogliMaschere(sc[k]); if(k==="logistica") tolte+=m.tolte; sc[k]=m.testo; });   /* l'avviso conta solo dove i numeri servirebbero */
+  }
+  var info=schInfo(sc, ctx.ev);
+  var doc=ctx.doc || new ctx.J({orientation:"portrait", unit:"mm", format:"a4", compress:true}), r;
+  if(tipo==="scaletta_fonico") r=schScalettaFonico(doc, sc, ctx, info);
+  else if(tipo==="convocazioni_orari") r=schConvocazioniA4(doc, sc, ctx, info);
+  else if(tipo==="logistica") r=schLogisticaA4(doc, sc, ctx, info);
+  else r=schCartellinaRetro(doc, sc, ctx, info);
+  if(tipo==="cartellina_a3"){
+    var tot=doc.getNumberOfPages();
+    doc.setPage(tot);
+    schPiedeRetro(doc, ctx.ora.testo, tot);
+    schNumeroFronte(doc, tot);
+  } else schPiede(doc, ctx.ora.testo, 1);
+  if(tolte && (tipo==="logistica"||tipo==="cartellina_a3")) avvisi.push("numeri di telefono lasciati fuori ("+tolte+"): chiedili con con_telefoni");
+  r.avvisi.forEach(function(a){ avvisi.push(a); });
+  try{ doc.setProperties({title:SCH_TITOLI[tipo]+" — "+(info.titolo||"")}); }catch(e){}
+  return {doc:doc, nome:schNomeFile(tipo, info, ctx.ora), avvisi:avvisi, info:info, ora:ctx.ora};
+}

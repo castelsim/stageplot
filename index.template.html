@@ -7992,6 +7992,7 @@ function nextVariantName(){ return "Versione "+versioneNumeroNuovo(); }
    nelle altre. */
 /*__DOCUMENTO_ESTERO__*/
 /*__DOCUMENTO_ESTERO_EN__*/
+/*__SCHEDA_PDF__*/
 DOC_EN["BACKDROP · ROSSO"]="BACKDROP · RED"; DOC_EN["BACKDROP · GRIGIO"]="BACKDROP · GREY"; DOC_EN["BACKDROP · BIANCO"]="BACKDROP · WHITE";   /* colore del fondale (18/11): il dizionario generato non lo conosce */
 var CAMPI_DOCUMENTO=["etichette","docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito","funzioniAutore"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · funzioniAutore (23/12/2026): la scelta dell'AUTORE sulle funzioni avanzate (solo i true, assente = tutte chiuse), la segue il link (PDF e liste); si scrive a ogni salvataggio, mai da chi guarda · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
 function propagaCampiDocumento(v){
@@ -44707,6 +44708,12 @@ function schedaCampiHtml(s){
       }).join("")+'</div></div>';
   }).join("")+'</div><button type="button" class="sc-add" data-sc="riga-add">'+esc(uiT("scheda.aggRiga"))+'</button>';
 }
+/* S4 (24/12/2026): piede «PDF» del pannello Scheda — i fogli della cartellina fatti dalla scheda (stesso disegno del modo rendering). Sta fuori dalla lista delle sezioni (che non ha bottoni di testo). */
+function schedaPdfHtml(s){
+  var pdfB=function(d,t){ return schedaBtn("pdf",t,"sc-ghost",' data-d="'+d+'"'+(s.pdfInCorso?" disabled":"")); };
+  return '<div class="sc-pdf"><div class="sc-pdf-h">'+esc(uiT("esporta.dallaScheda"))+' · PDF</div><div class="sc-pdfb">'+pdfB("scaletta_fonico",uiT("esporta.schedaScaletta"))+pdfB("convocazioni_orari",uiT("esporta.schedaConvocazioni"))+
+    pdfB("logistica",uiT("esporta.schedaLogistica"))+pdfB("cartellina_a3",uiT("esporta.schedaCartellina"))+'</div>'+(s.pdfMsg?'<div class="sc-av'+(s.pdfMsg.ko?" sc-err":"")+'" role="status">'+esc(s.pdfMsg.testo)+'</div>':'')+'</div>';
+}
 function schedaDisegna(){
   var ov=document.getElementById("schedaOv"); if(!ov||!SC) return;
   var s=SC, sola=schedaSola(), h="", testa="", corpo="", piede="";
@@ -44735,6 +44742,7 @@ function schedaDisegna(){
         '<div class="sc-sh"><button type="button" class="sc-nome" data-sc="apri" data-s="'+esc(z.sezione)+'" aria-expanded="'+(aperta?"true":"false")+'"><span class="sc-car" aria-hidden="true">▸</span><span class="sc-nm">'+esc(nm)+'</span>'+tag+'</button></div>'+
         (aperta?'<div class="sc-sc"><div class="sc-tools">'+(sola?"":schedaIco("mod",SCHEDA_ICO_MOD,uiT("scheda.modificaSez",{s:nm}),' data-s="'+esc(z.sezione)+'"'))+schedaIco("cron",SCHEDA_ICO_CRON,uiT("scheda.cronologia")+" · "+nm,' data-s="'+esc(z.sezione)+'"')+'</div><div class="sc-md">'+(vuota?'<p class="sc-vuota">'+esc(uiT("scheda.vuota"))+'</p>':schedaMdHtml(z.testo))+'</div></div>':'')+'</div>';
     }).join("");
+    if(!s.offline) corpo+=schedaPdfHtml(s);   /* S4: piede «PDF» con i fogli della cartellina */
   } else if(s.vista==="modifica"){
     var tab=s.tab, tabella=!!s.mod;
     if(s.conflitto){
@@ -44858,6 +44866,11 @@ function schedaGuscio(){
     else if(a==="rip"){ SC.chiedi="ripristina:"+b.getAttribute("data-r"); schedaDisegna(); }
     else if(a==="rip-no"){ SC.chiedi=null; schedaDisegna(); }
     else if(a==="rip-si") schedaRipristina(parseInt(b.getAttribute("data-r"),10));
+    else if(a==="pdf"){
+      var dd=b.getAttribute("data-d"); if(!dd||!window.__schedaCloud||SC.pdfInCorso) return;
+      SC.pdfInCorso=true; SC.pdfMsg={testo:uiT("esporta.schedaGenero"), ko:false}; schedaDisegna();
+      window.__schedaCloud.scarica(dd, function(t, ko){ if(!SC) return; SC.pdfMsg={testo:t, ko:ko}; SC.pdfInCorso=(t===uiT("esporta.schedaGenero")); schedaDisegna(); });
+    }
   });
   ov.addEventListener("input", function(e){
     if(!SC||!e.target) return;
@@ -58148,6 +58161,29 @@ function maybeAskStageSize(explicit){
   /* Ponte per la biglietteria: dall'editor si chiede SOLO se l'account è abilitato (per mostrare il pulsante); tutto il
      resto lo fa l'area /biglietteria/gestione/ (specifica area §2.5). Senza sessione non parte nessuna richiesta. */
   var BGL_RPC_AMMESSE=/^bgl_abilitato$/;
+  /* DALLA SCHEDA AI PDF (24/12/2026, S4): i quattro bottoni «PDF» del pannello Scheda. Legge la scheda del progetto salvato con la funzione dell'app (`scheda_leggi`: il proprietario vede i numeri interi),
+     poi costruisce il PDF con le stesse funzioni del modo rendering (schedaPdfCostruisci). Il pannello Scheda esiste solo con account e progetto salvato. */
+  var schedaInCorso=false;
+  window.__schedaCloud={
+    scarica:function(documento, esito){
+      var id=cloudCurrentId;
+      function di(t, ko){ try{ if(esito) esito(t, !!ko); }catch(_e){} }
+      if(schedaInCorso || !id) return;
+      schedaInCorso=true; di(uiT("esporta.schedaGenero"));
+      agenteRpc("scheda_leggi", {p_id:id}, function(d, e){
+        if(!d || d.ok!==true || !Array.isArray(d.sezioni)){ schedaInCorso=false; di(uiT("esporta.schedaErrore"), true); return; }
+        var sc={}; d.sezioni.forEach(function(z){ if(z && typeof z.sezione==="string") sc[z.sezione]=typeof z.testo==="string"?z.testo:""; });
+        schedaPdfCostruisci(documento, sc, {con_telefoni:true}).then(function(r){
+          r.doc.save(r.nome); toastDownloaded(r.nome);
+          di(uiT("esporta.schedaScaricato",{nome:r.nome})+(r.avvisi.length?" \u26a0 "+r.avvisi.join(" \u00b7 "):""));
+          try{ track("export",{format:"pdf-scheda-"+documento}); }catch(_e){}
+        }).catch(function(err){
+          var m=String(err&&err.message||err||"");
+          di(/^scheda_vuota/.test(m) ? uiT("esporta.schedaVuota") : uiT("esporta.schedaErrore"), true);
+        }).then(function(){ schedaInCorso=false; });
+      });
+    }
+  };
   window.__bglCloud = {
     rpc:function(fn, args){
       var nonAut={data:null, error:{code:"non_autenticato", message:"non_autenticato"}};
@@ -59028,6 +59064,31 @@ function maybeAskStageSize(explicit){
   });
 })();
 /* A6-01 (22/12/2026): ultima riga dell'ultimo blocco. Lo script «browser vecchi» in testa alla pagina la aspetta: se manca dopo il caricamento mostra l'avviso. */
+/* FOGLI DALLA SCHEDA EVENTO (24/12/2026, S4): UNA sola costruzione per il bottone del pannello Esporta (schedaPdfScarica) e per il modo rendering (schedaPdfRender).
+   Il PDF si costruisce da schCostruisci (src/scheda-pdf.js); per la cartellina A3 il fronte è la pagina «Palco» dell'editor a 1:auto su A3 orizzontale. Torna Promise {doc, nome, avvisi}. */
+function schedaPdfCostruisci(documento, scheda, opz){
+  opz=opz||{};
+  return loadJsPDF().then(function(){
+    var ctx={J:window.jspdf.jsPDF, ora:opz.ora?new Date(opz.ora):new Date(), conTelefoni:opz.con_telefoni===true,
+      ev:{titolo:state.titolo, luogo:state.luogo, evDate:state.evDate, evTime:state.evTime}};
+    if(documento!=="cartellina_a3") return schCostruisci(documento, scheda, ctx);
+    var q=opz.pdf||{}, header=(typeof q.intestazione==="string")?q.intestazione:"", sel=q.scala?String(q.scala):"auto";
+    var N=resolveScale("a3", sel, "landscape", cartHFor(header, "a3", "landscape"));
+    if(!N) throw new Error("il palco non entra nel foglio A3 orizzontale");
+    return pdfCostruisciDoc("a3", N, "landscape", header, "palco").then(function(r){
+      ctx.doc=r.doc;
+      var out=schCostruisci(documento, scheda, ctx);
+      if(pdfStageBox(N, "a3", "landscape", cartHFor(header, "a3", "landscape")).cropped) out.avvisi.push("stage plot: stampata solo la parte centrale che ci sta nel foglio");
+      return out;
+    });
+  });
+}
+function schedaPdfRender(documento, opz){
+  return schedaPdfCostruisci(documento, opz.scheda, opz).then(function(r){
+    var d=r.doc.output("datauristring");
+    return {ok:true, formato:"pdf", base64:d.slice(d.indexOf("base64,")+7), nome_file:r.nome, pagine:r.doc.internal.getNumberOfPages(), avvisi:r.avvisi};
+  });
+}
 /* ===== MODO RENDERING (24/12/2026, L2a del blocco «cartellina dal telefono») =====
    Con ?render=1 (vedi lo script in testa alla pagina) un Chromium headless apre /app/?render=1, passa un documento in memoria e
    ottiene lo stesso PNG o la stessa pagina «Palco» del PDF dell'editor: pngCostruisci e pdfCostruisciDoc sono le funzioni del bottone,
@@ -59055,14 +59116,16 @@ if(window.__RENDER===true){
       opz=opz||{};
       return Promise.resolve().then(function(){
         if(!doc||typeof doc!=="object") throw new Error("documento non valido");
-        if((opz.documento||"stageplot")!=="stageplot") throw new Error("documento non supportato: "+opz.documento);
-        var formato=opz.formato==="pdf"?"pdf":"png";
+        var docum=opz.documento||"stageplot";
+        if(docum!=="stageplot" && schDocumentiValidi().indexOf(docum)<0) throw new Error("documento non supportato: "+docum);
+        var formato=(opz.formato==="pdf"||docum!=="stageplot")?"pdf":"png";
         loadDoc(doc);
         scenaApri(opz.scena);
         if(opz.etichette==="persona"||opz.etichette==="entrambi") state.etichette=opz.etichette; else if(opz.etichette==="strumento") delete state.etichette;
         evento(opz.evento);
         render();   /* come l'editor dopo ogni apertura: il disegno dell'editor calcola cose (es. etichette spostate per non sovrapporsi) che l'export poi riusa */
         var avvisi=[];
+        if(docum!=="stageplot") return schedaPdfRender(docum, opz);   /* fogli dalla scheda evento (S4): stesso codice dei bottoni del pannello Esporta */
         if(formato==="png"){
           /* icons-pro.js (icone realistiche) arriva a richiesta: senza aspettarla il PNG uscirebbe col disegno generico (il PDF la aspetta già, buildPdfDoc) */
           return piediEsportaAttendi().then(function(){ return (typeof proEsportaAttendi==="function") ? proEsportaAttendi() : null; }).then(function(){ return new Promise(function(ok, ko){ pngCostruisci({latoMaxPx:opz.lato_max_px}, ok, ko); }); }).then(function(r){
