@@ -1,7 +1,7 @@
 -- Rapporto in SOLA LETTURA (N8-1, 24/12/2026): per ogni progetto con scheda, la scaletta e l'organico del DOCUMENTO (scena attiva) contro le righe delle sezioni della SCHEDA.
 -- Serve alla regia prima di accendere l'interruttore `spazi` (mcp_impostazioni): dove le due fonti sono diverse il riempimento degli spazi sceglie la scheda (decisione di Simone, 24/12 12:15),
 -- e la regia decide caso per caso se va bene. Esce SOLO: id del progetto, conteggi, posizione della prima differenza. Mai un titolo, un nome o un testo.
--- Uso:  ops/sp-db.sh -f ops/spazi_rapporto.sql   (o psql in sola lettura). Non scrive niente; funziona prima e dopo la migrazione 0125.
+-- Uso:  ops/sp-db.sh -f ops/spazi_rapporto.sql   (o psql in sola lettura). Non scrive niente; funziona prima e dopo la migrazione degli spazi.
 with prog as (
   select p.id, public.ev_stato_attivo(p.data) as st
     from public.stageplot_projects p

@@ -1,4 +1,4 @@
--- 0125 (24/12/2026) — «Spazi dedicati» N8-1: DATI di scaletta e organico sul server. Progetto: analisi/2026-12-21_MCP/SPAZI_DEDICATI_PROGETTO.md (§ 2, 3.2, 4.1-4.2, 5.2, 7.3-7.4).
+-- Spazi dedicati (24/12/2026) — «Spazi dedicati» N8-1: DATI di scaletta e organico sul server. Progetto: analisi/2026-12-21_MCP/SPAZI_DEDICATI_PROGETTO.md (§ 2, 3.2, 4.1-4.2, 5.2, 7.3-7.4).
 -- Nessuna interfaccia, nessuno strumento MCP (sono N8-2 e N8-3). Il documento del progetto NON si tocca mai.
 --
 --  1. `stageplot_spazi` (una riga per progetto e spazio: `scaletta`, `organico`): `dati jsonb` validati in SQL, `versione` propria, solo il proprietario legge, nessuna scrittura dall'API.
@@ -86,6 +86,12 @@ $$;
 create or replace function public.sp_senza_contatti(p text)
 returns text language sql immutable set search_path = '' as $$
   select btrim(regexp_replace(public.sch_maschera(coalesce(p, '')), '[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+', '•••', 'g'))
+$$;
+
+-- quanti «•••» (telefono o email oscurati) ci sono in un JSON
+create or replace function public.sp_conta_oscurati(p jsonb)
+returns integer language sql immutable set search_path = '' as $$
+  select ((char_length(coalesce(p::text, '')) - char_length(replace(coalesce(p::text, ''), '•••', ''))) / 3)::integer
 $$;
 
 -- ogni testo di un JSON senza telefoni né email (le porte della chiave e dei token non li mostrano: come `leggi_scheda`)
@@ -399,6 +405,7 @@ begin
     if c is null or cardinality(c) < 2 then continue; end if;
     if not exists (select 1 from unnest(c) x where x !~ '^:?-{2,}:?$') then continue; end if;
     if lower(c[1]) = 'n°' and lower(c[2]) = 'titolo' then continue; end if;
+    if left(c[1], 10) = '⚠ troncato' then continue; end if;   -- la riga d'avviso dello specchio non è un momento
     exit when jsonb_array_length(voci) >= 200;
     n := coalesce(c[1], ''); tit := coalesce(c[2], ''); chi := coalesce(c[3], ''); nt := coalesce(c[4], '');
     if n = '' and tit = '' then continue; end if;
@@ -437,6 +444,7 @@ begin
     if c is null or cardinality(c) < 2 then continue; end if;
     if not exists (select 1 from unnest(c) x where x !~ '^:?-{2,}:?$') then continue; end if;
     if lower(c[1]) = 'ruolo' and lower(c[2]) = 'nome' then continue; end if;
+    if left(c[1], 10) = '⚠ troncato' then continue; end if;
     exit when jsonb_array_length(pers) >= 300;
     ruolo := public.sp_senza_contatti(c[1]); nome := public.sp_senza_contatti(c[2]); nt := public.sp_senza_contatti(coalesce(c[3], ''));
     if ruolo = '' and nome in ('', '—', '–', '-') then continue; end if;
@@ -499,7 +507,7 @@ end $$;
 create or replace function public.sp_tronca_md(p_t text, p_spazio text)
 returns text language sql immutable set search_path = '' as $$
   select case when char_length(p_t) <= 20000 then p_t
-    else regexp_replace(left(p_t, 19700), E'\n[^\n]*$', '') || E'\n| ⚠ troncato: la scheda tiene 20000 caratteri, i dati completi sono nello spazio |' || case when p_spazio = 'scaletta' then ' | |' else ' |' end end
+    else regexp_replace(left(p_t, 19700), E'\n[^\n]*$', '') || E'\n| ⚠ troncato: la scheda tiene 20000 caratteri, i dati completi sono nello spazio' || case when p_spazio = 'scaletta' then ' | | | |' else ' | | |' end end
 $$;
 
 -- riscrive la sezione specchio (versione +1) e la riga di cronologia con i dati; la revisione la decide il chiamante
@@ -548,15 +556,38 @@ begin
   perform public.sp_sezione_scrivi(p_id, p_uid, 'scaletta', v_new, p_rev, p_fonte, p_client, 'scrittura');
 end $$;
 
+-- gli id di un elenco riletto dal TESTO (che non li porta) si rifanno per NOME (o titolo) sugli elementi attuali; i nuovi ripartono dal contatore, mai da p1/s1
+create or replace function public.sp_rimappa_id(p_new jsonb, p_cur jsonb, p_campo text, p_pref text, p_n integer)
+returns jsonb language plpgsql immutable set search_path = '' as $$
+declare r record; v_out jsonb := '[]'::jsonb; v_usati text[] := '{}'; v_id text; v_k text; v_n integer := p_n;
+begin
+  for r in select z.val from jsonb_array_elements(p_new) with ordinality z(val, o) order by z.o loop
+    v_id := null; v_k := lower(btrim(coalesce(r.val ->> p_campo, '')));
+    if v_k <> '' then
+      select x.val ->> 'id' into v_id from jsonb_array_elements(p_cur) with ordinality x(val, o)
+       where lower(btrim(coalesce(x.val ->> p_campo, ''))) = v_k and not ((x.val ->> 'id') = any (v_usati)) order by x.o limit 1;
+    end if;
+    if v_id is null then v_n := v_n + 1; v_id := p_pref || v_n; end if;
+    v_usati := v_usati || v_id;
+    v_out := v_out || jsonb_build_array(r.val || jsonb_build_object('id', v_id));
+  end loop;
+  return v_out;
+end $$;
+
 -- dati di uno spazio com'era a una revisione (la riga di cronologia con i dati; se è precedente agli spazi, si leggono le righe del testo)
 create or replace function public.sp_dati_a(p_id uuid, p_spazio text, p_rev integer)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
-declare v_d jsonb; v_t text; v_f boolean := false;
+declare v_d jsonb; v_t text; v_f boolean := false; v_cur jsonb; v_ult integer; v_ch text := case p_spazio when 'scaletta' then 'voci' else 'persone' end;
 begin
   select h.dati, h.testo, true into v_d, v_t, v_f from public.stageplot_scheda_storico h
    where h.project_id = p_id and h.sezione = p_spazio and h.revisione <= p_rev order by h.revisione desc limit 1;
   if v_f and v_d is not null then return v_d; end if;
-  return case when p_spazio = 'scaletta' then public.sp_da_testo_scaletta(coalesce(v_t, '')) else public.sp_da_testo_organico(coalesce(v_t, '')) end;
+  v_d := case when p_spazio = 'scaletta' then public.sp_da_testo_scaletta(coalesce(v_t, '')) else public.sp_da_testo_organico(coalesce(v_t, '')) end;
+  -- dal testo gli id non si sanno: per nome sugli elementi di adesso, i nuovi dal contatore (altrimenti p3 «Carla» diventerebbe un'altra persona)
+  select z.dati, z.ultimo_n into v_cur, v_ult from public.stageplot_spazi z where z.project_id = p_id and z.spazio = p_spazio;
+  if v_cur is null then return v_d; end if;
+  return jsonb_set(v_d, array[v_ch], public.sp_rimappa_id(v_d -> v_ch, v_cur -> v_ch, case p_spazio when 'scaletta' then 'titolo' else 'nome' end,
+                                                         case p_spazio when 'scaletta' then 's' else 'p' end, greatest(v_ult, public.sp_max_id(v_cur -> v_ch))));
 end $$;
 
 -- ═══════════════════════════════════════════════ 6. riempimento pigro (idempotente)
@@ -751,6 +782,10 @@ begin
       v_tx := public.sp_organico_md(v_new);
     end if;
     if char_length(v_tx) > 20000 then raise exception 'testo: la copia nella scheda supererebbe 20000 caratteri' using errcode = 'SP001'; end if;
+    -- chiave e token leggono i testi OSCURATI («••• 4567»): se li riscrivessero, i numeri veri andrebbero persi (come per la scheda: «contiene numeri oscurati»)
+    if not coalesce(p_tel, false) and public.sp_conta_oscurati(v_new) > public.sp_conta_oscurati(v_dati) then
+      raise exception 'dati: contengono testi oscurati (•••) letti senza i telefoni: scrivi solo i campi che cambiano, o i numeri veri' using errcode = 'SP001';
+    end if;
   exception when sqlstate 'SP001' then
     get stacked diagnostics v_msg = message_text;
     return jsonb_build_object('ok', false, 'errore', 'forma_non_valida', 'elenco', to_jsonb(string_to_array(v_msg, E'\n')));
@@ -772,7 +807,7 @@ begin
   if v_sez is null then return jsonb_build_object('ok', false, 'errore', 'forma_non_valida', 'elenco', jsonb_build_array('sezione sconosciuta')); end if;
   if not public.sch_assicura(p_uid, p_id) then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;
   if not coalesce(p_puo, false) then return jsonb_build_object('ok', false, 'errore', 'scrittura_non_permessa'); end if;
-  -- 0125: la sezione è lo specchio di uno spazio dedicato → si scrive nello spazio (mai una scrittura persa in silenzio)
+  -- spazi dedicati: la sezione è lo specchio di uno spazio dedicato → si scrive nello spazio (mai una scrittura persa in silenzio)
   if v_sez in ('scaletta', 'organico') and public.sp_attivo()
      and exists (select 1 from public.stageplot_spazi z where z.project_id = p_id and z.spazio = v_sez) then
     return jsonb_build_object('ok', false, 'errore', 'spazio_dedicato', 'spazio', v_sez, 'usa', 'modifica_' || v_sez);
@@ -1012,6 +1047,6 @@ returns boolean language sql stable security definer set search_path = public, p
      and not exists (select 1 from public.stageplot_scheda_sezioni where user_id = p_uid)
      and not exists (select 1 from public.stageplot_scheda_storico where user_id = p_uid)
      and not exists (select 1 from public.mcp_permessi where user_id = p_uid)
-     -- spazi dedicati (0125)
+     -- spazi dedicati
      and not exists (select 1 from public.stageplot_spazi where user_id = p_uid)
 $$;

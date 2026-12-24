@@ -53408,7 +53408,7 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     ok(/PT403/.test(sql) && /token_oauth_non_ammesso/.test(sql), "mcp_uid_app solleva 403");
     ok(/\^scheda_\(leggi\|aggiorna\|cronologia\|ripristina\)\$/.test(leggiTemplate()), "il client passa solo le RPC ammesse");
   });
-  t("N8-1 spazi dedicati (0125) · porte: l'app passa da mcp_uid_app (403 ai token OAuth) e mai da anon; la chiave solo anon; il cancello OAuth ha le due porte; interruttore spento di serie; le sp_* solo service_role", () => {
+  t("N8-1 spazi dedicati · porte: l'app passa da mcp_uid_app (403 ai token OAuth) e mai da anon; la chiave solo anon; il cancello OAuth ha le due porte; interruttore spento di serie; le sp_* solo service_role", () => {
     const sql = readFileSync(join(root, "supabase/migrations", readdirSync(join(root, "supabase/migrations")).find((n) => /_spazi_dedicati\.sql$/.test(n))), "utf8");   // il numero lo decide l'ordine di merge: si cerca per nome
     for (const f of ["spazio_leggi", "spazio_modifica"]) {
       const corpo = new RegExp("create or replace function public\\." + f + "\\([\\s\\S]*?\\$\\$;", "i").exec(sql);
@@ -53610,7 +53610,7 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     ok(!/pdfSchedaDocs|data-schedadoc/.test(leggiShell()), "niente doppioni nel menù Esporta");
     ok(/schedaPdfCostruisci\(documento, sc, \{con_telefoni:true\}\)/.test(appjs), "il bottone usa la stessa costruzione");
   });
-  t("N8-1 · lo specchio SQL della scaletta (0125) letto dal PDF del fonico: N°, Titolo, Chi canta; bis dal «(BIS)»; Note, ora, microfoni e «da chiarire» NON escono", () => {
+  t("N8-1 · lo specchio SQL della scaletta letto dal PDF del fonico: N°, Titolo, Chi canta; bis dal «(BIS)»; Note, ora, microfoni e «da chiarire» NON escono", () => {
     /* la STESSA stringa è prodotta da sp_scaletta_md e provata in supabase/tests/spazi/tests.sql (§ 9) */
     const SPECCHIO = "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n|  | ▸ Parlato · Saluti | parla: Presentatrice Finta | 21:05 |\n| 1 | Primo Brano | Anna Verdi | chitarra in rilievo · 21:10 |\n|  | PAUSA · Pausa breve |  |  |\n| 2 | Secondo Brano | da chiarire | da chiarire |\n| 3 | Ultimo Brano (BIS) | Tutti |  |\n|  | FINE |  |  |";
     const sc = SC.schScaletta({ scaletta: SPECCHIO });

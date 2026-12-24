@@ -1,4 +1,4 @@
--- Prove degli spazi dedicati (0125). Dati INVENTATI: nessun nome, luogo o concerto vero.
+-- Prove degli spazi dedicati . Dati INVENTATI: nessun nome, luogo o concerto vero.
 insert into auth.users (id) values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b');
 insert into public.stageplot_projects (id, user_id, title, data) values
  ('20000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-00000000000a','Scheda con 30 righe', '{}'),
@@ -500,4 +500,81 @@ begin
   perform public.sp_sezione_scrivi(P7, ua, 'scaletta', grande, 9002, 'app', null, 'scrittura');
   assert (select dati from public.stageplot_scheda_storico where project_id = P7 and sezione = 'scaletta' and revisione = 9001) = piccolo, 'piccolo: dati nella cronologia';
   assert (select dati from public.stageplot_scheda_storico where project_id = P7 and sezione = 'scaletta' and revisione = 9002) is null, 'grande: solo il testo';
+end $t$;
+
+-- ═══ 12. (seconda rilettura) niente riscrittura di testi oscurati; id dal testo per NOME; riga «troncato» con le colonne giuste
+do $t$
+declare a text := '00000000-0000-0000-0000-00000000000a'; ua uuid := '00000000-0000-0000-0000-00000000000a'; P7 uuid := '20000000-0000-0000-0000-000000000007'; r jsonb; vs integer; ver integer; cur jsonb;
+begin
+  perform pg_temp.come(a);
+  r := public.spazio_leggi(P7, 'scaletta'); vs := (r ->> 'versione')::int;
+  r := public.spazio_modifica(P7, 'scaletta', '[{"op":"aggiungi","voce":{"titolo":"Con numero","canta":"Mara, tel +39 348 7654321"}}]', vs);
+  assert (r ->> 'ok')::boolean, 'scrittura dell''app: ' || r::text;
+  r := public.sp_leggi_per(ua, P7, 'scaletta');   -- chiave/token: oscurato
+  assert r::text like '%••• 4321%' and not (r::text like '%7654321%'), 'letto oscurato: ' || left(r::text, 200);
+  ver := (r ->> 'versione')::int;
+  -- riscrivere il testo oscurato (aggiungi, cambia, sostituisci_tutto) dalla chiave: rifiutato, i numeri veri restano
+  r := public.sp_modifica_per(ua, P7, 'scaletta', '[{"op":"aggiungi","voce":{"titolo":"Copia","canta":"Mara, tel ••• 4321"}}]', ver, 'chiave', null, true);
+  assert r ->> 'errore' = 'forma_non_valida' and r::text like '%oscurati%', 'aggiungi con testo oscurato: ' || r::text;
+  r := public.sp_modifica_per(ua, P7, 'scaletta', '[{"op":"cambia","id":"s1","campi":{"note":"da ••• 4321"}}]', ver, 'chiave', null, true);
+  assert r ->> 'errore' = 'forma_non_valida' and r::text like '%oscurati%', 'cambia con testo oscurato: ' || r::text;
+  select jsonb_agg(z.v - 'n' - 'microfoni' order by z.o) into cur from jsonb_array_elements(public.sp_leggi_per(ua, P7, 'scaletta') -> 'voci') with ordinality z(v, o);   -- n e microfoni sono calcolati: si tolgono, il resto è la lettura oscurata
+  r := public.sp_modifica_per(ua, P7, 'scaletta', jsonb_build_array(jsonb_build_object('op', 'sostituisci_tutto', 'voci', cur)), ver, 'mcp', 'client-finto', true);
+  assert r ->> 'errore' = 'forma_non_valida' and r::text like '%oscurati%', 'sostituisci_tutto con la lettura oscurata: ' || r::text;
+  assert (select dati::text from public.stageplot_spazi where project_id = P7 and spazio = 'scaletta') like '%7654321%', 'il numero vero è ancora lì';
+  -- ma una modifica che NON riscrive il testo oscurato passa (il numero vero resta nelle voci non toccate)
+  r := public.sp_modifica_per(ua, P7, 'scaletta', '[{"op":"cambia","id":"s1","campi":{"titolo":"Primo titolo nuovo"}}]', ver, 'chiave', null, true);
+  assert (r ->> 'ok')::boolean, 'cambia un campo qualsiasi dalla chiave: ' || r::text;
+  assert (select dati::text from public.stageplot_spazi where project_id = P7 and spazio = 'scaletta') like '%7654321%', 'dopo la modifica il numero vero resta';
+  -- l'app può scrivere tutto
+  r := public.spazio_modifica(P7, 'scaletta', '[{"op":"aggiungi","voce":{"titolo":"Dall''app","note":"scritto ••• 4321 a mano"}}]', (public.spazio_leggi(P7, 'scaletta') ->> 'versione')::int);
+  assert (r ->> 'ok')::boolean, 'l''app scrive anche testi con •••: ' || r::text;
+end $t$;
+
+-- ripristino dal TESTO: gli id si rifanno per nome sulle persone di adesso, i nuovi dal contatore; canta_p non cambia persona
+insert into public.stageplot_projects (id, user_id, title, data) values ('20000000-0000-0000-0000-000000000008','00000000-0000-0000-0000-00000000000a','Ripristino dal testo', '{}');
+do $t$
+declare a text := '00000000-0000-0000-0000-00000000000a'; P8 uuid := '20000000-0000-0000-0000-000000000008'; r jsonb; r1 integer; org jsonb; sc jsonb; v integer; hdr text := E'| Ruolo | Nome | Note |\n|---|---|---|\n';
+begin
+  perform pg_temp.come(a);
+  update public.mcp_impostazioni set valore = 0 where chiave = 'spazi';
+  perform public.scheda_leggi(P8);
+  r := public.scheda_aggiorna(P8, 'organico', hdr || '| Voce | Anna Prova | |' || E'\n' || '| Voce | Luca Prova | |' || E'\n' || '| Voce | Zeno Prova | |', (select versione from public.stageplot_scheda_sezioni where project_id = P8 and sezione = 'organico'));
+  assert (r ->> 'ok')::boolean, 'testo 1 (prima degli spazi): ' || r::text;
+  select revisione into r1 from public.stageplot_schede where project_id = P8;
+  r := public.scheda_aggiorna(P8, 'organico', hdr || '| Voce | Anna Prova | |' || E'\n' || '| Voce | Luca Prova | |' || E'\n' || '| Voce | Carla Prova | |', (select versione from public.stageplot_scheda_sezioni where project_id = P8 and sezione = 'organico'));
+  assert (r ->> 'ok')::boolean, 'testo 2: ' || r::text;
+  update public.mcp_impostazioni set valore = 1 where chiave = 'spazi';
+  r := public.spazio_leggi(P8, 'organico');   -- dal testo 2: p1 Anna, p2 Luca, p3 Carla
+  assert r #>> '{persone,2,id}' = 'p3' and r #>> '{persone,2,nome}' = 'Carla Prova', 'riempimento: p3 è Carla: ' || r::text;
+  v := (public.spazio_leggi(P8, 'scaletta') ->> 'versione')::int;
+  r := public.spazio_modifica(P8, 'scaletta', '[{"op":"aggiungi","voce":{"titolo":"Di Carla","canta_p":["p3"]}}]', v);
+  assert (r ->> 'ok')::boolean, 'voce che punta a p3: ' || r::text;
+  -- ripristino dell'organico alla revisione col testo 1 (Anna, Luca, ZENO): Zeno NON deve prendere p3
+  r := public.scheda_ripristina(P8, r1, 'organico');
+  assert (r ->> 'ok')::boolean, 'ripristino: ' || r::text;
+  select dati into org from public.stageplot_spazi where project_id = P8 and spazio = 'organico';
+  assert org #>> '{persone,0,id}' = 'p1' and org #>> '{persone,1,id}' = 'p2', 'Anna e Luca tengono i loro id: ' || org::text;
+  assert org #>> '{persone,2,nome}' = 'Zeno Prova' and org #>> '{persone,2,id}' = 'p4', 'Zeno è NUOVO (p4), non eredita p3: ' || org::text;
+  select dati into sc from public.stageplot_spazi where project_id = P8 and spazio = 'scaletta';
+  assert not (sc::text like '%"p3"%') and not (sc::text like '%"p4"%'), 'la voce non punta a Zeno: ' || sc::text;
+end $t$;
+
+-- riga «troncato»: STESSO numero di colonne della tabella (sia scaletta sia organico); riletta non diventa un momento/una persona
+do $t$
+declare big_s text := public.sch_modello('scaletta') || E'\n' || repeat('| 1 | Brano lungo lungo lungo | Voce | nota |' || E'\n', 900); big_o text := public.sch_modello('organico') || E'\n' || repeat('| Voce | Persona lunga lunga lunga | nota |' || E'\n', 900);
+        ts text := public.sp_tronca_md(big_s, 'scaletta'); to_ text := public.sp_tronca_md(big_o, 'organico'); celle integer;
+begin
+  celle := cardinality(public.sch_celle(split_part(ts, E'\n', 1)));
+  assert cardinality(public.sch_celle((string_to_array(ts, E'\n'))[array_length(string_to_array(ts, E'\n'), 1)])) = celle, 'scaletta: la riga d''avviso ha le colonne dell''intestazione (' || celle || ')';
+  celle := cardinality(public.sch_celle(split_part(to_, E'\n', 1)));
+  assert cardinality(public.sch_celle((string_to_array(to_, E'\n'))[array_length(string_to_array(to_, E'\n'), 1)])) = celle, 'organico: la riga d''avviso ha le colonne dell''intestazione (' || celle || ')';
+  assert jsonb_array_length(public.sp_da_testo_scaletta(ts) -> 'voci') = least(200, cardinality(string_to_array(ts, E'\n')) - 3), 'la scaletta riletta ha SOLO le righe dati (non l''avviso): ' || jsonb_array_length(public.sp_da_testo_scaletta(ts) -> 'voci') || ' voci su ' || (cardinality(string_to_array(ts, E'\n')) - 3) || ' righe';
+  assert jsonb_array_length(public.sp_da_testo_organico(to_) -> 'persone') = least(300, cardinality(string_to_array(to_, E'\n')) - 3), 'l''organico riletto ha SOLO le righe dati: ' || jsonb_array_length(public.sp_da_testo_organico(to_) -> 'persone');
+  declare tab text := public.sp_tronca_md(public.sch_modello('scaletta') || E'\n' || repeat('| 1 | ' || repeat('x', 190) || ' | Voce | n |' || E'\n', 98), 'scaletta');
+  begin
+    assert tab like E'%\n| ⚠ troncato%', 'la tabella di prova è davvero troncata';
+    assert jsonb_array_length(public.sp_da_testo_scaletta(tab) -> 'voci') = cardinality(string_to_array(tab, E'\n')) - 3, 'tabella sotto i 200 momenti: la riga d''avviso non diventa un momento';
+    assert cardinality(public.sch_errori('scaletta', tab)) = 0, 'la scheda accetta la tabella troncata (colonne giuste): ' || array_to_string(public.sch_errori('scaletta', tab), ' / ');
+  end;
 end $t$;

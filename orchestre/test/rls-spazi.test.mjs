@@ -1,4 +1,4 @@
-/* Spazi dedicati (migrazione 0125, lotto N8-1): scaletta e organico del progetto sul server, provati sul Postgres locale (stack Supabase vero).
+/* Spazi dedicati (lotto N8-1): scaletta e organico del progetto sul server, provati sul Postgres locale (stack Supabase vero).
    Si prova ciò che il banco SQL usa-e-getta (supabase/tests/spazi) non può provare: i ruoli veri (RLS, GRANT), il cancello dei token OAuth, le tre porte (app, chiave `spk_`, token).
    Utenti @example.invalid, dati INVENTATI (repo pubblico). L'interruttore `spazi` si accende all'inizio e si rimette spento alla fine. */
 import assert from "node:assert/strict";

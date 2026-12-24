@@ -1,5 +1,5 @@
 #!/bin/sh
-# Mutazioni del banco SQL degli spazi: ognuna rompe UNA regola nella 0125 e il banco deve diventare ROSSO.
+# Mutazioni del banco SQL degli spazi: ognuna rompe UNA regola nella migrazione degli spazi e il banco deve diventare ROSSO.
 # Uso: sh supabase/tests/spazi/mutazioni.sh   (serve Docker; circa 30 secondi a mutazione)
 cd "$(dirname "$0")"
 REAL="$(cd ../../migrations && pwd)"
@@ -47,4 +47,9 @@ muta telefoni_nella_risposta "case when coalesce(p_tel, false) then v_new -> v_c
 muta ripristino_spento_tocca_spazi "v_att boolean := public.sp_attivo();" "v_att boolean := true;"
 muta cronologia_senza_tetto "case when char_length(p_dati::text) <= 100000 then p_dati end" "p_dati"
 muta troncamento_silenzioso "select case when char_length(p_t) <= 20000 then p_t" "select case when true then left(p_t, 20000)"
+muta oscurati_riscrivibili "if not coalesce(p_tel, false) and public.sp_conta_oscurati(v_new) > public.sp_conta_oscurati(v_dati) then" "if false then"
+muta ripristino_testo_id_posizionali "  if v_cur is null then return v_d; end if;" "  return v_d;"
+muta ripristino_testo_nuovi_da_uno "greatest(v_ult, public.sp_max_id(v_cur -> v_ch))));" "0));"
+muta troncato_colonne_in_meno "case when p_spazio = 'scaletta' then ' | | | |' else ' | | |' end end" "case when p_spazio = 'scaletta' then ' | |' else ' |' end end"
+muta troncato_riletto_come_momento "    if left(c[1], 10) = '⚠ troncato' then continue; end if;   -- la riga d'avviso dello specchio non è un momento" "    -- (riga d'avviso non saltata)"
 exit $RESULT
