@@ -52915,6 +52915,182 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
   });
 }
 
+/* ───────── Server MCP, N12 (25/12/2026): TEST D'ORO LARGO dei conteggi app ↔ connettore ─────────
+   Un documento con UN solo elemento per ogni tipo delle tabelle generate (371 tipi; i 117 del catalogo del connettore `mcp-tipi.json` ne sono un sottoinsieme)
+   × ogni combinazione delle opzioni che quel tipo ammette (secondo i suoi flag: postazione, doppio, voce, chitarra, tastiera, panca, sgabello, parti…).
+   Persone, sedie, sgabelli, leggii e leggio del direttore del connettore (`controlla`, Deno) si confrontano con l'app vera, elemento per elemento.
+   Nessun dato vero. Le differenze già note e NON ancora decise da Simone stanno in DIFFERENZE_NOTE: il test diventa rosso solo per quelle nuove (o se una nota sparisce). */
+{
+  const tabO = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/mcp-controlli-tabelle.json"), "utf8")).tipi;
+  const catO = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/mcp-tipi.json"), "utf8")).tipi;
+  /** DIFFERENZE_NOTE: chiave "tipo | opzioni" → { app, server } come stringa "persone/sedie/sgabelli/leggii/leggioDir". Vedi la tabella nella PR N12. */
+  const DIFFERENZE_NOTE = {
+  // Causa unica (N12, da decidere con Simone): l'app ammette la posa «in piedi» (POSA_PIEDI) anche per chitarre, basso, classica e stage piano; la tabella dei controlli ha `piedi` solo per le postazioni → il connettore conta ancora la sedia/lo sgabello.
+    "bassstand | leggio=false posa=piedi sedia=false sgab=true": { app: "1/0/1/0/0", server: "1/0/0/0/0" },
+    "bassstand | leggio=false posa=piedi sedia=true": { app: "1/0/0/0/0", server: "1/1/0/0/0" },
+    "bassstand | leggio=false posa=piedi sedia=true sgab=true": { app: "1/0/1/0/0", server: "1/1/0/0/0" },
+    "bassstand | leggio=false posa=piedi sgab=true": { app: "1/0/1/0/0", server: "1/0/0/0/0" },
+    "bassstand | leggio=true posa=piedi sedia=false sgab=true": { app: "1/0/1/1/0", server: "1/0/0/1/0" },
+    "bassstand | leggio=true posa=piedi sedia=true": { app: "1/0/0/1/0", server: "1/1/0/1/0" },
+    "bassstand | leggio=true posa=piedi sedia=true sgab=true": { app: "1/0/1/1/0", server: "1/1/0/1/0" },
+    "bassstand | leggio=true posa=piedi sgab=true": { app: "1/0/1/1/0", server: "1/0/0/1/0" },
+    "bassstand | posa=piedi sedia=false sgab=true": { app: "1/0/1/0/0", server: "1/0/0/0/0" },
+    "bassstand | posa=piedi sedia=true": { app: "1/0/0/0/0", server: "1/1/0/0/0" },
+    "bassstand | posa=piedi sedia=true sgab=true": { app: "1/0/1/0/0", server: "1/1/0/0/0" },
+    "bassstand | posa=piedi sgab=true": { app: "1/0/1/0/0", server: "1/0/0/0/0" },
+    "gtacustica | leggio=false posa=piedi sedia=false sgab=true": { app: "1/0/1/0/0", server: "1/0/0/0/0" },
+    "gtacustica | leggio=false posa=piedi sedia=true": { app: "1/0/0/0/0", server: "1/1/0/0/0" },
+    "gtacustica | leggio=false posa=piedi sedia=true sgab=true": { app: "1/0/1/0/0", server: "1/1/0/0/0" },
+    "gtacustica | leggio=false posa=piedi sgab=true": { app: "1/0/1/0/0", server: "1/0/0/0/0" },
+    "gtacustica | leggio=true posa=piedi sedia=false sgab=true": { app: "1/0/1/1/0", server: "1/0/0/1/0" },
+    "gtacustica | leggio=true posa=piedi sedia=true": { app: "1/0/0/1/0", server: "1/1/0/1/0" },
+    "gtacustica | leggio=true posa=piedi sedia=true sgab=true": { app: "1/0/1/1/0", server: "1/1/0/1/0" },
+    "gtacustica | leggio=true posa=piedi sgab=true": { app: "1/0/1/1/0", server: "1/0/0/1/0" },
+    "gtacustica | posa=piedi sedia=false sgab=true": { app: "1/0/1/0/0", server: "1/0/0/0/0" },
+    "gtacustica | posa=piedi sedia=true": { app: "1/0/0/0/0", server: "1/1/0/0/0" },
+    "gtacustica | posa=piedi sedia=true sgab=true": { app: "1/0/1/0/0", server: "1/1/0/0/0" },
+    "gtacustica | posa=piedi sgab=true": { app: "1/0/1/0/0", server: "1/0/0/0/0" },
+    "gtstand | leggio=false posa=piedi sedia=false sgab=true": { app: "1/0/1/0/0", server: "1/0/0/0/0" },
+    "gtstand | leggio=false posa=piedi sedia=true": { app: "1/0/0/0/0", server: "1/1/0/0/0" },
+    "gtstand | leggio=false posa=piedi sedia=true sgab=true": { app: "1/0/1/0/0", server: "1/1/0/0/0" },
+    "gtstand | leggio=false posa=piedi sgab=true": { app: "1/0/1/0/0", server: "1/0/0/0/0" },
+    "gtstand | leggio=true posa=piedi sedia=false sgab=true": { app: "1/0/1/1/0", server: "1/0/0/1/0" },
+    "gtstand | leggio=true posa=piedi sedia=true": { app: "1/0/0/1/0", server: "1/1/0/1/0" },
+    "gtstand | leggio=true posa=piedi sedia=true sgab=true": { app: "1/0/1/1/0", server: "1/1/0/1/0" },
+    "gtstand | leggio=true posa=piedi sgab=true": { app: "1/0/1/1/0", server: "1/0/0/1/0" },
+    "gtstand | posa=piedi sedia=false sgab=true": { app: "1/0/1/0/0", server: "1/0/0/0/0" },
+    "gtstand | posa=piedi sedia=true": { app: "1/0/0/0/0", server: "1/1/0/0/0" },
+    "gtstand | posa=piedi sedia=true sgab=true": { app: "1/0/1/0/0", server: "1/1/0/0/0" },
+    "gtstand | posa=piedi sgab=true": { app: "1/0/1/0/0", server: "1/0/0/0/0" },
+    "musChitClassica | leggio=false posa=piedi": { app: "1/0/0/0/0", server: "1/1/0/0/0" },
+    "musChitClassica | leggio=false posa=piedi sedia=false": { app: "1/0/0/0/0", server: "1/1/0/0/0" },
+    "musChitClassica | leggio=false posa=piedi sedia=true": { app: "1/0/0/0/0", server: "1/1/0/0/0" },
+    "musChitClassica | leggio=true posa=piedi": { app: "1/0/0/1/0", server: "1/1/0/1/0" },
+    "musChitClassica | leggio=true posa=piedi sedia=false": { app: "1/0/0/1/0", server: "1/1/0/1/0" },
+    "musChitClassica | leggio=true posa=piedi sedia=true": { app: "1/0/0/1/0", server: "1/1/0/1/0" },
+    "musChitClassica | posa=piedi": { app: "1/0/0/0/0", server: "1/1/0/0/0" },
+    "musChitClassica | posa=piedi sedia=false": { app: "1/0/0/0/0", server: "1/1/0/0/0" },
+    "musChitClassica | posa=piedi sedia=true": { app: "1/0/0/0/0", server: "1/1/0/0/0" },
+    "stagepiano | leggio2=true panca=true posa=piedi": { app: "1/0/0/1/0", server: "1/0/1/1/0" },
+    "stagepiano | leggio2=true panca=true posa=piedi sedia=false": { app: "1/0/0/1/0", server: "1/0/1/1/0" },
+    "stagepiano | leggio2=true panca=true posa=piedi sedia=true": { app: "1/0/0/1/0", server: "1/0/1/1/0" },
+    "stagepiano | leggio2=true posa=piedi": { app: "1/0/0/1/0", server: "1/0/1/1/0" },
+    "stagepiano | leggio2=true posa=piedi sedia=false": { app: "1/0/0/1/0", server: "1/0/1/1/0" },
+    "stagepiano | leggio2=true posa=piedi sedia=true": { app: "1/0/0/1/0", server: "1/0/1/1/0" },
+    "stagepiano | leggio=false leggio2=true panca=true posa=piedi": { app: "1/0/0/1/0", server: "1/0/1/1/0" },
+    "stagepiano | leggio=false leggio2=true panca=true posa=piedi sedia=false": { app: "1/0/0/1/0", server: "1/0/1/1/0" },
+    "stagepiano | leggio=false leggio2=true panca=true posa=piedi sedia=true": { app: "1/0/0/1/0", server: "1/0/1/1/0" },
+    "stagepiano | leggio=false leggio2=true posa=piedi": { app: "1/0/0/1/0", server: "1/0/1/1/0" },
+    "stagepiano | leggio=false leggio2=true posa=piedi sedia=false": { app: "1/0/0/1/0", server: "1/0/1/1/0" },
+    "stagepiano | leggio=false leggio2=true posa=piedi sedia=true": { app: "1/0/0/1/0", server: "1/0/1/1/0" },
+    "stagepiano | leggio=false panca=true posa=piedi": { app: "1/0/0/0/0", server: "1/0/1/0/0" },
+    "stagepiano | leggio=false panca=true posa=piedi sedia=false": { app: "1/0/0/0/0", server: "1/0/1/0/0" },
+    "stagepiano | leggio=false panca=true posa=piedi sedia=true": { app: "1/0/0/0/0", server: "1/0/1/0/0" },
+    "stagepiano | leggio=false posa=piedi": { app: "1/0/0/0/0", server: "1/0/1/0/0" },
+    "stagepiano | leggio=false posa=piedi sedia=false": { app: "1/0/0/0/0", server: "1/0/1/0/0" },
+    "stagepiano | leggio=false posa=piedi sedia=true": { app: "1/0/0/0/0", server: "1/0/1/0/0" },
+    "stagepiano | leggio=true leggio2=true panca=true posa=piedi": { app: "1/0/0/2/0", server: "1/0/1/2/0" },
+    "stagepiano | leggio=true leggio2=true panca=true posa=piedi sedia=false": { app: "1/0/0/2/0", server: "1/0/1/2/0" },
+    "stagepiano | leggio=true leggio2=true panca=true posa=piedi sedia=true": { app: "1/0/0/2/0", server: "1/0/1/2/0" },
+    "stagepiano | leggio=true leggio2=true posa=piedi": { app: "1/0/0/2/0", server: "1/0/1/2/0" },
+    "stagepiano | leggio=true leggio2=true posa=piedi sedia=false": { app: "1/0/0/2/0", server: "1/0/1/2/0" },
+    "stagepiano | leggio=true leggio2=true posa=piedi sedia=true": { app: "1/0/0/2/0", server: "1/0/1/2/0" },
+    "stagepiano | leggio=true panca=true posa=piedi": { app: "1/0/0/1/0", server: "1/0/1/1/0" },
+    "stagepiano | leggio=true panca=true posa=piedi sedia=false": { app: "1/0/0/1/0", server: "1/0/1/1/0" },
+    "stagepiano | leggio=true panca=true posa=piedi sedia=true": { app: "1/0/0/1/0", server: "1/0/1/1/0" },
+    "stagepiano | leggio=true posa=piedi": { app: "1/0/0/1/0", server: "1/0/1/1/0" },
+    "stagepiano | leggio=true posa=piedi sedia=false": { app: "1/0/0/1/0", server: "1/0/1/1/0" },
+    "stagepiano | leggio=true posa=piedi sedia=true": { app: "1/0/0/1/0", server: "1/0/1/1/0" },
+    "stagepiano | panca=true posa=piedi": { app: "1/0/0/0/0", server: "1/0/1/0/0" },
+    "stagepiano | panca=true posa=piedi sedia=false": { app: "1/0/0/0/0", server: "1/0/1/0/0" },
+    "stagepiano | panca=true posa=piedi sedia=true": { app: "1/0/0/0/0", server: "1/0/1/0/0" },
+    "stagepiano | posa=piedi": { app: "1/0/0/0/0", server: "1/0/1/0/0" },
+    "stagepiano | posa=piedi sedia=false": { app: "1/0/0/0/0", server: "1/0/1/0/0" },
+    "stagepiano | posa=piedi sedia=true": { app: "1/0/0/0/0", server: "1/0/1/0/0" },
+  };
+  const generaOro = () => {
+    const out = [];
+    for (const tipo of Object.keys(tabO).sort()) {
+      const f = tabO[tipo], assi = {};
+      const bool3 = [undefined, true, false];
+      if (f.post || f.dt || f.voce || f.gtr || f.tast || f.lx || f.bench || f.benchOpt || f.sgab != null || f.legp || f.kit || f.tfig || f.salto || f.mus) assi.leggio = bool3;
+      if (f.post || f.voce || f.gtr || f.sgab != null || f.mus || f.dt) assi.sedia = bool3;
+      if (f.post) { assi.doppia = [undefined, true]; assi.poltrona = [undefined, true]; }
+      if (f.post || f.tfig || f.piedi || f.voce || f.gtr || f.tast || f.salto) assi.posa = [undefined, "piedi"];
+      if (f.post || f.tfig || f.gtr || f.voce || f.piedi || f.tast || f.salto || tipo === "direttore" || tipo.startsWith("musChit")) assi.look = [undefined, "schematico"];
+      if (f.bench || f.benchOpt || f.tast) assi.panca = bool3;
+      if (f.tast) assi.leggio2 = [undefined, true];
+      if (f.salto || tipo === "direttore" || tipo.startsWith("musChit") || f.gtr || f.post) assi.sgab = [undefined, true];
+      if (f.legp || f.kit || tipo === "batteria" || tipo.startsWith("timpani") || tipo === "percussioni") assi.partsStool = [undefined, true, false];
+      if (f.legp || f.kit || tipo === "batteria" || tipo.startsWith("timpani") || tipo === "percussioni") assi.partsLeggio = [undefined, true];
+      const chiavi = Object.keys(assi);
+      let combo = [{}];
+      for (const k of chiavi) { const n = []; for (const c of combo) for (const v of assi[k]) n.push(v === undefined ? c : { ...c, [k]: v }); combo = n; }
+      for (const c of combo) {
+        const extra = {}, desc = [];
+        for (const k of Object.keys(c).sort()) {
+          desc.push(k + "=" + c[k]);
+          if (k === "partsStool" || k === "partsLeggio") { extra.parts = extra.parts || {}; extra.parts[k === "partsStool" ? "stool" : "leggio"] = c[k]; } else extra[k] = c[k];
+        }
+        out.push({ tipo, chiave: tipo + " | " + (desc.join(" ") || "—"), item: { id: "i1", type: tipo, x: 600, y: 400, rot: 0, label: "t", ...extra } });
+      }
+    }
+    return out;
+  };
+  const contiApp = (item) => {
+    const cl = [JSON.parse(JSON.stringify(item))]; let persone = 0, sedie = 0, sgabelli = 0;
+    for (const it of cl) { sedie += A.sedieDi(it); A.sgabelliDi(it).forEach((p) => { sgabelli += p[1]; }); if (tabO[it.type] && tabO[it.type].mus) persone += A.organicoPosti(it); }
+    const L = A.leggiiConteggio(cl);
+    return [persone, sedie, sgabelli, L.leggii, L.direttore].join("/");
+  };
+  const confrontaOro = () => {
+    const casi = generaOro();
+    const ingressi = casi.map((c) => ({ palco: { w: 1200, d: 800 }, items: [c.item], modo: "esistente" }));
+    const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", join(root, "test/fixtures/mcp-controlla.ts")], { input: JSON.stringify(ingressi), encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+    if (r.error && r.error.code === "ENOENT") { if (process.env.CI) throw new Error("deno non trovato in CI"); console.log("      (deno assente: prova saltata)"); return null; }
+    if (r.status !== 0) throw new Error("deno: " + (r.stderr || "").slice(0, 400));
+    const esiti = JSON.parse(r.stdout), diff = {};
+    casi.forEach((c, i) => {
+      const k = esiti[i].conti, srv = [k.persone, k.sedie, k.sgabelli, k.leggii, k.leggio_direttore].join("/"), app = contiApp(c.item);
+      if (srv !== app) diff[c.chiave] = { app, server: srv };
+    });
+    return { casi, diff };
+  };
+  t("MCP N12 · test d'oro largo: ogni tipo × ogni combinazione di opzioni, conti del connettore = conti dell'app (tranne DIFFERENZE_NOTE)", () => {
+    const res = confrontaOro(); if (!res) return;
+    for (const k of Object.keys(catO)) ok(tabO[k], "il tipo del catalogo del connettore «" + k + "» manca nelle tabelle dei controlli");
+    ok(res.casi.length > 1500, "il test deve coprire molte combinazioni (oggi " + res.casi.length + ")");
+    ok(new Set(res.casi.map((c) => c.tipo)).size === Object.keys(tabO).length, "ogni tipo delle tabelle ha almeno un caso");
+    if (process.env.ORO_DUMP) writeFileSync(process.env.ORO_DUMP, JSON.stringify(res.diff, null, 1));   // per riscrivere DIFFERENZE_NOTE dopo una decisione
+    const nuove = Object.keys(res.diff).filter((k) => !DIFFERENZE_NOTE[k]);
+    const sparite = Object.keys(DIFFERENZE_NOTE).filter((k) => !res.diff[k]);
+    const cambiate = Object.keys(res.diff).filter((k) => DIFFERENZE_NOTE[k] && (DIFFERENZE_NOTE[k].app !== res.diff[k].app || DIFFERENZE_NOTE[k].server !== res.diff[k].server));
+    if (nuove.length || sparite.length || cambiate.length) throw new Error("conteggi app ↔ connettore (persone/sedie/sgabelli/leggii/leggioDirettore): NUOVE " + nuove.length + " " + JSON.stringify(nuove.slice(0, 8).map((k) => [k, res.diff[k]])) + " · SPARITE " + JSON.stringify(sparite.slice(0, 8)) + " · CAMBIATE " + JSON.stringify(cambiate.slice(0, 8)));
+  });
+}
+
+/* ───────── N12 (25/12/2026): UN fuso di Roma. `_shared/roma.ts` (TS) contro le due copie dichiarate che non possono importarlo: app (`schOraRoma`, src/scheda-pdf.js)
+   e Worker di rendering (`testoStriscia`, vivo.js: sta nel repo privato, qui ne è riportata l'espressione ESATTA; la stessa lista va nel test del Worker). */
+{
+  const ISTANTI = [["2026-12-31T22:30:00Z", "31/12/2026 23:30"], ["2026-12-31T23:30:00Z", "01/01/2027 00:30"], ["2026-03-29T00:59:00Z", "29/03/2026 01:59"], ["2026-03-29T01:00:00Z", "29/03/2026 03:00"],
+    ["2026-10-25T00:59:00Z", "25/10/2026 02:59"], ["2026-10-25T01:00:00Z", "25/10/2026 02:00"], ["2028-02-29T22:59:00Z", "29/02/2028 23:59"], ["2028-02-29T23:00:00Z", "01/03/2028 00:00"]];
+  // Worker, vivo.js `testoStriscia` (riga 85-88): copia dichiarata
+  const workerGMA = (iso) => { const d = new Date(iso); const p = Object.fromEntries(new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d).map((x) => [x.type, x.value])); return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`; };
+  const SCR = { console, Intl, Date }; SCR.window = SCR; SCR.self = SCR; SCR.globalThis = SCR; vm.createContext(SCR);
+  vm.runInContext(readFileSync(join(root, "src/scheda-pdf.js"), "utf8"), SCR);   // solo la funzione dell'ora: nessun jsPDF
+  t("MCP N12 · fuso di Roma: roma.ts = app (schOraRoma) = Worker (testoStriscia) su 8 istanti (mezzanotte, cambi d'ora di marzo e ottobre, 29 febbraio)", () => {
+    const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", join(root, "test/fixtures/roma-gma.ts")], { input: JSON.stringify(ISTANTI.map((x) => x[0])), encoding: "utf8" });
+    if (r.error && r.error.code === "ENOENT") { if (process.env.CI) throw new Error("deno non trovato in CI"); console.log("      (deno assente: prova saltata)"); return; }
+    if (r.status !== 0) throw new Error("deno: " + (r.stderr || "").slice(0, 400));
+    const ts = JSON.parse(r.stdout);
+    ISTANTI.forEach(([iso, atteso], i) => {
+      eq(ts[i], atteso, "roma.ts " + iso);
+      eq(SCR.schOraRoma(new Date(iso)).testo, atteso, "app schOraRoma " + iso);
+      eq(workerGMA(iso), atteso, "Worker testoStriscia " + iso);
+    });
+  });
+}
+
 /* ===== S3 (24/12/2026) — pannello «Scheda evento» nell'app ===== */
 {
   const MD = (x) => A.schedaMdHtml(x);

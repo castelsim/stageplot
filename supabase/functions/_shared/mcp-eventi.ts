@@ -5,16 +5,13 @@
 // (Si guarda l'orologio a muro, non «adesso − 6 ore» assolute: la notte del cambio d'ora il confine resterebbe alle 05:00 o alle 07:00.)
 // Il database NON legge l'orologio: riceve da qui l'inizio e la fine della finestra.
 
-const FORMATO = new Intl.DateTimeFormat("it-IT", {
-  timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-});
+import { romaParti } from "./roma.ts";
 export const ORA_FINE_GIORNO = 6;
 const GIORNI = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
 
 /** l'ora a muro di Roma (anno, mese, giorno, ore, minuti) di un istante */
 function muro(t: number) {
-  const p: Record<string, string> = {};
-  for (const x of FORMATO.formatToParts(new Date(t))) p[x.type] = x.value;
+  const p = romaParti(t);
   return { a: Number(p.year), m: Number(p.month), g: Number(p.day), h: Number(p.hour), mi: Number(p.minute) };
 }
 const iso = (a: number, m: number, g: number) => `${String(a).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(g).padStart(2, "0")}`;
