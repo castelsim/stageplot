@@ -74,7 +74,7 @@ Deno.test("Q1: initialize porta title, description, websiteUrl, icone PNG e vers
   assert(/^\d+\.\d+\.\d+$/.test(si.version));
   assert(typeof si.description === "string" && si.description.length > 20 && si.description.length < 200);
   assertEquals(si.websiteUrl, INFO_SERVER.websiteUrl);
-  assertEquals(si.websiteUrl, "https://stageplot.it/guida/connettore/");
+  assertEquals(si.websiteUrl, "https://stageplot.it/guida/");   // provvisorio fino alla #410 (vedi il TODO in mcp-server.ts)
   assertEquals(si.icons.length, 3);
   for (const i of si.icons) {
     assert(i.src.startsWith("https://stageplot.it/") && i.src.endsWith(".png"), i.src);
@@ -142,4 +142,14 @@ Deno.test("Q1: lo schema respinge un'uscita sbagliata (manca un campo obbligator
   assertEquals(SCHEMI_USCITA.aggiorna_sezione.safeParse({ versione: 3 }).success, false);
   assertEquals(SCHEMI_USCITA.elenco_progetti.safeParse({ avviso: "a", totale: 1, mostrati: 1, progetti: [{ link: "x" }] }).success, false);
   assertEquals(SCHEMI_USCITA.tipi_elemento.safeParse({ totale: 1, tipi: [{ tipo: "cantante" }], campo_in_piu: 1 }).success, true, "i campi in più passano (schema largo)");
+});
+
+Deno.test("Q1: crea_progetto con un `titolo` della RPC che non è testo NON fa fallire la convalida dopo la creazione (niente doppioni al secondo tentativo)", async () => {
+  let create = 0;
+  const d: Deps = { ...deps, creaProgetto: () => { create++; return Promise.resolve({ ok: true, id: ID, titolo: 42 as unknown as string, aggiornato_il: "2026-12-24T10:00:00Z" }); } };
+  const j = await leggi(await gestisciMcp(post(chiama("crea_progetto", { titolo: "Serata di prova", elementi: [{ tipo: "cantante", x: 500, y: 300 }] })), d));
+  assert(!j.result.isError, JSON.stringify(j.result.content?.[0]?.text).slice(0, 200));
+  assertEquals(j.result.structuredContent.titolo, "Serata di prova", "se la RPC non dà un testo vale il titolo chiesto");
+  assertEquals(j.result.structuredContent.id, ID);
+  assertEquals(create, 1);
 });

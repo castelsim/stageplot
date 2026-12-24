@@ -30,8 +30,8 @@ export const ORIGINI_AMMESSE = ["https://claude.ai", "https://claude.com", "http
 const FORMA_CHIAVE = /^spk_[0-9a-f]{64}$/;
 export const VERSIONE_SERVER = "1.3.0";
 /** Q1: l'identità del server (`initialize` → `serverInfo`), che le directory e i client mostrano. `websiteUrl` e le icone sono pagine e file pubblici di stageplot.it. */
-// la guida pubblica (PR U3 #410): il deploy della funzione va DOPO l'unione di quella PR, altrimenti l'indirizzo non risponde ancora
-export const SITO_CONNETTORE = "https://stageplot.it/guida/connettore/";
+// TODO: quando la PR #410 è unita (guida del connettore, testi legali approvati da Simone) l'indirizzo diventa "https://stageplot.it/guida/connettore/"; fino ad allora la guida generale, che risponde
+export const SITO_CONNETTORE = "https://stageplot.it/guida/";
 export const INFO_SERVER = {
   name: "stageplot", title: "stageplot.it", version: VERSIONE_SERVER,
   description: "Draw to-scale stage plots and keep the event sheet (times, line-up, logistics) of your concerts on stageplot.it.",
@@ -324,7 +324,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     }
     if (r?.ok === true && typeof r.id === "string") {
       return testo({
-        id: r.id, titolo: r.titolo ?? c.titolo, link: linkProgetto(r.id), elementi_creati: c.creati, stato: ctrl ? stato(ctrl) : "non_controllato",
+        id: r.id, titolo: typeof r.titolo === "string" ? r.titolo : c.titolo, link: linkProgetto(r.id), elementi_creati: c.creati, stato: ctrl ? stato(ctrl) : "non_controllato",
         ...(c.avvisi.length ? { avvisi: c.avvisi } : {}),
         controllo: ctrl ?? { disponibile: false, errore_interno: true },
         nota: !ctrl
