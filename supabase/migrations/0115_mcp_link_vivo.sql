@@ -19,8 +19,10 @@
 --     riserva pagano anche la quota per account di L2d (`u:<uid>`, 10). I disegni del link vivo contano per il proprietario, mai per chi apre il link.
 --  5. `sicurezza.oauth_ammessi()`: dall'ULTIMA definizione (0114, 6 voci) con la settima. Le tre RPC del Worker NON ci sono (solo anon).
 --
--- RITORNO INDIETRO: ripetere `sicurezza.oauth_ammessi()` della 0114 (6 voci); ripristinare il check di `mcp_render_nuovi` (`^(g|r|u:[0-9a-f-]{36})$`, dopo aver
--- cancellato le righe `chiave='v'`); poi
+-- RITORNO INDIETRO (NON ricreare `sicurezza.oauth_ammessi()` da un elenco scritto a mano: cancellerebbe le voci aggiunte da altre migrazioni, es. la scheda evento 0116):
+--   do $r$ declare v text[] := array_remove(sicurezza.oauth_ammessi(), 'POST /rpc/mcp_utente_link_vivo');
+--   begin execute format('create or replace function sicurezza.oauth_ammessi() returns text[] language sql immutable set search_path = %L as $f$ select %L::text[] $f$', '', v); end $r$;
+-- poi: delete dalle righe `chiave='v'` di `mcp_render_nuovi` e ripristino del check (`^(g|r|u:[0-9a-f-]{36})$`); poi
 --   drop function public.mcp_utente_link_vivo(uuid, text, text), public.mcp_link_vivo(text, uuid, text, text), public.mcp_link_vivo_per(uuid, uuid, text, text),
 --     public.mcp_link_vivo_stato(text, text), public.mcp_link_vivo_dati(text, text), public.mcp_link_vivo_conta(text, text, text), public.mcp_link_vivo_risolvi(text),
 --     public.mcp_link_vivo_scena(jsonb, text), public.mcp_link_vivo_pulisci(jsonb), public.mcp_link_vivo_codice(), public.mcp_render_conta_vivo(uuid),
@@ -158,7 +160,8 @@ begin
   if not public.mcp_vivo_segreto_ok(p_segreto) then return jsonb_build_object('ok', false, 'errore', 'non_disponibile'); end if;
   v := public.mcp_link_vivo_risolvi(p_codice);
   if (v ->> 'ok')::boolean is not true then return v; end if;
-  return jsonb_build_object('ok', true, 'progetto_id', v -> 'progetto_id', 'titolo', v -> 'titolo', 'scena_id', v -> 'scena_id', 'scena_nome', v -> 'scena_nome', 'aggiornato_il', v -> 'aggiornato_il');
+  return jsonb_build_object('ok', true, 'progetto_id', v -> 'progetto_id', 'titolo', v -> 'titolo', 'scena_id', v -> 'scena_id', 'scena_nome', v -> 'scena_nome', 'aggiornato_il', v -> 'aggiornato_il',
+    'riserva', exists (select 1 from public.mcp_abilitati a where a.user_id = (v ->> 'uid')::uuid));   -- serve alla valvola a tempo del Worker (fuori riserva si ferma prima)
 end $$;
 
 -- i dati per il disegno: NESSUN contatore (il conto sta in `mcp_link_vivo_conta`, solo se si disegna davvero)
