@@ -171,7 +171,7 @@
     <a class="mtop-logo" href="/" aria-label="⟦barra.vaiAllaHome⟧"><svg viewBox="0 0 460 460" aria-hidden="true" focusable="false"><g transform="translate(0.00 0.00) scale(1.00000)"><rect x="0" y="0" width="460" height="460" rx="100" fill="#0f172a"/><circle cx="308.4" cy="320.0" r="16" fill="#aeb8c9"/><circle cx="275.5" cy="287.1" r="16" fill="#aeb8c9"/><circle cx="230.5" cy="275.0" r="16" fill="#aeb8c9"/><circle cx="185.5" cy="287.1" r="16" fill="#aeb8c9"/><circle cx="152.6" cy="320.0" r="16" fill="#aeb8c9"/><circle cx="369.1" cy="285.0" r="16" fill="#d5dae3"/><circle cx="333.3" cy="242.4" r="16" fill="#d5dae3"/><circle cx="285.2" cy="214.6" r="16" fill="#d5dae3"/><circle cx="230.5" cy="205.0" r="16" fill="#d5dae3"/><circle cx="175.8" cy="214.6" r="16" fill="#d5dae3"/><circle cx="127.7" cy="242.4" r="16" fill="#d5dae3"/><circle cx="91.9" cy="285.0" r="16" fill="#d5dae3"/><circle cx="429.7" cy="250.0" r="16" fill="#ffffff"/><circle cx="393.1" cy="202.4" r="16" fill="#ffffff"/><circle cx="345.5" cy="165.8" r="16" fill="#ffffff"/><circle cx="290.0" cy="142.8" r="16" fill="#ffffff"/><circle cx="230.5" cy="135.0" r="16" fill="#ffffff"/><circle cx="171.0" cy="142.8" r="16" fill="#ffffff"/><circle cx="115.5" cy="165.8" r="16" fill="#ffffff"/><circle cx="67.9" cy="202.4" r="16" fill="#ffffff"/><circle cx="31.3" cy="250.0" r="16" fill="#ffffff"/><rect x="195.5" y="339.0" width="70" height="52" rx="14" fill="#366fed"/><circle cx="230.5" cy="365" r="12" fill="none" stroke="#ffffff" stroke-width="6"/></g></svg></a>
     <div class="mtop-id">
       <input aria-label="⟦tel.top.titolo⟧" type="text" id="mTitle" placeholder="⟦tel.top.nomeDelPalco⟧">
-      <div class="mtop-sub"><span id="mStageSum">⟦tel.palco.sommario⟧</span><span class="doc-chip doc-chip-m" id="docStateM" role="status" hidden></span></div>
+      <div class="mtop-sub"><span id="mStageSum">⟦tel.palco.sommario⟧</span><span class="doc-chip doc-chip-m" id="docStateM" role="status" hidden></span><button type="button" id="mScheda" class="sc-pill sc-pill-m" aria-haspopup="dialog" hidden>⟦scheda.pastiglia⟧</button></div>
     </div>
     <button class="mtbtn" id="mUndo" aria-label="⟦tel.top.annulla⟧"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-1"/></svg></button>
     <button class="mtbtn" id="mRedo" aria-label="⟦tel.top.ripeti⟧"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h1"/></svg></button>
@@ -188,6 +188,7 @@
   <span class="tbdiv"></span>
   <input type="text" id="titolo" class="hdr-name" placeholder="⟦barra.daiUnNomeAl⟧" title="⟦barra.nomeDelProgettoE⟧">
   <button type="button" id="evChip" class="hdr-evchip" aria-haspopup="dialog" title="⟦barra.dataOrarioELuogo⟧"></button>
+  <button type="button" id="bScheda" class="hdr-evchip sc-pill" aria-haspopup="dialog" title="⟦scheda.pastigliaTitolo⟧" hidden>⟦scheda.pastiglia⟧</button>
   <div id="evPop" class="hdrmenu ev-pop" hidden>
     <label for="evDate" class="ev-l">⟦barra.data⟧</label><input type="date" id="evDate" class="ev-i">
     <label for="evTime" class="ev-l">⟦barra.orario⟧</label><input type="time" id="evTime" class="ev-i">
@@ -2062,6 +2063,7 @@
   <div class="mlist">
     <button class="mrow" data-act="evento"><span class="mrow-t">⟦tel.menu.luogo⟧</span><span class="mrow-v" id="mMenuLuogo"></span></button>
     <button class="mrow" data-act="evento"><span class="mrow-t">⟦tel.menu.dataOra⟧</span><span class="mrow-v" id="mMenuData"></span></button>
+    <button class="mrow" id="mSchedaRow" data-act="scheda" hidden><span class="mrow-t">⟦scheda.titolo⟧</span></button>
     <button class="mrow" data-act="scaletta" data-m3="scaletta"><span class="mrow-t">⟦tel.menu.scaletta⟧</span><span class="mrow-v" id="mMenuScaletta"></span></button>
     <button class="mrow" data-act="cambi" data-m3="cambi"><span class="mrow-t">⟦tel.menu.cambiPalco⟧</span><span class="mrow-v" id="mMenuCambi"></span></button>
   </div>
@@ -10369,6 +10371,7 @@ var CHIP_SVG={
 };
 var dcMinPx=0;   /* larghezza minima misurata della pastiglia del salvataggio (icona + ora), in px; 0 = non ancora misurata */
 function setDocState(mode){
+  try{ if(typeof schedaPastigliaAggiorna==="function") schedaPastigliaAggiorna(); }catch(_e){}   /* S3: la pastiglia «Scheda» c'è solo con un progetto online */
   /* Due stati sono DEFINITIVI finché non si ricarica: il conflitto fra schede e l'archivio pieno.
      In entrambi il salvataggio è fermo, ma il primo save() successivo rimetteva la pastiglia su
      «Salvato su questo dispositivo» — una bugia sopra un avviso vero, e l'unico segnale rimasto
@@ -32663,6 +32666,7 @@ function renderMobileList(){
       if(a==="palco"){ toggleStageEdit(); return; }
       if(a==="evento"){ toggleEvento(); return; }
       if(a==="scaletta"){ toggleScaletta(); return; }
+      if(a==="scheda"){ schedaApri(); return; }   /* S3: pannello «Scheda evento» */
       if(a==="cambi"){ toggleCambi(); return; }
       /* C2: «Cosa manca?» dal telefono. Già acceso ma coperto dal cassetto di un elemento (si è premuto «Mostra»): la voce riporta alla lista, togliendo la selezione (rilettura #235) */
       if(a==="manca"){ if(!auditActive) toggleAuditView(); else { clearSelection(); render(); } return; }
@@ -44434,8 +44438,340 @@ function dataIsoValida(v){
 }
 function progettoDataEvento(p){
   if(!p) return "";
-  return dataIsoValida(p.ev0) || dataIsoValida(p.evF);
+  return dataIsoValida(p.ev0) || dataIsoValida(p.evF) || dataIsoValida(p.evS);   /* evS = data della SCHEDA evento (S3): solo se il documento non ne ha una */
 }
+/* ===== SCHEDA EVENTO nell'app (S3, 24/12/2026) — funzioni pure =====
+   La scheda (testo Markdown, nove sezioni) sta sul server; il pannello la mostra e la corregge con le RPC `scheda_*` (sessione normale: i token OAuth
+   sono respinti dal database). Qui sotto solo logica senza rete né DOM, provata in test/engines.test.mjs. */
+var SCHEDA_SEZIONI=["info","convocazioni","organico","logistica","pasti","scaletta","mixerini","note","post_concerto"];   /* ordine della cartellina cartacea */
+var SCHEDA_NOMI={info:"Info evento",convocazioni:"Convocazioni e orari",organico:"Organico",logistica:"Logistica",pasti:"Pasti",scaletta:"Scaletta",mixerini:"Mixerini personal",note:"Note",post_concerto:"Post-concerto"};
+/* Decisione di Simone (24/12/2026, proposta approvata): la scheda resta scrivibile anche a progetto BLOCCATO (il blocco protegge il disegno, non la scheda),
+   come già per Claude via MCP. Un solo interruttore: mettendo false il pannello diventa di sola lettura sui progetti bloccati. */
+var SCHEDA_SCRIVIBILE_SE_BLOCCATO=true;
+function schedaSolaLettura(bloccato, online, scrivibileSeBloccato){
+  if(online===false) return true;   /* fuori rete: sola copia di lettura, le modifiche non si accodano («serve la rete») */
+  var regola=(scrivibileSeBloccato===undefined)?SCHEDA_SCRIVIBILE_SE_BLOCCATO:scrivibileSeBloccato;
+  return !!bloccato && !regola;
+}
+function schedaOrdina(sezioni){
+  return (Array.isArray(sezioni)?sezioni:[]).filter(function(s){ return s && SCHEDA_SEZIONI.indexOf(s.sezione)>=0; })
+    .sort(function(a,b){ return SCHEDA_SEZIONI.indexOf(a.sezione)-SCHEDA_SEZIONI.indexOf(b.sezione); });
+}
+function schedaEsc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+function schedaInline(s){
+  var h=schedaEsc(s);
+  h=h.replace(/\*\*([^*\n]+)\*\*/g,"<b>$1</b>");
+  return h.replace(/da chiarire/gi,function(m){ return '<mark class="sc-dc">'+m+'</mark>'; });   /* il vuoto da riempire si vede subito */
+}
+function schedaCelle(riga){
+  var r=String(riga==null?"":riga).trim();
+  if(r.length<2||r.charAt(0)!=="|"||r.charAt(r.length-1)!=="|") return null;
+  return r.slice(1,-1).replace(/\\\|/g,"\u0001").split("|").map(function(c){ return c.replace(/\u0001/g,"|").trim(); });
+}
+function schedaTabellaHtml(blocco){
+  var sep=blocco.length>1 && blocco[1].every(function(c){ return /^:?-{2,}:?$/.test(c); });
+  var n=blocco.reduce(function(m,r){ return Math.max(m,r.length); },0);
+  function riga(r,tag){ var h="<tr>"; for(var i=0;i<n;i++) h+="<"+tag+">"+schedaInline(r[i]||"")+"</"+tag+">"; return h+"</tr>"; }
+  var testa=sep?riga(blocco[0],"th"):"", corpo=blocco.slice(sep?2:0).map(function(r){ return riga(r,"td"); }).join("");
+  return '<div class="sc-tab"><table>'+(testa?"<thead>"+testa+"</thead>":"")+"<tbody>"+corpo+"</tbody></table></div>";
+}
+/* Markdown → HTML sicuro: si fa l'escape di TUTTO prima; solo tabelle, elenchi, titoletti, grassetto e «da chiarire». Nessun link, nessuna immagine, nessun HTML del testo. */
+function schedaMdHtml(testo){
+  var righe=String(testo==null?"":testo).replace(/\r\n?/g,"\n").split("\n"), out=[], i=0;
+  var PUNTO=/^\s*[-*]\s+/, TIT=/^\s*#{1,3}\s+/;
+  while(i<righe.length){
+    var r=righe[i];
+    if(!r.trim()){ i++; continue; }
+    if(schedaCelle(r)){
+      var blocco=[]; while(i<righe.length && schedaCelle(righe[i])){ blocco.push(schedaCelle(righe[i])); i++; }
+      out.push(schedaTabellaHtml(blocco)); continue;
+    }
+    if(PUNTO.test(r)){
+      var li=[];
+      while(i<righe.length && righe[i].trim() && !schedaCelle(righe[i])){
+        if(PUNTO.test(righe[i])) li.push(righe[i].replace(PUNTO,""));
+        else if(li.length && /^\s+\S/.test(righe[i])) li[li.length-1]+="\n"+righe[i].trim();
+        else break;
+        i++;
+      }
+      out.push("<ul>"+li.map(function(x){ return "<li>"+schedaInline(x).replace(/\n/g,"<br>")+"</li>"; }).join("")+"</ul>"); continue;
+    }
+    if(TIT.test(r)){ out.push("<h5>"+schedaInline(r.replace(TIT,""))+"</h5>"); i++; continue; }
+    var par=[r.trim()]; i++;
+    while(i<righe.length && righe[i].trim() && !schedaCelle(righe[i]) && !PUNTO.test(righe[i]) && !TIT.test(righe[i])){ par.push(righe[i].trim()); i++; }
+    out.push("<p>"+par.map(schedaInline).join("<br>")+"</p>");
+  }
+  return out.join("");
+}
+/* La risposta della RPC di scrittura → cosa fa il pannello. `versione_cambiata` NON sovrascrive mai: il pannello rilegge la sezione e chiede «tieni il tuo / prendi il nuovo». */
+function schedaEsito(r){
+  if(!r || typeof r!=="object") return {tipo:"rete"};
+  if(r.ok===true) return {tipo:"ok", versione:r.versione, revisione:r.revisione, nessunCambiamento:r.nessun_cambiamento===true};
+  switch(r.errore){
+    case "versione_cambiata": return {tipo:"conflitto", versioneAttuale:r.versione_attuale};
+    case "forma_non_valida": return {tipo:"forma", elenco:Array.isArray(r.elenco)?r.elenco.map(String):[], formato:r.formato||""};
+    case "non_autenticato": return {tipo:"accedi"};
+    case "non_trovato": return {tipo:"nontrovato"};
+    default: return {tipo:"errore", codice:String(r.errore||"")};
+  }
+}
+/* Scelta dopo un conflitto, con la sezione RILETTA (testo intero, numeri interi: la risposta del conflitto li oscura): «tieni» rimanda il mio testo sulla versione attuale,
+   «prendi» butta la bozza e prende il nuovo. */
+function schedaConflittoScelta(scelta, mio, fresca){
+  var v=fresca && fresca.versione;
+  if(scelta==="tieni") return {testo:String(mio==null?"":mio), versione:v, salva:true};
+  return {testo:String((fresca&&fresca.testo)||""), versione:v, salva:false};
+}
+/* Evento di una riga di «I tuoi progetti»: la data del documento e quella della scheda (stessa regola della 0119 `ev_evento`): uguali → una; una sola → quella;
+   DIVERSE → nessuna e `discordi` (mai scegliere). Il luogo è quello della scheda, se c'è, altrimenti quello del documento. Mai due volte la stessa cosa. */
+function schedaEventoRiga(p){
+  if(!p) return {data:"", discordi:null, luogo:"", ora:""};
+  var dd=dataIsoValida(p.ev0)||dataIsoValida(p.evF), ds=dataIsoValida(p.evS), data="", discordi=null;
+  if(dd && ds && dd!==ds) discordi={documento:dd, scheda:ds}; else data=dd||ds;
+  var luogo=String(p.luogoS||p.luogoDoc||"").trim();
+  return {data:data, discordi:discordi, luogo:luogo.slice(0,120), ora:String(p.oraS||"")};
+}
+function schedaCopiaChiave(id){ return "stageplot_v1_scheda_"+id; }   /* comincia con LS_KEY+"_": all'uscita dall'account si cancella da sola */
+/* ===== SCHEDA EVENTO — il pannello (S3, 24/12/2026) =====
+   Pastiglia «Scheda» accanto al titolo (e sul telefono sotto il nome): laterale sul computer, foglio dal basso (≤ 85 %) sul telefono. Le sezioni sono quelle della cartellina cartacea.
+   Si legge con `scheda_leggi` (numeri di telefono interi: è il proprietario), si scrive con `scheda_aggiorna` passando la `versione` letta: se è cambiata NON si sovrascrive, si sceglie
+   «tieni il mio / prendi il nuovo». Cronologia con «Ripristina» (`scheda_cronologia`, `scheda_ripristina`). Fuori rete: copia di sola lettura dell'ultima scheda letta
+   (chiave `stageplot_v1_scheda_<id>`, cancellata all'uscita dall'account); le modifiche fuori rete NON si accodano. Tutte le chiamate usano la sessione normale: i token OAuth
+   sono respinti dal database (403). Il testo della scheda è un DATO: si mostra solo dopo l'escape (schedaMdHtml), mai come HTML. */
+var SC=null, SCHEDA_MAX=20000;
+function schedaVuota(testo){
+  var t=String(testo==null?"":testo).trim(); if(!t) return true;
+  var r=t.split("\n").map(function(x){ return x.trim(); }).filter(Boolean);
+  return r.length<=2 && r.every(function(x){ return !!schedaCelle(x); }) && (r.length<2 || schedaCelle(r[1]).every(function(c){ return /^:?-{2,}:?$/.test(c); }));   /* solo l'intestazione del modello */
+}
+function schedaOrigine(h, nomiClient){
+  if(!h) return "";
+  if(h.fonte==="app") return uiT("scheda.origApp");
+  if(h.fonte==="chiave") return uiT("scheda.origChiave");
+  var n=nomiClient&&h.client&&nomiClient[h.client]; return n?String(n):uiT("scheda.origMcp");
+}
+function schedaTipoTesto(t){
+  switch(t){ case "scrittura": return uiT("scheda.tipoScrittura"); case "nota": return uiT("scheda.tipoNota"); case "ripristino": return uiT("scheda.tipoRipristino"); case "riempimento": return uiT("scheda.tipoRiempimento"); }
+  return String(t||"");
+}
+function schedaRpc(fn, args, cb){
+  var C=window.__cloud; if(!C||!C.scheda){ cb(null,"rete"); return; }
+  C.scheda.rpc(fn, args, cb);
+}
+function schedaPastigliaAggiorna(){
+  var C=window.__cloud, on=false; try{ on=!!(C&&C.user&&C.user()&&C.currentId&&C.currentId()); }catch(e){}
+  ["bScheda","mScheda"].forEach(function(id){ var b=document.getElementById(id); if(b) b.hidden=!on; });
+  var r=document.getElementById("mSchedaRow"); if(r) r.hidden=!on;
+}
+function schedaApri(){
+  var C=window.__cloud, id=C&&C.currentId&&C.currentId(), u=C&&C.user&&C.user();
+  if(!u||!id) return;
+  if(SC && SC.id===id && SC.aperto) return;
+  var titolo=""; try{ titolo=(document.getElementById("titolo")||{}).value||""; }catch(e){}
+  SC={id:id, uid:u.id, titolo:titolo, tok:Date.now()+Math.random(), aperto:true, carico:true, sezioni:[], rev:null, vista:"lista", sel:"", aperte:{info:true}, offline:false, daCopia:null,
+      bozza:"", base:0, tab:"testo", salvando:false, msg:null, conflitto:null, cron:null, cronCarico:false, chiedi:null, nomiClient:null, ritorno:null};
+  try{ SC.ritorno=document.activeElement; }catch(e){}
+  schedaDisegna();
+  var ov=document.getElementById("schedaOv"); if(ov){ ov.hidden=false; document.body.classList.add("sc-aperta"); }
+  schedaLeggi(function(){ var x=document.getElementById("scX"); if(x) try{ x.focus(); }catch(e){} });
+}
+function schedaChiudi(forza){
+  if(!SC) return;
+  if(!forza && SC.vista==="modifica" && SC.bozza!==schedaTestoSez(SC.sel)){ SC.chiedi="scarta-chiudi"; schedaDisegna(); return; }
+  var r=SC.ritorno; SC.aperto=false; SC=null;
+  var ov=document.getElementById("schedaOv"); if(ov) ov.hidden=true;
+  document.body.classList.remove("sc-aperta");
+  try{ if(r&&r.focus) r.focus(); }catch(e){}
+}
+function schedaTestoSez(s){ var z=(SC&&SC.sezioni||[]).filter(function(x){ return x.sezione===s; })[0]; return z?String(z.testo||""):""; }
+function schedaVersioneSez(s){ var z=(SC&&SC.sezioni||[]).filter(function(x){ return x.sezione===s; })[0]; return z?(z.versione|0):0; }
+function schedaSola(){
+  var bloccato=(window.__projLocked===true);
+  return !!(SC && (SC.offline || schedaSolaLettura(bloccato, !SC.offline)));
+}
+/* legge tutta la scheda; se la rete manca mostra l'ultima copia letta, in sola lettura */
+function schedaLeggi(dopo){
+  var s=SC; if(!s) return;
+  s.carico=true; schedaDisegna();
+  schedaRpc("scheda_leggi", {p_id:s.id}, function(d, err){
+    if(SC!==s) return;
+    s.carico=false;
+    if(!err && d && d.ok===true && Array.isArray(d.sezioni)){
+      s.sezioni=schedaOrdina(d.sezioni); s.rev=d.revisione; s.offline=false; s.daCopia=null;
+      if(d.progetto) s.titolo=String(d.progetto);
+      try{ localStorage.setItem(schedaCopiaChiave(s.id), JSON.stringify({uid:s.uid, t:Date.now(), titolo:s.titolo, rev:s.rev, sezioni:s.sezioni})); }catch(e){}
+      s.msg=null;
+    } else if(!err && d && d.errore==="non_trovato"){
+      s.msg={tipo:"err", testo:uiT("scheda.nonTrovata")};
+    } else {
+      var c=null; try{ c=JSON.parse(localStorage.getItem(schedaCopiaChiave(s.id))||"null"); }catch(e){}
+      if(c && c.uid===s.uid && Array.isArray(c.sezioni)){ s.sezioni=schedaOrdina(c.sezioni); s.rev=c.rev; s.titolo=c.titolo||s.titolo; s.offline=true; s.daCopia=c.t||0; s.msg=null; }
+      else s.msg={tipo:"err", testo:uiT("scheda.serveRete"), riprova:true};
+    }
+    schedaDisegna(); if(dopo) dopo();
+  });
+}
+function schedaQuando(ms){ try{ return new Date(ms).toLocaleString(document.documentElement.lang||"it",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); }catch(e){ return ""; } }
+function schedaBtn(az, testo, cls, extra, html){ return '<button type="button" class="sc-b'+(cls?" "+cls:"")+'" data-sc="'+az+'"'+(extra||"")+'>'+(html||esc(testo))+'</button>'; }
+var SCHEDA_ICO_CRON='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+function schedaDisegna(){
+  var ov=document.getElementById("schedaOv"); if(!ov||!SC) return;
+  var s=SC, sola=schedaSola(), h="", testa="", corpo="", piede="";
+  var focusTxt=(document.activeElement && document.activeElement.id==="scTa");
+  var nome=function(k){ var z=s.sezioni.filter(function(x){ return x.sezione===k; })[0]; return (z&&z.nome)||SCHEDA_NOMI[k]||k; };
+  if(s.vista==="lista"){
+    testa='<div class="sc-t"><b id="scTit">'+esc(uiT("scheda.titolo"))+'</b><span class="sc-sub">'+esc(s.titolo||"")+'</span></div><button type="button" class="sc-x" id="scX" data-sc="chiudi" aria-label="'+esc(uiT("scheda.chiudi"))+'"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+  } else if(s.vista==="modifica"){
+    testa=schedaBtn("indietro",uiT("scheda.annulla"),"sc-ghost")+'<div class="sc-t"><b id="scTit">'+esc(nome(s.sel))+'</b><span class="sc-sub">'+esc(uiT("scheda.modifica"))+'</span></div>'+schedaBtn("salva",s.salvando?uiT("scheda.salvando"):uiT("scheda.salva"),"sc-pri",(s.salvando||s.conflitto?" disabled":""));
+  } else {
+    testa=schedaBtn("indietro",uiT("scheda.indietro"),"sc-ghost")+'<div class="sc-t"><b id="scTit">'+esc(uiT("scheda.cronologia"))+'</b><span class="sc-sub">'+esc(nome(s.sel))+'</span></div>';
+  }
+  if(s.offline) corpo+='<div class="sc-av">'+esc(uiT("scheda.fuoriRete",{quando:schedaQuando(s.daCopia)}))+'</div>';
+  else if(window.__projLocked===true && sola) corpo+='<div class="sc-av">'+esc(uiT("scheda.bloccatoLettura"))+'</div>';
+  if(s.msg) corpo+='<div class="sc-av sc-err" role="alert">'+esc(s.msg.testo)+(s.msg.riprova?' '+schedaBtn("riprova",uiT("scheda.riprova"),"sc-ghost"):"")+'</div>';
+  if(s.chiedi){
+    corpo+='<div class="sc-av sc-chiedi" role="alert"><span>'+esc(uiT("scheda.scartare"))+'</span> '+schedaBtn("scarta-si",uiT("scheda.scarta"),"sc-pri")+schedaBtn("scarta-no",uiT("scheda.continua"),"sc-ghost")+'</div>';
+  }
+  if(s.carico && !s.sezioni.length){ corpo+='<p class="sc-vuota">'+esc(uiT("scheda.carico"))+'</p>'; }
+  else if(s.vista==="lista"){
+    corpo+=s.sezioni.map(function(z){
+      var aperta=!!s.aperte[z.sezione], vuota=schedaVuota(z.testo);
+      return '<div class="sc-sez'+(aperta?" aperta":"")+'" data-s="'+esc(z.sezione)+'">'+
+        '<div class="sc-sh"><button type="button" class="sc-nome" data-sc="apri" data-s="'+esc(z.sezione)+'" aria-expanded="'+(aperta?"true":"false")+'"><span class="sc-car" aria-hidden="true">▸</span>'+esc(z.nome||nome(z.sezione))+(vuota?' <i class="sc-tag">'+esc(uiT("scheda.vuota"))+'</i>':'')+'</button>'+
+        '<span class="sc-az">'+(sola?"":schedaBtn("mod",uiT("scheda.modifica"),"sc-ghost",' data-s="'+esc(z.sezione)+'"'))+schedaBtn("cron","","sc-ghost sc-ic",' data-s="'+esc(z.sezione)+'" title="'+esc(uiT("scheda.cronologia"))+'" aria-label="'+esc(uiT("scheda.cronologia")+" · "+(z.nome||nome(z.sezione)))+'"',SCHEDA_ICO_CRON)+'</span></div>'+
+        (aperta?'<div class="sc-md">'+(vuota?'<p class="sc-vuota">'+esc(uiT("scheda.vuota"))+'</p>':schedaMdHtml(z.testo))+'</div>':'')+'</div>';
+    }).join("");
+  } else if(s.vista==="modifica"){
+    var tab=s.tab, col=null; try{ col=({scaletta:["N°","Titolo","Chi canta","Note"],convocazioni:["Ora","Cosa","Chi","Dove","Nota"],organico:["Ruolo","Nome","Note"],mixerini:["Musicista","Canali","Nomi"]})[s.sel]; }catch(e){}
+    if(s.conflitto){
+      corpo+='<div class="sc-av sc-conf" role="alert"><b>'+esc(uiT("scheda.conflitto"))+'</b><div class="sc-azr">'+schedaBtn("tieni",uiT("scheda.tieniIl"),"sc-pri")+schedaBtn("prendi",uiT("scheda.prendiNuovo"),"sc-ghost")+'</div>'+
+        '<details><summary>'+esc(uiT("scheda.vediNuovo"))+'</summary><div class="sc-md">'+schedaMdHtml(s.conflitto.testo)+'</div></details></div>';
+    }
+    corpo+='<div class="sc-seg" role="tablist"><button type="button" role="tab" class="'+(tab==="testo"?"on":"")+'" data-sc="tab" data-v="testo" aria-selected="'+(tab==="testo")+'">'+esc(uiT("scheda.testo"))+'</button><button type="button" role="tab" class="'+(tab==="anteprima"?"on":"")+'" data-sc="tab" data-v="anteprima" aria-selected="'+(tab==="anteprima")+'">'+esc(uiT("scheda.anteprima"))+'</button><span class="sc-cnt">'+s.bozza.length+' / '+SCHEDA_MAX+'</span></div>';
+    if(col) corpo+='<div class="sc-hint">'+esc(uiT("scheda.colonne",{c:col.join(" | ")}))+'</div>';
+    corpo+= tab==="testo" ? '<textarea id="scTa" class="sc-ta" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="'+SCHEDA_MAX+'" aria-label="'+esc(nome(s.sel))+'"'+(s.salvando?" readonly":"")+'>'+esc(s.bozza)+'</textarea>'
+                          : '<div class="sc-md sc-prev">'+(schedaVuota(s.bozza)?'<p class="sc-vuota">'+esc(uiT("scheda.vuota"))+'</p>':schedaMdHtml(s.bozza))+'</div>';
+  } else {
+    if(s.cronCarico) corpo+='<p class="sc-vuota">'+esc(uiT("scheda.carico"))+'</p>';
+    else if(!s.cron||!s.cron.length) corpo+='<p class="sc-vuota">'+esc(uiT("scheda.cronVuota"))+'</p>';
+    else corpo+='<ul class="sc-cr">'+s.cron.map(function(r, i){
+      var qui=(s.chiedi==="ripristina:"+r.revisione);
+      return '<li><div class="sc-cr-t"><b>'+esc(r.quando_roma||"")+'</b> · '+esc(schedaTipoTesto(r.tipo))+'</div><div class="sc-cr-s">'+esc(uiT("scheda.da",{chi:schedaOrigine(r,s.nomiClient)}))+' · '+esc(uiT("scheda.revisione",{n:r.revisione}))+(i===0?' · '+esc(uiT("scheda.attuale")):'')+'</div>'+
+        (sola||i===0?'':'<div class="sc-az">'+(qui?schedaBtn("rip-si",uiT("scheda.conferma"),"sc-pri",' data-r="'+(r.revisione|0)+'"')+schedaBtn("rip-no",uiT("scheda.annulla"),"sc-ghost"):schedaBtn("rip",uiT("scheda.ripristina"),"sc-ghost",' data-r="'+(r.revisione|0)+'"'))+'</div>')+'</li>';
+    }).join("")+'</ul>';
+  }
+  ov.querySelector(".sc-head").innerHTML=testa;
+  ov.querySelector(".sc-body").innerHTML=corpo;
+  if(focusTxt){ var ta=document.getElementById("scTa"); if(ta){ try{ ta.focus(); }catch(e){} } }
+}
+function schedaModifica(sez){
+  var s=SC; if(!s||schedaSola()) return;
+  s.vista="modifica"; s.sel=sez; s.bozza=schedaTestoSez(sez); s.base=schedaVersioneSez(sez); s.tab="testo"; s.conflitto=null; s.msg=null; s.chiedi=null;
+  schedaDisegna();
+}
+function schedaTorna(){ var s=SC; if(!s) return; s.vista="lista"; s.conflitto=null; s.msg=null; s.chiedi=null; s.cron=null; schedaDisegna(); }
+function schedaSalva(){
+  var s=SC; if(!s||s.salvando||s.conflitto||schedaSola()) return;
+  if(s.bozza===schedaTestoSez(s.sel)){ schedaTorna(); return; }
+  s.salvando=true; s.msg=null; schedaDisegna();
+  schedaRpc("scheda_aggiorna", {p_id:s.id, p_sezione:s.sel, p_testo:s.bozza, p_versione:s.base}, function(d, err){
+    if(SC!==s) return;
+    s.salvando=false;
+    if(err){ s.msg={tipo:"err", testo:uiT("scheda.serveRete")}; schedaDisegna(); return; }
+    var e=schedaEsito(d);
+    if(e.tipo==="ok"){ schedaLeggi(function(){ if(SC===s){ s.vista="lista"; s.aperte[s.sel]=true; schedaDisegna(); try{ window.__toast&&window.__toast(uiT("scheda.salvata")); }catch(x){} } }); return; }
+    if(e.tipo==="conflitto"){
+      /* si rilegge la sezione (testo intero: la risposta del conflitto oscura i numeri) e si chiede */
+      schedaRpc("scheda_leggi", {p_id:s.id, p_sezione:s.sel}, function(f, er2){
+        if(SC!==s) return;
+        var z=(!er2 && f && f.ok===true && f.sezioni && f.sezioni[0])||null;
+        if(!z){ s.msg={tipo:"err", testo:uiT("scheda.serveRete")}; schedaDisegna(); return; }
+        s.conflitto={testo:String(z.testo||""), versione:z.versione|0}; schedaDisegna();
+      });
+      return;
+    }
+    if(e.tipo==="forma") s.msg={tipo:"err", testo:(e.elenco.join(" · ")||uiT("scheda.nonValida"))};
+    else if(e.tipo==="nontrovato") s.msg={tipo:"err", testo:uiT("scheda.nonTrovata")};
+    else s.msg={tipo:"err", testo:uiT("scheda.nonSalvata")};
+    schedaDisegna();
+  });
+}
+function schedaConflitto(scelta){
+  var s=SC; if(!s||!s.conflitto) return;
+  var r=schedaConflittoScelta(scelta, s.bozza, s.conflitto);
+  s.base=r.versione; s.conflitto=null;
+  if(r.salva){ schedaSalva(); return; }
+  s.bozza=r.testo; s.vista="lista"; schedaLeggi(function(){ if(SC===s) schedaDisegna(); });
+}
+function schedaCronologia(sez){
+  var s=SC; if(!s) return;
+  s.vista="cron"; s.sel=sez; s.cron=null; s.cronCarico=true; s.msg=null; s.chiedi=null; schedaDisegna();
+  schedaRpc("scheda_cronologia", {p_id:s.id, p_sezione:sez, p_quante:20}, function(d, err){
+    if(SC!==s) return;
+    s.cronCarico=false;
+    if(err||!d||d.ok!==true){ s.msg={tipo:"err", testo:uiT("scheda.serveRete")}; s.cron=[]; schedaDisegna(); return; }
+    s.cron=Array.isArray(d.revisioni)?d.revisioni:[];
+    schedaDisegna();
+    if(s.cron.some(function(r){ return r.fonte==="mcp"; }) && !s.nomiClient){
+      s.nomiClient={};
+      try{ window.__cloud.agente.appCollegate(function(righe){ if(SC!==s||!righe) return; righe.forEach(function(g){ if(g.id&&g.nome) s.nomiClient[g.id]=g.nome; }); schedaDisegna(); }); }catch(e){}
+    }
+  });
+}
+function schedaRipristina(rev){
+  var s=SC; if(!s||schedaSola()||!(rev>0)) return;
+  s.chiedi=null; s.salvando=true;
+  schedaRpc("scheda_ripristina", {p_id:s.id, p_revisione:rev, p_sezione:s.sel}, function(d, err){
+    if(SC!==s) return;
+    s.salvando=false;
+    if(err||!d||d.ok!==true){ s.msg={tipo:"err", testo:uiT("scheda.serveRete")}; schedaDisegna(); return; }
+    schedaLeggi(function(){ if(SC===s){ s.vista="lista"; s.aperte[s.sel]=true; schedaDisegna(); try{ window.__toast&&window.__toast(uiT("scheda.ripristinata")); }catch(x){} } });
+  });
+}
+/* il guscio del pannello e i suoi comandi: creato una volta, poi si riempie con schedaDisegna */
+function schedaGuscio(){
+  var ov=document.getElementById("schedaOv"); if(ov) return ov;
+  ov=document.createElement("div"); ov.id="schedaOv"; ov.className="sc-ov"; ov.hidden=true;
+  ov.innerHTML='<div class="sc-pan" role="dialog" aria-modal="true" aria-labelledby="scTit"><div class="sc-grip" aria-hidden="true"></div><div class="sc-head"></div><div class="sc-body"></div></div>';
+  document.body.appendChild(ov);
+  ov.addEventListener("click", function(e){
+    if(e.target===ov){ schedaChiudi(false); return; }
+    var b=e.target.closest&&e.target.closest("[data-sc]"); if(!b||!SC) return;
+    var a=b.getAttribute("data-sc"), sez=b.getAttribute("data-s")||"";
+    if(a==="chiudi") schedaChiudi(false);
+    else if(a==="apri"){ SC.aperte[sez]=!SC.aperte[sez]; schedaDisegna(); }
+    else if(a==="mod") schedaModifica(sez);
+    else if(a==="cron") schedaCronologia(sez);
+    else if(a==="indietro"){ if(SC.vista==="modifica" && SC.bozza!==schedaTestoSez(SC.sel)){ SC.chiedi="scarta"; schedaDisegna(); } else schedaTorna(); }
+    else if(a==="scarta-si"){ var ch=SC.chiedi; SC.chiedi=null; if(ch==="scarta-chiudi") schedaChiudi(true); else schedaTorna(); }
+    else if(a==="scarta-no"){ SC.chiedi=null; schedaDisegna(); }
+    else if(a==="salva") schedaSalva();
+    else if(a==="tieni") schedaConflitto("tieni");
+    else if(a==="prendi") schedaConflitto("prendi");
+    else if(a==="tab"){ SC.tab=b.getAttribute("data-v")==="anteprima"?"anteprima":"testo"; schedaDisegna(); }
+    else if(a==="riprova") schedaLeggi();
+    else if(a==="rip"){ SC.chiedi="ripristina:"+b.getAttribute("data-r"); schedaDisegna(); }
+    else if(a==="rip-no"){ SC.chiedi=null; schedaDisegna(); }
+    else if(a==="rip-si") schedaRipristina(parseInt(b.getAttribute("data-r"),10));
+  });
+  ov.addEventListener("input", function(e){
+    if(!SC||!e.target||e.target.id!=="scTa") return;
+    SC.bozza=e.target.value;
+    var c=ov.querySelector(".sc-cnt"); if(c) c.textContent=SC.bozza.length+" / "+SCHEDA_MAX;
+  });
+  ov.addEventListener("keydown", function(e){
+    if(e.key==="Escape"){ e.stopPropagation(); schedaChiudi(false); }
+    else if((e.metaKey||e.ctrlKey) && e.key==="Enter" && SC && SC.vista==="modifica"){ e.preventDefault(); schedaSalva(); }
+  });
+  return ov;
+}
+function schedaIniziaUi(){
+  schedaGuscio();
+  ["bScheda","mScheda"].forEach(function(id){ var b=document.getElementById(id); if(b&&!b.__sc){ b.__sc=1; b.addEventListener("click", schedaApri); } });
+  schedaPastigliaAggiorna();
+}
+schedaIniziaUi();   /* il DOM c'è (script differito): guscio del pannello e pastiglie */
+
 function progettiFiltraData(lista, tipo, oggiIso){
   var oggi=oggiIso||oggiLocaleIso();
   var base=(lista||[]).filter(function(p){
@@ -56078,6 +56414,34 @@ function maybeAskStageSize(explicit){
       ((nProve||cloudFiltro==="prove")?chip("prove",uiT("lista.filtroProve",{n:nProve})):"")+
       ((nCest||cloudFiltro==="cestino")?chip("cestino",uiT("lista.filtroCestino",{n:nCest})):"")+'</div>';
   }
+  /* Data, ora e luogo della SCHEDA evento nelle righe di «I tuoi progetti» (S3, 24/12/2026): una sola chiamata, la fonte è la sezione Info. Se la migrazione non
+     c'è o la rete manca, la riga resta com'era (data del documento). Mai per un account diverso da quello che ha chiesto. */
+  function schedaEventiCarica(uid, gen){
+    if(!sb||!cloudUser) return;
+    agenteRpc("scheda_eventi_miei", {}, function(d){
+      if(!authStill(uid,gen) || !d || d.ok!==true || !Array.isArray(d.eventi)) return;
+      var per={}; d.eventi.forEach(function(e){ if(e&&e.id) per[e.id]=e; });
+      var cambiato=false;
+      cloudProjects.forEach(function(p){
+        var e=per[p.id]; if(!e) return;
+        if(p.evS!==(e.data||undefined)||p.luogoS!==(e.luogo||undefined)||p.oraS!==(e.ora||undefined)){ p.evS=e.data||undefined; p.luogoS=e.luogo||undefined; p.oraS=e.ora||undefined; cambiato=true; }
+      });
+      if(cambiato && modalOpen()) renderModal();
+    });
+  }
+  function schedaCopiaPer(da, a, cb){
+    agenteRpc("scheda_copia", {p_da:da, p_a:a}, function(d){
+      if(d && d.ok===true && d.copiata===true) toast(uiT("scheda.copiata"));
+      cb();   /* senza la migrazione o senza rete la copia del progetto resta valida: la scheda nascerà dal documento alla prima apertura */
+    });
+  }
+  function eventoRigaTesto(p){
+    var e=schedaEventoRiga(p), t="";
+    if(e.discordi) t=uiT("lista.eventoDiscorde",{doc:evDataTesto(e.discordi.documento), scheda:evDataTesto(e.discordi.scheda)});
+    else if(e.data) t=uiT("lista.evento",{data:evDataTesto(e.data)});
+    if(e.luogo) t+=(t?" · ":"")+e.luogo;
+    return t;
+  }
   /* «Evento ven 18/12/2026»: giorno della settimana abbreviato, nella lingua dell'interfaccia. */
   function evDataTesto(iso){
     try{
@@ -56162,7 +56526,7 @@ function maybeAskStageSize(explicit){
           '<button type="button" class="cloudThumb attesa" data-id="'+pid+'" aria-label="Anteprima di '+esc(p.title||"Senza titolo")+'"><img alt=""></button>'+
           '<div class="cloudTesto" style="flex:1;min-width:0">'+
             '<div class="cloudTitolo" title="'+esc(p.title||"Senza titolo")+'" data-full="'+esc(p.title||"")+'"><span class="ct-t">'+esc(p.title)+'</span>'+(cur?' <span style="color:var(--success);font-weight:500">• aperto</span>':'')+'</div>'+
-            '<div style="font-size:12px;color:var(--text-3)">'+(progettoDataEvento(p)?esc(uiT("lista.evento",{data:evDataTesto(progettoDataEvento(p))}))+' · ':'')+esc(fmtDate(p.updated_at))+(p.share_token?' · '+esc(uiT("lista.linkAttivo")):'')+(p.is_locked?' · '+esc(uiT("lista.bloccato")):'')+'</div>'+
+            '<div style="font-size:12px;color:var(--text-3)">'+(eventoRigaTesto(p)?esc(eventoRigaTesto(p))+' · ':'')+esc(fmtDate(p.updated_at))+(p.share_token?' · '+esc(uiT("lista.linkAttivo")):'')+(p.is_locked?' · '+esc(uiT("lista.bloccato")):'')+'</div>'+
           '</div>'+
           '<div class="cloudAzioni" style="display:flex;align-items:center;gap:2px;margin-left:auto">'+
           '<button class="cloudOpen" data-id="'+pid+'" style="border:1px solid var(--border-strong);background:var(--surface);color:var(--text);border-radius:7px;padding:6px 11px;font-weight:600;cursor:pointer">Apri</button>'+
@@ -56834,12 +57198,13 @@ function maybeAskStageSize(explicit){
   function loadProjects(){
     if(!sb || !cloudUser) return;
     var request=++cloudProjectsLoadSeq, requestUser=cloudUser.id, requestAuth=authGeneration;
-    sb.from("stageplot_projects").select("id,title,updated_at,share_token,is_locked,ev0:data->variants->0->state->>evDate,evF:data->>evDate").is("deleted_at",null).order("updated_at",{ascending:false})
+    sb.from("stageplot_projects").select("id,title,updated_at,share_token,is_locked,ev0:data->variants->0->state->>evDate,evF:data->>evDate,luogoDoc:data->variants->0->state->>luogo").is("deleted_at",null).order("updated_at",{ascending:false})
       .then(function(r){
         if(request!==cloudProjectsLoadSeq || !authStill(requestUser,requestAuth)) return;
         if(r.error){ cloudProjectsStato="errore"; if(modalOpen()) renderModal(); toast("Impossibile leggere i progetti: "+r.error.message, true); return; }
         cloudProjectsStato="letta";
         cloudProjects=r.data||[];
+        schedaEventiCarica(requestUser, requestAuth);   /* data, ora e luogo della scheda (S3): arrivano dopo e ridisegnano la riga */
         if(cloudSel){ var vivi={}; cloudProjects.forEach(function(x){ vivi[x.id]=1; }); Object.keys(cloudSel).forEach(function(k){ if(!vivi[k]) delete cloudSel[k]; }); }   /* la selezione non tiene id spariti dall'elenco */
         if(cloudCurrentId){ var cur=cloudProjects.filter(function(x){ return x.id===cloudCurrentId; })[0];   /* boot/refresh: se il progetto agganciato è bloccato → sola-lettura */
           /* Una lista incompleta/non più contenente il progetto non è prova che sia sbloccato:
@@ -56997,12 +57362,13 @@ function maybeAskStageSize(explicit){
         if(!authStill(requestUser,requestAuth)) return;
         if(w.error){ toast("Duplicazione non riuscita: "+w.error.message, true); return; }
         toast("Progetto creato: "+t);
-        loadProjects();
         /* …e si apre (26/09, Simone: «se faccio duplica si deve aprire in automatico»). Chi duplica lo fa
            per lavorare sulla copia: la si apre con la stessa strada di «Apri», che salva prima il
-           progetto in corso e chiude la finestra. Senza id (risposta anomala) resta nell'elenco. */
-        var nuovo=w.data && w.data.id;
-        if(nuovo && /^[0-9a-f-]{36}$/i.test(String(nuovo))) openProject(nuovo);
+           progetto in corso e chiude la finestra. Senza id (risposta anomala) resta nell'elenco.
+           La SCHEDA evento dell'originale si copia nella copia (S3, 24/12/2026; sempre, senza cronologia, con la riga «copiata da»): prima della copia, poi si apre. */
+        var nuovo=w.data && w.data.id, valido=!!nuovo && /^[0-9a-f-]{36}$/i.test(String(nuovo));
+        function avanti(){ loadProjects(); if(valido) openProject(nuovo); }
+        if(valido) schedaCopiaPer(id, nuovo, avanti); else avanti();
       });
       });
     });
@@ -57753,6 +58119,8 @@ function maybeAskStageSize(explicit){
     }
   };
   window.__cloud = {
+    /* Scheda evento (S3): solo il passaggio delle chiamate alle RPC `scheda_*` con la sessione normale (mai un token OAuth: lo respinge il database) */
+    scheda: { rpc:function(fn, args, cb){ if(!/^scheda_(leggi|aggiorna|cronologia|ripristina)$/.test(String(fn))){ cb(null,"rete"); return; } agenteRpc(fn, args, cb); } },
     requests: {
       list:requestsList, create:requestCreate, versions:requestVersions,
       markSent:function(id,cb){ requestSetStatus(id,{status:"sent",sent_at:new Date().toISOString()},"marked_sent",cb||function(){}); },
