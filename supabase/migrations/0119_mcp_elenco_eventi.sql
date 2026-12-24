@@ -15,8 +15,13 @@
 -- progetti con un evento nella finestra (`totale` conta quelli). `prossimo_cursore` c'è se restano altri progetti dopo i 50 mostrati; forma «<microsecondi>_<id>», opaca.
 -- Cambia la FIRMA: le tre funzioni vecchie (`mcp_elenco_per(uuid,text)`, `mcp_elenco(text,text)`, `mcp_utente_elenco(text)`) sono sostituite da quelle con i parametri nuovi,
 -- tutti con valore di serie: la Edge Function di prima (`p_chiave`, `p_cerca`) continua a funzionare identica.
--- RITORNO INDIETRO: rimettere le tre funzioni della 0104 e `drop function public.ev_evento(jsonb, text), public.ev_in_finestra(jsonb, date, date), public.ev_ora_scheda(text),
---   public.ev_data_scheda(text), public.ev_ora_doc(jsonb), public.ev_data_doc(jsonb), public.ev_stato_attivo(jsonb), public.mcp_elenco_voce(uuid, text, timestamptz, timestamptz, boolean, jsonb, boolean);`
+-- RITORNO INDIETRO (in quest'ordine):
+--   1. rimettere la versione precedente della Edge Function `mcp` (chiama `mcp_elenco` con i soli `p_chiave`, `p_cerca`);
+--   2. `drop function public.mcp_utente_elenco(text, date, date, text), public.mcp_elenco(text, text, date, date, text), public.mcp_elenco_per(uuid, text, date, date, text);`
+--      (senza questo drop la chiamata a 2 argomenti resta ambigua fra la firma vecchia e quella nuova);
+--   3. rimettere i corpi delle tre funzioni della 0104 (`mcp_elenco_per(uuid, text)`, `mcp_elenco(text, text)`, `mcp_utente_elenco(text)`) con i loro revoke/grant;
+--   4. `drop function public.ev_evento(jsonb, text), public.ev_in_finestra(jsonb, date, date), public.ev_ora_scheda(text), public.ev_data_scheda(text), public.ev_ora_doc(jsonb),
+--      public.ev_data_doc(jsonb), public.ev_stato_attivo(jsonb), public.mcp_elenco_voce(uuid, text, timestamptz, timestamptz, boolean, jsonb, boolean);`
 set lock_timeout = '5s';
 
 -- ═══════════════════════════════════════════════ 1. la regola della data
