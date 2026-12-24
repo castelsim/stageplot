@@ -9451,7 +9451,7 @@ t("stampando al 100% il cartiglio non finisce dove la stampante non arriva", () 
   eq([L.drawX, L.drawY, L.drawW], [20, 17, L.pw - 40], "in alto e ai lati il disegno è dov'era");
   ok(L.M >= 15 && L.fondo >= 12 && (L.ph - L.fondo - 27) - (L.drawY + L.drawH) >= 8, "fra disegno e cartiglio restano 8 mm per «PUBBLICO» e la barra");
   ok(/ph-16\.2, \{url:"https:\/\/stageplot\.it\/\?utm_source=pdf/.test(appjs) && /doc\.text\(credito, pw-15\.5, ph-16\.2,/.test(appjs), "il credito sta a 16 mm dal bordo");
-  ok(/doc\.text\(i\+" di "\+n, pw\/2, ph-16\.2,/.test(appjs), "e anche «N di M · vN · data»");
+  ok(/doc\.text\(i\+" di "\+nTot, pw\/2, ph-16\.2,/.test(appjs), "e anche «N di M · vN · data» (nTot = totale forzato della cartellina A3, altrimenti le pagine del documento)");
   ok(!/ph-4\.5/.test(appjs.slice(appjs.indexOf("function pdfCredit"), appjs.indexOf("function pdfCredit") + 1500)), "niente più piè a 4,5 mm");
 });
 
@@ -53354,7 +53354,8 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     vm.runInContext("PDF_TOT_FORZATO=2", A); A.pdfCredit(finto); vm.runInContext("PDF_TOT_FORZATO=0", A);
     ok(righe.includes("1 di 2") && !righe.includes("1 di 1"), "con totale forzato 2: «1 di 2» sul fronte: " + righe.join("|"));
     const i = appjs.indexOf("function schedaPdfCostruisci"), f = appjs.slice(i, i + 1800);
-    ok(/PDF_TOT_FORZATO=2;[\s\S]*PDF_TOT_FORZATO=0; return r;[\s\S]*PDF_TOT_FORZATO=0; throw e;/.test(f), "forzatura messa prima del disegno e tolta sia a buon fine sia in errore");
+    ok(/Promise\.resolve\(\)\.then\(function\(\)\{ PDF_TOT_FORZATO=2; return pdfCostruisciDoc\([\s\S]*PDF_TOT_FORZATO=0; return r;[\s\S]*PDF_TOT_FORZATO=0; throw e;/.test(f), "forzatura accesa DENTRO la catena (non prima: un lancio sincrono la lascerebbe a 2) e spenta sia a buon fine sia in errore");
+    ok(!/PDF_TOT_FORZATO=2;\s*return Promise|PDF_TOT_FORZATO=2;[^\n]*\n\s*return pdfCostruisciDoc/.test(f), "mai accesa fuori dalla catena");
     ok(/ctx\.fronteNumerato=true/.test(f), "il piede del fronte non si raddoppia");
     const J = SC.jspdf.jsPDF, front = new J({ orientation: "landscape", unit: "mm", format: "a3", compress: true }); front.text("FRONTE", 20, 20);
     const [p1, p2] = paginePdf(genera("cartellina_a3", SCHEDA(12), { doc: front, fronteNumerato: true }).doc);

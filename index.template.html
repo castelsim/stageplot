@@ -59076,8 +59076,8 @@ function schedaPdfCostruisci(documento, scheda, opz){
     var q=opz.pdf||{}, header=(typeof q.intestazione==="string")?q.intestazione:"", sel=q.scala?String(q.scala):"auto";
     var N=resolveScale("a3", sel, "landscape", cartHFor(header, "a3", "landscape"));
     if(!N) throw new Error("il palco non entra nel foglio A3 orizzontale");
-    PDF_TOT_FORZATO=2;   /* fronte + retro: il numero «1 di 2» lo scrive il piede dell'editor, il retro «2 di 2» */
-    return pdfCostruisciDoc("a3", N, "landscape", header, "palco").then(function(r){ PDF_TOT_FORZATO=0; return r; }, function(e){ PDF_TOT_FORZATO=0; throw e; }).then(function(r){
+    /* fronte + retro: il numero «1 di 2» lo scrive il piede dell'editor, il retro «2 di 2». La forzatura si accende DENTRO la catena (se buildPdfDoc lancia subito, il ramo d'errore la spegne) */
+    return Promise.resolve().then(function(){ PDF_TOT_FORZATO=2; return pdfCostruisciDoc("a3", N, "landscape", header, "palco"); }).then(function(r){ PDF_TOT_FORZATO=0; return r; }, function(e){ PDF_TOT_FORZATO=0; throw e; }).then(function(r){
       ctx.doc=r.doc; ctx.fronteNumerato=true;
       var out=schCostruisci(documento, scheda, ctx);
       if(pdfStageBox(N, "a3", "landscape", cartHFor(header, "a3", "landscape")).cropped) out.avvisi.push("stage plot: stampata solo la parte centrale che ci sta nel foglio");
