@@ -61,7 +61,7 @@ export const CATALOGO: Catalogo = (catalogoJson as unknown as { tipi: Catalogo }
 export type ElementoIn = {
   tipo?: unknown; x?: unknown; y?: unknown; rot?: unknown; w?: unknown; d?: unknown;
   etichetta?: unknown; sedia?: unknown; leggio?: unknown; ampli?: unknown;
-  pedaliera?: unknown; panca?: unknown; forma?: unknown; di?: unknown; parti?: unknown; punti?: unknown; intorno?: unknown;
+  pedaliera?: unknown; panca?: unknown; doppia?: unknown; sep?: unknown; forma?: unknown; di?: unknown; parti?: unknown; punti?: unknown; intorno?: unknown;
 };
 export type ProgettoIn = { titolo?: unknown; palco?: { w?: unknown; d?: unknown } | null; elementi?: unknown };
 
@@ -96,9 +96,15 @@ export function versoARot0(tipo: string): "pubblico" | "fondale" | "nessuno" {
   const dav = Object.prototype.hasOwnProperty.call(t, tipo) ? t[tipo].dav : undefined;
   return !dav ? "nessuno" : dav[1] > 0 ? "pubblico" : dav[1] < 0 ? "fondale" : "nessuno";
 }
+/** Q5b/T9: le postazioni (strumento + seduta + leggio) possono essere «doppie», due persone a un leggio: lo dicono le tabelle generate dall'app (`post`) */
+export function postazioneDoppiabile(tipo: string): boolean {
+  const t = (tabelleControlli as unknown as { tipi: Record<string, { post?: unknown }> }).tipi;
+  return Object.prototype.hasOwnProperty.call(t, tipo) && !!t[tipo].post;
+}
 const voce = (k: string, t: TipoCatalogo): VoceTipo => {
   const o: VoceTipo = { tipo: k, nome: t.nome, ...(t.nome_en ? { nome_en: t.nome_en } : {}), categoria: t.cat, w: t.serie.w, d: t.serie.d, a_rot_0: versoARot0(k) };
-  if (t.opzioni?.length) o.opzioni = t.opzioni;
+  const op = [...(t.opzioni ?? []), ...(postazioneDoppiabile(k) ? ["doppia"] : [])];
+  if (op.length) o.opzioni = op;
   if (t.ridimensionabile) o.ridimensionabile = true;
   if (t.avvertenza) o.avvertenza = t.avvertenza;
   if (t.parti) o.parti = t.parti.controlli;
@@ -289,6 +295,19 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
         if (!t.opzioni?.includes(o)) avvisi.push(`${dove}: "${tipo}" has no option ${o}, ignored`);
         else opz[o] = v;
       }
+      /* Q5b/T9: postazione doppia (due persone, un leggio) e distanza fra le due; la misura la ricalcola l'app all'apertura (recalcItemDims) */
+      let doppia = false, sep: number | null = null;
+      if (e.doppia != null) {
+        if (typeof e.doppia !== "boolean") { dettagli.push(`${dove}: doppia must be true or false`); return; }
+        if (!postazioneDoppiabile(tipo)) avvisi.push(`${dove}: "${tipo}" cannot be a double stand (two players at one music stand), option doppia ignored`);
+        else doppia = e.doppia;
+      }
+      if (e.sep != null) {
+        const sp = num(e.sep);
+        if (sp === null || sp < 80 || sp > 300) { dettagli.push(`${dove}: sep is the distance in cm between the two players of a double stand, between 80 and 300`); return; }
+        if (!doppia) avvisi.push(`${dove}: sep only applies with doppia: true, ignored`);
+        else sep = Math.round(sp);
+      }
       let conDi = !!t.di;
       if (e.di != null) {
         if (typeof e.di !== "boolean") { dettagli.push(`${dove}: di must be true or false`); return; }
@@ -335,6 +354,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       else it.label = t.etichetta ?? "";
       if (e.etichetta != null && t.numerato) numeri.set(t.numerato, (numeri.get(t.numerato) ?? 0) + 1);
       Object.assign(it, opz);
+      if (doppia) { it.doppia = true; if (sep !== null) it.sep = sep; }
       items.push(it);
       perIndice.set(i, { x: it.x as number, y: it.y as number, w, d, rot });
       perId.set(it.id as string, { x: it.x as number, y: it.y as number, w, d, rot });

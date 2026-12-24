@@ -213,6 +213,12 @@ function ingombroPostazione(t: Tab, raw: ElDoc, doppia: boolean, piedi: boolean)
   return null;
 }
 
+/** Q5b/T1-T2 · quante persone vale un elemento, come `organicoPosti` dell'app: tipi doppi del generatore e postazioni con `doppia: true` valgono 2; solo i musicisti contano */
+export function personeDi(tipo: string, doppia: unknown): number {
+  const t = tab(tipo);
+  return !t || !t.mus ? 0 : (t.dt || (t.post && doppia === true) ? 2 : 1);
+}
+
 function normalizza(items: ElDoc[]): { els: E[]; sconosciuti: number; formato: Trovato[] } {
   const els: E[] = [];
   const formato: Trovato[] = [];

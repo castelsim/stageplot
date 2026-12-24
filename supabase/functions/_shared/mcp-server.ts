@@ -23,7 +23,7 @@ import { leggiCorpoLimitato } from "./corpo-limitato.ts";
 import { type EsitoCrea, type EsitoToken, FORMA_JWT, metadataRisorsa, PERCORSO_METADATA, SFIDA_401, SFIDA_401_CHIAVE, SFIDA_401_TOKEN } from "./mcp-oauth.ts";
 import { SCHEMI_USCITA } from "./mcp-schemi.ts";
 import { CATALOGO, cercaTipi, costruisciDocumento, type Documento, LIMITI, linkProgetto, pulisciTesto } from "./mcp-documento.ts";
-import { type Conteggi, controlla, type Controllo, type ElDoc, type InputControllo, NON_ANCORA_CONTROLLATO, sintesiPerDocumento, soloFormato } from "./mcp-controlli.ts";
+import { type Conteggi, controlla, personeDi, type Controllo, type ElDoc, type InputControllo, NON_ANCORA_CONTROLLATO, sintesiPerDocumento, soloFormato } from "./mcp-controlli.ts";
 
 export const MAX_CORPO = 256 * 1024;
 export const ORIGINI_AMMESSE = ["https://claude.ai", "https://claude.com", "https://stageplot.it"];
@@ -229,6 +229,8 @@ const elemento = z.object({
   ampli: z.boolean().optional().describe("amp behind the guitarist: only where tipi_elemento lists the option"),
   pedaliera: z.boolean().optional().describe("pedalboard in front of the guitarist or bassist: only where listed (makes the element deeper)"),
   panca: z.boolean().optional().describe("piano bench for the pianist or keyboard player: only where listed"),
+  doppia: z.boolean().optional().describe("a DOUBLE stand: two players share one chair pair and one music stand (strings in pairs, e.g. \"Violins I 1-2\"); counts as 2 people. Only where tipi_elemento lists `doppia` in opzioni"),
+  sep: z.number().min(80).max(300).optional().describe("only with doppia: distance in cm between the two players (default about 90)"),
   forma: z.string().optional().describe("only for the type forma: the figure (rect, circle, tri, rhombus, arrow, line) or \"testo\" for free text (the text goes in etichetta)"),
   di: z.boolean().optional().describe("the instrument's DI box (an extra element, on by default): false removes it; only where tipi_elemento mentions it"),
   parti: z.record(z.string(), z.union([z.boolean(), z.number(), z.string()])).optional().describe("parts of multi-part types (drum kit \"batteria\": toms, floor, hihat, crash, ride, kick2…; timpani: count, layout): keys and values are listed by tipi_elemento"),
@@ -259,7 +261,7 @@ function indiceScenaAttiva(r: EsitoLeggi): number {
 function ingressoDaLettura(sc: NonNullable<EsitoLeggi["scene"]>[number]): InputControllo {
   const lista = (Array.isArray(sc?.elementi) ? sc.elementi : []).slice(0, LIMITI.elementi);
   const totali = typeof sc?.elementi_totali === "number" ? sc.elementi_totali : lista.length;
-  const items: ElDoc[] = lista.map((e) => ({ id: e?.id, type: e?.tipo, x: e?.x, y: e?.y, rot: e?.rot, w: e?.w, d: e?.d, label: e?.etichetta, sedia: e?.sedia, leggio: e?.leggio }));
+  const items: ElDoc[] = lista.map((e) => ({ id: e?.id, type: e?.tipo, x: e?.x, y: e?.y, rot: e?.rot, w: e?.w, d: e?.d, label: e?.etichetta, sedia: e?.sedia, leggio: e?.leggio, doppia: e?.doppia, sep: e?.sep, posa: e?.posa, look: e?.look, vsec: e?.vsec }));
   return {
     palco: { w: typeof sc?.palco?.w === "number" ? sc.palco.w : 0, d: typeof sc?.palco?.d === "number" ? sc.palco.d : 0 },
     items, modo: "esistente", conAltezze: false, omessi: Math.max(0, totali - lista.length),
@@ -474,7 +476,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
   server.registerTool("leggi_progetto", {
     title: "Read a project",
     outputSchema: SCHEMI_USCITA.leggi_progetto,
-    description: `Reads a project ${dellAccount}: stage (\`palco\`), the scenes and the elements of ONE scene (\`tipo\` = type, \`dati_utente.etichetta\` = label, position x/y, rotation rot and sizes w/d in cm, rounded to the cm; ids "i1"…"iN" are the same ids used by controlla_disposizione), ` +
+    description: `Reads a project ${dellAccount}: stage (\`palco\`), the scenes and the elements of ONE scene (\`tipo\` = type, \`dati_utente.etichetta\` = label, position x/y, rotation rot and sizes w/d in cm, rounded to the cm; ids "i1"…"iN" are the same ids used by controlla_disposizione; \`doppia: true\` = a double stand, two players at one music stand; \`persone: 2\` marks an element that holds two people (a double stand); no \`persone\` = one person, or none), ` +
       "plus `aggiornato_il_roma` (last change, Rome time) and `scena_attiva` (the scene that was open in the editor at the last save: `indice` = its position counted from 0, `dati_utente.nome` = its name; if unknown, the first scene with a `nota`). " +
       "By default only the ACTIVE scene comes in full (`scene`); the others are listed in `altre_scene` (`indice`, `id`, `dati_utente.nome` / `alternativa`, `elementi_totali`): pass `scena` (number counted from 0, or the scene id) to read another one in full, or `tutte: true` for every scene (large). " +
       "A scene may carry `dati_utente.alternativa` (the user's name for that alternative). Never contacts, notes, floor plan, channels or sharing links. At most 20 scenes and " +
@@ -514,6 +516,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
           tipo: tipoNoto ? tipo : (tipo ? "altro" : undefined),
           x: cm(e?.x), y: cm(e?.y), rot: grado(e?.rot), w: cm(e?.w), d: cm(e?.d),
           sedia: booleano(e?.sedia), leggio: booleano(e?.leggio), ampli: booleano(e?.ampli),
+          doppia: e?.doppia === true ? true : undefined, persone: personeDi(tipoNoto ? tipo : "", e?.doppia) > 1 ? 2 : undefined,
           dati_utente: compatta({ etichetta: pulito(e?.etichetta, LIMITI.etichetta) || undefined, id_originale: idAltro || undefined, tipo_originale: tipo && !tipoNoto ? pulito(tipo, 60) : undefined }),
         });
       });
