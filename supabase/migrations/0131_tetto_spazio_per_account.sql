@@ -52,6 +52,7 @@ returns void language sql security definer set search_path = '' as $$
   on conflict (user_id) do update set bytes = excluded.bytes;
 $$;
 revoke all on function public.stageplot_spazio_ricalcola() from public, anon, authenticated;
+grant execute on function public.stageplot_spazio_ricalcola() to service_role;   -- il «revoke from public» la toglie anche a lei (regola del repo, test engines)
 select public.stageplot_spazio_ricalcola();   -- partenza: i byte di oggi, Cestino compreso
 
 create or replace function public.stageplot_spazio_trg()
