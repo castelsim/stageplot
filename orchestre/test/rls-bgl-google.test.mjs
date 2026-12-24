@@ -63,9 +63,14 @@ run("0130 (audit M2): `gia` del tetto per email solo con l'account E la sua emai
   const altrui = await account("spia", S);
   const spia = await prenotaCon(EV2.slug, ["Platea|D|1", "Platea|D|2"], altrui.uid, em);
   assert.deepEqual(spia.d, { ok: false, errore: "limite_email", max: 4 }, JSON.stringify(spia.d));
+  /* posti GIÀ OCCUPATI (pubblici) chiesti con l'email della vittima: stessa risposta per k=1 e k=2, il tetto non fa da oracolo */
+  const k1 = await prenotaCon(EV2.slug, ["Platea|C|1"], null, em);
+  const k2 = await prenotaCon(EV2.slug, ["Platea|C|1", "Platea|C|2"], null, em);
+  assert.deepEqual([errore(k1), errore(k2)], ["posto_preso", "posto_preso"], JSON.stringify([k1.d, k2.d]));
+  assert.deepEqual([k1.d.presi, k2.d.presi], [["Platea|C|1"], ["Platea|C|1", "Platea|C|2"]], "dice solo quali posti sono occupati, dato già pubblico");
   /* con l'account e la SUA email: il numero resta (anche scritta con maiuscole e +etichetta) */
   const mia = await account("padrona", S);
-  assert.equal((await prenotaCon(EV2.slug, ["Platea|A|1", "Platea|A|2", "Platea|A|3"], mia.uid, mia.email)).d.ok, true);
+  assert.equal((await prenotaCon(EV2.slug, ["Platea|A|1", "Platea|A|2", "Platea|A|3"], null, mia.email)).d.ok, true);
   const io = await prenotaCon(EV2.slug, ["Platea|B|1", "Platea|B|2"], mia.uid, mia.email.toUpperCase());
   assert.equal(errore(io), "limite_email");
   assert.deepEqual([io.d.gia, io.d.max], [3, 4], JSON.stringify(io.d));
