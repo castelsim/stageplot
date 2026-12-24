@@ -284,11 +284,13 @@ const R = (tok, f, body) => api(tok, "POST", "rpc/" + f, { body });
 
 run("O3 (6): le 4 RPC ammesse funzionano con il token OAuth e isolano gli account (A non vede B, `leggi` non fa uscire share_token, contatti, note)", async () => {
   const a = await account("o3-a", s), b = await account("o3-b", s), c = await account("o3-c", s), x = await account("o3-x", s);
-  await abilita(a.uid); await abilita(b.uid);                       // c e x NON sono abilitati
-  const ta = (await oauthViva(a.uid)).tok, tb = (await oauthViva(b.uid)).tok, tc = (await oauthViva(c.uid)).tok;
+  await abilita(a.uid); await abilita(b.uid);                       // c NON è in mcp_abilitati: dal 24/12 (U4) passa lo stesso, il connettore è aperto a tutti
+  await psql(`insert into public.mcp_bloccati (user_id, motivo) values ('${x.uid}', 'prova');`);   // x è in elenco di blocco
+  const ta = (await oauthViva(a.uid)).tok, tb = (await oauthViva(b.uid)).tok, tc = (await oauthViva(c.uid)).tok, tx = (await oauthViva(x.uid)).tok;
 
-  assert.deepEqual([(await R(ta, "mcp_utente_abilitato", {})).d, (await R(tb, "mcp_utente_abilitato", {})).d, (await R(tc, "mcp_utente_abilitato", {})).d], [true, true, false], "abilitato");
-  assert.equal((await R(a.tok, "mcp_utente_abilitato", {})).d, true, "la sessione normale può chiedere se è abilitata (è già visibile in mcp_abilitati)");
+  assert.deepEqual([(await R(ta, "mcp_utente_abilitato", {})).d, (await R(tb, "mcp_utente_abilitato", {})).d, (await R(tc, "mcp_utente_abilitato", {})).d, (await R(tx, "mcp_utente_abilitato", {})).d],
+    [true, true, true, false], "U4: passa chiunque, tranne chi è in mcp_bloccati (c non è abilitato per le chiavi ma entra con OAuth)");
+  assert.equal((await R(a.tok, "mcp_utente_abilitato", {})).d, true, "la sessione normale può chiedere se è bloccata (nessun dato: è già un fatto suo)");
   const an = await R(env.ANON_KEY, "mcp_utente_abilitato", {});
   assert.ok([401, 403, 404].includes(an.status) && !an.ok, "anon non esegue: " + an.status);
 
@@ -325,11 +327,20 @@ run("O3 (6): le 4 RPC ammesse funzionano con il token OAuth e isolano gli accoun
   assert.deepEqual((await R(ta, "mcp_utente_leggi", { p_id: cr.d.id })).d, { ok: false, errore: "non_trovato" }, "Cestino");
   assert.equal((await R(ta, "mcp_utente_elenco", {})).d.totale, 0, "il Cestino non si elenca");
 
-  // account non abilitato: tutto rifiutato, niente scritto
-  const nonAb = [["crea", await R(tc, "mcp_utente_crea", { p_titolo: "x", p_data: doc() })], ["elenco", await R(tc, "mcp_utente_elenco", {})], ["leggi", await R(tc, "mcp_utente_leggi", { p_id: crB.d.id })]];
-  for (const [n, r] of nonAb) assert.deepEqual([r.d.ok, r.d.errore], [false, "non_abilitato"], n);
-  assert.equal(await sql(`select count(*) from public.stageplot_projects where user_id = '${c.uid}';`), 0);
-  assert.equal(await sql(`select count(*) from public.mcp_uso_utente where user_id = '${c.uid}';`), 0, "chi non è abilitato non lascia nemmeno un conteggio");
+  // U4: un account QUALUNQUE (c, mai messo in mcp_abilitati) crea, elenca e legge solo il proprio; non vede il progetto di B
+  const crC = await R(tc, "mcp_utente_crea", { p_titolo: "Di C", p_data: doc() });
+  assert.equal(crC.d.ok, true, JSON.stringify(crC.d));
+  assert.equal((await R(tc, "mcp_utente_elenco", {})).d.totale, 1);
+  assert.deepEqual((await R(tc, "mcp_utente_leggi", { p_id: crB.d.id })).d, { ok: false, errore: "non_trovato" });
+  // account in elenco di blocco: tutto rifiutato (`bloccato`), niente scritto, nemmeno un conteggio
+  const bloccato = [["crea", await R(tx, "mcp_utente_crea", { p_titolo: "x", p_data: doc() })], ["elenco", await R(tx, "mcp_utente_elenco", {})], ["leggi", await R(tx, "mcp_utente_leggi", { p_id: crB.d.id })]];
+  for (const [n, r] of bloccato) assert.deepEqual([r.d.ok, r.d.errore], [false, "bloccato"], n);
+  assert.equal(await sql(`select count(*) from public.stageplot_projects where user_id = '${x.uid}';`), 0);
+  assert.equal(await sql(`select count(*) from public.mcp_uso_utente where user_id = '${x.uid}';`), 0, "chi è bloccato non lascia nemmeno un conteggio");
+  // tolto dall'elenco, rientra subito
+  await psql(`delete from public.mcp_bloccati where user_id = '${x.uid}';`);
+  assert.equal((await R(tx, "mcp_utente_abilitato", {})).d, true, "sbloccato");
+  assert.equal((await R(tx, "mcp_utente_elenco", {})).d.ok, true);
 
   // la sessione normale (senza client_id) non entra: le strade del browser sono altre
   for (const [n, r] of [["crea", await R(a.tok, "mcp_utente_crea", { p_titolo: "x", p_data: doc() })], ["elenco", await R(a.tok, "mcp_utente_elenco", {})], ["leggi", await R(a.tok, "mcp_utente_leggi", { p_id: crB.d.id })]]) {
@@ -350,7 +361,6 @@ run("O3 (6): le 4 RPC ammesse funzionano con il token OAuth e isolano gli accoun
     assert.ok(!l.ok && [401, 403, 404].includes(l.status), "mcp_uso_utente: " + l.status);
   }
   assert.ok(!(await api(a.tok, "POST", "mcp_uso_utente", { body: { user_id: a.uid, minuto: new Date().toISOString(), n: 0 } })).ok);
-  void x;
 });
 
 run("U1 (0107): REVOCA IMMEDIATA — senza `session_id`, con sessione inesistente, di un altro account o cancellata a metà, le RPC rispondono `sessione_chiusa` e non scrivono né contano nulla", async () => {
@@ -390,7 +400,7 @@ run("U1 (0107): REVOCA IMMEDIATA — senza `session_id`, con sessione inesistent
 run("O3 (7): tetto dei 500 progetti e limiti di frequenza (60 al minuto, 2000 nelle 24 ore) valgono anche per il token OAuth", async () => {
   const q = await account("o3-q", s); await abilita(q.uid);
   const tq = (await oauthViva(q.uid)).tok;
-  const r = await psql(`insert into public.stageplot_projects (user_id, title, data) select '${q.uid}', 'p' || g, '${JSON.stringify(doc())}'::jsonb from generate_series(1, 500) g;`);
+  const r = await psql(`insert into public.stageplot_projects (user_id, title, data, created_at) select '${q.uid}', 'p' || g, '${JSON.stringify(doc())}'::jsonb, now() - interval '3 days' from generate_series(1, 500) g;`);   // vecchi: non pesano sul tetto giornaliero (U4)
   assert.equal(r.code, 0, r.err);
   assert.deepEqual((await R(tq, "mcp_utente_crea", { p_titolo: "Il 501°", p_data: doc() })).d, { ok: false, errore: "troppi_progetti" });
   // un progetto nel Cestino non conta
@@ -418,6 +428,39 @@ run("O3 (7): tetto dei 500 progetti e limiti di frequenza (60 al minuto, 2000 ne
   await psql(`delete from public.mcp_uso_utente where user_id = '${f.uid}'; insert into public.mcp_uso_utente (user_id, minuto, n) values ('${f.uid}', now() - interval '3 days', 5000);`);
   assert.equal((await R(tf, "mcp_utente_elenco", {})).d.ok, true);
   assert.equal(await sql(`select count(*) from public.mcp_uso_utente where user_id = '${f.uid}' and minuto < now() - interval '2 days';`), 0, "le righe oltre 2 giorni si cancellano");
+});
+
+run("U4 (0112): tetto di 50 progetti creati in 24 ore per account via OAuth (Cestino compreso), solo per quell'account; la tabella mcp_bloccati non si tocca da fuori", async () => {
+  const d = await account("u4-d", s), e = await account("u4-e", s);                       // nessuno dei due è in mcp_abilitati
+  const td = (await oauthViva(d.uid)).tok, te = (await oauthViva(e.uid)).tok;
+  const ins = (uid, n, ore) => psql(`insert into public.stageplot_projects (user_id, title, data, created_at) select '${uid}', 'p' || g, '${JSON.stringify(doc())}'::jsonb, now() - interval '${ore} hours' from generate_series(1, ${n}) g;`);
+  // 49 nelle ultime 24 ore + 100 di 30 ore fa: ne passa ancora uno (il 50°), il successivo no
+  assert.equal((await ins(d.uid, 49, 2)).code, 0);
+  assert.equal((await ins(d.uid, 100, 30)).code, 0);
+  const cinquantesimo = await R(td, "mcp_utente_crea", { p_titolo: "Il 50°", p_data: doc() });
+  assert.equal(cinquantesimo.d.ok, true, JSON.stringify(cinquantesimo.d));
+  assert.deepEqual((await R(td, "mcp_utente_crea", { p_titolo: "Il 51°", p_data: doc() })).d, { ok: false, errore: "troppi_progetti_oggi" });
+  assert.equal(await sql(`select count(*) from public.stageplot_projects where user_id = '${d.uid}' and title = 'Il 51°';`), 0, "niente scritto");
+  // il Cestino non aggira il tetto
+  await psql(`update public.stageplot_projects set deleted_at = now() where user_id = '${d.uid}';`);
+  assert.deepEqual((await R(td, "mcp_utente_crea", { p_titolo: "Dopo il Cestino", p_data: doc() })).d, { ok: false, errore: "troppi_progetti_oggi" }, "Cestino compreso");
+  // elenco e lettura restano disponibili; un altro account non è toccato
+  assert.equal((await R(td, "mcp_utente_elenco", {})).d.ok, true);
+  assert.equal((await R(te, "mcp_utente_crea", { p_titolo: "Di E", p_data: doc() })).d.ok, true, "il tetto è per account");
+  // dopo 24 ore i progetti di oggi non pesano più
+  await psql(`update public.stageplot_projects set created_at = now() - interval '25 hours' where user_id = '${d.uid}';`);
+  assert.equal((await R(td, "mcp_utente_crea", { p_titolo: "Il giorno dopo", p_data: doc() })).d.ok, true);
+  // il tetto vale solo per il connettore OAuth: la chiave non cambia (stesso corpo di prima: mcp_crea_per non ha il tetto giornaliero)
+  assert.ok(!/troppi_progetti_oggi/.test(await sql(`select to_json(pg_get_functiondef('public.mcp_crea_per(uuid,text,jsonb)'::regprocedure));`)), "mcp_crea_per invariata");
+  // mcp_bloccati: né tabelle né RLS aperte a chi ha un token (sessione o OAuth); la gestisce solo il service role
+  for (const [et, tok] of [["sessione", d.tok], ["oauth", td]]) {
+    const l = await api(tok, "GET", "mcp_bloccati?select=*");
+    assert.ok(!l.ok || (Array.isArray(l.d) && l.d.length === 0), `${et} non legge mcp_bloccati: ${l.status} ${l.t.slice(0, 100)}`);
+    const i = await api(tok, "POST", "mcp_bloccati", { body: { user_id: d.uid, motivo: "x" } });
+    assert.ok(!i.ok, `${et} non scrive in mcp_bloccati: ${i.status}`);
+  }
+  assert.equal(await sql(`select count(*) from public.mcp_bloccati where user_id in ('${d.uid}', '${e.uid}');`), 0);
+  assert.equal(await sql(`select to_json(has_table_privilege('authenticated', 'public.mcp_bloccati', 'select') or has_table_privilege('anon', 'public.mcp_bloccati', 'select'));`), false, "nessun permesso");
 });
 
 /* ───────────────────────────────────────────────────────────────────────────── nessuna regressione per chi non è OAuth */

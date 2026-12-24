@@ -251,7 +251,7 @@ Deno.test("O3: elenco_progetti e leggi_progetto con token utente passano dalle R
   assertEquals(lette, [{ cosa: "elenco", token: t, arg: "quartetto" }, { cosa: "leggi", token: t, arg: ID }]);
   assertEquals(chiamate.chiave, 0, "nessuna RPC a chiave");
 });
-Deno.test("O3: elenco e lettura con il token — token rifiutato dal database → 401, troppe richieste → 429, account non abilitato → messaggio (nessun 401), errore → generico", async () => {
+Deno.test("O3: elenco e lettura con il token — token rifiutato dal database → 401, troppe richieste → 429, account bloccato → messaggio (nessun 401), errore → generico", async () => {
   for (const nome of ["elenco_progetti", "leggi_progetto"] as const) {
     const args = nome === "leggi_progetto" ? { id: ID } : {};
     const chiave = nome === "elenco_progetti" ? "elenco" : "leggi";
@@ -262,7 +262,7 @@ Deno.test("O3: elenco e lettura con il token — token rifiutato dal database �
     const r429 = await gestisciMcp(post(chiama(nome, args), await token()), ambiente({ [chiave]: { ok: false, errore: "troppe_richieste" } }).deps);
     assertEquals(r429.status, 429, nome);
     await r429.body?.cancel();
-    const rn = await gestisciMcp(post(chiama(nome, args), await token()), ambiente({ [chiave]: { ok: false, errore: "non_abilitato" } }).deps);
+    const rn = await gestisciMcp(post(chiama(nome, args), await token()), ambiente({ [chiave]: { ok: false, errore: "bloccato" } }).deps);
     assertEquals(rn.status, 200, nome);
     const jn = await leggi(rn);
     assert(jn.result.isError, nome);
@@ -292,11 +292,18 @@ Deno.test("sessione revocata (App collegate → Revoca): 401 subito, anche se il
   assertEquals(r.headers.get("www-authenticate"), SFIDA_401_TOKEN);
   assertEquals(salvate.length, 0);
 });
-Deno.test("account non abilitato al connettore: 403, nulla viene scritto", async () => {
+Deno.test("account in elenco di blocco (U4): 403 con messaggio «blocked», nulla viene scritto", async () => {
   const { deps, salvate } = ambiente({ abilitato: false });
   const r = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" }), await token()), deps);
   assertEquals(r.status, 403);
   assertEquals(salvate.length, 0);
+  assertStringIncludes(JSON.stringify(await r.json()), "blocked");
+});
+Deno.test("U4: un eventuale `non_abilitato` residuo dalla RPC non produce più testi su «abilitazione» (messaggio generico); il 403 del cancello parla di blocco", async () => {
+  const r = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" }), await token()), ambiente({ esito: { ok: false, errore: "non_abilitato" } }).deps);
+  assertEquals(r.status, 200);
+  const t = (await leggi(r)).result.content[0].text as string;
+  assert(!/enabled/i.test(t), "testo su abilitazione ancora presente: " + t);
 });
 Deno.test("JWKS non raggiungibile: 503 con Retry-After (non 401: il token potrebbe essere buono)", async () => {
   const { deps, log } = ambiente({ jwksKo: true });
@@ -325,13 +332,16 @@ Deno.test("token rifiutato dall'API del database (JWT scaduto lì): 401, non un 
   assertEquals(r.status, 401);
   assertEquals(r.headers.get("www-authenticate"), SFIDA_401_TOKEN);
 });
-Deno.test("O3: troppe richieste dalla RPC dell'utente → 429; account non più abilitato (RPC) → messaggio, nessun 401", async () => {
+Deno.test("O3: troppe richieste dalla RPC dell'utente → 429; account bloccato (RPC) → messaggio, nessun 401", async () => {
   const r = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" }), await token()), ambiente({ esito: { ok: false, errore: "troppe_richieste" } }).deps);
   assertEquals(r.status, 429);
   await r.body?.cancel();
-  const n = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" }), await token()), ambiente({ esito: { ok: false, errore: "non_abilitato" } }).deps);
+  const n = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" }), await token()), ambiente({ esito: { ok: false, errore: "bloccato" } }).deps);
   assertEquals(n.status, 200);
-  assertStringIncludes((await leggi(n)).result.content[0].text, "not enabled");
+  assertStringIncludes((await leggi(n)).result.content[0].text, "blocked");
+  const t = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" }), await token()), ambiente({ esito: { ok: false, errore: "troppi_progetti_oggi" } }).deps);
+  assertEquals(t.status, 200);
+  assertStringIncludes((await leggi(t)).result.content[0].text, "50 projects in the last 24 hours");
 });
 Deno.test("tetto dei 500 progetti con token utente: messaggio chiaro, nessun 401", async () => {
   const { deps } = ambiente({ esito: { ok: false, errore: "troppi_progetti" } });
@@ -420,7 +430,7 @@ Deno.test("RPC dell'utente: errori del database per codice — PGRST301/303 = to
   }
 });
 Deno.test("RPC dell'utente: gli esiti della RPC passano così come sono; `non_autenticato` e `solo_oauth` valgono come token da rifare", async () => {
-  for (const errore of ["troppi_progetti", "troppe_richieste", "non_abilitato", "titolo_non_valido", "documento_non_valido", "documento_troppo_grande", "non_trovato"]) {
+  for (const errore of ["troppi_progetti", "troppe_richieste", "bloccato", "troppi_progetti_oggi", "titolo_non_valido", "documento_non_valido", "documento_troppo_grande", "non_trovato"]) {
     assertEquals(await creaProgettoUtente(clienteRpc(ok({ ok: false, errore })).cliente, "x", DOC), { ok: false, errore });
     assertEquals(await elencoUtente(clienteRpc(ok({ ok: false, errore })).cliente, null), { ok: false, errore });
     assertEquals(await leggiUtente(clienteRpc(ok({ ok: false, errore })).cliente, ID), { ok: false, errore });

@@ -974,6 +974,7 @@
   "pro.voce": "Mettiti in elenco…",
   "agente.voce": "Collega un agente…",
   "agente.titolo": "Collega un agente",
+  "agente.introApp": "Claude, ChatGPT e altre app si collegano al tuo account stageplot.it dalla loro pagina dei connettori: ti chiedono il consenso e possono creare e leggere i tuoi progetti. Da qui vedi le app collegate e le scolleghi.",
   "agente.intro": "Un agente come Claude Code o claude.ai può creare progetti nel tuo account con una chiave personale. La chiave vale solo per questo account e si può revocare in qualsiasi momento.",
   "agente.nome": "Nome della chiave (per riconoscerla)",
   "agente.nomeEsempio": "Il mio Mac",

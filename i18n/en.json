@@ -974,6 +974,7 @@
   "pro.voce": "Get listed…",
   "agente.voce": "Connect an agent…",
   "agente.titolo": "Connect an agent",
+  "agente.introApp": "Claude, ChatGPT and other apps connect to your stageplot.it account from their connectors page: they ask for your consent and can create and read your projects. Here you can see the connected apps and disconnect them.",
   "agente.intro": "An agent such as Claude Code or claude.ai can create projects in your account with a personal key. The key only works for this account and can be revoked at any time.",
   "agente.nome": "Key name (to recognise it)",
   "agente.nomeEsempio": "My Mac",

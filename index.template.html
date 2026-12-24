@@ -51752,6 +51752,8 @@ window.__openAgenteModal=function(){
     ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:340;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
     ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:560px;width:100%;max-height:85vh;overflow:auto;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)">'+
       '<h3 id="agTitolo" tabindex="-1" style="margin:0 0 6px;font-size:18px;outline:none">'+esc(uiT("agente.titolo"))+'</h3>'+
+      '<p style="margin:0 0 12px;font-size:13px;color:var(--text-2);line-height:1.45">'+esc(uiT("agente.introApp"))+'</p>'+
+      '<div id="agChiaviSez" style="display:none">'+
       '<p style="margin:0 0 12px;font-size:13px;color:var(--text-2);line-height:1.45">'+esc(uiT("agente.intro"))+'</p>'+
       '<div id="agNuova" style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:12px">'+
         '<label style="flex:1;min-width:180px;font-size:12px;color:var(--text-2)">'+esc(uiT("agente.nome"))+
@@ -51760,7 +51762,7 @@ window.__openAgenteModal=function(){
       '<div id="agMsg" role="status" aria-live="polite" style="font-size:12px;color:var(--text-3);min-height:16px;margin-bottom:6px"></div>'+
       '<div id="agChiave"></div>'+
       '<div style="font-size:13px;font-weight:600;margin:14px 0 6px">'+esc(uiT("agente.elenco"))+'</div>'+
-      '<div id="agElenco"></div>'+
+      '<div id="agElenco"></div></div>'+
       '<div id="agAppSez" style="display:none">'+
       '<div style="font-size:13px;font-weight:600;margin:18px 0 2px">'+esc(uiT("agente.app.titolo"))+'</div>'+
       '<p style="margin:0 0 6px;font-size:12px;color:var(--text-3);line-height:1.4">'+esc(uiT("agente.app.intro"))+'</p>'+
@@ -51780,7 +51782,10 @@ window.__openAgenteModal=function(){
   ov.style.display="flex"; ov.querySelector("#agChiave").innerHTML=""; ov.querySelector("#agMsg").textContent="";
   /* C2 (21/12): il fuoco va al titolo, non al campo «Nome»: su iPhone il campo apre la tastiera, che copre la finestra. Subito, prima del setTimeout della sorveglianza (che non sposta un fuoco già dentro). */
   try{ ov.querySelector("#agTitolo").focus({preventScroll:true}); }catch(_){}
-  agenteDisegnaElenco(); agenteDisegnaApp();
+  /* U4 (24/12/2026): «App collegate» è per TUTTI gli account (il connettore è aperto); le chiavi `spk_…` restano agli abilitati: la parte chiavi nasce chiusa */
+  var chSez=ov.querySelector("#agChiaviSez"); if(chSez) chSez.style.display="none";
+  A.abilitato(function(ab){ var c=document.getElementById("agChiaviSez"); if(c) c.style.display=ab?"":"none"; if(ab) agenteDisegnaElenco(); });
+  agenteDisegnaApp();
 };
 function agenteMsg(testo, errore){ var m=document.getElementById("agMsg"); if(m){ m.textContent=testo||""; m.style.color=errore?"var(--danger)":"var(--text-3)"; } }
 function agenteData(s){ try{ var d=new Date(String(s).replace(/(\.\d{3})\d+/,"$1")); return isNaN(d)?"":d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"}); }catch(e){ return ""; } }
@@ -56158,8 +56163,8 @@ function maybeAskStageSize(explicit){
       '<details class="cloudCopie"><summary>Versione, copia, punto di ripristino: che differenza c\'è?</summary><p>'+esc(FRASE_COPIE)+'</p></details>'+
       '<a href="#" id="cloudRubrica" style="display:block;margin-top:12px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">La mia rubrica…</a>'+
       '<a href="#" id="cloudVersioni" style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">Punti di ripristino…</a>'+
-      /* Collega un agente (21/12/2026): solo per gli account abilitati; nasce nascosta e si mostra se l'account lo è */
-      '<a href="#" id="cloudAgente" hidden style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">'+esc(uiT("agente.voce"))+'</a>'+
+      /* Collega un agente (21/12/2026; dal 24/12/2026 per TUTTI gli account: «App collegate»; la chiave spk_ resta agli abilitati, dentro la finestra) */
+      '<a href="#" id="cloudAgente" style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">'+esc(uiT("agente.voce"))+'</a>'+
       /* «Mettiti in elenco» (22/12/2026, Professionisti in zona): nasce nascosta e si mostra SOLO se pro_stato() dice che la raccolta è aperta per questo account
          (di serie è spenta per tutti: oggi nessuno vede differenze). Solo un link: la pagina sta in /professionisti/ e non tocca chi fa stage plot. */
       '<a href="/professionisti/" target="_blank" rel="noopener" id="cloudProfessionisti" hidden style="display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px">'+esc(uiT("pro.voce"))+'</a>'+
@@ -56176,7 +56181,7 @@ function maybeAskStageSize(explicit){
     var proL=document.getElementById("cloudProfessionisti");
     if(proL) proRaccoltaPer(function(ap){ var l=document.getElementById("cloudProfessionisti"); if(l) l.hidden=!ap; });
     var agL=document.getElementById("cloudAgente");
-    if(agL){ agente.abilitato(function(ab){ var l=document.getElementById("cloudAgente"); if(l) l.hidden=!ab; });
+    if(agL){
       agL.addEventListener("click", function(e){ e.preventDefault(); if(window.__openAgenteModal) window.__openAgenteModal(); }); }
     Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudOpen"), function(b){ b.addEventListener("click", function(){ openProject(b.getAttribute("data-id")); }); });
     Array.prototype.forEach.call(bodyEl.querySelectorAll(".cloudRename"), function(b){ b.addEventListener("click", function(){ renameProject(b.getAttribute("data-id")); }); });
