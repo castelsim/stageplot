@@ -51,9 +51,16 @@ export const ISTRUZIONI = "stageplot.it draws to-scale stage plots (musicians, i
 /** Ciò che la funzione chiede al database. Risponde con il json di `mcp_crea_progetto`. */
 export type EsitoRpc = { ok?: boolean; errore?: string; id?: string; titolo?: string; aggiornato_il?: string };
 export type EsitoElenco = {
-  ok?: boolean; errore?: string; totale?: number;
-  progetti?: { id?: unknown; titolo?: unknown; aggiornato_il?: unknown; creato_il?: unknown; bloccato?: unknown }[];
+  ok?: boolean; errore?: string; totale?: number; prossimo_cursore?: unknown;
+  /** 0119: l'evento di ogni progetto (regola della data: documento + riga «Data:» della scheda; discordi = nessuna data scelta) e `ha_scheda` */
+  progetti?: {
+    id?: unknown; titolo?: unknown; aggiornato_il?: unknown; creato_il?: unknown; bloccato?: unknown; ha_scheda?: unknown;
+    data?: unknown; fonte_data?: unknown; date_discordi?: { documento?: unknown; scheda?: unknown };
+    ora?: unknown; fonte_ora?: unknown; ore_discordi?: { documento?: unknown; scheda?: unknown };
+  }[];
 };
+/** 0119: la finestra (date AAAA-MM-GG) e il cursore con cui si chiede una pagina dell'elenco */
+export type OpzioniElenco = { dal?: string; al?: string; cursore?: string };
 export type EsitoLeggi = {
   ok?: boolean; errore?: string; id?: unknown; titolo?: unknown; aggiornato_il?: unknown; bloccato?: unknown; attiva?: unknown;
   scene?: {
@@ -97,7 +104,7 @@ export type DepsUtente = {
   abilitato: (token: string) => Promise<boolean>;
   /** RPC `mcp_utente_crea`/`_elenco`/`_leggi`: stessi corpi e stesse regole delle RPC con la chiave, ma l'account è quello del token (`auth.uid()`) */
   creaProgetto: (token: string, titolo: string, documento: unknown) => Promise<EsitoCrea>;
-  elenco: (token: string, cerca: string | null) => Promise<EsitoElenco>;
+  elenco: (token: string, cerca: string | null, opzioni?: OpzioniElenco) => Promise<EsitoElenco>;
   leggi: (token: string, id: string) => Promise<EsitoLeggi>;
   /** L2e: RPC `mcp_utente_link_vivo` (crea | leggi | revoca | rigenera) */
   linkVivo?: (token: string, id: string, azione: AzioneLinkVivo, scena: string | null) => Promise<EsitoLinkVivo>;
@@ -111,7 +118,7 @@ export type Deps = {
   utente?: DepsUtente;
   creaProgetto: (chiave: string, titolo: string, documento: unknown) => Promise<EsitoRpc>;
   /** lotto 2: `mcp_elenco` e `mcp_leggi` (json come lo rispondono le RPC) */
-  elenco: (chiave: string, cerca: string | null) => Promise<EsitoElenco>;
+  elenco: (chiave: string, cerca: string | null, opzioni?: OpzioniElenco) => Promise<EsitoElenco>;
   leggi: (chiave: string, id: string) => Promise<EsitoLeggi>;
   /** scheda evento (0116): le sei RPC `mcp_scheda_*` con la chiave */
   scheda?: (chiave: string, fn: FunzioneScheda, args: Record<string, unknown>) => Promise<EsitoScheda>;
@@ -163,6 +170,27 @@ const booleano = (v: unknown) => (typeof v === "boolean" ? v : undefined);
 const pulito = (v: unknown, max: number) => (typeof v === "string" ? pulisciTesto(v, max) : "");
 /** togli le chiavi senza valore */
 const compatta = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+/** Q2: UN SOLO fuso nelle uscite rivolte all'utente: ora di Roma «GG/MM/AAAA HH:MM», senza secondi né microsecondi (gli ISO UTC non servono a nessuna chiamata successiva) */
+const FORMATO_ROMA = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+export function romaGMA(iso: unknown): string | undefined {
+  if (typeof iso !== "string") return undefined;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return undefined;
+  const p: Record<string, string> = {};
+  for (const x of FORMATO_ROMA.formatToParts(d)) p[x.type] = x.value;
+  return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
+}
+/** «AAAA-MM-GG» (la forma del database) → «GG/MM/AAAA» (la forma dell'utente); altro = niente */
+const dataIt = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(0, 4)}` : undefined);
+/** una data chiesta dall'utente: «GG/MM/AAAA» o «AAAA-MM-GG», vera → «AAAA-MM-GG»; altrimenti null */
+function dataChiesta(v: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v) ?? ((x) => (x ? [x[0], x[3], x[2], x[1]] : null))(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v));
+  if (!m) return null;
+  const [a, me, g] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const d = new Date(Date.UTC(a, me - 1, g));
+  return d.getUTCFullYear() === a && d.getUTCMonth() === me - 1 && d.getUTCDate() === g ? `${String(a).padStart(4, "0")}-${String(me).padStart(2, "0")}-${String(g).padStart(2, "0")}` : null;
+}
+const CURSORE = /^[0-9]{1,18}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** L'esito di una RPC dell'agente che non è andata: i due errori della chiave fanno scattare 401/429 in `gestisciMcp`. */
@@ -250,7 +278,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
   /** crea, elenca e legge con la strada dell'accesso: RPC con la chiave (`mcp_*`) oppure RPC dell'utente (`mcp_utente_*`, account = `auth.uid()` del token) */
   const salva = (titolo: string, documento: unknown): Promise<EsitoRpc> =>
     accesso.tipo === "chiave" ? deps.creaProgetto(accesso.chiave, titolo, documento) : deps.utente!.creaProgetto(accesso.token, titolo, documento);
-  const elencaDb = (cerca: string | null): Promise<EsitoElenco> => accesso.tipo === "chiave" ? deps.elenco(accesso.chiave, cerca) : deps.utente!.elenco(accesso.token, cerca);
+  const elencaDb = (cerca: string | null, opz?: OpzioniElenco): Promise<EsitoElenco> => accesso.tipo === "chiave" ? deps.elenco(accesso.chiave, cerca, opz) : deps.utente!.elenco(accesso.token, cerca, opz);
   const leggiDb = (id: string): Promise<EsitoLeggi> => accesso.tipo === "chiave" ? deps.leggi(accesso.chiave, id) : deps.utente!.leggi(accesso.token, id);
   // le descrizioni non parlano di «chiave» a chi è entrato con l'accesso a stageplot.it (rilettura PR #353, D2)
   const dove = accesso.tipo === "chiave" ? "in the account of the person who connected you with the personal key" : "in your stageplot.it account";
@@ -385,37 +413,80 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
   server.registerTool("elenco_progetti", {
     title: "List projects",
     outputSchema: SCHEMI_USCITA.elenco_progetti,
-    description: `Lists at most 50 projects ${dellAccount} (not those in the Trash), most recent first: \`id\`, \`dati_utente.titolo\` (title), \`aggiornato_il\` (updated at), ` +
-      "`bloccato` (locked) and `link`, which opens the project in the editor. `cerca` filters by words of the title. Read-only. " + AVVISO_DATI,
-    inputSchema: z.object({ cerca: z.string().max(60).optional().describe("words to search for in the title (plain text)") }),
+    description: `Lists at most 50 projects ${dellAccount} (not those in the Trash), most recent first: \`id\`, \`dati_utente.titolo\` (title), \`aggiornato_il_roma\` (last change, Rome time), ` +
+      "`data_evento` (event date DD/MM/YYYY) with `fonte_data`, `ora_evento`, `ha_scheda` (the event sheet has content), `bloccato` (locked) and `link`, which opens the project in the editor. " +
+      "The event date comes from the stage plot (active alternative) and from the `Data:` line of the event sheet; the project title is never used. If the two disagree there is NO `data_evento`: `date_discordi` shows both (ask the user, never pick one); " +
+      "a project with no date has `senza_data: true`. `cerca` filters by words of the title; `dal` / `al` (DD/MM/YYYY or YYYY-MM-DD) keep only the projects whose event falls in that window. " +
+      "`totale` = how many match; if there are more than 50, `prossimo_cursore` is the `cursore` to pass to get the next page. Read-only. " + AVVISO_DATI,
+    inputSchema: z.object({
+      cerca: z.string().max(60).optional().describe("words to search for in the title (plain text)"),
+      dal: z.string().max(10).optional().describe("only events on or after this date (DD/MM/YYYY or YYYY-MM-DD)"),
+      al: z.string().max(10).optional().describe("only events on or before this date (DD/MM/YYYY or YYYY-MM-DD)"),
+      cursore: z.string().max(80).optional().describe("the `prossimo_cursore` of the previous page"),
+    }),
     annotations: { title: "List projects", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, async ({ cerca }) => {
+  }, async ({ cerca, dal, al, cursore }) => {
+    const opz: OpzioniElenco = {};
+    for (const [nome, v] of [["dal", dal], ["al", al]] as const) {
+      if (v === undefined) continue;
+      const d = dataChiesta(v.trim());
+      if (!d) return errore(`Invalid \`${nome}\`: use a real date as DD/MM/YYYY or YYYY-MM-DD.`);
+      opz[nome] = d;
+    }
+    if (opz.dal && opz.al && opz.dal > opz.al) return errore("Invalid window: `dal` is after `al`.");
+    if (cursore !== undefined) {
+      if (!CURSORE.test(cursore)) return errore("Invalid `cursore`: use the `prossimo_cursore` of the previous page, unchanged.");
+      opz.cursore = cursore;
+    }
     let r: EsitoElenco;
     try {
-      r = await elencaDb(cerca ? pulisciTesto(cerca, 60) : null);
+      r = await elencaDb(cerca ? pulisciTesto(cerca, 60) : null, Object.keys(opz).length ? opz : undefined);
     } catch (e) {
       deps.log?.("mcp: errore database: " + (e instanceof Error ? e.name : "?"));
       return errore("The service is not responding right now: try again shortly.");
     }
+    if (r?.errore === "cursore_non_valido") return errore("Invalid `cursore`: use the `prossimo_cursore` of the previous page, unchanged.");
+    if (r?.errore === "finestra_non_valida") return errore("Invalid window: `dal` is after `al`.");
     if (r?.ok !== true || !Array.isArray(r.progetti)) return erroreRpc(r, segnali, "The list is not available.", accesso);
-    const progetti = r.progetti.slice(0, 50).filter((p) => typeof p?.id === "string" && UUID.test(p.id as string)).map((p) =>
-      compatta({
-        id: p.id, link: linkProgetto(p.id as string), aggiornato_il: typeof p.aggiornato_il === "string" ? p.aggiornato_il : undefined,
-        bloccato: booleano(p.bloccato), dati_utente: { titolo: pulito(p.titolo, LIMITI.titolo) },
-      })
-    );
-    return testo({ avviso: AVVISO_DATI, totale: numero(r.totale) ?? progetti.length, mostrati: progetti.length, progetti });
+    const discordi = (x: { documento?: unknown; scheda?: unknown } | undefined, f: (v: unknown) => string | undefined) =>
+      x && typeof x === "object" ? compatta({ documento: f(x.documento), scheda: f(x.scheda) }) : undefined;
+    const ora = (v: unknown) => (typeof v === "string" && /^[0-2][0-9]:[0-5][0-9]$/.test(v) ? v : undefined);
+    const progetti = r.progetti.slice(0, 50).filter((p) => typeof p?.id === "string" && UUID.test(p.id as string)).map((p) => {
+      const d = dataIt(p.data), dd = discordi(p.date_discordi, dataIt), od = discordi(p.ore_discordi, ora);
+      return compatta({
+        id: p.id, link: linkProgetto(p.id as string), aggiornato_il_roma: romaGMA(p.aggiornato_il),
+        bloccato: booleano(p.bloccato), ha_scheda: booleano(p.ha_scheda) ?? false,
+        data_evento: d, fonte_data: d && typeof p.fonte_data === "string" ? pulito(p.fonte_data, 20) : undefined,
+        date_discordi: dd && Object.keys(dd).length ? dd : undefined,
+        senza_data: !d && !(dd && Object.keys(dd).length) ? true : undefined,
+        ora_evento: ora(p.ora), ore_discordi: od && Object.keys(od).length ? od : undefined,
+        dati_utente: { titolo: pulito(p.titolo, LIMITI.titolo) },
+      });
+    });
+    const prossimo = typeof r.prossimo_cursore === "string" && CURSORE.test(r.prossimo_cursore) ? r.prossimo_cursore : undefined;
+    return testo(compatta({ avviso: AVVISO_DATI, totale: numero(r.totale) ?? progetti.length, mostrati: progetti.length, prossimo_cursore: prossimo, progetti }));
   });
+
+  /** Q2: misure arrotondate al centimetro (la rotazione al decimo di grado): i decimali dell'editor non servono a chi legge */
+  const cm = (v: unknown) => { const n = numero(v); return n === undefined ? undefined : Math.round(n); };
+  const grado = (v: unknown) => { const n = numero(v); return n === undefined ? undefined : Math.round(n * 10) / 10; };
 
   server.registerTool("leggi_progetto", {
     title: "Read a project",
     outputSchema: SCHEMI_USCITA.leggi_progetto,
-    description: `Reads a project ${dellAccount}: stage (\`palco\`), scenes (\`scene\`) and elements (\`tipo\` = type, \`dati_utente.etichetta\` = label, position x/y, rotation rot and sizes w/d in cm; ids \"i1\"…\"iN\" are the same ids used by controlla_disposizione), ` +
-      "plus `aggiornato_il` (updated at) and `scena_attiva` (the scene that was open in the editor at the last save: `indice` = its position counted from 0, `dati_utente.nome` = its name; if unknown, the first scene with a `nota`); a scene may carry `dati_utente.alternativa` (the user's name for that alternative). Never contacts, notes, floor plan, channels or sharing links. At most 20 scenes and " +
+    description: `Reads a project ${dellAccount}: stage (\`palco\`), the scenes and the elements of ONE scene (\`tipo\` = type, \`dati_utente.etichetta\` = label, position x/y, rotation rot and sizes w/d in cm, rounded to the cm; ids "i1"…"iN" are the same ids used by controlla_disposizione), ` +
+      "plus `aggiornato_il_roma` (last change, Rome time) and `scena_attiva` (the scene that was open in the editor at the last save: `indice` = its position counted from 0, `dati_utente.nome` = its name; if unknown, the first scene with a `nota`). " +
+      "By default only the ACTIVE scene comes in full (`scene`); the others are listed in `altre_scene` (`indice`, `id`, `dati_utente.nome` / `alternativa`, `elementi_totali`): pass `scena` (number counted from 0, or the scene id) to read another one in full, or `tutte: true` for every scene (large). " +
+      "A scene may carry `dati_utente.alternativa` (the user's name for that alternative). Never contacts, notes, floor plan, channels or sharing links. At most 20 scenes and " +
       "300 elements per scene (`elementi_totali` says how many there are). Read-only. " + AVVISO_DATI,
-    inputSchema: z.object({ id: z.string().describe("project id, from elenco_progetti (uuid format)") }),
+    inputSchema: z.object({
+      id: z.string().describe("project id, from elenco_progetti (uuid format)"),
+      scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)]).optional()
+        .describe("the scene to read in full: number counted from 0, or the scene id; default: the active scene"),
+      tutte: z.boolean().optional().describe("true = every scene in full (a large answer: use it only if you need all of them)"),
+    }),
     annotations: { title: "Read a project", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, async ({ id }) => {
+  }, async ({ id, scena, tutte }) => {
     if (!UUID.test(id)) return errore("Invalid id: use an id from elenco_progetti (uuid format).");
     let r: EsitoLeggi;
     try {
@@ -425,7 +496,13 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       return errore("The service is not responding right now: try again shortly.");
     }
     if (r?.ok !== true || !Array.isArray(r.scene) || typeof r.id !== "string") return erroreRpc(r, segnali, "Reading is not available.", accesso);
-    const scene = r.scene.slice(0, 20).map((sc, si) => {
+    const grezze = r.scene.slice(0, 20);
+    const intestazione = (sc: (typeof grezze)[number], si: number) => {
+      const sidOk = typeof sc?.id === "string" && ID_SCENA.test(sc.id);
+      const sidAltro = typeof sc?.id === "string" && !sidOk ? pulito(sc.id, 60) : "";
+      return { sidOk, sidAltro, id: sidOk ? sc.id : undefined, indice: si };
+    };
+    const completa = (sc: (typeof grezze)[number], si: number) => {
       const elementi = (Array.isArray(sc?.elementi) ? sc.elementi : []).slice(0, 300).map((e, i) => {
         const tipo = typeof e?.tipo === "string" ? e.tipo : "";
         const tipoNoto = tipoNelCatalogo(tipo);
@@ -435,34 +512,52 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
           id: idOk ? e.id : undefined,
           indice: idOk ? undefined : i,
           tipo: tipoNoto ? tipo : (tipo ? "altro" : undefined),
-          x: numero(e?.x), y: numero(e?.y), rot: numero(e?.rot), w: numero(e?.w), d: numero(e?.d),
+          x: cm(e?.x), y: cm(e?.y), rot: grado(e?.rot), w: cm(e?.w), d: cm(e?.d),
           sedia: booleano(e?.sedia), leggio: booleano(e?.leggio), ampli: booleano(e?.ampli),
           dati_utente: compatta({ etichetta: pulito(e?.etichetta, LIMITI.etichetta) || undefined, id_originale: idAltro || undefined, tipo_originale: tipo && !tipoNoto ? pulito(tipo, 60) : undefined }),
         });
       });
-      const sidOk = typeof sc?.id === "string" && ID_SCENA.test(sc.id);
-      const sidAltro = typeof sc?.id === "string" && !sidOk ? pulito(sc.id, 60) : "";
+      const h = intestazione(sc, si);
       return compatta({
-        id: sidOk ? sc.id : undefined,
-        indice: sidOk ? undefined : si,
-        palco: sc?.palco ? compatta({ w: numero(sc.palco.w), d: numero(sc.palco.d) }) : undefined,
+        id: h.id,
+        indice: si,
+        palco: sc?.palco ? compatta({ w: cm(sc.palco.w), d: cm(sc.palco.d) }) : undefined,
         elementi_totali: numero(sc?.elementi_totali) ?? elementi.length,
         elementi,
-        dati_utente: compatta({ nome: pulito(sc?.nome, 80), alternativa: pulito(sc?.alternativa, 80) || undefined, id_originale: sidAltro || undefined }),
+        dati_utente: compatta({ nome: pulito(sc?.nome, 80), alternativa: pulito(sc?.alternativa, 80) || undefined, id_originale: h.sidAltro || undefined }),
       });
-    });
+    };
+    /** la scena in breve: abbastanza per sceglierla, senza gli elementi */
+    const breve = (sc: (typeof grezze)[number], si: number) => {
+      const h = intestazione(sc, si);
+      const totali = numero(sc?.elementi_totali) ?? (Array.isArray(sc?.elementi) ? sc.elementi.length : 0);
+      return compatta({
+        id: h.id, indice: si, elementi_totali: totali,
+        dati_utente: compatta({ nome: pulito(sc?.nome, 80), alternativa: pulito(sc?.alternativa, 80) || undefined, id_originale: h.sidAltro || undefined }),
+      });
+    };
     const ia = indiceScenaAttiva(r);
     const ind = Math.max(0, ia);
-    const scenaAttiva = scene.length === 0 ? undefined : compatta({
+    // quale scena si legge in modo completo: `tutte`, quella chiesta (numero o id), altrimenti l'attiva
+    let scelte: number[];
+    if (tutte === true) scelte = grezze.map((_, i) => i);
+    else if (scena !== undefined) {
+      const i = typeof scena === "number" ? scena : grezze.findIndex((sc) => sc?.id === scena);
+      if (i < 0 || i >= grezze.length) return errore(`Scene not found: the project has ${grezze.length} scenes (numbered from 0).`);
+      scelte = [i];
+    } else scelte = grezze.length ? [Math.min(ind, grezze.length - 1)] : [];
+    const scene = scelte.map((i) => completa(grezze[i], i));
+    const altre = grezze.map((sc, i) => [sc, i] as const).filter(([, i]) => !scelte.includes(i)).map(([sc, i]) => breve(sc, i));
+    const scenaAttiva = grezze.length === 0 ? undefined : compatta({
       indice: ind,
       id: ia >= 0 ? (r.scene![ia]?.id as string) : undefined,
       dati_utente: compatta({ nome: pulito(r.scene![ind]?.nome, 80) }),
       nota: ia >= 0 ? undefined : "active scene unknown: first scene",
     });
-    return testo({
-      avviso: AVVISO_DATI, id: r.id, link: linkProgetto(r.id), aggiornato_il: typeof r.aggiornato_il === "string" ? r.aggiornato_il : undefined,
-      bloccato: booleano(r.bloccato), scena_attiva: scenaAttiva, scene, dati_utente: { titolo: pulito(r.titolo, LIMITI.titolo) },
-    });
+    return testo(compatta({
+      avviso: AVVISO_DATI, id: r.id, link: linkProgetto(r.id), aggiornato_il_roma: romaGMA(r.aggiornato_il),
+      bloccato: booleano(r.bloccato), scena_attiva: scenaAttiva, scene_totali: grezze.length, scene, altre_scene: altre.length ? altre : undefined, dati_utente: { titolo: pulito(r.titolo, LIMITI.titolo) },
+    }));
   });
 
   // ── Scheda evento (0116) ─────────────────────────────────────────────────────────────────────────────────────────
@@ -531,7 +626,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     const r = c.r;
     if (r.ok !== true || !Array.isArray(r.sezioni)) return erroreScheda(r);
     const sezioni = (r.sezioni as Record<string, unknown>[]).slice(0, 9).map((x) => compatta({
-      sezione: pulito(x.sezione, 20), nome: pulito(x.nome, 40), versione: numero(x.versione), aggiornato_il: typeof x.aggiornato_il === "string" ? x.aggiornato_il : undefined,
+      sezione: pulito(x.sezione, 20), nome: pulito(x.nome, 40), versione: numero(x.versione), aggiornato_il_roma: romaGMA(x.aggiornato_il),
       formato: typeof x.formato === "string" ? multi(x.formato, 300) : undefined, dati_utente: { testo: multi(x.testo, 20000) },
     }));
     return testo({
@@ -651,7 +746,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       "Returns a preview and a private download link valid for 60 minutes: give the user the link; on a phone they open it and share the image (e.g. on WhatsApp). " +
       "`id` = project from elenco_progetti; `scena` = scene number counted from 0 or the scene id (default: the active scene, the one open in the editor at the last save); " +
       "`formato` = png (default) or pdf; `etichette` = what the labels show: strumento (instrument), persona (person) or entrambi (both); default: the project's choice. " +
-      "Answer keys: `link`, `scade_il` (expires at), `nome_file`, `formato`, `larghezza_px`, `altezza_px`, `avvisi` (warnings). " +
+      "Answer keys: `link`, `scade_il_roma` (expires at, Rome time), `nome_file`, `formato`, `larghezza_px`, `altezza_px`, `avvisi` (warnings). " +
       "Changes nothing in the project: it only creates a temporary file that disappears by itself. Limits: 20 exports an hour, 100 a day.",
     inputSchema: z.object({
       id: z.string().describe("project id, from elenco_progetti (uuid format)"),
@@ -694,8 +789,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     const anteprimaOk = b64.length > 0 && b64.length <= MAX_ANTEPRIMA_B64 && mime !== "" && /^[A-Za-z0-9+/]+={0,2}$/.test(b64);
     if (b64.length > 0 && !anteprimaOk) avvisi.push("preview not shown (too large or not valid): use the link");
     const dati = compatta({
-      link, scade_il: typeof r.scade_il === "string" ? r.scade_il : undefined, nome_file: nome, formato: fmt,
-      larghezza_px: numero(r.larghezza_px), altezza_px: numero(r.altezza_px), generato_il: typeof r.generato_il === "string" ? r.generato_il : undefined,
+      link, scade_il_roma: romaGMA(r.scade_il), nome_file: nome, formato: fmt,
+      larghezza_px: numero(r.larghezza_px), altezza_px: numero(r.altezza_px), generato_il_roma: romaGMA(r.generato_il),
       avvisi: avvisi.length ? avvisi : undefined,
     });
     return {
@@ -715,7 +810,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       "Anyone who has the link sees only the image (title block included): no contacts, notes, files or editing access; it is not indexed by search engines. " +
       "`id` = project from elenco_progetti. `azione`: `crea` (create; if the link already exists it is returned again), `leggi` (list the links of the project), `revoca` (switch the link off for good), `rigenera` (switch the old link off and give a new one). " +
       "By default the link follows the scene that was open in the editor at the last save; with `scena` (number counted from 0, or the scene id) it is tied to that scene only. Footer of the image: scene name and date of the last change. " +
-      "Answer keys: `link`, `scena` (the scene id, or null = follows the active scene), `creato_il` (created at), `nuovo` (new), `avviso` (warning), `link` as a list for `leggi`, `revocati` (switched off) for `revoca`. " +
+      "Answer keys: `link`, `scena` (the scene id, or null = follows the active scene), `creato_il_roma` (created at, Rome time), `nuovo` (new), `avviso` (warning), `link` as a list for `leggi`, `revocati` (switched off) for `revoca`. " +
       "Limits: 3 live links per project, 20 per account. Give the user the link and tell them anyone with it can see the image. For a snapshot of one precise moment (or a PDF) use esporta_stageplot instead.",
     inputSchema: z.object({
       id: z.string().describe("project id, from elenco_progetti (uuid format)"),
@@ -744,7 +839,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     }
     const lista = (l: unknown) => (Array.isArray(l) ? l : []).slice(0, 5).flatMap((x) => {
       const c = typeof x?.codice === "string" && RE_CODICE_VIVO.test(x.codice) ? x.codice : "";
-      return c ? [compatta({ link: PREFISSO_LINK_VIVO + c, scena: typeof x.scena === "string" ? pulito(x.scena, 40) : null, creato_il: typeof x.creato_il === "string" ? x.creato_il : undefined })] : [];
+      return c ? [compatta({ link: PREFISSO_LINK_VIVO + c, scena: typeof x.scena === "string" ? pulito(x.scena, 40) : null, creato_il_roma: romaGMA(x.creato_il) })] : [];
     });
     if (azione === "leggi") return testo({ link: lista(r.link) });
     if (azione === "revoca") return testo({ revocati: numero(r.revocati) ?? 0, nota: "The link no longer shows anything; anyone who opens it sees `not available`." });
@@ -755,7 +850,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     }
     const link = PREFISSO_LINK_VIVO + c;
     const datiVivo = compatta({
-      link, scena: typeof r.scena === "string" ? pulito(r.scena, 40) : null, creato_il: typeof r.creato_il === "string" ? r.creato_il : undefined, nuovo: booleano(r.nuovo),
+      link, scena: typeof r.scena === "string" ? pulito(r.scena, 40) : null, creato_il_roma: romaGMA(r.creato_il), nuovo: booleano(r.nuovo),
       avviso: "Anyone with this link can see the image of this stage plot (title block included), always the latest saved version, with no expiry. No contacts, notes or editing access. " +
         "The image may take a few seconds to appear the first time it is opened after a change. Use azione `revoca` or `rigenera` to switch it off.",
     });

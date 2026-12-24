@@ -211,8 +211,12 @@ export async function creaProgettoUtente(cliente: ClienteRpc, titolo: string, do
   if (r.ok === true && typeof r.id !== "string") throw new Error("db");
   return r as EsitoCrea;
 }
-export async function elencoUtente(cliente: ClienteRpc, cerca: string | null): Promise<EsitoGenerico> {
-  return esitoRpc(await cliente.rpc("mcp_utente_elenco", { p_cerca: cerca }));
+/** gli argomenti della RPC dell'elenco: la ricerca sempre; finestra e cursore (0119) solo se chiesti, così la chiamata di prima resta identica */
+export function argomentiElenco(cerca: string | null, opz?: { dal?: string; al?: string; cursore?: string }): Record<string, string | null> {
+  return { p_cerca: cerca, ...(opz?.dal ? { p_dal: opz.dal } : {}), ...(opz?.al ? { p_al: opz.al } : {}), ...(opz?.cursore ? { p_cursore: opz.cursore } : {}) };
+}
+export async function elencoUtente(cliente: ClienteRpc, cerca: string | null, opz?: { dal?: string; al?: string; cursore?: string }): Promise<EsitoGenerico> {
+  return esitoRpc(await cliente.rpc("mcp_utente_elenco", argomentiElenco(cerca, opz)));
 }
 export async function leggiUtente(cliente: ClienteRpc, id: string): Promise<EsitoGenerico> {
   return esitoRpc(await cliente.rpc("mcp_utente_leggi", { p_id: id }));

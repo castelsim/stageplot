@@ -39859,6 +39859,16 @@ t("P1 palco 8×6: «Non conosco», Esc e velo applicano 8×6 solo se ammesso (gu
   ok(/function commitPreparedDoc[\s\S]{0,2600}chiudiPalcoSePieno\(\)/.test(src), "ogni ingresso passa da commitPreparedDoc");
 });
 
+/* MCP Q2 (24/12/2026): un titolo con lettere accentate dà un nome di file con la lettera semplice («Falzè» → «falze»), non con la lettera persa («falz»). */
+t("Q2 nome del file: gli accenti diventano lettere semplici, non spariscono", () => {
+  const nome = (x) => { reset(); A.state.titolo = x; const r = A.fileName(); reset(); return r; };
+  eq(nome("Concerto a Falzè 2026"), "concerto-a-falze-2026", "è → e");
+  eq(nome("Città Più Perché Così"), "citta-piu-perche-cosi", "à ù é ì → lettere semplici");
+  eq(nome("Serata d'Autunno"), "serata-d-autunno", "senza accenti resta come prima");
+  eq(nome("Orchestra Ñandú ß"), "orchestra-nandu", "ñ ú → n u; una lettera senza forma semplice (ß) non lascia trattini in coda");
+  eq(nome("   "), "stage-plot", "titolo vuoto = nome di serie");
+});
+
 /* P1 VOLO lotto 4 (16/11/2026): il trattino lungo «—» davanti alla versione. */
 t("P1 trattino: «Titolo — v1» e «Titolo — v2 — 16/11/2026» → versione letta, titolo senza «—» finale", () => {
   const tt = (x) => A.titoloSenzaVersione(x), v = (x) => A.versioneDaTitolo(x);

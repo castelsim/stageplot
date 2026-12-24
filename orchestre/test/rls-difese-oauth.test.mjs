@@ -313,7 +313,7 @@ run("O3 (6): le 4 RPC ammesse funzionano con il token OAuth e isolano gli accoun
   assert.equal(crB.d.ok, true);
   const el = await R(ta, "mcp_utente_elenco", { p_cerca: null });
   assert.deepEqual([el.d.ok, el.d.totale, el.d.progetti.map((p) => p.titolo)], [true, 1, ["Creato da OAuth"]]);
-  assert.deepEqual(Object.keys(el.d.progetti[0]).sort(), ["aggiornato_il", "bloccato", "creato_il", "id", "titolo"]);
+  assert.deepEqual(Object.keys(el.d.progetti[0]).sort(), ["aggiornato_il", "bloccato", "creato_il", "ha_scheda", "id", "titolo"]);
   assert.equal((await R(ta, "mcp_utente_elenco", { p_cerca: "%" })).d.totale, 0, "% non è un jolly");
   assert.equal((await R(ta, "mcp_utente_elenco", { p_cerca: "OAUTH" })).d.totale, 1);
   // leggi: proiezione fissa

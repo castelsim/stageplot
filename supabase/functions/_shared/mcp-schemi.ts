@@ -33,18 +33,23 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
     ...controllo, id: testoOpz, link: testoOpz, scena: numOpz, scene_totali: numOpz, avvisi_di_formato: z.array(z.string()).optional(),
   }),
   elenco_progetti: oggetto({
-    avviso: z.string(), totale: z.number(), mostrati: z.number(),
-    progetti: lista({ id: z.string(), link: testoOpz, aggiornato_il: testoOpz, bloccato: z.boolean().optional(), dati_utente: datiUtente }),
+    avviso: z.string(), totale: z.number(), mostrati: z.number(), prossimo_cursore: testoOpz,
+    progetti: lista({
+      id: z.string(), link: testoOpz, aggiornato_il_roma: testoOpz, bloccato: z.boolean().optional(), ha_scheda: z.boolean().optional(),
+      data_evento: testoOpz, fonte_data: testoOpz, date_discordi: z.looseObject({}).optional(), senza_data: z.boolean().optional(),
+      ora_evento: testoOpz, ore_discordi: z.looseObject({}).optional(), dati_utente: datiUtente,
+    }),
   }),
   leggi_progetto: oggetto({
-    avviso: z.string(), id: z.string(), link: testoOpz, aggiornato_il: testoOpz, bloccato: z.boolean().optional(),
-    scena_attiva: z.looseObject({}).optional(),
+    avviso: z.string(), id: z.string(), link: testoOpz, aggiornato_il_roma: testoOpz, bloccato: z.boolean().optional(),
+    scena_attiva: z.looseObject({}).optional(), scene_totali: numOpz,
+    altre_scene: lista({ id: testoOpz, indice: numOpz, elementi_totali: numOpz, dati_utente: datiUtente }).optional(),
     scene: lista({ id: testoOpz, indice: numOpz, palco: z.looseObject({}).optional(), elementi_totali: numOpz, elementi: z.array(z.looseObject({})), dati_utente: datiUtente }),
     dati_utente: datiUtente,
   }),
   leggi_scheda: oggetto({
     avviso: z.string(), id: testoOpz, link: testoOpz, revisione: numOpz, telefoni_oscurati: z.boolean(), dati_utente_progetto: datiUtente,
-    sezioni: lista({ sezione: z.string(), nome: testoOpz, versione: numOpz, aggiornato_il: testoOpz, formato: testoOpz, dati_utente: datiUtente }),
+    sezioni: lista({ sezione: z.string(), nome: testoOpz, versione: numOpz, aggiornato_il_roma: testoOpz, formato: testoOpz, dati_utente: datiUtente }),
   }),
   aggiorna_sezione: oggetto({ ok: z.boolean(), sezione: testoOpz, versione: numOpz, revisione: numOpz, nessun_cambiamento: z.boolean().optional() }),
   aggiungi_nota: oggetto({ ok: z.boolean(), sezione: testoOpz, versione: numOpz, revisione: numOpz, aggiunta_il: testoOpz }),
@@ -60,11 +65,11 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
     risultati: lista({ id: z.string(), link: testoOpz, data: testoOpz, sezione: testoOpz, dati_utente: datiUtente }),
   }),
   esporta_stageplot: oggetto({
-    link: z.string(), scade_il: testoOpz, nome_file: testoOpz, formato: z.string(), larghezza_px: numOpz, altezza_px: numOpz, generato_il: testoOpz, avvisi: z.array(z.string()).optional(),
+    link: z.string(), scade_il_roma: testoOpz, nome_file: testoOpz, formato: z.string(), larghezza_px: numOpz, altezza_px: numOpz, generato_il_roma: testoOpz, avvisi: z.array(z.string()).optional(),
   }),
   // link_vivo: l'uscita cambia con l'azione (crea/rigenera = un link; leggi = elenco; revoca = quanti)
   link_vivo: oggetto({
-    link: z.union([z.string(), lista({ link: z.string(), scena: z.string().nullable().optional(), creato_il: testoOpz })]).optional(),
-    scena: z.string().nullable().optional(), creato_il: testoOpz, nuovo: z.boolean().optional(), avviso: testoOpz, revocati: numOpz, nota: testoOpz,
+    link: z.union([z.string(), lista({ link: z.string(), scena: z.string().nullable().optional(), creato_il_roma: testoOpz })]).optional(),
+    scena: z.string().nullable().optional(), creato_il_roma: testoOpz, nuovo: z.boolean().optional(), avviso: testoOpz, revocati: numOpz, nota: testoOpz,
   }),
 };
