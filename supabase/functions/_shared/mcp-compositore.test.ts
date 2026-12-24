@@ -46,14 +46,22 @@ Deno.test("L4d2 componi_formazione: richiesta non valida = errore dello strument
   assert(!m.ok && m.dettagli.some((x) => /xx/.test(x)));
 });
 
-Deno.test("L4d2 quartetto: 4 postazioni singole, coppia stereo e podio, tutti dentro il palco; mai doppie", () => {
-  const e = componiFormazione({ tipo: "quartetto_archi", palco: { w: 1000, d: 700 } });
+Deno.test("L4d2 quartetto: 4 postazioni singole e coppia stereo, SENZA podio di serie (6 esecutori o meno non hanno direttore), sul palco 6×4 chiesto; mai doppie", () => {
+  const n = componiFormazione({ tipo: "quartetto_archi", palco: { w: 600, d: 400 } });
+  assert(n.ok);
+  assertEquals(n.palco_usato, { w: 600, d: 400 });
+  assert(!n.elementi.some((x) => x.tipo === "podio" || x.tipo === "direttore") && n.assunzioni.some((a) => a.id === "senza_direttore"));
+  assertEquals(n.provvisoria, true, "senza ascolti resta la domanda; ma NON ce n'è una sul palco");
+  assert(!n.domande.some((d) => d.id === "palco"));
+  const e = componiFormazione({ tipo: "quartetto_archi", palco: { w: 1000, d: 700 }, organico: { direttore: true } });
   assert(e.ok);
   assertEquals(e.elementi.filter((x) => ["vlnpost", "violapost", "violoncello"].includes(String(x.tipo))).length, 4);
   assert(!e.elementi.some((x) => x.doppia));
   assertEquals(e.conti.musicisti, 4);
   assert(e.elementi.some((x) => x.tipo === "coppiast") && e.elementi.some((x) => x.tipo === "podio"));
   assertEquals(e.controllo.errori, 0);
+  const piccolo = componiFormazione({ tipo: "archi", palco: { w: 600, d: 400 }, organico: archi(2, 2, 1, 1, 0), risposte: COMPLETA.risposte });
+  assert(piccolo.ok && !piccolo.elementi.some((x) => x.tipo === "podio"), "anche 6 archi: niente podio di serie");
 });
 
 Deno.test("L4d2 archi: coppie su un leggio con la sigla della coppia, il dispari da solo, bassi a DESTRA guardando dalla platea, file a 235 / 375 / 535 cm dal direttore", () => {
@@ -96,7 +104,11 @@ Deno.test("L4d2 concertino DPA: ownMic true sulla prima postazione, false sulle 
   assertEquals(z.intorno, v1.map((q) => q.i));
   assert((z.intorno as number[]).every((i) => i < els.indexOf(z)));
   assert(!els.some((x) => x.tipo === "miczone" && /Viole|Violoncelli|Contrabbassi/.test(String(x.etichetta))), "viole e celli: un solo leggio ciascuno, nessuna zona");
-  assert(e.avvisi.some((a) => /Viole: a single stand/.test(a)));
+  assert(!e.avvisi.some((a) => /single stand/.test(a)), "nessun avviso falso: la prima postazione ha già il suo DPA");
+  assertEquals(e.conti.dpa, 9, "canali DPA: violini I 2 (prima doppia) + violini II 2 + viole 1 + celli 1 + bassi 1... una doppia ne ha due");
+  assertEquals(e.conti.zone_mic, 2);
+  assertEquals(e.conti.microfoni, e.conti.dpa + e.conti.zone_mic, "i microfoni contano DPA e zone");
+  assert(els.filter((x) => x.tipo === "miczone").every((z) => /zona microfono/.test(String(z.etichetta))), "etichette delle zone in italiano");
   const doc = costruisciDocumento({ titolo: "x", palco: e.palco_usato, elementi: els });
   assert(doc.ok, JSON.stringify(!doc.ok && doc.dettagli));
   const st = doc.ok ? (doc.documento.variants[0].state.items as Record<string, unknown>[]) : [];
@@ -109,7 +121,7 @@ Deno.test("L4d2 mixer per postazione: archi uno per leggio, legni uno per sezion
   assert(e.ok);
   const mix = e.elementi.filter((x) => x.tipo === "hearback").map((x) => String(x.etichetta));
   assertEquals(e.conti.mixerini, mix.length);
-  assertEquals(mix.filter((m) => /Corni/.test(m)).length, 2, "3 corni = 1-2 e 3-4");
+  assertEquals(mix.filter((m) => /Corn/.test(m)).sort(), ["PM Corni 1-2", "PM Corno 3"], "3 corni: il secondo mixer è «Corno 3», non «Corni 3-4»");
   assertEquals(mix.filter((m) => /Percussioni/.test(m)).length, 1);
   assertEquals(mix.filter((m) => /Arpa/.test(m)).length, 1);
   assertEquals(mix.filter((m) => /Direttore/.test(m)).length, 1);
@@ -124,9 +136,38 @@ Deno.test("L4d2 domande: senza ascolti la bozza è provvisoria con la domanda bl
   assert(e.ok);
   assertEquals(e.provvisoria, true);
   assertEquals(e.domande.filter((d) => d.bloccante).map((d) => d.id).sort(), ["ascolti", "organico"]);
-  assert(e.domande.every((d) => d.consiglio.length > 10 && d.domanda.endsWith("?")), "ogni domanda ha il suo consiglio");
+  assert(e.domande.every((d) => d.consiglio.length > 10 && d.domanda.endsWith("?")), "ogni domanda ha il suo consiglio: " + JSON.stringify(e.domande.map((d) => d.domanda.slice(-30))));
   assertStringIncludes(e.prossimo_passo, "DRAFT");
   assertEquals(e.controllo.errori, 0, "anche la bozza è senza errori");
+});
+
+Deno.test("L4d2 palco ingrandito = bozza: domanda bloccante «palco», il prossimo passo non dice di creare; con risposte.palco «adatta» si procede; oltre il massimo = errore chiaro", () => {
+  const e = componiFormazione({ tipo: "orchestra", palco: { w: 600, d: 400 }, preset: "camera", risposte: { ascolti: "nessuno" } });
+  assert(e.ok && e.provvisoria);
+  const q = e.domande.find((d) => d.id === "palco")!;
+  assert(q && q.bloccante && q.domanda.includes(`${e.palco_usato.w}×${e.palco_usato.d}`), "la domanda propone le misure");
+  assertStringIncludes(e.prossimo_passo, "Do NOT create");
+  const ok2 = componiFormazione({ tipo: "orchestra", palco: { w: 600, d: 400 }, preset: "camera", risposte: { ascolti: "nessuno", palco: "adatta" } });
+  assert(ok2.ok && !ok2.provvisoria && !ok2.domande.some((d) => d.id === "palco"));
+  assertEquals(ok2.palco_usato, e.palco_usato);
+  const male = componiFormazione({ tipo: "orchestra", risposte: { palco: "si" as never } });
+  assert(!male.ok);
+  const enorme = componiFormazione({ tipo: "archi", palco: { w: 1200, d: 800 }, organico: archi(40, 40, 40, 40, 40) });
+  assert(!enorme.ok && enorme.dettagli.some((x) => /needs a stage of at least/.test(x)), JSON.stringify(!enorme.ok && enorme.dettagli));
+});
+
+Deno.test("L4d2 regole approvate non applicate: dette come domande, assunzioni o avvisi (microfoni di direttore e servizio, leggii doppi, etichette per musicista, fiati su pedane)", () => {
+  const e = componiFormazione({ tipo: "orchestra", palco: { w: 3000, d: 3000 }, preset: "ridotta", ...COMPLETA });
+  assert(e.ok);
+  const ids = e.domande.map((d) => d.id);
+  for (const id of ["leggii_doppi", "microfoni_direttore", "pedane_fiati"]) assert(ids.includes(id) && e.domande.find((d) => d.id === id)!.bloccante === false, id);
+  assert(e.assunzioni.some((a) => a.id === "fiati_a_terra" && /riser-gradoni/.test(a.testo)));
+  assert(e.assunzioni.some((a) => a.id === "leggii_doppi"));
+  assert(!e.avvisi.some((a) => /one label per player/.test(a)), "con DPA per leggio una sola etichetta è giusta");
+  const u = componiFormazione({ tipo: "archi", palco: { w: 3000, d: 3000 }, organico: archi(4, 4, 2, 2, 0), risposte: { microfoni: "uno_per_esecutore", ascolti: "nessuno" } });
+  assert(u.ok && u.avvisi.some((a) => /one label per player/.test(a)), "una etichetta per coppia: la seconda non è supportata, e lo dice");
+  const solo = componiFormazione({ tipo: "archi", palco: { w: 3000, d: 3000 }, organico: archi(4, 4, 2, 2, 0), ...COMPLETA });
+  assert(solo.ok && !solo.domande.some((d) => d.id === "pedane_fiati"), "senza fiati niente domanda sulle pedane");
 });
 
 Deno.test("L4d2 palco troppo piccolo: si ingrandisce al minimo che contiene l'organico e lo dice; mai più piccolo di quello chiesto", () => {

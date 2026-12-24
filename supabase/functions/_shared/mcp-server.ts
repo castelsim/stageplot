@@ -452,9 +452,10 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       "(strings in concentric rows around the conductor at 2.35 / 3.75 / 5.35 m, pairs of players sharing one stand with the pair's label, double basses on the right as seen from the audience, winds in rows behind the strings, " +
       "percussion at the back on a low riser, harp and piano on the left, the conductor facing the ensemble). " +
       "Give `tipo` (quartetto_archi, archi = strings only, orchestra) and `palco`, then EITHER `preset` (" + PRESET_ID.join(", ") + ") OR `organico` (archi: v1, v2, vle, vc, cb; legni: fl, ob, cl, fg; ottoni: cor, tr, tbn, tba; percussioni; arpa; pianoforte; direttore) - numbers override the preset. " +
-      "`risposte` holds the user's answers: `ascolti` (nessuno | mixer_per_postazione: one personal mixer per stand), `microfoni` (dpa_concertino = clip-on DPA on the first chair of each string section and one area-microphone zone per section for the others | uno_per_esecutore | nessuno), `pedane` (auto | nessuna). " +
+      "`risposte` holds the user's answers: `ascolti` (nessuno | mixer_per_postazione: one personal mixer per stand), `microfoni` (dpa_concertino = clip-on DPA on the first stand of each string section and one area-microphone zone per section for the others | uno_per_esecutore | nessuno), `pedane` (auto | nessuna). " +
       "Result keys: `elementi` = the elements in the same format as crea_progetto and controlla_disposizione (pass them on UNCHANGED), `palco_usato` (the stage used: if the stage asked for is too small it is enlarged to the smallest that fits, and `avvisi` says so), `conti` (counts: musicians, chairs, stools, music stands, personal mixers), " +
       "`assunzioni` (defaults applied: tell the user), `domande` (open questions: those with `bloccante` true make the answer a DRAFT, `provvisoria` true: ask them ONE AT A TIME, each with its advice, then call this tool again with `risposte`), `controllo` (a summary of the professional check, already run: errors should be 0) and `prossimo_passo`. " +
+      "Not handled yet: rock bands, vocalists and choirs (place them with crea_progetto). A string quartet or any group of 6 players or fewer gets no conductor and no podium unless `organico.direttore` is true. If the stage asked for is too small the result is a DRAFT with a blocking question `palco`: never create the project on the enlarged stage without the user's agreement. " +
       "Then call crea_progetto with `elementi` and `palco_usato`. Never move elements by hand without checking again. " + COORDINATE + " Read-only: it creates nothing.",
     inputSchema: z.object({
       tipo: z.enum(["quartetto_archi", "archi", "orchestra"]).describe("quartetto_archi = string quartet (1 + 1 + 1 + 1); archi = a string group of any size; orchestra = strings, winds, brass, percussion, harp, piano"),
@@ -468,12 +469,13 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
         percussioni: z.object({ timpani: z.number().int().min(0).max(3).optional(), gran_cassa: z.number().int().min(0).max(3).optional(), piatti: z.number().int().min(0).max(3).optional(), rullante: z.number().int().min(0).max(3).optional(), campane: z.number().int().min(0).max(3).optional(), tam_tam: z.number().int().min(0).max(3).optional() }).optional().describe("percussion (orchestra only); the timpani are a set of 4"),
         arpa: z.number().int().min(0).max(2).optional().describe("harps (orchestra only)"),
         pianoforte: z.enum(["coda", "nessuno"]).optional().describe("grand piano (orchestra only)"),
-        direttore: z.boolean().optional().describe("conductor on a podium, facing the ensemble (default true for archi and orchestra)"),
+        direttore: z.boolean().optional().describe("conductor on a podium, facing the ensemble (default true for more than 6 players, false otherwise)"),
       }).optional(),
       risposte: z.object({
         ascolti: z.enum(["nessuno", "mixer_per_postazione"]).optional().describe("how the players listen on stage: none, or one personal mixer for each stand"),
         microfoni: z.enum(["nessuno", "dpa_concertino", "uno_per_esecutore"]).optional().describe("microphones on the strings; default dpa_concertino (orchestra and archi) or uno_per_esecutore (quartet)"),
         pedane: z.enum(["nessuna", "auto"]).optional().describe("auto (default) = a low riser under the percussion line; nessuna = none"),
+        palco: z.enum(["adatta"]).optional().describe("adatta = the user accepts the enlarged stage returned in palco_usato when the stage asked for is too small"),
       }).optional().describe("the user's answers to the open questions of a previous call"),
     }),
     annotations: { title: "Compose a string group or orchestra", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },

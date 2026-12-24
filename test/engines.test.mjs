@@ -53414,9 +53414,9 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
   /* gli organici: [nome, richiesta, conti per sezione dell'app, con direttore?, con riser delle percussioni?] */
   const P = (id) => A.presetCounts(id);
   const CASI = [
-    ["quartetto d'archi", { tipo: "quartetto_archi", palco: PICCOLO }, null, true, false],
-    ["archi 1-1-1-1", { tipo: "archi", palco: PICCOLO, organico: archi(1, 1, 1, 1, 0) }, { v1: 1, v2: 1, vle: 1, vc: 1 }, true, false],
-    ["archi 2-2-1-1", { tipo: "archi", palco: PICCOLO, organico: archi(2, 2, 1, 1, 0) }, { v1: 2, v2: 2, vle: 1, vc: 1 }, true, false],
+    ["quartetto d'archi", { tipo: "quartetto_archi", palco: PICCOLO, organico: { direttore: true } }, null, true, false],
+    ["archi 1-1-1-1", { tipo: "archi", palco: PICCOLO, organico: { ...archi(1, 1, 1, 1, 0), direttore: true } }, { v1: 1, v2: 1, vle: 1, vc: 1 }, true, false],
+    ["archi 2-2-1-1", { tipo: "archi", palco: PICCOLO, organico: { ...archi(2, 2, 1, 1, 0), direttore: true } }, { v1: 2, v2: 2, vle: 1, vc: 1 }, true, false],
     ["archi 3-3-2-2", { tipo: "archi", palco: PICCOLO, preset: "archi_3_3_2_2" }, P("archi_3_3_2_2"), true, false],
     ["archi 4-4-3-2-1 (dispari)", { tipo: "archi", palco: PICCOLO, organico: archi(4, 4, 3, 2, 1) }, { v1: 4, v2: 4, vle: 3, vc: 2, cb: 1 }, true, false],
     ["archi 5-3-3-3-1 (tutte le sezioni dispari)", { tipo: "archi", palco: PICCOLO, organico: archi(5, 3, 3, 3, 1) }, { v1: 5, v2: 3, vle: 3, vc: 3, cb: 1 }, true, false],
@@ -53465,8 +53465,11 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
       const mio = e.elementi.filter((x) => x.tipo !== "miczone" && x.tipo !== "hearback");
       eq(mio.length, items.length, "numero di elementi");
       let peggio = 0;
+      /* senza podio il davanti libero è 60 cm e non 150 (scostamento voluto, per i quartetti sui palchi piccoli): tutto è spostato dello STESSO ttratto in verticale */
+      const dyPodio = caso[3] ? 0 : mio[0].y - items[0].y;
+      if (!caso[3]) ok(dyPodio >= 0 && dyPodio <= 90, "senza podio lo scarto verticale è uniforme e ≤ 90 cm: " + dyPodio);
       mio.forEach((m, i) => {
-        const r = items[i];
+        const r = { ...items[i], y: items[i].y + dyPodio };
         eq(m.tipo, r.type, "#" + i + " tipo");
         eq(m.etichetta, r.label, "#" + i + " etichetta di " + r.type);
         const dx = Math.abs(m.x - r.x), dy = Math.abs(m.y - r.y); peggio = Math.max(peggio, dx, dy);
@@ -53528,8 +53531,9 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
       eq(z1.intorno, v1.map((q) => q.i), "la zona dei violini I copre le loro postazioni (indici nell'elenco)");
       ok(z1.intorno.every((i) => i < e.elementi.indexOf(z1)), "la zona viene DOPO le postazioni che copre (regola di crea_progetto)");
     }
-    /* contrabbassi di una sola postazione: nessuna zona, ma l'avviso */
-    ok(a.avvisi.some((x) => /Contrabbassi: a single stand/.test(x)), "avviso sulla sezione con un solo leggio");
+    /* contrabbassi di una sola postazione: nessuna zona (e nessun avviso falso: la prima postazione ha già il suo DPA) */
+    ok(!a.elementi.some((x) => x.tipo === "miczone" && /Contrabbassi/.test(x.etichetta)), "contrabbassi: una postazione, nessuna zona");
+    ok(!a.avvisi.some((x) => /single stand/.test(x)), "nessun avviso falso sulla sezione con un solo leggio");
     ok(!stand(c, "vlnpost").some((q) => q.x.ownMic === false), "uno per esecutore: nessuna postazione affidata a una zona");
     ok(!c.elementi.some((x) => x.tipo === "miczone"), "uno per esecutore: nessuna zona");
     /* mixer: archi uno per leggio; legni uno per sezione; trombe 1, tromboni 1, corni 1-2 e 3-4; percussioni 1; arpa 1; direttore 1 */
@@ -53539,7 +53543,8 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     const sez = (re) => mix.filter((m) => re.test(m)).length;
     eq(sez(/Violin|Viola|Violoncello|Contrabbasso/), stringhe, "archi: un mixer per leggio");
     for (const nome of ["Flauti", "Oboi", "Clarinetti", "Fagotti", "Trombe", "Tromboni", "Percussioni", "Arpa", "Direttore"]) eq(sez(new RegExp(nome)), 1, "un mixer: " + nome);
-    eq(sez(/Corni/), 2, "tre corni = due gruppi (1-2 e 3-4)");
+    eq(sez(/Corn/), 2, "tre corni = due mixer");
+    ok(mix.includes("PM Corni 1-2") && mix.includes("PM Corno 3"), "il secondo mixer porta il numero vero: «Corno 3», non «Corni 3-4»");
     eq(mix.length, stringhe + 9 + 2, "totale");
     /* ogni mixer sta vicino alla sua postazione (C14): nessun errore e nessuna nota dal controllo */
     eq(a.controllo.errori, 0); eq(a.controllo.note, 0, "mixer vicini alla postazione: nessuna nota C14");
@@ -53555,16 +53560,32 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     const ms = es.map((e) => e._ms).sort((a, b) => a - b), p95 = ms[Math.floor(ms.length * 0.95) - 1];
     ok(p95 <= 300, "p95 " + p95.toFixed(1) + " ms (massimo " + ms[ms.length - 1].toFixed(1) + ")");
   });
+  t("MCP · compositore · direttore su un ventaglio asimmetrico (violini I 2 + violini II 2): ruotato verso l'insieme (~ −55°), non fisso a 0", () => {
+    const es = compone([{ tipo: "archi", palco: { w: 2000, d: 2000 }, organico: { ...archi(2, 2, 0, 0, 0), direttore: true }, risposte: { ascolti: "nessuno" } }]); if (!es) return;
+    const dir = es[0].elementi.find((x) => x.tipo === "direttore");
+    ok(dir && norm(dir.rot) >= norm(-60) && norm(dir.rot) <= norm(-50), "direttore rot " + (dir && dir.rot));
+    eq(es[0].elementi.find((x) => x.tipo === "podio").rot, dir.rot, "podio e direttore guardano nello stesso verso");
+  });
+  t("MCP · compositore · i mixer stanno DAVANTI al musicista (dalla parte del direttore): più vicini al podio della loro postazione", () => {
+    const es = compone([{ tipo: "orchestra", palco: { w: 3000, d: 3000 }, preset: "ridotta", risposte: { ascolti: "mixer_per_postazione" } }]); if (!es) return;
+    const els = es[0].elementi, pod = els.find((x) => x.tipo === "podio");
+    let n = 0;
+    els.filter((x) => x.tipo === "hearback" && /^PM (Violino|Viola|Violoncello|Contrabbasso)/.test(x.etichetta)).forEach((m) => {
+      const p = els.find((x) => x.etichetta === m.etichetta.slice(3) && ["vlnpost", "violapost", "violoncello", "contrabbasso"].includes(x.tipo)); ok(p, "postazione di " + m.etichetta);
+      ok(Math.hypot(m.x - pod.x, m.y - pod.y) < Math.hypot(p.x - pod.x, p.y - pod.y), m.etichetta + ": il mixer è dietro la postazione"); n++;
+    });
+    ok(n >= 8, "controllate " + n + " postazioni");
+  });
   t("MCP · compositore · richieste non valide, domande e assunzioni", () => {
     const es = compone([
       { tipo: "banda", palco: PICCOLO }, { tipo: "archi", palco: { w: 5, d: 5 } }, { tipo: "archi", organico: { archi: { v1: 99 } } }, { tipo: "archi", organico: { archi: { xx: 1 } } },
-      { tipo: "orchestra" }, { tipo: "orchestra", preset: "camera", risposte: { ascolti: "nessuno" } }, { tipo: "quartetto_archi", organico: { archi: { v1: 3 } } },
+      { tipo: "orchestra" }, { tipo: "orchestra", palco: { w: 2400, d: 2200 }, preset: "camera", risposte: { ascolti: "nessuno" } }, { tipo: "quartetto_archi", organico: { archi: { v1: 3 } } },
       { tipo: "archi", preset: "ridotta", organico: { arpa: 1 } }, { tipo: "orchestra", organico: { pianoforte: "digitale" } }, { tipo: "orchestra", preset: "nonesiste" },
     ]);
     if (!es) return;
     ok(!es[0].ok && !es[1].ok && !es[2].ok && !es[3].ok, "tipo, palco, numeri e sezioni sconosciute rifiutati");
     ok(es[4].ok && es[4].provvisoria && es[4].domande.some((d) => d.id === "organico" && d.bloccante) && es[4].domande.some((d) => d.id === "ascolti" && d.bloccante), "senza organico né ascolti: bozza provvisoria con le due domande bloccanti");
-    ok(es[5].ok && !es[5].provvisoria && es[5].domande.length === 0, "con organico (preset) e ascolti dati: niente domande");
+    ok(es[5].ok && !es[5].provvisoria && es[5].domande.every((d) => !d.bloccante), "con organico (preset) e ascolti dati: nessuna domanda bloccante");
     ok(es[5].assunzioni.some((a) => a.id === "microfoni") && es[5].assunzioni.some((a) => a.id === "direttore"), "le assunzioni sono dichiarate");
     ok(es[6].ok && es[6].avvisi.some((a) => /always 1 \+ 1 \+ 1 \+ 1/.test(a)), "il quartetto resta quartetto e lo dice");
     ok(es[7].ok && es[7].avvisi.some((a) => /places only strings/.test(a)) && !es[7].elementi.some((x) => x.tipo === "arpa"), "tipo archi non posa arpa e fiati, e lo dice");
