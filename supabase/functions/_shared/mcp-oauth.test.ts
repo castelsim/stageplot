@@ -199,12 +199,12 @@ Deno.test("token rifiutato (client_id mancante, scaduto, firma): 401 con la stes
     assertEquals(chiamate, { chiave: 0, sessione: 0, abilitato: 0 }, "nessuna chiamata a rete dopo un token rifiutato");
   }
 });
-Deno.test("token valido: tools/list mostra i 4 strumenti (O3: anche elenco e lettura); i JWT non passano mai per le RPC a chiave", async () => {
+Deno.test("token valido: tools/list mostra i 6 strumenti (O3: anche elenco e lettura); i JWT non passano mai per le RPC a chiave", async () => {
   const { deps, chiamate } = ambiente();
   const r = await gestisciMcp(post(lista, await token()), deps);
   assertEquals(r.status, 200);
   const nomi = (await leggi(r)).result.tools.map((t: { name: string }) => t.name).sort();
-  assertEquals(nomi, ["controlla_disposizione", "crea_progetto", "elenco_progetti", "leggi_progetto", "tipi_elemento"]);
+  assertEquals(nomi, ["controlla_disposizione", "crea_progetto", "elenco_progetti", "esporta_stageplot", "leggi_progetto", "tipi_elemento"]);
   assertEquals(chiamate.chiave, 0);
 });
 Deno.test("crea_progetto con token utente: passa il TOKEN alla RPC (l'account lo decide il database); il corpo non può indicare un altro account", async () => {
@@ -355,13 +355,13 @@ Deno.test("un JWT senza dipendenza utente (funzione senza OAuth) è un 401 come 
   const r = await gestisciMcp(post(lista, await token()), deps);
   assertEquals(r.status, 401);
 });
-Deno.test("la chiave spk_ resta com'era: 4 strumenti, nessuna verifica del token, nessuna chiamata di rete d'autenticazione", async () => {
+Deno.test("la chiave spk_ resta com'era: 6 strumenti, nessuna verifica del token, nessuna chiamata di rete d'autenticazione", async () => {
   const { deps, chiamate } = ambiente();
   const chiave = "spk_" + "ab12".repeat(16);
   const r = await gestisciMcp(post(lista, chiave), deps);
   assertEquals(r.status, 200);
   const nomi = (await leggi(r)).result.tools.map((t: { name: string }) => t.name).sort();
-  assertEquals(nomi, ["controlla_disposizione", "crea_progetto", "elenco_progetti", "leggi_progetto", "tipi_elemento"]);
+  assertEquals(nomi, ["controlla_disposizione", "crea_progetto", "elenco_progetti", "esporta_stageplot", "leggi_progetto", "tipi_elemento"]);
   assertEquals([chiamate.sessione, chiamate.abilitato], [0, 0]);
 });
 
