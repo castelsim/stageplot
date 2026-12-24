@@ -755,6 +755,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
 
   // ── Q3: prossimi eventi, in UNA chiamata ─────────────────────────────────────────────────────────────────────────
   const MAX_SEZIONE_EVENTO = 3000;
+  const MAX_SEZIONI_TOTALE = 9000;   // tetto complessivo sui testi di sezione di tutti gli eventi della risposta
   server.registerTool("prossimi_eventi", {
     title: "Upcoming events",
     outputSchema: SCHEMI_USCITA.prossimi_eventi,
@@ -797,6 +798,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     const oraValida = (v: unknown) => (typeof v === "string" && /^[0-2]\d:[0-5]\d$/.test(v) ? v : undefined);
     const chiave = (r.eventi.find((x) => x?.sezione && typeof x.sezione === "object")?.sezione as Record<string, unknown> | undefined)?.sezione;
     const sezioneChiesta = typeof chiave === "string" && /^[a-z_]{2,20}$/.test(chiave) ? chiave : null;
+    let usati = 0;
     const eventi = r.eventi.slice(0, 10).filter((x) => typeof x?.id === "string" && UUID.test(x.id as string)).map((x) => {
       const d = dataValida(x.data);
       const dd = x.date_discordi && typeof x.date_discordi === "object" ? compatta({ documento: dataValida((x.date_discordi as Record<string, unknown>).documento), scheda: dataValida((x.date_discordi as Record<string, unknown>).scheda) }) : undefined;
@@ -806,8 +808,10 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       const s = x.sezione as Record<string, unknown> | undefined;
       if (s && typeof s === "object") {
         let t = multi(s.testo, 20000);
-        const lungo = t.length > MAX_SEZIONE_EVENTO;
-        if (lungo) { t = t.slice(0, MAX_SEZIONE_EVENTO); const a = t.lastIndexOf("\n"); if (a > 0) t = t.slice(0, a); }
+        const tetto = Math.max(0, Math.min(MAX_SEZIONE_EVENTO, MAX_SEZIONI_TOTALE - usati));
+        const lungo = t.length > tetto;
+        if (lungo) { t = t.slice(0, tetto); const a = t.lastIndexOf("\n"); t = a > 0 ? t.slice(0, a) : (tetto < MAX_SEZIONE_EVENTO ? "" : t); }
+        usati += t.length;
         sez = compatta({
           righe: q ? numero(s.righe) : undefined,   // il numero delle righe trovate: solo con un filtro (senza, si contano da sé)
           filtro_senza_esito: s.filtro_senza_esito === true ? true : undefined, troncato: lungo ? true : undefined, completa_con: lungo ? "leggi_scheda" : undefined,

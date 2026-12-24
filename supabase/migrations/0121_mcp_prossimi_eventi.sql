@@ -63,8 +63,8 @@ declare
   v_sez text; v_q text := left(btrim(regexp_replace(coalesce(p_cerca, ''), '[[:cntrl:]]', ' ', 'g')), 60); v_tel boolean := coalesce(p_tel, false);
   v_eventi jsonb := '[]'::jsonb; v_tutti jsonb; v_in integer; v_sd integer; v_rec jsonb; r record; v_sezione jsonb; v_f jsonb; v_s record; v_o jsonb;
 begin
-  if p_dal is null or p_al is null or p_dal > p_al or p_al - p_dal > 31 then
-    return jsonb_build_object('ok', false, 'errore', 'forma_non_valida', 'elenco', jsonb_build_array('finestra: da 1 a 32 giorni'));
+  if p_dal is null or p_al is null or p_dal > p_al or p_al - p_dal > 30 then
+    return jsonb_build_object('ok', false, 'errore', 'forma_non_valida', 'elenco', jsonb_build_array('finestra: da 1 a 31 giorni'));
   end if;
   if p_sezione is not null then
     v_sez := public.sch_sezione(p_sezione);
@@ -89,12 +89,12 @@ begin
     into v_in, v_sd
     from jsonb_to_recordset(v_tutti) as x(id uuid, titolo text, agg timestamptz, ev jsonb, luogo text);
 
-  -- gli eventi nella finestra, in ordine di data e di ora (senza ora in fondo al giorno); date discordi: per l'ordine conta quella del documento
+  -- gli eventi nella finestra, in ordine di data e di ora (senza ora in fondo al giorno); date discordi: per l'ordine conta la data che cade nella finestra
   for r in
     select x.id, x.titolo, x.ev, x.luogo
       from jsonb_to_recordset(v_tutti) as x(id uuid, titolo text, agg timestamptz, ev jsonb, luogo text)
      where public.ev_in_finestra(x.ev, p_dal, p_al)
-     order by coalesce((x.ev ->> 'data')::date, (x.ev #>> '{date_discordi,documento}')::date), coalesce(x.ev ->> 'ora', '99:99'), x.id
+     order by coalesce((x.ev ->> 'data')::date, (select min(d) from unnest(array[(x.ev #>> '{date_discordi,documento}')::date, (x.ev #>> '{date_discordi,scheda}')::date]) d where d between p_dal and p_al)), coalesce(x.ev ->> 'ora', '99:99'), x.id
      limit 10
   loop
     v_sezione := null;

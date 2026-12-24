@@ -287,3 +287,23 @@ Deno.test("Q3 tetto: anche se il database mandasse più di 10 eventi, la rispost
   assertEquals(r.d.eventi.length, 10);
   assertEquals(r.d.altri, 3);
 });
+
+Deno.test("Q3 tetto COMPLESSIVO sulle sezioni: 10 eventi con 3000 caratteri l'uno restano ≤ 9000 in tutto, con troncato; il contatore non passa da una chiamata all'altra", async () => {
+  const riga = (i: number) => `| Viola ${i} | Nome inventato ${i} | |`;
+  const org = "| Ruolo | Nome | Note |\n|---|---|---|\n" + Array.from({ length: 200 }, (_, i) => riga(i + 1)).join("\n");
+  const id = (n: number) => `5d0c0000-0000-4000-8000-0000000002${String(n).padStart(2, "0")}`;
+  const eventi = Array.from({ length: 10 }, (_, i) => ({
+    id: id(i + 1), titolo: `Prova ${i + 1}`, data: "2026-12-27", ora: "18:00",
+    sezione: { sezione: "organico", nome: "Organico", versione: 1, righe: 200, testo: org },
+  }));
+  const amb = ambiente({ ok: true, altri: 0, senza_data: { totale: 0, recenti: [] }, eventi });
+  for (let giro = 0; giro < 2; giro++) {
+    const r = await usa(amb.deps, { sezione: "organico" });
+    const somma = r.d.eventi.reduce((n: number, e: { sezione?: { dati_utente: { testo: string } } }) => n + (e.sezione?.dati_utente.testo.length ?? 0), 0);
+    assert(somma <= 9000, "somma dei testi di sezione: " + somma);
+    assert(r.d.eventi.every((e: { sezione?: { troncato?: boolean } }) => e.sezione?.troncato === true), "tutti troncati, anche quelli senza più spazio");
+    assertEquals(r.d.eventi[0].sezione.dati_utente.testo.length > 2000, true, "il primo ha il suo spazio");
+    assertEquals(r.d.eventi[9].sezione.dati_utente.testo, "", "l'ultimo è oltre il tetto complessivo: vuoto, con troncato e completa_con");
+    assertEquals(r.d.eventi[9].sezione.completa_con, "leggi_scheda");
+  }
+});
