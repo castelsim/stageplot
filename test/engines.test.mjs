@@ -7488,7 +7488,7 @@ t("anteprima dei progetti: frecce grandi ai lati, «3 di 16», tasti ovunque, l'
 t("Duplica apre la copia nell'editor", () => {
   const f = appjs.slice(appjs.indexOf("function dupProject(id,"), appjs.indexOf("function renameProject(id){"));
   ok(/\.insert\(\{[^}]*\}\)\.select\("id"\)\.single\(\)/.test(f), "l'inserimento restituisce l'id della copia");
-  ok(/if\(nuovo && \/\^\[0-9a-f-\]\{36\}\$\/i\.test\(String\(nuovo\)\)\) openProject\(nuovo\);/.test(f), "e la copia si apre con la strada di «Apri»");
+  ok(/valido=!!nuovo && \/\^\[0-9a-f-\]\{36\}\$\/i\.test\(String\(nuovo\)\)/.test(f) && /if\(valido\) openProject\(nuovo\);/.test(f), "e la copia si apre con la strada di «Apri» (dopo la copia della scheda, S3 24/12)");
 });
 t("anteprima grande: eliminato un progetto, si passa al successivo", () => {
   ok(/if\(cls==="cloudDel"\)\{\s*var ids=cloudProjects\.map\(function\(p\)\{ return p\.id; \}\), k=ids\.indexOf\(id\);\s*ov\.__dopo = ids\[k\+1\] \|\| ids\[k-1\] \|\| null;/.test(appjs), "Elimina non chiude: ricorda il successivo (o il precedente se era l'ultimo)");
@@ -28954,6 +28954,11 @@ t("uscita: ogni chiave che l'app scrive nel browser è classificata (cancella o 
   const orfane = [...scritte].filter((s) => { const [area, k] = s.split(":");
     return !(area === "local" ? tieniL[k] : tieniS[k]) && !A.uscitaChiaveDaCancellare(k, area); });
   eq(orfane, [], "chiavi scritte dall'app ma assenti dalla tabella dell'uscita");
+  /* chiavi DINAMICHE (setItem(funzione(...), …)): si prova la funzione con un id finto e la chiave risultante deve essere classificata per prefisso */
+  const dinamiche = [...src.matchAll(/(local|session)Storage\.setItem\(\s*([A-Za-z_$][\w$]*)\(/g)];
+  ok(dinamiche.some((m) => m[2] === "schedaCopiaChiave"), "l'inventario vede la chiave dinamica della scheda");
+  dinamiche.forEach((m) => { const f = A[m[2]]; ok(typeof f === "function", m[2] + " è una funzione dell'app");
+    const k = f("id-finto-1"); ok((m[1] === "local" ? tieniL[k] : tieniS[k]) || A.uscitaChiaveDaCancellare(k, m[1]), "chiave dinamica non classificata: " + k); });
   ok(scritte.size >= 15, "l'inventario trova le chiavi (" + scritte.size + ")");
   /* le chiavi scritte con una costante */
   ["stageplot_v1", "stageplot_v1_cloudid", "stageplot_v1_cloudrev", "stageplot_v1_venue", "stageplot_v1_venue.abc_123", "stageplot_versions",
@@ -52907,6 +52912,322 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
       eq({ persone: k.persone, sedie: k.sedie, sgabelli: k.sgabelli, leggii: k.leggii, leggio_direttore: k.leggio_direttore }, { persone, sedie, sgabelli, leggii: L.leggii, leggio_direttore: L.direttore }, n + ": conti del connettore e dell'app");
     });
     eq(esiti[0].conti.persone, 9 + 6 + 4, "9 archi + 6 doppie in più + 4 voci");
+  });
+}
+
+/* ===== S3 (24/12/2026) — pannello «Scheda evento» nell'app ===== */
+{
+  const MD = (x) => A.schedaMdHtml(x);
+  const ID = "11111111-1111-1111-1111-111111111111";
+  t("S3 scheda · Markdown: tabella vera, intestazione, «da chiarire» in evidenza, numeri interi", () => {
+    const h = MD("| Ora | Cosa | Chi |\n|---|---|---|\n| 18:00 | Soundcheck | Band · 333 1234567 |\n| da chiarire | Cena | |");
+    ok(h.includes("<table>") && h.includes("<thead><tr><th>Ora</th><th>Cosa</th><th>Chi</th></tr></thead>"), "intestazione: " + h);
+    ok(h.includes("<td>18:00</td>") && h.includes("333 1234567"), "numero di telefono intero nel pannello (è il proprietario)");
+    ok(h.includes('<mark class="sc-dc">da chiarire</mark>'), "«da chiarire» in evidenza");
+    ok(MD("| a | b |\n| c | d |").includes("<tbody>") && !MD("| a | b |\n| c | d |").includes("<thead>"), "senza riga di separatori: nessuna intestazione");
+    ok(MD("| a \\| b | c |\n|--|--|").includes("a | b"), "barra scritta \\| = barra dentro la cella");
+  });
+  t("S3 scheda · Markdown: il testo è un DATO — nessun HTML, link, immagine o script passa", () => {
+    const h = MD('<script>alert(1)</script>\n[x](javascript:alert(1)) ![i](http://e/x.png) <img src=x onerror=alert(1)>\n| <b>a</b> | "q" |\n|--|--|\n| <i>x</i> | y |');
+    ok(!/<script|<img|<b>a|<i>x/.test(h), "HTML grezzo nell'uscita: " + h);
+    ok(h.includes("&lt;script&gt;") && h.includes("&lt;img"), "escape dei tag");
+    const tag = [...h.matchAll(/<\/?([a-z0-9]+)([^>]*)>/g)];
+    ok(tag.every((m) => ["table", "thead", "tbody", "tr", "th", "td", "ul", "li", "b", "mark", "p", "br", "h5", "div"].includes(m[1])), "solo tag della lista ammessa: " + tag.map((m) => m[1]));
+    ok(tag.every((m) => m[2] === "" || m[2] === ' class="sc-tab"' || m[2] === ' class="sc-dc"'), "nessun attributo oltre alla classe: " + tag.map((m) => m[2]));
+  });
+  t("S3 scheda · Markdown: elenchi con riga che continua, titoletti, paragrafi, grassetto, testo vuoto", () => {
+    const h = MD("# Camerini\n- uno **grande**\n  e pulito\n- due\n\nUna riga\nseconda riga");
+    ok(h.includes("<h5>Camerini</h5>") && h.includes("<ul><li>uno <b>grande</b><br>e pulito</li><li>due</li></ul>") && h.includes("<p>Una riga<br>seconda riga</p>"), h);
+    eq(MD(""), "", "vuoto"); eq(MD(null), "", "null"); eq(MD("   \n \n"), "", "solo spazi");
+    ok(MD("-").includes("<p>-</p>"), "un trattino solo è testo, non un elenco");
+    ok(MD("|solo apertura").includes("<p>"), "riga che comincia con | ma non finisce con | è testo");
+  });
+  t("S3 scheda · sezioni nell'ordine della cartellina cartacea; sconosciute scartate", () => {
+    const sez = ["post_concerto", "note", "mixerini", "scaletta", "pasti", "logistica", "organico", "convocazioni", "info"].map((k) => ({ sezione: k }));
+    eq(A.schedaOrdina(sez.concat([{ sezione: "boh" }, null])).map((x) => x.sezione), ["info", "convocazioni", "organico", "logistica", "pasti", "scaletta", "mixerini", "note", "post_concerto"]);
+    eq(A.schedaOrdina(undefined), [], "senza dati");
+  });
+  t("S3 scheda · esito del salvataggio: ok / conflitto (mai sovrascrittura) / forma / rete", () => {
+    eq(A.schedaEsito({ ok: true, versione: 5, revisione: 9 }).tipo, "ok");
+    eq(A.schedaEsito({ ok: true, nessun_cambiamento: true, versione: 5 }).nessunCambiamento, true);
+    eq(A.schedaEsito({ ok: false, errore: "versione_cambiata", versione_attuale: 7, testo_attuale: "•••• 4567" }), { tipo: "conflitto", versioneAttuale: 7 }, "il testo oscurato del conflitto NON viene portato nell'esito");
+    eq(A.schedaEsito({ ok: false, errore: "forma_non_valida", elenco: ["tabella: colonne"] }).elenco, ["tabella: colonne"]);
+    eq(A.schedaEsito(null).tipo, "rete"); eq(A.schedaEsito({ ok: false, errore: "non_autenticato" }).tipo, "accedi");
+    eq(A.schedaEsito({ ok: false, errore: "qualcosa" }), { tipo: "errore", codice: "qualcosa" });
+  });
+  t("S3 scheda · scelta dopo il conflitto: «tieni il mio» rimanda il mio sulla versione attuale; «prendi il nuovo» butta la bozza", () => {
+    const fresca = { testo: "nuovo testo", versione: 8 };
+    eq(A.schedaConflittoScelta("tieni", "mio testo", fresca), { testo: "mio testo", versione: 8, salva: true });
+    eq(A.schedaConflittoScelta("prendi", "mio testo", fresca), { testo: "nuovo testo", versione: 8, salva: false });
+  });
+  t("S3 scheda · sola lettura: fuori rete sempre; progetto bloccato scrivibile (decisione di Simone 24/12) finché l'interruttore è acceso", () => {
+    eq(A.SCHEDA_SCRIVIBILE_SE_BLOCCATO, true, "interruttore di serie");
+    eq(A.schedaSolaLettura(true, true), false, "bloccato ma online: la scheda si scrive");
+    eq(A.schedaSolaLettura(true, true, false), true, "interruttore spento: bloccato = sola lettura");
+    eq(A.schedaSolaLettura(false, true, false), false, "non bloccato: si scrive");
+    eq(A.schedaSolaLettura(false, false), true, "fuori rete: sola lettura");
+  });
+  t("S3 scheda · «I tuoi progetti»: data, ora e luogo arrivano dal server (regola 0119/0121) e si mostrano così come sono, senza ricalcolarli", () => {
+    eq(A.schedaEventoRiga({ evSrv: { data: "2026-06-06", ora: "21:00", luogo: "Sala Due" }, ev0: "2026-01-01" }), { data: "2026-06-06", discordi: null, luogo: "Sala Due", ora: "21:00" }, "vale il server, non la prima alternativa (ev0)");
+    eq(A.schedaEventoRiga({ evSrv: { date_discordi: { documento: "2026-12-27", scheda: "2026-12-28" }, luogo: "Teatro" }, ev0: "2026-12-27" }),
+      { data: "", discordi: { documento: "2026-12-27", scheda: "2026-12-28" }, luogo: "Teatro", ora: "" }, "discordi come arrivano: mai scegliere");
+    eq(A.schedaEventoRiga({ evSrv: {}, ev0: "2026-01-01" }).data, "", "il server ha risposto e non c'è data: la prima alternativa non si spaccia per data");
+    eq(A.schedaEventoRiga({ evSrv: { data: "2026-02-30" } }).data, "", "data non vera = nessuna");
+    eq(A.schedaEventoRiga({ ev0: "2026-12-27" }), { data: "2026-12-27", discordi: null, luogo: "", ora: "" }, "senza risposta del server: data del documento come prima");
+    eq(A.schedaEventoRiga(null).data, "", "nessun progetto");
+    eq(A.progettoDataEvento({ evSrv: { data: "2026-06-06" }, ev0: "2026-01-01" }), "2026-06-06", "per i filtri vale il server");
+    eq(A.progettoDataEvento({ evSrv: { date_discordi: { documento: "2026-12-27", scheda: "2026-12-28" } } }), "2026-12-27", "discordi: per i filtri la data del documento");
+    eq(A.progettoDataEvento({ evSrv: {}, ev0: "2026-01-01" }), "", "server senza data: nessuna");
+    eq(A.progettoDataEvento({ ev0: "2026-12-27" }), "2026-12-27", "senza server: il documento");
+  });
+  t("S3 scheda · la risposta del server si applica alle righe: chi non c'è nell'elenco resta senza data (non si ripiega sulla prima alternativa)", () => {
+    const ps = [{ id: "a", ev0: "2026-01-01" }, { id: "b", ev0: "2026-02-02" }];
+    eq(A.schedaEventiApplica(ps, [{ id: "a", data: "2026-06-06", luogo: "Sala Due" }]), true, "cambia");
+    eq(ps[0].evSrv, { id: "a", data: "2026-06-06", luogo: "Sala Due" }); eq(ps[1].evSrv, {}, "b: il server ha risposto, nessun evento");
+    eq(A.progettoDataEvento(ps[1]), "", "b non prende ev0"); eq(A.schedaEventiApplica(ps, [{ id: "a", data: "2026-06-06", luogo: "Sala Due" }]), false, "stessa risposta: niente da ridisegnare");
+  });
+  t("S3 scheda · scheda_eventi_miei: la 0122 usa ev_evento e il luogo della 0121 (PRIMA il documento, alternativa ATTIVA), mai variants[0]", () => {
+    const sql = readFileSync(join(root, "supabase/migrations/0122_scheda_pannello_app.sql"), "utf8");
+    const f = /create or replace function public\.scheda_eventi_miei\(\)[\s\S]*?end \$\$;/.exec(sql)[0];
+    ok(/public\.ev_evento\(p\.data, i\.testo\)/.test(f), "data e ora = ev_evento(documento, Info)");
+    const luogo = "coalesce(nullif(public.sch_t(public.ev_stato_attivo(p.data) -> 'luogo', 120), ''),";
+    const m121 = readFileSync(join(root, "supabase/migrations/0121_mcp_prossimi_eventi.sql"), "utf8");
+    ok(f.includes(luogo) && m121.includes(luogo), "luogo: prima il documento (alternativa attiva), come la 0121");
+    const rx = "(regexp_match(i.testo, '^[ \\t]*Luogo[ \\t]*:[ \\t]*(.+?)[ \\t]*$', 'ni'))[1])";
+    ok(f.includes(rx) && m121.includes(rx.replace(/i\.testo/, "i.testo")), "poi la riga «Luogo:» della scheda, stessa espressione");
+    ok(!/variants/.test(f), "mai la prima alternativa");
+    ok(/'date_discordi', x\.ev -> 'date_discordi'/.test(f), "date discordi consegnate così come sono");
+  });
+  t("S3 scheda · sezione «vuota» = solo il modello a tabella o nulla", () => {
+    ok(A.schedaVuota("") && A.schedaVuota("| N° | Titolo |\n|---|---|") && !A.schedaVuota("| N° | Titolo |\n|---|---|\n| 1 | Brano |") && !A.schedaVuota("Evento: X"));
+  });
+  t("S3 scheda · la copia fuori rete si cancella all'uscita dall'account (chiave con prefisso stageplot_v1_)", () => {
+    ok(A.uscitaChiaveDaCancellare(A.schedaCopiaChiave("abc"), "local"), A.schedaCopiaChiave("abc"));
+  });
+  t("S3 scheda · origine nella cronologia: app / chiave / app collegata col suo nome", () => {
+    eq(A.schedaOrigine({ fonte: "app" }, {}), "app"); eq(A.schedaOrigine({ fonte: "chiave" }, {}), "chiave personale");
+    eq(A.schedaOrigine({ fonte: "mcp", client: "c1" }, { c1: "Claude" }), "Claude"); eq(A.schedaOrigine({ fonte: "mcp", client: "zz" }, {}), "app collegata");
+  });
+
+  /* il flusso del pannello, con RPC finte (il DOM del sandbox ingoia tutto: si prova lo stato) */
+  function bancoScheda(opz = {}) {
+    const chiamate = [], mem = {};
+    const db = { sezioni: [["info", 3, "Data: 27/12/2026"], ["note", 1, ""], ["convocazioni", 2, "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 18:00 | Prova | | | |"]].map(([sezione, versione, testo]) => ({ sezione, nome: sezione, versione, testo })), rev: 4 };
+    const rpc = (fn, args, cb) => {
+      chiamate.push([fn, args]);
+      if (opz.rete === false) { cb(null, "rete"); return; }
+      if (opz.errore) { cb(null, opz.errore); return; }
+      const r = (opz.risposte && opz.risposte[fn]) ? opz.risposte[fn](args, db) : null;
+      if (r) { cb(r, null); return; }
+      if (fn === "scheda_leggi") {
+        const l = args.p_sezione ? db.sezioni.filter((x) => x.sezione === args.p_sezione) : db.sezioni;
+        cb({ ok: true, progetto: "Prova", revisione: db.rev, sezioni: JSON.parse(JSON.stringify(l)) }, null); return;
+      }
+      if (fn === "scheda_aggiorna") {
+        const z = db.sezioni.filter((x) => x.sezione === args.p_sezione)[0];
+        if (z.versione !== args.p_versione) { cb({ ok: false, errore: "versione_cambiata", versione_attuale: z.versione, testo_attuale: "(oscurato)" }, null); return; }
+        z.testo = args.p_testo; z.versione++; db.rev++; cb({ ok: true, versione: z.versione, revisione: db.rev }, null); return;
+      }
+      if (fn === "scheda_cronologia") { cb({ ok: true, revisioni: [{ revisione: 4, quando_roma: "24/12/2026 10:00", fonte: "app", tipo: "scrittura" }, { revisione: 3, quando_roma: "24/12/2026 09:00", fonte: "mcp", client: "c1", tipo: "nota" }] }, null); return; }
+      if (fn === "scheda_ripristina") { cb({ ok: true, revisione: db.rev + 1, ripristinate_a: args.p_revisione }, null); return; }
+      cb(null, "rete");
+    };
+    const vecchi = { cloud: A.__cloud, ls: A.localStorage, locked: A.__projLocked, regola: A.SCHEDA_SCRIVIBILE_SE_BLOCCATO, SC: A.SC };
+    A.__cloud = { currentId: () => ID, user: () => ({ id: "u1", email: "x@y.z" }), currentRev: () => null, setCurrentId() {}, scheda: { rpc }, agente: { appCollegate: (cb) => cb([{ id: "c1", nome: "Claude" }]) } };
+    A.localStorage = { get length() { return Object.keys(mem).length; }, key: (i) => Object.keys(mem)[i] ?? null, getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
+    A.__projLocked = !!opz.bloccato;
+    if (opz.regola !== undefined) A.SCHEDA_SCRIVIBILE_SE_BLOCCATO = opz.regola;
+    A.SC = null;
+    if (opz.copia) mem[A.schedaCopiaChiave(ID)] = JSON.stringify(opz.copia);
+    return { chiamate, mem, db, fine() { A.SC = null; A.__cloud = vecchi.cloud; A.localStorage = vecchi.ls; A.__projLocked = vecchi.locked; A.SCHEDA_SCRIVIBILE_SE_BLOCCATO = vecchi.regola; A.SC = vecchi.SC; } };
+  }
+  const salvaCalls = (b) => b.chiamate.filter((c) => c[0] === "scheda_aggiorna");
+  t("S3 pannello · apre, legge le sezioni in ordine e tiene la copia fuori rete", () => {
+    const b = bancoScheda(); try {
+      A.schedaApri();
+      eq(A.SC.sezioni.map((x) => x.sezione), ["info", "convocazioni", "note"]); eq(A.SC.rev, 4); eq(A.SC.offline, false);
+      const c = JSON.parse(b.mem[A.schedaCopiaChiave(ID)]); eq(c.sezioni.length, 3, "copia di lettura salvata"); eq(c.uid, "u1");
+    } finally { b.fine(); }
+  });
+  t("S3 pannello · salva passando la versione letta; ok → si rilegge e si torna alla lista", () => {
+    const b = bancoScheda(); try {
+      A.schedaApri(); A.schedaModifica("info"); eq(A.SC.vista, "modifica"); eq(A.SC.base, 3);
+      A.SC.bozza = "Data: 28/12/2026"; A.schedaSalva();
+      const c = salvaCalls(b); eq(c.length, 1); eq(c[0][1], { p_id: ID, p_sezione: "info", p_testo: "Data: 28/12/2026", p_versione: 3 });
+      eq(A.SC.vista, "lista"); eq(A.SC.sezioni.filter((x) => x.sezione === "info")[0].versione, 4); eq(A.SC.salvando, false);
+    } finally { b.fine(); }
+  });
+  t("S3 pannello · versione cambiata: NESSUNA sovrascrittura; «tieni il mio» e «prendi il nuovo» funzionano", () => {
+    const b = bancoScheda(); try {
+      A.schedaApri(); A.schedaModifica("info"); A.SC.bozza = "mio";
+      b.db.sezioni[0].versione = 6; b.db.sezioni[0].testo = "scritto da altri";   /* qualcun altro ha scritto nel frattempo */
+      A.schedaSalva();
+      eq(salvaCalls(b).length, 1, "una sola chiamata di scrittura: nessun secondo tentativo da solo");
+      eq(b.db.sezioni[0].testo, "scritto da altri", "il testo di altri è intatto");
+      ok(A.SC.conflitto && A.SC.conflitto.testo === "scritto da altri" && A.SC.conflitto.versione === 6, "conflitto con il testo RILETTO per intero");
+      A.schedaSalva(); eq(salvaCalls(b).length, 1, "con un conflitto aperto «Salva» non fa nulla");
+      A.schedaConflitto("tieni");
+      eq(salvaCalls(b).length, 2); eq(salvaCalls(b)[1][1].p_versione, 6, "il mio testo riparte dalla versione attuale"); eq(b.db.sezioni[0].testo, "mio");
+      /* e l'altra via */
+      const nota = b.db.sezioni.filter((x) => x.sezione === "note")[0];
+      A.schedaModifica("note"); A.SC.bozza = "altro mio"; nota.versione = 9; nota.testo = "loro"; A.schedaSalva();
+      A.schedaConflitto("prendi");
+      eq(salvaCalls(b).length, 3, "«prendi il nuovo» non scrive"); eq(nota.testo, "loro"); eq(A.SC.vista, "lista"); eq(A.SC.sezioni.filter((x) => x.sezione === "note")[0].testo, "loro");
+    } finally { b.fine(); }
+  });
+  t("S3 pannello · errore di forma: si mostra, la bozza resta, nessuna perdita", () => {
+    const b = bancoScheda({ risposte: { scheda_aggiorna: () => ({ ok: false, errore: "forma_non_valida", elenco: ["scaletta: servono 4 colonne"] }) } }); try {
+      A.schedaApri(); A.schedaModifica("convocazioni"); A.SC.bozza = "| a |"; A.schedaSalva();
+      eq(A.SC.vista, "modifica"); eq(A.SC.bozza, "| a |"); ok(/servono 4 colonne/.test(A.SC.msg.testo), "messaggio del server"); eq(A.SC.salvando, false);
+    } finally { b.fine(); }
+  });
+  t("S3 pannello · fuori rete: copia di sola lettura dell'ultima scheda; modificare e salvare non chiamano la rete", () => {
+    const copia = { uid: "u1", t: 1766000000000, titolo: "Prova", rev: 4, sezioni: [{ sezione: "info", nome: "Info evento", versione: 3, testo: "Data: 27/12/2026" }] };
+    const b = bancoScheda({ rete: false, copia }); try {
+      A.schedaApri(); eq(A.SC.offline, true); eq(A.SC.sezioni.length, 1); eq(A.schedaSola(), true);
+      A.schedaModifica("info"); eq(A.SC.vista, "lista", "non si entra in modifica fuori rete");
+      A.SC.sel = "info"; A.SC.bozza = "x"; A.SC.vista = "modifica"; A.schedaSalva(); eq(salvaCalls(b).length, 0, "nessuna scrittura fuori rete");
+    } finally { b.fine(); }
+  });
+  t("S3 pannello · fuori rete senza copia, o copia di un altro account: errore chiaro, niente dati altrui", () => {
+    const b = bancoScheda({ rete: false }); try { A.schedaApri(); eq(A.SC.sezioni.length, 0); ok(A.SC.msg && A.SC.msg.riprova, "messaggio con «Riprova»"); } finally { b.fine(); }
+    const b2 = bancoScheda({ rete: false, copia: { uid: "ALTRO", t: 1, rev: 1, sezioni: [{ sezione: "info", versione: 1, testo: "segreto" }] } }); try { A.schedaApri(); eq(A.SC.sezioni.length, 0, "copia di un altro account mai mostrata"); } finally { b2.fine(); }
+  });
+  t("S3 pannello · progetto bloccato: scrivibile (decisione di Simone); con l'interruttore spento diventa sola lettura e non scrive", () => {
+    const b = bancoScheda({ bloccato: true }); try { A.schedaApri(); eq(A.schedaSola(), false); A.schedaModifica("info"); eq(A.SC.vista, "modifica"); } finally { b.fine(); }
+    const b2 = bancoScheda({ bloccato: true, regola: false }); try {
+      A.schedaApri(); eq(A.schedaSola(), true); A.schedaModifica("info"); eq(A.SC.vista, "lista", "bloccato + interruttore spento: nessuna modifica");
+      A.SC.sel = "info"; A.SC.bozza = "x"; A.SC.vista = "modifica"; A.schedaSalva(); eq(salvaCalls(b2).length, 0, "nessuna scrittura");
+      A.schedaRipristina(2); eq(b2.chiamate.filter((c) => c[0] === "scheda_ripristina").length, 0, "nemmeno il ripristino");
+    } finally { b2.fine(); }
+  });
+  t("S3 pannello · cronologia: origine con il nome del client; «Ripristina» chiede la revisione e la sezione, poi rilegge", () => {
+    const b = bancoScheda(); try {
+      A.schedaApri(); A.schedaCronologia("info"); eq(A.SC.vista, "cron"); eq(A.SC.cron.length, 2); eq(A.SC.nomiClient, { c1: "Claude" });
+      A.schedaRipristina(3);
+      const r = b.chiamate.filter((c) => c[0] === "scheda_ripristina"); eq(r.length, 1); eq(r[0][1], { p_id: ID, p_revisione: 3, p_sezione: "info" });
+      eq(A.SC.vista, "lista");
+    } finally { b.fine(); }
+  });
+  t("S3 pannello · scartare: con modifiche chiede, senza modifiche chiude; la bozza non si perde senza chiedere", () => {
+    const b = bancoScheda(); try {
+      A.schedaApri(); A.schedaModifica("info"); A.SC.bozza = "cambiato"; A.schedaChiudi(false); ok(A.SC && A.SC.chiedi === "scarta-chiudi", "chiede prima di chiudere");
+      A.SC.chiedi = null; A.SC.bozza = A.schedaTestoSez("info"); A.schedaChiudi(false); eq(A.SC, null, "senza modifiche chiude");
+    } finally { b.fine(); }
+  });
+  /* --- 24/12 v2: lista a riga unica, editor a righe per le tabelle, focus al titolo --- */
+  const TAB = {
+    convocazioni: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 14:00 | Arrivo e scarico | Service | Ingresso artisti | da chiarire |\n| 16:00 | Soundcheck | Band e orchestra a leggio | Palco | |",
+    organico: "| Ruolo | Nome | Note |\n|---|---|---|\n| Voce | Anna Esempio | |\n| Tastiera | Luca Prova | da chiarire |",
+    scaletta: "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | Brano uno | Anna | |\n| 2 | Brano due | Luca | bis |",
+    mixerini: "| Musicista | Canali | Nomi |\n|---|---|---|\n| Voce | 1 | Voce solista |\n| Batteria | 2 | Batteria sola |",
+  };
+  t("S3 righe · markdown → righe → markdown non cambia niente (le quattro tabelle, anche con testo prima e dopo)", () => {
+    for (const [k, md] of Object.entries(TAB)) {
+      const m = A.schedaTabellaModello(md, A.SCHEDA_COLONNE[k]);
+      eq(A.schedaModelloMd(m), md, k + ": identico"); ok(m.rows.length === 2 && m.trovata, k + ": due righe");
+      const lungo = "Nota iniziale\n\n" + md + "\n\n- punto dopo\n";
+      eq(A.schedaModelloMd(A.schedaTabellaModello(lungo, A.SCHEDA_COLONNE[k])), lungo, k + ": prima e dopo restano com'erano");
+    }
+    eq(A.schedaTabellaModello(TAB.convocazioni, A.SCHEDA_COLONNE.convocazioni).rows[1], ["16:00", "Soundcheck", "Band e orchestra a leggio", "Palco", ""], "cella vuota = stringa vuota");
+  });
+  t("S3 righe · modifica: aggiungi (N° successivo), elimina, sposta su/giù; il barra «|» in una cella non rompe la tabella", () => {
+    const m0 = A.schedaTabellaModello(TAB.scaletta, A.SCHEDA_COLONNE.scaletta);
+    const m1 = A.schedaRigaAggiungi(m0); eq(m1.rows.length, 3); eq(m1.rows[2], ["3", "", "", ""], "N° = ultimo + 1"); eq(m0.rows.length, 2, "il modello vecchio non cambia");
+    eq(A.schedaRigaElimina(m1, 0).rows.map((r) => r[1]), ["Brano due", ""]);
+    eq(A.schedaRigaSposta(m0, 1, -1).rows.map((r) => r[1]), ["Brano due", "Brano uno"]); eq(A.schedaRigaSposta(m0, 0, -1).rows.map((r) => r[1]), ["Brano uno", "Brano due"], "oltre il bordo non fa niente");
+    eq(A.schedaRigaSposta(m0, 0, 1).rows.map((r) => r[1]), ["Brano due", "Brano uno"]);
+    const m2 = A.schedaModelloCopia(m0); m2.rows[0][1] = "A | B"; const md = A.schedaModelloMd(m2);
+    ok(/\| A \\\| B \|/.test(md), "il | è protetto"); eq(A.schedaTabellaModello(md, A.SCHEDA_COLONNE.scaletta).rows[0][1], "A | B", "e si rilegge uguale");
+    const vuoto = A.schedaTabellaModello("", A.SCHEDA_COLONNE.convocazioni); eq(vuoto.rows.length, 0); eq(A.schedaModelloMd(vuoto), "", "nessuna riga e nessuna tabella: sezione vuota");
+    eq(A.schedaModelloMd(A.schedaRigaAggiungi(vuoto)).split("\n")[1], "|---|---|---|---|---|", "con una riga nasce intestazione e separatore");
+  });
+  t("S3 righe · il pannello: tabelle in editor a righe, testo libero in area normale; salva il markdown a colonne fisse con la versione letta", () => {
+    const b = bancoScheda(); try {
+      A.schedaApri(); A.schedaModifica("convocazioni"); eq(A.SC.tab, "righe"); ok(A.SC.mod && A.SC.mod.rows.length === 1);
+      A.SC.mod = A.schedaRigaAggiungi(A.SC.mod); A.SC.mod.rows[1][0] = "19:00"; A.SC.mod.rows[1][1] = "Cena"; A.SC.bozza = A.schedaModelloMd(A.SC.mod); A.schedaSalva();
+      const c = salvaCalls(b); eq(c.length, 1); eq(c[0][1].p_versione, 2);
+      eq(c[0][1].p_testo, "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 18:00 | Prova | | | |\n| 19:00 | Cena | | | |");
+      A.schedaModifica("info"); eq(A.SC.mod, null, "Info è testo libero"); eq(A.SC.tab, "testo");
+    } finally { b.fine(); }
+  });
+  t("S3 righe · interfaccia: lista senza bottoni di testo, icone con area 44 px, focus al titolo, nome intero, testo libero non monospazio", () => {
+    const tpl = leggiTemplate(), css = stylesCss;
+    const f = tpl.slice(tpl.indexOf("function schedaDisegna(){"), tpl.indexOf("function schedaModifica(sez){"));
+    const i0 = f.indexOf('else if(s.vista==="lista"){'); const lista = f.slice(i0, f.indexOf('else if(s.vista==="modifica"){', i0));
+    ok(!/schedaBtn\(/.test(lista), "nessun bottone con testo nella lista delle sezioni"); ok(/schedaIco\("mod"/.test(lista) && /schedaIco\("cron"/.test(lista), "matita e orologio dentro la sezione aperta");
+    ok(/\.sc-ib\{[^}]*width:44px;height:44px/.test(css), "area di tocco 44 px"); ok(/schedaIco\("riga-del"/.test(tpl) && /schedaIco\("riga-su"/.test(tpl) && /schedaIco\("riga-giu"/.test(tpl), "elimina, su, giù");
+    ok(/schedaLeggi\(function\(\)\{ var x=document\.getElementById\("scTit"\)/.test(tpl), "il focus all'apertura va al titolo");
+    ok(!/getElementById\("scX"\)[^;]*focus/.test(tpl), "e non alla X");
+    eq(A.SCHEDA_NOMI.mixerini, "Mixerini"); ok(!/\.sc-nm\{[^}]*(text-overflow|nowrap)/.test(css), "il nome della sezione va a capo, mai tagliato");
+    ok(/\.sc-ta\{[^}]*font:15px\/1\.5 var\(--font-ui\)/.test(css) && /\.sc-ta\.sc-mono\{font:13px/.test(css), "area libera 15 px normale; monospazio solo per il testo avanzato");
+    ok(/\.sc-ta,\.sc-ta\.sc-mono,\.sc-in\{font-size:16px\}/.test(css), "16 px su telefono (iOS non ingrandisce)");
+  });
+  t("S3 righe · etichetta di stato: «Vuota» o «da chiarire: N», niente altro", () => {
+    eq(A.schedaConta("a da chiarire b\nDA CHIARIRE"), 2); eq(A.schedaConta(""), 0); eq(A.schedaConta(null), 0);
+  });
+  t("S3 fuori rete · solo un errore di RETE mostra la copia; un 403 o un errore del server mostrano un errore chiaro, mai la copia", () => {
+    const copia = { uid: "u1", t: 1, titolo: "Prova", rev: 4, sezioni: [{ sezione: "info", testo: "Data: 27/12/2026", versione: 3 }] };
+    let b = bancoScheda({ errore: "http_403", copia }); try {
+      A.schedaApri(); ok(A.SC.offline === false, "non è «fuori rete»"); eq(A.SC.sezioni.length, 0, "nessuna copia spacciata per la scheda");
+      ok(A.SC.msg && /http_403/.test(A.SC.msg.testo), "errore chiaro con il codice: " + (A.SC.msg && A.SC.msg.testo));
+    } finally { b.fine(); }
+    b = bancoScheda({ errore: "http_500", copia }); try { A.schedaApri(); ok(!A.SC.offline && A.SC.msg && /http_500/.test(A.SC.msg.testo), "500: errore"); } finally { b.fine(); }
+    b = bancoScheda({ rete: false, copia }); try { A.schedaApri(); ok(A.SC.offline === true && A.SC.sezioni.length === 1, "rete vera: la copia in sola lettura"); } finally { b.fine(); }
+    b = bancoScheda({ errore: "http_403" }); try {
+      A.schedaApri(); A.SC.vista = "modifica"; A.SC.sel = "info"; A.SC.bozza = "x"; A.SC.base = 1; A.SC.sezioni = [{ sezione: "info", testo: "y", versione: 1 }]; A.schedaSalva();
+      ok(/http_403/.test(A.SC.msg.testo) && !/Serve la rete/.test(A.SC.msg.testo), "salvando: un 403 non è «serve la rete»");
+    } finally { b.fine(); }
+  });
+  t("S3 fuori rete · come sb.rpc risponde: «rete» solo senza codice HTTP", () => {
+    eq(A.schedaRpcEsito({ error: { message: "TypeError: Failed to fetch" }, status: 0 }), { data: null, err: "rete" });
+    eq(A.schedaRpcEsito({ error: { message: "x" } }), { data: null, err: "rete" }, "nessuno status = la richiesta non è arrivata");
+    eq(A.schedaRpcEsito({ error: { code: "PT403" }, status: 403 }), { data: null, err: "http_403" });
+    eq(A.schedaRpcEsito({ error: { message: "boom" }, status: 500 }), { data: null, err: "http_500" });
+    eq(A.schedaRpcEsito({ data: null, error: null, status: 200 }), { data: null, err: "http_vuoto" });
+    eq(A.schedaRpcEsito({ data: { ok: true }, error: null }), { data: { ok: true }, err: null });
+    eq(A.schedaRpcEsito(null), { data: null, err: "rete" });
+    ok(/scheda: \{ rpc:function\(fn, args, cb\)\{[\s\S]{0,260}schedaRpcDett\(fn, args, cb\)/.test(leggiTemplate()), "la scheda usa la RPC che distingue gli errori");
+  });
+  t("S3 copia locale · si tengono solo le ultime 10 (la più vecchia esce) e la chiave è nell'inventario dell'uscita", () => {
+    const b = bancoScheda(); try {
+      for (let i = 0; i < 12; i++) b.mem[A.schedaCopiaChiave("vecchia-" + i)] = JSON.stringify({ uid: "u1", t: 100 + i, sezioni: [] });
+      b.mem.stageplot_theme = "dark";
+      A.schedaApri();   // legge e salva la copia del progetto aperto (la più recente)
+      const chiavi = Object.keys(b.mem).filter((k) => k.indexOf(A.schedaCopiaChiave("")) === 0);
+      eq(chiavi.length, 10, "dieci copie in tutto"); ok(chiavi.includes(A.schedaCopiaChiave(ID)), "quella appena letta resta");
+      ok(!chiavi.includes(A.schedaCopiaChiave("vecchia-0")) && !chiavi.includes(A.schedaCopiaChiave("vecchia-2")) && chiavi.includes(A.schedaCopiaChiave("vecchia-11")), "escono le più vecchie");
+      eq(b.mem.stageplot_theme, "dark", "le altre chiavi non si toccano");
+    } finally { b.fine(); }
+    ok(A.uscitaChiaveDaCancellare(A.schedaCopiaChiave("11111111-1111-1111-1111-111111111111"), "local"), "all'uscita dall'account la copia della scheda si cancella");
+    ok(/stageplot_v1_scheda_<id progetto>\s+\| local\s+\| CANCELLA/.test(leggiTemplate()), "è nella tabella INVENTARIO");
+  });
+  t("S3 righe · casi non canonici: celle mancanti, |a|b|, :---:, CRLF, separatore |-|-|, senza separatore — il contenuto non cambia e l'intestazione non si duplica", () => {
+    const col = A.SCHEDA_COLONNE.convocazioni, ris = (md) => A.schedaModelloMd(A.schedaTabellaModello(md, col));
+    const idem = (md) => { const u = ris(md); eq(ris(u), u, "stabile al secondo giro"); return u; };
+    eq(idem("| Ora | Cosa | Chi |\n|---|---|---|\n| 14:00 | Arrivo |"), "| Ora | Cosa | Chi |\n|---|---|---|\n| 14:00 | Arrivo | |", "celle mancanti");
+    eq(idem("|Ora|Cosa|\n|---|---|\n|14:00|Arrivo|"), "| Ora | Cosa |\n|---|---|\n| 14:00 | Arrivo |", "senza spazi");
+    eq(idem("| Ora | Cosa |\n|:---:|---:|\n| 14:00 | Arrivo |"), "| Ora | Cosa |\n|:---:|---:|\n| 14:00 | Arrivo |", ":---: (l'allineamento resta)");
+    eq(idem("| Ora | Cosa |\r\n|---|---|\r\n| 14:00 | Arrivo |\r\n"), "| Ora | Cosa |\n|---|---|\n| 14:00 | Arrivo |\n", "CRLF → LF, stesso contenuto");
+    const m1 = A.schedaTabellaModello("| Ora | Cosa |\n|-|-|\n| 14:00 | Arrivo |", col);
+    eq(m1.rows, [["14:00", "Arrivo"]], "separatore |-|-|: UNA riga di dati, non tre"); eq(idem("| Ora | Cosa |\n|-|-|\n| 14:00 | Arrivo |"), "| Ora | Cosa |\n|-|-|\n| 14:00 | Arrivo |");
+    const m2 = A.schedaTabellaModello("| Ora | Cosa | Chi | Dove | Nota |\n| 14:00 | Arrivo | | | |", col);
+    eq(m2.rows, [["14:00", "Arrivo", "", "", ""]], "senza separatore con la sua intestazione: non si duplica");
+    eq(idem("| Ora | Cosa | Chi | Dove | Nota |\n| 14:00 | Arrivo | | | |"), "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 14:00 | Arrivo | | | |");
+    const m3 = A.schedaTabellaModello("| 14:00 | Arrivo |\n| 16:00 | Prova |", col);
+    eq(m3.rows.length, 2, "senza separatore e senza intestazione: due righe di dati"); eq(m3.cols, col, "intestazione standard aggiunta una volta");
+    const html = A.schedaMdHtml("| Ora | Cosa |\n|-|-|\n| 14:00 | Arrivo |"); ok(/<thead>/.test(html) && !/<td>-<\/td>/.test(html), "anche la tabella letta riconosce |-|-|");
+  });
+  t("S3 sicurezza · le RPC della scheda dell'app respingono i token OAuth e anon; il client usa solo le RPC ammesse", () => {
+    const m = (n) => readFileSync(join(root, "supabase/migrations", n), "utf8");
+    const sql = m("0116_scheda_evento.sql") + "\n" + m("0122_scheda_pannello_app.sql");
+    for (const f of ["scheda_leggi", "scheda_aggiorna", "scheda_nota", "scheda_cronologia", "scheda_ripristina", "scheda_cerca", "scheda_apri", "scheda_eventi_miei", "scheda_copia"]) {
+      const corpo = new RegExp("create or replace function public\\." + f + "\\([\\s\\S]*?\\$\\$;", "i").exec(sql);
+      ok(corpo && /mcp_uid_app\(\)/.test(corpo[0]), f + ": passa da mcp_uid_app() (403 ai token OAuth)");
+      ok(!new RegExp("grant execute on function public\\." + f + "\\([^)]*\\) to[^;\\n]*\\banon\\b", "i").test(sql), f + ": mai a anon");
+    }
+    ok(/PT403/.test(sql) && /token_oauth_non_ammesso/.test(sql), "mcp_uid_app solleva 403");
+    ok(/\^scheda_\(leggi\|aggiorna\|cronologia\|ripristina\)\$/.test(leggiTemplate()), "il client passa solo le RPC ammesse");
   });
 }
 

@@ -1881,6 +1881,103 @@ svg.names-hidden .orc-name{display:none}
   .ev-i{width:100%;border:1px solid var(--border);border-radius:7px;padding:6px 8px;font-size:13px;background:var(--surface);color:var(--text)}
   .ev-hint{font-size:11px;color:var(--text-3);margin-top:8px;line-height:1.4}
   @media(max-width:900px){ .hdr-evchip{display:none} }
+  /* ===== Scheda evento (S3, 24/12/2026): pastiglia accanto al titolo e pannello (laterale sul computer, foglio dal basso ≤ 85 % sul telefono). Bottoni piccoli, niente scorrimento per salvare. ===== */
+  @media(max-width:900px){ #bScheda:not([hidden]){display:inline-block} }
+  .sc-pill{color:var(--accent);border-color:var(--accent-soft)}
+  .sc-pill-m{flex:0 0 auto;margin-left:6px;border:1px solid var(--accent-soft);background:var(--surface);color:var(--accent);border-radius:999px;font:600 11px/16px var(--font-ui);padding:0 8px;cursor:pointer}
+  .sc-ov{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:330;background:rgba(38,33,24,.22);display:flex;justify-content:flex-end;align-items:stretch}
+  .sc-ov[hidden]{display:none}
+  .sc-pan{width:min(440px,100vw);height:100%;box-sizing:border-box;background:var(--surface);color:var(--text);border-left:1px solid var(--border);box-shadow:var(--elev-4);display:flex;flex-direction:column;font-family:var(--font-ui);min-height:0}
+  .sc-grip{display:none}
+  .sc-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border);flex:0 0 auto}
+  .sc-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+  .sc-t b{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sc-sub{font-size:12px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sc-x{border:0;background:none;color:var(--text-2);width:30px;height:30px;border-radius:var(--r-md);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
+  .sc-x:hover{background:var(--surface-3)}
+  .sc-b{font:700 12px/1 var(--font-ui);padding:0 11px;min-height:30px;border-radius:var(--r-md);border:1px solid var(--border-strong);background:var(--surface);color:var(--text);cursor:pointer;white-space:nowrap}
+  .sc-b:hover{background:var(--surface-3)}
+  .sc-b:disabled{opacity:.5;cursor:default}
+  .sc-pri{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent)}
+  .sc-pri:hover{background:var(--accent-strong)}
+  .sc-ghost{border-color:var(--border)}
+  .sc-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:6px 12px 14px;display:flex;flex-direction:column}
+  .sc-body>*{flex:0 0 auto}
+  .sc-body>.sc-ta{flex:1 1 auto}
+  .sc-sez{border:1px solid var(--border);border-radius:var(--r-lg);margin:5px 0;background:var(--surface)}
+  .sc-sh{display:flex;align-items:center}
+  .sc-nome{flex:1;min-width:0;text-align:left;background:none;border:0;font:700 13px var(--font-ui);color:var(--text);padding:10px 12px;min-height:40px;cursor:pointer;display:flex;align-items:center;gap:8px}
+  .sc-nm{min-width:0;overflow-wrap:anywhere}
+  .sc-car{font-size:10px;color:var(--text-3);transition:transform var(--dur-fast) var(--ease)}
+  .sc-sez.aperta .sc-car{transform:rotate(90deg)}
+  .sc-tag{font-style:normal;font-weight:600;font-size:11px;color:var(--text-3);border:1px solid var(--border);border-radius:999px;padding:0 7px;white-space:nowrap;margin-left:auto}
+  .sc-tag-dc{color:var(--warning);border-color:var(--warning-border);background:var(--warning-bg)}
+  .sc-sez{position:relative}
+  .sc-tools{position:absolute;top:0;right:2px;height:40px;display:flex;align-items:center}
+  .sc-sez.aperta .sc-tag{display:none}
+  .sc-ib{position:relative;width:44px;height:44px;margin:0;border:0;background:none;color:var(--text-2);border-radius:var(--r-md);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
+  .sc-ib svg{width:16px;height:16px;flex:0 0 16px}
+  .sc-x svg{width:16px;height:16px}
+  .sc-ib:hover{background:var(--surface-3)}
+  .sc-t b:focus{outline:none}
+  .sc-az{display:flex;gap:6px;align-items:center}
+  .sc-md{padding:0 12px 10px;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+  .sc-md p{margin:4px 0}
+  .sc-md ul{margin:4px 0;padding-left:18px}
+  .sc-md h5{margin:8px 0 2px;font-size:13px}
+  .sc-vuota{margin:6px 0;color:var(--text-3);font-size:12px}
+  .sc-md .sc-vuota{padding:0}
+  .sc-tab{overflow-x:auto;margin:6px 0}
+  .sc-tab table{border-collapse:collapse;font-size:12px;width:100%}
+  .sc-tab th,.sc-tab td{border:1px solid var(--border);padding:4px 7px;text-align:left;vertical-align:top;overflow-wrap:break-word;word-break:normal}
+  .sc-tab td:first-child{white-space:nowrap}
+  .sc-tab th{background:var(--surface-2);font-weight:700;white-space:nowrap}
+  mark.sc-dc{background:var(--warning-bg);color:var(--warning);border:1px solid var(--warning-border);border-radius:4px;padding:0 3px;font-weight:700}
+  .sc-av{border:1px solid var(--border);background:var(--surface-2);border-radius:var(--r-md);padding:7px 10px;margin:6px 0;font-size:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .sc-err{color:var(--danger);border-color:var(--danger)}
+  .sc-conf{flex-direction:column;align-items:stretch;background:var(--warning-bg);border-color:var(--warning-border);color:var(--text)}
+  .sc-azr{display:flex;gap:6px}
+  .sc-conf details{font-size:12px}
+  .sc-conf summary{cursor:pointer;color:var(--text-2)}
+  .sc-seg{display:flex;align-items:center;gap:4px;margin:4px 0 6px}
+  .sc-seg button{font:600 12px var(--font-ui);padding:5px 11px;border-radius:var(--r-md);border:1px solid var(--border);background:var(--surface);color:var(--text-2);cursor:pointer}
+  .sc-seg .sc-lnk{border:0;background:none;padding:5px 6px;text-decoration:underline;color:var(--text-3);font-weight:500;margin-left:6px}
+  .sc-seg .sc-lnk.on{color:var(--accent);background:none}
+  .sc-seg button.on{color:var(--accent);border-color:var(--accent-soft);background:var(--accent-tint)}
+  .sc-cnt{margin-left:auto;font-size:11px;color:var(--text-3);font-variant-numeric:tabular-nums}
+  .sc-rgs{display:flex;flex-direction:column;gap:8px}
+  .sc-rg{border:1px solid var(--border);border-radius:var(--r-md);padding:4px 10px 9px;background:var(--surface)}
+  .sc-rgh{display:flex;align-items:center;justify-content:space-between;height:26px;font-size:11px;font-weight:700;color:var(--text-3)}
+  .sc-rga{display:flex}
+  .sc-rgh .sc-ib{margin:-9px 0 0 0}
+  .sc-rgc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+  .sc-f{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .sc-f:last-child:nth-child(odd){grid-column:1/-1}
+  .sc-rgc-n{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .sc-rgc-n .sc-f{grid-column:span 2}
+  .sc-rgc-n .sc-f:nth-child(1){grid-column:span 1}
+  .sc-rgc-n .sc-f:nth-child(2){grid-column:span 3}
+  .sc-rgc-n .sc-f:last-child:nth-child(odd){grid-column:1/-1}
+  .sc-f>span{font-size:11px;color:var(--text-3);font-weight:600}
+  .sc-in{width:100%;box-sizing:border-box;font:15px/1.3 var(--font-ui);color:var(--text);background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--r-md);padding:6px 9px}
+  .sc-in:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--focus-ring)}
+  .sc-add{align-self:flex-start;margin:8px 0 4px;font:700 12px var(--font-ui);padding:7px 12px;border-radius:var(--r-md);border:1px dashed var(--border-strong);background:none;color:var(--accent);cursor:pointer}
+  .sc-ta{width:100%;box-sizing:border-box;min-height:180px;resize:none;font:15px/1.5 var(--font-ui);color:var(--text);background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--r-md);padding:8px 10px}
+  .sc-ta.sc-mono{font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
+  .sc-ta:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--focus-ring)}
+  .sc-prev{border:1px solid var(--border);border-radius:var(--r-md);padding:6px 10px;min-height:180px;flex:1 1 auto}
+  .sc-cr{list-style:none;margin:0;padding:0}
+  .sc-cr li{border:1px solid var(--border);border-radius:var(--r-md);padding:7px 10px;margin:6px 0}
+  .sc-cr-t{font-size:13px}
+  .sc-cr-s{font-size:12px;color:var(--text-3)}
+  .sc-cr .sc-az{margin-top:6px}
+  body.sc-aperta{overscroll-behavior:none}
+  @media (max-width:880px){
+    .sc-ov{justify-content:stretch;align-items:flex-end}
+    .sc-pan{width:100%;height:85vh;height:85dvh;border-left:0;border-top:1px solid var(--border);border-radius:var(--r-xl) var(--r-xl) 0 0;padding-bottom:env(safe-area-inset-bottom)}
+    .sc-grip{display:block;flex:0 0 auto;width:36px;height:4px;border-radius:2px;background:var(--border-strong);margin:7px auto 0}
+    .sc-ta,.sc-ta.sc-mono,.sc-in{font-size:16px}   /* sotto i 16 px iOS ingrandisce la pagina al tocco */
+  }
   /* finestra Contatto musicista (17/07) */
   .ic-l{display:block;font-size:11px;font-weight:600;color:var(--text-2);margin:0 0 3px}
   .ic-i{width:100%;border:1px solid var(--border);border-radius:7px;padding:7px 9px;font-size:13px;background:var(--surface);color:var(--text)}
@@ -5407,7 +5504,7 @@ html[data-render] .modal, html[data-render] .wl-card, html[data-render] #fbBox, 
     <a class="mtop-logo" href="/" aria-label="stageplot.it, vai alla home" data-t-aria-label="barra.vaiAllaHome"><svg viewBox="0 0 460 460" aria-hidden="true" focusable="false"><g transform="translate(0.00 0.00) scale(1.00000)"><rect x="0" y="0" width="460" height="460" rx="100" fill="#0f172a"/><circle cx="308.4" cy="320.0" r="16" fill="#aeb8c9"/><circle cx="275.5" cy="287.1" r="16" fill="#aeb8c9"/><circle cx="230.5" cy="275.0" r="16" fill="#aeb8c9"/><circle cx="185.5" cy="287.1" r="16" fill="#aeb8c9"/><circle cx="152.6" cy="320.0" r="16" fill="#aeb8c9"/><circle cx="369.1" cy="285.0" r="16" fill="#d5dae3"/><circle cx="333.3" cy="242.4" r="16" fill="#d5dae3"/><circle cx="285.2" cy="214.6" r="16" fill="#d5dae3"/><circle cx="230.5" cy="205.0" r="16" fill="#d5dae3"/><circle cx="175.8" cy="214.6" r="16" fill="#d5dae3"/><circle cx="127.7" cy="242.4" r="16" fill="#d5dae3"/><circle cx="91.9" cy="285.0" r="16" fill="#d5dae3"/><circle cx="429.7" cy="250.0" r="16" fill="#ffffff"/><circle cx="393.1" cy="202.4" r="16" fill="#ffffff"/><circle cx="345.5" cy="165.8" r="16" fill="#ffffff"/><circle cx="290.0" cy="142.8" r="16" fill="#ffffff"/><circle cx="230.5" cy="135.0" r="16" fill="#ffffff"/><circle cx="171.0" cy="142.8" r="16" fill="#ffffff"/><circle cx="115.5" cy="165.8" r="16" fill="#ffffff"/><circle cx="67.9" cy="202.4" r="16" fill="#ffffff"/><circle cx="31.3" cy="250.0" r="16" fill="#ffffff"/><rect x="195.5" y="339.0" width="70" height="52" rx="14" fill="#366fed"/><circle cx="230.5" cy="365" r="12" fill="none" stroke="#ffffff" stroke-width="6"/></g></svg></a>
     <div class="mtop-id">
       <input aria-label="Titolo del progetto" data-t-aria-label="tel.top.titolo" type="text" id="mTitle" placeholder="Dai un nome al palco" data-t-placeholder="tel.top.nomeDelPalco">
-      <div class="mtop-sub"><span id="mStageSum" data-t="tel.palco.sommario">Palco</span><span class="doc-chip doc-chip-m" id="docStateM" role="status" hidden></span></div>
+      <div class="mtop-sub"><span id="mStageSum" data-t="tel.palco.sommario">Palco</span><span class="doc-chip doc-chip-m" id="docStateM" role="status" hidden></span><button type="button" id="mScheda" class="sc-pill sc-pill-m" aria-haspopup="dialog" hidden data-t="scheda.pastiglia">Scheda</button></div>
     </div>
     <button class="mtbtn" id="mUndo" aria-label="Annulla" data-t-aria-label="tel.top.annulla"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-1"/></svg></button>
     <button class="mtbtn" id="mRedo" aria-label="Ripeti" data-t-aria-label="tel.top.ripeti"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h1"/></svg></button>
@@ -5424,6 +5521,7 @@ html[data-render] .modal, html[data-render] .wl-card, html[data-render] #fbBox, 
   <span class="tbdiv"></span>
   <input type="text" id="titolo" class="hdr-name" placeholder="Dai un nome al palco" data-t-placeholder="barra.daiUnNomeAl" title="Nome del progetto (e oggetto della mail in condivisione)" data-t-title="barra.nomeDelProgettoE">
   <button type="button" id="evChip" class="hdr-evchip" aria-haspopup="dialog" title="Data, orario e luogo dell'evento" data-t-title="barra.dataOrarioELuogo"></button>
+  <button type="button" id="bScheda" class="hdr-evchip sc-pill" aria-haspopup="dialog" title="Scheda evento: info, orari, organico, logistica, pasti, scaletta, mixerini, note" data-t-title="scheda.pastigliaTitolo" hidden data-t="scheda.pastiglia">Scheda</button>
   <div id="evPop" class="hdrmenu ev-pop" hidden>
     <label for="evDate" class="ev-l" data-t="barra.data">Data</label><input type="date" id="evDate" class="ev-i">
     <label for="evTime" class="ev-l" data-t="barra.orario">Orario</label><input type="time" id="evTime" class="ev-i">
@@ -7298,6 +7396,7 @@ html[data-render] .modal, html[data-render] .wl-card, html[data-render] #fbBox, 
   <div class="mlist">
     <button class="mrow" data-act="evento"><span class="mrow-t" data-t="tel.menu.luogo">Luogo</span><span class="mrow-v" id="mMenuLuogo"></span></button>
     <button class="mrow" data-act="evento"><span class="mrow-t" data-t="tel.menu.dataOra">Data e ora</span><span class="mrow-v" id="mMenuData"></span></button>
+    <button class="mrow" id="mSchedaRow" data-act="scheda" hidden><span class="mrow-t" data-t="scheda.titolo">Scheda evento</span></button>
     <button class="mrow" data-act="scaletta" data-m3="scaletta"><span class="mrow-t" data-t="tel.menu.scaletta">Scaletta</span><span class="mrow-v" id="mMenuScaletta"></span></button>
     <button class="mrow" data-act="cambi" data-m3="cambi"><span class="mrow-t" data-t="tel.menu.cambiPalco">Cambi di palco</span><span class="mrow-v" id="mMenuCambi"></span></button>
   </div>
