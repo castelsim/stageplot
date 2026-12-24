@@ -1003,5 +1003,8 @@
   "agente.app.nessuna": "No connected apps.",
   "agente.app.senzaNome": "Unnamed app",
   "agente.app.consentita": "allowed on {data}",
-  "agente.app.revocata": "App disconnected: it stops working at once."
+  "agente.app.revocata": "App disconnected: it stops working at once.",
+  "agente.perm.note": "Can add notes",
+  "agente.perm.scrivi": "Can rewrite the sheet sections",
+  "agente.perm.nota": "By default an app can add notes to the event sheet; letting it rewrite the sections is your choice, app by app. Every change stays in the sheet history."
 }

@@ -493,3 +493,49 @@ run("ricerca (0118): singolare e plurale e accenti si equivalgono (tastiera/tast
   const t = (await A.key("cerca", { p_parole: "tastiere" })).d.risultati.find((x) => x.sezione === "pasti");
   assert.ok(t && t.estratto.length <= 160 && !t.estratto.includes("\n"), JSON.stringify(t));
 });
+
+run("pannello permessi (24/12): il tocco cambia UN campo e l'altro resta; ogni account vede e cambia solo le proprie app e chiavi; anon e token OAuth fuori", async () => {
+  const P = await account("pann-a", s), Q = await account("pann-b", s);
+  const app = "client-pann-" + s;
+  // app mai configurata: nessuna riga (il pannello mostra i valori di serie: note sì, scrittura no)
+  assert.deepEqual((await rpc(env, P.tok, "mcp_permessi_mie", {})).d.app.filter((x) => x.client_id === app), []);
+  // accendere la scrittura: le note restano accese (come fa il pannello: solo p_scrittura)
+  let r = await rpc(env, P.tok, "mcp_permessi_imposta", { p_client: app, p_scrittura: true });
+  assert.deepEqual([r.d.ok, r.d.scrittura, r.d.aggiunte], [true, true, true], JSON.stringify(r.d));
+  // spegnere le note: la scrittura resta accesa
+  r = await rpc(env, P.tok, "mcp_permessi_imposta", { p_client: app, p_aggiunte: false });
+  assert.deepEqual([r.d.ok, r.d.scrittura, r.d.aggiunte], [true, true, false], JSON.stringify(r.d));
+  // spegnere la scrittura: le note restano spente
+  r = await rpc(env, P.tok, "mcp_permessi_imposta", { p_client: app, p_scrittura: false });
+  assert.deepEqual([r.d.scrittura, r.d.aggiunte], [false, false]);
+  // prima azione = note spente su un'app nuova: la scrittura nasce spenta
+  const app2 = app + "-b";
+  r = await rpc(env, P.tok, "mcp_permessi_imposta", { p_client: app2, p_aggiunte: false });
+  assert.deepEqual([r.d.scrittura, r.d.aggiunte], [false, false]);
+  // Q non vede le app di P e non le cambia (la stessa app, per Q, è un'altra riga)
+  assert.deepEqual((await rpc(env, Q.tok, "mcp_permessi_mie", {})).d.app.filter((x) => x.client_id.startsWith(app)), []);
+  r = await rpc(env, Q.tok, "mcp_permessi_imposta", { p_client: app, p_scrittura: true });
+  assert.equal(r.d.ok, true);
+  const dopo = (await rpc(env, P.tok, "mcp_permessi_mie", {})).d.app.find((x) => x.client_id === app);
+  assert.deepEqual([dopo.scrittura, dopo.aggiunte], [false, false], "la riga di P non è cambiata");
+  // lettura diretta della tabella: ognuno solo le proprie righe
+  const dir = await rest(env, Q.tok, "mcp_permessi?select=user_id,client_id");
+  assert.ok(Array.isArray(dir.d) && dir.d.every((x) => x.user_id === Q.uid), "Q vede solo le proprie");
+  // scrittura diretta alla tabella: negata
+  assert.ok([401, 403].includes((await rest(env, P.tok, "mcp_permessi", { method: "POST", body: { user_id: P.uid, client_id: "x-diretto", scrittura: true } })).status));
+  // senza accesso: nessuna delle tre funzioni
+  for (const [fn, args] of [["mcp_permessi_mie", {}], ["mcp_permessi_imposta", { p_client: app, p_scrittura: true }], ["mcp_chiave_permessi_imposta", { p_id: randomUUID(), p_scrittura: true }]]) {
+    const a = await rpc(env, null, fn, args);
+    assert.ok(a.status === 401 || a.status === 403 || (a.d && a.d.ok === false), fn + " senza accesso: " + a.status);
+  }
+  // chiavi: stesso schema, un campo alla volta; revocata = non più modificabile
+  await abilita(P.uid);
+  const ch = await rpc(env, P.tok, "mcp_chiave_crea", { p_nome: "Pannello" });
+  assert.equal(ch.d.ok, true);
+  r = await rpc(env, P.tok, "mcp_chiave_permessi_imposta", { p_id: ch.d.id, p_scrittura: true });
+  assert.deepEqual([r.d.ok, r.d.scrittura, r.d.aggiunte], [true, true, true]);
+  r = await rpc(env, P.tok, "mcp_chiave_permessi_imposta", { p_id: ch.d.id, p_aggiunte: false });
+  assert.deepEqual([r.d.scrittura, r.d.aggiunte], [true, false]);
+  assert.equal((await rpc(env, P.tok, "mcp_chiave_revoca", { p_id: ch.d.id })).d.ok, true);
+  assert.equal((await rpc(env, P.tok, "mcp_chiave_permessi_imposta", { p_id: ch.d.id, p_scrittura: false })).d.errore, "non_trovata", "una chiave revocata non si ritocca");
+});

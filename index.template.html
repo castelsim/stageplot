@@ -51765,7 +51765,7 @@ window.__openAgenteModal=function(){
       '<div id="agElenco"></div></div>'+
       '<div id="agAppSez" style="display:none">'+
       '<div style="font-size:13px;font-weight:600;margin:18px 0 2px">'+esc(uiT("agente.app.titolo"))+'</div>'+
-      '<p style="margin:0 0 6px;font-size:12px;color:var(--text-3);line-height:1.4">'+esc(uiT("agente.app.intro"))+'</p>'+
+      '<p style="margin:0 0 6px;font-size:12px;color:var(--text-3);line-height:1.4">'+esc(uiT("agente.app.intro"))+' '+esc(uiT("agente.perm.nota"))+'</p>'+
       '<div id="agApp"></div></div>'+
       '<div style="display:flex;justify-content:flex-end;margin-top:16px"><button id="agChiudi" type="button" class="btn primary">'+esc(uiT("agente.chiudi"))+'</button></div></div>';
     document.body.appendChild(ov);
@@ -51789,6 +51789,34 @@ window.__openAgenteModal=function(){
 };
 function agenteMsg(testo, errore){ var m=document.getElementById("agMsg"); if(m){ m.textContent=testo||""; m.style.color=errore?"var(--danger)":"var(--text-3)"; } }
 function agenteData(s){ try{ var d=new Date(String(s).replace(/(\.\d{3})\d+/,"$1")); return isNaN(d)?"":d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"}); }catch(e){ return ""; } }
+/* Permessi dell'app (24/12/2026): due interruttori accanto a ogni app collegata e a ogni chiave attiva. Di serie: note SÌ, riscrivere le sezioni NO.
+   `agentePermessiDi` legge l'elenco del server (solo le app con una riga); `agentePermessiBlocco` disegna i due interruttori: il tocco cambia subito
+   e torna indietro con l'errore se il server non salva. `imposta(campo, valore, cb(ok))` la dà chi chiama (app o chiave). */
+function agentePermessiDi(elenco, clientId){
+  var p={aggiunte:true, scrittura:false};
+  (Array.isArray(elenco)?elenco:[]).forEach(function(x){ if(x && String(x.client_id)===String(clientId)) p={aggiunte:x.aggiunte!==false, scrittura:x.scrittura===true}; });
+  return p;
+}
+function agentePermessiBlocco(valori, imposta){
+  var box=document.createElement("div"); box.className="agperm";
+  var er=document.createElement("div"); er.className="agperm-err"; er.setAttribute("role","alert");
+  ["aggiunte","scrittura"].forEach(function(campo){
+    var b=document.createElement("button");
+    b.type="button"; b.className="agsw"; b.setAttribute("role","switch"); b.setAttribute("aria-checked", valori[campo]===true?"true":"false");
+    b.innerHTML='<span class="agsw-t">'+esc(campo==="aggiunte"?uiT("agente.perm.note"):uiT("agente.perm.scrivi"))+'</span><span class="agsw-i" aria-hidden="true"></span>';
+    b.addEventListener("click", function(){
+      var nuovo=b.getAttribute("aria-checked")!=="true";
+      b.disabled=true; b.setAttribute("aria-checked", nuovo?"true":"false"); er.textContent="";
+      imposta(campo, nuovo, function(ok){
+        b.disabled=false;
+        if(!ok){ b.setAttribute("aria-checked", nuovo?"false":"true"); er.textContent=uiT("agente.errore"); }
+      });
+    });
+    box.appendChild(b);
+  });
+  box.appendChild(er);
+  return box;
+}
 function agenteDisegnaElenco(){
   var host=document.getElementById("agElenco"); if(!host) return;
   host.innerHTML='<div style="font-size:12px;color:var(--text-3)">'+esc(uiT("agente.caricamento"))+'</div>';
@@ -51814,6 +51842,9 @@ function agenteDisegnaElenco(){
           });
         });
         riga.appendChild(b);
+        riga.appendChild(agentePermessiBlocco({aggiunte:c.aggiunte!==false, scrittura:c.scrittura===true}, function(campo, valore, cb){
+          window.__cloud.agente.permessoChiave(c.id, campo, valore, cb);
+        }));
       }
       host.appendChild(riga);
     });
@@ -51837,6 +51868,7 @@ function agenteDisegnaApp(){
     if(sez) sez.style.display="";
     if(righe==null){ host.innerHTML='<div style="font-size:12px;color:var(--danger)">'+esc(uiT("agente.errore"))+'</div>'; return; }
     if(!righe.length){ host.innerHTML='<div style="font-size:12px;color:var(--text-3)">'+esc(uiT("agente.app.nessuna"))+'</div>'; return; }
+    window.__cloud.agente.permessiApp(function(perm){
     host.innerHTML="";
     righe.forEach(function(a){
       var riga=document.createElement("div");
@@ -51856,7 +51888,13 @@ function agenteDisegnaApp(){
           er.textContent=uiT("agente.errore");
         });
       });
-      riga.appendChild(b); host.appendChild(riga);
+      riga.appendChild(b);
+      /* permessi non letti (rete): niente interruttori, che mostrerebbero valori inventati */
+      if(perm) riga.appendChild(agentePermessiBlocco(agentePermessiDi(perm, a.id), function(campo, valore, cb){
+        window.__cloud.agente.permessoApp(a.id, campo, valore, cb);
+      }));
+      host.appendChild(riga);
+    });
     });
   });
 }
@@ -57687,6 +57725,16 @@ function maybeAskStageSize(explicit){
     elenco:function(cb){ agenteRpc("mcp_chiavi_mie", {}, function(d,e){ cb(d, e); }); },
     crea:function(nome, cb){ agenteRpc("mcp_chiave_crea", {p_nome:nome||""}, function(d,e){ cb(d, e); }); },
     revoca:function(id, cb){ agenteRpc("mcp_chiave_revoca", {p_id:id}, function(d,e){ cb(d, e); }); },
+    /* Permessi (24/12/2026): `permessiApp` = le righe salvate (app senza riga = di serie); chi scrive è solo il proprietario, con la sessione normale. */
+    permessiApp:function(cb){ agenteRpc("mcp_permessi_mie", {}, function(d){ cb(d&&d.ok===true&&Array.isArray(d.app)?d.app:null); }); },
+    permessoApp:function(clientId, campo, valore, cb){
+      var a={p_client:String(clientId)}; a[campo==="scrittura"?"p_scrittura":"p_aggiunte"]=!!valore;
+      agenteRpc("mcp_permessi_imposta", a, function(d){ cb(!!(d&&d.ok===true)); });
+    },
+    permessoChiave:function(id, campo, valore, cb){
+      var a={p_id:id}; a[campo==="scrittura"?"p_scrittura":"p_aggiunte"]=!!valore;
+      agenteRpc("mcp_chiave_permessi_imposta", a, function(d){ cb(!!(d&&d.ok===true)); });
+    },
     urlMcp:SUPABASE_URL+"/functions/v1/mcp",
     /* App collegate (O2, 22/12/2026): le app a cui l'utente ha dato il consenso OAuth (Claude, ChatGPT…). Lo elenca e lo revoca il server di
        autenticazione con la sessione dell'utente; la revoca chiude le sessioni di quell'app, quindi smette di funzionare subito. */

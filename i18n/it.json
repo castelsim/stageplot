@@ -1003,5 +1003,8 @@
   "agente.app.nessuna": "Nessuna app collegata.",
   "agente.app.senzaNome": "App senza nome",
   "agente.app.consentita": "consentita il {data}",
-  "agente.app.revocata": "App scollegata: smette di funzionare subito."
+  "agente.app.revocata": "App scollegata: smette di funzionare subito.",
+  "agente.perm.note": "Può aggiungere note",
+  "agente.perm.scrivi": "Può riscrivere le sezioni della scheda",
+  "agente.perm.nota": "Di serie un'app può aggiungere note alla scheda evento; riscriverne le sezioni lo decidi tu, app per app. Ogni modifica resta nella cronologia."
 }
