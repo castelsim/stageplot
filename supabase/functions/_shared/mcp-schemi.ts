@@ -64,6 +64,17 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
     avviso: z.string(), trovati: z.number(),
     risultati: lista({ id: z.string(), link: testoOpz, data: testoOpz, sezione: testoOpz, dati_utente: datiUtente }),
   }),
+  prossimi_eventi: oggetto({
+    avviso: z.string(), ora_roma: z.string(), oggi: z.string(), fino_al: z.string(), sezione: testoOpz,
+    eventi: lista({
+      id: z.string(), link: testoOpz, data: testoOpz, giorno: testoOpz, tra_giorni: numOpz, ora: testoOpz, fonte_data: testoOpz,
+      date_discordi: z.looseObject({}).optional(), ore_discordi: z.looseObject({}).optional(), dati_utente: datiUtente,
+      sezione: z.looseObject({ versione: numOpz, righe: numOpz, filtro_senza_esito: z.boolean().optional(), troncato: z.boolean().optional(), dati_utente: datiUtente }).optional(),
+      prossima_voce: z.looseObject({}).nullable().optional(), ultima_voce: testoOpz,
+    }),
+    altri: z.number(),
+    senza_data: z.looseObject({ totale: z.number(), recenti: lista({ id: z.string(), aggiornato_il_roma: testoOpz, dati_utente: datiUtente }) }),
+  }),
   esporta_stageplot: oggetto({
     link: z.string(), scade_il_roma: testoOpz, nome_file: testoOpz, formato: z.string(), larghezza_px: numOpz, altezza_px: numOpz, generato_il_roma: testoOpz, avvisi: z.array(z.string()).optional(),
   }),
