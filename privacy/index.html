@@ -5,48 +5,73 @@
   <!-- CSP difesa in profondità (audit S3): pagina statica, solo risorse self. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Privacy Policy | stageplot.it</title>
+  <title>Informativa sulla privacy di stageplot.it · dati e diritti</title>
   <meta name="description" content="Informativa sulla privacy di stageplot.it: quali dati trattiamo, perché, e i tuoi diritti.">
   <link rel="canonical" href="https://stageplot.it/privacy/">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#0a0e0e">
   <meta name="robots" content="index,follow">
   <style>
-    :root{ --ink:#17212f; --muted:#5b6675; --accent:#b45309; --dark:#101820; --line:#e7ebf0; }
-    *{ box-sizing:border-box; }
-    body{
-      margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-      color:var(--ink); background:#fff; line-height:1.65; -webkit-font-smoothing:antialiased;
+    :root{
+      --bg:#0a0e0e; --line:#1f2a29; --text:#e9f1ef; --mut:#8ca39e; --teal:#14b8a6; --teal-l:#2dd4bf; --ink:#0b2b27;
+      --doc-ink:#17212f; --doc-text:#27313f; --doc-mut:#5b6675; --doc-accent:#0f766e; --doc-line:#e7ebf0;
+      --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+      --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
     }
+    *{ box-sizing:border-box; }
+    body{ margin:0; font:16px/1.65 var(--font); color:var(--doc-ink); background:#fff; -webkit-font-smoothing:antialiased;
+      padding-left:env(safe-area-inset-left,0px); padding-right:env(safe-area-inset-right,0px); }
+    a{ color:var(--doc-accent); }
+    a:focus-visible,.btn:focus-visible{ outline:2px solid var(--teal-l); outline-offset:3px; }
+    .skip{ position:absolute; left:-9999px; top:8px; z-index:20; background:var(--teal); color:var(--ink); padding:8px 14px; border-radius:8px; font-weight:650; }
+    .skip:focus{ left:16px; }
+    /* Guscio comune (stessa intestazione e stesso piè della landing; allineare a quelli di L1 al merge) */
+    .sh-wrap{ max-width:1080px; margin:0 auto; padding-inline:16px; }
+    .sh-head{ position:sticky; top:0; z-index:5; background:var(--bg); border-bottom:1px solid var(--line); color:var(--text); }
+    .sh-head .sh-wrap{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding-block:12px; }
+    .sh-head a{ color:var(--text); }
+    .logo{ display:flex; gap:9px; align-items:center; font-weight:700; font-size:15px; letter-spacing:-.01em; text-decoration:none; min-height:44px; }
+    .btn{ display:inline-flex; align-items:center; justify-content:center; min-height:44px; border-radius:10px; font-weight:650; font-size:14px; padding:8px 14px; background:var(--teal); color:var(--ink)!important; text-decoration:none; }
+    .btn:hover{ background:var(--teal-l); }
+    .sh-foot{ background:var(--bg); color:var(--mut); border-top:1px solid var(--line); padding-block:28px 40px; font-size:14px; }
+    .sh-foot .sh-wrap{ display:grid; gap:18px; }
+    .sh-foot .gruppo{ display:flex; flex-wrap:wrap; gap:4px 16px; align-items:baseline; }
+    .sh-foot .gruppo span{ font:12px/1.4 var(--mono); letter-spacing:.12em; text-transform:uppercase; color:var(--teal-l); flex:0 0 100%; }
+    .sh-foot a{ color:var(--mut); text-decoration:none; display:inline-block; padding-block:6px; }
+    .sh-foot a:hover{ color:var(--text); text-decoration:underline; }
+    .sh-foot .firma{ margin:0; }
+    /* Corpo del documento */
     .wrap{ max-width:720px; margin:0 auto; padding:32px 22px 80px; }
-    header{ display:flex; align-items:center; gap:12px; padding-bottom:22px; border-bottom:1px solid var(--line); margin-bottom:30px; }
-    .mark{ display:inline-grid; place-items:center; width:40px; height:40px; border-radius:10px; background:var(--dark); color:#fff; font-weight:800; font-size:15px; }
-    .mark a{ color:#fff; text-decoration:none; }
     h1{ font-size:clamp(26px,5vw,34px); letter-spacing:-.02em; margin:0 0 4px; }
-    .updated{ color:var(--muted); font-size:14px; margin:0 0 28px; }
+    .updated{ color:var(--doc-mut); font-size:14px; margin:0 0 28px; }
     h2{ font-size:19px; margin:32px 0 8px; letter-spacing:-.01em; }
-    p,li{ color:#27313f; }
-    a{ color:var(--accent); }
+    p,li{ color:var(--doc-text); }
     ul{ padding-left:20px; }
     li{ margin:5px 0; }
-    .box{ background:#f7f9fb; border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:16px 0; }
+    .box{ background:#f7f9fb; border:1px solid var(--doc-line); border-radius:10px; padding:14px 16px; margin:16px 0; }
     table{ border-collapse:collapse; width:100%; margin:12px 0; font-size:14.5px; }
     /* 18/09: a 320 px la tabella dei fornitori era larga 327 e faceva scorrere di lato tutta la pagina */
     .tab-scorre{ overflow-x:auto; -webkit-overflow-scrolling:touch; }
     .tab-scorre table{ margin:0; }
     .tab-scorre{ margin:12px 0; }
-    th,td{ text-align:left; padding:9px 10px; border:1px solid var(--line); vertical-align:top; }
+    th,td{ text-align:left; padding:9px 10px; border:1px solid var(--doc-line); vertical-align:top; }
     th{ background:#f2f5f8; font-weight:600; }
-    footer{ margin-top:46px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:14px; display:flex; gap:18px; flex-wrap:wrap; }
-    footer a{ color:var(--muted); }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <span class="mark"><a href="/">SP</a></span>
-      <strong>Stage Plot</strong>
-    </header>
+<a class="skip" href="#contenuto">Salta al contenuto</a>
+<header class="sh-head">
+  <div class="sh-wrap">
+    <a class="logo" href="/">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2" stroke="#14b8a6" stroke-width="2"/><circle cx="9" cy="10" r="2" fill="#14b8a6"/><path d="M14 14h4" stroke="#14b8a6" stroke-width="2" stroke-linecap="round"/></svg>
+      stageplot.it
+    </a>
+    <a class="btn" href="/app/?from=nav">Apri l'editor</a>
+  </div>
+</header>
 
+<main id="contenuto">
+  <div class="wrap">
     <h1>Informativa sulla privacy</h1>
     <p class="updated">Ultimo aggiornamento: 23 dicembre 2026 (contatori anonimi degli errori)</p>
 
@@ -145,13 +170,46 @@
 
     <h2>10. Modifiche</h2>
     <p>Eventuali aggiornamenti a questa informativa saranno pubblicati su questa pagina, con la data di revisione aggiornata in alto.</p>
-
-    <footer>
-      <a href="/app/">← Torna al tool</a>
-      <a href="/consulenza/">Consulenza</a>
-      <a href="/termini/">Termini</a>
-      <span>© Stage Plot — Simone Castellan</span>
-    </footer>
   </div>
+</main>
+
+<footer class="sh-foot">
+  <div class="sh-wrap">
+    <nav class="gruppo" aria-label="Guide"><span>Guide</span>
+      <a href="/guida/cos-e-uno-stage-plot/">Cos'è uno stage plot (stage plan)</a>
+      <a href="/guida/come-fare-uno-stage-plot/">Come fare uno stage plot</a>
+      <a href="/guida/stage-plot-in-scala/">Stage plot in scala</a>
+      <a href="/guida/scheda-tecnica-band/">Scheda tecnica</a>
+      <a href="/guida/rider-tecnico/">Rider tecnico</a>
+      <a href="/guida/channel-list-input-list/">Channel list</a>
+      <a href="/guida/assorbimento-elettrico-palco/">Assorbimento elettrico</a>
+      <a href="/guida/esempi-stage-plot/">Esempi di stage plot</a>
+      <a href="/guida/microfoni/">Microfoni riconosciuti</a>
+      <a href="/guida/">Tutte le guide</a>
+    </nav>
+    <nav class="gruppo" aria-label="Stage plot per formazione"><span>Stage plot per formazione</span>
+      <a href="/stage-plot/band/">Band</a>
+      <a href="/stage-plot/jazz/">Jazz combo</a>
+      <a href="/stage-plot/coro/">Coro</a>
+      <a href="/stage-plot/bigband/">Big band</a>
+      <a href="/stage-plot/acustica/">Acustico</a>
+      <a href="/stage-plot/tributo/">Tribute band</a>
+      <a href="/stage-plot/orchestra/">Orchestra</a>
+      <a href="/stage-plot/chiesa/">Chiesa</a>
+      <a href="/stage-plot/matrimonio/">Matrimonio</a>
+      <a href="/stage-plot/dj/">DJ set</a>
+      <a href="/stage-plot/festival/">Festival</a>
+      <a href="/stage-plot/">Tutte le formazioni</a>
+    </nav>
+    <nav class="gruppo" aria-label="Altro"><span>Altro</span>
+      <a href="/consulenza/">Consulenza</a>
+      <a href="/alternative/">Alternative a Ridermaker e TecRider</a>
+      <a href="/orchestre/" title="Musicisti per concerti ed eventi: un servizio a parte dall'editor">Orchestre — musicisti per il tuo evento</a>
+      <a href="/termini/">Termini</a>
+      <a href="/privacy/">Privacy</a>
+    </nav>
+    <p class="firma">© 2026 stageplot.it — Simone Castellan</p>
+  </div>
+</footer>
 </body>
 </html>
