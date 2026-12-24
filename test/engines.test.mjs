@@ -32656,6 +32656,45 @@ t("PDF: la scaletta lunga va a pagina nuova con l'intestazione, senza righe a me
   } finally { reset(); }
 });
 
+/* TASTO «PDF» del pannello Scaletta (25/12/2026): stessa pagina di Esporta, da sola, piede «GG/MM/AAAA HH:MM · 1 di N». */
+function jsPdfFintoPdf() {
+  const F = jsPdfFinto();
+  return function (o) { const d = F(o); d.deletePage = (i) => { d.pagine.splice(i - 1, 1); }; d.output = () => ({}); d.textWithLink = (t, x, y) => d.text(t, x, y); d.getTextWidth = (x) => String(x).length * 1.9; return d; };
+}
+taPdf("PDF dal tasto della scaletta: stesso documento di Esporta, una facciata fino a 30 righe, piede con giorno e ora «1 di N»", async () => {
+  reset();
+  A.state.titolo = "Concerto di prova v3";
+  A.state.scaletta = Array.from({ length: 30 }, (_, i) => ({ tipo: i === 14 ? "pausa" : i === 29 ? "bis" : "brano", titolo: "Brano " + (i + 1), durata: "4:00", note: "" }));
+  const l0 = A.loadJsPDF, j0 = A.jspdf;
+  A.loadJsPDF = () => Promise.resolve(); A.jspdf = { jsPDF: jsPdfFintoPdf() };
+  try {
+    const r = await A.scalettaPdfCostruisci();
+    eq(r.doc.pagine.length, 1, "30 righe stanno su UNA facciata");
+    const pg = r.doc.pagine[0], testi = pg.testi.map((x) => x.t);
+    ok(testi.some((x) => /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2} · 1 di 1$/.test(x)), "piede «GG/MM/AAAA HH:MM · 1 di N»: " + testi.filter((x) => /di 1/.test(x)));
+    ok(!testi.some((x) => /^v\d/.test(x)), "niente versione nel piede");
+    ok(testi.some((x) => /^Bis$|Bis/.test(x)) && testi.some((x) => /Pausa/.test(x)), "le righe di Pausa e Bis ci sono");
+    ok(pg.testi.filter((x) => !/stageplot\.it$|di 1$/.test(x.t)).every((x) => x.y < 297 - 17 && x.x >= 15 && x.x <= 195), "contenuto dentro i margini ≥ 15 mm e sopra il piede");
+    ok(/^Scaletta - Concerto di prova - \d{4}-\d{2}-\d{2} \d{4}\.pdf$/.test(r.nome), "nome file senza «vN»: " + r.nome);
+    /* stesso documento di Esporta: le righe della pagina sono quelle di scalettaPdf sul foglio condiviso */
+    const dE = jsPdfFintoPdf()({ format: "a4" }); A.scalettaPdf(dE);
+    const solo = (d) => d.pagine.slice(d === dE ? 1 : 0)[0].testi.filter((x) => !/di 1$|stageplot\.it$/.test(x.t)).map((x) => x.t).join("|");
+    eq(solo(r.doc), solo(dE), "stesso testo di Esporta, nessun secondo disegno");
+    A.state.scaletta = [{ tipo: "brano", titolo: "", durata: "", note: "" }];
+    let ko = false; try { await A.scalettaPdfCostruisci(); } catch (_e) { ko = true; }
+    ok(ko, "scaletta vuota: nessun PDF");
+  } finally { A.loadJsPDF = l0; A.jspdf = j0; reset(); }
+});
+
+t("tasto PDF della scaletta: piccolo accanto a «Fatto», disattivo senza brani, condivisione sul telefono (25/12)", () => {
+  const h = readFileSync(join(root, "index.template.html"), "utf8");
+  ok(/<div class="sc-fine">\s*<button class="btn primary" id="bScalettaDone"[^>]*>Fatto<\/button>\s*<button class="btn" id="bScalettaPdf"[^>]*>PDF<\/button>/.test(h), "tasto secondario subito dopo «Fatto»");
+  ok(/bp\.disabled=vuota; bp\.title=vuota \? "Aggiungi almeno un brano"/.test(h), "senza brani è disattivato, con il suggerimento");
+  ok(/navigator\.canShare\(\{files:\[f\]\}\)[\s\S]{0,200}navigator\.share\(\{files:\[f\], title:r\.nome\}\)/.test(h), "sul telefono: Web Share col file, altrimenti scarica");
+  ok(/doc\.deletePage\(1\); pdfCredit\(doc, \{ora:ora\.testo\}\)/.test(h), "piede con giorno e ora");
+  ok(/if\(window\.__pdfScaletta===true && !scena\.foglio\) scalettaPdf\(doc\);/.test(h), "Esporta com'è");
+});
+
 t("scaletta nell'anteprima e nel link condiviso: stesse righe, voci vuote fuori", () => {
   reset();
   A.state.scaletta = JSON.parse(JSON.stringify(SCALETTA_PROVA));

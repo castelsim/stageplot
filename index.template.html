@@ -641,7 +641,10 @@
       <button type="button" class="btn" data-sc-add="cambio">Cambio palco</button>
     </div>
     <div class="sc-tot" id="scTot" role="status"></div>
-    <button class="btn primary" id="bScalettaDone" type="button">Fatto</button>
+    <div class="sc-fine">
+      <button class="btn primary" id="bScalettaDone" type="button">Fatto</button>
+      <button class="btn" id="bScalettaPdf" type="button" title="Scarica o condividi la sola scaletta in PDF">PDF</button>
+    </div>
   </div>
   <!-- CAMBI DI PALCO (Versioni L3, 25/11/2026): chi esce, entra o si sposta rispetto al palco base. Pannello come «Scaletta»: dalle Liste, dal menu del telefono, dalla ricerca. Le righe le scrive renderCambi(). -->
   <div class="sec cb-sec" id="cambiSec" hidden>
@@ -34080,6 +34083,55 @@ function scalettaTogli(i){
   return true;
 }
 /* Numeri, totale e avvisi, senza rifare i campi: si chiama a ogni tasto. */
+/* TASTO «PDF» del pannello Scaletta (25/12/2026): la stessa pagina che esce da Esporta (scalettaPdf), da sola, con piede «GG/MM/AAAA HH:MM · 1 di N» (giorno e ora di generazione, niente versione) e nome «Scaletta - Titolo - AAAA-MM-GG HHMM.pdf».
+   Telefono: foglio di condivisione col file (WhatsApp in un tocco); computer: il PDF si apre in una scheda col suo visore (Scarica); se la condivisione manca o fallisce, download. */
+function scalettaPdfNome(ora){
+  var t=titoloSenzaVersione(state.titolo).replace(/[\\\/:*?"<>|\u0000-\u001f]+/g," ").replace(/\s+/g," ").trim().slice(0,100).trim().replace(/[. ]+$/,"");
+  return "Scaletta"+(t ? " - "+t : "")+" - "+ora.file+".pdf";
+}
+function scalettaPdfCostruisci(){
+  return loadJsPDF().then(function(){
+    var ora=schOraRoma(new Date());
+    var doc=new window.jspdf.jsPDF({orientation:"portrait", unit:"mm", format:"a4", compress:true});
+    if(scalettaPdf(doc)!==true) throw new Error("scaletta vuota");
+    doc.deletePage(1); pdfCredit(doc, {ora:ora.testo});
+    return {doc:doc, nome:scalettaPdfNome(ora)};
+  });
+}
+function scalettaPdfApri(){
+  var bt=document.getElementById("bScalettaPdf");
+  if(!bt || bt.disabled || scalettaList().count<1) return Promise.resolve(false);
+  var touch=false; try{ touch=!!(navigator.share && navigator.canShare && window.matchMedia && matchMedia("(pointer:coarse)").matches && typeof File==="function"); }catch(_e){}
+  var finestra=null;
+  if(!touch){ try{ finestra=window.open("", "_blank"); }catch(_e){ finestra=null; } }   /* si apre subito, nel gesto dell'utente: poi riceve il PDF */
+  bt.disabled=true;
+  function scarica(r){ pdfSave(r.doc, r.nome); }
+  return scalettaPdfCostruisci().then(function(r){
+    if(touch){
+      var f=null; try{ f=new File([r.doc.output("blob")], r.nome, {type:"application/pdf"}); }catch(_e){ f=null; }
+      if(!f || !navigator.canShare({files:[f]})){ scarica(r); return true; }
+      return navigator.share({files:[f], title:r.nome}).then(function(){ return true; }, function(e){ if(!e || e.name!=="AbortError") scarica(r); return true; });
+    }
+    if(finestra && !finestra.closed){
+      var url=URL.createObjectURL(r.doc.output("blob"));
+      /* la scheda è una paginetta nostra: il PDF incorporato (visore del browser) e «Scarica» col nome vero del file (dal visore il nome sarebbe quello del blob) */
+      var dd=finestra.document, bd=dd.body;
+      dd.title=r.nome;
+      var st=dd.createElement("style"); st.textContent="html,body{margin:0;height:100%;font:14px system-ui,sans-serif;background:#475569}body{display:flex;flex-direction:column}a{align-self:flex-start;margin:8px;padding:8px 16px;border-radius:8px;background:#fff;color:#111827;font-weight:700;text-decoration:none}iframe{flex:1;border:0;width:100%;background:#fff}";
+      dd.head.appendChild(st);
+      var lk=dd.createElement("a"); lk.href=url; lk.download=r.nome; lk.textContent="Scarica"; lk.id="scarica"; bd.appendChild(lk);
+      var fr=dd.createElement("iframe"); fr.src=url; fr.title=r.nome; bd.appendChild(fr);
+      try{ finestra.opener=null; }catch(_e){}
+      setTimeout(function(){ try{ URL.revokeObjectURL(url); }catch(_e){} }, 120000);
+      return true;
+    }
+    scarica(r); return true;   /* niente scheda (blocco popup): scarica */
+  }).catch(function(){
+    if(finestra){ try{ finestra.close(); }catch(_e){} }
+    if(window.__toast) window.__toast("Non sono riuscito a preparare il PDF. Riprova tra un momento.", true);
+    return false;
+  }).then(function(v){ scalettaContorno(); return v; });
+}
 function scalettaContorno(){
   var host=document.getElementById("scRows"); if(!host) return;
   var voci=scalettaVoci(), n=0;
@@ -34095,6 +34147,8 @@ function scalettaContorno(){
       else { du.removeAttribute("aria-invalid"); du.title=""; } }
   });
   var vu=document.getElementById("scVuota"); if(vu) vu.hidden=voci.length>0;
+  var bp=document.getElementById("bScalettaPdf");
+  if(bp){ var vuota=!(scalettaList().count>0); bp.disabled=vuota; bp.title=vuota ? "Aggiungi almeno un brano" : "Scarica o condividi la sola scaletta in PDF"; }
   var tot=document.getElementById("scTot");
   if(tot){
     var d=scalettaList();
@@ -34168,6 +34222,7 @@ function renderScaletta(forza){
     b.addEventListener("click", function(){ scalettaAggiungi(b.getAttribute("data-sc-add")); });
   });
   var fb=document.getElementById("bScalettaDone"); if(fb) fb.addEventListener("click", toggleScaletta);
+  var pb=document.getElementById("bScalettaPdf"); if(pb) pb.addEventListener("click", function(){ scalettaPdfApri(); });
 })();
 function addStageBlock(){
   var bb=stageBlocks(); recalcStageBBox();
@@ -48746,7 +48801,7 @@ function scalettaPdf(doc){
     var tl=doc.splitTextToSize(r.testo, WT).slice(0,3);
     doc.setFontSize(8.5);
     var nl=r.note ? doc.splitTextToSize(r.note, WT).slice(0,3) : [];
-    var h=tl.length*(r.segno?4.6:5.2)+nl.length*4+2.6;
+    var h=tl.length*(r.segno?4.6:5.2)+nl.length*4+1.8;   /* passo 1,8 mm (era 2,6): 30 righe in una facciata (25/12/2026, tasto PDF) */
     if(y+h>274){ doc.addPage("a4","portrait"); y=PDF_TOP+5; testa(); }   /* la riga intera passa di pagina, con l'intestazione delle colonne */
     if(r.segno){ doc.setFillColor("#f1f5f9"); doc.rect(M, y-4.2, R-M, h-0.6, "F"); }
     doc.setTextColor(r.segno?"#334155":"#111827");
@@ -50046,7 +50101,7 @@ function pdfACapo(doc, txt, x, y, larg, passo){
   return y;
 }
 var PDF_TOT_FORZATO=0;   /* S4 fix 25/12: la cartellina A3 ha il fronte dell'editor + il retro dalla scheda: «1 di 2» anche sul fronte (di solito il totale è quello del solo disegno) */
-function pdfCredit(doc){
+function pdfCredit(doc, opz){
   var n=doc.getNumberOfPages(), nTot=PDF_TOT_FORZATO>=n ? PDF_TOT_FORZATO : n;
   for(var i=1;i<=n;i++){
     doc.setPage(i);
@@ -50061,6 +50116,7 @@ function pdfCredit(doc){
     /* il numero di pagina (revisione 28/09: su 30 pagine controllate, nessuna numerata — fogli separati fra
        regia e palco non si rimettevano in ordine). Più scuro del credito: questo si deve leggere.
        «1 di N» su ogni foglio, anche quando è uno solo (regola del 06/10 per ogni PDF che esce da qui). */
+    if(opz && opz.ora){ doc.setFontSize(8); doc.setTextColor(107,114,128); doc.text(opz.ora+" · "+i+" di "+nTot, pw/2, ph-16.2, {align:"center"}); continue; }   /* fogli a sé (scaletta dal tasto PDF): giorno e ora di generazione, niente versione */
     doc.setFontSize(8); doc.setTextColor(107,114,128); doc.text(i+" di "+nTot, pw/2, ph-16.2, {align:"center"});
     /* la versione accanto al numero di pagina (12/11, regola «versione su ogni foglio»): «v3 · 12/11/2026» */
     var _ver=pieDocumentoEtichetta();
