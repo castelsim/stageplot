@@ -319,7 +319,7 @@ run("tetto per email: 4 posti in due richieste sì, la terza no; un'altra email 
   assert.equal((await prenota(EV.slug, ["Platea|F|3", "Platea|F|4"], 300, { p_email: pubblico("tetto").toUpperCase() })).d.ok, true);
   const no = await prenota(EV.slug, ["Platea|F|5"], 300, { p_email: "  " + pubblico("tetto") });
   assert.equal(errore(no), "limite_email", JSON.stringify(no.d));
-  assert.equal(no.d.gia, 4); assert.equal(no.d.max, 4);
+  assert.equal(no.d.max, 4); assert.equal("gia" in no.d, false, "audit M2: l'anonimo non vede i posti dell'email: " + JSON.stringify(no.d));
   assert.equal((await prenota(EV.slug, ["Platea|F|5"], 301)).d.ok, true, "un'altra email prenota");
   assert.equal(errore(await prenota(EV.slug, ["Platea|F|6", "Platea|F|7", "Platea|F|8", "Platea|F|9", "Platea|F|10"], 302)), "troppi_posti");
 });

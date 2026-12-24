@@ -106,6 +106,9 @@ test("ogni codice d'errore ha il suo messaggio (specifica §5)", () => {
   assert.equal(m("posto_inesistente"), "La pianta è cambiata: ricarica la pagina e scegli di nuovo.");
   assert.equal(m("limite_email", { gia: 2, max: 4 }), "Con questa email hai già 2 posti: se ne possono prenotare al massimo 4. Per un gruppo più grande scrivi a info@stageplot.it.");
   assert.equal(m("limite_email", { gia: 1, max: 4 }), "Con questa email hai già 1 posto: se ne possono prenotare al massimo 4. Per un gruppo più grande scrivi a info@stageplot.it.");
+  /* audit M2: senza `gia` (anonimi, email non dell'account) niente numero, e niente «hai già 4 posti» di ripiego */
+  assert.equal(m("limite_email", { max: 4 }), "Con questa email si possono prenotare al massimo 4 posti per questo spettacolo. Per un gruppo più grande scrivi a info@stageplot.it.");
+  assert.equal(m("limite_email", { gia: undefined, max: 4 }), m("limite_email", { max: 4 }));
   assert.equal(m("troppi_posti"), "Puoi prenotare al massimo 4 posti. Per un gruppo più grande scrivi a info@stageplot.it.");
   assert.equal(m("dati_non_validi", { campo: "nome" }), "Scrivi il tuo nome");
   assert.equal(m("dati_non_validi", { campo: "cognome" }), "Scrivi il tuo cognome");
