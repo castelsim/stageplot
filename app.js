@@ -1341,34 +1341,6 @@ function pianoCodaLucido(it){
   s+='<line x1="0" y1="33" x2="'+w+'" y2="33" stroke="#050506" stroke-width="0.9"/></g><path d="'+P+'" fill="none"'+ST+' stroke-width="1"/></g></g>';
   return s;
 }
-/* Piano a coda parametrico — pianta reale: fascia (spine) DRITTA a sx, coda arrotondata
-   al fondo, bentside a destra con ansa a S verso il blocchetto tastiera. Ancore normalizzate
-   prese dalla pianta Steinway. Tastiera a tutta larghezza sul fronte (+y). */
-function pianoCoda(it){
-  var w2=it.w/2, d2=it.d/2;
-  function P(x,y){ return (x*w2).toFixed(1)+','+(y*d2).toFixed(1); }
-  var p='M '+P(-1,1)+
-    ' L '+P(-1,-0.66)+                                          /* fascia dritta (lato bassi) */
-    ' C '+P(-1,-0.90)+' '+P(-0.82,-1)+' '+P(-0.50,-1)+          /* spalla coda sx */
-    ' C '+P(-0.20,-1)+' '+P(0.10,-0.93)+' '+P(0.34,-0.79)+      /* coda → inizio bentside */
-    ' C '+P(0.60,-0.63)+' '+P(0.79,-0.40)+' '+P(0.875,-0.18)+   /* curva grande */
-    ' C '+P(0.94,-0.01)+' '+P(0.965,0.10)+' '+P(0.945,0.215)+   /* rientro ansa */
-    ' C '+P(0.935,0.30)+' '+P(0.962,0.365)+' '+P(1,0.44)+       /* ansa a S → blocchetto */
-    ' L '+P(1,1)+' Z';
-  var s='<path class="ic fBlack" d="'+p+'"/>';                                               // cassa nera lucida
-  s+='<g transform="scale(0.93)"><path d="'+p+'" fill="url(#gBoard)" stroke="#2a2c30" stroke-width="1.2"/></g>'; // tavola armonica
-  for(var i=0;i<7;i++){                                                                       // corde a ventaglio (bassi più lunghi)
-    var x=(-0.60+i*0.125)*w2, top=-(0.84-i*0.052)*d2;
-    s+='<line class="pstr" x1="'+(x-0.04*w2)+'" y1="'+top+'" x2="'+x+'" y2="'+(d2*0.52)+'"/>';
-  }
-  s+=lin(-0.72*w2,0.30*d2,0.80*w2,0.30*d2,'pstr');                                            // barra smorzatori
-  s+=lin(-0.55*w2,-0.30*d2,-0.10*w2,0.30*d2,'pstr')+lin(0.15*w2,-0.52*d2,0.45*w2,0.05*d2,'pstr'); // crociere piastra
-  s+='<path class="hilite" d="M '+(-w2+5)+','+(d2-30)+' L '+(-w2+5)+','+(-d2*0.62)+'"/>';      // riflesso fascia
-  s+=lin(-w2*0.35,d2-27,w2*0.35,d2-27,'ic thin');                                              // leggio
-  s+=bar(0,d2-17.5,it.w-14,5,'ic fill',1)+bar(0,d2-9,it.w-14,14,'ic thin',2);                  // ciglio + tastiera
-  for(var k=-2;k<=2;k++){ s+=bar(k*0.31*it.w*0.5,d2-9,9,7,'ic fill',1); }                      // gruppi tasti neri
-  return s;
-}
 /* Tastiera a barre graduate (xilofono/marimba): cornice trapezia + barre */
 
 /* ============ CATALOGO (dimensioni REALI in cm, verificate — vedi RICERCA.md) ============ */
@@ -4747,7 +4719,7 @@ var DEFAULT_LABELS = {
 /* ============ STATO ============ */
 var LS_KEY = "stageplot_v1";
 /* Versione di schema del documento (R-ORA-1): ogni blob `data` porta `_v`; migrate() (definita
-   sopra normalizeState) lo aggiorna al load. Oggi =1 → catena vuota (identità). Alzare + aggiungere
+   sopra normalizeState) lo aggiorna al load. Oggi =5 → catena v1→v5 (MIGRATIONS[1..4]). Alzare + aggiungere
    MIGRATIONS[n] quando la forma di `data` cambia, così ogni progetto vecchio si migra da solo. */
 var SCHEMA_VERSION = 5;
 var LS_KEY_VENUE = LS_KEY + "_venue";   /* immagine planimetria: chiave separata, scritta solo quando cambia (vedi persistVenueImg) */
@@ -5338,7 +5310,6 @@ function versioneNumeroNuovo(alt){
   VARIANTS.forEach(function(v,i){ var st=variantStateOf(v.id)||v.state, nv=varianteNomePulito(st && st.variante).toLowerCase(); if(nv===chiave) m=Math.max(m, versioneNumeroDi(v,i).n); });
   return m+1;
 }
-function nextVariantName(){ return "Versione "+versioneNumeroNuovo(); }
 /* congela lo state vivo nella slot della variante attiva (snapshot piatto, immagine planimetria strippata) */
 /* Campi del DOCUMENTO, non della scena (revisione 25/09): titolo, luogo, data, contatti e tipo di
    evento sono gli stessi per tutte le varianti. Vivevano in ogni variante, e cambiarli in una
@@ -5460,8 +5431,6 @@ function cabOltreTxt(mc){ var u=docUnita(); return u==="ft" ? (mc ? "oltre 300 f
 /* la chiave del taglio per contare i cavi «per taglio» nell'unità del documento */
 function cabCutKey(l, mc){ return docUnita()==="ft" ? cabCutFt(l.lenM, mc) : l.cut; }
 function cabTaglioUnita(){ return docUnita()==="ft" ? " ft" : " m"; }
-/* barra di scala in piedi: 1, 2, 5, 10, 20, 50 ft (la più lunga che sta sotto i 60 mm di carta) */
-function niceBarFeet(N){ var c=[1,2,5,10,20,50,100], best=c[0]; c.forEach(function(f){ if(f*CM_PER_FT*10/N<=60) best=f; }); return best; }
 /* Pedane in piedi (lotto 7 di analisi/2026-11-16_CATALOGO_PRO): moduli da tour, misure esatte. */
 var PEDANA_MISURE_RAPIDE_FT=[{t:"8'×4'", w:8*CM_PER_FT, d:4*CM_PER_FT},{t:"8'×8'", w:8*CM_PER_FT, d:8*CM_PER_FT},{t:"4'×4'", w:4*CM_PER_FT, d:4*CM_PER_FT},{t:"8'×2'", w:8*CM_PER_FT, d:2*CM_PER_FT}];
 /* Aggancio in piedi (19/11/2026): 6", 1', 2', 3' in centimetri esatti; dal 22/11 anche 1" e 3" (passi fini). Le chiavi sono i valori di DOC_EXTRA.snap. */
@@ -5825,7 +5794,6 @@ function schParentesiFonte(c){
 function schNotaInterna(c, quadra){
   return schParentesiFonte(c) || /\b(da\s+verificare|da\s+chiarire|dedotto|simone\s+il)\b/i.test(c) || (quadra && /\b(certo|scheda)\b/i.test(c));
 }
-function schQuadraInterna(c){ return schNotaInterna(c, true); }
 function schTogliMaschere(s){
   var n=0;
   s=String(s==null?"":s).replace(/[,;]?\s*(?:(?:tel|telefono|cell|cellulare)\.?\s*)?•{3}\s*\d{4}/gi, function(){ n++; return ""; });
@@ -9190,7 +9158,7 @@ function migrateLabels(it){
 }
 /* Migrazione di versione del documento (R-ORA-1). Gira in cima a normalizeState, che è il collo di
    bottiglia di OGNI load: localStorage (boot), cloud (openProject→importProject), import .json,
-   share/AI (#p=/#d=), undo/redo, realtime. Oggi SCHEMA_VERSION=1 → nessuno step, identità pura.
+   share/AI (#p=/#d=), undo/redo, realtime. Oggi SCHEMA_VERSION=5 → gli step MIGRATIONS[1..4] portano v1→v5.
    Quando la forma di `data` cambierà: alzare SCHEMA_VERSION e aggiungere uno step puro
    MIGRATIONS[n] = function(s){ ...trasforma da v(n) a v(n+1)...; return s; }. */
 var MIGRATIONS = {};
@@ -9490,7 +9458,6 @@ function programmaLuciDati(){
   });
   return {posizioni:posizioni, tot:tot, truss:truss};
 }
-function programmaLuciDisponibile(){ return haLuciTruss(); }
 function programmaLuciPdf(doc){
   var D=programmaLuciDati(); if(!D.posizioni.length && !D.truss.length) return false;
   var en=docEn(), L=function(it,e){ return en ? e : it; };
@@ -11238,7 +11205,6 @@ function lightRowModel(r){
 }
 function lightFnLabel(k){ for(var i=0;i<LIGHT_FN.length;i++) if(LIGHT_FN[i][0]===k) return LIGHT_FN[i][1]; return ""; }
 function lightPosLabel(k){ for(var i=0;i<LIGHT_POS.length;i++) if(LIGHT_POS[i][0]===k) return LIGHT_POS[i][1]; return ""; }
-function lightGearLabel(g){ return (TYPES[g] && TYPES[g].nome) ? TYPES[g].nome : String(g||""); }
 var nextLightId=1;
 function lightRowId(){ return "L"+(nextLightId++)+Math.random().toString(36).slice(2,5); }
 function lightRow(o){ o=o||{}; return {
@@ -15397,7 +15363,6 @@ function custNuovaForma(k, a, b, pts, testo){
   return it;
 }
 function custLimita(p){ var S=state.stage, mx=Math.max(S.w,S.d)*0.1; return {x:Math.max(-mx, Math.min(S.w+mx, p.x)), y:Math.max(-mx, Math.min(S.d+mx, p.y))}; }
-function custPunto(e){ var p=svgPoint(e); return custLimita({x:custAggancia(p.x, e), y:custAggancia(p.y, e)}); }
 /* Maiusc: quadrato/cerchio, o linea a 0/45/90° */
 function custVincola(k, a, b, e){
   if(!e || !e.shiftKey) return b;
@@ -15912,7 +15877,6 @@ function custFormaCampo(campo, raw){
   if(!custImpostaGeometria(it, campo, v, custSup()) || JSON.stringify(it)===prima){ renderProps(); return false; }
   render(); save(); return true;
 }
-function custFormaImposta(campo, v){ return custFormaCampo(campo, v); }   /* nome di prima (Tappa 2) */
 
 /* ---------- PRECISIONE: spostare, ridimensionare, trascinare il capo di una linea (dal gestore del palco) ---------- */
 function custSup(){ return {w:+state.stage.w||0, d:+state.stage.d||0}; }
@@ -16422,7 +16386,6 @@ function custRenderContorno(it, forza){   /* forza: riscrive anche il campo che 
    (body.cust-editor) e, se arrivano lo stesso (scorciatoie, proxy, ricerca), si fermano qui col messaggio unico. */
 var CUST_BLOCCATI="#fileBtn,#fileMenu [data-file],#evChip,#variantBar,#variantMenu [data-vm],#projStatus,#bChanList,#bRichiedi,#bExportHdr,#bShareHdr,#accountBtn,"+
   "#cloudSignout,#bCloud,#bHdrPdf,#bHdrImport,#bVenue,#bPdf,#bAi,#bShare,#bStageShape,#bAdattaPalco,#venueBtnImport,#venueBtnReload";
-function custBlocca(){ if(!custEditorAttivo()) return false; custEditorAvvisa(); return true; }
 (function(){
   try{
     document.addEventListener("click", function(e){
@@ -18726,7 +18689,6 @@ function proTipoDi(m){
 /* peso e consumo del modello: solo per gli elementi posati dal catalogo pro (pro:1), vedi sopra */
 function proKg(it){ var m=(it && it.pro) ? proModelOf(it) : null; return (m && m.kg!=null && isFinite(m.kg)) ? +m.kg : null; }
 function proWatt(it){ var m=(it && it.pro) ? proModelOf(it) : null; return (m && m.W!=null && isFinite(m.W)) ? Math.round(+m.W) : null; }
-function proRackU(id){ var m=PRO_DB[id]; return (m && m.rackU>0) ? m.rackU : null; }
 /* Applica il modello a un elemento già sul palco (pannello «Modello»): misura vera solo se la misura
    attuale non l'ha scelta l'utente (quella di partenza del tipo o una misura generata da noi). */
 function proApplica(it){
@@ -19891,7 +19853,6 @@ function cabSalitaM(a, b){
 /* tagli del multicore / del cavo di rete (m): i multicore di service si vendono a tagli più lunghi dell'XLR; oltre 100 m = rete o fibra (R17-R18) */
 var CAB_MC_CUTS=[10,15,20,30,40,50,60,80,100];
 function cabCutMc(m){ for(var i=0;i<CAB_MC_CUTS.length;i++){ if(CAB_MC_CUTS[i]>=m-1e-9) return CAB_MC_CUTS[i]; } return null; }
-function cabMargin(){ return 0; }   /* legacy, non più usato per il calcolo */
 function polyLen(pts){ var d=0; for(var i=1;i<pts.length;i++){ d+=Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]); } return d; }
 /* ── Routing ORTOGONALE dei cavi (mai diagonali): percorso a L, run lungo l'asse dominante + gomito vicino al bersaglio ── */
 function orthCorner(a,b){ return (Math.abs(b[1]-a[1])>=Math.abs(b[0]-a[0])) ? [a[0],b[1]] : [b[0],a[1]]; }
@@ -20008,9 +19969,6 @@ function obstacleRects(){
   });
   return rects;
 }
-function _segHits(p,q,rects){ var x0=Math.min(p[0],q[0]),x1=Math.max(p[0],q[0]),y0=Math.min(p[1],q[1]),y1=Math.max(p[1],q[1]);
-  for(var i=0;i<rects.length;i++){ var r=rects[i]; if(x0<r.x1 && x1>r.x0 && y0<r.y1 && y1>r.y0) return true; } return false; }
-function _uniqNums(arr){ arr.sort(function(a,b){return a-b;}); var o=[]; for(var i=0;i<arr.length;i++){ if(!o.length||Math.abs(arr[i]-o[o.length-1])>0.5) o.push(arr[i]); } return o; }
 /* L3 (15/11/2026, CAVI_SUL_PALCO R7-R10, decisione di Simone: «ortogonale di serie, diretto come opzione»).
    Instradatore ortogonale a COSTO MINIMO: A* su reticolo (passo 20 cm + le linee degli ingombri, delle corsie e dei due capi), stato =
    (nodo, direzione) per la penalità di curva, coda binaria. Gli ingombri (core + 6 cm) sono vietati; la fascia di rispetto (16 cm) costa un
@@ -21226,23 +21184,6 @@ function cabLoomRegions(polys){
   });
   return out;
 }
-function cabLoomMarkup(polys){
-  if(state.cab.looms===false || polys.length<2) return '';
-  var regs=cabLoomRegions(polys); window.__loomN=regs.length;   /* letto dalla legenda (stesso passaggio di render) */
-  if(!regs.length) return '';
-  var LBL=window.__cabStatic || state.cab.labelMode==="always" || document.body.classList.contains("viewmode");
-  var s='<g class="cab-loomlayer cabgrp" data-own="">';   /* C3: i fasci (aggregato) sfumano con qualunque hover */
-  regs.forEach(function(r){
-    var w=Math.min(8+2.5*r.n, 20);   /* fascia più larga con più cavi */
-    var x1,y1,x2,y2; if(r.ori==='h'){ x1=r.a; x2=r.b; y1=y2=r.pos; } else { x1=x2=r.pos; y1=r.a; y2=r.b; }
-    s+='<path class="cab-loom" style="stroke-width:'+w.toFixed(1)+'px" d="M '+x1.toFixed(1)+' '+y1.toFixed(1)+' L '+x2.toFixed(1)+' '+y2.toFixed(1)+'"/>';
-    if(LBL && state.cab.showLabels!==false){
-      var mx=(x1+x2)/2, my=(y1+y2)/2, tr=(r.ori==='v')?' transform="rotate(-90 '+mx.toFixed(1)+' '+my.toFixed(1)+')"':'';
-      s+='<text class="cab-lbl cab-loom-lbl" x="'+mx.toFixed(1)+'" y="'+(my-(w/2+3)).toFixed(1)+'"'+tr+' text-anchor="middle">sub-snake ×'+r.n+'</text>';
-    }
-  });
-  return s+'</g>';
-}
 function cablingMarkup(){
   window.__loomN=0;   /* azzera PRIMA degli early-return: la legenda non deve leggere un conteggio stantio */
   if(!state.cab || !state.cab.on) return '';
@@ -21848,7 +21789,6 @@ function elecConnOf(it, a, ov){
   if(k==="cee") return {k:"cee", label:"CEE"+(a>32?"63":(a>16?"32":"16"))};
   return {k:"sk", label:"Schuko"};
 }
-function elecMargin(){ return 0.2; }
 function elecKW(w){ return (w/1000).toFixed(1).replace(".",",")+" kW"; }
 /* Corrente del totale (23/11/2026): in trifase la corrente utile è quella PER FASE, W/(230·3): 21,4 kW erano «93 A», che a chi legge fa pensare a quadri da 32 A troppo piccoli; sono ~31 A per fase. Monofase invariato (W/230). Solo testo: i W e i carichi non cambiano. */
 function elecAmpTot(totW, trifase){ if(!trifase) return Math.round(totW/ELEC_VOLT)+" A"; var f=Math.round(totW/(ELEC_VOLT*3)); return f<1 ? "<1 A per fase" : "~"+f+" A per fase"; }
@@ -33696,7 +33636,6 @@ function applyTheme(dark){
 /* A11y canvas (audit H-10): annunci per screen reader nella regione #a11yLive. */
 function a11yAnnounce(msg){ var el=document.getElementById("a11yLive"); if(!el) return; el.textContent=""; setTimeout(function(){ el.textContent=msg; }, 30); }
 function a11yDesc(it){ if(!it) return ""; var nm=(it.label!=null&&it.label!=="")?String(it.label):((typeof defaultLabel==="function"&&defaultLabel(it.type)) || (TYPES[it.type]&&TYPES[it.type].nome) || String(it.type||"elemento")); return nm+", posizione "+Math.round(it.x)+", "+Math.round(it.y)+(it.rot?(", ruotato "+Math.round(it.rot)+" gradi"):""); }
-function a11yItemIndex(id){ var a=state.items||[]; for(var i=0;i<a.length;i++){ if(a[i].id===id) return i; } return -1; }
 /* Finestre costruite fuori dal motore di dialogo: nessuna aveva un gestore di Esc, e «Produzione —
    reparti» restava perfino a intercettare i click. In più un solo Esc chiudeva TRE livelli insieme
    (finestra + selezione sul palco + ricerca nel catalogo): ora chiude un livello per volta. (06/08) */
@@ -34350,16 +34289,6 @@ function assessOut(out, stageW, stageD, fp){
   return {tooSmall:tooSmall, overlaps:overlaps, relevantOverlaps:overlaps, measure:m};
 }
 
-function orchestraScore(counts, stageW, stageD){
-  var out=buildOrchestraOut(counts), m=measureOrchestraOut(out), fp=frontPad(m), C={x:stageW/2, y:stageD-fp};
-  var overflow =
-    Math.max(0, -(C.y+m.minY))+
-    Math.max(0, C.y+m.maxY-stageD)+
-    Math.max(0, -(C.x-m.maxX))+
-    Math.max(0, C.x+m.maxX-stageW);
-  var a=assessOut(out, stageW, stageD, fp);
-  return overflow + a.relevantOverlaps*35;
-}
 
 
 
@@ -36492,10 +36421,6 @@ MIKING.batteria={ options:[["full","Completa (un mic per pezzo)"],["reduced","Ri
   } };
 /* "Nessun microfono": scelta esplicita → 0 canali, nessun errore nella input list. Applicata a TUTTE le microfonazioni. */
 Object.keys(MIKING).forEach(function(t){ var mk=MIKING[t], orig=mk.chans; mk.chans=function(m, it){ return m==="__nomic__" ? [] : orig(m, it); }; });   /* it: la batteria legge i suoi pezzi */
-/* sorgente canali di un elemento multi-input: se ha una microfonazione scelta usa quella, altrimenti IN_MULTI fisso */
-function inMultiList(it){ var mk=MIKING[it.type]; if(mk) return mk.chans(it.miking||mk.def, it);
-  var cc=compChans(it); if(cc) return cc;
-  return IN_MULTI[it.type]; }
 /* Componibile con canali che seguono i pezzi montati (set percussioni): la lista non promette
    microfoni su strumenti che non ci sono. Null = usa l'IN_MULTI fisso. */
 function compChans(it){ var c=it&&COMP[it.type]; return (c&&c.chans)?c.chans(it):null; }
@@ -38066,7 +37991,6 @@ function sectionColor(name){
   var h=0; for(var i=0;i<name.length;i++) h=(h*31+name.charCodeAt(i))>>>0;
   return SECTION_PALETTE[h%SECTION_PALETTE.length];
 }
-function techSoloOn(){ return soloOn("cabin")||soloOn("cabout")||soloOn("mond"); }
 /* elemento che, nel solo/fuoco di un layer di cablaggio, diventa un PUNTO colorato+nominato:
    audio (cabin/cabout/mond) = i MUSICISTI · power (elec) = i CARICHI (Simone 21/07: Power come Input). */
 function techDotItem(it, id){
@@ -38997,7 +38921,6 @@ function renderPmAccList(){
   var _mc=macchineAscolto(); if(_mc) s+='<div class="insp-row"><b>Macchine e aste</b><small>'+esc(macchineTesto(_mc))+'</small></div>';
   el.innerHTML=s;
 }
-var cabOpen=false;   /* legacy: pannello tolto */
 /* famiglia del cavo selezionato: serve al comando «Segmenta», che vale per tutte e tre */
 function cabSelFam(){
   if(selCab) return {fam:"cab", key:selCab, store:(state.cab&&state.cab.manual)};
@@ -39758,7 +39681,6 @@ function cabUnlinkOne(key){
   var dopo=patchList().rows.filter(function(r){ return r.box && !r.reserved && !r.spare; }).length;
   return Math.max(1, prima-dopo);
 }
-function cabMicToggle(key){ var m=cabManual(key); m.micOff=!m.micOff; if(m.micOff) delete m.mic; __cabRes=null; save(); render(); }
 /* Input list: cambia il microfono/tipo di un canale (testo libero: "SM58", "DI", "Line"…). Vuoto = togli il mic. */
 /* Cambiando microfono il 48V forzato a mano si azzera e torna quello del microfono nuovo (revisione 28/09):
    restava quello di prima, e un KM184 messo al posto di un SM58 usciva senza phantom. */
@@ -39801,7 +39723,6 @@ function cabSetStandShared(key, v){
   __cabRes=null; save(); render();
 }
 function cabSetP48(key, v){ var m=cabManual(key); if(v==null) delete m.p48; else m.p48=!!v; __cabRes=null; save(); render(); }
-function cabMoveInput(key, dir){ _listMove(patchList().rows.map(function(r){return r.key;}), key, dir, function(o){ state.cab.order=o; }); }
 function cabMoveMonitor(id, dir){ _listMove(monitorList().rows.map(function(r){return r.sinkId;}), id, dir, function(o){ state.cab.monOrder=o; }); }
 /* Rinomina dell'elemento dalla riga di una lista. Serve a TUTTE le liste (Input, Monitor, Power):
    il nome è dell'elemento, non del canale — perciò invalida entrambe le cache dei motori. */
@@ -42377,11 +42298,11 @@ function techAccordionOpen(which){
      non la riportava (il flag non si ripristina): solo un reload. I layer si escludono gia' da
      soli, quindi l'esclusivita' qui serve solo alle tre sezioni che NON sono corpo di un layer. */
   var mia=ACC_DEL_LAYER[layerAccOpen]||null;   /* la lista che il layer aperto sta mostrando: intoccabile */
-  auditOpen=cabOpen=elecOpen=false;            /* questi tre non sono mai il corpo di un layer */
+  auditOpen=elecOpen=false;                    /* queste non sono mai il corpo di un layer */
   if(mia!=="patch") patchOpen=false;
   if(mia!=="mon")   monOpen=false;
   if(mia!=="load")  loadOpen=false;
-  if(which==="audit")auditOpen=true; else if(which==="cab")cabOpen=true; else if(which==="elec")elecOpen=true;
+  if(which==="audit")auditOpen=true; else if(which==="elec")elecOpen=true;
   else if(which==="patch")patchOpen=true; else if(which==="mon")monOpen=true; else if(which==="load")loadOpen=true;
 }
 /* Maniglia di ridimensionamento della colonna destra (solo desktop). Trascina la cucitura canvas↔props:
@@ -45868,8 +45789,6 @@ function pdfNomeFileTesto(){
     document.getElementById("versName").value="";
   });
   document.getElementById("bHdrImport").addEventListener("click", function(){ document.getElementById("importJson").click(); });
-  document.getElementById("shareTabLink").addEventListener("click", function(){ openShare(); });
-  document.getElementById("shareTabPdf").addEventListener("click", function(){ closeShare(); document.getElementById("bPdf").click(); });
   document.getElementById("shareGoPdf").addEventListener("click", function(){ closeShare(); document.getElementById("bPdf").click(); });
   modal.addEventListener("click", function(e){ if(e.target===modal) closeShare(); });
   document.addEventListener("keydown", function(e){ if(!modal.hidden && e.key==="Escape") closeShare(); });

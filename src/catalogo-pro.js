@@ -176,7 +176,6 @@ function proTipoDi(m){
 /* peso e consumo del modello: solo per gli elementi posati dal catalogo pro (pro:1), vedi sopra */
 function proKg(it){ var m=(it && it.pro) ? proModelOf(it) : null; return (m && m.kg!=null && isFinite(m.kg)) ? +m.kg : null; }
 function proWatt(it){ var m=(it && it.pro) ? proModelOf(it) : null; return (m && m.W!=null && isFinite(m.W)) ? Math.round(+m.W) : null; }
-function proRackU(id){ var m=PRO_DB[id]; return (m && m.rackU>0) ? m.rackU : null; }
 /* Applica il modello a un elemento già sul palco (pannello «Modello»): misura vera solo se la misura
    attuale non l'ha scelta l'utente (quella di partenza del tipo o una misura generata da noi). */
 function proApplica(it){

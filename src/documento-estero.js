@@ -111,8 +111,6 @@ function cabOltreTxt(mc){ var u=docUnita(); return u==="ft" ? (mc ? "oltre 300 f
 /* la chiave del taglio per contare i cavi «per taglio» nell'unità del documento */
 function cabCutKey(l, mc){ return docUnita()==="ft" ? cabCutFt(l.lenM, mc) : l.cut; }
 function cabTaglioUnita(){ return docUnita()==="ft" ? " ft" : " m"; }
-/* barra di scala in piedi: 1, 2, 5, 10, 20, 50 ft (la più lunga che sta sotto i 60 mm di carta) */
-function niceBarFeet(N){ var c=[1,2,5,10,20,50,100], best=c[0]; c.forEach(function(f){ if(f*CM_PER_FT*10/N<=60) best=f; }); return best; }
 /* Pedane in piedi (lotto 7 di analisi/2026-11-16_CATALOGO_PRO): moduli da tour, misure esatte. */
 var PEDANA_MISURE_RAPIDE_FT=[{t:"8'×4'", w:8*CM_PER_FT, d:4*CM_PER_FT},{t:"8'×8'", w:8*CM_PER_FT, d:8*CM_PER_FT},{t:"4'×4'", w:4*CM_PER_FT, d:4*CM_PER_FT},{t:"8'×2'", w:8*CM_PER_FT, d:2*CM_PER_FT}];
 /* Aggancio in piedi (19/11/2026): 6", 1', 2', 3' in centimetri esatti; dal 22/11 anche 1" e 3" (passi fini). Le chiavi sono i valori di DOC_EXTRA.snap. */

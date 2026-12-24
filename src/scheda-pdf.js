@@ -41,7 +41,6 @@ function schParentesiFonte(c){
 function schNotaInterna(c, quadra){
   return schParentesiFonte(c) || /\b(da\s+verificare|da\s+chiarire|dedotto|simone\s+il)\b/i.test(c) || (quadra && /\b(certo|scheda)\b/i.test(c));
 }
-function schQuadraInterna(c){ return schNotaInterna(c, true); }
 function schTogliMaschere(s){
   var n=0;
   s=String(s==null?"":s).replace(/[,;]?\s*(?:(?:tel|telefono|cell|cellulare)\.?\s*)?•{3}\s*\d{4}/gi, function(){ n++; return ""; });
