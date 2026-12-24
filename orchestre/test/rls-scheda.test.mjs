@@ -56,14 +56,14 @@ async function conTutto(nome, { scrittura = true, aggiunte = true } = {}) {
 const sez = (r, nome) => r.d.sezioni.find((x) => x.sezione === nome);
 const TAB_SCALETTA = "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | Brano uno | Persona A | in apertura |\n| 2 | Brano due | Persona B | |";
 
-run("primo riempimento: le otto sezioni nascono dalla scena ATTIVA (info, orari, scaletta, logistica), il documento non cambia, è idempotente", async () => {
+run("primo riempimento: le nove sezioni nascono dalla scena ATTIVA (info, orari, scaletta, logistica), il documento non cambia, è idempotente", async () => {
   const { a, app } = await conTutto("riemp");
   const id = await progetto(a.uid);
   const prima = await impronta(id);
   const r = await app("leggi", { p_id: id });
   assert.equal(r.d.ok, true, JSON.stringify(r.d));
-  assert.equal(r.d.sezioni.length, 8);
-  assert.deepEqual(r.d.sezioni.map((x) => x.sezione), ["info", "convocazioni", "logistica", "pasti", "scaletta", "mixerini", "note", "post_concerto"]);
+  assert.equal(r.d.sezioni.length, 9);
+  assert.deepEqual(r.d.sezioni.map((x) => x.sezione), ["info", "convocazioni", "organico", "logistica", "pasti", "scaletta", "mixerini", "note", "post_concerto"]);
   assert.equal(r.d.revisione, 1);
   assert.equal(sez(r, "info").testo, "Evento: Concerto di prova\nData: 27/12/2026\nOra: 18:30\nLuogo: Teatro di prova");
   assert.equal(sez(r, "convocazioni").testo, "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 14:00 | Load in | | | |\n| 16:00 | Soundcheck | | | |\n| 18:30 (TBC) | Concerto | | | |");
@@ -72,12 +72,14 @@ run("primo riempimento: le otto sezioni nascono dalla scena ATTIVA (info, orari,
   assert.equal(sez(r, "pasti").testo, ""); assert.equal(sez(r, "note").testo, "");
   assert.equal(sez(r, "note").versione, 1);
   assert.equal(sez(r, "pasti").formato, undefined, "il formato si dà solo per le tabelle vuote");
+  assert.match(sez(r, "organico").formato, /^\| Ruolo \| Nome \| Note \|\n\|---\|---\|---\|$/);
+  assert.equal(sez(r, "organico").testo, "", "l'Organico parte vuoto: nessun dato inventato");
   assert.match(sez(r, "mixerini").formato, /^\| Musicista \| Canali \| Nomi \|\n\|---\|---\|---\|$/);
   // la seconda apertura non cambia nulla; riempire due volte = stesse righe
   const riga = await sql(`select to_json(md5(string_agg(testo || versione::text, '|' order by sezione))) from public.stageplot_scheda_sezioni where project_id = '${id}';`);
   await psql(`select public.sch_riempi('${id}'); select public.sch_riempi('${id}');`);
   assert.equal(await sql(`select to_json(md5(string_agg(testo || versione::text, '|' order by sezione))) from public.stageplot_scheda_sezioni where project_id = '${id}';`), riga);
-  assert.equal(await sql(`select count(*) from public.stageplot_scheda_sezioni where project_id = '${id}';`), 8);
+  assert.equal(await sql(`select count(*) from public.stageplot_scheda_sezioni where project_id = '${id}';`), 9);
   assert.equal(await impronta(id), prima, "il documento del progetto non si tocca");
   // un documento senza nulla: scheda vuota, revisione 0
   const id2 = await progetto(a.uid, "Vuoto", { _doc: 1, variants: [] });
@@ -99,7 +101,7 @@ run("B non vede, non legge e non scrive la scheda di A, anche conoscendo l'id (a
   assert.equal((await rest(env, B.a.tok, `stageplot_scheda_sezioni?project_id=eq.${id}`)).d.length, 0);
   assert.equal((await rest(env, B.a.tok, `stageplot_schede?project_id=eq.${id}`)).d.length, 0);
   assert.equal((await rest(env, B.a.tok, `stageplot_scheda_storico?project_id=eq.${id}`)).d.length, 0);
-  assert.equal((await rest(env, A.a.tok, `stageplot_scheda_sezioni?project_id=eq.${id}`)).d.length, 8, "A le vede (lettura diretta del proprietario)");
+  assert.equal((await rest(env, A.a.tok, `stageplot_scheda_sezioni?project_id=eq.${id}`)).d.length, 9, "A le vede (lettura diretta del proprietario)");
   // nessuna scrittura diretta dall'API, nemmeno per il proprietario
   for (const [t, body] of [["stageplot_scheda_sezioni", { project_id: id, sezione: "note", user_id: A.a.uid, testo: "x" }], ["stageplot_schede", { project_id: id, user_id: A.a.uid }], ["stageplot_scheda_storico", { project_id: id, user_id: A.a.uid, revisione: 9, sezione: "note", versione: 1, testo: "x", fonte: "app", tipo: "nota" }]]) {
     assert.ok(!(await rest(env, A.a.tok, t, { method: "POST", body })).ok, "insert diretto " + t);
@@ -210,7 +212,7 @@ run("formato: tabelle a colonne fisse (scaletta, convocazioni, mixerini), masche
   const id = await progetto(A.a.uid);
   const imp = await impronta(id);
   const v = async (n) => sez(await A.app("leggi", { p_id: id, p_sezione: n }), n).versione;
-  const prova = async (nome, testo) => (await A.key("aggiorna", { p_id: id, p_sezione: nome, p_testo: testo, p_versione: await v(({ "Scaletta": "scaletta", "Mixerini personal": "mixerini", "Convocazioni e orari": "convocazioni", "Pasti": "pasti" })[nome] || nome) })).d;
+  const prova = async (nome, testo) => (await A.key("aggiorna", { p_id: id, p_sezione: nome, p_testo: testo, p_versione: await v(({ "Scaletta": "scaletta", "Mixerini personal": "mixerini", "Convocazioni e orari": "convocazioni", "Pasti": "pasti", "Organico": "organico" })[nome] || nome) })).d;
   const casi = [
     ["scaletta", "| Titolo | N° | Chi canta | Note |\n|---|---|---|---|\n| a | 1 | | |", /intestazione/],
     ["scaletta", "| N° | Titolo | Chi canta | Note |\n| 1 | a | b | c |", /trattini/],
@@ -218,6 +220,9 @@ run("formato: tabelle a colonne fisse (scaletta, convocazioni, mixerini), masche
     ["scaletta", "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\nun testo qualsiasi", /cominciare e finire con \|/],
     ["convocazioni", "| Ora | Cosa | Chi | Dove |\n|---|---|---|---|", /intestazione/],
     ["Mixerini personal", "| Musicista | Canali |\n|---|---|", /intestazione/],
+    ["organico", "| Nome | Ruolo | Note |\n|---|---|---|", /intestazione/],
+    ["Organico", "| Ruolo | Nome | Note |\n|---|---|---|\n| Tastiera | Persona A |", /attese 3 colonne, trovate 2/],
+    ["organico", "| Ruolo | Nome | Note |\n| Tastiera | Persona A | |", /trattini/],
     ["info", "Telefono: ••• 4567", /oscurati/],
     ["note", "x".repeat(20001), /oltre 20000/],
   ];
@@ -230,6 +235,7 @@ run("formato: tabelle a colonne fisse (scaletta, convocazioni, mixerini), masche
   assert.equal((await prova("Scaletta", TAB_SCALETTA)).ok, true);
   assert.equal((await prova("Mixerini personal", "| Musicista | Canali | Nomi |\n|---|---|---|\n| Persona A | 1-2 | voce, chitarra |")).ok, true);
   assert.equal((await prova("Convocazioni e orari", "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 14:00 | Carico | Tutti | Palco | a \\| b |")).ok, true);
+  assert.equal((await prova("Organico", "| Ruolo | Nome | Note |\n|---|---|---|\n| Tastiera | Persona A | domenica |\n| Voce | Persona B | |")).ok, true);
   assert.equal((await prova("scaletta", "")).ok, true, "una tabella si può svuotare");
   // pulizia: caratteri di controllo tolti, a capo normalizzati, spazi finali
   const ok = (await prova("Pasti", "Pranzo\u0007 alle 13:00  \r\nCena dopo il concerto\r\n\r\n")).ok;
@@ -276,7 +282,7 @@ run("note: data e ora di Roma, in coda, solo nelle sezioni a testo libero (in ta
   assert.ok(n.aggiunta_il === romaOra || n.aggiunta_il.slice(0, 11) === romaOra.slice(0, 11), "ora di Roma: " + n.aggiunta_il + " vs " + romaOra);
   assert.equal((await A.key("nota", { p_id: id, p_testo: "seconda", p_sezione: "Post-concerto" })).d.sezione, "post_concerto");
   assert.equal(sez(await A.app("leggi", { p_id: id, p_sezione: "note" }), "note").testo, `- ${n.aggiunta_il} — primo\n  su due righe`);
-  for (const t of ["scaletta", "Convocazioni e orari", "mixerini"]) assert.equal((await A.app("nota", { p_id: id, p_testo: "x", p_sezione: t })).d.errore, "sezione_a_tabella", t);
+  for (const t of ["scaletta", "Convocazioni e orari", "mixerini", "Organico"]) assert.equal((await A.app("nota", { p_id: id, p_testo: "x", p_sezione: t })).d.errore, "sezione_a_tabella", t);
   assert.equal((await A.app("nota", { p_id: id, p_testo: "   " })).d.errore, "forma_non_valida");
   assert.equal((await A.app("nota", { p_id: id, p_testo: "x".repeat(2001) })).d.errore, "forma_non_valida");
   assert.equal((await A.app("nota", { p_id: id, p_testo: "x", p_sezione: "boh" })).d.errore, "forma_non_valida");
@@ -422,10 +428,39 @@ run("riempimento: un documento strano o senza scene non ferma nessuno e dà una 
     const id = await progetto(A.a.uid, "Strano", d);
     const r = await A.app("leggi", { p_id: id });
     assert.equal(r.d.ok, true, JSON.stringify(d) + " → " + JSON.stringify(r.d));
-    assert.equal(r.d.sezioni.length, 8);
+    assert.equal(r.d.sezioni.length, 9);
   }
   const idC = await progetto(A.a.uid, "Cestino", doc());
   await psql(`update public.stageplot_projects set deleted_at = now() where id = '${idC}';`);
   await psql(`select public.sch_riempi('${idC}');`);
   assert.equal(await sql(`select count(*) from public.stageplot_schede where project_id = '${idC}';`), 0);
+});
+
+run("Organico (0117): nona sezione dopo «Convocazioni e orari»; presente in TUTTE le schede, vuota; domanda «chi suona alla tastiera»: si legge da tutte e tre le vie; cronologia e ripristino come le altre", async () => {
+  const A = await conTutto("organico");
+  const id = await progetto(A.a.uid);
+  assert.equal(await sql(`select count(*) from public.stageplot_schede s where not exists (select 1 from public.stageplot_scheda_sezioni z where z.project_id = s.project_id and z.sezione = 'organico');`), 0, "nessuna scheda senza Organico");
+  assert.deepEqual(await sql(`select to_json(array[public.sch_sezione('Organico'), public.sch_sezione('ORGANICO'), public.sch_nome('organico')]);`), ["organico", "organico", "Organico"]);
+  assert.equal(await sql(`select public.sch_ordine('organico') - public.sch_ordine('convocazioni');`), 1);
+  const TAB = "| Ruolo | Nome | Note |\n|---|---|---|\n| Tastiera | Persona A | domenica |\n| Voce solista | Persona B | |";
+  for (const [nome, f] of [["app", A.app], ["chiave", A.key], ["token", A.tok]]) {
+    const r = await f("leggi", { p_id: id, p_sezione: "Organico" });
+    assert.equal(r.d.ok, true, nome + JSON.stringify(r.d));
+    assert.deepEqual(r.d.sezioni.map((x) => x.sezione), ["organico"], nome);
+  }
+  const v = sez(await A.key("leggi", { p_id: id, p_sezione: "organico" }), "organico").versione;
+  const w = await A.tok("aggiorna", { p_id: id, p_sezione: "Organico", p_testo: TAB, p_versione: v });
+  assert.equal(w.d.ok, true, JSON.stringify(w.d));
+  for (const f of [A.app, A.key, A.tok]) assert.equal(sez(await f("leggi", { p_id: id, p_sezione: "organico" }), "organico").testo, TAB);
+  const rev = (await A.key("cronologia", { p_id: id, p_sezione: "organico" })).d.revisioni;
+  assert.equal(rev.length, 1);
+  assert.equal(rev[0].sezioni[0].sezione, "organico");
+  // ripristino della sola sezione: torna vuota; gli altri testi non si toccano
+  const p = await A.key("ripristina", { p_id: id, p_revisione: 1, p_sezione: "organico" });
+  assert.equal(p.d.ok, true, JSON.stringify(p.d));
+  assert.equal(sez(await A.key("leggi", { p_id: id, p_sezione: "organico" }), "organico").testo, "");
+  // la ricerca trova l'Organico
+  await A.key("aggiorna", { p_id: id, p_sezione: "organico", p_testo: TAB, p_versione: sez(await A.key("leggi", { p_id: id, p_sezione: "organico" }), "organico").versione });
+  const c = await A.key("cerca", { p_parole: "tastiera persona" });
+  assert.ok(c.d.risultati.some((x) => x.sezione === "organico"), JSON.stringify(c.d));
 });
