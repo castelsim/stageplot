@@ -22,3 +22,10 @@ test("B5: in modalità log gli indirizzi sono oscurati", () => {
     for (const r of righe) assert.ok(r.includes("mascheraEmail("), `${n}: ${r.trim()}`);
   }
 });
+
+test("B4 e M7: submit-feedback usa davvero il controllo del progetto e il filtro della fascia", () => {
+  const src = senzaCommenti(f("submit-feedback"));
+  assert.ok(/f\.project_id\s*=\s*await progettoDelUtente\(\s*supabase\s*,\s*f\.user_id\s*,\s*f\.project_id\s*\)/.test(src), "manca il controllo del progetto dell'utente");
+  assert.ok(/\.or\(\s*fascia\.filtroOr\s*\)/.test(src), "il conteggio non usa il filtro della fascia");
+  assert.ok(/oraPiena\(\s*nellOra\s*,\s*f\.user_id\s*\)/.test(src), "il tetto non distingue la fascia");
+});
