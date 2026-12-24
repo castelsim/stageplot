@@ -132,6 +132,7 @@ Deno.test("ogni errore del database diventa lo stato HTTP giusto, coi suoi detta
     [{ ok: false, errore: "posto_preso", presi: ["Platea|A|5"] }, 409],
     [{ ok: false, errore: "posto_riservato", posti: ["Platea|A|1"] }, 409],
     [{ ok: false, errore: "limite_email", gia: 2, max: 4 }, 409],
+    [{ ok: false, errore: "limite_email", max: 4 }, 409],
     [{ ok: false, errore: "posto_inesistente", posti: ["Platea|Z|1"] }, 400],
     [{ ok: false, errore: "troppi_posti" }, 400],
     [{ ok: false, errore: "dati_non_validi", campo: "nome" }, 400],

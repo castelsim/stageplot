@@ -174,7 +174,9 @@
         return "Uno dei posti che avevi scelto non è prenotabile: scegline un altro.";
       case "posto_inesistente": return "La pianta è cambiata: ricarica la pagina e scegli di nuovo.";
       case "limite_email":
-        return "Con questa email hai già " + nPosti(typeof d.gia === "number" ? d.gia : max) +
+        /* senza `gia` (audit M2: il server non dice quanti posti ha già un'email) il messaggio resta generico */
+        if (typeof d.gia !== "number") return "Con questa email si possono prenotare al massimo " + max + " posti per questo spettacolo. Per un gruppo più grande scrivi a " + CONTATTO + ".";
+        return "Con questa email hai già " + nPosti(d.gia) +
           ": se ne possono prenotare al massimo " + max + ". Per un gruppo più grande scrivi a " + CONTATTO + ".";
       case "limite_connessione":
         return "Da questa connessione sono già stati prenotati " + nPosti(typeof d.gia === "number" ? d.gia : (d.max || 8)) +
