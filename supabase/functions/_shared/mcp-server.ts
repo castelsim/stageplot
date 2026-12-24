@@ -137,6 +137,8 @@ function erroreRpc(r: { ok?: boolean; errore?: string } | null | undefined, segn
   // U1 (0107): the OAuth session was closed (revoked from "Connected apps") → 401 with the challenge, so the client reconnects
   if (r?.errore === "sessione_chiusa") { segnali.rifiutata = true; return errore("Connection revoked or expired: reconnect stageplot.it."); }
   if (r?.errore === "troppe_richieste") { segnali.troppe = true; return errore("Too many requests: try again in a minute."); }
+  // L2d (0114): tetto giornaliero dei disegni del servizio (i minuti di browser sono in comune): niente 429, il segnale «troppe» è solo del singolo account
+  if (r?.errore === "limite_servizio") return errore("Daily export limit of the service reached; try again tomorrow. In the stageplot.it editor the export always works.");
   if (r?.errore === "bloccato") return errore(MESSAGGI_RPC.bloccato);
   if (r?.errore === "non_trovato") return errore("Project not found (it does not exist, it is in the Trash or it does not belong to your account).");
   return errore(predefinito);
