@@ -47,6 +47,8 @@ jobs:
         run: node --test test/biglietteria.test.mjs test/bgl-*.test.mjs
       - name: Test del programma di sala
         run: node --test test/programma-di-sala.test.mjs test/programma-grafica.test.mjs
+      - name: Test delle pagine pubbliche del connettore (guida IT/EN, privacy e termini)
+        run: node --test test/connettore-guida.test.mjs
       - name: Test della pagina del workshop
         run: node --test test/workshop.test.mjs
       - name: Test del modulo del rider tecnico completo
@@ -99,7 +101,7 @@ jobs:
             robots.txt sitemap.xml llms.txt 4d1fdc8b5b357ff5353a9e928c187bff.txt \
             favicon.ico favicon.svg favicon-48.png favicon-96.png \
             apple-touch-icon.png icon-192.png icon-512.png logo-512.png preview.png \
-            accedi alternative biglietteria consulenza guida i i18n img inventario oauth orchestre privacy produzione professionisti programma richiesta rider-tecnico-completo stage-plot termini vendor voce workshop \
+            accedi alternative biglietteria consulenza en guida i i18n img inventario oauth orchestre privacy produzione professionisti programma richiesta rider-tecnico-completo stage-plot termini vendor voce workshop \
             ./_site/
       - name: Pubblica app.js minificato (gli stessi byte provati sopra) con la source map, e riprovalo nella cartella pubblica
         run: |

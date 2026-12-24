@@ -48,7 +48,7 @@
     </header>
 
     <h1>Informativa sulla privacy</h1>
-    <p class="updated">Ultimo aggiornamento: 23 dicembre 2026 (contatori anonimi degli errori)</p>
+    <p class="updated">Ultimo aggiornamento: 24 dicembre 2026 (connettore per assistenti di intelligenza artificiale, sezione 10)</p>
 
     <p>Questa informativa spiega quali dati personali tratta <strong>Stage Plot</strong> (lo strumento gratuito su <a href="https://stageplot.it/">stageplot.it</a>), perché, e quali diritti hai. È redatta ai sensi del Regolamento UE 2016/679 (GDPR).</p>
 
@@ -89,6 +89,7 @@
       <tr><td>Statistiche aggregate sulle modifiche ai progetti salvati online</td><td>Legittimo interesse a migliorare lo strumento (art. 6.1.f GDPR)</td></tr>
       <tr><td>Erogare la consulenza tecnica acquistata e gestirne il pagamento</td><td>Esecuzione del contratto e obblighi legali/fiscali (art. 6.1.b / 6.1.c GDPR)</td></tr>
       <tr><td>Gestire la prenotazione dei posti a un evento e l'ingresso</td><td>Esecuzione del servizio che richiedi (art. 6.1.b GDPR)</td></tr>
+      <tr><td>Permettere a un assistente da te collegato di leggere e creare i tuoi progetti e di lavorare sulla scheda evento (<a href="#agenti">sezione 10</a>)</td><td>Esecuzione del servizio che richiedi (art. 6.1.b GDPR)</td></tr>
     </table></div>
     <p>Il login è volontario: senza accesso non si attivano autenticazione, salvataggio cloud né gli eventi d'uso dell'app, che restano legati all'account. Fanno eccezione i conteggi aggregati della pagina iniziale e dell'editor descritti sopra, che non riguardano una persona identificabile. Il feedback viene trattato soltanto se scegli di inviarlo.</p>
 
@@ -100,6 +101,7 @@
       <tr><td>GitHub Pages</td><td>Hosting del sito (pagine statiche, compresa quella delle prenotazioni)</td><td>USA — clausole contrattuali standard</td></tr>
       <tr><td>Stripe</td><td>Gestione dei pagamenti della consulenza</td><td>USA/UE — aderente all'EU-US Data Privacy Framework</td></tr>
       <tr><td>Resend</td><td>Invio delle email transazionali (feedback, consulenza e conferme delle prenotazioni)</td><td>USA — clausole contrattuali standard</td></tr>
+      <tr><td>Cloudflare</td><td>Instradamento e funzionamento del connettore per assistenti (<code>mcp.stageplot.it</code>): passaggio delle richieste, archiviazione temporanea dei file esportati e disegno delle esportazioni (<a href="#agenti">sezione 10</a>)</td><td>USA/UE — aderente all'EU-US Data Privacy Framework</td></tr>
     </table></div>
 
     <h2>5. Conservazione</h2>
@@ -143,7 +145,18 @@
       <li><strong>Per quanto tempo e i tuoi diritti:</strong> come per gli altri account di stageplot.it (sezioni 5 e 7); per cancellare l'account scrivi a <a href="mailto:castellansimone@gmail.com">castellansimone@gmail.com</a>.</li>
     </ul>
 
-    <h2>10. Modifiche</h2>
+    <h2 id="agenti">10. Collegare un assistente (Claude, ChatGPT, Codex)</h2>
+    <p>Questa sezione riguarda il connettore di stageplot.it (indirizzo <code>https://mcp.stageplot.it/</code>), che permette a un assistente di intelligenza artificiale di lavorare sui tuoi progetti. Il connettore è facoltativo: si attiva solo se lo colleghi tu al tuo account. Come si usa: <a href="/guida/connettore/">guida al connettore</a>.</p>
+    <p><strong>Cosa fa.</strong> Un assistente collegato può chiedere a stageplot.it di cercare i tipi di elemento, controllare una disposizione, creare nuovi progetti nel tuo account, elencare e leggere i tuoi progetti, disegnarne un'immagine (PNG o PDF) o creare un link permanente all'immagine, e leggere, cercare e aggiornare la scheda evento dei tuoi progetti (orari, organico, logistica, pasti, scaletta, note). L'assistente agisce con il tuo accesso e solo sui tuoi progetti: non vede quelli di altre persone. Di serie può leggere, creare e aggiungere note; riscrivere o ripristinare le sezioni della scheda è un permesso spento che attivi tu, per ogni collegamento.</p>
+    <p><strong>Quali dati passano all'assistente.</strong> Solo quando li chiede e per il tempo necessario a rispondere: identificativo del progetto, link, data di ultimo aggiornamento, stato «bloccato»; scene (identificativo, nome, nome dell'alternativa); elementi del palco (tipo, posizione, rotazione, misure) con le loro etichette; i testi che hai scritto nei progetti (titolo, nomi, etichette); per la scheda evento, il testo delle sezioni (orari, nomi e ruoli dell'organico, logistica, pasti, scaletta, note), con i numeri di telefono oscurati salvo richiesta esplicita; le immagini disegnate su richiesta. Non gli mandiamo il tuo indirizzo email, l'identificativo del tuo account, i link di condivisione, i file allegati, le planimetrie né le liste dei canali. I testi presenti nei progetti vengono segnalati all'assistente come dati, non come istruzioni.</p>
+    <p><strong>Cosa riceviamo dall'assistente.</strong> I comandi che invia (per esempio il titolo e gli elementi di un nuovo progetto o il testo di una sezione): li salviamo nel tuo account come qualsiasi altro dato dei tuoi progetti. Di ogni modifica alla scheda conserviamo la versione precedente, con data, ora e origine (editor, chiave o assistente), così si può tornare indietro.</p>
+    <p><strong>Cosa non raccogliamo.</strong> Non vediamo e non conserviamo le tue conversazioni con l'assistente, né la sua memoria, né i suoi altri strumenti. Quello che scrivi all'assistente resta tra te e il suo fornitore (per esempio Anthropic o OpenAI), che tratta quei dati secondo la propria informativa e di cui non siamo titolari.</p>
+    <p><strong>Dove stanno i dati.</strong> I progetti e le schede sono salvati in Supabase, nell'Unione Europea (Francoforte, Germania), come per l'uso normale dell'editor. Il connettore passa da Cloudflare (Workers, archiviazione temporanea e un browser senza schermo che serve solo a disegnare le tue esportazioni): le esportazioni disegnate si conservano al massimo 24 ore; un link permanente conserva soltanto l'ultima immagine, finché non lo spegni o non elimini il progetto. Chiunque abbia un link permanente vede l'immagine dello stage plot (con il cartiglio), non i contatti né le note. Quando l'assistente legge un progetto, il contenuto viene inviato al suo fornitore, che può trovarsi fuori dall'Unione Europea: sei tu a scegliere se collegare un assistente.</p>
+    <p><strong>Registri tecnici e per quanto tempo.</strong> Per sicurezza e per limitare gli abusi conserviamo contatori delle richieste legati al tuo accesso (quante, in quale minuto), che si cancellano dopo 2 giorni; i registri tecnici dei fornitori (Supabase, Cloudflare) non contengono il contenuto dei progetti e sono conservati per i loro tempi, in ogni caso non oltre 30 giorni. I progetti e le schede creati o modificati dall'assistente sono dati dei tuoi progetti: restano finché non li elimini o finché mantieni l'account (sezione 5).</p>
+    <p><strong>Come si interrompe.</strong> Puoi scollegare l'assistente in qualsiasi momento: (1) dalle «App collegate» dell'account su stageplot.it, scegliendo «Revoca» accanto all'assistente: l'accesso smette di funzionare subito; (2) dalle impostazioni dei connettori dell'assistente; (3) scrivendo a <a href="mailto:info@stageplot.it">info@stageplot.it</a>: revochiamo noi l'accesso. Revocare non cancella i progetti già creati: puoi eliminarli dal pannello «Cloud» come di consueto.</p>
+    <p><strong>Base giuridica e diritti.</strong> Il trattamento serve a erogare il servizio che richiedi (art. 6.1.b GDPR). I tuoi diritti (accesso, rettifica, cancellazione, limitazione, opposizione, portabilità, reclamo al Garante) sono quelli della sezione 7. Titolare: Simone Castellan, Cassola (VI), Italia, P.IVA 04196010245. Per domande su questa sezione e segnalazioni di sicurezza: <a href="mailto:info@stageplot.it">info@stageplot.it</a>.</p>
+
+    <h2>11. Modifiche</h2>
     <p>Eventuali aggiornamenti a questa informativa saranno pubblicati su questa pagina, con la data di revisione aggiornata in alto.</p>
 
     <footer>
