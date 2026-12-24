@@ -602,8 +602,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
 
   server.registerTool("cerca_schede", {
     title: "Search the event sheets",
-    description: `Searches words in the event sheets of ${dellAccount.replace("of ", "all the projects of ")} (past concerts included, the Trash excluded): every word must be in the same section. ` +
-      "Answer: for each hit `id` and `link` of the project, `data` (event date, if known), `sezione` and a short `dati_utente.estratto`. Phone numbers are masked. `quante` = how many hits (default 10, max 20). Read-only. " + AVVISO_DATI,
+    description: `Searches words in the event sheets of ${dellAccount.replace("of ", "all the projects of ")} (past concerts included, the Trash excluded): every word must be in the same section; singular/plural and accents do not matter (tastiera = tastiere). ` +
+      "Answer: for each hit `id` and `link` of the project, `data` (event date, if known), `sezione` and a short `dati_utente.estratto` (for a table, the whole row). Phone numbers are masked. `quante` = how many hits (default 10, max 20). Read-only. " + AVVISO_DATI,
     inputSchema: z.object({ parole: z.string().min(2).max(100).describe("up to 6 words, each at least 2 characters (plain text)"), quante: z.number().int().min(1).max(20).optional() }),
     annotations: { title: "Search the event sheets", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, async ({ parole, quante }) => {

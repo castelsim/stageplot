@@ -464,3 +464,32 @@ run("Organico (0117): nona sezione dopo «Convocazioni e orari»; presente in TU
   const c = await A.key("cerca", { p_parole: "tastiera persona" });
   assert.ok(c.d.risultati.some((x) => x.sezione === "organico"), JSON.stringify(c.d));
 });
+
+run("ricerca (0118): singolare e plurale e accenti si equivalgono (tastiera/tastiere, violino/violini, voce/voci, chitarra/chitarre); l'estratto di una tabella è l'INTERA riga", async () => {
+  const A = await conTutto("radice"), B = await conTutto("radice-b");
+  const id = await progetto(A.a.uid, "Radice");
+  const idB = await progetto(B.a.uid, "Radice B");
+  const org = "| Ruolo | Nome | Note |\n|---|---|---|\n| Tastiere | Persona A | domenica sera |\n| Violini | Persona B e Persona C | primi |\n| Voce solista | Persona D | |\n| Chitarre | Persona E | acustica |";
+  const v = async (f, i) => sez(await f("leggi", { p_id: i, p_sezione: "organico" }), "organico").versione;
+  assert.equal((await A.key("aggiorna", { p_id: id, p_sezione: "organico", p_testo: org, p_versione: await v(A.key, id) })).d.ok, true);
+  assert.equal((await B.key("aggiorna", { p_id: idB, p_sezione: "organico", p_testo: org.replace("Persona A", "Persona Z"), p_versione: await v(B.key, idB) })).d.ok, true);
+  const org1 = async (q, f = A.key) => (await f("cerca", { p_parole: q })).d.risultati.filter((x) => x.sezione === "organico");
+  const riga = (r, id2) => r.find((x) => x.id === id2)?.estratto;
+  for (const [q, atteso] of [["tastiera", "| Tastiere | Persona A | domenica sera |"], ["tastiere", "| Tastiere | Persona A | domenica sera |"], ["TASTIERA", "| Tastiere | Persona A | domenica sera |"],
+    ["violino", "| Violini | Persona B e Persona C | primi |"], ["violini", "| Violini | Persona B e Persona C | primi |"],
+    ["voce", "| Voce solista | Persona D | |"], ["voci", "| Voce solista | Persona D | |"],
+    ["chitarra", "| Chitarre | Persona E | acustica |"], ["chitarre", "| Chitarre | Persona E | acustica |"]]) {
+    const r = await org1(q);
+    assert.equal(r.length, 1, q + " → " + JSON.stringify(r));
+    assert.equal(riga(r, id), atteso, q + ": l'estratto è l'intera riga");
+  }
+  assert.equal((await org1("tastiera domenica")).length, 1, "più parole = tutte, anche con la radice");
+  assert.equal((await org1("tastiera chitarra")).length, 1, "tutte nella stessa sezione");
+  assert.equal((await org1("batteria")).length, 0, "una parola assente resta assente");
+  assert.equal((await org1("tastiera", B.key)).some((x) => x.id === id), false, "mai i progetti di un altro account");
+  assert.equal(await sql(`select to_json(public.sch_radice('Falzè') = public.sch_radice('falze'));`), true, "gli accenti non contano");
+  // l'estratto di una sezione a testo libero resta una finestra di al massimo 160 caratteri senza a capo
+  await A.key("nota", { p_id: id, p_testo: "Pranzo per la tastiera alle 13:00 " + "x".repeat(200), p_sezione: "pasti" });
+  const t = (await A.key("cerca", { p_parole: "tastiere" })).d.risultati.find((x) => x.sezione === "pasti");
+  assert.ok(t && t.estratto.length <= 160 && !t.estratto.includes("\n"), JSON.stringify(t));
+});
