@@ -30,7 +30,7 @@ const giorno = "(now() at time zone 'UTC')::date";
 const n = (chiave) => sql(`select coalesce((select n from public.mcp_render_nuovi where giorno = ${giorno} and chiave = '${chiave}'), 0);`);
 
 run("0114: valori di serie 32 / 10 / 30; impostazioni e contatori non si leggono né si scrivono dall'API (anon, sessione, token OAuth)", async () => {
-  assert.deepEqual(await sql(`select json_object_agg(chiave, valore) from public.mcp_impostazioni;`), { render_tetto_globale: 32, render_tetto_account: 10, render_riserva: 30, render_tetto_vivo: 10 });
+  assert.deepEqual(await sql(`select json_object_agg(chiave, valore) from public.mcp_impostazioni;`), { render_tetto_globale: 32, render_tetto_account: 10, render_riserva: 30, render_tetto_vivo: 10, spazi: 0 });   // spazi (0125): interruttore degli spazi dedicati, spento di serie
   const a = await account("qt-tab", s), tok = await tokenViva(a.uid);
   for (const t of [a.tok, tok, env.ANON_KEY]) for (const tab of ["mcp_impostazioni", "mcp_render_nuovi"]) {
     const l = await rest(env, t, tab + "?select=*");
