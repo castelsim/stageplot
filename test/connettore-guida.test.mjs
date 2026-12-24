@@ -36,14 +36,35 @@ test("la guida (IT e EN) cita tutti e soli gli strumenti del server", () => {
   }
 });
 
-test("la guida dice la verità sulle annotazioni: sola lettura dove il server è readOnly, scrittura solo dove non lo è", () => {
-  for (const nome of ["tipi_elemento", "controlla_disposizione", "elenco_progetti", "leggi_progetto", "esporta_stageplot", "leggi_scheda", "cerca_schede", "cronologia_scheda"]) {
-    const re = new RegExp('registerTool\\("' + nome + '"[\\s\\S]*?readOnlyHint: (true|false)');
-    assert.equal(server.match(re)[1], "true", nome + " deve essere readOnly");
+test("la guida dice la verità sulle annotazioni: «No» solo per gli strumenti readOnly del server, tutti gli altri dichiarano una modifica", () => {
+  /* dinamico: vale anche per gli strumenti aggiunti dopo (es. prossimi_eventi) */
+  const ro = {};
+  for (const nome of strumenti) {
+    const m = server.match(new RegExp('registerTool\\("' + nome + '"[\\s\\S]*?readOnlyHint: (true|false)'));
+    assert.ok(m, nome + ": annotazione readOnlyHint non trovata");
+    ro[nome] = m[1] === "true";
   }
-  for (const nome of ["crea_progetto", "link_vivo", "aggiungi_nota", "aggiorna_sezione", "ripristina_scheda"]) {
-    const re = new RegExp('registerTool\\("' + nome + '"[\\s\\S]*?readOnlyHint: (true|false)');
-    assert.equal(server.match(re)[1], "false", nome + " non è readOnly");
+  assert.ok(ro.tipi_elemento === true && ro.crea_progetto === false && ro.aggiorna_sezione === false, "lettura del server sana");
+  for (const [p, no] of [[IT, /^No\b/], [EN, /^No\b/]]) {
+    let visti = 0;
+    for (const riga of leggi(p).split("<tr>")) {
+      const celle = [...riga.matchAll(/<td>([\s\S]*?)<\/td>/g)].map((m) => m[1]);
+      if (celle.length !== 3) continue;
+      const nomi = [...celle[0].matchAll(/<code>([a-z_]+)<\/code>/g)].map((m) => m[1]);
+      const dice = no.test(celle[2].replace(/<[^>]+>/g, "").trim());
+      for (const n of nomi) { visti++; assert.equal(dice, ro[n], p + ": " + n + " è " + (ro[n] ? "di sola lettura" : "scrittura") + " nel server ma la guida dice «" + celle[2] + "»"); }
+    }
+    assert.equal(visti, strumenti.length, p + ": la tabella deve avere una riga per ogni strumento");
+  }
+});
+
+test("il pannello dei permessi descritto nella guida usa le etichette vere dell'interfaccia (it.json, en.json)", () => {
+  const it = JSON.parse(leggi("i18n/it.json")), en = JSON.parse(leggi("i18n/en.json"));
+  const dec = (h) => h.replace(/&nbsp;/g, " ");
+  for (const [p, d] of [[IT, it], [EN, en]]) {
+    const h = dec(leggi(p));
+    for (const k of ["agente.titolo", "agente.app.titolo", "agente.perm.note", "agente.perm.scrivi"])
+      assert.ok(h.includes(d[k]), p + ": l'etichetta «" + d[k] + "» (" + k + ") non compare nella guida");
   }
 });
 
