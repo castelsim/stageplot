@@ -418,7 +418,7 @@ function schCostruisci(tipo, scheda, ctx){
     var tot=doc.getNumberOfPages();
     doc.setPage(tot);
     schPiedeRetro(doc, ctx.ora.testo, tot);
-    schNumeroFronte(doc, tot);
+    if(!ctx.fronteNumerato) schNumeroFronte(doc, tot);   /* il fronte dell'editor ha già il suo «1 di N» (pdfCredit, totale forzato); qui solo se il fronte arriva senza numero */
   } else schPiede(doc, ctx.ora.testo, 1);
   if(tolte && (tipo==="logistica"||tipo==="cartellina_a3")) avvisi.push("numeri di telefono lasciati fuori ("+tolte+"): chiedili con con_telefoni");
   r.avvisi.forEach(function(a){ avvisi.push(a); });
