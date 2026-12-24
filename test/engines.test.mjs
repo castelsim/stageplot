@@ -53088,6 +53088,57 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
       A.SC.chiedi = null; A.SC.bozza = A.schedaTestoSez("info"); A.schedaChiudi(false); eq(A.SC, null, "senza modifiche chiude");
     } finally { b.fine(); }
   });
+  /* --- 24/12 v2: lista a riga unica, editor a righe per le tabelle, focus al titolo --- */
+  const TAB = {
+    convocazioni: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 14:00 | Arrivo e scarico | Service | Ingresso artisti | da chiarire |\n| 16:00 | Soundcheck | Band e orchestra a leggio | Palco | |",
+    organico: "| Ruolo | Nome | Note |\n|---|---|---|\n| Voce | Anna Esempio | |\n| Tastiera | Luca Prova | da chiarire |",
+    scaletta: "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | Brano uno | Anna | |\n| 2 | Brano due | Luca | bis |",
+    mixerini: "| Musicista | Canali | Nomi |\n|---|---|---|\n| Voce | 1 | Voce solista |\n| Batteria | 2 | Batteria sola |",
+  };
+  t("S3 righe · markdown → righe → markdown non cambia niente (le quattro tabelle, anche con testo prima e dopo)", () => {
+    for (const [k, md] of Object.entries(TAB)) {
+      const m = A.schedaTabellaModello(md, A.SCHEDA_COLONNE[k]);
+      eq(A.schedaModelloMd(m), md, k + ": identico"); ok(m.rows.length === 2 && m.trovata, k + ": due righe");
+      const lungo = "Nota iniziale\n\n" + md + "\n\n- punto dopo\n";
+      eq(A.schedaModelloMd(A.schedaTabellaModello(lungo, A.SCHEDA_COLONNE[k])), lungo, k + ": prima e dopo restano com'erano");
+    }
+    eq(A.schedaTabellaModello(TAB.convocazioni, A.SCHEDA_COLONNE.convocazioni).rows[1], ["16:00", "Soundcheck", "Band e orchestra a leggio", "Palco", ""], "cella vuota = stringa vuota");
+  });
+  t("S3 righe · modifica: aggiungi (N° successivo), elimina, sposta su/giù; il barra «|» in una cella non rompe la tabella", () => {
+    const m0 = A.schedaTabellaModello(TAB.scaletta, A.SCHEDA_COLONNE.scaletta);
+    const m1 = A.schedaRigaAggiungi(m0); eq(m1.rows.length, 3); eq(m1.rows[2], ["3", "", "", ""], "N° = ultimo + 1"); eq(m0.rows.length, 2, "il modello vecchio non cambia");
+    eq(A.schedaRigaElimina(m1, 0).rows.map((r) => r[1]), ["Brano due", ""]);
+    eq(A.schedaRigaSposta(m0, 1, -1).rows.map((r) => r[1]), ["Brano due", "Brano uno"]); eq(A.schedaRigaSposta(m0, 0, -1).rows.map((r) => r[1]), ["Brano uno", "Brano due"], "oltre il bordo non fa niente");
+    eq(A.schedaRigaSposta(m0, 0, 1).rows.map((r) => r[1]), ["Brano due", "Brano uno"]);
+    const m2 = A.schedaModelloCopia(m0); m2.rows[0][1] = "A | B"; const md = A.schedaModelloMd(m2);
+    ok(/\| A \\\| B \|/.test(md), "il | è protetto"); eq(A.schedaTabellaModello(md, A.SCHEDA_COLONNE.scaletta).rows[0][1], "A | B", "e si rilegge uguale");
+    const vuoto = A.schedaTabellaModello("", A.SCHEDA_COLONNE.convocazioni); eq(vuoto.rows.length, 0); eq(A.schedaModelloMd(vuoto), "", "nessuna riga e nessuna tabella: sezione vuota");
+    eq(A.schedaModelloMd(A.schedaRigaAggiungi(vuoto)).split("\n")[1], "|---|---|---|---|---|", "con una riga nasce intestazione e separatore");
+  });
+  t("S3 righe · il pannello: tabelle in editor a righe, testo libero in area normale; salva il markdown a colonne fisse con la versione letta", () => {
+    const b = bancoScheda(); try {
+      A.schedaApri(); A.schedaModifica("convocazioni"); eq(A.SC.tab, "righe"); ok(A.SC.mod && A.SC.mod.rows.length === 1);
+      A.SC.mod = A.schedaRigaAggiungi(A.SC.mod); A.SC.mod.rows[1][0] = "19:00"; A.SC.mod.rows[1][1] = "Cena"; A.SC.bozza = A.schedaModelloMd(A.SC.mod); A.schedaSalva();
+      const c = salvaCalls(b); eq(c.length, 1); eq(c[0][1].p_versione, 2);
+      eq(c[0][1].p_testo, "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 18:00 | Prova | | | |\n| 19:00 | Cena | | | |");
+      A.schedaModifica("info"); eq(A.SC.mod, null, "Info è testo libero"); eq(A.SC.tab, "testo");
+    } finally { b.fine(); }
+  });
+  t("S3 righe · interfaccia: lista senza bottoni di testo, icone con area 44 px, focus al titolo, nome intero, testo libero non monospazio", () => {
+    const tpl = leggiTemplate(), css = stylesCss;
+    const f = tpl.slice(tpl.indexOf("function schedaDisegna(){"), tpl.indexOf("function schedaModifica(sez){"));
+    const i0 = f.indexOf('else if(s.vista==="lista"){'); const lista = f.slice(i0, f.indexOf('else if(s.vista==="modifica"){', i0));
+    ok(!/schedaBtn\(/.test(lista), "nessun bottone con testo nella lista delle sezioni"); ok(/schedaIco\("mod"/.test(lista) && /schedaIco\("cron"/.test(lista), "matita e orologio dentro la sezione aperta");
+    ok(/\.sc-ib\{[^}]*width:44px;height:44px/.test(css), "area di tocco 44 px"); ok(/schedaIco\("riga-del"/.test(tpl) && /schedaIco\("riga-su"/.test(tpl) && /schedaIco\("riga-giu"/.test(tpl), "elimina, su, giù");
+    ok(/schedaLeggi\(function\(\)\{ var x=document\.getElementById\("scTit"\)/.test(tpl), "il focus all'apertura va al titolo");
+    ok(!/getElementById\("scX"\)[^;]*focus/.test(tpl), "e non alla X");
+    eq(A.SCHEDA_NOMI.mixerini, "Mixerini"); ok(!/\.sc-nm\{[^}]*(text-overflow|nowrap)/.test(css), "il nome della sezione va a capo, mai tagliato");
+    ok(/\.sc-ta\{[^}]*font:15px\/1\.5 var\(--font-ui\)/.test(css) && /\.sc-ta\.sc-mono\{font:13px/.test(css), "area libera 15 px normale; monospazio solo per il testo avanzato");
+    ok(/\.sc-ta,\.sc-ta\.sc-mono,\.sc-in\{font-size:16px\}/.test(css), "16 px su telefono (iOS non ingrandisce)");
+  });
+  t("S3 righe · etichetta di stato: «Vuota» o «da chiarire: N», niente altro", () => {
+    eq(A.schedaConta("a da chiarire b\nDA CHIARIRE"), 2); eq(A.schedaConta(""), 0); eq(A.schedaConta(null), 0);
+  });
   t("S3 sicurezza · le RPC della scheda dell'app respingono i token OAuth e anon; il client usa solo le RPC ammesse", () => {
     const m = (n) => readFileSync(join(root, "supabase/migrations", n), "utf8");
     const sql = m("0116_scheda_evento.sql") + "\n" + m("0122_scheda_pannello_app.sql");

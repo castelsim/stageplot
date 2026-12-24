@@ -44444,7 +44444,7 @@ function progettoDataEvento(p){
    La scheda (testo Markdown, nove sezioni) sta sul server; il pannello la mostra e la corregge con le RPC `scheda_*` (sessione normale: i token OAuth
    sono respinti dal database). Qui sotto solo logica senza rete né DOM, provata in test/engines.test.mjs. */
 var SCHEDA_SEZIONI=["info","convocazioni","organico","logistica","pasti","scaletta","mixerini","note","post_concerto"];   /* ordine della cartellina cartacea */
-var SCHEDA_NOMI={info:"Info evento",convocazioni:"Convocazioni e orari",organico:"Organico",logistica:"Logistica",pasti:"Pasti",scaletta:"Scaletta",mixerini:"Mixerini personal",note:"Note",post_concerto:"Post-concerto"};
+var SCHEDA_NOMI={info:"Info evento",convocazioni:"Convocazioni e orari",organico:"Organico",logistica:"Logistica",pasti:"Pasti",scaletta:"Scaletta",mixerini:"Mixerini",note:"Note",post_concerto:"Post-concerto"};
 /* Decisione di Simone (24/12/2026, proposta approvata): la scheda resta scrivibile anche a progetto BLOCCATO (il blocco protegge il disegno, non la scheda),
    come già per Claude via MCP. Un solo interruttore: mettendo false il pannello diventa di sola lettura sui progetti bloccati. */
 var SCHEDA_SCRIVIBILE_SE_BLOCCATO=true;
@@ -44503,6 +44503,41 @@ function schedaMdHtml(testo){
   }
   return out.join("");
 }
+/* Sezioni a TABELLA: editor a righe. Il modello (pre, cols, rows, post) riscrive lo STESSO markdown a colonne fisse che leggono MCP e schede.py
+   («| a | b |», separatore «|---|---|», cella vuota = «| |»). Il testo prima e dopo la tabella resta com'è: markdown → righe → markdown non cambia niente. */
+var SCHEDA_COLONNE={convocazioni:["Ora","Cosa","Chi","Dove","Nota"],organico:["Ruolo","Nome","Note"],scaletta:["N°","Titolo","Chi canta","Note"],mixerini:["Musicista","Canali","Nomi"]};
+function schedaCella(c){ return String(c==null?"":c).replace(/\r?\n/g," ").replace(/\|/g,"\\|").trim(); }
+function schedaRigaMd(celle){ return "|"+celle.map(function(c){ var t=schedaCella(c); return t?" "+t+" ":" "; }).join("|")+"|"; }
+function schedaTabellaModello(testo, col){
+  var t=String(testo==null?"":testo).replace(/\r\n?/g,"\n"), righe=t.split("\n"), i=0;
+  while(i<righe.length && !schedaCelle(righe[i])) i++;
+  if(i>=righe.length){ var base=t.replace(/\s+$/,""); return {pre:base?base+"\n\n":"", cols:(col||[]).slice(), rows:[], post:"", trovata:false}; }
+  var j=i, blocco=[]; while(j<righe.length && schedaCelle(righe[j])){ blocco.push(schedaCelle(righe[j])); j++; }
+  var sep=blocco.length>1 && blocco[1].every(function(c){ return /^:?-{2,}:?$/.test(c); });
+  var cols=(sep?blocco[0]:(col||[])).slice(), dati=blocco.slice(sep?2:0);
+  var n=dati.reduce(function(m,r){ return Math.max(m,r.length); }, cols.length);
+  while(cols.length<n) cols.push("");
+  var rows=dati.map(function(r){ var x=r.slice(); while(x.length<n) x.push(""); return x; });
+  return {pre:righe.slice(0,i).join("\n")+(i?"\n":""), cols:cols, rows:rows, post:j<righe.length?"\n"+righe.slice(j).join("\n"):"", trovata:true};
+}
+function schedaModelloMd(m){
+  if(!m.trovata && !m.rows.length) return m.pre.replace(/\s+$/,"");
+  var n=m.cols.length, righe=[schedaRigaMd(m.cols), "|"+m.cols.map(function(){ return "---"; }).join("|")+"|"];
+  m.rows.forEach(function(r){ var x=r.slice(0,n); while(x.length<n) x.push(""); righe.push(schedaRigaMd(x)); });
+  return m.pre+righe.join("\n")+m.post;
+}
+function schedaModelloCopia(m){ return {pre:m.pre, cols:m.cols.slice(), rows:m.rows.map(function(r){ return r.slice(); }), post:m.post, trovata:m.trovata}; }
+function schedaRigaAggiungi(m){
+  var x=schedaModelloCopia(m), nuova=x.cols.map(function(){ return ""; });
+  if(/^N[°o.]?$/i.test(x.cols[0]||"")){ var ult=x.rows.length?parseInt(x.rows[x.rows.length-1][0],10):0; nuova[0]=String((isNaN(ult)?x.rows.length:ult)+1); }
+  x.rows.push(nuova); x.trovata=true; return x;
+}
+function schedaRigaElimina(m,i){ var x=schedaModelloCopia(m); if(i>=0&&i<x.rows.length) x.rows.splice(i,1); return x; }
+function schedaRigaSposta(m,i,d){
+  var x=schedaModelloCopia(m), k=i+d; if(i<0||i>=x.rows.length||k<0||k>=x.rows.length) return x;
+  var t=x.rows[i]; x.rows[i]=x.rows[k]; x.rows[k]=t; return x;
+}
+function schedaConta(testo){ return (String(testo==null?"":testo).match(/da chiarire/gi)||[]).length; }
 /* La risposta della RPC di scrittura → cosa fa il pannello. `versione_cambiata` NON sovrascrive mai: il pannello rilegge la sezione e chiede «tieni il tuo / prendi il nuovo». */
 function schedaEsito(r){
   if(!r || typeof r!=="object") return {tipo:"rete"};
@@ -44573,7 +44608,7 @@ function schedaApri(){
   try{ SC.ritorno=document.activeElement; }catch(e){}
   schedaDisegna();
   var ov=document.getElementById("schedaOv"); if(ov){ ov.hidden=false; document.body.classList.add("sc-aperta"); }
-  schedaLeggi(function(){ var x=document.getElementById("scX"); if(x) try{ x.focus(); }catch(e){} });
+  schedaLeggi(function(){ var x=document.getElementById("scTit"); if(x) try{ x.focus(); }catch(e){} });   /* il focus va al titolo, non alla X (niente anello blu) */
 }
 function schedaChiudi(forza){
   if(!SC) return;
@@ -44614,17 +44649,34 @@ function schedaLeggi(dopo){
 function schedaQuando(ms){ try{ return new Date(ms).toLocaleString(document.documentElement.lang||"it",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); }catch(e){ return ""; } }
 function schedaBtn(az, testo, cls, extra, html){ return '<button type="button" class="sc-b'+(cls?" "+cls:"")+'" data-sc="'+az+'"'+(extra||"")+'>'+(html||esc(testo))+'</button>'; }
 var SCHEDA_ICO_CRON='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+var SCHEDA_ICO_MOD='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
+var SCHEDA_ICO_SU='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 14l6-6 6 6"/></svg>';
+var SCHEDA_ICO_GIU='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10l6 6 6-6"/></svg>';
+var SCHEDA_ICO_DEL='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>';
+/* icona piccola, area di tocco 44 px (il disegno resta piccolo) */
+function schedaIco(az, svg, etichetta, extra){ return '<button type="button" class="sc-ib" data-sc="'+az+'"'+(extra||"")+' title="'+esc(etichetta)+'" aria-label="'+esc(etichetta)+'">'+svg+'</button>'; }
+function schedaCampiHtml(s){
+  var m=s.mod, n=m.rows.length;
+  return '<div class="sc-rgs">'+m.rows.map(function(r,i){
+    return '<div class="sc-rg" data-i="'+i+'"><div class="sc-rgh"><span>'+esc(uiT("scheda.riga",{n:i+1}))+'</span><span class="sc-rga">'+
+      (i>0?schedaIco("riga-su",SCHEDA_ICO_SU,uiT("scheda.su"),' data-i="'+i+'"'):'')+(i<n-1?schedaIco("riga-giu",SCHEDA_ICO_GIU,uiT("scheda.giu"),' data-i="'+i+'"'):'')+schedaIco("riga-del",SCHEDA_ICO_DEL,uiT("scheda.elimRiga"),' data-i="'+i+'"')+'</span></div>'+
+      '<div class="sc-rgc'+(/^(N[°o.]?|Ora)$/i.test(m.cols[0]||"")?" sc-rgc-n":"")+'">'+m.cols.map(function(c,j){
+        return '<label class="sc-f"><span>'+esc(c)+'</span><input type="text" class="sc-in" data-i="'+i+'" data-j="'+j+'" value="'+esc(r[j]||"")+'" autocomplete="off" autocapitalize="sentences" spellcheck="false"'+(s.salvando?" readonly":"")+'></label>';
+      }).join("")+'</div></div>';
+  }).join("")+'</div><button type="button" class="sc-add" data-sc="riga-add">'+esc(uiT("scheda.aggRiga"))+'</button>';
+}
 function schedaDisegna(){
   var ov=document.getElementById("schedaOv"); if(!ov||!SC) return;
   var s=SC, sola=schedaSola(), h="", testa="", corpo="", piede="";
+  var bodyEl=ov.querySelector(".sc-body"), scroll0=bodyEl?bodyEl.scrollTop:0, chiave=s.vista+"|"+s.sel;
   var focusTxt=(document.activeElement && document.activeElement.id==="scTa");
-  var nome=function(k){ var z=s.sezioni.filter(function(x){ return x.sezione===k; })[0]; return (z&&z.nome)||SCHEDA_NOMI[k]||k; };
+  var nome=function(k){ var z=s.sezioni.filter(function(x){ return x.sezione===k; })[0]; return SCHEDA_NOMI[k]||(z&&z.nome)||k; };
   if(s.vista==="lista"){
-    testa='<div class="sc-t"><b id="scTit">'+esc(uiT("scheda.titolo"))+'</b><span class="sc-sub">'+esc(s.titolo||"")+'</span></div><button type="button" class="sc-x" id="scX" data-sc="chiudi" aria-label="'+esc(uiT("scheda.chiudi"))+'"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+    testa='<div class="sc-t"><b id="scTit" tabindex="-1">'+esc(uiT("scheda.titolo"))+'</b><span class="sc-sub">'+esc(s.titolo||"")+'</span></div><button type="button" class="sc-x" id="scX" data-sc="chiudi" aria-label="'+esc(uiT("scheda.chiudi"))+'"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
   } else if(s.vista==="modifica"){
-    testa=schedaBtn("indietro",uiT("scheda.annulla"),"sc-ghost")+'<div class="sc-t"><b id="scTit">'+esc(nome(s.sel))+'</b><span class="sc-sub">'+esc(uiT("scheda.modifica"))+'</span></div>'+schedaBtn("salva",s.salvando?uiT("scheda.salvando"):uiT("scheda.salva"),"sc-pri",(s.salvando||s.conflitto?" disabled":""));
+    testa=schedaBtn("indietro",uiT("scheda.annulla"),"sc-ghost")+'<div class="sc-t"><b id="scTit" tabindex="-1">'+esc(nome(s.sel))+'</b><span class="sc-sub">'+esc(uiT("scheda.modifica"))+'</span></div>'+schedaBtn("salva",s.salvando?uiT("scheda.salvando"):uiT("scheda.salva"),"sc-pri",(s.salvando||s.conflitto?" disabled":""));
   } else {
-    testa=schedaBtn("indietro",uiT("scheda.indietro"),"sc-ghost")+'<div class="sc-t"><b id="scTit">'+esc(uiT("scheda.cronologia"))+'</b><span class="sc-sub">'+esc(nome(s.sel))+'</span></div>';
+    testa=schedaBtn("indietro",uiT("scheda.indietro"),"sc-ghost")+'<div class="sc-t"><b id="scTit" tabindex="-1">'+esc(uiT("scheda.cronologia"))+'</b><span class="sc-sub">'+esc(nome(s.sel))+'</span></div>';
   }
   if(s.offline) corpo+='<div class="sc-av">'+esc(uiT("scheda.fuoriRete",{quando:schedaQuando(s.daCopia)}))+'</div>';
   else if(window.__projLocked===true && sola) corpo+='<div class="sc-av">'+esc(uiT("scheda.bloccatoLettura"))+'</div>';
@@ -44635,22 +44687,24 @@ function schedaDisegna(){
   if(s.carico && !s.sezioni.length){ corpo+='<p class="sc-vuota">'+esc(uiT("scheda.carico"))+'</p>'; }
   else if(s.vista==="lista"){
     corpo+=s.sezioni.map(function(z){
-      var aperta=!!s.aperte[z.sezione], vuota=schedaVuota(z.testo);
+      var aperta=!!s.aperte[z.sezione], vuota=schedaVuota(z.testo), nz=vuota?0:schedaConta(z.testo), nm=nome(z.sezione);
+      var tag=vuota?'<i class="sc-tag">'+esc(uiT("scheda.vuota"))+'</i>':(nz?'<i class="sc-tag sc-tag-dc">'+esc(uiT("scheda.daChiarire",{n:nz}))+'</i>':'');
       return '<div class="sc-sez'+(aperta?" aperta":"")+'" data-s="'+esc(z.sezione)+'">'+
-        '<div class="sc-sh"><button type="button" class="sc-nome" data-sc="apri" data-s="'+esc(z.sezione)+'" aria-expanded="'+(aperta?"true":"false")+'"><span class="sc-car" aria-hidden="true">▸</span>'+esc(z.nome||nome(z.sezione))+(vuota?' <i class="sc-tag">'+esc(uiT("scheda.vuota"))+'</i>':'')+'</button>'+
-        '<span class="sc-az">'+(sola?"":schedaBtn("mod",uiT("scheda.modifica"),"sc-ghost",' data-s="'+esc(z.sezione)+'"'))+schedaBtn("cron","","sc-ghost sc-ic",' data-s="'+esc(z.sezione)+'" title="'+esc(uiT("scheda.cronologia"))+'" aria-label="'+esc(uiT("scheda.cronologia")+" · "+(z.nome||nome(z.sezione)))+'"',SCHEDA_ICO_CRON)+'</span></div>'+
-        (aperta?'<div class="sc-md">'+(vuota?'<p class="sc-vuota">'+esc(uiT("scheda.vuota"))+'</p>':schedaMdHtml(z.testo))+'</div>':'')+'</div>';
+        '<div class="sc-sh"><button type="button" class="sc-nome" data-sc="apri" data-s="'+esc(z.sezione)+'" aria-expanded="'+(aperta?"true":"false")+'"><span class="sc-car" aria-hidden="true">▸</span><span class="sc-nm">'+esc(nm)+'</span>'+tag+'</button></div>'+
+        (aperta?'<div class="sc-sc"><div class="sc-tools">'+(sola?"":schedaIco("mod",SCHEDA_ICO_MOD,uiT("scheda.modificaSez",{s:nm}),' data-s="'+esc(z.sezione)+'"'))+schedaIco("cron",SCHEDA_ICO_CRON,uiT("scheda.cronologia")+" · "+nm,' data-s="'+esc(z.sezione)+'"')+'</div><div class="sc-md">'+(vuota?'<p class="sc-vuota">'+esc(uiT("scheda.vuota"))+'</p>':schedaMdHtml(z.testo))+'</div></div>':'')+'</div>';
     }).join("");
   } else if(s.vista==="modifica"){
-    var tab=s.tab, col=null; try{ col=({scaletta:["N°","Titolo","Chi canta","Note"],convocazioni:["Ora","Cosa","Chi","Dove","Nota"],organico:["Ruolo","Nome","Note"],mixerini:["Musicista","Canali","Nomi"]})[s.sel]; }catch(e){}
+    var tab=s.tab, tabella=!!s.mod;
     if(s.conflitto){
       corpo+='<div class="sc-av sc-conf" role="alert"><b>'+esc(uiT("scheda.conflitto"))+'</b><div class="sc-azr">'+schedaBtn("tieni",uiT("scheda.tieniIl"),"sc-pri")+schedaBtn("prendi",uiT("scheda.prendiNuovo"),"sc-ghost")+'</div>'+
         '<details><summary>'+esc(uiT("scheda.vediNuovo"))+'</summary><div class="sc-md">'+schedaMdHtml(s.conflitto.testo)+'</div></details></div>';
     }
-    corpo+='<div class="sc-seg" role="tablist"><button type="button" role="tab" class="'+(tab==="testo"?"on":"")+'" data-sc="tab" data-v="testo" aria-selected="'+(tab==="testo")+'">'+esc(uiT("scheda.testo"))+'</button><button type="button" role="tab" class="'+(tab==="anteprima"?"on":"")+'" data-sc="tab" data-v="anteprima" aria-selected="'+(tab==="anteprima")+'">'+esc(uiT("scheda.anteprima"))+'</button><span class="sc-cnt">'+s.bozza.length+' / '+SCHEDA_MAX+'</span></div>';
-    if(col) corpo+='<div class="sc-hint">'+esc(uiT("scheda.colonne",{c:col.join(" | ")}))+'</div>';
-    corpo+= tab==="testo" ? '<textarea id="scTa" class="sc-ta" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="'+SCHEDA_MAX+'" aria-label="'+esc(nome(s.sel))+'"'+(s.salvando?" readonly":"")+'>'+esc(s.bozza)+'</textarea>'
-                          : '<div class="sc-md sc-prev">'+(schedaVuota(s.bozza)?'<p class="sc-vuota">'+esc(uiT("scheda.vuota"))+'</p>':schedaMdHtml(s.bozza))+'</div>';
+    var segBtn=function(v,t){ return '<button type="button" role="tab" class="'+(tab===v?"on":"")+'" data-sc="tab" data-v="'+v+'" aria-selected="'+(tab===v)+'">'+esc(t)+'</button>'; };
+    corpo+='<div class="sc-seg" role="tablist">'+(tabella?segBtn("righe",uiT("scheda.righe")):segBtn("testo",uiT("scheda.testo")))+segBtn("anteprima",uiT("scheda.anteprima"))+
+      (tabella?'<button type="button" class="sc-lnk'+(tab==="testo"?" on":"")+'" data-sc="tab" data-v="testo">'+esc(uiT("scheda.testo"))+'</button>':'')+'<span class="sc-cnt">'+s.bozza.length+' / '+SCHEDA_MAX+'</span></div>';
+    if(tab==="righe" && tabella) corpo+=schedaCampiHtml(s);
+    else if(tab==="anteprima") corpo+='<div class="sc-md sc-prev">'+(schedaVuota(s.bozza)?'<p class="sc-vuota">'+esc(uiT("scheda.vuota"))+'</p>':schedaMdHtml(s.bozza))+'</div>';
+    else corpo+='<textarea id="scTa" class="sc-ta'+(tabella?" sc-mono":"")+'" spellcheck="false" autocomplete="off" maxlength="'+SCHEDA_MAX+'" aria-label="'+esc(nome(s.sel))+'"'+(s.salvando?" readonly":"")+'>'+esc(s.bozza)+'</textarea>';
   } else {
     if(s.cronCarico) corpo+='<p class="sc-vuota">'+esc(uiT("scheda.carico"))+'</p>';
     else if(!s.cron||!s.cron.length) corpo+='<p class="sc-vuota">'+esc(uiT("scheda.cronVuota"))+'</p>';
@@ -44662,11 +44716,12 @@ function schedaDisegna(){
   }
   ov.querySelector(".sc-head").innerHTML=testa;
   ov.querySelector(".sc-body").innerHTML=corpo;
+  ov.querySelector(".sc-body").scrollTop=(s._chiave===chiave)?scroll0:0; s._chiave=chiave;
   if(focusTxt){ var ta=document.getElementById("scTa"); if(ta){ try{ ta.focus(); }catch(e){} } }
 }
 function schedaModifica(sez){
   var s=SC; if(!s||schedaSola()) return;
-  s.vista="modifica"; s.sel=sez; s.bozza=schedaTestoSez(sez); s.base=schedaVersioneSez(sez); s.tab="testo"; s.conflitto=null; s.msg=null; s.chiedi=null;
+  s.vista="modifica"; s.sel=sez; s.bozza=schedaTestoSez(sez); s.base=schedaVersioneSez(sez); s.mod=SCHEDA_COLONNE[sez]?schedaTabellaModello(s.bozza,SCHEDA_COLONNE[sez]):null; s.tab=s.mod?"righe":"testo"; s.conflitto=null; s.msg=null; s.chiedi=null;
   schedaDisegna();
 }
 function schedaTorna(){ var s=SC; if(!s) return; s.vista="lista"; s.conflitto=null; s.msg=null; s.chiedi=null; s.cron=null; schedaDisegna(); }
@@ -44748,15 +44803,28 @@ function schedaGuscio(){
     else if(a==="salva") schedaSalva();
     else if(a==="tieni") schedaConflitto("tieni");
     else if(a==="prendi") schedaConflitto("prendi");
-    else if(a==="tab"){ SC.tab=b.getAttribute("data-v")==="anteprima"?"anteprima":"testo"; schedaDisegna(); }
+    else if(a==="tab"){
+      var v=b.getAttribute("data-v"); SC.tab=(v==="anteprima"||v==="righe"||v==="testo")?v:"testo";
+      if(SC.tab==="righe") SC.mod=schedaTabellaModello(SC.bozza,SCHEDA_COLONNE[SC.sel]||[]);
+      schedaDisegna();
+    }
+    else if(a==="riga-add"&&SC.mod){ SC.mod=schedaRigaAggiungi(SC.mod); SC.bozza=schedaModelloMd(SC.mod); schedaDisegna(); var ni=ov.querySelector('.sc-rg[data-i="'+(SC.mod.rows.length-1)+'"] .sc-in'); if(ni) try{ ni.focus(); }catch(e){} }
+    else if(a==="riga-del"&&SC.mod){ SC.mod=schedaRigaElimina(SC.mod,parseInt(b.getAttribute("data-i"),10)); SC.bozza=schedaModelloMd(SC.mod); schedaDisegna(); }
+    else if(a==="riga-su"&&SC.mod){ SC.mod=schedaRigaSposta(SC.mod,parseInt(b.getAttribute("data-i"),10),-1); SC.bozza=schedaModelloMd(SC.mod); schedaDisegna(); }
+    else if(a==="riga-giu"&&SC.mod){ SC.mod=schedaRigaSposta(SC.mod,parseInt(b.getAttribute("data-i"),10),1); SC.bozza=schedaModelloMd(SC.mod); schedaDisegna(); }
     else if(a==="riprova") schedaLeggi();
     else if(a==="rip"){ SC.chiedi="ripristina:"+b.getAttribute("data-r"); schedaDisegna(); }
     else if(a==="rip-no"){ SC.chiedi=null; schedaDisegna(); }
     else if(a==="rip-si") schedaRipristina(parseInt(b.getAttribute("data-r"),10));
   });
   ov.addEventListener("input", function(e){
-    if(!SC||!e.target||e.target.id!=="scTa") return;
-    SC.bozza=e.target.value;
+    if(!SC||!e.target) return;
+    if(e.target.id==="scTa") SC.bozza=e.target.value;
+    else if(SC.mod && e.target.classList && e.target.classList.contains("sc-in")){
+      var ri=parseInt(e.target.getAttribute("data-i"),10), ci=parseInt(e.target.getAttribute("data-j"),10);
+      if(SC.mod.rows[ri]) SC.mod.rows[ri][ci]=e.target.value;
+      SC.bozza=schedaModelloMd(SC.mod);
+    } else return;
     var c=ov.querySelector(".sc-cnt"); if(c) c.textContent=SC.bozza.length+" / "+SCHEDA_MAX;
   });
   ov.addEventListener("keydown", function(e){
