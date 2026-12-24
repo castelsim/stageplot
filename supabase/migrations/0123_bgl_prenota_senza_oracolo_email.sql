@@ -1,10 +1,10 @@
--- 0130 · sic_2 (audit sicurezza 25/12/2026, M2): `bgl_prenota` non rivela più quanti posti ha già un'email.
+-- 0123 · sic_2 (audit sicurezza 25/12/2026, M2): `bgl_prenota` non rivela più quanti posti ha già un'email.
 -- Chiedendo 4 posti con l'email di un'altra persona la risposta `limite_email` portava `gia` (i suoi posti per lo
 -- spettacolo): bastava per sapere se andava e con quanti. Ora `gia` esce solo se la richiesta è fatta con l'account
 -- E con l'email di quell'account; negli altri casi `{ok:false, errore:'limite_email', max:4}`.
 -- Invariati: tetto per account (`limite_account`, il numero è dell'account stesso) e per connessione (`limite_connessione`).
 -- Il tetto per email sta DOPO il controllo dei posti già presi (chiusura completa dell'oracolo: serve D1, conferma con clic).
--- Parte dalla definizione della 0078 (ultima: nessuna migrazione successiva la ridefinisce; 0123-0129 non la toccano).
+-- Parte dalla definizione della 0078 (ultima: nessuna migrazione successiva la ridefinisce; 0124-0129 non la toccano).
 -- Dipende da: 0072 (bgl_email_norm), 0078 (firma a 8 argomenti, user_id su bgl_prenotazioni).
 --
 -- RITORNO INDIETRO: rieseguire il blocco `create or replace function public.bgl_prenota` della 0078
@@ -114,14 +114,14 @@ begin
     return jsonb_build_object('ok', false, 'errore', 'posto_preso', 'presi', to_jsonb(v_presi));
   end if;
 
-  -- 6. tetto per email — SPOSTATO dopo il passo 8 (0130, 2° giro audit M2): prima dei «posti già presi» (pubblici) faceva da oracolo:
+  -- 6. tetto per email — SPOSTATO dopo il passo 8 (0123, 2° giro audit M2): prima dei «posti già presi» (pubblici) faceva da oracolo:
   --    chiedendo k posti occupati con l'email della vittima, `limite_email` o `posto_preso` dicevano quanti posti ha. Ora per
   --    saperlo bisogna prenotare davvero (e la persona riceve la mail). Resta prima dell'insert, sotto gli stessi lucchetti.
   select count(*) into v_gia
     from public.bgl_posti b join public.bgl_prenotazioni p on p.id = b.prenotazione_id
    where b.evento_id = e.id and p.email_norm = v_email_norm and p.stato = 'attiva';
   if v_gia + cardinality(v_posti) > 4 then
-    -- 0130 (audit M2): il numero di posti già presi da un'email è un dato di quella persona. Lo vede solo chi è
+    -- 0123 (audit M2): il numero di posti già presi da un'email è un dato di quella persona. Lo vede solo chi è
     -- entrato con l'account E scrive l'email dell'account; chiunque altro riceve solo il tetto.
     if p_user_id is not null and v_email_norm is not distinct from
          (select public.bgl_email_norm(u.email) from auth.users u where u.id = p_user_id) then

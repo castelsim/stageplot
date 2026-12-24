@@ -51,7 +51,7 @@ run("tetto per ACCOUNT: 4 posti anche cambiando email, e anche in parallelo", as
   assert.equal(tre.filter((r) => errore(r) === "limite_account").length, 1);
 });
 
-run("0130 (audit M2): `gia` del tetto per email solo con l'account E la sua email; anonimi e email altrui no", async () => {
+run("0123 (audit M2): `gia` del tetto per email solo con l'account E la sua email; anonimi e email altrui no", async () => {
   const EV2 = (await spettacolo(U.org, PROG, { pubblicato: true, titolo: "Senza oracolo" })).d; /* uno spettacolo tutto suo: i posti degli altri test restano liberi */
   const em = "tre." + S + "@example.invalid";
   assert.equal((await prenotaCon(EV2.slug, ["Platea|C|1", "Platea|C|2", "Platea|C|3"], null, em)).d.ok, true);
