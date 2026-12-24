@@ -53397,5 +53397,180 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
   });
 }
 
+/* ═══ L4d2 · COMPOSITORE DI ARCHI E ORCHESTRA (25/12/2026) ═══
+   `_shared/mcp-compositore.ts` è la copia in TypeScript di `layoutStringsKB`, `buildOrchestraOut`, `buildQuartettoOut`, `orientaInsieme` e `placeOut`.
+   Qui fa girare le due cose sugli STESSI organici (≥ 12): stessi tipi, stesse etichette, posizioni a ≤ 1 cm, stessa rotazione, stesse doppie, stessi conti,
+   e poi mette le uscite al controllo professionale (0 errori). Gli scostamenti voluti sono elencati in SCOSTAMENTI_VOLUTI. */
+{
+  const COMPO = join(root, "test/fixtures/mcp-compositore.ts");
+  const compone = (richieste) => {
+    const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", COMPO], { input: JSON.stringify(richieste), encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    if (r.error && r.error.code === "ENOENT") { if (process.env.CI) throw new Error("deno non trovato in CI"); return null; }
+    if (r.status !== 0) throw new Error("deno: " + (r.stderr || "").slice(0, 400));
+    return JSON.parse(r.stdout);
+  };
+  const PICCOLO = { w: 200, d: 200 };   /* palco troppo piccolo: il compositore usa il minimo che contiene l'organico, come «adatta palco» */
+  const archi = (v1, v2, vle, vc, cb) => ({ archi: { v1, v2, vle, vc, cb } });
+  /* gli organici: [nome, richiesta, conti per sezione dell'app, con direttore?, con riser delle percussioni?] */
+  const P = (id) => A.presetCounts(id);
+  const CASI = [
+    ["quartetto d'archi", { tipo: "quartetto_archi", palco: PICCOLO }, null, true, false],
+    ["archi 1-1-1-1", { tipo: "archi", palco: PICCOLO, organico: archi(1, 1, 1, 1, 0) }, { v1: 1, v2: 1, vle: 1, vc: 1 }, true, false],
+    ["archi 2-2-1-1", { tipo: "archi", palco: PICCOLO, organico: archi(2, 2, 1, 1, 0) }, { v1: 2, v2: 2, vle: 1, vc: 1 }, true, false],
+    ["archi 3-3-2-2", { tipo: "archi", palco: PICCOLO, preset: "archi_3_3_2_2" }, P("archi_3_3_2_2"), true, false],
+    ["archi 4-4-3-2-1 (dispari)", { tipo: "archi", palco: PICCOLO, organico: archi(4, 4, 3, 2, 1) }, { v1: 4, v2: 4, vle: 3, vc: 2, cb: 1 }, true, false],
+    ["archi 5-3-3-3-1 (tutte le sezioni dispari)", { tipo: "archi", palco: PICCOLO, organico: archi(5, 3, 3, 3, 1) }, { v1: 5, v2: 3, vle: 3, vc: 3, cb: 1 }, true, false],
+    ["archi 7-6-4-4-2", { tipo: "archi", palco: PICCOLO, preset: "archi_7_6_4_4_2" }, P("archi_7_6_4_4_2"), true, false],
+    ["archi 12-12-6-6-4", { tipo: "archi", palco: PICCOLO, preset: "archi_12_12_6_6_4" }, P("archi_12_12_6_6_4"), true, false],
+    ["archi 16-14-12-10-8 (60 archi)", { tipo: "archi", palco: PICCOLO, organico: archi(16, 14, 12, 10, 8) }, { v1: 16, v2: 14, vle: 12, vc: 10, cb: 8 }, true, false],
+    ["orchestra da camera", { tipo: "orchestra", palco: PICCOLO, preset: "camera" }, P("camera"), true, false],
+    ["sinfonica ridotta (con arpa e timpani)", { tipo: "orchestra", palco: PICCOLO, preset: "ridotta" }, P("ridotta"), true, true],
+    ["sinfonica completa", { tipo: "orchestra", palco: PICCOLO, preset: "standard" }, P("standard"), true, true],
+    ["camera + arpa e pianoforte a coda", { tipo: "orchestra", palco: PICCOLO, preset: "camera", organico: { arpa: 1, pianoforte: "coda" } }, { ...P("camera"), arp: 1, pf: 1 }, true, false],
+    ["ridotta senza direttore", { tipo: "orchestra", palco: PICCOLO, preset: "ridotta", organico: { direttore: false } }, P("ridotta"), false, true],
+    ["percussioni al completo", { tipo: "orchestra", palco: PICCOLO, preset: "camera", organico: { percussioni: { timpani: 1, gran_cassa: 1, piatti: 1, rullante: 1, campane: 1, tam_tam: 1 } } }, { ...P("camera"), tim: 1, gc: 1, pia: 1, rul: 1, cmp: 1, tam: 1 }, true, true],
+  ];
+  /* scostamenti voluti dal builder dell'app (§ in testa a mcp-compositore.ts): ognuno ha il suo motivo */
+  const SCOSTAMENTI_VOLUTI = [
+    "direttore: il compositore aggiunge l'elemento «direttore» sul podio (etichetta «Direttore») e li gira verso l'insieme con orientaInsieme: il builder da solo lascia il podio senza direttore",
+    "senza direttore il podio non c'è (il builder lo mette sempre)",
+    "timpani: misura dal catalogo MCP (parti), non da TYPES: si confrontano posizione ed etichetta, non w e d",
+  ];
+  ok(SCOSTAMENTI_VOLUTI.length === 3);
+  let esiti = null;
+  const tuttiEsiti = () => (esiti ??= compone(CASI.map((c) => c[1])));
+  /* il riferimento: il builder VERO dell'app, con la stessa composizione (podio+direttore, orientamento), posato col placeOut vero su un palco di quella misura */
+  const riferimento = (caso, palco) => {
+    const B = loadApp();
+    const [, richiesta, conti, conDir] = caso;
+    let out;
+    if (richiesta.tipo === "quartetto_archi") out = B.buildQuartettoOut();
+    else {
+      out = B.nuovoDoc(() => B.buildOrchestraOut(conti));
+      if (conDir) { out.find((o) => o.type === "podio").label = "Direttore"; out.push({ type: "direttore", x: 0, y: 0, rot: 0, label: "" }); }
+      else out = out.filter((o) => o.type !== "podio");
+      B.orientaInsieme(out);
+    }
+    B.state.stage.w = palco.w; B.state.stage.d = palco.d; B.state.stage.blocks = [{ x: 0, y: 0, w: palco.w, d: palco.d, h: 0 }]; B.state.items = [];
+    B.placeOut(out, false, true, true);
+    return { B, items: B.state.items, out };
+  };
+  const norm = (r) => ((Math.round(r) % 360) + 360) % 360;
+  CASI.forEach((caso, ci) => {
+    t("MCP · compositore GOLD · " + caso[0] + ": stessi elementi, posizioni a ≤ 1 cm, rotazioni, doppie e conti dei builders dell'app", () => {
+      const es = tuttiEsiti(); if (!es) return;
+      const e = es[ci];
+      ok(e.ok === true, "composizione riuscita: " + JSON.stringify(e.dettagli || e.errore));
+      const { B, items } = riferimento(caso, e.palco_usato);
+      const mio = e.elementi.filter((x) => x.tipo !== "miczone" && x.tipo !== "hearback");
+      eq(mio.length, items.length, "numero di elementi");
+      let peggio = 0;
+      mio.forEach((m, i) => {
+        const r = items[i];
+        eq(m.tipo, r.type, "#" + i + " tipo");
+        eq(m.etichetta, r.label, "#" + i + " etichetta di " + r.type);
+        const dx = Math.abs(m.x - r.x), dy = Math.abs(m.y - r.y); peggio = Math.max(peggio, dx, dy);
+        ok(dx <= 1 && dy <= 1, "#" + i + " " + r.type + " " + r.label + ": (" + m.x + "," + m.y + ") contro l'app (" + r.x + "," + r.y + ")");
+        eq(norm(m.rot), norm(r.rot || 0), "#" + i + " rotazione di " + r.label);
+        eq(!!m.doppia, !!r.doppia, "#" + i + " doppia di " + r.label);
+        if (r.doppia) eq(m.sep, r.sep, "#" + i + " sep di " + r.label);
+        eq(m.vsec || 0, r.vsec || 0, "#" + i + " vsec di " + r.label);
+        if (r.type === "pedana") { eq(m.w, r.w, "pedana larghezza"); eq(m.d, r.d, "pedana profondità"); eq(m.h, r.h, "pedana altezza"); }
+      });
+      /* i conti: persone che suonano = quelle che l'app conta (una postazione doppia = 2) */
+      let musRef = 0; items.forEach((it) => { if (B.musLayerItem(it.type) && it.type !== "direttore") musRef += B.organicoPosti(it); });
+      eq(e.conti.musicisti, musRef, "musicisti");
+      ok(e.controllo.errori === 0 && e.controllo.voto === "ok", "0 errori al controllo professionale: " + JSON.stringify(e.controllo.dettaglio_errori));
+      ok(peggio <= 1);
+    });
+  });
+  t("MCP · compositore GOLD · palco troppo piccolo: palco_usato = quello di «adatta palco» (fitStage) dell'app, mai più piccolo", () => {
+    const es = tuttiEsiti(); if (!es) return;
+    CASI.forEach((caso, ci) => {
+      const B = loadApp(), [, richiesta, conti, conDir] = caso;
+      let out;
+      if (richiesta.tipo === "quartetto_archi") out = B.buildQuartettoOut();
+      else { out = B.nuovoDoc(() => B.buildOrchestraOut(conti)); if (conDir) { out.find((o) => o.type === "podio").label = "Direttore"; out.push({ type: "direttore", x: 0, y: 0, rot: 0, label: "" }); } else out = out.filter((o) => o.type !== "podio"); B.orientaInsieme(out); }
+      B.state.stage.w = 200; B.state.stage.d = 200; B.state.stage.blocks = [{ x: 0, y: 0, w: 200, d: 200, h: 0 }]; B.state.items = [];
+      B.placeOut(out, true, true, true);
+      eq(es[ci].palco_usato, { w: B.state.stage.w, d: B.state.stage.d }, caso[0] + ": palco");
+      ok(es[ci].avvisi.some((a) => /too small/.test(a)), caso[0] + ": l'avviso dice che il palco è stato ingrandito");
+    });
+  });
+  t("MCP · compositore · palco abbastanza grande: resta quello chiesto, e l'organico sta tutto dentro", () => {
+    const es = compone([{ tipo: "orchestra", palco: { w: 2400, d: 2200 }, preset: "camera" }, { tipo: "quartetto_archi", palco: { w: 1000, d: 700 } }, { tipo: "archi", palco: { w: 1800, d: 1400 }, preset: "archi_7_6_4_4_2" }]);
+    if (!es) return;
+    es.forEach((e, i) => {
+      ok(e.ok, "riuscita " + i);
+      const chiesti = [[2400, 2200], [1000, 700], [1800, 1400]][i];
+      eq(e.palco_usato, { w: chiesti[0], d: chiesti[1] }, "palco invariato " + i);
+      ok(!e.avvisi.some((a) => /too small/.test(a)), "nessun avviso di palco " + i);
+      e.elementi.filter((x) => x.x != null).forEach((x) => ok(x.x >= 0 && x.x <= chiesti[0] && x.y >= 0 && x.y <= chiesti[1], "dentro il palco: " + x.tipo + " " + x.x + "," + x.y));
+    });
+  });
+  t("MCP · compositore · concertino DPA: la prima postazione di ogni sezione tiene il suo microfono, le altre entrano nella zona panoramica della sezione; mixer per postazione", () => {
+    const es = compone([
+      { tipo: "orchestra", palco: PICCOLO, preset: "ridotta", risposte: { microfoni: "dpa_concertino", ascolti: "mixer_per_postazione", pedane: "auto" } },
+      { tipo: "archi", palco: PICCOLO, organico: archi(7, 6, 4, 4, 2), risposte: { microfoni: "dpa_concertino", ascolti: "nessuno" } },
+      { tipo: "archi", palco: PICCOLO, organico: archi(7, 6, 4, 4, 2), risposte: { microfoni: "uno_per_esecutore", ascolti: "nessuno" } },
+    ]);
+    if (!es) return;
+    const [a, b, c] = es;
+    ok(a.ok && b.ok && c.ok);
+    /* ridotta: v1 6 = 3 postazioni, v2 5 = 3, viole 4 = 2, celli 3 = 2, bassi 2 = 1; 7-6-4-4-2: v1 7 = 4 postazioni */
+    const stand = (e, tipo, vsec) => e.elementi.map((x, i) => ({ x, i })).filter((q) => q.x.tipo === tipo && (vsec === undefined || (q.x.vsec || 0) === vsec));
+    for (const e of [a, b]) {
+      const v1 = stand(e, "vlnpost", 1);
+      eq(v1.map((q) => q.x.ownMic), v1.map((_, k) => k === 0), "violini I: primo con DPA, gli altri nella zona");
+      const zone = e.elementi.filter((x) => x.tipo === "miczone");
+      ok(zone.length >= 3, "una zona per ogni sezione con più di una postazione: " + zone.length);
+      const z1 = zone.find((z) => /Violini I /.test(z.etichetta)); ok(z1);
+      eq(z1.intorno, v1.map((q) => q.i), "la zona dei violini I copre le loro postazioni (indici nell'elenco)");
+      ok(z1.intorno.every((i) => i < e.elementi.indexOf(z1)), "la zona viene DOPO le postazioni che copre (regola di crea_progetto)");
+    }
+    /* contrabbassi di una sola postazione: nessuna zona, ma l'avviso */
+    ok(a.avvisi.some((x) => /Contrabbassi: a single stand/.test(x)), "avviso sulla sezione con un solo leggio");
+    ok(!stand(c, "vlnpost").some((q) => q.x.ownMic === false), "uno per esecutore: nessuna postazione affidata a una zona");
+    ok(!c.elementi.some((x) => x.tipo === "miczone"), "uno per esecutore: nessuna zona");
+    /* mixer: archi uno per leggio; legni uno per sezione; trombe 1, tromboni 1, corni 1-2 e 3-4; percussioni 1; arpa 1; direttore 1 */
+    const mix = a.elementi.filter((x) => x.tipo === "hearback").map((x) => x.etichetta);
+    eq(a.conti.mixerini, mix.length, "conto dei mixerini");
+    const stringhe = a.elementi.filter((x) => ["vlnpost", "violapost", "violoncello", "contrabbasso"].includes(x.tipo)).length;
+    const sez = (re) => mix.filter((m) => re.test(m)).length;
+    eq(sez(/Violin|Viola|Violoncello|Contrabbasso/), stringhe, "archi: un mixer per leggio");
+    for (const nome of ["Flauti", "Oboi", "Clarinetti", "Fagotti", "Trombe", "Tromboni", "Percussioni", "Arpa", "Direttore"]) eq(sez(new RegExp(nome)), 1, "un mixer: " + nome);
+    eq(sez(/Corni/), 2, "tre corni = due gruppi (1-2 e 3-4)");
+    eq(mix.length, stringhe + 9 + 2, "totale");
+    /* ogni mixer sta vicino alla sua postazione (C14): nessun errore e nessuna nota dal controllo */
+    eq(a.controllo.errori, 0); eq(a.controllo.note, 0, "mixer vicini alla postazione: nessuna nota C14");
+  });
+  t("MCP · compositore · le uscite sono accettate da crea_progetto e controlla_disposizione senza errori (sezione per sezione, con microfoni e ascolti)", () => {
+    const richieste = CASI.map((c) => ({ ...c[1], risposte: { microfoni: "dpa_concertino", ascolti: "mixer_per_postazione" } }));
+    const es = compone(richieste); if (!es) return;
+    es.forEach((e, i) => { ok(e.ok, CASI[i][0] + " riuscita: " + JSON.stringify(e.dettagli)); eq(e.controllo.errori, 0, CASI[i][0] + ": errori " + JSON.stringify(e.controllo.dettaglio_errori)); });
+  });
+  t("MCP · compositore · CPU: ogni composizione ≤ 300 ms (95° percentile) sui 15 organici, anche con microfoni e mixer", () => {
+    const richieste = []; for (let g = 0; g < 4; g++) for (const c of CASI) richieste.push({ ...c[1], risposte: { microfoni: "dpa_concertino", ascolti: "mixer_per_postazione" } });
+    const es = compone(richieste); if (!es) return;
+    const ms = es.map((e) => e._ms).sort((a, b) => a - b), p95 = ms[Math.floor(ms.length * 0.95) - 1];
+    ok(p95 <= 300, "p95 " + p95.toFixed(1) + " ms (massimo " + ms[ms.length - 1].toFixed(1) + ")");
+  });
+  t("MCP · compositore · richieste non valide, domande e assunzioni", () => {
+    const es = compone([
+      { tipo: "banda", palco: PICCOLO }, { tipo: "archi", palco: { w: 5, d: 5 } }, { tipo: "archi", organico: { archi: { v1: 99 } } }, { tipo: "archi", organico: { archi: { xx: 1 } } },
+      { tipo: "orchestra" }, { tipo: "orchestra", preset: "camera", risposte: { ascolti: "nessuno" } }, { tipo: "quartetto_archi", organico: { archi: { v1: 3 } } },
+      { tipo: "archi", preset: "ridotta", organico: { arpa: 1 } }, { tipo: "orchestra", organico: { pianoforte: "digitale" } }, { tipo: "orchestra", preset: "nonesiste" },
+    ]);
+    if (!es) return;
+    ok(!es[0].ok && !es[1].ok && !es[2].ok && !es[3].ok, "tipo, palco, numeri e sezioni sconosciute rifiutati");
+    ok(es[4].ok && es[4].provvisoria && es[4].domande.some((d) => d.id === "organico" && d.bloccante) && es[4].domande.some((d) => d.id === "ascolti" && d.bloccante), "senza organico né ascolti: bozza provvisoria con le due domande bloccanti");
+    ok(es[5].ok && !es[5].provvisoria && es[5].domande.length === 0, "con organico (preset) e ascolti dati: niente domande");
+    ok(es[5].assunzioni.some((a) => a.id === "microfoni") && es[5].assunzioni.some((a) => a.id === "direttore"), "le assunzioni sono dichiarate");
+    ok(es[6].ok && es[6].avvisi.some((a) => /always 1 \+ 1 \+ 1 \+ 1/.test(a)), "il quartetto resta quartetto e lo dice");
+    ok(es[7].ok && es[7].avvisi.some((a) => /places only strings/.test(a)) && !es[7].elementi.some((x) => x.tipo === "arpa"), "tipo archi non posa arpa e fiati, e lo dice");
+    ok(!es[8].ok && !es[9].ok);
+  });
+}
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

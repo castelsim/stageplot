@@ -1,6 +1,6 @@
 // supabase/functions/_shared/mcp-schemi.ts
 //
-// Q1 (24/12/2026): gli `outputSchema` dei 13 strumenti del connettore MCP. Descrivono le uscite ATTUALI (nessun campo nuovo):
+// Q1 (24/12/2026): gli `outputSchema` dei 13 strumenti (più `componi_formazione`, L4d2) del connettore MCP. Descrivono le uscite ATTUALI (nessun campo nuovo):
 // ogni oggetto è «largo» (`looseObject`: i campi in più passano) e i campi sono facoltativi dove l'uscita cambia da un caso all'altro,
 // perché l'SDK convalida `structuredContent` contro lo schema e un campo che manca farebbe fallire la chiamata (specifica MCP: il client
 // può rifiutare la risposta). Il testo JSON resta identico (`content[0].text`), per i client che non leggono `structuredContent`.
@@ -31,6 +31,11 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
   }),
   controlla_disposizione: oggetto({
     ...controllo, id: testoOpz, link: testoOpz, scena: numOpz, scene_totali: numOpz, avvisi_di_formato: z.array(z.string()).optional(),
+  }),
+  componi_formazione: oggetto({
+    provvisoria: z.boolean(), tipo: z.string(), elementi: z.array(z.looseObject({})), palco_usato: z.looseObject({ w: z.number(), d: z.number() }),
+    conti: z.record(z.string(), z.number()), assunzioni: z.array(z.looseObject({ id: z.string(), testo: z.string() })),
+    domande: z.array(z.looseObject({ id: z.string(), bloccante: z.boolean() })), avvisi: z.array(z.string()), controllo: z.looseObject({}), prossimo_passo: z.string(),
   }),
   elenco_progetti: oggetto({
     avviso: z.string(), totale: z.number(), mostrati: z.number(), prossimo_cursore: testoOpz,

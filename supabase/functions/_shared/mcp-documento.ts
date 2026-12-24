@@ -62,6 +62,8 @@ export type ElementoIn = {
   tipo?: unknown; x?: unknown; y?: unknown; rot?: unknown; w?: unknown; d?: unknown;
   etichetta?: unknown; sedia?: unknown; leggio?: unknown; ampli?: unknown;
   pedaliera?: unknown; panca?: unknown; doppia?: unknown; sep?: unknown; forma?: unknown; di?: unknown; parti?: unknown; punti?: unknown; intorno?: unknown;
+  /** L4d2: microfono proprio (true) o assorbito da una zona panoramica (false); sezione dei violini (1 = I, 2 = II); altezza di una pedana */
+  ownMic?: unknown; vsec?: unknown; h?: unknown;
 };
 export type ProgettoIn = { titolo?: unknown; palco?: { w?: unknown; d?: unknown } | null; elementi?: unknown };
 
@@ -308,6 +310,23 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
         if (!doppia) avvisi.push(`${dove}: sep only applies with doppia: true, ignored`);
         else sep = Math.round(sp);
       }
+      /* L4d2: `ownMic` (il microfono è suo o lo assorbe la zona panoramica), `vsec` (violini I = 1, II = 2) e `h` (altezza di una pedana) */
+      let ownMic: boolean | null = null, vsec: number | null = null, altezza: number | null = null;
+      if (e.ownMic != null) {
+        if (typeof e.ownMic !== "boolean") { dettagli.push(`${dove}: ownMic must be true or false`); return; }
+        ownMic = e.ownMic;
+      }
+      if (e.vsec != null) {
+        if (e.vsec !== 1 && e.vsec !== 2) { dettagli.push(`${dove}: vsec is 1 (violins I) or 2 (violins II)`); return; }
+        if (!postazioneDoppiabile(tipo)) avvisi.push(`${dove}: "${tipo}" is not a string or wind stand, vsec ignored`);
+        else vsec = e.vsec;
+      }
+      if (e.h != null) {
+        const hh = num(e.h);
+        if (hh === null || hh < 0 || hh > 200) { dettagli.push(`${dove}: h is the height of a riser in cm, between 0 and 200`); return; }
+        if (typeof t.serie.h !== "number") avvisi.push(`${dove}: "${tipo}" is not a riser, h ignored`);
+        else altezza = Math.round(hh);
+      }
       let conDi = !!t.di;
       if (e.di != null) {
         if (typeof e.di !== "boolean") { dettagli.push(`${dove}: di must be true or false`); return; }
@@ -354,6 +373,9 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       else it.label = t.etichetta ?? "";
       if (e.etichetta != null && t.numerato) numeri.set(t.numerato, (numeri.get(t.numerato) ?? 0) + 1);
       Object.assign(it, opz);
+      if (ownMic !== null) it.ownMic = ownMic;
+      if (vsec !== null) it.vsec = vsec;
+      if (altezza !== null) it.h = altezza;
       if (doppia) { it.doppia = true; if (sep !== null) it.sep = sep; }
       items.push(it);
       perIndice.set(i, { x: it.x as number, y: it.y as number, w, d, rot });

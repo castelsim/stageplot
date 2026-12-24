@@ -1,0 +1,540 @@
+// supabase/functions/_shared/mcp-compositore.ts
+//
+// SERVER MCP — il COMPOSITORE di archi e orchestra (L4d2, 25/12/2026). Dato un organico restituisce gli elementi GIÀ POSATI (coordinate del
+// documento, in cm), i conti, le assunzioni e le domande aperte. Modulo PURO: niente rete, niente database, niente DOM.
+//
+// È la copia in TypeScript dei motori dell'app (scelta «A» di L4a, `L4_MISURE/L4A_ESITO.md` § 4): `layoutStringsKB` (archi su file concentriche sul
+// direttore a 235/375/535 cm), `buildOrchestraOut` (fiati in file dietro gli archi, percussioni in fondo, arpa e piani a sinistra), `buildQuartettoOut`,
+// `orientaInsieme` (il direttore guarda l'insieme) e `placeOut` (dal riferimento del direttore alle coordinate del palco). Le tabelle (raggi, misure delle
+// postazioni, sezioni dell'orchestra, preset) NON sono scritte a mano: stanno in `mcp-compositore-tabelle.json`, generato da `node build.mjs` dall'app vera.
+// Il test «gold» di `test/engines.test.mjs` fa girare questo modulo e i builders veri dell'app (via `loadApp`) sugli stessi organici e confronta le posizioni
+// (tolleranza 1 cm) e i conti: se l'app cambia un raggio, il test diventa rosso finché non si riallinea il modulo.
+//
+// SCOSTAMENTI VOLUTI dai builders dell'app (ognuno ha il suo motivo, e il test gold li elenca):
+//  1. le misure dei tipi vengono dall'app (TYPES) per il calcolo del palco, ma i tipi con parti (timpani) hanno la misura del catalogo MCP;
+//  2. in più, SOLO su richiesta: direttore (con podio), personal mixer per postazione (`hearback`), concertino DPA (ownMic + zona panoramica per sezione);
+//  3. il palco non si restringe mai: se l'organico non entra nel palco chiesto, `palco_usato` è il più piccolo che lo contiene (come «adatta palco»), mai più piccolo.
+import tab from "./mcp-compositore-tabelle.json" with { type: "json" };
+import tabCtrl from "./mcp-controlli-tabelle.json" with { type: "json" };
+import { costruisciDocumento, LIMITI, type ElementoIn } from "./mcp-documento.ts";
+import { controlla, type Controllo } from "./mcp-controlli.ts";
+
+// ── tabelle generate dall'app ───────────────────────────────────────────────────────────────────────────────────────
+type Postaz = { s: [number, number]; dbl: [number, number]; sep: number };
+type Sezione = {
+  id: string; nome: string; type: string; def: number; arc?: [number, number]; sp?: number; rowStart?: number; row?: number; slot?: number;
+  spot?: { a: number; f: number }; back?: number; parts?: Record<string, unknown>;
+};
+type TipoApp = { w: number; d: number; z: number; auto?: boolean; base?: string; def?: string; nome?: string };
+const STR_KB = tab.strKb as { raggi: number[]; passoRaggio: number; aria: number; arcoMax: number; cbUltimo: number; codaSx: number; evitaUrti: boolean; spingiMax: number; margine: number };
+const STR_R0 = tab.strR0 as number;
+const POSTAZ = tab.postaz as unknown as Record<string, Postaz>;
+const ORCH_DEF = tab.orchDef as unknown as Sezione[];
+const TIPI = tab.tipi as unknown as Record<string, TipoApp>;
+const PRESET = tab.preset as unknown as Record<string, Record<string, number>>;
+const TIMPANI_SET4 = tab.timpaniSet4 as { w: number; d: number };
+const CTRL = (tabCtrl as unknown as { tipi: Record<string, { mus?: number; dav?: [number, number] }> }).tipi;
+const ORIENTA_FRONTE: Record<string, [number, number]> = { direttore: [0, -1], podio: [0, -1], coppiast: [0, -1] };
+
+export const PRESET_ID = Object.keys(PRESET);
+export const SEZIONI_ID = ORCH_DEF.map((s) => s.id);
+
+/** un elemento nel riferimento del direttore: (0,0) = il podio, y negativo = verso il fondo (come i builders dell'app) */
+export type Out = {
+  type: string; x: number; y: number; rot?: number; label?: string; w?: number; d?: number; h?: number;
+  leggio?: boolean; doppia?: boolean; sep?: number; vsec?: number; parts?: Record<string, unknown>;
+  /** tag interni del compositore (non escono): sezione e «primo» della sezione */
+  _sez?: string; _primo?: boolean;
+};
+
+const tipoApp = (t: string): TipoApp => TIPI[t] ?? { w: 100, d: 100, z: 2 };
+export const odim = (o: Out) => ({ w: o.w != null ? o.w : tipoApp(o.type).w, d: o.d != null ? o.d : tipoApp(o.type).d });
+
+// ── sovrapposizioni: rettangoli ruotati, come `strContaClash` dell'app ─────────────────────────────────────────────────
+export function strContaClash(seats: Out[], shrink: number, stopAt1?: boolean): number {
+  const R = seats.map((o) => {
+    const z = odim(o), c = Math.cos((o.rot || 0) * Math.PI / 180), s = Math.sin((o.rot || 0) * Math.PI / 180);
+    return { x: o.x, y: o.y, hw: z.w / 2 - shrink, hd: z.d / 2 - shrink, ux: c, uy: s, vx: -s, vy: c };
+  });
+  const proj = (r: typeof R[number], ax: number, ay: number) => Math.abs(r.ux * ax + r.uy * ay) * r.hw + Math.abs(r.vx * ax + r.vy * ay) * r.hd;
+  let n = 0;
+  for (let i = 0; i < R.length; i++) {
+    for (let j = i + 1; j < R.length; j++) {
+      const a = R[i], b = R[j], dx = b.x - a.x, dy = b.y - a.y;
+      let sep = false;
+      for (const ax of [[a.ux, a.uy], [a.vx, a.vy], [b.ux, b.uy], [b.vx, b.vy]]) {
+        if (!sep && Math.abs(dx * ax[0] + dy * ax[1]) >= proj(a, ax[0], ax[1]) + proj(b, ax[0], ax[1])) sep = true;
+      }
+      if (!sep) { n++; if (stopAt1) return n; }
+    }
+  }
+  return n;
+}
+
+// ── archi: file concentriche sul direttore (KB 13/12/2026), copia di `layoutStringsKB` ─────────────────────────────────
+const sepToW = (cfg: Postaz, sep: number) => Math.round(sep + (cfg.dbl[0] - cfg.sep));
+const strKbRaggio = (r: number) => r < STR_KB.raggi.length ? STR_KB.raggi[r] : STR_KB.raggi[STR_KB.raggi.length - 1] + STR_KB.passoRaggio * (r - STR_KB.raggi.length + 1);
+type Desk = { sec: number; rango: number; type: string; dbl: boolean; vsec: number; lbl: string; sep?: number; w: number; d: number };
+type Riga = { sec: number; rango: number; type: string; dbl: boolean; vsec: number; lbl: string; sep?: number; w: number; d: number };
+
+export function layoutStringsKB(counts: Record<string, number>, out: Out[]): number {
+  const secs: [string, string, string, string, number][] = [["v1", "Violini I", "vlnpost", "Violino I", 1], ["v2", "Violini II", "vlnpost", "Violino II", 2],
+    ["vle", "Viole", "violapost", "Viola", 0], ["vc", "Violoncelli", "violoncello", "Violoncello", 0], ["cb", "Contrabbassi", "contrabbasso", "Contrabbasso", 0]];
+  let queue: Desk[] = [];
+  secs.forEach((sc, si) => {
+    let n = counts[sc[0]] || 0, num = 0, rango = 0;
+    const P = POSTAZ[sc[2]];
+    while (n > 0) {
+      const dbl = n >= 2;
+      const d: Desk = { sec: si, rango: rango++, type: sc[2], dbl, vsec: sc[4], lbl: "", w: 0, d: 0 };
+      if (dbl) { d.lbl = sc[3] + " " + (num + 1) + "-" + (num + 2); num += 2; d.sep = P.sep; d.w = sepToW(P, P.sep); d.d = P.dbl[1]; n -= 2; }
+      else { d.lbl = sc[3] + " " + (++num); d.w = P.s[0]; d.d = P.s[1]; n -= 1; }
+      queue.push(d);
+    }
+  });
+  if (!queue.length) return STR_R0;
+  // contrabbassi dopo tutti gli altri: finiscono nella fila più esterna, a destra
+  queue.sort((a, b) => (a.sec === 4 ? 1 : 0) - (b.sec === 4 ? 1 : 0) || a.rango - b.rango || a.sec - b.sec);
+  const ordina = (row: Desk[]) => row.slice().sort((a, b) => a.sec - b.sec || a.rango - b.rango);
+  const elem = (d: Desk, R: number, g: number): Out => { const ar = g * Math.PI / 180; return { type: d.type, x: R * Math.sin(ar), y: -R * Math.cos(ar), rot: g, label: d.lbl, w: d.w, d: d.d }; };
+  // il passo è in cm (ingombro + aria): sale a scatti di 2 cm solo se i due rettangoli ruotati si toccano davvero
+  const passoMin = (x: Desk, y: Desk, R: number, gx: number): number => {
+    let aria = STR_KB.aria, st: number, urto: boolean;
+    do {
+      st = 2 * Math.asin(Math.min(1, ((x.w + y.w) / 2 + aria) / (2 * R))) * 180 / Math.PI;
+      urto = STR_KB.evitaUrti && strContaClash([elem(x, R, gx), elem(y, R, gx + st)], STR_KB.margine, true) > 0;
+      if (urto) aria += 2;
+    } while (urto && aria <= STR_KB.aria + 60);
+    return st;
+  };
+  const angoli = (g: Desk[], R: number, g0: number): number[] => {
+    const ang = [0];
+    for (let i = 1; i < g.length; i++) ang.push(ang[i - 1] + passoMin(g[i - 1], g[i], R, g0 + ang[i - 1]));
+    return ang;
+  };
+  const posiziona = (row: Desk[], R: number): { pos: { d: Desk; g: number }[]; ok: boolean } => {
+    const o = ordina(row), alt = o.filter((d) => d.sec !== 4), cbs = o.filter((d) => d.sec === 4), pos: { d: Desk; g: number }[] = [];
+    let ok = true;
+    const coda = alt.length > 0 && alt.every((d) => d.sec < 2) && alt.length < 6;
+    let offA = 0, offC = 0, aa: number[] = [], ac: number[] = [];
+    for (let giro = 0; giro < 3; giro++) {
+      aa = alt.length ? angoli(alt, R, offA) : []; ac = cbs.length ? angoli(cbs, R, offC) : [];
+      const ta = aa.length ? aa[aa.length - 1] : 0, tc = ac.length ? ac[ac.length - 1] : 0;
+      offA = -ta / 2;
+      if (coda && ta / 2 < STR_KB.codaSx) offA = -STR_KB.codaSx; // coda dei violini: a sinistra
+      offC = STR_KB.cbUltimo - tc;
+      if (alt.length && cbs.length) {
+        const gap = passoMin(alt[alt.length - 1], cbs[0], R, offA + ta);
+        if (offA + ta + gap > offC) offA = offC - gap - ta; // gli altri arretrano a sinistra per far posto ai bassi
+      }
+    }
+    alt.forEach((d, i) => pos.push({ d, g: offA + aa[i] }));
+    cbs.forEach((d, i) => pos.push({ d, g: offC + ac[i] }));
+    pos.forEach((p) => { if (Math.abs(p.g) > STR_KB.arcoMax) ok = false; });
+    return { pos, ok };
+  };
+  const rows: Desk[][] = [];
+  let q = queue.slice(), r = 0;
+  while (q.length) {
+    const R = strKbRaggio(r), row: Desk[] = [], resto: Desk[] = [];
+    for (const d of q) {
+      if (resto.length) { resto.push(d); continue; }
+      // i contrabbassi stanno tutti nella stessa fila: entrano insieme o iniziano la fila dopo
+      const cbTutti = (d.sec === 4 && !row.some((x) => x.sec === 4)) ? q.filter((x) => x.sec === 4) : [d];
+      if (!row.length || posiziona(row.concat(cbTutti), R).ok) row.push(d); else resto.push(d);
+    }
+    rows.push(row); q = resto; r++;
+  }
+  type Res = Out & { _R: number; _g: number; _r: number };
+  const res: Res[] = [];
+  rows.forEach((row, ri) => {
+    const R = strKbRaggio(ri);
+    posiziona(row, R).pos.forEach((p) => {
+      const e = elem(p.d, R, p.g);
+      const it: Res = { type: p.d.type, x: Math.round(e.x), y: Math.round(e.y), rot: Math.round(p.g), label: p.d.lbl, w: p.d.w, d: p.d.d, leggio: true, _R: R, _g: p.g, _r: ri };
+      if (p.d.dbl) { it.doppia = true; it.sep = p.d.sep; }
+      if (p.d.vsec) it.vsec = p.d.vsec;
+      res.push(it);
+    });
+  });
+  // file vicine: violoncelli e bassi sono più profondi dei 140-160 cm fra due file: se toccano una delle file DAVANTI scivolano in fuori a scatti di 5 cm
+  if (STR_KB.evitaUrti) {
+    res.sort((a, b) => a._r - b._r).forEach((o, i) => {
+      let k = 0;
+      const tocca = () => { for (let j = 0; j < i; j++) { if (res[j]._r < o._r && strContaClash([o, res[j]], STR_KB.margine, true) > 0) return true; } return false; };
+      while (tocca() && k < STR_KB.spingiMax) { k += 5; const ar = o._g * Math.PI / 180; o._R += 5; o.x = Math.round(o._R * Math.sin(ar)); o.y = Math.round(-o._R * Math.cos(ar)); }
+    });
+  }
+  let esterno = 0;
+  for (const o of res) {
+    esterno = Math.max(esterno, o._R);
+    const { _R: _a, _g: _b, _r: _c, ...pulito } = o;
+    out.push(pulito);
+  }
+  return esterno + 150;
+}
+
+// ── orchestra: copia di `buildOrchestraOut` ───────────────────────────────────────────────────────────────────────────
+const nomeBase = (tipo: string, fallback: string) => { const t = tipoApp(tipo); return t.auto ? (t.base ?? "") : (t.def || fallback); };
+const nomeSpot = (tipo: string, fallback: string) => { const t = tipoApp(tipo); return t.auto ? (t.base ?? "") : fallback; };
+export function buildOrchestraOut(counts: Record<string, number>): Out[] {
+  const out: Out[] = [];
+  const rad = (g: number) => g * Math.PI / 180;
+  const rotTo = (x: number, y: number) => Math.atan2(x, -y) * 180 / Math.PI; // postazione rivolta al podio
+  const stringOuter = layoutStringsKB(counts, out);
+  for (const o of out) { o._sez = o.type === "vlnpost" ? (o.vsec === 2 ? "v2" : "v1") : o.type === "violapost" ? "vle" : o.type === "violoncello" ? "vc" : "cb"; }
+  // legni e ottoni: file diritte dietro gli archi, gruppi affiancati
+  const DR = 175, windBase = stringOuter + 40, rows: Record<number, Sezione[]> = {};
+  let maxWindRow = -1;
+  for (const sec of ORCH_DEF) {
+    const n = counts[sec.id] || 0;
+    if (n && sec.row != null) { (rows[sec.row] = rows[sec.row] || []).push(sec); maxWindRow = Math.max(maxWindRow, sec.row); }
+  }
+  for (const k of Object.keys(rows)) {
+    const ri = +k, groups = rows[ri].sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0));
+    const sp = 130, gap = 95, seats: { g: Sezione; i: number; n: number; x: number }[] = [];
+    let cur = 0;
+    for (const g of groups) {
+      const n = counts[g.id];
+      for (let i = 0; i < n; i++) { seats.push({ g, i, n, x: cur }); cur += sp; }
+      cur += gap;
+    }
+    const tot = cur - sp - gap, y = -(windBase + DR * ri);
+    for (const s of seats) {
+      const x = s.x - tot / 2;
+      out.push({ type: s.g.type, x, y, rot: rotTo(x, y), label: nomeBase(s.g.type, s.g.nome) + (s.n > 1 ? " " + (s.i + 1) : ""), _sez: s.g.id, _primo: s.i === 0 });
+    }
+  }
+  // percussioni: linea in fondo, centrata
+  const backs = ORCH_DEF.filter((s) => s.back != null && (counts[s.id] || 0) > 0).sort((a, b) => (a.back ?? 0) - (b.back ?? 0));
+  if (backs.length) {
+    let maxD = 0, totW = 0;
+    for (const b of backs) { maxD = Math.max(maxD, tipoApp(b.type).d); totW += tipoApp(b.type).w; }
+    totW += 70 * (backs.length - 1);
+    const backY = -(windBase + DR * (maxWindRow + 1) + 25 + maxD / 2);
+    let cx = -totW / 2;
+    out.push({ type: "pedana", x: 0, y: backY, w: Math.max(500, totW + 150), d: maxD + 90, h: 20, label: "" }); // riser percussioni
+    for (const b of backs) {
+      const w = tipoApp(b.type).w;
+      out.push({ type: b.type, x: cx + w / 2, y: backY, rot: 0, label: nomeSpot(b.type, b.nome), ...(b.parts ? { parts: b.parts } : {}), _sez: b.id });
+      cx += w + 70;
+    }
+  }
+  // arpa / pianoforte / celesta a sinistra
+  for (const sec of ORCH_DEF) {
+    const n = counts[sec.id] || 0;
+    if (!n || !sec.spot) continue;
+    for (let i = 0; i < n; i++) {
+      const r = windBase * sec.spot.f + i * 130, a = rad(sec.spot.a), x = r * Math.sin(a), y = -r * Math.cos(a);
+      out.push({ type: sec.type, x, y, rot: rotTo(x, y), label: nomeSpot(sec.type, sec.nome) + (n > 1 ? " " + (i + 1) : ""), _sez: sec.id });
+    }
+  }
+  out.push({ type: "podio", x: 0, y: 0, rot: 0, label: "" });
+  return out;
+}
+
+/** il quartetto d'archi di serie dell'app (`buildQuartettoOut`): tappeto, quattro postazioni a ventaglio, coppia stereo, podio */
+export function buildQuartettoOut(): Out[] {
+  return [
+    { type: "tappeto", x: 0, y: -170, w: 420, d: 300, label: "" },
+    { type: "vlnpost", x: -150, y: -180, rot: -25, label: "Violino I", _sez: "v1" },
+    { type: "vlnpost", x: -50, y: -245, rot: -10, label: "Violino II", _sez: "v2" },
+    { type: "violapost", x: 70, y: -245, rot: 10, label: "Viola", _sez: "vle" },
+    { type: "violoncello", x: 170, y: -170, rot: 25, label: "Violoncello", _sez: "vc" },
+    { type: "coppiast", x: 0, y: -60, rot: 0, label: "Coppia L/R" },
+    { type: "podio", x: 0, y: 20, label: "Direttore" },
+  ];
+}
+
+// ── orientamento: copia di `orientaRot`, `orientaBisettrice`, `orientaInsieme` (parte senza coro) ─────────────────────
+function orientaRot(tipo: string, dx: number, dy: number): number {
+  const f = ORIENTA_FRONTE[tipo];
+  if (!f || (!dx && !dy)) return 0;
+  let g = (Math.atan2(dy, dx) - Math.atan2(f[1], f[0])) * 180 / Math.PI;
+  g = Math.round(g / 5) * 5; g = ((g % 360) + 540) % 360 - 180;
+  for (const s of [0, 90, -90, 180, -180]) if (Math.abs(g - s) <= 8) g = s; // quasi dritto = dritto
+  return g === -180 ? 180 : g;
+}
+function orientaBisettrice(px: number, py: number, punti: [number, number][]): [number, number] | null {
+  const an = punti.map((q) => Math.atan2(q[1] - py, q[0] - px)).sort((a, b) => a - b);
+  if (!an.length) return null;
+  let gap = -1, gi = 0;
+  for (let i = 0; i < an.length; i++) { const nx = (i + 1 < an.length) ? an[i + 1] : an[0] + 2 * Math.PI; if (nx - an[i] > gap) { gap = nx - an[i]; gi = i; } }
+  const inizio = (gi + 1 < an.length) ? an[gi + 1] : an[0]; let fine = an[gi]; if (fine < inizio) fine += 2 * Math.PI;
+  const m = (inizio + fine) / 2; return [Math.cos(m), Math.sin(m)];
+}
+/** direttore, podio e coppia stereo guardano l'insieme dei musicisti (regola di Simone: «il direttore guarda SEMPRE l'ensemble») */
+export function orientaInsieme(out: Out[]): Out[] {
+  const mus = out.filter((o) => CTRL[o.type]?.mus === 1 && o.type !== "direttore").map((o): [number, number] => [o.x, o.y]);
+  for (const o of out) {
+    if (o.type !== "direttore" && o.type !== "podio" && o.type !== "coppiast") continue;
+    if (!mus.length) continue;
+    const v = orientaBisettrice(o.x, o.y, mus);
+    if (v) o.rot = orientaRot(o.type, v[0], v[1]);
+  }
+  return out;
+}
+
+// ── posa sul palco: copia di `measureOrchestraOut`, `frontPad`, `assessOut`, `placeOut` ─────────────────────────────────
+export function misura(out: Out[]) {
+  let minY = 0, maxY = 0, maxX = 0;
+  for (const o of out) {
+    const z = odim(o);
+    minY = Math.min(minY, o.y - z.d / 2 - 20); maxY = Math.max(maxY, o.y + z.d / 2 + 20); maxX = Math.max(maxX, Math.abs(o.x) + z.w / 2 + 20);
+  }
+  return { minY, maxY, maxX };
+}
+export const frontPad = (m: { maxY: number }) => Math.max(150, (m.maxY || 0) + 60);
+/** il palco più piccolo che contiene l'organico (come «adatta palco» dell'app) */
+export function palcoMinimo(out: Out[]): { w: number; d: number } {
+  const m = misura(out), fp = frontPad(m);
+  return { w: Math.max(800, Math.ceil((2 * m.maxX + 160) / 50) * 50), d: Math.max(600, Math.ceil((-m.minY + fp + 60) / 50) * 50) };
+}
+function troppoPiccolo(out: Out[], W: number, D: number): boolean {
+  const m = misura(out), fp = frontPad(m), C = { x: W / 2, y: D - fp };
+  return C.y + m.minY < 0 || C.y + m.maxY > D || C.x - m.maxX < 0 || C.x + m.maxX > W;
+}
+/** sovrapposizioni vere fra gli elementi in primo piano (rettangoli ruotati, −1 cm di tolleranza per lato), come `assessOut` */
+export function sovrapposizioni(out: Out[]): number { return strContaClash(out.filter((o) => (tipoApp(o.type).z ?? 2) > 1 && o.type !== "direttore"), 1); } // il direttore sta SUL podio: non è una sovrapposizione
+
+export type Posato = { x: number; y: number; rot: number; o: Out };
+/** dal riferimento del direttore alle coordinate del palco: centro in (W/2, D − fp), arrotondamenti di `placeOut` (rot a multipli di 5) */
+export function posa(out: Out[], W: number, D: number): Posato[] {
+  const fp = frontPad(misura(out)), C = { x: W / 2, y: D - fp };
+  return out.map((o) => ({ x: Math.round(C.x + o.x), y: Math.round(C.y + o.y), rot: Math.round((o.rot || 0) / 5) * 5, o }));
+}
+
+// ── la richiesta e la risposta ──────────────────────────────────────────────────────────────────────────────────────────
+export type Ascolti = "nessuno" | "mixer_per_postazione";
+export type Microfoni = "nessuno" | "dpa_concertino" | "uno_per_esecutore";
+export type RichiestaCompositore = {
+  tipo?: unknown; palco?: { w?: unknown; d?: unknown } | null; preset?: unknown;
+  organico?: {
+    archi?: Partial<Record<"v1" | "v2" | "vle" | "vc" | "cb", unknown>> | null; legni?: Partial<Record<"fl" | "ob" | "cl" | "fg", unknown>> | null;
+    ottoni?: Partial<Record<"cor" | "tr" | "tbn" | "tba", unknown>> | null;
+    percussioni?: Partial<Record<"timpani" | "gran_cassa" | "piatti" | "rullante" | "campane" | "tam_tam", unknown>> | null;
+    arpa?: unknown; pianoforte?: unknown; direttore?: unknown;
+  } | null;
+  risposte?: { ascolti?: unknown; microfoni?: unknown; pedane?: unknown } | null;
+  titolo?: unknown;
+};
+export type Domanda = { id: string; bloccante: boolean; domanda: string; consiglio: string; opzioni: string[] };
+export type EsitoCompositore =
+  | {
+    ok: true; provvisoria: boolean; tipo: string; elementi: ElementoIn[]; palco_usato: { w: number; d: number }; conti: Record<string, number>;
+    assunzioni: { id: string; testo: string }[]; domande: Domanda[]; avvisi: string[];
+    controllo: { voto: string; errori: number; avvisi: number; note: number; dettaglio_errori: { id: string; cosa: string }[] }; prossimo_passo: string;
+  }
+  | { ok: false; errore: string; dettagli: string[] };
+
+const TIPI_COMPOSIZIONE = ["quartetto_archi", "archi", "orchestra"] as const;
+const SEZIONI_ARCHI = ["v1", "v2", "vle", "vc", "cb"] as const;
+const MAP_ORG = {
+  archi: { v1: "v1", v2: "v2", vle: "vle", vc: "vc", cb: "cb" }, legni: { fl: "fl", ob: "ob", cl: "cl", fg: "fg" },
+  ottoni: { cor: "cor", tr: "tr", tbn: "tbn", tba: "tba" },
+  percussioni: { timpani: "tim", gran_cassa: "gc", piatti: "pia", rullante: "rul", campane: "cmp", tam_tam: "tam" },
+} as const;
+const MAX_SEZIONE = 40;
+const NOMI_SEZIONE: Record<string, string> = { v1: "Violini I", v2: "Violini II", vle: "Viole", vc: "Violoncelli", cb: "Contrabbassi", fl: "Flauti", ob: "Oboi", cl: "Clarinetti", fg: "Fagotti", cor: "Corni", tr: "Trombe", tbn: "Tromboni", tba: "Tuba" };
+
+const intero = (v: unknown, max = MAX_SEZIONE): number | null => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= max ? v : null);
+const arr5 = (v: number) => Math.round(v / 5) * 5;
+const cm = (v: number) => Math.round(v);
+
+/** mixer personale accanto alla postazione: sul bordo davanti del suo ingombro, dalla parte in cui il musicista guarda */
+function mixerAccanto(p: { x: number; y: number; rot: number }, d: number, etichetta: string): ElementoIn {
+  const r = p.rot * Math.PI / 180, off = d / 2 - 12;
+  return { tipo: "hearback", x: cm(p.x - Math.sin(r) * off), y: cm(p.y + Math.cos(r) * off), rot: 0, etichetta };
+}
+
+/** Compone una formazione di archi o d'orchestra. Mai eccezioni: risposta `ok:false` con i dettagli, oppure gli elementi pronti per `controlla_disposizione` e `crea_progetto`. */
+export function componiFormazione(rich: RichiestaCompositore): EsitoCompositore {
+  const dettagli: string[] = [];
+  const tipo = typeof rich?.tipo === "string" && (TIPI_COMPOSIZIONE as readonly string[]).includes(rich.tipo) ? rich.tipo as typeof TIPI_COMPOSIZIONE[number] : null;
+  if (!tipo) dettagli.push(`tipo: one of ${TIPI_COMPOSIZIONE.join(", ")}`);
+  let W: number = LIMITI.palcoDefault.w, D: number = LIMITI.palcoDefault.d;
+  if (rich?.palco != null) {
+    const p = rich.palco, w = typeof p === "object" && typeof p.w === "number" ? p.w : null, d = typeof p === "object" && typeof p.d === "number" ? p.d : null;
+    if (w === null || d === null || w < LIMITI.palcoMin || w > LIMITI.palcoMax || d < LIMITI.palcoMin || d > LIMITI.palcoMax) dettagli.push(`palco: w and d, numbers in cm between ${LIMITI.palcoMin} and ${LIMITI.palcoMax}`);
+    else { W = Math.round(w); D = Math.round(d); }
+  }
+  const presetId = rich?.preset == null ? null : String(rich.preset);
+  if (presetId !== null && !PRESET[presetId]) dettagli.push(`preset: one of ${PRESET_ID.join(", ")}`);
+  const ris = rich?.risposte ?? {};
+  const ascolti = ris.ascolti == null ? null : (["nessuno", "mixer_per_postazione"] as string[]).includes(String(ris.ascolti)) ? String(ris.ascolti) as Ascolti : (dettagli.push("risposte.ascolti: nessuno or mixer_per_postazione"), null);
+  const microfoni = ris.microfoni == null ? null : (["nessuno", "dpa_concertino", "uno_per_esecutore"] as string[]).includes(String(ris.microfoni)) ? String(ris.microfoni) as Microfoni : (dettagli.push("risposte.microfoni: nessuno, dpa_concertino or uno_per_esecutore"), null);
+  const pedane = ris.pedane == null ? null : (["nessuna", "auto"] as string[]).includes(String(ris.pedane)) ? String(ris.pedane) : (dettagli.push("risposte.pedane: nessuna or auto"), null);
+
+  // conti per sezione: il preset (se c'è) e sopra i numeri dati
+  const org = rich?.organico ?? {};
+  const dati: Record<string, number> = {};
+  for (const gruppo of ["archi", "legni", "ottoni", "percussioni"] as const) {
+    const g = (org as Record<string, unknown>)[gruppo];
+    if (g == null) continue;
+    if (typeof g !== "object" || Array.isArray(g)) { dettagli.push(`organico.${gruppo}: an object`); continue; }
+    for (const [k, v] of Object.entries(g as Record<string, unknown>)) {
+      const id = (MAP_ORG[gruppo] as Record<string, string>)[k];
+      if (!id) { dettagli.push(`organico.${gruppo}.${k}: unknown (valid: ${Object.keys(MAP_ORG[gruppo]).join(", ")})`); continue; }
+      const n = intero(v, gruppo === "percussioni" ? 3 : MAX_SEZIONE);
+      if (n === null) dettagli.push(`organico.${gruppo}.${k}: an integer from 0 to ${gruppo === "percussioni" ? 3 : MAX_SEZIONE}`); else dati[id] = n;
+    }
+  }
+  if (org.arpa != null) { const n = intero(org.arpa, 2); if (n === null) dettagli.push("organico.arpa: 0, 1 or 2"); else dati.arp = n; }
+  if (org.pianoforte != null) { if (org.pianoforte === "coda") dati.pf = 1; else if (org.pianoforte === "nessuno") dati.pf = 0; else dettagli.push("organico.pianoforte: coda or nessuno (only the grand piano is placed in orchestra layouts)"); }
+  if (org.direttore != null && typeof org.direttore !== "boolean") dettagli.push("organico.direttore: true or false");
+  if (dettagli.length || !tipo) return { ok: false, errore: "richiesta_non_valida", dettagli: dettagli.slice(0, 12) };
+
+  const assunzioni: { id: string; testo: string }[] = [];
+  const domande: Domanda[] = [];
+  const avvisi: string[] = [];
+  const haOrganico = Object.keys(dati).length > 0 || presetId !== null;
+  let counts: Record<string, number>;
+  if (tipo === "quartetto_archi") {
+    counts = { v1: 1, v2: 1, vle: 1, vc: 1 };
+    if (haOrganico && (dati.v1 !== 1 || dati.v2 !== 1 || dati.vle !== 1 || dati.vc !== 1) && Object.keys(dati).some((k) => (SEZIONI_ARCHI as readonly string[]).includes(k))) {
+      avvisi.push("quartetto_archi is always 1 + 1 + 1 + 1 (two violins, viola, cello): the counts given were ignored. Use tipo \"archi\" for other string groups.");
+    }
+  } else {
+    const base = presetId ? { ...PRESET[presetId] } : (haOrganico ? Object.fromEntries(SEZIONI_ID.map((i) => [i, 0])) : { ...PRESET[tipo === "archi" ? "archi_7_6_4_4_2" : "ridotta"] });
+    counts = { ...base, ...dati };
+    if (tipo === "archi") {
+      const fuori = SEZIONI_ID.filter((i) => !(SEZIONI_ARCHI as readonly string[]).includes(i) && (counts[i] || 0) > 0);
+      if (fuori.length) { avvisi.push(`tipo "archi" places only strings: ${fuori.join(", ")} ignored (use tipo "orchestra" for winds, percussion, harp and piano).`); for (const i of fuori) counts[i] = 0; }
+    }
+    if (!SEZIONI_ARCHI.some((s) => (counts[s] || 0) > 0) && !SEZIONI_ID.some((s) => (counts[s] || 0) > 0)) return { ok: false, errore: "richiesta_non_valida", dettagli: ["organico: at least one player is needed"] };
+    if (!haOrganico) {
+      domande.push({
+        id: "organico", bloccante: true, domanda: tipo === "archi" ? "How many players in each string section (violins I, violins II, violas, cellos, double basses)?" : "Which players are in the orchestra (strings by section, winds, brass, percussion, harp, piano)?",
+        consiglio: tipo === "archi" ? "Ask for the size of the group or a preset (for example 7-6-4-4-2); do not guess." : "Ask for the line-up sheet of the concert; a preset is only a starting point.", opzioni: PRESET_ID,
+      });
+      assunzioni.push({ id: "organico_provvisorio", testo: `No line-up given: placed the preset "${tipo === "archi" ? "archi_7_6_4_4_2" : "ridotta"}" as a draft.` });
+    }
+  }
+
+  const direttore = typeof org.direttore === "boolean" ? org.direttore : tipo !== "quartetto_archi";
+  if (org.direttore == null && tipo !== "quartetto_archi") assunzioni.push({ id: "direttore", testo: "A conductor on a podium at the centre, facing the ensemble (the conductor's music stand is counted apart from the players' stands)." });
+  if (tipo === "quartetto_archi" && org.direttore == null) assunzioni.push({ id: "podio_quartetto", testo: "A podium marked \"Direttore\" in front of the quartet, as in the standard quartet layout." });
+
+  // ascolti: la KB chiede SEMPRE come ascoltano (monitoraggio.chiedere-sempre)
+  if (ascolti === null) {
+    domande.push({
+      id: "ascolti", bloccante: true, domanda: "How do the players listen on stage: nothing, or one personal mixer for each stand?",
+      consiglio: "Ask the audio service. For a full orchestra with headphones the rule is one personal mixer per stand (strings), one per winds/brass section, one for percussion, one for the harp and one for the conductor.", opzioni: ["nessuno", "mixer_per_postazione"],
+    });
+    assunzioni.push({ id: "ascolti_provvisorio", testo: "Monitors: none placed (draft) until the question about listening is answered." });
+  }
+  const mic: Microfoni = microfoni ?? (tipo === "quartetto_archi" ? "uno_per_esecutore" : "dpa_concertino");
+  if (microfoni === null) {
+    assunzioni.push({
+      id: "microfoni", testo: tipo === "quartetto_archi"
+        ? "Microphones: one clip-on DPA 4099 for each player (a quartet has no sections to cover with area microphones)."
+        : "Microphones: a clip-on DPA 4099 on the FIRST CHAIR of each string section (the concertino) and ONE area microphone zone per section for the other players.",
+    });
+  }
+  const conPedane = pedane !== "nessuna";
+  if (pedane === null && tipo === "orchestra" && (counts.tim || counts.gc || counts.pia || counts.rul || counts.cmp || counts.tam)) assunzioni.push({ id: "pedane", testo: "One low riser (20 cm) under the percussion line, as in the app's orchestra layout; no other risers." });
+
+  // ── composizione nel riferimento del direttore ──
+  let out: Out[];
+  if (tipo === "quartetto_archi") {
+    out = buildQuartettoOut();
+    if (org.direttore === false) out = out.filter((o) => o.type !== "podio");
+  } else {
+    out = buildOrchestraOut(counts);
+    if (direttore) {
+      const podio = out.find((o) => o.type === "podio");
+      if (podio) podio.label = "Direttore";
+      out.push({ type: "direttore", x: 0, y: 0, rot: 0, label: "" }); // rivolto all'insieme: lo gira `orientaInsieme`
+    } else out = out.filter((o) => o.type !== "podio");
+    orientaInsieme(out);
+    if (!conPedane) out = out.filter((o) => o.type !== "pedana");
+  }
+
+  // ── palco: mai più piccolo dell'organico ──
+  let palcoUsato = { w: W, d: D };
+  if (troppoPiccolo(out, W, D)) {
+    const min = palcoMinimo(out);
+    palcoUsato = { w: Math.max(W, min.w), d: Math.max(D, min.d) };
+    avvisi.push(`The stage ${W}×${D} cm is too small for this line-up: enlarged to ${palcoUsato.w}×${palcoUsato.d} cm (smallest that contains it). Tell the user, or ask for a larger stage.`);
+  }
+  const sov = sovrapposizioni(out);
+  if (sov > 0) avvisi.push(`${sov} overlap(s) between players at this size: check the result with controlla_disposizione.`);
+  const posati = posa(out, palcoUsato.w, palcoUsato.d);
+
+  // ── elementi nel formato di crea_progetto / controlla_disposizione ──
+  const elementi: ElementoIn[] = [];
+  const indiceDi = new Map<Out, number>();
+  const sezioneDi = new Map<string, number[]>(); // sezione → indici delle postazioni nell'elenco
+  const primiSezione = new Set<string>();
+  for (const p of posati) {
+    const o = p.o, e: ElementoIn & Record<string, unknown> = { tipo: o.type, x: p.x, y: p.y, rot: p.rot, etichetta: o.label ?? "" };
+    if (o.leggio) e.leggio = true;
+    if (o.doppia) { e.doppia = true; if (o.sep != null) e.sep = o.sep; }
+    if (o.vsec) e.vsec = o.vsec;
+    if (o.type === "pedana" || o.type === "tappeto") { e.w = o.w; e.d = o.d; if (o.h != null) e.h = o.h; }
+    if (o.parts) e.parti = o.parts;
+    indiceDi.set(o, elementi.length);
+    if (o._sez && (SEZIONI_ARCHI as readonly string[]).includes(o._sez)) {
+      const lista = sezioneDi.get(o._sez) ?? []; lista.push(elementi.length); sezioneDi.set(o._sez, lista);
+      if (!primiSezione.has(o._sez)) { primiSezione.add(o._sez); }
+    }
+    elementi.push(e);
+  }
+  // concertino DPA: la prima postazione di ogni sezione tiene il suo microfono, le altre entrano nella zona panoramica della sezione
+  if (mic === "dpa_concertino" && tipo !== "quartetto_archi") {
+    const zone: ElementoIn[] = [];
+    for (const s of SEZIONI_ARCHI) {
+      const idx = sezioneDi.get(s);
+      if (!idx?.length) continue;
+      idx.forEach((i, k) => { (elementi[i] as Record<string, unknown>).ownMic = k === 0; });
+      if (idx.length >= 2) zone.push({ tipo: "miczone", intorno: idx, etichetta: `${NOMI_SEZIONE[s]} (area mic)` });
+      else avvisi.push(`${NOMI_SEZIONE[s]}: a single stand, so no area microphone zone: the first chair has the DPA and the second player at that stand needs its own microphone or the \"no microphone\" channel option in the editor.`);
+    }
+    elementi.push(...zone);
+  } else if (mic === "uno_per_esecutore" && tipo !== "quartetto_archi") {
+    for (const s of SEZIONI_ARCHI) for (const i of sezioneDi.get(s) ?? []) (elementi[i] as Record<string, unknown>).ownMic = true;
+  }
+  // un personal mixer per postazione (monitoraggio.orchestra.mixer-per-postazione)
+  let mixerini = 0;
+  if (ascolti === "mixer_per_postazione") {
+    const mix: ElementoIn[] = [];
+    const aggiungi = (p: { x: number; y: number; rot: number }, d: number, nome: string) => { mix.push(mixerAccanto(p, d, "PM " + nome)); mixerini++; };
+    const lungo = (o: Out) => odim(o).d;
+    const gruppi = new Map<string, Posato[]>();
+    for (const p of posati) {
+      const s = p.o._sez; if (!s || p.o.type === "podio") continue;
+      if (tipo === "quartetto_archi" || (SEZIONI_ARCHI as readonly string[]).includes(s)) { aggiungi(p, lungo(p.o), p.o.label ?? NOMI_SEZIONE[s] ?? s); continue; } // archi: uno per leggio
+      let chiave = s;
+      if (s === "cor") { const num = parseInt((p.o.label ?? "").replace(/\D+/g, ""), 10) || 1; chiave = "cor" + Math.floor((num - 1) / 2); } // corni 1-2, 3-4…
+      if (["tim", "gc", "pia", "rul", "cmp", "tam"].includes(s)) chiave = "perc";
+      const g = gruppi.get(chiave) ?? []; g.push(p); gruppi.set(chiave, g);
+    }
+    for (const [chiave, g] of gruppi) {
+      const p0 = g[0];
+      const nome = chiave === "perc" ? "Percussioni" : chiave.startsWith("cor") ? `Corni ${parseInt(chiave.slice(3), 10) * 2 + 1}-${parseInt(chiave.slice(3), 10) * 2 + 2}` : (NOMI_SEZIONE[chiave] ?? p0.o.label ?? chiave);
+      aggiungi(p0, lungo(p0.o), nome);
+    }
+    const dir = posati.find((p) => p.o.type === "direttore");
+    if (dir) { mix.push({ tipo: "hearback", x: dir.x + 62, y: dir.y, rot: 0, etichetta: "PM Direttore" }); mixerini++; }
+    elementi.push(...mix);
+    if ((counts.tba || 0) > 0) assunzioni.push({ id: "mixer_tuba", testo: "The tuba has its own personal mixer (the rule lists trumpets, trombones, bass trombone and horns; a tuba is treated like a section)." });
+  }
+
+  // ── controllo e conti: la stessa strada di crea_progetto ──
+  const c = costruisciDocumento({ titolo: "Composizione", palco: palcoUsato, elementi });
+  if (!c.ok) return { ok: false, errore: "composizione_non_valida", dettagli: c.dettagli };
+  const st = c.documento.variants[0].state as { stage: { w: number; d: number }; items: Record<string, unknown>[] };
+  let ctrl: Controllo;
+  try { ctrl = controlla({ palco: { w: st.stage.w, d: st.stage.d }, items: st.items, modo: "nuovo" }); } catch { return { ok: false, errore: "controllo_non_riuscito", dettagli: ["the composed layout could not be checked"] }; }
+  const conti: Record<string, number> = { ...(ctrl.conti ?? {}) };
+  if (mixerini) conti.mixerini = mixerini;
+  const provvisoria = domande.some((d) => d.bloccante);
+  for (const a of c.avvisi) avvisi.push(a);
+  return {
+    ok: true, provvisoria, tipo, elementi, palco_usato: palcoUsato, conti, assunzioni, domande, avvisi,
+    controllo: { voto: ctrl.voto, errori: ctrl.errori.length, avvisi: ctrl.avvisi.length, note: ctrl.note.length, dettaglio_errori: ctrl.errori.slice(0, 8).map((e) => ({ id: e.id, cosa: e.cosa })) },
+    prossimo_passo: provvisoria
+      ? "This is a DRAFT: ask the user the blocking questions in `domande` ONE AT A TIME, each with its advice, then call componi_formazione again with `risposte` (and the line-up). Do not create the project from a draft unless the user asks."
+      : "Pass `elementi` and `palco_usato` to controlla_disposizione (it should be clean) and then to crea_progetto with the same title the user gave. Do not move elements by hand without checking again.",
+  };
+}

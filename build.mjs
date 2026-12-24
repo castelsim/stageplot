@@ -7,6 +7,7 @@
  *   biglietteria/pianta-posti.js → copia di src/pianta-posti.js (lo stesso testo è dentro app.js) per l'area della
  *                    biglietteria: una sola fonte per la foto della sala (specifica area §4.2)
  *   supabase/functions/_shared/mcp-tipi.json → catalogo dei tipi del server MCP, letto dai motori veri (scripts/mcp-tipi.mjs)
+ *   supabase/functions/_shared/mcp-compositore-tabelle.json → tabelle del compositore MCP (archi KB, orchestra, preset), dai motori veri (scripts/mcp-compositore.mjs)
  *   supabase/functions/_shared/mcp-controlli-tabelle.json → tabelle dei controlli MCP («davanti» dei tipi, ruoli), dai motori veri (scripts/mcp-controlli.mjs)
  *   (icons.js e' un asset statico a se', non generato qui: libreria icone caricata ASYNC)
  *
@@ -28,6 +29,7 @@ import { dirname, join } from "node:path";
 import { applicaMarcatori, chiaviJs, sottoinsiemeJs, jsonSicuro, scriptApp } from "./scripts/i18n-build.mjs";
 import { generaTipiMcp, FILE_TIPI_MCP } from "./scripts/mcp-tipi.mjs";
 import { generaTabelleControlli, FILE_CONTROLLI_MCP } from "./scripts/mcp-controlli.mjs";
+import { generaTabelleCompositore, FILE_COMPOSITORE_MCP } from "./scripts/mcp-compositore.mjs";
 import { contaModelli, giornoLocale, leggiDataModifica, leggiFascia, applicaFascia, leggiLastmodHome, applicaLastmodHome } from "./scripts/landing-fascia.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -98,6 +100,7 @@ const check = process.argv.includes("--check");
 const { html, appjs } = build();
 const tipiMcp = generaTipiMcp(appjs);
 const controlliMcp = generaTabelleControlli(appjs);
+const compositoreMcp = generaTabelleCompositore(appjs);
 const stripVer = (s) => s.replace(/window\.__APP_VERSION__="[^"]*"/g, 'window.__APP_VERSION__="__VER__"');
 
 if (check) {
@@ -127,6 +130,12 @@ if (check) {
     console.error("✗ " + FILE_CONTROLLI_MCP + " NON allineato ai tipi dell'app. Esegui: node build.mjs");
     process.exit(1);
   }
+  let curComp = "__MISSING__";
+  try { curComp = readFileSync(r(FILE_COMPOSITORE_MCP), "utf8"); } catch (e) { /* mancante → disallineato */ }
+  if (curComp !== compositoreMcp) {
+    console.error("✗ " + FILE_COMPOSITORE_MCP + " NON allineato ai motori dell'app. Esegui: node build.mjs");
+    process.exit(1);
+  }
   /* fascia della landing: stessa data in fascia, dateModified e sitemap; numero di modelli = quelli di PRO_DB con fonte */
   const idx = readFileSync(r("index.html"), "utf8"), sm = readFileSync(r("sitemap.xml"), "utf8");
   const iso = leggiDataModifica(idx);
@@ -154,5 +163,6 @@ if (check) {
   writeFileSync(r(PIANTA_PUBBLICA), piantaPubblica());
   writeFileSync(r(FILE_TIPI_MCP), tipiMcp);
   writeFileSync(r(FILE_CONTROLLI_MCP), controlliMcp);
+  writeFileSync(r(FILE_COMPOSITORE_MCP), compositoreMcp);
   console.log("✓ app/index.html + app.js + biglietteria/pianta-posti.js generati dai sorgenti" + (idx1 !== idx0 ? " · fascia della landing aggiornata al " + iso : "") + ".");
 }
