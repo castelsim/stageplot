@@ -81,6 +81,7 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
   esporta_scheda: oggetto({
     link: z.string(), scade_il_roma: testoOpz, nome_file: testoOpz, formato: z.string(), documento: testoOpz, larghezza_px: numOpz, altezza_px: numOpz, generato_il_roma: testoOpz, avvisi: z.array(z.string()).optional(),
   }),
+  cestina_progetto: oggetto({ id: z.string(), titolo: testoOpz, cestinato_il_roma: testoOpz, gia_nel_cestino: z.boolean(), nota: testoOpz }),
   // link_vivo: l'uscita cambia con l'azione (crea/rigenera = un link; leggi = elenco; revoca = quanti)
   link_vivo: oggetto({
     link: z.union([z.string(), lista({ link: z.string(), scena: z.string().nullable().optional(), creato_il_roma: testoOpz })]).optional(),
