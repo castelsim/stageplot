@@ -29,3 +29,22 @@ export async function leggiCorpoLimitato(req: Request, max: number): Promise<Cor
   for (const p of pezzi) { tutto.set(p, o); o += p.byteLength; }
   return { testo: new TextDecoder().decode(tutto), byte, troppoGrande: false };
 }
+
+/**
+ * Corpo JSON di una richiesta pubblica, letto con il tetto (sic_7, B2: orc-respond, setup-request, track-landing e
+ * le tre orc-*-notify leggevano il corpo per intero con `req.json()`/`req.text()` prima di controllarne la misura).
+ * `valore` è null se il corpo è vuoto o non è JSON; `troppoGrande` dice di rispondere 413.
+ */
+export async function leggiJsonLimitato(
+  req: Request,
+  max: number,
+): Promise<{ valore: unknown; troppoGrande: boolean; testo: string }> {
+  const c = await leggiCorpoLimitato(req, max);
+  if (c.troppoGrande) return { valore: null, troppoGrande: true, testo: "" };
+  let valore: unknown = null;
+  try { valore = JSON.parse(c.testo); } catch { valore = null; }
+  return { valore, troppoGrande: false, testo: c.testo };
+}
+
+/** Le tre orc-*-notify ricevono solo un UUID in un oggetto: 4 KB sono cento volte tanto. */
+export const MAX_BODY_NOTIFY = 4 * 1024;

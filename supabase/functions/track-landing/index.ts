@@ -12,6 +12,10 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { eErrore, eUso, validaColpo, validaErrore, validaUso } from "../_shared/landing-metrics.ts";
 import { serviceRoleKey } from "../_shared/service-role-key.ts";
 import { clientIp } from "../_shared/feedback-limits.ts";
+import { leggiJsonLimitato } from "../_shared/corpo-limitato.ts";
+
+/** Un colpo della landing, una misura d'uso o un errore del browser: poche centinaia di byte; 32 KB è un tetto largo. */
+const MAX_BODY_LANDING = 32 * 1024;
 
 const TETTO_GLOBALE_ORA = 3000;
 /** Il contatore globale usa la stessa tabella dei limiti per IP: la funzione accetta solo impronte di
@@ -33,7 +37,10 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return fine(405);
 
   try {
-    const payload = await req.json().catch(() => null);
+    // sic_7 (B2): il corpo si legge con un tetto (prima `req.json()` lo teneva per intero in memoria)
+    const letto = await leggiJsonLimitato(req, MAX_BODY_LANDING);
+    if (letto.troppoGrande) return fine(413);
+    const payload = letto.valore;
     // Due famiglie, stesso cancello: i colpi della landing e le misure d'uso dell'editor (0093).
     const err = eErrore(payload);   // terza famiglia (0108): errori del browser, solo parole da elenco chiuso
     const ve = err ? validaErrore(payload) : null;

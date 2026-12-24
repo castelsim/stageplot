@@ -1,14 +1,14 @@
 // supabase/functions/submit-feedback/index.ts
 import { createClient } from "jsr:@supabase/supabase-js@2.108.2";
 import { corsHeaders } from "../_shared/cors.ts";
-import { elementoRichiedeUtente, progettoCollegabile, validateFeedback } from "../_shared/feedback-validation.ts";
+import { elementoRichiedeUtente, progettoCollegabile, progettoDelUtente, validateFeedback } from "../_shared/feedback-validation.ts";
 import { buildFeedbackEmail, feedbackAttachment } from "../_shared/feedback-prompt.ts";
 import { sendEmail } from "../_shared/email.ts";
 import { redactSnapshotForFeedback } from "../_shared/project-sharing.ts";
 import { serviceRoleKey } from "../_shared/service-role-key.ts";
 import { rifiutaTokenOAuth } from "../_shared/rifiuta-token-oauth.ts";
 import { insertFeedbackRow } from "../_shared/feedback-insert.ts";
-import { clientIp, FILTRO_SENZA_ADMIN, limiteInvio, MAX_BODY_BYTES, oltreLimite, oraPiena, soggettoAlTettoGlobale } from "../_shared/feedback-limits.ts";
+import { clientIpConFonte, fasciaTettoGlobale, limiteInvio, MAX_BODY_BYTES, oltreLimite, oraPiena, soggettoAlTettoGlobale } from "../_shared/feedback-limits.ts";
 import { leggiCorpoLimitato } from "../_shared/corpo-limitato.ts";
 
 function json(body: unknown, status = 200) {
@@ -64,16 +64,20 @@ Deno.serve(async (req) => {
   if (elementoRichiedeUtente(f.hint, f.user_id)) return json({ error: "login_richiesto" }, 401);
   // Il progetto si lega solo con un utente verificato (B19, 20/12/2026): un anonimo non attacca segnalazioni a progetti altrui.
   f.project_id = progettoCollegabile(f.user_id, f.project_id);
+  // ...e solo se è SUO (sic_7, B4): l'id di un progetto altrui non lega la segnalazione.
+  f.project_id = await progettoDelUtente(supabase, f.user_id, f.project_id);
 
   // Tetto GLOBALE (16/09): regge anche se l'IP è falsificato. Pochi invii al giorno sono la norma.
   // L'amministratore è esente (17/11, decisione di Simone) e le sue righe non contano nel tetto degli altri.
+  // Dal sic_7 (M7) due fasce separate: gli anonimi contano solo gli anonimi, chi ha un account solo gli account.
   if (soggettoAlTettoGlobale(f.user_id)) {
+    const fascia = fasciaTettoGlobale(f.user_id);
     const { count: nellOra, error: cntErr } = await supabase.from("feedback")
       .select("id", { count: "exact", head: true })
       .gte("created_at", new Date(Date.now() - 3_600_000).toISOString())
-      .or(FILTRO_SENZA_ADMIN);
+      .or(fascia.filtroOr);
     if (cntErr) console.error("conteggio orario fallito:", cntErr.message);
-    else if (oraPiena(nellOra)) return json({ error: "troppi invii, riprova più tardi" }, 429);
+    else if (oraPiena(nellOra, f.user_id)) return json({ error: "troppi invii, riprova più tardi" }, 429);
   }
 
   // Rate-limit per chi invia (17/11): anonimo 5/ora per IP hashato; utente con accesso 30/ora per id utente
@@ -82,7 +86,10 @@ Deno.serve(async (req) => {
   // lo si dice nel log, e resta il tetto globale.
   const salt = Deno.env.get("FEEDBACK_IP_SALT") || "";
   if (!salt) console.error("FEEDBACK_IP_SALT assente: limite per IP spento, resta solo quello globale");
-  const lim = limiteInvio(f.user_id, clientIp(req.headers));
+  const { ip, fonte } = clientIpConFonte(req.headers);
+  // una riga, senza l'IP: dice da quale intestazione viene (sic_7, B1), per verificare in produzione e togliere il ripiego
+  console.info("feedback ip-fonte:", fonte);
+  const lim = limiteInvio(f.user_id, ip);
   if (lim && lim.kind !== "admin" && (lim.kind === "user" || salt)) {
     const h = await ipHash(lim.key, salt);
     const { data: count, error: rlErr } = await supabase.rpc("feedback_throttle_hit", { p_ip_hash: h });

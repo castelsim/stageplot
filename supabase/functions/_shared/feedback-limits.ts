@@ -9,24 +9,54 @@
 /** Il corpo più grande che si legge: schermata (2,8 MB di base64) + progetto (1 MB) + margine. */
 export const MAX_BODY_BYTES = 4_500_000;
 
-/** Segnalazioni in un'ora da TUTTA internet. Oggi ne arrivano poche al giorno: oltre questo è abuso. */
+/**
+ * Segnalazioni in un'ora da TUTTI gli anonimi (righe senza utente). Oggi ne arrivano poche al giorno: oltre questo è abuso.
+ * Dal sic_7 (M7, 25/12/2026) gli anonimi hanno il loro tetto e chi ha un account il suo (sotto): prima un tetto solo
+ * valeva per tutti, e 6 IP o 6 account bastavano a far ricevere 429 a ogni utente vero.
+ */
 export const GLOBAL_MAX_PER_HOUR = 30;
+
+/** Segnalazioni in un'ora da TUTTI gli utenti con account (amministratore escluso): più alto, perché un account costa. */
+export const GLOBAL_USER_MAX_PER_HOUR = 120;
 
 /** Ogni campo di `meta` è una stringa corta: finisce nelle colonne e nel corpo della mail. */
 export const META_MAX_CHARS = 500;
 const META_KEYS = ["app_version", "page_url", "user_agent", "viewport", "language"] as const;
 
 /**
- * L'IP del client, dalla fonte più affidabile disponibile. `cf-connecting-ip` e `x-real-ip` li scrive il
- * proxy e sovrascrivono quello che manda il client; il primo valore di `x-forwarded-for` resta l'ultima
- * risorsa. Anche nel caso peggiore il tetto globale regge.
+ * L'IP del client e l'intestazione da cui viene. `cf-connecting-ip` e `x-real-ip` li scrive il proxy e sovrascrivono
+ * quello che manda il client. Per `x-forwarded-for` si prende l'ULTIMO valore, non il primo (sic_7, B1): il proxy
+ * AGGIUNGE in coda l'indirizzo da cui ha ricevuto la richiesta, mentre quello che il client scrive in `x-forwarded-for`
+ * resta in testa; con il primo valore un IP inventato a ogni richiesta azzerava il contatore. È comunque l'ultima
+ * risorsa: `fonte` dice quale intestazione c'era, così in produzione si verifica e si può togliere il ripiego.
  */
-export function clientIp(headers: Headers): string {
-  for (const h of ["cf-connecting-ip", "x-real-ip"]) {
+export function clientIpConFonte(headers: Headers): { ip: string; fonte: "cf-connecting-ip" | "x-real-ip" | "x-forwarded-for" | "nessuna" } {
+  for (const h of ["cf-connecting-ip", "x-real-ip"] as const) {
     const v = (headers.get(h) || "").trim();
-    if (v) return v;
+    if (v) return { ip: v, fonte: h };
   }
-  return (headers.get("x-forwarded-for") || "").split(",")[0].trim();
+  const xff = (headers.get("x-forwarded-for") || "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (xff.length) return { ip: xff[xff.length - 1], fonte: "x-forwarded-for" };
+  return { ip: "", fonte: "nessuna" };
+}
+
+export function clientIp(headers: Headers): string {
+  return clientIpConFonte(headers).ip;
+}
+
+/**
+ * Oscura i valori che sono credenziali dentro un indirizzo di pagina (sic_7, B3): `?view=<token>` (link di sola
+ * lettura), `#p=` e `#d=` (progetto e disegno incorporati nell'indirizzo), `model=`. Resta il nome del parametro, così
+ * si capisce da dove veniva la segnalazione. `p=` e `d=` si oscurano solo dopo il `#`: nella parte prima sono
+ * parametri qualunque.
+ */
+export function urlSenzaCredenziali(u: string): string {
+  const i = u.indexOf("#");
+  const prima = i < 0 ? u : u.slice(0, i);
+  const dopo = i < 0 ? "" : u.slice(i);
+  const a = prima.replace(/([?&](?:view|model)=)[^&#]*/gi, "$1***");
+  const b = dopo.replace(/([#&;](?:view|model|p|d)=)[^&#]*/gi, "$1***");
+  return a + b;
 }
 
 /** Tiene solo i campi noti, solo se sono stringhe, tagliati a META_MAX_CHARS. */
@@ -35,7 +65,10 @@ export function metaPulito(x: unknown): Record<string, string> {
   if (!x || typeof x !== "object") return out;
   const o = x as Record<string, unknown>;
   for (const k of META_KEYS) {
-    if (typeof o[k] === "string") out[k] = (o[k] as string).slice(0, META_MAX_CHARS);
+    if (typeof o[k] !== "string") continue;
+    // l'indirizzo si ripulisce PRIMA del taglio: un token a cavallo del limite resterebbe in parte
+    const v = k === "page_url" ? urlSenzaCredenziali(o[k] as string) : (o[k] as string);
+    out[k] = v.slice(0, META_MAX_CHARS);
   }
   return out;
 }
@@ -45,9 +78,14 @@ export function corpoTroppoGrande(bytes: number): boolean {
   return Number.isFinite(bytes) && bytes > MAX_BODY_BYTES;
 }
 
-/** Con `n` segnalazioni nell'ultima ora, la prossima va rifiutata? */
-export function oraPiena(n: number | null | undefined): boolean {
-  return typeof n === "number" && n >= GLOBAL_MAX_PER_HOUR;
+/** Il tetto orario della fascia di chi invia: anonimi (senza utente) o utenti con account. */
+export function tettoGlobale(userId: string | null | undefined): number {
+  return userId ? GLOBAL_USER_MAX_PER_HOUR : GLOBAL_MAX_PER_HOUR;
+}
+
+/** Con `n` segnalazioni della sua fascia nell'ultima ora, la prossima va rifiutata? Senza `userId`: fascia anonimi. */
+export function oraPiena(n: number | null | undefined, userId?: string | null): boolean {
+  return typeof n === "number" && n >= tettoGlobale(userId);
 }
 
 // LIMITE PER CHI INVIA (17/11, decisione di Simone: «alza il limite»). Alla 6ª segnalazione dell'ora
@@ -92,3 +130,14 @@ export function soggettoAlTettoGlobale(userId: string | null | undefined): boole
 
 /** Filtro PostgREST: tutte le righe tranne quelle dell'amministratore (le righe senza utente restano). */
 export const FILTRO_SENZA_ADMIN = `user_id.is.null,user_id.neq.${ADMIN_USER_ID}`;
+
+/**
+ * Chi si conta nel tetto globale di CHI INVIA (M7): un anonimo conta le righe senza utente, un utente quelle con utente
+ * (amministratore escluso). Così gli anonimi non consumano il tetto degli utenti, né il contrario. Senza SQL nuovo:
+ * cambia solo il filtro del conteggio.
+ */
+export function fasciaTettoGlobale(userId: string | null | undefined): { solo: "anonimi" | "utenti"; filtroOr: string } {
+  return userId
+    ? { solo: "utenti", filtroOr: `user_id.neq.${ADMIN_USER_ID}` }   // user_id null: neq non lo include, quindi restano solo gli utenti
+    : { solo: "anonimi", filtroOr: "user_id.is.null" };
+}

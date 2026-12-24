@@ -20,6 +20,24 @@ export type ValidationResult =
 
 /* 2,8 milioni di caratteri base64 ≈ 2 MB di immagine: lo stesso tetto del bucket. */
 const MAX_SHOT_CHARS = 2_800_000;
+/**
+ * La schermata è un data URL base64 di PNG, JPEG o WebP DAVVERO (sic_7, M7): oltre al prefisso dichiarato si guardano i
+ * primi byte decodificati (firma del formato) e che il resto sia base64. Altrimenti si scarta la schermata e la
+ * segnalazione passa lo stesso. Il tipo dichiarato deve coincidere con la firma: finisce in `contentType` nel bucket.
+ */
+export function schermataValida(x: unknown): string | null {
+  if (typeof x !== "string" || x.length > MAX_SHOT_CHARS) return null;
+  const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(x);
+  if (!m) return null;
+  let testa: Uint8Array;
+  try { testa = Uint8Array.from(atob(m[2].slice(0, 16)), (c) => c.charCodeAt(0)); } catch { return null; }
+  const eq = (o: number, b: number[]) => b.every((v, i) => testa[o + i] === v);
+  const ok = m[1] === "png" ? eq(0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    : m[1] === "jpeg" ? eq(0, [0xff, 0xd8, 0xff])
+    : eq(0, [0x52, 0x49, 0x46, 0x46]) && eq(8, [0x57, 0x45, 0x42, 0x50]);   // RIFF....WEBP
+  return ok ? x : null;
+}
+
 /* Le tre «chip» del box segnalazioni (anche della biglietteria: test/bgl-segnala.test.mjs le confronta). */
 export const HINTS = ["bug", "missing", "idea"];
 /* Tipi che arrivano solo dall'editor, non dalle chip: «elemento» = un elemento personalizzato inviato per
@@ -134,7 +152,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
    l'insert con 22P02 → 500 e la segnalazione si perdeva; ora si salva senza progetto. */
 const progettoUuid = (v: unknown): string | null => (typeof v === "string" && UUID.test(v)) ? v.toLowerCase() : null;
 
-/** Il progetto si lega alla segnalazione solo se c'è un utente verificato: un anonimo non la attacca a un progetto altrui. */
+/** (primo filtro) Il progetto si lega alla segnalazione solo se c'è un utente verificato: un anonimo non la attacca a un progetto altrui. */
 export function progettoCollegabile(userId: string | null | undefined, projectId: string | null): string | null {
   return userId ? projectId : null;
 }
@@ -168,11 +186,7 @@ export function validateFeedback(payload: unknown): ValidationResult {
       // Schermata allegata: solo un data URL di immagine, e solo se sta nel limite. Il client la
       // riduce già a 1600 px e la comprime in JPEG (~200 KB il caso peggiore); questo tetto è la
       // rete di sicurezza contro un client modificato, non la misura attesa.
-      screenshot: (typeof p.screenshot === "string" &&
-                   /^data:image\/(jpeg|png|webp);base64,/.test(p.screenshot) &&
-                   p.screenshot.length <= MAX_SHOT_CHARS)
-        ? p.screenshot
-        : null,
+      screenshot: schermataValida(p.screenshot),
       // Identità NON dal client (audit S5): l'endpoint è pubblico, un client potrebbe
       // spoofare user_id/user_email. Vengono derivati dal JWT verificato in index.ts.
       user_id: null,
@@ -180,4 +194,19 @@ export function validateFeedback(payload: unknown): ValidationResult {
       project_id: !elemento ? progettoUuid(p.project_id) : null,   // l'elemento non porta il progetto
     },
   };
+}
+
+/**
+ * Il progetto si lega alla segnalazione solo se è DELL'UTENTE (sic_7, B4): prima bastava un utente con account e l'id
+ * di un progetto altrui. `client` è quello che la funzione già usa (service role): qui si guarda a chi appartiene.
+ * Non trovato, di un altro o errore → null (la segnalazione passa lo stesso, senza progetto).
+ */
+// deno-lint-ignore no-explicit-any
+export async function progettoDelUtente(client: any, userId: string | null, projectId: string | null): Promise<string | null> {
+  if (!userId || !projectId) return null;
+  try {
+    const { data, error } = await client.from("stageplot_projects").select("id")
+      .eq("id", projectId).eq("user_id", userId).maybeSingle();
+    return !error && data?.id ? projectId : null;
+  } catch { return null; }
 }

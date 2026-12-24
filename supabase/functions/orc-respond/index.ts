@@ -9,6 +9,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2.108.2";
 import { serviceRoleKey } from "../_shared/service-role-key.ts";
 import { DENY_TEXT, hashToken, isPlausibleToken, parseAnswer } from "../_shared/orc-invitations.ts";
+import { leggiCorpoLimitato } from "../_shared/corpo-limitato.ts";
 
 /* in locale (supabase start) il browser di prova sta su 127.0.0.1:8077: si apre l'origine; in produzione
    resta stageplot.it e basta */
@@ -58,8 +59,9 @@ Deno.serve(async (req) => {
   }
   if (req.method !== "POST") return json({ error: "method" }, 405);
 
-  const raw = await req.text();
-  if (raw.length > MAX_BODY) return json({ error: "too_large" }, 413);
+  const corpo = await leggiCorpoLimitato(req, MAX_BODY);   /* sic_7 (B2): si legge contando i byte, non per intero */
+  if (corpo.troppoGrande) return json({ error: "too_large" }, 413);
+  const raw = corpo.testo;
   let body: unknown;
   try { body = JSON.parse(raw || "{}"); } catch { return json({ error: "bad_json" }, 400); }
   const parsed = parseAnswer(body);
