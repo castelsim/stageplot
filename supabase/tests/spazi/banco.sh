@@ -17,7 +17,7 @@ for f in 0117_scheda_organico 0118_scheda_cerca_radice 0119_mcp_elenco_eventi 01
   P < "$M/$f.sql"
 done
 # la 0125 chiude con la pulizia degli account di biglietteria (tabelle che qui non servono): si applica fino a lì
-sed '/^-- ═══* 12\. pulizia degli account/,$d' "$M/0125_spazi_dedicati.sql" | P
+sed '/^-- ═══* 12\. pulizia degli account/,$d' $M/*_spazi_dedicati.sql | P
 if [ -f "${1:-tests.sql}" ]; then P < "${1:-tests.sql}"; fi
 # il rapporto in sola lettura della regia (ops/spazi_rapporto.sql) deve girare e dare una riga per progetto con differenze
 P -t -A < ../../../ops/spazi_rapporto.sql > "${TMPDIR:-/tmp}/spazi_rapporto_$$.txt"

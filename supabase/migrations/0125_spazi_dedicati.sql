@@ -22,7 +22,7 @@
 -- Per togliere del tutto: rimettere `sch_aggiorna_per`, `sch_leggi_per` (0116), `sch_ripristina_per` (0117) e `bgl_account_solo_biglietteria` (0116) come erano; togliere dall'elenco
 -- `sicurezza.oauth_ammessi()` le voci `POST /rpc/mcp_utente_spazio_leggi` e `POST /rpc/mcp_utente_spazio_modifica` (stesso blocco `do` della 0121);
 -- drop function public.spazio_leggi(uuid, text), spazio_modifica(uuid, text, jsonb, integer), mcp_spazio_leggi(text, uuid, text), mcp_spazio_modifica(text, uuid, text, jsonb, integer),
---   mcp_utente_spazio_leggi(uuid, text), mcp_utente_spazio_modifica(uuid, text, jsonb, integer) e tutte le `sp_*` (elenco: `select proname from pg_proc where proname like 'sp\_%' and pronamespace = 'public'::regnamespace`);
+--   mcp_utente_spazio_leggi(uuid, text), mcp_utente_spazio_modifica(uuid, text, jsonb, integer) e tutte le `sp_*` TRANNE `sp_request_versions_guard` e `sp_requests_touch` (sono della 0034; elenco: `select proname from pg_proc where proname like 'sp\_%' and pronamespace = 'public'::regnamespace`);
 -- alter table public.stageplot_scheda_storico drop column dati;  drop table public.stageplot_spazi;  delete from public.mcp_impostazioni where chiave = 'spazi'.
 set lock_timeout = '5s';
 
@@ -35,6 +35,7 @@ create table if not exists public.stageplot_spazi (
   versione integer not null default 1 check (versione >= 1),
   aggiornato_il timestamptz not null default now(),
   aggiornato_da text not null default 'app' check (aggiornato_da in ('app','chiave','mcp','riempimento')),
+  ultimo_n integer not null default 0 check (ultimo_n >= 0),   -- il numero più alto MAI dato a un id (s…/p…): non torna indietro, così un id tolto non è mai riusato
   primary key (project_id, spazio)
 );
 create index if not exists stageplot_spazi_utente on public.stageplot_spazi (user_id);
@@ -86,6 +87,19 @@ create or replace function public.sp_senza_contatti(p text)
 returns text language sql immutable set search_path = '' as $$
   select btrim(regexp_replace(public.sch_maschera(coalesce(p, '')), '[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+', '•••', 'g'))
 $$;
+
+-- ogni testo di un JSON senza telefoni né email (le porte della chiave e dei token non li mostrano: come `leggi_scheda`)
+create or replace function public.sp_maschera_json(p jsonb)
+returns jsonb language plpgsql immutable set search_path = '' as $$
+begin
+  if p is null then return null; end if;
+  case jsonb_typeof(p)
+    when 'string' then return to_jsonb(public.sp_senza_contatti(p #>> '{}'));
+    when 'array' then return coalesce((select jsonb_agg(public.sp_maschera_json(z.val) order by z.o) from jsonb_array_elements(p) with ordinality z(val, o)), '[]'::jsonb);
+    when 'object' then return coalesce((select jsonb_object_agg(z.k, public.sp_maschera_json(z.val)) from jsonb_each(p) z(k, val)), '{}'::jsonb);
+    else return p;
+  end case;
+end $$;
 
 create or replace function public.sp_scaletta_norm(p jsonb, p_ids text[] default null)
 returns jsonb language plpgsql immutable set search_path = '' as $$
@@ -481,15 +495,23 @@ begin
   return public.sp_organico_md(p_dati);
 end $$;
 
+-- la copia nella scheda sta in 20.000 caratteri: oltre, si taglia a una riga intera e SI DICE nell'ultima riga (i dati completi restano nello spazio)
+create or replace function public.sp_tronca_md(p_t text, p_spazio text)
+returns text language sql immutable set search_path = '' as $$
+  select case when char_length(p_t) <= 20000 then p_t
+    else regexp_replace(left(p_t, 19700), E'\n[^\n]*$', '') || E'\n| ⚠ troncato: la scheda tiene 20000 caratteri, i dati completi sono nello spazio |' || case when p_spazio = 'scaletta' then ' | |' else ' |' end end
+$$;
+
 -- riscrive la sezione specchio (versione +1) e la riga di cronologia con i dati; la revisione la decide il chiamante
 create or replace function public.sp_sezione_scrivi(p_id uuid, p_uid uuid, p_spazio text, p_dati jsonb, p_rev integer, p_fonte text, p_client text, p_tipo text)
 returns integer language plpgsql security definer set search_path = '' as $$
-declare v_t text := left(public.sp_md(p_id, p_spazio, p_dati), 20000); v integer;
+declare v_t text := public.sp_tronca_md(public.sp_md(p_id, p_spazio, p_dati), p_spazio); v integer;
 begin
   update public.stageplot_scheda_sezioni s set testo = v_t, versione = s.versione + 1, aggiornato_il = now(), aggiornato_da = p_fonte
    where s.project_id = p_id and s.sezione = p_spazio returning s.versione into v;
   insert into public.stageplot_scheda_storico (project_id, user_id, revisione, sezione, versione, testo, fonte, client, tipo, dati)
-    values (p_id, p_uid, p_rev, p_spazio, v, v_t, case when p_fonte = 'riempimento' then 'app' else p_fonte end, p_client, p_tipo, p_dati);
+    values (p_id, p_uid, p_rev, p_spazio, v, v_t, case when p_fonte = 'riempimento' then 'app' else p_fonte end, p_client, p_tipo,
+            case when char_length(p_dati::text) <= 100000 then p_dati end);   -- tetto: oltre 100.000 caratteri la riga di cronologia tiene solo il testo (il ripristino rilegge i dati dal testo; lo storico non si può potare: trigger di immutabilità della 0116)
   return v;
 end $$;
 
@@ -498,8 +520,10 @@ create or replace function public.sp_applica_spazio(p_id uuid, p_uid uuid, p_spa
 returns integer language plpgsql security definer set search_path = '' as $$
 declare v integer;
 begin
-  insert into public.stageplot_spazi as z (project_id, spazio, user_id, dati, versione, aggiornato_da) values (p_id, p_spazio, p_uid, p_dati, 1, p_fonte)
-    on conflict (project_id, spazio) do update set dati = excluded.dati, versione = z.versione + 1, aggiornato_il = now(), aggiornato_da = excluded.aggiornato_da
+  insert into public.stageplot_spazi as z (project_id, spazio, user_id, dati, versione, aggiornato_da, ultimo_n)
+    values (p_id, p_spazio, p_uid, p_dati, 1, p_fonte, public.sp_max_id(p_dati -> case p_spazio when 'scaletta' then 'voci' else 'persone' end))
+    on conflict (project_id, spazio) do update set dati = excluded.dati, versione = z.versione + 1, aggiornato_il = now(), aggiornato_da = excluded.aggiornato_da,
+      ultimo_n = greatest(z.ultimo_n, excluded.ultimo_n)
     returning z.versione into v;
   perform public.sp_sezione_scrivi(p_id, p_uid, p_spazio, p_dati, p_rev, p_fonte, p_client, p_tipo);
   return v;
@@ -514,7 +538,7 @@ begin
   if not found then return; end if;
   select s.dati into v_org from public.stageplot_spazi s where s.project_id = p_id and s.spazio = 'organico';
   v_new := public.sp_refs_pulisci(v_sd, v_org);
-  v_m := left(public.sp_scaletta_md(v_new, v_org), 20000);
+  v_m := public.sp_tronca_md(public.sp_scaletta_md(v_new, v_org), 'scaletta');
   select z.testo into v_cur from public.stageplot_scheda_sezioni z where z.project_id = p_id and z.sezione = 'scaletta';
   if v_new = v_sd and v_m is not distinct from v_cur then return; end if;
   if v_new <> v_sd then
@@ -566,7 +590,7 @@ begin
 end $$;
 
 -- ═══════════════════════════════════════════════ 7. lettura e operazioni con versione
-create or replace function public.sp_leggi_per(p_uid uuid, p_id uuid, p_spazio text)
+create or replace function public.sp_leggi_per(p_uid uuid, p_id uuid, p_spazio text, p_tel boolean default false)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_s public.stageplot_spazi%rowtype; v_rev integer; v_org jsonb; v_voci jsonb; v_max integer; v_brani integer; v_tot integer; v_conti jsonb;
 begin
@@ -586,7 +610,8 @@ begin
                    public.sp_microfoni(x.val, v_org) as m
               from jsonb_array_elements(v_s.dati -> 'voci') with ordinality x(val, o)) z;
     return jsonb_build_object('ok', true, 'id', p_id, 'spazio', 'scaletta', 'versione', v_s.versione, 'revisione', v_rev, 'aggiornato_il', v_s.aggiornato_il, 'aggiornato_da', v_s.aggiornato_da,
-      'brani', v_brani, 'momenti', v_tot, 'max_microfoni', v_max, 'organico_presente', v_org is not null, 'voci', v_voci);
+      'brani', v_brani, 'momenti', v_tot, 'max_microfoni', v_max, 'organico_presente', v_org is not null, 'telefoni_oscurati', not coalesce(p_tel, false),
+      'voci', case when coalesce(p_tel, false) then v_voci else public.sp_maschera_json(v_voci) end);
   end if;
   select jsonb_build_object('persone', coalesce(sum(coalesce((z.p ->> 'quanti')::integer, 1)) filter (where coalesce(z.p ->> 'stato', 'confermato') <> 'assente'), 0),
                             'con_posto', coalesce(sum(coalesce((z.p ->> 'quanti')::integer, 1)) filter (where coalesce(z.p ->> 'stato', 'confermato') <> 'assente' and z.p ? 'posto'), 0),
@@ -594,7 +619,8 @@ begin
                             'da_chiarire', count(*) filter (where z.p ->> 'stato' = 'da_chiarire'), 'assenti', count(*) filter (where z.p ->> 'stato' = 'assente'))
     into v_conti from jsonb_array_elements(v_s.dati -> 'persone') z(p);
   return jsonb_build_object('ok', true, 'id', p_id, 'spazio', 'organico', 'versione', v_s.versione, 'revisione', v_rev, 'aggiornato_il', v_s.aggiornato_il, 'aggiornato_da', v_s.aggiornato_da,
-    'conti', v_conti, 'persone', v_s.dati -> 'persone');
+    'conti', v_conti, 'telefoni_oscurati', not coalesce(p_tel, false),
+    'persone', case when coalesce(p_tel, false) then v_s.dati -> 'persone' else public.sp_maschera_json(v_s.dati -> 'persone') end);
 end $$;
 
 -- posizione (1-based) dell'elemento con quell'id in un elenco; 0 = non c'è
@@ -608,22 +634,30 @@ returns jsonb language sql immutable set search_path = '' as $$
          || jsonb_build_array(p_el)
          || coalesce((select jsonb_agg(z.val order by z.o) from jsonb_array_elements(p_arr) with ordinality z(val, o) where z.o > p_dopo), '[]'::jsonb)
 $$;
--- prossimo id libero («s» o «p» + numero) in un elenco: gli elementi aggiunti da un'operazione si possono citare dalle operazioni dopo
-create or replace function public.sp_prossimo_id(p_arr jsonb, p_pref text)
-returns text language sql immutable set search_path = '' as $$
-  select p_pref || (coalesce(max(substr(z.val ->> 'id', 2)::integer) filter (where (z.val ->> 'id') ~ '^[sp][0-9]{1,6}$'), 0) + 1)
-    from jsonb_array_elements(p_arr) z(val)
+-- il numero più alto fra gli id («s…»/«p…») di un elenco
+create or replace function public.sp_max_id(p_arr jsonb)
+returns integer language sql immutable set search_path = '' as $$
+  select coalesce(max(substr(z.val ->> 'id', 2)::integer) filter (where (z.val ->> 'id') ~ '^[sp][0-9]{1,6}$'), 0)
+    from jsonb_array_elements(case when jsonb_typeof(p_arr) = 'array' then p_arr else '[]'::jsonb end) z(val)
+$$;
+-- dà gli id mancanti agli oggetti di un elenco, di seguito da p_da + 1 (il contatore non torna mai indietro: lo tiene il chiamante)
+create or replace function public.sp_id_mancanti(p_arr jsonb, p_pref text, p_da integer)
+returns jsonb language sql immutable set search_path = '' as $$
+  select coalesce(jsonb_agg(case when jsonb_typeof(z.val) = 'object' and (not (z.val ? 'id') or jsonb_typeof(z.val -> 'id') = 'null')
+                                 then z.val || jsonb_build_object('id', p_pref || (p_da + z.k)) else z.val end order by z.o), '[]'::jsonb)
+    from (select x.val, x.o, count(*) filter (where jsonb_typeof(x.val) = 'object' and (not (x.val ? 'id') or jsonb_typeof(x.val -> 'id') = 'null')) over (order by x.o) as k
+            from jsonb_array_elements(p_arr) with ordinality x(val, o)) z
 $$;
 create or replace function public.sp_togli(p_arr jsonb, p_id text)
 returns jsonb language sql immutable set search_path = '' as $$
   select coalesce((select jsonb_agg(z.val order by z.o) from jsonb_array_elements(p_arr) with ordinality z(val, o) where z.val ->> 'id' is distinct from p_id), '[]'::jsonb)
 $$;
 
-create or replace function public.sp_modifica_per(p_uid uuid, p_id uuid, p_spazio text, p_operazioni jsonb, p_versione integer, p_fonte text, p_client text, p_puo boolean)
+create or replace function public.sp_modifica_per(p_uid uuid, p_id uuid, p_spazio text, p_operazioni jsonb, p_versione integer, p_fonte text, p_client text, p_puo boolean, p_tel boolean default false)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_ch text := case p_spazio when 'scaletta' then 'voci' else 'persone' end; v_el text := case p_spazio when 'scaletta' then 'voce' else 'persona' end;
-  v_rev integer; v_ver integer; v_dati jsonb; v_lista jsonb; v_new jsonb; v_org jsonb; v_ids text[]; op jsonb; v_op text; el jsonb; v_pos integer; v_tx text; v_nuova integer; v_msg text; r jsonb; v_id text;
+  v_rev integer; v_ver integer; v_dati jsonb; v_lista jsonb; v_new jsonb; v_org jsonb; v_ids text[]; op jsonb; v_op text; el jsonb; v_pos integer; v_tx text; v_nuova integer; v_msg text; r jsonb; v_id text; v_n integer; v_ult integer; v_pref text := case p_spazio when 'scaletta' then 's' else 'p' end;
 begin
   if not public.sp_attivo() then return jsonb_build_object('ok', false, 'errore', 'spazi_spenti'); end if;
   if p_spazio is null or p_spazio not in ('scaletta', 'organico') then
@@ -636,11 +670,12 @@ begin
     return jsonb_build_object('ok', false, 'errore', 'forma_non_valida', 'elenco', jsonb_build_array('operazioni: da 1 a 50'));
   end if;
   select h.revisione into v_rev from public.stageplot_schede h where h.project_id = p_id for update;
-  select s.versione, s.dati into v_ver, v_dati from public.stageplot_spazi s where s.project_id = p_id and s.spazio = p_spazio for update;
+  select s.versione, s.dati, s.ultimo_n into v_ver, v_dati, v_ult from public.stageplot_spazi s where s.project_id = p_id and s.spazio = p_spazio for update;
   if v_ver <> p_versione then
-    return jsonb_build_object('ok', false, 'errore', 'versione_cambiata', 'spazio', p_spazio, 'versione_attuale', v_ver, 'dati_attuali', v_dati);
+    return jsonb_build_object('ok', false, 'errore', 'versione_cambiata', 'spazio', p_spazio, 'versione_attuale', v_ver, 'dati_attuali', case when coalesce(p_tel, false) then v_dati else public.sp_maschera_json(v_dati) end);
   end if;
   v_lista := v_dati -> v_ch;
+  v_n := greatest(v_ult, public.sp_max_id(v_lista));   -- mai un id già dato, nemmeno a un elemento tolto
   begin
     for op in select z.val from jsonb_array_elements(p_operazioni) with ordinality z(val, o) order by z.o loop
       if jsonb_typeof(op) is distinct from 'object' or jsonb_typeof(op -> 'op') is distinct from 'string' then raise exception 'operazione: attesa {"op": …}' using errcode = 'SP001'; end if;
@@ -648,7 +683,12 @@ begin
       if v_op = 'aggiungi' then
         el := op -> v_el;
         if jsonb_typeof(el) is distinct from 'object' then raise exception 'aggiungi: serve «%» (oggetto)', v_el using errcode = 'SP001'; end if;
-        if not (el ? 'id') or jsonb_typeof(el -> 'id') = 'null' then el := el || jsonb_build_object('id', public.sp_prossimo_id(v_lista, case p_spazio when 'scaletta' then 's' else 'p' end)); end if;
+        if not (el ? 'id') or jsonb_typeof(el -> 'id') = 'null' then
+          v_n := v_n + 1; el := el || jsonb_build_object('id', v_pref || v_n);
+        elsif jsonb_typeof(el -> 'id') = 'string' and (el ->> 'id') ~ '^[sp][0-9]{1,6}$' and public.sp_pos(v_lista, el ->> 'id') = 0 then
+          if substr(el ->> 'id', 2)::integer <= v_n then raise exception 'aggiungi: id % già usato in passato (i numeri non si riusano)', left(el ->> 'id', 12) using errcode = 'SP001'; end if;
+          v_n := substr(el ->> 'id', 2)::integer;
+        end if;
         if op ? 'dopo' and jsonb_typeof(op -> 'dopo') <> 'null' then
           v_pos := case when op ->> 'dopo' = 'inizio' then 0 else public.sp_pos(v_lista, op ->> 'dopo') end;
           if v_pos = 0 and op ->> 'dopo' <> 'inizio' then raise exception 'aggiungi: «dopo» %: id non trovato', left(op ->> 'dopo', 12) using errcode = 'SP001'; end if;
@@ -679,13 +719,20 @@ begin
         v_lista := public.sp_inserisci(public.sp_togli(v_lista, v_id), el, v_pos - 1);
       elsif v_op = 'sostituisci_tutto' then
         if jsonb_typeof(op -> v_ch) is distinct from 'array' then raise exception 'sostituisci_tutto: serve «%» (elenco)', v_ch using errcode = 'SP001'; end if;
-        v_lista := op -> v_ch;
+        if exists (select 1 from jsonb_array_elements(op -> v_ch) z(val) where jsonb_typeof(z.val) = 'object' and jsonb_typeof(z.val -> 'id') = 'string' and (z.val ->> 'id') ~ '^[sp][0-9]{1,6}$'
+                      and public.sp_pos(v_lista, z.val ->> 'id') = 0 and substr(z.val ->> 'id', 2)::integer <= v_n) then
+          raise exception 'sostituisci_tutto: un id nuovo è già stato usato in passato (i numeri non si riusano)' using errcode = 'SP001';
+        end if;
+        v_n := greatest(v_n, public.sp_max_id(op -> v_ch));
+        v_lista := public.sp_id_mancanti(op -> v_ch, v_pref, v_n);
+        v_n := greatest(v_n, public.sp_max_id(v_lista));
       elsif v_op = 'importa' and p_spazio = 'organico' then
         if jsonb_typeof(op -> 'righe') is distinct from 'array' or jsonb_array_length(op -> 'righe') > 300 then raise exception 'importa: «righe» è un elenco di al massimo 300 {ruolo, nome}' using errcode = 'SP001'; end if;
         for r in select z.val from jsonb_array_elements(op -> 'righe') with ordinality z(val, o) order by z.o loop
           if jsonb_typeof(r) is distinct from 'object' or exists (select 1 from jsonb_object_keys(r) k where k not in ('ruolo', 'nome')) then raise exception 'importa: ogni riga è {ruolo, nome}' using errcode = 'SP001'; end if;
           v_tx := public.sp_pulito(r -> 'nome');
-          v_lista := v_lista || jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('id', public.sp_prossimo_id(v_lista, 'p'), 'ruolo', r -> 'ruolo',
+          v_n := v_n + 1;
+          v_lista := v_lista || jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('id', 'p' || v_n, 'ruolo', r -> 'ruolo',
             'nome', case when v_tx in ('', '—', '–', '-') or lower(v_tx) = 'da chiarire' or v_tx = E'\x01' then null else r -> 'nome' end,
             'stato', case when v_tx in ('', '—', '–', '-') or lower(v_tx) = 'da chiarire' then 'da_chiarire' else 'confermato' end)));
         end loop;
@@ -711,8 +758,9 @@ begin
   if v_new = v_dati then return jsonb_build_object('ok', true, 'nessun_cambiamento', true, 'versione', v_ver, 'revisione', v_rev); end if;
   update public.stageplot_schede h set revisione = h.revisione + 1 where h.project_id = p_id returning h.revisione into v_rev;
   v_nuova := public.sp_applica_spazio(p_id, p_uid, p_spazio, v_new, v_rev, p_fonte, p_client, 'scrittura');
+  update public.stageplot_spazi s set ultimo_n = greatest(s.ultimo_n, v_n) where s.project_id = p_id and s.spazio = p_spazio;   -- anche gli id dati e poi tolti nello stesso lotto
   if p_spazio = 'organico' then perform public.sp_riallinea(p_id, p_uid, v_rev, p_fonte, p_client); end if;
-  return jsonb_build_object('ok', true, 'spazio', p_spazio, 'versione', v_nuova, 'revisione', v_rev, v_ch, v_new -> v_ch);
+  return jsonb_build_object('ok', true, 'spazio', p_spazio, 'versione', v_nuova, 'revisione', v_rev, v_ch, case when coalesce(p_tel, false) then v_new -> v_ch else public.sp_maschera_json(v_new -> v_ch) end);
 end $$;
 
 -- ═══════════════════════════════════════════════ 8. le funzioni della scheda, dalla loro ULTIMA definizione + la modifica per gli spazi
@@ -843,7 +891,7 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_uid uuid := public.mcp_uid_app();
 begin
   if v_uid is null then return jsonb_build_object('ok', false, 'errore', 'non_autenticato'); end if;
-  return public.sp_leggi_per(v_uid, p_id, p_spazio);
+  return public.sp_leggi_per(v_uid, p_id, p_spazio, true);   -- l'app è del proprietario: telefoni interi, come la scheda
 end $$;
 
 create or replace function public.mcp_spazio_modifica(p_chiave text, p_id uuid, p_spazio text, p_operazioni jsonb, p_versione integer)
@@ -875,7 +923,7 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_uid uuid := public.mcp_uid_app();
 begin
   if v_uid is null then return jsonb_build_object('ok', false, 'errore', 'non_autenticato'); end if;
-  return public.sp_modifica_per(v_uid, p_id, p_spazio, p_operazioni, p_versione, 'app', null, true);
+  return public.sp_modifica_per(v_uid, p_id, p_spazio, p_operazioni, p_versione, 'app', null, true, true);
 end $$;
 
 -- ═══════════════════════════════════════════════ 10. permessi

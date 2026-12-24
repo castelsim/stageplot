@@ -53409,7 +53409,7 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     ok(/\^scheda_\(leggi\|aggiorna\|cronologia\|ripristina\)\$/.test(leggiTemplate()), "il client passa solo le RPC ammesse");
   });
   t("N8-1 spazi dedicati (0125) · porte: l'app passa da mcp_uid_app (403 ai token OAuth) e mai da anon; la chiave solo anon; il cancello OAuth ha le due porte; interruttore spento di serie; le sp_* solo service_role", () => {
-    const sql = readFileSync(join(root, "supabase/migrations/0125_spazi_dedicati.sql"), "utf8");
+    const sql = readFileSync(join(root, "supabase/migrations", readdirSync(join(root, "supabase/migrations")).find((n) => /_spazi_dedicati\.sql$/.test(n))), "utf8");   // il numero lo decide l'ordine di merge: si cerca per nome
     for (const f of ["spazio_leggi", "spazio_modifica"]) {
       const corpo = new RegExp("create or replace function public\\." + f + "\\([\\s\\S]*?\\$\\$;", "i").exec(sql);
       ok(corpo && /mcp_uid_app\(\)/.test(corpo[0]), f + ": passa da mcp_uid_app() (403 ai token OAuth)");

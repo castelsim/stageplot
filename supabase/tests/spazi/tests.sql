@@ -398,3 +398,106 @@ begin
   assert 'POST /rpc/mcp_utente_spazio_leggi' = any (sicurezza.oauth_ammessi()) and 'POST /rpc/mcp_utente_spazio_modifica' = any (sicurezza.oauth_ammessi()), 'cancello: le due porte OAuth degli spazi';
   assert 'POST /rpc/mcp_utente_abilitato' = any (sicurezza.oauth_ammessi()) and 'POST /rpc/mcp_utente_scheda_leggi' = any (sicurezza.oauth_ammessi()), 'cancello: le voci vecchie ci sono ancora';
 end $t$;
+
+-- ═══ 11. (rilettura Opus) gli id non si riusano MAI; telefoni oscurati sulle porte chiave/token; interruttore spento + riga già negli spazi; troncamento visibile; potatura
+insert into public.stageplot_projects (id, user_id, title, data) values ('20000000-0000-0000-0000-000000000007','00000000-0000-0000-0000-00000000000a','Id e privacy', '{}');
+do $t$
+declare a text := '00000000-0000-0000-0000-00000000000a'; ua uuid := '00000000-0000-0000-0000-00000000000a'; P7 uuid := '20000000-0000-0000-0000-000000000007'; r jsonb; vo integer; vs integer;
+begin
+  perform pg_temp.come(a);
+  r := public.spazio_leggi(P7, 'organico'); vo := (r ->> 'versione')::int;
+  r := public.spazio_modifica(P7, 'organico', '[{"op":"importa","righe":[{"ruolo":"Voce","nome":"Anna Prova"},{"ruolo":"Voce","nome":"Luca Prova"},{"ruolo":"Voce","nome":"Mara Prova"}]}]', vo);
+  assert (r ->> 'ok')::boolean and r #>> '{persone,2,id}' = 'p3', 'tre persone p1..p3: ' || r::text;
+  -- togli l'ultima e aggiungi nella STESSA chiamata: la nuova NON eredita p3
+  r := public.spazio_modifica(P7, 'organico', '[{"op":"togli","id":"p3"},{"op":"aggiungi","persona":{"nome":"Gamma Prova"}}]', (r ->> 'versione')::int);
+  assert (r ->> 'ok')::boolean and r #>> '{persone,2,id}' = 'p4' and r #>> '{persone,2,nome}' = 'Gamma Prova', 'togli p3 + aggiungi nella stessa chiamata → p4: ' || r::text;
+  -- togli la più alta, chiamata a parte: la prossima aggiunta salta anche p4
+  r := public.spazio_modifica(P7, 'organico', '[{"op":"togli","id":"p4"}]', (r ->> 'versione')::int);
+  r := public.spazio_modifica(P7, 'organico', '[{"op":"aggiungi","persona":{"nome":"Delta Prova"}}]', (r ->> 'versione')::int);
+  assert r #>> '{persone,2,id}' = 'p5', 'il contatore non torna indietro: ' || r::text;
+  -- un id già dato (e tolto) non si può scegliere a mano; uno mai dato sì
+  r := public.spazio_modifica(P7, 'organico', '[{"op":"aggiungi","persona":{"id":"p4","nome":"Riuso"}}]', (r ->> 'versione')::int);
+  assert r ->> 'errore' = 'forma_non_valida' and r::text like '%già usato in passato%', 'id p4 già dato: ' || r::text;
+  r := public.spazio_leggi(P7, 'organico');
+  r := public.spazio_modifica(P7, 'organico', '[{"op":"sostituisci_tutto","persone":[{"id":"p1","nome":"Anna Prova"},{"nome":"Senza id"},{"id":"p3","nome":"Riuso 3"}]}]', (r ->> 'versione')::int);
+  assert r ->> 'errore' = 'forma_non_valida' and r::text like '%già stato usato%', 'sostituisci_tutto con p3 (tolto) rifiutato: ' || r::text;
+  r := public.spazio_leggi(P7, 'organico');
+  r := public.spazio_modifica(P7, 'organico', '[{"op":"sostituisci_tutto","persone":[{"id":"p1","nome":"Anna Prova"},{"nome":"Senza id"}]}]', (r ->> 'versione')::int);
+  assert (r ->> 'ok')::boolean and r #>> '{persone,1,id}' = 'p6', 'sostituisci_tutto: l''id mancante è p6, non p2: ' || r::text;
+  -- scaletta: stessa regola
+  r := public.spazio_leggi(P7, 'scaletta'); vs := (r ->> 'versione')::int;
+  r := public.spazio_modifica(P7, 'scaletta', '[{"op":"aggiungi","voce":{"titolo":"Uno"}},{"op":"aggiungi","voce":{"titolo":"Due"}}]', vs);
+  r := public.spazio_modifica(P7, 'scaletta', '[{"op":"togli","id":"s2"},{"op":"aggiungi","voce":{"titolo":"Tre"}}]', (r ->> 'versione')::int);
+  assert r #>> '{voci,1,id}' = 's3', 'scaletta: nuova = s3, non s2: ' || r::text;
+  -- il ritorno al DB dopo la scrittura: il contatore sta nella riga
+  assert (select ultimo_n from public.stageplot_spazi where project_id = P7 and spazio = 'organico') = 6, 'ultimo_n organico';
+  assert (select ultimo_n from public.stageplot_spazi where project_id = P7 and spazio = 'scaletta') = 3, 'ultimo_n scaletta';
+end $t$;
+
+do $t$
+declare a text := '00000000-0000-0000-0000-00000000000a'; ua uuid := '00000000-0000-0000-0000-00000000000a'; P7 uuid := '20000000-0000-0000-0000-000000000007'; r jsonb; vs integer;
+begin
+  perform pg_temp.come(a);
+  r := public.spazio_leggi(P7, 'scaletta'); vs := (r ->> 'versione')::int;
+  r := public.spazio_modifica(P7, 'scaletta', '[{"op":"cambia","id":"s1","campi":{"canta":"Anna, tel +39 345 1234567","note":"scrivere a anna.prova@example.invalid","note_fonico":"cell 3451234567"}}]', vs);
+  assert (r ->> 'ok')::boolean, 'scrittura: ' || r::text;
+  assert r::text like '%1234567%', 'l''app (proprietario) vede i telefoni interi';
+  assert public.spazio_leggi(P7, 'scaletta')::text like '%1234567%', 'spazio_leggi dell''app: interi';
+  -- porte della chiave e dei token (sp_leggi_per senza p_tel): oscurati, anche l'email
+  r := public.sp_leggi_per(ua, P7, 'scaletta');
+  assert not (r::text like '%1234567%' or r::text like '%@example%') and r::text like '%•••%' and (r ->> 'telefoni_oscurati')::boolean, 'lettura da chiave/token: telefoni e email oscurati: ' || r::text;
+  r := public.sp_leggi_per(ua, P7, 'scaletta', true);
+  assert r::text like '%1234567%' and not (r ->> 'telefoni_oscurati')::boolean, 'con p_tel: interi';
+  -- conflitto: dati_attuali oscurati dalla chiave, interi dall'app
+  r := public.sp_modifica_per(ua, P7, 'scaletta', '[{"op":"togli","id":"s1"}]', vs, 'chiave', null, true);
+  assert r ->> 'errore' = 'versione_cambiata' and not (r::text like '%1234567%' or r::text like '%@example%'), 'versione_cambiata dalla chiave: dati_attuali senza contatti: ' || r::text;
+  r := public.spazio_modifica(P7, 'scaletta', '[{"op":"togli","id":"s1"}]', vs);
+  assert r ->> 'errore' = 'versione_cambiata' and r::text like '%1234567%', 'versione_cambiata dall''app: interi';
+  -- la risposta di una scrittura della chiave non rimanda i contatti
+  r := public.spazio_leggi(P7, 'scaletta');
+  r := public.sp_modifica_per(ua, P7, 'scaletta', '[{"op":"cambia","id":"s3","campi":{"titolo":"Tre bis"}}]', (r ->> 'versione')::int, 'chiave', null, true);
+  assert (r ->> 'ok')::boolean and not (r::text like '%1234567%'), 'risposta della chiave senza telefoni: ' || r::text;
+end $t$;
+
+-- interruttore SPENTO con la riga già negli spazi: la scheda torna una scheda di prima (ripristino e scrittura normali), gli spazi non si toccano
+do $t$
+declare a text := '00000000-0000-0000-0000-00000000000a'; P7 uuid := '20000000-0000-0000-0000-000000000007'; r jsonb; rev1 integer; d_prima jsonb; t_prima text; vs integer;
+begin
+  perform pg_temp.come(a);
+  select revisione into rev1 from public.stageplot_schede where project_id = P7;
+  select testo into t_prima from public.stageplot_scheda_sezioni where project_id = P7 and sezione = 'scaletta';
+  vs := (public.spazio_leggi(P7, 'scaletta') ->> 'versione')::int;
+  r := public.spazio_modifica(P7, 'scaletta', '[{"op":"aggiungi","voce":{"titolo":"Dopo la revisione"}}]', vs);
+  assert (r ->> 'ok')::boolean, 'modifica: ' || r::text;
+  select dati into d_prima from public.stageplot_spazi where project_id = P7 and spazio = 'scaletta';
+  update public.mcp_impostazioni set valore = 0 where chiave = 'spazi';
+  r := public.scheda_ripristina(P7, rev1, 'scaletta');
+  assert (r ->> 'ok')::boolean, 'ripristino a interruttore spento: ' || r::text;
+  assert (select dati from public.stageplot_spazi where project_id = P7 and spazio = 'scaletta') = d_prima, 'spento: gli spazi NON si toccano dal ripristino';
+  assert (select testo from public.stageplot_scheda_sezioni where project_id = P7 and sezione = 'scaletta') = t_prima, 'spento: la sezione torna al testo di quella revisione';
+  r := public.scheda_aggiorna(P7, 'scaletta', (select testo || E'\n| 9 | Scritto a mano | | |' from public.stageplot_scheda_sezioni where project_id = P7 and sezione = 'scaletta'), (select versione from public.stageplot_scheda_sezioni where project_id = P7 and sezione = 'scaletta'));
+  assert (r ->> 'ok')::boolean, 'spento: la scheda si scrive come prima: ' || r::text;
+  update public.mcp_impostazioni set valore = 1 where chiave = 'spazi';
+end $t$;
+
+-- troncamento: si taglia a una riga intera e SI DICE
+do $t$
+declare t text := public.sp_tronca_md(repeat('| 1 | Brano lungo lungo lungo | Voce | nota |' || E'\n', 900), 'scaletta'); n text := repeat('| 1 | Brano |' || E'\n', 5);
+begin
+  assert char_length(t) <= 20000 and t like E'%\n| ⚠ troncato:%', 'troncato con avviso in fondo: ' || right(t, 120);
+  assert right(t, 4) = '| | ' or right(t, 3) = '| |', 'la riga di avviso ha le colonne della scaletta: [' || right(t, 6) || ']';
+  assert public.sp_tronca_md(n, 'scaletta') = n, 'sotto il limite non cambia';
+end $t$;
+
+-- tetto della cronologia: sotto 100.000 caratteri la riga tiene i dati; oltre, solo il testo (e il ripristino rilegge dal testo)
+do $t$
+declare P7 uuid := '20000000-0000-0000-0000-000000000007'; ua uuid := '00000000-0000-0000-0000-00000000000a'; grande jsonb; piccolo jsonb := '{"voci":[{"id":"s1","tipo":"brano","titolo":"Uno"}]}'::jsonb; r jsonb;
+begin
+  select jsonb_build_object('voci', jsonb_agg(jsonb_build_object('id', 's' || g, 'tipo', 'brano', 'titolo', 'T' || g, 'note_fonico', repeat('x', 160), 'note', repeat('y', 160), 'fonte', repeat('z', 80), 'in_scena_nota', repeat('w', 80), 'dove', repeat('k', 40))))
+    into grande from generate_series(1, 200) g;
+  assert char_length(grande::text) > 100000, 'caso grande davvero grande: ' || char_length(grande::text);
+  perform public.sp_sezione_scrivi(P7, ua, 'scaletta', piccolo, 9001, 'app', null, 'scrittura');
+  perform public.sp_sezione_scrivi(P7, ua, 'scaletta', grande, 9002, 'app', null, 'scrittura');
+  assert (select dati from public.stageplot_scheda_storico where project_id = P7 and sezione = 'scaletta' and revisione = 9001) = piccolo, 'piccolo: dati nella cronologia';
+  assert (select dati from public.stageplot_scheda_storico where project_id = P7 and sezione = 'scaletta' and revisione = 9002) is null, 'grande: solo il testo';
+end $t$;

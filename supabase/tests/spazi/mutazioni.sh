@@ -8,7 +8,7 @@ RESULT=0
 muta() {  # nome, testo da cambiare, testo nuovo   (SOLO=<nome> per provarne una sola)
   [ -n "$SOLO" ] && [ "$SOLO" != "$1" ] && return
   rm -rf "$T/m"; mkdir "$T/m"; cp "$REAL"/*.sql "$T/m/"
-  python3 - "$T/m/0125_spazi_dedicati.sql" "$2" "$3" <<'PY'
+  python3 - "$(ls "$T"/m/*_spazi_dedicati.sql)" "$2" "$3" <<'PY'
 import sys
 p, a, b = sys.argv[1:4]
 s = open(p, encoding="utf8").read()
@@ -38,4 +38,13 @@ muta telefono_ammesso "elsif f.nome in ('nome', 'note', 'ruolo') and public.sp_h
 muta microfoni_nessuno_conta " and coalesce(z.p ->> 'microfono', '') <> 'nessuno' and coalesce(z.p ->> 'stato', 'confermato') <> 'assente'), 0) end" " and coalesce(z.p ->> 'stato', 'confermato') <> 'assente'), 0) end"
 muta proprietario_non_controllato "create trigger sp_spazi_utente before insert or update of user_id, project_id on public.stageplot_spazi for each row execute function public.sp_trg_utente();" "select 1;"
 muta intestazione_diversa "return case when tx = '' then '' else public.sch_modello('scaletta') || tx end;" "return case when tx = '' then '' else replace(public.sch_modello('scaletta'), 'Chi canta', 'Cantante') || tx end;"
+muta id_riusati "v_n := greatest(v_ult, public.sp_max_id(v_lista));" "v_n := public.sp_max_id(v_lista);"
+muta id_esplicito_riusabile "if substr(el ->> 'id', 2)::integer <= v_n then raise exception" "if false then raise exception"
+muta sostituisci_riusa_id "v_lista := public.sp_id_mancanti(op -> v_ch, v_pref, v_n);" "v_lista := public.sp_id_mancanti(op -> v_ch, v_pref, public.sp_max_id(op -> v_ch));"
+muta telefoni_in_lettura "create or replace function public.sp_leggi_per(p_uid uuid, p_id uuid, p_spazio text, p_tel boolean default false)" "create or replace function public.sp_leggi_per(p_uid uuid, p_id uuid, p_spazio text, p_tel boolean default true)"
+muta telefoni_nel_conflitto "case when coalesce(p_tel, false) then v_dati else public.sp_maschera_json(v_dati) end" "v_dati"
+muta telefoni_nella_risposta "case when coalesce(p_tel, false) then v_new -> v_ch else public.sp_maschera_json(v_new -> v_ch) end" "v_new -> v_ch"
+muta ripristino_spento_tocca_spazi "v_att boolean := public.sp_attivo();" "v_att boolean := true;"
+muta cronologia_senza_tetto "case when char_length(p_dati::text) <= 100000 then p_dati end" "p_dati"
+muta troncamento_silenzioso "select case when char_length(p_t) <= 20000 then p_t" "select case when true then left(p_t, 20000)"
 exit $RESULT

@@ -150,3 +150,24 @@ run("(fine) l'interruttore si rimette spento", async () => {
   await psql(`update public.mcp_impostazioni set valore = 0 where chiave = 'spazi';`);
   assert.equal(await sql(`select to_json(valore) from public.mcp_impostazioni where chiave = 'spazi';`), 0);
 });
+
+run("telefoni: la chiave e il token ricevono i testi senza telefoni né email; l'app li riceve interi; il conflitto di versione non li restituisce alla chiave", async () => {
+  await psql(`update public.mcp_impostazioni set valore = 1 where chiave = 'spazi';`);
+  try {
+  const A = await conTutto("tel");
+  const id = await progetto(A.a.uid);
+  let r = await A.app("leggi", { p_id: id, p_spazio: "scaletta" });
+  const w = await A.app("modifica", { p_id: id, p_spazio: "scaletta", p_operazioni: [{ op: "aggiungi", voce: { titolo: "Brano", canta: "Anna, tel +39 345 1234567", note: "anna.prova@example.invalid" } }], p_versione: r.d.versione });
+  assert.equal(w.d.ok, true, JSON.stringify(w.d));
+  assert.match(JSON.stringify(w.d), /1234567/, "l'app: interi");
+  for (const v of [A.key, A.tok]) {
+    const l = await v("leggi", { p_id: id, p_spazio: "scaletta" });
+    assert.equal(l.d.ok, true);
+    assert.doesNotMatch(JSON.stringify(l.d), /1234567|example\.invalid/, "senza telefoni né email");
+    assert.equal(l.d.telefoni_oscurati, true);
+    const c = await v("modifica", { p_id: id, p_spazio: "scaletta", p_operazioni: [{ op: "togli", id: "s1" }], p_versione: w.d.versione - 1 });
+    assert.equal(c.d.errore, "versione_cambiata");
+    assert.doesNotMatch(JSON.stringify(c.d), /1234567|example\.invalid/, "il conflitto non rimanda i contatti");
+  }
+  } finally { await psql(`update public.mcp_impostazioni set valore = 0 where chiave = 'spazi';`); }
+});
