@@ -11,7 +11,11 @@ right-sized per la realtà del progetto, non un framework enterprise. Leggilo pr
   **GitHub Pages da `main`** (un file servito staticamente). Nessun backend obbligatorio.
 - Storicamente è **un solo `index.html`** (~7.500 righe). Per permettere a più persone/agenti di
   lavorare in parallelo senza conflitti, lo stiamo **modularizzando**: si sviluppa in `src/`, e un
-  build ricompone la **shell** dell'app per il deploy. Vedi `docs/MODULARIZATION.md`.
+  build ricompone la **shell** dell'app per il deploy. Come si estrae un modulo (da `build.mjs`):
+  - il file va in `src/` (es. `src/mio-modulo.js`);
+  - nel template `index.template.html` si mette il marcatore `/*__MIO_MODULO__*/` dove il codice deve finire;
+  - in `build.mjs` si aggiunge una voce `{ marker, file }` all'array `INJECTIONS` (marcatore mancante = il build si ferma);
+  - **non sono ES module**: il testo viene iniettato inline, nello stesso scope globale dell'app, quindi conta l'ordine dei marcatori.
 - **Due pagine diverse, non confonderle** (dall'08/08/2026):
   - `/` → `index.html` in radice = **landing di prodotto**, scritta a mano, indicizzata. Il build NON la tocca.
   - `/app/` → `app/index.html` = **l'editor**, generato da `index.template.html`. È `noindex`.
