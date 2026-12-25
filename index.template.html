@@ -9524,7 +9524,7 @@ function recuperoConflittoSalva(occasione){
   if(!window.__localConflict || paloTemporaneoAttivo()) return false;
   var fatto=false, prima=null;
   try{ prima=localStorage.getItem(VER_KEY); fatto=saveVersion(RECUPERO_NOME,true,"conflitto",{soloCloud:true, senzaPotare:!!occasione && occasione!=="uscita"})===true; }catch(e2){ return false; }
-  if(!fatto) return false;
+  if(!fatto){ if(occasione==="periodico") dilloSpazioPieno(uiT("recupero.spazioPienoConflitto")); return false; }
   try{   /* il punto nuovo è in testa; i vecchi con lo stesso nome si tolgono DOPO (se il salvataggio fallisce non si perde niente) */
     /* i vecchi punti d'uscita si tolgono solo se non c'è più lavoro da perdere: già proposti (`offerto`) o con lo stesso identico contenuto. Con DUE schede in
        conflitto chiuse una dopo l'altra il punto della seconda non deve cancellare quello della prima (prima: un solo punto per tutto il browser). Il tetto
@@ -9537,7 +9537,7 @@ function recuperoConflittoSalva(occasione){
     schedaViva();
     if((occasione==="periodico"||occasione==="nascosta") && !soloRamMargine()){
       if(prima==null) localStorage.removeItem(VER_KEY); else localStorage.setItem(VER_KEY, prima);
-      renderVersionPanel(); return false;
+      renderVersionPanel(); if(occasione==="periodico") dilloSpazioPieno(uiT("recupero.spazioPienoConflitto")); return false;
     }
   }catch(e){}
   return true;
@@ -9587,6 +9587,9 @@ function soloRamMargine(){
   try{ localStorage.removeItem(k); }catch(e2){}
   return ok;
 }
+/* il punto non entra: si dice una volta, a scheda in vista (in secondo piano l'avviso non lo leggerebbe nessuno) */
+var spazioPienoDetto=false;
+function dilloSpazioPieno(frase){ if(spazioPienoDetto || document.hidden || !window.__toast) return; spazioPienoDetto=true; window.__toast(frase,true); }
 /* Tre occasioni, con prudenza diversa:
    - periodico (nessun argomento): non pota lo storico e lascia il margine, o rinuncia rimettendo l'elenco com'era: non deve far fallire il salvataggio locale;
    - "nascosta" (la pagina va in secondo piano): come il periodico. L'altra scheda deve poter continuare a salvare il suo progetto;
@@ -9596,10 +9599,10 @@ function soloRamPunto(occasione){
   if(!soloRamARischio() || window.__localConflict || paloTemporaneoAttivo()) return false;
   try{
     var prima=localStorage.getItem(VER_KEY), rev=soloRamRevAttuale();
-    if(saveVersion(uiT("recupero.nomePunto",{titolo:String(state.titolo||state.luogo||"").trim().slice(0,60)||uiT("uscita.senzaTitolo")}),true,"conflitto",{soloCloud:true, senzaPotare:occasione!=="uscita", togli:soloRamMio, senzaUnire:true, marca:{uscita:true, ram:true, scheda:recuperoScheda}})!==true) return false;
+    if(saveVersion(uiT("recupero.nomePunto",{titolo:String(state.titolo||state.luogo||"").trim().slice(0,60)||uiT("uscita.senzaTitolo")}),true,"conflitto",{soloCloud:true, senzaPotare:occasione!=="uscita", togli:soloRamMio, senzaUnire:true, marca:{uscita:true, ram:true, scheda:recuperoScheda}})!==true){ if(!occasione) dilloSpazioPieno(uiT("recupero.spazioPieno")); return false; }
     if(occasione!=="uscita" && occasione!=="chiede" && !soloRamMargine()){
       if(prima==null) localStorage.removeItem(VER_KEY); else localStorage.setItem(VER_KEY, prima);
-      renderVersionPanel(); return false;
+      renderVersionPanel(); if(!occasione) dilloSpazioPieno(uiT("recupero.spazioPieno")); return false;
     }
     soloRamRev=rev; return true;
   }catch(e){ return false; }
@@ -9710,12 +9713,13 @@ function recuperoProva(n){
   locks.query().then(function(q){ window.__schedeVive=(q.held||[]).map(function(l){ return l.name; }); recuperoMostra(n); }, function(){ recuperoMostra(n); });
 }
 /* Non proposto, ma nemmeno in silenzio: una volta sola si dice dov'è (niente «Riprendi»: si ripristina da lì, con la conferma che avvisa). */
-var recuperoAvvisi=0;   /* il secondo avviso copre il primo: allora si dice che sono più d'uno */
+var recuperoAvvisati={};   /* il secondo avviso copre il primo: se è di un altro progetto si dice che sono più d'uno */
 function recuperoAvvisaDaParte(chiave,sparito){
   var vs=loadVersions(), i=trovaPunto(vs,chiave); if(i<0 || vs[i].avvisato===true) return;
   vs[i].avvisato=true; try{ localStorage.setItem(VER_KEY, JSON.stringify(vs)); }catch(e){}
   var t={titolo:titoloDelPunto(vs[i])||uiT("uscita.senzaTitolo")};
-  if(window.__toast) window.__toast(++recuperoAvvisi>1 ? uiT("recupero.daParteTanti") : sparito ? uiT("recupero.daParteSparito",t) : uiT("recupero.daParte",t), false,
+  recuperoAvvisati[vs[i].cloudId||t.titolo]=true;
+  if(window.__toast) window.__toast(Object.keys(recuperoAvvisati).length>1 ? uiT("recupero.daParteTanti") : sparito ? uiT("recupero.daParteSparito",t) : uiT("recupero.daParte",t), false,
     {label:uiT("punti.apri"), neutra:true, run:function(){ if(!versEdit) toggleVersionEdit(); }});
 }
 function recuperoMostra(n){
@@ -37052,7 +37056,8 @@ function guardDocumentReplacement(options,action){
   if(meaningful&&!options.skipConfirm){
     var ask={icon:"info",title:options.title||"Sostituire il progetto aperto?",
       message:options.message||"Verrà creato un punto di recupero e completato il salvataggio cloud prima di continuare.",
-      confirmText:options.confirmText||"Continua", annullaInEvidenza:!!options.annullaInEvidenza};
+      confirmText:options.confirmText||"Continua", cancelText:options.cancelText, annullaInEvidenza:!!options.annullaInEvidenza,
+      invioSulFuoco:!!options.annullaInEvidenza};   /* «Annulla» in evidenza e a fuoco: Invio non deve confermare */
     if(typeof window.confirmDialog==="function"){
       window.confirmDialog(ask).then(function(ok){ if(ok&&current()) protectAndRun(); });
     } else if(typeof window.confirm!=="function" || window.confirm(ask.title+"\n\n"+ask.message)) protectAndRun();
@@ -44730,14 +44735,16 @@ function restoreVersion(idx,onFatto,avviso){
     var venueCloud=vs[idx].venueCloudSig ? venueImageBundle() : null;   /* la planimetria aperta (è quella del punto): activatePreparedProject azzera la cache, qui si rimette */
     /* Anche gli snapshot legacy piatti attraversano il confine documento. Un record storico senza project ID
        non deve ereditare l'aggancio cloud corrente e sovrascrivere un progetto diverso al prossimo autosave. */
-    var sameCloud=!!(vs[idx].cloudId && current && vs[idx].cloudId===current);
+    var sameCloud=!!(vs[idx].cloudId && current && vs[idx].cloudId===current && avviso!==uiT("ripristino.sparito"));   /* nel Cestino o eliminato: torna come progetto nuovo */
+    if(sameCloud && window.__projLocked){ if(window.__toast) window.__toast(uiT("ripristino.bloccato"),true); return false; }   /* bloccato: si vedrebbe e non si salverebbe */
     var piuRecente=!!(avviso && sameCloud && avviso!==uiT("ripristino.nonVerificabile"));
-    var nomePuntoRip=String(vs[idx].name||"Punto di ripristino").slice(0,60);
+    var nomePuntoRip=String(vs[idx].name||uiT("ripristino.senzaNome")).slice(0,80);
+    var chiedi=/[«“]/.test(nomePuntoRip) ? uiT("ripristino.chiediCitato",{nome:nomePuntoRip}) : uiT("ripristino.chiedi",{nome:nomePuntoRip});   /* niente virgolette dentro virgolette */
     var delProgetto=titoloDelPunto(vs[idx]); if(delProgetto && nomePuntoRip.indexOf(delProgetto)<0) avviso=[uiT("ripristino.delProgetto",{titolo:delProgetto}), avviso||""].filter(Boolean).join(" ");
     guardDocumentReplacement({reason:"ripristinare una versione", annullaInEvidenza:piuRecente,
-      title:planimetriaCambiata ? "Ripristinare «"+nomePuntoRip+"» con la planimetria di adesso?" : "Ripristinare «"+nomePuntoRip+"»?",
-      message:(planimetriaCambiata || avviso) ? [avviso||"", planimetriaCambiata ? "La planimetria di questo progetto è cambiata dopo il salvataggio di questo lavoro (o è stata tolta da un altro dispositivo). Il lavoro torna con la planimetria di adesso; la planimetria online non viene toccata." : "", "Verrà creato un punto di recupero del progetto aperto."].filter(Boolean).join(" ") : undefined,
-      confirmText:"Ripristina"},function(){
+      title:planimetriaCambiata ? uiT("ripristino.chiediPlanimetria",{nome:nomePuntoRip}) : chiedi,
+      message:(planimetriaCambiata || avviso) ? [avviso||"", planimetriaCambiata ? uiT("ripristino.planimetriaCambiata") : "", uiT("ripristino.punto")].filter(Boolean).join(" ") : uiT("ripristino.punto"),
+      confirmText:uiT("ripristino.bottone"), cancelText:uiT("ripristino.annulla")},function(){
       if(sameCloud) unisciChiaviCondivisione(prepared.extra, DOC_EXTRA);   /* link fisso (25/11): tornare indietro non spegne i link già mandati */
       activatePreparedProject(prepared,{keepCloud:sameCloud,persist:false,autosave:false});
       if(versionVenue) replaceVenueImageBundle(versionVenue);
@@ -58437,7 +58444,9 @@ function maybeAskStageSize(explicit){
     var fatto=false, fine=function(x){ if(fatto) return; fatto=true; clearTimeout(t); cb(x); }, t=setTimeout(function(){ fine(null); }, 8000);
     sb.from("stageplot_projects").select("updated_at,deleted_at").eq("id",id).maybeSingle().then(function(r){
       if(!r || r.error){ fine(null); return; }   /* non si sa: senza rete o errore */
-      fine(!r.data || r.data.deleted_at ? "sparito" : r.data.updated_at||null);   /* risposta buona e niente riga (o nel Cestino): non c'è più */
+      if(r.data){ fine(r.data.deleted_at ? "sparito" : r.data.updated_at||null); return; }
+      /* niente riga e niente errore: vuol dire «non c'è più» solo se la richiesta è partita con la sessione di questo account */
+      sb.auth.getSession().then(function(q){ var u=q&&q.data&&q.data.session&&q.data.session.user; fine(u && cloudUser && u.id===cloudUser.id ? "sparito" : null); }, function(){ fine(null); });
     }, function(){ fine(null); });
   }
   function allineaProgetto(cb){
