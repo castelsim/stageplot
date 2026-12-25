@@ -259,7 +259,7 @@ returns boolean language sql stable security definer set search_path = '' as $$
                                  where o.bucket_id = 'orc-files' and (storage.foldername(o.name))[1] = 'profiles' and (storage.foldername(o.name))[2] = auth.uid()::text limit 21) x) < 21
 $$;
 revoke all on function public.orc_files_puo_caricare() from public, anon;
-grant execute on function public.orc_files_puo_caricare() to authenticated;
+grant execute on function public.orc_files_puo_caricare() to authenticated, service_role;
 create policy orc_files_owner_ins on storage.objects for insert to authenticated
   with check (bucket_id = 'orc-files' and (storage.foldername(name))[1] = 'profiles' and (storage.foldername(name))[2] = auth.uid()::text
               and public.orc_files_puo_caricare());
@@ -295,5 +295,7 @@ begin
 end $$;
 revoke all on function public.sch_ripristina_per(uuid, uuid, integer, text, text, text, boolean) from public, anon, authenticated;
 revoke all on function public.sch_ripristina_per_int(uuid, uuid, integer, text, text, text, boolean) from public, anon, authenticated;
+grant execute on function public.sch_ripristina_per(uuid, uuid, integer, text, text, text, boolean) to service_role;
+grant execute on function public.sch_ripristina_per_int(uuid, uuid, integer, text, text, text, boolean) to service_role;
 
 commit;
