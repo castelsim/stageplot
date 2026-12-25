@@ -1331,7 +1331,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       "Every sheet has the generation date and time and \"1 of N\" in the footer. Returns a private download link valid for 60 minutes: give the user the link; on a phone they open it and share the PDF. " +
       "Phone numbers are left out unless `con_telefoni` is true (set it only when the user wants contacts with numbers, e.g. cartellina_a3 or logistica). " +
       "A section with no data (e.g. an empty setlist) gives an error: fill it first with aggiorna_sezione. " +
-      "Answer keys: `link`, `scade_il_roma` (expires at, Rome time), `nome_file`, `formato`, `documento`, `generato_il_roma`, `avvisi` (warnings). " +
+      "Answer keys: `link`, `scade_il_roma` (expires at, Rome time), `nome_file`, `formato`, `documento`, `pagina_mm` (page size in millimetres), `generato_il_roma`, `avvisi` (warnings). " +
       "Changes nothing in the project or the sheet: it only creates a temporary file that disappears by itself. Same limits as esporta_stageplot: 20 exports an hour, 100 a day.",
     inputSchema: z.object({
       id: idScheda,

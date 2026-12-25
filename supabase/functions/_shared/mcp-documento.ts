@@ -134,9 +134,13 @@ const voce = (k: string, t: TipoCatalogo): VoceTipo => {
 };
 /* sinonimi di ricerca (solo per `tipi_elemento`): parole che chi cerca usa e che nel catalogo dell'app non sono negli alias.
    «testo libero» è la `forma` con figura «testo». «etichetta» NON c'è: ogni elemento ha la sua etichetta, sarebbe ambigua. */
-const SINONIMI_TIPO: Record<string, string> = { forma: "testo libero scritta label text free text" };
+const SINONIMI_TIPO: Record<string, string> = {
+  forma: "testo libero scritta label text free text",
+  /* C3-17: «PA» e «cassa» in gergo = altoparlante; nel catalogo MCP gli unici altoparlanti sono quelli di palco (spie, side fill, sub): si trovano per queste parole */
+  wedge: "pa speaker loudspeaker altoparlante cassa casse", sidefill: "pa speaker loudspeaker altoparlante cassa casse", sub18: "pa speaker loudspeaker altoparlante subwoofer cassa casse",
+};
 /* U2: parole inglesi di uso comune che nel catalogo non compaiono (nome_en e alias non le hanno): la parola cercata si legge come quella del catalogo */
-const SINONIMI_QUERY: Record<string, string> = { saxophone: "sax", saxophones: "sax", microphone: "mic", microphones: "mic", mics: "mic", guitarist: "guitar", bassist: "bass", vocalist: "singer", vocalists: "singer", loudspeaker: "speaker" };
+const SINONIMI_QUERY: Record<string, string> = { saxophone: "sax", saxophones: "sax", microphone: "mic", microphones: "mic", mics: "mic", guitarist: "guitar", bassist: "bass", vocalist: "singer", vocalists: "singer", loudspeaker: "speaker", mc: "presentatore" };
 const singolare = (w: string) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
 const radice = (w: string) => w.slice(0, Math.max(4, w.length - 2));
 /** C3-17: esito di una ricerca con più termini: i tipi, i termini senza esito e se qualche termine è stato tagliato */

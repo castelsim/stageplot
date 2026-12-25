@@ -1,4 +1,4 @@
-import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+import { assert, assertEquals, assertStringIncludes, assertThrows } from "jsr:@std/assert@1";
 import { type Deps, type EsitoEventi, type EsitoLeggi, type EsitoRender, gestisciMcp, sezioneCanonica } from "./mcp-server.ts";
 import { cercaTipi } from "./mcp-documento.ts";
 import PRE from "./fixtures/mcp-tools-list-pre-c3.json" with { type: "json" };
@@ -67,8 +67,13 @@ Deno.test("C3-17: tipi_elemento con più termini dice quali non hanno esito e se
 });
 Deno.test("C3-17: parole intere prima delle sottostringhe; sotto le 3 lettere solo parole intere", () => {
   assert(cercaTipi("pa").length < 43, "«pa» non è più una sottostringa di tutto");
-  assertEquals(cercaTipi("dj").length, 0, "«dj» non trova «djembe»");
+  assertEquals(cercaTipi("dj").length, 0, "«dj» non trova «djembe» e non ha un tipo suo");
   assertEquals(cercaTipi("djembe")[0]?.tipo, "djembe");
+  // «pa» e «cassa» in gergo: gli altoparlanti che il catalogo ha (di palco); «subwoofer» trova il sub; «mc» il presentatore; «dj» non ha un tipo vero
+  const pa = cercaTipi("pa").map((v) => v.tipo);
+  assert(pa.length >= 1 && pa.length <= 6 && pa.includes("wedge") && pa.includes("sub18"), "pa: " + pa);
+  assert(cercaTipi("subwoofer").some((v) => v.tipo === "sub18"));
+  assert(cercaTipi("mc").some((v) => v.tipo === "relatore"));
   assert(cercaTipi("bass")[0].tipo !== "fagotto", "con «bass» non apre il fagotto (bassoon)");
 });
 
@@ -120,12 +125,35 @@ Deno.test("C3-20: una sola lettera in cerca_schede → errore nostro, non quello
 function aggiunta(vecchio: any, nuovo: any, percorso: string): void {
   assert(nuovo !== undefined, `${percorso}: sparito`);
   if (vecchio?.properties || nuovo?.properties) {
+    assertEquals(JSON.stringify(nuovo.additionalProperties), JSON.stringify(vecchio.additionalProperties), `${percorso}: additionalProperties è cambiato`);
     for (const r of vecchio.required ?? []) assert((nuovo.required ?? []).includes(r), `${percorso}: «${r}» non più obbligatorio`);
     for (const r of nuovo.required ?? []) assert((vecchio.required ?? []).includes(r), `${percorso}: nuovo campo obbligatorio «${r}»`);
     for (const [k, v] of Object.entries(vecchio.properties ?? {})) aggiunta(v, nuovo.properties?.[k], `${percorso}.${k}`);
   } else if (vecchio?.items) aggiunta(vecchio.items, nuovo.items, percorso + "[]");
   else assertEquals(JSON.stringify(nuovo), JSON.stringify(vecchio), `${percorso}: il tipo è cambiato`);
 }
+/** un ingresso (inputSchema, o una sua proprietà) può solo ALLARGARSI: stesso `type`, oppure un `anyOf` che lo contiene; `additionalProperties` uguale; nessun nuovo obbligatorio; nessuna proprietà sparita */
+// deno-lint-ignore no-explicit-any
+function ingressoAggiunta(vecchio: any, nuovo: any, percorso: string): void {
+  assert(nuovo !== undefined, `${percorso}: sparito`);
+  if (JSON.stringify(vecchio) === JSON.stringify(nuovo)) return;
+  if (vecchio.properties || nuovo.properties) {
+    assertEquals(JSON.stringify(nuovo.additionalProperties), JSON.stringify(vecchio.additionalProperties), `${percorso}: additionalProperties è cambiato`);
+    for (const r of nuovo.required ?? []) assert((vecchio.required ?? []).includes(r), `${percorso}: nuovo ingresso obbligatorio «${r}»`);
+    for (const [k, v] of Object.entries(vecchio.properties ?? {})) ingressoAggiunta(v, nuovo.properties?.[k], `${percorso}.${k}`);
+    return;
+  }
+  // deno-lint-ignore no-explicit-any
+  const tipiNuovi = nuovo.anyOf ? nuovo.anyOf.map((b: any) => b.type) : [nuovo.type];
+  assert(tipiNuovi.includes(vecchio.type), `${percorso}: il tipo dell'ingresso è cambiato (${vecchio.type} → ${tipiNuovi.join("|")})`);
+}
+Deno.test("C3: il confronto degli ingressi vede un tipo cambiato e additionalProperties:false (mutazioni del controllo)", () => {
+  const vecchio = { type: "object", properties: { a: { type: "number" }, b: { type: "string", minLength: 2 } }, required: ["a"] };
+  ingressoAggiunta(vecchio, { ...vecchio, properties: { a: { anyOf: [{ type: "number" }, { type: "string" }] }, b: { type: "string", minLength: 1 } } }, "ok");   // allargamenti: passano
+  assertThrows(() => ingressoAggiunta(vecchio, { ...vecchio, properties: { ...vecchio.properties, a: { type: "string" } } }, "m1"), Error, "tipo dell'ingresso è cambiato");
+  assertThrows(() => ingressoAggiunta(vecchio, { ...vecchio, additionalProperties: false }, "m2"), Error, "additionalProperties");
+  assertThrows(() => aggiunta({ ...vecchio }, { ...vecchio, additionalProperties: false }, "m3"), Error, "additionalProperties");
+});
 Deno.test("C3: ogni strumento resta un'aggiunta pura allo schema di prima: required, proprietà (anche annidate) e ingressi", async () => {
   const j = await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), base()));
   // deno-lint-ignore no-explicit-any
@@ -135,8 +163,7 @@ Deno.test("C3: ogni strumento resta un'aggiunta pura allo schema di prima: requi
     const a = ora.find((x) => x.name === s.name);
     assert(a, "strumento sparito: " + s.name);
     if (s.outputSchema) aggiunta(s.outputSchema, a.outputSchema, s.name + ":uscita");
-    for (const r of a.inputSchema.required ?? []) assert((s.inputSchema.required ?? []).includes(r), `${s.name}: nuovo ingresso obbligatorio «${r}»`);
-    for (const k of Object.keys(s.inputSchema.properties ?? {})) assert(a.inputSchema.properties?.[k], `${s.name}: ingresso sparito «${k}»`);
+    ingressoAggiunta(s.inputSchema, a.inputSchema, s.name + ":ingresso");
   }
 });
 Deno.test("C3: le risposte nuove convalidano contro lo schema di prima (client con lo schema in memoria)", async () => {
