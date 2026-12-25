@@ -16,7 +16,8 @@ const s = stamp();
 /* LA lista degli ammessi, scritta a mano di proposito: se `sicurezza.oauth_ammessi()` cambia senza cambiare qui (e senza la rilettura), il test è rosso. */
 const AMMESSI = ["POST /rpc/mcp_utente_abilitato", "POST /rpc/mcp_utente_crea", "POST /rpc/mcp_utente_elenco", "POST /rpc/mcp_utente_leggi", "POST /rpc/mcp_utente_dati_render", "POST /rpc/mcp_utente_render_conta", "POST /rpc/mcp_utente_link_vivo",
   "POST /rpc/mcp_utente_scheda_leggi", "POST /rpc/mcp_utente_scheda_aggiorna", "POST /rpc/mcp_utente_scheda_nota", "POST /rpc/mcp_utente_scheda_cronologia", "POST /rpc/mcp_utente_scheda_ripristina", "POST /rpc/mcp_utente_scheda_cerca", "POST /rpc/mcp_utente_prossimi_eventi",
-  "POST /rpc/mcp_utente_spazio_leggi", "POST /rpc/mcp_utente_spazio_modifica", "POST /rpc/mcp_utente_palco_cronologia", "POST /rpc/mcp_utente_controlla_evento", "POST /rpc/mcp_utente_render_rendi", "POST /rpc/mcp_utente_cestina_progetto"];
+  "POST /rpc/mcp_utente_spazio_leggi", "POST /rpc/mcp_utente_spazio_modifica", "POST /rpc/mcp_utente_palco_cronologia", "POST /rpc/mcp_utente_controlla_evento", "POST /rpc/mcp_utente_render_rendi", "POST /rpc/mcp_utente_cestina_progetto",
+  "POST /rpc/mcp_utente_palco_leggi", "POST /rpc/mcp_utente_palco_scrivi", "POST /rpc/mcp_utente_palco_ripristina"];
 const MESSAGGIO = "token_oauth_non_ammesso";
 const lib = (p) => readFileSync(fileURLToPath(new URL("../../" + p, import.meta.url)), "utf8");
 
@@ -143,7 +144,7 @@ run("O3 (1b): le 4 coppie ammesse sono ammesse SOLO con il verbo giusto: GET, PU
       // i parametri nell'indirizzo, o PostgREST non trova la funzione (404) prima ancora del cancello
 const ID = "p_id=00000000-0000-4000-8000-000000000000";
       const Q = { scheda_leggi: "?" + ID, scheda_cronologia: "?" + ID, scheda_aggiorna: "?" + ID + "&p_sezione=note&p_testo=x&p_versione=1", scheda_nota: "?" + ID + "&p_testo=x",
-        scheda_ripristina: "?" + ID + "&p_revisione=1", scheda_cerca: "?p_parole=xx", palco_cronologia: "?" + ID, prossimi_eventi: "?p_dal=2026-12-24&p_al=2026-12-30", controlla_evento: "?p_dal=2026-12-24&p_al=2026-12-30",
+        scheda_ripristina: "?" + ID + "&p_revisione=1", scheda_cerca: "?p_parole=xx", palco_cronologia: "?" + ID, palco_leggi: "?" + ID, palco_scrivi: "?" + ID + "&p_versione_scena=x&p_stato=%7B%7D", palco_ripristina: "?" + ID + "&p_punto=1", prossimi_eventi: "?p_dal=2026-12-24&p_al=2026-12-30", controlla_evento: "?p_dal=2026-12-24&p_al=2026-12-30",
         cestina_progetto: "?" + ID, render_rendi: "?p_ricevuta=00000000-0000-4000-8000-000000000000", spazio_leggi: "?" + ID + "&p_spazio=scaletta", spazio_modifica: "?" + ID + "&p_spazio=scaletta&p_operazioni=%5B%5D&p_versione=1" };
             const q = m === "GET" && /crea$/.test(perc) ? "?p_titolo=x&p_data=%7B%7D" : m === "GET" && /link_vivo$/.test(perc) ? "?p_id=00000000-0000-4000-8000-000000000000&p_azione=leggi" : m === "GET" && /(leggi|dati_render)$/.test(perc) && !/scheda|spazio/.test(perc) ? "?" + ID : m === "GET" && Q[perc.replace(/^rpc\/mcp_utente_/, "")] ? Q[perc.replace(/^rpc\/mcp_utente_/, "")] : "";
       const r = await api(tok, m, perc + q, { body: m === "GET" || m === "DELETE" ? undefined : {} });
@@ -164,10 +165,10 @@ const ID = "p_id=00000000-0000-4000-8000-000000000000";
   assert.ok(negato(await api(tok, "GET", "")), "GET /rest/v1/ (OpenAPI)");
 });
 
-run("O3 (2): la lista degli ammessi nel database è ESATTAMENTE la lista fissa del test (20 voci, tutte POST /rpc/mcp_utente_*)", async () => {
+run("O3 (2): la lista degli ammessi nel database è ESATTAMENTE la lista fissa del test (23 voci, tutte POST /rpc/mcp_utente_*)", async () => {
   const r = await sql(`select to_json(sicurezza.oauth_ammessi());`);
   assert.deepEqual(r, AMMESSI);
-  for (const v of r) assert.match(v, /^POST \/rpc\/mcp_utente_(abilitato|crea|elenco|leggi|dati_render|render_conta|render_rendi|link_vivo|prossimi_eventi|controlla_evento|cestina_progetto|palco_cronologia|spazio_(leggi|modifica)|scheda_(leggi|aggiorna|nota|cronologia|ripristina|cerca))$/);
+  for (const v of r) assert.match(v, /^POST \/rpc\/mcp_utente_(abilitato|crea|elenco|leggi|dati_render|render_conta|render_rendi|link_vivo|prossimi_eventi|controlla_evento|cestina_progetto|palco_(cronologia|leggi|scrivi|ripristina)|spazio_(leggi|modifica)|scheda_(leggi|aggiorna|nota|cronologia|ripristina|cerca))$/);
 });
 
 run("O3 (3): catalogo — ogni tabella di public e realtime.messages ha `o3_oauth_nega` RESTRICTIVE, per ogni comando, per authenticated, con l'espressione esatta; il cancello è acceso", async () => {
