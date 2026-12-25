@@ -1,0 +1,110 @@
+/* VESTE «TAVOLA» (lotto 3, 25/12/2026). SPENTA DI SERIE: vale solo con la classe html.veste-tavola, che mette lo script in testa
+   all'editor quando l'interruttore VESTE_TAVOLA è true, oppure nella sola scheda aperta con ?veste=tavola.
+   Sta in un <style> A PARTE: il primo <style> della pagina finisce dentro SVG, PDF e PNG, che non devono cambiare.
+   Il blocco di isolamento in fondo (lo scrive build.mjs) ridà i valori di oggi a export, anteprima del foglio e disegno. */
+
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Regular.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Medium.woff2) format("woff2");font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-SemiBold.woff2) format("woff2");font-weight:600;font-style:normal;font-display:swap}
+@font-face{font-family:"Barlow";src:url(/vendor/barlow/Barlow-Bold.woff2) format("woff2");font-weight:700;font-style:normal;font-display:swap}
+
+/* ===== TOKEN, tema chiaro: foglio bianco, inchiostro blu notte, fondo carta azzurrata ===== */
+html.veste-tavola body{
+  --font-ui:"Barlow",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --n-50:#f6f8fb;--n-100:#f1f4f8;--n-200:#dde3ea;--n-300:#b9c3d0;--n-400:#8d99ad;
+  --n-500:#52607a;--n-600:#42506b;--n-700:#2f3c58;--n-800:#17233d;--n-900:#0f172a;
+  --accent:#17233d;--accent-strong:#17233d;--accent-bright:#2a3a5e;--accent-deep:#2a3a5e;--accent-tint:#eef1f6;--accent-soft:#b9c3d0;
+  --accent-fill:#17233d;--accent-ink:#17233d;--accent-rgb:23,35,61;--accent-bright-rgb:42,58,94;
+  --accent-chiaro:#eef1f6;--accent-tint-chiaro:#f6f8fb;--accent-tint-menta:#eef1f6;
+  --bg:#f6f8fb;--surface:#fff;--surface-raised:#f1f4f8;--surface-2:#f1f4f8;--surface-3:#e6ebf1;
+  --border:#b9c3d0;--border-strong:#93a0b5;
+  --text:#17233d;--text-2:#52607a;--text-3:#52607a;
+  --canvas-bg:#dde3ea;--select:#17233d;--select-fill:rgba(23,35,61,.05);--focus-ring:rgba(23,35,61,.92);--guide:#17233d;
+  --bd-menu:#b9c3d0;--bd-menu-sottile:#dde3ea;
+  --lt-inchiostro:#17233d;--lt-inchiostro-pieno:#17233d;--lt-inchiostro-2:#17233d;--lt-testo-2:#2f3c58;--lt-testo-3:#2f3c58;
+  --lt-muto:#52607a;--lt-fioco:#7d8aa1;--lt-scuro:#17233d;--lt-scuro-2:#1f2d4d;--lt-scuro-3:#2f3c58;--lt-scuro-4:#42506b;
+  --lt-scuro-caldo:#17233d;--lt-caldo:#6b7890;--lt-caldo-2:#8d99ad;--lt-caldo-3:#a9b3c3;--lt-tinta-calda:rgba(82,96,122,.10);
+  --lt-pillola:#eef1f6;--lt-spento:#aeb8c6;--lt-tinta-marchio:#e6ebf1;--lt-presa-hover:#eef1f6;--lt-trascina:#eef1f6;
+  /* forme geometriche: 3 px ovunque, anche sul telefono; restano tondi solo i cerchi veri e gli interruttori */
+  --rad-ctl-3:3px;--rad-ctl-4:3px;--rad-ctl-5:3px;--rad-ctl-6:3px;--rad-ctl-7:3px;--rad-ctl-8:3px;--rad-ctl-9:3px;--rad-ctl-10:3px;--rad-ctl-12:3px;
+  --rad-ctl-pill-14:3px;--rad-ctl-pill:3px;
+  --rad-riga-6:3px;--rad-riga-7:3px;--rad-riga-8:3px;--rad-riga-9:3px;--rad-riga-10:3px;--rad-riga-12:3px;
+  --rad-box-3:3px;--rad-box-4:3px;--rad-box-6:3px;--rad-box-7:3px;--rad-box-8:3px;--rad-box-9:3px;--rad-box-10:3px;--rad-box-12:3px;--rad-box-14:3px;
+  --rad-fin-10:3px;--rad-fin-11:3px;--rad-fin-13:3px;--rad-fin-14:3px;--rad-fin-16:3px;--rad-fin-18:3px;
+  --rad-avv-7:3px;--rad-avv-9:3px;--rad-avv-10:3px;--rad-avv-12:3px;--rad-avv-16:3px;--rad-avv-26:3px;
+  --rad-avv-pill-14:3px;--rad-avv-pill-16:3px;--rad-avv-pill-18:3px;--rad-avv-pill:3px;
+  --rad-chip-4:3px;--rad-chip-5:3px;--rad-chip-7:3px;--rad-chip-11:3px;--rad-chip-12:3px;--rad-chip-99:3px;--rad-chip:3px;
+  --rad-segno-4:3px;--rad-segno-5:3px;--rad-segno-6:3px;--rad-segno-7:3px;--rad-segno-pill:3px;
+  --r-sm:3px;--r-md:3px;--r-lg:3px;--r-xl:3px;
+}
+/* ===== TOKEN, tema scuro ===== */
+html.veste-tavola body.dark{
+  --accent:#eef1f6;--accent-strong:#eef1f6;--accent-bright:#eef1f6;--accent-deep:#fff;--accent-tint:#252d39;--accent-soft:#465265;
+  --accent-fill:#eef1f6;--accent-ink:#eef1f6;--accent-rgb:238,241,246;--accent-bright-rgb:238,241,246;
+  --accent-night:#eef1f6;--accent-night-rgb:238,241,246;--accent-night-ink:#eef1f6;--accent-night-bg:#252d39;--accent-night-bg-2:#252d39;
+  --accent-night-soft:#adb7c6;--accent-night-soft-2:#adb7c6;
+  --text-on-accent:#17233d;
+  --bg:#11151b;--canvas-bg:#11151b;--surface:#1a2029;--surface-raised:#252d39;--surface-2:#252d39;--surface-3:#252d39;
+  --border:#465265;--border-strong:#5b6678;--text:#eef1f6;--text-2:#adb7c6;--text-3:#adb7c6;
+  --select:#eef1f6;--select-fill:rgba(238,241,246,.06);--focus-ring:rgba(238,241,246,.9);--guide:#eef1f6;
+  --dk-campo:#141920;--dk-campo-nero:#141920;--dk-sotto:#141920;--dk-anteprima:#141920;--dk-pozzo-testata:#141920;--dk-blocco:#141920;
+  --dk-pozzo:#11151b;--dk-menu:#1a2029;
+  --dk-tasto:#252d39;--dk-fascia:#252d39;--dk-tinta:#252d39;--dk-trascinata:#252d39;--dk-testata-a:#252d39;--dk-testata-b:#252d39;--dk-ico-neutra:#252d39;
+  --dk-tasto-hover:#2f3846;--dk-tinta-hover:#2f3846;--dk-tasto-bordo-hover:#2f3846;
+  --dk-menu-bordo:#465265;--dk-tinta-bordo:#465265;--dk-tinta-bordo-2:#465265;--dk-sotto-bordo:#465265;--dk-testata-bordo:#465265;--dk-blocco-bordo:#465265;--dk-pallino:#465265;
+  --dk-testo-chiaro:#eef1f6;--dk-tinta-testo:#eef1f6;--dk-testo-muto:#adb7c6;--dk-testo-fioco:#adb7c6;--dk-testo-spento:#adb7c6;--dk-testo-fantasma:#5b6678;
+  --dk-conta:#eef1f6;--dk-conta-testo:#17233d;--dk-tip:#eef1f6;--dk-tip-testo:#17233d;
+}
+/* dove il bianco sta su un fondo scuro o rosso, non sull'accento (che in scuro è chiaro) */
+html.veste-tavola body.dark .btn.danger-solid{color:#fff}
+
+/* ===== CARATTERE: cifre a larghezza fissa dove si conta e si misura, peso 500 o più, mai sotto 12 px ===== */
+html.veste-tavola body :is(#catalog .count,#catalog .cat-head .count,#catalog .sub-head .count,.cnt-v,.comp-dim,.mpk-dim,#mStageSum,.cl-count,.clsec-head .cl-count,header select,.hdr-evchip,.px-n){
+  font-variant-numeric:tabular-nums;font-weight:500}
+html.veste-tavola body :is(#catalog .cat-head .count,#catalog .sub-head .count,.clsec-head .cl-count,.cl-count){font-size:12px}
+html.veste-tavola body .btn{font-weight:600}
+html.veste-tavola body #props h3{font-size:18px;font-weight:600}
+html.veste-tavola body .tbar-ico svg,html.veste-tavola body .btn svg{stroke-width:1.5}
+html.veste-tavola body .zone-lbl,html.veste-tavola body .dim-edge{font-family:var(--font-ui)}
+
+/* ===== CARTIGLIO: la riga sotto l'intestazione, le categorie come righe di tabella ===== */
+html.veste-tavola body #catalog .cat-head{background:transparent;border:0;border-bottom:1px solid var(--border);border-radius:0;margin:0;font-weight:600}
+html.veste-tavola body #catalog .cat-head:hover{background:var(--surface-raised)}
+html.veste-tavola body #catalog .cat-head.open{background:var(--accent);color:var(--text-on-accent);border-radius:0}
+html.veste-tavola body #catWrap{border-top:1px solid var(--text);padding-top:0}
+
+/* ===== ELEMENTO SCELTO: il nome evidenziato in giallo (solo lì) ===== */
+html.veste-tavola body #props h3#selNome{background:#ffe94d;color:#17233d;width:fit-content;max-width:100%;padding:0 8px;line-height:24px}
+html.veste-tavola body #props h3#selNome::before{display:none}
+html.veste-tavola body #mPeek .mpk-name{flex:0 1 auto;margin-right:auto;padding:0 8px;color:#17233d;
+  background:linear-gradient(#ffe94d,#ffe94d) center/100% 24px no-repeat}
+
+/* ===== DOCK del telefono: la tacca d'inchiostro sul primo comando ===== */
+html.veste-tavola body #mDock button:first-child{box-shadow:inset 0 3px 0 var(--text)}
+
+/* ===== DISEGNO A SCHERMO: scritte fuori dal foglio, quote con le tacche, etichetta scelta. Mai negli export. ===== */
+html.veste-tavola body #svg .zone-lbl{fill:#52607a}
+html.veste-tavola body.dark #svg .zone-lbl{fill:#adb7c6}
+html.veste-tavola body #svg .dim-edge{fill:#17233d;stroke:var(--canvas-bg);font-weight:600}
+html.veste-tavola body.dark #svg .dim-edge{fill:#eef1f6}
+html.veste-tavola body #svg .dim-tacche{fill:none;stroke:#17233d;stroke-width:1.2;vector-effect:non-scaling-stroke;pointer-events:none}
+html.veste-tavola body.dark #svg .dim-tacche{stroke:#adb7c6}
+html.veste-tavola body #svg .veste-evid{fill:#ffe94d;stroke:none;pointer-events:none}
+html.veste-tavola body #svg .veste-evid+.lbl{stroke:none;fill:#17233d}
+
+/* ===== INTESTAZIONE A CELLE (computer e tablet): etichetta piccola sopra ogni gruppo ===== */
+@media (min-width:881px){
+  html.veste-tavola body header{position:relative;border-bottom:1.5px solid var(--text);gap:0;padding-left:16px}
+  html.veste-tavola body header .tbdiv{display:none}
+  html.veste-tavola body header>.brand{margin-right:16px}
+  html.veste-tavola body header .veste-cella{position:absolute;top:0;bottom:0;border-left:1px solid var(--border);pointer-events:none}
+  html.veste-tavola body header .veste-cella b{position:absolute;left:8px;top:4px;font-size:11px;line-height:12px;font-weight:500;color:var(--text-2);white-space:nowrap}
+  html.veste-tavola body header .veste-giu{position:relative;top:7px}
+  html.veste-tavola body header .veste-inizio{margin-left:8px}
+  html.veste-tavola body header :is(#titolo,#evChip,#bScheda,.tl-vis,#variantBar .hv-tab,.snapwrap){background:transparent;border-color:transparent;box-shadow:none}
+  html.veste-tavola body header #titolo:is(:hover,:focus){border-color:var(--border)}
+  html.veste-tavola body header .snapwrap{padding-left:8px;padding-right:8px}
+}
+
+/* ===== ISOLAMENTO: valori di oggi (scritto da build.mjs) ===== */
+/*__VESTE_ISOLA__*/

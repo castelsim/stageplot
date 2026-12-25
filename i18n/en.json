@@ -1151,5 +1151,11 @@
   "venueProp.dettaglio": "From {prima} to about {dopo} in this scene. The scale on the stage does not change.",
   "venueProp.si": "Lighten",
   "venueProp.no": "Not now",
-  "venueProp.aria": "Suggestion: lighten the floor plan"
+  "venueProp.aria": "Suggestion: lighten the floor plan",
+  "veste.cellaTitolo": "Title",
+  "veste.cellaData": "Date",
+  "veste.cellaVersione": "Version",
+  "veste.cellaMisure": "Units",
+  "veste.cellaLingua": "Language",
+  "veste.cellaAggancio": "Snap"
 }

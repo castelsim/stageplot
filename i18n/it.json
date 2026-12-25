@@ -1151,5 +1151,11 @@
   "venueProp.dettaglio": "Da {prima} a circa {dopo} in questa scena. La scala sul palco non cambia.",
   "venueProp.si": "Alleggerisci",
   "venueProp.no": "Non ora",
-  "venueProp.aria": "Proposta: alleggerire la planimetria"
+  "venueProp.aria": "Proposta: alleggerire la planimetria",
+  "veste.cellaTitolo": "Titolo",
+  "veste.cellaData": "Data",
+  "veste.cellaVersione": "Versione",
+  "veste.cellaMisure": "Misure",
+  "veste.cellaLingua": "Lingua",
+  "veste.cellaAggancio": "Aggancio"
 }
