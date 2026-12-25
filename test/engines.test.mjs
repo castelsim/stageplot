@@ -37337,6 +37337,50 @@ t("orientamento: il pannello Audit e la pillola «cose da guardare» lo mostrano
   ok(/x\.rule==="orientamento"; \}\)\.length;/.test(js.slice(js.indexOf("function cosaMancaFrase"), js.indexOf("function cosaMancaBreve"))), "la pillola conta la domanda");
 });
 
+/* ---- SR-09 (25/12/2026): «fuori dal palco» segue il contorno disegnato ---- */
+t("SR-09: sul palco a semicerchio chi sta oltre la curva è fuori, per i quattro lati dritti", () => {
+  /* [lato dritto, w, d, dentro…, fuori…] — i «fuori» stanno nel riquadro ma oltre la curva */
+  const casi = [
+    ["top", 1000, 500, [[500, 250], [500, 0], [0, 0], [500, 500]], [[50, 450], [950, 450], [150, 400], [850, 400]]],
+    ["bottom", 1000, 500, [[500, 250], [500, 500], [1000, 500], [500, 0]], [[50, 50], [950, 50], [150, 100], [850, 100]]],
+    ["left", 500, 1000, [[250, 500], [0, 500], [0, 0], [500, 500]], [[450, 50], [450, 950], [400, 150], [400, 850]]],
+    ["right", 500, 1000, [[250, 500], [500, 500], [500, 1000], [0, 500]], [[50, 50], [50, 950], [100, 150], [100, 850]]],
+  ];
+  for (const [flat, w, d, dentro, fuori] of casi) {
+    reset();
+    A.state.stage.blocks = [{ x: 0, y: 0, w, d, shape: "semi", flat }]; A.state.stage.w = w; A.state.stage.d = d;
+    A.state.items = [...dentro, ...fuori].map(([x, y], i) => ({ id: "s" + i, type: "cantante", x, y, rot: 0, w: 60, d: 60, label: "" }));
+    eq(A.elementiFuoriDalPalco().map((x) => [x.x, x.y]), fuori, "semicerchio con il lato dritto " + flat);
+    eq(A.state.items.filter((x) => A.isOutsideStage(x)).map((x) => [x.x, x.y]), fuori, "stesso giudizio nel disegno (" + flat + ")");
+  }
+  delete A.state.stage.blocks;
+});
+t("SR-09: sul palco a quadrilatero libero conta il contorno, bordi compresi", () => {
+  reset();
+  const pts = [[200, 0], [800, 0], [1000, 500], [0, 500]];
+  A.state.stage.blocks = [{ x: 0, y: 0, w: 1000, d: 500, pts }]; A.state.stage.w = 1000; A.state.stage.d = 500;
+  const punti = [[500, 250], [500, 0], [500, 500], [800, 0], [0, 500], [50, 50], [950, 50]];
+  A.state.items = punti.map(([x, y], i) => ({ id: "q" + i, type: "cantante", x, y, rot: 0, w: 60, d: 60, label: "" }));
+  eq(A.elementiFuoriDalPalco().map((x) => [x.x, x.y]), [[50, 50], [950, 50]], "solo gli angoli tagliati");
+  delete A.state.stage.blocks;
+});
+t("SR-09: con due angoli del palco sovrapposti c'è un solo avviso sul contorno, non l'elenco dei fuori", () => {
+  reset();
+  const pts = [[1000, 500], [1000, 0], [1000, 500], [0, 500]];   /* l'angolo trascinato su quello opposto: restano due lati, area zero */
+  A.state.stage.blocks = [{ x: 0, y: 0, w: 1000, d: 500, pts }]; A.state.stage.w = 1000; A.state.stage.d = 500;
+  A.state.items = [[100, 100], [200, 100], [300, 100], [400, 100], [900, 400]].map(([x, y], i) => ({ id: "c" + i, type: "cantante", x, y, rot: 0, w: 60, d: 60, label: "" }));
+  const f = A.auditEngine().findings;
+  const c = f.filter((x) => x.rule === "palco-contorno");
+  eq(c.map((x) => [x.lvl, x.msg]), [["warn", "La forma del palco ha due angoli sovrapposti: controlla il contorno."]], "un solo avviso sul contorno");
+  eq(f.filter((x) => x.rule === "fuoripalco"), [], "niente «N elementi fuori dal palco»");
+  eq(A.fuoriPalcoEquivoco(), null, "la finestra Esporta non propone «Adatta il palco»");
+  /* stessa forma con i quattro angoli distinti: torna il giudizio sugli elementi */
+  A.state.stage.blocks = [{ x: 0, y: 0, w: 1000, d: 500, pts: [[950, 500], [1000, 0], [1000, 500], [0, 500]] }];
+  const g = A.auditEngine().findings;
+  eq([g.filter((x) => x.rule === "palco-contorno").length, g.filter((x) => x.rule === "fuoripalco").length], [0, 1], "contorno sano: l'elenco dei fuori come sempre");
+  delete A.state.stage.blocks;
+});
+
 /* ---- STATO DEL DOCUMENTO: «Provvisorio» / «Definitivo» (15/11/2026, S22 parte 1) ---- */
 t("Stato del documento: normalizzazione, salvataggio e riapertura; assente = come prima", () => {
   reset();

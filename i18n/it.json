@@ -306,6 +306,8 @@
   "cosaManca.nessunAvvisoBreve": "nessun avviso",
   "cosaManca.nessunAvvisoDisegno": "Nessun avviso sul disegno.",
   "cosaManca.nessunaCriticitaDisegno": "Nessuna criticità rilevata sul disegno.",
+  "cosaManca.palcoContorno": "La forma del palco ha due angoli sovrapposti: controlla il contorno.",
+  "cosaManca.palcoContornoPerche": "Con due angoli nello stesso punto il contorno non è più quello del palco. Trascina uno dei due per separarli.",
   "cosaManca.sicFamiglia": "Sicurezza",
   "cosaManca.sicMostra": "Mostra",
   "cosaManca.sicUsciteNessuna": "Pubblico: {posti} posti a sedere. Nel disegno non c'è nessuna uscita di sicurezza.",
