@@ -42664,10 +42664,13 @@ function macchineTesto(m){
   return "Macchine da "+m.perMacchina+" mix: "+m.macchine+((m.band && m.vocalist) ? " (band "+m.macchineBand+" · vocalist "+m.macchineVocalist+")" : "")+" · Aste nane: "+m.aste;
 }
 /* La riga «Ascolti:» del cartiglio (S3): wedge · side fill · drum fill · in-ear · hub · mixer personali, solo con almeno un ascolto */
-function ascoltiTesto(items){
+function ascoltiConti(items){
   items=items||state.items||[];
   function n(t){ var c=0; items.forEach(function(x){ if(x.type===t) c++; }); return c; }
-  var w=n("wedge"), sf=n("sidefill"), df=n("drumfill"), iem=n("iem"), hub=n("mixhub"), pm=n("hearback");
+  return {wedge:n("wedge"), sidefill:n("sidefill"), drumfill:n("drumfill"), iem:n("iem"), hub:n("mixhub"), hearback:n("hearback")};
+}
+function ascoltiTesto(items){
+  var k=ascoltiConti(items), w=k.wedge, sf=k.sidefill, df=k.drumfill, iem=k.iem, hub=k.hub, pm=k.hearback;
   if(!(w||sf||df||iem||pm)) return "";
   var o=[];
   if(w) o.push(w+" wedge"); if(sf) o.push(sf+" side fill"); if(df) o.push(df+" drum fill"); if(iem) o.push(iem+" in-ear");
@@ -45788,7 +45791,7 @@ function schedaDisegna(){
   if(s.carico && !s.sezioni.length){ corpo+='<p class="sc-vuota">'+esc(uiT("scheda.carico"))+'</p>'; }
   else if(s.vista==="lista"){
     if(!s.tutte) schedaVoceRitrova();
-    if(!s.tutte) corpo+=pianoHtml(s, sola, {oggi:schedaOggi(), evDate:(typeof state!=="undefined"&&state)?state.evDate:"", ora:schedaAdesso()});   /* PDP L1: il piano al posto dell'elenco */
+    if(!s.tutte) corpo+=pianoHtml(s, sola, {oggi:schedaOggi(), evDate:(typeof state!=="undefined"&&state)?state.evDate:"", ora:schedaAdesso(), scena:schedaScena(s)});   /* PDP L1: il piano al posto dell'elenco · L3a: i materiali dal palco */
     else corpo+='<button type="button" class="pp-lnk-b" data-sc="pp-piano">'+esc(uiT("scheda.piano.torna"))+'</button>'+s.sezioni.map(function(z){
       var aperta=!!s.aperte[z.sezione], vuota=schedaVuota(z.testo), nz=vuota?0:schedaConta(z.testo), nm=nome(z.sezione);
       var tag=vuota?'<i class="sc-tag">'+esc(uiT("scheda.vuota"))+'</i>':(nz?'<i class="sc-tag sc-tag-dc">'+esc(uiT("scheda.daChiarire",{n:nz}))+'</i>':'');
@@ -45825,6 +45828,14 @@ function schedaDisegna(){
   /* il ridisegno non lascia il fuoco sul body (Esc continuerebbe a non chiudere): va alla voce aperta o al titolo, mai a una casella */
   try{ if(s.vista==="lista" && (dentro||s.ed) && !ov.contains(document.activeElement)){ var f=ov.querySelector(".pp-ed")||document.getElementById("scTit"); if(f) f.focus({preventScroll:true}); } }catch(e){}
   schedaPiede();
+}
+/* ciò che il palco aperto richiede (PDP 3a): solo se il pannello è di QUESTO progetto. Con più scene si dice quale. */
+function schedaScena(s){
+  try{
+    var C=window.__cloud; if(!(C && C.currentId && C.currentId()===s.id)) return null;
+    var v=VARIANTS.length>1 ? VARIANTS.filter(function(x){ return x.id===activeVar; })[0] : null;
+    return {foglio:foglioTeatroDati(new Date()), ascolti:ascoltiConti(), nome:v ? (v.name||"") : ""};
+  }catch(e){ return null; }
 }
 function schedaOggi(){ var d=new Date(); return d.getFullYear()+"-"+pianoDue(d.getMonth()+1)+"-"+pianoDue(d.getDate()); }
 /* tocco su una voce del piano: un testo tagliato si apre; altrimenti la modifica che c'è già per quella sezione */
@@ -54372,7 +54383,8 @@ function foglioTeatroDati(d){
   }
   if(scr.length) p.push(["Scalette di salita", scr.join(" · ")]);
   var pa=items.filter(function(x){ return x.type==="parapetto"; });
-  if(pa.length){ var cm=0; pa.forEach(function(x){ cm+=Math.max(+x.w||0,+x.d||0); }); p.push(["Parapetti", mCm(cm)+" m in "+pa.length+(pa.length===1?" elemento":" elementi")]); }
+  var cmP=0;
+  if(pa.length){ pa.forEach(function(x){ cmP+=Math.max(+x.w||0,+x.d||0); }); p.push(["Parapetti", mCm(cmP)+" m in "+pa.length+(pa.length===1?" elemento":" elementi")]); }
   var ra=items.filter(function(x){ return x.type==="rampa"; }).length; if(ra) p.push(["Rampe", String(ra)]);
   if(p.length) sez.push({t:"Pedane e scalette", righe:p});
   /* corrente */
@@ -54384,7 +54396,12 @@ function foglioTeatroDati(d){
   dotazioniAvvisi().forEach(function(a){ t.push(["Attenzione", a.testo]); });
   if(t.length) sez.push({t:"Dal teatro", righe:t});
   var T=palcoEsterniTesti(d);
-  return {titolo:T.titolo, sub:"Foglio per il teatro · "+T.sub, sezioni:sez,
+  /* gli stessi conti, a numeri, per il blocco «Materiali» del piano (PDP 3a): una fonte sola, mai una seconda conta */
+  var conti={sedie:(w || c.sedie) ? {n:w ? w.n : c.sedie, dettaglio:(w && w.dettaglio)||"", disegnate:(w && w.n!==c.sedie && c.sedie) ? c.sedie : 0} : null,
+    poltrone:c.poltrone, sgabelli:c.sgabelli, sgabelliTesto:sg, puntali:c.puntali, leggii:c.leggii, leggiiDirettore:c.leggiiDirettore, luci:!!(riderFlag("luciLeggii") && c.leggii), podio:po,
+    pedane:gr.map(function(g){ return {n:g.n, misura:m(g.L)+"×"+m(g.P)+" m", h:g.h, coro:!!g.coro, arco:!!g.arco, spessore:g.arco && g.s>0 ? m(g.s)+" m" : "", terra:(g.base>0 && quotaDaTerraOn()) ? g.base+g.h : 0}; }),
+    daConfermare:dc, moduli:pmod.tot, moduliPerH:pmod.perH, scalette:scr, parapettiM:pa.length ? mCm(cmP) : "", rampe:ra, prese:pr ? pr.replace(/^Prese 230 V vicino a:\s*/,"230 V vicino a: ") : "", alimentazione:al};
+  return {titolo:T.titolo, sub:"Foglio per il teatro · "+T.sub, sezioni:sez, conti:conti,
     testo:sez.map(function(x){ return x.t+"\n"+x.righe.map(function(r){ return r[0]+": "+r[1]; }).join("\n"); }).join("\n\n")};
 }
 function foglioTeatroNomeFile(d){
