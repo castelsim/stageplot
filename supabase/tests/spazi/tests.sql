@@ -147,7 +147,7 @@ begin
   r := public.scheda_aggiorna(P1, 'scaletta', replace(tx, 'Brano 8 |', 'Brano 8 (letto) |'), (select (z ->> 'versione')::int from jsonb_array_elements(public.scheda_leggi(P1) -> 'sezioni') z where z ->> 'sezione' = 'scaletta'));
   assert (r ->> 'ok')::boolean, 'C8: dopo una lettura il testo si scrive ancora: ' || r::text;
   r := public.spazio_leggi(P1, 'scaletta');
-  assert r ->> 'momenti' = '30' and r ->> 'versione' = '1' and r ->> 'aggiornato_da' = 'riempimento' and (select count(*) from jsonb_array_elements(r -> 'voci') z where z ->> 'titolo' = 'Brano 8 (letto)') = 1, 'C8: la lettura segue il testo nuovo (versione 1, riempimento): ' || r::text;
+  assert r ->> 'momenti' = '30' and (r ->> 'versione')::int = (select z.versione from public.stageplot_scheda_sezioni z where z.project_id = P1 and z.sezione = 'scaletta') and r ->> 'aggiornato_da' = 'riempimento' and (select count(*) from jsonb_array_elements(r -> 'voci') z where z ->> 'titolo' = 'Brano 8 (letto)') = 1, 'C8: la lettura segue il testo nuovo (versione 1, riempimento): ' || r::text;
   r := public.scheda_aggiorna(P1, 'scaletta', tx, (select (z ->> 'versione')::int from jsonb_array_elements(public.scheda_leggi(P1) -> 'sezioni') z where z ->> 'sezione' = 'scaletta'));   -- si rimette il testo di prima
   assert (r ->> 'ok')::boolean, 'C8: ripristino del testo: ' || r::text;
   rev0 := (select revisione from public.stageplot_schede where project_id = P1);
@@ -601,7 +601,7 @@ end $t$;
 -- ═══ 13. C8 (0132): leggere uno spazio non lo crea; il permesso si guarda prima di crearlo
 insert into public.stageplot_projects (id, user_id, title, data) values ('20000000-0000-0000-0000-000000000009','00000000-0000-0000-0000-00000000000a','Lettura che non scrive', '{}');
 do $t$
-declare a text := '00000000-0000-0000-0000-00000000000a'; ua uuid := '00000000-0000-0000-0000-00000000000a'; P9 uuid := '20000000-0000-0000-0000-000000000009'; r jsonb; v integer; rev0 integer; tx text; ver_t integer;
+declare a text := '00000000-0000-0000-0000-00000000000a'; ua uuid := '00000000-0000-0000-0000-00000000000a'; P9 uuid := '20000000-0000-0000-0000-000000000009'; r jsonb; v integer; rev0 integer; tx text; ver_t integer; vl integer; vt integer;
 begin
   perform pg_temp.come(a);
   perform public.scheda_leggi(P9);
@@ -611,28 +611,42 @@ begin
   select revisione into rev0 from public.stageplot_schede where project_id = P9;
   -- lettura: la risposta c'è, ricavata dal testo, e non c'è nessuna riga nuova
   r := public.sp_leggi_per(ua, P9, 'scaletta');
-  assert (r ->> 'ok')::boolean and r ->> 'momenti' = '2' and r ->> 'versione' = '1', 'lettura dal testo: ' || r::text;
+  assert (r ->> 'ok')::boolean and r ->> 'momenti' = '2', 'lettura dal testo: ' || r::text;
   r := public.sp_leggi_per(ua, P9, 'organico'); assert (r ->> 'ok')::boolean, 'lettura organico: ' || r::text;
   assert not exists (select 1 from public.stageplot_spazi where project_id = P9), 'la lettura non ha creato nessuna riga';
   assert (select revisione from public.stageplot_schede where project_id = P9) = rev0, 'e non ha alzato la revisione';
   assert (public.scheda_aggiorna(P9, 'scaletta', replace(tx, 'Brano Due', 'Brano Due bis'), (select versione from public.stageplot_scheda_sezioni where project_id = P9 and sezione = 'scaletta')) ->> 'ok')::boolean, 'il testo si scrive ancora dopo la lettura';
   select revisione into rev0 from public.stageplot_schede where project_id = P9;
+  vl := (public.sp_leggi_per(ua, P9, 'scaletta') ->> 'versione')::int;   -- la versione di uno spazio non creato è quella del TESTO
+  assert vl = (select z.versione from public.stageplot_scheda_sezioni z where z.project_id = P9 and z.sezione = 'scaletta'), 'versione virtuale = versione del testo';
   -- modifica senza permesso: rifiutata, e lo spazio NON si crea
-  r := public.sp_modifica_per(ua, P9, 'scaletta', '[{"op":"aggiungi","voce":{"titolo":"Nuovo"}}]', 1, 'chiave', null, false);
+  r := public.sp_modifica_per(ua, P9, 'scaletta', '[{"op":"aggiungi","voce":{"titolo":"Nuovo"}}]', vl, 'chiave', null, false);
   assert r ->> 'errore' = 'scrittura_non_permessa', 'senza permesso: ' || r::text;
   assert not exists (select 1 from public.stageplot_spazi where project_id = P9), 'senza permesso non si crea niente';
   assert (select revisione from public.stageplot_schede where project_id = P9) = rev0, 'senza permesso la revisione resta';
   -- forma sbagliata, nessun cambiamento, versione sbagliata: niente spazio
-  r := public.sp_modifica_per(ua, P9, 'scaletta', '[{"op":"mangia"}]', 1, 'app', null, true);
+  r := public.sp_modifica_per(ua, P9, 'scaletta', '[{"op":"mangia"}]', vl, 'app', null, true);
   assert r ->> 'errore' = 'forma_non_valida' and not exists (select 1 from public.stageplot_spazi where project_id = P9), 'forma sbagliata: niente spazio';
-  r := public.sp_modifica_per(ua, P9, 'scaletta', '[{"op":"cambia","id":"s1","campi":{"titolo":"Brano Uno"}}]', 1, 'app', null, true);
+  r := public.sp_modifica_per(ua, P9, 'scaletta', '[{"op":"cambia","id":"s1","campi":{"titolo":"Brano Uno"}}]', vl, 'app', null, true);
   assert (r ->> 'nessun_cambiamento')::boolean and not exists (select 1 from public.stageplot_spazi where project_id = P9), 'nessun cambiamento: niente spazio ' || r::text;
   r := public.sp_modifica_per(ua, P9, 'scaletta', '[{"op":"aggiungi","voce":{"titolo":"Nuovo"}}]', 7, 'app', null, true);
-  assert r ->> 'errore' = 'versione_cambiata' and r ->> 'versione_attuale' = '1' and not exists (select 1 from public.stageplot_spazi where project_id = P9), 'versione sbagliata: niente spazio';
+  assert r ->> 'errore' = 'versione_cambiata' and (r ->> 'versione_attuale')::int = vl and not exists (select 1 from public.stageplot_spazi where project_id = P9), 'versione sbagliata: niente spazio';
   assert (select revisione from public.stageplot_schede where project_id = P9) = rev0, 'le prove respinte non toccano la revisione';
   -- la prima modifica valida lo crea (versione 1 letta senza crearlo)
-  r := public.sp_modifica_per(ua, P9, 'scaletta', '[{"op":"aggiungi","voce":{"titolo":"Nuovo"}}]', 1, 'app', null, true);
-  assert (r ->> 'ok')::boolean and r ->> 'versione' = '2', 'la prima modifica valida crea lo spazio: ' || r::text;
+  -- GARA: letto s1 «Brano Uno», qualcuno riscrive il testo (riordina), poi «togli s1» con la versione letta → conflitto, nessun cambiamento e nessuno spazio
+  assert (public.scheda_aggiorna(P9, 'scaletta', E'| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | Brano Due bis | | |\n| 2 | Brano Uno | | |', (select versione from public.stageplot_scheda_sezioni where project_id = P9 and sezione = 'scaletta')) ->> 'ok')::boolean, 'il testo viene riordinato';
+  r := public.sp_modifica_per(ua, P9, 'scaletta', '[{"op":"togli","id":"s1"}]', vl, 'app', null, true);
+  assert r ->> 'errore' = 'versione_cambiata' and not exists (select 1 from public.stageplot_spazi where project_id = P9), 'gara sul testo: conflitto, niente spazio: ' || r::text;
+  -- il conflitto dà i dati di adesso (oscurati per chi non ha p_tel): un telefono nella nota non esce
+  assert (public.scheda_aggiorna(P9, 'scaletta', E'| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | Brano Due bis | Mara 345 123 4567 | |\n| 2 | Brano Uno | | |', (select versione from public.stageplot_scheda_sezioni where project_id = P9 and sezione = 'scaletta')) ->> 'ok')::boolean, 'testo con un telefono';
+  r := public.sp_modifica_per(ua, P9, 'scaletta', '[{"op":"togli","id":"s1"}]', vl, 'chiave', null, true, false);
+  assert r ->> 'errore' = 'versione_cambiata' and r::text not like '%123 4567%' and r::text like '%•••%', 'conflitto su spazio non creato: telefono oscurato: ' || r::text;
+  r := public.sp_modifica_per(ua, P9, 'scaletta', '[{"op":"togli","id":"s1"}]', vl, 'app', null, true, true);
+  assert r ->> 'errore' = 'versione_cambiata' and r::text like '%123 4567%', 'con i telefoni (app) intero';
+  vl := (public.sp_leggi_per(ua, P9, 'scaletta') ->> 'versione')::int;
+  -- la prima modifica valida lo crea, alla versione letta
+  r := public.sp_modifica_per(ua, P9, 'scaletta', '[{"op":"aggiungi","voce":{"titolo":"Nuovo"}}]', vl, 'app', null, true, true);
+  assert (r ->> 'ok')::boolean and (r ->> 'versione')::int = vl + 1, 'la prima modifica valida crea lo spazio: ' || r::text;
   assert (select count(*) from public.stageplot_spazi where project_id = P9 and spazio = 'scaletta') = 1 and not exists (select 1 from public.stageplot_spazi where project_id = P9 and spazio = 'organico'), 'solo la scaletta, ora';
   -- altro account o Cestino: non trovato, senza creare
   update public.stageplot_projects set deleted_at = now() where id = P9;

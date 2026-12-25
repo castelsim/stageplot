@@ -41,7 +41,7 @@ muta ripristino_testo_id_posizionali "  if v_cur is null then return v_d; end if
 muta ripristino_testo_nuovi_da_uno "greatest(v_ult, public.sp_max_id(v_cur -> v_ch))));" "0));"
 muta troncato_colonne_in_meno "case when p_spazio = 'scaletta' then ' | | | |' else ' | | |' end end" "case when p_spazio = 'scaletta' then ' | |' else ' |' end end"
 muta troncato_riletto_come_momento "    if left(c[1], 10) = '⚠ troncato' then continue; end if;   -- la riga d'avviso dello specchio non è un momento" "    -- (riga d'avviso non saltata)"
-# C8 (0132): le mutazioni sulla migrazione «lettura senza scrivere»
+# C8 (0134): le mutazioni sulla migrazione «lettura senza scrivere»
 FILE=_spazi_lettura_senza_scrivere
 # (queste nove mutano il testo che la 0132 ha ridefinito: nella 0125 non sarebbero più viste)
 muta versione_non_controllata "if v_ver <> p_versione then
@@ -60,6 +60,9 @@ muta c8_creazione_prima_del_permesso "if not public.sch_assicura(p_uid, p_id) th
   if not coalesce(p_puo, false) then" "if not public.sp_assicura(p_uid, p_id, p_spazio) then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;
   if not coalesce(p_puo, false) then"
 muta c8_nessun_cambiamento_crea "if v_creato and v_new = v_dati then raise exception 'nessun cambiamento' using errcode = 'SP002'; end if;" ""
-muta c8_versione_sbagliata_crea "if v_creato and p_versione <> 1 then" "if false then"
+muta c8_versione_sbagliata_crea "if v_creato and p_versione <> v_sv then" "if false then"
 muta c8_organico_non_fissato_dalle_voci "if v_org is null and exists (select 1 from jsonb_array_elements(v_lista) z(val)" "if false and exists (select 1 from jsonb_array_elements(v_lista) z(val)"
+muta c8_gara_testo_riordinato "update public.stageplot_spazi s set versione = v_sv where s.project_id = p_id and s.spazio = p_spazio;" "update public.stageplot_spazi s set versione = 1 where s.project_id = p_id and s.spazio = p_spazio;"
+muta c8_conflitto_virtuale_non_oscurato "'versione_attuale', v_sv, 'dati_attuali', case when coalesce(p_tel, false) then v_dati else public.sp_maschera_json(v_dati) end" "'versione_attuale', v_sv, 'dati_attuali', v_dati"
+muta c8_versione_virtuale_fissa "v_s.versione := coalesce((select z.versione from public.stageplot_scheda_sezioni z where z.project_id = p_id and z.sezione = p_spazio), 1);" "v_s.versione := 1;"
 exit $RESULT

@@ -1,4 +1,4 @@
--- 0132 (25/12/2026; numero PROVVISORIO: il definitivo lo dà l'ordine di merge) — MCP C8: leggere uno spazio non lo crea; il permesso si controlla prima di crearlo.
+-- 0134 (25/12/2026; numero PROVVISORIO: il definitivo lo dà l'ordine di merge) — MCP C8: leggere uno spazio non lo crea; il permesso si controlla prima di crearlo.
 -- Difetto 4 del rapporto della caccia agli errori (analisi/2026-12-25_CACCIA_ERRORI/RAPPORTO_MCP.md): con `spazi` acceso, anche una semplice LETTURA (`sp_leggi_per`) riempiva lo spazio
 -- (`sp_assicura`) e da quel momento il testo della sezione non era più scrivibile (rifiuto dello specchio); `sp_modifica_per` lo creava PRIMA di guardare il permesso di scrittura.
 --
@@ -8,6 +8,11 @@
 --  3. `sp_modifica_per`: prima proprietario, poi PERMESSO (`scrittura_non_permessa` senza creare niente), poi la forma; lo spazio si crea solo qui e solo dentro il blocco che annulla tutto
 --     se la modifica non passa (`forma_non_valida`) o non cambia nulla (`nessun_cambiamento`). Su uno spazio non ancora creato la versione attesa è 1.
 --     Una voce della scaletta che punta a persone (`canta_p`/`parla_p`) fissa anche l'organico (se non c'è ancora) nello stesso blocco: gli id letti con `leggi_organico` diventano quelli veri.
+--
+--  4. Limiti noti. (a) `sch_assicura` può ancora creare la SCHEDA (non lo spazio) su un progetto che non ce l'ha, come ogni lettura dalla 0116: non chiude la scrittura del testo.
+--     (b) `organico_presente` (lettura della scaletta) resta falso finché lo spazio dell'organico non è creato, anche se l'organico è stato letto (letto ≠ creato).
+--     (c) RISCHIO RESIDUO: una voce della scaletta che punta a persone (`canta_p`) fissa l'organico dal testo di quel momento; gli id letti con `leggi_organico` vengono dalla posizione delle righe:
+--     se il testo dell'organico è stato riordinato dopo la lettura, l'id può indicare un'altra persona (la versione dell'organico non viaggia con la scrittura sulla scaletta). Detto nella descrizione di `modifica_spazio`.
 --
 -- RITORNO INDIETRO: rimettere le definizioni di `sp_leggi_per`, `sp_modifica_per` e `sp_assicura` della 0125 (copiarle dal file), poi `drop function public.sp_calcola(uuid, text);`. Nessun dato cambia.
 set lock_timeout = '5s';
@@ -63,7 +68,7 @@ begin
   if not public.sch_assicura(p_uid, p_id) then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;   -- proprietario e Cestino; una LETTURA non crea lo spazio (0132)
   select * into v_s from public.stageplot_spazi s where s.project_id = p_id and s.spazio = p_spazio;
   if not found then   -- lo spazio non c'è ancora: si legge com'è ricavato dal testo della sezione (o dal documento), senza salvarlo; il testo resta scrivibile
-    v_s.project_id := p_id; v_s.spazio := p_spazio; v_s.user_id := p_uid; v_s.dati := public.sp_calcola(p_id, p_spazio); v_s.versione := 1; v_s.aggiornato_da := 'riempimento';
+    v_s.project_id := p_id; v_s.spazio := p_spazio; v_s.user_id := p_uid; v_s.dati := public.sp_calcola(p_id, p_spazio); v_s.versione := coalesce((select z.versione from public.stageplot_scheda_sezioni z where z.project_id = p_id and z.sezione = p_spazio), 1); v_s.aggiornato_da := 'riempimento';   -- versione virtuale = versione del TESTO: se qualcuno lo riscrive, cambia
     v_s.aggiornato_il := coalesce((select z.aggiornato_il from public.stageplot_scheda_sezioni z where z.project_id = p_id and z.sezione = p_spazio), now());
   end if;
   select h.revisione into v_rev from public.stageplot_schede h where h.project_id = p_id;
@@ -94,7 +99,7 @@ create or replace function public.sp_modifica_per(p_uid uuid, p_id uuid, p_spazi
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_ch text := case p_spazio when 'scaletta' then 'voci' else 'persone' end; v_el text := case p_spazio when 'scaletta' then 'voce' else 'persona' end;
-  v_rev integer; v_ver integer; v_dati jsonb; v_lista jsonb; v_new jsonb; v_org jsonb; v_ids text[]; op jsonb; v_op text; el jsonb; v_pos integer; v_tx text; v_nuova integer; v_msg text; r jsonb; v_id text; v_n integer; v_ult integer; v_creato boolean; v_pref text := case p_spazio when 'scaletta' then 's' else 'p' end;
+  v_rev integer; v_ver integer; v_dati jsonb; v_lista jsonb; v_new jsonb; v_org jsonb; v_ids text[]; op jsonb; v_op text; el jsonb; v_pos integer; v_tx text; v_nuova integer; v_msg text; r jsonb; v_id text; v_n integer; v_ult integer; v_creato boolean; v_sv integer; v_pref text := case p_spazio when 'scaletta' then 's' else 'p' end;
 begin
   if not public.sp_attivo() then return jsonb_build_object('ok', false, 'errore', 'spazi_spenti'); end if;
   if p_spazio is null or p_spazio not in ('scaletta', 'organico') then
@@ -107,12 +112,14 @@ begin
     return jsonb_build_object('ok', false, 'errore', 'forma_non_valida', 'elenco', jsonb_build_array('operazioni: da 1 a 50'));
   end if;
   v_creato := not exists (select 1 from public.stageplot_spazi s where s.project_id = p_id and s.spazio = p_spazio);
-  if v_creato and p_versione <> 1 then   -- lo spazio che si legge senza crearlo è alla versione 1
+  v_sv := coalesce((select z.versione from public.stageplot_scheda_sezioni z where z.project_id = p_id and z.sezione = p_spazio), 1);
+  if v_creato and p_versione <> v_sv then   -- lo spazio letto senza crearlo ha la versione del TESTO: se il testo è cambiato dopo la lettura (gli id vengono dalla posizione), conflitto
     v_dati := public.sp_calcola(p_id, p_spazio);
-    return jsonb_build_object('ok', false, 'errore', 'versione_cambiata', 'spazio', p_spazio, 'versione_attuale', 1, 'dati_attuali', case when coalesce(p_tel, false) then v_dati else public.sp_maschera_json(v_dati) end);
+    return jsonb_build_object('ok', false, 'errore', 'versione_cambiata', 'spazio', p_spazio, 'versione_attuale', v_sv, 'dati_attuali', case when coalesce(p_tel, false) then v_dati else public.sp_maschera_json(v_dati) end);
   end if;
   begin   -- ciò che sta qui dentro (anche la creazione dello spazio) si annulla se la modifica non passa o non cambia niente
     if not public.sp_assicura(p_uid, p_id, p_spazio) then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;
+    if v_creato then update public.stageplot_spazi s set versione = v_sv where s.project_id = p_id and s.spazio = p_spazio; end if;   -- lo spazio nasce alla versione letta
     select h.revisione into v_rev from public.stageplot_schede h where h.project_id = p_id for update;
     select s.versione, s.dati, s.ultimo_n into v_ver, v_dati, v_ult from public.stageplot_spazi s where s.project_id = p_id and s.spazio = p_spazio for update;
     if v_ver <> p_versione then
@@ -208,7 +215,7 @@ begin
     get stacked diagnostics v_msg = message_text;
     return jsonb_build_object('ok', false, 'errore', 'forma_non_valida', 'elenco', to_jsonb(string_to_array(v_msg, E'\n')));
   when sqlstate 'SP002' then
-    return jsonb_build_object('ok', true, 'nessun_cambiamento', true, 'versione', 1, 'revisione', (select h.revisione from public.stageplot_schede h where h.project_id = p_id));
+    return jsonb_build_object('ok', true, 'nessun_cambiamento', true, 'versione', v_sv, 'revisione', (select h.revisione from public.stageplot_schede h where h.project_id = p_id));
   end;
   if v_new = v_dati then return jsonb_build_object('ok', true, 'nessun_cambiamento', true, 'versione', v_ver, 'revisione', v_rev); end if;
   update public.stageplot_schede h set revisione = h.revisione + 1 where h.project_id = p_id returning h.revisione into v_rev;

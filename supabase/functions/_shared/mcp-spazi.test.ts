@@ -94,15 +94,15 @@ Deno.test("N8-2: 18 strumenti (17 + modifica_spazio); modifica_spazio ha lo sche
   // deno-lint-ignore no-explicit-any
   assertEquals((m.inputSchema as any).properties.spazio.enum, ["scaletta", "organico"]);
   assertEquals(m.annotations, { title: "Change the setlist or the line-up", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false });
-  assert(m.description.length <= 900, "descrizione corta: " + m.description.length);
+  assert(m.description.length <= 1000, "descrizione corta: " + m.description.length);
   const l = tools.find((t) => t.name === "leggi_scheda")!;
   // deno-lint-ignore no-explicit-any
   assertEquals((l.inputSchema as any).properties.spazio.enum, ["scaletta", "organico"]);
   assertEquals(l.annotations.readOnlyHint, true);
-  // misura (N8-2): la crescita di tools/list rispetto all'interruttore spento (= main) deve restare ≈ 2,6-2,9 KB
+  // misura (N8-2): la crescita di tools/list rispetto all'interruttore spento (= main) deve restare ≈ 2,6-3,3 KB (C8: +0,4 KB di avvertenze sulla lettura senza creazione)
   const spenti = (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), ambiente({ ok: true }, false).deps))).result.tools;
   const crescita = JSON.stringify(tools).length - JSON.stringify(spenti).length;
-  assert(crescita <= 2900, "crescita di tools/list: " + crescita);
+  assert(crescita <= 3300, "crescita di tools/list: " + crescita);
 });
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────── lettura
