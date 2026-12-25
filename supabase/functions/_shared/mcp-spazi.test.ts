@@ -129,7 +129,7 @@ Deno.test("leggi_scheda(spazio: scaletta): chiama la porta degli spazi, testi de
   assertEquals(d.campi.solo_lettura, ["id", "n", "microfoni"]);
   assert(JSON.stringify(d.campi).length <= 1500, "campi compatti: " + JSON.stringify(d.campi).length);
   assertStringIncludes(d.campi.scrivibili.canta_p, "person ids");
-  assert(!("sezioni" in d));
+  assertEquals([d.sezioni, d.dati_utente_progetto], [[], {}], "C1: i due campi obbligatori dello schema a spazi spenti restano nella risposta");
 });
 
 Deno.test("leggi_scheda(spazio: organico) con il token: porta dell'utente, conti, posto, testo estraneo in dati_utente; nessun telefono", async () => {

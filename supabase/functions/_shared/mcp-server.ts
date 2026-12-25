@@ -887,6 +887,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
           ? { brani: numero(r.brani), momenti: numero(r.momenti), max_microfoni: numero(r.max_microfoni), organico_presente: booleano(r.organico_presente), voci: (lista as Record<string, unknown>[]).slice(0, 200).map(voceLetta) }
           : { conti, persone: (lista as Record<string, unknown>[]).slice(0, 300).map(personaLetta) }),
         campi: campiDi(spazio),
+        // C1: i due campi obbligatori dello schema a spazi spenti restano nella risposta (i client ne tengono lo schema in memoria)
+        dati_utente_progetto: {}, sezioni: [],
       }));
     }
     const sz = sezione == null ? null : sezioneCanonica(sezione);
