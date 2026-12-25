@@ -151,3 +151,17 @@ run("tetto di 5 eventi e `altri`; ordine per data e ora", async () => {
   assert.equal(r.d.altri, 2);
   assert.deepEqual(r.d.eventi.map((e) => e.ora), ["09:00", "10:00", "11:00", "12:00", "13:00"]);
 });
+
+run("peso 2: una chiamata con la chiave pesa 2 nella quota (`mcp_uso.n` +2), una con il token pesa 2 in `mcp_uso_utente`", async () => {
+  const { a, k, t } = await conTutto("l9peso");
+  const conta = async (sql) => Number((await psql(sql)).out.trim() || 0);
+  const nChiave = () => conta(`select coalesce(sum(n), 0) from public.mcp_uso where chiave_id in (select id from public.mcp_chiavi where user_id = '${a.uid}');`);
+  const nToken = () => conta(`select coalesce(sum(n), 0) from public.mcp_uso_utente where user_id = '${a.uid}';`);
+  const c0 = await nChiave(), u0 = await nToken();
+  assert.equal((await via.chiave(k)()).d.ok, true);
+  const c1 = await nChiave();
+  assert.equal(c1 - c0, 2, "con la chiave: +2");
+  assert.equal((await via.token(t)()).d.ok, true);
+  assert.equal((await nToken()) - u0, 2, "con il token: +2");
+  assert.equal(await nChiave(), c1, "il token non tocca la quota della chiave");
+});

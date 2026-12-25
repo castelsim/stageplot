@@ -79,10 +79,10 @@ export const SOGLIE = {
 };
 /** i punti che vivono nelle comunicazioni (posta, messaggi, produzione): il server non li vede */
 export const NON_CONTROLLABILI = ["P9", "P14", "P19"];
-/** tipi del palco che vogliono corrente (P16) */
-export /** la riga «Concerto» delle convocazioni: la cosa si chiama proprio così («Concerto», «Il concerto»); «Fine concerto», «Prova del concerto» o «Brindisi dopo il concerto» sono altre righe */
+/** la riga «Concerto» delle convocazioni: la cosa si chiama proprio così («Concerto», «Il concerto»); «Fine concerto», «Prova del concerto» o «Brindisi dopo il concerto» sono altre righe */
 const LA_RIGA_CONCERTO = /^(il )?concerto\b/;
-const TIPI_ELETTRICI = new Set(["tastiera", "stagepiano", "doppiatastiera", "comboamp", "stack", "bassamp", "edrums", "spdsx", "controllermidi", "organoconsole", "schermo", "proiettore", "mixhub", "hearback"]);
+/** tipi del palco che vogliono corrente (P16) */
+export const TIPI_ELETTRICI = new Set(["tastiera", "stagepiano", "doppiatastiera", "comboamp", "stack", "bassamp", "edrums", "spdsx", "controllermidi", "organoconsole", "schermo", "proiettore", "mixhub", "hearback"]);
 /** parole che nella colonna Chi indicano un GRUPPO di musicisti (P2) */
 const GRUPPO = /orchestr|\bband\b|\barchi\b|fiati|percussion|\bcoro\b|music|cantant|ensemble|ottoni|legni|strumentist|solist|vocalist|corist/;
 /** righe di convocazione che NON sono una convocazione di gruppo */
@@ -175,7 +175,7 @@ export type DatiEvento = {
   dal_luogo?: { data?: string; sezione?: string; estratto?: string }[];
 };
 export type Prova = { sezione: string; dati_utente: { riga: string } };
-export type Parte = { campo?: string; esito: Esito; priorita?: "bassa"; motivo?: string; prova?: Prova; scadenza?: string; conteggi?: Record<string, number>; righe?: number };
+export type Parte = { campo?: string; dati_utente?: { nome: string }; esito: Esito; priorita?: "bassa"; motivo?: string; prova?: Prova; scadenza?: string; conteggi?: Record<string, number>; righe?: number };
 export type Punto = {
   p: string; nome: string; esito: Esito; urgenza: Urgenza; parti: Parte[]; motivo?: string; rischio?: boolean; nota?: string; perche?: string;
   domanda?: { a: Ruolo; testo: string };
@@ -260,7 +260,7 @@ const VALUTA: Record<string, (c: Ctx) => Valutazione> = {
     const parti = righe.map((r): Parte => {
       c.consumate.add(r);
       const dice = /leggio|arriv/.test(r.piega);
-      const p: Parte = { campo: nomeCella(r, 2), esito: !dice ? "manca" : r.stato === "aperta" ? "da_chiarire" : "ok", prova: prova(r) };
+      const p: Parte = { campo: "Gruppo", dati_utente: { nome: nomeCella(r, 2) }, esito: !dice ? "manca" : r.stato === "aperta" ? "da_chiarire" : "ok", prova: prova(r) };
       const sc = p.esito === "da_chiarire" ? scadenzaDi(r.piega, c.dataEv ?? c.oggi) : undefined;
       if (sc) p.scadenza = sc;
       return p;
@@ -308,11 +308,12 @@ const VALUTA: Record<string, (c: Ctx) => Valutazione> = {
     const musicisti = org.filter((r) => !/diretto|maestro/.test(piega(r.celle![0] ?? "")) && !/^[—–-]$/.test((r.celle![1] ?? "").trim()));
     const parti: Parte[] = [];
     if (!org.length) return { esito: "manca", parti: [{ campo: "Organico", esito: "manca" }] };
-    for (const r of org) if (r.stato === "aperta") parti.push(parteDa(c, r, nomeCella(r, 0)));
+    for (const r of org) if (r.stato === "aperta") { const p = parteDa(c, r, "Organico"); p.dati_utente = { nome: nomeCella(r, 0) }; parti.push(p); }
     if (c.palco && c.palco.musicisti > 0 && musicisti.length !== c.palco.musicisti) {
       parti.push({ campo: "Organico e palco", esito: "da_chiarire", conteggi: { organico: musicisti.length, palco: c.palco.musicisti } });
     }
     for (const r of c.righe.info ?? []) {
+      if (/capienza|\bposti\b|pubblico|spettator|platea|\bsala\b/.test(r.piega)) continue;   // «Capienza: 400 persone» non è l'organico
       const m = /(\d+(?:\s*\+\s*\d+)*)\s*(?:musicist|element|person|total)/.exec(r.piega);
       if (!m) continue;
       const somma = m[1].split("+").reduce((s, x) => s + Number(x), 0);
@@ -345,7 +346,8 @@ const VALUTA: Record<string, (c: Ctx) => Valutazione> = {
       if (LA_RIGA_CONCERTO.test(piega(r.celle[1] ?? "")) && ev.ora && /^\d{1,2}[:.]\d{2}/.test(oraCella) && !r.sciolta && r.stato !== "aperta") {
         const h = /^(\d{1,2})[:.](\d{2})/.exec(oraCella)!;
         const hh = `${h[1].padStart(2, "0")}:${h[2]}`;
-        if (hh !== ev.ora && r.stato !== "chiusa") { c.consumate.add(r); parti.push({ campo: "Ora concerto", esito: "da_chiarire", prova: prova(r), motivo: "ora_diversa" }); }
+        if (hh !== ev.ora) {   // anche una riga CHIUSA con un'ora diversa è una fonte discordante (salvo la discordanza sciolta, già esclusa sopra)
+           c.consumate.add(r); parti.push({ campo: "Ora concerto", esito: "da_chiarire", prova: prova(r), motivo: "ora_diversa" }); }
         continue;
       }
       if (r.stato === "aperta" && (/discord|oppure/.test(r.piega) || LA_RIGA_CONCERTO.test(piega(r.celle[1] ?? "")))) {
@@ -366,7 +368,11 @@ const VALUTA: Record<string, (c: Ctx) => Valutazione> = {
     const mix = (c.righe.mixerini ?? []).some((r) => !/nessun/.test(r.piega));
     if (!elettrico && !mix) return { esito: "n_a", parti: [], perche: "no electric instruments, video or personal mixers on the stage plot or in Mixerini" };
     const righe = conParole(c.righe.logistica ?? [], PUNTI.find((p) => p.id === "P16")!.parole);
-    return da([campo(c, "Corrente", righe, "da_chiarire")]);
+    const v = da([campo(c, "Corrente", righe, "da_chiarire")]);
+    // concerto acustico con la sola tastiera disegnata: può essere un pianoforte vero → punto da confermare, non una mancanza
+    const acustico = !mix && tuttaSez(c, ["info", "mixerini"]).some((r) => /acustic|nessuna amplificazione/.test(r.piega));
+    if (acustico && v.esito !== "ok") v.nota = "Acoustic concert: confirm whether the keyboard on the plan is electric (needs power) or an acoustic piano (then nothing is missing).";
+    return v;
   },
   // P18 · fine, smontaggio, chi riporta
   P18(c) {
@@ -397,7 +403,7 @@ const VALUTA: Record<string, (c: Ctx) => Valutazione> = {
       const nota = r.celle![3] ?? "";
       const dellaVoce = /vocalist|\bchi sono\b|\bchi canta|cantant|\bnon più in organico/.test(piega(nota));
       const aperta = statoRiga(r.celle![1] ?? "").stato === "aperta" || (!dellaVoce && statoRiga(nota).stato === "aperta");
-      if (aperta) { c.consumate.add(r); const p = parteDa(c, { ...r, stato: "aperta" }, "N° " + nomeCella(r, 0)); parti.push(p); }
+      if (aperta) { c.consumate.add(r); const p = parteDa(c, { ...r, stato: "aperta" }, "N°"); p.dati_utente = { nome: nomeCella(r, 0) }; parti.push(p); }
     }
     return parti.length ? da(parti) : { esito: "ok", parti: [] };
   },
