@@ -62,6 +62,7 @@ right-sized per la realtà del progetto, non un framework enterprise. Leggilo pr
    stageplot.it (es. `curl https://stageplot.it/app.js | grep <funzione nuova>`). Si dice «fatto» solo dopo.
 7. Edge Function toccate (anche solo un modulo in `_shared/`): ridistribuire tutte quelle che lo importano
    con `supabase functions deploy <nome> --project-ref vsodplqkuvnsdiikvmjb --use-api`.
+   Il Worker `mcp.stageplot.it` ha il sorgente in `workers/mcp-proxy/` (CI `worker-mcp-proxy.yml`, solo controlli); il suo deploy (`npx wrangler deploy` da quella cartella) lo fa la regia.
 8. Fine sessione: una sezione nuova **in cima** al diario tecnico `../note/handoff_codice.md`. Mai un `handoff.md`
    dentro il repo: è in `.gitignore`.
 
