@@ -41,6 +41,7 @@ html.veste-tavola body{
 html.veste-tavola body.dark{
   --accent:#eef1f6;--accent-strong:#eef1f6;--accent-bright:#eef1f6;--accent-deep:#fff;--accent-tint:#252d39;--accent-soft:#465265;
   --accent-fill:#eef1f6;--accent-ink:#eef1f6;--accent-rgb:238,241,246;--accent-bright-rgb:238,241,246;
+  --accent-chiaro:#252d39;--accent-tint-chiaro:#252d39;--accent-tint-menta:#252d39;
   --accent-night:#eef1f6;--accent-night-rgb:238,241,246;--accent-night-ink:#eef1f6;--accent-night-bg:#252d39;--accent-night-bg-2:#252d39;
   --accent-night-soft:#adb7c6;--accent-night-soft-2:#adb7c6;
   --text-on-accent:#17233d;
@@ -57,6 +58,9 @@ html.veste-tavola body.dark{
 }
 /* dove il bianco sta su un fondo scuro o rosso, non sull'accento (che in scuro è chiaro) */
 html.veste-tavola body.dark .btn.danger-solid{color:#fff}
+html.veste-tavola body.dark .pd-src.extra{background:var(--surface-raised)}
+/* interruttori accesi: la pista è quasi bianca, il pomello diventa d'inchiostro */
+html.veste-tavola body.dark :is(input[type="checkbox"]:checked,#mActions .mrow[aria-checked="true"] .mswitch,.agsw[aria-checked="true"] .agsw-i)::after{background:#17233d}
 
 /* ===== CARATTERE: cifre a larghezza fissa dove si conta e si misura, peso 500 o più, mai sotto 12 px ===== */
 html.veste-tavola body :is(#catalog .count,#catalog .cat-head .count,#catalog .sub-head .count,.cnt-v,.comp-dim,.mpk-dim,#mStageSum,.cl-count,.clsec-head .cl-count,header select,.hdr-evchip,.px-n){
@@ -94,16 +98,14 @@ html.veste-tavola body #svg .veste-evid+.lbl{stroke:none;fill:#17233d}
 
 /* ===== INTESTAZIONE A CELLE (computer e tablet): etichetta piccola sopra ogni gruppo ===== */
 @media (min-width:881px){
-  html.veste-tavola body header{position:relative;border-bottom:1.5px solid var(--text);gap:0;padding-left:16px}
+  /* 14 px sopra: tutti i comandi scendono insieme, sulla stessa riga, e lasciano posto alle etichette */
+  html.veste-tavola body header{position:relative;border-bottom:1.5px solid var(--text);gap:8px;padding:14px 14px 0 16px}
   html.veste-tavola body header .tbdiv{display:none}
-  html.veste-tavola body header>.brand{margin-right:16px}
+  html.veste-tavola body header>.brand{margin:0 8px 0 0}
   html.veste-tavola body header .veste-cella{position:absolute;top:0;bottom:0;border-left:1px solid var(--border);pointer-events:none}
-  html.veste-tavola body header .veste-cella b{position:absolute;left:8px;top:4px;font-size:11px;line-height:12px;font-weight:500;color:var(--text-2);white-space:nowrap}
-  html.veste-tavola body header .veste-giu{position:relative;top:7px}
-  html.veste-tavola body header .veste-inizio{margin-left:8px}
-  html.veste-tavola body header :is(#titolo,#evChip,#bScheda,.tl-vis,#variantBar .hv-tab,.snapwrap){background:transparent;border-color:transparent;box-shadow:none}
+  html.veste-tavola body header .veste-cella b{position:absolute;top:3px;font-size:11px;line-height:12px;font-weight:500;color:var(--text-2);white-space:nowrap}
+  html.veste-tavola body header :is(#titolo,#evChip,#bScheda,#bFit,#variantBar .hv-tab,.snapwrap,.snapwrap select){background:transparent;border-color:transparent;box-shadow:none}
   html.veste-tavola body header #titolo:is(:hover,:focus){border-color:var(--border)}
-  html.veste-tavola body header .snapwrap{padding-left:8px;padding-right:8px}
 }
 
 /* ===== ISOLAMENTO: valori di oggi (scritto da build.mjs) ===== */

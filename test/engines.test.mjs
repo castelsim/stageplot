@@ -56423,7 +56423,7 @@ t("Tavola L3b · SVG, PDF, PNG e anteprima del foglio riprendono i colori e il c
   for (const i of appoggi) ok(righe.slice(i - 4, i).join("\n").includes('setAttribute("data-foglio"'), "appoggio segnato data-foglio, riga " + (i + 1));
   const app = readFileSync(join(root, "app/index.html"), "utf8");
   const a = app.indexOf('<style id="vesteTavola">'), veste = app.slice(a, app.indexOf("</style>", a));
-  const isola = (veste.match(/html\.veste-tavola body :is\(\[data-foglio\],\.pdf-sheet-svg\)\{([^}]*)\}/) || [])[1] || "";
+  const isola = (veste.match(/html\.veste-tavola body :is\(\[data-foglio\],\.pdf-sheet-svg,\.pdf-list-sheet\)\{([^}]*)\}/) || [])[1] || "";
   const css = stylesCss.replace(/\/\*[\s\S]*?\*\//g, ""), radice = css.slice(css.indexOf(":root{"), css.indexOf("}", css.indexOf(":root{")));
   const vesteSrc = readFileSync(join(root, "src/veste-tavola.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   const cambiati = [...new Set([...vesteSrc.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]))];

@@ -73,7 +73,7 @@ function piantaPubblica() {
 }
 
 /* VESTE «TAVOLA»: i token che la veste cambia si ridanno al valore di oggi dove non deve arrivare.
-   - data-foglio e anteprima del foglio (.pdf-sheet-svg): SVG, PDF e PNG leggono gli stili calcolati, che erediterebbero la veste;
+   - data-foglio e anteprime del foglio (.pdf-sheet-svg, .pdf-list-sheet = le liste su carta): SVG, PDF e PNG leggono gli stili calcolati, che erediterebbero la veste;
    - il disegno a schermo (#svg): resta com'è, tranne ciò che è comando dell'editor (accento, selezione, fondo attorno al foglio).
    I valori si leggono da src/styles.css (:root e body.dark): mai una seconda copia scritta a mano. */
 const VESTE_DISEGNO_SEGUE = /^--(accent(?!-night)|select|focus-ring|guide|canvas-bg)/;
@@ -91,7 +91,7 @@ export function isolaVeste(veste, stili) {
   const regola = (sel, nomi, valori) => sel + "{" + nomi.map((n) => n + ":" + valori(n)).join(";") + ";font-family:var(--font-ui);color:var(--text)}";
   const diScuro = (n) => scuro.has(n) ? scuro.get(n) : chiaro.get(n);
   const disegno = cambiati.filter((n) => !VESTE_DISEGNO_SEGUE.test(n));
-  const fogli = ":is([data-foglio],.pdf-sheet-svg)";
+  const fogli = ":is([data-foglio],.pdf-sheet-svg,.pdf-list-sheet)";
   const isola = [
     regola("html.veste-tavola body " + fogli, cambiati, (n) => chiaro.get(n)),
     regola("html.veste-tavola body.dark " + fogli, cambiati, diScuro),
