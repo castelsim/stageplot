@@ -54584,6 +54584,45 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       A.schedaVoceSalva(); eq(b.sez("logistica").testo, "Scarico: 15:00"); eq(salvaCalls(b).length, 1);
     } finally { b.fine(); }
   });
+  const PASSA = OGGI3.split("\n");
+  const eliminaScarico = (cambia) => {
+    const b = conPiano(); try {
+      b.sez("convocazioni").testo = OGGI3; A.schedaApri(); A.schedaVoceApri("giornata", "convocazioni", 3); A.schedaVoceElimina();
+      const dopo = b.sez("convocazioni").testo.split("\n"), nuovo = cambia(dopo);
+      if (nuovo.join("\n") !== dopo.join("\n")) { b.sez("convocazioni").testo = nuovo.join("\n"); b.sez("convocazioni").versione = 9; A.schedaLeggi(); }
+      A.schedaVoceRipristina(); return b.sez("convocazioni").testo;
+    } finally { b.fine(); }
+  };
+  const giorni = (t) => A.pianoGiornata(t).map((r) => r.giorno + " " + r.ora + " " + r.cosa);
+  t("PDP2 rilettura 2 · B1 · «Annulla» con una riga inserita tra le due: nessuna riga non toccata cambia giorno", () => {
+    const t2 = eliminaScarico((d) => d.slice(0, 3).concat("| 30/12 18:00 | Cena | | | |", d.slice(3)));
+    eq(giorni(t2), ["30/12 15:00 Arrivo", "30/12 18:00 Cena", "31/12 09:00 Scarico", "31/12 16:00 Prove", "31/12 21:00 Concerto"]);
+    ok(t2.includes(PASSA[4]), "«Prove» torna com'era: " + t2);
+  });
+  t("PDP2 rilettura 2 · B1 · «Annulla» con una gemella della riga passata: si riprende quella giusta", () => {
+    const gemella = "| 31/12 16:00 | Prove | | | |";
+    const t2 = eliminaScarico((d) => d.slice(0, 2).concat(gemella, d.slice(2)));
+    eq(giorni(t2).filter((x) => x.startsWith("30/12")), ["30/12 15:00 Arrivo"], t2);
+    ok(A.pianoGiornata(t2).every((r) => r.cosa === "Arrivo" || r.giorno === "31/12"), t2);
+    /* se la riga passata è stata cambiata da altri, il giorno resta scritto lì */
+    const t3 = eliminaScarico((d) => d.map((r) => r.replace("31/12 16:00 | Prove", "31/12 16:30 | Prove")));
+    ok(t3.includes("| 31/12 16:30 | Prove |"), t3); eq(giorni(t3).filter((x) => x.startsWith("30/12")), ["30/12 15:00 Arrivo"], t3);
+  });
+  t("PDP2 rilettura 2 · il giorno non si passa a una cella che ha già una data, ovunque sia", () => {
+    const x = A.pianoRigaElimina("convocazioni", "| 30/12 9:00 | A | | | |\n| gio 31/12 16:00 | B | | | |", 0, "| 30/12 9:00 | A | | | |");
+    eq(x.testo, "| gio 31/12 16:00 | B | | | |"); ok(!x.passata);
+  });
+  t("PDP2 rilettura 2 · am e pm anche nella cella Ora", () => {
+    const o = (x) => { const r = A.pianoOra(x); return r.giorno + "/" + r.ora + "/" + r.fine; };
+    eq(o("4:30 pm"), "/16:30/"); eq(o("4pm"), "/16:00/"); eq(o("31/12 4-6 pm"), "31/12/16:00/18:00"); eq(o("12:00 a.m."), "/00:00/"); eq(o("16:00"), "/16:00/");
+  });
+  t("PDP2 rilettura 2 · riga senza etichetta passata sotto un'altra voce: persa, non si scrive", () => {
+    const b = conPiano(); try {
+      b.sez("logistica").testo = "Parcheggio:\n- piazza"; A.schedaApri(); A.schedaVoceApri("luogo", "logistica", 1); A.schedaVoceCampo("testo", "via Roma");
+      b.sez("logistica").testo = "Parcheggio:\nCamerini:\n- piazza"; b.sez("logistica").versione = 6;
+      A.schedaVoceSalva(); A.schedaVoceSalva(); eq(b.sez("logistica").testo, "Parcheggio:\nCamerini:\n- piazza");
+    } finally { b.fine(); }
+  });
   t("PDP2 rilettura 6 · am e pm si convertono; l'ora letta si vede nell'anteprima", () => {
     const o = (x) => { const r = A.pianoSmista(x); return [r.sez, r.ora || "", r.cosa || ""].join("/"); };
     eq(o("4:30 pm rehearsal"), "convocazioni/16:30/rehearsal"); eq(o("4pm rehearsal"), "convocazioni/16:00/rehearsal"); eq(o("9.30 a.m. call"), "convocazioni/09:30/call");

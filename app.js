@@ -6456,8 +6456,10 @@ function pianoOra(cella){
   var r={giorno:"", ora:"", fine:"", quando:""}, t=String(cella||"").trim();
   var g=/^(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?\s*/.exec(t);
   if(g){ r.giorno=pianoDue(+g[1])+"/"+pianoDue(+g[2]); t=t.slice(g[0].length); }
+  var ap=/\d\s*[ap]\.?m(?![a-zà-ÿ])/i.test(t) && pianoInizio(t);   /* «4:30 pm», «4-6 pm» */
   var o=/(\d{1,2})[:.](\d{2})(?:\s*[-–]\s*(\d{1,2})[:.](\d{2}))?/.exec(t);
-  if(o && pianoStato("", t)==="chiaro"){ r.ora=pianoDue(+o[1])+":"+o[2]; if(o[3]) r.fine=pianoDue(+o[3])+":"+o[4]; }
+  if(ap){ r.ora=ap.ora; r.fine=ap.fine; }
+  else if(o && pianoStato("", t)==="chiaro"){ r.ora=pianoDue(+o[1])+":"+o[2]; if(o[3]) r.fine=pianoDue(+o[3])+":"+o[4]; }
   else if(o){ r.ora=pianoDue(+o[1])+":"+o[2]; }
   else if(!/^[—–-]?$/.test(t) && pianoStato(t)==="chiaro") r.quando=t;
   return r;
@@ -6672,7 +6674,7 @@ function pianoRigaElimina(sez, testo, idx, riga){
   var righe=r.testo.split("\n"), i=String(testo).split("\n")[idx]===riga ? idx : String(testo).split("\n").indexOf(riga);
   while(i<righe.length && !righe[i].trim()) i++;
   var sotto=i<righe.length && schedaCelle(righe[i]);
-  if(!sotto || PIANO_RE_GIORNO.test(sotto[col.ora]||"")) return r;
+  if(!sotto || /\d{1,2}\/\d{1,2}/.test(sotto[col.ora]||"")) return r;   /* ha già una data, ovunque sia */
   var c=pianoCampi(sez, righe[i], col), nuovi=Object.assign({}, c.campi); nuovi.ora=(giorno[0].trim()+" "+nuovi.ora).trim();
   var con=pianoRigaModifica(righe[i], c, nuovi);
   r.passata={prima:righe[i], dopo:con}; righe[i]=con; r.testo=righe.join("\n");
@@ -6687,9 +6689,11 @@ function pianoRigaInserisci(testo, idx, riga, anc, passata){
   if(anc && netto(testo)!==netto(anc.senza)){
     var una=function(x){ if(x===null) return -1; var k=righe.indexOf(x); return k>=0 && righe.indexOf(x,k+1)<0 ? k : -1; };
     var p=una(anc.prima), d=una(anc.dopo);
-    i=p>=0 ? p+1 : d>=0 ? d : righe.length;
+    /* se il giorno era passato alla riga sotto, è lei la vicina che conta: la riga torna subito sopra */
+    i=passata && d>=0 ? d : p>=0 ? p+1 : d>=0 ? d : righe.length;
   }
-  if(passata){ var k=righe.indexOf(passata.dopo); if(k>=0) righe[k]=passata.prima; }
+  /* il giorno si riprende solo dalla riga che sta proprio sotto: altrimenti resta scritto */
+  if(passata){ var k=i; while(k<righe.length && !righe[k].trim()) k++; if(righe[k]===passata.dopo) righe[k]=passata.prima; }
   righe.splice(i,0,riga);
   return righe.join("\n");
 }
@@ -6925,7 +6929,10 @@ function schedaVoceRitrova(){
   var testo=schedaTestoSez(e.sez); if(testo===e.base) return;
   var righe=testo.split("\n"), i=righe.indexOf(e.riga);
   var gemelle=e.base.split("\n").filter(function(r){ return r===e.riga; }).length>1;
-  if(gemelle || i<0 || righe.indexOf(e.riga,i+1)>=0){ e.persa=true; e.n=-1; e.msg=schedaNo("sparita"); return; }
+  /* senza «Etichetta:» la riga vale per la voce che ha sopra: deve essere ancora quella */
+  var prima=e.base.split("\n"), sopra=function(l,k){ for(k--;k>=0;k--) if(l[k].trim()) return l[k]; return null; };
+  var spostata=e.tipo==="etic" && !e.campi0.etichetta && i>=0 && sopra(righe,i)!==sopra(prima, prima.indexOf(e.riga));
+  if(gemelle || i<0 || spostata || righe.indexOf(e.riga,i+1)>=0){ e.persa=true; e.n=-1; e.msg=schedaNo("sparita"); return; }
   e.base=testo; e.idx=i; e.n=righe.slice(0,i).filter(function(r){ return r.trim(); }).length;
 }
 function schedaVoceChiudi(){ var s=SC; if(!s) return; s.ed=null; s.chiedi=null; schedaDisegna(); }
