@@ -56742,5 +56742,11 @@ t("piedi, finestre «Crea palco» e «Adatta»: confermare le misure proposte no
   ok(/function docEsteroSincronizza\(\)\{[\s\S]{0,2500}renderStagePanel\(\)/.test(appjs), "il riquadro «Palco» si ridisegna quando cambia l'unità");
 });
 
+t("zona sotto una pedana: la copia del contorno segue la zona mentre la si trascina, la si ruota o se ne sposta un vertice", () => {
+  ok(/function syncItemLbl\(it\)\{\s*miczoneSopraSync\(it\);/.test(appjs), "trascina e ruota");
+  ok(/function redrawItemNode\(it\)\{[\s\S]{0,200}miczoneSopraSync\(it\);/.test(appjs), "vertici e microfono");
+  ok(/function miczoneSopraSync\(it\)\{[\s\S]{0,200}it\.type!=="miczone" && !isRiser\(it\)[\s\S]{0,200}layerShown\("miczone"\)/.test(appjs), "solo per zone e pedane, solo col livello acceso");
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
