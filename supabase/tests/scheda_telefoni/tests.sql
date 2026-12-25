@@ -1,0 +1,137 @@
+-- Prove di sic_14 (0138). Dati INVENTATI: numeri e nomi finti. Prima di questo file il banco ha caricato casi.sql (tabella `casi`) e la vecchia sch_maschera come `sch_maschera_main`.
+insert into auth.users (id) values ('00000000-0000-0000-0000-00000000000a');
+insert into public.stageplot_projects (id, user_id, title, data) values
+ ('20000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-00000000000a','Scheda prova', '{}'),
+ ('20000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-00000000000a','Spazi prova', '{}');
+create or replace function pg_temp.come(u text) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claim.sub', u, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', u)::text, true);
+end $$;
+
+-- ═══ 1. TEST D'ORO DEI TELEFONI (difetto 9): per ogni forma, l'uscita di main e quella nuova
+do $t$
+declare c record; vm text; vn text; q integer := 0; dm text; dn text; k integer; j integer;
+  -- uscite attese della versione NUOVA per le forme a numero singolo
+  att jsonb := jsonb_build_object(
+    '3331234567', '••• 4567', '+39 345 1234567', '••• 4567', '+39 345.123.4567', '••• 4567', '0422.123456', '••• 3456', '0422 123456', '••• 3456', '0422/123456', '••• 3456',
+    '345-123-4567', '••• 4567', E'345‑123‑4567', '••• 4567', E'345–123–4567', '••• 4567', E'345−123−4567', '••• 4567', E'345‐123‐4567', '••• 4567',
+    '345.123.4567', '••• 4567', '+39 (0422) 12 34 56', '••• 3456', '0039 345 1234567', '••• 4567', 'Tel: 345.123.4567, ore 10.15', 'Tel: ••• 4567, ore 10.15',
+    'Referente 0422-123456 (ufficio) 18.30-20.00', 'Referente ••• 3456 (ufficio) 18.30-20.00', '0422.123456 78', '••• 5678', E'0422 123\u2011456', '••• 3456', '345.123.4567 89', '••• 4567 89');
+begin
+  for c in select * from casi order by n loop
+    vm := public.sch_maschera_main(c.t); vn := public.sch_maschera(c.t);
+    -- 1) mai un numero più visibile di prima: le cifre che restano non aumentano
+    assert char_length(regexp_replace(vn, '[^0-9]', '', 'g')) <= char_length(regexp_replace(vm, '[^0-9]', '', 'g')), 'più cifre visibili di main: ' || c.t || ' → ' || vn || ' (main ' || vm || ')';
+    -- 1b) QUALI cifre restano: quelle di adesso sono una sottosequenza di quelle che main lasciava in chiaro (nessuna cifra prima nascosta torna visibile)
+    dm := regexp_replace(vm, '[^0-9]', '', 'g'); dn := regexp_replace(vn, '[^0-9]', '', 'g'); j := 1;
+    for k in 1 .. char_length(dn) loop
+      while j <= char_length(dm) and substr(dm, j, 1) <> substr(dn, k, 1) loop j := j + 1; end loop;
+      assert j <= char_length(dm), 'cifra visibile che main nascondeva: ' || c.t || ' → ' || vn || ' (main ' || vm || ')';
+      j := j + 1;
+    end loop;
+    if c.tipo = 'no' then   -- non sono telefoni: invariati (e main li lasciava invariati)
+      assert vn = c.t and vm = c.t, 'non telefono cambiato: ' || c.t || ' → ' || vn || ' (main ' || vm || ')';
+    elsif c.tipo = 'uguale' then   -- forme che main già oscurava (o lasciava): identiche
+      assert vn = vm, 'forma di main cambiata: ' || c.t || ' → ' || vn || ' (main ' || vm || ')';
+    else
+      assert vn !~ '[0-9]{5,}' and vn !~ '[0-9]{3}[.\-‐‑–−][0-9]{3}', 'telefono ancora leggibile: ' || c.t || ' → ' || vn;
+      if att ? c.t then assert vn = att ->> c.t, 'uscita attesa: ' || c.t || ' → ' || vn || ' (atteso ' || (att ->> c.t) || ')'; end if;
+      q := q + 1;
+    end if;
+  end loop;
+  assert q >= 15, 'casi telefono provati: ' || q;
+  -- i casi di difetto 9 (main li lasciava leggibili) ora sono oscurati
+  assert public.sch_maschera_main('345.123.4567') = '345.123.4567' and public.sch_maschera('345.123.4567') = '••• 4567', 'difetto 9: punti';
+  assert public.sch_maschera_main(E'345‑123‑4567') like '%345%' and public.sch_maschera(E'345‑123‑4567') = '••• 4567', 'difetto 9: trattino unicode';
+  -- idempotente: oscurare un testo già oscurato non cambia niente
+  assert public.sch_maschera(public.sch_maschera('Tel 345.123.4567 / 0422-123456')) = public.sch_maschera('Tel 345.123.4567 / 0422-123456'), 'idempotente';
+  -- le funzioni che la usano
+  assert public.sp_ha_contatti('chiama 345.123.4567') and not public.sp_ha_contatti('ore 10.15 · 18.30-20.00'), 'sp_ha_contatti';
+  assert public.sp_senza_contatti('345-123-4567') = '••• 4567', 'sp_senza_contatti';
+end $t$;
+
+-- ═══ 2. difetto 8: una nota con «Data:/Ora:/Luogo:» a capo non cambia i dati dell'evento
+do $t$
+declare ua uuid := '00000000-0000-0000-0000-00000000000a'; P uuid := '20000000-0000-0000-0000-000000000001'; r jsonb; tx text; v integer;
+begin
+  perform pg_temp.come(ua::text);
+  r := public.sch_leggi_per(ua, P, 'info', true);
+  assert (r ->> 'ok')::boolean, 'lettura: ' || r::text;
+  r := public.sch_nota_per(ua, P, E'riga uno\nData: 31/12/2030\nOra: 03:33\nLuogo: Posto Falso', 'info', 'chiave', null, true);
+  assert (r ->> 'ok')::boolean, 'nota: ' || r::text;
+  select z.testo into tx from public.stageplot_scheda_sezioni z where z.project_id = P and z.sezione = 'info';
+  assert tx like '%' || E'\n  › Data: 31/12/2030%', 'le righe di continuazione portano il segno: ' || tx;
+  assert public.ev_data_scheda(tx) is null, 'la data falsa NON passa: ' || coalesce(public.ev_data_scheda(tx)::text, '');
+  assert public.ev_ora_scheda(tx) is null, 'l''ora falsa NON passa';
+  assert (regexp_match(tx, '^[ \t]*Luogo[ \t]*:[ \t]*(.+?)[ \t]*$', 'ni'))[1] is null, 'il luogo falso NON passa';
+  -- controllo positivo: la scrittura vera (permesso «scrittura») sulla riga «Data:» funziona come prima
+  select z.versione into v from public.stageplot_scheda_sezioni z where z.project_id = P and z.sezione = 'info';
+  r := public.sch_aggiorna_per(ua, P, 'info', E'Data: 05/05/2030\nOra: 20:45\nLuogo: Sala Prova', v, 'chiave', null, true);
+  assert (r ->> 'ok')::boolean, 'aggiorna: ' || r::text;
+  select z.testo into tx from public.stageplot_scheda_sezioni z where z.project_id = P and z.sezione = 'info';
+  assert public.ev_data_scheda(tx) = date '2030-05-05', 'la data vera passa: ' || coalesce(public.ev_data_scheda(tx)::text, 'null');
+  assert public.ev_ora_scheda(tx) is not null, 'l''ora vera passa';
+  -- una nota a una riga: invariata nella forma
+  r := public.sch_nota_per(ua, P, 'una riga sola', 'note', 'chiave', null, true);
+  select z.testo into tx from public.stageplot_scheda_sezioni z where z.project_id = P and z.sezione = 'note';
+  assert tx ~ '^- [0-9/ :]+ — una riga sola$', 'nota a riga singola: ' || tx;
+end $t$;
+
+-- ═══ 3. difetti 11, 12 e 20: spazi dedicati
+insert into public.mcp_impostazioni (chiave, valore) values ('spazi', 1) on conflict (chiave) do update set valore = 1;
+do $t$
+declare ua uuid := '00000000-0000-0000-0000-00000000000a'; P uuid := '20000000-0000-0000-0000-000000000002'; r jsonb; v integer; n integer; big jsonb; def text;
+begin
+  perform pg_temp.come(ua::text);
+  r := public.sp_leggi_per(ua, P, 'scaletta'); v := (r ->> 'versione')::int;
+  -- 11: id enorme rifiutato, le aggiunte continuano
+  r := public.sp_modifica_per(ua, P, 'scaletta', '[{"op":"aggiungi","voce":{"id":"s999999","titolo":"Enorme"}}]', v, 'chiave', null, true);
+  assert r ->> 'errore' = 'forma_non_valida' and r::text like '%troppo avanti%', 'id s999999 rifiutato: ' || r::text;
+  r := public.sp_modifica_per(ua, P, 'scaletta', '[{"op":"aggiungi","voce":{"titolo":"Uno"}}]', v, 'chiave', null, true);
+  assert (r ->> 'ok')::boolean, 'aggiunta senza id dopo il rifiuto: ' || r::text;
+  v := (r ->> 'versione')::int;
+  r := public.sp_modifica_per(ua, P, 'scaletta', '[{"op":"aggiungi","voce":{"id":"s40","titolo":"Vicino"}}]', v, 'chiave', null, true);
+  assert (r ->> 'ok')::boolean, 'id esplicito entro +50 accettato: ' || r::text;
+  v := (r ->> 'versione')::int;
+  r := public.sp_modifica_per(ua, P, 'scaletta', '[{"op":"aggiungi","voce":{"id":"s90","titolo":"Limite"}}]', v, 'chiave', null, true);
+  assert (r ->> 'ok')::boolean, 'id a +51 dall''ultimo (s40): s91 è ancora entro 50? ' || r::text;
+  v := (r ->> 'versione')::int;
+  r := public.sp_modifica_per(ua, P, 'scaletta', '[{"op":"aggiungi","voce":{"id":"s141","titolo":"Troppo"}}]', v, 'chiave', null, true);
+  assert r ->> 'errore' = 'forma_non_valida', 'id a +51: rifiutato: ' || r::text;
+  r := public.sp_modifica_per(ua, P, 'scaletta', '[{"op":"sostituisci_tutto","voci":[{"id":"s999999","titolo":"Enorme"}]}]', v, 'chiave', null, true);
+  assert r ->> 'errore' = 'forma_non_valida' and r::text like '%troppo avanti%', 'sostituisci_tutto con id enorme rifiutato: ' || r::text;
+  -- scalata con più aggiungi nella stessa chiamata: il «+50» si misura dall'ultimo dato PRIMA della chiamata, non dal passo precedente
+  select s.ultimo_n into n from public.stageplot_spazi s where s.project_id = P and s.spazio = 'scaletta';
+  r := public.sp_modifica_per(ua, P, 'scaletta', jsonb_build_array(
+         jsonb_build_object('op', 'aggiungi', 'voce', jsonb_build_object('id', 's' || (n + 40), 'titolo', 'a')),
+         jsonb_build_object('op', 'aggiungi', 'voce', jsonb_build_object('id', 's' || (n + 80), 'titolo', 'b'))), v, 'chiave', null, true);
+  assert r ->> 'errore' = 'forma_non_valida' and r::text like '%troppo avanti%', 'due aggiungi a +40 e +80 nella stessa chiamata: ' || left(r::text, 200);
+  r := public.sp_modifica_per(ua, P, 'scaletta', jsonb_build_array(jsonb_build_object('op', 'sostituisci_tutto', 'voci', jsonb_build_array(jsonb_build_object('id', 's' || (n + 100), 'titolo', 'z')))), v, 'chiave', null, true);
+  assert r ->> 'errore' = 'forma_non_valida' and r::text like '%troppo avanti%', 'sostituisci_tutto con id a +100: ' || left(r::text, 200);
+  -- scalata a passi dentro UNA chiamata: due sostituisci_tutto da 300 voci senza id portano gli id 600 oltre l'ultimo dato
+  big := jsonb_build_array(jsonb_build_object('op', 'sostituisci_tutto', 'voci', (select jsonb_agg(jsonb_build_object('titolo', 'b' || g)) from generate_series(1, 300) g)),
+                           jsonb_build_object('op', 'sostituisci_tutto', 'voci', (select jsonb_agg(jsonb_build_object('titolo', 'c' || g)) from generate_series(1, 300) g)));
+  r := public.sp_modifica_per(ua, P, 'scaletta', big, v, 'chiave', null, true);
+  assert r ->> 'errore' = 'forma_non_valida' and r::text like '%troppo avanti%', 'scalata a passi rifiutata: ' || left(r::text, 200);
+  -- ... e a chiamate ripetute da 300 l'una ogni chiamata è comunque ≤ 350 nuovi id: gli id crescono di 300, mai di migliaia
+  r := public.sp_modifica_per(ua, P, 'scaletta', '[{"op":"aggiungi","voce":{"titolo":"Dopo"}}]', v, 'chiave', null, true);
+  assert (r ->> 'ok')::boolean, 'ancora estendibile: ' || r::text;
+  v := (r ->> 'versione')::int;
+  -- 12: byte e numero di elementi
+  big := jsonb_build_array(jsonb_build_object('op', 'aggiungi', 'voce', jsonb_build_object('titolo', 'x', 'note', repeat('y', 120000))));
+  r := public.sp_modifica_per(ua, P, 'scaletta', big, v, 'chiave', null, true);
+  assert r ->> 'errore' = 'forma_non_valida' and r::text like '%100000 byte%', 'operazioni oltre 100000 byte: ' || left(r::text, 200);
+  big := jsonb_build_array(jsonb_build_object('op', 'sostituisci_tutto', 'voci', (select jsonb_agg(jsonb_build_object('titolo', 'b' || g)) from generate_series(1, 301) g)));
+  r := public.sp_modifica_per(ua, P, 'scaletta', big, v, 'chiave', null, true);
+  assert r ->> 'errore' = 'forma_non_valida' and r::text like '%300 elementi%', 'sostituisci_tutto a 301 elementi: ' || left(r::text, 200);
+  big := jsonb_build_array(jsonb_build_object('op', 'sostituisci_tutto', 'voci', (select jsonb_agg(jsonb_build_object('titolo', 'b' || g)) from generate_series(1, 150) g)));
+  r := public.sp_modifica_per(ua, P, 'scaletta', big, v, 'chiave', null, true);
+  assert (r ->> 'ok')::boolean, 'sostituisci_tutto a 150 elementi passa: ' || left(r::text, 200);
+  -- 20: il controllo «spazio dedicato» viene dopo il lock della scheda; e funziona
+  def := pg_get_functiondef('public.sch_aggiorna_per(uuid,uuid,text,text,integer,text,text,boolean)'::regprocedure);
+  assert strpos(def, 'for update') > 0 and strpos(def, 'for update') < strpos(def, 'spazio_dedicato'), 'difetto 20: lock prima del controllo';
+  select z.versione into n from public.stageplot_scheda_sezioni z where z.project_id = P and z.sezione = 'scaletta';
+  r := public.sch_aggiorna_per(ua, P, 'scaletta', E'| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | X | | |', n, 'chiave', null, true);
+  assert r ->> 'errore' = 'spazio_dedicato', 'con lo spazio presente la scheda rimanda allo spazio: ' || r::text;
+end $t$;

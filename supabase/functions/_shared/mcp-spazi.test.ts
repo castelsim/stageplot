@@ -1,7 +1,7 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import GOLD from "./fixtures/mcp-off-main.json" with { type: "json" };
 import { AVVISO_DATI, azzeraCacheSpazi, type Deps, type EsitoScheda, type FunzioneScheda, gestisciMcp, ISTRUZIONI, ISTRUZIONI_SPAZI } from "./mcp-server.ts";
-import { campiDi, CAMPI, daLettura, preparaOperazioni } from "./mcp-spazi.ts";
+import { campiDi, CAMPI, daLettura, medicinaSql, preparaOperazioni } from "./mcp-spazi.ts";
 import { spazioLeggiUtente, spazioModificaUtente } from "./mcp-oauth.ts";
 
 // N8-2: leggi_scheda(spazio) e modifica_spazio, con il database finto (le risposte sono quelle della 0125). Dati inventati.
@@ -435,4 +435,13 @@ Deno.test("sonda dell'interruttore: una volta ogni 30 secondi, mai per gli altri
   const c = ambiente({ ok: true }, false);
   assertEquals((await tools(c.deps)).length, 17);
   assertEquals(c.sonde.n, 1);
+});
+
+// sic_14 (0138): i messaggi nuovi dell'SQL (id troppo avanti, operazioni troppo grandi) hanno la loro cura, non «dati_non_validi»
+Deno.test("medicinaSql: i messaggi di sic_14 danno id_non_valido e troppo_grande", () => {
+  assertEquals(medicinaSql(["aggiungi: id s999999 — id: forma non valida (troppo avanti, al massimo 50 oltre l'ultimo dato)"]).codice, "id_non_valido");
+  assertEquals(medicinaSql(["sostituisci_tutto: id: forma non valida (un id è troppo avanti, al massimo 50 oltre l'ultimo dato)"]).codice, "id_non_valido");
+  assertEquals(medicinaSql(["id: forma non valida (troppo avanti: al massimo 350 id nuovi per chiamata)"]).codice, "id_non_valido");
+  assertEquals(medicinaSql(["operazioni: troppo grandi (da 1 a 50 operazioni, oltre 100000 byte: supererebbe il tetto)"]).codice, "troppo_grande");
+  assertEquals(medicinaSql(["sostituisci_tutto: «voci» al massimo 300 elementi (oltre 300: supererebbe il tetto)"]).codice, "troppo_grande");
 });
