@@ -54453,6 +54453,42 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       ok(/class="pp-in"[^>]* readonly/.test(A.pianoHtml({ sezioni: [], salvando: true, ed: { blocco: "luogo", sez: "logistica", n: 0, tipo: c.tipo, campi0: c.campi, campi: c.campi } }, false, {})), "mentre salva non si scrive");
     } finally { b.fine(); }
   });
+  t("PDP2 rilettura 1 · risposta persa o pannello chiuso, poi testo cambiato: la riga nuova parte davvero", () => {
+    let persa = true; const b = conPiano({ risposte: {} }); try {
+      A.schedaApri(); const rpc = A.__cloud.scheda.rpc;
+      A.__cloud.scheda.rpc = (fn, a, cb) => { if (fn === "scheda_aggiorna" && persa) { persa = false; rpc(fn, a, () => cb(null, "rete")); return; } rpc(fn, a, cb); };
+      A.schedaRigaInput("Cena: ore 20"); A.schedaRigaSalva(); A.schedaChiudi(false); A.schedaApri();
+      A.schedaRigaInput("Cena tecnici: ore 19"); A.schedaRigaSalva();
+      eq(b.sez("pasti").testo, "Cena: ore 20\nCena tecnici: ore 19"); eq(A.SC.riga.testo, "");
+    } finally { b.fine(); }
+  });
+  const GEMELLE = "Parcheggio:\n- da chiarire\nCamerini:\n- da chiarire";
+  t("PDP2 rilettura 2 · righe uguali e scheda cambiata: non si sceglie, né correggendo né eliminando (anche se allo stesso posto capita la gemella)", () => {
+    for (const [cambia, cosa] of [["Permesso: ZTL\n" + GEMELLE, "salva"], ["Permesso: ZTL\nGru: no\n" + GEMELLE, "salva"], ["Permesso: ZTL\nGru: no\n" + GEMELLE, "elimina"], ["Parcheggio:\n- da chiarire\nCamerini:\nGru: no", "elimina"]]) {
+      const b = conPiano(); try {
+        b.sez("logistica").testo = GEMELLE; A.schedaApri(); A.schedaVoceApri("luogo", "logistica", 3); A.schedaVoceCampo("testo", "sala 3");
+        b.sez("logistica").testo = cambia; b.sez("logistica").versione = 7;
+        const fai = () => (cosa === "salva" ? A.schedaVoceSalva() : A.schedaVoceElimina());
+        fai(); fai(); fai(); eq(b.sez("logistica").testo, cambia, cosa + " «" + cambia + "»"); ok(A.SC.ed && A.SC.ed.msg, "lo dice"); eq(A.SC.ed.campi.testo, "sala 3");
+      } finally { b.fine(); }
+    }
+    const b = conPiano(); try {   /* scheda non cambiata: la gemella toccata si corregge */
+      b.sez("logistica").testo = GEMELLE; A.schedaApri(); A.schedaVoceApri("luogo", "logistica", 3); A.schedaVoceCampo("testo", "sala 3"); A.schedaVoceSalva();
+      eq(b.sez("logistica").testo, "Parcheggio:\n- da chiarire\nCamerini:\n- sala 3");
+    } finally { b.fine(); }
+  });
+  t("PDP2 rilettura 3 · «scartare?» resta in vista anche col pannello scorso in basso", () => {
+    ok(/\.sc-pan \.sc-chiedi\{position:sticky;top:0;z-index:\d/.test(readFileSync(join(root, "src/styles.css"), "utf8")), "la domanda è fissa in cima al corpo");
+  });
+  t("PDP2 rilettura 2 · voce persa: lo dice come tale, e resta persa anche se dopo ne rimane una sola", () => {
+    const b = conPiano(); try {
+      A.schedaApri(); A.schedaVoceApri("luogo", "logistica", 0); A.schedaVoceCampo("testo", "16:00");
+      b.sez("logistica").testo = "Scarico: 15:00\nScarico: 15:00"; b.sez("logistica").versione = 5;
+      A.schedaVoceSalva(); ok(/toccala di nuovo/.test(A.SC.ed.msg), A.SC.ed.msg);
+      b.sez("logistica").testo = "Scarico: 15:00"; b.sez("logistica").versione = 6; A.schedaLeggi();
+      A.schedaVoceSalva(); eq(b.sez("logistica").testo, "Scarico: 15:00"); eq(salvaCalls(b).length, 1);
+    } finally { b.fine(); }
+  });
   t("PDP2 · il giorno del concerto: prima la giornata con «adesso», subito sotto i contatti", () => {
     const sez = [{ sezione: "convocazioni", testo: TESTA + "\n| 14:00 | Arrivo | | | |\n| 18:00 | Prova | | | da chiarire |\n| 21:00 | Concerto | | | |" }, { sezione: "logistica", testo: "Referente: Ada\nScarico: retro" }];
     const h = A.pianoHtml({ sezioni: sez }, false, { oggi: "2026-12-27", evDate: "2026-12-27", ora: "18:30" });

@@ -6802,14 +6802,14 @@ function pianoHtml(s, sola, opz){
 function schedaBozzaChiave(id){ return "stageplot_v1_pianoriga_"+id; }   /* prefisso stageplot_v1_: si cancella all'uscita dall'account */
 function schedaBozzaSalva(s){
   try{
-    if(s.riga.testo) localStorage.setItem(schedaBozzaChiave(s.id), JSON.stringify({uid:s.uid, testo:s.riga.testo, dest:s.riga.dest, tentato:s.riga.tentato}));
+    if(s.riga.testo) localStorage.setItem(schedaBozzaChiave(s.id), JSON.stringify({uid:s.uid, testo:s.riga.testo, dest:s.riga.dest, tentato:s.riga.tentato, tentatoDi:s.riga.tentatoDi}));
     else localStorage.removeItem(schedaBozzaChiave(s.id));
   }catch(e){}
 }
 function schedaBozzaCarica(s){
   var b=null; try{ b=JSON.parse(localStorage.getItem(schedaBozzaChiave(s.id))||"null"); }catch(e){}
   var mia=b && b.uid===s.uid && typeof b.testo==="string";
-  s.riga={testo:mia?b.testo:"", dest:mia?String(b.dest||""):"", tentato:mia?String(b.tentato||""):"", msg:""};
+  s.riga={testo:mia?b.testo:"", dest:mia?String(b.dest||""):"", tentato:mia?String(b.tentato||""):"", tentatoDi:mia?String(b.tentatoDi||""):"", msg:""};
   s.ed=null; s.elim=null; s.pendente=null;
 }
 function schedaAdesso(){ var d=new Date(); return pianoDue(d.getHours())+":"+pianoDue(d.getMinutes()); }
@@ -6868,12 +6868,12 @@ function schedaRigaSalva(){
   var s=SC; if(!s||s.salvando||!schedaRigaVisibile()) return;
   var sez=schedaRigaDove(); if(!sez) return;
   if(s.offline){ s.riga.msg=uiT("scheda.serveRete"); schedaPiede(); return; }
-  var svuota=function(){ s.riga={testo:"", dest:"", tentato:"", msg:""}; schedaBozzaSalva(s); s.elim=null; schedaAvviso(uiT("scheda.piano.aggiunto",{dove:schedaDoveNome(sez)})); };
+  var svuota=function(){ s.riga={testo:"", dest:"", tentato:"", tentatoDi:"", msg:""}; schedaBozzaSalva(s); s.elim=null; schedaAvviso(uiT("scheda.piano.aggiunto",{dove:schedaDoveNome(sez)})); };
   /* la risposta di prima si era persa ma la riga era arrivata: non si aggiunge due volte */
-  if(s.riga.tentato && schedaTestoSez(sez)===s.riga.tentato){ svuota(); schedaDisegna(); return; }
+  if(s.riga.tentato && s.riga.tentatoDi===s.riga.testo && schedaTestoSez(sez)===s.riga.tentato){ svuota(); schedaDisegna(); return; }
   var r=pianoRigaNuova(sez, schedaTestoSez(sez), s.riga.testo);
   if(r.errore){ schedaPiede(); return; }
-  s.riga.tentato=r.testo; s.riga.msg=""; schedaBozzaSalva(s);
+  s.riga.tentato=r.testo; s.riga.tentatoDi=s.riga.testo; s.riga.msg=""; schedaBozzaSalva(s);
   schedaScrivi(sez, r.testo, function(no){ if(no){ s.riga.msg=no; return; } svuota(); });
 }
 function schedaVoceSporca(){
@@ -6886,15 +6886,18 @@ function schedaVoceApri(blocco, sez, n){
   if(schedaVoceSporca()){ s.pendente=[blocco, sez, n]; s.chiedi="scarta-voce"; schedaDisegna(); return; }
   var testo=schedaTestoSez(sez), idx=pianoRigaIdx(testo, n); if(idx<0) return;
   var riga=testo.split("\n")[idx], c=pianoCampi(sez, riga, sez==="convocazioni"?pianoColonne(testo):null);
-  s.ed={blocco:blocco, sez:sez, n:n, idx:idx, riga:riga, tipo:c.tipo, col:c.col, campi0:c.campi, campi:Object.assign({}, c.campi), msg:""};
+  s.ed={blocco:blocco, sez:sez, n:n, idx:idx, riga:riga, base:testo, tipo:c.tipo, col:c.col, campi0:c.campi, campi:Object.assign({}, c.campi), msg:""};
   schedaDisegna();
 }
-/* dopo una rilettura la riga del modulo aperto può essersi spostata: il modulo la segue */
+/* Dopo una rilettura la riga del modulo aperto può essersi spostata: il modulo la segue. Se la sezione è cambiata e la riga non è unica
+   (prima o adesso), o non c'è più, non si sceglie: la voce è persa, si vede perché e non si scrive. */
 function schedaVoceRitrova(){
-  var e=SC&&SC.ed; if(!e) return;
-  var righe=schedaTestoSez(e.sez).split("\n"), i=righe[e.idx]===e.riga ? e.idx : righe.indexOf(e.riga);
-  if(i<0){ e.n=-1; return; }
-  e.idx=i; e.n=righe.slice(0,i).filter(function(r){ return r.trim(); }).length;
+  var e=SC&&SC.ed; if(!e||e.persa) return;
+  var testo=schedaTestoSez(e.sez); if(testo===e.base) return;
+  var righe=testo.split("\n"), i=righe.indexOf(e.riga);
+  var gemelle=e.base.split("\n").filter(function(r){ return r===e.riga; }).length>1;
+  if(gemelle || i<0 || righe.indexOf(e.riga,i+1)>=0){ e.persa=true; e.n=-1; e.msg=schedaNo("sparita"); return; }
+  e.base=testo; e.idx=i; e.n=righe.slice(0,i).filter(function(r){ return r.trim(); }).length;
 }
 function schedaVoceChiudi(){ var s=SC; if(!s) return; s.ed=null; s.chiedi=null; schedaDisegna(); }
 function schedaVoceCampo(k, v){ var e=SC&&SC.ed; if(!e) return; e.campi[k]=String(v); e.msg=""; }
@@ -6909,11 +6912,12 @@ function schedaVoceStato(v){
 }
 /* la sezione senza (o con) quella riga, pronta da salvare; altrimenti il perché sulla voce aperta */
 function schedaVoceTesto(nuova){
-  var s=SC, e=s.ed, r=pianoRigaSostituisci(schedaTestoSez(e.sez), e.idx, e.riga, nuova);
+  var s=SC, e=s.ed; schedaVoceRitrova();
+  var r=e.persa ? null : pianoRigaSostituisci(schedaTestoSez(e.sez), e.idx, e.riga, nuova);
   var no=!r ? "sparita" : pianoControlla(e.sez, r.testo);
   if(s.offline) e.msg=uiT("scheda.serveRete");
   else if(no) e.msg=schedaNo(no);
-  else return r.testo;
+  else return r;
   schedaDisegna(); return null;
 }
 function schedaVoceSalva(){
@@ -6921,15 +6925,15 @@ function schedaVoceSalva(){
   var nuova=pianoRigaModifica(e.riga, {tipo:e.tipo, col:e.col, campi:e.campi0}, e.campi);
   if(nuova===e.riga){ schedaVoceChiudi(); return; }
   if(/^[\s|*•:-]*$/.test(nuova)){ e.msg=schedaNo("vuota"); schedaDisegna(); return; }
-  var testo=schedaVoceTesto(nuova); if(testo===null) return;
+  var r=schedaVoceTesto(nuova); if(!r) return;
   e.msg="";
-  schedaScrivi(e.sez, testo, function(no){ if(no){ e.msg=no; return; } s.ed=null; s.elim=null; schedaAvviso(uiT("scheda.salvata")); });
+  schedaScrivi(e.sez, r.testo, function(no){ if(no){ e.msg=e.persa?schedaNo("sparita"):no; return; } s.ed=null; s.elim=null; schedaAvviso(uiT("scheda.salvata")); });
 }
 function schedaVoceElimina(){
   var s=SC, e=s&&s.ed; if(!e||s.salvando||(schedaSola()&&!s.offline)) return;
-  var testo=schedaVoceTesto(null); if(testo===null) return;
+  var r=schedaVoceTesto(null); if(!r) return;
   e.msg="";
-  schedaScrivi(e.sez, testo, function(no){ if(no){ e.msg=no; return; } s.ed=null; s.elim={sez:e.sez, idx:e.idx, riga:e.riga, msg:""}; });
+  schedaScrivi(e.sez, r.testo, function(no){ if(no){ e.msg=e.persa?schedaNo("sparita"):no; return; } s.ed=null; s.elim={sez:e.sez, idx:e.idx, riga:e.riga, msg:""}; });
 }
 /* «Annulla» dopo «Elimina»: la riga torna dov'era, dentro il testo di ADESSO */
 function schedaVoceRipristina(){
