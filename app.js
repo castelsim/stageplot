@@ -625,11 +625,12 @@ var METRO_MINI='<svg class="mini" viewBox="0 0 32 32" width="32" height="32" ari
   '<path d="M3.5 10.5v11M28.5 10.5v11M4 16h6.5M21.5 16h6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'+
   '<path d="M4 16l5-2.6v5.2zM28 16l-5-2.6v5.2z" fill="currentColor"/>'+
   '<text x="16" y="19.4" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">m</text></svg>';
-/* ICONA DELLA SCALA (22/12/2026, Simone: «un'icona per le scale»): vista di LATO con tre gradini che salgono alla pedana, scura su chiaro come le altre
-   (currentColor, riempimento tenue). Sta nel catalogo, nella ricerca e nel pannello; sul palco la scala resta dall'alto, in pianta. */
 /* segnaposto della ricerca: sul telefono il foglio è largo, sul computer la colonna no */
+function catCercaAggiorna(){ var se=document.getElementById("catSearch"); if(se) se.placeholder=catCercaTesto(isMobile()); }   /* segue la larghezza della finestra (25/12) */
 function catCercaTesto(tel){ return tel ? uiT("tel.cat.cerca") : uiT("cat.cercaBreve"); }   /* le chiavi vanno scritte per intero: il build raccoglie solo uiT("…") */
 var TESTO_MINI='<svg class="mini" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect x="5.5" y="8" width="21" height="16" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M11 12.5h10M16 12.5v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+/* ICONA DELLA SCALA (22/12/2026, Simone: «un'icona per le scale»): vista di LATO con tre gradini che salgono alla pedana, scura su chiaro come le altre
+   (currentColor, riempimento tenue). Sta nel catalogo, nella ricerca e nel pannello; sul palco la scala resta dall'alto, in pianta. */
 var SCALA_MINI='<svg class="mini" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">'+
   '<path d="M4 26.5V20.5H10.5V14.5H17V8.5H28V26.5Z" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>'+
   '<path d="M10.5 26.5V20.5M17 26.5V14.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-opacity=".55"/>'+
@@ -17588,12 +17589,54 @@ function pianoBench(it){
   return s;
 }
 /* lato su cui mettere la quota della pedana: scelto, oppure auto = lato col bordo palco più libero (più visibile) */
+/* PEDANE ACCOSTATE (25/12/2026): i lati di una pedana a cui ne è appoggiata un'altra (stessa rotazione, entro 25 cm). Lì la misura finiva
+   sotto la fila accanto, e i nomi stavano a cavallo della linea fra le due. */
+function pedanaLatiOccupati(r, conScale){
+  var oc={}, a=-(r.rot||0)*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
+  (state.items||[]).forEach(function(o){
+    var scala=conScale && o.type==="scala", g=((((o.rot||0)-(r.rot||0))%180)+180)%180, traverso=scala && Math.abs(g-90)<1;
+    if(o===r || o.id===r.id || !((TYPES[o.type] && TYPES[o.type].riser) || scala) || !(g<1 || g>179 || traverso)) return;
+    var dx=(o.x-r.x)*c-(o.y-r.y)*s, dy=(o.x-r.x)*s+(o.y-r.y)*c;
+    var gx=Math.abs(dx)-(r.w+(traverso ? o.d : o.w))/2, gy=Math.abs(dy)-(r.d+(traverso ? o.w : o.d))/2;
+    if(gx<-1 && gy>=-5 && gy<=25) oc[dy>0?"bottom":"top"]=true;
+    if(gy<-1 && gx>=-5 && gx<=25) oc[dx>0?"right":"left"]=true;
+  });
+  return oc;
+}
+/* Di quanto spostare (lungo l'asse dell'elemento) un nome AUTOMATICO a cavallo di una linea di pedane accostate per portarlo FUORI, sul
+   pavimento libero: il minimo che basta; 0 se non serve o se fuori non c'è posto. w, h = larghezza e corpo del nome in cm di palco. */
+function nomeScostoDaPedane(it, ly, w, h, sopra){
+  var ps=(state.items||[]).filter(function(r){ return r.id!==it.id && TYPES[r.type] && TYPES[r.type].riser && r.type!=="pedanaarco" && Object.keys(pedanaLatiOccupati(r)).length; });
+  if(!ps.length) return 0;
+  var a=(it.rot||0)*Math.PI/180;
+  function taglia(t){
+    var cy=ly-0.28*h+t, X=it.x-cy*Math.sin(a), Y=it.y+cy*Math.cos(a);
+    return ps.some(function(r){
+      var b=-(r.rot||0)*Math.PI/180, u=(X-r.x)*Math.cos(b)-(Y-r.y)*Math.sin(b), v=(X-r.x)*Math.sin(b)+(Y-r.y)*Math.cos(b);
+      var rel=((it.rot||0)-(r.rot||0))*Math.PI/180, cr=Math.abs(Math.cos(rel)), sr=Math.abs(Math.sin(rel));
+      var hu=(cr*w+sr*0.95*h)/2, hv=(cr*0.95*h+sr*w)/2+1.5;
+      return Math.abs(u)-hu<r.w/2 && (Math.abs(v-r.d/2)<hv || Math.abs(v+r.d/2)<hv);
+    });
+  }
+  if(!taglia(0)) return 0;
+  /* il nome esce solo sul PAVIMENTO LIBERO (fila di fondo): mai nella pedana di un'altra fila, dove sembrerebbe di quella */
+  function suPedana(t){
+    var cy=ly-0.28*h+t, X=it.x-cy*Math.sin(a), Y=it.y+cy*Math.cos(a);
+    return ps.some(function(r){ var b=-(r.rot||0)*Math.PI/180; return Math.abs((X-r.x)*Math.cos(b)-(Y-r.y)*Math.sin(b))<r.w/2 && Math.abs((X-r.x)*Math.sin(b)+(Y-r.y)*Math.cos(b))<r.d/2; });
+  }
+  var verso=sopra ? 1 : -1, max=Math.round(h*1.2+w*Math.abs(Math.sin(a))), t;   /* un nome inclinato è più alto */
+  for(t=1;t<=max;t++) if(!taglia(-t*verso) && !suPedana(-t*verso)) return -t*verso;
+  return 0;   /* niente spostamento DENTRO la fila: il nome coprirebbe testa e strumento (peggio della linea tagliata) */
+}
 function riserDimSide(it){
   if(it.dimSide && it.dimSide!=="auto") return it.dimSide;
   var W=state.stage.w, D=state.stage.d;
   var m={ bottom: D-(it.y+it.d/2), top: it.y-it.d/2, right: W-(it.x+it.w/2), left: it.x-it.w/2 };
-  var best="bottom", bv=-1e9;
-  ["bottom","top","right","left"].forEach(function(k){ if(m[k]>bv+1){ bv=m[k]; best=k; } });
+  var best="bottom", bv=-1e9, oc=(TYPES[it.type] && TYPES[it.type].riser) ? pedanaLatiOccupati(it, true) : {};   /* per la misura contano anche le scale appoggiate */
+  if(oc.bottom && oc.top && oc.left && oc.right) oc={};
+  /* una colonna di file scrive tutte le misure sul FIANCO: davanti alla prima riga ci sono i nomi di chi suona lì sotto («4×1 m · h20» contro «Violino II 3-4») */
+  var fianco=(oc.top || oc.bottom) && !(oc.left && oc.right);
+  ["bottom","top","right","left"].forEach(function(k){ if(!oc[k] && !(fianco && (k==="bottom" || k==="top")) && m[k]>bv+1){ bv=m[k]; best=k; } });
   return best;
 }
 /* Il musicista con la SUA spia davanti, che porta lo stesso nome: il nome del musicista cade proprio
@@ -18433,6 +18476,9 @@ function itemMarkup(it){
        più spesso — lo strumento e la DI che genera stanno a mezzo metro l'uno dall'altra. */
     var _nudge = (!lblAbove && window.__lblNudge && window.__lblNudge[it.id]) ? window.__lblNudge[it.id] : 0;
     ly += _nudge;
+    /* a cavallo di una linea fra pedane accostate (25/12): solo i nomi automatici — chi ha scelto la distanza o sopra/sotto resta dov'è */
+    if(!_sceneRuota && !t.riser && !it.diFor && it.doppia!==true && !DOUBLE_TYPES[it.type] && !lblOffOf(it) && it.lblAbove==null)
+      ly += nomeScostoDaPedane(it, ly, lblTextW(lblTesti(it)[0], fszK), fszK, lblAbove);
     /* raddrizzato, il nome parte dal suo lato dell'elemento e va verso l'esterno: centrato, metà
        parola ci tornerebbe sopra. Il perno è lo stesso per il nome e per la riga del montaggio sotto,
        così restano uno sotto l'altro anche girati. */
@@ -30950,6 +30996,7 @@ function catRilingua(){
   search.type="search"; search.id="catSearch"; search.placeholder=catCercaTesto(isMobile());
   search.setAttribute("aria-label",uiT("tel.cat.cercaAria"));
   el.appendChild(search);
+  window.addEventListener("resize", catCercaAggiorna);
   /* USATI DI RECENTE (13/09, telefono). Chi disegna una band mette quattro wedge e due voci: rifare
      ogni volta categoria → sottocategoria → elemento sono tre tocchi su bersagli da cercare. Qui gli
      ultimi sei, un tocco. Col mouse non si vede: là il catalogo è una colonna sempre aperta. */
