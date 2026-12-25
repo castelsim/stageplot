@@ -12651,12 +12651,12 @@ t("rifinitura v3: maniglie dell'editor visibili, gambo sopra la maniglia alta, r
     return { firstElementChild: rg, getAttribute: (k) => (k === "data-id" ? id : null), setAttribute() {}, box: att };
   };
   const fr = A.aderisciRiquadro(nodo("nessuno", { x: -10, y: -5, width: 20, height: 10 }, 1));
-  ok(Math.abs(fr.y1 - (-5 - A.hSize(2) - 1)) < 1e-9, "forma con linea di 2 cm: 2 px oltre la mezza linea");
+  ok(Math.abs(fr.y1 - (-5 - A.hSize(3) - 1)) < 1e-9, "forma con linea di 2 cm: 3 px oltre la mezza linea");
   const b = add("custom", 400, 400, { w: 160, d: 80, cust: { nome: "Banco luci", shapes: [] } }); A.custNorm(b);
   const ks = A._lblSchermo; A._lblSchermo = true; try { A.itemMarkup(b); } finally { A._lblSchermo = ks; }
   const lc = A._lblCima[b.id]; ok(lc && lc.b > lc.y, "la cima e il fondo del nome sono annotati");
   const fb = A.aderisciRiquadro(nodo(b.id, { x: -80, y: -40, width: 160, height: 80 }));
-  const atteso = Math.max(-40 - A.hSize(2), Math.min(lc.b + A.hSize(2), -40 - A.hSize(1)));
+  const atteso = Math.max(-40 - A.hSize(3), Math.min(lc.b + A.hSize(2), -40 - A.hSize(1)));
   ok(Math.abs(fb.y1 - atteso) < 1e-9 && fb.y1 >= Math.min(lc.b, -40 - A.hSize(1)) - 1e-9, "il bordo alto del riquadro non taglia le lettere (" + fb.y1 + ", nome fino a " + lc.b + ")");
 });
 t("rifinitura 17: pannello singolo — la riga dell'elemento in cima, potenza solo nella scheda", () => {
@@ -28787,7 +28787,7 @@ t("il riquadro di selezione sta sul disegno vero, con il tratto costante a scher
   /* 26/09 — Simone: «il contorno verde dovrebbe adattarsi in modo dinamico allo zoom ed essere il più aderente possibile» */
   ok(/\.selbox\{vector-effect:non-scaling-stroke\}/.test(stylesCss), "tratto costante a ogni zoom");
   const f = appjs.slice(appjs.indexOf("function aderisciRiquadro(node){"), appjs.indexOf("function aderisciSelezionePresto"));
-  ok(/rg\.getBBox\(\)/.test(f) && /var pad=hSize\(2\)/.test(f), "misura il disegno e gli sta a 2 px di schermo (11/12: erano 4)");
+  ok(/rg\.getBBox\(\)/.test(f) && /var pad=hSize\(3\)/.test(f), "misura il disegno e gli sta a 3 px di schermo, come il contorno delle sagome (25/12)");
   ok(/h\[0\]\.setAttribute\("display","none"\); \}\); box\.setAttribute\("display","none"\);/.test(f), "senza contare le aree di clic (.hit, .hit-ing, .hit-min) e il riquadro stesso");
   ok(/for\(var ci=0;ci<nc;ci\+\+\)/.test(f), "scorre i figli con un tetto (nel DOM finto dei test un ciclo aperto non finiva)");
   const r = appjs.slice(appjs.indexOf("function render(){"), appjs.indexOf("function render(){") + 1500);
@@ -28804,9 +28804,9 @@ t("il riquadro di selezione sta sul disegno vero, con il tratto costante a scher
       return { y1: +mk.match(/class="rh-line" x1="0" y1="(-?[\d.e-]+)"/)[1], ky: +mk.match(/class="rh-knob" cx="0" cy="(-?[\d.e-]+)"/)[1] }; };
     A._selFit = Object.create(null); A._selFit[it.id] = { x1: -20, y1: -37, x2: 20, y2: 30 };
     const conFit = leggi();
-    /* il cantante è una sagoma dipinta (11/12, 19:19): il suo segno è il contorno, che sporge di 4 px dal disegno, e il gambo parte da lì */
-    ok(Math.abs(conFit.y1 - (-37 - A.hSize(4))) < 1e-9, "il gambo parte 4 px sopra il bordo misurato (cima del contorno): " + conFit.y1);
-    ok(Math.abs(conFit.ky - (-37 - A.hSize(4) - A.hSize(22))) < 1e-9, "il pomello 22 px sopra quel punto: " + conFit.ky);
+    /* il cantante è una sagoma dipinta (11/12, 19:19): il suo segno è il contorno, che arriva a ~4 px dal disegno (il riquadro misurato a 3, 25/12) */
+    ok(Math.abs(conFit.y1 - (-37 - A.hSize(1))) < 1e-9, "il gambo parte 1 px sopra il bordo misurato (cima del contorno): " + conFit.y1);
+    ok(Math.abs(conFit.ky - (-37 - A.hSize(1) - A.hSize(22))) < 1e-9, "il pomello 22 px sopra quel punto: " + conFit.ky);
     A._selFit = Object.create(null);
     const senza = leggi(), bh = it.d / 2 + A.selMargine(it);
     ok(Math.abs(senza.y1 - (-bh)) < 1e-9, "senza misura, dal bordo del riquadro di calcolo: " + senza.y1 + " contro " + (-bh));
@@ -28841,7 +28841,7 @@ t("il riquadro del passaggio del mouse è stretto come quello della selezione", 
   const m = appjs.slice(appjs.indexOf('svg.addEventListener("mouseover"'), appjs.indexOf('svg.addEventListener("mouseover"') + 300);
   ok(/closest\("\.item"\)/.test(m) && /aderisciRiquadro\(n\)/.test(m), "passando sopra un elemento il suo riquadro si stringe sul disegno");
   ok(/getAttribute\("data-fit"\)!=="1"/.test(m), "una volta per elemento, non a ogni movimento");
-  ok(/ids\.forEach\(function\(id\)\{ var f=aderisciRiquadro\(itemNodeIndex\.get\(id\)\)/.test(appjs), "la selezione usa la stessa misura");
+  ok(/daMisurare\.forEach\(function\(id\)\{ var f=aderisciRiquadro\(itemNodeIndex\.get\(id\)\)/.test(appjs), "la selezione usa la stessa misura");
 });
 
 t("un login si conta solo quando si torna da un accesso, non a ogni ricarica", () => {
@@ -42807,13 +42807,46 @@ t("Contorno della sagoma al posto del rettangolo (11/12 19:19): <use> filtrato n
   A.__scenePrint = true;
   try { ok(!/sag-cont|sag-art|class="item sag/.test(A.sceneMarkup()), "in stampa: scena identica a prima, nessun contorno"); } finally { A.__scenePrint = false; }
   /* CSS e filtri */
-  ok(/\.item\.sag \.selbox\{display:none!important\}/.test(stylesCss), "CSS: il rettangolo dei musicisti non si vede mai");
+  ok(/\.item\.sag:not\(\.sag-riq\) \.selbox\{display:none!important\}/.test(stylesCss), "CSS: il rettangolo dei musicisti non si vede mai");
   ok(/\.item\.sag\.selected \.sag-cont\{display:inline;filter:url\(#sagC\)\}/.test(stylesCss) && /\.item\.sag:hover:not\(\.selected\) \.sag-cont\{display:inline;filter:url\(#sagH\)\}/.test(stylesCss), "CSS: contorno verde da selezionato, grigio in hover");
   ok(/svg\.sag-muovendo \.item\.sag\.selected \.sag-cont\{display:none\}/.test(stylesCss), "CSS: con molti selezionati il contorno si spegne durante zoom e pan");
-  ok(/F\("sagC",/.test(appjs) && /F\("sagH",/.test(appjs) && /operator="dilate"/.test(appjs) && /operator="erode"/.test(appjs), "filtri #sagC e #sagH: dilata, erodi, bordo = dilatato − eroso");
+  ok(/F\("sagC","var\(--accent\)",true\)\+F\("sagH","#9aa3af",true\)\+F\("sagM","var\(--accent\)",false\)/.test(appjs), "filtri #sagC, #sagH (con chiusura dei vuoti) e #sagM (senza, per le selezioni enormi)");
+  ok(/operator="dilate"/.test(appjs) && !/operator="erode"/.test(appjs) && /<feMorphology in="S" operator="dilate"/.test(appjs), "una sola dilatazione, sulle ombre già tolte (S): il resto sono sfocature e soglie");
   ok(typeof A.sagomaFiltri === "function", "sagomaFiltri: il raggio si riallinea ai pixel a ogni zoom");
   /* 17/12/2026: col dito il raggio (12 px ≈ 20 cm a zoom basso) superava il 15 % del riquadro e il contorno veniva tagliato a pezzi: regione in unità dell'elemento */
   ok(/<filter id="'\+id\+'" filterUnits="userSpaceOnUse" x="-400" y="-400" width="800" height="800"/.test(appjs) && !/x="-0\.15" y="-0\.15" width="1\.3"/.test(appjs), "filtri #sagC/#sagH: regione fissa ±400 cm, non il 15 % del riquadro (contorno intero su telefono)");
+});
+t("contorno aderente (25/12): misure in px di schermo uguali col dito e col mouse, bordo di un pixel fisico", () => {
+  const nodo = (k) => { const at = { "data-k": k }; return { at, getAttribute: (a) => (a in at ? at[a] : null), setAttribute: (a, v) => { at[a] = String(v); } }; };
+  const giro = (grosso, dpr) => {
+    const morf = nodo(), sfoc = [nodo("chiudi"), nodo("liscia")], funz = [nodo(), nodo("soglia"), nodo("fuori"), nodo("dentro")];
+    const f = { querySelector: () => morf, querySelectorAll: (q) => (q === "feGaussianBlur" ? sfoc : funz) };
+    const ge = A.document, mm = A.matchMedia, cp = A.cmPerPx, vecchio = A.devicePixelRatio;
+    A.document = { getElementById: (id) => (id === "sagC" ? f : null) }; A.matchMedia = () => ({ matches: grosso }); A.cmPerPx = () => 2; A.devicePixelRatio = dpr;
+    try { A.sagomaFiltri(); } finally { A.document = ge; A.matchMedia = mm; A.cmPerPx = cp; A.devicePixelRatio = vecchio; }
+    return { morf, sfoc, funz };
+  };
+  const a = giro(false, 1), b = giro(true, 1), c = giro(true, 3);
+  eq([a.morf.at.radius, a.sfoc[0].at.stdDeviation, a.sfoc[1].at.stdDeviation], ["5.000", "18.000", "4.000"], "2,5 / 9 / 2 px di schermo, in cm a 2 cm per px");
+  eq([b.morf.at.radius, b.sfoc[0].at.stdDeviation], [a.morf.at.radius, a.sfoc[0].at.stdDeviation], "col dito il contorno è lo stesso: l'area di tocco sta in sagomaDelClic");
+  eq([a.sfoc[0].at.stdDeviation, c.sfoc[0].at.stdDeviation], ["18.000", "18.000"], "il DPR non cambia le misure");
+  /* soglie ripide in proporzione al DPR, centrate sulla soglia: niente alone */
+  eq([a.funz[3].at.slope, c.funz[3].at.slope], ["5", "15"], "pendenza del bordo");
+  eq([a.funz[1].at.slope, a.funz[1].at.intercept], ["23", "-10.540"], "chiusura: 0,5 − pendenza × 0,48");
+  eq(a.funz[2].at.intercept, (0.5 - 5 * 0.3085).toFixed(3), "bordo esterno");
+  eq(a.funz[0].at.slope, undefined, "la soglia sull'alfa del disegno (ombre fuori) non si tocca");
+  ok(/svg\.sag-tanti \.item\.sag\.selected \.sag-cont\{filter:url\(#sagM\)\}/.test(stylesCss) && /toggle\("sag-tanti", ids\.length>40\)/.test(appjs), "oltre 40 selezionati il filtro senza chiusura");
+});
+t("contorno aderente (25/12): il tappeto si tocca come sagoma ma si segna col riquadro", () => {
+  reset();
+  const tap = add("tappeto", 500, 500);
+  A.selectOne(tap.id);
+  try {
+    const sc = A.sceneMarkup(), g = sc.slice(sc.indexOf('data-id="' + tap.id + '"') - 60);
+    ok(/class="item sag sag-riq selected"/.test(g), "resta una sagoma per il tocco, col segno di riquadro");
+    ok(!/sag-cont/.test(sc), "nessun contorno di sagoma sul tappeto (faceva un anello per ogni tratteggio)");
+    ok(/<rect class="selbox"/.test(g), "il riquadro c'è");
+  } finally { A.clearSelection(); }
 });
 t("L7.3 contorno in hover: il <use> nasce solo per l'elemento sotto il puntatore, si sposta, sparisce all'uscita, si rifà dopo un render", () => {
   /* finto DOM minimo: un nodo ha figli, attributi e classi; basta per insertBefore/removeChild/querySelector(".sag-art") */
