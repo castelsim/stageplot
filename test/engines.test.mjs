@@ -30338,6 +30338,38 @@ t("exportNudgeDecidi: chi lo vede, quando e quante volte", () => {
   ok(d({ stato: "rotto" }), "valore illeggibile = zero");
   ok(!A.exportNudgeDecidi(null), "senza dati: no");
 });
+/* Invito «Professionisti in zona» (lotto 2b, 25/12/2026): chip temporaneo, SPENTO di serie, deciso dal server (pro_stato().banner). */
+t("proInvitoDecidi: spento di serie; compare solo con il banner acceso dal server, mai su telefono né su documento altrui, al massimo 2 sessioni", () => {
+  const d = (o) => A.proInvitoDecidi(Object.assign({ banner: true, altrui: false, mobile: false, cust: false, stato: null, giaInSessione: false, altroInvito: false, finestraAperta: false }, o));
+  eq(A.PROINV_KEY, "sp_proInvito", "chiave"); eq(A.PROINV_MAX, 2, "due sessioni");
+  ok(d({}), "banner acceso, desktop, mai visto: sì");
+  ok(!d({ banner: false }) && !d({ banner: undefined }) && !d({ banner: "true" }) && !d({ banner: 1 }), "senza un «true» esatto dal server: no (spento di serie)");
+  ok(!A.proInvitoDecidi(null) && !A.proInvitoDecidi({}), "senza dati: no");
+  ok(!d({ mobile: true }), "mai su telefono"); ok(!d({ altrui: true }), "mai su un documento altrui"); ok(!d({ cust: true }), "mai nell'editor «Crea elemento»");
+  ok(!d({ altroInvito: true }), "una riga alla volta: aspetta gli altri banner"); ok(!d({ finestraAperta: true }), "con una finestra aperta aspetta");
+  ok(d({ stato: "1" }), "comparso in 1 sessione: ancora una"); ok(!d({ stato: "2" }), "comparso in 2 sessioni: basta");
+  ok(d({ stato: "2", giaInSessione: true }), "ma nella sessione in cui è comparso resta, non sparisce da solo");
+  ok(!d({ stato: "fatto", giaInSessione: true }) && !d({ stato: "no", giaInSessione: true }), "«Mettiti in elenco» o «✕»: mai più, nemmeno in sessione");
+  ok(d({ stato: "rotto" }), "valore illeggibile = zero");
+});
+t("proInvitoStatoDopo: mostrato conta una sessione; fatto e no sono definitivi", () => {
+  eq(A.proInvitoStatoDopo(null, "mostrato"), "1"); eq(A.proInvitoStatoDopo("1", "mostrato"), "2");
+  eq(A.proInvitoStatoDopo("no", "mostrato"), "no"); eq(A.proInvitoStatoDopo("fatto", "mostrato"), "fatto");
+  eq(A.proInvitoStatoDopo("1", "no"), "no"); eq(A.proInvitoStatoDopo("1", "fatto"), "fatto");
+  eq(A.proInvitoStatoDopo("fatto", "no"), "fatto", "non si torna indietro"); eq(A.proInvitoStatoDopo("no", "fatto"), "no");
+});
+t("invito Professionisti: nessun popup, solo un link alla pagina, errori ingoiati, risposta del server solo in memoria, chiave classificata per l'uscita", () => {
+  const i = appjs.indexOf("function proInvitoAggiorna"); const f = appjs.slice(i, i + 2600);
+  ok(!/alert\(|confirm\(|openFeedbackBox|funzImposta|toast\(|innerHTML/.test(f), "è solo una riga: niente popup, niente innerHTML");
+  ok(/a\.href="\/professionisti\/"/.test(f) && /a\.rel="noopener"/.test(f), "il pulsante è un collegamento alla pagina, in un'altra scheda");
+  ok(/x\.addEventListener\("click", function\(e\)\{ e\.stopPropagation\(\); proInvitoSegna\("no"\)/.test(f) && /a\.addEventListener\("click", function\(\)\{ proInvitoSegna\("fatto"\)/.test(f), "«✕» = no, clic sul pulsante = fatto");
+  ok(/if\(!sb\|\|!cloudUser\)\{ proInvitoNascondi\(\); return; \}/.test(f), "senza accesso non c'è (e se si esce, sparisce)");
+  ok(/proInvitoNato<PROINV_RITARDO_MS/.test(f) || /Date\.now\(\)-proInvitoNato<PROINV_RITARDO_MS/.test(f), "non compare all'apertura: prima si lavora");
+  ok(A.USCITA_TIENI_LOCAL.sp_proInvito, "preferenza dell'interfaccia: si tiene all'uscita dall'account");
+  ok(/try\{ return localStorage\.getItem\(PROINV_KEY\)/.test(appjs) && /try\{ localStorage\.setItem\("sp_proInvito"/.test(appjs), "localStorage sempre in try/catch");
+  ok(!/localStorage[^\n]*proRaccoltaCache|proRaccoltaCache[^\n]*localStorage/.test(appjs), "la risposta del server sta in memoria");
+  ok(/#proInvito\{position:fixed;left:12px;bottom:12px/.test(stylesCss) && /@media \(max-width:880px\)\{ #proInvito\{display:none\} \}/.test(stylesCss) && /body\.cust-editor #proInvito\{display:none !important\}/.test(stylesCss), "chip in basso a sinistra, nascosto su telefono e nell'editor «Crea elemento»");
+});
 /* «Palco pronto — PDF in un clic» (30/11/2026, onboarding P2) */
 t("pdfProntoDecidi: chi vede la barra «Scarica il PDF» e quando", () => {
   const d = (o) => A.pdfProntoDecidi(Object.assign({ altrui: false, mobile: false, stato: null, elementi: 5, bannerVisibile: false, finestraAperta: false }, o));

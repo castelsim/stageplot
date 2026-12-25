@@ -4572,6 +4572,19 @@ body.cust-contorno .item.selected .selbox{display:none}
 #expNudge .en-x{border:0;background:transparent;color:var(--text-2);font-size:18px;line-height:1;padding:2px 6px;border-radius:6px;cursor:pointer}
 #expNudge .en-x:hover{background:var(--accent-tint)}
 @media (max-width:880px){ #expNudge{display:none} }
+/* Invito «Professionisti in zona» (lotto 2b, 25/12/2026): chip quieto in basso a sinistra, come l'invito «cavi e corrente»; solo desktop, mai nell'editor «Crea elemento» */
+#proInvito{position:fixed;left:12px;bottom:12px;z-index:60;display:flex;align-items:center;gap:0;width:max-content;max-width:min(600px,calc(100vw - 24px));padding:2px 4px 2px 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface,#fff);color:var(--text-2);font-size:12px;line-height:1.3;box-shadow:0 1px 4px rgba(38,33,24,.10);animation:cqIn .3s ease both}
+#proInvito[hidden]{display:none}
+#proInvito .pi-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#proInvito .pi-si{flex:none;color:var(--accent-strong);font-weight:600;text-decoration:none;padding:4px 8px;min-height:28px;display:inline-flex;align-items:center;border-radius:999px;white-space:nowrap}
+#proInvito .pi-si:hover{background:var(--accent-tint)}
+#proInvito .pi-x{flex:none;border:0;background:transparent;color:var(--text-2);font-size:13px;line-height:1;padding:4px 8px;min-height:28px;cursor:pointer;border-radius:999px}
+#proInvito .pi-x:hover{background:var(--accent-tint);color:var(--text)}
+#proInvito .pi-si:focus-visible, #proInvito .pi-x:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+body.dark #proInvito{box-shadow:0 1px 4px rgba(0,0,0,.4)}
+body.cust-editor #proInvito{display:none !important}
+@media (max-width:880px){ #proInvito{display:none} }
+@media (prefers-reduced-motion:reduce){ #proInvito{animation:none} }
 
 /* ===== UX lotti 6, 8, 9 (16/11/2026) ===== */
 /* Lotto 6 — elenco «I tuoi progetti»: titolo su tre righe (il testo intero è nel tooltip), azioni che vanno a capo sul telefono, ricerca */
