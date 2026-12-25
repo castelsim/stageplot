@@ -1,7 +1,7 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import GOLD from "./fixtures/mcp-tools-list-sezioni.json" with { type: "json" };
 import SEZIONI_JSON from "./scheda-sezioni.json" with { type: "json" };
-import { azzeraCacheSpazi, type Deps, type EsitoScheda, gestisciMcp } from "./mcp-server.ts";
+import { azzeraCacheSpazi, type Deps, type EsitoScheda, gestisciMcp, SEZIONI_CHIAVI, sezioneCanonica } from "./mcp-server.ts";
 
 // N12_sem_5: le sezioni della scheda stanno in UN posto (`src/scheda-sezioni.js` → `scheda-sezioni.json`). Il server costruisce da lì i testi
 // `SEZIONI` e le colonne di aggiorna_sezione: `tools/list` deve restare IDENTICO a prima, byte per byte (golden = sha256 del JSON intero,
@@ -72,4 +72,9 @@ Deno.test("aggiungi_nota e prossimi_eventi nominano le sezioni giuste (dal JSON,
   for (const s of SEZIONI_JSON.sezioni) assertStringIncludes(prossimi, s.chiave);
   // le sezioni a tabella e solo quelle non accettano note
   for (const s of SEZIONI_JSON.sezioni) assertEquals(s.accettaNote, !("colonne" in s), s.chiave);
+});
+
+Deno.test("le chiavi che il server riconosce (e i nomi italiani) sono quelle del JSON", () => {
+  assertEquals([...SEZIONI_CHIAVI], SEZIONI_JSON.sezioni.map((s) => s.chiave));
+  for (const s of SEZIONI_JSON.sezioni) { assertEquals(sezioneCanonica(s.chiave), s.chiave); assertEquals(sezioneCanonica(s.nome), s.chiave, s.nome); }
 });

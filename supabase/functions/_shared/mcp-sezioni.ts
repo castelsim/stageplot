@@ -34,4 +34,5 @@ export function altreSezioniNote(): string {
   return SEZIONI.filter((s) => s.accettaNote && s.chiave !== "note").map((s) => "`" + s.chiave + "`").join(", ");
 }
 /** le chiavi delle sezioni, nell'ordine della cartellina */
-export const CHIAVI_SEZIONI: readonly string[] = SEZIONI.map((s) => s.chiave);
+export type ChiaveSezione = "info" | "convocazioni" | "organico" | "logistica" | "pasti" | "scaletta" | "mixerini" | "note" | "post_concerto";   // solo il TIPO: i valori vengono dal JSON (il test confronta i due)
+export const CHIAVI_SEZIONI: readonly ChiaveSezione[] = SEZIONI.map((s) => s.chiave as ChiaveSezione);
