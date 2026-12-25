@@ -39,7 +39,7 @@
      "maxLength": 40
     },
     "con_telefoni": {
-     "description": "true to get phone numbers in full (default false: masked)",
+     "description": "true to get phone numbers in full (default false: masked); needs the Sharing permission",
      "type": "boolean"
     }
    },

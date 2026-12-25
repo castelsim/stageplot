@@ -52364,17 +52364,20 @@ function agenteData(s){ try{ var d=new Date(String(s).replace(/(\.\d{3})\d+/,"$1
    `agentePermessiDi` legge l'elenco del server (solo le app con una riga); `agentePermessiBlocco` disegna i due interruttori: il tocco cambia subito
    e torna indietro con l'errore se il server non salva. `imposta(campo, valore, cb(ok))` la dà chi chiama (app o chiave). */
 function agentePermessiDi(elenco, clientId){
-  var p={aggiunte:true, scrittura:false};
-  (Array.isArray(elenco)?elenco:[]).forEach(function(x){ if(x && String(x.client_id)===String(clientId)) p={aggiunte:x.aggiunte!==false, scrittura:x.scrittura===true}; });
+  var p={aggiunte:true, scrittura:false, condivisione:false};
+  (Array.isArray(elenco)?elenco:[]).forEach(function(x){ if(x && String(x.client_id)===String(clientId)) p={aggiunte:x.aggiunte!==false, scrittura:x.scrittura===true, condivisione:x.condivisione===true}; });
   return p;
 }
+/* nome del parametro della funzione SQL per ogni interruttore (UNO solo a ogni tocco) */
+function agentePermessoParam(campo){ return campo==="scrittura"?"p_scrittura":campo==="condivisione"?"p_condivisione":"p_aggiunte"; }
 function agentePermessiBlocco(valori, imposta){
   var box=document.createElement("div"); box.className="agperm";
   var er=document.createElement("div"); er.className="agperm-err"; er.setAttribute("role","alert");
-  ["aggiunte","scrittura"].forEach(function(campo){
+  ["aggiunte","scrittura","condivisione"].forEach(function(campo){
     var b=document.createElement("button");
     b.type="button"; b.className="agsw"; b.setAttribute("role","switch"); b.setAttribute("aria-checked", valori[campo]===true?"true":"false");
-    b.innerHTML='<span class="agsw-t">'+esc(campo==="aggiunte"?uiT("agente.perm.note"):uiT("agente.perm.scrivi"))+'</span><span class="agsw-i" aria-hidden="true"></span>';
+    b.innerHTML='<span class="agsw-t">'+esc(campo==="aggiunte"?uiT("agente.perm.note"):campo==="scrittura"?uiT("agente.perm.scrivi"):uiT("agente.perm.condividi"))+
+      (campo==="condivisione"?'<small>'+esc(uiT("agente.perm.condividiNota"))+'</small>':'')+'</span><span class="agsw-i" aria-hidden="true"></span>';
     b.addEventListener("click", function(){
       var nuovo=b.getAttribute("aria-checked")!=="true";
       b.disabled=true; b.setAttribute("aria-checked", nuovo?"true":"false"); er.textContent="";
@@ -52413,7 +52416,7 @@ function agenteDisegnaElenco(){
           });
         });
         riga.appendChild(b);
-        riga.appendChild(agentePermessiBlocco({aggiunte:c.aggiunte!==false, scrittura:c.scrittura===true}, function(campo, valore, cb){
+        riga.appendChild(agentePermessiBlocco({aggiunte:c.aggiunte!==false, scrittura:c.scrittura===true, condivisione:c.condivisione===true}, function(campo, valore, cb){
           window.__cloud.agente.permessoChiave(c.id, campo, valore, cb);
         }));
       }
@@ -58395,11 +58398,11 @@ function maybeAskStageSize(explicit){
     /* Permessi (24/12/2026): `permessiApp` = le righe salvate (app senza riga = di serie); chi scrive è solo il proprietario, con la sessione normale. */
     permessiApp:function(cb){ agenteRpc("mcp_permessi_mie", {}, function(d){ cb(d&&d.ok===true&&Array.isArray(d.app)?d.app:null); }); },
     permessoApp:function(clientId, campo, valore, cb){
-      var a={p_client:String(clientId)}; a[campo==="scrittura"?"p_scrittura":"p_aggiunte"]=!!valore;
+      var a={p_client:String(clientId)}; a[agentePermessoParam(campo)]=!!valore;
       agenteRpc("mcp_permessi_imposta", a, function(d){ cb(!!(d&&d.ok===true)); });
     },
     permessoChiave:function(id, campo, valore, cb){
-      var a={p_id:id}; a[campo==="scrittura"?"p_scrittura":"p_aggiunte"]=!!valore;
+      var a={p_id:id}; a[agentePermessoParam(campo)]=!!valore;
       agenteRpc("mcp_chiave_permessi_imposta", a, function(d){ cb(!!(d&&d.ok===true)); });
     },
     urlMcp:SUPABASE_URL+"/functions/v1/mcp",
