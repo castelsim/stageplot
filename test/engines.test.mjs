@@ -858,7 +858,7 @@ t("etichette strumento / persona / entrambi: di serie solo strumento, una sola r
   ok(/<button class="mrow" data-act="etichette" id="mEtichRow" hidden>/.test(html), "Menu del telefono: la riga «Etichette» c'è, nascosta di serie");
   ok(/id="mMenuEtich"/.test(html), "e mostra il valore in corso");
   ok(/a==="etichette"\)\{[^}]*\["strumento","persona","entrambi"\][^}]*etichetteImpostaModo\(/.test(appjs), "un tocco passa al modo dopo (strumento → persona → entrambi → strumento) con la stessa funzione del pannello");
-  ok(/er\.hidden=!\(state\.items\|\|\[\]\)\.some\(function\(it\)\{ return it && contactEligible\(it\.type\)/.test(appjs), "la riga compare solo se c'è una postazione di persona, come nel pannello");
+  ok(/er\.hidden=!\(state\.items\|\|\[\]\)\.some\(function\(it\)\{ return it && nomeEligible\(it\)/.test(appjs), "la riga compare solo se c'è una postazione di persona, come nel pannello");
 });
 t("nomi di persona nel link: il client segue la stessa tabella di casi del server (project-sharing.ts)", () => {
   reset();
@@ -54597,6 +54597,76 @@ t("telefono · «Ruota» col lucchetto chiuso non ruota anche con un elemento so
   ok(B.itemEditable(c) === false, "premessa: bloccato");
   el.mPeekRot.click();
   eq([c.rot || 0, B.undoStack.length], [r0, p0], "bloccato: resta dov'è");
+});
+/* R1 (25/12/2026) · il NOME di chi suona vale per ogni musicista del disegno, non solo per chi ha il bottone Contatto. */
+const R1_SENZA_CONTATTO = ["gtstand", "gtacustica", "bassstand", "musChitClassica", "batteristaR", "percussionistaR", "cajonpost", "grancoda", "mezzacoda", "musFisarmonica"];
+t("R1 · nome di chi suona: i dieci tipi senza Contatto sì; spia, marimba e cajon senza musicista no; il Contatto non si allarga", () => {
+  reset(); const prima = A.state.etichette;
+  try {
+    A.state.etichette = "persona";
+    R1_SENZA_CONTATTO.forEach((k) => { const it = add(k, 300, 300); it.persona = "Marco"; eq(A.personaDi(it), "Marco", k); ok(!A.contactEligible(k), k + ": premessa, niente Contatto"); });
+    ["wedge", "marimba"].forEach((k) => { const it = add(k, 500, 300); it.persona = "Marco"; eq(A.personaDi(it), "", k); });
+    const c = add("cajonpost", 600, 300); c.parts.mus = false; c.persona = "Marco"; eq(A.personaDi(c), "", "cajon senza musicista");
+  } finally { A.state.etichette = prima; }
+});
+t("R1 · nome di chi suona: sul leggio della chitarra «sigla · Marco» in Entrambi, «Marco» in Persona, la sola sigla in Strumento", () => {
+  reset(); const prima = A.state.etichette;
+  try {
+    const g = add("gtstand", 300, 300); g.persona = "Marco"; g.labelMode = "abbr";
+    delete A.state.etichette; const sigla = A.lblTesti(g)[0]; ok(sigla && sigla.indexOf("Marco") < 0, "Strumento: " + sigla);
+    A.state.etichette = "entrambi"; eq(A.lblTesti(g)[0], sigla + " \u00b7 Marco");
+    A.state.etichette = "persona"; eq(A.lblTesti(g)[0], "Marco");
+  } finally { A.state.etichette = prima; }
+});
+t("R1 · nome di chi suona: l'interruttore Etichette compare anche con la sola chitarra e «Prendi i nomi da Orchestre» li copia", () => {
+  reset(); const g = add("gtstand", 300, 300);
+  const doc0 = A.document, orc0 = A.orcSeats, sec = { style: { display: "none" } };
+  try {
+    A.document = { getElementById: (id) => (id === "etichSec" ? sec : null), querySelectorAll: () => [] };
+    A.renderEtichette(); eq(sec.style.display, "block", "l'interruttore c'è");
+    A.document = doc0;
+    A.orcSeats = { pid: "p", byItem: { [g.id]: [{ musician_name: "Marco  Prova" }] }, productions: [] };
+    A.etichettePrendiDaOrchestre(); eq(g.persona, "Marco Prova");
+  } finally { A.document = doc0; A.orcSeats = orc0; }
+  const t0 = leggiTemplate();
+  ok(/var _pv=\(etichetteModo\(\)!=="strumento" && nomeEligible\(it\)\)/.test(t0), "casella del nome nel pannello");
+  ok(/er\.hidden=!\(state\.items\|\|\[\]\)\.some\(function\(it\)\{ return it && nomeEligible\(it\); \}\)/.test(t0), "riga Etichette del menu sul telefono");
+});
+/* R1 (25/12/2026) · il tastierista nasce seduto (20/11): il suo sgabello si conta. Solo sulle tastiere NUOVE. */
+t("R1 · sgabello del tastierista: catalogo e tasto rapido ne contano 1; in piedi 0; chi ha scritto panca:false resta a 0; il salvato senza panca non cambia", () => {
+  const conta = () => A.countAccessori(A.state.items).sgabelli;
+  reset(); A.addItemGesto("tastiera", A.rotPosaCatalogo("tastiera")); eq(conta(), 1, "catalogo");
+  eq(A.sgabelliDi(A.state.items[0]), [["tastiere", 1]], "è uno sgabello da tastiere");
+  reset(); A.primoPassoPosa("tastiera"); eq(conta(), 1, "tasto rapido");
+  reset(); add("tastiera", 300, 300, { fig: true, posa: "piedi" }); eq(conta(), 0, "in piedi");
+  reset(); add("tastiera", 300, 300, { fig: true, panca: false }); eq(conta(), 0, "scelta esplicita");
+  reset(); add("tastiera", 300, 300); eq(conta(), 0, "senza tastierista lo sgabello resta a scelta (13/10)");
+  reset(); const it = add("tastiera", 300, 300, { fig: true }); delete it.panca;
+  const salvato = JSON.parse(A.docToJSON()); reset(); A.loadDoc(salvato);
+  eq([A.state.items[0].panca, conta()], [undefined, 0], "progetto già salvato: com'era");
+});
+/* R1 (25/12/2026) · Condividi con l'account e senza chiave del link: si dice, non si ripiega sull'istantanea. Si preme il tasto VERO. */
+function appConCondividi(conAccount) {
+  const finto = () => { const a = {}; return { value: "", textContent: "", hidden: false, style: {}, focus() {}, select() {},
+    addEventListener(t, f) { (a[t] = a[t] || []).push(f); }, click() { (a.click || []).forEach((f) => f({})); } }; };
+  const el = { shareModal: finto(), shareUrl: finto(), shareStatus: finto(), bShareHdr: finto() };
+  el.shareModal.hidden = true;
+  const B = loadApp(null, null, el);
+  B.buildShareUrl = () => "https://stageplot.it/app/#p=istantanea";
+  B.flushCloudAutosave = (cb) => cb(true);
+  B.__cloud = { user: () => (conAccount ? { id: "u1" } : null), currentId: () => "p1", save: (cb) => cb("p1"), ensureShareTokenFor: (id, cb) => cb(null) };
+  el.bShareHdr.click();
+  return el;
+}
+t("R1 · Condividi: con l'account e senza chiave del link compare l'errore e nessun link; senza account l'istantanea resta", () => {
+  const con = appConCondividi(true);
+  eq([con.shareUrl.value, con.shareStatus.textContent], ["", "Impossibile preparare il link. Riprova."]);
+  const senza = appConCondividi(false);
+  eq(senza.shareUrl.value, "https://stageplot.it/app/#p=istantanea", "senza account come prima");
+});
+t("R1 · la richiesta del nome non parla di Consulenza a chi sta condividendo", () => {
+  const f = appjs.slice(appjs.indexOf("function askProjectName(then){"), appjs.indexOf("function saveProject(onSaved"));
+  ok(/Serve per ritrovarlo e per riconoscerlo quando lo mandi\. Es\. /.test(f) && !/Consulenza Tecnica/.test(f));
 });
 if (SHARD) console.log("\nshard " + SHARD.k + "/" + SHARD.n + ": " + (pass + fail) + " test eseguiti (di cui " + __pesantiEseguiti + " pesanti su " + Object.keys(PESANTI).length + " elencati), " + __verifiche + " verifiche");
 t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne rinomini uno, aggiorna l'elenco o perde il parallelismo in CI", () => {
