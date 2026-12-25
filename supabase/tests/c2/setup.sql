@@ -1,4 +1,4 @@
--- banco usa-e-getta di C2: ruoli, schemi e tabelle minime (le funzioni provate sono quelle VERE della migrazione 0135). Dati inventati.
+-- banco usa-e-getta di C2: ruoli, schemi e tabelle minime (le funzioni provate sono quelle VERE della migrazione 0137). Dati inventati.
 create role anon nologin; create role authenticated nologin; create role service_role nologin;
 create schema auth; create schema sicurezza;
 create function auth.jwt() returns jsonb language sql stable as $$ select '{}'::jsonb $$;

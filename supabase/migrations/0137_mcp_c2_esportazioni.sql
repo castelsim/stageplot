@@ -1,4 +1,4 @@
--- 0135 (25/12/2026; numero dato dalla regia (0132 professionisti, 0133 sic_11, 0134 C8)) — MCP C2: esportazioni una alla volta (difetti 2, 14, 5 del rapporto del 25/12).
+-- 0137 (25/12/2026; numero dato dalla regia (0132 professionisti, 0133 sic_11, 0134 C8)) — MCP C2: esportazioni una alla volta (difetti 2, 14, 5 del rapporto del 25/12).
 --
 --  1. RESTITUZIONE DEL CONTO. Ogni disegno NUOVO conta nelle quote (`mcp_render_conta_per`, `mcp_render_conta_vivo`). Se poi il browser non parte, il conto va restituito.
 --     Per non lasciare a nessuno un «azzera la mia quota», il conto restituisce una RICEVUTA (uuid casuale, monouso, legata all'account e al giorno) con le chiavi dei contatori

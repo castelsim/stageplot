@@ -1,5 +1,5 @@
 # Esportazioni una alla volta (C2, 25/12/2026): restituzione del conto con ricevuta monouso
-# e tetti dei disegni con codice `limite_disegni` (migrazione 0135; il numero definitivo lo dà l'ordine di merge). Banco: Postgres 16 usa-e-getta + supabase/tests/c2/tests.sql.
+# e tetti dei disegni con codice `limite_disegni` (migrazione 0137; il numero definitivo lo dà l'ordine di merge). Banco: Postgres 16 usa-e-getta + supabase/tests/c2/tests.sql.
 
 name: Esportazioni una alla volta (SQL)
 
