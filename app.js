@@ -31328,7 +31328,7 @@ function addItem(type, over, silenzioso){   /* silenzioso (06/10/2026): crea e m
   if(DOUBLE_TYPES[type]){ it.sep=defSepOf({type:type}); it.w=sepToW(DOUBLE_TYPES[type], it.sep); it.d=DOUBLE_TYPES[type].dbl[1]; }
   if(t.dir){ it.podio=false; it.leggio=true; }
   if(LEGGIO_DI_SERIE[type]) it.leggio=true;   /* l'arpa nasce col suo leggio (Simone 20/10/2026) */
-  if(type==="tastiera" && over && over.fig) it.fig=true;
+  if(type==="tastiera" && over && over.fig){ it.fig=true; it.panca=true; }   /* il tastierista è seduto (20/11): il suo sgabello si conta. Solo sulle tastiere nuove; i salvati restano com'erano (13/10), e `over.panca` scritto vince qui sotto */
   if(state.lookDefault==="schematico" && lookScrive(it)) it.look="schematico";   /* B4: eredita l'aspetto predefinito del progetto */
   var _ld0=look2Dims(it); if(_ld0){ it.w=_ld0[0]; it.d=_ld0[1]; }   /* Fase 2 illustrato (default): footprint = illustrazione */
   if(autoNumbered(type)){   /* nome progressivo: Flauto 1, Flauto 2, … (doppie = 2 nomi) */

@@ -54632,6 +54632,19 @@ t("R1 · nome di chi suona: l'interruttore Etichette compare anche con la sola c
   ok(/var _pv=\(etichetteModo\(\)!=="strumento" && nomeEligible\(it\)\)/.test(t0), "casella del nome nel pannello");
   ok(/er\.hidden=!\(state\.items\|\|\[\]\)\.some\(function\(it\)\{ return it && nomeEligible\(it\); \}\)/.test(t0), "riga Etichette del menu sul telefono");
 });
+/* R1 (25/12/2026) · il tastierista nasce seduto (20/11): il suo sgabello si conta. Solo sulle tastiere NUOVE. */
+t("R1 · sgabello del tastierista: catalogo e tasto rapido ne contano 1; in piedi 0; chi ha scritto panca:false resta a 0; il salvato senza panca non cambia", () => {
+  const conta = () => A.countAccessori(A.state.items).sgabelli;
+  reset(); A.addItemGesto("tastiera", A.rotPosaCatalogo("tastiera")); eq(conta(), 1, "catalogo");
+  eq(A.sgabelliDi(A.state.items[0]), [["tastiere", 1]], "è uno sgabello da tastiere");
+  reset(); A.primoPassoPosa("tastiera"); eq(conta(), 1, "tasto rapido");
+  reset(); add("tastiera", 300, 300, { fig: true, posa: "piedi" }); eq(conta(), 0, "in piedi");
+  reset(); add("tastiera", 300, 300, { fig: true, panca: false }); eq(conta(), 0, "scelta esplicita");
+  reset(); add("tastiera", 300, 300); eq(conta(), 0, "senza tastierista lo sgabello resta a scelta (13/10)");
+  reset(); const it = add("tastiera", 300, 300, { fig: true }); delete it.panca;
+  const salvato = JSON.parse(A.docToJSON()); reset(); A.loadDoc(salvato);
+  eq([A.state.items[0].panca, conta()], [undefined, 0], "progetto già salvato: com'era");
+});
 if (SHARD) console.log("\nshard " + SHARD.k + "/" + SHARD.n + ": " + (pass + fail) + " test eseguiti (di cui " + __pesantiEseguiti + " pesanti su " + Object.keys(PESANTI).length + " elencati), " + __verifiche + " verifiche");
 t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne rinomini uno, aggiorna l'elenco o perde il parallelismo in CI", () => {
   const mancanti = Object.keys(PESANTI).filter((n) => !__nomiTest.has(n));
