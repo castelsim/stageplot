@@ -7647,7 +7647,7 @@ t("nel PDF e nel PNG i nomi stanno sopra gli elementi", () => {
   const svg = A.stageSceneSvg ? null : null;
   const f = appjs.slice(appjs.indexOf("var fgLbls='', bgLbls=''"), appjs.indexOf("window.__scenePrint=_keepPrint;"));
   ok(/try\{ m=itemMarkup\(it\); lb=_lblSink\.join\(''\); \} finally \{ _lblSink=null; \}/.test(f), "i nomi vengono raccolti a parte");
-  ok(/fgItems\+fgLbls\+audioCab/.test(f), "e disegnati dopo tutti gli elementi a fuoco");
+  ok(/fgItems\+(\(zoneGroup \? miczoneSopraMarkup\(\) : ''\)\+)?fgLbls\+audioCab/.test(f), "e disegnati dopo tutti gli elementi a fuoco");
   ok(/bgItems\+bgLbls\+'<\/g>'/.test(f), "i nomi del contesto sfumano col contesto");
   ok(/_lblSchermo=false;/.test(f), "nel PDF nessuna scala dello schermo");
 });
@@ -56326,6 +56326,32 @@ t("primi elementi: chitarra e basso dal tasto rapido hanno gli stessi campi dell
     ok(tasto.sedia === true && tasto.leggio === true && tasto.ampli === true && tasto.pedaliera === true, k + ": sedia, leggio, ampli e pedaliera");
   }
   ok(/var pov=povPostazione\(k\);/.test(appjs), "il catalogo costruisce la voce con la stessa funzione");
+});
+
+/* ===== ZONA MICROFONICA SOPRA LA PEDANA (R6, 25/12/2026): la pedana disegnata dopo la coprirebbe; contorno e nome si ripetono sopra, senza cambiare l'ordine degli elementi ===== */
+const _zonaPedana = (xZona) => {
+  reset(); A.applyStageSize(10, 8, false);
+  const z = A.addItem("miczone", { x: xZona, y: 300 }, true); Object.assign(z, { x: xZona, y: 300, w: 220, d: 150, label: "Archi" });
+  const p = A.addItem("pedana", { x: 300, y: 300 }, true); Object.assign(p, { x: 300, y: 300, w: 300, d: 200 });
+  return A.stageSceneSvg(null, {});
+};
+const _mzSopraG = (svg) => (svg.match(/<g id="layMzSopra"[\s\S]*?<\/g><\/g>/) || [""])[0];
+t("zona sopra la pedana: nel file contorno e nome si ripetono una volta, dopo gli elementi, senza ricevere clic", () => {
+  const svg = _zonaPedana(300), su = _mzSopraG(svg);
+  eq((svg.match(/id="layMzSopra"/g) || []).length, 1);
+  ok(/pointer-events:none/.test(su) && /fill="none"/.test(su) && /Archi/.test(su) && !/<circle/.test(su), su.slice(0, 200));
+  const elementi = [...svg.matchAll(/class="item[ "]/g)].map((m) => m.index);
+  ok(elementi.length > 0 && svg.indexOf('id="layMzSopra"') > elementi[elementi.length - 1], "dopo gli elementi");
+  ok(svg.indexOf('id="layMicZones"') < svg.indexOf('class="item', svg.indexOf('id="layMicZones"') + 200), "la zona piena resta sotto");
+});
+t("zona sopra la pedana: una zona libera non ha doppioni; lo stesso sul palco a schermo, e col livello spento niente", () => {
+  ok(!/layMzSopra/.test(_zonaPedana(800)), "libera: nessun doppione nel file");
+  _zonaPedana(300);
+  eq((A.miczoneSopraMarkup().match(/Archi/g) || []).length, 1, "a schermo: una volta");
+  _zonaPedana(800);
+  eq(A.miczoneSopraMarkup(), "", "libera: niente");
+  ok(/var mzSopra=mzShown \? miczoneSopraMarkup\(\) : ''/.test(appjs), "col livello spento il gruppo non nasce");
+  ok(/layItems">'\+items\+'<\/g>'\+\s*mzSopra/.test(appjs), "a schermo sta subito dopo gli elementi");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
