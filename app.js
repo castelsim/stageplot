@@ -8311,6 +8311,8 @@ var __localSaveWarned=false;
 var localWriterId;
 try{ localWriterId=(window.crypto&&typeof window.crypto.randomUUID==="function")?window.crypto.randomUUID():null; }catch(_writerIdErr){}
 localWriterId=String(localWriterId||Date.now()+"."+Math.random().toString(36).slice(2));
+/* (25/12) il documento creato qui (Nuovo, Importa, ripristino come nuovo) non è ancora MAI stato nello spazio locale e non ha un id */
+var documentoMaiScritto=false;
 var localWriteCounter=0, localExpectedRevision=null, localStorageIdentity=null, localConflictWarned=false;
 try{ localStorageIdentity=window.localStorage; }
 catch(_storageGetterErr){ window.__localStorageUnavailable=true; }
@@ -8344,6 +8346,15 @@ function slotAltraScheda(raw, mioCloudId, mioContentSig){
   /* un altro documento: se vive solo lì (nessun id: anche la scrittura a metà di un'apertura, prima che l'id arrivi)
      o ha modifiche non ancora online, non si tocca; il nostro è online e non corre rischi */
   return (!suo || L.cloudPending===true || L.venueUnavailable===true) ? "aspetta" : "prendi";
+}
+/* Come slotAltraScheda, ma un documento mai scritto non è in conflitto con nessuno: con l'account può andare online, quindi non tocca il lavoro
+   dell'altra scheda (lo lascia dov'è finché non è al sicuro). Senza account lo spazio locale è l'unica casa: resta il conflitto. */
+function esitoSlot(raw){
+  var mio=mioCloudIdLocale(), e=slotAltraScheda(raw, mio, window.__bootContentSig), C=window.__cloud;
+  if(e!=="conflitto" || !documentoMaiScritto || mio || !(C && C.user && C.user())) return e;
+  var L=null; try{ L=JSON.parse(raw)._local; }catch(x){}
+  if(!L) return e;
+  return (!L.cloudId || L.cloudPending===true || L.venueUnavailable===true) ? "aspetta" : "prendi";
 }
 function mioCloudIdLocale(){
   var C=window.__cloud;
@@ -8391,7 +8402,7 @@ var recuperoScheda=Date.now().toString(36)+"-"+Math.random().toString(36).slice(
 function recuperoConflittoSalva(occasione){
   if(!window.__localConflict || paloTemporaneoAttivo()) return false;
   var fatto=false, prima=null;
-  try{ prima=localStorage.getItem(VER_KEY); fatto=saveVersion(RECUPERO_NOME,true,"conflitto",{soloCloud:true, senzaPotare:!!occasione && occasione!=="uscita"})===true; }catch(e2){ return false; }
+  try{ prima=localStorage.getItem(VER_KEY); fatto=saveVersion(RECUPERO_NOME,true,"conflitto",{soloCloud:true, senzaPotare:!!occasione && occasione!=="uscita", marca:{uscita:true, vivo:true, scheda:recuperoScheda}})/* marchi PRIMA del tetto dei 30: `uscita` = da proporre, `vivo` = la scheda è aperta */===true; }catch(e2){ return false; }
   if(!fatto){ if(occasione==="periodico") dilloSpazioPieno(uiT("recupero.spazioPienoConflitto")); return false; }
   try{   /* il punto nuovo è in testa; i vecchi con lo stesso nome si tolgono DOPO (se il salvataggio fallisce non si perde niente) */
     /* i vecchi punti d'uscita si tolgono solo se non c'è più lavoro da perdere: già proposti (`offerto`) o con lo stesso identico contenuto. Con DUE schede in
@@ -8399,8 +8410,6 @@ function recuperoConflittoSalva(occasione){
        di 30 punti li protegge a sua volta (puntoDaTenere). */
     var nuovoDati=(loadVersions()[0]||{}).data;
     var vs=loadVersions().filter(function(v,i){ return i===0 || !(v && v.tipo==="conflitto" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda); });
-    if(vs[0]){ vs[0].uscita=true; vs[0].scheda=recuperoScheda; }   /* il marcatore della proposta: solo i punti scritti USCENDO da una scheda in conflitto; e di quale scheda */
-    if(vs[0]) vs[0].vivo=true;   /* finché la scheda è aperta (lock) le altre non lo propongono */
     localStorage.setItem(VER_KEY, JSON.stringify(vs));
     schedaViva();
     if((occasione==="periodico"||occasione==="nascosta") && !soloRamMargine()){
@@ -8478,7 +8487,7 @@ function soloRamPunto(occasione){
 /* la scheda è ancora qui (tornata in primo piano, o «Resta»): se il suo punto ha tolto il margine all'altra, lo spazio si libera; il lavoro è in RAM */
 function soloRamLibera(){
   try{
-    var vs=loadVersions(), r=vs.filter(function(v){ return !(v && (v.ram===true||v.vivo===true) && v.scheda===recuperoScheda); });   /* solo-RAM o conflitto, di questa scheda */
+    var vs=loadVersions(), r=vs.filter(function(v){ return !soloRamMio(v); });   /* solo il punto solo-RAM: quello di un conflitto resta (è l'unica copia su disco) */
     if(r.length===vs.length || soloRamMargine()) return;
     localStorage.setItem(VER_KEY, JSON.stringify(r)); renderVersionPanel();
   }catch(e){}
@@ -8983,7 +8992,7 @@ function persistLocalState(forceLockedMetadata){
       localStorageIdentity=localStorage; localExpectedRevision=localRevisionFromRaw(existingRaw);
       window.__localConflict=false; localConflictWarned=false;
     } else if(localExpectedRevision!=null && localRevisionFromRaw(existingRaw)!==localExpectedRevision){
-      var _altra=slotAltraScheda(existingRaw, mioCloudIdLocale(), window.__bootContentSig);
+      var _altra=esitoSlot(existingRaw);
       if(_altra==="aspetta"){ soloRamSegna(); return true; }   /* il progetto di questa scheda è online: lo spazio locale resta all'altra finché non salva; intanto il lavoro è solo in RAM (SR-01) */
       if(_altra==="conflitto"){ markLocalConflict(); return false; }
       /* "uguale" / "prendi": si scrive sopra, come prima di ogni altra scheda */
@@ -9033,7 +9042,7 @@ function persistLocalState(forceLockedMetadata){
     localDoc._local.localRevision=localRevision;
     payload=JSON.stringify(localDoc);
     localStorage.setItem(LS_KEY,payload);
-    localExpectedRevision=localRevision;
+    localExpectedRevision=localRevision; documentoMaiScritto=false;
     window.__localStorageUnavailable=false; __localSaveWarned=false;
     soloRamSpegni();   /* lo spazio locale è di nuovo di questa scheda */
   }catch(e){
@@ -9068,7 +9077,7 @@ window.addEventListener("storage",function(e){
   if(!e || e.key!==LS_KEY || foreignDoc()) return;
   var incoming=localRevisionFromRaw(e.newValue);
   if(localExpectedRevision==null || incoming===localExpectedRevision) return;
-  var esito=slotAltraScheda(e.newValue, mioCloudIdLocale(), window.__bootContentSig);
+  var esito=esitoSlot(e.newValue);
   if(esito==="uguale") localExpectedRevision=incoming;   /* stesso documento riscritto dall'altra scheda: è ancora il nostro */
   else if(esito==="conflitto") markLocalConflict();
   else if(esito==="prendi" && window.__soloRam===true) persistLocalState();   /* l'altro progetto è al sicuro: il lavoro in RAM va subito in locale (SR-01) */
@@ -10131,6 +10140,7 @@ function activatePreparedProject(prepared, opts){
      non può essere ripristinato sopra il nuovo cloud ID senza corrompere varianti e associazione. */
   if(!opts.keepCloud){
     detachCloudDoc(true);   /* commitPreparedDoc ha già incrementato l'epoch; qui azzera anche boot id/rev pre-modulo */
+    documentoMaiScritto=true;
   }
   cacheVenueImg(state.venue,activeVar);   /* l'import può portare con sé una planimetria (.json completo): mettila in cache */
   ensureItemIds();
@@ -13435,6 +13445,11 @@ function recalcItemDims(it){
   if(VOCE[it.type] && it.poltrona===true){ var vm=voceMisure(it); it.w=vm[0]; it.d=vm[1]; return; }   /* voce in poltrona (05/10) */
   if(it.type==="cantante"){ it.d = cantanteDepth(it); return; }
 }
+/* TITOLO E COLONNA `title` (25/12/2026). Il salvataggio scrive nella colonna un ripiego («Senza titolo» o il luogo) quando il
+   titolo è vuoto: riletto, diventava il titolo vero e finiva nel cartiglio. La colonna entra nel documento solo se è DIVERSA
+   dal ripiego, cioè se il progetto è stato rinominato dalla lista. Restituisce il titolo da mettere, o null. */
+function titoloDiRipiego(st){ return (((st&&(st.titolo||st.luogo))||"")+"").trim()||"Senza titolo"; }
+function titoloDaColonna(col, st){ return (col==null || String(col)===titoloDiRipiego(st)) ? null : String(col).slice(0,120); }
 /* normalizza item "grezzi" (es. generati dall'AI): chiavi valide, dimensioni/parts di default, id garantito */
 function sanitizeItems(arr){
   var used=Object.create(null);
@@ -25562,7 +25577,14 @@ function primoPassoDecidi(o){
   if(!o || o.altrui || o.bloccato || o.editorElemento || o.onboarded || o.deep) return false;
   return o.elementi===0;
 }
-function primoPassoPosa(tipo){ if(TYPES[tipo]) addItem(tipo, rotPosaCatalogo(tipo)); }   /* l'unico punto in cui i tasti posano: stesso gesto del clic sul catalogo (usato anche da «E poi?», sotto) */
+/* La «Postazione» di chitarre e bassi come la posa il catalogo (sedia, strumento, leggio, ampli, pedaliera): una sola definizione per catalogo e tasti rapidi. Gli altri tipi: niente di più. */
+function povPostazione(k){
+  var t=TYPES[k]; if(!t || !t.gtr) return undefined;
+  var pov={sedia:true, leggio:true, ampli:true, pedaliera:true}; var gz=gtrSize(pov, t); pov.w=gz[0]; pov.d=gz[1];
+  if(k==="gtacustica") pov._ampSerie=true;   /* 13/12/2026: nei progetti NUOVI (dv:1) l'acustica nasce senza ampli (addItem toglie il segno e l'ampli); nei vecchi il segno si butta e la postazione è quella di sempre */
+  return pov;
+}
+function primoPassoPosa(tipo){ if(TYPES[tipo]) addItemGesto(tipo, rotPosaCatalogo(tipo, povPostazione(tipo))); }   /* l'unico punto in cui i tasti posano: stessa voce e stesso gesto del clic sul catalogo (usato anche da «E poi?», sotto) */
 function primoPassoDati(){
   var onb=false; try{ onb=!!localStorage.getItem("sp_onboarded"); }catch(_e){}
   return { altrui:foreignDoc() || !!window.__cabStatic, bloccato:!!(window.__projLocked || window.__verChiusa), editorElemento:custEditorAttivo(),
@@ -25629,9 +25651,9 @@ function primoPasso2Decidi(o){   /* → i tasti da proporre (tipi non ancora pos
 }
 function primoPasso2Dati(){
   var st=null; try{ st=localStorage.getItem("sp_pp2"); }catch(_e){}
-  var o=primoPassoDati();
+  var o=primoPassoDati(), posati=(state.items||[]).filter(function(i){ return !i.diFor; });   /* la DI nata col basso o con la tastiera non l'ha posata l'utente */
   return { mobile:isMobile() && window.innerHeight>=500, altrui:o.altrui, bloccato:o.bloccato, editorElemento:o.editorElemento, deep:o.deep,
-    stato:st, elementi:(state.items||[]).length, tipi:(state.items||[]).map(function(i){ return i.type; }) };
+    stato:st, elementi:posati.length, tipi:posati.map(function(i){ return i.type; }) };
 }
 function primoPasso2Interrotto(){   /* una cosa alla volta: finestre e pannelli grandi. I cassetti «Aggiungi»/«Elementi» stanno SOPRA la riga e non la tolgono */
   var cm=document.getElementById("cloudModal"), b=document.body;
@@ -31690,8 +31712,7 @@ function catRilingua(){
         entries.push({k:k, nome:nome, over:over||null, dim:dim});
       }
       if(TYPES[k].gtr){   /* chitarre: postazione completa (sedia + strumento + leggio + ampli + pedaliera) */
-        var pov={sedia:true, leggio:true, ampli:true, pedaliera:true}; var gz=gtrSize(pov, TYPES[k]); pov.w=gz[0]; pov.d=gz[1];
-        if(k==="gtacustica") pov._ampSerie=true;   /* 13/12/2026: nei progetti NUOVI (dv:1) l'acustica nasce senza ampli (addItem toglie il segno e l'ampli); nei vecchi il segno si butta e la postazione è quella di sempre */
+        var pov=povPostazione(k);
         addBtn("Postazione "+TYPES[k].nome.toLowerCase(), pov, "sedia·leggio·ampli·pedaliera");
       } else {
         addBtn(TYPES[k].nome);
@@ -37770,6 +37791,7 @@ function beginNewDocument(initialState,options){
   commitPreparedDoc(prepareDoc(_nuovo));
   window.__docLoadBlocked=null;
   detachCloudDoc(true);   /* commitPreparedDoc ha già invalidato tutte le callback del documento precedente */
+  documentoMaiScritto=true;
   resetHistory(); sel=null; selSet={}; clearVenueImg();
   /* Funzioni avanzate (decisione di Simone 14/12/2026): un progetto NUOVO (palco vuoto, modello, formazione) parte con tutte le funzioni spente,
      anche se in precedenza erano accese. Passa dal punto unico, così si aggiornano dispositivo e account e una lista aperta si chiude.
@@ -57918,7 +57940,7 @@ function maybeAskStageSize(explicit){
     var venueSig=bundle?venueImageBundleSig(bundle):"";
     var av=null; try{ av=(prepared.variants||[]).filter(function(v){ return v && v.id===prepared.active; })[0]||null; }catch(_av){}
     var st=(av&&av.state)||{};
-    return {sig:projectContentSig(doc,venueSig),canon:contenutoCanonico(doc,venueSig),venueSig:venueSig,titolo:((st.titolo||st.luogo||"")+"").trim()||"Senza titolo"};
+    return {sig:projectContentSig(doc,venueSig),canon:contenutoCanonico(doc,venueSig),venueSig:venueSig,titolo:titoloDiRipiego(st)};
   }
   /* FALSI CONFLITTI (A1-02 e A1-03, 20/12/2026). Il controllo di versione è sull'`updated_at`, ma il database lo cambia a OGNI
      update: anche solo per titolo, lucchetto, link condiviso, Cestino→ripristino; e anche per un salvataggio andato a buon fine di cui
@@ -57997,7 +58019,7 @@ function maybeAskStageSize(explicit){
         }
         try{
           importProject(JSON.stringify(r.data.data), {keepCloud:true, autosave:false});
-          if(r.data.title!=null){ state.titolo=String(r.data.title).slice(0,120); if(typeof setEventInputs==="function") setEventInputs(); }
+          applicaTitoloEsterno(titoloDaColonna(r.data.title, state));
           var gi=applyVenueImage(r.data.venue_image,true); setCloudImgSig(gi ? venueImgSig(state.venue) : ((state.venue && state.venue._dataUrl) ? "__migrate__" : ""));
           if(!r.data.venue_image && !state.venue){ window.__bootVenueUnavailable=false; }
           setRev(r.data.updated_at);
@@ -58121,7 +58143,7 @@ function maybeAskStageSize(explicit){
       return d.toLocaleDateString("it-IT")+" "+d.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
     }catch(e){ return ""; }
   }
-  function projTitle(){ return (state.titolo||state.luogo||"").trim() || "Senza titolo"; }
+  function projTitle(){ return titoloDiRipiego(state); }
 
   /* «Punti di ripristino…» è uscito dal menu File (13/08) e vive qui, accanto alle altre azioni sul
      progetto. Il pannello si apre nella colonna destra: il modale va chiuso prima, o lo coprirebbe. */
@@ -59028,10 +59050,7 @@ function maybeAskStageSize(explicit){
           try{
             activatePreparedProject(prepared,{autosave:false, persist:false});   /* commit soltanto dopo validazione, recovery e flush. Lo spazio locale si scrive più sotto, con l'id già noto: scritto qui, con lo spazio di un'altra scheda in sospeso, sembrava un conflitto */
             cloudCurrentId=id; setRev(r.data.updated_at); orcSeatsSync();
-            if(r.data.title!=null){ state.titolo=String(r.data.title).slice(0,120);
-              TITLE_INPUTS.forEach(function(eid){ var e=document.getElementById(eid); if(e) e.value=state.titolo; });
-              if(typeof setEventInputs==="function") setEventInputs();
-            }   /* la colonna title è autorevole: evita read-modify-write del blob durante una rinomina */
+            applicaTitoloEsterno(titoloDaColonna(r.data.title, state));   /* la colonna vince solo se rinominata dalla lista (evita read-modify-write del blob) */
             var gotImg=applyVenueImage(r.data.venue_image,true);   /* immagine planimetria dalla colonna dedicata */
             setCloudImgSig(gotImg ? venueImgSig() : ((state.venue && state.venue._dataUrl) ? "__migrate__" : ""));   /* immagine solo dentro `data` (progetto vecchio) → migra al prossimo salvataggio */
             if(!r.data.venue_image && !state.venue) window.__bootVenueUnavailable=false;
