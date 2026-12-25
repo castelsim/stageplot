@@ -37260,6 +37260,19 @@ t("orientamento: rotazione propria di ogni tipo — a rot 0 le icone «strumento
     eq(!!orFlag(e), att, tipo + " " + (look || "illustrato") + " rot " + rot);
   });
 });
+t("orientamento: Tastiera semplice «In piedi» — il tastierista sta dietro i tasti e a rot 0 guarda il pubblico (26/12: era segnalata giusta e taciuta di spalle)", () => {
+  /* [posa, look, rot, segnalata?] — «Strumento» resta com'era: tasti a +y, a rot 0 il tastierista è di spalle */
+  [["piedi", "", 0, false], ["piedi", "", 180, true], ["", "", 0, true], ["", "", 180, false], ["piedi", "schematico", 0, true]].forEach(([posa, look, rot, att]) => {
+    const e = { type: "tastiera", rot }; if (posa) e.posa = posa; if (look) e.look = look;
+    eq(!!orFlag(e), att, "tastiera " + (posa || "senza posa") + " " + (look || "") + " rot " + rot);
+  });
+  /* il passaggio Strumento → In piedi gira l'elemento di 180°: chi guardava il pubblico continua a guardarlo, senza avviso */
+  const it = palcoOr([{ type: "tastiera", rot: 180 }])[0];
+  A.impostaDisegno(it, "piedi");
+  eq([it.posa, it.rot, !!A.orientAnalisi(it)], ["piedi", 0, false], "dal controllo «Disegno»");
+  const g = palcoOr([{ type: "tastiera", posa: "piedi", rot: 180 }])[0];
+  eq(A.orientAnalisi(g).verso, 0, "«Giralo» porta il tastierista verso il pubblico");
+});
 t("orientamento: fuori controllo — direttore, accessori, strumento solo senza figura, elementi fuori dal palco, tipi senza musicista", () => {
   eq(orFlag({ type: "direttore", rot: 180 }), null, "il direttore guarda l'orchestra");
   eq(orFlag({ type: "pedaliera", rot: 0 }), null, "la pedaliera è un accessorio");

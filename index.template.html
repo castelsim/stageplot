@@ -42943,6 +42943,7 @@ function orientBase(it){
   var ty=it.type, schem=(it.look==="schematico");
   var v=OR_PIU_Y_EXTRA[ty]; if(v==null) v=USA_DA_PIU_Y[ty];
   if(ty==="tastiera" && it.fig) v="solo";
+  if(ty==="tastiera" && inPiedi(it)) return 0;   /* «In piedi»: il tastierista sta a −y dietro i tasti e guarda il pubblico (la posa gira l'elemento di 180°, vedi impostaPosa) */
   if(v) return (v==="solo" ? schem : true) ? 180 : 0;
   if(VOCE[ty]) return 0;
   if(POSTAZ[ty] || DOUBLE_TYPES[ty]) return (!schem || it.sedia) ? 0 : null;   /* «strumento solo» senza sedia: nessuna figura */
