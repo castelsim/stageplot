@@ -291,6 +291,8 @@ function erroreRpc(r: { ok?: boolean; errore?: string } | null | undefined, segn
   // L2d (0114): tetto giornaliero dei disegni del servizio (i minuti di browser sono in comune): niente 429, il segnale «troppe» è solo del singolo account
   if (r?.errore === "limite_servizio") return errore("Daily export limit of the service reached; try again tomorrow. In the stageplot.it editor the export always works.");
   if (r?.errore === "bloccato") return errore(MESSAGGI_RPC.bloccato);
+  // sic_6 (0146): link permanenti e numeri di telefono in chiaro hanno un permesso proprio, spento di serie
+  if (r?.errore === "condivisione_non_permessa") return errore("Sharing is not enabled for this connection: the user must turn on sharing in stageplot.it (connected agents).");
   if (r?.errore === "cronologia_spenta") return errore("The stage plot history is not active yet.");
   if (r?.errore === "non_trovato") return errore("Project not found (it does not exist, it is in the Trash or it does not belong to your account).");
   return errore(predefinito);
@@ -864,7 +866,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     inputSchema: z.object({
       id: idScheda,
       sezione: z.string().max(40).optional().describe("one section, by key or Italian name; default: all"),
-      con_telefoni: z.boolean().optional().describe("true to get phone numbers in full (default false: masked)"),
+      con_telefoni: z.boolean().optional().describe("true to get phone numbers in full (default false: masked); needs the Sharing permission"),
       ...(spazi ? { spazio: z.enum(SPAZI as [Spazio, ...Spazio[]]).optional().describe("read the setlist or line-up space instead; `sezione` is then ignored; phone numbers are always masked there") } : {}),
     }),
     annotations: { title: "Read the event sheet", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -1090,7 +1092,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       giorni: z.number().int().min(1).max(31).optional().describe("how many days, including today: 1 = today only; an event whose `tra_giorni` = N needs giorni ≥ N+1 (default 7)"),
       sezione: z.string().max(40).optional().describe("one section of the event sheet, by key or Italian name (default: none, only the list of events)"),
       cerca: z.string().max(60).optional().describe("only with `sezione`: keep the rows that contain any of these words (singular/plural and accents do not matter)"),
-      con_telefoni: z.boolean().optional().describe("true to get phone numbers in full (default false: masked)"),
+      con_telefoni: z.boolean().optional().describe("true to get phone numbers in full (default false: masked); needs the Sharing permission"),
     }),
     annotations: { title: "Upcoming events", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, async ({ giorni, sezione, cerca, con_telefoni }) => {
@@ -1339,7 +1341,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       id: idScheda,
       documento: z.enum(DOCUMENTI_SCHEDA).describe("scaletta_fonico | convocazioni_orari | logistica | cartellina_a3"),
       formato: z.enum(["pdf"]).optional().describe("pdf (the only format, default)"),
-      con_telefoni: z.boolean().optional().describe("true to print phone numbers (default false: left out)"),
+      con_telefoni: z.boolean().optional().describe("true to print phone numbers (default false: left out); needs the Sharing permission"),
       scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)]).optional()
         .describe("only for cartellina_a3: the scene drawn on the front (number counted from 0, or scene id); default: the active scene"),
     }),
@@ -1379,7 +1381,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       "Anyone with the link sees only the image (title block included), never contacts, notes or editing; not indexed. `id` = project from elenco_progetti. " +
       "`azione`: `crea` (if the link exists it is returned again), `leggi` (list the links), `revoca` (switch off for good: without `scena` it switches off ALL the live links of the project, with `scena` only the one tied to that scene), `rigenera` (old link off, new one). " +
       "By default the link follows the scene open in the editor at the last save; with `scena` (number from 0, or the scene id) it is tied to that scene. " +
-      "Result: `link`, `scena` (scene id, or null = follows the active scene), `creato_il_roma`, `nuovo`, `avviso`; `leggi` gives a list, `revoca` gives `revocati`. Limits: 3 live links per project, 20 per account. Tell the user anyone with the link can see the image. For one precise moment (or a PDF) use esporta_stageplot.",
+      "Result: `link`, `scena` (scene id, or null = follows the active scene), `creato_il_roma`, `nuovo`, `avviso`; `leggi` gives a list, `revoca` gives `revocati`. `crea`/`rigenera` need the Sharing permission. Limits: 3 live links per project, 20 per account. Tell the user anyone with the link can see the image. For one precise moment (or a PDF) use esporta_stageplot.",
     inputSchema: z.object({
       id: z.string().describe("project id, from elenco_progetti (uuid format)"),
       azione: z.enum(["crea", "leggi", "revoca", "rigenera"]).describe("crea | leggi | revoca | rigenera"),

@@ -15,7 +15,7 @@ async function tokenViva(uid) {
   const h = b64({ alg: "HS256", typ: "JWT" }), p = b64({ role: "authenticated", aud: "authenticated", sub: uid, exp: Math.floor(Date.now() / 1000) + 900, client_id: "client-finto", session_id: sid });
   return `${h}.${p}.${createHmac("sha256", env.JWT_SECRET).update(h + "." + p).digest("base64url")}`;
 }
-async function chiave(a) { const r = await rpc(env, a.tok, "mcp_chiave_crea", { p_nome: "Prova" }); assert.equal(r.d.ok, true, JSON.stringify(r.d)); return r.d.chiave; }
+async function chiave(a, flags = { p_condivisione: true }) { const r = await rpc(env, a.tok, "mcp_chiave_crea", { p_nome: "Prova", ...flags }); assert.equal(r.d.ok, true, JSON.stringify(r.d)); return r.d.chiave; }
 async function progetto(uid) {
   const id = randomUUID();
   const data = { _doc: 1, active: "V2", variants: [
@@ -47,6 +47,7 @@ run("0115: la chiave crea (idempotente), legge, rigenera e revoca; B non tocca i
 run("0115: tabelle chiuse (anon, sessione, token OAuth); le RPC interne non sono esposte; il token OAuth usa la sua RPC, la sessione normale no", async () => {
   const a = await account("lv-t", s); await abilita(a.uid);
   const tok = await tokenViva(a.uid);
+  await psql(`insert into public.mcp_permessi (user_id, client_id, condivisione) values ('${a.uid}', 'client-finto', true) on conflict (user_id, client_id) do update set condivisione = true;`);
   for (const t of [a.tok, tok, env.ANON_KEY]) for (const tab of ["mcp_link_vivi", "mcp_segreti"]) {
     assert.ok(!(await rest(env, t, tab + "?select=*")).ok, tab + " non si legge");
     assert.ok(!(await rest(env, t, tab, { method: "POST", body: { nome: "vivo" } })).ok, tab + " non si scrive");
@@ -81,5 +82,31 @@ run("0115: il Worker (anon + segreto): senza segreto o con segreto sbagliato = n
   assert.equal((await rpc(env, a.tok, "mcp_link_vivo_stato", { p_codice: cod, p_segreto: seg })).ok, false, "un utente loggato non usa la porta del Worker");
   assert.equal((await link(k, id, "revoca")).d.revocati, 1);
   assert.deepEqual((await stato(cod, seg)).d, nd, "revoca immediata");
+  await psql(`delete from public.mcp_segreti;`);
+});
+
+run("sic_6 (0145): senza «condivisione» crea e rigenera sono rifiutati (chiave e app), leggi e revoca restano libere; si accende solo dall'app con la sessione normale", async () => {
+  const a = await account("lv-c", s); await abilita(a.uid);
+  const k = await chiave(a, {});   // di serie: condivisione spenta
+  const id = await progetto(a.uid);
+  const E = "condivisione_non_permessa";
+  assert.equal((await link(k, id, "crea")).d.errore, E);
+  assert.equal((await link(k, id, "rigenera")).d.errore, E);
+  assert.equal((await link(k, id, "leggi")).d.ok, true, "leggi libera");
+  assert.equal((await link(k, id, "revoca")).d.ok, true, "revoca libera");
+  const tok = await tokenViva(a.uid);
+  for (const az of ["crea", "rigenera"]) assert.equal((await rpc(env, tok, "mcp_utente_link_vivo", { p_id: id, p_azione: az, p_scena: null })).d.errore, E, "app senza riga: " + az);
+  for (const az of ["leggi", "revoca"]) assert.equal((await rpc(env, tok, "mcp_utente_link_vivo", { p_id: id, p_azione: az, p_scena: null })).d.ok, true, "app: " + az);
+  // il token OAuth non si accende i permessi; la sessione normale sì, solo per l'app e solo quel campo
+  assert.equal((await rpc(env, tok, "mcp_permessi_imposta", { p_client: "client-finto", p_condivisione: true })).status, 403);
+  const acc = await rpc(env, a.tok, "mcp_permessi_imposta", { p_client: "client-finto", p_condivisione: true });
+  assert.deepEqual([acc.d.ok, acc.d.condivisione, acc.d.aggiunte, acc.d.scrittura], [true, true, true, false], JSON.stringify(acc.d));
+  assert.equal((await rpc(env, tok, "mcp_utente_link_vivo", { p_id: id, p_azione: "crea", p_scena: null })).d.ok, true, "app con permesso");
+  assert.equal((await link(k, id, "crea")).d.errore, E, "la chiave non eredita dall'app");
+  const ch = (await rpc(env, a.tok, "mcp_chiavi_mie", {})).d.chiavi.find((x) => x.prefisso === k.slice(0, 8));
+  assert.equal(ch.condivisione, false);
+  assert.equal((await rpc(env, a.tok, "mcp_chiave_permessi_imposta", { p_id: ch.id, p_condivisione: true })).d.condivisione, true);
+  assert.equal((await link(k, id, "crea")).d.ok, true, "chiave con permesso");
+  assert.ok((await rpc(env, a.tok, "mcp_permessi_mie", {})).d.app.some((x) => x.client_id === "client-finto" && x.condivisione === true));
   await psql(`delete from public.mcp_segreti;`);
 });

@@ -1079,5 +1079,7 @@
   "agente.app.revocata": "App scollegata: smette di funzionare subito.",
   "agente.perm.note": "Può aggiungere note",
   "agente.perm.scrivi": "Può riscrivere le sezioni della scheda",
-  "agente.perm.nota": "Di serie un'app può aggiungere note alla scheda evento; riscriverne le sezioni lo decidi tu, app per app. Ogni modifica resta nella cronologia."
+  "agente.perm.condividi": "Condivisione",
+  "agente.perm.condividiNota": "Link permanenti allo stage plot e numeri di telefono in chiaro.",
+  "agente.perm.nota": "Di serie un'app può aggiungere note alla scheda evento; riscriverne le sezioni lo decidi tu, app per app. Ogni modifica resta nella cronologia. Link permanenti e numeri di telefono in chiaro restano spenti finché non li accendi."
 }

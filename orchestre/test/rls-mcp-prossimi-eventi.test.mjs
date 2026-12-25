@@ -20,7 +20,7 @@ async function tokenViva(uid) {
 }
 async function chiave(a) {
   await psql(`insert into public.mcp_abilitati (user_id) values ('${a.uid}') on conflict do nothing;`);
-  const r = await rpc(env, a.tok, "mcp_chiave_crea", { p_nome: "Prova" });
+  const r = await rpc(env, a.tok, "mcp_chiave_crea", { p_nome: "Prova", p_condivisione: true });   // sic_6: i telefoni in chiaro chiedono il permesso
   assert.equal(r.d.ok, true, JSON.stringify(r.d));
   return r.d.chiave;
 }
