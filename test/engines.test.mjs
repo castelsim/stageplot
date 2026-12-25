@@ -37337,6 +37337,53 @@ t("orientamento: il pannello Audit e la pillola «cose da guardare» lo mostrano
   ok(/x\.rule==="orientamento"; \}\)\.length;/.test(js.slice(js.indexOf("function cosaMancaFrase"), js.indexOf("function cosaMancaBreve"))), "la pillola conta la domanda");
 });
 
+/* ---- LOTTO 4 (25/12/2026): controlli e zone — SR-08, SR-09, SR-10 ---- */
+t("SR-08: il direttore di spalle si segnala anche quando un musicista è girato (due avvisi, due chiavi)", () => {
+  const chiavi = () => A.auditEngine().findings.filter((x) => /^orientamento/.test(x.rule));
+  const archi = [{ type: "vlnpost", x: 400, y: 300, label: "V1" }, { type: "vlnpost", x: 500, y: 300, label: "V2" }, { type: "vlnpost", x: 600, y: 300, label: "V3" }];
+  const dir = { type: "direttore", x: 500, y: 500, rot: 180 };
+  palcoOr([...archi, dir]);
+  eq(chiavi().map((x) => x.rule), ["orientamento-direttore"], "solo il direttore");
+  palcoOr([...archi, dir, { type: "tastiera", x: 200, y: 300, rot: 0, label: "Tasti" }]);
+  eq(chiavi().map((x) => x.rule), ["orientamento", "orientamento-direttore"], "musicisti e direttore: due avvisi");
+  ok(/direttore dà le spalle/.test(chiavi()[1].msg), "il secondo è del direttore");
+  const M = A.cosaManca();
+  eq(A.cosaMancaFrase(M), (M.gialli + 2) + " cose da guardare", "la pillola conta le due domande");
+  chiavi()[1].act2.run();   /* «È giusto così» chiude solo quello del direttore */
+  eq(chiavi().map((x) => x.rule), ["orientamento"], "resta quello dei musicisti");
+});
+t("SR-08: in auditEngine due add(...) non usano mai la stessa chiave", () => {
+  const sorg = String(A.auditEngine), chiavi = [];
+  for (const m of sorg.matchAll(/(^|[^.\w$])add\(/g)) {
+    let i = m.index + m[0].length, prof = 0, inizio = i; const args = [];
+    for (; i < sorg.length; i++) {
+      const c = sorg[i];
+      if (c === '"' || c === "'") { for (i++; sorg[i] !== c; i++) if (sorg[i] === "\\") i++; continue; }
+      if (c === "/" && sorg[i + 1] === "*") { i = sorg.indexOf("*/", i) + 1; continue; }
+      if (c === "(" || c === "[" || c === "{") prof++;
+      else if (c === ")" || c === "]" || c === "}") { if (!prof) break; prof--; }
+      else if (c === "," && !prof) { args.push(sorg.slice(inizio, i)); inizio = i + 1; }
+    }
+    args.push(sorg.slice(inizio, i));
+    const chiave = /^\s*"([^"]*)"\s*$/.exec(args[5] || "");
+    if (chiave) chiavi.push(chiave[1]);
+  }
+  ok(chiavi.length > 20, "lettura delle chiavi: " + chiavi.length);
+  eq(chiavi.filter((k, i) => chiavi.indexOf(k) !== i), [], "chiavi ripetute");
+});
+t("SR-10: le zone microfoniche di un JSON generato dall'IA nascono con colori diversi, e uno scelto resta", () => {
+  const zona = (i, extra) => ({ id: "z" + i, type: "miczone", x: 200 * i, y: 200, ...extra });
+  const tre = A.sanitizeItems([zona(1), zona(2), zona(3)]);
+  eq(new Set(tre.map((z) => z.zcol)).size, 3, "tre zone, tre colori: " + tre.map((z) => z.zcol));
+  ok(tre.every((z) => /^#[0-9a-f]{6}$/i.test(z.zcol)), "colori validi");
+  const scelto = tre[0].zcol;
+  const con = A.sanitizeItems([zona(1), zona(2, { zcol: scelto }), zona(3, { zcol: "red\"><script>" })]);
+  eq(con[1].zcol, scelto, "il colore già scelto è rispettato");
+  eq(new Set(con.map((z) => z.zcol)).size, 3, "gli altri prendono colori liberi");
+  ok(con.every((z) => /^#[0-9a-f]{6}$/i.test(z.zcol)), "un valore non valido non entra");
+  eq(A.sanitizeItems([{ id: "w", type: "wedge", x: 0, y: 0 }])[0].zcol, undefined, "solo le zone");
+});
+
 /* ---- STATO DEL DOCUMENTO: «Provvisorio» / «Definitivo» (15/11/2026, S22 parte 1) ---- */
 t("Stato del documento: normalizzazione, salvataggio e riapertura; assente = come prima", () => {
   reset();
@@ -52247,11 +52294,11 @@ t("UI-3 · orientDaRivedere dà anche direttore e microfoni (prima 0 su ogni pro
   its = base(); dir = its[0]; gir = its[4];
   /* il pannello: avviso suo, con «Giralo» e «È giusto così»; i musicisti non cambiano */
   dir.rot = 180; gir.rot = 0;
-  const f = A.auditEngine().findings.filter(x => x.rule === "orientamento");
+  const f = A.auditEngine().findings.filter(x => x.rule === "orientamento-direttore");
   eq(f.length, 1, "un solo avviso (i musicisti sono a posto): quello di direttore e microfono");
   ok(/2 elementi sono rivolti dalla parte sbagliata \(il direttore e 1 microfono\): è giusto\?/.test(f[0].msg), "frase: " + f[0].msg);
   f[0].act.run(); eq([dir.rot, gir.rot], [0, 180], "«Giralli»: direttore a 0, giraffa a 180");
-  dir.rot = 180; A.auditEngine().findings.find(x => x.rule === "orientamento").act2.run(); eq(dir.orOk, 180, "«È giusto così» ricordato");
+  dir.rot = 180; A.auditEngine().findings.find(x => x.rule === "orientamento-direttore").act2.run(); eq(dir.orOk, 180, "«È giusto così» ricordato");
   ok(!A.orientAnalisi(dir), "e non si riapre finché non lo giri");
   /* fuori dal palco o senza nessuno da guardare: niente */
   palcoOr([{ type: "direttore", x: 500, y: 500, rot: 180 }]); ok(!A.orientAnalisi(A.state.items[0]), "direttore solo: niente da guardare");
