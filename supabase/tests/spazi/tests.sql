@@ -229,7 +229,7 @@ begin
   assert r ->> 'errore' = 'forma_non_valida' and r::text like '%tipo:%', 'la seconda ha un tipo sbagliato: ' || r::text;
   assert (select dati from public.stageplot_spazi where project_id = P1 and spazio = 'scaletta') = d0, 'e la prima non è rimasta';
   -- una scrittura buona: versione +1, revisione +1, cronologia con i dati, specchio uguale
-  r := public.spazio_modifica(P1, 'scaletta', '[{"op":"aggiungi","voce":{"tipo":"parlato","titolo":"Saluti","ora":"21:05","id":"s500"},"dopo":"inizio"},{"op":"cambia","id":"s2","campi":{"canta":"Persona Nuova","note":null}}]', v);
+  r := public.spazio_modifica(P1, 'scaletta', '[{"op":"aggiungi","voce":{"tipo":"parlato","titolo":"Saluti","ora":"21:05","id":"s60"},"dopo":"inizio"},{"op":"cambia","id":"s2","campi":{"canta":"Persona Nuova","note":null}}]', v);
   assert (r ->> 'ok')::boolean, 'scrittura: ' || r::text;
   assert (r ->> 'versione')::int = v + 1 and (r ->> 'revisione')::int = rev + 1, 'versione e revisione +1: ' || r::text;
   assert (select dati from public.stageplot_scheda_storico where project_id = P1 and sezione = 'scaletta' and revisione = rev + 1) = (select dati from public.stageplot_spazi where project_id = P1 and spazio = 'scaletta'), 'la cronologia ha i dati interi';
@@ -240,11 +240,11 @@ begin
   assert (select testo from public.stageplot_scheda_sezioni where project_id = P1 and sezione = 'scaletta') like '%da chiarire%', 'la parola «da chiarire» c''è';
   -- sposta: in coda (senza «dopo») e in testa
   r := public.spazio_leggi(P1, 'scaletta'); v := (r ->> 'versione')::int;
-  r := public.spazio_modifica(P1, 'scaletta', '[{"op":"sposta","id":"s500"}]', v);
-  assert (r ->> 'ok')::boolean and r -> 'voci' -> 30 ->> 'id' = 's500', 'sposta in coda: ' || (r -> 'voci' -> 30 ->> 'id');
-  r := public.spazio_modifica(P1, 'scaletta', '[{"op":"sposta","id":"s500","dopo":"inizio"}]', (r ->> 'versione')::int);
-  assert (r ->> 'ok')::boolean and r -> 'voci' -> 0 ->> 'id' = 's500', 'sposta in testa';
-  r := public.spazio_modifica(P1, 'scaletta', '[{"op":"sposta","id":"s500","dopo":"s500"}]', (r ->> 'versione')::int);
+  r := public.spazio_modifica(P1, 'scaletta', '[{"op":"sposta","id":"s60"}]', v);
+  assert (r ->> 'ok')::boolean and r -> 'voci' -> 30 ->> 'id' = 's60', 'sposta in coda: ' || (r -> 'voci' -> 30 ->> 'id');
+  r := public.spazio_modifica(P1, 'scaletta', '[{"op":"sposta","id":"s60","dopo":"inizio"}]', (r ->> 'versione')::int);
+  assert (r ->> 'ok')::boolean and r -> 'voci' -> 0 ->> 'id' = 's60', 'sposta in testa';
+  r := public.spazio_modifica(P1, 'scaletta', '[{"op":"sposta","id":"s60","dopo":"s60"}]', (r ->> 'versione')::int);
   assert r ->> 'errore' = 'forma_non_valida', 'non si sposta dopo se stesso';
   -- conflitto: versione vecchia → i dati attuali, senza scrivere
   r := public.spazio_modifica(P1, 'scaletta', '[{"op":"togli","id":"s1"}]', v);

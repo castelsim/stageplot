@@ -1,0 +1,26 @@
+# sic_14 (25/12/2026): maschera dei telefoni (test d'oro main ↔ nuovo), note che non cambiano data/ora/luogo, id e dimensioni delle operazioni sugli spazi. Postgres 16 usa-e-getta con le migrazioni VERE.
+name: Scheda e telefoni (SQL)
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**", "supabase/tests/scheda_telefoni/**", ".github/workflows/scheda-telefoni-sql.yml"]
+  pull_request:
+    paths: ["supabase/migrations/**", "supabase/tests/scheda_telefoni/**", ".github/workflows/scheda-telefoni-sql.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scheda-telefoni-sql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scheda-telefoni-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Prove SQL di sic_14 (telefoni, note, spazi)
+        run: sh supabase/tests/scheda_telefoni/banco.sh

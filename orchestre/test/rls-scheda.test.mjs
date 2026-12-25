@@ -281,7 +281,7 @@ run("note: data e ora di Roma, in coda, solo nelle sezioni a testo libero (in ta
   const romaOra = await sql(`select to_json(to_char(now() at time zone 'Europe/Rome', 'DD/MM/YYYY HH24:MI'));`);
   assert.ok(n.aggiunta_il === romaOra || n.aggiunta_il.slice(0, 11) === romaOra.slice(0, 11), "ora di Roma: " + n.aggiunta_il + " vs " + romaOra);
   assert.equal((await A.key("nota", { p_id: id, p_testo: "seconda", p_sezione: "Post-concerto" })).d.sezione, "post_concerto");
-  assert.equal(sez(await A.app("leggi", { p_id: id, p_sezione: "note" }), "note").testo, `- ${n.aggiunta_il} — primo\n  su due righe`);
+  assert.equal(sez(await A.app("leggi", { p_id: id, p_sezione: "note" }), "note").testo, `- ${n.aggiunta_il} — primo\n  › su due righe`);
   for (const t of ["scaletta", "Convocazioni e orari", "mixerini", "Organico"]) assert.equal((await A.app("nota", { p_id: id, p_testo: "x", p_sezione: t })).d.errore, "sezione_a_tabella", t);
   assert.equal((await A.app("nota", { p_id: id, p_testo: "   " })).d.errore, "forma_non_valida");
   assert.equal((await A.app("nota", { p_id: id, p_testo: "x".repeat(2001) })).d.errore, "forma_non_valida");
