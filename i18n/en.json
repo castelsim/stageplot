@@ -306,6 +306,8 @@
   "cosaManca.nessunAvvisoBreve": "no warnings",
   "cosaManca.nessunAvvisoDisegno": "No warnings on the drawing.",
   "cosaManca.nessunaCriticitaDisegno": "No issues found on the drawing.",
+  "cosaManca.palcoContorno": "The stage shape has two overlapping corners: check the outline.",
+  "cosaManca.palcoContornoPerche": "With two corners on the same point the outline no longer matches the stage. Drag one of them away.",
   "cosaManca.sicFamiglia": "Safety",
   "cosaManca.sicMostra": "Show",
   "cosaManca.sicUsciteNessuna": "Audience: {posti} seats. The drawing has no emergency exit.",
