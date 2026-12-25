@@ -1,0 +1,28 @@
+# Difese OAuth nelle RPC (sic_5, 25/12/2026): le RPC che mandano mail, cancellano, esportano o cambiano i membri rifiutano il token OAuth
+# DENTRO il corpo (migrazione sic5, numero dato dall'ordine di merge). Banco: Postgres 16 usa-e-getta + supabase/tests/sic5/tests.sql.
+
+name: Difese OAuth nelle RPC (SQL)
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**", "supabase/tests/sic5/**", ".github/workflows/sic5-sql.yml"]
+  pull_request:
+    paths: ["supabase/migrations/**", "supabase/tests/sic5/**", ".github/workflows/sic5-sql.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sic5-sql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sic5-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: "Prove SQL sic_5, le RPC sensibili rifiutano il token OAuth"
+        run: sh supabase/tests/sic5/banco.sh
