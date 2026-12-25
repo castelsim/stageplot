@@ -1761,8 +1761,8 @@ svg.names-hidden .orc-name{display:none}
   @media(max-width:900px){ #bScheda:not([hidden]){display:inline-block} }
   .sc-pill{color:var(--accent);border-color:var(--accent-soft)}
   /* N11_usa_3 (A3): la pastiglia resta 18 px, l'area di tocco arriva a 44 con un ::before invisibile, simmetrica (±12 px) e dentro il contenitore, che non ritaglia più; non copre il titolo né la riga del palco */
-  .sc-pill-m::before{content:"";position:absolute;left:-8px;right:-8px;top:-12px;bottom:-12px}
-  .sc-pill-m{position:relative;flex:0 0 auto;margin-left:6px;border:1px solid var(--accent-soft);background:var(--surface);color:var(--accent-strong);z-index:2;border-radius:999px;font:600 11px/16px var(--font-ui);padding:0 8px;cursor:pointer}
+  .sc-pill-m::before{content:"";position:absolute;left:-8px;right:-8px;top:-13px;bottom:-13px}
+  .sc-pill-m{position:relative;flex:0 0 auto;margin:1px 0 1px 6px;border:1px solid var(--accent-soft);background:var(--surface);color:var(--accent-strong);z-index:2;border-radius:999px;font:600 11px/14px var(--font-ui);padding:0 8px;cursor:pointer}
   .sc-ov{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:330;background:rgba(38,33,24,.22);display:flex;justify-content:flex-end;align-items:stretch}
   .sc-ov[hidden]{display:none}
   .sc-pan{width:min(440px,100vw);height:100%;box-sizing:border-box;background:var(--surface);color:var(--text);border-left:1px solid var(--border);box-shadow:var(--elev-4);display:flex;flex-direction:column;font-family:var(--font-ui);min-height:0}
@@ -1874,7 +1874,7 @@ svg.names-hidden .orc-name{display:none}
   .pp-k{flex:0 0 auto;font-weight:600;font-size:11px;line-height:16px;border-radius:999px;padding:0 7px;border:1px solid var(--warning-border);color:var(--warning);background:var(--warning-bg);white-space:nowrap}
   .pp-cont{display:flex;align-items:flex-start;gap:8px;border-top:1px solid var(--border)}
   .pp-cont .pp-r{flex:1;min-width:0;border-top:0}
-  .pp-tel{display:inline-flex;align-items:center;min-height:40px;min-width:40px;justify-content:flex-end;color:var(--accent-strong);font:600 12px var(--font-ui)}
+  .pp-tel{display:inline-flex;box-sizing:border-box;align-items:flex-start;min-height:40px;min-width:40px;justify-content:flex-end;padding:8px 0 0;color:var(--accent-strong);font:600 12px var(--font-ui);line-height:17.55px}
   .pp-chips{display:flex;flex-wrap:wrap;gap:10px 6px;padding-top:14px}
   .pp-chip{position:relative;font:12px/1 var(--font-ui);color:var(--text-2);background:none;border:1px solid var(--border);border-radius:var(--r-md);padding:0 9px;min-height:30px;cursor:pointer}
   .pp-chip::before{content:"";position:absolute;left:0;right:0;top:-5px;bottom:-5px}
@@ -2318,6 +2318,9 @@ svg.names-hidden .orc-name{display:none}
     #mTop{display:block}
     /* A′: bande = barra alta (titolo+chip+? · palco+↶↷⤢) | palco a tutta altezza | dock */
     main{position:fixed;top:56px;left:0;right:0;bottom:calc(53px + var(--pp2-h,0px) + env(safe-area-inset-bottom,0px));background:var(--canvas-bg)}   /* --pp2-h: fascia di «E poi?» (onboarding L2), 0 quando non c'è */
+    /* con la pastiglia «Produzione» la linea scende di 5 px (4,5 px d'aria), titolo e misure restano dove sono */
+    #mTop:has(#mScheda:not([hidden])){height:61px;padding-bottom:5px}
+    body:has(#mScheda:not([hidden])) main{top:61px}
     /* PANNELLO-HUB: nascosto di default (canvas pieno); appare con selezione o pannelli (palco/evento/channel list) */
     /* `body #props` e non `#props`: più in basso nel file c'è `#props{display:flex}` (riga ~2310),
        senza media query e con la stessa specificità — e a parità vince l'ultima scritta. Risultato:

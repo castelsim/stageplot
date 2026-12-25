@@ -26864,7 +26864,7 @@ t("N11_usa_3 · telefono: quota della profondità dritta in vista girata, Esport
   ok(/\.pdf-export\.m1 \.pdf-exp-foot \.mstatus \.btn\{[^}]*display:flex;width:fit-content/.test(stylesCss), "A2: «Passa ad A3» su una riga sua");
   ok(/\.pdf-export\.m1 #pdfCancel\{[^}]*min-height:40px/.test(stylesCss) && /#pdfCancel[^}]*\}/.test(stylesCss), "A2: Annulla compatto (resta rosso: .btn.danger non si tocca)");
   /* A3: area di tocco della pastiglia Scheda */
-  ok(/\.sc-pill-m::before\{content:"";position:absolute;[^}]*top:-12px;bottom:-12px\}/.test(stylesCss) && /\.sc-pill-m\{position:relative;/.test(stylesCss), "A3: area di tocco ≥ 44 px con ::before invisibile");
+  ok(/\.sc-pill-m::before\{content:"";position:absolute;[^}]*top:-13px;bottom:-13px\}/.test(stylesCss) && /\.sc-pill-m\{position:relative;/.test(stylesCss), "A3: area di tocco di 40 px con ::before invisibile (pastiglia da 16 px)");
   ok(!/\.mtop-sub\{[^}]*overflow:hidden/.test(stylesCss) && /\.pdf-export\.m1 \.pdf-exp-foot \.mstatus \.btn::before\{content:"";position:absolute;[^}]*top:-2px;bottom:-2px/.test(stylesCss), "A3: .mtop-sub non ritaglia l'area di tocco (prova con clic veri: test/e2e-esporta/scheda-tocco.mjs); A2: «Passa ad A3» tocco 44 px");
   ok(/\.mtop-sub #mStageSum\{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis\}/.test(stylesCss), "A3: la riga del palco si stringe con i puntini (la pastiglia non esce dalla barra)");
   /* A4: contrasto e ARIA */
@@ -53573,6 +53573,27 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     ok(!/href="tel:/.test(A.pianoHtml({ sezioni: [{ sezione: "logistica", testo: "Referente: Ada ••• 4567" }] }, false, {})));
   });
 }
+
+t("PDP · giornata senza tabella: la riga che COMINCIA con un'ora va nella colonna dell'ora e si ordina; le altre restano com'erano", () => {
+  const testo = "ore 21 concerto\n15:30 Band a leggio\n- 18.00 porte\n20:00-20:30 – cena\nOre 9.20: scarico\nporte alle 20:15\n12.04 consegna targhe\n2 camion\n27.12.2026 prova\n18:00 oppure 19:00 ritrovo";
+  const r = A.pianoGiornata(testo);
+  eq(r.length, 10, "nessuna riga persa");
+  eq(r.filter(x => x.ora).map(x => [x.ora, x.fine, x.cosa]), [["09:20", "", "scarico"], ["15:30", "", "Band a leggio"], ["18:00", "", "porte"], ["20:00", "20:30", "cena"], ["21:00", "", "concerto"]]);
+  eq(r.filter(x => !x.ora).map(x => x.cosa).sort(), ["12.04 consegna targhe", "18:00 oppure 19:00 ritrovo", "2 camion", "27.12.2026 prova", "porte alle 20:15"]);
+  eq(A.pianoGiornata("ore 15-17 prove")[0].fine, "17:00");
+  eq(A.pianoGiornata("25:00 x")[0].ora, "", "un'ora che non esiste resta testo"); eq(A.pianoGiornata("ore 21esima replica")[0].ora, "", "parola attaccata: non è un'ora");
+  eq(A.pianoGiornata("19:00 porte, da confermare")[0].stato, "da_chiarire");
+});
+t("PDP · «Discord» e «Discordia» non sono un «da chiarire»; le fonti discordi sì", () => {
+  eq(A.pianoStato("Canale: server Discord della band"), "chiaro"); eq(A.pianoStato("Brano: Discordia"), "chiaro");
+  eq(A.pianoStato("orari discordi"), "da_chiarire"); eq(A.pianoStato("data discorde"), "da_chiarire"); eq(A.pianoStato("Discord: da chiarire"), "da_chiarire");
+});
+t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte dalla prima riga", () => {
+  ok(/#mTop:has\(#mScheda:not\(\[hidden\]\)\)\{height:61px;padding-bottom:5px\}/.test(stylesCss), "testata più alta solo con la pastiglia, titolo e misure fermi");
+  ok(/body:has\(#mScheda:not\(\[hidden\]\)\) main\{top:61px\}/.test(stylesCss), "il palco parte sotto la linea");
+  ok(/\.sc-pill-m::before\{[^}]*top:-13px;bottom:-13px\}/.test(stylesCss) && /\.sc-pill-m\{[^}]*font:600 11px\/14px/.test(stylesCss), "pastiglia da 16 px, zona di tocco 40");
+  ok(/\.pp-tel\{[^}]*box-sizing:border-box;[^}]*align-items:flex-start;[^}]*padding:8px 0 0;[^}]*line-height:17\.55px/.test(stylesCss), "«Chiama» sulla prima riga");
+});
 
 /* ───────── N12_sem_5 (25/12/2026): le sezioni della scheda in UN posto (src/scheda-sezioni.js → scheda-sezioni.json).
    Qui: l'app (elenco, nomi, colonne, maschera) ha gli stessi valori di prima del lotto e il JSON del server è la copia fedele della fonte.

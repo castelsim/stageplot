@@ -6415,7 +6415,8 @@ var PIANO_COLONNE_FISSE=["ora","cosa","chi","dove","nota"];
 function pianoPiega(s){ return String(s==null?"":s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""); }
 /* «da_chiarire» se la riga ha una forma aperta, anche se ne ha pure una di chiusura. A21 («oppure») vale solo nella cella Ora, passata a parte. */
 function pianoStato(testo, cellaOra){
-  var t=pianoPiega(testo), o=pianoPiega(cellaOra);
+  /* «Discord» (l'app) e «Discordia» per intero non sono fonti discordi. L'MCP li segna ancora: allineare mcp-punti.ts dopo il 29/12. */
+  var t=pianoPiega(testo).replace(/\bdiscord(ia)?\b/g,""), o=pianoPiega(cellaOra);
   return PIANO_FORME_APERTE.some(function(f){ return new RegExp(f.re).test(f.id==="A21"?o:t); }) ? "da_chiarire" : "chiaro";
 }
 function pianoDue(n){ return (n<10?"0":"")+n; }
@@ -6430,13 +6431,33 @@ function pianoOra(cella){
   else if(!/^[—–-]?$/.test(t) && pianoStato(t)==="chiaro") r.quando=t;
   return r;
 }
+/* Giornata scritta senza tabella: se la riga COMINCIA con un'ora («15:30 …», «ore 21 …», «- 18.00 …») restituisce ora, fine e il resto; altrimenti null.
+   Col punto e senza «ore» valgono solo i minuti 00, 15, 30, 45: «12.04» è una data. «18:00 oppure 19:00» resta com'è. */
+function pianoInizio(riga){
+  var t=String(riga).trim().replace(/^[-*•–—]\s+/,"");
+  var ORA="(\\d{1,2})(?:([:.])(\\d{2}))?";
+  var m=new RegExp("^((?:alle\\s+)?ore\\s+)?"+ORA+"(?:\\s*[-–—]\\s*"+ORA+")?(?![\\d/]|[.:]\\d)","i").exec(t);
+  if(!m) return null;
+  var buona=function(h,sep,min){
+    if(+h>23 || +(min||0)>59) return "";
+    if(!m[1] && (!sep || (sep==="." && +min%15))) return "";
+    return pianoDue(+h)+":"+(min||"00");
+  };
+  var ora=buona(m[2],m[3],m[4]), fine=m[5]?buona(m[5],m[6],m[7]):"";
+  if(!ora || (m[5] && !fine)) return null;
+  var resto=t.slice(m[0].length);
+  if(resto && !/^[\s,;:–—·.)-]/.test(resto)) return null;
+  resto=resto.replace(/^[\s,;:–—·.)-]+/,"");
+  if(/^(o|oppure)\s|^\//i.test(resto)) return null;
+  return {ora:ora, fine:fine, cosa:resto};
+}
 /* Le righe della giornata, in ordine di giorno e ora. Una riga senza ora resta subito dopo quella che la precede nella tabella; il testo fuori tabella si tiene. */
 function pianoGiornata(testo){
   var out=[], col={ora:0, cosa:1, chi:2, dove:3}, n=0;
   String(testo==null?"":testo).split("\n").forEach(function(riga){
     if(!riga.trim()) return;
     var celle=schedaCelle(riga), i=n++;
-    if(!celle){ out.push({giorno:"", ora:"", fine:"", quando:"", cosa:riga.trim().replace(/^[-*•]\s+/,""), chi:"", dove:"", stato:pianoStato(riga), n:i}); return; }
+    if(!celle){ var p=pianoInizio(riga); out.push({giorno:"", ora:p?p.ora:"", fine:p?p.fine:"", quando:"", cosa:p?p.cosa:riga.trim().replace(/^[-*•]\s+/,""), chi:"", dove:"", stato:pianoStato(riga), n:i}); return; }
     if(celle.every(function(c){ return /^:?-+:?$/.test(c)||c===""; })) return;
     var nomi=celle.map(function(c){ return c.toLowerCase(); });
     if((nomi[0]==="ora"||nomi[0]==="orario") && nomi.indexOf("cosa")>0){
