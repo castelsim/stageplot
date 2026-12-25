@@ -39,8 +39,6 @@ jobs:
           deno-version: v2.7.5
       - name: Verifica che index.html sia allineato ai sorgenti
         run: node build.mjs --check
-      - name: Test motori frontend
-        run: node --test test/engines.test.mjs
       - name: Test dei testi dell'interfaccia in più lingue
         run: node --test test/i18n.test.mjs
       - name: Test pagine della biglietteria
@@ -61,6 +59,8 @@ jobs:
         run: node --test test/link-vivo-campi.test.mjs
       - name: SEO statico (meta social, link in entrata, llms.txt)
         run: node --test test/seo-statico.test.mjs
+      - name: Test piccoli (pagine dei professionisti, menu della home, slider dei pareri)
+        run: node --test test/professionisti.test.mjs test/professionisti-dati.test.mjs test/menu-home.test.mjs test/slider-pareri.test.mjs
       - name: Test funzioni condivise Supabase
         run: deno test --lock=deno.lock --frozen supabase/functions/_shared/*.test.ts
       - name: Type-check Edge Functions
@@ -119,8 +119,27 @@ jobs:
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: _site
+  # 24/12/2026 (N12_sem_7): i test dei motori (3.510, ~280 s in locale) girano in 4 job in parallelo: ENGINES_SHARD="k/n"
+  # fa eseguire a ogni job solo i test con indice % 4 = k-1 (vedi `t()` in test/engines.test.mjs). Un test rotto rende rosso
+  # SOLO il suo job; «ENGINES_SHARD fuori misura» fa fallire il file, non lo fa passare con 0 test.
+  engines:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/4", "2/4", "3/4", "4/4"]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Test motori frontend (shard ${{ matrix.shard }})
+        env:
+          ENGINES_SHARD: ${{ matrix.shard }}
+        run: node --test test/engines.test.mjs
+
   deploy:
-    needs: build
+    needs: [build, engines]
     runs-on: ubuntu-latest
     permissions:
       pages: write
