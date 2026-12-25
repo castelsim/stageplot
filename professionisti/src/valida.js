@@ -5,6 +5,9 @@
   var R = root.PROruoli || (typeof require === "function" ? require("./ruoli.js") : null);
   var RE_EMAIL = /[^\s@]+@[^\s@]+/;
   var RE_TEL = /[0-9]([\s./()+-]*[0-9]){6,}/;   // 7 cifre o più, anche separate: rifiuta pure «2019 2024» (meglio un «riscrivila» in più)
+  var RE_ANNI = /(^|[^0-9])(19|20)[0-9]{2}\s*[-\u2013\u2014./ ]\s*(19|20)[0-9]{2}([^0-9]|$)/;   // «2019-2024», «2019 2024», «2019/2024»: due anni di fila
+  var MSG_ANNI = "Gli anni scrivili con «dal 2019 al 2024»: due anni di fila sembrano un numero di telefono.";
+  var MSG_CONTATTI = "Email e numeri di telefono non si scrivono qui: i contatti passano da stageplot.it.";
 
   /* Nel campo «sito» non vanno scorciatoie verso un numero o una chat privata: tel:, wa.me, t.me e numeri di 7 cifre o più (ok di Simone 22/12/2026).
      Stessa regola del vincolo pro_link_chk (migrazione 0109). */
@@ -48,7 +51,7 @@
     if (!R.RAGGI.some(function (r) { return r[0] === f.raggio; })) e.raggio = "Scegli fin dove ti sposti.";
     var d = String(f.descrizione || "");
     if (lungh(d) > R.MAX_DESCRIZIONE) e.descrizione = "Al massimo " + R.MAX_DESCRIZIONE + " caratteri.";
-    else if (contieneContatto(d)) e.descrizione = "Email e numeri di telefono non si scrivono qui: i contatti passano da stageplot.it.";
+    else if (contieneContatto(d)) e.descrizione = !RE_EMAIL.test(d) && RE_ANNI.test(d) && !RE_TEL.test(d.replace(RE_ANNI, " ")) ? MSG_ANNI : MSG_CONTATTI;   /* solo se a far scattare il rifiuto sono gli anni, non un vero numero */
     var l = String(f.link || "").trim();
     if (l && contattoDiretto(l)) e.link = MSG_LINK_CONTATTO;
     else if (l && (!/^https:\/\/[^\s"'<>]+$/.test(l) || lungh(l) > R.MAX_LINK)) e.link = "Scrivi un indirizzo che inizia con https://";

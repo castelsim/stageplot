@@ -276,3 +276,20 @@ test("pro-ui 17: telefono: «1 di 2» sui due passi; conferma di «Togli» al po
   assert.match(js, /S\.conferma = true; var t = document\.getElementById\("pro-toast"\); if \(t\) t\.hidden = true/, "D5: il toast non copre la conferma");
   assert.match(leggi("professionisti/pro.css"), /\.pro-n\{display:inline\}/);
 });
+
+test("pro-ui 18: due anni di fila nella descrizione sono rifiutati con il consiglio «dal… al…»; un vero numero o un'email no (messaggio generico)", () => {
+  const msg = (d) => V.valida(buona({ descrizione: d })).errori.descrizione;
+  for (const d of ["Fonico 2019-2024, teatri", "anni 2019 2024", "2019/2024 piazze"]) assert.match(msg(d), /dal 2019 al 2024/, "consiglio sugli anni: " + d);
+  for (const d of ["chiama 333 1234567", "2019-2024 e 333 1234567", "nico@esempio.invalid 2019-2024"]) { assert.ok(msg(d), d); assert.doesNotMatch(msg(d), /dal 2019 al 2024/, "messaggio generico: " + d); }
+  assert.equal(msg("Fonico dal 2019 al 2024, 12 anni tra teatri e piazze."), undefined);
+});
+
+test("pro-ui 19: la funzione delle fusioni di comuni è solo del lato server (revoke a tutti, grant a service_role) e fa tutto o niente", () => {
+  const sql = leggi("supabase/migrations/0130_pro_fusioni_comuni.sql").replace(/--.*$/gm, "");
+  assert.match(sql, /security definer set search_path = public, pg_temp/);
+  assert.match(sql, /revoke all on function public\.pro_comuni_fusione\(text\[\], text\) from public, anon, authenticated;/);
+  assert.match(sql, /grant execute on function public\.pro_comuni_fusione\(text\[\], text\) to service_role;/);
+  assert.doesNotMatch(sql, /to (anon|authenticated|public)/, "nessun grant a chi chiama da fuori");
+  for (const e of ["fusione_senza_vecchi", "fusione_codice_non_valido", "fusione_nuovo_tra_i_vecchi", "fusione_nuovo_sconosciuto"]) assert.match(sql, new RegExp(e));
+  assert.match(sql, /update public\.pro_profili set comune_istat = p_nuovo where comune_istat = any\(p_vecchi\);[\s\S]*delete from public\.geo_comuni where istat = any\(p_vecchi\);/, "prima si spostano le schede, poi si tolgono i comuni (la chiave esterna lo impone)");
+});
