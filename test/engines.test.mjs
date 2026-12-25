@@ -37337,6 +37337,20 @@ t("orientamento: il pannello Audit e la pillola «cose da guardare» lo mostrano
   ok(/x\.rule==="orientamento"; \}\)\.length;/.test(js.slice(js.indexOf("function cosaMancaFrase"), js.indexOf("function cosaMancaBreve"))), "la pillola conta la domanda");
 });
 
+/* ---- SR-07 (25/12/2026): la colonna `title` entra nel documento solo se il progetto è stato rinominato dalla lista ---- */
+t("SR-07: il ripiego scritto dal salvataggio non diventa il titolo del progetto", () => {
+  eq(A.titoloDiRipiego({ titolo: "", luogo: "" }), "Senza titolo", "senza niente");
+  eq(A.titoloDiRipiego({ titolo: "", luogo: " Teatro Prova " }), "Teatro Prova", "col luogo");
+  eq(A.titoloDiRipiego({ titolo: "Concerto", luogo: "Teatro Prova" }), "Concerto", "il titolo vince sul luogo");
+  eq(A.titoloDaColonna("Senza titolo", { titolo: "", luogo: "" }), null, "ripiego: il titolo resta vuoto");
+  eq(A.titoloDaColonna("Teatro Prova", { titolo: "", luogo: "Teatro Prova" }), null, "ripiego col luogo");
+  eq(A.titoloDaColonna("Concerto", { titolo: "Concerto" }), null, "titolo normale: niente da cambiare");
+  eq(A.titoloDaColonna("Nome scelto", { titolo: "", luogo: "" }), "Nome scelto", "rinominato dalla lista");
+  eq(A.titoloDaColonna("Nome nuovo", { titolo: "Vecchio" }), "Nome nuovo", "rinominato con un titolo già scritto");
+  eq(A.titoloDaColonna("Senza titolo", { titolo: "Vecchio" }), "Senza titolo", "rinominato proprio «Senza titolo»");
+  eq(A.titoloDaColonna(null, { titolo: "Vecchio" }), null, "senza colonna");
+  eq(A.titoloDaColonna("a".repeat(200), { titolo: "" }).length, 120, "tetto di 120 caratteri");
+});
 /* ---- LOTTO 4 (25/12/2026): controlli e zone — SR-08, SR-09, SR-10 ---- */
 t("SR-08: il direttore di spalle si segnala anche quando un musicista è girato (due avvisi, due chiavi)", () => {
   const chiavi = () => A.auditEngine().findings.filter((x) => /^orientamento/.test(x.rule));
@@ -54340,6 +54354,386 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       A.schedaApri(); A.SC.vista = "modifica"; A.SC.sel = "info"; A.SC.bozza = "x"; A.SC.base = 1; A.SC.sezioni = [{ sezione: "info", testo: "y", versione: 1 }]; A.schedaSalva();
       ok(/http_403/.test(A.SC.msg.testo) && !/Serve la rete/.test(A.SC.msg.testo), "salvando: un 403 non è «serve la rete»");
     } finally { b.fine(); }
+  });
+  /* --- PDP lotto 2 (25/12): si scrive nel piano. Si riscrive SOLO la riga toccata --- */
+  const TESTA = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|";
+  t("PDP2 · smista: un'ora in testa → convocazioni; «Etichetta: testo» → pasti se è un pasto, altrimenti logistica; il resto → note", () => {
+    const s = (x) => A.pianoSmista(x);
+    eq(s("16:00 orchestra a leggio"), { sez: "convocazioni", ora: "16:00", cosa: "orchestra a leggio" });
+    eq(s("  ore 21 concerto").ora, "21:00");
+    eq(s("18:00-19:30 prove").ora, "18:00-19:30");
+    for (const e of ["Pranzo", "Cena orchestra", "Catering", "Colazione", "Pasti band", "Buffet", "Ristorante", "Lunch", "Dinner"]) eq(s(e + ": da Ada").sez, "pasti", e);
+    eq(s("Parcheggio: piazza Nuova").sez, "logistica");
+    eq(s("Scarico: 15:00").sez, "logistica", "l'ora dopo i due punti non conta");
+    eq(s("Cenacolo: sala").sez, "logistica", "«Cenacolo» non è un pasto");
+    eq(s("portare le prolunghe").sez, "note");
+    eq(s("Pranzo:").sez, "note", "etichetta senza testo");
+    eq(s("12.04 riunione").sez, "note", "una data non è un'ora");
+    eq(s("   "), null);
+  });
+  t("PDP2 · riga nuova: si aggiunge in coda e le righe di prima restano identiche", () => {
+    const conv = TESTA + "\n| 14:00 |   Arrivo | | |x |";
+    eq(A.pianoRigaNuova("convocazioni", conv, "16:00 orchestra a leggio").testo, conv + "\n| 16:00 | orchestra a leggio | | | |");
+    eq(A.pianoRigaNuova("convocazioni", "", "18:00 prove").testo, TESTA + "\n| 18:00 | prove | | | |");
+    eq(A.pianoRigaNuova("convocazioni", TESTA, "apertura porte").testo, TESTA + "\n| | apertura porte | | | |", "scelta a mano senza ora: tutto in «Cosa»");
+    eq(A.pianoRigaNuova("convocazioni", TESTA, "16:00 A | B").testo, TESTA + "\n| 16:00 | A \\| B | | | |", "il «|» non rompe la tabella");
+    const altre = "| Ora | Cosa | Nota | Dove | Chi |\n|---|---|---|---|---|";
+    eq(A.pianoRigaNuova("convocazioni", altre, "16:00 prove").testo, altre + "\n| 16:00 | prove | | | |", "segue i nomi dell'intestazione");
+    eq(A.pianoRigaNuova("logistica", "Scarico: 15:00", "  Parcheggio: piazza Nuova  ").testo, "Scarico: 15:00\nParcheggio: piazza Nuova");
+    eq(A.pianoRigaNuova("note", "", "una nota").testo, "una nota");
+    eq(A.pianoRigaNuova("note", "a\n\nb  ", "c").testo, "a\n\nb  \nc", "righe vuote e spazi di prima restano");
+  });
+  t("PDP2 · limiti del server detti prima: 20000 caratteri, 60 righe, numeri oscurati, orari a testo libero", () => {
+    eq(A.pianoRigaNuova("note", "x".repeat(19998), "a").testo.length, 20000);
+    eq(A.pianoRigaNuova("note", "x".repeat(19999), "a"), { errore: "piena" });
+    const righe = (n) => TESTA + "\n" + Array(n).fill("| 10:00 | x | | | |").join("\n");
+    ok(A.pianoRigaNuova("convocazioni", righe(59), "11:00 y").testo, "la sessantesima entra");
+    eq(A.pianoRigaNuova("convocazioni", righe(60), "11:00 y"), { errore: "righe" });
+    eq(A.pianoRigaNuova("note", "", "tel ••• 4567"), { errore: "nascosti" });
+    eq(A.pianoRigaNuova("convocazioni", "18:00 prove libere", "19:00 cena"), { errore: "libera" });
+    eq(A.pianoRigaNuova("convocazioni", "nota sopra\n\n" + TESTA, "19:00 cena"), { errore: "libera" });
+    eq(A.pianoRigaNuova("convocazioni", TESTA + "\nnota in mezzo", "19:00 cena"), { errore: "libera" }, "riga fuori tabella dopo l'intestazione: il server la rifiuterebbe");
+  });
+  t("PDP2 · correggere: cambiano solo le celle toccate, il resto della riga resta byte per byte", () => {
+    const testa = A.pianoColonne(TESTA);
+    const r = "|14:00|  Arrivo   |Service| Ingresso \\| retro |nota vecchia|";
+    const c0 = A.pianoCampi("convocazioni", r, testa);
+    eq(c0.tipo, "tab"); eq(c0.campi, { ora: "14:00", cosa: "Arrivo", chi: "Service", dove: "Ingresso | retro", nota: "nota vecchia" });
+    eq(A.pianoRigaModifica(r, c0, c0.campi), r, "niente di cambiato: identica");
+    eq(A.pianoRigaModifica(r, c0, { ...c0.campi, ora: "15:00" }), "| 15:00 |  Arrivo   |Service| Ingresso \\| retro |nota vecchia|");
+    eq(A.pianoRigaModifica(r, c0, { ...c0.campi, chi: "" }), "|14:00|  Arrivo   | | Ingresso \\| retro |nota vecchia|");
+    eq(A.pianoRigaModifica(r, c0, { ...c0.campi, dove: "a | b" }), "|14:00|  Arrivo   |Service| a \\| b |nota vecchia|");
+    const corta = "| 9:00 | x |"; const cc = A.pianoCampi("convocazioni", corta, testa);
+    eq(A.pianoRigaModifica(corta, cc, { ...cc.campi, chi: "Ada" }), "| 9:00 | x | Ada |", "colonna che nella riga mancava: si aggiunge");
+  });
+  t("PDP2 · correggere una riga «Etichetta: testo»: punto elenco, spazi e parti non toccate restano", () => {
+    const r = "-  Parcheggio:   piazza Vecchia";
+    const c = A.pianoCampi("logistica", r); eq(c.tipo, "etic"); eq(c.campi, { etichetta: "Parcheggio", testo: "piazza Vecchia" });
+    eq(A.pianoRigaModifica(r, c, c.campi), r);
+    eq(A.pianoRigaModifica(r, c, { ...c.campi, testo: "piazza Nuova" }), "-  Parcheggio:   piazza Nuova");
+    eq(A.pianoRigaModifica(r, c, { ...c.campi, etichetta: "Sosta" }), "-  Sosta:   piazza Vecchia");
+    eq(A.pianoRigaModifica(r, c, { ...c.campi, etichetta: "" }), "-  piazza Vecchia");
+    eq(A.pianoRigaModifica(r, c, { ...c.campi, testo: "" }), "-  Parcheggio:");
+    const l = "riga senza etichetta"; const cl = A.pianoCampi("note", l);
+    eq(cl.campi, { etichetta: "", testo: "riga senza etichetta" });
+    eq(A.pianoRigaModifica(l, cl, { etichetta: "Nota", testo: cl.campi.testo }), "Nota: riga senza etichetta");
+    const g = "- 18:00 prove"; const cg = A.pianoCampi("convocazioni", g);
+    eq(cg.tipo, "libera"); eq(A.pianoRigaModifica(g, cg, { riga: "19:00 prove" }), "- 19:00 prove");
+  });
+  t("PDP2 · la riga toccata si ritrova anche se si è spostata; se è cambiata non si scrive", () => {
+    const t0 = "a\nb\nc";
+    eq(A.pianoRigaSostituisci(t0, 1, "b", "B"), { testo: "a\nB\nc" });
+    eq(A.pianoRigaSostituisci("z\n" + t0, 1, "b", "B"), { testo: "z\na\nB\nc" }, "spostata: si cerca, è una sola");
+    eq(A.pianoRigaSostituisci("a\nbb\nc", 1, "b", "B"), null, "cambiata altrove");
+    eq(A.pianoRigaSostituisci("b\nx\nb", 1, "b", "B"), null, "due uguali e nessuna al suo posto: non si sceglie");
+    eq(A.pianoRigaSostituisci("b\nx\nb", 2, "b", "B"), { testo: "b\nx\nB" });
+    eq(A.pianoRigaSostituisci(t0, 1, "b", null), { testo: "a\nc" }, "elimina");
+    eq(A.pianoRigaSostituisci("a\r\nb\r\nc", 1, "b\r", "B\r"), { testo: "a\r\nB\r\nc" });
+    eq(A.pianoRigaInserisci("a\nc", 1, "b"), "a\nb\nc"); eq(A.pianoRigaInserisci("a", 9, "b"), "a\nb"); eq(A.pianoRigaInserisci("", 0, "b"), "b");
+    eq(A.pianoRigaIdx("a\n\n  \nb\nc", 1), 3); eq(A.pianoRigaIdx("a", 4), -1);
+  });
+  t("PDP2 · «da chiarire»: si toglie solo l'etichetta a sé, mai le parole intorno", () => {
+    const T = A.pianoTogli;
+    eq(T("da chiarire"), ""); eq(T("15:00 — da chiarire"), "15:00"); eq(T("piazza; da chiarire"), "piazza"); eq(T("piazza, da verificare, lato nord"), "piazza, lato nord");
+    eq(T("da chiarire: chi apre"), "chi apre"); eq(T("Cena (da confermare) alle 20"), "Cena alle 20"); eq(T("18:00 da chiarire"), "18:00"); eq(T("**da chiarire** con Ada"), "**da chiarire** con Ada", "dentro la frase resta");
+    eq(T("orario **da chiarire**"), "orario"); eq(T("da chiarire con Ada"), "da chiarire con Ada"); eq(T("resta da chiarire"), "resta da chiarire"); eq(T("Ada. da chiarire"), "Ada.");
+    eq(T("da confermare il menu"), "da confermare il menu"); eq(T("chi porta il leggio?"), "chi porta il leggio?"); eq(T("in attesa di risposta"), "in attesa di risposta");
+    eq(T("Ada"), "Ada");
+    const et = A.pianoCampi("pasti", "Cena: da Ada");
+    eq(A.pianoStatoCampi(et, et.campi), "chiaro");
+    const seg = A.pianoSegna(et, et.campi); eq(seg, { etichetta: "Cena", testo: "da Ada — da chiarire" }); eq(A.pianoStatoCampi(et, seg), "da_chiarire");
+    eq(A.pianoChiarisci(seg), { etichetta: "Cena", testo: "da Ada" }, "andata e ritorno: identico");
+    const vuoto = A.pianoCampi("pasti", "Cena:"); eq(A.pianoSegna(vuoto, vuoto.campi).testo, "da chiarire");
+    const en = A.pianoSegna(et, et.campi, "to be confirmed"); eq(en.testo, "da Ada — to be confirmed", "in inglese la parola è inglese");
+    eq(A.pianoStatoCampi(et, en), "da_chiarire"); eq(A.pianoChiarisci(en), { etichetta: "Cena", testo: "da Ada" }); eq(T("TBC"), ""); eq(T("tbc with Ada"), "tbc with Ada"); eq(T("Bostbc"), "Bostbc");
+    const r = "| 14:00 | Arrivo | | | service |"; const tb = A.pianoCampi("convocazioni", r, A.pianoColonne(TESTA));
+    const s2 = A.pianoSegna(tb, tb.campi); eq(s2.nota, "service; da chiarire"); eq(s2.cosa, "Arrivo");
+    eq(A.pianoRigaModifica(A.pianoRigaModifica(r, tb, s2), A.pianoCampi("convocazioni", A.pianoRigaModifica(r, tb, s2), A.pianoColonne(TESTA)), A.pianoChiarisci(s2)), r, "segnata e tolta: la riga di prima");
+  });
+  t("PDP2 · giro completo su 400 schede casuali: leggi → scrivi → rileggi, le altre righe identiche byte per byte", () => {
+    let seed = 7; const rnd = (n) => { seed = (seed * 16807) % 2147483647; return seed % n; };
+    const parole = ["Ada", "piazza", "18:00", "da chiarire", "a|b", "a\\b", "•", "«x»", "<b>", "  due  spazi", "è", "**ok**", "?", ": ", "(da verificare)", "—"];
+    const frase = () => Array.from({ length: 1 + rnd(4) }, () => parole[rnd(parole.length)]).join(" ").replace(/•/g, "·").trim();
+    const cella = () => rnd(3) ? A.schedaCella(frase()) : "";
+    const pad = () => " ".repeat(rnd(3));
+    let fatte = 0;
+    for (let k = 0; k < 400; k++) {
+      const tab = k % 2 === 0, sez = tab ? "convocazioni" : "logistica";
+      const righe = tab
+        ? ["| Ora | Cosa | Chi | Dove | Nota |", "|---|---|---|---|---|"].concat(Array.from({ length: rnd(8) }, () => "|" + [0, 1, 2, 3, 4].map(() => pad() + cella() + pad()).join("|") + "|"))
+        : Array.from({ length: 1 + rnd(8) }, () => (rnd(3) ? "" : "- ") + (rnd(2) ? "Voce" + rnd(9) + ":" + " " + pad() : "") + frase());
+      const testo = righe.join("\n"), lette = tab ? A.pianoGiornata(testo) : A.pianoVoci(testo);
+      /* 1) aggiungere */
+      const agg = A.pianoRigaNuova(sez, testo, rnd(2) ? "16:00 " + frase() : "Scarico: " + frase());
+      if (agg.testo !== undefined) { eq(agg.testo.split("\n").slice(0, righe.length), righe, "aggiunta " + k); eq((tab ? A.pianoGiornata(agg.testo) : A.pianoVoci(agg.testo)).length, lette.length + 1); }
+      if (!lette.length) continue;
+      /* 2) correggere una riga a caso, un campo a caso */
+      const v = lette[rnd(lette.length)], idx = A.pianoRigaIdx(testo, v.n), c = A.pianoCampi(sez, righe[idx], tab ? A.pianoColonne(testo) : null);
+      eq(A.pianoRigaModifica(righe[idx], c, c.campi), righe[idx], "identica se non si cambia " + k + " «" + righe[idx] + "»");
+      const chiavi = Object.keys(c.campi), ch = chiavi[rnd(chiavi.length)], nuovo = Object.assign({}, c.campi); nuovo[ch] = "NUOVO" + k;
+      const riga = A.pianoRigaModifica(righe[idx], c, nuovo), dopo = A.pianoRigaSostituisci(testo, idx, righe[idx], riga).testo.split("\n");
+      eq(dopo.length, righe.length); dopo.forEach((x, i) => { if (i !== idx) eq(x, righe[i], "riga non toccata " + k + "/" + i); });
+      const c2 = A.pianoCampi(sez, dopo[idx], tab ? A.pianoColonne(testo) : null);
+      eq(c2.campi[ch], "NUOVO" + k, "il campo si rilegge " + k + " «" + dopo[idx] + "»");
+      if (tab) for (const z of chiavi) if (z !== ch) eq(c2.campi[z], c.campi[z], "le altre celle " + k + " " + z);
+      /* 3) eliminare e rimettere */
+      const via = A.pianoRigaSostituisci(testo, idx, righe[idx], null).testo;
+      eq(A.pianoRigaInserisci(via, idx, righe[idx]), testo, "elimina e annulla " + k);
+      fatte++;
+    }
+    ok(fatte > 300, "casi fatti: " + fatte);
+  });
+  const conPiano = (opz = {}) => {
+    const b = bancoScheda(opz);
+    b.db.sezioni.push({ sezione: "logistica", nome: "logistica", versione: 1, testo: "Scarico: 15:00\n- Parcheggio:  piazza Vecchia" }, { sezione: "pasti", nome: "pasti", versione: 1, testo: "" });
+    b.sez = (k) => b.db.sezioni.filter((x) => x.sezione === k)[0];
+    return b;
+  };
+  t("PDP2 pannello · riga in fondo: si vede dove finisce, si cambia con un tocco, si salva con la versione letta", () => {
+    const b = conPiano(); try {
+      A.schedaApri(); A.schedaRigaInput("16:00 orchestra a leggio"); eq(A.schedaRigaDove(), "convocazioni");
+      A.schedaRigaInput("Cena: da Ada"); eq(A.schedaRigaDove(), "pasti");
+      A.schedaRigaDest("note"); eq(A.schedaRigaDove(), "note"); A.schedaRigaInput("Cena: da Ada!"); eq(A.schedaRigaDove(), "note", "la scelta a mano resta mentre scrivi");
+      A.schedaRigaDest("pasti"); A.schedaRigaSalva();
+      const c = salvaCalls(b); eq(c.length, 1); eq(c[0][1], { p_id: ID, p_sezione: "pasti", p_testo: "Cena: da Ada!", p_versione: 1 });
+      eq(A.SC.riga.testo, "", "salvato: la casella si svuota"); eq(b.sez("pasti").testo, "Cena: da Ada!");
+      A.schedaRigaInput("x"); A.schedaRigaDest("note"); A.schedaRigaInput(""); A.schedaRigaInput("Scarico: 16:00"); eq(A.schedaRigaDove(), "logistica", "casella svuotata: la scelta torna automatica");
+    } finally { b.fine(); }
+  });
+  t("PDP2 pannello · scheda cambiata altrove: non si sovrascrive, si ricarica, il testo resta nella casella", () => {
+    const b = conPiano(); try {
+      A.schedaApri(); A.schedaRigaInput("Camerini: sala 2");
+      b.sez("logistica").testo = "scritto dal telefono"; b.sez("logistica").versione = 4;
+      A.schedaRigaSalva();
+      eq(salvaCalls(b).length, 1, "un solo tentativo"); eq(b.sez("logistica").testo, "scritto dal telefono");
+      eq(A.SC.riga.testo, "Camerini: sala 2"); ok(A.SC.riga.msg, "lo dice");
+      eq(A.schedaTestoSez("logistica"), "scritto dal telefono", "ricaricata");
+      A.schedaRigaSalva(); eq(b.sez("logistica").testo, "scritto dal telefono\nCamerini: sala 2"); eq(A.SC.riga.testo, "");
+    } finally { b.fine(); }
+  });
+  t("PDP2 pannello · senza rete il testo non si perde: resta nella casella e nel browser, e torna alla riapertura", () => {
+    const opz = { risposte: {} }; const b = conPiano(opz); try {
+      A.schedaApri(); A.schedaRigaInput("Camerini: sala 2"); opz.rete = false; A.schedaRigaSalva();
+      eq(A.SC.riga.testo, "Camerini: sala 2"); ok(/rete/i.test(A.SC.riga.msg)); eq(A.SC.salvando, false);
+      ok(A.uscitaChiaveDaCancellare("stageplot_v1_pianoriga_" + ID, "local"), "all'uscita dall'account si cancella");
+      ok(b.mem["stageplot_v1_pianoriga_" + ID], "salvata nel browser");
+      A.schedaChiudi(false); eq(A.SC, null); opz.rete = true; A.schedaApri(); eq(A.SC.riga.testo, "Camerini: sala 2");
+      A.schedaChiudi(false); b.mem["stageplot_v1_pianoriga_" + ID] = JSON.stringify({ uid: "ALTRO", testo: "segreto" }); A.schedaApri(); eq(A.SC.riga.testo, "", "bozza di un altro account mai mostrata");
+    } finally { b.fine(); }
+  });
+  t("PDP2 pannello · risposta persa: se la riga è già arrivata non la si aggiunge due volte", () => {
+    let persa = true; const b = conPiano({ risposte: {} }); try {
+      A.schedaApri(); const rpc = A.__cloud.scheda.rpc;
+      A.__cloud.scheda.rpc = (fn, a, cb) => { if (fn === "scheda_aggiorna" && persa) { persa = false; rpc(fn, a, () => cb(null, "rete")); return; } rpc(fn, a, cb); };
+      A.schedaRigaInput("Camerini: sala 2"); A.schedaRigaSalva(); eq(A.SC.riga.testo, "Camerini: sala 2");
+      A.schedaRigaSalva(); eq(b.sez("logistica").testo.split("Camerini").length, 2, "una volta sola"); eq(A.SC.riga.testo, "");
+      /* e se prima di riprovare ha chiuso e riaperto il pannello */
+      persa = true; A.schedaRigaInput("Permesso: ZTL"); A.schedaRigaSalva(); A.schedaChiudi(false); A.schedaApri();
+      eq(A.SC.riga.testo, "Permesso: ZTL"); A.schedaRigaSalva(); eq(b.sez("logistica").testo.split("ZTL").length, 2, "nemmeno dopo la riapertura"); eq(A.SC.riga.testo, "");
+    } finally { b.fine(); }
+  });
+  t("PDP2 pannello · correggere una voce: si riscrive solo quella riga; stato e campi", () => {
+    const b = conPiano(); try {
+      A.schedaApri(); A.schedaVoceApri("luogo", "logistica", 1);
+      eq(A.SC.ed.campi, { etichetta: "Parcheggio", testo: "piazza Vecchia" });
+      A.schedaVoceCampo("testo", "piazza Nuova"); A.schedaVoceStato("da_chiarire"); eq(A.SC.ed.campi.testo, "piazza Nuova — da chiarire");
+      A.schedaVoceStato("chiaro"); eq(A.SC.ed.campi.testo, "piazza Nuova");
+      A.schedaVoceSalva(); eq(b.sez("logistica").testo, "Scarico: 15:00\n- Parcheggio:  piazza Nuova"); eq(A.SC.ed, null);
+      A.schedaVoceApri("giornata", "convocazioni", 2); eq(A.SC.ed.campi.cosa, "Prova");
+      A.schedaVoceCampo("chi", "Band"); A.schedaVoceSalva();
+      eq(b.sez("convocazioni").testo, "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 18:00 | Prova | Band | | |");
+      A.schedaVoceApri("giornata", "convocazioni", 2); A.schedaVoceSalva(); eq(salvaCalls(b).length, 2, "niente di cambiato: nessuna scrittura");
+    } finally { b.fine(); }
+  });
+  t("PDP2 pannello · voce cambiata altrove: non si sovrascrive e il modulo resta con ciò che hai scritto", () => {
+    const b = conPiano(); try {
+      A.schedaApri(); A.schedaVoceApri("luogo", "logistica", 1); A.schedaVoceCampo("testo", "mia");
+      b.sez("logistica").testo = "Scarico: 15:00\n- Parcheggio: cambiato da altri"; b.sez("logistica").versione = 5;
+      A.schedaVoceSalva(); eq(salvaCalls(b).length, 1); ok(/cambiato da altri/.test(b.sez("logistica").testo)); eq(A.SC.ed.campi.testo, "mia"); ok(A.SC.ed.msg);
+      A.schedaVoceSalva(); eq(salvaCalls(b).length, 1, "la riga di prima non c'è più: non si scrive");
+    } finally { b.fine(); }
+  });
+  t("PDP2 pannello · eliminare con «Annulla»: la riga torna al suo posto e le altre non cambiano", () => {
+    const b = conPiano(); try {
+      A.schedaApri(); const prima = b.sez("logistica").testo;
+      A.schedaVoceApri("luogo", "logistica", 0); A.schedaVoceElimina();
+      eq(b.sez("logistica").testo, "- Parcheggio:  piazza Vecchia"); ok(A.SC.elim); eq(A.SC.ed, null);
+      A.schedaVoceRipristina(); eq(b.sez("logistica").testo, prima); eq(A.SC.elim, null);
+    } finally { b.fine(); }
+  });
+  t("PDP2 pannello · chiudere con una voce corretta a metà chiede; progetto bloccato senza interruttore e fuori rete: niente scrittura", () => {
+    const b = conPiano(); try {
+      A.schedaApri(); A.schedaVoceApri("luogo", "logistica", 0); A.schedaVoceCampo("testo", "altro"); A.schedaChiudi(false); ok(A.SC && A.SC.chiedi === "scarta-chiudi");
+    } finally { b.fine(); }
+    const b2 = conPiano({ bloccato: true, regola: false }); try {
+      A.schedaApri(); A.schedaVoceApri("luogo", "logistica", 0); eq(A.SC.ed, null);
+      A.schedaRigaInput("x: y"); A.schedaRigaSalva(); eq(salvaCalls(b2).length, 0); eq(A.schedaRigaVisibile(), false);
+    } finally { b2.fine(); }
+    const b3 = conPiano(); try { A.schedaApri(); eq(A.schedaRigaVisibile(), true); A.SC.offline = true; A.schedaRigaInput("x: y"); A.schedaRigaSalva(); eq(salvaCalls(b3).length, 0); eq(A.SC.riga.testo, "x: y"); } finally { b3.fine(); }
+  });
+  t("PDP2 pannello · dopo un ricaricamento il modulo aperto segue la SUA riga; se è sparita resta in cima con ciò che hai scritto", () => {
+    const b = conPiano(); try {
+      A.schedaApri(); A.schedaVoceApri("luogo", "logistica", 1); A.schedaVoceCampo("testo", "mia");
+      b.sez("logistica").testo = "Permesso: ZTL\n" + b.sez("logistica").testo; b.sez("logistica").versione = 5;
+      A.schedaLeggi(); eq([A.SC.ed.n, A.SC.ed.idx], [2, 2], "segue la riga");
+      A.schedaVoceSalva(); eq(b.sez("logistica").testo, "Permesso: ZTL\nScarico: 15:00\n- Parcheggio:  mia");
+      const c = A.pianoCampi("logistica", "Sparita: x");
+      const h = A.pianoHtml({ sezioni: [{ sezione: "logistica", testo: "Scarico: 1" }], ed: { blocco: "luogo", sez: "logistica", n: 7, tipo: c.tipo, campi0: c.campi, campi: c.campi } }, false, {});
+      ok(/pp-ed/.test(h) && h.indexOf("pp-ed") < h.indexOf(">Scarico<"), "in cima");
+      ok(/pp-ed/.test(A.pianoHtml({ sezioni: [], ed: { blocco: "luogo", sez: "logistica", n: 0, tipo: c.tipo, campi0: c.campi, campi: c.campi } }, false, {})), "anche a piano vuoto");
+      ok(/class="pp-in"[^>]* readonly/.test(A.pianoHtml({ sezioni: [], salvando: true, ed: { blocco: "luogo", sez: "logistica", n: 0, tipo: c.tipo, campi0: c.campi, campi: c.campi } }, false, {})), "mentre salva non si scrive");
+    } finally { b.fine(); }
+  });
+  t("PDP2 rilettura 1 · risposta persa o pannello chiuso, poi testo cambiato: la riga nuova parte davvero", () => {
+    let persa = true; const b = conPiano({ risposte: {} }); try {
+      A.schedaApri(); const rpc = A.__cloud.scheda.rpc;
+      A.__cloud.scheda.rpc = (fn, a, cb) => { if (fn === "scheda_aggiorna" && persa) { persa = false; rpc(fn, a, () => cb(null, "rete")); return; } rpc(fn, a, cb); };
+      A.schedaRigaInput("Cena: ore 20"); A.schedaRigaSalva(); A.schedaChiudi(false); A.schedaApri();
+      A.schedaRigaInput("Cena tecnici: ore 19"); A.schedaRigaSalva();
+      eq(b.sez("pasti").testo, "Cena: ore 20\nCena tecnici: ore 19"); eq(A.SC.riga.testo, "");
+    } finally { b.fine(); }
+  });
+  const GEMELLE = "Parcheggio:\n- da chiarire\nCamerini:\n- da chiarire";
+  t("PDP2 rilettura 2 · righe uguali e scheda cambiata: non si sceglie, né correggendo né eliminando (anche se allo stesso posto capita la gemella)", () => {
+    for (const [cambia, cosa] of [["Permesso: ZTL\n" + GEMELLE, "salva"], ["Permesso: ZTL\nGru: no\n" + GEMELLE, "salva"], ["Permesso: ZTL\nGru: no\n" + GEMELLE, "elimina"], ["Parcheggio:\n- da chiarire\nCamerini:\nGru: no", "elimina"]]) {
+      const b = conPiano(); try {
+        b.sez("logistica").testo = GEMELLE; A.schedaApri(); A.schedaVoceApri("luogo", "logistica", 3); A.schedaVoceCampo("testo", "sala 3");
+        b.sez("logistica").testo = cambia; b.sez("logistica").versione = 7;
+        const fai = () => (cosa === "salva" ? A.schedaVoceSalva() : A.schedaVoceElimina());
+        fai(); fai(); fai(); eq(b.sez("logistica").testo, cambia, cosa + " «" + cambia + "»"); ok(A.SC.ed && A.SC.ed.msg, "lo dice"); eq(A.SC.ed.campi.testo, "sala 3");
+      } finally { b.fine(); }
+    }
+    const b = conPiano(); try {   /* scheda non cambiata: la gemella toccata si corregge */
+      b.sez("logistica").testo = GEMELLE; A.schedaApri(); A.schedaVoceApri("luogo", "logistica", 3); A.schedaVoceCampo("testo", "sala 3"); A.schedaVoceSalva();
+      eq(b.sez("logistica").testo, "Parcheggio:\n- da chiarire\nCamerini:\n- sala 3");
+    } finally { b.fine(); }
+  });
+  t("PDP2 rilettura 3 · «scartare?» resta in vista anche col pannello scorso in basso", () => {
+    ok(/\.sc-pan \.sc-chiedi\{position:sticky;top:0;z-index:\d/.test(readFileSync(join(root, "src/styles.css"), "utf8")), "la domanda è fissa in cima al corpo");
+  });
+  const OGGI3 = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 30/12 15:00 | Arrivo | | | |\n| 31/12 09:00 | Scarico | | | |\n| 16:00 | Prove | | | |\n| 21:00 | Concerto | | | |";
+  t("PDP2 rilettura 4 · eliminare la riga che porta il giorno non cambia giorno a quelle sotto; «Annulla» rimette tutto", () => {
+    const b = conPiano(); try {
+      b.sez("convocazioni").testo = OGGI3; A.schedaApri(); A.schedaVoceApri("giornata", "convocazioni", 3); eq(A.SC.ed.campi.cosa, "Scarico"); A.schedaVoceElimina();
+      eq(A.pianoGiornata(b.sez("convocazioni").testo).map((r) => r.giorno + " " + r.cosa), ["30/12 Arrivo", "31/12 Prove", "31/12 Concerto"]);
+      ok(/\| 31\/12 16:00 \| Prove \|/.test(b.sez("convocazioni").testo));
+      A.schedaVoceRipristina(); eq(b.sez("convocazioni").testo, OGGI3);
+    } finally { b.fine(); }
+  });
+  t("PDP2 rilettura 5 · «Annulla» a scheda cambiata: la riga torna accanto alla sua vicina, non al vecchio numero", () => {
+    const b = conPiano(); try {
+      A.schedaApri(); A.schedaVoceApri("luogo", "logistica", 1); A.schedaVoceElimina();
+      b.sez("logistica").testo = "Permesso: ZTL\nGru: no\n" + b.sez("logistica").testo + "\nAltro: x"; b.sez("logistica").versione = 9;
+      A.schedaVoceRipristina(); A.schedaVoceRipristina();
+      eq(b.sez("logistica").testo, "Permesso: ZTL\nGru: no\nScarico: 15:00\n- Parcheggio:  piazza Vecchia\nAltro: x");
+    } finally { b.fine(); }
+    eq(A.pianoRigaInserisci("Nuova\nC", 0, "A", { prima: null, dopo: "C", senza: "C" }), "Nuova\nA\nC", "era la prima: davanti alla sua successiva");
+    eq(A.pianoRigaInserisci("X\nY", 1, "B", { prima: "A", dopo: "C", senza: "A\nC" }), "X\nY\nB", "vicine sparite: in fondo");
+  });
+  t("PDP2 rilettura 5 · «Annulla» con righe vuote intorno: il server le toglie ai bordi, la riga torna comunque al suo posto", () => {
+    const pul = (x) => x.replace(/^\s*\n/, "").replace(/\s+$/, "");
+    for (const [testo, n, altro] of [["A: 1\n\nB: 2\nC: 3", 0], ["A: 1\nB: 2\n\nC: 3", 2], ["A: 1\n\nB: 2\n\nC: 3", 1], ["A: 1\n\nB: 2\nC: 3", 0, true], ["A: 1\nB: 2\n\nC: 3", 2, true]]) {
+      const b = conPiano(); try {
+        b.sez("logistica").testo = testo; A.schedaApri(); A.schedaVoceApri("luogo", "logistica", n); A.schedaVoceElimina();
+        b.sez("logistica").testo = pul(b.sez("logistica").testo) + (altro ? "\nZ: 9" : ""); b.sez("logistica").versione = 8; A.schedaLeggi(); A.schedaVoceRipristina();
+        eq(b.sez("logistica").testo.split("\n").filter(Boolean), testo.split("\n").filter(Boolean).concat(altro ? ["Z: 9"] : []), JSON.stringify(testo) + " riga " + n);
+      } finally { b.fine(); }
+    }
+    eq(A.pianoRigaInserisci("D\nD", 1, "X", { prima: "D", dopo: "D", senza: "\nD\nD\n" }), "D\nX\nD", "cambiate solo le righe vuote ai bordi: torna al suo numero");
+  });
+  t("PDP2 rilettura 2 · voce persa: lo dice come tale, e resta persa anche se dopo ne rimane una sola", () => {
+    const b = conPiano(); try {
+      A.schedaApri(); A.schedaVoceApri("luogo", "logistica", 0); A.schedaVoceCampo("testo", "16:00");
+      b.sez("logistica").testo = "Scarico: 15:00\nScarico: 15:00"; b.sez("logistica").versione = 5;
+      A.schedaVoceSalva(); ok(/toccala di nuovo/.test(A.SC.ed.msg), A.SC.ed.msg);
+      b.sez("logistica").testo = "Scarico: 15:00"; b.sez("logistica").versione = 6; A.schedaLeggi();
+      A.schedaVoceSalva(); eq(b.sez("logistica").testo, "Scarico: 15:00"); eq(salvaCalls(b).length, 1);
+    } finally { b.fine(); }
+  });
+  const PASSA = OGGI3.split("\n");
+  const eliminaScarico = (cambia) => {
+    const b = conPiano(); try {
+      b.sez("convocazioni").testo = OGGI3; A.schedaApri(); A.schedaVoceApri("giornata", "convocazioni", 3); A.schedaVoceElimina();
+      const dopo = b.sez("convocazioni").testo.split("\n"), nuovo = cambia(dopo);
+      if (nuovo.join("\n") !== dopo.join("\n")) { b.sez("convocazioni").testo = nuovo.join("\n"); b.sez("convocazioni").versione = 9; A.schedaLeggi(); }
+      A.schedaVoceRipristina(); return b.sez("convocazioni").testo;
+    } finally { b.fine(); }
+  };
+  const giorni = (t) => A.pianoGiornata(t).map((r) => r.giorno + " " + r.ora + " " + r.cosa);
+  t("PDP2 rilettura 2 · B1 · «Annulla» con una riga inserita tra le due: nessuna riga non toccata cambia giorno", () => {
+    const t2 = eliminaScarico((d) => d.slice(0, 3).concat("| 30/12 18:00 | Cena | | | |", d.slice(3)));
+    eq(giorni(t2), ["30/12 15:00 Arrivo", "30/12 18:00 Cena", "31/12 09:00 Scarico", "31/12 16:00 Prove", "31/12 21:00 Concerto"]);
+    ok(t2.includes(PASSA[4]), "«Prove» torna com'era: " + t2);
+  });
+  t("PDP2 rilettura 2 · B1 · «Annulla» con una gemella della riga passata: si riprende quella giusta", () => {
+    const gemella = "| 31/12 16:00 | Prove | | | |";
+    const t2 = eliminaScarico((d) => d.slice(0, 2).concat(gemella, d.slice(2)));
+    eq(giorni(t2).filter((x) => x.startsWith("30/12")), ["30/12 15:00 Arrivo"], t2);
+    ok(A.pianoGiornata(t2).every((r) => r.cosa === "Arrivo" || r.giorno === "31/12"), t2);
+    /* se la riga passata è stata cambiata da altri, il giorno resta scritto lì */
+    const t3 = eliminaScarico((d) => d.map((r) => r.replace("31/12 16:00 | Prove", "31/12 16:30 | Prove")));
+    ok(t3.includes("| 31/12 16:30 | Prove |"), t3); eq(giorni(t3).filter((x) => x.startsWith("30/12")), ["30/12 15:00 Arrivo"], t3);
+  });
+  t("PDP2 rilettura 2 · il giorno non si passa a una cella che ha già una data, ovunque sia", () => {
+    const x = A.pianoRigaElimina("convocazioni", "| 30/12 9:00 | A | | | |\n| gio 31/12 16:00 | B | | | |", 0, "| 30/12 9:00 | A | | | |");
+    eq(x.testo, "| gio 31/12 16:00 | B | | | |"); ok(!x.passata);
+  });
+  t("PDP2 rilettura 2 · am e pm anche nella cella Ora", () => {
+    const o = (x) => { const r = A.pianoOra(x); return r.giorno + "/" + r.ora + "/" + r.fine; };
+    eq(o("4:30 pm"), "/16:30/"); eq(o("4pm"), "/16:00/"); eq(o("31/12 4-6 pm"), "31/12/16:00/18:00"); eq(o("12:00 a.m."), "/00:00/"); eq(o("16:00"), "/16:00/");
+  });
+  t("PDP2 rilettura 2 · riga senza etichetta passata sotto un'altra voce: persa, non si scrive", () => {
+    const b = conPiano(); try {
+      b.sez("logistica").testo = "Parcheggio:\n- piazza"; A.schedaApri(); A.schedaVoceApri("luogo", "logistica", 1); A.schedaVoceCampo("testo", "via Roma");
+      b.sez("logistica").testo = "Parcheggio:\nCamerini:\n- piazza"; b.sez("logistica").versione = 6;
+      A.schedaVoceSalva(); A.schedaVoceSalva(); eq(b.sez("logistica").testo, "Parcheggio:\nCamerini:\n- piazza");
+    } finally { b.fine(); }
+  });
+  t("PDP2 rilettura 6 · am e pm si convertono; l'ora letta si vede nell'anteprima", () => {
+    const o = (x) => { const r = A.pianoSmista(x); return [r.sez, r.ora || "", r.cosa || ""].join("/"); };
+    eq(o("4:30 pm rehearsal"), "convocazioni/16:30/rehearsal"); eq(o("4pm rehearsal"), "convocazioni/16:00/rehearsal"); eq(o("9.30 a.m. call"), "convocazioni/09:30/call");
+    eq(o("12 am load-out"), "convocazioni/00:00/load-out"); eq(o("12 pm lunch"), "convocazioni/12:00/lunch"); eq(o("4-6 pm rehearsal"), "convocazioni/16:00-18:00/rehearsal");
+    eq(o("16 pm x"), "note//"); eq(o("11-1 pm x"), "note//"); eq(o("21:00 amici sul palco"), "convocazioni/21:00/amici sul palco"); eq(o("21-23 concerto"), "note//");
+    const scrivi = readFileSync(join(root, "src/scheda-scrivi.js"), "utf8"); ok(/<small>'\+schedaEsc\(ora\)\+'<\/small>/.test(scrivi), "l'ora sotto «Giornata»");
+  });
+  t("PDP2 rilettura 7 · salvato ma la rilettura fallisce: resta il testo nuovo, non la copia vecchia", () => {
+    const b = conPiano(); try {
+      A.schedaApri(); const rpc = A.__cloud.scheda.rpc;
+      A.__cloud.scheda.rpc = (fn, a, cb) => { if (fn === "scheda_leggi") { cb(null, "rete"); return; } rpc(fn, a, cb); };
+      A.schedaRigaInput("Cena: ore 20"); A.schedaRigaSalva(); eq(A.schedaTestoSez("pasti"), "Cena: ore 20");
+    } finally { b.fine(); }
+  });
+  t("PDP2 rilettura 9 · etichetta: il limite si vede; i gruppi di tasti hanno un nome; uscito dall'account la bozza non torna nel browser", () => {
+    const c = A.pianoCampi("logistica", "Scarico: x");
+    ok(/data-k="etichetta"[^>]* maxlength="60"/.test(A.pianoModulo({ tipo: c.tipo, col: c.col, campi0: c.campi, campi: c.campi })), "maxlength sull'etichetta");
+    ok(/class="pp-stati" role="group" aria-label="/.test(A.pianoModulo({ tipo: c.tipo, campi0: c.campi, campi: c.campi })));
+    ok(/d\.setAttribute\("aria-label", uiT\("scheda\.piano\.dove"\)\)/.test(readFileSync(join(root, "src/scheda-scrivi.js"), "utf8")));
+    const b = conPiano(); try {
+      A.schedaApri(); A.__cloud.user = () => null; A.schedaRigaInput("x: y"); ok(!b.mem["stageplot_v1_pianoriga_" + ID]);
+    } finally { b.fine(); }
+    ok(/schedaChiudi\(true\)[^\n]*uscita/.test(leggiTemplate()), "all'uscita il pannello si chiude");
+  });
+  t("PDP2 · il giorno del concerto: prima la giornata con «adesso», subito sotto i contatti", () => {
+    const sez = [{ sezione: "convocazioni", testo: TESTA + "\n| 14:00 | Arrivo | | | |\n| 18:00 | Prova | | | da chiarire |\n| 21:00 | Concerto | | | |" }, { sezione: "logistica", testo: "Referente: Ada\nScarico: retro" }];
+    const h = A.pianoHtml({ sezioni: sez }, false, { oggi: "2026-12-27", evDate: "2026-12-27", ora: "18:30" });
+    const pos = (x) => h.indexOf(x);
+    ok(pos('class="pp-h">Giornata') < pos('class="pp-h">Contatti') && pos('class="pp-h">Contatti') < pos('class="pp-h">Da chiudere'), "ordine del giorno");
+    ok(pos("pp-adesso") > pos(">Prova<") && pos("pp-adesso") < pos(">Concerto<"), "tra la prova delle 18 e il concerto delle 21");
+    ok(/pp-adesso[^>]*>[\s\S]{0,80}18:30/.test(h));
+    const prima = A.pianoHtml({ sezioni: sez }, false, { oggi: "2026-12-20", evDate: "2026-12-27", ora: "18:30" });
+    ok(prima.indexOf(">Da chiudere") < prima.indexOf(">Giornata") && !/pp-adesso/.test(prima), "gli altri giorni come prima");
+    const tardi = A.pianoHtml({ sezioni: sez }, false, { oggi: "2026-12-27", evDate: "2026-12-27", ora: "23:00" });
+    ok(tardi.indexOf("pp-adesso") > tardi.indexOf(">Concerto<"));
+    const giorni = [{ sezione: "convocazioni", testo: TESTA + "\n| 26/12 20:00 | Ieri | | | |\n| 27/12 21:00 | Stasera | | | |" }];
+    const g = A.pianoHtml({ sezioni: giorni }, false, { oggi: "2026-12-27", evDate: "2026-12-27", ora: "10:00" });
+    ok(g.indexOf("pp-adesso") > g.indexOf(">Ieri<") && g.indexOf("pp-adesso") < g.indexOf(">Stasera<"), "solo le righe di oggi");
+  });
+  t("PDP2 · la voce aperta passa dall'escape; in sola lettura niente modulo", () => {
+    const sez = [{ sezione: "logistica", testo: '<img src=x onerror=1>: "><script>1</script>' }];
+    const c = A.pianoCampi("logistica", sez[0].testo);
+    const h = A.pianoHtml({ sezioni: sez, ed: { blocco: "luogo", sez: "logistica", n: 0, idx: 0, riga: sez[0].testo, tipo: c.tipo, col: c.col, campi0: c.campi, campi: c.campi } }, false, {});
+    ok(/pp-ed/.test(h)); ok(!/<img|<script/.test(h), "niente HTML dell'utente");
+    ok(!/pp-ed/.test(A.pianoHtml({ sezioni: sez, ed: { blocco: "luogo", sez: "logistica", n: 0, tipo: "etic", campi: c.campi, campi0: c.campi } }, true, {})));
   });
   t("S3 fuori rete · come sb.rpc risponde: «rete» solo senza codice HTTP", () => {
     eq(A.schedaRpcEsito({ error: { message: "TypeError: Failed to fetch" }, status: 0 }), { data: null, err: "rete" });
