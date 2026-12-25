@@ -53869,5 +53869,40 @@ t("sic_8/B6 · sw.js: /oauth/, /richiesta/, /consulenza/ escono dal service work
   ok(/CACHE_PREFIX \+ "v([5-9]|\d\d)"/.test(sw), "la versione della cache è almeno v5");
 });
 
+/* ===== E1 (25/12/2026): cronologia del palco sul server (migrazione 0126) — controlli statici; la logica SQL si prova su Postgres vero (supabase/tests/palco) ===== */
+{
+  const sql128 = readFileSync(join(root, "supabase/migrations", readdirSync(join(root, "supabase/migrations")).find((n) => /^\d+_palco_storico\.sql$/.test(n))), "utf8")   /* il numero lo dà l'ordine di merge */;
+  t("E1 · la lista dei campi del documento in SQL è quella dell'app (CAMPI_DOCUMENTO): se l'app ne aggiunge uno, la «versione della scena» sbaglierebbe", () => {
+    const app = /var CAMPI_DOCUMENTO=\[([^\]]*)\]/.exec(readFileSync(join(root, "index.template.html"), "utf8"));
+    ok(app, "lista trovata nell'app");
+    const dellApp = [...app[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    const fn = /function public\.palco_campi_documento\(\)[\s\S]*?\$\$;/.exec(sql128);
+    ok(fn, "funzione SQL trovata");
+    const inSql = [...fn[0].replace(/set search_path = ''/, "").matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    eq(inSql, dellApp, "stessi campi, stesso ordine");
+    ok(dellApp.length >= 29 && dellApp.includes("funzioniAutore") && dellApp.includes("scaletta"), "lista sensata");
+  });
+  t("E1 · il trigger della cronologia: AFTER UPDATE OF data, solo se i dati cambiano; non tocca mai new e cattura ogni errore", () => {
+    ok(/create trigger palco_storico after update of data on public\.stageplot_projects\s+for each row when \(old\.data is distinct from new\.data\)/.test(sql128), "AFTER UPDATE OF data … WHEN distinct");
+    const corpo = /function public\.palco_storico_trg\(\)[\s\S]*?\$\$;/.exec(sql128)[0];
+    ok(!/\bnew\.[a-z_]+\s*:=/.test(corpo) && !/return new/.test(corpo), "mai new.x := … né return new");
+    ok(/exception when (?:\w+ or )*others then[\s\S]*palco_storico_errori/.test(corpo), "errore catturato e contato");
+    ok(/begin\s+perform public\.palco_storico_pota_progetto\(old\.id\);[\s\S]*?exception when lock_not_available or query_canceled or others then/.test(corpo), "la potatura sta in un sottoblocco che cattura anche lock e timeout");
+    const pota = /function public\.palco_storico_pota_progetto[\s\S]*?\$\$;/.exec(sql128)[0] + /function public\.palco_storico_pota_account[\s\S]*?\$\$;/.exec(sql128)[0];
+    eq((pota.match(/for update skip locked/g) || []).length, 2, "la cancellazione salta le righe bloccate (progetto e account)");
+    eq((pota.match(/set lock_timeout = '200ms'/g) || []).length, 2, "lock_timeout brevissimo (progetto e account)");
+    ok(corpo.indexOf("interval '10 minutes'") < corpo.indexOf("md5(old.data::text)"), "il controllo dei 10 minuti viene prima del calcolo dell'impronta");
+    ok(/security definer set search_path = ''/.test(corpo), "security definer con search_path vuoto");
+  });
+  t("E1 · permessi e cancello: tabella senza scritture dall'API, RPC nel cancello OAuth, mai a anon quelle dell'app e del token, account «solo biglietteria»", () => {
+    ok(/revoke all on table public\.%I from public, anon, authenticated/.test(sql128) && /grant select on table public\.stageplot_palco_storico to authenticated/.test(sql128), "solo select");
+    ok(!/grant (insert|update|delete)/i.test(sql128), "nessun grant di scrittura");
+    ok(/'POST \/rpc\/mcp_utente_palco_cronologia'/.test(sql128), "nel cancello OAuth");
+    ok(!/grant execute on function public\.(palco_cronologia|mcp_utente_palco_cronologia)\([^)]*\) to[^;\n]*\banon\b/i.test(sql128), "app e token: mai anon");
+    ok(/not exists \(select 1 from public\.stageplot_palco_storico where user_id = p_uid\)/.test(sql128), "bgl_account_solo_biglietteria guarda la tabella nuova");
+    ok(/function public\.palco_cronologia\([\s\S]*?mcp_uid_app\(\)/.test(sql128), "l'app passa da mcp_uid_app() (403 ai token)");
+  });
+}
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

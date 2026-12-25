@@ -29,7 +29,7 @@ async function sql(q) {
    il proprietario è quello della chiave, i permessi di scrittura/note sono della chiave. Prova: `rls-scheda.test.mjs`. */
 const RPC_PUBBLICHE = [
   "bgl_disdici", "bgl_evento_pubblico", "bgl_mia_prenotazione", "bgl_organizzatore_pubblico", "bgl_spettacolo_pubblico",
-  "inv_articolo_pubblico", "inv_elenco_pubblico", "mcp_crea_progetto", "mcp_dati_render", "mcp_elenco", "mcp_leggi", "mcp_link_vivo", "mcp_link_vivo_conta", "mcp_link_vivo_dati", "mcp_link_vivo_stato", "mcp_prossimi_eventi", "mcp_render_conta", "mcp_scheda_aggiorna", "mcp_scheda_cerca", "mcp_scheda_cronologia", "mcp_scheda_leggi", "mcp_scheda_nota", "mcp_scheda_ripristina", "mcp_spazio_leggi", "mcp_spazio_modifica", "orc_service_org_public", "prg_programma_pubblico",
+  "inv_articolo_pubblico", "inv_elenco_pubblico", "mcp_crea_progetto", "mcp_dati_render", "mcp_elenco", "mcp_leggi", "mcp_link_vivo", "mcp_link_vivo_conta", "mcp_link_vivo_dati", "mcp_link_vivo_stato", "mcp_palco_cronologia", "mcp_prossimi_eventi", "mcp_render_conta", "mcp_scheda_aggiorna", "mcp_scheda_cerca", "mcp_scheda_cronologia", "mcp_scheda_leggi", "mcp_scheda_nota", "mcp_scheda_ripristina", "mcp_spazio_leggi", "mcp_spazio_modifica", "orc_service_org_public", "prg_programma_pubblico",
 ];
 
 /* ───────────────────────────────────────────────────────────── catalogo: i permessi veri, letti dal database */

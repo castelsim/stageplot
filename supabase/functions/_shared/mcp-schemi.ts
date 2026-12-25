@@ -20,6 +20,9 @@ const controllo = {
   conti: z.record(z.string(), z.number()).optional(), versione_regole: testoOpz, omessi: z.looseObject({}).optional(),
 };
 
+/** E1 (0126): i quattro campi della versione di una scena (facoltativi: il database potrebbe non averli) */
+const versioneScena = { versione_scena: testoOpz, versione: numOpz, stato: z.enum(["bozza", "chiusa"]).optional(), esportata: z.boolean().optional() };
+
 export const SCHEMI_USCITA: Record<string, z.ZodType> = {
   tipi_elemento: oggetto({
     totale: z.number(),
@@ -46,10 +49,10 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
     }),
   }),
   leggi_progetto: oggetto({
-    avviso: z.string(), id: z.string(), link: testoOpz, aggiornato_il_roma: testoOpz, bloccato: z.boolean().optional(),
+    avviso: z.string(), id: z.string(), link: testoOpz, aggiornato_il_roma: testoOpz, bloccato: z.boolean().optional(), versione_palco: testoOpz,
     scena_attiva: z.looseObject({}).optional(), scene_totali: numOpz,
-    altre_scene: lista({ id: testoOpz, indice: numOpz, elementi_totali: numOpz, dati_utente: datiUtente }).optional(),
-    scene: lista({ id: testoOpz, indice: numOpz, palco: z.looseObject({}).optional(), elementi_totali: numOpz, elementi: z.array(z.looseObject({})), dati_utente: datiUtente }),
+    altre_scene: lista({ id: testoOpz, indice: numOpz, elementi_totali: numOpz, ...versioneScena, dati_utente: datiUtente }).optional(),
+    scene: lista({ id: testoOpz, indice: numOpz, palco: z.looseObject({}).optional(), elementi_totali: numOpz, ...versioneScena, elementi: z.array(z.looseObject({})), dati_utente: datiUtente }),
     dati_utente: datiUtente,
   }),
   leggi_scheda: oggetto({
@@ -64,6 +67,10 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
   }),
   ripristina_scheda: oggetto({
     ok: z.boolean(), revisione: numOpz, ripristinate_a: numOpz, nessun_cambiamento: z.boolean().optional(), sezioni: lista({ sezione: testoOpz, versione: numOpz }).optional(),
+  }),
+  cronologia_palco: oggetto({
+    avviso: z.string(), id: testoOpz, versione_palco: testoOpz, totale: numOpz,
+    punti: lista({ punto: numOpz, quando_roma: testoOpz, fonte: testoOpz, tipo: testoOpz, scene: numOpz, elementi_per_scena: z.array(z.number()), dati_utente: datiUtente.optional() }),
   }),
   cerca_schede: oggetto({
     avviso: z.string(), trovati: z.number(),
