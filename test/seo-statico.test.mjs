@@ -112,7 +112,7 @@ test("llms.txt elenca ogni pagina della sitemap", () => {
 test("le miniature del PDF d'esempio in home hanno la versione WebP leggera, col JPG come ripiego", () => {
   /* Erano quattro JPG da 120-300 KB (circa 880 KB) per figure larghe al massimo ~280 px. */
   const h = html[""];
-  const figure = [...h.matchAll(/<img src="\/img\/(esemplare-tributo-(?:palco|rider|channel-list|elettrico))\.jpg"/g)].map((m) => m[1]);
+  const figure = [...h.replace(/<div class="tre"[\s\S]*?<\/div>/, "").matchAll(/<img src="\/img\/(esemplare-tributo-(?:palco|rider|channel-list|elettrico))\.jpg"/g)].map((m) => m[1]);
   assert.equal(figure.length, 4, "quattro miniature");
   for (const n of figure) {
     const webp = "img/" + n + "-640.webp";
