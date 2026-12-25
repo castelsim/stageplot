@@ -2,14 +2,16 @@
    Funzioni pure: le usano la scheda dello staff e la pagina del musicista; si provano in Node.
    Le versioni vere stanno nel database (migrazione 0084): qui solo come si leggono. */
 
+import { dataOraIt } from "./fuso.js";
+
 export const COND_LABEL = { fee_note: "Compenso", dates: "Date", venue: "Luogo", address: "Indirizzo", dress_code: "Abbigliamento", conditions: "Condizioni" };
 const ORDINE = ["fee_note", "dates", "venue", "address", "dress_code", "conditions"];
 const DATE_KIND = { rehearsal: "Prova", concert: "Concerto", recording: "Registrazione", travel: "Viaggio", other: "Altro" };
 
-/* una data dello snapshot, in italiano (le date nello snapshot sono in UTC: si mostrano nel fuso di chi guarda) */
+/* una data dello snapshot, in italiano (le date nello snapshot sono in UTC: si mostrano in ora di Roma) */
 export function snapDateLine(d) {
   const t = new Date(d.starts_at);
-  const quando = isNaN(t) ? "" : t.toLocaleString("it-IT", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const quando = isNaN(t) ? "" : dataOraIt(d.starts_at, true);
   return `${DATE_KIND[d.kind] || d.kind || ""} · ${quando}` + (d.venue ? " · " + d.venue : "") + (d.note ? " (" + d.note + ")" : "");
 }
 

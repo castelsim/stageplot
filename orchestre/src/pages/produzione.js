@@ -12,6 +12,7 @@ import { changedNames, reconfirmSummary, reconfirmText, versionTitle } from "../
 import * as fb from "../api/feedback.js";
 import { rankCandidates, applyOverrides, explain, fitLabel, reasonsText, ENGINE_VERSION } from "../domain/matching.js";
 import { catalogs, list as listMusicians, phoneOf } from "../api/musicians.js";
+import { toLocalInput, fromLocalInput } from "../domain/fuso.js";
 import { messaggioConvocazione, messaggioPromemoria, daSollecitare, messaggiInsieme, dicePosto, strumentiPerFamiglia, parteDaNome, linkWhatsApp, riepilogoInviti, filtraInviti, RIEPILOGO, chiaveRiepilogoValida, famigliaDi, etichettaFamiglia } from "../domain/convocare.js";
 import * as sp from "../api/stageplot.js";
 import * as casc from "../api/cascata.js";
@@ -140,8 +141,6 @@ function field(id, label, value, { type = "text", opts = null, hint = "" } = {})
   return f;
 }
 const val = (id) => app.querySelector("#" + id).value;
-const toLocalInput = (iso) => { if (!iso) return ""; const d = new Date(iso); if (isNaN(d)) return ""; const z = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`; };
-const fromLocalInput = (s) => (s ? new Date(s).toISOString() : null);
 
 function paintDati() {
   const panel = app.querySelector("#panel");
@@ -387,6 +386,14 @@ function roleBlock(r) {
   return b;
 }
 
+/* il nome di battesimo dalla riga del roster (first_name), per salutare nei messaggi; vuoto se non si trova */
+async function nomeProprioDi(musicianId) {
+  try {
+    if (!musicians) musicians = await listMusicians(ctx.org.org_id);
+    const m = (musicians || []).find((x) => x.id === musicianId);
+    return m && m.first_name ? String(m.first_name) : "";
+  } catch { return ""; }
+}
 async function assignDialog(role, slot) {
   if (!musicians) { try { musicians = await listMusicians(ctx.org.org_id); } catch (e) { return toast(errMsg(e), { err: true }); } }
   const taken = new Set(sections.flatMap((s) => s.roles.flatMap((r) => r.slots.map((x) => x.musician_id))).filter(Boolean));
@@ -814,7 +821,7 @@ function promemoriaCard(sol) {
         const tok = await inv.relink(r.id);
         const url = location.origin + BASE + "/rispondi/?t=" + encodeURIComponent(tok);
         let tel = ""; try { tel = await phoneOf(r.musician_id); } catch { /* senza numero si sceglie il contatto */ }
-        voci.push({ nome: r.musician_name, tel, testo: messaggioPromemoria({ nomeCompleto: r.musician_name, titolo: p.title, url, nota: r.note_admin }) });
+        voci.push({ nome: r.musician_name, tel, testo: messaggioPromemoria({ nomeCompleto: r.musician_name, nome: await nomeProprioDi(r.musician_id), titolo: p.title, url, nota: r.note_admin }) });
       } catch { falliti++; }
     }
     out.innerHTML = "";
@@ -882,7 +889,7 @@ function invitationRow(r, openSlots) {
     try {
       const tok = await inv.relink(r.id);
       const url = location.origin + BASE + "/rispondi/?t=" + encodeURIComponent(tok);
-      const testo = messaggioConvocazione({ nomeCompleto: r.musician_name, titolo: p.title, url, nota: r.note_admin });
+      const testo = messaggioConvocazione({ nomeCompleto: r.musician_name, nome: await nomeProprioDi(r.musician_id), titolo: p.title, url, nota: r.note_admin });
       let tel = ""; try { tel = await phoneOf(r.musician_id); } catch { /* senza numero resta «Copia» */ }
       await mostraLink(testo, r.musician_name, tel);
       await loadConvocazioni();
