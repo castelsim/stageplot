@@ -53138,6 +53138,35 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
   });
 }
 
+/* ───────── N12_sem_5 (25/12/2026): le sezioni della scheda in UN posto (src/scheda-sezioni.js → scheda-sezioni.json).
+   Qui: l'app (elenco, nomi, colonne, maschera) ha gli stessi valori di prima del lotto e il JSON del server è la copia fedele della fonte.
+   Il confronto con l'SQL è nel banco `supabase/tests/scheda/sezioni-sql.mjs` (scheda-sql.yml), quello del Worker in `workers/mcp-proxy/test/render.test.js`,
+   quello dei testi dello strumento in `supabase/functions/_shared/mcp-sezioni.test.ts`. */
+{
+  const J = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/scheda-sezioni.json"), "utf8"));
+  const pari = (a, b, m) => eq(JSON.stringify(a), JSON.stringify(b), m);
+  t("MCP N12_sem_5 · sezioni: elenco, nomi e colonne dell'app sono QUELLI DI PRIMA (nessun cambio visibile)", () => {
+    pari(A.SCHEDA_SEZIONI, ["info", "convocazioni", "organico", "logistica", "pasti", "scaletta", "mixerini", "note", "post_concerto"], "ordine della cartellina");
+    pari(A.SCHEDA_NOMI, { info: "Info evento", convocazioni: "Convocazioni e orari", organico: "Organico", logistica: "Logistica", pasti: "Pasti", scaletta: "Scaletta", mixerini: "Mixerini", note: "Note", post_concerto: "Post-concerto" }, "nomi nel pannello (mixerini senza «personal»)");
+    pari(A.SCHEDA_COLONNE, { convocazioni: ["Ora", "Cosa", "Chi", "Dove", "Nota"], organico: ["Ruolo", "Nome", "Note"], scaletta: ["N°", "Titolo", "Chi canta", "Note"], mixerini: ["Musicista", "Canali", "Nomi"] }, "colonne fisse");
+  });
+  t("MCP N12_sem_5 · sezioni: il JSON del server è la copia fedele della fonte e le regole interne tornano (note solo senza tabella, nomi del database)", () => {
+    pari(J, A.SCHEDA_DEF, "scheda-sezioni.json = SCHEDA_DEF (altrimenti: node build.mjs)");
+    pari(J.sezioni.map((x) => x.chiave), A.SCHEDA_SEZIONI);
+    for (const x of J.sezioni) {
+      eq(x.accettaNote, !x.colonne, x.chiave + ": una nota entra solo nelle sezioni senza tabella");
+      eq(A.SCHEDA_NOMI[x.chiave], x.nomeApp || x.nome, x.chiave + ": nome nel pannello");
+    }
+    eq(J.sezioni.find((x) => x.chiave === "mixerini").nome, "Mixerini personal", "il nome del database/MCP resta quello di sempre");
+  });
+  t("MCP N12_sem_5 · sezioni: la maschera dei telefoni — la forma che produce il database è quella che il PDF toglie", () => {
+    const forma = new RegExp("^" + J.maschera.forma + "$");
+    ok(forma.test("••• 4567"), "la forma descrive «••• 4567»");
+    ok(!forma.test("•• 4567") && !forma.test("••• 45678") && !forma.test("•••4567"), "e solo quella");
+    eq("Mario Rossi, ••• 1234 e Luca, tel. ••• 9876".replace(A.SCHEDA_RE_MASCHERA, ""), "Mario Rossi e Luca", "il PDF la toglie (anche con «tel.» davanti)");
+    eq(A.schTogliMaschere("Anna, ••• 1111").testo, "Anna");
+  });
+}
 /* ───────── N12 (25/12/2026): UN fuso di Roma. `_shared/roma.ts` (TS) contro le due copie dichiarate che non possono importarlo: app (`schOraRoma`, src/scheda-pdf.js)
    e Worker di rendering (`testoStriscia`, vivo.js: sta nel repo privato, qui ne è riportata l'espressione ESATTA; la stessa lista va nel test del Worker). */
 {
@@ -53146,6 +53175,7 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
   // Worker, vivo.js `testoStriscia` (riga 85-88): copia dichiarata
   const workerGMA = (iso) => { const d = new Date(iso); const p = Object.fromEntries(new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d).map((x) => [x.type, x.value])); return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`; };
   const SCR = { console, Intl, Date }; SCR.window = SCR; SCR.self = SCR; SCR.globalThis = SCR; vm.createContext(SCR);
+  vm.runInContext(readFileSync(join(root, "src/scheda-sezioni.js"), "utf8"), SCR);   // scheda-pdf.js legge da qui l'elenco delle sezioni
   vm.runInContext(readFileSync(join(root, "src/scheda-pdf.js"), "utf8"), SCR);   // solo la funzione dell'ora: nessun jsPDF
   t("MCP N12 · fuso di Roma: roma.ts = app (schOraRoma) = Worker (testoStriscia) su 8 istanti (mezzanotte, cambi d'ora di marzo e ottobre, 29 febbraio)", () => {
     const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", join(root, "test/fixtures/roma-gma.ts")], { input: JSON.stringify(ISTANTI.map((x) => x[0])), encoding: "utf8" });
@@ -53501,6 +53531,7 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
   ctxS.window = ctxS; ctxS.self = ctxS; ctxS.globalThis = ctxS; ctxS.navigator = { userAgent: "node" }; ctxS.document = { createElement: () => ({ getContext: () => null }) };
   vm.createContext(ctxS);
   vm.runInContext(readFileSync(join(root, "vendor/pdf.min.js"), "utf8"), ctxS);
+  vm.runInContext(readFileSync(join(root, "src/scheda-sezioni.js"), "utf8"), ctxS);
   vm.runInContext(readFileSync(join(root, "src/scheda-pdf.js"), "utf8"), ctxS);
   const SC = ctxS;
   const ORA = new Date("2026-12-24T16:05:00Z");   /* a Roma sono le 17:05 */

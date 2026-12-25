@@ -7961,6 +7961,7 @@ function versioneNumeroNuovo(alt){
    nelle altre. */
 /*__DOCUMENTO_ESTERO__*/
 /*__DOCUMENTO_ESTERO_EN__*/
+/*__SCHEDA_SEZIONI__*/
 /*__SCHEDA_PDF__*/
 DOC_EN["BACKDROP · ROSSO"]="BACKDROP · RED"; DOC_EN["BACKDROP · GRIGIO"]="BACKDROP · GREY"; DOC_EN["BACKDROP · BIANCO"]="BACKDROP · WHITE";   /* colore del fondale (18/11): il dizionario generato non lo conosce */
 var CAMPI_DOCUMENTO=["etichette","docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito","funzioniAutore"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · funzioniAutore (23/12/2026): la scelta dell'AUTORE sulle funzioni avanzate (solo i true, assente = tutte chiuse), la segue il link (PDF e liste); si scrive a ogni salvataggio, mai da chi guarda · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
@@ -44447,8 +44448,7 @@ function progettoDataEvento(p){
 /* ===== SCHEDA EVENTO nell'app (S3, 24/12/2026) — funzioni pure =====
    La scheda (testo Markdown, nove sezioni) sta sul server; il pannello la mostra e la corregge con le RPC `scheda_*` (sessione normale: i token OAuth
    sono respinti dal database). Qui sotto solo logica senza rete né DOM, provata in test/engines.test.mjs. */
-var SCHEDA_SEZIONI=["info","convocazioni","organico","logistica","pasti","scaletta","mixerini","note","post_concerto"];   /* ordine della cartellina cartacea */
-var SCHEDA_NOMI={info:"Info evento",convocazioni:"Convocazioni e orari",organico:"Organico",logistica:"Logistica",pasti:"Pasti",scaletta:"Scaletta",mixerini:"Mixerini",note:"Note",post_concerto:"Post-concerto"};
+/* SCHEDA_SEZIONI, SCHEDA_NOMI, SCHEDA_COLONNE: una fonte sola, src/scheda-sezioni.js (iniettato più sopra) */
 /* Decisione di Simone (24/12/2026, proposta approvata): la scheda resta scrivibile anche a progetto BLOCCATO (il blocco protegge il disegno, non la scheda),
    come già per Claude via MCP. Un solo interruttore: mettendo false il pannello diventa di sola lettura sui progetti bloccati. */
 var SCHEDA_SCRIVIBILE_SE_BLOCCATO=true;
@@ -44513,7 +44513,6 @@ function schedaMdHtml(testo){
 }
 /* Sezioni a TABELLA: editor a righe. Il modello (pre, cols, rows, post) riscrive lo STESSO markdown a colonne fisse che leggono MCP e schede.py
    («| a | b |», separatore «|---|---|», cella vuota = «| |»). Il testo prima e dopo la tabella resta com'è: markdown → righe → markdown non cambia niente. */
-var SCHEDA_COLONNE={convocazioni:["Ora","Cosa","Chi","Dove","Nota"],organico:["Ruolo","Nome","Note"],scaletta:["N°","Titolo","Chi canta","Note"],mixerini:["Musicista","Canali","Nomi"]};
 function schedaCella(c){ return String(c==null?"":c).replace(/\r?\n/g," ").replace(/\|/g,"\\|").trim(); }
 function schedaRigaMd(celle){ return "|"+celle.map(function(c){ var t=schedaCella(c); return t?" "+t+" ":" "; }).join("|")+"|"; }
 function schedaTabellaModello(testo, col){

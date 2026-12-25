@@ -5751,6 +5751,35 @@ DOC_EN["Nel disegno non c'è nessun estintore."]="There is no fire extinguisher 
 DOC_EN["Per un locale di pubblico spettacolo il DM #/#/# (#) ne chiede uno ogni # m² di pavimento, almeno # per piano. Se ci sono ma non sono disegnati, l'app non lo sa: lo verifica chi firma."]="For a public entertainment venue, Italian DM #/#/# (#) requires one every # m² of floor, at least # per floor. If they are there but not drawn, the app cannot know: whoever signs off checks it.";
 DOC_EN["Sicurezza"]="Safety";
 
+/* LE SEZIONI DELLA SCHEDA EVENTO: UNA fonte sola (N12_sem_5, 25/12/2026).
+   Elenco ordinato (= ordine della cartellina cartacea), nome italiano, colonne fisse delle sezioni a tabella, forma della maschera dei telefoni.
+   Chi lo legge:
+   - l'app (`SCHEDA_SEZIONI`, `SCHEDA_NOMI`, `SCHEDA_COLONNE`) e `src/scheda-pdf.js`: questo file è iniettato inline dal build (voce INJECTIONS di build.mjs);
+   - il server MCP: `node build.mjs` ne scrive la copia `supabase/functions/_shared/scheda-sezioni.json` (controllata da `--check`) e `_shared/mcp-sezioni.ts` costruisce da lì i testi;
+   - il database: `sch_ordine`, `sch_nome`, `sch_colonne`, `sch_maschera` (migrazioni 0116/0117) NON si toccano; il banco SQL (`supabase/tests/scheda/sezioni-sql.mjs`) confronta le loro risposte con questo JSON;
+   - il Worker (`workers/mcp-proxy/src/render.js`, `SEZIONI_SCHEDA`): copia dichiarata, confrontata con il JSON da un test.
+   Sezione nuova o colonna nuova: si cambia QUI e nell'SQL (nuova migrazione); i test dicono se qualcosa è rimasto indietro.
+   Il valore SCHEDA_DEF deve restare JSON puro (niente funzioni): il build lo valuta e lo scrive com'è. */
+var SCHEDA_DEF={
+  sezioni:[
+    {chiave:"info",nome:"Info evento",accettaNote:true,en:"Info evento"},
+    {chiave:"convocazioni",nome:"Convocazioni e orari",colonne:["Ora","Cosa","Chi","Dove","Nota"],accettaNote:false,en:"Convocazioni e orari, a table"},
+    {chiave:"organico",nome:"Organico",colonne:["Ruolo","Nome","Note"],accettaNote:false,en:"Organico, a table {colonne}",enSenzaSpazi:"Organico: who plays what, a table {colonne}"},
+    {chiave:"logistica",nome:"Logistica",accettaNote:true},
+    {chiave:"pasti",nome:"Pasti",accettaNote:true},
+    {chiave:"scaletta",nome:"Scaletta",colonne:["N°","Titolo","Chi canta","Note"],accettaNote:false,en:"a table"},
+    {chiave:"mixerini",nome:"Mixerini personal",nomeApp:"Mixerini",colonne:["Musicista","Canali","Nomi"],accettaNote:false,en:"Mixerini personal, a table"},
+    {chiave:"note",nome:"Note",accettaNote:true},
+    {chiave:"post_concerto",nome:"Post-concerto",accettaNote:true,en:"Post-concerto"}
+  ],
+  /* il database oscura i telefoni («+39 345 1234567» → «••• 4567»): `forma` è ciò che produce `sch_maschera`; `togli` è come il PDF li toglie dalle stampe (flag `gi`) */
+  maschera:{forma:"•{3} \\d{4}",togli:"[,;]?\\s*(?:(?:tel|telefono|cell|cellulare)\\.?\\s*)?•{3}\\s*\\d{4}",flag:"gi"}
+};
+var SCHEDA_SEZIONI=SCHEDA_DEF.sezioni.map(function(s){ return s.chiave; });   /* ordine della cartellina cartacea */
+var SCHEDA_NOMI=(function(){ var o={}; SCHEDA_DEF.sezioni.forEach(function(s){ o[s.chiave]=s.nomeApp||s.nome; }); return o; })();   /* nome nel pannello (il database e MCP dicono «nome») */
+var SCHEDA_COLONNE=(function(){ var o={}; SCHEDA_DEF.sezioni.forEach(function(s){ if(s.colonne) o[s.chiave]=s.colonne.slice(); }); return o; })();
+var SCHEDA_RE_MASCHERA=new RegExp(SCHEDA_DEF.maschera.togli,SCHEDA_DEF.maschera.flag);   /* con flag g: usarla solo in replace (lastIndex si azzera da solo) */
+
 /* DALLA SCHEDA EVENTO AI PDF DELLA CARTELLINA (24/12/2026, lotto S4 del blocco «cartellina dal telefono»).
    Dalle sezioni di testo della scheda (Markdown: info, convocazioni, pasti, logistica, scaletta…) escono quattro fogli:
      scaletta_fonico     A4, UNA facciata, tabella con bordi: N° · Titolo · Chi canta (bis indicato). Il foglio gira: niente note, fonti, «da chiarire».
@@ -5796,7 +5825,7 @@ function schNotaInterna(c, quadra){
 }
 function schTogliMaschere(s){
   var n=0;
-  s=String(s==null?"":s).replace(/[,;]?\s*(?:(?:tel|telefono|cell|cellulare)\.?\s*)?•{3}\s*\d{4}/gi, function(){ n++; return ""; });
+  s=String(s==null?"":s).replace(SCHEDA_RE_MASCHERA, function(){ n++; return ""; });
   return {testo:s, tolte:n};
 }
 /* Lettura a parentesi BILANCIATE: se un livello (anche annidato) cita una fonte, via tutto il blocco; altrimenti il blocco resta e si puliscono i livelli dentro.
@@ -5865,7 +5894,7 @@ function schCella(r, i){ return i>=0 && i<r.length ? r[i] : ""; }
 
 /* ---------- le sezioni ---------- */
 function schSezioni(scheda){
-  var o={}, ok=["info","convocazioni","organico","logistica","pasti","scaletta","mixerini","note","post_concerto"];
+  var o={}, ok=SCHEDA_SEZIONI;
   if(scheda && typeof scheda==="object") ok.forEach(function(k){ if(typeof scheda[k]==="string") o[k]=scheda[k]; });
   return o;
 }
@@ -43700,8 +43729,7 @@ function progettoDataEvento(p){
 /* ===== SCHEDA EVENTO nell'app (S3, 24/12/2026) — funzioni pure =====
    La scheda (testo Markdown, nove sezioni) sta sul server; il pannello la mostra e la corregge con le RPC `scheda_*` (sessione normale: i token OAuth
    sono respinti dal database). Qui sotto solo logica senza rete né DOM, provata in test/engines.test.mjs. */
-var SCHEDA_SEZIONI=["info","convocazioni","organico","logistica","pasti","scaletta","mixerini","note","post_concerto"];   /* ordine della cartellina cartacea */
-var SCHEDA_NOMI={info:"Info evento",convocazioni:"Convocazioni e orari",organico:"Organico",logistica:"Logistica",pasti:"Pasti",scaletta:"Scaletta",mixerini:"Mixerini",note:"Note",post_concerto:"Post-concerto"};
+/* SCHEDA_SEZIONI, SCHEDA_NOMI, SCHEDA_COLONNE: una fonte sola, src/scheda-sezioni.js (iniettato più sopra) */
 /* Decisione di Simone (24/12/2026, proposta approvata): la scheda resta scrivibile anche a progetto BLOCCATO (il blocco protegge il disegno, non la scheda),
    come già per Claude via MCP. Un solo interruttore: mettendo false il pannello diventa di sola lettura sui progetti bloccati. */
 var SCHEDA_SCRIVIBILE_SE_BLOCCATO=true;
@@ -43766,7 +43794,6 @@ function schedaMdHtml(testo){
 }
 /* Sezioni a TABELLA: editor a righe. Il modello (pre, cols, rows, post) riscrive lo STESSO markdown a colonne fisse che leggono MCP e schede.py
    («| a | b |», separatore «|---|---|», cella vuota = «| |»). Il testo prima e dopo la tabella resta com'è: markdown → righe → markdown non cambia niente. */
-var SCHEDA_COLONNE={convocazioni:["Ora","Cosa","Chi","Dove","Nota"],organico:["Ruolo","Nome","Note"],scaletta:["N°","Titolo","Chi canta","Note"],mixerini:["Musicista","Canali","Nomi"]};
 function schedaCella(c){ return String(c==null?"":c).replace(/\r?\n/g," ").replace(/\|/g,"\\|").trim(); }
 function schedaRigaMd(celle){ return "|"+celle.map(function(c){ var t=schedaCella(c); return t?" "+t+" ":" "; }).join("|")+"|"; }
 function schedaTabellaModello(testo, col){
