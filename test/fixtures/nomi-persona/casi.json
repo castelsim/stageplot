@@ -13,5 +13,11 @@
       "state": { "etichette": "entrambi", "items": [ { "id": "i1", "type": "cantante", "label": "Voce", "persona": "Anna Prova" } ] } },
     { "nome": "elementi strani in lista", "restano": [],
       "state": { "items": [ null, 7, "x", { "id": "i1", "type": "cantante", "persona": "Anna Prova" } ] } }
-  ]
+  ],
+  "note": {
+    "_": "Note interne di lavoro (cosaCambiato, nataDa): non arrivano a chi non è proprietario. Gemella di senzaNoteInterne.",
+    "documento": { "_doc": 1, "active": "v1", "cosaCambiato": "NOTA UNO", "nataDa": "NOTA DUE", "variants": [
+      { "id": "v1", "name": "Versione 1", "state": { "titolo": "Prova", "cosaCambiato": "NOTA TRE", "nataDa": "NOTA QUATTRO", "items": [] } },
+      { "id": "v2", "name": "Versione 2", "state": { "cosaCambiato": "NOTA CINQUE", "items": [] } } ] }
+  }
 }

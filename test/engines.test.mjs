@@ -868,6 +868,11 @@ t("nomi di persona nel link: il client segue la stessa tabella di casi del serve
     eq(["Anna Prova", "Bruno Prova"].filter((n) => esce.includes(n)).join(), c.restano.join(), c.nome);
   }
 });
+t("note interne nel link: il client segue lo stesso documento di prova del server", () => {
+  const { note } = JSON.parse(readFileSync(new URL("./fixtures/nomi-persona/casi.json", import.meta.url), "utf8"));
+  ok(/NOTA CINQUE/.test(JSON.stringify(note.documento)), "la prova ha le note");
+  ok(!/NOTA|cosaCambiato|nataDa/.test(JSON.stringify(A.senzaNoteInterne(note.documento))), "nessuna nota resta");
+});
 t("arpa: nasce col leggio (regola di Simone del 20/10) e il cartiglio conta i leggii di arpa, piani e percussioni", () => {
   reset();
   const a = add("arpa", 300, 300);
