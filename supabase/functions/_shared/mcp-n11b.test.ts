@@ -1,5 +1,8 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { type Deps, type EsitoEventi, type EsitoLeggi, gestisciMcp } from "./mcp-server.ts";
+import SCHEMA_PRECEDENTE from "./fixtures/mcp-output-schema-precedente.json" with { type: "json" };
+import { z } from "npm:zod@4.6.7";
+import { SCHEMI_USCITA } from "./mcp-schemi.ts";
 import { raggruppaNote, type Trovato } from "./mcp-controlli.ts";
 
 // N11 usa 2: risposte più corte (B5 senza_data, B6 etichette nel controllo, B7 note raggruppate, B8 date, B9 niente dati_utente vuoti). Dati inventati.
@@ -32,12 +35,10 @@ const conEventi = (n: number): EsitoEventi => ({ ok: true, altri: 0, eventi: Arr
 Deno.test("N11u2 B5: con eventi `senza_data` è solo il numero (≥ 500 caratteri in meno); senza eventi l'elenco dei recenti c'è", async () => {
   const con = await usa(deps({ eventi: () => Promise.resolve(conEventi(3)) }), "prossimi_eventi", { sezione: "organico" });
   const vuota = await usa(deps({ eventi: () => Promise.resolve(conEventi(0)) }), "prossimi_eventi", { sezione: "organico" });
-  assertEquals(con.d.senza_data_totale, 59);
-  assertEquals(con.d.senza_data, undefined);
+  assertEquals(con.d.senza_data, { totale: 59, recenti: [] }, "la forma di prima: totale e recenti ci sono sempre");
   assert(!con.testo.includes("Progetto di prova"), "nessun titolo di progetto senza data");
   assertEquals(vuota.d.senza_data.recenti.length, 5, "con 0 eventi l'elenco `recenti` c'è");
-  assertEquals(vuota.d.senza_data_totale, undefined);
-  const risparmio = JSON.stringify(vuota.d.senza_data).length - JSON.stringify({ senza_data_totale: 59 }).length;
+  const risparmio = JSON.stringify(vuota.d.senza_data).length - JSON.stringify(con.d.senza_data).length;
   assert(risparmio >= 500, "risparmio " + risparmio);
 });
 
@@ -108,4 +109,25 @@ Deno.test("N11u2 B9: leggi_progetto non ha mai `dati_utente: {}`", async () => {
   assert(!x.testo.includes('"dati_utente":{}'), x.testo);
   assertEquals(x.d.scene[0].elementi[1].dati_utente, { etichetta: "Voce" });
   assertEquals(x.d.scene[0].elementi[0].dati_utente, undefined);
+});
+
+// ── compatibilità con lo schema di uscita PRECEDENTE (i client tengono in memoria quello della connessione: un campo richiesto che sparisce rompe la risposta)
+
+Deno.test("N11u2 compat: le risposte di oggi sono valide contro lo schema di uscita di PRIMA di #443 e contro quello nuovo", async () => {
+  const prec = (n: keyof typeof SCHEMA_PRECEDENTE) => z.fromJSONSchema(SCHEMA_PRECEDENTE[n] as never);
+  const veleno = [{ id: "i1", tipo: "vlnpost", etichetta: "Violino 1", x: 500, y: 400, rot: 0, w: 100, d: 115, sedia: true, leggio: true }, { id: "i2", tipo: "vlnpost", etichetta: "Violino 2", x: 560, y: 400, rot: 0, w: 100, d: 115, sedia: true, leggio: true }];
+  const prove: [string, keyof typeof SCHEMA_PRECEDENTE, { d: unknown }][] = [
+    ["prossimi_eventi", "prossimi_eventi", await usa(deps({ eventi: () => Promise.resolve(conEventi(3)) }), "prossimi_eventi", { sezione: "organico" })],
+    ["prossimi_eventi", "prossimi_eventi", await usa(deps({ eventi: () => Promise.resolve(conEventi(0)) }), "prossimi_eventi", {})],
+    ["controlla_disposizione", "controlla_disposizione", await controllaId(veleno)],
+    ["controlla_disposizione", "controlla_disposizione", await controllaId(Array.from({ length: 9 }, (_, i) => spia(i + 1, 300)))],
+    ["leggi_progetto", "leggi_progetto", await usa(deps({ leggi: () => Promise.resolve(lettura([{ id: "i1", tipo: "pedana", x: 500, y: 400, rot: 0, w: 200, d: 100 }, ...veleno])) }), "leggi_progetto", { id: ID })],
+  ];
+  for (const [nome, chiave, r] of prove) {
+    const vecchio = prec(chiave).safeParse(r.d), nuovo = SCHEMI_USCITA[nome].safeParse(r.d);
+    assert(vecchio.success, "schema PRECEDENTE: " + nome + " " + (vecchio.success ? "" : JSON.stringify(vecchio.error.issues).slice(0, 300)));
+    assert(nuovo.success, "schema nuovo: " + nome);
+  }
+  // il campo richiesto di prima resta richiesto e con la stessa forma
+  assertEquals(SCHEMA_PRECEDENTE.prossimi_eventi.required.includes("senza_data"), true);
 });
