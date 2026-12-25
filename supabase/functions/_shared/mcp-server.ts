@@ -1381,7 +1381,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       "Anyone with the link sees only the image (title block included), never contacts, notes or editing; not indexed. `id` = project from elenco_progetti. " +
       "`azione`: `crea` (if the link exists it is returned again), `leggi` (list the links), `revoca` (switch off for good: without `scena` it switches off ALL the live links of the project, with `scena` only the one tied to that scene), `rigenera` (old link off, new one). " +
       "By default the link follows the scene open in the editor at the last save; with `scena` (number from 0, or the scene id) it is tied to that scene. " +
-      "Result: `link`, `scena` (scene id, or null = follows the active scene), `creato_il_roma`, `nuovo`, `avviso`; `leggi` gives a list, `revoca` gives `revocati`. `crea` and `rigenera` need the Sharing permission (user setting; `leggi` and `revoca` always work). Limits: 3 live links per project, 20 per account. Tell the user anyone with the link can see the image. For one precise moment (or a PDF) use esporta_stageplot.",
+      "Result: `link`, `scena` (scene id, or null = follows the active scene), `creato_il_roma`, `nuovo`, `avviso`; `leggi` gives a list, `revoca` gives `revocati`. `crea`/`rigenera` need the Sharing permission. Limits: 3 live links per project, 20 per account. Tell the user anyone with the link can see the image. For one precise moment (or a PDF) use esporta_stageplot.",
     inputSchema: z.object({
       id: z.string().describe("project id, from elenco_progetti (uuid format)"),
       azione: z.enum(["crea", "leggi", "revoca", "rigenera"]).describe("crea | leggi | revoca | rigenera"),
