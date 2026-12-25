@@ -22,7 +22,7 @@ const NOME = process.env.PW_BROWSER || "chromium";
 
 /* ── il «server» degli spazi: stessa forma di risposta della migrazione 0125 (solo ciò che l'app usa) ── */
 class Spazi {
-  constructor(acceso) { this.acceso = acceso; this.versione = 1; this.ultimo = 0; this.voci = []; this.chiamate = []; this.rete = true; this.errNext = null; }
+  constructor(acceso) { this.acceso = acceso; this.versione = 1; this.ultimo = 0; this.voci = []; this.chiamate = []; this.rete = true; this.errNext = null; this.ritardo = 0; this.forzaNC = false; }
   metti(voci) { this.voci = voci.map((v) => Object.assign({}, v)); this.ultimo = this.voci.length; }
   vista() { return this.voci.map((v) => Object.assign({}, v, { microfoni: v.microfoni_manuale ? v.microfoni_manuale.n : (v.tipo === "brano" ? 1 : 0) })); }
   rpc(fn, a) {
@@ -34,6 +34,7 @@ class Spazi {
     if (fn === "spazio_leggi") return { data: { ok: true, versione: this.versione, revisione: this.versione, voci: this.vista(), organico_presente: false } };
     if (fn === "spazio_modifica") {
       if (a.p_versione !== this.versione) return { data: { errore: "versione_cambiata", versione_attuale: this.versione, dati_attuali: { voci: this.vista() } } };
+      if (this.forzaNC) { this.forzaNC = false; return { data: { ok: true, nessun_cambiamento: true, versione: this.versione } }; }   /* il server «ha già» questi momenti */
       const nuove = a.p_operazioni[0].voci.map((v) => { const o = Object.assign({}, v); if (!o.id) o.id = "s" + (++this.ultimo); return o; });
       this.voci = nuove; this.versione++;
       return { data: { ok: true, spazio: "scaletta", versione: this.versione, revisione: this.versione, voci: this.vista() } };
@@ -58,7 +59,7 @@ const VOCI = [
 async function contesto(db, sp, conAccount = true) {
   const ctx = await browser.newContext({ viewport: { width: VW, height: VH }, isMobile: MOB, hasTouch: MOB, deviceScaleFactor: 2, serviceWorkers: "block", locale: "it-IT", timezoneId: "Europe/Rome" });
   await ctx.exposeFunction("__dbRun", (spec, scheda) => db.run(JSON.parse(spec), scheda));
-  await ctx.exposeFunction("__rpcRun", (fn, a) => sp.rpc(fn, JSON.parse(a)));
+  await ctx.exposeFunction("__rpcRun", async (fn, a) => { if (sp.ritardo) await dorme(sp.ritardo); return sp.rpc(fn, JSON.parse(a)); });
   await ctx.addInitScript((conAcc) => { try { if (!localStorage.getItem("__seeded")) { localStorage.setItem("__seeded", "1"); localStorage.setItem("sp_onboarded", "1"); localStorage.setItem("sp_welcome", "1");
     if (conAcc) localStorage.setItem("sb-vsodplqkuvnsdiikvmjb-auth-token", JSON.stringify({ access_token: "finto", user: { id: "11111111-1111-4111-8111-111111111111" } })); } } catch (e) {} }, conAccount);
   await ctx.route("**/*", (r) => {
@@ -187,6 +188,24 @@ sc.spazio_dedicato = async () => {
   ok(s.e && s.e.tipo === "spazio" && s.e.spazio === "scaletta", "l'errore spazio_dedicato è riconosciuto: " + JSON.stringify(s.e));
   ok(/Apri Scaletta/.test(s.f) && /sola lettura/.test(s.f), "la sezione-specchio dice «sola lettura» e ha «Apri Scaletta»");
   ok(!/Apri Scaletta/.test(await p.evaluate(() => schedaSpecchioHtml({ sezione: "organico", spazio: "organico" }))), "l'organico: solo la nota");
+  await ctx.close();
+};
+sc.volo = async () => {
+  console.log("DURANTE IL SALVATAGGIO: ciò che scrivo mentre la richiesta è in volo parte dopo; i campi non si ricostruiscono; «da chiarire» da solo si salva");
+  const db = new Db(); db.seed("Prova volo", 2); const sp = new Spazi(true); sp.metti(VOCI); const ctx = await contesto(db, sp); const p = await apri(ctx);
+  await apriPannello(p);
+  await p.click('#scRows .spz-row[data-id="s6"] .spz-main'); await dorme(300);
+  const tit = p.locator('#scRows .spz-row[data-id="s6"] [data-f="titolo"]'); await tit.click(); await tit.evaluate((e) => { e.__marca = 1; e.setSelectionRange(e.value.length, e.value.length); });
+  sp.ritardo = 1500; sp.forzaNC = true;   /* la prima risposta è «nessun cambiamento»: la base NON deve assorbire il «B» scritto nel frattempo */
+  await p.keyboard.type(" A"); await dorme(1100);   /* la richiesta è partita (0,8 s) e risponde tra 1,5 s */
+  await p.keyboard.type("B"); await dorme(4500);
+  ok(sp.voci[5].titolo === "Terzo brano AB", "il testo scritto durante il volo è arrivato: " + sp.voci[5].titolo);
+  ok(await p.evaluate(() => document.querySelector('#scRows .spz-row[data-id="s6"] [data-f="titolo"]').__marca === 1 && document.activeElement.getAttribute("data-f") === "titolo"), "il campo è lo stesso (non ricostruito) e ha ancora il fuoco");
+  sp.ritardo = 0;
+  await p.click('#spzAdd [data-spz-add="brano"]'); await dorme(300);
+  await p.locator('#scRows .spz-row:last-child [data-f="stato"]').check(); await dorme(1800);
+  ok(sp.voci.length === 9 && sp.voci[8].stato === "da_chiarire", "un momento con solo «Da chiarire» arriva al server");
+  ok(p.__err.length === 0, "nessun errore JS " + p.__err.join(" / ").slice(0, 200));
   await ctx.close();
 };
 const elenco = process.argv[2] ? [process.argv[2]] : Object.keys(sc);

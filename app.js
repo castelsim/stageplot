@@ -33725,7 +33725,10 @@ function spzAttivo(){
   var p=spzProgetto(); return !!(p && p.id===SPZ.id);   /* cambio di progetto o uscita dall'account: torna il pannello di sempre */
 }
 function spzRpc(fn, args, cb){ var C=spzCloud(); if(!C){ cb(null,"rete"); return; } C.spazio.rpc(fn, args, cb); }
-function spzVuota(v){ return v.tipo==="brano" && ["titolo","durata","note","canta","parla","ora","dove","note_fonico"].every(function(k){ return !String(v[k]||"").trim(); }); }
+function spzVuota(v){
+  return v.tipo==="brano" && ["titolo","durata","note","canta","parla","ora","dove","note_fonico","fonte","in_scena","in_scena_nota","stato"].every(function(k){ return !String(v[k]||"").trim(); })
+    && !v.microfoni_manuale && v.eseguito!==false && !(v.canta_p && v.canta_p.length) && !(v.parla_p && v.parla_p.length);
+}
 function spzVociUsabili(){ return SPZ ? SPZ.voci.filter(function(v){ return !spzVuota(v); }) : []; }
 function spzSolaLettura(){ return !!(SPZ && SPZ.ro) || document.body.classList.contains("consult-viewer") || !!window.__projLocked; }
 /* copia per la sola lettura senza rete (come la scheda): le ultime 10, la più vecchia esce */
@@ -33760,6 +33763,11 @@ function spzModo(on){
   var add=document.getElementById("spzAdd"); if(add) add.hidden=!on;
   if(!on){ var m=document.getElementById("spzMsg"); if(m) m.hidden=true; var vz=document.getElementById("spzVuota"); if(vz) vz.hidden=true; }
 }
+/* finché la prima lettura è in volo il pannello di sempre non si scrive (inerte, senza cambiare aspetto): ciò che si scrivesse verrebbe poi sostituito dai dati del server */
+function spzAttesa(on){
+  var r=document.getElementById("scRows"), a=document.querySelector("#scalettaSec .sc-add:not(.spz-add)");
+  if(r) r.inert=!!on; if(a) a.inert=!!on;
+}
 function spzApri(){
   var p=spzProgetto(); if(!p || !spzCloud()) return;
   var gen=++SPZ_GEN;
@@ -33768,9 +33776,10 @@ function spzApri(){
     var c=spzCopiaLeggi(p.id, p.uid);
     if(c){ SPZ=spzNuovoStato(p, c.voci, c.versione); SPZ.carico=true; SPZ.daCopia=c.t; SPZ.ro=true; }
   }
-  if(SPZ){ spzModo(true); spzRender(true); }
+  if(SPZ){ spzModo(true); spzRender(true); } else spzAttesa(true);
   spzRpc("spazio_leggi", {p_id:p.id, p_spazio:"scaletta"}, function(d, err){
-    if(gen!==SPZ_GEN || !scalettaEdit) return;
+    if(gen!==SPZ_GEN || !scalettaEdit){ if(gen===SPZ_GEN) spzAttesa(false); return; }
+    spzAttesa(false);
     if(!err && d && d.ok===true && Array.isArray(d.voci)){ spzCarica(p, d); return; }
     if(err==="rete"){
       if(SPZ && SPZ.id===p.id){
@@ -33814,7 +33823,7 @@ function spzProgramma(ms){
   spzMsgRender();
 }
 function spzDaInviare(S){
-  var lav=S.voci.filter(function(v){ return !spzVuota(v); }), inv=spzPerInvio(lav);
+  var lav=S.voci.filter(function(v){ return !spzVuota(v); }).map(spzClona), inv=spzPerInvio(lav);   /* copie: ciò che si scrive mentre la richiesta è in volo NON entra nella base */
   return {lav:lav, voci:inv.voci, nonValide:inv.nonValide};
 }
 function spzFlush(){
@@ -33850,7 +33859,7 @@ function spzEsito(S, inv, d, err){
     S.dirty=(JSON.stringify(spzPerInvio(S.base).voci)!==JSON.stringify(spzDaInviare(S).voci));
     S.msg=inv.nonValide.length ? {tipo:"err", testo:"Un'ora non è scritta bene (per esempio 21:10): quella voce è salvata senza ora."} : (S.msgUnione || {tipo:"ok", testo:"Salvato"});   /* l'avviso dell'unione resta finché non si scrive ancora */
     spzCopiaSalva(); spzSincronizzaDoc();
-    spzRender(true);
+    if(!spzRiallinea()) spzRender(true);
     if(S.ancora || S.dirty) spzProgramma(150);
     else setTimeout(function(){ if(SPZ===S && S.msg && S.msg.tipo==="ok" && Date.now()-S.ok>=1500){ S.msg=null; spzMsgRender(); } }, 1800);
     return;
@@ -33877,9 +33886,10 @@ function spzEsito(S, inv, d, err){
     default: testo="Non riesco a salvare ("+String((d&&d.errore)||"errore")+"). Le tue modifiche restano qui.";
   }
   S.msg={tipo:"err", testo:testo, riprova:(d&&d.errore==="forma_non_valida")?null:"salva"};
-  spzRender(true);
+  if(S.ro) spzRender(true); else spzMsgRender();
 }
 function spzChiudi(){
+  spzAttesa(false);
   var S=SPZ; if(!S || !S.attivo) return;
   S.conferma=null; clearTimeout(S.timer); S.timer=null;
   if(S.dirty && !spzSolaLettura()){
@@ -33897,6 +33907,15 @@ function spzRileggiCalcolati(){
     S.base.forEach(function(v){ if(m[v.id]!==undefined) v.microfoni=m[v.id]; });
     spzRender(true);
   });
+}
+/* dopo un salvataggio i momenti sono gli stessi (cambiano solo gli id provvisori): si aggiornano gli attributi e i testi SENZA rifare i campi, così la tastiera resta aperta */
+function spzRiallinea(){
+  var S=SPZ, host=document.getElementById("scRows"); if(!S || !host) return false;
+  var rows=host.querySelectorAll(".spz-row"); if(rows.length!==S.voci.length) return false;
+  for(var i=0;i<rows.length;i++) if(rows[i].getAttribute("data-tipo")!==S.voci[i].tipo) return false;
+  for(var j=0;j<rows.length;j++) rows[j].setAttribute("data-id", S.voci[j].id);
+  S.firma=JSON.stringify([S.voci.map(function(v){ return [v.id,v.tipo]; }), S.aperta, spzSolaLettura(), S.conferma, S.carico]);
+  spzTesti(); spzMsgRender(); return true;
 }
 /* ---------- le azioni ---------- */
 function spzTrova(id){ var S=SPZ; if(!S) return null; for(var i=0;i<S.voci.length;i++) if(S.voci[i].id===id) return S.voci[i]; return null; }
@@ -34017,7 +34036,7 @@ function spzTesti(){
   }
   var vu=document.getElementById("scVuota"); if(vu) vu.hidden=true;
   var bp=document.getElementById("bScalettaPdf");
-  if(bp){ var vuota=!spzVociUsabili().length; bp.disabled=vuota; bp.title=vuota ? "Aggiungi almeno un momento" : "Scarica o condividi la scaletta per il fonico in PDF"; }
+  if(bp){ var Tp=spzTotale(spzVociUsabili()), vuota=!(Tp.brani+Tp.bis); bp.disabled=vuota; bp.title=vuota ? "Aggiungi almeno un brano" : "Scarica o condividi la scaletta per il fonico in PDF"; }
   var vz=document.getElementById("spzVuota"); if(vz) vz.hidden=S.voci.length>0 || S.carico;
 }
 function spzTotali(){ spzTesti(); spzMsgRender(); }
