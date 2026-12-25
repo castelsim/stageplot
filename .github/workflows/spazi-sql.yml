@@ -1,0 +1,29 @@
+# Gli spazi dedicati (scaletta e organico), provati su un Postgres vero (N8-1, 24/12/2026).
+#
+# Applica le migrazioni VERE della scheda (0116-0122) e quella degli spazi su un Postgres 16 usa-e-getta e lancia supabase/tests/spazi/tests.sql:
+# norm, operazioni con versione, specchio, riempimento, ripristino, privacy dei telefoni, cancello OAuth. Rosso se una prova fallisce.
+name: Spazi dedicati (SQL)
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**", "supabase/tests/spazi/**", ".github/workflows/spazi-sql.yml"]
+  pull_request:
+    paths: ["supabase/migrations/**", "supabase/tests/spazi/**", ".github/workflows/spazi-sql.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spazi-sql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  spazi-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Prove SQL degli spazi dedicati (migrazioni della scheda + spazi)
+        run: sh supabase/tests/spazi/banco.sh
