@@ -1,5 +1,5 @@
 #!/bin/sh
-# Banco SQL C4 (25/12/2026): ricerche e filtri — migrazioni VERE 0116-0122 + 0137 (cerca_schede, prossimi_eventi con filtro).
+# Banco SQL C4 (25/12/2026): ricerche e filtri — migrazioni VERE 0116-0122 + 0135 (cerca_schede, prossimi_eventi con filtro).
 # Uso: sh supabase/tests/ricerche/banco.sh [file.sql]      (serve Docker)
 set -e
 cd "$(dirname "$0")"

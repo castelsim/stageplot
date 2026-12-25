@@ -1,4 +1,4 @@
--- 0137 (PROVVISORIO: il numero definitivo lo dà l'ordine di merge) — MCP C4: ricerche e filtri (difetti 7 e 8 del rapporto del 25/12/2026).
+-- 0135 (25/12/2026) — MCP C4: ricerche e filtri (difetti 7 e 8 del rapporto del 25/12/2026).
 --
 --  Difetto 7 · `pe_filtra` (prossimi_eventi, `cerca`):
 --    · un NUMERO in `cerca` (una cifra o più) si confronta per UGUAGLIANZA con la colonna N° della scaletta («7» = brano 7, non «17» né «7:00»); nelle altre sezioni
