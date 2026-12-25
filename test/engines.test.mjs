@@ -38881,7 +38881,7 @@ t("Orchestre ORC16b: .ics — righe CRLF a 75 byte, orari UTC, virgole e a capo 
   ok(/LOCATION:Teatro\\, Via Roma 1/.test(r.text) && /LOCATION:Duomo/.test(r.text), "luogo: quello della data, altrimenti quello della produzione con indirizzo");
   ok(/DESCRIPTION:Ruolo: Violini\\nOrchestra Prova\\narrivo 18:30\\nportare il leggio/.test(r.text.replace(/\r\n /g, "")), "a capo dentro il testo diventano \\n");
   ok(r.text.split("\r\n").every((l) => new TextEncoder().encode(l).length <= 75), "nessuna riga oltre 75 byte");
-  const uids = [...r.text.matchAll(/UID:(\S+)/g)].map((m) => m[1]); ok(new Set(uids).size === 2 && /^orc-abc-1-/.test(uids[0]), "UID diversi e stabili");
+  const uids = [...r.text.matchAll(/UID:(\S+)/g)].map((m) => m[1]); ok(new Set(uids).size === 2 && /^orc-abc-n1@/.test(uids[0]), "UID diversi e stabili (senza id della data: il numero d'ordine, mai l'istante)");
   const lunga = orcIcs.fold("DESCRIPTION:" + "è".repeat(60)); ok(lunga.split("\r\n").every((l, i) => new TextEncoder().encode(i ? l.slice(1) : l).length <= 75) && lunga.replace(/\r\n /g, "") === "DESCRIPTION:" + "è".repeat(60), "la piega non spezza i caratteri accentati");
 });
 t("Orchestre ORC16b: link copiabile — migrazione 0087, pulsante, finestre al posto di prompt(), niente token conservato", () => {
@@ -38991,7 +38991,7 @@ t("Orchestre ORC16c P: pagina produzione — riepilogo cliccabile, filtro, Whats
   ok(/"&t=convocazioni&f=" \+ k/.test(pg) && /filtraInviti\(rows, cvFiltro\)/.test(pg), "ogni numero porta alle convocazioni filtrate");
   ok(/Mostra tutti/.test(pg), "il filtro si toglie");
   ok(/data-x="wa" target="_blank" rel="noopener"/.test(pg) && /safeHttpUrl\(linkWhatsApp\(tel, messaggio\)\)/.test(pg) && /phoneOf\(r\.musician_id\)/.test(pg), "«Apri WhatsApp» col numero della scheda, in una scheda nuova");
-  ok(/messaggioConvocazione\(\{ nomeCompleto: r\.musician_name, titolo: p\.title, url, nota: r\.note_admin \}\)/.test(pg), "il messaggio porta il testo aggiuntivo dell'evento");
+  ok(/messaggioConvocazione\(\{ nomeCompleto: r\.musician_name, nome: await nomeProprioDi\(r\.musician_id\), titolo: p\.title, url, nota: r\.note_admin \}\)/.test(pg), "il messaggio porta il testo aggiuntivo dell'evento e il nome di battesimo del roster");
   ok(/>Copia messaggio</.test(pg), "«Copia messaggio»");
   ok((pg.match(/\$\{famChip\(/g) || []).length === 3, "la famiglia compare su organico, cerca e convocazioni");
   ok(/<span class="fam fam-\$\{f\}" title="\$\{esc\(etichettaFamiglia\(f\)\)\}" aria-label/.test(pg), "il colore ha anche il nome (non solo colore)");
