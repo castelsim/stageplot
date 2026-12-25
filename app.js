@@ -7873,6 +7873,7 @@ function exportNudgeAggiorna(){
    documento altrui, una riga alla volta (aspetta i banner e le finestre aperte). Al massimo PROINV_MAX sessioni; «✕» (no) o il clic su «Mettiti in
    elenco» (fatto) lo spengono per sempre. Nessun contatore, nessuna urgenza. Stato in localStorage PROINV_KEY: "1".."2" (sessioni), "fatto", "no";
    preferenza dell'interfaccia, all'uscita dall'account si tiene (USCITA_TIENI_LOCAL). Quello che dice il server resta in memoria, mai nel browser. */
+var PROINV_ATTIVO=false;   /* interruttore del CLIENT: a falso l'editor è identico a prima (zero RPC, zero intervalli); si accende con un cambio di codice al momento del lancio */
 var PROINV_KEY="sp_proInvito", PROINV_MAX=2, PROINV_RITARDO_MS=15000;
 function proInvitoDecidi(o){
   if(!o || o.banner!==true) return false;   /* solo se il server ha detto «banner acceso per questo account» */
@@ -57424,15 +57425,18 @@ function maybeAskStageSize(explicit){
   }
   function proInvitoAggiorna(){
     try{
+      if(!PROINV_ATTIVO) return;   /* interruttore del client: spento = nessuna RPC, nessun intervallo, editor identico a prima */
       if(!sb||!cloudUser){ proInvitoNascondi(); return; }
       if(Date.now()-proInvitoNato<PROINV_RITARDO_MS) return;   /* prima si lavora: l'invito non compare all'apertura */
+      /* PRIMA i controlli locali (gratis), POI la RPC: mobile, documento altrui, editor personalizzato, già fatto/no, altri inviti o finestre = zero chiamate al server */
+      var mod=document.querySelector(".modal:not([hidden])");
+      var loc={ altrui:foreignDoc(), mobile:isMobile(), cust:document.body.classList.contains("cust-editor"), stato:proInvitoLeggi(), giaInSessione:proInvitoInSessione,
+        altroInvito:bannerCanvasVisibile() || ["funzBanner","vistaBanner","riapriBanner","expNudge"].some(function(id){ var e=document.getElementById(id); return !!e && e.hidden===false; }),
+        finestraAperta:!!mod };
+      if(!proInvitoDecidi(Object.assign({ banner:true }, loc))){ proInvitoNascondi(); return; }
       proRaccoltaPer(function(ap, ban){
         try{
-          var mod=document.querySelector(".modal:not([hidden])");
-          var ok=proInvitoDecidi({ banner:ban, altrui:foreignDoc(), mobile:isMobile(), cust:document.body.classList.contains("cust-editor"), stato:proInvitoLeggi(), giaInSessione:proInvitoInSessione,
-            altroInvito:bannerCanvasVisibile() || ["funzBanner","vistaBanner","riapriBanner","expNudge"].some(function(id){ var e=document.getElementById(id); return !!e && e.hidden===false; }),
-            finestraAperta:!!mod });
-          if(!ok){ proInvitoNascondi(); return; }
+          if(!proInvitoDecidi(Object.assign({}, loc, { banner:ban }))){ proInvitoNascondi(); return; }
           var el=document.getElementById("proInvito");
           if(!el){
             el=document.createElement("div"); el.id="proInvito"; el.setAttribute("role","note");
@@ -57442,7 +57446,7 @@ function maybeAskStageSize(explicit){
             a.addEventListener("click", function(){ proInvitoSegna("fatto"); });
             x.addEventListener("click", function(e){ e.stopPropagation(); proInvitoSegna("no"); });
             el.appendChild(t); el.appendChild(a); el.appendChild(x);
-            document.body.appendChild(el);
+            (document.querySelector("main")||document.body).appendChild(el);
           }
           if(!proInvitoInSessione){ proInvitoInSessione=true; proInvitoSegna("mostrato"); }
           el.hidden=false;
@@ -57451,7 +57455,7 @@ function maybeAskStageSize(explicit){
     }catch(e){}
   }
   window.proInvitoAggiorna=proInvitoAggiorna;
-  try{ setInterval(proInvitoAggiorna, 2500); }catch(e){}
+  if(PROINV_ATTIVO){ try{ setInterval(proInvitoAggiorna, 2500); }catch(e){} }
   var agenteCache=null;   /* {uid, ab}: solo «sono abilitato?», per non chiederlo a ogni ridisegno della lista */
   function agenteRpc(fn, args, cb){
     if(!sb||!cloudUser){ cb(null, "non_autenticato"); return; }

@@ -1,4 +1,5 @@
 -- 0132 — «Professionisti in zona», lotto 2b: l'INTERRUTTORE del banner temporaneo che invita a «Mettersi in elenco».
+-- RITORNO INDIETRO (nell'ordine): 1) rimettere `pro_stato()` com'era nella 0105 (senza la chiave `banner`: ripetere la sua `create or replace function public.pro_stato()` con i grant, copiata da 0105_pro_raccolta.sql righe 35-49); 2) `alter table public.pro_config drop column if exists banner_fino;`. Il client ignora l'assenza di `banner`.
 --
 -- Cosa fa: una colonna nuova in `pro_config`, `banner_fino` (data; NULLA = banner spento, ed è così di serie), e `pro_stato()` che dice `banner`:
 -- vero solo se (1) la raccolta è aperta per chi chiama (interruttore acceso oppure account in `anteprima`: il banner non esiste senza la

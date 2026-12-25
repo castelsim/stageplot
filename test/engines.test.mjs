@@ -30359,7 +30359,7 @@ t("proInvitoStatoDopo: mostrato conta una sessione; fatto e no sono definitivi",
   eq(A.proInvitoStatoDopo("fatto", "no"), "fatto", "non si torna indietro"); eq(A.proInvitoStatoDopo("no", "fatto"), "no");
 });
 t("invito Professionisti: nessun popup, solo un link alla pagina, errori ingoiati, risposta del server solo in memoria, chiave classificata per l'uscita", () => {
-  const i = appjs.indexOf("function proInvitoAggiorna"); const f = appjs.slice(i, i + 2600);
+  const i = appjs.indexOf("function proInvitoAggiorna"); const f = appjs.slice(i, i + 4200);
   ok(!/alert\(|confirm\(|openFeedbackBox|funzImposta|toast\(|innerHTML/.test(f), "è solo una riga: niente popup, niente innerHTML");
   ok(/a\.href="\/professionisti\/"/.test(f) && /a\.rel="noopener"/.test(f), "il pulsante è un collegamento alla pagina, in un'altra scheda");
   ok(/x\.addEventListener\("click", function\(e\)\{ e\.stopPropagation\(\); proInvitoSegna\("no"\)/.test(f) && /a\.addEventListener\("click", function\(\)\{ proInvitoSegna\("fatto"\)/.test(f), "«✕» = no, clic sul pulsante = fatto");
@@ -30368,7 +30368,16 @@ t("invito Professionisti: nessun popup, solo un link alla pagina, errori ingoiat
   ok(A.USCITA_TIENI_LOCAL.sp_proInvito, "preferenza dell'interfaccia: si tiene all'uscita dall'account");
   ok(/try\{ return localStorage\.getItem\(PROINV_KEY\)/.test(appjs) && /try\{ localStorage\.setItem\("sp_proInvito"/.test(appjs), "localStorage sempre in try/catch");
   ok(!/localStorage[^\n]*proRaccoltaCache|proRaccoltaCache[^\n]*localStorage/.test(appjs), "la risposta del server sta in memoria");
-  ok(/#proInvito\{position:fixed;left:12px;bottom:12px/.test(stylesCss) && /@media \(max-width:880px\)\{ #proInvito\{display:none\} \}/.test(stylesCss) && /body\.cust-editor #proInvito\{display:none !important\}/.test(stylesCss), "chip in basso a sinistra, nascosto su telefono e nell'editor «Crea elemento»");
+  ok(/#proInvito\{position:absolute;left:12px;bottom:12px/.test(stylesCss) && /@media \(max-width:880px\)\{ #proInvito\{display:none\} \}/.test(stylesCss) && /body\.cust-editor #proInvito\{display:none !important\}/.test(stylesCss), "chip in basso a sinistra, nascosto su telefono e nell'editor «Crea elemento»");
+});
+t("invito Professionisti: interruttore del client SPENTO = editor identico a main (nessuna RPC, nessun intervallo); controlli locali PRIMA della RPC", () => {
+  ok(/var PROINV_ATTIVO=false;/.test(appjs), "costante client spenta di serie");
+  ok(/if\(PROINV_ATTIVO\)\{ try\{ setInterval\(proInvitoAggiorna, 2500\)/.test(appjs) && !/[^)]\s*try\{ setInterval\(proInvitoAggiorna/.test(appjs.replace(/if\(PROINV_ATTIVO\)\{ try\{ setInterval\(proInvitoAggiorna/, "")), "l'intervallo nasce solo se acceso");
+  const i = appjs.indexOf("function proInvitoAggiorna"); const f = appjs.slice(i, i + 4200); const rpc = f.indexOf("proRaccoltaPer(");
+  ok(rpc > 0, "la RPC c'è");
+  ok(f.indexOf("if(!PROINV_ATTIVO) return;") > 0 && f.indexOf("if(!PROINV_ATTIVO) return;") < rpc, "spento: nessuna RPC");
+  for (const k of ["isMobile()", "foreignDoc()", "cust-editor", "proInvitoLeggi()"]) ok(f.indexOf(k) > 0 && f.indexOf(k) < rpc, "controllo locale prima della RPC: " + k);
+  ok(f.indexOf("proInvitoDecidi(Object.assign({ banner:true }, loc))") < rpc, "se i controlli locali dicono no, la RPC non parte (mobile, documento altrui, già fatto/no)");
 });
 /* «Palco pronto — PDF in un clic» (30/11/2026, onboarding P2) */
 t("pdfProntoDecidi: chi vede la barra «Scarica il PDF» e quando", () => {
