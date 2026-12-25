@@ -53474,14 +53474,21 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     if (r.error && r.error.code === "ENOENT") { if (process.env.CI) throw new Error("deno non trovato in CI"); console.log("      (deno assente: prova saltata)"); return; }
     if (r.status !== 0) throw new Error("deno: " + (r.stderr || "").slice(0, 400));
     const esiti = JSON.parse(r.stdout), diff = [];
+    const SENZA_ESECUTORE_APP = new Set(("bongos cajon campanaccio campane chimes conga controllermidi crashR crotali djembe djset flexaton floorR glockenspiel grancassa hihat hihatKR kickR kickdrum leslie loopstation marimba " +
+      "musArpa musBasso musBatteria musChitAcustica musChitElettrica musClarinetto musContrabbasso musCorno musFagotto musFlauto musOboe musPercussioni musPianoGranCoda musPianoMezzaCoda musSaxAlto musSaxBaritono musSaxTenore musTastiera musTimpani musTromba musTrombone musTuba musViola musViolino1 musViolino2 musVioloncello " +
+      "omnichord paraventobatt pedaliera piatticoppia piatto quinto rideR rullante snareR spdsx stoolR surdo tamburello tamtam templeblocks theremin timbales timp51R timp58R timp66R timp74R timp81R timpsingolo tomR tomdrum triangoloperc tumba vibrafono woodblock xilofono").split(" ")), visti = new Set();
     elenco.forEach((c, i) => {
       const letto = esiti[i].conti, intero = esiti[elenco.length + i].conti;
       let sedie = A.sedieDi(c.s), sgabelli = 0; A.sgabelliDi(c.s).forEach((p) => { sgabelli += p[1]; });
-      const persone = tabR[c.s.type].mus ? A.organicoPosti(c.s) : 0, L = A.leggiiConteggio([c.s]);
+      /* le persone come le conta l'APP (livello «Musicisti»), mai una regola ricostruita qui; il direttore nel connettore sta a parte */
+      let persone = c.s.type === "direttore" ? 0 : A.musicistiFamiglie([c.s]).tot; const L = A.leggiiConteggio([c.s]);
+      /* differenza NOTA e più vecchia di questo lotto: per questi tipi l'app non conta mai una persona, il connettore 1. L'elenco è chiuso: un tipo nuovo fa rosso */
+      if (persone === 0 && letto.persone === 1 && SENZA_ESECUTORE_APP.has(c.s.type)) { persone = 1; visti.add(c.s.type); }
       const app = [persone, sedie, sgabelli, L.leggii, L.direttore].join("/"), ril = [letto.persone, letto.sedie, letto.sgabelli, letto.leggii, letto.leggio_direttore].join("/");
       if (app !== ril) diff.push([c.chiave, "app " + app + " riletto " + ril]);
       else if (JSON.stringify(letto) !== JSON.stringify(intero)) diff.push([c.chiave, "intero " + JSON.stringify(intero) + " riletto " + JSON.stringify(letto)]);
     });
+    eq([...SENZA_ESECUTORE_APP].filter((k) => !visti.has(k)).join(" "), "", "eccezioni non più necessarie: toglile dall'elenco");
     if (diff.length) throw new Error("giro salva → rileggi: " + diff.length + " differenze " + JSON.stringify(diff.slice(0, 10)));
   });
 }

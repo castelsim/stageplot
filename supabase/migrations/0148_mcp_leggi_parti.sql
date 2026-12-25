@@ -1,6 +1,10 @@
 -- MCP CONTA (25/12/2026): `mcp_leggi_per` esporta anche le parti dei tipi composti (batteria, timpani, percussioni) e `h`, `leggio2`, `sgab`, `panca`, `poltrona`.
 -- Senza, un progetto riletto dall'assistente perdeva i leggii di batteria e timpani e lo sgabello delle percussioni (conteggi diversi da quelli dell'app).
 -- Solo additivo: nessuna chiave tolta o rinominata, permessi invariati (create or replace li conserva). Ridefinita dall'ULTIMA versione (0140, sezione 3).
+--
+-- RITORNO INDIETRO (nessun dato cambia; `create or replace` con la stessa firma: permessi e grant restano; nessuna Edge Function da toccare):
+--   `mcp_leggi_per` → 0140_mcp_c10_collaudo.sql, sezione «3. mcp_leggi_per (D1)»: da `create or replace function public.mcp_leggi_per` a `end $$;`.
+set lock_timeout = '5s';
 
 create or replace function public.mcp_leggi_per(p_uid uuid, p_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$

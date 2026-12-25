@@ -26,3 +26,16 @@ begin
   assert not (el -> 7 ?| array['h', 'parti']), 'h non numerica e parti vuote: assenti: ' || (el -> 7)::text;
   assert r::text not like '%IGNORA%', 'nessun testo libero';
 end $t$;
+-- solo il proprietario, mai il Cestino: la funzione è security definer, il filtro è l'unica difesa
+insert into auth.users (id) values ('00000000-0000-0000-0000-00000000000b') on conflict do nothing;
+do $t$
+declare r jsonb := public.mcp_leggi_per('00000000-0000-0000-0000-00000000000b', '20000000-0000-0000-0000-0000000000c2');
+begin
+  assert r = '{"ok":false,"errore":"non_trovato"}'::jsonb, 'progetto di un altro utente: ' || r::text;
+end $t$;
+update public.stageplot_projects set deleted_at = now() where id = '20000000-0000-0000-0000-0000000000c2';
+do $t$
+declare r jsonb := public.mcp_leggi_per('00000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-0000000000c2');
+begin
+  assert r = '{"ok":false,"errore":"non_trovato"}'::jsonb, 'progetto nel Cestino: ' || r::text;
+end $t$;
