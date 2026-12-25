@@ -6,6 +6,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { env, run, rest, rpc, psql, account, stamp } from "./_bgl.mjs";
 import { admin } from "./_local.mjs";
+import { createRequire } from "node:module";
+const K = createRequire(import.meta.url)("../../professionisti/src/cerca.js");
 
 const S = stamp();
 const C1 = "990001", C2 = "990002";
@@ -356,5 +358,28 @@ run("pro 12: fusione di comuni — pro_comuni_fusione sposta le schede sul comun
   assert.ok(di_nuovo.ok && di_nuovo.d === 0, "ripetuta = 0 schede");
   await sql(`delete from public.pro_profili where user_id in (select id from auth.users where email like 'sp-bgl-%-${S}@example.invalid');
     delete from public.geo_comuni where istat in ('${NUOVO}');`);
+  await pulisci();
+});
+
+run("pro 14: pro_distanza_km è matematica pura, solo lato server, e dà gli stessi chilometri del JavaScript (cerca.js) sui comuni veri", async () => {
+  const q = JSON.parse(await sql(`select json_build_object(
+    'anon', has_function_privilege('anon','public.pro_distanza_km(double precision,double precision,double precision,double precision)','execute'),
+    'auth', has_function_privilege('authenticated','public.pro_distanza_km(double precision,double precision,double precision,double precision)','execute'),
+    'srv',  has_function_privilege('service_role','public.pro_distanza_km(double precision,double precision,double precision,double precision)','execute'),
+    'imm',  (select provolatile from pg_proc where proname='pro_distanza_km'))`));
+  assert.deepEqual(q, { anon: false, auth: false, srv: true, imm: "i" });
+  const a = await account("pro-d1", S);
+  assert.equal((await rpc(env, a.tok, "pro_distanza_km", { lat1: 45, lng1: 12, lat2: 46, lng2: 13 })).ok, false, "un utente non la chiama da fuori");
+  const coppie = [["Bassano del Grappa", "Vicenza"], ["Roma", "Milano"], ["Jesolo", "Reggio di Calabria"], ["Roma", "Roma"], ["Lampedusa e Linosa", "Bolzano/Bozen"]];
+  for (const [x, y] of coppie) {
+    const r = JSON.parse(await sql(`select json_build_object('x', (select json_build_array(lat, lng) from public.geo_comuni where nome = '${x}' limit 1), 'y', (select json_build_array(lat, lng) from public.geo_comuni where nome = '${y}' limit 1))`));
+    assert.ok(r.x && r.y, "comuni veri nel database: " + x + " / " + y);
+    const sqlKm = Number(await sql(`select public.pro_distanza_km(${r.x[0]}, ${r.x[1]}, ${r.y[0]}, ${r.y[1]})`));
+    const jsKm = K.distanzaKm(r.x[0], r.x[1], r.y[0], r.y[1]);
+    assert.ok(Math.abs(sqlKm - jsKm) < 1e-6, `${x}-${y}: SQL ${sqlKm} contro JS ${jsKm}`);
+  }
+  assert.equal(await sql(`select public.pro_distanza_km(45, 12, 45, 12)`), "0", "stesso punto = 0");
+  assert.equal(await sql(`select public.pro_distanza_km(null, 12, 45, 12) is null`), "t", "strict: un dato mancante dà null, non un errore");
+  assert.ok(Math.abs(Number(await sql(`select public.pro_distanza_km(0, 0, 0, 180)`)) - Math.PI * 6371) < 1e-6, "antipodi: niente NaN per l'arrotondamento");
   await pulisci();
 });
