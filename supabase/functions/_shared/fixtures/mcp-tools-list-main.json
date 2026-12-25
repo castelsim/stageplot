@@ -1,5 +1,5 @@
 {
- "nota": "tools/list di main (L9a #447) con spazi e palco_storico SPENTI, chiave: golden C1. Non modificare a mano. Aggiornato il 25/12/2026 (C3): campi facoltativi nuovi (pagina_mm, giorno_operativo, tra_giorni_calendario, senza_esito, troncato), esporta_scheda non idempotente, scena di controlla_disposizione anche come id; la versione precedente è in mcp-tools-list-pre-c3.json (il test C3 verifica che l'ultima sia un'aggiunta pura). Aggiornato il 25/12/2026 (C7): tipi_elemento porta tipi_solo_lettura e solo_lettura (facoltativi) e la descrizione di leggi_progetto una frase sui tipi in sola lettura; la versione precedente è in mcp-tools-list-pre-c7.json. C2: aggiunta solo la frase «One export at a time» alle descrizioni delle due esportazioni.",
+ "nota": "tools/list di main (L9a #447) con spazi e palco_storico SPENTI, chiave: golden C1. Non modificare a mano. Aggiornato il 25/12/2026 (C3): campi facoltativi nuovi (pagina_mm, giorno_operativo, tra_giorni_calendario, senza_esito, troncato), esporta_scheda non idempotente, scena di controlla_disposizione anche come id; la versione precedente è in mcp-tools-list-pre-c3.json (il test C3 verifica che l'ultima sia un'aggiunta pura). Aggiornato il 25/12/2026 (C7): tipi_elemento porta tipi_solo_lettura e solo_lettura (facoltativi) e la descrizione di leggi_progetto una frase sui tipi in sola lettura; la versione precedente è in mcp-tools-list-pre-c7.json. C2: aggiunta solo la frase «One export at a time» alle descrizioni delle due esportazioni. C6 (25/12/2026): solo descrizioni: `punti` «3 to 40 points» e `atteso.microfoni` dice cosa conta.",
  "tools": [
   {
    "name": "tipi_elemento",
@@ -242,7 +242,7 @@
          }
         },
         "punti": {
-         "description": "only for miczone: 3 or more points [x, y] in cm, inside the stage (alternative to intorno)",
+         "description": "only for miczone: 3 to 40 points [x, y] in cm, inside the stage (alternative to intorno)",
          "type": "array",
          "items": {
           "type": "array",
@@ -323,7 +323,7 @@
         "maximum": 300
        },
        "microfoni": {
-        "description": "microphones",
+        "description": "microphone channels, counted the same way when the project is created and when it is read back: stand and wireless microphones 1 each, a microphone zone (miczone) 1, a stereo pair (coppiast) 2, and a string stand with its own microphone (ownMic true) 1, or 2 if the stand is double",
         "type": "integer",
         "minimum": 0,
         "maximum": 300
@@ -511,7 +511,7 @@
          }
         },
         "punti": {
-         "description": "only for miczone: 3 or more points [x, y] in cm, inside the stage (alternative to intorno)",
+         "description": "only for miczone: 3 to 40 points [x, y] in cm, inside the stage (alternative to intorno)",
          "type": "array",
          "items": {
           "type": "array",
@@ -602,7 +602,7 @@
         "maximum": 300
        },
        "microfoni": {
-        "description": "microphones",
+        "description": "microphone channels, counted the same way when the project is created and when it is read back: stand and wireless microphones 1 each, a microphone zone (miczone) 1, a stereo pair (coppiast) 2, and a string stand with its own microphone (ownMic true) 1, or 2 if the stand is double",
         "type": "integer",
         "minimum": 0,
         "maximum": 300

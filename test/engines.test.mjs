@@ -54054,6 +54054,21 @@ t("sic_8/B6 · sw.js: /oauth/, /richiesta/, /consulenza/ escono dal service work
     ok(/not exists \(select 1 from public\.stageplot_palco_storico where user_id = p_uid\)/.test(sql128), "bgl_account_solo_biglietteria guarda la tabella nuova");
     ok(/function public\.palco_cronologia\([\s\S]*?mcp_uid_app\(\)/.test(sql128), "l'app passa da mcp_uid_app() (403 ai token)");
   });
+  t("C6 · `mcp_leggi_per` esporta `ownMic` (solo booleano) e il resto della funzione è quello della 0127: nessun altro campo, nessun altro permesso", () => {
+    const cartella = join(root, "supabase/migrations");
+    const f0139 = readdirSync(cartella).find((n) => /^\d+_mcp_c6_ownmic\.sql$/.test(n));   /* il numero lo dà l'ordine di merge */
+    ok(f0139, "migrazione C6 trovata");
+    const sqlC6 = readFileSync(join(cartella, f0139), "utf8");
+    ok(/RITORNO INDIETRO/.test(sqlC6.split("create or replace")[0]), "il ritorno indietro sta in testa");
+    const fn = (sql) => /create or replace function public\.mcp_leggi_per\(p_uid uuid, p_id uuid\)[\s\S]*?end \$\$;/.exec(sql)[0];
+    const nuova = fn(sqlC6), vecchia = fn(sql128);
+    ok(/'ownMic', case when jsonb_typeof\(i\.val -> 'ownMic'\) = 'boolean' then i\.val -> 'ownMic' end/.test(nuova), "ownMic solo se booleano");
+    const senza = nuova.replace(/,\n\s*-- C6:[^\n]*\n\s*'ownMic'[^\n]*\n/, "\n");
+    eq(senza.replace(/,\n\s*'vsec'/, "\n'vsec'").replace(/\s+/g, " "), vecchia.replace(/,\n\s*'vsec'/, "\n'vsec'").replace(/\s+/g, " "), "tolto ownMic, la funzione è identica a quella della 0127");
+    ok(!/grant|revoke/i.test(sqlC6.replace(/--[^\n]*/g, "")), "firma e permessi invariati (nessun grant/revoke)");
+    const dopo = readdirSync(cartella).filter((n) => n > f0139).map((n) => readFileSync(join(cartella, n), "utf8")).join("\n");
+    ok(!/function public\.mcp_leggi_per\b/.test(dopo), "nessuna migrazione successiva la ridefinisce");
+  });
 }
 
 /* ===== Caccia errori 25/12/2026 · lotti L1, L2, L3, L7 ===== */

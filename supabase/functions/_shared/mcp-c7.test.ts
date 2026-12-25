@@ -54,6 +54,7 @@ const aggiunta = (v: any, n: any, p: string): void => {
   } else if (v?.items) aggiunta(v.items, n.items, p + "[]");
   else assertEquals(JSON.stringify(n), JSON.stringify(v), `${p}: il tipo è cambiato`);
 };
+const senzaDescrizioni = (k: string, x: unknown) => (k === "description" && typeof x === "string" ? undefined : x);
 Deno.test("C7: tools/list è un'aggiunta pura a prima (ingressi uguali, uscite solo con campi facoltativi in più), e cresce meno di 2 KB", async () => {
   const j = await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 1, method: "tools/list" }), base()));
   const nuovo = j.result.tools as { name: string; inputSchema: unknown; outputSchema: unknown }[];
@@ -61,7 +62,8 @@ Deno.test("C7: tools/list è un'aggiunta pura a prima (ingressi uguali, uscite s
   assertEquals(nuovo.map((t) => t.name), vecchio.map((t) => t.name));
   for (const v of vecchio) {
     const n = nuovo.find((t) => t.name === v.name)!;
-    assertEquals(JSON.stringify(n.inputSchema), JSON.stringify(v.inputSchema), `${v.name}: ingresso cambiato`);
+    // C6 (25/12/2026): le DESCRIZIONI dei campi possono cambiare (il testo verso il modello); tipi, campi e obbligatori dell'ingresso no
+    assertEquals(JSON.stringify(n.inputSchema, senzaDescrizioni), JSON.stringify(v.inputSchema, senzaDescrizioni), `${v.name}: ingresso cambiato`);
     aggiunta(v.outputSchema, n.outputSchema, v.name);
   }
   assert(JSON.stringify(nuovo).length - JSON.stringify(vecchio).length < 2048, "tools/list cresce meno di 2 KB");

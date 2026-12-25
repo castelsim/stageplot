@@ -1,5 +1,6 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { componiFormazione } from "./mcp-compositore.ts";
+import { type Deps, type EsitoLeggi, gestisciMcp } from "./mcp-server.ts";
 import { controlla } from "./mcp-controlli.ts";
 import { costruisciDocumento, lunghezzaTesto, MSG_ZONA_SENZA_AREA, pulisciTesto } from "./mcp-documento.ts";
 
@@ -104,4 +105,37 @@ Deno.test("C6-23: zone — un poligono concavo diventa convesso e lo dice; x/y/r
   const troppi = costruisciDocumento({ titolo: "t", elementi: Array.from({ length: 301 }, () => ({ tipo: "vlnpost", x: 300, y: 300 })) });
   assert(!troppi.ok && /DI boxes/.test(troppi.dettagli.join(" ")));
   assertEquals(MSG_ZONA_SENZA_AREA, "the given elements do not form an area", "niente «at least two elements»: con un elemento la zona si fa");
+});
+
+// ── C6 (0139): creato e riletto dà lo stesso conto ──
+const CHIAVE = "spk_" + "ab12".repeat(16);
+const IDP = "5d0c0000-0000-4000-8000-000000000000";
+const richiesta = (corpo: unknown) => new Request("https://funzioni.example.invalid/functions/v1/mcp", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", Authorization: "Bearer " + CHIAVE }, body: JSON.stringify(corpo) });
+// deno-lint-ignore no-explicit-any -- messaggio JSON-RPC
+async function leggiRisposta(r: Response): Promise<any> { const t = await r.text(); const riga = t.split("\n").find((l) => l.startsWith("data:")); return JSON.parse(riga ? riga.slice(5) : t); }
+async function controllaLetto(letto: EsitoLeggi, atteso: Record<string, number>) {
+  const deps = { creaProgetto: () => Promise.reject(new Error("no")), elenco: () => Promise.reject(new Error("no")), leggi: () => Promise.resolve(letto) } as unknown as Deps;
+  const j = await leggiRisposta(await gestisciMcp(richiesta({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "controlla_disposizione", arguments: { id: IDP, atteso } } }), deps));
+  return JSON.parse(j.result.content[0].text);
+}
+/** quello che restituisce `mcp_leggi_per`: i campi in elenco (0120/0127 e, con `conOwnMic`, 0139) */
+function comeLetto(items: Record<string, unknown>[], palco: { w: number; d: number }, conOwnMic: boolean): EsitoLeggi {
+  const campi = ["id", "etichetta", "x", "y", "rot", "w", "d", "sedia", "leggio", "ampli", "doppia", "sep", "posa", "look", "vsec"];
+  const elementi = items.map((i) => { const o: Record<string, unknown> = { tipo: i.type }; for (const k of campi) { const v = k === "etichetta" ? i.label : i[k]; if (v !== undefined) o[k] = v; } if (conOwnMic && typeof i.ownMic === "boolean") o.ownMic = i.ownMic; return o; });
+  return { ok: true, id: IDP, titolo: "t", aggiornato_il: "2026-12-25T10:00:00Z", bloccato: false, attiva: "V1", scene: [{ id: "V1", nome: "A", palco, elementi_totali: elementi.length, elementi }] } as unknown as EsitoLeggi;
+}
+Deno.test("C6-1 (0139): un'orchestra «camera» creata e poi riletta dà lo stesso conto di microfoni, e con `atteso` non esce nessun C08; senza `ownMic` nella lettura il C08 falso c'è", async () => {
+  const e = componiFormazione({ tipo: "orchestra", palco: { w: 2400, d: 2200 }, preset: "camera", risposte: { ascolti: "nessuno", microfoni: "dpa_concertino" } } as never);
+  assert(e.ok);
+  const doc = costruisciDocumento({ titolo: "x", palco: e.palco_usato, elementi: e.elementi });
+  assert(doc.ok);
+  const items = doc.documento.variants[0].state.items as Record<string, unknown>[];
+  const alla = controlla({ palco: e.palco_usato, items: items as never[], modo: "nuovo" }).conti.microfoni;
+  assert(alla > 0 && alla === e.conti.microfoni, `creazione: ${alla} = ${e.conti.microfoni}`);
+  const riletto = await controllaLetto(comeLetto(items, e.palco_usato, true), { microfoni: e.conti.microfoni });
+  assertEquals(riletto.conti.microfoni, alla, "riletto = creato");
+  assert(!riletto.errori.some((x: { id: string }) => x.id === "C08"), JSON.stringify(riletto.errori));
+  const vecchio = await controllaLetto(comeLetto(items, e.palco_usato, false), { microfoni: e.conti.microfoni });
+  assert(vecchio.conti.microfoni < alla, "senza ownMic nella lettura i DPA propri spariscono");
+  assert(vecchio.errori.some((x: { id: string }) => x.id === "C08"), "il C08 falso che la 0139 toglie");
 });
