@@ -1,6 +1,7 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { type Deps, type EsitoLeggi, gestisciMcp } from "./mcp-server.ts";
 import { partiInUscita } from "./mcp-lettura.ts";
+import { controlla } from "./mcp-controlli.ts";
 
 // MCP CONTA A (25/12/2026): `leggi_progetto` restituisce le parti, l'altezza e le altre opzioni che cambiano i conteggi; `controlla_disposizione` sul progetto riletto le conta. Dati INVENTATI.
 const CHIAVE = "spk_" + "ab12".repeat(16);
@@ -50,4 +51,12 @@ Deno.test("controlla_disposizione sul progetto riletto conta leggii e sgabelli d
   const conti = r.structuredContent.controllo?.conti ?? r.structuredContent.conti;
   assertEquals(conti.leggii, 4, "batteria, timpani, tastiera (leggio e leggio2)");
   assertEquals(conti.sgabelli, 4, "batteria, timpani, timpani3, panca dello stage piano");
+});
+
+Deno.test("parts.mus=false: il cajon senza musicista non è una persona e il percussionista senza figura non chiede lo sgabello (come l'app)", () => {
+  const con = (items: Record<string, unknown>[]) => controlla({ palco: { w: 900, d: 600 }, items, modo: "esistente" });
+  const el = (type: string, parts?: Record<string, unknown>) => ({ id: "i1", type, x: 300, y: 300, rot: 0, parts });
+  assertEquals([con([el("cajonpost")]).conti.persone, con([el("cajonpost", { mus: false })]).conti.persone, con([el("cajonpost", { mus: false })]).conti.musicisti], [1, 0, 0]);
+  const nota = (parts: Record<string, unknown>) => con([el("percussioni", parts)]).note.some((n) => n.cosa.includes("has no stool"));
+  assertEquals([nota({ stool: false }), nota({ stool: false, mus: false })], [true, false]);
 });
