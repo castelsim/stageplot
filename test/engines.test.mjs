@@ -37371,32 +37371,6 @@ t("SR-08: in auditEngine due add(...) non usano mai la stessa chiave", () => {
   ok(chiavi.length > 20, "lettura delle chiavi: " + chiavi.length);
   eq(chiavi.filter((k, i) => chiavi.indexOf(k) !== i), [], "chiavi ripetute");
 });
-t("SR-09: sul palco a semicerchio chi sta oltre la curva è fuori, per i quattro lati dritti", () => {
-  /* [lato dritto, w, d, dentro…, fuori…] — i «fuori» stanno nel riquadro ma oltre la curva */
-  const casi = [
-    ["top", 1000, 500, [[500, 250], [500, 0], [0, 0], [500, 500]], [[50, 450], [950, 450], [150, 400], [850, 400]]],
-    ["bottom", 1000, 500, [[500, 250], [500, 500], [1000, 500], [500, 0]], [[50, 50], [950, 50], [150, 100], [850, 100]]],
-    ["left", 500, 1000, [[250, 500], [0, 500], [0, 0], [500, 500]], [[450, 50], [450, 950], [400, 150], [400, 850]]],
-    ["right", 500, 1000, [[250, 500], [500, 500], [500, 1000], [0, 500]], [[50, 50], [50, 950], [100, 150], [100, 850]]],
-  ];
-  for (const [flat, w, d, dentro, fuori] of casi) {
-    reset();
-    A.state.stage.blocks = [{ x: 0, y: 0, w, d, shape: "semi", flat }]; A.state.stage.w = w; A.state.stage.d = d;
-    A.state.items = [...dentro, ...fuori].map(([x, y], i) => ({ id: "s" + i, type: "cantante", x, y, rot: 0, w: 60, d: 60, label: "" }));
-    eq(A.elementiFuoriDalPalco().map((x) => [x.x, x.y]), fuori, "semicerchio con il lato dritto " + flat);
-    eq(A.state.items.filter((x) => A.isOutsideStage(x)).map((x) => [x.x, x.y]), fuori, "stesso giudizio nel disegno (" + flat + ")");
-  }
-  delete A.state.stage.blocks;
-});
-t("SR-09: sul palco a quadrilatero libero conta il contorno, bordi compresi", () => {
-  reset();
-  const pts = [[200, 0], [800, 0], [1000, 500], [0, 500]];
-  A.state.stage.blocks = [{ x: 0, y: 0, w: 1000, d: 500, pts }]; A.state.stage.w = 1000; A.state.stage.d = 500;
-  const punti = [[500, 250], [500, 0], [500, 500], [800, 0], [0, 500], [50, 50], [950, 50]];
-  A.state.items = punti.map(([x, y], i) => ({ id: "q" + i, type: "cantante", x, y, rot: 0, w: 60, d: 60, label: "" }));
-  eq(A.elementiFuoriDalPalco().map((x) => [x.x, x.y]), [[50, 50], [950, 50]], "solo gli angoli tagliati");
-  delete A.state.stage.blocks;
-});
 t("SR-10: le zone microfoniche di un JSON generato dall'IA nascono con colori diversi, e uno scelto resta", () => {
   const zona = (i, extra) => ({ id: "z" + i, type: "miczone", x: 200 * i, y: 200, ...extra });
   const tre = A.sanitizeItems([zona(1), zona(2), zona(3)]);

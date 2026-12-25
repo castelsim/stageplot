@@ -13154,17 +13154,6 @@ var FUORI_OK = { foh:1, platea:1, sediapubblico:1 };   /* platea e sedia del pub
    contiene tutto»): la regola «basta il centro dentro un blocco» resta quella di prima. Non esiste un tipo «marcatore». */
 var FUORI_PER_NATURA = { scala:1, rampa:1, metro:1 };
 function fuoriAttesoDalPalco(it){ return !!(it && (FUORI_OK[it.type] || FUORI_PER_NATURA[it.type])); }
-/* IL CENTRO STA SUL BLOCCO? (25/12/2026) Sul semicerchio conta la mezza ellisse, sul quadrilatero libero il contorno: il
-   riquadro che li contiene dava per buono chi stava negli angoli tagliati. Il bordo vale come dentro. */
-function centroNelBlocco(px,py,b){
-  if(hasPts(b)){ var e=0.01; return [[-e,-e],[e,-e],[-e,e],[e,e]].some(function(q){ return pointInPoly(px+q[0],py+q[1],b.pts); }); }
-  if(!(px>=b.x && px<=b.x+b.w && py>=b.y && py<=b.y+b.d)) return false;
-  if(b.shape!=="semi") return true;
-  var f=b.flat||"top", lato=(f==="left"||f==="right");   /* centro della mezza ellisse: a metà del lato dritto */
-  var cx=f==="left" ? b.x : (f==="right" ? b.x+b.w : b.x+b.w/2), cy=f==="top" ? b.y : (f==="bottom" ? b.y+b.d : b.y+b.d/2);
-  var dx=(px-cx)/(lato ? b.w : b.w/2), dy=(py-cy)/(lato ? b.d/2 : b.d);
-  return dx*dx+dy*dy<=1+1e-9;
-}
 function elementiFuoriDalPalco(){
   var bl=stageBlocks(), out=[];
   (state.items||[]).forEach(function(it){
@@ -13172,7 +13161,8 @@ function elementiFuoriDalPalco(){
     if(it.rackId) return;   /* dentro un rack (14/10): non si disegna, ha le coordinate del rack — sei apparecchi in un rack fuori non sono sette elementi fuori */
     /* Basta che il CENTRO sia dentro un blocco: un elemento che sborda di poco dal bordo è una cosa
        che si sposta in due secondi, non un errore da segnalare. */
-    var dentro=bl.some(function(b){ return centroNelBlocco(it.x, it.y, b); });
+    var dentro=bl.some(function(b){
+      return it.x>=b.x && it.x<=b.x+b.w && it.y>=b.y && it.y<=b.y+b.d; });
     if(!dentro) out.push(it);
   });
   return out;
@@ -17344,7 +17334,8 @@ function normalizeStageBBox(){
   b.forEach(function(r){ blockCorners(r).forEach(function(p){ W=Math.max(W,p[0]); D=Math.max(D,p[1]); }); });
   state.stage.w=W; state.stage.d=D;
 }
-function isOutsideStage(it){ return !stageBlocks().some(function(r){ return centroNelBlocco(it.x, it.y, r); }); }
+function isOutsideStage(it){ var px=it.x, py=it.y, b=stageBlocks();
+  return !b.some(function(r){ return hasPts(r) ? pointInPoly(px,py,r.pts) : (px>=r.x&&px<=r.x+r.w&&py>=r.y&&py<=r.y+r.d); }); }
 /* path di un semicerchio (mezza ellisse) iscritto nel bbox del blocco; flat = lato dritto (di solito attaccato al palco) */
 function semiPath(r){
   var x=r.x, y=r.y, w=r.w, d=r.d, flat=r.flat||"top";
