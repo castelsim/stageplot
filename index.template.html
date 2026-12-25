@@ -9622,6 +9622,33 @@ function exportNudgeAggiorna(){
     el.hidden=false; b.classList.add("exp-nudge");
   }catch(e){}
 }
+/* INVITO «PROFESSIONISTI IN ZONA» (lotto 2b, 25/12/2026; idea di Simone 13/12: «sei qui probabilmente per usare stageplot.it, probabilmente abbiamo
+   affinità professionali»). SPENTO di serie: il server (pro_stato().banner, migrazione 0132) lo dice solo se la raccolta è aperta per questo account,
+   la data `pro_config.banner_fino` non è scaduta e l'account non ha già una scheda. Per costruzione è temporaneo (la data) e discreto, come l'invito
+   «cavi e corrente»: un chip piccolo in basso a sinistra, non un popup, non copre il palco, mai sul telefono (come l'invito su Esporta), mai su un
+   documento altrui, una riga alla volta (aspetta i banner e le finestre aperte). Al massimo PROINV_MAX sessioni; «✕» (no) o il clic su «Mettiti in
+   elenco» (fatto) lo spengono per sempre. Nessun contatore, nessuna urgenza. Stato in localStorage PROINV_KEY: "1".."2" (sessioni), "fatto", "no";
+   preferenza dell'interfaccia, all'uscita dall'account si tiene (USCITA_TIENI_LOCAL). Quello che dice il server resta in memoria, mai nel browser. */
+var PROINV_ATTIVO=false;   /* interruttore del CLIENT: a falso l'editor è identico a prima (zero RPC, zero intervalli); si accende con un cambio di codice al momento del lancio */
+var PROINV_KEY="sp_proInvito", PROINV_MAX=2, PROINV_RITARDO_MS=15000;
+function proInvitoDecidi(o){
+  if(!o || o.banner!==true) return false;   /* solo se il server ha detto «banner acceso per questo account» */
+  if(o.altrui || o.mobile || o.cust) return false;
+  var s=String(o.stato==null?"":o.stato);
+  if(s==="fatto" || s==="no") return false;
+  if(o.altroInvito || o.finestraAperta) return false;   /* una riga alla volta */
+  var n=parseInt(s,10); if(!(n>=0)) n=0;
+  return n<PROINV_MAX || !!o.giaInSessione;   /* se è già comparso in questa sessione resta fino al clic o alla chiusura */
+}
+function proInvitoStatoDopo(stato, azione){
+  var s=String(stato==null?"":stato);
+  if(azione==="fatto" || azione==="no") return (s==="fatto"||s==="no") ? s : azione;
+  if(s==="fatto" || s==="no") return s;
+  var n=parseInt(s,10); if(!(n>=0)) n=0;
+  return String(n+1);   /* azione "mostrato" */
+}
+function proInvitoLeggi(){ try{ return localStorage.getItem(PROINV_KEY); }catch(e){ return null; } }
+function proInvitoScrivi(v){ try{ localStorage.setItem("sp_proInvito", v); }catch(e){} }   /* chiave scritta per esteso: la cerca il test dell'uscita */
 /* Segnaposto del titolo in alto (14/11/2026): il campo è largo 90 px fino a 1210 px e 140 fino a 1480, e «Dai un nome al palco»
    si tagliava («Dai un nom…»). Si sceglie la frase PIÙ LUNGA che ci sta, misurata sul campo vero: stessa idea a ogni
    larghezza, il testo si legge sempre intero. Il layout non cambia. */
@@ -9866,7 +9893,7 @@ window.addEventListener("storage",function(e){
    Una chiave nuova va aggiunta qui: il test «ogni chiave scritta dall'app è classificata» la cerca. */
 var USCITA_SEGNALE="sp_uscita", USCITA_PREPARA="sp_uscita_prepara";
 var USCITA_TIENI_LOCAL={stageplot_theme:1, sp_welcome:1, sp_onboarded:1, sp_dragHint:1, sp_pp2:1, sp_funzioni:1, sp_props_pro:1,
-  sp_exportNudge:1, sp_rigaProgetto:1, sp_parere:1, sp_catRecenti:1, sp_advListe:1, sp_assPos:1, sp_noAssunzioni:1, sp_rail:1, sp_vistaRuotata:1, sp_unitaCA:1};
+  sp_exportNudge:1, sp_proInvito:1, sp_rigaProgetto:1, sp_parere:1, sp_catRecenti:1, sp_advListe:1, sp_assPos:1, sp_noAssunzioni:1, sp_rail:1, sp_vistaRuotata:1, sp_unitaCA:1};
 var USCITA_TIENI_SESSION={sp_loginPrompt:1};
 function uscitaChiaveDaCancellare(k, area){
   k=String(k||"");
@@ -58224,13 +58251,53 @@ function maybeAskStageSize(explicit){
      (USCITA PULITA): vive solo nella finestra aperta. Nel database resta l'impronta. Se la migrazione non è ancora online la
      RPC risponde con un errore e la voce di menu resta nascosta. */
   /* «Mettiti in elenco»: la raccolta è aperta per me? Solo la risposta di pro_stato() (raccolta spenta di serie); in memoria, mai in localStorage. */
-  var proRaccoltaCache=null;   /* {uid, ap} */
+  var proRaccoltaCache=null;   /* {uid, ap, ban} */
   function proRaccoltaPer(cb){
-    if(!sb||!cloudUser){ cb(false); return; }
-    if(proRaccoltaCache && proRaccoltaCache.uid===cloudUser.id){ cb(proRaccoltaCache.ap); return; }
+    if(!sb||!cloudUser){ cb(false, false); return; }
+    if(proRaccoltaCache && proRaccoltaCache.uid===cloudUser.id){ cb(proRaccoltaCache.ap, proRaccoltaCache.ban); return; }
     var uid=cloudUser.id;
-    agenteRpc("pro_stato", {}, function(d){ var ap=!!(d&&d.ok===true&&d.raccolta===true); proRaccoltaCache={uid:uid, ap:ap}; cb(ap); });
+    agenteRpc("pro_stato", {}, function(d){ var ap=!!(d&&d.ok===true&&d.raccolta===true); var ban=ap&&d.banner===true; proRaccoltaCache={uid:uid, ap:ap, ban:ban}; cb(ap, ban); });
   }
+  var proInvitoInSessione=false, proInvitoNato=Date.now();
+  function proInvitoNascondi(){ var el=document.getElementById("proInvito"); if(el) el.hidden=true; }
+  function proInvitoSegna(azione){
+    var nuovo=proInvitoStatoDopo(proInvitoLeggi(), azione);
+    if(nuovo!==proInvitoLeggi()) proInvitoScrivi(nuovo);
+    if(azione==="fatto" || azione==="no") proInvitoNascondi();
+  }
+  function proInvitoAggiorna(){
+    try{
+      if(!PROINV_ATTIVO) return;   /* interruttore del client: spento = nessuna RPC, nessun intervallo, editor identico a prima */
+      if(!sb||!cloudUser){ proInvitoNascondi(); return; }
+      if(Date.now()-proInvitoNato<PROINV_RITARDO_MS) return;   /* prima si lavora: l'invito non compare all'apertura */
+      /* PRIMA i controlli locali (gratis), POI la RPC: mobile, documento altrui, editor personalizzato, già fatto/no, altri inviti o finestre = zero chiamate al server */
+      var mod=document.querySelector(".modal:not([hidden])");
+      var loc={ altrui:foreignDoc(), mobile:isMobile(), cust:document.body.classList.contains("cust-editor"), stato:proInvitoLeggi(), giaInSessione:proInvitoInSessione,
+        altroInvito:bannerCanvasVisibile() || ["funzBanner","vistaBanner","riapriBanner","expNudge"].some(function(id){ var e=document.getElementById(id); return !!e && e.hidden===false; }),
+        finestraAperta:!!mod };
+      if(!proInvitoDecidi(Object.assign({ banner:true }, loc))){ proInvitoNascondi(); return; }
+      proRaccoltaPer(function(ap, ban){
+        try{
+          if(!proInvitoDecidi(Object.assign({}, loc, { banner:ban }))){ proInvitoNascondi(); return; }
+          var el=document.getElementById("proInvito");
+          if(!el){
+            el=document.createElement("div"); el.id="proInvito"; el.setAttribute("role","note");
+            var t=document.createElement("span"); t.className="pi-txt"; t.textContent=uiT("pro.invito.testo");
+            var a=document.createElement("a"); a.className="pi-si"; a.href="/professionisti/"; a.target="_blank"; a.rel="noopener"; a.textContent=uiT("pro.invito.vai");
+            var x=document.createElement("button"); x.type="button"; x.className="pi-x"; x.setAttribute("aria-label",uiT("pro.invito.chiudi")); x.textContent="✕";
+            a.addEventListener("click", function(){ proInvitoSegna("fatto"); });
+            x.addEventListener("click", function(e){ e.stopPropagation(); proInvitoSegna("no"); });
+            el.appendChild(t); el.appendChild(a); el.appendChild(x);
+            (document.querySelector("main")||document.body).appendChild(el);
+          }
+          if(!proInvitoInSessione){ proInvitoInSessione=true; proInvitoSegna("mostrato"); }
+          el.hidden=false;
+        }catch(e){}
+      });
+    }catch(e){}
+  }
+  window.proInvitoAggiorna=proInvitoAggiorna;
+  if(PROINV_ATTIVO){ try{ setInterval(proInvitoAggiorna, 2500); }catch(e){} }
   var agenteCache=null;   /* {uid, ab}: solo «sono abilitato?», per non chiederlo a ogni ridisegno della lista */
   function agenteRpc(fn, args, cb){
     if(!sb||!cloudUser){ cb(null, "non_autenticato"); return; }

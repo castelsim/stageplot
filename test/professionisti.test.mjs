@@ -371,3 +371,22 @@ test("pro-ui 24: la distanza in SQL è matematica pura, solo lato server, e la s
   assert.doesNotMatch(sql, /to anon|to authenticated|to public/);
   assert.match(leggi("professionisti/src/cerca.js"), /2 \* R_TERRA_KM \* Math\.asin\(Math\.sqrt\(Math\.min\(1, a\)\)\)/); assert.equal(leggi("professionisti/src/cerca.js").match(/R_TERRA_KM = (\d+)/)[1], "6371");
 });
+
+test("pro-ui 20: il banner è SPENTO di serie e lo decide il server: banner_fino nulla di serie, pro_stato dice banner solo con raccolta aperta per me + data non scaduta + nessuna scheda mia", () => {
+  const sql = leggi("supabase/migrations/0132_pro_banner.sql").replace(/--.*$/gm, "");
+  assert.match(sql, /add column if not exists banner_fino date;/, "data, senza default: nulla = spento");
+  assert.doesNotMatch(sql, /banner_fino date[^;]*default/i, "nessun default acceso");
+  assert.match(sql, /'banner', racc and c\.banner_fino is not null and current_date <= c\.banner_fino and not ho/, "le tre condizioni");
+  assert.match(sql, /racc := coalesce\(c\.raccolta_aperta, false\) or uid = any\(coalesce\(c\.anteprima, '\{\}'\)\);/, "senza raccolta aperta per me non c'è banner");
+  assert.match(sql, /ho := exists \(select 1 from public\.pro_profili where user_id = uid\);/, "chi ha già una scheda non lo vede");
+  assert.match(sql, /grant execute on function public\.pro_stato\(\) to authenticated;/);
+  assert.match(sql, /revoke all on function public\.pro_stato\(\) from public, anon, authenticated;/);
+  assert.doesNotMatch(sql, /to anon|to public/, "l'anonimo non ha niente di nuovo");
+  for (const k of ["'ok'", "'aperta'", "'raccolta'", "'schede'"]) assert.ok(sql.includes(k), "pro_stato dice ancora " + k);
+  assert.doesNotMatch(sql, /insert into|update public\.pro_config/i, "la migrazione NON accende niente");
+  const t = leggi("index.template.html");
+  assert.match(t, /agenteRpc\("pro_stato", \{\}, function\(d\)\{ var ap=!!\(d&&d\.ok===true&&d\.raccolta===true\); var ban=ap&&d\.banner===true;/, "il client legge banner === true e solo con la raccolta aperta");
+  for (const l of ["it", "en"]) { const j = JSON.parse(leggi(`i18n/${l}.json`)); for (const k of ["pro.invito.testo", "pro.invito.vai", "pro.invito.chiudi"]) assert.ok(j[k] && j[k].length > 3, l + " " + k); }
+  const it = JSON.parse(leggi("i18n/it.json"));
+  for (const k of ["pro.invito.testo", "pro.invito.vai"]) assert.ok(!/curricul|offert|candidat|assunz|lavoro garantito|urgent|ultim[ao] possibilit|solo oggi|non perdere/i.test(it[k]), "parole da evitare (intermediazione, urgenza): " + k);
+});
