@@ -112,7 +112,7 @@ test("llms.txt elenca ogni pagina della sitemap", () => {
 test("le miniature del PDF d'esempio in home hanno la versione WebP leggera, col JPG come ripiego", () => {
   /* Erano quattro JPG da 120-300 KB (circa 880 KB) per figure larghe al massimo ~280 px. */
   const h = html[""];
-  const figure = [...h.matchAll(/<img src="\/img\/(esemplare-tributo-(?:palco|rider|channel-list|elettrico))\.jpg"/g)].map((m) => m[1]);
+  const figure = [...h.replace(/<div class="tre"[\s\S]*?<\/div>/, "").matchAll(/<img src="\/img\/(esemplare-tributo-(?:palco|rider|channel-list|elettrico))\.jpg"/g)].map((m) => m[1]);
   assert.equal(figure.length, 4, "quattro miniature");
   for (const n of figure) {
     const webp = "img/" + n + "-640.webp";
@@ -128,4 +128,26 @@ test("le miniature del PDF d'esempio in home hanno la versione WebP leggera, col
     assert.ok(statSync(join(root, webp)).size * 2 < statSync(join(root, "img/" + n + ".jpg")).size, n + ": la WebP pesa meno della metà");
   }
   assert.match(h, /\.pagine picture\{display:block\}/, "il <picture> non cambia l'impaginazione delle miniature");
+});
+
+test("home (25/12/2026): il parere in prima schermata è parola per parola quello di «Dicono di noi», e le tre pagine sotto il foglio puntano a file veri", () => {
+  const h = readFileSync(join(root, "index.html"), "utf8");
+  const hero = h.match(/<blockquote class="parere-hero"><p>(«[^<]+»)<\/p>/);
+  assert.ok(hero, "parere in testata");
+  const dicono = h.slice(h.indexOf('id="dicono"'));
+  assert.ok(dicono.includes(hero[1].slice(1, -1)), "stesse parole del parere già pubblicato con permesso");
+  const tre = h.match(/<div class="tre"[\s\S]*?<\/div>/)[0];
+  const srcs = [...tre.matchAll(/(?:srcset|src)="(\/img\/[^" ]+)/g)].map((x) => x[1]);
+  assert.ok(srcs.length >= 6);
+  for (const s of srcs) assert.ok(existsSync(join(root, s.slice(1))), s + " esiste");
+  assert.equal([...tre.matchAll(/<a href="\/img\/esemplare-tributo-pop-band-orchestra\.pdf#page=\d"/g)].length, 3);
+});
+
+test("home (25/12/2026): la riga del connettore rimanda alla guida vera e non promette ChatGPT finché non è provato", () => {
+  const h = readFileSync(join(root, "index.html"), "utf8");
+  const m = h.match(/<p class="conn-hero">[\s\S]*?<\/p>/);
+  assert.ok(m, "riga del connettore in testata");
+  assert.match(m[0], /href="\/guida\/connettore\/"/);
+  assert.ok(existsSync(join(root, "guida/connettore/index.html")), "guida esiste");
+  assert.doesNotMatch(m[0], /ChatGPT/, "solo ciò che è provato dal vivo (Claude)");
 });

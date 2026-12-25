@@ -21466,7 +21466,8 @@ t("le immagini del rider sono le pagine vere del PDF d'esempio, esistono e hanno
   const sez = (landing.match(/<div class="pagine"[\s\S]*?<\/div>/) || [])[0] || "";
   const tags = sez.match(/<img[^>]*>/g) || [];
   eq(tags.length, 4, "le pagine del PDF in vetrina sono quattro (palco, rider, channel list, elettrico)");
-  const tutte = [...tags, ...(aperturaLanding.match(/<img[^>]*>/g) || [])];
+  /* 25/12/2026: le tre miniature sotto il foglio dell'apertura (.tre) sono decorative (alt vuoto, il nome sta nel link): fuori da questo conteggio */
+  const tutte = [...tags, ...(aperturaLanding.replace(/<div class="tre"[\s\S]*?<\/div>/, "").match(/<img[^>]*>/g) || [])];
   eq(tutte.length, 5, "più l'immagine dell'apertura");
   for (const tag of tutte) {
     const src = (tag.match(/src="([^"]+)"/) || [])[1] || "";
@@ -22018,7 +22019,7 @@ t("la privacy racconta i conteggi, e la data lo dice", () => {
   ok(/aggregat/i.test(p) && /nessun cookie/i.test(p), "dice che sono aggregati e senza cookie");
   ok(/Do Not Track/.test(p), "dichiara il rispetto del Do Not Track");
   ok(/impronta \(hash\) non reversibile dell'indirizzo IP/.test(p) && !/impronta anonima/.test(p), "dichiara l'impronta dell'IP per il rate limit");
-  ok(/Ultimo aggiornamento: 24 dicembre 2026/.test(p), "la data dell'ultimo aggiornamento è quella giusta (24/12: connettore per assistenti, sezione 10; 23/12: contatori anonimi degli errori)");
+  ok(/Ultimo aggiornamento: 25 dicembre 2026/.test(p), "la data dell'ultimo aggiornamento è quella giusta (25/12: cronologia del palco, sezione 10; 24/12: connettore per assistenti; 23/12: contatori anonimi degli errori)");
   ok(/Contatori anonimi degli errori:<\/strong>/.test(p) && /elenco chiuso di sei voci/.test(p) && /«Conteggi d'uso dell'editor» e «Contatori anonimi degli errori»/.test(p), "c'è la sezione sui contatori anonimi degli errori e il rimando in «Uso senza login»");
   ok(/registro tecnico temporaneo dei cambiamenti/.test(p) && /codice pseudonimo al posto del tuo account/.test(p) && /mai testi, nomi, titoli o contatti; il registro viene cancellato dopo 8 settimane/.test(p), "§ 2: il registro pseudonimo temporaneo è dichiarato (8 settimane, niente testi)");
   ok(/registro tecnico pseudonimo[^<]*conservato per un massimo di 8 settimane/.test(p), "§ 5: registro pseudonimo conservato al massimo 8 settimane");
@@ -38898,7 +38899,7 @@ t("Orchestre ORC16b: .ics — righe CRLF a 75 byte, orari UTC, virgole e a capo 
   ok(/LOCATION:Teatro\\, Via Roma 1/.test(r.text) && /LOCATION:Duomo/.test(r.text), "luogo: quello della data, altrimenti quello della produzione con indirizzo");
   ok(/DESCRIPTION:Ruolo: Violini\\nOrchestra Prova\\narrivo 18:30\\nportare il leggio/.test(r.text.replace(/\r\n /g, "")), "a capo dentro il testo diventano \\n");
   ok(r.text.split("\r\n").every((l) => new TextEncoder().encode(l).length <= 75), "nessuna riga oltre 75 byte");
-  const uids = [...r.text.matchAll(/UID:(\S+)/g)].map((m) => m[1]); ok(new Set(uids).size === 2 && /^orc-abc-1-/.test(uids[0]), "UID diversi e stabili");
+  const uids = [...r.text.matchAll(/UID:(\S+)/g)].map((m) => m[1]); ok(new Set(uids).size === 2 && /^orc-abc-n1@/.test(uids[0]), "UID diversi e stabili (senza id della data: il numero d'ordine, mai l'istante)");
   const lunga = orcIcs.fold("DESCRIPTION:" + "è".repeat(60)); ok(lunga.split("\r\n").every((l, i) => new TextEncoder().encode(i ? l.slice(1) : l).length <= 75) && lunga.replace(/\r\n /g, "") === "DESCRIPTION:" + "è".repeat(60), "la piega non spezza i caratteri accentati");
 });
 t("Orchestre ORC16b: link copiabile — migrazione 0087, pulsante, finestre al posto di prompt(), niente token conservato", () => {
@@ -39008,7 +39009,7 @@ t("Orchestre ORC16c P: pagina produzione — riepilogo cliccabile, filtro, Whats
   ok(/"&t=convocazioni&f=" \+ k/.test(pg) && /filtraInviti\(rows, cvFiltro\)/.test(pg), "ogni numero porta alle convocazioni filtrate");
   ok(/Mostra tutti/.test(pg), "il filtro si toglie");
   ok(/data-x="wa" target="_blank" rel="noopener"/.test(pg) && /safeHttpUrl\(linkWhatsApp\(tel, messaggio\)\)/.test(pg) && /phoneOf\(r\.musician_id\)/.test(pg), "«Apri WhatsApp» col numero della scheda, in una scheda nuova");
-  ok(/messaggioConvocazione\(\{ nomeCompleto: r\.musician_name, titolo: p\.title, url, nota: r\.note_admin \}\)/.test(pg), "il messaggio porta il testo aggiuntivo dell'evento");
+  ok(/messaggioConvocazione\(\{ nomeCompleto: r\.musician_name, nome: await nomeProprioDi\(r\.musician_id\), titolo: p\.title, url, nota: r\.note_admin \}\)/.test(pg), "il messaggio porta il testo aggiuntivo dell'evento e il nome di battesimo del roster");
   ok(/>Copia messaggio</.test(pg), "«Copia messaggio»");
   ok((pg.match(/\$\{famChip\(/g) || []).length === 3, "la famiglia compare su organico, cerca e convocazioni");
   ok(/<span class="fam fam-\$\{f\}" title="\$\{esc\(etichettaFamiglia\(f\)\)\}" aria-label/.test(pg), "il colore ha anche il nome (non solo colore)");
@@ -54123,6 +54124,129 @@ t("sic_8/B6 · sw.js: /oauth/, /richiesta/, /consulenza/ escono dal service work
   for (const p of ['"/oauth/"', '"/richiesta/"', '"/consulenza/"']) { const i = fetchH.indexOf(p); ok(i > -1 && i < resp, p + " esce prima di respondWith"); }
   ok(/CACHE_PREFIX \+ "v([5-9]|\d\d)"/.test(sw), "la versione della cache è almeno v5");
 });
+/* ═══ SCALETTA V2 · spazio dedicato (N8-3, 25/12/2026) ═══ */
+const V = (id, o) => Object.assign({ id, tipo: "brano", titolo: "" }, o || {});
+t("N8-3 · spzUnisci: lo stesso momento cambiato in campi DIVERSI da me e da loro → vincono entrambi, campo per campo", () => {
+  const base = [V("s1", { titolo: "Uno" }), V("s2", { titolo: "Due" })];
+  const mie = [V("s1", { titolo: "Uno", canta: "Voce A" }), V("s2", { titolo: "Due" })];
+  const loro = [V("s1", { titolo: "Uno", ora: "21:10" }), V("s2", { titolo: "Due" })];
+  const u = A.spzUnisci(base, mie, loro);
+  eq(u.voci.map((v) => [v.id, v.canta, v.ora]), [["s1", "Voce A", "21:10"], ["s2", undefined, undefined]]);
+  eq(u.avvisi, []);
+});
+t("N8-3 · spzUnisci: stesso campo cambiato da tutti e due → vince il MIO (ciò che ho scritto non si perde)", () => {
+  const base = [V("s1", { titolo: "Uno" })];
+  const u = A.spzUnisci(base, [V("s1", { titolo: "Mio titolo" })], [V("s1", { titolo: "Titolo loro" })]);
+  eq(u.voci[0].titolo, "Mio titolo");
+});
+t("N8-3 · spzUnisci: i miei momenti NUOVI (id provvisori) restano dopo il loro predecessore; i loro nuovi restano", () => {
+  const base = [V("s1", { titolo: "Uno" }), V("s2", { titolo: "Due" })];
+  const mie = [V("s1", { titolo: "Uno" }), V("n1", { titolo: "Mio nuovo" }), V("s2", { titolo: "Due" })];
+  const loro = [V("s1", { titolo: "Uno" }), V("s2", { titolo: "Due" }), V("s3", { titolo: "Loro nuovo" })];
+  eq(A.spzUnisci(base, mie, loro).voci.map((v) => v.titolo), ["Uno", "Mio nuovo", "Due", "Loro nuovo"]);
+  const inTesta = A.spzUnisci(base, [V("n1", { titolo: "Primo mio" }), ...mie.filter((v) => v.id !== "n1")], loro);
+  eq(inTesta.voci[0].titolo, "Primo mio", "il mio nuovo in testa resta in testa");
+});
+t("N8-3 · spzUnisci: tolto da loro ma modificato da me → resta, con avviso; tolto da loro e non toccato → sparisce", () => {
+  const base = [V("s1", { titolo: "Uno" }), V("s2", { titolo: "Due" }), V("s3", { titolo: "Tre" })];
+  const mie = [V("s1", { titolo: "Uno" }), V("s2", { titolo: "Due (mio ritocco)" }), V("s3", { titolo: "Tre" })];
+  const loro = [V("s1", { titolo: "Uno" })];
+  const u = A.spzUnisci(base, mie, loro);
+  eq(u.voci.map((v) => v.id), ["s1", "s2"], "s3 non toccato da me e tolto da loro: via; s2 lo avevo ritoccato: resta");
+  ok(u.avvisi.length === 1 && /Due/.test(u.avvisi[0]), "avviso: " + u.avvisi.join("|"));
+});
+t("N8-3 · spzUnisci: tolto da me ma modificato da loro → resta (avviso); tolto da me e non toccato da loro → resta tolto", () => {
+  const base = [V("s1", { titolo: "Uno" }), V("s2", { titolo: "Due" })];
+  const mie = [V("s1", { titolo: "Uno" })];
+  eq(A.spzUnisci(base, mie, base).voci.map((v) => v.id), ["s1"]);
+  const u = A.spzUnisci(base, mie, [V("s1", { titolo: "Uno" }), V("s2", { titolo: "Due", ora: "21:30" })]);
+  eq(u.voci.map((v) => v.id), ["s1", "s2"]); eq(u.avvisi.length, 1);
+});
+t("N8-3 · spzUnisci: se ho spostato dei momenti, restano nel MIO ordine anche con novità loro", () => {
+  const base = [V("s1", { titolo: "A" }), V("s2", { titolo: "B" }), V("s3", { titolo: "C" })];
+  const mie = [V("s3", { titolo: "C" }), V("s1", { titolo: "A" }), V("s2", { titolo: "B" })];
+  const loro = [V("s1", { titolo: "A" }), V("s2", { titolo: "B" }), V("s3", { titolo: "C" }), V("s4", { titolo: "D" })];
+  eq(A.spzUnisci(base, mie, loro).voci.map((v) => v.id), ["s3", "s1", "s2", "s4"]);
+  eq(A.spzUnisci(base, base, [loro[1], loro[0], loro[2]]).voci.map((v) => v.id), ["s2", "s1", "s3"], "se non ho spostato io, vale l'ordine loro");
+});
+t("N8-3 · spzUnisci non altera gli argomenti (copie, non riferimenti)", () => {
+  const base = [V("s1", { titolo: "A" })], mie = [V("s1", { titolo: "A", canta: "X" })], loro = [V("s1", { titolo: "A", ora: "21:00" })];
+  const b0 = JSON.stringify([base, mie, loro]); const u = A.spzUnisci(base, mie, loro); u.voci[0].titolo = "cambiato dopo";
+  eq(JSON.stringify([base, mie, loro]), b0);
+});
+t("N8-3 · spzPerInvio: via i campi calcolati e gli id provvisori; niente vuoti; ora normalizzata; ora sbagliata fuori dall'invio e segnalata", () => {
+  const r = A.spzPerInvio([
+    { id: "s4", tipo: "brano", titolo: " Titolo ", n: 3, microfoni: 2, canta: "", durata: "3,30" , ora: "21.10", stato: "ok", eseguito: true },
+    { id: "n7", tipo: "parlato", titolo: "Saluti", ora: "pranzo", canta_p: ["p1"] },
+  ]);
+  eq(r.voci[0], { id: "s4", tipo: "brano", titolo: "Titolo", ora: "21:10", durata: "330" }, "durata ripulita come nel pannello, «n» e «microfoni» non partono");
+  eq(r.voci[1], { tipo: "parlato", titolo: "Saluti", canta_p: ["p1"] }, "id provvisorio fuori, ora illeggibile fuori");
+  eq(r.nonValide, ["n7"]);
+  eq(A.spzPerInvio([{ id: "s1", tipo: "bis", titolo: "x", stato: "da_chiarire", eseguito: false, microfoni_manuale: { n: 3 } }]).voci[0],
+    { id: "s1", tipo: "bis", titolo: "x", microfoni_manuale: { n: 3 }, stato: "da_chiarire", eseguito: false });
+});
+t("N8-3 · spzOra: «21.10», «9», «21:10 (TBC)»; fuori dall'orologio = null", () => {
+  eq(A.spzOra("21.10"), "21:10"); eq(A.spzOra("9"), "09:00"); eq(A.spzOra("21:10 (TBC)"), "21:10 (TBC)"); eq(A.spzOra("21:10 tbc"), "21:10 (TBC)");
+  eq(A.spzOra("24:00"), null); eq(A.spzOra("21:75"), null); eq(A.spzOra("sera"), null); eq(A.spzOra(""), null);
+});
+t("N8-3 · spzNumeri: brani e bis in sequenza (il bis continua), gli altri momenti no", () => {
+  eq(A.spzNumeri([V("a"), V("b", { tipo: "parlato" }), V("c"), V("d", { tipo: "pausa" }), V("e", { tipo: "bis" })]), [1, 0, 2, 0, 3]);
+});
+t("N8-3 · spzMic: la correzione a mano vince sul calcolato; senza niente = 0", () => {
+  eq(A.spzMic({ microfoni: 4 }), { n: 4, manuale: false }); eq(A.spzMic({ microfoni: 4, microfoni_manuale: { n: 3 } }), { n: 3, manuale: true }); eq(A.spzMic({}), { n: 0, manuale: false });
+});
+t("N8-3 · spzOreStimate: l'ora scritta vale; le altre si stimano dall'ultima + le durate, in grigio; prima di ogni ora scritta niente", () => {
+  const o = A.spzOreStimate([V("a"), V("b", { ora: "21:10", durata: "3:30" }), V("c", { durata: "4:00" }), V("d"), V("e", { ora: "22:00" })]);
+  eq(o.map((x) => x.ora), ["", "21:10", "21:14", "21:18", "22:00"]); eq(o.map((x) => x.stimata), [false, false, true, true, false]);
+});
+t("N8-3 · spzTotale: durata totale, brani+bis, momenti, microfoni al massimo, da chiarire", () => {
+  const T = A.spzTotale([V("a", { durata: "3:30" }), V("b", { tipo: "pausa", durata: "10:00" }), V("c", { tipo: "bis" }), V("d", { tipo: "parlato", microfoni_manuale: { n: 2 }, stato: "da_chiarire" })]);
+  eq([T.brani, T.bis, T.momenti, T.sec, T.senzaDurata, T.maxMic, T.daChiarire], [1, 1, 4, 810, 1, 2, 1]);
+});
+t("N8-3 · spzMd: lo specchio come lo scrive il server (N° · Titolo · Chi canta · Note), con fasce e (BIS)", () => {
+  const md = A.spzMd([
+    V("a", { tipo: "porte", titolo: "fare sala" }), V("b", { tipo: "parlato", titolo: "Saluti", parla: "Presentatrice", ora: "21:05", microfoni: 1 }),
+    V("c", { titolo: "Brano uno", canta: "Anna Rossi", ora: "21:10", note_fonico: "coro in sala" }), V("d", { tipo: "pausa", titolo: "pausa con associazione" }),
+    V("e", { tipo: "bis", titolo: "Bis finale", stato: "da_chiarire" }), V("f", { tipo: "fine" }),
+  ]);
+  eq(md.split("\n").slice(2), [
+    "| | ▸ Apertura porte · fare sala | | |", "| | ▸ Parlato · Saluti | parla: Presentatrice | 1 microfono · 21:05 |",
+    "| 1 | Brano uno | Anna Rossi | coro in sala · 21:10 |", "| | PAUSA · pausa con associazione | | |",
+    "| 2 | Bis finale (BIS) | da chiarire | da chiarire |", "| | FINE | | |"]);
+  eq(A.spzMd([]), "");
+});
+t("N8-3 · la copia nel documento: i campi nuovi ci sono SOLO se non vuoti; le scalette di sempre restano di 4 campi (nessun cambio d'impronta)", () => {
+  eq(Object.keys(A.scalettaVoceNorm({ tipo: "brano", titolo: "Uno", durata: "3:30", note: "n", canta: "Anna", v2: false })), ["tipo", "titolo", "durata", "note"], "senza v2 nessun campo in più, anche se ci provano");
+  eq(A.scalettaVoceNorm({ tipo: "brano", titolo: "x".repeat(120) }).titolo.length, 80, "il pannello di sempre taglia a 80");
+  const c = A.spzCopiaDoc([V("a", { titolo: "Uno" }), V("b", { tipo: "parlato", titolo: "S", parla: "Pres", ora: "21.05", microfoni_manuale: { n: 2 }, stato: "da_chiarire", note_fonico: "nf", dove: "sala" })]);
+  eq(Object.keys(c[0]), ["tipo", "titolo", "durata", "note", "v2"], "un momento semplice: solo i quattro più il segno della provenienza");
+  eq(c[1], { tipo: "parlato", titolo: "S", durata: "", note: "", v2: true, parla: "Pres", ora: "21:05", dove: "sala", note_fonico: "nf", mic: 2, dc: true });
+  eq(A.scalettaNorm(c), c, "la normalizzazione del documento li conserva tutti");
+  eq(A.scalettaNorm(A.spzCopiaDoc([V("a", { titolo: "x".repeat(120) })]))[0].titolo.length, 100, "dallo spazio il titolo arriva a 100");
+  eq(A.scalettaV2(c), true); eq(A.scalettaV2([{ tipo: "brano", titolo: "Uno" }]), false);
+});
+t("N8-3 · scalettaList su una scaletta v2: numera anche il bis, i momenti senza numero sono fasce, chi canta e microfoni escono", () => {
+  const d = A.scalettaList(A.spzCopiaDoc([V("a", { tipo: "porte", titolo: "fare sala" }), V("b", { titolo: "Uno", canta: "Anna", durata: "3:30" }), V("c", { tipo: "bis", titolo: "Bis", microfoni_manuale: { n: 2 } })]));
+  eq(d.rows.map((r) => [r.n, r.segno, r.testo]), [["", true, "Apertura porte · fare sala"], ["1", false, "Uno"], ["2", false, "Bis"]]);
+  eq(d.rows[1].chi, "Anna"); ok(/2 microfoni/.test(d.rows[2].note));
+  const vecchia = A.scalettaList([{ tipo: "bis", titolo: "Bis" }, { tipo: "brano", titolo: "Uno" }]);
+  eq(vecchia.rows.map((r) => r.n), ["", "1"], "il pannello di sempre non numera il bis, com'era");
+});
+t("N8-3 · spzRimappaId: gli id provvisori diventano quelli veri nello STESSO ordine; i vecchi restano", () => {
+  const lav = [V("s1"), V("n3", { titolo: "x" }), V("n4", { titolo: "y" })];
+  const m = A.spzRimappaId(lav, lav, [{ id: "s1" }, { id: "s9" }, { id: "s10" }]);
+  eq(lav.map((v) => v.id), ["s1", "s9", "s10"]); eq(m, { n3: "s9", n4: "s10" });
+});
+t("N8-3 · interruttore SPENTO: senza cloud o con `spazi_spenti` il pannello di sempre non si tocca (nessun SPZ, nessun modo spazio)", () => {
+  const src = readFileSync(join(root, "src/scaletta-spazio.js"), "utf8"), tpl = leggiTemplate();
+  ok(/function spzApri\(\)\{\s*var p=spzProgetto\(\); if\(!p \|\| !spzCloud\(\)\) return;/.test(src), "senza account o senza progetto online: nessuna chiamata");
+  ok(/SPZ=null; spzModo\(false\); renderScaletta\(true\);/.test(src), "spazi_spenti / 404: si torna al pannello di sempre");
+  ok(/if\(typeof spzAttivo==="function" && spzAttivo\(\)\) return spzRender\(forza\);/.test(tpl), "renderScaletta passa allo spazio SOLO se è attivo");
+  ok(/if\(typeof spzAttivo==="function" && spzAttivo\(\)\) return spzAggiungi\(tipo\);/.test(tpl), "i tasti di sempre passano allo spazio SOLO se è attivo");
+  eq(A.spzAttivo(), false, "a freddo lo spazio non è attivo");
+  const pre = leggiTemplate().match(/<div class="sc-add">[\s\S]*?<\/div>/)[0];
+  ok(/data-sc-add="intro"/.test(pre) && /data-sc-add="cambio"/.test(pre), "i cinque tasti di sempre sono ancora lì");
+});
 
 /* ===== E1 (25/12/2026): cronologia del palco sul server (migrazione 0127) — controlli statici; la logica SQL si prova su Postgres vero (supabase/tests/palco) ===== */
 {
@@ -54171,8 +54295,14 @@ t("sic_8/B6 · sw.js: /oauth/, /richiesta/, /consulenza/ escono dal service work
     const senza = nuova.replace(/,\n\s*-- C6:[^\n]*\n\s*'ownMic'[^\n]*\n/, "\n");
     eq(senza.replace(/,\n\s*'vsec'/, "\n'vsec'").replace(/\s+/g, " "), vecchia.replace(/,\n\s*'vsec'/, "\n'vsec'").replace(/\s+/g, " "), "tolto ownMic, la funzione è identica a quella della 0127");
     ok(!/grant|revoke/i.test(sqlC6.replace(/--[^\n]*/g, "")), "firma e permessi invariati (nessun grant/revoke)");
-    const dopo = readdirSync(cartella).filter((n) => n > f0139).map((n) => readFileSync(join(cartella, n), "utf8")).join("\n");
-    ok(!/function public\.mcp_leggi_per\b/.test(dopo), "nessuna migrazione successiva la ridefinisce");
+    /* C10 (0140): la ridefinisce UNA volta, con gli stessi campi della 0139 più micMode / mano / nomic (solo valori di forma nota) */
+    const fC10 = readdirSync(cartella).find((n) => /^\d+_mcp_c10_collaudo\.sql$/.test(n));
+    ok(fC10 && fC10 > f0139, "migrazione C10 trovata, dopo la C6");
+    const sqlC10 = readFileSync(join(cartella, fC10), "utf8"), nuovaC10 = fn(sqlC10);
+    const senzaC10 = nuovaC10.replace(/,\n\s*-- C10\/D1[^\n]*\n\s*-- Solo valori[^\n]*\n\s*'micMode'[^\n]*\n\s*'mano'[^\n]*\n\s*'nomic'[^\n]*\n/, "\n");
+    eq(senzaC10.replace(/\s+/g, " "), nuova.replace(/\s+/g, " "), "tolti i tre campi C10, la funzione è identica a quella della 0139");
+    const dopo = readdirSync(cartella).filter((n) => n > f0139 && n !== fC10).map((n) => readFileSync(join(cartella, n), "utf8")).join("\n");
+    ok(!/function public\.mcp_leggi_per\b/.test(dopo), "nessun'altra migrazione successiva la ridefinisce");
   });
 }
 
