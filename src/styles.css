@@ -1991,6 +1991,50 @@ svg.names-hidden .orc-name{display:none}
     .sc-grip{display:block;flex:0 0 auto;width:36px;height:4px;border-radius:var(--rad-segno-2);background:var(--border-strong);margin:7px auto 0}
     .sc-ta,.sc-ta.sc-mono,.sc-in{font-size:16px}   /* sotto i 16 px iOS ingrandisce la pagina al tocco */
   }
+  /* ===== PRODUZIONE A TUTTA LARGHEZZA (26/12/2026): solo dal computer, sotto la barra in alto; il palco sotto resta com'era (nascosto, non ridimensionato).
+     Spazi a multipli di 4. --pp-lato = margine sinistro unico di testata, colonne e riga per scrivere. ===== */
+  .pdp-tabs{display:flex;flex:0 0 auto;align-self:stretch;margin:0}
+  .pdp-tabs[hidden]{display:none}
+  .pdp-tabs button{font:600 13px/1 var(--font-ui);color:var(--text-2);background:none;border:0;border-top:2px solid transparent;border-bottom:2px solid transparent;padding:0 12px;cursor:pointer;white-space:nowrap}
+  .pdp-tabs button:hover{color:var(--text);background:var(--surface-3)}
+  .pdp-tabs button[aria-selected="true"]{color:var(--text);border-bottom-color:var(--accent-strong)}
+  .pdp-tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
+  @media (max-width:880px){ .pdp-tabs{display:none} }
+  @media (min-width:881px) and (max-width:1520px){ .pdp-tabs button{padding:0 8px} }
+  @media (min-width:881px){
+    header #bScheda:not([hidden]){display:none}
+    body.pdp-pieno main{visibility:hidden}
+    body.pdp-pieno :is(#bUndo,#bRedo,#bFit,#bStageShape,#bChanList){visibility:hidden}
+    .sc-ov.sc-pieno{z-index:49;bottom:0;background:var(--bg);display:block}
+    .sc-pieno .sc-pan{--pp-lato:max(24px,calc((100% - 1472px) / 2));width:100%;height:100%;border:0;box-shadow:none;background:var(--bg)}
+    .sc-pieno .sc-head{border:0;padding:24px var(--pp-lato) 8px;gap:12px}
+    .sc-pieno .sc-t b{font-size:20px;line-height:28px}
+    .sc-pieno .sc-sub{font-size:13px;line-height:20px;color:var(--text-2)}
+    .sc-pieno .sc-x{display:none}
+    .sc-pieno .sc-body{padding:8px var(--pp-lato) 24px}
+    .sc-pieno .sc-body>*{max-width:560px}   /* circa 75 caratteri */
+    .sc-pieno.sc-colonne .sc-body>*{max-width:none}
+    .sc-pieno.sc-colonne .sc-body>.sc-av{max-width:560px}
+    .pp-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+    .pp-cols[data-n="1"]{grid-template-columns:minmax(0,480px)}
+    .pp-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+    .pp-col .pp-bl{box-sizing:border-box;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);padding:12px 16px 4px}
+    .pp-col .pp-h{font-size:12px;padding-bottom:8px}
+    .pp-col .pp-fg{padding-bottom:16px}
+    .pp-col .pp-fgb{padding-top:12px}
+    .pp-col .pp-t{display:block}   /* qui c'è posto: niente testi tagliati a due righe */
+    .pp-col .pp-inv{padding-bottom:12px;margin:0}
+    .pp-col>.pp-ed{border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);padding:12px 16px}
+    .pp-col .pp-r:hover{background:var(--surface-2)}
+    .pp-piede{display:flex;flex-direction:column;padding-top:8px}
+    .sc-pieno .sc-foot{padding:12px var(--pp-lato);align-items:flex-start}
+    .sc-pieno .sc-foot>*{width:100%;max-width:560px}
+    .sc-pieno .sc-pdf{max-width:560px}   /* i quattro PDF non si allargano a tutta pagina */
+  }
+  @media (min-width:1024px){
+    .pp-cols[data-n="3"]{grid-template-columns:repeat(3,minmax(0,480px))}
+    .pp-cols[data-n="2"]{grid-template-columns:repeat(2,minmax(0,480px))}
+  }
   /* finestra Contatto musicista (17/07) */
   .ic-l{display:block;font-size:11px;font-weight:600;color:var(--text-2);margin:0 0 3px}
   .ic-i{width:100%;border:1px solid var(--border);border-radius:var(--rad-box-7);padding:7px 9px;font-size:13px;background:var(--surface);color:var(--text)}

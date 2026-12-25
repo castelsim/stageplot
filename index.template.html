@@ -189,6 +189,7 @@
   <input type="text" id="titolo" class="hdr-name" placeholder="⟦barra.daiUnNomeAl⟧" title="⟦barra.nomeDelProgettoE⟧">
   <button type="button" id="evChip" class="hdr-evchip" aria-haspopup="dialog" title="⟦barra.dataOrarioELuogo⟧"></button>
   <button type="button" id="bScheda" class="hdr-evchip sc-pill" aria-haspopup="dialog" title="⟦scheda.pastigliaTitolo⟧" hidden>⟦scheda.pastiglia⟧</button>
+  <div id="pdpTabs" class="pdp-tabs" role="tablist" aria-label="⟦scheda.viste⟧" hidden><button type="button" role="tab" id="pdpTabPalco" aria-selected="true">⟦scheda.vistaPalco⟧</button><button type="button" role="tab" id="pdpTabProd" aria-selected="false" aria-controls="schedaOv" tabindex="-1" title="⟦scheda.pastigliaTitolo⟧">⟦scheda.pastiglia⟧</button></div>
   <div id="evPop" class="hdrmenu ev-pop" hidden>
     <label for="evDate" class="ev-l">⟦barra.data⟧</label><input type="date" id="evDate" class="ev-i">
     <label for="evTime" class="ev-l">⟦barra.orario⟧</label><input type="time" id="evTime" class="ev-i">
@@ -35214,6 +35215,7 @@ document.addEventListener("keydown", function(e){
   if(clOpen && e.key==="Escape"){ clShow(false); return; }   /* channel list a schermo intero */
   if(e.key==="Escape" && escCloseTopModal(e.target)) return;
   if(finestraProgettiAperta()) return;   /* «I miei progetti» o la sua anteprima: frecce, ⌫, ⌘Z sono della finestra (10/11) */
+  if(schedaFermaIlPalco(e)){ if(e.key==="Backspace" && !/INPUT|SELECT|TEXTAREA/.test((e.target&&e.target.tagName)||"") && !(e.target&&e.target.isContentEditable)) e.preventDefault(); return; }   /* in «Produzione» i tasti del palco stanno fermi (26/12); ⌫ fuori da un campo non torna alla pagina precedente */
   /* «Crea elemento», disegno in corso (fuori dai campi): Esc lo chiude un livello per volta — il poligono a metà si butta,
      lo strumento torna a Seleziona, il rettangolo sul palco si annulla. Invio chiude il poligono, ⌫ e ⌘Z tolgono
      l'ultimo punto. Prima di tutto il resto: la stessa Esc altrimenti deselezionerebbe o chiederebbe di uscire. */
@@ -45642,7 +45644,16 @@ function schedaCopiaChiave(id){ return "stageplot_v1_scheda_"+id; }   /* cominci
    «tieni il mio / prendi il nuovo». Cronologia con «Ripristina» (`scheda_cronologia`, `scheda_ripristina`). Fuori rete: copia di sola lettura dell'ultima scheda letta
    (chiave `stageplot_v1_scheda_<id>`, cancellata all'uscita dall'account); le modifiche fuori rete NON si accodano. Tutte le chiamate usano la sessione normale: i token OAuth
    sono respinti dal database (403). Il testo della scheda è un DATO: si mostra solo dopo l'escape (schedaMdHtml), mai come HTML. */
-var SC=null, SCHEDA_MAX=20000;
+var SC=null, SCHEDA_MAX=20000, SC_SOSPESE={};   /* SC_SOSPESE: piani con una voce a metà, lasciati cambiando progetto (solo in memoria) */
+/* TUTTA LARGHEZZA (26/12/2026, Simone): dal computer «Produzione» è una vista accanto a «Palco», non un pannello sopra. Sul telefono tutto come prima. */
+function schedaPieno(){ try{ return !!window.matchMedia("(min-width:881px)").matches; }catch(e){ return false; } }
+function schedaPienoAttivo(){ return !!(SC && SC.aperto && !SC.nascosta && schedaPieno()); }
+/* in «Produzione» i tasti del palco stanno fermi: passano solo Salva, Esporta (Stampa) e Nuovo */
+function schedaFermaIlPalco(e){
+  if(!schedaPienoAttivo()) return false;
+  return !((e.metaKey||e.ctrlKey) && /^[spn]$/i.test(e.key));
+}
+function schedaDaSalvare(){ return !!(SC && (SC.vista==="modifica" && SC.bozza!==schedaTestoSez(SC.sel) || schedaVoceSporca())); }
 function schedaVuota(testo){
   var t=String(testo==null?"":testo).trim(); if(!t) return true;
   var r=t.split("\n").map(function(x){ return x.trim(); }).filter(Boolean);
@@ -45666,28 +45677,100 @@ function schedaPastigliaAggiorna(){
   var C=window.__cloud, on=false; try{ on=!!(C&&C.user&&C.user()&&C.currentId&&C.currentId()); }catch(e){}
   ["bScheda","mScheda"].forEach(function(id){ var b=document.getElementById(id); if(b) b.hidden=!on; });
   var r=document.getElementById("mSchedaRow"); if(r) r.hidden=!on;
+  var tb=document.getElementById("pdpTabs");
+  if(tb && tb.hidden!==!on){ tb.hidden=!on; setTimeout(function(){ try{ adattaCondividi(); titoloVisAggiorna(); }catch(e){} }, 0); }   /* le schede occupano posto: la barra si rimisura */
+  var qui=""; try{ qui=(C&&C.currentId&&C.currentId())||""; }catch(e){}
+  /* con «Produzione» a tutta larghezza i menu restano usabili: se il progetto cambia o si esce, il piano di prima non resta in vista */
+  if(SC && (!on || SC.id!==qui)) schedaAbbandona();
+}
+function schedaAbbandona(){
+  if(!SC) return;
+  clearInterval(SC.timer);
+  if(schedaDaSalvare()) SC_SOSPESE[SC.id]=SC;
+  SC.aperto=false; SC=null; schedaTastiera(); schedaNascondi();
+}
+function schedaDimentica(){ if(SC){ clearInterval(SC.timer); SC.aperto=false; SC=null; } SC_SOSPESE={}; schedaTastiera(); schedaNascondi(); }
+function schedaNascondi(){
+  var ov=document.getElementById("schedaOv"); if(ov) ov.hidden=true;
+  document.body.classList.remove("sc-aperta");
+  schedaModoApplica();
+}
+/* la stessa finestra in due vesti: foglio/pannello sul telefono (dialogo), vista intera sul computer (scheda accanto a «Palco») */
+function schedaModoApplica(){
+  var pieno=schedaPieno(), vede=!!(SC && SC.aperto && !SC.nascosta);
+  try{ document.body.classList.toggle("pdp-pieno", pieno&&vede); }catch(e){}
+  var ov=document.getElementById("schedaOv");
+  if(ov){
+    ov.classList.toggle("sc-pieno", pieno);
+    var h=document.querySelector("header");
+    ov.style.top=(pieno && h && h.getBoundingClientRect) ? Math.round(h.getBoundingClientRect().bottom)+"px" : "";
+    var pan=ov.querySelector(".sc-pan");
+    if(pan && pan.setAttribute){
+      pan.setAttribute("role", pieno?"tabpanel":"dialog");
+      pan.setAttribute("aria-labelledby", pieno?"pdpTabProd":"scTit");
+      if(pieno) pan.removeAttribute("aria-modal"); else pan.setAttribute("aria-modal","true");
+    }
+  }
+  [["pdpTabPalco",!vede],["pdpTabProd",vede]].forEach(function(x){
+    var b=document.getElementById(x[0]); if(!b||!b.setAttribute) return;
+    b.setAttribute("aria-selected", x[1]?"true":"false"); b.tabIndex=x[1]?0:-1;
+  });
+}
+/* attraversata la soglia computer/telefono con il piano aperto: cambia la veste e si ridisegna senza perdere casella e cursore */
+function schedaModoCambiato(){
+  schedaModoApplica();
+  if(!SC || SC.nascosta) return;
+  var ov=document.getElementById("schedaOv"), a=document.activeElement, sel="", da=null, a2=null;
+  if(ov && a && ov.contains(a)){
+    if(a.classList.contains("pp-in")) sel='.pp-in[data-k="'+a.getAttribute("data-k")+'"]';
+    else if(a.classList.contains("sc-in")) sel='.sc-in[data-i="'+a.getAttribute("data-i")+'"][data-j="'+a.getAttribute("data-j")+'"]';
+    else if(a.classList.contains("pp-riga")) sel=".pp-riga";
+    else if(a.id==="scTa") sel="#scTa";
+    try{ da=a.selectionStart; a2=a.selectionEnd; }catch(e){}
+  }
+  schedaDisegna();
+  if(sel){ var n=ov.querySelector(sel); if(n){ try{ n.focus({preventScroll:true}); if(da!=null) n.setSelectionRange(da,a2); }catch(e){} } }
 }
 function schedaApri(){
   var C=window.__cloud, id=C&&C.currentId&&C.currentId(), u=C&&C.user&&C.user();
   if(!u||!id) return;
-  if(SC && SC.id===id && SC.aperto) return;
+  if(SC && SC.id===id && SC.aperto){ if(SC.nascosta) schedaRiprendi(); return; }
+  if(SC) schedaAbbandona();
+  var messa=SC_SOSPESE[id]; delete SC_SOSPESE[id];
+  if(messa && messa.uid===u.id){
+    SC=messa; SC.aperto=true; SC.nascosta=true;
+    SC.timer=setInterval(function(){ schedaCammina(messa); }, 60000);
+    schedaRiprendi(); return;
+  }
   var titolo=""; try{ titolo=(document.getElementById("titolo")||{}).value||""; }catch(e){}
   SC={id:id, uid:u.id, titolo:titolo, tok:Date.now()+Math.random(), aperto:true, carico:true, sezioni:[], rev:null, vista:"lista", sel:"", aperte:{info:true}, offline:false, daCopia:null,
       bozza:"", base:0, tab:"testo", salvando:false, msg:null, conflitto:null, cron:null, cronCarico:false, chiedi:null, nomiClient:null, ritorno:null};
   try{ SC.ritorno=document.activeElement; }catch(e){}
   schedaBozzaCarica(SC);
-  var mio=SC; mio.timer=setInterval(function(){ if(SC===mio && mio.vista==="lista" && !mio.ed && !mio.salvando && !mio.foglio) schedaDisegna(); }, 60000);   /* la riga «adesso» cammina */
+  var mio=SC; mio.timer=setInterval(function(){ schedaCammina(mio); }, 60000);   /* la riga «adesso» cammina */
   schedaDisegna();
   var ov=document.getElementById("schedaOv"); if(ov){ ov.hidden=false; document.body.classList.add("sc-aperta"); }
+  schedaModoApplica();
   schedaLeggi(function(){ var x=document.getElementById("scTit"); if(x) try{ x.focus(); }catch(e){} });   /* il focus va al titolo, non alla X (niente anello blu) */
+}
+function schedaCammina(mio){ if(SC===mio && !mio.nascosta && mio.vista==="lista" && !mio.ed && !mio.salvando && !mio.foglio) schedaDisegna(); }
+function schedaRiprendi(){
+  if(!SC) return;
+  SC.nascosta=false; try{ SC.ritorno=document.activeElement; }catch(e){}
+  var ov=document.getElementById("schedaOv"); if(ov){ ov.hidden=false; document.body.classList.add("sc-aperta"); }
+  schedaModoApplica(); schedaDisegna();
+  if(!SC.salvando) schedaLeggi();
 }
 function schedaChiudi(forza){
   if(!SC) return;
-  if(!forza && (SC.vista==="modifica" && SC.bozza!==schedaTestoSez(SC.sel) || schedaVoceSporca())){ SC.chiedi="scarta-chiudi"; schedaDisegna(); return; }
+  if(schedaPieno()){   /* «Palco»: il piano si mette da parte, con ciò che si stava scrivendo. Non salva e non tocca il palco */
+    SC.nascosta=true; schedaTastiera(); var rr=SC.ritorno; schedaNascondi();
+    try{ var t=document.getElementById("pdpTabPalco"); if(t && t.getClientRects().length) t.focus(); else if(rr&&rr.focus) rr.focus(); }catch(e){}
+    return;
+  }
+  if(!forza && schedaDaSalvare()){ SC.chiedi="scarta-chiudi"; schedaDisegna(); return; }
   clearInterval(SC.timer);
-  var r=SC.ritorno; SC.aperto=false; SC=null; schedaTastiera();
-  var ov=document.getElementById("schedaOv"); if(ov) ov.hidden=true;
-  document.body.classList.remove("sc-aperta");
+  var r=SC.ritorno; SC.aperto=false; SC=null; schedaTastiera(); schedaNascondi();
   try{ if(r&&r.focus) r.focus(); }catch(e){}
 }
 function schedaTestoSez(s){ var z=(SC&&SC.sezioni||[]).filter(function(x){ return x.sezione===s; })[0]; return z?String(z.testo||""):""; }
@@ -45780,6 +45863,8 @@ function schedaDisegna(){
   var ov=document.getElementById("schedaOv"); if(!ov||!SC) return;
   var s=SC, sola=schedaSola(), h="", testa="", corpo="", piede="";
   var bodyEl=ov.querySelector(".sc-body"), scroll0=bodyEl?bodyEl.scrollTop:0, chiave=s.vista+"|"+s.sel+"|"+(s.tutte?1:0)+"|"+(s.foglio?s.foglio.tipo:"");
+  var pieno=schedaPieno(), colonne=pieno && s.vista==="lista" && !s.tutte && !s.foglio && !(s.carico && !s.sezioni.length);
+  if(ov.classList && ov.classList.toggle) ov.classList.toggle("sc-colonne", colonne);
   var focusTxt=(document.activeElement && document.activeElement.id==="scTa");
   if(s.foglio){ var fu=ov.querySelector(".pp-fuori"); if(fu) s.foglio.apertoFuori=fu.open; }   /* L3b: il dettaglio delle voci escluse resta com'era */
   var dentro=false; try{ dentro=!!ov.contains(document.activeElement); }catch(e){}
@@ -45791,6 +45876,7 @@ function schedaDisegna(){
   } else {
     testa=schedaBtn("indietro",uiT("scheda.indietro"),"sc-ghost")+'<div class="sc-t"><b id="scTit" tabindex="-1">'+esc(uiT("scheda.cronologia"))+'</b><span class="sc-sub">'+esc(nome(s.sel))+'</span></div>';
   }
+  if(colonne) testa=schedaTestaPiena(s);
   if(s.vista==="lista" && s.foglio){   /* L3b: testata dell'anteprima di un foglio */
     testa=schedaBtn("fg-chiudi",uiT("scheda.indietro"),"sc-ghost")+'<div class="sc-t"><b id="scTit" tabindex="-1">'+esc(fogliTitoliUi()[s.foglio.tipo])+'</b><span class="sc-sub">'+esc(uiT("foglio.anteprima"))+'</span></div>';
   }
@@ -45804,7 +45890,11 @@ function schedaDisegna(){
   else if(s.vista==="lista"){
     if(!s.tutte) schedaVoceRitrova();
     if(s.foglio) corpo+=fogliAnteprimaHtml(foglioAttuale(s.foglio.tipo, fogliSchedaMappa(s), s.foglio.tel), s.foglio);   /* PDP L3b: cosa entra nel foglio e cosa resta fuori */
-    else if(!s.tutte) corpo+=pianoHtml(s, sola, {oggi:schedaOggi(), evDate:(typeof state!=="undefined"&&state)?state.evDate:"", ora:schedaAdesso(), scena:schedaScena(s)})+fogliBloccoHtml();   /* PDP L1: il piano al posto dell'elenco · L3a: i materiali dal palco */
+    else if(!s.tutte){   /* PDP L1: il piano al posto dell'elenco · L3a: i materiali dal palco */
+      var opz={oggi:schedaOggi(), evDate:(typeof state!=="undefined"&&state)?state.evDate:"", ora:schedaAdesso(), scena:schedaScena(s)};
+      if(colonne){ opz.colonne=true; opz.fogli=fogliBloccoHtml(); corpo+=pianoHtml(s, sola, opz); }
+      else corpo+=pianoHtml(s, sola, opz)+fogliBloccoHtml();
+    }
     else corpo+='<button type="button" class="pp-lnk-b" data-sc="pp-piano">'+esc(uiT("scheda.piano.torna"))+'</button>'+s.sezioni.map(function(z){
       var aperta=!!s.aperte[z.sezione], vuota=schedaVuota(z.testo), nz=vuota?0:schedaConta(z.testo), nm=nome(z.sezione);
       var tag=vuota?'<i class="sc-tag">'+esc(uiT("scheda.vuota"))+'</i>':(nz?'<i class="sc-tag sc-tag-dc">'+esc(uiT("scheda.daChiarire",{n:nz}))+'</i>':'');
@@ -45841,6 +45931,17 @@ function schedaDisegna(){
   /* il ridisegno non lascia il fuoco sul body (Esc continuerebbe a non chiudere): va alla voce aperta o al titolo, mai a una casella */
   try{ if(s.vista==="lista" && (dentro||s.ed) && !ov.contains(document.activeElement)){ var f=ov.querySelector(".pp-ed")||document.getElementById("scTit"); if(f) f.focus({preventScroll:true}); } }catch(e){}
   schedaPiede();
+}
+/* testata a tutta larghezza: titolo del progetto, data, luogo (solo ciò che c'è), quanto manca e cosa resta da chiarire */
+function schedaTestaPiena(s){
+  var st=(typeof state!=="undefined"&&state)?state:{}, m=pianoModello(s.sezioni, {oggi:schedaOggi(), evDate:st.evDate||""});
+  var info=(s.sezioni||[]).filter(function(z){ return z.sezione==="info"; })[0];
+  var iso=pianoData(info?info.testo:"", st.evDate), parti=[];
+  if(iso){ try{ var g=new Date(iso+"T12:00:00").toLocaleDateString(document.documentElement.lang||"it",{weekday:"long",day:"2-digit",month:"2-digit",year:"numeric"}); parti.push(g.charAt(0).toUpperCase()+g.slice(1)); }catch(e){} }
+  var C=window.__cloud; try{ if(C.currentId()===s.id && st.luogo) parti.push(String(st.luogo)); }catch(e){}
+  if(m.giorni!==null) parti.push(m.giorni===0?uiT("scheda.piano.oggi"):m.giorni===1?uiT("scheda.piano.domani"):uiT("scheda.piano.traGiorni",{n:m.giorni}));
+  var stato=m.chiudere.length?'<span class="pp-f dc">'+esc(uiT("scheda.piano.daChiarireN",{n:m.chiudere.length}))+'</span>':(m.tuttoChiaro?'<span class="pp-f ok">'+esc(uiT("scheda.piano.tuttoChiaro"))+'</span>':"");
+  return '<div class="sc-t"><b id="scTit" tabindex="-1">'+esc(s.titolo||uiT("scheda.titolo"))+'</b><span class="sc-sub">'+esc(parti.length?parti.join(" · "):uiT("scheda.titolo"))+'</span></div>'+stato;
 }
 /* ciò che il palco aperto richiede (PDP 3a): solo se il pannello è di QUESTO progetto. Con più scene si dice quale. */
 function schedaScena(s){
@@ -45940,7 +46041,7 @@ function schedaGuscio(){
     SC.foglio.tel=x.value===""?null:+x.value; SC.foglio.msg=null; schedaDisegna();
   });
   ov.addEventListener("click", function(e){
-    if(e.target===ov){ schedaChiudi(false); return; }
+    if(e.target===ov && !schedaPieno()){ schedaChiudi(false); return; }
     var b=e.target.closest&&e.target.closest("[data-sc]"); if(!b||!SC) return;
     var a=b.getAttribute("data-sc"), sez=b.getAttribute("data-s")||"";
     if(schedaPianoClic(a, b)) return;
@@ -45993,6 +46094,11 @@ function schedaGuscio(){
     var c=ov.querySelector(".sc-cnt"); if(c) c.textContent=SC.bozza.length+" / "+SCHEDA_MAX;
   });
   window.addEventListener("online", function(){ if(SC && SC.offline) schedaLeggi(); });
+  try{ var mq=window.matchMedia("(min-width:881px)"); if(mq.addEventListener) mq.addEventListener("change", schedaModoCambiato); else if(mq.addListener) mq.addListener(schedaModoCambiato); }catch(e){}
+  window.addEventListener("resize", function(){ if(SC && !SC.nascosta) schedaModoApplica(); });
+  /* dalla barra in alto si cambiano data, luogo, scena: la vista intera lo mostra subito */
+  var testata=document.querySelector("header");
+  if(testata && testata.addEventListener) ["click","change"].forEach(function(t){ testata.addEventListener(t, function(){ setTimeout(function(){ if(SC && schedaPienoAttivo()) schedaCammina(SC); }, 60); }); });
   if(window.visualViewport && window.visualViewport.addEventListener){ window.visualViewport.addEventListener("resize", schedaTastiera); window.visualViewport.addEventListener("scroll", schedaTastiera); }
   ov.addEventListener("keydown", function(e){
     if(schedaPianoTasto(e)) return;
@@ -46003,7 +46109,16 @@ function schedaGuscio(){
 }
 function schedaIniziaUi(){
   schedaGuscio();
-  ["bScheda","mScheda"].forEach(function(id){ var b=document.getElementById(id); if(b&&!b.__sc){ b.__sc=1; b.addEventListener("click", schedaApri); } });
+  ["bScheda","mScheda","pdpTabProd"].forEach(function(id){ var b=document.getElementById(id); if(b&&!b.__sc){ b.__sc=1; b.addEventListener("click", schedaApri); } });
+  var tp=document.getElementById("pdpTabPalco"); if(tp&&!tp.__sc){ tp.__sc=1; tp.addEventListener("click", function(e){ if(schedaPienoAttivo()) schedaChiudi(false); if(e && e.detail>0) tp.blur(); }); }   /* col mouse il fuoco non resta sulla scheda: le frecce devono spostare l'elemento */
+  var tl=document.getElementById("pdpTabs");
+  if(tl&&!tl.__sc){ tl.__sc=1; tl.addEventListener("keydown", function(e){
+    if(e.key!=="ArrowLeft" && e.key!=="ArrowRight" && e.key!=="Home" && e.key!=="End") return;
+    e.preventDefault(); e.stopPropagation();   /* le frecce sulle schede non spostano l'elemento sul palco */
+    var prod=e.key==="ArrowRight" || e.key==="End";
+    if(prod) schedaApri(); else if(schedaPienoAttivo()) schedaChiudi(false);
+    var b=document.getElementById(prod?"pdpTabProd":"pdpTabPalco"); if(b) b.focus();
+  }); }
   schedaPastigliaAggiorna();
 }
 schedaIniziaUi();   /* il DOM c'è (script differito): guscio del pannello e pastiglie */
@@ -58217,7 +58332,7 @@ function maybeAskStageSize(explicit){
       function fine(){
         if(fatto) return; fatto=true;
         closeModal();
-        try{ schedaChiudi(true); }catch(e){}   /* uscita: il pannello non resta aperto */
+        try{ schedaDimentica(); }catch(e){}   /* uscita: il pannello non resta aperto */
         try{ var ct=document.getElementById("cloudToast"); if(ct) ct.hidden=true; }catch(e){}   /* «Salvo le ultime modifiche online…» non vale più */
         pulisciDatiAccount();
         mostraInvitoAccesso("uscita");

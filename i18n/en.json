@@ -989,6 +989,8 @@
   "foglio.scaricato_other": "PDF downloaded, {n} pages",
   "scheda.pastiglia": "Production",
   "scheda.pastigliaTitolo": "Production plan: info, times, crew, logistics, meals, setlist, personal mixers, notes",
+  "scheda.viste": "View",
+  "scheda.vistaPalco": "Stage",
   "scheda.titolo": "Production plan",
   "scheda.chiudi": "Close",
   "scheda.carico": "Loading the plan…",

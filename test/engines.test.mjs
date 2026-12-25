@@ -54329,6 +54329,60 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     return { chiamate, mem, db, fine() { A.SC = null; A.__cloud = vecchi.cloud; A.localStorage = vecchi.ls; A.__projLocked = vecchi.locked; A.SCHEDA_SCRIVIBILE_SE_BLOCCATO = vecchi.regola; A.SC = vecchi.SC; } };
   }
   const salvaCalls = (b) => b.chiamate.filter((c) => c[0] === "scheda_aggiorna");
+
+  /* PDP a tutta larghezza (26/12/2026) */
+  const largo = (on) => { const v = A.matchMedia; A.matchMedia = (q) => ({ matches: q === "(min-width:881px)" ? on : false, addEventListener() {}, addListener() {} }); return () => { A.matchMedia = v; }; };
+  const sporca = () => { A.schedaVoceApri("pasti", "pasti", 0); A.schedaVoceCampo("testo", "cena alle 19"); ok(A.schedaVoceSporca(), "voce sporca"); };
+  const conPasti = () => { const b = bancoScheda(); b.db.sezioni.push({ sezione: "pasti", versione: 1, testo: "Cena: offre il locale" }); return b; };
+  t("PDP largo · «Palco» non distrugge il piano: la voce che si sta scrivendo resta, senza domanda; «Produzione» la riprende", () => {
+    const fine = largo(true), b = conPasti(); try {
+      A.schedaApri(); const s = A.SC; sporca();
+      A.schedaChiudi(false); ok(A.SC === s && A.SC.nascosta === true, "nascosta, non distrutta"); eq(A.SC.chiedi, null, "niente domanda"); eq(A.schedaPienoAttivo(), false);
+      A.schedaApri(); ok(A.SC === s && !A.SC.nascosta); eq(A.SC.ed.campi.testo, "cena alle 19"); eq(A.schedaPienoAttivo(), true);
+      eq(salvaCalls(b).length, 0, "il passaggio non salva");
+    } finally { b.fine(); fine(); }
+  });
+  t("PDP largo · sul telefono chiudere si comporta come prima: voce sporca → chiede; poi distrugge", () => {
+    const fine = largo(false), b = conPasti(); try {
+      A.schedaApri(); sporca();
+      A.schedaChiudi(false); eq(A.SC.chiedi, "scarta-chiudi"); A.schedaChiudi(true); eq(A.SC, null); eq(A.schedaPienoAttivo(), false);
+    } finally { b.fine(); fine(); }
+  });
+  t("PDP largo · cambio progetto e uscita: la voce sospesa si ritrova sul suo progetto, mai su un altro; uscendo si dimentica", () => {
+    const fine = largo(true), b = conPasti(); try {
+      A.schedaApri(); const s = A.SC; sporca(); A.schedaChiudi(false);
+      A.__cloud.currentId = () => "22222222-2222-2222-2222-222222222222"; A.schedaPastigliaAggiorna(); eq(A.SC, null, "il piano dell'altro progetto non resta in vista");
+      A.__cloud.currentId = () => ID; A.schedaPastigliaAggiorna(); A.schedaApri(); ok(A.SC === s, "tornando si ritrova"); eq(A.SC.ed.campi.testo, "cena alle 19");
+      A.schedaChiudi(false); A.schedaDimentica(); eq(A.SC, null); A.schedaApri(); ok(A.SC !== s, "dopo l'uscita niente resta in memoria");
+    } finally { A.schedaDimentica(); b.fine(); fine(); }
+  });
+  t("PDP largo · in Produzione i tasti del palco sono fermi; salva, stampa e nuovo restano", () => {
+    const fine = largo(true), b = conPasti(); try {
+      A.schedaApri();
+      const k = (key, mod) => A.schedaFermaIlPalco({ key, metaKey: !!mod, ctrlKey: false });
+      for (const key of ["Delete", "Backspace", "ArrowLeft", "ArrowUp", "r", "d", "a", " ", "Enter", "Escape", "[", "}"]) eq(k(key), true, key);
+      for (const key of ["c", "v", "x", "z", "y", "d"]) eq(k(key, true), true, "cmd " + key);
+      for (const key of ["s", "p", "n"]) eq(k(key, true), false, "cmd " + key);
+      A.schedaChiudi(false); eq(k("Delete"), false, "sul palco tutto torna");
+      ok(/if\(schedaFermaIlPalco\(e\)\)\{ if\(e\.key==="Backspace"[^\n]*e\.preventDefault\(\); return; \}/.test(appjs), "il gestore dei tasti del palco chiede prima di agire, e ⌫ non torna indietro");
+    } finally { A.schedaDimentica(); b.fine(); fine(); }
+  });
+  t("PDP largo · colonne: ogni blocco una sola volta, nessuna colonna vuota, l'ordine del giorno del concerto, sul telefono tutto come prima", () => {
+    const CONV = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 18:00 | Prova | | | da chiarire |\n| 21:00 | Concerto | | | |", LOG = "Scarico: retro\nCamerini: da chiarire\nReferente: Ada\nTeatro: via Roma 1";
+    const sez = [["convocazioni", CONV], ["logistica", LOG], ["pasti", "Cena: offre il locale"]].map(([sezione, testo]) => ({ sezione, testo }));
+    const s = { sezioni: sez }, o = { oggi: "2026-12-20", colonne: true, fogli: '<div class="pp-bl pp-fg">FOGLI</div>' };
+    const col = (h) => (h.match(/<div class="pp-col">[\s\S]*?(?=<div class="pp-col">|<div class="pp-piede">)/g) || []);
+    const titoli = (c) => [...c.matchAll(/<div class="pp-h">([^<]*)/g)].map((m) => m[1]);
+    const h = A.pianoHtml(s, false, o), c = col(h);
+    eq(c.length, 3); eq(titoli(c[0]), ["Da chiudere"]); eq(titoli(c[1]), ["Giornata", "Pasti", "Contatti"]); ok(c[2].includes("Luogo") && c[2].includes("FOGLI"));
+    ok(!/pp-stato/.test(h), "lo stato sta in testata");
+    ok(!/pp-col/.test(A.pianoHtml(s, false, { oggi: "2026-12-20" })), "stretto: nessuna colonna");
+    const chiaro = A.pianoHtml({ sezioni: [{ sezione: "pasti", testo: "Cena: offre il locale" }] }, false, o);
+    ok(col(chiaro).every((x) => /pp-bl/.test(x)), "nessuna colonna vuota"); eq(col(chiaro).length, 2);
+    const oggi = col(A.pianoHtml(s, false, Object.assign({}, o, { oggi: "2026-12-27", evDate: "2026-12-27", ora: "10:00" })));
+    eq(titoli(oggi[0]), ["Giornata"]); eq(titoli(oggi[1]), ["Contatti", "Da chiudere"]);
+    const vuota = col(A.pianoHtml({ sezioni: [] }, false, o)); eq(vuota.length, 2); ok(/pp-inv/.test(vuota[0]) && /FOGLI/.test(vuota[1]));
+  });
   t("S3 pannello · apre, legge le sezioni in ordine e tiene la copia fuori rete", () => {
     const b = bancoScheda(); try {
       A.schedaApri();
@@ -54822,7 +54876,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
     const b = conPiano(); try {
       A.schedaApri(); A.__cloud.user = () => null; A.schedaRigaInput("x: y"); ok(!b.mem["stageplot_v1_pianoriga_" + ID]);
     } finally { b.fine(); }
-    ok(/schedaChiudi\(true\)[^\n]*uscita/.test(leggiTemplate()), "all'uscita il pannello si chiude");
+    ok(/schedaDimentica\(\)[^\n]*uscita/.test(leggiTemplate()), "all'uscita il pannello si chiude e si dimentica");
   });
   t("PDP2 · il giorno del concerto: prima la giornata con «adesso», subito sotto i contatti", () => {
     const sez = [{ sezione: "convocazioni", testo: TESTA + "\n| 14:00 | Arrivo | | | |\n| 18:00 | Prova | | | da chiarire |\n| 21:00 | Concerto | | | |" }, { sezione: "logistica", testo: "Referente: Ada\nScarico: retro" }];
