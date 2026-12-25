@@ -5544,6 +5544,7 @@ function _docEnStereo(s){
 var _docEnNome=function(x){ var e=docEnEtichetta(x); return e==null ? x : e; };
 var DOC_EN_REGOLE=[[/^Sorgente senza destinazione: (.+) \(ingressi palco esauriti\)(?: — (?:aggiungi una stage box vicino alla regia e marcala come «lato mixer», poi collegali lì a mano\.|collegali a mano alla stage box del mixer \((\w+)\)\.))?$/,
     function(all, n, b){ return "Source with no destination: "+_docEnNome(n)+" (stage inputs used up)"+(/ — aggiungi/.test(all) ? " — add a stage box near FOH, mark it as “mixer side”, then patch them there by hand." : (b ? " — patch them by hand to the mixer stage box ("+b+")." : "")); }],
+  [/^(\d+) (poltrona|poltrone)$/, function(all, n){ return n+(+n===1 ? " armchair" : " armchairs"); }],
   [/^evento (.+)$/, "show $1"], [/^(\d+) da (\d.*)$/, "$1 at $2"], [/^(\d+) pedana (\d[^·:()]*)$/, "$1 riser $2"], [/^(\d+) pedane (\d.*)$/, "$1 risers $2"], [/^pedana (\d.*)$/, "riser $1"],
   /* pedana ad arco (20/11/2026): corda × freccia (+ spessore della fascia), mai la misura di un rettangolo */
   [/^(\d+)× pedana (\d[^·:()]*)$/, "$1× riser $2"],   /* una pedana rettangolare accanto a un arco: il rider non ha più l'intera frase a dizionario */
@@ -5580,6 +5581,12 @@ function _docEnTradBase(s){
   /* frase per frase (i paragrafi del rider e della corrente si compongono di frasi fisse) */
   var frasi=core.replace(/([.!?])\s+(?=[A-ZÀ-Ý«“(•])/g, "$1\u0001").split("\u0001");   /* niente lookbehind: i Safari vecchi non lo leggono e salterebbe tutto app.js */
   if(frasi.length>1){ var cf=false, tf=frasi.map(function(x){ var y=_docEnTrad(x); if(y!==x) cf=true; return y; }); if(cf) return lead+tf.join(" ")+trail; }
+  /* voci separate da « · » (cartiglio: «1 pedana 2×1 h40 · moduli 2×1: 1»): ogni voce intera prima dello spezzettamento fine, che dividerebbe «moduli 2×1: 1» sui due punti */
+  if(core.indexOf(" · ")>0){
+    var vv=core.split(/(\s+·\s+)/), cv=false;
+    vv=vv.map(function(x, i){ if(i%2===1) return x; var y=_docEnTrad(x); if(y!==x) cv=true; return y; });
+    if(cv) return lead+vv.join("")+trail;
+  }
   /* a pezzi */
   var parti=core.split(DOC_SEP); if(parti.length<2) return s;
   var cambiato=false;
@@ -26548,7 +26555,7 @@ function renderProps(){
         var pcv=document.getElementById("pRigCavi"); if(pcv){ var pt2=sosp2 ? luciPesoCaviTesto(it) : ""; pcv.textContent=pt2; pcv.style.display=pt2 ? "block" : "none"; } }
     } }
   var mirb=document.getElementById("pMirror");   /* Specchia: azione, accanto a Duplica ed Elimina */
-  if(mirb){ var canM=canMirror(it); mirb.style.display=canM?"":"none";
+  if(mirb){ var canM=canMirror(it) && itemEditable(it); mirb.style.display=canM?"":"none";
     mirb.className="btn"+(canM&&it.mir?" primary":""); mirb.setAttribute("aria-pressed", (canM&&it.mir)?"true":"false"); }
   var isDbl2 = it.doppia===true || !!DOUBLE_TYPES[it.type];
   document.getElementById("pLabel2Wrap").style.display = isDbl2 ? "block" : "none";
@@ -28173,7 +28180,7 @@ function canMirror(it){ return !!(it && !NO_MIRROR[it.type]); }
 function mirrorSel(){ primaDiAgire();
   var sel1=selItems();
   if(!sel1.length) return;
-  var its=sel1.filter(canMirror), movable=sel1.filter(itemEditable);
+  var its=sel1.filter(canMirror).filter(itemEditable), movable=sel1.filter(itemEditable);   /* col lucchetto chiuso l'elemento resta com'è, come per Ruota */
   if(sel1.length>1 && movable.length>1){
     var cx=selBBoxCenter(movable)[0];
     movable.forEach(function(it){
@@ -34206,7 +34213,7 @@ function layoutStrings(counts, out){
             ["vle","Viole","violapost","Viola"],["vc","Violoncelli","violoncello","Violoncello"]];
   var sizes=secs.map(function(s){ return counts[s[0]]||0; });
   var total=sizes.reduce(function(a,b){ return a+b; },0);
-  if(!total) return STR_R0;
+  if(!total && !(counts.cb||0)) return STR_R0;   /* solo contrabbassi: si disegnano lo stesso (prima si perdevano senza avviso) */
   var rows = total<=8 ? 1 : (total<=20 ? 2 : 3);
   /* ripartizione di ogni sezione sulle file (file davanti ≥ dietro) */
   var split=sizes.map(function(n){
@@ -34237,7 +34244,7 @@ function layoutStrings(counts, out){
     }
     /* Contrabbassi: arco corto dietro/destra dei violoncelli */
     if(nb){
-      var Rb=STR_R0+DR*rows, a0=(m0-1)/2*P*0.55;
+      var Rb=STR_R0+DR*rows, a0=m0 ? (m0-1)/2*P*0.55 : -(nb-1)/2*P;   /* senza altri archi i contrabbassi si centrano sul podio */
       for(var jb=0;jb<nb;jb++){
         var ab=a0+jb*P, xb=Rb*Math.sin(ab), yb=-Rb*Math.cos(ab);
         res.push({type:"contrabbasso", x:Math.round(xb), y:Math.round(yb),
@@ -37670,9 +37677,10 @@ function sedieDi(it){
   if(STOOL_POSTAZ[ty]!=null) return 0;   /* il contrabbasso sta su uno sgabello: lo conta sgabelliDi */
   return (isPost && (it.doppia===true || DOUBLE_TYPES[ty])) ? 2 : 1;
 }
-function countAccessori(){
-  var sedie=0, sgabelli=0, hearbacks=0, poltrone=poltroneDi(state.items), L=leggiiConteggio(state.items);
-  state.items.forEach(function(it){
+function countAccessori(items){
+  var lista=items||state.items;   /* parametro facoltativo: senza, lo stato corrente (come prima) */
+  var sedie=0, sgabelli=0, hearbacks=0, poltrone=poltroneDi(lista), L=leggiiConteggio(lista);
+  lista.forEach(function(it){
     var t=TYPES[it.type]; if(!t) return;
     sedie+=sedieDi(it);
     // leggii: contati fuori dal giro, con leggiiConteggio() (la stessa regola del cartiglio)
@@ -42484,7 +42492,7 @@ function conteggiEsatti(items){
   var it=items||state.items||[], out={musicisti:0, sedie:0, leggii:0, pedane:0, gr:[]};
   if(!it.length) return out;
   try{ out.musicisti=musicistiFamiglie(it).tot; }catch(_e){}
-  var c=countAccessori(); out.sedie=c.sedie; out.leggii=c.leggii;
+  var c=countAccessori(it); out.sedie=c.sedie; out.leggii=c.leggii;
   try{ out.gr=pedaneLegenda(it); }catch(_e){}
   out.pedane=out.gr.reduce(function(a,g){ return a+g.n; }, 0);
   return out;
