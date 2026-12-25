@@ -56675,5 +56675,16 @@ t("zona sopra la pedana: una zona libera non ha doppioni; lo stesso sul palco a 
   ok(/layItems">'\+items\+'<\/g>'\+\s*mzSopra/.test(appjs), "a schermo sta subito dopo gli elementi");
 });
 
+t("margine su misura, velocità: scrivere titolo, luogo, data o «firmato da» non rifà la misura; spostare un elemento sì", () => {
+  reset(); A.applyStageSize(8, 6, false); const it = A.addItem("wedge", { x: 400, y: 300 });
+  const prima = A.esceChiave();
+  Object.assign(A.state, { titolo: "Concerto di prova", luogo: "Teatro di prova", evDate: "2026-12-24", approval: { by: "Anna", at: "" } });
+  eq(A.esceChiave(), prima, "i testi del cartiglio non toccano il disegno");
+  it.x += 10;
+  ok(A.esceChiave() !== prima, "il disegno cambia: si rimisura");
+  delete A.state.titolo; delete A.state.luogo; delete A.state.evDate;
+  ok(/function riquadroSuMisura[\s\S]{0,600}venueInStampa\(\) \|\| esceRicordato\(T, k\)/.test(appjs), "con la planimetria non si converte il progetto in testo");
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
