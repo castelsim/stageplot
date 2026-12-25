@@ -623,7 +623,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
       risposte: z.object({
         ascolti: z.enum(["nessuno", "mixer_per_postazione"]).optional().describe("how the players listen on stage: none, or one personal mixer for each stand"),
         microfoni: z.enum(["nessuno", "dpa_concertino", "uno_per_esecutore"]).optional().describe("microphones on the strings; default dpa_concertino (orchestra and archi) or uno_per_esecutore (quartet)"),
-        pedane: z.enum(["nessuna", "auto"]).optional().describe("auto (default) = a low riser under the percussion line; nessuna = none"),
+        pedane: z.enum(["nessuna", "auto"]).optional().describe("auto (default) = tiered risers for winds and brass, percussion on their right-hand end (no winds: one low riser under percussion); nessuna = none"),
         palco: z.enum(["adatta"]).optional().describe("adatta = the user accepts the enlarged stage returned in palco_usato when the stage asked for is too small"),
       }).optional().describe("the user's answers to the open questions of a previous call"),
     }),

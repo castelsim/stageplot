@@ -985,7 +985,7 @@
         ]
        },
        "pedane": {
-        "description": "auto (default) = a low riser under the percussion line; nessuna = none",
+        "description": "auto (default) = tiered risers for winds and brass, percussion on their right-hand end (no winds: one low riser under percussion); nessuna = none",
         "type": "string",
         "enum": [
          "nessuna",
