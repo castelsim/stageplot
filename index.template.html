@@ -634,7 +634,6 @@
     <div id="scRows"></div>
     <p class="sc-vuota" id="scVuota">Nessun brano ancora. Aggiungi il primo qui sotto: titolo e durata (per esempio <b>3:45</b>) bastano.</p>
     <div class="sc-add">
-      <button type="button" class="btn primary" id="scAddBrano">+ Brano</button>
       <button type="button" class="btn" data-sc-add="intro">Intro</button>
       <button type="button" class="btn" data-sc-add="pausa">Pausa</button>
       <button type="button" class="btn" data-sc-add="bis">Bis</button>
@@ -644,6 +643,7 @@
     <div class="sc-fine">
       <button class="btn primary" id="bScalettaDone" type="button">Fatto</button>
       <button class="btn" id="bScalettaPdf" type="button" title="Scarica o condividi la sola scaletta in PDF">PDF</button>
+      <button type="button" class="btn" id="scAddBrano">+ Brano</button>
     </div>
   </div>
   <!-- CAMBI DI PALCO (Versioni L3, 25/11/2026): chi esce, entra o si sposta rispetto al palco base. Pannello come «Scaletta»: dalle Liste, dal menu del telefono, dalla ricerca. Le righe le scrive renderCambi(). -->
@@ -33969,7 +33969,7 @@ function renderStagePanel(){
   var list=document.getElementById("blkList"); list.innerHTML="";
   b.forEach(function(r,i){
     var btn=document.createElement("button"); btn.type="button";
-    btn.className="blkchip"+(selBlock===i?" sel":""); btn.textContent = i===0 ? "Palco base" : "Blocco "+i;
+    btn.className="blkchip"+(selBlock===i?" sel":""); btn.textContent = i===0 ? uiT("palco.base") : uiT("palco.blocco",{n:i});
     btn.addEventListener("click", function(){ selBlock=i; renderStagePanel(); render(); });
     list.appendChild(btn);
   });
@@ -33988,7 +33988,7 @@ function renderStagePanel(){
   if(selBlock==null || !b[selBlock]){ bp.hidden=true; renderVenuePanel(); return; }
   bp.hidden=false;
   var r=b[selBlock];
-  document.getElementById("blkTitle").textContent = (selBlock===0 ? "Palco base" : "Blocco "+selBlock)+(r.shape==="semi"?" (semicerchio)":(hasPts(r)?" (deformato)":""));
+  document.getElementById("blkTitle").textContent = (selBlock===0 ? uiT("palco.base") : uiT("palco.blocco",{n:selBlock}))+(r.shape==="semi"?" (semicerchio)":(hasPts(r)?" (deformato)":""));
   document.getElementById("bDelBlock").style.display = b.length>1 ? "" : "none";   /* serve almeno un blocco */
   document.getElementById("bResetBlock").style.display = hasPts(r) ? "" : "none";   /* visibile solo se il blocco è un quadrilatero deformato */
   docCampoEtichette();   /* in piedi (17/11/2026) */

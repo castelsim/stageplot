@@ -818,6 +818,8 @@
   "scheda.daChiarire": "to clarify: {n}",
   "scheda.righe": "Rows",
   "scheda.riga": "Row {n}",
+  "palco.base": "Base stage",
+  "palco.blocco": "Block {n}",
   "scheda.aggRiga": "+ row",
   "scheda.su": "Move up",
   "scheda.giu": "Move down",
