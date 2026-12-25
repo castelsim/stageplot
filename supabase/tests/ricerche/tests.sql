@@ -71,3 +71,67 @@ begin
   assert jsonb_array_length(r -> 'risultati') = 2 and not exists (select 1 from jsonb_array_elements(r -> 'risultati') x where x ->> 'id' in (P3::text, P4::text)), 'solo il proprietario, mai il Cestino: ' || r::text;
   assert r #>> '{risultati,0,estratto}' like '%zibaldone%', 'estratto: ' || r::text;
 end $t$;
+
+-- ── rilettura Opus (25/12/2026): ripiego ordinato per parole trovate e senza parole vuote; titolo + nome di sezione; numeri «7a»; riservatezza del ripiego; tempo
+do $t$
+declare a uuid := '00000000-0000-0000-0000-00000000000a'; b uuid := '00000000-0000-0000-0000-00000000000b';
+  P1 uuid := '10000000-0000-0000-0000-000000000001'; P3 uuid := '10000000-0000-0000-0000-000000000003'; P4 uuid := '10000000-0000-0000-0000-000000000004';
+  r jsonb; i integer; id uuid; t0 timestamptz; ms numeric; tab text;
+begin
+  -- telefono finto dentro la sezione dei mixerini di P1; il Cestino e l'altro account contengono la parola cercata
+  update public.stageplot_scheda_sezioni set testo = replace(testo, 'Piero: canale 1', 'Piero tel 333 1234567 canale 1') where project_id = P1 and sezione = 'mixerini';
+  perform public.sch_assicura(b, P3);
+  update public.stageplot_projects p set deleted_at = null where p.id = P4;   -- la scheda si apre solo fuori dal Cestino: poi ci torna con la sua nota
+  perform public.sch_assicura(a, P4);
+  update public.stageplot_scheda_sezioni set testo = 'vocalist nel cestino' where project_id = P4 and sezione = 'note';
+  update public.stageplot_projects p set deleted_at = now() where p.id = P4;
+  update public.stageplot_scheda_sezioni set testo = 'vocalist altrui' where project_id = P3 and sezione = 'note';
+  -- 12 progetti più recenti con una nota «pasta per tutti»: prima della correzione il ripiego su «per» li metteva davanti per data
+  for i in 1 .. 12 loop
+    id := gen_random_uuid();
+    insert into public.stageplot_projects (id, user_id, title, data) values (id, a, 'Pranzo ' || i, jsonb_build_object('evDate', '2027-03-' || lpad(i::text, 2, '0')));
+    perform public.sch_assicura(a, id);
+    update public.stageplot_scheda_sezioni set testo = 'pasta per tutti' where project_id = id and sezione = 'note';
+  end loop;
+
+  r := public.sch_cerca_per(a, 'vocalist per spie', 10);
+  assert (r ->> 'parziale')::boolean, 'ripiego dichiarato: ' || r::text;
+  assert r #>> '{risultati,0,id}' = P1::text and r #>> '{risultati,0,sezione}' = 'mixerini', '«vocalist per spie»: PRIMA la nota con vocalist, non 10 righe «pasta per tutti»: ' || r::text;
+  assert not exists (select 1 from jsonb_array_elements(r -> 'risultati') x where x ->> 'estratto' like '%pasta per tutti%'), 'le parole vuote («per») non riempiono la risposta: ' || r::text;
+  assert not exists (select 1 from jsonb_array_elements(r -> 'risultati') x where x ->> 'id' in (P3::text, P4::text)), 'il ripiego non mostra il Cestino né un altro account: ' || r::text;
+  assert r::text not like '%1234567%' and r #>> '{risultati,0,estratto}' like '%tel ••• 4567%', 'né telefoni in chiaro (il numero compare oscurato): ' || r::text;
+  assert (select count(*) from public.stageplot_scheda_sezioni where project_id = P4 and testo = 'vocalist nel cestino') = 1 and (select count(*) from public.stageplot_scheda_sezioni where project_id = P3 and testo = 'vocalist altrui') = 1, 'i dati del Cestino e dell''altro account esistono davvero (la prova non è vuota)';
+  r := public.sch_cerca_per(a, 'zibaldone vocalist mixerini', 10);
+  assert (r ->> 'parziale')::boolean and r #>> '{risultati,0,id}' = P1::text and r #>> '{risultati,0,sezione}' = 'mixerini', 'ripiego: prima la sezione con PIÙ parole trovate (due), poi le altre: ' || r::text;
+  r := public.sch_cerca_per(a, 'per tutti', 10);
+  assert jsonb_array_length(r -> 'risultati') = 10 and coalesce((r ->> 'parziale')::boolean, false) = false, 'tutte le parole nella stessa sezione: nessun ripiego: ' || r::text;
+  r := public.sch_cerca_per(a, 'spie tutti', 10);
+  assert jsonb_array_length(r -> 'risultati') = 0, '«tutti» è una parola vuota anche se di 5 lettere: non riempie il ripiego: ' || r::text;
+  r := public.sch_cerca_per(a, 'per della', 10);
+  assert jsonb_array_length(r -> 'risultati') = 0, 'solo parole vuote: nessun ripiego: ' || r::text;
+
+  -- titolo + nome della sezione
+  r := public.sch_cerca_per(a, 'convocazioni alfa', 10);
+  assert jsonb_array_length(r -> 'risultati') = 1 and r #>> '{risultati,0,sezione}' = 'convocazioni' and r #>> '{risultati,0,id}' = P1::text and r -> 'parziale' is null, '«convocazioni <titolo>» = 1 risultato: ' || r::text;
+  r := public.sch_cerca_per(a, 'alfa', 10);
+  assert jsonb_array_length(r -> 'risultati') = 0, 'il titolo da solo non basta: ' || r::text;
+
+  -- numeri di brano scritti in modi diversi
+  tab := E'| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 7a | Primo | x | |\n| 17 | Altro | x | |\n| n.8 | Terzo | x | |\n| #9 | Quarto | x | |\n| 7 bis | Quinto | x | |\n| 70 | Sesto | x | |';
+  assert (public.pe_filtra(tab, 'scaletta', '7', false) ->> 'righe')::int = 2, '«7» = 7a e 7 bis, non 17 né 70: ' || public.pe_filtra(tab, 'scaletta', '7', false)::text;
+  assert (public.pe_filtra(tab, 'scaletta', '8', false) ->> 'righe')::int = 1 and (public.pe_filtra(tab, 'scaletta', '9', false) ->> 'righe')::int = 1, 'n.8 e #9';
+
+  -- tempo: 200 progetti, 6 parole senza esito (corpo + ripiego) sotto 300 ms (il tetto della 0121)
+  for i in 1 .. 200 loop
+    id := gen_random_uuid();
+    insert into public.stageplot_projects (id, user_id, title, data) values (id, a, 'Serata numero ' || i, jsonb_build_object('evDate', '2026-0' || (1 + i % 9) || '-1' || (i % 9)));
+    perform public.sch_assicura(a, id);
+    update public.stageplot_scheda_sezioni set testo = repeat('Riga di testo inventato con parole varie e un numero 0423 123456 in mezzo. ', 6) where project_id = id;
+  end loop;
+  t0 := clock_timestamp();
+  r := public.sch_cerca_per(a, 'qqqqaa wwwwbb eeeecc rrrrdd ttttee yyyyff', 10);
+  ms := extract(epoch from clock_timestamp() - t0) * 1000;
+  assert jsonb_array_length(r -> 'risultati') = 0, 'nessun esito: ' || r::text;
+  assert ms < 300, '6 parole senza esito su 200 progetti: ' || ms::int || ' ms (tetto 300)';
+  raise notice 'TEMPO 6 parole senza esito, 200+ progetti: % ms', ms::int;
+end $t$;
