@@ -3075,19 +3075,42 @@ var DEFS='<defs>'+
    Tutti gli altri SVG (editor, tavola, anteprime) referenziano questi ID — niente più ID duplicati. */
 (function(){ var m=document.getElementById("defs-master"); if(m) m.innerHTML=DEFS; })();
 /* Regione del filtro in unità dell'elemento (±400 cm), non in % del riquadro: col dito (raggio 12 px, ~20 cm a zoom basso) il 15 % del riquadro tagliava il contorno a pezzi (17/12/2026). */
-/* Filtri del contorno della sagoma (vedi itemMarkup): il raggio è in unità del palco e si riallinea ai pixel a ogni zoom (sagomaFiltri). */
+/* Filtri del contorno della sagoma (vedi itemMarkup). CONTORNO ADERENTE (25/12/2026, Simone: «l'area di selezione dell'icona dev'essere aderente
+   ed elegante sia su desktop che mobile»): prima la dilatazione era quella dell'area di tocco (12 px col dito, quadrata: largo e a scalini) e ogni
+   vuoto del disegno faceva un pezzetto di contorno. Il contorno è solo un SEGNO, uguale col dito e col mouse (l'area che si tocca la dà
+   `sagomaDelClic`, non il filtro). Misure in px di schermo:
+     S = alfa del disegno sopra 0,35 (le ombre morbide non contano)
+     D = S dilatato di 2,5 (tiene le parti sottili: aste, gambe, corde)
+     E = D sfocato di 9 e rialzato con soglia 0,48: chiude vuoti e forellini senza allargare i bordi diritti (soglia ~0,5)
+     U = D + E, sfocato di 2: due soglie della stessa sfocatura danno il bordo esterno e quello interno, cioè una linea di ~1,75 px,
+         arrotondata, a ~3 px dal disegno. Soglie ripide in proporzione al DPR: bordo di un pixel fisico, senza alone.
+   Solo sfocature e una piccola dilatazione: in WebKit il costo di feMorphology cresce col raggio, quello della sfocatura no.
+   #sagM (stesso contorno senza E) serve con più di 40 selezionati (classe sag-tanti), dove la chiusura costerebbe e non si vede.
+   sagomaFiltri riallinea le misure a ogni zoom (unità del filtro = cm del palco). */
+var SAG_M={dil:2.5, chiudi:9, soglia:0.48, liscia:2, fuori:0.3085, dentro:0.646};
 (function(){ var m=document.getElementById("defs-master"); if(!m) return;
-  var F=function(id,col,op){ return '<filter id="'+id+'" filterUnits="userSpaceOnUse" x="-400" y="-400" width="800" height="800" color-interpolation-filters="sRGB">'+
-    '<feMorphology in="SourceAlpha" operator="dilate" radius="4" result="A"/><feMorphology in="A" operator="erode" radius="1.5" result="E"/>'+
-    '<feComposite in="A" in2="E" operator="out" result="R"/><feFlood style="flood-color:'+col+'" flood-opacity="'+op+'" result="F"/><feComposite in="F" in2="R" operator="in"/></filter>'; };
-  m.insertAdjacentHTML("beforeend", F("sagC","var(--accent)",1)+F("sagH","#9aa3af",1));
+  var T=function(dentro,fuori,k){ return '<feComponentTransfer in="'+dentro+'" result="'+fuori+'"><feFuncA type="linear" data-k="'+k+'" slope="1" intercept="0"/></feComponentTransfer>'; };
+  var B=function(dentro,fuori,k){ return '<feGaussianBlur in="'+dentro+'" data-k="'+k+'" stdDeviation="1" result="'+fuori+'"/>'; };
+  var F=function(id,col,chiude){ return '<filter id="'+id+'" filterUnits="userSpaceOnUse" x="-400" y="-400" width="800" height="800" color-interpolation-filters="sRGB">'+
+    '<feComponentTransfer in="SourceAlpha" result="S"><feFuncA type="linear" slope="20" intercept="-6.5"/></feComponentTransfer>'+
+    '<feMorphology in="S" operator="dilate" radius="2.5" result="D"/>'+
+    (chiude ? B("D","G","chiudi")+T("G","E","soglia")+'<feMerge result="U"><feMergeNode in="E"/><feMergeNode in="D"/></feMerge>'+B("U","V","liscia") : B("D","V","liscia"))+
+    T("V","O","fuori")+T("V","I","dentro")+
+    '<feComposite in="O" in2="I" operator="out" result="R"/><feFlood style="flood-color:'+col+'" result="F"/><feComposite in="F" in2="R" operator="in"/></filter>'; };
+  m.insertAdjacentHTML("beforeend", F("sagC","var(--accent)",true)+F("sagH","#9aa3af",true)+F("sagM","var(--accent)",false));
 })();
 function sagomaFiltri(){
-  var r=(window.matchMedia && matchMedia("(pointer:coarse)").matches) ? 12 : 4, k=hSize(1);
-  ["sagC","sagH"].forEach(function(id){ var f=document.getElementById(id); if(!f) return;
-    var m=f.querySelectorAll("feMorphology"), v=(r*k).toFixed(3), w=(1.5*k).toFixed(3);
-    if(m[0]&&m[0].getAttribute("radius")!==v) m[0].setAttribute("radius",v);
-    if(m[1]&&m[1].getAttribute("radius")!==w) m[1].setAttribute("radius",w); });
+  var k=hSize(1), dpr=Math.max(1, Math.min(3, +window.devicePixelRatio||1));
+  /* pendenza della soglia: rampa di circa un pixel fisico = 2,5 × sigma(px CSS) × DPR */
+  var pend=function(sigma){ return Math.round(2.5*sigma*dpr); };
+  var metti=function(el,att,v){ if(el && el.getAttribute(att)!==v) el.setAttribute(att,v); };
+  ["sagC","sagH","sagM"].forEach(function(id){ var f=document.getElementById(id); if(!f) return;
+    metti(f.querySelector("feMorphology"),"radius",(SAG_M.dil*k).toFixed(3));
+    var bl=f.querySelectorAll("feGaussianBlur"), fa=f.querySelectorAll("feFuncA");
+    for(var i=0;i<bl.length;i++) metti(bl[i],"stdDeviation",(SAG_M[bl[i].getAttribute("data-k")]*k).toFixed(3));
+    for(var j=0;j<fa.length;j++){ var q=fa[j].getAttribute("data-k"); if(!q) continue;
+      var sl=pend(q==="soglia" ? SAG_M.chiudi : SAG_M.liscia);
+      metti(fa[j],"slope",String(sl)); metti(fa[j],"intercept",(0.5-sl*SAG_M[q]).toFixed(3)); } });
 }
 /* ===== Libreria icone realistiche (vettoriali, scala reale 1u=1cm) ===== */
 /* ===== Libreria icone: estratta in /icons.js, caricata ASYNC per l'LCP (era ~1,7 MB inline).
@@ -19506,6 +19529,9 @@ function postoMarkup(it){
 var SAGOMA_RETT={custshape:1,custom:1,forma:1,testo:1,metro:1,miczone:1,boccascena:1,lineacentro:1,
   pma:1,gazebo33:1,tenda63:1,roof86:1,roof108:1,roof1210:1,telo:1,ptbridle:1};
 function sagomaDipinta(it, t){ return !!(it && t && typeof t==="object" && !SAGOMA_RETT[it.type] && !t.riser); }
+/* SI TOCCA COME SAGOMA, SI SEGNA COL RIQUADRO (25/12/2026): il tappeto è un'area dal fondo quasi trasparente e dal bordo tratteggiato; il contorno
+   della sagoma faceva un anello per ogni tratteggio (o due anelli concentrici). Il bersaglio resta quello di prima, cambia solo il segno. */
+var SAGOMA_SEGNO_RETT={tappeto:1};
 function itemMarkup(it){
   var t = itemTypeDef(it); if(!t) return '';
   var lb='';   /* i NOMI: nella scena vanno nel livello sopra tutto (#layLbl), vedi _lblSink */
@@ -19522,7 +19548,7 @@ function itemMarkup(it){
   var _arcoG = it.type==="pedanaarco" ? arcoGeom(it.w, it.d, it.spess) : null, _arcoB = _arcoG ? arcoBoxLocale(_arcoG) : null;   /* arco: riquadro e clic sulla figura vera */
   var _stampaHit = (window.__scenePrint===true || window.__cabStatic===true);   /* PDF/PNG: la scena resta com'era, area invisibile compresa */
   var _sag = !_stampaHit && !_arcoG && sagomaDipinta(it, t);
-  var s = '<g class="item'+(isOut?' nofloor':'')+(_sag?' sag':'')+(selSet[it.id]?' selected':'')+'" data-id="'+attrId+'" transform="translate('+it.x+' '+it.y+')">';
+  var s = '<g class="item'+(isOut?' nofloor':'')+(_sag?' sag':'')+(_sag && SAGOMA_SEGNO_RETT[it.type]?' sag-riq':'')+(selSet[it.id]?' selected':'')+'" data-id="'+attrId+'" transform="translate('+it.x+' '+it.y+')">';
   s += '<g transform="rotate('+(it.rot||0)+')">';
   if(_arcoG) s += '<path class="hit" d="'+arcoPath(_arcoG)+'" style="stroke:rgba(0,0,0,0);stroke-width:16px;stroke-linejoin:round"/>';   /* clic sulla pedana (anche sulla fascia), non sul rettangolo che la contiene; vuoto = passa a ciò che sta sotto */
   else if(_stampaHit || _cs) s += '<rect class="hit" x="'+(-hw)+'" y="'+(-hd)+'" width="'+(2*hw)+'" height="'+(2*hd)+'"/>';
@@ -19734,7 +19760,7 @@ function itemMarkup(it){
      eroso di 2 px) ne disegna il bordo; appare da selezionato o in hover (CSS). Solo nella scena (_lblSink), mai in stampa né in miniatura.
      23/12/2026 (L7.3): il <use> clona tutta l'icona (con 158 elementi ~37.000 nodi nell'ombra, anche con display:none): qui nasce SOLO per i
      selezionati; per l'elemento sotto il puntatore lo crea sagomaHoverSu (pointerover) e lo toglie all'uscita. */
-  if(_sag && _lblSink){
+  if(_sag && _lblSink && !SAGOMA_SEGNO_RETT[it.type]){
     s = s.slice(0,_arteDa)+'<g id="sa-'+attrId+'" class="sag-art">'+s.slice(_arteDa)+'</g>'+(selSet[it.id] ? '<use class="sag-cont" href="#sa-'+attrId+'"/>' : '');
   }
   /* Le MANIGLIE dell'elemento selezionato NON stanno qui: vivono nel layer sopra tutto
@@ -19795,7 +19821,7 @@ function selHandlesMarkup(){
   var bw0 = _pv.w/2 + (it.type==="custshape" ? selMargine(it) : 0), bh0 = _pv.d/2 + (it.type==="custshape" ? selMargine(it) : 0);
   var _fit=_selFit[it.id], topY=_fit ? _fit.y1 : -bh;     /* bordo alto del riquadro misurato sul disegno (26/09) */
   if(it.type==="pedanaarco" && !_fit){ var _ab2=arcoBoxLocale(arcoGeom(it.w, it.d, it.spess)); topY=_ab2.y0-selMargine(it); }   /* arco: la maniglia di rotazione sopra la figura vera (la fascia sporge) */
-  if(_fit && sagomaDipinta(it,t)) topY=_fit.y1-hSize(4);   /* sagoma: il contorno sporge di 4 px dal disegno, la maniglia ci sta sopra */
+  if(_fit && sagomaDipinta(it,t)) topY=_fit.y1-hSize(1);   /* sagoma: il contorno arriva a ~4 px dal disegno (il riquadro misurato a 3), la maniglia parte da lì */
   topY=selCimaManiglie(it, t, topY, bh);
   var s='';
   /* maniglia di rotazione: appare sopra l'elemento quando è l'unico selezionato */
@@ -26352,7 +26378,7 @@ function aderisciRiquadro(node){
   hits.forEach(function(h){ if(h[1]==null) h[0].removeAttribute("display"); else h[0].setAttribute("display",h[1]); });
   if(db==null) box.removeAttribute("display"); else box.setAttribute("display",db);
   if(!b || !(b.width>0) || !(b.height>0)) return null;
-  var pad=hSize(2)+(+box.getAttribute("data-fitpad")||0), f={x1:b.x-pad, y1:b.y-pad, x2:b.x+b.width+pad, y2:b.y+b.height+pad};
+  var pad=hSize(3)+(+box.getAttribute("data-fitpad")||0), f={x1:b.x-pad, y1:b.y-pad, x2:b.x+b.width+pad, y2:b.y+b.height+pad};
   /* NOME SCRITTO SOPRA (elemento personalizzato, postazione con sedia): il bordo alto del riquadro resta SOTTO le lettere,
      come per i nomi scritti sotto, che stanno fuori dal riquadro. Fra disegno e nome c'è lo stacco: il bordo sta lì,
      2 px sotto le lettere, e al massimo attaccato al disegno. */
@@ -26366,11 +26392,14 @@ function aderisciRiquadro(node){
 }
 function aderisciSelezione(){
   sagomaFiltri();
-  svg.classList.toggle("sag-molti", Object.keys(selSet||{}).filter(function(k){ return selSet[k]; }).length>8);
   var ids=Object.keys(selSet||{}).filter(function(k){ return selSet[k]; });
+  svg.classList.toggle("sag-molti", ids.length>8);
+  svg.classList.toggle("sag-tanti", ids.length>40);
   var nuovo=Object.create(null);
-  if(ids.length && ids.length<=40){
-    ids.forEach(function(id){ var f=aderisciRiquadro(itemNodeIndex.get(id)); if(f) nuovo[id]=f; });
+  /* oltre 40 si misurano solo quelli col riquadro (pedane, forme…): le sagome hanno il contorno e il riquadro nascosto */
+  var daMisurare=ids.length<=40 ? ids : ids.filter(function(id){ var n=itemNodeIndex.get(id); return n && (!n.classList.contains("sag") || n.classList.contains("sag-riq")); }).slice(0,40);
+  if(daMisurare.length){
+    daMisurare.forEach(function(id){ var f=aderisciRiquadro(itemNodeIndex.get(id)); if(f) nuovo[id]=f; });
   }
   _selFit=nuovo;
 }
