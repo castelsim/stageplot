@@ -8750,7 +8750,7 @@ t("leggii: un caso per ogni tipo, Stato e cartiglio con la stessa regola", () =>
   eq(leggiiNelCartiglio(tot), somma, "cartiglio = Stato: " + tot.join(" · "));
   ok(tot.indexOf("1 leggio direttore") > -1 && tot.indexOf("1 leggio tablet") > -1, "direttore e tablet su righe loro: " + tot.join(" · "));
   ok(/if\(c\.leggiiTablet\)\s*s\+=ir\("Leggio tablet", c\.leggiiTablet\);/.test(appjs), "riga «Leggio tablet» nello Stato");
-  ok(/function countAccessori\(\)\{[\s\S]{0,1500}?leggiiConteggio\(/.test(appjs) && /function pdfTotals\([^)]*\)\{[\s\S]{0,1500}?leggiiConteggio\(/.test(appjs), "Stato e cartiglio usano leggiiConteggio");
+  ok(/function countAccessori\([^)]*\)\{[\s\S]{0,1500}?leggiiConteggio\(/.test(appjs) && /function pdfTotals\([^)]*\)\{[\s\S]{0,1500}?leggiiConteggio\(/.test(appjs), "Stato e cartiglio usano leggiiConteggio");
 });
 /* LEGGIO AGGIUNTO DA SOLO (27/10/2026, Simone: «il cartiglio deve contare anche se io aggiungo un leggio come solo
    elemento: deve contare tutti i leggii all'interno dello stage plot»). Uno o più, su una pedana, in un gruppo, in
@@ -54056,6 +54056,40 @@ t("sic_8/B6 · sw.js: /oauth/, /richiesta/, /consulenza/ escono dal service work
   });
 }
 
+/* ===== Caccia errori 25/12/2026 · lotti L1, L2, L3, L7 ===== */
+t("L1 · progetti vecchi (dv<1): i soli contrabbassi (con o senza fiati) non si perdono", () => {
+  reset(); delete A.state.dv;
+  const solo = A.buildOrchestraOut({ cb: 3 }).filter((i) => i.type === "contrabbasso");
+  eq(solo.length, 3, "3 contrabbassi con soli bassi");
+  const misto = A.buildOrchestraOut({ cb: 2, fl: 2 });
+  eq(misto.filter((i) => i.type === "contrabbasso").length, 2, "2 contrabbassi con 2 flauti");
+  eq(misto.filter((i) => i.type === "flauto").length, 2, "i flauti restano");
+  const con = A.buildOrchestraOut({ v1: 4, cb: 2 });
+  eq(con.filter((i) => i.type === "contrabbasso").length, 2, "con archi come prima");
+  eq(A.buildOrchestraOut({}).filter((i) => i.type === "contrabbasso").length, 0, "senza archi né bassi nessun contrabbasso");
+});
+t("L2 · PDF in inglese: «poltrone» e «moduli 2×1» dentro una voce combinata si traducono", () => {
+  reset(); A.state.docLang = "en";
+  eq(A.docTesto("2 poltrone"), "2 armchairs", "plurale"); eq(A.docTesto("1 poltrona"), "1 armchair", "singolare");
+  eq(A.docTesto("1 pedana 2×1 h40 · moduli 2×1: 1"), "1 riser 2×1 h40 · 2×1 modules: 1", "voce combinata");
+  delete A.state.docLang;
+  eq(A.docTesto("2 poltrone"), "2 poltrone", "in italiano resta com'è");
+});
+t("L3 · Specchia non tocca gli elementi col lucchetto (come Ruota)", () => {
+  reset(); const a = add("tappeto", 500, 400, { rot: 30 }); a.locked = true;
+  ok(A.itemEditable(a) === false, "premessa: bloccato");
+  A.selectOne(a.id); A.mirrorSel();
+  eq([a.mir, a.rot], [undefined, 30], "singolo bloccato: né mir né rot cambiano");
+  const b = add("tappeto", 700, 400, { rot: 30 }); A.selectOne(b.id); A.mirrorSel();
+  eq([b.mir, b.rot], [true, 330], "sbloccato: si specchia");
+});
+t("L7 · conteggiEsatti(items) usa gli items passati anche per sedie e leggii", () => {
+  reset(); add("sedia", 300, 300); add("sedia", 400, 300);
+  const altri = A.state.items.slice(0, 1).map((x) => JSON.parse(JSON.stringify(x)));
+  const c = A.conteggiEsatti(altri), s = A.conteggiEsatti();
+  ok(s.sedie > c.sedie, "meno elementi passati = meno sedie (" + c.sedie + " < " + s.sedie + ")");
+  eq(A.countAccessori(altri).sedie, c.sedie, "countAccessori(items) coerente");
+});
 if (SHARD) console.log("\nshard " + SHARD.k + "/" + SHARD.n + ": " + (pass + fail) + " test eseguiti (di cui " + __pesantiEseguiti + " pesanti su " + Object.keys(PESANTI).length + " elencati), " + __verifiche + " verifiche");
 t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne rinomini uno, aggiorna l'elenco o perde il parallelismo in CI", () => {
   const mancanti = Object.keys(PESANTI).filter((n) => !__nomiTest.has(n));

@@ -224,6 +224,7 @@ function _docEnStereo(s){
 var _docEnNome=function(x){ var e=docEnEtichetta(x); return e==null ? x : e; };
 var DOC_EN_REGOLE=[[/^Sorgente senza destinazione: (.+) \(ingressi palco esauriti\)(?: — (?:aggiungi una stage box vicino alla regia e marcala come «lato mixer», poi collegali lì a mano\.|collegali a mano alla stage box del mixer \((\w+)\)\.))?$/,
     function(all, n, b){ return "Source with no destination: "+_docEnNome(n)+" (stage inputs used up)"+(/ — aggiungi/.test(all) ? " — add a stage box near FOH, mark it as “mixer side”, then patch them there by hand." : (b ? " — patch them by hand to the mixer stage box ("+b+")." : "")); }],
+  [/^(\d+) (poltrona|poltrone)$/, function(all, n){ return n+(+n===1 ? " armchair" : " armchairs"); }],
   [/^evento (.+)$/, "show $1"], [/^(\d+) da (\d.*)$/, "$1 at $2"], [/^(\d+) pedana (\d[^·:()]*)$/, "$1 riser $2"], [/^(\d+) pedane (\d.*)$/, "$1 risers $2"], [/^pedana (\d.*)$/, "riser $1"],
   /* pedana ad arco (20/11/2026): corda × freccia (+ spessore della fascia), mai la misura di un rettangolo */
   [/^(\d+)× pedana (\d[^·:()]*)$/, "$1× riser $2"],   /* una pedana rettangolare accanto a un arco: il rider non ha più l'intera frase a dizionario */
@@ -260,6 +261,12 @@ function _docEnTradBase(s){
   /* frase per frase (i paragrafi del rider e della corrente si compongono di frasi fisse) */
   var frasi=core.replace(/([.!?])\s+(?=[A-ZÀ-Ý«“(•])/g, "$1\u0001").split("\u0001");   /* niente lookbehind: i Safari vecchi non lo leggono e salterebbe tutto app.js */
   if(frasi.length>1){ var cf=false, tf=frasi.map(function(x){ var y=_docEnTrad(x); if(y!==x) cf=true; return y; }); if(cf) return lead+tf.join(" ")+trail; }
+  /* voci separate da « · » (cartiglio: «1 pedana 2×1 h40 · moduli 2×1: 1»): ogni voce intera prima dello spezzettamento fine, che dividerebbe «moduli 2×1: 1» sui due punti */
+  if(core.indexOf(" · ")>0){
+    var vv=core.split(/(\s+·\s+)/), cv=false;
+    vv=vv.map(function(x, i){ if(i%2===1) return x; var y=_docEnTrad(x); if(y!==x) cv=true; return y; });
+    if(cv) return lead+vv.join("")+trail;
+  }
   /* a pezzi */
   var parti=core.split(DOC_SEP); if(parti.length<2) return s;
   var cambiato=false;
