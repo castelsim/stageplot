@@ -18,3 +18,7 @@ Mai dati veri nei test (il repo è pubblico): id e segreti finti.
     cd workers/mcp-proxy && npm ci && npx wrangler deploy
 poi `npx wrangler deployments list` e annotare la versione. Vincolo: nessun deploy il 27/12 e l'01/01 dopo le 12:00.
 Versione di partenza di questi file: 7c6de1b8 (sic_4), sorgente `src/` identico (`diff -r`).
+
+
+## C2 (25/12/2026): esportazioni una alla volta
+Una sessione di browser alla volta per isolate (`prendiTurno`); avvio rifiutato per limiti → tentativi con scarto casuale fino a 26 s (`BUDGET_AVVIO_MS`), poi `occupato` + `riprova_tra_s` (429, Retry-After) e conto restituito (ricevuta monouso del database, migrazione 0131); quota dei disegni = `limite_disegni`. Ordine di messa online: Worker e funzione `mcp` PRIMA, `db push` DOPO.

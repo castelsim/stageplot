@@ -219,6 +219,16 @@ describe("/s/<codice>: la cache", () => {
     const uso = JSON.parse(kv.m.get("uso:" + new Date(ora).toISOString().slice(0, 10)));
     expect([uso.aperture, uso.falliti]).toEqual([1, 1]);
   });
+  it("C2: il browser non parte → la presa si libera subito (mcp_link_vivo_rilascia con ricevuta e hash) e il conto torna; browser occupato: nessun conto di consumi", async () => {
+    const RIC = "7e000000-0000-4000-8000-0000000000bb";
+    risposte.mcp_link_vivo_conta = { ok: true, ricevuta: RIC };
+    risposte.mcp_link_vivo_rilascia = { ok: true };
+    const { BrowserOccupato } = await import("../src/render.js");
+    await apri("/s/" + COD, {}, env(), deps({ disegna: async () => { throw new BrowserOccupato(); } }));
+    const r = rete.find((x) => x.nome === "mcp_link_vivo_rilascia");
+    expect(r.corpo.p_ricevuta).toBe(RIC); expect(r.corpo.p_hash).toMatch(/^[0-9a-f]{64}$/); expect(r.corpo.p_codice).toBe(COD);
+    expect(kv.m.get("uso:" + new Date(ora).toISOString().slice(0, 10))).toBeUndefined();
+  });
   it("browser che fallisce / documento rifiutato / KV che non scrive: nessun PNG finto, niente scrittura, nessun dato nei log", async () => {
     for (const d of [deps({ disegna: async () => { throw new Error("timeout"); } }), deps({ disegna: async () => ({ ok: false, errore: "x" }) }), deps({ disegna: async () => ({ ok: true, base64: btoa("x".repeat(100)).slice(0, 0) + 5 }) })]) {
       kv = new KvFinto(); const r = await apri("/s/" + COD, {}, env(), d);

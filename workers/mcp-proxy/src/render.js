@@ -89,7 +89,7 @@ export function tipoCredenziale(auth) {
   return null;
 }
 /** errore del database → stato HTTP: la funzione `mcp` lo traduce in 401/429/messaggio gentile */
-const STATO_ERRORE = { chiave_non_valida: 401, sessione_chiusa: 401, non_autenticato: 401, solo_oauth: 401, troppe_richieste: 429, limite_servizio: 429, non_trovato: 404, scena_non_trovata: 404, scena_non_valida: 400, scheda_vuota: 422, non_abilitato: 403, bloccato: 403 };
+const STATO_ERRORE = { chiave_non_valida: 401, sessione_chiusa: 401, non_autenticato: 401, solo_oauth: 401, troppe_richieste: 429, limite_disegni: 429, occupato: 429, limite_servizio: 429, non_trovato: 404, scena_non_trovata: 404, scena_non_valida: 400, scheda_vuota: 422, non_abilitato: 403, bloccato: 403 };
 
 /** sic_4: il tetto vale PRIMA di leggere. Content-Length oltre il tetto → rifiuto subito; senza (o con un valore falso) si legge a pezzi e ci si ferma al tetto. null = troppo grande */
 export async function leggiTestoConTetto(request, tetto) {
@@ -177,6 +177,20 @@ async function contaNuovo(deps, cr) {
   return await r.json();
 }
 
+/** C2: il disegno non è stato fatto per colpa del servizio → il conto preso torna (ricevuta monouso del database). Mai un errore verso il client: la restituzione è un di più. */
+async function rendiConto(deps, cr, ricevuta) {
+  if (typeof ricevuta !== "string" || !RE_UUID.test(ricevuta)) return;
+  try {
+    const url = SUPABASE + "/rest/v1/rpc/" + (cr.tipo === "chiave" ? "mcp_render_rendi" : "mcp_utente_render_rendi");
+    await deps.fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", apikey: deps.anon, authorization: "Bearer " + (cr.tipo === "chiave" ? deps.anon : cr.cred) },
+      body: JSON.stringify(cr.tipo === "chiave" ? { p_chiave: cr.cred, p_ricevuta: ricevuta } : { p_ricevuta: ricevuta }),
+      redirect: "manual",
+    });
+  } catch { deps.log?.("render: conto non restituito"); }
+}
+
 /** il documento minimo per `__stageplotRender`: una sola scena, con i campi del documento sopra */
 export function costruisciDocumento(d) {
   const id = typeof d.scena_id === "string" && d.scena_id ? d.scena_id : "V1";
@@ -219,17 +233,45 @@ async function (doc, venue, opz, latoAnteprima, maxAnteprima) {
 }`;
 
 /** apre Chromium, disegna, chiude SEMPRE il browser (ogni minuto aperto si paga) */
-/** 24/12/2026 (S4 fix): Cloudflare rifiuta in pochi millisecondi l'avvio di un browser se ne sono partiti altri da poco (due render insieme, o a pochi secondi di distanza):
- *  l'utente vedeva «servizio non disponibile». Si riprova dopo una breve attesa (al più 3 avvii, ~16 s in tutto: la funzione `mcp` aspetta 40 s). */
-export const RIPROVA_AVVIO_MS = 8000;
-export async function lanciaBrowser(env, puppeteer, attendi) {
-  for (let tentativo = 1; ; tentativo++) {
+/** C2 (25/12/2026): due esportazioni insieme (PNG + PDF, o due fogli della scheda) facevano rifiutare da Cloudflare l'avvio del secondo browser; i 3 tentativi a 8 s fissi si
+ *  riscontravano e dopo 17-19 s usciva «servizio non disponibile» col conto già preso. Ora: (1) UNA sessione di browser alla volta per isolate (la seconda aspetta la prima);
+ *  (2) l'avvio rifiutato per limiti si riprova con attese a scarto casuale dentro un tetto di tempo; (3) oltre il tetto errore CHIARO `occupato` con `riprova_tra_s`, e il conto torna. */
+export const BUDGET_AVVIO_MS = 26000;          // la funzione `mcp` aspetta 40 s; il disegno vero ne chiede 5-6
+export const RIPROVA_TRA_S = 20;               // quanto aspettare prima di richiedere, detto al client
+const ATTESE_AVVIO_MS = [3000, 5000, 8000, 10000];
+export class BrowserOccupato extends Error { constructor() { super("occupato"); this.name = "BrowserOccupato"; } }
+/** gli errori di avvio che Cloudflare dà per i limiti (429, «rate limit», troppi browser insieme): solo questi si riprovano */
+export const erroreDiLimite = (e) => /429|rate.?limit|too many|limit exceeded|concurrent|capacity/i.test(String((e && e.message) || e));
+let codaBrowser = Promise.resolve();
+/** una sessione di browser alla volta in questo isolate: restituisce `rilascia()`; se il turno non arriva entro `scadenza` (ms, ora di deps) lancia BrowserOccupato */
+export async function prendiTurno(ora, scadenza) {
+  const precedente = codaBrowser;
+  let rilascia;
+  codaBrowser = new Promise((ok) => { rilascia = ok; });
+  let timer;
+  const attesaMax = Math.min(2147483647, Math.max(0, scadenza - ora()));   // setTimeout non regge Infinity (scatterebbe subito)
+  const scaduto = new Promise((ok) => { timer = setTimeout(() => ok(false), attesaMax); });
+  const arrivato = await Promise.race([precedente.then(() => true), scaduto]);
+  clearTimeout(timer);
+  if (!arrivato) { precedente.then(rilascia); throw new BrowserOccupato(); }   // la catena resta ordinata: il nostro turno passa dopo il precedente
+  return rilascia;
+}
+export async function lanciaBrowser(env, puppeteer, attendi, ora = Date.now, scadenza = Infinity, casuale = Math.random) {
+  for (let tentativo = 0; ; tentativo++) {
     try { return await puppeteer.launch(env.BROWSER); }
-    catch (e) { if (tentativo >= 3) throw e; await attendi(RIPROVA_AVVIO_MS); }
+    catch (e) {
+      if (!erroreDiLimite(e)) throw e;                         // un guasto vero non si riprova a vuoto
+      const base = ATTESE_AVVIO_MS[Math.min(tentativo, ATTESE_AVVIO_MS.length - 1)];
+      const attesa = Math.round(base * (0.75 + casuale() * 0.5));   // scarto casuale ±25 %: due richieste insieme non si riscontrano di nuovo
+      if (ora() + attesa > scadenza) throw new BrowserOccupato();
+      await attendi(attesa);
+    }
   }
 }
-export async function disegnaConBrowser(env, puppeteer, doc, venue, opz, attendi = (ms) => new Promise((ok) => setTimeout(ok, ms))) {
-  const browser = await lanciaBrowser(env, puppeteer, attendi);
+export async function disegnaConBrowser(env, puppeteer, doc, venue, opz, attendi = (ms) => new Promise((ok) => setTimeout(ok, ms)), ora = Date.now, scadenza = Infinity) {
+  const rilascia = await prendiTurno(ora, scadenza);
+  let browser;
+  try { browser = await lanciaBrowser(env, puppeteer, attendi, ora, scadenza); } catch (e) { rilascia(); throw e; }
   try {
     const contesto = await browser.createBrowserContext();   // incognito: niente cookie né cache di altri
     const pagina = await contesto.newPage();
@@ -249,6 +291,7 @@ export async function disegnaConBrowser(env, puppeteer, doc, venue, opz, attendi
     try { return await Promise.race([lavoro, scaduto]); } finally { clearTimeout(timer); lavoro.catch(() => {}); }
   } finally {
     try { await browser.close(); } catch { /* già chiuso */ }
+    rilascia();
   }
 }
 
@@ -291,6 +334,7 @@ export async function registraUso(env, deps, ms, riuscito) {
 }
 
 async function gestisciRenderInterno(request, env, deps, mis) {
+  const inizio = deps.ora();
   if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405, headers: { Allow: "POST" } });
   const cr = tipoCredenziale(request.headers.get("authorization"));
   if (!cr) return json({ ok: false, errore: "chiave_non_valida" }, 401);
@@ -356,9 +400,14 @@ async function gestisciRenderInterno(request, env, deps, mis) {
   const tB = deps.ora();
   try {
     const puppeteer = await deps.puppeteer();
-    esito = await disegnaConBrowser(env, puppeteer, doc, venue, opz, deps.attendi);
+    esito = await disegnaConBrowser(env, puppeteer, doc, venue, opz, deps.attendi, deps.ora, inizio + BUDGET_AVVIO_MS);
   } catch (e) {
     mis.render = Math.max(0, Math.round(deps.ora() - tB));
+    await rendiConto(deps, cr, conto.ricevuta);
+    if (e instanceof BrowserOccupato) {
+      deps.log?.("render: browser occupato, riprova tra " + RIPROVA_TRA_S + " s");
+      return json({ ok: false, errore: "occupato", riprova_tra_s: RIPROVA_TRA_S }, STATO_ERRORE.occupato, { "retry-after": String(RIPROVA_TRA_S) });
+    }
     await registraUso(env, deps, mis.render, false);
     deps.log?.("render: browser: " + (e instanceof Error ? e.name + " " + (e.message === "timeout" ? "timeout" : "") : "?"));
     return json({ ok: false, errore: "render_fallito" }, 503);
@@ -366,7 +415,7 @@ async function gestisciRenderInterno(request, env, deps, mis) {
   mis.render = Math.max(0, Math.round(deps.ora() - tB));
   await registraUso(env, deps, mis.render, !!(esito && esito.ok === true));
   if (esito && esito.ok === false && /^scheda_vuota/.test(String(esito.errore))) return json({ ok: false, errore: "scheda_vuota" }, STATO_ERRORE.scheda_vuota);   // sezione senza dati: non è un guasto
-  if (!esito || esito.ok !== true || !esito.pieno || typeof esito.pieno.base64 !== "string") { deps.log?.("render: l'app ha rifiutato il documento"); return json({ ok: false, errore: "render_fallito" }, 502); }
+  if (!esito || esito.ok !== true || !esito.pieno || typeof esito.pieno.base64 !== "string") { deps.log?.("render: l'app ha rifiutato il documento"); await rendiConto(deps, cr, conto.ricevuta); return json({ ok: false, errore: "render_fallito" }, 502); }
   const p = esito.pieno;
   const byte = byteDaBase64(p.base64);
   if (byte.length > MAX_FILE_BYTE) return json({ ok: false, errore: "troppo_grande" }, 413);

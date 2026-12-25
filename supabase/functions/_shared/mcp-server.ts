@@ -98,6 +98,7 @@ export type FunzionePalco = "cronologia";
 export type EsitoRender = {
   ok?: boolean; errore?: string; link?: unknown; scade_il?: unknown; nome_file?: unknown; formato?: unknown; larghezza_px?: unknown; altezza_px?: unknown;
   anteprima_b64?: unknown; anteprima_mime?: unknown; avvisi?: unknown; generato_il?: unknown;
+  riprova_tra_s?: unknown;   // C2: con `errore: "occupato"`, secondi da aspettare
 };
 /** L2e (0115): ciò che rispondono `mcp_link_vivo` / `mcp_utente_link_vivo` */
 export type EsitoLinkVivo = {
@@ -1255,7 +1256,14 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       if (r?.errore === "scena_non_trovata") return errore("Scene not found: use a number from 0 (see `scene` in leggi_progetto) or a scene id.");
       if (r?.errore === "scena_non_valida") return errore("Invalid scene: a number from 0 to 19 or a scene id.");
       if (r?.errore === "troppo_grande") return errore("The export is too large to be offered for download (25 MB maximum): try png, or a project with fewer elements.");
-      if (r?.errore === "render_fallito") return errore("The drawing failed: no file created. Try again shortly.");
+      if (r?.errore === "render_fallito") return errore("The drawing failed: no file created and nothing was counted against your daily exports. Try again shortly.");
+      // C2: il servizio disegna UN file alla volta; il conto non è stato preso. Il tempo si ricontrolla qui (1-120 s).
+      if (r?.errore === "occupato") {
+        const s = typeof r.riprova_tra_s === "number" && Number.isInteger(r.riprova_tra_s) && r.riprova_tra_s >= 1 && r.riprova_tra_s <= 120 ? r.riprova_tra_s : 20;
+        return errore(`busy: the drawing service makes one export at a time and is busy; nothing was counted against your daily exports. Retry in ${s} seconds, and request the files one after the other, not together.`);
+      }
+      // C2: la quota giornaliera dei disegni dell'account NON è il limite di frequenza: niente «riprova tra un minuto», nessun segnale 429 verso il client
+      if (r?.errore === "limite_disegni") return errore("limite_disegni: the export limit of your account for today is reached; it resets at 00:00 UTC. Retrying now does not help. In the stageplot.it editor the export always works.");
       if (r?.errore === "scheda_vuota") return errore("The event sheet does not have the data for this document yet (e.g. an empty setlist or no call times): fill that section first.");
       return erroreRpc(r, segnali, "The drawing service is not available right now: try again shortly.", accesso);
     }
@@ -1303,7 +1311,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       "`id` = project from elenco_progetti; `scena` = scene number counted from 0 or the scene id (default: the active scene, the one open in the editor at the last save); " +
       "`formato` = png (default) or pdf; `etichette` = what the labels show: strumento (instrument), persona (person) or entrambi (both); default: the project's choice. " +
       "Answer keys: `link`, `scade_il_roma` (expires at, Rome time), `nome_file`, `formato`, `larghezza_px`, `altezza_px` (PNG only; a PDF has `pagina_mm` = page size in millimetres), `avvisi` (warnings). " +
-      "Changes nothing in the project: it only creates a temporary file that disappears by itself. Limits: 20 exports an hour, 100 a day.",
+      "Changes nothing in the project: it only creates a temporary file that disappears by itself. Limits: 20 exports an hour, 100 a day. " +
+      "One export at a time: ask for the files one after the other, never together; if the answer says busy, wait the seconds it gives and retry.",
     inputSchema: z.object({
       id: z.string().describe("project id, from elenco_progetti (uuid format)"),
       scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)]).optional()
@@ -1337,7 +1346,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       "Phone numbers are left out unless `con_telefoni` is true (set it only when the user wants contacts with numbers, e.g. cartellina_a3 or logistica). " +
       "A section with no data (e.g. an empty setlist) gives an error: fill it first with aggiorna_sezione. " +
       "Answer keys: `link`, `scade_il_roma` (expires at, Rome time), `nome_file`, `formato`, `documento`, `pagina_mm` (page size in millimetres), `generato_il_roma`, `avvisi` (warnings). " +
-      "Changes nothing in the project or the sheet: it only creates a temporary file that disappears by itself. Same limits as esporta_stageplot: 20 exports an hour, 100 a day.",
+      "Changes nothing in the project or the sheet: it only creates a temporary file that disappears by itself. Same limits as esporta_stageplot: 20 exports an hour, 100 a day. One export at a time: ask for the files one after the other, never together; if the answer says busy, wait the seconds it gives and retry.",
     inputSchema: z.object({
       id: idScheda,
       documento: z.enum(DOCUMENTI_SCHEDA).describe("scaletta_fonico | convocazioni_orari | logistica | cartellina_a3"),
