@@ -1170,20 +1170,22 @@ function station(it, glyph, dblKind, realistic){
   if(art){
     /* leggio davanti alla figura (verso il pubblico, +y) se attivo — l'illustrazione non lo include */
     var ad = (TYPES[art] && TYPES[art].d) ? TYPES[art].d : ((window.LIB_ICONS && LIB_ICONS[art] && LIB_ICONS[art].vb) ? LIB_ICONS[art].vb[3] : 80);
-    var leg = (it.leggio!==false) ? '<g transform="translate(0,'+(inPiedi(it) ? Math.round(ad/2+10) : Math.round(ad*0.52))+')">'+leggioGlyph(0)+'</g>' : '';   /* in piedi: davanti alle scarpe */
+    var ly = inPiedi(it) ? Math.round(ad/2+10) : Math.round(ad*0.52);   /* in piedi: davanti alle scarpe */
+    if(it.puntale===true && PUNTALE_XY[art]) ly = Math.max(ly, Math.ceil(PUNTALE_XY[art][1]+14));   /* col poggiapuntale il leggio sta oltre la piastra (mezza piastra 6 + mezza mensola 8), o la coprirebbe (25/12) */
+    var leg = (it.leggio!==false) ? '<g transform="translate(0,'+ly+')">'+leggioGlyph(0)+'</g>' : '';
     if(it.doppia){
       var hx = it.sep ? it.sep/2 : 45;   /* 2 musicisti affiancati, ENTRAMBI verso il pubblico (non specchiati), */
       var conv = 12;                      /* leggermente convergenti verso il centro, come lo schematico */
       /* destra prima (sotto), sinistra dopo (in primo piano) */
-      return '<g transform="translate('+hx+',0) rotate('+conv+')">'+libIcon(art)+'</g>'+
-             '<g transform="translate('+(-hx)+',0) rotate('+(-conv)+')">'+libIcon(art)+'</g>'+leg;
+      return '<g transform="translate('+hx+',0) rotate('+conv+')">'+puntaleSvg(art,it)+libIcon(art)+'</g>'+
+             '<g transform="translate('+(-hx)+',0) rotate('+(-conv)+')">'+puntaleSvg(art,it)+libIcon(art)+'</g>'+leg;
     }
-    return libIcon(art)+leg;
+    return puntaleSvg(art,it)+libIcon(art)+leg;
   }
   var seat = realistic ? seatLight : chairSvg;
   if(it.doppia){
     var half = it.sep ? it.sep/2 : null;
-    if(!inPiedi(it) && /^(vln1|vln2|vla|vc|cb)$/.test(dblKind||"")) return realistic ? doubleStringPostLib(dblKind, half) : doubleStringPost(dblKind, half);
+    if(!inPiedi(it) && /^(vln1|vln2|vla|vc|cb)$/.test(dblKind||"")) return realistic ? doubleStringPostLib(dblKind, half, it) : doubleStringPost(dblKind, half);
     var dx = half || 45, conv=12;   /* sedie convergenti verso il centro */
     /* destra prima (sotto), sinistra dopo (in primo piano) */
     var sdx=inPiedi(it)?seatNo:seat;   /* in piedi: niente sedia */
@@ -1207,6 +1209,16 @@ var STRING_CFG = {
   violoncello:{legY:74, stool:false, side:0},
   contrabbasso:{legY:110, stool:true, side:0, stoolX:-45, stoolY:-55}   /* sgabello sx/manico; leggio vicino alla base (+90) */
 };
+/* POGGIAPUNTALE (25/12/2026): accessorio di violoncello e contrabbasso, chiesto da un conservatorio. Spunta it.puntale===true, spenta di serie.
+   PUNTALE_TIPI = quanti ne porta ogni tipo (la postazione doppia-da-flag ne porta 2): da qui Stato, cartiglio, rider e foglio per il teatro (countAccessori).
+   PUNTALE_XY = dove la punta del puntale tocca terra, in cm nel sistema di ogni disegno (misurato sulle icone). Piastra 12×12 cm; non entra nell'ingombro. */
+var PUNTALE_TIPI = {violoncello:1, cellix2:2, contrabbasso:1, cbx2:2};
+var PUNTALE_XY = {violoncello:[0,59.5], musVioloncello:[-3.3,49.5], contrabbasso:[0,89], musContrabbasso:[-9,53], musContrabbassoPiedi:[-8.2,52]};
+function puntaliDi(it){ var n=it && it.puntale===true && PUNTALE_TIPI[it.type]; return n ? (it.doppia===true && n<2 ? 2 : n) : 0; }
+function puntaleSvg(key, it){
+  var p=PUNTALE_XY[key]; if(!p || !it || it.puntale!==true) return '';
+  return '<g data-puntale="1" transform="translate('+p[0]+','+p[1]+')">'+bar(0,0,12,12,'ic fBlack',2)+circ(0,0,2,'ic soft')+'</g>';
+}
 function strKeyOf(kind){ return {vln1:'violino',vln2:'violino',vla:'viola',vc:'violoncello',cb:'contrabbasso'}[kind||""]; }
 function stringSeat(cfg){ var sx=cfg.stoolX||0,sy=cfg.stoolY||-26; return cfg.stool ? (circ(sx,sy,17,'ic soft')+circ(sx,sy,5,'dotS')) : seatLight(0); }   /* sgabello (cerchio) o sedia chiara */
 function stringInstr(key){ return libIcon(key); }   /* scala reale (nessun ridimensionamento) */
@@ -1214,17 +1226,17 @@ function stringInstr(key){ return libIcon(key); }   /* scala reale (nessun ridim
 function archiStation(it, key){
   var cfg=STRING_CFG[key]||{legY:40,side:0};
   var s = (it.sedia!==false && !inPiedi(it) ? stringSeat(cfg) : '');   /* in piedi: nessuna sedia (figura non ancora arrivata) */
-  s += '<g transform="translate('+(cfg.side||0)+',0)">'+stringInstr(key)+'</g>';
+  s += puntaleSvg(key, it)+'<g transform="translate('+(cfg.side||0)+',0)">'+stringInstr(key)+'</g>';
   if(it.leggio!==false) s += '<g transform="translate(0,'+cfg.legY+')">'+leggioGlyph(0)+'</g>';
   return s;
 }
-function doubleStringPostLib(kind, dx){
+function doubleStringPostLib(kind, dx, it){
   dx=dx||33;
   var key=strKeyOf(kind)||'violino', cfg=STRING_CFG[key]||{legY:38,side:0}, conv=12;   /* sedie convergenti verso il centro */
   var inst=stringInstr(key);
   /* nel doppio lo sgabello/sedia è sempre al centro locale (non usa stoolX del singolo) */
   var dblSeat=cfg.stool?(circ(0,-26,17,'ic soft')+circ(0,-26,5,'dotS')):seatLight(0);
-  function side(sx,ang){ return '<g transform="translate('+sx+',0) rotate('+ang+')">'+dblSeat+inst+'</g>'; }
+  function side(sx,ang){ return '<g transform="translate('+sx+',0) rotate('+ang+')">'+dblSeat+puntaleSvg(key, it)+inst+'</g>'; }
   /* destra prima (sotto), sinistra dopo (in primo piano) */
   return side(dx,conv)+side(-dx,-conv)+'<g transform="translate(0,'+cfg.legY+')">'+leggioGlyph(0)+'</g>';
 }
@@ -2092,9 +2104,9 @@ var TYPES = {
   violax2:  {nome:"Viole ×2 + leggio", dim:"2 post. 175×115", cat:"Orchestra", sub:"Archi", w:175,d:115, catalog:false,
              draw:function(it){ return doubleStringPostLib("vla", it&&it.sep?it.sep/2:null); }},
   cellix2:  {nome:"Celli ×2 + leggio", dim:"2 post. 205×130", cat:"Orchestra", sub:"Archi", w:205,d:130, catalog:false,
-             draw:function(it){ return doubleStringPostLib("vc", it&&it.sep?it.sep/2:null); }},
+             draw:function(it){ return doubleStringPostLib("vc", it&&it.sep?it.sep/2:null, it); }},
   cbx2:     {nome:"Contrabbassi ×2 + leggio", dim:"2 post. 260×140", cat:"Orchestra", sub:"Archi", w:260,d:140, catalog:false,
-             draw:function(it){ return doubleStringPostLib("cb", it&&it.sep?it.sep/2:null); }},
+             draw:function(it){ return doubleStringPostLib("cb", it&&it.sep?it.sep/2:null, it); }},
   archi2leggio:{nome:"2 archi + 1 leggio", dim:"postazione doppia", cat:"Orchestra", sub:"Archi", w:175,d:115, catalog:false,
              draw:function(it){ return doubleStringPostLib("vln1", it&&it.sep?it.sep/2:null); }},
   violoncello:{nome:"Violoncello", dim:"postazione", cat:"Orchestra", sub:"Archi", w:110,d:160,
@@ -4808,6 +4820,7 @@ function optSedia(it){ if(inPiedi(it)) return false;   /* sax in piedi: nessuna 
   return (TYPES[it.type]&&TYPES[it.type].gtr) || !!VOCE[it.type] ? it.sedia===true : it.sedia!==false; }
 function applyOptAll(key, val){
   selItems().forEach(function(it){
+    if(key==="puntale"){ if(!PUNTALE_TIPI[it.type]) return; if(val) it.puntale=true; else delete it.puntale; return; }
     if(key==="sedia"){ if(!supportsSedia(it)) return; it.sedia=val; if(TYPES[it.type]&&TYPES[it.type].gtr){ var sz=gtrSize(it,TYPES[it.type]); it.w=sz[0]; it.d=sz[1]; } }
     else if(key==="leggio"){ if(!supportsLeggio(it)) return; it.leggio=val; if(it.type==="cantante") it.d=val?122:90; if(TYPES[it.type]&&TYPES[it.type].gtr){ var s2=gtrSize(it,TYPES[it.type]); it.w=s2[0]; it.d=s2[1]; } }
   });
@@ -12647,9 +12660,10 @@ function sanitizeItems(arr){
     else if(o.type==="ostacolo" && ostacoloHPulita(o.h)) it.h=ostacoloHPulita(o.h);   /* ostacolo: quota opzionale */
     if(isHangStruct(it) && o.rig && typeof o.rig==="object") it.rig=rigPulita(o.rig);   /* americana/truss numerata (A4): {n?, h?} ripulito */
     if(Object.prototype.hasOwnProperty.call(COMP,o.type)) it.parts=o.parts?compClone(o.parts):compClone(COMP[o.type].defParts);
-    ["sedia","leggio","doppia","sep","ampli","pedaliera","donna","mano","nomic","micMode","z","vsec","label2","perChi","podio","sgab","grp","distOf","distType","aggancia","dimSide","lblSize","lblOff","plCh","dvsPro","dvsNet","dvsSr","dvsLat","ifaceId","panca","flat","lblAbove","labelMode","abbr","opacity","zoneMic","zoneName","look","mir","rampType","stereo","miking","mic","micType","lucetta","leggioDist","poltrona","diCh","lineStereo","diType","diSchema","diMultiCh","diLook","micPos","balOut","pedXlr","ampMic","ampDi","strMic","tapLine","_chain","shape","shapeStyle","pasUso","pasVerso","fill","align","headMic","platea","fila","posto","settore","orOk","dAuto","gv","fig","posa","spess","taglia","compatto"].forEach(function(k){ if(o[k]!=null) it[k]=o[k]; });
+    ["sedia","leggio","puntale","doppia","sep","ampli","pedaliera","donna","mano","nomic","micMode","z","vsec","label2","perChi","podio","sgab","grp","distOf","distType","aggancia","dimSide","lblSize","lblOff","plCh","dvsPro","dvsNet","dvsSr","dvsLat","ifaceId","panca","flat","lblAbove","labelMode","abbr","opacity","zoneMic","zoneName","look","mir","rampType","stereo","miking","mic","micType","lucetta","leggioDist","poltrona","diCh","lineStereo","diType","diSchema","diMultiCh","diLook","micPos","balOut","pedXlr","ampMic","ampDi","strMic","tapLine","_chain","shape","shapeStyle","pasUso","pasVerso","fill","align","headMic","platea","fila","posto","settore","orOk","dAuto","gv","fig","posa","spess","taglia","compatto"].forEach(function(k){ if(o[k]!=null) it[k]=o[k]; });
     if(it.compatto!=null && !(it.compatto===true && FIATI_COMPATTO[it.type])) delete it.compatto;   /* riquadro compatto: solo i fiati generati */
     if(it.taglia!=null){ it.taglia=String(it.taglia); if(!wedgeTaglia(it)) delete it.taglia; }   /* taglia del wedge (15/12/2026): solo "8"/"10"/"12" e solo sul wedge */
+    if(it.puntale!==true || !PUNTALE_TIPI[it.type]) delete it.puntale;   /* poggiapuntale: solo dove c'è un puntale, solo se acceso (25/12) */
     if(it.spess!=null){ var _sp=Math.round((+it.spess)*100)/100; if(it.type==="pedanaarco" && isFinite(_sp) && _sp>0) it.spess=_sp; else delete it.spess; }   /* spessore della fascia ad arco (20/11/2026): solo sulla pedana ad arco, > 0; assente = pieno */
     if(it.type==="pedanaarco") arcoNormalizza(it);   /* freccia ≤ mezza corda, spessore ≤ massimo: anche per i file scritti a mano */
     if(it.type!=="tastiera" || it.fig!==true) delete it.fig;   /* fig: solo la Tastiera nata col tastierista (20/11/2026) */
@@ -26240,8 +26254,10 @@ function renderProps(){
       var ht=document.getElementById("grpBloccaHint"); if(ht) ht.style.display=(its.length>1 && its.every(function(x){ return x.grp && x.grp===its[0].grp; }) && !(typeof isMobile==="function" && isMobile())) ? "" : "none";
     })();
     /* --- opzioni multiple (sedia/leggio) applicate a tutti --- */
-    var allSedia=its.every(supportsSedia), allLeggio=its.every(supportsLeggio);
-    document.getElementById("grpOpts").style.display = (allSedia||allLeggio) ? "block" : "none";
+    var allSedia=its.every(supportsSedia), allLeggio=its.every(supportsLeggio), allPunt=its.every(function(x){ return !!PUNTALE_TIPI[x.type]; });
+    document.getElementById("grpOpts").style.display = (allSedia||allLeggio||allPunt) ? "block" : "none";
+    document.getElementById("grpPuntaleWrap").style.display = allPunt ? "" : "none";
+    if(allPunt) document.getElementById("grpPuntale").checked = its.every(function(it){ return it.puntale===true; });
     document.getElementById("grpSediaWrap").style.display = allSedia ? "" : "none";       /* "" e non "block": .chk è flex (controllo a destra) */
     document.getElementById("grpLeggioWrap").style.display = allLeggio ? "" : "none";
     if(allSedia) document.getElementById("grpSedia").checked = its.every(function(it){ return optSedia(it); });
@@ -26990,6 +27006,8 @@ function renderProps(){
     document.getElementById("pDoppia").checked = dbl;
   }
   var sw=document.getElementById("pSepWrap");
+  var _pt=document.getElementById("pPuntaleLbl"); if(_pt) _pt.style.display = PUNTALE_TIPI[it.type] ? "" : "none";
+  document.getElementById("pPuntale").checked = it.puntale===true;
   if(cfg){ sw.style.display="block"; var sv=Math.max(minSepOf(it), it.sep || defSepOf(it));
     document.getElementById("pSep").min = minSepOf(it);
     document.getElementById("pSep").value = sv;
@@ -27946,6 +27964,7 @@ document.querySelectorAll(".chips[data-chips]").forEach(function(box){
 });
 document.getElementById("pSedia").addEventListener("change", function(){ mutSel(function(it){ it.sedia=document.getElementById("pSedia").checked; }); });
 document.getElementById("pLeggioCfg").addEventListener("change", function(){ mutSel(function(it){ it.leggio=document.getElementById("pLeggioCfg").checked; }); });
+document.getElementById("pPuntale").addEventListener("change", function(){ mutSel(function(it){ if(document.getElementById("pPuntale").checked) it.puntale=true; else delete it.puntale; }); });
 /* Seduto / In piedi (18/11/2026): vale per TUTTI gli elementi con la posa selezionati (sax e violini) (anche di tipi diversi), un solo passo di annulla. Il busto resta
    dov'è: cambia l'icona e il suo centro si sposta (dc, misurato fra i due disegni), così l'elemento si sposta dello stesso scarto,
    girato come l'elemento. Nome, canali, microfono, leggio e collegamenti restano. */
@@ -28349,10 +28368,11 @@ function splitDouble(){ primaDiAgire();
   else if(POSTAZ[it.type] && it.doppia) single=it.type;
   if(!single || !TYPES[single] || !POSTAZ[single]) return;
   var cfg=sepCfg(it), half=(it.sep||cfg.sep)/2, rot=(it.rot||0)*Math.PI/180;
-  var ox=Math.cos(rot)*half, oy=Math.sin(rot)*half, P=postazOf(it), base=it.label||"";
+  var ox=Math.cos(rot)*half, oy=Math.sin(rot)*half, P=postazOf(DOUBLE_TYPES[it.type] ? {type:single} : it), base=it.label||"";   /* le ×2 del generatore non hanno misure di postazione: quelle del singolo (25/12) */
   function mk(cx,cy,lab){ var o={id:uid(), type:single, x:Math.round(cx), y:Math.round(cy), rot:it.rot||0,
     w:P.s[0], d:P.s[1], label:lab||"", sedia:true, leggio:true, doppia:false};
     if(inPiedi(it)) o.posa="piedi";
+    if(it.puntale===true) o.puntale=true;
     if(it.grp) o.grp=it.grp; if(it.vsec!=null) o.vsec=it.vsec; return o; }
   /* mantieni i due nomi distinti della doppia (label / label2) */
   var a=mk(it.x-ox, it.y-oy, it.label||""), b=mk(it.x+ox, it.y+oy, it.label2 || (base?base+" b":""));
@@ -29554,6 +29574,7 @@ document.getElementById("bGrpZone").addEventListener("click", function(){
 });
 document.getElementById("grpSedia").addEventListener("change", function(){ applyOptAll("sedia", document.getElementById("grpSedia").checked); });
 document.getElementById("grpLeggio").addEventListener("change", function(){ applyOptAll("leggio", document.getElementById("grpLeggio").checked); });
+document.getElementById("grpPuntale").addEventListener("change", function(){ applyOptAll("puntale", document.getElementById("grpPuntale").checked); });
 document.getElementById("grpLblSize").addEventListener("input", function(){ var v=+document.getElementById("grpLblSize").value; document.getElementById("grpLblSizeVal").textContent=v; selItems().forEach(function(it){ it.lblSize=v; }); render(); save(); });
 document.getElementById("grpLblOff").addEventListener("input", function(){ var v=+document.getElementById("grpLblOff").value; document.getElementById("grpLblOffVal").textContent=v; selItems().forEach(function(it){ lblOffImposta(it, v); }); render(); saveSoon(); });
 document.getElementById("grpLblOff").addEventListener("change", function(){ save(); });
@@ -38935,17 +38956,18 @@ function sedieDi(it){
 }
 function countAccessori(items){
   var lista=items||state.items;   /* parametro facoltativo: senza, lo stato corrente (come prima) */
-  var sedie=0, sgabelli=0, hearbacks=0, poltrone=poltroneDi(lista), L=leggiiConteggio(lista);
+  var sedie=0, sgabelli=0, puntali=0, hearbacks=0, poltrone=poltroneDi(lista), L=leggiiConteggio(lista);
   lista.forEach(function(it){
     var t=TYPES[it.type]; if(!t) return;
     sedie+=sedieDi(it);
     // leggii: contati fuori dal giro, con leggiiConteggio() (la stessa regola del cartiglio)
     // sgabelli: fonte unica sgabelliDi() (la stessa del cartiglio), così disegno, Stato e PDF non si separano e un tipo nuovo si conta da solo (16/10)
     sgabelliDi(it).forEach(function(p){ sgabelli+=p[1]; });
+    puntali+=puntaliDi(it);   /* poggiapuntali (25/12) */
     // hearback
     if(it.type==="hearback") hearbacks++;
   });
-  return {sedie:sedie, leggii:L.leggii, leggiiDirettore:L.direttore, leggiiTablet:L.tablet, sgabelli:sgabelli, hearbacks:hearbacks, poltrone:poltrone};
+  return {sedie:sedie, leggii:L.leggii, leggiiDirettore:L.direttore, leggiiTablet:L.tablet, sgabelli:sgabelli, puntali:puntali, hearbacks:hearbacks, poltrone:poltrone};
 }
 /* LEGGII DISEGNATI (27/10/2026, decisione di Simone: una regola sola per Stato e cartiglio, «si conta ciò che si
    disegna»). Prima i due contavano ciascuno a modo suo e su certi progetti non coincidevano. Qui si seguono gli
@@ -43905,6 +43927,7 @@ function renderInspectorB(){
     if(c.leggiiDirettore) s+=ir("Leggio direttore", c.leggiiDirettore);
     if(c.leggiiTablet) s+=ir("Leggio tablet", c.leggiiTablet);
     if(c.sgabelli)  s+=ir("Sgabelli", c.sgabelli);
+    if(c.puntali)   s+=ir("Poggiapuntali", c.puntali);
     if(c.hearbacks) s+=ir("Hearback", c.hearbacks);
     /* distinta PERSONAL MONITOR model-driven (B1): modelli, porte hub, alimentatori locali */
     if(state.mond && state.mond.on){
@@ -50412,6 +50435,7 @@ function pdfTotals(opts){
   if(sedie)  out.push(sedie+(sedie===1?" seduta":" sedute"));
   var poltr=poltroneDi(it); if(poltr) out.push(poltr+(poltr===1?" poltrona":" poltrone"));
   sgabelliTesto(it).forEach(function(t){ out.push(t); });   /* quali sgabelli, non solo quanti (16/09) */
+  var _pun=countAccessori(it).puntali; if(_pun) out.push(_pun+(_pun===1?" poggiapuntale":" poggiapuntali"));
   var _ped=pedaneTesto(it, true), _mod=(opts && opts.moduli===false) ? "" : pedaneModuliBreve(it);   /* quante pedane e di che altezza, raggruppate (12/11); moduli:false = senza i moduli 2×1 (vedi pdfCartRighe) */
   /* le scale del catalogo (22/12/2026, PR 374) DOPO i moduli, così «moduli 2×1: 7+4» resta attaccato alle pedane; scale:false = senza (vedi pdfCartRighe) */
   var _sc=(opts && opts.scale===false) ? "" : scaleCatalogoTesto(it);
@@ -52287,6 +52311,7 @@ function materialiRichiesti(){
     a.push(l);
   }
   var sg=sgabelliTesto(items); if(sg.length) a.push("Sgabelli: "+sg.join(", "));
+  if(c.puntali) a.push("Poggiapuntali: "+c.puntali);
   var po=items.filter(function(x){ return x.type==="podio" || (x.type==="direttore" && x.podio); }).length; if(po) a.push("Podio: "+po);
   if(a.length) righe.push(a.join(" · "));
   var pe=materialiPedane(items); if(pe) righe.push(pe);
@@ -53817,6 +53842,7 @@ function foglioTeatroDati(d){
   }
   s.push(["Sedie con braccioli", c.poltrone ? num(c.poltrone)+(c.poltrone===1?" poltrona":" poltrone") : "nessuna"]);
   var sg=sgabelliTesto(items); if(sg.length) s.push(["Sgabelli", sg.map(function(x){ return x.replace(/^(\d+ sgabell[io]): (.*)$/, "$1 ($2)"); }).join(", ")]);
+  if(c.puntali) s.push(["Poggiapuntali", num(c.puntali)]);
   if(c.leggii || c.leggiiDirettore){
     var l=String(c.leggii||0)+(c.leggii===1?" leggio":" leggii");
     if(riderFlag("luciLeggii") && c.leggii) l+=", tutti con luce";
