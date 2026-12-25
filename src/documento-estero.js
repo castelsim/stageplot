@@ -225,6 +225,18 @@ var _docEnNome=function(x){ var e=docEnEtichetta(x); return e==null ? x : e; };
 var DOC_EN_REGOLE=[[/^Sorgente senza destinazione: (.+) \(ingressi palco esauriti\)(?: — (?:aggiungi una stage box vicino alla regia e marcala come «lato mixer», poi collegali lì a mano\.|collegali a mano alla stage box del mixer \((\w+)\)\.))?$/,
     function(all, n, b){ return "Source with no destination: "+_docEnNome(n)+" (stage inputs used up)"+(/ — aggiungi/.test(all) ? " — add a stage box near FOH, mark it as “mixer side”, then patch them there by hand." : (b ? " — patch them by hand to the mixer stage box ("+b+")." : "")); }],
   [/^(\d+) (poltrona|poltrone)$/, function(all, n){ return n+(+n===1 ? " armchair" : " armchairs"); }],
+  /* le frasi del Foglio per il teatro che restavano a metà (26/12/2026, PDP 3a): sgabelli, scalette con le altezze, scale, ciabatte. Destra e sinistra dalla platea. */
+  [/^(\d+) (?:sgabello|sgabelli) (alto|alti|batteria|tastiera)$/, function(all, n, k){ return n+" "+({alto:"tall",alti:"tall",batteria:"drum",tastiera:"keyboard"})[k]+(+n===1 ? " stool" : " stools"); }],
+  [/^(\d+) (?:sgabello|sgabelli) \(((?:\d+ (?:alto|alti|batteria|tastiera|altro|altri)(?:, )?)+)\)$/, function(all, n, dentro){ return n+(+n===1 ? " stool" : " stools")+" ("+dentro.replace(/\b(alto|alti|altro|altri|batteria|tastiera)\b/g, function(k){ return ({alto:"tall",alti:"tall",altro:"other",altri:"other",batteria:"drum",tastiera:"keyboard"})[k]; })+")"; }],
+  [/^(\d+) (?:panca|panche) piano$/, function(all, n){ return n+(+n===1 ? " piano bench" : " piano benches"); }],
+  [/^(\d+) (?:scaletta|scalette) da (\d+) (?:gradino|gradini) \(altezze ([\d., ]+) cm\), (?:larga|larghe) (\d+) cm$/, function(all, n, k, h, w){ return n+(+n===1 ? " staircase" : " staircases")+" of "+k+(+k===1 ? " step" : " steps")+" (heights "+h+" cm), "+w+" cm wide"; }],
+  [/^(\d+) (?:gradino isolato|gradini isolati) \(altezze ([\d., ]+) cm\), (?:largo|larghi) (\d+) cm$/, function(all, n, h, w){ return n+(+n===1 ? " single step" : " single steps")+" (heights "+h+" cm), "+w+" cm wide"; }],
+  [/^(\d+) (?:scala|scale) (h ?\d[^:]*)$/, function(all, n, h){ return n+(+n===1 ? " stair " : " stairs ")+h; }],
+  [/^(\d+) (?:gradino|gradini) \+ pedana$/, function(all, n){ return n+(+n===1 ? " step" : " steps")+" + landing"; }],
+  [/^nessun gradino \+ pedana$/, "no step + landing"], [/^corrimano consigliato$/, "handrail recommended"],
+  [/^(\d+) (?:alzata|alzate) da (\d.*)$/, function(all, n, d){ return n+(+n===1 ? " rise of " : " rises of ")+d; }],
+  [/^Ciabatte: (\d+) \((.+)\)$/, function(all, n, dentro){ return "Power strips: "+n+" ("+dentro.split(", ").map(function(x){ return _docEnTrad(x); }).join(", ")+")"; }],
+  [/^stage sinistra$/, "stage right"], [/^stage destra$/, "stage left"], [/^stage centro$/, "centre stage"],
   [/^evento (.+)$/, "show $1"], [/^(\d+) da (\d.*)$/, "$1 at $2"], [/^(\d+) pedana (\d[^·:()]*)$/, "$1 riser $2"], [/^(\d+) pedane (\d.*)$/, "$1 risers $2"], [/^pedana (\d.*)$/, "riser $1"],
   /* pedana ad arco (20/11/2026): corda × freccia (+ spessore della fascia), mai la misura di un rettangolo */
   [/^(\d+)× pedana (\d[^·:()]*)$/, "$1× riser $2"],   /* una pedana rettangolare accanto a un arco: il rider non ha più l'intera frase a dizionario */

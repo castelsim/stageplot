@@ -1916,6 +1916,10 @@ svg.names-hidden .orc-name{display:none}
   .pp-cont{display:flex;align-items:flex-start;gap:8px;border-top:1px solid var(--border)}
   .pp-cont .pp-r{flex:1;min-width:0;border-top:0}
   .pp-tel{display:inline-flex;box-sizing:border-box;align-items:flex-start;min-height:40px;min-width:40px;justify-content:flex-end;padding:8px 0 0;color:var(--accent-strong);font:600 12px var(--font-ui);line-height:17.55px}
+  .pp-m{display:flex;align-items:flex-start;gap:9px;border-top:1px solid var(--border);padding:8px 0;font:13px/1.35 var(--font-ui);color:var(--text)}
+  .pp-mn{display:block;font-weight:600}
+  .pp-mq{flex:0 0 auto;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+  .pp-sc{display:block;font-size:12px;color:var(--text-2);overflow-wrap:anywhere}
   .pp-chips{display:flex;flex-wrap:wrap;gap:10px 6px;padding-top:14px}
   .pp-chip{position:relative;font:12px/1 var(--font-ui);color:var(--text-2);background:none;border:1px solid var(--border);border-radius:var(--r-md);padding:0 9px;min-height:30px;cursor:pointer}
   .pp-chip::before{content:"";position:absolute;left:0;right:0;top:-5px;bottom:-5px}
@@ -4779,6 +4783,9 @@ body.dark .cfm-ico.neutro{background:var(--dk-ico-neutra);color:var(--accent-nig
 .px-grow{flex:1 1 0}
 .px-vers{flex:0 0 76px}
 .px-vers input{width:100% !important}
+.px-riga[hidden],.px-col[hidden]{display:none}
+.px-data{flex:0 0 152px}
+.pdf-export .pdf-exp-side input[type=date]{width:100%;min-height:36px;box-sizing:border-box;border:1px solid var(--border);border-radius:var(--rad-ctl-8);padding:4px 8px;font-size:14px;background:var(--surface);color:var(--text)}
 .px-dove{display:inline-block;margin-left:4px;font-size:11px;font-weight:600;line-height:1.5;color:var(--accent-strong);background:var(--accent-tint);border-radius:var(--r-pill);padding:0 7px;vertical-align:1px;white-space:nowrap}
 .px-sez .pdf-optrow{margin-top:0}
 .px-sez select{width:100%;min-height:36px;font-size:13px}
@@ -5168,7 +5175,7 @@ body.dark #primoPasso{box-shadow:0 6px 20px var(--dk-ombra)}
   .pdf-export.m1 .px-sez .chips button{min-height:44px}
   .pdf-export.m1 .btn,.pdf-export.m1 .rub-btn,.pdf-export.m1 .pdf-navbtn{min-height:44px}
   .pdf-export.m1 .pdf-navbtn{width:44px;height:44px}
-  .pdf-export.m1 select,.pdf-export.m1 input[type=text],.pdf-export.m1 input[type=number]{min-height:44px !important;box-sizing:border-box}
+  .pdf-export.m1 select,.pdf-export.m1 input[type=text],.pdf-export.m1 input[type=number],.pdf-export.m1 input[type=date]{min-height:44px !important;box-sizing:border-box}
   .pdf-export.m1 .pdf-sc{min-height:56px}
   .pdf-export.m1 .pdf-sc small{display:block}
   .pdf-export.m1 .pdf-sc-riep{display:block}
