@@ -34282,7 +34282,7 @@ function buildOrchestraOut(counts){
   });
 
   /* 5. podio + dimensionamento palco */
-  out.push({type:"podio", x:0, y:0, rot:0, label:""});
+  out.push({type:"podio", x:0, y:0, rot:0, label:"Direttore"});
   return out;
 }
 
