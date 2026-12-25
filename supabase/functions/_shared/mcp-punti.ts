@@ -463,7 +463,8 @@ export function controllaEvento(ev: DatiEvento, oggi: string, palco: RiassuntoPa
   const tipi = (Array.isArray(ev.scena?.elementi) ? ev.scena!.elementi! : []).map((e) => (typeof e?.tipo === "string" ? e.tipo : ""));
   const ctx: Ctx = { righe, ev, palco, tipi, consumate: new Set(), oggi, dataEv, tra };
   const testoData = dataEv ? dataIt(dataEv) : "la data dell'evento";
-  const domanda = (d: DefPunto) => ({ a: d.a, testo: d.domanda.replaceAll("{data}", testoData) });
+  // D7: senza data non si scrive «Per il la data dell'evento»
+  const domanda = (d: DefPunto, testo = d.domanda) => ({ a: d.a, testo: (dataEv ? testo : testo.replace("Per il {data}:", "Per l'evento:")).replaceAll("{data}", testoData) });
   const punti: Punto[] = [];
   const scadenzaMin = (parti: Parte[]) => parti.filter((p) => p.esito !== "ok" && p.scadenza).map((p) => p.scadenza!).sort()[0];
 
@@ -476,7 +477,8 @@ export function controllaEvento(ev: DatiEvento, oggi: string, palco: RiassuntoPa
     if (v.rischio) p.rischio = true;
     if (v.nota) p.nota = v.nota;
     if (v.perche) p.perche = v.perche;
-    if (aperto) p.domanda = domanda(d);
+    // D7: P15 chiede la data quando MANCA soltanto, parla di fonti discordi solo quando lo sono
+    if (aperto) p.domanda = d.id === "P15" && v.esito === "manca" ? domanda(d, "Per il {data}: in che data e a che ora è? La data non è scritta né nel palco né nella scheda.") : domanda(d);
     punti.push(p);
   }
   // Palco: il voto di `controlla_disposizione` sulla scena attiva (il dettaglio resta lì)
