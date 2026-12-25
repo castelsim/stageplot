@@ -897,6 +897,118 @@ scenari.soloram = async () => {
   ok(r2.data.variants[0].state.items.length === n && db.rows.length === 2, "il lavoro è online nel SUO progetto, nessun doppione (" + r2.data.variants[0].state.items.length + "/" + n + ", righe " + db.rows.length + ")");
   await ctx.close();
 };
+/* (3c, 25/12) conflitto sullo STESSO progetto, pagina che muore SENZA beforeunload (iPhone, crash): il punto si scriveva solo lì */
+const lavoroNeiPunti = (p) => p.evaluate(() => Math.max(0, ...loadVersions().map((v) => JSON.parse(v.data).variants[0].state.items.length)));
+async function conflittoStessoProgetto() {
+  const db = new Db(); db.seed("Prova", 1); secondo(db); const ctx = await contesto(db);
+  const A = await scheda(ctx, "A"); db.offline.add("A"); await aggiungi(A, 2); await dorme(1500);
+  const B = await ctx.newPage(); await B.addInitScript(() => { window.__scheda = "B"; }); await B.goto("https://stageplot.it/app/?p=" + PID2, { waitUntil: "load" });
+  await B.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(800);
+  await B.evaluate(() => { addItem("wedge", { x: 800, y: 500 }); }); await B.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1500);
+  ok(await A.evaluate(() => !!window.__localConflict), "A è in conflitto");
+  await aggiungi(A, 3); const n = await A.evaluate(() => state.items.length);
+  return { db, ctx, A, B, n };
+}
+const muore = async (ctx, p) => {   /* nessun evento d'uscita: in Chromium il processo cade; altrove si chiude senza beforeunload */
+  if (ctx.browser().browserType().name() === "chromium") { const c = await ctx.newCDPSession(p); c.send("Page.crash").catch(() => {}); await dorme(1200); }
+  else await p.close();
+};
+scenari.conflittomuore = async () => {
+  console.log("CONFLITTO-MUORE: conflitto sullo stesso progetto, altro lavoro, la pagina muore dopo 4 s senza eventi d'uscita");
+  const { db, ctx, A, B, n } = await conflittoStessoProgetto(); await dorme(4500);
+  ok((await lavoroNeiPunti(B)) === n, "il lavoro fatto dopo il conflitto è già in un punto (" + (await lavoroNeiPunti(B)) + "/" + n + ")");
+  ok(await B.evaluate(() => loadVersions().filter((v) => v.vivo === true).length === 1), "un punto solo per la scheda");
+  await muore(ctx, A); db.log.length = 0; const D = await ctx.newPage(); await D.addInitScript(() => { window.__scheda = "D"; });
+  await ricarica(D, db); ok((await lavoroNeiPunti(D)) === n, "dopo la morte della pagina il lavoro è nei Punti di ripristino (" + (await lavoroNeiPunti(D)) + "/" + n + ")");
+  await ctx.close();
+};
+scenari.conflittonascosta = async () => {
+  console.log("CONFLITTO-NASCOSTA: la pagina va in secondo piano subito dopo la modifica (iPhone): si scrive senza aspettare");
+  const { ctx, A, B, n } = await conflittoStessoProgetto();
+  await A.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); });
+  ok((await lavoroNeiPunti(B)) === n, "in secondo piano il punto c'è subito (" + (await lavoroNeiPunti(B)) + "/" + n + ")");
+  await ctx.close();
+};
+/* (25/12) lo spazio locale è di A con modifiche in sospeso e B apre un TERZO progetto: non è un conflitto (nessuno ha toccato quello di B) */
+scenari.terzo = async () => {
+  console.log("TERZO PROGETTO: A senza rete con modifiche nello spazio locale, B (su un altro) ne apre un terzo");
+  const db = new Db(); db.seed("Prova", 1); secondo(db); const PID3 = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  const z = JSON.parse(JSON.stringify(db.rows[1])); z.id = PID3; z.title = "Terzo"; z.data.variants[0].state.titolo = "Terzo"; db.rows.push(z);
+  const ctx = await contesto(db); const A = await scheda(ctx, "A"); const B = await schedaConLink(ctx, "B", db);
+  db.offline.add("A"); await aggiungi(A, 1); await dorme(1200);
+  await B.evaluate((id) => window.__cloud.open(id), PID3); await rispondi(B, "ok", 6000).catch(() => null); await dorme(2500);
+  const b = await info(B); ok(b.titolo === "Terzo" && !b.barra, "B apre il terzo senza il falso «un'altra scheda ha modificato» (" + b.titolo + ", barra " + b.barra + ")");
+  const slot = () => A.evaluate(() => (JSON.parse(localStorage.getItem("stageplot_v1"))._local || {}));
+  ok((await slot()).cloudId !== PID3 && (await slot()).cloudPending === true, "lo spazio locale resta ad A, con le sue modifiche in sospeso");
+  await aggiungi(B, 3); await B.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1500);
+  const n = await B.evaluate(() => state.items.length); const r3 = db.rows.find((r) => r.id === PID3);
+  ok(r3.data.variants[0].state.items.length === n && !(await info(B)).barra, "e quello che B fa sul terzo va online (" + r3.data.variants[0].state.items.length + "/" + n + ")");
+  ok((await info(B)).versioni.every((v) => !/non salvat/i.test(v)), "senza lasciare punti di recupero inutili (" + (await info(B)).versioni.join(" | ") + ")");
+  await ctx.close();
+};
+/* (25/12) i bassi della terza lettura di #494: tastiera, progetto nel Cestino, progetto bloccato, sessione caduta, fili di uscita */
+async function conPunto(prima) {
+  const db = new Db(); db.seed("Prova", 1); const ctx = await contesto(db); const A = await scheda(ctx, "A");
+  await aggiungi(A, 3); const n = await A.evaluate(() => state.items.length); await A.evaluate(() => saveVersion("PUNTO"));
+  await A.evaluate(() => { state.items.pop(); save(); }); await A.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(800);
+  if (prima) { await prima(db); await ricaricaSemplice(A); }
+  return { db, ctx, A, n };
+}
+const ripristina = (A) => A.evaluate(() => restoreVersion(loadVersions().findIndex((v) => v.name === "PUNTO")));
+const aperta = (A) => A.evaluate(() => { const m = document.getElementById("confirmModal"); return !!m && !m.hidden; });
+scenari.bassiinvio = async () => {
+  console.log("BASSI-2: online più recente, «Annulla» a fuoco: Invio non ripristina");
+  const { db, ctx, A, n } = await conPunto(); db.rows[0].updated_at = db.now();
+  await ripristina(A); await dorme(1200); ok(await aperta(A), "la conferma c'è"); await A.keyboard.press("Enter"); await dorme(800);
+  ok((await A.evaluate(() => state.items.length)) === n - 1 && !(await aperta(A)), "Invio = il tasto col fuoco: niente ripristino");
+  await ctx.close();
+};
+scenari.bassicestino = async () => {
+  console.log("BASSI-3: il progetto aperto è finito nel Cestino altrove: il ripristino torna come progetto nuovo");
+  const { db, ctx, A, n } = await conPunto(); db.rows[0].deleted_at = db.now(); db.rows[0].updated_at = db.now();
+  const prima = db.rows[0].data.variants[0].state.items.length;
+  await ripristina(A); await rispondi(A, "ok", 6000); await dorme(2500); await A.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1500);
+  const nuovo = db.rows.filter((r) => !r.deleted_at);
+  ok(nuovo.length === 1 && nuovo[0].data.variants[0].state.items.length === n, "è un progetto nuovo, fuori dal Cestino (" + nuovo.length + ")");
+  ok(db.rows[0].data.variants[0].state.items.length === prima, "quello nel Cestino resta com'era");
+  await ctx.close();
+};
+scenari.bassibloccato = async () => {
+  console.log("BASSI-5: punto di un progetto bloccato: il ripristino non finge di riuscire");
+  const { db, ctx, A, n } = await conPunto(); secondo(db);
+  await A.evaluate((id) => window.__cloud.open(id), PID2); await rispondi(A, "ok", 6000).catch(() => null); await dorme(2000);
+  db.rows[0].is_locked = true; db.rows[0].updated_at = db.now();
+  await A.evaluate(() => { if (!versEdit) toggleVersionEdit(); rigaRipristina(loadVersions().findIndex((v) => v.name === "PUNTO")); });
+  await rispondi(A, "ok", 6000).catch(() => null); await dorme(2500);   /* «Aprire il progetto?» */
+  const t = await A.evaluate(() => (document.getElementById("cloudToast") || {}).textContent || "");
+  ok(!(await aperta(A)) && /sbloccalo/i.test(t), "aperto il progetto bloccato, lo dice invece di chiedere conferma (" + t.slice(0, 60) + ")");
+  ok((await A.evaluate(() => state.items.length)) === n - 1, "e non cambia niente");
+  await ctx.close();
+};
+scenari.bassisessione = async () => {
+  console.log("BASSI-8: nessuna riga e nessun errore, ma la sessione non c'è più: non è «progetto sparito»");
+  const { db, ctx, A } = await conPunto(); const rev = () => A.evaluate((id) => new Promise((r) => window.__cloud.revOnline(id, r)), PID);
+  const via = db.rows.splice(0, 1);
+  ok((await rev()) === "sparito", "con la sessione, niente riga = non c'è più");
+  await A.evaluate(() => { window.supabase.createClient().auth.getSession = () => Promise.resolve({ data: { session: null }, error: null }); });
+  ok((await rev()) === null, "senza sessione non si sa");
+  db.rows.push(...via); await ctx.close();
+};
+scenari.bassifili = async () => {
+  console.log("BASSI-9: i fili di uscita e di ripresa, provati dal comportamento");
+  const db = new Db(); db.seed("Prova", 1); secondo(db); const ctx = await contesto(db);
+  const A = await scheda(ctx, "A"); const B = await schedaConLink(ctx, "B", db);
+  db.offline.add("A"); db.offline.add("B"); await aggiungi(A, 1); await dorme(800); await aggiungi(B, 4);
+  const ram = () => B.evaluate(() => loadVersions().filter((v) => v.ram === true).length);
+  const togli = () => B.evaluate(() => localStorage.setItem("stageplot_versions", "[]"));
+  await dorme(500); await togli(); await B.evaluate(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true }))); ok((await ram()) === 1, "beforeunload scrive il punto");
+  await togli(); await B.evaluate(() => window.dispatchEvent(new Event("pagehide"))); ok((await ram()) === 1, "pagehide scrive il punto");
+  db.offline.delete("A"); await A.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(2000);
+  const n = await B.evaluate(() => state.items.length);
+  const slot = await B.evaluate(() => JSON.parse(localStorage.getItem("stageplot_v1")));
+  ok(slot._local.cloudId === PID2 && slot.variants[0].state.items.length === n, "A al sicuro: il lavoro di B va nello spazio locale senza toccare niente (" + (slot.variants[0].state.items.length) + "/" + n + ")");
+  await ctx.close();
+};
 /* (3b) i punti di recupero di un lavoro non ancora ripreso non vengono potati dal tetto di 30 punti (la potatura toglie i più vecchi: erano proprio loro) */
 scenari.puntiprotetti = async () => {
   console.log("PUNTI-PROTETTI: 40 punti nuovi dopo un punto d'uscita non ancora ripreso");
