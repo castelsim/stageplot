@@ -54714,6 +54714,97 @@ t("R1 · la richiesta del nome non parla di Consulenza a chi sta condividendo", 
   const f = appjs.slice(appjs.indexOf("function askProjectName(then){"), appjs.indexOf("function saveProject(onSaved"));
   ok(/Serve per ritrovarlo e per riconoscerlo quando lo mandi\. Es\. /.test(f) && !/Consulenza Tecnica/.test(f));
 });
+/* ===== POSTO DI PARTENZA PER RUOLO (approvato il 25/12/2026, KB musicisti.band.front-line) ===== */
+const BAND_R4 = ["batteria", "bassstand", "gtstand", "cantante", "tastiera"];
+const OVER_R4 = { gtstand: { sedia: true, leggio: true, ampli: true, pedaliera: true, w: 80, d: 190 }, bassstand: { sedia: true, leggio: true, ampli: true, pedaliera: true, w: 80, d: 190 }, tastiera: { fig: true } };
+function conPalcoR4(W, D, opz, fn) {
+  const prima = { stage: A.state.stage, vb: A.vb, rot: A.viewRot, lib: A.LIB_ICONS };
+  try {
+    A.LIB_ICONS = iconeVere();
+    reset();
+    A.state.stage = { w: W, d: D, blocks: (opz && opz.blocks) || [{ x: 0, y: 0, w: W, d: D }] };
+    A.viewRot = !!(opz && opz.girata);
+    A.vb = (opz && opz.vb) || (A.viewRot ? { x: -100, y: -W - 100, w: D + 200, h: W + 200 } : { x: -100, y: -100, w: W + 200, h: D + 200 });
+    __vistaR4 = { vb: Object.assign({}, A.vb), rot: A.viewRot };
+    fn();
+  } finally { A.state.stage = prima.stage; A.vb = prima.vb; A.viewRot = prima.rot; A.LIB_ICONS = prima.lib; reset(); }
+}
+const vistaR4 = (vb, rot) => { A.vb = Object.assign({}, vb); A.viewRot = rot; };
+let __vistaR4 = null;
+const posaR4 = (k) => { vistaR4(__vistaR4.vb, __vistaR4.rot); const n = A.state.items.length; A.addItem(k, OVER_R4[k] ? Object.assign({}, OVER_R4[k]) : undefined); return A.state.items.slice(n).find((x) => x.type === k); };
+const rettR4 = (it) => { const g = A.ingombroDisegnato(it); return { x0: g.x - g.w / 2, x1: g.x + g.w / 2, y0: g.y - g.d / 2, y1: g.y + g.d / 2 }; };
+const toccaR4 = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+t("posa per ruolo: cinque strumenti su 8×6, 10×8 e 12×8 nascono al loro posto, dentro il palco e senza sovrapporsi", () => {
+  for (const [W, D] of [[800, 600], [1000, 800], [1200, 800]]) conPalcoR4(W, D, null, () => {
+    const m = {}; BAND_R4.forEach((k) => { m[k] = posaR4(k); });
+    const qui = " (" + W / 100 + "×" + D / 100 + ")";
+    ok(Math.abs(m.cantante.x - W / 2) <= 15 && m.cantante.y >= D - 225, "voce davanti al centro" + qui);
+    ok(m.batteria.y <= 200 && Math.abs(m.batteria.x - W / 2) <= 15, "batteria in fondo" + qui);
+    ok(m.tastiera.y <= 200 && m.tastiera.x < W * 0.35, "tastiera in fondo a sinistra" + qui);
+    ok(m.gtstand.x < W * 0.3 && m.gtstand.y > D / 2, "chitarra a sinistra di chi guarda" + qui);
+    ok(m.bassstand.x > W * 0.7 && m.bassstand.y > D / 2, "basso a destra di chi guarda" + qui);
+    const r = BAND_R4.map((k) => rettR4(m[k]));
+    r.forEach((a, i) => { ok(a.x0 >= 0 && a.x1 <= W && a.y0 >= 0 && a.y1 <= D, BAND_R4[i] + " dentro il palco" + qui);
+      r.slice(i + 1).forEach((b, j) => ok(!toccaR4(a, b), BAND_R4[i] + " sopra " + BAND_R4[i + 1 + j] + qui)); });
+  });
+});
+t("posa per ruolo: la seconda voce va accanto alla prima; la vista girata del telefono dà gli stessi posti", () => {
+  let dritta;
+  conPalcoR4(800, 600, null, () => {
+    const a = posaR4("cantante"), b = posaR4("cantante");
+    ok(b.y === a.y && Math.abs(b.x - a.x) >= 60 && Math.abs(b.x - a.x) <= 120, "seconda voce di fianco, atteso stessa riga, ottenuto " + [b.x - a.x, b.y - a.y]);
+    A.state.items = []; dritta = BAND_R4.map((k) => { const it = posaR4(k); return [it.x, it.y]; });
+  });
+  conPalcoR4(800, 600, { girata: true }, () => eq(BAND_R4.map((k) => { const it = posaR4(k); return [it.x, it.y]; }), dritta, "girata"));
+});
+t("posa per ruolo: con la vista ingrandita, con più blocchi, col punto dato e per gli altri ruoli non cambia niente", () => {
+  conPalcoR4(800, 600, { vb: { x: 400, y: 100, w: 300, h: 250 } }, () => {
+    A.addCascade = 0; const v = posaR4("cantante"); ok(Math.abs(v.x - 550) <= 25 && Math.abs(v.y - 225) <= 25, "nasce al centro della vista, non a " + [v.x, v.y]);
+  });
+  conPalcoR4(800, 600, { blocks: [{ x: 0, y: 0, w: 800, d: 600 }, { x: 300, y: 600, w: 200, d: 200 }] }, () => eq(A.postoDiRuolo({ type: "cantante", w: 70, d: 120, label: "" }), null, "più blocchi"));
+  conPalcoR4(800, 600, null, () => {
+    eq(A.postoDiRuolo({ type: "corista", w: 70, d: 90, label: "" }), null, "ruolo non previsto");
+    const g = add("gtstand", 700, 100); eq([g.x, g.y], [700, 100], "trascinamento dal catalogo: il punto dato vale");
+  });
+});
+t("posa per ruolo: un solo «Annulla» toglie lo strumento appena posato (e la sua DI)", () => {
+  conPalcoR4(800, 600, null, () => {
+    A.resetHistory(); A.recordHistory();
+    posaR4("bassstand"); ok(A.state.items.length >= 1, "posato"); A.recordHistory();
+    A.undo(); eq(A.state.items.length, 0, "dopo un Annulla il palco è vuoto");
+  });
+});
+t("posa per ruolo: il basso non nasce con l'ampli sopra chi c'è già", () => {
+  conPalcoR4(800, 600, null, () => {
+    const spia = add("wedge", 575, 320);
+    const bs = posaR4("bassstand"), b = { x0: bs.x - 77, x1: bs.x + 55, y0: bs.y - 115, y1: bs.y + 112 }, w = { x0: spia.x - spia.w / 2, x1: spia.x + spia.w / 2, y0: spia.y - spia.d / 2, y1: spia.y + spia.d / 2 };
+    ok(!toccaR4(b, w), "l'ampli finisce sopra la spia");
+  });
+});
+t("posa per ruolo: la batteria sale sulla pedana o sul tappeto già messi, non ci va accanto", () => {
+  for (const sotto of ["pedana", "tappeto"]) conPalcoR4(800, 600, null, () => {
+    add(sotto, 400, 110, { w: 300, d: 200 });
+    const b = posaR4("batteria");
+    ok(Math.abs(b.x - 400) <= 15 && Math.abs(b.y - 130) <= 15, sotto + ": batteria in " + [b.x, b.y]);
+  });
+});
+t("posa per ruolo: su un palco piccolo chitarra e basso non si scambiano di lato", () => {
+  for (const [W, D] of [[500, 400], [600, 400]]) conPalcoR4(W, D, null, () => {
+    for (const ordine of [["batteria", "bassstand", "gtstand"], ["batteria", "cantante", "tastiera", "bassstand", "gtstand"], ["tastiera", "batteria", "gtstand", "cantante", "bassstand"]]) {
+      A.state.items = []; const m = {}; ordine.forEach((k) => { m[k] = posaR4(k); });
+      ok(m.gtstand.x <= W / 2 && m.bassstand.x >= W / 2, W + "×" + D + " " + ordine.join(">") + ": chitarra x=" + m.gtstand.x + ", basso x=" + m.bassstand.x);
+    }
+  });
+});
+t("posa per ruolo: palco piccolo e a semicerchio, mai fuori dal palco", () => {
+  conPalcoR4(400, 300, null, () => BAND_R4.concat(["cantante"]).forEach((k) => { const it = posaR4(k); ok(it.x >= 0 && it.x <= 400 && it.y >= 0 && it.y <= 300, k + " fuori: " + [it.x, it.y]); }));
+  const semi = { x: 0, y: 0, w: 800, d: 600, shape: "semi", flat: "top" };
+  conPalcoR4(800, 600, { blocks: [semi] }, () => {
+    const poli = A.bglSemiPoligono(semi);
+    BAND_R4.forEach((k) => { const a = rettR4(posaR4(k));
+      [[a.x0, a.y0], [a.x1, a.y0], [a.x0, a.y1], [a.x1, a.y1]].forEach((q) => ok(A.pointInPoly(q[0], q[1], poli), k + " esce dalla curva in " + q.map(Math.round))); });
+  });
+});
 if (SHARD) console.log("\nshard " + SHARD.k + "/" + SHARD.n + ": " + (pass + fail) + " test eseguiti (di cui " + __pesantiEseguiti + " pesanti su " + Object.keys(PESANTI).length + " elencati), " + __verifiche + " verifiche");
 t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne rinomini uno, aggiorna l'elenco o perde il parallelismo in CI", () => {
   const mancanti = Object.keys(PESANTI).filter((n) => !__nomiTest.has(n));
