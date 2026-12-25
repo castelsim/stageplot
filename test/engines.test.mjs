@@ -27805,7 +27805,7 @@ t("il palco vuoto dice come si comincia", () => {
 t("dopo un'eliminazione si vede cosa è successo, e come tornare indietro", () => {
   const fn = appjs.slice(appjs.indexOf("function deleteSel()"), appjs.indexOf("function applyStageWidth"));
   ok(/window\.__toast\(/.test(fn), "l'eliminazione lo dice");
-  ok(/label:"Annulla"/.test(fn), "e offre la via d'uscita");
+  ok(/label:uiT\("barra\.annulla"\)/.test(fn), "e offre la via d'uscita");   /* 26/12: nella lingua dell'interfaccia */
   ok(/typeof undo==="function"\) undo\(\)/.test(fn), "che è l'annulla vero, non un rimedio a parte");
   /* Singolare e plurale: «1 elementi eliminati» è il genere di sciatteria che fa sembrare rotto
      tutto il resto. */
