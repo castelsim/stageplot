@@ -28419,6 +28419,7 @@ function lblTesti(it){
   if(due) return [abbrOf({type:it.type, label:due[0]}), abbrOf({type:it.type, label:due[1]})];
   return [lblText(it.label, it, true), lblText(it.label2, it, false)];
 }
+var SIGLE_FIATI_EN={"Cor":"Hn", "Fg":"Bsn", "Tr":"Tpt", "Ott":"Picc", "C. ingl.":"E.Hn"};
 function abbrOf(it){
   if(it.abbr) return it.abbr;
   /* «1-2» è un intervallo di due musicisti, non «sezione 1, posto 2» (prima: «Cb I.2», «Vln I.3.4») */
@@ -28433,6 +28434,7 @@ function abbrOf(it){
   if(mm){ var parts=mm[1].trim().split(/[\s.\-]+/).filter(Boolean);
     if(parts.length>=2 && /^\d+$/.test(parts[0])) parts[0]=toRoman(parts[0]);   /* 2+ numeri: sezione in romano (Vln I.3); 1 numero: arabo (Vla 1) */
     num=parts.join("."); }
+  if(pro && typeof docEn==="function" && docEn()) pro=SIGLE_FIATI_EN[pro]||pro;   /* documento in inglese: Hn, Bsn, Tpt (25/12) */
   if(pro) return num ? (pro+" "+num) : pro;
   return autoAbbr(it.label);
 }
@@ -52584,6 +52586,7 @@ function renderStatusUI(){
   if(typeof barraCompattaAggiorna==="function") barraCompattaAggiorna();
   var by=document.getElementById("projApprovedBy");
   if(by){ by.hidden = (st!=="approvato"); if(!by.hidden && by.value!==(state.approval&&state.approval.by||"")) by.value=(state.approval&&state.approval.by)||""; }
+  if(typeof titoloVisAggiorna==="function") titoloVisAggiorna();   /* dopo «firmato da»: compare o sparisce e cambia il posto del titolo (25/12; ricalcola anche la barra compatta) */
   if(typeof applicaVersioneChiusa==="function") applicaVersioneChiusa();
 }
 /* ═══ VERSIONE CHIUSA = SCENA IN SOLA LETTURA (24/11/2026) ═══
