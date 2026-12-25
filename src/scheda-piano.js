@@ -158,6 +158,63 @@ function pianoModello(sezioni, opz){
   };
 }
 
+/* ── MATERIALI (lotto 3a, 26/12): quanto SERVE, contato dal palco. Sola lettura: nessun conto nuovo, i numeri sono quelli del «Foglio per il teatro»
+   (il campo «conti» di foglioTeatroDati) e della riga «Ascolti» (ascoltiConti). Una riga scritta nella scheda («Leggii: 24, li porta il teatro») si mostra com'è, sotto. */
+var PIANO_MAT_SCRITTE=[
+  ["sedie",/^(sedie|sedia|chairs?)\b/], ["sgabelli",/^(sgabell|stools?\b)/], ["leggii",/^(leggii|leggio|music stands?\b)/], ["pedana",/^(pedan|praticabil|risers?\b)/],
+  ["scalette",/^(scalett|scale\b|stairs?\b)/], ["parapetti",/^(parapett|guard ?rails?\b)/], ["prese",/^(prese|corrente|alimentazion|power|outlets?\b)/],
+  ["ascolti",/^(ascolti|spie|monitor|in-?ear|wedges?\b)/]
+];
+function pianoMateriali(scena, voci){
+  var c=scena && scena.foglio && scena.foglio.conti; if(!c) return [];
+  var en=(typeof I18N!=="undefined" && I18N.lang==="en"), out=[];
+  var tr=function(t){ t=String(t); return uTxt(en ? (_docEnTrad(t)||t) : t); };
+  var num=function(t){ return uTxt(en ? String(t).replace(/(\d),(\d)/g,"$1.$2") : String(t)); };   /* misure del disegno: in inglese col punto, poi l'unità del progetto */
+  var riga=function(k, nome, n, det){ out.push({k:k, nome:nome, n:n, det:(det||[]).filter(Boolean), scritto:[]}); };
+  var se=function(k, nome, n, det){ if(n) riga(k, nome, n, det); };
+  if(c.sedie) riga("sedie", uiT("scheda.mat.sedie"), c.sedie.n, [c.sedie.dettaglio, c.sedie.disegnate ? uiT("scheda.mat.disegnate",{n:c.sedie.disegnate}) : ""]);
+  se("poltrone", uiT("scheda.mat.poltrone"), c.poltrone);
+  se("sgabelli", uiT("scheda.mat.sgabelli"), c.sgabelli, [(c.sgabelliTesto||[]).map(function(x){ return tr(x.replace(/^(\d+ sgabell[io]): (.*)$/, "$1 ($2)")); }).join(", ")]);
+  se("puntali", uiT("scheda.mat.puntali"), c.puntali);
+  se("leggii", uiT("scheda.mat.leggii"), c.leggii, [c.luci ? uiT("scheda.mat.conLuce") : "", c.leggiiDirettore ? uiT("scheda.mat.piuDirettore",{n:c.leggiiDirettore}) : ""]);
+  if(!c.leggii) se("leggiodir", uiT("scheda.mat.leggioDirettore"), c.leggiiDirettore);
+  se("podio", uiT("scheda.mat.podio"), c.podio);
+  (c.pedane||[]).forEach(function(g){
+    var p={n:g.n, m:num(g.misura)}, nome=g.arco ? uiT("scheda.mat.pedanaArco",p) : g.coro ? uiT("scheda.mat.pedanaCoro",p) : uiT("scheda.mat.pedana",p);
+    var det=[uTxt(uiT("scheda.mat.altezza",{h:g.h})), g.arco ? uiT("scheda.mat.cordaFreccia") : "", g.spessore ? num(uiT("scheda.mat.spessore",{m:g.spessore})) : "", g.terra ? uTxt(uiT("scheda.mat.daTerra",{h:g.terra})) : ""];
+    riga("pedana", nome, g.n, det); out[out.length-1].misura=g.misura;
+  });
+  if(c.moduli) riga("moduli", uTxt(uiT("scheda.mat.moduli")), c.moduli, [Object.keys(c.moduliPerH).map(Number).sort(function(a,b){ return a-b; }).map(function(h){ return uTxt(uiT("scheda.mat.moduliH",{n:c.moduliPerH[h], h:h})); }).join(" · ")]);
+  se("daConfermare", uiT("scheda.mat.daConfermare"), c.daConfermare);
+  if(c.scalette && c.scalette.length) riga("scalette", uiT("scheda.mat.scalette"), "", c.scalette.map(tr));
+  if(c.parapettiM) riga("parapetti", uiT("scheda.mat.parapetti"), num(c.parapettiM+" m"));
+  se("rampe", uiT("scheda.mat.rampe"), c.rampe);
+  if(c.prese) riga("prese", uiT("scheda.mat.prese"), "", [tr(c.prese)]);
+  if(c.alimentazione && c.alimentazione.length) riga("alimentazione", uiT("scheda.mat.alimentazione"), "", [c.alimentazione.join("; ")+" "+uiT("scheda.mat.dalTeatro")]);   /* testo scritto dall'utente: non si traduce */
+  var a=scena.ascolti||{};
+  if(a.wedge||a.sidefill||a.drumfill||a.iem||a.hearback){   /* stessa condizione della riga «Ascolti» del cartiglio */
+    se("wedge", uiT("scheda.mat.wedge"), a.wedge); se("sidefill", uiT("scheda.mat.sidefill"), a.sidefill); se("drumfill", uiT("scheda.mat.drumfill"), a.drumfill);
+    se("iem", uiT("scheda.mat.iem"), a.iem); se("hub", uiT("scheda.mat.hub"), a.hub); se("hearback", uiT("scheda.mat.hearback"), a.hearback);
+  }
+  /* ciò che è scritto nel piano su quel materiale, com'è scritto: ogni riga una volta sola, sulla prima voce del suo genere */
+  var ascolti={wedge:1, sidefill:1, drumfill:1, iem:1, hub:1, hearback:1};
+  (voci||[]).forEach(function(v){
+    var e=pianoPiega(v.etichetta); if(!e) return;
+    var f=PIANO_MAT_SCRITTE.filter(function(x){ return x[1].test(e); })[0]; if(!f) return;
+    var su=out.filter(function(r){ return f[0]==="ascolti" ? ascolti[r.k] : f[0]==="leggii" ? (r.k==="leggii"||r.k==="leggiodir") : f[0]==="prese" ? (r.k==="prese"||r.k==="alimentazione") : r.k===f[0]; })[0];
+    if(su) su.scritto.push(v.etichetta+": "+v.testo);
+  });
+  return out;
+}
+function pianoMaterialiHtml(M, scenaNome){
+  if(!M.length) return "";
+  var righe=M.map(function(r){
+    return '<div class="pp-m"><span class="pp-c"><span class="pp-mn">'+schedaEsc(r.nome)+'</span>'+(r.det.length?'<span class="pp-s">'+schedaEsc(r.det.join(" · "))+'</span>':'')+
+      r.scritto.map(function(t){ return '<span class="pp-sc">«'+schedaEsc(t)+'»</span>'; }).join("")+'</span><span class="pp-mq">'+schedaEsc(r.n==null?"":r.n)+'</span></div>';
+  }).join("");
+  return '<div class="pp-bl pp-mat"><div class="pp-h">'+schedaEsc(uiT("scheda.mat.titolo"))+'<i>'+schedaEsc(uiT("scheda.mat.dalPalco")+(scenaNome?" · "+scenaNome:""))+'</i></div>'+righe+'</div>';
+}
+
 /* ── SCRIVERE (lotto 2, 25/12): sempre e solo UNA riga del testo di una sezione. Tutto il resto resta byte per byte. ── */
 var PIANO_PASTI=/\b(pranzo|cena|colazione|merenda|pasti|pasto|catering|buffet|spuntino|rinfresco|ristorante|brunch|aperitivo|lunch|dinner|breakfast|snack|meals?)\b/;
 var PIANO_MAX=20000, PIANO_MAX_ORARI=60;   /* i limiti di scheda_aggiorna (sch_errori, 0117) */
@@ -362,8 +419,9 @@ function pianoHtml(s, sola, opz){
   var m=pianoModello(s.sezioni, opz), h="";
   var tutte='<button type="button" class="pp-lnk-b" data-sc="pp-tutte">'+schedaEsc(uiT("scheda.piano.tutte"))+'</button>';
   var ed=s.ed, apri=!!ed && (!sola || s.offline), messo=false;
+  var materiali=opz.scena ? pianoMaterialiHtml(pianoMateriali(opz.scena, pianoVoci((s.sezioni||[]).filter(function(z){ return z.sezione==="logistica"; }).map(function(z){ return String(z.testo||""); }).join("\n"))), opz.scena.nome) : "";
   if(m.vuoto){
-    return (apri?pianoModulo(ed, s.salvando):"")+'<p class="sc-vuota pp-inv">'+schedaEsc(uiT("scheda.piano.vuoto"))+(sola?"":' <button type="button" class="sc-b sc-pri" data-sc="mod" data-s="convocazioni">'+schedaEsc(uiT("scheda.piano.apriOrari"))+'</button>')+'</p>'+tutte;
+    return (apri?pianoModulo(ed, s.salvando):"")+'<p class="sc-vuota pp-inv">'+schedaEsc(uiT("scheda.piano.vuoto"))+(sola?"":' <button type="button" class="sc-b sc-pri" data-sc="mod" data-s="convocazioni">'+schedaEsc(uiT("scheda.piano.apriOrari"))+'</button>')+'</p>'+materiali+tutte;
   }
   var quando=m.giorni===null?"":m.giorni===0?uiT("scheda.piano.oggi"):m.giorni===1?uiT("scheda.piano.domani"):uiT("scheda.piano.traGiorni",{n:m.giorni});
   var stato=m.chiudere.length?'<span class="pp-f dc">'+schedaEsc(uiT("scheda.piano.daChiarireN",{n:m.chiudere.length}))+'</span>':(m.tuttoChiaro?'<span class="pp-f ok">'+schedaEsc(uiT("scheda.piano.tuttoChiaro"))+'</span>':"");
@@ -388,7 +446,7 @@ function pianoHtml(s, sola, opz){
     return '<div class="pp-cont">'+riga("contatti", "logistica", v.n, v.etichetta, "pp-et", v.testo||"—", "", v.stato==="da_chiarire")+(v.tel?'<a class="pp-tel" href="tel:'+schedaEsc(v.tel)+'">'+schedaEsc(uiT("scheda.piano.chiama"))+'</a>':'')+'</div>';
   }).join(""));
   /* il giorno del concerto: prima la giornata, subito sotto chi chiamare */
-  h+= m.giorni===0 ? giornata+contatti+chiudere+pasti+luogo : chiudere+giornata+pasti+luogo+contatti;
+  h+= m.giorni===0 ? giornata+contatti+chiudere+pasti+materiali+luogo : chiudere+giornata+pasti+materiali+luogo+contatti;
   if(apri && !messo) h=pianoModulo(ed, s.salvando)+h;   /* la voce non è più in quel blocco: il modulo resta, con ciò che hai scritto */
   if(m.resto.length) h+='<div class="pp-chips">'+m.resto.map(function(x){
     return '<button type="button" class="pp-chip'+(x.daChiarire?" dc":"")+'" data-sc="pp-tutte" data-s="'+x.sez+'"><b>'+schedaEsc(SCHEDA_NOMI[x.sez]||x.sez)+'</b> '+x.quante+'</button>';
