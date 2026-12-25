@@ -19118,8 +19118,8 @@ function pedanaLatiOccupati(r, conScale){
   });
   return oc;
 }
-/* Di quanto spostare (lungo l'asse dell'elemento) un nome AUTOMATICO perché non stia a cavallo di una linea di pedane accostate: il minimo
-   che basta, mai più di un corpo e un quinto (più l'inclinazione); 0 se non serve o se non c'è posto. w, h = larghezza e corpo del nome in cm di palco. */
+/* Di quanto spostare (lungo l'asse dell'elemento) un nome AUTOMATICO a cavallo di una linea di pedane accostate per portarlo FUORI, sul
+   pavimento libero: il minimo che basta; 0 se non serve o se fuori non c'è posto. w, h = larghezza e corpo del nome in cm di palco. */
 function nomeScostoDaPedane(it, ly, w, h, sopra){
   var ps=(state.items||[]).filter(function(r){ return r.id!==it.id && TYPES[r.type] && TYPES[r.type].riser && r.type!=="pedanaarco" && Object.keys(pedanaLatiOccupati(r)).length; });
   if(!ps.length) return 0;
@@ -19134,16 +19134,14 @@ function nomeScostoDaPedane(it, ly, w, h, sopra){
     });
   }
   if(!taglia(0)) return 0;
-  /* mai nella pedana di un'altra fila: il nome sembrerebbe di quella. Fuori dal disegno solo se lì c'è pavimento libero, altrimenti
-     verso il proprio elemento, dentro la sua pedana */
+  /* il nome esce solo sul PAVIMENTO LIBERO (fila di fondo): mai nella pedana di un'altra fila, dove sembrerebbe di quella */
   function suPedana(t){
     var cy=ly-0.28*h+t, X=it.x-cy*Math.sin(a), Y=it.y+cy*Math.cos(a);
     return ps.some(function(r){ var b=-(r.rot||0)*Math.PI/180; return Math.abs((X-r.x)*Math.cos(b)-(Y-r.y)*Math.sin(b))<r.w/2 && Math.abs((X-r.x)*Math.sin(b)+(Y-r.y)*Math.cos(b))<r.d/2; });
   }
   var verso=sopra ? 1 : -1, max=Math.round(h*1.2+w*Math.abs(Math.sin(a))), t;   /* un nome inclinato è più alto */
   for(t=1;t<=max;t++) if(!taglia(-t*verso) && !suPedana(-t*verso)) return -t*verso;
-  for(t=1;t<=max;t++) if(!taglia(t*verso)) return t*verso;
-  return 0;
+  return 0;   /* niente spostamento DENTRO la fila: il nome coprirebbe testa e strumento (peggio della linea tagliata) */
 }
 function riserDimSide(it){
   if(it.dimSide && it.dimSide!=="auto") return it.dimSide;
@@ -19151,7 +19149,9 @@ function riserDimSide(it){
   var m={ bottom: D-(it.y+it.d/2), top: it.y-it.d/2, right: W-(it.x+it.w/2), left: it.x-it.w/2 };
   var best="bottom", bv=-1e9, oc=(TYPES[it.type] && TYPES[it.type].riser) ? pedanaLatiOccupati(it, true) : {};   /* per la misura contano anche le scale appoggiate */
   if(oc.bottom && oc.top && oc.left && oc.right) oc={};
-  ["bottom","top","right","left"].forEach(function(k){ if(!oc[k] && m[k]>bv+1){ bv=m[k]; best=k; } });
+  /* una colonna di file scrive tutte le misure sul FIANCO: davanti alla prima riga ci sono i nomi di chi suona lì sotto («4×1 m · h20» contro «Violino II 3-4») */
+  var fianco=(oc.top || oc.bottom) && !(oc.left && oc.right);
+  ["bottom","top","right","left"].forEach(function(k){ if(!oc[k] && !(fianco && (k==="bottom" || k==="top")) && m[k]>bv+1){ bv=m[k]; best=k; } });
   return best;
 }
 /* Il musicista con la SUA spia davanti, che porta lo stesso nome: il nome del musicista cade proprio

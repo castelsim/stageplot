@@ -55314,16 +55314,20 @@ t("UI 25/12: fra pedane accostate la misura va sul lato libero, anche con una sc
   A.state.items.push({ id: "s", type: "scala", x: 830, y: 300, w: 60, d: 90, rot: 0 });
   eq(A.riserDimSide(A.state.items[1]), "left", "a destra c'è la scala");
   eq(A.riserDimSide(P("z", 300, { id: "b", dimSide: "top" })), "top", "il lato scelto a mano resta");
+  A.state.items = [P("a", 100), P("b", 200)];
+  const davanti = A.riserDimSide(A.state.items[1]);
+  ok(davanti === "left" || davanti === "right", "anche la fila davanti scrive di fianco, sotto ci sono i nomi di chi suona lì: " + davanti);
   A.state.items = prima;
 });
 t("UI 25/12: un nome automatico non sta a cavallo della linea fra due pedane; quello spostato a mano non si tocca", () => {
   const P = (id, y) => ({ id, type: "pedana", x: 600, y, w: 400, d: 100, h: 40, rot: 0 }), prima = A.state.items;
   A.state.items = [P("a", 200), P("b", 300)];
-  const chi = { id: "m", type: "flauto", x: 600, y: 300, rot: 0 };
-  const dy = A.nomeScostoDaPedane(chi, -50, 50, 14, true);
-  ok(dy > 0, "scende verso il suo musicista: " + dy);
-  ok(300 - 50 + dy - 0.75 * 14 > 250, "le lettere stanno sotto la linea fra le due pedane");
-  eq(A.nomeScostoDaPedane(chi, 0, 50, 14, true), 0, "in mezzo alla pedana non si muove");
+  const fondo = { id: "m", type: "flauto", x: 600, y: 200, rot: 0 };
+  const dy = A.nomeScostoDaPedane(fondo, -50, 50, 14, true);
+  ok(dy < 0, "nella fila di fondo il nome esce sopra la pedana: " + dy);
+  ok(200 - 50 + dy + 0.2 * 14 < 150, "le lettere stanno fuori, sopra la linea");
+  eq(A.nomeScostoDaPedane({ id: "n", type: "flauto", x: 600, y: 300, rot: 0 }, -50, 50, 14, true), 0, "fra due file resta dov'è: non si copre il musicista");
+  eq(A.nomeScostoDaPedane(fondo, 0, 50, 14, true), 0, "in mezzo alla pedana non si muove");
   const js = readFileSync(join(root, "app.js"), "utf8");
   ok(/!lblOffOf\([a-z]\) ?&& ?[a-z]\.lblAbove ?== ?null|!lblOffOf\(it\) && it\.lblAbove==null/.test(js), "chi ha scelto distanza o sopra/sotto resta dov'è");
   A.state.items = prima;
