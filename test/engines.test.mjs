@@ -54550,7 +54550,14 @@ t("N8-3 · interruttore SPENTO: senza cloud o con `spazi_spenti` il pannello di 
     const sqlC10 = readFileSync(join(cartella, fC10), "utf8"), nuovaC10 = fn(sqlC10);
     const senzaC10 = nuovaC10.replace(/,\n\s*-- C10\/D1[^\n]*\n\s*-- Solo valori[^\n]*\n\s*'micMode'[^\n]*\n\s*'mano'[^\n]*\n\s*'nomic'[^\n]*\n/, "\n");
     eq(senzaC10.replace(/\s+/g, " "), nuova.replace(/\s+/g, " "), "tolti i tre campi C10, la funzione è identica a quella della 0139");
-    const dopo = readdirSync(cartella).filter((n) => n > f0139 && n !== fC10).map((n) => readFileSync(join(cartella, n), "utf8")).join("\n");
+    /* MCP CONTA (0148): la ridefinisce ancora, con gli stessi campi della 0140 più quelli che i conteggi leggono */
+    const fConta = readdirSync(cartella).find((n) => /^\d+_mcp_leggi_parti\.sql$/.test(n));
+    ok(fConta && fConta > fC10, "migrazione delle parti trovata, dopo la C10");
+    const sqlConta = readFileSync(join(cartella, fConta), "utf8"), nuovaConta = fn(sqlConta);
+    const senzaConta = nuovaConta.replace(/,\n\s*-- 0148:[\s\S]*?\) end\n/, "\n");
+    eq(senzaConta.replace(/\s+/g, " "), nuovaC10.replace(/\s+/g, " "), "tolti i campi 0148, la funzione è identica a quella della 0140");
+    ok(!/grant|revoke/i.test(sqlConta.replace(/--[^\n]*/g, "")), "firma e permessi invariati (nessun grant/revoke)");
+    const dopo = readdirSync(cartella).filter((n) => n > f0139 && n !== fC10 && n !== fConta).map((n) => readFileSync(join(cartella, n), "utf8")).join("\n");
     ok(!/function public\.mcp_leggi_per\b/.test(dopo), "nessun'altra migrazione successiva la ridefinisce");
   });
 }
