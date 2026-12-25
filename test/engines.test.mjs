@@ -37332,6 +37332,21 @@ t("orientamento: il pannello Audit e la pillola «cose da guardare» lo mostrano
   ok(/x\.rule==="orientamento"; \}\)\.length;/.test(js.slice(js.indexOf("function cosaMancaFrase"), js.indexOf("function cosaMancaBreve"))), "la pillola conta la domanda");
 });
 
+/* ---- SR-07 (25/12/2026): la colonna `title` entra nel documento solo se il progetto è stato rinominato dalla lista ---- */
+t("SR-07: il ripiego scritto dal salvataggio non diventa il titolo del progetto", () => {
+  eq(A.titoloDiRipiego({ titolo: "", luogo: "" }), "Senza titolo", "senza niente");
+  eq(A.titoloDiRipiego({ titolo: "", luogo: " Teatro Prova " }), "Teatro Prova", "col luogo");
+  eq(A.titoloDiRipiego({ titolo: "Concerto", luogo: "Teatro Prova" }), "Concerto", "il titolo vince sul luogo");
+  eq(A.titoloDaColonna("Senza titolo", { titolo: "", luogo: "" }), null, "ripiego: il titolo resta vuoto");
+  eq(A.titoloDaColonna("Teatro Prova", { titolo: "", luogo: "Teatro Prova" }), null, "ripiego col luogo");
+  eq(A.titoloDaColonna("Concerto", { titolo: "Concerto" }), null, "titolo normale: niente da cambiare");
+  eq(A.titoloDaColonna("Nome scelto", { titolo: "", luogo: "" }), "Nome scelto", "rinominato dalla lista");
+  eq(A.titoloDaColonna("Nome nuovo", { titolo: "Vecchio" }), "Nome nuovo", "rinominato con un titolo già scritto");
+  eq(A.titoloDaColonna("Senza titolo", { titolo: "Vecchio" }), "Senza titolo", "rinominato proprio «Senza titolo»");
+  eq(A.titoloDaColonna(null, { titolo: "Vecchio" }), null, "senza colonna");
+  eq(A.titoloDaColonna("a".repeat(200), { titolo: "" }).length, 120, "tetto di 120 caratteri");
+});
+
 /* ---- STATO DEL DOCUMENTO: «Provvisorio» / «Definitivo» (15/11/2026, S22 parte 1) ---- */
 t("Stato del documento: normalizzazione, salvataggio e riapertura; assente = come prima", () => {
   reset();
