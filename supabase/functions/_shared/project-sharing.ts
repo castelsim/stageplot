@@ -19,6 +19,17 @@ function stripContacts(state: unknown): void {
 }
 
 /**
+ * Nomi di persona sugli elementi (`items[].persona`): arrivano a chi non è proprietario SOLO se l'autore ha scelto
+ * «Persona» o «Entrambi». Unica regola del server, gemella di `stateForPublicShare` in index.template.html (stesse
+ * fixture: test/fixtures/nomi-persona/casi.json). Non dipende dal consenso ai contatti. Lavora sulla copia ricevuta.
+ */
+function stripNomiPersona(state: unknown): void {
+  if (!isRecord(state) || !Array.isArray(state.items)) return;
+  if (state.etichette === "persona" || state.etichette === "entrambi") return;
+  for (const item of state.items) if (isRecord(item)) delete item.persona;
+}
+
+/**
  * Orchestre (lotto 8) non scrive nulla nel documento: il collegamento produzione ↔ progetto vive nelle
  * tabelle `orc_*`. Se un giorno una chiave `orc_…` finisse nel blob (per errore, o per un client vecchio),
  * il link pubblico non deve comunque farla uscire: chi c'è in organico è un dato dell'orchestra.
@@ -86,10 +97,12 @@ export function projectDataForPublicShare(
     );
     const state = isRecord(selected) ? cloneJson(selected.state) : {};
     if (!consenso) stripContacts(state);
+    stripNomiPersona(state);
     stripOrchestre(state);
     return state;
   }
   if (!consenso) stripContacts(out);
+  stripNomiPersona(out);
   stripOrchestre(out);
   return out;
 }
@@ -107,10 +120,13 @@ export function redactSnapshotForFeedback(snapshot: unknown): unknown {
   if (!isRecord(out)) return out;
   if (Array.isArray(out.variants)) {
     for (const v of out.variants) {
-      if (isRecord(v) && isRecord(v.state)) stripContacts(v.state);
+      if (!isRecord(v) || !isRecord(v.state)) continue;
+      stripContacts(v.state);
+      stripNomiPersona(v.state);
     }
   }
   stripContacts(out);
+  stripNomiPersona(out);
   return out;
 }
 
