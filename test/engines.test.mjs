@@ -27805,7 +27805,7 @@ t("il palco vuoto dice come si comincia", () => {
 t("dopo un'eliminazione si vede cosa è successo, e come tornare indietro", () => {
   const fn = appjs.slice(appjs.indexOf("function deleteSel()"), appjs.indexOf("function applyStageWidth"));
   ok(/window\.__toast\(/.test(fn), "l'eliminazione lo dice");
-  ok(/label:"Annulla"/.test(fn), "e offre la via d'uscita");
+  ok(/label:uiT\("barra\.annulla"\)/.test(fn), "e offre la via d'uscita");   /* 26/12: nella lingua dell'interfaccia */
   ok(/typeof undo==="function"\) undo\(\)/.test(fn), "che è l'annulla vero, non un rimedio a parte");
   /* Singolare e plurale: «1 elementi eliminati» è il genere di sciatteria che fa sembrare rotto
      tutto il resto. */
@@ -55779,6 +55779,20 @@ t("R1 · Condividi: con l'account e senza chiave del link compare l'errore e nes
   eq([con.shareUrl.value, con.shareStatus.textContent], ["", "Impossibile preparare il link. Riprova."]);
   const senza = appConCondividi(false);
   eq(senza.shareUrl.value, "https://stageplot.it/app/#p=istantanea", "senza account come prima");
+});
+t("Coro, seguiti (26/12): la finestra delle voci non promette ciò che non fa — piano e podio arrivano se mancano, su un'orchestra solo voci, gradoni e microfoni", () => {
+  const nota = A.ORGANICI.coro.nota;
+  ok(!/si aggiungono dopo/.test(nota), "il piano arriva subito: " + nota);
+  ok(/orchestra/.test(nota) && /pianoforte/.test(nota) && /podio/.test(nota), nota);
+});
+t("Coro, seguiti (26/12): «Annulla» nel messaggio a comparsa si legge nella lingua dell'interfaccia", () => {
+  const en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8")), lingua = A.I18N.lang, dizio = A.I18N.dict.en, toast = A.__toast;
+  const visti = [];
+  try {
+    A.I18N.dict.en = en; A.__toast = (m, err, az) => visti.push(az && az.label);
+    A.I18N.lang = "it"; A.showToastAnnulla("x"); A.I18N.lang = "en"; A.showToastAnnulla("x");
+    eq(visti, ["Annulla", "Undo"]);
+  } finally { A.I18N.lang = lingua; A.I18N.dict.en = dizio; A.__toast = toast; }
 });
 /* R1 seguiti (26/12/2026) · senza link non si copia, non si manda, non si fa il QR */
 t("R1 seguiti · Condividi: finché il link non c'è Copia, Email, WhatsApp, Condividi… e Mostra QR sono spenti", () => {
