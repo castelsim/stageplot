@@ -14,6 +14,8 @@ const wf = leggi(".github/workflows/pages.yml");
 const allowlist = wf.slice(wf.indexOf("rsync -a"), wf.indexOf("./_site/"));
 const server = leggi("supabase/functions/_shared/mcp-server.ts");
 const strumenti = [...server.matchAll(/server\.registerTool\("([a-z_]+)"/g)].map((m) => m[1]);
+// Q6: i prompt del connettore (mcp-prompt.ts) stanno in una sezione a parte della guida, nello stesso elenco del server
+const prompt = [...leggi("supabase/functions/_shared/mcp-prompt.ts").matchAll(/server\.registerPrompt\("([a-z_]+)"/g)].map((m) => m[1]);
 const testoVisibile = (h) => h.replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ");
 
 test("le pagine esistono, sono nell'allowlist del deploy, in sitemap e in llms.txt", () => {
@@ -32,7 +34,9 @@ test("la guida (IT e EN) cita tutti e soli gli strumenti del server", () => {
   for (const p of [IT, EN]) {
     const citati = new Set([...leggi(p).matchAll(/<code>([a-z]+_[a-z_]+)<\/code>/g)].map((m) => m[1]));
     for (const s of strumenti) assert.ok(citati.has(s), p + ": manca lo strumento " + s);
-    for (const c of citati) assert.ok(strumenti.includes(c), p + ": «" + c + "» non è uno strumento del server");
+    for (const c of citati) assert.ok(strumenti.includes(c) || prompt.includes(c), p + ": «" + c + "» non è uno strumento né un prompt del server");
+    assert.ok(prompt.length === 5, "prompt letti dal server: " + prompt.join(","));
+    for (const q of prompt) assert.ok(citati.has(q), p + ": manca il prompt " + q);
   }
 });
 
