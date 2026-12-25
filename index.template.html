@@ -35650,7 +35650,7 @@ function applyOrchestraPreset(presetId){
 
 /* Piazza una lista di postazioni (out, coord. relative al riferimento) sul palco.
    Riusato da organico orchestra e da tutte le formazioni tipo. */
-function placeOut(out, fitStage, clearFirst, force){
+function placeOut(out, fitStage, clearFirst, force, origine){   /* origine: posizioni già decise (coro su orchestra): si posa lì e non si sposta nessuno */
   var _dopo=pendingDopo; pendingDopo=null;
   var m=measureOrchestraOut(out), fp=frontPad(m);
   if(fitStage){
@@ -35660,7 +35660,7 @@ function placeOut(out, fitStage, clearFirst, force){
     state.stage.blocks=[{x:0,y:0,w:nw,d:nd,h:h0}];   /* adatta palco = palco rettangolare che contiene l'organico (il bbox è ricalcolato dai blocchi) */
     state.stage.w=nw; state.stage.d=nd;
   }
-  var C={x:state.stage.w/2, y:state.stage.d-fp};
+  var C=origine || {x:state.stage.w/2, y:state.stage.d-fp};
   var assessment=assessOut(out, state.stage.w, state.stage.d, fp);
   if(!force && (assessment.tooSmall || assessment.relevantOverlaps>0)){
     pendingOut={out:out, fitStage:fitStage, clearFirst:clearFirst, dopo:_dopo};
@@ -35688,7 +35688,7 @@ function placeOut(out, fitStage, clearFirst, force){
     if(o.type==="scala"){ it.gv=2; it.dAuto=+it.d; }   /* nata dal motore, come da addItem (16/11) */
     return it;
   });
-  if(!clearFirst && state.items.length) avoidGroupOverlap(news);   /* non sovrapporsi a ciò che è già sul palco */
+  if(!origine && !clearFirst && state.items.length) avoidGroupOverlap(news);   /* non sovrapporsi a ciò che è già sul palco */
   news.forEach(function(it){ state.items.push(it); });
   clearSelection(); save();
   if(_dopo) _dopo();
@@ -36541,15 +36541,87 @@ function buildVoiceOrganicoOut(counts, opts){
   if(opts.director) out.push({type:"podio", x:0, y:frontY+(opts.mics?230:150), label:"Direttore"});
   return orientaInsieme(out);   /* aste verso il coro, podio verso il coro (20/12) */
 }
+/* CORO SU UN'ORCHESTRA GIÀ SUL PALCO (25/12/2026): arrivano solo le voci coi gradoni e i microfoni, centrate sull'orchestra e accostate dietro il
+   gradone più arretrato. Niente di ciò che c'è si sposta; se non ci sta non si posa niente e si dice che palco serve (come «Adatta palco»). */
+var CORO_PIANI={grancoda:1, mezzacoda:1, pianoverticale:1, stagepiano:1, musPianoGranCoda:1, musPianoMezzaCoda:1};
+var CORO_SFONDO={tappeto:1, forma:1, miczone:1, metro:1, testo:1};   /* ci si può passare sopra: non sono persone né oggetti */
+function coroSulPalco(items){
+  return (items||[]).filter(function(i){ return !i.rackId && i.x>=0 && i.x<=state.stage.w && i.y>=0 && i.y<=state.stage.d; });
+}
+function coroContesto(items){
+  var su=coroSulPalco(items);
+  return { orchestra: su.filter(function(i){ return TYPES[i.type] && TYPES[i.type].cat==="Orchestra" && contactEligible(i.type); }).length>=4,   /* 4 = dal quartetto in su; i fiati di una band sono meno */
+    direttore: su.some(function(i){ return i.type==="direttore" || i.type==="podio"; }),
+    piano: su.some(function(i){ return CORO_PIANI[i.type]; }) };
+}
+function coroScatola(o){
+  var z=odim(o), a=(o.rot||0)*Math.PI/180, c=Math.abs(Math.cos(a)), s=Math.abs(Math.sin(a)), hw=(z.w*c+z.d*s)/2, hd=(z.w*s+z.d*c)/2;
+  return {x0:o.x-hw, x1:o.x+hw, y0:o.y-hd, y1:o.y+hd};
+}
+/* dove va il coro (coordinate di out → palco): asse = direttore (o metà orchestra), fronte appena dietro l'orchestra; se lì c'è altro
+   (uno schermo, una cassa) va dietro anche a quello. Restituisce lo spostamento e il palco che serve. */
+function coroPosto(out, items){
+  var su=coroSulPalco(items), orch=su.filter(function(i){ return isRiser(i) || musLayerItem(i.type); });
+  var capo=su.filter(function(i){ return i.type==="direttore"; })[0] || su.filter(function(i){ return i.type==="podio"; })[0];
+  var xs=orch.map(function(i){ return i.x; }), asse=capo ? capo.x : (Math.min.apply(null,xs)+Math.max.apply(null,xs))/2;
+  var aste=out.some(function(o){ return o.type==="giraffa"; });   /* le aste restano dove le mette il coro da solo: avvicinate coprivano i nomi */
+  var B=out.map(coroScatola), m={x0:Infinity, x1:-Infinity, y0:Infinity, y1:-Infinity};
+  B.forEach(function(k){ m.x0=Math.min(m.x0,k.x0); m.x1=Math.max(m.x1,k.x1); m.y0=Math.min(m.y0,k.y0); m.y1=Math.max(m.y1,k.y1); });
+  var aria=aste ? 30 : 50, dx=Math.round(asse);
+  var dy=Math.floor(Math.min.apply(null, orch.map(function(i){ return coroScatola(i).y0; }))-aria-m.y1);
+  var ostacoli=su.filter(function(i){ return !CORO_SFONDO[i.type] && !isCover(i) && !i.avvertenza; }).map(coroScatola);
+  for(;;){
+    var urti=ostacoli.filter(function(q){ return B.some(function(k){ return k.x0+dx<q.x1-1 && q.x0<k.x1+dx-1 && k.y0+dy<q.y1-1 && q.y0<k.y1+dy-1; }); });
+    if(!urti.length) break;
+    dy=Math.floor(Math.min.apply(null, urti.map(function(q){ return q.y0; }))-aria-m.y1);   /* sempre più indietro: finisce */
+  }
+  var fuoriX=Math.max(0, -(m.x0+dx), m.x1+dx-state.stage.w), fuoriY=Math.max(0, -(m.y0+dy));
+  return {dx:dx, dy:dy, ciSta:!fuoriX && !fuoriY, serveW:state.stage.w+2*Math.ceil(fuoriX/50)*50, serveD:state.stage.d+Math.ceil(fuoriY/50)*50};
+}
+/* il palco cresce sul fondo e ai lati: rispetto al fronte e al centro ognuno resta dov'è. Solo per un palco di un blocco solo. */
+function coroPalcoAllargabile(){ var b=stageBlocks(); return b.length===1 && !b[0].x && !b[0].y; }
+function coroAllargaPalco(W, D){
+  var gx=Math.round((W-state.stage.w)/2), gy=Math.round(D-state.stage.d), h=stageBlocks()[0].h;
+  state.stage={ w:W, d:D, blocks:[h?{x:0,y:0,w:W,d:D,h:h}:{x:0,y:0,w:W,d:D}] };
+  state.items.forEach(function(it){ it.x+=gx; it.y+=gy; });
+  if(state.printFrame) state.printFrame=null;
+  __cabRes=null; __elecRes=null; __mondRes=null;
+}
+function coroSuOrchestra(out, allarga){
+  var P=coroPosto(out, state.items);
+  if(!P.ciSta && allarga && coroPalcoAllargabile()){ coroAllargaPalco(P.serveW, P.serveD); P=coroPosto(out, state.items); }
+  if(P.ciSta) return placeOut(out, false, false, true, {x:P.dx, y:P.dy});
+  var dopo=pendingDopo; pendingDopo=null;
+  var mis={w:adattaM(P.serveW), d:adattaM(P.serveD)};
+  var voce=document.getElementById("voiceModal"); if(voce) voce.hidden=true;
+  guideDialog({ title:uiT("coro.nonStaTitolo"), msg:uiT("coro.nonSta", mis), okLabel:uiT("coro.nonStaOk"),
+    action: coroPalcoAllargabile() ? { label:uiT("coro.nonStaUsa", mis), run:function(){ coroAllargaPalco(P.serveW, P.serveD); pendingDopo=dopo; coroSuOrchestra(out, false); } } : null });
+  return false;
+}
+/* il messaggio nomina solo ciò che si posa davvero */
+function coroPosatoMsg(out, voci){
+  function c(t){ return out.some(function(o){ return o.type===t; }); }
+  var cose=[];
+  if(c("pedanacoro")) cose.push(uiT("coro.msgGradoni"));
+  if(c("giraffa")) cose.push(uiT("coro.msgMic"));
+  if(c("podio")) cose.push(uiT("coro.msgPodio"));
+  if(c("grancoda")) cose.push(uiT("coro.msgPiano"));
+  if(!cose.length) return uiT("coro.msgPosatoSolo", {n:voci});
+  var ultima=cose.pop();
+  return uiT("coro.msgPosato", {n:voci, cose:cose.length ? cose.join(", ")+" "+uiT("coro.msgE")+" "+ultima : ultima});
+}
 /* Il coro intero sul palco aperto (voce «Coro» della ricerca). Palco vuoto: si adatta al coro, come un modello;
    palco già disegnato: il coro si posa dietro ciò che c'è e il palco non si tocca (se non entra, l'avviso di sempre). */
 function coroDaCatalogo(scelte){
   var o=scelte||valoriOrganico("coro"), tot=0; ["sop","con","ten","bas"].forEach(function(k){ tot+=o[k]||0; });
-  var out=ORGANICI.coro.build(o);
+  var vuoto=!(state.items||[]).length, ctx=coroContesto(state.items);
+  var out=ORGANICI.coro.build(o, ctx);
   pendingReviewModal="coroDaCatalogo";   /* nessuna finestra con questo id: «Rivedi organico» chiude solo l'avviso */
-  pendingDopo=function(){ try{ fit(); }catch(e){} showToastAnnulla("Coro posato: "+tot+" voci, con gradoni, microfoni d'insieme, podio e pianoforte. Spostalo dove serve."); };
-  var vuoto=!(state.items||[]).length, m=measureOrchestraOut(out), fp=frontPad(m);
+  var msg=coroPosatoMsg(out, tot);
+  pendingDopo=function(){ try{ fit(); }catch(e){} showToastAnnulla(msg); };
   if(!vuoto) alzaCoro(out, state.items);
+  if(ctx.orchestra) return coroSuOrchestra(out, false);
+  var m=measureOrchestraOut(out), fp=frontPad(m);
   /* l'avviso «sovrapposizioni» qui sarebbe un falso allarme: i coristi stanno a 64 cm con figura da 70 (come nel
      modello «Coro» di Nuovo, che piazza senza avvisi). Resta l'avviso vero: il coro non entra nel palco già disegnato. */
   var entra=vuoto || !assessOut(out, state.stage.w, state.stage.d, fp).tooSmall;
@@ -36558,8 +36630,16 @@ function coroDaCatalogo(scelte){
 window.__coroDaCatalogo=coroDaCatalogo;   /* superficie per i test */
 function genVoiceOrganico(counts, opts, fitStage, clearFirst, force){
   pendingReviewModal="voiceModal";
+  var ctx=clearFirst ? {} : coroContesto(state.items);
+  if(ctx.orchestra || ctx.direttore) opts=Object.assign({}, opts, {director:false});   /* il direttore c'è già, o l'orchestra ha il suo */
   var out=buildVoiceOrganicoOut(counts, opts);
   if(!clearFirst) alzaCoro(out, state.items);
+  if(ctx.orchestra){
+    out.forEach(function(e){ if(e.type==="pedanacoro") e.dimSide="right"; });
+    var msg=coroPosatoMsg(out, voiceTotal(counts));
+    pendingDopo=function(){ showToastAnnulla(msg); };
+    return coroSuOrchestra(out, fitStage);
+  }
   return placeOut(out, fitStage, clearFirst, force);
 }
 (function(){
@@ -37123,7 +37203,7 @@ var ORGANICI = {
     ruoli: [["sop","Soprani",8],["con","Contralti",8],["ten","Tenori",6],["bas","Bassi",6]],
     /* il generatore per sezioni c'era già e disponeva le file: era rimasto senza un ingresso
        nell'interfaccia, raggiungibile solo con ?form= (16/08). */
-    build: function(o){ return coroCompleto(buildVoiceOrganicoOut(o, {mics:true, director:true, riser:true, leggii:o.leggii===true})); }
+    build: function(o, ctx){ return coroCompleto(buildVoiceOrganicoOut(o, {mics:true, director:true, riser:true, leggii:o.leggii===true}), ctx); }
   }
 };
 
@@ -38557,7 +38637,9 @@ function palcoPer(out){
 /* Il coro per sezioni diventa «Coro e pianoforte» (18/09): prima le pedane restavano senza il
    direttore sul podio e senza il pianoforte del titolo, e la misura delle pedane finiva sotto i nomi
    dei coristi. Il pianoforte sta sul lato DX con la coda verso il coro; tutto si ricentra. */
-function coroCompleto(out){
+function coroCompleto(out, ctx){
+  ctx=ctx||{};   /* che cosa c'è già sul palco (coroContesto): con un'orchestra arrivano solo voci, gradoni e microfoni (25/12) */
+  if(ctx.orchestra || ctx.direttore) out=out.filter(function(e){ return e.type!=="podio"; });
   var sx=0;
   out.forEach(function(e){
     if(TYPES[e.type] && TYPES[e.type].riser){ e.dimSide="right"; sx=Math.min(sx, e.x-(e.w||0)/2); }
@@ -38565,6 +38647,7 @@ function coroCompleto(out){
   });
   var podio=out.filter(function(e){ return e.type==="podio"; })[0];
   if(podio) out.push({type:"direttore", x:podio.x, y:podio.y, rot:0, label:""});   /* il nome sta sul podio. rot 0 = guarda il coro: a 180 guardava il pubblico (20/12) */
+  if(ctx.orchestra || ctx.piano) return orientaInsieme(out);   /* il piano c'è già, o non è richiesto: il coro resta centrato su sé stesso */
   var px=sx-230;
   out.push({type:"grancoda", x:px, y:-150, rot:-90, label:"Pianoforte"});
   out.push({type:"wedge", x:px+220, y:-40, rot:-30, label:"Piano"});
