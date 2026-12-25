@@ -260,3 +260,25 @@ Deno.test("Fiati a ali dritte, corni (25/12/2026): ala sinistra, 1..h davanti (h
   for (const x of el.filter((x) => String(x.tipo) !== "pedana" && /^(Flute|Flauto|Oboe|Clarinet|Bassoon|Fagotto|Trumpet|Tromba|Trombone)/i.test(String(x.etichetta ?? "")))) (per[base(x.etichetta)] ??= new Set()).add(x.y);
   for (const [s, ys] of Object.entries(per)) assertEquals(ys.size, 1, "«" + s + "» su una fila sola");
 });
+
+Deno.test("Fiati compatti (25/12/2026): livelli da 100 cm, fiati con le misure della figura; il documento li marca compatti e il controllo non segnala né sovrapposizioni né bordi", () => {
+  const e = componiFormazione({ tipo: "orchestra", palco: { w: 3000, d: 3000 }, organico: { archi: { v1: 8, v2: 6, vle: 4, vc: 4, cb: 2 }, legni: { fl: 2, ob: 2, cl: 2, fg: 2 }, ottoni: { cor: 4, tr: 2, tbn: 3, tba: 1 }, percussioni: { timpani: 1 } }, ...COMPLETA });
+  assert(e.ok, JSON.stringify(!e.ok && e.dettagli));
+  const ped = e.elementi.filter((el) => el.tipo === "pedana");
+  assert(ped.filter((p) => !Number(p.rot) || Number(p.rot) === -25).every((p) => Number(p.d) === 100), "centro e corni profondi 100 cm: " + JSON.stringify(ped.map((p) => [p.w, p.d, p.rot])));
+  const doc = costruisciDocumento({ titolo: "x", palco: e.palco_usato, elementi: e.elementi });
+  assert(doc.ok, JSON.stringify(!doc.ok && doc.dettagli));
+  const st = (doc.documento.variants[0].state as { stage: { w: number; d: number }; items: Record<string, unknown>[] });
+  const fiati = st.items.filter((i) => ["flauto", "oboe", "clarinetto", "fagotto", "corno", "tromba", "trombone", "tuba"].includes(String(i.type)));
+  assertEquals(fiati.length, 18);
+  assert(fiati.every((i) => i.compatto === true && Number(i.d) <= 100 && Number(i.leggioDist) < 0), "compatti");
+  const r = controlla({ palco: { w: st.stage.w, d: st.stage.d }, items: st.items, modo: "nuovo" });
+  assertEquals([...r.errori, ...r.avvisi].filter((t) => t.id === "C02" || t.id === "C04"), []);
+});
+
+Deno.test("Fiati compatti: una misura qualsiasi su un musicista resta ignorata con avviso (non si ridimensiona a mano)", () => {
+  const r = costruisciDocumento({ titolo: "x", palco: { w: 1000, d: 800 }, elementi: [{ tipo: "corno", x: 500, y: 400, w: 40, d: 40 }] });
+  assert(r.ok && r.avvisi.some((a) => /cannot be resized/.test(a)));
+  const it = (r.ok ? (r.documento.variants[0].state as { items: Record<string, unknown>[] }).items : [])[0];
+  assertEquals([it.w, it.d, it.compatto], [95, 105, undefined]);
+});

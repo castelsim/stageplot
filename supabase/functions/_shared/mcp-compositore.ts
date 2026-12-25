@@ -16,7 +16,7 @@
 //  3. il palco non si restringe mai: se l'organico non entra nel palco chiesto, `palco_usato` è il più piccolo che lo contiene (come «adatta palco»), mai più piccolo.
 import tab from "./mcp-compositore-tabelle.json" with { type: "json" };
 import tabCtrl from "./mcp-controlli-tabelle.json" with { type: "json" };
-import { costruisciDocumento, LIMITI, type ElementoIn } from "./mcp-documento.ts";
+import { costruisciDocumento, FIATI_COMPATTO, LIMITI, type ElementoIn } from "./mcp-documento.ts";
 import { controlla, type Controllo } from "./mcp-controlli.ts";
 
 // ── tabelle generate dall'app ───────────────────────────────────────────────────────────────────────────────────────
@@ -193,10 +193,11 @@ export function layoutStringsKB(counts: Record<string, number>, out: Out[]): num
 const nomeBase = (tipo: string, fallback: string) => { const t = tipoApp(tipo); return t.auto ? (t.base ?? "") : (t.def || fallback); };
 const nomeSpot = (tipo: string, fallback: string) => { const t = tipoApp(tipo); return t.auto ? (t.base ?? "") : fallback; };
 // ── fiati su tre livelli a «ali dritte» (disposizione B dello studio Berlioz, scelta di Simone 25/12/2026): copia di `fiatiGradoni` dell'app (index.template.html), stessa matematica nello stesso ordine: il test «gold» confronta le posizioni ──
-const FIATI_SP_MIN = 85, FIATI_SP_MAX = 220, FIATI_PROF = 100, FIATI_PROF_MAX = 160, FIATI_ARIA = 45, FIATI_EXTRA = 40, FIATI_ALA_MAX = 700, FIATI_ALFA = 25, FIATI_MARG = 10, FIATI_CORSIA = 45;
+const FIATI_SP = 85, FIATI_SP_MAX = 140, FIATI_PROF = 100, FIATI_PERC_PROF = 200, FIATI_ARIA = 45, FIATI_ALA_MAX = 700, FIATI_ALFA = 25, FIATI_MARG = 10, FIATI_CENTRO_TUBA = 600, FIATI_TIMP = [265, 146];
 type PostoFiato = { g: Sezione; num: number; n: number };
 type Ped = { x: number; y: number; w: number; d: number; h: number; rot: number };
-type Seduta = { p?: PostoFiato; b?: Sezione; x: number; y: number; rot: number; type: string; w: number; pe?: Ped };
+type Seduta = { p?: PostoFiato; b?: Sezione; x: number; y: number; rot: number; type: string; w: number; d: number; l?: number; pe?: Ped };
+type It = { p?: PostoFiato; b?: Sezione; w: number; d: number; l?: number; u?: number; v?: number };
 function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: boolean, out: Out[]): { righe: number; bordoFondo: number; acapo: string[]; perc: boolean } {
   const MIR: Record<string, number> = { fl: 1, cl: 1, tr: 1, cor: 1 };
   const sec = (id: string) => ORCH_DEF.find((x) => x.id === id)!;
@@ -204,8 +205,7 @@ function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: 
   const S: Record<string, PostoFiato[]> = { fl: sez("fl"), ob: sez("ob"), cl: sez("cl"), fg: sez("fg"), cor: sez("cor"), tr: sez("tr"), tbn: sez("tbn"), tba: sez("tba") };
   const backs = ORCH_DEF.filter((s) => s.back != null && (counts[s.id] || 0) > 0).sort((a, b) => (a.back ?? 0) - (b.back ?? 0));
   if (!["fl", "ob", "cl", "fg", "cor", "tr", "tbn", "tba"].some((i) => S[i].length)) return { righe: 0, bordoFondo: -windBase, acapo: [], perc: false };
-  let P = FIATI_PROF;
-  const al = FIATI_ALFA * Math.PI / 180, ca = Math.cos(al), sa = Math.sin(al), tg = Math.tan(al / 2);
+  const al = FIATI_ALFA * Math.PI / 180, ca = Math.cos(al), sa = Math.sin(al), tg = Math.tan(al / 2), P = FIATI_PROF;
   type Liv = { id: string; secs: PostoFiato[][]; bnd: number };
   const liv = (id: string, ids: string[]): Liv | null => { const secs = ids.map((i) => S[i]).filter((x) => x.length); return secs.length ? { id, secs, bnd: secs.length === 2 ? 0 : -1 } : null; };
   const L: Liv[] = [liv("L0", ["fl", "ob"]), liv("L1", ["cl", "fg"]), liv("L2", ["tr", "tbn"])].filter((x): x is Liv => !!x);
@@ -216,7 +216,28 @@ function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: 
   if (nC > h) { while (L.length <= iF + 1) L.push({ id: "Lx", secs: [], bnd: -1 }); }
   let iBr = -1; L.forEach((l, i) => { if (l.id === "L2") iBr = i; });
   const top = L.length - 1;
-  const rotTo = (x: number, y: number) => Math.atan2(x, -y) * 180 / Math.PI, r5 = (g: number) => Math.round(g / 5) * 5;
+  const rotTo = (x: number, y: number) => Math.atan2(x, -y) * 180 / Math.PI;
+  const misure = (p: PostoFiato) => { const c = FIATI_COMPATTO[p.g.type]; return { w: c[0], d: c[1], l: c[2] }; };
+  const rotMax = (w: number, d: number, prof: number) => { let g = 0; while (g < 45) { const a = (g + 5) * Math.PI / 180; if (w * Math.sin(a) + d * Math.cos(a) > prof) break; g += 5; } return g; };
+  const rotPosto = (x: number, y: number, w: number, d: number, base: number, prof: number) => { const mx = rotMax(w, d, prof), r = Math.round((rotTo(x, y) - base) / 5) * 5; return base + Math.max(-mx, Math.min(mx, r)); };
+  const largo = (it: { w: number; d: number }, rot: number) => { const a = rot * Math.PI / 180; return (it.w * Math.abs(Math.cos(a)) + it.d * Math.abs(Math.sin(a))) / 2; };
+  const tocca = (a: Out, b: Out) => strContaClash([a, b], 0, true) > 0;
+  const riga = (items: It[], sp: number, y: number | null, x0: number) => {
+    const c: number[] = [], rt: number[] = []; let cum = 0;
+    items.forEach((it, i) => {
+      if (!i) { cum = it.w / 2; const r = y == null ? 0 : rotPosto(x0 + cum, y, it.w, it.d, 0, P); cum = largo(it, r); }
+      let x = cum;
+      if (i) {
+        for (x = cum + sp; x < cum + sp + 80; x++) {
+          const rc = y == null ? 0 : rotPosto(x0 + x, y, it.w, it.d, 0, P), pr = items[i - 1];
+          if (!tocca({ type: pr.p!.g.type, x: x0 + c[i - 1], y: y || 0, rot: rt[i - 1], w: pr.w, d: pr.d }, { type: it.p!.g.type, x: x0 + x, y: y || 0, rot: rc, w: it.w, d: it.d })) break;
+        }
+      }
+      cum = x; c.push(cum); rt.push(y == null ? 0 : rotPosto(x0 + cum, y, it.w, it.d, 0, P));
+    });
+    const n = items.length;
+    return { c, len: n ? c[n - 1] + largo(items[n - 1], rt[n - 1]) : 0 };
+  };
   const archi = out.slice(); // a questo punto in `out` ci sono solo gli archi
   const fondoArchi = (mn: number, mx: number) => {
     let m = 0;
@@ -226,69 +247,92 @@ function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: 
     }
     return m;
   };
-  const calcola = (sp: number) => {
-    const wT = Math.max(sp, 100); let maxW = 0;
-    for (const l of L) { let n = 0; l.secs.forEach((s) => { n += s.length; }); maxW = Math.max(maxW, n * sp); }
-    const tbaC = S.tba.length > 0 && S.tba.length + backs.length < 2 && iBr >= 0; // la tuba da sola non fa un'ala: resta in fila con gli ottoni
-    if (tbaC) for (const l of L) if (l.id === "L2") { let nb = S.tba.length * wT / sp; l.secs.forEach((q) => { nb += q.length; }); maxW = Math.max(maxW, nb * sp); }
-    const lc = Math.max(200, Math.ceil((maxW + FIATI_EXTRA) / 100) * 100), half = lc / 2;
+  const calcola = (sp: number, extra: number) => {
+    const righe = L.map((l) => { const list: It[] = [], nSec: number[] = []; l.secs.forEach((s, si) => s.forEach((p) => { list.push({ p, ...misure(p) }); nSec.push(si); })); return { list, nSec }; });
+    let tbaC = false; // la tuba resta in fila con gli ottoni se la fila non supera FIATI_CENTRO_TUBA (o se non c'è un'ala destra da fare)
+    if (S.tba.length && iBr >= 0) {
+      const con = righe[iBr].list.concat(S.tba.map((p) => ({ p, ...misure(p) })));
+      tbaC = (!backs.length && S.tba.length < 2) || riga(con, sp, null, 0).len + 2 * FIATI_MARG <= FIATI_CENTRO_TUBA;
+      if (tbaC) righe[iBr].list = con;
+    }
+    let maxLen = 0; righe.forEach((r) => { maxLen = Math.max(maxLen, riga(r.list, sp, null, 0).len); });
+    const lc = Math.max(200, Math.ceil((maxLen + 2 * FIATI_MARG + extra) / 200) * 200), half = lc / 2;
     const r1 = archi.length ? -fondoArchi(-half, half) + FIATI_ARIA : windBase;
     const seats: Seduta[] = [], ped: Ped[] = [];
-    const posto = (p: PostoFiato, xs: number, ys: number, w: number) => { const x = Math.round(xs), y = Math.round(-ys); seats.push({ p, x, y, rot: r5(rotTo(x, y)), type: p.g.type, w }); };
     L.forEach((l, k) => {
+      const list = righe[k].list; if (!list.length) return;
       const r0 = r1 + k * P, ys = r0 + P / 2, hh = 20 * (k + 1);
-      if (!l.secs.length) return;
-      const list: { p: PostoFiato; w: number }[] = []; let left = 0, tot = 0;
-      l.secs.forEach((s, si) => { s.forEach((p) => { list.push({ p, w: sp }); tot += sp; if (si <= l.bnd) left += sp; }); });
-      if (tbaC && l.id === "L2") S.tba.forEach((p) => { list.push({ p, w: wT }); tot += wT; });
-      const lo = -half + FIATI_MARG, hi = half - FIATI_MARG - tot, x0 = l.bnd >= 0 && lo <= hi ? Math.min(Math.max(-left, lo), hi) : -tot / 2;
-      let cum = 0; const pdo: Ped = { x: 0, y: Math.round(-ys), w: lc, d: P, h: hh, rot: 0 }; ped.push(pdo); const n0 = seats.length;
-      for (const it of list) { posto(it.p, x0 + cum + it.w / 2, ys, it.w); cum += it.w; }
-      for (let qi = n0; qi < seats.length; qi++) seats[qi].pe = pdo;
-    });
-    type It = { p?: PostoFiato; b?: Sezione; w: number; u?: number };
-    const ala = (sg: number, k: number, items: It[]): number[] => {
-      const r0 = r1 + k * P, px = sg * (half + k * P * tg), py = r0, dxv = sg * ca, dyv = -sa, nx = sg * sa, ny = ca, PD = Math.max(P, 240);
-      let u = FIATI_MARG, umax = 0, riga = 0, nRighe = 1; const ucs: number[] = [];
-      const na = seats.length;
-      for (const it of items) {
-        if (it.b && u > FIATI_MARG && u + it.w > FIATI_ALA_MAX) { riga++; u = FIATI_MARG; nRighe = riga + 1; }
-        const uc = it.u != null ? it.u : u + it.w / 2; u = uc + it.w / 2; umax = Math.max(umax, u + FIATI_CORSIA); ucs.push(uc);
-        const off = P / 2 + riga * PD, xs = px + uc * dxv + off * nx, ys = py + uc * dyv + off * ny;
-        if (it.p) posto(it.p, xs, ys, it.w); else { const x = Math.round(xs), y = Math.round(-ys); seats.push({ b: it.b, x, y, rot: r5(rotTo(x, y)), type: it.b!.type, w: it.w }); }
+      let R = riga(list, sp, null, 0), x0 = -R.len / 2, n = 0;
+      if (l.bnd >= 0) righe[k].nSec.forEach((q) => { if (q <= l.bnd) n++; });
+      for (let giro = 0; giro < 2; giro++) { // la fila si assesta: le rotazioni dipendono da dove sta
+        R = riga(list, sp, -ys, x0); x0 = -R.len / 2;
+        if (l.bnd >= 0 && n > 0 && n < list.length) { const lo = -half + FIATI_MARG, hi = half - FIATI_MARG - R.len; if (lo <= hi) x0 = Math.min(Math.max(-(R.c[n - 1] + R.c[n]) / 2, lo), hi); }
       }
-      const Lw = Math.ceil(umax / 100) * 100, perc = items.some((it) => it.b), pd = nRighe > 1 ? PD * nRighe : (perc ? PD : P), cn = P / 2 + (nRighe - 1) * PD / 2;
+      R = riga(list, sp, -ys, x0);
+      const pdo: Ped = { x: 0, y: Math.round(-ys), w: lc, d: P, h: hh, rot: 0 }; ped.push(pdo);
+      list.forEach((it, i) => { const x = Math.round(x0 + R.c[i]), y = Math.round(-ys); seats.push({ p: it.p, x, y, rot: rotPosto(x, y, it.w, it.d, 0, P), type: it.p!.g.type, w: it.w, d: it.d, l: it.l, pe: pdo }); });
+    });
+    const ala = (sg: number, k: number, items: It[], prof: number, hh?: number) => {
+      const r0 = r1 + k * P, px = sg * (half + k * P * tg), py = r0, dxv = sg * ca, dyv = -sa, nx = sg * sa, ny = ca;
+      let u = 0, umax = 0, nRighe = 1, rigaN = 0; const ucs: number[] = [], na = seats.length;
+      type Prec = { it: It; mz: number; x: number; y: number; rt: number; tipo: string };
+      let prec: Prec | null = null;
+      for (const it of items) {
+        const v = it.v != null ? it.v : P / 2, alt = 2 * Math.min(v, prof - v), tipo = it.p ? it.p.g.type : it.b!.type;
+        let uc = 0, x = 0, y = 0, rt = 0, mz = 0;
+        const posa = (u_: number) => {
+          const off = v + rigaN * prof; x = Math.round(px + u_ * dxv + off * nx); y = Math.round(-(py + u_ * dyv + off * ny));
+          rt = it.b ? sg * FIATI_ALFA : rotPosto(x, y, it.w, it.d, sg * FIATI_ALFA, alt);
+          const rel = (rt - sg * FIATI_ALFA) * Math.PI / 180; mz = (it.w * Math.abs(Math.cos(rel)) + it.d * Math.abs(Math.sin(rel))) / 2;
+        };
+        if (it.u != null) { uc = it.u; posa(uc); } else {
+          if (prec == null) { uc = FIATI_MARG + it.w / 2; posa(uc); uc = FIATI_MARG + mz; } else uc = u + (it.b || prec.it.b ? (prec.it.w + it.w) / 2 + 10 : Math.max(sp, prec.mz + largo(it, 0)));
+          posa(uc);
+          if (it.b && prec != null && uc + mz > FIATI_ALA_MAX) { rigaN++; prec = null; uc = FIATI_MARG + it.w / 2; posa(uc); uc = FIATI_MARG + mz; nRighe = rigaN + 1; posa(uc); }
+          if (prec != null) while (tocca({ type: prec.tipo, x: prec.x, y: prec.y, rot: prec.rt, w: prec.it.w, d: prec.it.d }, { type: tipo, x, y, rot: rt, w: it.w, d: it.d }) && uc < u + 400) { uc++; posa(uc); }
+        }
+        u = uc; prec = { it, mz, x, y, rt, tipo }; umax = Math.max(umax, uc + mz); ucs.push(uc);
+        seats.push({ p: it.p, b: it.b, x, y, rot: rt, type: tipo, w: it.w, d: it.d, l: it.l });
+      }
+      const passoL = prof >= 200 ? 100 : 200; // 2×1 di lungo: metri pari; di traverso (2 m di profondità): metri interi
+      const Lw = Math.max(200, Math.ceil((umax + FIATI_MARG + extra) / passoL) * passoL), pd = prof * nRighe, cn = pd / 2;
       const cxs = px + Lw / 2 * dxv + cn * nx, cys = py + Lw / 2 * dyv + cn * ny;
-      const pda: Ped = { x: Math.round(cxs), y: Math.round(-cys), w: Lw, d: pd, h: 20 * (k + 1), rot: sg * FIATI_ALFA }; ped.push(pda);
+      const pda: Ped = { x: Math.round(cxs), y: Math.round(-cys), w: Lw, d: pd, h: hh || 20 * (k + 1), rot: sg * FIATI_ALFA }; ped.push(pda);
       for (let qa = na; qa < seats.length; qa++) seats[qa].pe = pda;
-      return ucs;
+      return { u: ucs, w: Lw, pda };
     };
     if (nC) {
       const byNum: Record<number, PostoFiato> = {}; S.cor.forEach((p) => { byNum[p.num] = p; });
-      const fr: It[] = [], bk: It[] = []; for (let q = 1; q <= h; q++) fr.push({ p: byNum[q], w: sp });
-      const ucF = ala(-1, iF, fr);
-      for (let q2 = h + 1; q2 <= nC; q2++) bk.push({ p: byNum[q2], w: sp, u: ucF[q2 - h - 1] + tg * P });
-      if (bk.length) ala(-1, iF + 1, bk);
+      const mk = (q: number, u?: number): It => ({ p: byNum[q], ...misure(byNum[q]), u });
+      const fr: It[] = [], bk: It[] = []; for (let q = 1; q <= h; q++) fr.push(mk(q));
+      const f = ala(-1, iF, fr, P);
+      for (let q2 = h + 1; q2 <= nC; q2++) bk.push(mk(q2, f.u[q2 - h - 1] + tg * P));
+      if (bk.length) {
+        const b = ala(-1, iF + 1, bk, P);
+        const Lm = Math.max(f.w, b.w); // le due file dei corni sono lo stesso blocco: stessa lunghezza
+        [f, b].forEach((a) => { const q = a.pda, k2 = (Lm - q.w) / 2; q.x = Math.round(q.x - k2 * ca); q.y = Math.round(q.y + k2 * sa); q.w = Lm; });
+      }
     }
-    const dx: It[] = []; if (!tbaC) S.tba.forEach((p) => { dx.push({ p, w: wT }); }); // la tuba sta sull'ala destra, con i timpani
-    for (const b of backs) dx.push({ b, w: Math.max(tipoApp(b.type).w, b.type === "timpani" ? 270 : 0) + 40 }); // i timpani da orchestra (set da 4) misurano 265×146, più dei 155×132 nominali
-    if (dx.length) ala(1, top, dx);
+    const dx: It[] = []; if (!tbaC) S.tba.forEach((p) => { dx.push({ p, ...misure(p) }); }); // la tuba sta sull'ala destra, con i timpani
+    for (const bb of backs) { const t = tipoApp(bb.type), w = bb.type === "timpani" ? FIATI_TIMP[0] : t.w, d = bb.type === "timpani" ? FIATI_TIMP[1] : t.d; dx.push({ b: bb, w, d, v: Math.max(P / 2, Math.ceil(d / 2 / 10) * 10 + 20) }); }
+    const kDx = backs.length && top > 0 ? top - 1 : top; // l'ala profonda 2 m parte un modulo più avanti: il fondo resta allineato agli ottoni
+    if (kDx < top) dx.forEach((it) => { if (it.p) it.v = FIATI_PERC_PROF - P / 2; });
+    if (dx.length) ala(1, kDx, dx, backs.length ? FIATI_PERC_PROF : P, 20 * (top + 1));
     return { seats, ped };
   };
   const dentroPed = (s: Seduta) => { // regola C04: tutto l'ingombro ruotato del posto dentro la sua pedana
-    if (!s.pe || s.b) return true;
-    const z = odim({ type: s.type, x: 0, y: 0 }), a = (s.rot || 0) * Math.PI / 180, c = Math.cos(a), si = Math.sin(a), q = s.pe, bb = q.rot * Math.PI / 180, cb = Math.cos(bb), sb = Math.sin(bb);
+    const q = s.pe!, a = (s.rot || 0) * Math.PI / 180, c = Math.cos(a), si = Math.sin(a), bb = q.rot * Math.PI / 180, cb = Math.cos(bb), sb = Math.sin(bb);
     for (let i = 0; i < 4; i++) {
-      const lx = (i & 1 ? 1 : -1) * z.w / 2, ly = (i & 2 ? 1 : -1) * z.d / 2, px = s.x + lx * c - ly * si, py = s.y + lx * si + ly * c, dx = px - q.x, dy = py - q.y;
-      if (Math.abs(dx * cb + dy * sb) > q.w / 2 || Math.abs(-dx * sb + dy * cb) > q.d / 2) return false;
+      const lx = (i & 1 ? 1 : -1) * s.w / 2, ly = (i & 2 ? 1 : -1) * s.d / 2, px = s.x + lx * c - ly * si, py = s.y + lx * si + ly * c, dx = px - q.x, dy = py - q.y;
+      if (Math.abs(dx * cb + dy * sb) > q.w / 2 + 1 || Math.abs(-dx * sb + dy * cb) > q.d / 2 + 1) return false;
     }
     return true;
   };
-  let D = calcola(FIATI_SP_MIN), ok = false;
-  for (let sp = FIATI_SP_MIN; sp <= FIATI_SP_MAX && !ok; sp += 5) {
-    for (P = FIATI_PROF; P <= FIATI_PROF_MAX; P += 5) {
-      D = calcola(sp);
-      if (strContaClash(D.seats.map((s) => ({ type: s.type, x: s.x, y: s.y, rot: s.rot })), 0) === 0 && D.seats.every(dentroPed)) { ok = true; break; }
+  let D = calcola(FIATI_SP, 0), ok = false; // si parte da 85 cm e dalle lunghezze minime; se si toccano si allarga il passo, se sporgono di lato si allunga la pedana (mai la profondità)
+  for (let sp = FIATI_SP; sp <= FIATI_SP_MAX && !ok; sp += 5) {
+    for (let ex = 0; ex <= 200; ex += 50) {
+      D = calcola(sp, ex);
+      if (strContaClash(D.seats.map((s) => ({ type: s.type, x: s.x, y: s.y, rot: s.rot, w: s.w, d: s.d })), 0) === 0 && D.seats.every(dentroPed)) { ok = true; break; }
     }
   }
   let fondo = 0;
@@ -297,7 +341,7 @@ function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: 
     if (!aTerra) out.push({ type: "pedana", x: q.x, y: q.y, w: q.w, d: q.d, h: q.h, rot: q.rot, label: "" });
   }
   for (const s of D.seats) {
-    if (s.p) out.push({ type: s.type, x: s.x, y: s.y, rot: s.rot, label: nomeBase(s.type, s.p.g.nome) + (s.p.n > 1 ? " " + s.p.num : ""), _sez: s.p.g.id, _primo: s.p.num === 1 });
+    if (s.p) out.push({ type: s.type, x: s.x, y: s.y, rot: s.rot, w: s.w, d: s.d, label: nomeBase(s.type, s.p.g.nome) + (s.p.n > 1 ? " " + s.p.num : ""), _sez: s.p.g.id, _primo: s.p.num === 1 });
     else out.push({ type: s.type, x: s.x, y: s.y, rot: s.rot, label: nomeSpot(s.type, s.b!.nome), ...(s.b!.parts ? { parts: s.b!.parts } : {}), _sez: s.b!.id });
   }
   return { righe: L.length, bordoFondo: fondo, acapo: [], perc: true };
@@ -594,6 +638,7 @@ export function componiFormazione(rich: RichiestaCompositore): EsitoCompositore 
     if (o.doppia) { e.doppia = true; if (o.sep != null) e.sep = o.sep; }
     if (o.vsec) e.vsec = o.vsec;
     if (o.type === "pedana" || o.type === "tappeto") { e.w = o.w; e.d = o.d; if (o.h != null) e.h = o.h; }
+    if (FIATI_COMPATTO[o.type] && o.w === FIATI_COMPATTO[o.type][0] && o.d === FIATI_COMPATTO[o.type][1]) { e.w = o.w; e.d = o.d; } // fiato compatto: il documento lo riconosce da queste misure
     if (o.parts) e.parti = o.parts;
     indiceDi.set(o, elementi.length);
     if (o._sez && (SEZIONI_ARCHI as readonly string[]).includes(o._sez)) {
@@ -663,7 +708,7 @@ export function componiFormazione(rich: RichiestaCompositore): EsitoCompositore 
   if (tipo === "orchestra" && direttore) domande.push({ id: "microfoni_direttore", bloccante: false, domanda: "Is the concert amplified (then the conductor needs a speech microphone and there must be a talkback microphone for the service)?", consiglio: "Rule audio.direttore-servizi.microfono-sempre: both are always planned in amplified concerts, drawn on the stage plot; not placed here. Not needed for an acoustic concert.", opzioni: ["amplificato", "acustico"] });
   if (tipo === "orchestra" && SEZIONI_ID.some((x) => !(SEZIONI_ARCHI as readonly string[]).includes(x) && ["fl", "ob", "cl", "fg", "cor", "tr", "tbn", "tba"].includes(x) && (counts[x] || 0) > 0)) {
     assunzioni.push(conPedane
-      ? { id: "fiati_su_pedane", testo: "Classic layout seen from the audience, on tiered risers (musicisti.fiati.riser-gradoni, schema-con-pedane), 40-60 cm: row 1 on the lowest riser right behind the strings, flutes on the left and oboes on the right, first parts at the centre; row 2 clarinets behind the flutes and bassoons behind the oboes; horns follow the KB layout (schema-con-pedane): the first half (horns 1-2 of 4) sit in front on the left, in the clarinet/bassoon row, the others behind on the left of the brass row, each horn k in front of horn k+half; brass row: trumpets, trombones, tuba towards the right. A section is never split between two rows (the horns are the only exception)" + (acapo.length ? "; because a row would exceed 20 m, these sections were moved whole to a row behind: " + acapo.join(", ") : "") + ". The risers are pedana elements; the strings stay on the floor." }
+      ? { id: "fiati_su_pedane", testo: "Classic layout seen from the audience, on straight tiered risers built from 2×1 m modules (musicisti.fiati.riser-gradoni, schema-con-pedane): the central levels are 1 m deep at h20, h40 and h60 behind the strings, with about 85 cm between players. Row 1 flutes on the left and oboes on the right, first parts at the centre; row 2 clarinets behind the flutes and bassoons behind the oboes; row 3 trumpets and trombones. The horns sit on a left wing turned 25°, the first half in front and each horn k in front of horn k+half; the tuba stays in the brass row when it fits, otherwise it goes on the right wing with the percussion, which is 2 m deep. A section is never split between two rows (the horns are the only exception). Wind players are drawn with a compact footprint (music stand moved closer) and turn towards the podium only as far as a 1 m level allows; trombone slides stick out about 10 cm beyond that footprint. The risers are pedana elements; the strings stay on the floor." }
       : { id: "fiati_a_terra", testo: "Winds and brass are placed on the floor in the same rows (no risers), because risposte.pedane is nessuna: the venue has no risers." });
     if (conPedane) domande.push({ id: "pedane_fiati", bloccante: false, domanda: "Does the venue have risers for the winds and brass (tiers of 40-60 cm)?", consiglio: "Ask the user or the venue. If the stage has no risers, call again with risposte.pedane = nessuna: the winds and brass then stand on the floor in the same rows.", opzioni: ["si", "no"] });
   }

@@ -51776,10 +51776,13 @@ t("UI-3 · Adatta palco: gli archi alle estremità continuano a guardare il podi
     const gente = () => A.state.items.filter(i => A.orientBase(i) === 0 && i.type !== "direttore" && i.type !== "corista");   /* i coristi stanno in fondo e guardano il pubblico: non sono archi attorno al podio */
     const n = gente().length;
     ok(n >= 26, preset + ": almeno 26 musicisti da misurare (" + n + ")");
-    ok(Math.max(...gente().map(i => scartoPodio(i, pod))) <= 5, preset + ": prima dell'adattamento tutti verso il podio");
+    ok(Math.max(...gente().filter(i => !i.compatto).map(i => scartoPodio(i, pod))) <= 5, preset + ": prima dell'adattamento tutti verso il podio");
+    /* i fiati generati si girano solo quanto sta nel livello da 100 cm (25/12, misure dello schizzo): trombe, tromboni e tuba ai lati restano più dritti */
+    ok(Math.max(0, ...gente().filter(i => i.compatto).map(i => scartoPodio(i, pod))) <= 20, preset + ": fiati compatti entro 20°");
     A.adattaPalcoApplica(W, D, false);
     const pod2 = A.state.items.find(i => i.type === "podio"), scarti = gente().map(i => scartoPodio(i, pod2));
-    ok(Math.max(...scarti) <= 15, preset + " su " + W + "×" + D + ": scarto massimo dal podio " + Math.round(Math.max(...scarti)) + "° (attesa ≤ 15°)");
+    const g2 = gente(), liberi = scarti.filter((x, k) => !g2[k].compatto), fiati = scarti.filter((x, k) => g2[k].compatto);
+    ok(Math.max(...liberi) <= 15 && Math.max(0, ...fiati) <= 20, preset + " su " + W + "×" + D + ": scarto dal podio " + Math.round(Math.max(...liberi)) + "° (attesa ≤ 15°), fiati compatti " + Math.round(Math.max(0, ...fiati)) + "° (≤ 20°)");
   });
 });
 t("UI-3 · Adatta palco: chi NON guardava il podio non si tocca (voce al pubblico, rotazione scelta a mano)", () => {
@@ -54584,7 +54587,7 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
     for (const k of ["media", "grande", "soloFiati"]) {
       const o = A.buildOrchestraOut({ ...conti(k), tim: 1 }), ped = P(o);
       const fuori = NP(o).filter((i) => WIND.has(i.type)).filter((i) => {
-        const t = A.TYPES[i.type], a = (i.rot || 0) * Math.PI / 180, w = t.w, d = t.d;
+        const t = A.TYPES[i.type], a = (i.rot || 0) * Math.PI / 180, w = i.w ?? t.w, d = i.d ?? t.d;   /* il riquadro dell'elemento, come C04 */
         return !ped.some((q) => { const b = (q.rot || 0) * Math.PI / 180; return [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([sx, sy]) => { const lx = sx * w / 2, ly = sy * d / 2, px = i.x + lx * Math.cos(a) - ly * Math.sin(a), py = i.y + lx * Math.sin(a) + ly * Math.cos(a), dx = px - q.x, dy = py - q.y; return Math.abs(dx * Math.cos(b) + dy * Math.sin(b)) <= q.w / 2 + 0.5 && Math.abs(-dx * Math.sin(b) + dy * Math.cos(b)) <= q.d / 2 + 0.5; }); });
       });
       eq(fuori.map((i) => i.label), [], k + ": ogni fiato sta tutto dentro la sua pedana");
@@ -54614,8 +54617,11 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
       const sx = ALA(o, -1), dx = ALA(o, 1);
       ok(sx.length >= 1 && dx.length === 1, k + ": ala sinistra e una sola ala destra a ±25° (" + sx.length + "/" + dx.length + ")");
       for (const i of NP(o).filter((i) => i.type === "corno")) ok(i.x < 0 && sx.some((p) => sulla(i, p)), k + ": " + i.label + " sull'ala sinistra");
-      for (const i of NP(o).filter((i) => i.type === "tuba" || i.type === "timpani")) ok(i.x > 0 && dx.some((p) => sulla(i, p)), k + ": " + i.label + " sull'ala destra");
-      eq(dx[0].h, 60, k + ": timpani e tuba in capo all'ultimo gradino (h60)");
+      for (const i of NP(o).filter((i) => i.type === "timpani")) ok(i.x > 0 && dx.some((p) => sulla(i, p)), k + ": " + i.label + " sull'ala destra");
+      const tuba = NP(o).find((i) => i.type === "tuba");
+      if (k === "grande") ok(tuba.x > 0 && dx.some((p) => sulla(tuba, p)), "grande: tuba sull'ala destra con i timpani");
+      else ok(CENTRO(o).some((p) => p.h === 60 && sulla(tuba, p)), "media: tuba in fila con gli ottoni (schizzo B)");
+      eq(dx[0].h, 60, k + ": timpani in capo all'ultimo gradino (h60)");
       eq(CENTRO(o).length, 3, k + ": nel centro solo tre livelli: niente pedana dietro gli ottoni");
       const fondo = Math.min(...CENTRO(o).map((p) => p.y - p.d / 2)), tim = NP(o).find((i) => i.type === "timpani");
       ok(tim.y > fondo - 60, k + ": i timpani non stanno dietro gli ottoni (" + tim.y + " contro il fondo " + fondo + ")");
@@ -54633,20 +54639,55 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
   t("Fiati a ali dritte: tuba e timpani NON restano soli su una pedana: ogni ala e ogni livello hanno almeno due elementi, nessun posto sta fuori dalla sua pedana", () => {
     for (const [k, c] of [["media", { ...conti("media"), tim: 1 }], ["grande", { ...conti("grande"), tim: 1, gc: 1 }], ["4+4+tuba+8 corni", { ...conti("grande"), tr: 4, tbn: 4, cor: 8, tba: 1 }], ["soloFiati", conti("soloFiati")]]) {
       const o = A.buildOrchestraOut(c), w = NP(o).filter((i) => WIND.has(i.type) || i.type === "timpani" || i.type === "grancassa");
-      P(o).filter((p) => p.h >= 20).forEach((p) => ok(w.filter((i) => sulla(i, p)).length >= 2, k + ": pedana h" + p.h + " rot " + p.rot + " con almeno due elementi"));
+      P(o).filter((p) => p.h >= 20).forEach((p) => { const su = w.filter((i) => sulla(i, p)); ok(su.length >= 2 || su.some((i) => i.type === "timpani"), k + ": pedana h" + p.h + " rot " + p.rot + " con almeno due elementi (i timpani possono stare soli)"); });
       w.forEach((i) => ok(P(o).some((p) => sulla(i, p)), k + ": " + i.label + " sta sopra una pedana"));
     }
   });
-  t("Fiati a ali dritte: distanza dal direttore e dimensioni del palco restano contenute (progetti nuovi, archi della KB): media ≤ 9,6 m e 20×12,5; grande ≤ 13,5 m e 27×13,5 (lo schizzo B, senza posti ruotati verso il podio, dava 8,3 m/10,6 m)", () => {
+  t("Fiati a ali dritte: distanza dal direttore e palco come lo schizzo B (archi della KB): media ≤ 8,7 m e 16,5×11 m; grande ≤ 11 m e 21,5×12,5 m", () => {
     const kb = (c) => { A.state.dv = 1; const o = A.buildOrchestraOut(c); delete A.state.dv; return o; };
     const m = kb({ ...conti("media"), tim: 1 }), g = kb({ ...conti("grande"), tim: 1 });
     const dm = Math.round(distMax(m)), dg = Math.round(distMax(g)), [mw, md] = palco(m), [gw, gd] = palco(g);
     console.log("   [misure ali dritte] media " + dm + " cm, palco " + mw + "×" + md + " · grande " + dg + " cm, palco " + gw + "×" + gd);
-    ok(dm <= 960, "media: il più lontano a " + dm + " cm");
-    ok(dg <= 1350, "grande: il più lontano a " + dg + " cm");
-    ok(mw <= 2000 && md <= 1250, "palco della media " + mw + "×" + md);
-    ok(gw <= 2700 && gd <= 1350, "palco della grande " + gw + "×" + gd);
-    ok(gw >= 2100 && mw >= 1400, "e comunque non più piccolo dello schizzo (21 e 16 m)");
+    ok(dm <= 870, "media: il più lontano a " + dm + " cm");
+    ok(dg <= 1100, "grande: il più lontano a " + dg + " cm");
+    ok(mw <= 1650 && md <= 1100, "palco della media " + mw + "×" + md);
+    ok(gw <= 2150 && gd <= 1250, "palco della grande " + gw + "×" + gd);
+  });
+  t("Fiati a ali dritte, misure: livelli del centro e ala dei corni profondi 100 cm (moduli 2×1), ala delle percussioni 2 m, lunghezze come lo schizzo", () => {
+    for (const [k, centro, corni, perc] of [["media", 600, 200, 300], ["grande", 800, 400, 400]]) {
+      const o = A.buildOrchestraOut({ ...conti(k), tim: 1 });
+      eq(CENTRO(o).map((p) => [p.w, p.d]), [[centro, 100], [centro, 100], [centro, 100]], k + ": centro");
+      eq(ALA(o, -1).map((p) => [p.w, p.d]), [[corni, 100], [corni, 100]], k + ": ala dei corni");
+      eq(ALA(o, 1).map((p) => [p.w, p.d]), [[perc, 200]], k + ": ala destra");
+    }
+  });
+  t("Fiati a ali dritte, misure: passo circa 85 cm (due fagotti, larghi 99 e girati verso il podio, circa 106), niente file larghe", () => {
+    for (const k of ["media", "grande"]) {
+      const o = A.buildOrchestraOut({ ...conti(k), tim: 1 });
+      for (const p of CENTRO(o)) {
+        const fila = NP(o).filter((i) => WIND.has(i.type) && sulla(i, p)).sort((a, b) => a.x - b.x);
+        for (let n = 1; n < fila.length; n++) { const d = fila[n].x - fila[n - 1].x, max = fila[n].type === "fagotto" && fila[n - 1].type === "fagotto" ? 108 : 87; ok(d >= 84 && d <= max, k + ": " + fila[n - 1].label + " → " + fila[n].label + " a " + d + " cm"); }
+      }
+    }
+  });
+  t("Fiati a ali dritte, misure: il posto generato è quello vero della figura, col leggio avvicinato e dentro il suo riquadro; il musicista è girato verso il podio quanto sta nel livello", () => {
+    const o = A.buildOrchestraOut({ ...conti("grande"), tim: 1 });
+    for (const i of NP(o).filter((i) => WIND.has(i.type))) {
+      ok(i.compatto === true && i.d <= 100 && i.leggioDist < 0 && i.leggioDist >= -30, i.label + ": compatto, profondo ≤100, leggio avvicinato (" + [i.w, i.d, i.leggioDist] + ")");
+      const legDy = { flauto: 43, oboe: 47, clarinetto: 44, fagotto: 43, corno: 43, tromba: 47, trombone: 59, tuba: 52 }[i.type];   /* station(): round(altezza dell'illustrazione × 0,52) */
+      ok(legDy + i.leggioDist + 16 <= i.d / 2 + 1, i.label + ": il leggio finisce dentro il riquadro");
+    }
+    const lato = NP(o).filter((i) => ["flauto", "oboe"].includes(i.type)).sort((a, b) => a.x - b.x);
+    ok(lato[0].rot < 0 && lato[lato.length - 1].rot > 0, "chi sta di lato guarda il podio (" + lato[0].rot + " / " + lato[lato.length - 1].rot + ")");
+  });
+  t("Fiati compatti: il riquadro vale solo per chi ha il marcatore; i progetti esistenti restano a 95×105; sopravvive al salvataggio; in doppia o in piedi torna la misura di sempre", () => {
+    const rec = (x) => { const it = { type: "corno", x: 0, y: 0, rot: 0, w: 95, d: 105, ...x }; A.recalcItemDims(it); return [it.w, it.d]; };
+    eq(rec({}), [95, 105], "esistente: invariato"); eq(rec({ leggioDist: -18 }), [95, 105], "un leggio avvicinato a mano non cambia il riquadro");
+    eq(rec({ compatto: true }), [61, 82], "generato: la figura"); eq(rec({ compatto: true, doppia: true })[1], 105, "doppia: di sempre");
+    const s = A.sanitizeItems([{ type: "corno", x: 10, y: 10, compatto: true, leggioDist: -18 }, { type: "violoncello", x: 10, y: 10, compatto: true }]);
+    ok(s[0].compatto === true && s[0].leggioDist === -18 && s[1].compatto === undefined, "il marcatore resta sui fiati e solo lì: " + JSON.stringify(s.map((i) => i.compatto)));
+    reset(); A.state.stage.w = 2000; A.state.stage.d = 1200; A.placeOut(A.buildOrchestraOut(conti("media")), false, true, true);
+    ok(A.state.items.filter((i) => i.type === "corno").every((i) => i.compatto === true && i.d === 82 && i.leggioDist === -18), "piazzati sul palco: compatti");
   });
 
 }

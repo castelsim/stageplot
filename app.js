@@ -3717,6 +3717,10 @@ var POSTAZ = {
   clarinetto:{s:[95,105], dbl:[170,105], sep:90}, fagotto:{s:[95,110], dbl:[175,110], sep:90},
   saxalto:{s:[95,105], dbl:[175,105], sep:90}, saxtenore:{s:[100,108], dbl:[185,108], sep:90}, saxbaritono:{s:[105,112], dbl:[195,112], sep:90}
 };
+/* FIATI COMPATTI (25/12/2026): chi nasce dal generatore dell'orchestra (it.compatto) occupa il riquadro VERO della figura (persona, sedia, strumento) e ha il
+   leggio avvicinato (it.leggioDist), così sta in un livello da 100 cm (moduli 2×1). [larghezza, profondità, leggioDist]. La coulisse del trombone sporge ~10 cm
+   davanti e dietro il riquadro (persona e sedia no). Solo per gli elementi marcati: i progetti di prima restano 95×105. Copia in TS: mcp-documento.ts. */
+var FIATI_COMPATTO={flauto:[78,82,-18], oboe:[61,90,-18], clarinetto:[59,85,-18], fagotto:[99,83,-18], corno:[61,82,-18], tromba:[61,90,-18], trombone:[61,94,-28], tuba:[70,100,-18]};
 /* tipi "doppia" generati dal modale Organico (kind per il disegno + dimensioni + distanza default).
    Profondità allineata alla postazione singola corrispondente. */
 var DOUBLE_TYPES = {
@@ -11868,6 +11872,7 @@ function normalizeLoadedItems(arr){
   var out=arr.map(function(it){
     var t=itemTypeDef(it), n;
     ["__proto__","prototype","constructor"].forEach(function(k){ if(Object.prototype.hasOwnProperty.call(it,k)) delete it[k]; });
+    if(it.compatto!=null && !(it.compatto===true && FIATI_COMPATTO[it.type])) delete it.compatto;   /* riquadro compatto: solo i fiati generati */
     if(it.taglia!=null){ it.taglia=String(it.taglia); if(!wedgeTaglia(it)) delete it.taglia; }   /* taglia del wedge (15/12/2026): solo "8"/"10"/"12" e solo sul wedge; un file a mano con altro non la porta dentro */
     var _id=(it.id==null||it.id==="")?"":itemIdString(it.id);
     if(_id && safeItemId(_id) && provided[_id]===true){   /* id valido, unico e non ancora consumato → si conserva */
@@ -12582,6 +12587,7 @@ function recalcItemDims(it){
   if(DOUBLE_TYPES[it.type]){ var cfgD=DOUBLE_TYPES[it.type]; if(it.sep==null) it.sep=defSepOf(it);
     it.sep=Math.max(minSepType(it.type), Math.min(300, it.sep)); it.w=sepToW(cfgD, it.sep); it.d=cfgD.dbl[1]; return; }
   if(POSTAZ[it.type]){ var P=postazOf(it);
+    if(it.compatto && FIATI_COMPATTO[it.type] && !it.doppia && !inPiedi(it) && it.look!=="schematico"){ it.w=FIATI_COMPATTO[it.type][0]; it.d=FIATI_COMPATTO[it.type][1]; return; }
     if(it.doppia){ if(it.sep==null) it.sep=defSepOf(it); it.sep=Math.max(minSepOf(it), Math.min(300, it.sep)); it.w=sepToW(P, it.sep); it.d=P.dbl[1]; }
     else { it.w=P.s[0]; it.d=P.s[1]; }
     return; }
@@ -12604,7 +12610,8 @@ function sanitizeItems(arr){
     else if(o.type==="ostacolo" && ostacoloHPulita(o.h)) it.h=ostacoloHPulita(o.h);   /* ostacolo: quota opzionale */
     if(isHangStruct(it) && o.rig && typeof o.rig==="object") it.rig=rigPulita(o.rig);   /* americana/truss numerata (A4): {n?, h?} ripulito */
     if(Object.prototype.hasOwnProperty.call(COMP,o.type)) it.parts=o.parts?compClone(o.parts):compClone(COMP[o.type].defParts);
-    ["sedia","leggio","doppia","sep","ampli","pedaliera","donna","mano","nomic","micMode","z","vsec","label2","perChi","podio","sgab","grp","distOf","distType","aggancia","dimSide","lblSize","lblOff","plCh","dvsPro","dvsNet","dvsSr","dvsLat","ifaceId","panca","flat","lblAbove","labelMode","abbr","opacity","zoneMic","zoneName","look","mir","rampType","stereo","miking","mic","micType","lucetta","leggioDist","poltrona","diCh","lineStereo","diType","diSchema","diMultiCh","diLook","micPos","balOut","pedXlr","ampMic","ampDi","strMic","tapLine","_chain","shape","shapeStyle","pasUso","pasVerso","fill","align","headMic","platea","fila","posto","settore","orOk","dAuto","gv","fig","posa","spess","taglia"].forEach(function(k){ if(o[k]!=null) it[k]=o[k]; });
+    ["sedia","leggio","doppia","sep","ampli","pedaliera","donna","mano","nomic","micMode","z","vsec","label2","perChi","podio","sgab","grp","distOf","distType","aggancia","dimSide","lblSize","lblOff","plCh","dvsPro","dvsNet","dvsSr","dvsLat","ifaceId","panca","flat","lblAbove","labelMode","abbr","opacity","zoneMic","zoneName","look","mir","rampType","stereo","miking","mic","micType","lucetta","leggioDist","poltrona","diCh","lineStereo","diType","diSchema","diMultiCh","diLook","micPos","balOut","pedXlr","ampMic","ampDi","strMic","tapLine","_chain","shape","shapeStyle","pasUso","pasVerso","fill","align","headMic","platea","fila","posto","settore","orOk","dAuto","gv","fig","posa","spess","taglia","compatto"].forEach(function(k){ if(o[k]!=null) it[k]=o[k]; });
+    if(it.compatto!=null && !(it.compatto===true && FIATI_COMPATTO[it.type])) delete it.compatto;   /* riquadro compatto: solo i fiati generati */
     if(it.taglia!=null){ it.taglia=String(it.taglia); if(!wedgeTaglia(it)) delete it.taglia; }   /* taglia del wedge (15/12/2026): solo "8"/"10"/"12" e solo sul wedge */
     if(it.spess!=null){ var _sp=Math.round((+it.spess)*100)/100; if(it.type==="pedanaarco" && isFinite(_sp) && _sp>0) it.spess=_sp; else delete it.spess; }   /* spessore della fascia ad arco (20/11/2026): solo sulla pedana ad arco, > 0; assente = pieno */
     if(it.type==="pedanaarco") arcoNormalizza(it);   /* freccia ≤ mezza corda, spessore ≤ massimo: anche per i file scritti a mano */
@@ -35222,15 +35229,15 @@ function strContaClash(seats, shrink, stopAt1){
 function strHaClash(seats){ return strContaClash(seats, 0, true)>0; }
 
 /* FIATI SU TRE LIVELLI A «ALI DRITTE» (disposizione B dello studio Berlioz, scelta di Simone il 25/12/2026; app e compositore MCP stanno uguali).
-   Livelli paralleli a 1 m, gradini h20/h40/h60 (mai salti di 5 cm), il primo a FIATI_ARIA (45 cm) dall'ultima fila d'archi nella zona centrale.
-   CENTRO DRITTO (moduli interi 2x1; lungo lc = metri pari che bastano alla fila più lunga): livello 1 flauti|oboi, livello 2 clarinetti|fagotti, livello 3
-   trombe|tromboni; le prime parti sull'asse del direttore, per quanto la fila sta nel centro.
-   ALA SINISTRA ruotata di 25° in avanti attorno all'angolo interno: i CORNI. Corni 1..h davanti (livello di cl|fg), h+1..n dietro (livello degli ottoni), il
-   corno h+k esattamente dietro il k (come la KB schema-con-pedane).
-   ALA DESTRA a 25° sul livello più alto: tuba e timpani/percussioni: niente quarto livello, niente pedana dietro gli ottoni.
-   Passo fra due fiati: 85 cm, o il più stretto che non li fa toccare. Aggiunge a `out`; restituisce {righe, bordoFondo, acapo, perc}.
+   Misure dello schizzo B: livelli paralleli profondi 100 cm (moduli 2×1), gradini h20/h40/h60 (mai salti di 5 cm), il primo a FIATI_ARIA (45 cm) dall'ultima
+   fila d'archi nella zona centrale; lunghezze del centro e dei corni a metri pari, della destra a metri interi.
+   CENTRO DRITTO: livello 1 flauti|oboi, livello 2 clarinetti|fagotti, livello 3 trombe|tromboni (con la tuba in coda se la fila resta entro FIATI_CENTRO_TUBA);
+   le prime parti sull'asse del direttore. ALA SINISTRA ruotata di 25° in avanti: i CORNI, 1..h davanti (livello di cl|fg), h+1..n dietro (livello degli ottoni),
+   il corno h+k esattamente dietro il k. ALA DESTRA a 25° sul livello più alto, profonda 2 m: tuba (se non sta in fila) e timpani/percussioni.
+   Passo 85 cm (fra due fagotti, larghi 99 cm, ~102). Ogni posto è la figura vera (FIATI_COMPATTO) e si gira verso il podio solo quanto sta nel livello.
+   Aggiunge a `out`; restituisce {righe, bordoFondo, acapo, perc}.
    Copia in TS: supabase/functions/_shared/mcp-compositore.ts (`fiatiGradoni`): stessa matematica, il test gold le confronta. */
-var FIATI_SP_MIN=85, FIATI_SP_MAX=220, FIATI_PROF=100, FIATI_PROF_MAX=160, FIATI_ARIA=45, FIATI_EXTRA=40, FIATI_ALA_MAX=700, FIATI_ALFA=25, FIATI_MARG=10, FIATI_CORSIA=45;
+var FIATI_SP=85, FIATI_SP_MAX=140, FIATI_PROF=100, FIATI_PERC_PROF=200, FIATI_ARIA=45, FIATI_ALA_MAX=700, FIATI_ALFA=25, FIATI_MARG=10, FIATI_CENTRO_TUBA=600, FIATI_TIMP=[265,146];
 function fiatiGradoni(counts, windBase, aTerra, out){
   var MIR={fl:1,cl:1,tr:1,cor:1};
   function sec(id){ return ORCH_DEF.filter(function(s){ return s.id===id; })[0]; }
@@ -35238,7 +35245,7 @@ function fiatiGradoni(counts, windBase, aTerra, out){
   var S={fl:sez("fl"),ob:sez("ob"),cl:sez("cl"),fg:sez("fg"),cor:sez("cor"),tr:sez("tr"),tbn:sez("tbn"),tba:sez("tba")};
   var backs=ORCH_DEF.filter(function(s){ return s.back!=null && (counts[s.id]||0)>0; }).sort(function(a,b){ return a.back-b.back; });
   if(!["fl","ob","cl","fg","cor","tr","tbn","tba"].some(function(i){ return S[i].length; })) return {righe:0, bordoFondo:-windBase, acapo:[], perc:false};
-  var P=FIATI_PROF, al=FIATI_ALFA*Math.PI/180, ca=Math.cos(al), sa=Math.sin(al), tg=Math.tan(al/2);
+  var al=FIATI_ALFA*Math.PI/180, ca=Math.cos(al), sa=Math.sin(al), tg=Math.tan(al/2), P=FIATI_PROF;
   function liv(id,ids){ var secs=ids.map(function(i){ return S[i]; }).filter(function(x){ return x.length; }); return secs.length ? {id:id, secs:secs, bnd:(secs.length===2?0:-1)} : null; }
   var L=[liv("L0",["fl","ob"]), liv("L1",["cl","fg"]), liv("L2",["tr","tbn"])].filter(function(x){ return x; });
   var nC=S.cor.length, h=Math.ceil(nC/2);
@@ -35249,83 +35256,118 @@ function fiatiGradoni(counts, windBase, aTerra, out){
   var iBr=-1; L.forEach(function(l,i){ if(l.id==="L2") iBr=i; });
   var top=L.length-1;
   function rotTo(x,y){ return Math.atan2(x,-y)*180/Math.PI; }
-  function r5(g){ return Math.round(g/5)*5; }
+  function misure(p){ var c=FIATI_COMPATTO[p.g.type]; return {w:c[0], d:c[1], l:c[2]}; }
+  /* rotazione massima (a scatti di 5°) rispetto alla pedana con cui il riquadro w×d sta ancora in prof */
+  function rotMax(w,d,prof){ var g=0; while(g<45){ var a=(g+5)*Math.PI/180; if(w*Math.sin(a)+d*Math.cos(a)>prof) break; g+=5; } return g; }
+  function rotPosto(x,y,w,d,base,prof){ var mx=rotMax(w,d,prof), r=Math.round((rotTo(x,y)-base)/5)*5; return base+Math.max(-mx, Math.min(mx, r)); }
+  function largo(it,rot){ var a=rot*Math.PI/180; return (it.w*Math.abs(Math.cos(a))+it.d*Math.abs(Math.sin(a)))/2; }   /* mezza larghezza della sagoma ruotata */
+  /* fila del centro: passo sp fra due posti, di più solo se con le rotazioni si toccherebbero; x0 = stima del primo bordo, per calcolare le rotazioni */
+  function riga(items,sp,y,x0){
+    var c=[], rt=[], cum=0;
+    items.forEach(function(it,i){
+      if(!i){ cum=it.w/2; var r=y==null?0:rotPosto(x0+cum,y,it.w,it.d,0,P); cum=largo(it,r); }
+      var rc, x=cum;
+      if(i){ for(x=cum+sp; x<cum+sp+80; x++){ rc=y==null?0:rotPosto(x0+x,y,it.w,it.d,0,P); var pr=items[i-1];
+          if(!strContaClash([{type:pr.p.g.type, x:x0+c[i-1], y:y||0, rot:rt[i-1], w:pr.w, d:pr.d},{type:it.p.g.type, x:x0+x, y:y||0, rot:rc, w:it.w, d:it.d}],0,true)) break; } }
+      cum=x; c.push(cum); rt.push(y==null?0:rotPosto(x0+cum,y,it.w,it.d,0,P));
+    });
+    var n=items.length;
+    return {c:c, len: n ? c[n-1]+largo(items[n-1],rt[n-1]) : 0};
+  }
   var archi=out.slice();   /* a questo punto in `out` ci sono solo gli archi */
   function fondoArchi(mn,mx){   /* il punto più in fondo degli archi che stanno davanti al blocco centrale */
     var m=0; archi.forEach(function(o){ var z=odim(o), a=(o.rot||0)*Math.PI/180, ex=(z.w*Math.abs(Math.cos(a))+z.d*Math.abs(Math.sin(a)))/2, ey=(z.w*Math.abs(Math.sin(a))+z.d*Math.abs(Math.cos(a)))/2;
       if(o.x+ex>=mn-40 && o.x-ex<=mx+40) m=Math.min(m,o.y-ey); });
     return m;
   }
-  function calcola(sp){
-    var wT=Math.max(sp,100), maxW=0;
-    L.forEach(function(l){ var n=0; l.secs.forEach(function(s){ n+=s.length; }); maxW=Math.max(maxW,n*sp); });
-    var tbaC = S.tba.length>0 && S.tba.length+backs.length<2 && iBr>=0;   /* la tuba da sola non fa un'ala: resta in fila con gli ottoni */
-    if(tbaC) L.forEach(function(l){ if(l.id==="L2"){ var nb=S.tba.length*wT/sp; l.secs.forEach(function(q){ nb+=q.length; }); maxW=Math.max(maxW,nb*sp); } });
-    var lc=Math.max(200, Math.ceil((maxW+FIATI_EXTRA)/100)*100), half=lc/2;
+  function calcola(sp, extra){
+    var righe=L.map(function(l){ var list=[], nSec=[]; l.secs.forEach(function(s,si){ s.forEach(function(p){ var m=misure(p); list.push({p:p, w:m.w, d:m.d, l:m.l}); nSec.push(si); }); }); return {list:list, nSec:nSec}; });
+    /* la tuba resta in fila con gli ottoni se la fila non supera FIATI_CENTRO_TUBA (o se non c'è un'ala destra da fare) */
+    var tbaC=false;
+    if(S.tba.length && iBr>=0){
+      var con=righe[iBr].list.concat(S.tba.map(function(p){ var m=misure(p); return {p:p, w:m.w, d:m.d, l:m.l}; }));
+      tbaC = (!backs.length && S.tba.length<2) || riga(con,sp,null,0).len+2*FIATI_MARG<=FIATI_CENTRO_TUBA;
+      if(tbaC){ righe[iBr].list=con; }
+    }
+    var maxLen=0; righe.forEach(function(r){ maxLen=Math.max(maxLen, riga(r.list,sp,null,0).len); });
+    var lc=Math.max(200, Math.ceil((maxLen+2*FIATI_MARG+extra)/200)*200), half=lc/2;
     var r1 = archi.length ? -fondoArchi(-half,half)+FIATI_ARIA : windBase;
     var seats=[], ped=[];
-    function posto(p,xs,ys,w){ var x=Math.round(xs), y=Math.round(-ys); seats.push({p:p, x:x, y:y, rot:r5(rotTo(x,y)), type:p.g.type, w:w}); }
-    var n0;
     L.forEach(function(l,k){
-      var r0=r1+k*P, ys=r0+P/2, hh=20*(k+1);
-      if(!l.secs.length) return;
-      var list=[], left=0, tot=0;
-      l.secs.forEach(function(s,si){ s.forEach(function(p){ list.push({p:p, w:sp}); tot+=sp; if(si<=l.bnd) left+=sp; }); });
-      if(tbaC && l.id==="L2") S.tba.forEach(function(p){ list.push({p:p, w:wT}); tot+=wT; });
-      var lo=-half+FIATI_MARG, hi=half-FIATI_MARG-tot, x0 = l.bnd>=0 && lo<=hi ? Math.min(Math.max(-left,lo),hi) : -tot/2, cum=0;
-      var pdo={x:0, y:Math.round(-ys), w:lc, d:P, h:hh, rot:0}; ped.push(pdo); n0=seats.length;
-      list.forEach(function(it){ posto(it.p, x0+cum+it.w/2, ys, it.w); cum+=it.w; });
-      for(var qi=n0; qi<seats.length; qi++) seats[qi].pe=pdo;
+      var list=righe[k].list; if(!list.length) return;
+      var r0=r1+k*P, ys=r0+P/2, hh=20*(k+1), R=riga(list,sp,null,0), x0=-R.len/2, n=0;
+      if(l.bnd>=0) righe[k].nSec.forEach(function(q){ if(q<=l.bnd) n++; });
+      for(var giro=0; giro<2; giro++){   /* la fila si assesta: le rotazioni dipendono da dove sta */
+        R=riga(list,sp,-ys,x0); x0=-R.len/2;
+        if(l.bnd>=0 && n>0 && n<list.length){ var lo=-half+FIATI_MARG, hi=half-FIATI_MARG-R.len; if(lo<=hi) x0=Math.min(Math.max(-(R.c[n-1]+R.c[n])/2,lo),hi); }
+      }
+      R=riga(list,sp,-ys,x0);
+      var pdo={x:0, y:Math.round(-ys), w:lc, d:P, h:hh, rot:0}; ped.push(pdo);
+      list.forEach(function(it,i){ var x=Math.round(x0+R.c[i]), y=Math.round(-ys); seats.push({p:it.p, x:x, y:y, rot:rotPosto(x,y,it.w,it.d,0,P), type:it.p.g.type, w:it.w, d:it.d, l:it.l, pe:pdo}); });
     });
-    function ala(sg,k,items){   /* items = [{p|b, w, u?}] dal perno verso l'esterno; le percussioni vanno a capo su una seconda fila se la prima passa FIATI_ALA_MAX; ritorna le u */
-      var r0=r1+k*P, px=sg*(half+k*P*tg), py=r0, dxv=sg*ca, dyv=-sa, nx=sg*sa, ny=ca, u=FIATI_MARG, umax=0, ucs=[], riga=0, nRighe=1, PD=Math.max(P,240);
-      var na=seats.length;
+    /* ali: items = [{p|b, w, d, l, u?, v}] dal perno verso l'esterno; u = distanza del centro dal perno, v = dal bordo davanti. Le percussioni vanno a capo se la prima riga passa FIATI_ALA_MAX */
+    function ala(sg,k,items,prof,hh){
+      var r0=r1+k*P, px=sg*(half+k*P*tg), py=r0, dxv=sg*ca, dyv=-sa, nx=sg*sa, ny=ca, u=0, umax=0, ucs=[], nRighe=1, riga_=0, prec=null, na=seats.length;
       items.forEach(function(it){
-        if(it.b && u>FIATI_MARG && u+it.w>FIATI_ALA_MAX){ riga++; u=FIATI_MARG; nRighe=riga+1; }
-        var uc = it.u!=null ? it.u : u+it.w/2; it.uc=uc; u=uc+it.w/2; umax=Math.max(umax,u+FIATI_CORSIA); ucs.push(uc);
-        var off=P/2+riga*PD, xs=px+uc*dxv+off*nx, ys=py+uc*dyv+off*ny;
-        if(it.p) posto(it.p,xs,ys,it.w); else { var x=Math.round(xs), y=Math.round(-ys); seats.push({b:it.b, x:x, y:y, rot:r5(rotTo(x,y)), type:it.b.type, w:it.w}); }
+        var v=it.v!=null?it.v:P/2, alt=2*Math.min(v, prof-v), uc, x, y, rt, mz;
+        function posa_(u_){ var off=v+riga_*prof; x=Math.round(px+u_*dxv+off*nx); y=Math.round(-(py+u_*dyv+off*ny)); rt=it.b ? sg*FIATI_ALFA : rotPosto(x,y,it.w,it.d,sg*FIATI_ALFA,alt); var rel=(rt-sg*FIATI_ALFA)*Math.PI/180; mz=(it.w*Math.abs(Math.cos(rel))+it.d*Math.abs(Math.sin(rel)))/2; }
+        if(it.u!=null){ uc=it.u; posa_(uc); }
+        else {
+          if(prec==null){ uc=FIATI_MARG+it.w/2; posa_(uc); uc=FIATI_MARG+mz; }
+          else { uc=u+((it.b||prec.it.b) ? (prec.it.w+it.w)/2+10 : Math.max(sp,(prec.mz+largo(it,0)))); }
+          posa_(uc);
+          if(it.b && prec!=null && uc+mz>FIATI_ALA_MAX){ riga_++; prec=null; uc=FIATI_MARG+it.w/2; posa_(uc); uc=FIATI_MARG+mz; nRighe=riga_+1; posa_(uc); }
+          if(prec!=null) while(strContaClash([{type:prec.tipo, x:prec.x, y:prec.y, rot:prec.rt, w:prec.it.w, d:prec.it.d},{type:(it.p?it.p.g.type:it.b.type), x:x, y:y, rot:rt, w:it.w, d:it.d}],0,true) && uc<u+400){ uc++; posa_(uc); }
+        }
+        var tipo=(it.p?it.p.g.type:it.b.type);
+        u=uc; prec={it:it, mz:mz, x:x, y:y, rt:rt, tipo:tipo}; umax=Math.max(umax,uc+mz); ucs.push(uc);
+        seats.push({p:it.p, b:it.b, x:x, y:y, rot:rt, type:tipo, w:it.w, d:it.d, l:it.l});
       });
-      var Lw=Math.ceil(umax/100)*100, perc=items.some(function(it){ return it.b; }), pd=nRighe>1 ? PD*nRighe : (perc ? PD : P), cn=P/2+(nRighe-1)*PD/2;
+      var passoL=prof>=200 ? 100 : 200;   /* 2×1 di lungo: metri pari; di traverso (2 m di profondità): metri interi */
+      var Lw=Math.max(200, Math.ceil((umax+FIATI_MARG+extra)/passoL)*passoL), pd=prof*nRighe, cn=pd/2;
       var cxs=px+Lw/2*dxv+cn*nx, cys=py+Lw/2*dyv+cn*ny;
-      var pda={x:Math.round(cxs), y:Math.round(-cys), w:Lw, d:pd, h:20*(k+1), rot:sg*FIATI_ALFA}; ped.push(pda);
+      var pda={x:Math.round(cxs), y:Math.round(-cys), w:Lw, d:pd, h:hh||20*(k+1), rot:sg*FIATI_ALFA}; ped.push(pda);
       for(var qa=na; qa<seats.length; qa++) seats[qa].pe=pda;
-      return ucs;
+      return {u:ucs, w:Lw, pda:pda};
     }
     if(nC){
       var byNum={}; S.cor.forEach(function(p){ byNum[p.num]=p; });
-      var fr=[], bk=[]; for(var q=1;q<=h;q++) fr.push({p:byNum[q], w:sp});
-      var ucF=ala(-1, iF, fr);
-      for(var q2=h+1;q2<=nC;q2++) bk.push({p:byNum[q2], w:sp, u:ucF[q2-h-1]+tg*P});
-      if(bk.length) ala(-1, iF+1, bk);
+      var mk=function(q,u){ var m=misure(byNum[q]); return {p:byNum[q], w:m.w, d:m.d, l:m.l, u:u}; };
+      var fr=[], bk=[]; for(var q=1;q<=h;q++) fr.push(mk(q));
+      var f=ala(-1, iF, fr, P);
+      for(var q2=h+1;q2<=nC;q2++) bk.push(mk(q2, f.u[q2-h-1]+tg*P));
+      if(bk.length){ var b=ala(-1, iF+1, bk, P);
+        /* le due file dei corni sono lo stesso blocco: stessa lunghezza */
+        var Lm=Math.max(f.w,b.w); [f,b].forEach(function(a){ var q=a.pda, k2=(Lm-q.w)/2; q.x=Math.round(q.x-k2*ca); q.y=Math.round(q.y+k2*sa); q.w=Lm; }); }
     }
-    var dx=[]; if(!tbaC) S.tba.forEach(function(p){ dx.push({p:p, w:wT}); });   /* la tuba sta sull'ala destra, con i timpani */
-    backs.forEach(function(b){ dx.push({b:b, w:Math.max(TYPES[b.type].w, b.type==="timpani" ? 270 : 0)+40});   /* i timpani da orchestra (set da 4) misurano 265×146, più dei 155×132 nominali */ });
-    if(dx.length) ala(1, top, dx);
+    var dx=[]; if(!tbaC) S.tba.forEach(function(p){ var m=misure(p); dx.push({p:p, w:m.w, d:m.d, l:m.l}); });   /* la tuba sta sull'ala destra, con i timpani */
+    backs.forEach(function(bb){ var t=TYPES[bb.type], w=bb.type==="timpani"?FIATI_TIMP[0]:t.w, d=bb.type==="timpani"?FIATI_TIMP[1]:t.d; dx.push({b:bb, w:w, d:d, v:Math.max(P/2, Math.ceil(d/2/10)*10+20)}); });
+    /* l'ala profonda 2 m parte un modulo più avanti: il suo fondo resta allineato agli ottoni (il palco non si allunga) e i timpani stanno vicino al direttore */
+    var kDx = backs.length && top>0 ? top-1 : top;
+    if(kDx<top) dx.forEach(function(it){ if(it.p) it.v=FIATI_PERC_PROF-P/2; });   /* la tuba resta in linea con gli ottoni */
+    if(dx.length) ala(1, kDx, dx, backs.length ? FIATI_PERC_PROF : P, 20*(top+1));
     return {seats:seats, ped:ped, lc:lc};
   }
-  function dentroPed(s){   /* regola C04: tutto l'ingombro ruotato del posto dentro la sua pedana (le percussioni hanno la loro pedana più grande) */
-    if(!s.pe || s.b) return true;
-    var z=odim({type:s.type}), a=(s.rot||0)*Math.PI/180, c=Math.cos(a), si=Math.sin(a), q=s.pe, b=q.rot*Math.PI/180, cb=Math.cos(b), sb=Math.sin(b);
+  function dentroPed(s){   /* regola C04: tutto l'ingombro ruotato del posto dentro la sua pedana */
+    var q=s.pe, a=(s.rot||0)*Math.PI/180, c=Math.cos(a), si=Math.sin(a), b=q.rot*Math.PI/180, cb=Math.cos(b), sb=Math.sin(b);
     for(var i=0;i<4;i++){
-      var lx=(i&1?1:-1)*z.w/2, ly=(i&2?1:-1)*z.d/2, px=s.x+lx*c-ly*si, py=s.y+lx*si+ly*c, dx=px-q.x, dy=py-q.y;
-      if(Math.abs(dx*cb+dy*sb)>q.w/2 || Math.abs(-dx*sb+dy*cb)>q.d/2) return false;
+      var lx=(i&1?1:-1)*s.w/2, ly=(i&2?1:-1)*s.d/2, px=s.x+lx*c-ly*si, py=s.y+lx*si+ly*c, dx=px-q.x, dy=py-q.y;
+      if(Math.abs(dx*cb+dy*sb)>q.w/2+1 || Math.abs(-dx*sb+dy*cb)>q.d/2+1) return false;
     }
     return true;
   }
-  /* passo e profondità: parte da 85 cm e dal modulo da 100 cm; l'ingombro di un fiato seduto col leggio è 105-112 cm e, ruotato verso il podio, i vicini si toccano:
-     si cerca prima il passo più stretto (la larghezza pesa di più), poi la profondità minima che non fa toccare i rettangoli (criterio di assessOut) */
+  /* si parte dal passo di 85 cm e dalle lunghezze minime; se qualcuno si tocca si allarga il passo, se sporge di lato si allunga la pedana (mai la profondità) */
   var D, ok=false;
-  for(var sp=FIATI_SP_MIN; sp<=FIATI_SP_MAX && !ok; sp+=5){
-    for(P=FIATI_PROF; P<=FIATI_PROF_MAX; P+=5){
-      D=calcola(sp);
-      if(strContaClash(D.seats.map(function(s){ return {type:s.type,x:s.x,y:s.y,rot:s.rot}; }),0)===0 && D.seats.every(dentroPed)){ ok=true; break; }
+  for(var sp=FIATI_SP; sp<=FIATI_SP_MAX && !ok; sp+=5){
+    for(var ex=0; ex<=200; ex+=50){
+      D=calcola(sp,ex);
+      if(strContaClash(D.seats.map(function(s){ return {type:s.type,x:s.x,y:s.y,rot:s.rot,w:s.w,d:s.d}; }),0)===0 && D.seats.every(dentroPed)){ ok=true; break; }
     }
   }
   var fondo=0;
   D.ped.forEach(function(q){ var a=q.rot*Math.PI/180; fondo=Math.min(fondo, q.y-(q.w*Math.abs(Math.sin(a))+q.d*Math.abs(Math.cos(a)))/2); if(!aTerra) out.push({type:"pedana", x:q.x, y:q.y, w:q.w, d:q.d, h:q.h, rot:q.rot, label:""}); });
   D.seats.forEach(function(s){
-    if(s.p) out.push({type:s.type, x:s.x, y:s.y, rot:s.rot, label:(autoNumbered(s.type)?instrBase(s.type):(DEFAULT_LABELS[s.type]||s.p.g.nome))+(s.p.n>1?" "+s.p.num:"")});
+    if(s.p) out.push({type:s.type, x:s.x, y:s.y, rot:s.rot, w:s.w, d:s.d, compatto:true, leggioDist:s.l, label:(autoNumbered(s.type)?instrBase(s.type):(DEFAULT_LABELS[s.type]||s.p.g.nome))+(s.p.n>1?" "+s.p.num:"")});
     else out.push({type:s.type, x:s.x, y:s.y, rot:s.rot, label:(autoNumbered(s.b.type)?instrBase(s.b.type):s.b.nome), parts:s.b.parts});   /* "Timpani", non "Timpani (set 4)" */
   });
   return {righe:L.length, bordoFondo:fondo, acapo:[], perc:true};
@@ -35506,7 +35548,7 @@ function placeOut(out, fitStage, clearFirst, force){
     else if(isCover(it) && o.h!=null) it.h=+o.h;   /* coperture: h opzionale (luce sotto) */
     else if(o.type==="ostacolo" && ostacoloHPulita(o.h)) it.h=ostacoloHPulita(o.h);   /* ostacolo: quota opzionale */
     if(o.parts){ it.parts=compClone(o.parts); if(COMP[o.type] && COMP[o.type].size){ var cz=COMP[o.type].size(it); it.w=cz[0]; it.d=cz[1]; } }
-    ["donna","hair","mano","leggio","sedia","doppia","sep","ampli","pedaliera","vsec","label2","perChi","podio","nomic","micMode","hw","ch","outCh","dimSide","rfChi","poltrona","posa"].forEach(function(k){ if(o[k]!=null) it[k]=o[k]; });
+    ["donna","hair","mano","leggio","sedia","doppia","sep","ampli","pedaliera","vsec","label2","perChi","podio","nomic","micMode","hw","ch","outCh","dimSide","rfChi","poltrona","posa","compatto","leggioDist"].forEach(function(k){ if(o[k]!=null) it[k]=o[k]; });
     if(it.posa!=="piedi" || !(POSA_PIEDI[it.type] || TAST_FIG[it.type])) delete it.posa; else if(POSA_PIEDI[it.type]) recalcItemDims(it);   /* flag opzionali dal generatore (hw/ch/outCh = capacità stage box; dimSide = lato della misura pedana) */
     if(LEGGIO_DI_SERIE[o.type] && o.leggio==null) it.leggio=true;   /* modelli e organico: come dal catalogo */
     if(o.type==="scala"){ it.gv=2; it.dAuto=+it.d; }   /* nata dal motore, come da addItem (16/11) */
