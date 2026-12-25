@@ -7647,7 +7647,7 @@ t("nel PDF e nel PNG i nomi stanno sopra gli elementi", () => {
   const svg = A.stageSceneSvg ? null : null;
   const f = appjs.slice(appjs.indexOf("var fgLbls='', bgLbls=''"), appjs.indexOf("window.__scenePrint=_keepPrint;"));
   ok(/try\{ m=itemMarkup\(it\); lb=_lblSink\.join\(''\); \} finally \{ _lblSink=null; \}/.test(f), "i nomi vengono raccolti a parte");
-  ok(/fgItems\+fgLbls\+audioCab/.test(f), "e disegnati dopo tutti gli elementi a fuoco");
+  ok(/fgItems\+(\(zoneGroup \? miczoneSopraMarkup\(\) : ''\)\+)?fgLbls\+audioCab/.test(f), "e disegnati dopo tutti gli elementi a fuoco");
   ok(/bgItems\+bgLbls\+'<\/g>'/.test(f), "i nomi del contesto sfumano col contesto");
   ok(/_lblSchermo=false;/.test(f), "nel PDF nessuna scala dello schermo");
 });
@@ -22681,7 +22681,7 @@ t("la finestra Esporta rilegge il nome del progetto quando si apre", () => {
      campo «Nome del progetto» dell'export restava vuoto e la riga sotto prometteva «stage-plot.pdf».
      Due verità nella stessa schermata. La sincronia si fa all'APERTURA, così vale per ogni strada
      che imposta un titolo — modello, cloud, copia, import — senza che ognuna debba ricordarsene. */
-  const core = appjs.slice(appjs.indexOf("function _pdfExportModalCore"), appjs.indexOf("function _pdfExportModalCore") + 3000);   /* 22/10: il commento delle due scelte allunga l'inizio */
+  const core = appjs.slice(appjs.indexOf("function _pdfExportModalCore"), appjs.indexOf("function _pdfExportModalCore") + 3200);   /* 22/10: il commento delle due scelte allunga l'inizio; 25/12: anche luogo e data */
   ok(/setEventInputs\(\)/.test(core), "l'apertura dell'export chiama setEventInputs()");
   ok(core.indexOf("setEventInputs()") < core.indexOf("pdfRenderPills"), "prima di disegnare il resto della finestra");
   /* e setEventInputs deve davvero riempire pdfTitolo e la riga del nome file */
@@ -27668,7 +27668,7 @@ t("da telefono si possono scrivere data, ora e aggancio", () => {
   ok(/syncSnapSelects\(\);/.test(appjs.slice(iRs, iRs + 900)),
      "e si riallinea ogni volta che il pannello palco si apre");
   /* E all'apertura mostrano quello che c'e' gia' salvato. */
-  ok(/\["evDate","evDateM"\]\.forEach/.test(appjs), "all'apertura mostrano il valore salvato");
+  ok(/\["evDate","evDateM","pdfData"\]\.forEach/.test(appjs), "all'apertura mostrano il valore salvato");
   /* Il campo dell'aggancio si vede solo col dito: col mouse c'e' gia' nell'header. */
   ok(/id="mSnap"/.test(html.slice(html.indexOf('<div id="mActions">'))), "e col mouse non si duplica: sta nel menu del telefono");
 });
@@ -27805,7 +27805,7 @@ t("il palco vuoto dice come si comincia", () => {
 t("dopo un'eliminazione si vede cosa è successo, e come tornare indietro", () => {
   const fn = appjs.slice(appjs.indexOf("function deleteSel()"), appjs.indexOf("function applyStageWidth"));
   ok(/window\.__toast\(/.test(fn), "l'eliminazione lo dice");
-  ok(/label:"Annulla"/.test(fn), "e offre la via d'uscita");
+  ok(/label:uiT\("barra\.annulla"\)/.test(fn), "e offre la via d'uscita");   /* 26/12: nella lingua dell'interfaccia */
   ok(/typeof undo==="function"\) undo\(\)/.test(fn), "che è l'annulla vero, non un rimedio a parte");
   /* Singolare e plurale: «1 elementi eliminati» è il genere di sciatteria che fa sembrare rotto
      tutto il resto. */
@@ -37260,6 +37260,19 @@ t("orientamento: rotazione propria di ogni tipo — a rot 0 le icone «strumento
     eq(!!orFlag(e), att, tipo + " " + (look || "illustrato") + " rot " + rot);
   });
 });
+t("orientamento: Tastiera semplice «In piedi» — il tastierista sta dietro i tasti e a rot 0 guarda il pubblico (26/12: era segnalata giusta e taciuta di spalle)", () => {
+  /* [posa, look, rot, segnalata?] — «Strumento» resta com'era: tasti a +y, a rot 0 il tastierista è di spalle */
+  [["piedi", "", 0, false], ["piedi", "", 180, true], ["", "", 0, true], ["", "", 180, false], ["piedi", "schematico", 0, true]].forEach(([posa, look, rot, att]) => {
+    const e = { type: "tastiera", rot }; if (posa) e.posa = posa; if (look) e.look = look;
+    eq(!!orFlag(e), att, "tastiera " + (posa || "senza posa") + " " + (look || "") + " rot " + rot);
+  });
+  /* il passaggio Strumento → In piedi gira l'elemento di 180°: chi guardava il pubblico continua a guardarlo, senza avviso */
+  const it = palcoOr([{ type: "tastiera", rot: 180 }])[0];
+  A.impostaDisegno(it, "piedi");
+  eq([it.posa, it.rot, !!A.orientAnalisi(it)], ["piedi", 0, false], "dal controllo «Disegno»");
+  const g = palcoOr([{ type: "tastiera", posa: "piedi", rot: 180 }])[0];
+  eq(A.orientAnalisi(g).verso, 0, "«Giralo» porta il tastierista verso il pubblico");
+});
 t("orientamento: fuori controllo — direttore, accessori, strumento solo senza figura, elementi fuori dal palco, tipi senza musicista", () => {
   eq(orFlag({ type: "direttore", rot: 180 }), null, "il direttore guarda l'orchestra");
   eq(orFlag({ type: "pedaliera", rot: 0 }), null, "la pedaliera è un accessorio");
@@ -39879,7 +39892,9 @@ t("Foglio per il teatro: stessa fonte del rider (dal teatro e alimentazione cond
   ok(/materialiDalTeatro\(items\)/.test(m) && /materialiAlimentazione\(\)/.test(m), "il rider usa gli stessi due pezzi");
   /* i tempi: il foglio si costruisce SOLO al clic, mai da render()/refresh */
   const quanti = (appjs.match(/foglioTeatroDati\(/g) || []).length;
-  eq(quanti, 2, "definizione + il solo PDF: nessun altro chiamante (" + quanti + ")");
+  /* PDP 3a (26/12): il terzo è schedaScena, che gira solo quando si ridisegna il pannello «Produzione» aperto (≤ 6 ms sui progetti del collaudo) */
+  eq(quanti, 3, "definizione, PDF e pannello «Produzione»: nessun altro chiamante (" + quanti + ")");
+  ok(/function schedaScena\(s\)\{[\s\S]{0,500}foglioTeatroDati\(/.test(appjs) && (appjs.match(/schedaScena\(/g) || []).length === 2, "schedaScena: definizione e il solo pannello");
   ["function render()", "function refreshAll", "function renderStatus"].forEach((fn) => { const i = appjs.indexOf(fn); if (i >= 0) ok(appjs.slice(i, i + 4000).indexOf("foglioTeatroDati") < 0, fn + " non lo chiama"); });
   /* costo: un progetto grande si calcola in un istante */
   reset(); for (let i = 0; i < 120; i++) add("vlnpost", 100 + (i % 20) * 50, 100 + Math.floor(i / 20) * 60);
@@ -55765,6 +55780,54 @@ t("R1 · Condividi: con l'account e senza chiave del link compare l'errore e nes
   const senza = appConCondividi(false);
   eq(senza.shareUrl.value, "https://stageplot.it/app/#p=istantanea", "senza account come prima");
 });
+t("Coro, seguiti (26/12): la finestra delle voci non promette ciò che non fa — piano e podio arrivano se mancano, su un'orchestra solo voci, gradoni e microfoni", () => {
+  const nota = A.ORGANICI.coro.nota;
+  ok(!/si aggiungono dopo/.test(nota), "il piano arriva subito: " + nota);
+  ok(/orchestra/.test(nota) && /pianoforte/.test(nota) && /podio/.test(nota), nota);
+});
+t("Coro, seguiti (26/12): «Annulla» nel messaggio a comparsa si legge nella lingua dell'interfaccia", () => {
+  const en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8")), lingua = A.I18N.lang, dizio = A.I18N.dict.en, toast = A.__toast;
+  const visti = [];
+  try {
+    A.I18N.dict.en = en; A.__toast = (m, err, az) => visti.push(az && az.label);
+    A.I18N.lang = "it"; A.showToastAnnulla("x"); A.I18N.lang = "en"; A.showToastAnnulla("x");
+    eq(visti, ["Annulla", "Undo"]);
+  } finally { A.I18N.lang = lingua; A.I18N.dict.en = dizio; A.__toast = toast; }
+});
+/* R1 seguiti (26/12/2026) · senza link non si copia, non si manda, non si fa il QR */
+t("R1 seguiti · Condividi: finché il link non c'è Copia, Email, WhatsApp, Condividi… e Mostra QR sono spenti", () => {
+  const canali = ["shareCopy", "shareEmail", "shareWa", "shareNative", "shareShowQr"];
+  const finto = () => { const a = {}; return { value: "", textContent: "", hidden: false, disabled: false, style: {}, focus() {}, select() {},
+    addEventListener(t, f) { (a[t] = a[t] || []).push(f); }, click() { (a.click || []).forEach((f) => f({})); } }; };
+  const el = { shareModal: finto(), shareUrl: finto(), shareStatus: finto(), bShareHdr: finto() };
+  canali.forEach((id) => { el[id] = finto(); });
+  el.shareModal.hidden = true;
+  const B = loadApp(null, null, el);
+  let tok = null;
+  B.buildShareUrl = () => "https://stageplot.it/app/#p=istantanea";
+  B.flushCloudAutosave = (cb) => cb(true);
+  B.__cloud = { user: () => B.__conto, currentId: () => "p1", save: (cb) => cb("p1"), ensureShareTokenFor: (id, cb) => cb(tok) };
+  const stato = () => canali.map((id) => el[id].disabled);
+  B.__conto = null; el.bShareHdr.click(); eq(stato(), [false, false, false, false, false], "istantanea senza account: accesi");
+  B.__conto = { id: "u1" }; el.bShareHdr.click();
+  eq([el.shareStatus.textContent, el.shareUrl.value, stato()], ["Impossibile preparare il link. Riprova.", "", [true, true, true, true, true]], "errore: tutti spenti");
+  B.__conto = null; el.bShareHdr.click(); eq(stato(), [false, false, false, false, false], "di nuovo col link: riaccesi");
+});
+/* R1 seguiti (26/12/2026) · col lucchetto chiuso lo slider «Rotazione» non gira (LOCK 2, come «Ruota» del telefono) */
+t("R1 seguiti · lo slider di rotazione non gira un elemento bloccato", () => {
+  const finto = () => { const a = {}; return { value: "0", textContent: "", disabled: false, style: {},
+    addEventListener(t, f) { (a[t] = a[t] || []).push(f); }, fire(t) { (a[t] || []).forEach((f) => f({ target: this })); } }; };
+  const el = { pRot: finto(), pRotVal: finto() };
+  const B = loadApp(null, null, el);
+  const it = B.addItem("podio", { x: 300, y: 300 });
+  const prova = (bloccato) => {
+    it.locked = bloccato; it.rot = 0; B.renderProps(); const spento = el.pRot.disabled;
+    el.pRot.value = "90"; el.pRot.fire("input"); el.pRot.fire("change");
+    return [spento, it.rot, el.pRot.value];
+  };
+  eq(prova(true), [true, 0, 0], "bloccato: slider spento, niente rotazione, il cursore torna dov'era");
+  eq(prova(false), [false, 90, 90], "sbloccato come prima");
+});
 t("R1 · la richiesta del nome non parla di Consulenza a chi sta condividendo", () => {
   const f = appjs.slice(appjs.indexOf("function askProjectName(then){"), appjs.indexOf("function saveProject(onSaved"));
   ok(/Serve per ritrovarlo e per riconoscerlo quando lo mandi\. Es\. /.test(f) && !/Consulenza Tecnica/.test(f));
@@ -56399,6 +56462,37 @@ t("Tavola L2 · nel tema scuro i colori dell'interfaccia passano dai token", () 
   eq(fuori, [], "colore scritto a mano nel tema scuro: usare un token (--surface, --border, --dk-*…)");
 });
 
+/* ===== LUOGO E DATA NELL'ESPORTA (R5, 25/12/2026): in «Nome e versione», due campi facoltativi solo se vuoti all'apertura; scrivono negli stessi dati del menu ===== */
+function _appEsporta() {
+  const el = () => { const h = {}; return { value: "", hidden: false, style: {}, addEventListener: (t, f) => { (h[t] = h[t] || []).push(f); }, fire: (t) => (h[t] || []).forEach((f) => f.call(el2)) }; };
+  let el2; const mk = () => { const e = el(); const f = e.fire; e.fire = (t) => { el2 = e; f(t); }; return e; };
+  const ids = { pdfEvento: mk(), pdfLuogoCol: mk(), pdfDataCol: mk(), pdfLuogo: mk(), pdfData: mk(), evDate: mk(), evLuogo: mk() };
+  return { B: loadApp(undefined, undefined, ids), ids };
+}
+t("Esporta, luogo e data: compaiono solo se vuoti all'apertura", () => {
+  const { B, ids } = _appEsporta();
+  B.state.luogo = ""; B.state.evDate = ""; B.esportaEventoApri();
+  eq([ids.pdfEvento.hidden, ids.pdfLuogoCol.hidden, ids.pdfDataCol.hidden], [false, false, false], "vuoti: tutti e due");
+  B.state.luogo = "Teatro di prova"; B.state.evDate = ""; B.esportaEventoApri();
+  eq([ids.pdfEvento.hidden, ids.pdfLuogoCol.hidden, ids.pdfDataCol.hidden], [false, true, false], "luogo pieno: resta la data");
+  B.state.evDate = "2026-12-24"; B.esportaEventoApri();
+  ok(ids.pdfEvento.hidden, "tutti e due pieni: la riga non compare");
+});
+t("Esporta, luogo e data: ciò che si scrive va negli stessi dati del menu e nel cartiglio; vuoto = come oggi; un solo passo di Annulla", () => {
+  const { B, ids } = _appEsporta();
+  B.state.luogo = ""; B.state.evDate = ""; B.resetHistory(); B.esportaEventoApri();
+  const prima = B.docToJSON();
+  ids.pdfLuogo.value = ""; ids.pdfData.value = "";
+  eq(B.docToJSON(), prima, "aprire e non scrivere non cambia il documento");
+  for (const v of ["T", "Te", "Teatro di prova"]) { ids.pdfLuogo.value = v; ids.pdfLuogo.fire("input"); }
+  ids.pdfData.value = "2026-12-24"; ids.pdfData.fire("change");
+  eq([B.state.luogo, B.state.evDate], ["Teatro di prova", "2026-12-24"], "nei dati del progetto");
+  eq([ids.evLuogo.value, ids.evDate.value], ["Teatro di prova", "2026-12-24"], "nel menu");
+  ok(B.pdfCartSub().join(" ").includes("Teatro di prova") && B.pdfCartSub().join(" ").includes("24/12/2026"), "nel cartiglio: " + B.pdfCartSub().join(" · "));
+  B.recordHistory(); B.undo();
+  eq([B.state.luogo, B.state.evDate], ["", ""], "un Annulla toglie quello che si è scritto");
+});
+
 /* TAVOLA L3a (25/12/2026): anche nel tema chiaro i neutri di fondo e testo passano dai token, così la veste li cambia in un posto.
    Restano scritti a mano i colori con un significato (ambra, rosso, blu, viola, reparti, stati), i veli bianchi sulle barre scure,
    le anteprime di carta (.pdf-list / .pdf-rider: devono restare come il PDF) e il telaio del rack. */
@@ -56498,6 +56592,104 @@ t("Tavola L3b · SVG, PDF, PNG e anteprima del foglio riprendono i colori e il c
   ok(isola.includes("font-family:var(--font-ui)") && isola.includes("color:var(--text)"), "carattere e inchiostro di oggi sui fogli");
 });
 
+/* ───────── PDP lotto 3a (26/12/2026): i materiali contati dal palco, in sola lettura, con gli stessi numeri del «Foglio per il teatro». Dati inventati. ───────── */
+const _matScena = () => {
+  _ftProgetto();
+  add("wedge", 200, 500); add("wedge", 320, 500); add("iem", 440, 500); add("hearback", 500, 500); add("poltrona", 60, 60);
+  add("cantante", 800, 500, { sgabello: true }); add("ciabatta", 320, 430); add("tastiera", 900, 300, { leggio: true });
+};
+const _mat = (voci) => A.pianoMateriali({ foglio: A.foglioTeatroDati(new Date(2026, 11, 20)), ascolti: A.ascoltiConti() }, voci || []);
+const _matRiga = (M, k) => M.filter((x) => x.k === k);
+const _ftRighe = () => A.foglioTeatroDati(new Date(2026, 11, 20)).sezioni.flatMap((x) => x.righe);
+/* ogni numero della vista deve essere scritto nel foglio (o nella riga «Ascolti» del cartiglio) */
+const _matNumeri = (M) => {
+  const R = _ftRighe(), v = (e) => String((R.find((r) => r[0] === e) || [])[1] || ""), asc = A.ascoltiTesto(), guai = [];
+  const vuole = (ok0, cosa) => { if (!ok0) guai.push(cosa); };
+  const n = (k) => (_matRiga(M, k)[0] || {}).n;
+  const lead = (t) => (/^(\d+(?:[.,]\d+)*)/.exec(t) || [])[1];
+  if (n("sedie") != null) vuole(lead(v("Sedie senza braccioli")) === String(n("sedie")), "sedie " + n("sedie") + " / " + v("Sedie senza braccioli"));
+  if (n("poltrone") != null) vuole(lead(v("Sedie con braccioli")) === String(n("poltrone")), "poltrone");
+  if (n("leggii") != null) vuole(lead(v("Leggii")) === String(n("leggii")), "leggii " + n("leggii") + " / " + v("Leggii"));
+  if (n("sgabelli") != null) vuole((v("Sgabelli").replace(/\([^)]*\)/g, "").split(", ").reduce((a, x) => a + (+lead(x) || 0), 0)) === n("sgabelli"), "sgabelli " + n("sgabelli") + " / " + v("Sgabelli"));
+  if (n("puntali") != null) vuole(v("Poggiapuntali") === String(n("puntali")), "puntali");
+  if (n("podio") != null) vuole(v("Podio del direttore") === String(n("podio")), "podio");
+  const ped = R.filter((r) => /^\d+ (pedana|pedane)\b/.test(r[0])), mie = _matRiga(M, "pedana");
+  vuole(ped.length === mie.length, "gruppi di pedane " + mie.length + " / " + ped.length);
+  ped.forEach((r, i) => vuole(mie[i] && lead(r[0]) === String(mie[i].n) && r[1].startsWith(mie[i].misura), "pedana " + r.join(" ") + " / " + JSON.stringify(mie[i])));
+  if (n("moduli") != null) vuole(v("Moduli 2×1 m").startsWith(n("moduli") + " in tutto"), "moduli");
+  vuole((n("moduli") != null) === !!v("Moduli 2×1 m"), "riga moduli");
+  if (n("parapetti") != null) vuole(v("Parapetti").startsWith(n("parapetti") + " in "), "parapetti " + n("parapetti") + " / " + v("Parapetti"));
+  if (n("rampe") != null) vuole(v("Rampe") === String(n("rampe")), "rampe");
+  for (const [k, parola] of [["wedge", "wedge"], ["sidefill", "side fill"], ["drumfill", "drum fill"], ["iem", "in-ear"], ["hub", "hub"], ["hearback", "mixer personal"]])
+    if (n(k) != null) vuole(asc.includes(n(k) + " " + parola), k + " " + n(k) + " / " + asc);
+    else vuole(!asc.includes(" " + parola), k + " manca: " + asc);
+  for (const [e, k] of [["Sedie senza braccioli", "sedie"], ["Leggii", "leggii"], ["Sgabelli", "sgabelli"], ["Parapetti", "parapetti"], ["Prese", "prese"], ["Scalette di salita", "scalette"]])
+    vuole(!v(e) || _matRiga(M, k).length === 1 || (k === "leggii" && _matRiga(M, "leggiodir").length === 1), "riga mancante: " + e);
+  return guai;
+};
+t("PDP 3a · materiali: gli stessi numeri del «Foglio per il teatro» e della riga Ascolti, con sedie dal rider", () => {
+  _matScena(); let M = _mat();
+  eq(_matNumeri(M), [], "numeri uguali");
+  eq(_matRiga(M, "wedge")[0].n, 2); eq(_matRiga(M, "iem")[0].n, 1); eq(_matRiga(M, "hearback")[0].n, 1); eq(_matRiga(M, "poltrone")[0].n, 1);
+  eq(_matRiga(M, "parapetti")[0].n, "8 m"); eq(_matRiga(M, "pedana").map((x) => [x.n, x.misura]), [[1, "8×2 m"], [1, "8×1 m"]]);
+  ok(/vicino a: /.test(_matRiga(M, "prese")[0].det.join(" ")), "le prese dicono dove, come il foglio");
+  A.state.rider.sedie = "52"; M = _mat(); eq(_matRiga(M, "sedie")[0].n, 52); eq(_matNumeri(M), []);
+  ok(/sedute disegnate: /.test(_matRiga(M, "sedie")[0].det.join(" ")), "il foglio lo dice, la vista pure");
+  A.state.rider.sedie = "49 (44 musicisti)"; eq(_matRiga(_mat(), "sedie")[0].det[0], "44 musicisti");
+  eq(_matRiga(M, "leggii")[0].det, ["più 1 del direttore"], "il leggio del direttore si dice accanto"); eq(_matRiga(M, "leggiodir"), [], "e non ha una seconda riga");
+  reset();
+});
+t("PDP 3a · materiali: solo ciò che c'è sul palco; palco vuoto, nessuna riga", () => {
+  reset(); add("cantante", 300, 300); add("cantante", 500, 300);
+  const M = _mat(); eq(M.filter((x) => ["leggii", "leggiodir", "poltrone", "pedana", "moduli", "wedge", "iem"].includes(x.k)), [], JSON.stringify(M));
+  reset(); add("direttore", 300, 300, { leggio: true }); eq(_mat().filter((x) => x.k === "leggii" || x.k === "leggiodir").map((x) => [x.k, x.n]), [["leggiodir", 1]], "solo il leggio del direttore");
+  reset(); eq(_mat(), []);
+});
+t("PDP 3a · materiali: la riga scritta nella scheda si mostra com'è, una volta sola, senza inventare", () => {
+  _matScena();
+  const M = _mat(A.pianoVoci("Leggii: 24, li porta il teatro\nSedie: da chiarire\nMonitor: li porta il service\nScarico: retro\nPrese: due vicino alla porta"));
+  eq(_matRiga(M, "leggii")[0].scritto, ["Leggii: 24, li porta il teatro"]); eq(_matRiga(M, "sedie")[0].scritto, ["Sedie: da chiarire"]);
+  eq(_matRiga(M, "prese")[0].scritto, ["Prese: due vicino alla porta"]);
+  eq(_matRiga(M, "wedge")[0].scritto, ["Monitor: li porta il service"], "gli ascolti: sulla prima riga degli ascolti");
+  eq(M.flatMap((x) => x.scritto).length, 4, "«Scarico» resta nel Luogo");
+  eq(_matRiga(M, "leggii")[0].n, A.countAccessori().leggii, "il numero resta quello del disegno, non quello scritto");
+  reset();
+});
+t("PDP 3a · vista: blocco «Materiali» di sola lettura tra Giornata/Pasti e Luogo, anche a piano vuoto, con l'escape", () => {
+  _matScena();
+  const scena = { foglio: A.foglioTeatroDati(new Date()), ascolti: A.ascoltiConti() };
+  const sez = [{ sezione: "convocazioni", testo: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 16:00 | Prova | | | |" }, { sezione: "logistica", testo: "Scarico: retro\nLeggii: <img src=x onerror=alert(1)>" }];
+  const h = A.pianoHtml({ sezioni: sez }, false, { oggi: "2026-12-20", scena });
+  const i = (x) => h.indexOf(x), blocco = h.slice(i('class="pp-bl pp-mat"'), i(">Luogo<"));
+  ok(i(">Giornata<") >= 0 && i(">Giornata<") < i(">Materiali<") && i(">Materiali<") < i(">Luogo<"), "ordine dei blocchi");
+  ok(/contati dal palco/.test(blocco), "dice da dove vengono"); ok(!/data-sc=|<button|<input/.test(blocco), "niente comandi: sola lettura");
+  ok(!/<img/.test(h) && /&lt;img/.test(blocco), "la riga scritta passa dall'escape");
+  ok(/>Materiali</.test(A.pianoHtml({ sezioni: [] }, false, { scena })), "scheda vuota: i materiali ci sono lo stesso");
+  ok(/>Materiali</.test(A.pianoHtml({ sezioni: sez }, true, { scena })), "anche in sola lettura");
+  ok(!/>Materiali</.test(A.pianoHtml({ sezioni: sez }, false, {})), "senza disegno, niente blocco");
+  ok(/Sala B/.test(A.pianoHtml({ sezioni: sez }, false, { scena: Object.assign({ nome: "Sala B" }, scena) })), "con più scene si dice quale");
+  reset(); ok(!/>Materiali</.test(A.pianoHtml({ sezioni: sez }, false, { scena: { foglio: A.foglioTeatroDati(new Date()), ascolti: A.ascoltiConti() } })), "palco vuoto: blocco nascosto");
+});
+t("PDP 3a · materiali in inglese: nessuna parola italiana, stessi numeri, destra e sinistra dalla platea", () => {
+  const en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8")), lingua = A.I18N.lang, dizio = A.I18N.dict.en;
+  try {
+    A.I18N.dict.en = en; _matScena(); A.state.rider.sedie = "52"; A.state.rider.luciLeggii = true;
+    add("ciabatta", 1100, 650); add("ciabatta", 40, 650); add("sgabello", 100, 100); add("sgabello", 160, 100, { sgabTipo: "batteria" }); add("sgabello", 220, 100, { sgabTipo: "voce" }); add("grancoda", 1000, 200); add("scala", 700, 800);
+    A.state.items.push({ id: "ge", type: "pedana", x: 900, y: 700, w: 150, d: 30, h: 20 }, { id: "pdec", type: "pedana", x: 300, y: 200, w: 250, d: 125, h: 20 });
+    const it = _mat(); A.I18N.lang = "en"; const M = _mat();
+    eq(M.map((x) => [x.k, x.n]), it.map((x) => [x.k, x.n]), "stessi numeri");
+    const testo = M.map((x) => [x.nome].concat(x.det).join(" · ")).join("\n");
+    const italiano = testo.match(/\b(sedi\w*|leggi\w*|pedan\w*|altezz\w*|corda|freccia|elemento|elementi|vicino|ciabatt\w*|sinistra|destra|scalett\w*|gradin\w*|sgabell\w*|largh\w*|alzat\w*|moduli|disegnat\w*|luce|tutti|regia|tastiere|poltron\w*|spie)\b/gi);
+    eq(italiano, null, testo);
+    ok(!/\d,\d/.test(testo) && /2\.5×1\.25 m/.test(testo), "decimali col punto: " + testo);
+    ok(/stage right/.test(testo) && /stage left/.test(testo), "destra e sinistra dalla platea: " + testo);
+    /* le stesse frasi nel Foglio per il teatro in inglese (documento), che passa dallo stesso traduttore */
+    const c = A.foglioTeatroDati(new Date()).conti, frasi = c.scalette.concat(c.sgabelliTesto, [c.prese]).map((x) => A._docEnTrad(x)).join("\n");
+    eq(frasi.match(/\b(sgabell\w*|scalett\w*|gradin\w*|altezz\w*|largh\w*|vicino|ciabatte|sinistra|destra|alzat\w*|panch\w*)\b/gi), null, frasi);
+    ok(/Power strips|stage (left|right|centre|center)/.test(testo) || !/Ciabatte/.test(testo), testo);
+  } finally { A.I18N.lang = lingua; A.I18N.dict.en = dizio; reset(); }
+});
+
 /* ===== MARGINE SU MISURA (25/12/2026, «UI NOTTE»): un 8 × 6 in A4 orizzontale a 1:50 chiedeva 760 cm di riquadro e il foglio ne ha 727,5
    (80 cm fissi sopra e sotto): passava a 1:100, coi nomi a 5 pt, per 6,5 mm. Solo in quel caso il margine diventa quello delle scritte. ===== */
 const _misura = (paper = "a4", orient = "landscape") => {
@@ -56572,6 +56764,56 @@ t("primi elementi: chitarra e basso dal tasto rapido hanno gli stessi campi dell
     ok(tasto.sedia === true && tasto.leggio === true && tasto.ampli === true && tasto.pedaliera === true, k + ": sedia, leggio, ampli e pedaliera");
   }
   ok(/var pov=povPostazione\(k\);/.test(appjs), "il catalogo costruisce la voce con la stessa funzione");
+});
+
+t("intestazione 881-1100 con versione Approvata: «firmato da» stretto, e la barra si misura dopo che compare", () => {
+  const i = appjs.indexOf('var by=document.getElementById("projApprovedBy");\n  if(by){ by.hidden');
+  ok(i > 0 && appjs.indexOf("titoloVisAggiorna();   /* dopo «firmato da»") > i, "prima il campo, poi la misura della barra");
+  ok(/min-width:881px\) and \(max-width:1100px\)\{[\s\S]{0,900}input\.hdr-approver\{width:80px/.test(stylesCss), "80 px tra 881 e 1100");
+});
+
+t("documento in inglese: le sigle dei fiati sono quelle inglesi, in italiano restano le italiane; una sigla scritta a mano non si tocca", () => {
+  reset();
+  const sig = (type, label, abbr) => A.abbrOf({ type, label, abbr });
+  const casi = [["musCorno", "Corno 1"], ["musFagotto", "Fagotto 2"], ["musTromba", "Tromba 1"], ["ottavino", "Ottavino"]];
+  delete A.state.docLang;
+  eq(casi.map((c) => sig(...c)), ["Cor 1", "Fg 2", "Tr 1", "Ott"]);
+  A.state.docLang = "en";
+  eq(casi.map((c) => sig(...c)), ["Hn 1", "Bsn 2", "Tpt 1", "Picc"]);
+  eq(sig("musCorno", "Corno 1", "Cr"), "Cr");
+  delete A.state.docLang;
+});
+
+/* ===== ZONA MICROFONICA SOPRA LA PEDANA (R6, 25/12/2026): la pedana disegnata dopo la coprirebbe; contorno e nome si ripetono sopra, senza cambiare l'ordine degli elementi ===== */
+const _zonaPedana = (xZona) => {
+  reset(); A.applyStageSize(10, 8, false);
+  const z = A.addItem("miczone", { x: xZona, y: 300 }, true); Object.assign(z, { x: xZona, y: 300, w: 220, d: 150, label: "Archi" });
+  const p = A.addItem("pedana", { x: 300, y: 300 }, true); Object.assign(p, { x: 300, y: 300, w: 300, d: 200 });
+  return A.stageSceneSvg(null, {});
+};
+const _mzSopraG = (svg) => (svg.match(/<g id="layMzSopra"[\s\S]*?<\/g><\/g>/) || [""])[0];
+t("zona sopra la pedana: nel file contorno e nome si ripetono una volta, dopo gli elementi, senza ricevere clic", () => {
+  const svg = _zonaPedana(300), su = _mzSopraG(svg);
+  eq((svg.match(/id="layMzSopra"/g) || []).length, 1);
+  ok(/pointer-events:none/.test(su) && /fill="none"/.test(su) && /Archi/.test(su) && !/<circle/.test(su), su.slice(0, 200));
+  const elementi = [...svg.matchAll(/class="item[ "]/g)].map((m) => m.index);
+  ok(elementi.length > 0 && svg.indexOf('id="layMzSopra"') > elementi[elementi.length - 1], "dopo gli elementi");
+  ok(svg.indexOf('id="layMicZones"') < svg.indexOf('class="item', svg.indexOf('id="layMicZones"') + 200), "la zona piena resta sotto");
+});
+t("zona sopra la pedana: una zona libera non ha doppioni; lo stesso sul palco a schermo, e col livello spento niente", () => {
+  ok(!/layMzSopra/.test(_zonaPedana(800)), "libera: nessun doppione nel file");
+  _zonaPedana(300);
+  eq((A.miczoneSopraMarkup().match(/Archi/g) || []).length, 1, "a schermo: una volta");
+  _zonaPedana(800);
+  eq(A.miczoneSopraMarkup(), "", "libera: niente");
+  ok(/var mzSopra=mzShown \? miczoneSopraMarkup\(\) : ''/.test(appjs), "col livello spento il gruppo non nasce");
+  ok(/layItems">'\+items\+'<\/g>'\+\s*mzSopra/.test(appjs), "a schermo sta subito dopo gli elementi");
+});
+
+t("zona sotto una pedana: la copia del contorno segue la zona mentre la si trascina, la si ruota o se ne sposta un vertice", () => {
+  ok(/function syncItemLbl\(it\)\{\s*miczoneSopraSync\(it\);/.test(appjs), "trascina e ruota");
+  ok(/function redrawItemNode\(it\)\{[\s\S]{0,200}miczoneSopraSync\(it\);/.test(appjs), "vertici e microfono");
+  ok(/function miczoneSopraSync\(it\)\{[\s\S]{0,200}it\.type!=="miczone" && !isRiser\(it\)[\s\S]{0,200}layerShown\("miczone"\)/.test(appjs), "solo per zone e pedane, solo col livello acceso");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
