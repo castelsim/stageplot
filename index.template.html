@@ -8161,6 +8161,7 @@ function versioneNumeroNuovo(alt){
 /*__SCHEDA_SEZIONI__*/
 /*__SCHEDA_PDF__*/
 /*__SCHEDA_PIANO__*/
+/*__SCHEDA_SCRIVI__*/
 DOC_EN["BACKDROP · ROSSO"]="BACKDROP · RED"; DOC_EN["BACKDROP · GRIGIO"]="BACKDROP · GREY"; DOC_EN["BACKDROP · BIANCO"]="BACKDROP · WHITE";   /* colore del fondale (18/11): il dizionario generato non lo conosce */
 var CAMPI_DOCUMENTO=["etichette","docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito","funzioniAutore"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · funzioniAutore (23/12/2026): la scelta dell'AUTORE sulle funzioni avanzate (solo i true, assente = tutte chiuse), la segue il link (PDF e liste); si scrive a ogni salvataggio, mai da chi guarda · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
 function propagaCampiDocumento(v){
@@ -45589,14 +45590,17 @@ function schedaApri(){
   SC={id:id, uid:u.id, titolo:titolo, tok:Date.now()+Math.random(), aperto:true, carico:true, sezioni:[], rev:null, vista:"lista", sel:"", aperte:{info:true}, offline:false, daCopia:null,
       bozza:"", base:0, tab:"testo", salvando:false, msg:null, conflitto:null, cron:null, cronCarico:false, chiedi:null, nomiClient:null, ritorno:null};
   try{ SC.ritorno=document.activeElement; }catch(e){}
+  schedaBozzaCarica(SC);
+  var mio=SC; mio.timer=setInterval(function(){ if(SC===mio && mio.vista==="lista" && !mio.ed && !mio.salvando) schedaDisegna(); }, 60000);   /* la riga «adesso» cammina */
   schedaDisegna();
   var ov=document.getElementById("schedaOv"); if(ov){ ov.hidden=false; document.body.classList.add("sc-aperta"); }
   schedaLeggi(function(){ var x=document.getElementById("scTit"); if(x) try{ x.focus(); }catch(e){} });   /* il focus va al titolo, non alla X (niente anello blu) */
 }
 function schedaChiudi(forza){
   if(!SC) return;
-  if(!forza && SC.vista==="modifica" && SC.bozza!==schedaTestoSez(SC.sel)){ SC.chiedi="scarta-chiudi"; schedaDisegna(); return; }
-  var r=SC.ritorno; SC.aperto=false; SC=null;
+  if(!forza && (SC.vista==="modifica" && SC.bozza!==schedaTestoSez(SC.sel) || schedaVoceSporca())){ SC.chiedi="scarta-chiudi"; schedaDisegna(); return; }
+  clearInterval(SC.timer);
+  var r=SC.ritorno; SC.aperto=false; SC=null; schedaTastiera();
   var ov=document.getElementById("schedaOv"); if(ov) ov.hidden=true;
   document.body.classList.remove("sc-aperta");
   try{ if(r&&r.focus) r.focus(); }catch(e){}
@@ -45692,6 +45696,7 @@ function schedaDisegna(){
   var s=SC, sola=schedaSola(), h="", testa="", corpo="", piede="";
   var bodyEl=ov.querySelector(".sc-body"), scroll0=bodyEl?bodyEl.scrollTop:0, chiave=s.vista+"|"+s.sel+"|"+(s.tutte?1:0);
   var focusTxt=(document.activeElement && document.activeElement.id==="scTa");
+  var dentro=false; try{ dentro=!!ov.contains(document.activeElement); }catch(e){}
   var nome=function(k){ var z=s.sezioni.filter(function(x){ return x.sezione===k; })[0]; return SCHEDA_NOMI[k]||(z&&z.nome)||k; };
   if(s.vista==="lista"){
     testa='<div class="sc-t"><b id="scTit" tabindex="-1">'+esc(uiT("scheda.titolo"))+'</b><span class="sc-sub">'+esc(s.titolo||"")+'</span></div><button type="button" class="sc-x" id="scX" data-sc="chiudi" aria-label="'+esc(uiT("scheda.chiudi"))+'"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
@@ -45708,7 +45713,8 @@ function schedaDisegna(){
   }
   if(s.carico && !s.sezioni.length){ corpo+='<p class="sc-vuota">'+esc(uiT("scheda.carico"))+'</p>'; }
   else if(s.vista==="lista"){
-    if(!s.tutte) corpo+=pianoHtml(s, sola, {oggi:schedaOggi(), evDate:(typeof state!=="undefined"&&state)?state.evDate:""});   /* PDP L1: il piano al posto dell'elenco */
+    if(!s.tutte) schedaVoceRitrova();
+    if(!s.tutte) corpo+=pianoHtml(s, sola, {oggi:schedaOggi(), evDate:(typeof state!=="undefined"&&state)?state.evDate:"", ora:schedaAdesso()});   /* PDP L1: il piano al posto dell'elenco */
     else corpo+='<button type="button" class="pp-lnk-b" data-sc="pp-piano">'+esc(uiT("scheda.piano.torna"))+'</button>'+s.sezioni.map(function(z){
       var aperta=!!s.aperte[z.sezione], vuota=schedaVuota(z.testo), nz=vuota?0:schedaConta(z.testo), nm=nome(z.sezione);
       var tag=vuota?'<i class="sc-tag">'+esc(uiT("scheda.vuota"))+'</i>':(nz?'<i class="sc-tag sc-tag-dc">'+esc(uiT("scheda.daChiarire",{n:nz}))+'</i>':'');
@@ -45742,6 +45748,9 @@ function schedaDisegna(){
   ov.querySelector(".sc-body").innerHTML=corpo;
   ov.querySelector(".sc-body").scrollTop=(s._chiave===chiave)?scroll0:0; s._chiave=chiave;
   if(focusTxt){ var ta=document.getElementById("scTa"); if(ta){ try{ ta.focus(); }catch(e){} } }
+  /* il ridisegno non lascia il fuoco sul body (Esc continuerebbe a non chiudere): va alla voce aperta o al titolo, mai a una casella */
+  try{ if(s.vista==="lista" && (dentro||s.ed) && !ov.contains(document.activeElement)){ var f=ov.querySelector(".pp-ed")||document.getElementById("scTit"); if(f) f.focus({preventScroll:true}); } }catch(e){}
+  schedaPiede();
 }
 function schedaOggi(){ var d=new Date(); return d.getFullYear()+"-"+pianoDue(d.getMonth()+1)+"-"+pianoDue(d.getDate()); }
 /* tocco su una voce del piano: un testo tagliato si apre; altrimenti la modifica che c'è già per quella sezione */
@@ -45750,7 +45759,7 @@ function schedaPianoTocco(b, sez){
   for(var i=0;i<t.length;i++) if(t[i].scrollHeight>t[i].clientHeight+1) tagliato=true;
   if(tagliato && !b.classList.contains("largo")){ b.classList.add("largo"); return; }
   if(schedaSola()){ b.classList.toggle("largo"); return; }
-  schedaModifica(sez);
+  schedaVoceApri(b.getAttribute("data-b"), sez, parseInt(b.getAttribute("data-n"),10));
 }
 function schedaModifica(sez){
   var s=SC; if(!s||schedaSola()) return;
@@ -45826,12 +45835,13 @@ function schedaRipristina(rev){
 function schedaGuscio(){
   var ov=document.getElementById("schedaOv"); if(ov) return ov;
   ov=document.createElement("div"); ov.id="schedaOv"; ov.className="sc-ov"; ov.hidden=true;
-  ov.innerHTML='<div class="sc-pan" role="dialog" aria-modal="true" aria-labelledby="scTit"><div class="sc-grip" aria-hidden="true"></div><div class="sc-head"></div><div class="sc-body"></div></div>';
+  ov.innerHTML='<div class="sc-pan" role="dialog" aria-modal="true" aria-labelledby="scTit"><div class="sc-grip" aria-hidden="true"></div><div class="sc-head"></div><div class="sc-body"></div>'+SCHEDA_PIEDE_HTML+'</div>';
   document.body.appendChild(ov);
   ov.addEventListener("click", function(e){
     if(e.target===ov){ schedaChiudi(false); return; }
     var b=e.target.closest&&e.target.closest("[data-sc]"); if(!b||!SC) return;
     var a=b.getAttribute("data-sc"), sez=b.getAttribute("data-s")||"";
+    if(schedaPianoClic(a, b)) return;
     if(a==="chiudi") schedaChiudi(false);
     else if(a==="apri"){ SC.aperte[sez]=!SC.aperte[sez]; schedaDisegna(); }
     else if(a==="mod") schedaModifica(sez);
@@ -45841,7 +45851,7 @@ function schedaGuscio(){
     else if(a==="apri-spazio") schedaApriSpazio(sez);
     else if(a==="cron") schedaCronologia(sez);
     else if(a==="indietro"){ if(SC.vista==="modifica" && SC.bozza!==schedaTestoSez(SC.sel)){ SC.chiedi="scarta"; schedaDisegna(); } else schedaTorna(); }
-    else if(a==="scarta-si"){ var ch=SC.chiedi; SC.chiedi=null; if(ch==="scarta-chiudi") schedaChiudi(true); else schedaTorna(); }
+    else if(a==="scarta-si"){ var ch=SC.chiedi; SC.chiedi=null; if(ch==="scarta-chiudi") schedaChiudi(true); else if(ch==="scarta-voce"){ var pe=SC.pendente; SC.pendente=null; SC.ed=null; if(pe) schedaVoceApri(pe[0],pe[1],pe[2]); else schedaDisegna(); } else schedaTorna(); }
     else if(a==="scarta-no"){ SC.chiedi=null; schedaDisegna(); }
     else if(a==="salva") schedaSalva();
     else if(a==="tieni") schedaConflitto("tieni");
@@ -45867,6 +45877,8 @@ function schedaGuscio(){
   });
   ov.addEventListener("input", function(e){
     if(!SC||!e.target) return;
+    if(e.target.classList && e.target.classList.contains("pp-riga")){ schedaRigaInput(e.target.value); return; }
+    if(e.target.classList && e.target.classList.contains("pp-in")){ schedaVoceCampo(e.target.getAttribute("data-k"), e.target.value); return; }
     if(e.target.id==="scTa") SC.bozza=e.target.value;
     else if(SC.mod && e.target.classList && e.target.classList.contains("sc-in")){
       var ri=parseInt(e.target.getAttribute("data-i"),10), ci=parseInt(e.target.getAttribute("data-j"),10);
@@ -45875,7 +45887,10 @@ function schedaGuscio(){
     } else return;
     var c=ov.querySelector(".sc-cnt"); if(c) c.textContent=SC.bozza.length+" / "+SCHEDA_MAX;
   });
+  window.addEventListener("online", function(){ if(SC && SC.offline) schedaLeggi(); });
+  if(window.visualViewport && window.visualViewport.addEventListener){ window.visualViewport.addEventListener("resize", schedaTastiera); window.visualViewport.addEventListener("scroll", schedaTastiera); }
   ov.addEventListener("keydown", function(e){
+    if(schedaPianoTasto(e)) return;
     if(e.key==="Escape"){ e.stopPropagation(); schedaChiudi(false); }
     else if((e.metaKey||e.ctrlKey) && e.key==="Enter" && SC && SC.vista==="modifica"){ e.preventDefault(); schedaSalva(); }
   });
@@ -58016,6 +58031,7 @@ function maybeAskStageSize(explicit){
       function fine(){
         if(fatto) return; fatto=true;
         closeModal();
+        try{ schedaChiudi(true); }catch(e){}   /* uscita: il pannello non resta aperto */
         try{ var ct=document.getElementById("cloudToast"); if(ct) ct.hidden=true; }catch(e){}   /* «Salvo le ultime modifiche online…» non vale più */
         pulisciDatiAccount();
         mostraInvitoAccesso("uscita");
