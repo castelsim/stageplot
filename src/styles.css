@@ -487,8 +487,9 @@
       flex-direction:column;align-items:stretch;text-align:center}
     #conflictBar button{width:100%}
   }
-  #dragHint{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:#111827;color:#f3f4f6;font-size:13px;line-height:1.35;padding:9px 12px;border-radius:9px;box-shadow:0 6px 18px rgba(0,0,0,.22);z-index:30;display:flex;align-items:center;gap:10px;max-width:92%}
+  #dragHint{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:#111827;color:#f3f4f6;font-size:13px;line-height:1.35;padding:9px 12px;border-radius:9px;box-shadow:0 6px 18px rgba(0,0,0,.22);z-index:30;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(92%,440px)}   /* width:max-content: con left:50% il testo aveva solo metà schermo, 4 righe sul telefono (25/12) */
   #dragHint button{background:none;border:0;color:#9aa3b0;cursor:pointer;font-size:14px;line-height:1;padding:4px 6px;margin:-4px -6px -4px 0;flex:none}
+  @media (max-width:880px){ #dragHint{max-width:calc(100% - 120px)} }   /* sul telefono resta libero il pulsante «adatta» a destra */
   /* «Abbiamo ipotizzato questo»: sta sul palco senza bloccarlo — chi ha già capito lo chiude e va
      avanti, chi no lo legge riga per riga. Non è un modale: bloccare qui vorrebbe dire fermare
      qualcuno che ha appena fatto due clic per vedere un palco. */
@@ -593,6 +594,8 @@
   input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}   /* v2.2: mai frecce native */
   input[type=number]{-moz-appearance:textfield}
   .stpr-f select{width:100%}
+  #props .stpr input{padding:4px 2px}
+#venueBtnImport{white-space:normal;padding-left:6px;padding-right:6px}   /* 25/12: a 1024 px si leggeva «Immagine o PD» */   /* «#props input» (8 px per lato) vinceva su «.stpr input»: a 1024 px «12» si leggeva «1» (25/12) */
   body.dark .stpr input{border-color:#314046;background:#141a1d}
   body.dark .stpr input{color:#e5e7eb}
   body.dark .stpr-b{background:#222b38;color:#e5e7eb}
@@ -4589,6 +4592,9 @@ body.cust-contorno .item.selected .selbox{display:none}
    (non la riga intera di `#props .btn`); sul telefono l'area di tocco arriva a 44 px senza cambiare il disegno. */
 #props .legdist .sldrow{border-bottom:none;padding-bottom:2px}
 #props .legdist .sldrow>output{min-width:64px}
+/* «Distanza leggio» sta fra le righe degli accessori: stesso passo di 28 px sul computer (25/12: 35 px, l'etichetta aveva i margini di «#props label») */
+@media (min-width:881px){ #props #selProps #pLegDistWrap .sldrow{padding:0;min-height:28px}
+  #props #selProps #pLegDistWrap .sldrow>label{margin:0} }
 #props .legdist__nota{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
 #props .legdist__nota .prop-hint{margin:0}
 #props .legdist__reset{position:relative;flex:0 0 auto;background:none;border:none;padding:2px 0;margin:0;cursor:pointer;
