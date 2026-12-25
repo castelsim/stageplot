@@ -13,7 +13,7 @@
 --   1. rimettere le versioni precedenti del Worker e della funzione `mcp` (non chiamano le RPC nuove);
 --   2. togliere la voce dall'elenco: do $r$ declare v text[] := array_remove(sicurezza.oauth_ammessi(), 'POST /rpc/mcp_utente_render_rendi');
 --        begin execute format('create or replace function sicurezza.oauth_ammessi() returns text[] language sql immutable set search_path = %L as $f$ select %L::text[] $f$', '', v); end $r$;
---   3. rimettere le versioni precedenti: `mcp_render_conta_per` = 0128:134-191; `mcp_render_conta_vivo` = 0115:185-212; `mcp_link_vivo_conta` = 0115:215-232; `mcp_dati_render_per` = 0113:40-102 (rieseguire quelle `create or replace`);
+--   3. rimettere le versioni precedenti: `mcp_render_conta_per` = 0128:134-191; `mcp_render_conta_vivo` = 0136 sic13; `mcp_link_vivo_conta` = 0115:215-232; `mcp_dati_render_per` = 0113:40-102 (rieseguire quelle `create or replace`);
 --   4. drop function public.mcp_link_vivo_rilascia(text, text, text, uuid), public.mcp_utente_render_rendi(uuid), public.mcp_render_rendi(text, uuid), public.mcp_render_rendi_ricevuta(uuid, uuid);
 --      drop table public.mcp_render_ricevute;
 set lock_timeout = '5s';
@@ -128,15 +128,18 @@ begin
   return jsonb_build_object('ok', true, 'riserva', false, 'ricevuta', v_r);
 end $$;
 
--- ═══════════════════════════════════════════════ 3. link vivo: dall'ULTIMA definizione (0115) + ricevuta; e il rilascio della presa
+-- ═══════════════════════════════════════════════ 3. link vivo: `mcp_render_conta_vivo` dall'ULTIMA definizione (0136 sic13) + ricevuta; `mcp_link_vivo_conta` dalla 0115 (sic13 non la tocca); e il rilascio della presa
+-- (dall'ULTIMA definizione: 0136 sic13; C2 aggiunge SOLO la ricevuta [x:uid, 'w' se nuovo, 'v'] e `limite_disegni` sul rifiuto della quota per account)
 create or replace function public.mcp_render_conta_vivo(p_uid uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_giorno date := (now() at time zone 'UTC')::date;
   v_viv integer := coalesce((select valore from public.mcp_impostazioni where chiave = 'render_tetto_vivo'), 10);
-  v_acc integer := coalesce((select valore from public.mcp_impostazioni where chiave = 'render_tetto_account'), 10);
+  v_acc integer := coalesce((select valore from public.mcp_impostazioni where chiave = 'render_tetto_vivo_account'), 3);
+  v_nuo integer := coalesce((select valore from public.mcp_impostazioni where chiave = 'render_tetto_vivo_nuovi'), 4);
   v_fuori boolean := not exists (select 1 from public.mcp_abilitati a where a.user_id = p_uid);
-  v_k text := 'u:' || p_uid::text;
+  v_nuovo boolean := exists (select 1 from auth.users u where u.id = p_uid and u.created_at > now() - interval '7 days');
+  v_k text := 'x:' || p_uid::text;
   v_n integer;
   v_r uuid;
 begin
@@ -146,18 +149,32 @@ begin
     insert into public.mcp_render_nuovi as c (giorno, chiave, n) values (v_giorno, v_k, 1)
       on conflict (giorno, chiave) do update set n = c.n + 1 where c.n < v_acc returning c.n into v_n;
     if v_n is null then return jsonb_build_object('ok', false, 'errore', 'limite_disegni'); end if;
+    if v_nuovo then   -- account creato da meno di 7 giorni: tetto comune ai nuovi, che lascia il resto del globale a chi c'è già
+      v_n := null;
+      if v_nuo > 0 then
+        insert into public.mcp_render_nuovi as c (giorno, chiave, n) values (v_giorno, 'w', 1)
+          on conflict (giorno, chiave) do update set n = c.n + 1 where c.n < v_nuo returning c.n into v_n;
+      end if;
+      if v_n is null then
+        update public.mcp_render_nuovi set n = n - 1 where giorno = v_giorno and chiave = v_k and n > 0;
+        return jsonb_build_object('ok', false, 'errore', 'limite_servizio');
+      end if;
+    end if;
   end if;
   v_n := null;
   if v_viv > 0 then
     insert into public.mcp_render_nuovi as c (giorno, chiave, n) values (v_giorno, 'v', 1)
       on conflict (giorno, chiave) do update set n = c.n + 1 where c.n < v_viv returning c.n into v_n;
   end if;
-  if v_n is null then
-    if v_fuori then update public.mcp_render_nuovi set n = n - 1 where giorno = v_giorno and chiave = v_k and n > 0; end if;
+  if v_n is null then   -- chi chiama a vuoto non brucia le proprie quote
+    if v_fuori then
+      update public.mcp_render_nuovi set n = n - 1 where giorno = v_giorno and chiave = v_k and n > 0;
+      if v_nuovo then update public.mcp_render_nuovi set n = n - 1 where giorno = v_giorno and chiave = 'w' and n > 0; end if;
+    end if;
     return jsonb_build_object('ok', false, 'errore', 'limite_servizio');
   end if;
   insert into public.mcp_render_ricevute (user_id, giorno, chiavi)
-    values (p_uid, v_giorno, case when v_fuori then array[v_k, 'v'] else array['v'] end) returning id into v_r;
+    values (p_uid, v_giorno, case when v_fuori and v_nuovo then array[v_k, 'w', 'v'] when v_fuori then array[v_k, 'v'] else array['v'] end) returning id into v_r;
   return jsonb_build_object('ok', true, 'ricevuta', v_r);
 end $$;
 

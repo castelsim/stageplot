@@ -5,7 +5,7 @@ create or replace function pg_temp.n(k text) returns integer language sql as $$ 
 do $t$
 declare
   a uuid := '00000000-0000-4000-8000-00000000000a'; b uuid := '00000000-0000-4000-8000-00000000000b';
-  ka text := 'u:' || a::text; r jsonb; ric uuid; i integer; v jsonb;
+  ka text := 'u:' || a::text; kx text := 'x:' || a::text; r jsonb; ric uuid; i integer; v jsonb;
 begin
   insert into auth.users (id, created_at) values (a, now() - interval '30 days'), (b, now() - interval '30 days');
   perform pg_temp.chi(a);
@@ -55,21 +55,30 @@ begin
   r := public.mcp_dati_render_per(b, gen_random_uuid(), null);
   assert r ->> 'errore' = 'non_trovato', 'sotto il tetto deve passare al progetto: ' || r::text;
 
-  -- 7. il link vivo: la quota dell'account finita è `limite_disegni`; presa e ricevuta si rilasciano solo con l'hash giusto
+  -- 7. il link vivo (0136 sic13: quota per account 3 sul contatore `x:`, tetto dei nuovi `w` 4): la quota dell'account finita è `limite_disegni`; presa e ricevuta si rilasciano solo con l'hash giusto
+  delete from public.mcp_render_nuovi;
+  for i in 1..3 loop r := public.mcp_render_conta_vivo(a); assert (r ->> 'ok')::boolean, 'vivo ' || i || ' rifiutato: ' || r::text; end loop;
   r := public.mcp_render_conta_vivo(a);
   assert r ->> 'errore' = 'limite_disegni', 'vivo, quota account: ' || r::text;
+  assert pg_temp.n(kx) = 3 and pg_temp.n('v') = 3, 'vivo: il rifiuto ha cambiato i contatori';
   delete from public.mcp_render_nuovi;
   insert into public.mcp_link_vivi (hash_in_corso, in_corso_fino) values (repeat('a', 64), now() + interval '90 seconds');
   r := public.mcp_link_vivo_conta('x', 'segreto-finto', repeat('b', 64));
   assert r ->> 'ok' = 'true' and r ->> 'ricevuta' is not null, 'vivo conta: ' || r::text;
   ric := (r ->> 'ricevuta')::uuid;
-  assert pg_temp.n(ka) = 1 and pg_temp.n('v') = 1, 'vivo: contatori non a 1';
+  assert pg_temp.n(kx) = 1 and pg_temp.n('v') = 1 and pg_temp.n(ka) = 0, 'vivo: contatori (x e v a 1, mai u:)';
   perform public.mcp_link_vivo_rilascia('x', 'segreto-sbagliato', repeat('b', 64), ric);
-  assert pg_temp.n(ka) = 1, 'rilascio con segreto sbagliato ha restituito';
+  assert pg_temp.n(kx) = 1, 'rilascio con segreto sbagliato ha restituito';
   perform public.mcp_link_vivo_rilascia('x', 'segreto-finto', repeat('c', 64), null);
   assert (select hash_in_corso from public.mcp_link_vivi) = repeat('b', 64), 'la presa di un altro contenuto è stata liberata';
   perform public.mcp_link_vivo_rilascia('x', 'segreto-finto', repeat('b', 64), ric);
-  assert (select hash_in_corso from public.mcp_link_vivi) is null and pg_temp.n(ka) = 0 and pg_temp.n('v') = 0, 'rilascio: presa o conto non tornati';
+  assert (select hash_in_corso from public.mcp_link_vivi) is null and pg_temp.n(kx) = 0 and pg_temp.n('v') = 0, 'rilascio: presa o conto non tornati';
+  -- account nuovo: la ricevuta restituisce anche `w`
+  insert into auth.users (id, created_at) values ('00000000-0000-4000-8000-00000000000c', now());
+  r := public.mcp_render_conta_vivo('00000000-0000-4000-8000-00000000000c');
+  assert pg_temp.n('w') = 1, 'account nuovo: tetto w non contato';
+  perform public.mcp_render_rendi_ricevuta((r ->> 'ricevuta')::uuid, '00000000-0000-4000-8000-00000000000c');
+  assert pg_temp.n('w') = 0 and pg_temp.n('x:00000000-0000-4000-8000-00000000000c') = 0 and pg_temp.n('v') = 0, 'ricevuta del nuovo: w, x e v non tornati';
 
   -- 8. permessi e cancello OAuth
   assert not has_function_privilege('anon', 'public.mcp_render_rendi_ricevuta(uuid, uuid)', 'execute'), 'anon esegue il corpo comune';
