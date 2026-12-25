@@ -56368,5 +56368,17 @@ t("aste «Coro L/C/R» del coro per organico: fra i coristi e l'asta c'è posto 
   ok(aste.length === 3 && aste.every((o) => o.y - prima >= 125), JSON.stringify([prima, aste.map((o) => o.y)]));
 });
 
+t("documento in inglese: le sigle dei fiati sono quelle inglesi, in italiano restano le italiane; una sigla scritta a mano non si tocca", () => {
+  reset();
+  const sig = (type, label, abbr) => A.abbrOf({ type, label, abbr });
+  const casi = [["musCorno", "Corno 1"], ["musFagotto", "Fagotto 2"], ["musTromba", "Tromba 1"], ["ottavino", "Ottavino"]];
+  delete A.state.docLang;
+  eq(casi.map((c) => sig(...c)), ["Cor 1", "Fg 2", "Tr 1", "Ott"]);
+  A.state.docLang = "en";
+  eq(casi.map((c) => sig(...c)), ["Hn 1", "Bsn 2", "Tpt 1", "Picc"]);
+  eq(sig("musCorno", "Corno 1", "Cr"), "Cr");
+  delete A.state.docLang;
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
