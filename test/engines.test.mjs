@@ -56417,6 +56417,7 @@ t("intestazione 881-1100 con versione Approvata: «firmato da» stretto, e la ba
   ok(/min-width:881px\) and \(max-width:1100px\)\{[\s\S]{0,900}input\.hdr-approver\{width:80px/.test(stylesCss), "80 px tra 881 e 1100");
 });
 
+<<<<<<< HEAD
 t("aste «Coro L/C/R» del coro per organico: fra i coristi e l'asta c'è posto per i due nomi (125 cm dalla prima fila)", () => {
   const out = A.buildVoiceOrganicoOut({ sop: 6, con: 6, ten: 4, bas: 4 }, { mics: true, director: false });
   const aste = out.filter((o) => o.type === "giraffa"), prima = Math.max(...out.filter((o) => o.type === "corista").map((o) => o.y));
@@ -56435,5 +56436,7 @@ t("documento in inglese: le sigle dei fiati sono quelle inglesi, in italiano res
   delete A.state.docLang;
 });
 
+=======
+>>>>>>> parent of 7e935b55 (fix: le scritte «Coro L/C/R» non cadono più sui nomi dei coristi (aste 20 cm più avanti))
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
