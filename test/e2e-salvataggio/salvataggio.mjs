@@ -1091,6 +1091,28 @@ scenari.a110 = async () => {
   ok(ci.stato === "online" && db.nItems() === 3, "online con i 3 elementi (stato «" + ci.stato + "»)"); await ctx.close();
 };
 
+/* (25/12, SR-07) UN PROGETTO SENZA TITOLO RESTA SENZA TITOLO: la colonna `title` contiene il ripiego («Senza titolo» o il luogo) che
+   il salvataggio scrive da solo; entra nel documento solo se il progetto è stato davvero rinominato dalla lista. */
+scenari.titolovuoto = async () => {
+  console.log("SR-07: titolo vuoto → resta vuoto all'apertura e da «Carica la versione più recente»; la rinomina dalla lista vince");
+  const prepara = (colonna, titolo, luogo) => { const db = new Db(); const r = db.seed("x", 1); r.title = colonna; Object.assign(r.data.variants[0].state, { titolo, luogo }); return db; };
+  const titoli = (p) => p.evaluate(() => ({ t: state.titolo, campo: (document.getElementById("titolo") || {}).value, avviso: cosaManca().voci.some((v) => /non ha un titolo/i.test(v.msg)) }));
+  for (const [nome, colonna, titolo, luogo, atteso] of [["vuoto", "Senza titolo", "", "", ""], ["vuoto col luogo", "Teatro Prova", "", "Teatro Prova", ""], ["rinominato dalla lista", "Nome scelto", "", "", "Nome scelto"], ["rinominato con titolo", "Nome nuovo", "Vecchio", "", "Nome nuovo"], ["titolo normale", "Concerto", "Concerto", "", "Concerto"]]) {
+    const db = prepara(colonna, titolo, luogo); const ctx = await contesto(db); const A = await scheda(ctx, "A"); const v = await titoli(A);
+    ok(v.t === atteso && v.campo === atteso, nome + ": titolo «" + v.t + "», campo «" + v.campo + "» (atteso «" + atteso + "»)");
+    ok(v.avviso === !atteso, nome + ": avviso «non ha un titolo» " + (atteso ? "assente" : "presente"));
+    await aggiungi(A, 1); await salvaOra(A); await dorme(800);
+    const d = db.rows[0].data.variants[0].state.titolo, c = db.rows[0].title;
+    ok(d === atteso && c === (atteso || luogo || "Senza titolo"), nome + ": dopo il salvataggio documento «" + d + "», colonna «" + c + "»"); await ctx.close();
+  }
+  const db = prepara("Senza titolo", "", ""); const ctx = await contesto(db); const A = await scheda(ctx, "A");
+  db.contenutoEsterno((st) => st.items.push({ id: "x9", type: "cantante", x: 900, y: 300, rot: 0, label: "Altro" }));
+  await aggiungi(A, 1); await salvaOra(A); await A.waitForSelector("#cbLoad", { timeout: 8000 });
+  await A.evaluate(() => document.getElementById("cbLoad").click()); await dorme(1500);
+  const v = await titoli(A);
+  ok(v.t === "" && v.campo === "" && v.avviso, "«Carica la versione più recente»: titolo «" + v.t + "», campo «" + v.campo + "»"); await ctx.close();
+};
+
 const scelti = process.argv.slice(2).filter((a) => scenari[a]); const lista = scelti.length ? scelti : Object.keys(scenari);
 for (const s of lista) { try { await scenari[s](); } catch (e) { ok(false, s + " ECCEZIONE: " + String(e.message).split("\n")[0]); } }
 await browser.close();
