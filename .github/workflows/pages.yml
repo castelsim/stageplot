@@ -57,6 +57,8 @@ jobs:
         run: node --test test/produzione-indice.test.mjs
       - name: Test Edge Function pubbliche (corpo con tetto, indirizzi nei log)
         run: node --test test/sic7-funzioni.test.mjs
+      - name: Link vivo, lista dei campi ammessi allineata all'app
+        run: node --test test/link-vivo-campi.test.mjs
       - name: Test funzioni condivise Supabase
         run: deno test --lock=deno.lock --frozen supabase/functions/_shared/*.test.ts
       - name: Type-check Edge Functions
