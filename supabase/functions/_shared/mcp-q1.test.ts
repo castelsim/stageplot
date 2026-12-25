@@ -24,6 +24,7 @@ const deps: Deps = {
     ripristina: { ok: true, revisione: 7, ripristinate_a: 4, sezioni: [{ sezione: "info", versione: 4 }] },
     cerca: { ok: true, risultati: [{ id: ID, data: "27/12/2026", sezione: "info", progetto: "Serata di prova", estratto: "Evento: prova" }] },
   } as Record<string, Record<string, unknown>>)[fn]),
+  palco: () => Promise.resolve({ ok: true, id: ID, versione_palco: "1798152064942367", totale: 1, punti: [{ punto: 7, quando_roma: "24/12/2026 11:00", fonte: "app", tipo: "salvataggio", scene: 1, elementi_per_scena: [3], riassunto: {} }] }),
   eventi: () => Promise.resolve({ ok: true, eventi: [{ id: ID, titolo: "Serata di prova", data: "2026-12-27", fonte_data: "documento", ora: "18:00", luogo: "Teatro Finto" }], altri: 0, senza_data: { totale: 0, recenti: [] } }),
   render: () => Promise.resolve({ ok: true, link: "https://mcp.stageplot.it/f/abc", scade_il: "2026-12-24T11:00:00Z", nome_file: "prova.png", formato: "png", larghezza_px: 100, altezza_px: 80, anteprima_b64: PNG_1PX, anteprima_mime: "image/png", generato_il: "2026-12-24T10:00:00Z" }),
   linkVivo: (_c, _id, azione) => Promise.resolve(azione === "leggi"
@@ -56,6 +57,7 @@ const CASI: [string, Record<string, unknown>][] = [
   ["aggiorna_sezione", { id: ID, sezione: "info", testo: "x", versione: 2 }],
   ["aggiungi_nota", { id: ID, testo: "x" }],
   ["cronologia_scheda", { id: ID }],
+  ["cronologia_palco", { id: ID }],
   ["ripristina_scheda", { id: ID, revisione: 4 }],
   ["cerca_schede", { parole: "prova" }],
   ["esporta_stageplot", { id: ID }],
@@ -86,9 +88,9 @@ Deno.test("Q1: initialize porta title, description, websiteUrl, icone PNG e vers
   assertEquals(j.result.capabilities.tools.listChanged, false);
 });
 
-Deno.test("Q1: tutti i 16 strumenti dichiarano un outputSchema di tipo object", async () => {
+Deno.test("Q1: tutti i 17 strumenti dichiarano un outputSchema di tipo object", async () => {
   const tools = await lista();
-  assertEquals(tools.length, 16);
+  assertEquals(tools.length, 17);
   for (const t of tools) assertEquals(t.outputSchema?.type, "object", t.name);
   assertEquals(Object.keys(SCHEMI_USCITA).sort(), tools.map((t) => t.name).sort());
 });
@@ -98,7 +100,7 @@ Deno.test("Q1: annotazioni di ogni strumento (tabella intera): chi sostituisce t
   const attese: Record<string, Record<string, boolean>> = {
     tipi_elemento: A(true, false, true, false), crea_progetto: A(false, false, false, false), controlla_disposizione: A(true, false, true, false), componi_formazione: A(true, false, true, false),
     elenco_progetti: A(true, false, true, false), leggi_progetto: A(true, false, true, false), leggi_scheda: A(true, false, true, false),
-    aggiorna_sezione: A(false, true, false, false), aggiungi_nota: A(false, false, false, false), cronologia_scheda: A(true, false, true, false),
+    aggiorna_sezione: A(false, true, false, false), aggiungi_nota: A(false, false, false, false), cronologia_scheda: A(true, false, true, false), cronologia_palco: A(true, false, true, false),
     ripristina_scheda: A(false, true, false, false), cerca_schede: A(true, false, true, false),
     esporta_stageplot: A(true, false, false, false), esporta_scheda: A(true, false, true, false), link_vivo: A(false, true, false, true), prossimi_eventi: A(true, false, true, false),
   };
