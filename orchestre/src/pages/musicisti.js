@@ -21,7 +21,7 @@ async function main() {
   mountTopbar(ctx, { active: "musicisti" });
   app.className = "o-wrap";
   app.innerHTML = tabs("musicisti") + `
-    <div class="row"><h1>Musicisti</h1><span class="spacer"></span>
+    <div class="row testa"><h1>Musicisti</h1><span class="spacer"></span>
       <button type="button" class="btn" id="invita">Invita con un link</button>
       <a class="btn" href="${BASE}/admin/musicisti/importa/">Importa CSV</a>
       <a class="btn primary" href="${BASE}/admin/musicisti/scheda/?new=1">Aggiungi</a></div>
