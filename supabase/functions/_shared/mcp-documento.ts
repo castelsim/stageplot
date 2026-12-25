@@ -120,6 +120,8 @@ function etichettaPulita(v: unknown, dove: string, avvisi: string[]): string {
   if (lunghezzaTesto(intero) > LIMITI.etichetta) avvisi.push(`${dove}: etichetta cut to ${LIMITI.etichetta} characters`);
   return tagliaTesto(intero, LIMITI.etichetta);
 }
+/** C6 (23): il messaggio della zona senza area (prima diceva «at least two elements», falso: ne basta uno) */
+export const MSG_ZONA_SENZA_AREA = "the given elements do not form an area";
 /** U2: riferimento a un elemento per id, come lo scrivono il controllo e leggi_progetto («i1» = primo elemento) */
 const ID_RIF = /^i[0-9]{1,6}$/;
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -337,7 +339,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
             coperti.push(el);
           }
           const z = zonaIntorno(coperti, t.pad ?? 25);
-          if (!z) { dettagli.push(`${dove}: the given elements do not form an area`); return; }
+          if (!z) { dettagli.push(`${dove}: ${MSG_ZONA_SENZA_AREA}`); return; }
           /* la zona resta dentro il palco: i punti oltre il bordo si riportano sul bordo, poi si ricalcola il baricentro */
           const ass = z.pts.map((p): Pt => [z.x + p[0], z.y + p[1]]);
           const dentro = ass.map((p): Pt => [Math.min(pw, Math.max(0, p[0])), Math.min(pd, Math.max(0, p[1]))]);

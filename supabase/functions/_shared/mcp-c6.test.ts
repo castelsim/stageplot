@@ -1,7 +1,7 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { componiFormazione } from "./mcp-compositore.ts";
 import { controlla } from "./mcp-controlli.ts";
-import { costruisciDocumento, lunghezzaTesto, pulisciTesto } from "./mcp-documento.ts";
+import { costruisciDocumento, lunghezzaTesto, MSG_ZONA_SENZA_AREA, pulisciTesto } from "./mcp-documento.ts";
 
 // C6 (25/12/2026): microfoni contati allo stesso modo da compositore e controllo; limiti e avvisi dei motori. Dati inventati.
 const palco = { w: 1200, d: 800 };
@@ -103,7 +103,5 @@ Deno.test("C6-23: zone — un poligono concavo diventa convesso e lo dice; x/y/r
   assert(una.ok, "un solo elemento basta");
   const troppi = costruisciDocumento({ titolo: "t", elementi: Array.from({ length: 301 }, () => ({ tipo: "vlnpost", x: 300, y: 300 })) });
   assert(!troppi.ok && /DI boxes/.test(troppi.dettagli.join(" ")));
-  const sorgente = Deno.readTextFileSync(new URL("./mcp-documento.ts", import.meta.url));
-  assert(!/at least two elements/.test(sorgente), "il messaggio falso «at least two elements» non c'è più");
-  assert(/the given elements do not form an area/.test(sorgente));
+  assertEquals(MSG_ZONA_SENZA_AREA, "the given elements do not form an area", "niente «at least two elements»: con un elemento la zona si fa");
 });
