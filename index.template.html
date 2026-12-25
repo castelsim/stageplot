@@ -45269,6 +45269,7 @@ function confirmDialog(opts){
       m.hidden=true;
       okb.removeEventListener("click",onOk);
       cancb.removeEventListener("click",onCancel);
+      if(exb) exb.removeEventListener("click",onExtra);
       m.removeEventListener("mousedown",onBack);
       document.removeEventListener("keydown",onKey,true);
       /* niente prev.focus() qui: era sincrono mentre lo sfondo è ancora `inert` (non focalizzabile)
@@ -45283,6 +45284,11 @@ function confirmDialog(opts){
       if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); done(false); }
       else if(e.key==="Enter"){ e.preventDefault(); e.stopPropagation(); done(true); }   /* Invio = conferma (richiesta Simone 08/07): semantica standard dei dialoghi */
     }
+    /* terzo tasto OPZIONALE (`extraText`): risolve "extra"; senza, il dialogo è identico a prima */
+    var exb=document.getElementById("cfmExtra");
+    if(exb){ exb.hidden=!opts.extraText; exb.textContent=opts.extraText||""; }
+    function onExtra(){ done("extra"); }
+    if(exb && opts.extraText) exb.addEventListener("click",onExtra);
     okb.addEventListener("click",onOk);
     cancb.addEventListener("click",onCancel);
     m.addEventListener("mousedown",onBack);
@@ -56494,6 +56500,7 @@ function maybeAskStageSize(explicit){
     <p id="cfmMsg"></p>
     <div class="cfm-row">
       <button type="button" class="btn" id="cfmCancel">Annulla</button>
+      <button type="button" class="btn" id="cfmExtra" hidden></button>
       <button type="button" class="btn danger-solid" id="cfmOk">Conferma</button>
     </div>
   </div>
@@ -56815,6 +56822,18 @@ function maybeAskStageSize(explicit){
   /* Esc su «I tuoi progetti» (escCloseTopModal) mette hidden=true, e [hidden]{display:none!important} vince su style.display:
   chi riapriva rimetteva solo il display e la finestra non tornava più fino al ricaricamento (preesistente dal 06/08, corretto il 23/12/2026):
   chi apre per style.display toglie anche hidden. */
+  /* D2 (25/12/2026): tetto di spazio dell'account (30 MB, 0147). Una finestra piccola, non una riga d'errore: dice che fare, apre i progetti
+     (sul Cestino se ce n'è) o il box «Scrivici». Niente prezzi né abbonamenti. */
+  function avvisoSpazioPieno(){
+    if(typeof confirmDialog!=="function") return;
+    confirmDialog({icon:"info", title:uiT("salva.spazio.titolo"), message:uiT("salva.spazio.testo"),
+      confirmText:uiT("salva.spazio.apri"), extraText:uiT("salva.spazio.scrivici"), cancelText:uiT("salva.spazio.chiudi")
+    }).then(function(r){
+      if(r===true){ cloudFiltro=(cloudCestino && cloudCestino.length)?"cestino":""; openModal(); }
+      else if(r==="extra"){ if(typeof window.openFeedbackBox==="function") window.openFeedbackBox(); }
+    });
+  }
+  window.avvisoSpazioPieno=avvisoSpazioPieno;
   function openModal(){ if(!modalEl) return; modalEl.hidden=false; modalEl.style.display="flex"; renderModal(); if(cloudUser) loadProjects(); }
   function closeModal(){ cloudCerca=""; cloudFiltro=""; if(modalEl) modalEl.style.display="none"; cloudSel=null; var pv=document.getElementById("cloudPrev"); if(pv) pv.hidden=true; }
 
@@ -57324,7 +57343,10 @@ function maybeAskStageSize(explicit){
       var msg=testoRifiutoCloud(ce.chiave, par);
       window.__cloudRifiuto={chiave:ce.chiave, msg:msg};
       var segno=ce.chiave+"@"+(window.__docEpoch||0);
-      if(!silent || window.__cloudRifiutoToast!==segno){ window.__cloudRifiutoToast=segno; toast(msg,true); }   /* l'autosave lo dice una volta per documento e motivo */
+      if(!silent || window.__cloudRifiutoToast!==segno){
+        window.__cloudRifiutoToast=segno;
+        if(ce.chiave==="spazio" && typeof avvisoSpazioPieno==="function") avvisoSpazioPieno(); else toast(msg,true);
+      }   /* l'autosave lo dice una volta per documento e motivo */
       done(null,"rifiutato");
     }
     if(window.__docLoadBlocked){

@@ -2121,7 +2121,7 @@ svg.names-hidden .orc-name{display:none}
   .cfm-ico svg{width:26px;height:26px}
   .cfm-card h4{font-size:16px;font-weight:700;margin:0 0 5px;line-height:1.25}
   .cfm-card p{font-size:13px;color:var(--text-2);line-height:1.5;margin:0 0 18px}
-  .cfm-row{display:flex;gap:8px;justify-content:center}
+  .cfm-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
   .cfm-row .btn{padding:9px 20px}
   body.dark .cfm-ico{background:#3a1d1f;color:#fca5a5}
   /* finestra di benvenuto (prima apertura): card con testata brand tinta */

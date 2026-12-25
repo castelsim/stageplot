@@ -52863,7 +52863,7 @@ t("Scala/inspector: icona di lato nel catalogo e nel pannello; ogni testo nuovo 
 const provaClassificaErrore = (App) => {
   const C = (err, st) => App.classificaErroreCloud(err, st);
   eq(C({ code: "54000", message: "stageplot: troppi progetti su questo account (500): elimina quelli che non servono" }, 400), { definitivo: true, chiave: "quota" }, "501° progetto");
-  eq(C({ code: "54000", message: "stageplot: spazio dell'account esaurito (300 MB): svuota il Cestino o togli le planimetrie che non usi" }, 400), { definitivo: true, chiave: "spazio" }, "tetto di spazio dell'account (0131)");
+  eq(C({ code: "54000", message: "stageplot: spazio dell'account esaurito (30 MB): svuota il Cestino o togli le planimetrie che non usi" }, 400), { definitivo: true, chiave: "spazio" }, "tetto di spazio dell'account (0131)");
   eq(C({ code: "23514", message: 'new row for relation "stageplot_projects" violates check constraint "stageplot_projects_data_max"' }, 400), { definitivo: true, chiave: "troppoGrande" }, "documento oltre 6 MB");
   eq(C({ code: "23514", message: 'violates check constraint "stageplot_projects_venue_max"' }, 400), { definitivo: true, chiave: "planimetriaGrande" }, "planimetria oltre 16 MB");
   eq(C({ code: "23514", message: 'violates check constraint "stageplot_projects_title_max"' }, 400), { definitivo: true, chiave: "rifiuto" }, "altro vincolo violato");

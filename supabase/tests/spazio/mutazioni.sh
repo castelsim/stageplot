@@ -7,7 +7,7 @@ T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 RESULT=0
 muta() {  # nome, testo da cambiare, testo nuovo
   rm -rf "$T/m"; mkdir "$T/m"; cp "$REAL"/*.sql "$T/m/"
-  python3 - "$(ls "$T"/m/*_tetto_spazio_per_account.sql | head -1)" "$2" "$3" <<'PY'
+  python3 - "$(ls "$T"/m/*${5:-_tetto_spazio_per_account}.sql | head -1)" "$2" "$3" <<'PY'
 import sys
 p, a, b = sys.argv[1:4]
 s = open(p, encoding="utf8").read()
@@ -29,5 +29,6 @@ muta planimetria_non_conta "coalesce(octet_length(p_venue), 0)" "0"
 muta documento_non_conta "octet_length(p_data::text)::bigint" "0::bigint"
 muta cambio_proprietario "      update public.stageplot_spazio set bytes = greatest(0, bytes - v_vecchio) where user_id = old.user_id;
       v_vecchio := 0;" ""
+muta tetto_non_30 "30::bigint * 1024" "31::bigint * 1024" _x _tetto_spazio_30mb
 muta niente_rifiuto "    raise exception using errcode = '54000'," "    raise notice using errcode = '54000'," 
 exit $RESULT
