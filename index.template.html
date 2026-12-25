@@ -31930,7 +31930,10 @@ function showDragHintOnce(){
   var x=document.createElement("button"); x.type="button"; x.setAttribute("aria-label",uiT("tel.cat.chiudi")); x.textContent="✕";
   x.addEventListener("click", function(){ if(t.parentNode) t.remove(); });
   t.appendChild(s); t.appendChild(x); m.appendChild(t);
-  setTimeout(function(){ if(t.parentNode) t.remove(); }, 9000);
+  /* UI-1 D1: il suggerimento sta sul palco; toccando dock o menu si apre un foglio e lui va via (restava sopra Esporta e sopra il disegno) */
+  var _via=function(ev){ if(ev.target && ev.target.closest && ev.target.closest("#mDock,#mActions")){ if(t.parentNode) t.remove(); document.removeEventListener("pointerdown",_via,true); } };
+  document.addEventListener("pointerdown", _via, true);
+  setTimeout(function(){ if(t.parentNode) t.remove(); document.removeEventListener("pointerdown",_via,true); }, 9000);
 }
 /* Quick-add stile Max (08/07): doppio click sul vuoto → digiti il nome, appare la lista dei nomi
    corrispondenti, clicchi/Invio per aggiungere l'elemento nel punto del click. Basta l'iniziale per
@@ -32581,6 +32584,12 @@ function renderMobileList(){
     if(ms) chiudiTrascinandoCheScorre(ms, closeAll); })();   /* da ovunque, come chiesto il 02/09 (14/09) */
   function openCatalog(){ closeAll(); m3Applica(); if(window.__renderRecenti) window.__renderRecenti(); cat.classList.add("open"); bd.classList.add("show"); syncDrawerA11y(); }
   bd.addEventListener("click", closeAll);
+  /* Esc chiude il foglio mobile aperto (Aggiungi, Elementi, Menu): da tastiera o tecnologia assistiva non c'era modo (UI-1 D7). Se una finestra è aperta, l'Esc è sua. */
+  document.addEventListener("keydown", function(e){
+    if(e.key!=="Escape" || e.defaultPrevented || !bd.classList.contains("show")) return;
+    if(document.querySelector(".modal:not([hidden]), .guide-ov")) return;
+    closeAll();
+  });
   window.openDrawer=function(which){ if(which==="cat") openCatalog(); else closeAll(); };
   /* elenco degli elementi (dock «Elementi»): si apre sempre rifatto, e ogni comando lo rifà */
   function openList(){ var ml=document.getElementById("mList"); if(!ml) return; closeAll(); renderMobileList(); ml.classList.add("open"); bd.classList.add("show"); syncDrawerA11y(); }

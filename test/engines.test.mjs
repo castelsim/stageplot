@@ -54090,6 +54090,14 @@ t("L7 · conteggiEsatti(items) usa gli items passati anche per sedie e leggii", 
   ok(s.sedie > c.sedie, "meno elementi passati = meno sedie (" + c.sedie + " < " + s.sedie + ")");
   eq(A.countAccessori(altri).sedie, c.sedie, "countAccessori(items) coerente");
 });
+t("UI-1 mobile: Esc chiude i fogli, il suggerimento sparisce aprendo un foglio, categorie su 2 righe, chip da 40 px", () => {
+  const h = leggiTemplate(), css = readFileSync(join(root, "src/styles.css"), "utf8");
+  ok(/e\.key!=="Escape" \|\| e\.defaultPrevented \|\| !bd\.classList\.contains\("show"\)[\s\S]{0,160}closeAll\(\)/.test(h), "Esc chiude il foglio mobile aperto (D7)");
+  ok(/closest\("#mDock,#mActions"\)[\s\S]{0,120}t\.remove\(\)/.test(h), "il suggerimento si toglie al tocco di dock o menu (D1)");
+  ok(/body\.stage-edit #dragHint,body\.props-expanded #dragHint\{display:none\}/.test(css), "niente suggerimento sopra Misure e forma (D1)");
+  ok(/#catWrap:not\(\.drill\) \.cat-head \.cat-name\{white-space:normal[^}]*-webkit-line-clamp:2/.test(css), "categorie su due righe (D2)");
+  ok(/#primoPasso2 \.pp2-chip\{height:40px\}/.test(css), "chip di «E poi?» da 40 px (D3)");
+});
 if (SHARD) console.log("\nshard " + SHARD.k + "/" + SHARD.n + ": " + (pass + fail) + " test eseguiti (di cui " + __pesantiEseguiti + " pesanti su " + Object.keys(PESANTI).length + " elencati), " + __verifiche + " verifiche");
 t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne rinomini uno, aggiorna l'elenco o perde il parallelismo in CI", () => {
   const mancanti = Object.keys(PESANTI).filter((n) => !__nomiTest.has(n));
