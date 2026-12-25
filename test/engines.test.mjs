@@ -33,6 +33,11 @@ const stylesCss = readFileSync(join(root, "src/styles.css"), "utf8");   /* il CS
 function verdiRisolti(css) {
   return css.replace(/var\((--(?:accent-fill|accent-deep|dept-audio[\w-]*))(?:,[^)]*)?\)/g, (v, nome) => (new RegExp(nome + ":(#[0-9a-f]{6})", "i").exec(stylesCss) || [])[1] || v);
 }
+/* TAVOLA L2: nelle regole del tema scuro i colori passano dai token; per misurarli si rimettono i valori di body.dark. */
+function scuroRisolto(css) {
+  const i = stylesCss.indexOf("body.dark{"), dark = stylesCss.slice(i, stylesCss.indexOf("}", i));
+  return verdiRisolti(css).replace(/var\(--(text-2|text-on-accent)\)/g, (v, n) => n === "text-on-accent" ? "#fff" : (/--text-2:(#[0-9a-f]{6})/i.exec(dark) || [])[1] || v);
+}
 
 /* Un percorso e' PUBBLICATO se nessun pezzo del suo cammino e' una cartella di lavoro. Il criterio e'
    "segmento che inizia con un punto", non una lista di nomi: le cartelle di servizio nascono in
@@ -17775,10 +17780,10 @@ t("contrasti misurati sui valori del CSS: tema scuro e pulsante del benvenuto", 
   ok(contrasto(t3, "#20292e") >= 4.5 && contrasto(t3, "#1b2327") >= 4.5, "--text-3 scuro sotto 4,5:1 su pannello/superficie: " + t3);
   const fr = /--focus-ring:rgba\(20,184,166,\.(\d+)\)/.exec(dark);
   ok(fr && +("0." + fr[1]) >= 0.8, "l'anello di focus scuro è troppo trasparente (era .32 = 1,8:1)");
-  const prim = /body\.dark \.btn\.primary\{background:(#[0-9a-f]{6});color:#fff\}/i.exec(verdiRisolti(stylesCss));
+  const prim = /body\.dark \.btn\.primary\{background:(#[0-9a-f]{6});color:#fff\}/i.exec(scuroRisolto(stylesCss));
   ok(prim && contrasto(prim[1], "#ffffff") >= 4.5, "pulsante primario scuro: testo bianco sotto 4,5:1");
   ok(/\.wl-cta\{[^}]*background:var\(--accent-strong\)/.test(stylesCss), "«Progetta il tuo palco» su --accent (3,74:1) invece di --accent-strong");
-  ok(/body\.dark input::placeholder,body\.dark textarea::placeholder\{color:#96a5a1\}/.test(stylesCss), "segnaposto scuri col grigio del browser (3,81:1)");
+  ok(/body\.dark input::placeholder,body\.dark textarea::placeholder\{color:#96a5a1\}/.test(scuroRisolto(stylesCss)), "segnaposto scuri col grigio del browser (3,81:1)");
   ok(/#props input\[type=range\]:focus-visible\{[^}]*box-shadow:0 0 0 3px var\(--focus-ring\)/.test(stylesCss), "i cursori del pannello non mostrano il focus");
 });
 t("l'audit dice la gravità a parole, e non dice «pronto» a un palco vuoto", () => {
@@ -28997,7 +29002,7 @@ t("«fonico» non definisce più Simone nelle pagine pubbliche", () => {
 
 t("«Crea il palco» si legge anche in tema scuro", () => {
   /* revisione 28/09: in scuro --accent-strong diventa chiaro e il bottone era bianco su #5eead4 = 1,48:1 */
-  ok(/body\.dark \.wl-cta\{background:#0b7a70;color:#fff\}/.test(verdiRisolti(stylesCss)), "in scuro il bottone ha lo sfondo scuro");
+  ok(/body\.dark \.wl-cta\{background:#0b7a70;color:#fff\}/.test(scuroRisolto(stylesCss)), "in scuro il bottone ha lo sfondo scuro");
 });
 
 /* un finto jsPDF che registra i testi: basta per le funzioni che scrivono intestazioni e piè di pagina */
@@ -56200,6 +56205,44 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
   });
 
 }
+
+/* TAVOLA L2 (25/12/2026): la veste nuova cambierà solo i token. Un raggio o un grigio del tema scuro scritto a mano
+   resterebbe indietro da solo: qui si ferma. Fuori dai token restano il disegno (fill/stroke), i colori con un significato
+   (reparti, stati, riquadri tinti) e la pagina della scheda PDF aperta a parte, che non ha il nostro :root. */
+t("Tavola L2 · niente raggi scritti a mano nel foglio di stile, nel template e nei moduli", () => {
+  const css = stylesCss.replace(/\/\*[\s\S]*?\*\//g, "");
+  const template = readFileSync(join(root, "index.template.html"), "utf8");
+  const senzaVar = (v) => v.replace(/var\([^()]*\)/g, "");
+  const aMano = [...css.matchAll(/[\w-]*radius\s*:\s*([^;}]+)/g)].map((m) => m[1].trim())
+    .filter((v) => !/^(?:\s|0(?![\w.%])|50%|!important|inherit)*$/.test(senzaVar(v)));
+  eq(aMano, [], "raggio scritto a mano in styles.css: usare un token --rad-*");
+  const nel = [...template.matchAll(/(?:border[\w-]*-radius\s*:|borderRadius\s*[:=]\s*["'])\s*\d[^;"'}]*/g)];
+  const fuori = nel.filter((m) => !template.slice(m.index - 120, m.index).includes("a{align-self:flex-start;margin:8px")).map((m) => m[0]);
+  eq(fuori, [], "raggio scritto a mano nel template");
+  eq(nel.length, 1, "l'unica eccezione resta la pagina della scheda PDF");
+  for (const f of readdirSync(join(root, "src")).filter((f) => f.endsWith(".js")))
+    eq(/border[\w-]*-radius\s*:\s*\d|borderRadius\s*[:=]\s*["']\d/.test(readFileSync(join(root, "src", f), "utf8")), false, "raggio a mano in src/" + f);
+  const usati = new Set([...(css + template).matchAll(/var\((--(?:rad|dk|bd)-[\w-]+)\)/g)].map((m) => m[1]));
+  const definiti = new Set([...css.matchAll(/(--(?:rad|dk|bd)-[\w-]+)\s*:/g)].map((m) => m[1]));
+  eq([...usati].filter((x) => !definiti.has(x)), [], "token usati e mai definiti");
+  eq([...definiti].filter((x) => !usati.has(x)), [], "token definiti e mai usati");
+});
+t("Tavola L2 · nel tema scuro i colori dell'interfaccia passano dai token", () => {
+  const css = stylesCss.replace(/\/\*[\s\S]*?\*\//g, "");
+  const SIGNIFICATO = new Set(("#052e16 #14532d #5a4a1a #78350f #2e1065 #c4b5fd #3a2c0a #0c2a33 #0c1e3a #1e3a8a #60a5fa #cdd9ee #d1fae5 #86efac #f3d98b #2a2412 #5b4a14 " +
+    "#22d3ee #b45309 #fbbf24 #166534 #0f141c rgba(245,158,11,.10) rgba(245,158,11,.30) rgba(34,197,94,.07) rgba(34,197,94,.24) rgba(34,197,94,.12) rgba(139,148,158,.12)").split(" "));
+  const fuori = [];
+  for (const [, sel, corpo] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!sel.includes("body.dark")) continue;
+    for (const d of corpo.split(";")) {
+      const i = d.indexOf(":"), prop = d.slice(0, i).trim();
+      if (!/^(background(-color)?|color|box-shadow|border(-\w+)?(-color)?)$/.test(prop)) continue;
+      for (const c of d.slice(i + 1).match(/var\((?:[^()]|\([^()]*\))*\)|#[0-9a-fA-F]{3,8}\b|rgba?\((?:[^()]|\([^()]*\))*\)/g) || [])
+        if (!c.includes("var(") && !SIGNIFICATO.has(c.toLowerCase())) fuori.push(sel.trim().slice(0, 60) + " → " + c);
+    }
+  }
+  eq(fuori, [], "colore scritto a mano nel tema scuro: usare un token (--surface, --border, --dk-*…)");
+});
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
