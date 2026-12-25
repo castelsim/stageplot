@@ -17,6 +17,8 @@ export type InsertResult = { id: string | null; error: string | null; projectDro
 type ClientLike = { from(table: string): any };
 
 const FK_VIOLATION = "23503";
+// 54000 = tetto di dimensione della riga (migrazione sic_11): l'istantanea pesa troppo, il messaggio di chi scrive no
+const ROW_TOO_BIG = "54000";
 
 export async function insertFeedbackRow(
   client: ClientLike,
@@ -28,6 +30,12 @@ export async function insertFeedbackRow(
   if (error && error.code === FK_VIOLATION && row.project_id != null) {
     ({ data, error } = await prova({ ...row, project_id: null }));
     if (!error) return { id: data?.id ?? null, error: null, projectDropped: true };
+  }
+  if (error && error.code === ROW_TOO_BIG && (row.project_snapshot != null || row.tech_context != null)) {
+    // la segnalazione vale più dell'istantanea: si salva senza (il messaggio non si perde mai)
+    const { project_snapshot: _s, ...senza } = row;
+    ({ data, error } = await prova({ ...senza, project_snapshot: null, tech_context: {} }));
+    if (!error) return { id: data?.id ?? null, error: null, projectDropped: false };
   }
   if (error) return { id: null, error: String(error.message ?? error), projectDropped: false };
   return { id: data?.id ?? null, error: null, projectDropped: false };
