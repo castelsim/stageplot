@@ -2023,6 +2023,35 @@ svg.names-hidden .orc-name{display:none}
   .pp-lnk-b{align-self:flex-start;border:0;background:none;padding:0;margin-top:6px;min-height:40px;font:600 12px var(--font-ui);color:var(--accent-strong);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
   .pp-inv{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding-top:6px}
   @media (max-width:700px){ .pp-r,.pp-tel,.pp-lnk-b{min-height:44px} }
+  /* lotto 2: la voce aperta, «adesso», la riga per scrivere. Misure a multipli di 4 */
+  .pp-ed{border-top:1px solid var(--border);padding:12px 0;display:flex;flex-direction:column;gap:8px}
+  .pp-cont>.pp-ed{flex:1;min-width:0;border-top:0}
+  .pp-cont>.pp-ed~.pp-tel{display:none}
+  .pp-campi{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+  .pp-campi label{display:flex;flex-direction:column;gap:4px;min-width:0;font:600 12px/16px var(--font-ui);color:var(--text-2)}
+  .pp-ed-tab .pp-f-ora,.pp-ed-tab .pp-f-cosa,.pp-f-nota,.pp-f-riga,.pp-ed-etic .pp-campi label{grid-column:1 / -1}
+  .pp-in,.pp-riga{box-sizing:border-box;width:100%;min-width:0;height:40px;margin:0;padding:0 12px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);color:var(--text);font:14px var(--font-ui)}
+  .pp-stati,.pp-dest{display:flex;gap:8px}
+  .pp-stati button,.pp-dest button{flex:1 1 0;min-width:0;min-height:32px;margin:0;padding:0 8px;border:1px solid var(--border);border-radius:var(--r-md);background:none;color:var(--text-2);font:600 12px var(--font-ui);cursor:pointer}
+  .pp-stati button.on,.pp-dest button.on{border-color:var(--accent-strong);color:var(--accent-strong);background:var(--accent-tint)}
+  .pp-msg{font:12px/16px var(--font-ui);color:var(--warning)}
+  .pp-msg:empty{display:none}
+  .pp-az{display:flex;gap:8px;align-items:center}
+  .sc-pan .pp-ed .sc-b{height:32px;min-height:32px;margin:0}
+  .pp-el{margin:0 auto 0 0;min-height:40px;min-width:44px;padding:0;border:0;background:none;color:var(--danger);font:600 12px var(--font-ui);cursor:pointer}
+  .pp-adesso{display:flex;align-items:center;gap:8px;height:16px;font:700 12px/16px var(--font-ui);color:var(--accent-strong);font-variant-numeric:tabular-nums}
+  .pp-adesso::after{content:"";flex:1;height:2px;background:var(--accent-strong);border-radius:2px}
+  .sc-foot{flex:0 0 auto;display:flex;flex-direction:column;gap:8px;padding:12px;border-top:1px solid var(--border);background:var(--surface)}
+  .sc-foot[hidden],.sc-foot [hidden]{display:none}
+  .pp-scrivi{display:flex;gap:8px}
+  .sc-pan .pp-invia{flex:0 0 auto;height:40px;min-height:40px;margin:0}
+  .pp-elim{display:flex;align-items:center;justify-content:space-between;gap:8px;font:12px/16px var(--font-ui);color:var(--text-2)}
+  .pp-elim button{min-height:32px;min-width:64px;margin:0;border:1px solid var(--border);border-radius:var(--r-md);background:none;color:var(--accent-strong);font:600 12px var(--font-ui);cursor:pointer}
+  @media (max-width:700px){
+    .pp-in,.pp-riga{height:44px;font-size:16px}   /* sotto i 16 px iOS ingrandisce la pagina */
+    .pp-stati button,.pp-dest button,.pp-el,.pp-elim button,.sc-pan .pp-invia{min-height:44px}
+    .sc-pan .pp-ed .sc-b,.sc-pan .pp-invia{height:44px;min-height:44px}
+  }
   body.sc-aperta{overscroll-behavior:none}
   .sc-pan{width:min(480px,100vw)}
   @media (min-width:701px) and (max-width:880px){ .sc-ov{bottom:calc(53px + env(safe-area-inset-bottom,0px))} }   /* il dock in basso resta libero */
