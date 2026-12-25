@@ -40,6 +40,8 @@ jobs:
         run: node --test test/programma-di-sala.test.mjs test/programma-grafica.test.mjs
       - name: Test delle pagine pubbliche del connettore (guida IT/EN, privacy e termini)
         run: node --test test/connettore-guida.test.mjs
+      - name: security.txt (RFC 9116, canale per le vulnerabilità)
+        run: node --test test/security-txt.test.mjs
       - name: Test della pagina del workshop
         run: node --test test/workshop.test.mjs
       - name: Test del modulo del rider tecnico completo
