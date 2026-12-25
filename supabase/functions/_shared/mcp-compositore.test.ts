@@ -236,14 +236,19 @@ Deno.test("Fiati a gradoni (25/12/2026): orchestra grande = pedane da 40 a 60 ch
   assertEquals(r.errori.length, 0);
 });
 
-Deno.test("Fiati, disposizione classica (25/12/2026): corni in un blocco sulla stessa fila, nessuna sezione su due file, il vuoto dagli archi è piccolo", () => {
+Deno.test("Fiati, disposizione classica (25/12/2026): corni come da KB (1..h davanti con i legni, il resto dietro, Corno k davanti al k+h), nessuna altra sezione su due file, il vuoto dagli archi è piccolo", () => {
   const e = componiFormazione({ tipo: "orchestra", palco: { w: 3000, d: 3000 }, organico: { archi: { v1: 12, v2: 10, vle: 8, vc: 6, cb: 4 }, legni: { fl: 3, ob: 3, cl: 3, fg: 3 }, ottoni: { cor: 6, tr: 4, tbn: 3, tba: 1 } } });
   assert(e.ok, JSON.stringify(!e.ok && e.dettagli));
   const el = e.elementi, base = (l: unknown) => String(l).replace(/ \d+$/, "");
   const cor = el.filter((x) => /^Horn|^Corno/i.test(String(x.etichetta ?? "")));
   assert(cor.length === 6, "6 corni: " + cor.length);
-  assertEquals(new Set(cor.map((c) => c.y)).size, 1, "tutti i corni sulla stessa fila");
+  const nm = (n: number) => cor.find((c) => String(c.etichetta).endsWith(" " + n))!, h = 3;
+  assertEquals(new Set(cor.map((c) => c.y)).size, 2, "corni su DUE file (davanti e dietro)");
+  for (let m = 1; m <= 3; m++) {
+    assert(Number(nm(m).y) > Number(nm(m + h).y), "Corno " + m + " davanti al " + (m + h));
+    assert(Math.abs(Number(nm(m).x) - Number(nm(m + h).x)) <= 2, "Corno " + m + " allineato al " + (m + h));
+  }
   const per: Record<string, Set<unknown>> = {};
   for (const x of el.filter((x) => String(x.tipo) !== "pedana" && /^(Flute|Flauto|Oboe|Clarinet|Bassoon|Fagotto|Trumpet|Tromba|Trombone|Tuba|Horn|Corno)/i.test(String(x.etichetta ?? "")))) (per[base(x.etichetta)] ??= new Set()).add(x.y);
-  for (const [s, ys] of Object.entries(per)) assertEquals(ys.size, 1, "«" + s + "» su una fila sola");
+  for (const [s, ys] of Object.entries(per)) if (!/^(Horn|Corno)$/i.test(s)) assertEquals(ys.size, 1, "«" + s + "» su una fila sola");
 });

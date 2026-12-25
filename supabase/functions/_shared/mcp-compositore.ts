@@ -164,6 +164,11 @@ export function layoutStringsKB(counts: Record<string, number>, out: Out[]): num
       while (tocca() && k < STR_KB.spingiMax) { k += 5; const ar = o._g * Math.PI / 180; o._R += 5; o.x = Math.round(o._R * Math.sin(ar)); o.y = Math.round(-o._R * Math.cos(ar)); }
     });
   }
+  // i contrabbassi sono UNA fila: la spinta anti-urto li porta tutti allo stesso raggio, il più grande (come l'app, 25/12/2026)
+  const rCb: Record<number, number> = {};
+  const eCb = (o: Res) => o.type === "contrabbasso" || o.type === "cbx2";
+  for (const o of res) if (eCb(o)) rCb[o._r] = Math.max(rCb[o._r] || 0, o._R);
+  for (const o of res) if (eCb(o) && rCb[o._r] && o._R < rCb[o._r]) { const ar = o._g * Math.PI / 180; o._R = rCb[o._r]; o.x = Math.round(o._R * Math.sin(ar)); o.y = Math.round(-o._R * Math.cos(ar)); }
   let esterno = 0;
   for (const o of res) {
     esterno = Math.max(esterno, o._R);
@@ -178,7 +183,7 @@ const nomeBase = (tipo: string, fallback: string) => { const t = tipoApp(tipo); 
 const nomeSpot = (tipo: string, fallback: string) => { const t = tipoApp(tipo); return t.auto ? (t.base ?? "") : fallback; };
 // ── fiati a gradoni, disposizione classica: copia di `fiatiGradoni` dell'app (index.template.html), stessa matematica nello stesso ordine: il test «gold» confronta le posizioni ──
 const FIATI_SP_MIN = 100, FIATI_SP_MAX = 220, FIATI_GAP = 60, FIATI_FILA_MAX = 2000, FIATI_PAD = 4, FIATI_ARIA = 40;
-type PostoFiato = { g: Sezione; num: number; n: number };
+type PostoFiato = { g: Sezione; num: number; n: number; f?: boolean };
 type RigaFiati = { secs: PostoFiato[][]; bnd: number; wrap?: boolean };
 function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: boolean, out: Out[]): { righe: number; bordoFondo: number; acapo: string[] } {
   const MIR: Record<string, number> = { fl: 1, cl: 1, tr: 1, cor: 1 };
@@ -187,16 +192,16 @@ function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: 
   const S: Record<string, PostoFiato[]> = { fl: sez("fl"), ob: sez("ob"), cl: sez("cl"), fg: sez("fg"), cor: sez("cor"), tr: sez("tr"), tbn: sez("tbn"), tba: sez("tba") };
   const righeDi = (ids: string[]) => ids.map((i) => S[i]).filter((x) => x.length);
   const acapo: string[] = [];
-  const larg = (secs: PostoFiato[][], sp: number) => { let cur = 0, prev: PostoFiato | null = null; for (const s of secs) s.forEach((p, i) => { if (prev) cur += sp + (i === 0 ? FIATI_GAP : 0); prev = p; }); return cur; };
-  const r1 = righeDi(["fl", "ob"]);
+  let r1 = righeDi(["fl", "ob"]);
   let r2 = righeDi(["cl", "fg"]), r3 = righeDi(["tr", "tbn", "tba"]);
-  const cor = S.cor.length ? [S.cor] : [];
-  const b1 = S.fl.length && S.ob.length ? 0 : -1; let b2 = S.cl.length && S.fg.length ? 0 : -1;
-  if (cor.length) {
-    if (r3.length && larg(cor.concat(r3), 130) <= FIATI_FILA_MAX) r3 = cor.concat(r3);
-    else if (r2.length && larg(cor.concat(r2), 130) <= FIATI_FILA_MAX) { r2 = cor.concat(r2); if (b2 === 0) b2 = 1; }
-    else if (r3.length) r3 = cor.concat(r3);
-    else r3 = cor;
+  let b1 = S.fl.length && S.ob.length ? 0 : -1, b2 = S.cl.length && S.fg.length ? 0 : -1;
+  if (S.cor.length) { // corni: regola KB schema-con-pedane: 1..h davanti nella fila dei legni, il resto dietro con gli ottoni; Corno k davanti al Corno k+h
+    const nC = S.cor.length, h = Math.ceil(nC / 2), corB = S.cor.slice(0, nC - h), corF = S.cor.slice(nC - h);
+    corF.forEach((p) => { p.f = true; });
+    if (r2.length) { r2 = [corF].concat(r2); if (b2 === 0) b2 = 1; }
+    else if (r1.length) { r1 = [corF].concat(r1); if (b1 === 0) b1 = 1; }
+    else r2 = [corF];
+    if (corB.length) r3 = [corB].concat(r3);
   }
   const file: RigaFiati[] = [];
   for (const x of [[r1, b1], [r2, b2], [r3, -1]] as [PostoFiato[][], number][]) if (x[0].length) file.push({ secs: x[0], bnd: x[1] });
@@ -214,12 +219,12 @@ function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: 
     return m;
   };
   type Pos = { res: { p: PostoFiato; x: number; rot: number; type: string }[]; hd: number; mn: number; mx: number; yc?: number };
-  const posRiga = (row: RigaFiati, y: number, sp: number): Pos => {
+  const posRiga = (row: RigaFiati, y: number, sp: number, dx = 0): Pos => {
     const seats: { p: PostoFiato; x: number }[] = []; let cur = 0, prev: PostoFiato | null = null, bx: number | null = null;
     row.secs.forEach((s, si) => { s.forEach((p, i) => { if (prev) { cur += sp + (i === 0 ? FIATI_GAP : 0); if (i === 0 && row.bnd === si - 1) bx = (seats[seats.length - 1].x + cur) / 2; } seats.push({ p, x: cur }); prev = p; }); });
     const sx = bx != null ? -bx : -cur / 2, res: Pos["res"] = []; let hd = 60, mn = 1e9, mx = -1e9;
     for (const s of seats) {
-      const x = Math.round(s.x + sx), yy = Math.round(y), rot = r5(rotTo(x, yy)), t = tipoApp(s.p.g.type), a = rot * Math.PI / 180;
+      const x = Math.round(s.x + sx + dx), yy = Math.round(y), rot = r5(rotTo(x, yy)), t = tipoApp(s.p.g.type), a = rot * Math.PI / 180;
       const ey = (t.w * Math.abs(Math.sin(a)) + t.d * Math.abs(Math.cos(a))) / 2, ex = (t.w * Math.abs(Math.cos(a)) + t.d * Math.abs(Math.sin(a))) / 2;
       hd = Math.max(hd, ey + FIATI_PAD); mn = Math.min(mn, x - ex - FIATI_PAD); mx = Math.max(mx, x + ex + FIATI_PAD); res.push({ p: s.p, x, rot, type: s.p.g.type });
     }
@@ -228,8 +233,16 @@ function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: 
   const disegna = (sp: number) => {
     let bordo = 0, urto = false; const ris: Pos[] = [];
     file.forEach((row, k) => {
-      let yy = k === 0 ? -windBase : bordo - 60, rr = posRiga(row, yy, sp);
-      for (let it = 0; it < 4; it++) { yy = k === 0 && !archi.length ? -windBase : (k === 0 ? fondoArchi(rr.mn, rr.mx) - FIATI_ARIA : bordo) - rr.hd; rr = posRiga(row, yy, sp); }
+      let yy = k === 0 ? -windBase : bordo - 60, dx = 0, rr = posRiga(row, yy, sp, 0);
+      const f0 = row.secs[0][0];
+      if (f0 && f0.g.id === "cor" && !f0.f) { // corni dietro: il Corno h+1 sta dietro al Corno 1 (stessa x), come in macchina
+        let xF: number | null = null, xB: number | null = null;
+        for (const q of ris) for (const s of q.res) if (s.p.g.id === "cor" && s.p.f && s.p.num === 1) xF = s.x;
+        for (const s of rr.res) if (s.p.g.id === "cor" && !s.p.f && s.p.num === Math.ceil(s.p.n / 2) + 1) xB = s.x;
+        if (xF != null && xB != null) dx = xF - xB;
+        rr = posRiga(row, yy, sp, dx);
+      }
+      for (let it = 0; it < 4; it++) { yy = k === 0 && !archi.length ? -windBase : (k === 0 ? fondoArchi(rr.mn, rr.mx) - FIATI_ARIA : bordo) - rr.hd; rr = posRiga(row, yy, sp, dx); }
       rr.yc = Math.round(yy); bordo = rr.yc - Math.ceil(rr.hd);
       const pos = rr.res.map((s) => ({ type: s.type, x: s.x, y: rr.yc!, rot: s.rot }));
       if (strContaClash(pos, -2) > 0) urto = true;
@@ -619,7 +632,7 @@ export function componiFormazione(rich: RichiestaCompositore): EsitoCompositore 
   if (tipo === "orchestra" && direttore) domande.push({ id: "microfoni_direttore", bloccante: false, domanda: "Is the concert amplified (then the conductor needs a speech microphone and there must be a talkback microphone for the service)?", consiglio: "Rule audio.direttore-servizi.microfono-sempre: both are always planned in amplified concerts, drawn on the stage plot; not placed here. Not needed for an acoustic concert.", opzioni: ["amplificato", "acustico"] });
   if (tipo === "orchestra" && SEZIONI_ID.some((x) => !(SEZIONI_ARCHI as readonly string[]).includes(x) && ["fl", "ob", "cl", "fg", "cor", "tr", "tbn", "tba"].includes(x) && (counts[x] || 0) > 0)) {
     assunzioni.push(conPedane
-      ? { id: "fiati_su_pedane", testo: "Classic layout seen from the audience, on tiered risers (musicisti.fiati.riser-gradoni, schema-con-pedane), 40-60 cm: row 1 on the lowest riser right behind the strings, flutes on the left and oboes on the right, first parts at the centre; row 2 clarinets behind the flutes and bassoons behind the oboes; the horns stay together as ONE block on the left of the brass row, never split; brass row: trumpets, trombones, tuba towards the right. A section is never split between two rows" + (acapo.length ? "; because a row would exceed 20 m, these sections were moved whole to a row behind: " + acapo.join(", ") : "") + ". The risers are pedana elements; the strings stay on the floor." }
+      ? { id: "fiati_su_pedane", testo: "Classic layout seen from the audience, on tiered risers (musicisti.fiati.riser-gradoni, schema-con-pedane), 40-60 cm: row 1 on the lowest riser right behind the strings, flutes on the left and oboes on the right, first parts at the centre; row 2 clarinets behind the flutes and bassoons behind the oboes; horns follow the KB layout (schema-con-pedane): the first half (horns 1-2 of 4) sit in front on the left, in the clarinet/bassoon row, the others behind on the left of the brass row, each horn k in front of horn k+half; brass row: trumpets, trombones, tuba towards the right. A section is never split between two rows (the horns are the only exception)" + (acapo.length ? "; because a row would exceed 20 m, these sections were moved whole to a row behind: " + acapo.join(", ") : "") + ". The risers are pedana elements; the strings stay on the floor." }
       : { id: "fiati_a_terra", testo: "Winds and brass are placed on the floor in the same rows (no risers), because risposte.pedane is nessuna: the venue has no risers." });
     if (conPedane) domande.push({ id: "pedane_fiati", bloccante: false, domanda: "Does the venue have risers for the winds and brass (tiers of 40-60 cm)?", consiglio: "Ask the user or the venue. If the stage has no risers, call again with risposte.pedane = nessuna: the winds and brass then stand on the floor in the same rows.", opzioni: ["si", "no"] });
   }

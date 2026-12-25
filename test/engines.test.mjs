@@ -54554,7 +54554,7 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
     for (const k of ["media", "grande"]) {
       const o = A.buildOrchestraOut(conti(k)), c = (n) => o.find((i) => i.label === "Corno " + n);
       const n = o.filter((i) => /^Corno \d+$/.test(i.label)).length;
-      for (let m = 1; m < n; m++) ok(c(m).x > c(m + 1).x, k + ": Corno " + m + " a destra del " + (m + 1));
+      const h = Math.ceil(n / 2); for (let m = 1; m < n; m++) if (m !== h) ok(c(m).x > c(m + 1).x, k + ": Corno " + m + " a destra del " + (m + 1));
       const f = (l) => o.find((i) => i.label === l).x;
       ok(Math.abs(f("Flauto 1") - f("Oboe 1")) < Math.abs(f("Flauto 1") - f("Oboe 2")), k + ": Flauto 1 accanto a Oboe 1");
       ok(Math.abs(f("Clarinetto 1") - f("Fagotto 1")) < Math.abs(f("Clarinetto 1") - f("Fagotto 2")), k + ": Clarinetto 1 accanto a Fagotto 1");
@@ -54563,21 +54563,21 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
       ok(f("Flauto 1") < 0 && f("Oboe 1") > 0, k + ": flauti a sinistra, oboi a destra"); if (yy("Tromba 1") === yy("Trombone 1")) ok(f("Tromba 1") < f("Trombone 1") && f("Trombone 1") < f("Tuba"), k + ": trombe, tromboni, tuba verso destra");
     }
   });
-  t("Fiati a gradoni: i CORNI sono un blocco unico sulla stessa fila, contiguo (mai spezzati)", () => {
-    for (const k of ["media", "grande", "soloFiati"]) {
-      const o = A.buildOrchestraOut(conti(k)), cor = o.filter((i) => i.type === "corno" || /^Corno( \d+)?$/.test(i.label));
-      ok(cor.length >= 2, k + ": ci sono i corni");
-      eq(new Set(cor.map((i) => i.y)).size, 1, k + ": tutti i corni sulla stessa fila");
-      const xs = cor.map((i) => i.x).sort((a, b) => a - b), passi = xs.slice(1).map((x, i) => x - xs[i]);
-      ok(Math.max(...passi) <= Math.min(...passi) + 1, k + ": corni a passo costante, nessun altro in mezzo " + passi);
-      const altri = o.filter((i) => WIND.has(i.type) && !cor.includes(i) && i.y === cor[0].y && i.x > xs[0] && i.x < xs[xs.length - 1]);
-      eq(altri.length, 0, k + ": nessun altro strumento fra i corni");
+  t("Fiati a gradoni: CORNI come da KB (schema-con-pedane): 1-2 davanti con i legni, 3-4 dietro con gli ottoni, Corno 1 davanti al 3 e 2 davanti al 4 (con 8: 1-4 davanti, 5-8 dietro)", () => {
+    for (const [k, cn] of [["media", conti("media")], ["grande", conti("grande")], ["soloFiati", conti("soloFiati")], ["3 corni", { ...conti("media"), cor: 3 }], ["5 corni", { ...conti("media"), cor: 5 }]]) {
+      const o = A.buildOrchestraOut(cn), c = (n) => o.find((i) => i.label === "Corno " + n), n = o.filter((i) => /^Corno \d+$/.test(i.label)).length, h = Math.ceil(n / 2);
+      for (let m = 1; m <= h; m++) eq(c(m).y, c(1).y, k + ": Corno " + m + " sulla fila davanti");
+      for (let m = h + 1; m <= n; m++) eq(c(m).y, c(h + 1).y, k + ": Corno " + m + " sulla fila dietro");
+      ok(c(1).y > c(h + 1).y, k + ": i corni davanti stanno davanti agli altri");
+      for (let m = 1; m <= n - h; m++) ok(Math.abs(c(m).x - c(m + h).x) <= 2, k + ": Corno " + m + " davanti al " + (m + h));
+      ok(Math.abs(c(1).y - o.find((i) => i.label === "Clarinetto 1").y) < 1, k + ": i corni davanti stanno sulla fila dei legni");
+      const brass = o.find((i) => i.label === "Tromba 1"); if (brass) ok(c(h + 1).y === brass.y || c(h + 1).y > brass.y - 200, k + ": i corni dietro stanno con gli ottoni");
     }
   });
   t("Fiati a gradoni: una SEZIONE non sta mai su due file (si va a capo con la sezione intera)", () => {
     for (const k of ["media", "grande"]) {
       const o = A.buildOrchestraOut(conti(k)), per = {};
-      o.filter((i) => WIND.has(i.type)).forEach((i) => { const sez = i.label.replace(/ \d+$/, ""); (per[sez] = per[sez] || new Set()).add(i.y); });
+      o.filter((i) => WIND.has(i.type)).forEach((i) => { const sez = i.label.replace(/ \d+$/, ""); if (sez === "Corno") return; (per[sez] = per[sez] || new Set()).add(i.y); });
       Object.keys(per).forEach((sz) => eq(per[sz].size, 1, k + ": «" + sz + "» su una fila sola " + [...per[sz]]));
     }
     const o = A.buildOrchestraOut(conti("grande")); ok(Array.isArray(o.acapo), "o.acapo è l'elenco delle sezioni passate dietro");
@@ -54589,6 +54589,15 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
       ok(archi.length > 0, k + ": ci sono archi davanti alla pedana");
       const vuoto = Math.min(...archi.map((i) => i.y - 45)) - fronte;   /* 45 = mezza profondità minima: stima per eccesso del vuoto */
       ok(vuoto <= 130 && vuoto >= -60, k + ": fra l'ultimo arco e la pedana 0-130 cm: " + vuoto);
+    }
+  });
+  t("Archi: i contrabbassi sono una fila sola (stesso raggio dal podio) e nessun arco si sovrappone a un altro, anche con 75 musicisti", () => {
+    for (const k of ["media", "grande"]) {
+      const B = loadApp(), o = B.nuovoDoc(() => B.buildOrchestraOut(conti(k))), archi = o.filter((x) => /^(Violin|Viola|Violonc|Contrab)/.test(x.label));
+      eq(B.strContaClash(archi, 1), 0, k + ": nessuna sovrapposizione fra archi");
+      const cb = archi.filter((x) => x.type === "contrabbasso" || x.type === "cbx2"), r = cb.map((x) => Math.hypot(x.x, x.y));
+      ok(cb.length === 0 || Math.max(...r) - Math.min(...r) <= 3, k + ": contrabbassi allo stesso raggio " + r.map(Math.round));
+      if (cb.length) ok(cb.every((x) => x.x > 0), k + ": contrabbassi a destra");
     }
   });
   t("Fiati a gradoni: ogni fiato ha il suo nome, uguale al numero di sezione, senza etichette doppie né musicisti sovrapposti", () => {
