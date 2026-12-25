@@ -73,6 +73,9 @@ export function extractPositions(doc, variantId, typeMap) {
 const PARTS = {
   violino: [["Violini primi", /\b(?:vl|vln|vn|viol(?:in[oi])?|v)\s*\.?\s*(?:i|1|1[°ºa]|primi?)\b(?!i)/i], ["Violini secondi", /\b(?:vl|vln|vn|viol(?:in[oi])?|v)\s*\.?\s*(?:ii|2|2[°ºa]|second[io])\b/i]],
 };
+export function isPartName(instrumentCode, name) {
+  return (PARTS[instrumentCode] || []).some(([n]) => n === name);
+}
 export function partFromLabel(label, instrumentCode) {
   const rules = PARTS[instrumentCode]; if (!rules) return null;
   const t = String(label || "").trim(); if (!t) return null;
@@ -106,11 +109,21 @@ function famRank(f) { const n = FAMILY_ORDER.indexOf(f); return n < 0 ? 99 : n; 
    I posti che servono in più = quelli chiesti dal palco meno quelli del ruolo liberi o già di queste postazioni:
    i posti non si tolgono mai da qui, e un posto con una persona sopra non cambia mano. */
 export function diffProposal(proposal, roles) {
+  const perStrumento = new Map();
+  for (const g of proposal) perStrumento.set(g.instrument_code, (perStrumento.get(g.instrument_code) || 0) + 1);
   return proposal.map((g) => {
     const same = (roles || []).filter((r) => r.instrument_code === g.instrument_code);
     let target = same.find((r) => r.name === g.name) || null, ambiguous = false;
     if (!target && !g.part && same.length === 1) target = same[0];
     if (!target && !g.part && same.length > 1) ambiguous = true;
+    /* parte dedotta («Violini primi») ma nessun ruolo con quel nome: se lo strumento ha UN solo ruolo generico
+       («Violini») e il palco ha un solo gruppo di quello strumento, si riusa quel ruolo (altrimenti 4 + 2 posti);
+       con più gruppi (primi e secondi) o più ruoli l'anteprima chiede. Un ruolo che è già un'altra parte non si riusa. */
+    if (!target && g.part && same.length >= 1) {
+      const generici = same.filter((r) => !isPartName(g.instrument_code, r.name));
+      if (same.length === 1 && generici.length === 1 && perStrumento.get(g.instrument_code) === 1) target = generici[0];
+      else if (generici.length >= 1) ambiguous = true;
+    }
     const options = same.map((r) => ({ id: r.id, name: r.name }));
     if (!target) {
       return { ...g, role_id: null, role_name: g.name, current: 0, add: g.seats, action: "new", ambiguous, options };

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Banco SQL di Q7 `cestina_progetto` (25/12/2026): Postgres 16 usa-e-getta con le migrazioni VERE 0011 (trigger di updated_at) e 0123, e le prove di tests.sql
+# Banco SQL di Q7 `cestina_progetto` (25/12/2026): Postgres 16 usa-e-getta con le migrazioni VERE 0011 (trigger di updated_at) e 0143, e le prove di tests.sql
 # (origine non falsificabile, 24 ore, mai toccato dall'editor, titolare, chiave revocata, Cestino e non cancellazione, guardia consulenza, quote, cancello OAuth).
 # Uso: sh supabase/tests/cestina/banco.sh [file.sql]      (serve Docker)
 set -e
@@ -14,8 +14,8 @@ P < setup.sql
 P < ../scheda/apri.sql
 echo "create or replace function sicurezza.oauth_ammessi() returns text[] language sql immutable as \$f\$ select array['POST /rpc/mcp_utente_abilitato']::text[] \$f\$;" | P
 P < "$M/0011_projects_touch_updated_at.sql"
-P < "$M/0123_mcp_cestina_progetto.sql"
-P < "$M/0123_mcp_cestina_progetto.sql"      # idempotente: la seconda volta non cambia nulla
+P < "$M/0143_mcp_cestina_progetto.sql"
+P < "$M/0143_mcp_cestina_progetto.sql"      # idempotente: la seconda volta non cambia nulla
 P < "${1:-tests.sql}"
 # la CORSA (FOR UPDATE): un salvataggio dell'editor ancora aperto e, nello stesso momento, il Cestino dell'MCP. Il Cestino deve ASPETTARE il salvataggio e poi vederlo (rifiuto).
 if [ -z "$1" ]; then

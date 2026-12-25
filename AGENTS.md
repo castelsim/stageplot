@@ -11,7 +11,11 @@ right-sized per la realtà del progetto, non un framework enterprise. Leggilo pr
   **GitHub Pages da `main`** (un file servito staticamente). Nessun backend obbligatorio.
 - Storicamente è **un solo `index.html`** (~7.500 righe). Per permettere a più persone/agenti di
   lavorare in parallelo senza conflitti, lo stiamo **modularizzando**: si sviluppa in `src/`, e un
-  build ricompone la **shell** dell'app per il deploy. Vedi `docs/MODULARIZATION.md`.
+  build ricompone la **shell** dell'app per il deploy. Come si estrae un modulo (da `build.mjs`):
+  - il file va in `src/` (es. `src/mio-modulo.js`);
+  - nel template `index.template.html` si mette il marcatore `/*__MIO_MODULO__*/` dove il codice deve finire;
+  - in `build.mjs` si aggiunge una voce `{ marker, file }` all'array `INJECTIONS` (marcatore mancante = il build si ferma);
+  - **non sono ES module**: il testo viene iniettato inline, nello stesso scope globale dell'app, quindi conta l'ordine dei marcatori.
 - **Due pagine diverse, non confonderle** (dall'08/08/2026):
   - `/` → `index.html` in radice = **landing di prodotto**, scritta a mano, indicizzata. Il build NON la tocca.
   - `/app/` → `app/index.html` = **l'editor**, generato da `index.template.html`. È `noindex`.
@@ -58,6 +62,7 @@ right-sized per la realtà del progetto, non un framework enterprise. Leggilo pr
    stageplot.it (es. `curl https://stageplot.it/app.js | grep <funzione nuova>`). Si dice «fatto» solo dopo.
 7. Edge Function toccate (anche solo un modulo in `_shared/`): ridistribuire tutte quelle che lo importano
    con `supabase functions deploy <nome> --project-ref vsodplqkuvnsdiikvmjb --use-api`.
+   Il Worker `mcp.stageplot.it` ha il sorgente in `workers/mcp-proxy/` (CI `worker-mcp-proxy.yml`, solo controlli); il suo deploy (`npx wrangler deploy` da quella cartella) lo fa la regia.
 8. Fine sessione: una sezione nuova **in cima** al diario tecnico `../note/handoff_codice.md`. Mai un `handoff.md`
    dentro il repo: è in `.gitignore`.
 

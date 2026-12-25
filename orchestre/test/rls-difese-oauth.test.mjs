@@ -15,7 +15,8 @@ import { env, run, stamp, account, psql, dbContainer, admin } from "./_bgl.mjs";
 const s = stamp();
 /* LA lista degli ammessi, scritta a mano di proposito: se `sicurezza.oauth_ammessi()` cambia senza cambiare qui (e senza la rilettura), il test è rosso. */
 const AMMESSI = ["POST /rpc/mcp_utente_abilitato", "POST /rpc/mcp_utente_crea", "POST /rpc/mcp_utente_elenco", "POST /rpc/mcp_utente_leggi", "POST /rpc/mcp_utente_dati_render", "POST /rpc/mcp_utente_render_conta", "POST /rpc/mcp_utente_link_vivo",
-  "POST /rpc/mcp_utente_scheda_leggi", "POST /rpc/mcp_utente_scheda_aggiorna", "POST /rpc/mcp_utente_scheda_nota", "POST /rpc/mcp_utente_scheda_cronologia", "POST /rpc/mcp_utente_scheda_ripristina", "POST /rpc/mcp_utente_scheda_cerca", "POST /rpc/mcp_utente_prossimi_eventi", "POST /rpc/mcp_utente_cestina_progetto"];
+  "POST /rpc/mcp_utente_scheda_leggi", "POST /rpc/mcp_utente_scheda_aggiorna", "POST /rpc/mcp_utente_scheda_nota", "POST /rpc/mcp_utente_scheda_cronologia", "POST /rpc/mcp_utente_scheda_ripristina", "POST /rpc/mcp_utente_scheda_cerca", "POST /rpc/mcp_utente_prossimi_eventi",
+  "POST /rpc/mcp_utente_spazio_leggi", "POST /rpc/mcp_utente_spazio_modifica", "POST /rpc/mcp_utente_palco_cronologia", "POST /rpc/mcp_utente_controlla_evento", "POST /rpc/mcp_utente_render_rendi", "POST /rpc/mcp_utente_cestina_progetto"];
 const MESSAGGIO = "token_oauth_non_ammesso";
 const lib = (p) => readFileSync(fileURLToPath(new URL("../../" + p, import.meta.url)), "utf8");
 
@@ -142,8 +143,9 @@ run("O3 (1b): le 4 coppie ammesse sono ammesse SOLO con il verbo giusto: GET, PU
       // i parametri nell'indirizzo, o PostgREST non trova la funzione (404) prima ancora del cancello
 const ID = "p_id=00000000-0000-4000-8000-000000000000";
       const Q = { scheda_leggi: "?" + ID, scheda_cronologia: "?" + ID, scheda_aggiorna: "?" + ID + "&p_sezione=note&p_testo=x&p_versione=1", scheda_nota: "?" + ID + "&p_testo=x",
-        scheda_ripristina: "?" + ID + "&p_revisione=1", scheda_cerca: "?p_parole=xx", prossimi_eventi: "?p_dal=2026-12-24&p_al=2026-12-30", cestina_progetto: "?" + ID };
-            const q = m === "GET" && /crea$/.test(perc) ? "?p_titolo=x&p_data=%7B%7D" : m === "GET" && /link_vivo$/.test(perc) ? "?p_id=00000000-0000-4000-8000-000000000000&p_azione=leggi" : m === "GET" && /(leggi|dati_render)$/.test(perc) && !/scheda/.test(perc) ? "?" + ID : m === "GET" && Q[perc.replace(/^rpc\/mcp_utente_/, "")] ? Q[perc.replace(/^rpc\/mcp_utente_/, "")] : "";
+        scheda_ripristina: "?" + ID + "&p_revisione=1", scheda_cerca: "?p_parole=xx", palco_cronologia: "?" + ID, prossimi_eventi: "?p_dal=2026-12-24&p_al=2026-12-30", controlla_evento: "?p_dal=2026-12-24&p_al=2026-12-30",
+        cestina_progetto: "?" + ID, render_rendi: "?p_ricevuta=00000000-0000-4000-8000-000000000000", spazio_leggi: "?" + ID + "&p_spazio=scaletta", spazio_modifica: "?" + ID + "&p_spazio=scaletta&p_operazioni=%5B%5D&p_versione=1" };
+            const q = m === "GET" && /crea$/.test(perc) ? "?p_titolo=x&p_data=%7B%7D" : m === "GET" && /link_vivo$/.test(perc) ? "?p_id=00000000-0000-4000-8000-000000000000&p_azione=leggi" : m === "GET" && /(leggi|dati_render)$/.test(perc) && !/scheda|spazio/.test(perc) ? "?" + ID : m === "GET" && Q[perc.replace(/^rpc\/mcp_utente_/, "")] ? Q[perc.replace(/^rpc\/mcp_utente_/, "")] : "";
       const r = await api(tok, m, perc + q, { body: m === "GET" || m === "DELETE" ? undefined : {} });
       // GET arriva al database (le funzioni sono volatili): lì deve fermarlo il cancello. Gli altri verbi su una RPC li rifiuta già PostgREST (405) senza eseguire nulla.
       assert.ok(negato(r) || (m !== "GET" && r.status === 405 && r.d?.code === "PGRST101"), `${m} ${perc} → ${r.status} ${r.t.slice(0, 100)}`);
@@ -162,10 +164,10 @@ const ID = "p_id=00000000-0000-4000-8000-000000000000";
   assert.ok(negato(await api(tok, "GET", "")), "GET /rest/v1/ (OpenAPI)");
 });
 
-run("O3 (2): la lista degli ammessi nel database è ESATTAMENTE la lista fissa del test (14 voci, tutte POST /rpc/mcp_utente_*)", async () => {
+run("O3 (2): la lista degli ammessi nel database è ESATTAMENTE la lista fissa del test (20 voci, tutte POST /rpc/mcp_utente_*)", async () => {
   const r = await sql(`select to_json(sicurezza.oauth_ammessi());`);
   assert.deepEqual(r, AMMESSI);
-  for (const v of r) assert.match(v, /^POST \/rpc\/mcp_utente_(abilitato|crea|elenco|leggi|dati_render|render_conta|link_vivo|prossimi_eventi|cestina_progetto|scheda_(leggi|aggiorna|nota|cronologia|ripristina|cerca))$/);
+  for (const v of r) assert.match(v, /^POST \/rpc\/mcp_utente_(abilitato|crea|elenco|leggi|dati_render|render_conta|render_rendi|link_vivo|prossimi_eventi|controlla_evento|cestina_progetto|palco_cronologia|spazio_(leggi|modifica)|scheda_(leggi|aggiorna|nota|cronologia|ripristina|cerca))$/);
 });
 
 run("O3 (3): catalogo — ogni tabella di public e realtime.messages ha `o3_oauth_nega` RESTRICTIVE, per ogni comando, per authenticated, con l'espressione esatta; il cancello è acceso", async () => {
@@ -323,7 +325,7 @@ run("O3 (6): le 4 RPC ammesse funzionano con il token OAuth e isolano gli accoun
   assert.equal(lg.d.ok, true, JSON.stringify(lg.d));
   const tutto = JSON.stringify(lg.d).toLowerCase();
   for (const veleno of ["segret", "token", "share_token", "pdfheader", "contatt", "thumbnail", "miniatura"]) assert.ok(!tutto.includes(veleno), "non deve uscire: " + veleno);
-  assert.deepEqual(Object.keys(lg.d).sort(), ["aggiornato_il", "attiva", "bloccato", "id", "ok", "scene", "titolo"]);
+  assert.deepEqual(Object.keys(lg.d).sort(), ["aggiornato_il", "attiva", "bloccato", "id", "ok", "scene", "titolo", "versione_palco"]);
   assert.equal(lg.d.scene[0].elementi[0].tipo, "vlnpost");
   // B non legge il progetto di A (e un id inesistente risponde allo stesso modo)
   for (const id of [cr.d.id, "00000000-0000-4000-8000-000000000000"]) assert.deepEqual((await R(tb, "mcp_utente_leggi", { p_id: id })).d, { ok: false, errore: "non_trovato" });
@@ -521,8 +523,8 @@ run("O3 (9): una richiesta con un altro schema (Content-Profile / Accept-Profile
 test("O3 (10): la funzione `mcp` parla con il database, per il token utente, SOLO con le 4 RPC ammesse (nessuna tabella), e usa tutte e 4 i nomi esatti", () => {
   const oauthTs = lib("supabase/functions/_shared/mcp-oauth.ts"), indexTs = lib("supabase/functions/mcp/index.ts"), serverTs = lib("supabase/functions/_shared/mcp-server.ts");
   const nomi = (t) => [...t.matchAll(/\.rpc\(\s*["'`]([A-Za-z0-9_]+)["'`]/g)].map((m) => m[1]);
-  // `mcp_utente_dati_render` (L2b) e `mcp_utente_render_conta` (L2d) le chiama il Worker mcp.stageplot.it (Browser Rendering), non la funzione `mcp`: non stanno in mcp-oauth.ts
-  const ammessiNomi = AMMESSI.map((v) => v.split("/rpc/")[1]).filter((n) => n !== "mcp_utente_dati_render" && n !== "mcp_utente_render_conta");
+  // `mcp_utente_dati_render` (L2b) e `mcp_utente_render_conta` (L2d) e `mcp_utente_render_rendi` (C2) le chiama il Worker mcp.stageplot.it (Browser Rendering), non la funzione `mcp`: non stanno in mcp-oauth.ts
+  const ammessiNomi = AMMESSI.map((v) => v.split("/rpc/")[1]).filter((n) => n !== "mcp_utente_dati_render" && n !== "mcp_utente_render_conta" && n !== "mcp_utente_render_rendi");   // N8-2: le due RPC degli spazi (0125) ora le chiama mcp-oauth.ts, quindi sono nell'elenco
   const inOauth = nomi(oauthTs);
   assert.deepEqual([...new Set(inOauth)].sort(), ammessiNomi.slice().sort(), "mcp-oauth.ts chiama esattamente le 4 RPC ammesse: " + inOauth.join(","));
   // le RPC con la chiave (anon) stanno in index.ts e passano dal client `db`, mai dal client dell'utente

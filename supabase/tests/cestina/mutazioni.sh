@@ -1,5 +1,5 @@
 #!/bin/sh
-# Mutazioni del banco SQL di Q7: ognuna rompe UNA regola nella 0123 e il banco deve diventare ROSSO.
+# Mutazioni del banco SQL di Q7: ognuna rompe UNA regola nella 0143 e il banco deve diventare ROSSO.
 # Uso: sh supabase/tests/cestina/mutazioni.sh   (serve Docker; circa 10 secondi a mutazione)
 cd "$(dirname "$0")"
 REAL="$(cd ../../migrations && pwd)"
@@ -7,7 +7,7 @@ T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 RESULT=0
 muta() {  # nome, testo da cambiare, testo nuovo
   rm -rf "$T/m"; mkdir "$T/m"; cp "$REAL"/*.sql "$T/m/"
-  python3 - "$T/m/0123_mcp_cestina_progetto.sql" "$2" "$3" <<'PY'
+  python3 - "$T/m/0143_mcp_cestina_progetto.sql" "$2" "$3" <<'PY'
 import sys
 p, a, b = sys.argv[1:4]
 s = open(p, encoding="utf8").read()

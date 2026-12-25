@@ -101,7 +101,9 @@
       '<div class="gst-azioni gst-azioni-scheda"><button type="button" class="btn primario" data-az="pdf">Lista per l\'ingresso (PDF)</button>' +
         '<select id="gst-ordine" aria-label="Come ordinare la lista"><option value="entrambe">per cognome e per fila</option><option value="cognome">solo per cognome</option><option value="fila">solo per fila</option></select>' +
         '<button type="button" class="btn" data-az="csv">Elenco (CSV)</button><button type="button" class="btn" data-az="aggiorna">Aggiorna</button>' +
-        '<button type="button" class="btn" data-az="modifica">Modifica</button></div>' +
+        '<button type="button" class="btn" data-az="modifica">Modifica</button>' +
+        '<button type="button" class="btn" data-az="ingresso" data-id="' + esc(ev.id) + '" title="Spunta chi arriva, dal telefono">Ingresso</button>' +
+        '<button type="button" class="btn" data-az="duplica" title="Un altro spettacolo uguale in un altro giorno: sala, testi, locandina e posti tenuti da parte">Duplica</button></div>' +
       '<div class="mappa gst-mappa" id="gst-pianta">' + BGL.svgPianta(ev.pianta, { occupati: Object.keys(occ), riservati: ev.riservati || [], scelti: [], attiva: false }) + "</div>" +
       legenda() + '<p class="gst-aiuto gst-tocca">Tocca un posto prenotato o tenuto da parte per vedere di chi è.</p>' +
       '<h2 class="gst-sez">Prenotazioni <span class="gst-aiuto">(' + (c.prenotazioni_attive || 0) + " attive)</span></h2>" +
@@ -157,6 +159,8 @@
   A.azione("pubblica", function (el) { salva({ pubblicato: true, stato: "aperta" }, "Prenotazioni aperte", el); });
   A.azione("aggiorna", function () { fresco().then(function (r) { if (r) A.avviso("Aggiornato"); }); });
   A.azione("modifica", function () { A.vai("modifica", { id: S.id }); });
+  /* «Duplica» (25/12/2026): lo stesso modulo di «Nuovo spettacolo», già compilato da questo (gst-modulo, copiaSpettacolo) */
+  A.azione("duplica", function () { A.vai("nuovo", { da: S.id }); });
   A.azione("pdf", function () {
     var ord = (document.getElementById("gst-ordine") || {}).value || "entrambe";
     fresco().then(function (r) {

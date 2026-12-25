@@ -1,0 +1,85 @@
+{
+  "sezioni": [
+    {
+      "chiave": "info",
+      "nome": "Info evento",
+      "accettaNote": true,
+      "en": "Info evento"
+    },
+    {
+      "chiave": "convocazioni",
+      "nome": "Convocazioni e orari",
+      "colonne": [
+        "Ora",
+        "Cosa",
+        "Chi",
+        "Dove",
+        "Nota"
+      ],
+      "accettaNote": false,
+      "en": "Convocazioni e orari, a table"
+    },
+    {
+      "chiave": "organico",
+      "nome": "Organico",
+      "colonne": [
+        "Ruolo",
+        "Nome",
+        "Note"
+      ],
+      "accettaNote": false,
+      "en": "Organico, a table {colonne}",
+      "enSenzaSpazi": "Organico: who plays what, a table {colonne}"
+    },
+    {
+      "chiave": "logistica",
+      "nome": "Logistica",
+      "accettaNote": true
+    },
+    {
+      "chiave": "pasti",
+      "nome": "Pasti",
+      "accettaNote": true
+    },
+    {
+      "chiave": "scaletta",
+      "nome": "Scaletta",
+      "colonne": [
+        "N°",
+        "Titolo",
+        "Chi canta",
+        "Note"
+      ],
+      "accettaNote": false,
+      "en": "a table"
+    },
+    {
+      "chiave": "mixerini",
+      "nome": "Mixerini personal",
+      "nomeApp": "Mixerini",
+      "colonne": [
+        "Musicista",
+        "Canali",
+        "Nomi"
+      ],
+      "accettaNote": false,
+      "en": "Mixerini personal, a table"
+    },
+    {
+      "chiave": "note",
+      "nome": "Note",
+      "accettaNote": true
+    },
+    {
+      "chiave": "post_concerto",
+      "nome": "Post-concerto",
+      "accettaNote": true,
+      "en": "Post-concerto"
+    }
+  ],
+  "maschera": {
+    "forma": "•{3} \\d{4}",
+    "togli": "[,;]?\\s*(?:(?:tel|telefono|cell|cellulare)\\.?\\s*)?•{3}\\s*\\d{4}",
+    "flag": "gi"
+  }
+}

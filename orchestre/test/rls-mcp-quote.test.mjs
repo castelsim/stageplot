@@ -30,7 +30,7 @@ const giorno = "(now() at time zone 'UTC')::date";
 const n = (chiave) => sql(`select coalesce((select n from public.mcp_render_nuovi where giorno = ${giorno} and chiave = '${chiave}'), 0);`);
 
 run("0114: valori di serie 32 / 10 / 30; impostazioni e contatori non si leggono né si scrivono dall'API (anon, sessione, token OAuth)", async () => {
-  assert.deepEqual(await sql(`select json_object_agg(chiave, valore) from public.mcp_impostazioni;`), { render_tetto_globale: 32, render_tetto_account: 10, render_riserva: 30, render_tetto_vivo: 10 });
+  assert.deepEqual(await sql(`select json_object_agg(chiave, valore) from public.mcp_impostazioni;`), { render_tetto_globale: 32, render_tetto_account: 10, render_riserva: 30, render_tetto_vivo: 10, render_tetto_vivo_account: 3, render_tetto_vivo_nuovi: 4, render_tetto_nuovi: 16, spazi: 0, palco_storico: 1, feedback_snapshot_giorni: 0 });   // palco_storico: acceso dalla 0142 (25/12); spazi (0125): interruttore degli spazi dedicati, spento di serie
   const a = await account("qt-tab", s), tok = await tokenViva(a.uid);
   for (const t of [a.tok, tok, env.ANON_KEY]) for (const tab of ["mcp_impostazioni", "mcp_render_nuovi"]) {
     const l = await rest(env, t, tab + "?select=*");
@@ -47,11 +47,11 @@ run("0114: valori di serie 32 / 10 / 30; impostazioni e contatori non si leggono
   }
 });
 
-run("0114: 10 disegni nuovi al giorno per account (token e chiave sommati); l'11° è troppe_richieste, non limite_servizio", async () => {
+run("0114: 10 disegni nuovi al giorno per account (token e chiave sommati); l'11° è limite_disegni (non troppe_richieste né limite_servizio)", async () => {
   await serie();
   const b = await account("qt-acc-b", s), tok = await tokenViva(b.uid);
   for (let i = 0; i < 10; i++) { const r = await conta(tok); assert.equal(r.d.ok, true, "n. " + (i + 1)); assert.equal(r.d.riserva, false, "fuori riserva"); }
-  assert.equal((await conta(tok)).d.errore, "troppe_richieste");
+  assert.equal((await conta(tok)).d.errore, "limite_disegni");
   assert.equal(await n("u:" + b.uid), 10);
   assert.equal(await n("g"), 10);
   // sessione normale e chiave sbagliata non toccano niente
@@ -80,7 +80,7 @@ run("0114: riserva (account in mcp_abilitati): conta a parte, funziona col globa
   const r1 = await account("qt-r1", s); await abilita(r1.uid); const k = await chiave(r1), t = await tokenViva(r1.uid);
   const x = await account("qt-x", s), y = await account("qt-y", s), tx = await tokenViva(x.uid), ty = await tokenViva(y.uid);
   assert.equal((await conta(tx)).d.ok, true); assert.equal((await conta(ty)).d.ok, true);   // globale 2/2 pieno
-  assert.equal((await conta(tx)).d.errore, "troppe_richieste");
+  assert.equal((await conta(tx)).d.errore, "limite_disegni");
   const r1t = await conta(t); assert.equal(r1t.d.ok, true, "riserva 1 (token)"); assert.equal(r1t.d.riserva, true, "la risposta dice «riserva»: la valvola a tempo del Worker non la ferma");
   assert.equal((await contaChiave(k)).d.ok, true, "riserva 2 (chiave)");
   assert.equal((await conta(t)).d.ok, true, "riserva 3: oltre il tetto per account di 1");

@@ -51,6 +51,31 @@ run("tetto per ACCOUNT: 4 posti anche cambiando email, e anche in parallelo", as
   assert.equal(tre.filter((r) => errore(r) === "limite_account").length, 1);
 });
 
+run("0123 (audit M2): `gia` del tetto per email solo con l'account E la sua email; anonimi e email altrui no", async () => {
+  const EV2 = (await spettacolo(U.org, PROG, { pubblicato: true, titolo: "Senza oracolo" })).d; /* uno spettacolo tutto suo: i posti degli altri test restano liberi */
+  const em = "tre." + S + "@example.invalid";
+  assert.equal((await prenotaCon(EV2.slug, ["Platea|C|1", "Platea|C|2", "Platea|C|3"], null, em)).d.ok, true);
+  /* anonimo con l'email di un altro: nessun numero */
+  const anon = await prenotaCon(EV2.slug, ["Platea|D|1", "Platea|D|2"], null, em);
+  assert.equal(errore(anon), "limite_email");
+  assert.deepEqual(anon.d, { ok: false, errore: "limite_email", max: 4 }, "solo il tetto: " + JSON.stringify(anon.d));
+  /* con l'account ma con l'email di un altro: come l'anonimo */
+  const altrui = await account("spia", S);
+  const spia = await prenotaCon(EV2.slug, ["Platea|D|1", "Platea|D|2"], altrui.uid, em);
+  assert.deepEqual(spia.d, { ok: false, errore: "limite_email", max: 4 }, JSON.stringify(spia.d));
+  /* posti GIÀ OCCUPATI (pubblici) chiesti con l'email della vittima: stessa risposta per k=1 e k=2, il tetto non fa da oracolo */
+  const k1 = await prenotaCon(EV2.slug, ["Platea|C|1"], null, em);
+  const k2 = await prenotaCon(EV2.slug, ["Platea|C|1", "Platea|C|2"], null, em);
+  assert.deepEqual([errore(k1), errore(k2)], ["posto_preso", "posto_preso"], JSON.stringify([k1.d, k2.d]));
+  assert.deepEqual([k1.d.presi, k2.d.presi], [["Platea|C|1"], ["Platea|C|1", "Platea|C|2"]], "dice solo quali posti sono occupati, dato già pubblico");
+  /* con l'account e la SUA email: il numero resta (anche scritta con maiuscole e +etichetta) */
+  const mia = await account("padrona", S);
+  assert.equal((await prenotaCon(EV2.slug, ["Platea|A|1", "Platea|A|2", "Platea|A|3"], null, mia.email)).d.ok, true);
+  const io = await prenotaCon(EV2.slug, ["Platea|B|1", "Platea|B|2"], mia.uid, mia.email.toUpperCase());
+  assert.equal(errore(io), "limite_email");
+  assert.deepEqual([io.d.gia, io.d.max], [3, 4], JSON.stringify(io.d));
+});
+
 run("le bozze non si prenotano nemmeno dal servizio", async () => {
   assert.equal(errore(await prenotaCon(BOZZA.slug, ["Platea|A|1"], U.maria.uid, U.maria.email)), "evento_inesistente");
 });
@@ -158,7 +183,8 @@ run("D9 (revisione T23): ogni tabella che punta a un account è guardata da bgl_
   const def = await psql(`select pg_get_functiondef('public.bgl_account_solo_biglietteria(uuid)'::regprocedure);`);
   assert.equal(fk.code + def.code, 0, fk.err + def.err);
   /* le due tabelle della biglietteria stessa: bgl_pubblico è la condizione, le prenotazioni le sistema la preparazione */
-  const fuori = new Set(["bgl_pubblico.user_id", "bgl_prenotazioni.user_id"]);
+  /* stageplot_spazio (0124, tetto di spazio): contatore derivato dai progetti, nessun dato proprio; sparisce a cascata con l'account e non c'è niente da sistemare prima */
+  const fuori = new Set(["bgl_pubblico.user_id", "bgl_prenotazioni.user_id", "stageplot_spazio.user_id"]);
   const mancano = fk.out.trim().split("\n").filter((x) => x && !fuori.has(x)).filter((x) => {
     const [t, col] = x.split(".");
     return !new RegExp("public\\." + t + " where " + col + " = p_uid").test(def.out);

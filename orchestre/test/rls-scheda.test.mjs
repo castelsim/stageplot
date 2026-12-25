@@ -26,7 +26,7 @@ async function chiave(a, flags = {}) {
   return r.d.chiave;
 }
 const scena = (extra = {}) => ({ _v: 5, stage: { w: 1000, d: 800 }, items: [{ id: "i1", type: "vlnpost", x: 100, y: 200 }], inputs: [], outputs: [],
-  titolo: "Concerto di prova", luogo: "Teatro di prova", evDate: "2026-12-27", evTime: "18.30",
+  titolo: "Concerto di prova", luogo: "Teatro di prova", evDate: "2026-03-14", evTime: "18.30",
   orari: { loadIn: "14:00", soundcheck: "16:00", concerto: "18:30 (TBC)" },
   scaletta: [{ tipo: "brano", titolo: "Primo brano", durata: "3:30", note: "" }, { tipo: "brano", titolo: "Secondo | brano", durata: "4:00" }, { tipo: "bis", titolo: "Bis di prova" }, { tipo: "brano", titolo: "", durata: "" }],
   rider: { camerini: "Due camerini al primo piano", parcheggi: "Parcheggio dietro il teatro" },
@@ -65,7 +65,7 @@ run("primo riempimento: le nove sezioni nascono dalla scena ATTIVA (info, orari,
   assert.equal(r.d.sezioni.length, 9);
   assert.deepEqual(r.d.sezioni.map((x) => x.sezione), ["info", "convocazioni", "organico", "logistica", "pasti", "scaletta", "mixerini", "note", "post_concerto"]);
   assert.equal(r.d.revisione, 1);
-  assert.equal(sez(r, "info").testo, "Evento: Concerto di prova\nData: 27/12/2026\nOra: 18:30\nLuogo: Teatro di prova");
+  assert.equal(sez(r, "info").testo, "Evento: Concerto di prova\nData: 14/03/2026\nOra: 18:30\nLuogo: Teatro di prova");
   assert.equal(sez(r, "convocazioni").testo, "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 14:00 | Load in | | | |\n| 16:00 | Soundcheck | | | |\n| 18:30 (TBC) | Concerto | | | |");
   assert.equal(sez(r, "scaletta").testo, "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n| 1 | Primo brano | | durata 3:30 |\n| 2 | Secondo \\| brano | | durata 4:00 |\n| Bis | Bis di prova | | |");
   assert.match(sez(r, "logistica").testo, /^Camerini: Due camerini al primo piano\nParcheggio: Parcheggio dietro il teatro\nReferente \(Tecnico sala\): Persona di prova, \+39 345 1234567 — int\. 1$/, "con telefoni interi nel database");
@@ -143,7 +143,7 @@ run("ogni funzione dell'app, chiamata con un token OAuth, risponde 403 (dal canc
   const chiaveId = (await rpc(env, A.a.tok, "mcp_chiavi_mie", {})).d.chiavi[0].id;
   const rpcApp = [
     ["scheda_apri", { p_id: id }], ["scheda_leggi", { p_id: id }], ["scheda_aggiorna", { p_id: id, p_sezione: "note", p_testo: "x", p_versione: 1 }], ["scheda_nota", { p_id: id, p_testo: "x" }],
-    ["scheda_cronologia", { p_id: id }], ["scheda_ripristina", { p_id: id, p_revisione: 1 }], ["scheda_cerca", { p_parole: "prova" }],
+    ["scheda_cronologia", { p_id: id }], ["palco_cronologia", { p_id: id }], ["scheda_ripristina", { p_id: id, p_revisione: 1 }], ["scheda_cerca", { p_parole: "prova" }],
     ["mcp_permessi_imposta", { p_client: "client-app403", p_scrittura: true }], ["mcp_permessi_mie", {}], ["mcp_chiave_permessi_imposta", { p_id: chiaveId, p_scrittura: true }], ["mcp_chiave_crea", { p_nome: "x" }],
   ];
   const argsSql = (a) => Object.entries(a).map(([k, v]) => `${k} => ${typeof v === "object" ? `$j$${JSON.stringify(v)}$j$::jsonb` : typeof v === "number" || typeof v === "boolean" ? v : `'${v}'`}`).join(", ");
@@ -255,9 +255,9 @@ run("telefoni: oscurati in lettura, conflitto, ricerca; interi con `con_telefoni
   assert.match((await A.tok("leggi", { p_id: id, p_sezione: "logistica", p_telefoni: true })).d.sezioni[0].testo, /\+39 345 1234567/);
   assert.match((await A.app("leggi", { p_id: id, p_sezione: "logistica" })).d.sezioni[0].testo, /\+39 345 1234567/, "nel pannello dell'app i numeri sono interi");
   // date, orari e numeri brevi non sono telefoni
-  await A.key("aggiorna", { p_id: id, p_sezione: "pasti", p_testo: "Il 27/12/2026 18:30 alle 2026-12-27 pranzo, 14.00-16.30, tel 0423 123456 e +39 333 9876543", p_versione: 1 });
+  await A.key("aggiorna", { p_id: id, p_sezione: "pasti", p_testo: "Il 14/03/2026 18:30 alle 2026-03-14 pranzo, 14.00-16.30, tel 0423 123456 e +39 333 9876543", p_versione: 1 });
   const p = sez(await A.key("leggi", { p_id: id, p_sezione: "pasti" }), "pasti").testo;
-  assert.equal(p, "Il 27/12/2026 18:30 alle 2026-12-27 pranzo, 14.00-16.30, tel ••• 3456 e ••• 6543");
+  assert.equal(p, "Il 14/03/2026 18:30 alle 2026-03-14 pranzo, 14.00-16.30, tel ••• 3456 e ••• 6543");
   // conflitto e ricerca non rivelano i numeri
   const c = (await A.key("aggiorna", { p_id: id, p_sezione: "logistica", p_testo: "x", p_versione: 99 })).d;
   assert.equal(c.errore, "versione_cambiata");
@@ -281,7 +281,7 @@ run("note: data e ora di Roma, in coda, solo nelle sezioni a testo libero (in ta
   const romaOra = await sql(`select to_json(to_char(now() at time zone 'Europe/Rome', 'DD/MM/YYYY HH24:MI'));`);
   assert.ok(n.aggiunta_il === romaOra || n.aggiunta_il.slice(0, 11) === romaOra.slice(0, 11), "ora di Roma: " + n.aggiunta_il + " vs " + romaOra);
   assert.equal((await A.key("nota", { p_id: id, p_testo: "seconda", p_sezione: "Post-concerto" })).d.sezione, "post_concerto");
-  assert.equal(sez(await A.app("leggi", { p_id: id, p_sezione: "note" }), "note").testo, `- ${n.aggiunta_il} — primo\n  su due righe`);
+  assert.equal(sez(await A.app("leggi", { p_id: id, p_sezione: "note" }), "note").testo, `- ${n.aggiunta_il} — primo\n  › su due righe`);
   for (const t of ["scaletta", "Convocazioni e orari", "mixerini", "Organico"]) assert.equal((await A.app("nota", { p_id: id, p_testo: "x", p_sezione: t })).d.errore, "sezione_a_tabella", t);
   assert.equal((await A.app("nota", { p_id: id, p_testo: "   " })).d.errore, "forma_non_valida");
   assert.equal((await A.app("nota", { p_id: id, p_testo: "x".repeat(2001) })).d.errore, "forma_non_valida");
@@ -397,25 +397,30 @@ run("progetto bloccato: la scheda resta scrivibile (il blocco protegge il disegn
 run("ricerca: per parole (tutte nella stessa sezione), solo i propri progetti non nel Cestino, caratteri speciali presi alla lettera, ordine per data dell'evento", async () => {
   const A = await conTutto("cerca"), B = await conTutto("cerca-b");
   const mk = (data, titolo) => progetto(A.a.uid, titolo, { _doc: 1, variants: [{ id: "V1", name: "S", state: scena({ evDate: data, titolo: "Serata " + titolo }) }] });
-  const [i1, i2, i3] = [await mk("2026-12-27", "Falze"), await mk("2025-05-10", "Vecchio"), await mk("2027-02-01", "Futuro")];
-  await B.app("apri", { p_id: await progetto(B.a.uid, "Altro", { _doc: 1, variants: [{ id: "V1", name: "S", state: scena({ titolo: "Serata Falze di B" }) }] }) });
+  const [i1, i2, i3] = [await mk("2026-03-14", "Borgoalto"), await mk("2025-05-10", "Vecchio"), await mk("2027-02-01", "Futuro")];
+  await B.app("apri", { p_id: await progetto(B.a.uid, "Altro", { _doc: 1, variants: [{ id: "V1", name: "S", state: scena({ titolo: "Serata Borgoalto di B" }) }] }) });
   for (const i of [i1, i2, i3]) await A.app("apri", { p_id: i });
   await A.key("aggiorna", { p_id: i2, p_sezione: "post_concerto", p_testo: "Il 100% del pubblico_vero ha applaudito", p_versione: 1 });
   const r = (await A.key("cerca", { p_parole: "serata" })).d.risultati.filter((x) => x.sezione === "info");
   assert.deepEqual(r.map((x) => x.id), [i3, i1, i2], "dal più recente");
-  assert.deepEqual(r.map((x) => x.data), ["01/02/2027", "27/12/2026", "10/05/2025"]);
+  assert.deepEqual(r.map((x) => x.data), ["01/02/2027", "14/03/2026", "10/05/2025"]);
   assert.ok(r.every((x) => x.estratto.length > 0 && !x.estratto.includes("\n")));
   assert.equal((await A.key("cerca", { p_parole: "100%" })).d.risultati.length, 1, "il % non è un jolly");
   assert.equal((await A.key("cerca", { p_parole: "pubblico_vero" })).d.risultati.length, 1);
   assert.equal((await A.key("cerca", { p_parole: "pubblico_xxxx" })).d.risultati.length, 0, "il _ non è un jolly");
   assert.equal((await A.key("cerca", { p_parole: "applaudito pubblico" })).d.risultati.length, 1, "più parole = tutte");
-  assert.equal((await A.key("cerca", { p_parole: "applaudito Falze" })).d.risultati.length, 0, "ma nella stessa sezione");
+  // C4 (difetto 8): se nessuna sezione ha tutte le parole il ripiego «almeno una» c'è, ma è DICHIARATO `parziale` (prima: 0 risultati e nessun aiuto)
+  const parz = (await A.key("cerca", { p_parole: "applaudito Borgoalto" })).d;
+  assert.equal(parz.parziale, true, "tutte le parole nella stessa sezione: qui non c'è, il ripiego è dichiarato");
+  assert.ok(parz.risultati.length > 0 && parz.risultati.every((x) => x.id !== undefined));
+  assert.equal((await A.key("cerca", { p_parole: "applaudito pubblico" })).d.parziale, undefined, "con tutte le parole nella stessa sezione niente `parziale`");
+  assert.equal((await A.key("cerca", { p_parole: "uno due tre quattro cinque sei sette" })).d.errore, "forma_non_valida", "oltre 6 parole: errore, non zero risultati");
   assert.equal((await A.key("cerca", { p_parole: "a" })).d.errore, "forma_non_valida");
   assert.equal((await A.key("cerca", { p_parole: "x".repeat(101) })).d.errore, "forma_non_valida");
-  assert.ok(!JSON.stringify((await A.key("cerca", { p_parole: "Falze" })).d).includes("di B"), "mai i progetti di un altro account");
+  assert.ok(!JSON.stringify((await A.key("cerca", { p_parole: "Borgoalto" })).d).includes("di B"), "mai i progetti di un altro account");
   assert.ok((await A.key("cerca", { p_parole: "serata", p_quante: 2 })).d.risultati.length <= 2);
   await psql(`update public.stageplot_projects set deleted_at = now() where id = '${i1}';`);
-  assert.ok(!(await A.key("cerca", { p_parole: "Falze" })).d.risultati.some((x) => x.id === i1));
+  assert.ok(!(await A.key("cerca", { p_parole: "Borgoalto" })).d.risultati.some((x) => x.id === i1));
 });
 
 run("riempimento: un documento strano o senza scene non ferma nessuno e dà una scheda valida; i progetti nel Cestino non si riempiono", async () => {
@@ -487,7 +492,7 @@ run("ricerca (0118): singolare e plurale e accenti si equivalgono (tastiera/tast
   assert.equal((await org1("tastiera chitarra")).length, 1, "tutte nella stessa sezione");
   assert.equal((await org1("batteria")).length, 0, "una parola assente resta assente");
   assert.equal((await org1("tastiera", B.key)).some((x) => x.id === id), false, "mai i progetti di un altro account");
-  assert.equal(await sql(`select to_json(public.sch_radice('Falzè') = public.sch_radice('falze'));`), true, "gli accenti non contano");
+  assert.equal(await sql(`select to_json(public.sch_radice('Borgoaltè') = public.sch_radice('borgoalte'));`), true, "gli accenti non contano");
   // l'estratto di una sezione a testo libero resta una finestra di al massimo 160 caratteri senza a capo
   await A.key("nota", { p_id: id, p_testo: "Pranzo per la tastiera alle 13:00 " + "x".repeat(200), p_sezione: "pasti" });
   const t = (await A.key("cerca", { p_parole: "tastiere" })).d.risultati.find((x) => x.sezione === "pasti");

@@ -1,0 +1,41 @@
+# Il Worker `mcp.stageplot.it` (proxy dei token, disegno, link pubblici), provato a ogni PR che lo tocca (sic_9, 25/12/2026).
+# Solo controlli: nessun deploy dalla CI (il deploy lo fa la regia, comando in workers/mcp-proxy/LEGGIMI.md).
+# 1) npm ci (dipendenze esatte del lockfile)  2) npm test  3) mutazioni: ogni difetto iniettato deve far diventare rosso un test
+# 4) npm audit sulle dipendenze di produzione  5) wrangler deploy --dry-run: la configurazione si compila (non pubblica nulla).
+
+name: Worker mcp-proxy
+
+on:
+  push:
+    branches: [main]
+    paths: ["workers/mcp-proxy/**", "supabase/functions/_shared/scheda-sezioni.json", ".github/workflows/worker-mcp-proxy.yml"]
+  pull_request:
+    paths: ["workers/mcp-proxy/**", "supabase/functions/_shared/scheda-sezioni.json", ".github/workflows/worker-mcp-proxy.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worker-mcp-proxy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: workers/mcp-proxy
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: workers/mcp-proxy/package-lock.json
+      - run: npm ci --no-fund
+      - run: npm test
+      - run: npm run mut:all
+      - run: npm audit --omit=dev
+      - run: npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/wr"

@@ -54,3 +54,34 @@ test("la pianta nel modulo: sul telefono i posti restano toccabili (si scorre de
   assert.deepEqual(MOD.inizioMappa(pianta, 0.5, 300, 400), { l: Math.round(205 - 150), t: Math.round(500 - 40) });
   assert.deepEqual(MOD.inizioMappa({ posti: [] }, 0.5, 300, 400), { l: 0, t: 0 });
 });
+
+test("Duplica: sala, variante, testi, ora, locandina e tenuti da parte; il giorno resta da scegliere, niente prenotazioni", () => {
+  const ev = { id: "E1", project_id: "P1", variante: "V2", titolo: "Concerto di prova", luogo: "Sala di prova", inizio: "2027-03-02T20:30:00.000Z",
+    chiusura: "2027-03-02T18:00:00.000Z", descrizione: "Due righe\ndi descrizione", note: "Porte alle 20", locandina_path: "u/f.webp",
+    riservati: ["Platea|A|1", "Platea|A|2"], riservati_per: { "Platea|A|1": "Regia" }, slug_breve: "concerto-2-marzo",
+    prenotazioni: [{ id: "X" }], stato: "chiusa", pubblicato: true };
+  const c = MOD.copiaSpettacolo(ev, "21:30");
+  assert.equal(c.progetto, "P1"); assert.equal(c.variante, "V2"); assert.equal(c.locandina, "u/f.webp");
+  assert.deepEqual(c.riservati, ["Platea|A|1", "Platea|A|2"]); assert.deepEqual(c.per, { "Platea|A|1": "Regia" });
+  assert.equal(c.c.titolo, "Concerto di prova"); assert.equal(c.c.luogo, "Sala di prova"); assert.equal(c.c.ora, "21:30");
+  assert.equal(c.c.descrizione, "Due righe\ndi descrizione"); assert.equal(c.c.note, "Porte alle 20");
+  assert.equal(c.c.data, "", "il giorno si sceglie: due spettacoli uguali lo stesso giorno sarebbero un errore facile");
+  assert.equal(c.c.slug_breve, "", "l'indirizzo lo propone il server dal giorno nuovo");
+  assert.equal(c.c.chiusuraAllInizio, true, "un anticipo di chiusura senza la sua data non si capirebbe");
+  assert.ok(!("prenotazioni" in c) && !("stato" in c) && !("pubblicato" in c) && !("id" in c), "mai prenotazioni, stato o id della copia");
+  c.riservati.push("Platea|B|1"); c.per["Platea|A|2"] = "x";
+  assert.deepEqual(ev.riservati, ["Platea|A|1", "Platea|A|2"], "la copia non tocca lo spettacolo di partenza");
+  assert.deepEqual(ev.riservati_per, { "Platea|A|1": "Regia" });
+  assert.equal(MOD.copiaSpettacolo({ titolo: "T" }).c.ora, "21:00");
+  assert.equal(MOD.copiaSpettacolo({ titolo: "T" }).progetto, null, "sala cancellata: si sceglie di nuovo");
+  assert.equal(MOD.copiaSpettacolo(null), null);
+});
+
+test("Duplica: pulsante nella scheda, modulo «nuovo» con ?da=, la locandina condivisa parte solo per lo spettacolo nuovo", () => {
+  const sch = readFileSync(join(root, "biglietteria/gestione/gst-scheda.js"), "utf8");
+  const mod = readFileSync(join(root, "biglietteria/gestione/gst-modulo.js"), "utf8");
+  assert.match(sch, /data-az="duplica"/);
+  assert.match(sch, /A\.azione\("duplica", function \(\) \{ A\.vai\("nuovo", \{ da: S\.id \}\); \}\)/);
+  assert.match(mod, /apri\(null, q\.get\("p"\), q\.get\("da"\)\)/);
+  assert.match(mod, /if \(!M\.id && M\.locandina && !M\.tolta && !M\.nuova\) R\.dati\.locandina_path = M\.locandina;/);
+});

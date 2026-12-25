@@ -17,7 +17,7 @@ async function sql(q) {
 }
 
 /* (0121: + `mcp_prossimi_eventi`, con la chiave, come le altre dell'agente)
-   le 25 RPC pubbliche (biglietteria, inventario /i/, programma di sala, richiesta/candidatura Orchestre, server MCP): le sole
+   le 26 RPC pubbliche (biglietteria, inventario /i/, programma di sala, richiesta/candidatura Orchestre, server MCP): le sole
    funzioni non-trigger che `anon` può eseguire. Una nuova RPC pubblica va aggiunta qui di proposito, mai per caso.
    `mcp_crea_progetto` (0101, 21/12/2026): la chiama la Edge Function `mcp` con la sola chiave pubblica del sito, per non avere la
    service role. Non fidata di nessun parametro: la chiave `spk_…` è riconosciuta dalla sua impronta, il proprietario del progetto è
@@ -25,14 +25,14 @@ async function sql(q) {
    `mcp_elenco` e `mcp_leggi` (0102, lotto 2): stesso motivo e stesse regole (chiave riconosciuta dall'impronta, revocata o scaduta = rifiutata,
    frequenza contata); leggono solo i progetti vivi del proprietario della chiave e non fanno mai uscire share_token, contatti, note, planimetria.    `mcp_dati_render` (0113, L2b): la chiama il Worker mcp.stageplot.it con la chiave `spk_…` per disegnare una scena: stesse regole (chiave riconosciuta dall'impronta, frequenza e tetto 20/h·100/g); restituisce la scena e la planimetria SOLO al Worker, mai share_token né account. Prova: `rls-mcp-render.test.mjs`.
    `mcp_render_conta` (0114, L2d): la chiama lo stesso Worker, a cache mancata e prima di aprire Chromium, per contare il disegno NUOVO nelle quote giornaliere (globale, per account, riserva); stesse regole d'ingresso (chiave riconosciuta dall'impronta, solo account abilitati); non restituisce dati, solo ok o il tipo di limite. Prova: `rls-mcp-quote.test.mjs`.    `mcp_link_vivo` (0115, L2e): la chiave personale crea, legge, revoca e rigenera i link vivi (stessa porta d'ingresso di mcp_leggi); `mcp_link_vivo_stato`, `_dati`, `_conta` le chiama SOLO il Worker mcp.stageplot.it con un segreto proprio (impronta in `mcp_segreti`): senza il segreto, qualunque sia il codice, rispondono `non_disponibile`; non danno mai contatti, orari, scaletta né share_token. Prova: `rls-mcp-link-vivo.test.mjs`. */
-/* `mcp_cestina_progetto` (0123, Q7): la chiave personale sposta nel Cestino (mai elimina) un progetto SOLO se lo ha creato il connettore (colonna `creato_da_mcp`, scritta soltanto da
+/* `mcp_cestina_progetto` (0143, Q7): la chiave personale sposta nel Cestino (mai elimina) un progetto SOLO se lo ha creato il connettore (colonna `creato_da_mcp`, scritta soltanto da
    `mcp_crea_per` e protetta da un trigger: non la cambia né l'editor né l'API), nelle ultime 24 ore e mai toccato dall'editor (`updated_at = created_at`); chiave riconosciuta dall'impronta,
    proprietario = quello della chiave, un id altrui o inesistente risponde `non_trovato`. Prova: `rls-mcp-cestina.test.mjs`. */
 /* `mcp_scheda_*` (0116, scheda evento): le sei funzioni con la chiave `spk_…` (leggi, aggiorna, nota, cronologia, ripristina, cerca): la chiave è riconosciuta dall'impronta,
    il proprietario è quello della chiave, i permessi di scrittura/note sono della chiave. Prova: `rls-scheda.test.mjs`. */
 const RPC_PUBBLICHE = [
   "bgl_disdici", "bgl_evento_pubblico", "bgl_mia_prenotazione", "bgl_organizzatore_pubblico", "bgl_spettacolo_pubblico",
-  "inv_articolo_pubblico", "inv_elenco_pubblico", "mcp_cestina_progetto", "mcp_crea_progetto", "mcp_dati_render", "mcp_elenco", "mcp_leggi", "mcp_link_vivo", "mcp_link_vivo_conta", "mcp_link_vivo_dati", "mcp_link_vivo_stato", "mcp_prossimi_eventi", "mcp_render_conta", "mcp_scheda_aggiorna", "mcp_scheda_cerca", "mcp_scheda_cronologia", "mcp_scheda_leggi", "mcp_scheda_nota", "mcp_scheda_ripristina", "orc_service_org_public", "prg_programma_pubblico",
+  "inv_articolo_pubblico", "inv_elenco_pubblico", "mcp_cestina_progetto", "mcp_controlla_evento", "mcp_crea_progetto", "mcp_dati_render", "mcp_elenco", "mcp_leggi", "mcp_link_vivo", "mcp_link_vivo_conta", "mcp_link_vivo_dati", "mcp_link_vivo_rilascia", "mcp_link_vivo_stato", "mcp_palco_cronologia", "mcp_prossimi_eventi", "mcp_render_conta", "mcp_render_rendi", "mcp_scheda_aggiorna", "mcp_scheda_cerca", "mcp_scheda_cronologia", "mcp_scheda_leggi", "mcp_scheda_nota", "mcp_scheda_ripristina", "mcp_spazio_leggi", "mcp_spazio_modifica", "orc_service_org_public", "prg_programma_pubblico",
 ];
 
 /* ───────────────────────────────────────────────────────────── catalogo: i permessi veri, letti dal database */
@@ -61,7 +61,7 @@ run("0095: una tabella creata ORA da migrazione non parte con i permessi di anon
   assert.equal(j.anon, false, "anon non deve avere permessi sulla tabella nuova");
 });
 
-run("0095: anon esegue solo le 25 RPC pubbliche (nessuna altra funzione non-trigger)", async () => {
+run("0095: anon esegue solo le 26 RPC pubbliche (nessuna altra funzione non-trigger)", async () => {
   const r = await sql(`select coalesce(json_agg(p.proname order by p.proname), '[]'::json) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     join pg_type t on t.oid = p.prorettype
     where n.nspname = 'public' and p.prokind = 'f' and t.typname not in ('trigger', 'event_trigger') and has_function_privilege('anon', p.oid, 'execute')

@@ -24,6 +24,7 @@ const esiste = async (path) => { const r = await psql(`select count(*) from stor
 
 run("0103: la sessione normale carica, legge, elenca, sostituisce e cancella i propri file come prima (è la baseline che il token OAuth non ha)", async () => {
   const a = await account("oas-a", s);
+  await psql(`insert into public.orc_musician_profiles (user_id) values (\'${a.uid}\') on conflict do nothing;`);   // sic_11: senza profilo musicista l\'upload in orc-files è negato
   const p = `profiles/${a.uid}/base-${s}.pdf`;
   assert.equal((await carica(a.tok, "orc-files", p)).status, 200, "upload con la sessione di login");
   assert.equal((await leggi(a.tok, "orc-files", p)).status, 200);
@@ -41,6 +42,7 @@ run("0103: la sessione normale carica, legge, elenca, sostituisce e cancella i p
 
 run("0103: lo STESSO utente con un token OAuth (client_id) non carica, non legge, non elenca, non sostituisce, non cancella", async () => {
   const a = await account("oas-b", s);
+  await psql(`insert into public.orc_musician_profiles (user_id) values (\'${a.uid}\') on conflict do nothing;`);   // sic_11: senza profilo musicista l\'upload in orc-files è negato
   const p = `profiles/${a.uid}/mio-${s}.pdf`;
   assert.equal((await carica(a.tok, "orc-files", p)).status, 200);
   const oauth = firma(a.uid, { client_id: "client-finto-claude" });
@@ -69,6 +71,7 @@ run("0103: lo STESSO utente con un token OAuth (client_id) non carica, non legge
 
 run("0103: client_id vuoto (stringa) conta come token OAuth: la policy guarda `->> 'client_id' is null`, quindi vale per ogni valore non nullo; vale per ogni bucket", async () => {
   const a = await account("oas-c", s);
+  await psql(`insert into public.orc_musician_profiles (user_id) values (\'${a.uid}\') on conflict do nothing;`);   // sic_11: senza profilo musicista l\'upload in orc-files è negato
   const p = `profiles/${a.uid}/v-${s}.pdf`;
   assert.equal((await carica(a.tok, "orc-files", p)).status, 200);
   const vuoto = firma(a.uid, { client_id: "" });

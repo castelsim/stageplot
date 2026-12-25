@@ -111,8 +111,6 @@ function cabOltreTxt(mc){ var u=docUnita(); return u==="ft" ? (mc ? "oltre 300 f
 /* la chiave del taglio per contare i cavi «per taglio» nell'unità del documento */
 function cabCutKey(l, mc){ return docUnita()==="ft" ? cabCutFt(l.lenM, mc) : l.cut; }
 function cabTaglioUnita(){ return docUnita()==="ft" ? " ft" : " m"; }
-/* barra di scala in piedi: 1, 2, 5, 10, 20, 50 ft (la più lunga che sta sotto i 60 mm di carta) */
-function niceBarFeet(N){ var c=[1,2,5,10,20,50,100], best=c[0]; c.forEach(function(f){ if(f*CM_PER_FT*10/N<=60) best=f; }); return best; }
 /* Pedane in piedi (lotto 7 di analisi/2026-11-16_CATALOGO_PRO): moduli da tour, misure esatte. */
 var PEDANA_MISURE_RAPIDE_FT=[{t:"8'×4'", w:8*CM_PER_FT, d:4*CM_PER_FT},{t:"8'×8'", w:8*CM_PER_FT, d:8*CM_PER_FT},{t:"4'×4'", w:4*CM_PER_FT, d:4*CM_PER_FT},{t:"8'×2'", w:8*CM_PER_FT, d:2*CM_PER_FT}];
 /* Aggancio in piedi (19/11/2026): 6", 1', 2', 3' in centimetri esatti; dal 22/11 anche 1" e 3" (passi fini). Le chiavi sono i valori di DOC_EXTRA.snap. */
@@ -226,6 +224,7 @@ function _docEnStereo(s){
 var _docEnNome=function(x){ var e=docEnEtichetta(x); return e==null ? x : e; };
 var DOC_EN_REGOLE=[[/^Sorgente senza destinazione: (.+) \(ingressi palco esauriti\)(?: — (?:aggiungi una stage box vicino alla regia e marcala come «lato mixer», poi collegali lì a mano\.|collegali a mano alla stage box del mixer \((\w+)\)\.))?$/,
     function(all, n, b){ return "Source with no destination: "+_docEnNome(n)+" (stage inputs used up)"+(/ — aggiungi/.test(all) ? " — add a stage box near FOH, mark it as “mixer side”, then patch them there by hand." : (b ? " — patch them by hand to the mixer stage box ("+b+")." : "")); }],
+  [/^(\d+) (poltrona|poltrone)$/, function(all, n){ return n+(+n===1 ? " armchair" : " armchairs"); }],
   [/^evento (.+)$/, "show $1"], [/^(\d+) da (\d.*)$/, "$1 at $2"], [/^(\d+) pedana (\d[^·:()]*)$/, "$1 riser $2"], [/^(\d+) pedane (\d.*)$/, "$1 risers $2"], [/^pedana (\d.*)$/, "riser $1"],
   /* pedana ad arco (20/11/2026): corda × freccia (+ spessore della fascia), mai la misura di un rettangolo */
   [/^(\d+)× pedana (\d[^·:()]*)$/, "$1× riser $2"],   /* una pedana rettangolare accanto a un arco: il rider non ha più l'intera frase a dizionario */
@@ -262,6 +261,12 @@ function _docEnTradBase(s){
   /* frase per frase (i paragrafi del rider e della corrente si compongono di frasi fisse) */
   var frasi=core.replace(/([.!?])\s+(?=[A-ZÀ-Ý«“(•])/g, "$1\u0001").split("\u0001");   /* niente lookbehind: i Safari vecchi non lo leggono e salterebbe tutto app.js */
   if(frasi.length>1){ var cf=false, tf=frasi.map(function(x){ var y=_docEnTrad(x); if(y!==x) cf=true; return y; }); if(cf) return lead+tf.join(" ")+trail; }
+  /* voci separate da « · » (cartiglio: «1 pedana 2×1 h40 · moduli 2×1: 1»): ogni voce intera prima dello spezzettamento fine, che dividerebbe «moduli 2×1: 1» sui due punti */
+  if(core.indexOf(" · ")>0){
+    var vv=core.split(/(\s+·\s+)/), cv=false;
+    vv=vv.map(function(x, i){ if(i%2===1) return x; var y=_docEnTrad(x); if(y!==x) cv=true; return y; });
+    if(cv) return lead+vv.join("")+trail;
+  }
   /* a pezzi */
   var parti=core.split(DOC_SEP); if(parti.length<2) return s;
   var cambiato=false;

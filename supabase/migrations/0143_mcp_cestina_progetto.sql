@@ -1,4 +1,4 @@
--- 0123 (25/12/2026) — Q7: lo strumento MCP `cestina_progetto`. Decisione di Simone del 24/12/2026: «sì, con questi limiti».
+-- 0143 (25/12/2026) — Q7: lo strumento MCP `cestina_progetto`. Decisione di Simone del 24/12/2026: «sì, con questi limiti».
 --
 -- COSA FA
 --  1. Colonna `stageplot_projects.creato_da_mcp boolean not null default false`: il SEGNO DI ORIGINE. Lo mette a `true` SOLO `mcp_crea_per` (l'unico punto da cui il
@@ -75,7 +75,8 @@ begin
      or (case when jsonb_typeof(p_data -> 'variants') = 'array' then jsonb_array_length(p_data -> 'variants') else 0 end) not between 1 and 20 then
     return jsonb_build_object('ok', false, 'errore', 'documento_non_valido');
   end if;
-  -- D4: `_v`, se c'è, è un intero da 1 a 99 (D5)
+  -- D4: `_v`, se c'è, è un intero da 1 a 99 (D5). Senza questo controllo il cast sotto solleva un'eccezione (testo, 5.5, 1e3, numeri enormi)
+  -- e la transazione si annulla con il conto di `mcp_uso`: chi ha la chiave potrebbe aggirare i limiti di frequenza.
   if p_data ? '_v' and (jsonb_typeof(p_data -> '_v') is distinct from 'number' or (p_data ->> '_v') !~ '^[1-9][0-9]?$') then
     return jsonb_build_object('ok', false, 'errore', 'documento_non_valido');
   end if;

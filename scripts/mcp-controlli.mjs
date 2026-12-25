@@ -33,6 +33,10 @@ export function generaTabelleControlli(codiceApp) {
   for (const k of Object.keys(c.TYPES).sort()) {
     const t = c.TYPES[k];
     const e = { cat: t.cat };
+    /* C7 (25/12/2026): nome vero, per la LETTURA dei progetti: `leggi_progetto` dà la chiave vera anche dei tipi che il connettore non può creare (luci, corrente, impianto, quinte…) */
+    if (typeof t.nome === "string" && t.nome) e.nome = t.nome.slice(0, 80);
+    const en = c.DOC_EN_TIPI && c.DOC_EN_TIPI[k] && typeof c.DOC_EN_TIPI[k].nome === "string" ? c.DOC_EN_TIPI[k].nome.trim() : "";
+    if (en) e.nome_en = en.slice(0, 80);
     if (Number.isFinite(t.w) && Number.isFinite(t.d)) { e.w = t.w; e.d = t.d; }
     if (t.z != null) e.z = t.z;
     const mus = k !== "direttore" && k !== "podio" && (c.musLayerItem(k) || (c.VOCE[k] && !["relatore", "moderatore", "attore"].includes(k)));
@@ -55,6 +59,10 @@ export function generaTabelleControlli(codiceApp) {
       const p = c.POSTAZ[k];
       e.post = { s: [...p.s], dbl: [...p.dbl], sep: p.sep, min: c.minSepType(k) };
       if (c.POSTAZ_ART[k]) e.art = 1;
+    }
+    // POSA_PIEDI vale anche per tipi che NON sono postazioni (chitarre, basso, classica, stage piano): `inPiedi` dell'app non guarda POSTAZ. N12: senza questo flag il connettore contava
+    // ancora sedia, sgabello o panca a chi sta in piedi (regola approvata 19/11: «in piedi… nessuna sedia nel conto»; lo sgabello alto in piedi si conta UNA volta, SGAB_ALTO).
+    {
       const pi = c.POSA_PIEDI[k];
       if (pi) e.piedi = { s: [...pi.s], dbl: pi.dbl ? [...pi.dbl] : null, sep: pi.sep ?? null };
     }

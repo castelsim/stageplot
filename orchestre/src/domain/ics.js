@@ -28,7 +28,10 @@ export function buildIcs(g, adesso = new Date()) {
     let e = utc(d.ends_at); if (!e || e <= s) e = utc(new Date(new Date(d.starts_at).getTime() + 3 * 3600e3));
     n++;
     const luogo = [d.venue || g.venue, d.venue ? "" : g.address].filter(Boolean).join(", ");
-    L.push("BEGIN:VEVENT", `UID:orc-${g.id}-${n}-${s}@stageplot.it`, `DTSTAMP:${utc(adesso)}`, `DTSTART:${s}`, `DTEND:${e}`,
+    /* UID stabile = id della data: se lo staff la sposta, il calendario aggiorna l'evento invece di duplicarlo
+       (SEQUENCE sempre crescente). Senza id (dati vecchi) si ricade sul numero d'ordine, mai sull'istante. */
+    const uid = d.id ? String(d.id).replace(/[^\w-]/g, "") : "n" + n;
+    L.push("BEGIN:VEVENT", `UID:orc-${g.id}-${uid}@stageplot.it`, `DTSTAMP:${utc(adesso)}`, `SEQUENCE:${Math.floor(new Date(adesso).getTime() / 1000)}`, `DTSTART:${s}`, `DTEND:${e}`,
       `SUMMARY:${esc([KIND[d.kind] || "", g.title].filter(Boolean).join(" · "))}`);
     if (luogo) L.push(`LOCATION:${esc(luogo)}`);
     const note = [g.role ? "Ruolo: " + g.role : "", g.org || "", d.note || ""].filter(Boolean).join("\n");

@@ -39,7 +39,7 @@ test("la pagina: noindex, niente referrer, CSP, script nell'ordine giusto", () =
   assert.match(h, /<meta name="robots" content="noindex,nofollow">/); assert.match(h, /<meta name="referrer" content="no-referrer">/);
   const csp = (h.match(/Content-Security-Policy" content="([^"]+)"/) || [])[1] || "";
   assert.match(csp, /default-src 'self'/); assert.match(csp, /object-src 'none'/); assert.match(csp, /form-action 'none'/);
-  assert.match(csp, /connect-src https:\/\/vsodplqkuvnsdiikvmjb\.supabase\.co http:\/\/127\.0\.0\.1:54321 http:\/\/localhost:54321;/);
+  assert.match(csp, /connect-src https:\/\/vsodplqkuvnsdiikvmjb\.supabase\.co;/);
   assert.match(h, /window\.self!==window\.top/, "anti-incorniciamento");
   const pos = ['src="/accedi/google/avvio.js"', 'src="../indirizzi.js', 'src="../bgl.js', 'src="../accesso.js', 'src="mie.js'].map((x) => h.indexOf(x));
   assert.ok(pos.every((x, i) => x > 0 && (i === 0 || x > pos[i - 1])), JSON.stringify(pos));

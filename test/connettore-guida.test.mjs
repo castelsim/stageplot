@@ -104,7 +104,7 @@ test("pagine sane: lingua, canonical, hreflang reciproco, CSP senza script, view
   for (const [h, url] of [[it, "https://stageplot.it/guida/connettore/"], [en, "https://stageplot.it/en/guide/connector/"]]) {
     assert.ok(h.includes('<link rel="canonical" href="' + url + '">'));
     assert.ok(h.includes('hreflang="it" href="https://stageplot.it/guida/connettore/"') && h.includes('hreflang="en" href="https://stageplot.it/en/guide/connector/"'));
-    assert.match(h, /script-src 'none'/); assert.doesNotMatch(h, /<script/i);
+    assert.match(h, /script-src 'none'/); assert.doesNotMatch(h, /<script(?![^>]*type="application\/ld\+json")/i, "solo blocchi JSON-LD (dati, non eseguibili)");
     assert.match(h, /<meta name="viewport"/); assert.match(h, /mailto:info@stageplot\.it/);
     assert.match(h, /https:\/\/mcp\.stageplot\.it\//);
   }
@@ -114,7 +114,7 @@ test("niente prezzi, abbonamenti, crediti o «gratis per sempre»; niente dati r
   for (const p of [IT, EN, "privacy/index.html", "termini/index.html"]) {
     const sezione = p.startsWith("privacy") ? leggi(p).split('id="agenti"')[1].split("<h2>11.")[0] : p.startsWith("termini") ? leggi(p).split('id="agenti"')[1].split("<h2>12.")[0] : leggi(p);
     const t = testoVisibile(sezione);
-    assert.doesNotMatch(t, /€|\bEUR\b|\$\s?\d|abbonament|subscription|credit[io]|per sempre|forever|\bprezz|\bprice|upgrade|a pagamento|pay\b|premium|carnet/i, p);
+    assert.doesNotMatch(t, /€|\bEUR\b|\$\s?\d|abbonament|subscription|credit[io]|(gratis|gratuit\w+|free)\s+(per sempre|forever)|\bprezz|\bprice|upgrade|a pagamento|pay\b|premium|carnet/i, p);
     assert.doesNotMatch(sezione, /castellansimone|gmail\.com/i, p + ": il contatto del connettore è info@stageplot.it");
   }
 });
@@ -125,4 +125,39 @@ test("privacy: la sezione agenti dichiara ogni dato restituito dal server e non 
     assert.ok(priv.includes(parola), "privacy § 10 non cita: " + parola);
   assert.ok(priv.includes("data di ultimo aggiornamento, data e ora dell'evento (le ricaviamo dallo stage plot e dalla scheda evento), se il progetto ha la scheda, stato «bloccato»"), "privacy § 10: manca la frase approvata su data e ora dell'evento e su «se il progetto ha la scheda»");
   assert.match(leggi("privacy/index.html"), /<tr><td>Cloudflare<\/td>/);
+});
+
+test("dati strutturati (25/12/2026): Article + BreadcrumbList + FAQPage validi, FAQ = «Problemi comuni» visibili, hreflang x-default e sitemap con alternate", () => {
+  const sm = leggi("sitemap.xml");
+  for (const [p, rel] of [[IT, "guida/connettore/"], [EN, "en/guide/connector/"]]) {
+    const h = leggi(p);
+    const blocchi = [...h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+    assert.equal(blocchi.length, 1, p);
+    const g = blocchi[0]["@graph"];
+    const tipo = (t) => g.find((n) => n["@type"] === t);
+    assert.equal(tipo("Article").mainEntityOfPage, "https://stageplot.it/" + rel);
+    assert.equal(tipo("BreadcrumbList").itemListElement.length, 3);
+    const faq = tipo("FAQPage").mainEntity;
+    assert.equal(faq.length, 6, p + ": 6 problemi comuni");
+    const visibile = testoVisibile(h).replace(/\s+/g, " ");
+    for (const q of faq) {
+      assert.ok(visibile.toLowerCase().includes(q.acceptedAnswer.text.slice(0, 40).toLowerCase()), p + ": risposta non visibile in pagina: " + q.name);
+      assert.match(q.acceptedAnswer.text, /^\p{Lu}/u, p + ": «text» deve iniziare con la maiuscola: " + q.acceptedAnswer.text.slice(0, 30));
+      for (const s of [q.name, q.acceptedAnswer.text]) {
+        assert.equal((s.match(/«/g) || []).length, (s.match(/»/g) || []).length, p + ": caporali spaiate: " + s.slice(0, 40));
+        assert.equal((s.match(/"/g) || []).length % 2, 0, p + ": virgolette spaiate: " + s.slice(0, 40));
+      }
+    }
+    assert.match(h, /hreflang="x-default" href="https:\/\/stageplot\.it\/guida\/connettore\/"/);
+    const blocco = sm.slice(sm.indexOf("<loc>https://stageplot.it/" + rel + "</loc>"));
+    assert.match(blocco.slice(0, blocco.indexOf("</url>")), /hreflang="it"[\s\S]*hreflang="en"[\s\S]*hreflang="x-default"/);
+  }
+});
+
+test("termini §11 (25/12/2026): la frase sul Cestino è quella approvata da Simone, identica, e la data dei termini è 25 dicembre 2026", () => {
+  const FRASE = "Se colleghi un assistente, può spostare nel Cestino solo i progetti creati da lui nelle ultime 24 ore e che non hai modificato nell'editor; dal Cestino li recuperi quando vuoi. L'assistente non può eliminare nulla per sempre.";
+  const t = leggi("termini/index.html");
+  assert.equal(t.split(FRASE).length - 1, 1, "la frase approvata compare una sola volta, parola per parola");
+  assert.ok(t.split('id="agenti"')[1].split("<h2>12.")[0].includes(FRASE), "sta nella sezione 11 (uso tramite assistenti)");
+  assert.match(t, /<p class="updated">Ultimo aggiornamento: 25 dicembre 2026 \(uso tramite assistenti, sezione 11\)<\/p>/);
 });

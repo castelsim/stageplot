@@ -1,5 +1,5 @@
 /* Banco di prova nel browser dell'Esporta DA TELEFONO (lotto M1, 09/12/2026), FUORI dalla CI come gli altri e2e-esporta.
-   Criteri: (1) a 320×568, 375×667, 390×664 e 750×340 «Scarica PDF» e «Scarica immagine» stanno nello schermo senza scorrere, alti ≥ 52 px;
+   Criteri: (1) a 320×568, 375×667, 390×664 e 750×340 «Scarica PDF» e «Scarica immagine» stanno nello schermo senza scorrere, alti 40-44 px (N11_usa_3, 25/12: misure compatte; tocco reale ≥ 44 px, anche con ::before);
    (2) con «Opzioni» chiuse nessun controllo visibile sotto i 44 px; (3) «Opzioni» apre e chiude, e dentro si cambiano formato, nome e contenuto;
    (4) da telefono il PDF di serie e' «Solo palco» (decisione di Simone 09/12), «Palco e scheda tecnica» resta a un tocco;
    (5) sopra 880 px niente cambia: scheda tecnica di serie, nessun tasto «Opzioni», «Altri file» al suo posto; (6) il PDF e' identico a parita' di scelte.
@@ -41,7 +41,7 @@ const misura = (p) => p.evaluate(() => {
   const mod = document.getElementById("pdfModal");
   const piccoli = [...mod.querySelectorAll("button,select,input,summary,a")].filter(vis).filter((e) => { const r = e.getBoundingClientRect(); if (r.width === 0) return false;
     if (e.type === "checkbox") { const l = e.closest("label"); if (l) { const q = l.getBoundingClientRect(); return q.height < 44; } }
-    return r.height < 44 || r.width < 44; }).map((e) => (e.id || e.className || e.tagName) + ":" + Math.round(e.getBoundingClientRect().width) + "x" + Math.round(e.getBoundingClientRect().height));
+    const bf = getComputedStyle(e, '::before'); const extra = (bf.content !== 'none' && bf.position === 'absolute') ? Math.abs(parseFloat(bf.top) || 0) + Math.abs(parseFloat(bf.bottom) || 0) : 0; return r.height + extra < 44 || r.width < 44; })   /* tocco reale = riquadro + ::before invisibile */.map((e) => (e.id || e.className || e.tagName) + ":" + Math.round(e.getBoundingClientRect().width) + "x" + Math.round(e.getBoundingClientRect().height));
   const body = document.querySelector(".pdf-exp-body");
   return { go: R("#pdfGo"), png: R("#pdfPngBtn"), opz: R("#m1OpzBtn"), canc: R("#pdfCancel"), formato: R("#pxFormato"), nome: R("#pdfTitolo"), scelte: R("#pdfScelte"), altri: R("#pdfAltriBtn"), esterni: R("#pdfEsterni"), zip: R("#pdfAltZip"), csv: R("#pdfAltCsv"),
     altPng: R("#pdfAltPng"), sheet: R("#pdfPreview"), iw: innerWidth, ih: innerHeight, piccoli, esp: document.getElementById("m1OpzBtn").getAttribute("aria-expanded"),
@@ -58,7 +58,7 @@ for (const [nome, vista] of [["iphoneSE1", [320, 568, true]], ["iphoneSE", [375,
   let m = await misura(p);
   ok(m.classi.includes("m1") && m.opz, "telefono: la scheda ha il tasto «Opzioni»");
   ok(dentro(m.go, m.iw, m.ih) && dentro(m.png, m.iw, m.ih), "«Scarica PDF» e «Scarica immagine» stanno nello schermo senza scorrere");
-  ok(m.go.h >= 52 && m.png.h >= 52, "alti almeno 52 px (" + Math.round(m.go.h) + " e " + Math.round(m.png.h) + ")");
+  ok(m.go.h >= 39.5 && m.go.h <= 44.5 && m.png.h >= 39.5 && m.png.h <= 44.5, "alti 40-44 px (" + Math.round(m.go.h) + " e " + Math.round(m.png.h) + "), «PNG» su una riga");
   ok(m.solo === "true" && m.scheda === "false", "da telefono il PDF di serie e' «Solo palco»");
   ok(!m.formato && !m.nome && !m.scelte && !m.altri, "chiuse: niente formato, nome, scelte, «Altri file»");
   ok(m.piccoli.length === 0, "nessun controllo visibile sotto i 44 px: " + m.piccoli.join(" "));
@@ -67,7 +67,7 @@ for (const [nome, vista] of [["iphoneSE1", [320, 568, true]], ["iphoneSE", [375,
   await p.tap("#m1OpzBtn"); await p.waitForTimeout(500);
   m = await misura(p);
   ok(m.esp === "true" && m.formato && m.nome && m.scelte, "«Opzioni» apre: formato, nome e contenuto del PDF compaiono");
-  ok(dentro(m.go, m.iw, m.ih) && dentro(m.png, m.iw, m.ih) && m.go.h >= 52, "con le opzioni aperte i due tasti grandi restano in vista");
+  ok(dentro(m.go, m.iw, m.ih) && dentro(m.png, m.iw, m.ih) && m.go.h >= 39.5, "con le opzioni aperte i due tasti grandi restano in vista");
   ok(m.altPng === null && m.esterni && m.zip && m.csv, "dentro: Palco per esterni, Pacchetto e CSV (il PNG e' gia' il tasto grande)");
   ok(m.piccoli.length === 0, "aperte: nessun controllo sotto i 44 px: " + m.piccoli.join(" "));
   ok(m.scroll[0] > m.scroll[1] ? m.bg > 40 : true, "se il corpo scorre c'e' l'ombra di scorrimento (" + m.scroll.join("/") + ")");

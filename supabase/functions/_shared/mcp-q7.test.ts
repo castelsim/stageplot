@@ -1,7 +1,7 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import { type Deps, type EsitoCestina, gestisciMcp } from "./mcp-server.ts";
 
-// Q7 (0123): `cestina_progetto` sul server TS, con il database finto. Le regole vere (24 ore, mai toccato dall'editor, origine, titolare) stanno nella RPC e si provano
+// Q7 (0143): `cestina_progetto` sul server TS, con il database finto. Le regole vere (24 ore, mai toccato dall'editor, origine, titolare) stanno nella RPC e si provano
 // sul Postgres (`orchestre/test/rls-mcp-cestina.test.mjs`); qui: forma dello strumento, messaggi, id, risposte strane, log senza chiave. Dati inventati.
 const CHIAVE = "spk_" + "ab12".repeat(16);
 const ID = "5d0c0000-0000-4000-8000-000000000000";

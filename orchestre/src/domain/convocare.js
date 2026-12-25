@@ -3,9 +3,13 @@
 
 /* Il messaggio da incollare in WhatsApp: saluto, titolo, eventuale testo aggiuntivo dell'evento (la nota dello staff
    scritta alla convocazione), link. Il cognome viene dall'elenco «Cognome Nome»: si usa il primo pezzo come cognome? No:
-   l'elenco ha già «cognome nome», quindi il nome proprio è l'ultima parola. */
-export function messaggioConvocazione({ nomeCompleto = "", titolo = "", url = "", nota = "" } = {}) {
-  const nome = String(nomeCompleto).trim().split(/\s+/).slice(-1)[0] || "";
+   l'elenco ha già «cognome nome», quindi il nome proprio è l'ultima parola. Se la riga del roster ha il nome
+   separato (`nome` = first_name) si usa quello: con più nomi o cognomi composti l'ultima parola sbaglia (#6, 25/12/2026). */
+export function nomeDiBattesimo(nomeCompleto = "", nome = "") {
+  return String(nome || "").trim() || String(nomeCompleto).trim().split(/\s+/).slice(-1)[0] || "";
+}
+export function messaggioConvocazione({ nomeCompleto = "", nome: battesimo = "", titolo = "", url = "", nota = "" } = {}) {
+  const nome = nomeDiBattesimo(nomeCompleto, battesimo);
   const righe = [`Ciao ${nome}`.trim() + `, ecco il link per rispondere alla convocazione «${titolo}»:`];
   const n = String(nota || "").replace(/\s+/g, " ").trim();
   if (n) righe.push(n);
@@ -14,8 +18,8 @@ export function messaggioConvocazione({ nomeCompleto = "", titolo = "", url = ""
 }
 
 /* Promemoria (I7, 16/11): lo stesso messaggio, ma per chi non ha ancora risposto. Mai spedito da sistema: lo staff lo copia o lo apre in WhatsApp. */
-export function messaggioPromemoria({ nomeCompleto = "", titolo = "", url = "", nota = "" } = {}) {
-  const nome = String(nomeCompleto).trim().split(/\s+/).slice(-1)[0] || "";
+export function messaggioPromemoria({ nomeCompleto = "", nome: battesimo = "", titolo = "", url = "", nota = "" } = {}) {
+  const nome = nomeDiBattesimo(nomeCompleto, battesimo);
   const righe = [`Ciao ${nome}`.trim() + `, non ho ancora la tua risposta sulla convocazione «${titolo}». Ti chiedo un attimo per rispondere (basta un tocco):`];
   const n = String(nota || "").replace(/\s+/g, " ").trim();
   if (n) righe.push(n);
@@ -109,6 +113,10 @@ export function strumentiPerFamiglia(instruments) {
 export function parteDaNome(nome) {
   const n = String(nome || "").toLowerCase();
   if (/\bsolist[aei]\b|\bsolo\b/.test(n)) return "solo";
-  if (/\bprim[aeio]\b|\b(i|1)\b|\bprima parte\b/.test(n) && !/\b(ii|iii|2|3)\b/.test(n)) return "principal";
+  /* il numero «I»/«1» conta solo dopo una parola di strumento e a fine nome o prima di una cifra/segno («Violini I»,
+     «Corno 1 (principale)»), mai da solo nel mezzo («Coro i Madrigalisti»); «prima donna» e simili non sono una parte */
+  const numero = /[a-zà-ù]\.?\s+(?:i|1)(?:\s*[°ºª])?\s*(?:$|[(,;:\-–])/.test(n);
+  const prima = /\bprim[aeio]\b(?!\s+(?:donna|ballerin[ao]|attor[ei]|attrice))/.test(n) || /\bprima parte\b/.test(n);
+  if ((prima || numero) && !/\b(ii|iii|2|3)\b/.test(n)) return "principal";
   return "tutti";
 }

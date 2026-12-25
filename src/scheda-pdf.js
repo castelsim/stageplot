@@ -41,10 +41,9 @@ function schParentesiFonte(c){
 function schNotaInterna(c, quadra){
   return schParentesiFonte(c) || /\b(da\s+verificare|da\s+chiarire|dedotto|simone\s+il)\b/i.test(c) || (quadra && /\b(certo|scheda)\b/i.test(c));
 }
-function schQuadraInterna(c){ return schNotaInterna(c, true); }
 function schTogliMaschere(s){
   var n=0;
-  s=String(s==null?"":s).replace(/[,;]?\s*(?:(?:tel|telefono|cell|cellulare)\.?\s*)?•{3}\s*\d{4}/gi, function(){ n++; return ""; });
+  s=String(s==null?"":s).replace(SCHEDA_RE_MASCHERA, function(){ n++; return ""; });
   return {testo:s, tolte:n};
 }
 /* Lettura a parentesi BILANCIATE: se un livello (anche annidato) cita una fonte, via tutto il blocco; altrimenti il blocco resta e si puliscono i livelli dentro.
@@ -113,7 +112,7 @@ function schCella(r, i){ return i>=0 && i<r.length ? r[i] : ""; }
 
 /* ---------- le sezioni ---------- */
 function schSezioni(scheda){
-  var o={}, ok=["info","convocazioni","organico","logistica","pasti","scaletta","mixerini","note","post_concerto"];
+  var o={}, ok=SCHEDA_SEZIONI;
   if(scheda && typeof scheda==="object") ok.forEach(function(k){ if(typeof scheda[k]==="string") o[k]=scheda[k]; });
   return o;
 }
@@ -418,7 +417,7 @@ function schCostruisci(tipo, scheda, ctx){
     var tot=doc.getNumberOfPages();
     doc.setPage(tot);
     schPiedeRetro(doc, ctx.ora.testo, tot);
-    schNumeroFronte(doc, tot);
+    if(!ctx.fronteNumerato) schNumeroFronte(doc, tot);   /* il fronte dell'editor ha già il suo «1 di N» (pdfCredit, totale forzato); qui solo se il fronte arriva senza numero */
   } else schPiede(doc, ctx.ora.testo, 1);
   if(tolte && (tipo==="logistica"||tipo==="cartellina_a3")) avvisi.push("numeri di telefono lasciati fuori ("+tolte+"): chiedili con con_telefoni");
   r.avvisi.forEach(function(a){ avvisi.push(a); });

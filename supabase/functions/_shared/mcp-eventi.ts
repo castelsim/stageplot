@@ -5,16 +5,13 @@
 // (Si guarda l'orologio a muro, non «adesso − 6 ore» assolute: la notte del cambio d'ora il confine resterebbe alle 05:00 o alle 07:00.)
 // Il database NON legge l'orologio: riceve da qui l'inizio e la fine della finestra.
 
-const FORMATO = new Intl.DateTimeFormat("it-IT", {
-  timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-});
+import { romaParti } from "./roma.ts";
 export const ORA_FINE_GIORNO = 6;
 const GIORNI = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
 
 /** l'ora a muro di Roma (anno, mese, giorno, ore, minuti) di un istante */
 function muro(t: number) {
-  const p: Record<string, string> = {};
-  for (const x of FORMATO.formatToParts(new Date(t))) p[x.type] = x.value;
+  const p = romaParti(t);
   return { a: Number(p.year), m: Number(p.month), g: Number(p.day), h: Number(p.hour), mi: Number(p.minute) };
 }
 const iso = (a: number, m: number, g: number) => `${String(a).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(g).padStart(2, "0")}`;
@@ -23,6 +20,11 @@ const iso = (a: number, m: number, g: number) => `${String(a).padStart(4, "0")}-
 export function giornoOperativo(adesso: Date): string {
   const w = muro(adesso.getTime());
   return w.h < ORA_FINE_GIORNO ? sommaGiorni(iso(w.a, w.m, w.g), -1) : iso(w.a, w.m, w.g);
+}
+/** C3-15: la data di calendario di Roma (AAAA-MM-GG), senza lo scarto delle 06:00 del giorno operativo */
+export function giornoCalendario(adesso: Date): string {
+  const w = muro(adesso.getTime());
+  return iso(w.a, w.m, w.g);
 }
 /** «GG/MM/AAAA HH:MM» di Roma, senza secondi */
 export function oraRoma(adesso: Date): string {
@@ -57,6 +59,13 @@ export function istanteRoma(s: string, h: number, mi: number): number {
   return t;
 }
 
+/** le celle di una riga di tabella Markdown `| a | b |` (`\\|` dentro una cella resta `|`); una riga che non è di tabella = null. L'unico lettore di celle: lo usano anche i controlli di `mcp-punti.ts` */
+export function celleTabella(riga: string): string[] | null {
+  const r = riga.trim();
+  if (!r.startsWith("|") || !r.endsWith("|")) return null;
+  return r.slice(1, -1).replace(/\\\|/g, "\uE000").split("|").map((c) => c.replace(/\uE000/g, "|").trim());
+}
+
 export type Voce = { ora: string; cosa: string; chi: string; tra_minuti: number };
 /** le righe di una tabella Markdown `| Ora | Cosa | Chi | … |` che cominciano con un'ora; le ore 00:00-05:59 sono dopo la mezzanotte (giorno di calendario dopo) */
 export function prossimaVoce(testo: string, oggi: string, adesso: Date): { prossima?: Voce; ultima?: { ora: string } } {
@@ -64,7 +73,7 @@ export function prossimaVoce(testo: string, oggi: string, adesso: Date): { pross
   for (const riga of testo.split("\n")) {
     const r = riga.trim();
     if (!r.startsWith("|") || !r.endsWith("|")) continue;
-    const celle = r.slice(1, -1).replace(/\\\|/g, "\uE000").split("|").map((c) => c.replace(/\uE000/g, "|").trim());
+    const celle = celleTabella(r)!;
     const m = /^([0-2]?\d)[:.]([0-5]\d)(?:\s|$)/.exec(celle[0] ?? "");
     if (!m || Number(m[1]) > 23) continue;
     const h = Number(m[1]), mi = Number(m[2]);

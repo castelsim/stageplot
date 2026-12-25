@@ -1744,7 +1744,9 @@ svg.names-hidden .orc-name{display:none}
   /* ===== Scheda evento (S3, 24/12/2026): pastiglia accanto al titolo e pannello (laterale sul computer, foglio dal basso ≤ 85 % sul telefono). Bottoni piccoli, niente scorrimento per salvare. ===== */
   @media(max-width:900px){ #bScheda:not([hidden]){display:inline-block} }
   .sc-pill{color:var(--accent);border-color:var(--accent-soft)}
-  .sc-pill-m{flex:0 0 auto;margin-left:6px;border:1px solid var(--accent-soft);background:var(--surface);color:var(--accent);border-radius:999px;font:600 11px/16px var(--font-ui);padding:0 8px;cursor:pointer}
+  /* N11_usa_3 (A3): la pastiglia resta 18 px, l'area di tocco arriva a 44 con un ::before invisibile, simmetrica (±12 px) e dentro il contenitore, che non ritaglia più; non copre il titolo né la riga del palco */
+  .sc-pill-m::before{content:"";position:absolute;left:-8px;right:-8px;top:-12px;bottom:-12px}
+  .sc-pill-m{position:relative;flex:0 0 auto;margin-left:6px;border:1px solid var(--accent-soft);background:var(--surface);color:var(--accent-strong);z-index:2;border-radius:999px;font:600 11px/16px var(--font-ui);padding:0 8px;cursor:pointer}
   .sc-ov{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:330;background:rgba(38,33,24,.22);display:flex;justify-content:flex-end;align-items:stretch}
   .sc-ov[hidden]{display:none}
   .sc-pan{width:min(440px,100vw);height:100%;box-sizing:border-box;background:var(--surface);color:var(--text);border-left:1px solid var(--border);box-shadow:var(--elev-4);display:flex;flex-direction:column;font-family:var(--font-ui);min-height:0}
@@ -1835,7 +1837,16 @@ svg.names-hidden .orc-name{display:none}
   .sc-cr-s{font-size:12px;color:var(--text-3)}
   .sc-cr .sc-az{margin-top:6px}
   body.sc-aperta{overscroll-behavior:none}
-  @media (max-width:880px){
+  .sc-pan{width:min(480px,100vw)}
+  @media (min-width:701px) and (max-width:880px){ .sc-ov{bottom:calc(53px + env(safe-area-inset-bottom,0px))} }   /* il dock in basso resta libero */
+  @media (max-width:520px){
+    .sc-tab table,.sc-tab tbody,.sc-tab tr{display:block;width:100%}
+    .sc-tab thead{display:none}
+    .sc-tab tr{display:flex;flex-wrap:wrap;gap:2px 10px;border:1px solid var(--border);border-radius:8px;padding:5px 8px;margin:0 0 6px}
+    .sc-tab td{border:0;padding:0;flex:0 1 auto}
+    .sc-tab td:last-child:not(:first-child){flex:1 1 100%;color:var(--text-2);font-size:11px}
+  }
+  @media (max-width:700px){
     .sc-ov{justify-content:stretch;align-items:flex-end}
     .sc-pan{width:100%;height:85vh;height:85dvh;border-left:0;border-top:1px solid var(--border);border-radius:var(--r-xl) var(--r-xl) 0 0;padding-bottom:env(safe-area-inset-bottom)}
     .sc-grip{display:block;flex:0 0 auto;width:36px;height:4px;border-radius:2px;background:var(--border-strong);margin:7px auto 0}
@@ -2203,9 +2214,9 @@ svg.names-hidden .orc-name{display:none}
   .mtop-id{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
   #mTitle{width:100%;min-width:0;box-sizing:border-box;margin-left:-7px;border:1px solid transparent;border-radius:8px;padding:0 6px;background:none;font-size:16px;font-weight:650;line-height:1.25;color:var(--text);text-overflow:ellipsis}
   #mTitle:focus{outline:none;border-color:var(--accent);background:var(--surface)}
-  .mtop-sub{display:flex;align-items:center;gap:4px;min-width:0;margin-top:-4px;font-size:12px;line-height:16px;color:var(--text-2);white-space:nowrap;overflow:hidden}
-  .mtop-sub #mStageSum{flex:0 0 auto}
-  .mtop-sub .doc-chip-m:not([hidden]){display:inline-flex;align-items:center;gap:3px;flex:0 1 auto;min-width:0;max-width:none;margin:0;padding:0;border:0;border-radius:0;background:none;font-size:12px;font-weight:400;color:inherit;overflow:hidden;text-overflow:ellipsis}
+  .mtop-sub{display:flex;align-items:center;gap:4px;min-width:0;margin-top:-4px;font-size:12px;line-height:16px;color:var(--text-2);white-space:nowrap}   /* N11_usa_3: senza overflow:hidden, che tagliava l'area di tocco della pastiglia; i pezzi si stringono da soli (chip con ellipsis) */
+  .mtop-sub #mStageSum{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}   /* si stringe con i puntini: senza overflow sul contenitore, una riga lunga spingeva fuori la pastiglia (N11_usa_3) */
+  .mtop-sub .doc-chip-m:not([hidden]){display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;min-width:0;max-width:65%;margin:0;padding:0;border:0;border-radius:0;background:none;font-size:12px;font-weight:400;color:inherit;overflow:hidden;text-overflow:ellipsis}
   .mtop-sub .doc-chip-m::before{content:"·";margin-right:2px}
   .mtop-sub .doc-chip-m svg{width:12px;height:12px;flex:0 0 auto}
   .mtop-sub .doc-chip-m.warn{color:var(--danger);font-weight:600}
@@ -2349,7 +2360,7 @@ svg.names-hidden .orc-name{display:none}
     #mDock button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;border:none;background:none;
       padding:8px 0 9px;font:600 11px var(--font-ui);color:var(--text-2);min-height:52px;cursor:pointer}   /* 11px, non 9,5: e' la navigazione principale del telefono e lo spazio c'e' gia' (02/09) */
     #mDock button svg{width:20px;height:20px}
-    #mDock button:first-child{color:var(--accent)}
+    #mDock button:first-child{color:var(--accent-strong)}   /* N11_usa_3 (A4): --accent su bianco a 11 px era 3,74:1 */
     body.dark #mDock{background:#1b2327;border-top-color:#2c3a3f}
     body.dark #mDock button:first-child{color:var(--accent-bright)}
     body:has(#svg.dragging) #mDock{transform:translateY(120%);transition:transform 160ms var(--ease)}
@@ -4122,8 +4133,91 @@ body.scaletta-edit #selProps,body.scaletta-edit #groupProps,body.scaletta-edit #
 #props #scalettaSec .sc-tot b{font-variant-numeric:tabular-nums;font-size:15px}
 #props #scalettaSec .sc-tot small{display:block;color:var(--text-2);font-size:11px;margin-top:2px}
 #props #scalettaSec .sc-tot[hidden]{display:none}
-#props #scalettaSec #bScalettaDone{width:100%;margin-top:16px}
+#props #scalettaSec .sc-fine{display:flex;gap:8px;margin-top:16px}
+#props #scalettaSec .sc-fine #scAddBrano{order:-1;flex:0 0 auto;width:auto;margin:0;padding-left:14px;padding-right:14px}
+@media (max-width:880px){ #props #scalettaSec .sc-fine{justify-content:flex-end;position:sticky;bottom:-22px;margin:10px -14px 0;padding:8px 14px;background:var(--surface);border-top:1px solid var(--border);z-index:2}
+  #props #scalettaSec .sc-fine #bScalettaDone,#props #scalettaSec .sc-fine #bScalettaPdf,#props #scalettaSec .sc-fine #scAddBrano{flex:0 0 auto;width:auto;min-height:40px;margin:0;padding:0 16px} }
+#props #scalettaSec #bScalettaDone{flex:1 1 auto;width:auto;margin:0}
+#props #scalettaSec #bScalettaPdf{flex:0 0 auto;width:auto;margin:0;padding-left:16px;padding-right:16px}
+#props #scalettaSec #bScalettaPdf:disabled{opacity:.45;cursor:default}
 body.sc-ro #props #scalettaSec .sc-acts,body.sc-ro #props #scalettaSec .sc-add{display:none}
+/* ── SCALETTA V2 · spazio dedicato (N8-3, 25/12/2026) ─────────────────────────────────────────────────
+   Una riga per momento, una sola linea di titolo + una riga piccola sotto («chi canta · microfoni · ora»); le fasce grigie sono i momenti senza numero.
+   Tocco = si apre la riga. Tutto scritto sotto `body.spz-on`: col pannello di sempre (interruttore spento) queste regole non toccano niente. */
+#props #scalettaSec .spz-add{display:none}
+body.spz-on #props #scalettaSec .spz-add{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+body.spz-on #props #scalettaSec .spz-add[hidden]{display:none}
+body.spz-on #props #scalettaSec .sc-add:not(.spz-add),body.spz-on #props #scalettaSec #scVuota{display:none}
+#props #scalettaSec .spz-add .btn{width:auto;flex:0 0 auto;margin:0;font-size:12px;padding:6px 10px}
+#props #scalettaSec .spz-altri{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px}
+#props #scalettaSec .spz-altri[hidden]{display:none}
+#props #scalettaSec .spz-msg{margin:0 0 8px;padding:7px 10px;border-radius:8px;font-size:12px;line-height:1.35;background:var(--surface-2,#f8fafc);color:var(--text-2);border:1px solid var(--border)}
+#props #scalettaSec .spz-msg[hidden]{display:none}
+#props #scalettaSec .spz-msg.spz-err{background:var(--danger-bg);color:var(--danger);border-color:transparent}
+#props #scalettaSec .spz-msg.spz-ok{background:var(--accent-tint);color:var(--accent-strong);border-color:transparent}
+#props #scalettaSec .spz-rip{font:700 12px var(--font-ui);border:1px solid currentColor;background:none;color:inherit;border-radius:6px;padding:3px 9px;min-height:28px;cursor:pointer}
+#props #scalettaSec .spz-row{border-bottom:1px solid var(--border);position:relative}
+#props #scalettaSec .spz-row.spz-fascia{background:var(--surface-2,#f8fafc);border-radius:8px;margin:3px 0;border-bottom:none}
+#props #scalettaSec .spz-row.spz-dubbio{box-shadow:inset 3px 0 0 #f59e0b}
+#props #scalettaSec .spz-row.spz-drag{background:var(--accent-tint);box-shadow:0 4px 14px rgba(15,23,42,.18);z-index:2;border-radius:8px}
+#props #scalettaSec .spz-r1{display:grid;grid-template-columns:26px minmax(0,1fr);align-items:stretch}
+#props #scalettaSec .spz-grip{border:0;background:none;color:var(--text-3);cursor:grab;display:flex;align-items:center;justify-content:center;padding:0;touch-action:none;min-height:40px}
+#props #scalettaSec .spz-grip svg{width:8px;height:14px;display:block;flex:0 0 auto;opacity:.3}
+@media (hover:hover) and (pointer:fine){
+  #props #scalettaSec .spz-grip svg{opacity:0;transition:opacity .12s}
+  #props #scalettaSec .spz-row:hover .spz-grip svg,#props #scalettaSec .spz-grip:focus-visible svg,#props #scalettaSec .spz-row.spz-drag .spz-grip svg{opacity:.5}
+}
+#props #scalettaSec .spz-grip:disabled{opacity:.25;cursor:default}
+#props #scalettaSec .spz-main{display:grid;grid-template-columns:22px minmax(0,1fr);gap:4px 6px;align-items:start;text-align:left;border:0;background:none;color:var(--text);font:inherit;padding:4px 4px 4px 0;min-height:40px;cursor:pointer;width:100%}
+#props #scalettaSec .spz-fascia .spz-main{grid-template-columns:minmax(0,1fr)}
+#props #scalettaSec .spz-fascia .spz-n{display:none}
+#props #scalettaSec .spz-n{font:700 13px/20px var(--font-ui);color:var(--text-2);text-align:right;font-variant-numeric:tabular-nums}
+#props #scalettaSec .spz-tx{display:block;min-width:0}
+#props #scalettaSec .spz-l1{display:flex;gap:6px;align-items:baseline;min-width:0}
+#props #scalettaSec .spz-k[hidden]{display:none}
+#props #scalettaSec .spz-k{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);flex:0 0 auto}
+#props #scalettaSec .spz-t{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 14px/20px var(--font-ui)}
+#props #scalettaSec .spz-t.spz-vuoto{color:var(--text-3);font-weight:500}
+#props #scalettaSec .spz-fascia .spz-t{font-weight:600}
+#props #scalettaSec .spz-d{flex:0 0 auto;font-size:12px;color:var(--text-2);font-variant-numeric:tabular-nums}
+#props #scalettaSec .spz-s{display:block;font-size:12px;line-height:1.3;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#props #scalettaSec .spz-s[hidden]{display:none}
+#props #scalettaSec .spz-s i{font-style:normal;color:var(--text-3)}
+#props #scalettaSec .spz-dc{color:#b45309;font-weight:700}
+#props #scalettaSec .spz-ed{padding:2px 4px 12px 26px;display:grid;gap:8px}
+#props #scalettaSec .spz-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+#props #scalettaSec .spz-f{display:block;min-width:0}
+#props #scalettaSec .spz-f>span{display:block;font-size:11px;font-weight:600;color:var(--text-2);margin:0 0 2px}
+#props #scalettaSec .spz-f input,#props #scalettaSec .spz-f select{width:100%;box-sizing:border-box;font:13px var(--font-ui);min-height:34px;padding:5px 8px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text)}
+#props #scalettaSec .spz-f input.spz-err{border-color:var(--danger);color:var(--danger)}
+#props #scalettaSec .spz-mic{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:12px;color:var(--text-2)}
+#props #scalettaSec .spz-ml{font-size:11px;font-weight:600}
+#props #scalettaSec .spz-ctr{display:inline-flex;align-items:center;gap:2px}
+#props #scalettaSec .spz-mn{min-width:22px;text-align:center;font:700 14px var(--font-ui);color:var(--text);font-variant-numeric:tabular-nums}
+#props #scalettaSec .spz-mb{width:34px;height:34px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text);font:700 16px var(--font-ui);cursor:pointer;padding:0}
+#props #scalettaSec .spz-mb:disabled,#props #scalettaSec .spz-ab:disabled{opacity:.35;cursor:default}
+#props #scalettaSec .spz-lnk{border:0;background:none;color:var(--accent);font:600 12px var(--font-ui);cursor:pointer;padding:6px 2px;min-height:30px}
+#props #scalettaSec .spz-ck{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--text)}
+#props #scalettaSec .spz-ck label{display:inline-flex;align-items:center;gap:5px;min-height:30px;cursor:pointer}
+#props #scalettaSec .spz-az{display:flex;gap:6px;justify-content:flex-end}
+#props #scalettaSec .spz-ab{min-width:40px;min-height:36px;padding:0 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text);font:700 14px var(--font-ui);cursor:pointer}
+#props #scalettaSec .spz-ab.spz-via{color:var(--danger);font-size:12px;margin-right:auto}
+#props #scalettaSec .spz-ab.spz-conf{background:var(--danger-solid);border-color:var(--danger-solid);color:#fff}
+body.spz-trascina{user-select:none;-webkit-user-select:none}
+body.sc-ro #props #scalettaSec .spz-add{display:none}
+body.dark #props #scalettaSec .spz-row.spz-fascia{background:#1f262c}
+body.dark #props #scalettaSec .spz-msg{background:#1f262c}
+@media (max-width:880px), (pointer:coarse){
+  #props #scalettaSec .spz-r1{grid-template-columns:40px minmax(0,1fr)}
+  #props #scalettaSec .spz-main{min-height:44px}
+  #props #scalettaSec .spz-grip{min-height:44px}
+  #props #scalettaSec .spz-f input,#props #scalettaSec .spz-f select{font-size:16px;min-height:40px}   /* sotto i 16 px iOS ingrandisce la pagina al tocco */
+  #props #scalettaSec .spz-mb{width:40px;height:40px}
+  #props #scalettaSec .spz-ab{min-height:40px}
+  #props #scalettaSec .spz-ck label,#props #scalettaSec .spz-lnk,#props #scalettaSec .spz-rip{min-height:40px}
+  #props #scalettaSec .spz-add .btn{min-height:44px;font-size:14px}
+  #props #scalettaSec .spz-ed{padding-left:40px}
+}
 body.dark #props #scalettaSec .sc-row.sc-segno{background:#1f262c}
 body.dark #props #scalettaSec .sc-b:hover:not(:disabled){background:#222b38}
 @media (max-width:880px), (pointer:coarse){
@@ -4131,7 +4225,7 @@ body.dark #props #scalettaSec .sc-b:hover:not(:disabled){background:#222b38}
   #props #scalettaSec .sc-row{grid-template-columns:22px minmax(0,1fr) 136px}
   #props #scalettaSec .sc-b{flex:0 0 44px;width:44px;height:44px;font-size:17px}
   #props #scalettaSec .sc-add .btn{min-height:44px;font-size:14px}
-  #props #scalettaSec #bScalettaDone{min-height:48px}
+  #props #scalettaSec #bScalettaDone,#props #scalettaSec #bScalettaPdf{min-height:48px}
 }
 /* Nelle Liste la scaletta è una riga senza i comandi dei layer: il conteggio va in fondo a destra */
 #layerRows .sc-lriga .layer-cnt,#layerRows .sc-lriga .layer-actbadge{margin-left:auto}
@@ -4427,6 +4521,19 @@ body.cust-contorno .item.selected .selbox{display:none}
 #expNudge .en-x{border:0;background:transparent;color:var(--text-2);font-size:18px;line-height:1;padding:2px 6px;border-radius:6px;cursor:pointer}
 #expNudge .en-x:hover{background:var(--accent-tint)}
 @media (max-width:880px){ #expNudge{display:none} }
+/* Invito «Professionisti in zona» (lotto 2b, 25/12/2026): chip quieto in basso a sinistra DENTRO main (absolute, come «cavi e corrente»: la colonna del catalogo resta libera); solo desktop, mai nell'editor «Crea elemento» */
+#proInvito{position:absolute;left:12px;bottom:12px;z-index:60;display:flex;align-items:center;gap:0;width:max-content;max-width:min(600px,calc(100vw - 24px));padding:2px 4px 2px 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface,#fff);color:var(--text-2);font-size:12px;line-height:1.3;box-shadow:0 1px 4px rgba(38,33,24,.10);animation:cqIn .3s ease both}
+#proInvito[hidden]{display:none}
+#proInvito .pi-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#proInvito .pi-si{flex:none;color:var(--accent-strong);font-weight:600;text-decoration:none;padding:4px 8px;min-height:28px;display:inline-flex;align-items:center;border-radius:999px;white-space:nowrap}
+#proInvito .pi-si:hover{background:var(--accent-tint)}
+#proInvito .pi-x{flex:none;border:0;background:transparent;color:var(--text-2);font-size:13px;line-height:1;padding:4px 8px;min-height:28px;cursor:pointer;border-radius:999px}
+#proInvito .pi-x:hover{background:var(--accent-tint);color:var(--text)}
+#proInvito .pi-si:focus-visible, #proInvito .pi-x:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+body.dark #proInvito{box-shadow:0 1px 4px rgba(0,0,0,.4)}
+body.cust-editor #proInvito{display:none !important}
+@media (max-width:880px){ #proInvito{display:none} }
+@media (prefers-reduced-motion:reduce){ #proInvito{animation:none} }
 
 /* ===== UX lotti 6, 8, 9 (16/11/2026) ===== */
 /* Lotto 6 — elenco «I tuoi progetti»: titolo su tre righe (il testo intero è nel tooltip), azioni che vanno a capo sul telefono, ricerca */
@@ -4568,6 +4675,7 @@ body:not(.f-esporta) #pdfAltriMenu #pdfTeatroBox{display:none !important}
 .pdf-export .pdf-exp-foot .mstatus.warn{color:#78350f;background:var(--warning-bg);border:1px solid var(--warning-border);border-radius:var(--r-md);padding:6px 10px}
 #pdfGo{min-height:40px;padding:0 18px;font-weight:700}
 #pdfPngBtn{min-height:40px;padding:0 14px;font-weight:600;white-space:nowrap}
+#pdfPngBtn .tx-corto{display:none}
 body.dark .px-altre{background:#1b2328;border-color:#2c363d}
 body.dark .px-dove{background:#16302d;color:#6fd3c6}
 body.dark .pdf-altri-menu{background:#20292e;border-color:#2c363d}
@@ -4893,15 +5001,21 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
   .pdf-export.m1 .pdf-exp-foot{margin-top:8px;padding-top:8px;gap:6px}
   .pdf-export.m1 .pdf-exp-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
   .pdf-export.m1 .pdf-exp-actions>span{display:none}
-  .pdf-export.m1 #pdfGo,.pdf-export.m1 #pdfPngBtn{grid-row:1;min-height:52px;font-size:14px;line-height:1.2;padding:0 8px;white-space:normal;text-align:center}
+  /* N11_usa_3 (A2, 25/12/2026): misure compatte del design system, ~40 px visibili e area di tocco 44 px con un ::before invisibile; «PNG» su UNA riga (testo corto nel markup: .tx-corto) */
+  .pdf-export.m1 #pdfGo,.pdf-export.m1 #pdfPngBtn{grid-row:1;min-height:40px;font-size:15px;line-height:1.2;padding:0 8px;white-space:nowrap;text-align:center}
+  .pdf-export.m1 .pdf-exp-actions .btn{position:relative}
+  .pdf-export.m1 .pdf-exp-actions .btn::before{content:"";position:absolute;left:0;right:0;top:-2px;bottom:-2px}
+  .pdf-export.m1 #pdfPngBtn .tx-lungo{display:none}
+  .pdf-export.m1 #pdfPngBtn .tx-corto{display:inline}
   .pdf-export.m1 #pdfGo{grid-column:1}
   .pdf-export.m1 #pdfPngBtn{grid-column:2}
-  .pdf-export.m1 #m1OpzBtn{grid-row:2;grid-column:1;min-height:44px}
-  .pdf-export.m1 #pdfCancel{grid-row:2;grid-column:2;min-height:44px}
+  .pdf-export.m1 #m1OpzBtn{grid-row:2;grid-column:1;min-height:40px;font-size:15px}
+  .pdf-export.m1 #pdfCancel{grid-row:2;grid-column:2;min-height:40px;font-size:15px}
   .pdf-export.m1 #m1OpzBtn[hidden]{display:none}
   /* l'avviso dei 5 pt: testo e tasto in una riga */
   .pdf-export.m1 .pdf-exp-foot .mstatus{font-size:12px;line-height:1.3;padding:4px 8px}
-  .pdf-export.m1 .pdf-exp-foot .mstatus .btn{min-height:44px;padding:0 12px;margin-top:4px;display:inline-flex;align-items:center}
+  .pdf-export.m1 .pdf-exp-foot .mstatus .btn{min-height:40px;padding:0 12px;margin-top:6px;display:flex;width:fit-content;align-items:center;position:relative}
+  .pdf-export.m1 .pdf-exp-foot .mstatus .btn::before{content:"";position:absolute;left:0;right:0;top:-2px;bottom:-2px}   /* tocco 44 px, aspetto 40 */   /* «Passa ad A3» su una riga sua sotto il testo (A2) */
   .pdf-export.m1 .pdf-exp-grid{grid-template-columns:minmax(0,1fr);gap:8px}
   .pdf-export.m1 .pdf-exp-main{order:-1;position:static;gap:4px}
   .pdf-export.m1 .pdf-nav{display:none}   /* da telefono si parte da «Solo palco» (una pagina): niente frecce da 44 px sotto l'anteprima */
@@ -5178,7 +5292,8 @@ body.dark .cloudFiltro.on{background:var(--accent-tint);color:var(--text)}   /* 
 .alt-btn[aria-expanded="true"]{background:var(--surface);border-color:var(--accent);box-shadow:0 0 0 3px var(--focus-ring)}
 .alt-btn:focus-visible{outline:none;box-shadow:0 0 0 3px var(--focus-ring)}
 .alt-n{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}
-.alt-v{flex:0 0 auto;color:var(--text-2);font-weight:500}
+.alt-v{flex:0 0 auto;color:var(--n-600);font-weight:500}   /* N11_usa_3 (A4): --text-2 era 4,25:1 */
+body.dark .alt-v{color:var(--text-2)}
 .alt-car{flex:0 0 auto;font-size:9px;color:var(--text-2)}
 .alt-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:#6b7280;display:inline-block}
 .alt-dot-revisione{background:#d97706}.alt-dot-approvato{background:#0d9488}.alt-dot-superato{background:#94a3b8}
@@ -5334,3 +5449,28 @@ html[data-render] .modal, html[data-render] .wl-card, html[data-render] #fbBox, 
 .agsw[aria-checked="true"] .agsw-i::after{transform:translateX(12px)}
 .agperm-err{font-size:12px;color:var(--danger)}
 .agperm-err:empty{display:none}
+
+/* ── UI-1 (25/12/2026): rifiniture mobile, senza ingrandire niente ──────────────────────────────────
+   D1 il suggerimento «Trascinalo…» non resta sopra i fogli; D2 le categorie di «Aggiungi» vanno a capo (2 righe) invece di tagliarsi;
+   D3/D4 chip e segmenti almeno 40 px dove erano sotto, con dissolvenza a destra che dice «scorre» (prima «Altro ›» finiva tagliato dalla ✕);
+   D5 anello di focus del titolo dentro lo schermo; D6 «Misure e forma» lascia più disegno. */
+body.stage-edit #dragHint,body.props-expanded #dragHint{display:none}
+@media (max-width:880px){
+  #catalog #catWrap:not(.drill) .cat-head .cat-name{white-space:normal;overflow:hidden;text-overflow:clip;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:normal;overflow-wrap:anywhere}
+  #primoPasso2 .pp2-chip{height:40px}
+  #primoPasso2 .pp2-chips{padding-right:20px;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}
+  .dsg-seg button{min-height:40px}
+  .blkchip{min-height:40px}
+  #mTitle:focus-visible{outline-offset:-3px}
+  body.stage-edit #props{height:34vh}
+  body.stage-edit main{bottom:calc(34vh + 53px + env(safe-area-inset-bottom,0px))}
+}
+
+/* UI-3 (25/12): tocchi a 40 px per Scheda e Scaletta sul telefono, senza ingrandire il testo (D1, D4, D5) */
+@media (max-width:880px), (pointer:coarse){
+  .sc-pan .sc-b,.sc-pan .sc-seg button{min-height:40px}
+  .sc-pan .sc-x{width:40px;height:40px}
+  .sc-pan .sc-seg .sc-lnk{min-width:40px}
+  #props #scalettaSec .sc-tit,#props #scalettaSec .sc-dur,#props #scalettaSec .sc-note{min-height:40px}
+  .sc-pan .sc-add,.sc-pan .sc-rgc .sc-in{min-height:40px}   /* UI-5: «+ riga» e celle in modifica */
+}

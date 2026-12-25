@@ -1,4 +1,4 @@
--- banco usa-e-getta di Q7: schemi e tabelle minime; `mcp_chiave_apri` / `mcp_utente_apri` sono le funzioni vere (copia in ../scheda/apri.sql); il trigger 0011 e la 0123 sono i file veri.
+-- banco usa-e-getta di Q7: schemi e tabelle minime; `mcp_chiave_apri` / `mcp_utente_apri` sono le funzioni vere (copia in ../scheda/apri.sql); il trigger 0011 e la 0143 sono i file veri.
 create role anon nologin; create role authenticated nologin; create role service_role nologin; create role authenticator nologin;
 create schema auth; create schema sicurezza;
 create table auth.users (id uuid primary key default gen_random_uuid());

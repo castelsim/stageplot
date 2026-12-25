@@ -15,6 +15,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2.108.2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { serviceRoleKey } from "../_shared/service-role-key.ts";
 import { rifiutaTokenOAuth } from "../_shared/rifiuta-token-oauth.ts";
+import { leggiJsonLimitato, MAX_BODY_NOTIFY } from "../_shared/corpo-limitato.ts";
 import { dispatchInvitations } from "../_shared/orc-invite-dispatch.ts";
 
 const STAFF = ["owner", "admin", "artistic", "production"];
@@ -28,7 +29,9 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
 
-  const payload = await req.json().catch(() => null) as { production_id?: string } | null;
+  const letto = await leggiJsonLimitato(req, MAX_BODY_NOTIFY);
+  if (letto.troppoGrande) return json({ error: "richiesta troppo grande" }, 413);
+  const payload = letto.valore as { production_id?: string } | null;
   const id = String(payload?.production_id ?? "");
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return json({ error: "produzione non valida" }, 400);
 

@@ -1,0 +1,461 @@
+{
+ "prossimi_eventi": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+   "avviso": {
+    "type": "string"
+   },
+   "ora_roma": {
+    "type": "string"
+   },
+   "oggi": {
+    "type": "string"
+   },
+   "fino_al": {
+    "type": "string"
+   },
+   "sezione": {
+    "type": "string"
+   },
+   "eventi": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "link": {
+       "type": "string"
+      },
+      "data": {
+       "type": "string"
+      },
+      "giorno": {
+       "type": "string"
+      },
+      "tra_giorni": {
+       "type": "number"
+      },
+      "ora": {
+       "type": "string"
+      },
+      "fonte_data": {
+       "type": "string"
+      },
+      "date_discordi": {
+       "type": "object",
+       "properties": {},
+       "additionalProperties": {}
+      },
+      "ore_discordi": {
+       "type": "object",
+       "properties": {},
+       "additionalProperties": {}
+      },
+      "dati_utente": {
+       "type": "object",
+       "properties": {},
+       "additionalProperties": {}
+      },
+      "sezione": {
+       "type": "object",
+       "properties": {
+        "versione": {
+         "type": "number"
+        },
+        "righe": {
+         "type": "number"
+        },
+        "filtro_senza_esito": {
+         "type": "boolean"
+        },
+        "troncato": {
+         "type": "boolean"
+        },
+        "dati_utente": {
+         "type": "object",
+         "properties": {},
+         "additionalProperties": {}
+        }
+       },
+       "required": [
+        "dati_utente"
+       ],
+       "additionalProperties": {}
+      },
+      "prossima_voce": {
+       "anyOf": [
+        {
+         "type": "object",
+         "properties": {},
+         "additionalProperties": {}
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "ultima_voce": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "dati_utente"
+     ],
+     "additionalProperties": {}
+    }
+   },
+   "altri": {
+    "type": "number"
+   },
+   "senza_data": {
+    "type": "object",
+    "properties": {
+     "totale": {
+      "type": "number"
+     },
+     "recenti": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "aggiornato_il_roma": {
+         "type": "string"
+        },
+        "dati_utente": {
+         "type": "object",
+         "properties": {},
+         "additionalProperties": {}
+        }
+       },
+       "required": [
+        "id",
+        "dati_utente"
+       ],
+       "additionalProperties": {}
+      }
+     }
+    },
+    "required": [
+     "totale",
+     "recenti"
+    ],
+    "additionalProperties": {}
+   }
+  },
+  "required": [
+   "avviso",
+   "ora_roma",
+   "oggi",
+   "fino_al",
+   "eventi",
+   "altri",
+   "senza_data"
+  ],
+  "additionalProperties": {}
+ },
+ "controlla_disposizione": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+   "voto": {
+    "type": "string"
+   },
+   "errori": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "cosa": {
+       "type": "string"
+      },
+      "elementi": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "additionalProperties": {}
+    }
+   },
+   "avvisi": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "cosa": {
+       "type": "string"
+      },
+      "elementi": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "additionalProperties": {}
+    }
+   },
+   "note": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "cosa": {
+       "type": "string"
+      },
+      "elementi": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "additionalProperties": {}
+    }
+   },
+   "conti": {
+    "type": "object",
+    "propertyNames": {
+     "type": "string"
+    },
+    "additionalProperties": {
+     "type": "number"
+    }
+   },
+   "versione_regole": {
+    "type": "string"
+   },
+   "omessi": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": {}
+   },
+   "id": {
+    "type": "string"
+   },
+   "link": {
+    "type": "string"
+   },
+   "scena": {
+    "type": "number"
+   },
+   "scene_totali": {
+    "type": "number"
+   },
+   "avvisi_di_formato": {
+    "type": "array",
+    "items": {
+     "type": "string"
+    }
+   }
+  },
+  "additionalProperties": {}
+ },
+ "leggi_progetto": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+   "avviso": {
+    "type": "string"
+   },
+   "id": {
+    "type": "string"
+   },
+   "link": {
+    "type": "string"
+   },
+   "aggiornato_il_roma": {
+    "type": "string"
+   },
+   "bloccato": {
+    "type": "boolean"
+   },
+   "versione_palco": {
+    "type": "string"
+   },
+   "scena_attiva": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": {}
+   },
+   "scene_totali": {
+    "type": "number"
+   },
+   "altre_scene": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "indice": {
+       "type": "number"
+      },
+      "elementi_totali": {
+       "type": "number"
+      },
+      "versione_scena": {
+       "type": "string"
+      },
+      "versione": {
+       "type": "number"
+      },
+      "stato": {
+       "type": "string",
+       "enum": [
+        "bozza",
+        "chiusa"
+       ]
+      },
+      "esportata": {
+       "type": "boolean"
+      },
+      "dati_utente": {
+       "type": "object",
+       "properties": {},
+       "additionalProperties": {}
+      }
+     },
+     "required": [
+      "dati_utente"
+     ],
+     "additionalProperties": {}
+    }
+   },
+   "scene": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "indice": {
+       "type": "number"
+      },
+      "palco": {
+       "type": "object",
+       "properties": {},
+       "additionalProperties": {}
+      },
+      "elementi_totali": {
+       "type": "number"
+      },
+      "versione_scena": {
+       "type": "string"
+      },
+      "versione": {
+       "type": "number"
+      },
+      "stato": {
+       "type": "string",
+       "enum": [
+        "bozza",
+        "chiusa"
+       ]
+      },
+      "esportata": {
+       "type": "boolean"
+      },
+      "elementi": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+       }
+      },
+      "dati_utente": {
+       "type": "object",
+       "properties": {},
+       "additionalProperties": {}
+      }
+     },
+     "required": [
+      "elementi",
+      "dati_utente"
+     ],
+     "additionalProperties": {}
+    }
+   },
+   "dati_utente": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": {}
+   }
+  },
+  "required": [
+   "avviso",
+   "id",
+   "scene",
+   "dati_utente"
+  ],
+  "additionalProperties": {}
+ },
+ "cerca_schede": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+   "avviso": {
+    "type": "string"
+   },
+   "trovati": {
+    "type": "number"
+   },
+   "risultati": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "link": {
+       "type": "string"
+      },
+      "data": {
+       "type": "string"
+      },
+      "sezione": {
+       "type": "string"
+      },
+      "dati_utente": {
+       "type": "object",
+       "properties": {},
+       "additionalProperties": {}
+      }
+     },
+     "required": [
+      "id",
+      "dati_utente"
+     ],
+     "additionalProperties": {}
+    }
+   }
+  },
+  "required": [
+   "avviso",
+   "trovati",
+   "risultati"
+  ],
+  "additionalProperties": {}
+ }
+}

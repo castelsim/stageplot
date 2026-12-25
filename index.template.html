@@ -202,7 +202,7 @@
        elegante»); scelta la B fra tre proposte provate nell'intestazione vera. Una scheda per
        variante: toccare un'altra la apre, toccare quella attiva apre Rinomina/Duplica/Elimina, doppio
        clic rinomina, «+» ne crea una copia. Le schede le scrive `variantTabsHtml`. -->
-  <span class="hdr-variants" id="variantBar" role="tablist" aria-label="⟦barra.versioniDelProgetto⟧" hidden></span>
+  <span class="hdr-variants" id="variantBar" role="group" aria-label="⟦barra.versioniDelProgetto⟧" hidden></span>
   <div class="hdrmenu var-menu" id="variantMenu" role="menu" aria-label="⟦alt.menuAria⟧" hidden>
     <div id="altMenuList" class="alt-menu-list" role="group"></div>
     <hr>
@@ -630,18 +630,23 @@
        del telefono e dalla ricerca; «Fatto» lo chiude. Le righe le scrive renderScaletta(). -->
   <div class="sec sc-sec" id="scalettaSec" hidden>
     <h3>Scaletta</h3>
-    <p class="ev-intro">I brani in ordine, con la durata se la sai. Nel PDF diventa una pagina a sé: la scegli in Esporta.</p>
+    <p class="ev-intro" id="scIntro">I brani in ordine, con la durata se la sai. Nel PDF diventa una pagina a sé: la scegli in Esporta.</p>
+    <div class="spz-msg" id="spzMsg" role="status" hidden></div>
     <div id="scRows"></div>
     <p class="sc-vuota" id="scVuota">Nessun brano ancora. Aggiungi il primo qui sotto: titolo e durata (per esempio <b>3:45</b>) bastano.</p>
     <div class="sc-add">
-      <button type="button" class="btn primary" id="scAddBrano">+ Brano</button>
       <button type="button" class="btn" data-sc-add="intro">Intro</button>
       <button type="button" class="btn" data-sc-add="pausa">Pausa</button>
       <button type="button" class="btn" data-sc-add="bis">Bis</button>
       <button type="button" class="btn" data-sc-add="cambio">Cambio palco</button>
     </div>
+    <div class="sc-add spz-add" id="spzAdd" hidden></div>
     <div class="sc-tot" id="scTot" role="status"></div>
-    <button class="btn primary" id="bScalettaDone" type="button">Fatto</button>
+    <div class="sc-fine">
+      <button class="btn primary" id="bScalettaDone" type="button">Fatto</button>
+      <button class="btn" id="bScalettaPdf" type="button" title="Scarica o condividi la sola scaletta in PDF">PDF</button>
+      <button type="button" class="btn" id="scAddBrano">+ Brano</button>
+    </div>
   </div>
   <!-- CAMBI DI PALCO (Versioni L3, 25/11/2026): chi esce, entra o si sposta rispetto al palco base. Pannello come «Scaletta»: dalle Liste, dal menu del telefono, dalla ricerca. Le righe le scrive renderCambi(). -->
   <div class="sec cb-sec" id="cambiSec" hidden>
@@ -2393,11 +2398,6 @@
       <h2 style="flex:1;margin:0">Condividi progetto</h2>
       <span id="shareState" class="share-state">Non condiviso</span>
     </div>
-    <!-- elementi tenuti per backward compat JS -->
-    <div id="shareTabs" hidden style="display:none">
-      <button class="btn primary" id="shareTabLink">🔗 Link del progetto</button>
-      <button class="btn" id="shareTabPdf">📄 PDF in scala</button>
-    </div>
     <div id="shareLinkBox">
       <div id="shareIntro" style="display:flex;gap:14px;margin:12px 0 0;align-items:flex-start">
         <div id="shareMini" style="width:120px;height:84px;flex:0 0 auto;background:var(--surface-raised);border-radius:9px;overflow:hidden;display:flex;align-items:center;justify-content:center"></div>
@@ -2972,7 +2972,7 @@
              chiude senza fare niente, e va distinto a colpo d'occhio. (Simone, 02/09) -->
         <button class="btn danger" id="pdfCancel">⟦esporta.annulla⟧</button>
         <!-- Immagine semplice del palco (09/12/2026): stessa esportazione di «Altri file → Immagine PNG» (exportPng), ma in vista accanto al PDF. Secondario: il primario resta uno solo. -->
-        <button class="btn" id="pdfPngBtn" type="button" title="⟦esporta.immagineDelPalcoPer⟧">⟦esporta.scaricaImmaginePng⟧</button>
+        <button class="btn" id="pdfPngBtn" type="button" title="⟦esporta.immagineDelPalcoPer⟧"><span class="tx-lungo">⟦esporta.scaricaImmaginePng⟧</span><span class="tx-corto">⟦esporta.immaginePngCorto⟧</span></button>
         <button class="btn primary" id="pdfGo">⟦esporta.scaricaPdf⟧</button>
       </div>
     </div>
@@ -4227,34 +4227,6 @@ function pianoCodaLucido(it){
   s+='<rect x="0" y="0" width="'+w+'" height="33" fill="#19191b"/>'+tastieraSvg(cw,3,kt,15.5,52)+'<rect x="'+_pr(cw)+'" y="20" width="'+_pr(kt)+'" height="1.1" fill="#bba667"/>';
   s+='<rect x="0" y="0" width="'+_pr(cw)+'" height="33" fill="#1f1f22"'+ST+' stroke-width="0.5"/><rect x="'+_pr(w-cw)+'" y="0" width="'+_pr(cw)+'" height="33" fill="#1f1f22"'+ST+' stroke-width="0.5"/>';
   s+='<line x1="0" y1="33" x2="'+w+'" y2="33" stroke="#050506" stroke-width="0.9"/></g><path d="'+P+'" fill="none"'+ST+' stroke-width="1"/></g></g>';
-  return s;
-}
-/* Piano a coda parametrico — pianta reale: fascia (spine) DRITTA a sx, coda arrotondata
-   al fondo, bentside a destra con ansa a S verso il blocchetto tastiera. Ancore normalizzate
-   prese dalla pianta Steinway. Tastiera a tutta larghezza sul fronte (+y). */
-function pianoCoda(it){
-  var w2=it.w/2, d2=it.d/2;
-  function P(x,y){ return (x*w2).toFixed(1)+','+(y*d2).toFixed(1); }
-  var p='M '+P(-1,1)+
-    ' L '+P(-1,-0.66)+                                          /* fascia dritta (lato bassi) */
-    ' C '+P(-1,-0.90)+' '+P(-0.82,-1)+' '+P(-0.50,-1)+          /* spalla coda sx */
-    ' C '+P(-0.20,-1)+' '+P(0.10,-0.93)+' '+P(0.34,-0.79)+      /* coda → inizio bentside */
-    ' C '+P(0.60,-0.63)+' '+P(0.79,-0.40)+' '+P(0.875,-0.18)+   /* curva grande */
-    ' C '+P(0.94,-0.01)+' '+P(0.965,0.10)+' '+P(0.945,0.215)+   /* rientro ansa */
-    ' C '+P(0.935,0.30)+' '+P(0.962,0.365)+' '+P(1,0.44)+       /* ansa a S → blocchetto */
-    ' L '+P(1,1)+' Z';
-  var s='<path class="ic fBlack" d="'+p+'"/>';                                               // cassa nera lucida
-  s+='<g transform="scale(0.93)"><path d="'+p+'" fill="url(#gBoard)" stroke="#2a2c30" stroke-width="1.2"/></g>'; // tavola armonica
-  for(var i=0;i<7;i++){                                                                       // corde a ventaglio (bassi più lunghi)
-    var x=(-0.60+i*0.125)*w2, top=-(0.84-i*0.052)*d2;
-    s+='<line class="pstr" x1="'+(x-0.04*w2)+'" y1="'+top+'" x2="'+x+'" y2="'+(d2*0.52)+'"/>';
-  }
-  s+=lin(-0.72*w2,0.30*d2,0.80*w2,0.30*d2,'pstr');                                            // barra smorzatori
-  s+=lin(-0.55*w2,-0.30*d2,-0.10*w2,0.30*d2,'pstr')+lin(0.15*w2,-0.52*d2,0.45*w2,0.05*d2,'pstr'); // crociere piastra
-  s+='<path class="hilite" d="M '+(-w2+5)+','+(d2-30)+' L '+(-w2+5)+','+(-d2*0.62)+'"/>';      // riflesso fascia
-  s+=lin(-w2*0.35,d2-27,w2*0.35,d2-27,'ic thin');                                              // leggio
-  s+=bar(0,d2-17.5,it.w-14,5,'ic fill',1)+bar(0,d2-9,it.w-14,14,'ic thin',2);                  // ciglio + tastiera
-  for(var k=-2;k<=2;k++){ s+=bar(k*0.31*it.w*0.5,d2-9,9,7,'ic fill',1); }                      // gruppi tasti neri
   return s;
 }
 /* Tastiera a barre graduate (xilofono/marimba): cornice trapezia + barre */
@@ -7390,7 +7362,7 @@ var DEFAULT_LABELS = {
 /* ============ STATO ============ */
 var LS_KEY = "stageplot_v1";
 /* Versione di schema del documento (R-ORA-1): ogni blob `data` porta `_v`; migrate() (definita
-   sopra normalizeState) lo aggiorna al load. Oggi =1 → catena vuota (identità). Alzare + aggiungere
+   sopra normalizeState) lo aggiorna al load. Oggi =5 → catena v1→v5 (MIGRATIONS[1..4]). Alzare + aggiungere
    MIGRATIONS[n] quando la forma di `data` cambia, così ogni progetto vecchio si migra da solo. */
 var SCHEMA_VERSION = 5;
 var LS_KEY_VENUE = LS_KEY + "_venue";   /* immagine planimetria: chiave separata, scritta solo quando cambia (vedi persistVenueImg) */
@@ -7981,7 +7953,6 @@ function versioneNumeroNuovo(alt){
   VARIANTS.forEach(function(v,i){ var st=variantStateOf(v.id)||v.state, nv=varianteNomePulito(st && st.variante).toLowerCase(); if(nv===chiave) m=Math.max(m, versioneNumeroDi(v,i).n); });
   return m+1;
 }
-function nextVariantName(){ return "Versione "+versioneNumeroNuovo(); }
 /* congela lo state vivo nella slot della variante attiva (snapshot piatto, immagine planimetria strippata) */
 /* Campi del DOCUMENTO, non della scena (revisione 25/09): titolo, luogo, data, contatti e tipo di
    evento sono gli stessi per tutte le varianti. Vivevano in ogni variante, e cambiarli in una
@@ -7992,6 +7963,7 @@ function nextVariantName(){ return "Versione "+versioneNumeroNuovo(); }
    nelle altre. */
 /*__DOCUMENTO_ESTERO__*/
 /*__DOCUMENTO_ESTERO_EN__*/
+/*__SCHEDA_SEZIONI__*/
 /*__SCHEDA_PDF__*/
 DOC_EN["BACKDROP · ROSSO"]="BACKDROP · RED"; DOC_EN["BACKDROP · GRIGIO"]="BACKDROP · GREY"; DOC_EN["BACKDROP · BIANCO"]="BACKDROP · WHITE";   /* colore del fondale (18/11): il dizionario generato non lo conosce */
 var CAMPI_DOCUMENTO=["etichette","docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito","funzioniAutore"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · funzioniAutore (23/12/2026): la scelta dell'AUTORE sulle funzioni avanzate (solo i true, assente = tutte chiuse), la segue il link (PDF e liste); si scrive a ogni salvataggio, mai da chi guarda · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
@@ -9652,6 +9624,33 @@ function exportNudgeAggiorna(){
     el.hidden=false; b.classList.add("exp-nudge");
   }catch(e){}
 }
+/* INVITO «PROFESSIONISTI IN ZONA» (lotto 2b, 25/12/2026; idea di Simone 13/12: «sei qui probabilmente per usare stageplot.it, probabilmente abbiamo
+   affinità professionali»). SPENTO di serie: il server (pro_stato().banner, migrazione 0132) lo dice solo se la raccolta è aperta per questo account,
+   la data `pro_config.banner_fino` non è scaduta e l'account non ha già una scheda. Per costruzione è temporaneo (la data) e discreto, come l'invito
+   «cavi e corrente»: un chip piccolo in basso a sinistra, non un popup, non copre il palco, mai sul telefono (come l'invito su Esporta), mai su un
+   documento altrui, una riga alla volta (aspetta i banner e le finestre aperte). Al massimo PROINV_MAX sessioni; «✕» (no) o il clic su «Mettiti in
+   elenco» (fatto) lo spengono per sempre. Nessun contatore, nessuna urgenza. Stato in localStorage PROINV_KEY: "1".."2" (sessioni), "fatto", "no";
+   preferenza dell'interfaccia, all'uscita dall'account si tiene (USCITA_TIENI_LOCAL). Quello che dice il server resta in memoria, mai nel browser. */
+var PROINV_ATTIVO=false;   /* interruttore del CLIENT: a falso l'editor è identico a prima (zero RPC, zero intervalli); si accende con un cambio di codice al momento del lancio */
+var PROINV_KEY="sp_proInvito", PROINV_MAX=2, PROINV_RITARDO_MS=15000;
+function proInvitoDecidi(o){
+  if(!o || o.banner!==true) return false;   /* solo se il server ha detto «banner acceso per questo account» */
+  if(o.altrui || o.mobile || o.cust) return false;
+  var s=String(o.stato==null?"":o.stato);
+  if(s==="fatto" || s==="no") return false;
+  if(o.altroInvito || o.finestraAperta) return false;   /* una riga alla volta */
+  var n=parseInt(s,10); if(!(n>=0)) n=0;
+  return n<PROINV_MAX || !!o.giaInSessione;   /* se è già comparso in questa sessione resta fino al clic o alla chiusura */
+}
+function proInvitoStatoDopo(stato, azione){
+  var s=String(stato==null?"":stato);
+  if(azione==="fatto" || azione==="no") return (s==="fatto"||s==="no") ? s : azione;
+  if(s==="fatto" || s==="no") return s;
+  var n=parseInt(s,10); if(!(n>=0)) n=0;
+  return String(n+1);   /* azione "mostrato" */
+}
+function proInvitoLeggi(){ try{ return localStorage.getItem(PROINV_KEY); }catch(e){ return null; } }
+function proInvitoScrivi(v){ try{ localStorage.setItem("sp_proInvito", v); }catch(e){} }   /* chiave scritta per esteso: la cerca il test dell'uscita */
 /* Segnaposto del titolo in alto (14/11/2026): il campo è largo 90 px fino a 1210 px e 140 fino a 1480, e «Dai un nome al palco»
    si tagliava («Dai un nom…»). Si sceglie la frase PIÙ LUNGA che ci sta, misurata sul campo vero: stessa idea a ogni
    larghezza, il testo si legge sempre intero. Il layout non cambia. */
@@ -9896,7 +9895,7 @@ window.addEventListener("storage",function(e){
    Una chiave nuova va aggiunta qui: il test «ogni chiave scritta dall'app è classificata» la cerca. */
 var USCITA_SEGNALE="sp_uscita", USCITA_PREPARA="sp_uscita_prepara";
 var USCITA_TIENI_LOCAL={stageplot_theme:1, sp_welcome:1, sp_onboarded:1, sp_dragHint:1, sp_pp2:1, sp_funzioni:1, sp_props_pro:1,
-  sp_exportNudge:1, sp_rigaProgetto:1, sp_parere:1, sp_catRecenti:1, sp_advListe:1, sp_assPos:1, sp_noAssunzioni:1, sp_rail:1, sp_vistaRuotata:1, sp_unitaCA:1};
+  sp_exportNudge:1, sp_proInvito:1, sp_rigaProgetto:1, sp_parere:1, sp_catRecenti:1, sp_advListe:1, sp_assPos:1, sp_noAssunzioni:1, sp_rail:1, sp_vistaRuotata:1, sp_unitaCA:1};
 var USCITA_TIENI_SESSION={sp_loginPrompt:1};
 function uscitaChiaveDaCancellare(k, area){
   k=String(k||"");
@@ -10561,10 +10560,11 @@ var SALVA_DATA_MAX=5*1024*1024, SALVA_VENUE_MAX=15*1024*1024, SALVA_AVVISO_BYTES
 /* A1-07: un errore del server si ritenta SOLO se può passare da solo. Documento oltre il tetto, 501° progetto, vincolo violato, permesso negato,
    richiesta rifiutata (4xx): riprovare ogni minuto all'infinito è una promessa falsa («riprovo da solo») e l'utente non sa che il progetto non è
    online. `err` = l'errore di PostgREST (code = SQLSTATE o PGRSTxxx), `status` = lo stato HTTP (0 = nessuna risposta: rete, timeout).
-   Ritorna {definitivo, chiave}: `chiave` è il motivo mostrato (troppoGrande, planimetriaGrande, quota, permesso, rifiuto). 401/408/425/429 e ogni 5xx
+   Ritorna {definitivo, chiave}: `chiave` è il motivo mostrato (troppoGrande, planimetriaGrande, quota, spazio, permesso, rifiuto). 401/408/425/429 e ogni 5xx
    (compreso 57014 «statement timeout») restano ritentabili. */
 function classificaErroreCloud(err, status){
   var code=String((err&&err.code)||""), testo=String((err&&err.message)||"")+" "+String((err&&err.details)||""), st=Number(status)||0;
+  if(code==="54000" && /spazio dell'account esaurito/i.test(testo)) return {definitivo:true, chiave:"spazio"};   /* 0124 (sic_3): tetto di byte per account, Cestino compreso */
   if(code==="54000" && /troppi progetti|\b500\b/i.test(testo)) return {definitivo:true, chiave:"quota"};
   if(/stageplot_projects_data_max/.test(testo)) return {definitivo:true, chiave:"troppoGrande"};
   if(/stageplot_projects_venue_max/.test(testo)) return {definitivo:true, chiave:"planimetriaGrande"};
@@ -10582,6 +10582,7 @@ function testoRifiutoCloud(chiave, p){
     case "troppoGrande": return uiT("salva.rifiuto.troppoGrande",p);
     case "planimetriaGrande": return uiT("salva.rifiuto.planimetriaGrande",p);
     case "quota": return uiT("salva.rifiuto.quota",p);
+    case "spazio": return uiT("salva.rifiuto.spazio",p);
     case "permesso": return uiT("salva.rifiuto.permesso",p);
     default: return uiT("salva.rifiuto.altro",p);
   }
@@ -10973,7 +10974,7 @@ function migrateLabels(it){
 }
 /* Migrazione di versione del documento (R-ORA-1). Gira in cima a normalizeState, che è il collo di
    bottiglia di OGNI load: localStorage (boot), cloud (openProject→importProject), import .json,
-   share/AI (#p=/#d=), undo/redo, realtime. Oggi SCHEMA_VERSION=1 → nessuno step, identità pura.
+   share/AI (#p=/#d=), undo/redo, realtime. Oggi SCHEMA_VERSION=5 → gli step MIGRATIONS[1..4] portano v1→v5.
    Quando la forma di `data` cambierà: alzare SCHEMA_VERSION e aggiungere uno step puro
    MIGRATIONS[n] = function(s){ ...trasforma da v(n) a v(n+1)...; return s; }. */
 var MIGRATIONS = {};
@@ -11273,7 +11274,6 @@ function programmaLuciDati(){
   });
   return {posizioni:posizioni, tot:tot, truss:truss};
 }
-function programmaLuciDisponibile(){ return haLuciTruss(); }
 function programmaLuciPdf(doc){
   var D=programmaLuciDati(); if(!D.posizioni.length && !D.truss.length) return false;
   var en=docEn(), L=function(it,e){ return en ? e : it; };
@@ -13021,7 +13021,6 @@ function lightRowModel(r){
 }
 function lightFnLabel(k){ for(var i=0;i<LIGHT_FN.length;i++) if(LIGHT_FN[i][0]===k) return LIGHT_FN[i][1]; return ""; }
 function lightPosLabel(k){ for(var i=0;i<LIGHT_POS.length;i++) if(LIGHT_POS[i][0]===k) return LIGHT_POS[i][1]; return ""; }
-function lightGearLabel(g){ return (TYPES[g] && TYPES[g].nome) ? TYPES[g].nome : String(g||""); }
 var nextLightId=1;
 function lightRowId(){ return "L"+(nextLightId++)+Math.random().toString(36).slice(2,5); }
 function lightRow(o){ o=o||{}; return {
@@ -13610,15 +13609,28 @@ function normalizePersistedItemRefs(s){
    tutti i progetti già esportati, senza che nessuno abbia toccato niente.
    Tipi e limiti stanno in funzioni e non in `var`: normalizeState gira all'avvio, e una `var` scritta
    più in basso nel file a quel punto è ancora undefined (AGENTS §8, «Boot»). */
-function scalettaTipi(){ return { brano:"Brano", intro:"Intro", pausa:"Pausa", bis:"Bis", cambio:"Cambio palco" }; }
+function scalettaTipi(){ return { brano:"Brano", intro:"Intro", pausa:"Pausa", bis:"Bis", cambio:"Cambio palco", porte:"Apertura porte", parlato:"Parlato", intervento:"Intervento", fine:"Fine" }; }   /* gli ultimi quattro (N8-3, 25/12/2026) escono SOLO dallo spazio dedicato «scaletta»: nel pannello di sempre non c'è il tasto per crearli */
 function scalettaTesto(x, max){ return (typeof x==="string" || typeof x==="number") ? String(x).replace(/[\r\n\t]+/g," ").slice(0,max) : ""; }
 function scalettaVoceNorm(v){
   v=(v && typeof v==="object") ? v : {};
   var T=scalettaTipi();
-  return { tipo: Object.prototype.hasOwnProperty.call(T, v.tipo) ? v.tipo : "brano",
-    titolo: scalettaTesto(v.titolo, 80),
+  var o={ tipo: Object.prototype.hasOwnProperty.call(T, v.tipo) ? v.tipo : "brano",
+    titolo: scalettaTesto(v.titolo, v.v2===true ? 100 : 80),
     durata: scalettaTesto(v.durata, 12).replace(/[^0-9:.']/g,"").slice(0,8),   /* solo cifre e separatori: «3:30», «3.30», «3'30» */
     note: scalettaTesto(v.note, 120) };
+  /* copia derivata dello spazio dedicato (N8-3): i campi in più ci sono SOLO se non vuoti, così le scalette di sempre restano identiche (impronta «Modificato dopo l'ultimo PDF») */
+  if(v.v2===true){
+    o.v2=true;
+    var c=scalettaTesto(v.canta,160); if(c) o.canta=c;
+    c=scalettaTesto(v.parla,160); if(c) o.parla=c;
+    c=scalettaTesto(v.ora,14); if(c) o.ora=c;
+    c=scalettaTesto(v.dove,40); if(c) o.dove=c;
+    c=scalettaTesto(v.note_fonico,160); if(c) o.note_fonico=c;
+    var m=Math.round(+v.mic); if(m>0) o.mic=Math.min(99,m);
+    if(v.dc===true) o.dc=true;
+    if(v.noes===true) o.noes=true;
+  }
+  return o;
 }
 function scalettaNorm(arr){ return Array.isArray(arr) ? arr.slice(0,200).map(scalettaVoceNorm) : []; }
 /* Durata in secondi, o null se non è una durata: «m:ss» (anche «m.ss» e «m'ss»), oppure «h:mm:ss».
@@ -13637,21 +13649,24 @@ function scalettaFmt(sec){
   return h ? (h+":"+(m<10?"0":"")+m+":"+(s<10?"0":"")+s) : (m+":"+(s<10?"0":"")+s);
 }
 /* Una voce è vuota solo se è un brano senza niente scritto: una «Pausa» senza titolo dice già qualcosa. */
-function scalettaVuota(v){ return v.tipo==="brano" && !v.titolo.trim() && !v.durata.trim() && !v.note.trim(); }
+function scalettaVuota(v){ return v.tipo==="brano" && !v.titolo.trim() && !v.durata.trim() && !v.note.trim() && !v.canta && !v.parla && !v.ora && !v.dove && !v.note_fonico; }
+function scalettaV2(arr){ return (Array.isArray(arr)?arr:[]).some(function(v){ return !!(v && v.v2===true); }); }   /* la scaletta viene dallo spazio dedicato: numera anche i bis e si disegna come il foglio per il fonico */
 /* Le righe che escono (PDF, anteprima, link condiviso), con il numero d'ordine dei soli brani e il
    totale delle durate valide. Le voci vuote non escono; una durata scritta male non entra nel totale
    e si conta a parte, così il totale non finge di essere completo. */
 function scalettaList(src){
-  var arr=scalettaNorm(src!==undefined ? src : state.scaletta), T=scalettaTipi();
+  var arr=scalettaNorm(src!==undefined ? src : state.scaletta), T=scalettaTipi(), v2=scalettaV2(arr);
   var rows=[], n=0, tot=0, senza=0;
   arr.forEach(function(v){
     if(scalettaVuota(v)) return;
-    var sec=scalettaSecondi(v.durata), br=(v.tipo==="brano"), tit=v.titolo.trim();
+    var sec=scalettaSecondi(v.durata), br=(v.tipo==="brano" || (v2 && v.tipo==="bis")), tit=v.titolo.trim();
     if(br) n++;
     if(sec) tot+=sec; else if(br) senza++;
+    var nota=v.note.trim();
+    if(v2){ nota=[v.note_fonico, v.mic>0 ? v.mic+(v.mic===1?" microfono":" microfoni") : "", v.ora, v.dove, nota].filter(Boolean).join(" · "); }
     rows.push({ n:br?String(n):"", tipo:v.tipo, segno:!br,
       testo: br ? (tit || "(senza titolo)") : (T[v.tipo]+(tit ? " · "+tit : "")),
-      durata: sec ? scalettaFmt(sec) : "", note: v.note.trim() });
+      durata: sec ? scalettaFmt(sec) : "", note: nota, chi: v2 ? (v.canta||"") : "" });
   });
   return { rows:rows, count:rows.length, brani:n, tot:tot, totTxt:tot?scalettaFmt(tot):"", senzaDurata:senza };
 }
@@ -14222,16 +14237,37 @@ function sanitizeItems(arr){
     });
   })();
 }
+/* TETTI AI DOCUMENTI CHE ARRIVANO DA FUORI (sicurezza 25/12/2026, B7): un link #p=/#d= o un file fatti apposta non devono
+   bloccare la scheda prima della domanda «Aprire?». Il progetto vero più grande (30 di collaudo) pesa 141 KB e ha 477
+   elementi; un progetto con 14 versioni arriva a ~3200 elementi, una planimetria vera da 9,3 MB diventa ~12,4 MB in base64 e il
+   cloud arriva a 15 MB: 30000 elementi (prepareDoc ~226 ms) e 32 MB lasciano passare tutto il reale, comprese le copie d'emergenza. Il link compresso ha un tetto suo (la decompressione LZ non si
+   interrompe a metà, quindi il tetto sul testo già decompresso non basta da solo contro un link-bomba). */
+var TETTO_TESTO=5*1024*1024, TETTO_LINK_COMPRESSO=1024*1024, TETTO_ELEMENTI=30000, TETTO_FILE=32*1024*1024;
+function contaElementiDoc(o){
+  if(!o || typeof o!=="object") return 0;
+  var n=0, vs=Array.isArray(o.variants)?o.variants:null;
+  if(vs) vs.forEach(function(v){ var st=v&&v.state; if(st && Array.isArray(st.items)) n+=st.items.length; });
+  else if(Array.isArray(o.items)) n=o.items.length;
+  return n;
+}
+function docOltreTetti(o){ return contaElementiDoc(o)>TETTO_ELEMENTI; }
+function linkTroppoGrande(){
+  try{ history.replaceState(null,"",location.pathname+location.search); }catch(e){}   /* l'hash enorme non resta in barra: non si riprova a ogni ricarica */
+  setTimeout(function(){ showToast("Il link è troppo grande per essere aperto.",true); },800);   /* il toast nasce a fine script: all'avvio non c'è ancora */
+}
 function loadFromHash(){
   try{
     var pm=(location.hash.match(/[#&]p=([^&]+)/)||[])[1];        /* formato compatto (Condividi) */
     var dm=(location.hash.match(/[#&]d=([^&]+)/)||[])[1];        /* formato JSON base64 (generato dall'AI) */
     if(!pm && !dm) return false;
+    if((pm||dm).length>TETTO_LINK_COMPRESSO){ linkTroppoGrande(); return false; }   /* PRIMA di decomprimere */
     var raw;
     if(pm) raw=LZString.decompressFromEncodedURIComponent(pm);
     else   raw=b64urlToStr(dm);
     if(!raw) return false;
+    if(raw.length>TETTO_TESTO){ linkTroppoGrande(); return false; }
     var obj=JSON.parse(raw);
+    if(docOltreTetti(obj)){ linkTroppoGrande(); return false; }   /* PRIMA di prepareDoc */
     if(dm) obj.items=sanitizeItems(obj.items);                   /* JSON AI: ripulisci e rendi validi gli elementi */
     var prepared=prepareDoc(pm ? motoriSpegniNellaCopia(obj) : obj);   /* valida prima di qualsiasi sostituzione; il link condiviso aperto come copia non porta i motori accesi */
     guardDocumentReplacement({reason:pm?"aprire un link condiviso":"aprire un progetto generato",
@@ -17180,7 +17216,6 @@ function custNuovaForma(k, a, b, pts, testo){
   return it;
 }
 function custLimita(p){ var S=state.stage, mx=Math.max(S.w,S.d)*0.1; return {x:Math.max(-mx, Math.min(S.w+mx, p.x)), y:Math.max(-mx, Math.min(S.d+mx, p.y))}; }
-function custPunto(e){ var p=svgPoint(e); return custLimita({x:custAggancia(p.x, e), y:custAggancia(p.y, e)}); }
 /* Maiusc: quadrato/cerchio, o linea a 0/45/90° */
 function custVincola(k, a, b, e){
   if(!e || !e.shiftKey) return b;
@@ -17695,7 +17730,6 @@ function custFormaCampo(campo, raw){
   if(!custImpostaGeometria(it, campo, v, custSup()) || JSON.stringify(it)===prima){ renderProps(); return false; }
   render(); save(); return true;
 }
-function custFormaImposta(campo, v){ return custFormaCampo(campo, v); }   /* nome di prima (Tappa 2) */
 
 /* ---------- PRECISIONE: spostare, ridimensionare, trascinare il capo di una linea (dal gestore del palco) ---------- */
 function custSup(){ return {w:+state.stage.w||0, d:+state.stage.d||0}; }
@@ -18205,7 +18239,6 @@ function custRenderContorno(it, forza){   /* forza: riscrive anche il campo che 
    (body.cust-editor) e, se arrivano lo stesso (scorciatoie, proxy, ricerca), si fermano qui col messaggio unico. */
 var CUST_BLOCCATI="#fileBtn,#fileMenu [data-file],#evChip,#variantBar,#variantMenu [data-vm],#projStatus,#bChanList,#bRichiedi,#bExportHdr,#bShareHdr,#accountBtn,"+
   "#cloudSignout,#bCloud,#bHdrPdf,#bHdrImport,#bVenue,#bPdf,#bAi,#bShare,#bStageShape,#bAdattaPalco,#venueBtnImport,#venueBtnReload";
-function custBlocca(){ if(!custEditorAttivo()) return false; custEditorAvvisa(); return true; }
 (function(){
   try{
     document.addEventListener("click", function(e){
@@ -18530,9 +18563,11 @@ function stageDimsMarkup(){
     /* profondità (+ altezza) sul lato verticale libero (sinistra preferita, poi destra) */
     var leftOpen=open(r,"left"), rightOpen=open(r,"right");
     if(leftOpen||rightOpen){ var lft=leftOpen, dx=lft?r.x-o1:r.x+r.w+o1;
-      s += '<text class="dim-edge" x="'+dx+'" y="'+cy+'" text-anchor="middle" transform="rotate(-90 '+dx+' '+cy+')">'+fmtM(r.d)+'</text>';
+      /* N11_usa_3 (A1): con la vista girata (telefono/iPad in verticale) la scena è già dentro rotate(-90): il -90 della quota sommato dava 180° (scritta capovolta). Sullo schermo si controruota di +90; esport (PDF/PNG) restano a -90 */
+      var qrot=_sceneRuota ? 90 : -90;
+      s += '<text class="dim-edge" x="'+dx+'" y="'+cy+'" text-anchor="middle" transform="rotate('+qrot+' '+dx+' '+cy+')">'+fmtM(r.d)+'</text>';
       if(r.h){ var hx=lft?r.x-o2:r.x+r.w+o2;
-        s += '<text class="dim-h" x="'+hx+'" y="'+cy+'" text-anchor="middle" transform="rotate(-90 '+hx+' '+cy+')">h '+r.h+' cm</text>'; }
+        s += '<text class="dim-h" x="'+hx+'" y="'+cy+'" text-anchor="middle" transform="rotate('+qrot+' '+hx+' '+cy+')">h '+r.h+' cm</text>'; }
     } else if(r.h && (topOpen||botOpen)){ var hu=topOpen;   /* nessun lato verticale libero: altezza sul lato orizzontale */
       s += '<text class="dim-h" x="'+cx+'" y="'+(hu?r.y-o2:r.y+r.d+o2+6)+'" text-anchor="middle">h '+r.h+' cm</text>';
     }
@@ -20636,7 +20671,6 @@ function cabSalitaM(a, b){
 /* tagli del multicore / del cavo di rete (m): i multicore di service si vendono a tagli più lunghi dell'XLR; oltre 100 m = rete o fibra (R17-R18) */
 var CAB_MC_CUTS=[10,15,20,30,40,50,60,80,100];
 function cabCutMc(m){ for(var i=0;i<CAB_MC_CUTS.length;i++){ if(CAB_MC_CUTS[i]>=m-1e-9) return CAB_MC_CUTS[i]; } return null; }
-function cabMargin(){ return 0; }   /* legacy, non più usato per il calcolo */
 function polyLen(pts){ var d=0; for(var i=1;i<pts.length;i++){ d+=Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]); } return d; }
 /* ── Routing ORTOGONALE dei cavi (mai diagonali): percorso a L, run lungo l'asse dominante + gomito vicino al bersaglio ── */
 function orthCorner(a,b){ return (Math.abs(b[1]-a[1])>=Math.abs(b[0]-a[0])) ? [a[0],b[1]] : [b[0],a[1]]; }
@@ -20753,9 +20787,6 @@ function obstacleRects(){
   });
   return rects;
 }
-function _segHits(p,q,rects){ var x0=Math.min(p[0],q[0]),x1=Math.max(p[0],q[0]),y0=Math.min(p[1],q[1]),y1=Math.max(p[1],q[1]);
-  for(var i=0;i<rects.length;i++){ var r=rects[i]; if(x0<r.x1 && x1>r.x0 && y0<r.y1 && y1>r.y0) return true; } return false; }
-function _uniqNums(arr){ arr.sort(function(a,b){return a-b;}); var o=[]; for(var i=0;i<arr.length;i++){ if(!o.length||Math.abs(arr[i]-o[o.length-1])>0.5) o.push(arr[i]); } return o; }
 /* L3 (15/11/2026, CAVI_SUL_PALCO R7-R10, decisione di Simone: «ortogonale di serie, diretto come opzione»).
    Instradatore ortogonale a COSTO MINIMO: A* su reticolo (passo 20 cm + le linee degli ingombri, delle corsie e dei due capi), stato =
    (nodo, direzione) per la penalità di curva, coda binaria. Gli ingombri (core + 6 cm) sono vietati; la fascia di rispetto (16 cm) costa un
@@ -21971,23 +22002,6 @@ function cabLoomRegions(polys){
   });
   return out;
 }
-function cabLoomMarkup(polys){
-  if(state.cab.looms===false || polys.length<2) return '';
-  var regs=cabLoomRegions(polys); window.__loomN=regs.length;   /* letto dalla legenda (stesso passaggio di render) */
-  if(!regs.length) return '';
-  var LBL=window.__cabStatic || state.cab.labelMode==="always" || document.body.classList.contains("viewmode");
-  var s='<g class="cab-loomlayer cabgrp" data-own="">';   /* C3: i fasci (aggregato) sfumano con qualunque hover */
-  regs.forEach(function(r){
-    var w=Math.min(8+2.5*r.n, 20);   /* fascia più larga con più cavi */
-    var x1,y1,x2,y2; if(r.ori==='h'){ x1=r.a; x2=r.b; y1=y2=r.pos; } else { x1=x2=r.pos; y1=r.a; y2=r.b; }
-    s+='<path class="cab-loom" style="stroke-width:'+w.toFixed(1)+'px" d="M '+x1.toFixed(1)+' '+y1.toFixed(1)+' L '+x2.toFixed(1)+' '+y2.toFixed(1)+'"/>';
-    if(LBL && state.cab.showLabels!==false){
-      var mx=(x1+x2)/2, my=(y1+y2)/2, tr=(r.ori==='v')?' transform="rotate(-90 '+mx.toFixed(1)+' '+my.toFixed(1)+')"':'';
-      s+='<text class="cab-lbl cab-loom-lbl" x="'+mx.toFixed(1)+'" y="'+(my-(w/2+3)).toFixed(1)+'"'+tr+' text-anchor="middle">sub-snake ×'+r.n+'</text>';
-    }
-  });
-  return s+'</g>';
-}
 function cablingMarkup(){
   window.__loomN=0;   /* azzera PRIMA degli early-return: la legenda non deve leggere un conteggio stantio */
   if(!state.cab || !state.cab.on) return '';
@@ -22593,7 +22607,6 @@ function elecConnOf(it, a, ov){
   if(k==="cee") return {k:"cee", label:"CEE"+(a>32?"63":(a>16?"32":"16"))};
   return {k:"sk", label:"Schuko"};
 }
-function elecMargin(){ return 0.2; }
 function elecKW(w){ return (w/1000).toFixed(1).replace(".",",")+" kW"; }
 /* Corrente del totale (23/11/2026): in trifase la corrente utile è quella PER FASE, W/(230·3): 21,4 kW erano «93 A», che a chi legge fa pensare a quadri da 32 A troppo piccoli; sono ~31 A per fase. Monofase invariato (W/230). Solo testo: i W e i carichi non cambiano. */
 function elecAmpTot(totW, trifase){ if(!trifase) return Math.round(totW/ELEC_VOLT)+" A"; var f=Math.round(totW/(ELEC_VOLT*3)); return f<1 ? "<1 A per fase" : "~"+f+" A per fase"; }
@@ -27272,7 +27285,7 @@ function renderProps(){
         var pcv=document.getElementById("pRigCavi"); if(pcv){ var pt2=sosp2 ? luciPesoCaviTesto(it) : ""; pcv.textContent=pt2; pcv.style.display=pt2 ? "block" : "none"; } }
     } }
   var mirb=document.getElementById("pMirror");   /* Specchia: azione, accanto a Duplica ed Elimina */
-  if(mirb){ var canM=canMirror(it); mirb.style.display=canM?"":"none";
+  if(mirb){ var canM=canMirror(it) && itemEditable(it); mirb.style.display=canM?"":"none";
     mirb.className="btn"+(canM&&it.mir?" primary":""); mirb.setAttribute("aria-pressed", (canM&&it.mir)?"true":"false"); }
   var isDbl2 = it.doppia===true || !!DOUBLE_TYPES[it.type];
   document.getElementById("pLabel2Wrap").style.display = isDbl2 ? "block" : "none";
@@ -28897,7 +28910,7 @@ function canMirror(it){ return !!(it && !NO_MIRROR[it.type]); }
 function mirrorSel(){ primaDiAgire();
   var sel1=selItems();
   if(!sel1.length) return;
-  var its=sel1.filter(canMirror), movable=sel1.filter(itemEditable);
+  var its=sel1.filter(canMirror).filter(itemEditable), movable=sel1.filter(itemEditable);   /* col lucchetto chiuso l'elemento resta com'è, come per Ruota */
   if(sel1.length>1 && movable.length>1){
     var cx=selBBoxCenter(movable)[0];
     movable.forEach(function(it){
@@ -31935,7 +31948,10 @@ function showDragHintOnce(){
   var x=document.createElement("button"); x.type="button"; x.setAttribute("aria-label",uiT("tel.cat.chiudi")); x.textContent="✕";
   x.addEventListener("click", function(){ if(t.parentNode) t.remove(); });
   t.appendChild(s); t.appendChild(x); m.appendChild(t);
-  setTimeout(function(){ if(t.parentNode) t.remove(); }, 9000);
+  /* UI-1 D1: il suggerimento sta sul palco; toccando dock o menu si apre un foglio e lui va via (restava sopra Esporta e sopra il disegno) */
+  var _via=function(ev){ if(ev.target && ev.target.closest && ev.target.closest("#mDock,#mActions")){ if(t.parentNode) t.remove(); document.removeEventListener("pointerdown",_via,true); } };
+  document.addEventListener("pointerdown", _via, true);
+  setTimeout(function(){ if(t.parentNode) t.remove(); document.removeEventListener("pointerdown",_via,true); }, 9000);
 }
 /* Quick-add stile Max (08/07): doppio click sul vuoto → digiti il nome, appare la lista dei nomi
    corrispondenti, clicchi/Invio per aggiungere l'elemento nel punto del click. Basta l'iniziale per
@@ -32586,6 +32602,12 @@ function renderMobileList(){
     if(ms) chiudiTrascinandoCheScorre(ms, closeAll); })();   /* da ovunque, come chiesto il 02/09 (14/09) */
   function openCatalog(){ closeAll(); m3Applica(); if(window.__renderRecenti) window.__renderRecenti(); cat.classList.add("open"); bd.classList.add("show"); syncDrawerA11y(); }
   bd.addEventListener("click", closeAll);
+  /* Esc chiude il foglio mobile aperto (Aggiungi, Elementi, Menu): da tastiera o tecnologia assistiva non c'era modo (UI-1 D7). Se una finestra è aperta, l'Esc è sua. */
+  document.addEventListener("keydown", function(e){
+    if(e.key!=="Escape" || e.defaultPrevented || !bd.classList.contains("show")) return;
+    if(document.querySelector(".modal:not([hidden]), .guide-ov")) return;
+    closeAll();
+  });
   window.openDrawer=function(which){ if(which==="cat") openCatalog(); else closeAll(); };
   /* elenco degli elementi (dock «Elementi»): si apre sempre rifatto, e ogni comando lo rifà */
   function openList(){ var ml=document.getElementById("mList"); if(!ml) return; closeAll(); renderMobileList(); ml.classList.add("open"); bd.classList.add("show"); syncDrawerA11y(); }
@@ -33965,7 +33987,7 @@ function renderStagePanel(){
   var list=document.getElementById("blkList"); list.innerHTML="";
   b.forEach(function(r,i){
     var btn=document.createElement("button"); btn.type="button";
-    btn.className="blkchip"+(selBlock===i?" sel":""); btn.textContent = i===0 ? "Palco base" : "Blocco "+i;
+    btn.className="blkchip"+(selBlock===i?" sel":""); btn.textContent = i===0 ? uiT("palco.base") : uiT("palco.blocco",{n:i});
     btn.addEventListener("click", function(){ selBlock=i; renderStagePanel(); render(); });
     list.appendChild(btn);
   });
@@ -33984,7 +34006,7 @@ function renderStagePanel(){
   if(selBlock==null || !b[selBlock]){ bp.hidden=true; renderVenuePanel(); return; }
   bp.hidden=false;
   var r=b[selBlock];
-  document.getElementById("blkTitle").textContent = (selBlock===0 ? "Palco base" : "Blocco "+selBlock)+(r.shape==="semi"?" (semicerchio)":(hasPts(r)?" (deformato)":""));
+  document.getElementById("blkTitle").textContent = (selBlock===0 ? uiT("palco.base") : uiT("palco.blocco",{n:selBlock}))+(r.shape==="semi"?" (semicerchio)":(hasPts(r)?" (deformato)":""));
   document.getElementById("bDelBlock").style.display = b.length>1 ? "" : "none";   /* serve almeno un blocco */
   document.getElementById("bResetBlock").style.display = hasPts(r) ? "" : "none";   /* visibile solo se il blocco è un quadrilatero deformato */
   docCampoEtichette();   /* in piedi (17/11/2026) */
@@ -34108,10 +34130,13 @@ function toggleScaletta(){
   primaDiAgire();
   scalettaEdit=!scalettaEdit;
   if(scalettaEdit){ exitHubModes("scaletta"); clearSelection(); if(typeof exitListMode==="function") exitListMode(); }
+  if(!scalettaEdit && typeof spzChiudi==="function") spzChiudi();   /* spazio dedicato: le parole in sospeso partono prima di chiudere */
   renderScalettaPanel(); render();
+  if(scalettaEdit && typeof spzApri==="function") spzApri();   /* col cloud e l'interruttore acceso il pannello passa allo spazio dedicato; altrimenti resta com'è */
   if(scalettaEdit){ var b=document.getElementById(scalettaVoci().length ? "bScalettaDone" : "scAddBrano"); if(b && b.focus) try{ b.focus({preventScroll:true}); }catch(_e){} }
 }
 function scalettaAggiungi(tipo){
+  if(typeof spzAttivo==="function" && spzAttivo()) return spzAggiungi(tipo);
   primaDiAgire();
   if(!Array.isArray(state.scaletta)) state.scaletta=[];
   if(state.scaletta.length>=200){ if(window.__toast) window.__toast("La scaletta arriva al massimo a 200 voci.", true); return -1; }
@@ -34141,8 +34166,59 @@ function scalettaTogli(i){
   return true;
 }
 /* Numeri, totale e avvisi, senza rifare i campi: si chiama a ogni tasto. */
+/* TASTO «PDF» del pannello Scaletta (25/12/2026): la stessa pagina che esce da Esporta (scalettaPdf), da sola, con piede «GG/MM/AAAA HH:MM · 1 di N» (giorno e ora di generazione, niente versione) e nome «Scaletta - Titolo - AAAA-MM-GG HHMM.pdf».
+   Telefono: foglio di condivisione col file (WhatsApp in un tocco); computer: il PDF si apre in una scheda col suo visore (Scarica); se la condivisione manca o fallisce, download. */
+function scalettaPdfNome(ora){
+  var t=titoloSenzaVersione(state.titolo).replace(/[\\\/:*?"<>|\u0000-\u001f]+/g," ").replace(/\s+/g," ").trim().slice(0,100).trim().replace(/[. ]+$/,"");
+  return "Scaletta"+(t ? " - "+t : "")+" - "+ora.file+".pdf";
+}
+function scalettaPdfCostruisci(){
+  if(typeof spzAttivo==="function" && spzAttivo()) return spzPdfCostruisci();   /* spazio dedicato: il foglio per il fonico dai momenti (un solo disegnatore, quello di S4) */
+  return loadJsPDF().then(function(){
+    var ora=schOraRoma(new Date());
+    var doc=new window.jspdf.jsPDF({orientation:"portrait", unit:"mm", format:"a4", compress:true});
+    if(scalettaPdf(doc, {senzaVersione:true})!==true) throw new Error("scaletta vuota");
+    doc.deletePage(1); pdfCredit(doc, {ora:ora.testo});
+    return {doc:doc, nome:scalettaPdfNome(ora)};
+  });
+}
+function scalettaPdfApri(){
+  var bt=document.getElementById("bScalettaPdf");
+  if(!bt || bt.disabled || ((typeof spzAttivo==="function" && spzAttivo()) ? !spzVociUsabili().length : scalettaList().count<1)) return Promise.resolve(false);
+  var touch=false; try{ touch=!!(navigator.share && navigator.canShare && window.matchMedia && matchMedia("(pointer:coarse)").matches && typeof File==="function"); }catch(_e){}
+  var finestra=null;
+  if(!touch){ try{ finestra=window.open("", "_blank"); }catch(_e){ finestra=null; } }   /* si apre subito, nel gesto dell'utente: poi riceve il PDF */
+  bt.disabled=true;
+  function scarica(r){ r.doc.save(r.nome); toastDownloaded(r.nome); }   /* stesso nome in tutti e tre i percorsi: senza il suffisso dello stato */
+  return scalettaPdfCostruisci().then(function(r){
+    if(touch){
+      var f=null; try{ f=new File([r.doc.output("blob")], r.nome, {type:"application/pdf"}); }catch(_e){ f=null; }
+      if(!f || !navigator.canShare({files:[f]})){ scarica(r); return true; }
+      return navigator.share({files:[f], title:r.nome}).then(function(){ return true; }, function(e){ if(!e || e.name!=="AbortError") scarica(r); return true; });
+    }
+    if(finestra && !finestra.closed){
+      var url=URL.createObjectURL(r.doc.output("blob"));
+      /* la scheda è una paginetta nostra: il PDF incorporato (visore del browser) e «Scarica» col nome vero del file (dal visore il nome sarebbe quello del blob) */
+      var dd=finestra.document, bd=dd.body;
+      dd.title=r.nome;
+      var st=dd.createElement("style"); st.textContent="html,body{margin:0;height:100%;font:14px system-ui,sans-serif;background:#475569}body{display:flex;flex-direction:column}a{align-self:flex-start;margin:8px;padding:8px 16px;border-radius:8px;background:#fff;color:#111827;font-weight:700;text-decoration:none}iframe{flex:1;border:0;width:100%;background:#fff}";
+      dd.head.appendChild(st);
+      var lk=dd.createElement("a"); lk.href=url; lk.download=r.nome; lk.textContent="Scarica"; lk.id="scarica"; bd.appendChild(lk);
+      var fr=dd.createElement("iframe"); fr.src=url; fr.title=r.nome; bd.appendChild(fr);
+      try{ finestra.opener=null; }catch(_e){}
+      setTimeout(function(){ try{ URL.revokeObjectURL(url); }catch(_e){} }, 120000);
+      return true;
+    }
+    scarica(r); return true;   /* niente scheda (blocco popup): scarica */
+  }).catch(function(){
+    if(finestra){ try{ finestra.close(); }catch(_e){} }
+    if(window.__toast) window.__toast("Non sono riuscito a preparare il PDF. Riprova tra un momento.", true);
+    return false;
+  }).then(function(v){ scalettaContorno(); return v; });
+}
 function scalettaContorno(){
   var host=document.getElementById("scRows"); if(!host) return;
+  if(typeof spzAttivo==="function" && spzAttivo()) return;
   var voci=scalettaVoci(), n=0;
   voci.forEach(function(v,i){
     var row=host.querySelector('.sc-row[data-i="'+i+'"]'); if(!row) return;
@@ -34156,6 +34232,8 @@ function scalettaContorno(){
       else { du.removeAttribute("aria-invalid"); du.title=""; } }
   });
   var vu=document.getElementById("scVuota"); if(vu) vu.hidden=voci.length>0;
+  var bp=document.getElementById("bScalettaPdf");
+  if(bp){ var vuota=!(scalettaList().count>0); bp.disabled=vuota; bp.title=vuota ? "Aggiungi almeno un brano" : "Scarica o condividi la sola scaletta in PDF"; }
   var tot=document.getElementById("scTot");
   if(tot){
     var d=scalettaList();
@@ -34167,6 +34245,7 @@ function scalettaContorno(){
 }
 function renderScaletta(forza){
   var host=document.getElementById("scRows"); if(!host) return;
+  if(typeof spzAttivo==="function" && spzAttivo()) return spzRender(forza);   /* spazio dedicato: le righe sono i momenti del server */
   var voci=scalettaVoci(), firma=JSON.stringify(voci);
   if(!forza && firma===_scFirma){ scalettaContorno(); return; }
   _scFirma=firma;
@@ -34229,7 +34308,9 @@ function renderScaletta(forza){
     b.addEventListener("click", function(){ scalettaAggiungi(b.getAttribute("data-sc-add")); });
   });
   var fb=document.getElementById("bScalettaDone"); if(fb) fb.addEventListener("click", toggleScaletta);
+  var pb=document.getElementById("bScalettaPdf"); if(pb) pb.addEventListener("click", function(){ scalettaPdfApri(); });
 })();
+/*__SCALETTA_SPAZIO__*/
 function addStageBlock(){
   var bb=stageBlocks(); recalcStageBBox();
   var base=bb[0], r;
@@ -34441,7 +34522,6 @@ function applyTheme(dark){
 /* A11y canvas (audit H-10): annunci per screen reader nella regione #a11yLive. */
 function a11yAnnounce(msg){ var el=document.getElementById("a11yLive"); if(!el) return; el.textContent=""; setTimeout(function(){ el.textContent=msg; }, 30); }
 function a11yDesc(it){ if(!it) return ""; var nm=(it.label!=null&&it.label!=="")?String(it.label):((typeof defaultLabel==="function"&&defaultLabel(it.type)) || (TYPES[it.type]&&TYPES[it.type].nome) || String(it.type||"elemento")); return nm+", posizione "+Math.round(it.x)+", "+Math.round(it.y)+(it.rot?(", ruotato "+Math.round(it.rot)+" gradi"):""); }
-function a11yItemIndex(id){ var a=state.items||[]; for(var i=0;i<a.length;i++){ if(a[i].id===id) return i; } return -1; }
 /* Finestre costruite fuori dal motore di dialogo: nessuna aveva un gestore di Esc, e «Produzione —
    reparti» restava perfino a intercettare i click. In più un solo Esc chiudeva TRE livelli insieme
    (finestra + selezione sul palco + ricerca nel catalogo): ora chiude un livello per volta. (06/08) */
@@ -34879,7 +34959,7 @@ function layoutStrings(counts, out){
             ["vle","Viole","violapost","Viola"],["vc","Violoncelli","violoncello","Violoncello"]];
   var sizes=secs.map(function(s){ return counts[s[0]]||0; });
   var total=sizes.reduce(function(a,b){ return a+b; },0);
-  if(!total) return STR_R0;
+  if(!total && !(counts.cb||0)) return STR_R0;   /* solo contrabbassi: si disegnano lo stesso (prima si perdevano senza avviso) */
   var rows = total<=8 ? 1 : (total<=20 ? 2 : 3);
   /* ripartizione di ogni sezione sulle file (file davanti ≥ dietro) */
   var split=sizes.map(function(n){
@@ -34910,7 +34990,7 @@ function layoutStrings(counts, out){
     }
     /* Contrabbassi: arco corto dietro/destra dei violoncelli */
     if(nb){
-      var Rb=STR_R0+DR*rows, a0=(m0-1)/2*P*0.55;
+      var Rb=STR_R0+DR*rows, a0=m0 ? (m0-1)/2*P*0.55 : -(nb-1)/2*P;   /* senza altri archi i contrabbassi si centrano sul podio */
       for(var jb=0;jb<nb;jb++){
         var ab=a0+jb*P, xb=Rb*Math.sin(ab), yb=-Rb*Math.cos(ab);
         res.push({type:"contrabbasso", x:Math.round(xb), y:Math.round(yb),
@@ -35011,7 +35091,7 @@ function buildOrchestraOut(counts){
   });
 
   /* 5. podio + dimensionamento palco */
-  out.push({type:"podio", x:0, y:0, rot:0, label:""});
+  out.push({type:"podio", x:0, y:0, rot:0, label:"Direttore"});
   return out;
 }
 
@@ -35095,16 +35175,6 @@ function assessOut(out, stageW, stageD, fp){
   return {tooSmall:tooSmall, overlaps:overlaps, relevantOverlaps:overlaps, measure:m};
 }
 
-function orchestraScore(counts, stageW, stageD){
-  var out=buildOrchestraOut(counts), m=measureOrchestraOut(out), fp=frontPad(m), C={x:stageW/2, y:stageD-fp};
-  var overflow =
-    Math.max(0, -(C.y+m.minY))+
-    Math.max(0, C.y+m.maxY-stageD)+
-    Math.max(0, -(C.x-m.maxX))+
-    Math.max(0, C.x+m.maxX-stageW);
-  var a=assessOut(out, stageW, stageD, fp);
-  return overflow + a.relevantOverlaps*35;
-}
 
 
 
@@ -37237,10 +37307,6 @@ MIKING.batteria={ options:[["full","Completa (un mic per pezzo)"],["reduced","Ri
   } };
 /* "Nessun microfono": scelta esplicita → 0 canali, nessun errore nella input list. Applicata a TUTTE le microfonazioni. */
 Object.keys(MIKING).forEach(function(t){ var mk=MIKING[t], orig=mk.chans; mk.chans=function(m, it){ return m==="__nomic__" ? [] : orig(m, it); }; });   /* it: la batteria legge i suoi pezzi */
-/* sorgente canali di un elemento multi-input: se ha una microfonazione scelta usa quella, altrimenti IN_MULTI fisso */
-function inMultiList(it){ var mk=MIKING[it.type]; if(mk) return mk.chans(it.miking||mk.def, it);
-  var cc=compChans(it); if(cc) return cc;
-  return IN_MULTI[it.type]; }
 /* Componibile con canali che seguono i pezzi montati (set percussioni): la lista non promette
    microfoni su strumenti che non ci sono. Null = usa l'IN_MULTI fisso. */
 function compChans(it){ var c=it&&COMP[it.type]; return (c&&c.chans)?c.chans(it):null; }
@@ -38357,9 +38423,10 @@ function sedieDi(it){
   if(STOOL_POSTAZ[ty]!=null) return 0;   /* il contrabbasso sta su uno sgabello: lo conta sgabelliDi */
   return (isPost && (it.doppia===true || DOUBLE_TYPES[ty])) ? 2 : 1;
 }
-function countAccessori(){
-  var sedie=0, sgabelli=0, hearbacks=0, poltrone=poltroneDi(state.items), L=leggiiConteggio(state.items);
-  state.items.forEach(function(it){
+function countAccessori(items){
+  var lista=items||state.items;   /* parametro facoltativo: senza, lo stato corrente (come prima) */
+  var sedie=0, sgabelli=0, hearbacks=0, poltrone=poltroneDi(lista), L=leggiiConteggio(lista);
+  lista.forEach(function(it){
     var t=TYPES[it.type]; if(!t) return;
     sedie+=sedieDi(it);
     // leggii: contati fuori dal giro, con leggiiConteggio() (la stessa regola del cartiglio)
@@ -38811,7 +38878,6 @@ function sectionColor(name){
   var h=0; for(var i=0;i<name.length;i++) h=(h*31+name.charCodeAt(i))>>>0;
   return SECTION_PALETTE[h%SECTION_PALETTE.length];
 }
-function techSoloOn(){ return soloOn("cabin")||soloOn("cabout")||soloOn("mond"); }
 /* elemento che, nel solo/fuoco di un layer di cablaggio, diventa un PUNTO colorato+nominato:
    audio (cabin/cabout/mond) = i MUSICISTI · power (elec) = i CARICHI (Simone 21/07: Power come Input). */
 function techDotItem(it, id){
@@ -39742,7 +39808,6 @@ function renderPmAccList(){
   var _mc=macchineAscolto(); if(_mc) s+='<div class="insp-row"><b>Macchine e aste</b><small>'+esc(macchineTesto(_mc))+'</small></div>';
   el.innerHTML=s;
 }
-var cabOpen=false;   /* legacy: pannello tolto */
 /* famiglia del cavo selezionato: serve al comando «Segmenta», che vale per tutte e tre */
 function cabSelFam(){
   if(selCab) return {fam:"cab", key:selCab, store:(state.cab&&state.cab.manual)};
@@ -40503,7 +40568,6 @@ function cabUnlinkOne(key){
   var dopo=patchList().rows.filter(function(r){ return r.box && !r.reserved && !r.spare; }).length;
   return Math.max(1, prima-dopo);
 }
-function cabMicToggle(key){ var m=cabManual(key); m.micOff=!m.micOff; if(m.micOff) delete m.mic; __cabRes=null; save(); render(); }
 /* Input list: cambia il microfono/tipo di un canale (testo libero: "SM58", "DI", "Line"…). Vuoto = togli il mic. */
 /* Cambiando microfono il 48V forzato a mano si azzera e torna quello del microfono nuovo (revisione 28/09):
    restava quello di prima, e un KM184 messo al posto di un SM58 usciva senza phantom. */
@@ -40546,7 +40610,6 @@ function cabSetStandShared(key, v){
   __cabRes=null; save(); render();
 }
 function cabSetP48(key, v){ var m=cabManual(key); if(v==null) delete m.p48; else m.p48=!!v; __cabRes=null; save(); render(); }
-function cabMoveInput(key, dir){ _listMove(patchList().rows.map(function(r){return r.key;}), key, dir, function(o){ state.cab.order=o; }); }
 function cabMoveMonitor(id, dir){ _listMove(monitorList().rows.map(function(r){return r.sinkId;}), id, dir, function(o){ state.cab.monOrder=o; }); }
 /* Rinomina dell'elemento dalla riga di una lista. Serve a TUTTE le liste (Input, Monitor, Power):
    il nome è dell'elemento, non del canale — perciò invalida entrambe le cache dei motori. */
@@ -43122,11 +43185,11 @@ function techAccordionOpen(which){
      non la riportava (il flag non si ripristina): solo un reload. I layer si escludono gia' da
      soli, quindi l'esclusivita' qui serve solo alle tre sezioni che NON sono corpo di un layer. */
   var mia=ACC_DEL_LAYER[layerAccOpen]||null;   /* la lista che il layer aperto sta mostrando: intoccabile */
-  auditOpen=cabOpen=elecOpen=false;            /* questi tre non sono mai il corpo di un layer */
+  auditOpen=elecOpen=false;                    /* queste non sono mai il corpo di un layer */
   if(mia!=="patch") patchOpen=false;
   if(mia!=="mon")   monOpen=false;
   if(mia!=="load")  loadOpen=false;
-  if(which==="audit")auditOpen=true; else if(which==="cab")cabOpen=true; else if(which==="elec")elecOpen=true;
+  if(which==="audit")auditOpen=true; else if(which==="elec")elecOpen=true;
   else if(which==="patch")patchOpen=true; else if(which==="mon")monOpen=true; else if(which==="load")loadOpen=true;
 }
 /* Maniglia di ridimensionamento della colonna destra (solo desktop). Trascina la cucitura canvas↔props:
@@ -43175,7 +43238,7 @@ function conteggiEsatti(items){
   var it=items||state.items||[], out={musicisti:0, sedie:0, leggii:0, pedane:0, gr:[]};
   if(!it.length) return out;
   try{ out.musicisti=musicistiFamiglie(it).tot; }catch(_e){}
-  var c=countAccessori(); out.sedie=c.sedie; out.leggii=c.leggii;
+  var c=countAccessori(it); out.sedie=c.sedie; out.leggii=c.leggii;
   try{ out.gr=pedaneLegenda(it); }catch(_e){}
   out.pedane=out.gr.reduce(function(a,g){ return a+g.n; }, 0);
   return out;
@@ -44447,8 +44510,7 @@ function progettoDataEvento(p){
 /* ===== SCHEDA EVENTO nell'app (S3, 24/12/2026) — funzioni pure =====
    La scheda (testo Markdown, nove sezioni) sta sul server; il pannello la mostra e la corregge con le RPC `scheda_*` (sessione normale: i token OAuth
    sono respinti dal database). Qui sotto solo logica senza rete né DOM, provata in test/engines.test.mjs. */
-var SCHEDA_SEZIONI=["info","convocazioni","organico","logistica","pasti","scaletta","mixerini","note","post_concerto"];   /* ordine della cartellina cartacea */
-var SCHEDA_NOMI={info:"Info evento",convocazioni:"Convocazioni e orari",organico:"Organico",logistica:"Logistica",pasti:"Pasti",scaletta:"Scaletta",mixerini:"Mixerini",note:"Note",post_concerto:"Post-concerto"};
+/* SCHEDA_SEZIONI, SCHEDA_NOMI, SCHEDA_COLONNE: una fonte sola, src/scheda-sezioni.js (iniettato più sopra) */
 /* Decisione di Simone (24/12/2026, proposta approvata): la scheda resta scrivibile anche a progetto BLOCCATO (il blocco protegge il disegno, non la scheda),
    come già per Claude via MCP. Un solo interruttore: mettendo false il pannello diventa di sola lettura sui progetti bloccati. */
 var SCHEDA_SCRIVIBILE_SE_BLOCCATO=true;
@@ -44513,7 +44575,6 @@ function schedaMdHtml(testo){
 }
 /* Sezioni a TABELLA: editor a righe. Il modello (pre, cols, rows, post) riscrive lo STESSO markdown a colonne fisse che leggono MCP e schede.py
    («| a | b |», separatore «|---|---|», cella vuota = «| |»). Il testo prima e dopo la tabella resta com'è: markdown → righe → markdown non cambia niente. */
-var SCHEDA_COLONNE={convocazioni:["Ora","Cosa","Chi","Dove","Nota"],organico:["Ruolo","Nome","Note"],scaletta:["N°","Titolo","Chi canta","Note"],mixerini:["Musicista","Canali","Nomi"]};
 function schedaCella(c){ return String(c==null?"":c).replace(/\r?\n/g," ").replace(/\|/g,"\\|").trim(); }
 function schedaRigaMd(celle){ return "|"+celle.map(function(c){ var t=schedaCella(c); return t?" "+t+" ":" "; }).join("|")+"|"; }
 function schedaTabellaModello(testo, col){
@@ -44558,6 +44619,7 @@ function schedaEsito(r){
   if(r.ok===true) return {tipo:"ok", versione:r.versione, revisione:r.revisione, nessunCambiamento:r.nessun_cambiamento===true};
   switch(r.errore){
     case "versione_cambiata": return {tipo:"conflitto", versioneAttuale:r.versione_attuale};
+    case "spazio_dedicato": return {tipo:"spazio", spazio:String(r.spazio||"")};   /* N8-3: la sezione è lo specchio di uno spazio dedicato (scaletta, organico): si scrive lì, non qui */
     case "forma_non_valida": return {tipo:"forma", elenco:Array.isArray(r.elenco)?r.elenco.map(String):[], formato:r.formato||""};
     case "non_autenticato": return {tipo:"accedi"};
     case "non_trovato": return {tipo:"nontrovato"};
@@ -44714,6 +44776,17 @@ function schedaPdfHtml(s){
   return '<div class="sc-pdf"><div class="sc-pdf-h">'+esc(uiT("esporta.dallaScheda"))+' · PDF</div><div class="sc-pdfb">'+pdfB("scaletta_fonico",uiT("esporta.schedaScaletta"))+pdfB("convocazioni_orari",uiT("esporta.schedaConvocazioni"))+
     pdfB("logistica",uiT("esporta.schedaLogistica"))+pdfB("cartellina_a3",uiT("esporta.schedaCartellina"))+'</div>'+(s.pdfMsg?'<div class="sc-av'+(s.pdfMsg.ko?" sc-err":"")+'" role="status">'+esc(s.pdfMsg.testo)+'</div>':'')+'</div>';
 }
+/* Sezioni-specchio (N8-3): con gli spazi dedicati accesi `scaletta` e `organico` sono una COPIA in sola lettura di ciò che sta nello spazio. Il testo resta visibile; sopra, la frase e (per la scaletta) il tasto che apre il pannello. */
+function schedaSpecchioHtml(z){
+  if(!z || !z.spazio) return "";
+  var sc=(z.spazio==="scaletta");
+  return '<div class="sc-av sc-spec">'+esc(sc ? uiT("scheda.specchioScaletta") : uiT("scheda.specchioOrganico"))+(sc ? ' '+schedaBtn("apri-spazio",uiT("scheda.apriScaletta"),"sc-ghost",' data-s="scaletta"') : '')+'</div>';
+}
+function schedaApriSpazio(sez){
+  if(sez!=="scaletta") return;
+  schedaChiudi(true);
+  if(!scalettaEdit) toggleScaletta();
+}
 function schedaDisegna(){
   var ov=document.getElementById("schedaOv"); if(!ov||!SC) return;
   var s=SC, sola=schedaSola(), h="", testa="", corpo="", piede="";
@@ -44740,7 +44813,7 @@ function schedaDisegna(){
       var tag=vuota?'<i class="sc-tag">'+esc(uiT("scheda.vuota"))+'</i>':(nz?'<i class="sc-tag sc-tag-dc">'+esc(uiT("scheda.daChiarire",{n:nz}))+'</i>':'');
       return '<div class="sc-sez'+(aperta?" aperta":"")+'" data-s="'+esc(z.sezione)+'">'+
         '<div class="sc-sh"><button type="button" class="sc-nome" data-sc="apri" data-s="'+esc(z.sezione)+'" aria-expanded="'+(aperta?"true":"false")+'"><span class="sc-car" aria-hidden="true">▸</span><span class="sc-nm">'+esc(nm)+'</span>'+tag+'</button></div>'+
-        (aperta?'<div class="sc-sc"><div class="sc-tools">'+(sola?"":schedaIco("mod",SCHEDA_ICO_MOD,uiT("scheda.modificaSez",{s:nm}),' data-s="'+esc(z.sezione)+'"'))+schedaIco("cron",SCHEDA_ICO_CRON,uiT("scheda.cronologia")+" · "+nm,' data-s="'+esc(z.sezione)+'"')+'</div><div class="sc-md">'+(vuota?'<p class="sc-vuota">'+esc(uiT("scheda.vuota"))+'</p>':schedaMdHtml(z.testo))+'</div></div>':'')+'</div>';
+        (aperta?'<div class="sc-sc"><div class="sc-tools">'+(sola||z.spazio?"":schedaIco("mod",SCHEDA_ICO_MOD,uiT("scheda.modificaSez",{s:nm}),' data-s="'+esc(z.sezione)+'"'))+schedaIco("cron",SCHEDA_ICO_CRON,uiT("scheda.cronologia")+" · "+nm,' data-s="'+esc(z.sezione)+'"')+'</div>'+schedaSpecchioHtml(z)+'<div class="sc-md">'+(vuota?'<p class="sc-vuota">'+esc(uiT("scheda.vuota"))+'</p>':schedaMdHtml(z.testo))+'</div></div>':'')+'</div>';
     }).join("");
     if(!s.offline) corpo+=schedaPdfHtml(s);   /* S4: piede «PDF» con i fogli della cartellina */
   } else if(s.vista==="modifica"){
@@ -44771,6 +44844,7 @@ function schedaDisegna(){
 }
 function schedaModifica(sez){
   var s=SC; if(!s||schedaSola()) return;
+  if((s.sezioni||[]).some(function(z){ return z.sezione===sez && z.spazio; })) return;   /* specchio di uno spazio dedicato: sola lettura */
   s.vista="modifica"; s.sel=sez; s.bozza=schedaTestoSez(sez); s.base=schedaVersioneSez(sez); s.mod=SCHEDA_COLONNE[sez]?schedaTabellaModello(s.bozza,SCHEDA_COLONNE[sez]):null; s.tab=s.mod?"righe":"testo"; s.conflitto=null; s.msg=null; s.chiedi=null;
   schedaDisegna();
 }
@@ -44793,6 +44867,11 @@ function schedaSalva(){
         if(!z){ s.msg={tipo:"err", testo:schedaErroreTesto(er2||"vuota")}; schedaDisegna(); return; }
         s.conflitto={testo:String(z.testo||""), versione:z.versione|0}; schedaDisegna();
       });
+      return;
+    }
+    if(e.tipo==="spazio"){   /* mai un errore generico: si dice dove si scrive, e la sezione torna di sola lettura */
+      s.msg={tipo:"err", testo:(e.spazio==="scaletta" ? uiT("scheda.specchioScaletta") : uiT("scheda.specchioOrganico"))};
+      schedaLeggi(function(){ if(SC===s){ s.vista="lista"; s.aperte[e.spazio]=true; s.msg={tipo:"err", testo:(e.spazio==="scaletta" ? uiT("scheda.specchioScaletta") : uiT("scheda.specchioOrganico"))}; schedaDisegna(); } });
       return;
     }
     if(e.tipo==="forma") s.msg={tipo:"err", testo:(e.elenco.join(" · ")||uiT("scheda.nonValida"))};
@@ -44846,6 +44925,7 @@ function schedaGuscio(){
     if(a==="chiudi") schedaChiudi(false);
     else if(a==="apri"){ SC.aperte[sez]=!SC.aperte[sez]; schedaDisegna(); }
     else if(a==="mod") schedaModifica(sez);
+    else if(a==="apri-spazio") schedaApriSpazio(sez);
     else if(a==="cron") schedaCronologia(sez);
     else if(a==="indietro"){ if(SC.vista==="modifica" && SC.bozza!==schedaTestoSez(SC.sel)){ SC.chiedi="scarta"; schedaDisegna(); } else schedaTorna(); }
     else if(a==="scarta-si"){ var ch=SC.chiedi; SC.chiedi=null; if(ch==="scarta-chiudi") schedaChiudi(true); else schedaTorna(); }
@@ -46058,10 +46138,11 @@ function importaFinestra(){
   }
   function leggiFile(f){
     var mio=++S.seq; nessuna(); errore(""); $("impFileNome").textContent=String(f.name||"").slice(0,60);
+    if(f.size>TETTO_FILE){ errore("Il file è troppo grande per essere aperto."); return; }   /* prima di leggerlo (B7) */
     var rd=new FileReader();
     rd.onload=function(){
       if(mio!==S.seq) return;
-      var prep; try{ var parsed=JSON.parse(String(rd.result)); if(!parsed || typeof parsed!=="object") throw new Error("Formato non valido"); prep=prepareDoc(importaDocumentoDaFile(parsed)); }
+      var prep; try{ var parsed=JSON.parse(String(rd.result)); if(!parsed || typeof parsed!=="object") throw new Error("Formato non valido"); if(docOltreTetti(parsed)) throw {code:"TROPPI",message:"Il file contiene troppi elementi per essere aperto."}; prep=prepareDoc(importaDocumentoDaFile(parsed)); }
       catch(err){ errore((err && err.code && err.message) || uiT("imp.errFile")); return; }
       venueRiduciPreparato(prep,function(){ if(mio===S.seq) preparato(prep, f.name); });   /* planimetria oltre 2 MB: ridotta come all'import (22/12/2026) */
     };
@@ -46613,8 +46694,6 @@ function pdfNomeFileTesto(){
     document.getElementById("versName").value="";
   });
   document.getElementById("bHdrImport").addEventListener("click", function(){ document.getElementById("importJson").click(); });
-  document.getElementById("shareTabLink").addEventListener("click", function(){ openShare(); });
-  document.getElementById("shareTabPdf").addEventListener("click", function(){ closeShare(); document.getElementById("bPdf").click(); });
   document.getElementById("shareGoPdf").addEventListener("click", function(){ closeShare(); document.getElementById("bPdf").click(); });
   modal.addEventListener("click", function(e){ if(e.target===modal) closeShare(); });
   document.addEventListener("keydown", function(e){ if(!modal.hidden && e.key==="Escape") closeShare(); });
@@ -46708,12 +46787,14 @@ function pdfNomeFileTesto(){
   document.getElementById("importFile").addEventListener("change", function(e){
     var f=e.target.files && e.target.files[0]; e.target.value="";
     if(!f) return;
+    if(f.size>TETTO_FILE){ io("✗ Il file è troppo grande per essere aperto.", true); return; }   /* prima di leggerlo (B7) */
     var rd=new FileReader();
     rd.onload=function(){
       var prepared;
       try{
         var parsed=JSON.parse(String(rd.result));
         if(!parsed||typeof parsed!=="object") throw new Error("Formato non valido");
+        if(docOltreTetti(parsed)) throw {code:"TROPPI",message:"Il file contiene troppi elementi per essere aperto."};
         prepared=prepareDoc(importaDocumentoDaFile(parsed));   /* valida interamente prima di chiedere di sostituire il documento; porta con sé la planimetria (25/11) */
       }catch(err){
         /* prepareDoc sa già DIRE cosa non va («richiede una versione più recente», «la variante 1 non
@@ -48809,41 +48890,60 @@ function backlineListPdf(shared){
    come per tutte. A differenza di pdfListGeneric, titoli e note vanno a capo: una tabella a colonne
    fisse con un titolo lungo lo faceva finire sotto la durata. Le voci vuote non escono (scalettaList).
    Torna false se non c'è niente da stampare: la pagina allora non si aggiunge nemmeno. */
-function scalettaPdf(doc){
+function scalettaPdf(doc, opz){
+  opz=opz||{};
   var d=scalettaList(); if(!d.rows.length) return false;
+  if(scalettaV2(state.scaletta)) return spzPdfInDoc(doc, opz);   /* N8-3: scaletta dallo spazio dedicato = foglio «N° · Titolo · Chi canta» (S4) */
   doc.addPage("a4","portrait");
   var M=16, R=194, y=PDF_Y0, col="#475569", XT=M+11, XD=R, WT=R-XT-24;
   pdfTestata(doc, col, "STAGE PLOT — Scaletta", dataDocumento(), M, 210);
-  if(state.titolo||state.luogo){ doc.setTextColor("#111827"); doc.setFont("helvetica","bold"); doc.setFontSize(12); y=pdfTitoloLuogo(doc, M, y, 8); }
+  if(state.titolo||state.luogo){ doc.setTextColor("#111827"); doc.setFont("helvetica","bold"); doc.setFontSize(12); y=pdfTitoloLuogo(doc, M, y, 8, opz.senzaVersione ? titoloSenzaVersione(state.titolo) : undefined); }   /* senzaVersione: il foglio a sé (tasto PDF) non porta «vN» (M-108) */
   doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor("#555555");
   doc.text(scalettaRiassunto(d), M, y); y+=8;
+  /* PASSO ADATTIVO (25/12/2026): si misura l'altezza di tutte le righe. Se ci stanno in una facciata col Totale, il passo resta quello di sempre
+     (2,6 mm fra le righe, corpo 11); altrimenti prima si stringe il passo (fino a 0,8 mm), poi il corpo (fino a 10 pt). Se non basta nemmeno così
+     si va a più pagine e il Totale non resta mai solo: l'ultima riga lo segue sulla pagina nuova. */
+  var TOT=9+(d.senzaDurata ? 5 : 0), DISP=274-(y+7)-TOT;   /* y+7 = sotto l'intestazione delle colonne */
+  function misura(pad, fs){
+    var out=[], tot=0;
+    d.rows.forEach(function(r){
+      var f=r.segno ? 9.5 : fs, pt=r.segno ? 4.6 : 5.2*fs/11;
+      doc.setFont("helvetica", r.segno?"bold":"normal"); doc.setFontSize(f);
+      var tl=doc.splitTextToSize(r.testo, WT).slice(0,3);
+      doc.setFontSize(8.5);
+      var nl=r.note ? doc.splitTextToSize(r.note, WT).slice(0,3) : [];
+      var h=tl.length*pt+nl.length*4+pad; tot+=h; out.push({r:r, tl:tl, nl:nl, h:h, f:f, pt:pt});
+    });
+    return {righe:out, tot:tot, pad:pad, fs:fs};
+  }
+  var L=misura(2.6, 11), pad;
+  if(L.tot>DISP){
+    for(pad=2.4; pad>=0.8-1e-9 && L.tot>DISP; pad-=0.2) L=misura(pad, 11);
+    var fs=11; while(L.tot>DISP && fs>10){ fs-=0.5; L=misura(0.8, fs); }
+    if(L.tot>DISP) L=misura(2.6, 11);   /* servono comunque 2+ pagine: passo e corpo normali, non si comprime per niente */
+  }
   function testa(){
     doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.setTextColor("#334155");
     doc.text("#", XT-3, y, {align:"right"}); doc.text("BRANO", XT, y); doc.text("DURATA", XD, y, {align:"right"});
     doc.setDrawColor(col); doc.setLineWidth(0.4); doc.line(M, y+1.6, R, y+1.6); y+=7;
   }
   testa();
-  d.rows.forEach(function(r){
-    doc.setFont("helvetica", r.segno?"bold":"normal"); doc.setFontSize(r.segno?9.5:11);
-    var tl=doc.splitTextToSize(r.testo, WT).slice(0,3);
-    doc.setFontSize(8.5);
-    var nl=r.note ? doc.splitTextToSize(r.note, WT).slice(0,3) : [];
-    var h=tl.length*(r.segno?4.6:5.2)+nl.length*4+2.6;
-    if(y+h>274){ doc.addPage("a4","portrait"); y=PDF_TOP+5; testa(); }   /* la riga intera passa di pagina, con l'intestazione delle colonne */
+  L.righe.forEach(function(q, k){
+    var r=q.r, h=q.h, ultima=(k===L.righe.length-1);
+    if(y+h>274 || (ultima && y+h+TOT>274)){ doc.addPage("a4","portrait"); y=PDF_TOP+5; testa(); }   /* la riga intera passa di pagina, con l'intestazione delle colonne; l'ultima ci va se il Totale non ci starebbe sotto (mai solo) */
     if(r.segno){ doc.setFillColor("#f1f5f9"); doc.rect(M, y-4.2, R-M, h-0.6, "F"); }
     doc.setTextColor(r.segno?"#334155":"#111827");
-    if(r.n){ doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.text(r.n, XT-3, y, {align:"right"}); }
-    doc.setFont("helvetica", r.segno?"bold":"normal"); doc.setFontSize(r.segno?9.5:11);
-    tl.forEach(function(t,k){ doc.text(t, XT, y+k*(r.segno?4.6:5.2)); });
-    if(r.durata){ doc.setFont("helvetica","normal"); doc.setFontSize(r.segno?9.5:11); doc.text(r.durata, XD, y, {align:"right"}); }
+    if(r.n){ doc.setFont("helvetica","bold"); doc.setFontSize(q.f); doc.text(r.n, XT-3, y, {align:"right"}); }
+    doc.setFont("helvetica", r.segno?"bold":"normal"); doc.setFontSize(q.f);
+    q.tl.forEach(function(t,i){ doc.text(t, XT, y+i*q.pt); });
+    if(r.durata){ doc.setFont("helvetica","normal"); doc.setFontSize(q.f); doc.text(r.durata, XD, y, {align:"right"}); }
     else if(!r.segno){ doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.setTextColor("#b45309"); doc.text("—", XD, y, {align:"right"}); }
-    var yn=y+tl.length*(r.segno?4.6:5.2)-0.8;
-    if(nl.length){ doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor("#555555");
-      nl.forEach(function(t,k){ doc.text(t, XT, yn+k*4); }); }
+    var yn=y+q.tl.length*q.pt-0.8;
+    if(q.nl.length){ doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor("#555555");
+      q.nl.forEach(function(t,i){ doc.text(t, XT, yn+i*4); }); }
     y+=h;
   });
   /* il totale chiude la tabella: è il numero che l'organizzazione chiede per primo */
-  if(y+9>274){ doc.addPage("a4","portrait"); y=PDF_TOP+5; }
   doc.setDrawColor("#111827"); doc.setLineWidth(0.5); doc.line(M, y-2.6, R, y-2.6); y+=3;
   doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.setTextColor("#111827");
   doc.text("Totale"+(d.brani ? " · "+(d.brani===1?"1 brano":d.brani+" brani") : ""), XT, y);
@@ -50098,8 +50198,8 @@ function pdfScaleBarPosa(box, N, opz){
 /* «Titolo — luogo» delle pagine-lista: va a capo invece di uscire dal foglio (revisione 28/09: 131 caratteri
    finivano a 595,47 pt su un A4 largo 595,28, e il luogo — quello che serve al service — si perdeva).
    Se non sta su una riga, titolo e luogo vanno su righe loro, come nel cartiglio. Torna la y dopo il blocco. */
-function pdfTitoloLuogo(doc, M, y, passo){
-  var w=doc.internal.pageSize.getWidth()-2*M, t=String(state.titolo||""), l=state.luogo?String(state.luogo):"";
+function pdfTitoloLuogo(doc, M, y, passo, titolo){
+  var w=doc.internal.pageSize.getWidth()-2*M, t=String(titolo!=null ? titolo : (state.titolo||"")), l=state.luogo?String(state.luogo):"";
   var righe=doc.splitTextToSize(t+(l?" — "+l:""), w);
   if(righe.length>1 && t && l) righe=doc.splitTextToSize(t, w).concat(doc.splitTextToSize(l, w));
   righe.forEach(function(r, i){ doc.text(r, M, y+i*5.2); });
@@ -50127,8 +50227,9 @@ function pdfACapo(doc, txt, x, y, larg, passo){
   });
   return y;
 }
-function pdfCredit(doc){
-  var n=doc.getNumberOfPages();
+var PDF_TOT_FORZATO=0;   /* S4 fix 25/12: la cartellina A3 ha il fronte dell'editor + il retro dalla scheda: «1 di 2» anche sul fronte (di solito il totale è quello del solo disegno) */
+function pdfCredit(doc, opz){
+  var n=doc.getNumberOfPages(), nTot=PDF_TOT_FORZATO>=n ? PDF_TOT_FORZATO : n;
   for(var i=1;i<=n;i++){
     doc.setPage(i);
     var ps=doc.internal.pageSize, pw=ps.getWidth(), ph=ps.getHeight();
@@ -50142,10 +50243,11 @@ function pdfCredit(doc){
     /* il numero di pagina (revisione 28/09: su 30 pagine controllate, nessuna numerata — fogli separati fra
        regia e palco non si rimettevano in ordine). Più scuro del credito: questo si deve leggere.
        «1 di N» su ogni foglio, anche quando è uno solo (regola del 06/10 per ogni PDF che esce da qui). */
-    doc.setFontSize(8); doc.setTextColor(107,114,128); doc.text(i+" di "+n, pw/2, ph-16.2, {align:"center"});
+    if(opz && opz.ora){ doc.setFontSize(8); doc.setTextColor(107,114,128); doc.text(opz.ora+" · "+i+" di "+nTot, pw/2, ph-16.2, {align:"center"}); continue; }   /* fogli a sé (scaletta dal tasto PDF): giorno e ora di generazione, niente versione */
+    doc.setFontSize(8); doc.setTextColor(107,114,128); doc.text(i+" di "+nTot, pw/2, ph-16.2, {align:"center"});
     /* la versione accanto al numero di pagina (12/11, regola «versione su ogni foglio»): «v3 · 12/11/2026» */
     var _ver=pieDocumentoEtichetta();
-    if(_ver) doc.text(_ver, pw/2+doc.getTextWidth(i+" di "+n)/2+4, ph-16.2);
+    if(_ver) doc.text(_ver, pw/2+doc.getTextWidth(i+" di "+nTot)/2+4, ph-16.2);
   }
   doc.setPage(n);
 }
@@ -58204,13 +58306,53 @@ function maybeAskStageSize(explicit){
      (USCITA PULITA): vive solo nella finestra aperta. Nel database resta l'impronta. Se la migrazione non è ancora online la
      RPC risponde con un errore e la voce di menu resta nascosta. */
   /* «Mettiti in elenco»: la raccolta è aperta per me? Solo la risposta di pro_stato() (raccolta spenta di serie); in memoria, mai in localStorage. */
-  var proRaccoltaCache=null;   /* {uid, ap} */
+  var proRaccoltaCache=null;   /* {uid, ap, ban} */
   function proRaccoltaPer(cb){
-    if(!sb||!cloudUser){ cb(false); return; }
-    if(proRaccoltaCache && proRaccoltaCache.uid===cloudUser.id){ cb(proRaccoltaCache.ap); return; }
+    if(!sb||!cloudUser){ cb(false, false); return; }
+    if(proRaccoltaCache && proRaccoltaCache.uid===cloudUser.id){ cb(proRaccoltaCache.ap, proRaccoltaCache.ban); return; }
     var uid=cloudUser.id;
-    agenteRpc("pro_stato", {}, function(d){ var ap=!!(d&&d.ok===true&&d.raccolta===true); proRaccoltaCache={uid:uid, ap:ap}; cb(ap); });
+    agenteRpc("pro_stato", {}, function(d){ var ap=!!(d&&d.ok===true&&d.raccolta===true); var ban=ap&&d.banner===true; proRaccoltaCache={uid:uid, ap:ap, ban:ban}; cb(ap, ban); });
   }
+  var proInvitoInSessione=false, proInvitoNato=Date.now();
+  function proInvitoNascondi(){ var el=document.getElementById("proInvito"); if(el) el.hidden=true; }
+  function proInvitoSegna(azione){
+    var nuovo=proInvitoStatoDopo(proInvitoLeggi(), azione);
+    if(nuovo!==proInvitoLeggi()) proInvitoScrivi(nuovo);
+    if(azione==="fatto" || azione==="no") proInvitoNascondi();
+  }
+  function proInvitoAggiorna(){
+    try{
+      if(!PROINV_ATTIVO) return;   /* interruttore del client: spento = nessuna RPC, nessun intervallo, editor identico a prima */
+      if(!sb||!cloudUser){ proInvitoNascondi(); return; }
+      if(Date.now()-proInvitoNato<PROINV_RITARDO_MS) return;   /* prima si lavora: l'invito non compare all'apertura */
+      /* PRIMA i controlli locali (gratis), POI la RPC: mobile, documento altrui, editor personalizzato, già fatto/no, altri inviti o finestre = zero chiamate al server */
+      var mod=document.querySelector(".modal:not([hidden])");
+      var loc={ altrui:foreignDoc(), mobile:isMobile(), cust:document.body.classList.contains("cust-editor"), stato:proInvitoLeggi(), giaInSessione:proInvitoInSessione,
+        altroInvito:bannerCanvasVisibile() || ["funzBanner","vistaBanner","riapriBanner","expNudge"].some(function(id){ var e=document.getElementById(id); return !!e && e.hidden===false; }),
+        finestraAperta:!!mod };
+      if(!proInvitoDecidi(Object.assign({ banner:true }, loc))){ proInvitoNascondi(); return; }
+      proRaccoltaPer(function(ap, ban){
+        try{
+          if(!proInvitoDecidi(Object.assign({}, loc, { banner:ban }))){ proInvitoNascondi(); return; }
+          var el=document.getElementById("proInvito");
+          if(!el){
+            el=document.createElement("div"); el.id="proInvito"; el.setAttribute("role","note");
+            var t=document.createElement("span"); t.className="pi-txt"; t.textContent=uiT("pro.invito.testo");
+            var a=document.createElement("a"); a.className="pi-si"; a.href="/professionisti/"; a.target="_blank"; a.rel="noopener"; a.textContent=uiT("pro.invito.vai");
+            var x=document.createElement("button"); x.type="button"; x.className="pi-x"; x.setAttribute("aria-label",uiT("pro.invito.chiudi")); x.textContent="✕";
+            a.addEventListener("click", function(){ proInvitoSegna("fatto"); });
+            x.addEventListener("click", function(e){ e.stopPropagation(); proInvitoSegna("no"); });
+            el.appendChild(t); el.appendChild(a); el.appendChild(x);
+            (document.querySelector("main")||document.body).appendChild(el);
+          }
+          if(!proInvitoInSessione){ proInvitoInSessione=true; proInvitoSegna("mostrato"); }
+          el.hidden=false;
+        }catch(e){}
+      });
+    }catch(e){}
+  }
+  window.proInvitoAggiorna=proInvitoAggiorna;
+  if(PROINV_ATTIVO){ try{ setInterval(proInvitoAggiorna, 2500); }catch(e){} }
   var agenteCache=null;   /* {uid, ab}: solo «sono abilitato?», per non chiederlo a ogni ridisegno della lista */
   function agenteRpc(fn, args, cb){
     if(!sb||!cloudUser){ cb(null, "non_autenticato"); return; }
@@ -58270,6 +58412,8 @@ function maybeAskStageSize(explicit){
   window.__cloud = {
     /* Scheda evento (S3): solo il passaggio delle chiamate alle RPC `scheda_*` con la sessione normale (mai un token OAuth: lo respinge il database) */
     scheda: { rpc:function(fn, args, cb){ if(!/^scheda_(leggi|aggiorna|cronologia|ripristina)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
+    /* Spazi dedicati (N8-3, 25/12/2026): le due porte dell'app della 0125, con la sessione normale (i token OAuth li respinge il database). Interruttore `spazi` spento → `spazi_spenti`; funzione assente → http_404: il pannello resta quello di sempre. */
+    spazio: { rpc:function(fn, args, cb){ if(!/^spazio_(leggi|modifica)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
     requests: {
       list:requestsList, create:requestCreate, versions:requestVersions,
       markSent:function(id,cb){ requestSetStatus(id,{status:"sent",sent_at:new Date().toISOString()},"marked_sent",cb||function(){}); },
@@ -59075,8 +59219,9 @@ function schedaPdfCostruisci(documento, scheda, opz){
     var q=opz.pdf||{}, header=(typeof q.intestazione==="string")?q.intestazione:"", sel=q.scala?String(q.scala):"auto";
     var N=resolveScale("a3", sel, "landscape", cartHFor(header, "a3", "landscape"));
     if(!N) throw new Error("il palco non entra nel foglio A3 orizzontale");
-    return pdfCostruisciDoc("a3", N, "landscape", header, "palco").then(function(r){
-      ctx.doc=r.doc;
+    /* fronte + retro: il numero «1 di 2» lo scrive il piede dell'editor, il retro «2 di 2». La forzatura si accende DENTRO la catena (se buildPdfDoc lancia subito, il ramo d'errore la spegne) */
+    return Promise.resolve().then(function(){ PDF_TOT_FORZATO=2; return pdfCostruisciDoc("a3", N, "landscape", header, "palco"); }).then(function(r){ PDF_TOT_FORZATO=0; return r; }, function(e){ PDF_TOT_FORZATO=0; throw e; }).then(function(r){
+      ctx.doc=r.doc; ctx.fronteNumerato=true;
       var out=schCostruisci(documento, scheda, ctx);
       if(pdfStageBox(N, "a3", "landscape", cartHFor(header, "a3", "landscape")).cropped) out.avvisi.push("stage plot: stampata solo la parte centrale che ci sta nel foglio");
       return out;

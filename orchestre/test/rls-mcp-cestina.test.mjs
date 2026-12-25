@@ -1,4 +1,4 @@
-/* MCP Q7 (migrazione 0123): `cestina_progetto`. Provato sul Postgres locale con la porta vera (PostgREST).
+/* MCP Q7 (migrazione 0143): `cestina_progetto`. Provato sul Postgres locale con la porta vera (PostgREST).
    Il connettore sposta nel Cestino SOLO un progetto che ha creato lui (colonna `creato_da_mcp`, messa da `mcp_crea_per` e protetta da un trigger),
    nelle ultime 24 ore, mai toccato dall'editor (`updated_at = created_at`), mai eliminando per sempre. Utenti @example.invalid, dati finti. */
 import assert from "node:assert/strict";
@@ -21,7 +21,7 @@ const cestina = (k, id) => rpc(env, env.ANON_KEY, "mcp_cestina_progetto", { p_ch
 const riga = async (id) => JSON.parse((await psql(`select row_to_json(x) from (select deleted_at is not null as nel_cestino, creato_da_mcp, updated_at = created_at as intatto from public.stageplot_projects where id = '${id}') x;`)).out.trim());
 async function nuovo(nome) { const a = await account(nome, s); await abilita(a.uid); const c = await chiave(a); return { ...a, k: c.chiave, kid: c.id }; }
 
-run("0123: il progetto creato dal connettore, appena fatto, va nel Cestino (non cancellato); chiamarlo di nuovo è sicuro; l'editor lo ripristina", async () => {
+run("0143: il progetto creato dal connettore, appena fatto, va nel Cestino (non cancellato); chiamarlo di nuovo è sicuro; l'editor lo ripristina", async () => {
   const a = await nuovo("ce-a");
   const id = await crea(a.k);
   assert.deepEqual(await riga(id), { nel_cestino: false, creato_da_mcp: true, intatto: true });
@@ -35,7 +35,7 @@ run("0123: il progetto creato dal connettore, appena fatto, va nel Cestino (non 
   assert.ok(rip.ok, JSON.stringify(rip.d)); assert.equal((await riga(id)).nel_cestino, false);
 });
 
-run("0123: B non cestina il progetto di A (stessa risposta di un id che non esiste); la chiave revocata è rifiutata", async () => {
+run("0143: B non cestina il progetto di A (stessa risposta di un id che non esiste); la chiave revocata è rifiutata", async () => {
   const a = await nuovo("ce-a2"), b = await nuovo("ce-b2");
   const id = await crea(a.k);
   assert.equal((await cestina(b.k, id)).d.errore, "non_trovato");
@@ -46,7 +46,7 @@ run("0123: B non cestina il progetto di A (stessa risposta di un id che non esis
   assert.equal((await riga(id)).nel_cestino, false);
 });
 
-run("0123: progetto creato nell'editor = rifiutato; l'origine non si falsifica né in inserimento né in modifica, con la sessione normale", async () => {
+run("0143: progetto creato nell'editor = rifiutato; l'origine non si falsifica né in inserimento né in modifica, con la sessione normale", async () => {
   const a = await nuovo("ce-e");
   const ins = await rest(env, a.tok, "stageplot_projects", { method: "POST", body: { user_id: a.uid, title: "Fatto a mano", data: doc, creato_da_mcp: true } });
   assert.ok(ins.ok, JSON.stringify(ins.d)); const id = ins.d[0].id;
@@ -64,7 +64,7 @@ run("0123: progetto creato nell'editor = rifiutato; l'origine non si falsifica n
   assert.equal((await cestina(a.k, id)).d.errore, "non_trovato");
 });
 
-run("0123: modificato nell'editor (anche un solo salvataggio, blocco o link di condivisione) = rifiutato e NON cestinato", async () => {
+run("0143: modificato nell'editor (anche un solo salvataggio, blocco o link di condivisione) = rifiutato e NON cestinato", async () => {
   const a = await nuovo("ce-m");
   for (const cambio of [{ data: { ...doc, active: "V1", ritocco: 1 } }, { title: "Altro titolo" }, { is_locked: true }, { share_token: "tok-" + randomUUID() }]) {
     const id = await crea(a.k);
@@ -75,7 +75,7 @@ run("0123: modificato nell'editor (anche un solo salvataggio, blocco o link di c
   }
 });
 
-run("0123: più vecchio di 24 ore = rifiutato (anche se intatto); a 23 ore va", async () => {
+run("0143: più vecchio di 24 ore = rifiutato (anche se intatto); a 23 ore va", async () => {
   const a = await nuovo("ce-t");
   const vecchio = await crea(a.k), quasi = await crea(a.k);
   // la sola scrittura che si può fare come amministratore: indietro created_at E updated_at insieme (il trigger tocca updated_at, quindi lo si rimette dopo)
@@ -86,7 +86,7 @@ run("0123: più vecchio di 24 ore = rifiutato (anche se intatto); a 23 ore va", 
   assert.equal((await cestina(a.k, quasi)).d.ok, true);
 });
 
-run("0123: il token OAuth usa la sua RPC (stesse regole); la sessione normale e la chiave non usano quella del token; la RPC interna non è esposta", async () => {
+run("0143: il token OAuth usa la sua RPC (stesse regole); la sessione normale e la chiave non usano quella del token; la RPC interna non è esposta", async () => {
   const a = await nuovo("ce-o");
   const tok = await tokenViva(a.uid);
   const id = await crea(a.k);
@@ -100,7 +100,7 @@ run("0123: il token OAuth usa la sua RPC (stesse regole); la sessione normale e 
   assert.equal((await rpc(env, tb, "mcp_utente_cestina_progetto", { p_id: await crea(a.k) })).d.errore, "non_trovato", "il token di B non tocca i progetti di A");
 });
 
-run("0123: le quote al minuto contano come per gli altri strumenti che scrivono (anche le richieste che falliscono)", async () => {
+run("0143: le quote al minuto contano come per gli altri strumenti che scrivono (anche le richieste che falliscono)", async () => {
   const a = await nuovo("ce-q");
   const id = await crea(a.k);
   let ultimo;

@@ -811,3 +811,20 @@ test("la scheda Cerca: tutti i posti scoperti, fasce e ragioni, nessun punteggio
   assert.match(cerca, /if \(cb\.checked\) set\.add/, "chi non è convocabile ha la casella disabilitata");
   assert.match(cerca, /if \(!convocabile\) cb\.disabled = true/);
 });
+
+/* Lotto UI-4 (25/12/2026): Orchestre sul telefono. Controlli da 40 px (non 48), testata su una riga, schede
+   in griglia (non un menu che scorre nascosto), filtri in riga. Solo sotto 640/880 px: il desktop non cambia. */
+test("telefono: controlli da 40 px, testata su una riga, schede in griglia, filtri e azioni sobri", () => {
+  const css = readFileSync(join(root, "orchestre/ui.css"), "utf8");
+  const coarse = css.match(/@media \(pointer:coarse\),\(max-width:880px\)\{[\s\S]*?\n\}/)[0];
+  assert.match(coarse, /\.btn,\.field input,\.field select,\.list-item select\{min-height:40px\}/, "controlli a 40 px");
+  assert.doesNotMatch(coarse, /min-height:48px|min-height:var\(--tap\)/, "niente 48 px né 44 px sul telefono");
+  const m640 = css.match(/@media \(max-width:640px\)\{[\s\S]*?\n\}/g).join("\n");
+  assert.match(m640, /\.o-top \.who\[title\]\{display:none\}/, "la mail non entra nella testata del telefono");
+  assert.match(m640, /\.o-top:not\(:has\(\.o-aree\)\)\{flex-wrap:nowrap\}/, "testata su una riga");
+  assert.match(m640, /nav\.nav-tabs\[aria-label="Sezioni"\]\{display:grid;grid-template-columns:repeat\(3,1fr\)/, "schede in griglia, non nascoste");
+  assert.match(css, /@media \(max-width:600px\)\{\.filters:not\(\.two\):not\(\.cinque\)\{grid-template-columns:1fr 1fr\}/, "filtri affiancati");
+  assert.match(css, /#quick \.btn\.block\{width:auto\}/, "scorciatoie a larghezza del contenuto");
+  assert.match(readFileSync(join(root, "orchestre/src/pages/musicisti.js"), "utf8"), /class="row testa"/, "titolo e azioni di Musicisti");
+  assert.match(css, /\.row\.testa h1\{flex:1 1 100%\}/);
+});

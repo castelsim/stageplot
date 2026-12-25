@@ -10,8 +10,23 @@
   <link rel="canonical" href="https://stageplot.it/guida/connettore/">
   <link rel="alternate" hreflang="it" href="https://stageplot.it/guida/connettore/">
   <link rel="alternate" hreflang="en" href="https://stageplot.it/en/guide/connector/">
+  <link rel="alternate" hreflang="x-default" href="https://stageplot.it/guida/connettore/">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <meta name="robots" content="index,follow">
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="it_IT">
+  <meta property="og:site_name" content="stageplot.it">
+  <meta property="og:title" content="Collega stageplot.it a Claude, ChatGPT o Codex">
+  <meta property="og:description" content="Come collegare un assistente di intelligenza artificiale al tuo account stageplot.it: cosa può fare, quali dati vede, come si revoca l'accesso.">
+  <meta property="og:url" content="https://stageplot.it/guida/connettore/">
+  <meta property="og:image" content="https://stageplot.it/preview.png?v=5">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Esempio di stage plot in scala creato con stageplot.it">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Collega stageplot.it a Claude, ChatGPT o Codex">
+  <meta name="twitter:description" content="Come collegare un assistente di intelligenza artificiale al tuo account stageplot.it: cosa può fare, quali dati vede, come si revoca l'accesso.">
+  <meta name="twitter:image" content="https://stageplot.it/preview.png?v=5">
   <style>
     :root{ --ink:#17212f; --muted:#5b6675; --accent:#b45309; --dark:#101820; --line:#e7ebf0; }
     *{ box-sizing:border-box; }
@@ -37,6 +52,121 @@
     footer{ margin-top:46px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:14px; display:flex; gap:18px; flex-wrap:wrap; }
     footer a{ color:var(--muted); }
   </style>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://stageplot.it/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Guida",
+          "item": "https://stageplot.it/guida/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Connettore per assistenti IA",
+          "item": "https://stageplot.it/guida/connettore/"
+        }
+      ]
+    },
+    {
+      "@type": "Article",
+      "headline": "Collega stageplot.it a Claude, ChatGPT o Codex",
+      "inLanguage": "it",
+      "datePublished": "2026-12-24",
+      "dateModified": "2026-12-25",
+      "image": "https://stageplot.it/preview.png",
+      "mainEntityOfPage": "https://stageplot.it/guida/connettore/",
+      "about": {
+        "@type": "SoftwareApplication",
+        "@id": "https://stageplot.it/#app"
+      },
+      "author": {
+        "@type": "Person",
+        "@id": "https://simonecastellan.com/#person",
+        "name": "Simone Castellan",
+        "jobTitle": "Sound engineer",
+        "url": "https://simonecastellan.com"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "@id": "https://stageplot.it/#org",
+        "url": "https://stageplot.it/",
+        "name": "stageplot.it",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://stageplot.it/logo-512.png",
+          "width": 512,
+          "height": 512
+        }
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Non vedo il connettore",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Dipende dal piano e dall'area in cui usi l'assistente; controlla le sue impostazioni oppure usa il collegamento manuale con l'indirizzo qui sopra."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "L'accesso non funziona o è scaduto",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Scollega e ricollega il connettore, accedendo con lo stesso account con cui salvi i progetti."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Non trova i miei progetti",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "L'assistente vede solo i progetti salvati online nel tuo account; quelli rimasti solo nel browser non sono visibili."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Scrittura non abilitata",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "L'assistente ha provato a riscrivere una sezione della scheda ma non gliel'hai permesso; vedi «Che permessi hanno gli assistenti»."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "La sezione è cambiata",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Qualcuno ha modificato la sezione dopo che l'assistente l'ha letta; non è stato scritto nulla e l'assistente può rileggerla e riprovare."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "«Troppe richieste» o «limite giornaliero»",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Riprova tra qualche minuto, o domani per i limiti giornalieri. L'editor funziona sempre."
+          }
+        }
+      ]
+    }
+  ]
+}
+  </script>
 </head>
 <body>
   <div class="wrap">
@@ -47,7 +177,7 @@
     </header>
 
     <h1>Collega stageplot.it a Claude, ChatGPT o Codex</h1>
-    <p class="updated">Ultimo aggiornamento: 24 dicembre 2026</p>
+    <p class="updated">Ultimo aggiornamento: 25 dicembre 2026</p>
 
     <p>Con il connettore di stageplot.it un assistente di intelligenza artificiale può lavorare sui tuoi stage plot: cercare i tipi di elemento, controllare una disposizione con le regole di mestiere, creare un progetto nel tuo account, leggere i tuoi progetti, farne un&nbsp;PNG o un&nbsp;PDF e leggere o aggiornare la scheda evento (orari, organico, logistica, pasti, scaletta). Poi apri il risultato nell'editor, lo controlli, lo correggi e produci il PDF come sempre.</p>
 
@@ -77,17 +207,20 @@
       <tr><th>Strumento</th><th>Cosa fa</th><th>Modifica qualcosa?</th></tr>
       <tr><td><code>tipi_elemento</code></td><td>Cerca nel catalogo i tipi di elemento (strumenti, persone, aste, monitor, pedane, sedie, leggii) con nomi e misure di serie.</td><td>No</td></tr>
       <tr><td><code>controlla_disposizione</code></td><td>Controlla una disposizione (sovrapposizioni, elementi fuori palco, orientamento, microfoni, ascolti…) con le regole di mestiere e propone i rimedi in centimetri. Non crea niente.</td><td>No</td></tr>
+      <tr><td><code>componi_formazione</code></td><td>Compone un quartetto d'archi, un gruppo di archi o un'orchestra già disposti secondo le regole di mestiere (archi in file attorno al direttore, due esecutori per leggio, fiati e percussioni dietro), con conti, ipotesi e domande aperte. Non crea niente: il risultato si controlla e poi si crea con <code>crea_progetto</code>.</td><td>No</td></tr>
       <tr><td><code>crea_progetto</code></td><td>Crea un progetto nuovo nel tuo account, con il palco e gli elementi che indichi, e ti dà il link per aprirlo nell'editor.</td><td>Aggiunge un progetto nuovo; non tocca quelli esistenti</td></tr>
       <tr><td><code>elenco_progetti</code></td><td>Mostra i tuoi progetti salvati online (titolo, data, link).</td><td>No</td></tr>
-      <tr><td><code>leggi_progetto</code></td><td>Legge un tuo progetto: palco, scene, elementi, etichette, posizioni.</td><td>No</td></tr>
+      <tr><td><code>leggi_progetto</code></td><td>Legge un tuo progetto: palco, scene, elementi, etichette, posizioni. Se la cronologia del palco è attiva, può elencare anche le versioni precedenti del palco (che il server conserva per 30&nbsp;giorni, le ultime tre sempre): quando, da chi (editor o assistente) e quanti elementi, senza mostrare il palco.</td><td>No</td></tr>
       <tr><td><code>esporta_stageplot</code></td><td>Disegna una scena come PNG o come pagina PDF, con lo stesso disegno dell'editor, e dà un link privato di scaricamento valido 60&nbsp;minuti.</td><td>No (crea solo un file temporaneo)</td></tr>
       <tr><td><code>esporta_scheda</code></td><td>Fa un foglio PDF dalla scheda evento (scaletta per il fonico, convocazioni e orari, logistica, cartellina A3) e dà un link privato di scaricamento valido 60&nbsp;minuti.</td><td>No (crea solo un file temporaneo)</td></tr>
       <tr><td><code>link_vivo</code></td><td>Crea un link permanente che mostra sempre l'ultima versione salvata dell'immagine dello stage plot (utile da condividere sul telefono). Chiunque abbia il link vede l'immagine. Si può spegnere o rigenerare in qualsiasi momento.</td><td>Crea, revoca o rigenera il link</td></tr>
       <tr><td><code>cestina_progetto</code></td><td>Sposta nel Cestino di stageplot.it una bozza creata dall'assistente stesso (per una prova o per errore). Funziona solo se il progetto è stato creato dal connettore nelle ultime 24&nbsp;ore e non è mai stato aperto e salvato nell'editor, né arricchito nell'app (scheda scritta a mano, contatti, biglietti, consulenza); altrimenti rifiuta e dice perché. Non elimina mai definitivamente: dal Cestino lo ripristini quando vuoi.</td><td>Sposta nel Cestino (recuperabile) una bozza dell'assistente</td></tr>
       <tr><td><code>leggi_scheda</code>, <code>cerca_schede</code>, <code>cronologia_scheda</code></td><td>Leggono la scheda evento di un progetto (convocazioni e orari, organico, logistica, pasti, scaletta, mixerini, note, post-concerto), cercano parole nelle schede dei tuoi progetti ed elencano le modifiche fatte. I numeri di telefono sono oscurati, salvo richiesta esplicita.</td><td>No</td></tr>
       <tr><td><code>prossimi_eventi</code></td><td>Elenca i tuoi prossimi eventi (da oggi, fino a 31 giorni avanti) e, se lo chiedi, una sezione della scheda di ciascuno (organico, convocazioni, pasti, scaletta, logistica…), in una sola chiamata. Se due fonti discordano sulla data lo segnala. I numeri di telefono sono oscurati, salvo richiesta esplicita.</td><td>No</td></tr>
+      <tr><td><code>controlla_evento</code></td><td>Controlla la scheda e lo stage plot di un evento contro i punti fondamentali (pasti, convocazioni a leggio, pedane, camerini, accessi, numeri dell'organico, corrente, fine e smontaggio, abbigliamento…) e per ciascuno dice se è a posto, manca o è da chiarire, con la riga di prova, l'urgenza e una domanda pronta da fare. Non invia niente: le domande le decidi tu.</td><td>No</td></tr>
       <tr><td><code>aggiungi_nota</code></td><td>Aggiunge una riga con data e ora in fondo a una sezione di testo libero della scheda (note, info, logistica, pasti, post-concerto). Non cancella e non sovrascrive niente.</td><td>Aggiunge testo</td></tr>
       <tr><td><code>aggiorna_sezione</code>, <code>ripristina_scheda</code></td><td>Riscrivono una sezione della scheda (con controllo di versione: se qualcuno l'ha cambiata nel frattempo non scrivono nulla) o riportano la scheda a una versione precedente. Ogni modifica conserva la versione prima, quindi si può tornare indietro.</td><td>Sì, solo se hai attivato la scrittura per questo collegamento</td></tr>
+      <tr><td><code>modifica_spazio</code></td><td>Cambia la scaletta o l'organico di un progetto (aggiunge, cambia, toglie, sposta o importa voci; con controllo di versione, tutte le operazioni o nessuna). Serve il permesso di scrittura e lo strumento compare solo quando gli spazi dedicati sono attivi.</td><td>Sì, solo se hai attivato la scrittura per questo collegamento</td></tr>
     </table></div>
 
     <h2>Che permessi hanno gli assistenti</h2>

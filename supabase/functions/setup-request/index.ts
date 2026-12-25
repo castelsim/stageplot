@@ -20,6 +20,7 @@ import {
   statusAfterOpen,
 } from "../_shared/setup-requests.ts";
 import { serviceRoleKey } from "../_shared/service-role-key.ts";
+import { leggiCorpoLimitato } from "../_shared/corpo-limitato.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://stageplot.it",
@@ -160,8 +161,9 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method" }, 405);
 
   // ------------------------------------------------------------------ POST: bozza e invio
-  const raw = await req.text();
-  if (raw.length > MAX_BODY) return json({ error: "too_large" }, 413);
+  const corpo = await leggiCorpoLimitato(req, MAX_BODY);   /* sic_7 (B2): si legge contando i byte, non per intero */
+  if (corpo.troppoGrande) return json({ error: "too_large" }, 413);
+  const raw = corpo.testo;
   let body: Record<string, unknown>;
   try {
     body = JSON.parse(raw || "{}");
