@@ -256,7 +256,8 @@ function normalizza(items: ElDoc[]): { els: E[]; sconosciuti: number; formato: T
       return;
     }
     let w = fin(raw.w) && raw.w > 0 ? raw.w : (t.w ?? 40), d = fin(raw.d) && raw.d > 0 ? raw.d : (t.d ?? 40);
-    const mus = !!t.mus;
+    // APP musicistiFamiglie: la postazione cajon con «Musicista» spento (parti.mus=false) è uno strumento senza esecutore
+    const mus = !!t.mus && !(tipo === "cajonpost" && (raw.parts as { mus?: unknown } | null | undefined)?.mus === false);
     const look = typeof raw.look === "string" ? raw.look : "";
     const doppia = !!t.post && raw.doppia === true;
     const posaPiedi = raw.posa === "piedi";
@@ -726,7 +727,7 @@ export function controlla(ing: InputControllo): Controllo {
     const senzaSeduta = (e: E) => !sedute.some((s) => dist(s, e) <= S("c09_vicino_cm"));
     for (const e of mus) {
       if (e.inPiedi && CATALOGO[e.tipo]?.serie?.sedia === true && senzaSeduta(e)) out.note.push({ id: "C09", elementi: [e.id], cosa: `${nomeEl(e)} is declared standing, with no seat nearby`, atteso: "chair switched on for the element, or a chair nearby; if the player stands, that is a choice to state" });
-      else if (e.tipo === "percussioni" && e.sgabelloDichiarato === false && senzaSeduta(e)) out.note.push({ id: "C09", elementi: [e.id], cosa: `${nomeEl(e)} has no stool`, atteso: "the percussionist always has a stool (parti: stool)" });
+      else if (e.tipo === "percussioni" && e.sgabelloDichiarato === false && e.parts.mus !== false && senzaSeduta(e)) out.note.push({ id: "C09", elementi: [e.id], cosa: `${nomeEl(e)} has no stool`, atteso: "the percussionist always has a stool (parti: stool)" });
     }
   }
 
