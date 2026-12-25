@@ -29,6 +29,10 @@ const leggiShell = () => (_shellIt ??= senzaDataT(readFileSync(join(root, "app/i
 const leggiTemplate = () => (_templateIt ??= senzaDataT(applicaMarcatori(readFileSync(join(root, "index.template.html"), "utf8"), JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8"))).html));
 const appjs = readFileSync(join(root, "app.js"), "utf8");   /* l'app e' nel bundle defer app.js (build.mjs) */
 const stylesCss = readFileSync(join(root, "src/styles.css"), "utf8");   /* il CSS e' sorgente: alcuni comportamenti (lock delle pedane) vivono li' */
+/* TAVOLA L1: i verdi passano da un token; le guardie che controllano il COLORE lo leggono risolto (valori chiari di :root) */
+function verdiRisolti(css) {
+  return css.replace(/var\((--(?:accent-fill|accent-deep|dept-audio[\w-]*))(?:,[^)]*)?\)/g, (v, nome) => (new RegExp(nome + ":(#[0-9a-f]{6})", "i").exec(stylesCss) || [])[1] || v);
+}
 
 /* Un percorso e' PUBBLICATO se nessun pezzo del suo cammino e' una cartella di lavoro. Il criterio e'
    "segmento che inizia con un punto", non una lista di nomi: le cartelle di servizio nascono in
@@ -7571,6 +7575,36 @@ t("tema scuro: ogni testo colorato con --n-600…900 ha la sua regola body.dark"
   const nude = regole.filter((r) => !r.sel.startsWith("body.dark") && /(^|;)\s*(color|fill)\s*:\s*var\(--n-[6789]00/.test(r.corpo)
     && !FORME.includes(r.sel) && !scure.has(r.sel) && !scure.has(EREDITA[r.sel])).map((r) => r.sel);
   eq(nude.join(" | "), "", "testi che in scuro restano scuri");
+});
+/* TAVOLA L1 (25/12): lo stesso verde #0d9488 voleva dire due cose, marchio e reparto Audio. Divisi: chi è audio usa
+   --dept-audio* / DEPT_AUDIO*, chi è marchio --accent* / MARCHIO*. Restano scritti a mano solo gli «altro» e i dubbi qui sotto. */
+const VERDI_L1 = /#(0d9488|0b7a70|14b8a6|096a61|0f766e|5eead4|2dd4bf|0a5952|e4f2f0|e6fffb|f2faf8|0d3b38|16302d|6fd3c6|7dd3c8|e6f4f1|f0fdfa)\b|\b(13, ?148, ?136|20, ?184, ?166|45, ?212, ?191)\b/i;
+const senzaRipieghi = (s) => s.replace(/var\(--[\w-]+, ?(?:#[0-9a-f]{3,6}|rgba\([^)]*\)|\d+,\d+,\d+)\)/gi, "var()").replace(/css\("--[\w-]+"\)\|\|"#[0-9a-f]{6}"/gi, "");
+t("verdi: nel CSS ogni verde scritto a mano è un token o un caso dichiarato", () => {
+  const DA_DECIDERE = [".cov-ok", ".orc-name.ok", ".orc-row .orc-line.ok", ".posto-fila", ".rack-dev", "body.dark .frame-lbl", ".alt-dot-approvato"];
+  const nude = [...stylesCss.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(([, sel, corpo]) => VERDI_L1.test(senzaRipieghi(corpo.replace(/--[\w-]+:[^;}]*/g, ""))))
+    .map(([, sel]) => sel.trim().replace(/\s+/g, " ")).filter((sel) => !DA_DECIDERE.includes(sel));
+  eq(nude.join(" | "), "", "verdi senza token");
+  eq((stylesCss.match(/--dept-audio:[^;]*/g) || []).join(), "--dept-audio:#0d9488", "il verde Audio si definisce una volta sola e non cambia col tema");
+});
+t("verdi: cavi e stage box usano il verde Audio, mai quello del marchio", () => {
+  const sbagliate = [...stylesCss.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(([, sel, corpo]) => /\.cab-(line|snake|loom|seg|lbl|ghost|badge|home|srcdot|boxdot|iobar|endpt)|\.cu-audio|\.cavi-uniti|\.pa-(line|lbl)|\.sbp\.(uso|snk)/.test(sel) && /var\(--accent|var\(--select/.test(corpo))
+    .map(([, sel]) => sel.trim());
+  eq(sbagliate.join(" | "), "", "cavi col colore del marchio");
+});
+t("verdi: nel codice ogni verde scritto a mano è una costante o un caso dichiarato", () => {
+  /* un pezzo di riga riconosce il caso: campione di colore, tavolozze, forma libera, icone, logo, stato, rack e backline */
+  const DICHIARATI = ['aria-label="Colore libero"', 'fill="#0d9488" d="M859', '["#0d9488","Teal"]', "var AREA_ORDINE=", "function shapeFillOf", "var MICZONE_COLORS=", "var SECTION_PALETTE=",
+    'stroke="#14b8a6" stroke-width="0.14"', 'li===0?"#14b8a6"', '"#0b1f1d"', '"#eaf7f4"', '"Tutte le linee entro il 3 %."', 'else line("Nessuna criticità rilevata."', 'var col = A.grade==="Pronto"',
+    '"cosaManca.nessunaCriticitaDisegno"', '"STAGE PLOT — Lista rack"', "doc.setFontSize(11); doc.setTextColor(\"#0b7a70\")", "doc.line(M, y-3.5, 194, y-3.5)", '"STAGE PLOT — Backline"',
+    'trow("Q.tà","ATTREZZATURA"', 'r.by==="Service"', 'backline:{ title:"Backline"', '{k:"approvato"', '<span class="pd-nm">Musicisti</span>'];
+  const righe = [readFileSync(join(root, "index.template.html"), "utf8"), readFileSync(join(root, "src/catalogo-pro.js"), "utf8")].join("\n").split("\n")
+    .filter((r) => !/^const (MARCHIO|DEPT_AUDIO)|^var (MARCHIO|DEPT_AUDIO)/.test(r) && VERDI_L1.test(senzaRipieghi(r.replace(/\/\*[\s\S]*?\*\//g, ""))))
+    .filter((r) => !DICHIARATI.some((d) => r.includes(d)));
+  eq(righe.map((r) => r.trim().slice(0, 80)).join(" | "), "", "verdi senza costante");
+  eq(A.DEPT_COLORS.audio + " " + A.LAYER_COLORS.audioIn + " " + A.CAVI_TRATTO.audio.c.join(","), "#0d9488 #0d9488 13,148,136", "il verde Audio resta quello");
 });
 t("intestazione 881-1700 px: titolo, versioni e stato cedono prima del gruppo Esporta", () => {
   const css = readFileSync(join(root, "src/styles.css"), "utf8");
@@ -17741,7 +17775,7 @@ t("contrasti misurati sui valori del CSS: tema scuro e pulsante del benvenuto", 
   ok(contrasto(t3, "#20292e") >= 4.5 && contrasto(t3, "#1b2327") >= 4.5, "--text-3 scuro sotto 4,5:1 su pannello/superficie: " + t3);
   const fr = /--focus-ring:rgba\(20,184,166,\.(\d+)\)/.exec(dark);
   ok(fr && +("0." + fr[1]) >= 0.8, "l'anello di focus scuro è troppo trasparente (era .32 = 1,8:1)");
-  const prim = /body\.dark \.btn\.primary\{background:(#[0-9a-f]{6});color:#fff\}/i.exec(stylesCss);
+  const prim = /body\.dark \.btn\.primary\{background:(#[0-9a-f]{6});color:#fff\}/i.exec(verdiRisolti(stylesCss));
   ok(prim && contrasto(prim[1], "#ffffff") >= 4.5, "pulsante primario scuro: testo bianco sotto 4,5:1");
   ok(/\.wl-cta\{[^}]*background:var\(--accent-strong\)/.test(stylesCss), "«Progetta il tuo palco» su --accent (3,74:1) invece di --accent-strong");
   ok(/body\.dark input::placeholder,body\.dark textarea::placeholder\{color:#96a5a1\}/.test(stylesCss), "segnaposto scuri col grigio del browser (3,81:1)");
@@ -28963,7 +28997,7 @@ t("«fonico» non definisce più Simone nelle pagine pubbliche", () => {
 
 t("«Crea il palco» si legge anche in tema scuro", () => {
   /* revisione 28/09: in scuro --accent-strong diventa chiaro e il bottone era bianco su #5eead4 = 1,48:1 */
-  ok(/body\.dark \.wl-cta\{background:#0b7a70;color:#fff\}/.test(stylesCss), "in scuro il bottone ha lo sfondo scuro");
+  ok(/body\.dark \.wl-cta\{background:#0b7a70;color:#fff\}/.test(verdiRisolti(stylesCss)), "in scuro il bottone ha lo sfondo scuro");
 });
 
 /* un finto jsPDF che registra i testi: basta per le funzioni che scrivono intestazioni e piè di pagina */
@@ -29040,7 +29074,7 @@ t("PDF: le tabelle ripetono l'intestazione delle colonne sulle pagine di seguito
   ok(backline === 1, "backline list: la riga a capo si misura intera prima del cambio pagina");
   ok(conRipresa.length + backline >= 8, "tabelle che ridisegnano l'intestazione dopo addPage: " + (conRipresa.length + backline) + " su " + (defs.length + backline));
   eq((appjs.match(/_testa\(\); _testaTab=_testa;/g) || []).length, conRipresa.length + backline, "e ognuna l'ha registrata");
-  ok(/function _testa\(\)\{ trow\("#","SORGENTE","FOH","MIC \/ DI","ASTA","PATCH", true, "#0d9488"\);/.test(appjs), "la channel list compresa");
+  ok(/function _testa\(\)\{ trow\("#","SORGENTE","FOH","MIC \/ DI","ASTA","PATCH", true, DEPT_AUDIO\);/.test(appjs), "la channel list compresa");
 });
 
 t("PDF: se i nomi escono illeggibili e l'A3 li rende leggibili, l'Esporta lo dice", () => {
@@ -30799,7 +30833,7 @@ t("barra «palco pronto»: correzioni D1-D7 e mutazioni M4/M6/M7/M8/M9 (testo de
   const bar = appjs.slice(appjs.indexOf("function pdfProntoAggiorna"), appjs.indexOf("window.pdfProntoAggiorna=pdfProntoAggiorna"));
   const core = appjs.slice(appjs.indexOf("function _pdfExportModalCore"), appjs.indexOf("function _pdfExportModalCore") + 3500);
   /* D1: «Scarica il PDF» leggibile anche in scuro (bianco su #0b7a70 = 5,21:1; su --accent-strong chiaro era 1,48:1) */
-  ok(/body\.dark #pdfPronto \.pp-go\{background:#0b7a70;border-color:#0b7a70\}/.test(stylesCss) && /body\.dark #pdfPronto \.pp-go:hover\{background:#096a61;border-color:#096a61\}/.test(stylesCss), "D1: in scuro il pulsante è teal scuro, come .btn.primary");
+  ok(/body\.dark #pdfPronto \.pp-go\{background:#0b7a70;border-color:#0b7a70\}/.test(verdiRisolti(stylesCss)) && /body\.dark #pdfPronto \.pp-go:hover\{background:#096a61;border-color:#096a61\}/.test(verdiRisolti(stylesCss)), "D1: in scuro il pulsante è teal scuro, come .btn.primary");
   /* M4 / D2: l'etichetta «barra» non sopravvive all'apertura della finestra né al gate */
   ok(/window\.__pdfDaBarra=false;/.test(core), "M4/D2: ogni apertura di Esporta azzera __pdfDaBarra");
   ok(/cancelText:"Apri «Cosa manca\?»"[\s\S]{0,600}window\.__pdfDaBarra=false/.test(appjs), "D2: «Apri Cosa manca?» azzera __pdfDaBarra");
@@ -39513,7 +39547,7 @@ t("L4 (R6): il distro davanti e quello di fondo possono stare alla stessa x (la 
   eq(fr[0].x, fo[0].x, "stessa x: i carichi del fronte stanno sotto quelli di fondo");
 });
 t("L5: il badge dell'uscita multicore si legge: il rettangolo di aggancio non è colorato (copriva il testo) e il badge è largo quanto il nome", () => {
-  const css = readFileSync(join(root, "src/styles.css"), "utf8");
+  const css = verdiRisolti(stylesCss);
   ok(/\.cab-home rect:not\(\.cab-homehit\)\{fill:#0f766e/.test(css), "il verde vale per il badge, non per .cab-homehit");
   ok(/body\.dark \.cab-home rect:not\(\.cab-homehit\)/.test(css), "anche nel tema scuro");
   ok(!/\.cab-home rect\{fill/.test(css), "nessuna regola generica che colora anche il rettangolo di aggancio");
@@ -47420,7 +47454,7 @@ t("Cavi uniti · PDF: la testata «TUTTI I CAVI» porta la legenda a misura fiss
   d = finto("a4", "landscape"); A.caviTestataPdf(d, L, 50);
   eq(d.pagine[0].linee.map((l) => Math.round(l.lw * 1000) / 1000), [0.48, 0.72, 0.48], "a 1:50 i cavi sul foglio sono il doppio, e i campioni con loro");
   /* la tabella dei tratti del PDF è quella del foglio di stile */
-  const blocco = stylesCss.slice(stylesCss.indexOf("VISTA «TUTTI I CAVI»"));
+  const blocco = verdiRisolti(stylesCss.slice(stylesCss.indexOf("VISTA «TUTTI I CAVI»")));
   const hex = (c) => "#" + c.map((x) => ("0" + x.toString(16)).slice(-2)).join("");
   for (const k of ["audio", "rete", "corrente", "dmx"]) {
     const r = new RegExp("\\n\\.cu-" + k + ",[^{]*\\{([^}]*)\\}").exec(blocco); ok(r, "regola .cu-" + k);
@@ -47463,8 +47497,8 @@ t("Cavi uniti · pillola «Vista: Tutti i cavi»: dopo «Vista: Elettrico», mai
   cuReset();
 });
 t("Cavi uniti · bianco e nero: quattro tratti diversi (pieno, tratteggio corto, spesso a tratti lunghi, puntini) e la legenda usa gli stessi dei cavi", () => {
-  const blocco = stylesCss.slice(stylesCss.indexOf("VISTA «TUTTI I CAVI»"));
-  ok(blocco.length > 500 && !/var\(--cu|stroke:var\(/.test(blocco.slice(0, blocco.indexOf("#caviLegenda{"))), "colori dei cavi scritti per esteso: queste regole finiscono nell'SVG dei fogli");
+  const scritto = stylesCss.slice(stylesCss.indexOf("VISTA «TUTTI I CAVI»")), blocco = verdiRisolti(scritto);
+  ok(blocco.length > 500 && !/var\(--cu|stroke:var\(--[\w-]+\)/.test(scritto.slice(0, scritto.indexOf("#caviLegenda{"))), "colori dei cavi scritti per esteso (o ripiego scritto nel var): queste regole finiscono nell'SVG dei fogli");
   const regola = (sel) => { const m = new RegExp("(?:^|\\n)" + sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\{([^}]*)\\}").exec(blocco); ok(m, "manca la regola " + sel); return m[1]; };
   const prop = (r, p) => { const m = new RegExp("(?:^|;)" + p + ":([^;]+)").exec(r); return m ? m[1].trim() : null; };
   const R = {
@@ -47528,8 +47562,8 @@ t("Cavi uniti · rifiniture 27/11: fuoco sulla pastiglia, legenda ridisegnata da
   ok(!/doc\.text\((titoloVistaPdf\()?[^;\n]*L\.M, 11\)/.test(appjs) && /pdfTitoloVista\(doc, L, titoloVistaPdf\(v\[1\]\)\)/.test(appjs) && /doc\.text\(t, L\.M, PDF_TITOLO_Y, \{renderingMode:"fill"\}\)/.test(appjs), "nessun titolo di pagina-vista resta a 11 mm");
   /* D4: tema scuro, palco bianco → i cavi sul palco col colore del tema chiaro; le pastiglie sul pannello scuro quello chiaro */
   for (const [sel, col, prop = "stroke"] of [["cab-line", "#0d9488"], ["net-line", "#4f46e5"], ["elec-line", "#d97706"], ["elec-feed", "#d97706"], ["dmx-line", "#db2777"], ["cab-mondot", "#0d9488", "fill"], ["mond-line", "#4f46e5"], ["cab-snake", "#0d9488"], ["dmx-lbl", "#be185d", "fill"]])
-    ok(new RegExp("body\\.dark \\.cavi-uniti \\.(?:[\\w-]+,body\\.dark \\.cavi-uniti \\.)*" + sel + "[^{]*\\{" + prop + ":" + col + "[;}]").test(stylesCss), "tema scuro: " + sel + " sul palco bianco = " + col);
-  ok(/body\.dark \.cu-audio\{stroke:#2dd4bf\}/.test(stylesCss) && /body\.dark \.cu-corrente\{stroke:#fbbf24\}/.test(stylesCss), "tema scuro: le pastiglie restano chiare");
+    ok(new RegExp("body\\.dark \\.cavi-uniti \\.(?:[\\w-]+,body\\.dark \\.cavi-uniti \\.)*" + sel + "[^{]*\\{" + prop + ":" + col + "[;}]").test(verdiRisolti(stylesCss)), "tema scuro: " + sel + " sul palco bianco = " + col);
+  ok(/body\.dark \.cu-audio\{stroke:#2dd4bf\}/.test(verdiRisolti(stylesCss)) && /body\.dark \.cu-corrente\{stroke:#fbbf24\}/.test(stylesCss), "tema scuro: le pastiglie restano chiare");
   A.state.docLang = "en";
   eq(["INGRESSI", "MONITOR", "PERSONAL MONITOR", "CABLAGGIO AUDIO", "ELETTRICO", "MICROFONAZIONE", "LUCI", "PIANTA PALCO", "PIANTA LUCI E TRUSS", "ELENCO FARI", "TUTTI I CAVI"].map(A.titoloVistaPdf),
     ["INPUTS", "MONITORS", "PERSONAL MONITORS", "AUDIO CABLING", "POWER", "MIC PLACEMENT", "LIGHTING", "STAGE PLAN", "LIGHTING AND TRUSS PLAN", "FIXTURE LIST", "TUTTI I CAVI"], "titoli in inglese (la testata «Tutti i cavi» ha la sua)");
