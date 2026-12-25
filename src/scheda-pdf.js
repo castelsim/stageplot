@@ -270,9 +270,9 @@ function schPiede(doc, oraTesto, primo){
 /* Cartellina A3 in un PDF solo: «1 di 2» piccolo nel margine basso del fronte (il disegno non si tocca), «2 di 2» sul retro con il resto del piede.
    Regola: «N di M» su ogni pagina. */
 function schPiedeRetro(doc, oraTesto, i, tot){
-  var ps=doc.internal.pageSize;
+  var ps=doc.internal.pageSize, cx=ps.getWidth()>300 ? 105 : ps.getWidth()/2;   /* centro della metà sinistra, come schPiede: 210 cadrebbe sulla piega */
   doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(107,114,128);
-  doc.text(oraTesto+" · "+i+" di "+tot, ps.getWidth()/2, ps.getHeight()-16.2, {align:"center"});
+  doc.text(oraTesto+" · "+i+" di "+tot, cx, ps.getHeight()-16.2, {align:"center"});
 }
 function schNumeroFronte(doc, totale){
   doc.setPage(1);
@@ -366,8 +366,8 @@ function schCartellinaRetro(doc, sc, ctx, info){
   function corpo(base, k){ return Math.max(SCH_PT_MIN, base*k); }
   /* sinistra: dis===false misura (tutto su una facciata); pag===true disegna andando a pagina nuova quando serve */
   function sinistra(k, dis, pag){
-    var y=22, kc=corpo(12,k), kcb=corpo(13,k), kct=corpo(8,k);
-    function nuova(){ pagSx++; pagRetro(pagSx); return 22; }
+    var y=22, kc=corpo(12,k), kcb=corpo(13,k), kct=corpo(8.5,k);
+    function nuova(){ pagSx++; pagRetro(pagSx); return schBlocco(doc, "Convocazioni, cibo e contatti (segue)", X0, 22, W, corpo(9,k), true)+3; }
     y=schBlocco(doc, "CONCERTO", X0, y, W, 11*k, true, dis);
     y=schBlocco(doc, (info.data||"").replace(/\//g,"."), X0, y+2, W, 42*k, true, dis, {lh:1.05});
     if(info.giorno) y=schBlocco(doc, info.giorno, X0, y+1, W, 19*k, false, dis);
@@ -427,14 +427,14 @@ function schCostruisci(tipo, scheda, ctx){
     Object.keys(sc).forEach(function(k){ var m=schTogliMaschere(sc[k]); if(k==="logistica") tolte+=m.tolte; sc[k]=m.testo; });   /* l'avviso conta solo dove i numeri servirebbero */
   }
   var info=schInfo(sc, ctx.ev);
-  var doc=ctx.doc || new ctx.J({orientation:"portrait", unit:"mm", format:"a4", compress:true}), r;
+  var doc=ctx.doc || new ctx.J({orientation:"portrait", unit:"mm", format:"a4", compress:true}), r, nPrima=doc.getNumberOfPages();
   if(tipo==="scaletta_fonico") r=schScalettaFonico(doc, sc, ctx, info);
   else if(tipo==="convocazioni_orari") r=schConvocazioniA4(doc, sc, ctx, info);
   else if(tipo==="logistica") r=schLogisticaA4(doc, sc, ctx, info);
   else r=schCartellinaRetro(doc, sc, ctx, info);
   if(tipo==="cartellina_a3"){
     var tot=doc.getNumberOfPages();
-    var i; for(i=2;i<=tot;i++){ doc.setPage(i); schPiedeRetro(doc, ctx.ora.testo, i, tot); }
+    var i; for(i=nPrima+1;i<=tot;i++){ doc.setPage(i); schPiedeRetro(doc, ctx.ora.testo, i, tot); }   /* solo le pagine del retro: quelle del fronte hanno già il loro piè */
     doc.setPage(tot);
     if(!ctx.fronteNumerato) schNumeroFronte(doc, tot);   /* il fronte dell'editor ha già il suo «1 di N» (pdfCredit, totale forzato); qui solo se il fronte arriva senza numero */
   } else schPiede(doc, ctx.ora.testo, 1);

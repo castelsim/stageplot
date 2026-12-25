@@ -53746,9 +53746,10 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     vm.runInContext("PDF_TOT_FORZATO=2", A); A.pdfCredit(finto); vm.runInContext("PDF_TOT_FORZATO=0", A);
     ok(righe.includes("1 di 2") && !righe.includes("1 di 1"), "con totale forzato 2: «1 di 2» sul fronte: " + righe.join("|"));
     const i = appjs.indexOf("function schedaPdfCostruisci"), f = appjs.slice(i, i + 1800);
-    ok(/Promise\.resolve\(\)\.then\(function\(\)\{ PDF_TOT_FORZATO=totPag;[^}]*return pdfCostruisciDoc\([\s\S]*PDF_TOT_FORZATO=0;[^}]*return r;[\s\S]*PDF_TOT_FORZATO=0;[^}]*throw e;/.test(f), "forzatura accesa DENTRO la catena (non prima: un lancio sincrono la lascerebbe a 2) e spenta sia a buon fine sia in errore");
-    ok(!/PDF_TOT_FORZATO=totPag;\s*return Promise|PDF_TOT_FORZATO=totPag;[^\n]*\n\s*return pdfCostruisciDoc/.test(f), "mai accesa fuori dalla catena");
-    ok(/ctx\.fronteNumerato=true/.test(f), "il piede del fronte non si raddoppia");
+    const ff = appjs.slice(appjs.indexOf("function schedaPdfCostruisci"), appjs.indexOf("function schedaPdfRender"));
+    ok(/return Promise\.resolve\(\)\.then\(function\(\)\{ window\.__pdfPages=\{\};[^\n]*PDF_TOT_FORZATO=nFronte\+nRetro;[^\n]*return pdfCostruisciDoc\(/.test(ff) && /\.then\(function\(r\)\{ ripristina\(\); return r; \}, function\(e\)\{ ripristina\(\); throw e; \}\)/.test(ff) && /function ripristina\(\)\{[^\n]*PDF_TOT_FORZATO=0;/.test(ff), "forzature accese DENTRO la catena (non prima: un lancio sincrono le lascerebbe accese) e spente sia a buon fine sia in errore");
+    ok(/window\.__pdfPages=\{\}; window\.__pdfScaletta=false; window\.__pdfSoloPalco=true;/.test(ff) && /window\.__pdfSoloPalco!==true/.test(appjs), "il fronte è la sola pagina Palco: niente pillole, scaletta né channel list della consulenza");
+    ok(/ctx\.fronteNumerato=true/.test(ff), "il piede del fronte non si raddoppia");
     const J = SC.jspdf.jsPDF, front = new J({ orientation: "landscape", unit: "mm", format: "a3", compress: true }); front.text("FRONTE", 20, 20);
     const [p1, p2] = paginePdf(genera("cartellina_a3", SCHEDA(12), { doc: front, fronteNumerato: true }).doc);
     ok(!p1.includes("1 di 2") && p2.includes("2 di 2"), "con fronte già numerato il retro scrive solo «2 di 2»");
@@ -53801,6 +53802,7 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     ok(brani.some((e) => e.pag === 3), "i brani che non stavano sono sulla terza pagina");
     for (let i = 2; i <= pagine; i++) ok(rec.some((e) => e.pag === i && e.r === "24/12/2026 17:05 · " + i + " di " + pagine), "pagina " + i + ": «" + i + " di " + pagine + "»");
     ok(r.avvisi.some((a) => /pagine A3/.test(a)), "avviso: " + JSON.stringify(r.avvisi));
+    for (let i = 2; i <= pagine; i++) { const e = rec.find((q) => q.pag === i && q.r === "24/12/2026 17:05 · " + i + " di " + pagine); ok(Math.abs((e.x0 + e.x1) / 2 - 105) < 0.5, "piè del retro centrato a 105 mm (metà sinistra), non sulla piega: " + ((e.x0 + e.x1) / 2)); }
     ok(rec.some((e) => e.pag === 3 && /Scaletta per il fonico \(segue\)/.test(e.r)) && rec.some((e) => e.pag === 3 && e.r === "Chi canta"), "intestazione e titoli di colonna ripetuti");
     /* la riga di intestazione ripetuta ha il fondo grigio su OGNI colonna (jsPDF riusa il colore del testo come riempimento: senza setFillColor per colonna la 2ª e la 3ª uscivano nere) */
     const pdfBuf = Buffer.from(r.doc.output("arraybuffer")), pdfRaw = pdfBuf.toString("latin1"); let senzaGrigio = 0, rettangoli = 0;
@@ -53822,6 +53824,23 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
   t("S4 · cartellina A3 normale (12 brani): resta di due pagine, nessun avviso nuovo", () => {
     const c = cartellinaRec(SCHEDA(12)); eq(c.pagine, 2); ok(!c.r.avvisi.some((a) => /pagine A3/.test(a)), JSON.stringify(c.r.avvisi)); eq(c.fuori, []);
   });
+  taPdf("S4 · cartellina A3 con viste in più nelle pillole: il fronte resta UNA pagina, il totale è fronte + retro, il piè del retro solo sulle sue pagine", async () => {
+    const prima = { pg: A.__pdfPages, sc: A.__pdfScaletta, jspdf: A.jspdf, l: A.loadJsPDF, d: A.drawStageVector };
+    A.jspdf = { jsPDF: SC.jspdf.jsPDF }; A.loadJsPDF = () => Promise.resolve(); A.drawStageVector = () => Promise.resolve();
+    A.__pdfPages = { "view-elec": true, "view-cavi": true }; A.__pdfScaletta = true;
+    try {
+      const r = await A.schedaPdfCostruisci("cartellina_a3", SCHEDA(12), { ora: "2026-12-24T16:05:00Z" });
+      const pp = paginePdf(r.doc);
+      eq(r.doc.getNumberOfPages(), 2, "fronte (1 pagina) + retro (1 pagina), nonostante le viste scelte (anche pagine senza testo)");
+      ok(/1 di 2/.test(pp[0]), "fronte: «1 di 2»"); ok(/24\/12\/2026 17:05 · 2 di 2/.test(pp[1]) && !/ 3 di /.test(pp[1]), "retro: «2 di 2», una volta sola");
+      eq((pp[1].match(/ di 2/g) || []).length, 1, "un solo piè sul retro");
+      ok(A.__pdfPages && A.__pdfPages["view-elec"] === true && A.__pdfScaletta === true, "le scelte dell'Esporta sono rimesse com'erano");
+      /* con 70 brani il retro ha 2 pagine: totale 3 */
+      const r3 = await A.schedaPdfCostruisci("cartellina_a3", SCHEDA(70), { ora: "2026-12-24T16:05:00Z" }), p3 = paginePdf(r3.doc);
+      eq(r3.doc.getNumberOfPages(), 3, "70 brani: 1 + 2"); ok(/1 di 3/.test(p3[0]) && /· 2 di 3/.test(p3[1]) && /· 3 di 3/.test(p3[2]), "numerazione 1/2/3 di 3");
+    } finally { A.__pdfPages = prima.pg; A.__pdfScaletta = prima.sc; A.jspdf = prima.jspdf; A.loadJsPDF = prima.l; A.drawStageVector = prima.d; }
+  });
+  await Promise.all(attese);   /* questo blocco sta dopo l'ultimo await del file: i test asincroni qui sopra si aspettano prima del riepilogo */
   t("S4 · sezioni vuote: scheda_vuota (scaletta, convocazioni, logistica, cartellina senza niente); la cartellina regge una sezione sola", () => {
     const err = (tipo, sc) => { try { genera(tipo, sc); return ""; } catch (e) { return e.message; } };
     ok(/^scheda_vuota/.test(err("scaletta_fonico", SCHEDA(3, { scaletta: "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|" }))), "scaletta vuota");

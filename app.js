@@ -6059,9 +6059,9 @@ function schPiede(doc, oraTesto, primo){
 /* Cartellina A3 in un PDF solo: «1 di 2» piccolo nel margine basso del fronte (il disegno non si tocca), «2 di 2» sul retro con il resto del piede.
    Regola: «N di M» su ogni pagina. */
 function schPiedeRetro(doc, oraTesto, i, tot){
-  var ps=doc.internal.pageSize;
+  var ps=doc.internal.pageSize, cx=ps.getWidth()>300 ? 105 : ps.getWidth()/2;   /* centro della metà sinistra, come schPiede: 210 cadrebbe sulla piega */
   doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(107,114,128);
-  doc.text(oraTesto+" · "+i+" di "+tot, ps.getWidth()/2, ps.getHeight()-16.2, {align:"center"});
+  doc.text(oraTesto+" · "+i+" di "+tot, cx, ps.getHeight()-16.2, {align:"center"});
 }
 function schNumeroFronte(doc, totale){
   doc.setPage(1);
@@ -6155,8 +6155,8 @@ function schCartellinaRetro(doc, sc, ctx, info){
   function corpo(base, k){ return Math.max(SCH_PT_MIN, base*k); }
   /* sinistra: dis===false misura (tutto su una facciata); pag===true disegna andando a pagina nuova quando serve */
   function sinistra(k, dis, pag){
-    var y=22, kc=corpo(12,k), kcb=corpo(13,k), kct=corpo(8,k);
-    function nuova(){ pagSx++; pagRetro(pagSx); return 22; }
+    var y=22, kc=corpo(12,k), kcb=corpo(13,k), kct=corpo(8.5,k);
+    function nuova(){ pagSx++; pagRetro(pagSx); return schBlocco(doc, "Convocazioni, cibo e contatti (segue)", X0, 22, W, corpo(9,k), true)+3; }
     y=schBlocco(doc, "CONCERTO", X0, y, W, 11*k, true, dis);
     y=schBlocco(doc, (info.data||"").replace(/\//g,"."), X0, y+2, W, 42*k, true, dis, {lh:1.05});
     if(info.giorno) y=schBlocco(doc, info.giorno, X0, y+1, W, 19*k, false, dis);
@@ -6216,14 +6216,14 @@ function schCostruisci(tipo, scheda, ctx){
     Object.keys(sc).forEach(function(k){ var m=schTogliMaschere(sc[k]); if(k==="logistica") tolte+=m.tolte; sc[k]=m.testo; });   /* l'avviso conta solo dove i numeri servirebbero */
   }
   var info=schInfo(sc, ctx.ev);
-  var doc=ctx.doc || new ctx.J({orientation:"portrait", unit:"mm", format:"a4", compress:true}), r;
+  var doc=ctx.doc || new ctx.J({orientation:"portrait", unit:"mm", format:"a4", compress:true}), r, nPrima=doc.getNumberOfPages();
   if(tipo==="scaletta_fonico") r=schScalettaFonico(doc, sc, ctx, info);
   else if(tipo==="convocazioni_orari") r=schConvocazioniA4(doc, sc, ctx, info);
   else if(tipo==="logistica") r=schLogisticaA4(doc, sc, ctx, info);
   else r=schCartellinaRetro(doc, sc, ctx, info);
   if(tipo==="cartellina_a3"){
     var tot=doc.getNumberOfPages();
-    var i; for(i=2;i<=tot;i++){ doc.setPage(i); schPiedeRetro(doc, ctx.ora.testo, i, tot); }
+    var i; for(i=nPrima+1;i<=tot;i++){ doc.setPage(i); schPiedeRetro(doc, ctx.ora.testo, i, tot); }   /* solo le pagine del retro: quelle del fronte hanno già il loro piè */
     doc.setPage(tot);
     if(!ctx.fronteNumerato) schNumeroFronte(doc, tot);   /* il fronte dell'editor ha già il suo «1 di N» (pdfCredit, totale forzato); qui solo se il fronte arriva senza numero */
   } else schPiede(doc, ctx.ora.testo, 1);
@@ -49495,7 +49495,7 @@ function pdfPieOra(){ return schOraRoma(PDF_ORA_FORZATA instanceof Date ? PDF_OR
 function pieVersioneStato(){ var n=versioneNumero(); return [n ? versioneSigla(n) : "", statoDocEtichetta()].filter(Boolean).join(" · "); }
 var PDF_TOT_FORZATO=0;   /* S4 fix 25/12: la cartellina A3 ha il fronte dell'editor + il retro dalla scheda: «1 di 2» anche sul fronte (di solito il totale è quello del solo disegno) */
 function pdfCredit(doc, opz){
-  var n=doc.getNumberOfPages(), nTot=PDF_TOT_FORZATO>=n ? PDF_TOT_FORZATO : n;
+  var n=doc.getNumberOfPages(), nTot=PDF_TOT_FORZATO>=n ? PDF_TOT_FORZATO : n, _oraDoc=pdfPieOra();   /* l'ora si legge UNA volta per documento: tutte le pagine dicono lo stesso minuto */
   for(var i=1;i<=n;i++){
     doc.setPage(i);
     var ps=doc.internal.pageSize, pw=ps.getWidth(), ph=ps.getHeight();
@@ -49511,7 +49511,7 @@ function pdfCredit(doc, opz){
        «1 di N» su ogni foglio, anche quando è uno solo (regola del 06/10 per ogni PDF che esce da qui). */
     if(opz && opz.ora){ doc.setFontSize(8); doc.setTextColor(107,114,128); doc.text(opz.ora+" · "+i+" di "+nTot, pw/2, ph-16.2, {align:"center"}); continue; }   /* fogli a sé (scaletta dal tasto PDF): giorno e ora di generazione, niente versione */
     /* giorno e ora di generazione accanto a «N di M» (M-108, 25/12/2026): «25/12/2026 08:52 · 1 di 2», come i fogli della Scheda; la versione e lo stato restano accanto («v3 · Definitivo») */
-    var _n=i+" di "+nTot, _pre=pdfPieOra()+" · ";
+    var _n=i+" di "+nTot, _pre=_oraDoc+" · ";
     doc.setFontSize(8); doc.setTextColor(107,114,128);
     var _wPre=doc.getTextWidth(_pre), _wN=doc.getTextWidth(_n), _x0=pw/2-(_wPre+_wN)/2;   /* «ora · i di N» centrato come sul retro, ma «i di N» resta una scritta a sé */
     doc.text(_pre, _x0, ph-16.2); doc.text(_n, _x0+_wPre, ph-16.2);
@@ -51889,7 +51889,7 @@ function buildPdfDoc(paperKey, N, orient, header, foglio){   /* foglio (lotto 2)
     doc.__viewFails=_viewFails;
     return _viewChain.then(function(){
       /* PAG 2+ channel list della CONSULENZA (lista manuale): invariato (audit/roadmap 1B) */
-      if(consultPdf() && (state.inputs.length || state.outputs.length)){
+      if(consultPdf() && (state.inputs.length || state.outputs.length) && window.__pdfSoloPalco!==true){   /* __pdfSoloPalco: il fronte della cartellina A3 è la sola pagina Palco (25/12/2026) */
         doc.addPage(paperKey, L.orient);
         pdfChannelPage(doc, L, paperKey);
       }
@@ -58352,10 +58352,18 @@ function schedaPdfCostruisci(documento, scheda, opz){
     var N=resolveScale("a3", sel, "landscape", cartHFor(header, "a3", "landscape"));
     if(!N) throw new Error("il palco non entra nel foglio A3 orizzontale");
     /* fronte + retro: il numero «1 di 2» lo scrive il piede dell'editor, il retro «2 di 2». La forzatura si accende DENTRO la catena (se buildPdfDoc lancia subito, il ramo d'errore la spegne) */
-    /* quante pagine avrà il retro (con molti brani l'A3 ne ha più di una): prova a secco, poi il fronte porta il totale vero */
+    /* quante pagine avrà il retro (con molti brani l'A3 ne ha più di una): prova a secco. Il fronte è la SOLA pagina Palco: niente viste delle pillole dell'Esporta,
+       né channel list della consulenza, né scaletta (come pacchettoProduci); totale = pagine del fronte + pagine del retro. Se il fronte avesse comunque più pagine si rifà col totale vero. */
     var secco=schCostruisci(documento, scheda, Object.assign({}, ctx, {doc:new window.jspdf.jsPDF({orientation:"landscape", unit:"mm", format:"a3", compress:true})}));
-    var totPag=Math.max(2, secco.doc.getNumberOfPages());
-    return Promise.resolve().then(function(){ PDF_TOT_FORZATO=totPag; PDF_ORA_FORZATA=ctx.ora; return pdfCostruisciDoc("a3", N, "landscape", header, "palco"); }).then(function(r){ PDF_TOT_FORZATO=0; PDF_ORA_FORZATA=null; return r; }, function(e){ PDF_TOT_FORZATO=0; PDF_ORA_FORZATA=null; throw e; }).then(function(r){
+    var nRetro=Math.max(1, secco.doc.getNumberOfPages()-1);
+    function fronte(nFronte){
+      var salva={p:window.__pdfPages, s:window.__pdfScaletta, q:window.__pdfQr};
+      function ripristina(){ window.__pdfPages=salva.p; window.__pdfScaletta=salva.s; window.__pdfQr=salva.q; window.__pdfSoloPalco=false; PDF_TOT_FORZATO=0; PDF_ORA_FORZATA=null; }
+      return Promise.resolve().then(function(){ window.__pdfPages={}; window.__pdfScaletta=false; window.__pdfSoloPalco=true; PDF_TOT_FORZATO=nFronte+nRetro; PDF_ORA_FORZATA=ctx.ora; return pdfCostruisciDoc("a3", N, "landscape", header, "palco"); })
+        .then(function(r){ ripristina(); return r; }, function(e){ ripristina(); throw e; });
+    }
+    /* fronte + retro: il numero «1 di N» lo scrive il piede dell'editor, il retro «i di N». Le forzature si accendono DENTRO la catena (se buildPdfDoc lancia subito, il ramo d'errore le spegne) */
+    return fronte(1).then(function(r){ var n=r.doc.getNumberOfPages(); return n===1 ? r : fronte(n); }).then(function(r){
       ctx.doc=r.doc; ctx.fronteNumerato=true;
       var out=schCostruisci(documento, scheda, ctx);
       if(pdfStageBox(N, "a3", "landscape", cartHFor(header, "a3", "landscape")).cropped) out.avvisi.push("stage plot: stampata solo la parte centrale che ci sta nel foglio");
