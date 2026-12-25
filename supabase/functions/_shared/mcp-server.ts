@@ -101,7 +101,7 @@ export type EsitoRender = {
 };
 /** L2e (0115): ciò che rispondono `mcp_link_vivo` / `mcp_utente_link_vivo` */
 export type EsitoLinkVivo = {
-  ok?: boolean; errore?: string; codice?: unknown; scena?: unknown; creato_il?: unknown; nuovo?: unknown; revocati?: unknown;
+  ok?: boolean; errore?: string; codice?: unknown; scena?: unknown; creato_il?: unknown; nuovo?: unknown; revocati?: unknown; rimasti?: unknown;
   link?: { codice?: unknown; scena?: unknown; creato_il?: unknown }[];
 };
 export type AzioneLinkVivo = "crea" | "leggi" | "revoca" | "rigenera";
