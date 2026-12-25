@@ -1838,6 +1838,7 @@ svg.names-hidden .orc-name{display:none}
   .sc-cr .sc-az{margin-top:6px}
   body.sc-aperta{overscroll-behavior:none}
   .sc-pan{width:min(480px,100vw)}
+  @media (min-width:701px) and (max-width:880px){ .sc-ov{bottom:calc(53px + env(safe-area-inset-bottom,0px))} }   /* il dock in basso resta libero */
   @media (max-width:520px){
     .sc-tab table,.sc-tab tbody,.sc-tab tr{display:block;width:100%}
     .sc-tab thead{display:none}
@@ -4134,7 +4135,8 @@ body.scaletta-edit #selProps,body.scaletta-edit #groupProps,body.scaletta-edit #
 #props #scalettaSec .sc-tot[hidden]{display:none}
 #props #scalettaSec .sc-fine{display:flex;gap:8px;margin-top:16px}
 #props #scalettaSec .sc-fine #scAddBrano{order:-1;flex:0 0 auto;width:auto;margin:0;padding-left:14px;padding-right:14px}
-@media (max-width:880px){ #props #scalettaSec .sc-fine{position:sticky;bottom:-22px;margin:10px -14px 0;padding:8px 14px;background:var(--surface);border-top:1px solid var(--border);z-index:2} }
+@media (max-width:880px){ #props #scalettaSec .sc-fine{justify-content:flex-end;position:sticky;bottom:-22px;margin:10px -14px 0;padding:8px 14px;background:var(--surface);border-top:1px solid var(--border);z-index:2}
+  #props #scalettaSec .sc-fine #bScalettaDone,#props #scalettaSec .sc-fine #bScalettaPdf,#props #scalettaSec .sc-fine #scAddBrano{flex:0 0 auto;width:auto;min-height:40px;margin:0;padding:0 16px} }
 #props #scalettaSec #bScalettaDone{flex:1 1 auto;width:auto;margin:0}
 #props #scalettaSec #bScalettaPdf{flex:0 0 auto;width:auto;margin:0;padding-left:16px;padding-right:16px}
 #props #scalettaSec #bScalettaPdf:disabled{opacity:.45;cursor:default}
