@@ -1884,7 +1884,9 @@ svg.names-hidden .orc-name{display:none}
   /* ===== Scheda evento (S3, 24/12/2026): pastiglia accanto al titolo e pannello (laterale sul computer, foglio dal basso ≤ 85 % sul telefono). Bottoni piccoli, niente scorrimento per salvare. ===== */
   @media(max-width:900px){ #bScheda:not([hidden]){display:inline-block} }
   .sc-pill{color:var(--accent);border-color:var(--accent-soft)}
-  .sc-pill-m{flex:0 0 auto;margin-left:6px;border:1px solid var(--accent-soft);background:var(--surface);color:var(--accent);border-radius:999px;font:600 11px/16px var(--font-ui);padding:0 8px;cursor:pointer}
+  /* N11_usa_3 (A3): la pastiglia resta 18 px, l'area di tocco arriva a 44 con un ::before invisibile, simmetrica (±12 px) e dentro il contenitore, che non ritaglia più; non copre il titolo né la riga del palco */
+  .sc-pill-m::before{content:"";position:absolute;left:-8px;right:-8px;top:-12px;bottom:-12px}
+  .sc-pill-m{position:relative;flex:0 0 auto;margin-left:6px;border:1px solid var(--accent-soft);background:var(--surface);color:var(--accent-strong);z-index:2;border-radius:999px;font:600 11px/16px var(--font-ui);padding:0 8px;cursor:pointer}
   .sc-ov{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:330;background:rgba(38,33,24,.22);display:flex;justify-content:flex-end;align-items:stretch}
   .sc-ov[hidden]{display:none}
   .sc-pan{width:min(440px,100vw);height:100%;box-sizing:border-box;background:var(--surface);color:var(--text);border-left:1px solid var(--border);box-shadow:var(--elev-4);display:flex;flex-direction:column;font-family:var(--font-ui);min-height:0}
@@ -2343,8 +2345,8 @@ svg.names-hidden .orc-name{display:none}
   .mtop-id{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
   #mTitle{width:100%;min-width:0;box-sizing:border-box;margin-left:-7px;border:1px solid transparent;border-radius:8px;padding:0 6px;background:none;font-size:16px;font-weight:650;line-height:1.25;color:var(--text);text-overflow:ellipsis}
   #mTitle:focus{outline:none;border-color:var(--accent);background:var(--surface)}
-  .mtop-sub{display:flex;align-items:center;gap:4px;min-width:0;margin-top:-4px;font-size:12px;line-height:16px;color:var(--text-2);white-space:nowrap;overflow:hidden}
-  .mtop-sub #mStageSum{flex:0 0 auto}
+  .mtop-sub{display:flex;align-items:center;gap:4px;min-width:0;margin-top:-4px;font-size:12px;line-height:16px;color:var(--text-2);white-space:nowrap}   /* N11_usa_3: senza overflow:hidden, che tagliava l'area di tocco della pastiglia; i pezzi si stringono da soli (chip con ellipsis) */
+  .mtop-sub #mStageSum{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}   /* si stringe con i puntini: senza overflow sul contenitore, una riga lunga spingeva fuori la pastiglia (N11_usa_3) */
   .mtop-sub .doc-chip-m:not([hidden]){display:inline-flex;align-items:center;gap:3px;flex:0 1 auto;min-width:0;max-width:none;margin:0;padding:0;border:0;border-radius:0;background:none;font-size:12px;font-weight:400;color:inherit;overflow:hidden;text-overflow:ellipsis}
   .mtop-sub .doc-chip-m::before{content:"·";margin-right:2px}
   .mtop-sub .doc-chip-m svg{width:12px;height:12px;flex:0 0 auto}
@@ -2489,7 +2491,7 @@ svg.names-hidden .orc-name{display:none}
     #mDock button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;border:none;background:none;
       padding:8px 0 9px;font:600 11px var(--font-ui);color:var(--text-2);min-height:52px;cursor:pointer}   /* 11px, non 9,5: e' la navigazione principale del telefono e lo spazio c'e' gia' (02/09) */
     #mDock button svg{width:20px;height:20px}
-    #mDock button:first-child{color:var(--accent)}
+    #mDock button:first-child{color:var(--accent-strong)}   /* N11_usa_3 (A4): --accent su bianco a 11 px era 3,74:1 */
     body.dark #mDock{background:#1b2327;border-top-color:#2c3a3f}
     body.dark #mDock button:first-child{color:var(--accent-bright)}
     body:has(#svg.dragging) #mDock{transform:translateY(120%);transition:transform 160ms var(--ease)}
@@ -4711,6 +4713,7 @@ body:not(.f-esporta) #pdfAltriMenu #pdfTeatroBox{display:none !important}
 .pdf-export .pdf-exp-foot .mstatus.warn{color:#78350f;background:var(--warning-bg);border:1px solid var(--warning-border);border-radius:var(--r-md);padding:6px 10px}
 #pdfGo{min-height:40px;padding:0 18px;font-weight:700}
 #pdfPngBtn{min-height:40px;padding:0 14px;font-weight:600;white-space:nowrap}
+#pdfPngBtn .tx-corto{display:none}
 body.dark .px-altre{background:#1b2328;border-color:#2c363d}
 body.dark .px-dove{background:#16302d;color:#6fd3c6}
 body.dark .pdf-altri-menu{background:#20292e;border-color:#2c363d}
@@ -5036,15 +5039,21 @@ body.dark #primoPasso{box-shadow:0 6px 20px rgba(0,0,0,.4)}
   .pdf-export.m1 .pdf-exp-foot{margin-top:8px;padding-top:8px;gap:6px}
   .pdf-export.m1 .pdf-exp-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
   .pdf-export.m1 .pdf-exp-actions>span{display:none}
-  .pdf-export.m1 #pdfGo,.pdf-export.m1 #pdfPngBtn{grid-row:1;min-height:52px;font-size:14px;line-height:1.2;padding:0 8px;white-space:normal;text-align:center}
+  /* N11_usa_3 (A2, 25/12/2026): misure compatte del design system, ~40 px visibili e area di tocco 44 px con un ::before invisibile; «PNG» su UNA riga (testo corto nel markup: .tx-corto) */
+  .pdf-export.m1 #pdfGo,.pdf-export.m1 #pdfPngBtn{grid-row:1;min-height:40px;font-size:15px;line-height:1.2;padding:0 8px;white-space:nowrap;text-align:center}
+  .pdf-export.m1 .pdf-exp-actions .btn{position:relative}
+  .pdf-export.m1 .pdf-exp-actions .btn::before{content:"";position:absolute;left:0;right:0;top:-2px;bottom:-2px}
+  .pdf-export.m1 #pdfPngBtn .tx-lungo{display:none}
+  .pdf-export.m1 #pdfPngBtn .tx-corto{display:inline}
   .pdf-export.m1 #pdfGo{grid-column:1}
   .pdf-export.m1 #pdfPngBtn{grid-column:2}
-  .pdf-export.m1 #m1OpzBtn{grid-row:2;grid-column:1;min-height:44px}
-  .pdf-export.m1 #pdfCancel{grid-row:2;grid-column:2;min-height:44px}
+  .pdf-export.m1 #m1OpzBtn{grid-row:2;grid-column:1;min-height:40px;font-size:15px}
+  .pdf-export.m1 #pdfCancel{grid-row:2;grid-column:2;min-height:40px;font-size:15px}
   .pdf-export.m1 #m1OpzBtn[hidden]{display:none}
   /* l'avviso dei 5 pt: testo e tasto in una riga */
   .pdf-export.m1 .pdf-exp-foot .mstatus{font-size:12px;line-height:1.3;padding:4px 8px}
-  .pdf-export.m1 .pdf-exp-foot .mstatus .btn{min-height:44px;padding:0 12px;margin-top:4px;display:inline-flex;align-items:center}
+  .pdf-export.m1 .pdf-exp-foot .mstatus .btn{min-height:40px;padding:0 12px;margin-top:6px;display:flex;width:fit-content;align-items:center;position:relative}
+  .pdf-export.m1 .pdf-exp-foot .mstatus .btn::before{content:"";position:absolute;left:0;right:0;top:-2px;bottom:-2px}   /* tocco 44 px, aspetto 40 */   /* «Passa ad A3» su una riga sua sotto il testo (A2) */
   .pdf-export.m1 .pdf-exp-grid{grid-template-columns:minmax(0,1fr);gap:8px}
   .pdf-export.m1 .pdf-exp-main{order:-1;position:static;gap:4px}
   .pdf-export.m1 .pdf-nav{display:none}   /* da telefono si parte da «Solo palco» (una pagina): niente frecce da 44 px sotto l'anteprima */
@@ -5321,7 +5330,8 @@ body.dark .cloudFiltro.on{background:var(--accent-tint);color:var(--text)}   /* 
 .alt-btn[aria-expanded="true"]{background:var(--surface);border-color:var(--accent);box-shadow:0 0 0 3px var(--focus-ring)}
 .alt-btn:focus-visible{outline:none;box-shadow:0 0 0 3px var(--focus-ring)}
 .alt-n{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}
-.alt-v{flex:0 0 auto;color:var(--text-2);font-weight:500}
+.alt-v{flex:0 0 auto;color:var(--n-600);font-weight:500}   /* N11_usa_3 (A4): --text-2 era 4,25:1 */
+body.dark .alt-v{color:var(--text-2)}
 .alt-car{flex:0 0 auto;font-size:9px;color:var(--text-2)}
 .alt-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:#6b7280;display:inline-block}
 .alt-dot-revisione{background:#d97706}.alt-dot-approvato{background:#0d9488}.alt-dot-superato{background:#94a3b8}
@@ -5541,7 +5551,7 @@ html[data-render] .modal, html[data-render] .wl-card, html[data-render] #fbBox, 
        elegante»); scelta la B fra tre proposte provate nell'intestazione vera. Una scheda per
        variante: toccare un'altra la apre, toccare quella attiva apre Rinomina/Duplica/Elimina, doppio
        clic rinomina, «+» ne crea una copia. Le schede le scrive `variantTabsHtml`. -->
-  <span class="hdr-variants" id="variantBar" role="tablist" aria-label="Versioni del progetto" data-t-aria-label="barra.versioniDelProgetto" hidden></span>
+  <span class="hdr-variants" id="variantBar" role="group" aria-label="Versioni del progetto" data-t-aria-label="barra.versioniDelProgetto" hidden></span>
   <div class="hdrmenu var-menu" id="variantMenu" role="menu" aria-label="Alternative" data-t-aria-label="alt.menuAria" hidden>
     <div id="altMenuList" class="alt-menu-list" role="group"></div>
     <hr>
@@ -8309,7 +8319,7 @@ html[data-render] .modal, html[data-render] .wl-card, html[data-render] #fbBox, 
              chiude senza fare niente, e va distinto a colpo d'occhio. (Simone, 02/09) -->
         <button class="btn danger" id="pdfCancel" data-t="esporta.annulla">Annulla</button>
         <!-- Immagine semplice del palco (09/12/2026): stessa esportazione di «Altri file → Immagine PNG» (exportPng), ma in vista accanto al PDF. Secondario: il primario resta uno solo. -->
-        <button class="btn" id="pdfPngBtn" type="button" title="Immagine del palco, per email e messaggi" data-t-title="esporta.immagineDelPalcoPer" data-t="esporta.scaricaImmaginePng">Scarica immagine (PNG)</button>
+        <button class="btn" id="pdfPngBtn" type="button" title="Immagine del palco, per email e messaggi" data-t-title="esporta.immagineDelPalcoPer"><span class="tx-lungo" data-t="esporta.scaricaImmaginePng">Scarica immagine (PNG)</span><span class="tx-corto" data-t="esporta.immaginePngCorto">Immagine PNG</span></button>
         <button class="btn primary" id="pdfGo" data-t="esporta.scaricaPdf">Scarica PDF</button>
       </div>
     </div>
