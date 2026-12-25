@@ -1,5 +1,5 @@
 -- banco usa-e-getta: ruoli, schema auth e tabella minima come in produzione (dati INVENTATI)
-create role anon nologin; create role authenticated nologin; create role service_role nologin;
+create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 create schema auth;
 create table auth.users (id uuid primary key default gen_random_uuid());
 create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
@@ -14,3 +14,6 @@ create policy "miei" on public.stageplot_projects for all to authenticated using
 -- una riga già presente PRIMA della migrazione: il contatore parte dai byte di oggi
 insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000f0');
 insert into public.stageplot_projects (user_id, thumbnail) values ('00000000-0000-0000-0000-0000000000f0', repeat('x', 98));   -- 98 + '{}' = 100 byte
+
+-- cronologia del palco ridotta all'osso: la 0147 la legge quando un salvataggio sfora, e il suo limite duro vive su palco_spazio_ins (trigger creato in storico.sql)
+create table public.stageplot_palco_storico (id bigserial primary key, user_id uuid not null, byte int not null);

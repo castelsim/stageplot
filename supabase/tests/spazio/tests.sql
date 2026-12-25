@@ -1,4 +1,4 @@
--- Prove del tetto di spazio (0124). Il tetto vero è 300 MB: qui lo si abbassa a 1000 byte SOLO nella sessione di prova
+-- Prove del tetto di spazio (0124). Il tetto vero è 30 MB (0147; 300 MB nella 0124): qui lo si abbassa a 1000 byte SOLO nella sessione di prova
 -- (create or replace della sola funzione del tetto), così i casi sono esatti al byte. Dati INVENTATI.
 -- peso di una riga = octet_length(data::text) + thumbnail + venue_image; data = '{}' pesa 2 byte.
 create or replace function public.stageplot_spazio_tetto() returns bigint language sql immutable set search_path = '' as $$ select 1000::bigint $$;

@@ -10717,6 +10717,31 @@ function classificaErroreCloud(err, status){
   if(st>=400 && st<500 && st!==401 && st!==408 && st!==425 && st!==429) return {definitivo:true, chiave:"rifiuto"};
   return {definitivo:false, chiave:null};
 }
+/* D2: la proposta di alleggerimento della planimetria (#venuePropCard) e il popup «Spazio esaurito» non stanno mai insieme. Vero se la scheda c'è ED è visibile;
+   se non esiste ancora nella pagina (o non ha finestra) è falso, quindi il popup parte. `doc` è il document (finto nei test). */
+function venuePropVisibile(doc){
+  try{
+    var c=doc && doc.getElementById ? doc.getElementById("venuePropCard") : null;
+    if(!c || c.hidden) return false;
+    return c.getClientRects ? c.getClientRects().length>0 : true;
+  }catch(_e){ return false; }
+}
+/* D2: quanti MB dice il server (il tetto può avere un'eccezione per account: la 0147). Senza numero, 30. */
+function mbTettoDaErrore(err){
+  var m=/esaurito \((\d+) MB\)/.exec(String((err&&err.message)||err||""));
+  return m ? +m[1] : 30;
+}
+function erroreSpazio(err){ var c=classificaErroreCloud(err, 400); return c.chiave==="spazio"; }
+/* Il popup «Spazio esaurito»: quando si può mostrare. `aperte` = un'altra finestra o la proposta di alleggerimento; `assestato` = dopo quella proposta è passato
+   il tempo di un salvataggio (chi ha alleggerito non legge più «spazio esaurito»); `diretto` = duplica/copia (nessun rifiuto di salvataggio da confermare). */
+var SPAZIO_ATTESA_MS=700, SPAZIO_ATTESA_TENTATIVI=900, SPAZIO_ASSESTA_MS=15000;
+function spazioPopupDecidi(p){
+  if(p.tentativo>SPAZIO_ATTESA_TENTATIVI) return "annulla";
+  if(p.uid!==p.uidAllora || p.epoch!==p.epochAllora) return "annulla";   /* altro account o altro documento */
+  if(p.aperte || !p.assestato) return "aspetta";
+  if(!p.diretto && p.rifiuto!=="spazio") return "annulla";   /* nel frattempo il salvataggio è passato */
+  return "mostra";
+}
 /* il testo del motivo (le chiavi in chiaro: il controllo dei testi le deve trovare) */
 function testoRifiutoCloud(chiave, p){
   switch(chiave){
@@ -45427,6 +45452,8 @@ function confirmDialog(opts){
   return new Promise(function(resolve){
     var m=document.getElementById("confirmModal");
     if(!m){ resolve(window.confirm(opts.message||opts.title||"")); return; }
+    /* la finestra è UNA: una richiesta nuova chiude quella aperta con «no» (mai due ascoltatori sugli stessi tasti: un clic avrebbe risposto sì a entrambe) */
+    if(typeof confirmDialog.__chiudi==="function") confirmDialog.__chiudi(false);
     var cl=cfmClassi(opts.icon);
     document.getElementById("cfmIco").innerHTML = CFM_ICON[opts.icon] || CFM_ICON.warn;
     document.getElementById("cfmIco").className = cl.ico;
@@ -45440,9 +45467,11 @@ function confirmDialog(opts){
     m.hidden=false;
     var prev=document.activeElement;
     function done(val){
+      if(confirmDialog.__chiudi===done) confirmDialog.__chiudi=null;
       m.hidden=true;
       okb.removeEventListener("click",onOk);
       cancb.removeEventListener("click",onCancel);
+      if(exb) exb.removeEventListener("click",onExtra);
       m.removeEventListener("mousedown",onBack);
       document.removeEventListener("keydown",onKey,true);
       /* niente prev.focus() qui: era sincrono mentre lo sfondo è ancora `inert` (non focalizzabile)
@@ -45450,13 +45479,20 @@ function confirmDialog(opts){
          dopo aver tolto inert — un solo sistema, non due in competizione (PERF-A11Y-02). */
       resolve(val);
     }
+    function invioSulFuoco(el){ return el===okb ? true : (el && el===document.getElementById("cfmExtra") ? "extra" : false); }
     function onOk(){ done(true); }
     function onCancel(){ done(false); }
     function onBack(e){ if(e.target===m) done(false); }
     function onKey(e){
       if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); done(false); }
-      else if(e.key==="Enter"){ e.preventDefault(); e.stopPropagation(); done(true); }   /* Invio = conferma (richiesta Simone 08/07): semantica standard dei dialoghi */
+      else if(e.key==="Enter"){ e.preventDefault(); e.stopPropagation(); done(opts.invioSulFuoco ? invioSulFuoco(document.activeElement) : true); }   /* Invio = conferma (richiesta Simone 08/07): semantica standard dei dialoghi; con `invioSulFuoco` fa il tasto col fuoco (fuori dai tasti = chiude) */
     }
+    /* terzo tasto OPZIONALE (`extraText`): risolve "extra"; senza, il dialogo è identico a prima */
+    var exb=document.getElementById("cfmExtra");
+    if(exb){ exb.hidden=!opts.extraText; exb.textContent=opts.extraText||""; if(exb.parentNode && exb.parentNode.classList) exb.parentNode.classList.toggle("tre", !!opts.extraText); }
+    confirmDialog.__chiudi=done;
+    function onExtra(){ done("extra"); }
+    if(exb && opts.extraText) exb.addEventListener("click",onExtra);
     okb.addEventListener("click",onOk);
     cancb.addEventListener("click",onCancel);
     m.addEventListener("mousedown",onBack);
@@ -56668,6 +56704,7 @@ function maybeAskStageSize(explicit){
     <p id="cfmMsg"></p>
     <div class="cfm-row">
       <button type="button" class="btn" id="cfmCancel">Annulla</button>
+      <button type="button" class="btn" id="cfmExtra" hidden></button>
       <button type="button" class="btn danger-solid" id="cfmOk">Conferma</button>
     </div>
   </div>
@@ -56989,6 +57026,40 @@ function maybeAskStageSize(explicit){
   /* Esc su «I tuoi progetti» (escCloseTopModal) mette hidden=true, e [hidden]{display:none!important} vince su style.display:
   chi riapriva rimetteva solo il display e la finestra non tornava più fino al ricaricamento (preesistente dal 06/08, corretto il 23/12/2026):
   chi apre per style.display toglie anche hidden. */
+  /* D2 (25/12/2026): tetto di spazio dell'account (30 MB, 0147). Una finestra piccola, non una riga d'errore: dice che fare, apre i progetti
+     (sul Cestino se ce n'è) o il box «Scrivici». Niente prezzi né abbonamenti. Si mostra solo quando non c'è altro di aperto e il rifiuto vale ancora. */
+  var spzAttesa=0, spzAperto=false, spz=null;
+  function spzUid(){ return cloudUser ? cloudUser.id : null; }
+  function avvisoSpazioPieno(o){
+    o=o||{};
+    if(typeof confirmDialog!=="function" || spzAperto) return;
+    spz={mb:o.mb||30, diretto:!!o.diretto, epoch:window.__docEpoch||0, uid:spzUid(), t:0, vista:false, liberaDa:0};
+    if(!spzAttesa) spzProva();
+  }
+  function spzProva(){
+    spzAttesa=0;
+    if(!spz) return;
+    var card=venuePropVisibile(document);
+    if(card){ spz.vista=true; spz.liberaDa=0; } else if(spz.vista && !spz.liberaDa) spz.liberaDa=Date.now();
+    var d=spazioPopupDecidi({diretto:spz.diretto, epochAllora:spz.epoch, epoch:window.__docEpoch||0, uidAllora:spz.uid, uid:spzUid(),
+      rifiuto:window.__cloudRifiuto&&window.__cloudRifiuto.chiave, aperte:card||venueProponiAperti()>0,
+      assestato:!spz.vista || (!!spz.liberaDa && Date.now()-spz.liberaDa>=SPAZIO_ASSESTA_MS && !cloudWriteBusy), tentativo:spz.t});
+    if(d==="aspetta"){ spz.t++; spzAttesa=setTimeout(spzProva, SPAZIO_ATTESA_MS); return; }
+    var mb=spz.mb; spz=null;
+    if(d==="mostra") spzMostra(mb);
+  }
+  function spzMostra(mb){
+    spzAperto=true;
+    var nCest=cloudCestino ? cloudCestino.length : 0;
+    confirmDialog({icon:"info", title:uiT("salva.spazio.titolo"), message:uiT("salva.spazio.testo",{mb:mb}),
+      confirmText:nCest?uiT("salva.spazio.cestino"):uiT("salva.spazio.apri"), extraText:uiT("salva.spazio.scrivici"), cancelText:uiT("salva.spazio.chiudi"), invioSulFuoco:true   /* chi sta scrivendo e preme Invio non deve confermare nulla: fuoco su «Chiudi» */
+    }).then(function(r){
+      spzAperto=false;
+      if(r===true){ cloudFiltro=nCest?"cestino":""; openModal(); }
+      else if(r==="extra"){ if(typeof window.openFeedbackBox==="function") window.openFeedbackBox(); }
+    });
+  }
+  window.avvisoSpazioPieno=avvisoSpazioPieno;
   function openModal(){ if(!modalEl) return; modalEl.hidden=false; modalEl.style.display="flex"; renderModal(); if(cloudUser) loadProjects(); }
   function closeModal(){ cloudCerca=""; cloudFiltro=""; if(modalEl) modalEl.style.display="none"; cloudSel=null; var pv=document.getElementById("cloudPrev"); if(pv) pv.hidden=true; }
 
@@ -57498,7 +57569,11 @@ function maybeAskStageSize(explicit){
       var msg=testoRifiutoCloud(ce.chiave, par);
       window.__cloudRifiuto={chiave:ce.chiave, msg:msg};
       var segno=ce.chiave+"@"+(window.__docEpoch||0);
-      if(!silent || window.__cloudRifiutoToast!==segno){ window.__cloudRifiutoToast=segno; toast(msg,true); }   /* l'autosave lo dice una volta per documento e motivo */
+      if(!silent || window.__cloudRifiutoToast!==segno){
+        window.__cloudRifiutoToast=segno;
+        toast(msg,true);   /* subito; la finestra di spazio viene dopo, solo se il rifiuto vale ancora */
+        if(ce.chiave==="spazio") avvisoSpazioPieno({mb:extra&&extra.mbTetto});
+      }   /* l'autosave lo dice una volta per documento e motivo */
       done(null,"rifiutato");
     }
     if(window.__docLoadBlocked){
@@ -57690,7 +57765,7 @@ function maybeAskStageSize(explicit){
           }
           /* A1-07: errore che non passa da solo → motivo in chiaro e stop; il resto (rete, 5xx, timeout, sessione) si ritenta come prima */
           var ce=classificaErroreCloud(r.error, r.status);
-          if(ce.definitivo){ rifiutato(ce, {codice:String(r.error.code||r.status||"")}); return; }
+          if(ce.definitivo){ rifiutato(ce, {codice:String(r.error.code||r.status||""), mbTetto:mbTettoDaErrore(r.error)}); return; }
           fail("Salvataggio non riuscito: "+r.error.message); return;
         }
         esitoOk(r);
@@ -57762,7 +57837,7 @@ function maybeAskStageSize(explicit){
         sb.from("stageplot_projects").insert({user_id:copyUserId,schema_version:SCHEMA_VERSION,title:copyTitle,
           data:copyData,thumbnail:null,venue_image:copyVenueRidotta}).select().single().then(function(r){
           if(!authStill(copyUserId,copyAuth)) return;
-          if(r.error||!r.data||!r.data.id){ toast("Impossibile creare la copia. Riproveremo al prossimo accesso.",true); return; }
+          if(r.error||!r.data||!r.data.id){ toast("Impossibile creare la copia. Riproveremo al prossimo accesso.",true); if(r.error&&erroreSpazio(r.error)) avvisoSpazioPieno({diretto:true, mb:mbTettoDaErrore(r.error)}); return; }
           try{ sessionStorage.removeItem("copyFromToken"); sessionStorage.removeItem("copyFromChiave"); }catch(e){}   /* non ritentare un insert già riuscito */
           try{ sessionStorage.setItem(chiaveCopia, r.data.id); }catch(e){}
           /* Revisione 25/09: prima diceva solo «il progetto locale è rimasto aperto» e lasciava la pagina com'era;
@@ -57891,7 +57966,7 @@ function maybeAskStageSize(explicit){
     venueRiduciAvvisa(infoRid);
     sb.from("stageplot_projects").insert({ user_id:requestUser, schema_version:SCHEMA_VERSION, title:String((spec&&spec.title)||"Senza titolo").slice(0,120), data:(spec&&spec.data), venue_image:venueRidotta||null }).select("id").single().then(function(w){
       if(!authStill(requestUser,requestAuth)){ cb(null); return; }
-      if(w.error || !w.data || !/^[0-9a-f-]{36}$/i.test(String(w.data.id))){ cb(null, w.error&&w.error.message); return; }
+      if(w.error || !w.data || !/^[0-9a-f-]{36}$/i.test(String(w.data.id))){ cb(null, w.error&&w.error.message); if(w.error&&erroreSpazio(w.error)) avvisoSpazioPieno({diretto:true, mb:mbTettoDaErrore(w.error)}); return; }
       loadProjects(); cb(w.data.id);
     }, function(e){ cb(null, e&&e.message); });
     });
@@ -57943,7 +58018,7 @@ function maybeAskStageSize(explicit){
       venueRiduciAvvisa(infoRid);
       sb.from("stageplot_projects").insert({ user_id:requestUser, schema_version:SCHEMA_VERSION, title:t, data:motoriSpegniNellaCopia(togliChiaviCondivisione(typeof senzaNotaPdf==="function"?senzaNotaPdf(r.data.data):r.data.data)), venue_image:venueRidotta||null, thumbnail:r.data.thumbnail||null }).select("id").single().then(function(w){
         if(!authStill(requestUser,requestAuth)) return;
-        if(w.error){ toast("Duplicazione non riuscita: "+w.error.message, true); return; }
+        if(w.error){ toast("Duplicazione non riuscita: "+w.error.message, true); if(erroreSpazio(w.error)) avvisoSpazioPieno({diretto:true, mb:mbTettoDaErrore(w.error)}); return; }
         toast("Progetto creato: "+t);
         /* …e si apre (26/09, Simone: «se faccio duplica si deve aprire in automatico»). Chi duplica lo fa
            per lavorare sulla copia: la si apre con la stessa strada di «Apri», che salva prima il
