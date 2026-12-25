@@ -110,11 +110,10 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
 
 /** N8-2: gli schemi di uscita che esistono SOLO con gli spazi dedicati accesi (a interruttore spento `tools/list` è identico a prima) */
 export const SCHEMI_SPAZI: Record<string, z.ZodType> = {
-  // con `spazio` la lettura è uno spazio dedicato (voci o persone, versione, campi; campi in più passano): `sezioni` e `dati_utente_progetto` non sono più obbligatori
-  leggi_scheda: oggetto({
-    avviso: z.string(), id: testoOpz, link: testoOpz, revisione: numOpz, telefoni_oscurati: z.boolean(), dati_utente_progetto: datiUtente.optional(),
-    sezioni: lista({ sezione: z.string(), nome: testoOpz, versione: numOpz, aggiornato_il_roma: testoOpz, formato: testoOpz, dati_utente: datiUtente }).optional(),
-  }),
+  // C1: con `spazio` la lettura è uno spazio dedicato, ma lo schema è UN'AGGIUNTA PURA a quello di main a spazi spenti: `sezioni` e `dati_utente_progetto` restano obbligatori
+  // (la risposta con `spazio` li porta: `sezioni: []`), tutto ciò che è nuovo è facoltativo (i client tengono in memoria lo schema di quando l'interruttore era spento)
+  // (i campi di `spazio`: voci, persone, conti, campi… passano perché lo schema è aperto; dichiararli costerebbe ~600 byte in tools/list per ogni client)
+  leggi_scheda: SCHEMI_USCITA.leggi_scheda,
   modifica_spazio: oggetto({ ok: z.boolean(), spazio: testoOpz, versione: numOpz, revisione: numOpz }),
 };
 
