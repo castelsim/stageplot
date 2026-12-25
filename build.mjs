@@ -55,6 +55,7 @@ const INJECTIONS = [
   { marker: "/*__SCHEDA_PDF__*/", file: "src/scheda-pdf.js" },
   /* piano di produzione (PDP L1, 25/12/2026): la scheda letta come un piano; funzioni pure e HTML, dopo scheda-sezioni.js */
   { marker: "/*__SCHEDA_PIANO__*/", file: "src/scheda-piano.js" },
+  { marker: "/*__SCHEDA_SCRIVI__*/", file: "src/scheda-scrivi.js" },
   /* scaletta V2 (25/12/2026, N8-3): lo spazio dedicato «scaletta» — funzioni pure e pannello sui momenti del server */
   { marker: "/*__SCALETTA_SPAZIO__*/", file: "src/scaletta-spazio.js" },
   /* icone «in piedi» (19/11/2026): secondo file pigro icons-piedi.js, attesa e stop dell'export (lotto L1 dello split di icons.js) */
