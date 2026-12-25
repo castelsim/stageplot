@@ -35231,7 +35231,7 @@ function strHaClash(seats){ return strContaClash(seats, 0, true)>0; }
    (l'ultima della fila, che passa in una fila dietro; la larghezza si misura a disegno finito, col passo vero) e `acapo` lo dice; solo una sezione da sola più larga della fila si divide, ed è nell'elenco.
    Con aTerra=true (palco senza pedane) stesse posizioni, niente pedane. Aggiunge a `out`; restituisce {righe, bordoFondo, acapo}.
    Copia in TS: supabase/functions/_shared/mcp-compositore.ts (`fiatiGradoni`): stessa matematica, il test gold le confronta. */
-var FIATI_SP_MIN=100, FIATI_SP_MAX=220, FIATI_GAP=60, FIATI_FILA_MAX=2000, FIATI_PAD=4, FIATI_ARIA=40;
+var FIATI_SP_MIN=100, FIATI_SP_MAX=220, FIATI_GAP=60, FIATI_FILA_MAX=2000, FIATI_PAD=4, FIATI_ARIA=40, FIATI_TOLL=400;
 function fiatiGradoni(counts, windBase, aTerra, out){
   var MIR={fl:1,cl:1,tr:1,cor:1};
   function sec(id){ return ORCH_DEF.filter(function(s){ return s.id===id; })[0]; }
@@ -35302,7 +35302,7 @@ function fiatiGradoni(counts, windBase, aTerra, out){
   function provaPassi(){ for(sp=FIATI_SP_MIN; sp<=FIATI_SP_MAX; sp+=5){ D=disegna(sp); if(!D.urto) break; } }
   for(var giro=0; giro<14; giro++){   /* la fila più larga di FIATI_FILA_MAX manda dietro una sezione intera (l'ultima); una sezione sola si divide a metà */
     T=file.length; provaPassi();
-    var largo=-1, lw=FIATI_FILA_MAX; D.ris.forEach(function(rr,k){ if(rr.mx-rr.mn>lw){ lw=rr.mx-rr.mn; largo=k; } });
+    var largo=-1, ecc=0; D.ris.forEach(function(rr,k){ var sc=rr.row.secs, lim=FIATI_FILA_MAX+(sc.length>1 && sc[sc.length-1].length<=2 ? FIATI_TOLL : 0), e=rr.mx-rr.mn-lim; if(e>ecc){ ecc=e; largo=k; } });   /* una sezione piccola in coda (la tuba) non apre una pedana da sola: la fila può superare il tetto di FIATI_TOLL */
     if(largo<0) break;
     var row=file[largo];
     if(row.secs.length>1){ var u=row.secs.pop(); if(row.bnd>=row.secs.length-1) row.bnd=-1; var nx=file[largo+1]; if(nx && nx.wrap) nx.secs.unshift(u); else file.splice(largo+1,0,{secs:[u],bnd:-1,wrap:true}); acapo.unshift(u[0].g.nome); }

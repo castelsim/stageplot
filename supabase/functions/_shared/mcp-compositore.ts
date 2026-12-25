@@ -193,7 +193,7 @@ export function layoutStringsKB(counts: Record<string, number>, out: Out[]): num
 const nomeBase = (tipo: string, fallback: string) => { const t = tipoApp(tipo); return t.auto ? (t.base ?? "") : (t.def || fallback); };
 const nomeSpot = (tipo: string, fallback: string) => { const t = tipoApp(tipo); return t.auto ? (t.base ?? "") : fallback; };
 // ── fiati a gradoni, disposizione classica: copia di `fiatiGradoni` dell'app (index.template.html), stessa matematica nello stesso ordine: il test «gold» confronta le posizioni ──
-const FIATI_SP_MIN = 100, FIATI_SP_MAX = 220, FIATI_GAP = 60, FIATI_FILA_MAX = 2000, FIATI_PAD = 4, FIATI_ARIA = 40;
+const FIATI_SP_MIN = 100, FIATI_SP_MAX = 220, FIATI_GAP = 60, FIATI_FILA_MAX = 2000, FIATI_PAD = 4, FIATI_ARIA = 40, FIATI_TOLL = 400;
 type PostoFiato = { g: Sezione; num: number; n: number; f?: boolean };
 type RigaFiati = { secs: PostoFiato[][]; bnd: number; wrap?: boolean };
 function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: boolean, out: Out[]): { righe: number; bordoFondo: number; acapo: string[] } {
@@ -273,8 +273,8 @@ function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: 
   const provaPassi = () => { for (let sp = FIATI_SP_MIN; sp <= FIATI_SP_MAX; sp += 5) { D = disegna(sp); if (!D.urto) break; } };
   for (let giro = 0; giro < 14; giro++) { // la fila più larga di FIATI_FILA_MAX manda dietro una sezione intera (l'ultima); una sezione sola si divide a metà
     T = file.length; provaPassi();
-    let largo = -1, lw = FIATI_FILA_MAX;
-    D.ris.forEach((rr, k) => { if (rr.mx - rr.mn > lw) { lw = rr.mx - rr.mn; largo = k; } });
+    let largo = -1, ecc = 0; // una sezione piccola in coda (la tuba) non apre una pedana da sola: la fila può superare il tetto di FIATI_TOLL
+    D.ris.forEach((rr, k) => { const sc = file[k].secs, lim = FIATI_FILA_MAX + (sc.length > 1 && sc[sc.length - 1].length <= 2 ? FIATI_TOLL : 0), e = rr.mx - rr.mn - lim; if (e > ecc) { ecc = e; largo = k; } });
     if (largo < 0) break;
     const row = file[largo];
     if (row.secs.length > 1) { const u = row.secs.pop()!; if (row.bnd >= row.secs.length - 1) row.bnd = -1; const nx = file[largo + 1]; if (nx && nx.wrap) nx.secs.unshift(u); else file.splice(largo + 1, 0, { secs: [u], bnd: -1, wrap: true }); acapo.unshift(u[0].g.nome); }

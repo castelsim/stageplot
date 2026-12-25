@@ -220,14 +220,14 @@ Deno.test("L4d2 mcp-documento: ownMic, vsec e h si leggono, si controllano e fin
   assert(av.ok && av.avvisi.length === 2, "h e vsec su tipi che non li hanno: ignorati con avviso");
 });
 
-Deno.test("Fiati a gradoni (25/12/2026): orchestra grande = pedane da 40 a 60 che salgono verso il fondo, nessun musicista a cavallo di un bordo (C04), nessuna fila oltre 17 m", () => {
+Deno.test("Fiati a gradoni (25/12/2026): orchestra grande = pedane da 40 a 60 che salgono verso il fondo, nessun musicista a cavallo di un bordo (C04), nessuna fila oltre 24 m", () => {
   const e = componiFormazione({ tipo: "orchestra", palco: { w: 3000, d: 3000 }, organico: { archi: { v1: 12, v2: 12, vle: 6, vc: 6, cb: 4 }, legni: { fl: 4, ob: 4, cl: 4, fg: 4 }, ottoni: { cor: 8, tr: 5, tbn: 4, tba: 1 } }, ...COMPLETA });
   assert(e.ok, JSON.stringify(!e.ok && e.dettagli));
   const ped = e.elementi.filter((el) => el.tipo === "pedana" && Number(el.h) >= 40).sort((a, b) => Number(b.y) - Number(a.y));
   assert(ped.length >= 3, "più file, più pedane: " + ped.length);
   const hs = ped.map((p) => Number(p.h));
   assert(hs.every((h, i) => h >= 40 && h <= 60 && (i === 0 || h >= hs[i - 1])), "40-60 e crescenti verso il fondo: " + hs);
-  assert(ped.every((p) => Number(p.w) <= 2000), "nessuna pedana oltre 20 m: " + ped.map((p) => p.w));
+  assert(ped.every((p) => Number(p.w) <= 2410), "nessuna pedana oltre 24 m (20 m + 4 m per tenere in fila la tuba): " + ped.map((p) => p.w));
   const doc = costruisciDocumento({ titolo: "x", palco: e.palco_usato, elementi: e.elementi });
   assert(doc.ok);
   const st = doc.ok ? (doc.documento.variants[0].state as { stage: { w: number; d: number }; items: Record<string, unknown>[] }) : null;

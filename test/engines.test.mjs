@@ -54621,6 +54621,17 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
       ok(Math.abs(ctr - dir.x) <= 120, k + ": centro dei fiati " + Math.round(ctr));
     }
   });
+  t("Fiati a gradoni: la Tuba sta sulla pedana dei tromboni, ultima a destra; nessuna pedana con un solo fiato", () => {
+    for (const [k, c] of [["media", conti("media")], ["grande", conti("grande")], ["4 trombe + 4 tromboni + tuba + 8 corni", { ...conti("grande"), tr: 4, tbn: 4, cor: 8, tba: 1 }], ["soloFiati", conti("soloFiati")]]) {
+      const o = A.buildOrchestraOut(c), w = o.filter((i) => WIND.has(i.type)), tuba = o.filter((i) => /^Tuba/.test(i.label)), tbn = o.filter((i) => /^Trombone/.test(i.label));
+      if (k !== "soloFiati") {
+        eq(tuba.length, 1, k + ": una tuba");
+        eq(tuba[0].y, tbn[0].y, k + ": la Tuba sta sulla fila dei tromboni");
+        ok(tuba[0].x > Math.max(...tbn.map((i) => i.x)), k + ": la Tuba è l'ultima a destra dei tromboni");
+      }
+      P(o).filter((p) => p.h >= 40).forEach((p) => ok(w.filter((i) => Math.abs(i.x - p.x) <= p.w / 2 && Math.abs(i.y - p.y) <= p.d / 2).length >= 2, k + ": pedana h" + p.h + " con almeno due fiati"));
+    }
+  });
   t("Fiati a gradoni: ogni fiato ha il suo nome, uguale al numero di sezione, senza etichette doppie né musicisti sovrapposti", () => {
     for (const k of ["media", "grande"]) {
       const o = A.buildOrchestraOut(conti(k)), w = o.filter((i) => WIND.has(i.type));
@@ -54634,7 +54645,8 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
   t("Fiati a gradoni: una fila non supera la larghezza massima, va a capo con una sezione intera (22 ottoni non stanno su 20 m)", () => {
     for (const k of ["media", "grande", "soloFiati"]) {
       const ped = P(A.buildOrchestraOut(conti(k))).filter((p) => p.h >= 40);
-      ok(Math.max(...ped.map((p) => p.w)) <= 2010, k + ": nessuna pedana oltre 20 m: " + ped.map((p) => p.w));
+      ok(Math.max(...ped.map((p) => p.w)) <= 2410, k + ": nessuna pedana oltre 20 m (24 m solo per tenere in fila una sezione piccola in coda, la tuba): " + ped.map((p) => p.w));
+      const larghe = ped.filter((p) => p.w > 2010); larghe.forEach((p) => ok(A.buildOrchestraOut(conti(k)).filter((i) => /^Tuba/.test(i.label) && Math.abs(i.x - p.x) <= p.w / 2 && Math.abs(i.y - p.y) <= p.d / 2).length > 0, k + ": la pedana oltre 20 m esiste solo per tenere la tuba in fila"));
       const hs = ped.sort((a, b) => b.y - a.y).map((p) => p.h); for (let i = 1; i < hs.length; i++) ok(hs[i] >= hs[i - 1], k + ": le altezze salgono verso il fondo " + hs);
       ok(hs[0] >= 40 && hs[hs.length - 1] <= 60, k + ": tutte fra 40 e 60");
     }
