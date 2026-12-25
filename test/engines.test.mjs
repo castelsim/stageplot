@@ -55245,6 +55245,110 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
     });
     eq(rotti.slice(0, 4), [], rotti.length + " organici col coro difettosi");
   });
+  /* ── CORO SU UN'ORCHESTRA GIÀ SUL PALCO (25/12/2026): arrivano solo voci, gradoni e microfoni ── */
+  const PIANI = ["grancoda", "mezzacoda", "pianoverticale", "stagepiano"];
+  const conta = (ty) => A.state.items.filter((i) => ty.includes(i.type)).length;
+  const scatola = (i) => { const a = (i.rot || 0) * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+    const hw = (i.w * c + i.d * s) / 2, hd = (i.w * s + i.d * c) / 2; return { x0: i.x - hw, x1: i.x + hw, y0: i.y - hd, y1: i.y + hd }; };
+  const siToccano = (a, b) => { const p = scatola(a), q = scatola(b); return p.x0 < q.x1 - 1 && q.x0 < p.x1 - 1 && p.y0 < q.y1 - 1 && q.y0 < p.y1 - 1; };
+  const orchestraSulPalco = (conti, w, d) => { reset(); A.state.stage = { w, d, blocks: [{ x: 0, y: 0, w, d }] };
+    A.placeOut(A.nuovoDoc(() => A.buildOrchestraOut(conti)), false, true, true); return JSON.stringify(A.state.items); };
+  /* difetti del coro appena aggiunto: elenco vuoto = tutto a posto */
+  const difettiCoro = (prima) => {
+    const vecchi = JSON.parse(prima), ids = new Set(vecchi.map((i) => i.id)), nuovi = A.state.items.filter((i) => !ids.has(i.id)), out = [];
+    if (!nuovi.length) return ["niente di aggiunto"];
+    if (JSON.stringify(A.state.items.filter((i) => ids.has(i.id))) !== prima) out.push("elementi di prima spostati");
+    const estranei = nuovi.filter((i) => !["corista", "pedanacoro", "giraffa"].includes(i.type)).map((i) => i.type); if (estranei.length) out.push("in più: " + estranei);
+    const urto = nuovi.filter((n) => vecchi.some((v) => siToccano(n, v))); if (urto.length) out.push("sovrapposti " + urto.map((n) => n.type));
+    if (nuovi.some((n) => { const s = scatola(n); return s.x0 < -1 || s.y0 < -1 || s.x1 > A.state.stage.w + 1 || s.y1 > A.state.stage.d + 1; })) out.push("fuori palco");
+    const voci = nuovi.filter((n) => n.type === "corista"), asse = (vecchi.find((v) => v.type === "direttore") || vecchi.find((v) => v.type === "podio")).x;
+    const centro = (Math.min(...voci.map((v) => v.x)) + Math.max(...voci.map((v) => v.x))) / 2; if (Math.abs(centro - asse) > 2) out.push("decentrato di " + Math.round(centro - asse));
+    const ped = vecchi.filter((v) => v.type === "pedana"), fronte = Math.max(...nuovi.filter((n) => n.type === "pedanacoro").map((n) => scatola(n).y1));
+    const fondo = Math.min(...vecchi.filter((v) => !["corista", "giraffa"].includes(v.type)).map((v) => scatola(v).y0));
+    if (ped.length && fronte > fondo) out.push("non dietro i gradoni");
+    if (fondo - fronte > 135) out.push("staccato di " + Math.round(fondo - fronte) + " cm");
+    const aste = nuovi.filter((n) => n.type === "giraffa"); if (aste.length && fondo - Math.max(...aste.map((n) => scatola(n).y1)) < 29) out.push("aste sui nomi dell'ultima fila");
+    return out;
+  };
+  const MEDIO = { sop: 8, con: 8, ten: 6, bas: 6 };
+  const conGuida = (fn) => { const g = A.guideDialog, m = A.__toast; const r = { dialoghi: [], toast: [] };
+    A.guideDialog = (o) => { r.dialoghi.push(o); return null; }; A.__toast = (t) => r.toast.push(t);
+    try { fn(r); } finally { A.guideDialog = g; A.__toast = m; } return r; };
+  t("Coro su orchestra, dal catalogo: solo voci, gradoni e microfoni, centrato dietro i fiati, senza spostare niente (25/12)", () => {
+    const prima = orchestraSulPalco(A.presetCounts("ridotta"), 2200, 2000), dirPrima = conta(["direttore"]);
+    const r = conGuida(() => { ok(A.coroDaCatalogo(MEDIO) === true, "deve posare"); });
+    eq(difettiCoro(prima), [], "difetti"); eq(conta(["corista"]), 28, "voci"); eq(conta(["podio"]), 1, "un podio"); eq(conta(["direttore"]), dirPrima, "nessun direttore in più"); eq(conta(PIANI), 0, "nessun pianoforte");
+    eq(r.toast, ["Coro posato: 28 voci, con gradoni e microfoni d'insieme. Spostalo dove serve."], "il messaggio dice solo ciò che ha posato");
+  });
+  t("Coro su orchestra, dall'organico voci: niente podio anche con la casella «podio direttore» accesa", () => {
+    const prima = orchestraSulPalco(A.presetCounts("ridotta"), 2200, 2000);
+    ok(A.genVoiceOrganico(MEDIO, { director: true, mics: true, riser: true }, false, false, false) === true, "deve posare");
+    eq(difettiCoro(prima), [], "difetti"); eq(conta(["podio"]), 1, "un podio");
+  });
+  t("Coro su orchestra col pianoforte già sul palco: non se ne aggiunge un altro", () => {
+    const prima = orchestraSulPalco({ ...A.presetCounts("ridotta"), pf: 1 }, 2200, 2000);
+    A.coroDaCatalogo(MEDIO); eq(conta(PIANI), 1, "un solo piano"); eq(difettiCoro(prima), [], "difetti");
+  });
+  t("Coro con pianoforte già presente e senza orchestra: il piano non si duplica; il direttore già presente nemmeno", () => {
+    reset(); A.state.stage = { w: 2000, d: 1800, blocks: [{ x: 0, y: 0, w: 2000, d: 1800 }] };
+    A.addItem("grancoda", { x: 300, y: 1500 }, true); A.addItem("direttore", { x: 1000, y: 1600 }, true);
+    const r = conGuida(() => { A.coroDaCatalogo(MEDIO); if (A.pendingOut) A.orchWarnContinua(); });
+    eq(conta(PIANI), 1, "un solo piano"); eq(conta(["wedge"]), 0, "nessun monitor del piano"); eq(conta(["direttore"]), 1, "un direttore"); eq(conta(["podio"]), 0, "nessun podio");
+    eq(r.toast, ["Coro posato: 28 voci, con gradoni e microfoni d'insieme. Spostalo dove serve."], "messaggio");
+  });
+  t("Coro su un palco senza orchestra (band): come prima, con podio e pianoforte, e il messaggio li nomina (IT e EN)", () => {
+    const lancia = () => { reset(); A.state.stage = { w: 2000, d: 1800, blocks: [{ x: 0, y: 0, w: 2000, d: 1800 }] }; A.addItem("batteria", { x: 1000, y: 1500 }, true);
+      return conGuida(() => { A.coroDaCatalogo(MEDIO); if (A.pendingOut) A.orchWarnContinua(); }); };
+    eq(lancia().toast, ["Coro posato: 28 voci, con gradoni, microfoni d'insieme, podio e pianoforte. Spostalo dove serve."]); eq(conta(PIANI), 1); eq(conta(["podio"]), 1);
+    const lingua = A.I18N.lang;
+    try { A.I18N.dict.en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8")); A.I18N.lang = "en";
+      eq(lancia().toast, ["Choir placed: 28 voices, with risers, ensemble mics, podium and piano. Move it where you need it."]);
+      orchestraSulPalco(A.presetCounts("ridotta"), 2200, 2000);
+      eq(conGuida(() => A.coroDaCatalogo(MEDIO)).toast, ["Choir placed: 28 voices, with risers and ensemble mics. Move it where you need it."]);
+    } finally { A.I18N.lang = lingua; }
+  });
+  t("Coro su orchestra, palco stretto: non aggiunge e non sposta niente, dice che palco serve; col palco proposto ci sta", () => {
+    const prima = orchestraSulPalco(A.presetCounts("ridotta"), 1600, 1000), palco = JSON.stringify(A.state.stage);
+    const r = conGuida(() => { eq(A.coroDaCatalogo(MEDIO), false, "non posa"); });
+    eq(JSON.stringify(A.state.items), prima, "niente spostato né aggiunto"); eq(JSON.stringify(A.state.stage), palco, "palco intatto"); eq(r.toast, [], "nessun «posato»");
+    eq(r.dialoghi.length, 1, "un avviso"); const d = r.dialoghi[0]; eq(d.title, "Il coro non ci sta");
+    ok(/non ho aggiunto né spostato niente\. Serve un palco di almeno [\d,]+ × [\d,]+ m\./.test(d.msg), d.msg);
+    ok(d.action && /^Usa un palco [\d,]+ × [\d,]+ m$/.test(d.action.label), "il tasto col palco che serve");
+    const vecchi = JSON.parse(prima), W0 = A.state.stage.w, D0 = A.state.stage.d;
+    conGuida(() => d.action.run());
+    const dx = (A.state.stage.w - W0) / 2, dy = A.state.stage.d - D0;
+    ok(dy > 0 || dx > 0, "palco allargato"); eq(conta(["corista"]), 28, "posato");
+    vecchi.forEach((v) => { const n = A.state.items.find((i) => i.id === v.id); ok(n && Math.abs(n.x - v.x - dx) <= 1 && Math.abs(n.y - v.y - dy) <= 1, v.label + ": l'orchestra resta dov'è rispetto al fronte e al centro"); });
+    eq(difettiCoro(JSON.stringify(A.state.items.filter((i) => vecchi.some((v) => v.id === i.id)))), [], "difetti");
+  });
+  t("Coro su orchestra: uno schermo dietro ai musicisti non finisce sotto il coro (va davanti se c'è posto, altrimenti dietro)", () => {
+    const conSchermo = (distanza) => { orchestraSulPalco(A.presetCounts("ridotta"), 2200, 2400);
+      const fondo = Math.min(...A.state.items.map((i) => scatola(i).y0));
+      A.addItem("schermo", { x: 1100, y: fondo - distanza }, true); const s = A.state.items[A.state.items.length - 1];
+      const base = JSON.stringify(A.state.items); let esito; conGuida(() => { esito = A.coroDaCatalogo(MEDIO); });
+      const nuovi = A.state.items.filter((i) => !base.includes('"' + i.id + '"'));
+      ok(esito === true, "posato a distanza " + distanza); eq(nuovi.filter((n) => siToccano(n, s)).length, 0, "niente sopra lo schermo (" + distanza + " cm)");
+      return { coro: Math.max(...nuovi.filter((n) => n.type === "pedanacoro").map((n) => scatola(n).y1)), schermo: scatola(s), fondo }; };
+    const vicino = conSchermo(60); ok(vicino.coro <= vicino.schermo.y0, "schermo vicino: il coro va dietro lo schermo");
+    const lontano = conSchermo(700); ok(lontano.coro > lontano.schermo.y1 && lontano.fondo - lontano.coro <= 135, "schermo lontano: il coro resta accostato ai musicisti, davanti allo schermo");
+  });
+  t("Coro su orchestra: organici casuali, 0 sovrapposizioni e 0 doppioni (catalogo e organico voci, palco largo e stretto)", () => {
+    const rotti = []; let posati = 0, rifiutati = 0, seme = 11;
+    const rnd = (m) => { seme = (seme * 1103515245 + 12345) % 2147483648; return Math.floor(seme / 65536) % m; };
+    casiCasuali(+process.env.CASI_CORO || +process.env.CASI_CASUALI || 200).forEach((c, n) => {
+      const conti = n % 4 === 0 ? { ...c, pf: 1 } : c, voci = { sop: 2 + rnd(11), con: 2 + rnd(11), ten: 2 + rnd(9), bas: 2 + rnd(9) };
+      const prima = orchestraSulPalco(conti, 1400 + rnd(14) * 100, 900 + rnd(14) * 100);
+      if (!A.state.items.some((i) => i.type === "direttore" || i.type === "podio")) A.addItem("podio", { x: A.state.stage.w / 2, y: A.state.stage.d - 150 }, true);
+      const base = JSON.stringify(A.state.items), piani = conta(PIANI), dir = conta(["direttore", "podio"]);
+      let esito; const r = conGuida(() => { esito = n % 2 ? A.genVoiceOrganico(voci, { director: true, mics: true, riser: true, file: n % 6 < 3 ? 0 : 3 }, false, false, false) : A.coroDaCatalogo(voci); });
+      if (esito === false) { rifiutati++; if (JSON.stringify(A.state.items) !== base || r.dialoghi.length !== 1) rotti.push(n + " rifiuto sporco"); return; }
+      posati++;
+      const d = difettiCoro(base); if (conta(PIANI) !== piani) d.push("piano in più"); if (conta(["direttore", "podio"]) !== dir) d.push("direttore in più");
+      if (d.length) rotti.push(n + " " + d.join("; ") + " " + JSON.stringify(conti));
+    });
+    console.log("      (" + posati + " posati, " + rifiutati + " rifiutati perché non ci stanno)");
+    eq(rotti.slice(0, 5), [], rotti.length + " casi difettosi");
+  });
   t("Fiati a gradoni: le voci escono per sezione e numero (la prima parte prima della seconda nella channel list), le posizioni non cambiano", () => {
     const o = A.buildOrchestraOut({ fl: 3, ob: 2, cl: 3, fg: 2, cor: 4, tr: 3, tbn: 3, tba: 1, v1: 4, v2: 4, vle: 2, vc: 2, cb: 1 });
     const fiati = o.filter((i) => i.compatto).map((i) => i.label);
