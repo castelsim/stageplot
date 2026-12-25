@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import worker from "../src/index.js";
 import { readFileSync } from "node:fs";
-import { buildId, contentDisposition, nomeSicuro, nuovoCodice, LUNGHEZZA_CODICE, costruisciDocumento, SEZIONI_SCHEDA, dimenticaBuild, disegnaConBrowser, gestisciFile, leggiTestoConTetto, proprietarioCache, segretoValido, gestisciRender, LINK_BASE, MAX_FILE_BYTE, sha256Hex } from "../src/render.js";
+import { prendiTurno, TURNO_MAX_MS, buildId, contentDisposition, nomeSicuro, nuovoCodice, LUNGHEZZA_CODICE, costruisciDocumento, SEZIONI_SCHEDA, dimenticaBuild, disegnaConBrowser, gestisciFile, leggiTestoConTetto, proprietarioCache, segretoValido, gestisciRender, LINK_BASE, MAX_FILE_BYTE, sha256Hex } from "../src/render.js";
 
 // L2b: /_render e /f/. Tutto finto (KV, browser, rete): nessuna rete, nessun dato vero, utenti e progetti inventati.
 const KEY = "spk_" + "ab12".repeat(16);
@@ -223,6 +223,52 @@ describe("/_render: browser, cache, KV", () => {
       expect(rr.map((r) => r.status)).toEqual(new Array(n).fill(200));
     }
     expect(massimo).toBe(1);
+  });
+  const CONTA_CON_RICEVUTA = () => { rispostaRete = (u) => /render_conta/.test(u) ? new Response(JSON.stringify({ ok: true, riserva: false, ricevuta: RICEVUTA }), { status: 200 }) : u.includes("/rest/v1/rpc/") ? (u.includes("rendi") ? new Response("{}", { status: 200 }) : RPC_OK()) : BUILD_OK(); };
+  const rendi = () => rete.filter((x) => x.u.includes("mcp_render_rendi") || x.u.includes("mcp_utente_render_rendi"));
+  it("C2: il conto NON torna se il browser è partito: timeout/crash della pagina e documento rifiutato (502) hanno speso il minuto", async () => {
+    CONTA_CON_RICEVUTA();
+    esitoBrowser = new Error("timeout");
+    let r = await gestisciRender(chiedi({ id: ID }), env(), deps());
+    expect(r.status).toBe(503);
+    esitoBrowser = { ok: false, errore: "documento non valido" };
+    r = await gestisciRender(chiedi({ id: ID, etichette: "persona" }), env(), deps());
+    expect(r.status).toBe(502);
+    expect(rendi().length).toBe(0);
+  });
+  it("C2: minuti di browser del giorno finiti (Cloudflare 429 «time limit … today») → `limite_servizio`, UN solo avvio, nessun «occupato», nessuna riga di consumi, il conto torna", async () => {
+    CONTA_CON_RICEVUTA();
+    const d = deps(); d.puppeteer = async () => ({ launch: async () => { lanciati.push(1); throw new Error("Unable to create new browser: code: 429: Browser time limit exceeded for today"); } });
+    const r = await gestisciRender(chiedi({ id: ID }), env(), d);
+    expect([r.status, (await r.json()).errore]).toEqual([429, "limite_servizio"]);
+    expect(lanciati).toEqual([1]); expect(attese).toEqual([]);
+    expect([...kv.m.keys()].some((k) => k.startsWith("uso:"))).toBe(false);
+    expect(rendi().length).toBe(1);
+  });
+  it("C2: con il token OAuth il conto si restituisce con la RPC del TOKEN (mai quella della chiave), col JWT nell'Authorization e senza p_chiave", async () => {
+    CONTA_CON_RICEVUTA();
+    avviiFalliti = 99;
+    const r = await gestisciRender(chiedi({ id: ID }, "Bearer " + JWT), env(), deps());
+    expect((await r.json()).errore).toBe("occupato");
+    const x = rendi();
+    expect(x.length).toBe(1);
+    expect(x[0].u.endsWith("/mcp_utente_render_rendi")).toBe(true);
+    expect(JSON.parse(x[0].init.body)).toEqual({ p_ricevuta: RICEVUTA });
+    expect(x[0].init.headers.authorization).toBe("Bearer " + JWT);
+  });
+  it("C2: un turno «perso» (chi lo teneva si è scollegato e il finally non gira) si libera da solo dopo TURNO_MAX_MS: l'isolate non resta occupato per sempre", async () => {
+    vi.useFakeTimers();
+    try {
+      const ora = () => Date.now();
+      await prendiTurno(ora, Infinity);                 // turno preso e mai rilasciato
+      let ottenuto = false;
+      const secondo = prendiTurno(ora, Infinity).then((rilascia) => { ottenuto = true; return rilascia; });
+      await vi.advanceTimersByTimeAsync(TURNO_MAX_MS - 1000);
+      expect(ottenuto).toBe(false);
+      await vi.advanceTimersByTimeAsync(2000);
+      (await secondo)();                                // il secondo turno si rilascia: gli altri test non restano in fila
+      expect(ottenuto).toBe(true);
+    } finally { vi.useRealTimers(); }
   });
   it("file oltre 24 MiB: rifiutato con troppo_grande, niente in KV (il limite KV è 25 MiB)", async () => {
     esitoBrowser = { ok: true, pieno: { ok: true, formato: "pdf", base64: "A".repeat(Math.ceil((MAX_FILE_BYTE + 10) / 3) * 4), nome_file: "x.pdf" }, anteprima: null };

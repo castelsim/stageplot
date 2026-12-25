@@ -229,6 +229,23 @@ describe("/s/<codice>: la cache", () => {
     expect(r.corpo.p_ricevuta).toBe(RIC); expect(r.corpo.p_hash).toMatch(/^[0-9a-f]{64}$/); expect(r.corpo.p_codice).toBe(COD);
     expect(kv.m.get("uso:" + new Date(ora).toISOString().slice(0, 10))).toBeUndefined();
   });
+  it("C2: errore DOPO l'avvio del browser (timeout, crash): presa e conto NON si rilasciano (il minuto è speso); avvio fallito: sì", async () => {
+    risposte.mcp_link_vivo_conta = { ok: true, ricevuta: "7e000000-0000-4000-8000-0000000000cc" };
+    risposte.mcp_link_vivo_rilascia = { ok: true };
+    await apri("/s/" + COD, {}, env(), deps({ disegna: async () => { throw new Error("timeout"); } }));
+    expect(nomi()).not.toContain("mcp_link_vivo_rilascia");
+    rete.length = 0; dimenticaVivo();
+    const puppeteerRotto = async () => ({ launch: async () => { throw new Error("Chromium non parte"); } });
+    await apri("/s/" + COD, {}, env(), deps({ puppeteer: puppeteerRotto, disegna: undefined }));
+    expect(nomi()).toContain("mcp_link_vivo_rilascia");
+  });
+  it("C2: il link vivo passa dalla STESSA fila degli export: due disegni insieme non hanno mai due browser attivi", async () => {
+    let attivi = 0, massimo = 0;
+    const puppeteer = { launch: async () => { attivi++; massimo = Math.max(massimo, attivi); await new Promise((ok) => setTimeout(ok, 25));
+      return { createBrowserContext: async () => ({ newPage: async () => ({ setRequestInterception: async () => {}, on: () => {}, goto: async () => {}, waitForFunction: async () => {}, evaluate: async () => ({ ok: true, base64: PNG, anteprima: null }) }) }), close: async () => { attivi--; } }; } };
+    await Promise.all([1, 2, 3].map(() => disegnaVivo({ BROWSER: {} }, puppeteer, {}, null, {}, "s", async () => {}, () => Date.now(), Infinity)));
+    expect(massimo).toBe(1);
+  });
   it("browser che fallisce / documento rifiutato / KV che non scrive: nessun PNG finto, niente scrittura, nessun dato nei log", async () => {
     for (const d of [deps({ disegna: async () => { throw new Error("timeout"); } }), deps({ disegna: async () => ({ ok: false, errore: "x" }) }), deps({ disegna: async () => ({ ok: true, base64: btoa("x".repeat(100)).slice(0, 0) + 5 }) })]) {
       kv = new KvFinto(); const r = await apri("/s/" + COD, {}, env(), d);

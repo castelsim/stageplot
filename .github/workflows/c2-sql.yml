@@ -1,0 +1,28 @@
+# Esportazioni una alla volta (C2, 25/12/2026): restituzione del conto con ricevuta monouso
+# e tetti dei disegni con codice `limite_disegni` (migrazione 0131; il numero definitivo lo dà l'ordine di merge). Banco: Postgres 16 usa-e-getta + supabase/tests/c2/tests.sql.
+
+name: Esportazioni una alla volta (SQL)
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**", "supabase/tests/c2/**", ".github/workflows/c2-sql.yml"]
+  pull_request:
+    paths: ["supabase/migrations/**", "supabase/tests/c2/**", ".github/workflows/c2-sql.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: c2-sql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  c2-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: "Prove SQL C2, ricevuta monouso, limite_disegni e permessi"
+        run: sh supabase/tests/c2/banco.sh

@@ -6,13 +6,14 @@
 --     Porte: `mcp_render_rendi(chiave, ricevuta)` e `mcp_utente_render_rendi(ricevuta)` (token OAuth, nell'elenco `sicurezza.oauth_ammessi()`, che si AMPLIA senza riscriverlo).
 --  2. CODICE `limite_disegni`: la quota giornaliera dei disegni dell'account non è più `troppe_richieste` (limite di frequenza: «riprova tra un minuto»), ma `limite_disegni`.
 --     Ordine di messa online: PRIMA Worker e funzione `mcp` (capiscono i due codici), POI questa migrazione.
+--  2b. I tetti 20/ora e 100/giorno di `mcp_dati_render_per` e la quota dell'account di `mcp_render_conta_vivo` rispondono anch'essi `limite_disegni`.
 --  3. LINK VIVO: `mcp_link_vivo_conta` restituisce anche la ricevuta; `mcp_link_vivo_rilascia(codice, segreto, hash, ricevuta)` libera la presa (se è ancora la nostra) e restituisce il conto.
 --
 -- RITORNO INDIETRO (in quest'ordine):
 --   1. rimettere le versioni precedenti del Worker e della funzione `mcp` (non chiamano le RPC nuove);
 --   2. togliere la voce dall'elenco: do $r$ declare v text[] := array_remove(sicurezza.oauth_ammessi(), 'POST /rpc/mcp_utente_render_rendi');
 --        begin execute format('create or replace function sicurezza.oauth_ammessi() returns text[] language sql immutable set search_path = %L as $f$ select %L::text[] $f$', '', v); end $r$;
---   3. rimettere le versioni di `mcp_render_conta_per` (0128) e `mcp_render_conta_vivo` / `mcp_link_vivo_conta` (0115);
+--   3. rimettere le versioni precedenti: `mcp_render_conta_per` = 0128:134-191; `mcp_render_conta_vivo` = 0115:185-212; `mcp_link_vivo_conta` = 0115:215-232; `mcp_dati_render_per` = 0113:40-102 (rieseguire quelle `create or replace`);
 --   4. drop function public.mcp_link_vivo_rilascia(text, text, text, uuid), public.mcp_utente_render_rendi(uuid), public.mcp_render_rendi(text, uuid), public.mcp_render_rendi_ricevuta(uuid, uuid);
 --      drop table public.mcp_render_ricevute;
 set lock_timeout = '5s';
@@ -36,7 +37,7 @@ create or replace function public.mcp_render_rendi_ricevuta(p_ricevuta uuid, p_u
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare r record; k text;
 begin
-  delete from public.mcp_render_ricevute where id = p_ricevuta and (p_uid is null or user_id = p_uid) returning giorno, chiavi into r;
+  delete from public.mcp_render_ricevute where id = p_ricevuta and user_id = p_uid returning giorno, chiavi into r;
   if not found then return jsonb_build_object('ok', true, 'restituito', false); end if;
   foreach k in array r.chiavi loop
     update public.mcp_render_nuovi set n = n - 1 where giorno = r.giorno and chiave = k and n > 0;
@@ -141,10 +142,10 @@ declare
 begin
   delete from public.mcp_render_nuovi where giorno < v_giorno - 2;
   if v_fuori then
-    if v_acc <= 0 then return jsonb_build_object('ok', false, 'errore', 'troppe_richieste'); end if;
+    if v_acc <= 0 then return jsonb_build_object('ok', false, 'errore', 'limite_disegni'); end if;
     insert into public.mcp_render_nuovi as c (giorno, chiave, n) values (v_giorno, v_k, 1)
       on conflict (giorno, chiave) do update set n = c.n + 1 where c.n < v_acc returning c.n into v_n;
-    if v_n is null then return jsonb_build_object('ok', false, 'errore', 'troppe_richieste'); end if;
+    if v_n is null then return jsonb_build_object('ok', false, 'errore', 'limite_disegni'); end if;
   end if;
   v_n := null;
   if v_viv > 0 then
@@ -192,6 +193,71 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- ═══════════════════════════════════════════════ 4. i tetti 20/ora e 100/giorno dei disegni (dall'ULTIMA definizione, 0113:40-102): `limite_disegni`, non più `troppe_richieste` («riprova tra un minuto»)
+create or replace function public.mcp_dati_render_per(p_uid uuid, p_id uuid, p_scena text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_p record;
+  v_vars jsonb;
+  v_idx integer := null;
+  v_att text;
+  v_v jsonb;
+  v_st jsonb;
+  v_campi jsonb;
+  v_ora integer;
+  v_giorno integer;
+  v_chiavi text[] := array['etichette','docLang','docUnits','allegatiRichiesti','dotazioni','misureStile','pedMisure','pdfOrganico','quoteDaTerra','coloreFamiglie',
+    'organicoOrdine','titolo','luogo','evDate','evTime','tipoEvento','techContact','contacts','pdfHeader','pdfPesi','statoDoc','latiTeatro','zonaGap','sonorizzazione',
+    'orari','scaletta','customModels','sicurezzaSito','funzioniAutore'];
+begin
+  -- tetto dei disegni: prima di tutto, così un account fermo non scopre nulla sui progetti
+  delete from public.mcp_render_uso where quando < now() - interval '2 days';
+  select count(*) filter (where quando > now() - interval '1 hour'), count(*) into v_ora, v_giorno
+    from public.mcp_render_uso where user_id = p_uid and quando > now() - interval '24 hours';
+  if v_ora >= 20 or v_giorno >= 100 then return jsonb_build_object('ok', false, 'errore', 'limite_disegni'); end if;
+
+  select p.title, p.data, p.venue_image into v_p from public.stageplot_projects p
+    where p.id = p_id and p.user_id = p_uid and p.deleted_at is null;
+  if not found then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;
+
+  if jsonb_typeof(v_p.data -> 'variants') = 'array' then v_vars := v_p.data -> 'variants';
+  elsif jsonb_typeof(v_p.data) = 'object' then
+    v_vars := jsonb_build_array(jsonb_build_object('id', 'V1', 'name', 'Scena 1', 'state', v_p.data));
+  else return jsonb_build_object('ok', false, 'errore', 'non_trovato');
+  end if;
+  if jsonb_array_length(v_vars) = 0 then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;
+
+  -- la scena: indice (0…19), id, oppure (senza `p_scena`) la scena aperta nell'editor all'ultimo salvataggio, altrimenti la prima
+  if p_scena is null or btrim(p_scena) = '' then
+    v_att := case when jsonb_typeof(v_p.data -> 'active') = 'string' then v_p.data ->> 'active' end;
+    select (z.o - 1)::integer into v_idx from jsonb_array_elements(v_vars) with ordinality as z(val, o)
+      where v_att is not null and z.val ->> 'id' = v_att limit 1;
+    v_idx := coalesce(v_idx, 0);
+  elsif p_scena ~ '^[0-9]{1,2}$' then
+    v_idx := p_scena::integer;
+  elsif p_scena ~ '^[A-Za-z][A-Za-z0-9]{0,39}$' then
+    select (z.o - 1)::integer into v_idx from jsonb_array_elements(v_vars) with ordinality as z(val, o)
+      where z.val ->> 'id' = p_scena limit 1;
+  else
+    return jsonb_build_object('ok', false, 'errore', 'scena_non_valida');
+  end if;
+  if v_idx is null or v_idx < 0 or v_idx > 19 or v_idx >= jsonb_array_length(v_vars) then
+    return jsonb_build_object('ok', false, 'errore', 'scena_non_trovata');
+  end if;
+  v_v := v_vars -> v_idx;
+  v_st := case when jsonb_typeof(v_v -> 'state') = 'object' then v_v -> 'state' else null end;
+  if v_st is null then return jsonb_build_object('ok', false, 'errore', 'scena_non_trovata'); end if;
+
+  select coalesce(jsonb_object_agg(k.key, k.value), '{}'::jsonb) into v_campi
+    from jsonb_each(v_st) k where k.key = any (v_chiavi);
+
+  insert into public.mcp_render_uso (user_id) values (p_uid);
+
+  return jsonb_build_object('ok', true, 'titolo', left(v_p.title, 120), 'scena_indice', v_idx,
+    'scena_id', case when jsonb_typeof(v_v -> 'id') in ('string', 'number') then left(v_v ->> 'id', 40) end,
+    'scena', v_st, 'documento_campi', v_campi, 'venue_image', v_p.venue_image);
+end $$;
+
 -- ═══════════════════════════════════════════════ permessi, funzione per funzione
 revoke all on function public.mcp_render_rendi_ricevuta(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.mcp_render_rendi_ricevuta(uuid, uuid) to service_role;
@@ -199,6 +265,8 @@ revoke all on function public.mcp_utente_render_rendi(uuid) from public, anon, a
 grant execute on function public.mcp_utente_render_rendi(uuid) to authenticated, service_role;   -- il cancello (0104) la lascia ai soli token con client_id
 revoke all on function public.mcp_render_rendi(text, uuid) from public, anon, authenticated;
 grant execute on function public.mcp_render_rendi(text, uuid) to anon, authenticated, service_role;   -- con la chiave `spk_`
+revoke all on function public.mcp_dati_render_per(uuid, uuid, text) from public, anon, authenticated;
+grant execute on function public.mcp_dati_render_per(uuid, uuid, text) to service_role;
 revoke all on function public.mcp_render_conta_per(uuid) from public, anon, authenticated;
 grant execute on function public.mcp_render_conta_per(uuid) to service_role;
 revoke all on function public.mcp_render_conta_vivo(uuid) from public, anon, authenticated;

@@ -240,8 +240,17 @@ export const BUDGET_AVVIO_MS = 26000;          // la funzione `mcp` aspetta 40 s
 export const RIPROVA_TRA_S = 20;               // quanto aspettare prima di richiedere, detto al client
 const ATTESE_AVVIO_MS = [3000, 5000, 8000, 10000];
 export class BrowserOccupato extends Error { constructor() { super("occupato"); this.name = "BrowserOccupato"; } }
-/** gli errori di avvio che Cloudflare dà per i limiti (429, «rate limit», troppi browser insieme): solo questi si riprovano */
-export const erroreDiLimite = (e) => /429|rate.?limit|too many|limit exceeded|concurrent|capacity/i.test(String((e && e.message) || e));
+/** i minuti di browser del giorno sono finiti: non si riprova (non è «occupato») e il tetto vero è del servizio */
+export class BrowserLimiteGiornaliero extends Error { constructor() { super("limite_giornaliero"); this.name = "BrowserLimiteGiornaliero"; this.avvioFallito = true; } }
+/** i minuti di browser del giorno esauriti (Cloudflare risponde 429 anche per questo): da riconoscere PRIMA del limite di frequenza */
+export const erroreDiMinuti = (e) => /time limit|daily|per day|for today|minutes? (limit|quota)/i.test(String((e && e.message) || e));
+/** gli errori di avvio che Cloudflare dà per i limiti di frequenza (429, «rate limit», troppi browser insieme): solo questi si riprovano */
+export const erroreDiLimite = (e) => /429|rate.?limit|too many|concurrent|capacity/i.test(String((e && e.message) || e));
+/** il browser NON è partito per colpa del servizio (occupato, limite dei minuti, avvio fallito): solo allora il conto (e la presa del link vivo) tornano */
+export const restituibile = (e) => e instanceof BrowserOccupato || !!(e && e.avvioFallito === true);
+export const marcaAvvio = (e) => { if (e && typeof e === "object" && !(e instanceof BrowserOccupato)) e.avvioFallito = true; return e; };
+/** un turno «perso» (il chiamante si è scollegato e il `finally` non gira) non blocca l'isolate per sempre: dopo questo tempo si considera libero */
+export const TURNO_MAX_MS = 40000;
 let codaBrowser = Promise.resolve();
 /** una sessione di browser alla volta in questo isolate: restituisce `rilascia()`; se il turno non arriva entro `scadenza` (ms, ora di deps) lancia BrowserOccupato */
 export async function prendiTurno(ora, scadenza) {
@@ -254,12 +263,14 @@ export async function prendiTurno(ora, scadenza) {
   const arrivato = await Promise.race([precedente.then(() => true), scaduto]);
   clearTimeout(timer);
   if (!arrivato) { precedente.then(rilascia); throw new BrowserOccupato(); }   // la catena resta ordinata: il nostro turno passa dopo il precedente
-  return rilascia;
+  const scade = setTimeout(rilascia, TURNO_MAX_MS);
+  return () => { clearTimeout(scade); rilascia(); };
 }
 export async function lanciaBrowser(env, puppeteer, attendi, ora = Date.now, scadenza = Infinity, casuale = Math.random) {
   for (let tentativo = 0; ; tentativo++) {
     try { return await puppeteer.launch(env.BROWSER); }
     catch (e) {
+      if (erroreDiMinuti(e)) throw new BrowserLimiteGiornaliero();   // minuti del giorno finiti: inutile riprovare
       if (!erroreDiLimite(e)) throw e;                         // un guasto vero non si riprova a vuoto
       const base = ATTESE_AVVIO_MS[Math.min(tentativo, ATTESE_AVVIO_MS.length - 1)];
       const attesa = Math.round(base * (0.75 + casuale() * 0.5));   // scarto casuale ±25 %: due richieste insieme non si riscontrano di nuovo
@@ -271,7 +282,7 @@ export async function lanciaBrowser(env, puppeteer, attendi, ora = Date.now, sca
 export async function disegnaConBrowser(env, puppeteer, doc, venue, opz, attendi = (ms) => new Promise((ok) => setTimeout(ok, ms)), ora = Date.now, scadenza = Infinity) {
   const rilascia = await prendiTurno(ora, scadenza);
   let browser;
-  try { browser = await lanciaBrowser(env, puppeteer, attendi, ora, scadenza); } catch (e) { rilascia(); throw e; }
+  try { browser = await lanciaBrowser(env, puppeteer, attendi, ora, scadenza); } catch (e) { rilascia(); throw marcaAvvio(e); }
   try {
     const contesto = await browser.createBrowserContext();   // incognito: niente cookie né cache di altri
     const pagina = await contesto.newPage();
@@ -403,7 +414,11 @@ async function gestisciRenderInterno(request, env, deps, mis) {
     esito = await disegnaConBrowser(env, puppeteer, doc, venue, opz, deps.attendi, deps.ora, inizio + BUDGET_AVVIO_MS);
   } catch (e) {
     mis.render = Math.max(0, Math.round(deps.ora() - tB));
-    await rendiConto(deps, cr, conto.ricevuta);
+    if (restituibile(e)) await rendiConto(deps, cr, conto.ricevuta);   // SOLO se il browser non è partito: dopo un timeout o un documento rifiutato il minuto è speso
+    if (e instanceof BrowserLimiteGiornaliero) {
+      deps.log?.("render: minuti di browser del giorno finiti");
+      return json({ ok: false, errore: "limite_servizio" }, STATO_ERRORE.limite_servizio);
+    }
     if (e instanceof BrowserOccupato) {
       deps.log?.("render: browser occupato, riprova tra " + RIPROVA_TRA_S + " s");
       return json({ ok: false, errore: "occupato", riprova_tra_s: RIPROVA_TRA_S }, STATO_ERRORE.occupato, { "retry-after": String(RIPROVA_TRA_S) });
@@ -415,7 +430,7 @@ async function gestisciRenderInterno(request, env, deps, mis) {
   mis.render = Math.max(0, Math.round(deps.ora() - tB));
   await registraUso(env, deps, mis.render, !!(esito && esito.ok === true));
   if (esito && esito.ok === false && /^scheda_vuota/.test(String(esito.errore))) return json({ ok: false, errore: "scheda_vuota" }, STATO_ERRORE.scheda_vuota);   // sezione senza dati: non è un guasto
-  if (!esito || esito.ok !== true || !esito.pieno || typeof esito.pieno.base64 !== "string") { deps.log?.("render: l'app ha rifiutato il documento"); await rendiConto(deps, cr, conto.ricevuta); return json({ ok: false, errore: "render_fallito" }, 502); }
+  if (!esito || esito.ok !== true || !esito.pieno || typeof esito.pieno.base64 !== "string") { deps.log?.("render: l'app ha rifiutato il documento"); return json({ ok: false, errore: "render_fallito" }, 502); }
   const p = esito.pieno;
   const byte = byteDaBase64(p.base64);
   if (byte.length > MAX_FILE_BYTE) return json({ ok: false, errore: "troppo_grande" }, 413);
