@@ -260,3 +260,8 @@ export async function palcoCronologiaUtente(cliente: ClienteRpc, a: Record<strin
 export async function prossimiEventiUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
   return esitoRpc(await cliente.rpc("mcp_utente_prossimi_eventi", a));
 }
+
+/** L9a (0129): «cosa manca per un evento» con il token. Stesse regole della chiave; l'account è quello del token; la finestra di date la dà il server TS. */
+export async function controllaEventoUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
+  return esitoRpc(await cliente.rpc("mcp_utente_controlla_evento", a));
+}
