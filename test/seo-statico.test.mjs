@@ -142,3 +142,12 @@ test("home (25/12/2026): il parere in prima schermata è parola per parola quell
   for (const s of srcs) assert.ok(existsSync(join(root, s.slice(1))), s + " esiste");
   assert.equal([...tre.matchAll(/<a href="\/img\/esemplare-tributo-pop-band-orchestra\.pdf#page=\d"/g)].length, 3);
 });
+
+test("home (25/12/2026): la riga del connettore rimanda alla guida vera e non promette ChatGPT finché non è provato", () => {
+  const h = readFileSync(join(root, "index.html"), "utf8");
+  const m = h.match(/<p class="conn-hero">[\s\S]*?<\/p>/);
+  assert.ok(m, "riga del connettore in testata");
+  assert.match(m[0], /href="\/guida\/connettore\/"/);
+  assert.ok(existsSync(join(root, "guida/connettore/index.html")), "guida esiste");
+  assert.doesNotMatch(m[0], /ChatGPT/, "solo ciò che è provato dal vivo (Claude)");
+});

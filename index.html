@@ -246,6 +246,9 @@ addEventListener("hashchange", go);})();</script>
   .parere-hero{margin:18px 0 0;padding:2px 0 2px 14px;border-left:3px solid var(--teal);max-width:46ch}
   .parere-hero p{margin:0;color:var(--text);font-size:15px;line-height:1.5}
   .parere-hero .autore{display:block;font-style:normal;margin-top:4px;color:var(--mut);font:12px/1.4 var(--mono)}
+  .conn-hero{margin:12px 0 0;font-size:13px;line-height:1.45;color:var(--mut);max-width:52ch}
+  .conn-hero b{font:600 10.5px/1 var(--mono);letter-spacing:.06em;color:var(--teal);border:1px solid var(--teal);border-radius:4px;padding:2px 5px;margin-right:6px;vertical-align:1px}
+  .conn-hero a{color:var(--text);text-underline-offset:3px}
   .sub{color:var(--mut);max-width:60ch;margin:0}
   .passi{list-style:none;padding:0;margin:28px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;counter-reset:p}
   .passi li{border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--panel);counter-increment:p}
@@ -339,9 +342,9 @@ addEventListener("hashchange", go);})();</script>
   }
   /* computer: testo a sinistra, il foglio vero a destra, così il prodotto sta già nella prima schermata (23 dicembre) */
   @media (min-width:1000px){
-    .hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.92fr);column-gap:56px;align-items:start;grid-template-rows:repeat(7,min-content) 1fr}
+    .hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.92fr);column-gap:56px;align-items:start;grid-template-rows:repeat(8,min-content) 1fr}
     .hero .wrap>*{grid-column:1}
-    .hero .wrap>.foglio{grid-column:2;grid-row:1 / span 8;margin:0;max-width:none}
+    .hero .wrap>.foglio{grid-column:2;grid-row:1 / span 9;margin:0;max-width:none}
     .hero h1{font-size:clamp(40px,3.6vw,52px)}
   }
   /* telefono: il foglio subito dopo i pulsanti, i dati di freschezza sotto di lui */
@@ -350,6 +353,7 @@ addEventListener("hashchange", go);})();</script>
     .hero .wrap>.foglio{order:2;width:100%}
     .hero .wrap>.fresca{order:3;margin-top:18px}
     .hero .wrap>.parere-hero{order:4}
+    .hero .wrap>.conn-hero{order:5}
     .cose{grid-template-columns:1fr;margin-top:24px;gap:10px}
     .formazioni{margin-top:24px}
   }
@@ -392,6 +396,7 @@ addEventListener("hashchange", go);})();</script>
       </div>
       <div class="fatti"><span>Gratis</span><span>In italiano</span><span>Senza account</span><span>Nessuna filigrana</span></div>
       <blockquote class="parere-hero"><p>«Grazie alla mappa fatta su stageplot.it ho potuto collaborare con efficienza in anticipo con i colleghi in Lazio ed in Toscana.»</p><cite class="autore">Andrea Monopoli, tecnico audio-luci di teatro</cite></blockquote>
+      <p class="conn-hero"><b>NUOVO</b>Funziona anche da Claude: descrivi la band, ottieni lo stage plot e lo ritocchi nell'editor. <a href="/guida/connettore/">Come si collega</a></p>
       <!--FRESCA-INIZIO (generata da build.mjs con scripts/landing-fascia.mjs: non modificare a mano)-->
       <p class="fresca"><span>Aggiornato il <time datetime="2026-12-25">25/12/2026</time></span><span>Catalogo: <b>121</b> modelli verificati sulle schede dei costruttori</span><span>Di Simone Castellan, sound engineer</span></p>
       <!--FRESCA-FINE-->
