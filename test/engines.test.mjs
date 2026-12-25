@@ -8433,6 +8433,33 @@ t("le maniglie portano con se' il reparto, cosi' i lucchetti dei layer valgono a
 /* ---- SPECCHIA come azione (Simone 29/07): «elementi come Quinta devono avere la funzione specchia
    nella stessa riga di duplica ed elimina». Era una spunta nei Dettagli tecnici, e solo per i
    musicisti illustrati. ---- */
+/* PR #467 (motori): due test che mancavano. Mutazioni provate a mano: (a) tolto il ramo «senza altri archi → centrati» il 2° test diventa rosso; (b) tolto `&& itemEditable` dal pannello o dal filtro `movable` di mirrorSel il 3°/4° diventano rossi. */
+t("archi legacy: solo contrabbassi (violini, viole e violoncelli a 0) = centrati sul podio, simmetrici", () => {
+  reset(); delete A.state.dv;   /* ramo legacy: progetto senza dv */
+  const out = []; A.layoutStrings({ v1: 0, v2: 0, vle: 0, vc: 0, cb: 3 }, out);
+  eq(out.length, 3, "tre contrabbassi");
+  eq(out.map((o) => o.type).join(","), "contrabbasso,contrabbasso,contrabbasso");
+  eq(out[0].x + out[2].x, 0, "il primo e l'ultimo sono speculari rispetto al podio");
+  eq(out[1].x, 0, "quello di mezzo sta sull'asse");
+  ok(out[0].x < 0 && out[2].x > 0, "da sinistra a destra");
+  const uno = []; A.layoutStrings({ v1: 0, v2: 0, vle: 0, vc: 0, cb: 1 }, uno);
+  eq(uno[0].x, 0, "uno solo: esattamente sul podio");
+});
+t("Specchia: un elemento con il lucchetto chiuso non si specchia (nemmeno insieme ad altri)", () => {
+  reset();
+  const q = add("tappeto", 400, 300); q.locked = true;
+  A.selectOne(q.id); A.mirrorSel();
+  eq([q.mir, q.x], [undefined, 400], "bloccato: resta com'è");
+  const l = add("tappeto", 300, 400); l.locked = true; const f = add("quinta", 600, 300);
+  A.clearSelection(); [l, f].forEach((it) => { A.selSet[it.id] = true; A.sel = it.id; });
+  A.mirrorSel();
+  eq([l.mir, l.x], [undefined, 300], "nella selezione multipla il bloccato non si muove");
+});
+t("Specchia: il bottone del pannello e della selezione multipla si nasconde sul bloccato (sorgente)", () => {
+  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  ok(/var canM=canMirror\(it\) && itemEditable\(it\); mirb\.style\.display=canM\?"":"none"/.test(src), "pMirror: visibile solo se si può specchiare E l'elemento è modificabile");
+  ok(/gmir\.style\.display = its\.filter\(itemEditable\)\.length>1/.test(src), "grpMirror: conta solo gli elementi modificabili");
+});
 console.log("\nSpecchia (azione di riga):");
 t("il comando sta nella riga di Duplica ed Elimina, non piu' in una spunta sepolta", () => {
   const html = leggiShell();
@@ -48443,7 +48470,8 @@ async function luIstantanea() {
     R.elec = { loadLinks: E.loadLinks.map((l) => [lett(l.load.it), l.distro.letter, l.phase, luArr(l.pathM), luArr(l.salitaM), luArr(l.lenM), l.cut, l.line, l.pts.map((p) => p.map((q) => luArr(q))), l.drop && luArr(l.drop.pct)]),
       uplinks: E.uplinks.length, feeds: E.feeds.map((f) => [f.distro.letter, luArr(f.lenM), f.section]), distros: E.distros.map((d) => [d.letter, d.phLoad.map((q) => luArr(q)), luArr(d.loadW)]), issues: E.issues.map((x) => x.msg), chiavi: Object.keys(E).sort() }; } catch (e) { R.elec = "ERR " + e.message; }
   try { const M = A.cabMateriali(); R.mat = JSON.parse(JSON.stringify(M, (k, v) => (k === "links" || k === "returnLinks" || k === "snakes" ? undefined : v))); } catch (e) { R.mat = "ERR " + e.message; }
-  try { A.caviUnitiImposta(true); const mk = A.sceneMarkup(); if (process.env.LUCI_DUMP) writeFileSync(process.env.LUCI_DUMP + "/svg_" + (luIstantanea.n = (luIstantanea.n || 0) + 1) + ".svg", mk); const senzaId = (m) => createHash("sha256").update(m.replace(/\bi\d+\b/g, "iN")).digest("hex"); R.svg = senzaId(mk); A.caviUnitiImposta(false); R.svg2 = senzaId(A.sceneMarkup());   /* gli id degli elementi (i43…) dipendono dall'ordine dei test */ } catch (e) { R.svg = "ERR " + e.message; }
+  const stampaPrima = [A.__scenePrint, A.__cabStatic]; A.__scenePrint = true; A.__cabStatic = false;   /* l'istantanea di main è con __scenePrint === true (area di clic piena, niente sagome) e __cabStatic falso (cavi editabili): nel sandbox di serie sono stub, e solo i test girati prima li portano a questi valori, quindi run parziali o a shard davano un altro hash dello svg */
+  try { A.caviUnitiImposta(true); const mk = A.sceneMarkup(); if (process.env.LUCI_DUMP) writeFileSync(process.env.LUCI_DUMP + "/svg_" + (luIstantanea.n = (luIstantanea.n || 0) + 1) + ".svg", mk); const senzaId = (m) => createHash("sha256").update(m.replace(/\bi\d+\b/g, "iN")).digest("hex"); R.svg = senzaId(mk); A.caviUnitiImposta(false); R.svg2 = senzaId(A.sceneMarkup());   /* gli id degli elementi (i43…) dipendono dall'ordine dei test */ } catch (e) { R.svg = "ERR " + e.message; } finally { A.__scenePrint = stampaPrima[0]; A.__cabStatic = stampaPrima[1]; }
   const pr = { pg: A.__pdfPages, sc: A.__pdfScaletta, qr: A.__pdfQr, jspdf: A.jspdf, l: A.loadJsPDF, d: A.drawStageVector };
   A.__pdfPages = { cavidmx: true, eleclines: true, loadlist: true, elecmap: true, "view-elec": true, "view-cavi": true }; A.__pdfScaletta = undefined; A.__pdfQr = null;
   A.jspdf = { jsPDF: jsPdfCambi() }; A.loadJsPDF = () => Promise.resolve(); A.drawStageVector = () => Promise.resolve();
