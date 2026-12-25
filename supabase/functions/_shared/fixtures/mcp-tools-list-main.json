@@ -4,7 +4,7 @@
   {
    "name": "tipi_elemento",
    "title": "Element types",
-   "description": "Lists the valid keys of the elements that can be placed on the stage (instruments, people, mic stands, monitors, risers, chairs, music stands) with default sizes in cm and options. Use it BEFORE crea_progetto or controlla_disposizione: never guess keys. Keys: `tipo` (the key to use), `nome` / `nome_en`, `categoria`, `w`/`d` (cm), `opzioni` (sedia, leggio, ampli…), `ridimensionabile`, `a_rot_0` (where it faces at rot 0; \"fondale\" = backdrop). `cerca` = a word in English or Italian (name, category, synonym); with it each entry also has `avvertenza`, `parti` and DI, so search before placing drums, timpani, pianos, guitarists, microphone zones or free text. Several comma-separated terms plan a whole line-up in ONE call (\"grand piano, double bass, drums, wedge\", at most 12 per term): `senza_esito` = terms with no match (those types do not exist), `troncato` / `troncato_termini` = more matches than shown (search that term alone), `solo_lettura` = types the connector can read but not create. A word matches as a whole word.",
+   "description": "Lists the valid keys of the elements that can be placed on the stage (instruments, people, mic stands, monitors, risers, chairs, music stands) with default sizes in cm and options. Use it BEFORE crea_progetto or controlla_disposizione: never guess keys. Keys: `tipo` (the key to use), `nome` / `nome_en`, `categoria`, `w`/`d` (cm), `opzioni` (sedia, leggio, ampli…), `ridimensionabile`, `a_rot_0` (where it faces at rot 0; \"fondale\" = backdrop). `cerca` = a word in English or Italian (name, category, synonym); with it each entry also has `avvertenza`, `parti` and DI, so search before placing drums, timpani, pianos, guitarists, microphone zones or free text. Several comma-separated terms plan a whole line-up in ONE call (\"grand piano, double bass, drums, wedge\", at most 12 per term): `senza_esito` = no match: try a simpler or English word (`grand piano`, `riser`, `violin`), `troncato` / `troncato_termini` = more matches than shown (search that term alone), `solo_lettura` = types the connector can read but not create. A word matches as a whole word.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -110,7 +110,7 @@
   {
    "name": "crea_progetto",
    "title": "Create a project",
-   "description": "Creates a NEW stage plot project on stageplot.it in the account of the person who connected you with the personal key, with one scene, the stage and at most 300 elements. It never modifies or deletes anything existing. Answers with `link` to the editor (the user downloads the PDF there). Coordinates are in cm, origin BACK-LEFT of the stage seen from the audience, y toward the AUDIENCE, rot clockwise. Left and right are always as seen from the audience; conductor, podium, stereo pair and wedge face the BACKDROP at rot 0 (full guide: the server instructions and stageplot://guide/coordinates). BEFORE creating, the server runs the professional checks and answers with `controllo` (errori, avvisi, note, each with the fix in cm) and `stato`: \"ok\", or \"da_rivedere\" (to be reviewed) if there are errors. Other keys: `id`, `titolo`, `elementi_creati`, `nota`. The project is created anyway by default; with `rigore: \"rifiuta_errori\"` a project with errors is NOT created. Format errors (unknown type, invalid numbers, start outside the stage) always reject. Run controlla_disposizione first to avoid draft projects.",
+   "description": "Creates a NEW stage plot project on stageplot.it in the account of the person who connected you with the personal key, with one scene, the stage and at most 300 elements. It never modifies or deletes anything existing. Answers with `link` to the editor (the user downloads the PDF there). Coordinates are in cm, origin BACK-LEFT of the stage seen from the audience, y toward the AUDIENCE, rot clockwise. Left and right are always as seen from the audience; conductor, podium, stereo pair, wedge and keyboards face the BACKDROP at rot 0 (always trust `a_rot_0` from tipi_elemento; full guide: the server instructions and stageplot://guide/coordinates). BEFORE creating, the server runs the professional checks and answers with `controllo` (errori, avvisi, note, each with the fix in cm) and `stato`: \"ok\", or \"da_rivedere\" (to be reviewed) if there are errors. Other keys: `id`, `titolo`, `elementi_creati`, `nota`. The project is created anyway by default; with `rigore: \"rifiuta_errori\"` a project with errors is NOT created. Format errors (unknown type, invalid numbers, start outside the stage) always reject. Run controlla_disposizione first to avoid draft projects.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -157,7 +157,7 @@
          "type": "number"
         },
         "rot": {
-         "description": "degrees, CLOCKWISE seen from above; 0 = as in tipi_elemento (`a_rot_0`): musicians face the AUDIENCE, but conductor, podium, stereo pair and wedge face the BACKDROP (180 turns them toward the audience); 90 = faces toward x = 0 (left as seen from the audience), 270 = toward x = stage width (right)",
+         "description": "degrees, CLOCKWISE seen from above; 0 = as in tipi_elemento (`a_rot_0`): musicians face the AUDIENCE, but conductor, podium, stereo pair, wedge and the keyboards (tastiera, doppiatastiera, pianoverticale, clavicembalo, celesta, controllermidi, spdsx) face the BACKDROP (180 turns them toward the audience); 90 = faces toward x = 0 (left as seen from the audience), 270 = toward x = stage width (right)",
          "type": "number"
         },
         "etichetta": {
@@ -401,7 +401,7 @@
   {
    "name": "controlla_disposizione",
    "title": "Check a layout",
-   "description": "Checks a stage layout against stageplot.it's professional rules WITHOUT creating anything: overlaps, off-stage, risers, orientation, conductor, strings, counts, microphones, DI, wedges and in-ears, labels… Pass `elementi` with `palco` (as in crea_progetto) to try a layout, or `id` for a project of the account connected with the personal key (from elenco_progetti; `scena` = scene number counted from 0). Result: `voto` (\"ok\", \"da_rivedere\" = to be reviewed, \"problemi\" = problems), `errori`, `avvisi`, `note`; each entry has `id` (rule), `elementi` (ids involved), `cosa` (what is wrong), `misura`, `atteso`, `rimedio` (the fix in cm) and `proposta` (same fix as data: id, x, y, rot); `conti` = counts. On a project `dati_utente.etichette` maps ids to labels and geometric rules are warnings; notes of the same rule and wording (e.g. C15) come as ONE entry. Fixes are local: apply them and call the check again (a move can create a problem next door). Not yet checked (do not present as verified): C07 · concentric string rows: pairs of string players sharing one music stand (2 per stand) are not verified; C14 · wedges and in-ears: symmetric twin wedges and two labels per position are not verified. Coordinates are in cm, origin BACK-LEFT of the stage seen from the audience, y toward the AUDIENCE, rot clockwise. Left and right are always as seen from the audience; conductor, podium, stereo pair and wedge face the BACKDROP at rot 0 (full guide: the server instructions and stageplot://guide/coordinates). Read-only.",
+   "description": "Checks a stage layout against stageplot.it's professional rules WITHOUT creating anything: overlaps, off-stage, risers, orientation, conductor, strings, counts, microphones, DI, wedges and in-ears, labels… Pass `elementi` with `palco` (as in crea_progetto) to try a layout, or `id` for a project of the account connected with the personal key (from elenco_progetti; `scena` = scene number counted from 0). Result: `voto` (\"ok\", \"da_rivedere\" = to be reviewed, \"problemi\" = problems), `errori`, `avvisi`, `note`; each entry has `id` (rule), `elementi` (ids involved), `cosa` (what is wrong), `misura`, `atteso`, `rimedio` (the fix in cm) and `proposta` (same fix as data: id, x, y, rot); `conti` = counts. On a project `dati_utente.etichette` maps ids to labels and geometric rules are warnings; notes of the same rule and wording (e.g. C15) come as ONE entry. Fixes are local: apply them and call the check again (a move can create a problem next door). Not yet checked (do not present as verified): C07 · concentric string rows: pairs of string players sharing one music stand (2 per stand) are not verified; C14 · wedges and in-ears: symmetric twin wedges and two labels per position are not verified. Coordinates are in cm, origin BACK-LEFT of the stage seen from the audience, y toward the AUDIENCE, rot clockwise. Left and right are always as seen from the audience; conductor, podium, stereo pair, wedge and keyboards face the BACKDROP at rot 0 (always trust `a_rot_0` from tipi_elemento; full guide: the server instructions and stageplot://guide/coordinates). Read-only.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -426,7 +426,7 @@
          "type": "number"
         },
         "rot": {
-         "description": "degrees, CLOCKWISE seen from above; 0 = as in tipi_elemento (`a_rot_0`): musicians face the AUDIENCE, but conductor, podium, stereo pair and wedge face the BACKDROP (180 turns them toward the audience); 90 = faces toward x = 0 (left as seen from the audience), 270 = toward x = stage width (right)",
+         "description": "degrees, CLOCKWISE seen from above; 0 = as in tipi_elemento (`a_rot_0`): musicians face the AUDIENCE, but conductor, podium, stereo pair, wedge and the keyboards (tastiera, doppiatastiera, pianoverticale, clavicembalo, celesta, controllermidi, spdsx) face the BACKDROP (180 turns them toward the audience); 90 = faces toward x = 0 (left as seen from the audience), 270 = toward x = stage width (right)",
          "type": "number"
         },
         "etichetta": {
@@ -1132,12 +1132,12 @@
      "dal": {
       "description": "only events on or after this date (DD/MM/YYYY or YYYY-MM-DD)",
       "type": "string",
-      "maxLength": 10
+      "maxLength": 40
      },
      "al": {
       "description": "only events on or before this date (DD/MM/YYYY or YYYY-MM-DD)",
       "type": "string",
-      "maxLength": 10
+      "maxLength": 40
      },
      "cursore": {
       "description": "the `prossimo_cursore` of the previous page",

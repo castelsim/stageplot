@@ -88,7 +88,7 @@ Deno.test("Q6: resources/list e resources/read: le due guide, in sola lettura, m
   for (const r of l.result.resources) { assertEquals(r.mimeType, "text/markdown"); assert(r.title && r.description); }
   const c = (await rpc("resources/read", { uri: URI_COORDINATE })).result.contents[0];
   assertEquals(c.text, GUIDA_COORDINATE);
-  for (const f of ["BACK-LEFT", "CLOCKWISE", "AUDIENCE", "conductor, podium, stereo pair and wedge face the BACKDROP at rot 0", "90 = faces toward x = 0", "centimetres"]) assertStringIncludes(c.text, f);
+  for (const f of ["BACK-LEFT", "CLOCKWISE", "AUDIENCE", "conductor, podium, stereo pair, wedge and the keyboards", "face the BACKDROP at rot 0", "90 = faces toward x = 0", "centimetres"]) assertStringIncludes(c.text, f);
   assert(!/faces stage left/i.test(c.text));
   const f = (await rpc("resources/read", { uri: URI_FORMATO_SCHEDA })).result.contents[0];
   assertEquals(f.text, guidaFormatoScheda());

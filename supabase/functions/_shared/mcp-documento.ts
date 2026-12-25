@@ -161,6 +161,13 @@ const voce = (k: string, t: TipoCatalogo): VoceTipo => {
 const SINONIMI_TIPO: Record<string, string> = {
   forma: "testo libero scritta label text free text",
   /* C3-17: «PA» e «cassa» in gergo = altoparlante; nel catalogo MCP gli unici altoparlanti sono quelli di palco (spie, side fill, sub): si trovano per queste parole */
+  /* P2 (D4): i nomi che si dicono e il catalogo non ha negli alias. Solo per la ricerca del connettore: `TYPES` dell'app non si tocca. */
+  grancoda: "pianoforte a coda piano a coda",
+  pedana: "pedana batteria drum riser praticabile",
+  astamic: "microfono voce vocal mic",
+  wireless: "microfono voce vocal mic",
+  vlnpost: "violinista violinisti violinist",
+  moderatore: "host",
   wedge: "pa speaker loudspeaker altoparlante cassa casse", sidefill: "pa speaker loudspeaker altoparlante cassa casse", sub18: "pa speaker loudspeaker altoparlante subwoofer cassa casse",
 };
 /* U2: parole inglesi di uso comune che nel catalogo non compaiono (nome_en e alias non le hanno): la parola cercata si legge come quella del catalogo */
@@ -307,7 +314,8 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
     const w = typeof p === "object" ? num(p.w) : null, d = typeof p === "object" ? num(p.d) : null;
     if (w === null || d === null) dettagli.push("palco: w and d are required, numbers in centimetres");
     else if (w < LIMITI.palcoMin || w > LIMITI.palcoMax || d < LIMITI.palcoMin || d > LIMITI.palcoMax) {
-      dettagli.push(`palco: w and d between ${LIMITI.palcoMin} and ${LIMITI.palcoMax} cm`);
+      // D12: un lato sotto 50 è quasi sempre scritto in metri
+      dettagli.push(`palco: w and d between ${LIMITI.palcoMin} and ${LIMITI.palcoMax} cm` + (Math.min(w, d) < 50 ? "; the size is in centimetres: 8 m = 800" : ""));
     } else { pw = Math.round(w); pd = Math.round(d); }
   }
 
