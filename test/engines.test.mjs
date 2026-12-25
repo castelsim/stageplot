@@ -54089,6 +54089,7 @@ t("L7 · conteggiEsatti(items) usa gli items passati anche per sedie e leggii", 
   const c = A.conteggiEsatti(altri), s = A.conteggiEsatti();
   ok(s.sedie > c.sedie, "meno elementi passati = meno sedie (" + c.sedie + " < " + s.sedie + ")");
   eq(A.countAccessori(altri).sedie, c.sedie, "countAccessori(items) coerente");
+});
 t("UI-1 mobile: Esc chiude i fogli, il suggerimento sparisce aprendo un foglio, categorie su 2 righe, chip da 40 px", () => {
   const h = leggiTemplate(), css = readFileSync(join(root, "src/styles.css"), "utf8");
   ok(/e\.key!=="Escape" \|\| e\.defaultPrevented \|\| !bd\.classList\.contains\("show"\)[\s\S]{0,160}closeAll\(\)/.test(h), "Esc chiude il foglio mobile aperto (D7)");
