@@ -48300,13 +48300,17 @@ function riquadroSuMisura(F0, A, k, foglio){
   if(F0.h<=foglio.h+1e-6 || F0.w>foglio.w+1e-6) return F0;
   var nd=printNeeds({F:F0, R:{x:A.x, y:A.y, w:A.w, h:A.h}}, k);
   var T={x:F0.x, y:A.y-nd.t-0.1, w:F0.w, h:A.h+nd.t+nd.b+0.2};   /* 1 mm per parte: zoneLblY arrotonda al decimo */
-  if(T.h>foglio.h+1e-6 || fuoriNelRiquadro(T, k, null).dentro.length || esceRicordato(T, k)) return F0;
+  if(T.h>foglio.h+1e-6 || fuoriNelRiquadro(T, k, null).dentro.length || venueInStampa() || esceRicordato(T, k)) return F0;
   return T;
 }
 /* La misura costa (un'orchestra: decine di ms) e l'anteprima la richiede più volte a ogni modifica: si ricorda finché il progetto non cambia. */
 var _esceStato="", _esceNoti={};
+/* titolo, luogo, data e «firmato da» stanno nel cartiglio, non nel disegno: fuori dalla chiave, se no si rimisura a ogni lettera (25/12) */
+function esceChiave(){
+  return JSON.stringify(state, function(key, v){ return this===state && (key==="titolo" || key==="luogo" || key==="evDate" || key==="approval") ? undefined : v; });
+}
 function esceRicordato(T, k){
-  var s=JSON.stringify(state); if(s!==_esceStato){ _esceStato=s; _esceNoti={}; }
+  var s=esceChiave(); if(s!==_esceStato){ _esceStato=s; _esceNoti={}; }
   var q=[T.x,T.y,T.w,T.h,k].join();
   if(!(q in _esceNoti)) _esceNoti[q]=qualcosaEsceDa(T, k);
   return _esceNoti[q];
