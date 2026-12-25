@@ -6468,8 +6468,10 @@ function pianoOra(cella){
   var r={giorno:"", ora:"", fine:"", quando:""}, t=String(cella||"").trim();
   var g=/^(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?\s*/.exec(t);
   if(g){ r.giorno=pianoDue(+g[1])+"/"+pianoDue(+g[2]); t=t.slice(g[0].length); }
+  var ap=/\d\s*[ap]\.?m(?![a-zà-ÿ])/i.test(t) && pianoInizio(t);   /* «4:30 pm», «4-6 pm» */
   var o=/(\d{1,2})[:.](\d{2})(?:\s*[-–]\s*(\d{1,2})[:.](\d{2}))?/.exec(t);
-  if(o && pianoStato("", t)==="chiaro"){ r.ora=pianoDue(+o[1])+":"+o[2]; if(o[3]) r.fine=pianoDue(+o[3])+":"+o[4]; }
+  if(ap){ r.ora=ap.ora; r.fine=ap.fine; }
+  else if(o && pianoStato("", t)==="chiaro"){ r.ora=pianoDue(+o[1])+":"+o[2]; if(o[3]) r.fine=pianoDue(+o[3])+":"+o[4]; }
   else if(o){ r.ora=pianoDue(+o[1])+":"+o[2]; }
   else if(!/^[—–-]?$/.test(t) && pianoStato(t)==="chiaro") r.quando=t;
   return r;
@@ -6741,7 +6743,7 @@ function pianoRigaElimina(sez, testo, idx, riga){
   var righe=r.testo.split("\n"), i=String(testo).split("\n")[idx]===riga ? idx : String(testo).split("\n").indexOf(riga);
   while(i<righe.length && !righe[i].trim()) i++;
   var sotto=i<righe.length && schedaCelle(righe[i]);
-  if(!sotto || PIANO_RE_GIORNO.test(sotto[col.ora]||"")) return r;
+  if(!sotto || /\d{1,2}\/\d{1,2}/.test(sotto[col.ora]||"")) return r;   /* ha già una data, ovunque sia */
   var c=pianoCampi(sez, righe[i], col), nuovi=Object.assign({}, c.campi); nuovi.ora=(giorno[0].trim()+" "+nuovi.ora).trim();
   var con=pianoRigaModifica(righe[i], c, nuovi);
   r.passata={prima:righe[i], dopo:con}; righe[i]=con; r.testo=righe.join("\n");
@@ -6756,9 +6758,11 @@ function pianoRigaInserisci(testo, idx, riga, anc, passata){
   if(anc && netto(testo)!==netto(anc.senza)){
     var una=function(x){ if(x===null) return -1; var k=righe.indexOf(x); return k>=0 && righe.indexOf(x,k+1)<0 ? k : -1; };
     var p=una(anc.prima), d=una(anc.dopo);
-    i=p>=0 ? p+1 : d>=0 ? d : righe.length;
+    /* se il giorno era passato alla riga sotto, è lei la vicina che conta: la riga torna subito sopra */
+    i=passata && d>=0 ? d : p>=0 ? p+1 : d>=0 ? d : righe.length;
   }
-  if(passata){ var k=righe.indexOf(passata.dopo); if(k>=0) righe[k]=passata.prima; }
+  /* il giorno si riprende solo dalla riga che sta proprio sotto: altrimenti resta scritto */
+  if(passata){ var k=i; while(k<righe.length && !righe[k].trim()) k++; if(righe[k]===passata.dopo) righe[k]=passata.prima; }
   righe.splice(i,0,riga);
   return righe.join("\n");
 }
@@ -6995,7 +6999,10 @@ function schedaVoceRitrova(){
   var testo=schedaTestoSez(e.sez); if(testo===e.base) return;
   var righe=testo.split("\n"), i=righe.indexOf(e.riga);
   var gemelle=e.base.split("\n").filter(function(r){ return r===e.riga; }).length>1;
-  if(gemelle || i<0 || righe.indexOf(e.riga,i+1)>=0){ e.persa=true; e.n=-1; e.msg=schedaNo("sparita"); return; }
+  /* senza «Etichetta:» la riga vale per la voce che ha sopra: deve essere ancora quella */
+  var prima=e.base.split("\n"), sopra=function(l,k){ for(k--;k>=0;k--) if(l[k].trim()) return l[k]; return null; };
+  var spostata=e.tipo==="etic" && !e.campi0.etichetta && i>=0 && sopra(righe,i)!==sopra(prima, prima.indexOf(e.riga));
+  if(gemelle || i<0 || spostata || righe.indexOf(e.riga,i+1)>=0){ e.persa=true; e.n=-1; e.msg=schedaNo("sparita"); return; }
   e.base=testo; e.idx=i; e.n=righe.slice(0,i).filter(function(r){ return r.trim(); }).length;
 }
 function schedaVoceChiudi(){ var s=SC; if(!s) return; s.ed=null; s.chiedi=null; schedaDisegna(); }
@@ -13501,7 +13508,7 @@ function recalcItemDims(it){
 /* normalizza item "grezzi" (es. generati dall'AI): chiavi valide, dimensioni/parts di default, id garantito */
 function sanitizeItems(arr){
   var used=Object.create(null);
-  return (Array.isArray(arr)?arr:[]).map(function(o){ var t=itemTypeDef(o); if(!t) return null;
+  var puliti=(Array.isArray(arr)?arr:[]).map(function(o){ var t=itemTypeDef(o); if(!t) return null;
     var oid=itemIdString(o.id);
     if(!safeItemId(oid) || used[oid]){ do{ oid=uid(); }while(used[oid]); }
     used[oid]=true;
@@ -13532,6 +13539,7 @@ function sanitizeItems(arr){
       var _dif=diFootprint(it); it.w=_dif[0]; it.d=_dif[1];
     }
     if(o.pts && o.pts.length>=3) it.pts=o.pts.map(function(p){ return [Math.round(+p[0]||0),Math.round(+p[1]||0)]; });
+    if(it.type==="miczone" && /^#[0-9a-f]{6}$/i.test(String(o.zcol||""))) it.zcol=String(o.zcol);   /* il colore scelto resta */
     recalcItemDims(it);   /* ingombri coerenti con i flag (doppia/sep, podio/leggio/sgab, gtr, parti, voce) */
     /* ZONA: rettangolo → fonte-verità = w/d (nessun pts, il resize funziona). pts esiste solo per poligoni custom → w/d = bbox */
     if(it.type==="miczone" && it.pts && it.pts.length>=3) miczoneSyncDims(it);
@@ -13543,14 +13551,14 @@ function sanitizeItems(arr){
     }
     return it;
   }).filter(Boolean);
-  /* colori distinti per zona (14/07): i progetti esistenti ricevono un colore libero per ogni zona senza zcol */
-  (function(){ var used={};
-    s.items.forEach(function(it){ if(it.type==="miczone" && it.zcol) used[it.zcol]=1; });
-    s.items.forEach(function(it){ if(it.type!=="miczone" || it.zcol) return;
-      for(var i=0;i<MICZONE_COLORS.length;i++){ if(!used[MICZONE_COLORS[i]]){ it.zcol=MICZONE_COLORS[i]; used[it.zcol]=1; return; } }
-      it.zcol=MICZONE_COLORS[Object.keys(used).length % MICZONE_COLORS.length];
-    });
-  })();
+  /* colori distinti per zona (14/07): ogni zona senza zcol riceve un colore libero */
+  var usati={};
+  puliti.forEach(function(it){ if(it.type==="miczone" && it.zcol) usati[it.zcol]=1; });
+  puliti.forEach(function(it){ if(it.type!=="miczone" || it.zcol) return;
+    var libero=MICZONE_COLORS.filter(function(c){ return !usati[c]; })[0];
+    it.zcol=libero || MICZONE_COLORS[Object.keys(usati).length % MICZONE_COLORS.length]; usati[it.zcol]=1;
+  });
+  return puliti;
 }
 /* TETTI AI DOCUMENTI CHE ARRIVANO DA FUORI (sicurezza 25/12/2026, B7): un link #p=/#d= o un file fatti apposta non devono
    bloccare la scheda prima della domanda «Aprire?». Il progetto vero più grande (30 di collaudo) pesa 141 KB e ha 477
@@ -13629,7 +13637,6 @@ function elementiFuoriDalPalco(){
   (state.items||[]).forEach(function(it){
     if(!it || fuoriAttesoDalPalco(it) || it.avvertenza) return;   /* l'avvertenza di Adatta sta sotto «PUBBLICO» apposta */
     if(it.rackId) return;   /* dentro un rack (14/10): non si disegna, ha le coordinate del rack — sei apparecchi in un rack fuori non sono sette elementi fuori */
-    var t=TYPES[it.type]||{}, hw=(it.w||t.w||60)/2, hd=(it.d||t.d||60)/2;
     /* Basta che il CENTRO sia dentro un blocco: un elemento che sborda di poco dal bordo è una cosa
        che si sposta in due secondi, non un errore da segnalare. */
     var dentro=bl.some(function(b){
@@ -24687,7 +24694,7 @@ function auditEngine(){
     if(L.length===1) msg=(dir ? "Il direttore dà le spalle ai musicisti" : "«"+nome(L[0].it)+"» ha il microfono rivolto lontano da chi canta o suona")+": è giusto?";
     else msg=L.length+" elementi sono rivolti dalla parte sbagliata ("+(dir?"il direttore":"")+(dir&&mic?" e ":"")+(mic?mic+(mic===1?" microfono":" microfoni"):"")+"): è giusto?";
     add("nota", msg, "Palco", "Il direttore guarda i musicisti; il microfono d'insieme ha la capsula verso chi riprende. Se è voluto, «È giusto così» lo ricorda.",
-        {label:(L.length===1?"Giralo verso i musicisti":"Giralli"), run:function(){ orientGira(L); }}, "orientamento",
+        {label:(L.length===1?"Giralo verso i musicisti":"Giralli"), run:function(){ orientGira(L); }}, "orientamento-direttore",
         {label:"È giusto così", run:function(){ orientGiustoCosi(L); }},
         {label:"Mostra", run:function(){ auditFixMostraDoppioni(its); }});
   })();
@@ -25447,7 +25454,7 @@ function cosaMancaPubblico(){
 }
 /* la frase breve della riga di stato e del menu del telefono: tre stati, tre testi (si capisce anche senza il colore del pallino) */
 function cosaMancaFrase(M){
-  var quante=M.gialli+M.voci.filter(function(x){ return x.rule==="orientamento"; }).length;
+  var quante=M.gialli+M.voci.filter(function(x){ return x.rule==="orientamento-direttore" || x.rule==="orientamento"; }).length;
   return M.rossi>0 ? (M.rossi===1 ? "1 cosa da sistemare" : M.rossi+" cose da sistemare")
     : (quante>0 ? (quante===1 ? "1 cosa da guardare" : quante+" cose da guardare")
     : (M.firma ? uiT("cosaManca.nessunAvviso")
@@ -25456,7 +25463,7 @@ function cosaMancaFrase(M){
 /* la stessa cosa in due parole, per la riga del menu del telefono (che è stretta) */
 function cosaMancaBreve(){
   if(!(state.items||[]).length) return "";
-  try{ var M=cosaManca(), quante=M.gialli+M.voci.filter(function(x){ return x.rule==="orientamento"; }).length;
+  try{ var M=cosaManca(), quante=M.gialli+M.voci.filter(function(x){ return x.rule==="orientamento-direttore" || x.rule==="orientamento"; }).length;
     return M.rossi>0 ? uiT("tel.menu.daSistemare",{n:M.rossi}) : (quante>0 ? uiT("tel.menu.daGuardare",{n:quante}) : (M.firma ? uiT("cosaManca.nessunAvvisoBreve") : uiT("tel.menu.aPosto"))); }catch(_e){ return ""; }
 }
 function cosaMancaFamiglia(fam){ return (fam==="Rider" && eventoConferenza()) ? "Scheda" : (fam||"Generale"); }
@@ -41010,7 +41017,7 @@ function renderStatoRider(rows){
   var A=M && M.audit; if(!A) return;
   var b=document.createElement("button");
   b.type="button"; b.className="stato-rider";
-  var quante=M.gialli+M.voci.filter(function(x){ return x.rule==="orientamento"; }).length;   /* la domanda sull'orientamento (15/11) si vede anche qui, senza aprire niente */
+  var quante=M.gialli+M.voci.filter(function(x){ return x.rule==="orientamento-direttore" || x.rule==="orientamento"; }).length;   /* la domanda sull'orientamento (15/11) si vede anche qui, senza aprire niente */
   var stato = M.rossi>0 ? "err" : (quante>0 ? "warn" : (M.firma ? "neutro" : "ok"));
   b.classList.add("sr-"+stato);
   var testo = cosaMancaFrase(M);

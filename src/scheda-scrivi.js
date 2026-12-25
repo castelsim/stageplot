@@ -100,7 +100,10 @@ function schedaVoceRitrova(){
   var testo=schedaTestoSez(e.sez); if(testo===e.base) return;
   var righe=testo.split("\n"), i=righe.indexOf(e.riga);
   var gemelle=e.base.split("\n").filter(function(r){ return r===e.riga; }).length>1;
-  if(gemelle || i<0 || righe.indexOf(e.riga,i+1)>=0){ e.persa=true; e.n=-1; e.msg=schedaNo("sparita"); return; }
+  /* senza «Etichetta:» la riga vale per la voce che ha sopra: deve essere ancora quella */
+  var prima=e.base.split("\n"), sopra=function(l,k){ for(k--;k>=0;k--) if(l[k].trim()) return l[k]; return null; };
+  var spostata=e.tipo==="etic" && !e.campi0.etichetta && i>=0 && sopra(righe,i)!==sopra(prima, prima.indexOf(e.riga));
+  if(gemelle || i<0 || spostata || righe.indexOf(e.riga,i+1)>=0){ e.persa=true; e.n=-1; e.msg=schedaNo("sparita"); return; }
   e.base=testo; e.idx=i; e.n=righe.slice(0,i).filter(function(r){ return r.trim(); }).length;
 }
 function schedaVoceChiudi(){ var s=SC; if(!s) return; s.ed=null; s.chiedi=null; schedaDisegna(); }
