@@ -289,14 +289,18 @@ function dataChiesta(v: string): string | null {
 const CURSORE = /^[0-9]{1,18}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Segnali di una richiesta verso `gestisciMcp`. `editor` = link all'editor del progetto che si sta esportando (P0): lo portano gli errori di limite, perché lì l'esportazione funziona sempre. */
+type Segnali = { rifiutata: boolean; troppe: boolean; editor?: string };
+const nellEditor = (link: string | undefined) => (link ? " In the stageplot.it editor the export always works: " + link : " In the stageplot.it editor the export always works.");
+
 /** L'esito di una RPC dell'agente che non è andata: i due errori della chiave fanno scattare 401/429 in `gestisciMcp`. */
-function erroreRpc(r: { ok?: boolean; errore?: string } | null | undefined, segnali: { rifiutata: boolean; troppe: boolean }, predefinito: string, accesso: Accesso) {
+function erroreRpc(r: { ok?: boolean; errore?: string } | null | undefined, segnali: Segnali, predefinito: string, accesso: Accesso) {
   if (r?.errore === "chiave_non_valida") { segnali.rifiutata = true; return errore(accesso.tipo === "chiave" ? "Invalid, expired or revoked key." : "Access is invalid or expired: reconnect to stageplot.it."); }
   // U1 (0107): the OAuth session was closed (revoked from "Connected apps") → 401 with the challenge, so the client reconnects
   if (r?.errore === "sessione_chiusa") { segnali.rifiutata = true; return errore("Connection revoked or expired: reconnect stageplot.it."); }
   if (r?.errore === "troppe_richieste") { segnali.troppe = true; return errore("Too many requests: try again in a minute."); }
   // L2d (0114): tetto giornaliero dei disegni del servizio (i minuti di browser sono in comune): niente 429, il segnale «troppe» è solo del singolo account
-  if (r?.errore === "limite_servizio") return errore("Daily export limit of the service reached; try again tomorrow. In the stageplot.it editor the export always works.");
+  if (r?.errore === "limite_servizio") return errore("Daily export limit of the service reached; try again tomorrow." + nellEditor(segnali.editor));
   if (r?.errore === "bloccato") return errore(MESSAGGI_RPC.bloccato);
   // sic_6 (0145): link permanenti e numeri di telefono in chiaro hanno un permesso proprio, spento di serie
   if (r?.errore === "condivisione_non_permessa") return errore("Sharing is not enabled for this connection: the user must turn on sharing in stageplot.it (connected agents).");
@@ -449,7 +453,7 @@ export async function spaziAttivi(deps: Deps, accesso: Accesso): Promise<boolean
 }
 
 /** Il server MCP di UNA richiesta. `chiave` arriva dall'intestazione e resta qui dentro. */
-function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: boolean; troppe: boolean }, spazi = false, storico = false) {
+function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi = false, storico = false) {
   /** crea, elenca e legge con la strada dell'accesso: RPC con la chiave (`mcp_*`) oppure RPC dell'utente (`mcp_utente_*`, account = `auth.uid()` del token) */
   const salva = (titolo: string, documento: unknown): Promise<EsitoRpc> =>
     accesso.tipo === "chiave" ? deps.creaProgetto(accesso.chiave, titolo, documento) : deps.utente!.creaProgetto(accesso.token, titolo, documento);
@@ -1291,7 +1295,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
         return errore(`busy: the drawing service makes one export at a time and is busy. Retry in ${s} seconds, and request the files one after the other, not together; do not retry in a burst.`);
       }
       // C2: la quota giornaliera dei disegni dell'account NON è il limite di frequenza: niente «riprova tra un minuto», nessun segnale 429 verso il client
-      if (r?.errore === "limite_disegni") return errore("limite_disegni: the export limit of your account is reached (the daily quota resets at 00:00 UTC; the hourly and 24-hour limits free up gradually). Retrying right away does not help: wait several minutes before trying again. In the stageplot.it editor the export always works.");
+      if (r?.errore === "limite_disegni") return errore("limite_disegni: the export limit of your account is reached (the daily quota resets at 00:00 UTC; the hourly and 24-hour limits free up gradually). Retrying right away does not help: wait several minutes before trying again." + nellEditor(segnali.editor));
       if (r?.errore === "scheda_vuota") return errore("The event sheet does not have the data for this document yet (e.g. an empty setlist or no call times): fill that section first.");
       return erroreRpc(r, segnali, "The drawing service is not available right now: try again shortly.", accesso);
     }
@@ -1339,7 +1343,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       "Do not use it to read data (leggi_progetto, leggi_scheda) or for a link that follows the latest version (link_vivo). " +
       "`documento` = stage_plot (default) | scaletta_fonico (A4 setlist for the sound engineer) | convocazioni_orari (call times \"a leggio\" + the orchestra's food) | logistica (A4) | cartellina_a3 (A3: stage plot front; call times, food, contacts | setlist back). " +
       "Stage plot only: `formato` png (default) or pdf, `etichette`. Sheets: PDF only; `con_telefoni` adds phone numbers (Sharing permission); `scena` (stage_plot and cartellina_a3) = scene number from 0 or id, default the active one; a section with no data gives an error: fill it first with aggiorna_sezione. " +
-      "Returns a preview and a private `link` valid for 60 minutes (give it to the user: on a phone they open it and share the file), `nome_file`, `formato`, `documento`, size, `avvisi`. Creates only a temporary file. Limits: 20 exports an hour, 100 a day; one at a time: if busy, wait the seconds given and retry.",
+      "Returns a preview and a private `link` valid for 60 minutes (give it to the user: on a phone they open it and share the file), `nome_file`, `formato`, `documento`, size, `avvisi`. Creates only a temporary file. Limits: up to 10 new drawings a day per account, plus a daily limit for the whole service: then use the editor. One at a time: if busy, wait as told.",
     inputSchema: z.object({
       id: idScheda,
       documento: z.enum(["stage_plot", ...DOCUMENTI_SCHEDA]).optional().describe("stage_plot (default) | scaletta_fonico | convocazioni_orari | logistica | cartellina_a3"),
@@ -1352,6 +1356,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     annotations: { title: "Export a stage plot or a sheet", readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, async ({ id, documento, formato, scena, etichette, con_telefoni }) => {
     if (!UUID.test(id)) return errore("Invalid id: use an id from elenco_progetti (uuid format).");
+    segnali.editor = linkProgetto(id.toLowerCase());
     const doc = documento ?? "stage_plot";
     // combinazioni non valide: errore chiaro che dice cosa usare (nulla parte verso il Worker)
     if (doc === "stage_plot") {
@@ -1552,7 +1557,7 @@ export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
       status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(origin) },
     });
   }
-  const segnali = { rifiutata: false, troppe: false };
+  const segnali: Segnali = { rifiutata: false, troppe: false };
   const intestazioni = new Headers(req.headers);
   intestazioni.delete("authorization");   // la credenziale non passa all'SDK
   // l'interruttore serve solo a chi elenca gli strumenti o usa i due che toccano gli spazi: le altre chiamate non lo leggono (nessuna RPC in più)
@@ -1567,7 +1572,7 @@ export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
     return risposta(500, { code: -32603, message: "Internal error" }, {}, origin);
   }
   if (segnali.rifiutata) return accesso.tipo === "chiave" ? non401("Key invalid or revoked", origin, SFIDA_401_CHIAVE) : non401("Token invalid or expired", origin, SFIDA_401_TOKEN);
-  if (segnali.troppe) return risposta(429, { code: -32002, message: "Too many requests" }, { "Retry-After": "60" }, origin);
+  if (segnali.troppe) return risposta(429, { code: -32002, message: "Too many requests" + (segnali.editor ? ": wait a minute." + nellEditor(segnali.editor) : "") }, { "Retry-After": "60" }, origin);
   const h = new Headers(res.headers);
   for (const [k, v] of Object.entries(cors(origin))) h.set(k, v);
   h.set("Cache-Control", "no-store");

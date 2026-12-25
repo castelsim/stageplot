@@ -1,18 +1,18 @@
 {
  "chiave_spenti": {
-  "sha256": "532a576cf8109a64941f7347333dd6910c150d7eb2c2cc7448184bcd97785c2f",
-  "byte": 55870
+  "sha256": "56d740d14fd197e48d7bb5db4e45454e05ced7bdded4b18ffb0fccbc99b859ff",
+  "byte": 55923
  },
  "token_spenti": {
-  "sha256": "06bc2619b9915f8dd74d1c3e054d066ddcba314f96081d00d3809078a99fd7f0",
-  "byte": 55596
+  "sha256": "4664c5046b9a2e5b71c8b2de6be8ade5fefdafb318412b60a26f4c6b48bb61c7",
+  "byte": 55649
  },
  "chiave_accesi": {
-  "sha256": "f4981b62e2098abe849c0af242e393e77b0fde4739827842a23c4f64b8063946",
-  "byte": 59064
+  "sha256": "f3dd5a5ea87b126088cc9795d841f65c6ba226d0c085a464ac62a6132f23e046",
+  "byte": 59117
  },
  "token_accesi": {
-  "sha256": "acb66b5883cced2e41cc5c997ba2938ad85f8696c82c84241eea48cff40816c6",
-  "byte": 58772
+  "sha256": "c7892afc58abd8b1708ac430a5b7f424bbd1aa6c35b6ab8d6afe90429feecdf7",
+  "byte": 58825
  }
 }

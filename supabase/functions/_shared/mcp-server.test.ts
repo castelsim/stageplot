@@ -833,7 +833,7 @@ Deno.test("L2b: errori del Worker → messaggi gentili; troppe_richieste → 429
   // L2d: tetto giornaliero del servizio: messaggio chiaro, nessun 429 (non è il limite del singolo account), nessun segnale di chiave rifiutata
   const rl = await t({ ok: false, errore: "limite_servizio" });
   assertEquals(rl.status, 200);
-  assertEquals(JSON.parse((await leggi(rl)).result.content[0].text).errore, "Daily export limit of the service reached; try again tomorrow. In the stageplot.it editor the export always works.");
+  assertEquals(JSON.parse((await leggi(rl)).result.content[0].text).errore, "Daily export limit of the service reached; try again tomorrow. In the stageplot.it editor the export always works: https://stageplot.it/app/?p=5d0c0000-0000-4000-8000-000000000000");
   const altro = await leggi(await t({ ok: false, errore: "boh" }));
   assertStringIncludes(JSON.parse(altro.result.content[0].text).errore, "try again shortly");
 });
