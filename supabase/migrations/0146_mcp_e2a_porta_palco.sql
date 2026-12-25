@@ -1,6 +1,6 @@
--- 0145 — Fase E, lotto E2a: la PORTA DI SCRITTURA del palco (SPENTA). Progetto Opus «BLOCCO3_PROGETTO.md» § 3.2, § 6.2-6.3 e § 8 (decisioni di Simone, 25/12/2026).
+-- 0146 — Fase E, lotto E2a: la PORTA DI SCRITTURA del palco (SPENTA). Progetto Opus «BLOCCO3_PROGETTO.md» § 3.2, § 6.2-6.3 e § 8 (decisioni di Simone, 25/12/2026).
 -- Solo SQL e porte: nessuno strumento MCP nuovo (arrivano in E2b), nessuna interfaccia (E3). Nessun dato cambia: tutto parte spento.
--- NUMERO: 0145 (la 0143 è del lotto Q7 «cestina_progetto», la 0144 di Orchestre O-3).
+-- NUMERO: 0146 (la 0143 è del lotto Q7, la 0144 di Orchestre O-3, la 0145 di sic_6).
 --
 -- DECISIONI DI SIMONE (25/12/2026 ~11:50) chiuse in questa migrazione:
 --   1. permesso SEPARATO «Modifica il palco» (`palco`) per ogni chiave e per ogni app collegata, SPENTO di serie;
@@ -810,7 +810,7 @@ returns boolean language sql stable security definer set search_path = public, p
      and not exists (select 1 from public.stageplot_spazi where user_id = p_uid)
      -- cronologia del palco (0127)
      and not exists (select 1 from public.stageplot_palco_storico where user_id = p_uid)
-     -- E2a (0145): i conteggi di frequenza delle scritture del palco
+     -- E2a (0146): i conteggi di frequenza delle scritture del palco
      and not exists (select 1 from public.mcp_palco_uso where user_id = p_uid)
 $$;
 
@@ -860,7 +860,7 @@ begin
                                         from public.stageplot_scheda_storico s) r where r.rn > 200);
     get diagnostics ss = row_count;
   exception when others then ss := -1; end;
-  -- E2a (0145): i conteggi delle scritture del palco oltre i 2 giorni
+  -- E2a (0146): i conteggi delle scritture del palco oltre i 2 giorni
   begin
     delete from public.mcp_palco_uso u where u.minuto < now() - interval '2 days';
     get diagnostics pu = row_count;

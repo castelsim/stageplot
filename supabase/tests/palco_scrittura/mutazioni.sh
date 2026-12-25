@@ -1,5 +1,5 @@
 #!/bin/sh
-# Mutazioni del banco SQL della porta di scrittura del palco (E2a): ognuna rompe UNA regola nella 0145 e il banco deve diventare ROSSO.
+# Mutazioni del banco SQL della porta di scrittura del palco (E2a): ognuna rompe UNA regola nella 0146 e il banco deve diventare ROSSO.
 # Uso: sh supabase/tests/palco_scrittura/mutazioni.sh   (serve Docker; circa 10 secondi a mutazione)
 cd "$(dirname "$0")"
 REAL="$(cd ../../migrations && pwd)"

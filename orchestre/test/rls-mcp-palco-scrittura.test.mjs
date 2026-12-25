@@ -1,4 +1,4 @@
-/* Porta di scrittura del palco (E2a, migrazione 0145), provata sul Postgres locale (stack Supabase vero): ruoli veri (RLS, GRANT), cancello dei token OAuth, le due vie (chiave `spk_`, token).
+/* Porta di scrittura del palco (E2a, migrazione 0146), provata sul Postgres locale (stack Supabase vero): ruoli veri (RLS, GRANT), cancello dei token OAuth, le due vie (chiave `spk_`, token).
    Il banco SQL usa-e-getta (supabase/tests/palco_scrittura) prova la logica; qui si prova ciò che solo lo stack ha: chi può chiamare cosa, e che A e B non si vedono.
    Utenti @example.invalid, dati INVENTATI (repo pubblico). Gli interruttori `palco_scrittura` e `palco_storico` si accendono all'inizio e si rimettono com'erano alla fine. */
 import assert from "node:assert/strict";
@@ -47,7 +47,7 @@ async function acceso(si) {
   await psql(`insert into public.mcp_impostazioni (chiave, valore) values ('palco_scrittura', ${si ? 1 : 0}), ('palco_storico', 1), ('palco_scritture_minuto', ${si ? 1000 : 30}) on conflict (chiave) do update set valore = excluded.valore;`);
 }
 
-run("0145: porta chiusa di serie e dopo l'accensione le due vie leggono e scrivono; la lettura non porta i campi del documento", async () => {
+run("0146: porta chiusa di serie e dopo l'accensione le due vie leggono e scrivono; la lettura non porta i campi del documento", async () => {
   const A = await conTutto("base");
   const id = await progetto(A.a.uid);
   await acceso(false);
@@ -80,7 +80,7 @@ run("0145: porta chiusa di serie e dopo l'accensione le due vie leggono e scrivo
   } finally { await acceso(false); }
 });
 
-run("0145: A e B non si vedono, permesso spento = rifiuto, chiave revocata = rifiuto, token senza `palco` = rifiuto", async () => {
+run("0146: A e B non si vedono, permesso spento = rifiuto, chiave revocata = rifiuto, token senza `palco` = rifiuto", async () => {
   const A = await conTutto("acc-a"), B = await conTutto("acc-b"), S = await conTutto("acc-s", { palco: false });
   const idA = await progetto(A.a.uid);
   const idS = await progetto(S.a.uid);
@@ -114,7 +114,7 @@ run("0145: A e B non si vedono, permesso spento = rifiuto, chiave revocata = rif
   } finally { await acceso(false); }
 });
 
-run("0145: versione chiusa = versione nuova, la chiusa non cambia; ripristino «tutto» non tocca le chiuse", async () => {
+run("0146: versione chiusa = versione nuova, la chiusa non cambia; ripristino «tutto» non tocca le chiuse", async () => {
   const A = await conTutto("versioni");
   const id = await progetto(A.a.uid, [{ id: "V1", name: "Scena 1", state: scena({ status: "approvato", versione: 1 }) }, { id: "V2", name: "Scena 2", state: scena() }]);
   await acceso(true);
@@ -135,7 +135,7 @@ run("0145: versione chiusa = versione nuova, la chiusa non cambia; ripristino «
   } finally { await acceso(false); }
 });
 
-run("0145: mcp_palco_uso e le funzioni interne non sono raggiungibili dall'API; il cancello OAuth ha le tre voci", async () => {
+run("0146: mcp_palco_uso e le funzioni interne non sono raggiungibili dall'API; il cancello OAuth ha le tre voci", async () => {
   const A = await conTutto("grant");
   const r = await rest(env, A.a.tok, "mcp_palco_uso?select=*");
   assert.ok(!r.ok || (Array.isArray(r.d) && r.d.length === 0), "authenticated non legge mcp_palco_uso: " + JSON.stringify(r.d));

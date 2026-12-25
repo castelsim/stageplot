@@ -1,8 +1,8 @@
 # La porta di scrittura del palco, provata su un Postgres vero (E2a, 25/12/2026).
 #
-# La migrazione 0145 (permesso `palco`, `mcp_palco_leggi/scrivi/ripristina` e le gemelle, tetti, potatura per account) si applica su un Postgres 16 usa-e-getta
+# La migrazione 0146 (permesso `palco`, `mcp_palco_leggi/scrivi/ripristina` e le gemelle, tetti, potatura per account) si applica su un Postgres 16 usa-e-getta
 # con le migrazioni vere da cui dipende (0011, 0032, 0116, 0120, 0127) e si lanciano le prove di supabase/tests/palco_scrittura/tests.sql.
-# Le mutazioni (supabase/tests/palco_scrittura/mutazioni.sh) non girano qui: sono lo strumento di chi tocca la 0145.
+# Le mutazioni (supabase/tests/palco_scrittura/mutazioni.sh) non girano qui: sono lo strumento di chi tocca la 0146.
 
 name: Porta di scrittura del palco (SQL)
 
@@ -27,5 +27,5 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Prove SQL della porta di scrittura del palco (migrazione 0145)
+      - name: Prove SQL della porta di scrittura del palco (migrazione 0146)
         run: sh supabase/tests/palco_scrittura/banco.sh
