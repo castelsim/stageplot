@@ -49,7 +49,7 @@ right-sized per la realtà del progetto, non un framework enterprise. Leggilo pr
    provato **con mutazioni**: base verde, si rompe il codice apposta, il test deve diventare rosso,
    si rimette e la base torna verde. Un test che resta verde sul codice rotto non protegge niente.
 4. Le suite: `node build.mjs --check` · `node test/engines.test.mjs` · `node --test orchestre/test/*.test.mjs`
-   · `deno test --lock=deno.lock --frozen supabase/functions/_shared/*.test.ts`.
+   · `deno test --lock=deno.lock --frozen --allow-read=supabase supabase/functions/_shared/*.test.ts`.
    · **`node test/collaudo.test.mjs`** (dal 27/09): apre 30 progetti veri anonimizzati e confronta, scena per
    scena, canali, monitor, RF, avvisi e totali con l'atteso, più il giro salva-riapri. I progetti NON sono nel
    repo (pubblico): stanno nella cartella privata `collaudo/` accanto al repo; senza di essa il test dice

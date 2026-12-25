@@ -1,0 +1,28 @@
+# I posti del ruolo (trigger orc_roles_sync_slots) provati su un Postgres vero (O-3, 25/12/2026).
+# La funzione della 0044 si ridefinisce con la migrazione `orc_posti_numeri_stabili` e si lanciano le prove di supabase/tests/orc_posti/tests.sql:
+# i numeri dei posti occupati non cambiano mai, i posti aperti mantengono l'id, i buchi si riempiono, la riduzione sotto un posto occupato è rifiutata.
+name: Posti del ruolo (SQL)
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**", "supabase/tests/orc_posti/**", ".github/workflows/orc-posti-sql.yml"]
+  pull_request:
+    paths: ["supabase/migrations/**", "supabase/tests/orc_posti/**", ".github/workflows/orc-posti-sql.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orc-posti-sql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  orc-posti-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Prove SQL dei posti del ruolo
+        run: sh supabase/tests/orc_posti/banco.sh

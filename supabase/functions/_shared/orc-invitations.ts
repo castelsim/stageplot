@@ -243,6 +243,10 @@ export async function hashToken(token: string): Promise<string> {
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** Eventi che il MUSICISTA scrive rispondendo dal link (non «viewed», che è la semplice apertura): il limite di 20 al minuto di orc-respond
+ *  li conta tutti, non solo «responded» (O-3, difetto #11: le riconferme e le rinunce dopo un cambio non erano limitate). Un test li confronta con le migrazioni. */
+export const EVENTI_RISPOSTA_MUSICISTA = ["responded", "reconfirmed", "withdrew_after_change", "reserve_offered"] as const;
+
 /** i token di orc_invite: 24 byte in esadecimale, cioè 48 caratteri [0-9a-f] */
 export function isPlausibleToken(token: unknown): token is string {
   return typeof token === "string" && /^[0-9a-f]{48}$/.test(token);

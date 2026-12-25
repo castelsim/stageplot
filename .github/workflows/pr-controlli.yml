@@ -55,7 +55,7 @@ jobs:
       - name: Test piccoli (pagine dei professionisti, menu della home, slider dei pareri)
         run: node --test test/professionisti.test.mjs test/professionisti-dati.test.mjs test/menu-home.test.mjs test/slider-pareri.test.mjs
       - name: Test funzioni condivise Supabase
-        run: deno test --lock=deno.lock --frozen supabase/functions/_shared/*.test.ts
+        run: deno test --lock=deno.lock --frozen --allow-read=supabase supabase/functions/_shared/*.test.ts
       - name: Type-check Edge Functions
         run: >-
           deno check --lock=deno.lock --frozen

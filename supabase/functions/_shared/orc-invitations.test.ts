@@ -1,5 +1,5 @@
 import { assertEquals, assertMatch, assertStringIncludes } from "jsr:@std/assert@1";
-import { areaUrl, buildInviteEmail, buildReconfirmEmail, buildStatusEmail, changeLines, fmtDate, hashToken, idempotencyKey, isPlausibleToken, isReservedAddress, parseAnswer, responseUrl } from "./orc-invitations.ts";
+import { EVENTI_RISPOSTA_MUSICISTA, areaUrl, buildInviteEmail, buildReconfirmEmail, buildStatusEmail, changeLines, fmtDate, hashToken, idempotencyKey, isPlausibleToken, isReservedAddress, parseAnswer, responseUrl } from "./orc-invitations.ts";
 
 const inv = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -144,4 +144,24 @@ Deno.test("buildReconfirmEmail: senza il dettaglio (RPC non risposta) l'email pa
   const m = buildReconfirmEmail({ ...inv, notification_kind: "reconfirm", changes: null }, "d".repeat(48));
   assertStringIncludes(m.text, "qualcosa è cambiato");
   assertEquals(m.text.includes("Cosa è cambiato"), false);
+});
+
+Deno.test("il limite di orc-respond conta ogni scrittura del musicista, tranne l'apertura del link", async () => {
+  /* NB: la scansione riconosce solo la forma `values (x, 'evento', 'musician'` (evento e attore letterali, in questo ordine): una migrazione che scrive l'evento in altro modo non verrebbe vista */
+  /* ogni evento con actor 'musician' scritto dalle migrazioni (tranne «viewed») deve stare nell'elenco; e viceversa */
+  const dir = new URL("../../migrations/", import.meta.url);
+  const trovati = new Set<string>();
+  for await (const f of Deno.readDir(dir)) {
+    if (!f.name.endsWith(".sql")) continue;
+    const sql = await Deno.readTextFile(new URL(f.name, dir));
+    for (const m of sql.matchAll(/insert into public\.orc_invitation_events[^;]*?values\s*\([^,]+,\s*'([a-z_]+)',\s*'musician'/g)) trovati.add(m[1]);
+  }
+  trovati.delete("viewed");
+  assertEquals([...trovati].sort(), [...EVENTI_RISPOSTA_MUSICISTA].sort());
+});
+
+Deno.test("orc-respond usa davvero l'elenco completo per il limite (non solo «responded»)", async () => {
+  const src = await Deno.readTextFile(new URL("../orc-respond/index.ts", import.meta.url));
+  assertStringIncludes(src, '.in("event", [...EVENTI_RISPOSTA_MUSICISTA])');
+  assertEquals(src.includes('.eq("event", "responded")'), false);
 });

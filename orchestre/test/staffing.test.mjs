@@ -64,3 +64,14 @@ test("roleForItem: dalla postazione dell'editor al ruolo e al posto da cercare",
   assert.equal(roleForItem(sec, "B").target.id, "s4", "tutti coperti: il primo");
   assert.equal(roleForItem(sec, "zzz"), null); assert.equal(roleForItem(sec, ""), null); assert.equal(roleForItem(null, "A"), null);
 });
+
+test("groupStaffing non mostra né conta i posti annullati oltre il numero del ruolo (0144), ma tiene quelli annullati dentro", () => {
+  const base = { role_id: "r1", section_id: "s1", section_name: "Archi", section_sort: 1, role_name: "Violini", instrument_code: "violino", instrument_name: "Violino", part: "tutti", role_sort: 1 };
+  const g = groupStaffing([
+    { ...base, seats: 2, slot_id: "a", seat_no: 1, slot_status: "open" },
+    { ...base, seats: 2, slot_id: "b", seat_no: 2, slot_status: "cancelled" },
+    { ...base, seats: 2, slot_id: "c", seat_no: 3, slot_status: "cancelled" },
+  ]);
+  assert.deepEqual(g[0].roles[0].slots.map((x) => x.seat_no), [1, 2]);
+  assert.equal(staffingCounts(g).seats, 2);
+});
