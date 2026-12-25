@@ -1,4 +1,4 @@
--- 0130 (numero PROVVISORIO: il definitivo lo dà la regia all'ordine di merge) — Spazio contato OVUNQUE (audit 25/12/2026, lotto sic_11).
+-- 0133 (numero definitivo, dato dalla regia all'ordine di merge) — Spazio contato OVUNQUE (audit 25/12/2026, lotto sic_11).
 --
 -- PERCHÉ: il tetto dei 300 MB (0124) pesa solo `stageplot_projects`; il disco si riempie anche da altre porte, e un disco pieno mette il database in sola lettura per TUTTI.
 --  1. tabelle libere (rubrica, richieste ai tecnici, profili musicista, tabelle `orc_*`): testo e jsonb senza limite  → tetto di BYTE per riga + 5000 contatti per account;

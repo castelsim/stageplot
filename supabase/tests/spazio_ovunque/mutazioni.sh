@@ -1,5 +1,5 @@
 #!/bin/sh
-# Mutazioni di sic_11 (0130): ogni controllo, tolto, deve far diventare ROSSO il banco. Uso: CONTENITORE=<container con tutte le migrazioni> sh mutazioni.sh
+# Mutazioni di sic_11 (0133): ogni controllo, tolto, deve far diventare ROSSO il banco. Uso: CONTENITORE=<container con tutte le migrazioni> sh mutazioni.sh
 cd "$(dirname "$0")"
 C="${CONTENITORE:?serve CONTENITORE}"; U="${UTENTE:-supabase_admin}"
 run() { { echo "begin;"; echo "$1"; sed '1,/^begin;$/d' tests.sql; } | docker exec -i "$C" psql -U "$U" -d postgres -v ON_ERROR_STOP=1 -q -At 2>&1 | tail -2; }

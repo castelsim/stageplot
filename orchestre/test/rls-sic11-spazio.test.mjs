@@ -1,4 +1,4 @@
-/* sic_11 «spazio contato ovunque» (migrazione 0130): rubrica, segnalazioni, cronologia del palco, Cestino, storico della scheda, bucket orc-files.
+/* sic_11 «spazio contato ovunque» (migrazione 0133): rubrica, segnalazioni, cronologia del palco, Cestino, storico della scheda, bucket orc-files.
    Le prove stanno in supabase/tests/spazio_ovunque/tests.sql (una transazione con rollback, dati inventati); qui si lanciano sul Supabase locale. */
 import test from "node:test";
 import assert from "node:assert/strict";

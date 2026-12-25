@@ -1,4 +1,4 @@
--- Prove di sic_11 «spazio contato ovunque» (migrazione 0130). Una transazione, poi rollback: non lascia nulla. Dati INVENTATI.
+-- Prove di sic_11 «spazio contato ovunque» (migrazione 0133). Una transazione, poi rollback: non lascia nulla. Dati INVENTATI.
 -- Ogni caso «rifiutato» è uno che PRIMA della migrazione passava.
 begin;
 create function pg_temp.rifiuta(q text, atteso text default '54000') returns text language plpgsql as $$
