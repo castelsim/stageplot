@@ -117,8 +117,14 @@ test("le miniature del PDF d'esempio in home hanno la versione WebP leggera, col
   for (const n of figure) {
     const webp = "img/" + n + "-640.webp";
     assert.ok(existsSync(join(root, webp)), webp + " esiste");
-    const re = new RegExp('<picture><source type="image/webp" srcset="/' + webp.replace(/\./g, "\\.") + ' 640w" sizes="[^"]+"><img src="/img/' + n + '\\.jpg"');
-    assert.match(h, re, n + ": <picture> con WebP prima del JPG");
+    /* 25/12/2026: più varianti (360/480/640) e «sizes» uguale alla larghezza vera della miniatura (174-260 px):
+       prima il computer a densità 1 scaricava la 640 per una figura da 260 px. */
+    const re = new RegExp('<picture><source type="image/webp" srcset="(/img/' + n + '-360\\.webp 360w, /img/' + n + '-480\\.webp 480w, /' + webp.replace(/\./g, "\\.") + ' 640w)" sizes="([^"]+)"><img src="/img/' + n + '\\.jpg"');
+    const m = h.match(re);
+    assert.ok(m, n + ": <picture> con le WebP 360/480/640 prima del JPG");
+    for (const f of m[1].split(", ").map((x) => x.split(" ")[0].slice(1))) assert.ok(existsSync(join(root, f)), f + " (citata nello srcset) esiste");
+    const ultima = +(m[2].match(/(\d+)px$/) || [])[1];
+    assert.ok(ultima > 0 && ultima <= 280, n + ": sizes sul computer = larghezza della miniatura, non più grande (" + m[2] + ")");
     assert.ok(statSync(join(root, webp)).size * 2 < statSync(join(root, "img/" + n + ".jpg")).size, n + ": la WebP pesa meno della metà");
   }
   assert.match(h, /\.pagine picture\{display:block\}/, "il <picture> non cambia l'impaginazione delle miniature");

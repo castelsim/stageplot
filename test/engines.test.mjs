@@ -35779,7 +35779,13 @@ t("SEO/prestazioni: la hero della home ha varianti WebP leggere con ripiego JPEG
   const w800 = statSync(join(root, "img/esemplare-tributo-apertura-800.webp")).size;
   const w1600 = statSync(join(root, "img/esemplare-tributo-apertura.webp")).size;
   ok(w800 < jpg / 3 && w1600 < jpg * 0.7, "le varianti WebP pesano molto meno del JPEG (" + w800 + " / " + w1600 + " contro " + jpg + ")");
-  ok(/<picture><source type="image\/webp" srcset="\/img\/esemplare-tributo-apertura-800\.webp 800w, \/img\/esemplare-tributo-apertura\.webp 1600w"[^>]*><img src="\/img\/esemplare-tributo-apertura\.jpg" width="1600" height="1734" fetchpriority="high"/.test(home), "picture con ripiego JPEG, dimensioni e priorità invariate");
+  ok(/<picture><source type="image\/webp" srcset="\/img\/esemplare-tributo-apertura-480\.webp 480w, \/img\/esemplare-tributo-apertura-800\.webp 800w, \/img\/esemplare-tributo-apertura-1000\.webp 1000w, \/img\/esemplare-tributo-apertura\.webp 1600w"[^>]*><img src="\/img\/esemplare-tributo-apertura\.jpg" width="1600" height="1734" fetchpriority="high"/.test(home), "picture con ripiego JPEG, dimensioni e priorità invariate");
+  /* 25/12/2026: sul computer l'apertura è a due colonne e il foglio è largo 463 px; con «sizes» a 720px un Retina
+     scaricava la 1600 (268 KB) invece della 1000. Ogni file dello srcset deve esistere. */
+  const apSrc = (home.match(/srcset="([^"]*esemplare-tributo-apertura[^"]*)" sizes="([^"]+)"/) || []);
+  ok(apSrc[1] && apSrc[1].split(", ").every((x) => existsSync(join(root, x.split(" ")[0].slice(1)))), "ogni variante dell'apertura citata nello srcset esiste");
+  const apUltima = +((apSrc[2] || "").match(/(\d+)px$/) || [])[1];
+  ok(apUltima > 0 && apUltima <= 500, "sizes dell'apertura sul computer = larghezza della colonna, non 720px (" + apSrc[2] + ")");
   const sh = readFileSync(join(root, "scripts/indexnow.sh"), "utf8");
   const key = (sh.match(/^KEY=([0-9a-f]{32})$/m) || [])[1];
   ok(key && readFileSync(join(root, key + ".txt"), "utf8") === key, "il file chiave in radice contiene la chiave dello script");
