@@ -176,41 +176,92 @@ export function layoutStringsKB(counts: Record<string, number>, out: Out[]): num
 // ── orchestra: copia di `buildOrchestraOut` ───────────────────────────────────────────────────────────────────────────
 const nomeBase = (tipo: string, fallback: string) => { const t = tipoApp(tipo); return t.auto ? (t.base ?? "") : (t.def || fallback); };
 const nomeSpot = (tipo: string, fallback: string) => { const t = tipoApp(tipo); return t.auto ? (t.base ?? "") : fallback; };
-export function buildOrchestraOut(counts: Record<string, number>): Out[] {
+// ── fiati a gradoni: copia di `fiatiGradoni` dell'app (index.template.html). Stesse costanti, stesso ordine di calcolo: il test «gold» confronta le posizioni ──
+const FIATI_SP = 130, FIATI_SP_MAX = 220, FIATI_GAP = 95, FIATI_FILA_MAX = 1700, FIATI_PAD = 4;
+type PostoFiato = { g: Sezione; num: number; n: number };
+function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: boolean, out: Out[]): { righe: number; bordoFondo: number } {
+  const LEG = ["fl", "ob", "cl", "fg"], MIR: Record<string, number> = { fl: 1, cl: 1, tr: 1, cor: 1 };
+  const sec = (id: string) => ORCH_DEF.find((x) => x.id === id)!;
+  const posti = (id: string, da: number, a: number): PostoFiato[] => { const n = counts[id] || 0, g = sec(id), r: PostoFiato[] = []; for (let k = da; k <= Math.min(a, n); k++) r.push({ g, num: k, n }); if (MIR[id]) r.reverse(); return r; };
+  const nCor = counts.cor || 0; let nLeg = 0; for (const id of LEG) nLeg += counts[id] || 0;
+  let davanti: PostoFiato[] = [], dietro: PostoFiato[] = [];
+  if (nLeg > 0) davanti = davanti.concat(posti("cor", 1, 2)); else dietro = dietro.concat(posti("cor", 1, nCor));
+  for (const id of LEG) davanti = davanti.concat(posti(id, 1, counts[id] || 0));
+  if (nLeg > 0 && nCor > 2) dietro = dietro.concat(posti("cor", 3, nCor));
+  for (const id of ["tr", "tbn", "tba"]) dietro = dietro.concat(posti(id, 1, counts[id] || 0));
+  const span = (list: PostoFiato[], sp?: number) => { let cur = 0; list.forEach((p, i) => { if (i) cur += (sp || FIATI_SP) + (p.g.id !== list[i - 1].g.id ? FIATI_GAP : 0); }); return cur; };
+  const dividi = (list: PostoFiato[]): PostoFiato[][] => {
+    if (!list.length) return [];
+    let R = 1;
+    while (R < list.length) {
+      const per = Math.ceil(list.length / R); let ok = true;
+      for (let i = 0; i < list.length; i += per) { if (span(list.slice(i, i + per)) > FIATI_FILA_MAX) { ok = false; break; } }
+      if (ok) break; R++;
+    }
+    const per2 = Math.ceil(list.length / R), r: PostoFiato[][] = []; for (let j = 0; j < list.length; j += per2) r.push(list.slice(j, j + per2)); return r;
+  };
+  const kDavanti = dividi(davanti).length, file = dividi(davanti).concat(dividi(dietro)), T = file.length;
+  if (!T) return { righe: 0, bordoFondo: -windBase };
+  const rotTo = (x: number, y: number) => Math.atan2(x, -y) * 180 / Math.PI, r5 = (g: number) => Math.round(g / 5) * 5;
+  const hRiga = (k: number) => (T === 1 ? 40 : Math.round((40 + 20 * k / (T - 1)) / 5) * 5);
+  type Riga = { res: { p: PostoFiato; x: number; rot: number; type: string }[]; hd: number; mn: number; mx: number; yc: number; sp: number; list: PostoFiato[] };
+  const posRiga = (list: PostoFiato[], y: number, sp: number, x0?: number) => {
+    const tot = span(list, sp), res: Riga["res"] = []; let cur = 0, hd = 60, mn = 1e9, mx = -1e9; const sx = x0 == null ? -tot / 2 : x0;
+    list.forEach((p, i) => {
+      if (i) cur += sp + (p.g.id !== list[i - 1].g.id ? FIATI_GAP : 0);
+      const x = Math.round(sx + cur), yy = Math.round(y), rot = r5(rotTo(x, yy)), t = tipoApp(p.g.type), a = rot * Math.PI / 180;
+      const ey = (t.w * Math.abs(Math.sin(a)) + t.d * Math.abs(Math.cos(a))) / 2, ex = (t.w * Math.abs(Math.cos(a)) + t.d * Math.abs(Math.sin(a))) / 2;
+      hd = Math.max(hd, ey + FIATI_PAD); mn = Math.min(mn, x - ex - FIATI_PAD); mx = Math.max(mx, x + ex + FIATI_PAD); res.push({ p, x, rot, type: p.g.type });
+    });
+    return { res, hd, mn, mx };
+  };
+  const riga = (list: PostoFiato[], k: number, bordoPrec: number, x0?: number, spMin?: number): Riga => {
+    let rr = posRiga(list, 0, FIATI_SP, x0), yy = 0, sp: number;
+    for (sp = spMin || FIATI_SP; sp <= FIATI_SP_MAX; sp += 5) {
+      yy = k === 0 ? -windBase : bordoPrec - 60; rr = posRiga(list, yy, sp, x0);
+      for (let it = 0; it < 4 && k > 0; it++) { yy = bordoPrec - rr.hd; rr = posRiga(list, yy, sp, x0); }
+      const pos = rr.res.map((s) => ({ type: s.type, x: s.x, y: Math.round(yy), rot: s.rot }));
+      if (strContaClash(pos, -2) === 0) break;
+    }
+    return { ...rr, yc: Math.round(yy), sp, list };
+  };
+  const disegna = (sx0: Record<number, { x0: number; sp: number }> | null) => {
+    let bordo = -windBase; const ris: Riga[] = [];
+    file.forEach((list, k) => { const al = sx0 && sx0[k]; const rr = riga(list, k, bordo, al?.x0, al?.sp); ris.push(rr); bordo = rr.yc - Math.ceil(rr.hd); });
+    return { ris, bordo };
+  };
+  let D = disegna(null);
+  if (nLeg > 0 && nCor > 2 && kDavanti > 0 && kDavanti < T) { // «Corno 1 davanti al 3, 2 davanti al 4»: le due file dei corni partono dallo stesso bordo sinistro
+    const f = D.ris[0], b = D.ris[kDavanti], x0 = Math.min(-span(f.list, f.sp) / 2, -span(b.list, b.sp) / 2);
+    D = disegna({ 0: { x0, sp: f.sp }, [kDavanti]: { x0, sp: b.sp } });
+  }
+  D.ris.forEach((rr, k) => {
+    const yc = rr.yc;
+    if (!aTerra) out.push({ type: "pedana", x: Math.round((rr.mn + rr.mx) / 2), y: yc, w: Math.ceil((rr.mx - rr.mn) / 10) * 10 + 10, d: Math.ceil(2 * rr.hd), h: hRiga(k), label: "" });
+    for (const s of rr.res) {
+      const p = s.p;
+      out.push({ type: p.g.type, x: s.x, y: yc, rot: s.rot, label: nomeBase(p.g.type, p.g.nome) + (p.n > 1 ? " " + p.num : ""), _sez: p.g.id, _primo: p.num === 1 });
+    }
+  });
+  return { righe: T, bordoFondo: D.bordo };
+}
+export function buildOrchestraOut(counts: Record<string, number>, opts: { fiatiATerra?: boolean } = {}): Out[] {
   const out: Out[] = [];
   const rad = (g: number) => g * Math.PI / 180;
   const rotTo = (x: number, y: number) => Math.atan2(x, -y) * 180 / Math.PI; // postazione rivolta al podio
   const stringOuter = layoutStringsKB(counts, out);
   for (const o of out) { o._sez = o.type === "vlnpost" ? (o.vsec === 2 ? "v2" : "v1") : o.type === "violapost" ? "vle" : o.type === "violoncello" ? "vc" : "cb"; }
-  // legni e ottoni: file diritte dietro gli archi, gruppi affiancati
-  const DR = 175, windBase = stringOuter + 40, rows: Record<number, Sezione[]> = {};
-  let maxWindRow = -1;
-  for (const sec of ORCH_DEF) {
-    const n = counts[sec.id] || 0;
-    if (n && sec.row != null) { (rows[sec.row] = rows[sec.row] || []).push(sec); maxWindRow = Math.max(maxWindRow, sec.row); }
-  }
-  for (const k of Object.keys(rows)) {
-    const ri = +k, groups = rows[ri].sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0));
-    const sp = 130, gap = 95, seats: { g: Sezione; i: number; n: number; x: number }[] = [];
-    let cur = 0;
-    for (const g of groups) {
-      const n = counts[g.id];
-      for (let i = 0; i < n; i++) { seats.push({ g, i, n, x: cur }); cur += sp; }
-      cur += gap;
-    }
-    const tot = cur - sp - gap, y = -(windBase + DR * ri);
-    for (const s of seats) {
-      const x = s.x - tot / 2;
-      out.push({ type: s.g.type, x, y, rot: rotTo(x, y), label: nomeBase(s.g.type, s.g.nome) + (s.n > 1 ? " " + (s.i + 1) : ""), _sez: s.g.id, _primo: s.i === 0 });
-    }
-  }
+  // legni e ottoni su pedane a GRADONI (decisione di Simone 25/12/2026): copia di `fiatiGradoni` dell'app
+  const windBase = stringOuter + 40;
+  const FG = fiatiGradoni(counts, windBase, opts.fiatiATerra === true, out);
+  const backEdge = FG.bordoFondo;
   // percussioni: linea in fondo, centrata
   const backs = ORCH_DEF.filter((s) => s.back != null && (counts[s.id] || 0) > 0).sort((a, b) => (a.back ?? 0) - (b.back ?? 0));
   if (backs.length) {
     let maxD = 0, totW = 0;
     for (const b of backs) { maxD = Math.max(maxD, tipoApp(b.type).d); totW += tipoApp(b.type).w; }
     totW += 70 * (backs.length - 1);
-    const backY = -(windBase + DR * (maxWindRow + 1) + 25 + maxD / 2);
+    const backY = (FG.righe ? backEdge : -windBase) - 25 - maxD / 2;
     let cx = -totW / 2;
     out.push({ type: "pedana", x: 0, y: backY, w: Math.max(500, totW + 150), d: maxD + 90, h: 20, label: "" }); // riser percussioni
     for (const b of backs) {
@@ -434,7 +485,7 @@ export function componiFormazione(rich: RichiestaCompositore): EsitoCompositore 
     });
   }
   const conPedane = pedane !== "nessuna";
-  if (pedane === null && tipo === "orchestra" && (counts.tim || counts.gc || counts.pia || counts.rul || counts.cmp || counts.tam)) assunzioni.push({ id: "pedane", testo: "One low riser (20 cm) under the percussion line, as in the app's orchestra layout; no other risers." });
+  if (pedane === null && tipo === "orchestra" && (counts.tim || counts.gc || counts.pia || counts.rul || counts.cmp || counts.tam)) assunzioni.push({ id: "pedane", testo: "One low riser (20 cm) under the percussion line, as in the app's orchestra layout." });
 
   // ── composizione nel riferimento del direttore ──
   let out: Out[];
@@ -443,7 +494,7 @@ export function componiFormazione(rich: RichiestaCompositore): EsitoCompositore 
     if (!direttore) out = out.filter((o) => o.type !== "podio");
 
   } else {
-    out = buildOrchestraOut(counts);
+    out = buildOrchestraOut(counts, { fiatiATerra: !conPedane });
     if (direttore) {
       const podio = out.find((o) => o.type === "podio");
       if (podio) podio.label = "Direttore";
@@ -550,8 +601,10 @@ export function componiFormazione(rich: RichiestaCompositore): EsitoCompositore 
   if (haArchi && elementi.some((e) => e.doppia) && mic === "uno_per_esecutore") avvisi.push("Double stands carry ONE label per stand (for example \"Violino I 1-2\"); the approved rule wants one label per player when each player has a microphone, but the second label is not supported yet: rename the channels by hand.");
   if (tipo === "orchestra" && direttore) domande.push({ id: "microfoni_direttore", bloccante: false, domanda: "Is the concert amplified (then the conductor needs a speech microphone and there must be a talkback microphone for the service)?", consiglio: "Rule audio.direttore-servizi.microfono-sempre: both are always planned in amplified concerts, drawn on the stage plot; not placed here. Not needed for an acoustic concert.", opzioni: ["amplificato", "acustico"] });
   if (tipo === "orchestra" && SEZIONI_ID.some((x) => !(SEZIONI_ARCHI as readonly string[]).includes(x) && ["fl", "ob", "cl", "fg", "cor", "tr", "tbn", "tba"].includes(x) && (counts[x] || 0) > 0)) {
-    assunzioni.push({ id: "fiati_a_terra", testo: "Winds and brass are placed in rows on the floor behind the strings, as the app's orchestra layout does. The approved rules (musicisti.fiati.riser-gradoni, schema-con-pedane) prefer tiered risers, 40-60 cm, brass in one row on the highest, horns 3-4 on the left; this is a known difference from the app's builder, not applied." });
-    domande.push({ id: "pedane_fiati", bloccante: false, domanda: "Do winds and brass stand on risers (tiers)?", consiglio: "Ask the user or the venue. If yes, add the risers with crea_progetto elements of type pedana (h 40-60 cm) and move the rows; the strings then stay on the floor (musicisti.archi.a-terra).", opzioni: ["si", "no"] });
+    assunzioni.push(conPedane
+      ? { id: "fiati_su_pedane", testo: "Winds and brass stand on tiered risers (rules musicisti.fiati.riser-gradoni and schema-con-pedane): winds on the front riser with horns 1-2 on the left, brass in one row on the highest and rearmost riser with horns 3-4 on the left, 40-60 cm high, one riser per row; a row wider than 17 m wraps onto another riser. The risers are drawn as pedana elements; the strings stay on the floor." }
+      : { id: "fiati_a_terra", testo: "Winds and brass are placed on the floor in the same rows (no risers), because risposte.pedane is nessuna: the venue has no risers." });
+    if (conPedane) domande.push({ id: "pedane_fiati", bloccante: false, domanda: "Does the venue have risers for the winds and brass (tiers of 40-60 cm)?", consiglio: "Ask the user or the venue. If the stage has no risers, call again with risposte.pedane = nessuna: the winds and brass then stand on the floor in the same rows.", opzioni: ["si", "no"] });
   }
   const provvisoria = domande.some((d) => d.bloccante);
   for (const a of c.avvisi) avvisi.push(a);

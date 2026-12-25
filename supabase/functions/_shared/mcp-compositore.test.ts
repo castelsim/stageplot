@@ -1,3 +1,4 @@
+import { controlla } from "./mcp-controlli.ts";
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import { type Deps, gestisciMcp } from "./mcp-server.ts";
 import { componiFormazione, PRESET_ID, strContaClash } from "./mcp-compositore.ts";
@@ -126,7 +127,13 @@ Deno.test("L4d2 mixer per postazione: archi uno per leggio, legni uno per sezion
   assertEquals(mix.filter((m) => /Arpa/.test(m)).length, 1);
   assertEquals(mix.filter((m) => /Direttore/.test(m)).length, 1);
   assertEquals(e.controllo.errori, 0);
-  assertEquals(e.controllo.note, 0, "ogni mixer è vicino alla sua postazione");
+  {   // l'unica nota ammessa è C17 (pedane alte: scale e parapetto da vedere con chi monta il palco); «mixer lontano dalla postazione» e ogni altra nota no
+    const doc = costruisciDocumento({ titolo: "x", palco: e.palco_usato, elementi: e.elementi });
+    assert(doc.ok);
+    const st = doc.ok ? (doc.documento.variants[0].state as { stage: { w: number; d: number }; items: Record<string, unknown>[] }) : null;
+    const note = controlla({ palco: { w: st!.stage.w, d: st!.stage.d }, items: st!.items, modo: "nuovo" }).note.map((n) => n.id);
+    assertEquals(note.filter((id) => id !== "C17"), [], "ogni mixer è vicino alla sua postazione, nessun'altra nota");
+  }
   const nessuno = componiFormazione({ tipo: "orchestra", palco: { w: 3000, d: 3000 }, preset: "ridotta", risposte: { ascolti: "nessuno" } });
   assert(nessuno.ok && !nessuno.elementi.some((x) => x.tipo === "hearback") && !nessuno.domande.some((d) => d.id === "ascolti"));
 });
@@ -161,7 +168,10 @@ Deno.test("L4d2 regole approvate non applicate: dette come domande, assunzioni o
   assert(e.ok);
   const ids = e.domande.map((d) => d.id);
   for (const id of ["leggii_doppi", "microfoni_direttore", "pedane_fiati"]) assert(ids.includes(id) && e.domande.find((d) => d.id === id)!.bloccante === false, id);
-  assert(e.assunzioni.some((a) => a.id === "fiati_a_terra" && /riser-gradoni/.test(a.testo)));
+  assert(e.assunzioni.some((a) => a.id === "fiati_su_pedane" && /riser-gradoni/.test(a.testo)));
+  assert(e.elementi.some((el) => el.tipo === "pedana" && Number(el.h ?? 0) >= 40), "le pedane dei fiati ci sono davvero");
+  const terra = componiFormazione({ tipo: "orchestra", palco: { w: 3000, d: 3000 }, preset: "ridotta", ...COMPLETA, risposte: { ...COMPLETA.risposte, pedane: "nessuna" } });
+  assert(terra.ok && !terra.elementi.some((el) => el.tipo === "pedana") && terra.assunzioni.some((a) => a.id === "fiati_a_terra") && !terra.domande.some((d) => d.id === "pedane_fiati"), "pedane = nessuna: fiati a terra, senza domanda");
   assert(e.assunzioni.some((a) => a.id === "leggii_doppi"));
   assert(!e.avvisi.some((a) => /one label per player/.test(a)), "con DPA per leggio una sola etichetta è giusta");
   const u = componiFormazione({ tipo: "archi", palco: { w: 3000, d: 3000 }, organico: archi(4, 4, 2, 2, 0), risposte: { microfoni: "uno_per_esecutore", ascolti: "nessuno" } });
@@ -208,4 +218,20 @@ Deno.test("L4d2 mcp-documento: ownMic, vsec e h si leggono, si controllano e fin
   }
   const av = costruisciDocumento({ titolo: "x", palco: { w: 1000, d: 800 }, elementi: [{ tipo: "cantante", x: 500, y: 500, h: 10, vsec: 1 }] });
   assert(av.ok && av.avvisi.length === 2, "h e vsec su tipi che non li hanno: ignorati con avviso");
+});
+
+Deno.test("Fiati a gradoni (25/12/2026): orchestra grande = pedane da 40 a 60 che salgono verso il fondo, nessun musicista a cavallo di un bordo (C04), nessuna fila oltre 17 m", () => {
+  const e = componiFormazione({ tipo: "orchestra", palco: { w: 3000, d: 3000 }, organico: { archi: { v1: 12, v2: 12, vle: 6, vc: 6, cb: 4 }, legni: { fl: 4, ob: 4, cl: 4, fg: 4 }, ottoni: { cor: 8, tr: 5, tbn: 4, tba: 1 } }, ...COMPLETA });
+  assert(e.ok, JSON.stringify(!e.ok && e.dettagli));
+  const ped = e.elementi.filter((el) => el.tipo === "pedana" && Number(el.h) >= 40).sort((a, b) => Number(b.y) - Number(a.y));
+  assert(ped.length >= 3, "più file, più pedane: " + ped.length);
+  const hs = ped.map((p) => Number(p.h));
+  assert(hs.every((h, i) => h >= 40 && h <= 60 && (i === 0 || h >= hs[i - 1])), "40-60 e crescenti verso il fondo: " + hs);
+  assert(ped.every((p) => Number(p.w) <= 2000), "nessuna pedana oltre 20 m: " + ped.map((p) => p.w));
+  const doc = costruisciDocumento({ titolo: "x", palco: e.palco_usato, elementi: e.elementi });
+  assert(doc.ok);
+  const st = doc.ok ? (doc.documento.variants[0].state as { stage: { w: number; d: number }; items: Record<string, unknown>[] }) : null;
+  const r = controlla({ palco: { w: st!.stage.w, d: st!.stage.d }, items: st!.items, modo: "nuovo" });
+  assertEquals([...r.errori, ...r.avvisi].filter((t) => t.id === "C04").length, 0, "C04: nessun musicista a cavallo di un bordo");
+  assertEquals(r.errori.length, 0);
 });

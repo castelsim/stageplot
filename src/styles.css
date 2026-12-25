@@ -5406,7 +5406,10 @@ input[type="checkbox"].cloudSelCb::after,.cloudSelBlocc input[type="checkbox"]::
 #bandSetup .bs-leggii[hidden]{display:none}
 #bandSetup .bs-leggii span{flex:1}
 #bandSetup .bs-leggii label{display:inline-flex;align-items:center;gap:6px;min-height:36px}
-#orgImpModal .orgimp-formula{min-height:36px}
+#orgImpModal .orgimp-formula{min-height:36px;font-size:13px;padding:4px 10px}
+#orgImpModal .orgimp-fiati[aria-pressed="true"]{background:var(--accent-soft,#e8f0fe);border-color:var(--accent,#1a73e8);font-weight:600}
+#orgImpModal .orgimp-come summary{cursor:pointer;font-size:13px;color:var(--text-3);margin:2px 0 4px}
+#orgImpModal .orgimp-come .hint{margin:4px 0}
 
 /* ===== UI-2 «telefono più leggero» (21/12/2026, Simone: «tutto molto elegante, mai grande e ingombrante») ===== */
 /* OT-2: sul telefono «Crea elemento» non c'è (porta solo a «Si crea dal computer»); dal computer e dall'iPad largo resta */

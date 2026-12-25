@@ -30627,7 +30627,7 @@ t("B2-D coro: «Leggii senza» = identico a oggi, «con» = tutti i coristi legg
 });
 t("B2-B «Importa organico» sul telefono: niente fuoco automatico nel campo (la tastiera copriva «Crea i posti» a 320 px; rilettura #334)", () => {
   const f = appjs.slice(appjs.indexOf("function orgImportApri"), appjs.indexOf("function orgImportApri") + 9000);
-  ok(/ta\.value=f\[0\]; aggiorna\(\); try\{ if\(!isMobile\(\)\) ta\.focus\(\); \}catch\(_e\)\{\}/.test(f), "il tasto-formula non riapre la tastiera sul telefono");
+  ok(/ta\.value=orgImpConArchi\(ta\.value,f\[0\]\); aggiorna\(\); try\{ if\(!isMobile\(\)\) ta\.focus\(\); \}catch\(_e\)\{\}/.test(f) && /ta\.value=orgImpTogliAggiungi\(ta\.value,f\[0\]\); aggiorna\(\); try\{ if\(!isMobile\(\)\) ta\.focus\(\); \}catch\(_e\)\{\}/.test(f), "i tasti (archi e fiati) non riaprono la tastiera sul telefono");
   ok(/try\{ if\(!isMobile\(\)\) ov\.querySelector\("#orgImpTesto"\)\.focus\(\); \}catch\(e\)\{\}/.test(f), "all'apertura il fuoco va nel campo solo col computer");
 });
 t("B2-D coro: «Leggii con» vale anche per «Formazione tipica» (rilettura #334)", () => {
@@ -36954,7 +36954,8 @@ t("Import organico: i posti creati ridanno gli stessi numeri nella pagina «Orga
   eq(Object.keys(A.state).sort(), prima, "nessun campo nuovo nel documento");
   vuoto(); ok(A.orgImportDifferenze(c).length > 0, "palco vuoto: dichiarato più del disegnato, e si vede");
   eq(A.orgImportApplica({}, {}), false, "nessun posto dichiarato: non si crea niente"); eq(!!A.pendingOut, false, "e non si apre nessun avviso");
-  toast.length = 0; A.orgImportApplica(c, { clear: true, fit: true });
+  toast.length = 0; const cGrande = impC("16-14-12-10-8; cr4-tr2-trb3-tu1; fl2-o2-cl2-fg2; arpa; timpani");   /* archi grandi su un progetto vecchio: sovrapposizioni VERE (la sovrapposizione «finta» della pedana sotto i timpani non c'è più, 25/12) */
+  A.orgImportApplica(cGrande, { clear: true, fit: true });
   eq([!!A.pendingOut, A.state.items.length, toast.length], [true, 0, 0], "con sovrapposizioni l'avviso viene PRIMA: nessun posto creato e nessun messaggio finché non si preme «Continua»");
   A.placeOut([{ type: "flauto", x: 0, y: 0 }], false, false, true); eq(toast.length, 0, "un altro posizionamento, nel frattempo, non eredita il messaggio dell'import");
   A.orchWarnContinua(); eq([!!A.pendingOut, toast.length], [false, 1], "dopo «Continua» i posti ci sono e arriva il messaggio con «Annulla»");
@@ -36977,10 +36978,33 @@ t("Import organico: il podio nasce con l'etichetta «Direttore» come negli altr
 t("B2-B formule degli archi: tre tasti che SOSTITUISCONO il testo; l'anteprima dà 24", () => {
   const src = appjs.slice(appjs.indexOf("function orgImportApri"), appjs.indexOf("FORMAZIONI TIPO"));
   for (const f of ["8-6-4-4-2", "6-5-4-3-2", "4-4-2-2-1"]) ok(src.includes('["' + f + '",uiT("orgImp.formula'), "formula " + f);
-  ok(/ta\.value=f\[0\]; aggiorna\(\)/.test(src), "sostituisce (non accoda) e aggiorna l'anteprima");
+  ok(/ta\.value=orgImpConArchi\(ta\.value,f\[0\]\); aggiorna\(\)/.test(src), "sostituisce gli archi (non accoda) e aggiorna l'anteprima");
   eq(Object.values(impC("8-6-4-4-2")).reduce((a, b) => a + b, 0), 24, "8-6-4-4-2 = 24");
   eq(Object.values(impC("6-5-4-3-2")).reduce((a, b) => a + b, 0), 20, "6-5-4-3-2 = 20");
   eq(Object.values(impC("4-4-2-2-1")).reduce((a, b) => a + b, 0), 13, "4-4-2-2-1 = 13");
+});
+/* 25/12/2026: tasti dei fiati in «Importa organico» (parte 2 di N11_usa_4, ok di Simone) */
+t("Importa organico: tasti dei fiati AGGIUNGONO la loro parte, il secondo tocco la toglie; i tasti degli archi cambiano solo gli archi", () => {
+  const LEG = "fl2-o2-cl2-fg2", OTT = "cr4-tr2-trb3-tu1", TIM = "timp1";
+  let x = A.orgImpConArchi("", "8-6-4-4-2"); eq(x, "8-6-4-4-2");
+  x = A.orgImpTogliAggiungi(x, LEG); eq(x, "8-6-4-4-2; " + LEG, "+ legni a 2");
+  x = A.orgImpTogliAggiungi(x, OTT); x = A.orgImpTogliAggiungi(x, TIM); eq(x, "8-6-4-4-2; " + LEG + "; " + OTT + "; " + TIM, "+ ottoni, + timpani");
+  eq(A.orgImpTogliAggiungi(x, OTT), "8-6-4-4-2; " + LEG + "; " + TIM, "secondo tocco = tolta");
+  eq(A.orgImpConArchi(x, "6-5-4-3-2"), "6-5-4-3-2; " + LEG + "; " + OTT + "; " + TIM, "un altro tasto archi non toglie i fiati");
+  eq(A.orgImpConArchi("incollato a mano, 3 flauti", "4-4-2-2-1"), "4-4-2-2-1", "il testo incollato a mano viene sostituito come prima");
+  const c = impC(x), g = impC("8-6-4-4-2; " + LEG + "; " + OTT + "; " + TIM);
+  eq([c.fl, c.ob, c.cl, c.fg, c.cor, c.tr, c.tbn, c.tba, c.tim, c.v1, c.cb], [2, 2, 2, 2, 4, 2, 3, 1, 1, 8, 2], "la formula dei tasti dà i posti attesi (timpani compresi)");
+  eq(g, c, "stessa cosa scritta a mano");
+  /* i posti creati dai tasti = quelli della formula scritta a mano */
+  const a1 = A.buildOrchestraOut(c).map((i) => i.label + "@" + i.x + "," + i.y).sort(), a2 = A.buildOrchestraOut(g).map((i) => i.label + "@" + i.x + "," + i.y).sort();
+  eq(a1, a2, "gli stessi posti, nelle stesse posizioni");
+  const src = appjs.slice(appjs.indexOf("function orgImportApri"), appjs.indexOf("FORMAZIONI TIPO"));
+  ok(/orgImpTogliAggiungi\(ta\.value,f\[0\]\)/.test(src) && /aria-pressed/.test(src), "i tasti usano le funzioni provate e dicono se sono accesi");
+  for (const k of ["orgImp.legni", "orgImp.ottoni", "orgImp.timpani"]) ok(src.includes('uiT("' + k + '")') && appjs.includes('"' + k + '":'), "testo " + k + " letto con uiT per intero e dentro app.js (non resta la chiave nuda)");
+  ok(/<details class="orgimp-come">/.test(src) && /orgImp\.intro/.test(src), "testo d'apertura corto e «Come si scrive?» in un details");
+  ok(/Contano solo sezione, strumento e quantità/.test(src), "la frase sui dati personali resta visibile (fuori dal details)");
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+  for (const k of ["orgImp.legni", "orgImp.ottoni", "orgImp.timpani", "orgImp.intro", "orgImp.comeSiScrive", "orgImp.aTerra"]) ok(it[k] && en[k], "testo " + k + " it/en");
 });
 t("B2-C «Adatta il palco»: spuntata solo con palco di serie vuoto; 24 archi su 12×8 entrano senza «Organico troppo grande»; senza spunta l'avviso c'è come prima", () => {
   const serie = () => A.loadDoc({ titolo: "", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, inputs: [], outputs: [], items: [] });
@@ -54151,7 +54175,7 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     ok(mix.includes("PM Corni 1-2") && mix.includes("PM Corno 3"), "il secondo mixer porta il numero vero: «Corno 3», non «Corni 3-4»");
     eq(mix.length, stringhe + 9 + 2, "totale");
     /* ogni mixer sta vicino alla sua postazione (C14): nessun errore e nessuna nota dal controllo */
-    eq(a.controllo.errori, 0); eq(a.controllo.note, 0, "mixer vicini alla postazione: nessuna nota C14");
+    eq(a.controllo.errori, 0); eq(a.controllo.note, 1, "una sola nota: C17 (pedane dei fiati alte 40-60 cm: scale da vedere con chi monta il palco); nessuna C14, i mixer sono vicini (l'id preciso lo prova mcp-compositore.test.ts)");
   });
   t("MCP · compositore · le uscite sono accettate da crea_progetto e controlla_disposizione senza errori (sezione per sezione, con microfoni e ascolti)", () => {
     const richieste = CASI.map((c) => ({ ...c[1], risposte: { microfoni: "dpa_concertino", ascolti: "mixer_per_postazione" } }));
@@ -54492,5 +54516,84 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
   ok(mancanti.length === 0, mancanti.length + " nomi non trovano più il test: " + mancanti.slice(0, 3).join(" | "));
   ok(Object.values(PESANTI).every((v) => Number.isInteger(v) && v >= 0 && v < 4), "ogni pesante ha uno shard 0..3");
 });
+
+/* ═══ FIATI A GRADONI (25/12/2026): decisione di Simone, KB musicisti.fiati.riser-gradoni + schema-con-pedane ═══ */
+{
+  const ORG = (f) => impC(f);
+  const P = (o) => o.filter((i) => i.type === "pedana");
+  const NP = (o) => o.filter((i) => i.type !== "pedana");
+  const WIND = new Set(["flauto", "oboe", "clarinetto", "fagotto", "corno", "tromba", "trombone", "tuba"]);
+  const BRASS = new Set(["corno", "tromba", "trombone", "tuba"]);
+  const ang = (it) => { const t = A.TYPES[it.type], a = (it.rot || 0) * Math.PI / 180, w = it.w ?? t.w, d = it.d ?? t.d; return [(w * Math.abs(Math.cos(a)) + d * Math.abs(Math.sin(a))) / 2, (w * Math.abs(Math.sin(a)) + d * Math.abs(Math.cos(a))) / 2]; };
+  /* ogni musicista dei fiati sta DENTRO la sua pedana, con l'ingombro ruotato (regola C04) */
+  const dentro = (o) => { const ped = P(o); return NP(o).filter((i) => WIND.has(i.type)).filter((i) => { const [ex, ey] = ang(i); return !ped.some((p) => Math.abs(i.x - p.x) + ex <= p.w / 2 && Math.abs(i.y - p.y) + ey <= p.d / 2); }); };
+  const CASI = { media: "8-6-4-4-2; fl2-o2-cl2-fg2; cr4-tr2-trb3-tu1", grande: "12-12-6-6-4; fl4-o4-cl4-fg4; cr8-tr5-trb4-tu1", soloFiati: "fl6-o6-cl6-fg6; cr8-tr6-trb6-tu2", legni: "fl2-o2-cl2-fg2", ottoni: "cr4-tr2-trb3-tu1" };
+  const conti = (k) => { const P1 = A.orgImportParse(CASI[k]); return P1.varianti[0].counts; };
+  t("Fiati a gradoni: ottoni sulla pedana più alta e più indietro, legni sulla pedana davanti, tutte da 40 a 60 cm", () => {
+    for (const k of ["media", "grande"]) {
+      const o = A.buildOrchestraOut(conti(k)), ped = P(o).filter((p) => p.h >= 40 && p.h <= 60);
+      ok(ped.length >= 2, k + ": almeno due pedane da 40-60 cm");
+      const brass = NP(o).filter((i) => ["tromba", "trombone", "tuba"].includes(i.type)), leg = NP(o).filter((i) => ["flauto", "oboe", "clarinetto", "fagotto"].includes(i.type));
+      const hDi = (i) => Math.max(...ped.filter((p) => Math.abs(i.x - p.x) <= p.w / 2 && Math.abs(i.y - p.y) <= p.d / 2).map((p) => p.h), -1);
+      ok(leg.every((i) => hDi(i) > 0) && brass.every((i) => hDi(i) > 0), k + ": tutti sulle pedane");
+      ok(Math.max(...leg.map(hDi)) < Math.min(...brass.map(hDi)), k + ": i legni stanno su pedane PIÙ BASSE degli ottoni (gradoni veri)");
+      ok(Math.min(...leg.map((i) => -i.y)) < Math.min(...brass.map((i) => -i.y)), k + ": legni davanti, ottoni dietro");
+      eq(Math.max(...ped.map((p) => p.h)), Math.max(...brass.map(hDi)), k + ": gli ottoni sono sulla pedana più alta");
+    }
+  });
+  t("Fiati a gradoni: nessun musicista a cavallo di un bordo (C04), nessuna sovrapposizione, pedane adiacenti e senza buchi", () => {
+    for (const k of Object.keys(CASI)) {
+      const o = A.buildOrchestraOut(conti(k));
+      eq(dentro(o).length, 0, k + ": musicisti fuori dalla loro pedana");
+      eq(A.strContaClash(NP(o), 0), 0, k + ": sovrapposizioni");
+      const ped = P(o).filter((p) => p.h >= 40).sort((a, b) => b.y - a.y);
+      for (let i = 1; i < ped.length; i++) { const gap = (ped[i - 1].y - ped[i - 1].d / 2) - (ped[i].y + ped[i].d / 2); ok(gap >= -2 && gap <= 3, k + ": pedane adiacenti, scarto " + gap); }
+    }
+  });
+  t("Fiati a gradoni: corni «come in macchina» (1 davanti al 3, 2 davanti al 4, 1 a destra del 2) e prime parti affiancate", () => {
+    const o = A.buildOrchestraOut(conti("media")), c = (n) => o.find((i) => i.label === "Corno " + n);
+    ok(c(1).x > c(2).x && c(3).x > c(4).x, "1 a destra del 2, 3 a destra del 4");
+    ok(c(1).y > c(3).y && c(2).y > c(4).y, "1 e 2 davanti, 3 e 4 dietro");
+    ok(Math.abs(c(1).x - c(3).x) <= 5 && Math.abs(c(2).x - c(4).x) <= 5, "1 davanti al 3, 2 davanti al 4");
+    const f = (l) => o.find((i) => i.label === l).x;
+    ok(Math.abs(f("Flauto 1") - f("Oboe 1")) < Math.abs(f("Flauto 1") - f("Oboe 2")), "Flauto 1 accanto a Oboe 1");
+    ok(Math.abs(f("Clarinetto 1") - f("Fagotto 1")) < Math.abs(f("Clarinetto 1") - f("Fagotto 2")), "Clarinetto 1 accanto a Fagotto 1");
+    ok(Math.abs(f("Tromba 1") - f("Trombone 1")) < Math.abs(f("Tromba 1") - f("Trombone 2")), "Tromba 1 accanto a Trombone 1");
+  });
+  t("Fiati a gradoni: una fila non supera la larghezza massima, va a capo su un'altra pedana (22 ottoni non stanno su 30 m)", () => {
+    const o = A.buildOrchestraOut(conti("soloFiati")), ped = P(o).filter((p) => p.h >= 40);
+    ok(Math.max(...ped.map((p) => p.w)) <= 2200, "nessuna pedana oltre 22 m: " + ped.map((p) => p.w));
+    ok(ped.length >= 4, "più pedane per i fiati: " + ped.length);
+    const hs = ped.sort((a, b) => b.y - a.y).map((p) => p.h); for (let i = 1; i < hs.length; i++) ok(hs[i] >= hs[i - 1], "le altezze salgono verso il fondo " + hs);
+    ok(hs[0] >= 40 && hs[hs.length - 1] <= 60, "tutte fra 40 e 60");
+  });
+  t("Fiati a gradoni: palco senza pedane = stesse posizioni a terra, niente pedane dei fiati", () => {
+    const a = A.buildOrchestraOut(conti("media")), b = A.buildOrchestraOut(conti("media"), { fiatiATerra: true });
+    eq(P(b).filter((p) => p.h >= 40).length, 0, "nessuna pedana 40-60");
+    const sa = NP(a).map((i) => i.label + "@" + i.x + "," + i.y + "," + i.rot).sort(), sb = NP(b).map((i) => i.label + "@" + i.x + "," + i.y + "," + i.rot).sort();
+    eq(sb, sa, "stesse posizioni");
+  });
+  t("Fiati a gradoni: le percussioni stanno dietro l'ultima pedana", () => {
+    const o = A.buildOrchestraOut({ ...conti("media"), tim: 1, gc: 1 }), fondo = Math.min(...P(o).filter((p) => p.h >= 40).map((p) => p.y - p.d / 2)), tim = o.find((i) => i.type === "timpani");
+    ok(tim.y < fondo && fondo - tim.y < 150, "i timpani sono subito oltre il bordo di fondo (non lontani): " + tim.y + " vs " + fondo);
+  });
+  t("Fiati a gradoni: una pedana sotto i musicisti non è una sovrapposizione (assessOut: z=0 è sfondo, «||2» lo contava in primo piano)", () => {
+    const out = [{ type: "pedana", x: 0, y: -300, w: 500, d: 150, h: 40 }, { type: "flauto", x: 0, y: -300, rot: 0 }, { type: "oboe", x: 130, y: -300, rot: 0 }];
+    eq(A.assessOut(out, 3000, 2000, 150).overlaps, 0, "pedana + due musicisti: nessuna sovrapposizione");
+    eq(A.assessOut([{ type: "flauto", x: 0, y: -300, rot: 0 }, { type: "oboe", x: 20, y: -300, rot: 0 }], 3000, 2000, 150).overlaps, 1, "due musicisti sovrapposti sì");
+  });
+  t("Fiati a gradoni: «Palco senza pedane» c'è nella finestra dell'orchestra e in «Importa organico» e arriva al generatore", () => {
+    const shell = leggiShell(), js = appjs.slice(appjs.indexOf("function orgImportApplica"), appjs.indexOf("function showToastAnnulla"));
+    ok(/id="orchATerra"/.test(shell), "casella nella finestra Orchestra");
+    ok(/fiatiATerra:document\.getElementById\("orchATerra"\)\.checked/.test(appjs), "la finestra Orchestra la passa al generatore");
+    ok(/buildOrchestraOut\(counts,\{fiatiATerra:!!opz\.aTerra\}\)/.test(js), "l'import la passa al generatore");
+    ok(/id="orgImpATerra"/.test(appjs) && /orgImpATerra"\)\.checked=false/.test(appjs), "casella nell'import, spenta a ogni apertura");
+    const o = A.buildOrchestraOut(conti("media"), { fiatiATerra: true }); eq(P(o).filter((p) => p.h >= 40).length, 0);
+  });
+  t("Fiati a gradoni: ogni disegno generato passa il controllo professionale senza errori nei progetti nuovi", () => {
+    const o = A.buildOrchestraOut(conti("grande")); eq(dentro(o).length, 0);
+  });
+}
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

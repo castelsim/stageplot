@@ -2166,6 +2166,7 @@
     <div class="ogrid" id="orchGrid"></div>
     <label class="ochk"><input type="checkbox" id="orchFit" checked> Adatta le dimensioni del palco all'organico</label>
     <label class="ochk"><input type="checkbox" id="orchClear" checked> Svuota il palco prima di generare</label>
+    <label class="ochk"><input type="checkbox" id="orchATerra"> Palco senza pedane: fiati a terra</label>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
       <button class="btn" id="orchCancel">Annulla</button>
       <button class="btn primary" id="orchGo">Genera</button>
@@ -35169,7 +35170,78 @@ function strContaClash(seats, shrink, stopAt1){
 }
 function strHaClash(seats){ return strContaClash(seats, 0, true)>0; }
 
-function buildOrchestraOut(counts){
+/* FIATI A GRADONI (25/12/2026). Ottoni in UNA fila sulla pedana più alta e più indietro (corni 3-4 a sinistra, trombe, tromboni, tuba); legni in una fila sulla
+   pedana davanti con i corni 1-2 a sinistra (davanti ai 3-4). Numerazione KB: prime parti affiancate (Fl2·Fl1 | Ob1·Ob2 | Cl2·Cl1 | Fg1·Fg2 · Tr2·Tr1 | Tbn1·Tbn2),
+   corni «come in macchina» (davanti 2·1, dietro 4·3). Una pedana per fila, profondità = ingombro VERO dei musicisti ruotati verso il podio (nessuno a cavallo
+   di un bordo), pedane adiacenti; altezze 40-60 cm (un solo livello 40; due 40·60; tre o più a salire di 5 in 5). Una fila non supera FIATI_FILA_MAX cm di
+   larghezza: oltre va a capo su un'altra pedana. Con aTerra=true (palco senza pedane) stesse posizioni, niente pedane.
+   Aggiunge a `out`; restituisce {righe, bordoFondo (y del bordo di fondo dell'ultima pedana)}. Copia in TS: supabase/functions/_shared/mcp-compositore.ts (`fiatiGradoni`). */
+var FIATI_SP=130, FIATI_SP_MAX=220, FIATI_GAP=95, FIATI_FILA_MAX=1700, FIATI_PAD=4;
+function fiatiGradoni(counts, windBase, aTerra, out){
+  var LEG=["fl","ob","cl","fg"], OTT=["cor","tr","tbn","tba"], MIR={fl:1,cl:1,tr:1,cor:1};
+  function sec(id){ return ORCH_DEF.filter(function(s){ return s.id===id; })[0]; }
+  function posti(id,da,a){ var n=counts[id]||0, s=sec(id), r=[]; for(var k=da;k<=Math.min(a,n);k++) r.push({g:s,num:k,n:n}); if(MIR[id]) r.reverse(); return r; }
+  var nCor=counts.cor||0, nLeg=0; LEG.forEach(function(id){ nLeg+=counts[id]||0; });
+  var davanti=[], dietro=[];
+  if(nLeg>0) davanti=davanti.concat(posti("cor",1,2)); else dietro=dietro.concat(posti("cor",1,nCor));
+  LEG.forEach(function(id){ davanti=davanti.concat(posti(id,1,counts[id]||0)); });
+  if(nLeg>0 && nCor>2) dietro=dietro.concat(posti("cor",3,nCor));
+  ["tr","tbn","tba"].forEach(function(id){ dietro=dietro.concat(posti(id,1,counts[id]||0)); });
+  function span(list,sp){ var cur=0; list.forEach(function(p,i){ if(i) cur+=(sp||FIATI_SP)+(p.g.id!==list[i-1].g.id?FIATI_GAP:0); }); return cur; }
+  function dividi(list){
+    if(!list.length) return [];
+    var R=1; while(R<list.length){ var per=Math.ceil(list.length/R), ok=true;
+      for(var i=0;i<list.length;i+=per){ if(span(list.slice(i,i+per))>FIATI_FILA_MAX){ ok=false; break; } }
+      if(ok) break; R++; }
+    var per2=Math.ceil(list.length/R), r=[]; for(var j=0;j<list.length;j+=per2) r.push(list.slice(j,j+per2)); return r;
+  }
+  var file=dividi(davanti).concat(dividi(dietro)), T=file.length;
+  if(!T) return {righe:0, bordoFondo:-windBase};
+  function rotTo(x,y){ return Math.atan2(x,-y)*180/Math.PI; }
+  function r5(g){ return Math.round(g/5)*5; }
+  function hRiga(k){ return T===1?40:Math.round((40+20*k/(T-1))/5)*5; }
+  function posRiga(list,y,sp,x0){   /* posizioni, rotazioni (a 5°) e semialtezza dell'ingombro ruotato; x0 = bordo sinistro (senza: fila centrata) */
+    var tot=span(list,sp), cur=0, res=[], hd=60, mn=1e9, mx=-1e9, sx=(x0==null)?-tot/2:x0;
+    list.forEach(function(p,i){ if(i) cur+=sp+(p.g.id!==list[i-1].g.id?FIATI_GAP:0);
+      var x=Math.round(sx+cur), yy=Math.round(y), rot=r5(rotTo(x,yy)), t=TYPES[p.g.type], a=rot*Math.PI/180,
+          ey=(t.w*Math.abs(Math.sin(a))+t.d*Math.abs(Math.cos(a)))/2, ex=(t.w*Math.abs(Math.cos(a))+t.d*Math.abs(Math.sin(a)))/2;
+      hd=Math.max(hd,ey+FIATI_PAD); mn=Math.min(mn,x-ex-FIATI_PAD); mx=Math.max(mx,x+ex+FIATI_PAD); res.push({p:p,x:x,rot:rot,type:p.g.type}); });
+    return {res:res,hd:hd,mn:mn,mx:mx};
+  }
+  function riga(list,k,bordoPrec,x0,spMin){   /* passo minimo (da 130 cm) con cui i musicisti ruotati non si toccano; il centro dipende dalla rotazione e viceversa */
+    var rr, yy, sp;
+    for(sp=spMin||FIATI_SP; sp<=FIATI_SP_MAX; sp+=5){
+      yy=(k===0)?-windBase:bordoPrec-60; rr=posRiga(list,yy,sp,x0);
+      for(var it=0; it<4 && k>0; it++){ yy=bordoPrec-rr.hd; rr=posRiga(list,yy,sp,x0); }
+      var pos=rr.res.map(function(s){ return {type:s.type,x:s.x,y:Math.round(yy),rot:s.rot}; });
+      if(strContaClash(pos,-2)===0) break;
+    }
+    rr.yc=Math.round(yy); rr.sp=sp; return rr;
+  }
+  function disegna(sx0){   /* sx0 = {k:{x0,sp}} per le due file dei corni da allineare */
+    var bordo=-windBase, ris=[];
+    file.forEach(function(list,k){
+      var al=sx0&&sx0[k], rr=riga(list,k,bordo,al&&al.x0,al&&al.sp); rr.list=list; ris.push(rr);
+      bordo=rr.yc-Math.ceil(rr.hd);
+    });
+    return {ris:ris,bordo:bordo};
+  }
+  var D=disegna(null), kDietro=dividi(davanti).length;
+  if(nLeg>0 && nCor>2 && kDietro>0 && kDietro<T){   /* «Corno 1 davanti al 3, 2 davanti al 4»: le due file dei corni partono dallo stesso bordo sinistro (quella più larga resta centrata) */
+    var f=D.ris[0], b=D.ris[kDietro], x0=Math.min(-span(f.list,f.sp)/2, -span(b.list,b.sp)/2), al={}; al[0]={x0:x0,sp:f.sp}; al[kDietro]={x0:x0,sp:b.sp};
+    D=disegna(al);
+  }
+  D.ris.forEach(function(rr,k){
+    var yc=rr.yc;
+    if(!aTerra) out.push({type:"pedana", x:Math.round((rr.mn+rr.mx)/2), y:yc, w:Math.ceil((rr.mx-rr.mn)/10)*10+10, d:Math.ceil(2*rr.hd), h:hRiga(k), label:""});
+    rr.res.forEach(function(s){ var p=s.p;
+      out.push({type:p.g.type, x:s.x, y:yc, rot:s.rot, label:(autoNumbered(p.g.type)?instrBase(p.g.type):(DEFAULT_LABELS[p.g.type]||p.g.nome))+(p.n>1?" "+p.num:"")}); });
+  });
+  var bordo=D.bordo;
+  return {righe:T, bordoFondo:bordo};
+}
+function buildOrchestraOut(counts, opts){
+  opts=opts||{};
   var out=[];
   function rad(g){ return g*Math.PI/180; }
   function rotTo(x,y){ return Math.atan2(x,-y)*180/Math.PI; }  /* postazione rivolta al podio */
@@ -35177,28 +35249,10 @@ function buildOrchestraOut(counts){
   /* 1. archi: file concentriche continue attorno al podio */
   var stringOuter=layoutStrings(counts, out);
 
-  /* 2. legni e ottoni: file diritte dietro gli archi, gruppi affiancati */
-  var DR=175, windBase=stringOuter+40, rows={}, maxWindRow=-1;
-  ORCH_DEF.forEach(function(sec){
-    var n=counts[sec.id]||0;
-    if(n && sec.row!=null){ (rows[sec.row]=rows[sec.row]||[]).push(sec); maxWindRow=Math.max(maxWindRow,sec.row); }
-  });
-  Object.keys(rows).forEach(function(ri){
-    ri=+ri;
-    var groups=rows[ri].sort(function(a,b){ return a.slot-b.slot; });
-    var sp=130, gap=95, seats=[], cur=0;
-    groups.forEach(function(g){
-      var n=counts[g.id];
-      for(var i=0;i<n;i++){ seats.push({g:g,i:i,n:n,x:cur}); cur+=sp; }
-      cur+=gap;
-    });
-    var tot=cur-sp-gap, y=-(windBase+DR*ri);
-    seats.forEach(function(s){
-      var x=s.x-tot/2;
-      out.push({type:s.g.type, x:x, y:y, rot:rotTo(x,y),
-        label: (autoNumbered(s.g.type)?instrBase(s.g.type):(DEFAULT_LABELS[s.g.type]||s.g.nome))+(s.n>1?" "+(s.i+1):"")});   /* stesso nome pieno del catalogo (Corno 1, non Cor 1) */
-    });
-  });
+  /* 2. legni e ottoni su pedane a GRADONI (decisione di Simone 25/12/2026, KB musicisti.fiati.riser-gradoni e schema-con-pedane) */
+  var windBase=stringOuter+40;
+  var FG=fiatiGradoni(counts, windBase, opts.fiatiATerra===true, out);
+  var maxWindRow=FG.righe-1, backEdge=FG.bordoFondo;
 
   /* 3. percussioni: linea in fondo, centrata */
   var backs=ORCH_DEF.filter(function(s){ return s.back!=null && (counts[s.id]||0)>0; })
@@ -35207,7 +35261,7 @@ function buildOrchestraOut(counts){
     var maxD=0, totW=0;
     backs.forEach(function(b){ maxD=Math.max(maxD,TYPES[b.type].d); totW+=TYPES[b.type].w; });
     totW+=70*(backs.length-1);
-    var backY=-(windBase+DR*(maxWindRow+1)+25+maxD/2), cx=-totW/2;
+    var backY=(FG.righe? backEdge : -windBase)-25-maxD/2, cx=-totW/2;
     out.push({type:"pedana", x:0, y:backY, w:Math.max(500,totW+150), d:maxD+90, h:20, label:""});  /* riser percussioni */
     backs.forEach(function(b){
       var w=TYPES[b.type].w;
@@ -35305,7 +35359,7 @@ function assessOut(out, stageW, stageD, fp){
   var m=measureOrchestraOut(out), C={x:stageW/2, y:stageD-fp};
   var tooSmall = (C.y+m.minY<0 || C.y+m.maxY>stageD || C.x-m.maxX<0 || C.x+m.maxX>stageW);
   /* gli elementi di sfondo (pedane, tappeti) possono stare sotto altri: non contano come sovrapposizione */
-  var fg=out.filter(function(o){ return (TYPES[o.type].z||2)>1; });
+  var fg=out.filter(function(o){ var z=TYPES[o.type].z; return (z==null?2:z)>1; });   /* z=0 (pedane) è sfondo: «||2» le contava come in primo piano (25/12/2026, con le pedane dei fiati avvisava di sovrapposizioni inesistenti) */
   /* sovrapposizione VERA: rettangoli ruotati (prima cerchi di raggio 0,48 × il lato maggiore: un violoncello 110×160 «toccava» il vicino senza toccarlo) */
   var overlaps=strContaClash(fg, 1);
   return {tooSmall:tooSmall, overlaps:overlaps, relevantOverlaps:overlaps, measure:m};
@@ -35395,9 +35449,9 @@ function avoidGroupOverlap(news){
   dy=Math.round(dy);
   news.forEach(function(it){ it.y+=dy; });
 }
-function genOrchestra(counts, fitStage, clearFirst, force){
+function genOrchestra(counts, fitStage, clearFirst, force, opts){
   pendingReviewModal="orchModal";
-  return placeOut(buildOrchestraOut(counts), fitStage, clearFirst, force);
+  return placeOut(buildOrchestraOut(counts, opts), fitStage, clearFirst, force);
 }
 
 /* ═══ IMPORT DELL'ORGANICO (13/11/2026, G1 fase 2) ═══
@@ -35523,25 +35577,35 @@ function orgImportApplica(counts, opz){
     var pal=(opz.fit && state.stage) ? " · Palco "+String(Math.round(state.stage.w)/100).replace(".",",")+" × "+String(Math.round(state.stage.d)/100).replace(".",",")+" m" : "";   /* B2: il palco si adatta di serie, il messaggio dice le misure */
     showToastAnnulla("Creati "+orchTotal(counts)+" posti dall'organico importato"+pal+(diff.length ? " · dichiarato ≠ disegnato: "+diff.slice(0,3).join("; ")+(diff.length>3?"…":"") : ""));
   };
-  return placeOut(buildOrchestraOut(counts), !!opz.fit, !!opz.clear, false);
+  return placeOut(buildOrchestraOut(counts,{fiatiATerra:!!opz.aTerra}), !!opz.fit, !!opz.clear, false);
 }
 function showToastAnnulla(msg){
   try{ if(window.__toast) window.__toast(msg, false, {label:"Annulla", run:function(){ undo(); }}); }catch(e){}
 }
 function orgImportFitDiSerie(){ try{ return palcoIndicativoAmmesso() && (state.items||[]).length===0; }catch(_e){ return false; } }
+/* Tasti dei fiati (25/12/2026): ogni tasto è una parte della formula, con la sigla che orgImportParse già legge. */
+var ORG_IMP_FIATI=[["fl2-o2-cl2-fg2"],["cr4-tr2-trb3-tu1"],["timp1"]];   /* le etichette dei tasti stanno in orgImportApri, con uiT("…") per intero (il build raccoglie solo quelle chiavi) */
+function orgImpPartiTesto(testo){ return String(testo||"").split(/\s*;\s*/).map(function(x){ return x.trim(); }).filter(Boolean); }
+function orgImpPartiFiati(testo){ var sigle=ORG_IMP_FIATI.map(function(f){ return f[0]; }); return orgImpPartiTesto(testo).filter(function(x){ return sigle.indexOf(x)>=0; }); }
+/* un tasto dei fiati aggiunge la sua parte in coda; se c'è già la toglie. Un tasto degli archi sostituisce il resto e tiene i fiati già scelti. */
+function orgImpTogliAggiungi(testo, sigla){ var p=orgImpPartiTesto(testo), i=p.indexOf(sigla); if(i>=0) p.splice(i,1); else p.push(sigla); return p.join("; "); }
+function orgImpConArchi(testo, archi){ return [archi].concat(orgImpPartiFiati(testo)).join("; "); }
 function orgImportApri(){
   var ov=document.getElementById("orgImpModal");
   if(!ov){
     ov=document.createElement("div"); ov.className="modal"; ov.id="orgImpModal"; ov.hidden=true;
     ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-labelledby","orgImpTitolo");
     ov.innerHTML='<div class="mcard" style="width:580px;max-width:94vw"><h2 id="orgImpTitolo">Importa l\'organico</h2>'
-      + '<p class="hint">Incolla una riga come <b>cr4-tr2-trb3-tu1; fl2-o2-cl2-fg2</b>, la formula degli archi <b>8-6-4-4-2</b> (violini I · II · viole · celli · bassi) oppure righe «sezione, strumento, n.» copiate da Excel. Con le colonne Completo · Medio · Ridotto scegli quale disegnare. Contano solo sezione, strumento e quantità: nomi di persone e dati personali non vengono letti.</p>'
+      + '<p class="hint">'+uiT("orgImp.intro")+'</p>'
+      + '<details class="orgimp-come"><summary>'+uiT("orgImp.comeSiScrive")+'</summary><p class="hint">Incolla una riga come <b>cr4-tr2-trb3-tu1; fl2-o2-cl2-fg2</b>, la formula degli archi <b>8-6-4-4-2</b> (violini I · II · viole · celli · bassi) oppure righe «sezione, strumento, n.» copiate da Excel. Con le colonne Completo · Medio · Ridotto scegli quale disegnare.</p></details>'
+      + '<p class="hint">Contano solo sezione, strumento e quantità: nomi di persone e dati personali non vengono letti.</p>'
       + '<div id="orgImpFormule" class="ochk" style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px"></div>'
       + '<textarea id="orgImpTesto" rows="5" spellcheck="false" aria-label="Organico da importare" style="width:100%;box-sizing:border-box;font:13px/1.4 ui-monospace,Menlo,monospace" placeholder="8-6-4-4-2; fl2-o2-cl2-fg2; cr4-tr2-trb3-tu1"></textarea>'
       + '<div id="orgImpVar" hidden style="margin:8px 0"><label>Variante da disegnare <select id="orgImpVarSel"></select></label></div>'
       + '<div id="orgImpAnte" aria-live="polite" style="margin:10px 0;font-size:13px"></div>'
       + '<label class="ochk"><input type="checkbox" id="orgImpClear"> Svuota il palco prima di creare i posti</label>'
       + '<label class="ochk"><input type="checkbox" id="orgImpFit"> Adatta le dimensioni del palco all\'organico</label>'
+      + '<label class="ochk"><input type="checkbox" id="orgImpATerra"> '+uiT("orgImp.aTerra")+'</label>'
       + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button type="button" class="btn" id="orgImpNo">Annulla</button><button type="button" class="btn primary" id="orgImpGo" disabled>Crea i posti</button></div></div>';
     document.body.appendChild(ov);
     var ta=ov.querySelector("#orgImpTesto"), sel=ov.querySelector("#orgImpVarSel"), go=ov.querySelector("#orgImpGo");
@@ -35573,29 +35637,38 @@ function orgImportApri(){
       if(P.tagliati.length) note.push("Oltre "+ORG_IMP_MAX+" per sezione: ridotto a "+ORG_IMP_MAX);
       if(note.length) h+='<div style="margin-top:6px;color:var(--text-3)">'+note.join("<br>")+'</div>';
       ov.querySelector("#orgImpAnte").innerHTML=h;
-      go.disabled=!v;
+      go.disabled=!v; if(ov.__tasti) ov.__tasti();
     }
-    ta.addEventListener("input", aggiorna); sel.addEventListener("change", aggiorna);
+    ta.addEventListener("input", function(){ aggiorna(); if(ov.__tasti) ov.__tasti(); }); sel.addEventListener("change", aggiorna);
     ov.querySelector("#orgImpClear").addEventListener("change", aggiorna);
-    ov.__agg=aggiorna;
+    ov.__agg=function(){ aggiorna(); if(ov.__tasti) ov.__tasti(); };
     /* B2 (20/12): formule degli archi pronte (le tre dei concerti veri); un clic SOSTITUISCE il testo, non lo accoda */
     var fh=ov.querySelector("#orgImpFormule");
     [["8-6-4-4-2",uiT("orgImp.formula1")],["6-5-4-3-2",uiT("orgImp.formula2")],["4-4-2-2-1",uiT("orgImp.formula3")]].forEach(function(f){
       var b=document.createElement("button"); b.type="button"; b.className="btn orgimp-formula"; b.setAttribute("data-formula",f[0]); b.textContent=f[1];
-      b.addEventListener("click", function(){ ta.value=f[0]; aggiorna(); try{ if(!isMobile()) ta.focus(); }catch(_e){} });   /* sul telefono il fuoco riaprirebbe la tastiera sopra «Crea i posti» (rilettura #334) */
+      b.addEventListener("click", function(){ ta.value=orgImpConArchi(ta.value,f[0]); aggiorna(); try{ if(!isMobile()) ta.focus(); }catch(_e){} });   /* sul telefono il fuoco riaprirebbe la tastiera sopra «Crea i posti» (rilettura #334); i fiati già scelti restano */
       fh.appendChild(b);
     });
+    /* 25/12/2026: tasti dei fiati. AGGIUNGONO la loro parte alla formula (la sigla è quella che il lettore già capisce); un secondo tocco la toglie */
+    var fiatiBtn=[];
+    [["fl2-o2-cl2-fg2",uiT("orgImp.legni")],["cr4-tr2-trb3-tu1",uiT("orgImp.ottoni")],["timp1",uiT("orgImp.timpani")]].forEach(function(f){
+      var b=document.createElement("button"); b.type="button"; b.className="btn orgimp-formula orgimp-fiati"; b.setAttribute("data-fiati",f[0]); b.setAttribute("aria-pressed","false"); b.textContent=f[1];
+      b.addEventListener("click", function(){
+        ta.value=orgImpTogliAggiungi(ta.value,f[0]); aggiorna(); try{ if(!isMobile()) ta.focus(); }catch(_e){} });
+      fh.appendChild(b); fiatiBtn.push(b);
+    });
+    ov.__tasti=function(){ var parti=orgImpPartiTesto(ta.value); fiatiBtn.forEach(function(b){ b.setAttribute("aria-pressed", parti.indexOf(b.getAttribute("data-fiati"))>=0?"true":"false"); }); };
     function chiudi(){ ov.hidden=true; }
     ov.querySelector("#orgImpNo").addEventListener("click", chiudi);
     ov.addEventListener("click", function(e){ if(e.target===ov) chiudi(); });
     ov.addEventListener("keydown", function(e){ if(e.key==="Escape") chiudi(); });
     go.addEventListener("click", function(){
       var v=scelta(); if(!v) return;
-      var r=orgImportApplica(v.counts, {clear:ov.querySelector("#orgImpClear").checked, fit:ov.querySelector("#orgImpFit").checked});
+      var r=orgImportApplica(v.counts, {clear:ov.querySelector("#orgImpClear").checked, fit:ov.querySelector("#orgImpFit").checked, aTerra:ov.querySelector("#orgImpATerra").checked});
       if(r!==false) chiudi();
     });
   }
-  ov.querySelector("#orgImpTesto").value=""; ov.querySelector("#orgImpClear").checked=false;
+  ov.querySelector("#orgImpTesto").value=""; ov.querySelector("#orgImpClear").checked=false; ov.querySelector("#orgImpATerra").checked=false;
   /* B2 (20/12): il palco di serie, ancora vuoto e senza misure, si adatta da solo (come fa già il coro); con misure o elementi vince la scelta dell'utente.
      La scelta si ricorda solo per questa apertura: ogni volta si riparte da qui. */
   ov.querySelector("#orgImpFit").checked=orgImportFitDiSerie();
@@ -36086,7 +36159,7 @@ function buildOrchCoroOut(){
     var counts={}, tot=0;
     ORCH_DEF.forEach(function(s){ counts[s.id]=Math.max(0,parseInt(document.getElementById("orch_"+s.id).value,10)||0); tot+=counts[s.id]; });
     if(!tot){ alert("Tutte le sezioni sono a 0."); return; }
-    if(genOrchestra(counts, document.getElementById("orchFit").checked, document.getElementById("orchClear").checked)){
+    if(genOrchestra(counts, document.getElementById("orchFit").checked, document.getElementById("orchClear").checked, false, {fiatiATerra:document.getElementById("orchATerra").checked})){
       modal.hidden=true; fit();
     }
   });
