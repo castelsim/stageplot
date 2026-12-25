@@ -144,6 +144,8 @@ export type ElDoc = {
   sedia?: unknown; leggio?: unknown; look?: unknown; h?: unknown; parts?: unknown;
   /** Q5a: campi che cambiano persone, sedute e ingombro (la RPC li esporta dopo Q5b; finché mancano si resta alla misura salvata) */
   doppia?: unknown; sep?: unknown; posa?: unknown; vsec?: unknown; panca?: unknown; sgab?: unknown; leggio2?: unknown; poltrona?: unknown;
+  /** C6: microfono proprio dichiarato (true) di una postazione: conta come un microfono, due se la postazione è doppia */
+  ownMic?: unknown;
 };
 export type Conteggi = Partial<Record<"musicisti" | "persone" | "sedie" | "sgabelli" | "leggii" | "microfoni" | "ascolti" | "pedane", number>>;
 export type Blocco = { x: number; y: number; w: number; d: number };
@@ -191,6 +193,8 @@ type E = {
   sedia: boolean; inPiedi: boolean; sgabelloDichiarato: boolean | null; leggio: boolean; look: string; h: number | null; etichetta: string; t: Tab; mus: boolean; perf: boolean;
   /** Q5a: come nell'app */
   doppia: boolean; leggioNo: boolean; piedi: boolean; persone: number; sediaRaw: boolean | null; leggio2: boolean; poltrona: boolean; panca: boolean | null; sgabSi: boolean; posaPiedi: boolean; parts: Record<string, unknown>;
+  /** C6: `ownMic === true` dichiarato nel documento */
+  micProprio: boolean;
 };
 const ID_EDITOR = /^i[0-9]{1,6}$/;
 const fin = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -254,7 +258,7 @@ function normalizza(items: ElDoc[]): { els: E[]; sconosciuti: number; formato: T
       id, tipo, x, y, rot: norm360(fin(raw.rot) ? raw.rot : 0), w, d, sedia: raw.sedia === true || (raw.sedia == null && CATALOGO[tipo]?.serie?.sedia === true), inPiedi: raw.sedia === false, sgabelloDichiarato: raw.parts && typeof raw.parts === "object" ? (raw.parts as Record<string, unknown>).stool === true : null, leggio: raw.leggio === true,
       look, h: fin(raw.h) ? raw.h : null,
       etichetta: typeof raw.label === "string" ? raw.label.trim() : "", t, mus, perf: CAT_PERF.has(t.cat) || G.sedie.has(tipo) || G.sgabelli.has(tipo) || G.leggii.has(tipo),
-      doppia, leggioNo: raw.leggio === false, piedi, posaPiedi, persone: mus ? (t.dt || doppia ? 2 : 1) : 0,   // APP organicoPosti
+      micProprio: raw.ownMic === true, doppia, leggioNo: raw.leggio === false, piedi, posaPiedi, persone: mus ? (t.dt || doppia ? 2 : 1) : 0,   // APP organicoPosti
       sediaRaw: typeof raw.sedia === "boolean" ? raw.sedia : null, leggio2: raw.leggio2 === true, poltrona: raw.poltrona === true,
       panca: typeof raw.panca === "boolean" ? raw.panca : null, sgabSi: raw.sgab === true,
       parts: raw.parts && typeof raw.parts === "object" && !Array.isArray(raw.parts) ? raw.parts as Record<string, unknown> : {},
@@ -430,15 +434,19 @@ const postArte = (e: E) => e.look === "schematico" ? false : e.piedi ? true : !!
 
 export function controlla(ing: InputControllo): Controllo {
   const out = vuoto();
-  const { els, sconosciuti, formato } = normalizza(Array.isArray(ing.items) ? ing.items : []);
+  // C6 (27): tetto proprio del controllo (prima lo davano solo i chiamanti): oltre `elementi_max` si leggono i primi e si dice quanti non sono stati letti
+  const tuttiGliItems = Array.isArray(ing.items) ? ing.items : [];
+  const elementiLetti = tuttiGliItems.length > S("elementi_max") ? tuttiGliItems.slice(0, S("elementi_max")) : tuttiGliItems;
+  const nonLetti = (ing.omessi && ing.omessi > 0 ? ing.omessi : 0) + (tuttiGliItems.length - elementiLetti.length);
+  const { els, sconosciuti, formato } = normalizza(elementiLetti);
   const W = fin(ing.palco?.w) ? ing.palco.w : 0, D = fin(ing.palco?.d) ? ing.palco.d : 0;
 
   // C01 · formato
   out.errori.push(...formato);
   if (!(W > 0) || !(D > 0)) out.errori.push({ id: "C01", elementi: [], cosa: "the stage has no valid dimensions", atteso: "w and d in centimetres, greater than zero" });
-  if ((Array.isArray(ing.items) ? ing.items.length : 0) > S("elementi_max")) out.errori.push({ id: "C01", elementi: [], cosa: `there are more than ${S("elementi_max")} elements`, atteso: `at most ${S("elementi_max")}` });
+  if (tuttiGliItems.length > S("elementi_max")) out.errori.push({ id: "C01", elementi: [], cosa: `there are more than ${S("elementi_max")} elements`, atteso: `at most ${S("elementi_max")}` });
   if (sconosciuti) out.note.push({ id: "C01", elementi: [], cosa: `${sconosciuti} elements of a type the check does not know were skipped` });
-  if (ing.omessi && ing.omessi > 0) out.note.push({ id: "C01", elementi: [], cosa: `checked the first ${els.length + sconosciuti} elements: another ${ing.omessi} were not read` });
+  if (nonLetti > 0) out.note.push({ id: "C01", elementi: [], cosa: `checked the first ${elementiLetti.length} elements: another ${nonLetti} were not read` });
 
   const palcoDefinito = W >= S("palco_min_cm") && D >= S("palco_min_cm");
   if (W > 0 && D > 0 && !palcoDefinito) out.note.push({ id: "C01", elementi: [], cosa: `the stage is not defined (${cm(W)}×${cm(D)}): the "off stage" check was skipped`, atteso: `at least ${S("palco_min_cm")} cm per side` });
@@ -456,10 +464,13 @@ export function controlla(ing: InputControllo): Controllo {
     sedie: sum(els, sedieDi),
     sgabelli: sum(els, sgabelliDi),
     leggii: sum(els, leggiiDiItem), leggio_direttore: els.filter((e) => e.tipo === "direttore" && e.leggio).length,
-    microfoni: els.filter((e) => G.mic.has(e.tipo)).length,
+    // C6: UNA definizione di «microfoni» per controllo e compositore: i microfoni veri (aste, giraffe, radio…), le zone panoramiche (1 canale ciascuna) e i microfoni propri
+    // dichiarati (`ownMic`: 1 per postazione, 2 se doppia). Prima il controllo contava solo i primi e il compositore (che dichiara i DPA e le zone) non tornava mai col controllo.
+    microfoni: els.filter((e) => G.mic.has(e.tipo) || e.tipo === "miczone").length + sum(els.filter((e) => e.micProprio && !G.mic.has(e.tipo) && e.tipo !== "miczone"), (e) => (e.doppia ? 2 : 1)),
     ascolti: els.filter((e) => G.spie.has(e.tipo) || G.inEar.has(e.tipo)).length,
     pedane: pedane.filter((p) => !(Math.max(p.w, p.d) <= S("c17_gradino_cm")[0] && Math.min(p.w, p.d) <= S("c17_gradino_cm")[1])).length,
-    elementi: els.length,
+    // C6 (27): anche gli elementi di un tipo che il controllo non conosce (saltati, già detti in una nota) sono elementi del progetto
+    elementi: elementiLetti.length,
   };
 
   // C02 · sovrapposizioni
