@@ -25,7 +25,7 @@ import { SCHEMI_USCITA } from "./mcp-schemi.ts";
 import { romaGMA } from "./roma.ts";
 import { giornoOperativo, giornoSettimana, oraRoma, prossimaVoce, sommaGiorni, traGiorni } from "./mcp-eventi.ts";
 import { componiFormazione, PRESET_ID } from "./mcp-compositore.ts";
-import { CATALOGO, cercaTipi, costruisciDocumento, type Documento, LIMITI, linkProgetto, pulisciTesto } from "./mcp-documento.ts";
+import { CATALOGO, cercaTipi, costruisciDocumento, type Documento, LIMITI, linkProgetto, pulisciTesto, senzaInvisibili } from "./mcp-documento.ts";
 import { type Conteggi, controlla, personeDi, type Controllo, type ElDoc, type InputControllo, NON_ANCORA_CONTROLLATO, sintesiPerDocumento, soloFormato } from "./mcp-controlli.ts";
 
 export const MAX_CORPO = 256 * 1024;
@@ -663,7 +663,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
   const SEZIONI = "Sections: `info` (Info evento), `convocazioni` (Convocazioni e orari, a table), `organico` (Organico: who plays what, a table `| Ruolo | Nome | Note |`), `logistica`, `pasti`, `scaletta` (a table), `mixerini` (Mixerini personal, a table), `note`, `post_concerto` (Post-concerto); the Italian names work too.";
   /** testo a più righe di una scheda: caratteri di controllo tolti, a capo e rientri conservati, tagliato */
   // deno-lint-ignore no-control-regex -- proprio i caratteri di controllo vanno tolti dai testi della scheda
-  const multi = (v: unknown, max: number) => typeof v === "string" ? v.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u2028\u2029]/g, " ").slice(0, max) : "";
+  const multi = (v: unknown, max: number) => typeof v === "string" ? senzaInvisibili(v).replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u2028\u2029]/g, " ").slice(0, max) : "";
   const erroreScheda = (r: EsitoScheda) => {
     const e = r?.errore;
     const MSG: Record<string, string> = {
@@ -685,7 +685,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     }
     if (e === "forma_non_valida") {
       const elenco = (Array.isArray(r.elenco) ? r.elenco : []).slice(0, 10).map((x) => pulito(x, 200)).filter(Boolean);
-      return errore("The text was not accepted: nothing was written.", [...elenco, ...(typeof r.formato === "string" ? ["expected table format: " + r.formato.replace(/\n/g, " ⏎ ")] : [])]);
+      return errore("The text was not accepted: nothing was written.", [...elenco, ...(typeof r.formato === "string" ? ["expected table format: " + senzaInvisibili(r.formato).replace(/\n/g, " ⏎ ")] : [])]);
     }
     if (e === "revisione_non_trovata") return errore(`Revision not found (the current revision is ${numero(r.revisione_attuale) ?? "unknown"}): use a number from cronologia_scheda.`);
     if (e && MSG[e]) return errore(MSG[e]);
@@ -979,7 +979,9 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       return errore("The drawing service is not available right now: try again shortly.");
     }
     const fmt = r.formato === "pdf" ? "pdf" : "png";
-    const nome = pulito(r.nome_file, 120) || nomeDef + "." + fmt;
+    // sic_1: il nome del file è un titolo di utente reso slug: fuori da `dati_utente` esce fisso (nome dello strumento + data), mai il testo dell'utente
+    const dataFile = typeof r.generato_il === "string" ? /^\d{4}-\d{2}-\d{2}/.exec(r.generato_il)?.[0] : undefined;
+    const nome = (dataFile ? `${nomeDef}-${dataFile}` : nomeDef) + "." + fmt;
     const mimeFile = fmt === "pdf" ? "application/pdf" : "image/png";
     const avvisi = Array.isArray(r.avvisi) ? r.avvisi.filter((a): a is string => typeof a === "string").slice(0, 5).map((a) => pulisciTesto(a, 200)) : [];
     // anteprima: solo PNG o JPEG, base64 vero e sotto il tetto; altrimenti si offre il solo link (e lo si dice)

@@ -78,8 +78,13 @@ export type Esito =
 // ── testi: mai caratteri di controllo né a-capo dentro titoli ed etichette ──────────────────────────────────────────
 // deno-lint-ignore no-control-regex -- proprio i caratteri di controllo vanno tolti dai testi
 const CONTROLLO = new RegExp("[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]", "g");
+/** sic_1 (M4): caratteri invisibili che il modello legge e l'utente no: categoria Cf (zero-width, controlli di direzione, U+FEFF, U+00AD) e «tag» U+E0000-E007F. Si tolgono in USCITA, così vale anche per i testi già salvati. */
+const INVISIBILI = /[\p{Cf}\u{E0000}-\u{E007F}]/gu;
+export function senzaInvisibili(s: string): string {
+  return s.replace(INVISIBILI, "");
+}
 export function pulisciTesto(v: unknown, max: number): string {
-  return String(v ?? "").replace(CONTROLLO, " ").replace(/\s+/g, " ").trim().slice(0, max);
+  return senzaInvisibili(String(v ?? "")).replace(CONTROLLO, " ").replace(/\s+/g, " ").trim().slice(0, max);
 }
 /** U2: riferimento a un elemento per id, come lo scrivono il controllo e leggi_progetto («i1» = primo elemento) */
 const ID_RIF = /^i[0-9]{1,6}$/;
