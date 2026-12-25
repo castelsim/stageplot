@@ -6647,6 +6647,15 @@ function rackUsedU(rackId){
 function contactEligible(type){
   return !!(POSTAZ[type] || DOUBLE_TYPES[type] || VOCE[type] || TASTIERE[type] || type==="direttore" || type==="batteria");
 }
+/* Chi può avere il NOME nell'etichetta (25/12/2026): ogni elemento disegnato con chi suona, non solo chi ha il bottone Contatto.
+   È a parte di proposito: allargare contactEligible cambia i conteggi (il cajon senza musicista). Le due tabelle stanno più in
+   basso nel file, e il disegno può arrivare qui all'avvio. */
+function nomeEligible(it){
+  if(!it) return false;
+  if(contactEligible(it.type)) return true;
+  if(it.parts && it.parts.mus===false) return false;
+  return !!((MUS_PERSONA_PROPRIA && MUS_PERSONA_PROPRIA[it.type]) || (ANTEPRIMA_PERSONA && ANTEPRIMA_PERSONA[it.type]) || (TYPES[it.type] && TYPES[it.type].gtr));
+}
 var MUS_EQUIP = {comboamp:1, stack:1, bassamp:1, keysamp:1, panchetta:1, drumshield:1, tavolopercussioni:1};   /* backline/arredo: sul palco ma NON musicisti (ampli fuori). La pedaliera invece È strumento del musicista → dentro (Simone 20/07) */
 /* layer Musicisti (largo): tutti i musicisti + gli strumenti suonati (Orchestra/Band/Batteria),
    escluso il backline e l'arredo. contactEligible (stretto = persone) resta per il Contatto. */
@@ -27466,7 +27475,7 @@ function renderProps(){
   document.getElementById("pAbbrWrap").style.display = _pn.sigla ? "block" : "none";
   document.getElementById("pLabelWrap").style.display = _pn.nome ? "block" : "none";
   document.getElementById("pLblModeWrap").style.display=_pn.modo ? "block" : "none";
-  var _pw=document.getElementById("pPersonaWrap"); if(_pw){ var _pv=(etichetteModo()!=="strumento" && contactEligible(it.type)); _pw.style.display=_pv ? "block" : "none"; if(_pv){ var _pi=document.getElementById("pPersona"); if(_pi && document.activeElement!==_pi) _pi.value=it.persona||""; } }   /* nome di chi suona: solo se l'etichetta mostra le persone (23/12/2026) */   /* Opzione 2: una sola casella — nome pieno in Intero, sigla in Sigla */
+  var _pw=document.getElementById("pPersonaWrap"); if(_pw){ var _pv=(etichetteModo()!=="strumento" && nomeEligible(it)); _pw.style.display=_pv ? "block" : "none"; if(_pv){ var _pi=document.getElementById("pPersona"); if(_pi && document.activeElement!==_pi) _pi.value=it.persona||""; } }   /* nome di chi suona: solo se l'etichetta mostra le persone (23/12/2026) */   /* Opzione 2: una sola casella — nome pieno in Intero, sigla in Sigla */
   var _ab=document.getElementById("pAbbr"); _ab.value=it.abbr||""; _ab.placeholder=abbrOf({type:it.type,label:it.label})||"sigla";
   var lookw=document.getElementById("pLookWrap");   /* Unifica icone: toggle Aspetto per le postazioni con illustrazione */
   if(lookw){ var isArt=hasLookToggle(it); lookw.style.display=isArt?"block":"none";
@@ -28103,7 +28112,7 @@ function lblText(raw, it, isPrimary){
    Senza nome scritto resta lo strumento. Solo l'etichetta principale (la seconda di una postazione a due non ha il suo nome). */
 function etichetteModo(){ var m=state && state.etichette; return (m==="persona"||m==="entrambi") ? m : "strumento"; }
 function personaDi(it){
-  if(!it || etichetteModo()==="strumento" || !contactEligible(it.type)) return "";
+  if(!it || etichetteModo()==="strumento" || !nomeEligible(it)) return "";
   return typeof it.persona==="string" ? it.persona.trim().slice(0,40) : "";
 }
 function etichettaConPersona(txt, it, isPrimary){
@@ -32829,7 +32838,7 @@ function renderMobileList(){
     var cr=document.getElementById("mCaviRow");   /* C4: la voce c'è solo se il progetto ha almeno due famiglie di cavi */
     if(cr){ cr.hidden=!caviUnitiDisponibile(); cr.setAttribute("aria-checked", caviUnitiStato().on===true ? "true" : "false"); }
     var er=document.getElementById("mEtichRow");   /* etichette (23/12): la voce c'è solo se sul palco c'è almeno una postazione di persona, come nel pannello */
-    if(er){ er.hidden=!(state.items||[]).some(function(it){ return it && contactEligible(it.type); }); txt("mMenuEtich", (function(m){ return m==="persona" ? uiT("tel.menu.etichettePersona") : m==="entrambi" ? uiT("tel.menu.etichetteEntrambi") : uiT("tel.menu.etichetteStrumento"); })(etichetteModo())); }
+    if(er){ er.hidden=!(state.items||[]).some(function(it){ return it && nomeEligible(it); }); txt("mMenuEtich", (function(m){ return m==="persona" ? uiT("tel.menu.etichettePersona") : m==="entrambi" ? uiT("tel.menu.etichetteEntrambi") : uiT("tel.menu.etichetteStrumento"); })(etichetteModo())); }
     syncSnapSelects();
     if(window.syncDisegnoMenu) window.syncDisegnoMenu();
     m3Applica();   /* M3: cosa si vede nel menu del telefono */
@@ -43442,7 +43451,7 @@ function renderRiepilogoRapido(){
 /* L'interruttore delle etichette (23/12/2026): compare a nulla selezionato, solo se sul palco c'è una postazione di persona */
 function renderEtichette(){
   var el=document.getElementById("etichSec"); if(!el) return;
-  var ha=(state.items||[]).some(function(it){ return it && contactEligible(it.type); });
+  var ha=(state.items||[]).some(function(it){ return it && nomeEligible(it); });
   if(!ha){ el.style.display="none"; return; }
   el.style.display="block";
   var m=etichetteModo();
@@ -43462,7 +43471,7 @@ function etichetteImpostaModo(v){
 function etichettePrendiDaOrchestre(){
   primaDiAgire(); var n=0;
   (state.items||[]).forEach(function(it){
-    if(!it || !contactEligible(it.type)) return;
+    if(!nomeEligible(it)) return;
     var r=orcSeatsFor(it); if(!r) return;
     var w=""; r.forEach(function(x){ if(!w && String(x.musician_name||"").trim()) w=String(x.musician_name).replace(/\s+/g," ").trim().slice(0,40); });
     if(w && it.persona!==w){ it.persona=w; n++; }
