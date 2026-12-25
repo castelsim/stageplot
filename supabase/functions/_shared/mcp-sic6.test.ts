@@ -91,7 +91,7 @@ Deno.test("sic_6: le descrizioni dicono che serve il permesso (link_vivo e i tre
   const t = await (await gestisciMcp(new Request(URL_MCP, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", Authorization: "Bearer " + CHIAVE }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) }), deps)).text();
   const riga = t.split("\n").find((l) => l.startsWith("data:"));
   const tools = JSON.parse(riga ? riga.slice(5) : t).result.tools as { name: string; description: string; inputSchema: { properties: Record<string, { description?: string }> } }[];
-  assertEquals(tools.length, 17, "nessuno strumento in più o in meno");
+  assertEquals(tools.length, 18, "nessuno strumento in più o in meno");
   assertStringIncludes(tools.find((x) => x.name === "link_vivo")!.description, "Sharing permission");
   for (const n of ["leggi_scheda", "prossimi_eventi", "esporta"]) {
     assertStringIncludes(tools.find((x) => x.name === n)!.inputSchema.properties.con_telefoni.description ?? "", "Sharing permission");

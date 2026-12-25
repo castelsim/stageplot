@@ -1,7 +1,7 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import PRE from "./fixtures/mcp-tools-list-pre-q4.json" with { type: "json" };
 import PRE_ACCESI from "./fixtures/mcp-tools-list-pre-q4-accesi.json" with { type: "json" };
-import { ingressoSoloAggiunte, nomiOggi, oggi, uscitaSoloAggiunte, USCITA_NON_CONFRONTABILE } from "./mcp-n12-compat.ts";
+import { ingressoSoloAggiunte, nomiOggi, oggi, senzaAggiunti, uscitaSoloAggiunte, USCITA_NON_CONFRONTABILE } from "./mcp-n12-compat.ts";
 import { azzeraCacheSpazi, type Deps, type EsitoScheda, gestisciMcp, ISTRUZIONI, ISTRUZIONI_SPAZI } from "./mcp-server.ts";
 
 // Q4 (25/12/2026): dieta di `tools/list` e testi per il modello. `fixtures/mcp-tools-list-pre-q4.json` = ciò che main pubblicava PRIMA (67.645 byte, interruttori spenti, chiave).
@@ -31,8 +31,8 @@ const PRIMA = PRE.tools as unknown as Str[];
 
 Deno.test("Q4: il tetto di dimensione di tools/list (interruttori spenti e accesi) e delle descrizioni", async () => {
   const spenti = await elenco(false), accesi = await elenco(true);
-  assertEquals(spenti.length, 16);
-  assertEquals(accesi.length, 17);
+  assertEquals(spenti.length, 17);
+  assertEquals(accesi.length, 18);
   // N12_sem_3 (25/12/2026): meno strumenti (−3.094 byte spenti, −3.156 accesi): misurato 55.877 / 59.071, tetto = misura + 1.500. Prima di N12_sem_3: 58.971 / 62.227; prima di Q4: 67.645 / 70.899
   assert(byte(spenti) <= 57_400, "spenti: " + byte(spenti));
   assert(byte(accesi) <= 60_600, "accesi: " + byte(accesi));
@@ -43,7 +43,7 @@ Deno.test("Q4: il tetto di dimensione di tools/list (interruttori spenti e acces
 
 for (const [etichetta, spazi, fixture] of [["interruttori spenti", false, PRE.tools], ["spazi ACCESI (come online)", true, PRE_ACCESI.tools]] as const) {
   Deno.test(`Q4: additività con ${etichetta}: stessi strumenti, titoli e annotazioni, stessi ingressi (descrizioni a parte), STESSO outputSchema`, async () => {
-    const dopo = await elenco(spazi);
+    const dopo = senzaAggiunti(await elenco(spazi));
     const prima = fixture as unknown as Str[];
     // N12_sem_3: tre strumenti tolti (esporta_stageplot, esporta_scheda → esporta; cronologia_scheda → leggi_scheda): i loro schemi si confrontano con quelli del sostituto
     assertEquals(dopo.map((t) => t.name).sort(), nomiOggi(prima));

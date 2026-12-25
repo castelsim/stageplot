@@ -28,6 +28,7 @@ import { altreSezioniNote, CHIAVI_SEZIONI, colonneTabelle, elencoTabelle, testoS
 import { componiFormazione, PRESET_ID } from "./mcp-compositore.ts";
 import { registraPromptERisorse } from "./mcp-prompt.ts";
 import { ingressoDaLettura, partiInUscita } from "./mcp-lettura.ts";
+import { contaPalco, filtroSezioni, leggiOrganico, righeChiPorta, SEZIONI_CONTA, type SezioneConta, type Voci } from "./mcp-conta.ts";
 import { cercaSoloLettura, cercaTipiEsito, tipoLeggibile, TIPI_SOLO_LETTURA, costruisciDocumento, type Documento, LIMITI, linkProgetto, pulisciTesto, senzaInvisibili } from "./mcp-documento.ts";
 import { controllaEvento, eventoInUscita, riassuntoPalco, taglia, type DatiEvento } from "./mcp-punti.ts";
 import { type Conteggi, controlla, personeDi, type Controllo, type ElDoc, type InputControllo, NON_ANCORA_CONTROLLATO, sintesiPerDocumento, soloFormato } from "./mcp-controlli.ts";
@@ -828,6 +829,143 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       avviso: AVVISO_DATI, id: r.id, link: linkProgetto(r.id), aggiornato_il_roma: romaGMA(r.aggiornato_il),
       bloccato: booleano(r.bloccato), versione_palco: typeof r.versione_palco === "string" && /^[0-9]{10,20}$/.test(r.versione_palco) ? r.versione_palco : undefined,
       scena_attiva: scenaAttiva, scene_totali: grezze.length, scene, altre_scene: altre.length ? altre : undefined, dati_utente: { titolo: pulito(r.titolo, LIMITI.titolo) }, cronologia: storia, link_vivi: linkVivi?.length ? linkVivi : undefined,
+    }));
+  });
+
+  // ── conta_evento (25/12/2026): quanti musicisti e quanto materiale, con UNA chiamata. Sola lettura: le stesse porte di leggi_progetto, leggi_scheda e prossimi_eventi ──
+  server.registerTool("conta_evento", {
+    title: "Count players and gear",
+    outputSchema: SCHEMI_USCITA.conta_evento,
+    description: `Use this when the user asks HOW MANY for an event ${dellAccount}: players by section ("how many first violins on Sunday?"), stands, chairs, stools, risers, mics, DI, monitors, sockets. ` +
+      "Players: stage plot numbers, line-up names; give both if they differ. Stands include the conductor's. Gear = only what is drawn. Several projects on `data`: ask which. " + AVVISO_DATI,
+    inputSchema: z.object({
+      id: z.string().optional().describe("project id"),
+      data: z.string().max(10).optional().describe("DD/MM/YYYY, instead of `id`"),
+      cosa: z.enum(["organico", "materiale", "tutto"]).optional(),
+      filtro: z.string().max(40).optional().describe("role or section: violino I, archi, brass, voci"),
+    }),
+    annotations: { title: "Count players and gear", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async ({ id, data, cosa, filtro }) => {
+    if ((id === undefined) === (data === undefined)) return errore("Give either `id` or `data` (DD/MM/YYYY).");
+    if (id !== undefined && !UUID.test(id)) return errore("Invalid id: use an id from elenco_progetti (uuid format).");
+    const giorno = data === undefined ? undefined : dataChiesta(data);
+    if (giorno === null) return errore("Invalid date: use DD/MM/YYYY.");
+    const scelte = filtro === undefined ? null : filtroSezioni(filtro);
+    if (filtro !== undefined && !scelte) return errore("Unknown `filtro`: use a section or family, e.g. violino I, violini, archi/strings, legni, ottoni/brass, fiati, percussioni, voci/singers.");
+    const fallito = (e: unknown) => {
+      deps.log?.("mcp: errore database: " + (e instanceof Error ? e.name : "?"));
+      return errore("The service is not responding right now: try again shortly.");
+    };
+    let chiesto = id?.toLowerCase();
+    if (giorno) {
+      const f = accesso.tipo === "chiave" ? deps.eventi : deps.utente?.eventi;
+      let ev: EsitoEventi;
+      try {
+        const arg: ArgomentiEventi = { p_dal: giorno, p_al: giorno, p_sezione: null, p_cerca: null, p_telefoni: false };
+        ev = !f ? { ok: false, errore: "non_disponibile" } : accesso.tipo === "chiave" ? await deps.eventi!(accesso.chiave, arg) : await deps.utente!.eventi!(accesso.token, arg);
+      } catch (e) {
+        return fallito(e);
+      }
+      if (ev?.ok !== true || !Array.isArray(ev.eventi)) return erroreRpc(ev, segnali, "The event list is not available.", accesso);
+      const trovati = ev.eventi.filter((x) => typeof x?.id === "string" && UUID.test(x.id as string));
+      if (trovati.length !== 1) {
+        return testo(compatta({
+          avviso: AVVISO_DATI, data: dataIt(giorno),
+          progetti: trovati.slice(0, 10).map((x) => compatta({ id: x.id, link: linkProgetto(x.id as string), dati_utente: compatta({ titolo: pulito(x.titolo, LIMITI.titolo) || undefined, luogo: pulito(x.luogo, 120) || undefined }) })),
+          nota: trovati.length ? "Several projects on this date: ask the user which one, then call again with `id`." : "No project with this date (date taken from the plot and the sheet, never from the title): try elenco_progetti.",
+        }));
+      }
+      chiesto = trovati[0].id as string;
+    }
+    let r: EsitoLeggi;
+    try {
+      r = await leggiDb(chiesto!);
+    } catch (e) {
+      return fallito(e);
+    }
+    if (r?.ok !== true || !Array.isArray(r.scene) || typeof r.id !== "string") return erroreRpc(r, segnali, "Reading is not available.", accesso);
+    // Organico e Logistica: se la scheda non si legge restano i numeri del palco, e si dice
+    let org: string | null = null, logistica = "";
+    try {
+      const s = await schedaDb("leggi", { p_id: chiesto!, p_sezione: null, p_telefoni: false });
+      if (s?.ok === true && Array.isArray(s.sezioni)) {
+        const t = (k: string) => multi((s.sezioni as Record<string, unknown>[]).find((x) => x?.sezione === k)?.testo, 20000);
+        org = t("organico");
+        logistica = t("logistica");
+      }
+    } catch (e) {
+      deps.log?.("mcp: conta_evento: scheda non letta (" + (e instanceof Error ? e.name : "?") + ")");
+    }
+    const ia = indiceScenaAttiva(r), ind = Math.max(0, ia);
+    const sc = r.scene[ind];
+    const vuoto = !sc || !Array.isArray(sc.elementi);
+    const elementi = vuoto ? [] : sc.elementi!.slice(0, LIMITI.elementi);
+    let palco: ReturnType<typeof contaPalco>;
+    try {
+      palco = contaPalco(elementi, ingressoDaLettura(sc ?? {}), scelte, deps.controlla ?? controlla);
+    } catch (e) {
+      return erroreControllo(deps, e);
+    }
+    const vuole = cosa ?? "tutto";
+    const { fonte, persone } = leggiOrganico(org);
+    const nomiDi = (l: typeof persone) => l.filter((p) => !p.aperto && !p.assente).map((p) => pulito(p.nome, 60));
+    const quanti = (l: typeof persone, aperti: boolean) => l.filter((p) => p.aperto === aperti && !p.assente).reduce((n, p) => n + p.quanti, 0);
+    // chi ha un doppio ruolo conta sotto il PRIMO; il filtro lo trova con ognuno
+    const sezioneDi = (p: (typeof persone)[number]) => (scelte ? p.sezioni.find((x) => scelte.includes(x)) : p.sezioni[0]);
+    // «Violino» senza I o II nell'Organico: i violini si confrontano tutti insieme
+    const unisci = persone.some((p) => sezioneDi(p) === "violino");
+    const chiaveDi = (s: SezioneConta): SezioneConta => (unisci && (s === "violino_1" || s === "violino_2") ? "violino" : s);
+    const sulPalco = new Map<SezioneConta, number>();
+    for (const [s, v] of palco.sezioni) if (v.persone + v.direttore > 0) sulPalco.set(chiaveDi(s), (sulPalco.get(chiaveDi(s)) ?? 0) + (s === "direttore" ? v.direttore : v.persone));
+    const righe = SEZIONI_CONTA.flatMap((s) => {
+      const loro = persone.filter((p) => sezioneDi(p) === s);
+      if (!loro.length && !sulPalco.has(s)) return [];
+      return [{ s, palco: sulPalco.get(s) ?? 0, organico: fonte === "organico" ? quanti(loro, false) : undefined, aperti: quanti(loro, true), nomi: nomiDi(loro) }];
+    });
+    const voce = (x: (typeof righe)[number]) => compatta({
+      sezione: x.s, palco: x.palco, organico: x.organico, posti_aperti: x.aperti || undefined,
+      dati_utente: x.nomi.length ? { nomi: x.nomi } : undefined,
+    });
+    const orchestra = righe.filter((x) => x.s !== "direttore"), dir = righe.find((x) => x.s === "direttore");
+    const somma = (l: typeof righe, k: "palco" | "organico" | "aperti") => l.reduce((n, x) => n + (x[k] ?? 0), 0);
+    const totali = (l: typeof righe) => compatta({ palco: somma(l, "palco"), organico: fonte === "organico" ? somma(l, "organico") : undefined, posti_aperti: somma(l, "aperti") || undefined });
+    const organico = vuole === "materiale" ? undefined : compatta({
+      fonte_nomi: fonte, totale: totali(orchestra), direttore: dir ? Object.fromEntries(Object.entries(voce(dir)).filter(([k]) => k !== "sezione")) : undefined,
+      con_direttore: dir ? totali(righe) : undefined, sezioni: orchestra.map(voce),
+    });
+    const differenze = vuole === "materiale" || fonte !== "organico" ? undefined : righe.filter((x) => x.palco !== x.organico).map((x) => ({ sezione: x.s, palco: x.palco, organico: x.organico! }));
+    const senzaZeri = (v: Partial<Voci>) => Object.fromEntries(Object.entries(v).filter(([, n]) => n !== 0));
+    let materiale: Record<string, unknown> | undefined;
+    if (vuole !== "organico") {
+      const totale: Record<string, number> = { leggii: 0, leggii_direttore: 0, sedie: 0, sgabelli: 0, pedane: 0, gradini: 0, microfoni_disegnati: 0, aste_disegnate: 0, di_disegnate: 0, ascolti_disegnati: 0, prese_disegnate: 0 };
+      const perSezione: Record<string, unknown>[] = [];
+      for (const [s, v] of palco.sezioni) {
+        for (const [k, n] of Object.entries(v.voci)) totale[k] += n;
+        const pieni = senzaZeri({ ...v.voci, leggii_direttore: 0 });
+        if (Object.keys(pieni).length) perSezione.push({ sezione: s, ...pieni });
+      }
+      materiale = compatta({
+        totale, per_sezione: perSezione, pedane: palco.pedane.length ? palco.pedane : undefined, gradini: palco.gradini.length ? palco.gradini : undefined,
+        ascolti: Object.keys(palco.ascolti).length ? palco.ascolti : undefined,
+      });
+    }
+    const persona = (p: (typeof persone)[number]) => ({ dati_utente: compatta({ ruolo: pulito(p.ruolo, 40) || undefined, nome: p.aperto ? undefined : pulito(p.nome, 60), nota: pulito(p.nota, 120).replace(/•+(\s*\d{4})?/g, "•••") || undefined }) });
+    const nelFiltro = persone.filter((p) => sezioneDi(p) !== undefined);
+    const anomalie = compatta({
+      da_chiarire: vuole === "materiale" ? undefined : ((l) => l.length ? l.slice(0, 20).map(persona) : undefined)(nelFiltro.filter((p) => p.da_chiarire && !p.assente)),
+      assenti: vuole === "materiale" ? undefined : ((l) => l.length ? l.slice(0, 20).map(persona) : undefined)(nelFiltro.filter((p) => p.assente)),
+      elementi_non_letti: !vuoto && typeof sc.elementi_totali === "number" && sc.elementi_totali > elementi.length ? sc.elementi_totali - elementi.length : undefined,
+    });
+    const porta = vuole === "organico" ? [] : righeChiPorta(logistica);
+    return testo(compatta({
+      avviso: AVVISO_DATI, data: giorno ? dataIt(giorno) : undefined, id: r.id, link: linkProgetto(r.id),
+      scena: sc ? compatta({
+        indice: ind, di: r.scene.length, stato: sc.stato === "bozza" || sc.stato === "chiusa" ? sc.stato : undefined,
+        versione: Number.isInteger(sc.versione) ? sc.versione : undefined, dati_utente: compatta({ nome: pulito(sc.nome, 80) || undefined }),
+      }) : undefined,
+      organico, differenze: differenze?.length ? differenze : undefined, materiale,
+      logistica_chi_porta: porta.length ? { dati_utente: { righe: porta } } : undefined,
+      anomalie: Object.keys(anomalie).length ? anomalie : undefined,
     }));
   });
 

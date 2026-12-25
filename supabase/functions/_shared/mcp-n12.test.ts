@@ -1,3 +1,4 @@
+import { senzaAggiunti } from "./mcp-n12-compat.ts";
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import PRE_SPENTI from "./fixtures/mcp-tools-list-pre-n12-spenti.json" with { type: "json" };
 import PRE_ACCESI from "./fixtures/mcp-tools-list-pre-n12-accesi.json" with { type: "json" };
@@ -300,7 +301,7 @@ for (const [etichetta, fixture, spazi] of [["spazi spenti", PRE_SPENTI, false], 
     // deno-lint-ignore no-explicit-any
     const prima = (fixture as any).tools as any[];
     const tolti = ["esporta_stageplot", "esporta_scheda", "cronologia_scheda"];
-    assertEquals(dopo.map((t) => t.name).sort(), [...prima.map((t) => t.name).filter((n: string) => !tolti.includes(n)), "esporta"].sort());
+    assertEquals(senzaAggiunti(dopo).map((t) => t.name).sort(), [...prima.map((t) => t.name).filter((n: string) => !tolti.includes(n)), "esporta"].sort());
     for (const v of prima) {
       if (tolti.includes(v.name)) continue;
       const n = dopo.find((t) => t.name === v.name)!;
@@ -334,9 +335,9 @@ Deno.test("N12 le risposte nuove convalidano contro lo schema di main (client ch
   }
 });
 
-Deno.test("N12 elenco: 16 strumenti a spazi spenti, 17 a spazi accesi; nessun nome vecchio, `esporta` c'è", async () => {
+Deno.test("N12 elenco: 17 strumenti a spazi spenti, 18 a spazi accesi; nessun nome vecchio, `esporta` c'è", async () => {
   const off = await elencoTools(ambiente({ spazi: false }).deps), on = await elencoTools(ambiente({ spazi: true }).deps);
-  assertEquals([off.length, on.length], [16, 17]);
+  assertEquals([off.length, on.length], [17, 18]);
   for (const t of [...off, ...on]) assert(!["esporta_stageplot", "esporta_scheda", "cronologia_scheda"].includes(t.name), t.name);
   assert(off.some((t) => t.name === "esporta") && on.some((t) => t.name === "esporta"));
   // regola «lettura e scrittura in strumenti separati» (review-criteria): uno strumento di scrittura non ha un'azione di lettura

@@ -91,9 +91,9 @@ Deno.test("Q1: initialize porta title, description, websiteUrl, icone PNG e vers
   assertEquals(j.result.capabilities.tools.listChanged, false);
 });
 
-Deno.test("Q1: tutti i 16 strumenti dichiarano un outputSchema di tipo object", async () => {
+Deno.test("Q1: tutti i 17 strumenti dichiarano un outputSchema di tipo object", async () => {
   const tools = await lista();
-  assertEquals(tools.length, 16);
+  assertEquals(tools.length, 17);
   for (const t of tools) assertEquals(t.outputSchema?.type, "object", t.name);
   assertEquals(Object.keys(SCHEMI_USCITA).sort(), tools.map((t) => t.name).sort());
 });
@@ -106,7 +106,7 @@ Deno.test("Q1: annotazioni di ogni strumento (tabella intera): chi sostituisce t
     aggiorna_sezione: A(false, true, false, false), aggiungi_nota: A(false, false, false, false),
     ripristina_scheda: A(false, true, false, false), cerca_schede: A(true, false, true, false),
     esporta: A(true, false, false, false), link_vivo: A(false, true, false, true), prossimi_eventi: A(true, false, true, false), controlla_evento: A(true, false, true, false),
-    cestina_progetto: A(false, true, true, false),
+    cestina_progetto: A(false, true, true, false), conta_evento: A(true, false, true, false),
   };
   for (const t of await lista()) {
     const { title: _t, ...resto } = t.annotations;

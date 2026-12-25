@@ -11,6 +11,10 @@ export const oggi = (nome: string): string => SOSTITUTO[nome] ?? nome;
 /** l'elenco dei nomi di prima come sarebbe oggi (senza doppioni, ordinato) */
 export const nomiOggi = (vecchi: { name: string }[]): string[] => [...new Set(vecchi.map((t) => oggi(t.name)))].sort();
 
+/** gli strumenti nati DOPO le fixture: i confronti byte per byte con main li escludono (il resto dell'elenco deve restare identico); la loro prova sta nel test del lotto */
+export const AGGIUNTI = ["conta_evento"];   // 25/12/2026, mcp-conta.test.ts
+export const senzaAggiunti = <T extends { name: string }>(t: T[]): T[] => t.filter((x) => !AGGIUNTI.includes(x.name));
+
 const senzaDescr = (k: string, x: unknown) => (k === "description" && typeof x === "string" ? undefined : x);
 /**
  * N12_sem_3: l'ingresso di uno strumento di prima può solo ALLARGARSI: ogni proprietà di prima c'è ancora con lo stesso tipo (descrizioni a parte),

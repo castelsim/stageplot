@@ -24,6 +24,8 @@ const controllo = {
 const versioneScena = { versione_scena: testoOpz, versione: numOpz, stato: z.enum(["bozza", "chiusa"]).optional(), esportata: z.boolean().optional() };
 
 export const SCHEMI_USCITA: Record<string, z.ZodType> = {
+  // `conta_evento` (25/12/2026): schema minimo per non pesare su tools/list; i campi stanno nel testo della risposta
+  conta_evento: oggetto({ avviso: z.string() }),
   tipi_elemento: oggetto({
     totale: z.number(),
     tipi: lista({ tipo: z.string(), nome: testoOpz, nome_en: testoOpz, categoria: testoOpz, w: numOpz, d: numOpz, a_rot_0: testoOpz }),

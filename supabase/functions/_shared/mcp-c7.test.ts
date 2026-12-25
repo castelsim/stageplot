@@ -45,7 +45,7 @@ Deno.test("C7: controlla_disposizione non cambia (un tipo solo-lettura resta rif
 
 // ── additività: tools/list di C7 contro quello di prima (fixture pre-C7): ingressi identici, uscite con le stesse proprietà e gli stessi `required`, in più solo il facoltativo
 import PRE from "./fixtures/mcp-tools-list-pre-c7.json" with { type: "json" };
-import { ingressoSoloAggiunte, nomiOggi, oggi, USCITA_NON_CONFRONTABILE } from "./mcp-n12-compat.ts";
+import { ingressoSoloAggiunte, nomiOggi, oggi, senzaAggiunti, USCITA_NON_CONFRONTABILE } from "./mcp-n12-compat.ts";
 // deno-lint-ignore no-explicit-any
 const aggiunta = (v: any, n: any, p: string): void => {
   if (v?.properties || n?.properties) {
@@ -59,7 +59,7 @@ Deno.test("C7: tools/list è un'aggiunta pura a prima (ingressi uguali, uscite s
   const j = await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 1, method: "tools/list" }), base()));
   const nuovo = j.result.tools as { name: string; inputSchema: unknown; outputSchema: unknown }[];
   const vecchio = PRE.tools as typeof nuovo;
-  assertEquals(nuovo.map((t) => t.name).sort(), nomiOggi(vecchio));   // N12_sem_3: tre strumenti tolti, i loro schemi si confrontano con quelli del sostituto
+  assertEquals(senzaAggiunti(nuovo).map((t) => t.name).sort(), nomiOggi(vecchio));   // N12_sem_3: tre strumenti tolti, i loro schemi si confrontano con quelli del sostituto
   for (const v of vecchio) {
     const n = nuovo.find((t) => t.name === oggi(v.name))!;
     // C6 (25/12/2026): le DESCRIZIONI dei campi possono cambiare (il testo verso il modello); tipi, campi e obbligatori dell'ingresso no
