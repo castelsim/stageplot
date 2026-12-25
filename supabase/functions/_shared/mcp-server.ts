@@ -26,7 +26,7 @@ import { campiDi, MAX_OPERAZIONI, medicinaSql, type OperazionePiatta, personaLet
 import { romaGMA, romaParti } from "./roma.ts";
 import { altreSezioniNote, CHIAVI_SEZIONI, colonneTabelle, elencoTabelle, testoSezioni } from "./mcp-sezioni.ts";import { giornoCalendario, giornoOperativo, giornoSettimana, oraRoma, prossimaVoce, sommaGiorni, traGiorni } from "./mcp-eventi.ts";
 import { componiFormazione, PRESET_ID } from "./mcp-compositore.ts";
-import { cercaTipiEsito, tipoLeggibile, TIPI_SOLO_LETTURA, costruisciDocumento, type Documento, LIMITI, linkProgetto, pulisciTesto, senzaInvisibili } from "./mcp-documento.ts";
+import { cercaSoloLettura, cercaTipiEsito, tipoLeggibile, TIPI_SOLO_LETTURA, costruisciDocumento, type Documento, LIMITI, linkProgetto, pulisciTesto, senzaInvisibili } from "./mcp-documento.ts";
 import { controllaEvento, eventoInUscita, riassuntoPalco, taglia, type DatiEvento } from "./mcp-punti.ts";
 import { type Conteggi, controlla, personeDi, type Controllo, type ElDoc, type InputControllo, NON_ANCORA_CONTROLLATO, sintesiPerDocumento, soloFormato } from "./mcp-controlli.ts";
 
@@ -436,12 +436,15 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       "Without `cerca` the list is compact; with `cerca` (a word in English or Italian: name, category or synonym, e.g. \"double bass\", \"drums\", \"grand piano\", \"music stand\", \"monitor wedge\") each entry also carries warnings (`avvertenza`), parts (`parti`) and DI: " +
       "for drums, timpani, pianos, guitarists, microphone zones or free text, search for the type before using it. Best matches come first. " +
       "To plan a whole line-up in ONE call, give `cerca` several comma-separated terms (\"grand piano, double bass, drums, tenor sax, wedge\"): one search per term, results merged (at most 12 per term). " +
-      "`senza_esito` lists the terms that matched nothing (those types do not exist: do not guess), `troncato: true` = some term had more matches than shown: search it alone. A word is matched as a whole word; below 3 letters only whole words match.",
+      "`senza_esito` lists the terms that matched nothing (those types do not exist: do not guess), `troncato: true` = some term had more matches than shown: search it alone. A word is matched as a whole word; below 3 letters only whole words match. `solo_lettura` lists matching types that exist in the app but that the connector can only read, not create.",
     inputSchema: z.object({ cerca: z.string().max(120).optional().describe("words to search for, in English or Italian, e.g. \"violin\", \"monitor wedge\", \"violino\". Several terms separated by commas search them all in one call: \"grand piano, double bass, drums, tenor sax, wedge\"") }),
     annotations: { title: "Element types", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, ({ cerca }) => {
-    const { tipi, senza_esito, troncato } = cercaTipiEsito(cerca);
-    return testo({ totale: tipi.length, tipi, ...(senza_esito.length ? { senza_esito } : {}), ...(troncato ? { troncato: true } : {}), tipi_solo_lettura: TIPI_SOLO_LETTURA });
+    const { tipi, senza_esito: senzaCat, troncato } = cercaTipiEsito(cerca);
+    /* C7: ciò che manca dal catalogo ma l'app ha (luci, corrente, musicisti, direttore, pezzi di batteria…): campo facoltativo `solo_lettura`; un termine trovato solo lì non è «senza esito» */
+    const sl = cerca ? cercaSoloLettura(cerca) : { voci: [], trovati: [] as string[] };
+    const senza_esito = senzaCat.filter((t) => !sl.trovati.includes(t));
+    return testo({ totale: tipi.length, tipi, ...(senza_esito.length ? { senza_esito } : {}), ...(sl.voci.length ? { solo_lettura: sl.voci } : {}), ...(troncato ? { troncato: true } : {}), tipi_solo_lettura: TIPI_SOLO_LETTURA });
   });
 
   server.registerTool("crea_progetto", {
@@ -700,7 +703,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       "plus `aggiornato_il_roma` (last change, Rome time) and `scena_attiva` (the scene that was open in the editor at the last save: `indice` = its position counted from 0, `dati_utente.nome` = its name; if unknown, the first scene with a `nota`). " +
       "By default only the ACTIVE scene comes in full (`scene`); the others are listed in `altre_scene` (`indice`, `id`, `dati_utente.nome` / `alternativa`, `elementi_totali`): pass `scena` (number counted from 0, or the scene id) to read another one in full, or `tutte: true` for every scene (large). " +
       "A scene may carry `dati_utente.alternativa` (the user's name for that alternative), `versione` (its version number), `stato` (bozza = draft, chiusa = closed: the editor does not change it), `esportata` (a PDF was exported) and `versione_scena`; the project carries `versione_palco`. Never contacts, notes, floor plan, channels or sharing links. At most 20 scenes and " +
-      "300 elements per scene (`elementi_totali` says how many there are). An element `tipo` may be a key that tipi_elemento does not list (lights, power, PA, curtains, desks…): the app has it, the connector can read it but not create it; `altro` = a key the app does not know. Read-only. " + (storico ? "With `cronologia: true` it also lists the earlier versions of the stage plot (answer key `cronologia`). " : "") + AVVISO_DATI,
+      "300 elements per scene (`elementi_totali` says how many there are). An element `tipo` may be a key that tipi_elemento does not list (lights, power, PA, curtains, desks, but also musicians, the conductor and the pieces of a drum kit): the app has it, the connector can read it but not create it; `altro` = a key the app does not know. Read-only. " + (storico ? "With `cronologia: true` it also lists the earlier versions of the stage plot (answer key `cronologia`). " : "") + AVVISO_DATI,
     inputSchema: z.object({
       id: z.string().describe("project id, from elenco_progetti (uuid format)"),
       scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)]).optional()

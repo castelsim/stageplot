@@ -219,7 +219,8 @@ Deno.test("C2: il testo libero è una forma con forma:\"testo\" (200×70, testo 
   assertEquals([c.shape, c.w, c.d], ["circle", 100, 100]);
   assert(!CATALOGO.testo && !CATALOGO.podiosp);
   assert(rifiuta([{ tipo: "forma", forma: "triangolo", x: 1, y: 1 }]).includes("forma must be one of"));
-  assert(rifiuta([{ tipo: "testo", x: 1, y: 1 }]).includes("unknown"));
+  assert(rifiuta([{ tipo: "testo", x: 1, y: 1 }]).includes("read-only type")); // C7: `testo` esiste nell'app (progetti salvati) ma non si crea: messaggio «solo lettura»
+  assert(rifiuta([{ tipo: "inventato_zz", x: 1, y: 1 }]).includes("unknown"));
   assert(cercaTipi("forma").find((v) => v.tipo === "forma")!.forme!.includes("testo"));
 });
 

@@ -181,6 +181,28 @@ function trovaTipi(q: string, catalogo: Catalogo): VoceTipo[] {
   }
   return trovati.sort((a, b) => a.intero - b.intero || a.grado - b.grado).map(({ k, t }) => voce(k, t));
 }
+/** C7 (D3): i tipi SOLO LETTURA che corrispondono alla ricerca (stesse regole: parole intere, sottostringa da 3 lettere), al massimo 12 per termine, senza doppioni. Servono a dire «esiste, ma il connettore non lo crea». */
+export type VoceSoloLettura = { tipo: string; nome: string; nome_en?: string; categoria: string };
+export function cercaSoloLettura(cerca?: unknown): { voci: VoceSoloLettura[]; trovati: string[] } {
+  const testoCerca = pulisciTesto(cerca, 120);
+  const termini = (testoCerca.includes(",") ? [...new Set(testoCerca.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean))].slice(0, 12) : [pulisciTesto(cerca, 60).toLowerCase()]).filter(Boolean);
+  const visti = new Set<string>(), voci: VoceSoloLettura[] = [], trovati: string[] = [];
+  for (const q of termini) {
+    const parole = q.split(" ").filter(Boolean).map((p) => SINONIMI_QUERY[p] ?? p);
+    let n = 0;
+    for (const [k, t] of Object.entries(TABELLE_LETTURA)) {
+      if (!tipoSoloLettura(k)) continue;
+      const pagliaio = `${k} ${t.nome ?? ""} ${t.nome_en ?? ""} ${t.cat}`.toLowerCase();
+      const intere = new Set(PAROLE_TIPO(pagliaio));
+      if (!parole.every((p) => intere.has(p) || intere.has(singolare(p)) || (p.length >= 3 && (pagliaio.includes(p) || pagliaio.includes(singolare(p)))))) continue;
+      if (!trovati.includes(q)) trovati.push(q);
+      if (++n > 12 || visti.has(k)) continue;
+      visti.add(k);
+      voci.push({ tipo: k, nome: t.nome ?? k, ...(t.nome_en ? { nome_en: t.nome_en } : {}), categoria: t.cat });
+    }
+  }
+  return { voci: voci.slice(0, 40), trovati };
+}
 export function cercaTipiEsito(cerca?: unknown, catalogo: Catalogo = CATALOGO, max = 60): EsitoTipi {
   /* U2: più termini separati da virgola («grand piano, double bass, drums») = una ricerca per termine, risultati uniti senza doppioni (un solo giro invece di uno per strumento) */
   const testoCerca = pulisciTesto(cerca, 120);
@@ -287,6 +309,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       if (!e || typeof e !== "object" || Array.isArray(e)) { dettagli.push(`${dove}: must be an object`); return; }
       const tipo = typeof e.tipo === "string" ? e.tipo : "";
       const t = Object.prototype.hasOwnProperty.call(catalogo, tipo) ? catalogo[tipo] : undefined;
+      if (!t && catalogo === CATALOGO && tipoSoloLettura(tipo)) { dettagli.push(`${dove}: read-only type "${tipo}": the connector can read it but cannot create or check it; leave it out`); return; }
       if (!t) { dettagli.push(`${dove}: unknown tipo "${pulisciTesto(tipo, 40)}" (see tipi_elemento)`); return; }
       const nuovoId = () => "i" + (items.length + 1);
       /* ── zona microfonica: poligono, senza x e y ── */
