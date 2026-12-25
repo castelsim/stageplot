@@ -8,7 +8,7 @@
 // una seconda rete. Fail-closed: token non plausibile = 404 identico a un token inesistente.
 import { createClient } from "jsr:@supabase/supabase-js@2.108.2";
 import { serviceRoleKey } from "../_shared/service-role-key.ts";
-import { DENY_TEXT, hashToken, isPlausibleToken, parseAnswer } from "../_shared/orc-invitations.ts";
+import { DENY_TEXT, EVENTI_RISPOSTA_MUSICISTA, hashToken, isPlausibleToken, parseAnswer } from "../_shared/orc-invitations.ts";
 import { leggiCorpoLimitato } from "../_shared/corpo-limitato.ts";
 
 /* in locale (supabase start) il browser di prova sta su 127.0.0.1:8077: si apre l'origine; in produzione
@@ -67,12 +67,12 @@ Deno.serve(async (req) => {
   const parsed = parseAnswer(body);
   if (!parsed.ok) return json({ error: parsed.error, message: "Risposta non capita: riprova dalla pagina." }, 422);
 
-  /* anti-abuso senza tabelle nuove: quante risposte ha scritto questo link nell'ultimo minuto */
+  /* anti-abuso senza tabelle nuove: quante scritture di risposta (sì/no, riconferme, rinunce, riserva) ha fatto questo link nell'ultimo minuto */
   const { data: inv } = await supabase.from("orc_invitations").select("id").eq("token_hash", tokenHash).maybeSingle();
   if (!inv) return denied("not_found");
   const since = new Date(Date.now() - RATE_WINDOW_MS).toISOString();
   const { count } = await supabase.from("orc_invitation_events").select("id", { count: "exact", head: true })
-    .eq("invitation_id", inv.id).eq("event", "responded").gte("at", since);
+    .eq("invitation_id", inv.id).in("event", [...EVENTI_RISPOSTA_MUSICISTA]).gte("at", since);
   if ((count ?? 0) >= RATE_MAX_WRITES) return json({ error: "rate_limited" }, 429);
 
   /* «sì, ma solo se manca qualcuno» = il sì di sempre + il segno sull'invito (0087); se il segno non si scrive resta un sì normale */
