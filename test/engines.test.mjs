@@ -26864,7 +26864,7 @@ t("N11_usa_3 · telefono: quota della profondità dritta in vista girata, Esport
   ok(/\.pdf-export\.m1 \.pdf-exp-foot \.mstatus \.btn\{[^}]*display:flex;width:fit-content/.test(stylesCss), "A2: «Passa ad A3» su una riga sua");
   ok(/\.pdf-export\.m1 #pdfCancel\{[^}]*min-height:40px/.test(stylesCss) && /#pdfCancel[^}]*\}/.test(stylesCss), "A2: Annulla compatto (resta rosso: .btn.danger non si tocca)");
   /* A3: area di tocco della pastiglia Scheda */
-  ok(/\.sc-pill-m::before\{content:"";position:absolute;[^}]*top:-12px;bottom:-12px\}/.test(stylesCss) && /\.sc-pill-m\{position:relative;/.test(stylesCss), "A3: area di tocco ≥ 44 px con ::before invisibile");
+  ok(/\.sc-pill-m::before\{content:"";position:absolute;[^}]*top:-13px;bottom:-13px\}/.test(stylesCss) && /\.sc-pill-m\{position:relative;/.test(stylesCss), "A3: area di tocco di 40 px con ::before invisibile (pastiglia da 16 px)");
   ok(!/\.mtop-sub\{[^}]*overflow:hidden/.test(stylesCss) && /\.pdf-export\.m1 \.pdf-exp-foot \.mstatus \.btn::before\{content:"";position:absolute;[^}]*top:-2px;bottom:-2px/.test(stylesCss), "A3: .mtop-sub non ritaglia l'area di tocco (prova con clic veri: test/e2e-esporta/scheda-tocco.mjs); A2: «Passa ad A3» tocco 44 px");
   ok(/\.mtop-sub #mStageSum\{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis\}/.test(stylesCss), "A3: la riga del palco si stringe con i puntini (la pastiglia non esce dalla barra)");
   /* A4: contrasto e ARIA */
@@ -53470,6 +53470,130 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     if (nuove.length || sparite.length || cambiate.length) throw new Error("conteggi app ↔ connettore (persone/sedie/sgabelli/leggii/leggioDirettore): NUOVE " + nuove.length + " " + JSON.stringify(nuove.slice(0, 8).map((k) => [k, res.diff[k]])) + " · SPARITE " + JSON.stringify(sparite.slice(0, 8)) + " · CAMBIATE " + JSON.stringify(cambiate.slice(0, 8)));
   });
 }
+
+/* ───────── PDP lotto 1 (25/12/2026): la scheda evento vista come piano di produzione, in sola lettura (src/scheda-piano.js). Dati inventati. ───────── */
+{
+  const CONV = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n"
+    + "| 28/12 09:00 | Scarico | Service | Porta del palco | detto al telefono |\n"
+    + "| 27/12 18:00-19:30 | Prova | Band a leggio | Palco | |\n"
+    + "| 27/12 sera | Cena | Tutti | | |\n"
+    + "| 28/12 da chiarire | Smontaggio | | | |\n"
+    + "| 27/12 16:00 oppure 17:00 | Arrivo | | | |";
+  const LOG = "Scarico: via dei Mulini, porta 2,5 m\n- Camerini: da chiarire\nReferente (Teatro): Marta E., +39 345 000 0000\nTeatro: via Roma 1\nriga senza etichetta\n\nParcheggio: piazza Nuova, da verificare";
+
+  t("PDP · le forme aperte sono le stesse di controlla_evento (mcp-punti.ts): una lista sola, per ora copiata", () => {
+    const ts = readFileSync(join(root, "supabase/functions/_shared/mcp-punti.ts"), "utf8");
+    const blocco = /export const FORME_APERTE[^=]*=\s*\[([\s\S]*?)\n\];/.exec(ts)[1];
+    const server = vm.runInNewContext("[" + blocco + "\n]");
+    eq(JSON.parse(JSON.stringify(A.PIANO_FORME_APERTE)), JSON.parse(JSON.stringify(server)));
+  });
+  t("PDP · stato di una riga: ogni forma aperta conta, anche con accenti e maiuscole; una forma chiusa nella stessa riga non la chiude", () => {
+    for (const x of ["da chiarire", "DA VERIFICARE", "da confermare", "da definire", "da sapere", "da decidere", "da firmare", "da scegliere", "non arrivata", "non registrato", "non trovate", "non ancora", "nessuna fonte", "nessuna conferma", "in attesa", "discordanti", "TBC", "to be confirmed", "TBA", "quando?", "| quando? | x |"])
+      eq(A.pianoStato("Voce: " + x), "da_chiarire", x);
+    eq(A.pianoStato("Voce: confermato, ma il saldo è da verificare"), "da_chiarire");
+    eq(A.pianoStato("Parcheggio: piazza Nuova"), "chiaro"); eq(A.pianoStato(""), "chiaro"); eq(A.pianoStato(null), "chiaro");
+    eq(A.pianoStato("in teatro oppure in sala"), "chiaro", "«oppure» fuori dalla cella Ora non conta");
+    eq(A.pianoStato("x", "16:00 oppure 17:00"), "da_chiarire", "«oppure» nella cella Ora conta");
+  });
+  t("PDP · giornata: giorno e ora, ordine per giorno e ora; la riga senza ora resta dopo quella che la precede; la nota conta per lo stato e non si vede", () => {
+    const g = A.pianoGiornata(CONV);
+    eq(g.map((x) => x.cosa), ["Arrivo", "Prova", "Cena", "Scarico", "Smontaggio"]);
+    eq(g.map((x) => x.giorno), ["27/12", "27/12", "27/12", "28/12", "28/12"]);
+    eq(g.map((x) => x.ora), ["16:00", "18:00", "", "09:00", ""]); eq(g[1].fine, "19:30"); eq(g[2].quando, "sera");
+    eq(g.map((x) => x.stato), ["da_chiarire", "chiaro", "chiaro", "chiaro", "da_chiarire"]);
+    eq(g[1].chi, "Band a leggio"); eq(g[3].dove, "Porta del palco"); ok(!JSON.stringify(g).includes("telefono"), "la colonna Nota non si mostra");
+    eq(A.pianoGiornata("| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 10:00 | A | | | ora da confermare |")[0].stato, "da_chiarire", "la nota conta per lo stato");
+  });
+  t("PDP · giornata: capodanno (dicembre prima di gennaio), senza giorno, riga senza ora in testa, testo fuori tabella e colonne diverse", () => {
+    const m = (righe) => "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n" + righe;
+    eq(A.pianoGiornata(m("| 01/01 11:00 | B | | | |\n| 31/12 18:00 | A | | | |")).map((x) => x.cosa), ["A", "B"]);
+    eq(A.pianoGiornata(m("| — | Zero | | | |\n| 18:00 | Due | | | |\n| 9:00 | Uno | | | |")).map((x) => x.cosa), ["Zero", "Uno", "Due"]);
+    eq(A.pianoGiornata(m("| 9:00 | Uno | | | |"))[0].ora, "09:00", "ora a due cifre");
+    const g = A.pianoGiornata("Nota a mano sugli orari\n\n| Ora | Cosa | Fonte |\n|---|---|---|\n| 15:30 | Convocazione | Sito del Comune |");
+    eq(g.map((x) => x.cosa), ["Nota a mano sugli orari", "Convocazione"], "nessuna riga di testo sparisce"); eq(g[1].chi, "", "senza colonna Chi è vuoto"); eq(g[1].dove, "", "«Fonte» non diventa «Dove»");
+    eq(A.pianoGiornata("| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| | | | | |").length, 0, "modello vuoto");
+    eq(A.pianoGiornata("| 20:00 | Cena | Tutti | | |").map((x) => x.cosa), ["Cena"], "senza intestazione le colonne sono quelle fisse");
+    eq(A.pianoGiornata(""), []);
+  });
+  t("PDP · voci «Etichetta: testo»: nessuna riga sparisce; senza etichetta si mostra intera; l'ora non è un'etichetta", () => {
+    const v = A.pianoVoci(LOG);
+    eq(v.length, LOG.split("\n").filter((r) => r.trim()).length);
+    eq(v.map((x) => x.etichetta), ["Scarico", "Camerini", "Referente (Teatro)", "Teatro", "", "Parcheggio"]);
+    eq(v[4].testo, "riga senza etichetta"); eq(v[1].testo, "da chiarire"); eq(v.map((x) => x.stato), ["chiaro", "da_chiarire", "chiaro", "chiaro", "chiaro", "da_chiarire"]);
+    eq(A.pianoVoci("Arrivo alle 18:00 dal retro")[0].etichetta, "", "18:00 non divide la riga");
+    eq(A.pianoVoci("x".repeat(61) + ": y")[0].etichetta, "", "etichetta oltre 60 caratteri: riga intera");
+    eq(A.pianoVoci("Luogo | Sala: grande")[0].etichetta, "", "con «|» non è un'etichetta");
+    eq(A.pianoVoci("Camerini:")[0], { etichetta: "Camerini", testo: "", stato: "chiaro", n: 0 });
+    eq(A.pianoVoci(""), []);
+  });
+  t("PDP · contatti: le etichette dei referenti; «Chiama» solo con un numero intero", () => {
+    const c = A.pianoContatti(A.pianoVoci(LOG));
+    eq(c.map((x) => x.etichetta), ["Referente (Teatro)", "Teatro"]);
+    eq(c[0].tel, "+393450000000"); eq(c[1].tel, "");
+    for (const e of ["Contatti", "Contatto service", "Service", "Produzione", "Organizzatore", "Comune"]) eq(A.pianoContatti(A.pianoVoci(e + ": Ada")).length, 1, e);
+    eq(A.pianoContatti(A.pianoVoci("Scarico: 333 1234567")).length, 0);
+    eq(A.pianoTel("Ada ••• 4567"), "", "numero oscurato: niente tel:"); eq(A.pianoTel("Ada ••• 3456"), "");
+    eq(A.pianoTel("entro il 27.12.2026"), "", "una data non è un numero"); eq(A.pianoTel("entro il 03.12.2026"), "", "nemmeno se comincia per 0");
+    eq(A.pianoTel("P.IVA 12345678901"), "", "non comincia da +, 0 o 3");
+    eq(A.pianoTel("fisso 0423 000000"), "0423000000");
+    eq(A.pianoTel("interno 345"), "");
+  });
+  t("PDP · da chiudere: è un filtro delle voci aperte di giornata, luogo, pasti e info; data e conto dei giorni, con date discordi non si sceglie", () => {
+    const sez = [["info", "Data: 27/12/2026\nAbiti: da decidere"], ["convocazioni", CONV], ["logistica", LOG], ["pasti", "Pranzo: da chiarire\nCena: offre il locale"], ["organico", "| Ruolo | Nome | Note |\n|---|---|---|\n| Voce | Ada | da chiarire |"], ["note", ""]].map(([sezione, testo]) => ({ sezione, testo }));
+    const m = A.pianoModello(sez, { oggi: "2026-12-20", evDate: "" });
+    eq(m.chiudere.map((x) => x.sez).join(), "convocazioni,convocazioni,logistica,logistica,pasti,info");
+    eq(m.giorni, 7); eq(m.vuoto, false);
+    eq(m.luogo.map((x) => x.etichetta), ["Scarico", "Camerini", "", "Parcheggio"], "i contatti non stanno due volte");
+    eq(m.contatti.length, 2);
+    eq(m.resto.map((x) => [x.sez, x.quante, x.daChiarire]), [["organico", 1, 1], ["info", 2, 0]], "righe compatte solo per le sezioni piene");
+    eq(m.tuttoChiaro, false);
+    eq(A.pianoModello(sez, { oggi: "2026-12-27", evDate: "2026-12-27" }).giorni, 0);
+    eq(A.pianoModello(sez, { oggi: "2026-12-28", evDate: "" }).giorni, null, "evento passato: niente conto");
+    eq(A.pianoModello(sez, { oggi: "2026-12-20", evDate: "2026-12-31" }).giorni, null, "documento e scheda discordi: mai scegliere");
+    eq(A.pianoModello([], { oggi: "2026-12-20", evDate: "2026-12-27" }).giorni, 7, "solo la data del documento");
+    eq(A.pianoModello([], { oggi: "2026-12-20" }).vuoto, true);
+    eq(A.pianoModello([{ sezione: "convocazioni", testo: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|" }], {}).vuoto, true);
+    const chiaro = A.pianoModello([{ sezione: "pasti", testo: "Cena: offre il locale" }], {}); eq(chiaro.tuttoChiaro, true);
+    const altrove = A.pianoModello([{ sezione: "pasti", testo: "Cena: offre il locale" }, { sezione: "organico", testo: "da chiarire" }], {});
+    eq([altrove.chiudere.length, altrove.tuttoChiaro], [0, false], "«da chiarire» nell'organico: non si dice «tutto chiaro»");
+  });
+  t("PDP · vista: ogni testo passa dall'escape; «Chiama» solo col numero; in sola lettura niente comandi di modifica", () => {
+    const x = "<img src=x onerror=alert(1)>";
+    const s = { titolo: "Prova", sezioni: [
+      { sezione: "convocazioni", testo: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| " + x + " | " + x + " da chiarire | " + x + " | " + x + " | |" },
+      { sezione: "logistica", testo: x + ": " + x + "\nReferente " + x + ": +39 345 000 0000 " + x },
+      { sezione: "pasti", testo: x }, { sezione: "info", testo: x + ": da chiarire" }] };
+    const h = A.pianoHtml(s, false, { oggi: "2026-12-20" });
+    ok(!h.includes("<img"), "nessun HTML del testo passa"); ok(h.includes("&lt;img"));
+    ok(h.includes('href="tel:+393450000000"'));
+    ok(/data-sc="pp" data-s="convocazioni"/.test(h));
+    const vuota = A.pianoHtml({ sezioni: [] }, false, {}); ok(/data-sc="mod" data-s="convocazioni"/.test(vuota), "scheda vuota: una frase e il tasto che apre Convocazioni");
+    ok(!/data-sc="mod"/.test(A.pianoHtml({ sezioni: [] }, true, {})), "sola lettura: niente tasto");
+    ok(!/pp-h/.test(vuota), "i blocchi vuoti non si mostrano");
+    ok(!/href="tel:/.test(A.pianoHtml({ sezioni: [{ sezione: "logistica", testo: "Referente: Ada ••• 4567" }] }, false, {})));
+  });
+}
+
+t("PDP · giornata senza tabella: la riga che COMINCIA con un'ora va nella colonna dell'ora e si ordina; le altre restano com'erano", () => {
+  const testo = "ore 21 concerto\n15:30 Band a leggio\n- 18.00 porte\n20:00-20:30 – cena\nOre 9.20: scarico\nporte alle 20:15\n12.04 consegna targhe\n2 camion\n27.12.2026 prova\n18:00 oppure 19:00 ritrovo";
+  const r = A.pianoGiornata(testo);
+  eq(r.length, 10, "nessuna riga persa");
+  eq(r.filter(x => x.ora).map(x => [x.ora, x.fine, x.cosa]), [["09:20", "", "scarico"], ["15:30", "", "Band a leggio"], ["18:00", "", "porte"], ["20:00", "20:30", "cena"], ["21:00", "", "concerto"]]);
+  eq(r.filter(x => !x.ora).map(x => x.cosa).sort(), ["12.04 consegna targhe", "18:00 oppure 19:00 ritrovo", "2 camion", "27.12.2026 prova", "porte alle 20:15"]);
+  eq(A.pianoGiornata("ore 15-17 prove")[0].fine, "17:00");
+  eq(A.pianoGiornata("25:00 x")[0].ora, "", "un'ora che non esiste resta testo"); eq(A.pianoGiornata("ore 21esima replica")[0].ora, "", "parola attaccata: non è un'ora");
+  eq(A.pianoGiornata("19:00 porte, da confermare")[0].stato, "da_chiarire");
+});
+t("PDP · «Discord» e «Discordia» non sono un «da chiarire»; le fonti discordi sì", () => {
+  eq(A.pianoStato("Canale: server Discord della band"), "chiaro"); eq(A.pianoStato("Brano: Discordia"), "chiaro");
+  eq(A.pianoStato("orari discordi"), "da_chiarire"); eq(A.pianoStato("data discorde"), "da_chiarire"); eq(A.pianoStato("Discord: da chiarire"), "da_chiarire");
+});
+t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte dalla prima riga", () => {
+  ok(/#mTop:has\(#mScheda:not\(\[hidden\]\)\)\{height:61px;padding-bottom:5px\}/.test(stylesCss), "testata più alta solo con la pastiglia, titolo e misure fermi");
+  ok(/body:has\(#mScheda:not\(\[hidden\]\)\) main\{top:61px\}/.test(stylesCss), "il palco parte sotto la linea");
+  ok(/\.sc-pill-m::before\{[^}]*top:-13px;bottom:-13px\}/.test(stylesCss) && /\.sc-pill-m\{[^}]*font:600 11px\/14px/.test(stylesCss), "pastiglia da 16 px, zona di tocco 40");
+  ok(/\.pp-tel\{[^}]*box-sizing:border-box;[^}]*align-items:flex-start;[^}]*padding:8px 0 0;[^}]*line-height:17\.55px/.test(stylesCss), "«Chiama» sulla prima riga");
+});
 
 /* ───────── N12_sem_5 (25/12/2026): le sezioni della scheda in UN posto (src/scheda-sezioni.js → scheda-sezioni.json).
    Qui: l'app (elenco, nomi, colonne, maschera) ha gli stessi valori di prima del lotto e il JSON del server è la copia fedele della fonte.
