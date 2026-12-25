@@ -4122,7 +4122,10 @@ body.scaletta-edit #selProps,body.scaletta-edit #groupProps,body.scaletta-edit #
 #props #scalettaSec .sc-tot b{font-variant-numeric:tabular-nums;font-size:15px}
 #props #scalettaSec .sc-tot small{display:block;color:var(--text-2);font-size:11px;margin-top:2px}
 #props #scalettaSec .sc-tot[hidden]{display:none}
-#props #scalettaSec #bScalettaDone{width:100%;margin-top:16px}
+#props #scalettaSec .sc-fine{display:flex;gap:8px;margin-top:16px}
+#props #scalettaSec #bScalettaDone{flex:1 1 auto;width:auto;margin:0}
+#props #scalettaSec #bScalettaPdf{flex:0 0 auto;width:auto;margin:0;padding-left:16px;padding-right:16px}
+#props #scalettaSec #bScalettaPdf:disabled{opacity:.45;cursor:default}
 body.sc-ro #props #scalettaSec .sc-acts,body.sc-ro #props #scalettaSec .sc-add{display:none}
 body.dark #props #scalettaSec .sc-row.sc-segno{background:#1f262c}
 body.dark #props #scalettaSec .sc-b:hover:not(:disabled){background:#222b38}
@@ -4131,7 +4134,7 @@ body.dark #props #scalettaSec .sc-b:hover:not(:disabled){background:#222b38}
   #props #scalettaSec .sc-row{grid-template-columns:22px minmax(0,1fr) 136px}
   #props #scalettaSec .sc-b{flex:0 0 44px;width:44px;height:44px;font-size:17px}
   #props #scalettaSec .sc-add .btn{min-height:44px;font-size:14px}
-  #props #scalettaSec #bScalettaDone{min-height:48px}
+  #props #scalettaSec #bScalettaDone,#props #scalettaSec #bScalettaPdf{min-height:48px}
 }
 /* Nelle Liste la scaletta è una riga senza i comandi dei layer: il conteggio va in fondo a destra */
 #layerRows .sc-lriga .layer-cnt,#layerRows .sc-lriga .layer-actbadge{margin-left:auto}
