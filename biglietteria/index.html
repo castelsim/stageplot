@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <!-- CSP: questa pagina parla SOLO con il backend di stageplot.it (RPC pubbliche + Edge Function bgl-prenota) e ne
      mostra le locandine (spazio pubblico bgl-locandine). Nessun terzo; supabase-js (da /vendor/) si carica solo per chi
-     prenota con Google, e parla con lo stesso backend. 127.0.0.1/localhost:54321 = stack Supabase locale per le prove:
-     bgl.js li usa solo se la pagina stessa è aperta da localhost (vedi configura()). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://vsodplqkuvnsdiikvmjb.supabase.co http://127.0.0.1:54321 http://localhost:54321; connect-src https://vsodplqkuvnsdiikvmjb.supabase.co http://127.0.0.1:54321 http://localhost:54321; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+     prenota con Google, e parla con lo stesso backend. SVILUPPO LOCALE (sicurezza 25/12/2026, B10): gli indirizzi
+     del stack Supabase locale (127.0.0.1:54321, localhost:54321) NON stanno più nella CSP online. Per provare in locale con ?api=…,
+     aggiungili a mano, solo sulla tua copia, a img-src e connect-src di questo meta (bgl.js usa ?api= solo da localhost, configura()). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://vsodplqkuvnsdiikvmjb.supabase.co; connect-src https://vsodplqkuvnsdiikvmjb.supabase.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <script>/* anti-clickjacking: incorniciata da un ALTRO sito, la pagina si nasconde e prova a uscire. Stessa logica di /richiesta/ e /orchestre/src/frame.js: frame-ancestors dentro un <meta> il browser lo ignora, e GitHub Pages non manda header. */try{if(window.self!==window.top){var _so=false;try{_so=window.top.location.origin===window.location.origin;}catch(_e){}if(!_so){document.documentElement.style.visibility="hidden";document.addEventListener("DOMContentLoaded",function(){var p=document.createElement("p");p.style.cssText="visibility:visible;font:16px/1.5 system-ui,sans-serif;padding:24px;max-width:34em";p.textContent="Questa pagina non si apre dentro la pagina di un altro sito. ";var a=document.createElement("a");a.href=window.location.href;a.target="_top";a.rel="noopener";a.textContent="Aprila da sola";p.appendChild(a);document.body.replaceChildren(p);});try{window.top.location.replace(window.location.href);}catch(_e){}}}}catch(_e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Il link porta con sé il codice per disdire (?c=): mai nei Referer, mai su Google. -->

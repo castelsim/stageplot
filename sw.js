@@ -29,7 +29,8 @@ var CACHE_PREFIX = "stageplot-";
    continuerebbe a servire la vecchia shell dell'app sotto la chiave "/", dove ora c'è la landing. */
 /* v4 (07/12/2026): librerie PDF aggiornate per sicurezza (jsPDF 4.2.1, pdf.js 4.10.38). vendor/ è stale-while-revalidate:
    senza il bump chi torna esporterebbe una volta ancora con la libreria vecchia, e la pdf.js di prima resterebbe in cache. */
-var CACHE = CACHE_PREFIX + "v4";
+/* v5 (25/12/2026): /oauth/, /richiesta/, /consulenza/ escono dal SW (sicurezza B6); il bump toglie le copie già salvate. */
+var CACHE = CACHE_PREFIX + "v5";
 var PRECACHE = [
   "/app/",                     /* shell dell'editor (la root è la landing, servita dalla rete) */
   "/app.js",                   /* bundle JS dell'app (caricato defer) — serve offline */
@@ -158,6 +159,11 @@ self.addEventListener("fetch", function (e) {
   if (url.pathname === "/voce" || url.pathname.indexOf("/voce/") === 0) return;
   /* Il ritorno da Google (/accedi/) porta un accesso: mai da una copia vecchia. */
   if (url.pathname.indexOf("/accedi/") === 0) return;
+  /* La pagina di consenso OAuth (/oauth/), il modulo di richiesta (/richiesta/) e la consulenza (/consulenza/): ogni correzione
+     deve arrivare alla prima visita, non con una di ritardo (sicurezza 25/12/2026, B6). Rete pura. */
+  if (url.pathname === "/oauth" || url.pathname.indexOf("/oauth/") === 0 ||
+      url.pathname === "/richiesta" || url.pathname.indexOf("/richiesta/") === 0 ||
+      url.pathname === "/consulenza" || url.pathname.indexOf("/consulenza/") === 0) return;
 
   /* Le navigazioni verso l'editor (anche /app/?view=…, /app/?utm_source=pwa) usano la stessa
      shell salvata sotto la chiave "/app/": la shell è l'app intera. */

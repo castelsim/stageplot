@@ -81,7 +81,7 @@
      due release nello stesso giorno restano distinguibili in telemetria e supporto. In locale/dev
      resta il placeholder. La sentinella del VALORE è distinta dall'identificatore window.__BUILD_ID__
      così il sed della CI non tocca il nome della variabile. -->
-<script>window.__APP_VERSION__="2026.12.24";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
+<script>window.__APP_VERSION__="2026.12.25";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
 <script>/* Handler globale errori (audit R1): un'eccezione non gestita non deve lasciare l'UI muta.
   Log in console + un avviso discreto (throttled), rassicurando che il lavoro non è andato perso.
   Ignora il rumore: "Script error." cross-origin ed errori di caricamento risorse (img/script/link). */
@@ -4262,7 +4262,10 @@ body.scaletta-edit #selProps,body.scaletta-edit #groupProps,body.scaletta-edit #
 #props #scalettaSec .sc-tot b{font-variant-numeric:tabular-nums;font-size:15px}
 #props #scalettaSec .sc-tot small{display:block;color:var(--text-2);font-size:11px;margin-top:2px}
 #props #scalettaSec .sc-tot[hidden]{display:none}
-#props #scalettaSec #bScalettaDone{width:100%;margin-top:16px}
+#props #scalettaSec .sc-fine{display:flex;gap:8px;margin-top:16px}
+#props #scalettaSec #bScalettaDone{flex:1 1 auto;width:auto;margin:0}
+#props #scalettaSec #bScalettaPdf{flex:0 0 auto;width:auto;margin:0;padding-left:16px;padding-right:16px}
+#props #scalettaSec #bScalettaPdf:disabled{opacity:.45;cursor:default}
 body.sc-ro #props #scalettaSec .sc-acts,body.sc-ro #props #scalettaSec .sc-add{display:none}
 body.dark #props #scalettaSec .sc-row.sc-segno{background:#1f262c}
 body.dark #props #scalettaSec .sc-b:hover:not(:disabled){background:#222b38}
@@ -4271,7 +4274,7 @@ body.dark #props #scalettaSec .sc-b:hover:not(:disabled){background:#222b38}
   #props #scalettaSec .sc-row{grid-template-columns:22px minmax(0,1fr) 136px}
   #props #scalettaSec .sc-b{flex:0 0 44px;width:44px;height:44px;font-size:17px}
   #props #scalettaSec .sc-add .btn{min-height:44px;font-size:14px}
-  #props #scalettaSec #bScalettaDone{min-height:48px}
+  #props #scalettaSec #bScalettaDone,#props #scalettaSec #bScalettaPdf{min-height:48px}
 }
 /* Nelle Liste la scaletta è una riga senza i comandi dei layer: il conteggio va in fondo a destra */
 #layerRows .sc-lriga .layer-cnt,#layerRows .sc-lriga .layer-actbadge{margin-left:auto}
@@ -5977,7 +5980,10 @@ html[data-render] .modal, html[data-render] .wl-card, html[data-render] #fbBox, 
       <button type="button" class="btn" data-sc-add="cambio">Cambio palco</button>
     </div>
     <div class="sc-tot" id="scTot" role="status"></div>
-    <button class="btn primary" id="bScalettaDone" type="button">Fatto</button>
+    <div class="sc-fine">
+      <button class="btn primary" id="bScalettaDone" type="button">Fatto</button>
+      <button class="btn" id="bScalettaPdf" type="button" title="Scarica o condividi la sola scaletta in PDF">PDF</button>
+    </div>
   </div>
   <!-- CAMBI DI PALCO (Versioni L3, 25/11/2026): chi esce, entra o si sposta rispetto al palco base. Pannello come «Scaletta»: dalle Liste, dal menu del telefono, dalla ricerca. Le righe le scrive renderCambi(). -->
   <div class="sec cb-sec" id="cambiSec" hidden>

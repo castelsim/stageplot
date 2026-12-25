@@ -22,6 +22,7 @@ import { z } from "npm:zod@4.6.7";
 import { leggiCorpoLimitato } from "./corpo-limitato.ts";
 import { type EsitoCrea, type EsitoToken, FORMA_JWT, metadataRisorsa, PERCORSO_METADATA, SFIDA_401, SFIDA_401_CHIAVE, SFIDA_401_TOKEN } from "./mcp-oauth.ts";
 import { SCHEMI_USCITA } from "./mcp-schemi.ts";
+import { romaGMA } from "./roma.ts";
 import { giornoOperativo, giornoSettimana, oraRoma, prossimaVoce, sommaGiorni, traGiorni } from "./mcp-eventi.ts";
 import { componiFormazione, PRESET_ID } from "./mcp-compositore.ts";
 import { CATALOGO, cercaTipi, costruisciDocumento, type Documento, LIMITI, linkProgetto, pulisciTesto } from "./mcp-documento.ts";
@@ -200,16 +201,8 @@ const booleano = (v: unknown) => (typeof v === "boolean" ? v : undefined);
 const pulito = (v: unknown, max: number) => (typeof v === "string" ? pulisciTesto(v, max) : "");
 /** togli le chiavi senza valore */
 const compatta = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
-/** Q2: UN SOLO fuso nelle uscite rivolte all'utente: ora di Roma «GG/MM/AAAA HH:MM», senza secondi né microsecondi (gli ISO UTC non servono a nessuna chiamata successiva) */
-const FORMATO_ROMA = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-export function romaGMA(iso: unknown): string | undefined {
-  if (typeof iso !== "string") return undefined;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return undefined;
-  const p: Record<string, string> = {};
-  for (const x of FORMATO_ROMA.formatToParts(d)) p[x.type] = x.value;
-  return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
-}
+/** Q2: UN SOLO fuso nelle uscite rivolte all'utente: ora di Roma «GG/MM/AAAA HH:MM» (N12: la funzione sta in `roma.ts`; qui resta l'export per i test e per chi la importava da qui) */
+export { romaGMA };
 /** «AAAA-MM-GG» (la forma del database) → «GG/MM/AAAA» (la forma dell'utente); altro = niente */
 const dataIt = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(0, 4)}` : undefined);
 /** una data chiesta dall'utente: «GG/MM/AAAA» o «AAAA-MM-GG», vera → «AAAA-MM-GG»; altrimenti null */

@@ -32656,6 +32656,90 @@ t("PDF: la scaletta lunga va a pagina nuova con l'intestazione, senza righe a me
   } finally { reset(); }
 });
 
+/* TASTO «PDF» del pannello Scaletta (25/12/2026): stessa pagina di Esporta, da sola, piede «GG/MM/AAAA HH:MM · 1 di N». */
+function jsPdfFintoPdf() {
+  const F = jsPdfFinto();
+  return function (o) { const d = F(o); d.deletePage = (i) => { d.pagine.splice(i - 1, 1); }; d.output = () => ({}); d.textWithLink = (t, x, y) => d.text(t, x, y); d.getTextWidth = (x) => String(x).length * 1.9; return d; };
+}
+taPdf("PDF dal tasto della scaletta: stesso documento di Esporta, una facciata fino a 30 righe, piede con giorno e ora «1 di N»", async () => {
+  reset();
+  A.state.titolo = "Concerto di prova v3";
+  A.state.scaletta = Array.from({ length: 30 }, (_, i) => ({ tipo: i === 14 ? "pausa" : i === 29 ? "bis" : "brano", titolo: "Brano " + (i + 1), durata: "4:00", note: "" }));
+  const l0 = A.loadJsPDF, j0 = A.jspdf;
+  A.loadJsPDF = () => Promise.resolve(); A.jspdf = { jsPDF: jsPdfFintoPdf() };
+  try {
+    const r = await A.scalettaPdfCostruisci();
+    eq(r.doc.pagine.length, 1, "30 righe stanno su UNA facciata");
+    const pg = r.doc.pagine[0], testi = pg.testi.map((x) => x.t);
+    ok(testi.some((x) => /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2} · 1 di 1$/.test(x)), "piede «GG/MM/AAAA HH:MM · 1 di N»: " + testi.filter((x) => /di 1/.test(x)));
+    ok(!testi.some((x) => /^v\d/.test(x)), "niente versione nel piede");
+    ok(testi.some((x) => /^Bis$|Bis/.test(x)) && testi.some((x) => /Pausa/.test(x)), "le righe di Pausa e Bis ci sono");
+    ok(pg.testi.filter((x) => !/stageplot\.it$|di 1$/.test(x.t)).every((x) => x.y < 297 - 17 && x.x >= 15 && x.x <= 195), "contenuto dentro i margini ≥ 15 mm e sopra il piede");
+    ok(/^Scaletta - Concerto di prova - \d{4}-\d{2}-\d{2} \d{4}\.pdf$/.test(r.nome), "nome file senza «vN»: " + r.nome);
+    /* stesso documento di Esporta: le righe della pagina sono quelle di scalettaPdf sul foglio condiviso */
+    const dE = jsPdfFintoPdf()({ format: "a4" }); A.scalettaPdf(dE);
+    const solo = (d) => d.pagine.slice(d === dE ? 1 : 0)[0].testi.filter((x) => !/di 1$|stageplot\.it$|^Concerto di prova/.test(x.t)).map((x) => x.t).join("|");
+    ok(!testi.some((x) => /^Concerto di prova/.test(x) && /v3/.test(x)) && testi.some((x) => x === "Concerto di prova"), "il foglio del tasto non porta la versione («v3») nell'intestazione");
+    ok(dE.pagine[1].testi.some((x) => /^Concerto di prova v3/.test(x.t)), "Esporta invece resta com'era (titolo com'è scritto)");
+    eq(solo(r.doc), solo(dE), "stesso testo di Esporta, nessun secondo disegno");
+    A.state.scaletta = [{ tipo: "brano", titolo: "", durata: "", note: "" }];
+    let ko = false; try { await A.scalettaPdfCostruisci(); } catch (_e) { ko = true; }
+    ok(ko, "scaletta vuota: nessun PDF");
+  } finally { A.loadJsPDF = l0; A.jspdf = j0; reset(); }
+});
+
+t("tasto PDF della scaletta: piccolo accanto a «Fatto», disattivo senza brani, condivisione sul telefono (25/12)", () => {
+  const h = readFileSync(join(root, "index.template.html"), "utf8");
+  ok(/<div class="sc-fine">\s*<button class="btn primary" id="bScalettaDone"[^>]*>Fatto<\/button>\s*<button class="btn" id="bScalettaPdf"[^>]*>PDF<\/button>/.test(h), "tasto secondario subito dopo «Fatto»");
+  ok(/bp\.disabled=vuota; bp\.title=vuota \? "Aggiungi almeno un brano"/.test(h), "senza brani è disattivato, con il suggerimento");
+  ok(/navigator\.canShare\(\{files:\[f\]\}\)[\s\S]{0,200}navigator\.share\(\{files:\[f\], title:r\.nome\}\)/.test(h), "sul telefono: Web Share col file, altrimenti scarica");
+  ok(/doc\.deletePage\(1\); pdfCredit\(doc, \{ora:ora\.testo\}\)/.test(h), "piede con giorno e ora");
+  ok(/if\(window\.__pdfScaletta===true && !scena\.foglio\) scalettaPdf\(doc\);/.test(h), "Esporta com'è");
+});
+
+t("PDF scaletta: passo ADATTIVO. 12 righe = passo di sempre (7,8 mm); 30 brani con note e titolo lungo = una facciata col Totale; il Totale non resta mai solo (25/12)", () => {
+  reset();
+  try {
+    const mk = (n, extra) => Array.from({ length: n }, (_, i) => Object.assign({ tipo: "brano", titolo: "Brano " + (i + 1), durata: "4:00", note: "" }, extra ? extra(i) : {}));
+    A.state.scaletta = mk(12);
+    const d12 = jsPdfFinto()({ format: "a4" }); ok(A.scalettaPdf(d12) === true, "12 righe stampate");
+    const ys = d12.pagine[1].testi.filter((x) => /^Brano \d+$/.test(x.t)).map((x) => x.y);
+    eq(ys.length, 12, "12 righe");
+    ok(Math.abs((ys[1] - ys[0]) - 7.8) < 0.01, "passo invariato per le liste corte: " + (ys[1] - ys[0]).toFixed(2));
+    A.state.scaletta = mk(30, (i) => i === 3 || i === 11 ? { note: "nota del brano " + (i + 1) } : i === 20 ? { titolo: "Un titolo davvero molto molto lungo che va a capo su più righe nel foglio della scaletta del concerto" } : {});
+    const d30 = jsPdfFinto()({ format: "a4" }); ok(A.scalettaPdf(d30) === true, "30 stampate");
+    eq(d30.pagine.length - 1, 1, "30 brani con 2 note e un titolo lungo: UNA facciata");
+    ok(d30.pagine[1].testi.some((x) => /^Totale/.test(x.t)), "con il Totale sulla stessa facciata");
+    ok(d30.pagine[1].testi.every((x) => x.y < 291), "niente sotto il fondo");
+    /* per ogni lunghezza da 20 a 44 brani: il Totale sta SEMPRE dentro la pagina (baseline ≤ 268 mm, sopra il piede) e mai solo sulla sua pagina */
+    for (let n = 20; n <= 44; n++) {
+      A.state.scaletta = mk(n, (i) => i % 7 === 3 ? { note: "nota " + i } : {});
+      const dn = jsPdfFinto()({ format: "a4" }); A.scalettaPdf(dn);
+      const pu = dn.pagine[dn.pagine.length - 1], tt = pu.testi.filter((x) => /^Totale/.test(x.t));
+      ok(tt.length === 1 && tt[0].y <= 268.5, n + " brani: Totale a y=" + (tt[0] && tt[0].y.toFixed(1)));
+      ok(pu.testi.some((x) => /^Brano \d+$/.test(x.t)), n + " brani: sulla pagina del Totale c'è almeno un brano");
+      if (n <= 30) eq(dn.pagine.length - 1, 1, n + " brani (con note) in una facciata");
+    }
+    /* 60 brani: più pagine, ma il Totale non è mai solo (c'è almeno una riga di brano sulla sua pagina) */
+    A.state.scaletta = mk(60);
+    const d60 = jsPdfFinto()({ format: "a4" }); A.scalettaPdf(d60);
+    const ult = d60.pagine[d60.pagine.length - 1];
+    ok(d60.pagine.length - 1 >= 2, "60 brani: più pagine");
+    const y60 = d60.pagine[1].testi.filter((x) => /^Brano \d+$/.test(x.t)).map((x) => x.y);
+    ok(Math.abs((y60[1] - y60[0]) - 7.8) < 0.01, "60 brani (2+ pagine comunque): passo e corpo normali, niente compressione: " + (y60[1] - y60[0]).toFixed(2));
+    ok(ult.testi.some((x) => /^Totale/.test(x.t)) && ult.testi.some((x) => /^Brano \d+$/.test(x.t)), "il Totale ha almeno una riga con sé sulla sua pagina");
+  } finally { reset(); }
+});
+
+t("tasto PDF: il nome del file è lo stesso nei tre percorsi (scheda, condivisione, scarica), senza lo stato (25/12)", () => {
+  const h = readFileSync(join(root, "index.template.html"), "utf8");
+  const f = h.slice(h.indexOf("function scalettaPdfApri(){"), h.indexOf("function scalettaContorno(){"));
+  ok(/function scarica\(r\)\{ r\.doc\.save\(r\.nome\); toastDownloaded\(r\.nome\); \}/.test(f), "scarica col nome costruito, senza passare da nomeConStato");
+  ok(!/pdfSave|nomeConStato/.test(f), "nessun -definitivo/-provvisorio aggiunto da nessun percorso");
+  ok(/finestra\.document|lk\.download=r\.nome/.test(f) && /navigator\.share\(\{files:\[f\], title:r\.nome\}\)/.test(f), "scheda e condivisione usano r.nome");
+  ok(/scalettaPdf\(doc, \{senzaVersione:true\}\)/.test(h), "il foglio del tasto è senza versione");
+});
+
 t("scaletta nell'anteprima e nel link condiviso: stesse righe, voci vuote fuori", () => {
   reset();
   A.state.scaletta = JSON.parse(JSON.stringify(SCALETTA_PROVA));
@@ -34970,9 +35054,9 @@ t("librerie PDF: vendor/pdf.min.js è jsPDF 4.2.1 + svg2pdf.js 2.9.0, caricabili
   ok(sez.indexOf(sha) > -1, "lo SHA-256 del bundle nel README: " + sha);
   ok(!/jsPDF 2\.5\.1/.test(leggiTemplate()), "il commento dell'editor non dice più la versione vecchia");
 });
-t("librerie PDF: la cache del service worker è v4, così chi torna non esporta con la libreria salvata di prima", () => {
+t("librerie PDF: la cache del service worker è almeno v4, così chi torna non esporta con la libreria salvata di prima", () => {
   const sw = readFileSync(join(root, "sw.js"), "utf8");
-  ok(/var CACHE = CACHE_PREFIX \+ "v4";/.test(sw), "il resto (vendor compreso) è stale-while-revalidate: senza il cambio di cache il primo export dopo il rilascio userebbe jsPDF 2.5.1");
+  ok(/var CACHE = CACHE_PREFIX \+ "v([4-9]|\d\d)";/.test(sw), "il resto (vendor compreso) è stale-while-revalidate: senza il cambio di cache il primo export dopo il rilascio userebbe jsPDF 2.5.1");
 });
 t("escape: ogni esc() pubblicata converte i cinque caratteri, apice singolo compreso (testo e attributi)", () => {
   const funzione = (testo, da) => { let i = testo.indexOf("{", da), n = 0; for (; i < testo.length; i++) { if (testo[i] === "{") n++; else if (testo[i] === "}" && --n === 0) return testo.slice(da, i + 1); } throw new Error("funzione non chiusa"); };
@@ -52491,6 +52575,7 @@ t("Scala/inspector: icona di lato nel catalogo e nel pannello; ogni testo nuovo 
 const provaClassificaErrore = (App) => {
   const C = (err, st) => App.classificaErroreCloud(err, st);
   eq(C({ code: "54000", message: "stageplot: troppi progetti su questo account (500): elimina quelli che non servono" }, 400), { definitivo: true, chiave: "quota" }, "501° progetto");
+  eq(C({ code: "54000", message: "stageplot: spazio dell'account esaurito (300 MB): svuota il Cestino o togli le planimetrie che non usi" }, 400), { definitivo: true, chiave: "spazio" }, "tetto di spazio dell'account (0131)");
   eq(C({ code: "23514", message: 'new row for relation "stageplot_projects" violates check constraint "stageplot_projects_data_max"' }, 400), { definitivo: true, chiave: "troppoGrande" }, "documento oltre 6 MB");
   eq(C({ code: "23514", message: 'violates check constraint "stageplot_projects_venue_max"' }, 400), { definitivo: true, chiave: "planimetriaGrande" }, "planimetria oltre 16 MB");
   eq(C({ code: "23514", message: 'violates check constraint "stageplot_projects_title_max"' }, 400), { definitivo: true, chiave: "rifiuto" }, "altro vincolo violato");
@@ -52510,6 +52595,7 @@ const provaClassificaErrore = (App) => {
 t("Salvataggio A1-07 · classificaErroreCloud: tetti, quota, permesso e richieste rifiutate sono definitivi; rete, timeout e 5xx si ritentano; mutazioni rosse", () => {
   provaClassificaErrore(A);
   throws(() => provaClassificaErrore(mutata('if(code==="54000" && /troppi progetti|\\b500\\b/i.test(testo)) return {definitivo:true, chiave:"quota"};', "")), undefined);
+  throws(() => provaClassificaErrore(mutata('if(code==="54000" && /spazio dell\'account esaurito/i.test(testo)) return {definitivo:true, chiave:"spazio"};', "")), undefined);   /* senza: il tetto di spazio sarebbe ritentato ogni minuto */
   throws(() => provaClassificaErrore(mutata('if(/stageplot_projects_data_max/.test(testo)) return {definitivo:true, chiave:"troppoGrande"};', "")), undefined);
   throws(() => provaClassificaErrore(mutata('if(st===403 || (st>0 && code==="42501"))', 'if(false)')), undefined);
   throws(() => provaClassificaErrore(mutata("if(st>0 && /^2[23]/.test(code))", "if(st>0 && /^2[23]|^5/.test(code))")), undefined);   /* 57014 non è un rifiuto */
@@ -52598,11 +52684,11 @@ t("Salvataggio A1-06 · l'id pendente dell'INSERT sta nello slot locale (rispost
 });
 t("Salvataggio A1-07 · testi: ogni motivo ha il suo testo in italiano e inglese, con gli stessi segnaposto", () => {
   const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
-  const chiavi = ["tel.salva.rifiutato", "tel.salva.rifiutatoM", "salva.nessunaRisposta", "salva.pesante", "salva.rifiuto.troppoGrande", "salva.rifiuto.planimetriaGrande", "salva.rifiuto.quota", "salva.rifiuto.permesso", "salva.rifiuto.altro"];
+  const chiavi = ["tel.salva.rifiutato", "tel.salva.rifiutatoM", "salva.nessunaRisposta", "salva.pesante", "salva.rifiuto.troppoGrande", "salva.rifiuto.planimetriaGrande", "salva.rifiuto.quota", "salva.rifiuto.spazio", "salva.rifiuto.permesso", "salva.rifiuto.altro"];
   const sp = (s) => [...String(s).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
   for (const k of chiavi) { ok(typeof it[k] === "string" && it[k].length > 8, k + " in italiano"); ok(typeof en[k] === "string", k + " in inglese"); eq(sp(en[k]), sp(it[k]), k + ": stessi segnaposto"); }
   ok(!/riprov/i.test(it["tel.salva.rifiutato"]) && !/riprov/i.test(it["salva.rifiuto.altro"].replace("Riprovare non serve", "")), "un rifiuto non promette di riprovare");
-  for (const c of ["troppoGrande", "planimetriaGrande", "quota", "permesso", "rifiuto"]) { const v = A.testoRifiutoCloud(c, { max: 5, mb: "5.4", codice: "X" }); ok(typeof v === "string" && !/\{\w+\}/.test(v), "testo del motivo «" + c + "» senza segnaposto rimasti: " + String(v).slice(0, 50)); }
+  for (const c of ["troppoGrande", "planimetriaGrande", "quota", "spazio", "permesso", "rifiuto"]) { const v = A.testoRifiutoCloud(c, { max: 5, mb: "5.4", codice: "X" }); ok(typeof v === "string" && !/\{\w+\}/.test(v), "testo del motivo «" + c + "» senza segnaposto rimasti: " + String(v).slice(0, 50)); }
 });
 
 /* Rifiniture delle scale (22/12/2026): «ad arco» a schermo, frase delle scale nel documento tutto italiano o tutto inglese, rider coi conteggi esatti */
@@ -52912,6 +52998,99 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
       eq({ persone: k.persone, sedie: k.sedie, sgabelli: k.sgabelli, leggii: k.leggii, leggio_direttore: k.leggio_direttore }, { persone, sedie, sgabelli, leggii: L.leggii, leggio_direttore: L.direttore }, n + ": conti del connettore e dell'app");
     });
     eq(esiti[0].conti.persone, 9 + 6 + 4, "9 archi + 6 doppie in più + 4 voci");
+  });
+}
+
+/* ───────── Server MCP, N12 (25/12/2026): TEST D'ORO LARGO dei conteggi app ↔ connettore ─────────
+   Un documento con UN solo elemento per ogni tipo delle tabelle generate (371 tipi; i 117 del catalogo del connettore `mcp-tipi.json` ne sono un sottoinsieme)
+   × ogni combinazione delle opzioni che quel tipo ammette (secondo i suoi flag: postazione, doppio, voce, chitarra, tastiera, panca, sgabello, parti…).
+   Persone, sedie, sgabelli, leggii e leggio del direttore del connettore (`controlla`, Deno) si confrontano con l'app vera, elemento per elemento.
+   Nessun dato vero. Le differenze già note e NON ancora decise da Simone stanno in DIFFERENZE_NOTE: il test diventa rosso solo per quelle nuove (o se una nota sparisce). */
+{
+  const tabO = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/mcp-controlli-tabelle.json"), "utf8")).tipi;
+  const catO = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/mcp-tipi.json"), "utf8")).tipi;
+  /** DIFFERENZE_NOTE: chiave "tipo | opzioni" → { app, server } come stringa "persone/sedie/sgabelli/leggii/leggioDir". Vedi la tabella nella PR N12. */
+  const DIFFERENZE_NOTE = {};   // N12: le 81 differenze della posa «in piedi» (chitarre, basso, classica, stage piano) sono chiuse: `piedi` nelle tabelle dei controlli anche per i tipi che non sono postazioni
+  const generaOro = () => {
+    const out = [];
+    for (const tipo of Object.keys(tabO).sort()) {
+      const f = tabO[tipo], assi = {};
+      const bool3 = [undefined, true, false];
+      if (f.post || f.dt || f.voce || f.gtr || f.tast || f.lx || f.bench || f.benchOpt || f.sgab != null || f.legp || f.kit || f.tfig || f.salto || f.mus) assi.leggio = bool3;
+      if (f.post || f.voce || f.gtr || f.sgab != null || f.mus || f.dt) assi.sedia = bool3;
+      if (f.post) { assi.doppia = [undefined, true]; assi.poltrona = [undefined, true]; }
+      if (f.post || f.tfig || f.piedi || f.voce || f.gtr || f.tast || f.salto) assi.posa = [undefined, "piedi"];
+      if (f.post || f.tfig || f.gtr || f.voce || f.piedi || f.tast || f.salto || tipo === "direttore" || tipo.startsWith("musChit")) assi.look = [undefined, "schematico"];
+      if (f.bench || f.benchOpt || f.tast) assi.panca = bool3;
+      if (f.tast) assi.leggio2 = [undefined, true];
+      if (f.salto || tipo === "direttore" || tipo.startsWith("musChit") || f.gtr || f.post) assi.sgab = [undefined, true];
+      if (f.legp || f.kit || tipo === "batteria" || tipo.startsWith("timpani") || tipo === "percussioni") assi.partsStool = [undefined, true, false];
+      if (f.legp || f.kit || tipo === "batteria" || tipo.startsWith("timpani") || tipo === "percussioni") assi.partsLeggio = [undefined, true];
+      const chiavi = Object.keys(assi);
+      let combo = [{}];
+      for (const k of chiavi) { const n = []; for (const c of combo) for (const v of assi[k]) n.push(v === undefined ? c : { ...c, [k]: v }); combo = n; }
+      for (const c of combo) {
+        const extra = {}, desc = [];
+        for (const k of Object.keys(c).sort()) {
+          desc.push(k + "=" + c[k]);
+          if (k === "partsStool" || k === "partsLeggio") { extra.parts = extra.parts || {}; extra.parts[k === "partsStool" ? "stool" : "leggio"] = c[k]; } else extra[k] = c[k];
+        }
+        out.push({ tipo, chiave: tipo + " | " + (desc.join(" ") || "—"), item: { id: "i1", type: tipo, x: 600, y: 400, rot: 0, label: "t", ...extra } });
+      }
+    }
+    return out;
+  };
+  const contiApp = (item) => {
+    const cl = [JSON.parse(JSON.stringify(item))]; let persone = 0, sedie = 0, sgabelli = 0;
+    for (const it of cl) { sedie += A.sedieDi(it); A.sgabelliDi(it).forEach((p) => { sgabelli += p[1]; }); if (tabO[it.type] && tabO[it.type].mus) persone += A.organicoPosti(it); }
+    const L = A.leggiiConteggio(cl);
+    return [persone, sedie, sgabelli, L.leggii, L.direttore].join("/");
+  };
+  const confrontaOro = () => {
+    const casi = generaOro();
+    const ingressi = casi.map((c) => ({ palco: { w: 1200, d: 800 }, items: [c.item], modo: "esistente" }));
+    const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", join(root, "test/fixtures/mcp-controlla.ts")], { input: JSON.stringify(ingressi), encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+    if (r.error && r.error.code === "ENOENT") { if (process.env.CI) throw new Error("deno non trovato in CI"); console.log("      (deno assente: prova saltata)"); return null; }
+    if (r.status !== 0) throw new Error("deno: " + (r.stderr || "").slice(0, 400));
+    const esiti = JSON.parse(r.stdout), diff = {};
+    casi.forEach((c, i) => {
+      const k = esiti[i].conti, srv = [k.persone, k.sedie, k.sgabelli, k.leggii, k.leggio_direttore].join("/"), app = contiApp(c.item);
+      if (srv !== app) diff[c.chiave] = { app, server: srv };
+    });
+    return { casi, diff };
+  };
+  t("MCP N12 · test d'oro largo: ogni tipo × ogni combinazione di opzioni, conti del connettore = conti dell'app (tranne DIFFERENZE_NOTE)", () => {
+    const res = confrontaOro(); if (!res) return;
+    for (const k of Object.keys(catO)) ok(tabO[k], "il tipo del catalogo del connettore «" + k + "» manca nelle tabelle dei controlli");
+    ok(res.casi.length > 1500, "il test deve coprire molte combinazioni (oggi " + res.casi.length + ")");
+    ok(new Set(res.casi.map((c) => c.tipo)).size === Object.keys(tabO).length, "ogni tipo delle tabelle ha almeno un caso");
+    if (process.env.ORO_DUMP) writeFileSync(process.env.ORO_DUMP, JSON.stringify(res.diff, null, 1));   // per riscrivere DIFFERENZE_NOTE dopo una decisione
+    const nuove = Object.keys(res.diff).filter((k) => !DIFFERENZE_NOTE[k]);
+    const sparite = Object.keys(DIFFERENZE_NOTE).filter((k) => !res.diff[k]);
+    const cambiate = Object.keys(res.diff).filter((k) => DIFFERENZE_NOTE[k] && (DIFFERENZE_NOTE[k].app !== res.diff[k].app || DIFFERENZE_NOTE[k].server !== res.diff[k].server));
+    if (nuove.length || sparite.length || cambiate.length) throw new Error("conteggi app ↔ connettore (persone/sedie/sgabelli/leggii/leggioDirettore): NUOVE " + nuove.length + " " + JSON.stringify(nuove.slice(0, 8).map((k) => [k, res.diff[k]])) + " · SPARITE " + JSON.stringify(sparite.slice(0, 8)) + " · CAMBIATE " + JSON.stringify(cambiate.slice(0, 8)));
+  });
+}
+
+/* ───────── N12 (25/12/2026): UN fuso di Roma. `_shared/roma.ts` (TS) contro le due copie dichiarate che non possono importarlo: app (`schOraRoma`, src/scheda-pdf.js)
+   e Worker di rendering (`testoStriscia`, vivo.js: sta nel repo privato, qui ne è riportata l'espressione ESATTA; la stessa lista va nel test del Worker). */
+{
+  const ISTANTI = [["2026-12-31T22:30:00Z", "31/12/2026 23:30"], ["2026-12-31T23:30:00Z", "01/01/2027 00:30"], ["2026-03-29T00:59:00Z", "29/03/2026 01:59"], ["2026-03-29T01:00:00Z", "29/03/2026 03:00"],
+    ["2026-10-25T00:59:00Z", "25/10/2026 02:59"], ["2026-10-25T01:00:00Z", "25/10/2026 02:00"], ["2028-02-29T22:59:00Z", "29/02/2028 23:59"], ["2028-02-29T23:00:00Z", "01/03/2028 00:00"]];
+  // Worker, vivo.js `testoStriscia` (riga 85-88): copia dichiarata
+  const workerGMA = (iso) => { const d = new Date(iso); const p = Object.fromEntries(new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d).map((x) => [x.type, x.value])); return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`; };
+  const SCR = { console, Intl, Date }; SCR.window = SCR; SCR.self = SCR; SCR.globalThis = SCR; vm.createContext(SCR);
+  vm.runInContext(readFileSync(join(root, "src/scheda-pdf.js"), "utf8"), SCR);   // solo la funzione dell'ora: nessun jsPDF
+  t("MCP N12 · fuso di Roma: roma.ts = app (schOraRoma) = Worker (testoStriscia) su 8 istanti (mezzanotte, cambi d'ora di marzo e ottobre, 29 febbraio)", () => {
+    const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", join(root, "test/fixtures/roma-gma.ts")], { input: JSON.stringify(ISTANTI.map((x) => x[0])), encoding: "utf8" });
+    if (r.error && r.error.code === "ENOENT") { if (process.env.CI) throw new Error("deno non trovato in CI"); console.log("      (deno assente: prova saltata)"); return; }
+    if (r.status !== 0) throw new Error("deno: " + (r.stderr || "").slice(0, 400));
+    const ts = JSON.parse(r.stdout);
+    ISTANTI.forEach(([iso, atteso], i) => {
+      eq(ts[i], atteso, "roma.ts " + iso);
+      eq(SCR.schOraRoma(new Date(iso)).testo, atteso, "app schOraRoma " + iso);
+      eq(workerGMA(iso), atteso, "Worker testoStriscia " + iso);
+    });
   });
 }
 
@@ -53229,6 +53408,24 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     ok(/PT403/.test(sql) && /token_oauth_non_ammesso/.test(sql), "mcp_uid_app solleva 403");
     ok(/\^scheda_\(leggi\|aggiorna\|cronologia\|ripristina\)\$/.test(leggiTemplate()), "il client passa solo le RPC ammesse");
   });
+  t("N8-1 spazi dedicati · porte: l'app passa da mcp_uid_app (403 ai token OAuth) e mai da anon; la chiave solo anon; il cancello OAuth ha le due porte; interruttore spento di serie; le sp_* solo service_role", () => {
+    const sql = readFileSync(join(root, "supabase/migrations", readdirSync(join(root, "supabase/migrations")).find((n) => /_spazi_dedicati\.sql$/.test(n))), "utf8");   // il numero lo decide l'ordine di merge: si cerca per nome
+    for (const f of ["spazio_leggi", "spazio_modifica"]) {
+      const corpo = new RegExp("create or replace function public\\." + f + "\\([\\s\\S]*?\\$\\$;", "i").exec(sql);
+      ok(corpo && /mcp_uid_app\(\)/.test(corpo[0]), f + ": passa da mcp_uid_app() (403 ai token OAuth)");
+      ok(!new RegExp("grant execute on function public\\." + f + "\\([^)]*\\) to[^;\\n]*\\banon\\b", "i").test(sql), f + ": mai a anon");
+    }
+    for (const f of ["mcp_utente_spazio_leggi", "mcp_utente_spazio_modifica"]) {
+      ok(new RegExp("grant execute on function public\\." + f + "\\([^)]*\\) to authenticated, service_role").test(sql), f + ": solo authenticated (il cancello lascia passare i soli token) e service_role");
+      ok(sql.includes("'POST /rpc/" + f + "'"), f + ": nell'elenco del cancello OAuth");
+    }
+    for (const f of ["mcp_spazio_leggi", "mcp_spazio_modifica"]) ok(new RegExp("grant execute on function public\\." + f + "\\([^)]*\\) to anon, authenticated, service_role").test(sql), f + ": con la chiave `spk_` (anon)");
+    ok(/'spazi', 0\)/.test(sql), "interruttore `spazi` spento di serie");
+    ok(/like 'sp\\_%'[\s\S]*grant execute on function %s to service_role/.test(sql), "tutte le sp_* solo a service_role");
+    ok(!/grant execute on function public\.sp_[a-z_]+\([^)]*\) to[^;\n]*(anon|authenticated)/.test(sql), "nessuna sp_* ad anon o authenticated");
+    ok(/create trigger sp_spazi_utente/.test(sql), "il proprietario della riga è quello del progetto (trigger)");
+    ok(/create policy o3_oauth_nega on public\.stageplot_spazi as restrictive/.test(sql), "policy restrittiva per i token OAuth");
+  });
 }
 
 /* ===== S4 (24/12/2026): i fogli della cartellina dalla scheda evento (src/scheda-pdf.js) =====
@@ -53412,6 +53609,16 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     ok(/window\.__schedaCloud\s*=/.test(appjs) && /schedaBtn\("pdf",t,"sc-ghost"/.test(appjs) && /pdfB\("cartellina_a3"/.test(appjs) && /corpo\+=schedaPdfHtml\(s\)/.test(appjs), "bottoni PDF nel pannello Scheda");
     ok(!/pdfSchedaDocs|data-schedadoc/.test(leggiShell()), "niente doppioni nel menù Esporta");
     ok(/schedaPdfCostruisci\(documento, sc, \{con_telefoni:true\}\)/.test(appjs), "il bottone usa la stessa costruzione");
+  });
+  t("N8-1 · lo specchio SQL della scaletta letto dal PDF del fonico: N°, Titolo, Chi canta; bis dal «(BIS)»; Note, ora, microfoni e «da chiarire» NON escono", () => {
+    /* la STESSA stringa è prodotta da sp_scaletta_md e provata in supabase/tests/spazi/tests.sql (§ 9) */
+    const SPECCHIO = "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|\n|  | ▸ Parlato · Saluti | parla: Presentatrice Finta | 21:05 |\n| 1 | Primo Brano | Anna Verdi | chitarra in rilievo · 21:10 |\n|  | PAUSA · Pausa breve |  |  |\n| 2 | Secondo Brano | da chiarire | da chiarire |\n| 3 | Ultimo Brano (BIS) | Tutti |  |\n|  | FINE |  |  |";
+    const sc = SC.schScaletta({ scaletta: SPECCHIO });
+    eq(sc.brani, 2, "due brani numerati"); eq(sc.bis, 1, "un bis riconosciuto dal «(BIS)»");
+    const bis = sc.righe.find((r) => r.tipo === "bis"); eq(bis.titolo, "Ultimo Brano", "il bis senza «(BIS)» nel titolo"); eq(bis.chi, "Tutti");
+    const x = paginePdf(genera("scaletta_fonico", SCHEDA(1, { scaletta: SPECCHIO })).doc)[0];
+    for (const att of ["Primo Brano", "Anna Verdi", "Secondo Brano", "Ultimo Brano", "BIS"]) ok(x.includes(att), "manca «" + att + "»");
+    for (const no of ["chitarra in rilievo", "21:10", "da chiarire", "(BIS)"]) ok(!x.includes(no), "non dovrebbe esserci «" + no + "»");
   });
 }
 
@@ -53610,6 +53817,57 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     ok(!es[8].ok && !es[9].ok);
   });
 }
+
+/* ---- sicurezza 25/12/2026 (sic_8): tetti ai documenti da fuori, sw, CSV ---- */
+function sic8Link(hash) {
+  /* apre un hash e dice se il documento è stato preparato/aperto, e se è comparso l'avviso «troppo grande» */
+  const st = { toast: [], prep: 0, replaceState: 0 };
+  const sv = { setTimeout: A.setTimeout, toast: A.__toast, prepareDoc: A.prepareDoc, replaceState: A.history && A.history.replaceState };
+  A.setTimeout = (fn) => { fn(); return 0; };
+  A.__toast = (m, err) => st.toast.push((err ? "!" : "") + m);
+  A.prepareDoc = function (o) { st.prep++; return sv.prepareDoc(o); };
+  A.location.hash = hash;
+  try { st.ret = A.loadFromHash(); } finally { A.setTimeout = sv.setTimeout; A.__toast = sv.toast; A.prepareDoc = sv.prepareDoc; A.location.hash = ""; }
+  return st;
+}
+const docConElementi = (n) => ({ items: Array.from({ length: n }, (_, i) => ({ id: "e" + i, type: "chair", x: i, y: 0, w: 40, d: 40, rot: 0 })) });
+t("sic_8/B7 · link #p= con troppi elementi: avviso, niente prepareDoc, nessun blocco", () => {
+  const l = sic8Link("#p=" + A.LZString.compressToEncodedURIComponent(JSON.stringify(docConElementi(30001))));
+  eq(l.ret, false); eq(l.prep, 0, "prepareDoc non deve partire"); ok(l.toast.some((m) => /troppo grande/.test(m)), "avviso mostrato: " + JSON.stringify(l.toast));
+});
+t("sic_8/B7 · al limite (30000 elementi) il link si apre; a 30001 no; 14 versioni da 230 elementi passano", () => {
+  const catorde = { _doc: 1, active: "v0", variants: Array.from({ length: 14 }, (_, k) => ({ id: "v" + k, name: "V", state: docConElementi(230) })) };
+  eq(A.contaElementiDoc(catorde), 3220); ok(!A.docOltreTetti(catorde), "14 versioni da 230 elementi: sotto il tetto");
+  const l = sic8Link("#p=" + A.LZString.compressToEncodedURIComponent(JSON.stringify(docConElementi(30000))));
+  eq(l.prep, 1, "prepareDoc parte: il tetto non scatta"); eq(l.toast.length, 0);
+});
+t("sic_8/B7 · conta gli elementi di TUTTE le varianti, non solo della prima", () => {
+  const doc = { _doc: 1, active: "a", variants: [1, 2].map((k) => ({ id: "v" + k, name: "V", state: docConElementi(15001) })) };
+  eq(A.contaElementiDoc(doc), 30002); ok(A.docOltreTetti(doc));
+  const l = sic8Link("#p=" + A.LZString.compressToEncodedURIComponent(JSON.stringify(doc)));
+  eq(l.ret, false); eq(l.prep, 0);
+});
+t("sic_8/B7 · testo decompresso oltre 5 MB e link compresso oltre 1 MB: rifiutati prima di prepareDoc", () => {
+  const grosso = JSON.stringify({ items: [], titolo: "x".repeat(5 * 1024 * 1024 + 10) });
+  const l = sic8Link("#p=" + A.LZString.compressToEncodedURIComponent(grosso));
+  eq(l.ret, false); eq(l.prep, 0); ok(l.toast.length === 1);
+  const l2 = sic8Link("#d=" + "A".repeat(1024 * 1024 + 1));
+  eq(l2.ret, false); eq(l2.prep, 0); ok(l2.toast.length === 1);
+});
+t("sic_8/B7 · i tetti stanno anche sull'import di file (file.size prima di leggere, elementi dopo il parse)", () => {
+  const src = leggiTemplate();
+  ok(/if\(f\.size>TETTO_FILE\)\{ io\(/.test(src), "import da menù: controllo di file.size");
+  ok(/if\(f\.size>TETTO_FILE\)\{ errore\(/.test(src), "import «Importa o copia»: controllo di file.size");
+  eq(src.split("if(docOltreTetti(parsed)) throw").length - 1, 2, "entrambi gli import contano gli elementi prima di prepareDoc");
+  eq(A.TETTO_FILE, 32 * 1024 * 1024); eq(A.TETTO_ELEMENTI, 30000); eq(A.TETTO_TESTO, 5 * 1024 * 1024);
+});
+t("sic_8/B6 · sw.js: /oauth/, /richiesta/, /consulenza/ escono dal service worker PRIMA di respondWith, cache bumpata", () => {
+  const sw = readFileSync(join(root, "sw.js"), "utf8");
+  const fetchH = sw.slice(sw.indexOf('addEventListener("fetch"'));
+  const resp = fetchH.indexOf("e.respondWith");
+  for (const p of ['"/oauth/"', '"/richiesta/"', '"/consulenza/"']) { const i = fetchH.indexOf(p); ok(i > -1 && i < resp, p + " esce prima di respondWith"); }
+  ok(/CACHE_PREFIX \+ "v([5-9]|\d\d)"/.test(sw), "la versione della cache è almeno v5");
+});
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

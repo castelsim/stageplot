@@ -164,7 +164,8 @@ test("le tre pagine caricano la casella (dopo le librerie che usa) e la CSP lasc
     for (const x of ["bgl.js", "accesso.js"]) assert.ok(h.indexOf(`src="${pre}${x}`) > 0 && h.indexOf(`src="${pre}${x}`) < s, f + ": " + x + " prima");
     assert.equal(h.lastIndexOf("<script src="), s, f + ": l'ultimo script");
     const csp = (h.match(/Content-Security-Policy" content="([^"]+)"/) || [])[1] || "";
-    assert.match(csp, /connect-src https:\/\/vsodplqkuvnsdiikvmjb\.supabase\.co /, f);
+    assert.match(csp, /connect-src https:\/\/vsodplqkuvnsdiikvmjb\.supabase\.co;/, f);
+    assert.doesNotMatch(csp, /127\.0\.0\.1|localhost/, f + ": B10 nessun indirizzo di sviluppo nella CSP");
   }
 });
 
