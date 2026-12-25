@@ -7559,6 +7559,19 @@ t("ricerca rapida: «lista microfoni» e simili portano alla Channel list", () =
   ok(!/entries\.push\(\{nome:"Monitor list"[\s\S]{0,400}?kw:"[^"]*microfoni/.test(appjs), "la Monitor list non prende «microfoni»");
 });
 /* 09/12/2026 (QA-BOT 27/11): a 1280-1366 px la tendina «Solo oggetti» finiva sotto «Esporta». Cede la zona centrale (titolo, versioni, stato). */
+/* TAVOLA L0 (25/12): i gradini --n-600…900 non hanno un valore scuro. Un testo colorato con uno di loro, senza una regola
+   body.dark sua, in tema scuro resta scuro su scuro («Tom» e «Crash» del pannello batteria: 1,5:1). */
+t("tema scuro: ogni testo colorato con --n-600…900 ha la sua regola body.dark", () => {
+  const regole = [...stylesCss.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .flatMap(([, sel, corpo]) => sel.split(",").map((s) => ({ sel: s.trim().replace(/\s+/g, " "), corpo })));
+  const colora = (corpo) => /(^|;)\s*(color|fill)\s*:/.test(corpo);
+  const scure = new Set(regole.filter((r) => r.sel.startsWith("body.dark ") && colora(r.corpo)).map((r) => r.sel.slice(10)));
+  const FORME = [".cl-mini-box", ".cust-misura rect", ".cust-snap-lay .cust-scritta rect"];   /* riempimenti di rettangoli, non testo */
+  const EREDITA = { ".ochk": ".mcard label" };   /* le spunte delle finestre: in scuro le colora la regola della finestra */
+  const nude = regole.filter((r) => !r.sel.startsWith("body.dark") && /(^|;)\s*(color|fill)\s*:\s*var\(--n-[6789]00/.test(r.corpo)
+    && !FORME.includes(r.sel) && !scure.has(r.sel) && !scure.has(EREDITA[r.sel])).map((r) => r.sel);
+  eq(nude.join(" | "), "", "testi che in scuro restano scuri");
+});
 t("intestazione 881-1700 px: titolo, versioni e stato cedono prima del gruppo Esporta", () => {
   const css = readFileSync(join(root, "src/styles.css"), "utf8");
   const i = css.indexOf("INTESTAZIONE: NIENTE SOTTO");
@@ -30106,7 +30119,7 @@ t("adatta palco: il comando sta nella «Forma del palco» e la nuova scena è la
   ok(/id="bAdattaPalco"/.test(pan), "bottone nel pannello Forma del palco");
   ok(/<input type="checkbox" id="apScena" checked>/.test(tpl), "«In una nuova scena» spuntato di partenza");
   ok(/R=adattaPalcoApplica\(W, D, nuova\)/.test(appjs), "la finestra applica con la scelta della scena");
-  ok(/run:function\(\)\{ undo\(\); adattaPalcoApplica\(msg\.allargaW, msg\.allargaD, nuova\); \}/.test(appjs), "«Usa un palco…» annulla e rifà sul palco proposto, con la stessa scelta della scena");
+  ok(/run:function\(\)\{ if\(!R\.rifiutato\) undo\(\); adattaPalcoApplica\(msg\.allargaW, msg\.allargaD, nuova\); \}/.test(appjs), "«Usa un palco…» annulla (se qualcosa era stato applicato) e rifà sul palco proposto, con la stessa scelta della scena");
 });
 
 /* ===== Avvertenza «palco adattato» (29/09, Simone: «l'avvertenza è un'opzione e decide l'utente che crea lo
@@ -30642,7 +30655,7 @@ t("B2-D coro: «Leggii senza» = identico a oggi, «con» = tutti i coristi legg
 });
 t("B2-B «Importa organico» sul telefono: niente fuoco automatico nel campo (la tastiera copriva «Crea i posti» a 320 px; rilettura #334)", () => {
   const f = appjs.slice(appjs.indexOf("function orgImportApri"), appjs.indexOf("function orgImportApri") + 9000);
-  ok(/ta\.value=f\[0\]; aggiorna\(\); try\{ if\(!isMobile\(\)\) ta\.focus\(\); \}catch\(_e\)\{\}/.test(f), "il tasto-formula non riapre la tastiera sul telefono");
+  ok(/ta\.value=orgImpConArchi\(ta\.value,f\[0\]\); aggiorna\(\); try\{ if\(!isMobile\(\)\) ta\.focus\(\); \}catch\(_e\)\{\}/.test(f) && /ta\.value=orgImpTogliAggiungi\(ta\.value,f\[0\]\); aggiorna\(\); try\{ if\(!isMobile\(\)\) ta\.focus\(\); \}catch\(_e\)\{\}/.test(f), "i tasti (archi e fiati) non riaprono la tastiera sul telefono");
   ok(/try\{ if\(!isMobile\(\)\) ov\.querySelector\("#orgImpTesto"\)\.focus\(\); \}catch\(e\)\{\}/.test(f), "all'apertura il fuoco va nel campo solo col computer");
 });
 t("B2-D coro: «Leggii con» vale anche per «Formazione tipica» (rilettura #334)", () => {
@@ -36969,7 +36982,8 @@ t("Import organico: i posti creati ridanno gli stessi numeri nella pagina «Orga
   eq(Object.keys(A.state).sort(), prima, "nessun campo nuovo nel documento");
   vuoto(); ok(A.orgImportDifferenze(c).length > 0, "palco vuoto: dichiarato più del disegnato, e si vede");
   eq(A.orgImportApplica({}, {}), false, "nessun posto dichiarato: non si crea niente"); eq(!!A.pendingOut, false, "e non si apre nessun avviso");
-  toast.length = 0; A.orgImportApplica(c, { clear: true, fit: true });
+  toast.length = 0; const cGrande = impC("16-14-12-10-8; cr4-tr2-trb3-tu1; fl2-o2-cl2-fg2; arpa; timpani");   /* archi grandi su un progetto vecchio: sovrapposizioni VERE (la sovrapposizione «finta» della pedana sotto i timpani non c'è più, 25/12) */
+  A.orgImportApplica(cGrande, { clear: true, fit: true });
   eq([!!A.pendingOut, A.state.items.length, toast.length], [true, 0, 0], "con sovrapposizioni l'avviso viene PRIMA: nessun posto creato e nessun messaggio finché non si preme «Continua»");
   A.placeOut([{ type: "flauto", x: 0, y: 0 }], false, false, true); eq(toast.length, 0, "un altro posizionamento, nel frattempo, non eredita il messaggio dell'import");
   A.orchWarnContinua(); eq([!!A.pendingOut, toast.length], [false, 1], "dopo «Continua» i posti ci sono e arriva il messaggio con «Annulla»");
@@ -36992,10 +37006,33 @@ t("Import organico: il podio nasce con l'etichetta «Direttore» come negli altr
 t("B2-B formule degli archi: tre tasti che SOSTITUISCONO il testo; l'anteprima dà 24", () => {
   const src = appjs.slice(appjs.indexOf("function orgImportApri"), appjs.indexOf("FORMAZIONI TIPO"));
   for (const f of ["8-6-4-4-2", "6-5-4-3-2", "4-4-2-2-1"]) ok(src.includes('["' + f + '",uiT("orgImp.formula'), "formula " + f);
-  ok(/ta\.value=f\[0\]; aggiorna\(\)/.test(src), "sostituisce (non accoda) e aggiorna l'anteprima");
+  ok(/ta\.value=orgImpConArchi\(ta\.value,f\[0\]\); aggiorna\(\)/.test(src), "sostituisce gli archi (non accoda) e aggiorna l'anteprima");
   eq(Object.values(impC("8-6-4-4-2")).reduce((a, b) => a + b, 0), 24, "8-6-4-4-2 = 24");
   eq(Object.values(impC("6-5-4-3-2")).reduce((a, b) => a + b, 0), 20, "6-5-4-3-2 = 20");
   eq(Object.values(impC("4-4-2-2-1")).reduce((a, b) => a + b, 0), 13, "4-4-2-2-1 = 13");
+});
+/* 25/12/2026: tasti dei fiati in «Importa organico» (parte 2 di N11_usa_4, ok di Simone) */
+t("Importa organico: tasti dei fiati AGGIUNGONO la loro parte, il secondo tocco la toglie; i tasti degli archi cambiano solo gli archi", () => {
+  const LEG = "fl2-o2-cl2-fg2", OTT = "cr4-tr2-trb3-tu1", TIM = "timp1";
+  let x = A.orgImpConArchi("", "8-6-4-4-2"); eq(x, "8-6-4-4-2");
+  x = A.orgImpTogliAggiungi(x, LEG); eq(x, "8-6-4-4-2; " + LEG, "+ legni a 2");
+  x = A.orgImpTogliAggiungi(x, OTT); x = A.orgImpTogliAggiungi(x, TIM); eq(x, "8-6-4-4-2; " + LEG + "; " + OTT + "; " + TIM, "+ ottoni, + timpani");
+  eq(A.orgImpTogliAggiungi(x, OTT), "8-6-4-4-2; " + LEG + "; " + TIM, "secondo tocco = tolta");
+  eq(A.orgImpConArchi(x, "6-5-4-3-2"), "6-5-4-3-2; " + LEG + "; " + OTT + "; " + TIM, "un altro tasto archi non toglie i fiati");
+  eq(A.orgImpConArchi("incollato a mano, 3 flauti", "4-4-2-2-1"), "4-4-2-2-1", "il testo incollato a mano viene sostituito come prima");
+  const c = impC(x), g = impC("8-6-4-4-2; " + LEG + "; " + OTT + "; " + TIM);
+  eq([c.fl, c.ob, c.cl, c.fg, c.cor, c.tr, c.tbn, c.tba, c.tim, c.v1, c.cb], [2, 2, 2, 2, 4, 2, 3, 1, 1, 8, 2], "la formula dei tasti dà i posti attesi (timpani compresi)");
+  eq(g, c, "stessa cosa scritta a mano");
+  /* i posti creati dai tasti = quelli della formula scritta a mano */
+  const a1 = A.buildOrchestraOut(c).map((i) => i.label + "@" + i.x + "," + i.y).sort(), a2 = A.buildOrchestraOut(g).map((i) => i.label + "@" + i.x + "," + i.y).sort();
+  eq(a1, a2, "gli stessi posti, nelle stesse posizioni");
+  const src = appjs.slice(appjs.indexOf("function orgImportApri"), appjs.indexOf("FORMAZIONI TIPO"));
+  ok(/orgImpTogliAggiungi\(ta\.value,f\[0\]\)/.test(src) && /aria-pressed/.test(src), "i tasti usano le funzioni provate e dicono se sono accesi");
+  for (const k of ["orgImp.legni", "orgImp.ottoni", "orgImp.timpani"]) ok(src.includes('uiT("' + k + '")') && appjs.includes('"' + k + '":'), "testo " + k + " letto con uiT per intero e dentro app.js (non resta la chiave nuda)");
+  ok(/<details class="orgimp-come">/.test(src) && /orgImp\.intro/.test(src), "testo d'apertura corto e «Come si scrive?» in un details");
+  ok(/Contano solo sezione, strumento e quantità/.test(src), "la frase sui dati personali resta visibile (fuori dal details)");
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+  for (const k of ["orgImp.legni", "orgImp.ottoni", "orgImp.timpani", "orgImp.intro", "orgImp.comeSiScrive", "orgImp.aTerra"]) ok(it[k] && en[k], "testo " + k + " it/en");
 });
 t("B2-C «Adatta il palco»: spuntata solo con palco di serie vuoto; 24 archi su 12×8 entrano senza «Organico troppo grande»; senza spunta l'avviso c'è come prima", () => {
   const serie = () => A.loadDoc({ titolo: "", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, inputs: [], outputs: [], items: [] });
@@ -51253,7 +51290,7 @@ t("Archi KB: contrabbassi a DESTRA, fra +47° e +74°, nella fila più esterna (
   for (const f of ["8-6-4-4-2", "10-8-6-5-3", "12-12-6-6-4", "7-6-4-4-2"]) {
     const a = soloArchi(archiKb(f)), cb = a.filter((i) => i.type === "contrabbasso"), ultima = Math.max(...a.map(filaKb));
     ok(cb.length > 0, f + ": ci sono bassi");
-    ok(cb.every((i) => aa(i) >= 47 - 12 && aa(i) <= 74 + 1), f + ": bassi a destra, tra +35° e +75° (" + cb.map((i) => aa(i).toFixed(0)).join(",") + ")");
+    ok(cb.every((i) => aa(i) >= 47 - 12 && aa(i) <= (cb.length > 1 ? 85 : 74) + 1), f + ": bassi a destra, tra +35° e +75° (con più di un paio chiudono l'arco fino a +85°, 25/12/2026) (" + cb.map((i) => aa(i).toFixed(0)).join(",") + ")");
     ok(cb.every((i) => filaKb(i) === ultima), f + ": nella fila più esterna");
     ok(a.filter((i) => i.type !== "contrabbasso").every((i) => !(filaKb(i) === ultima && aa(i) > 0) || aa(i) < Math.min(...cb.map(aa)) - 1), f + ": nessun altro arco a destra dei bassi nella loro fila");
   }
@@ -51767,11 +51804,33 @@ t("UI-3 · Adatta palco: gli archi alle estremità continuano a guardare il podi
     const gente = () => A.state.items.filter(i => A.orientBase(i) === 0 && i.type !== "direttore" && i.type !== "corista");   /* i coristi stanno in fondo e guardano il pubblico: non sono archi attorno al podio */
     const n = gente().length;
     ok(n >= 26, preset + ": almeno 26 musicisti da misurare (" + n + ")");
-    ok(Math.max(...gente().map(i => scartoPodio(i, pod))) <= 5, preset + ": prima dell'adattamento tutti verso il podio");
+    ok(Math.max(...gente().filter(i => !i.compatto).map(i => scartoPodio(i, pod))) <= 5, preset + ": prima dell'adattamento tutti verso il podio");
+    /* i fiati generati si girano solo quanto sta nel livello da 100 cm (25/12, misure dello schizzo): trombe, tromboni e tuba ai lati restano più dritti */
+    ok(Math.max(0, ...gente().filter(i => i.compatto).map(i => scartoPodio(i, pod))) <= 20, preset + ": fiati compatti entro 20°");
     A.adattaPalcoApplica(W, D, false);
     const pod2 = A.state.items.find(i => i.type === "podio"), scarti = gente().map(i => scartoPodio(i, pod2));
-    ok(Math.max(...scarti) <= 15, preset + " su " + W + "×" + D + ": scarto massimo dal podio " + Math.round(Math.max(...scarti)) + "° (attesa ≤ 15°)");
+    const g2 = gente(), liberi = scarti.filter((x, k) => !g2[k].compatto), fiati = scarti.filter((x, k) => g2[k].compatto);
+    ok(Math.max(...liberi) <= 15 && Math.max(0, ...fiati) <= 20, preset + " su " + W + "×" + D + ": scarto dal podio " + Math.round(Math.max(...liberi)) + "° (attesa ≤ 15°), fiati compatti " + Math.round(Math.max(0, ...fiati)) + "° (≤ 20°)");
   });
+});
+t("Adatta palco: i gradoni dei fiati si muovono in blocco con chi ci sta sopra; se non ci stanno non si sposta niente e lo dice", () => {
+  const dentro = (it, q) => { const a = (it.rot || 0) * Math.PI / 180, b = (q.rot || 0) * Math.PI / 180;
+    return [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([sx, sy]) => { const lx = sx * it.w / 2, ly = sy * it.d / 2, px = it.x + lx * Math.cos(a) - ly * Math.sin(a), py = it.y + lx * Math.sin(a) + ly * Math.cos(a), dx = px - q.x, dy = py - q.y;
+      return Math.abs(dx * Math.cos(b) + dy * Math.sin(b)) <= q.w / 2 + 2 && Math.abs(-dx * Math.sin(b) + dy * Math.cos(b)) <= q.d / 2 + 2; }); };
+  const ARCHI = new Set(["vlnpost", "violapost", "violoncello", "contrabbasso"]);
+  let rifiutati = 0, applicati = 0;
+  [[900, 700], [1400, 900], [1700, 1100], [2000, 1200], [2400, 1400], [3000, 2000]].forEach(([W, D]) => {
+    const its = orchPiazzata("sinfonica"); const prima = JSON.stringify(its.map((i) => [i.id, i.x, i.y, i.rot]));
+    const R = A.adattaPalcoApplica(W, D, false), ora = A.state.items, mis = W + "×" + D;
+    if (R.rifiutato) { rifiutati++; eq(JSON.stringify(ora.map((i) => [i.id, i.x, i.y, i.rot])), prima, mis + ": non si è spostato niente");
+      const msg = A.adattaPalcoMessaggio(R, W, D); ok(msg.allargaW >= W && msg.allargaD >= D && /gradon/i.test(msg.testo), mis + ": avviso con la misura che serve: " + msg.testo); return; }
+    applicati++;
+    const ped = ora.filter((i) => i.type === "pedana");
+    eq(ora.filter((i) => i.compatto && !ped.some((q) => dentro(i, q))).map((i) => i.label), [], mis + ": ogni fiato sta dentro la sua pedana");
+    eq(ora.filter((i) => ARCHI.has(i.type) && ped.some((q) => A.strContaClash([i, q], 3, true) > 0)).map((i) => i.label), [], mis + ": nessun arco sulle pedane");
+    eq(ora.filter((i) => i.compatto && (i.x < 0 || i.y < 0 || i.x > W || i.y > D)).map((i) => i.label), [], mis + ": nessun fiato fuori dal palco");
+  });
+  ok(rifiutati > 0 && applicati > 1, "casi di tutti e due i tipi (" + rifiutati + " rifiutati, " + applicati + " applicati)");
 });
 t("UI-3 · Adatta palco: chi NON guardava il podio non si tocca (voce al pubblico, rotazione scelta a mano)", () => {
   const its = orchPiazzata("camera"), pod = its.find(i => i.type === "podio");
@@ -54306,7 +54365,7 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     ok(mix.includes("PM Corni 1-2") && mix.includes("PM Corno 3"), "il secondo mixer porta il numero vero: «Corno 3», non «Corni 3-4»");
     eq(mix.length, stringhe + 9 + 2, "totale");
     /* ogni mixer sta vicino alla sua postazione (C14): nessun errore e nessuna nota dal controllo */
-    eq(a.controllo.errori, 0); eq(a.controllo.note, 0, "mixer vicini alla postazione: nessuna nota C14");
+    eq(a.controllo.errori, 0); eq(a.controllo.note, 1, "una sola nota: C17 (pedane dei fiati alte 40-60 cm: scale da vedere con chi monta il palco); nessuna C14, i mixer sono vicini (l'id preciso lo prova mcp-compositore.test.ts)");
   });
   t("MCP · compositore · le uscite sono accettate da crea_progetto e controlla_disposizione senza errori (sezione per sezione, con microfoni e ascolti)", () => {
     const richieste = CASI.map((c) => ({ ...c[1], risposte: { microfoni: "dpa_concertino", ascolti: "mixer_per_postazione" } }));
@@ -54771,11 +54830,330 @@ t("R1 · la richiesta del nome non parla di Consulenza a chi sta condividendo", 
   const f = appjs.slice(appjs.indexOf("function askProjectName(then){"), appjs.indexOf("function saveProject(onSaved"));
   ok(/Serve per ritrovarlo e per riconoscerlo quando lo mandi\. Es\. /.test(f) && !/Consulenza Tecnica/.test(f));
 });
+/* ===== POSTO DI PARTENZA PER RUOLO (approvato il 25/12/2026, KB musicisti.band.front-line) ===== */
+const BAND_R4 = ["batteria", "bassstand", "gtstand", "cantante", "tastiera"];
+const OVER_R4 = { gtstand: { sedia: true, leggio: true, ampli: true, pedaliera: true, w: 80, d: 190 }, bassstand: { sedia: true, leggio: true, ampli: true, pedaliera: true, w: 80, d: 190 }, tastiera: { fig: true } };
+function conPalcoR4(W, D, opz, fn) {
+  const prima = { stage: A.state.stage, vb: A.vb, rot: A.viewRot, lib: A.LIB_ICONS };
+  try {
+    A.LIB_ICONS = iconeVere();
+    reset();
+    A.state.stage = { w: W, d: D, blocks: (opz && opz.blocks) || [{ x: 0, y: 0, w: W, d: D }] };
+    A.viewRot = !!(opz && opz.girata);
+    A.vb = (opz && opz.vb) || (A.viewRot ? { x: -100, y: -W - 100, w: D + 200, h: W + 200 } : { x: -100, y: -100, w: W + 200, h: D + 200 });
+    __vistaR4 = { vb: Object.assign({}, A.vb), rot: A.viewRot };
+    fn();
+  } finally { A.state.stage = prima.stage; A.vb = prima.vb; A.viewRot = prima.rot; A.LIB_ICONS = prima.lib; reset(); }
+}
+const vistaR4 = (vb, rot) => { A.vb = Object.assign({}, vb); A.viewRot = rot; };
+let __vistaR4 = null;
+const posaR4 = (k) => { vistaR4(__vistaR4.vb, __vistaR4.rot); const n = A.state.items.length; A.addItem(k, OVER_R4[k] ? Object.assign({}, OVER_R4[k]) : undefined); return A.state.items.slice(n).find((x) => x.type === k); };
+const rettR4 = (it) => { const g = A.ingombroDisegnato(it); return { x0: g.x - g.w / 2, x1: g.x + g.w / 2, y0: g.y - g.d / 2, y1: g.y + g.d / 2 }; };
+const toccaR4 = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+t("posa per ruolo: cinque strumenti su 8×6, 10×8 e 12×8 nascono al loro posto, dentro il palco e senza sovrapporsi", () => {
+  for (const [W, D] of [[800, 600], [1000, 800], [1200, 800]]) conPalcoR4(W, D, null, () => {
+    const m = {}; BAND_R4.forEach((k) => { m[k] = posaR4(k); });
+    const qui = " (" + W / 100 + "×" + D / 100 + ")";
+    ok(Math.abs(m.cantante.x - W / 2) <= 15 && m.cantante.y >= D - 225, "voce davanti al centro" + qui);
+    ok(m.batteria.y <= 200 && Math.abs(m.batteria.x - W / 2) <= 15, "batteria in fondo" + qui);
+    ok(m.tastiera.y <= 200 && m.tastiera.x < W * 0.35, "tastiera in fondo a sinistra" + qui);
+    ok(m.gtstand.x < W * 0.3 && m.gtstand.y > D / 2, "chitarra a sinistra di chi guarda" + qui);
+    ok(m.bassstand.x > W * 0.7 && m.bassstand.y > D / 2, "basso a destra di chi guarda" + qui);
+    const r = BAND_R4.map((k) => rettR4(m[k]));
+    r.forEach((a, i) => { ok(a.x0 >= 0 && a.x1 <= W && a.y0 >= 0 && a.y1 <= D, BAND_R4[i] + " dentro il palco" + qui);
+      r.slice(i + 1).forEach((b, j) => ok(!toccaR4(a, b), BAND_R4[i] + " sopra " + BAND_R4[i + 1 + j] + qui)); });
+  });
+});
+t("posa per ruolo: la seconda voce va accanto alla prima; la vista girata del telefono dà gli stessi posti", () => {
+  let dritta;
+  conPalcoR4(800, 600, null, () => {
+    const a = posaR4("cantante"), b = posaR4("cantante");
+    ok(b.y === a.y && Math.abs(b.x - a.x) >= 60 && Math.abs(b.x - a.x) <= 120, "seconda voce di fianco, atteso stessa riga, ottenuto " + [b.x - a.x, b.y - a.y]);
+    A.state.items = []; dritta = BAND_R4.map((k) => { const it = posaR4(k); return [it.x, it.y]; });
+  });
+  conPalcoR4(800, 600, { girata: true }, () => eq(BAND_R4.map((k) => { const it = posaR4(k); return [it.x, it.y]; }), dritta, "girata"));
+});
+t("posa per ruolo: con la vista ingrandita, con più blocchi, col punto dato e per gli altri ruoli non cambia niente", () => {
+  conPalcoR4(800, 600, { vb: { x: 400, y: 100, w: 300, h: 250 } }, () => {
+    A.addCascade = 0; const v = posaR4("cantante"); ok(Math.abs(v.x - 550) <= 25 && Math.abs(v.y - 225) <= 25, "nasce al centro della vista, non a " + [v.x, v.y]);
+  });
+  conPalcoR4(800, 600, { blocks: [{ x: 0, y: 0, w: 800, d: 600 }, { x: 300, y: 600, w: 200, d: 200 }] }, () => eq(A.postoDiRuolo({ type: "cantante", w: 70, d: 120, label: "" }), null, "più blocchi"));
+  conPalcoR4(800, 600, null, () => {
+    eq(A.postoDiRuolo({ type: "corista", w: 70, d: 90, label: "" }), null, "ruolo non previsto");
+    const g = add("gtstand", 700, 100); eq([g.x, g.y], [700, 100], "trascinamento dal catalogo: il punto dato vale");
+  });
+});
+t("posa per ruolo: un solo «Annulla» toglie lo strumento appena posato (e la sua DI)", () => {
+  conPalcoR4(800, 600, null, () => {
+    A.resetHistory(); A.recordHistory();
+    posaR4("bassstand"); ok(A.state.items.length >= 1, "posato"); A.recordHistory();
+    A.undo(); eq(A.state.items.length, 0, "dopo un Annulla il palco è vuoto");
+  });
+});
+t("posa per ruolo: il basso non nasce con l'ampli sopra chi c'è già", () => {
+  conPalcoR4(800, 600, null, () => {
+    const spia = add("wedge", 575, 320);
+    const bs = posaR4("bassstand"), b = { x0: bs.x - 77, x1: bs.x + 55, y0: bs.y - 115, y1: bs.y + 112 }, w = { x0: spia.x - spia.w / 2, x1: spia.x + spia.w / 2, y0: spia.y - spia.d / 2, y1: spia.y + spia.d / 2 };
+    ok(!toccaR4(b, w), "l'ampli finisce sopra la spia");
+  });
+});
+t("posa per ruolo: la batteria sale sulla pedana o sul tappeto già messi, non ci va accanto", () => {
+  for (const sotto of ["pedana", "tappeto"]) conPalcoR4(800, 600, null, () => {
+    add(sotto, 400, 110, { w: 300, d: 200 });
+    const b = posaR4("batteria");
+    ok(Math.abs(b.x - 400) <= 15 && Math.abs(b.y - 130) <= 15, sotto + ": batteria in " + [b.x, b.y]);
+  });
+});
+t("posa per ruolo: su un palco piccolo chitarra e basso non si scambiano di lato", () => {
+  for (const [W, D] of [[500, 400], [600, 400]]) conPalcoR4(W, D, null, () => {
+    for (const ordine of [["batteria", "bassstand", "gtstand"], ["batteria", "cantante", "tastiera", "bassstand", "gtstand"], ["tastiera", "batteria", "gtstand", "cantante", "bassstand"]]) {
+      A.state.items = []; const m = {}; ordine.forEach((k) => { m[k] = posaR4(k); });
+      ok(m.gtstand.x <= W / 2 && m.bassstand.x >= W / 2, W + "×" + D + " " + ordine.join(">") + ": chitarra x=" + m.gtstand.x + ", basso x=" + m.bassstand.x);
+    }
+  });
+});
+t("posa per ruolo: palco piccolo e a semicerchio, mai fuori dal palco", () => {
+  conPalcoR4(400, 300, null, () => BAND_R4.concat(["cantante"]).forEach((k) => { const it = posaR4(k); ok(it.x >= 0 && it.x <= 400 && it.y >= 0 && it.y <= 300, k + " fuori: " + [it.x, it.y]); }));
+  const semi = { x: 0, y: 0, w: 800, d: 600, shape: "semi", flat: "top" };
+  conPalcoR4(800, 600, { blocks: [semi] }, () => {
+    const poli = A.bglSemiPoligono(semi);
+    BAND_R4.forEach((k) => { const a = rettR4(posaR4(k));
+      [[a.x0, a.y0], [a.x1, a.y0], [a.x0, a.y1], [a.x1, a.y1]].forEach((q) => ok(A.pointInPoly(q[0], q[1], poli), k + " esce dalla curva in " + q.map(Math.round))); });
+  });
+});
 if (SHARD) console.log("\nshard " + SHARD.k + "/" + SHARD.n + ": " + (pass + fail) + " test eseguiti (di cui " + __pesantiEseguiti + " pesanti su " + Object.keys(PESANTI).length + " elencati), " + __verifiche + " verifiche");
 t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne rinomini uno, aggiorna l'elenco o perde il parallelismo in CI", () => {
   const mancanti = Object.keys(PESANTI).filter((n) => !__nomiTest.has(n));
   ok(mancanti.length === 0, mancanti.length + " nomi non trovano più il test: " + mancanti.slice(0, 3).join(" | "));
   ok(Object.values(PESANTI).every((v) => Number.isInteger(v) && v >= 0 && v < 4), "ogni pesante ha uno shard 0..3");
 });
+
+/* ═══ FIATI A GRADONI (25/12/2026): decisione di Simone, KB musicisti.fiati.riser-gradoni + schema-con-pedane ═══ */
+{
+  const ORG = (f) => impC(f);
+  const P = (o) => o.filter((i) => i.type === "pedana");
+  const NP = (o) => o.filter((i) => i.type !== "pedana");
+  const WIND = new Set(["flauto", "oboe", "clarinetto", "fagotto", "corno", "tromba", "trombone", "tuba"]);
+  const BRASS = new Set(["corno", "tromba", "trombone", "tuba"]);
+  const ang = (it) => { const t = A.TYPES[it.type], a = (it.rot || 0) * Math.PI / 180, w = it.w ?? t.w, d = it.d ?? t.d; return [(w * Math.abs(Math.cos(a)) + d * Math.abs(Math.sin(a))) / 2, (w * Math.abs(Math.sin(a)) + d * Math.abs(Math.cos(a))) / 2]; };
+  /* ogni musicista dei fiati sta DENTRO la sua pedana, con l'ingombro ruotato (regola C04) */
+  const dentro = (o) => { const ped = P(o); return NP(o).filter((i) => WIND.has(i.type)).filter((i) => { const [ex, ey] = ang(i); return !ped.some((p) => Math.abs(i.x - p.x) + ex <= p.w / 2 && Math.abs(i.y - p.y) + ey <= p.d / 2); }); };
+  const CASI = { media: "8-6-4-4-2; fl2-o2-cl2-fg2; cr4-tr2-trb3-tu1", grande: "12-12-6-6-4; fl4-o4-cl4-fg4; cr8-tr5-trb4-tu1", soloFiati: "fl6-o6-cl6-fg6; cr8-tr6-trb6-tu2", legni: "fl2-o2-cl2-fg2", ottoni: "cr4-tr2-trb3-tu1" };
+  const conti = (k) => { const P1 = A.orgImportParse(CASI[k]); return P1.varianti[0].counts; };
+  t("Archi: i contrabbassi sono una fila sola (stesso raggio dal podio) e nessun arco si sovrappone a un altro, anche con 75 musicisti", () => {
+    for (const k of ["media", "grande"]) {
+      const B = loadApp(), o = B.nuovoDoc(() => B.buildOrchestraOut(conti(k))), archi = o.filter((x) => /^(Violin|Viola|Violonc|Contrab)/.test(x.label));
+      eq(B.strContaClash(archi, 1), 0, k + ": nessuna sovrapposizione fra archi");
+      const cb = archi.filter((x) => x.type === "contrabbasso" || x.type === "cbx2"), r = cb.map((x) => Math.hypot(x.x, x.y));
+      ok(cb.length === 0 || Math.max(...r) - Math.min(...r) <= 3, k + ": contrabbassi allo stesso raggio " + r.map(Math.round));
+      if (cb.length) ok(cb.every((x) => x.x > 0), k + ": contrabbassi a destra");
+    }
+  });
+  t("Archi: TUTTI i contrabbassi in un gruppo contiguo a destra, dietro i violoncelli, a chiudere l'arco (nessuno sale dietro le viole)", () => {
+    for (const k of ["media", "grande"]) {
+      const B = loadApp(), o = B.nuovoDoc(() => B.buildOrchestraOut(conti(k))), cb = o.filter((x) => x.type === "contrabbasso" || x.type === "cbx2"), vc = o.filter((x) => x.type === "violoncello");
+      const g = (x) => Math.atan2(x.x, -x.y) * 180 / Math.PI, R = (x) => Math.hypot(x.x, x.y);
+      ok(cb.length >= 1 && vc.length >= 1, k + ": ci sono contrabbassi e violoncelli");
+      const gs = cb.map(g).sort((a, b) => a - b);
+      for (let i = 1; i < gs.length; i++) ok(gs[i] - gs[i - 1] <= 30, k + ": contrabbassi contigui (≤30° fra un paio e l'altro) " + gs.map(Math.round));
+      ok(gs[0] >= (cb.length > 1 ? 55 : 60), k + ": tutti sul lato destro, a chiudere l'arco " + gs.map(Math.round));
+      ok(Math.min(...cb.map(R)) >= Math.max(...vc.map(R)), k + ": dietro i violoncelli (raggio maggiore)");
+      ok(Math.min(...cb.map((x) => x.y)) >= -430, k + ": nessuno più in alto di " + Math.min(...cb.map((x) => x.y)));
+    }
+  });
+  t("Fiati a gradoni: ogni fiato ha il suo nome, uguale al numero di sezione, senza etichette doppie né musicisti sovrapposti", () => {
+    for (const k of ["media", "grande"]) {
+      const o = A.buildOrchestraOut(conti(k)), w = o.filter((i) => WIND.has(i.type));
+      ok(w.every((i) => i.label && i.label.length > 1), k + ": tutti hanno un'etichetta");
+      eq(new Set(w.map((i) => i.label)).size, w.length, k + ": nessuna etichetta doppia");
+      ok(w.some((i) => /^Trombone/.test(i.label)), k + ": i tromboni hanno il nome");
+      const tim = o.find((i) => i.type === "timpani"); if (tim) ok(!w.some((i) => Math.abs(i.x - tim.x) < 90 && Math.abs(i.y - tim.y) < 90), k + ": i timpani non stanno sopra un trombone");
+      eq(A.assessOut(o).overlaps, 0, k + ": nessuna sovrapposizione");
+    }
+  });
+  t("Fiati a gradoni: palco senza pedane = stesse posizioni a terra, niente pedane dei fiati", () => {
+    const a = A.buildOrchestraOut(conti("media")), b = A.buildOrchestraOut(conti("media"), { fiatiATerra: true });
+    eq(P(b).filter((p) => p.h >= 40).length, 0, "nessuna pedana 40-60");
+    const sa = NP(a).map((i) => i.label + "@" + i.x + "," + i.y + "," + i.rot).sort(), sb = NP(b).map((i) => i.label + "@" + i.x + "," + i.y + "," + i.rot).sort();
+    eq(sb, sa, "stesse posizioni");
+  });
+  t("Fiati a gradoni: una pedana sotto i musicisti non è una sovrapposizione (assessOut: z=0 è sfondo, «||2» lo contava in primo piano)", () => {
+    const out = [{ type: "pedana", x: 0, y: -300, w: 500, d: 150, h: 40 }, { type: "flauto", x: 0, y: -300, rot: 0 }, { type: "oboe", x: 130, y: -300, rot: 0 }];
+    eq(A.assessOut(out, 3000, 2000, 150).overlaps, 0, "pedana + due musicisti: nessuna sovrapposizione");
+    eq(A.assessOut([{ type: "flauto", x: 0, y: -300, rot: 0 }, { type: "oboe", x: 20, y: -300, rot: 0 }], 3000, 2000, 150).overlaps, 1, "due musicisti sovrapposti sì");
+  });
+  t("Fiati a gradoni: «Palco senza pedane» c'è nella finestra dell'orchestra e in «Importa organico» e arriva al generatore", () => {
+    const shell = leggiShell(), js = appjs.slice(appjs.indexOf("function orgImportApplica"), appjs.indexOf("function showToastAnnulla"));
+    ok(/id="orchATerra"/.test(shell), "casella nella finestra Orchestra");
+    ok(/fiatiATerra:document\.getElementById\("orchATerra"\)\.checked/.test(appjs), "la finestra Orchestra la passa al generatore");
+    ok(/buildOrchestraOut\(counts,\{fiatiATerra:!!opz\.aTerra\}\)/.test(js), "l'import la passa al generatore");
+    ok(/id="orgImpATerra"/.test(appjs) && /orgImpATerra"\)\.checked=false/.test(appjs), "casella nell'import, spenta a ogni apertura");
+    const o = A.buildOrchestraOut(conti("media"), { fiatiATerra: true }); eq(P(o).filter((p) => p.h >= 40).length, 0);
+  });
+  t("Fiati a gradoni: ogni disegno generato passa il controllo professionale senza errori nei progetti nuovi", () => {
+    /* con le ali ruotate «dentro» si misura nel sistema della pedana: tutti e quattro gli angoli del posto ruotato (regola C04) */
+    for (const k of ["media", "grande", "soloFiati"]) {
+      const o = A.buildOrchestraOut({ ...conti(k), tim: 1 }), ped = P(o);
+      const fuori = NP(o).filter((i) => WIND.has(i.type)).filter((i) => {
+        const t = A.TYPES[i.type], a = (i.rot || 0) * Math.PI / 180, w = i.w ?? t.w, d = i.d ?? t.d;   /* il riquadro dell'elemento, come C04 */
+        return !ped.some((q) => { const b = (q.rot || 0) * Math.PI / 180; return [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([sx, sy]) => { const lx = sx * w / 2, ly = sy * d / 2, px = i.x + lx * Math.cos(a) - ly * Math.sin(a), py = i.y + lx * Math.sin(a) + ly * Math.cos(a), dx = px - q.x, dy = py - q.y; return Math.abs(dx * Math.cos(b) + dy * Math.sin(b)) <= q.w / 2 + 0.5 && Math.abs(-dx * Math.sin(b) + dy * Math.cos(b)) <= q.d / 2 + 0.5; }); });
+      });
+      eq(fuori.map((i) => i.label), [], k + ": ogni fiato sta tutto dentro la sua pedana");
+    }
+  });  /* ── disposizione B «tre ali dritte» (studio Berlioz, scelta di Simone 25/12/2026) ── */
+  const CENTRO = (o) => P(o).filter((p) => !p.rot).sort((a, b) => b.y - a.y);   /* livelli del centro dritto, dal più vicino agli archi */
+  const ALA = (o, sg) => P(o).filter((p) => p.rot === sg * 25);
+  const sulla = (i, p) => { const [ex, ey] = ang(i), a = (p.rot || 0) * Math.PI / 180, dx = i.x - p.x, dy = i.y - p.y, u = dx * Math.cos(a) + dy * Math.sin(a), v = -dx * Math.sin(a) + dy * Math.cos(a); return Math.abs(u) <= p.w / 2 + 1 && Math.abs(v) <= p.d / 2 + 1; };
+  const distMax = (o) => Math.max(...NP(o).filter((i) => WIND.has(i.type) || i.type === "timpani" || i.type === "grancassa").map((i) => Math.hypot(i.x, i.y)));
+  const palco = (o) => { const m = A.measureOrchestraOut(o), fp = A.frontPad(m); return [Math.ceil((2 * m.maxX + 160) / 50) * 50, Math.ceil((-m.minY + fp + 60) / 50) * 50]; };
+  t("Fiati a ali dritte: tre livelli paralleli nel centro con gradini h20 / h40 / h60 (mai salti di 5 cm), legni davanti, ottoni sul più alto", () => {
+    for (const k of ["media", "grande"]) {
+      const o = A.buildOrchestraOut({ ...conti(k), tim: 1 }), c = CENTRO(o);
+      eq(c.map((p) => p.h), [20, 40, 60], k + ": gradini 20·40·60");
+      c.forEach((p, i) => { if (i) ok(Math.abs((c[i - 1].y - p.y) - p.d) <= 1, k + ": livelli adiacenti, paralleli e senza buchi"); eq(p.d, c[0].d, k + ": stessa profondità"); });
+      ok(P(o).every((p) => p.h % 20 === 0), k + ": ogni pedana ha un'altezza multipla di 20");
+      const hDi = (i) => Math.max(...P(o).filter((p) => sulla(i, p)).map((p) => p.h), -1);
+      for (const i of NP(o).filter((i) => ["flauto", "oboe"].includes(i.type))) eq(hDi(i), 20, k + ": " + i.label + " sul primo livello");
+      for (const i of NP(o).filter((i) => ["clarinetto", "fagotto"].includes(i.type))) eq(hDi(i), 40, k + ": " + i.label + " sul secondo");
+      for (const i of NP(o).filter((i) => ["tromba", "trombone"].includes(i.type))) eq(hDi(i), 60, k + ": " + i.label + " sul terzo");
+      ok(Math.abs(NP(o).find((i) => i.label === "Flauto 1").x + NP(o).find((i) => i.label === "Oboe 1").x) <= 20, k + ": le prime parti di flauti e oboi stanno ai due lati dell'asse");
+    }
+  });
+  t("Fiati a ali dritte: ali ruotate di 25° · corni a SINISTRA, tuba e timpani a DESTRA (dalla platea); nessun quarto livello dietro gli ottoni", () => {
+    for (const k of ["media", "grande"]) {
+      const o = A.buildOrchestraOut({ ...conti(k), tim: 1 });
+      const sx = ALA(o, -1), dx = ALA(o, 1);
+      ok(sx.length >= 1 && dx.length === 1, k + ": ala sinistra e una sola ala destra a ±25° (" + sx.length + "/" + dx.length + ")");
+      for (const i of NP(o).filter((i) => i.type === "corno")) ok(i.x < 0 && sx.some((p) => sulla(i, p)), k + ": " + i.label + " sull'ala sinistra");
+      for (const i of NP(o).filter((i) => i.type === "timpani")) ok(i.x > 0 && dx.some((p) => sulla(i, p)), k + ": " + i.label + " sull'ala destra");
+      const tuba = NP(o).find((i) => i.type === "tuba");
+      if (k === "grande") ok(tuba.x > 0 && dx.some((p) => sulla(tuba, p)), "grande: tuba sull'ala destra con i timpani");
+      else ok(CENTRO(o).some((p) => p.h === 60 && sulla(tuba, p)), "media: tuba in fila con gli ottoni (schizzo B)");
+      eq(dx[0].h, 60, k + ": timpani in capo all'ultimo gradino (h60)");
+      eq(CENTRO(o).length, 3, k + ": nel centro solo tre livelli: niente pedana dietro gli ottoni");
+      const fondo = Math.min(...CENTRO(o).map((p) => p.y - p.d / 2)), tim = NP(o).find((i) => i.type === "timpani");
+      ok(tim.y > fondo - 60, k + ": i timpani non stanno dietro gli ottoni (" + tim.y + " contro il fondo " + fondo + ")");
+    }
+  });
+  t("Fiati a ali dritte: CORNI come da KB sull'ala sinistra · 1..h davanti sul livello cl|fg, h+1..n dietro sul livello degli ottoni, il k+h dietro al k", () => {
+    for (const [k, n] of [["media", 4], ["grande", 8], ["5 corni", 5], ["3 corni", 3]]) {
+      const c = k === "5 corni" ? { ...conti("grande"), cor: 5 } : k === "3 corni" ? { ...conti("media"), cor: 3 } : conti(k);
+      const o = A.buildOrchestraOut(c), h = Math.ceil(n / 2), cor = (m) => o.find((i) => i.label === "Corno " + m);
+      const ped = (i) => Math.max(...P(o).filter((p) => sulla(i, p)).map((p) => p.h), -1);
+      for (let m = 1; m <= n; m++) eq(ped(cor(m)), m <= h ? 40 : 60, k + ": Corno " + m + (m <= h ? " davanti (h40)" : " dietro (h60)"));
+      for (let m = 1; m <= n - h; m++) { ok(cor(m + h).y < cor(m).y - 80, k + ": Corno " + (m + h) + " dietro al " + m); ok(Math.abs(cor(m + h).x - cor(m).x) <= 90, k + ": e quasi nella stessa colonna"); }
+    }
+  });
+  t("Fiati a ali dritte: tuba e timpani NON restano soli su una pedana: ogni ala e ogni livello hanno almeno due elementi, nessun posto sta fuori dalla sua pedana", () => {
+    for (const [k, c] of [["media", { ...conti("media"), tim: 1 }], ["grande", { ...conti("grande"), tim: 1, gc: 1 }], ["4+4+tuba+8 corni", { ...conti("grande"), tr: 4, tbn: 4, cor: 8, tba: 1 }], ["soloFiati", conti("soloFiati")]]) {
+      const o = A.buildOrchestraOut(c), w = NP(o).filter((i) => WIND.has(i.type) || i.type === "timpani" || i.type === "grancassa");
+      P(o).filter((p) => p.h >= 20).forEach((p) => { const su = w.filter((i) => sulla(i, p)); ok(su.length >= 2 || su.some((i) => i.type === "timpani"), k + ": pedana h" + p.h + " rot " + p.rot + " con almeno due elementi (i timpani possono stare soli)"); });
+      w.forEach((i) => ok(P(o).some((p) => sulla(i, p)), k + ": " + i.label + " sta sopra una pedana"));
+    }
+  });
+  t("Fiati a ali dritte: distanza dal direttore e palco come lo schizzo B (archi della KB): media ≤ 8,7 m e 16,5×11 m; grande ≤ 11 m e 21,5×12,5 m", () => {
+    const kb = (c) => { A.state.dv = 1; const o = A.buildOrchestraOut(c); delete A.state.dv; return o; };
+    const m = kb({ ...conti("media"), tim: 1 }), g = kb({ ...conti("grande"), tim: 1 });
+    const dm = Math.round(distMax(m)), dg = Math.round(distMax(g)), [mw, md] = palco(m), [gw, gd] = palco(g);
+    console.log("   [misure ali dritte] media " + dm + " cm, palco " + mw + "×" + md + " · grande " + dg + " cm, palco " + gw + "×" + gd);
+    ok(dm <= 870, "media: il più lontano a " + dm + " cm");
+    ok(dg <= 1100, "grande: il più lontano a " + dg + " cm");
+    ok(mw <= 1650 && md <= 1100, "palco della media " + mw + "×" + md);
+    ok(gw <= 2150 && gd <= 1250, "palco della grande " + gw + "×" + gd);
+  });
+  t("Fiati a ali dritte, misure: livelli del centro e ala dei corni profondi 100 cm (moduli 2×1), ala delle percussioni 2 m, lunghezze come lo schizzo", () => {
+    for (const [k, centro, corni, perc] of [["media", 600, 200, 300], ["grande", 800, 400, 400]]) {
+      const o = A.buildOrchestraOut({ ...conti(k), tim: 1 });
+      eq(CENTRO(o).map((p) => [p.w, p.d]), [[centro, 100], [centro, 100], [centro, 100]], k + ": centro");
+      eq(ALA(o, -1).map((p) => [p.w, p.d]), [[corni, 100], [corni, 100]], k + ": ala dei corni");
+      eq(ALA(o, 1).map((p) => [p.w, p.d]), [[perc, 200]], k + ": ala destra");
+    }
+  });
+  t("Fiati a ali dritte, misure: passo circa 85 cm (due fagotti, larghi 99 e girati verso il podio, circa 106), niente file larghe", () => {
+    for (const k of ["media", "grande"]) {
+      const o = A.buildOrchestraOut({ ...conti(k), tim: 1 });
+      for (const p of CENTRO(o)) {
+        const fila = NP(o).filter((i) => WIND.has(i.type) && sulla(i, p)).sort((a, b) => a.x - b.x);
+        for (let n = 1; n < fila.length; n++) { const d = fila[n].x - fila[n - 1].x, max = fila[n].type === "fagotto" && fila[n - 1].type === "fagotto" ? 108 : 87; ok(d >= 84 && d <= max, k + ": " + fila[n - 1].label + " → " + fila[n].label + " a " + d + " cm"); }
+      }
+    }
+  });
+  t("Fiati a ali dritte, misure: il posto generato è quello vero della figura, col leggio avvicinato e dentro il suo riquadro; il musicista è girato verso il podio quanto sta nel livello", () => {
+    const o = A.buildOrchestraOut({ ...conti("grande"), tim: 1 });
+    for (const i of NP(o).filter((i) => WIND.has(i.type))) {
+      ok(i.compatto === true && i.d <= 100 && i.leggioDist < 0 && i.leggioDist >= -30, i.label + ": compatto, profondo ≤100, leggio avvicinato (" + [i.w, i.d, i.leggioDist] + ")");
+      const legDy = { flauto: 43, oboe: 47, clarinetto: 44, fagotto: 43, corno: 43, tromba: 47, trombone: 59, tuba: 52 }[i.type];   /* station(): round(altezza dell'illustrazione × 0,52) */
+      ok(legDy + i.leggioDist + 16 <= i.d / 2 + 1, i.label + ": il leggio finisce dentro il riquadro");
+    }
+    const lato = NP(o).filter((i) => ["flauto", "oboe"].includes(i.type)).sort((a, b) => a.x - b.x);
+    ok(lato[0].rot < 0 && lato[lato.length - 1].rot > 0, "chi sta di lato guarda il podio (" + lato[0].rot + " / " + lato[lato.length - 1].rot + ")");
+  });
+  const casiCasuali = (n) => { let seed = 7; const rnd = (m) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % m; };
+    const F = [[0,0,0,0,0],[2,2,1,1,0],[2,2,1,1,1],[4,4,2,2,1],[4,4,3,2,1],[6,5,4,3,2],[8,6,4,4,2],[10,8,6,5,3],[12,10,8,6,4],[12,12,6,6,4],[14,12,10,8,6],[16,14,12,10,8]];
+    const out = [{ v1: 12, v2: 12, vle: 6, vc: 6, cb: 4, fl: 2, ob: 2, cl: 2, fg: 2, tim: 1, gc: 1 }, { fl: 2, ob: 4, cl: 2, gc: 1 }, { v1: 4, v2: 4, vle: 2, vc: 2, cb: 1, cor: 2, tim: 1 }];
+    while (out.length < n) { const f = F[rnd(F.length)], c = { v1: f[0], v2: f[1], vle: f[2], vc: f[3], cb: f[4] };
+      for (const k of ["fl", "ob", "cl", "fg"]) c[k] = rnd(5); c.cor = rnd(9); c.tr = rnd(6); c.tbn = rnd(5); c.tba = rnd(3);
+      for (const k of ["tim", "gc", "pia", "rul", "cmp", "tam"]) c[k] = rnd(3) ? 0 : 1; if (rnd(2)) c.tim = 1; if (!Object.values(c).some((x) => x)) c.fl = 1; out.push(c); }
+    return out; };
+  t("Fiati a gradoni, archi e ali: in nessun organico un arco sta su una pedana dei fiati o dentro una percussione (casi del revisore + organici casuali)", () => {
+    const ARCHI = new Set(["vlnpost", "violapost", "violoncello", "contrabbasso"]), PERC = new Set(["timpani", "grancassa", "piatticoppia", "rullante", "campane", "tamtam"]);
+    const rotti = [];
+    casiCasuali(+process.env.CASI_CASUALI || 160).forEach((c, n) => {
+      for (const dv of [0, 1]) { if (dv) A.state.dv = 1; const o = A.nuovoDoc(() => A.buildOrchestraOut(c)); delete A.state.dv;
+        const archi = o.filter((i) => ARCHI.has(i.type)), sopra = o.filter((i) => i.type === "pedana" || PERC.has(i.type));
+        for (const a of archi) { const b = sopra.find((p) => A.strContaClash([a, p], 1, true) > 0); if (b) { rotti.push(n + " dv" + dv + " " + a.label + " × " + b.type + " " + JSON.stringify(c)); break; } } }
+    });
+    eq(rotti.slice(0, 4), [], rotti.length + " organici con archi sopra pedane o percussioni");
+  });
+  t("Coro dietro i fiati: ogni fila sale di 20 cm dal gradone dei fiati più alto che c'è (ottoni h60 → 80 e 100), al massimo 120; il coro da solo non cambia (Simone 25/12)", () => {
+    const quote = (o) => o.filter((i) => i.type === "pedanacoro").sort((a, b) => b.y - a.y).map((i) => i.h);   /* dalla fila davanti */
+    const orch = (c) => quote(A.buildOrchCoroOut(c));
+    eq(orch(), [80, 100], "orchestra e coro (ottoni su h60)");
+    eq(orch({ v1: 8, v2: 6, vle: 4, vc: 4, cb: 2 }), [20, 40], "soli archi: nessun gradone dei fiati");
+    const legni = A.buildOrchCoroOut({ fl: 2, ob: 2, v1: 6, v2: 6, vle: 4, vc: 3, cb: 2 }), alto = Math.max(0, ...legni.filter((i) => i.type === "pedana").map((i) => i.h));
+    ok(alto > 0 && alto < 60, "senza ottoni i fiati stanno più in basso: " + alto); eq(quote(legni), [alto + 20, alto + 40], "il coro scende di conseguenza");
+    eq(quote(A.buildCoroOut()), [undefined, undefined], "coro da solo (modello): come sempre");
+    eq(quote(A.buildVoiceOrganicoOut({ sop: 8, con: 8, ten: 6, bas: 6 }, { riser: true })), [20, 40], "coro da solo (per sezioni): come sempre");
+    const base = A.buildOrchestraOut(A.presetCounts("ridotta"));
+    eq(A.quotaFiatiMax(base), 60, "il gradone degli ottoni");
+    const file = A.buildVoiceOrganicoOut({ sop: 8, con: 8, ten: 8, bas: 8 }, { riser: true, file: 4 });
+    eq(quote(A.alzaCoro(file, base)), [80, 100, 120, 120], "quattro file: si ferma a h120");
+    A.state.items = []; A.genVoiceOrganico({ sop: 6, con: 6, ten: 6, bas: 6 }, { riser: true }, true, true, true);
+    eq(quote(A.state.items), [20, 40], "palco vuoto: coro da solo");
+    A.state.items = A.nuovoDoc(() => A.buildOrchestraOut(A.presetCounts("ridotta")));
+    A.genVoiceOrganico({ sop: 6, con: 6, ten: 6, bas: 6 }, { riser: true }, true, false, true);
+    eq(quote(A.state.items), [80, 100], "aggiunto a un'orchestra già disegnata");
+    A.state.items = A.nuovoDoc(() => A.buildOrchestraOut(A.presetCounts("ridotta")));
+    A.coroDaCatalogo(); if (A.pendingOut) A.orchWarnContinua();   /* il palco dell'orchestra è pieno: l'avviso di sempre */
+    eq(quote(A.state.items), [80, 100], "dal catalogo «Coro» sull'orchestra");
+    A.state.items = [];
+  });
+  t("Coro dietro i fiati: organici casuali senza difetti (quote giuste, gradoni del coro liberi da pedane dei fiati, archi e percussioni)", () => {
+    const rotti = [];
+    casiCasuali(+process.env.CASI_CASUALI || 160).forEach((c, n) => {
+      const o = A.nuovoDoc(() => A.buildOrchCoroOut(c)), coro = o.filter((i) => i.type === "pedanacoro").sort((a, b) => b.y - a.y);
+      const base = Math.max(0, ...o.filter((i) => i.type === "pedana").map((i) => i.h));
+      const fiati = A.quotaFiatiMax(o), urto = coro.some((p) => o.some((i) => i !== p && i.type !== "corista" && i.type !== "giraffa" && A.strContaClash([i, p], 1, true) > 0));
+      if (coro[0].h !== Math.min(120, fiati + 20) || coro[1].h !== Math.min(120, fiati + 40) || urto || fiati > base) rotti.push(n + " " + fiati + "/" + coro.map((p) => p.h) + (urto ? " urto " : " ") + JSON.stringify(c));
+    });
+    eq(rotti.slice(0, 4), [], rotti.length + " organici col coro difettosi");
+  });
+  t("Fiati a gradoni: le voci escono per sezione e numero (la prima parte prima della seconda nella channel list), le posizioni non cambiano", () => {
+    const o = A.buildOrchestraOut({ fl: 3, ob: 2, cl: 3, fg: 2, cor: 4, tr: 3, tbn: 3, tba: 1, v1: 4, v2: 4, vle: 2, vc: 2, cb: 1 });
+    const fiati = o.filter((i) => i.compatto).map((i) => i.label);
+    eq(fiati, ["Flauto 1", "Flauto 2", "Flauto 3", "Oboe 1", "Oboe 2", "Clarinetto 1", "Clarinetto 2", "Clarinetto 3", "Fagotto 1", "Fagotto 2", "Corno 1", "Corno 2", "Corno 3", "Corno 4", "Tromba 1", "Tromba 2", "Tromba 3", "Trombone 1", "Trombone 2", "Trombone 3", "Tuba"], "ordine");
+  });
+  t("Fiati compatti: il riquadro vale solo per chi ha il marcatore; i progetti esistenti restano a 95×105; sopravvive al salvataggio; in doppia o in piedi torna la misura di sempre", () => {
+    const rec = (x) => { const it = { type: "corno", x: 0, y: 0, rot: 0, w: 95, d: 105, ...x }; A.recalcItemDims(it); return [it.w, it.d]; };
+    eq(rec({}), [95, 105], "esistente: invariato"); eq(rec({ leggioDist: -18 }), [95, 105], "un leggio avvicinato a mano non cambia il riquadro");
+    eq(rec({ compatto: true }), [61, 82], "generato: la figura"); eq(rec({ compatto: true, doppia: true })[1], 105, "doppia: di sempre");
+    const s = A.sanitizeItems([{ type: "corno", x: 10, y: 10, compatto: true, leggioDist: -18 }, { type: "violoncello", x: 10, y: 10, compatto: true }]);
+    ok(s[0].compatto === true && s[0].leggioDist === -18 && s[1].compatto === undefined, "il marcatore resta sui fiati e solo lì: " + JSON.stringify(s.map((i) => i.compatto)));
+    reset(); A.state.stage.w = 2000; A.state.stage.d = 1200; A.placeOut(A.buildOrchestraOut(conti("media")), false, true, true);
+    ok(A.state.items.filter((i) => i.type === "corno").every((i) => i.compatto === true && i.d === 82 && i.leggioDist === -18), "piazzati sul palco: compatti");
+  });
+
+}
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
