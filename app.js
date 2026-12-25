@@ -36403,11 +36403,29 @@ function buildOrchestraPopOut(){
     {type:"scala", x:-450, y:-850, rot:0, label:"Scala"}   /* 25/09: rot 0 e non 180 — a 180 l'etichetta usciva capovolta (stesso difetto già tolto dal coro) */
   ]);
 }
-function buildOrchCoroOut(){
-  var out=buildOrchestraOut(presetCounts("ridotta"));
+/* CORO DIETRO I FIATI (Simone, 25/12/2026: «coro a 80 e 100 cm»): ogni fila sale di 20 cm rispetto a quella davanti, partendo dal
+   gradone dei fiati più alto che c'è davvero (ottoni h60 → 80 e 100), al massimo h120. Senza gradoni dei fiati: 20, 40, 60… */
+var CORO_H_MAX=120;
+function quotaFiatiMax(items){
+  return (items||[]).reduce(function(max,p){
+    if(p.type!=="pedana" || !(pedanaH(p)>max)) return max;
+    var a=(p.rot||0)*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
+    var sopra=items.some(function(o){ if(!FIATI_COMPATTO[o.type]) return false; var dx=o.x-p.x, dy=o.y-p.y;
+      return Math.abs(dx*c+dy*s)<=p.w/2 && Math.abs(dy*c-dx*s)<=p.d/2; });
+    return sopra ? pedanaH(p) : max;
+  }, 0);
+}
+/* i gradoni del coro nascono a 20+20×fila: si alzano della quota dei fiati */
+function alzaCoro(out, items){
+  var base=quotaFiatiMax(items);
+  out.forEach(function(o){ if(o.type==="pedanacoro" && o.h) o.h=Math.min(CORO_H_MAX, o.h+base); });
+  return out;
+}
+function buildOrchCoroOut(counts){
+  var out=buildOrchestraOut(counts||presetCounts("ridotta")), base=quotaFiatiMax(out);
   var m=measureOrchestraOut(out), back=m.minY-30;
-  out.push({type:"pedanacoro", x:0, y:back-75, w:820, d:150, label:"Coro — Soprani / Contralti"});
-  out.push({type:"pedanacoro", x:0, y:back-225, w:820, d:150, label:"Coro — Tenori / Bassi"});
+  out.push({type:"pedanacoro", x:0, y:back-75, w:820, d:150, h:Math.min(CORO_H_MAX, base+20), label:"Coro — Soprani / Contralti"});
+  out.push({type:"pedanacoro", x:0, y:back-225, w:820, d:150, h:Math.min(CORO_H_MAX, base+40), label:"Coro — Tenori / Bassi"});
   /* Il coro va DISEGNATO (Simone, 20/12/2026: «il coro va disegnato»): prima i gradoni stavano vuoti e le giraffe «Coro» puntavano il nulla.
      24 coristi (6 per sezione, 12 per gradone, a 64 cm come nel generatore del coro: stanno nei 820 di gradone); chi lo importa ne cambia il numero.
      Prima il gradone di DIETRO (T/B), poi quello davanti (S/C): a parità di profondità (fuori dal palco `profE` vale 0 per tutti) e nei progetti senza
@@ -36542,6 +36560,7 @@ function coroDaCatalogo(scelte){
   pendingReviewModal="coroDaCatalogo";   /* nessuna finestra con questo id: «Rivedi organico» chiude solo l'avviso */
   pendingDopo=function(){ try{ fit(); }catch(e){} showToastAnnulla("Coro posato: "+tot+" voci, con gradoni, microfoni d'insieme, podio e pianoforte. Spostalo dove serve."); };
   var vuoto=!(state.items||[]).length, m=measureOrchestraOut(out), fp=frontPad(m);
+  if(!vuoto) alzaCoro(out, state.items);
   /* l'avviso «sovrapposizioni» qui sarebbe un falso allarme: i coristi stanno a 64 cm con figura da 70 (come nel
      modello «Coro» di Nuovo, che piazza senza avvisi). Resta l'avviso vero: il coro non entra nel palco già disegnato. */
   var entra=vuoto || !assessOut(out, state.stage.w, state.stage.d, fp).tooSmall;
@@ -36550,7 +36569,9 @@ function coroDaCatalogo(scelte){
 window.__coroDaCatalogo=coroDaCatalogo;   /* superficie per i test */
 function genVoiceOrganico(counts, opts, fitStage, clearFirst, force){
   pendingReviewModal="voiceModal";
-  return placeOut(buildVoiceOrganicoOut(counts, opts), fitStage, clearFirst, force);
+  var out=buildVoiceOrganicoOut(counts, opts);
+  if(!clearFirst) alzaCoro(out, state.items);
+  return placeOut(out, fitStage, clearFirst, force);
 }
 (function(){
   var modal=document.getElementById("voiceModal"), preset=document.getElementById("voicePreset");

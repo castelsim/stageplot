@@ -54989,6 +54989,39 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
     });
     eq(rotti.slice(0, 4), [], rotti.length + " organici con archi sopra pedane o percussioni");
   });
+  t("Coro dietro i fiati: ogni fila sale di 20 cm dal gradone dei fiati più alto che c'è (ottoni h60 → 80 e 100), al massimo 120; il coro da solo non cambia (Simone 25/12)", () => {
+    const quote = (o) => o.filter((i) => i.type === "pedanacoro").sort((a, b) => b.y - a.y).map((i) => i.h);   /* dalla fila davanti */
+    const orch = (c) => quote(A.buildOrchCoroOut(c));
+    eq(orch(), [80, 100], "orchestra e coro (ottoni su h60)");
+    eq(orch({ v1: 8, v2: 6, vle: 4, vc: 4, cb: 2 }), [20, 40], "soli archi: nessun gradone dei fiati");
+    const legni = A.buildOrchCoroOut({ fl: 2, ob: 2, v1: 6, v2: 6, vle: 4, vc: 3, cb: 2 }), alto = Math.max(0, ...legni.filter((i) => i.type === "pedana").map((i) => i.h));
+    ok(alto > 0 && alto < 60, "senza ottoni i fiati stanno più in basso: " + alto); eq(quote(legni), [alto + 20, alto + 40], "il coro scende di conseguenza");
+    eq(quote(A.buildCoroOut()), [undefined, undefined], "coro da solo (modello): come sempre");
+    eq(quote(A.buildVoiceOrganicoOut({ sop: 8, con: 8, ten: 6, bas: 6 }, { riser: true })), [20, 40], "coro da solo (per sezioni): come sempre");
+    const base = A.buildOrchestraOut(A.presetCounts("ridotta"));
+    eq(A.quotaFiatiMax(base), 60, "il gradone degli ottoni");
+    const file = A.buildVoiceOrganicoOut({ sop: 8, con: 8, ten: 8, bas: 8 }, { riser: true, file: 4 });
+    eq(quote(A.alzaCoro(file, base)), [80, 100, 120, 120], "quattro file: si ferma a h120");
+    A.state.items = []; A.genVoiceOrganico({ sop: 6, con: 6, ten: 6, bas: 6 }, { riser: true }, true, true, true);
+    eq(quote(A.state.items), [20, 40], "palco vuoto: coro da solo");
+    A.state.items = A.nuovoDoc(() => A.buildOrchestraOut(A.presetCounts("ridotta")));
+    A.genVoiceOrganico({ sop: 6, con: 6, ten: 6, bas: 6 }, { riser: true }, true, false, true);
+    eq(quote(A.state.items), [80, 100], "aggiunto a un'orchestra già disegnata");
+    A.state.items = A.nuovoDoc(() => A.buildOrchestraOut(A.presetCounts("ridotta")));
+    A.coroDaCatalogo(); if (A.pendingOut) A.orchWarnContinua();   /* il palco dell'orchestra è pieno: l'avviso di sempre */
+    eq(quote(A.state.items), [80, 100], "dal catalogo «Coro» sull'orchestra");
+    A.state.items = [];
+  });
+  t("Coro dietro i fiati: organici casuali senza difetti (quote giuste, gradoni del coro liberi da pedane dei fiati, archi e percussioni)", () => {
+    const rotti = [];
+    casiCasuali(+process.env.CASI_CASUALI || 160).forEach((c, n) => {
+      const o = A.nuovoDoc(() => A.buildOrchCoroOut(c)), coro = o.filter((i) => i.type === "pedanacoro").sort((a, b) => b.y - a.y);
+      const base = Math.max(0, ...o.filter((i) => i.type === "pedana").map((i) => i.h));
+      const fiati = A.quotaFiatiMax(o), urto = coro.some((p) => o.some((i) => i !== p && i.type !== "corista" && i.type !== "giraffa" && A.strContaClash([i, p], 1, true) > 0));
+      if (coro[0].h !== Math.min(120, fiati + 20) || coro[1].h !== Math.min(120, fiati + 40) || urto || fiati > base) rotti.push(n + " " + fiati + "/" + coro.map((p) => p.h) + (urto ? " urto " : " ") + JSON.stringify(c));
+    });
+    eq(rotti.slice(0, 4), [], rotti.length + " organici col coro difettosi");
+  });
   t("Fiati a gradoni: le voci escono per sezione e numero (la prima parte prima della seconda nella channel list), le posizioni non cambiano", () => {
     const o = A.buildOrchestraOut({ fl: 3, ob: 2, cl: 3, fg: 2, cor: 4, tr: 3, tbn: 3, tba: 1, v1: 4, v2: 4, vle: 2, vc: 2, cb: 1 });
     const fiati = o.filter((i) => i.compatto).map((i) => i.label);
