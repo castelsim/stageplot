@@ -14,7 +14,7 @@ import { env, run, stamp, account, psql, dbContainer, admin } from "./_bgl.mjs";
 
 const s = stamp();
 /* LA lista degli ammessi, scritta a mano di proposito: se `sicurezza.oauth_ammessi()` cambia senza cambiare qui (e senza la rilettura), il test è rosso. */
-const AMMESSI = ["POST /rpc/mcp_utente_abilitato", "POST /rpc/mcp_utente_crea", "POST /rpc/mcp_utente_elenco", "POST /rpc/mcp_utente_leggi", "POST /rpc/mcp_utente_dati_render", "POST /rpc/mcp_utente_render_conta", "POST /rpc/mcp_utente_link_vivo",
+const AMMESSI = ["POST /rpc/mcp_utente_abilitato", "POST /rpc/mcp_utente_crea", "POST /rpc/mcp_utente_elenco", "POST /rpc/mcp_utente_leggi", "POST /rpc/mcp_utente_dati_render", "POST /rpc/mcp_utente_render_conta", "POST /rpc/mcp_utente_render_rendi", "POST /rpc/mcp_utente_link_vivo",
   "POST /rpc/mcp_utente_scheda_leggi", "POST /rpc/mcp_utente_scheda_aggiorna", "POST /rpc/mcp_utente_scheda_nota", "POST /rpc/mcp_utente_scheda_cronologia", "POST /rpc/mcp_utente_scheda_ripristina", "POST /rpc/mcp_utente_scheda_cerca", "POST /rpc/mcp_utente_prossimi_eventi",
   "POST /rpc/mcp_utente_spazio_leggi", "POST /rpc/mcp_utente_spazio_modifica", "POST /rpc/mcp_utente_palco_cronologia", "POST /rpc/mcp_utente_controlla_evento"];
 const MESSAGGIO = "token_oauth_non_ammesso";
@@ -523,8 +523,8 @@ run("O3 (9): una richiesta con un altro schema (Content-Profile / Accept-Profile
 test("O3 (10): la funzione `mcp` parla con il database, per il token utente, SOLO con le 4 RPC ammesse (nessuna tabella), e usa tutte e 4 i nomi esatti", () => {
   const oauthTs = lib("supabase/functions/_shared/mcp-oauth.ts"), indexTs = lib("supabase/functions/mcp/index.ts"), serverTs = lib("supabase/functions/_shared/mcp-server.ts");
   const nomi = (t) => [...t.matchAll(/\.rpc\(\s*["'`]([A-Za-z0-9_]+)["'`]/g)].map((m) => m[1]);
-  // `mcp_utente_dati_render` (L2b) e `mcp_utente_render_conta` (L2d) le chiama il Worker mcp.stageplot.it (Browser Rendering), non la funzione `mcp`: non stanno in mcp-oauth.ts
-  const ammessiNomi = AMMESSI.map((v) => v.split("/rpc/")[1]).filter((n) => n !== "mcp_utente_dati_render" && n !== "mcp_utente_render_conta");   // N8-2: le due RPC degli spazi (0125) ora le chiama mcp-oauth.ts, quindi sono nell'elenco
+  // `mcp_utente_dati_render` (L2b) e `mcp_utente_render_conta` (L2d) e `mcp_utente_render_rendi` (C2) le chiama il Worker mcp.stageplot.it (Browser Rendering), non la funzione `mcp`: non stanno in mcp-oauth.ts
+  const ammessiNomi = AMMESSI.map((v) => v.split("/rpc/")[1]).filter((n) => n !== "mcp_utente_dati_render" && n !== "mcp_utente_render_conta" && n !== "mcp_utente_render_rendi");   // N8-2: le due RPC degli spazi (0125) ora le chiama mcp-oauth.ts, quindi sono nell'elenco
   const inOauth = nomi(oauthTs);
   assert.deepEqual([...new Set(inOauth)].sort(), ammessiNomi.slice().sort(), "mcp-oauth.ts chiama esattamente le 4 RPC ammesse: " + inOauth.join(","));
   // le RPC con la chiave (anon) stanno in index.ts e passano dal client `db`, mai dal client dell'utente

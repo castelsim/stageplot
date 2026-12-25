@@ -1,4 +1,4 @@
--- Prove SQL di C2 (migrazione 0131): ricevuta monouso, ricevuta di un altro account, contatori mai sotto zero, `limite_disegni`, link vivo, permessi.
+-- Prove SQL di C2 (migrazione 0135): ricevuta monouso, ricevuta di un altro account, contatori mai sotto zero, `limite_disegni`, link vivo, permessi.
 create or replace function pg_temp.chi(u uuid) returns void language sql as $$ delete from public.c2_chi; insert into public.c2_chi values (u) $$;
 create or replace function pg_temp.n(k text) returns integer language sql as $$ select coalesce((select n from public.mcp_render_nuovi where giorno = (now() at time zone 'UTC')::date and chiave = k), 0) $$;
 
