@@ -30651,7 +30651,7 @@ t("primo elemento in un tocco: sorgenti (5 tipi veri del catalogo, stesso gesto 
   const tipi = JSON.parse(blocco.match(/var PRIMOPASSO_TIPI=(\[[^\]]*\])/)[1]);
   ok(tipi.length === 5 && tipi.every((k) => A.TYPES[k]), "cinque tipi che esistono nel catalogo: " + tipi.join(","));
   ok(["Cantante", "Batteria", "Chitarra elettrica", "Basso elettrico", "Tastiera"].every((n, i) => A.TYPES[tipi[i]].nome === n), "voce, batteria, chitarra elettrica, basso elettrico, tastiera");
-  ok(/addItem\(tipo, rotPosaCatalogo\(tipo\)\)/.test(blocco), "stesso gesto del clic sul catalogo");
+  ok(/addItemGesto\(tipo, rotPosaCatalogo\(tipo, povPostazione\(tipo\)\)\)/.test(blocco), "stesso gesto e stessa voce del clic sul catalogo");
   ok(/localStorage\.getItem\("sp_onboarded"\)/.test(blocco) && !/localStorage\.setItem/.test(blocco), "legge sp_onboarded, non scrive niente");
   ok(!/\.focus\(\)/.test(blocco.replace(/var q=document\.getElementById\("catSearch"\); if\(q\) try\{ q\.focus\(\); \}catch\(_e\)\{\}/, "")), "non prende mai il fuoco da sola (solo «Cerca altro» lo porta sulla ricerca)");
   ok(/\.modal:not\(\[hidden\]\)/.test(blocco) && /#catalog\.open, #mList\.open, #mSheet\.open/.test(blocco), "finestre e cassetti del telefono la nascondono");
@@ -30819,7 +30819,7 @@ t("«E poi?»: sorgenti (stessi tasti e stesso gesto, una chiave di interfaccia,
   const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
   for (const k of ["gruppo", "titolo", "altro", "chiudi"]) ok(it["primoPasso2." + k] && en["primoPasso2." + k], "testo " + k + " in italiano e inglese");
   const fn = appjs.slice(appjs.indexOf("var PRIMOPASSO_TIPI"), appjs.indexOf("window.primoPassoAggiorna=primoPassoAggiorna"));
-  ok(/function primoPassoPosa\(tipo\)\{ if\(TYPES\[tipo\]\) addItem\(tipo, rotPosaCatalogo\(tipo\)\); \}/.test(fn) && !/localStorage\.setItem/.test(fn), "la scheda del primo elemento resta com'era: legge, non scrive; posa col helper condiviso");
+  ok(/function primoPassoPosa\(tipo\)\{ if\(TYPES\[tipo\]\) addItemGesto\(tipo, rotPosaCatalogo\(tipo, povPostazione\(tipo\)\)\); \}/.test(fn) && !/localStorage\.setItem/.test(fn), "la scheda del primo elemento resta com'era: legge, non scrive; posa col helper condiviso");
 });
 t("pdfProntoTesto: senza nome lo dice, con nome tace", () => {
   ok(A.pdfProntoTesto({ titolo: "" }).daNome && /manca il nome/.test(A.pdfProntoTesto({ titolo: "  " }).nota), "titolo vuoto: nota sul nome");
@@ -56305,6 +56305,27 @@ t("Tavola L2 · nel tema scuro i colori dell'interfaccia passano dai token", () 
     }
   }
   eq(fuori, [], "colore scritto a mano nel tema scuro: usare un token (--surface, --border, --dk-*…)");
+});
+
+/* ===== PRIMI ELEMENTI SUL TELEFONO (R3, 25/12/2026): la DI nata col basso non conta come terzo elemento e i tasti posano la stessa voce del catalogo ===== */
+const _riga = () => A.primoPasso2Decidi(Object.assign(A.primoPasso2Dati(), { mobile: true, stato: "1", altrui: false, deep: false, bloccato: false, editorElemento: false }));
+t("primi elementi: Batteria + Basso lascia la riga «E poi?» con Voce, Chitarra e Tastiera; al terzo posato si spegne", () => {
+  reset(); A.applyStageSize(8, 6, false);
+  A.primoPassoPosa("batteria"); A.primoPassoPosa("bassstand");
+  ok(A.state.items.some((i) => i.diFor), "il basso si porta la sua DI");
+  eq(A.primoPasso2Dati().elementi, 2, "contati solo i posati dall'utente");
+  eq(_riga(), ["cantante", "gtstand", "tastiera"], "la riga resta");
+  A.primoPassoPosa("cantante");
+  eq(_riga(), null, "al terzo si spegne");
+});
+t("primi elementi: chitarra e basso dal tasto rapido hanno gli stessi campi della voce del catalogo", () => {
+  for (const k of ["gtstand", "bassstand"]) {
+    const uno = (posa) => { reset(); A.applyStageSize(8, 6, false); posa(); const it = Object.assign({}, A.state.items.find((i) => i.type === k)); delete it.id; delete it.diId; return it; };
+    const tasto = uno(() => A.primoPassoPosa(k)), catalogo = uno(() => A.addItemGesto(k, A.rotPosaCatalogo(k, A.povPostazione(k))));
+    eq(tasto, catalogo, k);
+    ok(tasto.sedia === true && tasto.leggio === true && tasto.ampli === true && tasto.pedaliera === true, k + ": sedia, leggio, ampli e pedaliera");
+  }
+  ok(/var pov=povPostazione\(k\);/.test(appjs), "il catalogo costruisce la voce con la stessa funzione");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
