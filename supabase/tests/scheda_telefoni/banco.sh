@@ -1,5 +1,5 @@
 #!/bin/sh
-# Banco SQL di sic_14 (0138): Postgres 16 usa-e-getta con le migrazioni VERE 0116-0122 + spazi (0125) + 0134 + 0138 e le prove di tests.sql.
+# Banco SQL di sic_14 (0138): Postgres 16 usa-e-getta con le migrazioni VERE 0116-0122 + spazi (0125) + 0134 + 0138 + 0140 (solo sch_maschera) e le prove di tests.sql.
 # Uso: sh supabase/tests/scheda_telefoni/banco.sh [file.sql]   ·   M=<cartella migrazioni> per provare una copia mutata   ·   STAMPA=1 stampa la tabella main|nuovo
 # (serve Docker; C4/0137 non serve: qui non si tocca sch_cerca_per)
 set -e
@@ -23,6 +23,8 @@ done
 sed '/^-- ═══* 12\. pulizia degli account/,$d' $M/*_spazi_dedicati.sql | P
 cat "$M"/*_spazi_lettura_senza_scrivere.sql | P
 if [ -n "$PRIMA" ]; then :; else cat "$M"/*_sic14_scheda_telefoni.sql | P; fi
+# 0140 (C10, D3): numero e anno di un atto non sono un telefono. Solo sch_maschera (e sch_cerca_corpo, provata nel banco delle ricerche) dopo la 0138
+if [ -z "$PRIMA" ]; then sed '/^-- ═* 2\. sch_cerca_corpo/,$d' "$M"/*_mcp_c10_collaudo.sql | P; fi
 if [ -n "$STAMPA" ]; then
   { cat casi.sql; echo "select tipo || ' | ' || t || ' | main: ' || public.sch_maschera_main(t) || ' | nuovo: ' || public.sch_maschera(t) from casi order by n;"; } | P -t -A
 fi

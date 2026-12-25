@@ -1,5 +1,5 @@
 #!/bin/sh
-# Banco SQL C4 (25/12/2026): ricerche e filtri — migrazioni VERE 0116-0122 + 0135 (cerca_schede, prossimi_eventi con filtro).
+# Banco SQL C4 (25/12/2026): ricerche e filtri — migrazioni VERE 0116-0122 + 0135 + 0140 (cerca_schede, prossimi_eventi con filtro).
 # Uso: sh supabase/tests/ricerche/banco.sh [file.sql]      (serve Docker)
 set -e
 cd "$(dirname "$0")"
@@ -18,5 +18,6 @@ for f in 0117_scheda_organico 0118_scheda_cerca_radice 0119_mcp_elenco_eventi 01
   P < "$M/$f.sql"      # la 0122 due volte: idempotente
 done
 F=$(ls "$M"/*_mcp_ricerche_filtri.sql); P < "$F"      # il numero della migrazione lo dà l'ordine di merge: qui si cerca col glob
+F=$(ls "$M"/*_mcp_c10_collaudo.sql); P < "$F"      # C10 (D2: niente sezioni vuote tra i risultati; D3: sch_maschera), stesso criterio del glob
 P < "${1:-tests.sql}"
 echo "RICERCHE_SQL_OK"

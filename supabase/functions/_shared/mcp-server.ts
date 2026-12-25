@@ -326,7 +326,7 @@ const elemento = z.object({
 
 const atteso = z.object({
   musicisti: z.number().int().min(0).max(300).optional().describe("number of people who play or sing (singers and choir members included, the conductor not); speakers, actors and moderators are NOT musicians (they count in `persone`)"), persone: z.number().int().min(0).max(300).optional().describe("musicians (singers and choir members included), speakers, actors and moderators together; the conductor not"), sedie: z.number().int().min(0).max(300).optional().describe("chairs"), sgabelli: z.number().int().min(0).max(300).optional().describe("stools"),
-  leggii: z.number().int().min(0).max(300).optional().describe("music stands"), microfoni: z.number().int().min(0).max(300).optional().describe("microphone channels, counted the same way when the project is created and when it is read back: stand and wireless microphones 1 each, a microphone zone (miczone) 1, a stereo pair (coppiast) 2, and a string stand with its own microphone (ownMic true) 1, or 2 if the stand is double"), ascolti: z.number().int().min(0).max(300).optional().describe("monitors: wedges and in-ears"),
+  leggii: z.number().int().min(0).max(300).optional().describe("music stands"), microfoni: z.number().int().min(0).max(300).optional().describe("microphone channels, counted the same way when the project is created and when it is read back: stand and wireless microphones 1 each, a microphone zone (miczone) 1, a stereo pair (coppiast) 2, and a string stand with its own microphone (ownMic true) 1, or 2 if the stand is double or a dedicated ×2 stand; a voice 1 (0 if panoramic)"), ascolti: z.number().int().min(0).max(300).optional().describe("monitors: wedges and in-ears"),
   pedane: z.number().int().min(0).max(300).optional().describe("risers"),
 }).describe("counts the user's request gives (optional): the check compares them with what is on the stage and reports any mismatch");
 const NON_CONTROLLATO = `Not yet checked (do not present as verified): ${NON_ANCORA_CONTROLLATO.map((x) => `${x.id} · ${x.cosa}`).join("; ")}. `;
@@ -348,7 +348,7 @@ function indiceScenaAttiva(r: EsitoLeggi): number {
 function ingressoDaLettura(sc: NonNullable<EsitoLeggi["scene"]>[number]): InputControllo {
   const lista = (Array.isArray(sc?.elementi) ? sc.elementi : []).slice(0, LIMITI.elementi);
   const totali = typeof sc?.elementi_totali === "number" ? sc.elementi_totali : lista.length;
-  const items: ElDoc[] = lista.map((e) => ({ id: e?.id, type: e?.tipo, x: e?.x, y: e?.y, rot: e?.rot, w: e?.w, d: e?.d, label: e?.etichetta, sedia: e?.sedia, leggio: e?.leggio, doppia: e?.doppia, sep: e?.sep, posa: e?.posa, look: e?.look, vsec: e?.vsec, ownMic: e?.ownMic }));
+  const items: ElDoc[] = lista.map((e) => ({ id: e?.id, type: e?.tipo, x: e?.x, y: e?.y, rot: e?.rot, w: e?.w, d: e?.d, label: e?.etichetta, sedia: e?.sedia, leggio: e?.leggio, doppia: e?.doppia, sep: e?.sep, posa: e?.posa, look: e?.look, vsec: e?.vsec, ownMic: e?.ownMic, micMode: e?.micMode, mano: e?.mano, nomic: e?.nomic }));
   return {
     palco: { w: typeof sc?.palco?.w === "number" ? sc.palco.w : 0, d: typeof sc?.palco?.d === "number" ? sc.palco.d : 0 },
     items, modo: "esistente", conAltezze: false, omessi: Math.max(0, totali - lista.length),
@@ -437,15 +437,15 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       "Without `cerca` the list is compact; with `cerca` (a word in English or Italian: name, category or synonym, e.g. \"double bass\", \"drums\", \"grand piano\", \"music stand\", \"monitor wedge\") each entry also carries warnings (`avvertenza`), parts (`parti`) and DI: " +
       "for drums, timpani, pianos, guitarists, microphone zones or free text, search for the type before using it. Best matches come first. " +
       "To plan a whole line-up in ONE call, give `cerca` several comma-separated terms (\"grand piano, double bass, drums, tenor sax, wedge\"): one search per term, results merged (at most 12 per term). " +
-      "`senza_esito` lists the terms that matched nothing (those types do not exist: do not guess), `troncato: true` = some term had more matches than shown: search it alone. A word is matched as a whole word; below 3 letters only whole words match. `solo_lettura` lists matching types that exist in the app but that the connector can only read, not create.",
+      "`senza_esito` lists the terms that matched nothing (those types do not exist: do not guess), `troncato: true` = some term had more matches than shown, see `troncato_termini`. A word is matched as a whole word; below 3 letters only whole words match. `solo_lettura` lists matching types that exist in the app but that the connector can only read, not create.",
     inputSchema: z.object({ cerca: z.string().max(120).optional().describe("words to search for, in English or Italian, e.g. \"violin\", \"monitor wedge\", \"violino\". Several terms separated by commas search them all in one call: \"grand piano, double bass, drums, tenor sax, wedge\"") }),
     annotations: { title: "Element types", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, ({ cerca }) => {
-    const { tipi, senza_esito: senzaCat, troncato } = cercaTipiEsito(cerca);
+    const { tipi, senza_esito: senzaCat, troncato, troncati } = cercaTipiEsito(cerca);
     /* C7: ciò che manca dal catalogo ma l'app ha (luci, corrente, musicisti, direttore, pezzi di batteria…): campo facoltativo `solo_lettura`; un termine trovato solo lì non è «senza esito» */
     const sl = cerca ? cercaSoloLettura(cerca) : { voci: [], trovati: [] as string[] };
     const senza_esito = senzaCat.filter((t) => !sl.trovati.includes(t));
-    return testo({ totale: tipi.length, tipi, ...(senza_esito.length ? { senza_esito } : {}), ...(sl.voci.length ? { solo_lettura: sl.voci } : {}), ...(troncato ? { troncato: true } : {}), tipi_solo_lettura: TIPI_SOLO_LETTURA });
+    return testo({ totale: tipi.length, tipi, ...(senza_esito.length ? { senza_esito } : {}), ...(sl.voci.length ? { solo_lettura: sl.voci } : {}), ...(troncato ? { troncato: true, ...(troncati?.length ? { troncato_termini: troncati } : {}) } : {}), tipi_solo_lettura: TIPI_SOLO_LETTURA });
   });
 
   server.registerTool("crea_progetto", {
@@ -1066,12 +1066,13 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     title: "Search the event sheets",
     outputSchema: SCHEMI_USCITA.cerca_schede,
     description: `Searches words in the event sheets of ${dellAccount.replace("of ", "all the projects of ")} (past concerts included, the Trash excluded): every word must be in the same section (its name counts too: "mixerini vocalist" finds the Mixerini section that mentions vocalist); singular/plural and accents do not matter (tastiera = tastiere). ` +
-      "If nothing contains all the words, the hits that contain at least one come back with `parziale: true` (say so to the user). More than 6 words is refused. " +
-      "Answer: for each hit `id` and `link` of the project, `data` (event date, if known), `sezione` and a short `dati_utente.estratto` (for a table, the whole row). Phone numbers are masked. `quante` = how many hits (default 10, max 20). Read-only. " + AVVISO_DATI,
-    inputSchema: z.object({ parole: z.string().min(1).max(100).describe("up to 6 words, each at least 2 characters (plain text)"), quante: z.number().int().min(1).max(20).optional() }),
+      "If nothing contains all the words, the hits that contain at least one come back with `parziale: true` (tell the user); `parole_ignorate`: one-letter words, not searched. More than 6 words is refused. " +
+      "Answer: for each hit `id` and `link` of the project, `data` (event date, if known), `sezione` and a short `dati_utente.estratto` (for a table, the whole row). Phones masked. `quante` = how many hits (default 10, max 20). " + AVVISO_DATI,
+    inputSchema: z.object({ parole: z.string().min(1).max(100).describe("up to 6 words, each at least 2 characters"), quante: z.number().int().min(1).max(20).optional() }),
     annotations: { title: "Search the event sheets", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, async ({ parole, quante }) => {
     if (!pulisciTesto(parole, 100).split(/\s+/).some((w) => [...w].length >= 2)) return errore("`parole` needs at least one word of 2 or more characters (words of one character are ignored): for a number such as a song number, search the section with prossimi_eventi or leggi_scheda.");
+    const ignorate = pulisciTesto(parole, 100).split(/\s+/).filter((w) => w && [...w].length < 2);   // C10/D2: le parole di una lettera (un numero di brano) la ricerca non le usa: si dice quali
     const c = await chiamaScheda("cerca", { p_parole: parole, p_quante: quante ?? 10 });
     if ("err" in c) return c.err;
     const r = c.r;
@@ -1080,7 +1081,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       id: x.id, link: linkProgetto(x.id as string), data: typeof x.data === "string" && /^\d{2}\/\d{2}\/\d{4}$/.test(x.data) ? x.data : undefined,
       sezione: pulito(x.sezione, 20), dati_utente: { progetto: pulito(x.progetto, LIMITI.titolo), estratto: pulito(x.estratto, 200) },
     }));
-    return testo({ avviso: AVVISO_DATI, trovati: risultati.length, parziale: r.parziale === true && risultati.length > 0 ? true : undefined, risultati });
+    return testo({ avviso: AVVISO_DATI, trovati: risultati.length, parziale: r.parziale === true && risultati.length > 0 ? true : undefined,
+      ...(ignorate.length ? { parole_ignorate: ignorate } : {}), risultati });
   });
 
   // ── Q3: prossimi eventi, in UNA chiamata ─────────────────────────────────────────────────────────────────────────
@@ -1102,6 +1104,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     annotations: { title: "Upcoming events", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, async ({ giorni, sezione, cerca, con_telefoni }) => {
     const q = cerca ? pulisciTesto(cerca, 60) : "";
+    if (cerca && !q) return errore("`cerca` is empty (only spaces or invisible characters): give the words to keep, or leave `cerca` out.");   // C10/D5: prima tornava la sezione intera come se `cerca` mancasse
     if (q && !sezione) return errore("`cerca` needs `sezione`: say which section to filter (for example organico or convocazioni).");
     const sz = sezione ? sezioneCanonica(sezione) : null;
     if (sezione && !sz) return sezioneSconosciuta(sezione);

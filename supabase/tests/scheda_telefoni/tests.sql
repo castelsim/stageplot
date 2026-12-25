@@ -51,6 +51,25 @@ begin
   assert public.sp_senza_contatti('345-123-4567') = '••• 4567', 'sp_senza_contatti';
 end $t$;
 
+-- ═══ 1c. D3 (0140): numero e anno di un atto NON sono un telefono; i telefoni veri restano oscurati (anche dopo «n.» o «ordinanza»)
+do $t$
+begin
+  assert public.sch_maschera('ordinanza 456/2008 non letta') = 'ordinanza 456/2008 non letta', 'ordinanza numero/anno';
+  assert public.sch_maschera('Ordinanza n. 1234-2024 firmata') = 'Ordinanza n. 1234-2024 firmata', 'ordinanza n. numero-anno';
+  assert public.sch_maschera('delibera 12 / 2019, prot. 4567/2021') = 'delibera 12 / 2019, prot. 4567/2021', 'delibera e protocollo';
+  assert public.sch_maschera('verbale 4567/2008') = 'verbale 4567/2008', 'verbale';
+  -- telefoni veri: oscurati come prima, con o senza la parola davanti
+  assert public.sch_maschera('Tel. 0422 123456') = 'Tel. ••• 3456', 'telefono dopo Tel.';
+  assert public.sch_maschera('n. 0422/123456') = 'n. ••• 3456', 'telefono dopo n.';
+  assert public.sch_maschera('ordinanza 345 1234567') = 'ordinanza ••• 4567', 'telefono dopo ordinanza';
+  assert public.sch_maschera('ordinanza 456/2008, tel 3331234567') = 'ordinanza 456/2008, tel ••• 4567', 'atto e telefono nella stessa riga';
+  -- senza la parola d'atto davanti, la stessa forma resta oscurata (prudenza: è la regola di prima)
+  assert public.sch_maschera('456/2008') = '••• 2008', 'senza parola d''atto: oscurato come prima';
+  assert public.sch_maschera('ord 456/2008') = 'ord ••• 2008', '«ord» senza punto non è una parola d''atto';
+  assert public.sch_maschera('ordinanza 456/20085') <> 'ordinanza 456/20085', 'anno di 5 cifre non è un anno';
+  assert public.sch_maschera(public.sch_maschera('ordinanza 456/2008 tel 345.123.4567')) = public.sch_maschera('ordinanza 456/2008 tel 345.123.4567'), 'idempotente con l''atto';
+end $t$;
+
 -- ═══ 2. difetto 8: una nota con «Data:/Ora:/Luogo:» a capo non cambia i dati dell'evento
 do $t$
 declare ua uuid := '00000000-0000-0000-0000-00000000000a'; P uuid := '20000000-0000-0000-0000-000000000001'; r jsonb; tx text; v integer;
