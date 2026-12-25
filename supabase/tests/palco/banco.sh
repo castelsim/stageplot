@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 M="${M:-$(cd ../../migrations && pwd)}"
 N="palco-pg-$$"
 docker run -d --rm --name "$N" -e POSTGRES_PASSWORD=x postgres:16 >/dev/null
-trap 'docker rm -f "$N" >/dev/null 2>&1' EXIT
+trap 'docker rm -f -v "$N" >/dev/null 2>&1' EXIT
 i=0; until docker exec "$N" pg_isready -U postgres >/dev/null 2>&1; do i=$((i+1)); [ $i -gt 60 ] && { echo "Postgres non parte"; exit 1; }; sleep 1; done; sleep 2
 P() { docker exec -i "$N" psql -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
 P < ../scheda/setup.sql
@@ -21,7 +21,7 @@ P < "$M/0120_mcp_leggi_doppia.sql"
 # la 0127 senza la sezione 7 (pulizia account): dal titolo «7.» al titolo «8.» escluso
 MIG="$(ls "$M"/[0-9]*_palco_storico.sql | head -1)"   # il numero lo dà l'ordine di merge: si cerca per nome
 awk '/^-- ═+ 7\. /{skip=1} /^-- ═+ 8\. /{skip=0} !skip{print}' "$MIG" > "$(pwd)/.0127.sql"
-trap 'docker rm -f "$N" >/dev/null 2>&1; rm -f "$(pwd)/.0127.sql"' EXIT
+trap 'docker rm -f -v "$N" >/dev/null 2>&1; rm -f "$(pwd)/.0127.sql"' EXIT
 P < .0127.sql
 P < .0127.sql      # idempotente: la seconda volta non cambia nulla
 P < "${1:-tests.sql}"
