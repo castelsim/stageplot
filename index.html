@@ -209,7 +209,7 @@ addEventListener("hashchange", go);})();</script>
   .logo{display:flex;gap:9px;align-items:center;font-weight:700;font-size:15px;letter-spacing:-.01em;text-decoration:none;min-height:44px}
   .btn{display:inline-flex;align-items:center;justify-content:center;border-radius:10px;font-weight:650;text-decoration:none;
     transition:transform .15s ease,background .15s ease}
-  .btn:focus-visible,a:focus-visible,summary:focus-visible,.pagine:focus-visible{outline:2px solid var(--teal-l);outline-offset:3px}
+  .btn:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--teal-l);outline-offset:3px}
   .btn-s{font-size:13.5px;padding:10px 14px;min-height:44px;background:var(--teal);color:var(--ink)}
   .btn-l{font-size:15.5px;padding:13px 22px;background:var(--teal);color:var(--ink)}
   .btn:hover{transform:translateY(-1px);background:var(--teal-l)}
@@ -219,7 +219,6 @@ addEventListener("hashchange", go);})();</script>
   .menu a:hover{color:var(--text);background:var(--panel)}
   .menu a[aria-current="true"]{color:var(--teal-l);background:var(--panel)}
   .menu a:focus-visible{outline:2px solid var(--teal-l);outline-offset:-2px}
-  .eyebrow{font:12px/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--teal-l);margin:0 0 14px}
   h1,h2,h3{text-wrap:balance;letter-spacing:-.02em;margin:0}
   h1{font-size:clamp(30px,5.2vw,48px);line-height:1.08;font-weight:750}
   h1 em{font-style:normal;color:var(--teal-l)}
@@ -230,45 +229,53 @@ addEventListener("hashchange", go);})();</script>
   .cta{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px}
   .cta .sec{font-size:14.5px;color:var(--mut);text-underline-offset:4px;padding-block:12px}
   .cta .sec:hover{color:var(--text)}
-  .fatti{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:16px;font:12.5px/1.4 var(--mono);color:var(--mut)}
+  .fatti{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:16px;font-size:14px;line-height:1.4;color:var(--mut)}
   .fatti span::before{content:"✓ ";color:var(--teal-l)}
-  .fresca{display:flex;flex-wrap:wrap;gap:4px 18px;margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);font:12px/1.5 var(--mono);color:var(--mut)}
+  .fresca{display:grid;gap:2px;margin:18px 0 0;font-size:14px;line-height:1.5;color:var(--mut)}
   .fresca b,.fresca time{color:var(--text);font-weight:600}
   .hero{padding-top:44px}
   .foglio{max-width:720px;margin:34px auto 0;background:var(--paper);border-radius:12px;padding:14px 14px 10px;box-shadow:0 30px 60px -30px #000,0 0 0 1px var(--line2)}
   .foglio img{display:block;width:100%;height:auto;border-radius:4px}
-  .foglio figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;color:var(--paper-mut);font:11.5px/1.4 var(--mono);padding:8px 2px 0;border-top:1px solid #e7e4dc;margin-top:8px}
+  .foglio figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;color:var(--paper-mut);font-size:12.5px;line-height:1.4;padding:8px 2px 0;border-top:1px solid #e7e4dc;margin-top:8px}
   .foglio figcaption b{color:var(--paper-ink);font-weight:600}
   /* 25/12/2026: il risultato accanto al disegno: tre pagine vere del PDF sotto il foglio, e un parere con permesso vicino al pulsante */
   .foglio .tre{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-  .foglio .tre a{display:block;text-decoration:none;color:var(--paper-ink);font:600 11.5px/1.3 var(--mono);min-height:44px}
-  .foglio .tre img{display:block;width:100%;height:auto;border:1px solid #e7e4dc;border-radius:4px;margin-bottom:4px}
+  .foglio .tre a{display:block;text-decoration:none;color:var(--paper-ink);font-size:12.5px;font-weight:600;line-height:1.3;min-height:44px}
+  .foglio .tre img{display:block;width:100%;height:auto;aspect-ratio:4 / 3;object-fit:cover;object-position:50% 0;border:1px solid #e7e4dc;border-radius:4px;margin-bottom:4px}
+  .foglio .tre a:last-child img{object-position:50% 42%}   /* l'elettrico è un A3: in alto è carta bianca */
   .parere-hero{margin:18px 0 0;padding:2px 0 2px 14px;border-left:3px solid var(--teal);max-width:46ch}
   .parere-hero p{margin:0;color:var(--text);font-size:15px;line-height:1.5}
-  .parere-hero .autore{display:block;font-style:normal;margin-top:4px;color:var(--mut);font:12px/1.4 var(--mono)}
-  .conn-hero{margin:12px 0 0;font-size:13px;line-height:1.45;color:var(--mut);max-width:52ch}
-  .conn-hero b{font:600 10.5px/1 var(--mono);letter-spacing:.06em;color:var(--teal);border:1px solid var(--teal);border-radius:4px;padding:2px 5px;margin-right:6px;vertical-align:1px}
+  .parere-hero .autore{display:block;font-style:normal;margin-top:4px;color:var(--mut);font-size:13.5px;line-height:1.4}
+  .conn-hero{margin:16px 0 0;font-size:14px;line-height:1.45;color:var(--mut);max-width:52ch}
+  .conn-hero b{color:var(--text);font-weight:600}
   .conn-hero a{color:var(--text);text-underline-offset:3px}
   .sub{color:var(--mut);max-width:60ch;margin:0}
-  .passi{list-style:none;padding:0;margin:28px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;counter-reset:p}
-  .passi li{border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--panel);counter-increment:p}
-  .passi li::before{content:counter(p);display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;
-    border:1px solid var(--teal);color:var(--teal-l);font:12px var(--mono);margin-bottom:10px}
-  .passi p{color:var(--mut);margin:6px 0 0;font-size:14.5px}
-  .pagine{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:28px 0 0;padding:0}
+  .prova{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.35fr);gap:40px;align-items:center;margin-top:28px}
+  .passi{list-style:none;padding:0;margin:0;display:grid;gap:26px;counter-reset:p}
+  .passi li{display:grid;grid-template-columns:28px 1fr;column-gap:12px;counter-increment:p}
+  .passi li::before{content:counter(p);grid-row:1 / span 2;font-size:22px;line-height:1.15;font-weight:700;color:var(--teal-l)}
+  .passi p{color:var(--mut);margin:6px 0 0;font-size:15px}
+  .editor{margin:0;min-width:0}
+  .editor picture{display:block}
+  .editor img{display:block;width:100%;height:auto;border-radius:10px}
+  .editor figcaption{margin-top:10px;font-size:14px;color:var(--mut)}
+  /* il palco a sinistra, le tre righe a destra: lo stesso verde acqua segna le tastiere nel disegno e nelle liste */
+  .pagine{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr);gap:22px 40px;margin:32px 0 0;padding:0}
   .pagine figure{margin:0;min-width:0}
-  .pagine a{display:block;background:var(--paper);border-radius:8px;overflow:hidden;box-shadow:0 0 0 1px var(--line2);transition:transform .15s ease}
-  .pagine a:hover{transform:translateY(-2px)}
+  .pagine .sorgente{grid-row:1 / span 3}
+  .pagine a{display:block;position:relative;background:#fff;border-radius:8px;overflow:hidden}
+  .pagine a:hover{box-shadow:0 0 0 2px var(--teal)}
+  .pagine .sorgente a::after{content:"";position:absolute;left:14.5%;top:1.6%;width:34%;height:28.6%;border:3px solid var(--teal);border-radius:10px}
   .pagine picture{display:block}
   .pagine img{display:block;width:100%;height:auto}
-  .pagine figcaption{font:11.5px/1.4 var(--mono);color:var(--mut);margin-top:8px}
+  .pagine figcaption{font-size:14px;line-height:1.45;color:var(--mut);margin-top:8px}
   .pagine figcaption b{color:var(--text);font-weight:600}
   .didascalia{color:var(--mut);font-size:14.5px;margin:18px 0 0;max-width:62ch}
-  .cose{list-style:none;padding:0;margin:32px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px}
+  .cose{list-style:none;padding:0;margin:16px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px}
   .cose li{display:grid;grid-template-columns:auto 1fr;gap:10px;font-size:14.5px;color:var(--mut)}
   .cose li::before{content:"";width:8px;height:8px;margin-top:8px;border-radius:2px;background:var(--teal)}
   .cose b{color:var(--text);font-weight:600}
-  .cose-t{margin:40px 0 0;font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;font-family:var(--mono);color:var(--teal-l)}
+  .cose-t{margin:48px 0 0}
   .formazioni{margin:32px 0 0}
   .formazioni p{margin:0 0 10px;font-size:14.5px;color:var(--mut)}
   .formazioni div{display:flex;flex-wrap:wrap;gap:8px}
@@ -308,7 +315,7 @@ addEventListener("hashchange", go);})();</script>
   .sl-frec[aria-disabled="true"]{opacity:.3;cursor:default}
   .sl-frec svg{width:24px;height:24px}
   .sl-prev{grid-area:prev}.sl-next{grid-area:next}
-  .sl-stato{grid-area:stato;margin:0;text-align:center;font:13px/1.4 var(--mono);color:var(--mut)}
+  .sl-stato{grid-area:stato;margin:0;text-align:center;font-size:14px;color:var(--mut)}
   .dicono-nota{margin:20px 0 0;font-size:13px;color:var(--mut)}
   @media (max-width:760px){
     .slider{grid-template-columns:52px minmax(0,1fr) 52px;grid-template-areas:"pista pista pista" "prev stato next";row-gap:14px}
@@ -316,7 +323,7 @@ addEventListener("hashchange", go);})();</script>
   footer{padding-block:28px 40px;color:var(--mut);font-size:13.5px;border-top:1px solid var(--line)}
   footer .wrap{display:grid;gap:18px}
   footer .gruppo{display:flex;flex-wrap:wrap;gap:0 16px;align-items:baseline}
-  footer .gruppo span{font:11.5px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--teal-l);flex:0 0 100%}
+  footer .gruppo span{font-size:14px;font-weight:600;color:var(--text);flex:0 0 100%}
   footer a{text-decoration:none;display:inline-block;padding-block:12px}
   footer a:hover{color:var(--text);text-decoration:underline}
   footer .firma{font-size:12.5px}
@@ -327,35 +334,39 @@ addEventListener("hashchange", go);})();</script>
     .menu::-webkit-scrollbar{display:none}
     .solo-pc{display:none}
     .menu a{font-size:13.5px;padding:10px 7px;min-height:40px;display:inline-flex;align-items:center}
-    section{padding-block:36px}
+    section{padding-block:32px}
     .hero{padding-top:24px}
     .foglio{margin-top:24px;padding:10px 10px 8px}
-    .passi,.chi,.regole{grid-template-columns:1fr}
-    .passi{gap:10px;margin-top:20px}
-    .passi li{padding:14px 16px}
-    .passi li::before{float:left;margin:0 12px 0 0}
-    .passi p{margin-top:4px}
+    .chi,.regole,.prova{grid-template-columns:minmax(0,1fr)}
+    .prova{gap:20px;margin-top:20px}
+    .prova .editor{order:-1}
+    .passi{gap:14px}
+    .passi p{margin-top:2px}
     .chi{gap:16px}
-    .pagine{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;margin-inline:-16px;padding:2px 16px 10px;scrollbar-width:thin}
-    .pagine figure{flex:0 0 62%;scroll-snap-align:center}
+    .pagine{grid-template-columns:minmax(0,1fr);gap:18px;margin-top:22px}
+    .pagine .sorgente{grid-row:auto}
+    .pagine .sorgente a{aspect-ratio:20 / 11}   /* sul telefono basta la pedana delle tastiere */
+    .pagine .sorgente a::after{top:2.5%;height:61%}
     .regole{gap:18px}
   }
   /* computer: testo a sinistra, il foglio vero a destra, così il prodotto sta già nella prima schermata (23 dicembre) */
   @media (min-width:1000px){
-    .hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.92fr);column-gap:56px;align-items:start;grid-template-rows:repeat(8,min-content) 1fr}
+    .hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.92fr);column-gap:56px;align-items:start;grid-template-rows:repeat(6,min-content) 1fr}
     .hero .wrap>*{grid-column:1}
-    .hero .wrap>.foglio{grid-column:2;grid-row:1 / span 9;margin:0;max-width:none}
-    .hero h1{font-size:clamp(40px,3.6vw,52px)}
+    .hero .wrap>.foglio{grid-column:2;grid-row:1 / span 7;margin:0;max-width:none}
+    .hero h1{margin-top:32px;font-size:clamp(40px,3.6vw,52px)}
   }
-  /* telefono: il foglio subito dopo i pulsanti, i dati di freschezza sotto di lui */
+  /* telefono: il foglio subito dopo i pulsanti, poi il parere e il connettore */
   @media (max-width:760px){
     .hero .wrap{display:flex;flex-direction:column}
     .hero .wrap>.foglio{order:2;width:100%}
-    .hero .wrap>.fresca{order:3;margin-top:18px}
-    .hero .wrap>.parere-hero{order:4}
-    .hero .wrap>.conn-hero{order:5}
-    .cose{grid-template-columns:1fr;margin-top:24px;gap:10px}
+    .hero .wrap>.parere-hero{order:3}
+    .hero .wrap>.conn-hero{order:4}
+    .cose{grid-template-columns:1fr;gap:10px}
+    .cose-t{margin-top:32px}
     .formazioni{margin-top:24px}
+    .formazioni div{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding:2px 16px 8px;scrollbar-width:thin}
+    .formazioni a{flex:none}
   }
   @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 </style>
@@ -387,19 +398,15 @@ addEventListener("hashchange", go);})();</script>
        lead, in alto: la citano i motori generativi (test «la home dice cos'è stageplot.it»). -->
   <section class="hero">
     <div class="wrap">
-      <p class="eyebrow">Stage plot · scheda tecnica · rider</p>
       <h1>Lo stage plot che il <em>service capisce</em>.</h1>
-      <p class="lead"><b>stageplot.it è un editor gratuito nel browser</b> per disegnare il palco in scala: channel list, monitor, elettrico e rider tecnico in PDF escono dallo stesso disegno, senza riscriverli a mano.</p>
+      <p class="lead"><b>stageplot.it è un editor gratuito nel browser</b> per disegnare il palco in scala: la scheda tecnica in PDF, con channel list, monitor, elettrico e rider, esce dallo stesso disegno, senza riscriverla a mano.</p>
       <div class="cta">
         <a class="btn btn-l" href="/app/?from=hero-modello">Disegna il tuo palco</a>
         <a class="sec" href="#rider">Guarda un rider finito ↓</a>
       </div>
       <div class="fatti"><span>Gratis</span><span>In italiano</span><span>Senza account</span><span>Nessuna filigrana</span></div>
       <blockquote class="parere-hero"><p>«Grazie alla mappa fatta su stageplot.it ho potuto collaborare con efficienza in anticipo con i colleghi in Lazio ed in Toscana.»</p><cite class="autore">Andrea Monopoli, tecnico audio-luci di teatro</cite></blockquote>
-      <p class="conn-hero"><b>NUOVO</b>Funziona anche da Claude: descrivi la band, ottieni lo stage plot e lo ritocchi nell'editor. <a href="/guida/connettore/">Come si collega</a></p>
-      <!--FRESCA-INIZIO (generata da build.mjs con scripts/landing-fascia.mjs: non modificare a mano)-->
-      <p class="fresca"><span>Aggiornato il <time datetime="2026-12-25">25/12/2026</time></span><span>Catalogo: <b>121</b> modelli verificati sulle schede dei costruttori</span><span>Di Simone Castellan, sound engineer</span></p>
-      <!--FRESCA-FINE-->
+      <p class="conn-hero"><b>Novità.</b> Funziona anche da Claude: descrivi la band, ottieni lo stage plot e lo ritocchi nell'editor. <a href="/guida/connettore/">Come si collega</a></p>
       <figure class="foglio">
         <div class="ritaglio"><picture><source type="image/webp" srcset="/img/esemplare-tributo-apertura-480.webp 480w, /img/esemplare-tributo-apertura-800.webp 800w, /img/esemplare-tributo-apertura-1000.webp 1000w, /img/esemplare-tributo-apertura.webp 1600w" sizes="(max-width:760px) calc(100vw - 52px), (max-width:999px) 720px, 463px"><img src="/img/esemplare-tributo-apertura.jpg" width="1600" height="1734" fetchpriority="high" decoding="async"
           alt="Prima pagina della scheda tecnica d'esempio «Tributo pop · band e orchestra»: lo stage plot visto dall'alto, su un palco di 12 per 13 metri: coro di 50 persone in piedi su quattro gradoni con scalette e parapetti, fiati, tastiere e timpani su due pedane, archi su archi concentrici attorno al podio del direttore, batteria con schermo e arpa ai lati, con side fill, wedge e in-ear, scala 1:50."></picture></div>
@@ -413,12 +420,18 @@ addEventListener("hashchange", go);})();</script>
   <section id="come-funziona">
     <div class="wrap">
       <h2>Tre passi, dal palco vuoto al PDF.</h2>
-      <p class="sub">Si parte da un palco vuoto di 12 × 8 m: se le misure le sai, le cambi; se no cominci a disegnare.</p>
+      <p class="sub">Parti da un palco vuoto di 12 × 8 m e lo adatti al tuo.</p>
+      <div class="prova">
       <ol class="passi">
         <li><h3>Dai le misure del palco</h3><p>Larghezza e profondità in metri. Pedane e blocchi si aggiungono quando servono.</p></li>
         <li><h3>Metti musicisti e strumenti</h3><p>Ogni strumento ha il suo ingombro in scala. Microfoni e monitor finiscono da soli nelle liste.</p></li>
         <li><h3>Esporta il PDF</h3><p>Solo il palco, oppure palco e scheda tecnica. Si stampa al 100%, in scala.</p></li>
       </ol>
+      <figure class="editor">
+        <picture><source media="(max-width:760px)" type="image/webp" srcset="/img/editor-trio-stretto-480.webp 480w, /img/editor-trio-stretto-720.webp 720w, /img/editor-trio-stretto-960.webp 960w" sizes="calc(100vw - 32px)" width="1600" height="1230"><source type="image/webp" srcset="/img/editor-trio-760.webp 760w, /img/editor-trio-1120.webp 1120w, /img/editor-trio-1440.webp 1440w" sizes="(max-width:1112px) 66vw, 728px"><img src="/img/editor-trio.jpg" width="1440" height="847" loading="lazy" decoding="async" alt="L'editor di stageplot.it aperto nel browser con un trio su un palco di 6 per 4 metri: batteria, voce al centro, pianoforte a mezza coda, tre spie, stage box e due multiprese, tutto in scala."></picture>
+        <figcaption>L'editor con un trio: voce, pianoforte e batteria su un palco di 6 × 4 m.</figcaption>
+      </figure>
+      </div>
       <h3 class="cose-t">Cosa trovi nell'editor</h3>
       <ul class="cose">
         <li><span><b>Stage plot in scala</b> con pedane, gradoni, sedute, leggii e l'ingombro vero di ogni strumento.</span></li>
@@ -431,32 +444,32 @@ addEventListener("hashchange", go);})();</script>
     </div>
   </section>
 
-  <!-- 3. COSA RICEVE IL SERVICE. Quattro pagine vere (1, 4, 5, 3) del PDF d'esempio da 8 pagine, non mini-tabelle disegnate a mano.
-       I disegni sono A3 verticali a 1:50, rider e liste A4 verticali: stessa forma, stessa altezza in fila.
-       I monitor (pag. 2), la monitor list e la lista carichi restano nel PDF. -->
+  <!-- 3. COSA RICEVE IL SERVICE. Un solo strumento seguito dal palco alle liste, con ritagli veri del PDF d'esempio da 8
+       pagine (1, 5, 7, 8): non tabelle scritte a mano. Dai ritagli è tolta solo una fascia di colonne; la riga evidenziata
+       è un'aggiunta. Un test confronta con il testo del PDF le parole citate qui. -->
   <section id="rider">
     <div class="wrap">
-      <h2>Cosa riceve il service.</h2>
-      <p class="sub">Quattro delle otto pagine del PDF d'esempio «Tributo pop · band e orchestra», uno spettacolo con band, orchestra e coro: palco, rider tecnico, channel list ed elettrico, generati dal disegno senza scriverli a mano. Toccane una per aprire il PDF.</p>
-      <div class="pagine" role="group" aria-label="Pagine del PDF d'esempio" tabindex="0">
-      <figure>
-        <a href="/img/esemplare-tributo-pop-band-orchestra.pdf#page=1"><picture><source type="image/webp" srcset="/img/esemplare-tributo-palco-360.webp 360w, /img/esemplare-tributo-palco-480.webp 480w, /img/esemplare-tributo-palco-640.webp 640w" sizes="(max-width:760px) 57vw, (max-width:1120px) 23vw, 260px"><img src="/img/esemplare-tributo-palco.jpg" width="1287" height="1819" loading="lazy" decoding="async" alt="Pagina 1 del PDF d'esempio: lo stage plot di un tributo pop con band, orchestra e coro su un palco di 12 per 13 metri in scala 1:50, con il coro su quattro gradoni con scalette e parapetti, i fiati su due pedane, gli archi attorno al podio del direttore, i monitor e il conteggio di leggii e sedute."></picture></a>
-        <figcaption><b>Palco</b> · 12 × 13 m · pagina 1 di 8</figcaption>
+      <h2>Metti le tastiere sul palco: il service le trova in ogni lista.</h2>
+      <p class="sub">Il PDF d'esempio «Tributo pop · band e orchestra» ha 61 canali e 3,3 kW stimati. Qui segui un solo strumento, dal disegno alle liste.</p>
+      <div class="pagine" role="group" aria-label="Le tastiere nelle pagine del PDF d'esempio">
+      <figure class="sorgente">
+        <a href="/img/esemplare-tributo-pop-band-orchestra.pdf#page=1"><picture><source type="image/webp" srcset="/img/esemplare-tributo-tastiere-480.webp 480w, /img/esemplare-tributo-tastiere-720.webp 720w, /img/esemplare-tributo-tastiere-960.webp 960w" sizes="(max-width:760px) calc(100vw - 32px), (max-width:1112px) 40vw, 440px"><img src="/img/esemplare-tributo-tastiere.jpg" width="1020" height="1200" loading="lazy" decoding="async" alt="Pagina 1 del PDF d'esempio, ingrandita sulle tastiere: uno stage piano rosso con il musicista seduto, il computer del playback, la DI e l'in-ear, sulla pedana dei fiati accanto ai timpani."></picture></a>
+        <figcaption><b>Sul palco</b>, in scala 1:50 (pagina 1 di 8)</figcaption>
       </figure>
       <figure>
-        <a href="/img/esemplare-tributo-pop-band-orchestra.pdf#page=4"><picture><source type="image/webp" srcset="/img/esemplare-tributo-rider-360.webp 360w, /img/esemplare-tributo-rider-480.webp 480w, /img/esemplare-tributo-rider-640.webp 640w" sizes="(max-width:760px) 57vw, (max-width:1120px) 23vw, 260px"><img src="/img/esemplare-tributo-rider.jpg" width="910" height="1287" loading="lazy" decoding="async" alt="Pagina 4 del PDF d'esempio: il rider tecnico approvato, con microfoni e aste contati, monitor, pedane, scalette e parapetti del coro, corrente richiesta, luci, personale e il contenuto dei sei mix monitor."></picture></a>
-        <figcaption><b>Rider tecnico</b> · approvato · pagina 4 di 8</figcaption>
+        <a href="/img/esemplare-tributo-pop-band-orchestra.pdf#page=5"><picture><source type="image/webp" srcset="/img/esemplare-tributo-riga-channel-list-480.webp 480w, /img/esemplare-tributo-riga-channel-list-720.webp 720w, /img/esemplare-tributo-riga-channel-list-1080.webp 1080w" sizes="(max-width:760px) calc(100vw - 32px), (max-width:1112px) 52vw, 560px"><img src="/img/esemplare-tributo-riga-channel-list.jpg" width="1260" height="330" loading="lazy" decoding="async" alt="Pagina 5 del PDF d'esempio, le righe da 8 a 10 della channel list: ai canali 9 e 10 ci sono Tastiere L e Tastiere R, in DI, evidenziate."></picture></a>
+        <figcaption><b>Channel list</b>: canali 9 e 10 (pagina 5 di 8)</figcaption>
       </figure>
       <figure>
-        <a href="/img/esemplare-tributo-pop-band-orchestra.pdf#page=5"><picture><source type="image/webp" srcset="/img/esemplare-tributo-channel-list-360.webp 360w, /img/esemplare-tributo-channel-list-480.webp 480w, /img/esemplare-tributo-channel-list-640.webp 640w" sizes="(max-width:760px) 57vw, (max-width:1120px) 23vw, 260px"><img src="/img/esemplare-tributo-channel-list.jpg" width="910" height="1287" loading="lazy" decoding="async" alt="Pagina 5 del PDF d'esempio: la channel list, dalla cassa della batteria agli archi con un microfono per leggio, ciascun canale con microfono o DI, phantom e asta."></picture></a>
-        <figcaption><b>Channel list</b> · 61 canali · pagine 5 e 6 di 8</figcaption>
+        <a href="/img/esemplare-tributo-pop-band-orchestra.pdf#page=7"><picture><source type="image/webp" srcset="/img/esemplare-tributo-riga-monitor-480.webp 480w, /img/esemplare-tributo-riga-monitor-720.webp 720w, /img/esemplare-tributo-riga-monitor-1080.webp 1080w" sizes="(max-width:760px) calc(100vw - 32px), (max-width:1112px) 52vw, 560px"><img src="/img/esemplare-tributo-riga-monitor.jpg" width="1260" height="330" loading="lazy" decoding="async" alt="Pagina 7 del PDF d'esempio, le righe da 5 a 7 della monitor list: il mix 6 è l'in-ear stereo delle tastiere, evidenziato."></picture></a>
+        <figcaption><b>Monitor list</b>: mix 6, in-ear (pagina 7 di 8)</figcaption>
       </figure>
       <figure>
-        <a href="/img/esemplare-tributo-pop-band-orchestra.pdf#page=3"><picture><source type="image/webp" srcset="/img/esemplare-tributo-elettrico-360.webp 360w, /img/esemplare-tributo-elettrico-480.webp 480w, /img/esemplare-tributo-elettrico-640.webp 640w" sizes="(max-width:760px) 57vw, (max-width:1120px) 23vw, 260px"><img src="/img/esemplare-tributo-elettrico.jpg" width="1287" height="1819" loading="lazy" decoding="async" alt="Pagina 3 del PDF d'esempio: l'elettrico sul palco, con la presa in quinta, un quadro trifase da 32 ampere nell'angolo a monte sinistro e una linea per ogni carico (side fill, wedge, tastiere e computer del playback), per 3,3 kW stimati, con i cavi ad angolo retto in quinta e lungo la ribalta, lontani dalle scalette del coro."></picture></a>
-        <figcaption><b>Elettrico</b> · 3,3 kW stimati · pagina 3 di 8</figcaption>
+        <a href="/img/esemplare-tributo-pop-band-orchestra.pdf#page=8"><picture><source type="image/webp" srcset="/img/esemplare-tributo-riga-carichi-480.webp 480w, /img/esemplare-tributo-riga-carichi-720.webp 720w, /img/esemplare-tributo-riga-carichi-1080.webp 1080w" sizes="(max-width:760px) calc(100vw - 32px), (max-width:1112px) 52vw, 560px"><img src="/img/esemplare-tributo-riga-carichi.jpg" width="1260" height="330" loading="lazy" decoding="async" alt="Pagina 8 del PDF d'esempio, le righe da 5 a 7 della lista carichi: la numero 7 è lo stage piano delle tastiere, 50 watt stimati, evidenziata."></picture></a>
+        <figcaption><b>Lista carichi</b>: 50 W stimati (pagina 8 di 8)</figcaption>
       </figure>
       </div>
-      <p class="didascalia">Cambi il disegno e rigeneri il PDF: rider, channel list ed elettrico si ricalcolano dal palco. Nel PDF ci sono anche i monitor, la monitor list e la lista carichi. Le potenze sono stime del tipo di apparecchio, e il PDF lo dice.</p>
+      <p class="didascalia">Con le liste esce il rider tecnico: microfoni e aste contati, corrente, luci, personale. Cambi il disegno, rigeneri il PDF e tutto si ricalcola.</p>
       <p class="link-rider">
         <a href="/img/esemplare-tributo-pop-band-orchestra.pdf">Scarica il PDF d'esempio, 8 pagine</a>
         <a href="/guida/scheda-tecnica-band/">Come si fa una scheda tecnica per la band</a>
@@ -487,6 +500,7 @@ addEventListener("hashchange", go);})();</script>
           <a href="/stage-plot/matrimonio/">Matrimonio</a>
           <a href="/stage-plot/dj/">DJ set</a>
           <a href="/stage-plot/festival/">Festival</a>
+          <a href="/stage-plot/">Tutte</a>
         </div>
       </nav>
     </div>
@@ -498,6 +512,9 @@ addEventListener("hashchange", go);})();</script>
       <div>
         <h2>Lo scrive un sound engineer, sui suoi palchi.</h2>
         <p class="sub">stageplot.it nasce dal lavoro dal vivo di Simone Castellan. Queste sono quattro delle regole con cui disegna i suoi palchi: vengono dai concerti veri, non da un manuale.</p>
+        <!--FRESCA-INIZIO (generata da build.mjs con scripts/landing-fascia.mjs: non modificare a mano)-->
+      <p class="fresca"><span>Aggiornato il <time datetime="2026-12-25">25/12/2026</time></span><span>Catalogo: <b>121</b> modelli verificati sulle schede dei costruttori</span><span>Di Simone Castellan, sound engineer</span></p>
+      <!--FRESCA-FINE-->
       </div>
       <ul>
         <li><span><b>Archi a leggii doppi</b>, con l'ultimo singolo nelle sezioni dispari.</span></li>
@@ -578,20 +595,6 @@ addEventListener("hashchange", go);})();</script>
       <a href="/guida/novita/">Novità richieste da voi</a>
       <a href="/guida/microfoni/">Microfoni riconosciuti</a>
       <a href="/guida/">Tutte le guide</a>
-    </nav>
-    <nav class="gruppo" aria-label="Stage plot per formazione"><span>Stage plot per formazione</span>
-      <a href="/stage-plot/band/">Band</a>
-      <a href="/stage-plot/jazz/">Jazz combo</a>
-      <a href="/stage-plot/coro/">Coro</a>
-      <a href="/stage-plot/bigband/">Big band</a>
-      <a href="/stage-plot/acustica/">Acustico</a>
-      <a href="/stage-plot/tributo/">Tribute band</a>
-      <a href="/stage-plot/orchestra/">Orchestra</a>
-      <a href="/stage-plot/chiesa/">Chiesa</a>
-      <a href="/stage-plot/matrimonio/">Matrimonio</a>
-      <a href="/stage-plot/dj/">DJ set</a>
-      <a href="/stage-plot/festival/">Festival</a>
-      <a href="/stage-plot/">Tutte le formazioni</a>
     </nav>
     <nav class="gruppo" aria-label="Altro"><span>Altro</span>
       <a href="/consulenza/">Consulenza</a>
