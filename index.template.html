@@ -7874,6 +7874,96 @@ function venueRiduciAvvisa(info){
 function venueRiduciPreparato(prep,cb){
   venueRiduciVarianti(prep && prep.variants,function(info){ venueRiduciAvvisa(info); cb(info); });
 }
+/* ===== PROPOSTA DI ALLEGGERIMENTO ALL'APERTURA (25/12/2026; decisione di Simone: decide l'utente, noi non tocchiamo i dati nel database) =====
+   Aprendo un progetto con una planimetria inutilmente pesante compare una scheda piccola: «Alleggerisco?» · «Alleggerisci» / «Non ora».
+   CRITERIO «inutilmente pesante» (misurato sui 36 progetti veri il 25/12/2026): lato > 4096 px, OPPURE peso > 1,5 MB con una ricodifica che
+   risparmia almeno il 30 %. La ricodifica è quella dell'import (3000 px, 1,5 MB, WebP prima del JPEG: ≈250 dpi sull'A3 in scala), non i
+   2000 px del tasto «Alleggerisci» del pannello. Il salvataggio passa da save() come per ogni modifica (versione e conflitto di sempre).
+   «Non ora» (o chiusura con Esc) si ricorda per QUELLA planimetria sul dispositivo (firma = lunghezza + hash campionato, mai l'immagine). */
+var VENUE_PROP_LATO=4096, VENUE_PROP_PESO=1536*1024, VENUE_PROP_RISPARMIO=0.30, VENUE_NOORA_KEY="stageplot_v1_noora_planimetrie";
+/* filtro economico (niente decodifica): vale la pena misurare? */
+function venueProponiForse(bytes,w,h){ return Math.max(Number(w)||0,Number(h)||0)>VENUE_PROP_LATO || (Number(bytes)||0)>VENUE_PROP_PESO; }
+/* il criterio, puro: `dopo` = peso della ricodifica proposta (0/null = non è riuscita) */
+function venueCriterioAlleggerisci(bytes,w,h,dopo){
+  bytes=Number(bytes)||0; dopo=Number(dopo)||0;
+  if(!(bytes>0) || !(dopo>0) || dopo>=bytes) return false;
+  if(Math.max(Number(w)||0,Number(h)||0)>VENUE_PROP_LATO) return true;
+  return bytes>VENUE_PROP_PESO && dopo<=bytes*(1-VENUE_PROP_RISPARMIO);
+}
+/* chi può ricevere la proposta: solo chi può salvare (niente sola lettura / link condiviso / consulenza) e solo se non ha già detto «Non ora» */
+function venueProponiAmmessa(v,ctx){
+  ctx=ctx||{};
+  if(!v || !v._dataUrl || ctx.soloLettura) return false;
+  if(!venueProponiForse(venueDataUrlBytes(v._dataUrl),v._imgW,v._imgH)) return false;
+  return !(ctx.noOra && ctx.noOra.indexOf(ctx.firma)>=0);
+}
+function venueFirma(durl){
+  var s=String(durl||""), n=s.length, h=2166136261, passo=Math.max(1,Math.floor(n/256)), i;
+  for(i=0;i<n;i+=passo){ h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0; }
+  return n+"-"+h.toString(36);
+}
+function venueNoOraLeggi(){
+  try{ var a=JSON.parse(localStorage.getItem(VENUE_NOORA_KEY)||"[]"); return Array.isArray(a)?a.filter(function(x){ return typeof x==="string"; }):[]; }catch(e){ return []; }
+}
+function venueNoOraSegna(firma){
+  var a=venueNoOraLeggi(); if(a.indexOf(firma)<0) a.push(firma);
+  try{ localStorage.setItem(VENUE_NOORA_KEY,JSON.stringify(a.slice(-50))); }catch(e){}
+}
+/* fatta apposta per la scala: cambiano solo i pixel (e _imgW/_imgH); w, h, x, y, rotazione e calibrazione sono in centimetri e non si toccano */
+function venueApplicaAlleggerita(v,durl,got){ v._dataUrl=durl; v._imgW=got.w; v._imgH=got.h; }
+var venuePropSessione=Object.create(null), venuePropFirma="", venuePropTimer=0;
+function venueProponiChiudi(){ var c=document.getElementById("venuePropCard"); if(c&&c.parentNode) c.parentNode.removeChild(c); }
+function venueProponiSoloLettura(){
+  return !!(window.__projLocked===true || document.body.classList.contains("viewmode") || document.body.classList.contains("consult-viewer"));
+}
+/* chiamata da renderVenuePanel (che l'apertura di ogni progetto attraversa): costa quasi niente se la planimetria è leggera */
+function venueProponiPianifica(){
+  var v=state.venue;
+  if(!v || !v._dataUrl || !venueProponiForse(venueDataUrlBytes(v._dataUrl),v._imgW,v._imgH)){ venuePropFirma=""; venueProponiChiudi(); return; }
+  var firma=venueFirma(v._dataUrl);
+  if(firma===venuePropFirma) return;   /* già in programma o già proposta in questa sessione */
+  venueProponiChiudi(); venuePropFirma=firma;
+  if(venuePropSessione[firma]) return;
+  if(venuePropTimer) clearTimeout(venuePropTimer);
+  venuePropTimer=setTimeout(function(){ venuePropTimer=0; venueProponiProva(firma); },1500);   /* il progetto si assesta (blocco, conflitto) prima di chiedere */
+}
+function venueProponiProva(firma){
+  var v=state.venue;
+  if(!v || !v._dataUrl || venueFirma(v._dataUrl)!==firma) return;
+  if(!venueProponiAmmessa(v,{soloLettura:venueProponiSoloLettura(),noOra:venueNoOraLeggi(),firma:firma})) return;
+  if(typeof Image==="undefined") return;
+  var src=v._dataUrl, prima=venueDataUrlBytes(src), img=new Image();
+  img.onload=function(){
+    if(state.venue!==v || v._dataUrl!==src) return;   /* cambiata nel frattempo */
+    var w=img.naturalWidth||v._imgW, h=img.naturalHeight||v._imgH, got=null;
+    try{ got=venueAlleggeriscoCalcola(img,w,h,src,true); }catch(e){ got=null; }
+    if(!got || !venueCriterioAlleggerisci(prima,w,h,venueDataUrlBytes(got.durl))) return;
+    if(venueProponiSoloLettura()) return;
+    venuePropSessione[firma]=1;
+    venueProponiMostra(v,src,got,prima,firma);
+  };
+  img.src=src;
+}
+function venueProponiMostra(v,src,got,prima,firma){
+  venueProponiChiudi();
+  var c=document.createElement("div"); c.id="venuePropCard"; c.setAttribute("role","dialog"); c.setAttribute("aria-label",uiT("venueProp.aria"));
+  var t=document.createElement("div"); t.textContent=uiT("venueProp.titolo");
+  var d=document.createElement("div"); d.className="vp-s"; d.textContent=uiT("venueProp.dettaglio",{prima:fmtPeso(prima),dopo:fmtPeso(venueDataUrlBytes(got.durl))});
+  var b=document.createElement("div"); b.className="vp-b";
+  var no=document.createElement("button"); no.type="button"; no.className="vp-no"; no.textContent=uiT("venueProp.no");
+  var si=document.createElement("button"); si.type="button"; si.className="vp-si"; si.textContent=uiT("venueProp.si");
+  function chiudi(){ document.removeEventListener("keydown",esc,true); venueProponiChiudi(); }
+  function esc(e){ if(e.key==="Escape"){ venueNoOraSegna(firma); chiudi(); } }
+  no.addEventListener("click",function(){ venueNoOraSegna(firma); chiudi(); });
+  si.addEventListener("click",function(){
+    chiudi();
+    if(state.venue!==v || v._dataUrl!==src || venueProponiSoloLettura()) return;   /* nel frattempo è cambiato qualcosa: nessuna scrittura */
+    venueAlleggeriscoApplica(v,got,prima);
+  });
+  document.addEventListener("keydown",esc,true);
+  b.appendChild(no); b.appendChild(si); c.appendChild(t); c.appendChild(d); c.appendChild(b);
+  document.body.appendChild(c); try{ si.focus({preventScroll:true}); }catch(e){}
+}
 /* ===== Blob planimetria orfani =====
    Le chiavi sono indirizzate dal CONTENUTO e non venivano mai rimosse: sostituendo la planimetria
    se ne accumulava una nuova da megabyte e la vecchia restava in archivio per sempre. */
@@ -9870,6 +9960,7 @@ window.addEventListener("storage",function(e){
    | stageplot_v1                            | local   | CANCELLA   | il documento di lavoro (tutte le scene)
    | stageplot_v1_cloudid / _cloudrev        | local   | CANCELLA   | aggancio al progetto dell'account
    | stageplot_v1_venue, stageplot_v1_venue.*| local   | CANCELLA   | planimetrie del progetto (immagini)
+   | stageplot_v1_noora_planimetrie          | local   | CANCELLA   | firme (non immagini) delle planimetrie per cui si è detto «Non ora» all'alleggerimento; ultime 50 (25/12)
    | stageplot_versions                      | local   | CANCELLA   | punti di ripristino = copie intere dei progetti
    | stageplot_v1_scheda_<id progetto>       | local   | CANCELLA   | copia di sola lettura dell'ultima scheda evento letta (fuori rete); ultime 10 (S3, 24/12)
    | sb-*-auth-token*                        | local   | CANCELLA   | sessione Supabase (la toglie già signOut: qui per sicurezza)
@@ -43653,6 +43744,7 @@ function renderVenuePanel(){
       var bl=document.getElementById("venueBtnLighten"); if(bl) bl.hidden=gia;
     }
   }
+  try{ venueProponiPianifica(); }catch(e){}   /* proposta «alleggerisco?» (25/12/2026): solo se la planimetria è pesante */
   document.getElementById("venueReload").hidden = !(v&&v.name&&!v._dataUrl);
   if(v&&v.name&&!v._dataUrl) document.getElementById("venueReloadName").textContent=v.name;
   document.getElementById("venueOpacity").value = v?v.opacity:40;
@@ -44395,6 +44487,29 @@ document.getElementById("svg").addEventListener("pointermove", venueLensUpdate);
 document.getElementById("venueCalibDist").addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); venueCalibApply(); } });
 /* Alleggerisce la planimetria GIÀ caricata: l'import ricomprime solo ciò che passa da lì, ma le
    planimetrie importate prima (o arrivate dal cloud) restano pesanti quanto erano. */
+/* il calcolo condiviso: tasto del pannello (alta=false: 2000 px come sempre) e proposta all'apertura (alta=true: 3000 px / 1,5 MB, come l'import) */
+function venueAlleggeriscoCalcola(img,iw,ih,src,alta){
+  var prima=venueDataUrlBytes(src), lim=alta?{maxSide:VENUE_IMG_MAXSIDE,maxBytes:VENUE_IMG_MAXBYTES}:undefined;
+  var got=venueRecompress(img, iw, ih, src, lim);
+  /* oltre il tetto (2 MB) la strada è quella dell'import, col suo ripiego (22/12/2026): su Safari un PNG trasparente pesante restava «già al minimo» */
+  if(prima>VENUE_TETTO_BYTES && (!got || venueDataUrlBytes(got.durl)>VENUE_TETTO_BYTES))
+    got=venueRecompressTetto(img, iw, ih, src, {maxSide:VENUE_IMG_MAXSIDE,maxBytes:VENUE_IMG_MAXBYTES}, VENUE_TETTO_BYTES) || got;
+  return got;
+}
+/* la coda comune: scrive la planimetria alleggerita nel progetto e salva dal flusso normale */
+function venueAlleggeriscoApplica(v,got,prima){
+  var durl=safeVenueDataUrl(got.durl);
+  if(!durl){ if(window.__toast) window.__toast("Ricompressione non riuscita.",true); return false; }
+  /* La scala sul palco NON cambia: si toccano i pixel della bitmap, non w/h in centimetri. */
+  venueApplicaAlleggerita(v,durl,got);
+  cacheVenueImg(v,activeVar);
+  save(); renderVenuePanel(); render();
+  var dopo=venueDataUrlBytes(durl);
+  if(window.__toast) window.__toast("Planimetria alleggerita: "+fmtPeso(prima)+" → "+fmtPeso(dopo)+
+    ". La scala sul palco non è cambiata.");
+  sweepVenueBlobs();   /* il blob vecchio non è più referenziato da nessuno */
+  return true;
+}
 function venueLightenCurrent(){
   var v=state.venue;
   if(!v||!v._dataUrl){ if(window.__toast) window.__toast("Nessuna planimetria da alleggerire.",true); return; }
@@ -44403,21 +44518,9 @@ function venueLightenCurrent(){
   img.onload=function(){
     if(state.venue!==v || v._dataUrl!==src) return;   /* cambiata nel frattempo: non sovrascrivere */
     var iw0=img.naturalWidth||v._imgW, ih0=img.naturalHeight||v._imgH;
-    var got=venueRecompress(img, iw0, ih0, src);
-    /* oltre il tetto (2 MB) la strada è quella dell'import, col suo ripiego (22/12/2026): su Safari un PNG trasparente pesante restava «già al minimo» */
-    if(prima>VENUE_TETTO_BYTES && (!got || venueDataUrlBytes(got.durl)>VENUE_TETTO_BYTES))
-      got=venueRecompressTetto(img, iw0, ih0, src, {maxSide:VENUE_IMG_MAXSIDE,maxBytes:VENUE_IMG_MAXBYTES}, VENUE_TETTO_BYTES) || got;
+    var got=venueAlleggeriscoCalcola(img,iw0,ih0,src,false);
     if(!got){ if(window.__toast) window.__toast("Questa planimetria è già al minimo: non si guadagna nulla a ricomprimerla."); return; }
-    var durl=safeVenueDataUrl(got.durl);
-    if(!durl){ if(window.__toast) window.__toast("Ricompressione non riuscita.",true); return; }
-    /* La scala sul palco NON cambia: si toccano i pixel della bitmap, non w/h in centimetri. */
-    v._dataUrl=durl; v._imgW=got.w; v._imgH=got.h;
-    cacheVenueImg(v,activeVar);
-    save(); renderVenuePanel(); render();
-    var dopo=venueDataUrlBytes(durl);
-    if(window.__toast) window.__toast("Planimetria alleggerita: "+fmtPeso(prima)+" → "+fmtPeso(dopo)+
-      ". La scala sul palco non è cambiata.");
-    sweepVenueBlobs();   /* il blob vecchio non è più referenziato da nessuno */
+    venueAlleggeriscoApplica(v,got,prima);
   };
   img.onerror=function(){ if(window.__toast) window.__toast("Impossibile rileggere la planimetria.",true); };
   img.src=src;
