@@ -50702,7 +50702,7 @@ t("Ricaricamento dopo conflitto tra schede: il lavoro solo in RAM si salva come 
   rossa("v.offerto===true || ", "", provaRecuperoConflitto);
   /* (la mutazione su `v.tipo!=="conflitto"` non è più distinguibile: il marcatore `uscita` nasce solo sui punti «conflitto»; il controllo resta come difesa) */
   rossa("v.uscita!==true || ", "", provaRecuperoConflitto);
-  rossa("if(vs[0]){ vs[0].uscita=true; vs[0].scheda=recuperoScheda; }", "", provaRecuperoConflitto);
+  rossa("marca:{uscita:true, vivo:true, scheda:recuperoScheda}", "marca:{vivo:true, scheda:recuperoScheda}", provaRecuperoConflitto);
   reset();
 });
 /* La STESSA scheda in conflitto esce due volte («Lasciare il sito?» → Resta → altro lavoro → esce): il punto nuovo sostituisce il suo vecchio, che è lavoro
@@ -50730,7 +50730,7 @@ const provaStessaScheda = (App) => {
 t("Conflitto tra schede · la stessa scheda che esce due volte lascia un punto solo, le schede diverse uno ciascuna; mutazioni rosse", () => {
   provaStessaScheda(A);
   throws(() => provaStessaScheda(mutata(" && v.scheda!==recuperoScheda); });", "); });")), undefined);
-  throws(() => provaStessaScheda(mutata("vs[0].scheda=recuperoScheda;", "")), undefined);
+  throws(() => provaStessaScheda(mutata("marca:{uscita:true, vivo:true, scheda:recuperoScheda}", "marca:{uscita:true, vivo:true}")), undefined);
   ok(typeof A.recuperoScheda === "string" && A.recuperoScheda.length > 6 && A.recuperoScheda !== loadApp().recuperoScheda, "un identificativo diverso a ogni caricamento");
 });
 /* Potatura dei punti di ripristino: i punti d'uscita non ancora proposti (lavoro che esiste solo lì) si tolgono per ultimi (rilettura #380, seguito 3) */
@@ -50996,6 +50996,34 @@ t("Terza lettura di #494: avviso a spazio pieno, «più progetti», titolo della
   rossa("recuperoAvvisati[vs[i].cloudId||t.titolo]=true;", "recuperoAvvisati[chiave]=true;", provaBassi);
   rossa('? uiT("ripristino.chiediCitato",{nome:nomePuntoRip})', '? uiT("ripristino.chiedi",{nome:nomePuntoRip})', provaBassi);
 });
+/* quarta rilettura (25/12): il punto del conflitto non si tocca, non conta nel tetto dei 30; un documento mai scritto non è in conflitto */
+const provaQuarta = (App) => conSchede(App, null, (c, store) => {
+  App.__localConflict = true; App.__soloRam = false; App.state.titolo = "Conflitto";
+  elenco(App, Array.from({ length: 30 }, (_, i) => ({ name: "mano" + i, date: i + 1, data: "d" + i })));
+  App.persistLocalState(); App.ramPunto("nascosta"); App.ramPunto("nascosta");
+  eq(App.loadVersions().filter((v) => v.name.startsWith("mano")).length, 30, "il punto automatico non fa sfrattare quelli a mano");
+  const io = App.loadVersions().filter((v) => v.vivo === true).length; eq(io, 1, "un punto vivo");
+  c.tetto = [...store].reduce((n, [a, b]) => n + a.length + b.length, 0); App.soloRamLibera();
+  eq(App.loadVersions().filter((v) => v.vivo === true).length, 1, "spazio pieno e si torna sulla scheda: il punto del conflitto resta");
+  const slot = (l) => JSON.stringify({ _local: l });
+  const cloudDi = (u) => ({ currentId: () => null, user: () => u });
+  App.__localConflict = false; App.__cloud = cloudDi({ id: "u" }); App.documentoMaiScritto = true;
+  eq([App.esitoSlot(slot({ cloudId: "a", cloudPending: true })), App.esitoSlot(slot({ cloudId: null })), App.esitoSlot(slot({ cloudId: "a", cloudPending: false }))], ["aspetta", "aspetta", "prendi"], "documento nuovo: non tocca il lavoro altrui");
+  App.documentoMaiScritto = false; eq(App.esitoSlot(slot({ cloudId: null })), "conflitto", "già scritto: un conflitto vero resta");
+  App.documentoMaiScritto = true; App.__cloud = cloudDi(null); eq(App.esitoSlot(slot({ cloudId: "a", cloudPending: true })), "conflitto", "senza account lo spazio locale è l'unica casa");
+  eq(App.esitoSlot("{rotto"), "conflitto", "spazio illeggibile: conflitto");
+});
+t("Quarta rilettura: punto del conflitto intoccato e fuori dal tetto, documento nuovo senza falso conflitto; mutazioni rosse", () => {
+  const prima = A.documentoMaiScritto; try {
+    provaQuarta(A);
+    rossa("r=vs.filter(function(v){ return !soloRamMio(v); });   /* solo il punto", "r=vs.filter(function(v){ return !(v.vivo||soloRamMio(v)); });   /* solo il punto", provaQuarta);
+    rossa("marca:{uscita:true, vivo:true, scheda:recuperoScheda}", "marca:{uscita:true, scheda:recuperoScheda}", provaQuarta);
+    rossa('if(e!=="conflitto" || !documentoMaiScritto || mio || !(C && C.user && C.user())) return e;', "return e;", provaQuarta);
+    rossa('|| mio || !(C && C.user && C.user())) return e;', "|| mio) return e;", provaQuarta);
+  } finally { A.documentoMaiScritto = prima; }
+  ok(appjs.split("documentoMaiScritto=true;").length === 3, "i due percorsi dei documenti nuovi");
+  ok(/localExpectedRevision=localRevision; documentoMaiScritto=false;/.test(appjs) && /var esito=esitoSlot\(e\.newValue\);/.test(appjs), "scritto una volta non è più nuovo; anche l'evento storage passa di lì");
+});
 const provaConflittoVivo = (App) => conSchede(App, null, (c, store) => {
   App.__localConflict = true;
   App.state.titolo = "Lavoro dopo il conflitto";
@@ -51020,13 +51048,13 @@ const provaConflittoVivo = (App) => conSchede(App, null, (c, store) => {
   eq([App.ramPunto(), App.loadVersions().length], [false, 0], "periodico senza margine: rinuncia");
   eq([App.ramPunto("nascosta"), App.loadVersions().length], [false, 0], "secondo piano senza margine: rinuncia (l'altra scheda deve poter salvare)");
   eq([App.recuperoConflittoSalva("chiede"), App.loadVersions().length], [true, 1], "beforeunload: scrive");
-  App.soloRamLibera(); eq(App.loadVersions().length, 0, "«Resta»: il punto del conflitto che toglie margine si leva");
+  App.soloRamLibera(); eq(App.loadVersions().length, 1, "«Resta»: il punto del conflitto resta, è l'unica copia su disco");
 });
 t("Conflitto sullo stesso progetto: il punto si scrive dopo la modifica e in secondo piano, non solo su beforeunload; mutazioni rosse", () => {
   provaConflittoVivo(A);
   rossa("if(window.__localConflict){ conflittoSegna(); return false; }", "if(window.__localConflict) return false;", provaConflittoVivo);
   rossa("if(window.__localConflict) return conflittoSporco ? recuperoConflittoSalva(occasione||\"periodico\") : false;", "if(window.__localConflict) return false;", provaConflittoVivo);
-  rossa("if(vs[0]) vs[0].vivo=true;", "", provaConflittoVivo);
+  rossa("marca:{uscita:true, vivo:true, scheda:recuperoScheda}", "marca:{uscita:true, scheda:recuperoScheda}", provaConflittoVivo);
   rossa("if((occasione===\"periodico\"||occasione===\"nascosta\") && !soloRamMargine()){", "if(false){", provaConflittoVivo);
   rossa("(v.ram===true||v.vivo===true) && Array.isArray", "v.ram===true && Array.isArray", provaConflittoVivo);
   ok(/addEventListener\("visibilitychange", function\(\)\{ if\(document\.hidden\) ramPunto\("nascosta"\)/.test(appjs) && /addEventListener\("pagehide", function\(\)\{ soloRamPunto\("uscita"\); recuperoConflittoSalva\("uscita"\)/.test(appjs), "secondo piano e pagehide collegati");
