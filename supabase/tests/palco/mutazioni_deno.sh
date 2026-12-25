@@ -18,6 +18,7 @@ open(p, "w", encoding="utf8").write(s.replace(a, b))
 PY
   if deno test --lock=deno.lock --frozen $F/mcp-e1.test.ts $F/mcp-server.test.ts $F/mcp-q1.test.ts >/dev/null 2>&1; then echo "$1: VERDE (la mutazione NON è stata vista)"; RESULT=1; else echo "$1: rosso, come deve"; fi
 }
+muta cronologia_spenta_non_gestita mcp-server.ts '  if (r?.errore === "cronologia_spenta") return errore("The stage plot history is not active yet.");' ''
 muta riassunto_non_ripulito mcp-server.ts '.map((o) => pulito(o, 100)).filter(Boolean);' '.map((o) => String(o)).filter(Boolean);'
 muta riassunto_fuori_da_dati_utente mcp-server.ts 'dati_utente: Object.keys(riassunto).length ? { riassunto } : undefined,' '...(Object.keys(riassunto).length ? { riassunto } : {}),'
 muta stato_qualsiasi mcp-server.ts 'stato: sc?.stato === "bozza" || sc?.stato === "chiusa" ? sc.stato : undefined,' 'stato: sc?.stato as string | undefined,'

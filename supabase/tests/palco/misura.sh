@@ -7,7 +7,7 @@ M="${M:-$(cd ../../migrations && pwd)}"
 C="${COLLAUDO:?indica COLLAUDO=cartella con i progetti .json}"
 N="palco-misura-$$"
 docker run -d --rm --name "$N" -e POSTGRES_PASSWORD=x postgres:16 >/dev/null
-trap 'docker rm -f "$N" >/dev/null 2>&1; rm -f "$(pwd)/.0126.sql" "$(pwd)/.carica.sql"' EXIT
+trap 'docker rm -f "$N" >/dev/null 2>&1; rm -f "$(pwd)/.0127.sql" "$(pwd)/.carica.sql"' EXIT
 i=0; until docker exec "$N" pg_isready -U postgres >/dev/null 2>&1; do i=$((i+1)); [ $i -gt 60 ] && { echo "Postgres non parte"; exit 1; }; sleep 1; done; sleep 2
 P() { docker exec -i "$N" psql -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
 P < ../scheda/setup.sql >/dev/null 2>&1; P < setup.sql; P < ../scheda/apri.sql
@@ -16,8 +16,8 @@ P < "$M/0011_projects_touch_updated_at.sql"; P < "$M/0032_projects_lock_content_
 sed '/^-- la pulizia degli account «solo biglietteria»/,$d' "$M/0116_scheda_evento.sql" | P >/dev/null 2>&1
 P < "$M/0120_mcp_leggi_doppia.sql" >/dev/null 2>&1
 MIG="$(ls "$M"/[0-9]*_palco_storico.sql | head -1)"
-awk '/^-- ═+ 7\. /{skip=1} /^-- ═+ 8\. /{skip=0} !skip{print}' "$MIG" > .0126.sql
-P < .0126.sql >/dev/null 2>&1
+awk '/^-- ═+ 7\. /{skip=1} /^-- ═+ 8\. /{skip=0} !skip{print}' "$MIG" > .0127.sql
+P < .0127.sql >/dev/null 2>&1
 python3 -I - "$C" > .carica.sql <<'PY'
 import sys, os, json
 d = sys.argv[1]

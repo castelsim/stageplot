@@ -53869,7 +53869,7 @@ t("sic_8/B6 · sw.js: /oauth/, /richiesta/, /consulenza/ escono dal service work
   ok(/CACHE_PREFIX \+ "v([5-9]|\d\d)"/.test(sw), "la versione della cache è almeno v5");
 });
 
-/* ===== E1 (25/12/2026): cronologia del palco sul server (migrazione 0126) — controlli statici; la logica SQL si prova su Postgres vero (supabase/tests/palco) ===== */
+/* ===== E1 (25/12/2026): cronologia del palco sul server (migrazione 0127) — controlli statici; la logica SQL si prova su Postgres vero (supabase/tests/palco) ===== */
 {
   const sql128 = readFileSync(join(root, "supabase/migrations", readdirSync(join(root, "supabase/migrations")).find((n) => /^\d+_palco_storico\.sql$/.test(n))), "utf8")   /* il numero lo dà l'ordine di merge */;
   t("E1 · la lista dei campi del documento in SQL è quella dell'app (CAMPI_DOCUMENTO): se l'app ne aggiunge uno, la «versione della scena» sbaglierebbe", () => {
@@ -53892,6 +53892,8 @@ t("sic_8/B6 · sw.js: /oauth/, /richiesta/, /consulenza/ escono dal service work
     eq((pota.match(/for update skip locked/g) || []).length, 2, "la cancellazione salta le righe bloccate (progetto e account)");
     eq((pota.match(/set lock_timeout = '200ms'/g) || []).length, 2, "lock_timeout brevissimo (progetto e account)");
     ok(corpo.indexOf("interval '10 minutes'") < corpo.indexOf("md5(old.data::text)"), "il controllo dei 10 minuti viene prima del calcolo dell'impronta");
+    ok(/values \('palco_storico', 0\) on conflict/.test(sql128), "interruttore palco_storico spento di serie");
+    ok(/begin\s+if not public\.palco_storico_attivo\(\) then return null; end if;/.test(corpo), "il trigger esce subito se l'interruttore è spento");
     ok(/security definer set search_path = ''/.test(corpo), "security definer con search_path vuoto");
   });
   t("E1 · permessi e cancello: tabella senza scritture dall'API, RPC nel cancello OAuth, mai a anon quelle dell'app e del token, account «solo biglietteria»", () => {

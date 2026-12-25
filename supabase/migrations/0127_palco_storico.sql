@@ -1,4 +1,4 @@
--- 0126 — Fase E, lotto E1: cronologia del palco SUL SERVER (progetto Opus «BLOCCO3_PROGETTO.md» § 2, 24-25/12/2026).
+-- 0127 — Fase E, lotto E1: cronologia del palco SUL SERVER (progetto Opus «BLOCCO3_PROGETTO.md» § 2, 24-25/12/2026).
 -- Oggi il server tiene solo l'ultima versione della riga del progetto; la cronologia vive nel browser (30 punti). Qui nasce `stageplot_palco_storico`:
 -- a ogni cambio di `data` un trigger AFTER UPDATE salva lo stato di PRIMA (tutte le scene), così ogni modifica, anche futura dell'agente, si può annullare.
 --
@@ -15,7 +15,11 @@
 --  5. Letture: `palco_cronologia_per` e le tre porte (`mcp_palco_cronologia` chiave `spk_`, `mcp_utente_palco_cronologia` token OAuth nel cancello, `palco_cronologia` app). MAI `data`.
 --  6. `mcp_leggi_per` (da 0120): + `versione_palco` e, per scena, `versione_scena`, `versione`, `stato`, `esportata`. Nient'altro cambia.
 --  7. `stageplot_purge_expired()` (da 0072) richiama `palco_storico_pota()` (errore catturato: la pulizia non si ferma).
--- Nessun riempimento iniziale: il primo punto arriva al primo salvataggio dopo il deploy.
+--  8. INTERRUTTORE `palco_storico` in `mcp_impostazioni` (valore 0 = spento, DI SERIE; 1 = acceso). Spento: il trigger esce subito (niente copia, niente potatura, il salvataggio
+--     è identico a main) e `cronologia_palco` risponde «cronologia non ancora attiva». La cronologia conserva copie intere del palco, contatti di terzi compresi:
+--     la frase di privacy § 10 la approva Simone. ACCENSIONE (solo dopo il suo ok sulla privacy):  update public.mcp_impostazioni set valore = 1 where chiave = 'palco_storico';
+--     SPEGNIMENTO: la stessa con valore = 0 (i punti già scritti restano, la potatura notturna continua a ridurli).
+-- Nessun riempimento iniziale: il primo punto arriva al primo salvataggio dopo l'accensione.
 --
 -- RITORNO INDIETRO (nell'ordine): `drop trigger if exists palco_storico on public.stageplot_projects;` (si smette di scrivere, il documento non è mai stato toccato);
 -- rimettere `mcp_leggi_per` della 0120 e `stageplot_purge_expired()` della 0072; togliere dall'elenco `sicurezza.oauth_ammessi()` la voce `POST /rpc/mcp_utente_palco_cronologia`;
@@ -89,6 +93,13 @@ $$;
 create or replace function public.palco_rev(p_t timestamptz)
 returns text language sql immutable set search_path = '' as $$
   select (extract(epoch from p_t) * 1000000)::bigint::text
+$$;
+
+-- interruttore: spento di serie (la tabella `mcp_impostazioni` è della 0114)
+insert into public.mcp_impostazioni (chiave, valore) values ('palco_storico', 0) on conflict (chiave) do nothing;
+create or replace function public.palco_storico_attivo()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce((select i.valore from public.mcp_impostazioni i where i.chiave = 'palco_storico'), 0) = 1
 $$;
 
 -- ═══════════════════════════════════════════════ 3. potatura
@@ -175,6 +186,7 @@ declare
   v_fonte text; v_tipo text; v_client text; v_imp text; v_ult record; v_ris jsonb; v_x jsonb; v_ops jsonb; v_scene integer; v_el jsonb; v_vars jsonb; v_txt text;
 begin
   begin
+    if not public.palco_storico_attivo() then return null; end if;   -- spento (di serie): né copia né potatura
     if old.data is null then return null; end if;
     v_fonte := coalesce(nullif(current_setting('stageplot.fonte', true), ''), 'app');
     if v_fonte not in ('app', 'mcp', 'chiave') then v_fonte := 'app'; end if;
@@ -242,6 +254,7 @@ create or replace function public.palco_cronologia_per(p_uid uuid, p_id uuid, p_
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_q integer := least(greatest(coalesce(p_quante, 20), 1), 50); v_p record; v_tot integer;
 begin
+  if not public.palco_storico_attivo() then return jsonb_build_object('ok', false, 'errore', 'cronologia_spenta'); end if;
   select p.id, p.updated_at into v_p from public.stageplot_projects p where p.id = p_id and p.user_id = p_uid and p.deleted_at is null;
   if not found then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;
   select count(*) into v_tot from public.stageplot_palco_storico h where h.project_id = p_id and h.user_id = p_uid;
@@ -285,7 +298,7 @@ do $$
 declare f record;
 begin
   for f in select p.oid::regprocedure as sg from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-            where n.nspname = 'public' and p.proname in ('palco_campi_documento','palco_impronta_scena','palco_rev','palco_storico_pota_progetto','palco_storico_pota_account','palco_storico_pota',
+            where n.nspname = 'public' and p.proname in ('palco_campi_documento','palco_impronta_scena','palco_rev','palco_storico_attivo','palco_storico_pota_progetto','palco_storico_pota_account','palco_storico_pota',
                                                          'palco_storico_trg','palco_storico_immutabile','palco_cronologia_per') loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sg);
     execute format('grant execute on function %s to service_role', f.sg);
@@ -362,7 +375,7 @@ returns boolean language sql stable security definer set search_path = public, p
      and not exists (select 1 from public.mcp_permessi where user_id = p_uid)
      -- spazi dedicati
      and not exists (select 1 from public.stageplot_spazi where user_id = p_uid)
-     -- cronologia del palco (0126)
+     -- cronologia del palco (0127)
      and not exists (select 1 from public.stageplot_palco_storico where user_id = p_uid)
 $$;
 
@@ -390,7 +403,7 @@ begin
       'id', case when jsonb_typeof(v.val -> 'id') in ('string', 'number') then left(v.val ->> 'id', 40) end,
       'nome', case when jsonb_typeof(v.val -> 'name') = 'string' then left(v.val ->> 'name', 80) end,
       'alternativa', case when jsonb_typeof(v.val #> '{state,variante}') = 'string' then left(v.val #>> '{state,variante}', 80) end,
-      -- E1 (0126): la versione della scena (per scrivere solo se non è cambiata), il numero vN, bozza/chiusa, esportata sì/no
+      -- E1 (0127): la versione della scena (per scrivere solo se non è cambiata), il numero vN, bozza/chiusa, esportata sì/no
       'versione_scena', public.palco_impronta_scena(v.val -> 'state'),
       'versione', case when jsonb_typeof(v.val #> '{state,versione}') = 'number' and (v.val #>> '{state,versione}') ~ '^[0-9]{1,3}$' then v.val #> '{state,versione}' end,
       'stato', case when coalesce(v.val #>> '{state,status}', 'bozza') in ('', 'bozza') then 'bozza' else 'chiusa' end,
@@ -463,7 +476,7 @@ begin
   get diagnostics bi = row_count;
   delete from public.bgl_throttle where window_start < now() - interval '7 days';
   get diagnostics bt = row_count;
-  -- cronologia del palco (0126): i progetti fermi; un errore non ferma la pulizia
+  -- cronologia del palco (0127): i progetti fermi; un errore non ferma la pulizia
   begin pp := public.palco_storico_pota(); exception when others then pp := -1; end;
   return jsonb_build_object('analytics_events', a, 'feedback_throttle', f, 'landing_throttle', l,
     'bgl_anonimizzate', bp, 'bgl_impronte', bi, 'bgl_throttle', bt, 'palco_storico_potati', pp);

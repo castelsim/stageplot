@@ -66,11 +66,11 @@ export type EsitoElenco = {
 export type OpzioniElenco = { dal?: string; al?: string; cursore?: string };
 export type EsitoLeggi = {
   ok?: boolean; errore?: string; id?: unknown; titolo?: unknown; aggiornato_il?: unknown; bloccato?: unknown; attiva?: unknown;
-  /** E1 (0126): `updated_at` in microsecondi, testo opaco */
+  /** E1 (0127): `updated_at` in microsecondi, testo opaco */
   versione_palco?: unknown;
   scene?: {
     id?: unknown; nome?: unknown; alternativa?: unknown; palco?: { w?: unknown; d?: unknown }; elementi_totali?: unknown;
-    /** E1 (0126): 12 cifre esadecimali, il numero vN, bozza|chiusa, esportata sì/no */
+    /** E1 (0127): 12 cifre esadecimali, il numero vN, bozza|chiusa, esportata sì/no */
     versione_scena?: unknown; versione?: unknown; stato?: unknown; esportata?: unknown;
     elementi?: Record<string, unknown>[];
   }[];
@@ -82,7 +82,7 @@ export type EsitoEventi = { ok?: boolean; errore?: string; elenco?: unknown; eve
 /** gli argomenti della RPC: la finestra è già in ora di Roma (la calcola il server, il database non legge l'orologio) */
 export type ArgomentiEventi = { p_dal: string; p_al: string; p_sezione: string | null; p_cerca: string | null; p_telefoni: boolean };
 export type FunzioneScheda = "leggi" | "aggiorna" | "nota" | "cronologia" | "ripristina" | "cerca";
-/** E1 (0126): la cronologia del palco sul server (`mcp_palco_cronologia` / `mcp_utente_palco_cronologia`; E2 ne aggiungerà altre) */
+/** E1 (0127): la cronologia del palco sul server (`mcp_palco_cronologia` / `mcp_utente_palco_cronologia`; E2 ne aggiungerà altre) */
 export type FunzionePalco = "cronologia";
 /** L2b: ciò che risponde il Worker `/_render` (la funzione non ne fida: forma, tetti e indirizzo si ricontrollano qui sotto) */
 export type EsitoRender = {
@@ -141,7 +141,7 @@ export type DepsUtente = {
   linkVivo?: (token: string, id: string, azione: AzioneLinkVivo, scena: string | null) => Promise<EsitoLinkVivo>;
   /** scheda evento (0116): le sei RPC `mcp_utente_scheda_*` (`args` = i parametri della RPC, mai l'account: lo dà il token) */
   scheda?: (token: string, fn: FunzioneScheda, args: Record<string, unknown>) => Promise<EsitoScheda>;
-  /** E1 (0126): RPC `mcp_utente_palco_*` */
+  /** E1 (0127): RPC `mcp_utente_palco_*` */
   palco?: (token: string, fn: FunzionePalco, args: Record<string, unknown>) => Promise<EsitoScheda>;
   /** Q3: RPC `mcp_utente_prossimi_eventi` */
   eventi?: (token: string, args: ArgomentiEventi) => Promise<EsitoEventi>;
@@ -157,7 +157,7 @@ export type Deps = {
   leggi: (chiave: string, id: string) => Promise<EsitoLeggi>;
   /** scheda evento (0116): le sei RPC `mcp_scheda_*` con la chiave */
   scheda?: (chiave: string, fn: FunzioneScheda, args: Record<string, unknown>) => Promise<EsitoScheda>;
-  /** E1 (0126): le RPC `mcp_palco_*` con la chiave */
+  /** E1 (0127): le RPC `mcp_palco_*` con la chiave */
   palco?: (chiave: string, fn: FunzionePalco, args: Record<string, unknown>) => Promise<EsitoScheda>;
   /** Q3: RPC `mcp_prossimi_eventi` con la chiave */
   eventi?: (chiave: string, args: ArgomentiEventi) => Promise<EsitoEventi>;
@@ -235,6 +235,7 @@ function erroreRpc(r: { ok?: boolean; errore?: string } | null | undefined, segn
   // L2d (0114): tetto giornaliero dei disegni del servizio (i minuti di browser sono in comune): niente 429, il segnale «troppe» è solo del singolo account
   if (r?.errore === "limite_servizio") return errore("Daily export limit of the service reached; try again tomorrow. In the stageplot.it editor the export always works.");
   if (r?.errore === "bloccato") return errore(MESSAGGI_RPC.bloccato);
+  if (r?.errore === "cronologia_spenta") return errore("The stage plot history is not active yet.");
   if (r?.errore === "non_trovato") return errore("Project not found (it does not exist, it is in the Trash or it does not belong to your account).");
   return errore(predefinito);
 }
@@ -791,7 +792,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     return testo({ revisione_attuale: numero(r.revisione_attuale), revisioni });
   });
 
-  // ── E1 (0126): la cronologia del palco sul server ───────────────────────────────────────────────────────────────
+  // ── E1 (0127): la cronologia del palco sul server ───────────────────────────────────────────────────────────────
   server.registerTool("cronologia_palco", {
     title: "Stage plot history",
     outputSchema: SCHEMI_USCITA.cronologia_palco,

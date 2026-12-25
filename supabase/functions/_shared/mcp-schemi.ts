@@ -20,7 +20,7 @@ const controllo = {
   conti: z.record(z.string(), z.number()).optional(), versione_regole: testoOpz, omessi: z.looseObject({}).optional(),
 };
 
-/** E1 (0126): i quattro campi della versione di una scena (facoltativi: il database potrebbe non averli) */
+/** E1 (0127): i quattro campi della versione di una scena (facoltativi: il database potrebbe non averli) */
 const versioneScena = { versione_scena: testoOpz, versione: numOpz, stato: z.enum(["bozza", "chiusa"]).optional(), esportata: z.boolean().optional() };
 
 export const SCHEMI_USCITA: Record<string, z.ZodType> = {

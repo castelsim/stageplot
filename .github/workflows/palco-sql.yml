@@ -1,9 +1,9 @@
 # La cronologia del palco sul server, provata su un Postgres vero (E1, 25/12/2026).
 #
-# La migrazione 0126 (tabella `stageplot_palco_storico`, trigger, potatura, letture) si applica su un Postgres 16 usa-e-getta con le migrazioni vere da cui dipende
+# La migrazione 0127 (tabella `stageplot_palco_storico`, trigger, potatura, letture) si applica su un Postgres 16 usa-e-getta con le migrazioni vere da cui dipende
 # (0011, 0032, 0116, 0120) e si lanciano le prove di supabase/tests/palco/tests.sql: 1 punto per 3 salvataggi in un minuto, sempre un punto dall'agente,
 # potatura (ultimi 20, un punto al giorno per 30 giorni, tetti 80 punti e 30 MB), RLS (proprietario sì, altri no, token OAuth no), errore del trigger che non ferma il salvataggio.
-# Le mutazioni (supabase/tests/palco/mutazioni.sh) non girano qui: sono lo strumento di chi tocca la 0126.
+# Le mutazioni (supabase/tests/palco/mutazioni.sh) non girano qui: sono lo strumento di chi tocca la 0127.
 
 name: Cronologia del palco (SQL)
 
@@ -28,5 +28,5 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Prove SQL della cronologia del palco (migrazione 0126)
+      - name: Prove SQL della cronologia del palco (migrazione 0127)
         run: sh supabase/tests/palco/banco.sh

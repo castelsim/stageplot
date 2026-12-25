@@ -57,7 +57,7 @@ Deno.serve((req) =>
         const f = { leggi: schedaLeggiUtente, aggiorna: schedaAggiornaUtente, nota: schedaNotaUtente, cronologia: schedaCronologiaUtente, ripristina: schedaRipristinaUtente, cerca: schedaCercaUtente }[fn];
         return await f(c, a) as EsitoScheda;
       },
-      // E1 (0126): cronologia del palco, come l'utente (mai la service role)
+      // E1 (0127): cronologia del palco, come l'utente (mai la service role)
       palco: async (token, _fn, a) => await palcoCronologiaUtente(comeUtente(token), a) as EsitoScheda,
       // Q3 (0121): prossimi eventi, come l'utente (mai la service role); la finestra di date la calcola il server
       eventi: async (token, a) => await prossimiEventiUtente(comeUtente(token), a) as EsitoEventi,
@@ -90,7 +90,7 @@ Deno.serve((req) =>
       if (error) throw new Error("rpc");
       return data as EsitoScheda;
     },
-    // E1 (0126): cronologia del palco con la chiave `spk_…` (`mcp_palco_*`)
+    // E1 (0127): cronologia del palco con la chiave `spk_…` (`mcp_palco_*`)
     palco: async (chiave, fn, a) => {
       const { data, error } = await db.rpc("mcp_palco_" + fn, { p_chiave: chiave, ...a });
       if (error) throw new Error("rpc");

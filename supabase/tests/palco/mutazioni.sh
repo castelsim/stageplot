@@ -1,5 +1,5 @@
 #!/bin/sh
-# Mutazioni del banco SQL della cronologia del palco (E1): ognuna rompe UNA regola nella 0126 e il banco deve diventare ROSSO.
+# Mutazioni del banco SQL della cronologia del palco (E1): ognuna rompe UNA regola nella 0127 e il banco deve diventare ROSSO.
 # Uso: sh supabase/tests/palco/mutazioni.sh   (serve Docker; circa 15 secondi a mutazione)
 cd "$(dirname "$0")"
 REAL="$(cd ../../migrations && pwd)"
@@ -22,6 +22,9 @@ PY
   [ $? -eq 0 ] || { echo "$N: MUTAZIONE NON APPLICABILE"; RESULT=1; return; }
   if M="$T/m" sh ./banco.sh >/dev/null 2>&1; then echo "$N: VERDE (la mutazione NON è stata vista)"; RESULT=1; else echo "$N: rosso, come deve"; fi
 }
+muta interruttore_ignorato_dal_trigger "    if not public.palco_storico_attivo() then return null; end if;   -- spento (di serie): né copia né potatura" ""
+muta interruttore_ignorato_dalla_lettura "  if not public.palco_storico_attivo() then return jsonb_build_object('ok', false, 'errore', 'cronologia_spenta'); end if;" ""
+muta interruttore_acceso_di_serie "values ('palco_storico', 0) on conflict" "values ('palco_storico', 1) on conflict"
 muta senza_regola_10_minuti "if v_ult.id is not null and v_fonte = 'app' and v_ult.fonte = 'app' and v_ult.quando > now() - interval '10 minutes' then return null; end if;" ""
 muta editor_dopo_agente_non_scrive "and v_fonte = 'app' and v_ult.fonte = 'app' and v_ult.quando" "and v_fonte = 'app' and v_ult.quando"
 muta agente_con_soglia "and v_fonte = 'app' and v_ult.fonte = 'app' and v_ult.quando" "and v_ult.fonte = 'app' and v_ult.quando"

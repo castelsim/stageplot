@@ -2,6 +2,7 @@
 alter table public.stageplot_projects add column if not exists is_locked boolean not null default false;
 alter table public.stageplot_projects add column if not exists created_at timestamptz not null default now();
 alter table public.stageplot_projects add column if not exists thumbnail text;
+create table if not exists public.mcp_impostazioni (chiave text primary key, valore integer not null);   -- 0114: gli interruttori
 -- tabelle minime per la pulizia quotidiana (0072): stageplot_purge_expired le tocca
 create table public.analytics_events (created_at timestamptz);
 create table public.feedback_throttle (window_start timestamptz);

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Banco SQL della cronologia del palco (E1, 25/12/2026): Postgres 16 usa-e-getta con le migrazioni VERE 0011, 0032, 0116 (fino a mcp_uid_app), 0120 e 0126
+# Banco SQL della cronologia del palco (E1, 25/12/2026): Postgres 16 usa-e-getta con le migrazioni VERE 0011, 0032, 0116 (fino a mcp_uid_app), 0120 e 0127
 # (senza la sola pulizia degli account «solo biglietteria», che vuole 40 tabelle: la guarda il test rls-bgl-google in CI) e le prove di tests.sql.
 # Uso: sh supabase/tests/palco/banco.sh [file.sql]      (serve Docker)
 set -e
@@ -18,12 +18,12 @@ P < "$M/0011_projects_touch_updated_at.sql"
 P < "$M/0032_projects_lock_content_guard.sql"
 sed '/^-- la pulizia degli account «solo biglietteria»/,$d' "$M/0116_scheda_evento.sql" | P
 P < "$M/0120_mcp_leggi_doppia.sql"
-# la 0126 senza la sezione 7 (pulizia account): dal titolo «7.» al titolo «8.» escluso
+# la 0127 senza la sezione 7 (pulizia account): dal titolo «7.» al titolo «8.» escluso
 MIG="$(ls "$M"/[0-9]*_palco_storico.sql | head -1)"   # il numero lo dà l'ordine di merge: si cerca per nome
-awk '/^-- ═+ 7\. /{skip=1} /^-- ═+ 8\. /{skip=0} !skip{print}' "$MIG" > "$(pwd)/.0126.sql"
-trap 'docker rm -f "$N" >/dev/null 2>&1; rm -f "$(pwd)/.0126.sql"' EXIT
-P < .0126.sql
-P < .0126.sql      # idempotente: la seconda volta non cambia nulla
+awk '/^-- ═+ 7\. /{skip=1} /^-- ═+ 8\. /{skip=0} !skip{print}' "$MIG" > "$(pwd)/.0127.sql"
+trap 'docker rm -f "$N" >/dev/null 2>&1; rm -f "$(pwd)/.0127.sql"' EXIT
+P < .0127.sql
+P < .0127.sql      # idempotente: la seconda volta non cambia nulla
 P < "${1:-tests.sql}"
 if [ -z "$1" ]; then
   # prova del lock: A tiene bloccate le righe dello storico di un progetto per 8 secondi (come farebbe la pulizia notturna), B salva

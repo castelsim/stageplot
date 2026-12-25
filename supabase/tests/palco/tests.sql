@@ -1,4 +1,4 @@
--- Prove della cronologia del palco (0126). Dati INVENTATI.
+-- Prove della cronologia del palco (0127). Dati INVENTATI.
 insert into auth.users (id) values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b');
 insert into public.stageplot_projects (id, user_id, title, data) values
  ('20000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-00000000000a','Alfa',  '{"_doc":1,"active":"V1","variants":[{"id":"V1","name":"Scena 1","state":{"titolo":"Alfa","contacts":[{"name":"SEGRETO_CONTATTO"}],"items":[{"id":"i1","type":"x"}]}}]}'),
@@ -11,6 +11,23 @@ insert into public.stageplot_projects (id, user_id, title, data) values
 grant usage on schema auth to authenticated;
 -- nessun punto dalle sole INSERT di sopra
 do $t$ begin assert (select count(*) from public.stageplot_palco_storico) = 0, 'nessun punto da una insert'; end $t$;
+
+-- 0. l'INTERRUTTORE è spento di serie: nessuna riga scritta, il documento si salva identico, la lettura dice «cronologia_spenta»
+do $t$
+declare v_dopo jsonb := '{"_doc":1,"variants":[{"id":"V1","state":{"items":[{"id":"zz"}]}}]}';
+begin
+  assert (select valore from public.mcp_impostazioni where chiave = 'palco_storico') = 0, 'spento di serie';
+  update public.stageplot_projects set data = v_dopo where id = '20000000-0000-0000-0000-000000000002';
+  assert (select data from public.stageplot_projects where id = '20000000-0000-0000-0000-000000000002') = v_dopo, 'il salvataggio è identico';
+  perform set_config('stageplot.fonte', 'mcp', true);
+  update public.stageplot_projects set data = '{"_doc":1,"variants":[{"id":"V1","state":{"items":[{"id":"yy"}]}}]}' where id = '20000000-0000-0000-0000-000000000002';
+  assert (select count(*) from public.stageplot_palco_storico) = 0, 'spento: nessuna riga, nemmeno dall''agente';
+  assert (select coalesce(sum(n), 0) from public.palco_storico_errori) = 0, 'spento: nessun errore contato';
+  assert public.palco_cronologia_per('00000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-000000000002', 20) ->> 'errore' = 'cronologia_spenta', 'la lettura risponde cronologia_spenta';
+  assert public.mcp_leggi_per('00000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-000000000002') ->> 'ok' = 'true', 'leggi_progetto non dipende dall''interruttore';
+  perform set_config('stageplot.fonte', '', true);
+  update public.mcp_impostazioni set valore = 1 where chiave = 'palco_storico';   -- da qui in poi acceso: come oggi
+end $t$;
 
 create or replace function pg_temp.n(p text) returns bigint language sql as $$ select count(*) from public.stageplot_palco_storico where project_id = p::uuid $$;
 create or replace function pg_temp.d(p text, x jsonb) returns void language sql as $$ update public.stageplot_projects set data = x where id = p::uuid $$;

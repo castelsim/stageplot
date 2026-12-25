@@ -75,6 +75,8 @@ Deno.test("E1 cronologia_palco: quante di serie 20, id non valido, database ferm
   const nt = await usa(finto(() => Promise.resolve({ ok: false, errore: "non_trovato" })).deps, "cronologia_palco", { id: ID });
   assertEquals(nt.isError, true);
   assert(!JSON.stringify(nt.content).includes("db"), "nessun dettaglio interno");
+  const spenta = await usa(finto(() => Promise.resolve({ ok: false, errore: "cronologia_spenta" })).deps, "cronologia_palco", { id: ID });
+  assertEquals(spenta.isError, true); assertStringIncludes(spenta.content[0].text, "not active yet");
   const nd = await usa({ ...finto().deps, palco: undefined }, "cronologia_palco", { id: ID });
   assertEquals(nd.isError, true); assertStringIncludes(nd.content[0].text, "not available");
 });
