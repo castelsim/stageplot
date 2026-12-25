@@ -7647,7 +7647,7 @@ t("nel PDF e nel PNG i nomi stanno sopra gli elementi", () => {
   const svg = A.stageSceneSvg ? null : null;
   const f = appjs.slice(appjs.indexOf("var fgLbls='', bgLbls=''"), appjs.indexOf("window.__scenePrint=_keepPrint;"));
   ok(/try\{ m=itemMarkup\(it\); lb=_lblSink\.join\(''\); \} finally \{ _lblSink=null; \}/.test(f), "i nomi vengono raccolti a parte");
-  ok(/fgItems\+fgLbls\+audioCab/.test(f), "e disegnati dopo tutti gli elementi a fuoco");
+  ok(/fgItems\+(\(zoneGroup \? miczoneSopraMarkup\(\) : ''\)\+)?fgLbls\+audioCab/.test(f), "e disegnati dopo tutti gli elementi a fuoco");
   ok(/bgItems\+bgLbls\+'<\/g>'/.test(f), "i nomi del contesto sfumano col contesto");
   ok(/_lblSchermo=false;/.test(f), "nel PDF nessuna scala dello schermo");
 });
@@ -37260,6 +37260,19 @@ t("orientamento: rotazione propria di ogni tipo — a rot 0 le icone «strumento
     eq(!!orFlag(e), att, tipo + " " + (look || "illustrato") + " rot " + rot);
   });
 });
+t("orientamento: Tastiera semplice «In piedi» — il tastierista sta dietro i tasti e a rot 0 guarda il pubblico (26/12: era segnalata giusta e taciuta di spalle)", () => {
+  /* [posa, look, rot, segnalata?] — «Strumento» resta com'era: tasti a +y, a rot 0 il tastierista è di spalle */
+  [["piedi", "", 0, false], ["piedi", "", 180, true], ["", "", 0, true], ["", "", 180, false], ["piedi", "schematico", 0, true]].forEach(([posa, look, rot, att]) => {
+    const e = { type: "tastiera", rot }; if (posa) e.posa = posa; if (look) e.look = look;
+    eq(!!orFlag(e), att, "tastiera " + (posa || "senza posa") + " " + (look || "") + " rot " + rot);
+  });
+  /* il passaggio Strumento → In piedi gira l'elemento di 180°: chi guardava il pubblico continua a guardarlo, senza avviso */
+  const it = palcoOr([{ type: "tastiera", rot: 180 }])[0];
+  A.impostaDisegno(it, "piedi");
+  eq([it.posa, it.rot, !!A.orientAnalisi(it)], ["piedi", 0, false], "dal controllo «Disegno»");
+  const g = palcoOr([{ type: "tastiera", posa: "piedi", rot: 180 }])[0];
+  eq(A.orientAnalisi(g).verso, 0, "«Giralo» porta il tastierista verso il pubblico");
+});
 t("orientamento: fuori controllo — direttore, accessori, strumento solo senza figura, elementi fuori dal palco, tipi senza musicista", () => {
   eq(orFlag({ type: "direttore", rot: 180 }), null, "il direttore guarda l'orchestra");
   eq(orFlag({ type: "pedaliera", rot: 0 }), null, "la pedaliera è un accessorio");
@@ -56399,6 +56412,36 @@ t("Tavola L2 · nel tema scuro i colori dell'interfaccia passano dai token", () 
   eq(fuori, [], "colore scritto a mano nel tema scuro: usare un token (--surface, --border, --dk-*…)");
 });
 
+/* TAVOLA L3a (25/12/2026): anche nel tema chiaro i neutri di fondo e testo passano dai token, così la veste li cambia in un posto.
+   Restano scritti a mano i colori con un significato (ambra, rosso, blu, viola, reparti, stati), i veli bianchi sulle barre scure,
+   le anteprime di carta (.pdf-list / .pdf-rider: devono restare come il PDF) e il telaio del rack. */
+t("Tavola L3a · nel tema chiaro i neutri di fondo e testo passano dai token", () => {
+  const css = stylesCss.replace(/\/\*[\s\S]*?\*\//g, "");
+  const SIGNIFICATO = new Set(("#b45309 #92400e #d97706 #dc2626 #b91c1c #fef3c7 #fde68a #fcd34d #fffbeb #78350f #7c4a12 #2563eb #eff6ff #e0f2fe #e0e7ff " +
+    "#0891b2 #c026d3 #db2777 #fdf4ff #4f46e5 #6d28d9 #ede9fe #4338ca #0d9488 #0f766e #94a3b8 #6b7280 #166534 #dcfce7 #fca5a5 " +
+    "rgba(220,38,38,.1) rgba(217,119,6,.08) rgba(0,0,0,0) rgba(0,0,0,.22) rgba(255,255,255,0) rgba(255,255,255,.13) rgba(255,255,255,.14) " +
+    "rgba(255,255,255,.22) rgba(255,255,255,.24) rgba(255,255,255,.72) rgba(255,255,255,.75) rgba(255,255,255,.8) rgba(255,255,255,.94)").split(" "));
+  const CARTA = /\.pdf-list|\.pdf-rider|\.rack-frame|\.rack-unum/;
+  const fuori = [];
+  for (const [, sel, corpo] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (sel.includes("body.dark") || sel.includes("@media print") || CARTA.test(sel) || sel.trim().startsWith(":root")) continue;
+    for (const d of corpo.split(";")) {
+      const i = d.indexOf(":"), prop = d.slice(0, i).trim();
+      if (!/^(color|background(-color|-image)?)$/.test(prop)) continue;
+      const senzaVar = d.slice(i + 1).replace(/var\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/g, "").replace(/rgba?\(\s*,[^)]*\)/g, "");
+      for (const c of senzaVar.match(/#[0-9a-fA-F]{3,8}\b|rgba?\((?:[^()]|\([^()]*\))*\)/g) || [])
+        if (!SIGNIFICATO.has(c.toLowerCase())) fuori.push(sel.trim().slice(0, 60) + " → " + c);
+    }
+  }
+  eq(fuori, [], "neutro scritto a mano nel tema chiaro: usare un token (--lt-*, --surface, --text…)");
+  const usati = new Set([...css.matchAll(/var\((--lt-[\w-]+)\)/g)].map((m) => m[1]));
+  const definiti = new Set([...css.matchAll(/(--lt-[\w-]+)\s*:/g)].map((m) => m[1]));
+  eq([...usati].filter((x) => !definiti.has(x)), [], "token usati e mai definiti");
+  eq([...definiti].filter((x) => !usati.has(x)), [], "token definiti e mai usati");
+  const dark = css.slice(css.indexOf("body.dark{"), css.indexOf("}", css.indexOf("body.dark{")));
+  eq(/--lt-/.test(dark), false, "i --lt-* valgono uguale in chiaro e in scuro: body.dark non li ridefinisce");
+});
+
 /* ===== MARGINE SU MISURA (25/12/2026, «UI NOTTE»): un 8 × 6 in A4 orizzontale a 1:50 chiedeva 760 cm di riquadro e il foglio ne ha 727,5
    (80 cm fissi sopra e sotto): passava a 1:100, coi nomi a 5 pt, per 6,5 mm. Solo in quel caso il margine diventa quello delle scritte. ===== */
 const _misura = (paper = "a4", orient = "landscape") => {
@@ -56491,6 +56534,32 @@ t("documento in inglese: le sigle dei fiati sono quelle inglesi, in italiano res
   eq(casi.map((c) => sig(...c)), ["Hn 1", "Bsn 2", "Tpt 1", "Picc"]);
   eq(sig("musCorno", "Corno 1", "Cr"), "Cr");
   delete A.state.docLang;
+});
+
+/* ===== ZONA MICROFONICA SOPRA LA PEDANA (R6, 25/12/2026): la pedana disegnata dopo la coprirebbe; contorno e nome si ripetono sopra, senza cambiare l'ordine degli elementi ===== */
+const _zonaPedana = (xZona) => {
+  reset(); A.applyStageSize(10, 8, false);
+  const z = A.addItem("miczone", { x: xZona, y: 300 }, true); Object.assign(z, { x: xZona, y: 300, w: 220, d: 150, label: "Archi" });
+  const p = A.addItem("pedana", { x: 300, y: 300 }, true); Object.assign(p, { x: 300, y: 300, w: 300, d: 200 });
+  return A.stageSceneSvg(null, {});
+};
+const _mzSopraG = (svg) => (svg.match(/<g id="layMzSopra"[\s\S]*?<\/g><\/g>/) || [""])[0];
+t("zona sopra la pedana: nel file contorno e nome si ripetono una volta, dopo gli elementi, senza ricevere clic", () => {
+  const svg = _zonaPedana(300), su = _mzSopraG(svg);
+  eq((svg.match(/id="layMzSopra"/g) || []).length, 1);
+  ok(/pointer-events:none/.test(su) && /fill="none"/.test(su) && /Archi/.test(su) && !/<circle/.test(su), su.slice(0, 200));
+  const elementi = [...svg.matchAll(/class="item[ "]/g)].map((m) => m.index);
+  ok(elementi.length > 0 && svg.indexOf('id="layMzSopra"') > elementi[elementi.length - 1], "dopo gli elementi");
+  ok(svg.indexOf('id="layMicZones"') < svg.indexOf('class="item', svg.indexOf('id="layMicZones"') + 200), "la zona piena resta sotto");
+});
+t("zona sopra la pedana: una zona libera non ha doppioni; lo stesso sul palco a schermo, e col livello spento niente", () => {
+  ok(!/layMzSopra/.test(_zonaPedana(800)), "libera: nessun doppione nel file");
+  _zonaPedana(300);
+  eq((A.miczoneSopraMarkup().match(/Archi/g) || []).length, 1, "a schermo: una volta");
+  _zonaPedana(800);
+  eq(A.miczoneSopraMarkup(), "", "libera: niente");
+  ok(/var mzSopra=mzShown \? miczoneSopraMarkup\(\) : ''/.test(appjs), "col livello spento il gruppo non nasce");
+  ok(/layItems">'\+items\+'<\/g>'\+\s*mzSopra/.test(appjs), "a schermo sta subito dopo gli elementi");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
