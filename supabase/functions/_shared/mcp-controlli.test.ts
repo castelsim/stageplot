@@ -639,7 +639,8 @@ Deno.test("Q5c R1 · C03: una spia che sporge dal bordo anteriore fino a 30 cm �
   const spie = [150, 300, 450, 600].map((x) => el("wedge", x, 800 + 0, 0, { label: "Wedge voce" }));
   const c = controlla({ palco: P, items: spie, modo: "esistente" });
   const c03 = (L: Trovato[]) => ids(L, "C03").length;
-  assertEquals([c03(c.note), c03(c.avvisi), c03(c.errori)], [4, 0, 0], "4 spie a filo bordo: 4 note");
+  assertEquals([c03(c.note), c03(c.avvisi), c03(c.errori)], [1, 0, 0], "4 spie a filo bordo: UNA nota (B7)");
+  assertEquals(ids(c.note, "C03")[0].elementi.length, 4);
   assertStringIncludes(ids(c.note, "C03")[0].atteso!, "apron");
   // 35 cm di sporgenza: avviso (progetto esistente) o errore (nuovo)
   const troppo = el("wedge", 400, 800 + 25, 0);   // il centro è ancora dentro (tolleranza 5 cm? no: 25 cm oltre → centro fuori): serve un caso con il centro dentro e 35 cm di sporgenza
@@ -650,7 +651,7 @@ Deno.test("Q5c R1 · C03: una spia che sporge dal bordo anteriore fino a 30 cm �
   const ant = Number((ids(mis.note, "C03")[0]?.misura ?? "0").replace(/[^0-9.]/g, "").split(" ")[0] || 0);
   assert(ant > 0 && ant <= 30, "la spia vera sporge ≤ 30: nota (" + ant + ")");
   // modo nuovo: la nota c'è lo stesso (non diventa errore)
-  assertEquals([c03(sp(spie, "nuovo").note), c03(sp(spie, "nuovo").errori)], [4, 0]);
+  assertEquals([c03(sp(spie, "nuovo").note), c03(sp(spie, "nuovo").errori)], [1, 0]);
   const lato = sp([el("wedge", 4, 798, 0)]);   // sporge anche dal lato sinistro: avviso, mai nota
   assertEquals([c03(lato.note), c03(lato.avvisi)], [0, 1]);
   // un elemento che NON è una spia con la stessa sporgenza: come prima (avviso/errore, mai nota)

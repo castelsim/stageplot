@@ -34,6 +34,7 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
   }),
   controlla_disposizione: oggetto({
     ...controllo, id: testoOpz, link: testoOpz, scena: numOpz, scene_totali: numOpz, avvisi_di_formato: z.array(z.string()).optional(),
+    dati_utente: datiUtente.optional(),
   }),
   componi_formazione: oggetto({
     provvisoria: z.boolean(), tipo: z.string(), elementi: z.array(z.looseObject({})), palco_usato: z.looseObject({ w: z.number(), d: z.number() }),
@@ -85,7 +86,8 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
       prossima_voce: z.looseObject({}).nullable().optional(), ultima_voce: testoOpz,
     }),
     altri: z.number(),
-    senza_data: z.looseObject({ totale: z.number(), recenti: lista({ id: z.string(), aggiornato_il_roma: testoOpz, dati_utente: datiUtente }) }),
+    senza_data_totale: numOpz,
+    senza_data: z.looseObject({ totale: z.number(), recenti: lista({ id: z.string(), aggiornato_il_roma: testoOpz, dati_utente: datiUtente }) }).optional(),
   }),
   esporta_stageplot: oggetto({
     link: z.string(), scade_il_roma: testoOpz, nome_file: testoOpz, formato: z.string(), larghezza_px: numOpz, altezza_px: numOpz, generato_il_roma: testoOpz, avvisi: z.array(z.string()).optional(),
@@ -98,4 +100,14 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
     link: z.union([z.string(), lista({ link: z.string(), scena: z.string().nullable().optional(), creato_il_roma: testoOpz })]).optional(),
     scena: z.string().nullable().optional(), creato_il_roma: testoOpz, nuovo: z.boolean().optional(), avviso: testoOpz, revocati: numOpz, nota: testoOpz,
   }),
+};
+
+/** N8-2: gli schemi di uscita che esistono SOLO con gli spazi dedicati accesi (a interruttore spento `tools/list` è identico a prima) */
+export const SCHEMI_SPAZI: Record<string, z.ZodType> = {
+  // con `spazio` la lettura è uno spazio dedicato (voci o persone, versione, campi; campi in più passano): `sezioni` e `dati_utente_progetto` non sono più obbligatori
+  leggi_scheda: oggetto({
+    avviso: z.string(), id: testoOpz, link: testoOpz, revisione: numOpz, telefoni_oscurati: z.boolean(), dati_utente_progetto: datiUtente.optional(),
+    sezioni: lista({ sezione: z.string(), nome: testoOpz, versione: numOpz, aggiornato_il_roma: testoOpz, formato: testoOpz, dati_utente: datiUtente }).optional(),
+  }),
+  modifica_spazio: oggetto({ ok: z.boolean(), spazio: testoOpz, versione: numOpz, revisione: numOpz }),
 };

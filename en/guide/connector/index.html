@@ -12,6 +12,20 @@
   <link rel="alternate" hreflang="en" href="https://stageplot.it/en/guide/connector/">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <meta name="robots" content="index,follow">
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:site_name" content="stageplot.it">
+  <meta property="og:title" content="Connect stageplot.it to Claude, ChatGPT or Codex">
+  <meta property="og:description" content="How to connect an AI assistant to your stageplot.it account: what it can do, what data it sees, how to revoke access.">
+  <meta property="og:url" content="https://stageplot.it/en/guide/connector/">
+  <meta property="og:image" content="https://stageplot.it/preview.png?v=5">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Example of a to-scale stage plot made with stageplot.it">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Connect stageplot.it to Claude, ChatGPT or Codex">
+  <meta name="twitter:description" content="How to connect an AI assistant to your stageplot.it account: what it can do, what data it sees, how to revoke access.">
+  <meta name="twitter:image" content="https://stageplot.it/preview.png?v=5">
   <style>
     :root{ --ink:#17212f; --muted:#5b6675; --accent:#b45309; --dark:#101820; --line:#e7ebf0; }
     *{ box-sizing:border-box; }
@@ -89,6 +103,7 @@
       <tr><td><code>prossimi_eventi</code> (Upcoming events)</td><td>Lists your upcoming events (from today, up to 31 days ahead) and, if you ask, one sheet section for each (line-up, call times, meals, setlist, logistics…), in a single call. If two sources disagree on the date it says so. Phone numbers are masked unless explicitly requested.</td><td>No</td></tr>
       <tr><td><code>aggiungi_nota</code> (Add a note)</td><td>Adds a dated line at the end of a free-text section of the sheet (notes, info, logistics, meals, post-concert). Never deletes or overwrites anything.</td><td>Adds text</td></tr>
       <tr><td><code>aggiorna_sezione</code>, <code>ripristina_scheda</code></td><td>Rewrite one sheet section (version-checked: if somebody changed it meanwhile nothing is written) or put the sheet back to an earlier revision. Every change keeps the previous version, so it can be undone.</td><td>Yes, only if you turned writing on for this connection</td></tr>
+      <tr><td><code>modifica_spazio</code> (Change the setlist or line-up)</td><td>Changes the setlist or the line-up of a project (adds, changes, removes, moves or imports items; version-checked, all operations or none). It needs the writing permission and the tool only appears when the dedicated spaces are active.</td><td>Yes, only if you turned writing on for this connection</td></tr>
     </table></div>
 
     <h2>What assistants are allowed to do</h2>

@@ -22,7 +22,8 @@ const MAX_CORPO = 4096;
 // S4 (24/12/2026): i fogli dalla scheda evento portano il testo delle sezioni (9 × 20.000 caratteri al massimo, la funzione `mcp` ne manda al più 150.000): solo per loro il corpo può essere grande
 const MAX_CORPO_SCHEDA = 400000;
 export const DOCUMENTI_SCHEDA = ["scaletta_fonico", "convocazioni_orari", "logistica", "cartellina_a3"];
-const SEZIONI_SCHEDA = ["info", "convocazioni", "organico", "logistica", "pasti", "scaletta", "mixerini", "note", "post_concerto"];
+// copia dichiarata di `supabase/functions/_shared/scheda-sezioni.json` (N12_sem_5): `test/render.test.js` la confronta con il JSON
+export const SEZIONI_SCHEDA = ["info", "convocazioni", "organico", "logistica", "pasti", "scaletta", "mixerini", "note", "post_concerto"];
 
 const RE_CHIAVE = /^spk_[0-9a-f]{64}$/;
 const RE_JWT = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;

@@ -78,12 +78,37 @@ function loadApp(memoria, sorgente) {   /* `sorgente` = un app.js diverso (prove
 }
 
 const A = loadApp();
+/* N12_sem_7: il ridisegno dei posti dell'orchestra (setCurrentId → orcSeatsSync → orcSeatsRedraw → setSvgInner: `while(el.firstChild)`) col DOM finto di serie
+   (firstChild sempre pieno) non finisce mai. In ordine intero lo evitava il DOM finto di un test precedente; isolato o in uno shard, beginNewDocument,
+   loadDoc e simili si piantavano. Qui non serve a nessun test (il disegno vero è del browser): nel sandbox non fa niente. */
+A.orcSeatsRedraw = () => {};
 
 /* ---- mini test runner ---- */
 let pass = 0, fail = 0;
-function t(name, fn) { if (process.env.SOLO && !name.includes(process.env.SOLO)) return; if (process.env.SOLO_RE && !new RegExp(process.env.SOLO_RE).test(name)) return; try { fn(); pass++; console.log("  ✓ " + name); } catch (e) { fail++; console.log("  ✗ " + name + "\n      " + e.message); } }
-function eq(got, exp, msg) { const g = JSON.stringify(got), e = JSON.stringify(exp); if (g !== e) throw new Error((msg || "") + " atteso " + e + ", ottenuto " + g); }
-function ok(cond, msg) { if (!cond) throw new Error(msg || "condizione falsa"); }
+/* Shard (24/12/2026, N12_sem_7): ENGINES_SHARD="k/n" divide la suite in n parti per la CI (matrice di 4 job in parallelo). Senza la variabile gira tutto, come sempre.
+   NON si divide «un test sì e uno no»: parecchi test dipendono dallo stato lasciato dai vicini (uno pulisce ciò che il precedente sporca, uno usa ciò che un altro
+   ha caricato: provato il 24/12, con la divisione uno a uno o a blocchi cadevano 6-11 test). Quindi ogni shard esegue TUTTI i test leggeri, nell'ordine di sempre
+   (lo stato è quello dell'ordine intero), e soltanto la propria parte dei ~100 test PESANTI (≥ 300 ms, ~85 % del tempo), elencati in test/engines-pesanti.json con lo shard
+   di ciascuno, già bilanciato. Un test non elencato è leggero: gira in ogni shard (se lo si rinomina, al peggio perde il parallelismo, mai la copertura).
+   Il riepilogo dice quanti test pesanti ha eseguito: la somma sui 4 shard deve dare tutti i pesanti. `t()` annidati: girano col loro genitore. */
+const PESANTI = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "engines-pesanti.json"), "utf8")).pesanti;
+const SHARD = (() => {
+  const v = process.env.ENGINES_SHARD; if (!v) return null;
+  const m = /^(\d+)\/(\d+)$/.exec(v), k = m && +m[1], n = m && +m[2];
+  if (!m || n < 1 || k < 1 || k > n) throw new Error("ENGINES_SHARD=\"" + v + "\" non valido: serve «k/n» con 1 <= k <= n (es. 2/4)");
+  return { k, n };
+})();
+let __indiceTest = 0, __verifiche = 0, __pesantiEseguiti = 0; const __nomiTest = new Set();
+function inShard(name) {
+  __indiceTest++; __nomiTest.add(name);
+  const sh = PESANTI[name]; if (!SHARD || sh === undefined) return true;   /* leggero: sempre */
+  if (sh % SHARD.n !== SHARD.k - 1) return false;
+  __pesantiEseguiti++; return true;
+}
+let __dentroT = 0;   /* t() annidati (dentro il corpo di un altro t): girano se gira il genitore e NON consumano indici, altrimenti la numerazione cambierebbe da shard a shard */
+function t(name, fn) { if (!__dentroT && !inShard(name)) return; if (process.env.SOLO && !name.includes(process.env.SOLO)) return; if (process.env.SOLO_RE && !new RegExp(process.env.SOLO_RE).test(name)) return; const __t0 = Date.now(); __dentroT++; try { fn(); pass++; console.log("  ✓ " + name); } catch (e) { fail++; console.log("  ✗ " + name + "\n      " + e.message); } finally { __dentroT--; if (process.env.ENGINES_TEMPI && !__dentroT) writeFileSync(process.env.ENGINES_TEMPI, name + "\t" + (Date.now() - __t0) + "\n", { flag: "a" }); } }
+function eq(got, exp, msg) { __verifiche++; const g = JSON.stringify(got), e = JSON.stringify(exp); if (g !== e) throw new Error((msg || "") + " atteso " + e + ", ottenuto " + g); }
+function ok(cond, msg) { __verifiche++; if (!cond) throw new Error(msg || "condizione falsa"); }
 function throws(fn, code) {
   try { fn(); } catch (e) {
     if (code && e.code !== code) throw new Error("errore atteso " + code + ", ottenuto " + (e.code || e.message));
@@ -13358,7 +13383,20 @@ t("i controlli del deploy girano anche sulle PR (pr-controlli.yml = pages.yml fi
   const leggi = (f) => readFileSync(join(root, ".github/workflows", f), "utf8");
   const pages = leggi("pages.yml"), pr = leggi("pr-controlli.yml");
   const passi = (s, fine) => { const i = s.indexOf("      - uses: actions/checkout@"); const j = fine ? s.indexOf(fine) : s.length; return s.slice(i, j).trim(); };
-  eq(passi(pr), passi(pages, "      - name: Prepara la cartella pubblica (allowlist)"), "stessi passi, nello stesso ordine");
+  /* il job «engines» (matrice di 4 shard, N12_sem_7) è a parte in entrambi i file: i passi del job principale si confrontano senza di lui */
+  eq(passi(pr, "\n  # 24/12/2026 (N12_sem_7)"), passi(pages, "      - name: Prepara la cartella pubblica (allowlist)"), "stessi passi, nello stesso ordine");
+  for (const [nome, wf] of [["pr-controlli.yml", pr], ["pages.yml", pages]]) {
+    const j = wf.slice(wf.indexOf("\n  engines:"));
+    ok(j.length > 10, nome + ": c'è il job engines");
+    ok(/shard: \["1\/4", "2\/4", "3\/4", "4\/4"\]/.test(j) && /ENGINES_SHARD: \$\{\{ matrix\.shard \}\}/.test(j) && /fail-fast: false/.test(j), nome + ": matrice 1/4…4/4 con ENGINES_SHARD, senza fail-fast");
+    ok(/run: node --test test\/engines\.test\.mjs/.test(j), nome + ": il job lancia engines.test.mjs");
+    ok(!/run: node --test test\/engines\.test\.mjs/.test(wf.slice(0, wf.indexOf("\n  engines:"))), nome + ": engines non gira anche nel job principale");
+    ok(/test\/professionisti\.test\.mjs test\/professionisti-dati\.test\.mjs test\/menu-home\.test\.mjs test\/slider-pareri\.test\.mjs/.test(wf), nome + ": le suite piccole girano");
+  }
+  ok(/deploy:\s*\n\s*needs: \[build, engines\]/.test(pages), "il deploy aspetta anche TUTTI gli shard dei motori (cancello del deploy)");
+  /* il controllo obbligatorio di main si chiama «controlli»: dev'essere il job FINALE che copre passi e shard (altrimenti una PR coi motori rossi sarebbe unibile) */
+  ok(/\n  controlli:\n    if: always\(\)\n    needs: \[controlli-passi, engines\]\n/.test(pr), "pr-controlli.yml: il job «controlli» è l'ultimo, if: always(), dipende da passi e motori");
+  ok(/ESITO_PASSI: \$\{\{ needs\.controlli-passi\.result \}\}[\s\S]*ESITO_MOTORI: \$\{\{ needs\.engines\.result \}\}[\s\S]*\[ "\$ESITO_PASSI" = "success" \] && \[ "\$ESITO_MOTORI" = "success" \]/.test(pr), "e fallisce se uno dei due non è «success» (anche skipped o cancelled)");
   ok(/on:\s*\n\s*pull_request:/.test(pr), "gira sulle pull request");
 });
 /* ===== Solo planimetria (14/10, Simone: «non c'è un modo per mettere la planimetria in solo. Implementa l'opzione
@@ -22264,6 +22302,7 @@ t("Pacchetto: crc32 e zip «store» validi (unzip -t), con nomi con spazi e acce
 /* test asincrono: t() non aspetta le promesse, quindi si attende qui (top-level await) e si conta a mano, perché un errore non diventi un rifiuto non gestito */
 await (async () => {
   const nomeT = "Pacchetto: si costruisce un documento alla volta, coi nomi giusti, e il pacchetto si apre";
+  if (!inShard(nomeT)) return;
   try {
   A.state.tipoEvento = "concerto";
   const log = []; let in_corso = 0, max = 0;
@@ -32103,7 +32142,7 @@ t("posti numerati: elenco CSV per fila dal palco, protetto dalle formule", () =>
 /* ===== BIGLIETTERIA — pannello dell'organizzatore (06/10/2026): scene e dati inventati ===== */
 /* test asincroni: si accodano e si attendono prima del riepilogo (t() non aspetterebbe e un rosso passerebbe inosservato) */
 const attese = [];
-function ta(name, fn) { attese.push(Promise.resolve().then(fn).then(() => { pass++; console.log("  ✓ " + name); }, (e) => { fail++; console.log("  ✗ " + name + "\n      " + e.message); })); }
+function ta(name, fn) { if (!inShard(name)) return; attese.push(Promise.resolve().then(() => { __dentroT++; try { return fn(); } finally { __dentroT--; } }).then(() => { pass++; console.log("  ✓ " + name); }, (e) => { fail++; console.log("  ✗ " + name + "\n      " + e.message); })); }
 /* Booleane (rev. 1 e 5, 20/10/2026): custCaricaClipper eseguita davvero, con un DOM e dei timer finti. Tutto il lavoro che
    cambia i globali del sandbox avviene in un colpo solo (nessun await nel mezzo), poi si guardano gli esiti delle promesse. */
 ta("booleane (rev. 2): custCaricaClipper — caricata ma senza ClipperLib, errore, 15 s senza risposta: la promessa si azzera e si rifiuta; caricata: risolve", () => {
@@ -36717,6 +36756,12 @@ t("Import organico: i posti creati ridanno gli stessi numeri nella pagina «Orga
   A.orgImportApplica(impC("12-12-6-6-4"), { clear: true, fit: true }); if (A.pendingOut) A.orchWarnContinua();
   eq(A.orgImportDifferenze(impC("12-12-6-6-4")), [], "svuotando il palco il disegno coincide");
 });
+t("Import organico: il podio nasce con l'etichetta «Direttore» come negli altri generatori", () => {
+  A.loadDoc({ titolo: "Prova", stage: { w: 1600, d: 1000, blocks: [{ x: 0, y: 0, w: 1600, d: 1000 }] }, inputs: [], outputs: [], items: [] });
+  A.orgImportApplica(impC("8-6-4-4-2; fl2"), { clear: true, fit: true }); if (A.pendingOut) A.orchWarnContinua();
+  const po = A.state.items.filter((i) => i.type === "podio");
+  eq([po.length, po[0] && po[0].label], [1, "Direttore"], "un podio, chiamato «Direttore»");
+});
 t("B2-B formule degli archi: tre tasti che SOSTITUISCONO il testo; l'anteprima dà 24", () => {
   const src = appjs.slice(appjs.indexOf("function orgImportApri"), appjs.indexOf("FORMAZIONI TIPO"));
   for (const f of ["8-6-4-4-2", "6-5-4-3-2", "4-4-2-2-1"]) ok(src.includes('["' + f + '",uiT("orgImp.formula'), "formula " + f);
@@ -37899,6 +37944,7 @@ t("Palco per esterni: il PDF è solo disegno + barra + fascia (struttura del cod
 await (async () => {
   const near = (a, b, e, m) => ok(Math.abs(a - b) <= e, (m || "") + ": " + a + " ≈ " + b);
   const nomeT = "Palco per esterni: il PDF mette la fascia in alto, il disegno e la barra sotto di essa, le quote del palco, il credito «1 di 1»; niente cartiglio";
+  if (!inShard(nomeT)) return;
   const salvate = {}; const ripristina = () => Object.keys(salvate).forEach((k) => { A[k] = salvate[k]; }); const jspdfPrima = A.jspdf;
   try {
     reset(); A.state.titolo = "Concerto di prova v3"; A.state.luogo = "Teatro Esempio"; A.state.versione = 3; A.state.evDate = "2027-01-01";
@@ -41051,7 +41097,7 @@ console.log("\nSplit icons.js · icone in piedi:");
 function iconeFile(nome) { const c = { window: {} }; vm.createContext(c); vm.runInContext(readFileSync(join(root, nome), "utf8"), c); return c.window.LIB_ICONS; }
 const chiaviPiedi = () => { const ks = []; Object.values(A.POSA_PIEDI).forEach(P => [P.art, P.art2].forEach(k => { if (k && !ks.includes(k)) ks.push(k); })); return ks; };
 /* un test che aspetta (le promesse del banco non si sovrappongono: uno alla volta, top-level await) */
-async function tw(name, fn) { try { await fn(); pass++; console.log("  ✓ " + name); } catch (e) { fail++; console.log("  ✗ " + name + "\n      " + e.message); } }
+async function tw(name, fn) { if (!inShard(name)) return; try { await fn(); pass++; console.log("  ✓ " + name); } catch (e) { fail++; console.log("  ✗ " + name + "\n      " + e.message); } }
 const attesa = (ms) => new Promise((r) => setTimeout(r, ms));
 /* il banco: document che cattura lo <script> chiesto, timer veri; restituisce il ripristino */
 function bancoPiedi() {
@@ -53098,6 +53144,35 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
   });
 }
 
+/* ───────── N12_sem_5 (25/12/2026): le sezioni della scheda in UN posto (src/scheda-sezioni.js → scheda-sezioni.json).
+   Qui: l'app (elenco, nomi, colonne, maschera) ha gli stessi valori di prima del lotto e il JSON del server è la copia fedele della fonte.
+   Il confronto con l'SQL è nel banco `supabase/tests/scheda/sezioni-sql.mjs` (scheda-sql.yml), quello del Worker in `workers/mcp-proxy/test/render.test.js`,
+   quello dei testi dello strumento in `supabase/functions/_shared/mcp-sezioni.test.ts`. */
+{
+  const J = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/scheda-sezioni.json"), "utf8"));
+  const pari = (a, b, m) => eq(JSON.stringify(a), JSON.stringify(b), m);
+  t("MCP N12_sem_5 · sezioni: elenco, nomi e colonne dell'app sono QUELLI DI PRIMA (nessun cambio visibile)", () => {
+    pari(A.SCHEDA_SEZIONI, ["info", "convocazioni", "organico", "logistica", "pasti", "scaletta", "mixerini", "note", "post_concerto"], "ordine della cartellina");
+    pari(A.SCHEDA_NOMI, { info: "Info evento", convocazioni: "Convocazioni e orari", organico: "Organico", logistica: "Logistica", pasti: "Pasti", scaletta: "Scaletta", mixerini: "Mixerini", note: "Note", post_concerto: "Post-concerto" }, "nomi nel pannello (mixerini senza «personal»)");
+    pari(A.SCHEDA_COLONNE, { convocazioni: ["Ora", "Cosa", "Chi", "Dove", "Nota"], organico: ["Ruolo", "Nome", "Note"], scaletta: ["N°", "Titolo", "Chi canta", "Note"], mixerini: ["Musicista", "Canali", "Nomi"] }, "colonne fisse");
+  });
+  t("MCP N12_sem_5 · sezioni: il JSON del server è la copia fedele della fonte e le regole interne tornano (note solo senza tabella, nomi del database)", () => {
+    pari(J, A.SCHEDA_DEF, "scheda-sezioni.json = SCHEDA_DEF (altrimenti: node build.mjs)");
+    pari(J.sezioni.map((x) => x.chiave), A.SCHEDA_SEZIONI);
+    for (const x of J.sezioni) {
+      eq(x.accettaNote, !x.colonne, x.chiave + ": una nota entra solo nelle sezioni senza tabella");
+      eq(A.SCHEDA_NOMI[x.chiave], x.nomeApp || x.nome, x.chiave + ": nome nel pannello");
+    }
+    eq(J.sezioni.find((x) => x.chiave === "mixerini").nome, "Mixerini personal", "il nome del database/MCP resta quello di sempre");
+  });
+  t("MCP N12_sem_5 · sezioni: la maschera dei telefoni — la forma che produce il database è quella che il PDF toglie", () => {
+    const forma = new RegExp("^" + J.maschera.forma + "$");
+    ok(forma.test("••• 4567"), "la forma descrive «••• 4567»");
+    ok(!forma.test("•• 4567") && !forma.test("••• 45678") && !forma.test("•••4567"), "e solo quella");
+    eq("Mario Rossi, ••• 1234 e Luca, tel. ••• 9876".replace(A.SCHEDA_RE_MASCHERA, ""), "Mario Rossi e Luca", "il PDF la toglie (anche con «tel.» davanti)");
+    eq(A.schTogliMaschere("Anna, ••• 1111").testo, "Anna");
+  });
+}
 /* ───────── N12 (25/12/2026): UN fuso di Roma. `_shared/roma.ts` (TS) contro le due copie dichiarate che non possono importarlo: app (`schOraRoma`, src/scheda-pdf.js)
    e Worker di rendering (`testoStriscia`, vivo.js: sta nel repo privato, qui ne è riportata l'espressione ESATTA; la stessa lista va nel test del Worker). */
 {
@@ -53106,6 +53181,7 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
   // Worker, vivo.js `testoStriscia` (riga 85-88): copia dichiarata
   const workerGMA = (iso) => { const d = new Date(iso); const p = Object.fromEntries(new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d).map((x) => [x.type, x.value])); return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`; };
   const SCR = { console, Intl, Date }; SCR.window = SCR; SCR.self = SCR; SCR.globalThis = SCR; vm.createContext(SCR);
+  vm.runInContext(readFileSync(join(root, "src/scheda-sezioni.js"), "utf8"), SCR);   // scheda-pdf.js legge da qui l'elenco delle sezioni
   vm.runInContext(readFileSync(join(root, "src/scheda-pdf.js"), "utf8"), SCR);   // solo la funzione dell'ora: nessun jsPDF
   t("MCP N12 · fuso di Roma: roma.ts = app (schOraRoma) = Worker (testoStriscia) su 8 istanti (mezzanotte, cambi d'ora di marzo e ottobre, 29 febbraio)", () => {
     const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", join(root, "test/fixtures/roma-gma.ts")], { input: JSON.stringify(ISTANTI.map((x) => x[0])), encoding: "utf8" });
@@ -53461,6 +53537,7 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
   ctxS.window = ctxS; ctxS.self = ctxS; ctxS.globalThis = ctxS; ctxS.navigator = { userAgent: "node" }; ctxS.document = { createElement: () => ({ getContext: () => null }) };
   vm.createContext(ctxS);
   vm.runInContext(readFileSync(join(root, "vendor/pdf.min.js"), "utf8"), ctxS);
+  vm.runInContext(readFileSync(join(root, "src/scheda-sezioni.js"), "utf8"), ctxS);
   vm.runInContext(readFileSync(join(root, "src/scheda-pdf.js"), "utf8"), ctxS);
   const SC = ctxS;
   const ORA = new Date("2026-12-24T16:05:00Z");   /* a Roma sono le 17:05 */
@@ -53932,5 +54009,11 @@ t("sic_8/B6 · sw.js: /oauth/, /richiesta/, /consulenza/ escono dal service work
   });
 }
 
+if (SHARD) console.log("\nshard " + SHARD.k + "/" + SHARD.n + ": " + (pass + fail) + " test eseguiti (di cui " + __pesantiEseguiti + " pesanti su " + Object.keys(PESANTI).length + " elencati), " + __verifiche + " verifiche");
+t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne rinomini uno, aggiorna l'elenco o perde il parallelismo in CI", () => {
+  const mancanti = Object.keys(PESANTI).filter((n) => !__nomiTest.has(n));
+  ok(mancanti.length === 0, mancanti.length + " nomi non trovano più il test: " + mancanti.slice(0, 3).join(" | "));
+  ok(Object.values(PESANTI).every((v) => Number.isInteger(v) && v >= 0 && v < 4), "ogni pesante ha uno shard 0..3");
+});
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

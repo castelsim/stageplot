@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import worker from "../src/index.js";
-import { buildId, contentDisposition, nomeSicuro, nuovoCodice, LUNGHEZZA_CODICE, costruisciDocumento, dimenticaBuild, disegnaConBrowser, gestisciFile, leggiTestoConTetto, proprietarioCache, segretoValido, gestisciRender, LINK_BASE, MAX_FILE_BYTE, sha256Hex } from "../src/render.js";
+import { readFileSync } from "node:fs";
+import { buildId, contentDisposition, nomeSicuro, nuovoCodice, LUNGHEZZA_CODICE, costruisciDocumento, SEZIONI_SCHEDA, dimenticaBuild, disegnaConBrowser, gestisciFile, leggiTestoConTetto, proprietarioCache, segretoValido, gestisciRender, LINK_BASE, MAX_FILE_BYTE, sha256Hex } from "../src/render.js";
 
 // L2b: /_render e /f/. Tutto finto (KV, browser, rete): nessuna rete, nessun dato vero, utenti e progetti inventati.
 const KEY = "spk_" + "ab12".repeat(16);
@@ -502,5 +503,13 @@ describe("sic_4: tetti, utente nella chiave, segreti", () => {
     expect(segretoValido("x".repeat(31))).toBe(false);
     expect(segretoValido(undefined)).toBe(false);
     expect((await gestisciRender(chiedi({ id: ID }), { RENDER: kv, BROWSER: {}, RENDER_FIRMA: "x".repeat(32) }, deps())).status).toBe(200);
+  });
+});
+
+// N12_sem_5: l'elenco delle sezioni del Worker è una copia dichiarata; la fonte è `src/scheda-sezioni.js` (→ scheda-sezioni.json, generato dal build)
+describe("sezioni della scheda: la copia del Worker = la fonte unica", () => {
+  const JSON_SEZ = JSON.parse(readFileSync(new URL("../../../supabase/functions/_shared/scheda-sezioni.json", import.meta.url), "utf8"));
+  it("stesse sezioni, nello stesso ordine", () => {
+    expect(SEZIONI_SCHEDA).toEqual(JSON_SEZ.sezioni.map((s) => s.chiave));
   });
 });

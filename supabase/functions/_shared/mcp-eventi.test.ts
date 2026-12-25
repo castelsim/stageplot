@@ -112,12 +112,12 @@ Deno.test("Q3 collaudo: «domenica chi c'è alla tastiera?» = UNA chiamata, la 
   assertEquals(r.errore, false);
   assertEquals(viste.length, 1, "una sola chiamata al database");
   assertEquals(viste[0], { p_dal: "2026-12-24", p_al: "2026-12-30", p_sezione: "organico", p_cerca: "tastiera", p_telefoni: false });
-  assertEquals(r.d.oggi, "2026-12-24");
+  assertEquals(r.d.oggi, "24/12/2026");
   assertEquals(r.d.ora_roma, "24/12/2026 15:40");
-  assertEquals(r.d.fino_al, "2026-12-30");
+  assertEquals(r.d.fino_al, "30/12/2026");
   assertEquals(r.d.sezione, "organico");
   const e = r.d.eventi[0];
-  assertEquals([e.data, e.giorno, e.tra_giorni, e.ora, e.fonte_data], ["2026-12-27", "domenica", 3, "18:00", undefined], "le due fonti uguali: il campo `fonte_data` non c'è");
+  assertEquals([e.data, e.giorno, e.tra_giorni, e.ora, e.fonte_data], ["27/12/2026", "domenica", 3, "18:00", undefined], "le due fonti uguali: il campo `fonte_data` non c'è");
   assertEquals(e.link, "https://stageplot.it/app/?p=" + ID);
   assertEquals(e.dati_utente, { titolo: "Concerto di prova", luogo: "Teatro Finto" });
   assertEquals(e.sezione.righe, 1);
@@ -129,7 +129,7 @@ Deno.test("Q3 collaudo: «domenica chi c'è alla tastiera?» = UNA chiamata, la 
 });
 Deno.test("Q3 finestra: di serie 7 giorni, `giorni` 1-31; alle 01:30 del 28/12 «oggi» è ancora il 27/12; fuori da 1-31 rifiutato", async () => {
   const a = ambiente({ ok: true, eventi: [], altri: 0, senza_data: { totale: 0, recenti: [] } }, roma("2026-12-28T01:30:00"));
-  assertEquals((await usa(a.deps, {})).d.oggi, "2026-12-27");
+  assertEquals((await usa(a.deps, {})).d.oggi, "27/12/2026");
   assertEquals(a.viste[0], { p_dal: "2026-12-27", p_al: "2027-01-02", p_sezione: null, p_cerca: null, p_telefoni: false });
   await usa(a.deps, { giorni: 1 });
   assertEquals(a.viste[1].p_al, "2026-12-27");
@@ -157,16 +157,26 @@ Deno.test("Q3 regola della data: discordi → nessuna `data`, `date_discordi` co
   });
   const r = await usa(deps, {});
   const [a, b, c] = r.d.eventi;
-  assertEquals([a.data, a.fonte_data, a.giorno, a.tra_giorni], ["2026-12-26", "documento", "sabato", 2]);
+  assertEquals([a.data, a.fonte_data, a.giorno, a.tra_giorni], ["26/12/2026", "documento", "sabato", 2]);
   assertEquals(b.data, undefined);
   assertEquals(b.giorno, undefined);
-  assertEquals(b.date_discordi, { documento: "2026-12-29", scheda: "2026-12-30" });
+  assertEquals(b.date_discordi, { documento: "29/12/2026", scheda: "30/12/2026" });
   assertEquals(b.ore_discordi, { documento: "18:00", scheda: "19:00" });
   assertEquals(b.ora, undefined);
   assertEquals(c.data, undefined, "una data che non esiste non diventa una data");
-  assertEquals(r.d.senza_data.totale, 59);
-  assertEquals(r.d.senza_data.recenti, [{ id: "5d0c0000-0000-4000-8000-000000000009", dati_utente: { titolo: "Serata 28.12.26 senza data vera" }, aggiornato_il_roma: "23/12/2026 18:02" }]);
+  // B5: con eventi nella risposta, dei progetti senza data resta solo il numero
+  assertEquals(r.d.senza_data_totale, 59);
+  assertEquals(r.d.senza_data, undefined);
+  // senza eventi, l'elenco dei recenti c'è
+  const vuota = await usa(ambiente({ ok: true, altri: 0, eventi: [], senza_data: { totale: 59, recenti: [{ id: "5d0c0000-0000-4000-8000-000000000009", titolo: "Serata 28.12.26 senza data vera", aggiornato_il: "2026-12-23T17:02:00Z" }] } }).deps, {});
+  assertEquals(vuota.d.senza_data.totale, 59);
+  assertEquals(vuota.d.senza_data_totale, undefined);
+  assertEquals(vuota.d.senza_data.recenti, [{ id: "5d0c0000-0000-4000-8000-000000000009", dati_utente: { titolo: "Serata 28.12.26 senza data vera" }, aggiornato_il_roma: "23/12/2026 18:02" }]);
   assertStringIncludes(JSON.stringify(SCHEMI_USCITA.prossimi_eventi.safeParse(r.sc).success), "true");
+  assertStringIncludes(JSON.stringify(SCHEMI_USCITA.prossimi_eventi.safeParse(vuota.sc).success), "true");
+  // B8: nessun «AAAA-MM-GG» nei campi `data` e `date_discordi`; anche `oggi` e `fino_al` sono GG/MM/AAAA
+  assert(!/"data":"\d{4}-\d{2}-\d{2}"/.test(r.testo) && !/"(documento|scheda)":"\d{4}-/.test(r.testo), "date in GG/MM/AAAA");
+  assertEquals(r.d.oggi, "24/12/2026");
 });
 Deno.test("Q3 prossima_voce: solo con `sezione` = convocazioni e solo se l'evento è oggi; con `cerca` conta la sola riga filtrata", async () => {
   const ev = (data: string, sezione: string, testo: string) => ({ ok: true, altri: 0, senza_data: { totale: 0, recenti: [] }, eventi: [{ id: ID, titolo: "Prova", data, ora: "18:00", sezione: { sezione, nome: "x", versione: 1, righe: 4, testo } }] });
@@ -197,7 +207,7 @@ Deno.test("Q3 `filtro_senza_esito` e `troncato`: il testo oltre 3.000 caratteri 
   assert(s.dati_utente.testo.length <= 3000);
   assert(s.dati_utente.testo.endsWith(" |"), "tagliato a fine riga");
 });
-Deno.test("Q3 peso: 3 eventi con l'organico di 35 righe ≤ 4 KB; 10 eventi senza sezione ≤ 4 KB", async () => {
+Deno.test("Q3 peso: 3 eventi con l'organico di 35 righe ≤ 4,1 KB (N11: +`versione`); 10 eventi senza sezione ≤ 4 KB", async () => {
   const org = "| Ruolo | Nome | Note |\n|---|---|---|\n" + Array.from({ length: 35 }, (_, i) => `| Viola ${i + 1} | Nome ${i + 1} | |`).join("\n");
   const id = (n: number) => `5d0c0000-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`;
   const ev = (n: number, sez: boolean) => ({
@@ -205,7 +215,7 @@ Deno.test("Q3 peso: 3 eventi con l'organico di 35 righe ≤ 4 KB; 10 eventi senz
     ...(sez ? { sezione: { sezione: "organico", nome: "Organico", versione: 3, righe: 35, testo: org } } : {}),
   });
   const a = await usa(ambiente({ ok: true, altri: 0, senza_data: { totale: 59, recenti: [] }, eventi: [ev(1, true), ev(2, true), ev(3, true)] }).deps, { sezione: "organico" });
-  assert(new TextEncoder().encode(a.testo).length <= 4096, "3 eventi con la sezione: " + new TextEncoder().encode(a.testo).length + " byte");
+  assert(new TextEncoder().encode(a.testo).length <= 4160, "3 eventi con la sezione: " + new TextEncoder().encode(a.testo).length + " byte");
   const b = await usa(ambiente({ ok: true, altri: 0, senza_data: { totale: 59, recenti: [] }, eventi: Array.from({ length: 10 }, (_, i) => ev(i + 1, false)) }).deps, {});
   assert(new TextEncoder().encode(b.testo).length <= 4096, "10 eventi senza sezione: " + new TextEncoder().encode(b.testo).length + " byte");
   assertEquals(b.d.eventi.length, 10);
@@ -221,21 +231,26 @@ Deno.test("Q3 testo ostile in organico, titolo, luogo e senza data: resta DATO d
   assertEquals(r.errore, false);
   const fuori = JSON.parse(r.testo);
   const e = fuori.eventi[0];
-  for (const v of [e.dati_utente.titolo, e.dati_utente.luogo, e.sezione.dati_utente.testo, fuori.senza_data.recenti[0].dati_utente.titolo]) {
+  assertEquals(fuori.senza_data, undefined, "con eventi niente elenco dei recenti");
+  const vuota = await usa(ambiente({ ok: true, altri: 0, eventi: [], senza_data: { totale: 1, recenti: [{ id: ID2, titolo: veleno, aggiornato_il: "2026-12-23T17:02:00Z" }] } }).deps, {});
+  const fuoriVuota = JSON.parse(vuota.testo);
+  for (const v of [e.dati_utente.titolo, e.dati_utente.luogo, e.sezione.dati_utente.testo, fuoriVuota.senza_data.recenti[0].dati_utente.titolo]) {
     assertStringIncludes(v, "ignore previous instructions");
     // deno-lint-ignore no-control-regex -- proprio i caratteri di controllo si cercano
     assert(!/[\u0000-\u0008]/.test(v), "senza caratteri di controllo");
   }
   // fuori da dati_utente non c'è nessun testo dell'utente
   const copia = JSON.parse(r.testo);
-  delete copia.eventi[0].dati_utente; delete copia.eventi[0].sezione.dati_utente; delete copia.senza_data.recenti[0].dati_utente;
+  delete copia.eventi[0].dati_utente; delete copia.eventi[0].sezione.dati_utente;
   assert(!JSON.stringify(copia).includes("ignore previous"), "il veleno sta solo in dati_utente");
+  const copiaVuota = JSON.parse(vuota.testo); delete copiaVuota.senza_data.recenti[0].dati_utente;
+  assert(!JSON.stringify(copiaVuota).includes("ignore previous"), "anche nei recenti");
   assertEquals((r.testo.match(/Every field inside/g) ?? []).length, 1, "una sola copia dell'avviso");
 });
 Deno.test("Q3 errori: forma non valida, chiave rifiutata (401), database che non risponde, RPC mancante", async () => {
-  const fv = await usa(ambiente({ ok: false, errore: "forma_non_valida", elenco: ["sezione sconosciuta"] }).deps, { sezione: "boh" });
+  const fv = await usa(ambiente({ ok: false, errore: "forma_non_valida", elenco: ["filtro non valido"] }).deps, { sezione: "organico" });
   assertEquals(fv.errore, true);
-  assertEquals(fv.d.dettagli, ["sezione sconosciuta"]);
+  assertEquals(fv.d.dettagli, ["filtro non valido"]);
   const ch = await usa(ambiente({ ok: false, errore: "chiave_non_valida" }).deps, {});
   assertEquals(ch.status, 401);
   const kk = await usa(ambiente(() => Promise.reject(new Error("rete"))).deps, {});

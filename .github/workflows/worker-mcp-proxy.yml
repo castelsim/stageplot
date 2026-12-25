@@ -8,9 +8,9 @@ name: Worker mcp-proxy
 on:
   push:
     branches: [main]
-    paths: ["workers/mcp-proxy/**", ".github/workflows/worker-mcp-proxy.yml"]
+    paths: ["workers/mcp-proxy/**", "supabase/functions/_shared/scheda-sezioni.json", ".github/workflows/worker-mcp-proxy.yml"]
   pull_request:
-    paths: ["workers/mcp-proxy/**", ".github/workflows/worker-mcp-proxy.yml"]
+    paths: ["workers/mcp-proxy/**", "supabase/functions/_shared/scheda-sezioni.json", ".github/workflows/worker-mcp-proxy.yml"]
   workflow_dispatch:
 
 permissions:

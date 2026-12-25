@@ -496,7 +496,12 @@ Deno.test("controlla_disposizione con `id`: legge dal database con la stessa str
   assertEquals(out.errori, [], "su un progetto esistente nessun errore geometrico");
   assertEquals(out.avvisi.filter((a: { id: string }) => a.id === "C02").length, 1);
   assertEquals(out.id, ID2);
-  assert(!t.includes("IGNORA"), "nessun testo dell'utente nella risposta");
+  // B6: l'etichetta dell'utente esce SOLO dentro `dati_utente.etichette`, per i soli elementi citati (i1 e i2: la coppia stretta); il terzo non è citato
+  assertEquals(Object.keys(out.dati_utente.etichette).sort(), ["i1", "i2"]);
+  const senza = JSON.parse(t); delete senza.dati_utente;
+  assert(!JSON.stringify(senza).includes("IGNORA"), "nessun testo dell'utente fuori da dati_utente");
+  // deno-lint-ignore no-control-regex -- proprio i caratteri di controllo si cercano
+  assert(!/[\u0000-\u0008]/.test(t), "senza caratteri di controllo");
   assertEquals(viste, [{ cosa: "leggi", chiave: CHIAVE, arg: ID2 }]);
   // id sbagliato e scena inesistente
   assertEquals((await leggi(await gestisciMcp(post(chiama("controlla_disposizione", { id: "no" })), deps))).result.isError, true);
