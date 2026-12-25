@@ -2559,7 +2559,7 @@
   {
    "name": "link_vivo",
    "title": "Live link to a stage plot",
-   "description": "Gives a permanent link (no expiry) that always shows the PNG image of the LATEST saved version of a project of the account connected with the personal key: when the user edits and saves the stage plot, the same link shows the new version by itself. Anyone who has the link sees only the image (title block included): no contacts, notes, files or editing access; it is not indexed by search engines. `id` = project from elenco_progetti. `azione`: `crea` (create; if the link already exists it is returned again), `leggi` (list the links of the project), `revoca` (switch the link off for good), `rigenera` (switch the old link off and give a new one). By default the link follows the scene that was open in the editor at the last save; with `scena` (number counted from 0, or the scene id) it is tied to that scene only. Footer of the image: scene name and date of the last change. Answer keys: `link`, `scena` (the scene id, or null = follows the active scene), `creato_il_roma` (created at, Rome time), `nuovo` (new), `avviso` (warning), `link` as a list for `leggi`, `revocati` (switched off) for `revoca`. Limits: 3 live links per project, 20 per account. Give the user the link and tell them anyone with it can see the image. For a snapshot of one precise moment (or a PDF) use esporta_stageplot instead.",
+   "description": "Gives a permanent link (no expiry) that always shows the PNG image of the LATEST saved version of a project of the account connected with the personal key: when the user edits and saves the stage plot, the same link shows the new version by itself. Anyone who has the link sees only the image (title block included): no contacts, notes, files or editing access; it is not indexed by search engines. `id` = project from elenco_progetti. `azione`: `crea` (create; if the link already exists it is returned again), `leggi` (list the links of the project), `revoca` (switch the link off for good: without `scena` it switches off ALL the live links of the project, with `scena` only the one tied to that scene), `rigenera` (switch the old link off and give a new one). By default the link follows the scene that was open in the editor at the last save; with `scena` (number counted from 0, or the scene id) it is tied to that scene only. Footer of the image: scene name and date of the last change. Answer keys: `link`, `scena` (the scene id, or null = follows the active scene), `creato_il_roma` (created at, Rome time), `nuovo` (new), `avviso` (warning), `link` as a list for `leggi`, `revocati` (switched off) for `revoca`. Limits: 3 live links per project, 20 per account. Give the user the link and tell them anyone with it can see the image. For a snapshot of one precise moment (or a PDF) use esporta_stageplot instead.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2656,6 +2656,9 @@
       "type": "string"
      },
      "revocati": {
+      "type": "number"
+     },
+     "rimasti": {
       "type": "number"
      },
      "nota": {

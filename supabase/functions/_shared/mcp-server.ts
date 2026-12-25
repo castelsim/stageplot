@@ -101,7 +101,7 @@ export type EsitoRender = {
 };
 /** L2e (0115): ciò che rispondono `mcp_link_vivo` / `mcp_utente_link_vivo` */
 export type EsitoLinkVivo = {
-  ok?: boolean; errore?: string; codice?: unknown; scena?: unknown; creato_il?: unknown; nuovo?: unknown; revocati?: unknown;
+  ok?: boolean; errore?: string; codice?: unknown; scena?: unknown; creato_il?: unknown; nuovo?: unknown; revocati?: unknown; rimasti?: unknown;
   link?: { codice?: unknown; scena?: unknown; creato_il?: unknown }[];
 };
 export type AzioneLinkVivo = "crea" | "leggi" | "revoca" | "rigenera";
@@ -1380,7 +1380,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     outputSchema: SCHEMI_USCITA.link_vivo,
     description: `Gives a permanent link (no expiry) that always shows the PNG image of the LATEST saved version of a project ${dellAccount}: when the user edits and saves the stage plot, the same link shows the new version by itself. ` +
       "Anyone who has the link sees only the image (title block included): no contacts, notes, files or editing access; it is not indexed by search engines. " +
-      "`id` = project from elenco_progetti. `azione`: `crea` (create; if the link already exists it is returned again), `leggi` (list the links of the project), `revoca` (switch the link off for good), `rigenera` (switch the old link off and give a new one). " +
+      "`id` = project from elenco_progetti. `azione`: `crea` (create; if the link already exists it is returned again), `leggi` (list the links of the project), `revoca` (switch the link off for good: without `scena` it switches off ALL the live links of the project, with `scena` only the one tied to that scene), `rigenera` (switch the old link off and give a new one). " +
       "By default the link follows the scene that was open in the editor at the last save; with `scena` (number counted from 0, or the scene id) it is tied to that scene only. Footer of the image: scene name and date of the last change. " +
       "Answer keys: `link`, `scena` (the scene id, or null = follows the active scene), `creato_il_roma` (created at, Rome time), `nuovo` (new), `avviso` (warning), `link` as a list for `leggi`, `revocati` (switched off) for `revoca`. " +
       "Limits: 3 live links per project, 20 per account. Give the user the link and tell them anyone with it can see the image. For a snapshot of one precise moment (or a PDF) use esporta_stageplot instead.",
@@ -1414,7 +1414,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       return c ? [compatta({ link: PREFISSO_LINK_VIVO + c, scena: typeof x.scena === "string" ? pulito(x.scena, 40) : null, creato_il_roma: romaGMA(x.creato_il) })] : [];
     });
     if (azione === "leggi") return testo({ link: lista(r.link) });
-    if (azione === "revoca") return testo({ revocati: numero(r.revocati) ?? 0, nota: "The link no longer shows anything; anyone who opens it sees `not available`." });
+    if (azione === "revoca") return testo(compatta({ revocati: numero(r.revocati) ?? 0, rimasti: numero(r.rimasti), nota: "The links no longer show anything; anyone who opens them sees `not available`." }));
     const c = typeof r.codice === "string" && RE_CODICE_VIVO.test(r.codice) ? r.codice : "";
     if (!c) {
       deps.log?.("mcp: risposta del link vivo senza codice valido");

@@ -855,6 +855,24 @@ Deno.test("L2e: `crea` dà il link del Worker (/s/), l'avviso «chiunque» e un 
   assertEquals(viste, [{ chiave: CHIAVE, id: ID, azione: "crea", scena: null }]);
 });
 
+Deno.test("sic_13: `revoca` dice quanti link ha spento e quanti ne restano (`rimasti` facoltativo), nota al plurale; senza `rimasti` il campo non c'è", async () => {
+  for (const [esito, atteso] of [[{ ok: true, revocati: 3, rimasti: 0 }, { revocati: 3, rimasti: 0 }], [{ ok: true, revocati: 1 }, { revocati: 1 }]] as const) {
+    const { deps } = fintoLink(esito);
+    const j = await leggi(await gestisciMcp(post(linkVivo({ id: ID, azione: "revoca" })), deps));
+    const d = JSON.parse(j.result.content[0].text);
+    assertEquals({ revocati: d.revocati, ...("rimasti" in d ? { rimasti: d.rimasti } : {}) }, atteso);
+    assertStringIncludes(d.nota, "The links no longer show anything");
+    assertEquals(j.result.structuredContent, d);
+  }
+});
+
+Deno.test("sic_13: la descrizione di link_vivo promette la verità: `revoca` senza scena spegne TUTTI i link del progetto", async () => {
+  const { deps } = fintoLink({ ok: true, revocati: 0 });
+  const j = await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 1, method: "tools/list" }), deps));
+  const t = j.result.tools.find((x: { name: string }) => x.name === "link_vivo");
+  assertStringIncludes(t.description, "without `scena` it switches off ALL the live links of the project");
+});
+
 Deno.test("L2e: `scena` passa come testo (numero o id); `leggi` elenca solo codici validi; `revoca` dice quanti", async () => {
   const { deps, viste } = fintoLink({ ok: true, codice: COD, scena: "V2", creato_il: "2026-12-24T10:00:00Z", link: [{ codice: COD, scena: null, creato_il: "2026-12-24T10:00:00Z" }, { codice: "corto", scena: "V1" }, { codice: "../../etc/passwd" }], revocati: 2 });
   await gestisciMcp(post(linkVivo({ id: ID, azione: "crea", scena: 1 })), deps);
