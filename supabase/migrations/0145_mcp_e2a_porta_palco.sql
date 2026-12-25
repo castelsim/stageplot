@@ -169,6 +169,18 @@ begin
   return v_n <= v_tm and v_g <= v_tg;
 end $$;
 
+-- lo spazio dell'account (0124/0133): se la modifica (punto di sicurezza compreso) non ci sta, si rifiuta PRIMA di scrivere; altrimenti il trigger della 0133
+-- scarterebbe il punto o libererebbe l'intera cronologia dell'account (ultime tre comprese) per far posto a una scrittura dell'agente.
+-- Senza le tabelle dello spazio (banco SQL) il controllo è sempre vero.
+create or replace function public.palco_spazio_ok(p_uid uuid, p_extra bigint)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare v_b bigint; v_t bigint;
+begin
+  if to_regclass('public.stageplot_spazio') is null or to_regprocedure('public.stageplot_spazio_tetto()') is null then return true; end if;
+  execute 'select coalesce((select s.bytes from public.stageplot_spazio s where s.user_id = $1), 0), public.stageplot_spazio_tetto()' into v_b, v_t using p_uid;
+  return v_b + greatest(0, p_extra) <= v_t;
+end $$;
+
 -- ═══════════════════════════════════════════════ 3. potatura: il tetto per ACCOUNT non scende sotto gli ultimi 3 punti di ogni progetto (la 0127 ne teneva 1)
 create or replace function public.palco_storico_pota_account(p_uid uuid)
 returns integer language plpgsql security definer set search_path = '' set lock_timeout = '200ms' as $$
@@ -188,6 +200,27 @@ begin
   )
   select count(*) into v_n from via;
   return v_n;
+end $$;
+
+-- la routine notturna (0127) ripescava ogni notte gli stessi account sopra i 30 MB anche quando ogni progetto è già a 3 punti: ora serve almeno un progetto con più di 3 punti
+create or replace function public.palco_storico_pota()
+returns integer language plpgsql security definer set search_path = '' as $$
+declare r record; v_tot integer := 0;
+begin
+  for r in select q.project_id from (
+             select h.project_id from public.stageplot_palco_storico h
+              group by h.project_id
+             having (count(*) filter (where h.quando < now() - interval '30 days') > 0 and count(*) > 3) or count(*) > 80 or sum(h.byte) > 31457280) q
+            order by q.project_id limit 500 loop
+    v_tot := v_tot + public.palco_storico_pota_progetto(r.project_id);
+  end loop;
+  for r in select h.user_id from public.stageplot_palco_storico h group by h.user_id
+            having sum(h.byte) > 31457280
+               and exists (select 1 from public.stageplot_palco_storico x where x.user_id = h.user_id group by x.project_id having count(*) > 3)
+            order by h.user_id limit 100 loop
+    v_tot := v_tot + public.palco_storico_pota_account(r.user_id);
+  end loop;
+  return v_tot;
 end $$;
 
 -- ═══════════════════════════════════════════════ 4. attrezzi puri della scena
@@ -210,10 +243,10 @@ returns jsonb language sql immutable set search_path = '' as $$
   select case when jsonb_typeof(p_state) = 'object' then p_state operator(pg_catalog.-) public.palco_campi_documento() end
 $$;
 
--- gli otto campi che l'esterno non scrive mai (annotazioni delle versioni): restano quelli della scena
+-- i dodici campi che l'esterno non scrive mai (annotazioni e stato delle versioni; stessa lista di `proteggiVersioneChiusa` dell'app + agenteIl): restano quelli della scena
 create or replace function public.palco_campi_riservati()
 returns text[] language sql immutable set search_path = '' as $$
-  select array['status','storico','pdfEsportato','variante','versione','nataDa','cosaCambiato','agenteIl']::text[]
+  select array['status','statusAt','approval','versione','variante','nataDa','cosaCambiato','shareOpts','printFrame','pdfEsportato','storico','agenteIl']::text[]
 $$;
 
 create or replace function public.palco_chiusa(p_state jsonb)
@@ -247,7 +280,8 @@ end $$;
 
 -- ═══════════════════════════════════════════════ 5. lettura cruda per la scrittura
 -- La scena chiesta (di serie quella attiva) SENZA i campi del documento + le intestazioni di tutte le scene. Niente contatti, telefoni, scaletta, orari.
-create or replace function public.mcp_palco_leggi_per(p_uid uuid, p_id uuid, p_scena text)
+drop function if exists public.mcp_palco_leggi_per(uuid, uuid, text);
+create or replace function public.mcp_palco_leggi_per(p_uid uuid, p_id uuid, p_scena text, p_puo boolean)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_p record; v_vars jsonb; v_att text; v_sid text; v_pos integer; v_sc jsonb; v_ore integer := coalesce((select i.valore from public.mcp_impostazioni i where i.chiave = 'palco_bozza_agente_ore'), 12);
@@ -256,6 +290,11 @@ begin
   select p.id, p.title, p.updated_at, p.is_locked, p.data, (p.share_token is not null) as link into v_p from public.stageplot_projects p
     where p.id = p_id and p.user_id = p_uid and p.deleted_at is null;
   if not found then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;
+  -- la lettura cruda (stato delle scene con i campi di disegno) serve solo a chi può scrivere: interruttore acceso e permesso `palco`
+  if not public.palco_scrittura_attiva() then return jsonb_build_object('ok', false, 'errore', 'scrittura_palco_spenta', 'messaggio', 'la modifica del palco è temporaneamente spenta'); end if;
+  if not coalesce(p_puo, false) then
+    return jsonb_build_object('ok', false, 'errore', 'scrittura_palco_non_permessa', 'messaggio', 'accendi «Modifica il palco» per questa connessione nell''app (App collegate)');
+  end if;
   if coalesce(jsonb_typeof(v_p.data -> 'variants'), '') <> 'array' then
     return jsonb_build_object('ok', false, 'errore', 'documento_senza_scene', 'messaggio', 'progetto in formato vecchio: aprilo e salvalo una volta nell''editor');
   end if;
@@ -284,9 +323,11 @@ begin
         'esportata', public.palco_esportata(z.val -> 'state'),
         'versione_scena', public.palco_impronta_scena(z.val -> 'state'),
         -- una bozza che l'agente ha creato da meno di `palco_bozza_agente_ore` ore (e che nessuno ha ancora chiuso): la scelta «auto» di E2b ci resta dentro
-        'bozza_agente_recente', coalesce(case when (z.val #>> '{state,agenteIl}') ~ '^[0-9]{1,12}$'
+        -- il segno è `agenteIl = {t, scena}`: vale solo se `scena` è l'id di QUESTA scena (una copia fatta dall'app porta il segno della madre e non conta)
+        'bozza_agente_recente', coalesce(case when jsonb_typeof(z.val #> '{state,agenteIl}') = 'object' and (z.val #>> '{state,agenteIl,scena}') = (z.val ->> 'id')
+                  and (z.val #>> '{state,agenteIl,t}') ~ '^[0-9]{1,12}$'
              then (not public.palco_chiusa(z.val -> 'state')) and not public.palco_esportata(z.val -> 'state')
-                  and (z.val #>> '{state,agenteIl}')::bigint > floor(extract(epoch from now()))::bigint - v_ore * 3600 end, false),
+                  and (z.val #>> '{state,agenteIl,t}')::bigint > floor(extract(epoch from now()))::bigint - v_ore * 3600 end, false),
         'elementi_totali', case when jsonb_typeof(z.val #> '{state,items}') = 'array' then jsonb_array_length(z.val #> '{state,items}') else 0 end
       )) order by z.o) from jsonb_array_elements(v_vars) with ordinality z(val, o) where jsonb_typeof(z.val) = 'object'), '[]'::jsonb));
 end $$;
@@ -369,13 +410,13 @@ begin
         return jsonb_build_object('ok', false, 'errore', 'alternativa_esistente', 'messaggio', 'esiste già un''alternativa con questo nome: fai una versione nuova di quella');
       end if;
       v_numero := 1;
-      v_nome := v_var;
+      v_nome := 'Versione 1';
     else
       v_var := case when jsonb_typeof(v_old -> 'variante') = 'string' then left(v_old ->> 'variante', 60) else '' end;
       select coalesce(max(case when (z #>> '{state,versione}') ~ '^[0-9]{1,3}$' then (z #>> '{state,versione}')::integer end), 0) + 1 into v_numero
         from jsonb_array_elements(v_vars) z where jsonb_typeof(z) = 'object' and coalesce(z #>> '{state,variante}', '') = v_var;
       if v_numero > 999 then return jsonb_build_object('ok', false, 'errore', 'troppe_versioni'); end if;
-      v_nome := case when v_var <> '' then left(v_var, 60) || ' · v' || v_numero else 'Versione ' || v_numero end;
+      v_nome := 'Versione ' || v_numero;
     end if;
   end if;
 
@@ -393,9 +434,18 @@ begin
     v_scena_nuova := v_sc || jsonb_build_object('state', v_new);
     v_nvars := (select jsonb_agg(case when z.o = v_pos then v_scena_nuova else z.val end order by z.o) from jsonb_array_elements(v_vars) with ordinality z(val, o));
   else
-    v_new := v_base || jsonb_build_object('status', 'bozza', 'versione', v_numero, 'agenteIl', v_ora,
-                                          'nataDa', public.palco_pulisci(v_sc ->> 'name', 80));
-    if v_var <> '' then v_new := v_new || jsonb_build_object('variante', v_var); end if;
+    -- come `createVariant` dell'app: bozza, approvazione vuota, niente `statusAt` né `pdfEsportato`; `shareOpts` e `printFrame` dalla scena di partenza;
+    -- lo `storico` si copia solo per una versione di un'alternativa già avviata (numero > 1); `nataDa` solo se la scheda ha un'alternativa
+    v_new := v_base || jsonb_build_object('status', 'bozza', 'approval', jsonb_build_object('by', '', 'at', ''), 'versione', v_numero,
+                                          'agenteIl', jsonb_build_object('t', v_ora, 'scena', v_idn));
+    if v_old ? 'shareOpts' then v_new := v_new || jsonb_build_object('shareOpts', v_old -> 'shareOpts'); end if;
+    if v_old ? 'printFrame' then v_new := v_new || jsonb_build_object('printFrame', v_old -> 'printFrame'); end if;
+    if v_numero > 1 and jsonb_typeof(v_old -> 'storico') = 'array' then v_new := v_new || jsonb_build_object('storico', v_old -> 'storico'); end if;
+    if v_var <> '' then
+      v_new := v_new || jsonb_build_object('variante', v_var);
+      if v_tipo = 'alternativa' then v_new := v_new || jsonb_build_object('nataDa', public.palco_pulisci(v_sc ->> 'name', 80));
+      elsif jsonb_typeof(v_old -> 'nataDa') = 'string' then v_new := v_new || jsonb_build_object('nataDa', v_old -> 'nataDa'); end if;
+    end if;
     if v_cosa <> '' then v_new := v_new || jsonb_build_object('cosaCambiato', v_cosa); end if;
     v_new := v_new || v_docf;
     v_scena_nuova := jsonb_build_object('id', v_idn, 'name', v_nome, 'state', v_new);
@@ -414,6 +464,10 @@ begin
   end if;
 
   -- si scrive: fonte, client e riassunto vanno al trigger della cronologia (0127); il punto di PRIMA deve esserci, altrimenti la modifica non passa e la riga resta com'era
+  -- lo spazio: il punto (copia dello stato di prima) + la crescita del documento
+  if not public.palco_spazio_ok(p_uid, octet_length(v_p.data::text) + (octet_length(v_ndata::text) - octet_length(v_p.data::text))) then
+    return jsonb_build_object('ok', false, 'errore', 'spazio_esaurito', 'messaggio', 'lo spazio dell''account è quasi pieno: libera spazio o elimina progetti vecchi, poi riprova');
+  end if;
   v_imp_old := md5(v_p.data::text);
   v_secondi := greatest(0, floor(extract(epoch from now() - v_p.updated_at))::integer);
   v_ris := case when jsonb_typeof(p_riassunto) = 'object' and octet_length(p_riassunto::text) <= 2048 then p_riassunto else '{}'::jsonb end;
@@ -559,6 +613,9 @@ begin
   if cardinality(v_e) > 0 then return jsonb_build_object('ok', false, 'errore', 'forma_non_valida', 'elenco', to_jsonb(v_e)); end if;
   if v_ndata = v_p.data then return jsonb_build_object('ok', true, 'nessun_cambiamento', true, 'versione_palco', public.palco_rev(v_p.updated_at)); end if;
 
+  if not public.palco_spazio_ok(p_uid, octet_length(v_p.data::text) + (octet_length(v_ndata::text) - octet_length(v_p.data::text))) then
+    return jsonb_build_object('ok', false, 'errore', 'spazio_esaurito', 'messaggio', 'lo spazio dell''account è quasi pieno: libera spazio o elimina progetti vecchi, poi riprova');
+  end if;
   v_imp_old := md5(v_p.data::text);
   v_ris := jsonb_build_object('operazioni', jsonb_build_array('ripristino al punto ' || p_punto::text), 'scena', case when coalesce(p_tutto, false) then 'tutte' else left(v_sid, 40) end);
   begin
@@ -584,20 +641,22 @@ end $$;
 -- ═══════════════════════════════════════════════ 8. le gemelle: chiave `spk_` e token OAuth (le gemelle dell'app sono di E3)
 create or replace function public.mcp_palco_leggi(p_chiave text, p_id uuid, p_scena text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v_a jsonb;
+declare v_a jsonb; v_r jsonb;
 begin
   v_a := public.mcp_chiave_apri(p_chiave);
   if (v_a ->> 'ok')::boolean is not true then return v_a; end if;
-  return public.mcp_palco_leggi_per((v_a ->> 'user_id')::uuid, p_id, p_scena);
+  v_r := public.mcp_palco_leggi_per((v_a ->> 'user_id')::uuid, p_id, p_scena, public.mcp_permesso((v_a ->> 'user_id')::uuid, null, p_chiave, 'palco'));
+  return v_r;
 end $$;
 
 create or replace function public.mcp_utente_palco_leggi(p_id uuid, p_scena text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v_a jsonb;
+declare v_a jsonb; v_r jsonb; v_client text := (select auth.jwt()) ->> 'client_id';
 begin
   v_a := public.mcp_utente_apri();
   if (v_a ->> 'ok')::boolean is not true then return v_a; end if;
-  return public.mcp_palco_leggi_per((v_a ->> 'user_id')::uuid, p_id, p_scena);
+  v_r := public.mcp_palco_leggi_per((v_a ->> 'user_id')::uuid, p_id, p_scena, public.mcp_permesso((v_a ->> 'user_id')::uuid, v_client, null, 'palco'));
+  return v_r;
 end $$;
 
 create or replace function public.mcp_palco_scrivi(p_chiave text, p_id uuid, p_scena text, p_versione_scena text, p_stato jsonb, p_nuova jsonb default null, p_riassunto jsonb default null)
@@ -653,7 +712,7 @@ do $$
 declare f record;
 begin
   for f in select p.oid::regprocedure as sg from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-            where n.nspname = 'public' and p.proname in ('palco_scrittura_attiva','palco_quota_scrittura','palco_pulisci','palco_campi_doc_di','palco_senza_campi_doc','palco_campi_riservati',
+            where n.nspname = 'public' and p.proname in ('palco_scrittura_attiva','palco_quota_scrittura','palco_spazio_ok','palco_pulisci','palco_campi_doc_di','palco_senza_campi_doc','palco_campi_riservati',
                                                          'palco_chiusa','palco_esportata','palco_errori_scena','mcp_palco_leggi_per','mcp_palco_scrivi_per','mcp_palco_ripristina_per',
                                                          'palco_storico_pota_account') loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sg);

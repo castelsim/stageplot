@@ -54308,6 +54308,21 @@ t("N8-3 · interruttore SPENTO: senza cloud o con `spazi_spenti` il pannello di 
     ok(!/function public\.mcp_leggi_per\b/.test(dopo), "nessun'altra migrazione successiva la ridefinisce");
   });
 }
+/* ===== E2a (25/12/2026): porta di scrittura del palco — la lista dei campi che l'esterno non scrive deve essere quella che l'app difende ===== */
+{
+  const sqlE2a = readFileSync(join(root, "supabase/migrations", readdirSync(join(root, "supabase/migrations")).find((n) => /^\d+_mcp_e2a_porta_palco\.sql$/.test(n))), "utf8");
+  t("E2a · i campi riservati della porta SQL sono quelli di proteggiVersioneChiusa dell'app (più agenteIl, solo della porta): se l'app ne aggiunge uno, la porta lo lascerebbe scrivibile", () => {
+    const tpl = readFileSync(join(root, "index.template.html"), "utf8");
+    const f = /function proteggiVersioneChiusa\(\)\{[\s\S]*?\[((?:"[^"]+",?)+)\]\.concat\(CAMPI_DOCUMENTO\)/.exec(tpl);
+    ok(f, "lista trovata nell'app");
+    const dellApp = [...f[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    const fn = /function public\.palco_campi_riservati\(\)[\s\S]*?\$\$;/.exec(sqlE2a);
+    ok(fn, "funzione SQL trovata");
+    const inSql = [...fn[0].replace(/set search_path = ''/, "").matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    eq(inSql.filter((k) => k !== "agenteIl"), dellApp, "stessi campi, stesso ordine");
+    ok(inSql.includes("agenteIl") && dellApp.length === 11, "agenteIl in più; 11 campi dell'app");
+  });
+}
 
 /* ===== Caccia errori 25/12/2026 · lotti L1, L2, L3, L7 ===== */
 t("L1 · progetti vecchi (dv<1): i soli contrabbassi (con o senza fiati) non si perdono", () => {

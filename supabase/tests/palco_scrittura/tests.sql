@@ -11,13 +11,16 @@ insert into public.stageplot_projects (id, user_id, title, data, is_locked, dele
   '{"_doc":1,"active":"V1","variants":[
      {"id":"V1","name":"Scena 1","state":{"titolo":"Alfa","luogo":"Sala Finta","contacts":[{"name":"SEGRETO_CONTATTO"}],"scaletta":[{"t":"brano uno"}],"stage":{"w":800,"d":600},
         "items":[{"id":"i1","type":"chair","x":100,"y":100},{"id":"i2","type":"chair","x":200,"y":100}]}},
-     {"id":"V2","name":"Scena 2","state":{"titolo":"Alfa","luogo":"Sala Finta","status":"approvato","versione":1,"items":[{"id":"i1","type":"chair","x":1,"y":1}]}}]}', false, null),
+     {"id":"V2","name":"Scena 2","state":{"titolo":"Alfa","luogo":"Sala Finta","status":"approvato","statusAt":"2026-12-01","approval":{"by":"Fabio Finto","at":"2026-12-01"},"shareOpts":{"a":1},"printFrame":{"b":2},"versione":1,"items":[{"id":"i1","type":"chair","x":1,"y":1}]}}]}', false, null),
  ('30000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-00000000000a','Bloccato','{"_doc":1,"variants":[{"id":"V1","state":{"items":[{"id":"i1"}]}}]}', true, null),
  ('30000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-00000000000a','Cestinato','{"_doc":1,"variants":[{"id":"V1","state":{"items":[{"id":"i1"}]}}]}', false, now()),
  ('30000000-0000-0000-0000-000000000004','00000000-0000-0000-0000-00000000000b','Altrui','{"_doc":1,"variants":[{"id":"V1","state":{"items":[{"id":"i1","x":5}]}}]}', false, null),
  ('30000000-0000-0000-0000-000000000005','00000000-0000-0000-0000-00000000000a','Vecchio','{"items":[{"id":"i1"}]}', false, null),
  ('30000000-0000-0000-0000-000000000006','00000000-0000-0000-0000-00000000000a','Esportata','{"_doc":1,"active":"V1","variants":[{"id":"V1","name":"S","state":{"versione":1,"pdfEsportato":{"at":"2026-12-01","firma":"x"},"items":[{"id":"i1"}]}}]}', false, null);
 grant usage on schema auth to authenticated;
+-- le tabelle dello spazio (0124/0133) non sono nel banco: un finto minimo, per provare il rifiuto vicino al tetto
+create table public.stageplot_spazio (user_id uuid primary key, bytes bigint not null default 0);
+create function public.stageplot_spazio_tetto() returns bigint language sql as $$ select 1000000000::bigint $$;
 
 create or replace function pg_temp.come(u text, oauth boolean default false, sess text default null) returns void language plpgsql as $$
 begin
@@ -25,7 +28,7 @@ begin
   perform set_config('request.jwt.claims', case when oauth then json_build_object('sub', u, 'client_id', 'app-finta', 'session_id', sess)::text else json_build_object('sub', u)::text end, true);
 end $$;
 create or replace function pg_temp.leggi(p text, sid text default null) returns jsonb language sql as
-$$ select public.mcp_palco_leggi_per('00000000-0000-0000-0000-00000000000a', p::uuid, sid) $$;
+$$ select public.mcp_palco_leggi_per('00000000-0000-0000-0000-00000000000a', p::uuid, sid, true) $$;
 create or replace function pg_temp.n(p text) returns bigint language sql as $$ select count(*) from public.stageplot_palco_storico where project_id = p::uuid $$;
 create or replace function pg_temp.data(p text) returns jsonb language sql as $$ select data from public.stageplot_projects where id = p::uuid $$;
 create or replace function pg_temp.ver(p text, sid text default null) returns text language sql as $$ select pg_temp.leggi(p, sid) #>> '{scena,versione_scena}' $$;
@@ -44,8 +47,9 @@ begin
   assert (select valore from public.mcp_impostazioni where chiave = 'palco_scritture_minuto') = 30 and (select valore from public.mcp_impostazioni where chiave = 'palco_scritture_giorno') = 300, 'tetti 30/300';
   assert (select column_default from information_schema.columns where table_name = 'mcp_chiavi' and column_name = 'palco') = 'false', 'palco = false di serie nelle chiavi';
   assert (select column_default from information_schema.columns where table_name = 'mcp_permessi' and column_name = 'palco') = 'false', 'palco = false di serie nei permessi';
-  l := pg_temp.leggi(P1);
-  assert l ->> 'ok' = 'true' and l ->> 'scrittura_attiva' = 'false', 'leggi: ' || l::text;
+  assert pg_temp.leggi(P1) ->> 'errore' = 'scrittura_palco_spenta', 'la lettura cruda con la porta chiusa: ' || pg_temp.leggi(P1)::text;
+  assert public.mcp_palco_leggi(KA, P1::uuid) ->> 'errore' = 'scrittura_palco_spenta', 'la gemella a chiave rispetta l''interruttore anche in lettura';
+  l := jsonb_build_object('scena', jsonb_build_object('versione_scena', 'aaaaaaaaaaaa', 'stato', '{"items":[]}'::jsonb));
   r := public.mcp_palco_scrivi_per(A, P1::uuid, null, l #>> '{scena,versione_scena}', l #> '{scena,stato}', null, null, 'chiave', null, true);
   assert r ->> 'errore' = 'scrittura_palco_spenta', 'porta chiusa: ' || r::text;
   r := public.mcp_palco_ripristina_per(A, P1::uuid, 1, null, false, 'x', 'chiave', null, true);
@@ -68,10 +72,10 @@ begin
   assert jsonb_array_length(l -> 'scene') = 2 and l #>> '{scene,0,stato}' = 'bozza' and l #>> '{scene,1,stato}' = 'chiusa', 'intestazioni: ' || (l -> 'scene')::text;
   assert (l #>> '{scene,1,esportata}') = 'false' and (l #>> '{scene,0,bozza_agente_recente}') = 'false', 'bozza dell''utente non è «bozza dell''agente»';
   assert length(l #>> '{scena,versione_scena}') = 12 and l #>> '{scena,versione_scena}' = public.palco_impronta_scena(pg_temp.data(P1) #> '{variants,0,state}'), 'versione_scena = impronta della scena';
-  assert public.mcp_palco_leggi_per(A, P1::uuid, 'V9') ->> 'errore' = 'scena_non_trovata', 'scena sconosciuta';
-  assert public.mcp_palco_leggi_per(B, P1::uuid, null) ->> 'errore' = 'non_trovato', 'B non legge il progetto di A';
-  assert public.mcp_palco_leggi_per(A, P5::uuid, null) ->> 'errore' = 'documento_senza_scene', 'documento vecchio';
-  assert public.mcp_palco_leggi_per(A, P3::uuid, null) ->> 'errore' = 'non_trovato', 'Cestino non si legge';
+  assert public.mcp_palco_leggi_per(A, P1::uuid, 'V9', true) ->> 'errore' = 'scena_non_trovata', 'scena sconosciuta';
+  assert public.mcp_palco_leggi_per(B, P1::uuid, null, true) ->> 'errore' = 'non_trovato', 'B non legge il progetto di A';
+  assert public.mcp_palco_leggi_per(A, P5::uuid, null, true) ->> 'errore' = 'documento_senza_scene', 'documento vecchio';
+  assert public.mcp_palco_leggi_per(A, P3::uuid, null, true) ->> 'errore' = 'non_trovato', 'Cestino non si legge';
 
   -- 2. PERMESSO e account: senza permesso = rifiuto; l'utente B non scrive sul progetto di A
   st := l #> '{scena,stato}'; ver := l #>> '{scena,versione_scena}';
@@ -81,6 +85,9 @@ begin
   assert r ->> 'errore' = 'scrittura_palco_non_permessa', 'permesso spento = rifiuto: ' || r::text;
   r := public.mcp_palco_scrivi(KS, P1::uuid, null, ver, st);
   assert r ->> 'errore' = 'scrittura_palco_non_permessa', 'la chiave senza `palco` non scrive: ' || r::text;
+  assert public.mcp_palco_leggi(KS, P1::uuid) ->> 'errore' = 'scrittura_palco_non_permessa', 'e non legge lo stato crudo';
+  assert public.mcp_palco_leggi_per(A, P1::uuid, null, false) ->> 'errore' = 'scrittura_palco_non_permessa', 'p_puo falso = niente lettura cruda';
+  assert public.mcp_palco_leggi(KA, P1::uuid) ->> 'ok' = 'true', 'con il permesso sì';
   r := public.mcp_palco_scrivi(KB, P1::uuid, null, ver, st);
   assert r ->> 'errore' = 'non_trovato', 'B con permesso NON scrive sul progetto di A: ' || r::text;
   r := public.mcp_palco_scrivi_per(B, P1::uuid, null, ver, st, null, null, 'chiave', null, true);
@@ -148,20 +155,30 @@ begin
   dopo := pg_temp.data(P1);
   assert jsonb_array_length(dopo -> 'variants') = 3 and dopo ->> 'active' = 'V1', 'scena in fondo, active invariato';
   assert dopo #> '{variants,1}' = pre #> '{variants,1}', 'la versione chiusa è identica';
-  assert dopo #>> '{variants,2,state,status}' = 'bozza' and dopo #>> '{variants,2,state,versione}' = '2' and dopo #>> '{variants,2,state,nataDa}' = 'Scena 2'
-     and dopo #>> '{variants,2,state,cosaCambiato}' = 'sposta   il primo elemento' and (dopo #>> '{variants,2,state,agenteIl}') ~ '^[0-9]{10}$' and dopo #>> '{variants,2,name}' = 'Versione 2',
+  assert dopo #>> '{variants,2,state,status}' = 'bozza' and dopo #>> '{variants,2,state,versione}' = '2' and not (dopo #> '{variants,2,state}' ? 'nataDa')
+     and dopo #>> '{variants,2,state,cosaCambiato}' = 'sposta   il primo elemento' and (dopo #>> '{variants,2,state,agenteIl,t}') ~ '^[0-9]{10}$' and dopo #>> '{variants,2,state,agenteIl,scena}' = 'Vnuova1' and dopo #>> '{variants,2,name}' = 'Versione 2',
      'annotazioni della versione nuova: ' || (dopo #> '{variants,2}')::text;
+  assert dopo #> '{variants,2,state,approval}' = '{"by":"","at":""}'::jsonb and not (dopo #> '{variants,2,state}' ? 'statusAt') and dopo #> '{variants,2,state,shareOpts}' = '{"a":1}'::jsonb and dopo #> '{variants,2,state,printFrame}' = '{"b":2}'::jsonb,
+     'come createVariant: approvazione vuota, niente statusAt, shareOpts e printFrame dalla scena di partenza: ' || (dopo #> '{variants,2,state}')::text;
+  -- una copia fatta dall'APP porta il segno della scena madre: non conta come «bozza dell'agente recente»
+  update public.stageplot_projects set data = jsonb_set(data, '{variants}', (data -> 'variants') || jsonb_build_array(jsonb_build_object('id', 'Vcopia', 'name', 'Copia', 'state', data #> '{variants,2,state}'))) where id = P1::uuid;
+  assert (select z ->> 'bozza_agente_recente' from jsonb_array_elements(pg_temp.leggi(P1) -> 'scene') z where z ->> 'id' = 'Vcopia') = 'false', 'la copia dell''app non è «bozza dell''agente»';
+  assert (select z ->> 'bozza_agente_recente' from jsonb_array_elements(pg_temp.leggi(P1) -> 'scene') z where z ->> 'id' = 'Vnuova1') = 'true', 'l''originale sì';
+  update public.stageplot_projects set data = jsonb_set(data, '{variants}', (select jsonb_agg(z) from jsonb_array_elements(data -> 'variants') z where z ->> 'id' <> 'Vcopia')) where id = P1::uuid;
+  assert jsonb_array_length(pg_temp.data(P1) -> 'variants') = 3, 'copia tolta';
   assert dopo #>> '{variants,2,state,titolo}' = 'Alfa' and dopo #>> '{variants,2,state,luogo}' = 'Altra Sala' and dopo #>> '{variants,2,state,contacts,0,name}' = 'SEGRETO_CONTATTO', 'campi del documento dalla scena ATTIVA di adesso';
   assert not (dopo #> '{variants,2,state}' ? 'storico') and not (dopo #> '{variants,2,state}' ? 'pdfEsportato'), 'mai esportata';
   l := pg_temp.leggi(P1);
   assert (select z ->> 'bozza_agente_recente' from jsonb_array_elements(l -> 'scene') z where z ->> 'id' = 'Vnuova1') = 'true', 'la bozza dell''agente è «recente»';
   assert (select z ->> 'versione' from jsonb_array_elements(l -> 'scene') z where z ->> 'id' = 'Vnuova1') = '2', 'versione 2';
   -- un ritocco in sede della bozza dell'agente tiene le annotazioni (versione, nataDa, cosaCambiato) e non ne accetta di nuove
-  r := public.mcp_palco_scrivi(KA, P1::uuid, 'Vnuova1', pg_temp.ver(P1, 'Vnuova1'), jsonb_set(pg_temp.stato(P1, 'Vnuova1'), '{items,0,x}', '88') || '{"versione":50,"nataDa":"X"}'::jsonb);
+  r := public.mcp_palco_scrivi(KA, P1::uuid, 'Vnuova1', pg_temp.ver(P1, 'Vnuova1'), jsonb_set(pg_temp.stato(P1, 'Vnuova1'), '{items,0,x}', '88') || '{"versione":50,"nataDa":"X","approval":{"by":"hack","at":"x"},"statusAt":"hack","shareOpts":{"a":9},"printFrame":{"b":9}}'::jsonb);
   assert r ->> 'ok' = 'true', 'ritocco in sede: ' || r::text;
   dopo := pg_temp.data(P1);
-  assert dopo #>> '{variants,2,state,items,0,x}' = '88' and dopo #>> '{variants,2,state,versione}' = '2' and dopo #>> '{variants,2,state,nataDa}' = 'Scena 2'
-     and dopo #>> '{variants,2,state,cosaCambiato}' = 'sposta   il primo elemento' and dopo #>> '{variants,2,state,status}' = 'bozza', 'le annotazioni restano: ' || (dopo #> '{variants,2,state}')::text;
+  assert dopo #>> '{variants,2,state,items,0,x}' = '88' and dopo #>> '{variants,2,state,versione}' = '2'
+     and dopo #>> '{variants,2,state,cosaCambiato}' = 'sposta   il primo elemento' and dopo #>> '{variants,2,state,status}' = 'bozza'
+     and dopo #> '{variants,2,state,approval}' = '{"by":"","at":""}'::jsonb and not (dopo #> '{variants,2,state}' ? 'statusAt') and dopo #> '{variants,2,state,shareOpts}' = '{"a":1}'::jsonb and dopo #> '{variants,2,state,printFrame}' = '{"b":2}'::jsonb
+     and not (dopo #> '{variants,2,state}' ? 'nataDa'), 'le annotazioni restano: ' || (dopo #> '{variants,2,state}')::text;
   -- nuove non valide: id duplicato / di forma sbagliata / senza tipo / alternativa senza nome
   ver := pg_temp.ver(P1, 'V2'); st := pg_temp.stato(P1, 'V2');
   for r in select public.mcp_palco_scrivi(KA, P1::uuid, 'V2', ver, st, x, null) from unnest(array['{"tipo":"versione","id_nuovo":"Vnuova1"}', '{"tipo":"versione","id_nuovo":"nuova"}', '{"tipo":"versione"}',
@@ -172,11 +189,11 @@ begin
   r := public.mcp_palco_scrivi(KA, P1::uuid, 'V1', pg_temp.ver(P1), pg_temp.stato(P1), '{"tipo":"alternativa","id_nuovo":"Valt1","variante":"Senza pedane","cosa_cambiato":"niente pedane"}');
   assert r ->> 'ok' = 'true', 'alternativa: ' || r::text;
   dopo := pg_temp.data(P1);
-  assert dopo #>> '{variants,3,state,variante}' = 'Senza pedane' and dopo #>> '{variants,3,state,versione}' = '1' and dopo #>> '{variants,3,name}' = 'Senza pedane', 'alternativa: ' || (dopo #> '{variants,3}')::text;
+  assert dopo #>> '{variants,3,state,variante}' = 'Senza pedane' and dopo #>> '{variants,3,state,versione}' = '1' and dopo #>> '{variants,3,name}' = 'Versione 1' and dopo #>> '{variants,3,state,nataDa}' = 'Scena 1', 'alternativa: ' || (dopo #> '{variants,3}')::text;
   r := public.mcp_palco_scrivi(KA, P1::uuid, 'V1', pg_temp.ver(P1), pg_temp.stato(P1), '{"tipo":"alternativa","id_nuovo":"Valt2","variante":"senza PEDANE"}');
   assert r ->> 'errore' = 'alternativa_esistente', 'nome doppio: ' || r::text;
   r := public.mcp_palco_scrivi(KA, P1::uuid, 'Valt1', pg_temp.ver(P1, 'Valt1'), pg_temp.stato(P1, 'Valt1'), '{"tipo":"versione","id_nuovo":"Valt2"}');
-  assert r ->> 'ok' = 'true' and pg_temp.data(P1) #>> '{variants,4,state,versione}' = '2' and pg_temp.data(P1) #>> '{variants,4,name}' = 'Senza pedane · v2', 'versione 2 dell''alternativa: ' || r::text;
+  assert r ->> 'ok' = 'true' and pg_temp.data(P1) #>> '{variants,4,state,versione}' = '2' and pg_temp.data(P1) #>> '{variants,4,name}' = 'Versione 2' and pg_temp.data(P1) #>> '{variants,4,state,nataDa}' = 'Scena 1', 'versione 2 dell''alternativa: ' || r::text;
   assert pg_temp.data(P1) #>> '{variants,4,state,variante}' = 'Senza pedane', 'stessa alternativa';
 
   -- 6. BLOCCATO / Cestino / documento vecchio / forma
@@ -217,6 +234,23 @@ begin
   delete from public.mcp_palco_uso;
   r := public.mcp_palco_scrivi_per(A, P1::uuid, null, pg_temp.ver(P1), pg_temp.stato(P1), null, null, 'chiave', null, false);
   assert (select coalesce(sum(n), 0) from public.mcp_palco_uso) = 0, 'senza permesso nessun conteggio';
+end $t$;
+
+-- 7b. SPAZIO: vicino al tetto la porta rifiuta PRIMA di scrivere (il trigger della 0133 non deve liberare la cronologia dell'account)
+do $t$
+declare A uuid := '00000000-0000-0000-0000-00000000000a'; P1 text := '30000000-0000-0000-0000-000000000001'; r jsonb; pre jsonb; n bigint; ult bigint;
+begin
+  pre := pg_temp.data(P1); n := pg_temp.n(P1);
+  select max(id) into ult from public.stageplot_palco_storico where project_id = P1::uuid;
+  insert into public.stageplot_spazio (user_id, bytes) values (A, 999999000) on conflict (user_id) do update set bytes = 999999000;
+  r := public.mcp_palco_scrivi_per(A, P1::uuid, null, pg_temp.ver(P1), jsonb_set(pg_temp.stato(P1), '{items,0,x}', '4242'), null, null, 'chiave', null, true);
+  assert r ->> 'errore' = 'spazio_esaurito', 'vicino al tetto di spazio: ' || r::text;
+  r := public.mcp_palco_ripristina_per(A, P1::uuid, ult, null, false, pg_temp.ver(P1), 'chiave', null, true);
+  assert r ->> 'errore' = 'spazio_esaurito', 'anche il ripristino: ' || r::text;
+  assert pg_temp.data(P1) = pre and pg_temp.n(P1) = n, 'documento e cronologia come prima';
+  update public.stageplot_spazio set bytes = 0 where user_id = A;
+  r := public.mcp_palco_scrivi_per(A, P1::uuid, null, pg_temp.ver(P1), jsonb_set(pg_temp.stato(P1), '{items,0,y}', '101'), null, null, 'chiave', null, true);
+  assert r ->> 'ok' = 'true' and pg_temp.n(P1) = n + 1, 'con spazio libero scrive: ' || r::text;
 end $t$;
 
 -- 8. IL PUNTO DI SICUREZZA È OBBLIGATORIO: se il trigger non lo scrive, la modifica NON passa
@@ -310,8 +344,8 @@ declare A uuid := '00000000-0000-0000-0000-00000000000a'; P1 text := '30000000-0
 begin
   insert into auth.sessions (id, user_id) values (sess, A);
   perform pg_temp.come(A::text, true, sess::text);
-  l := public.mcp_utente_palco_leggi(P1::uuid, null);
-  assert l ->> 'ok' = 'true' and not (l::text like '%SEGRETO_CONTATTO%'), 'lettura OAuth: ' || left(l::text, 200);
+  assert public.mcp_utente_palco_leggi(P1::uuid, null) ->> 'errore' = 'scrittura_palco_non_permessa', 'lettura cruda OAuth senza `palco` = rifiuto';
+  l := pg_temp.leggi(P1);
   r := public.mcp_utente_palco_scrivi(P1::uuid, null, l #>> '{scena,versione_scena}', jsonb_set(l #> '{scena,stato}', '{items,1,x}', '5'));
   assert r ->> 'errore' = 'scrittura_palco_non_permessa', 'OAuth senza `palco` = rifiuto: ' || r::text;
   assert public.mcp_utente_palco_ripristina(P1::uuid, 1, null, false, null) ->> 'errore' = 'scrittura_palco_non_permessa', 'ripristino OAuth senza `palco`';
@@ -326,6 +360,7 @@ begin
   r := public.mcp_permessi_imposta('altra-app', true, null);   -- la chiamata con due soli argomenti resta valida (una sola firma)
   assert r ->> 'ok' = 'true' and r ->> 'palco' = 'false', 'palco spento di serie per un''app nuova: ' || r::text;
   perform pg_temp.come(A::text, true, sess::text);
+  assert public.mcp_utente_palco_leggi(P1::uuid, null) ->> 'ok' = 'true' and not (public.mcp_utente_palco_leggi(P1::uuid, null)::text like '%SEGRETO_CONTATTO%'), 'lettura OAuth con `palco`';
   r := public.mcp_utente_palco_scrivi(P1::uuid, null, l #>> '{scena,versione_scena}', jsonb_set(l #> '{scena,stato}', '{items,1,x}', '5'), null, '{"scena":"V1","operazioni":["sposta i2"]}');
   assert r ->> 'ok' = 'true', 'OAuth con `palco`: ' || r::text;
   assert (select fonte || '/' || client from public.stageplot_palco_storico where project_id = P1::uuid order by id desc limit 1) = 'mcp/app-finta', 'punto: fonte mcp e client';
@@ -389,8 +424,10 @@ begin
   assert not has_function_privilege('anon', 'public.mcp_palco_scrivi_per(uuid, uuid, text, text, jsonb, jsonb, jsonb, text, text, boolean)', 'execute'), 'anon non chiama la funzione interna';
   assert not has_function_privilege('authenticated', 'public.mcp_palco_scrivi_per(uuid, uuid, text, text, jsonb, jsonb, jsonb, text, text, boolean)', 'execute'), 'authenticated non chiama la funzione interna (p_uid)';
   assert not has_function_privilege('authenticated', 'public.mcp_palco_ripristina_per(uuid, uuid, bigint, text, boolean, text, text, text, boolean)', 'execute'), 'idem il ripristino interno';
-  assert not has_function_privilege('authenticated', 'public.mcp_palco_leggi_per(uuid, uuid, text)', 'execute'), 'idem la lettura interna';
+  assert not has_function_privilege('authenticated', 'public.mcp_palco_leggi_per(uuid, uuid, text, boolean)', 'execute'), 'idem la lettura interna';
   assert not has_function_privilege('authenticated', 'public.palco_quota_scrittura(uuid)', 'execute'), 'la quota non si chiama dall''API';
+  assert not has_function_privilege('authenticated', 'public.palco_spazio_ok(uuid, bigint)', 'execute'), 'il controllo dello spazio non si chiama dall''API';
+  assert pg_get_functiondef('public.palco_storico_pota()'::regprocedure) like '%having count(*) > 3)%', 'la potatura notturna salta gli account già a 3 punti per progetto';
   assert has_function_privilege('anon', 'public.mcp_palco_scrivi(text, uuid, text, text, jsonb, jsonb, jsonb)', 'execute'), 'con la chiave spk_ la porta c''è';
   assert has_function_privilege('authenticated', 'public.mcp_utente_palco_scrivi(uuid, text, text, jsonb, jsonb, jsonb)', 'execute')
      and not has_function_privilege('anon', 'public.mcp_utente_palco_scrivi(uuid, text, text, jsonb, jsonb, jsonb)', 'execute'), 'OAuth: solo authenticated';

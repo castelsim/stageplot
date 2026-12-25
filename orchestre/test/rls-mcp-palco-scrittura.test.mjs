@@ -52,9 +52,8 @@ run("0145: porta chiusa di serie e dopo l'accensione le due vie leggono e scrivo
   const id = await progetto(A.a.uid);
   await acceso(false);
   const l0 = await A.chiave("leggi", { p_id: id });
-  assert.equal(l0.d.ok, true, JSON.stringify(l0.d));
-  assert.equal(l0.d.scrittura_attiva, false);
-  const w0 = await A.chiave("scrivi", { p_id: id, p_versione_scena: l0.d.scena.versione_scena, p_stato: l0.d.scena.stato });
+  assert.equal(l0.d.errore, "scrittura_palco_spenta", "la lettura cruda con la porta chiusa: " + JSON.stringify(l0.d));
+  const w0 = await A.chiave("scrivi", { p_id: id, p_versione_scena: "aaaaaaaaaaaa", p_stato: { items: [] } });
   assert.equal(w0.d.errore, "scrittura_palco_spenta");
   await acceso(true);
   try {
@@ -95,16 +94,18 @@ run("0145: A e B non si vedono, permesso spento = rifiuto, chiave revocata = rif
     assert.equal((await B.token("scrivi", { p_id: idA, p_versione_scena: lA.d.scena.versione_scena, p_stato: st })).d.errore, "non_trovato");
     assert.equal((await B.chiave("ripristina", { p_id: idA, p_punto: 1, p_tutto: true, p_versione: "1" })).d.errore, "non_trovato");
     // senza permesso `palco` (chiave e app): rifiuto, anche sul proprio progetto
-    const lS = await S.chiave("leggi", { p_id: idS });
-    assert.equal(lS.d.ok, true, "leggere si può");
-    assert.equal((await S.chiave("scrivi", { p_id: idS, p_versione_scena: lS.d.scena.versione_scena, p_stato: { ...lS.d.scena.stato, items: [] } })).d.errore, "scrittura_palco_non_permessa");
-    assert.equal((await S.token("scrivi", { p_id: idS, p_versione_scena: lS.d.scena.versione_scena, p_stato: { ...lS.d.scena.stato, items: [] } })).d.errore, "scrittura_palco_non_permessa");
+    assert.equal((await S.chiave("leggi", { p_id: idS })).d.errore, "scrittura_palco_non_permessa", "senza `palco` nemmeno la lettura cruda");
+    assert.equal((await S.token("leggi", { p_id: idS })).d.errore, "scrittura_palco_non_permessa");
+    assert.equal((await S.chiave("scrivi", { p_id: idS, p_versione_scena: "aaaaaaaaaaaa", p_stato: { items: [] } })).d.errore, "scrittura_palco_non_permessa");
+    assert.equal((await S.token("scrivi", { p_id: idS, p_versione_scena: "aaaaaaaaaaaa", p_stato: { items: [] } })).d.errore, "scrittura_palco_non_permessa");
     assert.equal((await dati(idS)).variants[0].state.items.length, 2, "nulla è cambiato");
     // l'app accende il permesso della chiave; il token NON può accenderselo
     const tk = await rpc(env, S.t, "mcp_permessi_imposta", { p_client: S.client, p_palco: true });
     assert.equal(tk.status, 403, "il token non cambia i permessi");
     const acc = await rpc(env, S.a.tok, "mcp_chiave_permessi_imposta", { p_id: S.k.id, p_palco: true });
     assert.equal(acc.d.palco, true, JSON.stringify(acc.d));
+    const lS = await S.chiave("leggi", { p_id: idS });
+    assert.equal(lS.d.ok, true, JSON.stringify(lS.d));
     assert.equal((await S.chiave("scrivi", { p_id: idS, p_versione_scena: lS.d.scena.versione_scena, p_stato: { ...lS.d.scena.stato, items: [{ id: "i1", type: "vlnpost", x: 5, y: 5 }] } })).d.ok, true);
     // chiave revocata
     assert.equal((await rpc(env, S.a.tok, "mcp_chiave_revoca", { p_id: S.k.id })).d.ok, true);
