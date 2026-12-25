@@ -46,7 +46,7 @@ export const HINTS_EDITOR = ["elemento"];
 
 // Cap anti-abuso su un endpoint pubblico non autenticato: oltre il limite il campo
 // viene scartato (il messaggio dell'utente passa comunque). Il rate-limit resta la difesa primaria.
-const MAX_SNAPSHOT_BYTES = 1_048_576; // 1 MB
+const MAX_SNAPSHOT_BYTES = 262_144; // 256 KB (sic_11: le istantanee senza retention riempivano il database)
 const MAX_TECH_BYTES = 32_768; // 32 KB (tech_context = solo metadati/contatori)
 function jsonSize(v: unknown): number {
   try {

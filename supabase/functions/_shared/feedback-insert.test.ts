@@ -62,3 +62,23 @@ Deno.test("se anche il secondo tentativo fallisce, l'errore arriva", async () =>
   const r = await insertFeedbackRow(client, { message: "ciao", project_id: "p1" });
   assertEquals(r, { id: null, error: "giu'", projectDropped: false });
 });
+
+Deno.test("riga troppo grande (tetto 54000): si salva di nuovo SENZA istantanea, il messaggio non si perde", async () => {
+  const { client, righe } = clientFinto([
+    { error: { code: "54000", message: "stageplot: dati troppo grandi per feedback" } },
+    { data: { id: "salvata" } },
+  ]);
+  const r = await insertFeedbackRow(client, { message: "ciao", project_snapshot: { x: 1 }, tech_context: { y: 2 } });
+  assertEquals(r, { id: "salvata", error: null, projectDropped: false });
+  assertEquals(righe.length, 2);
+  assertEquals(righe[1].project_snapshot, null);
+  assertEquals(righe[1].tech_context, {});
+  assertEquals(righe[1].message, "ciao");
+});
+
+Deno.test("riga troppo grande ma senza istantanea né contesto: l'errore resta (niente ritentativi a vuoto)", async () => {
+  const { client, righe } = clientFinto([{ error: { code: "54000", message: "x" } }]);
+  const r = await insertFeedbackRow(client, { message: "ciao" });
+  assertEquals(r.id, null);
+  assertEquals(righe.length, 1);
+});
