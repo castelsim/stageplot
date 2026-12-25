@@ -1544,6 +1544,126 @@ t("planimetria: si ricomprime per PESO, non solo per numero di pixel", () => {
   eq(A.venueNeedsCompression(b64(40), 1476, 1190), false, "una planimetria leggera si lascia stare");
   eq(A.venueNeedsCompression(b64(40), 4000, 2500), true, "restano fuori scala anche i lati enormi");
 });
+
+/* 25/12/2026, «PLANIMETRIE ALLEGGERISCI»: all'apertura di un progetto con planimetria inutilmente pesante l'app PROPONE di alleggerirla
+   (decide l'utente, mai scritture dirette). Criterio misurato sui 36 progetti veri: lato > 4096 px, oppure > 1,5 MB con ricodifica -30 %. */
+t("planimetria: il criterio «inutilmente pesante» (lato > 4096 px, oppure > 1,5 MB e ricodifica -30 %)", () => {
+  const MB = 1024 * 1024, c = A.venueCriterioAlleggerisci;
+  eq(c(3.2 * MB, 1476, 1190, 0.4 * MB), true, "PNG da 3,2 MB che in WebP scende a 0,4: si propone");
+  eq(c(3.2 * MB, 1476, 1190, 2.4 * MB), false, "3,2 → 2,4 MB è -25 %: non basta");
+  eq(c(3.2 * MB, 1476, 1190, 3.2 * MB * 0.7), true, "esattamente -30 %: si propone");
+  eq(c(1.4 * MB, 1476, 1190, 0.2 * MB), false, "sotto 1,5 MB, anche se si risparmia molto: non è pesante");
+  eq(c(0.7 * MB, 6063, 4287, 0.3 * MB), true, "lato 6063 px: pesante anche se pesa poco");
+  eq(c(0.7 * MB, 4096, 3000, 0.3 * MB), false, "4096 px esatti (le piante da PDF): non è oltre il limite");
+  eq(c(0.7 * MB, 6063, 4287, 0.9 * MB), false, "se la ricodifica non risparmia nulla non si propone nemmeno con il lato enorme");
+  eq(c(0.7 * MB, 6063, 4287, 0), false, "ricodifica non riuscita: niente proposta");
+});
+t("planimetria: chi può ricevere la proposta (sola lettura, «Non ora», planimetria leggera)", () => {
+  const b64 = (kb) => "data:image/png;base64," + "Q".repeat(Math.round(kb * 1024 * 4 / 3));
+  const pesante = { _dataUrl: b64(3200), _imgW: 1476, _imgH: 1190 }, firma = A.venueFirma(pesante._dataUrl);
+  eq(A.venueProponiAmmessa(pesante, { soloLettura: false, noOra: [], firma }), true, "progetto proprio e pesante: sì");
+  eq(A.venueProponiAmmessa(pesante, { soloLettura: true, noOra: [], firma }), false, "sola lettura (condiviso, bloccato): nessuna proposta");
+  eq(A.venueProponiAmmessa(pesante, { soloLettura: false, noOra: [firma], firma }), false, "«Non ora» già detto per questa planimetria");
+  eq(A.venueProponiAmmessa(pesante, { soloLettura: false, noOra: ["999-zz"], firma }), true, "«Non ora» detto per un'altra planimetria: questa si propone");
+  eq(A.venueProponiAmmessa({ _dataUrl: b64(300), _imgW: 1476, _imgH: 1190 }, { soloLettura: false, noOra: [], firma }), false, "planimetria leggera: niente");
+  eq(A.venueProponiAmmessa(null, { soloLettura: false }), false, "nessuna planimetria: niente");
+  /* la sola lettura si ricontrolla anche a misura finita e al clic su «Alleggerisci» */
+  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const prova = src.slice(src.indexOf("function venueProponiProva("), src.indexOf("function venueProponiMostra("));
+  ok((prova.match(/venueProponiSoloLettura\(\)/g) || []).length >= 2, "venueProponiProva ricontrolla la sola lettura prima di mostrare");
+  const mostra = src.slice(src.indexOf("function venueProponiMostra("), src.indexOf("/* ===== Blob planimetria orfani"));
+  ok(/venueProponiSoloLettura\(\)\)\s*return;[^]*venueAlleggeriscoApplica/.test(mostra), "il clic su «Alleggerisci» ricontrolla la sola lettura prima di scrivere");
+  ok(/venueProponiPianifica\(\)/.test(src.slice(src.indexOf("function renderVenuePanel("), src.indexOf("function renderVenuePanel(") + 6000)), "la proposta è agganciata a renderVenuePanel (apertura del progetto)");
+});
+t("planimetria: «Non ora» si ricorda per quella planimetria, e solo per quella", () => {
+  const mem = {}; const vecchia = A.localStorage;
+  A.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
+  try {
+    const durl = (c) => "data:image/png;base64," + c.repeat(5000), a = durl("A"), b = durl("B");
+    ok(A.venueFirma(a) !== A.venueFirma(b), "due planimetrie diverse hanno firme diverse");
+    eq(A.venueFirma(a), A.venueFirma(a), "la firma è stabile");
+    eq(A.venueNoOraLeggi(), [], "all'inizio nessun «Non ora»");
+    A.venueNoOraSegna(A.venueFirma(a)); A.venueNoOraSegna(A.venueFirma(a));
+    eq(A.venueNoOraLeggi(), [A.venueFirma(a)], "ricordata una volta sola, senza doppioni");
+    ok(!/data:image|base64/.test(mem[A.VENUE_NOORA_KEY]), "nel dispositivo resta solo la firma, mai l'immagine");
+    mem[A.VENUE_NOORA_KEY] = "{rotto";
+    eq(A.venueNoOraLeggi(), [], "dato illeggibile: si riparte da zero, senza errori");
+    for (let i = 0; i < 80; i++) A.venueNoOraSegna("f" + i);
+    eq(A.venueNoOraLeggi().length, 50, "si tengono le ultime 50");
+  } finally { A.localStorage = vecchia; }
+});
+t("planimetria: la proposta aspetta ogni dialogo/foglio/guida e non compare se si esce dal progetto", () => {
+  const d = A.venueProponiDecidi;
+  eq(d({ aperti: 0, firmaAttuale: "a", firma: "a", tentativo: 0 }), "mostra", "nessun dialogo: si mostra");
+  eq(d({ aperti: 1, firmaAttuale: "a", firma: "a", tentativo: 0 }), "aspetta", "c'è un dialogo (nuovo palco, primo uso, condividi…): aspetta");
+  eq(d({ aperti: 3, firmaAttuale: "a", firma: "a", tentativo: 7 }), "aspetta", "più dialoghi: aspetta ancora");
+  eq(d({ aperti: 0, firmaAttuale: "b", firma: "a", tentativo: 2 }), "annulla", "il progetto è cambiato mentre si aspettava: mai");
+  eq(d({ aperti: 1, firmaAttuale: "", firma: "a", tentativo: 2 }), "annulla", "uscito dal progetto (nessuna planimetria): mai, anche con un dialogo aperto");
+  eq(d({ aperti: 1, firmaAttuale: "a", firma: "a", tentativo: A.VENUE_PROP_TENTATIVI + 1 }), "annulla", "non si aspetta all'infinito");
+  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const prova = src.slice(src.indexOf("function venueProponiProva("), src.indexOf("function venueProponiMostra("));
+  ok((prova.match(/venueProponiDecidi\(/g) || []).length >= 2 && /venueProponiAperti\(\)/.test(prova), "la proposta ricontrolla i dialoghi prima di misurare e prima di mostrare");
+  ok(/if\(d1==="aspetta"\)\{[^}]*venueProponiProva\(/.test(prova) && /if\(d0==="aspetta"\)\{[^}]*venueProponiProva\(/.test(prova), "se un dialogo si apre durante la misura, o prima, la proposta riprova più tardi");
+  ok(/\[role="dialog"\]/.test(src.slice(src.indexOf("function venueProponiAperti("), src.indexOf("var venuePropSessione"))) && /aria-modal/.test(src.slice(src.indexOf("function venueProponiAperti("), src.indexOf("var venuePropSessione"))), "il rilevatore vede i dialoghi per ruolo e aria-modal");
+});
+t("planimetria: proposta SOLO dove si può scrivere (bloccato, versione chiusa, documento altrui, link progetto, conflitto, non caricato)", () => {
+  const f = A.venueSoloLetturaDa;
+  eq(f({}), false, "progetto proprio e libero: si può proporre");
+  for (const k of ["projLocked", "linkProgetto"]) eq(f({ [k]: true }), true, k + " → niente proposta");
+  for (const k of ["verChiusa", "foreign", "localConflict", "docLoadBlocked"]) eq(f({ [k]: true }), true, k + " → niente proposta");
+  for (const c of ["viewmode", "consult-viewer", "consult-editor"]) eq(f({ classi: [c] }), true, "classe " + c + " → niente proposta");
+  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const w = src.slice(src.indexOf("function venueProponiSoloLettura("), src.indexOf("function venueProponiEscVale("));
+  for (const n of ["__projLocked", "__verChiusa", "foreignDoc()", "__linkProgetto", "__localConflict", "__docLoadBlocked", "consult-editor"]) ok(w.includes(n), "il controllo legge " + n);
+});
+t("planimetria: la scheda di proposta non sta sopra le finestre né sopra «nuova versione», e a 390 px lascia libero il bottone in basso a destra", () => {
+  const css = readFileSync(join(root, "src/styles.css"), "utf8");
+  ok(/body\.modal-aperta #venuePropCard[^{]*\{\s*display:none/.test(css), "sotto una .modal la scheda sparisce");
+  ok(/body\.cloud-aperto #venuePropCard/.test(css), "anche sotto «I tuoi progetti»");
+  ok(/body:has\(#updToast\) #venuePropCard\s*\{\s*display:none/.test(css), "con #updToast la scheda aspetta");
+  ok(/max-width:calc\(100vw - 12px - 64px\)/.test(css), "a telefono restano 64 px liberi a destra");
+});
+t("planimetria: Esc e focus della proposta non rubano il gesto ad altri", () => {
+  eq(A.venueProponiEscVale(0, false, true), true, "la scheda è sola: Esc = «Non ora»");
+  eq(A.venueProponiEscVale(1, false, true), false, "c'è un altro dialogo: l'Esc è suo, nessun «Non ora» per sempre");
+  eq(A.venueProponiEscVale(0, true, true), false, "body.modal-aperta: idem");
+  eq(A.venueProponiEscVale(0, false, false), false, "scheda non più presente: niente");
+  const body = {}; eq(A.venueProponiDaiFocus(body, body), true, "nessuno sta scrivendo: focus al tasto");
+  eq(A.venueProponiDaiFocus(null, body), true, "nessun elemento attivo: focus al tasto");
+  eq(A.venueProponiDaiFocus({ tagName: "INPUT" }, body), false, "chi sta scrivendo in un campo non perde il focus (Spazio/Invio non alleggeriscono)");
+  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const m = src.slice(src.indexOf("function venueProponiMostra("), src.indexOf("/* ===== Blob planimetria orfani"));
+  ok(/venueProponiEscVale\(/.test(m) && /venueProponiDaiFocus\(/.test(m), "la scheda usa le due regole");
+});
+t("planimetria: il toast dice «alleggerita» solo se il salvataggio è riuscito; testo «in questa scena»", () => {
+  const MB = 1024 * 1024;
+  const okE = A.venueAlleggeriscoEsito(true, 3.2 * MB, 0.4 * MB), ko = A.venueAlleggeriscoEsito(false, 3.2 * MB, 0.4 * MB);
+  eq(okE.errore, false, "salvato: toast normale"); ok(/alleggerita: 3,2 MB → /.test(okE.testo), "dice «alleggerita» con i pesi");
+  eq(ko.errore, true, "non salvato: errore"); ok(/non è riuscito/.test(ko.testo), "dice che il salvataggio non è riuscito");
+  for (const l of ["it", "en"]) ok(/in (questa scena|this scene)/.test(JSON.parse(readFileSync(join(root, "i18n/" + l + ".json"), "utf8"))["venueProp.dettaglio"]), l + ": «in questa scena»");
+});
+t("planimetria: lato > 4096 → la proposta ricodifica a 4096 px (mai 2000 né l'emergenza); fino a 4096 resta 3000", () => {
+  eq(A.venueLimitiProposta(6063, 4287).maxSide, 4096, "6063 px → 4096");
+  eq(A.venueLimitiProposta(4097, 100).maxSide, 4096, "4097 px → 4096");
+  eq(A.venueLimitiProposta(3500, 2000).maxSide, 3000, "3500 px → 3000 come l'import");
+  eq(A.venueLimitiProposta(1476, 1190).maxSide, 3000, "foto piccola → 3000 (nessun ingrandimento)");
+  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const b = src.slice(src.indexOf("function venueAlleggeriscoProposta("), src.indexOf("function venueAlleggeriscoCalcola("));
+  ok(!/venueRecompressTetto\(|venueRipiegoTetto\(|venueRecompress\(/.test(b), "la proposta non usa i ripieghi a 2000 px / 1280 px");
+  ok(/venueAlleggeriscoProposta\(/.test(src.slice(src.indexOf("function venueAlleggeriscoCalcola("), src.indexOf("function venueAlleggeriscoApplica("))), "il calcolo «alta» passa da lì");
+  const j = src.slice(src.indexOf("function venueJpegSenzaAlpha("), src.indexOf("function venueAlleggeriscoCalcola("));
+  ok(/venueHasAlpha\(cg,cw,ch\)\) return null/.test(j) && /toDataURL\("image\/jpeg",0\.92\)/.test(j), "senza WebP (Safari): JPEG .92 e solo se non c'è trasparenza");
+  ok(/if\(!g\) g=venueJpegSenzaAlpha\(/.test(b), "il JPEG è un ripiego di WebP, non la prima scelta");
+});
+t("planimetria: alleggerire non cambia la scala sul palco (solo pixel e _imgW/_imgH)", () => {
+  const v = { name: "pianta", _dataUrl: "data:image/png;base64,AAAA", _imgW: 6063, _imgH: 4287, w: 2000, h: 1414, x: 120, y: -40, rot: 90, opacity: 40,
+    calibration: { a: { x: 1, y: 2 }, b: { x: 300, y: 4 }, cm: 800 } };
+  const prima = JSON.parse(JSON.stringify(v)); delete prima._dataUrl; delete prima._imgW; delete prima._imgH;
+  A.venueApplicaAlleggerita(v, "data:image/webp;base64,BBBB", { w: 3000, h: 2121 });
+  eq([v._dataUrl, v._imgW, v._imgH], ["data:image/webp;base64,BBBB", 3000, 2121], "i pixel nuovi sono scritti");
+  const dopo = JSON.parse(JSON.stringify(v)); delete dopo._dataUrl; delete dopo._imgW; delete dopo._imgH;
+  eq(dopo, prima, "w, h, x, y, rotazione, opacità e calibrazione (in centimetri) restano identici");
+});
 t("planimetria: fra i candidati vince il più piccolo, e mai uno peggiore dell'originale", () => {
   const orig = { durl: "data:image/png;base64," + "Q".repeat(4000), w: 1476, h: 1190 };
   const origBytes = A.venueDataUrlBytes(orig.durl);
