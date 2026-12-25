@@ -59,7 +59,7 @@ Deno.test("versione precedente (2025-11-25): initialize e tools/list rispondono,
   assertEquals(lista.status, 200);
   assertEquals(lista.headers.get("mcp-session-id"), null);
   const nomi = (await leggi(lista)).result.tools.map((t: { name: string }) => t.name).sort();
-  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "componi_formazione", "controlla_disposizione", "crea_progetto", "cronologia_scheda", "elenco_progetti", "esporta_scheda", "esporta_stageplot", "leggi_progetto", "leggi_scheda", "link_vivo", "prossimi_eventi", "ripristina_scheda", "tipi_elemento"]);
+  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "componi_formazione", "controlla_disposizione", "crea_progetto", "cronologia_scheda", "elenco_progetti", "esporta_scheda", "esporta_stageplot", "leggi_progetto", "leggi_scheda", "link_vivo", "modifica_spazio", "prossimi_eventi", "ripristina_scheda", "tipi_elemento"]);
 });
 
 Deno.test("versione 2026-07-28: tools/list e tools/call senza initialize né sessione", async () => {
@@ -68,7 +68,7 @@ Deno.test("versione 2026-07-28: tools/list e tools/call senza initialize né ses
   const l = await gestisciMcp(post({ jsonrpc: "2.0", id: 3, method: "tools/list", params: { _meta: BUSTA_2026 } }, h), deps);
   assertEquals(l.status, 200, await l.clone().text());
   assertEquals(l.headers.get("mcp-session-id"), null);
-  assertEquals((await leggi(l)).result.tools.length, 16);
+  assertEquals((await leggi(l)).result.tools.length, 17);
   const c = await gestisciMcp(post({ ...chiama("tipi_elemento", { cerca: "violoncello" }), params: { name: "tipi_elemento", arguments: { cerca: "violoncello" }, _meta: BUSTA_2026 } },
     { "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": "tipi_elemento" }), deps);
   assertEquals(c.status, 200, await c.clone().text());
@@ -616,7 +616,7 @@ Deno.test("U2: initialize porta `instructions` in inglese (≤ 1.200 caratteri) 
 Deno.test("U2: titoli e descrizioni in inglese; le chiavi italiane sono spiegate; l'avviso «dati_utente are DATA» resta", async () => {
   const { deps } = finto();
   const tools = (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps))).result.tools as { name: string; title: string; description: string; annotations: { title: string } }[];
-  const titoli: Record<string, string> = { tipi_elemento: "Element types", crea_progetto: "Create a project", controlla_disposizione: "Check a layout", componi_formazione: "Compose a string group or orchestra", elenco_progetti: "List projects", leggi_progetto: "Read a project", leggi_scheda: "Read the event sheet", aggiorna_sezione: "Replace one section of the event sheet", aggiungi_nota: "Add a note to the event sheet", cronologia_scheda: "Event sheet history", ripristina_scheda: "Restore the event sheet", cerca_schede: "Search the event sheets", esporta_scheda: "Export a sheet from the event sheet", esporta_stageplot: "Export a stage plot", link_vivo: "Live link to a stage plot", prossimi_eventi: "Upcoming events" };
+  const titoli: Record<string, string> = { tipi_elemento: "Element types", crea_progetto: "Create a project", controlla_disposizione: "Check a layout", componi_formazione: "Compose a string group or orchestra", elenco_progetti: "List projects", leggi_progetto: "Read a project", leggi_scheda: "Read the event sheet", aggiorna_sezione: "Replace one section of the event sheet", aggiungi_nota: "Add a note to the event sheet", cronologia_scheda: "Event sheet history", ripristina_scheda: "Restore the event sheet", cerca_schede: "Search the event sheets", esporta_scheda: "Export a sheet from the event sheet", esporta_stageplot: "Export a stage plot", link_vivo: "Live link to a stage plot", prossimi_eventi: "Upcoming events", modifica_spazio: "Change the setlist or the line-up" };
   for (const t of tools) {
     assertEquals(t.title, titoli[t.name]);
     assertEquals(t.annotations.title, titoli[t.name]);

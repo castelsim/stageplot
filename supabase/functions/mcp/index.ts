@@ -15,7 +15,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2.108.2";
 import { type EsitoElenco, type EsitoEventi, type EsitoLeggi, type EsitoLinkVivo, type EsitoRender, type EsitoRpc, type EsitoScheda, gestisciMcp } from "../_shared/mcp-server.ts";
 import { argomentiElenco, type ChiaveJwk, type ClienteRpc, creaProgettoUtente, elencoUtente, fornitoreJwks, leggiClientAmmessi, leggiUtente, linkVivoUtente,
-  schedaAggiornaUtente, schedaCercaUtente, schedaCronologiaUtente, schedaLeggiUtente, schedaNotaUtente, schedaRipristinaUtente, prossimiEventiUtente, sessioneViva, utenteAbilitato, verificaTokenUtente } from "../_shared/mcp-oauth.ts";
+  schedaAggiornaUtente, schedaCercaUtente, spazioLeggiUtente, spazioModificaUtente, schedaCronologiaUtente, schedaLeggiUtente, schedaNotaUtente, schedaRipristinaUtente, prossimiEventiUtente, sessioneViva, utenteAbilitato, verificaTokenUtente } from "../_shared/mcp-oauth.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -54,7 +54,7 @@ Deno.serve((req) =>
       // scheda evento (0116): sei RPC `mcp_utente_scheda_*`, la prima volta come l'utente (mai la service role)
       scheda: async (token, fn, a) => {
         const c = comeUtente(token);
-        const f = { leggi: schedaLeggiUtente, aggiorna: schedaAggiornaUtente, nota: schedaNotaUtente, cronologia: schedaCronologiaUtente, ripristina: schedaRipristinaUtente, cerca: schedaCercaUtente }[fn];
+        const f = { leggi: schedaLeggiUtente, aggiorna: schedaAggiornaUtente, nota: schedaNotaUtente, cronologia: schedaCronologiaUtente, ripristina: schedaRipristinaUtente, cerca: schedaCercaUtente, spazio_leggi: spazioLeggiUtente, spazio_modifica: spazioModificaUtente }[fn];
         return await f(c, a) as EsitoScheda;
       },
       // Q3 (0121): prossimi eventi, come l'utente (mai la service role); la finestra di date la calcola il server
@@ -84,7 +84,8 @@ Deno.serve((req) =>
     },
     // scheda evento (0116): le sei RPC con la chiave `spk_…` (`mcp_scheda_*`), dal client con la sola chiave pubblica
     scheda: async (chiave, fn, a) => {
-      const { data, error } = await db.rpc("mcp_scheda_" + fn, { p_chiave: chiave, ...a });
+      // N8-2 (0125): gli spazi dedicati hanno le loro porte `mcp_spazio_*`; la scheda `mcp_scheda_*`
+      const { data, error } = await db.rpc(fn === "spazio_leggi" || fn === "spazio_modifica" ? "mcp_" + fn : "mcp_scheda_" + fn, { p_chiave: chiave, ...a });
       if (error) throw new Error("rpc");
       return data as EsitoScheda;
     },
