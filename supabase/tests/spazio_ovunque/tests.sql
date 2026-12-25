@@ -86,7 +86,7 @@ begin
   --     ma un progetto che da solo sfora resta rifiutato
   r := pg_temp.rifiuta(format($q$update public.stageplot_projects set thumbnail = repeat('t', 1500) where id = %L$q$, q));
   assert r = 'RIFIUTATO', '2j progetto oltre il tetto: ' || r;
-  create or replace function public.stageplot_spazio_tetto() returns bigint language sql immutable set search_path = '' as $f$ select (300::bigint * 1024 * 1024) $f$;
+  create or replace function public.stageplot_spazio_tetto() returns bigint language sql immutable set search_path = '' as $f$ select (30::bigint * 1024 * 1024) $f$;   -- di nuovo il tetto vero (0147)
 
   -- 13. Cestino: 500 vivi + 1 nel Cestino, il ripristino sarebbe il 501° → rifiutato (oggi: passava)
   insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a4', 'a4@example.invalid');
