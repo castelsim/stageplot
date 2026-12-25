@@ -37431,7 +37431,7 @@ function buildVoiceOrganicoOut(counts, opts){
      nomi «Coro L/C/R» si scrivevano addosso a quelli dei coristi. Lo spazio fino al podio c'è. */
   /* rot 0 e non 180: con l'asta ruotata l'etichetta usciva CAPOVOLTA («ꞁ oɹoƆ»). Lo stesso commento
      sta in buildCoroOut dal giorno in cui fu scritto — questo generatore non l'aveva recepito. */
-  if(opts.mics) [-260,0,260].forEach(function(x,i){ out.push({type:"giraffa", x:x, y:frontY+105, rot:0, label:"Coro "+["L","C","R"][i]}); });
+  if(opts.mics) [-260,0,260].forEach(function(x,i){ out.push({type:"giraffa", x:x, y:frontY+125, rot:0, label:"Coro "+["L","C","R"][i]}); });
   /* il podio va oltre le aste d'insieme: a frontY+150 finiva SOPRA quella centrale (45 cm fra due
      ingombri che ne vogliono 81 — misurato). Il direttore sta davanti al coro e ai suoi microfoni. */
   if(opts.director) out.push({type:"podio", x:0, y:frontY+(opts.mics?230:150), label:"Direttore"});
