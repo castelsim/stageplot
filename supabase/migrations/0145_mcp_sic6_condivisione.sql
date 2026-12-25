@@ -12,7 +12,7 @@
 --     portano il campo nuovo (parametro in coda, facoltativo: i chiamanti vecchi funzionano uguale).
 --
 -- RITORNO INDIETRO (in ordine):
---   a. rimettere dalla 0116 `mcp_permesso`, `mcp_permessi_imposta`, `mcp_permessi_mie`, `mcp_chiave_permessi_imposta`, `mcp_chiave_crea`, `mcp_chiavi_mie`,
+--   a. rimettere dalla 0116 `mcp_permesso`, `mcp_permessi_imposta`, `mcp_permessi_mie`, `mcp_chiave_permessi_imposta`, `mcp_chiave_crea` (0116), `mcp_chiavi_mie` (0126),
 --      `mcp_scheda_leggi`, `mcp_utente_scheda_leggi`; dalla 0121 `mcp_prossimi_eventi`, `mcp_utente_prossimi_eventi`; dalla 0115 `mcp_link_vivo`, `mcp_utente_link_vivo`
 --      (prima `drop function` delle firme nuove a 4 parametri di permessi_imposta, chiave_permessi_imposta, chiave_crea);
 --   b. alter table public.mcp_chiavi drop column condivisione; alter table public.mcp_permessi drop column condivisione;
@@ -39,6 +39,7 @@ begin
   return coalesce(v, false);
 end $$;
 
+-- (da 0116, tranne `mcp_chiavi_mie` che parte dalla 0126)
 -- ═══ 2. le funzioni dell'app: il campo nuovo è un parametro in coda (le firme cambiano: la vecchia si toglie)
 drop function if exists public.mcp_permessi_imposta(text, boolean, boolean);
 create or replace function public.mcp_permessi_imposta(p_client text, p_scrittura boolean default null, p_aggiunte boolean default null, p_condivisione boolean default null)
@@ -102,7 +103,7 @@ end $$;
 
 create or replace function public.mcp_chiavi_mie()
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v_uid uuid := auth.uid();
+declare v_uid uuid := public.mcp_uid_app();   -- come la 0126: il token OAuth è respinto qui dentro (403)
 begin
   if v_uid is null or not exists (select 1 from public.mcp_abilitati a where a.user_id = v_uid) then return jsonb_build_object('abilitato', false, 'chiavi', '[]'::jsonb); end if;
   return jsonb_build_object('abilitato', true, 'chiavi', coalesce((

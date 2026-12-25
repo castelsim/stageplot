@@ -83,6 +83,11 @@ begin
   -- un'altra app dello stesso account non eredita
   perform set_config('request.jwt.claims', '{"client_id":"app-b","sub":"00000000-0000-0000-0000-0000000000a1"}', false);
   perform pg_temp.chk(public.mcp_utente_link_vivo(P, 'crea') ->> 'errore' = E, 'app-b non eredita da app-a');
+  begin
+    perform public.mcp_chiavi_mie();
+    raise exception 'PROVA FALLITA: il token OAuth ha letto l''elenco delle chiavi';
+  exception when sqlstate 'PT403' then null;
+  end;
   -- un token OAuth non può accendere nulla (sessione normale richiesta)
   begin
     perform public.mcp_permessi_imposta('app-b', null, null, true);

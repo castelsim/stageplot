@@ -67,7 +67,7 @@ run("0101: la chiave si mostra una volta; nel database c'è solo l'impronta; l'e
   const m = await rpc(env, a.tok, "mcp_chiavi_mie", {});
   assert.equal(m.d.abilitato, true);
   assert.equal(m.d.chiavi.length, 1);
-  assert.deepEqual(Object.keys(m.d.chiavi[0]).sort(), ["aggiunte", "creata_il", "id", "nome", "prefisso", "revocata_il", "scrittura", "usata_il"]);
+  assert.deepEqual(Object.keys(m.d.chiavi[0]).sort(), ["aggiunte", "condivisione", "creata_il", "id", "nome", "prefisso", "revocata_il", "scrittura", "usata_il"]);
   assert.ok(!JSON.stringify(m.d).includes(k.chiave) && !JSON.stringify(m.d).includes(rigaOgg.impronta), "né la chiave né l'impronta nell'elenco");
 });
 

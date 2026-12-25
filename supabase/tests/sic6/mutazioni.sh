@@ -56,6 +56,7 @@ muta app_imposta_azzera_se_non_nominato "condivisione = coalesce(p_condivisione,
 muta chiave_crea_ignora_il_flag "coalesce(p_aggiunte, true), coalesce(p_condivisione, false)) returning id" "coalesce(p_aggiunte, true), false) returning id"
 muta permessi_mie_senza_campo "'aggiunte', m.aggiunte, 'condivisione', m.condivisione," "'aggiunte', m.aggiunte,"
 muta chiavi_mie_senza_campo "'aggiunte', c.aggiunte, 'condivisione', c.condivisione)" "'aggiunte', c.aggiunte)"
+muta chiavi_mie_senza_rifiuto_token_oauth "declare v_uid uuid := public.mcp_uid_app();   -- come la 0126: il token OAuth è respinto qui dentro (403)" "declare v_uid uuid := auth.uid();"
 muta firma_vecchia_resta "drop function if exists public.mcp_chiave_crea(text, boolean, boolean);" "select 1;"
 muta grant_a_anon "grant execute on function public.mcp_chiave_crea(text, boolean, boolean, boolean) to authenticated, service_role;" "grant execute on function public.mcp_chiave_crea(text, boolean, boolean, boolean) to anon, authenticated, service_role;"
 exit $RESULT
