@@ -33,6 +33,11 @@ const stylesCss = readFileSync(join(root, "src/styles.css"), "utf8");   /* il CS
 function verdiRisolti(css) {
   return css.replace(/var\((--(?:accent-fill|accent-deep|dept-audio[\w-]*))(?:,[^)]*)?\)/g, (v, nome) => (new RegExp(nome + ":(#[0-9a-f]{6})", "i").exec(stylesCss) || [])[1] || v);
 }
+/* TAVOLA L2: nelle regole del tema scuro i colori passano dai token; per misurarli si rimettono i valori di body.dark. */
+function scuroRisolto(css) {
+  const i = stylesCss.indexOf("body.dark{"), dark = stylesCss.slice(i, stylesCss.indexOf("}", i));
+  return verdiRisolti(css).replace(/var\(--(text-2|text-on-accent)\)/g, (v, n) => n === "text-on-accent" ? "#fff" : (/--text-2:(#[0-9a-f]{6})/i.exec(dark) || [])[1] || v);
+}
 
 /* Un percorso e' PUBBLICATO se nessun pezzo del suo cammino e' una cartella di lavoro. Il criterio e'
    "segmento che inizia con un punto", non una lista di nomi: le cartelle di servizio nascono in
@@ -17775,10 +17780,10 @@ t("contrasti misurati sui valori del CSS: tema scuro e pulsante del benvenuto", 
   ok(contrasto(t3, "#20292e") >= 4.5 && contrasto(t3, "#1b2327") >= 4.5, "--text-3 scuro sotto 4,5:1 su pannello/superficie: " + t3);
   const fr = /--focus-ring:rgba\(20,184,166,\.(\d+)\)/.exec(dark);
   ok(fr && +("0." + fr[1]) >= 0.8, "l'anello di focus scuro è troppo trasparente (era .32 = 1,8:1)");
-  const prim = /body\.dark \.btn\.primary\{background:(#[0-9a-f]{6});color:#fff\}/i.exec(verdiRisolti(stylesCss));
+  const prim = /body\.dark \.btn\.primary\{background:(#[0-9a-f]{6});color:#fff\}/i.exec(scuroRisolto(stylesCss));
   ok(prim && contrasto(prim[1], "#ffffff") >= 4.5, "pulsante primario scuro: testo bianco sotto 4,5:1");
   ok(/\.wl-cta\{[^}]*background:var\(--accent-strong\)/.test(stylesCss), "«Progetta il tuo palco» su --accent (3,74:1) invece di --accent-strong");
-  ok(/body\.dark input::placeholder,body\.dark textarea::placeholder\{color:#96a5a1\}/.test(stylesCss), "segnaposto scuri col grigio del browser (3,81:1)");
+  ok(/body\.dark input::placeholder,body\.dark textarea::placeholder\{color:#96a5a1\}/.test(scuroRisolto(stylesCss)), "segnaposto scuri col grigio del browser (3,81:1)");
   ok(/#props input\[type=range\]:focus-visible\{[^}]*box-shadow:0 0 0 3px var\(--focus-ring\)/.test(stylesCss), "i cursori del pannello non mostrano il focus");
 });
 t("l'audit dice la gravità a parole, e non dice «pronto» a un palco vuoto", () => {
@@ -28997,7 +29002,7 @@ t("«fonico» non definisce più Simone nelle pagine pubbliche", () => {
 
 t("«Crea il palco» si legge anche in tema scuro", () => {
   /* revisione 28/09: in scuro --accent-strong diventa chiaro e il bottone era bianco su #5eead4 = 1,48:1 */
-  ok(/body\.dark \.wl-cta\{background:#0b7a70;color:#fff\}/.test(verdiRisolti(stylesCss)), "in scuro il bottone ha lo sfondo scuro");
+  ok(/body\.dark \.wl-cta\{background:#0b7a70;color:#fff\}/.test(scuroRisolto(stylesCss)), "in scuro il bottone ha lo sfondo scuro");
 });
 
 /* un finto jsPDF che registra i testi: basta per le funzioni che scrivono intestazioni e piè di pagina */
@@ -37345,6 +37350,52 @@ t("SR-07: il ripiego scritto dal salvataggio non diventa il titolo del progetto"
   eq(A.titoloDaColonna("Senza titolo", { titolo: "Vecchio" }), "Senza titolo", "rinominato proprio «Senza titolo»");
   eq(A.titoloDaColonna(null, { titolo: "Vecchio" }), null, "senza colonna");
   eq(A.titoloDaColonna("a".repeat(200), { titolo: "" }).length, 120, "tetto di 120 caratteri");
+});
+/* ---- LOTTO 4 (25/12/2026): controlli e zone — SR-08, SR-09, SR-10 ---- */
+t("SR-08: il direttore di spalle si segnala anche quando un musicista è girato (due avvisi, due chiavi)", () => {
+  const chiavi = () => A.auditEngine().findings.filter((x) => /^orientamento/.test(x.rule));
+  const archi = [{ type: "vlnpost", x: 400, y: 300, label: "V1" }, { type: "vlnpost", x: 500, y: 300, label: "V2" }, { type: "vlnpost", x: 600, y: 300, label: "V3" }];
+  const dir = { type: "direttore", x: 500, y: 500, rot: 180 };
+  palcoOr([...archi, dir]);
+  eq(chiavi().map((x) => x.rule), ["orientamento-direttore"], "solo il direttore");
+  palcoOr([...archi, dir, { type: "tastiera", x: 200, y: 300, rot: 0, label: "Tasti" }]);
+  eq(chiavi().map((x) => x.rule), ["orientamento", "orientamento-direttore"], "musicisti e direttore: due avvisi");
+  ok(/direttore dà le spalle/.test(chiavi()[1].msg), "il secondo è del direttore");
+  const M = A.cosaManca();
+  eq(A.cosaMancaFrase(M), (M.gialli + 2) + " cose da guardare", "la pillola conta le due domande");
+  chiavi()[1].act2.run();   /* «È giusto così» chiude solo quello del direttore */
+  eq(chiavi().map((x) => x.rule), ["orientamento"], "resta quello dei musicisti");
+});
+t("SR-08: in auditEngine due add(...) non usano mai la stessa chiave", () => {
+  const sorg = String(A.auditEngine), chiavi = [];
+  for (const m of sorg.matchAll(/(^|[^.\w$])add\(/g)) {
+    let i = m.index + m[0].length, prof = 0, inizio = i; const args = [];
+    for (; i < sorg.length; i++) {
+      const c = sorg[i];
+      if (c === '"' || c === "'") { for (i++; sorg[i] !== c; i++) if (sorg[i] === "\\") i++; continue; }
+      if (c === "/" && sorg[i + 1] === "*") { i = sorg.indexOf("*/", i) + 1; continue; }
+      if (c === "(" || c === "[" || c === "{") prof++;
+      else if (c === ")" || c === "]" || c === "}") { if (!prof) break; prof--; }
+      else if (c === "," && !prof) { args.push(sorg.slice(inizio, i)); inizio = i + 1; }
+    }
+    args.push(sorg.slice(inizio, i));
+    const chiave = /^\s*"([^"]*)"\s*$/.exec(args[5] || "");
+    if (chiave) chiavi.push(chiave[1]);
+  }
+  ok(chiavi.length > 20, "lettura delle chiavi: " + chiavi.length);
+  eq(chiavi.filter((k, i) => chiavi.indexOf(k) !== i), [], "chiavi ripetute");
+});
+t("SR-10: le zone microfoniche di un JSON generato dall'IA nascono con colori diversi, e uno scelto resta", () => {
+  const zona = (i, extra) => ({ id: "z" + i, type: "miczone", x: 200 * i, y: 200, ...extra });
+  const tre = A.sanitizeItems([zona(1), zona(2), zona(3)]);
+  eq(new Set(tre.map((z) => z.zcol)).size, 3, "tre zone, tre colori: " + tre.map((z) => z.zcol));
+  ok(tre.every((z) => /^#[0-9a-f]{6}$/i.test(z.zcol)), "colori validi");
+  const scelto = tre[0].zcol;
+  const con = A.sanitizeItems([zona(1), zona(2, { zcol: scelto }), zona(3, { zcol: "red\"><script>" })]);
+  eq(con[1].zcol, scelto, "il colore già scelto è rispettato");
+  eq(new Set(con.map((z) => z.zcol)).size, 3, "gli altri prendono colori liberi");
+  ok(con.every((z) => /^#[0-9a-f]{6}$/i.test(z.zcol)), "un valore non valido non entra");
+  eq(A.sanitizeItems([{ id: "w", type: "wedge", x: 0, y: 0 }])[0].zcol, undefined, "solo le zone");
 });
 
 /* ---- STATO DEL DOCUMENTO: «Provvisorio» / «Definitivo» (15/11/2026, S22 parte 1) ---- */
@@ -52257,11 +52308,11 @@ t("UI-3 · orientDaRivedere dà anche direttore e microfoni (prima 0 su ogni pro
   its = base(); dir = its[0]; gir = its[4];
   /* il pannello: avviso suo, con «Giralo» e «È giusto così»; i musicisti non cambiano */
   dir.rot = 180; gir.rot = 0;
-  const f = A.auditEngine().findings.filter(x => x.rule === "orientamento");
+  const f = A.auditEngine().findings.filter(x => x.rule === "orientamento-direttore");
   eq(f.length, 1, "un solo avviso (i musicisti sono a posto): quello di direttore e microfono");
   ok(/2 elementi sono rivolti dalla parte sbagliata \(il direttore e 1 microfono\): è giusto\?/.test(f[0].msg), "frase: " + f[0].msg);
   f[0].act.run(); eq([dir.rot, gir.rot], [0, 180], "«Giralli»: direttore a 0, giraffa a 180");
-  dir.rot = 180; A.auditEngine().findings.find(x => x.rule === "orientamento").act2.run(); eq(dir.orOk, 180, "«È giusto così» ricordato");
+  dir.rot = 180; A.auditEngine().findings.find(x => x.rule === "orientamento-direttore").act2.run(); eq(dir.orOk, 180, "«È giusto così» ricordato");
   ok(!A.orientAnalisi(dir), "e non si riapre finché non lo giri");
   /* fuori dal palco o senza nessuno da guardare: niente */
   palcoOr([{ type: "direttore", x: 500, y: 500, rot: 180 }]); ok(!A.orientAnalisi(A.state.items[0]), "direttore solo: niente da guardare");
@@ -55376,6 +55427,42 @@ t("UI 25/12: nei dialoghi il Tab salta i comandi chiusi in un riquadro (Esporta 
 t("UI 25/12: il bottone della planimetria va a capo invece di tagliarsi", () => {
   ok(/#venueBtnImport\{white-space:normal/.test(stylesCss), "manca la regola");
 });
+t("UI 25/12: il segnaposto della ricerca segue la larghezza della finestra", () => {
+  const js = readFileSync(join(root, "app.js"), "utf8");
+  ok(/window\.addEventListener\("resize", ?catCercaAggiorna\)/.test(js), "manca l'ascolto del ridimensionamento");
+  ok(/function catCercaAggiorna\(\)\{[^}]*catCercaTesto\(isMobile\(\)\)/.test(js), "non ricalcola il testo");
+});
+t("UI 25/12: i banner di versione e di cambio palco usano la larghezza che c'è (sul telefono i bottoni uscivano)", () => {
+  ["verBanner", "cambioBanner"].forEach((id) => ok(new RegExp("#" + id + "\\{[^}]*width:max-content;max-width:min\\(94%,760px\\)").test(stylesCss), id + " senza width:max-content"));
+  ok(/max-width:600px\)\{ #verBanner\{top:62px;/.test(stylesCss), "sul telefono il banner sta sotto il chip «Vista girata»");
+});
+t("UI 25/12: fra pedane accostate la misura va sul lato libero, anche con una scala appoggiata", () => {
+  const P = (id, y, extra) => Object.assign({ id, type: "pedana", x: 600, y, w: 400, d: 100, h: 40, rot: 0 }, extra);
+  const prima = A.state.items;
+  A.state.items = [P("a", 200), P("b", 300), P("c", 400)];
+  const lato = A.riserDimSide(A.state.items[1]);
+  ok(lato === "left" || lato === "right", "la fila di mezzo scrive di fianco, non sotto la fila accanto: " + lato);
+  A.state.items.push({ id: "s", type: "scala", x: 830, y: 300, w: 60, d: 90, rot: 0 });
+  eq(A.riserDimSide(A.state.items[1]), "left", "a destra c'è la scala");
+  eq(A.riserDimSide(P("z", 300, { id: "b", dimSide: "top" })), "top", "il lato scelto a mano resta");
+  A.state.items = [P("a", 100), P("b", 200)];
+  const davanti = A.riserDimSide(A.state.items[1]);
+  ok(davanti === "left" || davanti === "right", "anche la fila davanti scrive di fianco, sotto ci sono i nomi di chi suona lì: " + davanti);
+  A.state.items = prima;
+});
+t("UI 25/12: un nome automatico non sta a cavallo della linea fra due pedane; quello spostato a mano non si tocca", () => {
+  const P = (id, y) => ({ id, type: "pedana", x: 600, y, w: 400, d: 100, h: 40, rot: 0 }), prima = A.state.items;
+  A.state.items = [P("a", 200), P("b", 300)];
+  const fondo = { id: "m", type: "flauto", x: 600, y: 200, rot: 0 };
+  const dy = A.nomeScostoDaPedane(fondo, -50, 50, 14, true);
+  ok(dy < 0, "nella fila di fondo il nome esce sopra la pedana: " + dy);
+  ok(200 - 50 + dy + 0.2 * 14 < 150, "le lettere stanno fuori, sopra la linea");
+  eq(A.nomeScostoDaPedane({ id: "n", type: "flauto", x: 600, y: 300, rot: 0 }, -50, 50, 14, true), 0, "fra due file resta dov'è: non si copre il musicista");
+  eq(A.nomeScostoDaPedane(fondo, 0, 50, 14, true), 0, "in mezzo alla pedana non si muove");
+  const js = readFileSync(join(root, "app.js"), "utf8");
+  ok(/!lblOffOf\([a-z]\) ?&& ?[a-z]\.lblAbove ?== ?null|!lblOffOf\(it\) && it\.lblAbove==null/.test(js), "chi ha scelto distanza o sopra/sotto resta dov'è");
+  A.state.items = prima;
+});
 if (SHARD) console.log("\nshard " + SHARD.k + "/" + SHARD.n + ": " + (pass + fail) + " test eseguiti (di cui " + __pesantiEseguiti + " pesanti su " + Object.keys(PESANTI).length + " elencati), " + __verifiche + " verifiche");
 /* POGGIAPUNTALE (25/12/2026): accessorio di violoncello e contrabbasso, spento di serie, chiesto da un conservatorio */
 const PUNT_TIPI = { violoncello: 1, cellix2: 2, contrabbasso: 1, cbx2: 2 };
@@ -55799,6 +55886,44 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
   });
 
 }
+
+/* TAVOLA L2 (25/12/2026): la veste nuova cambierà solo i token. Un raggio o un grigio del tema scuro scritto a mano
+   resterebbe indietro da solo: qui si ferma. Fuori dai token restano il disegno (fill/stroke), i colori con un significato
+   (reparti, stati, riquadri tinti) e la pagina della scheda PDF aperta a parte, che non ha il nostro :root. */
+t("Tavola L2 · niente raggi scritti a mano nel foglio di stile, nel template e nei moduli", () => {
+  const css = stylesCss.replace(/\/\*[\s\S]*?\*\//g, "");
+  const template = readFileSync(join(root, "index.template.html"), "utf8");
+  const senzaVar = (v) => v.replace(/var\([^()]*\)/g, "");
+  const aMano = [...css.matchAll(/[\w-]*radius\s*:\s*([^;}]+)/g)].map((m) => m[1].trim())
+    .filter((v) => !/^(?:\s|0(?![\w.%])|50%|!important|inherit)*$/.test(senzaVar(v)));
+  eq(aMano, [], "raggio scritto a mano in styles.css: usare un token --rad-*");
+  const nel = [...template.matchAll(/(?:border[\w-]*-radius\s*:|borderRadius\s*[:=]\s*["'])\s*\d[^;"'}]*/g)];
+  const fuori = nel.filter((m) => !template.slice(m.index - 120, m.index).includes("a{align-self:flex-start;margin:8px")).map((m) => m[0]);
+  eq(fuori, [], "raggio scritto a mano nel template");
+  eq(nel.length, 1, "l'unica eccezione resta la pagina della scheda PDF");
+  for (const f of readdirSync(join(root, "src")).filter((f) => f.endsWith(".js")))
+    eq(/border[\w-]*-radius\s*:\s*\d|borderRadius\s*[:=]\s*["']\d/.test(readFileSync(join(root, "src", f), "utf8")), false, "raggio a mano in src/" + f);
+  const usati = new Set([...(css + template).matchAll(/var\((--(?:rad|dk|bd)-[\w-]+)\)/g)].map((m) => m[1]));
+  const definiti = new Set([...css.matchAll(/(--(?:rad|dk|bd)-[\w-]+)\s*:/g)].map((m) => m[1]));
+  eq([...usati].filter((x) => !definiti.has(x)), [], "token usati e mai definiti");
+  eq([...definiti].filter((x) => !usati.has(x)), [], "token definiti e mai usati");
+});
+t("Tavola L2 · nel tema scuro i colori dell'interfaccia passano dai token", () => {
+  const css = stylesCss.replace(/\/\*[\s\S]*?\*\//g, "");
+  const SIGNIFICATO = new Set(("#052e16 #14532d #5a4a1a #78350f #2e1065 #c4b5fd #3a2c0a #0c2a33 #0c1e3a #1e3a8a #60a5fa #cdd9ee #d1fae5 #86efac #f3d98b #2a2412 #5b4a14 " +
+    "#22d3ee #b45309 #fbbf24 #166534 #0f141c rgba(245,158,11,.10) rgba(245,158,11,.30) rgba(34,197,94,.07) rgba(34,197,94,.24) rgba(34,197,94,.12) rgba(139,148,158,.12)").split(" "));
+  const fuori = [];
+  for (const [, sel, corpo] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!sel.includes("body.dark")) continue;
+    for (const d of corpo.split(";")) {
+      const i = d.indexOf(":"), prop = d.slice(0, i).trim();
+      if (!/^(background(-color)?|color|box-shadow|border(-\w+)?(-color)?)$/.test(prop)) continue;
+      for (const c of d.slice(i + 1).match(/var\((?:[^()]|\([^()]*\))*\)|#[0-9a-fA-F]{3,8}\b|rgba?\((?:[^()]|\([^()]*\))*\)/g) || [])
+        if (!c.includes("var(") && !SIGNIFICATO.has(c.toLowerCase())) fuori.push(sel.trim().slice(0, 60) + " → " + c);
+    }
+  }
+  eq(fuori, [], "colore scritto a mano nel tema scuro: usare un token (--surface, --border, --dk-*…)");
+});
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
