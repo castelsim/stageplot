@@ -672,7 +672,7 @@ Deno.test("Q5c R1 · la soglia dei 30 cm: con il centro dentro (a 2 cm dal bordo
   assertEquals(esito(64), [1, 0], "30 cm esatti: nota");
 });
 
-Deno.test("Q5c R2 · C14: una spia sul punto medio di due musicisti affiancati (≤ 120 cm), puntata al punto medio e a 80-160 cm, è giusta", () => {
+Deno.test("Q5c R2 · C14: una spia sul punto medio di due musicisti affiancati (≤ 120 cm), puntata al punto medio e a 50-160 cm, è giusta", () => {
   const coppia = (dist: number) => [el("flauto", 600 - dist / 2, 300), el("clarinetto", 600 + dist / 2, 300)];
   const c14 = (items: ElDoc[]) => ids(run(items).avvisi, "C14").length;
   // 4 spie, ciascuna sul punto medio di una coppia di fiati: 0 avvisi
@@ -684,8 +684,9 @@ Deno.test("Q5c R2 · C14: una spia sul punto medio di due musicisti affiancati (
   assertEquals(c14([...coppia(120), el("wedge", 600, 410, 0)]), 0);
   // puntata storta oltre la tolleranza: avviso
   assertEquals(c14([...coppia(80), el("wedge", 600, 410, 30)]), 1);
-  // troppo vicina (60 cm dal punto medio): avviso
-  assertEquals(c14([...coppia(80), el("wedge", 600, 360, 0)]), 1);
+  // 60 cm dal punto medio: ora giusta (minimo 50); troppo vicina (40 cm): avviso
+  assertEquals(c14([...coppia(80), el("wedge", 600, 360, 0)]), 0);
+  assertEquals(c14([...coppia(80), el("wedge", 600, 340, 0)]), 1);
   // troppo lontana (180 cm): avviso
   assertEquals(c14([...coppia(80), el("wedge", 600, 480, 0)]) >= 1, true);
 });
@@ -705,11 +706,12 @@ Deno.test("Q5c R3 · C16: con orchestra e direttore la voce a ≥ 100 cm dal bor
   assertEquals(voci(105, orch.filter((e) => e.type !== "direttore")), 1);
 });
 
-Deno.test("Q5c R2 · al limite: a 80 cm esatti dal punto medio va bene, a 79 no; l'etichetta che nomina qualcuno fuori dalla coppia toglie R2", () => {
+Deno.test("Q5c R2 · al limite: a 50 cm esatti dal punto medio va bene, a 49 no; l'etichetta che nomina qualcuno fuori dalla coppia toglie R2", () => {
   const coppia = [el("flauto", 560, 300), el("clarinetto", 640, 300)];
   const c14 = (items: ElDoc[]) => ids(run(items).avvisi, "C14").length;
-  assertEquals(c14([...coppia, el("wedge", 600, 380, 0)]), 0, "80 cm esatti");
-  assertEquals(c14([...coppia, el("wedge", 600, 379, 0)]), 1, "79 cm: sotto il minimo");
+  assertEquals(c14([...coppia, el("wedge", 600, 350, 0)]), 0, "50 cm esatti");
+  assertEquals(c14([...coppia, el("wedge", 600, 349, 0)]), 1, "49 cm: sotto il minimo");
+  assertEquals(c14([...coppia, el("wedge", 600, 380, 0)]), 0, "80 cm: ok");
   assertEquals(c14([...coppia, el("wedge", 600, 460, 0)]), 0, "160 cm esatti");
   // «Wedge Tromba» nomina uno che sta altrove (a 600 cm): ascolta lui, non la coppia di fiati
   const tromba = { ...el("tromba", 1100, 300), label: "Tromba" };

@@ -19,7 +19,7 @@
 import tabelleJson from "./mcp-controlli-tabelle.json" with { type: "json" };
 import { CATALOGO } from "./mcp-documento.ts";
 
-export const VERSIONE_REGOLE = "2026-12-25.1";
+export const VERSIONE_REGOLE = "2026-12-25.2";
 
 /** UNA RIGA PER SOGLIA: valore, unità, fonte (id della regola KB, oppure «da esemplari» = misurata sui progetti veri, non ancora una regola approvata). */
 export const SOGLIE = {
@@ -68,7 +68,7 @@ export const SOGLIE = {
   c14_gradi:            { v: 10,  fonte: "KB wedge.dritti-verso-chi-ascolta (±10°; la regola chiede rotazioni arrotondate a 5°: la tolleranza è 10° più mezzo passo di arrotondamento, `arrotonda_gradi`/2)" },
   c14_cono_gradi:       { v: 60,  fonte: "KB wedge.dritti-verso-chi-ascolta («puntati verso la testa di chi ascolta»): chi ascolta sta DAVANTI alla spia, entro ±60° dalla direzione in cui suona" },
   c14_condivisa_coppia_cm: { v: 120, fonte: "KB monitoraggio.wedge.condivisa-fra-due (approvata da Simone il 24/12/2026, R2): due musicisti affiancati sono una coppia da una spia sola se stanno a non più di 120 cm l'uno dall'altro" },
-  c14_condivisa_min_cm: { v: 80,  fonte: "KB monitoraggio.wedge.condivisa-fra-due (R2): distanza della spia dal punto medio della coppia, minimo" },
+  c14_condivisa_min_cm: { v: 50,  fonte: "KB monitoraggio.wedge.condivisa-fra-due (R2, minimo portato da 80 a 50 cm da Simone il 25/12/2026): distanza della spia dal punto medio della coppia, minimo" },
   c14_condivisa_max_cm: { v: 160, fonte: "KB monitoraggio.wedge.condivisa-fra-due (R2): distanza della spia dal punto medio della coppia, massimo" },
   c14_ascoltatore_cm:   { v: 400, fonte: "da esemplari (una spia senza nessuno a 4 m non ha destinatario)" },
   c14_iem_cm:           { v: 60,  fonte: "ESEMPLARI lezione 2" },
@@ -360,7 +360,7 @@ function destinatarioSpia(s: E, ascoltatori: E[]): E | null {
   return piuVicino(s, ascoltatori.filter((a) => a !== s && angDiff(f, verso(s, a)) <= S("c14_cono_gradi")));
 }
 /** R2 · KB monitoraggio.wedge.condivisa-fra-due: la spia serve DUE musicisti affiancati (a non più di 120 cm fra loro) se è puntata al loro punto medio
- *  (±10° più il mezzo passo di arrotondamento a 5°) e ne sta a 80-160 cm. Vero se esiste almeno una coppia così. */
+ *  (±10° più il mezzo passo di arrotondamento a 5°) e ne sta a 50-160 cm. Vero se esiste almeno una coppia così. */
 function spiaCondivisa(s: E, mus: E[]): boolean {
   const f = guarda(s);
   if (f == null) return false;
