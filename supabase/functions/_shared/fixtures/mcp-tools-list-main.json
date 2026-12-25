@@ -1,10 +1,10 @@
 {
- "nota": "tools/list di main (L9a #447) con spazi e palco_storico SPENTI, chiave: golden C1. Non modificare a mano.",
+ "nota": "tools/list di main (L9a #447) con spazi e palco_storico SPENTI, chiave: golden C1. Non modificare a mano. Aggiornato il 25/12/2026 (C3): campi facoltativi nuovi (pagina_mm, giorno_operativo, tra_giorni_calendario, senza_esito, troncato), esporta_scheda non idempotente, scena di controlla_disposizione anche come id; la versione precedente è in mcp-tools-list-pre-c3.json (il test C3 verifica che l'ultima sia un'aggiunta pura).",
  "tools": [
   {
    "name": "tipi_elemento",
    "title": "Element types",
-   "description": "Lists the valid keys of the elements that can be placed on the stage (instruments, people, mic stands, monitors, risers, chairs, music stands), with default sizes in cm and options. Call it BEFORE crea_progetto or controlla_disposizione: keys must never be guessed. Result keys: `tipo` = the key to use, `nome` = Italian name, `nome_en` = English name, `categoria` = category (Italian), `w`/`d` = default width/depth in cm, `opzioni` = options the element accepts (sedia = chair, leggio = music stand, ampli = amp…), `ridimensionabile` = resizable, `a_rot_0` = where the element faces at rot 0 (\"fondale\" = backdrop). Without `cerca` the list is compact; with `cerca` (a word in English or Italian: name, category or synonym, e.g. \"double bass\", \"drums\", \"grand piano\", \"music stand\", \"monitor wedge\") each entry also carries warnings (`avvertenza`), parts (`parti`) and DI: for drums, timpani, pianos, guitarists, microphone zones or free text, search for the type before using it. Best matches come first. To plan a whole line-up in ONE call, give `cerca` several comma-separated terms (\"grand piano, double bass, drums, tenor sax, wedge\"): one search per term, results merged.",
+   "description": "Lists the valid keys of the elements that can be placed on the stage (instruments, people, mic stands, monitors, risers, chairs, music stands), with default sizes in cm and options. Call it BEFORE crea_progetto or controlla_disposizione: keys must never be guessed. Result keys: `tipo` = the key to use, `nome` = Italian name, `nome_en` = English name, `categoria` = category (Italian), `w`/`d` = default width/depth in cm, `opzioni` = options the element accepts (sedia = chair, leggio = music stand, ampli = amp…), `ridimensionabile` = resizable, `a_rot_0` = where the element faces at rot 0 (\"fondale\" = backdrop). Without `cerca` the list is compact; with `cerca` (a word in English or Italian: name, category or synonym, e.g. \"double bass\", \"drums\", \"grand piano\", \"music stand\", \"monitor wedge\") each entry also carries warnings (`avvertenza`), parts (`parti`) and DI: for drums, timpani, pianos, guitarists, microphone zones or free text, search for the type before using it. Best matches come first. To plan a whole line-up in ONE call, give `cerca` several comma-separated terms (\"grand piano, double bass, drums, tenor sax, wedge\"): one search per term, results merged (at most 12 per term). `senza_esito` lists the terms that matched nothing (those types do not exist: do not guess), `troncato: true` = some term had more matches than shown: search it alone. A word is matched as a whole word; below 3 letters only whole words match.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -62,6 +62,15 @@
        ],
        "additionalProperties": {}
       }
+     },
+     "senza_esito": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "troncato": {
+      "type": "boolean"
      }
     },
     "required": [
@@ -591,10 +600,18 @@
       "type": "string"
      },
      "scena": {
-      "description": "with id: scene number to check, from 0 (default: the active scene, the one open in the editor at the last save; the first if unknown)",
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 19
+      "description": "with id only: scene number to check, from 0, or the scene id as in leggi_progetto (default: the active scene, the one open in the editor at the last save; the first if unknown)",
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 19
+       },
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9]{0,39}$"
+       }
+      ]
      }
     }
    },
@@ -1781,7 +1798,7 @@
     "properties": {
      "parole": {
       "type": "string",
-      "minLength": 2,
+      "minLength": 1,
       "maxLength": 100,
       "description": "up to 6 words, each at least 2 characters (plain text)"
      },
@@ -1907,6 +1924,10 @@
      "sezione": {
       "type": "string"
      },
+     "giorno_operativo": {
+      "description": "true between 00:00 and 06:00 Rome time: `oggi` is then the day before; `tra_giorni_calendario` counts from the real calendar date",
+      "type": "boolean"
+     },
      "eventi": {
       "type": "array",
       "items": {
@@ -1925,6 +1946,9 @@
          "type": "string"
         },
         "tra_giorni": {
+         "type": "number"
+        },
+        "tra_giorni_calendario": {
          "type": "number"
         },
         "ora": {
@@ -2282,7 +2306,7 @@
   {
    "name": "esporta_stageplot",
    "title": "Export a stage plot",
-   "description": "Exports a scene of a project of the account connected with the personal key as PNG or as a PDF page drawn by the stageplot.it editor itself (same drawing, labels and title block). Returns a preview and a private download link valid for 60 minutes: give the user the link; on a phone they open it and share the image (e.g. on WhatsApp). `id` = project from elenco_progetti; `scena` = scene number counted from 0 or the scene id (default: the active scene, the one open in the editor at the last save); `formato` = png (default) or pdf; `etichette` = what the labels show: strumento (instrument), persona (person) or entrambi (both); default: the project's choice. Answer keys: `link`, `scade_il_roma` (expires at, Rome time), `nome_file`, `formato`, `larghezza_px`, `altezza_px`, `avvisi` (warnings). Changes nothing in the project: it only creates a temporary file that disappears by itself. Limits: 20 exports an hour, 100 a day.",
+   "description": "Exports a scene of a project of the account connected with the personal key as PNG or as a PDF page drawn by the stageplot.it editor itself (same drawing, labels and title block). Returns a preview and a private download link valid for 60 minutes: give the user the link; on a phone they open it and share the image (e.g. on WhatsApp). `id` = project from elenco_progetti; `scena` = scene number counted from 0 or the scene id (default: the active scene, the one open in the editor at the last save); `formato` = png (default) or pdf; `etichette` = what the labels show: strumento (instrument), persona (person) or entrambi (both); default: the project's choice. Answer keys: `link`, `scade_il_roma` (expires at, Rome time), `nome_file`, `formato`, `larghezza_px`, `altezza_px` (PNG only; a PDF has `pagina_mm` = page size in millimetres), `avvisi` (warnings). Changes nothing in the project: it only creates a temporary file that disappears by itself. Limits: 20 exports an hour, 100 a day.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2356,6 +2380,18 @@
      "altezza_px": {
       "type": "number"
      },
+     "pagina_mm": {
+      "type": "object",
+      "properties": {
+       "larghezza": {
+        "type": "number"
+       },
+       "altezza": {
+        "type": "number"
+       }
+      },
+      "additionalProperties": {}
+     },
      "generato_il_roma": {
       "type": "string"
      },
@@ -2376,7 +2412,7 @@
   {
    "name": "esporta_scheda",
    "title": "Export a sheet from the event sheet",
-   "description": "Builds a printable PDF from the event sheet (scheda evento) of a project of the account connected with the personal key, laid out like the sheets of the paper folder: `documento` = scaletta_fonico (setlist for the sound engineer: A4, one page, table N° | Title | Who sings, encore marked; no notes, no sources), convocazioni_orari (call times and schedule: Ora | Cosa | Chi | Dove, call times \"a leggio\", plus a box with the orchestra's food; unclear items show as \"da chiarire\"), logistica (logistics, A4, without sources), cartellina_a3 (A3 sheet: front = the stage plot of the active scene or of `scena`; back = call times, food and small contacts | setlist for the sound engineer). Every sheet has the generation date and time and \"1 of N\" in the footer. Returns a private download link valid for 60 minutes: give the user the link; on a phone they open it and share the PDF. Phone numbers are left out unless `con_telefoni` is true (set it only when the user wants contacts with numbers, e.g. cartellina_a3 or logistica). A section with no data (e.g. an empty setlist) gives an error: fill it first with aggiorna_sezione. Answer keys: `link`, `scade_il_roma` (expires at, Rome time), `nome_file`, `formato`, `documento`, `generato_il_roma`, `avvisi` (warnings). Changes nothing in the project or the sheet: it only creates a temporary file that disappears by itself. Same limits as esporta_stageplot: 20 exports an hour, 100 a day.",
+   "description": "Builds a printable PDF from the event sheet (scheda evento) of a project of the account connected with the personal key, laid out like the sheets of the paper folder: `documento` = scaletta_fonico (setlist for the sound engineer: A4, one page, table N° | Title | Who sings, encore marked; no notes, no sources), convocazioni_orari (call times and schedule: Ora | Cosa | Chi | Dove, call times \"a leggio\", plus a box with the orchestra's food; unclear items show as \"da chiarire\"), logistica (logistics, A4, without sources), cartellina_a3 (A3 sheet: front = the stage plot of the active scene or of `scena`; back = call times, food and small contacts | setlist for the sound engineer). Every sheet has the generation date and time and \"1 of N\" in the footer. Returns a private download link valid for 60 minutes: give the user the link; on a phone they open it and share the PDF. Phone numbers are left out unless `con_telefoni` is true (set it only when the user wants contacts with numbers, e.g. cartellina_a3 or logistica). A section with no data (e.g. an empty setlist) gives an error: fill it first with aggiorna_sezione. Answer keys: `link`, `scade_il_roma` (expires at, Rome time), `nome_file`, `formato`, `documento`, `pagina_mm` (page size in millimetres), `generato_il_roma`, `avvisi` (warnings). Changes nothing in the project or the sheet: it only creates a temporary file that disappears by itself. Same limits as esporta_stageplot: 20 exports an hour, 100 a day.",
    "inputSchema": {
     "type": "object",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2430,7 +2466,7 @@
     "title": "Export a sheet from the event sheet",
     "readOnlyHint": true,
     "destructiveHint": false,
-    "idempotentHint": true,
+    "idempotentHint": false,
     "openWorldHint": false
    },
    "outputSchema": {
@@ -2457,6 +2493,18 @@
      },
      "altezza_px": {
       "type": "number"
+     },
+     "pagina_mm": {
+      "type": "object",
+      "properties": {
+       "larghezza": {
+        "type": "number"
+       },
+       "altezza": {
+        "type": "number"
+       }
+      },
+      "additionalProperties": {}
      },
      "generato_il_roma": {
       "type": "string"
