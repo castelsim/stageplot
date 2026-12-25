@@ -1,4 +1,4 @@
--- 0133 · sic_5 (M8): difesa nelle RPC che mandano mail a terzi, cancellano o esportano — il token OAuth del connettore viene rifiutato DENTRO la funzione.
+-- 0127 · sic_5 (M8): difesa nelle RPC che mandano mail a terzi, cancellano o esportano — il token OAuth del connettore viene rifiutato DENTRO la funzione.
 -- Oggi l'isolamento dei token OAuth sta in `alter role authenticator set pgrst.db_pre_request = 'sicurezza.oauth_cancello'` (0104). Un ripristino da backup,
 -- un `reset all` o un aggiornamento della piattaforma lo toglierebbero in silenzio: questa migrazione toglie il «punto unico». L'app (sessione del browser,
 -- senza claim `client_id`) si comporta come prima; le chiavi `spk_` non passano di qui.

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Banco SQL di sic_5 (M8, 25/12/2026): Postgres usa-e-getta con la migrazione VERA 0133 (glob, il numero lo dà l'ordine di merge) e le prove di tests.sql:
+# Banco SQL di sic_5 (M8, 25/12/2026): Postgres usa-e-getta con la migrazione VERA 0127 (glob, il numero lo dà l'ordine di merge) e le prove di tests.sql:
 # ogni RPC dell'elenco rifiuta il token OAuth (claim `client_id`) PRIMA di fare qualunque cosa e lascia passare la sessione dell'app.
 # Uso: sh supabase/tests/sic5/banco.sh      (serve Docker)       Variabile M = cartella delle migrazioni (per le mutazioni)
 set -e
