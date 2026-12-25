@@ -11,5 +11,8 @@ i=0; until docker exec "$N" pg_isready -U postgres >/dev/null 2>&1; do i=$((i+1)
 P() { docker exec -i "$N" psql -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
 P < setup.sql
 P < "$(ls "$M"/*_tetto_spazio_per_account.sql | head -1)"   # la transazione è nel file (begin/commit); il numero della migrazione lo dà l'ordine di merge: si cerca per nome
+P < "$(ls "$M"/*_tetto_spazio_30mb.sql | head -1)"   # 0147: il tetto vero (30 MB)
+P < tetto30.sql
 P < "${1:-tests.sql}"
+P < storico.sql
 echo "SPAZIO_SQL_OK"
