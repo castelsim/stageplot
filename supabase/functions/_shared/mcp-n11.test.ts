@@ -12,7 +12,10 @@ function ambiente(rs: EsitoScheda, re: EsitoEventi = { ok: true, eventi: [], alt
   sch.length = 0; ev.length = 0;
   return {
     creaProgetto: () => Promise.reject(new Error("non atteso")), elenco: () => Promise.reject(new Error("non atteso")), leggi: () => Promise.reject(new Error("non atteso")),
-    scheda: (_c, fn, args) => { sch.push({ fn, args }); return Promise.resolve(rs); },
+    scheda: (_c, fn, args) => {
+      if (fn === "spazio_leggi") return Promise.resolve({ ok: false, errore: "spazi_spenti" });   // la sonda dell'interruttore (N8-2): non è una chiamata dello strumento
+      sch.push({ fn, args }); return Promise.resolve(rs);
+    },
     eventi: (_c, a) => { ev.push(a); return Promise.resolve(re); },
     adesso: () => new Date("2026-12-24T15:40:00+01:00"),
   };
