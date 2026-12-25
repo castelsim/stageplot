@@ -55794,6 +55794,40 @@ t("Coro, seguiti (26/12): «Annulla» nel messaggio a comparsa si legge nella li
     eq(visti, ["Annulla", "Undo"]);
   } finally { A.I18N.lang = lingua; A.I18N.dict.en = dizio; A.__toast = toast; }
 });
+/* R1 seguiti (26/12/2026) · senza link non si copia, non si manda, non si fa il QR */
+t("R1 seguiti · Condividi: finché il link non c'è Copia, Email, WhatsApp, Condividi… e Mostra QR sono spenti", () => {
+  const canali = ["shareCopy", "shareEmail", "shareWa", "shareNative", "shareShowQr"];
+  const finto = () => { const a = {}; return { value: "", textContent: "", hidden: false, disabled: false, style: {}, focus() {}, select() {},
+    addEventListener(t, f) { (a[t] = a[t] || []).push(f); }, click() { (a.click || []).forEach((f) => f({})); } }; };
+  const el = { shareModal: finto(), shareUrl: finto(), shareStatus: finto(), bShareHdr: finto() };
+  canali.forEach((id) => { el[id] = finto(); });
+  el.shareModal.hidden = true;
+  const B = loadApp(null, null, el);
+  let tok = null;
+  B.buildShareUrl = () => "https://stageplot.it/app/#p=istantanea";
+  B.flushCloudAutosave = (cb) => cb(true);
+  B.__cloud = { user: () => B.__conto, currentId: () => "p1", save: (cb) => cb("p1"), ensureShareTokenFor: (id, cb) => cb(tok) };
+  const stato = () => canali.map((id) => el[id].disabled);
+  B.__conto = null; el.bShareHdr.click(); eq(stato(), [false, false, false, false, false], "istantanea senza account: accesi");
+  B.__conto = { id: "u1" }; el.bShareHdr.click();
+  eq([el.shareStatus.textContent, el.shareUrl.value, stato()], ["Impossibile preparare il link. Riprova.", "", [true, true, true, true, true]], "errore: tutti spenti");
+  B.__conto = null; el.bShareHdr.click(); eq(stato(), [false, false, false, false, false], "di nuovo col link: riaccesi");
+});
+/* R1 seguiti (26/12/2026) · col lucchetto chiuso lo slider «Rotazione» non gira (LOCK 2, come «Ruota» del telefono) */
+t("R1 seguiti · lo slider di rotazione non gira un elemento bloccato", () => {
+  const finto = () => { const a = {}; return { value: "0", textContent: "", disabled: false, style: {},
+    addEventListener(t, f) { (a[t] = a[t] || []).push(f); }, fire(t) { (a[t] || []).forEach((f) => f({ target: this })); } }; };
+  const el = { pRot: finto(), pRotVal: finto() };
+  const B = loadApp(null, null, el);
+  const it = B.addItem("podio", { x: 300, y: 300 });
+  const prova = (bloccato) => {
+    it.locked = bloccato; it.rot = 0; B.renderProps(); const spento = el.pRot.disabled;
+    el.pRot.value = "90"; el.pRot.fire("input"); el.pRot.fire("change");
+    return [spento, it.rot, el.pRot.value];
+  };
+  eq(prova(true), [true, 0, 0], "bloccato: slider spento, niente rotazione, il cursore torna dov'era");
+  eq(prova(false), [false, 90, 90], "sbloccato come prima");
+});
 t("R1 · la richiesta del nome non parla di Consulenza a chi sta condividendo", () => {
   const f = appjs.slice(appjs.indexOf("function askProjectName(then){"), appjs.indexOf("function saveProject(onSaved"));
   ok(/Serve per ritrovarlo e per riconoscerlo quando lo mandi\. Es\. /.test(f) && !/Consulenza Tecnica/.test(f));
@@ -56661,6 +56695,24 @@ t("primi elementi: chitarra e basso dal tasto rapido hanno gli stessi campi dell
     ok(tasto.sedia === true && tasto.leggio === true && tasto.ampli === true && tasto.pedaliera === true, k + ": sedia, leggio, ampli e pedaliera");
   }
   ok(/var pov=povPostazione\(k\);/.test(appjs), "il catalogo costruisce la voce con la stessa funzione");
+});
+
+t("intestazione 881-1100 con versione Approvata: «firmato da» stretto, e la barra si misura dopo che compare", () => {
+  const i = appjs.indexOf('var by=document.getElementById("projApprovedBy");\n  if(by){ by.hidden');
+  ok(i > 0 && appjs.indexOf("titoloVisAggiorna();   /* dopo «firmato da»") > i, "prima il campo, poi la misura della barra");
+  ok(/min-width:881px\) and \(max-width:1100px\)\{[\s\S]{0,900}input\.hdr-approver\{width:80px/.test(stylesCss), "80 px tra 881 e 1100");
+});
+
+t("documento in inglese: le sigle dei fiati sono quelle inglesi, in italiano restano le italiane; una sigla scritta a mano non si tocca", () => {
+  reset();
+  const sig = (type, label, abbr) => A.abbrOf({ type, label, abbr });
+  const casi = [["musCorno", "Corno 1"], ["musFagotto", "Fagotto 2"], ["musTromba", "Tromba 1"], ["ottavino", "Ottavino"]];
+  delete A.state.docLang;
+  eq(casi.map((c) => sig(...c)), ["Cor 1", "Fg 2", "Tr 1", "Ott"]);
+  A.state.docLang = "en";
+  eq(casi.map((c) => sig(...c)), ["Hn 1", "Bsn 2", "Tpt 1", "Picc"]);
+  eq(sig("musCorno", "Corno 1", "Cr"), "Cr");
+  delete A.state.docLang;
 });
 
 /* ===== ZONA MICROFONICA SOPRA LA PEDANA (R6, 25/12/2026): la pedana disegnata dopo la coprirebbe; contorno e nome si ripetono sopra, senza cambiare l'ordine degli elementi ===== */
