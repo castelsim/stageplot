@@ -1,4 +1,4 @@
--- 0135 — sic_13: link vivo (difetti 6, 7 e 15 del rapporto SICUREZZA_DB del 25/12/2026). Numero PROVVISORIO: lo dà la regia al merge.
+-- 0136 — sic_13: link vivo (difetti 6, 7 e 15 del rapporto SICUREZZA_DB del 25/12/2026). Numero PROVVISORIO: lo dà la regia al merge.
 --
 -- 7   `mcp_link_vivo_per` (0115): «revoca» senza scena spegneva solo il link che segue la scena attiva, i link legati a una scena restavano pubblici.
 --     Ora senza scena spegne TUTTI i link attivi del progetto; con una scena, solo quello. «rigenera» resta sul solo link di quella scena.
@@ -10,7 +10,7 @@
 --     (La prima metà del 15, il tetto «50 progetti in 24 ore» che si azzera cancellando, sta in `mcp_crea_progetto`: non è di questo lotto.)
 --
 -- PARTE DALL'ULTIMA DEFINIZIONE (0115) di `mcp_link_vivo_per` e `mcp_render_conta_vivo`; check dei contatori dall'ultima (0128). Permessi rimessi identici.
--- ORDINE DI MERGE (deciso dalla regia): questa 0135 si unisce PRIMA di «MCP C2», che diventa la 0136 e riparte dalla `mcp_render_conta_vivo` di questo file
+-- ORDINE DI MERGE (deciso dalla regia): questa 0136 si unisce PRIMA di «MCP C2», che diventa la 0137 e riparte dalla `mcp_render_conta_vivo` di questo file
 --     (quota `x:`, tetto `w`) aggiungendoci la ricevuta del conto; se C2 fosse già dentro, il blocco 2 qui andrebbe rifatto sulla sua versione.
 -- RITORNO INDIETRO: rieseguire `mcp_link_vivo_per` e `mcp_render_conta_vivo` da 0115 (righe 185-212 e 235-300);
 --   `delete from public.mcp_render_nuovi where chiave = 'w' or chiave like 'x:%';`, rimettere il check `^(g|r|v|n|u:[0-9a-f-]{36})$`;
