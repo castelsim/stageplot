@@ -57,14 +57,11 @@ Deno.test("C4 difetto 8: «più di 6 parole» e «forma non valida» del databas
   assertEquals(r.errore, true);
   assertStringIncludes(JSON.stringify(r.d), "al massimo 6");
 });
-Deno.test("C4 descrizioni: cerca_schede spiega nome della sezione, ripiego e 6 parole; prossimi_eventi spiega il numero e `filtro_ignorato`", async () => {
+Deno.test("C4 descrizione: cerca_schede spiega nome della sezione, ripiego e 6 parole (gli ingressi non cambiano: lo guarda C7)", async () => {
   const j = await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 1, method: "tools/list" }), base()));
   // deno-lint-ignore no-explicit-any
   const d = (n: string) => j.result.tools.find((t: any) => t.name === n).description as string;
   for (const f of ["its name counts too", "parziale: true", "6 words"]) assertStringIncludes(d("cerca_schede"), f);
-  // deno-lint-ignore no-explicit-any
-  const cerca = j.result.tools.find((t: any) => t.name === "prossimi_eventi").inputSchema.properties.cerca.description as string;
-  for (const f of ["a number alone", "filtro_ignorato"]) assertStringIncludes(cerca, f);
 });
 
 function conEventi(sezione: Record<string, unknown>) {

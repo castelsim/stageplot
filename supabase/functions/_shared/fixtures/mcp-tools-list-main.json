@@ -1827,7 +1827,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 100,
-      "description": "up to 6 words, each at least 2 characters (plain text); the answer holds the most recent events first"
+      "description": "up to 6 words, each at least 2 characters (plain text)"
      },
      "quante": {
       "type": "integer",
@@ -1918,7 +1918,7 @@
       "maxLength": 40
      },
      "cerca": {
-      "description": "only with `sezione`: keep the rows that contain any of these words (singular/plural and accents do not matter); a number alone = that row number (7 in scaletta = track 7); single letters are ignored and the answer says `filtro_ignorato`",
+      "description": "only with `sezione`: keep the rows that contain any of these words (singular/plural and accents do not matter)",
       "type": "string",
       "maxLength": 60
      },
