@@ -1009,6 +1009,69 @@ scenari.bassifili = async () => {
   ok(slot._local.cloudId === PID2 && slot.variants[0].state.items.length === n, "A al sicuro: il lavoro di B va nello spazio locale senza toccare niente (" + (slot.variants[0].state.items.length) + "/" + n + ")");
   await ctx.close();
 };
+/* (25/12, quarta rilettura) un documento NUOVO con lo spazio locale di un'altra scheda in sospeso non è in conflitto con nessuno */
+async function conSospeso() {
+  const db = new Db(); db.seed("Prova", 1); secondo(db); const ctx = await contesto(db);
+  const A = await scheda(ctx, "A"); const B = await schedaConLink(ctx, "B", db);
+  db.offline.add("A"); await aggiungi(A, 1); await dorme(1200);
+  return { db, ctx, A, B };
+}
+const nasceOnline = async (B, db, come) => {
+  await rispondi(B, "ok", 3000).catch(() => null); await dorme(1500); await aggiungi(B, 2); await dorme(800);
+  await B.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(2500);
+  const n = await B.evaluate(() => state.items.length), conf = await B.evaluate(() => !!window.__localConflict);
+  const riga = db.rows[2] && db.rows[2].data.variants ? db.rows[2].data.variants[0].state.items.length : db.rows[2] && db.rows[2].data.items.length;
+  ok(!conf && db.rows.length === 3 && riga === n, come + ": nessun falso conflitto, il progetto nuovo nasce online (conflitto " + conf + ", righe " + db.rows.length + ", " + riga + "/" + n + ")");
+  const a = await B.evaluate(() => (JSON.parse(localStorage.getItem("stageplot_v1"))._local || {}));
+  ok(a.cloudPending === true && a.cloudId === db.rows[0].id, come + ": lo spazio locale resta ad A con le sue modifiche");
+};
+scenari.quartanuovo = async () => {
+  console.log("QUARTA-NUOVO: «Nuovo» con lo spazio locale di un'altra scheda in sospeso");
+  const { db, ctx, B } = await conSospeso(); await B.evaluate(() => { beginNewDocument(null, {}); }); await nasceOnline(B, db, "Nuovo"); await ctx.close();
+};
+scenari.quartaimporta = async () => {
+  console.log("QUARTA-IMPORTA: «Importa» con lo spazio locale di un'altra scheda in sospeso, poi un conflitto VERO");
+  const { db, ctx, B } = await conSospeso();
+  await B.evaluate(() => { const d = JSON.parse(docToJSON()); if (d.variants) d.variants[0].state.titolo = "Importato"; else d.titolo = "Importato"; importProject(JSON.stringify(d)); });
+  await nasceOnline(B, db, "Importa");
+  /* controprova: il progetto nato qui, modificato altrove, continua a dare il conflitto */
+  const id = db.rows[2].id; const C = await ctx.newPage(); await C.addInitScript(() => { window.__scheda = "C"; }); await C.goto("https://stageplot.it/app/?p=" + id, { waitUntil: "load" });
+  await C.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(1500); await rispondi(C, "ok", 8000).catch(() => null); await dorme(2500);   /* C parte dallo spazio di A: «Aprire il progetto?» */
+  ok((await C.evaluate(() => window.__cloud.currentId())) === id, "la seconda scheda è sul progetto nato qui");
+  const marca = (p, nome) => p.evaluate((n) => { addItem("wedge", { x: 700, y: 400 }); state.items[state.items.length - 1].label = n; save(); }, nome);
+  const salva = (p) => p.evaluate(() => new Promise((r) => { flushCloudAutosave(() => r()); setTimeout(r, 6000); }));
+  const conflittiDiB = () => B.evaluate(() => loadVersions().filter((v) => /^Conflitto/.test(v.name) && v.data.includes("Importato")).length);   /* i punti sono di tutte le schede: qui contano quelli del progetto di B */
+  await marca(C, "DI_C"); await salva(C); await dorme(1500);
+  ok(JSON.stringify(db.rows[2].data).includes('"DI_C"'), "l'altra scheda ha salvato");
+  await marca(B, "DI_B"); await salva(B); await dorme(2000);   /* B può accorgersene già al salvataggio dell'altra: conta che non sovrascriva */
+  ok(JSON.stringify(db.rows[2].data).includes('"DI_C"') && (await conflittiDiB()) === 1, "controprova: B non sovrascrive, va in conflitto (" + (await conflittiDiB()) + ")");
+  await ctx.close();
+};
+scenari.quartacestino = async () => {
+  console.log("QUARTA-CESTINO: ripristino di un progetto nel Cestino con lo spazio di un'altra scheda in sospeso");
+  const { db, ctx, B } = await conSospeso();
+  await aggiungi(B, 3); const n = await B.evaluate(() => state.items.length); await B.evaluate(() => { saveVersion("PUNTO"); state.items.pop(); save(); });
+  await B.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1500);
+  db.rows[1].deleted_at = db.now(); db.rows[1].updated_at = db.now();
+  await B.evaluate(() => restoreVersion(loadVersions().findIndex((v) => v.name === "PUNTO"))); await rispondi(B, "ok", 6000).catch(() => null); await dorme(2500);
+  await B.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(2500);
+  const conf = await B.evaluate(() => !!window.__localConflict), r = db.rows[2];
+  ok(!conf && !!r && r.data.variants[0].state.items.length === n, "nessun falso conflitto, torna online come progetto nuovo (conflitto " + conf + ", righe " + db.rows.length + ")");
+  await ctx.close();
+};
+/* (25/12, quinta rilettura) documento nuovo già scritto nello spazio, senza id, rete giù: un'altra scheda aperta da lì lo modifica → conflitto VERO */
+scenari.verosenzaid = async () => {
+  console.log("VERO-SENZA-ID: documento nuovo senza rete in due schede");
+  const db = new Db(); db.seed("Prova", 1); const ctx = await contesto(db); const B = await scheda(ctx, "B");
+  db.offline.add("B"); db.offline.add("C");
+  await B.evaluate(() => { beginNewDocument({ titolo: "NB", luogo: "", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, items: [], inputs: [], outputs: [] }, {}); });
+  await rispondi(B, "ok", 3000).catch(() => null); await dorme(400); await aggiungi(B, 1); await dorme(400);
+  const C = await ctx.newPage(); await C.addInitScript(() => { window.__scheda = "C"; }); await ricarica(C, db);
+  ok((await info(C)).titolo === "NB", "la seconda scheda parte dal documento nuovo");
+  await aggiungi(C, 1); await dorme(800); await aggiungi(B, 1); await dorme(1500);
+  ok(await B.evaluate(() => window.__localConflict === true), "B va in conflitto, non lo tace");
+  await ctx.close();
+};
 /* (3b) i punti di recupero di un lavoro non ancora ripreso non vengono potati dal tetto di 30 punti (la potatura toglie i più vecchi: erano proprio loro) */
 scenari.puntiprotetti = async () => {
   console.log("PUNTI-PROTETTI: 40 punti nuovi dopo un punto d'uscita non ancora ripreso");
