@@ -409,5 +409,53 @@
    "dati_utente"
   ],
   "additionalProperties": {}
+ },
+ "cerca_schede": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+   "avviso": {
+    "type": "string"
+   },
+   "trovati": {
+    "type": "number"
+   },
+   "risultati": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "link": {
+       "type": "string"
+      },
+      "data": {
+       "type": "string"
+      },
+      "sezione": {
+       "type": "string"
+      },
+      "dati_utente": {
+       "type": "object",
+       "properties": {},
+       "additionalProperties": {}
+      }
+     },
+     "required": [
+      "id",
+      "dati_utente"
+     ],
+     "additionalProperties": {}
+    }
+   }
+  },
+  "required": [
+   "avviso",
+   "trovati",
+   "risultati"
+  ],
+  "additionalProperties": {}
  }
 }

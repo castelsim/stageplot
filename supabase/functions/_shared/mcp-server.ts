@@ -1064,7 +1064,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
   server.registerTool("cerca_schede", {
     title: "Search the event sheets",
     outputSchema: SCHEMI_USCITA.cerca_schede,
-    description: `Searches words in the event sheets of ${dellAccount.replace("of ", "all the projects of ")} (past concerts included, the Trash excluded): every word must be in the same section; singular/plural and accents do not matter (tastiera = tastiere). ` +
+    description: `Searches words in the event sheets of ${dellAccount.replace("of ", "all the projects of ")} (past concerts included, the Trash excluded): every word must be in the same section (its name counts too: "mixerini vocalist" finds the Mixerini section that mentions vocalist); singular/plural and accents do not matter (tastiera = tastiere). ` +
+      "If nothing contains all the words, the hits that contain at least one come back with `parziale: true` (say so to the user). More than 6 words is refused. " +
       "Answer: for each hit `id` and `link` of the project, `data` (event date, if known), `sezione` and a short `dati_utente.estratto` (for a table, the whole row). Phone numbers are masked. `quante` = how many hits (default 10, max 20). Read-only. " + AVVISO_DATI,
     inputSchema: z.object({ parole: z.string().min(1).max(100).describe("up to 6 words, each at least 2 characters (plain text)"), quante: z.number().int().min(1).max(20).optional() }),
     annotations: { title: "Search the event sheets", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -1078,7 +1079,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       id: x.id, link: linkProgetto(x.id as string), data: typeof x.data === "string" && /^\d{2}\/\d{2}\/\d{4}$/.test(x.data) ? x.data : undefined,
       sezione: pulito(x.sezione, 20), dati_utente: { progetto: pulito(x.progetto, LIMITI.titolo), estratto: pulito(x.estratto, 200) },
     }));
-    return testo({ avviso: AVVISO_DATI, trovati: risultati.length, risultati });
+    return testo({ avviso: AVVISO_DATI, trovati: risultati.length, parziale: r.parziale === true && risultati.length > 0 ? true : undefined, risultati });
   });
 
   // ── Q3: prossimi eventi, in UNA chiamata ─────────────────────────────────────────────────────────────────────────
@@ -1148,7 +1149,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
         sez = compatta({
           versione: numero(s.versione),
           righe: q ? numero(s.righe) : undefined,   // il numero delle righe trovate: solo con un filtro (senza, si contano da sé)
-          filtro_senza_esito: s.filtro_senza_esito === true ? true : undefined, troncato: lungo ? true : undefined, completa_con: lungo ? "leggi_scheda" : undefined,
+          filtro_senza_esito: s.filtro_senza_esito === true ? true : undefined, filtro_ignorato: q && s.filtro_ignorato === true ? true : undefined, troncato: lungo ? true : undefined, completa_con: lungo ? "leggi_scheda" : undefined,
           dati_utente: { testo: t },
         });
         // «la prossima voce» (solo convocazioni, solo il giorno operativo di oggi): la prima riga con ora ≥ adesso; senza righe future, l'ultima
