@@ -55821,5 +55821,43 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
 
 }
 
+/* TAVOLA L2 (25/12/2026): la veste nuova cambierà solo i token. Un raggio o un grigio del tema scuro scritto a mano
+   resterebbe indietro da solo: qui si ferma. Fuori dai token restano il disegno (fill/stroke), i colori con un significato
+   (reparti, stati, riquadri tinti) e la pagina della scheda PDF aperta a parte, che non ha il nostro :root. */
+t("Tavola L2 · niente raggi scritti a mano nel foglio di stile, nel template e nei moduli", () => {
+  const css = stylesCss.replace(/\/\*[\s\S]*?\*\//g, "");
+  const template = readFileSync(join(root, "index.template.html"), "utf8");
+  const senzaVar = (v) => v.replace(/var\([^()]*\)/g, "");
+  const aMano = [...css.matchAll(/[\w-]*radius\s*:\s*([^;}]+)/g)].map((m) => m[1].trim())
+    .filter((v) => !/^(?:\s|0(?![\w.%])|50%|!important|inherit)*$/.test(senzaVar(v)));
+  eq(aMano, [], "raggio scritto a mano in styles.css: usare un token --rad-*");
+  const nel = [...template.matchAll(/(?:border[\w-]*-radius\s*:|borderRadius\s*[:=]\s*["'])\s*\d[^;"'}]*/g)];
+  const fuori = nel.filter((m) => !template.slice(m.index - 120, m.index).includes("a{align-self:flex-start;margin:8px")).map((m) => m[0]);
+  eq(fuori, [], "raggio scritto a mano nel template");
+  eq(nel.length, 1, "l'unica eccezione resta la pagina della scheda PDF");
+  for (const f of readdirSync(join(root, "src")).filter((f) => f.endsWith(".js")))
+    eq(/border[\w-]*-radius\s*:\s*\d|borderRadius\s*[:=]\s*["']\d/.test(readFileSync(join(root, "src", f), "utf8")), false, "raggio a mano in src/" + f);
+  const usati = new Set([...(css + template).matchAll(/var\((--(?:rad|dk|bd)-[\w-]+)\)/g)].map((m) => m[1]));
+  const definiti = new Set([...css.matchAll(/(--(?:rad|dk|bd)-[\w-]+)\s*:/g)].map((m) => m[1]));
+  eq([...usati].filter((x) => !definiti.has(x)), [], "token usati e mai definiti");
+  eq([...definiti].filter((x) => !usati.has(x)), [], "token definiti e mai usati");
+});
+t("Tavola L2 · nel tema scuro i colori dell'interfaccia passano dai token", () => {
+  const css = stylesCss.replace(/\/\*[\s\S]*?\*\//g, "");
+  const SIGNIFICATO = new Set(("#052e16 #14532d #5a4a1a #78350f #2e1065 #c4b5fd #3a2c0a #0c2a33 #0c1e3a #1e3a8a #60a5fa #cdd9ee #d1fae5 #86efac #f3d98b #2a2412 #5b4a14 " +
+    "#22d3ee #b45309 #fbbf24 #166534 #0f141c rgba(245,158,11,.10) rgba(245,158,11,.30) rgba(34,197,94,.07) rgba(34,197,94,.24) rgba(34,197,94,.12) rgba(139,148,158,.12)").split(" "));
+  const fuori = [];
+  for (const [, sel, corpo] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!sel.includes("body.dark")) continue;
+    for (const d of corpo.split(";")) {
+      const i = d.indexOf(":"), prop = d.slice(0, i).trim();
+      if (!/^(background(-color)?|color|box-shadow|border(-\w+)?(-color)?)$/.test(prop)) continue;
+      for (const c of d.slice(i + 1).match(/var\((?:[^()]|\([^()]*\))*\)|#[0-9a-fA-F]{3,8}\b|rgba?\((?:[^()]|\([^()]*\))*\)/g) || [])
+        if (!c.includes("var(") && !SIGNIFICATO.has(c.toLowerCase())) fuori.push(sel.trim().slice(0, 60) + " → " + c);
+    }
+  }
+  eq(fuori, [], "colore scritto a mano nel tema scuro: usare un token (--surface, --border, --dk-*…)");
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
