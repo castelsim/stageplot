@@ -52880,6 +52880,22 @@ const provaClassificaErrore = (App) => {
     [{ code: 22, message: "QuotaExceededError" }, 0, "DOMException QuotaExceeded (code 22) senza risposta"], [{ code: 23, message: "TimeoutError" }, 0, "DOMException Timeout (code 23) senza risposta"],
     [{ code: "23", message: "TimeoutError" }, 0, "code 23 come testo, senza risposta"], [{ code: "42501", message: "x" }, 0, "42501 senza risposta"]]) eq(C(e, st).definitivo, false, "si ritenta: " + perche);
 };
+t("Tetto di spazio (D2) · il popup «Spazio esaurito» non compare con #venuePropCard visibile; senza la scheda nella pagina parte; mutazioni rosse", () => {
+  const doc = (c) => ({ getElementById: (id) => (id === "venuePropCard" ? c : null) });
+  const A2 = loadApp();
+  eq(A2.venuePropVisibile(doc(null)), false, "la scheda non esiste ancora nella pagina");
+  eq(A2.venuePropVisibile({}), false, "document senza getElementById");
+  eq(A2.venuePropVisibile(doc({ hidden: true, getClientRects: () => [1] })), false, "scheda con attributo hidden");
+  eq(A2.venuePropVisibile(doc({ hidden: false, getClientRects: () => [] })), false, "scheda nascosta da CSS (nessuna finestra)");
+  eq(A2.venuePropVisibile(doc({ hidden: false, getClientRects: () => [1] })), true, "scheda visibile: il popup aspetta");
+  eq(A2.venuePropVisibile(doc({ hidden: false })), true, "scheda senza getClientRects e non nascosta");
+  const f = appjs.slice(appjs.indexOf("function avvisoSpazioPieno"), appjs.indexOf("function avvisoSpazioPieno") + 900);
+  ok(/venuePropVisibile\(document\)[\s\S]*return;[\s\S]*confirmDialog\(/.test(f), "il controllo precede il dialogo");
+  throws(() => { const M = mutata('c.getClientRects ? c.getClientRects().length>0 : true', 'true'); eq(M.venuePropVisibile(doc({ hidden: false, getClientRects: () => [] })), false, "m"); }, undefined);
+  throws(() => { const M = mutata('if(!c || c.hidden) return false;', 'if(!c) return false;'); eq(M.venuePropVisibile(doc({ hidden: true, getClientRects: () => [1] })), false, "m"); }, undefined);
+  reset();
+});
+
 t("Salvataggio A1-07 · classificaErroreCloud: tetti, quota, permesso e richieste rifiutate sono definitivi; rete, timeout e 5xx si ritentano; mutazioni rosse", () => {
   provaClassificaErrore(A);
   throws(() => provaClassificaErrore(mutata('if(code==="54000" && /troppi progetti|\\b500\\b/i.test(testo)) return {definitivo:true, chiave:"quota"};', "")), undefined);

@@ -10712,6 +10712,15 @@ function classificaErroreCloud(err, status){
   if(st>=400 && st<500 && st!==401 && st!==408 && st!==425 && st!==429) return {definitivo:true, chiave:"rifiuto"};
   return {definitivo:false, chiave:null};
 }
+/* D2: la proposta di alleggerimento della planimetria (#venuePropCard) e il popup «Spazio esaurito» non stanno mai insieme. Vero se la scheda c'è ED è visibile;
+   se non esiste ancora nella pagina (o non ha finestra) è falso, quindi il popup parte. `doc` è il document (finto nei test). */
+function venuePropVisibile(doc){
+  try{
+    var c=doc && doc.getElementById ? doc.getElementById("venuePropCard") : null;
+    if(!c || c.hidden) return false;
+    return c.getClientRects ? c.getClientRects().length>0 : true;
+  }catch(_e){ return false; }
+}
 /* il testo del motivo (le chiavi in chiaro: il controllo dei testi le deve trovare) */
 function testoRifiutoCloud(chiave, p){
   switch(chiave){
@@ -56824,11 +56833,19 @@ function maybeAskStageSize(explicit){
   chi apre per style.display toglie anche hidden. */
   /* D2 (25/12/2026): tetto di spazio dell'account (30 MB, 0147). Una finestra piccola, non una riga d'errore: dice che fare, apre i progetti
      (sul Cestino se ce n'è) o il box «Scrivici». Niente prezzi né abbonamenti. */
+  var spzAttesa=null, spzAperto=false;
   function avvisoSpazioPieno(){
-    if(typeof confirmDialog!=="function") return;
+    if(typeof confirmDialog!=="function" || spzAperto) return;
+    /* la proposta di alleggerimento è aperta: aspetta che si chiuda (un solo controllo in corso), poi il popup parte */
+    if(venuePropVisibile(document)){
+      if(!spzAttesa) spzAttesa=setInterval(function(){ if(!venuePropVisibile(document)){ clearInterval(spzAttesa); spzAttesa=null; avvisoSpazioPieno(); } }, 700);
+      return;
+    }
+    spzAperto=true;
     confirmDialog({icon:"info", title:uiT("salva.spazio.titolo"), message:uiT("salva.spazio.testo"),
       confirmText:uiT("salva.spazio.apri"), extraText:uiT("salva.spazio.scrivici"), cancelText:uiT("salva.spazio.chiudi")
     }).then(function(r){
+      spzAperto=false;
       if(r===true){ cloudFiltro=(cloudCestino && cloudCestino.length)?"cestino":""; openModal(); }
       else if(r==="extra"){ if(typeof window.openFeedbackBox==="function") window.openFeedbackBox(); }
     });
