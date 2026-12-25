@@ -8381,6 +8381,8 @@ var __localSaveWarned=false;
 var localWriterId;
 try{ localWriterId=(window.crypto&&typeof window.crypto.randomUUID==="function")?window.crypto.randomUUID():null; }catch(_writerIdErr){}
 localWriterId=String(localWriterId||Date.now()+"."+Math.random().toString(36).slice(2));
+/* (25/12) il documento creato qui (Nuovo, Importa, ripristino come nuovo) non è ancora MAI stato nello spazio locale e non ha un id */
+var documentoMaiScritto=false;
 var localWriteCounter=0, localExpectedRevision=null, localStorageIdentity=null, localConflictWarned=false;
 try{ localStorageIdentity=window.localStorage; }
 catch(_storageGetterErr){ window.__localStorageUnavailable=true; }
@@ -8414,6 +8416,15 @@ function slotAltraScheda(raw, mioCloudId, mioContentSig){
   /* un altro documento: se vive solo lì (nessun id: anche la scrittura a metà di un'apertura, prima che l'id arrivi)
      o ha modifiche non ancora online, non si tocca; il nostro è online e non corre rischi */
   return (!suo || L.cloudPending===true || L.venueUnavailable===true) ? "aspetta" : "prendi";
+}
+/* Come slotAltraScheda, ma un documento mai scritto non è in conflitto con nessuno: con l'account può andare online, quindi non tocca il lavoro
+   dell'altra scheda (lo lascia dov'è finché non è al sicuro). Senza account lo spazio locale è l'unica casa: resta il conflitto. */
+function esitoSlot(raw){
+  var mio=mioCloudIdLocale(), e=slotAltraScheda(raw, mio, window.__bootContentSig), C=window.__cloud;
+  if(e!=="conflitto" || !documentoMaiScritto || mio || !(C && C.user && C.user())) return e;
+  var L=null; try{ L=JSON.parse(raw)._local; }catch(x){}
+  if(!L) return e;
+  return (!L.cloudId || L.cloudPending===true || L.venueUnavailable===true) ? "aspetta" : "prendi";
 }
 function mioCloudIdLocale(){
   var C=window.__cloud;
@@ -8461,7 +8472,7 @@ var recuperoScheda=Date.now().toString(36)+"-"+Math.random().toString(36).slice(
 function recuperoConflittoSalva(occasione){
   if(!window.__localConflict || paloTemporaneoAttivo()) return false;
   var fatto=false, prima=null;
-  try{ prima=localStorage.getItem(VER_KEY); fatto=saveVersion(RECUPERO_NOME,true,"conflitto",{soloCloud:true, senzaPotare:!!occasione && occasione!=="uscita"})===true; }catch(e2){ return false; }
+  try{ prima=localStorage.getItem(VER_KEY); fatto=saveVersion(RECUPERO_NOME,true,"conflitto",{soloCloud:true, senzaPotare:!!occasione && occasione!=="uscita", marca:{uscita:true, vivo:true, scheda:recuperoScheda}})/* marchi PRIMA del tetto dei 30: `uscita` = da proporre, `vivo` = la scheda è aperta */===true; }catch(e2){ return false; }
   if(!fatto){ if(occasione==="periodico") dilloSpazioPieno(uiT("recupero.spazioPienoConflitto")); return false; }
   try{   /* il punto nuovo è in testa; i vecchi con lo stesso nome si tolgono DOPO (se il salvataggio fallisce non si perde niente) */
     /* i vecchi punti d'uscita si tolgono solo se non c'è più lavoro da perdere: già proposti (`offerto`) o con lo stesso identico contenuto. Con DUE schede in
@@ -8469,8 +8480,6 @@ function recuperoConflittoSalva(occasione){
        di 30 punti li protegge a sua volta (puntoDaTenere). */
     var nuovoDati=(loadVersions()[0]||{}).data;
     var vs=loadVersions().filter(function(v,i){ return i===0 || !(v && v.tipo==="conflitto" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda); });
-    if(vs[0]){ vs[0].uscita=true; vs[0].scheda=recuperoScheda; }   /* il marcatore della proposta: solo i punti scritti USCENDO da una scheda in conflitto; e di quale scheda */
-    if(vs[0]) vs[0].vivo=true;   /* finché la scheda è aperta (lock) le altre non lo propongono */
     localStorage.setItem(VER_KEY, JSON.stringify(vs));
     schedaViva();
     if((occasione==="periodico"||occasione==="nascosta") && !soloRamMargine()){
@@ -8548,7 +8557,7 @@ function soloRamPunto(occasione){
 /* la scheda è ancora qui (tornata in primo piano, o «Resta»): se il suo punto ha tolto il margine all'altra, lo spazio si libera; il lavoro è in RAM */
 function soloRamLibera(){
   try{
-    var vs=loadVersions(), r=vs.filter(function(v){ return !(v && (v.ram===true||v.vivo===true) && v.scheda===recuperoScheda); });   /* solo-RAM o conflitto, di questa scheda */
+    var vs=loadVersions(), r=vs.filter(function(v){ return !soloRamMio(v); });   /* solo il punto solo-RAM: quello di un conflitto resta (è l'unica copia su disco) */
     if(r.length===vs.length || soloRamMargine()) return;
     localStorage.setItem(VER_KEY, JSON.stringify(r)); renderVersionPanel();
   }catch(e){}
@@ -9053,7 +9062,7 @@ function persistLocalState(forceLockedMetadata){
       localStorageIdentity=localStorage; localExpectedRevision=localRevisionFromRaw(existingRaw);
       window.__localConflict=false; localConflictWarned=false;
     } else if(localExpectedRevision!=null && localRevisionFromRaw(existingRaw)!==localExpectedRevision){
-      var _altra=slotAltraScheda(existingRaw, mioCloudIdLocale(), window.__bootContentSig);
+      var _altra=esitoSlot(existingRaw);
       if(_altra==="aspetta"){ soloRamSegna(); return true; }   /* il progetto di questa scheda è online: lo spazio locale resta all'altra finché non salva; intanto il lavoro è solo in RAM (SR-01) */
       if(_altra==="conflitto"){ markLocalConflict(); return false; }
       /* "uguale" / "prendi": si scrive sopra, come prima di ogni altra scheda */
@@ -9103,7 +9112,7 @@ function persistLocalState(forceLockedMetadata){
     localDoc._local.localRevision=localRevision;
     payload=JSON.stringify(localDoc);
     localStorage.setItem(LS_KEY,payload);
-    localExpectedRevision=localRevision;
+    localExpectedRevision=localRevision; documentoMaiScritto=false;
     window.__localStorageUnavailable=false; __localSaveWarned=false;
     soloRamSpegni();   /* lo spazio locale è di nuovo di questa scheda */
   }catch(e){
@@ -9138,7 +9147,7 @@ window.addEventListener("storage",function(e){
   if(!e || e.key!==LS_KEY || foreignDoc()) return;
   var incoming=localRevisionFromRaw(e.newValue);
   if(localExpectedRevision==null || incoming===localExpectedRevision) return;
-  var esito=slotAltraScheda(e.newValue, mioCloudIdLocale(), window.__bootContentSig);
+  var esito=esitoSlot(e.newValue);
   if(esito==="uguale") localExpectedRevision=incoming;   /* stesso documento riscritto dall'altra scheda: è ancora il nostro */
   else if(esito==="conflitto") markLocalConflict();
   else if(esito==="prendi" && window.__soloRam===true) persistLocalState();   /* l'altro progetto è al sicuro: il lavoro in RAM va subito in locale (SR-01) */
@@ -10201,6 +10210,7 @@ function activatePreparedProject(prepared, opts){
      non può essere ripristinato sopra il nuovo cloud ID senza corrompere varianti e associazione. */
   if(!opts.keepCloud){
     detachCloudDoc(true);   /* commitPreparedDoc ha già incrementato l'epoch; qui azzera anche boot id/rev pre-modulo */
+    documentoMaiScritto=true;
   }
   cacheVenueImg(state.venue,activeVar);   /* l'import può portare con sé una planimetria (.json completo): mettila in cache */
   ensureItemIds();
@@ -13505,6 +13515,11 @@ function recalcItemDims(it){
   if(VOCE[it.type] && it.poltrona===true){ var vm=voceMisure(it); it.w=vm[0]; it.d=vm[1]; return; }   /* voce in poltrona (05/10) */
   if(it.type==="cantante"){ it.d = cantanteDepth(it); return; }
 }
+/* TITOLO E COLONNA `title` (25/12/2026). Il salvataggio scrive nella colonna un ripiego («Senza titolo» o il luogo) quando il
+   titolo è vuoto: riletto, diventava il titolo vero e finiva nel cartiglio. La colonna entra nel documento solo se è DIVERSA
+   dal ripiego, cioè se il progetto è stato rinominato dalla lista. Restituisce il titolo da mettere, o null. */
+function titoloDiRipiego(st){ return (((st&&(st.titolo||st.luogo))||"")+"").trim()||"Senza titolo"; }
+function titoloDaColonna(col, st){ return (col==null || String(col)===titoloDiRipiego(st)) ? null : String(col).slice(0,120); }
 /* normalizza item "grezzi" (es. generati dall'AI): chiavi valide, dimensioni/parts di default, id garantito */
 function sanitizeItems(arr){
   var used=Object.create(null);
@@ -25632,7 +25647,14 @@ function primoPassoDecidi(o){
   if(!o || o.altrui || o.bloccato || o.editorElemento || o.onboarded || o.deep) return false;
   return o.elementi===0;
 }
-function primoPassoPosa(tipo){ if(TYPES[tipo]) addItem(tipo, rotPosaCatalogo(tipo)); }   /* l'unico punto in cui i tasti posano: stesso gesto del clic sul catalogo (usato anche da «E poi?», sotto) */
+/* La «Postazione» di chitarre e bassi come la posa il catalogo (sedia, strumento, leggio, ampli, pedaliera): una sola definizione per catalogo e tasti rapidi. Gli altri tipi: niente di più. */
+function povPostazione(k){
+  var t=TYPES[k]; if(!t || !t.gtr) return undefined;
+  var pov={sedia:true, leggio:true, ampli:true, pedaliera:true}; var gz=gtrSize(pov, t); pov.w=gz[0]; pov.d=gz[1];
+  if(k==="gtacustica") pov._ampSerie=true;   /* 13/12/2026: nei progetti NUOVI (dv:1) l'acustica nasce senza ampli (addItem toglie il segno e l'ampli); nei vecchi il segno si butta e la postazione è quella di sempre */
+  return pov;
+}
+function primoPassoPosa(tipo){ if(TYPES[tipo]) addItemGesto(tipo, rotPosaCatalogo(tipo, povPostazione(tipo))); }   /* l'unico punto in cui i tasti posano: stessa voce e stesso gesto del clic sul catalogo (usato anche da «E poi?», sotto) */
 function primoPassoDati(){
   var onb=false; try{ onb=!!localStorage.getItem("sp_onboarded"); }catch(_e){}
   return { altrui:foreignDoc() || !!window.__cabStatic, bloccato:!!(window.__projLocked || window.__verChiusa), editorElemento:custEditorAttivo(),
@@ -25699,9 +25721,9 @@ function primoPasso2Decidi(o){   /* → i tasti da proporre (tipi non ancora pos
 }
 function primoPasso2Dati(){
   var st=null; try{ st=localStorage.getItem("sp_pp2"); }catch(_e){}
-  var o=primoPassoDati();
+  var o=primoPassoDati(), posati=(state.items||[]).filter(function(i){ return !i.diFor; });   /* la DI nata col basso o con la tastiera non l'ha posata l'utente */
   return { mobile:isMobile() && window.innerHeight>=500, altrui:o.altrui, bloccato:o.bloccato, editorElemento:o.editorElemento, deep:o.deep,
-    stato:st, elementi:(state.items||[]).length, tipi:(state.items||[]).map(function(i){ return i.type; }) };
+    stato:st, elementi:posati.length, tipi:posati.map(function(i){ return i.type; }) };
 }
 function primoPasso2Interrotto(){   /* una cosa alla volta: finestre e pannelli grandi. I cassetti «Aggiungi»/«Elementi» stanno SOPRA la riga e non la tolgono */
   var cm=document.getElementById("cloudModal"), b=document.body;
@@ -31760,8 +31782,7 @@ function catRilingua(){
         entries.push({k:k, nome:nome, over:over||null, dim:dim});
       }
       if(TYPES[k].gtr){   /* chitarre: postazione completa (sedia + strumento + leggio + ampli + pedaliera) */
-        var pov={sedia:true, leggio:true, ampli:true, pedaliera:true}; var gz=gtrSize(pov, TYPES[k]); pov.w=gz[0]; pov.d=gz[1];
-        if(k==="gtacustica") pov._ampSerie=true;   /* 13/12/2026: nei progetti NUOVI (dv:1) l'acustica nasce senza ampli (addItem toglie il segno e l'ampli); nei vecchi il segno si butta e la postazione è quella di sempre */
+        var pov=povPostazione(k);
         addBtn("Postazione "+TYPES[k].nome.toLowerCase(), pov, "sedia·leggio·ampli·pedaliera");
       } else {
         addBtn(TYPES[k].nome);
@@ -37840,6 +37861,7 @@ function beginNewDocument(initialState,options){
   commitPreparedDoc(prepareDoc(_nuovo));
   window.__docLoadBlocked=null;
   detachCloudDoc(true);   /* commitPreparedDoc ha già invalidato tutte le callback del documento precedente */
+  documentoMaiScritto=true;
   resetHistory(); sel=null; selSet={}; clearVenueImg();
   /* Funzioni avanzate (decisione di Simone 14/12/2026): un progetto NUOVO (palco vuoto, modello, formazione) parte con tutte le funzioni spente,
      anche se in precedenza erano accese. Passa dal punto unico, così si aggiornano dispositivo e account e una lista aperta si chiude.
@@ -48885,15 +48907,62 @@ function cartHForHeader(header, titleW){
    R resta il palco col suo margine: non si sacrifica mai. __printSoloPalco: il conto senza chi sta fuori.
    → {A, F, R, dentro, esclusi}: chi sta fuori ed entra nel riquadro, e chi ne resta fuori. */
 var __printSoloPalco=false;
+/* Il palco non entra sul foglio solo per il margine fisso sopra e sotto? Allora il margine diventa quello che le scritte chiedono
+   davvero (printNeeds), ma solo se nella striscia tolta non è dipinto niente: nomi, testi, avvertenza, sedie, punto cavi. Altrimenti resta il riquadro di sempre. */
+function riquadroSuMisura(F0, A, k, foglio){
+  if(F0.h<=foglio.h+1e-6 || F0.w>foglio.w+1e-6) return F0;
+  var nd=printNeeds({F:F0, R:{x:A.x, y:A.y, w:A.w, h:A.h}}, k);
+  var T={x:F0.x, y:A.y-nd.t-0.1, w:F0.w, h:A.h+nd.t+nd.b+0.2};   /* 1 mm per parte: zoneLblY arrotonda al decimo */
+  if(T.h>foglio.h+1e-6 || fuoriNelRiquadro(T, k, null).dentro.length || esceRicordato(T, k)) return F0;
+  return T;
+}
+/* La misura costa (un'orchestra: decine di ms) e l'anteprima la richiede più volte a ogni modifica: si ricorda finché il progetto non cambia. */
+var _esceStato="", _esceNoti={};
+function esceRicordato(T, k){
+  var s=JSON.stringify(state); if(s!==_esceStato){ _esceStato=s; _esceNoti={}; }
+  var q=[T.x,T.y,T.w,T.h,k].join();
+  if(!(q in _esceNoti)) _esceNoti[q]=qualcosaEsceDa(T, k);
+  return _esceNoti[q];
+}
+/* La scena disegnata sul riquadro T, come nel file, e misurata segno per segno: un elenco a mano di ciò che sta fuori dal palco ne dimentica sempre uno
+   (rilettura della #515: nomi, avvertenza, «Stage rack», sedie). Senza un disegno vero (planimetria, errore) non si stringe. */
+function qualcosaEsceDa(T, k){
+  if(venueInStampa()) return true;   /* la planimetria continua oltre il palco: non si sa cosa si toglie */
+  var zn=window.__zonaNascoste, cab=state.cab||{}, esce=false, h=null;
+  try{
+    h=document.createElement("div"); h.style.cssText="position:fixed;left:0;top:0;width:2000px;height:2000px;opacity:0;pointer-events:none;z-index:-1";
+    var sh=h.attachShadow({mode:"open"}); document.body.appendChild(h);
+    (cab.on ? [null, "cavi"] : [null]).forEach(function(focus){
+      if(esce) return;
+      sh.innerHTML=stageSceneSvg(T, {focus:focus, textK:k}).replace(/^<svg /, '<svg width="'+T.w+'" height="'+T.h+'" ');
+      var z=window.__zonaNascoste||{}; if(z.f || z.p){ esce=true; return; }
+      var svgT=sh.querySelector("svg"), M=svgT.getScreenCTM().inverse();
+      svgT.querySelectorAll("text,path,rect,circle,ellipse,line,polygon,polyline,use,image").forEach(function(e){
+        if(esce || e.closest("defs,clipPath,mask,pattern,symbol")) return;
+        var r=e.getBoundingClientRect(); if(!r.width && !r.height) return;
+        var x0=r.left*M.a+M.e, x1=r.right*M.a+M.e, y0=r.top*M.d+M.f, y1=r.bottom*M.d+M.f;
+        if(x0>=T.x-1 && y0>=T.y-1 && x1<=T.x+T.w+1 && y1<=T.y+T.h+1) return;
+        var cs=getComputedStyle(e);   /* le aree di clic trasparenti non sono inchiostro */
+        if(cs.display==="none" || +cs.opacity===0 || e.tagName!=="text" && (cs.fill==="none" || cs.fillOpacity==="0") && cs.stroke==="none") return;
+        esce=true;
+      });
+    });
+  }catch(_e){ esce=true; }
+  finally{ window.__zonaNascoste=zn; if(h && h.remove) h.remove(); }
+  return esce;
+}
 function printScene(k, opz){
   var A=printArea(), DM=printDM(k), DMy=DM+zonaGapCm(), ue=zonaUrtoExtra(k), DMt=DMy+ue.f, DMb=DMy+ue.p;   /* sopra FONDO PALCO e sotto PUBBLICO la distanza scelta si aggiunge (e quanto serve a non coprire un nome); ai lati no */
   if(!A.custom){
     var F0={x:A.x-DM, y:A.y-DMt, w:A.w+2*DM, h:A.h+DMt+DMb};
-    if(__printSoloPalco) return {A:A, F:F0, R:F0, dentro:[], esclusi:[]};
+    var largo=F0, suMisura;
+    if(opz && opz.foglio) F0=riquadroSuMisura(F0, A, k, opz.foglio);
+    suMisura=F0!==largo;
+    if(__printSoloPalco) return {A:A, F:F0, R:F0, dentro:[], esclusi:[], suMisura:suMisura};
     opz=opz||{};
     var lim=opz.lim, entra = opz.tutti ? null : lim ? function(G){ return G.w<=lim.w+1e-6 && G.h<=lim.h+1e-6; } : entraSenzaScala(F0);
     var Q=fuoriNelRiquadro(F0, k, entra);
-    return {A:A, F:Q.F, R:F0, dentro:Q.dentro, esclusi:Q.esclusi};
+    return {A:A, F:Q.F, R:F0, dentro:Q.dentro, esclusi:Q.esclusi, suMisura:suMisura};
   }
   var W=state.stage.w||0, D=state.stage.d||0, e=1, x0=A.x, y0=A.y, x1=A.x+A.w, y1=A.y+A.h;
   var traX=x0<W && x1>0, traY=y0<D && y1>0;   /* l'area incrocia il palco in orizzontale / in verticale */
@@ -48927,13 +48996,13 @@ function scaleFits(N, paperKey, orient, cartH, soloPalco){
   /* «adatta al foglio» vuole tutto il riquadro, scritte del palco comprese; chi sta fuori dal palco tutto, o nessuno */
   var L=pdfLayout(paperKey, orient, cartH), F, sp=__printSoloPalco;
   if(soloPalco) __printSoloPalco=true;
-  try{ F=printScene(pdfTextK(N), {tutti:true}).F; } finally{ __printSoloPalco=sp; }
+  try{ F=printScene(pdfTextK(N), {tutti:true, foglio:{w:L.drawW*N/10, h:L.drawH*N/10}}).F; } finally{ __printSoloPalco=sp; }
   return F.w*10/N<=L.drawW+1e-6 && F.h*10/N<=L.drawH+1e-6;
 }
 /* Geometria del disegno sul foglio a scala 1:N (mm). Se il contenuto sfora l'area utile, NON lo rimpicciolisce:
    tiene la scala esatta (10/N mm per cm) e RITAGLIA la parte centrale che ci sta (cropVb). */
 function pdfStageBox(N, paperKey, orient, cartH){
-  var L=pdfLayout(paperKey, orient, cartH), S=printScene(pdfTextK(N), {lim:{w:L.drawW*N/10, h:L.drawH*N/10}}), A=S.A, F=S.F, R=S.R;
+  var L=pdfLayout(paperKey, orient, cartH), S=printScene(pdfTextK(N), {lim:{w:L.drawW*N/10, h:L.drawH*N/10}, foglio:{w:L.drawW*N/10, h:L.drawH*N/10}}), A=S.A, F=S.F, R=S.R;
   var mmPerCm=10/N;
   var fullMmW=F.w*mmPerCm, fullMmH=F.h*mmPerCm;
   var visMmW=Math.min(fullMmW, L.drawW), visMmH=Math.min(fullMmH, L.drawH);
@@ -48969,7 +49038,7 @@ function pdfStageBox(N, paperKey, orient, cartH){
       var m={x0:ix+(r.x0-vb.x)*mmPerCm, y0:iy+(r.y0-vb.y)*mmPerCm, x1:ix+(r.x1-vb.x)*mmPerCm, y1:iy+(r.y1-vb.y)*mmPerCm};
       zone.forEach(function(z){ if(m.x0<z.x1 && z.x0<m.x1 && m.y0<z.y1 && z.y0<m.y1) quoteLibere=false; }); });
   }
-  return {L:L, A:A, ix:ix, iy:iy, mmW:visMmW, mmH:visMmH, vb:vb, cropped:cropped, tutto:tutto, conFuori:S.dentro.length>0, quoteLibere:quoteLibere, rMm:rMm, mmPerCm:mmPerCm};
+  return {L:L, A:A, ix:ix, iy:iy, mmW:visMmW, mmH:visMmH, vb:vb, cropped:cropped, tutto:tutto, conFuori:S.dentro.length>0, suMisura:S.suMisura, quoteLibere:quoteLibere, rMm:rMm, mmPerCm:mmPerCm};
 }
 /* cartH: altezza REALE del cartiglio (cresce se il riferimento va a capo). Passarla è indispensabile:
    col default 22 "Automatica" sceglieva una scala che nel PDF non entrava più, e il disegno veniva
@@ -49218,7 +49287,7 @@ function pdfBestOrient(paperKey, scaleSel, header){
     var box=pdfStageBox(N, paperKey, o, ch);
     /* quando NESSUNO dei due versi ce la fa, vince chi lascia vedere più palco */
     var visto=box.mmW*box.mmH;
-    cand.push({o:o, N:N, cropped:!!box.cropped, tutto:box.tutto!==false, visto:visto});
+    cand.push({o:o, N:N, cropped:!!box.cropped, tutto:box.tutto!==false, stretto:!!box.suMisura, visto:visto});
   });
   /* «tiene anche chi sta fuori» vale solo se costa al massimo UNO scatto rispetto al verso migliore per il solo palco
      (revisione 14/10: un elemento a 10 m per lato mandava il foglio in verticale a 1:200 invece che a 1:50 orizzontale) */
@@ -49229,6 +49298,7 @@ function pdfBestOrient(paperKey, scaleSel, header){
     if(c.cropped!==best.cropped){ if(!c.cropped) best=c; return; }   /* chi entra intero batte chi ritaglia */
     if(c.tutto!==best.tutto){ if(c.tutto) best=c; return; }           /* … e chi tiene sul foglio anche gli elementi fuori dal palco (14/10) */
     if(c.N!==best.N){ if(c.N<best.N) best=c; return; }               /* scala più grande = N minore */
+    if(c.stretto!==best.stretto){ if(!c.stretto) best=c; return; }     /* a pari scala non si gira il foglio per il margine stretto (25/12) */
     if(best.cropped && c.visto>best.visto+0.5) best=c;               /* pari e tutti e due ritagliati: più palco visibile */
   });
   return best ? best.o : "landscape";
@@ -57957,7 +58027,7 @@ function maybeAskStageSize(explicit){
     var venueSig=bundle?venueImageBundleSig(bundle):"";
     var av=null; try{ av=(prepared.variants||[]).filter(function(v){ return v && v.id===prepared.active; })[0]||null; }catch(_av){}
     var st=(av&&av.state)||{};
-    return {sig:projectContentSig(doc,venueSig),canon:contenutoCanonico(doc,venueSig),venueSig:venueSig,titolo:((st.titolo||st.luogo||"")+"").trim()||"Senza titolo"};
+    return {sig:projectContentSig(doc,venueSig),canon:contenutoCanonico(doc,venueSig),venueSig:venueSig,titolo:titoloDiRipiego(st)};
   }
   /* FALSI CONFLITTI (A1-02 e A1-03, 20/12/2026). Il controllo di versione è sull'`updated_at`, ma il database lo cambia a OGNI
      update: anche solo per titolo, lucchetto, link condiviso, Cestino→ripristino; e anche per un salvataggio andato a buon fine di cui
@@ -58036,7 +58106,7 @@ function maybeAskStageSize(explicit){
         }
         try{
           importProject(JSON.stringify(r.data.data), {keepCloud:true, autosave:false});
-          if(r.data.title!=null){ state.titolo=String(r.data.title).slice(0,120); if(typeof setEventInputs==="function") setEventInputs(); }
+          applicaTitoloEsterno(titoloDaColonna(r.data.title, state));
           var gi=applyVenueImage(r.data.venue_image,true); setCloudImgSig(gi ? venueImgSig(state.venue) : ((state.venue && state.venue._dataUrl) ? "__migrate__" : ""));
           if(!r.data.venue_image && !state.venue){ window.__bootVenueUnavailable=false; }
           setRev(r.data.updated_at);
@@ -58160,7 +58230,7 @@ function maybeAskStageSize(explicit){
       return d.toLocaleDateString("it-IT")+" "+d.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
     }catch(e){ return ""; }
   }
-  function projTitle(){ return (state.titolo||state.luogo||"").trim() || "Senza titolo"; }
+  function projTitle(){ return titoloDiRipiego(state); }
 
   /* «Punti di ripristino…» è uscito dal menu File (13/08) e vive qui, accanto alle altre azioni sul
      progetto. Il pannello si apre nella colonna destra: il modale va chiuso prima, o lo coprirebbe. */
@@ -59067,10 +59137,7 @@ function maybeAskStageSize(explicit){
           try{
             activatePreparedProject(prepared,{autosave:false, persist:false});   /* commit soltanto dopo validazione, recovery e flush. Lo spazio locale si scrive più sotto, con l'id già noto: scritto qui, con lo spazio di un'altra scheda in sospeso, sembrava un conflitto */
             cloudCurrentId=id; setRev(r.data.updated_at); orcSeatsSync();
-            if(r.data.title!=null){ state.titolo=String(r.data.title).slice(0,120);
-              TITLE_INPUTS.forEach(function(eid){ var e=document.getElementById(eid); if(e) e.value=state.titolo; });
-              if(typeof setEventInputs==="function") setEventInputs();
-            }   /* la colonna title è autorevole: evita read-modify-write del blob durante una rinomina */
+            applicaTitoloEsterno(titoloDaColonna(r.data.title, state));   /* la colonna vince solo se rinominata dalla lista (evita read-modify-write del blob) */
             var gotImg=applyVenueImage(r.data.venue_image,true);   /* immagine planimetria dalla colonna dedicata */
             setCloudImgSig(gotImg ? venueImgSig() : ((state.venue && state.venue._dataUrl) ? "__migrate__" : ""));   /* immagine solo dentro `data` (progetto vecchio) → migra al prossimo salvataggio */
             if(!r.data.venue_image && !state.venue) window.__bootVenueUnavailable=false;
