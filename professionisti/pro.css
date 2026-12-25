@@ -22,7 +22,7 @@
 .pro .sp-menu a{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:var(--r-md);font-size:var(--t-md);color:var(--mut-d);text-decoration:none;white-space:nowrap}
 .pro .sp-menu a:hover{color:var(--text-d);background:var(--panel-d)}
 .pro .sp-head a:focus-visible{outline:2px solid var(--teal-l);outline-offset:-2px}
-.pro .sp-btn{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 14px;border-radius:var(--r-md);background:var(--teal);color:var(--teal-ink);font-weight:600;font-size:var(--t-md);text-decoration:none;white-space:nowrap}
+.pro .sp-btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border-radius:var(--r-md);background:var(--teal);color:var(--teal-ink);font-weight:600;font-size:var(--t-md);text-decoration:none;white-space:nowrap}
 .pro .sp-btn:hover{background:var(--teal-l);color:var(--teal-ink)}
 .pro .sp-foot{margin-top:auto;padding-block:10px 12px;background:var(--bg);color:var(--mut-d);font-size:var(--t-body);border-top:1px solid var(--line-d)}
 .pro .sp-foot .sp-wrap{display:grid;gap:4px}
@@ -46,7 +46,7 @@
 .pro .pro-spiega li{margin:3px 0}
 .pro .pro-inizio{display:inline-flex;gap:8px;align-items:flex-start;background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn-ink);border-radius:var(--r-md);padding:6px 10px;font-size:var(--t-body);line-height:1.4;margin:2px 0 8px}
 .pro .pro-inizio strong{font-weight:700}
-.pro .pro-link-btn{background:none;border:0;padding:8px 0;min-height:36px;color:var(--accent);font:inherit;font-size:var(--t-body);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.pro .pro-link-btn{background:none;border:0;padding:8px 0;min-height:40px;color:var(--accent);font:inherit;font-size:var(--t-body);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 /* modulo: due passi affiancati sul computer, uno alla volta sul telefono */
 .pro .pro-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 32px;align-items:start}
 .pro .pro-passo{min-width:0}

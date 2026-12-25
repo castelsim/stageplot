@@ -4,7 +4,7 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Hel
 a{color:var(--accent)}
 img{max-width:100%}
 .topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px;padding:10px clamp(16px,4vw,48px);border-bottom:1px solid var(--line);background:rgba(255,255,255,.92);backdrop-filter:blur(12px)}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--ink);text-decoration:none}
+.brand{position:relative;display:flex;align-items:center;gap:10px;font-weight:700;color:var(--ink);text-decoration:none}
 .mark{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;color:#fff;background:var(--dark);font-size:12px;font-weight:800}
 .nav{display:flex;align-items:center;gap:18px;color:var(--muted);font-size:15px}
 .nav a{text-decoration:none;color:var(--muted)}
@@ -14,7 +14,8 @@ img{max-width:100%}
 .btn.consul{border-color:var(--accent);background:var(--accent);color:#fff}
 main{max-width:var(--maxw);margin:0 auto;padding:0 clamp(16px,4vw,28px) 64px}
 .crumbs{font-size:13px;color:var(--muted);padding:20px 0 0}
-.crumbs a{color:var(--muted);text-decoration:none;display:inline-block;padding:4px 0}
+.crumbs a{color:var(--muted);text-decoration:none;display:inline-block;padding:4px 0;position:relative}
+.crumbs a::before,.brand::before{content:"";position:absolute;inset:-8px -6px}   /* UI-2 D8: area di tocco >= 40 px, testo e logo invariati */
 .crumbs a:hover{color:var(--ink)}
 h1{font-size:clamp(30px,5vw,44px);line-height:1.1;letter-spacing:-.02em;margin:14px 0 6px}
 .lead{font-size:clamp(18px,2vw,21px);color:var(--muted);margin:0 0 8px}
