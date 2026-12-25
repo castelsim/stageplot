@@ -20,6 +20,7 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { serviceRoleKey } from "../_shared/service-role-key.ts";
 import { rifiutaTokenOAuth } from "../_shared/rifiuta-token-oauth.ts";
 import { risposteDaMostrare } from "../_shared/feedback-replies.ts";
+import { leggiJsonLimitato, MAX_BODY_NOTIFY } from "../_shared/corpo-limitato.ts";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -46,7 +47,10 @@ Deno.serve(async (req) => {
   const utente = u?.user?.id;
   if (!utente) return json({ risposte: [] });
 
-  const body = await req.json().catch(() => ({}));
+  // sic_12 (#4): il corpo è `{}` o `{"letta":"<uuid>"}`: 4 KB sono cento volte tanto
+  const letto = await leggiJsonLimitato(req, MAX_BODY_NOTIFY);
+  if (letto.troppoGrande) return json({ error: "payload too large" }, 413);
+  const body = (letto.valore ?? {}) as Record<string, unknown>;
 
   // «l'ho letta»: si segna e basta, la risposta non serve rimandarla indietro.
   if (body && typeof body.letta === "string") {

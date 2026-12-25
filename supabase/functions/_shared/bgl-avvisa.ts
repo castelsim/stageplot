@@ -10,6 +10,7 @@ import { tentaInvio } from "./tenta-invio.ts";
 import { tokenDa, type Utente } from "./bgl-utente.ts";
 import { CODICE_TOKEN_OAUTH, motivoRifiuto } from "./rifiuta-token-oauth.ts";
 import type { EnvLike } from "./service-role-key.ts";
+import { leggiCorpoLimitato } from "./corpo-limitato.ts";
 
 export const MAX_CORPO_AVVISA = 2 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -30,12 +31,12 @@ export async function gestisciAvvisa(req: Request, deps: DepsAvvisa): Promise<Re
   const no = (errore: string, s: number) => json({ ok: false, errore }, s);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   /* prima si legge tutto il corpo, poi si risponde (AGENTS §8: altrimenti 503 dopo due minuti) */
-  const corpo = new Uint8Array(await req.arrayBuffer().catch(() => new ArrayBuffer(0)));
+  const corpo = await leggiCorpoLimitato(req, MAX_CORPO_AVVISA);   // sic_12 (#4): a pezzi, prima dell'autenticazione
   if (req.method !== "POST") return no("metodo_non_ammesso", 405);
-  if (corpo.byteLength > MAX_CORPO_AVVISA) return no("richiesta_troppo_grande", 413);
+  if (corpo.troppoGrande) return no("richiesta_troppo_grande", 413);
   try {
     let x: Record<string, unknown> | null = null;
-    try { x = JSON.parse(new TextDecoder().decode(corpo)); } catch { x = null; }
+    try { x = JSON.parse(corpo.testo); } catch { x = null; }
     const id = x && typeof x.prenotazione_id === "string" && UUID.test(x.prenotazione_id) ? x.prenotazione_id : null;
     if (!id) return no("dati_non_validi", 400);
     const token = tokenDa(req);

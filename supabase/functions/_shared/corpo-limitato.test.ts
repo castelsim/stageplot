@@ -41,3 +41,59 @@ Deno.test("UTF-8 spezzato fra due pezzi si ricompone", async () => {
   const r = await leggiCorpoLimitato(new Request("http://x/f", { method: "POST", body: flusso, duplex: "half" } as RequestInit), 100);
   assertEquals(r.testo, "è€😀");
 });
+
+// sic_12 (#4): il tetto di ogni funzione pubblica e la firma Stripe sul corpo grezzo.
+import { MAX_CORPO_STRIPE } from "./corpo-limitato.ts";
+import Stripe from "https://esm.sh/stripe@16.12.0?target=deno";
+
+const aPezzi = (bytes: Uint8Array, n: number) => new ReadableStream<Uint8Array>({
+  start(c) { for (let i = 0; i < bytes.length; i += n) c.enqueue(bytes.slice(i, i + n)); c.close(); },
+});
+const daFlusso = (f: ReadableStream<Uint8Array>) => new Request("http://x/f", { method: "POST", body: f, duplex: "half" } as RequestInit);
+
+Deno.test("sic_12: corpo spezzato in pezzi da 7 byte, al tetto passa e tetto+1 dà troppoGrande", async () => {
+  const al = new TextEncoder().encode("a".repeat(MAX_CORPO_STRIPE));
+  assertEquals((await leggiCorpoLimitato(daFlusso(aPezzi(al, 7)), MAX_CORPO_STRIPE)).troppoGrande, false);
+  const oltre = new TextEncoder().encode("a".repeat(MAX_CORPO_STRIPE + 1));
+  const r = await leggiCorpoLimitato(daFlusso(aPezzi(oltre, 7)), MAX_CORPO_STRIPE);
+  assertEquals([r.troppoGrande, r.byte], [true, MAX_CORPO_STRIPE + 1]);
+});
+
+Deno.test("sic_12: il tetto di Stripe sta largo sopra un evento vero (qualche KB) e ben sotto i 10 MB", () => {
+  assertEquals(MAX_CORPO_STRIPE, 1024 * 1024);
+});
+
+Deno.test("sic_12: Stripe, la firma si verifica sul corpo letto a pezzi (UTF-8 spezzato, spazi, a capo finali: byte per byte)", async () => {
+  const stripe = new Stripe("sk_test_x", { apiVersion: "2024-06-20" });
+  // spazi e a capo in coda, accenti ed emoji: qualunque ritocco del testo rompe la firma
+  const payload = `{"id":"evt_1","object":"event","type":"x","data":{"object":{"n":"è€😀  "}}} \n\n`;
+  const secret = "whsec_test";
+  const header = await stripe.webhooks.generateTestHeaderStringAsync({ payload, secret });
+  const bytes = new TextEncoder().encode(payload);
+  const letto = await leggiCorpoLimitato(daFlusso(aPezzi(bytes, 3)), MAX_CORPO_STRIPE);
+  assertEquals(letto.testo, payload);
+  const ev = await stripe.webhooks.constructEventAsync(letto.testo, header, secret);
+  assertEquals(ev.id, "evt_1");
+  // controprova: un byte diverso e la firma non regge
+  let fallita = false;
+  try { await stripe.webhooks.constructEventAsync(letto.testo.trimEnd(), header, secret); } catch { fallita = true; }
+  assertEquals(fallita, true);
+});
+
+import { gestisciAvvisa, MAX_CORPO_AVVISA } from "./bgl-avvisa.ts";
+import { gestisciAccount, MAX_CORPO_ACCOUNT } from "./bgl-account.ts";
+import { gestisciPrenota, MAX_CORPO } from "./bgl-prenota.ts";
+
+Deno.test("sic_12: prenota, avvisa e account — corpo a pezzi oltre il tetto = 413 e il flusso è consumato; al tetto non è 413", async () => {
+  const env = { get: () => undefined };
+  const sbagliato = () => { throw new Error("non doveva essere chiamato"); };
+  const deps = { env, utente: sbagliato, rpc: sbagliato, invia: sbagliato, elimina: sbagliato } as never;
+  for (const [f, max] of [[gestisciPrenota, MAX_CORPO], [gestisciAvvisa, MAX_CORPO_AVVISA], [gestisciAccount, MAX_CORPO_ACCOUNT]] as const) {
+    const grande = daFlusso(aPezzi(new TextEncoder().encode(" ".repeat(max + 1)), 5));
+    const r = await (f as (r: Request, d: never) => Promise<Response>)(grande, deps);
+    assertEquals([r.status, (await r.json()).errore], [413, "richiesta_troppo_grande"]);
+    assertEquals(grande.bodyUsed, true);
+    const alTetto = daFlusso(aPezzi(new TextEncoder().encode(" ".repeat(max)), 5));
+    assertEquals(((await (f as (r: Request, d: never) => Promise<Response>)(alTetto, deps)).status) !== 413, true);
+  }
+});

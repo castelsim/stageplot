@@ -48,3 +48,6 @@ export async function leggiJsonLimitato(
 
 /** Le tre orc-*-notify ricevono solo un UUID in un oggetto: 4 KB sono cento volte tanto. */
 export const MAX_BODY_NOTIFY = 4 * 1024;
+
+/** Webhook di Stripe: un evento sta in qualche KB (i più grossi, con molti oggetti annidati, qualche decina); 1 MB è il largo. */
+export const MAX_CORPO_STRIPE = 1024 * 1024;

@@ -120,7 +120,7 @@ async function processQuotes(supabase: SupabaseClient, resendKey: string, mode: 
     const m = buildQuoteEmail(row, base);
     let ok = false;
     if (mode === "log") { console.info(rigaLogMail("preventivo", dest, m.subject)); ok = true; }
-    else ok = (await send(resendKey, dest, m.subject, m.html, m.text, quoteKey(id, attempts))).ok;
+    else ok = await tentaInvio(() => send(resendKey, dest, m.subject, m.html, m.text, quoteKey(id, attempts)));   /* sic_12 (#17): un errore lanciato non lascia il preventivo in «sending» */
     await supabase.from("orc_quotes").update({
       notify_status: outboxStatusAfterAttempt(ok, attempts), notify_attempts: attempts, notify_claimed_at: null,
     }).eq("id", id);

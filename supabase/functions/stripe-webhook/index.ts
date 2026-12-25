@@ -18,6 +18,7 @@ import {
   validatePaidConsultation,
 } from "../_shared/payment-integrity.ts";
 import { serviceRoleKey } from "../_shared/service-role-key.ts";
+import { leggiCorpoLimitato, MAX_CORPO_STRIPE } from "../_shared/corpo-limitato.ts";
 
 const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") ?? "", {
   apiVersion: "2024-06-20",
@@ -292,7 +293,11 @@ async function knownLifecycleBlockResponse(args: {
 Deno.serve(async (req) => {
   const sig = req.headers.get("stripe-signature");
   if (!sig) return new Response("missing signature", { status: 400 });
-  const body = await req.text();
+  // sic_12 (#4): il corpo grezzo si legge a pezzi con un tetto (1 MB: un evento Stripe sta in qualche KB) PRIMA della firma;
+  // il testo che ne esce è lo stesso di `req.text()` (stessa decodifica UTF-8), quindi la firma si verifica sugli stessi byte.
+  const letto = await leggiCorpoLimitato(req, MAX_CORPO_STRIPE);
+  if (letto.troppoGrande) return new Response("payload too large", { status: 413 });
+  const body = letto.testo;
   let event: Stripe.Event;
   try {
     event = await stripe.webhooks.constructEventAsync(
