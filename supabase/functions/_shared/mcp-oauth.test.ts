@@ -143,7 +143,7 @@ Deno.test("metadata: `resource` è IDENTICO all'URL del server e la sfida 401 pu
 // ─────────────────────────────────────────────────────────────────────────────────── il gestore, con il token utente
 // O3: con il token le RPC sono `mcp_utente_*` e l'account lo decide il database dal token (`auth.uid()`): nessuna di queste funzioni riceve un uid.
 type Salvata = { token: string; titolo: string; documento: unknown };
-type Letta = { cosa: "elenco" | "leggi"; token: string; arg: unknown };
+type Letta = { cosa: "elenco" | "leggi" | "cestina"; token: string; arg: unknown };
 function ambiente(opz: { viva?: boolean; abilitato?: boolean; jwksKo?: boolean; esito?: Record<string, unknown>; elenco?: Record<string, unknown>; leggi?: Record<string, unknown> } = {}) {
   const salvate: Salvata[] = [], lette: Letta[] = [], log: string[] = [], chiamate = { chiave: 0, sessione: 0, abilitato: 0 };
   const utente: DepsUtente = {
@@ -157,6 +157,8 @@ function ambiente(opz: { viva?: boolean; abilitato?: boolean; jwksKo?: boolean; 
     },
     elenco: (token, cerca) => { lette.push({ cosa: "elenco", token, arg: cerca }); return Promise.resolve((opz.elenco ?? { ok: true, totale: 0, progetti: [] }) as EsitoElenco); },
     leggi: (token, id) => { lette.push({ cosa: "leggi", token, arg: id }); return Promise.resolve((opz.leggi ?? { ok: false, errore: "non_trovato" }) as EsitoLeggi); },
+    // Q7: cestina_progetto con il token (l'account lo decide il database dal token)
+    cestina: (token, id) => { lette.push({ cosa: "cestina", token, arg: id }); return Promise.resolve({ ok: true, id, titolo: "Prova", cestinato_il: "2026-12-24T10:00:00Z", gia_nel_cestino: false }); },
   };
   const deps: Deps = {
     utente, log: (r) => log.push(r),
@@ -204,7 +206,7 @@ Deno.test("token valido: tools/list mostra i 7 strumenti (O3: anche elenco e let
   const r = await gestisciMcp(post(lista, await token()), deps);
   assertEquals(r.status, 200);
   const nomi = (await leggi(r)).result.tools.map((t: { name: string }) => t.name).sort();
-  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "componi_formazione", "controlla_disposizione", "controlla_evento", "crea_progetto", "cronologia_scheda", "elenco_progetti", "esporta_scheda", "esporta_stageplot", "leggi_progetto", "leggi_scheda", "link_vivo", "prossimi_eventi", "ripristina_scheda", "tipi_elemento"]);
+  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "cestina_progetto", "componi_formazione", "controlla_disposizione", "controlla_evento", "crea_progetto", "cronologia_scheda", "elenco_progetti", "esporta_scheda", "esporta_stageplot", "leggi_progetto", "leggi_scheda", "link_vivo", "prossimi_eventi", "ripristina_scheda", "tipi_elemento"]);
   assertEquals(chiamate.chiave, 0);
 });
 Deno.test("crea_progetto con token utente: passa il TOKEN alla RPC (l'account lo decide il database); il corpo non può indicare un altro account", async () => {
@@ -361,7 +363,7 @@ Deno.test("la chiave spk_ resta com'era: 7 strumenti, nessuna verifica del token
   const r = await gestisciMcp(post(lista, chiave), deps);
   assertEquals(r.status, 200);
   const nomi = (await leggi(r)).result.tools.map((t: { name: string }) => t.name).sort();
-  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "componi_formazione", "controlla_disposizione", "controlla_evento", "crea_progetto", "cronologia_scheda", "elenco_progetti", "esporta_scheda", "esporta_stageplot", "leggi_progetto", "leggi_scheda", "link_vivo", "prossimi_eventi", "ripristina_scheda", "tipi_elemento"]);
+  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "cestina_progetto", "componi_formazione", "controlla_disposizione", "controlla_evento", "crea_progetto", "cronologia_scheda", "elenco_progetti", "esporta_scheda", "esporta_stageplot", "leggi_progetto", "leggi_scheda", "link_vivo", "prossimi_eventi", "ripristina_scheda", "tipi_elemento"]);
   assertEquals([chiamate.sessione, chiamate.abilitato], [0, 0]);
 });
 
@@ -399,11 +401,11 @@ Deno.test("ogni strumento ha title e annotazioni coerenti (readOnlyHint o destru
       assertEquals(a.title, t.title, t.name + ": annotations.title");
       if (a.readOnlyHint) assertEquals(a.destructiveHint, false, t.name + ": uno strumento di sola lettura non distrugge");
     }
-    // nessuno strumento cancella un progetto; sono distruttivi (destructiveHint true) solo quelli che SOSTITUISCONO o SPENGONO qualcosa: link_vivo (L2e: revoca, rigenera),
+    // nessuno strumento cancella un progetto per sempre (Q7: cestina_progetto lo sposta nel Cestino dell'editor, solo se è una bozza del connettore); sono distruttivi (destructiveHint true) solo quelli che SOSTITUISCONO o SPENGONO qualcosa: link_vivo (L2e: revoca, rigenera),
     // aggiorna_sezione e ripristina_scheda (Q1: riscrivono il testo di una sezione, anche se la versione precedente resta in cronologia)
-    assert(tools.every((t) => t.annotations?.destructiveHint === ["link_vivo", "aggiorna_sezione", "ripristina_scheda"].includes(t.name)));
+    assert(tools.every((t) => t.annotations?.destructiveHint === ["link_vivo", "aggiorna_sezione", "ripristina_scheda", "cestina_progetto"].includes(t.name)));
     // crea_progetto, link_vivo e i tre strumenti che scrivono la scheda non sono di sola lettura; gli altri leggono soltanto
-    for (const t of tools) assertEquals(t.annotations?.readOnlyHint, !["crea_progetto", "link_vivo", "aggiorna_sezione", "aggiungi_nota", "ripristina_scheda"].includes(t.name), t.name);
+    for (const t of tools) assertEquals(t.annotations?.readOnlyHint, !["crea_progetto", "link_vivo", "aggiorna_sezione", "aggiungi_nota", "ripristina_scheda", "cestina_progetto"].includes(t.name), t.name);
   }
 });
 
@@ -496,4 +498,14 @@ Deno.test("D4: i 401 si leggono dal browser (Expose-Headers con www-authenticate
   assertEquals(r.status, 401);
   assertStringIncludes((r.headers.get("access-control-expose-headers") ?? "").toLowerCase(), "www-authenticate");
   await r.body?.cancel();
+});
+
+Deno.test("Q7: cestina_progetto con il token passa il TOKEN e solo l'id alla RPC; un `user_id` negli argomenti non conta", async () => {
+  const { deps, lette } = ambiente();
+  const t = await token();
+  const r = await gestisciMcp(post(chiama("cestina_progetto", { id: ID, user_id: UID_B, uid: UID_B }), t), deps);
+  assertEquals(r.status, 200);
+  const j = await leggi(r);
+  assert(!j.result.isError, JSON.stringify(j.result).slice(0, 200));
+  assertEquals(lette, [{ cosa: "cestina", token: t, arg: ID }]);
 });

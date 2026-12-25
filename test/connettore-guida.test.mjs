@@ -114,7 +114,7 @@ test("niente prezzi, abbonamenti, crediti o «gratis per sempre»; niente dati r
   for (const p of [IT, EN, "privacy/index.html", "termini/index.html"]) {
     const sezione = p.startsWith("privacy") ? leggi(p).split('id="agenti"')[1].split("<h2>11.")[0] : p.startsWith("termini") ? leggi(p).split('id="agenti"')[1].split("<h2>12.")[0] : leggi(p);
     const t = testoVisibile(sezione);
-    assert.doesNotMatch(t, /€|\bEUR\b|\$\s?\d|abbonament|subscription|credit[io]|per sempre|forever|\bprezz|\bprice|upgrade|a pagamento|pay\b|premium|carnet/i, p);
+    assert.doesNotMatch(t, /€|\bEUR\b|\$\s?\d|abbonament|subscription|credit[io]|(gratis|gratuit\w+|free)\s+(per sempre|forever)|\bprezz|\bprice|upgrade|a pagamento|pay\b|premium|carnet/i, p);
     assert.doesNotMatch(sezione, /castellansimone|gmail\.com/i, p + ": il contatto del connettore è info@stageplot.it");
   }
 });
@@ -152,4 +152,12 @@ test("dati strutturati (25/12/2026): Article + BreadcrumbList + FAQPage validi, 
     const blocco = sm.slice(sm.indexOf("<loc>https://stageplot.it/" + rel + "</loc>"));
     assert.match(blocco.slice(0, blocco.indexOf("</url>")), /hreflang="it"[\s\S]*hreflang="en"[\s\S]*hreflang="x-default"/);
   }
+});
+
+test("termini §11 (25/12/2026): la frase sul Cestino è quella approvata da Simone, identica, e la data dei termini è 25 dicembre 2026", () => {
+  const FRASE = "Se colleghi un assistente, può spostare nel Cestino solo i progetti creati da lui nelle ultime 24 ore e che non hai modificato nell'editor; dal Cestino li recuperi quando vuoi. L'assistente non può eliminare nulla per sempre.";
+  const t = leggi("termini/index.html");
+  assert.equal(t.split(FRASE).length - 1, 1, "la frase approvata compare una sola volta, parola per parola");
+  assert.ok(t.split('id="agenti"')[1].split("<h2>12.")[0].includes(FRASE), "sta nella sezione 11 (uso tramite assistenti)");
+  assert.match(t, /<p class="updated">Ultimo aggiornamento: 25 dicembre 2026 \(uso tramite assistenti, sezione 11\)<\/p>/);
 });

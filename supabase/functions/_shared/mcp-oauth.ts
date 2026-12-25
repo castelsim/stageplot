@@ -226,6 +226,11 @@ export async function linkVivoUtente(cliente: ClienteRpc, id: string, azione: st
   return esitoRpc(await cliente.rpc("mcp_utente_link_vivo", { p_id: id, p_azione: azione, p_scena: scena }));
 }
 
+/** Q7 (0143): sposta nel Cestino un progetto creato dal connettore (24 ore, mai toccato dall'editor); le condizioni le controlla la RPC con l'account del token */
+export async function cestinaProgettoUtente(cliente: ClienteRpc, id: string): Promise<EsitoGenerico> {
+  return esitoRpc(await cliente.rpc("mcp_utente_cestina_progetto", { p_id: id }));
+}
+
 /** Scheda evento (0116): le sei RPC ammesse del token. Stesse regole della chiave; l'account è quello del token. */
 export async function schedaLeggiUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
   return esitoRpc(await cliente.rpc("mcp_utente_scheda_leggi", a));
