@@ -2207,7 +2207,7 @@ svg.names-hidden .orc-name{display:none}
   #mTitle:focus{outline:none;border-color:var(--accent);background:var(--surface)}
   .mtop-sub{display:flex;align-items:center;gap:4px;min-width:0;margin-top:-4px;font-size:12px;line-height:16px;color:var(--text-2);white-space:nowrap}   /* N11_usa_3: senza overflow:hidden, che tagliava l'area di tocco della pastiglia; i pezzi si stringono da soli (chip con ellipsis) */
   .mtop-sub #mStageSum{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}   /* si stringe con i puntini: senza overflow sul contenitore, una riga lunga spingeva fuori la pastiglia (N11_usa_3) */
-  .mtop-sub .doc-chip-m:not([hidden]){display:inline-flex;align-items:center;gap:3px;flex:0 1 auto;min-width:0;max-width:none;margin:0;padding:0;border:0;border-radius:0;background:none;font-size:12px;font-weight:400;color:inherit;overflow:hidden;text-overflow:ellipsis}
+  .mtop-sub .doc-chip-m:not([hidden]){display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;min-width:0;max-width:65%;margin:0;padding:0;border:0;border-radius:0;background:none;font-size:12px;font-weight:400;color:inherit;overflow:hidden;text-overflow:ellipsis}
   .mtop-sub .doc-chip-m::before{content:"·";margin-right:2px}
   .mtop-sub .doc-chip-m svg{width:12px;height:12px;flex:0 0 auto}
   .mtop-sub .doc-chip-m.warn{color:var(--danger);font-weight:600}
@@ -5375,4 +5375,12 @@ body.stage-edit #dragHint,body.props-expanded #dragHint{display:none}
   #mTitle:focus-visible{outline-offset:-3px}
   body.stage-edit #props{height:34vh}
   body.stage-edit main{bottom:calc(34vh + 53px + env(safe-area-inset-bottom,0px))}
+}
+
+/* UI-3 (25/12): tocchi a 40 px per Scheda e Scaletta sul telefono, senza ingrandire il testo (D1, D4, D5) */
+@media (max-width:880px), (pointer:coarse){
+  .sc-pan .sc-b,.sc-pan .sc-seg button{min-height:40px}
+  .sc-pan .sc-x{width:40px;height:40px}
+  .sc-pan .sc-seg .sc-lnk{min-width:40px}
+  #props #scalettaSec .sc-tit,#props #scalettaSec .sc-dur,#props #scalettaSec .sc-note{min-height:40px}
 }
