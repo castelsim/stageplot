@@ -1817,7 +1817,8 @@ svg.names-hidden .orc-name{display:none}
   .sc-azr{display:flex;gap:6px}
   .sc-pdf{margin:12px 0 4px;padding-top:8px;border-top:1px solid var(--border)}
   .sc-pdf-h{font-size:12px;font-weight:600;color:var(--text-2);margin-bottom:6px}
-  .sc-pdfb{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .sc-pdfb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .sc-pdfb .sc-b{white-space:normal;line-height:1.2}   /* PDP L1: a 375 px in inglese i bottoni sbordavano di 13 px */
   .sc-conf details{font-size:12px}
   .sc-conf summary{cursor:pointer;color:var(--text-2)}
   .sc-seg{display:flex;align-items:center;gap:4px;margin:4px 0 6px}
@@ -1852,6 +1853,36 @@ svg.names-hidden .orc-name{display:none}
   .sc-cr-t{font-size:13px}
   .sc-cr-s{font-size:12px;color:var(--text-3)}
   .sc-cr .sc-az{margin-top:6px}
+  /* PIANO DI PRODUZIONE (PDP L1, 25/12/2026): la scheda letta come un piano. Righe da 40 px (44 sul telefono), testo tagliato a due righe che si apre al tocco */
+  .pp-stato{display:flex;gap:8px;align-items:center;padding:4px 0 8px;font-size:12px;color:var(--text-2);border-bottom:1px solid var(--border)}
+  .pp-q{margin-left:auto}
+  .pp-f{font:600 11px/18px var(--font-ui);border:1px solid var(--border);border-radius:999px;padding:1px 8px}
+  .pp-f.dc{color:var(--warning);border-color:var(--warning-border);background:var(--warning-bg)}
+  .pp-f.ok{color:var(--success);border-color:var(--success-border);background:var(--success-bg)}
+  .pp-bl{padding-top:10px}
+  .pp-h{display:flex;align-items:baseline;gap:8px;font:700 11px var(--font-ui);letter-spacing:.04em;text-transform:uppercase;color:var(--text-3);padding-bottom:4px}
+  .pp-h i{font-style:normal;font-weight:500;letter-spacing:0;text-transform:none;margin-left:auto}
+  .pp-d{font:700 12px var(--font-ui);color:var(--text-2);padding:6px 0 2px}
+  .pp-r{display:flex;align-items:flex-start;gap:9px;width:100%;box-sizing:border-box;text-align:left;background:none;border:0;border-top:1px solid var(--border);border-radius:0;margin:0;padding:8px 0;min-height:40px;font:13px/1.35 var(--font-ui);color:var(--text);cursor:pointer}
+  .pp-r:hover{background:var(--surface-2)}
+  .pp-ora{flex:0 0 44px;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  .pp-et{flex:0 0 86px;color:var(--text-2);font-weight:600;overflow-wrap:anywhere}
+  .pp-c{flex:1;min-width:0;display:block;overflow-wrap:anywhere}
+  .pp-t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .pp-s{display:block;font-size:11px;color:var(--text-3)}
+  .pp-r.largo .pp-t{display:block}
+  .pp-k{flex:0 0 auto;font-weight:600;font-size:11px;line-height:16px;border-radius:999px;padding:0 7px;border:1px solid var(--warning-border);color:var(--warning);background:var(--warning-bg);white-space:nowrap}
+  .pp-cont{display:flex;align-items:flex-start;gap:8px;border-top:1px solid var(--border)}
+  .pp-cont .pp-r{flex:1;min-width:0;border-top:0}
+  .pp-tel{display:inline-flex;align-items:center;min-height:40px;min-width:40px;justify-content:flex-end;color:var(--accent-strong);font:600 12px var(--font-ui)}
+  .pp-chips{display:flex;flex-wrap:wrap;gap:10px 6px;padding-top:14px}
+  .pp-chip{position:relative;font:12px/1 var(--font-ui);color:var(--text-2);background:none;border:1px solid var(--border);border-radius:var(--r-md);padding:0 9px;min-height:30px;cursor:pointer}
+  .pp-chip::before{content:"";position:absolute;left:0;right:0;top:-5px;bottom:-5px}
+  .pp-chip b{color:var(--text)}
+  .pp-chip.dc{border-color:var(--warning-border);background:var(--warning-bg)}
+  .pp-lnk-b{align-self:flex-start;border:0;background:none;padding:0;margin-top:6px;min-height:40px;font:600 12px var(--font-ui);color:var(--accent-strong);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+  .pp-inv{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding-top:6px}
+  @media (max-width:700px){ .pp-r,.pp-tel,.pp-lnk-b{min-height:44px} }
   body.sc-aperta{overscroll-behavior:none}
   .sc-pan{width:min(480px,100vw)}
   @media (min-width:701px) and (max-width:880px){ .sc-ov{bottom:calc(53px + env(safe-area-inset-bottom,0px))} }   /* il dock in basso resta libero */
