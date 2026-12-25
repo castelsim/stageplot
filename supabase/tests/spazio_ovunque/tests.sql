@@ -77,7 +77,7 @@ begin
   update public.stageplot_projects set data = jsonb_build_object('k', repeat('4', 300)) where id = q;           -- 310 di progetto + 730 di cronologia = 1040 > 1000: passa, la cronologia non conta (0147)
   assert (select count(*) from public.stageplot_palco_storico where project_id = q) = 3, '2g tre punti';
   update public.stageplot_projects set thumbnail = repeat('t', 580) where id = q;
-  assert (select count(*) from public.stageplot_palco_storico where project_id = q) = 4, '2h la cronologia non si cancella per far entrare il progetto';
+  assert (select count(*) from public.stageplot_palco_storico where project_id = q) = 3, '2h la cronologia non si cancella per far entrare il progetto';   -- restano i 3: la miniatura non fa un punto
   assert (select bytes from public.stageplot_spazio where user_id = '00000000-0000-0000-0000-0000000000a3') = (select public.stageplot_peso(data, thumbnail, venue_image::text) from public.stageplot_projects where id = q) + (select sum(byte) from public.stageplot_palco_storico where project_id = q), '2i contatore = progetto + cronologia';
   --     limite duro della cronologia: 2 volte il tetto
   for i in 1..8 loop
