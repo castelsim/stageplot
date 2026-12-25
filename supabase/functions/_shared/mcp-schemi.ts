@@ -52,12 +52,10 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
     scene: lista({ id: testoOpz, indice: numOpz, palco: z.looseObject({}).optional(), elementi_totali: numOpz, elementi: z.array(z.looseObject({})), dati_utente: datiUtente }),
     dati_utente: datiUtente,
   }),
-  // N8-2: con `spazio` la lettura è uno spazio dedicato (voci o persone, versione, campi; campi in più passano, l'oggetto è «largo»): `sezioni` e `dati_utente_progetto` non sono più obbligatori
   leggi_scheda: oggetto({
-    avviso: z.string(), id: testoOpz, link: testoOpz, revisione: numOpz, telefoni_oscurati: z.boolean(), dati_utente_progetto: datiUtente.optional(),
-    sezioni: lista({ sezione: z.string(), nome: testoOpz, versione: numOpz, aggiornato_il_roma: testoOpz, formato: testoOpz, dati_utente: datiUtente }).optional(),
+    avviso: z.string(), id: testoOpz, link: testoOpz, revisione: numOpz, telefoni_oscurati: z.boolean(), dati_utente_progetto: datiUtente,
+    sezioni: lista({ sezione: z.string(), nome: testoOpz, versione: numOpz, aggiornato_il_roma: testoOpz, formato: testoOpz, dati_utente: datiUtente }),
   }),
-  modifica_spazio: oggetto({ ok: z.boolean(), spazio: testoOpz, versione: numOpz, revisione: numOpz }),
   aggiorna_sezione: oggetto({ ok: z.boolean(), sezione: testoOpz, versione: numOpz, revisione: numOpz, nessun_cambiamento: z.boolean().optional() }),
   aggiungi_nota: oggetto({ ok: z.boolean(), sezione: testoOpz, versione: numOpz, revisione: numOpz, aggiunta_il: testoOpz }),
   cronologia_scheda: oggetto({
@@ -93,4 +91,14 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
     link: z.union([z.string(), lista({ link: z.string(), scena: z.string().nullable().optional(), creato_il_roma: testoOpz })]).optional(),
     scena: z.string().nullable().optional(), creato_il_roma: testoOpz, nuovo: z.boolean().optional(), avviso: testoOpz, revocati: numOpz, nota: testoOpz,
   }),
+};
+
+/** N8-2: gli schemi di uscita che esistono SOLO con gli spazi dedicati accesi (a interruttore spento `tools/list` è identico a prima) */
+export const SCHEMI_SPAZI: Record<string, z.ZodType> = {
+  // con `spazio` la lettura è uno spazio dedicato (voci o persone, versione, campi; campi in più passano): `sezioni` e `dati_utente_progetto` non sono più obbligatori
+  leggi_scheda: oggetto({
+    avviso: z.string(), id: testoOpz, link: testoOpz, revisione: numOpz, telefoni_oscurati: z.boolean(), dati_utente_progetto: datiUtente.optional(),
+    sezioni: lista({ sezione: z.string(), nome: testoOpz, versione: numOpz, aggiornato_il_roma: testoOpz, formato: testoOpz, dati_utente: datiUtente }).optional(),
+  }),
+  modifica_spazio: oggetto({ ok: z.boolean(), spazio: testoOpz, versione: numOpz, revisione: numOpz }),
 };

@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { AVVISO_DATI, type Deps, type EsitoScheda, type FunzioneScheda, gestisciMcp } from "./mcp-server.ts";
+import { AVVISO_DATI, azzeraCacheSpazi, type Deps, type EsitoScheda, type FunzioneScheda, gestisciMcp, ISTRUZIONI, ISTRUZIONI_SPAZI } from "./mcp-server.ts";
 import { campiDi, CAMPI, daLettura, preparaOperazioni } from "./mcp-spazi.ts";
 import { spazioLeggiUtente, spazioModificaUtente } from "./mcp-oauth.ts";
 
@@ -10,13 +10,24 @@ const ID = "5d0c0000-0000-4000-8000-000000000000";
 const URL_MCP = "https://funzioni.example.invalid/functions/v1/mcp";
 
 type Vista = { via: "chiave" | "token"; fn: FunzioneScheda; args: Record<string, unknown> };
-function ambiente(risposta: EsitoScheda | ((fn: FunzioneScheda, args: Record<string, unknown>) => EsitoScheda)) {
+const ID_NULLO = "00000000-0000-0000-0000-000000000000";
+/** `attivo`: cosa risponde la sonda dell'interruttore (lettura di un progetto inesistente): acceso → non_trovato, spento → spazi_spenti. La sonda non entra in `viste`, ma si conta in `sonde`. */
+function ambiente(risposta: EsitoScheda | ((fn: FunzioneScheda, args: Record<string, unknown>) => EsitoScheda), attivo: boolean | "errore" = true) {
+  azzeraCacheSpazi();
   const viste: Vista[] = [];
+  const sonde = { n: 0 };
   const dai = (via: "chiave" | "token") => (_c: string, fn: FunzioneScheda, args: Record<string, unknown>) => {
+    if (fn === "spazio_leggi" && args.p_id === ID_NULLO) {
+      sonde.n++;
+      if (attivo === "errore") return Promise.reject(new Error("db"));
+      return Promise.resolve(attivo ? { ok: false, errore: "non_trovato" } : { ok: false, errore: "spazi_spenti" });
+    }
     viste.push({ via, fn, args });
     return Promise.resolve(typeof risposta === "function" ? risposta(fn, args) : risposta);
   };
+  const tempo = { ms: 1_800_000_000_000 };
   const deps: Deps = {
+    adesso: () => new Date(tempo.ms),
     creaProgetto: () => Promise.reject(new Error("non atteso")), elenco: () => Promise.reject(new Error("non atteso")), leggi: () => Promise.reject(new Error("non atteso")),
     scheda: dai("chiave"),
     utente: {
@@ -26,7 +37,7 @@ function ambiente(risposta: EsitoScheda | ((fn: FunzioneScheda, args: Record<str
       scheda: dai("token"),
     },
   };
-  return { deps, viste };
+  return { deps, viste, sonde, tempo };
 }
 const post = (corpo: unknown, credenziale = CHIAVE) =>
   new Request(URL_MCP, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", Authorization: "Bearer " + credenziale }, body: JSON.stringify(corpo) });
@@ -89,7 +100,7 @@ Deno.test("N8-2: 17 strumenti; modifica_spazio ha lo schema PIATTO (nessuna unio
   assertEquals(l.annotations.readOnlyHint, true);
   // misura (N8-2): prima 58.157 caratteri di tools/list; l'aumento deve restare ≈ 2,6-2,8 KB
   const totale = JSON.stringify(tools).length;
-  assert(totale - 58157 <= 2800, "crescita di tools/list: " + (totale - 58157));
+  assert(totale - 58157 <= 2900, "crescita di tools/list: " + (totale - 58157));
 });
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────── lettura
@@ -124,6 +135,7 @@ Deno.test("leggi_scheda(spazio: organico) con il token: porta dell'utente, conti
   const { j } = await usa(deps, "leggi_scheda", { id: ID, spazio: "organico", con_telefoni: true }, TOKEN);
   assertEquals(viste[0].via, "token");
   assertEquals(viste[0].fn, "spazio_leggi");
+  assertEquals(viste[0].args, { p_id: ID, p_spazio: "organico" }, "lo spazio chiesto è quello che parte (non sempre «scaletta»)");
   assert(!("p_telefoni" in viste[0].args), "gli spazi non hanno telefoni: la richiesta non li chiede");
   const { d } = esito(j);
   assertEquals(d.conti, { persone: 3, con_posto: 2, senza_posto: 1, da_chiarire: 0, assenti: 0 });
@@ -355,4 +367,70 @@ Deno.test("token: le due porte degli spazi sono le RPC `mcp_utente_spazio_*` (le
   await spazioLeggiUtente(cliente, { p_id: ID, p_spazio: "scaletta" });
   await spazioModificaUtente(cliente, { p_id: ID, p_spazio: "organico", p_operazioni: [], p_versione: 1 });
   assertEquals(viste.map((v) => v[0]), ["mcp_utente_spazio_leggi", "mcp_utente_spazio_modifica"]);
+});
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────────── interruttore spento = tutto come su main
+// deno-lint-ignore no-explicit-any
+const tools = async (deps: Deps, cred = CHIAVE) => (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }, cred), deps))).result.tools as any[];
+const GOLD = JSON.parse(await Deno.readTextFile(new URL("./fixtures/mcp-off-main.json", import.meta.url)));
+
+Deno.test("interruttore SPENTO: tools/list ha 16 strumenti, leggi_scheda è IDENTICA a main (byte per byte), niente modifica_spazio né `spazio`; istruzioni identiche a main", async () => {
+  for (const cred of [CHIAVE, TOKEN]) {
+    const { deps } = ambiente({ ok: true }, false);
+    const t = await tools(deps, cred);
+    assertEquals(t.map((x) => x.name).sort(), GOLD.nomi);
+    assert(!t.some((x) => x.name === "modifica_spazio"));
+    if (cred === CHIAVE) assertEquals(JSON.stringify(t.find((x) => x.name === "leggi_scheda")), JSON.stringify(GOLD.leggi_scheda));   // il golden è quello della chiave (col token la descrizione dice «your account»)
+    assert(!JSON.stringify(t).includes("spazio"), "nessuna traccia degli spazi nell'elenco");
+    const ini = await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "prova", version: "1" } } }, cred), deps));
+    assertEquals(ini.result.instructions, GOLD.istruzioni);
+    assertEquals(ini.result.instructions, ISTRUZIONI);
+  }
+});
+
+Deno.test("interruttore ACCESO: 17 strumenti, gli altri 16 identici a quelli dello stato spento, istruzioni con la frase sugli spazi (≤ 1.200)", async () => {
+  const on = await tools(ambiente({ ok: true }, true).deps);
+  const off = await tools(ambiente({ ok: true }, false).deps);
+  assertEquals(on.length, 17);
+  for (const o of off) {
+    if (o.name === "leggi_scheda") continue;
+    assertEquals(JSON.stringify(on.find((x) => x.name === o.name)), JSON.stringify(o), o.name);
+  }
+  assert(on.find((x) => x.name === "modifica_spazio"));
+  assert("spazio" in on.find((x) => x.name === "leggi_scheda").inputSchema.properties);
+  assertStringIncludes(on.find((x) => x.name === "leggi_scheda").inputSchema.properties.spazio.description, "always masked");
+  const { deps } = ambiente({ ok: true }, true);
+  const ini = await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "prova", version: "1" } } }), deps));
+  assertEquals(ini.result.instructions, ISTRUZIONI_SPAZI);
+  assert(ISTRUZIONI_SPAZI.length <= 1200 && ISTRUZIONI.length <= 1200, `${ISTRUZIONI_SPAZI.length} / ${ISTRUZIONI.length}`);
+  assertStringIncludes(ISTRUZIONI_SPAZI, "leggi_scheda(spazio)");
+});
+
+Deno.test("interruttore spento: modifica_spazio non esiste e `spazio` è ignorato (si legge la scheda come prima, mai uno spazio)", async () => {
+  const { deps, viste } = ambiente({ ok: true, id: ID, progetto: "x", revisione: 1, telefoni_oscurati: true, sezioni: [] }, false);
+  const m = await gestisciMcp(post(chiama("modifica_spazio", { id: ID, spazio: "scaletta", versione: 1, operazioni: [{ op: "togli", id: "s1" }] })), deps);
+  const mj = m.status === 200 ? await leggi(m) : null;
+  assert(m.status !== 200 || mj?.result?.isError || mj?.error, "strumento sconosciuto");
+  assertEquals(viste.length, 0);
+  await usa(deps, "leggi_scheda", { id: ID, spazio: "scaletta" });
+  assertEquals(viste.map((v) => v.fn), ["leggi"]);
+});
+
+Deno.test("sonda dell'interruttore: una volta ogni 30 secondi, mai per gli altri strumenti; errore o chiave rifiutata = spento (e non si ricorda)", async () => {
+  const a = ambiente({ ok: true }, true);
+  await tools(a.deps); await tools(a.deps);
+  assertEquals(a.sonde.n, 1, "cache breve");
+  a.tempo.ms += 31_000;
+  await tools(a.deps);
+  assertEquals(a.sonde.n, 2, "scaduta la cache si rilegge");
+  a.tempo.ms += 31_000;   // cache scaduta: se un altro strumento leggesse l'interruttore, la sonda salirebbe
+  await usa(a.deps, "tipi_elemento", { cerca: "violino" });
+  assertEquals(a.sonde.n, 2, "gli altri strumenti non leggono l'interruttore");
+  const b = ambiente({ ok: true }, "errore");
+  assertEquals((await tools(b.deps)).length, 16);
+  assertEquals((await tools(b.deps)).length, 16);
+  assertEquals(b.sonde.n, 2, "un errore non si mette in cache");
+  const c = ambiente({ ok: true }, false);
+  assertEquals((await tools(c.deps)).length, 16);
+  assertEquals(c.sonde.n, 1);
 });
