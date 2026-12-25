@@ -315,3 +315,46 @@ run("pro 11: la funzione pro_raccolta_per e il trigger non si chiamano da fuori 
   const r = await rpc(env, a.tok, "pro_raccolta_per", { p_uid: a.uid });
   assert.equal(r.ok, false, "un utente non chiama pro_raccolta_per");
 });
+
+run("pro 12: fusione di comuni — pro_comuni_fusione sposta le schede sul comune nuovo e toglie i vecchi; da fuori nessuno la chiama; errori = niente a metà", async () => {
+  await prepara();
+  const V1 = "990011", V2 = "990012", NUOVO = "990013";
+  await sql(`insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
+    ('${V1}', 'Comune Vecchio Uno', 'ZZ', 'Regione di Prova', 45.5, 12.0), ('${V2}', 'Comune Vecchio Due', 'ZZ', 'Regione di Prova', 45.6, 12.1),
+    ('${NUOVO}', 'Comune Fuso', 'ZZ', 'Regione di Prova', 45.55, 12.05) on conflict (istat) do nothing;`);
+  const a = await account("pro-f1", S), b = await account("pro-f2", S), c = await account("pro-f3", S);
+  assert.ok((await crea(a, { comune_istat: V1 })).ok, "scheda sul vecchio uno");
+  assert.ok((await crea(b, { comune_istat: V2 })).ok, "scheda sul vecchio due");
+  assert.ok((await crea(c, { comune_istat: C1 })).ok, "scheda su un comune che non c'entra");
+  /* permessi: né l'anonimo né un utente con account */
+  const q = JSON.parse(await sql(`select json_build_object(
+    'anon', has_function_privilege('anon','public.pro_comuni_fusione(text[],text)','execute'),
+    'auth', has_function_privilege('authenticated','public.pro_comuni_fusione(text[],text)','execute'),
+    'srv',  has_function_privilege('service_role','public.pro_comuni_fusione(text[],text)','execute'),
+    'sec_def', (select prosecdef from pg_proc where proname='pro_comuni_fusione'))`));
+  assert.deepEqual(q, { anon: false, auth: false, srv: true, sec_def: true });
+  assert.equal((await rpc(env, a.tok, "pro_comuni_fusione", { p_vecchi: [V1], p_nuovo: NUOVO })).ok, false, "un utente non la chiama");
+  assert.equal(await sql(`select count(*) from public.geo_comuni where istat = '${V1}'`), "1", "il comune vecchio è ancora lì");
+  /* errori: niente a metà (le schede restano dove sono, i comuni restano tutti) */
+  const errori = [[[V1], "990099"], [[], NUOVO], [[V1], NUOVO.slice(1)], [[NUOVO, V1], NUOVO], [["12345"], NUOVO]];
+  for (const [vecchi, nuovo] of errori) {
+    const r = await rpc(env, admin(env), "pro_comuni_fusione", { p_vecchi: vecchi, p_nuovo: nuovo });
+    assert.equal(r.ok, false, "da rifiutare: " + JSON.stringify([vecchi, nuovo]));
+  }
+  assert.equal(await sql(`select count(*) from public.pro_profili where comune_istat = '${V1}'`), "1", "dopo gli errori la scheda è ancora sul vecchio uno");
+  assert.equal(await sql(`select count(*) from public.geo_comuni where istat in ('${V1}','${V2}','${NUOVO}')`), "3");
+  /* la fusione vera */
+  const ok = await rpc(env, admin(env), "pro_comuni_fusione", { p_vecchi: [V1, V2], p_nuovo: NUOVO });
+  assert.ok(ok.ok, JSON.stringify(ok.d));
+  assert.equal(ok.d, 2, "due schede spostate");
+  assert.equal(await sql(`select count(*) from public.geo_comuni where istat in ('${V1}','${V2}')`), "0", "i comuni vecchi non ci sono più");
+  assert.equal((await mie(a)).d[0].comune_istat, NUOVO);
+  assert.equal((await mie(b)).d[0].comune_istat, NUOVO);
+  assert.equal((await mie(c)).d[0].comune_istat, C1, "la scheda di un altro comune non si muove");
+  /* chiamata ripetuta: nessun comune vecchio da togliere, nessuna scheda da spostare, nessun errore */
+  const di_nuovo = await rpc(env, admin(env), "pro_comuni_fusione", { p_vecchi: [V1, V2], p_nuovo: NUOVO });
+  assert.ok(di_nuovo.ok && di_nuovo.d === 0, "ripetuta = 0 schede");
+  await sql(`delete from public.pro_profili where user_id in (select id from auth.users where email like 'sp-bgl-%-${S}@example.invalid');
+    delete from public.geo_comuni where istat in ('${NUOVO}');`);
+  await pulisci();
+});
