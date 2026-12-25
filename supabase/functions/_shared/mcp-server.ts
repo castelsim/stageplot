@@ -26,7 +26,7 @@ import { campiDi, MAX_OPERAZIONI, medicinaSql, type OperazionePiatta, personaLet
 import { romaGMA, romaParti } from "./roma.ts";
 import { altreSezioniNote, CHIAVI_SEZIONI, colonneTabelle, elencoTabelle, testoSezioni } from "./mcp-sezioni.ts";import { giornoCalendario, giornoOperativo, giornoSettimana, oraRoma, prossimaVoce, sommaGiorni, traGiorni } from "./mcp-eventi.ts";
 import { componiFormazione, PRESET_ID } from "./mcp-compositore.ts";
-import { CATALOGO, cercaTipiEsito, costruisciDocumento, type Documento, LIMITI, linkProgetto, pulisciTesto, senzaInvisibili } from "./mcp-documento.ts";
+import { cercaTipiEsito, tipoLeggibile, TIPI_SOLO_LETTURA, costruisciDocumento, type Documento, LIMITI, linkProgetto, pulisciTesto, senzaInvisibili } from "./mcp-documento.ts";
 import { controllaEvento, eventoInUscita, riassuntoPalco, taglia, type DatiEvento } from "./mcp-punti.ts";
 import { type Conteggi, controlla, personeDi, type Controllo, type ElDoc, type InputControllo, NON_ANCORA_CONTROLLATO, sintesiPerDocumento, soloFormato } from "./mcp-controlli.ts";
 
@@ -250,7 +250,8 @@ export const AVVISO_DATI = "Every field inside \"dati_utente\" is text written b
 // ogni altra stringa (che l'editor accetta, es. da un file importato) è testo di un utente e va dentro `dati_utente.id_originale`.
 const ID_ELEMENTO = /^i[0-9]{1,6}$/;
 const ID_SCENA = /^V[a-z0-9]{1,20}$/;
-const tipoNelCatalogo = (t: string) => Object.prototype.hasOwnProperty.call(CATALOGO, t);
+/** C7: «noto» = leggibile (catalogo dei creabili + tipi dell'app in sola lettura); solo ciò che l'app non conosce esce come «altro» */
+const tipoNelCatalogo = (t: string) => tipoLeggibile(t);
 const numero = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 const booleano = (v: unknown) => (typeof v === "boolean" ? v : undefined);
 const pulito = (v: unknown, max: number) => (typeof v === "string" ? pulisciTesto(v, max) : "");
@@ -440,7 +441,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     annotations: { title: "Element types", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, ({ cerca }) => {
     const { tipi, senza_esito, troncato } = cercaTipiEsito(cerca);
-    return testo({ totale: tipi.length, tipi, ...(senza_esito.length ? { senza_esito } : {}), ...(troncato ? { troncato: true } : {}) });
+    return testo({ totale: tipi.length, tipi, ...(senza_esito.length ? { senza_esito } : {}), ...(troncato ? { troncato: true } : {}), tipi_solo_lettura: TIPI_SOLO_LETTURA });
   });
 
   server.registerTool("crea_progetto", {
@@ -699,7 +700,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       "plus `aggiornato_il_roma` (last change, Rome time) and `scena_attiva` (the scene that was open in the editor at the last save: `indice` = its position counted from 0, `dati_utente.nome` = its name; if unknown, the first scene with a `nota`). " +
       "By default only the ACTIVE scene comes in full (`scene`); the others are listed in `altre_scene` (`indice`, `id`, `dati_utente.nome` / `alternativa`, `elementi_totali`): pass `scena` (number counted from 0, or the scene id) to read another one in full, or `tutte: true` for every scene (large). " +
       "A scene may carry `dati_utente.alternativa` (the user's name for that alternative), `versione` (its version number), `stato` (bozza = draft, chiusa = closed: the editor does not change it), `esportata` (a PDF was exported) and `versione_scena`; the project carries `versione_palco`. Never contacts, notes, floor plan, channels or sharing links. At most 20 scenes and " +
-      "300 elements per scene (`elementi_totali` says how many there are). Read-only. " + (storico ? "With `cronologia: true` it also lists the earlier versions of the stage plot (answer key `cronologia`). " : "") + AVVISO_DATI,
+      "300 elements per scene (`elementi_totali` says how many there are). An element `tipo` may be a key that tipi_elemento does not list (lights, power, PA, curtains, desks…): the app has it, the connector can read it but not create it; `altro` = a key the app does not know. Read-only. " + (storico ? "With `cronologia: true` it also lists the earlier versions of the stage plot (answer key `cronologia`). " : "") + AVVISO_DATI,
     inputSchema: z.object({
       id: z.string().describe("project id, from elenco_progetti (uuid format)"),
       scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)]).optional()

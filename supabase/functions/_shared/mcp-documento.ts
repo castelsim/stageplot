@@ -58,6 +58,15 @@ export type ControlloParte = { chiave: string; tipo: "toggle" | "count" | "choic
 export type Catalogo = Record<string, TipoCatalogo>;
 export const CATALOGO: Catalogo = (catalogoJson as unknown as { tipi: Catalogo }).tipi;
 
+/** C7 (25/12/2026): tipi che il connettore sa LEGGERE ma non creare (luci, corrente, impianto, quinte, regia…): tutti i tipi dell'app, dalle tabelle generate, meno quelli del catalogo.
+ *  `leggi_progetto`, `controlla_evento` e i controlli danno la loro chiave vera invece di «altro». Quali famiglie si possano anche CREARE lo decide Simone: `tipi_elemento` e `crea_progetto` restano sul solo CATALOGO. */
+const TABELLE_LETTURA = (tabelleControlli as unknown as { tipi: Record<string, { cat: string; nome?: string; nome_en?: string }> }).tipi;
+export const tipoDelCatalogo = (t: string): boolean => Object.prototype.hasOwnProperty.call(CATALOGO, t);
+export const tipoSoloLettura = (t: string): boolean => Object.prototype.hasOwnProperty.call(TABELLE_LETTURA, t) && !tipoDelCatalogo(t);
+/** vero se il tipo si può leggere (creabile o solo lettura) */
+export const tipoLeggibile = (t: string): boolean => tipoDelCatalogo(t) || tipoSoloLettura(t);
+export const TIPI_SOLO_LETTURA: number = Object.keys(TABELLE_LETTURA).filter(tipoSoloLettura).length;
+
 export type ElementoIn = {
   tipo?: unknown; x?: unknown; y?: unknown; rot?: unknown; w?: unknown; d?: unknown;
   etichetta?: unknown; sedia?: unknown; leggio?: unknown; ampli?: unknown;
