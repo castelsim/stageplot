@@ -188,7 +188,8 @@ function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: 
   const righeDi = (ids: string[]) => ids.map((i) => S[i]).filter((x) => x.length);
   const acapo: string[] = [];
   const larg = (secs: PostoFiato[][], sp: number) => { let cur = 0, prev: PostoFiato | null = null; for (const s of secs) s.forEach((p, i) => { if (prev) cur += sp + (i === 0 ? FIATI_GAP : 0); prev = p; }); return cur; };
-  let r1 = righeDi(["fl", "ob"]), r2 = righeDi(["cl", "fg"]), r3 = righeDi(["tr", "tbn", "tba"]);
+  const r1 = righeDi(["fl", "ob"]);
+  let r2 = righeDi(["cl", "fg"]), r3 = righeDi(["tr", "tbn", "tba"]);
   const cor = S.cor.length ? [S.cor] : [];
   const b1 = S.fl.length && S.ob.length ? 0 : -1; let b2 = S.cl.length && S.fg.length ? 0 : -1;
   if (cor.length) {
