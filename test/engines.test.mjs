@@ -54760,6 +54760,12 @@ t("posa per ruolo: palco piccolo e a semicerchio, mai fuori dal palco", () => {
   });
 });
 if (SHARD) console.log("\nshard " + SHARD.k + "/" + SHARD.n + ": " + (pass + fail) + " test eseguiti (di cui " + __pesantiEseguiti + " pesanti su " + Object.keys(PESANTI).length + " elencati), " + __verifiche + " verifiche");
+t("«Dividi in 2» funziona sulle doppie del generatore (violini, viole, celli, contrabbassi): due postazioni singole (25/12)", () => {
+  [["vln1x2", "vlnpost"], ["vln2x2", "vlnpost"], ["violax2", "violapost"], ["cellix2", "violoncello"], ["cbx2", "contrabbasso"], ["archi2leggio", "vlnpost"]].forEach(([doppia, singola]) => {
+    reset(); const it = add(doppia, 400, 300); A.selectOne(it.id); A.splitDouble();
+    eq(A.state.items.map((x) => [x.type, x.w, x.d]), [[singola, A.TYPES[singola].w, A.TYPES[singola].d], [singola, A.TYPES[singola].w, A.TYPES[singola].d]], doppia);
+  });
+});
 t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne rinomini uno, aggiorna l'elenco o perde il parallelismo in CI", () => {
   const mancanti = Object.keys(PESANTI).filter((n) => !__nomiTest.has(n));
   ok(mancanti.length === 0, mancanti.length + " nomi non trovano più il test: " + mancanti.slice(0, 3).join(" | "));

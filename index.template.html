@@ -28981,7 +28981,7 @@ function splitDouble(){ primaDiAgire();
   else if(POSTAZ[it.type] && it.doppia) single=it.type;
   if(!single || !TYPES[single] || !POSTAZ[single]) return;
   var cfg=sepCfg(it), half=(it.sep||cfg.sep)/2, rot=(it.rot||0)*Math.PI/180;
-  var ox=Math.cos(rot)*half, oy=Math.sin(rot)*half, P=postazOf(it), base=it.label||"";
+  var ox=Math.cos(rot)*half, oy=Math.sin(rot)*half, P=postazOf(DOUBLE_TYPES[it.type] ? {type:single} : it), base=it.label||"";   /* le ×2 del generatore non hanno misure di postazione: quelle del singolo (25/12) */
   function mk(cx,cy,lab){ var o={id:uid(), type:single, x:Math.round(cx), y:Math.round(cy), rot:it.rot||0,
     w:P.s[0], d:P.s[1], label:lab||"", sedia:true, leggio:true, doppia:false};
     if(inPiedi(it)) o.posa="piedi";
