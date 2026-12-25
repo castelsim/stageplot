@@ -625,11 +625,12 @@ var METRO_MINI='<svg class="mini" viewBox="0 0 32 32" width="32" height="32" ari
   '<path d="M3.5 10.5v11M28.5 10.5v11M4 16h6.5M21.5 16h6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'+
   '<path d="M4 16l5-2.6v5.2zM28 16l-5-2.6v5.2z" fill="currentColor"/>'+
   '<text x="16" y="19.4" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">m</text></svg>';
-/* ICONA DELLA SCALA (22/12/2026, Simone: «un'icona per le scale»): vista di LATO con tre gradini che salgono alla pedana, scura su chiaro come le altre
-   (currentColor, riempimento tenue). Sta nel catalogo, nella ricerca e nel pannello; sul palco la scala resta dall'alto, in pianta. */
 /* segnaposto della ricerca: sul telefono il foglio è largo, sul computer la colonna no */
+function catCercaAggiorna(){ var se=document.getElementById("catSearch"); if(se) se.placeholder=catCercaTesto(isMobile()); }   /* segue la larghezza della finestra (25/12) */
 function catCercaTesto(tel){ return tel ? uiT("tel.cat.cerca") : uiT("cat.cercaBreve"); }   /* le chiavi vanno scritte per intero: il build raccoglie solo uiT("…") */
 var TESTO_MINI='<svg class="mini" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect x="5.5" y="8" width="21" height="16" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M11 12.5h10M16 12.5v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+/* ICONA DELLA SCALA (22/12/2026, Simone: «un'icona per le scale»): vista di LATO con tre gradini che salgono alla pedana, scura su chiaro come le altre
+   (currentColor, riempimento tenue). Sta nel catalogo, nella ricerca e nel pannello; sul palco la scala resta dall'alto, in pianta. */
 var SCALA_MINI='<svg class="mini" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">'+
   '<path d="M4 26.5V20.5H10.5V14.5H17V8.5H28V26.5Z" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>'+
   '<path d="M10.5 26.5V20.5M17 26.5V14.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-opacity=".55"/>'+
@@ -8121,7 +8122,7 @@ function recuperoOfferta(chiave){
   var dock=document.getElementById("mDock"), dockH=0;   /* telefono: la barra in basso (Aggiungi/Elementi/Esporta/Menu) resta scoperta */
   try{ if(dock && getComputedStyle(dock).display!=="none") dockH=Math.round(dock.getBoundingClientRect().height)||0; }catch(_d){}
   /* niente left:50% + transform: la larghezza disponibile diventava metà schermo (riquadro di 200 px a 390) */
-  box.style.cssText="position:fixed;left:12px;right:12px;margin:0 auto;bottom:calc("+(dockH?dockH+10:18)+"px + env(safe-area-inset-bottom,0px));z-index:330;max-width:560px;box-sizing:border-box;background:var(--surface,#fff);color:var(--text,#111);border:1px solid var(--border,#cbd5e1);border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.25);padding:14px 16px;font-size:14px;line-height:1.4";
+  box.style.cssText="position:fixed;left:12px;right:12px;margin:0 auto;bottom:calc("+(dockH?dockH+10:18)+"px + env(safe-area-inset-bottom,0px));z-index:330;max-width:560px;box-sizing:border-box;background:var(--surface,#fff);color:var(--text,#111);border:1px solid var(--border,#cbd5e1);border-radius:var(--rad-fin-10);box-shadow:0 8px 30px rgba(0,0,0,.25);padding:14px 16px;font-size:14px;line-height:1.4";
   box.innerHTML='<strong id="recuperoTit">'+esc(uiT("recupero.titolo",{titolo:titoloDelPunto(v)||uiT("uscita.senzaTitolo")}))+'</strong>'+
     '<p style="margin:6px 0 10px">'+esc(uiT("recupero.testo"))+'</p>'+
     '<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" id="recuperoNo">'+esc(uiT("recupero.nonOra"))+'</button><button type="button" class="btn primary" id="recuperoSi">'+esc(uiT("recupero.riprendi"))+'</button></div>';
@@ -17597,12 +17598,54 @@ function pianoBench(it){
   return s;
 }
 /* lato su cui mettere la quota della pedana: scelto, oppure auto = lato col bordo palco più libero (più visibile) */
+/* PEDANE ACCOSTATE (25/12/2026): i lati di una pedana a cui ne è appoggiata un'altra (stessa rotazione, entro 25 cm). Lì la misura finiva
+   sotto la fila accanto, e i nomi stavano a cavallo della linea fra le due. */
+function pedanaLatiOccupati(r, conScale){
+  var oc={}, a=-(r.rot||0)*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
+  (state.items||[]).forEach(function(o){
+    var scala=conScale && o.type==="scala", g=((((o.rot||0)-(r.rot||0))%180)+180)%180, traverso=scala && Math.abs(g-90)<1;
+    if(o===r || o.id===r.id || !((TYPES[o.type] && TYPES[o.type].riser) || scala) || !(g<1 || g>179 || traverso)) return;
+    var dx=(o.x-r.x)*c-(o.y-r.y)*s, dy=(o.x-r.x)*s+(o.y-r.y)*c;
+    var gx=Math.abs(dx)-(r.w+(traverso ? o.d : o.w))/2, gy=Math.abs(dy)-(r.d+(traverso ? o.w : o.d))/2;
+    if(gx<-1 && gy>=-5 && gy<=25) oc[dy>0?"bottom":"top"]=true;
+    if(gy<-1 && gx>=-5 && gx<=25) oc[dx>0?"right":"left"]=true;
+  });
+  return oc;
+}
+/* Di quanto spostare (lungo l'asse dell'elemento) un nome AUTOMATICO a cavallo di una linea di pedane accostate per portarlo FUORI, sul
+   pavimento libero: il minimo che basta; 0 se non serve o se fuori non c'è posto. w, h = larghezza e corpo del nome in cm di palco. */
+function nomeScostoDaPedane(it, ly, w, h, sopra){
+  var ps=(state.items||[]).filter(function(r){ return r.id!==it.id && TYPES[r.type] && TYPES[r.type].riser && r.type!=="pedanaarco" && Object.keys(pedanaLatiOccupati(r)).length; });
+  if(!ps.length) return 0;
+  var a=(it.rot||0)*Math.PI/180;
+  function taglia(t){
+    var cy=ly-0.28*h+t, X=it.x-cy*Math.sin(a), Y=it.y+cy*Math.cos(a);
+    return ps.some(function(r){
+      var b=-(r.rot||0)*Math.PI/180, u=(X-r.x)*Math.cos(b)-(Y-r.y)*Math.sin(b), v=(X-r.x)*Math.sin(b)+(Y-r.y)*Math.cos(b);
+      var rel=((it.rot||0)-(r.rot||0))*Math.PI/180, cr=Math.abs(Math.cos(rel)), sr=Math.abs(Math.sin(rel));
+      var hu=(cr*w+sr*0.95*h)/2, hv=(cr*0.95*h+sr*w)/2+1.5;
+      return Math.abs(u)-hu<r.w/2 && (Math.abs(v-r.d/2)<hv || Math.abs(v+r.d/2)<hv);
+    });
+  }
+  if(!taglia(0)) return 0;
+  /* il nome esce solo sul PAVIMENTO LIBERO (fila di fondo): mai nella pedana di un'altra fila, dove sembrerebbe di quella */
+  function suPedana(t){
+    var cy=ly-0.28*h+t, X=it.x-cy*Math.sin(a), Y=it.y+cy*Math.cos(a);
+    return ps.some(function(r){ var b=-(r.rot||0)*Math.PI/180; return Math.abs((X-r.x)*Math.cos(b)-(Y-r.y)*Math.sin(b))<r.w/2 && Math.abs((X-r.x)*Math.sin(b)+(Y-r.y)*Math.cos(b))<r.d/2; });
+  }
+  var verso=sopra ? 1 : -1, max=Math.round(h*1.2+w*Math.abs(Math.sin(a))), t;   /* un nome inclinato è più alto */
+  for(t=1;t<=max;t++) if(!taglia(-t*verso) && !suPedana(-t*verso)) return -t*verso;
+  return 0;   /* niente spostamento DENTRO la fila: il nome coprirebbe testa e strumento (peggio della linea tagliata) */
+}
 function riserDimSide(it){
   if(it.dimSide && it.dimSide!=="auto") return it.dimSide;
   var W=state.stage.w, D=state.stage.d;
   var m={ bottom: D-(it.y+it.d/2), top: it.y-it.d/2, right: W-(it.x+it.w/2), left: it.x-it.w/2 };
-  var best="bottom", bv=-1e9;
-  ["bottom","top","right","left"].forEach(function(k){ if(m[k]>bv+1){ bv=m[k]; best=k; } });
+  var best="bottom", bv=-1e9, oc=(TYPES[it.type] && TYPES[it.type].riser) ? pedanaLatiOccupati(it, true) : {};   /* per la misura contano anche le scale appoggiate */
+  if(oc.bottom && oc.top && oc.left && oc.right) oc={};
+  /* una colonna di file scrive tutte le misure sul FIANCO: davanti alla prima riga ci sono i nomi di chi suona lì sotto («4×1 m · h20» contro «Violino II 3-4») */
+  var fianco=(oc.top || oc.bottom) && !(oc.left && oc.right);
+  ["bottom","top","right","left"].forEach(function(k){ if(!oc[k] && !(fianco && (k==="bottom" || k==="top")) && m[k]>bv+1){ bv=m[k]; best=k; } });
   return best;
 }
 /* Il musicista con la SUA spia davanti, che porta lo stesso nome: il nome del musicista cade proprio
@@ -18442,6 +18485,9 @@ function itemMarkup(it){
        più spesso — lo strumento e la DI che genera stanno a mezzo metro l'uno dall'altra. */
     var _nudge = (!lblAbove && window.__lblNudge && window.__lblNudge[it.id]) ? window.__lblNudge[it.id] : 0;
     ly += _nudge;
+    /* a cavallo di una linea fra pedane accostate (25/12): solo i nomi automatici — chi ha scelto la distanza o sopra/sotto resta dov'è */
+    if(!_sceneRuota && !t.riser && !it.diFor && it.doppia!==true && !DOUBLE_TYPES[it.type] && !lblOffOf(it) && it.lblAbove==null)
+      ly += nomeScostoDaPedane(it, ly, lblTextW(lblTesti(it)[0], fszK), fszK, lblAbove);
     /* raddrizzato, il nome parte dal suo lato dell'elemento e va verso l'esterno: centrato, metà
        parola ci tornerebbe sopra. Il perno è lo stesso per il nome e per la riga del montaggio sotto,
        così restano uno sotto l'altro anche girati. */
@@ -30959,6 +31005,7 @@ function catRilingua(){
   search.type="search"; search.id="catSearch"; search.placeholder=catCercaTesto(isMobile());
   search.setAttribute("aria-label",uiT("tel.cat.cercaAria"));
   el.appendChild(search);
+  window.addEventListener("resize", catCercaAggiorna);
   /* USATI DI RECENTE (13/09, telefono). Chi disegna una band mette quattro wedge e due voci: rifare
      ogni volta categoria → sottocategoria → elemento sono tre tocchi su bersagli da cercare. Qui gli
      ultimi sei, un tocco. Col mouse non si vede: là il catalogo è una colonna sempre aperta. */
@@ -34075,7 +34122,7 @@ function inlineTextEdit(id){
   ta.style.cssText="position:fixed;left:"+Math.round(r.left)+"px;top:"+Math.round(r.top)+"px;"
     +"width:"+Math.round(Math.max(150,r.width))+"px;height:"+Math.round(Math.max(56,r.height))+"px;"
     +"font:500 "+fs+"px/1.25 var(--font-ui);padding:"+Math.max(4,Math.round(8*scale))+"px;"
-    +"border:1.5px solid var(--accent);border-radius:6px;background:var(--sheet,#fff);color:"+(it.txtColor||"#1f2937")+";"
+    +"border:1.5px solid var(--accent);border-radius:var(--rad-ctl-6);background:var(--sheet,#fff);color:"+(it.txtColor||"#1f2937")+";"
     +"z-index:60;box-shadow:var(--elev-2);outline:none;resize:none;overflow:auto;white-space:pre-wrap";
   g.setAttribute("opacity","0");                      /* niente doppione sotto la textarea (render() lo ripristina) */
   var _lh=document.getElementById("layHandles"); if(_lh) _lh.setAttribute("opacity","0");   /* le maniglie sono fuori dal gruppo: si nascondono a parte */
@@ -52977,13 +53024,13 @@ function renderContacts(){
     function rowFilled(){ return !!((c.name&&c.name.trim())||(c.contact&&c.contact.trim())); }
     function refreshStar(){ if(star) star.style.display=rowFilled()?"":"none"; }
     function inp(field, ph, span, list){ var el=document.createElement("input"); el.type="text"; el.value=c[field]||""; el.placeholder=ph;
-      el.style.cssText="min-width:0;padding:4px 7px;font-size:12px;border:1px solid var(--border,#e5e7eb);border-radius:6px;background:#fff;color:#111"+(span?";grid-column:1 / span "+span:"");
+      el.style.cssText="min-width:0;padding:4px 7px;font-size:12px;border:1px solid var(--border,#e5e7eb);border-radius:var(--rad-ctl-6);background:#fff;color:#111"+(span?";grid-column:1 / span "+span:"");
       if(list) el.setAttribute("list",list);
       if(ro) el.readOnly=true; else el.addEventListener("input", function(){ var lim=field==="note"?120:(field==="contact"?80:(field==="name"?60:40)); state.contacts[i][field]=el.value.slice(0,lim); if(field==="name"||field==="contact") refreshStar(); syncTechContact(); saveSoon(); });
       return el; }
     row.appendChild(inp("role","Ruolo (es. Service locale)",2,"roleList"));
     var del=document.createElement("button"); del.type="button"; del.textContent="✕"; del.title="Rimuovi contatto";
-    del.style.cssText="border:1px solid var(--border,#e5e7eb);background:#fff;border-radius:6px;cursor:pointer;color:#dc2626;font-size:16px;line-height:1;padding:0 9px";
+    del.style.cssText="border:1px solid var(--border,#e5e7eb);background:#fff;border-radius:var(--rad-ctl-6);cursor:pointer;color:#dc2626;font-size:16px;line-height:1;padding:0 9px";
     if(ro) del.style.visibility="hidden"; else del.addEventListener("click", function(){ state.contacts.splice(i,1); syncTechContact(); saveSoon(); renderContacts(); });
     row.appendChild(del);
     row.appendChild(inp("name","Nome"));
@@ -52992,7 +53039,7 @@ function renderContacts(){
        creata (da loggati) ma nascosta finché la riga è vuota: così appare/sparisce mentre digiti. */
     if(logged && !ro){
       star=document.createElement("button"); star.type="button"; star.textContent="★"; star.title="Salva in rubrica";
-      star.style.cssText="border:1px solid var(--border,#e5e7eb);background:#fff;border-radius:6px;cursor:pointer;color:var(--accent);font-size:13px;line-height:1;padding:0 8px";
+      star.style.cssText="border:1px solid var(--border,#e5e7eb);background:#fff;border-radius:var(--rad-ctl-6);cursor:pointer;color:var(--accent);font-size:13px;line-height:1;padding:0 8px";
       star.addEventListener("click", function(){
         window.__cloud.rubrica.upsert(c, function(saved){
           if(window.__toast) window.__toast(saved ? "Salvato in rubrica." : "Rubrica non raggiungibile.", !saved);
@@ -53028,7 +53075,7 @@ function openRubPicker(){
     if(rows==null){ pick.hidden=true; if(window.__toast) window.__toast("Rubrica non raggiungibile: riprova più tardi.", true); return; }
     if(!rows.length){ pick.innerHTML='<div style="font-size:12px;color:var(--text-3,#6b7280)">Rubrica vuota — compila un contatto e usa ★, oppure «Gestisci rubrica…» per importare dai progetti.</div>'; return; }
     var q=document.createElement("input"); q.type="text"; q.placeholder="Cerca nome o ruolo…";
-    q.style.cssText="width:100%;box-sizing:border-box;padding:4px 7px;font-size:12px;border:1px solid var(--border,#e5e7eb);border-radius:6px;margin-bottom:5px";
+    q.style.cssText="width:100%;box-sizing:border-box;padding:4px 7px;font-size:12px;border:1px solid var(--border,#e5e7eb);border-radius:var(--rad-ctl-6);margin-bottom:5px";
     var listHost=document.createElement("div");
     function paint(){
       var f=q.value.trim().toLowerCase();
@@ -53036,7 +53083,7 @@ function openRubPicker(){
       rows.filter(function(c){ return !f || (c.name||"").toLowerCase().indexOf(f)>=0 || (c.role||"").toLowerCase().indexOf(f)>=0; })
         .forEach(function(c){
           var r=document.createElement("button"); r.type="button";
-          r.style.cssText="display:block;width:100%;text-align:left;border:0;background:none;padding:5px 6px;border-radius:6px;cursor:pointer;font-size:12px;color:var(--text,#111)";
+          r.style.cssText="display:block;width:100%;text-align:left;border:0;background:none;padding:5px 6px;border-radius:var(--rad-riga-6);cursor:pointer;font-size:12px;color:var(--text,#111)";
           r.innerHTML='<b>'+esc(c.name||"—")+'</b>'+(c.role?' · '+esc(c.role):'')+(c.contact?' <span style="color:var(--text-3,#6b7280)">'+esc(c.contact)+'</span>':'');
           r.addEventListener("mouseenter", function(){ r.style.background="var(--surface-2,#f3f4f6)"; });
           r.addEventListener("mouseleave", function(){ r.style.background="none"; });
@@ -53089,8 +53136,8 @@ function openItemContactModal(it){
       '<h3 id="icTitle" style="margin:0 0 2px;font-size:15px"></h3>'+
       '<div style="font-size:12px;color:var(--text-2);margin-bottom:12px">Il contatto resta nel tuo account: non entra nel progetto, nei link condivisi né nei PDF.</div>'+
       '<div id="icPick">'+
-        '<input id="icQ" type="text" placeholder="Cerca nella tua rubrica…" style="width:100%;border:1px solid var(--border);border-radius:8px;padding:8px 11px;font-size:13px">'+
-        '<div id="icList" style="margin-top:6px;border:1px solid var(--border);border-radius:9px;overflow:hidden;max-height:180px;overflow-y:auto"></div>'+
+        '<input id="icQ" type="text" placeholder="Cerca nella tua rubrica…" style="width:100%;border:1px solid var(--border);border-radius:var(--rad-ctl-8);padding:8px 11px;font-size:13px">'+
+        '<div id="icList" style="margin-top:6px;border:1px solid var(--border);border-radius:var(--rad-box-9);overflow:hidden;max-height:180px;overflow-y:auto"></div>'+
         '<div style="display:flex;align-items:center;gap:10px;margin:14px 0 10px;color:var(--text-3);font-size:11px;font-weight:700;letter-spacing:.05em"><span style="flex:1;border-top:1px solid var(--border)"></span>OPPURE NUOVO CONTATTO<span style="flex:1;border-top:1px solid var(--border)"></span></div>'+
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
           '<div><label for="icN" class="ic-l">Nome e cognome</label><input id="icN" class="ic-i" type="text" maxlength="60"></div>'+
@@ -53098,14 +53145,14 @@ function openItemContactModal(it){
           '<div><label for="icT" class="ic-l">Telefono</label><input id="icT" class="ic-i" type="text" maxlength="40" placeholder="+39 …"></div>'+
           '<div><label for="icE" class="ic-l">Email</label><input id="icE" class="ic-i" type="text" maxlength="60" placeholder="nome@…"></div>'+
         '</div>'+
-        '<div style="margin-top:12px;background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:8px 11px;font-size:11px;color:var(--text-2);line-height:1.5">🔒 <b style="color:var(--accent-strong)">Solo nel tuo account.</b> Salvando, il contatto entra nella tua rubrica e viene assegnato a questa postazione. Condividerlo sarà sempre una scelta esplicita, spenta di default.</div>'+
+        '<div style="margin-top:12px;background:var(--bg);border:1px solid var(--border);border-radius:var(--rad-box-9);padding:8px 11px;font-size:11px;color:var(--text-2);line-height:1.5">🔒 <b style="color:var(--accent-strong)">Solo nel tuo account.</b> Salvando, il contatto entra nella tua rubrica e viene assegnato a questa postazione. Condividerlo sarà sempre una scelta esplicita, spenta di default.</div>'+
         '<div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end"><button id="icCancel" type="button" class="btn">Annulla</button><button id="icSave" type="button" class="btn primary">Salva e assegna</button></div>'+
       '</div>'+
       '<div id="icAsg" style="display:none">'+
-        '<div style="border:1px solid var(--accent);background:var(--accent-tint);border-radius:10px;padding:11px 13px">'+
+        '<div style="border:1px solid var(--accent);background:var(--accent-tint);border-radius:var(--rad-box-10);padding:11px 13px">'+
           '<div id="icAName" style="font-size:14px;font-weight:700;color:var(--accent-strong)"></div>'+
           '<div id="icADet" style="font-size:12px;color:var(--text-2);margin-top:2px;line-height:1.5"></div>'+
-          '<span id="icARole" style="display:inline-block;background:var(--surface);border:1px solid var(--accent);color:var(--accent-strong);font-size:11px;font-weight:600;border-radius:999px;padding:1px 8px;margin-top:6px"></span>'+
+          '<span id="icARole" style="display:inline-block;background:var(--surface);border:1px solid var(--accent);color:var(--accent-strong);font-size:11px;font-weight:600;border-radius:var(--rad-chip);padding:1px 8px;margin-top:6px"></span>'+
         '</div>'+
         '<div style="margin-top:12px;font-size:11px;color:var(--text-2)">🔒 Visibile solo a te, qui nel pannello. Palco, PDF e link condivisi restano senza nomi.</div>'+
         '<div style="display:flex;margin-top:14px;justify-content:space-between;align-items:center">'+
@@ -53439,7 +53486,7 @@ window.__openAgenteModal=function(){
       '<p style="margin:0 0 12px;font-size:13px;color:var(--text-2);line-height:1.45">'+esc(uiT("agente.intro"))+'</p>'+
       '<div id="agNuova" style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:12px">'+
         '<label style="flex:1;min-width:180px;font-size:12px;color:var(--text-2)">'+esc(uiT("agente.nome"))+
-          '<input id="agNome" type="text" maxlength="60" autocomplete="off" placeholder="'+esc(uiT("agente.nomeEsempio"))+'" style="display:block;width:100%;box-sizing:border-box;margin-top:3px;padding:8px 10px;font-size:16px;border:1px solid var(--border-strong);border-radius:7px;background:var(--surface);color:var(--text)"></label>'+
+          '<input id="agNome" type="text" maxlength="60" autocomplete="off" placeholder="'+esc(uiT("agente.nomeEsempio"))+'" style="display:block;width:100%;box-sizing:border-box;margin-top:3px;padding:8px 10px;font-size:16px;border:1px solid var(--border-strong);border-radius:var(--rad-ctl-7);background:var(--surface);color:var(--text)"></label>'+
         '<button id="agGenera" type="button" class="btn primary">'+esc(uiT("agente.genera"))+'</button></div>'+
       '<div id="agMsg" role="status" aria-live="polite" style="font-size:12px;color:var(--text-3);min-height:16px;margin-bottom:6px"></div>'+
       '<div id="agChiave"></div>'+
@@ -53596,13 +53643,13 @@ function agenteGenera(){
     var box=document.getElementById("agChiave"); if(!box) return;
     if(!r||r.ok!==true){ agenteMsg(r&&r.errore==="troppe_chiavi"?uiT("agente.troppe"):uiT("agente.errore"), true); return; }
     var cmd='claude mcp add --transport http stageplot '+A.urlMcp+' --header "Authorization: Bearer $STAGEPLOT_MCP_KEY"';
-    box.innerHTML='<div style="border:1px solid var(--border-strong);border-radius:10px;padding:12px;background:var(--surface-2,var(--surface))">'+
+    box.innerHTML='<div style="border:1px solid var(--border-strong);border-radius:var(--rad-box-10);padding:12px;background:var(--surface-2,var(--surface))">'+
       '<div style="font-size:13px;font-weight:600;margin-bottom:4px">'+esc(uiT("agente.chiaveTitolo"))+'</div>'+
       '<div style="font-size:12px;color:var(--text-2);margin-bottom:8px;line-height:1.4">'+esc(uiT("agente.chiaveAvviso"))+'</div>'+
-      '<div style="display:flex;flex-wrap:wrap;gap:8px"><input id="agChiaveVal" type="text" readonly aria-label="'+esc(uiT("agente.chiaveTitolo"))+'" style="flex:1;min-width:200px;box-sizing:border-box;padding:8px 10px;font-size:16px;font-family:ui-monospace,Menlo,monospace;border:1px solid var(--border-strong);border-radius:7px;background:var(--surface);color:var(--text)">'+
+      '<div style="display:flex;flex-wrap:wrap;gap:8px"><input id="agChiaveVal" type="text" readonly aria-label="'+esc(uiT("agente.chiaveTitolo"))+'" style="flex:1;min-width:200px;box-sizing:border-box;padding:8px 10px;font-size:16px;font-family:ui-monospace,Menlo,monospace;border:1px solid var(--border-strong);border-radius:var(--rad-ctl-7);background:var(--surface);color:var(--text)">'+
       '<button id="agCopia" type="button" class="btn primary">'+esc(uiT("agente.copia"))+'</button></div>'+
       '<div style="font-size:12px;color:var(--text-2);margin:10px 0 4px">'+esc(uiT("agente.comandoTitolo"))+'</div>'+
-      '<code style="display:block;font-size:12px;padding:8px 10px;border-radius:7px;background:var(--surface);border:1px solid var(--border);overflow-wrap:anywhere;white-space:pre-wrap">'+esc(cmd)+'</code></div>';
+      '<code style="display:block;font-size:12px;padding:8px 10px;border-radius:var(--rad-box-7);background:var(--surface);border:1px solid var(--border);overflow-wrap:anywhere;white-space:pre-wrap">'+esc(cmd)+'</code></div>';
     if(r.id) box.setAttribute("data-chiave-id", String(r.id));   /* quale chiave mostra il riquadro (D5) */
     var val=document.getElementById("agChiaveVal"); val.value=r.chiave;
     val.addEventListener("focus", function(){ val.select(); });
@@ -53628,7 +53675,7 @@ function rubPaintRows(){
       var row=document.createElement("div"); row.style.cssText="display:grid;grid-template-columns:1fr 1fr auto;gap:5px;align-items:center;margin-bottom:6px;font-size:12px";
       row.innerHTML='<div><b>'+esc(c.name||"—")+'</b>'+(c.role?' · '+esc(c.role):'')+'</div><div style="color:var(--text-3);overflow:hidden;text-overflow:ellipsis">'+esc(c.contact||"")+(c.note?' · '+esc(c.note):'')+'</div>';
       var del=document.createElement("button"); del.type="button"; del.textContent="✕"; del.title="Elimina dalla rubrica";
-      del.style.cssText="border:1px solid var(--border,#e5e7eb);background:var(--surface,#fff);border-radius:6px;cursor:pointer;color:#dc2626;font-size:14px;line-height:1;padding:2px 8px";
+      del.style.cssText="border:1px solid var(--border,#e5e7eb);background:var(--surface,#fff);border-radius:var(--rad-ctl-6);cursor:pointer;color:#dc2626;font-size:14px;line-height:1;padding:2px 8px";
       del.addEventListener("click", function(){ window.__cloud.rubrica.remove(c.id, function(){ rubPaintRows(); }); });
       row.appendChild(del); host.appendChild(row);
     });
@@ -55088,7 +55135,7 @@ function pdfChannelPage(doc, L, paperKey){
        try/catch che avvolge renderPreview se lo mangiava in silenzio — l'anteprima restava vuota
        senza dire niente. Si riscrive tutto il contenuto, stile compreso. */
     var STILE = (r===d) ? "" : '<style>:host{display:flex;align-items:center;justify-content:center;width:100%}'
-      + 'svg{max-height:var(--px-prev-h,46vh);width:auto;max-width:100%;border-radius:3px}'   /* V1 (23/11): l'altezza la decide la finestra (--px-prev-h); senza, come prima */
+      + 'svg{max-height:var(--px-prev-h,46vh);width:auto;max-width:100%;border-radius:var(--rad-box-3)}'   /* V1 (23/11): l'altezza la decide la finestra (--px-prev-h); senza, come prima */
       + '@media(max-width:880px){svg{max-height:var(--px-prev-h,34vh)}}</style>';
     return { set innerHTML(v){ r.innerHTML = STILE + v; } };
   }
@@ -57190,7 +57237,7 @@ function unitaLingueBrowser(){ try{ return (navigator.languages && navigator.lan
 function unitaPropostaMostra(){
   var old=document.getElementById("unitaProposta"); if(old) old.remove();
   var d=document.createElement("div"); d.id="unitaProposta"; d.setAttribute("role","status");
-  d.style.cssText="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;max-width:calc(100vw - 32px);background:var(--n-900);color:#fff;padding:8px 12px;border-radius:10px;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center";
+  d.style.cssText="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;max-width:calc(100vw - 32px);background:var(--n-900);color:#fff;padding:8px 12px;border-radius:var(--rad-avv-10);font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center";
   var t=document.createElement("span"); t.textContent="Usare piedi e pollici?"; d.appendChild(t);
   function bt(label, v){ var b=document.createElement("button"); b.type="button"; b.className="toast-act toast-go"; b.textContent=label;
     b.addEventListener("click", function(){ d.remove(); try{ localStorage.setItem("sp_unitaCA", v); }catch(_e){} if(v==="ft") unitaCambia("ft"); }); d.appendChild(b); }
@@ -57739,7 +57786,7 @@ function maybeAskStageSize(explicit){
     if(!cloudUser){
       bodyEl.innerHTML=
         '<p style="margin:0 0 14px;color:var(--text-2);line-height:1.5">Accedi per salvare i tuoi stage plot online e ritrovarli da qualsiasi dispositivo. Il login è facoltativo: il tool funziona anche senza.</p>'+
-        '<button id="cloudSignin" style="width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;border:1px solid #dadce0;border-radius:9px;background:#fff;color:#3c4043;font-weight:600;font-size:15px;cursor:pointer">'+
+        '<button id="cloudSignin" style="width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;border:1px solid #dadce0;border-radius:var(--rad-ctl-9);background:#fff;color:#3c4043;font-weight:600;font-size:15px;cursor:pointer">'+
           '<svg width="18" height="18" viewBox="0 0 48 48" style="width:18px;height:18px;flex:none"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>'+
           'Accedi con Google</button>'+
         '<p style="margin:13px 0 0;font-size:12px;color:var(--text-3);text-align:center;line-height:1.5">Accedendo accetti la <a href="/privacy/" target="_blank" rel="noopener" style="color:var(--text-3);text-decoration:underline">Privacy Policy</a>.</p>'+
@@ -57762,7 +57809,7 @@ function maybeAskStageSize(explicit){
             '<div style="font-size:12px;color:var(--text-3)">'+esc(uiT("lista.cestinoDal",{data:cestinoTestoData(p.deleted_at)}))+(p.share_token?' · '+esc(uiT("lista.linkSpentoCestino")):'')+'</div>'+
           '</div>'+
           '<div class="cloudAzioni cloudAzCest" style="display:flex;align-items:center;gap:2px;margin-left:auto">'+
-          '<button class="cloudRipristina" data-id="'+pid+'" style="border:1px solid var(--border-strong);background:var(--surface);color:var(--text);border-radius:7px;padding:6px 11px;font-weight:600;cursor:pointer">'+esc(uiT("lista.ripristina"))+'</button>'+
+          '<button class="cloudRipristina" data-id="'+pid+'" style="border:1px solid var(--border-strong);background:var(--surface);color:var(--text);border-radius:var(--rad-ctl-7);padding:6px 11px;font-weight:600;cursor:pointer">'+esc(uiT("lista.ripristina"))+'</button>'+
           '<button type="button" class="cloudMore" data-id="'+pid+'" aria-haspopup="true" aria-expanded="false" title="'+esc(uiT("lista.altreAzioni"))+'" aria-label="'+esc(uiT("lista.altreAzioniDi",{titolo:p.title||"Senza titolo"}))+'"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="width:18px;height:18px"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>'+
           '<div class="cloudMenu" role="group" aria-label="'+esc(uiT("lista.altreAzioni"))+'" hidden>'+
           '<button class="cloudPerSempre cloudDel" data-lbl="'+esc(uiT("lista.eliminaPerSempre"))+'" data-id="'+pid+'" title="'+esc(uiT("lista.eliminaPerSempre"))+'" aria-label="'+esc(uiT("lista.eliminaPerSempre"))+'" style="border:none;background:none;cursor:pointer;color:var(--danger);display:inline-flex;align-items:center;padding:4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>'+
@@ -57785,7 +57832,7 @@ function maybeAskStageSize(explicit){
             '<div style="font-size:12px;color:var(--text-3)">'+(eventoRigaTesto(p)?esc(eventoRigaTesto(p))+' · ':'')+esc(fmtDate(p.updated_at))+(p.share_token?' · '+esc(uiT("lista.linkAttivo")):'')+(p.is_locked?' · '+esc(uiT("lista.bloccato")):'')+'</div>'+
           '</div>'+
           '<div class="cloudAzioni" style="display:flex;align-items:center;gap:2px;margin-left:auto">'+
-          '<button class="cloudOpen" data-id="'+pid+'" style="border:1px solid var(--border-strong);background:var(--surface);color:var(--text);border-radius:7px;padding:6px 11px;font-weight:600;cursor:pointer">Apri</button>'+
+          '<button class="cloudOpen" data-id="'+pid+'" style="border:1px solid var(--border-strong);background:var(--surface);color:var(--text);border-radius:var(--rad-ctl-7);padding:6px 11px;font-weight:600;cursor:pointer">Apri</button>'+
           '<button type="button" class="cloudMore" data-id="'+pid+'" aria-haspopup="true" aria-expanded="false" title="'+esc(uiT("lista.altreAzioni"))+'" aria-label="'+esc(uiT("lista.altreAzioniDi",{titolo:p.title||"Senza titolo"}))+'"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="width:18px;height:18px"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>'+
           '<div class="cloudMenu" role="group" aria-label="'+esc(uiT("lista.altreAzioni"))+'" hidden>'+
           '<button class="cloudRename" data-lbl="'+esc(uiT("lista.rinomina"))+'" data-id="'+pid+'" title="Rinomina" aria-label="Rinomina" style="border:none;background:none;cursor:pointer;color:var(--text-2);display:inline-flex;align-items:center;padding:4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>'+
