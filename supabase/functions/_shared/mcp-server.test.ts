@@ -119,6 +119,19 @@ Deno.test("senza chiave o con una chiave di forma sbagliata: 401 con WWW-Authent
   await senzaSchema.body?.cancel();
 });
 
+Deno.test("#490: il 401 senza credenziale indica solo l'accesso OAuth (niente chiavi personali), la sfida resta uguale; la chiave spk_ continua a valere", async () => {
+  const { deps } = finto();
+  const r = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" }), {}, null), deps);
+  assertEquals(r.status, 401);
+  assertEquals(r.headers.get("www-authenticate"), SFIDA_ATTESA);
+  const testo = await r.text();
+  assertStringIncludes(testo, "sign in with your stageplot.it account");
+  assert(!/personal key|spk_|Bearer/i.test(testo), testo);
+  const ok = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" }), {}, CHIAVE), finto().deps);
+  assert(ok.status !== 401, "la chiave personale deve restare valida");
+  await ok.body?.cancel();
+});
+
 Deno.test("corpo oltre 256 KB: 413, e il corpo è letto fino in fondo PRIMA di rispondere (anche con la chiave sbagliata → 401)", async () => {
   const pezzo = new Uint8Array(64 * 1024).fill(97);
   for (const [chiave, atteso] of [[CHIAVE, 413], ["spk_sbagliata", 401]] as const) {

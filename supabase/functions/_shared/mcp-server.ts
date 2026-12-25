@@ -722,7 +722,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     outputSchema: storico ? SCHEMA_LEGGI_PROGETTO_STORICO : SCHEMI_USCITA.leggi_progetto,
     description: `Reads a project ${dellAccount}: stage (\`palco\`), the scenes and the elements of ONE scene (\`tipo\`, \`dati_utente.etichetta\`, x/y, rot, w/d in cm; ids "i1"…"iN" as in controlla_disposizione; \`doppia: true\` and \`persone: 2\` mark a double stand, two players; no \`persone\` = one person or none), plus \`aggiornato_il_roma\` and \`scena_attiva\` (the scene open in the editor at the last save: \`indice\` from 0, \`dati_utente.nome\`; if unknown, the first scene with a \`nota\`). ` +
       "By default only the ACTIVE scene comes in full (`scene`); the others are in `altre_scene` (`indice`, `id`, `dati_utente.nome` / `alternativa`, `elementi_totali`): pass `scena` (number from 0, or the scene id) for another one, or `tutte: true` for all (large). " +
-      "A scene may carry `dati_utente.alternativa`, `versione`, `stato` (bozza = draft, chiusa = closed), `esportata`, `versione_scena`; the project `versione_palco`. Never contacts, notes, channels or links. Max 20 scenes, 300 elements per scene. Live links already created: `link_vivi` (`link`, `scena`, `creato_il_roma`). " +
+      "A scene may carry `dati_utente.alternativa`, `versione`, `stato` (bozza = draft, chiusa = closed), `esportata`, `versione_scena`; the project `versione_palco`. Never contacts, notes or channels. Max 20 scenes, 300 elements per scene. Live links already created: `link_vivi` (`link`, `scena`, `creato_il_roma`). " +
       "An element `tipo` may be a key tipi_elemento does not list (lights, power, PA, curtains, desks, musicians, the conductor, drum-kit pieces): the connector can read it but not create it; `altro` = a key the app does not know. Read-only. " + (storico ? "With `cronologia: true` it also lists the earlier versions of the stage plot (answer key `cronologia`). " : "") + AVVISO_DATI,
     inputSchema: z.object({
       id: z.string().describe("project id, from elenco_progetti (uuid format)"),
@@ -1534,7 +1534,7 @@ export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
     if (!abilitato) return risposta(403, { code: -32004, message: "This account is blocked from the stageplot.it connector" }, {}, origin);
     accesso = { tipo: "utente", token: credenziale };
   }
-  if (!accesso) return non401("A credential is required: sign in with your stageplot.it account or use the personal key (Authorization: Bearer spk_…)", origin);
+  if (!accesso) return non401("A credential is required: sign in with your stageplot.it account (OAuth)", origin);
   if (corpo.troppoGrande) return risposta(413, { code: -32000, message: "Request too large (256 KB maximum)" }, {}, origin);
 
   // D4 (rilettura PR #349): niente batch. Con più messaggi in un POST, un 401/429 sostituirebbe la risposta anche di chiamate già eseguite
