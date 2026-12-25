@@ -12,6 +12,8 @@ const numOpz = z.number().optional();
 const oggetto = (forma: z.ZodRawShape) => z.looseObject(forma);
 const lista = (forma: z.ZodRawShape) => z.array(z.looseObject(forma));
 const datiUtente = z.looseObject({});
+/** P1: facoltativo, solo quando c'è qualcosa da dire (data o ora dell'evento non capite) */
+const avvisi = z.array(z.string()).optional();
 
 /** una voce del controllo (errore, avviso o nota) */
 const trovato = z.looseObject({ id: testoOpz, cosa: testoOpz, elementi: z.array(z.string()).optional() });
@@ -70,9 +72,10 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
     revisione_attuale: numOpz,
     revisioni: lista({}).optional(),
   }),
-  aggiorna_sezione: oggetto({ ok: z.boolean(), sezione: testoOpz, versione: numOpz, revisione: numOpz, nessun_cambiamento: z.boolean().optional() }),
-  aggiungi_nota: oggetto({ ok: z.boolean(), sezione: testoOpz, versione: numOpz, revisione: numOpz, aggiunta_il: testoOpz }),
+  aggiorna_sezione: oggetto({ ok: z.boolean(), sezione: testoOpz, versione: numOpz, revisione: numOpz, nessun_cambiamento: z.boolean().optional(), avvisi }),
+  aggiungi_nota: oggetto({ ok: z.boolean(), sezione: testoOpz, versione: numOpz, revisione: numOpz, aggiunta_il: testoOpz, avvisi }),
   ripristina_scheda: oggetto({
+    avvisi,
     ok: z.boolean(), revisione: numOpz, ripristinate_a: numOpz, nessun_cambiamento: z.boolean().optional(), sezioni: lista({ sezione: testoOpz, versione: numOpz }).optional(),
   }),
   cerca_schede: oggetto({
