@@ -39796,11 +39796,13 @@ t("Foglio per il teatro: il numero «sedie» scritto nel rider vince sul disegno
   ok(/^2 gradini di scalette \(altezze 1×15, 1×30 cm\)|^1 scaletta da 2 gradini/.test(s), "gradini: " + s);
   reset();
 });
-t("Foglio per il teatro: scalette 2×3 gradini, sgabelli senza ripetere «sgabelli:», nome file con vN e data, nessun nome di persona", () => {
+t("Foglio per il teatro: scalette 2×3 gradini, sgabelli senza ripetere «sgabelli:», nome file con giorno e ora (senza vN), nessun nome di persona", () => {
   _ftProgetto(); A.state.items.push({ id: "h1", type: "pedana", x: 300, y: 700, w: 100, d: 30, h: 15 }, { id: "h2", type: "pedana", x: 300, y: 730, w: 100, d: 30, h: 30 }, { id: "h3", type: "pedana", x: 300, y: 760, w: 100, d: 30, h: 45 });
   const D = A.foglioTeatroDati(new Date(2026, 10, 16)); ok(/2 scalette da 3 gradini \(altezze 15, 30, 45 cm\)/.test(D.testo), D.testo);
-  eq(A.foglioTeatroNomeFile(new Date(2026, 10, 16)), "Concerto di prova - v4 del 16-11-2026 - foglio teatro.pdf");
-  A.state.statoDoc = "provvisorio"; eq(A.foglioTeatroNomeFile(new Date(2026, 10, 16)), "Concerto di prova - v4 del 16-11-2026 - Provvisorio - foglio teatro.pdf", "con lo stato"); delete A.state.statoDoc;
+  /* PDP 3b (26/12): il foglio non porta più «vN»: giorno e ora di generazione */
+  const senzaOra = (x) => x.replace(/\d{4}-\d{2}-\d{2} \d{4}/, "ORA");
+  eq(senzaOra(A.foglioTeatroNomeFile(new Date(2026, 10, 16))), "Concerto di prova - ORA - foglio teatro.pdf");
+  A.state.statoDoc = "provvisorio"; eq(senzaOra(A.foglioTeatroNomeFile(new Date(2026, 10, 16))), "Concerto di prova - ORA - foglio teatro-provvisorio.pdf", "con lo stato"); delete A.state.statoDoc;
   A.state.contacts = [{ name: "Mario Rossi", role: "Capo palco", phone: "333 1234567" }];
   ok(!/Mario|Rossi|333|@/.test(A.foglioTeatroDati(new Date()).testo), "niente nomi né telefoni (fogli che restano in giro)");
   reset();
@@ -39830,8 +39832,8 @@ t("Foglio per il teatro: stessa fonte del rider (dal teatro e alimentazione cond
 t("Foglio per il teatro: PDF A4 vettoriale «N di M» (pdfCredit), margini ≥ 15 mm, solo testo; il pulsante è dentro «Esporta avanzato» e passa dal gate", () => {
   const b = _ft(), html = leggiShell();
   ok(/format:"a4"/.test(b) && /orientation:"portrait"/.test(b), "A4 verticale");
-  ok(/pdfCredit\(doc\)/.test(b), "«N di M · vN · data» dallo stesso pdfCredit di ogni foglio");
-  ok(/var cap=ph-20/.test(b) && /M=18/.test(b), "contenuto a ≥ 18 mm dai bordi laterali e ≥ 20 mm dal fondo");
+  ok(/pdfCredit\(doc,\{ora:pdfPieOra\(\)\}\)/.test(b), "«giorno ora · N di M» e il credito dallo stesso pdfCredit, senza versione");
+  ok(/X=18, W=174, YMAX=270/.test(appjs), "contenuto a ≥ 18 mm dai bordi laterali e a 27 mm dal fondo");
   ok(!/addImage|svg2pdf|drawStageVector|canvas/.test(b), "solo testo vettoriale: niente immagini");
   ok(/id="pdfTeatro"[^>]*><span><b>Foglio per il teatro<\/b>/.test(html), "la voce nell'Esporta");
   ok(/body:not\(\.f-esporta\) #pdfTeatroBox\{display:none !important\}/.test(stylesCss), "chiuso di serie: si vede solo con «Esporta avanzato»");
@@ -43821,11 +43823,11 @@ t("I18N L1: plurali inglesi delle aste («3 boom stands»), singolare invariato,
 t("I18N L1: nome del file in inglese («of», «landscape», «Final») solo se il documento è in English; italiano identico", () => {
   const d = new Date(2026, 10, 12);
   const giro = (lang, st) => { reset(); delete A.state.statoDoc; delete A.state.docLang; A.state.titolo = "Concerto Finale v3"; A.state.versione = 3; if (lang) A.state.docLang = lang; if (st) A.state.statoDoc = st;
-    const r = [A.nomeConStato(A.nomeFilePdf("a3", 50, "landscape", d)), A.nomeConStato(A.palcoEsterniNomeFile(d)), A.nomeConStato(A.foglioTeatroNomeFile(d)), A.nomeConStato("x-lista-carichi.pdf"), A.nomeConStato("x.png")]; reset(); return r; };
-  eq(giro(null, null), ["Concerto Finale - v3 del 12-11-2026 - A3 orizz 1-50.pdf", "Concerto Finale - v3 del 12-11-2026 - palco.pdf", "Concerto Finale - v3 del 12-11-2026 - foglio teatro.pdf", "x-lista-carichi.pdf", "x.png"], "italiano: i nomi di sempre");
-  eq(giro("it", "definitivo"), ["Concerto Finale - v3 del 12-11-2026 - Definitivo - A3 orizz 1-50.pdf", "Concerto Finale - v3 del 12-11-2026 - Definitivo - palco.pdf", "Concerto Finale - v3 del 12-11-2026 - Definitivo - foglio teatro.pdf", "x-lista-carichi-definitivo.pdf", "x-definitivo.png"], "«it» esplicito: uguale, con lo stato in italiano");
-  eq(giro("en", null), ["Concerto Finale - v3 of 12-11-2026 - A3 landscape 1-50.pdf", "Concerto Finale - v3 of 12-11-2026 - stage.pdf", "Concerto Finale - v3 of 12-11-2026 - venue sheet.pdf", "x-load-list.pdf", "x.png"], "English: il titolo («Finale») resta com'è scritto");
-  eq(giro("en", "provvisorio"), ["Concerto Finale - v3 of 12-11-2026 - Preliminary - A3 landscape 1-50.pdf", "Concerto Finale - v3 of 12-11-2026 - Preliminary - stage.pdf", "Concerto Finale - v3 of 12-11-2026 - Preliminary - venue sheet.pdf", "x-load-list-preliminary.pdf", "x-preliminary.png"], "English con stato: una volta sola, anche passando due volte da nomeConStato");
+    const r = [A.nomeConStato(A.nomeFilePdf("a3", 50, "landscape", d)), A.nomeConStato(A.palcoEsterniNomeFile(d)), A.nomeConStato(A.foglioTeatroNomeFile(d)).replace(/\d{4}-\d{2}-\d{2} \d{4}/, "ORA"), A.nomeConStato("x-lista-carichi.pdf"), A.nomeConStato("x.png")]; reset(); return r; };
+  eq(giro(null, null), ["Concerto Finale - v3 del 12-11-2026 - A3 orizz 1-50.pdf", "Concerto Finale - v3 del 12-11-2026 - palco.pdf", "Concerto Finale - ORA - foglio teatro.pdf", "x-lista-carichi.pdf", "x.png"], "italiano: i nomi di sempre");
+  eq(giro("it", "definitivo"), ["Concerto Finale - v3 del 12-11-2026 - Definitivo - A3 orizz 1-50.pdf", "Concerto Finale - v3 del 12-11-2026 - Definitivo - palco.pdf", "Concerto Finale - ORA - foglio teatro-definitivo.pdf", "x-lista-carichi-definitivo.pdf", "x-definitivo.png"], "«it» esplicito: uguale, con lo stato in italiano");
+  eq(giro("en", null), ["Concerto Finale - v3 of 12-11-2026 - A3 landscape 1-50.pdf", "Concerto Finale - v3 of 12-11-2026 - stage.pdf", "Concerto Finale - ORA - venue sheet.pdf", "x-load-list.pdf", "x.png"], "English: il titolo («Finale») resta com'è scritto");
+  eq(giro("en", "provvisorio"), ["Concerto Finale - v3 of 12-11-2026 - Preliminary - A3 landscape 1-50.pdf", "Concerto Finale - v3 of 12-11-2026 - Preliminary - stage.pdf", "Concerto Finale - ORA - venue sheet-preliminary.pdf", "x-load-list-preliminary.pdf", "x-preliminary.png"], "English con stato: una volta sola, anche passando due volte da nomeConStato");
   reset(); A.state.docLang = "en"; A.state.statoDoc = "definitivo"; eq(A.nomeConStato(A.nomeConStato("a.pdf")), "a-final.pdf", "doppio passaggio: lo stato non si raddoppia"); delete A.state.statoDoc; reset();
 });
 
@@ -43833,18 +43835,18 @@ t("I18N L1: nome del file in inglese («of», «landscape», «Final») solo se 
 t("I18N L1 (D1): in ITALIANO un titolo con «Final» / «Preliminary» ha comunque il suo «-definitivo» / «-provvisorio» — stage plot, palco, foglio teatro, con e senza versione", () => {
   const d = new Date(2026, 10, 12);
   const nomi = (titolo, st, ver) => { reset(); delete A.state.docLang; A.state.titolo = titolo; if (ver) A.state.versione = ver; else delete A.state.versione; if (st) A.state.statoDoc = st; else delete A.state.statoDoc;
-    const r = [A.nomeConStato(A.nomeFilePdf("a3", 50, "landscape", d)), A.nomeConStato(A.palcoEsterniNomeFile(d)), A.nomeConStato(A.foglioTeatroNomeFile(d)), A.nomeConStato(A.fileName() + ".png")]; reset(); return r; };
-  eq(nomi("Grand Final Gala", "definitivo", 0), ["grand-final-gala-definitivo.pdf", "grand-final-gala - palco-definitivo.pdf", "Grand Final Gala - foglio teatro-definitivo.pdf", "grand-final-gala-definitivo.png"], "«Final» nel titolo, senza versione: lo stato c'è (come su main)");
-  eq(nomi("Preliminary Round", "provvisorio", 0), ["preliminary-round-provvisorio.pdf", "preliminary-round - palco-provvisorio.pdf", "Preliminary Round - foglio teatro-provvisorio.pdf", "preliminary-round-provvisorio.png"], "«Preliminary» nel titolo, senza versione");
-  eq(nomi("Grand Final Gala", "definitivo", 2), ["Grand Final Gala - v2 del 12-11-2026 - Definitivo - A3 orizz 1-50.pdf", "Grand Final Gala - v2 del 12-11-2026 - Definitivo - palco.pdf", "Grand Final Gala - v2 del 12-11-2026 - Definitivo - foglio teatro.pdf", "grand-final-gala-definitivo.png"], "con la versione lo stato resta quello scritto dal nome");
-  eq(nomi("Grand Final Gala", null, 0), ["grand-final-gala.pdf", "grand-final-gala - palco.pdf", "Grand Final Gala - foglio teatro.pdf", "grand-final-gala.png"], "senza stato: nessun suffisso");
+    const r = [A.nomeConStato(A.nomeFilePdf("a3", 50, "landscape", d)), A.nomeConStato(A.palcoEsterniNomeFile(d)), A.nomeConStato(A.foglioTeatroNomeFile(d)).replace(/\d{4}-\d{2}-\d{2} \d{4}/, "ORA"), A.nomeConStato(A.fileName() + ".png")]; reset(); return r; };
+  eq(nomi("Grand Final Gala", "definitivo", 0), ["grand-final-gala-definitivo.pdf", "grand-final-gala - palco-definitivo.pdf", "Grand Final Gala - ORA - foglio teatro-definitivo.pdf", "grand-final-gala-definitivo.png"], "«Final» nel titolo, senza versione: lo stato c'è (come su main)");
+  eq(nomi("Preliminary Round", "provvisorio", 0), ["preliminary-round-provvisorio.pdf", "preliminary-round - palco-provvisorio.pdf", "Preliminary Round - ORA - foglio teatro-provvisorio.pdf", "preliminary-round-provvisorio.png"], "«Preliminary» nel titolo, senza versione");
+  eq(nomi("Grand Final Gala", "definitivo", 2), ["Grand Final Gala - v2 del 12-11-2026 - Definitivo - A3 orizz 1-50.pdf", "Grand Final Gala - v2 del 12-11-2026 - Definitivo - palco.pdf", "Grand Final Gala - ORA - foglio teatro-definitivo.pdf", "grand-final-gala-definitivo.png"], "con la versione lo stato resta quello scritto dal nome");
+  eq(nomi("Grand Final Gala", null, 0), ["grand-final-gala.pdf", "grand-final-gala - palco.pdf", "Grand Final Gala - ORA - foglio teatro.pdf", "grand-final-gala.png"], "senza stato: nessun suffisso");
 });
 t("I18N L1 (D2): in English, senza versione e con uno stato, anche «palco» e «foglio teatro» escono tradotti («stage», «venue sheet»)", () => {
   const nomi = (st) => { reset(); A.state.docLang = "en"; A.state.titolo = "Concerto"; delete A.state.versione; delete A.state.statoDoc; if (st) A.state.statoDoc = st; const d = new Date(2026, 10, 12);
-    const r = [A.nomeConStato(A.palcoEsterniNomeFile(d)), A.nomeConStato(A.foglioTeatroNomeFile(d)), A.nomeConStato(A.nomeFilePdf("a3", 50, "landscape", d))]; delete A.state.statoDoc; reset(); return r; };
-  eq(nomi("definitivo"), ["concerto - stage-final.pdf", "Concerto - venue sheet-final.pdf", "concerto-final.pdf"], "Definitivo → final, una volta sola anche passando due volte da nomeConStato");
-  eq(nomi("provvisorio"), ["concerto - stage-preliminary.pdf", "Concerto - venue sheet-preliminary.pdf", "concerto-preliminary.pdf"], "Provvisorio → preliminary");
-  eq(nomi(null), ["concerto - stage.pdf", "Concerto - venue sheet.pdf", "concerto.pdf"], "senza stato come prima");
+    const r = [A.nomeConStato(A.palcoEsterniNomeFile(d)), A.nomeConStato(A.foglioTeatroNomeFile(d)).replace(/\d{4}-\d{2}-\d{2} \d{4}/, "ORA"), A.nomeConStato(A.nomeFilePdf("a3", 50, "landscape", d))]; delete A.state.statoDoc; reset(); return r; };
+  eq(nomi("definitivo"), ["concerto - stage-final.pdf", "Concerto - ORA - venue sheet-final.pdf", "concerto-final.pdf"], "Definitivo → final, una volta sola anche passando due volte da nomeConStato");
+  eq(nomi("provvisorio"), ["concerto - stage-preliminary.pdf", "Concerto - ORA - venue sheet-preliminary.pdf", "concerto-preliminary.pdf"], "Provvisorio → preliminary");
+  eq(nomi(null), ["concerto - stage.pdf", "Concerto - ORA - venue sheet.pdf", "concerto.pdf"], "senza stato come prima");
 });
 t("I18N L1 (M9): Esporta mostra «Come l'app» quando la lingua non è scelta e «Italiano» solo se scelto — barra e Menu mostrano sempre la lingua in uso", () => {
   const els = {}; ["pdfDocLingua", "pdfDocUnita", "pdfDocUnitaHint", "docLangSel", "docLangSelM", "docChip", "unitSel", "unitSelM"].forEach((id) => { els[id] = { value: "?", hidden: false }; });
@@ -56389,6 +56391,114 @@ t("PDP 3a · materiali in inglese: nessuna parola italiana, stessi numeri, destr
     eq(frasi.match(/\b(sgabell\w*|scalett\w*|gradin\w*|altezz\w*|largh\w*|vicino|ciabatte|sinistra|destra|alzat\w*|panch\w*)\b/gi), null, frasi);
     ok(/Power strips|stage (left|right|centre|center)/.test(testo) || !/Ciabatte/.test(testo), testo);
   } finally { A.I18N.lang = lingua; A.I18N.dict.en = dizio; reset(); }
+});
+
+/* ───────── PDP 3b · fogli per teatro, service, musicisti, per me: elenco CHIUSO di ciò che entra (dati tutti INVENTATI) ───────── */
+let _varianteNomeFileVera = null;
+const _FG_H = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n";
+const _FG_SCHEDA = () => ({
+  info: "Evento: Concerto di prova\nData: 27/12/2026\nOra: 21:00\nLuogo: Teatro Esempio, Via Roma 1\nPromemoria: chiamare il 347 111 2233\nAgente: agente@example.invalid",
+  convocazioni: _FG_H +
+    "| 09:00 | Scarico e montaggio | Service | Porta del palco | compenso 900 € SEGRETO-NOTA |\n" +
+    "| 16:00 | Orchestra a leggio | Orchestra | Palco | |\n" +
+    "| 17:00 | Prova con SEGRETO-TEL 333 444 5566 | Tutti | Palco | |\n" +
+    "| 18:00 | Cena SEGRETO-FORSE | Orchestra | Bar | da chiarire |\n" +
+    "| | SEGRETO-SENZAORA | Tutti | | |\n" +
+    "| 19:00 | Soundcheck (Mario 12/12 SEGRETO-FONTE) | Band | Palco | |\n" +
+    "| 19:30 | SEGRETO-DICE: Luca dice che si anticipa | Tutti | | |\n" +
+    "| 21:00 | Concerto | Tutti | Palco | |",
+  logistica: ["Scarico: Via dei Mulini, porta 2,5 m", "Camerini: 2 al primo piano", "Parcheggio: Piazza Nuova, 4 minuti a piedi", "Leggii: 24, li porta il teatro", "Sedie: 40, li porta il service",
+    "Abito: nero", "Corrente: quadro 32 A dietro il palco", "Squadra: 3 tecnici e 2 facchini",
+    "Referente (Teatro): Marta E., +39 345 000 0000", "Referente (Service): Paolo, 0423.12 34 56 oppure Gino 3470000001",
+    "Parcheggio: auto SEGRETO-TARGA AB123CD", "Parcheggio: auto SEGRETO-TARGA2 ab123cd", "Parcheggio: SEGRETO-TARGA3 AB 123 CD", "Camerini: chiave da SEGRETO-MASCHERA ••• 4567",
+    "Scarico: SEGRETO-SOLDI pass 30 euro", "Scarico: SEGRETO-DETTO Anna dice che la porta è chiusa", "Camerini: SEGRETO-WAPP vedi WhatsApp", "Abito: SEGRETO-HADETTO lo ha detto la sarta", "Abito: SEGRETO-WAPP2 guardare WhatsApp", "Scarico: SEGRETO-EURO 1.500,00 €", "Camerini: scrivere a SEGRETO-MAIL sala@example.invalid", "Scarico: SEGRETO-TELPAR (cell. 3331234567)",
+    "Parcheggio: SEGRETO-CHIARIRE da chiarire", "Scarico: SEGRETO-PARENTESI (da verificare)", "Parcheggio: SEGRETO-DUBBIO forse dietro", "Scarico: SEGRETO-DOMANDA retro?",
+    "Camerini: SEGRETO-PRIVATA nota privata sul direttore", "Camerini: SEGRETO-FONTE2 secondo Franco sono tre", "Parcheggio: SEGRETO-WA scritto su WhatsApp",
+    "Compenso: SEGRETO-ETICHETTA 800", "SEGRETO-SENZAETICHETTA riga libera", "Targa AB123CD: SEGRETO-LABEL", "Referente: SEGRETO-REF senza numero"].join("\n"),
+  pasti: "Cena musicisti: ore 19 al bar del teatro\nTecnici: SEGRETO-PAGA la cena la paga il teatro\nAllergie: SEGRETO-SALUTE Anna è celiaca\nPranzo: da definire SEGRETO-PRANZO",
+  organico: "SEGRETO-ORGANICO Mario Rossi violino 333 9999999", scaletta: "SEGRETO-SCALETTA brano", mixerini: "SEGRETO-MIXERINI", note: "SEGRETO-NOTE cachet 2000 € e targa AB123CD",
+  post_concerto: "SEGRETO-DOPO fattura" });
+const _fgMod = (tipo, sc, opz) => A.foglioModello(tipo, sc || _FG_SCHEDA(), Object.assign({ ev: { titolo: "Doc v3", luogo: "", evDate: "" }, disegno: { sezioni: [], persone: 0, ascolti: "" } }, opz || {}));
+/* tutto il testo che finirebbe nel foglio: ogni campo del modello tranne l'elenco di ciò che è rimasto fuori e i numeri offerti */
+const _fgTesto = (M) => JSON.stringify(Object.assign({}, M, { fuori: null, numeri: null }));
+t("PDP 3b · fogli per altri: nessun dato riservato o incerto esce, da nessun campo della scheda", () => {
+  for (const tipo of ["teatro", "service", "musicisti"]) {
+    const x = _fgTesto(_fgMod(tipo));
+    eq(x.match(/SEGRETO[-\w]*/g), null, tipo);
+    eq(x.match(/345 000|333 444|3331234567|347 111|0423|3470000001|4567|AB ?123 ?CD|ab123cd|€|euro|example\.invalid|celiac|compenso|cachet|fattura|•/gi), null, tipo);
+  }
+});
+t("PDP 3b · fogli: ciò che deve entrare entra, foglio per foglio", () => {
+  const te = _fgTesto(_fgMod("teatro")), se = _fgTesto(_fgMod("service")), mu = _fgTesto(_fgMod("musicisti"));
+  for (const x of ["Scarico e montaggio", "Orchestra a leggio", "16:00", "Soundcheck", "Concerto di prova", "Teatro Esempio", "27/12/2026"]) { ok(te.includes(x), "teatro: " + x); ok(mu.includes(x) || x === "Scarico e montaggio", "musicisti: " + x); }
+  ok(!/Scarico e montaggio/.test(mu), "ai musicisti non va lo scarico del service");
+  for (const x of ["porta 2,5 m", "2 al primo piano", "24, li porta il teatro"]) ok(te.includes(x), "teatro: " + x);
+  ok(te.includes("quadro 32 A") && !/Piazza Nuova|nero|facchini|19 al bar/.test(te), "teatro: solo le sue voci: " + te);
+  for (const x of ["quadro 32 A", "3 tecnici e 2 facchini", "40, li porta il service", "porta 2,5 m"]) ok(se.includes(x), "service: " + x);
+  ok(!/Piazza Nuova|nero|19 al bar/.test(se), "service: solo le sue voci");
+  for (const x of ["Piazza Nuova", "Abito", "nero", "19 al bar"]) ok(mu.includes(x), "musicisti: " + x);
+  ok(!/porta 2,5|quadro 32|li porta|facchini/.test(mu), "musicisti: niente materiali né scarico");
+  eq(_fgMod("musicisti", null, { disegno: { sezioni: [{ t: "Sedute e leggii", righe: [["Leggii", "4 leggii"]] }], persone: 3, ascolti: "Ascolti: 2 wedge" } }).materiali, [], "ai musicisti niente conti del palco");
+});
+t("PDP 3b · fogli: si conta ciò che resta fuori, col motivo; un telefono solo, scelto ogni volta", () => {
+  const M = _fgMod("teatro"), n = (m) => M.fuori.filter((f) => f.motivo === m).length;
+  ok(n("chiarire") >= 6 && n("riservato") >= 12 && n("altro") >= 6, "fuori: " + [n("chiarire"), n("riservato"), n("altro")].join("/"));
+  eq(M.contatto, "", "di serie nessun numero");
+  eq(M.numeri.map((x) => x.numero), ["+39 345 000 0000", "0423.12 34 56", "3470000001", "3331234567", "347 111 2233"]);
+  eq(M.numeri.slice(0, 3).map((x) => x.nome), ["Marta E.", "Paolo", "Gino"]);
+  const uno = _fgMod("teatro", null, { tel: M.numeri[2].id });
+  ok(/Gino 3470000001/.test(uno.contatto), "il numero scelto, col suo nome: " + uno.contatto);
+  eq(_fgTesto(uno).match(/345 000|0423|347 111|3331234567|333 444/g), null, "gli altri numeri restano fuori");
+  eq(_fgMod("teatro", null, { tel: 99 }).contatto, "", "un id che non c'è non sceglie niente");
+  ok(uno.fuori.length === M.fuori.length - 1, "la riga del numero scelto non si conta più fra le escluse");
+});
+t("PDP 3b · fogli: testata incerta o riservata non esce; date e orari non sono telefoni", () => {
+  const sc = { info: "Evento: Festa 333 1234567\nData: 27/12/2026 da verificare\nOra: 21:00 da chiarire\nLuogo: da definire" };
+  const M = _fgMod("musicisti", sc, { ev: { titolo: "Festa 333 1234567", luogo: "", evDate: "2026-12-27" } });
+  eq([M.titolo, M.data, M.ora, M.luogo], ["", "", "", ""]);
+  const D = _fgMod("musicisti", {}, { ev: { titolo: "Festa 333 1234567", luogo: "Sala, chiave ••• 4567", evDate: "" } });
+  eq([D.titolo, D.luogo], ["", ""], "anche titolo e luogo presi dal documento passano dal filtro");
+  for (const x of ["Ore 19.00-20.30 in sala", "il 23/12/2026 alle 18.00", "stagione 2026/2027", "3 alzate da 20 cm, 8×2 m, porta 2,5 m", "Via Roma 1, 31033 Comune", "altezze 15, 30, 45 cm"]) eq(A.fogliGiudica(x), "", x);
+  for (const x of ["3450000000", "345 00 00 000", "0423/123456", "+39.345.000.0000", "045 800 12 34", "chiama (0423) 12 34 56"]) eq(A.fogliGiudica(x), "riservato", x);
+});
+t("PDP 3b · per me: tutto, anche i punti aperti e i numeri, com'è scritto", () => {
+  const x = _fgTesto(_fgMod("me"));
+  for (const v of ["SEGRETO-ORGANICO", "SEGRETO-NOTE", "SEGRETO-CHIARIRE", "+39 345 000 0000", "AB123CD", "SEGRETO-SCALETTA"]) ok(x.includes(v), v);
+  eq(_fgMod("me").fuori.length, 0);
+});
+t("PDP 3b · foglio per il teatro: dal disegno le stesse righe di prima; il testo del rider riservato o incerto resta fuori", () => {
+  _ftProgetto();
+  /* le due righe scritte dall'utente che entrano nei conti: la zona di alimentazione e l'alternativa di un materiale chiesto al teatro */
+  A.state.zones = [{ kind: "power", label: "presa di SEGRETO 340 123 4567", outlets: 2 }];
+  const it = A.state.items[0]; it.by = "Teatro"; it.alternativa = "da chiarire SEGRETO-AL";
+  const D = A.foglioTeatroDati(new Date()), M = A.foglioModello("teatro", {}, { ev: { titolo: A.state.titolo }, disegno: { sezioni: D.sezioni, persone: 7, ascolti: "" } });
+  ok(/SEGRETO 340 123/.test(JSON.stringify(D.sezioni)) && /SEGRETO-AL/.test(JSON.stringify(D.sezioni)), "la prova ha davvero le due righe dell'utente");
+  eq(_fgTesto(M).match(/SEGRETO|340 123/g), null);
+  eq(M.fuori.filter((f) => f.sez === "palco").map((f) => f.motivo).sort(), ["chiarire", "riservato"], "escluse e contate");
+  const righe = (z) => z.flatMap((s) => s.righe.map((r) => r[0])).filter((k) => !/^(Persone|Alimentazione|Dal teatro|Attenzione)/.test(k));
+  eq(righe(M.materiali), righe(D.sezioni));
+  eq(M.titolo, "Concerto di prova", "niente «vN» nel titolo del foglio");
+  reset();
+});
+
+t("PDP 3b · fogli: ordine (service: ascolti subito dopo le persone; per me: prima la scheda), scritta «non da mandare», variante riservata fuori dal nome", () => {
+  const dis = { sezioni: [{ t: "Sedute e leggii", righe: [["Leggii", "4 leggii"]] }], persone: 3, ascolti: "Ascolti: 2 wedge" };
+  eq(_fgMod("service", null, { disegno: dis }).materiali.map((z) => z.t), ["Persone", "Ascolti", "Sedute e leggii"]);
+  eq(_fgMod("me", null, { disegno: dis }).materiali.map((z) => z.t), ["Persone", "Sedute e leggii", "Ascolti"]);
+  const dove = (marca) => appjs.indexOf(marca, appjs.indexOf("function foglioDisegna("));
+  ok(dove("M.sezioni.forEach(") < dove("M.materiali.forEach("), "nel PDF le sezioni della scheda vengono prima dei conti del palco");
+  ok(/M\.tipo==="me" \? " · "\+L\.nonDaMandare/.test(appjs), "il foglio «Per me» dice che non è da mandare");
+  _ftProgetto(); _varianteNomeFileVera = A.varianteNomeFile;
+  A.varianteNomeFile = () => " - Piano B"; ok(/ - Piano B - /.test(A.foglioTeatroNomeFile(new Date(2026, 11, 26))), "variante pulita: nel nome");
+  A.varianteNomeFile = () => " - cachet 900 euro"; ok(!/900|euro/.test(A.foglioTeatroNomeFile(new Date(2026, 11, 26))), "variante con cifre: fuori dal nome");
+  A.varianteNomeFile = _varianteNomeFileVera; reset();
+});
+
+t("PDP 3b · anteprima: il testo dell'utente è dato, mai HTML (voci entrate, voci escluse, nomi nella tendina)", () => {
+  const sc = { info: "Evento: <img src=x id=a1>", logistica: "Camerini: <img src=x id=a2>\nAbito: <img src=x id=a3>\nReferente (<img src=x id=a4>): <b>Lia</b> 345 000 0000" };
+  const h = A.fogliAnteprimaHtml(_fgMod("teatro", sc), { tel: null });
+  ok(h.includes("&lt;img"), "il testo c'è, scritto come testo");
+  eq(h.match(/<img|<b>Lia/g), null);
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");

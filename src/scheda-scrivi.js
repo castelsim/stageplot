@@ -19,7 +19,7 @@ function schedaAdesso(){ var d=new Date(); return pianoDue(d.getHours())+":"+pia
 /* la riga per scrivere c'è nel piano, anche fuori rete (il testo non si perde); a progetto bloccato segue la regola del pannello */
 function schedaRigaVisibile(){
   var s=SC;
-  return !!(s && s.vista==="lista" && !s.tutte && s.sezioni.length && !schedaSolaLettura(window.__projLocked===true, true));
+  return !!(s && s.vista==="lista" && !s.tutte && !s.foglio && s.sezioni.length && !schedaSolaLettura(window.__projLocked===true, true));
 }
 function schedaRigaDove(){ var s=SC; if(!s) return ""; var m=pianoSmista(s.riga.testo); return m ? (s.riga.dest||m.sez) : ""; }
 function schedaDoveNome(sez){

@@ -8162,6 +8162,7 @@ function versioneNumeroNuovo(alt){
 /*__SCHEDA_PDF__*/
 /*__SCHEDA_PIANO__*/
 /*__SCHEDA_SCRIVI__*/
+/*__SCHEDA_FOGLI__*/
 DOC_EN["BACKDROP · ROSSO"]="BACKDROP · RED"; DOC_EN["BACKDROP · GRIGIO"]="BACKDROP · GREY"; DOC_EN["BACKDROP · BIANCO"]="BACKDROP · WHITE";   /* colore del fondale (18/11): il dizionario generato non lo conosce */
 var CAMPI_DOCUMENTO=["etichette","docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito","funzioniAutore"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · funzioniAutore (23/12/2026): la scelta dell'AUTORE sulle funzioni avanzate (solo i true, assente = tutte chiuse), la segue il link (PDF e liste); si scrive a ogni salvataggio, mai da chi guarda · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
 function propagaCampiDocumento(v){
@@ -45594,7 +45595,7 @@ function schedaApri(){
       bozza:"", base:0, tab:"testo", salvando:false, msg:null, conflitto:null, cron:null, cronCarico:false, chiedi:null, nomiClient:null, ritorno:null};
   try{ SC.ritorno=document.activeElement; }catch(e){}
   schedaBozzaCarica(SC);
-  var mio=SC; mio.timer=setInterval(function(){ if(SC===mio && mio.vista==="lista" && !mio.ed && !mio.salvando) schedaDisegna(); }, 60000);   /* la riga «adesso» cammina */
+  var mio=SC; mio.timer=setInterval(function(){ if(SC===mio && mio.vista==="lista" && !mio.ed && !mio.salvando && !mio.foglio) schedaDisegna(); }, 60000);   /* la riga «adesso» cammina */
   schedaDisegna();
   var ov=document.getElementById("schedaOv"); if(ov){ ov.hidden=false; document.body.classList.add("sc-aperta"); }
   schedaLeggi(function(){ var x=document.getElementById("scTit"); if(x) try{ x.focus(); }catch(e){} });   /* il focus va al titolo, non alla X (niente anello blu) */
@@ -45697,8 +45698,9 @@ function schedaApriSpazio(sez){
 function schedaDisegna(){
   var ov=document.getElementById("schedaOv"); if(!ov||!SC) return;
   var s=SC, sola=schedaSola(), h="", testa="", corpo="", piede="";
-  var bodyEl=ov.querySelector(".sc-body"), scroll0=bodyEl?bodyEl.scrollTop:0, chiave=s.vista+"|"+s.sel+"|"+(s.tutte?1:0);
+  var bodyEl=ov.querySelector(".sc-body"), scroll0=bodyEl?bodyEl.scrollTop:0, chiave=s.vista+"|"+s.sel+"|"+(s.tutte?1:0)+"|"+(s.foglio?s.foglio.tipo:"");
   var focusTxt=(document.activeElement && document.activeElement.id==="scTa");
+  if(s.foglio){ var fu=ov.querySelector(".pp-fuori"); if(fu) s.foglio.apertoFuori=fu.open; }   /* L3b: il dettaglio delle voci escluse resta com'era */
   var dentro=false; try{ dentro=!!ov.contains(document.activeElement); }catch(e){}
   var nome=function(k){ var z=s.sezioni.filter(function(x){ return x.sezione===k; })[0]; return SCHEDA_NOMI[k]||(z&&z.nome)||k; };
   if(s.vista==="lista"){
@@ -45707,6 +45709,9 @@ function schedaDisegna(){
     testa=schedaBtn("indietro",uiT("scheda.annulla"),"sc-ghost")+'<div class="sc-t"><b id="scTit" tabindex="-1">'+esc(nome(s.sel))+'</b><span class="sc-sub">'+esc(uiT("scheda.modifica"))+'</span></div>'+schedaBtn("salva",s.salvando?uiT("scheda.salvando"):uiT("scheda.salva"),"sc-pri",(s.salvando||s.conflitto?" disabled":""));
   } else {
     testa=schedaBtn("indietro",uiT("scheda.indietro"),"sc-ghost")+'<div class="sc-t"><b id="scTit" tabindex="-1">'+esc(uiT("scheda.cronologia"))+'</b><span class="sc-sub">'+esc(nome(s.sel))+'</span></div>';
+  }
+  if(s.vista==="lista" && s.foglio){   /* L3b: testata dell'anteprima di un foglio */
+    testa=schedaBtn("fg-chiudi",uiT("scheda.indietro"),"sc-ghost")+'<div class="sc-t"><b id="scTit" tabindex="-1">'+esc(fogliTitoliUi()[s.foglio.tipo])+'</b><span class="sc-sub">'+esc(uiT("foglio.anteprima"))+'</span></div>';
   }
   if(s.offline) corpo+='<div class="sc-av">'+esc(uiT("scheda.fuoriRete",{quando:schedaQuando(s.daCopia)}))+'</div>';
   else if(window.__projLocked===true && sola) corpo+='<div class="sc-av">'+esc(uiT("scheda.bloccatoLettura"))+'</div>';
@@ -45717,7 +45722,8 @@ function schedaDisegna(){
   if(s.carico && !s.sezioni.length){ corpo+='<p class="sc-vuota">'+esc(uiT("scheda.carico"))+'</p>'; }
   else if(s.vista==="lista"){
     if(!s.tutte) schedaVoceRitrova();
-    if(!s.tutte) corpo+=pianoHtml(s, sola, {oggi:schedaOggi(), evDate:(typeof state!=="undefined"&&state)?state.evDate:"", ora:schedaAdesso(), scena:schedaScena(s)});   /* PDP L1: il piano al posto dell'elenco · L3a: i materiali dal palco */
+    if(s.foglio) corpo+=fogliAnteprimaHtml(foglioAttuale(s.foglio.tipo, fogliSchedaMappa(s), s.foglio.tel), s.foglio);   /* PDP L3b: cosa entra nel foglio e cosa resta fuori */
+    else if(!s.tutte) corpo+=pianoHtml(s, sola, {oggi:schedaOggi(), evDate:(typeof state!=="undefined"&&state)?state.evDate:"", ora:schedaAdesso(), scena:schedaScena(s)})+fogliBloccoHtml();   /* PDP L1: il piano al posto dell'elenco · L3a: i materiali dal palco */
     else corpo+='<button type="button" class="pp-lnk-b" data-sc="pp-piano">'+esc(uiT("scheda.piano.torna"))+'</button>'+s.sezioni.map(function(z){
       var aperta=!!s.aperte[z.sezione], vuota=schedaVuota(z.testo), nz=vuota?0:schedaConta(z.testo), nm=nome(z.sezione);
       var tag=vuota?'<i class="sc-tag">'+esc(uiT("scheda.vuota"))+'</i>':(nz?'<i class="sc-tag sc-tag-dc">'+esc(uiT("scheda.daChiarire",{n:nz}))+'</i>':'');
@@ -45848,6 +45854,10 @@ function schedaGuscio(){
   ov=document.createElement("div"); ov.id="schedaOv"; ov.className="sc-ov"; ov.hidden=true;
   ov.innerHTML='<div class="sc-pan" role="dialog" aria-modal="true" aria-labelledby="scTit"><div class="sc-grip" aria-hidden="true"></div><div class="sc-head"></div><div class="sc-body"></div>'+SCHEDA_PIEDE_HTML+'</div>';
   document.body.appendChild(ov);
+  ov.addEventListener("change", function(e){
+    var x=e.target; if(!SC||!SC.foglio||!x||x.getAttribute("data-fg")!=="tel") return;
+    SC.foglio.tel=x.value===""?null:+x.value; SC.foglio.msg=null; schedaDisegna();
+  });
   ov.addEventListener("click", function(e){
     if(e.target===ov){ schedaChiudi(false); return; }
     var b=e.target.closest&&e.target.closest("[data-sc]"); if(!b||!SC) return;
@@ -45860,6 +45870,9 @@ function schedaGuscio(){
     else if(a==="pp-tutte"){ SC.tutte=true; if(sez) SC.aperte[sez]=true; schedaDisegna(); }
     else if(a==="pp-piano"){ SC.tutte=false; schedaDisegna(); }
     else if(a==="apri-spazio") schedaApriSpazio(sez);
+    else if(a==="fg-apri"){ SC.foglio={tipo:sez, tel:null}; schedaDisegna(); }   /* il numero di telefono si sceglie ogni volta: non si ricorda */
+    else if(a==="fg-chiudi"){ SC.foglio=null; schedaDisegna(); }
+    else if(a==="fg-scarica") fogliScarica();
     else if(a==="cron") schedaCronologia(sez);
     else if(a==="indietro"){ if(SC.vista==="modifica" && SC.bozza!==schedaTestoSez(SC.sel)){ SC.chiedi="scarta"; schedaDisegna(); } else schedaTorna(); }
     else if(a==="scarta-si"){ var ch=SC.chiedi; SC.chiedi=null; if(ch==="scarta-chiudi") schedaChiudi(true); else if(ch==="scarta-voce"){ var pe=SC.pendente; SC.pendente=null; SC.ed=null; if(pe) schedaVoceApri(pe[0],pe[1],pe[2]); else schedaDisegna(); } else schedaTorna(); }
@@ -54282,60 +54295,78 @@ function foglioTeatroDati(d){
   return {titolo:T.titolo, sub:"Foglio per il teatro · "+T.sub, sezioni:sez, conti:conti,
     testo:sez.map(function(x){ return x.t+"\n"+x.righe.map(function(r){ return r[0]+": "+r[1]; }).join("\n"); }).join("\n\n")};
 }
-function foglioTeatroNomeFile(d){
-  var v=versioneNumero(), _st=statoDocEtichetta();
-  var t=titoloSenzaVersione(state.titolo).replace(/[\\\/:*?"<>|\u0000-\u001f]+/g," ").replace(/\s+/g," ").trim().slice(0,100).trim().replace(/[. ]+$/,"");
-  if(!t) t="Stage plot";
-  return v ? t+varianteNomeFile()+" - v"+v+" del "+dataGgMmAaaa(d||new Date(),"-")+(_st?" - "+_st:"")+" - foglio teatro.pdf" : nomeConStato(t+" - foglio teatro.pdf");
+/* ── FOGLI (PDP 3b): un solo costruttore per teatro, service, musicisti e «per me»; il «Foglio per il teatro» è il primo dei quattro. ── */
+function fogliDisegnoDati(d){
+  var persone=0; try{ persone=conteggiEsatti().musicisti; }catch(e){}
+  return {sezioni:foglioTeatroDati(d).sezioni, persone:persone, ascolti:ascoltiTesto()};
 }
-function buildPdfFoglioTeatro(d){
+function foglioAttuale(tipo, scheda, tel, d){
+  return foglioModello(tipo, scheda, {ev:{titolo:state.titolo, luogo:state.luogo, evDate:state.evDate}, disegno:fogliDisegnoDati(d||new Date()), tel:tel});
+}
+function fogliNomeFile(tipo, titolo, d){
+  var nomi={teatro:docT("foglio.nome.teatro"), service:docT("foglio.nome.service"), musicisti:docT("foglio.nome.musicisti"), me:docT("foglio.nome.me")};
+  var t=titoloSenzaVersione(titolo).replace(/[\\\/:*?"<>|\u0000-\u001f]+/g," ").replace(/\s+/g," ").trim().slice(0,100).trim().replace(/[. ]+$/,"");
+  /* stessa forma dei nomi dell'app, con giorno e ora al posto della versione; lo stato («-definitivo») lo aggiunge nomeConStato */
+  var vr=varianteNomeFile(); if(vr && fogliGiudica(vr)) vr="";   /* il nome del file viaggia col foglio */
+  return nomeConStato((t||"Stage plot")+vr+" - "+schOraRoma(d||new Date()).file+" - "+nomi[tipo]+".pdf");
+}
+function foglioTeatroNomeFile(d){ return fogliNomeFile("teatro", state.titolo, d); }
+function buildPdfFoglio(tipo, scheda, tel, d){
   d=d||new Date();
   return loadJsPDF().then(function(){
     var jsPDF=window.jspdf.jsPDF, doc=new jsPDF({orientation:"portrait", unit:"mm", format:"a4", compress:true});
-    var D=foglioTeatroDati(d), pw=210, ph=297, M=18, W=pw-2*M, X2=M+52, VW=W-52, y=M;
-    var cap=ph-20;   /* il contenuto non scende sotto 20 mm dal bordo: sotto c'è solo «N di M · vN · data» */
-    var nuova=function(h){ if(y+h>cap){ doc.addPage(); y=M; } };
-    doc.setFont("helvetica","bold"); doc.setFontSize(14); doc.setTextColor(17,24,39);
-    doc.splitTextToSize(D.titolo, W).forEach(function(r){ doc.text(r, M, y+4.2); y+=6.2; });
-    doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(55,65,81);
-    doc.splitTextToSize(D.sub, W).forEach(function(r){ doc.text(r, M, y+3.6); y+=4.8; });
-    y+=2; doc.setDrawColor(31,41,55); doc.setLineWidth(0.4); doc.line(M, y, pw-M, y); y+=7;
-    if(!D.sezioni.length){
-      doc.setFontSize(10); doc.setTextColor(55,65,81);
-      doc.text("Nel progetto non ci sono ancora sedute, pedane o altro materiale da richiedere.", M, y); y+=6;
-    }
-    D.sezioni.forEach(function(sx){
-      nuova(20);
-      doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.setTextColor(17,24,39); doc.text(sx.t, M, y); y+=1.8;
-      doc.setDrawColor(209,213,219); doc.setLineWidth(0.25); doc.line(M, y, pw-M, y); y+=5.2;
-      sx.righe.forEach(function(r){
-        doc.setFont("helvetica","normal"); doc.setFontSize(10);
-        var v=doc.splitTextToSize(String(r[1]), VW), l=doc.splitTextToSize(String(r[0]), 48);
-        var h=Math.max(v.length,l.length)*4.8+1.6; nuova(h);
-        doc.setFont("helvetica","bold"); doc.setTextColor(55,65,81); l.forEach(function(t,i){ doc.text(t, M, y+i*4.8); });
-        doc.setFont("helvetica","normal"); doc.setTextColor(17,24,39); v.forEach(function(t,i){ doc.text(t, X2, y+i*4.8); });
-        y+=h;
-      });
-      y+=4;
-    });
-    nuova(10); doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor(107,114,128);
-    doc.splitTextToSize("Quantità ricavate dal disegno dello stage plot: se cambia, il foglio esce con una versione nuova.", W).forEach(function(r){ doc.text(r, M, y); y+=4; });
-    pdfCredit(doc);   /* «N di M · vN · data» e il credito, come ogni foglio */
-    doc.__foglioTeatro=D;
+    var M=foglioAttuale(tipo, scheda, tel, d);
+    docUtenteRaccogli();
+    foglioDisegna(doc, M, {L:fogliTitoliDoc(), lingua:docLingua(), stato:statoDocEtichetta(), utente:function(x){ if(__docUtente) _docUtenteAdd(__docUtente, x); }});
+    pdfCredit(doc,{ora:pdfPieOra()});   /* «GG/MM/AAAA HH:MM · 1 di N» e il credito: niente versione, i fogli si distinguono da giorno e ora */
+    try{ doc.setProperties({title:fogliNomeFile(tipo, M.titolo, d).replace(/\.pdf$/,"")}); }catch(e){}
+    doc.__foglio=M;
     return doc;
+  });
+}
+/* il tasto «Foglio per il teatro» di Esporta: stesso foglio, dal palco. Con voci nella scheda si passa dall'anteprima (cosa esce, cosa resta fuori). */
+function buildPdfFoglioTeatro(d){ return buildPdfFoglio("teatro", {}, null, d); }
+function fogliSchedaConVoci(cb){
+  var C=window.__cloud, id=null; try{ if(C&&C.user&&C.user()&&C.currentId) id=C.currentId(); }catch(e){}
+  if(!id || !C.scheda){ cb(false); return; }
+  var fatto=false, rispondi=function(x){ if(!fatto){ fatto=true; cb(x); } };
+  setTimeout(function(){ rispondi(false); }, 4000);   /* rete lenta: il foglio dal palco esce lo stesso */
+  schedaRpc("scheda_leggi", {p_id:id}, function(r, err){
+    rispondi(!err && r && r.ok===true && (r.sezioni||[]).some(function(z){ return !schedaVuota(z.testo); }));
   });
 }
 function exportFoglioTeatro(){
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return Promise.resolve(false); }
   var info=document.getElementById("pdfInfo");
   info.className="mstatus"; info.textContent=uiT("esporta.generoFoglioTeatro");
-  return buildPdfFoglioTeatro(new Date()).then(function(doc){
-    pdfSave(doc, foglioTeatroNomeFile());
-    if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
-    info.className="mstatus ok"; info.textContent=uiT("esporta.foglioTeatroScaricato",{n:doc.getNumberOfPages()});
-    try{ track("export",{format:"pdf-foglio-teatro"}); }catch(_e){}
-    return true;
+  return new Promise(fogliSchedaConVoci).then(function(conScheda){
+    if(conScheda){
+      var pm=document.getElementById("pdfModal"); if(pm) pm.hidden=true;
+      info.textContent="";
+      schedaApri(); if(SC){ SC.tutte=false; SC.foglio={tipo:"teatro", tel:null}; schedaDisegna(); }
+      return true;
+    }
+    return buildPdfFoglioTeatro(new Date()).then(function(doc){
+      pdfSave(doc, foglioTeatroNomeFile());
+      if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
+      info.className="mstatus ok"; info.textContent=uiT("esporta.foglioTeatroScaricato",{n:doc.getNumberOfPages()});
+      try{ track("export",{format:"pdf-foglio-teatro"}); }catch(_e){}
+      return true;
+    });
   }).catch(function(e){ info.className="mstatus err"; info.textContent=uiT("esporta.errore",{msg:(e&&e.message||e)}); return false; });
+}
+/* l'anteprima aperta nel pannello «Produzione» */
+function fogliSchedaMappa(s){ var o={}; (s.sezioni||[]).forEach(function(z){ if(z && typeof z.sezione==="string") o[z.sezione]=String(z.testo||""); }); return o; }
+function fogliScarica(){
+  var s=SC; if(!s||!s.foglio||s.foglio.inCorso) return;
+  var f=s.foglio, d=new Date(); f.inCorso=true; f.msg=null; schedaDisegna();
+  var fine=function(msg){ if(SC===s && s.foglio===f){ f.inCorso=false; f.msg=msg; schedaDisegna(); } };
+  buildPdfFoglio(f.tipo, fogliSchedaMappa(s), f.tel, d).then(function(doc){
+    pdfSave(doc, fogliNomeFile(f.tipo, doc.__foglio.titolo, d));
+    if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
+    try{ track("export",{format:"pdf-foglio-"+f.tipo}); }catch(_e){}
+    fine({testo:uiT("foglio.scaricato",{n:doc.getNumberOfPages()})});
+  }).catch(function(e){ fine({ko:true, testo:uiT("esporta.errore",{msg:(e&&e.message||e)})}); });
 }
 /* SICUREZZA L3 (12/12/2026): foglio A4 «Sicurezza del sito». Si ottiene SOLO da una casella dentro «Altri file» (spenta di serie, state.sicurezzaSito):
    il PDF di serie non cambia. Raccoglie ciò che il progetto già contiene (presidi disegnati con il numero e la posizione in scala, posti a sedere, pedane e
