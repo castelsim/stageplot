@@ -9117,9 +9117,12 @@ window.setPeekName=setPeekName;
   });
   var rot=document.getElementById("mPeekRot"); if(rot) rot.addEventListener("click", function(){
     if(multi()){ rotateSel(45); return; }
+    var it=getSel(); if(!it || !itemEditable(it)) return;   /* col lucchetto chiuso resta dov'è, come nella strada con più elementi (LOCK 2) */
     var r=document.getElementById("pRot"); if(!r) return;
     var v=(parseFloat(r.value)||0)+45; if(v>180) v-=360;
-    r.value=v; r.dispatchEvent(new Event("input",{bubbles:true}));
+    primaDiAgire();
+    /* «input» ridisegna il nodo, «change» salva e fa il passo di Annulla: con il solo «input» (dal 03/07) la rotazione non si salvava */
+    r.value=v; r.dispatchEvent(new Event("input",{bubbles:true})); r.dispatchEvent(new Event("change",{bubbles:true}));
   });
   var grab=document.getElementById("propsGrab"); if(grab) grab.addEventListener("click", function(){
     document.body.classList.remove("props-expanded");

@@ -39,7 +39,7 @@ const stylesCss = readFileSync(join(root, "src/styles.css"), "utf8");   /* il CS
 const pubblicata = (rel) => !/(^|[\\/])\.[^\\/]+[\\/]|[\\/]node_modules[\\/]/.test(rel);
 
 /* ---- sandbox: carica gli <script> inline reali con uno stub DOM che ingoia tutto ---- */
-function loadApp(memoria, sorgente) {   /* `sorgente` = un app.js diverso (prove «app vecchia» e «interruttore acceso» del passaggio) */   /* `memoria` = localStorage finto per provare l'avvio con un progetto salvato (Luci P4) */
+function loadApp(memoria, sorgente, elementi) {   /* `elementi` = id → elemento finto con ascoltatori veri, per premere un tasto dell'app */   /* `sorgente` = un app.js diverso (prove «app vecchia» e «interruttore acceso» del passaggio) */   /* `memoria` = localStorage finto per provare l'avvio con un progetto salvato (Luci P4) */
   const mkU = () => { const f = function () { return U; }; const U = new Proxy(f, {
     get: (t, k) => { if (k === Symbol.toPrimitive) return () => 0; if (k === "length") return 0; return U; },
     apply: () => U, construct: () => U, set: () => true, has: () => true }); return U; };
@@ -57,7 +57,8 @@ function loadApp(memoria, sorgente) {   /* `sorgente` = un app.js diverso (prove
     performance: { now: () => 0 }, atob: (s) => s, btoa: (s) => s,
     URL, URLSearchParams, XMLSerializer: function () { this.serializeToString = () => ""; },
   };
-  ctx.document = new Proxy({}, { get: () => U });
+  ctx.document = new Proxy({}, { get: (t, k) => (elementi && k === "getElementById" ? (id) => elementi[id] || U : U) });
+  if (elementi) ctx.Event = function (tipo) { this.type = tipo; };
   ctx.window = new Proxy(ctx, { get: (t, k) => (k in t ? t[k] : U), set: (t, k, v) => { t[k] = v; return true; } });
   ctx.self = ctx.window; ctx.globalThis = ctx;
   vm.createContext(ctx);
@@ -54536,6 +54537,66 @@ t("UI-1 mobile: Esc chiude i fogli, il suggerimento sparisce aprendo un foglio, 
   ok(/body\.stage-edit #dragHint,body\.props-expanded #dragHint\{display:none\}/.test(css), "niente suggerimento sopra Misure e forma (D1)");
   ok(/#catWrap:not\(\.drill\) \.cat-head \.cat-name\{white-space:normal[^}]*-webkit-line-clamp:2/.test(css), "categorie su due righe (D2)");
   ok(/#primoPasso2 \.pp2-chip\{height:40px\}/.test(css), "chip di «E poi?» da 40 px (D3)");
+});
+/* «Ruota» del telefono (25/12/2026): mandava solo «input», che ridisegna e non salva. Si preme il tasto VERO. */
+function appConRuota() {
+  const finto = () => { const a = {}; return { value: "0", textContent: "", style: {},
+    addEventListener(t, f) { (a[t] = a[t] || []).push(f); }, dispatchEvent(e) { (a[e.type] || []).forEach((f) => f(e)); return true; },
+    click() { this.dispatchEvent({ type: "click" }); } }; };
+  const el = { mPeekRot: finto(), pRot: finto() };
+  const mem = {};
+  const B = loadApp({ getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } }, null, el);
+  B.foreignDoc = () => false;   /* nel DOM finto «body.classList.contains» è sempre vero: l'app si crederebbe in sola visualizzazione e non scriverebbe */
+  /* l'elemento com'è scritto nel localStorage, dovunque stia */
+  const salvato = (id) => { const cerca = (o) => { if (typeof o === "string" && o[0] === "{") { try { o = JSON.parse(o); } catch (e) { return null; } }
+      if (!o || typeof o !== "object") return null; if (o.id === id && o.type) return o;
+      for (const v of Object.values(o)) { const r = cerca(v); if (r) return r; } return null; };
+    for (const v of Object.values(mem)) { const r = cerca(v); if (r) return r; } return null; };
+  const online = { armato: false };   /* il salvataggio online: nel sandbox si guarda che save() lo armi (spia) */
+  B.scheduleCloudAutosave = () => { online.armato = true; };
+  return { B, el, salvato, online };
+}
+t("telefono · «Ruota» salva la rotazione: un solo passo di Annulla, che toglie la rotazione e non l'elemento; salvataggio locale e cloud", () => {
+  const { B, el, salvato, online } = appConRuota();
+  const it = B.addItem("cantante", { x: 300, y: 300 }); B.selectOne(it.id);
+  const prima = it.rot || 0, passi = B.undoStack.length, n = B.state.items.length;
+  el.pRot.value = String(prima); online.armato = false;
+  el.mPeekRot.click();
+  eq(B.getSel().rot, prima + 45, "premessa: ruotato");
+  eq(B.undoStack.length, passi + 1, "un solo passo di cronologia");
+  eq(salvato(it.id).rot, prima + 45, "la rotazione è nel salvataggio locale");
+  eq(online.armato, true, "il salvataggio online è armato");
+  B.undo();
+  eq(B.state.items.length, n, "Annulla non toglie l'elemento");
+  eq(B.state.items.find((x) => x.id === it.id).rot || 0, prima, "Annulla rimette la rotazione di prima");
+  eq(salvato(it.id).rot || 0, prima, "anche il salvato torna indietro");
+});
+t("telefono · «Ruota» dopo un nome appena scritto: Annulla toglie la rotazione, il nome resta", () => {
+  const { B, el } = appConRuota();
+  const it = B.addItem("cantante", { x: 300, y: 300 }); B.selectOne(it.id); el.pRot.value = String(it.rot || 0);
+  const prima = it.rot || 0;
+  B.getSel().label = "Anna"; B.saveSoon();   /* lo scatto di cronologia è ancora in attesa */
+  el.mPeekRot.click(); B.undo();
+  const dopo = B.state.items.find((x) => x.id === it.id);
+  eq([dopo.label, dopo.rot || 0], ["Anna", prima], "un Annulla non si porta via anche il nome");
+});
+t("telefono · «Ruota» con più elementi salva in un passo solo", () => {
+  const { B, el, salvato, online } = appConRuota();
+  const a = B.addItem("cantante", { x: 200, y: 300 }), b = B.addItem("cantante", { x: 500, y: 300 });
+  B.selectOne(a.id); B.selSet[b.id] = true;
+  const passi = B.undoStack.length, r0 = a.rot || 0;
+  online.armato = false;
+  el.mPeekRot.click();
+  eq(B.undoStack.length, passi + 1, "un solo passo per il blocco");
+  eq([salvato(a.id).rot, online.armato], [r0 + 45, true], "rotazione del blocco salvata, in locale e online");
+});
+t("telefono · «Ruota» col lucchetto chiuso non ruota anche con un elemento solo", () => {
+  const { B, el } = appConRuota();
+  const c = B.addItem("tappeto", { x: 400, y: 500 }); c.locked = true; B.selectOne(c.id);
+  const r0 = c.rot || 0, p0 = B.undoStack.length; el.pRot.value = String(r0);
+  ok(B.itemEditable(c) === false, "premessa: bloccato");
+  el.mPeekRot.click();
+  eq([c.rot || 0, B.undoStack.length], [r0, p0], "bloccato: resta dov'è");
 });
 if (SHARD) console.log("\nshard " + SHARD.k + "/" + SHARD.n + ": " + (pass + fail) + " test eseguiti (di cui " + __pesantiEseguiti + " pesanti su " + Object.keys(PESANTI).length + " elencati), " + __verifiche + " verifiche");
 t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne rinomini uno, aggiorna l'elenco o perde il parallelismo in CI", () => {
