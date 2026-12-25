@@ -50899,6 +50899,12 @@ t("Seconda rilettura #494: niente doppioni, progetto sparito, due avvisi, fili d
   senza('else if(esito==="prendi" && window.__soloRam===true) persistLocalState();', "");
 });
 /* Conflitto sullo STESSO progetto (25/12): il punto non aspetta beforeunload. */
+/* (25/12) aprire un progetto non scrive lo spazio locale finché la scheda non ha il suo id: sembrava un conflitto con l'altra scheda (scenario e2e «terzo») */
+t("Apertura di un progetto: nessuna scrittura locale a metà, prima dell'id; mutazione rossa", () => {
+  const prova = (src) => ok(/activatePreparedProject\(prepared,\{autosave:false, persist:false\}\);[^\n]*\n\s*cloudCurrentId=id;/.test(src), "openProject: senza scrittura, poi l'id");
+  prova(appjs);
+  throws(() => prova(appjs.replace("{autosave:false, persist:false}", "{autosave:false}")), undefined);
+});
 const provaConflittoVivo = (App) => conSchede(App, null, (c, store) => {
   App.__localConflict = true;
   App.state.titolo = "Lavoro dopo il conflitto";

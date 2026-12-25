@@ -929,6 +929,23 @@ scenari.conflittonascosta = async () => {
   ok((await lavoroNeiPunti(B)) === n, "in secondo piano il punto c'è subito (" + (await lavoroNeiPunti(B)) + "/" + n + ")");
   await ctx.close();
 };
+/* (25/12) lo spazio locale è di A con modifiche in sospeso e B apre un TERZO progetto: non è un conflitto (nessuno ha toccato quello di B) */
+scenari.terzo = async () => {
+  console.log("TERZO PROGETTO: A senza rete con modifiche nello spazio locale, B (su un altro) ne apre un terzo");
+  const db = new Db(); db.seed("Prova", 1); secondo(db); const PID3 = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  const z = JSON.parse(JSON.stringify(db.rows[1])); z.id = PID3; z.title = "Terzo"; z.data.variants[0].state.titolo = "Terzo"; db.rows.push(z);
+  const ctx = await contesto(db); const A = await scheda(ctx, "A"); const B = await schedaConLink(ctx, "B", db);
+  db.offline.add("A"); await aggiungi(A, 1); await dorme(1200);
+  await B.evaluate((id) => window.__cloud.open(id), PID3); await rispondi(B, "ok", 6000).catch(() => null); await dorme(2500);
+  const b = await info(B); ok(b.titolo === "Terzo" && !b.barra, "B apre il terzo senza il falso «un'altra scheda ha modificato» (" + b.titolo + ", barra " + b.barra + ")");
+  const slot = () => A.evaluate(() => (JSON.parse(localStorage.getItem("stageplot_v1"))._local || {}));
+  ok((await slot()).cloudId !== PID3 && (await slot()).cloudPending === true, "lo spazio locale resta ad A, con le sue modifiche in sospeso");
+  await aggiungi(B, 3); await B.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1500);
+  const n = await B.evaluate(() => state.items.length); const r3 = db.rows.find((r) => r.id === PID3);
+  ok(r3.data.variants[0].state.items.length === n && !(await info(B)).barra, "e quello che B fa sul terzo va online (" + r3.data.variants[0].state.items.length + "/" + n + ")");
+  ok((await info(B)).versioni.every((v) => !/non salvat/i.test(v)), "senza lasciare punti di recupero inutili (" + (await info(B)).versioni.join(" | ") + ")");
+  await ctx.close();
+};
 /* (3b) i punti di recupero di un lavoro non ancora ripreso non vengono potati dal tetto di 30 punti (la potatura toglie i più vecchi: erano proprio loro) */
 scenari.puntiprotetti = async () => {
   console.log("PUNTI-PROTETTI: 40 punti nuovi dopo un punto d'uscita non ancora ripreso");

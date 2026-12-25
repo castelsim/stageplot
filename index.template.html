@@ -58399,7 +58399,7 @@ function maybeAskStageSize(explicit){
           confirmText:"Apri progetto", skipConfirm:(senzaDomanda && documentoAlSicuro())},function(){   /* da link e senza lavoro da proteggere: niente domanda, il link è il sì */
           if(request!==cloudOpenSeq || !authStill(requestUser,requestAuth)) return;
           try{
-            activatePreparedProject(prepared,{autosave:false});   /* commit soltanto dopo validazione, recovery e flush */
+            activatePreparedProject(prepared,{autosave:false, persist:false});   /* commit soltanto dopo validazione, recovery e flush. Lo spazio locale si scrive più sotto, con l'id già noto: scritto qui, con lo spazio di un'altra scheda in sospeso, sembrava un conflitto */
             cloudCurrentId=id; setRev(r.data.updated_at); orcSeatsSync();
             if(r.data.title!=null){ state.titolo=String(r.data.title).slice(0,120);
               TITLE_INPUTS.forEach(function(eid){ var e=document.getElementById(eid); if(e) e.value=state.titolo; });
