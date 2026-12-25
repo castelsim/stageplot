@@ -197,7 +197,7 @@ Deno.test("Q3 `filtro_senza_esito` e `troncato`: il testo oltre 3.000 caratteri 
   assert(s.dati_utente.testo.length <= 3000);
   assert(s.dati_utente.testo.endsWith(" |"), "tagliato a fine riga");
 });
-Deno.test("Q3 peso: 3 eventi con l'organico di 35 righe ≤ 4 KB; 10 eventi senza sezione ≤ 4 KB", async () => {
+Deno.test("Q3 peso: 3 eventi con l'organico di 35 righe ≤ 4,1 KB (N11: +`versione`); 10 eventi senza sezione ≤ 4 KB", async () => {
   const org = "| Ruolo | Nome | Note |\n|---|---|---|\n" + Array.from({ length: 35 }, (_, i) => `| Viola ${i + 1} | Nome ${i + 1} | |`).join("\n");
   const id = (n: number) => `5d0c0000-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`;
   const ev = (n: number, sez: boolean) => ({
@@ -205,7 +205,7 @@ Deno.test("Q3 peso: 3 eventi con l'organico di 35 righe ≤ 4 KB; 10 eventi senz
     ...(sez ? { sezione: { sezione: "organico", nome: "Organico", versione: 3, righe: 35, testo: org } } : {}),
   });
   const a = await usa(ambiente({ ok: true, altri: 0, senza_data: { totale: 59, recenti: [] }, eventi: [ev(1, true), ev(2, true), ev(3, true)] }).deps, { sezione: "organico" });
-  assert(new TextEncoder().encode(a.testo).length <= 4096, "3 eventi con la sezione: " + new TextEncoder().encode(a.testo).length + " byte");
+  assert(new TextEncoder().encode(a.testo).length <= 4160, "3 eventi con la sezione: " + new TextEncoder().encode(a.testo).length + " byte");
   const b = await usa(ambiente({ ok: true, altri: 0, senza_data: { totale: 59, recenti: [] }, eventi: Array.from({ length: 10 }, (_, i) => ev(i + 1, false)) }).deps, {});
   assert(new TextEncoder().encode(b.testo).length <= 4096, "10 eventi senza sezione: " + new TextEncoder().encode(b.testo).length + " byte");
   assertEquals(b.d.eventi.length, 10);
@@ -233,9 +233,9 @@ Deno.test("Q3 testo ostile in organico, titolo, luogo e senza data: resta DATO d
   assertEquals((r.testo.match(/Every field inside/g) ?? []).length, 1, "una sola copia dell'avviso");
 });
 Deno.test("Q3 errori: forma non valida, chiave rifiutata (401), database che non risponde, RPC mancante", async () => {
-  const fv = await usa(ambiente({ ok: false, errore: "forma_non_valida", elenco: ["sezione sconosciuta"] }).deps, { sezione: "boh" });
+  const fv = await usa(ambiente({ ok: false, errore: "forma_non_valida", elenco: ["filtro non valido"] }).deps, { sezione: "organico" });
   assertEquals(fv.errore, true);
-  assertEquals(fv.d.dettagli, ["sezione sconosciuta"]);
+  assertEquals(fv.d.dettagli, ["filtro non valido"]);
   const ch = await usa(ambiente({ ok: false, errore: "chiave_non_valida" }).deps, {});
   assertEquals(ch.status, 401);
   const kk = await usa(ambiente(() => Promise.reject(new Error("rete"))).deps, {});
