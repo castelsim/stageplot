@@ -56477,7 +56477,7 @@ t("primi elementi: chitarra e basso dal tasto rapido hanno gli stessi campi dell
 
 t("intestazione 881-1100 con versione Approvata: «firmato da» stretto, e la barra si misura dopo che compare", () => {
   const i = appjs.indexOf('var by=document.getElementById("projApprovedBy");\n  if(by){ by.hidden');
-  ok(i > 0 && appjs.indexOf("barraCompattaAggiorna();   /* dopo «firmato da»") > i, "prima il campo, poi la misura della barra");
+  ok(i > 0 && appjs.indexOf("titoloVisAggiorna();   /* dopo «firmato da»") > i, "prima il campo, poi la misura della barra");
   ok(/min-width:881px\) and \(max-width:1100px\)\{[\s\S]{0,900}input\.hdr-approver\{width:80px/.test(stylesCss), "80 px tra 881 e 1100");
 });
 
