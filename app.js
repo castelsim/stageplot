@@ -26654,8 +26654,17 @@ function itemLblNode(id){
   if(!n) itemLblIndex.set(wanted, null);
   return n||null;
 }
+/* il contorno ripetuto sopra le pedane (layMzSopra) è una copia: negli aggiornamenti parziali va rifatto, se no resta indietro fino al rilascio (25/12) */
+function miczoneSopraSync(it){
+  if(it.type!=="miczone" && !isRiser(it)) return;
+  if(!layerShown("miczone")) return;
+  var g=document.getElementById("layMzSopra"), m=miczoneSopraMarkup(), li=document.getElementById("layItems");
+  if(g && g.parentNode) g.parentNode.removeChild(g);
+  if(m && li && li.insertAdjacentHTML) li.insertAdjacentHTML("afterend", m);
+}
 /* il nome sta in un altro livello: negli aggiornamenti parziali (trascina, ruota) va spostato insieme */
 function syncItemLbl(it){
+  miczoneSopraSync(it);
   var n=itemLblNode(it.id); if(!n) return;
   n.setAttribute("transform","translate("+it.x+" "+it.y+")");
   var gi=n.firstElementChild; if(gi) gi.setAttribute("transform","rotate("+(it.rot||0)+")");
@@ -26722,6 +26731,7 @@ function itemNode(id){
 function rotateItemNode(it){ var n=itemNode(it.id), inner=n&&n.firstElementChild; if(inner){ inner.setAttribute("transform","rotate("+(it.rot||0)+")"); syncItemLbl(it); redrawSelHandles(); renderProps(); } else render(); }
 function redrawItemNode(it){
   var n=itemNode(it.id); if(!n || !n.parentNode){ render(); return; }
+  miczoneSopraSync(it);
   _lblSchermo=true; _lblSink=[]; var _mk, _lb; try{ _mk=itemMarkup(it); _lb=_lblSink; } finally { _lblSink=null; }   /* il nome va nel suo livello, non nel gruppo */
   var tmp=document.createElementNS("http://www.w3.org/2000/svg","svg"); tmp.innerHTML=_mk;   /* parsing in namespace SVG (come svg.innerHTML) */
   var nw=tmp.firstElementChild;
