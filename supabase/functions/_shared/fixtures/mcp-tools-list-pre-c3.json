@@ -2498,7 +2498,7 @@
       "description": "crea | leggi | revoca | rigenera"
      },
      "scena": {
-      "description": "only for crea, revoca, rigenera: tie the link to this scene (number counted from 0, or scene id); default: the link follows the active scene (for revoca: all the links of the project)",
+      "description": "only for crea, revoca, rigenera: tie the link to this scene (number counted from 0, or scene id); default: the link follows the active scene",
       "anyOf": [
        {
         "type": "integer",

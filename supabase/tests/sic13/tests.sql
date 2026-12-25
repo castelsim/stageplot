@@ -88,6 +88,12 @@ begin
   perform pg_temp.chk(pg_temp.n('v') = 4 and pg_temp.n('w') = 4, 'globale e tetto nuovi a 4: v=' || pg_temp.n('v') || ' w=' || pg_temp.n('w'));
   perform pg_temp.chk(pg_temp.n('x:' || N3) = 0, 'chi è stato rifiutato non brucia la propria quota');
   perform pg_temp.chk((public.mcp_render_conta_vivo(A) ->> 'ok')::boolean, 'un account vecchio passa mentre i nuovi sono al tetto');
+  -- la soglia dei 7 giorni: uno di 3 giorni è ancora nuovo, uno di 8 no
+  insert into auth.users (id, created_at) values ('00000000-0000-0000-0000-0000000000c3', now() - interval '3 days'), ('00000000-0000-0000-0000-0000000000c8', now() - interval '8 days');
+  delete from public.mcp_render_nuovi;
+  insert into public.mcp_render_nuovi (giorno, chiave, n) values ((now() at time zone 'UTC')::date, 'w', 4);
+  perform pg_temp.chk((public.mcp_render_conta_vivo('00000000-0000-0000-0000-0000000000c3') ->> 'errore') = 'limite_servizio', 'account di 3 giorni = nuovo, tetto dei nuovi pieno');
+  perform pg_temp.chk((public.mcp_render_conta_vivo('00000000-0000-0000-0000-0000000000c8') ->> 'ok')::boolean, 'account di 8 giorni = non nuovo, passa');
   -- i dodici hash di un solo account nuovo non esauriscono più il globale
   delete from public.mcp_render_nuovi;
   for i in 1..12 loop perform public.mcp_render_conta_vivo(N4); end loop;

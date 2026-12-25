@@ -29,6 +29,9 @@ muta potatura_anche_in_lettura "if p_azione <> 'leggi' then   -- sic_13" "if tru
 muta quota_account_uguale_al_globale "('render_tetto_vivo_account', 3)" "('render_tetto_vivo_account', 10)"
 muta quota_account_condivisa_con_i_disegni "v_k text := 'x:' || p_uid::text;" "v_k text := 'u:' || p_uid::text;"
 muta nessun_tetto_per_i_nuovi "if v_nuovo then   -- account creato" "if false then   -- account creato"
+muta nuovi_per_sempre "u.created_at > now() - interval '7 days'" "u.created_at > now() - interval '7000 days'"
+muta nessun_account_e_nuovo "u.created_at > now() - interval '7 days'" "u.created_at > now() + interval '7 days'"
+muta soglia_nuovi_a_un_giorno "u.created_at > now() - interval '7 days'" "u.created_at > now() - interval '1 days'"
 muta tetto_nuovi_alto "('render_tetto_vivo_nuovi', 4)" "('render_tetto_vivo_nuovi', 10)"
 muta rifiutato_brucia_la_quota "      update public.mcp_render_nuovi set n = n - 1 where giorno = v_giorno and chiave = v_k and n > 0;
       if v_nuovo then update" "      if v_nuovo then update"

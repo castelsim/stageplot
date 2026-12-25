@@ -10,8 +10,8 @@
 --     (La prima metà del 15, il tetto «50 progetti in 24 ore» che si azzera cancellando, sta in `mcp_crea_progetto`: non è di questo lotto.)
 --
 -- PARTE DALL'ULTIMA DEFINIZIONE (0115) di `mcp_link_vivo_per` e `mcp_render_conta_vivo`; check dei contatori dall'ultima (0128). Permessi rimessi identici.
--- ATTENZIONE MERGE: la PR «MCP C2» (0131) ridefinisce `mcp_render_conta_vivo` (ricevuta del conto). Se C2 si unisce PRIMA, il blocco 2 di questo file va rifatto
---     sulla versione di 0131 (stessi tre cambi: quota `x:`, tetto `w`, restituzione dei conti), altrimenti cancellerebbe la ricevuta.
+-- ORDINE DI MERGE (deciso dalla regia): questa 0135 si unisce PRIMA di «MCP C2», che diventa la 0136 e riparte dalla `mcp_render_conta_vivo` di questo file
+--     (quota `x:`, tetto `w`) aggiungendoci la ricevuta del conto; se C2 fosse già dentro, il blocco 2 qui andrebbe rifatto sulla sua versione.
 -- RITORNO INDIETRO: rieseguire `mcp_link_vivo_per` e `mcp_render_conta_vivo` da 0115 (righe 185-212 e 235-300);
 --   `delete from public.mcp_render_nuovi where chiave = 'w' or chiave like 'x:%';`, rimettere il check `^(g|r|v|n|u:[0-9a-f-]{36})$`;
 --   `delete from public.mcp_impostazioni where chiave in ('render_tetto_vivo_account','render_tetto_vivo_nuovi');` `drop index if exists public.mcp_link_vivi_revocati;`

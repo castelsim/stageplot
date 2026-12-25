@@ -1383,7 +1383,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       id: z.string().describe("project id, from elenco_progetti (uuid format)"),
       azione: z.enum(["crea", "leggi", "revoca", "rigenera"]).describe("crea | leggi | revoca | rigenera"),
       scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)]).optional()
-        .describe("only for crea, revoca, rigenera: tie the link to this scene (number counted from 0, or scene id); default: the link follows the active scene (for revoca: all the links of the project)"),
+        .describe("only for crea, revoca, rigenera: tie the link to this scene (number counted from 0, or scene id); default: the link follows the active scene"),
     }),
     annotations: { title: "Live link to a stage plot", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, async ({ id, azione, scena }) => {
@@ -1409,7 +1409,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       return c ? [compatta({ link: PREFISSO_LINK_VIVO + c, scena: typeof x.scena === "string" ? pulito(x.scena, 40) : null, creato_il_roma: romaGMA(x.creato_il) })] : [];
     });
     if (azione === "leggi") return testo({ link: lista(r.link) });
-    if (azione === "revoca") return testo({ revocati: numero(r.revocati) ?? 0, nota: "The link no longer shows anything; anyone who opens it sees `not available`." });
+    if (azione === "revoca") return testo(compatta({ revocati: numero(r.revocati) ?? 0, rimasti: numero(r.rimasti), nota: "The links no longer show anything; anyone who opens them sees `not available`." }));
     const c = typeof r.codice === "string" && RE_CODICE_VIVO.test(r.codice) ? r.codice : "";
     if (!c) {
       deps.log?.("mcp: risposta del link vivo senza codice valido");
