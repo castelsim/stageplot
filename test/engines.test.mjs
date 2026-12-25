@@ -55911,5 +55911,36 @@ t("Tavola L2 · nel tema scuro i colori dell'interfaccia passano dai token", () 
   eq(fuori, [], "colore scritto a mano nel tema scuro: usare un token (--surface, --border, --dk-*…)");
 });
 
+/* ===== LUOGO E DATA NELL'ESPORTA (R5, 25/12/2026): in «Nome e versione», due campi facoltativi solo se vuoti all'apertura; scrivono negli stessi dati del menu ===== */
+function _appEsporta() {
+  const el = () => { const h = {}; return { value: "", hidden: false, style: {}, addEventListener: (t, f) => { (h[t] = h[t] || []).push(f); }, fire: (t) => (h[t] || []).forEach((f) => f.call(el2)) }; };
+  let el2; const mk = () => { const e = el(); const f = e.fire; e.fire = (t) => { el2 = e; f(t); }; return e; };
+  const ids = { pdfEvento: mk(), pdfLuogoCol: mk(), pdfDataCol: mk(), pdfLuogo: mk(), pdfData: mk(), evDate: mk(), evLuogo: mk() };
+  return { B: loadApp(undefined, undefined, ids), ids };
+}
+t("Esporta, luogo e data: compaiono solo se vuoti all'apertura", () => {
+  const { B, ids } = _appEsporta();
+  B.state.luogo = ""; B.state.evDate = ""; B.esportaEventoApri();
+  eq([ids.pdfEvento.hidden, ids.pdfLuogoCol.hidden, ids.pdfDataCol.hidden], [false, false, false], "vuoti: tutti e due");
+  B.state.luogo = "Teatro di prova"; B.state.evDate = ""; B.esportaEventoApri();
+  eq([ids.pdfEvento.hidden, ids.pdfLuogoCol.hidden, ids.pdfDataCol.hidden], [false, true, false], "luogo pieno: resta la data");
+  B.state.evDate = "2026-12-24"; B.esportaEventoApri();
+  ok(ids.pdfEvento.hidden, "tutti e due pieni: la riga non compare");
+});
+t("Esporta, luogo e data: ciò che si scrive va negli stessi dati del menu e nel cartiglio; vuoto = come oggi; un solo passo di Annulla", () => {
+  const { B, ids } = _appEsporta();
+  B.state.luogo = ""; B.state.evDate = ""; B.resetHistory(); B.esportaEventoApri();
+  const prima = B.docToJSON();
+  ids.pdfLuogo.value = ""; ids.pdfData.value = "";
+  eq(B.docToJSON(), prima, "aprire e non scrivere non cambia il documento");
+  for (const v of ["T", "Te", "Teatro di prova"]) { ids.pdfLuogo.value = v; ids.pdfLuogo.fire("input"); }
+  ids.pdfData.value = "2026-12-24"; ids.pdfData.fire("change");
+  eq([B.state.luogo, B.state.evDate], ["Teatro di prova", "2026-12-24"], "nei dati del progetto");
+  eq([ids.evLuogo.value, ids.evDate.value], ["Teatro di prova", "2026-12-24"], "nel menu");
+  ok(B.pdfCartSub().join(" ").includes("Teatro di prova") && B.pdfCartSub().join(" ").includes("24/12/2026"), "nel cartiglio: " + B.pdfCartSub().join(" · "));
+  B.recordHistory(); B.undo();
+  eq([B.state.luogo, B.state.evDate], ["", ""], "un Annulla toglie quello che si è scritto");
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
