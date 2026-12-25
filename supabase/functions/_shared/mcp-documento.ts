@@ -304,6 +304,11 @@ function partiValide(t: TipoCatalogo, grezze: unknown): { parts: Record<string, 
 }
 
 // ── costruttore ─────────────────────────────────────────────────────────────────────────────────────────────────────
+/** strumenti a tasti con la figura in piedi: `sedia: false` non li alza (di serie non hanno una sedia da togliere) */
+const TASTIERISTI = new Set(["tastiera", "stagepiano"]);
+/** chi suona seduto, non ha l'opzione sedia e non ha la figura in piedi nel connettore: `in_piedi` va detto, non ignorato in silenzio */
+const SEDUTI_SENZA_FIGURA = new Set(["arpa", "batteria", "batteristaR", "grancoda", "mezzacoda", "pianoverticale", "celesta", "clavicembalo", "organoconsole", "edrums", "cajonpost"]);
+
 /** Costruisce il documento di un progetto nuovo (una scena) o rifiuta, dicendo cosa non va. Mai eccezioni. */
 export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATALOGO): Esito {
   const dettagli: string[] = [];
@@ -404,8 +409,9 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
         const v = e[o];
         if (v == null) continue;
         if (typeof v !== "boolean") { dettagli.push(`${dove}: ${o} must be true or false`); return; }
-        if (o === "sedia" && v === false && t.piedi && e.in_piedi !== false && !t.opzioni?.includes(o)) continue;   // P3: vale «in piedi», più sotto
-        if (!t.opzioni?.includes(o)) avvisi.push(`${dove}: "${tipo}" has no option ${o}, ignored`);
+        const tastierista = TASTIERISTI.has(tipo);
+        if (o === "sedia" && v === false && t.piedi && !t.opzioni?.includes(o) && (tastierista ? e.in_piedi === true : e.in_piedi !== false)) continue;   // P3: vale «in piedi», più sotto
+        if (!t.opzioni?.includes(o)) avvisi.push(`${dove}: "${tipo}" has no option ${o}, ignored${o === "sedia" && v === false && tastierista ? " (for a standing player use in_piedi: true)" : ""}`);
         else opz[o] = v;
       }
       /* Q5b/T9: postazione doppia (due persone, un leggio) e distanza fra le due; la misura la ricalcola l'app all'apertura (recalcItemDims) */
@@ -469,15 +475,15 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       }
       /* MCP P3: in piedi = `in_piedi: true`, oppure `sedia: false` chiesto a chi ha la figura in piedi (la sola `sedia: false` lasciava disegnata la figura seduta) */
       if (e.in_piedi != null && typeof e.in_piedi !== "boolean") { dettagli.push(`${dove}: in_piedi must be true or false`); return; }
-      const inPiedi = !!t.piedi && (e.in_piedi === true || (e.in_piedi == null && e.sedia === false));
+      const inPiedi = !!t.piedi && (e.in_piedi === true || (e.in_piedi == null && e.sedia === false && !TASTIERISTI.has(tipo)));
       if (inPiedi) {
         if (e.sedia === true) avvisi.push(`${dove}: a standing player has no chair: in_piedi wins over sedia`);
         const chiave = t.piedi!.chiavi.map((k) => ((k in opz ? opz[k] : t.serie[k] === true) ? "1" : "0")).join("");
         const m = t.piedi!.tab[chiave];
         if (!m) { dettagli.push(`${dove}: combination of options with no known size (${chiave})`); return; }
         [w, d] = m;
-        if (t.piedi!.gira) { rot = (rot + 180) % 360; avvisi.push(`${dove}: standing adds the player behind the "${tipo}": the element is turned by 180° as the editor does (saved rot ${rot}), so the player stays on the same side`); }
-      } else if (e.in_piedi === true && (t.opzioni?.includes("sedia") || t.serie.sedia === true)) {
+        // `rot` è quello della figura, come per gli altri musicisti: non si gira niente (l'icona in piedi ha il tastierista dietro lo strumento)
+      } else if (e.in_piedi === true && (t.opzioni?.includes("sedia") || t.serie.sedia === true || SEDUTI_SENZA_FIGURA.has(tipo))) {
         avvisi.push(`${dove}: "${tipo}" has no standing figure: drawn seated, as usual`);
       }
       if (shape && t.forme?.[shape]) [w, d] = t.forme[shape]!;   // il testo libero nasce 200×70, come nell'app
@@ -508,7 +514,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       /* la DI box dello strumento: un elemento a parte, legato allo strumento (come fa l'app) */
       if (conDi && t.di) {
         const a = rot * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a);
-        // P3: la tastiera girata di 180° per la posa in piedi tiene la DI dove stava (diOff è nel sistema dell'elemento)
+        // P3: nella tastiera in piedi (`gira`) lo strumento è girato di 180° rispetto a quello solo: la DI lo segue (diOff è nel sistema dell'elemento)
         const [ox, oy]: [number, number] = inPiedi && t.piedi!.gira ? [-t.di.off[0], -t.di.off[1]] : t.di.off;
         const n = (numeri.get("DI") ?? 0) + 1; numeri.set("DI", n);
         const idDi = "i" + (items.length + 1);

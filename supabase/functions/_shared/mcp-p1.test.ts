@@ -36,6 +36,36 @@ Deno.test("P1 ora: le forme lette giuste non danno avvisi", () => {
   assertEquals(ora("Ora: 21:00\nOrario soundcheck: 18"), []);
 });
 
+// Ritocchi #493
+Deno.test("P1 etichette: elenchi e grassetto Markdown, «Event date», «When», «Quando» (il database non li legge) → avviso", () => {
+  for (const t of ["- Data: 30/12/2026", "* Data: 30/12/2026", "# Data: 30/12/2026", "**Data:** 30/12/2026", "**Data**: 30/12/2026", "Event date: 30/12/2026", "When: 30/12/2026", "Quando: 30 dicembre", "Data evento: 30/12/2026", "Data del concerto: 30/12/2026", "Data e ora: 30/12/2026 21:00", "Data (da confermare): 30/12/2026"]) {
+    assertEquals(data(t).length, 1, t);
+  }
+  for (const t of ["- Ora: 21:00", "**Ora:** 21:00", "**Orario**: 21:00", "Ora di inizio: 21:00", "Orario inizio concerto: 21", "Start time: 21:00"]) {
+    assertEquals(ora(t).length, 1, t);
+  }
+  // una riga decorata non conta se più sotto c'è quella che il database legge
+  assertEquals(avvisiEvento("- Data: 30/12/2026\nData: 30/12/2026\n## Ora: 21\nOra: 21:00"), []);
+});
+
+Deno.test("P1 ora: minuti persi o sera letta come mattina → avviso", () => {
+  for (const t of ["Ora: 1930", "Ora: 21 30", "Ora: 9 30", "Ora: 213", "Ora: 9 di sera", "Ora: 9:30 di sera", "Ora: 9 della sera", "Ora: 3 del pomeriggio", "Ora: 11 di notte", "Ora: 12 di notte", "Ora: 9 in the evening", "Ora: 9 stasera", "Ora: 9, in serata", "Ora: 9:00:00 pm"]) {
+    assertEquals(ora(t).length, 1, t);
+  }
+});
+
+Deno.test("P1: nessun falso avviso per righe che parlano d'altro, né per i secondi o «di sera» in 24 ore", () => {
+  for (const t of ["Ora cena: 20:00", "Ora soundcheck: 18", "Orario biglietteria: 18-21", "Data di consegna rider: 1/12", "Data entro cui rispondere: 5/12", "Quando arriviamo: parcheggio dietro", "When the band arrives: call me", "- Ora cena 20", "Ora: 21:00:00", "Ora: 21 di sera", "Ora: 18 del pomeriggio", "Ora: 2 di notte", "Ora: 9 di mattina", "Ora: 21 - 23", "Ora: 18:30 (30 minuti prima)"]) {
+    assertEquals(avvisiEvento("Data: 30/12/2026\n" + t), [], t);
+  }
+});
+
+Deno.test("P1: una riga lunghissima di spazi o asterischi non blocca il controllo", () => {
+  const t0 = performance.now();
+  avvisiEvento(["*".repeat(20000) + "x", "data" + " ".repeat(20000) + "x", "ora" + " *".repeat(10000) + "x"].join("\n"));
+  assert(performance.now() - t0 < 2000);
+});
+
 Deno.test("P1: l'avviso dice come scrivere la riga", () => {
   assertStringIncludes(data("Data: 30 dicembre 2026")[0], '"Data: 30/12/2026"');
   assertStringIncludes(data("Data: 30 dicembre 2026")[0], "prossimi_eventi");

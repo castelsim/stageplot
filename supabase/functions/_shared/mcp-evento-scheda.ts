@@ -4,9 +4,13 @@
 
 const DB_DATA = /^[ \t]*Data[ \t]*:[ \t]*([0-9]{1,2})\/([0-9]{1,2})\/([0-9]{4})/im;
 const DB_ORA = /^[ \t]*Ora[ \t]*:[ \t]*([0-9]{1,2})(?:[:.]([0-9]{2}))?/im;
-/** una riga che VUOLE dire la data o l'ora: l'etichetta in testa e poi «:» (anche dopo poche parole) o una cifra. «Date le premesse…» non lo è. */
-const RIGA_DATA = /^[ \t]*(?:data|date|giorno)\b(?:[^\n:]{0,25}:|[ \t]*[0-9])/im;
-const RIGA_ORA = /^[ \t]*(?:ora|orario|time)\b(?:[^\n:]{0,25}:|[ \t]*[0-9])/im;
+/** una riga che VUOLE dire la data o l'ora: davanti al più segni di elenco o di Markdown, poi l'etichetta (con poche parole ammesse: «Data evento», «Ora di inizio»),
+ *  poi «:» o una cifra. «Date le premesse…», «Ora cena», «Data di consegna rider», «Orario biglietteria» non lo sono. */
+const INIZIO = String.raw`^[ \t*\-#>•_]*`;
+const DI = String.raw`(?:(?:di|d['’]|del|dello|dell['’])[ \t]*)?`;
+const FINE = String.raw`[ \t*_]*(?:\([^)\n]{0,40}\)[ \t*_]*)?(?::|[0-9])`;
+const RIGA_DATA = new RegExp(INIZIO + String.raw`(?:event[ \t]+date|data|date|giorno|quando|when)\b(?:[ \t]+e[ \t]+ora(?:rio)?|[ \t]+${DI}(?:evento|concerto|spettacolo|show|definitiva|confermata))?` + FINE, "im");
+const RIGA_ORA = new RegExp(INIZIO + String.raw`(?:(?:event|start)[ \t]+time|ora|orario|time)\b(?:[ \t]+${DI}(?:inizio|evento|concerto|spettacolo|show)){0,2}` + FINE, "im");
 
 function dataLetta(t: string): boolean {
   const m = DB_DATA.exec(t);
@@ -22,10 +26,16 @@ function oraLetta(t: string): boolean {
   if (!m) return false;
   const h = Number(m[1]);
   if (h > 23 || Number(m[2] ?? 0) > 59) return false;
-  const dopo = t.slice(m.index + m[0].length);
+  let dopo = t.slice(m.index + m[0].length).split("\n")[0];
+  if (m[2] !== undefined) dopo = dopo.replace(/^:[0-5][0-9](?![0-9])/, "");   // «21:00:00»: i secondi non cambiano niente
   const ap = /^[ \t]*([ap])\.?[ \t]?m\b/i.exec(dopo)?.[1].toLowerCase();
   if ((ap === "p" && h < 12) || (ap === "a" && h === 12)) return false;
-  return !/^(?:[,h:.][0-9]|[ \t]+h[ \t]*[0-9]{2})/i.test(dopo);
+  // «9 di sera» il database lo legge 09:00, «11 di notte» le 11
+  if (h < 12 && /^[ \t,(]*(?:(?:di|della|del|in|nel)[ \t]+(?:la[ \t]+)?(?:sera|serata|pomeriggio)\b|stasera\b|tonight\b|in the (?:evening|afternoon)\b)/i.test(dopo)) return false;
+  if (h >= 5 && h <= 12 && /^[ \t,(]*(?:(?:di|della|nella|la)[ \t]+notte\b|at night\b)/i.test(dopo)) return false;
+  // minuti persi: «1930», «21 30», «9,30», «21h30»
+  if (/^[0-9]/.test(dopo) || (m[2] === undefined && /^[ \t]+[0-5][0-9](?![0-9/.:-])/.test(dopo))) return false;
+  return !/^(?:[,h:.'’][0-9]|[ \t]+h[ \t]*[0-9]{2})/i.test(dopo);
 }
 
 /** gli avvisi per il testo di `info` (vuoto = tutto capito, oppure nessuna riga di data o ora) */

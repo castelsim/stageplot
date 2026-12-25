@@ -1,6 +1,7 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { azzeraCacheSpazi, type Deps, gestisciMcp } from "./mcp-server.ts";
+import { azzeraCacheSpazi, type Deps, gestisciMcp, ingressoDaDocumento } from "./mcp-server.ts";
 import { CATALOGO, costruisciDocumento } from "./mcp-documento.ts";
+import { controlla } from "./mcp-controlli.ts";
 
 // MCP P3 (25/12/2026): una persona chiesta IN PIEDI è disegnata in piedi (posa: "piedi", misure della figura) e contata senza sedia. Di serie: seduti.
 const palco = { w: 1200, d: 800 };
@@ -50,11 +51,67 @@ Deno.test("P3: richieste contraddittorie o impossibili → avviso, mai in silenz
   assert(!r.ok);
 });
 
-Deno.test("P3: la tastiera semplice in piedi si gira come nell'editor (il musicista resta dalla sua parte), e lo si dice", () => {
-  const t = el({ tipo: "tastiera", in_piedi: true, rot: 30 });
-  assertEquals([t.it.posa, t.it.rot], ["piedi", 210]);
-  assertStringIncludes(t.avvisi.join(" "), "180");
+// Ritocchi #493: `rot` è quello della FIGURA, come per gli altri musicisti (0 = guarda il pubblico). L'icona in piedi ha il tastierista
+// dietro lo strumento (−y): il connettore non gira niente, e il controllo guarda la posa, non lo «strumento solo».
+Deno.test("P3: la tastiera in piedi salva la rot chiesta (nessun giro) e non avvisa; di serie guarda il pubblico", () => {
+  for (const rot of [undefined, 0, 30, 180]) {
+    const t = el({ tipo: "tastiera", in_piedi: true, ...(rot === undefined ? {} : { rot }) });
+    assertEquals([t.it.posa, t.it.rot, t.avvisi], ["piedi", rot ?? 0, []], String(rot));
+  }
   assertEquals(el({ tipo: "doppiatastiera", in_piedi: true, rot: 30 }).it.rot, 30);
+});
+
+function c05(tipo: string, rot: number, inPiedi: boolean) {
+  const c = costruisciDocumento({ titolo: "x", palco, elementi: [{ tipo, x: 600, y: 400, rot, ...(inPiedi ? { in_piedi: true } : {}) }] });
+  assert(c.ok);
+  return controlla(ingressoDaDocumento(c.documento)).errori.filter((e) => e.id === "C05");
+}
+Deno.test("P3 C05: doppia tastiera in piedi: il tastierista resta dalla parte dei tasti, si giudica come da seduta", () => {
+  assertEquals(c05("doppiatastiera", 180, true), []);
+  assertEquals(c05("doppiatastiera", 0, true).length, 1);
+});
+
+Deno.test("P3 C05: la tastiera in piedi si giudica dalla figura (0 = pubblico, 180 = fondale), quella seduta dallo strumento", () => {
+  assertEquals(c05("tastiera", 0, true), []);
+  const spalle = c05("tastiera", 180, true);
+  assertEquals(spalle.length, 1);
+  assertEquals(spalle[0].proposta, [{ id: "i1", rot: 0 }]);
+  assertEquals(c05("tastiera", 180, false), []);
+  assertEquals(c05("tastiera", 0, false)[0].proposta, [{ id: "i1", rot: 180 }]);
+  assertEquals(c05("stagepiano", 0, true), []);
+});
+
+Deno.test("P3: andata e ritorno della tastiera in piedi (crea → leggi → ricrea): la rot non cambia e il controllo di un progetto letto la accetta", () => {
+  for (const rot of [0, 180]) {
+    const primo = el({ tipo: "tastiera", in_piedi: true, rot }).it;
+    const secondo = el({ tipo: primo.type, in_piedi: primo.posa === "piedi", rot: primo.rot }).it;
+    assertEquals([secondo.rot, secondo.posa], [rot, "piedi"]);
+    // il controllo per `id` legge gli elementi salvati (posa: "piedi"), senza passare dal costruttore
+    const c = controlla({ palco, items: [primo], modo: "esistente" });
+    const letti = [...c.errori, ...c.avvisi].filter((e) => e.id === "C05");
+    assertEquals(letti.length, rot === 0 ? 0 : 1, String(rot));
+  }
+});
+
+Deno.test("P3: sedia:false non alza in piedi i tastieristi (e lo si dice)", () => {
+  for (const tipo of ["tastiera", "stagepiano"]) {
+    const t = el({ tipo, sedia: false });
+    assertEquals(t.it.posa, undefined, tipo);
+    assertStringIncludes(t.avvisi.join(" "), "no option sedia");
+    assertStringIncludes(t.avvisi.join(" "), "in_piedi: true");
+    assertEquals(el({ tipo, sedia: false, in_piedi: true }).avvisi, [], tipo);
+  }
+});
+
+Deno.test("P3: in_piedi su chi suona seduto e non ha la figura in piedi avvisa (arpa, pianoforti, batteria…)", () => {
+  for (const tipo of ["arpa", "grancoda", "mezzacoda", "pianoverticale", "batteria", "batteristaR", "celesta", "clavicembalo", "organoconsole", "edrums", "cajonpost", "violoncello"]) {
+    assert(CATALOGO[tipo], tipo);
+    const t = el({ tipo, in_piedi: true });
+    assertStringIncludes(t.avvisi.join(" "), "no standing figure", tipo);
+    assertEquals(t.it.posa, undefined, tipo);
+    assertEquals(el({ tipo }).avvisi, [], tipo);
+  }
+  for (const tipo of ["cantante", "percussioni", "timpani"]) assertEquals(el({ tipo, in_piedi: true }).avvisi, [], tipo);
 });
 
 const CHIAVE = "spk_" + "ab12".repeat(16);
@@ -92,7 +149,8 @@ Deno.test("P3: girando la tastiera la sua DI resta dov'era (diOff girato con l'e
     const items = (r as unknown as { documento: { variants: { state: { items: Record<string, unknown>[] } }[] } }).documento.variants[0].state.items;
     return items;
   };
-  const seduti = di({}), piedi = di({ in_piedi: true });
+  // la tastiera in piedi a rot 30 ha lo strumento nel verso di quella seduta a 210: la DI sta nello stesso punto
+  const seduti = di({ rot: 210 }), piedi = di({ in_piedi: true });
   assertEquals(seduti.length, 2);
   assertEquals([piedi[1].x, piedi[1].y], [seduti[1].x, seduti[1].y]);
   const [ox, oy] = seduti[0].diOff as number[];

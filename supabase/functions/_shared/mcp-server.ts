@@ -324,7 +324,7 @@ const elemento = z.object({
   tipo: z.string().describe("element type key from tipi_elemento. Never guess."),
   x: z.number().optional().describe("centre in cm, grows to the RIGHT from the back-left corner seen from the audience (0 = left edge)"),
   y: z.number().optional().describe("centre in cm, grows toward the AUDIENCE (0 = back of the stage)"),
-  rot: z.number().optional().describe("degrees, CLOCKWISE seen from above; 0 = as in tipi_elemento (`a_rot_0`): musicians face the AUDIENCE, but conductor, podium, stereo pair, wedge and the keyboards (tastiera, doppiatastiera, pianoverticale, clavicembalo, celesta, controllermidi, spdsx) face the BACKDROP (180 turns them toward the audience); 90 = faces toward x = 0 (left as seen from the audience), 270 = toward x = stage width (right)"),
+  rot: z.number().optional().describe("degrees, CLOCKWISE seen from above; 0 = as in tipi_elemento (`a_rot_0`): musicians face the AUDIENCE, but conductor, podium, stereo pair, wedge and the keyboards (tastiera, doppiatastiera, pianoverticale, clavicembalo, celesta, controllermidi, spdsx) face the BACKDROP (180 turns them toward the audience; a standing `tastiera`, in_piedi, faces the AUDIENCE at 0); 90 = faces toward x = 0 (left as seen from the audience), 270 = toward x = stage width (right)"),
   etichetta: z.string().optional().describe("label, max 80 characters; if missing, the app's numbered name (e.g. \"Violino 1\")"),
   w: z.number().optional().describe("width in cm (resizable types only)"),
   d: z.number().optional().describe("depth in cm (resizable types only)"),
@@ -356,7 +356,7 @@ const NON_CONTROLLATO = `Not yet checked (do not present as verified): ${NON_ANC
 const COORDINATE = "Coordinates are in cm, origin BACK-LEFT of the stage seen from the audience, y toward the AUDIENCE, rot clockwise. Left and right are always as seen from the audience; conductor, podium, stereo pair, wedge and keyboards face the BACKDROP at rot 0 (always trust `a_rot_0` from tipi_elemento; full guide: the server instructions and stageplot://guide/coordinates).";
 
 /** il documento appena costruito, nella forma che `controlla` legge */
-function ingressoDaDocumento(doc: Documento, atteso?: Conteggi): InputControllo {
+export function ingressoDaDocumento(doc: Documento, atteso?: Conteggi): InputControllo {
   const st = doc.variants[0].state as { stage: { w: number; d: number }; items: ElDoc[] };
   return { palco: { w: st.stage.w, d: st.stage.d }, items: st.items, atteso, modo: "nuovo" };
 }
@@ -1360,8 +1360,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
     description: `Use this when the user wants a file to share or print from a project ${dellAccount}: the stage plot as PNG or PDF (same drawing as the stageplot.it editor) or a PDF sheet of the event sheet, laid out like the paper folder. ` +
       "Do not use it to read data (leggi_progetto, leggi_scheda) or for a link that follows the latest version (link_vivo). " +
       "`documento` = stage_plot (default) | scaletta_fonico (A4 setlist for the sound engineer) | convocazioni_orari (call times \"a leggio\" + the orchestra's food) | logistica (A4) | cartellina_a3 (A3: stage plot front; call times, food, contacts | setlist back). " +
-      "Stage plot only: `formato` png (default) or pdf, `etichette`. Sheets: PDF only; `con_telefoni` adds phone numbers (Sharing permission); `scena` (stage_plot and cartellina_a3) = scene number from 0 or id, default the active one; a section with no data gives an error: fill it first with aggiorna_sezione. " +
-      "Returns a preview and a private `link` valid for 60 minutes (give it to the user: on a phone they open it and share the file), `nome_file`, `formato`, `documento`, size, `avvisi`. Creates only a temporary file. Limits: up to 10 new drawings a day per account, plus a daily limit for the whole service: then use the editor. One at a time: if busy, wait as told.",
+      "Sheets are PDF only; `con_telefoni` adds phone numbers (Sharing permission); a section with no data gives an error: fill it first with aggiorna_sezione. " +
+      "Returns a preview, a private `link` valid for 60 minutes (give it to the user) and `avvisi`. Creates only a temporary file. Limits: up to 10 new drawings a day per account (new = redrawn after a change, not a new project; the same file asked again within 24 h is not new), plus a daily limit for the service; every request, unchanged files too, also counts toward 20 an hour and 100 in 24 h. Then use the editor. One at a time: if busy, wait as told.",
     inputSchema: z.object({
       id: idScheda,
       documento: z.enum(["stage_plot", ...DOCUMENTI_SCHEDA]).optional().describe("stage_plot (default) | scaletta_fonico | convocazioni_orari | logistica | cartellina_a3"),
