@@ -2796,6 +2796,17 @@
               <input type="text" id="pdfVersione" inputmode="numeric" maxlength="3" placeholder="⟦esporta.esempioVersione⟧" autocomplete="off">
             </div>
           </div>
+          <!-- LUOGO E DATA (25/12/2026): facoltativi, solo se vuoti all'apertura (esportaEventoApri). Stessi state.luogo / state.evDate del menu: nessun dato nuovo, nessun avviso. -->
+          <div class="px-riga" id="pdfEvento" hidden>
+            <div class="px-col px-grow" id="pdfLuogoCol">
+              <label for="pdfLuogo">⟦barra.luogo⟧</label>
+              <input type="text" id="pdfLuogo" placeholder="⟦barra.esempioLuogo⟧" maxlength="80">
+            </div>
+            <div class="px-col px-data" id="pdfDataCol">
+              <label for="pdfData">⟦barra.data⟧</label>
+              <input type="date" id="pdfData">
+            </div>
+          </div>
           <div class="hdr-saved" id="pdfVersioneHint"></div>
           <div class="hdr-saved" id="pdfFileName"></div>
           <div class="hdr-saved" id="pdfUltimo" hidden></div>
@@ -27894,7 +27905,7 @@ function renderProps(){
   var rr=it.rot||0, rNorm;
   if(rr>=-180 && rr<=180){ rNorm=rr; }   /* già nel range: preserva i due estremi (-180 resta a sinistra, non salta a 180) */
   else { rNorm=((rr%360)+360)%360; if(rNorm>180) rNorm-=360; }
-  document.getElementById("pRot").value = rNorm;
+  document.getElementById("pRot").value = rNorm; document.getElementById("pRot").disabled = !itemEditable(it);
   var _rv=document.getElementById("pRotVal"); if(_rv) _rv.textContent=Math.round(rNorm)+"\u00b0";
   var _mzPoly = it.type==="miczone" && it.pts && it.pts.length>=3;   /* zona poligonale: w/d è il bbox derivato → niente campi L/P (si modella coi vertici) */
   document.getElementById("pDims").style.display = (t.resizable && !_mzPoly && !(typeof proMisuraFissa==="function" && proMisuraFissa(it))) ? "flex" : "none";   /* 18/11: misura fissata dalla scheda → niente L/P (la scheda in una riga la dice) */
@@ -28929,6 +28940,7 @@ var ROT_SNAP=2;   /* snap magnetico leggero: entro ±2° aggancia i cardinali, f
 function applyRot(doSave){
   var it=getSel(); if(!it) return;
   var el=document.getElementById("pRot"), raw=+el.value;
+  if(!itemEditable(it)){ el.value=it.rot||0; return; }   /* col lucchetto chiuso resta dov'è, come «Ruota» del telefono e i tasti (LOCK 2) */
   if(el.value==="" || !isFinite(raw)) return;   /* campo in corso di digitazione: non ruotare a 0 */
   var v=Math.max(-180, Math.min(180, raw));
   if(v!==raw) el.value=v;
@@ -30892,6 +30904,14 @@ var TITLE_INPUTS=["titolo","titoloEv","mTitle","pdfTitolo"];
    conferenza; cambiano le parole: il PDF si chiama «Scheda tecnica», non si propone «Richiedi
    musicisti», non si avvisa che «i musicisti non si sentono». Una scelta sola, nel progetto. */
 function eventoConferenza(){ return !!(state && state.tipoEvento==="conferenza"); }
+/* Luogo e data nell'Esporta: si vede solo ciò che all'apertura è vuoto (mentre si scrive il campo non scappa). Sola lettura: niente. */
+function esportaEventoApri(){
+  var riga=document.getElementById("pdfEvento"); if(!riga) return;
+  var ro=soloLetturaProgetto(), l=!ro && !String(state.luogo||"").trim(), d=!ro && !state.evDate;
+  document.getElementById("pdfLuogoCol").hidden=!l; document.getElementById("pdfDataCol").hidden=!d; riga.hidden=!(l||d);
+  if(l) document.getElementById("pdfLuogo").value="";
+  if(d) document.getElementById("pdfData").value="";
+}
 function nomeDocumento(){ return eventoConferenza() ? "Scheda tecnica" : "Rider tecnico"; }
 function setEventInputs(){
   TITLE_INPUTS.forEach(function(id){ var e=document.getElementById(id); if(e && document.activeElement!==e) e.value=state.titolo||""; });
@@ -30905,8 +30925,8 @@ function setEventInputs(){
   var _vf=document.getElementById("pdfVersioneFrase"); if(_vf && versioneNumero()) _vf.textContent="La versione attiva è la v"+versioneNumero()+". Per una disposizione nuova della stessa serata: Nuova versione. Per un altro progetto: Duplica come nuovo progetto.";
   var _sd=document.getElementById("pdfStatoDoc"); if(_sd && document.activeElement!==_sd) _sd.value=statoDocValore();
   try{ var _tg=tagliaSuggerimento(), _th=document.getElementById("pdfTagliaHint"); if(_th){ _th.hidden=!_tg; if(_tg) document.getElementById("pdfTagliaTesto").textContent="La taglia è "+_tg.taglia+": nel nome «"+_tg.nuovo+"»."; } }catch(_e){}
-  ["luogo","luogoEv","evLuogo"].forEach(function(id){ var e=document.getElementById(id); if(e && document.activeElement!==e) e.value=state.luogo||""; });
-  ["evDate","evDateM"].forEach(function(id){ var e=document.getElementById(id); if(e && document.activeElement!==e) e.value=state.evDate||""; });
+  ["luogo","luogoEv","evLuogo","pdfLuogo"].forEach(function(id){ var e=document.getElementById(id); if(e && document.activeElement!==e) e.value=state.luogo||""; });
+  ["evDate","evDateM","pdfData"].forEach(function(id){ var e=document.getElementById(id); if(e && document.activeElement!==e) e.value=state.evDate||""; });
   ["evTime","evTimeM"].forEach(function(id){ var e=document.getElementById(id); if(e && document.activeElement!==e) e.value=state.evTime||""; });
   ["evTipo","evTipoM"].forEach(function(id){ var e=document.getElementById(id); if(e) e.value=eventoConferenza()?"conferenza":"concerto"; });
   ["evSon","evSonM"].forEach(function(id){ var e=document.getElementById(id); if(e) e.value=sonorizzazione(); });   /* sonorizzazione (S6) */
@@ -30919,7 +30939,7 @@ function setEventInputs(){
   try{ var _pm=document.getElementById("pdfModal"); if(_pm && !_pm.hidden && window.__esportaRiaggiorna) window.__esportaRiaggiorna(); }catch(_e){}
 }
 TITLE_INPUTS.forEach(function(id){ var e=document.getElementById(id); if(e) e.addEventListener("input", function(){ state.titolo=this.value; setEventInputs(); saveSoon(); }); });
-["luogo","luogoEv","evLuogo"].forEach(function(id){ var e=document.getElementById(id); if(e) e.addEventListener("input", function(){ state.luogo=this.value; setEventInputs(); saveSoon(); }); });
+["luogo","luogoEv","evLuogo","pdfLuogo"].forEach(function(id){ var e=document.getElementById(id); if(e) e.addEventListener("input", function(){ state.luogo=this.value; setEventInputs(); saveSoon(); }); });
 (function(){ var e=document.getElementById("pdfVersione"); if(e) e.addEventListener("input", function(){ versioneImposta(this.value); }); })();
 (function(){ var e=document.getElementById("pdfStatoDoc"); if(e) e.addEventListener("change", function(){ statoDocImposta(this.value); }); })();
 ["evTipo","evTipoM"].forEach(function(id){ var e=document.getElementById(id); if(e) e.addEventListener("change", function(){
@@ -31074,6 +31094,8 @@ function renderEvChip(){
   if(et) et.addEventListener("change", function(){ setOra(this.value); });
   if(edM) edM.addEventListener("change", function(){ setData(this.value); });
   if(etM) etM.addEventListener("change", function(){ setOra(this.value); });
+  var edP=document.getElementById("pdfData");   /* la data scritta nell'Esporta: come dal menu, e l'anteprima si rifà */
+  if(edP) edP.addEventListener("change", function(){ setData(this.value); setEventInputs(); });
 })();
 renderEvChip();
 document.getElementById("mW").addEventListener("change", function(){ applyStageWidth(this.value); });
@@ -47341,8 +47363,16 @@ function pdfNomeFileTesto(){
   window.__loadQrLib=loadQrLib;   /* lo usa anche l'Esporta per il QR nel PDF (10/10): una libreria, un caricamento */
   function shareText(){ var t=state.titolo||"", l=state.luogo||"";
     return (t||l) ? (t+(t&&l?" · ":"")+l) : "Stage plot"; }   /* oggetto mail = titolo · luogo */
+  var SHARE_CANALI=["shareCopy","shareEmail","shareWa","shareNative","shareShowQr"];
+  function shareCanali(accesi){ SHARE_CANALI.forEach(function(id){ var el=document.getElementById(id); if(el) el.disabled=!accesi; }); }
+  /* finché il link non c'è non si copia, non si manda e non si fa il QR (26/12): nemmeno quello di prima */
+  function shareSenzaLink(){
+    urlEl.value=""; qrSeq++; shareCanali(false);
+    var qr=document.getElementById("shareQrImg"), w=document.getElementById("shareQrWrap");
+    if(qr){ qr.src=""; qr.style.display="none"; } if(w) w.style.display="none";
+  }
   function fillShareModal(url){
-    urlEl.value=url; status("");
+    urlEl.value=url; status(""); shareCanali(!!url);   /* un permesso cambiato senza link richiama questa con url vuoto */
     var _sv=document.getElementById("shareVersione"); if(_sv){ _sv.textContent=""; _sv.hidden=true; }   /* l'etichetta «Link della Versione N» la rimette showForProject */
     invitoInviataAggiorna(_shareIsCurrent);   /* solo quando si condivide il progetto aperto, non un altro dalla lista */
     document.getElementById("shareNative").hidden = !navigator.share;
@@ -47531,7 +47561,7 @@ function pdfNomeFileTesto(){
   window.__shareUi = { showForProject: function(id){
     var request=++shareRequestSeq;
     modal.hidden=false; _shareIsCurrent=false; shareFillExtras(); status("Preparazione link…"); showUnshare(false);
-    urlEl.value="";
+    shareSenzaLink();
     showForProject(id,request);
   } };
   function openShare(){
@@ -47541,7 +47571,7 @@ function pdfNomeFileTesto(){
     _shareIsCurrent=true; shareFillExtras();
     if(C && C.user()){
       status("Preparazione link…"); showUnshare(false);
-      urlEl.value=""; { var _sv0=document.getElementById("shareVersione"); if(_sv0){ _sv0.textContent=""; _sv0.hidden=true; } }   /* link fisso (25/11): il link della volta prima non resta in vista se questo non arriva */
+      shareSenzaLink(); { var _sv0=document.getElementById("shareVersione"); if(_sv0){ _sv0.textContent=""; _sv0.hidden=true; } }   /* link fisso (25/11): il link della volta prima non resta in vista se questo non arriva */
       save();   /* cattura anche l'ultimo input prima della pipeline */
       C.save(function(id){
         if(request!==shareRequestSeq || modal.hidden || sourceEpoch!==(window.__docEpoch||0)) return;
@@ -55935,6 +55965,7 @@ function pdfChannelPage(doc, L, paperKey){
     rigaProgettoNascondi();  /* idem la riga «dove resta il progetto» (P2) */
     if(window.__pxPannelliChiudi) window.__pxPannelliChiudi();   /* i pannelli a pulsante (Cosa cambia, Altre opzioni, Altri file) partono chiusi */
     m1Applica(); m1Apri(false, true);   /* telefono: sempre a «Opzioni» chiuse (M1) */
+    esportaEventoApri();
     pdfScalettaInit(); pdfQrInit();   /* scaletta spuntata se c'è; QR sempre spento all'apertura (10/10) */
     window.__pdfDaBarra=false;   /* ogni apertura riparte da zero: un export da «Esporta» non eredita l'etichetta «barra» */
     /* Il nome del progetto si rilegge dallo STATO ogni volta che la finestra si apre. Un modello
