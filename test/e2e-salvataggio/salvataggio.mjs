@@ -1059,6 +1059,19 @@ scenari.quartacestino = async () => {
   ok(!conf && !!r && r.data.variants[0].state.items.length === n, "nessun falso conflitto, torna online come progetto nuovo (conflitto " + conf + ", righe " + db.rows.length + ")");
   await ctx.close();
 };
+/* (25/12, quinta rilettura) documento nuovo già scritto nello spazio, senza id, rete giù: un'altra scheda aperta da lì lo modifica → conflitto VERO */
+scenari.verosenzaid = async () => {
+  console.log("VERO-SENZA-ID: documento nuovo senza rete in due schede");
+  const db = new Db(); db.seed("Prova", 1); const ctx = await contesto(db); const B = await scheda(ctx, "B");
+  db.offline.add("B"); db.offline.add("C");
+  await B.evaluate(() => { beginNewDocument({ titolo: "NB", luogo: "", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, items: [], inputs: [], outputs: [] }, {}); });
+  await rispondi(B, "ok", 3000).catch(() => null); await dorme(400); await aggiungi(B, 1); await dorme(400);
+  const C = await ctx.newPage(); await C.addInitScript(() => { window.__scheda = "C"; }); await ricarica(C, db);
+  ok((await info(C)).titolo === "NB", "la seconda scheda parte dal documento nuovo");
+  await aggiungi(C, 1); await dorme(800); await aggiungi(B, 1); await dorme(1500);
+  ok(await B.evaluate(() => window.__localConflict === true), "B va in conflitto, non lo tace");
+  await ctx.close();
+};
 /* (3b) i punti di recupero di un lavoro non ancora ripreso non vengono potati dal tetto di 30 punti (la potatura toglie i più vecchi: erano proprio loro) */
 scenari.puntiprotetti = async () => {
   console.log("PUNTI-PROTETTI: 40 punti nuovi dopo un punto d'uscita non ancora ripreso");
