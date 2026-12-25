@@ -7559,6 +7559,19 @@ t("ricerca rapida: «lista microfoni» e simili portano alla Channel list", () =
   ok(!/entries\.push\(\{nome:"Monitor list"[\s\S]{0,400}?kw:"[^"]*microfoni/.test(appjs), "la Monitor list non prende «microfoni»");
 });
 /* 09/12/2026 (QA-BOT 27/11): a 1280-1366 px la tendina «Solo oggetti» finiva sotto «Esporta». Cede la zona centrale (titolo, versioni, stato). */
+/* TAVOLA L0 (25/12): i gradini --n-600…900 non hanno un valore scuro. Un testo colorato con uno di loro, senza una regola
+   body.dark sua, in tema scuro resta scuro su scuro («Tom» e «Crash» del pannello batteria: 1,5:1). */
+t("tema scuro: ogni testo colorato con --n-600…900 ha la sua regola body.dark", () => {
+  const regole = [...stylesCss.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .flatMap(([, sel, corpo]) => sel.split(",").map((s) => ({ sel: s.trim().replace(/\s+/g, " "), corpo })));
+  const colora = (corpo) => /(^|;)\s*(color|fill)\s*:/.test(corpo);
+  const scure = new Set(regole.filter((r) => r.sel.startsWith("body.dark ") && colora(r.corpo)).map((r) => r.sel.slice(10)));
+  const FORME = [".cl-mini-box", ".cust-misura rect", ".cust-snap-lay .cust-scritta rect"];   /* riempimenti di rettangoli, non testo */
+  const EREDITA = { ".ochk": ".mcard label" };   /* le spunte delle finestre: in scuro le colora la regola della finestra */
+  const nude = regole.filter((r) => !r.sel.startsWith("body.dark") && /(^|;)\s*(color|fill)\s*:\s*var\(--n-[6789]00/.test(r.corpo)
+    && !FORME.includes(r.sel) && !scure.has(r.sel) && !scure.has(EREDITA[r.sel])).map((r) => r.sel);
+  eq(nude.join(" | "), "", "testi che in scuro restano scuri");
+});
 t("intestazione 881-1700 px: titolo, versioni e stato cedono prima del gruppo Esporta", () => {
   const css = readFileSync(join(root, "src/styles.css"), "utf8");
   const i = css.indexOf("INTESTAZIONE: NIENTE SOTTO");
