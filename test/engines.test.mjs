@@ -56335,6 +56335,61 @@ t("Tavola L2 · nel tema scuro i colori dell'interfaccia passano dai token", () 
   eq(fuori, [], "colore scritto a mano nel tema scuro: usare un token (--surface, --border, --dk-*…)");
 });
 
+/* ===== MARGINE SU MISURA (25/12/2026, «UI NOTTE»): un 8 × 6 in A4 orizzontale a 1:50 chiedeva 760 cm di riquadro e il foglio ne ha 727,5
+   (80 cm fissi sopra e sotto): passava a 1:100, coi nomi a 5 pt, per 6,5 mm. Solo in quel caso il margine diventa quello delle scritte. ===== */
+const _misura = (paper = "a4", orient = "landscape") => {
+  const ch = A.cartHFor("", paper, orient), L = A.pdfLayout(paper, orient, ch);
+  return { ch, L, box: (N) => A.pdfStageBox(N, paper, orient, ch), entra: (N) => A.scaleFits(N, paper, orient, ch) };
+};
+const _riquadroDiSempre = (N) => { const DM = A.printDM(A.pdfTextK(N)); return { x: -DM, y: -DM, w: A.state.stage.w + 2 * DM, h: A.state.stage.d + 2 * DM }; };
+t("margine su misura: un 8 × 6 in A4 orizzontale esce a 1:50, palco intero, scritte e quote dentro il disegno", () => {
+  reset(); A.applyStageSize(8, 6, false);
+  const { ch, L, box, entra } = _misura(); const b = box(50), k = A.pdfTextK(50), F = b.vb;
+  ok(entra(50), "il foglio lo tiene a 1:50");
+  eq(A.resolveScale("a4", "auto", "landscape", ch), 50, "scala automatica");
+  ok(!b.cropped, "niente ritaglio");
+  ok(F.h <= L.drawH * 5 + 1e-6 && F.w <= L.drawW * 5 + 1e-6, "il riquadro sta nell'area di disegno");
+  ok(F.y <= -(42 + 0.8 * 16 * k), "FONDO PALCO dentro: " + F.y);
+  ok(F.y + F.h >= 600 + 38 + 0.25 * 16 * k, "PUBBLICO dentro: " + (F.y + F.h));
+  ok(F.x <= -(16 + 0.8 * 14 * k) && F.x + F.w >= 800, "quota di profondità dentro: " + F.x);
+});
+t("margine su misura: 8 × 5 e 12 × 8 hanno il riquadro di sempre", () => {
+  [[8, 5, 50], [12, 8, 100]].forEach(([w, d, N]) => {
+    reset(); A.applyStageSize(w, d, false);
+    const F = _misura().box(N).vb;
+    eq([F.x, F.y, F.w, F.h].map((v) => Math.round(v * 10)), Object.values(_riquadroDiSempre(N)).map((v) => Math.round(v * 10)), w + " × " + d);
+  });
+});
+t("margine su misura: chi sporge oltre il margine stretto (verso il pubblico) tiene il riquadro di prima", () => {
+  reset(); A.applyStageSize(8, 6, false);
+  const w = A.addItem("wedge", { x: 400, y: 660 });
+  ok(!!w, "spia posata davanti al palco");
+  const { L, entra } = _misura(), F = A.printScene(A.pdfTextK(50), { foglio: { w: L.drawW * 5, h: L.drawH * 5 } }).R;   /* R = il riquadro del palco, prima di chi sta fuori */
+  ok(!entra(50), "a 1:50 non ci sta: resta il riquadro largo");
+  eq([F.y, F.h], [_riquadroDiSempre(50).y, _riquadroDiSempre(50).h], "margine di sempre");
+});
+t("margine su misura: scritte di zona allontanate dall'utente, se non entrano più si torna a 1:100", () => {
+  reset(); A.applyStageSize(8, 6, false); A.zonaGapImposta("1");
+  const { ch, entra } = _misura();
+  ok(!entra(50), "con 1 m in più per scritta a 1:50 non ci sta");
+  eq(A.resolveScale("a4", "auto", "landscape", ch), 100, "scala automatica");
+  A.zonaGapImposta("0");
+});
+t("margine su misura: a pari scala il foglio non si gira (un 12 × 13,5 resta verticale a 1:100)", () => {
+  reset(); A.applyStageSize(12, 13.5, false);
+  eq(A.pdfBestOrient("a4", "auto", ""), "portrait", "verso di sempre");
+  eq(A.resolveScale("a4", "auto", "portrait", A.cartHFor("", "a4", "portrait")), 100, "stessa scala");
+  reset(); A.applyStageSize(8, 6, false);
+  eq(A.pdfBestOrient("a4", "auto", ""), "landscape", "8 × 6: orizzontale, a 1:50");
+});
+
+t("margine su misura: un'area di stampa scelta a mano resta com'è", () => {
+  reset(); A.applyStageSize(8, 6, false); A.state.printFrame = { x: 0, y: 0, w: 800, h: 600 };
+  const k = A.pdfTextK(50), L = _misura().L;
+  eq(A.printScene(k, { foglio: { w: L.drawW * 5, h: L.drawH * 5 } }).F, A.printScene(k).F, "stesso riquadro");
+  delete A.state.printFrame;
+});
+
 /* ===== PRIMI ELEMENTI SUL TELEFONO (R3, 25/12/2026): la DI nata col basso non conta come terzo elemento e i tasti posano la stessa voce del catalogo ===== */
 const _riga = () => A.primoPasso2Decidi(Object.assign(A.primoPasso2Dati(), { mobile: true, stato: "1", altrui: false, deep: false, bloccato: false, editorElemento: false }));
 t("primi elementi: Batteria + Basso lascia la riga «E poi?» con Voce, Chitarra e Tastiera; al terzo posato si spegne", () => {
