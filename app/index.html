@@ -4269,6 +4269,77 @@ body.scaletta-edit #selProps,body.scaletta-edit #groupProps,body.scaletta-edit #
 #props #scalettaSec #bScalettaPdf{flex:0 0 auto;width:auto;margin:0;padding-left:16px;padding-right:16px}
 #props #scalettaSec #bScalettaPdf:disabled{opacity:.45;cursor:default}
 body.sc-ro #props #scalettaSec .sc-acts,body.sc-ro #props #scalettaSec .sc-add{display:none}
+/* ── SCALETTA V2 · spazio dedicato (N8-3, 25/12/2026) ─────────────────────────────────────────────────
+   Una riga per momento, una sola linea di titolo + una riga piccola sotto («chi canta · microfoni · ora»); le fasce grigie sono i momenti senza numero.
+   Tocco = si apre la riga. Tutto scritto sotto `body.spz-on`: col pannello di sempre (interruttore spento) queste regole non toccano niente. */
+#props #scalettaSec .spz-add{display:none}
+body.spz-on #props #scalettaSec .spz-add{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+body.spz-on #props #scalettaSec .spz-add[hidden]{display:none}
+body.spz-on #props #scalettaSec .sc-add:not(.spz-add),body.spz-on #props #scalettaSec #scVuota{display:none}
+#props #scalettaSec .spz-add .btn{width:auto;flex:0 0 auto;margin:0;font-size:12px;padding:6px 10px}
+#props #scalettaSec .spz-altri{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px}
+#props #scalettaSec .spz-altri[hidden]{display:none}
+#props #scalettaSec .spz-msg{margin:0 0 8px;padding:7px 10px;border-radius:8px;font-size:12px;line-height:1.35;background:var(--surface-2,#f8fafc);color:var(--text-2);border:1px solid var(--border)}
+#props #scalettaSec .spz-msg[hidden]{display:none}
+#props #scalettaSec .spz-msg.spz-err{background:var(--danger-bg);color:var(--danger);border-color:transparent}
+#props #scalettaSec .spz-msg.spz-ok{background:var(--accent-tint);color:var(--accent-strong);border-color:transparent}
+#props #scalettaSec .spz-rip{font:700 12px var(--font-ui);border:1px solid currentColor;background:none;color:inherit;border-radius:6px;padding:3px 9px;min-height:28px;cursor:pointer}
+#props #scalettaSec .spz-row{border-bottom:1px solid var(--border);position:relative}
+#props #scalettaSec .spz-row.spz-fascia{background:var(--surface-2,#f8fafc);border-radius:8px;margin:3px 0;border-bottom:none}
+#props #scalettaSec .spz-row.spz-dubbio{box-shadow:inset 3px 0 0 #f59e0b}
+#props #scalettaSec .spz-row.spz-drag{background:var(--accent-tint);box-shadow:0 4px 14px rgba(15,23,42,.18);z-index:2;border-radius:8px}
+#props #scalettaSec .spz-r1{display:grid;grid-template-columns:26px minmax(0,1fr);align-items:stretch}
+#props #scalettaSec .spz-grip{border:0;background:none;color:var(--text-3);cursor:grab;display:flex;align-items:center;justify-content:center;padding:0;touch-action:none;min-height:40px}
+#props #scalettaSec .spz-grip svg{width:9px;height:14px;display:block;flex:0 0 auto;opacity:.55}
+#props #scalettaSec .spz-grip:disabled{opacity:.25;cursor:default}
+#props #scalettaSec .spz-main{display:grid;grid-template-columns:22px minmax(0,1fr);gap:4px 6px;align-items:start;text-align:left;border:0;background:none;color:var(--text);font:inherit;padding:7px 4px 7px 0;min-height:40px;cursor:pointer;width:100%}
+#props #scalettaSec .spz-fascia .spz-main{grid-template-columns:minmax(0,1fr)}
+#props #scalettaSec .spz-fascia .spz-n{display:none}
+#props #scalettaSec .spz-n{font:700 13px/20px var(--font-ui);color:var(--text-2);text-align:right;font-variant-numeric:tabular-nums}
+#props #scalettaSec .spz-tx{display:block;min-width:0}
+#props #scalettaSec .spz-l1{display:flex;gap:6px;align-items:baseline;min-width:0}
+#props #scalettaSec .spz-k{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);flex:0 0 auto}
+#props #scalettaSec .spz-t{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 14px/20px var(--font-ui)}
+#props #scalettaSec .spz-t.spz-vuoto{color:var(--text-3);font-weight:500}
+#props #scalettaSec .spz-fascia .spz-t{font-weight:600}
+#props #scalettaSec .spz-d{flex:0 0 auto;font-size:12px;color:var(--text-2);font-variant-numeric:tabular-nums}
+#props #scalettaSec .spz-s{display:block;font-size:12px;line-height:1.35;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#props #scalettaSec .spz-s[hidden]{display:none}
+#props #scalettaSec .spz-s i{font-style:normal;color:var(--text-3)}
+#props #scalettaSec .spz-dc{color:#b45309;font-weight:700}
+#props #scalettaSec .spz-ed{padding:2px 4px 12px 26px;display:grid;gap:8px}
+#props #scalettaSec .spz-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+#props #scalettaSec .spz-f{display:block;min-width:0}
+#props #scalettaSec .spz-f>span{display:block;font-size:11px;font-weight:600;color:var(--text-2);margin:0 0 2px}
+#props #scalettaSec .spz-f input,#props #scalettaSec .spz-f select{width:100%;box-sizing:border-box;font:13px var(--font-ui);min-height:34px;padding:5px 8px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text)}
+#props #scalettaSec .spz-f input.spz-err{border-color:var(--danger);color:var(--danger)}
+#props #scalettaSec .spz-mic{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:12px;color:var(--text-2)}
+#props #scalettaSec .spz-ml{font-size:11px;font-weight:600}
+#props #scalettaSec .spz-ctr{display:inline-flex;align-items:center;gap:2px}
+#props #scalettaSec .spz-mn{min-width:22px;text-align:center;font:700 14px var(--font-ui);color:var(--text);font-variant-numeric:tabular-nums}
+#props #scalettaSec .spz-mb{width:34px;height:34px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text);font:700 16px var(--font-ui);cursor:pointer;padding:0}
+#props #scalettaSec .spz-mb:disabled,#props #scalettaSec .spz-ab:disabled{opacity:.35;cursor:default}
+#props #scalettaSec .spz-lnk{border:0;background:none;color:var(--accent);font:600 12px var(--font-ui);cursor:pointer;padding:6px 2px;min-height:30px}
+#props #scalettaSec .spz-ck{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--text)}
+#props #scalettaSec .spz-ck label{display:inline-flex;align-items:center;gap:5px;min-height:30px;cursor:pointer}
+#props #scalettaSec .spz-az{display:flex;gap:6px;justify-content:flex-end}
+#props #scalettaSec .spz-ab{min-width:40px;min-height:36px;padding:0 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text);font:700 14px var(--font-ui);cursor:pointer}
+#props #scalettaSec .spz-ab.spz-via{color:var(--danger);font-size:12px;margin-right:auto}
+#props #scalettaSec .spz-ab.spz-conf{background:var(--danger-solid);border-color:var(--danger-solid);color:#fff}
+body.spz-trascina{user-select:none;-webkit-user-select:none}
+body.sc-ro #props #scalettaSec .spz-add{display:none}
+body.dark #props #scalettaSec .spz-row.spz-fascia{background:#1f262c}
+body.dark #props #scalettaSec .spz-msg{background:#1f262c}
+@media (max-width:880px), (pointer:coarse){
+  #props #scalettaSec .spz-r1{grid-template-columns:40px minmax(0,1fr)}
+  #props #scalettaSec .spz-main,#props #scalettaSec .spz-grip{min-height:44px}
+  #props #scalettaSec .spz-f input,#props #scalettaSec .spz-f select{font-size:16px;min-height:40px}   /* sotto i 16 px iOS ingrandisce la pagina al tocco */
+  #props #scalettaSec .spz-mb{width:40px;height:40px}
+  #props #scalettaSec .spz-ab{min-height:40px}
+  #props #scalettaSec .spz-ck label,#props #scalettaSec .spz-lnk,#props #scalettaSec .spz-rip{min-height:40px}
+  #props #scalettaSec .spz-add .btn{min-height:44px;font-size:14px}
+  #props #scalettaSec .spz-ed{padding-left:40px}
+}
 body.dark #props #scalettaSec .sc-row.sc-segno{background:#1f262c}
 body.dark #props #scalettaSec .sc-b:hover:not(:disabled){background:#222b38}
 @media (max-width:880px), (pointer:coarse){
@@ -5979,7 +6050,8 @@ html[data-render] .modal, html[data-render] .wl-card, html[data-render] #fbBox, 
        del telefono e dalla ricerca; «Fatto» lo chiude. Le righe le scrive renderScaletta(). -->
   <div class="sec sc-sec" id="scalettaSec" hidden>
     <h3>Scaletta</h3>
-    <p class="ev-intro">I brani in ordine, con la durata se la sai. Nel PDF diventa una pagina a sé: la scegli in Esporta.</p>
+    <p class="ev-intro" id="scIntro">I brani in ordine, con la durata se la sai. Nel PDF diventa una pagina a sé: la scegli in Esporta.</p>
+    <div class="spz-msg" id="spzMsg" role="status" hidden></div>
     <div id="scRows"></div>
     <p class="sc-vuota" id="scVuota">Nessun brano ancora. Aggiungi il primo qui sotto: titolo e durata (per esempio <b>3:45</b>) bastano.</p>
     <div class="sc-add">
@@ -5989,6 +6061,7 @@ html[data-render] .modal, html[data-render] .wl-card, html[data-render] #fbBox, 
       <button type="button" class="btn" data-sc-add="bis">Bis</button>
       <button type="button" class="btn" data-sc-add="cambio">Cambio palco</button>
     </div>
+    <div class="sc-add spz-add" id="spzAdd" hidden></div>
     <div class="sc-tot" id="scTot" role="status"></div>
     <div class="sc-fine">
       <button class="btn primary" id="bScalettaDone" type="button">Fatto</button>

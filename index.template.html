@@ -630,7 +630,8 @@
        del telefono e dalla ricerca; «Fatto» lo chiude. Le righe le scrive renderScaletta(). -->
   <div class="sec sc-sec" id="scalettaSec" hidden>
     <h3>Scaletta</h3>
-    <p class="ev-intro">I brani in ordine, con la durata se la sai. Nel PDF diventa una pagina a sé: la scegli in Esporta.</p>
+    <p class="ev-intro" id="scIntro">I brani in ordine, con la durata se la sai. Nel PDF diventa una pagina a sé: la scegli in Esporta.</p>
+    <div class="spz-msg" id="spzMsg" role="status" hidden></div>
     <div id="scRows"></div>
     <p class="sc-vuota" id="scVuota">Nessun brano ancora. Aggiungi il primo qui sotto: titolo e durata (per esempio <b>3:45</b>) bastano.</p>
     <div class="sc-add">
@@ -640,6 +641,7 @@
       <button type="button" class="btn" data-sc-add="bis">Bis</button>
       <button type="button" class="btn" data-sc-add="cambio">Cambio palco</button>
     </div>
+    <div class="sc-add spz-add" id="spzAdd" hidden></div>
     <div class="sc-tot" id="scTot" role="status"></div>
     <div class="sc-fine">
       <button class="btn primary" id="bScalettaDone" type="button">Fatto</button>
@@ -13579,15 +13581,28 @@ function normalizePersistedItemRefs(s){
    tutti i progetti già esportati, senza che nessuno abbia toccato niente.
    Tipi e limiti stanno in funzioni e non in `var`: normalizeState gira all'avvio, e una `var` scritta
    più in basso nel file a quel punto è ancora undefined (AGENTS §8, «Boot»). */
-function scalettaTipi(){ return { brano:"Brano", intro:"Intro", pausa:"Pausa", bis:"Bis", cambio:"Cambio palco" }; }
+function scalettaTipi(){ return { brano:"Brano", intro:"Intro", pausa:"Pausa", bis:"Bis", cambio:"Cambio palco", porte:"Apertura porte", parlato:"Parlato", intervento:"Intervento", fine:"Fine" }; }   /* gli ultimi quattro (N8-3, 25/12/2026) escono SOLO dallo spazio dedicato «scaletta»: nel pannello di sempre non c'è il tasto per crearli */
 function scalettaTesto(x, max){ return (typeof x==="string" || typeof x==="number") ? String(x).replace(/[\r\n\t]+/g," ").slice(0,max) : ""; }
 function scalettaVoceNorm(v){
   v=(v && typeof v==="object") ? v : {};
   var T=scalettaTipi();
-  return { tipo: Object.prototype.hasOwnProperty.call(T, v.tipo) ? v.tipo : "brano",
-    titolo: scalettaTesto(v.titolo, 80),
+  var o={ tipo: Object.prototype.hasOwnProperty.call(T, v.tipo) ? v.tipo : "brano",
+    titolo: scalettaTesto(v.titolo, v.v2===true ? 100 : 80),
     durata: scalettaTesto(v.durata, 12).replace(/[^0-9:.']/g,"").slice(0,8),   /* solo cifre e separatori: «3:30», «3.30», «3'30» */
     note: scalettaTesto(v.note, 120) };
+  /* copia derivata dello spazio dedicato (N8-3): i campi in più ci sono SOLO se non vuoti, così le scalette di sempre restano identiche (impronta «Modificato dopo l'ultimo PDF») */
+  if(v.v2===true){
+    o.v2=true;
+    var c=scalettaTesto(v.canta,160); if(c) o.canta=c;
+    c=scalettaTesto(v.parla,160); if(c) o.parla=c;
+    c=scalettaTesto(v.ora,14); if(c) o.ora=c;
+    c=scalettaTesto(v.dove,40); if(c) o.dove=c;
+    c=scalettaTesto(v.note_fonico,160); if(c) o.note_fonico=c;
+    var m=Math.round(+v.mic); if(m>0) o.mic=Math.min(99,m);
+    if(v.dc===true) o.dc=true;
+    if(v.noes===true) o.noes=true;
+  }
+  return o;
 }
 function scalettaNorm(arr){ return Array.isArray(arr) ? arr.slice(0,200).map(scalettaVoceNorm) : []; }
 /* Durata in secondi, o null se non è una durata: «m:ss» (anche «m.ss» e «m'ss»), oppure «h:mm:ss».
@@ -13606,21 +13621,24 @@ function scalettaFmt(sec){
   return h ? (h+":"+(m<10?"0":"")+m+":"+(s<10?"0":"")+s) : (m+":"+(s<10?"0":"")+s);
 }
 /* Una voce è vuota solo se è un brano senza niente scritto: una «Pausa» senza titolo dice già qualcosa. */
-function scalettaVuota(v){ return v.tipo==="brano" && !v.titolo.trim() && !v.durata.trim() && !v.note.trim(); }
+function scalettaVuota(v){ return v.tipo==="brano" && !v.titolo.trim() && !v.durata.trim() && !v.note.trim() && !v.canta && !v.parla && !v.ora && !v.dove && !v.note_fonico; }
+function scalettaV2(arr){ return (Array.isArray(arr)?arr:[]).some(function(v){ return !!(v && v.v2===true); }); }   /* la scaletta viene dallo spazio dedicato: numera anche i bis e si disegna come il foglio per il fonico */
 /* Le righe che escono (PDF, anteprima, link condiviso), con il numero d'ordine dei soli brani e il
    totale delle durate valide. Le voci vuote non escono; una durata scritta male non entra nel totale
    e si conta a parte, così il totale non finge di essere completo. */
 function scalettaList(src){
-  var arr=scalettaNorm(src!==undefined ? src : state.scaletta), T=scalettaTipi();
+  var arr=scalettaNorm(src!==undefined ? src : state.scaletta), T=scalettaTipi(), v2=scalettaV2(arr);
   var rows=[], n=0, tot=0, senza=0;
   arr.forEach(function(v){
     if(scalettaVuota(v)) return;
-    var sec=scalettaSecondi(v.durata), br=(v.tipo==="brano"), tit=v.titolo.trim();
+    var sec=scalettaSecondi(v.durata), br=(v.tipo==="brano" || (v2 && v.tipo==="bis")), tit=v.titolo.trim();
     if(br) n++;
     if(sec) tot+=sec; else if(br) senza++;
+    var nota=v.note.trim();
+    if(v2){ nota=[v.note_fonico, v.mic>0 ? v.mic+(v.mic===1?" microfono":" microfoni") : "", v.ora, v.dove, nota].filter(Boolean).join(" · "); }
     rows.push({ n:br?String(n):"", tipo:v.tipo, segno:!br,
       testo: br ? (tit || "(senza titolo)") : (T[v.tipo]+(tit ? " · "+tit : "")),
-      durata: sec ? scalettaFmt(sec) : "", note: v.note.trim() });
+      durata: sec ? scalettaFmt(sec) : "", note: nota, chi: v2 ? (v.canta||"") : "" });
   });
   return { rows:rows, count:rows.length, brani:n, tot:tot, totTxt:tot?scalettaFmt(tot):"", senzaDurata:senza };
 }
@@ -34075,10 +34093,13 @@ function toggleScaletta(){
   primaDiAgire();
   scalettaEdit=!scalettaEdit;
   if(scalettaEdit){ exitHubModes("scaletta"); clearSelection(); if(typeof exitListMode==="function") exitListMode(); }
+  if(!scalettaEdit && typeof spzChiudi==="function") spzChiudi();   /* spazio dedicato: le parole in sospeso partono prima di chiudere */
   renderScalettaPanel(); render();
+  if(scalettaEdit && typeof spzApri==="function") spzApri();   /* col cloud e l'interruttore acceso il pannello passa allo spazio dedicato; altrimenti resta com'è */
   if(scalettaEdit){ var b=document.getElementById(scalettaVoci().length ? "bScalettaDone" : "scAddBrano"); if(b && b.focus) try{ b.focus({preventScroll:true}); }catch(_e){} }
 }
 function scalettaAggiungi(tipo){
+  if(typeof spzAttivo==="function" && spzAttivo()) return spzAggiungi(tipo);
   primaDiAgire();
   if(!Array.isArray(state.scaletta)) state.scaletta=[];
   if(state.scaletta.length>=200){ if(window.__toast) window.__toast("La scaletta arriva al massimo a 200 voci.", true); return -1; }
@@ -34115,6 +34136,7 @@ function scalettaPdfNome(ora){
   return "Scaletta"+(t ? " - "+t : "")+" - "+ora.file+".pdf";
 }
 function scalettaPdfCostruisci(){
+  if(typeof spzAttivo==="function" && spzAttivo()) return spzPdfCostruisci();   /* spazio dedicato: il foglio per il fonico dai momenti (un solo disegnatore, quello di S4) */
   return loadJsPDF().then(function(){
     var ora=schOraRoma(new Date());
     var doc=new window.jspdf.jsPDF({orientation:"portrait", unit:"mm", format:"a4", compress:true});
@@ -34125,7 +34147,7 @@ function scalettaPdfCostruisci(){
 }
 function scalettaPdfApri(){
   var bt=document.getElementById("bScalettaPdf");
-  if(!bt || bt.disabled || scalettaList().count<1) return Promise.resolve(false);
+  if(!bt || bt.disabled || ((typeof spzAttivo==="function" && spzAttivo()) ? !spzVociUsabili().length : scalettaList().count<1)) return Promise.resolve(false);
   var touch=false; try{ touch=!!(navigator.share && navigator.canShare && window.matchMedia && matchMedia("(pointer:coarse)").matches && typeof File==="function"); }catch(_e){}
   var finestra=null;
   if(!touch){ try{ finestra=window.open("", "_blank"); }catch(_e){ finestra=null; } }   /* si apre subito, nel gesto dell'utente: poi riceve il PDF */
@@ -34159,6 +34181,7 @@ function scalettaPdfApri(){
 }
 function scalettaContorno(){
   var host=document.getElementById("scRows"); if(!host) return;
+  if(typeof spzAttivo==="function" && spzAttivo()) return;
   var voci=scalettaVoci(), n=0;
   voci.forEach(function(v,i){
     var row=host.querySelector('.sc-row[data-i="'+i+'"]'); if(!row) return;
@@ -34185,6 +34208,7 @@ function scalettaContorno(){
 }
 function renderScaletta(forza){
   var host=document.getElementById("scRows"); if(!host) return;
+  if(typeof spzAttivo==="function" && spzAttivo()) return spzRender(forza);   /* spazio dedicato: le righe sono i momenti del server */
   var voci=scalettaVoci(), firma=JSON.stringify(voci);
   if(!forza && firma===_scFirma){ scalettaContorno(); return; }
   _scFirma=firma;
@@ -34249,6 +34273,7 @@ function renderScaletta(forza){
   var fb=document.getElementById("bScalettaDone"); if(fb) fb.addEventListener("click", toggleScaletta);
   var pb=document.getElementById("bScalettaPdf"); if(pb) pb.addEventListener("click", function(){ scalettaPdfApri(); });
 })();
+/*__SCALETTA_SPAZIO__*/
 function addStageBlock(){
   var bb=stageBlocks(); recalcStageBBox();
   var base=bb[0], r;
@@ -44558,6 +44583,7 @@ function schedaEsito(r){
   if(r.ok===true) return {tipo:"ok", versione:r.versione, revisione:r.revisione, nessunCambiamento:r.nessun_cambiamento===true};
   switch(r.errore){
     case "versione_cambiata": return {tipo:"conflitto", versioneAttuale:r.versione_attuale};
+    case "spazio_dedicato": return {tipo:"spazio", spazio:String(r.spazio||"")};   /* N8-3: la sezione è lo specchio di uno spazio dedicato (scaletta, organico): si scrive lì, non qui */
     case "forma_non_valida": return {tipo:"forma", elenco:Array.isArray(r.elenco)?r.elenco.map(String):[], formato:r.formato||""};
     case "non_autenticato": return {tipo:"accedi"};
     case "non_trovato": return {tipo:"nontrovato"};
@@ -44714,6 +44740,17 @@ function schedaPdfHtml(s){
   return '<div class="sc-pdf"><div class="sc-pdf-h">'+esc(uiT("esporta.dallaScheda"))+' · PDF</div><div class="sc-pdfb">'+pdfB("scaletta_fonico",uiT("esporta.schedaScaletta"))+pdfB("convocazioni_orari",uiT("esporta.schedaConvocazioni"))+
     pdfB("logistica",uiT("esporta.schedaLogistica"))+pdfB("cartellina_a3",uiT("esporta.schedaCartellina"))+'</div>'+(s.pdfMsg?'<div class="sc-av'+(s.pdfMsg.ko?" sc-err":"")+'" role="status">'+esc(s.pdfMsg.testo)+'</div>':'')+'</div>';
 }
+/* Sezioni-specchio (N8-3): con gli spazi dedicati accesi `scaletta` e `organico` sono una COPIA in sola lettura di ciò che sta nello spazio. Il testo resta visibile; sopra, la frase e (per la scaletta) il tasto che apre il pannello. */
+function schedaSpecchioHtml(z){
+  if(!z || !z.spazio) return "";
+  var sc=(z.spazio==="scaletta");
+  return '<div class="sc-av sc-spec">'+esc(sc ? uiT("scheda.specchioScaletta") : uiT("scheda.specchioOrganico"))+(sc ? ' '+schedaBtn("apri-spazio",uiT("scheda.apriScaletta"),"sc-ghost",' data-s="scaletta"') : '')+'</div>';
+}
+function schedaApriSpazio(sez){
+  if(sez!=="scaletta") return;
+  schedaChiudi(true);
+  if(!scalettaEdit) toggleScaletta();
+}
 function schedaDisegna(){
   var ov=document.getElementById("schedaOv"); if(!ov||!SC) return;
   var s=SC, sola=schedaSola(), h="", testa="", corpo="", piede="";
@@ -44740,7 +44777,7 @@ function schedaDisegna(){
       var tag=vuota?'<i class="sc-tag">'+esc(uiT("scheda.vuota"))+'</i>':(nz?'<i class="sc-tag sc-tag-dc">'+esc(uiT("scheda.daChiarire",{n:nz}))+'</i>':'');
       return '<div class="sc-sez'+(aperta?" aperta":"")+'" data-s="'+esc(z.sezione)+'">'+
         '<div class="sc-sh"><button type="button" class="sc-nome" data-sc="apri" data-s="'+esc(z.sezione)+'" aria-expanded="'+(aperta?"true":"false")+'"><span class="sc-car" aria-hidden="true">▸</span><span class="sc-nm">'+esc(nm)+'</span>'+tag+'</button></div>'+
-        (aperta?'<div class="sc-sc"><div class="sc-tools">'+(sola?"":schedaIco("mod",SCHEDA_ICO_MOD,uiT("scheda.modificaSez",{s:nm}),' data-s="'+esc(z.sezione)+'"'))+schedaIco("cron",SCHEDA_ICO_CRON,uiT("scheda.cronologia")+" · "+nm,' data-s="'+esc(z.sezione)+'"')+'</div><div class="sc-md">'+(vuota?'<p class="sc-vuota">'+esc(uiT("scheda.vuota"))+'</p>':schedaMdHtml(z.testo))+'</div></div>':'')+'</div>';
+        (aperta?'<div class="sc-sc"><div class="sc-tools">'+(sola||z.spazio?"":schedaIco("mod",SCHEDA_ICO_MOD,uiT("scheda.modificaSez",{s:nm}),' data-s="'+esc(z.sezione)+'"'))+schedaIco("cron",SCHEDA_ICO_CRON,uiT("scheda.cronologia")+" · "+nm,' data-s="'+esc(z.sezione)+'"')+'</div>'+schedaSpecchioHtml(z)+'<div class="sc-md">'+(vuota?'<p class="sc-vuota">'+esc(uiT("scheda.vuota"))+'</p>':schedaMdHtml(z.testo))+'</div></div>':'')+'</div>';
     }).join("");
     if(!s.offline) corpo+=schedaPdfHtml(s);   /* S4: piede «PDF» con i fogli della cartellina */
   } else if(s.vista==="modifica"){
@@ -44771,6 +44808,7 @@ function schedaDisegna(){
 }
 function schedaModifica(sez){
   var s=SC; if(!s||schedaSola()) return;
+  if((s.sezioni||[]).some(function(z){ return z.sezione===sez && z.spazio; })) return;   /* specchio di uno spazio dedicato: sola lettura */
   s.vista="modifica"; s.sel=sez; s.bozza=schedaTestoSez(sez); s.base=schedaVersioneSez(sez); s.mod=SCHEDA_COLONNE[sez]?schedaTabellaModello(s.bozza,SCHEDA_COLONNE[sez]):null; s.tab=s.mod?"righe":"testo"; s.conflitto=null; s.msg=null; s.chiedi=null;
   schedaDisegna();
 }
@@ -44793,6 +44831,11 @@ function schedaSalva(){
         if(!z){ s.msg={tipo:"err", testo:schedaErroreTesto(er2||"vuota")}; schedaDisegna(); return; }
         s.conflitto={testo:String(z.testo||""), versione:z.versione|0}; schedaDisegna();
       });
+      return;
+    }
+    if(e.tipo==="spazio"){   /* mai un errore generico: si dice dove si scrive, e la sezione torna di sola lettura */
+      s.msg={tipo:"err", testo:(e.spazio==="scaletta" ? uiT("scheda.specchioScaletta") : uiT("scheda.specchioOrganico"))};
+      schedaLeggi(function(){ if(SC===s){ s.vista="lista"; s.aperte[e.spazio]=true; s.msg={tipo:"err", testo:(e.spazio==="scaletta" ? uiT("scheda.specchioScaletta") : uiT("scheda.specchioOrganico"))}; schedaDisegna(); } });
       return;
     }
     if(e.tipo==="forma") s.msg={tipo:"err", testo:(e.elenco.join(" · ")||uiT("scheda.nonValida"))};
@@ -44846,6 +44889,7 @@ function schedaGuscio(){
     if(a==="chiudi") schedaChiudi(false);
     else if(a==="apri"){ SC.aperte[sez]=!SC.aperte[sez]; schedaDisegna(); }
     else if(a==="mod") schedaModifica(sez);
+    else if(a==="apri-spazio") schedaApriSpazio(sez);
     else if(a==="cron") schedaCronologia(sez);
     else if(a==="indietro"){ if(SC.vista==="modifica" && SC.bozza!==schedaTestoSez(SC.sel)){ SC.chiedi="scarta"; schedaDisegna(); } else schedaTorna(); }
     else if(a==="scarta-si"){ var ch=SC.chiedi; SC.chiedi=null; if(ch==="scarta-chiudi") schedaChiudi(true); else schedaTorna(); }
@@ -48813,6 +48857,7 @@ function backlineListPdf(shared){
 function scalettaPdf(doc, opz){
   opz=opz||{};
   var d=scalettaList(); if(!d.rows.length) return false;
+  if(scalettaV2(state.scaletta)) return spzPdfInDoc(doc, opz);   /* N8-3: scaletta dallo spazio dedicato = foglio «N° · Titolo · Chi canta» (S4) */
   doc.addPage("a4","portrait");
   var M=16, R=194, y=PDF_Y0, col="#475569", XT=M+11, XD=R, WT=R-XT-24;
   pdfTestata(doc, col, "STAGE PLOT — Scaletta", dataDocumento(), M, 210);
@@ -58291,6 +58336,8 @@ function maybeAskStageSize(explicit){
   window.__cloud = {
     /* Scheda evento (S3): solo il passaggio delle chiamate alle RPC `scheda_*` con la sessione normale (mai un token OAuth: lo respinge il database) */
     scheda: { rpc:function(fn, args, cb){ if(!/^scheda_(leggi|aggiorna|cronologia|ripristina)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
+    /* Spazi dedicati (N8-3, 25/12/2026): le due porte dell'app della 0125, con la sessione normale (i token OAuth li respinge il database). Interruttore `spazi` spento → `spazi_spenti`; funzione assente → http_404: il pannello resta quello di sempre. */
+    spazio: { rpc:function(fn, args, cb){ if(!/^spazio_(leggi|modifica)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
     requests: {
       list:requestsList, create:requestCreate, versions:requestVersions,
       markSent:function(id,cb){ requestSetStatus(id,{status:"sent",sent_at:new Date().toISOString()},"marked_sent",cb||function(){}); },
