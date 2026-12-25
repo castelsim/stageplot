@@ -104,6 +104,10 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
+      # i test «MCP ·» di engines.test.mjs lanciano deno (come nel job principale)
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2
+        with:
+          deno-version: v2.7.5
       - name: Test motori frontend (shard ${{ matrix.shard }})
         env:
           ENGINES_SHARD: ${{ matrix.shard }}
