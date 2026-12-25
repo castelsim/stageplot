@@ -4,6 +4,7 @@ import { consultationShareIsActive } from "../_shared/consultation-access.ts";
 import { validateConsultationSave } from "../_shared/consultation-save.ts";
 import { serviceRoleKey } from "../_shared/service-role-key.ts";
 import { rifiutaTokenOAuth } from "../_shared/rifiuta-token-oauth.ts";
+import { leggiJsonLimitato } from "../_shared/corpo-limitato.ts";
 
 const ADMIN_ID = "4b899cba-3cc2-4b26-9ef0-c3e915929277";
 const MAX_REQUEST_BYTES = 22 * 1024 * 1024;
@@ -62,7 +63,13 @@ Deno.serve(async (req) => {
   }
 
   // Il payload potenzialmente grande viene letto/validato soltanto dopo l'autorizzazione.
-  const body = await req.json().catch(() => null);
+  // sic_12 (#4): il content-length si può aggirare con un corpo a pezzi: il tetto si applica mentre si legge
+  const letto = await leggiJsonLimitato(req, MAX_REQUEST_BYTES);
+  if (letto.troppoGrande) {
+    return json({ error: "payload troppo grande", code: "PAYLOAD_TOO_LARGE" }, 413);
+  }
+  if (letto.interrotto) return json({ error: "errore" }, 500);
+  const body = letto.valore;
   const checked = validateConsultationSave(body);
   if (!checked.ok) {
     return json({ error: checked.error, code: "INVALID_PAYLOAD" }, 400);

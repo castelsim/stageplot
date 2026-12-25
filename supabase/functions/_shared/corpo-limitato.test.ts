@@ -41,3 +41,63 @@ Deno.test("UTF-8 spezzato fra due pezzi si ricompone", async () => {
   const r = await leggiCorpoLimitato(new Request("http://x/f", { method: "POST", body: flusso, duplex: "half" } as RequestInit), 100);
   assertEquals(r.testo, "è€😀");
 });
+
+// sic_12 (#4): il tetto di ogni funzione pubblica e la firma Stripe sul corpo grezzo.
+import { MAX_CORPO_STRIPE } from "./corpo-limitato.ts";
+
+const aPezzi = (bytes: Uint8Array, n: number) => new ReadableStream<Uint8Array>({
+  start(c) { for (let i = 0; i < bytes.length; i += n) c.enqueue(bytes.slice(i, i + n)); c.close(); },
+});
+const daFlusso = (f: ReadableStream<Uint8Array>) => new Request("http://x/f", { method: "POST", body: f, duplex: "half" } as RequestInit);
+
+Deno.test("sic_12: corpo spezzato in pezzi da 7 byte, al tetto passa e tetto+1 dà troppoGrande", async () => {
+  const al = new TextEncoder().encode("a".repeat(MAX_CORPO_STRIPE));
+  assertEquals((await leggiCorpoLimitato(daFlusso(aPezzi(al, 7)), MAX_CORPO_STRIPE)).troppoGrande, false);
+  const oltre = new TextEncoder().encode("a".repeat(MAX_CORPO_STRIPE + 1));
+  const r = await leggiCorpoLimitato(daFlusso(aPezzi(oltre, 7)), MAX_CORPO_STRIPE);
+  assertEquals([r.troppoGrande, r.byte], [true, MAX_CORPO_STRIPE + 1]);
+});
+
+// Lo schema di firma di Stripe è «t=<ts>,v1=HMAC-SHA256(segreto, "<ts>.<corpo grezzo>")»: qui lo si ricalcola con WebCrypto
+// (nessuna dipendenza esterna nei test condivisi) sul testo letto a pezzi e sui byte originali.
+async function hmacHex(segreto: string, msg: Uint8Array<ArrayBuffer>): Promise<string> {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(segreto), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return [...new Uint8Array(await crypto.subtle.sign("HMAC", k, msg))].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+const conPrefisso = (ts: string, corpo: Uint8Array): Uint8Array<ArrayBuffer> => new Uint8Array([...new TextEncoder().encode(ts + "."), ...corpo]);
+
+Deno.test("sic_12: Stripe, la firma si calcola identica sul corpo letto a pezzi (UTF-8 spezzato, spazi, a capo finali: byte per byte)", async () => {
+  const payload = `{"id":"evt_1","object":"event","data":{"object":{"n":"è€😀  "}}} \n\n`;
+  const originali = new TextEncoder().encode(payload);
+  const firmaAttesa = await hmacHex("whsec_test", conPrefisso("1700000000", originali));
+  const letto = await leggiCorpoLimitato(daFlusso(aPezzi(originali, 3)), MAX_CORPO_STRIPE);
+  assertEquals(letto.testo, payload);
+  assertEquals(await hmacHex("whsec_test", conPrefisso("1700000000", new TextEncoder().encode(letto.testo))), firmaAttesa);
+  // controprova: un byte in meno (a capo finale tolto) e la firma cambia
+  assertEquals((await hmacHex("whsec_test", conPrefisso("1700000000", new TextEncoder().encode(letto.testo.trimEnd())))) === firmaAttesa, false);
+});
+
+import { gestisciAvvisa, MAX_CORPO_AVVISA } from "./bgl-avvisa.ts";
+import { gestisciAccount, MAX_CORPO_ACCOUNT } from "./bgl-account.ts";
+import { gestisciPrenota, MAX_CORPO } from "./bgl-prenota.ts";
+
+Deno.test("sic_12: prenota, avvisa e account — corpo a pezzi oltre il tetto = 413 e il flusso è consumato; al tetto non è 413", async () => {
+  const env = { get: () => undefined };
+  const sbagliato = () => { throw new Error("non doveva essere chiamato"); };
+  const deps = { env, utente: sbagliato, rpc: sbagliato, invia: sbagliato, elimina: sbagliato } as never;
+  for (const [f, max] of [[gestisciPrenota, MAX_CORPO], [gestisciAvvisa, MAX_CORPO_AVVISA], [gestisciAccount, MAX_CORPO_ACCOUNT]] as const) {
+    const grande = daFlusso(aPezzi(new TextEncoder().encode(" ".repeat(max + 1)), 5));
+    const r = await (f as (r: Request, d: never) => Promise<Response>)(grande, deps);
+    assertEquals([r.status, (await r.json()).errore], [413, "richiesta_troppo_grande"]);
+    assertEquals(grande.bodyUsed, true);
+    const alTetto = daFlusso(aPezzi(new TextEncoder().encode(" ".repeat(max)), 5));
+    assertEquals(((await (f as (r: Request, d: never) => Promise<Response>)(alTetto, deps)).status) !== 413, true);
+  }
+});
+
+Deno.test("sic_12: flusso caduto a metà = interrotto (non corpo vuoto)", async () => {
+  const f = new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new Uint8Array([1, 2])); c.error(new Error("rete")); } });
+  const r = await leggiCorpoLimitato(daFlusso(f), 100);
+  assertEquals([r.interrotto, r.testo], [true, ""]);
+  assertEquals((await leggiCorpoLimitato(richiesta("ok"), 100)).interrotto, undefined);
+});
