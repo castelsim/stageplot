@@ -37339,6 +37339,50 @@ t("orientamento: il pannello Audit e la pillola «cose da guardare» lo mostrano
   ok(/x\.rule==="orientamento"; \}\)\.length;/.test(js.slice(js.indexOf("function cosaMancaFrase"), js.indexOf("function cosaMancaBreve"))), "la pillola conta la domanda");
 });
 
+/* ---- SR-09 (25/12/2026): «fuori dal palco» segue il contorno disegnato ---- */
+t("SR-09: sul palco a semicerchio chi sta oltre la curva è fuori, per i quattro lati dritti", () => {
+  /* [lato dritto, w, d, dentro…, fuori…] — i «fuori» stanno nel riquadro ma oltre la curva */
+  const casi = [
+    ["top", 1000, 500, [[500, 250], [500, 0], [0, 0], [500, 500]], [[50, 450], [950, 450], [150, 400], [850, 400]]],
+    ["bottom", 1000, 500, [[500, 250], [500, 500], [1000, 500], [500, 0]], [[50, 50], [950, 50], [150, 100], [850, 100]]],
+    ["left", 500, 1000, [[250, 500], [0, 500], [0, 0], [500, 500]], [[450, 50], [450, 950], [400, 150], [400, 850]]],
+    ["right", 500, 1000, [[250, 500], [500, 500], [500, 1000], [0, 500]], [[50, 50], [50, 950], [100, 150], [100, 850]]],
+  ];
+  for (const [flat, w, d, dentro, fuori] of casi) {
+    reset();
+    A.state.stage.blocks = [{ x: 0, y: 0, w, d, shape: "semi", flat }]; A.state.stage.w = w; A.state.stage.d = d;
+    A.state.items = [...dentro, ...fuori].map(([x, y], i) => ({ id: "s" + i, type: "cantante", x, y, rot: 0, w: 60, d: 60, label: "" }));
+    eq(A.elementiFuoriDalPalco().map((x) => [x.x, x.y]), fuori, "semicerchio con il lato dritto " + flat);
+    eq(A.state.items.filter((x) => A.isOutsideStage(x)).map((x) => [x.x, x.y]), fuori, "stesso giudizio nel disegno (" + flat + ")");
+  }
+  delete A.state.stage.blocks;
+});
+t("SR-09: sul palco a quadrilatero libero conta il contorno, bordi compresi", () => {
+  reset();
+  const pts = [[200, 0], [800, 0], [1000, 500], [0, 500]];
+  A.state.stage.blocks = [{ x: 0, y: 0, w: 1000, d: 500, pts }]; A.state.stage.w = 1000; A.state.stage.d = 500;
+  const punti = [[500, 250], [500, 0], [500, 500], [800, 0], [0, 500], [50, 50], [950, 50]];
+  A.state.items = punti.map(([x, y], i) => ({ id: "q" + i, type: "cantante", x, y, rot: 0, w: 60, d: 60, label: "" }));
+  eq(A.elementiFuoriDalPalco().map((x) => [x.x, x.y]), [[50, 50], [950, 50]], "solo gli angoli tagliati");
+  delete A.state.stage.blocks;
+});
+t("SR-09: con due angoli del palco sovrapposti c'è un solo avviso sul contorno, non l'elenco dei fuori", () => {
+  reset();
+  const pts = [[1000, 500], [1000, 0], [1000, 500], [0, 500]];   /* l'angolo trascinato su quello opposto: restano due lati, area zero */
+  A.state.stage.blocks = [{ x: 0, y: 0, w: 1000, d: 500, pts }]; A.state.stage.w = 1000; A.state.stage.d = 500;
+  A.state.items = [[100, 100], [200, 100], [300, 100], [400, 100], [900, 400]].map(([x, y], i) => ({ id: "c" + i, type: "cantante", x, y, rot: 0, w: 60, d: 60, label: "" }));
+  const f = A.auditEngine().findings;
+  const c = f.filter((x) => x.rule === "palco-contorno");
+  eq(c.map((x) => [x.lvl, x.msg]), [["warn", "La forma del palco ha due angoli sovrapposti: controlla il contorno."]], "un solo avviso sul contorno");
+  eq(f.filter((x) => x.rule === "fuoripalco"), [], "niente «N elementi fuori dal palco»");
+  eq(A.fuoriPalcoEquivoco(), null, "la finestra Esporta non propone «Adatta il palco»");
+  /* stessa forma con i quattro angoli distinti: torna il giudizio sugli elementi */
+  A.state.stage.blocks = [{ x: 0, y: 0, w: 1000, d: 500, pts: [[950, 500], [1000, 0], [1000, 500], [0, 500]] }];
+  const g = A.auditEngine().findings;
+  eq([g.filter((x) => x.rule === "palco-contorno").length, g.filter((x) => x.rule === "fuoripalco").length], [0, 1], "contorno sano: l'elenco dei fuori come sempre");
+  delete A.state.stage.blocks;
+});
+
 /* ---- SR-07 (25/12/2026): la colonna `title` entra nel documento solo se il progetto è stato rinominato dalla lista ---- */
 t("SR-07: il ripiego scritto dal salvataggio non diventa il titolo del progetto", () => {
   eq(A.titoloDiRipiego({ titolo: "", luogo: "" }), "Senza titolo", "senza niente");
@@ -56387,6 +56431,36 @@ t("Tavola L2 · nel tema scuro i colori dell'interfaccia passano dai token", () 
     }
   }
   eq(fuori, [], "colore scritto a mano nel tema scuro: usare un token (--surface, --border, --dk-*…)");
+});
+
+/* TAVOLA L3a (25/12/2026): anche nel tema chiaro i neutri di fondo e testo passano dai token, così la veste li cambia in un posto.
+   Restano scritti a mano i colori con un significato (ambra, rosso, blu, viola, reparti, stati), i veli bianchi sulle barre scure,
+   le anteprime di carta (.pdf-list / .pdf-rider: devono restare come il PDF) e il telaio del rack. */
+t("Tavola L3a · nel tema chiaro i neutri di fondo e testo passano dai token", () => {
+  const css = stylesCss.replace(/\/\*[\s\S]*?\*\//g, "");
+  const SIGNIFICATO = new Set(("#b45309 #92400e #d97706 #dc2626 #b91c1c #fef3c7 #fde68a #fcd34d #fffbeb #78350f #7c4a12 #2563eb #eff6ff #e0f2fe #e0e7ff " +
+    "#0891b2 #c026d3 #db2777 #fdf4ff #4f46e5 #6d28d9 #ede9fe #4338ca #0d9488 #0f766e #94a3b8 #6b7280 #166534 #dcfce7 #fca5a5 " +
+    "rgba(220,38,38,.1) rgba(217,119,6,.08) rgba(0,0,0,0) rgba(0,0,0,.22) rgba(255,255,255,0) rgba(255,255,255,.13) rgba(255,255,255,.14) " +
+    "rgba(255,255,255,.22) rgba(255,255,255,.24) rgba(255,255,255,.72) rgba(255,255,255,.75) rgba(255,255,255,.8) rgba(255,255,255,.94)").split(" "));
+  const CARTA = /\.pdf-list|\.pdf-rider|\.rack-frame|\.rack-unum/;
+  const fuori = [];
+  for (const [, sel, corpo] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (sel.includes("body.dark") || sel.includes("@media print") || CARTA.test(sel) || sel.trim().startsWith(":root")) continue;
+    for (const d of corpo.split(";")) {
+      const i = d.indexOf(":"), prop = d.slice(0, i).trim();
+      if (!/^(color|background(-color|-image)?)$/.test(prop)) continue;
+      const senzaVar = d.slice(i + 1).replace(/var\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/g, "").replace(/rgba?\(\s*,[^)]*\)/g, "");
+      for (const c of senzaVar.match(/#[0-9a-fA-F]{3,8}\b|rgba?\((?:[^()]|\([^()]*\))*\)/g) || [])
+        if (!SIGNIFICATO.has(c.toLowerCase())) fuori.push(sel.trim().slice(0, 60) + " → " + c);
+    }
+  }
+  eq(fuori, [], "neutro scritto a mano nel tema chiaro: usare un token (--lt-*, --surface, --text…)");
+  const usati = new Set([...css.matchAll(/var\((--lt-[\w-]+)\)/g)].map((m) => m[1]));
+  const definiti = new Set([...css.matchAll(/(--lt-[\w-]+)\s*:/g)].map((m) => m[1]));
+  eq([...usati].filter((x) => !definiti.has(x)), [], "token usati e mai definiti");
+  eq([...definiti].filter((x) => !usati.has(x)), [], "token definiti e mai usati");
+  const dark = css.slice(css.indexOf("body.dark{"), css.indexOf("}", css.indexOf("body.dark{")));
+  eq(/--lt-/.test(dark), false, "i --lt-* valgono uguale in chiaro e in scuro: body.dark non li ridefinisce");
 });
 
 /* ===== MARGINE SU MISURA (25/12/2026, «UI NOTTE»): un 8 × 6 in A4 orizzontale a 1:50 chiedeva 760 cm di riquadro e il foglio ne ha 727,5
