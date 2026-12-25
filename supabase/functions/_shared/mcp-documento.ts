@@ -139,39 +139,58 @@ const SINONIMI_TIPO: Record<string, string> = { forma: "testo libero scritta lab
 const SINONIMI_QUERY: Record<string, string> = { saxophone: "sax", saxophones: "sax", microphone: "mic", microphones: "mic", mics: "mic", guitarist: "guitar", bassist: "bass", vocalist: "singer", vocalists: "singer", loudspeaker: "speaker" };
 const singolare = (w: string) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
 const radice = (w: string) => w.slice(0, Math.max(4, w.length - 2));
-export function cercaTipi(cerca?: unknown, catalogo: Catalogo = CATALOGO, max = 60): VoceTipo[] {
-  /* U2: più termini separati da virgola («grand piano, double bass, drums») = una ricerca per termine, risultati uniti senza doppioni (un solo giro invece di uno per strumento) */
-  const testoCerca = pulisciTesto(cerca, 120);
-  if (testoCerca.includes(",")) {
-    const termini = [...new Set(testoCerca.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean))].slice(0, 12);
-    if (termini.length > 1) {
-      const visti = new Set<string>(), tutti: VoceTipo[] = [];
-      for (const t of termini) for (const v of cercaTipi(t, catalogo, 12)) if (!visti.has(v.tipo)) { visti.add(v.tipo); tutti.push(v); }
-      return tutti.slice(0, max);
-    }
-    return cercaTipi(termini[0] ?? "", catalogo, max);
-  }
-  const q = pulisciTesto(cerca, 60).toLowerCase();
+/** C3-17: esito di una ricerca con più termini: i tipi, i termini senza esito e se qualche termine è stato tagliato */
+export type EsitoTipi = { tipi: VoceTipo[]; senza_esito: string[]; troncato: boolean };
+const PAROLE_TIPO = (t: string) => t.split(/[^a-z0-9àèéìòù]+/).filter(Boolean);
+/** una ricerca (UN termine): tutte le corrispondenze in ordine, senza tetto */
+function trovaTipi(q: string, catalogo: Catalogo): VoceTipo[] {
   const tutti = Object.entries(catalogo);
   /* senza ricerca: elenco COMPATTO (tipo, nome, nome_en, categoria, misure, opzioni): avvertenze, parti e DI di 119 tipi pesano 15 KB a chiamata; per quelle si cerca il tipo */
   if (!q) return tutti.map(([k, t]) => { const { tipo, nome, nome_en, categoria, w, d, opzioni, ridimensionabile, a_rot_0 } = voce(k, t); return { tipo, nome, ...(nome_en ? { nome_en } : {}), categoria, w, d, ...(a_rot_0 === "fondale" ? { a_rot_0 } : {}), ...(opzioni ? { opzioni } : {}), ...(ridimensionabile ? { ridimensionabile } : {}) }; });
   const parole = q.split(" ").filter(Boolean).map((p) => SINONIMI_QUERY[p] ?? p);
   const tondo = parole.join(" ");
-  const trovati: { k: string; t: TipoCatalogo; grado: number }[] = [];
+  const trovati: { k: string; t: TipoCatalogo; grado: number; intero: number }[] = [];
   for (const [k, t] of tutti) {
     const pagliaio = `${k} ${t.nome} ${t.nome_en ?? ""} ${t.cat} ${t.sub ?? ""} ${t.alias ?? ""} ${SINONIMI_TIPO[k] ?? ""}`.toLowerCase();
+    /* C3-17: una parola cercata è una PAROLA INTERA del catalogo (anche al singolare); una sottostringa vale solo da 3 lettere («pa» non è «paraventobatt», «dj» non è «djembe») */
+    const interePag = new Set(PAROLE_TIPO(pagliaio));
+    const intera = (p: string) => interePag.has(p) || interePag.has(singolare(p));
     // ogni parola deve comparire (anche al singolare: «drums» trova «drum kit»)
-    if (!parole.every((p) => pagliaio.includes(p) || pagliaio.includes(singolare(p)))) continue;
+    if (!parole.every((p) => intera(p) || (p.length >= 3 && (pagliaio.includes(p) || pagliaio.includes(singolare(p)))))) continue;
     /* grado di corrispondenza: 0 = la ricerca è esattamente la chiave o il nome (italiano o inglese); 1 = ogni parola comincia una parola della chiave o dei nomi
-       (la radice: «batteria» porta in testa anche «Batterista»); 2 = il resto (categoria, alias) */
+       (la radice: «batteria» porta in testa anche «Batterista»); 2 = il resto (categoria, alias). Prima di tutto le parole intere, poi le sottostringhe */
     const nomi = [k.toLowerCase(), t.nome.toLowerCase(), (t.nome_en ?? "").toLowerCase()];
     const sing = parole.map(singolare).join(" ");
     const esatto = nomi.some((n) => n === tondo || n === sing);
-    const parolePerNome = nomi.flatMap((n) => n.split(/[^a-z0-9àèéìòù]+/).filter(Boolean));
+    const parolePerNome = nomi.flatMap((n) => PAROLE_TIPO(n));
     const inizio = parole.every((p) => parolePerNome.some((w) => w.startsWith(radice(singolare(p)))));
-    trovati.push({ k, t, grado: esatto ? 0 : inizio ? 1 : 2 });
+    trovati.push({ k, t, grado: esatto ? 0 : inizio ? 1 : 2, intero: parole.every(intera) ? 0 : 1 });
   }
-  return trovati.sort((a, b) => a.grado - b.grado).slice(0, max).map(({ k, t }) => voce(k, t));
+  return trovati.sort((a, b) => a.intero - b.intero || a.grado - b.grado).map(({ k, t }) => voce(k, t));
+}
+export function cercaTipiEsito(cerca?: unknown, catalogo: Catalogo = CATALOGO, max = 60): EsitoTipi {
+  /* U2: più termini separati da virgola («grand piano, double bass, drums») = una ricerca per termine, risultati uniti senza doppioni (un solo giro invece di uno per strumento) */
+  const testoCerca = pulisciTesto(cerca, 120);
+  const termini = testoCerca.includes(",") ? [...new Set(testoCerca.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean))].slice(0, 12) : [pulisciTesto(cerca, 60).toLowerCase()];
+  if (termini.length > 1) {
+    const visti = new Set<string>(), tutti: VoceTipo[] = [], senza: string[] = [];
+    let troncato = false;
+    for (const t of termini) {
+      const r = trovaTipi(t, catalogo);
+      if (r.length === 0) senza.push(t);
+      if (r.length > 12) troncato = true;
+      for (const v of r.slice(0, 12)) if (!visti.has(v.tipo)) { visti.add(v.tipo); tutti.push(v); }
+    }
+    if (tutti.length > max) troncato = true;
+    return { tipi: tutti.slice(0, max), senza_esito: senza, troncato };
+  }
+  const q = termini[0] ?? "";
+  const r = trovaTipi(q, catalogo);
+  if (!q) return { tipi: r, senza_esito: [], troncato: false };   // senza ricerca: l'elenco compatto intero, com'è sempre stato
+  return { tipi: r.slice(0, max), senza_esito: q && r.length === 0 ? [q] : [], troncato: r.length > max };
+}
+export function cercaTipi(cerca?: unknown, catalogo: Catalogo = CATALOGO, max = 60): VoceTipo[] {
+  return cercaTipiEsito(cerca, catalogo, max).tipi;
 }
 
 // ── geometria della zona microfonica: identica a `miczoneShapeFromItems`/`itemCorners`/`convexHull` dell'app ───────────

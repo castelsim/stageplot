@@ -21,6 +21,11 @@ export function giornoOperativo(adesso: Date): string {
   const w = muro(adesso.getTime());
   return w.h < ORA_FINE_GIORNO ? sommaGiorni(iso(w.a, w.m, w.g), -1) : iso(w.a, w.m, w.g);
 }
+/** C3-15: la data di calendario di Roma (AAAA-MM-GG), senza lo scarto delle 06:00 del giorno operativo */
+export function giornoCalendario(adesso: Date): string {
+  const w = muro(adesso.getTime());
+  return iso(w.a, w.m, w.g);
+}
 /** «GG/MM/AAAA HH:MM» di Roma, senza secondi */
 export function oraRoma(adesso: Date): string {
   const w = muro(adesso.getTime());

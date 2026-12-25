@@ -118,11 +118,11 @@ Deno.test("S4: Worker non disponibile, link non del Worker o errore del disegno:
   assertStringIncludes((await usa(rf.deps, { id: ID, documento: "logistica" })).result.content[0].text, "drawing failed");
 });
 
-Deno.test("S4: annotazioni e descrizione dello strumento (sola lettura, idempotente, mondo chiuso; descrizione in inglese con i documenti elencati)", async () => {
+Deno.test("S4: annotazioni e descrizione dello strumento (sola lettura, non idempotente, mondo chiuso; descrizione in inglese con i documenti elencati)", async () => {
   const { deps } = ambiente();
   const l = await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps));
   const t = l.result.tools.find((x: { name: string }) => x.name === "esporta_scheda");
-  assertEquals({ ...t.annotations, title: undefined }, { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false, title: undefined });
+  assertEquals({ ...t.annotations, title: undefined }, { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false, title: undefined });   // C3-18: ogni chiamata fa un link nuovo e consuma quota
   for (const d of ["scaletta_fonico", "convocazioni_orari", "logistica", "cartellina_a3"]) assertStringIncludes(t.description, d);
   assertEquals(t.inputSchema.properties.documento.enum, ["scaletta_fonico", "convocazioni_orari", "logistica", "cartellina_a3"]);
   assertEquals(t.outputSchema.type, "object");

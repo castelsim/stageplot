@@ -103,7 +103,7 @@ Deno.test("Q1: annotazioni di ogni strumento (tabella intera): chi sostituisce t
     elenco_progetti: A(true, false, true, false), leggi_progetto: A(true, false, true, false), leggi_scheda: A(true, false, true, false),
     aggiorna_sezione: A(false, true, false, false), aggiungi_nota: A(false, false, false, false), cronologia_scheda: A(true, false, true, false),
     ripristina_scheda: A(false, true, false, false), cerca_schede: A(true, false, true, false),
-    esporta_stageplot: A(true, false, false, false), esporta_scheda: A(true, false, true, false), link_vivo: A(false, true, false, true), prossimi_eventi: A(true, false, true, false), controlla_evento: A(true, false, true, false),
+    esporta_stageplot: A(true, false, false, false), esporta_scheda: A(true, false, false, false), link_vivo: A(false, true, false, true), prossimi_eventi: A(true, false, true, false), controlla_evento: A(true, false, true, false),
   };
   for (const t of await lista()) {
     const { title: _t, ...resto } = t.annotations;

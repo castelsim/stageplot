@@ -27,6 +27,8 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
   tipi_elemento: oggetto({
     totale: z.number(),
     tipi: lista({ tipo: z.string(), nome: testoOpz, nome_en: testoOpz, categoria: testoOpz, w: numOpz, d: numOpz, a_rot_0: testoOpz }),
+    // C3-17: facoltativi (solo aggiunte)
+    senza_esito: z.array(z.string()).optional(), troncato: z.boolean().optional(),
   }),
   crea_progetto: oggetto({
     id: z.string(), titolo: testoOpz, link: z.string(), elementi_creati: numOpz, stato: z.string(), avvisi: z.array(z.string()).optional(),
@@ -74,9 +76,9 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
     risultati: lista({ id: z.string(), link: testoOpz, data: testoOpz, sezione: testoOpz, dati_utente: datiUtente }),
   }),
   prossimi_eventi: oggetto({
-    avviso: z.string(), ora_roma: z.string(), oggi: z.string(), fino_al: z.string(), sezione: testoOpz,
+    avviso: z.string(), ora_roma: z.string(), oggi: z.string(), fino_al: z.string(), sezione: testoOpz, giorno_operativo: z.boolean().optional().describe("true between 00:00 and 06:00 Rome time: `oggi` is then the day before; `tra_giorni_calendario` counts from the real calendar date"),   // C3-15: facoltativo
     eventi: lista({
-      id: z.string(), link: testoOpz, data: testoOpz, giorno: testoOpz, tra_giorni: numOpz, ora: testoOpz, fonte_data: testoOpz,
+      id: z.string(), link: testoOpz, data: testoOpz, giorno: testoOpz, tra_giorni: numOpz, tra_giorni_calendario: numOpz, ora: testoOpz, fonte_data: testoOpz,
       date_discordi: z.looseObject({}).optional(), ore_discordi: z.looseObject({}).optional(), dati_utente: datiUtente,
       sezione: z.looseObject({ versione: numOpz, righe: numOpz, filtro_senza_esito: z.boolean().optional(), troncato: z.boolean().optional(), dati_utente: datiUtente }).optional(),
       prossima_voce: z.looseObject({}).nullable().optional(), ultima_voce: testoOpz,
@@ -96,10 +98,10 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
     }),
   }),
   esporta_stageplot: oggetto({
-    link: z.string(), scade_il_roma: testoOpz, nome_file: testoOpz, formato: z.string(), larghezza_px: numOpz, altezza_px: numOpz, generato_il_roma: testoOpz, avvisi: z.array(z.string()).optional(),
+    link: z.string(), scade_il_roma: testoOpz, nome_file: testoOpz, formato: z.string(), larghezza_px: numOpz, altezza_px: numOpz, pagina_mm: z.looseObject({ larghezza: numOpz, altezza: numOpz }).optional(), generato_il_roma: testoOpz, avvisi: z.array(z.string()).optional(),
   }),
   esporta_scheda: oggetto({
-    link: z.string(), scade_il_roma: testoOpz, nome_file: testoOpz, formato: z.string(), documento: testoOpz, larghezza_px: numOpz, altezza_px: numOpz, generato_il_roma: testoOpz, avvisi: z.array(z.string()).optional(),
+    link: z.string(), scade_il_roma: testoOpz, nome_file: testoOpz, formato: z.string(), documento: testoOpz, larghezza_px: numOpz, altezza_px: numOpz, pagina_mm: z.looseObject({ larghezza: numOpz, altezza: numOpz }).optional(), generato_il_roma: testoOpz, avvisi: z.array(z.string()).optional(),
   }),
   // link_vivo: l'uscita cambia con l'azione (crea/rigenera = un link; leggi = elenco; revoca = quanti)
   link_vivo: oggetto({

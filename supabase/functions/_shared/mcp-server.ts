@@ -24,9 +24,9 @@ import { type EsitoCrea, type EsitoToken, FORMA_JWT, metadataRisorsa, PERCORSO_M
 import { SCHEMA_LEGGI_PROGETTO_STORICO, SCHEMI_SPAZI, SCHEMI_USCITA } from "./mcp-schemi.ts";
 import { campiDi, MAX_OPERAZIONI, medicinaSql, type OperazionePiatta, personaLetta, preparaOperazioni, type Spazio, SPAZI, voceBreve, voceLetta } from "./mcp-spazi.ts";
 import { romaGMA, romaParti } from "./roma.ts";
-import { altreSezioniNote, CHIAVI_SEZIONI, colonneTabelle, elencoTabelle, testoSezioni } from "./mcp-sezioni.ts";import { giornoOperativo, giornoSettimana, oraRoma, prossimaVoce, sommaGiorni, traGiorni } from "./mcp-eventi.ts";
+import { altreSezioniNote, CHIAVI_SEZIONI, colonneTabelle, elencoTabelle, testoSezioni } from "./mcp-sezioni.ts";import { giornoCalendario, giornoOperativo, giornoSettimana, oraRoma, prossimaVoce, sommaGiorni, traGiorni } from "./mcp-eventi.ts";
 import { componiFormazione, PRESET_ID } from "./mcp-compositore.ts";
-import { CATALOGO, cercaTipi, costruisciDocumento, type Documento, LIMITI, linkProgetto, pulisciTesto, senzaInvisibili } from "./mcp-documento.ts";
+import { CATALOGO, cercaTipi, cercaTipiEsito, costruisciDocumento, type Documento, LIMITI, linkProgetto, pulisciTesto, senzaInvisibili } from "./mcp-documento.ts";
 import { controllaEvento, eventoInUscita, riassuntoPalco, taglia, type DatiEvento } from "./mcp-punti.ts";
 import { type Conteggi, controlla, personeDi, type Controllo, type ElDoc, type InputControllo, NON_ANCORA_CONTROLLATO, sintesiPerDocumento, soloFormato } from "./mcp-controlli.ts";
 
@@ -337,6 +337,7 @@ function ingressoDaDocumento(doc: Documento, atteso?: Conteggi): InputControllo 
 }
 /** un progetto letto dall'account (RPC di L2): solo i campi che l'RPC dà; le altezze delle pedane non ci sono */
 /** indice della scena aperta nell'editor all'ultimo salvataggio (id con forma valida e presente tra le scene); altrimenti -1 */
+const nScene = (n: number) => `${n} ${n === 1 ? "scene" : "scenes"}`;
 function indiceScenaAttiva(r: EsitoLeggi): number {
   if (typeof r.attiva !== "string" || !ID_SCENA.test(r.attiva) || !Array.isArray(r.scene)) return -1;
   return r.scene.findIndex((s) => s?.id === r.attiva);
@@ -433,12 +434,13 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       "`ridimensionabile` = resizable, `a_rot_0` = where the element faces at rot 0 (\"fondale\" = backdrop). " +
       "Without `cerca` the list is compact; with `cerca` (a word in English or Italian: name, category or synonym, e.g. \"double bass\", \"drums\", \"grand piano\", \"music stand\", \"monitor wedge\") each entry also carries warnings (`avvertenza`), parts (`parti`) and DI: " +
       "for drums, timpani, pianos, guitarists, microphone zones or free text, search for the type before using it. Best matches come first. " +
-      "To plan a whole line-up in ONE call, give `cerca` several comma-separated terms (\"grand piano, double bass, drums, tenor sax, wedge\"): one search per term, results merged.",
+      "To plan a whole line-up in ONE call, give `cerca` several comma-separated terms (\"grand piano, double bass, drums, tenor sax, wedge\"): one search per term, results merged (at most 12 per term). " +
+      "`senza_esito` lists the terms that matched nothing (those types do not exist: do not guess), `troncato: true` = some term had more matches than shown: search it alone. A word is matched as a whole word; below 3 letters only whole words match.",
     inputSchema: z.object({ cerca: z.string().max(120).optional().describe("words to search for, in English or Italian, e.g. \"violin\", \"monitor wedge\", \"violino\". Several terms separated by commas search them all in one call: \"grand piano, double bass, drums, tenor sax, wedge\"") }),
     annotations: { title: "Element types", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, ({ cerca }) => {
-    const tipi = cercaTipi(cerca);
-    return testo({ totale: tipi.length, tipi });
+    const { tipi, senza_esito, troncato } = cercaTipiEsito(cerca);
+    return testo({ totale: tipi.length, tipi, ...(senza_esito.length ? { senza_esito } : {}), ...(troncato ? { troncato: true } : {}) });
   });
 
   server.registerTool("crea_progetto", {
@@ -520,12 +522,13 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       palco: z.object({ w: z.number().describe("width in cm"), d: z.number().describe("depth in cm") }).optional().describe(`stage size; 1200×800 if missing`),
       atteso: atteso.optional(),
       id: z.string().optional().describe("id of a project in your account, from elenco_progetti (uuid format; alternative to elementi)"),
-      scena: z.number().int().min(0).max(19).optional().describe("with id: scene number to check, from 0 (default: the active scene, the one open in the editor at the last save; the first if unknown)"),
+      scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)]).optional().describe("with id only: scene number to check, from 0, or the scene id as in leggi_progetto (default: the active scene, the one open in the editor at the last save; the first if unknown)"),
     }),
     annotations: { title: "Check a layout", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, async ({ elementi, palco, atteso: conti, id, scena }) => {
     if ((elementi != null) === (id != null)) return errore("Give either `elementi` (with `palco`) or the `id` of a project: exactly one of the two.");
     if (elementi != null) {
+      if (scena !== undefined) return errore("`scena` works only with `id` (a project): with `elementi` there is no scene to pick. Remove `scena`.");
       const c = costruisciDocumento({ titolo: "Controllo", palco, elementi });
       if (!c.ok) return errore("Invalid request: no check done.", c.dettagli);
       let esito: Controllo;
@@ -541,9 +544,9 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       return errore("The service is not responding right now: try again shortly.");
     }
     if (r?.ok !== true || !Array.isArray(r.scene) || typeof r.id !== "string") return erroreRpc(r, segnali, "Reading is not available.", accesso);
-    const usata = scena ?? Math.max(0, indiceScenaAttiva(r));
-    const sc = r.scene[usata];
-    if (!sc) return errore(`Scene not found: the project has ${r.scene.length} scenes (numbered from 0).`);
+    const usata = scena === undefined ? Math.max(0, indiceScenaAttiva(r)) : typeof scena === "number" ? scena : r.scene.findIndex((x) => x?.id === scena);
+    const sc = usata >= 0 ? r.scene[usata] : undefined;
+    if (!sc) return errore(`Scene not found: the project has ${nScene(r.scene.length)} (numbered from 0).`);
     let esito: Controllo;
     try { esito = (deps.controlla ?? controlla)({ ...ingressoDaLettura(sc), atteso: conti }); } catch (e) { return erroreControllo(deps, e); }
     // B6: le etichette dei soli elementi citati dal controllo (testo dell'utente: dentro `dati_utente`, pulito e tagliato); su `elementi` passati dal modello non servono
@@ -774,10 +777,10 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     if (tutte === true) scelte = grezze.map((_, i) => i);
     else if (scena !== undefined) {
       const i = typeof scena === "number" ? scena : grezze.findIndex((sc) => sc?.id === scena);
-      if (i < 0 || i >= grezze.length) return errore(`Scene not found: the project has ${grezze.length} scenes (numbered from 0).`);
+      if (i < 0 || i >= grezze.length) return errore(`Scene not found: the project has ${nScene(grezze.length)} (numbered from 0).`);
       scelte = [i];
-    } else scelte = grezze.length ? [Math.min(ind, grezze.length - 1)] : [];
-    const scene = scelte.map((i) => completa(grezze[i], i));
+    } else scelte = grezze.length ? [ind] : [];   // C3-26: `ind` può stare oltre la ventesima scena: si legge quella vera, con il suo indice
+    const scene = scelte.map((i) => completa(i < grezze.length ? grezze[i] : r.scene![i], i));
     const altre = grezze.map((sc, i) => [sc, i] as const).filter(([, i]) => !scelte.includes(i)).map(([sc, i]) => breve(sc, i));
     const scenaAttiva = grezze.length === 0 ? undefined : compatta({
       indice: ind,
@@ -1059,9 +1062,10 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     outputSchema: SCHEMI_USCITA.cerca_schede,
     description: `Searches words in the event sheets of ${dellAccount.replace("of ", "all the projects of ")} (past concerts included, the Trash excluded): every word must be in the same section; singular/plural and accents do not matter (tastiera = tastiere). ` +
       "Answer: for each hit `id` and `link` of the project, `data` (event date, if known), `sezione` and a short `dati_utente.estratto` (for a table, the whole row). Phone numbers are masked. `quante` = how many hits (default 10, max 20). Read-only. " + AVVISO_DATI,
-    inputSchema: z.object({ parole: z.string().min(2).max(100).describe("up to 6 words, each at least 2 characters (plain text)"), quante: z.number().int().min(1).max(20).optional() }),
+    inputSchema: z.object({ parole: z.string().min(1).max(100).describe("up to 6 words, each at least 2 characters (plain text)"), quante: z.number().int().min(1).max(20).optional() }),
     annotations: { title: "Search the event sheets", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, async ({ parole, quante }) => {
+    if (!pulisciTesto(parole, 100).split(/\s+/).some((w) => [...w].length >= 2)) return errore("`parole` needs at least one word of 2 or more characters (words of one character are ignored): for a number such as a song number, search the section with prossimi_eventi or leggi_scheda.");
     const c = await chiamaScheda("cerca", { p_parole: parole, p_quante: quante ?? 10 });
     if ("err" in c) return c.err;
     const r = c.r;
@@ -1098,6 +1102,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     const adesso = deps.adesso ? deps.adesso() : new Date();
     const oggi = giornoOperativo(adesso);
     const al = sommaGiorni(oggi, (giorni ?? 7) - 1);
+    const calendario = giornoCalendario(adesso);   // C3-15: di notte (prima delle 06:00) `oggi` è il giorno prima: `tra_giorni_calendario` conta dalla data vera
+    const notturno = calendario !== oggi;
     const f = accesso.tipo === "chiave" ? deps.eventi : deps.utente?.eventi;
     let r: EsitoEventi;
     try {
@@ -1150,7 +1156,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       }
       return compatta({
         id: x.id, link: linkProgetto(x.id as string),
-        data: uscitaIt(d), giorno: d ? giornoSettimana(d) : undefined, tra_giorni: d ? traGiorni(oggi, d) : undefined,
+        data: uscitaIt(d), giorno: d ? giornoSettimana(d) : undefined, tra_giorni: d ? traGiorni(oggi, d) : undefined, tra_giorni_calendario: d && notturno ? traGiorni(calendario, d) : undefined,
         date_discordi: dd && Object.keys(dd).length ? dd : undefined,
         // la fonte si dice solo quando è una sola (le due che coincidono sono il caso normale: il campo non c'è)
         ora: oraValida(x.ora), fonte_data: d && (x.fonte_data === "documento" || x.fonte_data === "scheda") ? x.fonte_data : undefined,
@@ -1167,8 +1173,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       id: x.id, dati_utente: { titolo: pulito(x.titolo, LIMITI.titolo) }, aggiornato_il_roma: romaGMA(x.aggiornato_il),
     })) : [];
     return testo(compatta({
-      avviso: AVVISO_DATI, ora_roma: oraRoma(adesso), oggi: dataIt(oggi), fino_al: dataIt(al),
-      sezione: sezione ? (sezioneChiesta ?? undefined) : undefined,
+      avviso: AVVISO_DATI, ora_roma: oraRoma(adesso), oggi: dataIt(oggi), giorno_operativo: notturno ? true : undefined, fino_al: dataIt(al),
+      sezione: sz ?? sezioneChiesta ?? undefined,
       eventi, altri: numero(r.altri) ?? 0, senza_data: { totale: senzaTotale, recenti },
     }));
   });
@@ -1268,7 +1274,10 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     if (b64.length > 0 && !anteprimaOk) avvisi.push("preview not shown (too large or not valid): use the link");
     const dati = compatta({
       link, scade_il_roma: romaGMA(r.scade_il), nome_file: nome, formato: fmt,
-      larghezza_px: numero(r.larghezza_px), altezza_px: numero(r.altezza_px), generato_il_roma: romaGMA(r.generato_il),
+      // C3-10: per un PDF il Worker dà la pagina in MILLIMETRI: non si chiamano pixel (`pagina_mm`); i pixel restano solo per il PNG
+      larghezza_px: fmt === "png" ? numero(r.larghezza_px) : undefined, altezza_px: fmt === "png" ? numero(r.altezza_px) : undefined,
+      pagina_mm: fmt === "pdf" && numero(r.larghezza_px) !== undefined && numero(r.altezza_px) !== undefined ? { larghezza: numero(r.larghezza_px), altezza: numero(r.altezza_px) } : undefined,
+      generato_il_roma: romaGMA(r.generato_il),
       avvisi: avvisi.length ? avvisi : undefined, ...extra,
     });
     return {
@@ -1288,7 +1297,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       "Returns a preview and a private download link valid for 60 minutes: give the user the link; on a phone they open it and share the image (e.g. on WhatsApp). " +
       "`id` = project from elenco_progetti; `scena` = scene number counted from 0 or the scene id (default: the active scene, the one open in the editor at the last save); " +
       "`formato` = png (default) or pdf; `etichette` = what the labels show: strumento (instrument), persona (person) or entrambi (both); default: the project's choice. " +
-      "Answer keys: `link`, `scade_il_roma` (expires at, Rome time), `nome_file`, `formato`, `larghezza_px`, `altezza_px`, `avvisi` (warnings). " +
+      "Answer keys: `link`, `scade_il_roma` (expires at, Rome time), `nome_file`, `formato`, `larghezza_px`, `altezza_px` (PNG only; a PDF has `pagina_mm` = page size in millimetres), `avvisi` (warnings). " +
       "Changes nothing in the project: it only creates a temporary file that disappears by itself. Limits: 20 exports an hour, 100 a day.",
     inputSchema: z.object({
       id: z.string().describe("project id, from elenco_progetti (uuid format)"),
@@ -1332,7 +1341,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)]).optional()
         .describe("only for cartellina_a3: the scene drawn on the front (number counted from 0, or scene id); default: the active scene"),
     }),
-    annotations: { title: "Export a sheet from the event sheet", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { title: "Export a sheet from the event sheet", readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, async ({ id, documento, con_telefoni, scena }) => {
     if (!UUID.test(id)) return errore("Invalid id: use an id from elenco_progetti (uuid format).");
     if (!deps.render) return errore("The drawing service is not available right now: try again shortly.");
