@@ -198,13 +198,13 @@ type PostoFiato = { g: Sezione; num: number; n: number };
 type Ped = { x: number; y: number; w: number; d: number; h: number; rot: number };
 type Seduta = { p?: PostoFiato; b?: Sezione; x: number; y: number; rot: number; type: string; w: number; d: number; l?: number; pe?: Ped };
 type It = { p?: PostoFiato; b?: Sezione; w: number; d: number; l?: number; u?: number; v?: number };
-function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: boolean, out: Out[]): { righe: number; bordoFondo: number; acapo: string[]; perc: boolean } {
+function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: boolean, out: Out[]): { righe: number; bordoFondo: number; perc: boolean } {
   const MIR: Record<string, number> = { fl: 1, cl: 1, tr: 1, cor: 1 };
   const sec = (id: string) => ORCH_DEF.find((x) => x.id === id)!;
   const sez = (id: string): PostoFiato[] => { const n = counts[id] || 0, g = sec(id), r: PostoFiato[] = []; for (let k = 1; k <= n; k++) r.push({ g, num: k, n }); if (MIR[id]) r.reverse(); return r; };
   const S: Record<string, PostoFiato[]> = { fl: sez("fl"), ob: sez("ob"), cl: sez("cl"), fg: sez("fg"), cor: sez("cor"), tr: sez("tr"), tbn: sez("tbn"), tba: sez("tba") };
   const backs = ORCH_DEF.filter((s) => s.back != null && (counts[s.id] || 0) > 0).sort((a, b) => (a.back ?? 0) - (b.back ?? 0));
-  if (!["fl", "ob", "cl", "fg", "cor", "tr", "tbn", "tba"].some((i) => S[i].length)) return { righe: 0, bordoFondo: -windBase, acapo: [], perc: false };
+  if (!["fl", "ob", "cl", "fg", "cor", "tr", "tbn", "tba"].some((i) => S[i].length)) return { righe: 0, bordoFondo: -windBase, perc: false };
   const al = FIATI_ALFA * Math.PI / 180, ca = Math.cos(al), sa = Math.sin(al), tg = Math.tan(al / 2), P = FIATI_PROF;
   type Liv = { id: string; secs: PostoFiato[][]; bnd: number };
   const liv = (id: string, ids: string[]): Liv | null => { const secs = ids.map((i) => S[i]).filter((x) => x.length); return secs.length ? { id, secs, bnd: secs.length === 2 ? 0 : -1 } : null; };
@@ -344,9 +344,9 @@ function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: 
     if (s.p) out.push({ type: s.type, x: s.x, y: s.y, rot: s.rot, w: s.w, d: s.d, label: nomeBase(s.type, s.p.g.nome) + (s.p.n > 1 ? " " + s.p.num : ""), _sez: s.p.g.id, _primo: s.p.num === 1 });
     else out.push({ type: s.type, x: s.x, y: s.y, rot: s.rot, label: nomeSpot(s.type, s.b!.nome), ...(s.b!.parts ? { parts: s.b!.parts } : {}), _sez: s.b!.id });
   }
-  return { righe: L.length, bordoFondo: fondo, acapo: [], perc: true };
+  return { righe: L.length, bordoFondo: fondo, perc: true };
 }
-export function buildOrchestraOut(counts: Record<string, number>, opts: { fiatiATerra?: boolean } = {}): Out[] & { acapo?: string[] } {
+export function buildOrchestraOut(counts: Record<string, number>, opts: { fiatiATerra?: boolean } = {}): Out[] {
   const out: Out[] = [];
   const rad = (g: number) => g * Math.PI / 180;
   const rotTo = (x: number, y: number) => Math.atan2(x, -y) * 180 / Math.PI; // postazione rivolta al podio
@@ -380,7 +380,6 @@ export function buildOrchestraOut(counts: Record<string, number>, opts: { fiatiA
       out.push({ type: sec.type, x, y, rot: rotTo(x, y), label: nomeSpot(sec.type, sec.nome) + (n > 1 ? " " + (i + 1) : ""), _sez: sec.id });
     }
   }
-  (out as Out[] & { acapo?: string[] }).acapo = FG.acapo; // sezioni dei fiati passate in una fila dietro (le dice l'assunzione)
   out.push({ type: "podio", x: 0, y: 0, rot: 0, label: "" });
   return out;
 }
@@ -592,14 +591,12 @@ export function componiFormazione(rich: RichiestaCompositore): EsitoCompositore 
 
   // ── composizione nel riferimento del direttore ──
   let out: Out[];
-  let acapo: string[] = [];
   if (tipo === "quartetto_archi") {
     out = buildQuartettoOut();
     if (!direttore) out = out.filter((o) => o.type !== "podio");
 
   } else {
     out = buildOrchestraOut(counts, { fiatiATerra: !conPedane });
-    acapo = (out as Out[] & { acapo?: string[] }).acapo ?? [];
     if (direttore) {
       const podio = out.find((o) => o.type === "podio");
       if (podio) podio.label = "Direttore";
