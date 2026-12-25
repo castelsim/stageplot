@@ -21466,7 +21466,8 @@ t("le immagini del rider sono le pagine vere del PDF d'esempio, esistono e hanno
   const sez = (landing.match(/<div class="pagine"[\s\S]*?<\/div>/) || [])[0] || "";
   const tags = sez.match(/<img[^>]*>/g) || [];
   eq(tags.length, 4, "le pagine del PDF in vetrina sono quattro (palco, rider, channel list, elettrico)");
-  const tutte = [...tags, ...(aperturaLanding.match(/<img[^>]*>/g) || [])];
+  /* 25/12/2026: le tre miniature sotto il foglio dell'apertura (.tre) sono decorative (alt vuoto, il nome sta nel link): fuori da questo conteggio */
+  const tutte = [...tags, ...(aperturaLanding.replace(/<div class="tre"[\s\S]*?<\/div>/, "").match(/<img[^>]*>/g) || [])];
   eq(tutte.length, 5, "più l'immagine dell'apertura");
   for (const tag of tutte) {
     const src = (tag.match(/src="([^"]+)"/) || [])[1] || "";
