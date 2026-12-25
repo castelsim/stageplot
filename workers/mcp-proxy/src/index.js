@@ -4,6 +4,15 @@ import { gestisciRobots, gestisciVivo } from "./vivo.js";
 // Proxy trasparente verso UN solo upstream fisso. Mai URL dal client, mai log.
 const UPSTREAM = "https://vsodplqkuvnsdiikvmjb.supabase.co/functions/v1/mcp";
 const PRM = "/.well-known/oauth-protected-resource";
+// RFC 9116: canale per segnalare vulnerabilità. Stessa casella pubblica della guida del connettore; Expires da rinnovare ogni anno (il test lo ricorda).
+export const SECURITY_TXT = [
+  "Contact: mailto:info@stageplot.it",
+  "Expires: 2027-12-25T00:00:00.000Z",
+  "Preferred-Languages: it, en",
+  "Canonical: https://mcp.stageplot.it/.well-known/security.txt",
+  "Policy: https://stageplot.it/en/guide/connector/",
+  "",
+].join("\n");
 const METODI = new Set(["POST", "GET", "DELETE", "OPTIONS"]);
 
 // L2d: il ping che tiene calda la funzione `mcp` (toglie l'avvio a freddo di ~1,5 s nelle ore di concerto). Una GET SENZA credenziali e SENZA percorso né query verso
@@ -35,6 +44,11 @@ export default {
       const tok = env && env.OPENAI_CHALLENGE;
       if (!tok) return new Response("Not Found", { status: 404 });
       return new Response(tok, { status: 200, headers: { "content-type": "text/plain; charset=utf-8" } });
+    }
+
+    if (url.pathname === "/.well-known/security.txt") {
+      if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
+      return new Response(request.method === "HEAD" ? null : SECURITY_TXT, { status: 200, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=3600" } });
     }
 
     // I metadata RFC 9728 NON si fabbricano qui: li dà la funzione (fonte unica: authorization_servers, resource, scopes). Il Worker

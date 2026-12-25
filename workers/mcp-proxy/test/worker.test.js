@@ -66,6 +66,24 @@ describe("proxy", () => {
   });
 });
 
+describe("security.txt (RFC 9116)", () => {
+  it("serve i campi obbligatori, Expires nel futuro, senza toccare l'upstream", async () => {
+    const r = await worker.fetch(req("/.well-known/security.txt"), {});
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toMatch(/^text\/plain/);
+    const t = await r.text();
+    expect(t).toMatch(/^Contact: mailto:info@stageplot\.it$/m);
+    expect(t).toMatch(/^Canonical: https:\/\/mcp\.stageplot\.it\/\.well-known\/security\.txt$/m);
+    const exp = t.match(/^Expires: (.+)$/m)[1];
+    expect(Date.parse(exp)).toBeGreaterThan(Date.now());
+    expect(calls.length).toBe(0);
+  });
+  it("solo GET/HEAD; POST dà 405", async () => {
+    expect((await worker.fetch(req("/.well-known/security.txt", { method: "POST", body: "x" }), {})).status).toBe(405);
+    expect((await worker.fetch(req("/.well-known/security.txt", { method: "HEAD" }), {})).status).toBe(200);
+  });
+});
+
 describe("well-known", () => {
   it("challenge: text/plain col token", async () => {
     const r = await worker.fetch(req("/.well-known/openai-apps-challenge"), { OPENAI_CHALLENGE: "tok123" });
