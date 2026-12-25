@@ -5879,6 +5879,12 @@ html.veste-tavola body.dark #svg .dim-tacche{stroke:#adb7c6}
 html.veste-tavola body #svg .veste-evid{fill:#ffe94d;stroke:none;pointer-events:none}
 html.veste-tavola body #svg .veste-evid+.lbl{stroke:none;fill:#17233d}
 
+/* ===== TESTATA DEL TELEFONO: il sottotitolo a 8 px dal filetto (il titolo resta un bersaglio di 40 px); in scuro niente riquadro finché non si scrive ===== */
+html.veste-tavola body .mtop-id{padding-bottom:7px}
+html.veste-tavola body #mTitle{height:40px}
+html.veste-tavola body .mtop-sub{margin-top:-10px;position:relative}
+html.veste-tavola body.dark #mTitle:not(:focus){background:transparent;border-color:transparent}
+
 /* ===== INTESTAZIONE A CELLE (computer e tablet): etichetta piccola sopra ogni gruppo ===== */
 @media (min-width:881px){
   /* 14 px sopra: tutti i comandi scendono insieme, sulla stessa riga, e lasciano posto alle etichette */
