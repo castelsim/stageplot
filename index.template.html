@@ -26246,6 +26246,22 @@ function itemEyeShown(it){
    non può selezionare (e quindi spostare o cancellare) ciò che non si vede: elementi in un rack,
    coperture spente, layer con l'occhio chiuso, contesto fuori dalla vista selezionata. */
 function isRiser(it){ return !!(it && TYPES[it.type] && TYPES[it.type].riser); }
+/* ZONA SOPRA LA PEDANA (25/12): la pedana è disegnata dopo la zona e la coprirebbe. Contorno e nome delle zone che ne toccano una si ripetono sopra
+   gli elementi, senza clic; l'ordine degli elementi non cambia. Vale a schermo e nel file. */
+function miczoneSopraMarkup(){
+  var ped=(state.items||[]).filter(function(it){ return isRiser(it) && !it.rackId; }).map(ingombroMondo), out='';
+  if(!ped.length) return '';
+  (state.items||[]).forEach(function(z){
+    if(z.type!=="miczone") return;
+    var P=miczoneAbsPts(z), xs=P.map(function(q){ return q[0]; }), ys=P.map(function(q){ return q[1]; });
+    var x0=Math.min.apply(null,xs), x1=Math.max.apply(null,xs), y0=Math.min.apply(null,ys), y1=Math.max.apply(null,ys);
+    if(!ped.some(function(r){ return x0<r.x1 && x1>r.x0 && y0<r.y1 && y1>r.y0; })) return;
+    var pts=miczonePts(z), b=polyBBox(pts), zc=esc(micZoneColor(z)), lk=z.locked===true;
+    out+='<g transform="translate('+z.x+' '+z.y+') rotate('+(z.rot||0)+')"><polygon points="'+ptsAttr(pts)+'" fill="none" stroke="'+zc+'" stroke-width="'+(lk?"3.2":"1.6")+'" stroke-dasharray="6 5" stroke-linejoin="round"/>'+
+      '<text x="'+(b.minX+(lk?21:9))+'" y="'+(b.minY+17)+'" fill="'+zc+'" font-size="11" font-weight="700">'+esc(micZoneLabel(z))+' · '+esc(micZoneMic(z))+'</text></g>';
+  });
+  return out ? '<g id="layMzSopra" style="pointer-events:none">'+out+'</g>' : '';
+}
 /* PALCO E PEDANE SONO DUE COSE DIVERSE (Simone 27/07): il palco è la superficie su cui si sta, la
    pedana è un oggetto che ci si appoggia sopra. Quindi la pedana si prende dal catalogo e si lavora
    come qualunque altro elemento — si sposta, si allunga, si ruota — senza entrare in nessuna
@@ -26400,12 +26416,14 @@ function sceneMarkup(opts){
      perderebbe lo stato a ogni ridisegno (bug 14/07). In solo il layer in solo va a piena resa. */
   var mzShown=layerShown("miczone");
   var mzAttr=(mzShown?'':' display="none"');
+  var mzSopra=mzShown ? miczoneSopraMarkup() : '';
   var _defs=sceneArtDefs(); _sceneArt=null;   /* i <defs> vanno PRIMA di chi li usa e la raccolta finisce qui */
   return _defs+
          '<g id="layVenue">'+venue+'</g>'+
          '<g id="layStage"'+(function(){ var c=[]; if(soloPiantaPiena() && _vistaSch) c.push("solo-pianta"); if(_vistaSch && vistaAttiva()==="luci") c.push("vista-bg-stage"); return c.length ? ' class="'+c.join(" ")+'"' : ''; })()+'>'+(_cust ? custSuperficieMarkup() : stageLayerMarkup())+'</g>'+   /* «Solo planimetria»: del palco resta il perimetro (src/styles.css) */
          '<g id="layMicZones"'+mzAttr+'>'+zones+'</g>'+
          '<g id="layItems">'+items+'</g>'+
+         mzSopra+
          '<g id="layLbl" style="pointer-events:none">'+lbls+'</g>'+   /* i nomi sopra tutti gli elementi (revisione 25/09); trasparenti ai clic */
          (function(){ var m=(opts && opts.espandi) ? '' : orcSeatsMarkup(); return m ? '<g id="layOrcSeats">'+m+'</g>' : ''; })()+   /* Orchestre: chi c'è sul posto (solo schermo, solo staff); in stampa/export il layer non esiste */
          '<g id="layOverlay">'+(_cust ? mzMicHitMarkup()+custRighelloMarkup() : overlayLayerMarkup(!!(opts && opts.espandi)))+'</g>'+
@@ -42914,6 +42932,7 @@ function orientBase(it){
   var ty=it.type, schem=(it.look==="schematico");
   var v=OR_PIU_Y_EXTRA[ty]; if(v==null) v=USA_DA_PIU_Y[ty];
   if(ty==="tastiera" && it.fig) v="solo";
+  if(ty==="tastiera" && inPiedi(it)) return 0;   /* «In piedi»: il tastierista sta a −y dietro i tasti e guarda il pubblico (la posa gira l'elemento di 180°, vedi impostaPosa) */
   if(v) return (v==="solo" ? schem : true) ? 180 : 0;
   if(VOCE[ty]) return 0;
   if(POSTAZ[ty] || DOUBLE_TYPES[ty]) return (!schem || it.sedia) ? 0 : null;   /* «strumento solo» senza sedia: nessuna figura */
@@ -48800,7 +48819,7 @@ function stageSceneSvgDisegna(cropVb, opts){
     /* qui le zone sono il soggetto (piena resa), tutto il palco sfuma */
     body = stageFloorMarkup()+dims+zones+'<g style="opacity:'+FADE+'">'+bgItems+fgItems+bgLbls+fgLbls+'</g>'+'<g id="layMicZones">'+zoneItems+'</g>';
   } else {
-    body = stageFloorMarkup()+dims+zones+zoneGroup+bgGroup+fgItems+fgLbls+audioCab+elecCab;
+    body = stageFloorMarkup()+dims+zones+zoneGroup+bgGroup+fgItems+(zoneGroup ? miczoneSopraMarkup() : '')+fgLbls+audioCab+elecCab;
   }
   window.__scenePrint=_keepPrint;   /* fine del disegno per la stampa: si torna alle regole dello schermo */
   window.__sceneTextK=_keepK; window.__lblNudge=_keepNudge;
