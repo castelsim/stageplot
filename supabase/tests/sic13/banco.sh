@@ -1,5 +1,5 @@
 #!/bin/sh
-# Banco SQL di sic_13 (link vivo, 25/12/2026): Postgres usa-e-getta con le migrazioni VERE 0115 (link vivo), la pulisci di 0128 e la 0136 (glob: il numero lo dà l'ordine
+# Banco SQL di sic_13 (link vivo, 25/12/2026): Postgres usa-e-getta con le migrazioni VERE 0115 (link vivo), la pulisci di 0128 e la 0135 (glob: il numero lo dà l'ordine
 # di merge) e le prove di tests.sql: revoca → ogni link di scena morto; rigenera → vecchi morti; potatura dei revocati; quota per account e per account nuovi.
 # Uso: sh supabase/tests/sic13/banco.sh      (serve Docker)       Variabile M = cartella delle migrazioni (per le mutazioni)
 set -e

@@ -1,4 +1,4 @@
--- 0136 — sic_13: link vivo (difetti 6, 7 e 15 del rapporto SICUREZZA_DB del 25/12/2026). Numero PROVVISORIO: lo dà la regia al merge.
+-- 0135 — sic_13: link vivo (difetti 6, 7 e 15 del rapporto SICUREZZA_DB del 25/12/2026). Numero PROVVISORIO: lo dà la regia al merge.
 --
 -- 7   `mcp_link_vivo_per` (0115): «revoca» senza scena spegneva solo il link che segue la scena attiva, i link legati a una scena restavano pubblici.
 --     Ora senza scena spegne TUTTI i link attivi del progetto; con una scena, solo quello. «rigenera» resta sul solo link di quella scena.
