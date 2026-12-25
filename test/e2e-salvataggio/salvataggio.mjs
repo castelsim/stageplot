@@ -876,6 +876,27 @@ scenari.stessascheda = async () => {
   ok(D.__err.length === 0, "nessun errore JS (" + D.__err.join(" | ").slice(0, 120) + ")");
   await ctx.close();
 };
+/* (25/12) SOLO IN RAM: due schede, due progetti, rete giù. Eventi veri del browser: secondo piano, ricarica, rete che torna */
+scenari.soloram = async () => {
+  console.log("SOLO-IN-RAM: A tiene lo spazio locale, B (altro progetto) lavora a rete giù: punto, avviso all'uscita, proposta nel progetto giusto");
+  const db = new Db(); db.seed("Prova", 1); secondo(db); const ctx = await contesto(db);
+  const A = await scheda(ctx, "A"); const B = await ctx.newPage(); B.__dialoghi = 0; B.on("dialog", (d) => { B.__dialoghi++; d.accept().catch(() => {}); });
+  await B.addInitScript(() => { window.__scheda = "B"; }); await B.goto("https://stageplot.it/app/?p=" + PID2, { waitUntil: "load" });
+  await B.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(1500);
+  db.offline.add("A"); db.offline.add("B"); await aggiungi(A, 1); await dorme(800); await aggiungi(B, 4); const n = await B.evaluate(() => state.items.length);
+  const nei = () => A.evaluate(() => Math.max(0, ...loadVersions().filter((v) => v.ram === true).map((v) => JSON.parse(v.data).variants[0].state.items.length)));
+  await B.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); });
+  ok((await nei()) === n, "in secondo piano il punto c'è subito (" + (await nei()) + "/" + n + ")");
+  await B.reload({ waitUntil: "load" }); await dorme(1500); ok(B.__dialoghi === 1, "alla ricarica il browser chiede (" + B.__dialoghi + ")");
+  ok((await nei()) === n, "il punto resta, col lavoro intero");
+  db.offline.clear(); const C = await ctx.newPage(); await C.addInitScript(() => { window.__scheda = "C"; }); await ricarica(C, db); await dorme(1500);
+  ok(await C.evaluate(() => !!document.getElementById("recuperoOfferta")), "tornata la rete, la proposta compare");
+  await C.evaluate(() => document.getElementById("recuperoSi").click()); for (let i = 0; i < 2; i++) { await dorme(1500); await rispondi(C, "ok", 4000).catch(() => null); }
+  await dorme(1500); await C.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1500);
+  const r2 = db.rows.find((r) => r.id === PID2);
+  ok(r2.data.variants[0].state.items.length === n && db.rows.length === 2, "il lavoro è online nel SUO progetto, nessun doppione (" + r2.data.variants[0].state.items.length + "/" + n + ", righe " + db.rows.length + ")");
+  await ctx.close();
+};
 /* (3b) i punti di recupero di un lavoro non ancora ripreso non vengono potati dal tetto di 30 punti (la potatura toglie i più vecchi: erano proprio loro) */
 scenari.puntiprotetti = async () => {
   console.log("PUNTI-PROTETTI: 40 punti nuovi dopo un punto d'uscita non ancora ripreso");

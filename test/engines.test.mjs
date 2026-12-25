@@ -50512,7 +50512,8 @@ const provaVersione5 = (App) => conStub(App, () => {
 });
 /* Lavoro solo in RAM dopo un conflitto tra schede: all'uscita un punto «conflitto», al ritorno la proposta di riprenderlo (22/12/2026) */
 const provaRecuperoConflitto = (App) => {
-  const old = { st: App.localStorage, cl: App.__cloud, doc: App.document, conf: App.__localConflict, un: App.__localStorageUnavailable, sc: App.recuperoScheda };
+  const old = { st: App.localStorage, cl: App.__cloud, doc: App.document, conf: App.__localConflict, un: App.__localStorageUnavailable, sc: App.recuperoScheda, noto: App.uidAccountNoto };
+  App.uidAccountNoto = null;   /* un account lasciato da un test precedente rendeva invisibili i punti (falliva lanciando solo un gruppo) */
   const before = App.docToJSON(), store = new Map();
   try {
     App.localStorage = { getItem: (k) => store.has(k) ? store.get(k) : null, setItem: (k, v) => { store.set(k, v); }, removeItem: (k) => store.delete(k) };
@@ -50552,7 +50553,7 @@ const provaRecuperoConflitto = (App) => {
     eq(App.loadVersions().filter((v) => v.uscita === true).length, 1, "i due punti già proposti si tolgono (nessun lavoro da perdere), resta il nuovo");
     App.__localConflict = false;
   } finally {
-    App.localStorage = old.st; App.__cloud = old.cl; App.document = old.doc; App.__localConflict = old.conf; App.__localStorageUnavailable = old.un; App.recuperoScheda = old.sc;
+    App.localStorage = old.st; App.__cloud = old.cl; App.document = old.doc; App.__localConflict = old.conf; App.__localStorageUnavailable = old.un; App.recuperoScheda = old.sc; App.uidAccountNoto = old.noto;
     App.loadDoc(JSON.parse(before));
   }
 };
@@ -50635,14 +50636,14 @@ const provaSoloRam = (App) => {
     ok(timer.some((x) => x.ms === App.SOLO_RAM_PUNTO_MS), "il punto periodico è programmato (la pagina può morire senza evento d'uscita)");
     timer.find((x) => x.ms === App.SOLO_RAM_PUNTO_MS).f();
     let vs = App.loadVersions();
-    eq([vs.length, vs[0].tipo, vs[0].name, vs[0].cloudId, vs[0].uscita === true, vs[0].ram === true], [1, "conflitto", App.uiT("recupero.nomePunto"), "progetto-B", true, true], "un punto di ripristino del progetto giusto");
+    eq([vs.length, vs[0].tipo, vs[0].name, vs[0].cloudId, vs[0].uscita === true, vs[0].ram === true], [1, "conflitto", App.uiT("recupero.nomePunto", { titolo: "B modificato senza rete" }), "progetto-B", true, true], "un punto di ripristino del progetto giusto");
     ok(vs[0].data.includes("B modificato senza rete"), "col lavoro della scheda");
     App.state.titolo = "B modificato ancora";
     App.persistLocalState(); eq(App.soloRamPunto(), true);
     vs = App.loadVersions(); eq(vs.length, 1, "uno solo per scheda, sostituito"); ok(vs[0].data.includes("ancora"));
     /* un punto a mano con lo stesso contenuto resta, e il punto automatico non lo ingloba */
     eq(App.saveVersion("Prova suono", true), true); App.soloRamPunto();
-    eq(App.loadVersions().map((v) => v.name).sort(), [App.uiT("recupero.nomePunto"), "Prova suono"].sort(), "il punto a mano non viene assorbito");
+    eq(App.loadVersions().map((v) => v.name).sort(), [App.uiT("recupero.nomePunto", { titolo: "B modificato ancora" }), "Prova suono"].sort(), "il punto a mano non viene assorbito");
     /* terza scheda: il suo punto non si mangia quello di questa */
     const mio = App.recuperoScheda; App.recuperoScheda = "scheda-C"; App.state.titolo = "Lavoro di C"; App.soloRamPunto(); App.recuperoScheda = mio;
     eq(App.loadVersions().filter((v) => v.ram === true).length, 2, "due schede, due punti");
@@ -50685,7 +50686,7 @@ t("SR-01: nel ramo «aspetta» il lavoro solo in RAM fa chiedere all'uscita e la
 
 /* Rilettura di #494 (25/12/2026): il punto si ritrova per identità (SR-06), non si ripropone se online è andato avanti, il periodico lascia il margine. */
 const conSchede = (App, extra, fn) => {
-  const nomi = ["localStorage", "__cloud", "document", "__localConflict", "__localStorageUnavailable", "__docLoadBlocked", "__bootVenueUnavailable", "setTimeout", "recuperoSuperati", "recuperoScheda", "versRighe", "guardDocumentReplacement", "__toast", "__soloRam", "__schedeVive"];
+  const nomi = ["localStorage", "__cloud", "document", "__localConflict", "__localStorageUnavailable", "__docLoadBlocked", "__bootVenueUnavailable", "setTimeout", "recuperoSuperati", "recuperoScheda", "versRighe", "guardDocumentReplacement", "__toast", "__soloRam", "__schedeVive", "recuperoAvvisi"];
   const old = {}; nomi.forEach((k) => { old[k] = App[k]; });
   const before = App.docToJSON(), store = new Map(), c = { avvisi: [], tetto: Infinity, timer: [], box: null, conferme: [] };
   const usati = (k, v) => [...store].reduce((n, [a, b]) => n + (a === k ? 0 : a.length + b.length), k.length + String(v).length);
@@ -50697,7 +50698,7 @@ const conSchede = (App, extra, fn) => {
     App.__toast = (m) => c.avvisi.push(m); App.setTimeout = (f, ms) => { c.timer.push({ f, ms }); return c.timer.length; };
     App.__cloud = { currentId: () => "prj-1", currentRev: () => "2026-12-25T10:00:00Z", user: () => ({ id: "u" }) };
     App.__localConflict = false; App.__localStorageUnavailable = false; App.__docLoadBlocked = null; App.__bootVenueUnavailable = false; App.__soloRam = false; App.__schedeVive = [];
-    App.recuperoSuperati = {}; App.versRighe = {};
+    App.recuperoSuperati = {}; App.versRighe = {}; App.recuperoAvvisi = 0;
     App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Serata di prova", items: [], inputs: [], outputs: [] });
     Object.assign(c, extra || {});
     fn(c, store);
@@ -50741,7 +50742,7 @@ const provaRevisione = (App) => conSchede(App, null, (c) => {
   online = "2026-12-25T11:00:00Z"; eq(giro(punto({ scheda: "x" })), false, "online è andato avanti: non si propone da solo");
   eq(App.loadVersions().length, 1, "resta nei Punti di ripristino");
   eq(c.avvisi, [App.uiT("recupero.daParte", { titolo: "Serata <di> prova" })], "e si dice dov'è");
-  c.avvisi.length = 0; App.recuperoSuperati = {}; App.recuperoMostra(0); eq(c.avvisi, [], "una volta sola");
+  c.avvisi.length = 0; App.recuperoSuperati = {}; App.recuperoAvvisi = 0; App.recuperoMostra(0); eq(c.avvisi, [], "una volta sola");
   online = "2026-12-25T10:00:00Z"; eq(giro(punto({ scheda: "x", rev: undefined })), false, "punto senza revisione: prudenza");
   online = null; eq([giro(punto({ scheda: "x" })), c.timer.some((t) => t.ms === 4000)], [false, true], "senza rete: si aspetta e si riprova");
   eq([giro(punto({ scheda: "x", rev: undefined })), c.timer.some((t) => t.ms === 4000)], [false, false], "senza revisione e senza rete: si scarta subito, niente attese");
@@ -50749,11 +50750,13 @@ const provaRevisione = (App) => conSchede(App, null, (c) => {
   /* la conferma del ripristino */
   App.guardDocumentReplacement = (o) => { c.conferme.push(o); };
   const conferma = (rev, p) => { online = rev; c.conferme.length = 0; elenco(App, [p || punto({})]); App.restoreVersion(0); return String((c.conferme[0] || {}).message || ""); };
-  ok(conferma("2026-12-25T11:00:00Z").startsWith(App.uiT("ripristino.piuRecente", { quando: "x" }).slice(0, 30)), "online più nuovo: la conferma lo dice");
-  eq(conferma("2026-12-25T10:00:00Z"), "", "online uguale: la conferma di sempre");
-  ok(conferma(null).startsWith(App.uiT("ripristino.nonVerificabile")), "non si può controllare: lo dice");
-  ok(conferma("2026-12-25T11:00:00Z", punto({ rev: undefined })).length > 0, "senza revisione, online dopo il punto: lo dice");
-  eq(conferma("2026-12-25T10:01:00Z", punto({ rev: undefined })), "", "senza revisione, online prima del punto: niente");
+  const recente = App.uiT("ripristino.piuRecente", { quando: "x" }).slice(0, 30), inEvidenza = () => (c.conferme[0] || {}).annullaInEvidenza === true;
+  eq([conferma("2026-12-25T11:00:00Z").includes(recente), inEvidenza()], [true, true], "online più nuovo: la conferma lo dice, con «Annulla» in evidenza");
+  eq([conferma("2026-12-25T10:00:00Z").includes(recente), inEvidenza()], [false, false], "online uguale: la conferma di sempre");
+  ok(conferma("2026-12-25T10:00:00Z").includes("Serata <di> prova"), "la conferma nomina il progetto");
+  ok(conferma(null).includes(App.uiT("ripristino.nonVerificabile")), "non si può controllare: lo dice");
+  ok(conferma("2026-12-25T11:00:00Z", punto({ rev: undefined })).includes(recente), "senza revisione, online dopo il punto: lo dice");
+  ok(!conferma("2026-12-25T10:01:00Z", punto({ rev: undefined })).includes(recente), "senza revisione, online prima del punto: niente");
 });
 
 const provaMargine = (App) => conSchede(App, null, (c, store) => {
@@ -50768,34 +50771,88 @@ const provaMargine = (App) => conSchede(App, null, (c, store) => {
   const occupati = [...store].reduce((n, [a, b]) => n + a.length + b.length, 0);
   c.tetto = occupati + 2500;   /* il punto ci starebbe, ma dopo non resterebbe posto per riscrivere lo spazio di lavoro (3000) */
   eq(App.soloRamPunto(), false, "periodico: senza margine rinuncia"); eq(store.get("stageplot_versions"), prima, "e l'elenco resta com'era");
-  eq(App.soloRamPunto("nascosta"), true, "pagina in secondo piano: scrive (è l'unica copia)");
-  eq(App.loadVersions().filter((v) => v.ram !== true).length, 3, "senza potare lo storico");
-  c.tetto = Infinity; elenco(App, [App.loadVersions()[0]].concat([0, 1, 2].map((i) => ({ name: "Grosso " + i, date: i, data: "z".repeat(600) + i }))));   /* toglierne uno basterebbe a far posto */
+  eq(App.soloRamPunto("nascosta"), false, "secondo piano: senza margine rinuncia anche lì (l'altra scheda deve poter salvare)"); eq(store.get("stageplot_versions"), prima);
+  eq(App.soloRamPunto("chiede"), true, "beforeunload: è l'ultima occasione, scrive");
+  eq(App.loadVersions().filter((v) => v.ram !== true).length, 3, "senza potare: si può ancora scegliere «Resta»");
+  App.soloRamLibera();
+  eq(App.loadVersions().filter((v) => v.ram === true).length, 0, "rimasti: il punto che toglieva margine si leva");
+  c.tetto = Infinity; App.soloRamPunto("chiede"); App.soloRamLibera();
+  eq(App.loadVersions().filter((v) => v.ram === true).length, 1, "con spazio resta");
+  c.tetto = Infinity; elenco(App, [0, 1, 2, 3].map((i) => ({ name: "Grosso " + i, date: i, data: "z".repeat(900) + i })));
   c.tetto = [...store].reduce((n, [a, b]) => n + a.length + b.length, 0) + 50;
-  App.state.titolo = "Lavoro più lungo " + "y".repeat(800);
-  eq(App.soloRamPunto("nascosta"), false, "spazio finito: in secondo piano non si pota"); eq(App.loadVersions().filter((v) => v.ram !== true).length, 3);
+  eq(App.soloRamPunto("chiede"), false, "spazio finito e «forse resta»: non si pota"); eq(App.loadVersions().length, 4);
+  eq(App.soloRamPunto("uscita"), true, "uscita vera: il punto vale lo storico");
+});
+/* Seconda rilettura (25/12): mai un doppione, «progetto sparito» ≠ «senza rete», i fili che restavano senza prova. */
+const provaAltroProgetto = (App) => conSchede(App, null, (c) => {
+  let aperto = "prj-1", online = "2026-12-25T10:00:00Z"; const fatti = [];
+  App.__cloud = { currentId: () => aperto, currentRev: () => online, user: () => ({ id: "u" }), revOnline: (id, cb) => cb(online), open: (id, cb) => { fatti.push("apri " + id); aperto = id; cb(); } };
+  App.guardDocumentReplacement = (o) => { fatti.push("conferma"); c.conferme.push(o); };
+  const altro = punto({ cloudId: "prj-2" }); elenco(App, [altro]); App.versRighe = { 0: App.chiavePunto(altro) };
+  App.rigaRipristina(0);
+  eq(fatti, ["apri prj-2", "conferma"], "punto di un altro progetto: prima si apre il suo (mai un doppione sopra quello aperto)");
+  fatti.length = 0; c.conferme.length = 0; aperto = "prj-1"; online = "sparito"; c.avvisi.length = 0;
+  App.rigaRipristina(0);
+  eq(fatti, ["conferma"], "progetto che non c'è più: non si tenta di aprirlo");
+  ok(String(c.conferme[0].message).includes(App.uiT("ripristino.sparito")), "e la conferma dice che tornerà come progetto nuovo");
+  /* rete lenta: fra il clic e la risposta si apre un altro progetto */
+  fatti.length = 0; aperto = "prj-2"; online = "2026-12-25T10:00:00Z"; let risposta;
+  App.__cloud.revOnline = (id, cb) => { if (!risposta) risposta = cb; else cb(online); };
+  App.restoreVersion(0); aperto = "prj-1"; risposta(online);
+  eq(fatti, ["apri prj-2", "conferma"], "la conferma non compare sopra un altro progetto: si riapre quello del punto");
+  /* progetto sparito: avviso proprio, non «attendo la rete» */
+  App.__cloud.revOnline = (id, cb) => cb("sparito"); App.recuperoSuperati = {}; c.avvisi.length = 0; c.timer.length = 0; App.recuperoAvvisi = 0;
+  elenco(App, [punto({ cloudId: "prj-9", scheda: "x" })]); App.recuperoMostra(0);
+  eq([c.avvisi, c.timer.some((t) => t.ms === 4000)], [[App.uiT("recupero.daParteSparito", { titolo: "Serata <di> prova" })], false], "lo dice subito");
+  App.recuperoSuperati = {}; c.avvisi.length = 0; elenco(App, [punto({ cloudId: "prj-8", scheda: "y" })]); App.recuperoMostra(0);
+  eq(c.avvisi, [App.uiT("recupero.daParteTanti")], "il secondo avviso coprirebbe il primo: dice che sono più d'uno");
+});
+const provaFili = (src) => {
+  ok(/addEventListener\("visibilitychange", function\(\)\{ if\(document\.hidden\) soloRamPunto\("nascosta"\); else soloRamLibera\(\); \}\);/.test(src), "in secondo piano scrive, al ritorno libera");
+  ok(/addEventListener\("pagehide", function\(\)\{ soloRamPunto\("uscita"\); recuperoConflittoSalva\("uscita"\); \}\);/.test(src), "pagehide");
+  ok(/try\{ recuperoConflittoSalva\("chiede"\); \}catch\(_rc\)\{\}[^\n]*\n\s*try\{ if\(soloRamPunto\("chiede"\)\) setTimeout\(soloRamLibera, 1000\); \}/.test(src), "beforeunload: non pota, e se si resta libera");
+  ok(/else if\(esito==="prendi" && window\.__soloRam===true\) persistLocalState\(\);/.test(src), "quando l'altra scheda è al sicuro il lavoro in RAM va subito in locale");
+};
+const provaSchedaViva = (App) => conSchede(App, null, () => {
+  elenco(App, [punto({ ram: true, scheda: "z" })]); App.__schedeVive = ["sp-scheda-z"];
+  eq(App.recuperoDaOffrire(), -1, "la scheda è ancora aperta: il suo punto non si propone");
+  App.__schedeVive = []; eq(App.recuperoDaOffrire(), 0, "chiusa: si propone");
+});
+t("Seconda rilettura #494: niente doppioni, progetto sparito, due avvisi, fili di uscita e scheda viva; mutazioni rosse", () => {
+  provaAltroProgetto(A); provaFili(appjs); provaSchedaViva(A);
+  rossa("C.currentId()!==v.cloudId) recuperoRiprendi(i); else", "false) recuperoRiprendi(i); else", provaAltroProgetto);
+  rossa('if(rev!=="sparito"){ apri(); return; }', "apri(); return;", provaAltroProgetto);
+  rossa("if(Cr.currentId()!==punto.cloudId){ recuperoRiprendi(j); return; }", "", provaAltroProgetto);
+  rossa('++recuperoAvvisi>1 ? uiT("recupero.daParteTanti") : ', "", provaAltroProgetto);
+  rossa('if(v.ram===true && window.__schedeVive && window.__schedeVive.indexOf("sp-scheda-"+v.scheda)>=0) return;', "", provaSchedaViva);
+  const senza = (da, a) => { ok(appjs.split(da).length === 2, "c'è una volta: " + da); throws(() => provaFili(appjs.replace(da, a)), undefined); };
+  senza('if(document.hidden) soloRamPunto("nascosta"); else soloRamLibera();', "");
+  senza('soloRamPunto("uscita"); recuperoConflittoSalva("uscita");', "");
+  senza('if(soloRamPunto("chiede")) setTimeout(soloRamLibera, 1000);', "");
+  senza('else if(esito==="prendi" && window.__soloRam===true) persistLocalState();', "");
 });
 t("Rilettura #494: proposta, ✕ e Ripristina agiscono sul punto scelto anche se l'elenco cambia (SR-06); mutazioni rosse", () => {
   provaIdentita(A);
   rossa("recuperoSegna(questo); box.remove();", "recuperoSegnaOfferto(i); box.remove();", provaIdentita);
   rossa("recuperoRiprendiPunto(questo); };", "recuperoRiprendi(i); };", provaIdentita);
   rossa("if(i<0){ puntoSparito(); return; } deleteVersion(i); }", "deleteVersion(n); }", provaIdentita);
-  rossa("if(i<0){ puntoSparito(); return; } restoreVersion(i); }", "restoreVersion(n); }", provaIdentita);
+  rossa("else restoreVersion(i); }", "else restoreVersion(n); }", provaIdentita);
 });
 t("Rilettura #494: un punto superato da una versione online più nuova non si propone da solo, e il ripristino lo dice; mutazioni rosse", () => {
   provaRevisione(A);
-  rossa("if(rev!==v.rev){ scarta(); return; }", "", provaRevisione);
+  rossa('if(rev!==v.rev){ scarta(rev==="sparito"); return; }', "", provaRevisione);
   rossa("if(!v.rev){ scarta(); return; }", "", provaRevisione);
-  rossa("recuperoAvvisaDaParte(chiave); recuperoMostra(n); };", "recuperoMostra(n); };", provaRevisione);
+  rossa("recuperoAvvisaDaParte(chiave,sparito); recuperoMostra(n); };", "recuperoMostra(n); };", provaRevisione);
   rossa("if(!rev){ riprova(); return; }", "if(!rev){ mostra(); return; }", provaRevisione);
-  rossa('if(v.rev ? rev===v.rev : !(Date.parse(rev)>v.date)) return "";', 'return "";', provaRevisione);
+  rossa('if(v.rev ? rev===v.rev : !(Date.parse(iso)>v.date)) return "";', 'return "";', provaRevisione);
 });
 t("Rilettura #494: il punto periodico lascia il margine, non sfratta i punti a mano e in secondo piano non pota; mutazioni rosse", () => {
   provaMargine(A);
   rossa("if(_rev) row.rev=_rev;", "", provaMargine);
-  rossa("if(!occasione && !soloRamMargine()){", "if(false){", provaMargine);
+  rossa('if(occasione!=="uscita" && occasione!=="chiede" && !soloRamMargine()){', "if(false){", provaMargine);
+  rossa("if(r.length===vs.length || soloRamMargine()) return;", "return;", provaMargine);
   rossa("v.ram===true && v.offerto!==true); }).length-30;", "false); }).length-30;", provaMargine);
-  rossa('senzaPotare:occasione!=="uscita"', "senzaPotare:false", provaMargine);
+  rossa('senzaPotare:occasione!=="uscita", togli', "senzaPotare:false, togli", provaMargine);
 });
 
 /* «Riprendi» (seguiti #380): la proposta si consuma SOLO a ripristino riuscito, non compare con la planimetria non arrivata, e il messaggio dice la verità. Forma + mutazioni;
