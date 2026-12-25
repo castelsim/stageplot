@@ -897,6 +897,38 @@ scenari.soloram = async () => {
   ok(r2.data.variants[0].state.items.length === n && db.rows.length === 2, "il lavoro è online nel SUO progetto, nessun doppione (" + r2.data.variants[0].state.items.length + "/" + n + ", righe " + db.rows.length + ")");
   await ctx.close();
 };
+/* (3c, 25/12) conflitto sullo STESSO progetto, pagina che muore SENZA beforeunload (iPhone, crash): il punto si scriveva solo lì */
+const lavoroNeiPunti = (p) => p.evaluate(() => Math.max(0, ...loadVersions().map((v) => JSON.parse(v.data).variants[0].state.items.length)));
+async function conflittoStessoProgetto() {
+  const db = new Db(); db.seed("Prova", 1); secondo(db); const ctx = await contesto(db);
+  const A = await scheda(ctx, "A"); db.offline.add("A"); await aggiungi(A, 2); await dorme(1500);
+  const B = await ctx.newPage(); await B.addInitScript(() => { window.__scheda = "B"; }); await B.goto("https://stageplot.it/app/?p=" + PID2, { waitUntil: "load" });
+  await B.waitForFunction(() => window.__cloudAuthResolved === true, null, { timeout: 15000 }); await dorme(800);
+  await B.evaluate(() => { addItem("wedge", { x: 800, y: 500 }); }); await B.evaluate(() => new Promise((r) => flushCloudAutosave(() => r()))); await dorme(1500);
+  ok(await A.evaluate(() => !!window.__localConflict), "A è in conflitto");
+  await aggiungi(A, 3); const n = await A.evaluate(() => state.items.length);
+  return { db, ctx, A, B, n };
+}
+const muore = async (ctx, p) => {   /* nessun evento d'uscita: in Chromium il processo cade; altrove si chiude senza beforeunload */
+  if (ctx.browser().browserType().name() === "chromium") { const c = await ctx.newCDPSession(p); c.send("Page.crash").catch(() => {}); await dorme(1200); }
+  else await p.close();
+};
+scenari.conflittomuore = async () => {
+  console.log("CONFLITTO-MUORE: conflitto sullo stesso progetto, altro lavoro, la pagina muore dopo 4 s senza eventi d'uscita");
+  const { db, ctx, A, B, n } = await conflittoStessoProgetto(); await dorme(4500);
+  ok((await lavoroNeiPunti(B)) === n, "il lavoro fatto dopo il conflitto è già in un punto (" + (await lavoroNeiPunti(B)) + "/" + n + ")");
+  ok(await B.evaluate(() => loadVersions().filter((v) => v.vivo === true).length === 1), "un punto solo per la scheda");
+  await muore(ctx, A); db.log.length = 0; const D = await ctx.newPage(); await D.addInitScript(() => { window.__scheda = "D"; });
+  await ricarica(D, db); ok((await lavoroNeiPunti(D)) === n, "dopo la morte della pagina il lavoro è nei Punti di ripristino (" + (await lavoroNeiPunti(D)) + "/" + n + ")");
+  await ctx.close();
+};
+scenari.conflittonascosta = async () => {
+  console.log("CONFLITTO-NASCOSTA: la pagina va in secondo piano subito dopo la modifica (iPhone): si scrive senza aspettare");
+  const { ctx, A, B, n } = await conflittoStessoProgetto();
+  await A.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); });
+  ok((await lavoroNeiPunti(B)) === n, "in secondo piano il punto c'è subito (" + (await lavoroNeiPunti(B)) + "/" + n + ")");
+  await ctx.close();
+};
 /* (3b) i punti di recupero di un lavoro non ancora ripreso non vengono potati dal tetto di 30 punti (la potatura toglie i più vecchi: erano proprio loro) */
 scenari.puntiprotetti = async () => {
   console.log("PUNTI-PROTETTI: 40 punti nuovi dopo un punto d'uscita non ancora ripreso");

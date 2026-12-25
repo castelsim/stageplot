@@ -50742,7 +50742,7 @@ t("SR-01: nel ramo «aspetta» il lavoro solo in RAM fa chiedere all'uscita e la
   provaSoloRam(A);
   rossa('if(_altra==="aspetta"){ soloRamSegna(); return true; }', 'if(_altra==="aspetta"){ return true; }', provaSoloRam);
   rossa("if(soloRamARischio()) return true;", "", provaSoloRam);
-  rossa("if(soloRamT==null) soloRamT=setTimeout(soloRamTimer, SOLO_RAM_PUNTO_MS);", "", provaSoloRam);
+  rossa("if(soloRamT==null) soloRamT=setTimeout(soloRamTimer, SOLO_RAM_PUNTO_MS);   /* non si rimanda", "/* non si rimanda", provaSoloRam);
   rossa("return window.__soloRam===true && !cloudGiaAllineato();", "return window.__soloRam===true;", provaSoloRam);
   rossa("soloRamSpegni();   /* lo spazio locale è di nuovo di questa scheda */", "", provaSoloRam);
   rossa("togli:soloRamMio, ", "", provaSoloRam);
@@ -50875,7 +50875,7 @@ const provaAltroProgetto = (App) => conSchede(App, null, (c) => {
   eq(c.avvisi, [App.uiT("recupero.daParteTanti")], "il secondo avviso coprirebbe il primo: dice che sono più d'uno");
 });
 const provaFili = (src) => {
-  ok(/addEventListener\("visibilitychange", function\(\)\{ if\(document\.hidden\) soloRamPunto\("nascosta"\); else soloRamLibera\(\); \}\);/.test(src), "in secondo piano scrive, al ritorno libera");
+  ok(/addEventListener\("visibilitychange", function\(\)\{ if\(document\.hidden\) ramPunto\("nascosta"\); else soloRamLibera\(\); \}\);/.test(src), "in secondo piano scrive, al ritorno libera");
   ok(/addEventListener\("pagehide", function\(\)\{ soloRamPunto\("uscita"\); recuperoConflittoSalva\("uscita"\); \}\);/.test(src), "pagehide");
   ok(/try\{ recuperoConflittoSalva\("chiede"\); \}catch\(_rc\)\{\}[^\n]*\n\s*try\{ if\(soloRamPunto\("chiede"\)\) setTimeout\(soloRamLibera, 1000\); \}/.test(src), "beforeunload: non pota, e se si resta libera");
   ok(/else if\(esito==="prendi" && window\.__soloRam===true\) persistLocalState\(\);/.test(src), "quando l'altra scheda è al sicuro il lavoro in RAM va subito in locale");
@@ -50891,12 +50891,48 @@ t("Seconda rilettura #494: niente doppioni, progetto sparito, due avvisi, fili d
   rossa('if(rev!=="sparito"){ apri(); return; }', "apri(); return;", provaAltroProgetto);
   rossa("if(Cr.currentId()!==punto.cloudId){ recuperoRiprendi(j); return; }", "", provaAltroProgetto);
   rossa('++recuperoAvvisi>1 ? uiT("recupero.daParteTanti") : ', "", provaAltroProgetto);
-  rossa('if(v.ram===true && window.__schedeVive && window.__schedeVive.indexOf("sp-scheda-"+v.scheda)>=0) return;', "", provaSchedaViva);
+  rossa('(v.ram===true||v.vivo===true) && Array.isArray(window.__schedeVive)', 'false && Array.isArray(window.__schedeVive)', provaSchedaViva);
   const senza = (da, a) => { ok(appjs.split(da).length === 2, "c'è una volta: " + da); throws(() => provaFili(appjs.replace(da, a)), undefined); };
-  senza('if(document.hidden) soloRamPunto("nascosta"); else soloRamLibera();', "");
+  senza('if(document.hidden) ramPunto("nascosta"); else soloRamLibera();', "");
   senza('soloRamPunto("uscita"); recuperoConflittoSalva("uscita");', "");
   senza('if(soloRamPunto("chiede")) setTimeout(soloRamLibera, 1000);', "");
   senza('else if(esito==="prendi" && window.__soloRam===true) persistLocalState();', "");
+});
+/* Conflitto sullo STESSO progetto (25/12): il punto non aspetta beforeunload. */
+const provaConflittoVivo = (App) => conSchede(App, null, (c, store) => {
+  App.__localConflict = true;
+  App.state.titolo = "Lavoro dopo il conflitto";
+  eq(App.ramPunto("nascosta"), false, "conflitto senza modifiche dopo: in secondo piano non si aggiunge niente");
+  eq(App.persistLocalState(), false, "in conflitto lo spazio locale resta sospeso");
+  const t = c.timer.find((x) => x.ms === 3000); ok(!!t, "la modifica arma il punto periodico");
+  t.f();
+  const uno = () => App.loadVersions().filter((v) => v.vivo === true);
+  eq(uno().map((v) => [v.uscita, v.scheda === App.recuperoScheda]), [[true, true]], "punto scritto, marcato e della scheda");
+  App.state.titolo = "Lavoro dopo il conflitto, ancora"; App.persistLocalState(); App.ramPunto("nascosta");
+  eq([uno().length, uno()[0].data.includes("ancora")], [1, true], "in secondo piano: aggiornato, sempre uno solo");
+  App.__localConflict = false; App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Altro", items: [], inputs: [], outputs: [] });
+  App.recuperoScheda = "altra-pagina"; App.__schedeVive = [];
+  eq(App.recuperoDaOffrire() >= 0, true, "scheda chiusa: il punto si può proporre");
+  App.__schedeVive = ["sp-scheda-" + App.loadVersions().find((v) => v.vivo).scheda];
+  eq(App.recuperoDaOffrire(), -1, "scheda ancora aperta: non si propone altrove");
+  /* periodico senza margine: rinuncia e lascia l'elenco com'era */
+  App.__localConflict = true; elenco(App, []); store.set(App.LS_KEY, "s".repeat(4000));
+  c.tetto = [...store].reduce((n, [a, b]) => n + a.length + b.length, 0) + 2500;
+  eq([App.ramPunto("periodico"), App.loadVersions().length], [false, 0], "conflitto mai toccato: niente");
+  App.persistLocalState();
+  eq([App.ramPunto(), App.loadVersions().length], [false, 0], "periodico senza margine: rinuncia");
+  eq([App.ramPunto("nascosta"), App.loadVersions().length], [false, 0], "secondo piano senza margine: rinuncia (l'altra scheda deve poter salvare)");
+  eq([App.recuperoConflittoSalva("chiede"), App.loadVersions().length], [true, 1], "beforeunload: scrive");
+  App.soloRamLibera(); eq(App.loadVersions().length, 0, "«Resta»: il punto del conflitto che toglie margine si leva");
+});
+t("Conflitto sullo stesso progetto: il punto si scrive dopo la modifica e in secondo piano, non solo su beforeunload; mutazioni rosse", () => {
+  provaConflittoVivo(A);
+  rossa("if(window.__localConflict){ conflittoSegna(); return false; }", "if(window.__localConflict) return false;", provaConflittoVivo);
+  rossa("if(window.__localConflict) return conflittoSporco ? recuperoConflittoSalva(occasione||\"periodico\") : false;", "if(window.__localConflict) return false;", provaConflittoVivo);
+  rossa("if(vs[0]) vs[0].vivo=true;", "", provaConflittoVivo);
+  rossa("if((occasione===\"periodico\"||occasione===\"nascosta\") && !soloRamMargine()){", "if(false){", provaConflittoVivo);
+  rossa("(v.ram===true||v.vivo===true) && Array.isArray", "v.ram===true && Array.isArray", provaConflittoVivo);
+  ok(/addEventListener\("visibilitychange", function\(\)\{ if\(document\.hidden\) ramPunto\("nascosta"\)/.test(appjs) && /addEventListener\("pagehide", function\(\)\{ soloRamPunto\("uscita"\); recuperoConflittoSalva\("uscita"\)/.test(appjs), "secondo piano e pagehide collegati");
 });
 t("Rilettura #494: proposta, ✕ e Ripristina agiscono sul punto scelto anche se l'elenco cambia (SR-06); mutazioni rosse", () => {
   provaIdentita(A);
@@ -50918,7 +50954,7 @@ t("Rilettura #494: il punto periodico lascia il margine, non sfratta i punti a m
   rossa("if(_rev) row.rev=_rev;", "", provaMargine);
   rossa('if(occasione!=="uscita" && occasione!=="chiede" && !soloRamMargine()){', "if(false){", provaMargine);
   rossa("if(r.length===vs.length || soloRamMargine()) return;", "return;", provaMargine);
-  rossa("v.ram===true && v.offerto!==true); }).length-30;", "false); }).length-30;", provaMargine);
+  rossa("(v.ram===true||v.vivo===true) && v.offerto!==true); }).length-30;", "false); }).length-30;", provaMargine);
   rossa('senzaPotare:occasione!=="uscita", togli', "senzaPotare:false, togli", provaMargine);
 });
 
