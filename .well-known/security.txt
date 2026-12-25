@@ -1,0 +1,5 @@
+Contact: mailto:info@stageplot.it
+Expires: 2027-12-25T00:00:00.000Z
+Preferred-Languages: it, en
+Canonical: https://stageplot.it/.well-known/security.txt
+Policy: https://stageplot.it/en/guide/connector/

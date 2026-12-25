@@ -47,6 +47,8 @@ jobs:
         run: node --test test/programma-di-sala.test.mjs test/programma-grafica.test.mjs
       - name: Test delle pagine pubbliche del connettore (guida IT/EN, privacy e termini)
         run: node --test test/connettore-guida.test.mjs
+      - name: security.txt (RFC 9116, canale per le vulnerabilità)
+        run: node --test test/security-txt.test.mjs
       - name: Test della pagina del workshop
         run: node --test test/workshop.test.mjs
       - name: Test del modulo del rider tecnico completo
@@ -102,7 +104,7 @@ jobs:
           mkdir -p _site
           rsync -a --exclude='.DS_Store' --exclude='README.md' --exclude='orchestre/test/' --exclude='orchestre/demo/' --exclude='professionisti/dati/' \
             --exclude='i18n/it.json' --exclude='i18n/lingue.json' --exclude='i18n/cricchetto.json' \
-            .nojekyll 404.html CNAME LICENSE \
+            .nojekyll .well-known 404.html CNAME LICENSE \
             index.html app app.js icons.js icons-piedi.js icons-pro.js sw.js manifest.webmanifest \
             robots.txt sitemap.xml llms.txt 4d1fdc8b5b357ff5353a9e928c187bff.txt \
             favicon.ico favicon.svg favicon-48.png favicon-96.png \
