@@ -24,6 +24,7 @@ export const NON_TOCCATE = {
   "retention-purge": "worker: segreto dedicato, nessun JWT utente",
   "stripe-webhook": "webhook di Stripe: firma Stripe, nessun JWT utente",
   "track-landing": "pagina pubblica senza login: nessun token da mostrare",
+  "accesso-revisore": "accesso dell'account d'esempio (P8): chi la chiama non è ancora entrato, nessun JWT utente",
 };
 
 /* Dove un JWT utente viene letto/usato: nel file della funzione o nel gestore condiviso che essa importa */
@@ -75,11 +76,11 @@ test("la funzione mcp NON usa il guard (altrimenti il connettore non funziona)",
   for (const f of sorgenti("mcp")) assert.equal(GUARD.test(f.s) || /rifiuta-token-oauth/.test(f.s), false, `${f.p} importa il guard`);
 });
 
-test("il censimento coincide con le funzioni protette dell'O1b (11) e le non toccate (8)", () => {
+test("il censimento coincide con le funzioni protette dell'O1b (11) e le non toccate (9)", () => {
   const protette = nomi.filter((n) => !(n in NON_TOCCATE));
   assert.deepEqual(protette.sort(), ["bgl-account", "bgl-avvisa", "bgl-prenota", "create-consultation", "get-shared-project", "my-feedback-replies",
     "orc-invite-notify", "orc-quote-notify", "orc-request-notify", "save-shared-project", "submit-feedback"]);
-  assert.equal(Object.keys(NON_TOCCATE).length, 8);
+  assert.equal(Object.keys(NON_TOCCATE).length, 9);
 });
 
 /* C1 (rilettura PR #355): chiamare il guard non basta. Nelle funzioni che hanno solo questo controllo la forma deve essere COMPLETA:

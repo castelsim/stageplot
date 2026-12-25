@@ -73,3 +73,8 @@ verify_jwt = false
 # la service role: riconosce la chiave il database (`mcp_crea_progetto`), quindi qui non c'è nessun JWT da verificare.
 [functions.mcp]
 verify_jwt = false
+
+# Accesso con email e password del solo account d'esempio, per chi rivede il connettore (P8, 25/12/2026): chi la chiama non è ancora
+# entrato. Spenta finché mancano i segreti REVISORE_USER_ID e REVISORE_PASSWORD.
+[functions.accesso-revisore]
+verify_jwt = false

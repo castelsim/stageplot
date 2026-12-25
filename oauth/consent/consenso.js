@@ -12,6 +12,10 @@
   var SB_URL = "https://vsodplqkuvnsdiikvmjb.supabase.co";
   var SB_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZzb2RwbHFrdXZuc2RpaWt2bWpiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI2MTkyNjksImV4cCI6MjA5ODE5NTI2OX0.rZmZSvOnrNY3cC2JQ8XnbMTKIfjP5WmtbCtQ6l8zPrc";
   var PERCORSO = "/oauth/consent/";
+  /* P8 (25/12/2026): email e password del solo account d'ESEMPIO, per chi rivede il connettore. SPENTO di serie: nessun modulo, nessuna
+     chiamata. Acceso, il modulo compare solo se anche il server è acceso (segreti REVISORE_*, funzione `accesso-revisore`): togliere il
+     segreto basta a spegnere. Solo in questa pagina, mai nell'editor. Il controllo vero è tutto nella funzione. */
+  var ACCESSO_REVISORE = false;
 
   /* L'id finisce in un percorso dell'API (/oauth/authorizations/<id>): solo caratteri innocui, mai «/», «.», «?». */
   function leggiId(search) {
@@ -68,7 +72,9 @@
       eRete: "Il server non risponde. Controlla la connessione e riprova.",
       eLib: "Il browser non ha caricato la libreria di accesso. Ricarica la pagina.",
       eInvio: "Non è andata: riprova fra poco.",
-      riprova: "Riprova"
+      riprova: "Riprova",
+      revApri: "Accesso per i revisori", revEmail: "Email", revPassword: "Password", revEntra: "Entra",
+      revNo: "Email o password non corrette.", revTroppe: "Troppi tentativi: riprova fra un'ora."
     },
     en: {
       caricamento: "One moment…",
@@ -93,14 +99,32 @@
       eRete: "The server is not responding. Check your connection and try again.",
       eLib: "The browser did not load the sign-in library. Reload the page.",
       eInvio: "That did not work: try again in a moment.",
-      riprova: "Try again"
+      riprova: "Try again",
+      revApri: "Reviewer sign-in", revEmail: "Email", revPassword: "Password", revEntra: "Sign in",
+      revNo: "Wrong email or password.", revTroppe: "Too many attempts: try again in an hour."
     }
   };
   function testi(lingua) { return TESTI[String(lingua || "").slice(0, 2).toLowerCase() === "en" ? "en" : "it"]; }
   function riempi(s, d) { return String(s).replace(/\{(\w+)\}/g, function (_, k) { return d && d[k] != null ? d[k] : ""; }); }
 
-  /* Il flusso, senza pagina. env = { id, sb, accedi(back)→Promise<boolean>, riserva(back) }.
-     ui  = { caricamento(), login({accedi(), riserva()}), errore(codice, riprova?), consenso(info, {consenti(), nega()}), vai(url) }. */
+  /* L'accesso del revisore visto da qui: `stato()` → il server lo tiene acceso?; `entra(email, password)` → { token_hash } oppure { errore }. */
+  function revisoreDa(fetchFn, url) {
+    return {
+      stato: function () { return fetchFn(url).then(function (r) { return r.json(); }).then(function (d) { return !!(d && d.attivo === true); }); },
+      entra: function (email, password) {
+        return fetchFn(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: email, password: password }) })
+          .then(function (r) {
+            return r.json().then(function (d) {
+              if (r.ok && d && d.token_hash) return { token_hash: d.token_hash };
+              return { errore: r.status === 429 ? "revTroppe" : r.status === 401 ? "revNo" : "eInvio" };
+            });
+          });
+      }
+    };
+  }
+
+  /* Il flusso, senza pagina. env = { id, sb, accedi(back)→Promise<boolean>, riserva(back), revisore? }.
+     ui  = { caricamento(), login({accedi(), riserva()}), revisore?(entra), errore(codice, riprova?), consenso(info, {consenti(), nega()}), vai(url) }. */
   function flusso(env, ui) {
     var id = env.id, sb = env.sb, occupato = false;
     if (!id) { ui.errore("eManca"); return Promise.resolve(); }
@@ -134,13 +158,25 @@
         accedi: function () { return Promise.resolve(env.accedi(back)).then(function (ok) { if (!ok) env.riserva(back); return ok; }); },
         riserva: function () { env.riserva(back); }
       }, avviso);
+      if (env.revisore && ui.revisore) env.revisore.stato().then(function (acceso) { if (acceso) ui.revisore(entraRevisore); }).then(null, function () { /* resta l'accesso con Google */ });
+    }
+    /* → null se è entrato (e si passa al consenso), altrimenti il codice del messaggio da mostrare */
+    function entraRevisore(email, password) {
+      return env.revisore.entra(email, password).then(function (r) {
+        if (!r.token_hash) return r.errore;
+        return sb.auth.verifyOtp({ token_hash: r.token_hash, type: "magiclink" }).then(function (v) {
+          if (!v || v.error || !v.data || !v.data.session) return "eInvio";
+          prosegui();
+          return null;
+        });
+      }).then(null, function () { return "eRete"; });
     }
     /* chiude la sessione di questo browser e basta (scope local: gli altri dispositivi restano dentro) */
     function esciLocale() {
       return Promise.resolve().then(function () { return sb.auth.signOut ? sb.auth.signOut({ scope: "local" }) : null; }).then(null, function () { /* si prosegue lo stesso */ });
     }
 
-    return scambio.then(function () { return sb.auth.getSession(); }).then(function (r) {
+    function prosegui() { return sb.auth.getSession().then(function (r) {
       var sessione = r && r.data && r.data.session;
       if (!sessione) { login(); return; }
       return sb.auth.oauth.getAuthorizationDetails(id).then(function (r2) {
@@ -165,10 +201,12 @@
           }
         );
       }, function () { ui.errore("eRete"); });
-    }, function () { ui.errore("eRete"); });
+    }, function () { ui.errore("eRete"); }); }
+
+    return scambio.then(prosegui);
   }
 
-  var api = { PERCORSO: PERCORSO, leggiId: leggiId, leggiCode: leggiCode, redirectSicuro: redirectSicuro, testi: testi, flusso: flusso };
+  var api = { PERCORSO: PERCORSO, leggiId: leggiId, leggiCode: leggiCode, redirectSicuro: redirectSicuro, testi: testi, flusso: flusso, revisoreDa: revisoreDa, ACCESSO_REVISORE: ACCESSO_REVISORE };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   root.spConsenso = api;
 
@@ -179,7 +217,7 @@
   var T = testi(root.navigator && root.navigator.language);
   doc.documentElement.lang = T === TESTI.en ? "en" : "it";
   function nodo(tag, cls, testo) { var n = doc.createElement(tag); if (cls) n.className = cls; if (testo != null) n.textContent = testo; return n; }
-  function pulisci() { while (app.firstChild) app.removeChild(app.firstChild); app.className = "o-wrap narrow"; }
+  function pulisci() { while (app.firstChild) app.removeChild(app.firstChild); app.className = "o-wrap narrow"; app.removeAttribute("data-login"); }
   function bottone(testo, cls, fn) { var b = nodo("button", "btn " + cls, testo); b.type = "button"; b.addEventListener("click", fn); return b; }
   function elenco(titolo, righe, cls) {
     var box = nodo("div", cls);
@@ -206,6 +244,34 @@
       var g = bottone(T.loginGoogle, "primary block", function () { g.disabled = true; g.textContent = T.loginPartenza; a.accedi().then(null, function () { g.disabled = false; g.textContent = T.loginGoogle; }); });
       app.appendChild(g);
       app.appendChild(bottone(T.loginRiserva, "ghost block", a.riserva));
+      app.setAttribute("data-login", "");
+    },
+    /* P8: un collegamento piccolo in fondo alla schermata di accesso; il modulo si apre solo se lo si tocca */
+    revisore: function (entra) {
+      if (!app.hasAttribute("data-login") || app.querySelector(".rev")) return;
+      var box = nodo("div", "rev");
+      box.appendChild(bottone(T.revApri, "ghost block esci", function () { box.replaceChild(modulo(), box.firstChild); box.querySelector("input").focus(); }));
+      app.appendChild(box);
+      function campo(id, testo, tipo, auto) {
+        var c = nodo("div", "field"), l = nodo("label", "", testo), i = nodo("input");
+        l.htmlFor = i.id = id; i.type = tipo; i.autocomplete = auto; i.required = true; i.maxLength = 200;
+        c.appendChild(l); c.appendChild(i); return c;
+      }
+      function modulo() {
+        var f = nodo("form"), e = campo("rev-email", T.revEmail, "email", "username"), p = campo("rev-password", T.revPassword, "password", "current-password");
+        var b = nodo("button", "btn block", T.revEntra), av = nodo("p", "err"); b.type = "submit"; av.hidden = true; av.setAttribute("role", "alert");
+        [e, p, av, b].forEach(function (n) { f.appendChild(n); });
+        f.addEventListener("submit", function (ev) {
+          ev.preventDefault();
+          if (b.disabled) return;
+          b.disabled = true; b.textContent = T.invio; av.hidden = true;
+          entra(e.lastChild.value, p.lastChild.value).then(function (errore) {
+            if (!errore) return;
+            b.disabled = false; b.textContent = T.revEntra; av.textContent = T[errore] || T.eInvio; av.hidden = false;
+          });
+        });
+        return f;
+      }
     },
     consenso: function (info, az) {
       pulisci(); app.classList.add("cons");
@@ -231,6 +297,7 @@
   var sb = lib && lib.createClient ? lib.createClient(SB_URL, SB_ANON, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: "pkce" } }) : null;
   flusso({
     id: leggiId(root.location.search), sb: sb, code: leggiCode(root.location.search),
+    revisore: ACCESSO_REVISORE ? revisoreDa(function (u, o) { return root.fetch(u, o); }, SB_URL + "/functions/v1/accesso-revisore") : null,
     pulisci: function (back) { if (root.history && root.history.replaceState) root.history.replaceState(null, "", back); },
     accedi: function (back) { return G ? G.accedi(back) : Promise.resolve(false); },
     riserva: function (back) { if (sb) sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: root.location.origin + back } }); }
