@@ -48080,15 +48080,27 @@ function cartHForHeader(header, titleW){
    R resta il palco col suo margine: non si sacrifica mai. __printSoloPalco: il conto senza chi sta fuori.
    → {A, F, R, dentro, esclusi}: chi sta fuori ed entra nel riquadro, e chi ne resta fuori. */
 var __printSoloPalco=false;
+/* Il palco non entra sul foglio solo per il margine fisso sopra e sotto? Allora il margine diventa quello che le scritte chiedono
+   davvero (printNeeds). Solo in quel caso, e solo se nessun elemento sporge oltre: ogni altro PDF resta identico. */
+function riquadroSuMisura(F0, A, k, foglio){
+  if(F0.h<=foglio.h+1e-6 || F0.w>foglio.w+1e-6) return F0;
+  var nd=printNeeds({F:F0, R:{x:A.x, y:A.y, w:A.w, h:A.h}}, k);
+  var T={x:F0.x, y:A.y-nd.t, w:F0.w, h:A.h+nd.t+nd.b};
+  if(T.h>foglio.h+1e-6 || fuoriNelRiquadro(T, k, null).dentro.length) return F0;
+  return T;
+}
 function printScene(k, opz){
   var A=printArea(), DM=printDM(k), DMy=DM+zonaGapCm(), ue=zonaUrtoExtra(k), DMt=DMy+ue.f, DMb=DMy+ue.p;   /* sopra FONDO PALCO e sotto PUBBLICO la distanza scelta si aggiunge (e quanto serve a non coprire un nome); ai lati no */
   if(!A.custom){
     var F0={x:A.x-DM, y:A.y-DMt, w:A.w+2*DM, h:A.h+DMt+DMb};
-    if(__printSoloPalco) return {A:A, F:F0, R:F0, dentro:[], esclusi:[]};
+    var largo=F0, suMisura;
+    if(opz && opz.foglio) F0=riquadroSuMisura(F0, A, k, opz.foglio);
+    suMisura=F0!==largo;
+    if(__printSoloPalco) return {A:A, F:F0, R:F0, dentro:[], esclusi:[], suMisura:suMisura};
     opz=opz||{};
     var lim=opz.lim, entra = opz.tutti ? null : lim ? function(G){ return G.w<=lim.w+1e-6 && G.h<=lim.h+1e-6; } : entraSenzaScala(F0);
     var Q=fuoriNelRiquadro(F0, k, entra);
-    return {A:A, F:Q.F, R:F0, dentro:Q.dentro, esclusi:Q.esclusi};
+    return {A:A, F:Q.F, R:F0, dentro:Q.dentro, esclusi:Q.esclusi, suMisura:suMisura};
   }
   var W=state.stage.w||0, D=state.stage.d||0, e=1, x0=A.x, y0=A.y, x1=A.x+A.w, y1=A.y+A.h;
   var traX=x0<W && x1>0, traY=y0<D && y1>0;   /* l'area incrocia il palco in orizzontale / in verticale */
@@ -48122,13 +48134,13 @@ function scaleFits(N, paperKey, orient, cartH, soloPalco){
   /* «adatta al foglio» vuole tutto il riquadro, scritte del palco comprese; chi sta fuori dal palco tutto, o nessuno */
   var L=pdfLayout(paperKey, orient, cartH), F, sp=__printSoloPalco;
   if(soloPalco) __printSoloPalco=true;
-  try{ F=printScene(pdfTextK(N), {tutti:true}).F; } finally{ __printSoloPalco=sp; }
+  try{ F=printScene(pdfTextK(N), {tutti:true, foglio:{w:L.drawW*N/10, h:L.drawH*N/10}}).F; } finally{ __printSoloPalco=sp; }
   return F.w*10/N<=L.drawW+1e-6 && F.h*10/N<=L.drawH+1e-6;
 }
 /* Geometria del disegno sul foglio a scala 1:N (mm). Se il contenuto sfora l'area utile, NON lo rimpicciolisce:
    tiene la scala esatta (10/N mm per cm) e RITAGLIA la parte centrale che ci sta (cropVb). */
 function pdfStageBox(N, paperKey, orient, cartH){
-  var L=pdfLayout(paperKey, orient, cartH), S=printScene(pdfTextK(N), {lim:{w:L.drawW*N/10, h:L.drawH*N/10}}), A=S.A, F=S.F, R=S.R;
+  var L=pdfLayout(paperKey, orient, cartH), S=printScene(pdfTextK(N), {lim:{w:L.drawW*N/10, h:L.drawH*N/10}, foglio:{w:L.drawW*N/10, h:L.drawH*N/10}}), A=S.A, F=S.F, R=S.R;
   var mmPerCm=10/N;
   var fullMmW=F.w*mmPerCm, fullMmH=F.h*mmPerCm;
   var visMmW=Math.min(fullMmW, L.drawW), visMmH=Math.min(fullMmH, L.drawH);
@@ -48164,7 +48176,7 @@ function pdfStageBox(N, paperKey, orient, cartH){
       var m={x0:ix+(r.x0-vb.x)*mmPerCm, y0:iy+(r.y0-vb.y)*mmPerCm, x1:ix+(r.x1-vb.x)*mmPerCm, y1:iy+(r.y1-vb.y)*mmPerCm};
       zone.forEach(function(z){ if(m.x0<z.x1 && z.x0<m.x1 && m.y0<z.y1 && z.y0<m.y1) quoteLibere=false; }); });
   }
-  return {L:L, A:A, ix:ix, iy:iy, mmW:visMmW, mmH:visMmH, vb:vb, cropped:cropped, tutto:tutto, conFuori:S.dentro.length>0, quoteLibere:quoteLibere, rMm:rMm, mmPerCm:mmPerCm};
+  return {L:L, A:A, ix:ix, iy:iy, mmW:visMmW, mmH:visMmH, vb:vb, cropped:cropped, tutto:tutto, conFuori:S.dentro.length>0, suMisura:S.suMisura, quoteLibere:quoteLibere, rMm:rMm, mmPerCm:mmPerCm};
 }
 /* cartH: altezza REALE del cartiglio (cresce se il riferimento va a capo). Passarla è indispensabile:
    col default 22 "Automatica" sceglieva una scala che nel PDF non entrava più, e il disegno veniva
@@ -48413,7 +48425,7 @@ function pdfBestOrient(paperKey, scaleSel, header){
     var box=pdfStageBox(N, paperKey, o, ch);
     /* quando NESSUNO dei due versi ce la fa, vince chi lascia vedere più palco */
     var visto=box.mmW*box.mmH;
-    cand.push({o:o, N:N, cropped:!!box.cropped, tutto:box.tutto!==false, visto:visto});
+    cand.push({o:o, N:N, cropped:!!box.cropped, tutto:box.tutto!==false, stretto:!!box.suMisura, visto:visto});
   });
   /* «tiene anche chi sta fuori» vale solo se costa al massimo UNO scatto rispetto al verso migliore per il solo palco
      (revisione 14/10: un elemento a 10 m per lato mandava il foglio in verticale a 1:200 invece che a 1:50 orizzontale) */
@@ -48424,6 +48436,7 @@ function pdfBestOrient(paperKey, scaleSel, header){
     if(c.cropped!==best.cropped){ if(!c.cropped) best=c; return; }   /* chi entra intero batte chi ritaglia */
     if(c.tutto!==best.tutto){ if(c.tutto) best=c; return; }           /* … e chi tiene sul foglio anche gli elementi fuori dal palco (14/10) */
     if(c.N!==best.N){ if(c.N<best.N) best=c; return; }               /* scala più grande = N minore */
+    if(c.stretto!==best.stretto){ if(!c.stretto) best=c; return; }     /* a pari scala non si gira il foglio per il margine stretto (25/12) */
     if(best.cropped && c.visto>best.visto+0.5) best=c;               /* pari e tutti e due ritagliati: più palco visibile */
   });
   return best ? best.o : "landscape";
