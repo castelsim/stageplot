@@ -69,10 +69,6 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
   ripristina_scheda: oggetto({
     ok: z.boolean(), revisione: numOpz, ripristinate_a: numOpz, nessun_cambiamento: z.boolean().optional(), sezioni: lista({ sezione: testoOpz, versione: numOpz }).optional(),
   }),
-  cronologia_palco: oggetto({
-    avviso: z.string(), id: testoOpz, versione_palco: testoOpz, totale: numOpz,
-    punti: lista({ punto: numOpz, quando_roma: testoOpz, fonte: testoOpz, tipo: testoOpz, scene: numOpz, elementi_per_scena: z.array(z.number()), dati_utente: datiUtente.optional() }),
-  }),
   cerca_schede: oggetto({
     avviso: z.string(), trovati: z.number(),
     risultati: lista({ id: z.string(), link: testoOpz, data: testoOpz, sezione: testoOpz, dati_utente: datiUtente }),
@@ -110,3 +106,11 @@ export const SCHEMI_SPAZI: Record<string, z.ZodType> = {
   }),
   modifica_spazio: oggetto({ ok: z.boolean(), spazio: testoOpz, versione: numOpz, revisione: numOpz }),
 };
+
+/** N14 (E1b): con l'interruttore `palco_storico` acceso `leggi_progetto` può portare la chiave FACOLTATIVA `cronologia` (solo additivo: ogni altro campo resta com'è). Spento: lo schema di SCHEMI_USCITA, identico a main. */
+export const SCHEMA_LEGGI_PROGETTO_STORICO: z.ZodType = (SCHEMI_USCITA.leggi_progetto as z.ZodObject<z.ZodRawShape>).extend({
+  cronologia: z.looseObject({
+    totale: numOpz,
+    punti: lista({ punto: numOpz, quando_roma: testoOpz, fonte: testoOpz, tipo: testoOpz, scene: numOpz, elementi_per_scena: z.array(z.number()), dati_utente: datiUtente.optional() }),
+  }).optional(),
+});

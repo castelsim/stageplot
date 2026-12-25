@@ -21,7 +21,7 @@ import { createMcpHandler, McpServer } from "npm:@modelcontextprotocol/server@2.
 import { z } from "npm:zod@4.6.7";
 import { leggiCorpoLimitato } from "./corpo-limitato.ts";
 import { type EsitoCrea, type EsitoToken, FORMA_JWT, metadataRisorsa, PERCORSO_METADATA, SFIDA_401, SFIDA_401_CHIAVE, SFIDA_401_TOKEN } from "./mcp-oauth.ts";
-import { SCHEMI_SPAZI, SCHEMI_USCITA } from "./mcp-schemi.ts";
+import { SCHEMA_LEGGI_PROGETTO_STORICO, SCHEMI_SPAZI, SCHEMI_USCITA } from "./mcp-schemi.ts";
 import { campiDi, MAX_OPERAZIONI, medicinaSql, type OperazionePiatta, personaLetta, preparaOperazioni, type Spazio, SPAZI, voceBreve, voceLetta } from "./mcp-spazi.ts";
 import { romaGMA, romaParti } from "./roma.ts";
 import { altreSezioniNote, CHIAVI_SEZIONI, colonneTabelle, elencoTabelle, testoSezioni } from "./mcp-sezioni.ts";import { giornoOperativo, giornoSettimana, oraRoma, prossimaVoce, sommaGiorni, traGiorni } from "./mcp-eventi.ts";
@@ -364,7 +364,33 @@ export function serveInterruttore(testoCorpo: string): boolean {
     return m.method === "tools/call" && (m.params?.name === "leggi_scheda" || m.params?.name === "modifica_spazio");
   } catch { return false; }
 }
-export function azzeraCacheSpazi() { cacheSpazi = null; }
+export function azzeraCacheSpazi() { cacheSpazi = null; cacheStorico = null; }
+
+/** N14 (E1b): la cronologia del palco è un parametro di `leggi_progetto`, visibile solo con l'interruttore `palco_storico` (0127) acceso. Stessa tecnica della sonda degli spazi:
+ *  una lettura per richiesta con cache breve, la porta di lettura della cronologia con un progetto inesistente (spento → `cronologia_spenta`; acceso → `non_trovato`, senza creare niente).
+ *  Ogni altra risposta (errore, chiave rifiutata, database fermo, porta assente) = spento: `leggi_progetto` resta identico a prima. */
+let cacheStorico: { acceso: boolean; fino: number } | null = null;
+/** vero se il messaggio JSON-RPC è `initialize`, `tools/list` o una chiamata a `leggi_progetto` */
+export function serveStorico(testoCorpo: string): boolean {
+  try {
+    const m = JSON.parse(testoCorpo) as { method?: unknown; params?: { name?: unknown } };
+    if (m.method === "initialize" || m.method === "tools/list") return true;
+    return m.method === "tools/call" && m.params?.name === "leggi_progetto";
+  } catch { return false; }
+}
+export async function storicoAttivo(deps: Deps, accesso: Accesso): Promise<boolean> {
+  const adesso = (deps.adesso ?? (() => new Date()))().getTime();
+  if (cacheStorico && cacheStorico.fino > adesso) return cacheStorico.acceso;
+  const f = accesso.tipo === "chiave" ? deps.palco : deps.utente?.palco;
+  if (!f) return false;
+  try {
+    const args = { p_id: ID_NULLO, p_quante: 1 };
+    const r = accesso.tipo === "chiave" ? await deps.palco!(accesso.chiave, "cronologia", args) : await deps.utente!.palco!(accesso.token, "cronologia", args);
+    const acceso = r?.errore === "non_trovato" || r?.ok === true;
+    if (acceso || r?.errore === "cronologia_spenta") cacheStorico = { acceso, fino: adesso + DURATA_CACHE_SPAZI_MS };
+    return acceso;
+  } catch { return false; }
+}
 export async function spaziAttivi(deps: Deps, accesso: Accesso): Promise<boolean> {
   const adesso = (deps.adesso ?? (() => new Date()))().getTime();
   if (cacheSpazi && cacheSpazi.fino > adesso) return cacheSpazi.acceso;
@@ -379,7 +405,7 @@ export async function spaziAttivi(deps: Deps, accesso: Accesso): Promise<boolean
 }
 
 /** Il server MCP di UNA richiesta. `chiave` arriva dall'intestazione e resta qui dentro. */
-function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: boolean; troppe: boolean }, spazi = false) {
+function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: boolean; troppe: boolean }, spazi = false, storico = false) {
   /** crea, elenca e legge con la strada dell'accesso: RPC con la chiave (`mcp_*`) oppure RPC dell'utente (`mcp_utente_*`, account = `auth.uid()` del token) */
   const salva = (titolo: string, documento: unknown): Promise<EsitoRpc> =>
     accesso.tipo === "chiave" ? deps.creaProgetto(accesso.chiave, titolo, documento) : deps.utente!.creaProgetto(accesso.token, titolo, documento);
@@ -629,22 +655,52 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
   const cm = (v: unknown) => { const n = numero(v); return n === undefined ? undefined : Math.round(n); };
   const grado = (v: unknown) => { const n = numero(v); return n === undefined ? undefined : Math.round(n * 10) / 10; };
 
+  /** N14: i punti della cronologia del palco di un progetto (ex strumento `cronologia_palco`: stessa RPC, stessi campi, tetto 50) */
+  const cronologiaPalco = async (id: string, quante: number): Promise<{ storia: Record<string, unknown> } | { err: ReturnType<typeof errore> }> => {
+    const f = accesso.tipo === "chiave" ? deps.palco : deps.utente?.palco;
+    if (!f) return { err: errore("The stage plot history is not available right now: try again later.") };
+    let r: EsitoScheda;
+    try {
+      const args = { p_id: id, p_quante: quante };
+      r = accesso.tipo === "chiave" ? await deps.palco!(accesso.chiave, "cronologia", args) : await deps.utente!.palco!(accesso.token, "cronologia", args);
+    } catch (e) {
+      deps.log?.("mcp: errore database: " + (e instanceof Error ? e.name : "?"));
+      return { err: errore("The service is not responding right now: try again shortly.") };
+    }
+    if (r?.ok !== true || !Array.isArray(r.punti)) return { err: erroreRpc(r, segnali, "The stage plot history was not available.", accesso) };
+    const punti = (r.punti as Record<string, unknown>[]).slice(0, 50).map((x) => {
+      const ris = x.riassunto && typeof x.riassunto === "object" ? x.riassunto as Record<string, unknown> : {};
+      const ops = (Array.isArray(ris.operazioni) ? ris.operazioni : []).slice(0, 12).map((o) => pulito(o, 100)).filter(Boolean);
+      const riassunto = compatta({ scena: pulito(ris.scena, 40) || undefined, operazioni: ops.length ? ops : undefined });
+      return compatta({
+        punto: numero(x.punto), quando_roma: pulito(x.quando_roma, 20), fonte: pulito(x.fonte, 10), tipo: pulito(x.tipo, 12), scene: numero(x.scene),
+        elementi_per_scena: (Array.isArray(x.elementi_per_scena) ? x.elementi_per_scena : []).slice(0, 30).map((n) => numero(n) ?? 0),
+        dati_utente: Object.keys(riassunto).length ? { riassunto } : undefined,
+      });
+    });
+    return { storia: compatta({ totale: numero(r.totale), punti }) };
+  };
+
   server.registerTool("leggi_progetto", {
     title: "Read a project",
-    outputSchema: SCHEMI_USCITA.leggi_progetto,
+    outputSchema: storico ? SCHEMA_LEGGI_PROGETTO_STORICO : SCHEMI_USCITA.leggi_progetto,
     description: `Reads a project ${dellAccount}: stage (\`palco\`), the scenes and the elements of ONE scene (\`tipo\` = type, \`dati_utente.etichetta\` = label, position x/y, rotation rot and sizes w/d in cm, rounded to the cm; ids "i1"…"iN" are the same ids used by controlla_disposizione; \`doppia: true\` = a double stand, two players at one music stand; \`persone: 2\` marks an element that holds two people (a double stand); no \`persone\` = one person, or none), ` +
       "plus `aggiornato_il_roma` (last change, Rome time) and `scena_attiva` (the scene that was open in the editor at the last save: `indice` = its position counted from 0, `dati_utente.nome` = its name; if unknown, the first scene with a `nota`). " +
       "By default only the ACTIVE scene comes in full (`scene`); the others are listed in `altre_scene` (`indice`, `id`, `dati_utente.nome` / `alternativa`, `elementi_totali`): pass `scena` (number counted from 0, or the scene id) to read another one in full, or `tutte: true` for every scene (large). " +
       "A scene may carry `dati_utente.alternativa` (the user's name for that alternative), `versione` (its version number), `stato` (bozza = draft, chiusa = closed: the editor does not change it), `esportata` (a PDF was exported) and `versione_scena`; the project carries `versione_palco`. Never contacts, notes, floor plan, channels or sharing links. At most 20 scenes and " +
-      "300 elements per scene (`elementi_totali` says how many there are). Read-only. " + AVVISO_DATI,
+      "300 elements per scene (`elementi_totali` says how many there are). Read-only. " + (storico ? "With `cronologia: true` it also lists the earlier versions of the stage plot (answer key `cronologia`). " : "") + AVVISO_DATI,
     inputSchema: z.object({
       id: z.string().describe("project id, from elenco_progetti (uuid format)"),
       scena: z.union([z.number().int().min(0).max(19), z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)]).optional()
         .describe("the scene to read in full: number counted from 0, or the scene id; default: the active scene"),
       tutte: z.boolean().optional().describe("true = every scene in full (a large answer: use it only if you need all of them)"),
+      ...(storico ? {
+        cronologia: z.boolean().optional().describe("true = also list the earlier versions of the stage plot, newest first (never the stage plot itself)"),
+        quante: z.number().int().min(1).max(50).optional().describe("with `cronologia`: how many versions (default 20, max 50)"),
+      } : {}),
     }),
     annotations: { title: "Read a project", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, async ({ id, scena, tutte }) => {
+  }, async ({ id, scena, tutte, cronologia, quante }: { id: string; scena?: number | string; tutte?: boolean; cronologia?: unknown; quante?: unknown }) => {
     if (!UUID.test(id)) return errore("Invalid id: use an id from elenco_progetti (uuid format).");
     let r: EsitoLeggi;
     try {
@@ -721,10 +777,17 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       dati_utente: compatta({ nome: pulito(r.scene![ind]?.nome, 80) }),
       nota: ia >= 0 ? undefined : "active scene unknown: first scene",
     });
+    // N14: la cronologia del palco (stessa porta di E1/0127, stessi campi di prima) come chiave FACOLTATIVA; con l'interruttore spento il parametro non esiste e `cronologia` è sempre assente
+    let storia: Record<string, unknown> | undefined;
+    if (storico && cronologia === true) {
+      const g = await cronologiaPalco(r.id.toLowerCase(), typeof quante === "number" ? quante : 20);
+      if ("err" in g) return g.err;
+      storia = g.storia;
+    }
     return testo(compatta({
       avviso: AVVISO_DATI, id: r.id, link: linkProgetto(r.id), aggiornato_il_roma: romaGMA(r.aggiornato_il),
       bloccato: booleano(r.bloccato), versione_palco: typeof r.versione_palco === "string" && /^[0-9]{10,20}$/.test(r.versione_palco) ? r.versione_palco : undefined,
-      scena_attiva: scenaAttiva, scene_totali: grezze.length, scene, altre_scene: altre.length ? altre : undefined, dati_utente: { titolo: pulito(r.titolo, LIMITI.titolo) },
+      scena_attiva: scenaAttiva, scene_totali: grezze.length, scene, altre_scene: altre.length ? altre : undefined, dati_utente: { titolo: pulito(r.titolo, LIMITI.titolo) }, cronologia: storia,
     }));
   });
 
@@ -954,44 +1017,6 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       sezioni: (Array.isArray(x.sezioni) ? x.sezioni as Record<string, unknown>[] : []).slice(0, 9).map((z) => compatta({ sezione: pulito(z.sezione, 20), versione: numero(z.versione), caratteri: numero(z.caratteri) })),
     }));
     return testo({ revisione_attuale: numero(r.revisione_attuale), revisioni });
-  });
-
-  // ── E1 (0127): la cronologia del palco sul server ───────────────────────────────────────────────────────────────
-  server.registerTool("cronologia_palco", {
-    title: "Stage plot history",
-    outputSchema: SCHEMI_USCITA.cronologia_palco,
-    description: `Lists the earlier versions of the stage plot of a project ${dellAccount} (all scenes), newest first; the server keeps them 30 days (always the last three). ` +
-      "Per point: `punto`, `quando_roma`, `fonte` (app = editor; mcp or chiave = an agent), `tipo`, `scene`, `elementi_per_scena` and, for agent changes, `dati_utente.riassunto`. " +
-      "Never returns the stage plot itself. `quante`: default 20, max 50. Read-only. " + AVVISO_DATI,
-    inputSchema: z.object({ id: z.string().describe("project id, from elenco_progetti (uuid format)"), quante: z.number().int().min(1).max(50).optional() }),
-    annotations: { title: "Stage plot history", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, async ({ id, quante }) => {
-    if (!UUID.test(id)) return errore("Invalid id: use an id from elenco_progetti (uuid format).");
-    const f = accesso.tipo === "chiave" ? deps.palco : deps.utente?.palco;
-    if (!f) return errore("The stage plot history is not available right now: try again later.");
-    let r: EsitoScheda;
-    try {
-      const args = { p_id: id.toLowerCase(), p_quante: quante ?? 20 };
-      r = accesso.tipo === "chiave" ? await deps.palco!(accesso.chiave, "cronologia", args) : await deps.utente!.palco!(accesso.token, "cronologia", args);
-    } catch (e) {
-      deps.log?.("mcp: errore database: " + (e instanceof Error ? e.name : "?"));
-      return errore("The service is not responding right now: try again shortly.");
-    }
-    if (r?.ok !== true || !Array.isArray(r.punti)) return erroreRpc(r, segnali, "The stage plot history was not available.", accesso);
-    const punti = (r.punti as Record<string, unknown>[]).slice(0, 50).map((x) => {
-      const ris = x.riassunto && typeof x.riassunto === "object" ? x.riassunto as Record<string, unknown> : {};
-      const ops = (Array.isArray(ris.operazioni) ? ris.operazioni : []).slice(0, 12).map((o) => pulito(o, 100)).filter(Boolean);
-      const riassunto = compatta({ scena: pulito(ris.scena, 40) || undefined, operazioni: ops.length ? ops : undefined });
-      return compatta({
-        punto: numero(x.punto), quando_roma: pulito(x.quando_roma, 20), fonte: pulito(x.fonte, 10), tipo: pulito(x.tipo, 12), scene: numero(x.scene),
-        elementi_per_scena: (Array.isArray(x.elementi_per_scena) ? x.elementi_per_scena : []).slice(0, 30).map((n) => numero(n) ?? 0),
-        dati_utente: Object.keys(riassunto).length ? { riassunto } : undefined,
-      });
-    });
-    return testo(compatta({
-      avviso: AVVISO_DATI, id: pulito(r.id, 40), versione_palco: typeof r.versione_palco === "string" && /^[0-9]{10,20}$/.test(r.versione_palco) ? r.versione_palco : undefined,
-      totale: numero(r.totale), punti,
-    }));
   });
 
   server.registerTool("ripristina_scheda", {
@@ -1381,7 +1406,8 @@ export async function gestisciMcp(req: Request, deps: Deps): Promise<Response> {
   intestazioni.delete("authorization");   // la credenziale non passa all'SDK
   // l'interruttore serve solo a chi elenca gli strumenti o usa i due che toccano gli spazi: le altre chiamate non lo leggono (nessuna RPC in più)
   const spazi = serveInterruttore(corpo.testo) ? await spaziAttivi(deps, accesso) : false;
-  const handler = createMcpHandler(() => costruisciServer(deps, accesso, segnali, spazi));
+  const storico = serveStorico(corpo.testo) ? await storicoAttivo(deps, accesso) : false;
+  const handler = createMcpHandler(() => costruisciServer(deps, accesso, segnali, spazi, storico));
   let res: Response;
   try {
     res = await handler.fetch(new Request(req.url, { method: "POST", headers: intestazioni, body: corpo.testo }));

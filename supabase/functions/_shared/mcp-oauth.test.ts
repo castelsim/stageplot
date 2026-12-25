@@ -204,7 +204,7 @@ Deno.test("token valido: tools/list mostra i 7 strumenti (O3: anche elenco e let
   const r = await gestisciMcp(post(lista, await token()), deps);
   assertEquals(r.status, 200);
   const nomi = (await leggi(r)).result.tools.map((t: { name: string }) => t.name).sort();
-  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "componi_formazione", "controlla_disposizione", "crea_progetto", "cronologia_palco", "cronologia_scheda", "elenco_progetti", "esporta_scheda", "esporta_stageplot", "leggi_progetto", "leggi_scheda", "link_vivo", "prossimi_eventi", "ripristina_scheda", "tipi_elemento"]);
+  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "componi_formazione", "controlla_disposizione", "crea_progetto", "cronologia_scheda", "elenco_progetti", "esporta_scheda", "esporta_stageplot", "leggi_progetto", "leggi_scheda", "link_vivo", "prossimi_eventi", "ripristina_scheda", "tipi_elemento"]);
   assertEquals(chiamate.chiave, 0);
 });
 Deno.test("crea_progetto con token utente: passa il TOKEN alla RPC (l'account lo decide il database); il corpo non può indicare un altro account", async () => {
@@ -361,7 +361,7 @@ Deno.test("la chiave spk_ resta com'era: 7 strumenti, nessuna verifica del token
   const r = await gestisciMcp(post(lista, chiave), deps);
   assertEquals(r.status, 200);
   const nomi = (await leggi(r)).result.tools.map((t: { name: string }) => t.name).sort();
-  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "componi_formazione", "controlla_disposizione", "crea_progetto", "cronologia_palco", "cronologia_scheda", "elenco_progetti", "esporta_scheda", "esporta_stageplot", "leggi_progetto", "leggi_scheda", "link_vivo", "prossimi_eventi", "ripristina_scheda", "tipi_elemento"]);
+  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "componi_formazione", "controlla_disposizione", "crea_progetto", "cronologia_scheda", "elenco_progetti", "esporta_scheda", "esporta_stageplot", "leggi_progetto", "leggi_scheda", "link_vivo", "prossimi_eventi", "ripristina_scheda", "tipi_elemento"]);
   assertEquals([chiamate.sessione, chiamate.abilitato], [0, 0]);
 });
 
