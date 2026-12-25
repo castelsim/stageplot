@@ -56747,5 +56747,26 @@ t("zona sotto una pedana: la copia del contorno segue la zona mentre la si trasc
   ok(/function miczoneSopraSync\(it\)\{[\s\S]{0,200}it\.type!=="miczone" && !isRiser\(it\)[\s\S]{0,200}layerShown\("miczone"\)/.test(appjs), "solo per zone e pedane, solo col livello acceso");
 });
 
+t("R7 · ascolto a più musicisti: solo a chi non ce l'ha, col nome suo, un solo Annulla, nessuna lista tecnica accesa", () => {
+  reset(); A.applyStageSize(10, 8, false);
+  const [a, b, c] = ["Anna", "Bruno", "Carla"].map((n, i) => { const it = A.addItem("cantante", { x: 200 + i * 250, y: 400 }); it.label = n; return it; });
+  A.setAscolto(a, "wedge"); A.save(); A.resetHistory();
+  const prima = JSON.stringify([A.state.cab, A.state.mond, A.state.elec]);
+  A.scegliTutto();
+  eq(A.ascoltoAiMancanti("iem"), 2, "due senza ascolto");
+  const di = (m) => { const x = A.state.items.find((i) => i.id === m.ascoltoId); return x && [x.type, x.label]; };
+  eq([a.ascolto, di(a)], ["wedge", ["wedge", "Anna"]], "chi l'aveva non si tocca");
+  eq([di(b), di(c)], [["iem", "Bruno"], ["iem", "Carla"]]);
+  eq(JSON.stringify([A.state.cab, A.state.mond, A.state.elec]), prima, "funzioni avanzate come prima (M-113, M-118)");
+  eq(A.ascoltoAiMancanti("iem"), 0, "la seconda volta non aggiunge niente");
+  A.undo();
+  eq([A.state.items.filter((i) => i.type === "iem").length, A.state.items.filter((i) => i.type === "wedge").length], [0, 1], "un Annulla solo");
+});
+t("R7 · ⌘A e Ctrl+A scelgono tutto fuori dai campi di testo; «a» da sola resta «Adatta»", () => {
+  const campo = appjs.indexOf("if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){\n    if(e.key===\"Escape\")"), tutti = appjs.indexOf("scegliTutto(); return; }");
+  ok(campo > 0 && tutti > campo, "dopo l'uscita per i campi di testo");
+  ok(/\(e\.metaKey\|\|e\.ctrlKey\) && !e\.shiftKey && !e\.altKey && \(e\.key===\"a\"/.test(appjs), "solo col tasto Comando o Ctrl");
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
