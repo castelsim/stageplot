@@ -561,7 +561,7 @@ function proPorteDraw(it, L, use){
   var P=L.porte; if(!P) return "";
   var bw=L.vb[2], bd=L.vb[3], kk=PRO_MISURE_DI_SCHEDA ? 1 : Math.min((it.w||bw)/bw, (it.d||bd)/bd), r=(P.r||1.1)*kk;
   var r2=function(v){ return Math.round(v*100)/100; }, s="";
-  [["in","i","#14b8a6"],["out","o","#22d3ee"]].forEach(function(q){
+  [["in","i",DEPT_AUDIO_CHIARO],["out","o","#22d3ee"]].forEach(function(q){
     var pos=P[q[0]]||[];
     Object.keys(use[q[1]]||{}).forEach(function(ch){ var p=pos[(+ch)-1]; if(!p) return;
       s+='<circle cx="'+r2((p[0]-bw/2)*kk)+'" cy="'+r2((p[1]-bd/2)*kk)+'" r="'+r2(r*1.05)+'" fill="none" stroke="'+q[2]+'" stroke-width="'+r2(Math.max(0.35, r*0.32))+'"/>'; });
