@@ -78,10 +78,22 @@ export type Esito =
 // ── testi: mai caratteri di controllo né a-capo dentro titoli ed etichette ──────────────────────────────────────────
 // deno-lint-ignore no-control-regex -- proprio i caratteri di controllo vanno tolti dai testi
 const CONTROLLO = new RegExp("[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]", "g");
-/** sic_1 (M4): caratteri invisibili che il modello legge e l'utente no: categoria Cf (zero-width, controlli di direzione, U+FEFF, U+00AD) e «tag» U+E0000-E007F. Si tolgono in USCITA, così vale anche per i testi già salvati. */
-const INVISIBILI = /[\p{Cf}\u{E0000}-\u{E007F}]/gu;
+/** sic_1 (M4): caratteri invisibili che il modello legge e l'utente no: categoria Cf (zero-width, controlli di direzione, U+FEFF, U+00AD), «tag» U+E0000-E007F e selettori di variazione (U+FE00-FE0F, U+E0100-E01EF). Si tolgono in USCITA, così vale anche per i testi già salvati.
+ *  Restano SOLO i casi dei testi veri: ZWJ (U+200D) e ZWNJ (U+200C) SINGOLI tra due caratteri visibili (emoji composte, persiano), il selettore emoji U+FE0F/U+FE0E singolo dopo un carattere visibile, e la coppia U+FE0F+U+200D tra due visibili (❤️‍🔥). Qualsiasi altra sequenza di 2+ invisibili sparisce intera. */
+const INVISIBILI = /[\p{Cf}\u{E0000}-\u{E007F}\u{E0100}-\u{E01EF}\uFE00-\uFE0F]+/gu;
+const VISIBILE = /^[^\s\p{Cc}]$/u;
+const ultimo = (s: string) => Array.from(s.slice(-2)).pop() ?? "";
+const primo = (s: string) => Array.from(s.slice(0, 2))[0] ?? "";
 export function senzaInvisibili(s: string): string {
-  return s.replace(INVISIBILI, "");
+  return s.replace(INVISIBILI, (run, offset: number) => {
+    const prima = ultimo(s.slice(0, offset));
+    const dopo = primo(s.slice(offset + run.length));
+    if (!VISIBILE.test(prima)) return "";
+    const tra = VISIBILE.test(dopo);
+    if ((run === "\u200D" || run === "\u200C" || run === "\uFE0F\u200D") && tra) return run;
+    if (run === "\uFE0F" || run === "\uFE0E") return run;
+    return "";
+  });
 }
 export function pulisciTesto(v: unknown, max: number): string {
   return senzaInvisibili(String(v ?? "")).replace(CONTROLLO, " ").replace(/\s+/g, " ").trim().slice(0, max);

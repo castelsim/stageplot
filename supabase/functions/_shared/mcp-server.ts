@@ -23,7 +23,7 @@ import { leggiCorpoLimitato } from "./corpo-limitato.ts";
 import { type EsitoCrea, type EsitoToken, FORMA_JWT, metadataRisorsa, PERCORSO_METADATA, SFIDA_401, SFIDA_401_CHIAVE, SFIDA_401_TOKEN } from "./mcp-oauth.ts";
 import { SCHEMI_SPAZI, SCHEMI_USCITA } from "./mcp-schemi.ts";
 import { campiDi, MAX_OPERAZIONI, medicinaSql, type OperazionePiatta, personaLetta, preparaOperazioni, type Spazio, SPAZI, voceBreve, voceLetta } from "./mcp-spazi.ts";
-import { romaGMA } from "./roma.ts";
+import { romaGMA, romaParti } from "./roma.ts";
 import { altreSezioniNote, CHIAVI_SEZIONI, colonneTabelle, elencoTabelle, testoSezioni } from "./mcp-sezioni.ts";import { giornoOperativo, giornoSettimana, oraRoma, prossimaVoce, sommaGiorni, traGiorni } from "./mcp-eventi.ts";
 import { componiFormazione, PRESET_ID } from "./mcp-compositore.ts";
 import { CATALOGO, cercaTipi, costruisciDocumento, type Documento, LIMITI, linkProgetto, pulisciTesto, senzaInvisibili } from "./mcp-documento.ts";
@@ -1153,8 +1153,10 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       return errore("The drawing service is not available right now: try again shortly.");
     }
     const fmt = r.formato === "pdf" ? "pdf" : "png";
-    // sic_1: il nome del file è un titolo di utente reso slug: fuori da `dati_utente` esce fisso (nome dello strumento + data), mai il testo dell'utente
-    const dataFile = typeof r.generato_il === "string" ? /^\d{4}-\d{2}-\d{2}/.exec(r.generato_il)?.[0] : undefined;
+    // sic_1: il nome del file è un titolo di utente reso slug: fuori da `dati_utente` esce fisso (nome dello strumento + data di Roma), mai il testo dell'utente.
+    // (Il Worker `/f/` usa ancora il titolo dell'utente per il file scaricato dal link: non passa dal modello.)
+    const pr = typeof r.generato_il === "string" && !Number.isNaN(new Date(r.generato_il).getTime()) ? romaParti(new Date(r.generato_il)) : undefined;
+    const dataFile = pr ? `${pr.year}-${pr.month}-${pr.day}` : undefined;
     const nome = (dataFile ? `${nomeDef}-${dataFile}` : nomeDef) + "." + fmt;
     const mimeFile = fmt === "pdf" ? "application/pdf" : "image/png";
     const avvisi = Array.isArray(r.avvisi) ? r.avvisi.filter((a): a is string => typeof a === "string").slice(0, 5).map((a) => pulisciTesto(a, 200)) : [];
@@ -1255,7 +1257,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       deps.log?.("mcp: errore del servizio di disegno: " + (e instanceof Error ? e.name : "?"));
       return errore("The drawing service is not available right now: try again shortly.");
     }
-    return rispostaFile(r, "scheda", { documento });
+    return rispostaFile(r, `scheda-${documento}`, { documento });
   });
 
   server.registerTool("link_vivo", {
