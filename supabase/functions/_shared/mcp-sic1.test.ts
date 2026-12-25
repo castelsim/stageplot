@@ -146,3 +146,13 @@ Deno.test("leggi_progetto: etichetta, titolo e nome di scena senza nascosti", as
   assertEquals(j.scene[0].elementi[0].dati_utente.etichetta, "Violino 👨‍🍳");
   PULITO(t);
 });
+
+Deno.test("senzaInvisibili: tempo lineare, 200.000 caratteri con un invisibile ogni 2 (testo ostile) in meno di 500 ms", () => {
+  const ostile = "a​".repeat(100000);
+  const t0 = performance.now();
+  const r = senzaInvisibili(ostile);
+  const ms = performance.now() - t0;
+  assertEquals(r, "a".repeat(100000));
+  console.log("senzaInvisibili 200.000 caratteri: " + ms.toFixed(1) + " ms");
+  assert(ms < 500, "troppo lento: " + ms + " ms");
+});

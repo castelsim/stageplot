@@ -86,8 +86,8 @@ const ultimo = (s: string) => Array.from(s.slice(-2)).pop() ?? "";
 const primo = (s: string) => Array.from(s.slice(0, 2))[0] ?? "";
 export function senzaInvisibili(s: string): string {
   return s.replace(INVISIBILI, (run, offset: number) => {
-    const prima = ultimo(s.slice(0, offset));
-    const dopo = primo(s.slice(offset + run.length));
+    const prima = ultimo(s.slice(Math.max(0, offset - 2), offset));   // solo la finestra vicina: copiare mezzo testo a ogni corrispondenza sarebbe quadratico
+    const dopo = primo(s.slice(offset + run.length, offset + run.length + 2));
     if (!VISIBILE.test(prima)) return "";
     const tra = VISIBILE.test(dopo);
     if ((run === "\u200D" || run === "\u200C" || run === "\uFE0F\u200D") && tra) return run;
