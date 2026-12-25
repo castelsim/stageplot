@@ -293,3 +293,81 @@ test("pro-ui 19: la funzione delle fusioni di comuni è solo del lato server (re
   for (const e of ["fusione_senza_vecchi", "fusione_codice_non_valido", "fusione_nuovo_tra_i_vecchi", "fusione_nuovo_sconosciuto"]) assert.match(sql, new RegExp(e));
   assert.match(sql, /update public\.pro_profili set comune_istat = p_nuovo where comune_istat = any\(p_vecchi\);[\s\S]*delete from public\.geo_comuni where istat = any\(p_vecchi\);/, "prima si spostano le schede, poi si tolgono i comuni (la chiave esterna lo impone)");
 });
+
+/* ── Lotto 3 (ricerca), parte senza dati personali: riconoscere il comune nel testo del luogo, leggere ?luogo= e ?data=, regole pure di gruppi e distanze */
+const K = req("../professionisti/src/cerca.js");
+const vero = C.indice(JSON.parse(leggi("professionisti/comuni.json")));
+const prova = C.indice([["990001", "Prova Alta", "ZZ", "Regione di Prova", 45.0, 12.0], ["990002", "Prova Alta Nord", "ZZ", "Regione di Prova", 45.1, 12.0], ["990003", "Valle", "ZZ", "Regione di Prova", 45.2, 12.1],
+  ["990004", "Omonimo", "ZA", "Regione di Prova", 44.0, 11.0], ["990005", "Omonimo", "ZB", "Regione di Prova", 46.0, 13.0], ["990006", "Sant'Anna d'Alfaedo", "ZZ", "Regione di Prova", 45.6, 10.9]]);
+
+test("pro-ui 21: il comune si riconosce dentro il luogo del progetto: uno solo → quello; due diversi o omonimi → si chiede; nessuno → si chiede", () => {
+  const s = (t, ind = vero) => C.riconosci(ind, t);
+  assert.equal(s("Villa Rossi, Bassano del Grappa").stato, "uno");
+  assert.equal(s("Villa Rossi, Bassano del Grappa").comune.prov, "VI");
+  assert.equal(s("Teatro Accademico, Bassano del Grappa (VI)").comune.nome, "Bassano del Grappa");
+  assert.equal(s("Auditorium, JESOLO").comune.nome, "Jesolo", "maiuscole");
+  assert.equal(s("Sala Verdi, Reggio nell’Emilia").comune.nome, "Reggio nell'Emilia", "apostrofo tipografico");
+  assert.equal(s("Piazza del Duomo, Forlì").comune.prov, "FC", "accenti");
+  assert.equal(s("Padovana 3").stato, "nessuno", "una parola più lunga che contiene un comune non conta");
+  assert.equal(s("Auditorium Giovanni Paolo II").stato, "nessuno"); assert.equal(s("").stato, "nessuno"); assert.equal(s(null).stato, "nessuno"); assert.equal(s("xx").stato, "nessuno");
+  /* nessuno ma con un prefisso: i suggerimenti per «Quale comune?» */
+  const n = s("Bassano"); assert.equal(n.stato, "nessuno"); assert.ok(n.comuni.length >= 3 && n.comuni.some((c) => c.nome === "Bassano del Grappa"), "suggerimenti per prefisso");
+  /* due comuni diversi nel testo: non si sceglie */
+  const due = s("Treviso, Villorba"); assert.equal(due.stato, "piu"); assert.deepEqual(due.comuni.map((c) => c.nome), ["Treviso", "Villorba"]); assert.equal(due.comune, null);
+  /* un nome dentro un nome più lungo trovato nello stesso testo non conta */
+  assert.equal(s("Teatro Prova Alta Nord", prova).comune.nome, "Prova Alta Nord"); assert.equal(s("Teatro Prova Alta", prova).comune.nome, "Prova Alta");
+  assert.equal(s("Prova Alta Nord, Valle", prova).stato, "piu", "il nome corto dentro il lungo non conta, ma «Valle» sì: due");
+  /* omonimi: la sigla di uno solo risolve, altrimenti si chiede */
+  const o = s("Livo"); assert.equal(o.stato, "piu"); assert.deepEqual(o.comuni.map((c) => c.prov), ["CO", "TN"]);
+  assert.equal(s("Livo (CO)").comune.prov, "CO"); assert.equal(s("Livo, Sala del Comune").stato, "piu", "«Co» dentro «Comune» non è una sigla"); assert.equal(s("Livo, Sala del Comune (TN)").comune.prov, "TN"); assert.equal(s("Livo, Co-working").stato, "piu"); assert.equal(s("Livo TN").comune.prov, "TN"); assert.equal(s("Peglio, via Po PU").comune.prov, "PU");
+  assert.equal(s("Omonimo ZB", prova).comune.prov, "ZB"); assert.equal(s("Omonimo ZA ZB", prova).stato, "piu", "due sigle: si chiede");
+  assert.equal(s("San Teodoro").stato, "piu", "San Teodoro è sia in Sicilia sia in Sardegna");
+  assert.equal(s("Auditorium Sant'Anna d'Alfaedo", prova).comune.nome, "Sant'Anna d'Alfaedo");
+  assert.ok(s("Livo").comuni.length <= 8, "al massimo 8 scelte");
+  /* non tocca niente: l'indice resta com'era */
+  assert.equal(vero.lista.length, 7894);
+});
+
+test("pro-ui 22: ?luogo= e ?data=: testo corto e pulito, data ISO vera; tutto il resto scartato", () => {
+  const r = (q) => K.leggiRichiesta(q);
+  assert.deepEqual(r("?luogo=Villa%20Rossi%2C%20Bassano%20del%20Grappa&data=2027-03-14"), { luogo: "Villa Rossi, Bassano del Grappa", data: "2027-03-14" });
+  assert.deepEqual(r(""), { luogo: "", data: null }); assert.deepEqual(r(null), { luogo: "", data: null }); assert.deepEqual(r("?x=1"), { luogo: "", data: null });
+  assert.equal(r("?luogo=" + encodeURIComponent("a".repeat(200))).luogo.length, 80, "al massimo 80 caratteri");
+  assert.equal(r("?luogo=" + encodeURIComponent("Teatro\n\t  Verdi\u0000, Padova")).luogo, "Teatro Verdi , Padova", "a capo e controlli diventano spazi");
+  assert.equal(r("?luogo=%20%20%20").luogo, "");
+  for (const d of ["2027-02-30", "2027-13-01", "27-01-01", "2027-1-1", "1999-12-31", "2101-01-01", "domani", "2027-03-14T10:00"]) assert.equal(r("?data=" + d).data, null, "data scartata: " + d);
+  assert.equal(r("?data=2028-02-29").data, "2028-02-29", "bisestile vera"); assert.equal(r("?data=2027-02-29").data, null, "non bisestile");
+});
+
+test("pro-ui 23: distanze e gruppi: arrotondate a 5 km; «entro» e «più lontani» come al § 1.4; allargamento al raggio successivo", () => {
+  const c = (n, p) => vero.lista.find((x) => x.nome === n && (!p || x.prov === p)), g = JSON.parse(leggi("professionisti/comuni.json")).reduce((m, r) => (m[r[0]] = r, m), {});
+  const d = (a, b) => { const A = g[c(a).istat], B = g[c(b).istat]; return K.distanzaKm(A[4], A[5], B[4], B[5]); };
+  assert.ok(Math.abs(d("Roma", "Milano") - 477) < 8, "Roma-Milano ~477 km: " + d("Roma", "Milano"));
+  assert.ok(Math.abs(d("Bassano del Grappa", "Vicenza") - 28) < 3, "Bassano-Vicenza ~28 km");
+  assert.ok(Math.abs(d("Jesolo", "Reggio di Calabria") - 862) < 15, "Jesolo-Reggio di Calabria ~862 km in linea d'aria (non i ~1050 della strada)");
+  assert.equal(d("Treviso", "Treviso"), 0); assert.ok(Math.abs(d("Treviso", "Padova") - d("Padova", "Treviso")) < 1e-9, "simmetrica");
+  assert.equal(K.distanzaKm(45, 12, 45, 12), 0); assert.ok(Math.abs(K.distanzaKm(0, 0, 0, 180) - Math.PI * 6371) < 1e-6, "mezza circonferenza, senza NaN");
+  assert.deepEqual([0, 2.4, 2.5, 7.4, 7.5, 12.4, 100.2].map(K.arrotonda5), [0, 0, 5, 5, 10, 10, 100]);
+  assert.equal(K.etichettaDistanza(1), "nello stesso comune o qui accanto"); assert.equal(K.etichettaDistanza(24), "a circa 25 km");
+  /* gruppi: ricerca entro 50 km */
+  assert.equal(K.gruppo(30, 50, 100), "entro", "vicino e disposto ad arrivare"); assert.equal(K.gruppo(50, 50, 50), "entro", "bordi inclusi");
+  assert.equal(K.gruppo(80, 50, 100), "lontani", "più lontano ma arriva"); assert.equal(K.gruppo(80, 50, 80), "lontani", "bordo incluso");
+  assert.equal(K.gruppo(30, 50, 25), null, "base vicina ma non si sposta fin lì: non compare"); assert.equal(K.gruppo(80, 50, 50), null);
+  assert.equal(K.gruppo(300, 50, null), "lontani", "tutta Italia: arriva ovunque"); assert.equal(K.gruppo(10, 50, null), "entro");
+  assert.deepEqual([25, 50, 100, 200].map(K.allarga), [50, 100, 200, null]); assert.equal(K.allarga(0), 25); assert.equal(K.allarga(60), 100); assert.equal(K.allarga(500), null);
+  assert.equal(K.RAGGIO_DI_SERIE, 50); assert.deepEqual(K.RAGGI_CERCA, [25, 50, 100, 200]);
+  assert.equal(K.fraseAllargato("Nessun rigger", "Belluno", 25, 100, 1), "Nessun rigger entro 25 km da Belluno. Ho allargato a 100 km: 1.");
+  assert.match(K.fraseSoloPochi(), /ancora pochi/);
+  for (const t of [K.fraseSoloPochi(), K.fraseAllargato("Nessun fonico", "Padova", 25, 50, 3)]) assert.ok(!/urgent|ultim|solo oggi|non perdere|curricul|offert[ae] di lavoro|candidat/i.test(t), "niente urgenza né parole da intermediazione");
+});
+
+test("pro-ui 24: la distanza in SQL è matematica pura, solo lato server, e la stessa formula del JavaScript", () => {
+  const sql = leggi("supabase/migrations/0131_pro_distanza.sql").replace(/--.*$/gm, "");
+  assert.match(sql, /immutable strict parallel safe/);
+  assert.match(sql, /2 \* 6371 \* asin\(sqrt\(least\(1,/);
+  assert.doesNotMatch(sql, /\bfrom public\.|\bfrom pro_|\bpro_profili\b|\bgeo_comuni\b/, "non legge nessuna tabella");
+  assert.match(sql, /revoke all on function public\.pro_distanza_km\(double precision, double precision, double precision, double precision\) from public, anon, authenticated;/);
+  assert.match(sql, /grant execute on function public\.pro_distanza_km\([^)]*\) to service_role;/);
+  assert.doesNotMatch(sql, /to anon|to authenticated|to public/);
+  assert.match(leggi("professionisti/src/cerca.js"), /2 \* R_TERRA_KM \* Math\.asin\(Math\.sqrt\(Math\.min\(1, a\)\)\)/); assert.equal(leggi("professionisti/src/cerca.js").match(/R_TERRA_KM = (\d+)/)[1], "6371");
+});
