@@ -53412,6 +53412,80 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
   });
 }
 
+/* ───────── MCP CONTA (25/12/2026): TEST D'ORO del GIRO SALVA → RILEGGI. Il test largo N12 passa al connettore l'elemento com'è in memoria e non vede ciò che
+   la lettura dal database perde (leggii di batteria e timpani, sgabelli delle percussioni: `parts` non arrivava). Qui ogni tipo × parti × opzioni passa
+   dall'app (prepareDoc = documento salvato), poi dalla proiezione di `mcp_leggi_per` (le chiavi sono quelle dell'ULTIMA definizione nelle migrazioni, lette dal testo
+   SQL: nessuna copia) e da `ingressoDaLettura`; i conti devono essere quelli dell'app e quelli del connettore sull'elemento intero. */
+{
+  const tabR = JSON.parse(readFileSync(join(root, "supabase/functions/_shared/mcp-controlli-tabelle.json"), "utf8")).tipi;
+  const migr = readdirSync(join(root, "supabase/migrations")).filter((f) => f.endsWith(".sql")).sort();
+  const ultima = migr.filter((f) => /create or replace function public\.mcp_leggi_per\(/.test(readFileSync(join(root, "supabase/migrations", f), "utf8"))).pop();
+  const sql = readFileSync(join(root, "supabase/migrations", ultima), "utf8");
+  const corpo = sql.slice(sql.indexOf("create or replace function public.mcp_leggi_per("));
+  const elementi = corpo.slice(corpo.indexOf("'elementi', (select"), corpo.indexOf("with ordinality as z(val, o) where"));
+  /** chiave esportata → campo del documento */
+  const chiavi = [...elementi.matchAll(/^\s*'(\w+)', case[^\n]*?i\.val\s*->>?\s*'(\w+)'/gm)].map((m) => [m[1], m[2]]);
+  const blocco = (elementi.match(/'parti', case[\s\S]*?\) end\b/) || [""])[0];
+  const partiAmmesse = new Set([...blocco.matchAll(/'(\w+)'/g)].map((m) => m[1]));
+  const proietta = (it) => {
+    const o = {};
+    for (const [out, src] of chiavi) {
+      const v = it[src];
+      if (v === undefined || v === null) continue;
+      if (out === "parti") { const p = Object.fromEntries(Object.entries(v).filter(([k]) => partiAmmesse.has(k))); if (Object.keys(p).length) o.parti = p; } else o[out] = v;
+    }
+    return o;
+  };
+  const salvato = (item) => {
+    const doc = { _doc: 1, _v: A.SCHEMA_VERSION, active: "V1", variants: [{ id: "V1", name: "S", state: { _v: A.SCHEMA_VERSION, titolo: "", luogo: "", stage: { w: 1200, d: 800, blocks: [{ x: 0, y: 0, w: 1200, d: 800 }] }, items: [item], inputs: [], outputs: [] } }] };
+    return JSON.parse(JSON.stringify(A.prepareDoc(JSON.parse(JSON.stringify(doc))).variants[0].state.items.find((i) => i.type === item.type) || null));
+  };
+  const casi = () => {
+    const out = [];
+    for (const tipo of Object.keys(tabR).sort()) {
+      const f = tabR[tipo];
+      const base = { id: "i1", type: tipo, x: 600, y: 400, rot: 0, label: "t" };
+      out.push({ chiave: tipo, item: { ...base } });
+      if (A.COMP[tipo]) for (const c of A.COMP[tipo].controls) {
+        const valori = c.type === "toggle" ? [true, false] : c.type === "count" ? [c.min || 0, c.max] : c.options.map((o) => o[0]);
+        for (const v of valori) out.push({ chiave: tipo + " parts." + c.key + "=" + v, item: { ...base, parts: { ...A.COMP[tipo].newParts, ...A.COMP[tipo].defParts, [c.key]: v } } });
+        out.push({ chiave: tipo + " parts.leggio+stool", item: { ...base, parts: { ...A.COMP[tipo].defParts, leggio: true, stool: true } } });
+      }
+      for (const extra of [{ leggio: true }, { leggio: false }, { leggio: true, leggio2: true }, { sgab: true, posa: "piedi" }, { panca: true }, { panca: false }, { poltrona: true, sedia: true }, { sedia: true, sgab: true }, { doppia: true, leggio: true }]) {
+        if (f.post || f.gtr || f.tast || f.voce || f.lx || f.bench || f.benchOpt || f.salto || f.mus || tipo === "direttore") out.push({ chiave: tipo + " " + JSON.stringify(extra), item: { ...base, ...extra } });
+      }
+    }
+    return out;
+  };
+  t("MCP CONTA · la proiezione letta dalle migrazioni c'è davvero (chiavi e parti), e ogni pezzo configurabile dell'app è fra le parti ammesse", () => {
+    ok(chiavi.length >= 20, "chiavi lette dalla RPC: " + chiavi.length + " (" + ultima + ")");
+    ok(chiavi.some(([o, s]) => o === "parti" && s === "parts"), "la RPC esporta le parti (`parti` ← parts)");
+    for (const k of Object.keys(A.COMP)) for (const c of A.COMP[k].controls) ok(partiAmmesse.has(c.key), "parti ammesse: manca «" + c.key + "» (" + k + ")");
+  });
+  t("MCP CONTA · test d'oro del giro salva → rileggi: ogni tipo × parti × opzioni, conti riletti = app e = connettore sull'elemento intero", () => {
+    const rifiutati = new Set();
+    const elenco = casi().map((c) => { try { return { ...c, s: salvato(c.item) }; } catch { rifiutati.add(c.item.type); return { ...c, s: null }; } }).filter((c) => c.s);
+    if (process.env.CONTA_DIAG) console.log("      casi " + elenco.length + "; tipi che l'app non apre da un documento: " + [...rifiutati].join(", "));
+    ok(elenco.length > 1500, "casi: " + elenco.length);
+    ok(rifiutati.size <= 3, "tipi che l'app non apre: " + [...rifiutati].join(", "));
+    const palco = { w: 1200, d: 800 };
+    const ingressi = [...elenco.map((c) => ({ letto: { palco, elementi: [proietta(c.s)] } })), ...elenco.map((c) => ({ palco, items: [c.s], modo: "esistente" }))];
+    const r = spawnSync("deno", ["run", "--no-lock", "--allow-read", join(root, "test/fixtures/mcp-controlla.ts")], { input: JSON.stringify(ingressi), encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+    if (r.error && r.error.code === "ENOENT") { if (process.env.CI) throw new Error("deno non trovato in CI"); console.log("      (deno assente: prova saltata)"); return; }
+    if (r.status !== 0) throw new Error("deno: " + (r.stderr || "").slice(0, 400));
+    const esiti = JSON.parse(r.stdout), diff = [];
+    elenco.forEach((c, i) => {
+      const letto = esiti[i].conti, intero = esiti[elenco.length + i].conti;
+      let sedie = A.sedieDi(c.s), sgabelli = 0; A.sgabelliDi(c.s).forEach((p) => { sgabelli += p[1]; });
+      const persone = tabR[c.s.type].mus ? A.organicoPosti(c.s) : 0, L = A.leggiiConteggio([c.s]);
+      const app = [persone, sedie, sgabelli, L.leggii, L.direttore].join("/"), ril = [letto.persone, letto.sedie, letto.sgabelli, letto.leggii, letto.leggio_direttore].join("/");
+      if (app !== ril) diff.push([c.chiave, "app " + app + " riletto " + ril]);
+      else if (JSON.stringify(letto) !== JSON.stringify(intero)) diff.push([c.chiave, "intero " + JSON.stringify(intero) + " riletto " + JSON.stringify(letto)]);
+    });
+    if (diff.length) throw new Error("giro salva → rileggi: " + diff.length + " differenze " + JSON.stringify(diff.slice(0, 10)));
+  });
+}
+
 /* ───────── N12_sem_5 (25/12/2026): le sezioni della scheda in UN posto (src/scheda-sezioni.js → scheda-sezioni.json).
    Qui: l'app (elenco, nomi, colonne, maschera) ha gli stessi valori di prima del lotto e il JSON del server è la copia fedele della fonte.
    Il confronto con l'SQL è nel banco `supabase/tests/scheda/sezioni-sql.mjs` (scheda-sql.yml), quello del Worker in `workers/mcp-proxy/test/render.test.js`,
