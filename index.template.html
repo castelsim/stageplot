@@ -7933,9 +7933,22 @@ function venueProponiAperti(){
 }
 var venuePropSessione=Object.create(null), venuePropFirma="", venuePropTimer=0;
 function venueProponiChiudi(){ var c=document.getElementById("venuePropCard"); if(c&&c.parentNode) c.parentNode.removeChild(c); }
-function venueProponiSoloLettura(){
-  return !!(window.__projLocked===true || document.body.classList.contains("viewmode") || document.body.classList.contains("consult-viewer"));
+/* «non si scrive»: bloccato, versione chiusa (Inviata/Approvata/Superata), documento altrui (link, consulenza: cliente o consulente nel progetto del cliente),
+   link PROGETTO, conflitto locale, documento non caricato. f = {projLocked, verChiusa, foreign, linkProgetto, localConflict, docLoadBlocked, classi:[...]} */
+function venueSoloLetturaDa(f){
+  f=f||{}; var cl=f.classi||[];
+  return !!(f.projLocked===true || f.verChiusa || f.foreign || f.linkProgetto===true || f.localConflict || f.docLoadBlocked ||
+    cl.indexOf("viewmode")>=0 || cl.indexOf("consult-viewer")>=0 || cl.indexOf("consult-editor")>=0);
 }
+function venueProponiSoloLettura(){
+  var cl=[]; ["viewmode","consult-viewer","consult-editor"].forEach(function(c){ if(document.body.classList.contains(c)) cl.push(c); });
+  return venueSoloLetturaDa({projLocked:window.__projLocked, verChiusa:window.__verChiusa, foreign:foreignDoc(), linkProgetto:window.__linkProgetto,
+    localConflict:window.__localConflict, docLoadBlocked:window.__docLoadBlocked, classi:cl});
+}
+/* Esc: chiude la proposta («Non ora») solo se è la proposta a essere in primo piano; se c'è un altro dialogo, l'Esc è suo */
+function venueProponiEscVale(aperti,modalAperta,cardPresente){ return !!cardPresente && !(aperti>0) && !modalAperta; }
+/* il focus non si ruba: chi sta scrivendo non deve alleggerire con Spazio o Invio */
+function venueProponiDaiFocus(attivo,corpo){ return !attivo || attivo===corpo; }
 /* chiamata da renderVenuePanel (che l'apertura di ogni progetto attraversa): costa quasi niente se la planimetria è leggera */
 function venueProponiPianifica(){
   var v=state.venue;
@@ -7979,7 +7992,13 @@ function venueProponiMostra(v,src,got,prima,firma){
   var no=document.createElement("button"); no.type="button"; no.className="vp-no"; no.textContent=uiT("venueProp.no");
   var si=document.createElement("button"); si.type="button"; si.className="vp-si"; si.textContent=uiT("venueProp.si");
   function chiudi(){ document.removeEventListener("keydown",esc,true); venueProponiChiudi(); }
-  function esc(e){ if(e.key==="Escape"){ venueNoOraSegna(firma); chiudi(); } }
+  function esc(e){
+    if(e.key!=="Escape") return;
+    var presente=document.getElementById("venuePropCard")===c;
+    if(!presente){ document.removeEventListener("keydown",esc,true); return; }   /* la scheda non c'è più (altro progetto): il listener non conta */
+    if(!venueProponiEscVale(venueProponiAperti(),document.body.classList.contains("modal-aperta"),presente)) return;   /* l'Esc è di un altro dialogo */
+    venueNoOraSegna(firma); chiudi();
+  }
   no.addEventListener("click",function(){ venueNoOraSegna(firma); chiudi(); });
   si.addEventListener("click",function(){
     chiudi();
@@ -7988,7 +8007,7 @@ function venueProponiMostra(v,src,got,prima,firma){
   });
   document.addEventListener("keydown",esc,true);
   b.appendChild(no); b.appendChild(si); c.appendChild(t); c.appendChild(d); c.appendChild(b);
-  document.body.appendChild(c); try{ si.focus({preventScroll:true}); }catch(e){}
+  document.body.appendChild(c); if(venueProponiDaiFocus(document.activeElement,document.body)){ try{ si.focus({preventScroll:true}); }catch(e){} }
 }
 /* ===== Blob planimetria orfani =====
    Le chiavi sono indirizzate dal CONTENUTO e non venivano mai rimosse: sostituendo la planimetria
@@ -44514,8 +44533,32 @@ document.getElementById("venueCalibDist").addEventListener("keydown", function(e
 /* Alleggerisce la planimetria GIÀ caricata: l'import ricomprime solo ciò che passa da lì, ma le
    planimetrie importate prima (o arrivate dal cloud) restano pesanti quanto erano. */
 /* il calcolo condiviso: tasto del pannello (alta=false: 2000 px come sempre) e proposta all'apertura (alta=true: 3000 px / 1,5 MB, come l'import) */
+/* PROPOSTA: lato > 4096 px → si scende a 4096 (come le piante da PDF: più giù le scritte sfumano, anche zoomando); altrimenti 3000 come l'import.
+   Mai il ripiego a 2000 px o ai lati dell'emergenza: se il peso non entra con questi lati la proposta non compare. */
+function venueLimitiProposta(iw,ih){
+  return {maxSide: Math.max(Number(iw)||0,Number(ih)||0)>VENUE_PROP_LATO ? VENUE_PROP_LATO : VENUE_IMG_MAXSIDE, maxBytes:VENUE_IMG_MAXBYTES};
+}
+function venueAlleggeriscoProposta(img,iw,ih,src){
+  var lim=venueLimitiProposta(iw,ih), lati=[lim.maxSide,3072,2560].filter(function(L,i,a){ return L<=lim.maxSide && a.indexOf(L)===i; }), k, g;
+  for(k=0;k<lati.length;k++){
+    g=venueRecompress1(img,iw,ih,src,{maxSide:lati[k],maxBytes:lim.maxBytes});
+    if(!g) g=venueJpegSenzaAlpha(img,iw,ih,lati[k]);   /* Safari/iOS: niente WebP nel canvas */
+    if(g && venueDataUrlBytes(g.durl)<=lim.maxBytes) return g;
+  }
+  return null;
+}
+/* solo dove WebP non c'è e l'immagine non ha trasparenza: JPEG di qualità alta (.92), mai quello pesante del ripiego */
+function venueJpegSenzaAlpha(img,iw,ih,maxSide){
+  if(typeof document==="undefined"||!document.createElement) return null;
+  var maxs=Math.max(iw,ih), sc=(maxs>maxSide&&maxs>0)?maxSide/maxs:1, cw=Math.max(1,Math.round(iw*sc)), ch=Math.max(1,Math.round(ih*sc));
+  var cv=document.createElement("canvas"); if(!cv) return null; cv.width=cw; cv.height=ch;
+  var cg=cv.getContext&&cv.getContext("2d"); if(!cg) return null;
+  try{ cg.drawImage(img,0,0,cw,ch); if(venueHasAlpha(cg,cw,ch)) return null; var d=cv.toDataURL("image/jpeg",0.92);
+    return (d && d.indexOf("data:image/jpeg")===0) ? {durl:d,w:cw,h:ch} : null; }catch(e){ return null; }
+}
 function venueAlleggeriscoCalcola(img,iw,ih,src,alta){
-  var prima=venueDataUrlBytes(src), lim=alta?{maxSide:VENUE_IMG_MAXSIDE,maxBytes:VENUE_IMG_MAXBYTES}:undefined;
+  if(alta) return venueAlleggeriscoProposta(img,iw,ih,src);
+  var prima=venueDataUrlBytes(src), lim=undefined;
   var got=venueRecompress(img, iw, ih, src, lim);
   /* oltre il tetto (2 MB) la strada è quella dell'import, col suo ripiego (22/12/2026): su Safari un PNG trasparente pesante restava «già al minimo» */
   if(prima>VENUE_TETTO_BYTES && (!got || venueDataUrlBytes(got.durl)>VENUE_TETTO_BYTES))
@@ -44529,12 +44572,16 @@ function venueAlleggeriscoApplica(v,got,prima){
   /* La scala sul palco NON cambia: si toccano i pixel della bitmap, non w/h in centimetri. */
   venueApplicaAlleggerita(v,durl,got);
   cacheVenueImg(v,activeVar);
-  save(); renderVenuePanel(); render();
-  var dopo=venueDataUrlBytes(durl);
-  if(window.__toast) window.__toast("Planimetria alleggerita: "+fmtPeso(prima)+" → "+fmtPeso(dopo)+
-    ". La scala sul palco non è cambiata.");
-  sweepVenueBlobs();   /* il blob vecchio non è più referenziato da nessuno */
-  return true;
+  var salvato=save(); renderVenuePanel(); render();
+  var dopo=venueDataUrlBytes(durl), esito=venueAlleggeriscoEsito(salvato,prima,dopo);
+  if(window.__toast) window.__toast(esito.testo,esito.errore);
+  if(salvato!==false) sweepVenueBlobs();   /* il blob vecchio non è più referenziato da nessuno (se il salvataggio è fallito può servire ancora) */
+  return salvato!==false;
+}
+/* il toast dice «alleggerita» solo se il salvataggio sul dispositivo è riuscito; altrimenti l'errore, come fa «Salva» */
+function venueAlleggeriscoEsito(salvato,prima,dopo){
+  if(salvato===false) return {errore:true, testo:"Planimetria alleggerita ("+fmtPeso(prima)+" → "+fmtPeso(dopo)+") ma il salvataggio sul dispositivo non è riuscito. Non chiudere la pagina e riprova."};
+  return {errore:false, testo:"Planimetria alleggerita: "+fmtPeso(prima)+" → "+fmtPeso(dopo)+". La scala sul palco non è cambiata."};
 }
 function venueLightenCurrent(){
   var v=state.venue;

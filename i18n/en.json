@@ -1083,7 +1083,7 @@
   "agente.perm.condividiNota": "Permanent links to the stage plot and phone numbers in clear.",
   "agente.perm.nota": "By default an app can add notes to the event sheet; letting it rewrite the sections is your choice, app by app. Every change stays in the sheet history. Permanent links and phone numbers in clear stay off until you turn them on.",
   "venueProp.titolo": "This floor plan can be made lighter without losing any detail you can see on the stage. Lighten it?",
-  "venueProp.dettaglio": "From {prima} to about {dopo}. The scale on the stage does not change.",
+  "venueProp.dettaglio": "From {prima} to about {dopo} in this scene. The scale on the stage does not change.",
   "venueProp.si": "Lighten",
   "venueProp.no": "Not now",
   "venueProp.aria": "Suggestion: lighten the floor plan"

@@ -1606,6 +1606,55 @@ t("planimetria: la proposta aspetta ogni dialogo/foglio/guida e non compare se s
   ok(/if\(d1==="aspetta"\)\{[^}]*venueProponiProva\(/.test(prova) && /if\(d0==="aspetta"\)\{[^}]*venueProponiProva\(/.test(prova), "se un dialogo si apre durante la misura, o prima, la proposta riprova più tardi");
   ok(/\[role="dialog"\]/.test(src.slice(src.indexOf("function venueProponiAperti("), src.indexOf("var venuePropSessione"))) && /aria-modal/.test(src.slice(src.indexOf("function venueProponiAperti("), src.indexOf("var venuePropSessione"))), "il rilevatore vede i dialoghi per ruolo e aria-modal");
 });
+t("planimetria: proposta SOLO dove si può scrivere (bloccato, versione chiusa, documento altrui, link progetto, conflitto, non caricato)", () => {
+  const f = A.venueSoloLetturaDa;
+  eq(f({}), false, "progetto proprio e libero: si può proporre");
+  for (const k of ["projLocked", "linkProgetto"]) eq(f({ [k]: true }), true, k + " → niente proposta");
+  for (const k of ["verChiusa", "foreign", "localConflict", "docLoadBlocked"]) eq(f({ [k]: true }), true, k + " → niente proposta");
+  for (const c of ["viewmode", "consult-viewer", "consult-editor"]) eq(f({ classi: [c] }), true, "classe " + c + " → niente proposta");
+  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const w = src.slice(src.indexOf("function venueProponiSoloLettura("), src.indexOf("function venueProponiEscVale("));
+  for (const n of ["__projLocked", "__verChiusa", "foreignDoc()", "__linkProgetto", "__localConflict", "__docLoadBlocked", "consult-editor"]) ok(w.includes(n), "il controllo legge " + n);
+});
+t("planimetria: la scheda di proposta non sta sopra le finestre né sopra «nuova versione», e a 390 px lascia libero il bottone in basso a destra", () => {
+  const css = readFileSync(join(root, "src/styles.css"), "utf8");
+  ok(/body\.modal-aperta #venuePropCard[^{]*\{\s*display:none/.test(css), "sotto una .modal la scheda sparisce");
+  ok(/body\.cloud-aperto #venuePropCard/.test(css), "anche sotto «I tuoi progetti»");
+  ok(/body:has\(#updToast\) #venuePropCard\s*\{\s*display:none/.test(css), "con #updToast la scheda aspetta");
+  ok(/max-width:calc\(100vw - 12px - 64px\)/.test(css), "a telefono restano 64 px liberi a destra");
+});
+t("planimetria: Esc e focus della proposta non rubano il gesto ad altri", () => {
+  eq(A.venueProponiEscVale(0, false, true), true, "la scheda è sola: Esc = «Non ora»");
+  eq(A.venueProponiEscVale(1, false, true), false, "c'è un altro dialogo: l'Esc è suo, nessun «Non ora» per sempre");
+  eq(A.venueProponiEscVale(0, true, true), false, "body.modal-aperta: idem");
+  eq(A.venueProponiEscVale(0, false, false), false, "scheda non più presente: niente");
+  const body = {}; eq(A.venueProponiDaiFocus(body, body), true, "nessuno sta scrivendo: focus al tasto");
+  eq(A.venueProponiDaiFocus(null, body), true, "nessun elemento attivo: focus al tasto");
+  eq(A.venueProponiDaiFocus({ tagName: "INPUT" }, body), false, "chi sta scrivendo in un campo non perde il focus (Spazio/Invio non alleggeriscono)");
+  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const m = src.slice(src.indexOf("function venueProponiMostra("), src.indexOf("/* ===== Blob planimetria orfani"));
+  ok(/venueProponiEscVale\(/.test(m) && /venueProponiDaiFocus\(/.test(m), "la scheda usa le due regole");
+});
+t("planimetria: il toast dice «alleggerita» solo se il salvataggio è riuscito; testo «in questa scena»", () => {
+  const MB = 1024 * 1024;
+  const okE = A.venueAlleggeriscoEsito(true, 3.2 * MB, 0.4 * MB), ko = A.venueAlleggeriscoEsito(false, 3.2 * MB, 0.4 * MB);
+  eq(okE.errore, false, "salvato: toast normale"); ok(/alleggerita: 3,2 MB → /.test(okE.testo), "dice «alleggerita» con i pesi");
+  eq(ko.errore, true, "non salvato: errore"); ok(/non è riuscito/.test(ko.testo), "dice che il salvataggio non è riuscito");
+  for (const l of ["it", "en"]) ok(/in (questa scena|this scene)/.test(JSON.parse(readFileSync(join(root, "i18n/" + l + ".json"), "utf8"))["venueProp.dettaglio"]), l + ": «in questa scena»");
+});
+t("planimetria: lato > 4096 → la proposta ricodifica a 4096 px (mai 2000 né l'emergenza); fino a 4096 resta 3000", () => {
+  eq(A.venueLimitiProposta(6063, 4287).maxSide, 4096, "6063 px → 4096");
+  eq(A.venueLimitiProposta(4097, 100).maxSide, 4096, "4097 px → 4096");
+  eq(A.venueLimitiProposta(3500, 2000).maxSide, 3000, "3500 px → 3000 come l'import");
+  eq(A.venueLimitiProposta(1476, 1190).maxSide, 3000, "foto piccola → 3000 (nessun ingrandimento)");
+  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const b = src.slice(src.indexOf("function venueAlleggeriscoProposta("), src.indexOf("function venueAlleggeriscoCalcola("));
+  ok(!/venueRecompressTetto\(|venueRipiegoTetto\(|venueRecompress\(/.test(b), "la proposta non usa i ripieghi a 2000 px / 1280 px");
+  ok(/venueAlleggeriscoProposta\(/.test(src.slice(src.indexOf("function venueAlleggeriscoCalcola("), src.indexOf("function venueAlleggeriscoApplica("))), "il calcolo «alta» passa da lì");
+  const j = src.slice(src.indexOf("function venueJpegSenzaAlpha("), src.indexOf("function venueAlleggeriscoCalcola("));
+  ok(/venueHasAlpha\(cg,cw,ch\)\) return null/.test(j) && /toDataURL\("image\/jpeg",0\.92\)/.test(j), "senza WebP (Safari): JPEG .92 e solo se non c'è trasparenza");
+  ok(/if\(!g\) g=venueJpegSenzaAlpha\(/.test(b), "il JPEG è un ripiego di WebP, non la prima scelta");
+});
 t("planimetria: alleggerire non cambia la scala sul palco (solo pixel e _imgW/_imgH)", () => {
   const v = { name: "pianta", _dataUrl: "data:image/png;base64,AAAA", _imgW: 6063, _imgH: 4287, w: 2000, h: 1414, x: 120, y: -40, rot: 90, opacity: 40,
     calibration: { a: { x: 1, y: 2 }, b: { x: 300, y: 4 }, cm: 800 } };

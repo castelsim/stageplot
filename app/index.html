@@ -593,7 +593,11 @@
   #venuePropCard .vp-si{background:var(--accent);color:var(--text-on-accent);font-weight:700}
   #venuePropCard button:focus-visible{outline:2px solid #fff;outline-offset:2px}
   @media (pointer:coarse){ #venuePropCard button{min-height:38px} }
-  @media (max-width:880px){ #venuePropCard{bottom:calc(70px + env(safe-area-inset-bottom,0px))} }
+  /* una cosa alla volta: sotto una finestra (classe messa da onOpen/onClose), «I tuoi progetti» o l'avviso «nuova versione» la scheda sparisce, non resta cliccabile sopra */
+  body.modal-aperta #venuePropCard, body.cloud-aperto #venuePropCard{display:none}
+  body:has(#updToast) #venuePropCard{display:none}
+  /* telefono: sopra il dock e fuori dal bottone flottante in basso a destra (64 px liberi a destra) */
+  @media (max-width:880px){ #venuePropCard{bottom:calc(70px + env(safe-area-inset-bottom,0px));left:12px;right:auto;transform:none;max-width:calc(100vw - 12px - 64px)} }
   /* toast "nuova versione" (SW): barra fissa in basso, sopra tutto, entrambi i temi */
   #updToast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);
     z-index:90;display:flex;align-items:center;gap:12px;background:var(--n-900);color:#f3f4f6;
