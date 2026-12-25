@@ -1,4 +1,4 @@
--- 0137 (25/12/2026; numero dato dalla regia (0132 professionisti, 0133 sic_11, 0134 C8)) — MCP C2: esportazioni una alla volta (difetti 2, 14, 5 del rapporto del 25/12).
+-- 0137 (25/12/2026; numero dato dalla regia) — MCP C2: esportazioni una alla volta (difetti 2, 14, 5 del rapporto del 25/12).
 --
 --  1. RESTITUZIONE DEL CONTO. Ogni disegno NUOVO conta nelle quote (`mcp_render_conta_per`, `mcp_render_conta_vivo`). Se poi il browser non parte, il conto va restituito.
 --     Per non lasciare a nessuno un «azzera la mia quota», il conto restituisce una RICEVUTA (uuid casuale, monouso, legata all'account e al giorno) con le chiavi dei contatori
@@ -9,13 +9,17 @@
 --  2b. I tetti 20/ora e 100/giorno di `mcp_dati_render_per` e la quota dell'account di `mcp_render_conta_vivo` rispondono anch'essi `limite_disegni`.
 --  3. LINK VIVO: `mcp_link_vivo_conta` restituisce anche la ricevuta; `mcp_link_vivo_rilascia(codice, segreto, hash, ricevuta)` libera la presa (se è ancora la nostra) e restituisce il conto.
 --
--- RITORNO INDIETRO (in quest'ordine):
---   1. rimettere le versioni precedenti del Worker e della funzione `mcp` (non chiamano le RPC nuove);
---   2. togliere la voce dall'elenco: do $r$ declare v text[] := array_remove(sicurezza.oauth_ammessi(), 'POST /rpc/mcp_utente_render_rendi');
---        begin execute format('create or replace function sicurezza.oauth_ammessi() returns text[] language sql immutable set search_path = %L as $f$ select %L::text[] $f$', '', v); end $r$;
---   3. rimettere le versioni precedenti: `mcp_render_conta_per` = 0128:134-191; `mcp_render_conta_vivo` = 0136 sic13; `mcp_link_vivo_conta` = 0115:215-232; `mcp_dati_render_per` = 0113:40-102 (rieseguire quelle `create or replace`);
---   4. drop function public.mcp_link_vivo_rilascia(text, text, text, uuid), public.mcp_utente_render_rendi(uuid), public.mcp_render_rendi(text, uuid), public.mcp_render_rendi_ricevuta(uuid, uuid);
---      drop table public.mcp_render_ricevute;
+-- ORDINE DI PUBBLICAZIONE: 1) funzione `mcp`, 2) Worker (`wrangler deploy`), 3) questa migrazione (`db push`).
+-- RITORNO INDIETRO, in ORDINE INVERSO alla pubblicazione:
+--   1. IL DATABASE per primo (il Worker nuovo che chiama una RPC sparita non si rompe: la restituzione del conto è un di più e gli errori sono ignorati):
+--      a. togliere la voce dall'elenco: do $r$ declare v text[] := array_remove(sicurezza.oauth_ammessi(), 'POST /rpc/mcp_utente_render_rendi');
+--           begin execute format('create or replace function sicurezza.oauth_ammessi() returns text[] language sql immutable set search_path = %L as $f$ select %L::text[] $f$', '', v); end $r$;
+--      b. rimettere le versioni precedenti (rieseguire quelle `create or replace`): `mcp_render_conta_per` = 0128:134-191; `mcp_render_conta_vivo` = 0136 sic13 (0136_sic13_link_vivo_revoca.sql:28-71, con i
+--         suoi revoke/grant alle righe 134-135); `mcp_link_vivo_conta` = 0115:215-232; `mcp_dati_render_per` = 0113:40-102;
+--      c. drop function public.mcp_link_vivo_rilascia(text, text, text, uuid), public.mcp_utente_render_rendi(uuid), public.mcp_render_rendi(text, uuid), public.mcp_render_rendi_ricevuta(uuid, uuid);
+--         drop table public.mcp_render_ricevute;
+--   2. POI il Worker: `cd workers/mcp-proxy && npx wrangler rollback` (torna alla versione precedente; `npx wrangler deployments list` mostra l'elenco);
+--   3. INFINE la funzione `mcp`: rimettere la versione precedente.
 set lock_timeout = '5s';
 
 create table if not exists public.mcp_render_ricevute (

@@ -1256,14 +1256,14 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       if (r?.errore === "scena_non_trovata") return errore("Scene not found: use a number from 0 (see `scene` in leggi_progetto) or a scene id.");
       if (r?.errore === "scena_non_valida") return errore("Invalid scene: a number from 0 to 19 or a scene id.");
       if (r?.errore === "troppo_grande") return errore("The export is too large to be offered for download (25 MB maximum): try png, or a project with fewer elements.");
-      if (r?.errore === "render_fallito") return errore("The drawing failed: no file created and nothing was counted against your daily exports. Try again shortly.");
+      if (r?.errore === "render_fallito") return errore("The drawing failed: no file created. Try again in a few minutes, not in a burst.");
       // C2: il servizio disegna UN file alla volta; il conto non è stato preso. Il tempo si ricontrolla qui (1-120 s).
       if (r?.errore === "occupato") {
         const s = typeof r.riprova_tra_s === "number" && Number.isInteger(r.riprova_tra_s) && r.riprova_tra_s >= 1 && r.riprova_tra_s <= 120 ? r.riprova_tra_s : 20;
-        return errore(`busy: the drawing service makes one export at a time and is busy; nothing was counted against your daily exports. Retry in ${s} seconds, and request the files one after the other, not together.`);
+        return errore(`busy: the drawing service makes one export at a time and is busy. Retry in ${s} seconds, and request the files one after the other, not together; do not retry in a burst.`);
       }
       // C2: la quota giornaliera dei disegni dell'account NON è il limite di frequenza: niente «riprova tra un minuto», nessun segnale 429 verso il client
-      if (r?.errore === "limite_disegni") return errore("limite_disegni: the export limit of your account for today is reached; it resets at 00:00 UTC. Retrying now does not help. In the stageplot.it editor the export always works.");
+      if (r?.errore === "limite_disegni") return errore("limite_disegni: the export limit of your account is reached (the daily quota resets at 00:00 UTC; the hourly and 24-hour limits free up gradually). Retrying right away does not help: wait several minutes before trying again. In the stageplot.it editor the export always works.");
       if (r?.errore === "scheda_vuota") return errore("The event sheet does not have the data for this document yet (e.g. an empty setlist or no call times): fill that section first.");
       return erroreRpc(r, segnali, "The drawing service is not available right now: try again shortly.", accesso);
     }
