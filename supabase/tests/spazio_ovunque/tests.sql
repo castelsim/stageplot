@@ -74,17 +74,15 @@ begin
   assert (select bytes from public.stageplot_spazio where user_id = '00000000-0000-0000-0000-0000000000a3') = (select octet_length(data::text) from public.stageplot_projects where id = q) + (select sum(byte) from public.stageplot_palco_storico where project_id = q), '2e2 contatore = progetto + cronologia';
   update public.stageplot_projects set data = jsonb_build_object('k', repeat('3', 100)) where id = q;           -- il punto di prima (~110) entra ancora: progetto 110 + punti 510 + 110 = 730
   assert (select count(*) from public.stageplot_palco_storico where project_id = q) = 2, '2f due punti';
-  update public.stageplot_projects set data = jsonb_build_object('k', repeat('4', 300)) where id = q;           -- il progetto cresce a ~310 (930 in tutto) e il punto di prima (~110) farebbe 1040 > 1000
-  assert (select bytes from public.stageplot_spazio where user_id = '00000000-0000-0000-0000-0000000000a3') <= 1000, '2g il contatore non supera mai il tetto: ' || (select bytes from public.stageplot_spazio where user_id = '00000000-0000-0000-0000-0000000000a3');
-  assert (select count(*) from public.stageplot_palco_storico where project_id = q) = 2, '2h il punto che sfora cede il passo (restano 2)';
-  --     il progetto cresce: con la cronologia che resta sforerebbe → la cronologia si libera e il salvataggio passa
+  update public.stageplot_projects set data = jsonb_build_object('k', repeat('4', 300)) where id = q;           -- 310 di progetto + 730 di cronologia = 1040 > 1000: passa, la cronologia non conta (0147)
+  assert (select count(*) from public.stageplot_palco_storico where project_id = q) = 3, '2g tre punti';
   update public.stageplot_projects set thumbnail = repeat('t', 580) where id = q;
-  assert (select count(*) from public.stageplot_palco_storico where project_id = q) = 0, '2i la cronologia doveva cedere il passo (liberata per far entrare il progetto)';
-  assert (select bytes from public.stageplot_spazio where user_id = '00000000-0000-0000-0000-0000000000a3') = (select public.stageplot_peso(data, thumbnail, venue_image::text) from public.stageplot_projects where id = q), '2j contatore = solo il progetto';
+  assert (select count(*) from public.stageplot_palco_storico where project_id = q) = 3, '2h la cronologia non si cancella per far entrare il progetto';   -- restano i 3: la miniatura non fa un punto
+  assert (select bytes from public.stageplot_spazio where user_id = '00000000-0000-0000-0000-0000000000a3') = (select public.stageplot_peso(data, thumbnail, venue_image::text) from public.stageplot_projects where id = q) + (select sum(byte) from public.stageplot_palco_storico where project_id = q), '2i contatore = progetto + cronologia';
   --     ma un progetto che da solo sfora resta rifiutato
   r := pg_temp.rifiuta(format($q$update public.stageplot_projects set thumbnail = repeat('t', 1500) where id = %L$q$, q));
   assert r = 'RIFIUTATO', '2j progetto oltre il tetto: ' || r;
-  create or replace function public.stageplot_spazio_tetto() returns bigint language sql immutable set search_path = '' as $f$ select (300::bigint * 1024 * 1024) $f$;
+  create or replace function public.stageplot_spazio_tetto() returns bigint language sql immutable set search_path = '' as $f$ select (30::bigint * 1024 * 1024) $f$;   -- di nuovo il tetto vero (0147)
 
   -- 13. Cestino: 500 vivi + 1 nel Cestino, il ripristino sarebbe il 501° → rifiutato (oggi: passava)
   insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a4', 'a4@example.invalid');

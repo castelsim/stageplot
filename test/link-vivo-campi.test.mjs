@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const ESCLUSE = ["contacts", "techContact", "pdfHeader", "orari", "scaletta"];   // mai nel link pubblico (come stateForPublicShare)
+const ESCLUSE = ["contacts", "techContact", "pdfHeader", "orari", "scaletta"];   // mai nel link VIVO; nel link ?view= orari e scaletta sono voluti, contatti solo col consenso
 
 function chiaviApp() {
   const t = readFileSync(join(root, "index.template.html"), "utf8");

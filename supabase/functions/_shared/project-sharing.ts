@@ -18,6 +18,31 @@ function stripContacts(state: unknown): void {
   stripOrchestre(state);
 }
 
+/** Toglie le chiavi indicate a qualunque profondità: vale anche per documenti malformati. Lavora sulla copia ricevuta. */
+function togliChiavi(node: unknown, chiavi: readonly string[]): void {
+  if (Array.isArray(node)) {
+    for (const x of node) togliChiavi(x, chiavi);
+  } else if (isRecord(node)) {
+    for (const k of chiavi) delete node[k];
+    for (const x of Object.values(node)) togliChiavi(x, chiavi);
+  }
+}
+
+/** Note interne di lavoro: restano al proprietario (gemella di `senzaNoteInterne` in index.template.html). */
+const NOTE_INTERNE = ["cosaCambiato", "nataDa"] as const;
+/** Nome di chi suona, sugli elementi. */
+const NOME_PERSONA = "persona";
+
+/**
+ * Ciò che una versione condivisa non porta mai a chi non è proprietario: le note interne e, salvo «Persona» o «Entrambi»,
+ * i nomi di persona (gemella di `stateForPublicShare`; stesse fixture: test/fixtures/nomi-persona/casi.json).
+ * Non dipende dal consenso ai contatti.
+ */
+function stripRiservati(state: unknown): void {
+  const mostraNomi = isRecord(state) && (state.etichette === "persona" || state.etichette === "entrambi");
+  togliChiavi(state, mostraNomi ? NOTE_INTERNE : [...NOTE_INTERNE, NOME_PERSONA]);
+}
+
 /**
  * Orchestre (lotto 8) non scrive nulla nel documento: il collegamento produzione ↔ progetto vive nelle
  * tabelle `orc_*`. Se un giorno una chiave `orc_…` finisse nel blob (per errore, o per un client vecchio),
@@ -66,7 +91,7 @@ export function projectDataForPublicShare(
   options: { allowContacts?: boolean; variantId?: string } = {},
 ): unknown {
   const allowContacts = options.allowContacts !== false;
-  if (!isRecord(data)) return cloneJson(data);
+  if (!isRecord(data)) return null; // un documento è un oggetto: altro non si pubblica
   const out = cloneJson(data);
   if (!isRecord(out)) return out;
 
@@ -86,10 +111,12 @@ export function projectDataForPublicShare(
     );
     const state = isRecord(selected) ? cloneJson(selected.state) : {};
     if (!consenso) stripContacts(state);
+    stripRiservati(state);
     stripOrchestre(state);
     return state;
   }
   if (!consenso) stripContacts(out);
+  stripRiservati(out);
   stripOrchestre(out);
   return out;
 }
@@ -98,19 +125,20 @@ export function projectDataForPublicShare(
  * Rimuove i dati di contatto (PII di terzi: musicisti/tecnici) da uno snapshot di progetto
  * PRIMA di archiviarlo nella tabella `feedback` (audit M-13). Il feedback serve a diagnosticare
  * problemi: geometria e layer bastano, i contatti sono PII di terzi da minimizzare. Diversamente
- * dalla condivisione, qui i contatti si rimuovono SEMPRE (nessun opt-in). Lavora su una copia e
- * gestisce sia il documento multi-variante sia lo stato piatto legacy.
+ * dalla condivisione, qui contatti, nomi di persona e note interne si rimuovono SEMPRE (nessun
+ * opt-in). Lavora su una copia e gestisce sia il documento multi-variante sia lo stato piatto legacy.
  */
 export function redactSnapshotForFeedback(snapshot: unknown): unknown {
   if (snapshot === null || snapshot === undefined) return snapshot;
   const out = cloneJson(snapshot);
-  if (!isRecord(out)) return out;
+  if (!isRecord(out)) return null;
   if (Array.isArray(out.variants)) {
     for (const v of out.variants) {
       if (isRecord(v) && isRecord(v.state)) stripContacts(v.state);
     }
   }
   stripContacts(out);
+  togliChiavi(out, [...NOTE_INTERNE, NOME_PERSONA]);
   return out;
 }
 

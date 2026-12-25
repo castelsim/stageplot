@@ -860,6 +860,20 @@ t("etichette strumento / persona / entrambi: di serie solo strumento, una sola r
   ok(/a==="etichette"\)\{[^}]*\["strumento","persona","entrambi"\][^}]*etichetteImpostaModo\(/.test(appjs), "un tocco passa al modo dopo (strumento → persona → entrambi → strumento) con la stessa funzione del pannello");
   ok(/er\.hidden=!\(state\.items\|\|\[\]\)\.some\(function\(it\)\{ return it && contactEligible\(it\.type\)/.test(appjs), "la riga compare solo se c'è una postazione di persona, come nel pannello");
 });
+t("nomi di persona nel link: il client segue la stessa tabella di casi del server (project-sharing.ts)", () => {
+  reset();
+  const { casi } = JSON.parse(readFileSync(new URL("./fixtures/nomi-persona/casi.json", import.meta.url), "utf8"));
+  ok(casi.length >= 6, "la tabella c'è");
+  for (const c of casi) {
+    const esce = JSON.stringify(A.stateForPublicShare(c.state));
+    eq(["Anna Prova", "Bruno Prova"].filter((n) => esce.includes(n)).join(), c.restano.join(), c.nome);
+  }
+});
+t("note interne nel link: il client segue lo stesso documento di prova del server", () => {
+  const { note } = JSON.parse(readFileSync(new URL("./fixtures/nomi-persona/casi.json", import.meta.url), "utf8"));
+  ok(/NOTA CINQUE/.test(JSON.stringify(note.documento)), "la prova ha le note");
+  ok(!/NOTA|cosaCambiato|nataDa/.test(JSON.stringify(A.senzaNoteInterne(note.documento))), "nessuna nota resta");
+});
 t("arpa: nasce col leggio (regola di Simone del 20/10) e il cartiglio conta i leggii di arpa, piani e percussioni", () => {
   reset();
   const a = add("arpa", 300, 300);
@@ -52864,7 +52878,7 @@ t("Scala/inspector: icona di lato nel catalogo e nel pannello; ogni testo nuovo 
 const provaClassificaErrore = (App) => {
   const C = (err, st) => App.classificaErroreCloud(err, st);
   eq(C({ code: "54000", message: "stageplot: troppi progetti su questo account (500): elimina quelli che non servono" }, 400), { definitivo: true, chiave: "quota" }, "501° progetto");
-  eq(C({ code: "54000", message: "stageplot: spazio dell'account esaurito (300 MB): svuota il Cestino o togli le planimetrie che non usi" }, 400), { definitivo: true, chiave: "spazio" }, "tetto di spazio dell'account (0131)");
+  eq(C({ code: "54000", message: "stageplot: spazio dell'account esaurito (30 MB): svuota il Cestino o togli le planimetrie che non usi" }, 400), { definitivo: true, chiave: "spazio" }, "tetto di spazio dell'account (0131)");
   eq(C({ code: "23514", message: 'new row for relation "stageplot_projects" violates check constraint "stageplot_projects_data_max"' }, 400), { definitivo: true, chiave: "troppoGrande" }, "documento oltre 6 MB");
   eq(C({ code: "23514", message: 'violates check constraint "stageplot_projects_venue_max"' }, 400), { definitivo: true, chiave: "planimetriaGrande" }, "planimetria oltre 16 MB");
   eq(C({ code: "23514", message: 'violates check constraint "stageplot_projects_title_max"' }, 400), { definitivo: true, chiave: "rifiuto" }, "altro vincolo violato");
@@ -52881,6 +52895,43 @@ const provaClassificaErrore = (App) => {
     [{ code: 22, message: "QuotaExceededError" }, 0, "DOMException QuotaExceeded (code 22) senza risposta"], [{ code: 23, message: "TimeoutError" }, 0, "DOMException Timeout (code 23) senza risposta"],
     [{ code: "23", message: "TimeoutError" }, 0, "code 23 come testo, senza risposta"], [{ code: "42501", message: "x" }, 0, "42501 senza risposta"]]) eq(C(e, st).definitivo, false, "si ritenta: " + perche);
 };
+t("Tetto di spazio (D2) · il popup «Spazio esaurito» non compare con #venuePropCard visibile; senza la scheda nella pagina parte; mutazioni rosse", () => {
+  const doc = (c) => ({ getElementById: (id) => (id === "venuePropCard" ? c : null) });
+  const A2 = loadApp();
+  eq(A2.venuePropVisibile(doc(null)), false, "la scheda non esiste ancora nella pagina");
+  eq(A2.venuePropVisibile({}), false, "document senza getElementById");
+  eq(A2.venuePropVisibile(doc({ hidden: true, getClientRects: () => [1] })), false, "scheda con attributo hidden");
+  eq(A2.venuePropVisibile(doc({ hidden: false, getClientRects: () => [] })), false, "scheda nascosta da CSS (nessuna finestra)");
+  eq(A2.venuePropVisibile(doc({ hidden: false, getClientRects: () => [1] })), true, "scheda visibile: il popup aspetta");
+  eq(A2.venuePropVisibile(doc({ hidden: false })), true, "scheda senza getClientRects e non nascosta");
+  throws(() => { const M = mutata('c.getClientRects ? c.getClientRects().length>0 : true', 'true'); eq(M.venuePropVisibile(doc({ hidden: false, getClientRects: () => [] })), false, "m"); }, undefined);
+  throws(() => { const M = mutata('if(!c || c.hidden) return false;', 'if(!c) return false;'); eq(M.venuePropVisibile(doc({ hidden: true, getClientRects: () => [1] })), false, "m"); }, undefined);
+  reset();
+});
+
+t("Tetto di spazio (D2) · quando mostrare «Spazio esaurito»: finestre aperte, cambio di documento o account, scheda chiusa dopo l'alleggerimento; mutazioni rosse", () => {
+  const base = { diretto: false, tentativo: 0, epoch: 3, epochAllora: 3, uid: "u1", uidAllora: "u1", rifiuto: "spazio", aperte: false, assestato: true };
+  const prova = (App) => {
+    const d = (x) => App.spazioPopupDecidi(Object.assign({}, base, x));
+    eq(d({}), "mostra", "rifiuto valido, niente di aperto");
+    eq(d({ aperte: true }), "aspetta", "un'altra conferma o la proposta di alleggerimento è aperta");
+    eq(d({ assestato: false }), "aspetta", "la scheda si è appena chiusa: si aspetta l'esito del salvataggio");
+    eq(d({ rifiuto: undefined }), "annulla", "chi ha alleggerito: il salvataggio è passato, niente popup");
+    eq(d({ rifiuto: "quota" }), "annulla", "ora il rifiuto è per altro");
+    eq(d({ epoch: 4 }), "annulla", "documento cambiato");
+    eq(d({ uid: "u2" }), "annulla", "account cambiato");
+    eq(d({ uid: null }), "annulla", "uscito dall'account (Esci)");
+    eq(d({ diretto: true, rifiuto: undefined }), "mostra", "duplica/copia: non c'è rifiuto di salvataggio da confermare");
+    eq(d({ tentativo: 901 }), "annulla", "dopo dieci minuti si rinuncia");
+    eq(App.mbTettoDaErrore({ message: "stageplot: spazio dell'account esaurito (100 MB): svuota" }), 100, "il numero viene dal server");
+    eq(App.mbTettoDaErrore({ message: "altro" }), 30, "senza numero: 30");
+  };
+  prova(loadApp());
+  [["if(p.uid!==p.uidAllora || p.epoch!==p.epochAllora)", "if(false)"], ["if(p.aperte || !p.assestato)", "if(p.aperte)"], ["if(p.aperte || !p.assestato)", "if(!p.assestato)"],
+   ['if(!p.diretto && p.rifiuto!=="spazio")', "if(false)"], ["return m ? +m[1] : 30;", "return 30;"]].forEach(([a, b]) => throws(() => prova(mutata(a, b)), undefined));
+  reset();
+});
+
 t("Salvataggio A1-07 · classificaErroreCloud: tetti, quota, permesso e richieste rifiutate sono definitivi; rete, timeout e 5xx si ritentano; mutazioni rosse", () => {
   provaClassificaErrore(A);
   throws(() => provaClassificaErrore(mutata('if(code==="54000" && /troppi progetti|\\b500\\b/i.test(testo)) return {definitivo:true, chiave:"quota"};', "")), undefined);
