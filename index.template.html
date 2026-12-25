@@ -46701,13 +46701,8 @@ function pdfNomeFileTesto(){
     shareTargetId = id;
     window.__cloud.ensureShareTokenFor(id, function(tok, tokenNuovo){
       if(!shareRequestCurrent(seq,id)) return;
-      if(!tok){
-        var C=window.__cloud;
-        if(_shareIsCurrent && C && C.currentId && C.currentId()===id){
-          fillShareModal(buildShareUrl()); shareBadge("istantanea");
-        } else status("Impossibile preparare il link. Riprova.");
-        return;
-      }
+      /* senza chiave si dice (25/12/2026): prima, sul progetto aperto, chi aveva l'account riceveva in silenzio l'istantanea «copia modificabile» con l'invito ad accedere */
+      if(!tok){ status("Impossibile preparare il link. Riprova."); return; }
       /* Link fisso (25/11): il link porta la chiave della VERSIONE, e la chiave deve essere già nel cloud prima che il link compaia. */
       /* Rilettura 25/11 (C1): «aperto» = è il progetto aperto in questa scheda, ANCHE quando Condividi parte dalla lista. Se passasse da
          chiaveLinkProgettoChiuso la chiave starebbe solo nel cloud, non in DOC_EXTRA, e il primo autosave la cancellerebbe (link → 404). */
@@ -57352,7 +57347,7 @@ function maybeAskStageSize(explicit){
       ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:300;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
       ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:380px;width:100%;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)">'+
         '<h3 style="margin:0 0 6px;font-size:18px">Dai un nome al progetto</h3>'+
-        '<p style="margin:0 0 12px;color:var(--text-2);font-size:14px;line-height:1.5">Serve per ritrovarlo e per inviarlo alla Consulenza Tecnica. Es. Concerto Verona, Matrimonio Rossi, Orchestra Estate, Teatro Comunale.</p>'+
+        '<p style="margin:0 0 12px;color:var(--text-2);font-size:14px;line-height:1.5">Serve per ritrovarlo e per riconoscerlo quando lo mandi. Es. Concerto Verona, Matrimonio Rossi, Orchestra Estate, Teatro Comunale.</p>'+
         '<input id="nameInput" type="text" placeholder="Titolo del progetto" style="width:100%;border:1px solid var(--border);border-radius:var(--r-md);padding:11px 12px;font-size:15px;box-sizing:border-box;background:var(--surface);color:var(--text)">'+
         '<div style="display:flex;gap:10px;margin-top:14px;justify-content:flex-end">'+
           '<button id="nameCancel" type="button" class="btn">Annulla</button>'+

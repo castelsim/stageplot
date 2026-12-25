@@ -54645,6 +54645,29 @@ t("R1 · sgabello del tastierista: catalogo e tasto rapido ne contano 1; in pied
   const salvato = JSON.parse(A.docToJSON()); reset(); A.loadDoc(salvato);
   eq([A.state.items[0].panca, conta()], [undefined, 0], "progetto già salvato: com'era");
 });
+/* R1 (25/12/2026) · Condividi con l'account e senza chiave del link: si dice, non si ripiega sull'istantanea. Si preme il tasto VERO. */
+function appConCondividi(conAccount) {
+  const finto = () => { const a = {}; return { value: "", textContent: "", hidden: false, style: {}, focus() {}, select() {},
+    addEventListener(t, f) { (a[t] = a[t] || []).push(f); }, click() { (a.click || []).forEach((f) => f({})); } }; };
+  const el = { shareModal: finto(), shareUrl: finto(), shareStatus: finto(), bShareHdr: finto() };
+  el.shareModal.hidden = true;
+  const B = loadApp(null, null, el);
+  B.buildShareUrl = () => "https://stageplot.it/app/#p=istantanea";
+  B.flushCloudAutosave = (cb) => cb(true);
+  B.__cloud = { user: () => (conAccount ? { id: "u1" } : null), currentId: () => "p1", save: (cb) => cb("p1"), ensureShareTokenFor: (id, cb) => cb(null) };
+  el.bShareHdr.click();
+  return el;
+}
+t("R1 · Condividi: con l'account e senza chiave del link compare l'errore e nessun link; senza account l'istantanea resta", () => {
+  const con = appConCondividi(true);
+  eq([con.shareUrl.value, con.shareStatus.textContent], ["", "Impossibile preparare il link. Riprova."]);
+  const senza = appConCondividi(false);
+  eq(senza.shareUrl.value, "https://stageplot.it/app/#p=istantanea", "senza account come prima");
+});
+t("R1 · la richiesta del nome non parla di Consulenza a chi sta condividendo", () => {
+  const f = appjs.slice(appjs.indexOf("function askProjectName(then){"), appjs.indexOf("function saveProject(onSaved"));
+  ok(/Serve per ritrovarlo e per riconoscerlo quando lo mandi\. Es\. /.test(f) && !/Consulenza Tecnica/.test(f));
+});
 if (SHARD) console.log("\nshard " + SHARD.k + "/" + SHARD.n + ": " + (pass + fail) + " test eseguiti (di cui " + __pesantiEseguiti + " pesanti su " + Object.keys(PESANTI).length + " elencati), " + __verifiche + " verifiche");
 t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne rinomini uno, aggiorna l'elenco o perde il parallelismo in CI", () => {
   const mancanti = Object.keys(PESANTI).filter((n) => !__nomiTest.has(n));
