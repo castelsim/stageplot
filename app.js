@@ -34002,7 +34002,7 @@ function spzSotto(v, ora){
   var p=[], mc=spzMic(v);
   var chi=v.canta || (v.parla ? v.parla : "");
   if(chi) p.push(chi.length>46 ? chi.slice(0,45)+"…" : chi);
-  if(mc.n>0) p.push("🎙"+mc.n+(mc.manuale?" ·a mano":""));
+  if(mc.n>0) p.push("🎙"+mc.n+(mc.manuale?" a mano":""));
   if(ora && ora.ora) p.push((ora.stimata?"~":"")+ora.ora.replace(" (TBC)","?"));
   if(v.stato==="da_chiarire") p.push("da chiarire");
   if(v.eseguito===false) p.push("non eseguito");
@@ -34016,7 +34016,11 @@ function spzTesti(){
     var row=host.querySelector('.spz-row[data-id="'+v.id+'"]'); if(!row) return;
     var t=row.querySelector(".spz-t"), s=row.querySelector(".spz-s"), d=row.querySelector(".spz-d"), n=row.querySelector(".spz-n");
     var num=nn[i];
-    if(t){ var tit=(v.titolo||"").trim(); t.textContent = tit || (spzNumerato(v.tipo) ? "(senza titolo)" : spzEtich(v.tipo)); t.classList.toggle("spz-vuoto", !tit); }
+    if(t){
+      var tit=(v.titolo||"").trim(), fascia=!spzNumerato(v.tipo), uguale=fascia && (!tit || tit.toLowerCase()===spzEtich(v.tipo).toLowerCase());
+      t.textContent = uguale ? spzEtich(v.tipo) : (tit || "(senza titolo)"); t.classList.toggle("spz-vuoto", !tit && !fascia);
+      var kk=row.querySelector(".spz-k"); if(kk) kk.hidden=uguale;   /* titolo uguale al nome del tipo (o vuoto): solo l'etichetta, una volta */
+    }
     if(n) n.textContent = num ? String(num) : "";
     if(d){ var sec=scalettaSecondi(v.durata); d.textContent = sec ? scalettaFmt(sec) : ""; }
     if(s){ s.textContent=""; var parti=spzSotto(v, ore[i]); s.hidden=!parti.length;
@@ -34061,7 +34065,7 @@ function spzRiga(v, i, num, ora, ro){
   var row=document.createElement("div"); row.className="spz-row"+(num_?"":" spz-fascia")+(aperta?" spz-apri":"")+(v.stato==="da_chiarire"?" spz-dubbio":""); row.setAttribute("data-id", v.id); row.setAttribute("data-tipo", v.tipo);
   var r1=document.createElement("div"); r1.className="spz-r1";
   var grip=document.createElement("button"); grip.type="button"; grip.className="spz-grip"; grip.setAttribute("data-spz","grip"); grip.setAttribute("aria-label","Trascina per spostare"); grip.title="Trascina per spostare";
-  grip.innerHTML='<svg viewBox="0 0 12 18" width="12" height="18" aria-hidden="true" fill="currentColor"><circle cx="3.5" cy="4" r="1.4"/><circle cx="8.5" cy="4" r="1.4"/><circle cx="3.5" cy="9" r="1.4"/><circle cx="8.5" cy="9" r="1.4"/><circle cx="3.5" cy="14" r="1.4"/><circle cx="8.5" cy="14" r="1.4"/></svg>';
+  grip.innerHTML='<svg viewBox="0 0 8 14" width="8" height="14" aria-hidden="true" fill="currentColor"><circle cx="1.5" cy="2" r="1.5"/><circle cx="6.5" cy="2" r="1.5"/><circle cx="1.5" cy="7" r="1.5"/><circle cx="6.5" cy="7" r="1.5"/><circle cx="1.5" cy="12" r="1.5"/><circle cx="6.5" cy="12" r="1.5"/></svg>';
   if(ro) grip.disabled=true;
   var main=document.createElement("button"); main.type="button"; main.className="spz-main"; main.setAttribute("data-spz","apri"); main.setAttribute("aria-expanded", aperta?"true":"false");
   main.setAttribute("aria-label", spzEtich(v.tipo)+(num?" "+num:"")+": "+(v.titolo||"senza titolo")+(aperta?" (si chiude)":" (si apre)"));

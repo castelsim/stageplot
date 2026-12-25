@@ -80,7 +80,7 @@ async function apri(ctx) {
   await dorme(1000);
   return p;
 }
-const apriPannello = async (p) => { await p.evaluate(() => { if (!scalettaEdit) toggleScaletta(); }); await dorme(900); };
+const apriPannello = async (p) => { await p.evaluate(() => { if (!scalettaEdit) toggleScaletta(); }); await dorme(SHOT ? 4200 : 900); };   /* con le schermate si aspetta che il toast «Progetto aperto» sparisca */
 const shot = async (p, nome) => { if (SHOT) await p.screenshot({ path: join(SHOT, `${nome}_${NOME}_${VW}x${VH}.png`) }); };
 const sx = (p) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 /* clic veri: ogni bottone/campo visibile del pannello ha un'area di tocco reale ≥ 40 px (lato corto) */
@@ -115,6 +115,11 @@ sc.acceso = async () => {
   const r0 = await rig(p); ok(r0.length === 8 && r0[2].startsWith("1|") && r0[3].startsWith("2|") && r0[5].startsWith("3|") && r0[6].startsWith("4|"), "8 righe, brani e bis numerati 1-4: " + r0.join(" ; "));
   ok(await p.evaluate(() => document.querySelector('#scRows .spz-row[data-tipo="porte"]').classList.contains("spz-fascia")), "i momenti senza numero sono fasce");
   ok(/Totale.*23:25.*4 brani.*8 momenti/.test(await p.evaluate(() => document.getElementById("scTot").textContent)), "totale: " + await p.evaluate(() => document.getElementById("scTot").textContent));
+  ok(await p.evaluate(() => { const f = document.querySelector('#scRows .spz-row[data-tipo="fine"]'), pt = document.querySelector('#scRows .spz-row[data-tipo="porte"]'), pa = document.querySelector('#scRows .spz-row[data-tipo="pausa"]');
+    return f.querySelector(".spz-k").hidden && f.querySelector(".spz-t").textContent === "Fine" && pt.querySelector(".spz-k").hidden && pt.querySelector(".spz-t").textContent === "Apertura porte" && pa.querySelector(".spz-k").hidden && document.querySelector('#scRows .spz-row[data-id="s2"] .spz-k').hidden === false; }), "titolo uguale al tipo (o vuoto): solo l'etichetta, senza doppione");
+  ok(/2 a mano/.test(await p.evaluate(() => document.querySelector('#scRows .spz-row[data-id="s2"] .spz-s').textContent)) && !/·a mano/.test(await p.evaluate(() => document.body.textContent)), "«🎙2 a mano», senza lo spazio sbagliato");
+  const alt = await p.evaluate(() => { const r = document.querySelector('#scRows .spz-row[data-id="s3"] .spz-r1').getBoundingClientRect(); const g = document.querySelector('#scRows .spz-row[data-id="s3"] .spz-grip').getBoundingClientRect(); return { h: Math.round(r.height), gw: Math.round(g.width), gh: Math.round(g.height) }; });
+  ok(alt.h <= 54, "riga compatta (" + alt.h + " px)"); if (MOB) ok(alt.gw >= 36 && alt.gh >= 40, "area della maniglia " + alt.gw + "×" + alt.gh);
   await shot(p, "acceso_lista");
   ok(Math.abs(await sx(p)) <= 0, "niente scroll orizzontale");
   const pic = MOB ? await tocco(p) : []; ok(pic.length === 0, "bersagli di tocco ≥ 36 px (letti): " + JSON.stringify(pic).slice(0, 300));
