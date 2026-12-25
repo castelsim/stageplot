@@ -55326,11 +55326,30 @@ t("UI 25/12: un nome automatico non sta a cavallo della linea fra due pedane; qu
   const dy = A.nomeScostoDaPedane(fondo, -50, 50, 14, true);
   ok(dy < 0, "nella fila di fondo il nome esce sopra la pedana: " + dy);
   ok(200 - 50 + dy + 0.2 * 14 < 150, "le lettere stanno fuori, sopra la linea");
-  eq(A.nomeScostoDaPedane({ id: "n", type: "flauto", x: 600, y: 300, rot: 0 }, -50, 50, 14, true), 0, "fra due file resta dov'è: non si copre il musicista");
+  eq(A.nomeScostoDaPedane({ id: "n", type: "flauto", x: 600, y: 300, rot: 0 }, -50, 50, 14, true), null, "fra due file resta dov'è: non si copre il musicista");
   eq(A.nomeScostoDaPedane(fondo, 0, 50, 14, true), 0, "in mezzo alla pedana non si muove");
   const js = readFileSync(join(root, "app.js"), "utf8");
   ok(/!lblOffOf\([a-z]\) ?&& ?[a-z]\.lblAbove ?== ?null|!lblOffOf\(it\) && it\.lblAbove==null/.test(js), "chi ha scelto distanza o sopra/sotto resta dov'è");
   A.state.items = prima;
+});
+t("UI 25/12: sui gradoni stretti fiati e coro portano la sigla sul leggio, mai i nomi scritti a mano", () => {
+  const P = (id, y) => ({ id, type: "pedana", x: 600, y, w: 400, d: 100, h: 40, rot: 0 }), prima = A.state.items, stampa = A.__scenePrint;
+  A.__scenePrint = undefined;   /* sullo schermo: nel sandbox una window.X mai scritta vale lo stub (vero) */
+  const fl = (extra) => Object.assign({ id: "f", type: "flauto", x: 600, y: 300, w: 60, d: 75, rot: 0, label: "Flauto 1" }, extra);
+  const sigla = (it) => { A.state.items = [P("a", 200), P("b", 300), P("c", 400), it]; return A.itemMarkup(it).includes('class="lbl-leg"'); };
+  eq(A.siglaPedanaPer(fl()), "Fl 1", "nome automatico");
+  A.state.docLang = "en";
+  eq(A.siglaPedanaPer({ type: "corno", label: "Corno 2" }), "Hn 2", "documento in inglese");
+  delete A.state.docLang;
+  eq(A.siglaPedanaPer({ type: "corista", label: "T 4" }), "T 4", "coro");
+  eq(A.siglaPedanaPer(fl({ label: "Mario" })), "", "scritto a mano: resta il nome");
+  eq(A.siglaPedanaPer(fl({ leggio: false })), "", "senza leggio resta com'è");
+  ok(sigla(fl()), "stretto fra due file: sigla sul leggio");
+  ok(!sigla(fl({ label: "Mario" })), "nome personalizzato intatto");
+  ok(!sigla(fl({ lblOff: 20 })), "nome spostato a mano intatto");
+  A.state.items = [fl()];
+  ok(!A.itemMarkup(A.state.items[0]).includes('class="lbl-leg"'), "senza pedane: nome intero");
+  A.state.items = prima; A.__scenePrint = stampa;
 });
 if (SHARD) console.log("\nshard " + SHARD.k + "/" + SHARD.n + ": " + (pass + fail) + " test eseguiti (di cui " + __pesantiEseguiti + " pesanti su " + Object.keys(PESANTI).length + " elencati), " + __verifiche + " verifiche");
 /* POGGIAPUNTALE (25/12/2026): accessorio di violoncello e contrabbasso, spento di serie, chiesto da un conservatorio */
