@@ -909,6 +909,9 @@ export function controlla(ing: InputControllo): Controllo {
     if (dec.length) { out.errori = out.errori.filter((e) => !GEOM.has(e.id)); out.avvisi.unshift(...dec); }
   }
 
+  // B7 · note con la stessa regola e la stessa frase (a meno dell'id e dei numeri): UNA voce con tutti gli elementi e la misura riassunta (errori e avvisi restano uno per caso)
+  out.note = raggruppaNote(out.note);
+
   // risposta, con il tetto per elenco
   const tetto = S("trovati_max");
   const omessi: Controllo["omessi"] = {};
@@ -925,6 +928,32 @@ export function controlla(ing: InputControllo): Controllo {
 
 /** I soli errori di FORMATO (C01): quelli per cui `crea_progetto` rifiuta anche con il rigore di serie. */
 export const soloFormato = (c: Controllo) => c.errori.filter((e) => e.id === "C01");
+
+/** B7: raggruppa le note per cui `id` e frase sono uguali a meno dell'id dell'elemento e dei numeri (solo C03 e C15, una per elemento).
+ *  La voce unita ha `elementi` con tutti gli id; con ≥ 2 elementi la frase comincia con «N elements:» e la misura è l'intervallo («21-25 cm past the front edge»). */
+export function raggruppaNote(note: Trovato[]): Trovato[] {
+  const RAGGRUPPABILI = new Set(["C03", "C15"]);
+  const forma = (t: Trovato) => t.cosa.replace(/^\S+ \([^)]*\) /, "").replace(/[0-9]+(\.[0-9]+)?/g, "#");
+  const gruppi = new Map<string, Trovato[]>();
+  const ordine: (Trovato | string)[] = [];
+  for (const t of note) {
+    if (!RAGGRUPPABILI.has(t.id) || t.elementi.length !== 1) { ordine.push(t); continue; }
+    const k = t.id + "|" + forma(t);
+    const g = gruppi.get(k);
+    if (g) g.push(t); else { gruppi.set(k, [t]); ordine.push(k); }
+  }
+  return ordine.map((o) => {
+    if (typeof o !== "string") return o;
+    const g = gruppi.get(o)!;
+    if (g.length === 1) return g[0];
+    const numeri = g.map((t) => Number((t.misura ?? "").match(/[0-9]+(\.[0-9]+)?/)?.[0])).filter((n) => Number.isFinite(n));
+    const lo = Math.min(...numeri), hi = Math.max(...numeri);
+    const intervallo = numeri.length === g.length ? (lo === hi ? `${lo}` : `${lo}-${hi}`) : undefined;
+    const resto = (g[0].misura ?? "").replace(/^[0-9.]+ cm ?/, "");
+    const frase = forma(g[0]).replace("# cm", intervallo ? `${intervallo} cm` : "# cm");
+    return { ...g[0], elementi: g.map((t) => t.elementi[0]), cosa: `${g.length} elements: ${frase}`, ...(intervallo && g[0].misura ? { misura: `${intervallo} cm${resto ? " " + resto : ""}` } : {}) };
+  });
+}
 
 /** La sintesi che `crea_progetto` scrive nel documento (`state._controllo`): non si vede, serve a misurare quanto l'utente corregge. Solo codici e numeri. */
 export function sintesiPerDocumento(c: Controllo): { versione_regole: string; errori: Record<string, number>; avvisi: Record<string, number> } {
