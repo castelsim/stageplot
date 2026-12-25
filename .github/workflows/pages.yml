@@ -119,9 +119,10 @@ jobs:
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: _site
-  # 24/12/2026 (N12_sem_7): i test dei motori (3.510, ~280 s in locale) girano in 4 job in parallelo: ENGINES_SHARD="k/n"
-  # fa eseguire a ogni job solo i test con indice % 4 = k-1 (vedi `t()` in test/engines.test.mjs). Un test rotto rende rosso
-  # SOLO il suo job; «ENGINES_SHARD fuori misura» fa fallire il file, non lo fa passare con 0 test.
+  # 24/12/2026 (N12_sem_7): i test dei motori (3.581 test, ~280 s in locale) girano in 4 job in parallelo. ENGINES_SHARD="k/n" fa
+  # eseguire a ogni job TUTTI i test leggeri nell'ordine di sempre (lo stato che si lasciano a vicenda è quello dell'ordine intero)
+  # e solo la sua parte dei test pesanti, elencati con lo shard di ciascuno in test/engines-pesanti.json (vedi `inShard()` in
+  # test/engines.test.mjs). Un pesante rotto rende rosso SOLO il suo job; «ENGINES_SHARD fuori misura» fa fallire il file.
   engines:
     runs-on: ubuntu-latest
     strategy:

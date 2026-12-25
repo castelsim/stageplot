@@ -19,7 +19,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  controlli:
+  controlli-passi:
+    name: Controlli (passi)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -90,9 +91,10 @@ jobs:
           scripts/minifica-app.sh "$RUNNER_TEMP/app-min"
           node test/minificato.test.mjs "$RUNNER_TEMP/app-min/app.js"
 
-  # 24/12/2026 (N12_sem_7): i test dei motori (3.510, ~280 s in locale) girano in 4 job in parallelo: ENGINES_SHARD="k/n"
-  # fa eseguire a ogni job solo i test con indice % 4 = k-1 (vedi `t()` in test/engines.test.mjs). Un test rotto rende rosso
-  # SOLO il suo job; «ENGINES_SHARD fuori misura» fa fallire il file, non lo fa passare con 0 test.
+  # 24/12/2026 (N12_sem_7): i test dei motori (3.581 test, ~280 s in locale) girano in 4 job in parallelo. ENGINES_SHARD="k/n" fa
+  # eseguire a ogni job TUTTI i test leggeri nell'ordine di sempre (lo stato che si lasciano a vicenda è quello dell'ordine intero)
+  # e solo la sua parte dei test pesanti, elencati con lo shard di ciascuno in test/engines-pesanti.json (vedi `inShard()` in
+  # test/engines.test.mjs). Un pesante rotto rende rosso SOLO il suo job; «ENGINES_SHARD fuori misura» fa fallire il file.
   engines:
     runs-on: ubuntu-latest
     strategy:
@@ -112,3 +114,19 @@ jobs:
         env:
           ENGINES_SHARD: ${{ matrix.shard }}
         run: node --test test/engines.test.mjs
+
+  # Il controllo obbligatorio di `main` si chiama «controlli» (impostazioni del repo, non toccate): questo job finale ha QUEL nome e
+  # copre sia i passi sopra sia TUTTI gli shard dei motori. `if: always()`: se un job a monte fallisce o viene saltato, questo
+  # NON si salta (uno skipped passerebbe per verde): fallisce lui, in modo esplicito.
+  controlli:
+    if: always()
+    needs: [controlli-passi, engines]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Passi e tutti gli shard dei motori sono andati a buon fine
+        env:
+          ESITO_PASSI: ${{ needs.controlli-passi.result }}
+          ESITO_MOTORI: ${{ needs.engines.result }}
+        run: |
+          echo "passi: $ESITO_PASSI · motori (4 shard): $ESITO_MOTORI"
+          [ "$ESITO_PASSI" = "success" ] && [ "$ESITO_MOTORI" = "success" ]

@@ -13394,6 +13394,9 @@ t("i controlli del deploy girano anche sulle PR (pr-controlli.yml = pages.yml fi
     ok(/test\/professionisti\.test\.mjs test\/professionisti-dati\.test\.mjs test\/menu-home\.test\.mjs test\/slider-pareri\.test\.mjs/.test(wf), nome + ": le suite piccole girano");
   }
   ok(/deploy:\s*\n\s*needs: \[build, engines\]/.test(pages), "il deploy aspetta anche TUTTI gli shard dei motori (cancello del deploy)");
+  /* il controllo obbligatorio di main si chiama «controlli»: dev'essere il job FINALE che copre passi e shard (altrimenti una PR coi motori rossi sarebbe unibile) */
+  ok(/\n  controlli:\n    if: always\(\)\n    needs: \[controlli-passi, engines\]\n/.test(pr), "pr-controlli.yml: il job «controlli» è l'ultimo, if: always(), dipende da passi e motori");
+  ok(/ESITO_PASSI: \$\{\{ needs\.controlli-passi\.result \}\}[\s\S]*ESITO_MOTORI: \$\{\{ needs\.engines\.result \}\}[\s\S]*\[ "\$ESITO_PASSI" = "success" \] && \[ "\$ESITO_MOTORI" = "success" \]/.test(pr), "e fallisce se uno dei due non è «success» (anche skipped o cancelled)");
   ok(/on:\s*\n\s*pull_request:/.test(pr), "gira sulle pull request");
 });
 /* ===== Solo planimetria (14/10, Simone: «non c'è un modo per mettere la planimetria in solo. Implementa l'opzione
