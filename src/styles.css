@@ -18,6 +18,16 @@
     /* accent brand (teal, uno solo) */
     --accent-tint:#e4f2f0;--accent-soft:#b9dcd7;--accent:#0d9488;--accent-strong:#0b7a70;--accent-bright:#14b8a6;
     --accent-deep:#096a61;   /* hover del bottone primario: 6,47:1 su bianco (audit 27/07) */
+    /* marchio: i gradini che NON cambiano col tema (--accent-strong e --accent-tint in scuro sono altri) e le tinte singole.
+       Nessun colore nuovo: sono i valori che erano scritti a mano (TAVOLA L1, 25/12). */
+    --accent-fill:#0b7a70;--accent-ink:#0f766e;--accent-rgb:13,148,136;--accent-bright-rgb:20,184,166;
+    --accent-chiaro:#e4f2f0;--accent-tint-chiaro:#f2faf8;--accent-tint-menta:#e6fffb;
+    --accent-night:#2dd4bf;--accent-night-rgb:45,212,191;--accent-night-ink:#5eead4;--accent-night-bg:#0d3b38;--accent-night-bg-2:#16302d;
+    --accent-night-soft:#7dd3c8;--accent-night-soft-2:#6fd3c6;
+    /* reparto Audio (cavi, stage box, channel list): NON segue il marchio. --dept-audio è sempre #0d9488, gli altri sono i
+       suoi gradini per testo, bordo e tema scuro. */
+    --dept-audio:#0d9488;--dept-audio-rgb:13,148,136;--dept-audio-ink:#0f766e;--dept-audio-fill:#0b7a70;--dept-audio-bordo:#0a5952;
+    --dept-audio-night:#2dd4bf;--dept-audio-night-ink:#5eead4;
     /* semantica canvas (invariata) */
     --canvas-monitor:#2563eb;--canvas-power:#dc2626;--canvas-tech:#b45309;--canvas-ink:#1f2937;
     /* feedback */
@@ -434,7 +444,7 @@
      rosso è quello chiaro, o non si legge. */
   .toast-act.toast-undo{border-color:rgba(248,113,113,.75);color:#fca5a5}
   .toast-act.toast-ok{border-color:rgba(255,255,255,.45);color:#fff}
-  .toast-act.toast-go{background:#0b7a70;border-color:#0b7a70;color:#fff;font-weight:700}
+  .toast-act.toast-go{background:var(--accent-fill);border-color:var(--accent-fill);color:#fff;font-weight:700}
   @media (pointer:coarse){ .toast-act{min-height:44px;padding:8px 16px} }
   /* Dove sta il messaggio. Il «bottom» era scritto inline nell'HTML, dove nessuna media query
      poteva toccarlo: su telefono l'avviso finiva SOPRA il dock, coprendo per 27 px i quattro
@@ -591,9 +601,9 @@
   .pg-cells{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:210px}
   .pg-cells button{aspect-ratio:1/1;border:1px solid var(--border);border-radius:9px;background:var(--surface);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
   .pg-cells button::before{content:"";width:9px;height:9px;border-radius:999px;background:var(--border-strong)}
-  .pg-cells button.on{border-color:var(--accent);background:rgba(13,148,136,.10)}
+  .pg-cells button.on{border-color:var(--accent);background:rgba(var(--accent-rgb),.10)}
   .pg-cells button.on::before{background:var(--accent)}
-  .pg-cells button:active{background:rgba(13,148,136,.16)}
+  .pg-cells button:active{background:rgba(var(--accent-rgb),.16)}
   body.dark .pg-cells button{background:#141a1d;border-color:#314046}
   /* 12, non 11: è l'UNICA riga che dice l'orientamento della griglia, sotto nove bersagli da 117
      px, e chi non la legge mette la batteria dalla parte del pubblico. (02/09) */
@@ -760,7 +770,7 @@
   .stage-empty-hint{fill:var(--text-3);font-size:19px;pointer-events:none;font-style:italic}
   body.dark .stage-empty-hint{fill:#94a3b8}
   /* Cablaggio audio calcolato (layer tecnico) — colore layer AUDIO = teal (architettura colori per layer) */
-  .cab-line{fill:none;stroke:#0d9488;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+  .cab-line{fill:none;stroke:var(--dept-audio,#0d9488);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
   .cab-line.cab-manual{stroke:#0e7490}
   .cab-return{fill:none;stroke:#06b6d4;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}   /* #23: piena come il microfonico, colore monitor */
   .cab-return.cab-manual{stroke:#0891b2}
@@ -773,14 +783,14 @@
   #monRows .patch-row:not(.patch-hd):not(.patch-sum):not(.unassigned) .ppatch{background:#e0f2fe}   /* token uscita monitor = tinta ciano coerente col dominio Output */
   body.dark #monRows .ppatch{color:#22d3ee}
   body.dark #monRows .patch-row:not(.patch-hd):not(.patch-sum):not(.unassigned) .ppatch{background:#0c2a33}
-  .cab-line.sel{stroke:#0f766e;stroke-width:3.6}
+  .cab-line.sel{stroke:var(--dept-audio-ink,#0f766e);stroke-width:3.6}
   .cab-del{fill:none;stroke:#9ca3af;stroke-width:1.6;stroke-dasharray:3 5;pointer-events:none}
-  .cab-snake{stroke:#0d9488;stroke-width:2;stroke-dasharray:9 5;opacity:.45;fill:none;pointer-events:none}
-  .cab-snake-lbl{fill:#0f766e;font-size:10px;font-weight:800;letter-spacing:.2px}
+  .cab-snake{stroke:var(--dept-audio,#0d9488);stroke-width:2;stroke-dasharray:9 5;opacity:.45;fill:none;pointer-events:none}
+  .cab-snake-lbl{fill:var(--dept-audio-ink,#0f766e);font-size:10px;font-weight:800;letter-spacing:.2px}
   /* fascia loom: stroke-opacity (NON opacity) — flattenCssToAttrs porta nel PDF solo fill/stroke-opacity */
-  .cab-loom{fill:none;stroke:#0d9488;stroke-linecap:round;stroke-opacity:.13;pointer-events:none}
-  .cab-loom-lbl{fill:#0f766e;font-size:9px;font-weight:800;letter-spacing:.3px;fill-opacity:.8}
-  .cab-seg{stroke:#0f766e;stroke-width:3.4;fill:none;pointer-events:none;opacity:.9;stroke-linecap:round}
+  .cab-loom{fill:none;stroke:var(--dept-audio,#0d9488);stroke-linecap:round;stroke-opacity:.13;pointer-events:none}
+  .cab-loom-lbl{fill:var(--dept-audio-ink,#0f766e);font-size:9px;font-weight:800;letter-spacing:.3px;fill-opacity:.8}
+  .cab-seg{stroke:var(--dept-audio-ink,#0f766e);stroke-width:3.4;fill:none;pointer-events:none;opacity:.9;stroke-linecap:round}
   .cab-seg-hit{stroke:transparent;stroke-width:16;fill:none;pointer-events:stroke;cursor:move}
   .cab-seg-hit[data-ori="h"]{cursor:ns-resize}
   .cab-seg-hit[data-ori="v"]{cursor:ew-resize}
@@ -855,7 +865,7 @@
   .bus-chip:hover{border-color:var(--accent);color:var(--accent-strong);background:var(--accent-tint)}
   .bus-chip:hover::before{color:var(--accent-strong)}
   .sbp.mon{background:#0891b2;border-color:#0891b2;color:#fff;cursor:default}
-  .sbp.snk{background:#0b7a70;border-color:#0b7a70;color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.25);cursor:default}
+  .sbp.snk{background:var(--dept-audio-fill,#0b7a70);border-color:var(--dept-audio-fill,#0b7a70);color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.25);cursor:default}
   /* .loadrow rimossa (29/07): la lista Power non è più una tabella a colonne — vedi .patch-lite.load-lite */
   .feed-seg{display:flex;align-items:center;border:1px solid var(--border);border-radius:8px;overflow:hidden}
   .feed-seg>div{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;padding:6px 4px;font-size:12px;cursor:pointer;background:var(--surface);color:var(--text-2);transition:background var(--dur-fast) var(--ease),color var(--dur-fast) var(--ease)}
@@ -947,12 +957,12 @@
     max-width:104px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .qa-namewrap{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.25}
   .qa-sub{font-size:12px;color:var(--text-2,#6b7280);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .qa-item:hover{background:rgba(13,148,136,.06)}
-  .qa-item.sel{background:rgba(13,148,136,.09)}
-  .qa-item.sel::before{content:"";position:absolute;left:3px;top:7px;bottom:7px;width:3px;border-radius:3px;background:#0d9488}
-  .qa-item.sel .qa-name{color:#0f766e;font-weight:640}
-  .qa-item.sel .qa-pill{background:rgba(13,148,136,.13);color:#0f766e}
-  .qa-item.sel .qa-ico{background:rgba(13,148,136,.14)}
+  .qa-item:hover{background:rgba(var(--accent-rgb),.06)}
+  .qa-item.sel{background:rgba(var(--accent-rgb),.09)}
+  .qa-item.sel::before{content:"";position:absolute;left:3px;top:7px;bottom:7px;width:3px;border-radius:3px;background:var(--accent)}
+  .qa-item.sel .qa-name{color:var(--accent-ink);font-weight:640}
+  .qa-item.sel .qa-pill{background:rgba(var(--accent-rgb),.13);color:var(--accent-ink)}
+  .qa-item.sel .qa-ico{background:rgba(var(--accent-rgb),.14)}
   .qa-foot{display:flex;align-items:center;gap:10px;padding:7px 12px;border-top:1px solid #ece7de;font-size:11px;color:#8d867b;flex:none}
   .qa-foot .qa-sp{margin-left:auto}
   .qa-kbd{font-size:10px;font-weight:700;border:1px solid #e7e2da;border-radius:5px;padding:1px 5px;
@@ -1011,12 +1021,12 @@
   body.dark .qa-ico{background:rgba(139,148,158,.12)}
   body.dark .qa-foot,body.dark .qa-body{border-top-color:#2a3138}
   body.dark .qa-kbd{border-color:#2a3138}
-  body.dark .qa-item.sel .qa-ico{background:rgba(45,212,191,.16)}
-  body.dark .qa-item:hover{background:rgba(45,212,191,.08)}
-  body.dark .qa-item.sel{background:rgba(45,212,191,.13)}
-  body.dark .qa-item.sel::before{background:#2dd4bf}
-  body.dark .qa-item.sel .qa-name{color:#5eead4}
-  body.dark .qa-item.sel .qa-pill{background:rgba(45,212,191,.16);color:#5eead4}
+  body.dark .qa-item.sel .qa-ico{background:rgba(var(--accent-night-rgb),.16)}
+  body.dark .qa-item:hover{background:rgba(var(--accent-night-rgb),.08)}
+  body.dark .qa-item.sel{background:rgba(var(--accent-night-rgb),.13)}
+  body.dark .qa-item.sel::before{background:var(--accent-night)}
+  body.dark .qa-item.sel .qa-name{color:var(--accent-night-ink)}
+  body.dark .qa-item.sel .qa-pill{background:rgba(var(--accent-night-rgb),.16);color:var(--accent-night-ink)}
   /* Completamento del microfono (29/07) — si scrive «u87» nel campo Microfono e i modelli compaiono.
      Stessa grammatica visiva della quick-add (riquadro flottante, barretta teal sulla voce scelta),
      righe piu' compatte: qui la riga e' un nome corto + la scheda in piccolo, non un'anteprima. */
@@ -1031,39 +1041,39 @@
   .mic-ac-sub{flex:1;min-width:0;font-size:11px;color:var(--text-3,#8d867b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mic-ac-48{flex:none;font-size:9px;font-weight:700;letter-spacing:.03em;color:var(--accent-strong,#0f766e);
     background:var(--accent-tint,rgba(13,148,136,.11));padding:2px 6px;border-radius:99px}
-  .mic-ac-item:hover{background:rgba(13,148,136,.06)}
-  .mic-ac-item.sel{background:rgba(13,148,136,.09)}
-  .mic-ac-item.sel::before{content:"";position:absolute;left:3px;top:6px;bottom:6px;width:3px;border-radius:3px;background:#0d9488}
-  .mic-ac-item.sel .mic-ac-k{color:#0f766e}
+  .mic-ac-item:hover{background:rgba(var(--accent-rgb),.06)}
+  .mic-ac-item.sel{background:rgba(var(--accent-rgb),.09)}
+  .mic-ac-item.sel::before{content:"";position:absolute;left:3px;top:6px;bottom:6px;width:3px;border-radius:3px;background:var(--accent)}
+  .mic-ac-item.sel .mic-ac-k{color:var(--accent-ink)}
   body.dark .mic-ac{background:#141a1f;border-color:#2a3138}
-  body.dark .mic-ac-item:hover{background:rgba(45,212,191,.08)}
-  body.dark .mic-ac-item.sel{background:rgba(45,212,191,.13)}
-  body.dark .mic-ac-item.sel::before{background:#2dd4bf}
-  body.dark .mic-ac-item.sel .mic-ac-k{color:#5eead4}
-  .cab-lbl{fill:#0f766e;font-size:9.5px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:2.6px;pointer-events:none}
+  body.dark .mic-ac-item:hover{background:rgba(var(--accent-night-rgb),.08)}
+  body.dark .mic-ac-item.sel{background:rgba(var(--accent-night-rgb),.13)}
+  body.dark .mic-ac-item.sel::before{background:var(--accent-night)}
+  body.dark .mic-ac-item.sel .mic-ac-k{color:var(--accent-night-ink)}
+  .cab-lbl{fill:var(--dept-audio-ink,#0f766e);font-size:9.5px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:2.6px;pointer-events:none}
   .cab-ghost{pointer-events:none}
-  .cab-ghost rect{fill:rgba(13,148,136,.10);stroke:#0d9488;stroke-width:1.6;stroke-dasharray:5 4}
-  .cab-ghost text{fill:#0f766e;font-size:10px;font-weight:700}
+  .cab-ghost rect{fill:rgba(var(--dept-audio-rgb,13,148,136),.10);stroke:var(--dept-audio,#0d9488);stroke-width:1.6;stroke-dasharray:5 4}
+  .cab-ghost text{fill:var(--dept-audio-ink,#0f766e);font-size:10px;font-weight:700}
   .cab-badge{pointer-events:none}
-  .cab-badge rect{fill:#0d9488}
+  .cab-badge rect{fill:var(--dept-audio,#0d9488)}
   .cab-badge text{fill:#fff;font-size:9px;font-weight:700}
   .cab-home{pointer-events:none}
-  .cab-home rect:not(.cab-homehit){fill:#0f766e;stroke:#0a5952;stroke-width:1.5}   /* il rettangolo di aggancio (.cab-homehit) resta trasparente: coprirebbe il testo (16/11) */
+  .cab-home rect:not(.cab-homehit){fill:var(--dept-audio-ink,#0f766e);stroke:var(--dept-audio-bordo,#0a5952);stroke-width:1.5}   /* il rettangolo di aggancio (.cab-homehit) resta trasparente: coprirebbe il testo (16/11) */
   .cab-home text{fill:#fff;font-size:10px;font-weight:700;letter-spacing:.3px}
   .cab-warn{fill:none;stroke:#dc2626;stroke-width:2.5;stroke-dasharray:4 3;pointer-events:none}
   /* Layer v2: pallino sorgente sempre visibile (evidente, al centro) + capo monitor + canale alla partenza */
-  .cab-srcdot{fill:#0d9488;stroke:#fff;stroke-width:2;pointer-events:none}
-  .cab-srcdot-pend{fill:#fff;stroke:#0d9488;stroke-width:2;stroke-dasharray:3 2.2}
+  .cab-srcdot{fill:var(--dept-audio,#0d9488);stroke:#fff;stroke-width:2;pointer-events:none}
+  .cab-srcdot-pend{fill:#fff;stroke:var(--dept-audio,#0d9488);stroke-width:2;stroke-dasharray:3 2.2}
   .cab-mondot{fill:#0891b2;stroke:#fff;stroke-width:1.8;pointer-events:none}
-  .cab-boxdot{fill:#fff;stroke:#0d9488;stroke-width:3;pointer-events:none}
-  body.dark .cab-boxdot{fill:#0e1214;stroke:#2dd4bf}
+  .cab-boxdot{fill:#fff;stroke:var(--dept-audio,#0d9488);stroke-width:3;pointer-events:none}
+  body.dark .cab-boxdot{fill:#0e1214;stroke:var(--dept-audio-night,#2dd4bf)}
   /* stagebox coerente con gli I/O (variante A): barre riempimento IN/OUT */
   .cab-iobox,.cab-iobar-bg,.cab-iobar-in,.cab-iobar-out,.cab-iolbl,.cab-iobox-lbl{pointer-events:none}
   .cab-iobar-bg{fill:#e5e7eb}
-  .cab-iobar-in{fill:#0d9488}
+  .cab-iobar-in{fill:var(--dept-audio,#0d9488)}
   .cab-iobar-out{fill:#0891b2}
   .cab-iolbl{font-size:7px;font-family:var(--font-mono,ui-monospace);font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:2px}
-  .cab-iobar-in-t{fill:#0d9488}
+  .cab-iobar-in-t{fill:var(--dept-audio,#0d9488)}
   .cab-iobar-out-t{fill:#0891b2}
   .cab-iolbl-cap{fill:#9ca3af}
   .cab-iobox-lbl{font-size:9px;font-weight:700;fill:#334155;paint-order:stroke;stroke:#fff;stroke-width:2.4px}
@@ -1075,11 +1085,11 @@
   body.dark .cab-mondot{stroke:#0e1214}
   .cab-hit{fill:none;stroke:transparent;stroke-width:14;pointer-events:none}
   .cab-editable .cab-hit{pointer-events:stroke;cursor:pointer}
-  .cab-editable .cab-hit:hover{stroke:rgba(13,148,136,.22)}   /* Fase B: hover evidenzia il cavo (banda teal soffusa, stile Max MSP) */
-  .cab-endpt{fill:#fff;stroke:#0d9488;stroke-width:3.4;pointer-events:none}   /* Fase B: estremo del cavo, trascinabile per riconnettere */
+  .cab-editable .cab-hit:hover{stroke:rgba(var(--dept-audio-rgb,13,148,136),.22)}   /* Fase B: hover evidenzia il cavo (banda teal soffusa, stile Max MSP) */
+  .cab-endpt{fill:#fff;stroke:var(--dept-audio,#0d9488);stroke-width:3.4;pointer-events:none}   /* Fase B: estremo del cavo, trascinabile per riconnettere */
   .cab-endpt-hit{fill:transparent;stroke:none}   /* area di presa larga sopra la maniglia visibile */
   .cab-editable .cab-endpt{pointer-events:all;cursor:grab}
-  .cab-editable .cab-endpt:hover{stroke:#0f766e;stroke-width:4.2}
+  .cab-editable .cab-endpt:hover{stroke:var(--dept-audio-ink,#0f766e);stroke-width:4.2}
   .cab-editable .cab-endpt-hit:hover{stroke:none}
   .cab-endpt-ret{stroke:#06b6d4}   /* #17: estremo box del ritorno, colore monitor */
   .cab-editable .cab-endpt-ret:hover{stroke:#0891b2}
@@ -1453,10 +1463,10 @@
   .layer-legend .lg-sw{flex:0 0 22px;height:10px;box-sizing:border-box;border-radius:3px}
   .layer-legend .lg-in{background:#92400e;border:1.5px solid #7c2d12}
   .layer-legend .lg-feed{height:0;border-top:3px dashed #d97706;border-radius:0}
-  .layer-legend .lg-box{background:rgba(13,148,136,.12);border:1.6px dashed #0d9488}
+  .layer-legend .lg-box{background:rgba(var(--dept-audio-rgb,13,148,136),.12);border:1.6px dashed var(--dept-audio,#0d9488)}
   body.dark .layer-legend .lg-feed{border-top-color:#fbbf24}
   body.dark .layer-legend .lg-in{background:#b45309;border-color:#fbbf24}
-  body.dark .layer-legend .lg-box{border-color:#5eead4}
+  body.dark .layer-legend .lg-box{border-color:var(--dept-audio-night-ink,#5eead4)}
   body.dark .elec-line{stroke:#f59e0b}
   body.dark .elec-feed,body.dark .elec-line.elec-cee{stroke:#fbbf24}
   /* monitoraggio digitale (fuchsia) */
@@ -1478,15 +1488,15 @@
   body.dark .elec-lbl-feed{fill:#fbbf24}
   body.dark .elec-ghost text{fill:#fcd34d}
   body.dark .cab-lbl{stroke:#0e1214}
-  body.dark .cab-line{stroke:#2dd4bf}
+  body.dark .cab-line{stroke:var(--dept-audio-night,#2dd4bf)}
   body.dark .cab-line.cab-manual{stroke:#22d3ee}
-  body.dark .cab-snake{stroke:#2dd4bf}
-  body.dark .cab-loom{stroke:#2dd4bf}
-  body.dark .cab-loom-lbl{fill:#5eead4}
+  body.dark .cab-snake{stroke:var(--dept-audio-night,#2dd4bf)}
+  body.dark .cab-loom{stroke:var(--dept-audio-night,#2dd4bf)}
+  body.dark .cab-loom-lbl{fill:var(--dept-audio-night-ink,#5eead4)}
   body.dark .net-line{stroke:#818cf8}
   body.dark .net-lbl{fill:#a5b4fc;stroke:#0e1214}
-  body.dark .cab-lbl,body.dark .cab-ghost text{fill:#5eead4}
-  body.dark .cab-home rect:not(.cab-homehit){fill:#0d9488;stroke:#0a5952}
+  body.dark .cab-lbl,body.dark .cab-ghost text{fill:var(--dept-audio-night-ink,#5eead4)}
+  body.dark .cab-home rect:not(.cab-homehit){fill:var(--dept-audio,#0d9488);stroke:var(--dept-audio-bordo,#0a5952)}
   .dim-edge{fill:var(--n-600);font-size:14px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:3.5px;stroke-linejoin:round}
   .dim-h{fill:var(--canvas-tech);font-size:13px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:3.5px;stroke-linejoin:round}
   /* SVG — tratti base */
@@ -1508,11 +1518,11 @@
   /* EVIDENZIA dalla lista (28/07): due pulsazioni dell'alone teal, poi svanisce. Non è una selezione:
      l'elemento non entra in selSet e il pannello di destra non cambia. */
   @keyframes itFlash{
-    0%{ filter:drop-shadow(0 0 0 rgba(13,148,136,0)) }
-    18%{ filter:drop-shadow(0 0 7px rgba(13,148,136,.95)) }
-    46%{ filter:drop-shadow(0 0 1px rgba(13,148,136,.35)) }
-    68%{ filter:drop-shadow(0 0 7px rgba(13,148,136,.9)) }
-    100%{ filter:drop-shadow(0 0 0 rgba(13,148,136,0)) }
+    0%{ filter:drop-shadow(0 0 0 rgba(var(--accent-rgb),0)) }
+    18%{ filter:drop-shadow(0 0 7px rgba(var(--accent-rgb),.95)) }
+    46%{ filter:drop-shadow(0 0 1px rgba(var(--accent-rgb),.35)) }
+    68%{ filter:drop-shadow(0 0 7px rgba(var(--accent-rgb),.9)) }
+    100%{ filter:drop-shadow(0 0 0 rgba(var(--accent-rgb),0)) }
   }
   .it-flash{animation:itFlash 1.6s ease-out}
   @media (prefers-reduced-motion:reduce){ .it-flash{animation:none;outline:2px solid var(--accent);outline-offset:3px} }
@@ -1558,7 +1568,7 @@ svg.names-hidden .orc-name{display:none}
 .orc-row{margin-top:8px;padding:8px 10px;border:1px solid var(--line,#e5e7eb);border-radius:8px;font-size:12px}
 .orc-row .orc-hd{font-weight:600;margin-bottom:4px}.orc-row .orc-prod{font-weight:400;color:var(--text-3,#6b7280);margin-left:4px}
 .orc-row .orc-line{padding:2px 0}.orc-row .orc-line.ok{color:#0d9488}.orc-row .orc-line.wait{color:#2563eb}.orc-row .orc-line.open{color:#b45309}.orc-row .orc-line.off{color:var(--text-3,#6b7280)}
-.orc-row .orc-link{display:inline-block;margin-top:6px;color:#0d9488;font-weight:600;text-decoration:none;min-height:24px}
+.orc-row .orc-link{display:inline-block;margin-top:6px;color:var(--accent);font-weight:600;text-decoration:none;min-height:24px}
 .orc-row .orc-link + .orc-link{margin-left:14px}
 .lbl.sub{font-weight:400;fill:#6b7280;font-size:12px;stroke-width:2.6}
 /* POSTI NUMERATI (06/10): il numero nella sedia, la fila ai capi, la legenda. Non sono .lbl: «nomi
@@ -1577,7 +1587,7 @@ svg.names-hidden .orc-name{display:none}
 .posti-dlg .posti-esito{margin:10px 0 0;font-weight:600}
   /* «qui c'è una nota da leggere»: colore d'accento, sta al nome come un asterisco a una voce di
      tabella. Eredita lo stroke bianco del nome, quindi regge anche sui fondi scuri. */
-  .lbl-dot{fill:#0d9488;font-weight:800}
+  .lbl-dot{fill:var(--accent);font-weight:800}
   /* Anti-confusione (K): nascondi i NOMI degli strumenti (non le quote .sub) quando il palco è
      rimpicciolito o l'utente li spegne; il selezionato e quello sotto il mouse restano leggibili */
   svg.names-hidden .item .lbl:not(.sub){display:none}
@@ -1942,7 +1952,7 @@ svg.names-hidden .orc-name{display:none}
   /* F2: griglia porte stagebox + popover porta/nome breve */
   .sbports{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin-top:3px}
   .sbp{aspect-ratio:1;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;cursor:pointer;border:1px solid var(--border);color:var(--text-3);background:var(--surface)}
-  .sbp.uso{background:var(--accent);border-color:var(--accent);color:#fff;cursor:default}
+  .sbp.uso{background:var(--dept-audio,#0d9488);border-color:var(--dept-audio,#0d9488);color:#fff;cursor:default}
   .sbp.pin{background:var(--n-800);border-color:var(--n-800);color:#fff;cursor:default}
   .sbp.ris{background:var(--warning-bg);border-color:var(--warning-border);color:var(--warning)}
   /* ═══ CHANNEL LIST a schermo intero (28/07, variante C) ═══
@@ -2160,7 +2170,7 @@ svg.names-hidden .orc-name{display:none}
   body.dark .cfm-ico{background:#3a1d1f;color:#fca5a5}
   /* finestra di benvenuto (prima apertura): card con testata brand tinta */
   .wl-card{background:var(--surface);border-radius:var(--r-xl);box-shadow:var(--elev-4);width:440px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);overflow:auto}
-  .wl-head{background:linear-gradient(135deg,var(--accent-tint),#f2faf8);padding:24px 28px 18px;border-bottom:1px solid var(--border)}
+  .wl-head{background:linear-gradient(135deg,var(--accent-tint),var(--accent-tint-chiaro));padding:24px 28px 18px;border-bottom:1px solid var(--border)}
   .wl-badge{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--accent-strong);background:var(--surface);border:1px solid var(--accent-soft);border-radius:var(--r-pill);padding:3px 9px;margin-bottom:10px;text-transform:uppercase}
   .wl-title{font-size:21px;font-weight:800;letter-spacing:-.01em;margin-bottom:2px;color:var(--text)}
   .wl-title span{color:var(--accent)}
@@ -2467,7 +2477,7 @@ svg.names-hidden .orc-name{display:none}
     background:var(--bg);color:var(--text)}
   /* gli sfondi che usavano il teal scuro: in scuro passano ad --accent/--accent-deep, che col bianco
      sopra restano leggibili (--accent-strong ora è chiaro e servirebbe testo scuro) */
-  body.dark #selProps .btn.primary{background:#0b7a70;border-color:#0b7a70;color:#fff}   /* come sopra: var(--accent) col bianco = 3,74:1 */
+  body.dark #selProps .btn.primary{background:var(--accent-fill);border-color:var(--accent-fill);color:#fff}   /* come sopra: var(--accent) col bianco = 3,74:1 */
   body.dark #selProps .btn.primary:hover{background:var(--accent-deep);border-color:var(--accent-deep)}
   /* Bottoni del pannello col mouse sopra, in scuro (pezzetti 26/11): `#selProps .btn:hover` usa --n-100, che in scuro resta chiaro
      (#edebe4) sotto il testo chiaro: «Specchia», «Duplica», «Attiva la patch DMX» sparivano al passaggio (1,1:1).
@@ -2495,11 +2505,11 @@ svg.names-hidden .orc-name{display:none}
   body.dark .btn{background:#222b38;color:#e5e7eb}
   body.dark .btn:hover{background:#2c3848}
   /* le varianti vanno ri-dichiarate in dark: `body.dark .btn` (0,2,1) batte `.btn.primary` (0,2,0) */
-  /* «Crea il palco» (.wl-cta) non è un .btn: senza questa riga in scuro restava bianco su #5eead4 = 1,48:1,
+  /* «Crea il palco» (.wl-cta) non è un .btn: senza questa riga in scuro restava bianco su var(--accent-night-ink) = 1,48:1,
      invisibile, sul primo pulsante del percorso (revisione 28/09) */
-  body.dark .wl-cta{background:#0b7a70;color:#fff}
-  body.dark .btn.primary{background:#0b7a70;color:#fff}   /* teal scuro: testo bianco 5,21:1. Era var(--accent) col testo #e5e7eb = 3,02:1 su Crea il palco, Condividi, Report PDF (revisione 25/09) */
-  body.dark .btn.primary:hover{background:#096a61}   /* --accent-strong in scuro è chiaro: da sfondo renderebbe illeggibile il testo bianco */
+  body.dark .wl-cta{background:var(--accent-fill);color:#fff}
+  body.dark .btn.primary{background:var(--accent-fill);color:#fff}   /* teal scuro: testo bianco 5,21:1. Era var(--accent) col testo #e5e7eb = 3,02:1 su Crea il palco, Condividi, Report PDF (revisione 25/09) */
+  body.dark .btn.primary:hover{background:var(--accent-deep)}   /* --accent-strong in scuro è chiaro: da sfondo renderebbe illeggibile il testo bianco */
   body.dark .btn.danger{background:#3a1d1f;color:#fca5a5}
   body.dark #catalog{background:#1b2327;border-right-color:#2c3a3f}
   body.dark #catalog .cat-head{background:#20292e;border-color:#314046;color:#cbd5e1}
@@ -2509,7 +2519,7 @@ svg.names-hidden .orc-name{display:none}
   body.dark #catalog .cat-head.open .count{background:#1e40af;color:#dbe4ff}
   body.dark #catalog h4{color:#5eb8c7;border-left-color:#2b6c78}
   body.dark #catalog .sub-head{background:#13202a;border-color:#234852;color:#5eb8c7}
-  body.dark #catalog .sub-head.open{background:#0d9488;border-color:#0d9488;color:#fff}
+  body.dark #catalog .sub-head.open{background:var(--accent);border-color:var(--accent);color:#fff}
   body.dark #catalog button{background:#20292e;border-color:#314046;color:#e5e7eb}
   body.dark #catalog button:hover{background:#222b38;border-color:#3a4658}
   body.dark #catalog .sub-body{background:#141a23;border-left-color:#2b4a4e}
@@ -2533,7 +2543,7 @@ svg.names-hidden .orc-name{display:none}
   body.dark .mcard input,body.dark .mcard select{background:#141a1d;border-color:#314046;color:#e5e7eb}
   body.dark .wl-card{background:#20292e}
   body.dark .wl-head{background:linear-gradient(135deg,#172a27,#1a2226);border-color:#314046}
-  body.dark .wl-badge{background:#141a1d;border-color:#2f4f49;color:#14b8a6}
+  body.dark .wl-badge{background:#141a1d;border-color:#2f4f49;color:var(--accent-bright)}
   body.dark .wl-title{color:#e5e7eb}
   body.dark .wl-tag,body.dark .wl-step{color:#96a5a1}
   body.dark .wl-step b{background:#2a3138;color:#e5e7eb}
@@ -2884,7 +2894,7 @@ body.viewmode.consult-viewer.cl-view #props #chanlist{ display:block; max-width:
 /* T2 — foglio Rider tecnico (documento: sezioni derivate + testo editabile) */
 .pdf-rider-sheet .pdf-rider-sec{ padding:9px 14px; border-top:1px solid #eef1f4; }
 .pdf-rider-sheet .pdf-rider-h{ font-size:11px; font-weight:800; letter-spacing:.3px; text-transform:uppercase; color:#4338ca; margin-bottom:3px; }
-.pdf-rider-sheet .pdf-rider-auto{ font-size:10px; font-weight:700; color:#0d9488; background:#e6fffb; border-radius:4px; padding:1px 5px; letter-spacing:0; text-transform:none; vertical-align:1px; }
+.pdf-rider-sheet .pdf-rider-auto{ font-size:10px; font-weight:700; color:var(--accent); background:var(--accent-tint-menta); border-radius:4px; padding:1px 5px; letter-spacing:0; text-transform:none; vertical-align:1px; }
 .pdf-rider-sheet .pdf-rider-b{ font-size:13px; color:#111827; line-height:1.5; }
 .pdf-rider-sheet .pdf-rider-contact{ padding:10px 14px; border-top:1px solid #eef1f4; font-size:12px; color:#374151; font-style:italic; }
 .pdf-rider-sheet .pdf-rider-crow{ font-size:12px; color:#111827; line-height:1.55; }
@@ -3259,13 +3269,13 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
   .vstep.done .vdot{font-size:0}
   .vstep.done .vdot::before{font-size:11px}
   .vstep.done{background:var(--accent-tint)}
-  body.dark .vstep.done{background:rgba(20,184,166,.08)}
+  body.dark .vstep.done{background:rgba(var(--accent-bright-rgb),.08)}
   body.dark .vstep.active{background:#1b2327}
   /* NB: niente "main{position:relative}" qui — main è già relative nella regola base, e ridichiararlo DOPO
      la media query mobile sovrascriveva "main{position:fixed}" collassando il palco su mobile (bug 04→07/07).
      Il banner qui sotto resta ancorato: anche position:fixed è containing block per gli absolute. */
   #venueCalibBanner{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--n-800);color:#fff;border-radius:999px;padding:8px 16px;font-size:13px;box-shadow:0 8px 24px rgba(38,33,24,.28);z-index:30;white-space:nowrap;pointer-events:none}
-  #venueCalibBanner b{color:#7dd3c8}
+  #venueCalibBanner b{color:var(--accent-night-soft)}
   /* SP-06 — LA VISTA ATTIVA SI DICHIARA (06/09). Aprire una lista tecnica cambia il disegno:
      i musicisti diventano punti di sezione e il resto va in secondo piano. Senza una riga che lo
      dica, e con l'uscita affidata a Esc o a un clic sul vuoto, la cosa si legge come «ho perso il
@@ -3350,7 +3360,7 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
   body.dark #venueCalibPop{background:#1b2327;border-color:#314046}
   .venue-calib-elastic{stroke:#3b82f6;stroke-dasharray:6 4;fill:none}
   /* drop della planimetria sul foglio (UX C) */
-  main.venue-dropping::after{content:"Rilascia qui la planimetria";position:absolute;top:14px;right:14px;bottom:14px;left:14px;inset:14px;border:2.5px dashed var(--accent);border-radius:14px;background:rgba(13,148,136,.07);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:var(--accent);z-index:40;pointer-events:none}
+  main.venue-dropping::after{content:"Rilascia qui la planimetria";position:absolute;top:14px;right:14px;bottom:14px;left:14px;inset:14px;border:2.5px dashed var(--accent);border-radius:14px;background:rgba(var(--accent-rgb),.07);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:var(--accent);z-index:40;pointer-events:none}
 
 
 /* SEO-08 — robustezza anti-overflow della welcome card su schermi stretti (<~400px). Non-regressivo: agisce solo quando il contenuto starebbe per sforare il contenitore, invisibile altrimenti. Verifica finale su device reale. */
@@ -3518,7 +3528,7 @@ body.dark .riser-lock{fill:#e8eef0} body.dark .riser-lock .rl-arc{stroke:#e8eef0
 /* Qui c'erano due regole per l'«Elimina» delle luci: `color:var(--danger)` (lo diceva gia'
    `.btn.danger`) e `border-color`, che su un bottone con `border:none` non disegna niente.
    Non cambiavano un pixel. L'aspetto ora lo detta `#props .btn.danger`, uguale per tutti. */
-body.dark .lrow:hover,body.dark .lrow.sel{background:#0d3b38}
+body.dark .lrow:hover,body.dark .lrow.sel{background:var(--accent-night-bg)}
 body.dark .lrow>.lpin:hover{background:#20292e}
 /* Sezione LUCI del rider: intestazione per funzione + voci, come in un rider vero */
 .pdf-rider-lh{font-weight:700;margin:7px 0 1px}
@@ -3875,7 +3885,7 @@ body.venue-calib #vistaBanner{display:none}
     border-radius:10px;background:var(--surface);box-shadow:0 2px 8px rgba(0,0,0,.12);cursor:pointer}
   main .m-mini svg{display:block;width:120px;height:64px}
   #mMiniSvg .mm-palco{fill:var(--n-100);stroke:var(--n-600);stroke-width:1.2;vector-effect:non-scaling-stroke}
-  #mMiniSvg .mm-vista{fill:rgba(13,148,136,.14);stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke}
+  #mMiniSvg .mm-vista{fill:rgba(var(--accent-rgb),.14);stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke}
 }
 
 /* ── PRIMO AVVIO, SUL TELEFONO (13/09) ────────────────────────────────────────────────────────────
@@ -4374,7 +4384,7 @@ body.dark #custGuida{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 .cust-vuoto{fill:var(--text-3);pointer-events:none}
 body.dark .cust-righello text{fill:#cbd5e1}
 /* il rettangolo sul palco, le forme che si disegnano e le loro misure (in pixel fissi a ogni zoom) */
-.cust-area{fill:rgba(13,148,136,.10);stroke:var(--accent);stroke-width:2;stroke-dasharray:8 5;vector-effect:non-scaling-stroke;pointer-events:none}
+.cust-area{fill:rgba(var(--accent-rgb),.10);stroke:var(--accent);stroke-width:2;stroke-dasharray:8 5;vector-effect:non-scaling-stroke;pointer-events:none}
 .cust-forma-prev{pointer-events:none}
 .cust-forma-prev>rect,.cust-forma-prev>ellipse,.cust-forma-prev>line{opacity:.85}
 .cust-misura{pointer-events:none}
@@ -4444,7 +4454,7 @@ body.dark .cust-quota text{fill:#1a1814}
 .cust-incl-riga input{margin-top:3px;flex:none}
 .cust-incl-nota{margin:8px 0 0;font-size:13px;color:var(--text-2);min-height:0}
 .cust-incl-nota:empty{display:none}
-.cust-incl-si{fill:rgba(13,148,136,.22);stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:none}
+.cust-incl-si{fill:rgba(var(--accent-rgb),.22);stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:none}
 .cust-incl-no{fill:none;stroke:var(--n-500);stroke-width:1.5;stroke-dasharray:4 3;vector-effect:non-scaling-stroke;pointer-events:none}
 .cust-area-prima{fill:none;stroke:var(--accent);stroke-width:1;stroke-dasharray:2 3;opacity:.7;vector-effect:non-scaling-stroke;pointer-events:none}
 .guide-actions .btn:disabled{opacity:.45;cursor:not-allowed}
@@ -4603,7 +4613,7 @@ body.cust-editor #proInvito{display:none !important}
 }
 /* Lotto 6 — conferme che non distruggono niente (Nuovo, Apri copia, Apri progetto): colori della marca, non rossi */
 .cfm-ico.neutro{background:var(--accent-tint);color:var(--accent-strong)}
-body.dark .cfm-ico.neutro{background:#12333a;color:#7dd3c8}
+body.dark .cfm-ico.neutro{background:#12333a;color:var(--accent-night-soft)}
 .mrow-nota{margin:2px 14px 8px;font-size:12px;line-height:1.45;color:var(--text-3)}
 #pdfVersioneFrase{margin-top:4px}
 /* Lotto 9 — «?»: guide per il punto in cui si è */
@@ -4731,7 +4741,7 @@ body:not(.f-esporta) #pdfAltriMenu #pdfTeatroBox{display:none !important}
 #pdfPngBtn{min-height:40px;padding:0 14px;font-weight:600;white-space:nowrap}
 #pdfPngBtn .tx-corto{display:none}
 body.dark .px-altre{background:#1b2328;border-color:#2c363d}
-body.dark .px-dove{background:#16302d;color:#6fd3c6}
+body.dark .px-dove{background:var(--accent-night-bg-2);color:var(--accent-night-soft-2)}
 body.dark .pdf-altri-menu{background:#20292e;border-color:#2c363d}
 body.dark .pdf-export .pdf-exp-foot .mstatus.warn{background:#2a2412;border-color:#5b4a14;color:#f3d98b}
 /* TELEFONO: foglio in alto e compatto, scelte sotto */
@@ -4814,7 +4824,7 @@ body.dark .pdf-export .pdf-exp-foot .mstatus.warn{background:#2a2412;border-colo
 .pdf-export.px-compatti #pdfFuoriPalco>div+div{margin-top:4px !important}
 .pdf-export.px-compatti #pdfFuoriPalco .btn{min-height:0;padding:2px 9px;font-size:13px}
 .pdf-export.px-compatti .px-det:not(.aperto){display:none}
-body.dark .pdf-export .px-det-b{color:#6fd3c6}
+body.dark .pdf-export .px-det-b{color:var(--accent-night-soft-2)}
 /* il piè: «comprende chi sta fuori…» — il «·» è lo stile, e su telefono (dove «Scala risultante» è nascosta) la frase parte da sola */
 .pdf-export .px-fuori::before{content:" \00b7  "}
 @media(max-width:720px){
@@ -4890,11 +4900,11 @@ body.cambio-vista #catalog{pointer-events:none;opacity:.55}
    Corrente = spesso a tratti lunghi · DMX = a puntini. Colori scritti per esteso (niente var()): queste regole finiscono
    anche nell'SVG dei fogli. Le classi `cu-<famiglia>` sono il campione della legenda (pastiglie e foglio): stessi valori dei cavi. */
 .cu-tratto{fill:none}
-.cu-audio,.cavi-uniti .cab-line,.cavi-uniti .cab-return,.cavi-uniti .cu-coax{stroke:#0d9488;stroke-width:2.4;stroke-dasharray:none;stroke-linecap:round;opacity:1}
-.cavi-uniti .cab-snake{stroke:#0d9488;stroke-width:3.8;stroke-dasharray:none;opacity:.85}
-.cavi-uniti .cab-line.sel,.cavi-uniti .cab-return.sel{stroke:#0f766e;stroke-width:3.8}
-.cavi-uniti .cab-mondot{fill:#0d9488}
-.cavi-uniti .cab-lbl-ret,.cavi-uniti .cu-coax-lbl{fill:#0f766e}
+.cu-audio,.cavi-uniti .cab-line,.cavi-uniti .cab-return,.cavi-uniti .cu-coax{stroke:var(--dept-audio,#0d9488);stroke-width:2.4;stroke-dasharray:none;stroke-linecap:round;opacity:1}
+.cavi-uniti .cab-snake{stroke:var(--dept-audio,#0d9488);stroke-width:3.8;stroke-dasharray:none;opacity:.85}
+.cavi-uniti .cab-line.sel,.cavi-uniti .cab-return.sel{stroke:var(--dept-audio-ink,#0f766e);stroke-width:3.8}
+.cavi-uniti .cab-mondot{fill:var(--dept-audio,#0d9488)}
+.cavi-uniti .cab-lbl-ret,.cavi-uniti .cu-coax-lbl{fill:var(--dept-audio-ink,#0f766e)}
 .cu-rete,.cavi-uniti .net-line,.cavi-uniti .mond-line{stroke:#4f46e5;stroke-width:2.2;stroke-dasharray:8 5;stroke-linecap:butt}
 .cavi-uniti .net-line.net-sec{stroke-width:1.6}
 .cavi-uniti .mond-line.sel{stroke:#3730a3;stroke-width:3.4;stroke-dasharray:8 5}
@@ -4905,21 +4915,21 @@ body.cambio-vista #catalog{pointer-events:none;opacity:.55}
 .cu-dmx,.dmx-line{fill:none;stroke:#db2777;stroke-width:2.4;stroke-dasharray:1.5 5.5;stroke-linecap:round;stroke-linejoin:round}
 .dmx-line{pointer-events:none}
 /* C5: segno del terminatore da 120 Ω (barretta di traverso sull'ultimo apparecchio della linea) */
-.pa-line{fill:none;stroke:#0d9488;stroke-width:3.2;stroke-dasharray:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-.pa-lbl{fill:#0f766e;font-size:10px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:2.6px;pointer-events:none}
-body.dark .pa-lbl{fill:#5eead4;stroke:#0e1214}
-body.dark .cavi-uniti .pa-lbl{fill:#0f766e;stroke:#fff}
+.pa-line{fill:none;stroke:var(--dept-audio,#0d9488);stroke-width:3.2;stroke-dasharray:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.pa-lbl{fill:var(--dept-audio-ink,#0f766e);font-size:10px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:2.6px;pointer-events:none}
+body.dark .pa-lbl{fill:var(--dept-audio-night-ink,#5eead4);stroke:#0e1214}
+body.dark .cavi-uniti .pa-lbl{fill:var(--dept-audio-ink,#0f766e);stroke:#fff}
 .dmx-term{fill:none;stroke:#db2777;stroke-width:3.6;stroke-linecap:butt;pointer-events:none}
 .dmx-lbl{fill:#be185d;font-size:10px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:2.6px;pointer-events:none}
 /* tema scuro: le pastiglie (.cu-*) stanno sul pannello scuro e usano i colori chiari; i cavi sul PALCO, che resta bianco anche nel tema scuro, tengono quelli del tema chiaro (rilettura #238, D4: il verde acqua e il giallo chiari sul bianco hanno contrasto 1,9 e 1,7) */
-body.dark .cu-audio{stroke:#2dd4bf}
+body.dark .cu-audio{stroke:var(--dept-audio-night,#2dd4bf)}
 body.dark .cu-rete{stroke:#818cf8}
 body.dark .cu-corrente{stroke:#fbbf24}
 body.dark .cu-dmx{stroke:#f472b6}
-body.dark .cavi-uniti .cab-line,body.dark .cavi-uniti .cab-return,body.dark .cavi-uniti .cu-coax,body.dark .cavi-uniti .cab-snake{stroke:#0d9488}
-body.dark .cavi-uniti .cab-line.sel,body.dark .cavi-uniti .cab-return.sel{stroke:#0f766e}
-body.dark .cavi-uniti .cab-mondot{fill:#0d9488}
-body.dark .cavi-uniti .cab-lbl-ret,body.dark .cavi-uniti .cu-coax-lbl{fill:#0f766e}
+body.dark .cavi-uniti .cab-line,body.dark .cavi-uniti .cab-return,body.dark .cavi-uniti .cu-coax,body.dark .cavi-uniti .cab-snake{stroke:var(--dept-audio,#0d9488)}
+body.dark .cavi-uniti .cab-line.sel,body.dark .cavi-uniti .cab-return.sel{stroke:var(--dept-audio-ink,#0f766e)}
+body.dark .cavi-uniti .cab-mondot{fill:var(--dept-audio,#0d9488)}
+body.dark .cavi-uniti .cab-lbl-ret,body.dark .cavi-uniti .cu-coax-lbl{fill:var(--dept-audio-ink,#0f766e)}
 body.dark .cavi-uniti .net-line,body.dark .cavi-uniti .mond-line{stroke:#4f46e5}
 body.dark .cavi-uniti .mond-line.sel{stroke:#3730a3}
 body.dark .cavi-uniti .mond-lbl{fill:#4338ca}
@@ -4964,7 +4974,7 @@ body.dark #caviLegenda{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 }
 /* la riga «Tutti i cavi» nelle Liste: un quadratino coi quattro colori, il numero dei cavi in fondo a destra */
 #layerRows .cu-lriga .layer-cnt{margin-left:auto}
-#layerRows .cu-lriga .cu-dot{background:conic-gradient(#0d9488 0 25%,#4f46e5 0 50%,#d97706 0 75%,#db2777 0)}
+#layerRows .cu-lriga .cu-dot{background:conic-gradient(var(--dept-audio,#0d9488) 0 25%,#4f46e5 0 50%,#d97706 0 75%,#db2777 0)}
 
 
 /* «Palco pronto — PDF in un clic» (30/11/2026, onboarding P2): barra fissa in basso, non copre il palco, solo desktop */
@@ -4974,8 +4984,8 @@ body.dark #caviLegenda{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 #pdfPronto .pp-n{color:var(--text-2)}
 #pdfPronto .pp-go{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--accent-strong);background:var(--accent-strong);color:#fff;font:inherit;font-weight:600;padding:7px 14px;border-radius:999px;cursor:pointer}
 #pdfPronto .pp-go:hover{background:var(--accent-deep);border-color:var(--accent-deep)}
-body.dark #pdfPronto .pp-go{background:#0b7a70;border-color:#0b7a70}   /* in scuro --accent-strong è chiaro: col testo bianco 1,48:1. Teal scuro come .btn.primary: 5,21:1 */
-body.dark #pdfPronto .pp-go:hover{background:#096a61;border-color:#096a61}
+body.dark #pdfPronto .pp-go{background:var(--accent-fill);border-color:var(--accent-fill)}   /* in scuro --accent-strong è chiaro: col testo bianco 1,48:1. Teal scuro come .btn.primary: 5,21:1 */
+body.dark #pdfPronto .pp-go:hover{background:var(--accent-deep);border-color:var(--accent-deep)}
 #pdfPronto .pp-vedi{flex:none;white-space:nowrap;border:0;background:transparent;color:var(--accent-strong);font:inherit;padding:6px 8px;border-radius:8px;cursor:pointer}
 #pdfPronto .pp-vedi:hover{background:var(--accent-tint)}
 #pdfPronto.pp-stretta .pp-vedi{display:none}   /* area del palco stretta: il titolo non si tronca, il link secondario cede */

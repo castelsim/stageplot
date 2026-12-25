@@ -159,6 +159,10 @@ function i18nRicorda(lang){
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",vai); else vai();
 })();
 
+/* VERDI (TAVOLA L1, 25/12/2026): lo stesso verde vuol dire due cose. DEPT_AUDIO* = reparto Audio (cavi, stage box, channel list):
+   resta così qualunque sia il marchio. MARCHIO* = stageplot.it (selezione, documenti di tutti i reparti). Gemelli dei token CSS. */
+var MARCHIO="#0d9488", MARCHIO_SCURO="#0b7a70", MARCHIO_TINTA="#e6f4f1", MARCHIO_RGB="13,148,136";
+var DEPT_AUDIO="#0d9488", DEPT_AUDIO_SCURO="#0b7a70", DEPT_AUDIO_INCHIOSTRO="#0f766e", DEPT_AUDIO_CHIARO="#14b8a6", DEPT_AUDIO_TINTA="#f0fdfa", DEPT_AUDIO_RGB=[13,148,136];
 /* ============ GRADIENTI CONDIVISI (materiali realistici) ============ */
 var DEFS='<defs>'+
 '<linearGradient id="gWood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b07a42"/><stop offset="1" stop-color="#6e4423"/></linearGradient>'+
@@ -4218,7 +4222,7 @@ function sbDraw(it){
     s+='<rect x="'+r2(cx0)+'" y="'+r2(y0)+'" width="'+r2(ctrl-2)+'" height="'+r2(Math.min(3.4,D*0.22))+'" rx=".6" fill="#0e1113"/>';   /* display */
     for(var li=0;li<3;li++) s+='<circle cx="'+r2(cx0+1+li*1.6)+'" cy="'+r2(y0+Math.min(3.4,D*0.22)+1.6)+'" r=".45" fill="'+(li===0?"#14b8a6":"#3f4449")+'"/>';   /* LED stato */
   }
-  var IN_COL="#14b8a6", OUT_COL="#22d3ee";
+  var IN_COL=DEPT_AUDIO_CHIARO, OUT_COL="#22d3ee";
   function row(from,count,used,color,y,isOut){
     for(var i=0;i<count;i++){
       var n=from+i, cx=x0+(i+0.5)*pitch, on=!!used[n];
@@ -9936,17 +9940,17 @@ function programmaLuciPdf(doc){
   var M=16, R=194, FONDO=272, y, stella=false;   /* FONDO = quello degli altri fogli (ph-25): sotto stanno «1 di N · vN · data» e il credito a 280,8 mm */
   var cQ=M, cA=M+13, cN=M+88, cW=R-22, cT=R;
   doc.addPage("a4","portrait");
-  pdfTestata(doc, "#0d9488", "STAGE PLOT — "+L("Programma luci","Lighting schedule"), docTesto(dataDocumento()), M, 210);
+  pdfTestata(doc, MARCHIO, "STAGE PLOT — "+L("Programma luci","Lighting schedule"), docTesto(dataDocumento()), M, 210);
   y=PDF_Y0;
   if(state.titolo||state.luogo){ doc.setTextColor("#111827"); doc.setFont("helvetica","bold"); doc.setFontSize(12); y=pdfTitoloLuogo(doc, M, y, 8); }
   doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor("#555555");
   if(D.tot.n){ doc.text(totTxt(D.tot), M, y); y+=8; }
   function nuova(){ doc.addPage("a4","portrait"); y=PDF_TOP+7; }
   function testaColonne(){
-    doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.setTextColor("#0b7a70");
+    doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.setTextColor(MARCHIO_SCURO);
     doc.text(L("Q.tà","Qty"), cQ, y); doc.text(L("APPARECCHIO","FIXTURE"), cA, y); doc.text(L("NUMERI","NUMBERS"), cN, y);
     doc.text(L("W CAD.","W EACH"), cW, y, {align:"right"}); doc.text(L("W TOT.","W TOTAL"), cT, y, {align:"right"});
-    doc.setDrawColor("#0d9488"); doc.setLineWidth(0.4); doc.line(M, y+1.6, R, y+1.6); y+=6;
+    doc.setDrawColor(MARCHIO); doc.setLineWidth(0.4); doc.line(M, y+1.6, R, y+1.6); y+=6;
   }
   function numeri(c){
     var m=c.map(function(x){ var q=/^(.*)\.(\d+)$/.exec(x); return q ? {p:q[1], n:+q[2]} : null; });
@@ -9962,7 +9966,7 @@ function programmaLuciPdf(doc){
       doc.setFont("helvetica","bold"); doc.setFontSize(10);
       var wd=doc.getTextWidth(dx), lim=(R-wd-4)-M, suf=segue ? " ("+L("segue","cont.")+")" : "", t=nome+suf;
       if(doc.getTextWidth(t)>lim){ var b=nome; while(b.length>1 && doc.getTextWidth(b+"…"+suf)>lim) b=b.slice(0,-1); t=b+"…"+suf; }
-      doc.setFillColor("#e6f4f1"); doc.rect(M-1, y-4.4, R-M+2, 6.4, "F");
+      doc.setFillColor(MARCHIO_TINTA); doc.rect(M-1, y-4.4, R-M+2, 6.4, "F");
       doc.setTextColor("#111827"); doc.text(t, M, y); doc.text(dx, R, y, {align:"right"}); y+=6.2;
     }
     if(y+14>FONDO){ nuova(); testaColonne(); }
@@ -9986,10 +9990,10 @@ function programmaLuciPdf(doc){
   }
   if(D.truss.length){
     var cs=[M, M+14, M+84, M+112, R-22, R];
-    var testa=function(){ doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.setTextColor("#0b7a70");
+    var testa=function(){ doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.setTextColor(MARCHIO_SCURO);
       doc.text(L("SIGLA","CODE"), cs[0], y); doc.text(L("STRUTTURA","STRUCTURE"), cs[1], y); doc.text(L("LUNGHEZZA","LENGTH"), cs[2], y);
       doc.text(L("ALTEZZA","HEIGHT"), cs[3], y); doc.text(L("FARI","FIXTURES"), cs[4], y, {align:"right"}); doc.text("kW", cs[5], y, {align:"right"});
-      doc.setDrawColor("#0d9488"); doc.setLineWidth(0.4); doc.line(M, y+1.6, R, y+1.6); y+=6; };
+      doc.setDrawColor(MARCHIO); doc.setLineWidth(0.4); doc.line(M, y+1.6, R, y+1.6); y+=6; };
     if(y+30>FONDO) nuova();
     doc.setFont("helvetica","bold"); doc.setFontSize(12); doc.setTextColor("#111827"); doc.text(L("Distinta truss","Truss list"), M, y); y+=7;
     testa();
@@ -10870,7 +10874,7 @@ function schedaPaDisponibile(){ return paUsciteReali(); }
 function schedaPaPdf(doc){
   var U=paUscite(); if(!U.on || !U.nCavi) return false;
   var en=docEn(), L=function(it, e){ return en ? e : it; };
-  var M=16, R=194, FONDO=272, y, COL="#0d9488";
+  var M=16, R=194, FONDO=272, y, COL=DEPT_AUDIO;
   var cN=M, cA=M+8, cZ=M+84, cL=M+112, cT=M+136, cS=M+156, cD=R;
   function nm(it, w){ var t=docTesto(dmxNome(it)), r=doc.splitTextToSize(t, w)[0]; while(r.length>1 && doc.getTextWidth(r)>w) r=r.slice(0, -1); return r; }
   function lung(m){ return docLen(m*100, docNum(m, 1)+" m"); }
@@ -10889,13 +10893,13 @@ function schedaPaPdf(doc){
   riga(L("Cavi per taglio: ", "Cables by length: ")+cabTaglioTesto(_tagliConta(tutte, function(x){ return cabCutKey(x.k.tratta); }), oltre), true, "#111827");
   y+=3;
   var COLONNE=function(segue){
-    doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor("#0f766e");
+    doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(DEPT_AUDIO_INCHIOSTRO);
     doc.text("N.", cN, y); doc.text(L("CASSA", "SPEAKER")+(segue ? " ("+L("segue", "cont.")+")" : ""), cA, y); doc.text(L("IMPEDENZA", "IMPEDANCE"), cZ, y, {align:"right"}); doc.text(L("LUNGHEZZA", "LENGTH"), cL, y, {align:"right"});
     doc.text(L("TAGLIO", "CUT"), cT, y, {align:"right"}); doc.text(L("SEZIONE", "SIZE"), cS, y, {align:"right"}); doc.text(L("PERDITA", "LOSS"), cD, y, {align:"right"});
     doc.setDrawColor(COL); doc.setLineWidth(0.4); doc.line(M, y+1.6, R, y+1.6); y+=6; };
   U.finali.forEach(function(F){ F.canali.forEach(function(C){
     if(y+22>FONDO) nuova();
-    doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor("#0f766e");
+    doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(DEPT_AUDIO_INCHIOSTRO);
     var capo=L("Finale ", "Amplifier ")+F.sigla+" · "+L("canale ", "channel ")+C.n+" · "+C.casse.length+" "+L(C.casse.length===1 ? "cassa" : "casse", C.casse.length===1 ? "speaker" : "speakers")+" · "+docNum(C.z, 1)+" ohm"+(C.stima ? " ("+L("stima", "estimate")+")" : "");
     var nomeF=docTesto(dmxNome(F.it)); if(paNomeFinale(F)!==F.sigla && doc.getTextWidth(capo+" · "+nomeF)<=R-M) capo+=" · "+nomeF;
     doc.text(doc.splitTextToSize(capo, R-M)[0], M, y); y+=5.5;
@@ -11859,7 +11863,7 @@ function lightsLabels(){
    Tecnici DERIVATI dal palco (Audio/Monitor/RF/Rete/Power) + EXTRA a mano (Palco/Luci/…).
    I derivati sono viste del plot (nessun dato in più); gli extra = etichette in state.production.depts.
    I responsabili/contatti (decisioni 3-4) saranno account-only, non qui. ===== */
-var DEPT_COLORS={ audio:"#0d9488", monitor:"#06b6d4", rf:"#7c3aed", rete:"#4f46e5", power:"#d97706" };
+var DEPT_COLORS={ audio:DEPT_AUDIO, monitor:"#06b6d4", rf:"#7c3aed", rete:"#4f46e5", power:"#d97706" };
 var DEPT_SUGGEST=["Palco","Luci","Video","Backline","Catering","Logistica","Sicurezza","Trasporti"];
 function productionDepts(){
   var out=[];
@@ -19642,7 +19646,7 @@ function proPorteDraw(it, L, use){
   var P=L.porte; if(!P) return "";
   var bw=L.vb[2], bd=L.vb[3], kk=PRO_MISURE_DI_SCHEDA ? 1 : Math.min((it.w||bw)/bw, (it.d||bd)/bd), r=(P.r||1.1)*kk;
   var r2=function(v){ return Math.round(v*100)/100; }, s="";
-  [["in","i","#14b8a6"],["out","o","#22d3ee"]].forEach(function(q){
+  [["in","i",DEPT_AUDIO_CHIARO],["out","o","#22d3ee"]].forEach(function(q){
     var pos=P[q[0]]||[];
     Object.keys(use[q[1]]||{}).forEach(function(ch){ var p=pos[(+ch)-1]; if(!p) return;
       s+='<circle cx="'+r2((p[0]-bw/2)*kk)+'" cy="'+r2((p[1]-bd/2)*kk)+'" r="'+r2(r*1.05)+'" fill="none" stroke="'+q[2]+'" stroke-width="'+r2(Math.max(0.35, r*0.32))+'"/>'; });
@@ -33054,8 +33058,8 @@ svg.addEventListener("pointerdown", function(e){
     e.preventDefault(); selCabSet={};
     drag = {mode:"cabmarquee", x0:sp.x, y0:sp.y};
     var rc=document.createElementNS("http://www.w3.org/2000/svg","rect");
-    rc.setAttribute("id","marquee"); rc.setAttribute("fill","rgba(13,148,136,.08)");
-    rc.setAttribute("stroke","#0d9488"); rc.setAttribute("stroke-width","1.5"); rc.setAttribute("stroke-dasharray","8 5");
+    rc.setAttribute("id","marquee"); rc.setAttribute("fill","rgba("+MARCHIO_RGB+",.08)");
+    rc.setAttribute("stroke",MARCHIO); rc.setAttribute("stroke-width","1.5"); rc.setAttribute("stroke-dasharray","8 5");
     scenaSvg().appendChild(rc); drag.el=rc;
   } else if(e.shiftKey){                  /* shift-drag su sfondo: rettangolo di selezione */
     drag = {mode:"marquee", x0:sp.x, y0:sp.y};
@@ -39286,7 +39290,7 @@ function poltroneDi(items){
 }
 /* ===== LAYER MANAGER — governa visibilità/opacità/blocco/rimozione dei layer tecnici =====
    Registro estensibile = fonte unica (colori formalizzati). Compare a destra solo se ≥1 layer attivo. */
-var LAYER_COLORS = { audioIn:"#0d9488", monitor:"#06b6d4", elettrico:"#d97706", rete:"#4f46e5", luci:"#db2777", video:"#16a34a" };
+var LAYER_COLORS = { audioIn:DEPT_AUDIO, monitor:"#06b6d4", elettrico:"#d97706", rete:"#4f46e5", luci:"#db2777", video:"#16a34a" };
 var _LM_EYE='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>';
 var _LM_EYEOFF='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10 10 0 0 1 12 20C5 20 1 12 1 12a18.5 18.5 0 0 1 5.1-5.9M9.9 4.2A9 9 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.2 3.2M1 1l22 22"/></svg>';
 var _LM_LOCK='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
@@ -39590,7 +39594,7 @@ function caviLegendaSvg(){
 }
 /* I tratti delle famiglie in numeri, per disegnare la legenda col PDF: GLI STESSI del foglio di stile (`.cu-audio`, `.cu-rete`…),
    un test li confronta. c = colore RGB · w = spessore e d = tratteggio in centimetri di palco · cap = estremità. */
-var CAVI_TRATTO={ audio:{c:[13,148,136], w:2.4, d:null, cap:"round"}, rete:{c:[79,70,229], w:2.2, d:[8,5], cap:"butt"},
+var CAVI_TRATTO={ audio:{c:DEPT_AUDIO_RGB, w:2.4, d:null, cap:"round"}, rete:{c:[79,70,229], w:2.2, d:[8,5], cap:"butt"},
   corrente:{c:[217,119,6], w:3.6, d:[14,6], cap:"butt"}, dmx:{c:[219,39,119], w:2.4, d:[1.5,5.5], cap:"round"} };
 DOC_EN["TUTTI I CAVI"]="ALL CABLES"; DOC_EN["Rete"]="Network"; DOC_EN["indicativo"]="indicative";   /* documento in inglese: le voci nuove della legenda (Corrente → Power c'è già) */
 /* LA TESTATA della pagina «Tutti i cavi» nel PDF: titolo e legenda su una riga, a misura FISSA sul foglio. Dentro il disegno la
@@ -48855,15 +48859,15 @@ function cabReportPdf(shared){
       doc.setTextColor(color||"#1f2937");
       y=pdfACapo(doc, txt, M, y, W-2*M, dy||5);
     }
-    pdfTestata(doc, "#0d9488", "STAGE PLOT — Report cablaggio audio", dataDocumento(), M, W);
+    pdfTestata(doc, DEPT_AUDIO, "STAGE PLOT — Report cablaggio audio", dataDocumento(), M, W);
     y=PDF_Y0;
     if(state.titolo || state.luogo) line((state.titolo||"")+(state.luogo?" — "+state.luogo:""), 12, true, null, 8);
     /* M-06 onestà tecnica: le lunghezze sono stime sul percorso ortogonale, da verificare in loco. */
     (function(){ var d="Le lunghezze sono STIME: percorso disegnato (ortogonale) × 1,10 + 0,6 m di scorta, più 2 m dove il cavo sale al microfono su asta, arrotondate al taglio commerciale. Utili per l'ordine cavi: il percorso reale sul palco — dislivelli, passaggi, pedane — va verificato in loco.";
       doc.setFontSize(8); doc.setFont("helvetica","italic"); var dl=doc.splitTextToSize(d, W-2*M-6), dh=dl.length*3.5+4;
-      doc.setFillColor("#f0fdfa"); doc.setDrawColor("#0d9488"); doc.roundedRect(M, y-3, W-2*M, dh, 1.5, 1.5, "FD");
-      doc.setTextColor("#0f766e"); doc.text(dl, M+3, y+1); y+=dh+4; })();
-    line("Riepilogo", 12, true, "#0d9488", 6);
+      doc.setFillColor(DEPT_AUDIO_TINTA); doc.setDrawColor(DEPT_AUDIO); doc.roundedRect(M, y-3, W-2*M, dh, 1.5, 1.5, "FD");
+      doc.setTextColor(DEPT_AUDIO_INCHIOSTRO); doc.text(dl, M+3, y+1); y+=dh+4; })();
+    line("Riepilogo", 12, true, DEPT_AUDIO, 6);
     if(R.mixer && MIXER_DB[R.mixer]) line("Mixer FOH: "+hwLabel(R.mixer,MIXER_DB)+" ("+hwProtoNames(MIXER_DB[R.mixer].proto)+")", 10, false, null, 5);
     if(R.home) line("Punto principale di connessione: "+R.home.name, 10, false, null, 5);
     line("Input audio totali: "+R.totIn+" / "+R.capTot+" canali disponibili", 10, false, null, 5);
@@ -48899,24 +48903,24 @@ function cabReportPdf(shared){
       N.issues.forEach(function(i){ line("• "+i.msg, 9, i.lvl==="err", i.lvl==="err"?"#dc2626":(i.lvl==="warn"?"#b45309":"#6b7280"), 4.6); });
     }
     y+=4;
-    line("Dettaglio collegamenti", 12, true, "#0d9488", 6);
+    line("Dettaglio collegamenti", 12, true, DEPT_AUDIO, 6);
     R.links.forEach(function(l){ if(l.deleted) return;
       line((l.s.name||l.label)+"  ->  Box "+l.box.letter+" ch "+l.ch+"  ->  "+(cabCutTxt(l)?"XLR "+cabCutTxt(l):cabOltreTxt()+"!")+"   ("+l.s.mic+(l.manual?", percorso manuale":"")+", "+l.lenM.toFixed(1)+" m)", 9, false, l.cut?null:"#dc2626", 4.6);
     });
     R.links.filter(function(l){ return l.deleted; }).forEach(function(l){ line(l.s.name+"  ->  cavo rimosso manualmente", 9, false, "#9ca3af", 4.6); });
     R.unassigned.forEach(function(u){ line(u.name+"  ->  SENZA DESTINAZIONE (canali esauriti)", 9, true, "#dc2626", 4.6); });
     y+=4;
-    line("Criticità", 12, true, "#0d9488", 6);
+    line("Criticità", 12, true, DEPT_AUDIO, 6);
     var _crit=R.issues; try{ _crit=R.issues.concat(cabRouteInfo().issues); }catch(_e){}   /* L4/L5: segnale/potenza in parallelo, passacavo */
     if(_crit.length) _crit.forEach(function(i){ line("• "+i.msg, 9, i.lvl==="err", i.lvl==="err"?"#dc2626":(i.lvl==="warn"?"#b45309":"#6b7280"), 4.6); });
-    else line("Nessuna criticità rilevata.", 10, false, "#0d9488", 5);
+    else line("Nessuna criticità rilevata.", 10, false, DEPT_AUDIO, 5);
     /* L6 — Scheda cavi per il service: una pagina a sé, per box (zona), con colore del nastro, numero del cavo, lunghezza disegnata e taglio da prendere (R22) */
     try{ if(MAT && (MAT.nXlr||MAT.nMc||MAT.nEl||MAT.nReteLuci)){
       doc.addPage("a4","portrait"); y=PDF_Y0;
-      pdfTestata(doc, "#0d9488", "STAGE PLOT — Scheda cavi per il service", dataDocumento(), M, W);
+      pdfTestata(doc, DEPT_AUDIO, "STAGE PLOT — Scheda cavi per il service", dataDocumento(), M, W);
       if(state.titolo || state.luogo) line((state.titolo||"")+(state.luogo?" — "+state.luogo:""), 12, true, null, 8);
       var riga=function(txt, bold, color){ if(y>272){ doc.addPage("a4","portrait"); y=20; } line(txt, 9, bold, color, 4.6); };
-      line("Da preparare (per taglio)", 12, true, "#0d9488", 6);
+      line("Da preparare (per taglio)", 12, true, DEPT_AUDIO, 6);
       if(MAT.nXlr) riga("XLR segnale: "+cabTaglioTesto(_tagliConta(MAT.links, function(l){ return cabCutKey(l); })), false);
       if(MAT.returnLinks.length) riga("XLR ritorni monitor: "+cabTaglioTesto(MAT.ret), false);
       if(MAT.nMc) riga(((R.snakes||[]).every(function(k){ return k.box&&k.box.digital; })?"Cavi di rete: ":"Multicore: ")+MAT.testo.mc, false);
@@ -48924,12 +48928,12 @@ function cabReportPdf(shared){
       if(MAT.nDor) riga("Linee di alimentazione: "+MAT.testo.elDor, false);
       if(MAT.nReteLuci) riga((docEn() ? "Lighting network (Art-Net/sACN): " : "Rete luci (Art-Net/sACN): ")+MAT.testo.reteLuci, false);
       try{ var _pcs=cabPassacavoTesto(); if(_pcs) riga("Passacavo rampato: "+_pcs.testo, false); }catch(_e){}
-      y+=3; line("Per box (un colore di nastro per zona, uguale sulla box e sui suoi cavi)", 12, true, "#0d9488", 6);
+      y+=3; line("Per box (un colore di nastro per zona, uguale sulla box e sui suoi cavi)", 12, true, DEPT_AUDIO, 6);
       R.boxes.forEach(function(b){
         var mine=MAT.links.filter(function(l){ return l.box===b; }).sort(function(a,c){ return a.ch-c.ch; });
         var sk=(R.snakes||[]).filter(function(k){ return k.box===b; })[0];
         if(!mine.length && !sk) return; y+=1.5;
-        riga("Box "+b.letter+" · nastro "+cabColoreBox(b)+" · "+b.used+"/"+b.cap+" ch"+(sk?" · "+(b.digital?"rete":"multicore")+" "+(cabCutTxt(sk, true)||cabOltreTxt(true))+" (disegnato "+sk.pathM.toFixed(1).replace(".",",")+" m)":""), true, "#0f766e");
+        riga("Box "+b.letter+" · nastro "+cabColoreBox(b)+" · "+b.used+"/"+b.cap+" ch"+(sk?" · "+(b.digital?"rete":"multicore")+" "+(cabCutTxt(sk, true)||cabOltreTxt(true))+" (disegnato "+sk.pathM.toFixed(1).replace(".",",")+" m)":""), true, DEPT_AUDIO_INCHIOSTRO);
         mine.forEach(function(l){ riga("  "+(l.label||(b.letter+l.ch))+"  "+(l.s.name||"")+(l.s.mic?" · "+l.s.mic:"")+"  —  disegnato "+(l.pathM!=null?l.pathM.toFixed(1).replace(".",","):"?")+" m  ->  XLR "+(cabCutTxt(l)||cabOltreTxt()+"!"), false, cabCutTxt(l)?null:"#dc2626"); });
       });
     } }catch(_e){}
@@ -48948,7 +48952,7 @@ function patchListPdf(shared){
   var run=function(doc){
     if(shared) doc.addPage("a4","portrait");
     var M=16, y=PDF_Y0, cols=[M, M+10, M+62, M+100, M+136, M+158];   /* #, SORGENTE, FOH, MIC/DI, ASTA, PATCH */
-    pdfTestata(doc, "#0d9488", "STAGE PLOT — Channel list", dataDocumento(), M, 210);
+    pdfTestata(doc, DEPT_AUDIO, "STAGE PLOT — Channel list", dataDocumento(), M, 210);
     if(state.titolo||state.luogo){ doc.setTextColor("#111827"); doc.setFont("helvetica","bold"); doc.setFontSize(12); y=pdfTitoloLuogo(doc, M, y, 8); }
     doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor("#555555");
     if(R.mixer&&MIXER_DB[R.mixer]) { doc.text("Mixer: "+hwLabel(R.mixer,MIXER_DB), M, y); y+=5; }
@@ -48965,7 +48969,7 @@ function patchListPdf(shared){
       doc.setTextColor(lastColor||color||"#111827"); doc.text(String(f),cols[5],y); y+=5.4; }
     /* l'intestazione delle colonne torna in cima a ogni pagina di seguito (revisione 28/09: i canali 48-63
        di un'orchestra vera finivano su un foglio senza «# SORGENTE MIC/DI…») */
-    function _testa(){ trow("#","SORGENTE","FOH","MIC / DI","ASTA","PATCH", true, "#0d9488"); doc.setDrawColor("#0d9488"); doc.setLineWidth(0.4); doc.line(M, y-3.6, 194, y-3.6); }
+    function _testa(){ trow("#","SORGENTE","FOH","MIC / DI","ASTA","PATCH", true, DEPT_AUDIO); doc.setDrawColor(DEPT_AUDIO); doc.setLineWidth(0.4); doc.line(M, y-3.6, 194, y-3.6); }
     _testa(); _testaTab=_testa;
     var _band=false, _teatro=false;   /* «fornito da» della channel list: ** (band) e ° (teatro) accanto alla sorgente, legenda sotto (30/09, 12/11) */
     pl.rows.forEach(function(r){ if(r.by==="Band" && !r.reserved) _band=true; if(r.by==="Teatro" && !r.reserved) _teatro=true; trow((pl.hasFoh&&r.foh)?r.foh:r.n, r.reserved?(r.servizio||"RISERVATO"):(r.name+fornitoSegno(r.by)), r.short||"", r.reserved?"":(r.mic+(r.p48?"  (48V)":"")), r.standShared?"stessa asta":(r.stand||""), r.patch, false, (r.spare||r.reserved)?"#9a948b":"#111827", (r.spare||r.reserved||r.box)?null:"#b45309"); });
@@ -48977,7 +48981,7 @@ function patchListPdf(shared){
     if(_fr.gruppi.length){
       y+=2; if(y>268){ doc.addPage(); y=PDF_TOP+5; }
       doc.setFont("helvetica","bold"); doc.setFontSize(9.5); doc.setTextColor("#0e7490"); doc.text("Chi fornisce cosa", M, y);
-      doc.setDrawColor("#0d9488"); doc.setLineWidth(0.3); doc.line(M, y+1.8, 194, y+1.8); y+=6.2;
+      doc.setDrawColor(DEPT_AUDIO); doc.setLineWidth(0.3); doc.line(M, y+1.8, 194, y+1.8); y+=6.2;
       doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor("#111827");
       _fr.gruppi.forEach(function(g){ y=pdfACapo(doc, g.chi+" ("+g.nomi.length+"): "+g.nomi.join(", "), M, y, 178, 4.2)+0.8; });
       if(_fr.nonIndicati){ doc.setTextColor("#9a948b"); y=pdfACapo(doc, "Non indicato ("+_fr.nonIndicati+")", M, y, 178, 4.2); }
@@ -49016,7 +49020,7 @@ function todefinePdf(shared){
       lines.forEach(function(ln){ if(y>274){ doc.addPage(); y=PDF_TOP+5; } doc.text(ln, M, y); y+=4.8; }); y+=2.2; }
     if(errs.length){ heading("ERRORI TECNICI","#dc2626"); errs.forEach(function(x){ body("• "+x.msg+(x.fix?(" → "+x.fix):"")); }); y+=2; }
     if(warns.length){ heading("INFORMAZIONI MANCANTI O INCOERENTI","#b45309"); warns.forEach(function(x){ body("• "+x.msg); }); y+=2; }
-    if(deleg.length){ heading("SISTEMI DELEGATI","#0d9488"); deleg.forEach(function(r){ body("• "+r.label+": "+r.text+"."); }); y+=2; }
+    if(deleg.length){ heading("SISTEMI DELEGATI",MARCHIO); deleg.forEach(function(r){ body("• "+r.label+": "+r.text+"."); }); y+=2; }
     if(todefs.length){ heading("ASPETTI CONSAPEVOLMENTE DA DEFINIRE","#2563eb"); todefs.forEach(function(x){ body("• "+x.msg); }); }
     if(!errs.length && !warns.length && !deleg.length && !todefs.length){ body("Nessuna criticità o aspetto aperto."); }
     if(shared) return;
@@ -49046,12 +49050,12 @@ function responsabilitaPdf(shared){
   var run=function(doc){
     if(shared) doc.addPage("a4","portrait");
     var M=16, y=PDF_Y0, cols=[M, M+50, M+118];
-    pdfTestata(doc, "#0d9488", "STAGE PLOT — Responsabilità", dataDocumento(), M, 210);
+    pdfTestata(doc, MARCHIO, "STAGE PLOT — Responsabilità", dataDocumento(), M, 210);
     if(state.titolo||state.luogo){ doc.setTextColor("#111827"); doc.setFont("helvetica","bold"); doc.setFontSize(12); y=pdfTitoloLuogo(doc, M, y, 8); }
     var _testaTab=null;
     function trow(a,b,c,bold,color){ if(y>274){ doc.addPage(); y=PDF_TOP+5; if(_testaTab){ var _t=_testaTab; _testaTab=null; _t(); _testaTab=_t; } } doc.setFont("helvetica", bold?"bold":"normal"); doc.setFontSize(9.5); doc.setTextColor(color||"#111827"); doc.text(String(a),cols[0],y); doc.text(String(b),cols[1],y); doc.text(String(c),cols[2],y); y+=5.8; }
     /* intestazione delle colonne ripetuta sulle pagine di seguito (revisione 28/09) */
-    function _testa(){ trow("REPARTO","AZIENDA / SERVICE","REFERENTE (se pubblicato)", true, "#0b7a70"); doc.setDrawColor("#0d9488"); doc.setLineWidth(0.4); doc.line(M, y-3.8, 194, y-3.8); }
+    function _testa(){ trow("REPARTO","AZIENDA / SERVICE","REFERENTE (se pubblicato)", true, MARCHIO_SCURO); doc.setDrawColor(MARCHIO); doc.setLineWidth(0.4); doc.line(M, y-3.8, 194, y-3.8); }
     _testa(); _testaTab=_testa;
     rows.forEach(function(r){ trow(r.rep, r.az, r.ref||"—", false, "#111827"); });
     y+=4;
@@ -49316,7 +49320,7 @@ function patchListServicePdf(shared, opts){
       doc.addPage("a4","landscape");
       var r0=rows[pg*K], r1=rows[Math.min(rows.length,(pg+1)*K)-1];
       var num=function(r){ return (pl.hasFoh&&r.foh)?r.foh:r.n; };
-      pdfTestata(doc, "#0d9488", "STAGE PLOT \u2014 Channel list", dataDocumento(), M, W);
+      pdfTestata(doc, DEPT_AUDIO, "STAGE PLOT \u2014 Channel list", dataDocumento(), M, W);
       doc.setTextColor("#111827"); doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.text(fit(testata, W-2*M), M, 30);
       var boxTag=(r0.box && r0.patch) ? String(r0.patch).split("\u00b7")[0] : "";
       doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.setTextColor("#555555");
@@ -49324,9 +49328,9 @@ function patchListServicePdf(shared, opts){
       var y0=42;
       if(pg===0 && ct && (ct.riservati>0 || ct.oltre>0)){ doc.setTextColor(ct.oltre?"#b45309":"#555555"); doc.text(ct.testo, M, y0); y0+=5; }
       var rh=Math.min(5.2, (192-(y0+6))/K), fs=Math.max(6, Math.min(8.5, rh*1.8));
-      doc.setFont("helvetica","bold"); doc.setFontSize(fs); doc.setTextColor("#0d9488");
+      doc.setFont("helvetica","bold"); doc.setFontSize(fs); doc.setTextColor(DEPT_AUDIO);
       ["N","STRUMENTO","FOH","DIN.","STAND","MIC / DI","PATCH","48V"].forEach(function(h,i){ doc.text(h, cols[i], y0+3); });
-      doc.setDrawColor("#0d9488"); doc.setLineWidth(0.3); doc.line(M, y0+4.6, W-M, y0+4.6);
+      doc.setDrawColor(DEPT_AUDIO); doc.setLineWidth(0.3); doc.line(M, y0+4.6, W-M, y0+4.6);
       var y=y0+4.6+rh;
       rows.slice(pg*K,(pg+1)*K).forEach(function(r){
         doc.setFont("helvetica","normal"); doc.setFontSize(fs); doc.setTextColor(r.reserved||r.spare ? "#9a948b" : "#111827");
@@ -49360,14 +49364,14 @@ function dantePatchPdf(shared){
   var run=function(doc){
     if(shared) doc.addPage("a4","portrait");
     var M=16, y=PDF_Y0, cols=[M, M+24, M+82, M+112, M+138, M+156];
-    pdfTestata(doc, "#0d9488", "STAGE PLOT — Patch stage box", dataDocumento(), M, 210);
+    pdfTestata(doc, DEPT_AUDIO, "STAGE PLOT — Patch stage box", dataDocumento(), M, 210);
     if(state.titolo||state.luogo){ doc.setTextColor("#111827"); doc.setFont("helvetica","bold"); doc.setFontSize(12); y=pdfTitoloLuogo(doc, M, y, 8); }
     if(R.mixer&&MIXER_DB[R.mixer]){ doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor("#555555"); doc.text("Mixer: "+hwLabel(R.mixer,MIXER_DB), M, y); y+=7; }
     var _testaTab=null;
     function trow(a,b,c,d,e,f,bold,color){ if(y>274){ doc.addPage(); y=PDF_TOP+5; if(_testaTab){ var _t=_testaTab; _testaTab=null; _t(); _testaTab=_t; } } doc.setFont("helvetica", bold?"bold":"normal"); doc.setFontSize(9); doc.setTextColor(color||"#111827"); doc.text(String(a),cols[0],y); doc.text(String(b),cols[1],y); doc.text(String(c),cols[2],y); doc.text(String(d),cols[3],y); doc.text(String(e),cols[4],y); doc.text(String(f),cols[5],y); y+=5.4; }
     /* l'intestazione delle colonne torna in cima a ogni pagina di seguito (revisione 28/09: i canali 48-63
        di un'orchestra vera finivano su un foglio senza «# SORGENTE MIC/DI…») */
-    function _testa(){ trow("DEVICE","MODELLO","POSIZIONE","CANALI FOH","IN USO","RISERVATE", true, "#0d9488"); doc.setDrawColor("#0d9488"); doc.setLineWidth(0.4); doc.line(M, y-3.6, 194, y-3.6); }
+    function _testa(){ trow("DEVICE","MODELLO","POSIZIONE","CANALI FOH","IN USO","RISERVATE", true, DEPT_AUDIO); doc.setDrawColor(DEPT_AUDIO); doc.setLineWidth(0.4); doc.line(M, y-3.6, 194, y-3.6); }
     _testa(); _testaTab=_testa;
     boxes.forEach(function(b){
       var it=byId[b.id]||{};
@@ -49827,7 +49831,7 @@ function pdfListGeneric(doc, key, shared){
   if(!cfg || !cfg.data) return false;
   var d=cfg.data(); if(!d || !d.rows || !d.rows.length) return false;
   if(shared) doc.addPage("a4","portrait");
-  var M=16, y=PDF_Y0, col=cfg.color||"#0d9488";
+  var M=16, y=PDF_Y0, col=cfg.color||MARCHIO;
   pdfTestata(doc, col, "STAGE PLOT \u2014 "+cfg.title, dataDocumento(), M, 210);
   if(state.titolo||state.luogo){ doc.setTextColor("#111827"); doc.setFont("helvetica","bold"); doc.setFontSize(12); y=pdfTitoloLuogo(doc, M, y, 8); }
   var sub=cfg.sub?cfg.sub(d):"";
@@ -49869,7 +49873,7 @@ function pdfListGeneric(doc, key, shared){
     if(fondo){ doc.setFillColor(fondo); doc.rect(M-1, y-3.8, R-M+2, 5.4+(n-1)*PASSO, "F"); doc.setFillColor("#000000"); }   /* banda delle righe di sezione (organico, 12/11): il grassetto da solo non si vede in stampa */
     if(sep){ doc.setDrawColor("#e5e7eb"); doc.setLineWidth(0.2); doc.line(M, y-3.8, R, y-3.8); }
     doc.setFont("helvetica", bold?"bold":"normal"); doc.setFontSize(PT);
-    righe.forEach(function(rr,i){ doc.setTextColor((colore&&colore[i])||(bold?"#0b7a70":"#111827"));
+    righe.forEach(function(rr,i){ doc.setTextColor((colore&&colore[i])||(bold?MARCHIO_SCURO:"#111827"));
       rr.forEach(function(t,k){ doc.text(t, xs[i], y+k*PASSO); }); });
     y+=5.6+(n-1)*PASSO;
   }
@@ -51270,7 +51274,7 @@ function pdfListConfig(){
             {h:"Colore",f:function(r){return r.color||"—";},warn:function(r){return !r.color;}},
             {h:"Posizione",wrap:1,f:function(r){return r.pos||"—";}},
             {h:"Sul palco",num:1,f:function(r){return r.shown?String(r.shown):"—";}}] },   /* wrap: nell'anteprima vanno a capo come nel PDF (e nel PDF pesano di più) */
-    inputlist:{ title:"Channel list", color:"#0d9488", data:(typeof patchList==="function"?patchList:null),
+    inputlist:{ title:"Channel list", color:DEPT_AUDIO, data:(typeof patchList==="function"?patchList:null),
       sub:function(d){ return d.R&&d.R.boxes?("Stage box: "+d.R.boxes.map(function(b){return b.letter;}).join(", ")):""; },
       /* Il numero DEVE essere quello che il fonico troverà al banco: col FOH disponibile (più stage
          box, o un Device ID) è il canale FOH, esattamente come in patchListPdf e nel CSV. Qui si
@@ -52753,7 +52757,7 @@ function renderContacts(){
        creata (da loggati) ma nascosta finché la riga è vuota: così appare/sparisce mentre digiti. */
     if(logged && !ro){
       star=document.createElement("button"); star.type="button"; star.textContent="★"; star.title="Salva in rubrica";
-      star.style.cssText="border:1px solid var(--border,#e5e7eb);background:#fff;border-radius:6px;cursor:pointer;color:#0d9488;font-size:13px;line-height:1;padding:0 8px";
+      star.style.cssText="border:1px solid var(--border,#e5e7eb);background:#fff;border-radius:6px;cursor:pointer;color:var(--accent);font-size:13px;line-height:1;padding:0 8px";
       star.addEventListener("click", function(){
         window.__cloud.rubrica.upsert(c, function(saved){
           if(window.__toast) window.__toast(saved ? "Salvato in rubrica." : "Rubrica non raggiungibile.", !saved);
