@@ -1,4 +1,4 @@
--- Prove del trigger orc_roles_sync_slots (0145, O-3 #8): i numeri dei posti occupati non cambiano mai, nessun posto si cancella
+-- Prove del trigger orc_roles_sync_slots (0144, O-3 #8): i numeri dei posti occupati non cambiano mai, nessun posto si cancella
 -- (la storia è append-only, anche in cascata), i posti oltre il numero passano a «cancelled» e tornano aperti se i posti crescono.
 -- Occupare e liberare si fa con orc_assign_slot e orc_release_slot VERE; la storia ha la guardia VERA (0044 + 0088).
 \set ON_ERROR_STOP on

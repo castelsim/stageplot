@@ -1,7 +1,7 @@
 #!/bin/sh
 # Banco SQL dei posti del ruolo (O-3, 25/12/2026): Postgres 16 usa-e-getta, la funzione VERA della 0044 (corpo estratto dal file)
-# poi la 0145, poi le prove di tests.sql. Uso: sh supabase/tests/orc_posti/banco.sh [setup-tests-alternativo.sql]   (serve Docker)
-# PRIMA=1 → si provano le prove sul corpo VECCHIO (0044), senza la 0145: devono andare ROSSE (mutazione di base).
+# poi la 0144, poi le prove di tests.sql. Uso: sh supabase/tests/orc_posti/banco.sh [setup-tests-alternativo.sql]   (serve Docker)
+# PRIMA=1 → si provano le prove sul corpo VECCHIO (0044), senza la 0144: devono andare ROSSE (mutazione di base).
 set -e
 cd "$(dirname "$0")"
 M="${M:-$(cd ../../migrations && pwd)}"

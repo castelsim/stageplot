@@ -1,5 +1,5 @@
 -- O-3 (caccia errori Orchestre, 25/12/2026, difetto #8): i numeri dei posti non cambiano più.
--- NUMERO PROVVISORIO: il numero libero lo dà l'ordine di merge (0143 = Q7 Cestino, 0144 = MCP E2a).
+-- Numero 0144 (la 0143 è del Cestino, Q7; la E2a, #482, prenderà quello dopo).
 --
 -- Prima (0044): riducendo i posti di un ruolo si toglievano i posti aperti dal numero più alto e poi si
 -- RINUMERAVANO tutti i rimasti, anche quelli occupati: con i posti 1 e 3 occupati e il 2 aperto, scendere a 2 posti
