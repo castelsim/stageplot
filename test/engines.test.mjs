@@ -27805,7 +27805,7 @@ t("il palco vuoto dice come si comincia", () => {
 t("dopo un'eliminazione si vede cosa è successo, e come tornare indietro", () => {
   const fn = appjs.slice(appjs.indexOf("function deleteSel()"), appjs.indexOf("function applyStageWidth"));
   ok(/window\.__toast\(/.test(fn), "l'eliminazione lo dice");
-  ok(/label:"Annulla"/.test(fn), "e offre la via d'uscita");
+  ok(/label:uiT\("barra\.annulla"\)/.test(fn), "e offre la via d'uscita");   /* 26/12: nella lingua dell'interfaccia */
   ok(/typeof undo==="function"\) undo\(\)/.test(fn), "che è l'annulla vero, non un rimedio a parte");
   /* Singolare e plurale: «1 elementi eliminati» è il genere di sciatteria che fa sembrare rotto
      tutto il resto. */
@@ -55780,6 +55780,20 @@ t("R1 · Condividi: con l'account e senza chiave del link compare l'errore e nes
   const senza = appConCondividi(false);
   eq(senza.shareUrl.value, "https://stageplot.it/app/#p=istantanea", "senza account come prima");
 });
+t("Coro, seguiti (26/12): la finestra delle voci non promette ciò che non fa — piano e podio arrivano se mancano, su un'orchestra solo voci, gradoni e microfoni", () => {
+  const nota = A.ORGANICI.coro.nota;
+  ok(!/si aggiungono dopo/.test(nota), "il piano arriva subito: " + nota);
+  ok(/orchestra/.test(nota) && /pianoforte/.test(nota) && /podio/.test(nota), nota);
+});
+t("Coro, seguiti (26/12): «Annulla» nel messaggio a comparsa si legge nella lingua dell'interfaccia", () => {
+  const en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8")), lingua = A.I18N.lang, dizio = A.I18N.dict.en, toast = A.__toast;
+  const visti = [];
+  try {
+    A.I18N.dict.en = en; A.__toast = (m, err, az) => visti.push(az && az.label);
+    A.I18N.lang = "it"; A.showToastAnnulla("x"); A.I18N.lang = "en"; A.showToastAnnulla("x");
+    eq(visti, ["Annulla", "Undo"]);
+  } finally { A.I18N.lang = lingua; A.I18N.dict.en = dizio; A.__toast = toast; }
+});
 /* R1 seguiti (26/12/2026) · senza link non si copia, non si manda, non si fa il QR */
 t("R1 seguiti · Condividi: finché il link non c'è Copia, Email, WhatsApp, Condividi… e Mostra QR sono spenti", () => {
   const canali = ["shareCopy", "shareEmail", "shareWa", "shareNative", "shareShowQr"];
@@ -56736,6 +56750,22 @@ t("margine su misura, velocità: scrivere titolo, luogo, data o «firmato da» n
   ok(A.esceChiave() !== prima, "il disegno cambia: si rimisura");
   delete A.state.titolo; delete A.state.luogo; delete A.state.evDate;
   ok(/function riquadroSuMisura[\s\S]{0,600}venueInStampa\(\) \|\| esceRicordato\(T, k\)/.test(appjs), "con la planimetria non si converte il progetto in testo");
+});
+
+t("zona sotto una pedana: la copia del contorno segue la zona mentre la si trascina, la si ruota o se ne sposta un vertice", () => {
+  ok(/function syncItemLbl\(it\)\{\s*miczoneSopraSync\(it\);/.test(appjs), "trascina e ruota");
+  ok(/function redrawItemNode\(it\)\{[\s\S]{0,200}miczoneSopraSync\(it\);/.test(appjs), "vertici e microfono");
+  ok(/function miczoneSopraSync\(it\)\{[\s\S]{0,200}it\.type!=="miczone" && !isRiser\(it\)[\s\S]{0,200}layerShown\("miczone"\)/.test(appjs), "solo per zone e pedane, solo col livello acceso");
+});
+
+t("margine su misura, velocità: un luogo lungo alza il cartiglio e la scala si ricalcola anche a misura già ricordata", () => {
+  reset(); A.applyStageSize(8, 6, false);
+  const scala = () => A.resolveScale("a4", "auto", "landscape", A.cartHFor("", "a4", "landscape"));
+  delete A.state.luogo; const chiave = A.esceChiave();
+  eq(scala(), 50, "cartiglio corto");
+  A.state.luogo = "Teatro di prova con un nome molto lungo ".repeat(12);
+  eq([A.esceChiave() === chiave, scala()], [true, 100], "stessa chiave, ma il foglio utile è più basso: 1:100");
+  delete A.state.luogo; eq(scala(), 50, "tolto il luogo si torna a 1:50");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");

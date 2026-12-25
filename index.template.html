@@ -26692,8 +26692,17 @@ function itemLblNode(id){
   if(!n) itemLblIndex.set(wanted, null);
   return n||null;
 }
+/* il contorno ripetuto sopra le pedane (layMzSopra) è una copia: negli aggiornamenti parziali va rifatto, se no resta indietro fino al rilascio (25/12) */
+function miczoneSopraSync(it){
+  if(it.type!=="miczone" && !isRiser(it)) return;
+  if(!layerShown("miczone")) return;
+  var g=document.getElementById("layMzSopra"), m=miczoneSopraMarkup(), li=document.getElementById("layItems");
+  if(g && g.parentNode) g.parentNode.removeChild(g);
+  if(m && li && li.insertAdjacentHTML) li.insertAdjacentHTML("afterend", m);
+}
 /* il nome sta in un altro livello: negli aggiornamenti parziali (trascina, ruota) va spostato insieme */
 function syncItemLbl(it){
+  miczoneSopraSync(it);
   var n=itemLblNode(it.id); if(!n) return;
   n.setAttribute("transform","translate("+it.x+" "+it.y+")");
   var gi=n.firstElementChild; if(gi) gi.setAttribute("transform","rotate("+(it.rot||0)+")");
@@ -26760,6 +26769,7 @@ function itemNode(id){
 function rotateItemNode(it){ var n=itemNode(it.id), inner=n&&n.firstElementChild; if(inner){ inner.setAttribute("transform","rotate("+(it.rot||0)+")"); syncItemLbl(it); redrawSelHandles(); renderProps(); } else render(); }
 function redrawItemNode(it){
   var n=itemNode(it.id); if(!n || !n.parentNode){ render(); return; }
+  miczoneSopraSync(it);
   _lblSchermo=true; _lblSink=[]; var _mk, _lb; try{ _mk=itemMarkup(it); _lb=_lblSink; } finally { _lblSink=null; }   /* il nome va nel suo livello, non nel gruppo */
   var tmp=document.createElementNS("http://www.w3.org/2000/svg","svg"); tmp.innerHTML=_mk;   /* parsing in namespace SVG (come svg.innerHTML) */
   var nw=tmp.firstElementChild;
@@ -30830,7 +30840,7 @@ function deleteSel(){
   if(window.__toast){
     var quanti=Object.keys(_delIds).length;
     window.__toast(quanti===1 ? "Elemento eliminato" : quanti+" elementi eliminati", false,
-      { label:"Annulla", run:function(){ if(typeof undo==="function") undo(); } });
+      { label:uiT("barra.annulla"), run:function(){ if(typeof undo==="function") undo(); } });
   }
 }
 
@@ -36172,7 +36182,7 @@ function orgImportApplica(counts, opz){
   return placeOut(buildOrchestraOut(counts,{fiatiATerra:!!opz.aTerra}), !!opz.fit, !!opz.clear, false);
 }
 function showToastAnnulla(msg){
-  try{ if(window.__toast) window.__toast(msg, false, {label:"Annulla", run:function(){ undo(); }}); }catch(e){}
+  try{ if(window.__toast) window.__toast(msg, false, {label:uiT("barra.annulla"), run:function(){ undo(); }}); }catch(e){}
 }
 function orgImportFitDiSerie(){ try{ return palcoIndicativoAmmesso() && (state.items||[]).length===0; }catch(_e){ return false; } }
 /* Tasti dei fiati (25/12/2026): ogni tasto è una parte della formula, con la sigla che orgImportParse già legge. */
@@ -37522,7 +37532,7 @@ var ORGANICI = {
   },
   coro: {
     titolo: "Quante voci per sezione?",
-    nota: "Soprani e contralti davanti, tenori e bassi dietro, sui gradoni. Con i microfoni d'insieme e il podio del direttore: il pianoforte e il resto si aggiungono dopo.",
+    nota: "Soprani e contralti davanti, tenori e bassi dietro, sui gradoni. Con i microfoni d'insieme; il podio del direttore e il pianoforte arrivano solo se mancano. Sopra un'orchestra: solo voci, gradoni e microfoni.",
     standard: "Coro medio (8.8.6.6)",
     max: 40,
     ruoli: [["sop","Soprani",8],["con","Contralti",8],["ten","Tenori",6],["bas","Bassi",6]],
@@ -43614,7 +43624,7 @@ function diAgganciaAllaPosa(di){
   var src=cand[0], tipoPrima=di.diType, utentePrima=di.diTypeUtente;
   var srcPrima={lineStereo:src.lineStereo, _chain:src._chain, stereo:src.stereo}, diPrima={diCh:di.diCh, w:di.w, d:di.d};   /* STEREO 2: l'aggancio può cambiare mono/stereo di strumento e DI; Annulla li rimette (rilettura 25/11) */
   if(!diAdopt(di, src)) return null;
-  try{ if(window.__toast) window.__toast("DI associata a «"+(src.label||(TYPES[src.type]&&TYPES[src.type].nome)||"strumento")+"»: ne porta il canale.", false, {label:"Annulla", run:function(){
+  try{ if(window.__toast) window.__toast("DI associata a «"+(src.label||(TYPES[src.type]&&TYPES[src.type].nome)||"strumento")+"»: ne porta il canale.", false, {label:uiT("barra.annulla"), run:function(){
     /* annulla solo l'aggancio (la DI resta dov'è): se nel frattempo il legame è cambiato, non tocca niente. Neanche se
        DI e strumento non sono più quelli del palco (Annulla della cronologia, cambio di scena: lo stato è un altro): li
        scioglierebbe fuori dal palco e il save() taglierebbe il Ripeti. */
@@ -57699,7 +57709,7 @@ function maybeAskStageSize(explicit){
          è appena successo — e «OK» chiude e basta. Prima c'era solo «Annulla»: chi voleva davvero
          eliminare non aveva niente da premere e restava a guardare il messaggio finché spariva. */
       var b=document.createElement("button");
-      b.type="button"; b.className="toast-act "+(azione.neutra?"toast-go":"toast-undo"); b.textContent=azione.label||"Annulla";   /* neutra: un'azione che porta avanti («Apri la copia»), non rossa come chi disfa */
+      b.type="button"; b.className="toast-act "+(azione.neutra?"toast-go":"toast-undo"); b.textContent=azione.label||uiT("barra.annulla");   /* neutra: un'azione che porta avanti («Apri la copia»), non rossa come chi disfa */
       b.addEventListener("click", function(){ toastEl.hidden=true; if(toastT) clearTimeout(toastT); azione.run(); });
       toastEl.appendChild(b);
       var ok=document.createElement("button");
