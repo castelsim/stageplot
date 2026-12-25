@@ -8,11 +8,11 @@
   "byte": 62336
  },
  "chiave_accesi": {
-  "sha256": "e91373addd9276ef66fcacf52cf22a4490bfc5608aba1cc7122b6ff71cbb5a3d",
-  "byte": 65484
+  "sha256": "2ca73a78936f3fe41b868afea11dca2e1dbfa68d8b6569582e4781e1fa6ffec0",
+  "byte": 65882
  },
  "token_accesi": {
-  "sha256": "355f5e9f20be279b65cc37626b6231820f4686d9d3c4f6c03cd1a4f473110b8a",
-  "byte": 65174
+  "sha256": "35997a048be2b9c8a8eca02d78a966feeaf603f51d467ee58ff762a4d185c27f",
+  "byte": 65572
  }
 }
