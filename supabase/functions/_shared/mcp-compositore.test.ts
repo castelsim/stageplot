@@ -220,35 +220,43 @@ Deno.test("L4d2 mcp-documento: ownMic, vsec e h si leggono, si controllano e fin
   assert(av.ok && av.avvisi.length === 2, "h e vsec su tipi che non li hanno: ignorati con avviso");
 });
 
-Deno.test("Fiati a gradoni (25/12/2026): orchestra grande = pedane da 40 a 60 che salgono verso il fondo, nessun musicista a cavallo di un bordo (C04), nessuna fila oltre 24 m", () => {
-  const e = componiFormazione({ tipo: "orchestra", palco: { w: 3000, d: 3000 }, organico: { archi: { v1: 12, v2: 12, vle: 6, vc: 6, cb: 4 }, legni: { fl: 4, ob: 4, cl: 4, fg: 4 }, ottoni: { cor: 8, tr: 5, tbn: 4, tba: 1 } }, ...COMPLETA });
+Deno.test("Fiati a ali dritte (25/12/2026): orchestra grande = tre livelli nel centro h20·h40·h60 paralleli, ali a ±25°, nessun musicista a cavallo di un bordo (C04), niente pedana dietro gli ottoni", () => {
+  const e = componiFormazione({ tipo: "orchestra", palco: { w: 3000, d: 3000 }, organico: { archi: { v1: 12, v2: 12, vle: 6, vc: 6, cb: 4 }, legni: { fl: 4, ob: 4, cl: 4, fg: 4 }, ottoni: { cor: 8, tr: 5, tbn: 4, tba: 1 }, percussioni: { timpani: 1 } }, ...COMPLETA });
   assert(e.ok, JSON.stringify(!e.ok && e.dettagli));
-  const ped = e.elementi.filter((el) => el.tipo === "pedana" && Number(el.h) >= 40).sort((a, b) => Number(b.y) - Number(a.y));
-  assert(ped.length >= 3, "più file, più pedane: " + ped.length);
-  const hs = ped.map((p) => Number(p.h));
-  assert(hs.every((h, i) => h >= 40 && h <= 60 && (i === 0 || h >= hs[i - 1])), "40-60 e crescenti verso il fondo: " + hs);
-  assert(ped.every((p) => Number(p.w) <= 2410), "nessuna pedana oltre 24 m (20 m + 4 m per tenere in fila la tuba): " + ped.map((p) => p.w));
+  const ped = e.elementi.filter((el) => el.tipo === "pedana");
+  const centro = ped.filter((p) => !Number(p.rot)).sort((a, b) => Number(b.y) - Number(a.y));
+  assertEquals(centro.map((p) => Number(p.h)), [20, 40, 60], "gradini 20·40·60, mai salti di 5 cm");
+  centro.forEach((p, i) => { if (i) assert(Math.abs(Number(centro[i - 1].y) - Number(p.y) - Number(p.d)) <= 1, "livelli adiacenti e paralleli"); });
+  assert(ped.filter((p) => Number(p.rot) === -25).length >= 1 && ped.filter((p) => Number(p.rot) === 25).length === 1, "ala sinistra (corni) e una sola ala destra a ±25°");
+  assert(ped.every((p) => Number(p.h) % 20 === 0), "altezze multiple di 20");
   const doc = costruisciDocumento({ titolo: "x", palco: e.palco_usato, elementi: e.elementi });
   assert(doc.ok);
   const st = doc.ok ? (doc.documento.variants[0].state as { stage: { w: number; d: number }; items: Record<string, unknown>[] }) : null;
   const r = controlla({ palco: { w: st!.stage.w, d: st!.stage.d }, items: st!.items, modo: "nuovo" });
+
   assertEquals([...r.errori, ...r.avvisi].filter((t) => t.id === "C04").length, 0, "C04: nessun musicista a cavallo di un bordo");
   assertEquals(r.errori.length, 0);
 });
 
-Deno.test("Fiati, disposizione classica (25/12/2026): corni come da KB (1..h davanti con i legni, il resto dietro, Corno k davanti al k+h), nessuna altra sezione su due file, il vuoto dagli archi è piccolo", () => {
-  const e = componiFormazione({ tipo: "orchestra", palco: { w: 3000, d: 3000 }, organico: { archi: { v1: 12, v2: 10, vle: 8, vc: 6, cb: 4 }, legni: { fl: 3, ob: 3, cl: 3, fg: 3 }, ottoni: { cor: 6, tr: 4, tbn: 3, tba: 1 } } });
+Deno.test("Fiati a ali dritte, corni (25/12/2026): ala sinistra, 1..h davanti (h40), il resto dietro (h60), Corno k davanti al k+h; tuba sull'ala destra; ogni sezione del centro su una fila sola", () => {
+  const e = componiFormazione({ tipo: "orchestra", palco: { w: 3000, d: 3000 }, organico: { archi: { v1: 12, v2: 10, vle: 8, vc: 6, cb: 4 }, legni: { fl: 3, ob: 3, cl: 3, fg: 3 }, ottoni: { cor: 6, tr: 4, tbn: 3, tba: 1 }, percussioni: { timpani: 1 } } });
   assert(e.ok, JSON.stringify(!e.ok && e.dettagli));
   const el = e.elementi, base = (l: unknown) => String(l).replace(/ \d+$/, "");
   const cor = el.filter((x) => /^Horn|^Corno/i.test(String(x.etichetta ?? "")));
   assert(cor.length === 6, "6 corni: " + cor.length);
   const nm = (n: number) => cor.find((c) => String(c.etichetta).endsWith(" " + n))!, h = 3;
-  assertEquals(new Set(cor.map((c) => c.y)).size, 2, "corni su DUE file (davanti e dietro)");
-  for (let m = 1; m <= 3; m++) {
-    assert(Number(nm(m).y) > Number(nm(m + h).y), "Corno " + m + " davanti al " + (m + h));
-    assert(Math.abs(Number(nm(m).x) - Number(nm(m + h).x)) <= 2, "Corno " + m + " allineato al " + (m + h));
+  const hDi = (x: { x?: unknown; y?: unknown }) => Math.max(...el.filter((p) => p.tipo === "pedana").filter((p) => { const a = Number(p.rot) * Math.PI / 180, dx = Number(x.x) - Number(p.x), dy = Number(x.y) - Number(p.y); return Math.abs(dx * Math.cos(a) + dy * Math.sin(a)) <= Number(p.w) / 2 + 1 && Math.abs(-dx * Math.sin(a) + dy * Math.cos(a)) <= Number(p.d) / 2 + 1; }).map((p) => Number(p.h)), -1);
+  for (let m = 1; m <= 6; m++) {
+    assert(Number(nm(m).x) < e.palco_usato!.w / 2, "Corno " + m + " a sinistra");
+    assertEquals(hDi(nm(m)), m <= h ? 40 : 60, "Corno " + m + (m <= h ? " davanti (h40)" : " dietro (h60)"));
   }
+  for (let m = 1; m <= 3; m++) {
+    assert(Number(nm(m).y) > Number(nm(m + h).y) + 80, "Corno " + m + " davanti al " + (m + h));
+    assert(Math.abs(Number(nm(m).x) - Number(nm(m + h).x)) <= 90, "Corno " + m + " quasi nella colonna del " + (m + h));
+  }
+  const tuba = el.find((x) => /^(Tuba)/i.test(String(x.etichetta ?? "")))!;
+  assert(Number(tuba.x) > e.palco_usato!.w / 2 && hDi(tuba) === 60, "tuba sull'ala destra, in capo al gradino");
   const per: Record<string, Set<unknown>> = {};
-  for (const x of el.filter((x) => String(x.tipo) !== "pedana" && /^(Flute|Flauto|Oboe|Clarinet|Bassoon|Fagotto|Trumpet|Tromba|Trombone|Tuba|Horn|Corno)/i.test(String(x.etichetta ?? "")))) (per[base(x.etichetta)] ??= new Set()).add(x.y);
-  for (const [s, ys] of Object.entries(per)) if (!/^(Horn|Corno)$/i.test(s)) assertEquals(ys.size, 1, "«" + s + "» su una fila sola");
+  for (const x of el.filter((x) => String(x.tipo) !== "pedana" && /^(Flute|Flauto|Oboe|Clarinet|Bassoon|Fagotto|Trumpet|Tromba|Trombone)/i.test(String(x.etichetta ?? "")))) (per[base(x.etichetta)] ??= new Set()).add(x.y);
+  for (const [s, ys] of Object.entries(per)) assertEquals(ys.size, 1, "«" + s + "» su una fila sola");
 });

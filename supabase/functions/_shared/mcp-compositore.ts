@@ -192,34 +192,31 @@ export function layoutStringsKB(counts: Record<string, number>, out: Out[]): num
 // ── orchestra: copia di `buildOrchestraOut` ───────────────────────────────────────────────────────────────────────────
 const nomeBase = (tipo: string, fallback: string) => { const t = tipoApp(tipo); return t.auto ? (t.base ?? "") : (t.def || fallback); };
 const nomeSpot = (tipo: string, fallback: string) => { const t = tipoApp(tipo); return t.auto ? (t.base ?? "") : fallback; };
-// ── fiati a gradoni, disposizione classica: copia di `fiatiGradoni` dell'app (index.template.html), stessa matematica nello stesso ordine: il test «gold» confronta le posizioni ──
-const FIATI_SP_MIN = 100, FIATI_SP_MAX = 220, FIATI_GAP = 60, FIATI_FILA_MAX = 2000, FIATI_PAD = 4, FIATI_ARIA = 40, FIATI_TOLL = 400;
-type PostoFiato = { g: Sezione; num: number; n: number; f?: boolean };
-type RigaFiati = { secs: PostoFiato[][]; bnd: number; wrap?: boolean };
-function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: boolean, out: Out[]): { righe: number; bordoFondo: number; acapo: string[] } {
+// ── fiati su tre livelli a «ali dritte» (disposizione B dello studio Berlioz, scelta di Simone 25/12/2026): copia di `fiatiGradoni` dell'app (index.template.html), stessa matematica nello stesso ordine: il test «gold» confronta le posizioni ──
+const FIATI_SP_MIN = 85, FIATI_SP_MAX = 220, FIATI_PROF = 100, FIATI_PROF_MAX = 160, FIATI_ARIA = 45, FIATI_EXTRA = 40, FIATI_ALA_MAX = 700, FIATI_ALFA = 25, FIATI_MARG = 10, FIATI_CORSIA = 45;
+type PostoFiato = { g: Sezione; num: number; n: number };
+type Ped = { x: number; y: number; w: number; d: number; h: number; rot: number };
+type Seduta = { p?: PostoFiato; b?: Sezione; x: number; y: number; rot: number; type: string; w: number; pe?: Ped };
+function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: boolean, out: Out[]): { righe: number; bordoFondo: number; acapo: string[]; perc: boolean } {
   const MIR: Record<string, number> = { fl: 1, cl: 1, tr: 1, cor: 1 };
   const sec = (id: string) => ORCH_DEF.find((x) => x.id === id)!;
   const sez = (id: string): PostoFiato[] => { const n = counts[id] || 0, g = sec(id), r: PostoFiato[] = []; for (let k = 1; k <= n; k++) r.push({ g, num: k, n }); if (MIR[id]) r.reverse(); return r; };
   const S: Record<string, PostoFiato[]> = { fl: sez("fl"), ob: sez("ob"), cl: sez("cl"), fg: sez("fg"), cor: sez("cor"), tr: sez("tr"), tbn: sez("tbn"), tba: sez("tba") };
-  const righeDi = (ids: string[]) => ids.map((i) => S[i]).filter((x) => x.length);
-  const acapo: string[] = [];
-  let r1 = righeDi(["fl", "ob"]);
-  let r2 = righeDi(["cl", "fg"]), r3 = righeDi(["tr", "tbn", "tba"]);
-  let b1 = S.fl.length && S.ob.length ? 0 : -1, b2 = S.cl.length && S.fg.length ? 0 : -1;
-  if (S.cor.length) { // corni: regola KB schema-con-pedane: 1..h davanti nella fila dei legni, il resto dietro con gli ottoni; Corno k davanti al Corno k+h
-    const nC = S.cor.length, h = Math.ceil(nC / 2), corB = S.cor.slice(0, nC - h), corF = S.cor.slice(nC - h);
-    corF.forEach((p) => { p.f = true; });
-    if (r2.length) { r2 = [corF].concat(r2); if (b2 === 0) b2 = 1; }
-    else if (r1.length) { r1 = [corF].concat(r1); if (b1 === 0) b1 = 1; }
-    else r2 = [corF];
-    if (corB.length) r3 = [corB].concat(r3);
-  }
-  const file: RigaFiati[] = [];
-  for (const x of [[r1, b1], [r2, b2], [r3, -1]] as [PostoFiato[][], number][]) if (x[0].length) file.push({ secs: x[0], bnd: x[1] });
-  let T = file.length;
-  if (!T) return { righe: 0, bordoFondo: -windBase, acapo: [] };
+  const backs = ORCH_DEF.filter((s) => s.back != null && (counts[s.id] || 0) > 0).sort((a, b) => (a.back ?? 0) - (b.back ?? 0));
+  if (!["fl", "ob", "cl", "fg", "cor", "tr", "tbn", "tba"].some((i) => S[i].length)) return { righe: 0, bordoFondo: -windBase, acapo: [], perc: false };
+  let P = FIATI_PROF;
+  const al = FIATI_ALFA * Math.PI / 180, ca = Math.cos(al), sa = Math.sin(al), tg = Math.tan(al / 2);
+  type Liv = { id: string; secs: PostoFiato[][]; bnd: number };
+  const liv = (id: string, ids: string[]): Liv | null => { const secs = ids.map((i) => S[i]).filter((x) => x.length); return secs.length ? { id, secs, bnd: secs.length === 2 ? 0 : -1 } : null; };
+  const L: Liv[] = [liv("L0", ["fl", "ob"]), liv("L1", ["cl", "fg"]), liv("L2", ["tr", "tbn"])].filter((x): x is Liv => !!x);
+  const nC = S.cor.length, h = Math.ceil(nC / 2);
+  let iF = -1; L.forEach((l, i) => { if (l.id === "L1") iF = i; });
+  if (iF < 0) iF = Math.min(L.length > 0 && L[0].id === "L0" ? 1 : 0, L.length);
+  while (L.length <= iF) L.push({ id: "Lx", secs: [], bnd: -1 });
+  if (nC > h) { while (L.length <= iF + 1) L.push({ id: "Lx", secs: [], bnd: -1 }); }
+  let iBr = -1; L.forEach((l, i) => { if (l.id === "L2") iBr = i; });
+  const top = L.length - 1;
   const rotTo = (x: number, y: number) => Math.atan2(x, -y) * 180 / Math.PI, r5 = (g: number) => Math.round(g / 5) * 5;
-  const hRiga = (k: number) => (T === 1 ? 40 : Math.round((40 + 20 * k / (T - 1)) / 5) * 5);
   const archi = out.slice(); // a questo punto in `out` ci sono solo gli archi
   const fondoArchi = (mn: number, mx: number) => {
     let m = 0;
@@ -229,67 +226,81 @@ function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: 
     }
     return m;
   };
-  type Pos = { res: { p: PostoFiato; x: number; rot: number; type: string }[]; hd: number; mn: number; mx: number; yc?: number };
-  const posRiga = (row: RigaFiati, y: number, sp: number, dx = 0): Pos => {
-    const seats: { p: PostoFiato; x: number }[] = []; let cur = 0, prev: PostoFiato | null = null, bx: number | null = null;
-    row.secs.forEach((s, si) => { s.forEach((p, i) => { if (prev) { cur += sp + (i === 0 ? FIATI_GAP : 0); if (i === 0 && row.bnd === si - 1) bx = (seats[seats.length - 1].x + cur) / 2; } seats.push({ p, x: cur }); prev = p; }); });
-    const sx = bx != null ? -bx : -cur / 2, res: Pos["res"] = []; let hd = 60, mn = 1e9, mx = -1e9;
-    for (const s of seats) {
-      const x = Math.round(s.x + sx + dx), yy = Math.round(y), rot = r5(rotTo(x, yy)), t = tipoApp(s.p.g.type), a = rot * Math.PI / 180;
-      const ey = (t.w * Math.abs(Math.sin(a)) + t.d * Math.abs(Math.cos(a))) / 2, ex = (t.w * Math.abs(Math.cos(a)) + t.d * Math.abs(Math.sin(a))) / 2;
-      hd = Math.max(hd, ey + FIATI_PAD); mn = Math.min(mn, x - ex - FIATI_PAD); mx = Math.max(mx, x + ex + FIATI_PAD); res.push({ p: s.p, x, rot, type: s.p.g.type });
-    }
-    return { res, hd, mn, mx };
-  };
-  const disegna0 = (sp: number, S: number) => {
-    let bordo = 0, urto = false; const ris: Pos[] = [];
-    file.forEach((row, k) => {
-      const f0 = row.secs[0][0];
-      let yy = k === 0 ? -windBase : bordo - 60, dx = f0 && f0.g.id === "cor" && f0.f ? S : 0, rr = posRiga(row, yy, sp, dx);
-      if (f0 && f0.g.id === "cor" && !f0.f) { // corni dietro: il Corno h+1 sta dietro al Corno 1 (stessa x), come in macchina
-        let xF: number | null = null, xB: number | null = null;
-        for (const q of ris) for (const s of q.res) if (s.p.g.id === "cor" && s.p.f && s.p.num === 1) xF = s.x;
-        for (const s of rr.res) if (s.p.g.id === "cor" && !s.p.f && s.p.num === Math.ceil(s.p.n / 2) + 1) xB = s.x;
-        if (xF != null && xB != null) dx = xF - xB;
-        rr = posRiga(row, yy, sp, dx);
-      }
-      for (let it = 0; it < 4; it++) { yy = k === 0 && !archi.length ? -windBase : (k === 0 ? fondoArchi(rr.mn, rr.mx) - FIATI_ARIA : bordo) - rr.hd; rr = posRiga(row, yy, sp, dx); }
-      rr.yc = Math.round(yy); bordo = rr.yc - Math.ceil(rr.hd);
-      const pos = rr.res.map((s) => ({ type: s.type, x: s.x, y: rr.yc!, rot: s.rot }));
-      if (strContaClash(pos, -2) > 0) urto = true;
-      ris.push(rr);
+  const calcola = (sp: number) => {
+    const wT = Math.max(sp, 100); let maxW = 0;
+    for (const l of L) { let n = 0; l.secs.forEach((s) => { n += s.length; }); maxW = Math.max(maxW, n * sp); }
+    const tbaC = S.tba.length > 0 && S.tba.length + backs.length < 2 && iBr >= 0; // la tuba da sola non fa un'ala: resta in fila con gli ottoni
+    if (tbaC) for (const l of L) if (l.id === "L2") { let nb = S.tba.length * wT / sp; l.secs.forEach((q) => { nb += q.length; }); maxW = Math.max(maxW, nb * sp); }
+    const lc = Math.max(200, Math.ceil((maxW + FIATI_EXTRA) / 100) * 100), half = lc / 2;
+    const r1 = archi.length ? -fondoArchi(-half, half) + FIATI_ARIA : windBase;
+    const seats: Seduta[] = [], ped: Ped[] = [];
+    const posto = (p: PostoFiato, xs: number, ys: number, w: number) => { const x = Math.round(xs), y = Math.round(-ys); seats.push({ p, x, y, rot: r5(rotTo(x, y)), type: p.g.type, w }); };
+    L.forEach((l, k) => {
+      const r0 = r1 + k * P, ys = r0 + P / 2, hh = 20 * (k + 1);
+      if (!l.secs.length) return;
+      const list: { p: PostoFiato; w: number }[] = []; let left = 0, tot = 0;
+      l.secs.forEach((s, si) => { s.forEach((p) => { list.push({ p, w: sp }); tot += sp; if (si <= l.bnd) left += sp; }); });
+      if (tbaC && l.id === "L2") S.tba.forEach((p) => { list.push({ p, w: wT }); tot += wT; });
+      const lo = -half + FIATI_MARG, hi = half - FIATI_MARG - tot, x0 = l.bnd >= 0 && lo <= hi ? Math.min(Math.max(-left, lo), hi) : -tot / 2;
+      let cum = 0; const pdo: Ped = { x: 0, y: Math.round(-ys), w: lc, d: P, h: hh, rot: 0 }; ped.push(pdo); const n0 = seats.length;
+      for (const it of list) { posto(it.p, x0 + cum + it.w / 2, ys, it.w); cum += it.w; }
+      for (let qi = n0; qi < seats.length; qi++) seats[qi].pe = pdo;
     });
-    return { ris, bordo, urto };
-  };
-  // le file legate dai corni (davanti e dietro, allineate fra loro) si traslano INSIEME perché i loro centri stiano ai due lati dell'asse del direttore: i corni pesano a sinistra
-  const disegna = (sp: number) => {
-    const D0 = disegna0(sp, 0), cs: number[] = [];
-    for (const rr of D0.ris) if (rr.res.some((x) => x.p.g.id === "cor")) cs.push((rr.mn + rr.mx) / 2);
-    if (!cs.length) return D0;
-    const S = Math.round(-cs.reduce((a, b) => a + b, 0) / cs.length);
-    return S ? disegna0(sp, S) : D0;
-  };
-  let D = disegna(FIATI_SP_MIN);
-  const provaPassi = () => { for (let sp = FIATI_SP_MIN; sp <= FIATI_SP_MAX; sp += 5) { D = disegna(sp); if (!D.urto) break; } };
-  for (let giro = 0; giro < 14; giro++) { // la fila più larga di FIATI_FILA_MAX manda dietro una sezione intera (l'ultima); una sezione sola si divide a metà
-    T = file.length; provaPassi();
-    let largo = -1, ecc = 0; // una sezione piccola in coda (la tuba) non apre una pedana da sola: la fila può superare il tetto di FIATI_TOLL
-    D.ris.forEach((rr, k) => { const sc = file[k].secs, lim = FIATI_FILA_MAX + (sc.length > 1 && sc[sc.length - 1].length <= 2 ? FIATI_TOLL : 0), e = rr.mx - rr.mn - lim; if (e > ecc) { ecc = e; largo = k; } });
-    if (largo < 0) break;
-    const row = file[largo];
-    if (row.secs.length > 1) { const u = row.secs.pop()!; if (row.bnd >= row.secs.length - 1) row.bnd = -1; const nx = file[largo + 1]; if (nx && nx.wrap) nx.secs.unshift(u); else file.splice(largo + 1, 0, { secs: [u], bnd: -1, wrap: true }); acapo.unshift(u[0].g.nome); }
-    else { const q = row.secs[0], mezzo = Math.ceil(q.length / 2); row.secs = [q.slice(0, mezzo)]; file.splice(largo + 1, 0, { secs: [q.slice(mezzo)], bnd: -1, wrap: true }); acapo.push(q[0].g.nome + " (divisa)"); }
-  }
-  T = file.length; provaPassi();
-  D.ris.forEach((rr, k) => {
-    const yc = rr.yc!;
-    if (!aTerra) out.push({ type: "pedana", x: Math.round((rr.mn + rr.mx) / 2), y: yc, w: Math.ceil((rr.mx - rr.mn) / 10) * 10 + 10, d: Math.ceil(2 * rr.hd), h: hRiga(k), label: "" });
-    for (const s of rr.res) {
-      const p = s.p;
-      out.push({ type: p.g.type, x: s.x, y: yc, rot: s.rot, label: nomeBase(p.g.type, p.g.nome) + (p.n > 1 ? " " + p.num : ""), _sez: p.g.id, _primo: p.num === 1 });
+    type It = { p?: PostoFiato; b?: Sezione; w: number; u?: number };
+    const ala = (sg: number, k: number, items: It[]): number[] => {
+      const r0 = r1 + k * P, px = sg * (half + k * P * tg), py = r0, dxv = sg * ca, dyv = -sa, nx = sg * sa, ny = ca, PD = Math.max(P, 240);
+      let u = FIATI_MARG, umax = 0, riga = 0, nRighe = 1; const ucs: number[] = [];
+      const na = seats.length;
+      for (const it of items) {
+        if (it.b && u > FIATI_MARG && u + it.w > FIATI_ALA_MAX) { riga++; u = FIATI_MARG; nRighe = riga + 1; }
+        const uc = it.u != null ? it.u : u + it.w / 2; u = uc + it.w / 2; umax = Math.max(umax, u + FIATI_CORSIA); ucs.push(uc);
+        const off = P / 2 + riga * PD, xs = px + uc * dxv + off * nx, ys = py + uc * dyv + off * ny;
+        if (it.p) posto(it.p, xs, ys, it.w); else { const x = Math.round(xs), y = Math.round(-ys); seats.push({ b: it.b, x, y, rot: r5(rotTo(x, y)), type: it.b!.type, w: it.w }); }
+      }
+      const Lw = Math.ceil(umax / 100) * 100, perc = items.some((it) => it.b), pd = nRighe > 1 ? PD * nRighe : (perc ? PD : P), cn = P / 2 + (nRighe - 1) * PD / 2;
+      const cxs = px + Lw / 2 * dxv + cn * nx, cys = py + Lw / 2 * dyv + cn * ny;
+      const pda: Ped = { x: Math.round(cxs), y: Math.round(-cys), w: Lw, d: pd, h: 20 * (k + 1), rot: sg * FIATI_ALFA }; ped.push(pda);
+      for (let qa = na; qa < seats.length; qa++) seats[qa].pe = pda;
+      return ucs;
+    };
+    if (nC) {
+      const byNum: Record<number, PostoFiato> = {}; S.cor.forEach((p) => { byNum[p.num] = p; });
+      const fr: It[] = [], bk: It[] = []; for (let q = 1; q <= h; q++) fr.push({ p: byNum[q], w: sp });
+      const ucF = ala(-1, iF, fr);
+      for (let q2 = h + 1; q2 <= nC; q2++) bk.push({ p: byNum[q2], w: sp, u: ucF[q2 - h - 1] + tg * P });
+      if (bk.length) ala(-1, iF + 1, bk);
     }
-  });
-  return { righe: T, bordoFondo: D.bordo, acapo: acapo.filter((v, i) => acapo.indexOf(v) === i) };
+    const dx: It[] = []; if (!tbaC) S.tba.forEach((p) => { dx.push({ p, w: wT }); }); // la tuba sta sull'ala destra, con i timpani
+    for (const b of backs) dx.push({ b, w: Math.max(tipoApp(b.type).w, b.type === "timpani" ? 270 : 0) + 40 }); // i timpani da orchestra (set da 4) misurano 265×146, più dei 155×132 nominali
+    if (dx.length) ala(1, top, dx);
+    return { seats, ped };
+  };
+  const dentroPed = (s: Seduta) => { // regola C04: tutto l'ingombro ruotato del posto dentro la sua pedana
+    if (!s.pe || s.b) return true;
+    const z = odim({ type: s.type, x: 0, y: 0 }), a = (s.rot || 0) * Math.PI / 180, c = Math.cos(a), si = Math.sin(a), q = s.pe, bb = q.rot * Math.PI / 180, cb = Math.cos(bb), sb = Math.sin(bb);
+    for (let i = 0; i < 4; i++) {
+      const lx = (i & 1 ? 1 : -1) * z.w / 2, ly = (i & 2 ? 1 : -1) * z.d / 2, px = s.x + lx * c - ly * si, py = s.y + lx * si + ly * c, dx = px - q.x, dy = py - q.y;
+      if (Math.abs(dx * cb + dy * sb) > q.w / 2 || Math.abs(-dx * sb + dy * cb) > q.d / 2) return false;
+    }
+    return true;
+  };
+  let D = calcola(FIATI_SP_MIN), ok = false;
+  for (let sp = FIATI_SP_MIN; sp <= FIATI_SP_MAX && !ok; sp += 5) {
+    for (P = FIATI_PROF; P <= FIATI_PROF_MAX; P += 5) {
+      D = calcola(sp);
+      if (strContaClash(D.seats.map((s) => ({ type: s.type, x: s.x, y: s.y, rot: s.rot })), 0) === 0 && D.seats.every(dentroPed)) { ok = true; break; }
+    }
+  }
+  let fondo = 0;
+  for (const q of D.ped) {
+    const a = q.rot * Math.PI / 180; fondo = Math.min(fondo, q.y - (q.w * Math.abs(Math.sin(a)) + q.d * Math.abs(Math.cos(a))) / 2);
+    if (!aTerra) out.push({ type: "pedana", x: q.x, y: q.y, w: q.w, d: q.d, h: q.h, rot: q.rot, label: "" });
+  }
+  for (const s of D.seats) {
+    if (s.p) out.push({ type: s.type, x: s.x, y: s.y, rot: s.rot, label: nomeBase(s.type, s.p.g.nome) + (s.p.n > 1 ? " " + s.p.num : ""), _sez: s.p.g.id, _primo: s.p.num === 1 });
+    else out.push({ type: s.type, x: s.x, y: s.y, rot: s.rot, label: nomeSpot(s.type, s.b!.nome), ...(s.b!.parts ? { parts: s.b!.parts } : {}), _sez: s.b!.id });
+  }
+  return { righe: L.length, bordoFondo: fondo, acapo: [], perc: true };
 }
 export function buildOrchestraOut(counts: Record<string, number>, opts: { fiatiATerra?: boolean } = {}): Out[] & { acapo?: string[] } {
   const out: Out[] = [];
@@ -303,7 +314,7 @@ export function buildOrchestraOut(counts: Record<string, number>, opts: { fiatiA
   const backEdge = FG.bordoFondo;
   // percussioni: linea in fondo, centrata
   const backs = ORCH_DEF.filter((s) => s.back != null && (counts[s.id] || 0) > 0).sort((a, b) => (a.back ?? 0) - (b.back ?? 0));
-  if (backs.length) {
+  if (backs.length && !FG.perc) {
     let maxD = 0, totW = 0;
     for (const b of backs) { maxD = Math.max(maxD, tipoApp(b.type).d); totW += tipoApp(b.type).w; }
     totW += 70 * (backs.length - 1);
@@ -376,8 +387,9 @@ export function orientaInsieme(out: Out[]): Out[] {
 export function misura(out: Out[]) {
   let minY = 0, maxY = 0, maxX = 0;
   for (const o of out) {
-    const z = odim(o);
-    minY = Math.min(minY, o.y - z.d / 2 - 20); maxY = Math.max(maxY, o.y + z.d / 2 + 20); maxX = Math.max(maxX, Math.abs(o.x) + z.w / 2 + 20);
+    const z = odim(o); let ex = z.w / 2, ey = z.d / 2;
+    if (o.type === "pedana" && o.rot) { const a = o.rot * Math.PI / 180; ex = (z.w * Math.abs(Math.cos(a)) + z.d * Math.abs(Math.sin(a))) / 2; ey = (z.w * Math.abs(Math.sin(a)) + z.d * Math.abs(Math.cos(a))) / 2; } // le ali dei fiati sono pedane ruotate di 25°
+    minY = Math.min(minY, o.y - ey - 20); maxY = Math.max(maxY, o.y + ey + 20); maxX = Math.max(maxX, Math.abs(o.x) + ex + 20);
   }
   return { minY, maxY, maxX };
 }

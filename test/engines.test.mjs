@@ -54529,68 +54529,6 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
   const dentro = (o) => { const ped = P(o); return NP(o).filter((i) => WIND.has(i.type)).filter((i) => { const [ex, ey] = ang(i); return !ped.some((p) => Math.abs(i.x - p.x) + ex <= p.w / 2 && Math.abs(i.y - p.y) + ey <= p.d / 2); }); };
   const CASI = { media: "8-6-4-4-2; fl2-o2-cl2-fg2; cr4-tr2-trb3-tu1", grande: "12-12-6-6-4; fl4-o4-cl4-fg4; cr8-tr5-trb4-tu1", soloFiati: "fl6-o6-cl6-fg6; cr8-tr6-trb6-tu2", legni: "fl2-o2-cl2-fg2", ottoni: "cr4-tr2-trb3-tu1" };
   const conti = (k) => { const P1 = A.orgImportParse(CASI[k]); return P1.varianti[0].counts; };
-  t("Fiati a gradoni: ottoni sulla pedana più alta e più indietro, legni sulla pedana davanti, tutte da 40 a 60 cm", () => {
-    for (const k of ["media", "grande"]) {
-      const o = A.buildOrchestraOut(conti(k)), ped = P(o).filter((p) => p.h >= 40 && p.h <= 60);
-      ok(ped.length >= 2, k + ": almeno due pedane da 40-60 cm");
-      const brass = NP(o).filter((i) => ["tromba", "trombone", "tuba"].includes(i.type)), leg = NP(o).filter((i) => ["flauto", "oboe", "clarinetto", "fagotto"].includes(i.type));
-      const hDi = (i) => Math.max(...ped.filter((p) => Math.abs(i.x - p.x) <= p.w / 2 && Math.abs(i.y - p.y) <= p.d / 2).map((p) => p.h), -1);
-      ok(leg.every((i) => hDi(i) > 0) && brass.every((i) => hDi(i) > 0), k + ": tutti sulle pedane");
-      ok(Math.max(...leg.map(hDi)) < Math.min(...brass.map(hDi)), k + ": i legni stanno su pedane PIÙ BASSE degli ottoni (gradoni veri)");
-      ok(Math.min(...leg.map((i) => -i.y)) < Math.min(...brass.map((i) => -i.y)), k + ": legni davanti, ottoni dietro");
-      eq(Math.max(...ped.map((p) => p.h)), Math.max(...brass.map(hDi)), k + ": gli ottoni sono sulla pedana più alta");
-    }
-  });
-  t("Fiati a gradoni: nessun musicista a cavallo di un bordo (C04), nessuna sovrapposizione, pedane adiacenti e senza buchi", () => {
-    for (const k of Object.keys(CASI)) {
-      const o = A.buildOrchestraOut(conti(k));
-      eq(dentro(o).length, 0, k + ": musicisti fuori dalla loro pedana");
-      eq(A.strContaClash(NP(o), 0), 0, k + ": sovrapposizioni");
-      const ped = P(o).filter((p) => p.h >= 40).sort((a, b) => b.y - a.y);
-      for (let i = 1; i < ped.length; i++) { const gap = (ped[i - 1].y - ped[i - 1].d / 2) - (ped[i].y + ped[i].d / 2); ok(gap >= -2 && gap <= 3, k + ": pedane adiacenti, scarto " + gap); }
-    }
-  });
-  t("Fiati a gradoni: corni «come in macchina» (4·3·2·1 verso il centro) e prime parti affiancate al centro", () => {
-    for (const k of ["media", "grande"]) {
-      const o = A.buildOrchestraOut(conti(k)), c = (n) => o.find((i) => i.label === "Corno " + n);
-      const n = o.filter((i) => /^Corno \d+$/.test(i.label)).length;
-      const h = Math.ceil(n / 2); for (let m = 1; m < n; m++) if (m !== h) ok(c(m).x > c(m + 1).x, k + ": Corno " + m + " a destra del " + (m + 1));
-      const f = (l) => o.find((i) => i.label === l).x;
-      ok(Math.abs(f("Flauto 1") - f("Oboe 1")) < Math.abs(f("Flauto 1") - f("Oboe 2")), k + ": Flauto 1 accanto a Oboe 1");
-      ok(Math.abs(f("Clarinetto 1") - f("Fagotto 1")) < Math.abs(f("Clarinetto 1") - f("Fagotto 2")), k + ": Clarinetto 1 accanto a Fagotto 1");
-      const yy = (l) => o.find((i) => i.label === l).y;
-      if (yy("Tromba 1") === yy("Trombone 1")) ok(Math.abs(f("Tromba 1") - f("Trombone 1")) < Math.abs(f("Tromba 1") - f("Trombone 2")), k + ": Tromba 1 accanto a Trombone 1");
-      ok(f("Flauto 1") < 0 && f("Oboe 1") > 0, k + ": flauti a sinistra, oboi a destra"); if (yy("Tromba 1") === yy("Trombone 1")) ok(f("Tromba 1") < f("Trombone 1") && (yy("Tuba") !== yy("Trombone 1") || f("Trombone 1") < f("Tuba")), k + ": trombe, tromboni, tuba verso destra");
-    }
-  });
-  t("Fiati a gradoni: CORNI come da KB (schema-con-pedane): 1-2 davanti con i legni, 3-4 dietro con gli ottoni, Corno 1 davanti al 3 e 2 davanti al 4 (con 8: 1-4 davanti, 5-8 dietro)", () => {
-    for (const [k, cn] of [["media", conti("media")], ["grande", conti("grande")], ["soloFiati", conti("soloFiati")], ["3 corni", { ...conti("media"), cor: 3 }], ["5 corni", { ...conti("media"), cor: 5 }]]) {
-      const o = A.buildOrchestraOut(cn), c = (n) => o.find((i) => i.label === "Corno " + n), n = o.filter((i) => /^Corno \d+$/.test(i.label)).length, h = Math.ceil(n / 2);
-      for (let m = 1; m <= h; m++) eq(c(m).y, c(1).y, k + ": Corno " + m + " sulla fila davanti");
-      for (let m = h + 1; m <= n; m++) eq(c(m).y, c(h + 1).y, k + ": Corno " + m + " sulla fila dietro");
-      ok(c(1).y > c(h + 1).y, k + ": i corni davanti stanno davanti agli altri");
-      for (let m = 1; m <= n - h; m++) ok(Math.abs(c(m).x - c(m + h).x) <= 2, k + ": Corno " + m + " davanti al " + (m + h));
-      ok(Math.abs(c(1).y - o.find((i) => i.label === "Clarinetto 1").y) < 1, k + ": i corni davanti stanno sulla fila dei legni");
-      const brass = o.find((i) => i.label === "Tromba 1"); if (brass) ok(c(h + 1).y === brass.y || c(h + 1).y > brass.y - 200, k + ": i corni dietro stanno con gli ottoni");
-    }
-  });
-  t("Fiati a gradoni: una SEZIONE non sta mai su due file (si va a capo con la sezione intera)", () => {
-    for (const k of ["media", "grande"]) {
-      const o = A.buildOrchestraOut(conti(k)), per = {};
-      o.filter((i) => WIND.has(i.type)).forEach((i) => { const sez = i.label.replace(/ \d+$/, ""); if (sez === "Corno") return; (per[sez] = per[sez] || new Set()).add(i.y); });
-      Object.keys(per).forEach((sz) => eq(per[sz].size, 1, k + ": «" + sz + "» su una fila sola " + [...per[sz]]));
-    }
-    const o = A.buildOrchestraOut(conti("grande")); ok(Array.isArray(o.acapo), "o.acapo è l'elenco delle sezioni passate dietro");
-  });
-  t("Fiati a gradoni: la prima fila sta subito dietro gli archi (nessun buco di metri)", () => {
-    for (const k of ["media", "grande"]) {
-      const o = A.buildOrchestraOut(conti(k)), ped = P(o).filter((p) => p.h >= 40).sort((a, b) => b.y - a.y)[0], fronte = ped.y + ped.d / 2;
-      const archi = o.filter((i) => /^(Violin|Viola|Violonc|Contrab)/.test(i.label) && i.x > ped.x - ped.w / 2 - 40 && i.x < ped.x + ped.w / 2 + 40);
-      ok(archi.length > 0, k + ": ci sono archi davanti alla pedana");
-      const vuoto = Math.min(...archi.map((i) => i.y - 45)) - fronte;   /* 45 = mezza profondità minima: stima per eccesso del vuoto */
-      ok(vuoto <= 130 && vuoto >= -60, k + ": fra l'ultimo arco e la pedana 0-130 cm: " + vuoto);
-    }
-  });
   t("Archi: i contrabbassi sono una fila sola (stesso raggio dal podio) e nessun arco si sovrappone a un altro, anche con 75 musicisti", () => {
     for (const k of ["media", "grande"]) {
       const B = loadApp(), o = B.nuovoDoc(() => B.buildOrchestraOut(conti(k))), archi = o.filter((x) => /^(Violin|Viola|Violonc|Contrab)/.test(x.label));
@@ -54612,26 +54550,6 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
       ok(Math.min(...cb.map((x) => x.y)) >= -430, k + ": nessuno più in alto di " + Math.min(...cb.map((x) => x.y)));
     }
   });
-  t("Fiati a gradoni: il blocco dei fiati è centrato sull'asse del direttore (pedane e timpani), anche con i corni a sinistra", () => {
-    for (const k of ["media", "grande"]) {
-      const o = A.buildOrchestraOut({ ...conti(k), tim: 1 }), ped = P(o).filter((p) => p.h >= 40 && p.d < 400 && p.w < 2500 && !(p.h === 20)), tim = o.find((i) => i.type === "timpani"), dir = o.find((i) => i.type === "podio");
-      ok(Math.abs(tim.x - dir.x) <= 5, k + ": timpani sull'asse del direttore " + tim.x);
-      ped.forEach((p) => ok(Math.abs(p.x - dir.x) <= 120, k + ": centro pedana h" + p.h + " a " + p.x + " cm dall'asse (≤120)"));
-      const xs = o.filter((i) => WIND.has(i.type)).map((i) => i.x), ctr = (Math.min(...xs) + Math.max(...xs)) / 2;
-      ok(Math.abs(ctr - dir.x) <= 120, k + ": centro dei fiati " + Math.round(ctr));
-    }
-  });
-  t("Fiati a gradoni: la Tuba sta sulla pedana dei tromboni, ultima a destra; nessuna pedana con un solo fiato", () => {
-    for (const [k, c] of [["media", conti("media")], ["grande", conti("grande")], ["4 trombe + 4 tromboni + tuba + 8 corni", { ...conti("grande"), tr: 4, tbn: 4, cor: 8, tba: 1 }], ["soloFiati", conti("soloFiati")]]) {
-      const o = A.buildOrchestraOut(c), w = o.filter((i) => WIND.has(i.type)), tuba = o.filter((i) => /^Tuba/.test(i.label)), tbn = o.filter((i) => /^Trombone/.test(i.label));
-      if (k !== "soloFiati") {
-        eq(tuba.length, 1, k + ": una tuba");
-        eq(tuba[0].y, tbn[0].y, k + ": la Tuba sta sulla fila dei tromboni");
-        ok(tuba[0].x > Math.max(...tbn.map((i) => i.x)), k + ": la Tuba è l'ultima a destra dei tromboni");
-      }
-      P(o).filter((p) => p.h >= 40).forEach((p) => ok(w.filter((i) => Math.abs(i.x - p.x) <= p.w / 2 && Math.abs(i.y - p.y) <= p.d / 2).length >= 2, k + ": pedana h" + p.h + " con almeno due fiati"));
-    }
-  });
   t("Fiati a gradoni: ogni fiato ha il suo nome, uguale al numero di sezione, senza etichette doppie né musicisti sovrapposti", () => {
     for (const k of ["media", "grande"]) {
       const o = A.buildOrchestraOut(conti(k)), w = o.filter((i) => WIND.has(i.type));
@@ -54642,25 +54560,11 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
       eq(A.assessOut(o).overlaps, 0, k + ": nessuna sovrapposizione");
     }
   });
-  t("Fiati a gradoni: una fila non supera la larghezza massima, va a capo con una sezione intera (22 ottoni non stanno su 20 m)", () => {
-    for (const k of ["media", "grande", "soloFiati"]) {
-      const ped = P(A.buildOrchestraOut(conti(k))).filter((p) => p.h >= 40);
-      ok(Math.max(...ped.map((p) => p.w)) <= 2410, k + ": nessuna pedana oltre 20 m (24 m solo per tenere in fila una sezione piccola in coda, la tuba): " + ped.map((p) => p.w));
-      const larghe = ped.filter((p) => p.w > 2010); larghe.forEach((p) => ok(A.buildOrchestraOut(conti(k)).filter((i) => /^Tuba/.test(i.label) && Math.abs(i.x - p.x) <= p.w / 2 && Math.abs(i.y - p.y) <= p.d / 2).length > 0, k + ": la pedana oltre 20 m esiste solo per tenere la tuba in fila"));
-      const hs = ped.sort((a, b) => b.y - a.y).map((p) => p.h); for (let i = 1; i < hs.length; i++) ok(hs[i] >= hs[i - 1], k + ": le altezze salgono verso il fondo " + hs);
-      ok(hs[0] >= 40 && hs[hs.length - 1] <= 60, k + ": tutte fra 40 e 60");
-    }
-    ok(P(A.buildOrchestraOut(conti("soloFiati"))).filter((p) => p.h >= 40).length >= 4, "soloFiati: più pedane");
-  });
   t("Fiati a gradoni: palco senza pedane = stesse posizioni a terra, niente pedane dei fiati", () => {
     const a = A.buildOrchestraOut(conti("media")), b = A.buildOrchestraOut(conti("media"), { fiatiATerra: true });
     eq(P(b).filter((p) => p.h >= 40).length, 0, "nessuna pedana 40-60");
     const sa = NP(a).map((i) => i.label + "@" + i.x + "," + i.y + "," + i.rot).sort(), sb = NP(b).map((i) => i.label + "@" + i.x + "," + i.y + "," + i.rot).sort();
     eq(sb, sa, "stesse posizioni");
-  });
-  t("Fiati a gradoni: le percussioni stanno dietro l'ultima pedana", () => {
-    const o = A.buildOrchestraOut({ ...conti("media"), tim: 1, gc: 1 }), fondo = Math.min(...P(o).filter((p) => p.h >= 40).map((p) => p.y - p.d / 2)), tim = o.find((i) => i.type === "timpani");
-    ok(tim.y < fondo && fondo - tim.y < 200, "i timpani sono subito oltre il bordo di fondo (non lontani): " + tim.y + " vs " + fondo);
   });
   t("Fiati a gradoni: una pedana sotto i musicisti non è una sovrapposizione (assessOut: z=0 è sfondo, «||2» lo contava in primo piano)", () => {
     const out = [{ type: "pedana", x: 0, y: -300, w: 500, d: 150, h: 40 }, { type: "flauto", x: 0, y: -300, rot: 0 }, { type: "oboe", x: 130, y: -300, rot: 0 }];
@@ -54676,8 +54580,75 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
     const o = A.buildOrchestraOut(conti("media"), { fiatiATerra: true }); eq(P(o).filter((p) => p.h >= 40).length, 0);
   });
   t("Fiati a gradoni: ogni disegno generato passa il controllo professionale senza errori nei progetti nuovi", () => {
-    const o = A.buildOrchestraOut(conti("grande")); eq(dentro(o).length, 0);
+    /* con le ali ruotate «dentro» si misura nel sistema della pedana: tutti e quattro gli angoli del posto ruotato (regola C04) */
+    for (const k of ["media", "grande", "soloFiati"]) {
+      const o = A.buildOrchestraOut({ ...conti(k), tim: 1 }), ped = P(o);
+      const fuori = NP(o).filter((i) => WIND.has(i.type)).filter((i) => {
+        const t = A.TYPES[i.type], a = (i.rot || 0) * Math.PI / 180, w = t.w, d = t.d;
+        return !ped.some((q) => { const b = (q.rot || 0) * Math.PI / 180; return [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([sx, sy]) => { const lx = sx * w / 2, ly = sy * d / 2, px = i.x + lx * Math.cos(a) - ly * Math.sin(a), py = i.y + lx * Math.sin(a) + ly * Math.cos(a), dx = px - q.x, dy = py - q.y; return Math.abs(dx * Math.cos(b) + dy * Math.sin(b)) <= q.w / 2 + 0.5 && Math.abs(-dx * Math.sin(b) + dy * Math.cos(b)) <= q.d / 2 + 0.5; }); });
+      });
+      eq(fuori.map((i) => i.label), [], k + ": ogni fiato sta tutto dentro la sua pedana");
+    }
+  });  /* ── disposizione B «tre ali dritte» (studio Berlioz, scelta di Simone 25/12/2026) ── */
+  const CENTRO = (o) => P(o).filter((p) => !p.rot).sort((a, b) => b.y - a.y);   /* livelli del centro dritto, dal più vicino agli archi */
+  const ALA = (o, sg) => P(o).filter((p) => p.rot === sg * 25);
+  const sulla = (i, p) => { const [ex, ey] = ang(i), a = (p.rot || 0) * Math.PI / 180, dx = i.x - p.x, dy = i.y - p.y, u = dx * Math.cos(a) + dy * Math.sin(a), v = -dx * Math.sin(a) + dy * Math.cos(a); return Math.abs(u) <= p.w / 2 + 1 && Math.abs(v) <= p.d / 2 + 1; };
+  const distMax = (o) => Math.max(...NP(o).filter((i) => WIND.has(i.type) || i.type === "timpani" || i.type === "grancassa").map((i) => Math.hypot(i.x, i.y)));
+  const palco = (o) => { const m = A.measureOrchestraOut(o), fp = A.frontPad(m); return [Math.ceil((2 * m.maxX + 160) / 50) * 50, Math.ceil((-m.minY + fp + 60) / 50) * 50]; };
+  t("Fiati a ali dritte: tre livelli paralleli nel centro con gradini h20 / h40 / h60 (mai salti di 5 cm), legni davanti, ottoni sul più alto", () => {
+    for (const k of ["media", "grande"]) {
+      const o = A.buildOrchestraOut({ ...conti(k), tim: 1 }), c = CENTRO(o);
+      eq(c.map((p) => p.h), [20, 40, 60], k + ": gradini 20·40·60");
+      c.forEach((p, i) => { if (i) ok(Math.abs((c[i - 1].y - p.y) - p.d) <= 1, k + ": livelli adiacenti, paralleli e senza buchi"); eq(p.d, c[0].d, k + ": stessa profondità"); });
+      ok(P(o).every((p) => p.h % 20 === 0), k + ": ogni pedana ha un'altezza multipla di 20");
+      const hDi = (i) => Math.max(...P(o).filter((p) => sulla(i, p)).map((p) => p.h), -1);
+      for (const i of NP(o).filter((i) => ["flauto", "oboe"].includes(i.type))) eq(hDi(i), 20, k + ": " + i.label + " sul primo livello");
+      for (const i of NP(o).filter((i) => ["clarinetto", "fagotto"].includes(i.type))) eq(hDi(i), 40, k + ": " + i.label + " sul secondo");
+      for (const i of NP(o).filter((i) => ["tromba", "trombone"].includes(i.type))) eq(hDi(i), 60, k + ": " + i.label + " sul terzo");
+      ok(Math.abs(NP(o).find((i) => i.label === "Flauto 1").x + NP(o).find((i) => i.label === "Oboe 1").x) <= 20, k + ": le prime parti di flauti e oboi stanno ai due lati dell'asse");
+    }
   });
+  t("Fiati a ali dritte: ali ruotate di 25° · corni a SINISTRA, tuba e timpani a DESTRA (dalla platea); nessun quarto livello dietro gli ottoni", () => {
+    for (const k of ["media", "grande"]) {
+      const o = A.buildOrchestraOut({ ...conti(k), tim: 1 });
+      const sx = ALA(o, -1), dx = ALA(o, 1);
+      ok(sx.length >= 1 && dx.length === 1, k + ": ala sinistra e una sola ala destra a ±25° (" + sx.length + "/" + dx.length + ")");
+      for (const i of NP(o).filter((i) => i.type === "corno")) ok(i.x < 0 && sx.some((p) => sulla(i, p)), k + ": " + i.label + " sull'ala sinistra");
+      for (const i of NP(o).filter((i) => i.type === "tuba" || i.type === "timpani")) ok(i.x > 0 && dx.some((p) => sulla(i, p)), k + ": " + i.label + " sull'ala destra");
+      eq(dx[0].h, 60, k + ": timpani e tuba in capo all'ultimo gradino (h60)");
+      eq(CENTRO(o).length, 3, k + ": nel centro solo tre livelli: niente pedana dietro gli ottoni");
+      const fondo = Math.min(...CENTRO(o).map((p) => p.y - p.d / 2)), tim = NP(o).find((i) => i.type === "timpani");
+      ok(tim.y > fondo - 60, k + ": i timpani non stanno dietro gli ottoni (" + tim.y + " contro il fondo " + fondo + ")");
+    }
+  });
+  t("Fiati a ali dritte: CORNI come da KB sull'ala sinistra · 1..h davanti sul livello cl|fg, h+1..n dietro sul livello degli ottoni, il k+h dietro al k", () => {
+    for (const [k, n] of [["media", 4], ["grande", 8], ["5 corni", 5], ["3 corni", 3]]) {
+      const c = k === "5 corni" ? { ...conti("grande"), cor: 5 } : k === "3 corni" ? { ...conti("media"), cor: 3 } : conti(k);
+      const o = A.buildOrchestraOut(c), h = Math.ceil(n / 2), cor = (m) => o.find((i) => i.label === "Corno " + m);
+      const ped = (i) => Math.max(...P(o).filter((p) => sulla(i, p)).map((p) => p.h), -1);
+      for (let m = 1; m <= n; m++) eq(ped(cor(m)), m <= h ? 40 : 60, k + ": Corno " + m + (m <= h ? " davanti (h40)" : " dietro (h60)"));
+      for (let m = 1; m <= n - h; m++) { ok(cor(m + h).y < cor(m).y - 80, k + ": Corno " + (m + h) + " dietro al " + m); ok(Math.abs(cor(m + h).x - cor(m).x) <= 90, k + ": e quasi nella stessa colonna"); }
+    }
+  });
+  t("Fiati a ali dritte: tuba e timpani NON restano soli su una pedana: ogni ala e ogni livello hanno almeno due elementi, nessun posto sta fuori dalla sua pedana", () => {
+    for (const [k, c] of [["media", { ...conti("media"), tim: 1 }], ["grande", { ...conti("grande"), tim: 1, gc: 1 }], ["4+4+tuba+8 corni", { ...conti("grande"), tr: 4, tbn: 4, cor: 8, tba: 1 }], ["soloFiati", conti("soloFiati")]]) {
+      const o = A.buildOrchestraOut(c), w = NP(o).filter((i) => WIND.has(i.type) || i.type === "timpani" || i.type === "grancassa");
+      P(o).filter((p) => p.h >= 20).forEach((p) => ok(w.filter((i) => sulla(i, p)).length >= 2, k + ": pedana h" + p.h + " rot " + p.rot + " con almeno due elementi"));
+      w.forEach((i) => ok(P(o).some((p) => sulla(i, p)), k + ": " + i.label + " sta sopra una pedana"));
+    }
+  });
+  t("Fiati a ali dritte: distanza dal direttore e dimensioni del palco restano contenute (progetti nuovi, archi della KB): media ≤ 9,6 m e 20×12,5; grande ≤ 13,5 m e 27×13,5 (lo schizzo B, senza posti ruotati verso il podio, dava 8,3 m/10,6 m)", () => {
+    const kb = (c) => { A.state.dv = 1; const o = A.buildOrchestraOut(c); delete A.state.dv; return o; };
+    const m = kb({ ...conti("media"), tim: 1 }), g = kb({ ...conti("grande"), tim: 1 });
+    const dm = Math.round(distMax(m)), dg = Math.round(distMax(g)), [mw, md] = palco(m), [gw, gd] = palco(g);
+    console.log("   [misure ali dritte] media " + dm + " cm, palco " + mw + "×" + md + " · grande " + dg + " cm, palco " + gw + "×" + gd);
+    ok(dm <= 960, "media: il più lontano a " + dm + " cm");
+    ok(dg <= 1350, "grande: il più lontano a " + dg + " cm");
+    ok(mw <= 2000 && md <= 1250, "palco della media " + mw + "×" + md);
+    ok(gw <= 2700 && gd <= 1350, "palco della grande " + gw + "×" + gd);
+    ok(gw >= 2100 && mw >= 1400, "e comunque non più piccolo dello schizzo (21 e 16 m)");
+  });
+
 }
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
