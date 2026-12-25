@@ -1,5 +1,5 @@
 #!/bin/sh
-# Banco SQL della porta di scrittura del palco (E2a, 25/12/2026): Postgres 16 usa-e-getta con le migrazioni VERE 0011, 0032, 0116 (fino a mcp_uid_app e ai permessi), 0120, 0127 e 0144
+# Banco SQL della porta di scrittura del palco (E2a, 25/12/2026): Postgres 16 usa-e-getta con le migrazioni VERE 0011, 0032, 0116 (fino a mcp_uid_app e ai permessi), 0120, 0127 e 0145
 # (senza le sezioni di pulizia degli account e della purga quotidiana, che vogliono decine di tabelle: le guarda la CI con lo stack vero) e le prove di tests.sql.
 # Uso: sh supabase/tests/palco_scrittura/banco.sh [file.sql]      (serve Docker; M=<cartella migrazioni> per le mutazioni)
 set -e
@@ -22,7 +22,7 @@ P < "$M/0120_mcp_leggi_doppia.sql"
 MIG="$(ls "$M"/[0-9]*_palco_storico.sql | head -1)"
 awk '/^-- ═+ 7\. /{skip=1} /^-- ═+ 8\. /{skip=0} !skip{print}' "$MIG" > "$W/0127.sql"
 P < "$W/0127.sql"
-# la 0144 senza le sezioni 10 (pulizia account) e 11 (purga quotidiana)
+# la 0145 senza le sezioni 10 (pulizia account) e 11 (purga quotidiana)
 E2A="$(ls "$M"/[0-9]*_mcp_e2a_porta_palco.sql | head -1)"
 awk '/^-- ═+ 10\. /{exit} {print}' "$E2A" > "$W/e2a.sql"
 P < "$W/e2a.sql"

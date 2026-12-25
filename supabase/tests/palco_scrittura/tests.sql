@@ -1,4 +1,4 @@
--- Prove della porta di scrittura del palco (0144, E2a). Dati INVENTATI: nessun nome, telefono o evento vero.
+-- Prove della porta di scrittura del palco (0145, E2a). Dati INVENTATI: nessun nome, telefono o evento vero.
 insert into auth.users (id) values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b');
 insert into public.mcp_abilitati (user_id) values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b');
 -- chiavi: A con permesso palco, A senza permesso, B con permesso palco (di un altro account)
