@@ -245,6 +245,13 @@ export async function schedaRipristinaUtente(cliente: ClienteRpc, a: Record<stri
 export async function schedaCercaUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
   return esitoRpc(await cliente.rpc("mcp_utente_scheda_cerca", a));
 }
+/** N8-2 (0125): gli spazi dedicati (scaletta, organico) con il token. Stesse regole della chiave; l'account è quello del token. */
+export async function spazioLeggiUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
+  return esitoRpc(await cliente.rpc("mcp_utente_spazio_leggi", a));
+}
+export async function spazioModificaUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
+  return esitoRpc(await cliente.rpc("mcp_utente_spazio_modifica", a));
+}
 /** E1 (0127): la cronologia del palco con il token. Stesse regole della chiave; l'account è quello del token. */
 export async function palcoCronologiaUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
   return esitoRpc(await cliente.rpc("mcp_utente_palco_cronologia", a));

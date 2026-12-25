@@ -99,3 +99,13 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
     scena: z.string().nullable().optional(), creato_il_roma: testoOpz, nuovo: z.boolean().optional(), avviso: testoOpz, revocati: numOpz, nota: testoOpz,
   }),
 };
+
+/** N8-2: gli schemi di uscita che esistono SOLO con gli spazi dedicati accesi (a interruttore spento `tools/list` è identico a prima) */
+export const SCHEMI_SPAZI: Record<string, z.ZodType> = {
+  // con `spazio` la lettura è uno spazio dedicato (voci o persone, versione, campi; campi in più passano): `sezioni` e `dati_utente_progetto` non sono più obbligatori
+  leggi_scheda: oggetto({
+    avviso: z.string(), id: testoOpz, link: testoOpz, revisione: numOpz, telefoni_oscurati: z.boolean(), dati_utente_progetto: datiUtente.optional(),
+    sezioni: lista({ sezione: z.string(), nome: testoOpz, versione: numOpz, aggiornato_il_roma: testoOpz, formato: testoOpz, dati_utente: datiUtente }).optional(),
+  }),
+  modifica_spazio: oggetto({ ok: z.boolean(), spazio: testoOpz, versione: numOpz, revisione: numOpz }),
+};
