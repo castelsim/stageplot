@@ -9,7 +9,7 @@
 //
 // In KV UNA chiave per link, `L:<codice>`, un blob (intestazione JSON + PNG + miniatura) scritto in un colpo solo, TTL 30 giorni. Una versione nuova che non cambia il
 // disegno (stesso hash del contenuto) costa solo la riscrittura della marca; una che lo cambia costa un disegno (quota del proprietario) e una scrittura.
-import { VALVOLA_BROWSER_MS, browserOltreValvola, contentDisposition, costruisciDocumento, nomeSicuro, registraUso, segretoValido, sha256Hex } from "./render.js";
+import { BrowserLimiteGiornaliero, BrowserOccupato, VALVOLA_BROWSER_MS, browserOltreValvola, lanciaBrowser, marcaAvvio, prendiTurno, restituibile, contentDisposition, costruisciDocumento, nomeSicuro, registraUso, segretoValido, sha256Hex } from "./render.js";
 
 const SUPABASE = "https://vsodplqkuvnsdiikvmjb.supabase.co";
 const PAGINA_RENDER = "https://stageplot.it/app/?render=1";
@@ -125,8 +125,12 @@ async function (doc, venue, opz, striscia, latoAnteprima, maxAnteprima) {
 }`;
 
 /** apre Chromium, disegna, chiude SEMPRE il browser (ogni minuto aperto si paga). Stessa rete chiusa di L2b: solo https://stageplot.it/ */
-export async function disegnaVivo(env, puppeteer, doc, venue, opz, striscia) {
-  const browser = await puppeteer.launch(env.BROWSER);
+/** C2: stessa fila e stessi tentativi degli export (un browser alla volta); chi aspetta oltre `scadenza` riceve BrowserOccupato */
+export const BUDGET_AVVIO_VIVO_MS = 15000;
+export async function disegnaVivo(env, puppeteer, doc, venue, opz, striscia, attendi = (ms) => new Promise((ok) => setTimeout(ok, ms)), ora = Date.now, scadenza = Infinity) {
+  const rilascia = await prendiTurno(ora, scadenza);
+  let browser;
+  try { browser = await lanciaBrowser(env, puppeteer, attendi, ora, scadenza); } catch (e) { rilascia(); throw marcaAvvio(e); }
   try {
     const contesto = await browser.createBrowserContext();
     const pag = await contesto.newPage();
@@ -145,6 +149,7 @@ export async function disegnaVivo(env, puppeteer, doc, venue, opz, striscia) {
     try { return await Promise.race([lavoro, scaduto]); } finally { clearTimeout(timer); lavoro.catch(() => {}); }
   } finally {
     try { await browser.close(); } catch { /* già chiuso */ }
+    rilascia();
   }
 }
 
@@ -274,8 +279,13 @@ async function disegnaEScrivi(env, deps, codice, segreto, c, vecchio, chiave) {
   const tB = deps.ora();
   try {
     const puppeteer = await deps.puppeteer();
-    esito = await (deps.disegna ?? disegnaVivo)(env, puppeteer, c.doc, c.venue, c.opz, striscia);
+    esito = await (deps.disegna ?? disegnaVivo)(env, puppeteer, c.doc, c.venue, c.opz, striscia, deps.attendi, deps.ora, deps.ora() + BUDGET_AVVIO_VIVO_MS);
   } catch (e) {
+    // C2: SOLO se il browser non è partito (occupato, minuti finiti, avvio fallito) si libera subito la presa (non 90 s) e si restituisce il conto
+    if (restituibile(e)) {
+      try { await rpc(deps, "mcp_link_vivo_rilascia", { p_codice: codice, p_segreto: segreto, p_hash: c.h, p_ricevuta: typeof q.ricevuta === "string" ? q.ricevuta : null }); } catch { deps.log?.("vivo: presa non rilasciata"); }
+    }
+    if (e instanceof BrowserOccupato || e instanceof BrowserLimiteGiornaliero) { deps.log?.("vivo: browser occupato o minuti finiti"); return {}; }
     await registraUso(env, deps, deps.ora() - tB, false);   // la misura dei consumi (regia): i disegni del link vivo contano come quelli degli export
     deps.log?.("vivo: browser: " + (e instanceof Error ? e.name + (e.message === "timeout" ? " timeout" : "") : "?"));
     return {};

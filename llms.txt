@@ -2,7 +2,7 @@
 
 > stageplot.it è una web app gratuita, in italiano, per creare online lo stage plot in scala e la scheda tecnica di concerti, spettacoli ed eventi dal vivo. Dal disegno l'app genera da sola input list, monitor, carichi elettrici, channel list (esportabile in CSV) e il rider tecnico in PDF multipagina, tutto gratis; la consulenza è un servizio a parte in cui un sound engineer revisiona il progetto, e il rider tecnico completo di una band si può anche far preparare da noi (59 €). Funziona nel browser, è local-first (i dati restano sul dispositivo) e non richiede registrazione. Creata da Simone Castellan, sound engineer per spettacoli dal vivo.
 
-Ultimo aggiornamento di questo file: 24/12/2026.
+Ultimo aggiornamento di questo file: 25/12/2026.
 
 ## Cos'è uno stage plot
 Uno stage plot (o stage plan) è lo schema in scala del palco che mostra la disposizione di musicisti, strumenti, amplificatori, monitor, microfoni e prese di corrente. Serve a service audio, fonici, teatri e festival per preparare un evento dal vivo. Spesso è accompagnato da una channel list (o input list), che elenca i canali audio in ingresso al mixer, e da un rider tecnico.
@@ -47,11 +47,13 @@ Uno stage plot (o stage plan) è lo schema in scala del palco che mostra la disp
 - [Stage plot in scala reale](https://stageplot.it/guida/stage-plot-in-scala/): cosa significa «in scala», perché conta (riser, cavi, ingombri, monitor) e come farlo online gratis con misure vere
 - [Come fare uno stage plot](https://stageplot.it/guida/come-fare-uno-stage-plot/): guida pratica passo per passo
 - [Channel list e input list](https://stageplot.it/guida/channel-list-input-list/): cosa sono e come si compilano
-- [Collega stageplot.it a Claude, ChatGPT o Codex](https://stageplot.it/guida/connettore/): il connettore per assistenti di intelligenza artificiale (indirizzo https://mcp.stageplot.it/): cosa possono fare sul tuo account, quali dati vedono, come si revoca (English: https://stageplot.it/en/guide/connector/)
+- [Collega stageplot.it a Claude, ChatGPT o Codex](https://stageplot.it/guida/connettore/): il connettore per assistenti di intelligenza artificiale (indirizzo https://mcp.stageplot.it/): cosa possono fare sul tuo account, quali dati vedono, come si revoca
+- [Connect stageplot.it to Claude, ChatGPT or Codex](https://stageplot.it/en/guide/connector/): English version of the connector guide: what AI assistants can do on your account, what data they see, how to revoke access
 - [Rider tecnico (scheda tecnica)](https://stageplot.it/guida/rider-tecnico/): cos'è, cosa contiene e come si prepara. In italiano "rider tecnico" e "scheda tecnica" indicano lo stesso documento.
 - [Scheda tecnica della band](https://stageplot.it/guida/scheda-tecnica-band/): cosa contiene e come compilarla sezione per sezione (stage plot, channel list, monitor, corrente, backline, contatti), con l'esempio completo di una band rock di 5 elementi e gli errori da evitare
   - [Modello di scheda tecnica in PDF](https://stageplot.it/guida/scheda-tecnica-band/esempio-scheda-tecnica-band-rock.pdf): esempio gratuito esportato da stageplot.it, 6 pagine A4 (stage plot 1:100, rider, channel list da 17 canali, monitor, carichi elettrici, backline)
 - [Esempi di stage plot](https://stageplot.it/guida/esempi-stage-plot/): band, orchestra, coro e jazz
+- [Novità richieste da voi](https://stageplot.it/guida/novita/): le funzioni di stageplot.it nate dalle richieste e dalle segnalazioni di chi lo usa, solo cose già online, ognuna con la data
 - [Assorbimento elettrico del palco](https://stageplot.it/guida/assorbimento-elettrico-palco/): come calcolare i kW e gli ampere che assorbe un palco, le prese CEE e la loro potenza, quando serve un generatore e come dimensionarlo in kVA
 - [I microfoni riconosciuti](https://stageplot.it/guida/microfoni/): tabella di 223 microfoni con tipo, diagramma polare, phantom 48 V e asta consigliata, presi dalle schede dei costruttori
 - [Schema di cablaggio del palco](https://stageplot.it/guida/cablaggio-palco/): il percorso del segnale audio dal microfono al mixer — cavi bilanciati, multicore (snake), stagebox, split e patch, e come evitare il ronzio da loop di massa
@@ -100,6 +102,9 @@ Musicisti, band, orchestre, cori, direttori di palco, fonici, service audio, tea
 - Qual è la differenza fra stage plot, scheda tecnica e rider tecnico? Lo stage plot è la pianta del palco in scala; la scheda tecnica (che i service chiamano rider tecnico) è il documento che lo accompagna, con channel list, monitor, alimentazione e richieste. stageplot.it li produce entrambi dallo stesso disegno.
 - Come si fa uno stage plot online gratis? Si apre https://stageplot.it/app/, si parte da un palco vuoto, si trascinano strumenti e musicisti sulle pedane in scala e si esporta il PDF: channel list, monitor e carichi elettrici sono già compilati.
 - Serve un account? No. Il progetto resta nel browser; l'account Google serve solo per ritrovarlo su un altro computer o condividerlo con un link.
+- Si può usare stageplot.it da Claude, ChatGPT o Codex? Sì: c'è un connettore (indirizzo https://mcp.stageplot.it/, accesso con l'account stageplot.it) con cui l'assistente può cercare i tipi di elemento, controllare una disposizione con le regole di mestiere, creare un progetto nuovo nel tuo account e leggere i tuoi progetti e le schede evento; il disegno di un progetto già creato si cambia solo nell'editor e la scrittura sulle schede è spenta finché non la attivi tu. Guida: https://stageplot.it/guida/connettore/ (in inglese https://stageplot.it/en/guide/connector/).
+- Dove sono salvati i miei dati? Nel browser, sul tuo dispositivo (local-first); il salvataggio nel cloud è facoltativo e richiede l'accesso con Google. Dettagli: https://stageplot.it/privacy/.
+- Come si disegna lo stage plot di un coro o di un'orchestra? Esistono guide dedicate: https://stageplot.it/guida/disposizione-coro/ e https://stageplot.it/stage-plot/orchestra/.
 
 ## Contatti
 Simone Castellan — castellansimone@gmail.com — https://simonecastellan.com

@@ -118,3 +118,14 @@
 .gst-sposta-stato{font-weight:700;font-size:16px;margin:8px 0}
 .posto.attuale .sedia{stroke:#1d4ed8!important;stroke-width:4px!important;stroke-dasharray:6 4!important}
 .posto.tenuto .sedia{fill:url(#bgl-tratt)}
+
+/* Ingresso dal telefono (25/12/2026): righe con spunta, contatore in evidenza; elementi piccoli, il dito basta */
+.gst-ing-cont{font-size:18px;margin:6px 0 4px}.gst-ing-cont b{font-size:26px}
+.gst-ing-elenco{list-style:none;display:grid;gap:6px;margin:0 0 12px;padding:0}
+.gst-ing-riga{border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.gst-ing-riga.fatta{background:var(--surface-2,var(--surface));opacity:.7}
+.gst-ing-riga label{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 10px;cursor:pointer}
+.gst-ing-riga input{width:22px;height:22px;flex:none}
+.gst-ing-chi{flex:1;display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.gst-ing-chi b{font-size:16px}
+.gst-ing-n{flex:none;min-width:24px;text-align:center;font-size:14px;color:var(--text-2)}

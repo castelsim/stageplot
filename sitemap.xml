@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://stageplot.it/</loc>
     <lastmod>2026-12-25</lastmod>
@@ -56,13 +56,19 @@
   </url>
   <url>
     <loc>https://stageplot.it/guida/connettore/</loc>
-    <lastmod>2026-12-24</lastmod>
+    <xhtml:link rel="alternate" hreflang="it" href="https://stageplot.it/guida/connettore/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://stageplot.it/en/guide/connector/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://stageplot.it/guida/connettore/"/>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://stageplot.it/en/guide/connector/</loc>
-    <lastmod>2026-12-24</lastmod>
+    <xhtml:link rel="alternate" hreflang="it" href="https://stageplot.it/guida/connettore/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://stageplot.it/en/guide/connector/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://stageplot.it/guida/connettore/"/>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>

@@ -19,7 +19,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  controlli:
+  controlli-passi:
+    name: Controlli (passi)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -31,8 +32,6 @@ jobs:
           deno-version: v2.7.5
       - name: Verifica che index.html sia allineato ai sorgenti
         run: node build.mjs --check
-      - name: Test motori frontend
-        run: node --test test/engines.test.mjs
       - name: Test dei testi dell'interfaccia in più lingue
         run: node --test test/i18n.test.mjs
       - name: Test pagine della biglietteria
@@ -49,6 +48,12 @@ jobs:
         run: node --test test/produzione-indice.test.mjs
       - name: Test Edge Function pubbliche (corpo con tetto, indirizzi nei log)
         run: node --test test/sic7-funzioni.test.mjs
+      - name: Link vivo, lista dei campi ammessi allineata all'app
+        run: node --test test/link-vivo-campi.test.mjs
+      - name: SEO statico (meta social, link in entrata, llms.txt)
+        run: node --test test/seo-statico.test.mjs
+      - name: Test piccoli (pagine dei professionisti, menu della home, slider dei pareri)
+        run: node --test test/professionisti.test.mjs test/professionisti-dati.test.mjs test/menu-home.test.mjs test/slider-pareri.test.mjs
       - name: Test funzioni condivise Supabase
         run: deno test --lock=deno.lock --frozen supabase/functions/_shared/*.test.ts
       - name: Type-check Edge Functions
@@ -85,3 +90,43 @@ jobs:
         run: |
           scripts/minifica-app.sh "$RUNNER_TEMP/app-min"
           node test/minificato.test.mjs "$RUNNER_TEMP/app-min/app.js"
+
+  # 24/12/2026 (N12_sem_7): i test dei motori (3.581 test, ~280 s in locale) girano in 4 job in parallelo. ENGINES_SHARD="k/n" fa
+  # eseguire a ogni job TUTTI i test leggeri nell'ordine di sempre (lo stato che si lasciano a vicenda è quello dell'ordine intero)
+  # e solo la sua parte dei test pesanti, elencati con lo shard di ciascuno in test/engines-pesanti.json (vedi `inShard()` in
+  # test/engines.test.mjs). Un pesante rotto rende rosso SOLO il suo job; «ENGINES_SHARD fuori misura» fa fallire il file.
+  engines:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/4", "2/4", "3/4", "4/4"]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      # i test «MCP ·» di engines.test.mjs lanciano deno (come nel job principale)
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2
+        with:
+          deno-version: v2.7.5
+      - name: Test motori frontend (shard ${{ matrix.shard }})
+        env:
+          ENGINES_SHARD: ${{ matrix.shard }}
+        run: node --test test/engines.test.mjs
+
+  # Il controllo obbligatorio di `main` si chiama «controlli» (impostazioni del repo, non toccate): questo job finale ha QUEL nome e
+  # copre sia i passi sopra sia TUTTI gli shard dei motori. `if: always()`: se un job a monte fallisce o viene saltato, questo
+  # NON si salta (uno skipped passerebbe per verde): fallisce lui, in modo esplicito.
+  controlli:
+    if: always()
+    needs: [controlli-passi, engines]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Passi e tutti gli shard dei motori sono andati a buon fine
+        env:
+          ESITO_PASSI: ${{ needs.controlli-passi.result }}
+          ESITO_MOTORI: ${{ needs.engines.result }}
+        run: |
+          echo "passi: $ESITO_PASSI · motori (4 shard): $ESITO_MOTORI"
+          [ "$ESITO_PASSI" = "success" ] && [ "$ESITO_MOTORI" = "success" ]

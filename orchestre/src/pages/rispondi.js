@@ -5,6 +5,7 @@ import { esc, el, setState, fmtDateTime, fmtDate, avvia } from "../ui.js";
 import { DATE_KIND } from "../domain/staffing.js";
 import { changeRows } from "../domain/conditions.js";
 import { buildIcs, scaricaIcs } from "../domain/ics.js";
+import { oraIt } from "../domain/fuso.js";
 
 const FN = SB_URL + "/functions/v1/orc-respond";
 const app = document.getElementById("app");
@@ -19,7 +20,7 @@ function api(method, body) {
     .then(async (r) => { clearTimeout(t); let d = null; try { d = await r.json(); } catch { /* corpo vuoto */ } return { ok: r.ok, status: r.status, d }; });
 }
 
-function timeOf(iso) { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }); }
+function timeOf(iso) { return oraIt(iso); }
 function dateLine(d) {
   const end = d.ends_at ? (fmtDate(d.ends_at) === fmtDate(d.starts_at) ? " → " + timeOf(d.ends_at) : " → " + fmtDateTime(d.ends_at)) : "";
   return `${DATE_KIND[d.kind] || d.kind} · ${fmtDateTime(d.starts_at)}${end}` + (d.venue ? " · " + d.venue : "") + (d.note ? " (" + d.note + ")" : "");

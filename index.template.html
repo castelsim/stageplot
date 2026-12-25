@@ -635,7 +635,6 @@
     <div id="scRows"></div>
     <p class="sc-vuota" id="scVuota">Nessun brano ancora. Aggiungi il primo qui sotto: titolo e durata (per esempio <b>3:45</b>) bastano.</p>
     <div class="sc-add">
-      <button type="button" class="btn primary" id="scAddBrano">+ Brano</button>
       <button type="button" class="btn" data-sc-add="intro">Intro</button>
       <button type="button" class="btn" data-sc-add="pausa">Pausa</button>
       <button type="button" class="btn" data-sc-add="bis">Bis</button>
@@ -646,6 +645,7 @@
     <div class="sc-fine">
       <button class="btn primary" id="bScalettaDone" type="button">Fatto</button>
       <button class="btn" id="bScalettaPdf" type="button" title="Scarica o condividi la sola scaletta in PDF">PDF</button>
+      <button type="button" class="btn" id="scAddBrano">+ Brano</button>
     </div>
   </div>
   <!-- CAMBI DI PALCO (Versioni L3, 25/11/2026): chi esce, entra o si sposta rispetto al palco base. Pannello come «Scaletta»: dalle Liste, dal menu del telefono, dalla ricerca. Le righe le scrive renderCambi(). -->
@@ -7963,6 +7963,7 @@ function versioneNumeroNuovo(alt){
    nelle altre. */
 /*__DOCUMENTO_ESTERO__*/
 /*__DOCUMENTO_ESTERO_EN__*/
+/*__SCHEDA_SEZIONI__*/
 /*__SCHEDA_PDF__*/
 DOC_EN["BACKDROP · ROSSO"]="BACKDROP · RED"; DOC_EN["BACKDROP · GRIGIO"]="BACKDROP · GREY"; DOC_EN["BACKDROP · BIANCO"]="BACKDROP · WHITE";   /* colore del fondale (18/11): il dizionario generato non lo conosce */
 var CAMPI_DOCUMENTO=["etichette","docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito","funzioniAutore"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · funzioniAutore (23/12/2026): la scelta dell'AUTORE sulle funzioni avanzate (solo i true, assente = tutte chiuse), la segue il link (PDF e liste); si scrive a ogni salvataggio, mai da chi guarda · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
@@ -9623,6 +9624,33 @@ function exportNudgeAggiorna(){
     el.hidden=false; b.classList.add("exp-nudge");
   }catch(e){}
 }
+/* INVITO «PROFESSIONISTI IN ZONA» (lotto 2b, 25/12/2026; idea di Simone 13/12: «sei qui probabilmente per usare stageplot.it, probabilmente abbiamo
+   affinità professionali»). SPENTO di serie: il server (pro_stato().banner, migrazione 0132) lo dice solo se la raccolta è aperta per questo account,
+   la data `pro_config.banner_fino` non è scaduta e l'account non ha già una scheda. Per costruzione è temporaneo (la data) e discreto, come l'invito
+   «cavi e corrente»: un chip piccolo in basso a sinistra, non un popup, non copre il palco, mai sul telefono (come l'invito su Esporta), mai su un
+   documento altrui, una riga alla volta (aspetta i banner e le finestre aperte). Al massimo PROINV_MAX sessioni; «✕» (no) o il clic su «Mettiti in
+   elenco» (fatto) lo spengono per sempre. Nessun contatore, nessuna urgenza. Stato in localStorage PROINV_KEY: "1".."2" (sessioni), "fatto", "no";
+   preferenza dell'interfaccia, all'uscita dall'account si tiene (USCITA_TIENI_LOCAL). Quello che dice il server resta in memoria, mai nel browser. */
+var PROINV_ATTIVO=false;   /* interruttore del CLIENT: a falso l'editor è identico a prima (zero RPC, zero intervalli); si accende con un cambio di codice al momento del lancio */
+var PROINV_KEY="sp_proInvito", PROINV_MAX=2, PROINV_RITARDO_MS=15000;
+function proInvitoDecidi(o){
+  if(!o || o.banner!==true) return false;   /* solo se il server ha detto «banner acceso per questo account» */
+  if(o.altrui || o.mobile || o.cust) return false;
+  var s=String(o.stato==null?"":o.stato);
+  if(s==="fatto" || s==="no") return false;
+  if(o.altroInvito || o.finestraAperta) return false;   /* una riga alla volta */
+  var n=parseInt(s,10); if(!(n>=0)) n=0;
+  return n<PROINV_MAX || !!o.giaInSessione;   /* se è già comparso in questa sessione resta fino al clic o alla chiusura */
+}
+function proInvitoStatoDopo(stato, azione){
+  var s=String(stato==null?"":stato);
+  if(azione==="fatto" || azione==="no") return (s==="fatto"||s==="no") ? s : azione;
+  if(s==="fatto" || s==="no") return s;
+  var n=parseInt(s,10); if(!(n>=0)) n=0;
+  return String(n+1);   /* azione "mostrato" */
+}
+function proInvitoLeggi(){ try{ return localStorage.getItem(PROINV_KEY); }catch(e){ return null; } }
+function proInvitoScrivi(v){ try{ localStorage.setItem("sp_proInvito", v); }catch(e){} }   /* chiave scritta per esteso: la cerca il test dell'uscita */
 /* Segnaposto del titolo in alto (14/11/2026): il campo è largo 90 px fino a 1210 px e 140 fino a 1480, e «Dai un nome al palco»
    si tagliava («Dai un nom…»). Si sceglie la frase PIÙ LUNGA che ci sta, misurata sul campo vero: stessa idea a ogni
    larghezza, il testo si legge sempre intero. Il layout non cambia. */
@@ -9867,7 +9895,7 @@ window.addEventListener("storage",function(e){
    Una chiave nuova va aggiunta qui: il test «ogni chiave scritta dall'app è classificata» la cerca. */
 var USCITA_SEGNALE="sp_uscita", USCITA_PREPARA="sp_uscita_prepara";
 var USCITA_TIENI_LOCAL={stageplot_theme:1, sp_welcome:1, sp_onboarded:1, sp_dragHint:1, sp_pp2:1, sp_funzioni:1, sp_props_pro:1,
-  sp_exportNudge:1, sp_rigaProgetto:1, sp_parere:1, sp_catRecenti:1, sp_advListe:1, sp_assPos:1, sp_noAssunzioni:1, sp_rail:1, sp_vistaRuotata:1, sp_unitaCA:1};
+  sp_exportNudge:1, sp_proInvito:1, sp_rigaProgetto:1, sp_parere:1, sp_catRecenti:1, sp_advListe:1, sp_assPos:1, sp_noAssunzioni:1, sp_rail:1, sp_vistaRuotata:1, sp_unitaCA:1};
 var USCITA_TIENI_SESSION={sp_loginPrompt:1};
 function uscitaChiaveDaCancellare(k, area){
   k=String(k||"");
@@ -27257,7 +27285,7 @@ function renderProps(){
         var pcv=document.getElementById("pRigCavi"); if(pcv){ var pt2=sosp2 ? luciPesoCaviTesto(it) : ""; pcv.textContent=pt2; pcv.style.display=pt2 ? "block" : "none"; } }
     } }
   var mirb=document.getElementById("pMirror");   /* Specchia: azione, accanto a Duplica ed Elimina */
-  if(mirb){ var canM=canMirror(it); mirb.style.display=canM?"":"none";
+  if(mirb){ var canM=canMirror(it) && itemEditable(it); mirb.style.display=canM?"":"none";
     mirb.className="btn"+(canM&&it.mir?" primary":""); mirb.setAttribute("aria-pressed", (canM&&it.mir)?"true":"false"); }
   var isDbl2 = it.doppia===true || !!DOUBLE_TYPES[it.type];
   document.getElementById("pLabel2Wrap").style.display = isDbl2 ? "block" : "none";
@@ -28882,7 +28910,7 @@ function canMirror(it){ return !!(it && !NO_MIRROR[it.type]); }
 function mirrorSel(){ primaDiAgire();
   var sel1=selItems();
   if(!sel1.length) return;
-  var its=sel1.filter(canMirror), movable=sel1.filter(itemEditable);
+  var its=sel1.filter(canMirror).filter(itemEditable), movable=sel1.filter(itemEditable);   /* col lucchetto chiuso l'elemento resta com'è, come per Ruota */
   if(sel1.length>1 && movable.length>1){
     var cx=selBBoxCenter(movable)[0];
     movable.forEach(function(it){
@@ -31920,7 +31948,10 @@ function showDragHintOnce(){
   var x=document.createElement("button"); x.type="button"; x.setAttribute("aria-label",uiT("tel.cat.chiudi")); x.textContent="✕";
   x.addEventListener("click", function(){ if(t.parentNode) t.remove(); });
   t.appendChild(s); t.appendChild(x); m.appendChild(t);
-  setTimeout(function(){ if(t.parentNode) t.remove(); }, 9000);
+  /* UI-1 D1: il suggerimento sta sul palco; toccando dock o menu si apre un foglio e lui va via (restava sopra Esporta e sopra il disegno) */
+  var _via=function(ev){ if(ev.target && ev.target.closest && ev.target.closest("#mDock,#mActions")){ if(t.parentNode) t.remove(); document.removeEventListener("pointerdown",_via,true); } };
+  document.addEventListener("pointerdown", _via, true);
+  setTimeout(function(){ if(t.parentNode) t.remove(); document.removeEventListener("pointerdown",_via,true); }, 9000);
 }
 /* Quick-add stile Max (08/07): doppio click sul vuoto → digiti il nome, appare la lista dei nomi
    corrispondenti, clicchi/Invio per aggiungere l'elemento nel punto del click. Basta l'iniziale per
@@ -32571,6 +32602,12 @@ function renderMobileList(){
     if(ms) chiudiTrascinandoCheScorre(ms, closeAll); })();   /* da ovunque, come chiesto il 02/09 (14/09) */
   function openCatalog(){ closeAll(); m3Applica(); if(window.__renderRecenti) window.__renderRecenti(); cat.classList.add("open"); bd.classList.add("show"); syncDrawerA11y(); }
   bd.addEventListener("click", closeAll);
+  /* Esc chiude il foglio mobile aperto (Aggiungi, Elementi, Menu): da tastiera o tecnologia assistiva non c'era modo (UI-1 D7). Se una finestra è aperta, l'Esc è sua. */
+  document.addEventListener("keydown", function(e){
+    if(e.key!=="Escape" || e.defaultPrevented || !bd.classList.contains("show")) return;
+    if(document.querySelector(".modal:not([hidden]), .guide-ov")) return;
+    closeAll();
+  });
   window.openDrawer=function(which){ if(which==="cat") openCatalog(); else closeAll(); };
   /* elenco degli elementi (dock «Elementi»): si apre sempre rifatto, e ogni comando lo rifà */
   function openList(){ var ml=document.getElementById("mList"); if(!ml) return; closeAll(); renderMobileList(); ml.classList.add("open"); bd.classList.add("show"); syncDrawerA11y(); }
@@ -33950,7 +33987,7 @@ function renderStagePanel(){
   var list=document.getElementById("blkList"); list.innerHTML="";
   b.forEach(function(r,i){
     var btn=document.createElement("button"); btn.type="button";
-    btn.className="blkchip"+(selBlock===i?" sel":""); btn.textContent = i===0 ? "Palco base" : "Blocco "+i;
+    btn.className="blkchip"+(selBlock===i?" sel":""); btn.textContent = i===0 ? uiT("palco.base") : uiT("palco.blocco",{n:i});
     btn.addEventListener("click", function(){ selBlock=i; renderStagePanel(); render(); });
     list.appendChild(btn);
   });
@@ -33969,7 +34006,7 @@ function renderStagePanel(){
   if(selBlock==null || !b[selBlock]){ bp.hidden=true; renderVenuePanel(); return; }
   bp.hidden=false;
   var r=b[selBlock];
-  document.getElementById("blkTitle").textContent = (selBlock===0 ? "Palco base" : "Blocco "+selBlock)+(r.shape==="semi"?" (semicerchio)":(hasPts(r)?" (deformato)":""));
+  document.getElementById("blkTitle").textContent = (selBlock===0 ? uiT("palco.base") : uiT("palco.blocco",{n:selBlock}))+(r.shape==="semi"?" (semicerchio)":(hasPts(r)?" (deformato)":""));
   document.getElementById("bDelBlock").style.display = b.length>1 ? "" : "none";   /* serve almeno un blocco */
   document.getElementById("bResetBlock").style.display = hasPts(r) ? "" : "none";   /* visibile solo se il blocco è un quadrilatero deformato */
   docCampoEtichette();   /* in piedi (17/11/2026) */
@@ -34922,7 +34959,7 @@ function layoutStrings(counts, out){
             ["vle","Viole","violapost","Viola"],["vc","Violoncelli","violoncello","Violoncello"]];
   var sizes=secs.map(function(s){ return counts[s[0]]||0; });
   var total=sizes.reduce(function(a,b){ return a+b; },0);
-  if(!total) return STR_R0;
+  if(!total && !(counts.cb||0)) return STR_R0;   /* solo contrabbassi: si disegnano lo stesso (prima si perdevano senza avviso) */
   var rows = total<=8 ? 1 : (total<=20 ? 2 : 3);
   /* ripartizione di ogni sezione sulle file (file davanti ≥ dietro) */
   var split=sizes.map(function(n){
@@ -34953,7 +34990,7 @@ function layoutStrings(counts, out){
     }
     /* Contrabbassi: arco corto dietro/destra dei violoncelli */
     if(nb){
-      var Rb=STR_R0+DR*rows, a0=(m0-1)/2*P*0.55;
+      var Rb=STR_R0+DR*rows, a0=m0 ? (m0-1)/2*P*0.55 : -(nb-1)/2*P;   /* senza altri archi i contrabbassi si centrano sul podio */
       for(var jb=0;jb<nb;jb++){
         var ab=a0+jb*P, xb=Rb*Math.sin(ab), yb=-Rb*Math.cos(ab);
         res.push({type:"contrabbasso", x:Math.round(xb), y:Math.round(yb),
@@ -35054,7 +35091,7 @@ function buildOrchestraOut(counts){
   });
 
   /* 5. podio + dimensionamento palco */
-  out.push({type:"podio", x:0, y:0, rot:0, label:""});
+  out.push({type:"podio", x:0, y:0, rot:0, label:"Direttore"});
   return out;
 }
 
@@ -38386,9 +38423,10 @@ function sedieDi(it){
   if(STOOL_POSTAZ[ty]!=null) return 0;   /* il contrabbasso sta su uno sgabello: lo conta sgabelliDi */
   return (isPost && (it.doppia===true || DOUBLE_TYPES[ty])) ? 2 : 1;
 }
-function countAccessori(){
-  var sedie=0, sgabelli=0, hearbacks=0, poltrone=poltroneDi(state.items), L=leggiiConteggio(state.items);
-  state.items.forEach(function(it){
+function countAccessori(items){
+  var lista=items||state.items;   /* parametro facoltativo: senza, lo stato corrente (come prima) */
+  var sedie=0, sgabelli=0, hearbacks=0, poltrone=poltroneDi(lista), L=leggiiConteggio(lista);
+  lista.forEach(function(it){
     var t=TYPES[it.type]; if(!t) return;
     sedie+=sedieDi(it);
     // leggii: contati fuori dal giro, con leggiiConteggio() (la stessa regola del cartiglio)
@@ -43200,7 +43238,7 @@ function conteggiEsatti(items){
   var it=items||state.items||[], out={musicisti:0, sedie:0, leggii:0, pedane:0, gr:[]};
   if(!it.length) return out;
   try{ out.musicisti=musicistiFamiglie(it).tot; }catch(_e){}
-  var c=countAccessori(); out.sedie=c.sedie; out.leggii=c.leggii;
+  var c=countAccessori(it); out.sedie=c.sedie; out.leggii=c.leggii;
   try{ out.gr=pedaneLegenda(it); }catch(_e){}
   out.pedane=out.gr.reduce(function(a,g){ return a+g.n; }, 0);
   return out;
@@ -44472,8 +44510,7 @@ function progettoDataEvento(p){
 /* ===== SCHEDA EVENTO nell'app (S3, 24/12/2026) — funzioni pure =====
    La scheda (testo Markdown, nove sezioni) sta sul server; il pannello la mostra e la corregge con le RPC `scheda_*` (sessione normale: i token OAuth
    sono respinti dal database). Qui sotto solo logica senza rete né DOM, provata in test/engines.test.mjs. */
-var SCHEDA_SEZIONI=["info","convocazioni","organico","logistica","pasti","scaletta","mixerini","note","post_concerto"];   /* ordine della cartellina cartacea */
-var SCHEDA_NOMI={info:"Info evento",convocazioni:"Convocazioni e orari",organico:"Organico",logistica:"Logistica",pasti:"Pasti",scaletta:"Scaletta",mixerini:"Mixerini",note:"Note",post_concerto:"Post-concerto"};
+/* SCHEDA_SEZIONI, SCHEDA_NOMI, SCHEDA_COLONNE: una fonte sola, src/scheda-sezioni.js (iniettato più sopra) */
 /* Decisione di Simone (24/12/2026, proposta approvata): la scheda resta scrivibile anche a progetto BLOCCATO (il blocco protegge il disegno, non la scheda),
    come già per Claude via MCP. Un solo interruttore: mettendo false il pannello diventa di sola lettura sui progetti bloccati. */
 var SCHEDA_SCRIVIBILE_SE_BLOCCATO=true;
@@ -44538,7 +44575,6 @@ function schedaMdHtml(testo){
 }
 /* Sezioni a TABELLA: editor a righe. Il modello (pre, cols, rows, post) riscrive lo STESSO markdown a colonne fisse che leggono MCP e schede.py
    («| a | b |», separatore «|---|---|», cella vuota = «| |»). Il testo prima e dopo la tabella resta com'è: markdown → righe → markdown non cambia niente. */
-var SCHEDA_COLONNE={convocazioni:["Ora","Cosa","Chi","Dove","Nota"],organico:["Ruolo","Nome","Note"],scaletta:["N°","Titolo","Chi canta","Note"],mixerini:["Musicista","Canali","Nomi"]};
 function schedaCella(c){ return String(c==null?"":c).replace(/\r?\n/g," ").replace(/\|/g,"\\|").trim(); }
 function schedaRigaMd(celle){ return "|"+celle.map(function(c){ var t=schedaCella(c); return t?" "+t+" ":" "; }).join("|")+"|"; }
 function schedaTabellaModello(testo, col){
@@ -58270,13 +58306,53 @@ function maybeAskStageSize(explicit){
      (USCITA PULITA): vive solo nella finestra aperta. Nel database resta l'impronta. Se la migrazione non è ancora online la
      RPC risponde con un errore e la voce di menu resta nascosta. */
   /* «Mettiti in elenco»: la raccolta è aperta per me? Solo la risposta di pro_stato() (raccolta spenta di serie); in memoria, mai in localStorage. */
-  var proRaccoltaCache=null;   /* {uid, ap} */
+  var proRaccoltaCache=null;   /* {uid, ap, ban} */
   function proRaccoltaPer(cb){
-    if(!sb||!cloudUser){ cb(false); return; }
-    if(proRaccoltaCache && proRaccoltaCache.uid===cloudUser.id){ cb(proRaccoltaCache.ap); return; }
+    if(!sb||!cloudUser){ cb(false, false); return; }
+    if(proRaccoltaCache && proRaccoltaCache.uid===cloudUser.id){ cb(proRaccoltaCache.ap, proRaccoltaCache.ban); return; }
     var uid=cloudUser.id;
-    agenteRpc("pro_stato", {}, function(d){ var ap=!!(d&&d.ok===true&&d.raccolta===true); proRaccoltaCache={uid:uid, ap:ap}; cb(ap); });
+    agenteRpc("pro_stato", {}, function(d){ var ap=!!(d&&d.ok===true&&d.raccolta===true); var ban=ap&&d.banner===true; proRaccoltaCache={uid:uid, ap:ap, ban:ban}; cb(ap, ban); });
   }
+  var proInvitoInSessione=false, proInvitoNato=Date.now();
+  function proInvitoNascondi(){ var el=document.getElementById("proInvito"); if(el) el.hidden=true; }
+  function proInvitoSegna(azione){
+    var nuovo=proInvitoStatoDopo(proInvitoLeggi(), azione);
+    if(nuovo!==proInvitoLeggi()) proInvitoScrivi(nuovo);
+    if(azione==="fatto" || azione==="no") proInvitoNascondi();
+  }
+  function proInvitoAggiorna(){
+    try{
+      if(!PROINV_ATTIVO) return;   /* interruttore del client: spento = nessuna RPC, nessun intervallo, editor identico a prima */
+      if(!sb||!cloudUser){ proInvitoNascondi(); return; }
+      if(Date.now()-proInvitoNato<PROINV_RITARDO_MS) return;   /* prima si lavora: l'invito non compare all'apertura */
+      /* PRIMA i controlli locali (gratis), POI la RPC: mobile, documento altrui, editor personalizzato, già fatto/no, altri inviti o finestre = zero chiamate al server */
+      var mod=document.querySelector(".modal:not([hidden])");
+      var loc={ altrui:foreignDoc(), mobile:isMobile(), cust:document.body.classList.contains("cust-editor"), stato:proInvitoLeggi(), giaInSessione:proInvitoInSessione,
+        altroInvito:bannerCanvasVisibile() || ["funzBanner","vistaBanner","riapriBanner","expNudge"].some(function(id){ var e=document.getElementById(id); return !!e && e.hidden===false; }),
+        finestraAperta:!!mod };
+      if(!proInvitoDecidi(Object.assign({ banner:true }, loc))){ proInvitoNascondi(); return; }
+      proRaccoltaPer(function(ap, ban){
+        try{
+          if(!proInvitoDecidi(Object.assign({}, loc, { banner:ban }))){ proInvitoNascondi(); return; }
+          var el=document.getElementById("proInvito");
+          if(!el){
+            el=document.createElement("div"); el.id="proInvito"; el.setAttribute("role","note");
+            var t=document.createElement("span"); t.className="pi-txt"; t.textContent=uiT("pro.invito.testo");
+            var a=document.createElement("a"); a.className="pi-si"; a.href="/professionisti/"; a.target="_blank"; a.rel="noopener"; a.textContent=uiT("pro.invito.vai");
+            var x=document.createElement("button"); x.type="button"; x.className="pi-x"; x.setAttribute("aria-label",uiT("pro.invito.chiudi")); x.textContent="✕";
+            a.addEventListener("click", function(){ proInvitoSegna("fatto"); });
+            x.addEventListener("click", function(e){ e.stopPropagation(); proInvitoSegna("no"); });
+            el.appendChild(t); el.appendChild(a); el.appendChild(x);
+            (document.querySelector("main")||document.body).appendChild(el);
+          }
+          if(!proInvitoInSessione){ proInvitoInSessione=true; proInvitoSegna("mostrato"); }
+          el.hidden=false;
+        }catch(e){}
+      });
+    }catch(e){}
+  }
+  window.proInvitoAggiorna=proInvitoAggiorna;
+  if(PROINV_ATTIVO){ try{ setInterval(proInvitoAggiorna, 2500); }catch(e){} }
   var agenteCache=null;   /* {uid, ab}: solo «sono abilitato?», per non chiederlo a ogni ridisegno della lista */
   function agenteRpc(fn, args, cb){
     if(!sb||!cloudUser){ cb(null, "non_autenticato"); return; }

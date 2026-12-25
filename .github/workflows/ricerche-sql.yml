@@ -1,0 +1,27 @@
+# Ricerche e filtri della scheda (MCP C4, 25/12/2026): cerca_schede (nome della sezione, ripiego, 6 parole, ordine prima del limite) e il filtro di prossimi_eventi (numero di brano, parola scartata).
+
+name: Ricerche della scheda (SQL)
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**", "supabase/tests/ricerche/**", ".github/workflows/ricerche-sql.yml"]
+  pull_request:
+    paths: ["supabase/migrations/**", "supabase/tests/ricerche/**", ".github/workflows/ricerche-sql.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ricerche-sql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ricerche-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Prove SQL delle ricerche (migrazioni 0116-0122 e la migrazione C4)
+        run: sh supabase/tests/ricerche/banco.sh

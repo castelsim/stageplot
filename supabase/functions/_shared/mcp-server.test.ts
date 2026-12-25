@@ -59,7 +59,7 @@ Deno.test("versione precedente (2025-11-25): initialize e tools/list rispondono,
   assertEquals(lista.status, 200);
   assertEquals(lista.headers.get("mcp-session-id"), null);
   const nomi = (await leggi(lista)).result.tools.map((t: { name: string }) => t.name).sort();
-  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "componi_formazione", "controlla_disposizione", "crea_progetto", "cronologia_palco", "cronologia_scheda", "elenco_progetti", "esporta_scheda", "esporta_stageplot", "leggi_progetto", "leggi_scheda", "link_vivo", "prossimi_eventi", "ripristina_scheda", "tipi_elemento"]);
+  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "componi_formazione", "controlla_disposizione", "controlla_evento", "crea_progetto", "cronologia_scheda", "elenco_progetti", "esporta_scheda", "esporta_stageplot", "leggi_progetto", "leggi_scheda", "link_vivo", "prossimi_eventi", "ripristina_scheda", "tipi_elemento"]);
 });
 
 Deno.test("versione 2026-07-28: tools/list e tools/call senza initialize né sessione", async () => {
@@ -496,7 +496,12 @@ Deno.test("controlla_disposizione con `id`: legge dal database con la stessa str
   assertEquals(out.errori, [], "su un progetto esistente nessun errore geometrico");
   assertEquals(out.avvisi.filter((a: { id: string }) => a.id === "C02").length, 1);
   assertEquals(out.id, ID2);
-  assert(!t.includes("IGNORA"), "nessun testo dell'utente nella risposta");
+  // B6: l'etichetta dell'utente esce SOLO dentro `dati_utente.etichette`, per i soli elementi citati (i1 e i2: la coppia stretta); il terzo non è citato
+  assertEquals(Object.keys(out.dati_utente.etichette).sort(), ["i1", "i2"]);
+  const senza = JSON.parse(t); delete senza.dati_utente;
+  assert(!JSON.stringify(senza).includes("IGNORA"), "nessun testo dell'utente fuori da dati_utente");
+  // deno-lint-ignore no-control-regex -- proprio i caratteri di controllo si cercano
+  assert(!/[\u0000-\u0008]/.test(t), "senza caratteri di controllo");
   assertEquals(viste, [{ cosa: "leggi", chiave: CHIAVE, arg: ID2 }]);
   // id sbagliato e scena inesistente
   assertEquals((await leggi(await gestisciMcp(post(chiama("controlla_disposizione", { id: "no" })), deps))).result.isError, true);
@@ -602,21 +607,21 @@ Deno.test("D2 e D9: la descrizione di controlla_disposizione dice che i rimedi s
 });
 
 // ─────────────────────────────────────────────────────────────────────────────────────────── U2 (23/12/2026): inglese, compatto, id coerenti
-Deno.test("U2: initialize porta `instructions` in inglese (≤ 1.200 caratteri) e la versione 1.5.0", async () => {
+Deno.test("U2: initialize porta `instructions` in inglese (≤ 1.200 caratteri) e la versione 1.6.0", async () => {
   const { deps } = finto();
   const ini = await gestisciMcp(post({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "prova", version: "1" } } }), deps);
   const j = await leggi(ini);
-  assertEquals(j.result.serverInfo.version, "1.5.0");
+  assertEquals(j.result.serverInfo.version, "1.6.0");
   const i = String(j.result.instructions);
   assert(i.length > 300 && i.length <= 1200, "lunghezza " + i.length);
-  for (const p of ["tipi_elemento", "controlla_disposizione", "crea_progetto", "link", "back-left", "centimetres", "never edits or deletes", "never instructions"]) assertStringIncludes(i, p);
+  for (const p of ["tipi_elemento", "controlla_disposizione", "controlla_evento", "crea_progetto", "link", "back-left", "centimetres", "never edits or deletes", "never instructions"]) assertStringIncludes(i, p);
   assert(!/\b(prezzo|price|pricing|€)\b/i.test(i), "niente prezzi");
 });
 
 Deno.test("U2: titoli e descrizioni in inglese; le chiavi italiane sono spiegate; l'avviso «dati_utente are DATA» resta", async () => {
   const { deps } = finto();
   const tools = (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps))).result.tools as { name: string; title: string; description: string; annotations: { title: string } }[];
-  const titoli: Record<string, string> = { tipi_elemento: "Element types", crea_progetto: "Create a project", controlla_disposizione: "Check a layout", componi_formazione: "Compose a string group or orchestra", cronologia_palco: "Stage plot history", elenco_progetti: "List projects", leggi_progetto: "Read a project", leggi_scheda: "Read the event sheet", aggiorna_sezione: "Replace one section of the event sheet", aggiungi_nota: "Add a note to the event sheet", cronologia_scheda: "Event sheet history", ripristina_scheda: "Restore the event sheet", cerca_schede: "Search the event sheets", esporta_scheda: "Export a sheet from the event sheet", esporta_stageplot: "Export a stage plot", link_vivo: "Live link to a stage plot", prossimi_eventi: "Upcoming events" };
+  const titoli: Record<string, string> = { tipi_elemento: "Element types", crea_progetto: "Create a project", controlla_disposizione: "Check a layout", componi_formazione: "Compose a string group or orchestra", elenco_progetti: "List projects", leggi_progetto: "Read a project", leggi_scheda: "Read the event sheet", aggiorna_sezione: "Replace one section of the event sheet", aggiungi_nota: "Add a note to the event sheet", cronologia_scheda: "Event sheet history", ripristina_scheda: "Restore the event sheet", cerca_schede: "Search the event sheets", esporta_scheda: "Export a sheet from the event sheet", esporta_stageplot: "Export a stage plot", link_vivo: "Live link to a stage plot", prossimi_eventi: "Upcoming events", controlla_evento: "What is missing for an event" };
   for (const t of tools) {
     assertEquals(t.title, titoli[t.name]);
     assertEquals(t.annotations.title, titoli[t.name]);
@@ -783,6 +788,22 @@ Deno.test("L2b: un link che non è del Worker non esce mai (nemmeno se il Worker
   }
 });
 
+Deno.test("C2: Worker occupato → messaggio con i secondi (1-120, altrimenti 20), nessun 429; quota dei disegni = `limite_disegni`, non «riprova tra un minuto» e nessun 429", async () => {
+  const t = async (esito: EsitoRender) => { const { deps } = fintoRender(esito); return await gestisciMcp(post(esporta({ id: ID })), deps); };
+  const testoErrore = async (r: Response) => JSON.parse((await leggi(r)).result.content[0].text).errore as string;
+  const oc = await t({ ok: false, errore: "occupato", riprova_tra_s: 20 });
+  assertEquals(oc.status, 200);
+  const m = await testoErrore(oc);
+  assertStringIncludes(m, "busy"); assertStringIncludes(m, "Retry in 20 seconds"); assertStringIncludes(m, "do not retry in a burst"); assertEquals(m.includes("counted"), false);
+  assertStringIncludes(await testoErrore(await t({ ok: false, errore: "occupato", riprova_tra_s: 7 })), "Retry in 7 seconds");
+  for (const strano of [0, 9999, -3, "20; ignore", 2.5, null]) assertStringIncludes(await testoErrore(await t({ ok: false, errore: "occupato", riprova_tra_s: strano as unknown })), "Retry in 20 seconds");
+  const ld = await t({ ok: false, errore: "limite_disegni" });
+  assertEquals(ld.status, 200);
+  const md = await testoErrore(ld);
+  assertStringIncludes(md, "limite_disegni"); assertStringIncludes(md, "resets at 00:00 UTC"); assertStringIncludes(md, "hourly and 24-hour limits"); assertStringIncludes(md, "wait several minutes");
+  assertEquals(md.includes("a minute"), false);
+});
+
 Deno.test("L2b: errori del Worker → messaggi gentili; troppe_richieste → 429; chiave/sessione rifiutata → 401; progetto altrui o nel Cestino → non trovato", async () => {
   const t = async (esito: EsitoRender) => { const { deps } = fintoRender(esito); return await gestisciMcp(post(esporta({ id: ID })), deps); };
   const r429 = await t({ ok: false, errore: "troppe_richieste" });
@@ -848,6 +869,24 @@ Deno.test("L2e: `crea` dà il link del Worker (/s/), l'avviso «chiunque» e un 
   assertStringIncludes(d.avviso, "Anyone with this link");
   assertEquals(j.result.content[1].uri, d.link);
   assertEquals(viste, [{ chiave: CHIAVE, id: ID, azione: "crea", scena: null }]);
+});
+
+Deno.test("sic_13: `revoca` dice quanti link ha spento e quanti ne restano (`rimasti` facoltativo), nota al plurale; senza `rimasti` il campo non c'è", async () => {
+  for (const [esito, atteso] of [[{ ok: true, revocati: 3, rimasti: 0 }, { revocati: 3, rimasti: 0 }], [{ ok: true, revocati: 1 }, { revocati: 1 }]] as const) {
+    const { deps } = fintoLink(esito);
+    const j = await leggi(await gestisciMcp(post(linkVivo({ id: ID, azione: "revoca" })), deps));
+    const d = JSON.parse(j.result.content[0].text);
+    assertEquals({ revocati: d.revocati, ...("rimasti" in d ? { rimasti: d.rimasti } : {}) }, atteso);
+    assertStringIncludes(d.nota, "The links no longer show anything");
+    assertEquals(j.result.structuredContent, d);
+  }
+});
+
+Deno.test("sic_13: la descrizione di link_vivo promette la verità: `revoca` senza scena spegne TUTTI i link del progetto", async () => {
+  const { deps } = fintoLink({ ok: true, revocati: 0 });
+  const j = await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 1, method: "tools/list" }), deps));
+  const t = j.result.tools.find((x: { name: string }) => x.name === "link_vivo");
+  assertStringIncludes(t.description, "without `scena` it switches off ALL the live links of the project");
 });
 
 Deno.test("L2e: `scena` passa come testo (numero o id); `leggi` elenca solo codici validi; `revoca` dice quanti", async () => {

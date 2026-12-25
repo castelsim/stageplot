@@ -66,6 +66,7 @@ run("proprietario sì, altri no: lettura e scrittura da app, chiave e token; B n
   let r = await A.app("leggi", { p_id: id, p_spazio: "scaletta" });
   assert.equal(r.d.ok, true, JSON.stringify(r.d));
   assert.equal(r.d.momenti, 3); assert.equal(r.d.brani, 3);
+  assert.equal(await sql(`select to_json(count(*)) from public.stageplot_spazi where project_id = '${id}';`), 0, "C8: la lettura non crea lo spazio");
   let ver = r.d.versione;
   for (const v of [A.app, A.key, A.tok]) {
     r = await v("modifica", { p_id: id, p_spazio: "scaletta", p_operazioni: [{ op: "aggiungi", voce: { titolo: "Aggiunto" } }], p_versione: ver });

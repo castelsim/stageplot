@@ -58,6 +58,15 @@ export type ControlloParte = { chiave: string; tipo: "toggle" | "count" | "choic
 export type Catalogo = Record<string, TipoCatalogo>;
 export const CATALOGO: Catalogo = (catalogoJson as unknown as { tipi: Catalogo }).tipi;
 
+/** C7 (25/12/2026): tipi che il connettore sa LEGGERE ma non creare (luci, corrente, impianto, quinte, regia…): tutti i tipi dell'app, dalle tabelle generate, meno quelli del catalogo.
+ *  `leggi_progetto`, `controlla_evento` e i controlli danno la loro chiave vera invece di «altro». Quali famiglie si possano anche CREARE lo decide Simone: `tipi_elemento` e `crea_progetto` restano sul solo CATALOGO. */
+const TABELLE_LETTURA = (tabelleControlli as unknown as { tipi: Record<string, { cat: string; nome?: string; nome_en?: string }> }).tipi;
+export const tipoDelCatalogo = (t: string): boolean => Object.prototype.hasOwnProperty.call(CATALOGO, t);
+export const tipoSoloLettura = (t: string): boolean => Object.prototype.hasOwnProperty.call(TABELLE_LETTURA, t) && !tipoDelCatalogo(t);
+/** vero se il tipo si può leggere (creabile o solo lettura) */
+export const tipoLeggibile = (t: string): boolean => tipoDelCatalogo(t) || tipoSoloLettura(t);
+export const TIPI_SOLO_LETTURA: number = Object.keys(TABELLE_LETTURA).filter(tipoSoloLettura).length;
+
 export type ElementoIn = {
   tipo?: unknown; x?: unknown; y?: unknown; rot?: unknown; w?: unknown; d?: unknown;
   etichetta?: unknown; sedia?: unknown; leggio?: unknown; ampli?: unknown;
@@ -78,9 +87,41 @@ export type Esito =
 // ── testi: mai caratteri di controllo né a-capo dentro titoli ed etichette ──────────────────────────────────────────
 // deno-lint-ignore no-control-regex -- proprio i caratteri di controllo vanno tolti dai testi
 const CONTROLLO = new RegExp("[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]", "g");
-export function pulisciTesto(v: unknown, max: number): string {
-  return String(v ?? "").replace(CONTROLLO, " ").replace(/\s+/g, " ").trim().slice(0, max);
+/** sic_1 (M4): caratteri invisibili che il modello legge e l'utente no: categoria Cf (zero-width, controlli di direzione, U+FEFF, U+00AD), «tag» U+E0000-E007F e selettori di variazione (U+FE00-FE0F, U+E0100-E01EF). Si tolgono in USCITA, così vale anche per i testi già salvati.
+ *  Restano SOLO i casi dei testi veri: ZWJ (U+200D) e ZWNJ (U+200C) SINGOLI tra due caratteri visibili (emoji composte, persiano), il selettore emoji U+FE0F/U+FE0E singolo dopo un carattere visibile, e la coppia U+FE0F+U+200D tra due visibili (❤️‍🔥). Qualsiasi altra sequenza di 2+ invisibili sparisce intera. */
+const INVISIBILI = /[\p{Cf}\u{E0000}-\u{E007F}\u{E0100}-\u{E01EF}\uFE00-\uFE0F]+/gu;
+const VISIBILE = /^[^\s\p{Cc}]$/u;
+const ultimo = (s: string) => Array.from(s.slice(-2)).pop() ?? "";
+const primo = (s: string) => Array.from(s.slice(0, 2))[0] ?? "";
+export function senzaInvisibili(s: string): string {
+  return s.replace(INVISIBILI, (run, offset: number) => {
+    const prima = ultimo(s.slice(Math.max(0, offset - 2), offset));   // solo la finestra vicina: copiare mezzo testo a ogni corrispondenza sarebbe quadratico
+    const dopo = primo(s.slice(offset + run.length, offset + run.length + 2));
+    if (!VISIBILE.test(prima)) return "";
+    const tra = VISIBILE.test(dopo);
+    if ((run === "\u200D" || run === "\u200C" || run === "\uFE0F\u200D") && tra) return run;
+    if (run === "\uFE0F" || run === "\uFE0E") return run;
+    return "";
+  });
 }
+/** C6 (22): le lunghezze si contano in CARATTERI (punti di codice), non in unità UTF-16: un'emoji vale 1 e non resta mai a metà al taglio */
+const SEGMENTI = new Intl.Segmenter(undefined, { granularity: "grapheme" });   // bandiere, emoji composte (ZWJ), lettere con accento combinato: un carattere visibile = un segmento
+const grafemi = (s: string): string[] => Array.from(SEGMENTI.segment(s), (x) => x.segment);
+export const lunghezzaTesto = (s: string): number => grafemi(s).length;
+export const tagliaTesto = (s: string, max: number): string => (s.length <= max ? s : grafemi(s).slice(0, Math.max(0, max)).join(""));
+/** il testo pulito intero, senza taglio: serve a sapere se un taglio c'è stato */
+const pulitoIntero = (v: unknown): string => senzaInvisibili(String(v ?? "")).replace(CONTROLLO, " ").replace(/\s+/g, " ").trim();
+export function pulisciTesto(v: unknown, max: number): string {
+  return tagliaTesto(pulitoIntero(v), max);
+}
+/** etichetta di un elemento: tagliata a LIMITI.etichetta caratteri e, se il taglio c'è stato, lo dice (prima spariva in silenzio) */
+function etichettaPulita(v: unknown, dove: string, avvisi: string[]): string {
+  const intero = pulitoIntero(v);
+  if (lunghezzaTesto(intero) > LIMITI.etichetta) avvisi.push(`${dove}: etichetta cut to ${LIMITI.etichetta} characters`);
+  return tagliaTesto(intero, LIMITI.etichetta);
+}
+/** C6 (23): il messaggio della zona senza area (prima diceva «at least two elements», falso: ne basta uno) */
+export const MSG_ZONA_SENZA_AREA = "the given elements do not form an area";
 /** U2: riferimento a un elemento per id, come lo scrivono il controllo e leggi_progetto («i1» = primo elemento) */
 const ID_RIF = /^i[0-9]{1,6}$/;
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -117,44 +158,91 @@ const voce = (k: string, t: TipoCatalogo): VoceTipo => {
 };
 /* sinonimi di ricerca (solo per `tipi_elemento`): parole che chi cerca usa e che nel catalogo dell'app non sono negli alias.
    «testo libero» è la `forma` con figura «testo». «etichetta» NON c'è: ogni elemento ha la sua etichetta, sarebbe ambigua. */
-const SINONIMI_TIPO: Record<string, string> = { forma: "testo libero scritta label text free text" };
+const SINONIMI_TIPO: Record<string, string> = {
+  forma: "testo libero scritta label text free text",
+  /* C3-17: «PA» e «cassa» in gergo = altoparlante; nel catalogo MCP gli unici altoparlanti sono quelli di palco (spie, side fill, sub): si trovano per queste parole */
+  wedge: "pa speaker loudspeaker altoparlante cassa casse", sidefill: "pa speaker loudspeaker altoparlante cassa casse", sub18: "pa speaker loudspeaker altoparlante subwoofer cassa casse",
+};
 /* U2: parole inglesi di uso comune che nel catalogo non compaiono (nome_en e alias non le hanno): la parola cercata si legge come quella del catalogo */
-const SINONIMI_QUERY: Record<string, string> = { saxophone: "sax", saxophones: "sax", microphone: "mic", microphones: "mic", mics: "mic", guitarist: "guitar", bassist: "bass", vocalist: "singer", vocalists: "singer", loudspeaker: "speaker" };
+const SINONIMI_QUERY: Record<string, string> = { saxophone: "sax", saxophones: "sax", microphone: "mic", microphones: "mic", mics: "mic", guitarist: "guitar", bassist: "bass", vocalist: "singer", vocalists: "singer", loudspeaker: "speaker", mc: "presentatore" };
 const singolare = (w: string) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
 const radice = (w: string) => w.slice(0, Math.max(4, w.length - 2));
-export function cercaTipi(cerca?: unknown, catalogo: Catalogo = CATALOGO, max = 60): VoceTipo[] {
-  /* U2: più termini separati da virgola («grand piano, double bass, drums») = una ricerca per termine, risultati uniti senza doppioni (un solo giro invece di uno per strumento) */
-  const testoCerca = pulisciTesto(cerca, 120);
-  if (testoCerca.includes(",")) {
-    const termini = [...new Set(testoCerca.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean))].slice(0, 12);
-    if (termini.length > 1) {
-      const visti = new Set<string>(), tutti: VoceTipo[] = [];
-      for (const t of termini) for (const v of cercaTipi(t, catalogo, 12)) if (!visti.has(v.tipo)) { visti.add(v.tipo); tutti.push(v); }
-      return tutti.slice(0, max);
-    }
-    return cercaTipi(termini[0] ?? "", catalogo, max);
-  }
-  const q = pulisciTesto(cerca, 60).toLowerCase();
+/** C3-17: esito di una ricerca con più termini: i tipi, i termini senza esito e se qualche termine è stato tagliato */
+/** `troncati` (C10/D4): i termini che avevano più risultati di quelli mostrati (con un solo termine: lui; oltre il tetto complessivo: tutti i termini) */
+export type EsitoTipi = { tipi: VoceTipo[]; senza_esito: string[]; troncato: boolean; troncati?: string[] };
+const PAROLE_TIPO = (t: string) => t.split(/[^a-z0-9àèéìòù]+/).filter(Boolean);
+/** una ricerca (UN termine): tutte le corrispondenze in ordine, senza tetto */
+function trovaTipi(q: string, catalogo: Catalogo): VoceTipo[] {
   const tutti = Object.entries(catalogo);
   /* senza ricerca: elenco COMPATTO (tipo, nome, nome_en, categoria, misure, opzioni): avvertenze, parti e DI di 119 tipi pesano 15 KB a chiamata; per quelle si cerca il tipo */
   if (!q) return tutti.map(([k, t]) => { const { tipo, nome, nome_en, categoria, w, d, opzioni, ridimensionabile, a_rot_0 } = voce(k, t); return { tipo, nome, ...(nome_en ? { nome_en } : {}), categoria, w, d, ...(a_rot_0 === "fondale" ? { a_rot_0 } : {}), ...(opzioni ? { opzioni } : {}), ...(ridimensionabile ? { ridimensionabile } : {}) }; });
   const parole = q.split(" ").filter(Boolean).map((p) => SINONIMI_QUERY[p] ?? p);
   const tondo = parole.join(" ");
-  const trovati: { k: string; t: TipoCatalogo; grado: number }[] = [];
+  const trovati: { k: string; t: TipoCatalogo; grado: number; intero: number }[] = [];
   for (const [k, t] of tutti) {
     const pagliaio = `${k} ${t.nome} ${t.nome_en ?? ""} ${t.cat} ${t.sub ?? ""} ${t.alias ?? ""} ${SINONIMI_TIPO[k] ?? ""}`.toLowerCase();
+    /* C3-17: una parola cercata è una PAROLA INTERA del catalogo (anche al singolare); una sottostringa vale solo da 3 lettere («pa» non è «paraventobatt», «dj» non è «djembe») */
+    const interePag = new Set(PAROLE_TIPO(pagliaio));
+    const intera = (p: string) => interePag.has(p) || interePag.has(singolare(p));
     // ogni parola deve comparire (anche al singolare: «drums» trova «drum kit»)
-    if (!parole.every((p) => pagliaio.includes(p) || pagliaio.includes(singolare(p)))) continue;
+    if (!parole.every((p) => intera(p) || (p.length >= 3 && (pagliaio.includes(p) || pagliaio.includes(singolare(p)))))) continue;
     /* grado di corrispondenza: 0 = la ricerca è esattamente la chiave o il nome (italiano o inglese); 1 = ogni parola comincia una parola della chiave o dei nomi
-       (la radice: «batteria» porta in testa anche «Batterista»); 2 = il resto (categoria, alias) */
+       (la radice: «batteria» porta in testa anche «Batterista»); 2 = il resto (categoria, alias). Prima di tutto le parole intere, poi le sottostringhe */
     const nomi = [k.toLowerCase(), t.nome.toLowerCase(), (t.nome_en ?? "").toLowerCase()];
     const sing = parole.map(singolare).join(" ");
     const esatto = nomi.some((n) => n === tondo || n === sing);
-    const parolePerNome = nomi.flatMap((n) => n.split(/[^a-z0-9àèéìòù]+/).filter(Boolean));
+    const parolePerNome = nomi.flatMap((n) => PAROLE_TIPO(n));
     const inizio = parole.every((p) => parolePerNome.some((w) => w.startsWith(radice(singolare(p)))));
-    trovati.push({ k, t, grado: esatto ? 0 : inizio ? 1 : 2 });
+    trovati.push({ k, t, grado: esatto ? 0 : inizio ? 1 : 2, intero: parole.every(intera) ? 0 : 1 });
   }
-  return trovati.sort((a, b) => a.grado - b.grado).slice(0, max).map(({ k, t }) => voce(k, t));
+  return trovati.sort((a, b) => a.intero - b.intero || a.grado - b.grado).map(({ k, t }) => voce(k, t));
+}
+/** C7 (D3): i tipi SOLO LETTURA che corrispondono alla ricerca (stesse regole: parole intere, sottostringa da 3 lettere), al massimo 12 per termine, senza doppioni. Servono a dire «esiste, ma il connettore non lo crea». */
+export type VoceSoloLettura = { tipo: string; nome: string; nome_en?: string; categoria: string };
+export function cercaSoloLettura(cerca?: unknown): { voci: VoceSoloLettura[]; trovati: string[] } {
+  const testoCerca = pulisciTesto(cerca, 120);
+  const termini = (testoCerca.includes(",") ? [...new Set(testoCerca.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean))].slice(0, 12) : [pulisciTesto(cerca, 60).toLowerCase()]).filter(Boolean);
+  const visti = new Set<string>(), voci: VoceSoloLettura[] = [], trovati: string[] = [];
+  for (const q of termini) {
+    const parole = q.split(" ").filter(Boolean).map((p) => SINONIMI_QUERY[p] ?? p);
+    let n = 0;
+    for (const [k, t] of Object.entries(TABELLE_LETTURA)) {
+      if (!tipoSoloLettura(k)) continue;
+      const pagliaio = `${k} ${t.nome ?? ""} ${t.nome_en ?? ""} ${t.cat}`.toLowerCase();
+      const intere = new Set(PAROLE_TIPO(pagliaio));
+      if (!parole.every((p) => intere.has(p) || intere.has(singolare(p)) || (p.length >= 3 && (pagliaio.includes(p) || pagliaio.includes(singolare(p)))))) continue;
+      if (!trovati.includes(q)) trovati.push(q);
+      if (++n > 12 || visti.has(k)) continue;
+      visti.add(k);
+      voci.push({ tipo: k, nome: t.nome ?? k, ...(t.nome_en ? { nome_en: t.nome_en } : {}), categoria: t.cat });
+    }
+  }
+  return { voci: voci.slice(0, 40), trovati };
+}
+export function cercaTipiEsito(cerca?: unknown, catalogo: Catalogo = CATALOGO, max = 60): EsitoTipi {
+  /* U2: più termini separati da virgola («grand piano, double bass, drums») = una ricerca per termine, risultati uniti senza doppioni (un solo giro invece di uno per strumento) */
+  const testoCerca = pulisciTesto(cerca, 120);
+  const termini = testoCerca.includes(",") ? [...new Set(testoCerca.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean))].slice(0, 12) : [pulisciTesto(cerca, 60).toLowerCase()];
+  if (termini.length > 1) {
+    const visti = new Set<string>(), tutti: VoceTipo[] = [], senza: string[] = [];
+    let troncato = false;
+    const troncati: string[] = [];
+    for (const t of termini) {
+      const r = trovaTipi(t, catalogo);
+      if (r.length === 0) senza.push(t);
+      if (r.length > 12) { troncato = true; troncati.push(t); }
+      for (const v of r.slice(0, 12)) if (!visti.has(v.tipo)) { visti.add(v.tipo); tutti.push(v); }
+    }
+    if (tutti.length > max) { troncato = true; if (troncati.length === 0) troncati.push(...termini); }   // oltre il tetto complessivo nessun termine è «il» colpevole: si cercano uno alla volta
+    return { tipi: tutti.slice(0, max), senza_esito: senza, troncato, ...(troncati.length ? { troncati } : {}) };
+  }
+  const q = termini[0] ?? "";
+  const r = trovaTipi(q, catalogo);
+  if (!q) return { tipi: r, senza_esito: [], troncato: false };   // senza ricerca: l'elenco compatto intero, com'è sempre stato
+  return { tipi: r.slice(0, max), senza_esito: q && r.length === 0 ? [q] : [], troncato: r.length > max, ...(r.length > max ? { troncati: [q] } : {}) };
+}
+export function cercaTipi(cerca?: unknown, catalogo: Catalogo = CATALOGO, max = 60): VoceTipo[] {
+  return cercaTipiEsito(cerca, catalogo, max).tipi;
 }
 
 // ── geometria della zona microfonica: identica a `miczoneShapeFromItems`/`itemCorners`/`convexHull` dell'app ───────────
@@ -211,7 +299,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
   const avvisi: string[] = [];
   const titolo = pulisciTesto(input?.titolo, LIMITI.titolo + 1);
   if (!titolo) dettagli.push("titolo: required");
-  else if (titolo.length > LIMITI.titolo) dettagli.push(`titolo: at most ${LIMITI.titolo} characters`);
+  else if (lunghezzaTesto(titolo) > LIMITI.titolo) dettagli.push(`titolo: at most ${LIMITI.titolo} characters`);
 
   let pw: number = LIMITI.palcoDefault.w, pd: number = LIMITI.palcoDefault.d;
   if (input?.palco != null) {
@@ -225,7 +313,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
 
   const grezzi = input?.elementi == null ? [] : input.elementi;
   if (!Array.isArray(grezzi)) dettagli.push("elementi: must be a list");
-  else if (grezzi.length > LIMITI.elementi) dettagli.push(`elementi: at most ${LIMITI.elementi}`);
+  else if (grezzi.length > LIMITI.elementi) dettagli.push(`elementi: at most ${LIMITI.elementi} (the DI boxes that come with some instruments count too)`);
 
   const items: Record<string, unknown>[] = [];
   const numeri = new Map<string, number>();   // nomi progressivi per base («Violino 1», «Violino 2»)
@@ -238,6 +326,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       if (!e || typeof e !== "object" || Array.isArray(e)) { dettagli.push(`${dove}: must be an object`); return; }
       const tipo = typeof e.tipo === "string" ? e.tipo : "";
       const t = Object.prototype.hasOwnProperty.call(catalogo, tipo) ? catalogo[tipo] : undefined;
+      if (!t && catalogo === CATALOGO && tipoSoloLettura(tipo)) { dettagli.push(`${dove}: read-only type "${tipo}": the connector can read it but cannot create or check it; leave it out`); return; }
       if (!t) { dettagli.push(`${dove}: unknown tipo "${pulisciTesto(tipo, 40)}" (see tipi_elemento)`); return; }
       const nuovoId = () => "i" + (items.length + 1);
       /* ── zona microfonica: poligono, senza x e y ── */
@@ -252,7 +341,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
             coperti.push(el);
           }
           const z = zonaIntorno(coperti, t.pad ?? 25);
-          if (!z) { dettagli.push(`${dove}: the given elements do not form an area (at least two non-aligned elements are needed)`); return; }
+          if (!z) { dettagli.push(`${dove}: ${MSG_ZONA_SENZA_AREA}`); return; }
           /* la zona resta dentro il palco: i punti oltre il bordo si riportano sul bordo, poi si ricalcola il baricentro */
           const ass = z.pts.map((p): Pt => [z.x + p[0], z.y + p[1]]);
           const dentro = ass.map((p): Pt => [Math.min(pw, Math.max(0, p[0])), Math.min(pd, Math.max(0, p[1]))]);
@@ -268,15 +357,24 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
           if (fuori >= 0) { dettagli.push(`${dove}: punti[${fuori}] (${Math.round(ass[fuori][0])}, ${Math.round(ass[fuori][1])}) is outside the ${pw}×${pd} stage`); return; }
           const hull = involucro(ass);
           if (hull.length < 3) { dettagli.push(`${dove}: the points are collinear: they do not form an area`); return; }
+          // C6 (23): la zona è sempre il contorno CONVESSO dei punti (come nell'app): i punti rientranti non fanno una forma concava, e lo si dice
+          // solo i punti STRETTAMENTE dentro il contorno (un punto sul lato non cambia la forma e non si segnala)
+          const crossP = (o: Pt, a: Pt, b: Pt) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+          const dentroStretto = (p: Pt) => hull.every((a, k) => crossP(a, hull[(k + 1) % hull.length], p) > 0);
+          const assorbiti = new Set(ass.filter(dentroStretto).map((p) => p[0] + "," + p[1])).size;
+          if (assorbiti > 0) avvisi.push(`${dove}: a zone is always the convex outline of its points: ${assorbiti} point(s) inside that outline do not change the shape`);
           x = Math.round(hull.reduce((a, p) => a + p[0], 0) / hull.length); y = Math.round(hull.reduce((a, p) => a + p[1], 0) / hull.length);
           pts = hull.map((p): Pt => [Math.round(p[0] - x), Math.round(p[1] - y)]);
         } else { dettagli.push(`${dove}: a zone needs \`intorno\` (element references) or \`punti\``); return; }
+        // C6 (23): la posizione e la misura di una zona vengono dai suoi punti: x, y, rot, w e d non si usano e prima sparivano in silenzio
+        const ignorati = (["x", "y", "rot", "w", "d"] as const).filter((k) => e[k] != null);
+        if (ignorati.length) avvisi.push(`${dove}: a zone takes its position and size from its points: ${ignorati.join(", ")} ignored`);
         const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
         const w = Math.max(1, Math.round(Math.max(...xs) - Math.min(...xs))), d = Math.max(1, Math.round(Math.max(...ys) - Math.min(...ys)));
         const usati = new Set(items.filter((q) => q.type === tipo).map((q) => q.zcol));
         const colori = t.colori ?? [];
         const zcol = colori.find((c) => !usati.has(c)) ?? colori[usati.size % Math.max(1, colori.length)] ?? "#7c3aed";
-        items.push({ id: nuovoId(), type: tipo, x, y, rot: 0, w, d, label: e.etichetta != null ? pulisciTesto(e.etichetta, LIMITI.etichetta) : (t.etichetta ?? ""), zcol, pts });
+        items.push({ id: nuovoId(), type: tipo, x, y, rot: 0, w, d, label: e.etichetta != null ? etichettaPulita(e.etichetta, dove, avvisi) : (t.etichetta ?? ""), zcol, pts });
         return;
       }
       const x = num(e.x), y = num(e.y);
@@ -368,7 +466,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       if (parts) it.parts = parts;
       if (shape) it.shape = shape;
       if (e.d != null && t.ridimensionabile && "dAuto" in it) delete it.dAuto;   // scala: la lunghezza data a mano non segue più i gradini
-      if (e.etichetta != null) it.label = pulisciTesto(e.etichetta, LIMITI.etichetta);
+      if (e.etichetta != null) it.label = etichettaPulita(e.etichetta, dove, avvisi);
       else if (t.numerato) { const n = (numeri.get(t.numerato) ?? 0) + 1; numeri.set(t.numerato, n); it.label = `${t.numerato} ${n}`; }
       else it.label = t.etichetta ?? "";
       if (e.etichetta != null && t.numerato) numeri.set(t.numerato, (numeri.get(t.numerato) ?? 0) + 1);

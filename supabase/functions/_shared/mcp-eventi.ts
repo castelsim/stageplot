@@ -21,6 +21,11 @@ export function giornoOperativo(adesso: Date): string {
   const w = muro(adesso.getTime());
   return w.h < ORA_FINE_GIORNO ? sommaGiorni(iso(w.a, w.m, w.g), -1) : iso(w.a, w.m, w.g);
 }
+/** C3-15: la data di calendario di Roma (AAAA-MM-GG), senza lo scarto delle 06:00 del giorno operativo */
+export function giornoCalendario(adesso: Date): string {
+  const w = muro(adesso.getTime());
+  return iso(w.a, w.m, w.g);
+}
 /** «GG/MM/AAAA HH:MM» di Roma, senza secondi */
 export function oraRoma(adesso: Date): string {
   const w = muro(adesso.getTime());
@@ -54,6 +59,13 @@ export function istanteRoma(s: string, h: number, mi: number): number {
   return t;
 }
 
+/** le celle di una riga di tabella Markdown `| a | b |` (`\\|` dentro una cella resta `|`); una riga che non è di tabella = null. L'unico lettore di celle: lo usano anche i controlli di `mcp-punti.ts` */
+export function celleTabella(riga: string): string[] | null {
+  const r = riga.trim();
+  if (!r.startsWith("|") || !r.endsWith("|")) return null;
+  return r.slice(1, -1).replace(/\\\|/g, "\uE000").split("|").map((c) => c.replace(/\uE000/g, "|").trim());
+}
+
 export type Voce = { ora: string; cosa: string; chi: string; tra_minuti: number };
 /** le righe di una tabella Markdown `| Ora | Cosa | Chi | … |` che cominciano con un'ora; le ore 00:00-05:59 sono dopo la mezzanotte (giorno di calendario dopo) */
 export function prossimaVoce(testo: string, oggi: string, adesso: Date): { prossima?: Voce; ultima?: { ora: string } } {
@@ -61,7 +73,7 @@ export function prossimaVoce(testo: string, oggi: string, adesso: Date): { pross
   for (const riga of testo.split("\n")) {
     const r = riga.trim();
     if (!r.startsWith("|") || !r.endsWith("|")) continue;
-    const celle = r.slice(1, -1).replace(/\\\|/g, "\uE000").split("|").map((c) => c.replace(/\uE000/g, "|").trim());
+    const celle = celleTabella(r)!;
     const m = /^([0-2]?\d)[:.]([0-5]\d)(?:\s|$)/.exec(celle[0] ?? "");
     if (!m || Number(m[1]) > 23) continue;
     const h = Number(m[1]), mi = Number(m[2]);

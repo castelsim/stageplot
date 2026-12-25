@@ -6,6 +6,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { env, run, rest, rpc, psql, account, stamp } from "./_bgl.mjs";
 import { admin } from "./_local.mjs";
+import { createRequire } from "node:module";
+const K = createRequire(import.meta.url)("../../professionisti/src/cerca.js");
 
 const S = stamp();
 const C1 = "990001", C2 = "990002";
@@ -22,7 +24,7 @@ async function prepara() {
   await sql(`insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
     ('${C1}', 'Comune di Prova Uno', 'ZZ', 'Regione di Prova', 45.5, 12.0), ('${C2}', 'Comune di Prova Due', 'ZZ', 'Regione di Prova', 45.9, 12.4)
     on conflict (istat) do nothing;
-    update public.pro_config set raccolta_aperta = true, ricerca_aperta = false, anteprima = '{}';   /* lotto 2: i test di lotto 1 creano schede, quindi la raccolta è aperta (di serie è spenta: pro 10) */
+    update public.pro_config set raccolta_aperta = true, ricerca_aperta = false, anteprima = '{}', banner_fino = null;   /* lotto 2: i test di lotto 1 creano schede, quindi la raccolta è aperta (di serie è spenta: pro 10) */
     delete from public.pro_profili;`);   /* base locale di prova: nessuna scheda avanzata da una corsa interrotta */
 }
 async function pulisci() {
@@ -172,7 +174,7 @@ run("pro 6: pro_stato dice se la ricerca è aperta per me (chiusa, anteprima, ap
   await prepara();
   const a = await account("pro-g", S), b = await account("pro-h", S);
   const st = async (x) => (await rpc(env, x.tok, "pro_stato", {})).d;
-  assert.deepEqual(await st(a), { ok: true, aperta: false, raccolta: true, schede: null }, "chiusa di serie");
+  assert.deepEqual(await st(a), { ok: true, aperta: false, raccolta: true, banner: false, schede: null }, "chiusa di serie (banner spento)");
   await sql(`update public.pro_config set anteprima = array['${a.uid}']::uuid[] where id`);
   assert.equal((await st(a)).aperta, true, "in anteprima vede aperta");
   assert.equal((await st(b)).aperta, false, "gli altri no");
@@ -314,4 +316,101 @@ run("pro 11: la funzione pro_raccolta_per e il trigger non si chiamano da fuori 
   const a = await account("pro-r3", S);
   const r = await rpc(env, a.tok, "pro_raccolta_per", { p_uid: a.uid });
   assert.equal(r.ok, false, "un utente non chiama pro_raccolta_per");
+});
+
+run("pro 12: fusione di comuni — pro_comuni_fusione sposta le schede sul comune nuovo e toglie i vecchi; da fuori nessuno la chiama; errori = niente a metà", async () => {
+  await prepara();
+  const V1 = "990011", V2 = "990012", NUOVO = "990013";
+  await sql(`insert into public.geo_comuni (istat, nome, provincia, regione, lat, lng) values
+    ('${V1}', 'Comune Vecchio Uno', 'ZZ', 'Regione di Prova', 45.5, 12.0), ('${V2}', 'Comune Vecchio Due', 'ZZ', 'Regione di Prova', 45.6, 12.1),
+    ('${NUOVO}', 'Comune Fuso', 'ZZ', 'Regione di Prova', 45.55, 12.05) on conflict (istat) do nothing;`);
+  const a = await account("pro-f1", S), b = await account("pro-f2", S), c = await account("pro-f3", S);
+  assert.ok((await crea(a, { comune_istat: V1 })).ok, "scheda sul vecchio uno");
+  assert.ok((await crea(b, { comune_istat: V2 })).ok, "scheda sul vecchio due");
+  assert.ok((await crea(c, { comune_istat: C1 })).ok, "scheda su un comune che non c'entra");
+  /* permessi: né l'anonimo né un utente con account */
+  const q = JSON.parse(await sql(`select json_build_object(
+    'anon', has_function_privilege('anon','public.pro_comuni_fusione(text[],text)','execute'),
+    'auth', has_function_privilege('authenticated','public.pro_comuni_fusione(text[],text)','execute'),
+    'srv',  has_function_privilege('service_role','public.pro_comuni_fusione(text[],text)','execute'),
+    'sec_def', (select prosecdef from pg_proc where proname='pro_comuni_fusione'))`));
+  assert.deepEqual(q, { anon: false, auth: false, srv: true, sec_def: true });
+  assert.equal((await rpc(env, a.tok, "pro_comuni_fusione", { p_vecchi: [V1], p_nuovo: NUOVO })).ok, false, "un utente non la chiama");
+  assert.equal(await sql(`select count(*) from public.geo_comuni where istat = '${V1}'`), "1", "il comune vecchio è ancora lì");
+  /* errori: niente a metà (le schede restano dove sono, i comuni restano tutti) */
+  const errori = [[[V1], "990099"], [[], NUOVO], [[V1], NUOVO.slice(1)], [[NUOVO, V1], NUOVO], [["12345"], NUOVO]];
+  for (const [vecchi, nuovo] of errori) {
+    const r = await rpc(env, admin(env), "pro_comuni_fusione", { p_vecchi: vecchi, p_nuovo: nuovo });
+    assert.equal(r.ok, false, "da rifiutare: " + JSON.stringify([vecchi, nuovo]));
+  }
+  assert.equal(await sql(`select count(*) from public.pro_profili where comune_istat = '${V1}'`), "1", "dopo gli errori la scheda è ancora sul vecchio uno");
+  assert.equal(await sql(`select count(*) from public.geo_comuni where istat in ('${V1}','${V2}','${NUOVO}')`), "3");
+  /* la fusione vera */
+  const ok = await rpc(env, admin(env), "pro_comuni_fusione", { p_vecchi: [V1, V2], p_nuovo: NUOVO });
+  assert.ok(ok.ok, JSON.stringify(ok.d));
+  assert.equal(ok.d, 2, "due schede spostate");
+  assert.equal(await sql(`select count(*) from public.geo_comuni where istat in ('${V1}','${V2}')`), "0", "i comuni vecchi non ci sono più");
+  assert.equal((await mie(a)).d[0].comune_istat, NUOVO);
+  assert.equal((await mie(b)).d[0].comune_istat, NUOVO);
+  assert.equal((await mie(c)).d[0].comune_istat, C1, "la scheda di un altro comune non si muove");
+  /* chiamata ripetuta: nessun comune vecchio da togliere, nessuna scheda da spostare, nessun errore */
+  const di_nuovo = await rpc(env, admin(env), "pro_comuni_fusione", { p_vecchi: [V1, V2], p_nuovo: NUOVO });
+  assert.ok(di_nuovo.ok && di_nuovo.d === 0, "ripetuta = 0 schede");
+  await sql(`delete from public.pro_profili where user_id in (select id from auth.users where email like 'sp-bgl-%-${S}@example.invalid');
+    delete from public.geo_comuni where istat in ('${NUOVO}');`);
+  await pulisci();
+});
+
+run("pro 14: pro_distanza_km è matematica pura, solo lato server, e dà gli stessi chilometri del JavaScript (cerca.js) sui comuni veri", async () => {
+  const q = JSON.parse(await sql(`select json_build_object(
+    'anon', has_function_privilege('anon','public.pro_distanza_km(double precision,double precision,double precision,double precision)','execute'),
+    'auth', has_function_privilege('authenticated','public.pro_distanza_km(double precision,double precision,double precision,double precision)','execute'),
+    'srv',  has_function_privilege('service_role','public.pro_distanza_km(double precision,double precision,double precision,double precision)','execute'),
+    'imm',  (select provolatile from pg_proc where proname='pro_distanza_km'))`));
+  assert.deepEqual(q, { anon: false, auth: false, srv: true, imm: "i" });
+  const a = await account("pro-d1", S);
+  assert.equal((await rpc(env, a.tok, "pro_distanza_km", { lat1: 45, lng1: 12, lat2: 46, lng2: 13 })).ok, false, "un utente non la chiama da fuori");
+  const coppie = [["Bassano del Grappa", "Vicenza"], ["Roma", "Milano"], ["Jesolo", "Reggio di Calabria"], ["Roma", "Roma"], ["Lampedusa e Linosa", "Bolzano/Bozen"]];
+  for (const [x, y] of coppie) {
+    const r = JSON.parse(await sql(`select json_build_object('x', (select json_build_array(lat, lng) from public.geo_comuni where nome = '${x}' limit 1), 'y', (select json_build_array(lat, lng) from public.geo_comuni where nome = '${y}' limit 1))`));
+    assert.ok(r.x && r.y, "comuni veri nel database: " + x + " / " + y);
+    const sqlKm = Number(await sql(`select public.pro_distanza_km(${r.x[0]}, ${r.x[1]}, ${r.y[0]}, ${r.y[1]})`));
+    const jsKm = K.distanzaKm(r.x[0], r.x[1], r.y[0], r.y[1]);
+    assert.ok(Math.abs(sqlKm - jsKm) < 1e-6, `${x}-${y}: SQL ${sqlKm} contro JS ${jsKm}`);
+  }
+  assert.equal(await sql(`select public.pro_distanza_km(45, 12, 45, 12)`), "0", "stesso punto = 0");
+  assert.equal(await sql(`select public.pro_distanza_km(null, 12, 45, 12) is null`), "t", "strict: un dato mancante dà null, non un errore");
+  assert.ok(Math.abs(Number(await sql(`select public.pro_distanza_km(0, 0, 0, 180)`)) - Math.PI * 6371) < 1e-6, "antipodi: niente NaN per l'arrotondamento");
+  await pulisci();
+});
+
+run("pro 13: banner — spento di serie; pro_stato().banner solo con raccolta aperta per me + data non scaduta + nessuna scheda mia; l'anonimo non ha niente", async () => {
+  await prepara();
+  const a = await account("pro-bn1", S), b = await account("pro-bn2", S);
+  const banner = async (x) => { const r = await rpc(env, x.tok, "pro_stato", {}); assert.ok(r.ok, JSON.stringify(r.d)); return r.d; };
+  const cfg = (raccolta, anteprima, fino) => sql(`update public.pro_config set raccolta_aperta = ${raccolta}, anteprima = ${anteprima}, banner_fino = ${fino};`);
+  /* di serie: nulla = spento, per tutti */
+  assert.equal(await sql(`select banner_fino is null from public.pro_config`), "t", "di serie banner_fino è nulla");
+  await cfg("true", "'{}'", "null"); assert.equal((await banner(a)).banner, false, "raccolta aperta ma data nulla: niente banner");
+  /* data nel futuro e raccolta aperta a tutti: sì, ma chi ha già una scheda no */
+  await cfg("true", "'{}'", "current_date + 7"); assert.equal((await banner(a)).banner, true, "raccolta aperta + data futura: sì");
+  assert.equal((await banner(a)).raccolta, true);
+  await cfg("true", "'{}'", "current_date"); assert.equal((await banner(a)).banner, true, "ultimo giorno incluso");
+  await cfg("true", "'{}'", "current_date - 1"); assert.equal((await banner(a)).banner, false, "scaduto ieri: si spegne da solo");
+  /* senza raccolta aperta il banner non esiste, anche con la data futura */
+  await cfg("false", "'{}'", "current_date + 7"); const chiusa = await banner(a);
+  assert.equal(chiusa.banner, false, "raccolta chiusa: niente banner"); assert.equal(chiusa.raccolta, false);
+  /* l'anteprima vede il banner (così Simone lo prova), gli altri no */
+  await cfg("false", `array['${a.uid}']::uuid[]`, "current_date + 7");
+  assert.equal((await banner(a)).banner, true, "account in anteprima: sì"); assert.equal((await banner(b)).banner, false, "gli altri: no");
+  /* chi ha già una scheda non lo vede */
+  await cfg("true", "'{}'", "current_date + 7");
+  assert.ok((await crea(a)).ok, "A crea la scheda"); assert.equal((await banner(a)).banner, false, "chi è già in elenco: niente banner");
+  assert.equal((await banner(b)).banner, true, "B senza scheda: sì");
+  /* le chiavi di prima ci sono ancora */
+  const d = await banner(b); for (const k of ["ok", "aperta", "raccolta", "schede", "banner"]) assert.ok(k in d, "chiave " + k);
+  /* l'anonimo non chiama pro_stato */
+  const anon = await rpc(env, env.ANON_KEY, "pro_stato", {}); assert.equal(anon.ok, false, "l'anonimo non ha niente");
+  await sql(`update public.pro_config set raccolta_aperta = false, anteprima = '{}', banner_fino = null;`);
+  await pulisci();
 });

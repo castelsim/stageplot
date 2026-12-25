@@ -7,6 +7,7 @@
  *   biglietteria/pianta-posti.js → copia di src/pianta-posti.js (lo stesso testo è dentro app.js) per l'area della
  *                    biglietteria: una sola fonte per la foto della sala (specifica area §4.2)
  *   supabase/functions/_shared/mcp-tipi.json → catalogo dei tipi del server MCP, letto dai motori veri (scripts/mcp-tipi.mjs)
+ *   supabase/functions/_shared/scheda-sezioni.json → le sezioni della scheda evento (elenco, nomi, colonne, maschera), da src/scheda-sezioni.js (scripts/scheda-sezioni.mjs)
  *   supabase/functions/_shared/mcp-compositore-tabelle.json → tabelle del compositore MCP (archi KB, orchestra, preset), dai motori veri (scripts/mcp-compositore.mjs)
  *   supabase/functions/_shared/mcp-controlli-tabelle.json → tabelle dei controlli MCP («davanti» dei tipi, ruoli), dai motori veri (scripts/mcp-controlli.mjs)
  *   (icons.js e' un asset statico a se', non generato qui: libreria icone caricata ASYNC)
@@ -28,6 +29,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { applicaMarcatori, chiaviJs, sottoinsiemeJs, jsonSicuro, scriptApp } from "./scripts/i18n-build.mjs";
 import { generaTipiMcp, FILE_TIPI_MCP } from "./scripts/mcp-tipi.mjs";
+import { generaSezioniScheda, FILE_SEZIONI_SCHEDA } from "./scripts/scheda-sezioni.mjs";
 import { generaTabelleControlli, FILE_CONTROLLI_MCP } from "./scripts/mcp-controlli.mjs";
 import { generaTabelleCompositore, FILE_COMPOSITORE_MCP } from "./scripts/mcp-compositore.mjs";
 import { contaModelli, giornoLocale, leggiDataModifica, leggiFascia, applicaFascia, leggiLastmodHome, applicaLastmodHome } from "./scripts/landing-fascia.mjs";
@@ -48,6 +50,8 @@ const INJECTIONS = [
   { marker: "/*__DOCUMENTO_ESTERO__*/", file: "src/documento-estero.js" },
   { marker: "/*__DOCUMENTO_ESTERO_EN__*/", file: "src/documento-estero-en.js" },
   /* dalla scheda evento ai PDF della cartellina (24/12/2026, S4): scaletta per il fonico, convocazioni e orari, logistica, retro dell'A3 */
+  /* le sezioni della scheda (elenco, nomi, colonne, maschera dei telefoni): UNA fonte, anche per il server MCP (scheda-sezioni.json) e i test SQL (25/12/2026, N12_sem_5) */
+  { marker: "/*__SCHEDA_SEZIONI__*/", file: "src/scheda-sezioni.js" },
   { marker: "/*__SCHEDA_PDF__*/", file: "src/scheda-pdf.js" },
   /* scaletta V2 (25/12/2026, N8-3): lo spazio dedicato «scaletta» — funzioni pure e pannello sui momenti del server */
   { marker: "/*__SCALETTA_SPAZIO__*/", file: "src/scaletta-spazio.js" },
@@ -103,6 +107,7 @@ const { html, appjs } = build();
 const tipiMcp = generaTipiMcp(appjs);
 const controlliMcp = generaTabelleControlli(appjs);
 const compositoreMcp = generaTabelleCompositore(appjs);
+const sezioniScheda = generaSezioniScheda();
 const stripVer = (s) => s.replace(/window\.__APP_VERSION__="[^"]*"/g, 'window.__APP_VERSION__="__VER__"');
 
 if (check) {
@@ -130,6 +135,12 @@ if (check) {
   try { curCtrl = readFileSync(r(FILE_CONTROLLI_MCP), "utf8"); } catch (e) { /* mancante → disallineato */ }
   if (curCtrl !== controlliMcp) {
     console.error("✗ " + FILE_CONTROLLI_MCP + " NON allineato ai tipi dell'app. Esegui: node build.mjs");
+    process.exit(1);
+  }
+  let curSez = "__MISSING__";
+  try { curSez = readFileSync(r(FILE_SEZIONI_SCHEDA), "utf8"); } catch (e) { /* mancante → disallineato */ }
+  if (curSez !== sezioniScheda) {
+    console.error("✗ " + FILE_SEZIONI_SCHEDA + " NON allineato a src/scheda-sezioni.js. Esegui: node build.mjs");
     process.exit(1);
   }
   let curComp = "__MISSING__";
@@ -166,5 +177,6 @@ if (check) {
   writeFileSync(r(FILE_TIPI_MCP), tipiMcp);
   writeFileSync(r(FILE_CONTROLLI_MCP), controlliMcp);
   writeFileSync(r(FILE_COMPOSITORE_MCP), compositoreMcp);
+  writeFileSync(r(FILE_SEZIONI_SCHEDA), sezioniScheda);
   console.log("✓ app/index.html + app.js + biglietteria/pianta-posti.js generati dai sorgenti" + (idx1 !== idx0 ? " · fascia della landing aggiornata al " + iso : "") + ".");
 }

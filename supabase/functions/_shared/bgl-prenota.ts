@@ -23,6 +23,7 @@ import { tentaInvio } from "./tenta-invio.ts";
 import type { EnvLike } from "./service-role-key.ts";
 import { tokenDa, type Utente } from "./bgl-utente.ts";
 import { CODICE_TOKEN_OAUTH, motivoRifiuto } from "./rifiuta-token-oauth.ts";
+import { leggiCorpoLimitato } from "./corpo-limitato.ts";
 
 /** Il corpo più grande che si accetta: una prenotazione sta in poche centinaia di byte. */
 export const MAX_CORPO = 8 * 1024;
@@ -71,15 +72,16 @@ export async function gestisciPrenota(req: Request, deps: Deps): Promise<Respons
 
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") {
-    await req.arrayBuffer().catch(() => null);
+    await leggiCorpoLimitato(req, MAX_CORPO);
     return no("metodo_non_ammesso", 405);
   }
 
   try {
-    const corpo = new Uint8Array(await req.arrayBuffer());
-    if (corpo.byteLength > MAX_CORPO) return no("richiesta_troppo_grande", 413);
+    const corpo = await leggiCorpoLimitato(req, MAX_CORPO);   // sic_12 (#4): a pezzi, oltre il tetto non si tiene niente
+    if (corpo.troppoGrande) return no("richiesta_troppo_grande", 413);
+    if (corpo.interrotto) return no("errore_interno", 500);
     let x: unknown = null;
-    try { x = JSON.parse(new TextDecoder().decode(corpo)); } catch { x = null; }
+    try { x = JSON.parse(corpo.testo); } catch { x = null; }
     const v = validaPrenotazione(x);
     if (!v.ok) return no(v.errore, HTTP[v.errore] ?? 400, v.campo ? { campo: v.campo } : {});
     if ((x as Record<string, unknown>).privacy !== true) return no("privacy_mancante", 400);

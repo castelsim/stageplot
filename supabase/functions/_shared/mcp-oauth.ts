@@ -245,6 +245,13 @@ export async function schedaRipristinaUtente(cliente: ClienteRpc, a: Record<stri
 export async function schedaCercaUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
   return esitoRpc(await cliente.rpc("mcp_utente_scheda_cerca", a));
 }
+/** N8-2 (0125): gli spazi dedicati (scaletta, organico) con il token. Stesse regole della chiave; l'account è quello del token. */
+export async function spazioLeggiUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
+  return esitoRpc(await cliente.rpc("mcp_utente_spazio_leggi", a));
+}
+export async function spazioModificaUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
+  return esitoRpc(await cliente.rpc("mcp_utente_spazio_modifica", a));
+}
 /** E1 (0127): la cronologia del palco con il token. Stesse regole della chiave; l'account è quello del token. */
 export async function palcoCronologiaUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
   return esitoRpc(await cliente.rpc("mcp_utente_palco_cronologia", a));
@@ -252,4 +259,9 @@ export async function palcoCronologiaUtente(cliente: ClienteRpc, a: Record<strin
 /** Q3 (0121): prossimi eventi con il token. Stesse regole della chiave; l'account è quello del token; le date della finestra le dà il server TS (il database non legge l'orologio). */
 export async function prossimiEventiUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
   return esitoRpc(await cliente.rpc("mcp_utente_prossimi_eventi", a));
+}
+
+/** L9a (0129): «cosa manca per un evento» con il token. Stesse regole della chiave; l'account è quello del token; la finestra di date la dà il server TS. */
+export async function controllaEventoUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
+  return esitoRpc(await cliente.rpc("mcp_utente_controlla_evento", a));
 }

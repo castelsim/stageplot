@@ -491,7 +491,7 @@ export function componiFormazione(rich: RichiestaCompositore): EsitoCompositore 
     elementi.push(e);
   }
   // concertino DPA: la prima postazione di ogni sezione tiene il suo microfono, le altre entrano nella zona panoramica della sezione
-  if (mic === "dpa_concertino" && tipo !== "quartetto_archi") {
+  if (mic === "dpa_concertino") {
     const zone: ElementoIn[] = [];
     for (const s of SEZIONI_ARCHI) {
       const idx = sezioneDi.get(s);
@@ -500,7 +500,7 @@ export function componiFormazione(rich: RichiestaCompositore): EsitoCompositore 
       if (idx.length >= 2) zone.push({ tipo: "miczone", intorno: idx, etichetta: `${NOMI_SEZIONE[s]} - zona microfono` });
     }
     elementi.push(...zone);
-  } else if (mic === "uno_per_esecutore" && tipo !== "quartetto_archi") {
+  } else if (mic === "uno_per_esecutore") {   // C6: vale anche per il quartetto (prima l'assunzione lo prometteva ma nessuna postazione aveva il microfono)
     for (const s of SEZIONI_ARCHI) for (const i of sezioneDi.get(s) ?? []) (elementi[i] as Record<string, unknown>).ownMic = true;
   }
   // un personal mixer per postazione (monitoraggio.orchestra.mixer-per-postazione)
@@ -539,7 +539,8 @@ export function componiFormazione(rich: RichiestaCompositore): EsitoCompositore 
   const conti: Record<string, number> = { ...(ctrl.conti ?? {}) };
   if (mixerini) conti.mixerini = mixerini;
   const canaliDpa = elementi.reduce((n, e) => n + ((e as Record<string, unknown>).ownMic === true ? (e.doppia ? 2 : 1) : 0), 0), zoneMic = elementi.filter((e) => e.tipo === "miczone").length;
-  if (canaliDpa || zoneMic) { conti.dpa = canaliDpa; conti.zone_mic = zoneMic; conti.microfoni = canaliDpa + zoneMic; }
+  // C6: `conti.microfoni` è quello del CONTROLLO (una sola definizione: microfoni veri + zone + microfoni propri); `dpa` e `zone_mic` ne sono il dettaglio
+  if (canaliDpa || zoneMic) { conti.dpa = canaliDpa; conti.zone_mic = zoneMic; }
   // regole approvate della KB che il compositore non applica da solo: dette, mai taciute
   const haArchi = SEZIONI_ARCHI.some((x) => (counts[x] || 0) > 0);
   if (tipo !== "quartetto_archi" && haArchi) {

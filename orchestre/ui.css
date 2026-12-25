@@ -90,7 +90,7 @@ p{margin-bottom:var(--s-3)}
 /* affiancate e alte uguali solo quando c'è spazio: sul telefono la simmetria è solo vuoto in più */
 @media (min-width:700px){.porte.due{grid-template-columns:1fr 1fr}.porte.due .porta{min-height:190px}}
 
-.o-foot{border-top:1px solid var(--border);margin-top:var(--s-8);padding:var(--s-4) 0;font-size:var(--t-body);color:var(--text-3);display:flex;gap:var(--s-4);flex-wrap:wrap}
+.o-foot{border-top:1px solid var(--border);margin-top:var(--s-8);padding:var(--s-4) 0;font-size:var(--t-body);color:var(--text-3);display:flex;align-items:center;gap:var(--s-4);flex-wrap:wrap}
 .o-foot a{color:inherit;min-height:var(--tap);display:inline-flex;align-items:center}
 a.back{display:inline-flex;align-items:center;min-height:var(--tap);text-decoration:none;font-weight:600}
 a.back:hover{text-decoration:underline}
@@ -178,7 +178,9 @@ dl.review dd.strong{font-weight:700;color:var(--text)}
 
 /* filtri e form della scheda */
 .filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:var(--s-3);margin-bottom:var(--s-2)}
-@media (max-width:880px){.filters{grid-template-columns:1fr}}
+/* tre colonne finché ci stanno (da 600 px); sul telefono Cerca intera e Famiglia + Stato affiancati */
+@media (max-width:600px){.filters:not(.two):not(.cinque){grid-template-columns:1fr 1fr}
+  .filters:not(.two):not(.cinque)>.field:first-child{grid-column:1/-1}}
 .filters .field{margin-bottom:0}
 .grid2.tight{gap:0 var(--s-3)}
 .field.check{margin-bottom:var(--s-2)}
@@ -295,12 +297,13 @@ dl.review dd{overflow-wrap:anywhere}
 .modal .actions{display:flex;gap:var(--s-2);justify-content:flex-end;margin-top:var(--s-4)}
 @media (min-width:881px){.modal-ov{align-items:center}}
 @media (pointer:coarse),(max-width:880px){
-  .btn,.field input,.field select,.list-item select{min-height:48px}
-  .btn.small{min-height:var(--tap)}
+  /* 40 px (regola di Simone 25/12: elementi mai troppo grandi sul telefono; erano 48). Larghezza secondo il contenuto. */
+  .btn,.field input,.field select,.list-item select{min-height:40px}
+  .btn.small{min-height:40px}
   /* collaudo 10/09: tre bersagli restavano sotto il dito perché non erano in questo elenco —
      il selettore dell'organizzazione (36px) e i cinque voti 1-5 del feedback (40px di larghezza). */
-  .o-top select{min-height:var(--tap)}
-  .score-row .seg .btn{min-width:var(--tap)}
+  .o-top select{min-height:40px}
+  .score-row .seg .btn{min-width:40px}
   .modal .actions{flex-direction:column-reverse}.modal .actions .btn{width:100%}
 }
 
@@ -327,3 +330,28 @@ details.cascata{margin-top:var(--s-3);border-top:1px dashed var(--border);paddin
 details.cascata summary{cursor:pointer;min-height:var(--tap);display:flex;align-items:center;color:var(--text-2)}
 .cascata-body .cascata-list{margin:var(--s-2) 0}
 .cascata-list .rank{width:24px;height:24px;border-radius:50%;background:var(--accent-tint);color:var(--accent-strong);font-weight:700;font-size:var(--t-label);display:flex;align-items:center;justify-content:center;flex:none}
+
+/* Telefono (lotto UI-4, 25/12/2026): testata su una riga, schede in griglia, azioni sobrie. Solo sotto i
+   640/880 px: i controlli del desktop non cambiano. */
+@media (max-width:640px){
+  /* D6: marchio · organizzazione · Esci su una riga. La mail sta già nel titolo dell'organizzazione e in
+     «Esci»: sul telefono non serve e portava la testata a tre righe. */
+  .o-top .who[title]{display:none}
+  .o-top .who{flex:0 1 auto;min-width:0;max-width:none}
+  .o-brand{flex:none}
+  .o-top:not(:has(.o-aree)){flex-wrap:nowrap}
+  .o-top select{flex:0 1 auto;min-width:0}
+  /* D9: sei voci non entrano in 390 px: niente scorrimento nascosto, due righe da tre */
+  nav.nav-tabs[aria-label="Sezioni"]{display:grid;grid-template-columns:repeat(3,1fr);overflow:visible;background:none;gap:0}
+  nav.nav-tabs[aria-label="Sezioni"] a{justify-content:center;padding:0 4px;min-height:40px;font-size:var(--t-md)}
+}
+@media (max-width:880px){
+  /* D7: le scorciatoie della home a larghezza del contenuto, in fila che va a capo */
+  #quick{flex-direction:row;flex-wrap:wrap}
+  #quick .btn.block{width:auto}
+  /* D7: titolo su una riga sua, le azioni sotto */
+  .row.testa h1{flex:1 1 100%}
+  .row.testa .spacer{display:none}
+  .row.testa{margin-bottom:var(--s-3)}
+  .row.testa .btn{padding:0 var(--s-3)}
+}

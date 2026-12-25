@@ -1,11 +1,13 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import worker from "../src/index.js";
-import { buildId, contentDisposition, nomeSicuro, nuovoCodice, LUNGHEZZA_CODICE, costruisciDocumento, dimenticaBuild, disegnaConBrowser, gestisciFile, leggiTestoConTetto, proprietarioCache, segretoValido, gestisciRender, LINK_BASE, MAX_FILE_BYTE, sha256Hex } from "../src/render.js";
+import { readFileSync } from "node:fs";
+import { prendiTurno, TURNO_MAX_MS, buildId, contentDisposition, nomeSicuro, nuovoCodice, LUNGHEZZA_CODICE, costruisciDocumento, SEZIONI_SCHEDA, dimenticaBuild, disegnaConBrowser, gestisciFile, leggiTestoConTetto, proprietarioCache, segretoValido, gestisciRender, LINK_BASE, MAX_FILE_BYTE, sha256Hex } from "../src/render.js";
 
 // L2b: /_render e /f/. Tutto finto (KV, browser, rete): nessuna rete, nessun dato vero, utenti e progetti inventati.
 const KEY = "spk_" + "ab12".repeat(16);
 const JWT = "aaa.bbb.ccc";
 const ID = "5d0c0000-0000-4000-8000-000000000000";
+const RICEVUTA = "7e000000-0000-4000-8000-0000000000aa";
 const SEGRETO = "segreto-di-prova-non-vero-0123456789";
 const PNG = btoa("PNGFINTO");
 const SCENA = { ok: true, titolo: "Prova", scena_indice: 0, scena_id: "V1", scena: { items: [{ id: "i1", type: "vlnpost" }], stage: { w: 1000, d: 800 } }, documento_campi: { titolo: "Prova", evDate: "2026-12-24" }, venue_image: null };
@@ -24,7 +26,7 @@ class KvFinto {
 }
 let rete, log, kv, lanciati, esitoBrowser, ora, valutato, avviiFalliti, attese;
 const puppeteerFinto = () => ({
-  launch: async () => { lanciati.push(1); if (avviiFalliti > 0) { avviiFalliti--; throw new Error("rifiutato"); } return {
+  launch: async () => { lanciati.push(1); if (avviiFalliti > 0) { avviiFalliti--; throw new Error("Unable to create new browser: code: 429: Rate limit exceeded"); } return {
     createBrowserContext: async () => ({ newPage: async () => ({
       setRequestInterception: async () => {}, on: () => {}, goto: async () => {}, waitForFunction: async () => {},
       evaluate: async (src) => { valutato = src; if (esitoBrowser instanceof Error) throw esitoBrowser; return esitoBrowser; },
@@ -34,7 +36,7 @@ const puppeteerFinto = () => ({
 });
 const deps = () => ({
   fetch: async (u, init) => { rete.push({ u: String(u), init }); return rispostaRete(String(u), init); },
-  anon: "chiave-pubblica-finta", puppeteer: async () => puppeteerFinto(), ora: () => ora, log: (r) => log.push(r), attendi: async (ms) => { attese.push(ms); },
+  anon: "chiave-pubblica-finta", puppeteer: async () => puppeteerFinto(), ora: () => ora, log: (r) => log.push(r), attendi: async (ms) => { attese.push(ms); ora += ms; },
 });
 let rispostaRete;
 const RPC_OK = () => new Response(JSON.stringify(SCENA), { status: 200 });
@@ -170,17 +172,103 @@ describe("/_render: browser, cache, KV", () => {
     expect(r.status).toBe(502);
     expect(kv.put_calls.length).toBe(0);
   });
-  it("S4 fix: avvio del browser rifiutato da Cloudflare → si riprova dopo l'attesa (2 rifiuti e poi riesce: 200); sempre rifiutato: 3 avvii e 503", async () => {
+  it("C2: avvio rifiutato per limiti → si riprova con attese a scarto (2 rifiuti e poi riesce: 200); mai un guasto vero a vuoto", async () => {
     avviiFalliti = 2;
-    let r = await gestisciRender(chiedi({ id: ID }), env(), deps());
+    const r = await gestisciRender(chiedi({ id: ID }), env(), deps());
     expect(r.status).toBe(200);
-    expect(attese).toEqual([8000, 8000]);
-    expect(lanciati).toEqual([1, 1, 1, "chiuso"]);
-    lanciati = []; attese = []; avviiFalliti = 99;
-    r = await gestisciRender(chiedi({ id: ID, etichette: "persona" }), env(), deps());
-    expect([r.status, (await r.json()).errore]).toEqual([503, "render_fallito"]);
-    expect(lanciati).toEqual([1, 1, 1]);
     expect(attese.length).toBe(2);
+    expect(attese[0]).toBeGreaterThanOrEqual(2250); expect(attese[0]).toBeLessThanOrEqual(3750);
+    expect(attese[1]).toBeGreaterThanOrEqual(3750); expect(attese[1]).toBeLessThanOrEqual(6250);
+    expect(lanciati).toEqual([1, 1, 1, "chiuso"]);
+  });
+  it("C2: sempre rifiutato → entro il tetto di tempo errore CHIARO `occupato` con riprova_tra_s (mai «servizio non disponibile»), 429 con Retry-After, il conto torna", async () => {
+    avviiFalliti = 99;
+    rispostaRete = (u) => u.includes("mcp_render_conta") ? new Response(JSON.stringify({ ok: true, riserva: false, ricevuta: RICEVUTA }), { status: 200 }) : u.includes("/rest/v1/rpc/") ? (u.includes("rendi") ? new Response("{}", { status: 200 }) : RPC_OK()) : BUILD_OK();
+    const r = await gestisciRender(chiedi({ id: ID }), env(), deps());
+    const c = await r.json();
+    expect([r.status, c.errore, c.riprova_tra_s, r.headers.get("retry-after")]).toEqual([429, "occupato", 20, "20"]);
+    expect(lanciati.length).toBeGreaterThanOrEqual(4); expect(lanciati.length).toBeLessThanOrEqual(5);
+    expect(attese.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(26000);
+    const rendi = rete.filter((x) => x.u.includes("mcp_render_rendi"));
+    expect(rendi.length).toBe(1);
+    expect(JSON.parse(rendi[0].init.body)).toEqual({ p_chiave: KEY, p_ricevuta: RICEVUTA });
+  });
+  it("C2: errore di avvio che NON è un limite (guasto vero) → niente tentativi a vuoto: 503 subito, conto restituito", async () => {
+    rispostaRete = (u) => u.includes("mcp_render_conta") ? new Response(JSON.stringify({ ok: true, riserva: false, ricevuta: RICEVUTA }), { status: 200 }) : u.includes("/rest/v1/rpc/") ? (u.includes("rendi") ? new Response("{}", { status: 200 }) : RPC_OK()) : BUILD_OK();
+    const d = deps(); d.puppeteer = async () => ({ launch: async () => { lanciati.push(1); throw new Error("Chromium crashed"); } });
+    const r = await gestisciRender(chiedi({ id: ID }), env(), d);
+    expect([r.status, (await r.json()).errore]).toEqual([503, "render_fallito"]);
+    expect(lanciati).toEqual([1]);
+    expect(attese).toEqual([]);
+    expect(rete.filter((x) => x.u.includes("mcp_render_rendi")).length).toBe(1);
+  });
+  it("C2: la quota giornaliera dei disegni è `limite_disegni` (429 del Worker, nessun Retry-After: non è il limite al minuto); il browser non si apre", async () => {
+    rispostaRete = (u) => u.includes("mcp_render_conta") ? new Response(JSON.stringify({ ok: false, errore: "limite_disegni" }), { status: 200 }) : u.includes("/rest/v1/rpc/") ? RPC_OK() : BUILD_OK();
+    const r = await gestisciRender(chiedi({ id: ID }), env(), deps());
+    expect([r.status, (await r.json()).errore, r.headers.get("retry-after")]).toEqual([429, "limite_disegni", null]);
+    expect(lanciati).toEqual([]);
+  });
+  it("C2: due e tre esportazioni INSIEME → una sessione di browser alla volta, tutte riescono (nessun avvio sovrapposto)", async () => {
+    let attivi = 0, massimo = 0;
+    const d = deps();
+    d.puppeteer = async () => ({ launch: async () => {
+      attivi++; massimo = Math.max(massimo, attivi);
+      await new Promise((ok) => setTimeout(ok, 25));
+      return { createBrowserContext: async () => ({ newPage: async () => ({ setRequestInterception: async () => {}, on: () => {}, goto: async () => {}, waitForFunction: async () => {}, evaluate: async () => esitoBrowser }) }),
+        close: async () => { attivi--; } };
+    } });
+    const corpi = [{ id: ID, formato: "png" }, { id: ID, formato: "pdf" }, { id: ID, etichette: "persona" }];
+    for (const n of [2, 3]) {
+      const rr = await Promise.all(corpi.slice(0, n).map((c) => gestisciRender(chiedi({ ...c, scena: n }), env(), d)));
+      expect(rr.map((r) => r.status)).toEqual(new Array(n).fill(200));
+    }
+    expect(massimo).toBe(1);
+  });
+  const CONTA_CON_RICEVUTA = () => { rispostaRete = (u) => /render_conta/.test(u) ? new Response(JSON.stringify({ ok: true, riserva: false, ricevuta: RICEVUTA }), { status: 200 }) : u.includes("/rest/v1/rpc/") ? (u.includes("rendi") ? new Response("{}", { status: 200 }) : RPC_OK()) : BUILD_OK(); };
+  const rendi = () => rete.filter((x) => x.u.includes("mcp_render_rendi") || x.u.includes("mcp_utente_render_rendi"));
+  it("C2: il conto NON torna se il browser è partito: timeout/crash della pagina e documento rifiutato (502) hanno speso il minuto", async () => {
+    CONTA_CON_RICEVUTA();
+    esitoBrowser = new Error("timeout");
+    let r = await gestisciRender(chiedi({ id: ID }), env(), deps());
+    expect(r.status).toBe(503);
+    esitoBrowser = { ok: false, errore: "documento non valido" };
+    r = await gestisciRender(chiedi({ id: ID, etichette: "persona" }), env(), deps());
+    expect(r.status).toBe(502);
+    expect(rendi().length).toBe(0);
+  });
+  it("C2: minuti di browser del giorno finiti (Cloudflare 429 «time limit … today») → `limite_servizio`, UN solo avvio, nessun «occupato», nessuna riga di consumi, il conto torna", async () => {
+    CONTA_CON_RICEVUTA();
+    const d = deps(); d.puppeteer = async () => ({ launch: async () => { lanciati.push(1); throw new Error("Unable to create new browser: code: 429: Browser time limit exceeded for today"); } });
+    const r = await gestisciRender(chiedi({ id: ID }), env(), d);
+    expect([r.status, (await r.json()).errore]).toEqual([429, "limite_servizio"]);
+    expect(lanciati).toEqual([1]); expect(attese).toEqual([]);
+    expect([...kv.m.keys()].some((k) => k.startsWith("uso:"))).toBe(false);
+    expect(rendi().length).toBe(1);
+  });
+  it("C2: con il token OAuth il conto si restituisce con la RPC del TOKEN (mai quella della chiave), col JWT nell'Authorization e senza p_chiave", async () => {
+    CONTA_CON_RICEVUTA();
+    avviiFalliti = 99;
+    const r = await gestisciRender(chiedi({ id: ID }, "Bearer " + JWT), env(), deps());
+    expect((await r.json()).errore).toBe("occupato");
+    const x = rendi();
+    expect(x.length).toBe(1);
+    expect(x[0].u.endsWith("/mcp_utente_render_rendi")).toBe(true);
+    expect(JSON.parse(x[0].init.body)).toEqual({ p_ricevuta: RICEVUTA });
+    expect(x[0].init.headers.authorization).toBe("Bearer " + JWT);
+  });
+  it("C2: un turno «perso» (chi lo teneva si è scollegato e il finally non gira) si libera da solo dopo TURNO_MAX_MS: l'isolate non resta occupato per sempre", async () => {
+    vi.useFakeTimers();
+    try {
+      const ora = () => Date.now();
+      await prendiTurno(ora, Infinity);                 // turno preso e mai rilasciato
+      let ottenuto = false;
+      const secondo = prendiTurno(ora, Infinity).then((rilascia) => { ottenuto = true; return rilascia; });
+      await vi.advanceTimersByTimeAsync(TURNO_MAX_MS - 1000);
+      expect(ottenuto).toBe(false);
+      await vi.advanceTimersByTimeAsync(2000);
+      (await secondo)();                                // il secondo turno si rilascia: gli altri test non restano in fila
+      expect(ottenuto).toBe(true);
+    } finally { vi.useRealTimers(); }
   });
   it("file oltre 24 MiB: rifiutato con troppo_grande, niente in KV (il limite KV è 25 MiB)", async () => {
     esitoBrowser = { ok: true, pieno: { ok: true, formato: "pdf", base64: "A".repeat(Math.ceil((MAX_FILE_BYTE + 10) / 3) * 4), nome_file: "x.pdf" }, anteprima: null };
@@ -502,5 +590,13 @@ describe("sic_4: tetti, utente nella chiave, segreti", () => {
     expect(segretoValido("x".repeat(31))).toBe(false);
     expect(segretoValido(undefined)).toBe(false);
     expect((await gestisciRender(chiedi({ id: ID }), { RENDER: kv, BROWSER: {}, RENDER_FIRMA: "x".repeat(32) }, deps())).status).toBe(200);
+  });
+});
+
+// N12_sem_5: l'elenco delle sezioni del Worker è una copia dichiarata; la fonte è `src/scheda-sezioni.js` (→ scheda-sezioni.json, generato dal build)
+describe("sezioni della scheda: la copia del Worker = la fonte unica", () => {
+  const JSON_SEZ = JSON.parse(readFileSync(new URL("../../../supabase/functions/_shared/scheda-sezioni.json", import.meta.url), "utf8"));
+  it("stesse sezioni, nello stesso ordine", () => {
+    expect(SEZIONI_SCHEDA).toEqual(JSON_SEZ.sezioni.map((s) => s.chiave));
   });
 });

@@ -43,7 +43,7 @@ function schNotaInterna(c, quadra){
 }
 function schTogliMaschere(s){
   var n=0;
-  s=String(s==null?"":s).replace(/[,;]?\s*(?:(?:tel|telefono|cell|cellulare)\.?\s*)?•{3}\s*\d{4}/gi, function(){ n++; return ""; });
+  s=String(s==null?"":s).replace(SCHEDA_RE_MASCHERA, function(){ n++; return ""; });
   return {testo:s, tolte:n};
 }
 /* Lettura a parentesi BILANCIATE: se un livello (anche annidato) cita una fonte, via tutto il blocco; altrimenti il blocco resta e si puliscono i livelli dentro.
@@ -112,7 +112,7 @@ function schCella(r, i){ return i>=0 && i<r.length ? r[i] : ""; }
 
 /* ---------- le sezioni ---------- */
 function schSezioni(scheda){
-  var o={}, ok=["info","convocazioni","organico","logistica","pasti","scaletta","mixerini","note","post_concerto"];
+  var o={}, ok=SCHEDA_SEZIONI;
   if(scheda && typeof scheda==="object") ok.forEach(function(k){ if(typeof scheda[k]==="string") o[k]=scheda[k]; });
   return o;
 }
