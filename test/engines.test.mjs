@@ -1592,6 +1592,20 @@ t("planimetria: «Non ora» si ricorda per quella planimetria, e solo per quella
     eq(A.venueNoOraLeggi().length, 50, "si tengono le ultime 50");
   } finally { A.localStorage = vecchia; }
 });
+t("planimetria: la proposta aspetta ogni dialogo/foglio/guida e non compare se si esce dal progetto", () => {
+  const d = A.venueProponiDecidi;
+  eq(d({ aperti: 0, firmaAttuale: "a", firma: "a", tentativo: 0 }), "mostra", "nessun dialogo: si mostra");
+  eq(d({ aperti: 1, firmaAttuale: "a", firma: "a", tentativo: 0 }), "aspetta", "c'è un dialogo (nuovo palco, primo uso, condividi…): aspetta");
+  eq(d({ aperti: 3, firmaAttuale: "a", firma: "a", tentativo: 7 }), "aspetta", "più dialoghi: aspetta ancora");
+  eq(d({ aperti: 0, firmaAttuale: "b", firma: "a", tentativo: 2 }), "annulla", "il progetto è cambiato mentre si aspettava: mai");
+  eq(d({ aperti: 1, firmaAttuale: "", firma: "a", tentativo: 2 }), "annulla", "uscito dal progetto (nessuna planimetria): mai, anche con un dialogo aperto");
+  eq(d({ aperti: 1, firmaAttuale: "a", firma: "a", tentativo: A.VENUE_PROP_TENTATIVI + 1 }), "annulla", "non si aspetta all'infinito");
+  const src = readFileSync(join(root, "index.template.html"), "utf8");
+  const prova = src.slice(src.indexOf("function venueProponiProva("), src.indexOf("function venueProponiMostra("));
+  ok((prova.match(/venueProponiDecidi\(/g) || []).length >= 2 && /venueProponiAperti\(\)/.test(prova), "la proposta ricontrolla i dialoghi prima di misurare e prima di mostrare");
+  ok(/if\(d1==="aspetta"\)\{[^}]*venueProponiProva\(/.test(prova) && /if\(d0==="aspetta"\)\{[^}]*venueProponiProva\(/.test(prova), "se un dialogo si apre durante la misura, o prima, la proposta riprova più tardi");
+  ok(/\[role="dialog"\]/.test(src.slice(src.indexOf("function venueProponiAperti("), src.indexOf("var venuePropSessione"))) && /aria-modal/.test(src.slice(src.indexOf("function venueProponiAperti("), src.indexOf("var venuePropSessione"))), "il rilevatore vede i dialoghi per ruolo e aria-modal");
+});
 t("planimetria: alleggerire non cambia la scala sul palco (solo pixel e _imgW/_imgH)", () => {
   const v = { name: "pianta", _dataUrl: "data:image/png;base64,AAAA", _imgW: 6063, _imgH: 4287, w: 2000, h: 1414, x: 120, y: -40, rot: 90, opacity: 40,
     calibration: { a: { x: 1, y: 2 }, b: { x: 300, y: 4 }, cm: 800 } };

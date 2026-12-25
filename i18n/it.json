@@ -1080,7 +1080,7 @@
   "agente.perm.note": "Può aggiungere note",
   "agente.perm.scrivi": "Può riscrivere le sezioni della scheda",
   "agente.perm.nota": "Di serie un'app può aggiungere note alla scheda evento; riscriverne le sezioni lo decidi tu, app per app. Ogni modifica resta nella cronologia.",
-  "venueProp.titolo": "Questa planimetria si può alleggerire senza perdere qualità: alleggerisco?",
+  "venueProp.titolo": "Questa planimetria si può alleggerire senza perdere dettaglio visibile sul palco: alleggerisco?",
   "venueProp.dettaglio": "Da {prima} a circa {dopo}. La scala sul palco non cambia.",
   "venueProp.si": "Alleggerisci",
   "venueProp.no": "Non ora",

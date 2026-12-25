@@ -7911,6 +7911,26 @@ function venueNoOraSegna(firma){
 }
 /* fatta apposta per la scala: cambiano solo i pixel (e _imgW/_imgH); w, h, x, y, rotazione e calibrazione sono in centimetri e non si toccano */
 function venueApplicaAlleggerita(v,durl,got){ v._dataUrl=durl; v._imgW=got.w; v._imgH=got.h; }
+/* UNA COSA ALLA VOLTA (rilettura della regia, 25/12): la proposta non compare sopra un dialogo, un foglio o una guida (nuovo palco, primo uso, importa, condividi,
+   «Spazio esaurito»…). Se ce n'è uno aspetta che si chiuda; se nel frattempo si esce dal progetto (la planimetria non è più quella) non compare mai. */
+var VENUE_PROP_ATTESA_MS=1500, VENUE_PROP_TENTATIVI=400;
+function venueProponiDecidi(p){   /* p = {aperti, firmaAttuale, firma, tentativo} → "mostra" | "aspetta" | "annulla" */
+  if(!p.firma || p.firmaAttuale!==p.firma || p.tentativo>VENUE_PROP_TENTATIVI) return "annulla";
+  return p.aperti>0 ? "aspetta" : "mostra";
+}
+function venueProponiAperti(){
+  var n=0, els=document.querySelectorAll('.modal, .wl-overlay, .wl-card, [aria-modal="true"], [role="dialog"], [role="alertdialog"], #cloudModal, #conflictBar, #updToast, '+
+    '#primoPasso, #primoPasso2, #pdfPronto, #expNudge, #dragHint, #pProSugg, #invitoCasa, #proInvito, #recuperoOfferta, #unitaProposta, #guideDlg, #pdfPillsHint, #schedaOv, #custDlg, #reqDlg');
+  Array.prototype.forEach.call(els,function(el){
+    if(el.id==="venuePropCard" || el.hidden) return;
+    if((el.id==="fbBox" || el.id==="mList") && !el.classList.contains("open")) return;   /* sempre nel documento, aperti solo con .open */
+    var rc=el.getBoundingClientRect(); if(rc.width<=0 || rc.height<=0 || rc.bottom<=0 || rc.top>=window.innerHeight || rc.right<=0 || rc.left>=window.innerWidth) return;   /* fuori schermo = chiuso */   /* «Scrivici» è sempre sul foglio: conta solo quando è aperto */
+    var cs=window.getComputedStyle?window.getComputedStyle(el):null;
+    if(cs && (cs.display==="none" || cs.visibility==="hidden")) return;
+    if(el.getClientRects && el.getClientRects().length>0) n++;
+  });
+  return n;
+}
 var venuePropSessione=Object.create(null), venuePropFirma="", venuePropTimer=0;
 function venueProponiChiudi(){ var c=document.getElementById("venuePropCard"); if(c&&c.parentNode) c.parentNode.removeChild(c); }
 function venueProponiSoloLettura(){
@@ -7927,9 +7947,12 @@ function venueProponiPianifica(){
   if(venuePropTimer) clearTimeout(venuePropTimer);
   venuePropTimer=setTimeout(function(){ venuePropTimer=0; venueProponiProva(firma); },1500);   /* il progetto si assesta (blocco, conflitto) prima di chiedere */
 }
-function venueProponiProva(firma){
-  var v=state.venue;
-  if(!v || !v._dataUrl || venueFirma(v._dataUrl)!==firma) return;
+function venueProponiProva(firma,tentativo){
+  tentativo=tentativo||0;
+  var v=state.venue, attuale=(v&&v._dataUrl)?venueFirma(v._dataUrl):"";
+  var d0=venueProponiDecidi({aperti:venueProponiAperti(),firmaAttuale:(venuePropFirma===firma?attuale:""),firma:firma,tentativo:tentativo});
+  if(d0==="annulla") return;
+  if(d0==="aspetta"){ venuePropTimer=setTimeout(function(){ venuePropTimer=0; venueProponiProva(firma,tentativo+1); },VENUE_PROP_ATTESA_MS); return; }
   if(!venueProponiAmmessa(v,{soloLettura:venueProponiSoloLettura(),noOra:venueNoOraLeggi(),firma:firma})) return;
   if(typeof Image==="undefined") return;
   var src=v._dataUrl, prima=venueDataUrlBytes(src), img=new Image();
@@ -7939,6 +7962,9 @@ function venueProponiProva(firma){
     try{ got=venueAlleggeriscoCalcola(img,w,h,src,true); }catch(e){ got=null; }
     if(!got || !venueCriterioAlleggerisci(prima,w,h,venueDataUrlBytes(got.durl))) return;
     if(venueProponiSoloLettura()) return;
+    var d1=venueProponiDecidi({aperti:venueProponiAperti(),firmaAttuale:(venuePropFirma===firma&&state.venue===v&&v._dataUrl===src?firma:""),firma:firma,tentativo:tentativo});
+    if(d1==="aspetta"){ venuePropTimer=setTimeout(function(){ venuePropTimer=0; venueProponiProva(firma,tentativo+1); },VENUE_PROP_ATTESA_MS); return; }   /* si è aperto qualcosa mentre si misurava */
+    if(d1!=="mostra") return;
     venuePropSessione[firma]=1;
     venueProponiMostra(v,src,got,prima,firma);
   };
