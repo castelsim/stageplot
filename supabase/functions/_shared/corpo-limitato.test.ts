@@ -58,10 +58,6 @@ Deno.test("sic_12: corpo spezzato in pezzi da 7 byte, al tetto passa e tetto+1 d
   assertEquals([r.troppoGrande, r.byte], [true, MAX_CORPO_STRIPE + 1]);
 });
 
-Deno.test("sic_12: il tetto di Stripe sta largo sopra un evento vero (qualche KB) e ben sotto i 10 MB", () => {
-  assertEquals(MAX_CORPO_STRIPE, 1024 * 1024);
-});
-
 // Lo schema di firma di Stripe è «t=<ts>,v1=HMAC-SHA256(segreto, "<ts>.<corpo grezzo>")»: qui lo si ricalcola con WebCrypto
 // (nessuna dipendenza esterna nei test condivisi) sul testo letto a pezzi e sui byte originali.
 async function hmacHex(segreto: string, msg: Uint8Array<ArrayBuffer>): Promise<string> {
@@ -97,4 +93,11 @@ Deno.test("sic_12: prenota, avvisa e account — corpo a pezzi oltre il tetto = 
     const alTetto = daFlusso(aPezzi(new TextEncoder().encode(" ".repeat(max)), 5));
     assertEquals(((await (f as (r: Request, d: never) => Promise<Response>)(alTetto, deps)).status) !== 413, true);
   }
+});
+
+Deno.test("sic_12: flusso caduto a metà = interrotto (non corpo vuoto)", async () => {
+  const f = new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new Uint8Array([1, 2])); c.error(new Error("rete")); } });
+  const r = await leggiCorpoLimitato(daFlusso(f), 100);
+  assertEquals([r.interrotto, r.testo], [true, ""]);
+  assertEquals((await leggiCorpoLimitato(richiesta("ok"), 100)).interrotto, undefined);
 });

@@ -34,6 +34,7 @@ export async function gestisciAvvisa(req: Request, deps: DepsAvvisa): Promise<Re
   const corpo = await leggiCorpoLimitato(req, MAX_CORPO_AVVISA);   // sic_12 (#4): a pezzi, prima dell'autenticazione
   if (req.method !== "POST") return no("metodo_non_ammesso", 405);
   if (corpo.troppoGrande) return no("richiesta_troppo_grande", 413);
+  if (corpo.interrotto) return no("errore_interno", 500);
   try {
     let x: Record<string, unknown> | null = null;
     try { x = JSON.parse(corpo.testo); } catch { x = null; }

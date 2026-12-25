@@ -68,6 +68,7 @@ Deno.serve(async (req) => {
   if (letto.troppoGrande) {
     return json({ error: "payload troppo grande", code: "PAYLOAD_TOO_LARGE" }, 413);
   }
+  if (letto.interrotto) return json({ error: "errore" }, 500);
   const body = letto.valore;
   const checked = validateConsultationSave(body);
   if (!checked.ok) {

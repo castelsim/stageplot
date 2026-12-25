@@ -50,6 +50,7 @@ Deno.serve(async (req) => {
   // sic_12 (#4): il corpo è `{}` o `{"letta":"<uuid>"}`: 4 KB sono cento volte tanto
   const letto = await leggiJsonLimitato(req, MAX_BODY_NOTIFY);
   if (letto.troppoGrande) return json({ error: "payload too large" }, 413);
+  if (letto.interrotto) return json({ error: "errore" }, 500);
   const body = (letto.valore ?? {}) as Record<string, unknown>;
 
   // «l'ho letta»: si segna e basta, la risposta non serve rimandarla indietro.

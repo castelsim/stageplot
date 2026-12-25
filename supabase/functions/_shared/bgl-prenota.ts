@@ -79,6 +79,7 @@ export async function gestisciPrenota(req: Request, deps: Deps): Promise<Respons
   try {
     const corpo = await leggiCorpoLimitato(req, MAX_CORPO);   // sic_12 (#4): a pezzi, oltre il tetto non si tiene niente
     if (corpo.troppoGrande) return no("richiesta_troppo_grande", 413);
+    if (corpo.interrotto) return no("errore_interno", 500);
     let x: unknown = null;
     try { x = JSON.parse(corpo.testo); } catch { x = null; }
     const v = validaPrenotazione(x);

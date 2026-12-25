@@ -297,6 +297,7 @@ Deno.serve(async (req) => {
   // il testo che ne esce è lo stesso di `req.text()` (stessa decodifica UTF-8), quindi la firma si verifica sugli stessi byte.
   const letto = await leggiCorpoLimitato(req, MAX_CORPO_STRIPE);
   if (letto.troppoGrande) return new Response("payload too large", { status: 413 });
+  if (letto.interrotto) return new Response("body interrupted", { status: 500 });
   const body = letto.testo;
   let event: Stripe.Event;
   try {
