@@ -56644,5 +56644,11 @@ t("zona sopra la pedana: una zona libera non ha doppioni; lo stesso sul palco a 
   ok(/layItems">'\+items\+'<\/g>'\+\s*mzSopra/.test(appjs), "a schermo sta subito dopo gli elementi");
 });
 
+t("zona sotto una pedana: la copia del contorno segue la zona mentre la si trascina, la si ruota o se ne sposta un vertice", () => {
+  ok(/function syncItemLbl\(it\)\{\s*miczoneSopraSync\(it\);/.test(appjs), "trascina e ruota");
+  ok(/function redrawItemNode\(it\)\{[\s\S]{0,200}miczoneSopraSync\(it\);/.test(appjs), "vertici e microfono");
+  ok(/function miczoneSopraSync\(it\)\{[\s\S]{0,200}it\.type!=="miczone" && !isRiser\(it\)[\s\S]{0,200}layerShown\("miczone"\)/.test(appjs), "solo per zone e pedane, solo col livello acceso");
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
