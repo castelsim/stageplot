@@ -8311,6 +8311,8 @@ var __localSaveWarned=false;
 var localWriterId;
 try{ localWriterId=(window.crypto&&typeof window.crypto.randomUUID==="function")?window.crypto.randomUUID():null; }catch(_writerIdErr){}
 localWriterId=String(localWriterId||Date.now()+"."+Math.random().toString(36).slice(2));
+/* (25/12) il documento creato qui (Nuovo, Importa, ripristino come nuovo) non è ancora MAI stato nello spazio locale e non ha un id */
+var documentoMaiScritto=false;
 var localWriteCounter=0, localExpectedRevision=null, localStorageIdentity=null, localConflictWarned=false;
 try{ localStorageIdentity=window.localStorage; }
 catch(_storageGetterErr){ window.__localStorageUnavailable=true; }
@@ -8344,6 +8346,15 @@ function slotAltraScheda(raw, mioCloudId, mioContentSig){
   /* un altro documento: se vive solo lì (nessun id: anche la scrittura a metà di un'apertura, prima che l'id arrivi)
      o ha modifiche non ancora online, non si tocca; il nostro è online e non corre rischi */
   return (!suo || L.cloudPending===true || L.venueUnavailable===true) ? "aspetta" : "prendi";
+}
+/* Come slotAltraScheda, ma un documento mai scritto non è in conflitto con nessuno: con l'account può andare online, quindi non tocca il lavoro
+   dell'altra scheda (lo lascia dov'è finché non è al sicuro). Senza account lo spazio locale è l'unica casa: resta il conflitto. */
+function esitoSlot(raw){
+  var mio=mioCloudIdLocale(), e=slotAltraScheda(raw, mio, window.__bootContentSig), C=window.__cloud;
+  if(e!=="conflitto" || !documentoMaiScritto || mio || !(C && C.user && C.user())) return e;
+  var L=null; try{ L=JSON.parse(raw)._local; }catch(x){}
+  if(!L) return e;
+  return (!L.cloudId || L.cloudPending===true || L.venueUnavailable===true) ? "aspetta" : "prendi";
 }
 function mioCloudIdLocale(){
   var C=window.__cloud;
@@ -8391,7 +8402,7 @@ var recuperoScheda=Date.now().toString(36)+"-"+Math.random().toString(36).slice(
 function recuperoConflittoSalva(occasione){
   if(!window.__localConflict || paloTemporaneoAttivo()) return false;
   var fatto=false, prima=null;
-  try{ prima=localStorage.getItem(VER_KEY); fatto=saveVersion(RECUPERO_NOME,true,"conflitto",{soloCloud:true, senzaPotare:!!occasione && occasione!=="uscita"})===true; }catch(e2){ return false; }
+  try{ prima=localStorage.getItem(VER_KEY); fatto=saveVersion(RECUPERO_NOME,true,"conflitto",{soloCloud:true, senzaPotare:!!occasione && occasione!=="uscita", marca:{uscita:true, vivo:true, scheda:recuperoScheda}})/* marchi PRIMA del tetto dei 30: `uscita` = da proporre, `vivo` = la scheda è aperta */===true; }catch(e2){ return false; }
   if(!fatto){ if(occasione==="periodico") dilloSpazioPieno(uiT("recupero.spazioPienoConflitto")); return false; }
   try{   /* il punto nuovo è in testa; i vecchi con lo stesso nome si tolgono DOPO (se il salvataggio fallisce non si perde niente) */
     /* i vecchi punti d'uscita si tolgono solo se non c'è più lavoro da perdere: già proposti (`offerto`) o con lo stesso identico contenuto. Con DUE schede in
@@ -8399,8 +8410,6 @@ function recuperoConflittoSalva(occasione){
        di 30 punti li protegge a sua volta (puntoDaTenere). */
     var nuovoDati=(loadVersions()[0]||{}).data;
     var vs=loadVersions().filter(function(v,i){ return i===0 || !(v && v.tipo==="conflitto" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda); });
-    if(vs[0]){ vs[0].uscita=true; vs[0].scheda=recuperoScheda; }   /* il marcatore della proposta: solo i punti scritti USCENDO da una scheda in conflitto; e di quale scheda */
-    if(vs[0]) vs[0].vivo=true;   /* finché la scheda è aperta (lock) le altre non lo propongono */
     localStorage.setItem(VER_KEY, JSON.stringify(vs));
     schedaViva();
     if((occasione==="periodico"||occasione==="nascosta") && !soloRamMargine()){
@@ -8478,7 +8487,7 @@ function soloRamPunto(occasione){
 /* la scheda è ancora qui (tornata in primo piano, o «Resta»): se il suo punto ha tolto il margine all'altra, lo spazio si libera; il lavoro è in RAM */
 function soloRamLibera(){
   try{
-    var vs=loadVersions(), r=vs.filter(function(v){ return !(v && (v.ram===true||v.vivo===true) && v.scheda===recuperoScheda); });   /* solo-RAM o conflitto, di questa scheda */
+    var vs=loadVersions(), r=vs.filter(function(v){ return !soloRamMio(v); });   /* solo il punto solo-RAM: quello di un conflitto resta (è l'unica copia su disco) */
     if(r.length===vs.length || soloRamMargine()) return;
     localStorage.setItem(VER_KEY, JSON.stringify(r)); renderVersionPanel();
   }catch(e){}
@@ -8983,7 +8992,7 @@ function persistLocalState(forceLockedMetadata){
       localStorageIdentity=localStorage; localExpectedRevision=localRevisionFromRaw(existingRaw);
       window.__localConflict=false; localConflictWarned=false;
     } else if(localExpectedRevision!=null && localRevisionFromRaw(existingRaw)!==localExpectedRevision){
-      var _altra=slotAltraScheda(existingRaw, mioCloudIdLocale(), window.__bootContentSig);
+      var _altra=esitoSlot(existingRaw);
       if(_altra==="aspetta"){ soloRamSegna(); return true; }   /* il progetto di questa scheda è online: lo spazio locale resta all'altra finché non salva; intanto il lavoro è solo in RAM (SR-01) */
       if(_altra==="conflitto"){ markLocalConflict(); return false; }
       /* "uguale" / "prendi": si scrive sopra, come prima di ogni altra scheda */
@@ -9033,7 +9042,7 @@ function persistLocalState(forceLockedMetadata){
     localDoc._local.localRevision=localRevision;
     payload=JSON.stringify(localDoc);
     localStorage.setItem(LS_KEY,payload);
-    localExpectedRevision=localRevision;
+    localExpectedRevision=localRevision; documentoMaiScritto=false;
     window.__localStorageUnavailable=false; __localSaveWarned=false;
     soloRamSpegni();   /* lo spazio locale è di nuovo di questa scheda */
   }catch(e){
@@ -9068,7 +9077,7 @@ window.addEventListener("storage",function(e){
   if(!e || e.key!==LS_KEY || foreignDoc()) return;
   var incoming=localRevisionFromRaw(e.newValue);
   if(localExpectedRevision==null || incoming===localExpectedRevision) return;
-  var esito=slotAltraScheda(e.newValue, mioCloudIdLocale(), window.__bootContentSig);
+  var esito=esitoSlot(e.newValue);
   if(esito==="uguale") localExpectedRevision=incoming;   /* stesso documento riscritto dall'altra scheda: è ancora il nostro */
   else if(esito==="conflitto") markLocalConflict();
   else if(esito==="prendi" && window.__soloRam===true) persistLocalState();   /* l'altro progetto è al sicuro: il lavoro in RAM va subito in locale (SR-01) */
@@ -10131,6 +10140,7 @@ function activatePreparedProject(prepared, opts){
      non può essere ripristinato sopra il nuovo cloud ID senza corrompere varianti e associazione. */
   if(!opts.keepCloud){
     detachCloudDoc(true);   /* commitPreparedDoc ha già incrementato l'epoch; qui azzera anche boot id/rev pre-modulo */
+    documentoMaiScritto=true;
   }
   cacheVenueImg(state.venue,activeVar);   /* l'import può portare con sé una planimetria (.json completo): mettila in cache */
   ensureItemIds();
@@ -37799,6 +37809,7 @@ function beginNewDocument(initialState,options){
   commitPreparedDoc(prepareDoc(_nuovo));
   window.__docLoadBlocked=null;
   detachCloudDoc(true);   /* commitPreparedDoc ha già invalidato tutte le callback del documento precedente */
+  documentoMaiScritto=true;
   resetHistory(); sel=null; selSet={}; clearVenueImg();
   /* Funzioni avanzate (decisione di Simone 14/12/2026): un progetto NUOVO (palco vuoto, modello, formazione) parte con tutte le funzioni spente,
      anche se in precedenza erano accese. Passa dal punto unico, così si aggiornano dispositivo e account e una lista aperta si chiude.
