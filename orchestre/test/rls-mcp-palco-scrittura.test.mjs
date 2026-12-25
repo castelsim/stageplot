@@ -40,11 +40,11 @@ async function conTutto(nome, { palco = true } = {}) {
   await psql(`insert into public.mcp_permessi (user_id, client_id, scrittura, aggiunte, palco) values ('${a.uid}', '${client}', false, true, ${palco}) on conflict do nothing;`);
   const t = await tokenViva(a.uid, client);
   return { a, k, t, client,
-    chiave: (fn, args) => rpc(env, env.ANON_KEY, "mcp_palco_" + fn, { p_chiave: k.chiave, ...args }),
-    token: (fn, args) => rpc(env, t, "mcp_utente_palco_" + fn, args) };
+    chiave: (fn, args) => rpc(env, env.ANON_KEY, "mcp_palco_" + fn, { p_chiave: k.chiave, ...(fn === "scrivi" ? { p_scena: null } : {}), ...args }),
+    token: (fn, args) => rpc(env, t, "mcp_utente_palco_" + fn, { ...(fn === "scrivi" ? { p_scena: null } : {}), ...args }) };
 }
 async function acceso(si) {
-  await psql(`insert into public.mcp_impostazioni (chiave, valore) values ('palco_scrittura', ${si ? 1 : 0}), ('palco_storico', ${si ? 1 : 0}), ('palco_scritture_minuto', 1000) on conflict (chiave) do update set valore = excluded.valore;`);
+  await psql(`insert into public.mcp_impostazioni (chiave, valore) values ('palco_scrittura', ${si ? 1 : 0}), ('palco_storico', ${si ? 1 : 0}), ('palco_scritture_minuto', ${si ? 1000 : 30}) on conflict (chiave) do update set valore = excluded.valore;`);
 }
 
 run("0144: porta chiusa di serie e dopo l'accensione le due vie leggono e scrivono; la lettura non porta i campi del documento", async () => {
