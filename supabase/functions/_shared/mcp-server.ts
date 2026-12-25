@@ -138,10 +138,10 @@ export const PREFISSO_LINK_VIVO = "https://mcp.stageplot.it/s/";
 const RE_CODICE_VIVO = /^[0-9A-Za-z]{12}$/;
 /** N12_sem_3: i link vivi di un progetto come li dà `leggi_progetto` (`link_vivi`): solo codici di forma nota, al massimo 5 */
 function elencoLinkVivi(l: unknown) {
-  return (Array.isArray(l) ? l : []).slice(0, 5).flatMap((x) => {
+  return (Array.isArray(l) ? l : []).flatMap((x) => {
     const c = typeof x?.codice === "string" && RE_CODICE_VIVO.test(x.codice) ? x.codice : "";
     return c ? [compatta({ link: PREFISSO_LINK_VIVO + c, scena: typeof x.scena === "string" ? pulito(x.scena, 40) : null, creato_il_roma: romaGMA(x.creato_il) })] : [];
-  });
+  }).slice(0, 5);
 }
 
 /** O1: l'ingresso con token utente. Tutto iniettato (rete compresa), così si prova senza rete. */
