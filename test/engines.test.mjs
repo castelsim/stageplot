@@ -22681,7 +22681,7 @@ t("la finestra Esporta rilegge il nome del progetto quando si apre", () => {
      campo «Nome del progetto» dell'export restava vuoto e la riga sotto prometteva «stage-plot.pdf».
      Due verità nella stessa schermata. La sincronia si fa all'APERTURA, così vale per ogni strada
      che imposta un titolo — modello, cloud, copia, import — senza che ognuna debba ricordarsene. */
-  const core = appjs.slice(appjs.indexOf("function _pdfExportModalCore"), appjs.indexOf("function _pdfExportModalCore") + 3000);   /* 22/10: il commento delle due scelte allunga l'inizio */
+  const core = appjs.slice(appjs.indexOf("function _pdfExportModalCore"), appjs.indexOf("function _pdfExportModalCore") + 3200);   /* 22/10: il commento delle due scelte allunga l'inizio; 25/12: anche luogo e data */
   ok(/setEventInputs\(\)/.test(core), "l'apertura dell'export chiama setEventInputs()");
   ok(core.indexOf("setEventInputs()") < core.indexOf("pdfRenderPills"), "prima di disegnare il resto della finestra");
   /* e setEventInputs deve davvero riempire pdfTitolo e la riga del nome file */
@@ -27668,7 +27668,7 @@ t("da telefono si possono scrivere data, ora e aggancio", () => {
   ok(/syncSnapSelects\(\);/.test(appjs.slice(iRs, iRs + 900)),
      "e si riallinea ogni volta che il pannello palco si apre");
   /* E all'apertura mostrano quello che c'e' gia' salvato. */
-  ok(/\["evDate","evDateM"\]\.forEach/.test(appjs), "all'apertura mostrano il valore salvato");
+  ok(/\["evDate","evDateM","pdfData"\]\.forEach/.test(appjs), "all'apertura mostrano il valore salvato");
   /* Il campo dell'aggancio si vede solo col dito: col mouse c'e' gia' nell'header. */
   ok(/id="mSnap"/.test(html.slice(html.indexOf('<div id="mActions">'))), "e col mouse non si duplica: sta nel menu del telefono");
 });
@@ -27805,7 +27805,7 @@ t("il palco vuoto dice come si comincia", () => {
 t("dopo un'eliminazione si vede cosa è successo, e come tornare indietro", () => {
   const fn = appjs.slice(appjs.indexOf("function deleteSel()"), appjs.indexOf("function applyStageWidth"));
   ok(/window\.__toast\(/.test(fn), "l'eliminazione lo dice");
-  ok(/label:"Annulla"/.test(fn), "e offre la via d'uscita");
+  ok(/label:uiT\("barra\.annulla"\)/.test(fn), "e offre la via d'uscita");   /* 26/12: nella lingua dell'interfaccia */
   ok(/typeof undo==="function"\) undo\(\)/.test(fn), "che è l'annulla vero, non un rimedio a parte");
   /* Singolare e plurale: «1 elementi eliminati» è il genere di sciatteria che fa sembrare rotto
      tutto il resto. */
@@ -55782,6 +55782,54 @@ t("R1 · Condividi: con l'account e senza chiave del link compare l'errore e nes
   const senza = appConCondividi(false);
   eq(senza.shareUrl.value, "https://stageplot.it/app/#p=istantanea", "senza account come prima");
 });
+t("Coro, seguiti (26/12): la finestra delle voci non promette ciò che non fa — piano e podio arrivano se mancano, su un'orchestra solo voci, gradoni e microfoni", () => {
+  const nota = A.ORGANICI.coro.nota;
+  ok(!/si aggiungono dopo/.test(nota), "il piano arriva subito: " + nota);
+  ok(/orchestra/.test(nota) && /pianoforte/.test(nota) && /podio/.test(nota), nota);
+});
+t("Coro, seguiti (26/12): «Annulla» nel messaggio a comparsa si legge nella lingua dell'interfaccia", () => {
+  const en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8")), lingua = A.I18N.lang, dizio = A.I18N.dict.en, toast = A.__toast;
+  const visti = [];
+  try {
+    A.I18N.dict.en = en; A.__toast = (m, err, az) => visti.push(az && az.label);
+    A.I18N.lang = "it"; A.showToastAnnulla("x"); A.I18N.lang = "en"; A.showToastAnnulla("x");
+    eq(visti, ["Annulla", "Undo"]);
+  } finally { A.I18N.lang = lingua; A.I18N.dict.en = dizio; A.__toast = toast; }
+});
+/* R1 seguiti (26/12/2026) · senza link non si copia, non si manda, non si fa il QR */
+t("R1 seguiti · Condividi: finché il link non c'è Copia, Email, WhatsApp, Condividi… e Mostra QR sono spenti", () => {
+  const canali = ["shareCopy", "shareEmail", "shareWa", "shareNative", "shareShowQr"];
+  const finto = () => { const a = {}; return { value: "", textContent: "", hidden: false, disabled: false, style: {}, focus() {}, select() {},
+    addEventListener(t, f) { (a[t] = a[t] || []).push(f); }, click() { (a.click || []).forEach((f) => f({})); } }; };
+  const el = { shareModal: finto(), shareUrl: finto(), shareStatus: finto(), bShareHdr: finto() };
+  canali.forEach((id) => { el[id] = finto(); });
+  el.shareModal.hidden = true;
+  const B = loadApp(null, null, el);
+  let tok = null;
+  B.buildShareUrl = () => "https://stageplot.it/app/#p=istantanea";
+  B.flushCloudAutosave = (cb) => cb(true);
+  B.__cloud = { user: () => B.__conto, currentId: () => "p1", save: (cb) => cb("p1"), ensureShareTokenFor: (id, cb) => cb(tok) };
+  const stato = () => canali.map((id) => el[id].disabled);
+  B.__conto = null; el.bShareHdr.click(); eq(stato(), [false, false, false, false, false], "istantanea senza account: accesi");
+  B.__conto = { id: "u1" }; el.bShareHdr.click();
+  eq([el.shareStatus.textContent, el.shareUrl.value, stato()], ["Impossibile preparare il link. Riprova.", "", [true, true, true, true, true]], "errore: tutti spenti");
+  B.__conto = null; el.bShareHdr.click(); eq(stato(), [false, false, false, false, false], "di nuovo col link: riaccesi");
+});
+/* R1 seguiti (26/12/2026) · col lucchetto chiuso lo slider «Rotazione» non gira (LOCK 2, come «Ruota» del telefono) */
+t("R1 seguiti · lo slider di rotazione non gira un elemento bloccato", () => {
+  const finto = () => { const a = {}; return { value: "0", textContent: "", disabled: false, style: {},
+    addEventListener(t, f) { (a[t] = a[t] || []).push(f); }, fire(t) { (a[t] || []).forEach((f) => f({ target: this })); } }; };
+  const el = { pRot: finto(), pRotVal: finto() };
+  const B = loadApp(null, null, el);
+  const it = B.addItem("podio", { x: 300, y: 300 });
+  const prova = (bloccato) => {
+    it.locked = bloccato; it.rot = 0; B.renderProps(); const spento = el.pRot.disabled;
+    el.pRot.value = "90"; el.pRot.fire("input"); el.pRot.fire("change");
+    return [spento, it.rot, el.pRot.value];
+  };
+  eq(prova(true), [true, 0, 0], "bloccato: slider spento, niente rotazione, il cursore torna dov'era");
+  eq(prova(false), [false, 90, 90], "sbloccato come prima");
+});
 t("R1 · la richiesta del nome non parla di Consulenza a chi sta condividendo", () => {
   const f = appjs.slice(appjs.indexOf("function askProjectName(then){"), appjs.indexOf("function saveProject(onSaved"));
   ok(/Serve per ritrovarlo e per riconoscerlo quando lo mandi\. Es\. /.test(f) && !/Consulenza Tecnica/.test(f));
@@ -56416,6 +56464,37 @@ t("Tavola L2 · nel tema scuro i colori dell'interfaccia passano dai token", () 
   eq(fuori, [], "colore scritto a mano nel tema scuro: usare un token (--surface, --border, --dk-*…)");
 });
 
+/* ===== LUOGO E DATA NELL'ESPORTA (R5, 25/12/2026): in «Nome e versione», due campi facoltativi solo se vuoti all'apertura; scrivono negli stessi dati del menu ===== */
+function _appEsporta() {
+  const el = () => { const h = {}; return { value: "", hidden: false, style: {}, addEventListener: (t, f) => { (h[t] = h[t] || []).push(f); }, fire: (t) => (h[t] || []).forEach((f) => f.call(el2)) }; };
+  let el2; const mk = () => { const e = el(); const f = e.fire; e.fire = (t) => { el2 = e; f(t); }; return e; };
+  const ids = { pdfEvento: mk(), pdfLuogoCol: mk(), pdfDataCol: mk(), pdfLuogo: mk(), pdfData: mk(), evDate: mk(), evLuogo: mk() };
+  return { B: loadApp(undefined, undefined, ids), ids };
+}
+t("Esporta, luogo e data: compaiono solo se vuoti all'apertura", () => {
+  const { B, ids } = _appEsporta();
+  B.state.luogo = ""; B.state.evDate = ""; B.esportaEventoApri();
+  eq([ids.pdfEvento.hidden, ids.pdfLuogoCol.hidden, ids.pdfDataCol.hidden], [false, false, false], "vuoti: tutti e due");
+  B.state.luogo = "Teatro di prova"; B.state.evDate = ""; B.esportaEventoApri();
+  eq([ids.pdfEvento.hidden, ids.pdfLuogoCol.hidden, ids.pdfDataCol.hidden], [false, true, false], "luogo pieno: resta la data");
+  B.state.evDate = "2026-12-24"; B.esportaEventoApri();
+  ok(ids.pdfEvento.hidden, "tutti e due pieni: la riga non compare");
+});
+t("Esporta, luogo e data: ciò che si scrive va negli stessi dati del menu e nel cartiglio; vuoto = come oggi; un solo passo di Annulla", () => {
+  const { B, ids } = _appEsporta();
+  B.state.luogo = ""; B.state.evDate = ""; B.resetHistory(); B.esportaEventoApri();
+  const prima = B.docToJSON();
+  ids.pdfLuogo.value = ""; ids.pdfData.value = "";
+  eq(B.docToJSON(), prima, "aprire e non scrivere non cambia il documento");
+  for (const v of ["T", "Te", "Teatro di prova"]) { ids.pdfLuogo.value = v; ids.pdfLuogo.fire("input"); }
+  ids.pdfData.value = "2026-12-24"; ids.pdfData.fire("change");
+  eq([B.state.luogo, B.state.evDate], ["Teatro di prova", "2026-12-24"], "nei dati del progetto");
+  eq([ids.evLuogo.value, ids.evDate.value], ["Teatro di prova", "2026-12-24"], "nel menu");
+  ok(B.pdfCartSub().join(" ").includes("Teatro di prova") && B.pdfCartSub().join(" ").includes("24/12/2026"), "nel cartiglio: " + B.pdfCartSub().join(" · "));
+  B.recordHistory(); B.undo();
+  eq([B.state.luogo, B.state.evDate], ["", ""], "un Annulla toglie quello che si è scritto");
+});
+
 /* TAVOLA L3a (25/12/2026): anche nel tema chiaro i neutri di fondo e testo passano dai token, così la veste li cambia in un posto.
    Restano scritti a mano i colori con un significato (ambra, rosso, blu, viola, reparti, stati), i veli bianchi sulle barre scure,
    le anteprime di carta (.pdf-list / .pdf-rider: devono restare come il PDF) e il telaio del rack. */
@@ -56618,6 +56697,24 @@ t("primi elementi: chitarra e basso dal tasto rapido hanno gli stessi campi dell
     ok(tasto.sedia === true && tasto.leggio === true && tasto.ampli === true && tasto.pedaliera === true, k + ": sedia, leggio, ampli e pedaliera");
   }
   ok(/var pov=povPostazione\(k\);/.test(appjs), "il catalogo costruisce la voce con la stessa funzione");
+});
+
+t("intestazione 881-1100 con versione Approvata: «firmato da» stretto, e la barra si misura dopo che compare", () => {
+  const i = appjs.indexOf('var by=document.getElementById("projApprovedBy");\n  if(by){ by.hidden');
+  ok(i > 0 && appjs.indexOf("titoloVisAggiorna();   /* dopo «firmato da»") > i, "prima il campo, poi la misura della barra");
+  ok(/min-width:881px\) and \(max-width:1100px\)\{[\s\S]{0,900}input\.hdr-approver\{width:80px/.test(stylesCss), "80 px tra 881 e 1100");
+});
+
+t("documento in inglese: le sigle dei fiati sono quelle inglesi, in italiano restano le italiane; una sigla scritta a mano non si tocca", () => {
+  reset();
+  const sig = (type, label, abbr) => A.abbrOf({ type, label, abbr });
+  const casi = [["musCorno", "Corno 1"], ["musFagotto", "Fagotto 2"], ["musTromba", "Tromba 1"], ["ottavino", "Ottavino"]];
+  delete A.state.docLang;
+  eq(casi.map((c) => sig(...c)), ["Cor 1", "Fg 2", "Tr 1", "Ott"]);
+  A.state.docLang = "en";
+  eq(casi.map((c) => sig(...c)), ["Hn 1", "Bsn 2", "Tpt 1", "Picc"]);
+  eq(sig("musCorno", "Corno 1", "Cr"), "Cr");
+  delete A.state.docLang;
 });
 
 /* ===== ZONA MICROFONICA SOPRA LA PEDANA (R6, 25/12/2026): la pedana disegnata dopo la coprirebbe; contorno e nome si ripetono sopra, senza cambiare l'ordine degli elementi ===== */
@@ -56956,6 +57053,27 @@ t("PDP 3b · Esporta: nome del file passato dal filtro, voci lasciate fuori e sc
   const f = appjs.slice(appjs.indexOf("function exportFoglioTeatro("), appjs.indexOf("function exportFoglioTeatro(") + 2600);
   ok(/fogliNomeFile\("teatro", M\.titolo, new Date\(\), true\)/.test(f), "il nome viene dal titolo già giudicato");
   ok(/M\.fuori\.concat\(M\.rileggere\)/.test(f) && /foglio\.scaricatoSenza/.test(f) && /foglio\.soloPalco/.test(f), "si dice cosa manca");
+});
+
+t("piedi, finestre «Crea palco» e «Adatta»: confermare le misure proposte non sposta i 12 m (39' 4\" tondi sarebbero 11,99)", () => {
+  reset();
+  const campo = () => { const h = {}; return { value: "", setAttribute: (k, v) => { h[k] = String(v); }, getAttribute: (k) => (k in h ? h[k] : null) }; };
+  const el = campo();
+  A.state.docUnits = "ft";
+  A.misuraPalcoScrivi(el, 1200);
+  eq([el.value, A.misuraPalcoLeggi(el)], ["39' 4\"", 12], "proposta non toccata: la misura di partenza");
+  el.value = "40'"; eq(Math.round(A.misuraPalcoLeggi(el) * 1000), 12192, "scritta a mano: piedi");
+  delete A.state.docUnits;
+  A.misuraPalcoScrivi(el, 1250); eq([el.value, A.misuraPalcoLeggi(el)], ["12,5", 12.5]);
+  el.value = "10"; eq(A.misuraPalcoLeggi(el), 10);
+  ok(/function showAdattaPalco\(\)\{[\s\S]{0,500}misuraPalcoScrivi\(document\.getElementById\("apW"\), st\.w\)/.test(appjs), "«Adatta» propone nell'unità del documento (in piedi «12» era letto 12 piedi)");
+  ok(/function docEsteroSincronizza\(\)\{[\s\S]{0,2500}renderStagePanel\(\)/.test(appjs), "il riquadro «Palco» si ridisegna quando cambia l'unità");
+});
+
+t("zona sotto una pedana: la copia del contorno segue la zona mentre la si trascina, la si ruota o se ne sposta un vertice", () => {
+  ok(/function syncItemLbl\(it\)\{\s*miczoneSopraSync\(it\);/.test(appjs), "trascina e ruota");
+  ok(/function redrawItemNode\(it\)\{[\s\S]{0,200}miczoneSopraSync\(it\);/.test(appjs), "vertici e microfono");
+  ok(/function miczoneSopraSync\(it\)\{[\s\S]{0,200}it\.type!=="miczone" && !isRiser\(it\)[\s\S]{0,200}layerShown\("miczone"\)/.test(appjs), "solo per zone e pedane, solo col livello acceso");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
