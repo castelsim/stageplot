@@ -9503,7 +9503,7 @@ t("stampando al 100% il cartiglio non finisce dove la stampante non arriva", () 
   eq([L.drawX, L.drawY, L.drawW], [20, 17, L.pw - 40], "in alto e ai lati il disegno è dov'era");
   ok(L.M >= 15 && L.fondo >= 12 && (L.ph - L.fondo - 27) - (L.drawY + L.drawH) >= 8, "fra disegno e cartiglio restano 8 mm per «PUBBLICO» e la barra");
   ok(/ph-16\.2, \{url:"https:\/\/stageplot\.it\/\?utm_source=pdf/.test(appjs) && /doc\.text\(credito, pw-15\.5, ph-16\.2,/.test(appjs), "il credito sta a 16 mm dal bordo");
-  ok(/doc\.text\(i\+" di "\+nTot, pw\/2, ph-16\.2,/.test(appjs), "e anche «N di M · vN · data» (nTot = totale forzato della cartellina A3, altrimenti le pagine del documento)");
+  ok(/doc\.text\(_n, _x0\+_wPre, ph-16\.2\)/.test(appjs) && /nTot=PDF_TOT_FORZATO>=n/.test(appjs), "e anche «GG/MM/AAAA HH:MM · N di M · vN» (nTot = totale forzato della cartellina A3, altrimenti le pagine del documento)");
   ok(!/ph-4\.5/.test(appjs.slice(appjs.indexOf("function pdfCredit"), appjs.indexOf("function pdfCredit") + 1500)), "niente più piè a 4,5 mm");
 });
 
@@ -22574,7 +22574,7 @@ t("Nome del file: «Titolo - vN del GG-MM-AAAA - A3 orizz 1-50.pdf», uguale al 
 t("Nome del file e piè di pagina: l'export e ogni pagina usano la versione", () => {
   const exp = appjs.slice(appjs.indexOf("function exportPdf("), appjs.indexOf("function exportPdf(") + 3500);
   ok(/pdfSave\(doc, r\.nome\);/.test(exp), "exportPdf salva col nome nuovo");
-  ok(/function pdfCostruisciDoc[\s\S]{0,300}nome:nomeFilePdf\(paperKey, N, orient\)/.test(appjs), "e il nome nuovo nasce in pdfCostruisciDoc (stesso per il modo rendering)");
+  ok(/function pdfCostruisciDoc[\s\S]{0,300}nome:docNomeFile\(nomeFilePdf\(paperKey, N, orient\)\)/.test(appjs), "e il nome nuovo nasce in pdfCostruisciDoc (stesso per il modo rendering)");
   const sei = appjs.slice(appjs.indexOf("function setEventInputs"), appjs.indexOf("function setEventInputs") + 1200);
   ok(/pdfNomeFileTesto\(\)/.test(sei), "e la promessa «Il file uscirà come…» dice lo stesso nome");
   eq(A.pdfNomeFileTesto(), "stage-plot.pdf", "nel sandbox (senza finestra) ricade sul nome di prima");
@@ -22587,8 +22587,8 @@ t("Nome del file e piè di pagina: l'export e ogni pagina usano la versione", ()
   const doc = jsPdfFinto()({ format: "a4", orientation: "portrait" }); doc.addPage();
   A.pdfCredit(doc);
   [0, 1].forEach((i) => {
-    const t = doc.pagine[i].testi, pn = t.find((x) => /^\d+ di 2$/.test(x.t)), ve = t.find((x) => x.t === A.versioneEtichetta());
-    ok(pn && ve, "pagina " + (i + 1) + ": «n di 2» e la versione — " + JSON.stringify(t.map((x) => x.t)));
+    const t = doc.pagine[i].testi, pn = t.find((x) => /^\d+ di 2$/.test(x.t)), ve = t.find((x) => x.t === "v3"), ora = t.find((x) => /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2} · $/.test(x.t));
+    ok(pn && ve && ora && ora.x < pn.x && ora.y === pn.y, "pagina " + (i + 1) + ": «n di 2» e la versione — " + JSON.stringify(t.map((x) => x.t)));
     eq(ve.y, pn.y, "sulla stessa riga"); ok(ve.x > pn.x && ve.x < pn.x + 40, "accanto al numero di pagina, a destra");
   });
   delete A.state.versione;
@@ -24802,12 +24802,12 @@ t("Esporta V1: l'anteprima mostra anche il piè del foglio («1 di N · vN · da
   reset(); A.state.versione = 3; A.state.statoDoc = "definitivo";
   const svg = A.pdfPreviewSvg("a4", 100, "landscape", "", { nPag: 3 });
   ok(/>1 di 3</.test(svg), "«1 di 3» nel piè dell'anteprima");
-  ok(/>v3 · \d{2}\/\d{2}\/\d{4}[^<]*Definitivo</.test(svg), "versione, data e stato nel piè: " + (svg.match(/>v3[^<]*</) || [""])[0]);
+  ok(/>v3 · Definitivo</.test(svg) && />\d{2}\/\d{2}\/\d{4} \d{2}:\d{2} ·</.test(svg), "data e ora, versione e stato nel piè: " + (svg.match(/>v3[^<]*</) || [""])[0]);
   delete A.state.versione; delete A.state.statoDoc;
   const nuda = A.pdfPreviewSvg("a4", 100, "landscape", "", { nPag: 1 });
-  ok(/>1 di 1</.test(nuda) && !/>v\d/.test(nuda), "senza versione: solo «1 di 1»");
-  const doc = appjs.slice(appjs.indexOf("function pdfCredit"), appjs.indexOf("function pdfCredit") + 1800);
-  ok(/pieDocumentoEtichetta\(\)/.test(doc), "il PDF continua a usare pieDocumentoEtichetta (non toccato)");
+  ok(/>1 di 1</.test(nuda) && !/>v\d/.test(nuda) && />\d{2}\/\d{2}\/\d{4} \d{2}:\d{2} ·</.test(nuda), "senza versione: data e ora e «1 di 1»");
+  const doc = appjs.slice(appjs.indexOf("function pdfCredit"), appjs.indexOf("function pdfCredit") + 3000);
+  ok(/pieVersioneStato\(\)/.test(doc) && /pdfPieOra\(\)/.test(doc), "il PDF usa pdfPieOra (giorno e ora) e pieVersioneStato (vN · stato)");
   reset();
 });
 t("Esporta V1: scrivere il nome del progetto ridisegna l'anteprima (il cartiglio lo mostra), solo se l'Esporta è aperta", () => {
@@ -28833,6 +28833,23 @@ function docFinto(pagine, larghezzaMm) {
       if (r) out.push(r); return out; } };
 }
 
+t("PDF (M-108, 25/12/2026): il piè dello stage plot porta «GG/MM/AAAA HH:MM» accanto a «N di T» (ora di Roma, come i fogli della Scheda), con e senza versione; versione e stato restano", () => {
+  vm.runInContext("PDF_ORA_FORZATA=new Date('2026-12-24T16:05:00Z')", A);
+  try {
+    const d = docFinto(2); A.pdfCredit(d);
+    [1, 2].forEach((i) => { const pre = d.testi.find((x) => x.t === "24/12/2026 17:05 · "), pg = d.testi.filter((x) => x.t === i + " di 2")[0]; ok(pre && pg, "pagina " + i + ": ora e «" + i + " di 2»: " + JSON.stringify(d.testi.map((x) => x.t))); });
+    const d1 = docFinto(1); A.pdfCredit(d1);
+    const pre = d1.testi.find((x) => x.t === "24/12/2026 17:05 · "), n = d1.testi.find((x) => x.t === "1 di 1");
+    ok(pre && n && pre.y === n.y && pre.x < n.x, "senza versione: data e ora subito prima di «1 di 1», stessa riga");
+    ok(!d1.testi.some((x) => /^v\d/.test(x.t)), "e nessuna versione");
+    A.state.versione = 4; A.state.statoDoc = "definitivo";
+    const d2 = docFinto(1); A.pdfCredit(d2);
+    ok(d2.testi.some((x) => x.t === "v4 · Definitivo"), "la versione e lo stato restano nel piè: " + JSON.stringify(d2.testi.map((x) => x.t)));
+    ok(!d2.testi.some((x) => /^v4 · \d{2}\/\d{2}/.test(x.t)), "la data non è più ripetuta dentro la versione");
+    /* stessa ora sul fronte e sul retro della cartellina: il retro della Scheda scrive «24/12/2026 17:05 · 2 di 2» */
+    eq(A.pdfPieOra(), "24/12/2026 17:05", "formato identico a schOraRoma («GG/MM/AAAA HH:MM», Roma)");
+  } finally { vm.runInContext("PDF_ORA_FORZATA=null", A); delete A.state.versione; delete A.state.statoDoc; }
+});
 t("PDF: «N di T» su ogni foglio, anche quando il foglio è uno solo", () => {
   /* revisione 28/09: su 30 pagine controllate nessuna era numerata. Regola di Simone (06/10): ogni PDF
      porta «1 di N» in fondo a ogni pagina — anche un foglio solo dice «1 di 1» */
@@ -37137,7 +37154,7 @@ t("Stato del documento: nome del file (PDF con e senza versione, PNG, zip); senz
   eq(A.pdfNomeFileTesto(), "stage-plot-bibione-definitivo.pdf", "la promessa «Il file uscirà come…»");
   A.state.versione = 3; eq(A.pacchettoNomeFile("channel list", { data: "20261112", versione: 3, stato: A.statoDocEtichetta(), nome: "Bibione" }), "20261112 v3 Definitivo channel list Bibione", "zip");
   eq(A.pacchettoNomeFile("channel list", { data: "20261112", versione: 3, nome: "Bibione" }), "20261112 v3 channel list Bibione", "zip senza stato: come prima");
-  ok(/pdfSave\(doc, r\.nome\)/.test(appjs) && /nome:nomeFilePdf\(paperKey, N, orient\)/.test(appjs) && /function pdfSave\(doc, name\)\{ name=nomeConStato\(name\)/.test(appjs), "ogni PDF passa da pdfSave col suffisso");
+  ok(/pdfSave\(doc, r\.nome\)/.test(appjs) && /nome:docNomeFile\(nomeFilePdf\(paperKey, N, orient\)\)/.test(appjs) && /function pdfSave\(doc, name\)\{ name=nomeConStato\(name\)/.test(appjs), "ogni PDF passa da pdfSave col suffisso");
   ok(/var _pngNome=nomeConStato\(fileName\(\)\+"\.png"\)/.test(appjs), "il PNG");
   ok(/stato: statoDocEtichetta\(\)/.test(appjs), "e le opzioni del pacchetto");
   reset();
@@ -40124,7 +40141,7 @@ t("P1 trattino: «Titolo — v1» e «Titolo — v2 — 16/11/2026» → version
 
 /* P1 VOLO lotto 3 (16/11/2026): margini di stampa — la Ricoh dello studio taglia sotto i 15 mm (M-069). */
 t("P1 margini: piè a ≥15 mm, cartiglio e liste A4 si fermano sopra il piè", () => {
-  const cr = appjs.slice(appjs.indexOf("function pdfCredit"), appjs.indexOf("function pdfCredit") + 1900);
+  const cr = appjs.slice(appjs.indexOf("function pdfCredit"), appjs.indexOf("function pdfCredit") + 3000);
   const ys = [...cr.matchAll(/ph-(\d+(?:\.\d+)?)/g)].map((m) => parseFloat(m[1]));
   ok(ys.length >= 4 && ys.every((v) => v >= 15.9), "tutti i testi del piè a ≥ 16 mm dal fondo (baseline): " + ys.join(","));
   ok(/pw-15\.5/.test(cr), "il credito a destra sta a ≥ 15 mm dal bordo");
@@ -45503,10 +45520,10 @@ taPdf("Versioni L4 · foglio B: PDF A4 verticale, intestazione «CAMBI DI PALCO 
     const tt = pp[0].testi.map((x) => x.t).join("\n");
     ok(/CAMBI DI PALCO · Concerto di prova · v3 · Teatro Esempio/.test(tt) && /10\/12\/2026/.test(tt), "intestazione: " + tt.split("\n").slice(0, 3));
     ok(/ESCE/.test(tt) && /ENTRA/.test(tt) && /SI SPOSTA/.test(tt), "tre colonne"); ok(/nessuna differenza/i.test(tt), "il cambio vuoto lo dice");
-    ok(/1 di 1/.test(tt) && /v3 · \d\d\/\d\d\/\d{4}/.test(tt), "«1 di N» e «vN · data» nel piè");
+    ok(/1 di 1/.test(tt) && /v3/.test(tt) && /\d\d\/\d\d\/\d{4} \d\d:\d\d · /.test(tt), "«1 di N», «vN» e giorno e ora nel piè");
     ok(!/Mario|Gigi/.test(tt), "nessuna etichetta libera");
     ["1", "2", "3"].forEach((n) => ok(pp[0].testi.some((x) => x.t === n), "numero grande del cambio " + n));
-    const tutti = []; pp.forEach((pg) => { pg.testi.forEach((x) => { if (!/ di |Creato con/.test(x.t) && !/^v\d+ · /.test(x.t)) tutti.push([x.x, x.y]); }); pg.poli.forEach((q) => q.pts.forEach((pt) => tutti.push(pt))); pg.linee.forEach((l) => { tutti.push([l.x1, l.y1], [l.x2, l.y2]); }); pg.rett.forEach((r) => { tutti.push([r.x, r.y], [r.x + r.w, r.y + r.h]); }); });
+    const tutti = []; pp.forEach((pg) => { pg.testi.forEach((x) => { if (!/ di |Creato con/.test(x.t) && !/^v\d+( · |$)/.test(x.t) && !/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2} · $/.test(x.t)) tutti.push([x.x, x.y]); }); pg.poli.forEach((q) => q.pts.forEach((pt) => tutti.push(pt))); pg.linee.forEach((l) => { tutti.push([l.x1, l.y1], [l.x2, l.y2]); }); pg.rett.forEach((r) => { tutti.push([r.x, r.y], [r.x + r.w, r.y + r.h]); }); });
     ok(tutti.length > 40, "ha disegnato: " + tutti.length); const fuori = tutti.filter(([x, y]) => x < 14.99 || x > 195.01 || y < 14.99 || y > 272);
     eq(fuori, [], "tutto dentro 15 mm dai lati e sopra il piè (y ≤ 272)");
     ok(pp[0].poli.some((q) => q.st === "F" || q.st === "FD"), "gli entrati sono pieni"); ok(pp[0].poli.some((q) => q.tri), "lo spostato ha la freccia");
@@ -45528,7 +45545,7 @@ taPdf("Versioni L4 · formato A: A4 orizzontale, un cambio per pagina, PRIMA e D
     const doc = await A.buildPdfFoglioCambi(new Date(2026, 10, 24), "a"), pp = doc.pagine; eq(pp.length, 3, "un cambio per pagina"); eq(pp[0].wh, [297, 210], "A4 orizzontale");
     const t1 = pp[0].testi.map((x) => x.t).join("\n"); ok(/CAMBIO 1 di 3/.test(t1) && /PRIMA/.test(t1) && /DOPO/.test(t1) && /1 di 3/.test(t1), t1);
     ok(/nessuna differenza/i.test(pp[1].testi.map((x) => x.t).join("\n")), "cambio vuoto");
-    const tutti = []; pp.forEach((pg) => { pg.testi.forEach((x) => { if (!/ di |Creato con/.test(x.t) && !/^v\d+ · /.test(x.t)) tutti.push([x.x, x.y]); }); pg.poli.forEach((q) => q.pts.forEach((pt) => tutti.push(pt))); });
+    const tutti = []; pp.forEach((pg) => { pg.testi.forEach((x) => { if (!/ di |Creato con/.test(x.t) && !/^v\d+( · |$)/.test(x.t) && !/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2} · $/.test(x.t)) tutti.push([x.x, x.y]); }); pg.poli.forEach((q) => q.pts.forEach((pt) => tutti.push(pt))); });
     eq(tutti.filter(([x, y]) => x < 14.99 || x > 282.01 || y < 14.99 || y > 185), [], "margini ≥15 mm anche in orizzontale");
     eq(pp.map((pg) => pg.poli.filter((q) => q.pts.length === 4).length > 0), [true, true, true]);
   } finally { A.jspdf = prima.jspdf; A.loadJsPDF = prima.l; reset(); }
@@ -45556,7 +45573,7 @@ taPdf("Versioni L4 · formato A con molte voci: niente testo tagliato in silenzi
     const d2 = new (jsPdfCambi())({ format: "a4", orientation: "portrait" }); A.cambiFoglioA(d2, { righe: [D.righe[0]] }); const q = d2.pagine[1];
     const yE = q.testi.find((x) => x.t === "ENTRA").y, yS = q.testi.find((x) => x.t === "SI SPOSTA").y, rE = q.testi.filter((x) => x.x > 40 && x.y >= yE - 0.01 && x.y < yS - 0.01).map((x) => x.t);
     ok(rE.length >= 1 && rE.length <= 3 && /, \+\d+ altri$/.test(rE[rE.length - 1]), "ENTRA troppo lungo: «+N altri» in ≤3 righe: " + rE.join(" | ").slice(-160));
-    const tutti = []; pg.testi.forEach((x) => { if (!/ di |Creato con/.test(x.t) && !/^v\d+ · /.test(x.t)) tutti.push([x.x, x.y]); }); pg.poli.forEach((q) => q.pts.forEach((p) => tutti.push(p)));
+    const tutti = []; pg.testi.forEach((x) => { if (!/ di |Creato con/.test(x.t) && !/^v\d+( · |$)/.test(x.t) && !/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2} · $/.test(x.t)) tutti.push([x.x, x.y]); }); pg.poli.forEach((q) => q.pts.forEach((p) => tutti.push(p)));
     eq(tutti.filter(([x, y]) => x < 14.99 || x > 282.01 || y < 14.99 || y > 185), [], "dentro i margini anche con tante voci");
   } finally { A.jspdf = prima.jspdf; A.loadJsPDF = prima.l; reset(); }
 });
@@ -48477,7 +48494,7 @@ async function luIstantanea() {
   A.__pdfPages = { cavidmx: true, eleclines: true, loadlist: true, elecmap: true, "view-elec": true, "view-cavi": true }; A.__pdfScaletta = undefined; A.__pdfQr = null;
   A.jspdf = { jsPDF: jsPdfCambi() }; A.loadJsPDF = () => Promise.resolve(); A.drawStageVector = () => Promise.resolve();
   try { const d = await A.buildPdfDoc("a4", 100, "landscape", "");
-    const tp = JSON.stringify(d.pagine.map((p) => p.testi.map((x) => x.t))); if (process.env.LUCI_DUMP) writeFileSync(process.env.LUCI_DUMP + "/pdf_" + (luIstantanea.n || 0) + ".json", tp);
+    const tp = JSON.stringify(d.pagine.map((p) => p.testi.map((x) => x.t).filter((x) => !/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2} · $/.test(x))));   /* il giorno e l'ora del piè (25/12/2026) cambiano a ogni prova: fuori dal confronto */ if (process.env.LUCI_DUMP) writeFileSync(process.env.LUCI_DUMP + "/pdf_" + (luIstantanea.n || 0) + ".json", tp);
     R.pdf = createHash("sha256").update(tp).digest("hex"); R.pdfPagine = d.pagine.length; }
   catch (e) { R.pdf = "ERR " + e.message; }
   finally { A.__pdfPages = pr.pg; A.__pdfScaletta = pr.sc; A.__pdfQr = pr.qr; A.jspdf = pr.jspdf; A.loadJsPDF = pr.l; A.drawStageVector = pr.d; }
@@ -53730,9 +53747,10 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     vm.runInContext("PDF_TOT_FORZATO=2", A); A.pdfCredit(finto); vm.runInContext("PDF_TOT_FORZATO=0", A);
     ok(righe.includes("1 di 2") && !righe.includes("1 di 1"), "con totale forzato 2: «1 di 2» sul fronte: " + righe.join("|"));
     const i = appjs.indexOf("function schedaPdfCostruisci"), f = appjs.slice(i, i + 1800);
-    ok(/Promise\.resolve\(\)\.then\(function\(\)\{ PDF_TOT_FORZATO=2; return pdfCostruisciDoc\([\s\S]*PDF_TOT_FORZATO=0; return r;[\s\S]*PDF_TOT_FORZATO=0; throw e;/.test(f), "forzatura accesa DENTRO la catena (non prima: un lancio sincrono la lascerebbe a 2) e spenta sia a buon fine sia in errore");
-    ok(!/PDF_TOT_FORZATO=2;\s*return Promise|PDF_TOT_FORZATO=2;[^\n]*\n\s*return pdfCostruisciDoc/.test(f), "mai accesa fuori dalla catena");
-    ok(/ctx\.fronteNumerato=true/.test(f), "il piede del fronte non si raddoppia");
+    const ff = appjs.slice(appjs.indexOf("function schedaPdfCostruisci"), appjs.indexOf("function schedaPdfRender"));
+    ok(/return Promise\.resolve\(\)\.then\(function\(\)\{ window\.__pdfPages=\{\};[^\n]*PDF_TOT_FORZATO=nFronte\+nRetro;[^\n]*return pdfCostruisciDoc\(/.test(ff) && /\.then\(function\(r\)\{ ripristina\(\); return r; \}, function\(e\)\{ ripristina\(\); throw e; \}\)/.test(ff) && /function ripristina\(\)\{[^\n]*PDF_TOT_FORZATO=0;/.test(ff), "forzature accese DENTRO la catena (non prima: un lancio sincrono le lascerebbe accese) e spente sia a buon fine sia in errore");
+    ok(/window\.__pdfPages=\{\}; window\.__pdfScaletta=false; window\.__pdfSoloPalco=true;/.test(ff) && /window\.__pdfSoloPalco!==true/.test(appjs), "il fronte è la sola pagina Palco: niente pillole, scaletta né channel list della consulenza");
+    ok(/ctx\.fronteNumerato=true/.test(ff), "il piede del fronte non si raddoppia");
     const J = SC.jspdf.jsPDF, front = new J({ orientation: "landscape", unit: "mm", format: "a3", compress: true }); front.text("FRONTE", 20, 20);
     const [p1, p2] = paginePdf(genera("cartellina_a3", SCHEDA(12), { doc: front, fronteNumerato: true }).doc);
     ok(!p1.includes("1 di 2") && p2.includes("2 di 2"), "con fronte già numerato il retro scrive solo «2 di 2»");
@@ -53762,9 +53780,68 @@ t("Spazio 23-12 · la deduplicazione non unisce un punto d'uscita, punti di acco
     for (const tipo of ["scaletta_fonico", "convocazioni_orari", "logistica"]) genera(tipo, lunga, { J });
     const fr = new J({ orientation: "landscape", unit: "mm", format: "a3", compress: true }); genera("cartellina_a3", lunga, { doc: fr, J });
     ok(rec.length > 200, "testi registrati: " + rec.length);
-    const fuori = rec.filter((e) => !/^1 di 2$/.test(e.r) && (e.x0 < 15 - 0.01 || e.x1 > e.W - 15 + 0.01 || e.y > e.H - 15 || e.y < 15));   /* «1 di 2» del fronte sta apposta nel margine, piccolo */
+    const fuori = rec.filter((e) => e.x0 < 15 - 0.01 || e.x1 > e.W - 15 + 0.01 || e.y > e.H - 15 || e.y < 15);   /* dal 25/12/2026 anche il «1 di N» del fronte (percorso senza fronte numerato) sta a 16,2 mm */
     ok(fuori.length === 0, "testi nei margini: " + JSON.stringify(fuori.slice(0, 3)));
   });
+  /* 25/12/2026 (STAMPA L1): il retro dell'A3 non esce mai dal foglio. Corpo che si riduce fino a 7 pt, poi pagine A3 in più con «i di N» giusto. */
+  function cartellinaRec(scheda) {
+    const J0 = SC.jspdf.jsPDF, rec = [];
+    function J(o) { const d = new J0(o), tx = d.text.bind(d); d.text = (s, x, y, op) => { const pag = d.internal.getCurrentPageInfo().pageNumber, ps = d.internal.pageSize;
+      (Array.isArray(s) ? s : [s]).forEach((r) => { const w = d.getTextWidth(String(r)), al = op && op.align, x0 = al === "center" ? x - w / 2 : al === "right" ? x - w : x; rec.push({ pag, x0, x1: x0 + w, y, W: ps.getWidth(), H: ps.getHeight(), r: String(r), pt: d.getFontSize() }); });
+      return tx(s, x, y, op); }; return d; }
+    const fr = new J({ orientation: "landscape", unit: "mm", format: "a3", compress: true }); fr.text("FRONTE STAGE PLOT", 20, 20);
+    const r = genera("cartellina_a3", scheda, { doc: fr, J });
+    return { r, rec, pagine: r.doc.getNumberOfPages(), fuori: rec.filter((e) => e.x0 < 15 - 0.01 || e.x1 > e.W - 15 + 0.01 || e.y > e.H - 15 || e.y < 5) };
+  }
+  t("S4 · cartellina A3 con 70 brani: nessun testo fuori dal foglio, corpo ≥ 7 pt, pagina A3 in più con «i di N» su ogni pagina e avviso", () => {
+    const { r, rec, pagine, fuori } = cartellinaRec(SCHEDA(70));
+    ok(pagine >= 3, "70 brani non stanno in una facciata: pagine " + pagine);
+    eq(fuori, [], "niente fuori dai margini");
+    const brani = rec.filter((e) => /^Brano numero \d+$/.test(e.r));
+    eq(new Set(brani.map((e) => e.r)).size, 70, "tutti i 70 brani sono stati scritti, nessuno perso");
+    ok(brani.every((e) => e.pt >= 7 - 1e-6), "corpo minimo 7 pt: " + Math.min(...brani.map((e) => e.pt)));
+    ok(brani.some((e) => e.pag === 3), "i brani che non stavano sono sulla terza pagina");
+    for (let i = 2; i <= pagine; i++) ok(rec.some((e) => e.pag === i && e.r === "24/12/2026 17:05 · " + i + " di " + pagine), "pagina " + i + ": «" + i + " di " + pagine + "»");
+    ok(r.avvisi.some((a) => /pagine A3/.test(a)), "avviso: " + JSON.stringify(r.avvisi));
+    for (let i = 2; i <= pagine; i++) { const e = rec.find((q) => q.pag === i && q.r === "24/12/2026 17:05 · " + i + " di " + pagine); ok(Math.abs((e.x0 + e.x1) / 2 - 105) < 0.5, "piè del retro centrato a 105 mm (metà sinistra), non sulla piega: " + ((e.x0 + e.x1) / 2)); }
+    ok(rec.some((e) => e.pag === 3 && /Scaletta per il fonico \(segue\)/.test(e.r)) && rec.some((e) => e.pag === 3 && e.r === "Chi canta"), "intestazione e titoli di colonna ripetuti");
+    /* la riga di intestazione ripetuta ha il fondo grigio su OGNI colonna (jsPDF riusa il colore del testo come riempimento: senza setFillColor per colonna la 2ª e la 3ª uscivano nere) */
+    const pdfBuf = Buffer.from(r.doc.output("arraybuffer")), pdfRaw = pdfBuf.toString("latin1"); let senzaGrigio = 0, rettangoli = 0;
+    for (const m of pdfRaw.matchAll(/stream\r?\n/g)) { const da = m.index + m[0].length, b = pdfRaw.indexOf("endstream", da); let st; try { st = inflateSync(pdfBuf.subarray(da, b)).toString("latin1"); } catch (_e) { continue; } if (!/segue/.test(st)) continue;
+      const pezzi = st.split(/\bre\s+B\b/); pezzi.pop(); for (const pz of pezzi) { rettangoli++; if (!/ rg\s/.test(pz.slice(pz.lastIndexOf("ET")))) senzaGrigio++; } }
+    ok(rettangoli >= 3, "le tre celle dell'intestazione ripetuta ci sono: " + rettangoli); eq(senzaGrigio, 0, "ogni cella ripete il fondo grigio (senza, la 2ª e la 3ª uscivano nere)");
+  });
+  t("S4 · cartellina A3 con 45 brani: sta ancora sul retro in una facciata (due pagine in tutto), corpo ≥ 7 pt; con 45 convocazioni la colonna sinistra non esce dal foglio", () => {
+    const c45 = cartellinaRec(SCHEDA(45));
+    eq(c45.fuori, [], "45 brani: niente fuori dai margini");
+    ok(c45.rec.filter((e) => /^Brano numero \d+$/.test(e.r)).every((e) => e.pt >= 7 - 1e-6), "45 brani: corpo ≥ 7 pt");
+    const conv = "| Ora | Cosa | Chi | Dove |\n|---|---|---|---|\n" + Array.from({ length: 45 }, (_, i) => `| ${String(8 + Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")} | Convocazione numero ${i + 1}, a leggio | Gruppo ${i + 1} | Teatro Prova |`).join("\n");
+    const k = cartellinaRec(SCHEDA(12, { convocazioni: conv }));
+    eq(k.fuori, [], "45 convocazioni: niente fuori dai margini");
+    eq(new Set(k.rec.filter((e) => /^Convocazione numero \d+/.test(e.r)).map((e) => e.r)).size, 45, "tutte le 45 convocazioni scritte");
+    ok(k.rec.filter((e) => /^Convocazione numero/.test(e.r)).every((e) => e.pt >= 7 - 1e-6), "convocazioni a ≥ 7 pt");
+    for (let i = 2; i <= k.pagine; i++) ok(k.rec.some((e) => e.pag === i && e.r === "24/12/2026 17:05 · " + i + " di " + k.pagine), "retro pagina " + i + " numerata");
+  });
+  t("S4 · cartellina A3 normale (12 brani): resta di due pagine, nessun avviso nuovo", () => {
+    const c = cartellinaRec(SCHEDA(12)); eq(c.pagine, 2); ok(!c.r.avvisi.some((a) => /pagine A3/.test(a)), JSON.stringify(c.r.avvisi)); eq(c.fuori, []);
+  });
+  taPdf("S4 · cartellina A3 con viste in più nelle pillole: il fronte resta UNA pagina, il totale è fronte + retro, il piè del retro solo sulle sue pagine", async () => {
+    const prima = { pg: A.__pdfPages, sc: A.__pdfScaletta, jspdf: A.jspdf, l: A.loadJsPDF, d: A.drawStageVector };
+    A.jspdf = { jsPDF: SC.jspdf.jsPDF }; A.loadJsPDF = () => Promise.resolve(); A.drawStageVector = () => Promise.resolve();
+    A.__pdfPages = { "view-elec": true, "view-cavi": true }; A.__pdfScaletta = true;
+    try {
+      const r = await A.schedaPdfCostruisci("cartellina_a3", SCHEDA(12), { ora: "2026-12-24T16:05:00Z" });
+      const pp = paginePdf(r.doc);
+      eq(r.doc.getNumberOfPages(), 2, "fronte (1 pagina) + retro (1 pagina), nonostante le viste scelte (anche pagine senza testo)");
+      ok(/1 di 2/.test(pp[0]), "fronte: «1 di 2»"); ok(/24\/12\/2026 17:05 · 2 di 2/.test(pp[1]) && !/ 3 di /.test(pp[1]), "retro: «2 di 2», una volta sola");
+      eq((pp[1].match(/ di 2/g) || []).length, 1, "un solo piè sul retro");
+      ok(A.__pdfPages && A.__pdfPages["view-elec"] === true && A.__pdfScaletta === true, "le scelte dell'Esporta sono rimesse com'erano");
+      /* con 70 brani il retro ha 2 pagine: totale 3 */
+      const r3 = await A.schedaPdfCostruisci("cartellina_a3", SCHEDA(70), { ora: "2026-12-24T16:05:00Z" }), p3 = paginePdf(r3.doc);
+      eq(r3.doc.getNumberOfPages(), 3, "70 brani: 1 + 2"); ok(/1 di 3/.test(p3[0]) && /· 2 di 3/.test(p3[1]) && /· 3 di 3/.test(p3[2]), "numerazione 1/2/3 di 3");
+    } finally { A.__pdfPages = prima.pg; A.__pdfScaletta = prima.sc; A.jspdf = prima.jspdf; A.loadJsPDF = prima.l; A.drawStageVector = prima.d; }
+  });
+  await Promise.all(attese);   /* questo blocco sta dopo l'ultimo await del file: i test asincroni qui sopra si aspettano prima del riepilogo */
   t("S4 · sezioni vuote: scheda_vuota (scaletta, convocazioni, logistica, cartellina senza niente); la cartellina regge una sezione sola", () => {
     const err = (tipo, sc) => { try { genera(tipo, sc); return ""; } catch (e) { return e.message; } };
     ok(/^scheda_vuota/.test(err("scaletta_fonico", SCHEDA(3, { scaletta: "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|" }))), "scaletta vuota");

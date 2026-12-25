@@ -10,9 +10,9 @@ name: Scheda evento (SQL)
 on:
   push:
     branches: [main]
-    paths: ["supabase/migrations/**", "supabase/tests/scheda/**", "supabase/functions/_shared/scheda-sezioni.json", ".github/workflows/scheda-sql.yml"]
+    paths: ["supabase/migrations/**", "supabase/tests/scheda/**", "supabase/tests/cestina/**", "supabase/functions/_shared/scheda-sezioni.json", ".github/workflows/scheda-sql.yml"]
   pull_request:
-    paths: ["supabase/migrations/**", "supabase/tests/scheda/**", "supabase/functions/_shared/scheda-sezioni.json", ".github/workflows/scheda-sql.yml"]
+    paths: ["supabase/migrations/**", "supabase/tests/scheda/**", "supabase/tests/cestina/**", "supabase/functions/_shared/scheda-sezioni.json", ".github/workflows/scheda-sql.yml"]
   workflow_dispatch:
 
 permissions:
@@ -34,3 +34,5 @@ jobs:
         run: |
           node supabase/tests/scheda/sezioni-sql.mjs > "$RUNNER_TEMP/sezioni.sql"
           sh supabase/tests/scheda/banco.sh "$RUNNER_TEMP/sezioni.sql"
+      - name: Prove SQL di «cestina_progetto» (migrazione 0143, Q7)
+        run: sh supabase/tests/cestina/banco.sh
