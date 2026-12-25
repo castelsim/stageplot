@@ -859,6 +859,20 @@ t("etichette strumento / persona / entrambi: di serie solo strumento, una sola r
   ok(/a==="etichette"\)\{[^}]*\["strumento","persona","entrambi"\][^}]*etichetteImpostaModo\(/.test(appjs), "un tocco passa al modo dopo (strumento → persona → entrambi → strumento) con la stessa funzione del pannello");
   ok(/er\.hidden=!\(state\.items\|\|\[\]\)\.some\(function\(it\)\{ return it && contactEligible\(it\.type\)/.test(appjs), "la riga compare solo se c'è una postazione di persona, come nel pannello");
 });
+t("nomi di persona nel link: il client segue la stessa tabella di casi del server (project-sharing.ts)", () => {
+  reset();
+  const { casi } = JSON.parse(readFileSync(new URL("./fixtures/nomi-persona/casi.json", import.meta.url), "utf8"));
+  ok(casi.length >= 6, "la tabella c'è");
+  for (const c of casi) {
+    const esce = JSON.stringify(A.stateForPublicShare(c.state));
+    eq(["Anna Prova", "Bruno Prova"].filter((n) => esce.includes(n)).join(), c.restano.join(), c.nome);
+  }
+});
+t("note interne nel link: il client segue lo stesso documento di prova del server", () => {
+  const { note } = JSON.parse(readFileSync(new URL("./fixtures/nomi-persona/casi.json", import.meta.url), "utf8"));
+  ok(/NOTA CINQUE/.test(JSON.stringify(note.documento)), "la prova ha le note");
+  ok(!/NOTA|cosaCambiato|nataDa/.test(JSON.stringify(A.senzaNoteInterne(note.documento))), "nessuna nota resta");
+});
 t("arpa: nasce col leggio (regola di Simone del 20/10) e il cartiglio conta i leggii di arpa, piani e percussioni", () => {
   reset();
   const a = add("arpa", 300, 300);
