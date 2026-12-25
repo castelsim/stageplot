@@ -144,6 +144,8 @@ export type ElDoc = {
   sedia?: unknown; leggio?: unknown; look?: unknown; h?: unknown; parts?: unknown;
   /** Q5a: campi che cambiano persone, sedute e ingombro (la RPC li esporta dopo Q5b; finché mancano si resta alla misura salvata) */
   doppia?: unknown; sep?: unknown; posa?: unknown; vsec?: unknown; panca?: unknown; sgab?: unknown; leggio2?: unknown; poltrona?: unknown;
+  /** C6: microfono proprio dichiarato (true) di una postazione: conta come un microfono, due se la postazione è doppia */
+  ownMic?: unknown;
 };
 export type Conteggi = Partial<Record<"musicisti" | "persone" | "sedie" | "sgabelli" | "leggii" | "microfoni" | "ascolti" | "pedane", number>>;
 export type Blocco = { x: number; y: number; w: number; d: number };
@@ -191,6 +193,8 @@ type E = {
   sedia: boolean; inPiedi: boolean; sgabelloDichiarato: boolean | null; leggio: boolean; look: string; h: number | null; etichetta: string; t: Tab; mus: boolean; perf: boolean;
   /** Q5a: come nell'app */
   doppia: boolean; leggioNo: boolean; piedi: boolean; persone: number; sediaRaw: boolean | null; leggio2: boolean; poltrona: boolean; panca: boolean | null; sgabSi: boolean; posaPiedi: boolean; parts: Record<string, unknown>;
+  /** C6: `ownMic === true` dichiarato nel documento */
+  micProprio: boolean;
 };
 const ID_EDITOR = /^i[0-9]{1,6}$/;
 const fin = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -254,7 +258,7 @@ function normalizza(items: ElDoc[]): { els: E[]; sconosciuti: number; formato: T
       id, tipo, x, y, rot: norm360(fin(raw.rot) ? raw.rot : 0), w, d, sedia: raw.sedia === true || (raw.sedia == null && CATALOGO[tipo]?.serie?.sedia === true), inPiedi: raw.sedia === false, sgabelloDichiarato: raw.parts && typeof raw.parts === "object" ? (raw.parts as Record<string, unknown>).stool === true : null, leggio: raw.leggio === true,
       look, h: fin(raw.h) ? raw.h : null,
       etichetta: typeof raw.label === "string" ? raw.label.trim() : "", t, mus, perf: CAT_PERF.has(t.cat) || G.sedie.has(tipo) || G.sgabelli.has(tipo) || G.leggii.has(tipo),
-      doppia, leggioNo: raw.leggio === false, piedi, posaPiedi, persone: mus ? (t.dt || doppia ? 2 : 1) : 0,   // APP organicoPosti
+      micProprio: raw.ownMic === true, doppia, leggioNo: raw.leggio === false, piedi, posaPiedi, persone: mus ? (t.dt || doppia ? 2 : 1) : 0,   // APP organicoPosti
       sediaRaw: typeof raw.sedia === "boolean" ? raw.sedia : null, leggio2: raw.leggio2 === true, poltrona: raw.poltrona === true,
       panca: typeof raw.panca === "boolean" ? raw.panca : null, sgabSi: raw.sgab === true,
       parts: raw.parts && typeof raw.parts === "object" && !Array.isArray(raw.parts) ? raw.parts as Record<string, unknown> : {},
@@ -367,6 +371,11 @@ function distanzaSorgente(m: { x: number; y: number }, s: E): number {
   return Math.max(0, dist(m, s) - grande);
 }
 const sum = (L: E[], f: (e: E) => number) => L.reduce((a, e) => a + f(e), 0);
+/** C6: i canali microfonici di un elemento, come li conta l'app: un microfono vero (asta, giraffa, radio…) 1, una zona panoramica 1, la coppia stereo 2 (L e R),
+ *  il microfono PROPRIO (`ownMic: true`) di una postazione d'archi 1, o 2 se la postazione è doppia o una «×2» dedicata (IN_MULTI). `ownMic` su altro (voce, batteria…) non conta:
+ *  vale solo per gli archi, come dice la descrizione dello strumento. */
+const canaliMicrofono = (e: E): number =>
+  G.mic.has(e.tipo) || e.tipo === "miczone" ? 1 : e.tipo === "coppiast" ? 2 : e.micProprio && G.archi.has(e.tipo) ? (e.doppia || e.t.dt ? 2 : 1) : 0;
 const piuVicino = (da: { x: number; y: number }, L: E[]): E | null => L.reduce<E | null>((b, s) => (!b || dist(da, s) < dist(da, b) ? s : b), null);
 const cm = (v: number) => `${r1(v)} cm`;
 
@@ -430,15 +439,22 @@ const postArte = (e: E) => e.look === "schematico" ? false : e.piedi ? true : !!
 
 export function controlla(ing: InputControllo): Controllo {
   const out = vuoto();
-  const { els, sconosciuti, formato } = normalizza(Array.isArray(ing.items) ? ing.items : []);
+  // C6 (27): tetto proprio del controllo (prima lo davano solo i chiamanti): oltre `elementi_max` si leggono i primi e si dice quanti non sono stati letti
+  const grezziItems = Array.isArray(ing.items) ? ing.items : [];
+  const tuttiGliItems = grezziItems.filter((x) => x !== null && typeof x === "object" && !Array.isArray(x));   // C6: un `null` o un numero non è un elemento: si scarta e si dice, non entra nei conti
+  const scartati = grezziItems.length - tuttiGliItems.length;
+  const elementiLetti = tuttiGliItems.length > S("elementi_max") ? tuttiGliItems.slice(0, S("elementi_max")) : tuttiGliItems;
+  const nonLetti = (ing.omessi && ing.omessi > 0 ? ing.omessi : 0) + (tuttiGliItems.length - elementiLetti.length);
+  const { els, sconosciuti, formato } = normalizza(elementiLetti);
   const W = fin(ing.palco?.w) ? ing.palco.w : 0, D = fin(ing.palco?.d) ? ing.palco.d : 0;
 
   // C01 · formato
   out.errori.push(...formato);
   if (!(W > 0) || !(D > 0)) out.errori.push({ id: "C01", elementi: [], cosa: "the stage has no valid dimensions", atteso: "w and d in centimetres, greater than zero" });
-  if ((Array.isArray(ing.items) ? ing.items.length : 0) > S("elementi_max")) out.errori.push({ id: "C01", elementi: [], cosa: `there are more than ${S("elementi_max")} elements`, atteso: `at most ${S("elementi_max")}` });
+  if (tuttiGliItems.length > S("elementi_max")) out.errori.push({ id: "C01", elementi: [], cosa: `there are more than ${S("elementi_max")} elements`, atteso: `at most ${S("elementi_max")}` });
   if (sconosciuti) out.note.push({ id: "C01", elementi: [], cosa: `${sconosciuti} elements of a type the check does not know were skipped` });
-  if (ing.omessi && ing.omessi > 0) out.note.push({ id: "C01", elementi: [], cosa: `checked the first ${els.length + sconosciuti} elements: another ${ing.omessi} were not read` });
+  if (scartati > 0) out.note.push({ id: "C01", elementi: [], cosa: `${scartati} entries that are not elements (null or not an object) were discarded` });
+  if (nonLetti > 0) out.note.push({ id: "C01", elementi: [], cosa: `checked the first ${elementiLetti.length} elements: another ${nonLetti} were not read` });
 
   const palcoDefinito = W >= S("palco_min_cm") && D >= S("palco_min_cm");
   if (W > 0 && D > 0 && !palcoDefinito) out.note.push({ id: "C01", elementi: [], cosa: `the stage is not defined (${cm(W)}×${cm(D)}): the "off stage" check was skipped`, atteso: `at least ${S("palco_min_cm")} cm per side` });
@@ -456,10 +472,12 @@ export function controlla(ing: InputControllo): Controllo {
     sedie: sum(els, sedieDi),
     sgabelli: sum(els, sgabelliDi),
     leggii: sum(els, leggiiDiItem), leggio_direttore: els.filter((e) => e.tipo === "direttore" && e.leggio).length,
-    microfoni: els.filter((e) => G.mic.has(e.tipo)).length,
+    // C6: UNA definizione di «microfoni» (`canaliMicrofono`) per controllo e compositore, uguale alla creazione e alla rilettura del progetto
+    microfoni: sum(els, canaliMicrofono),
     ascolti: els.filter((e) => G.spie.has(e.tipo) || G.inEar.has(e.tipo)).length,
     pedane: pedane.filter((p) => !(Math.max(p.w, p.d) <= S("c17_gradino_cm")[0] && Math.min(p.w, p.d) <= S("c17_gradino_cm")[1])).length,
-    elementi: els.length,
+    // C6 (27): anche gli elementi di un tipo che il controllo non conosce (saltati, già detti in una nota) sono elementi del progetto
+    elementi: elementiLetti.length,
   };
 
   // C02 · sovrapposizioni

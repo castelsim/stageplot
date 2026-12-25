@@ -318,7 +318,7 @@ const elemento = z.object({
   di: z.boolean().optional().describe("the instrument's DI box (an extra element, on by default): false removes it; only where tipi_elemento mentions it"),
   parti: z.record(z.string(), z.union([z.boolean(), z.number(), z.string()])).optional().describe("parts of multi-part types (drum kit \"batteria\": toms, floor, hihat, crash, ride, kick2…; timpani: count, layout): keys and values are listed by tipi_elemento"),
   intorno: z.array(z.union([z.number().int(), z.string().regex(/^i[0-9]{1,6}$/)])).optional().describe("only for miczone (microphone zone): the elements the zone must cover, described earlier in the same list. Each entry is either an index into the `elementi` array counted from 0, or an element id such as \"i1\", meaning the ids the server gives to THIS same list, the ones controlla_disposizione shows when you pass it: \"i1\" = the first element = index 0, as long as no DI box has been added before it (a DI box added automatically for an instrument also takes an id). Ids read from an existing project with leggi_progetto do not apply here"),
-  punti: z.array(z.tuple([z.number(), z.number()])).optional().describe("only for miczone: 3 or more points [x, y] in cm, inside the stage (alternative to intorno)"),
+  punti: z.array(z.tuple([z.number(), z.number()])).optional().describe("only for miczone: 3 to 40 points [x, y] in cm, inside the stage (alternative to intorno)"),
   ownMic: z.boolean().optional().describe("true = the player keeps their own microphone; false = the player is covered by the area microphone zone (miczone) that contains the stand. Used for the string concertino (first chair own mic, the others in the zone)"),
   vsec: z.number().int().min(1).max(2).optional().describe("only for violin stands: 1 = violins I, 2 = violins II"),
   h: z.number().min(0).max(200).optional().describe("only for risers (pedana): height in cm"),
@@ -326,7 +326,7 @@ const elemento = z.object({
 
 const atteso = z.object({
   musicisti: z.number().int().min(0).max(300).optional().describe("number of people who play or sing (singers and choir members included, the conductor not); speakers, actors and moderators are NOT musicians (they count in `persone`)"), persone: z.number().int().min(0).max(300).optional().describe("musicians (singers and choir members included), speakers, actors and moderators together; the conductor not"), sedie: z.number().int().min(0).max(300).optional().describe("chairs"), sgabelli: z.number().int().min(0).max(300).optional().describe("stools"),
-  leggii: z.number().int().min(0).max(300).optional().describe("music stands"), microfoni: z.number().int().min(0).max(300).optional().describe("microphones"), ascolti: z.number().int().min(0).max(300).optional().describe("monitors: wedges and in-ears"),
+  leggii: z.number().int().min(0).max(300).optional().describe("music stands"), microfoni: z.number().int().min(0).max(300).optional().describe("microphone channels, counted the same way when the project is created and when it is read back: stand and wireless microphones 1 each, a microphone zone (miczone) 1, a stereo pair (coppiast) 2, and a string stand with its own microphone (ownMic true) 1, or 2 if the stand is double"), ascolti: z.number().int().min(0).max(300).optional().describe("monitors: wedges and in-ears"),
   pedane: z.number().int().min(0).max(300).optional().describe("risers"),
 }).describe("counts the user's request gives (optional): the check compares them with what is on the stage and reports any mismatch");
 const NON_CONTROLLATO = `Not yet checked (do not present as verified): ${NON_ANCORA_CONTROLLATO.map((x) => `${x.id} · ${x.cosa}`).join("; ")}. `;
@@ -348,7 +348,7 @@ function indiceScenaAttiva(r: EsitoLeggi): number {
 function ingressoDaLettura(sc: NonNullable<EsitoLeggi["scene"]>[number]): InputControllo {
   const lista = (Array.isArray(sc?.elementi) ? sc.elementi : []).slice(0, LIMITI.elementi);
   const totali = typeof sc?.elementi_totali === "number" ? sc.elementi_totali : lista.length;
-  const items: ElDoc[] = lista.map((e) => ({ id: e?.id, type: e?.tipo, x: e?.x, y: e?.y, rot: e?.rot, w: e?.w, d: e?.d, label: e?.etichetta, sedia: e?.sedia, leggio: e?.leggio, doppia: e?.doppia, sep: e?.sep, posa: e?.posa, look: e?.look, vsec: e?.vsec }));
+  const items: ElDoc[] = lista.map((e) => ({ id: e?.id, type: e?.tipo, x: e?.x, y: e?.y, rot: e?.rot, w: e?.w, d: e?.d, label: e?.etichetta, sedia: e?.sedia, leggio: e?.leggio, doppia: e?.doppia, sep: e?.sep, posa: e?.posa, look: e?.look, vsec: e?.vsec, ownMic: e?.ownMic }));
   return {
     palco: { w: typeof sc?.palco?.w === "number" ? sc.palco.w : 0, d: typeof sc?.palco?.d === "number" ? sc.palco.d : 0 },
     items, modo: "esistente", conAltezze: false, omessi: Math.max(0, totali - lista.length),

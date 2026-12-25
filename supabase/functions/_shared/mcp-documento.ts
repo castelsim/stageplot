@@ -104,9 +104,24 @@ export function senzaInvisibili(s: string): string {
     return "";
   });
 }
+/** C6 (22): le lunghezze si contano in CARATTERI (punti di codice), non in unità UTF-16: un'emoji vale 1 e non resta mai a metà al taglio */
+const SEGMENTI = new Intl.Segmenter(undefined, { granularity: "grapheme" });   // bandiere, emoji composte (ZWJ), lettere con accento combinato: un carattere visibile = un segmento
+const grafemi = (s: string): string[] => Array.from(SEGMENTI.segment(s), (x) => x.segment);
+export const lunghezzaTesto = (s: string): number => grafemi(s).length;
+export const tagliaTesto = (s: string, max: number): string => (s.length <= max ? s : grafemi(s).slice(0, Math.max(0, max)).join(""));
+/** il testo pulito intero, senza taglio: serve a sapere se un taglio c'è stato */
+const pulitoIntero = (v: unknown): string => senzaInvisibili(String(v ?? "")).replace(CONTROLLO, " ").replace(/\s+/g, " ").trim();
 export function pulisciTesto(v: unknown, max: number): string {
-  return senzaInvisibili(String(v ?? "")).replace(CONTROLLO, " ").replace(/\s+/g, " ").trim().slice(0, max);
+  return tagliaTesto(pulitoIntero(v), max);
 }
+/** etichetta di un elemento: tagliata a LIMITI.etichetta caratteri e, se il taglio c'è stato, lo dice (prima spariva in silenzio) */
+function etichettaPulita(v: unknown, dove: string, avvisi: string[]): string {
+  const intero = pulitoIntero(v);
+  if (lunghezzaTesto(intero) > LIMITI.etichetta) avvisi.push(`${dove}: etichetta cut to ${LIMITI.etichetta} characters`);
+  return tagliaTesto(intero, LIMITI.etichetta);
+}
+/** C6 (23): il messaggio della zona senza area (prima diceva «at least two elements», falso: ne basta uno) */
+export const MSG_ZONA_SENZA_AREA = "the given elements do not form an area";
 /** U2: riferimento a un elemento per id, come lo scrivono il controllo e leggi_progetto («i1» = primo elemento) */
 const ID_RIF = /^i[0-9]{1,6}$/;
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -282,7 +297,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
   const avvisi: string[] = [];
   const titolo = pulisciTesto(input?.titolo, LIMITI.titolo + 1);
   if (!titolo) dettagli.push("titolo: required");
-  else if (titolo.length > LIMITI.titolo) dettagli.push(`titolo: at most ${LIMITI.titolo} characters`);
+  else if (lunghezzaTesto(titolo) > LIMITI.titolo) dettagli.push(`titolo: at most ${LIMITI.titolo} characters`);
 
   let pw: number = LIMITI.palcoDefault.w, pd: number = LIMITI.palcoDefault.d;
   if (input?.palco != null) {
@@ -296,7 +311,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
 
   const grezzi = input?.elementi == null ? [] : input.elementi;
   if (!Array.isArray(grezzi)) dettagli.push("elementi: must be a list");
-  else if (grezzi.length > LIMITI.elementi) dettagli.push(`elementi: at most ${LIMITI.elementi}`);
+  else if (grezzi.length > LIMITI.elementi) dettagli.push(`elementi: at most ${LIMITI.elementi} (the DI boxes that come with some instruments count too)`);
 
   const items: Record<string, unknown>[] = [];
   const numeri = new Map<string, number>();   // nomi progressivi per base («Violino 1», «Violino 2»)
@@ -324,7 +339,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
             coperti.push(el);
           }
           const z = zonaIntorno(coperti, t.pad ?? 25);
-          if (!z) { dettagli.push(`${dove}: the given elements do not form an area (at least two non-aligned elements are needed)`); return; }
+          if (!z) { dettagli.push(`${dove}: ${MSG_ZONA_SENZA_AREA}`); return; }
           /* la zona resta dentro il palco: i punti oltre il bordo si riportano sul bordo, poi si ricalcola il baricentro */
           const ass = z.pts.map((p): Pt => [z.x + p[0], z.y + p[1]]);
           const dentro = ass.map((p): Pt => [Math.min(pw, Math.max(0, p[0])), Math.min(pd, Math.max(0, p[1]))]);
@@ -340,15 +355,24 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
           if (fuori >= 0) { dettagli.push(`${dove}: punti[${fuori}] (${Math.round(ass[fuori][0])}, ${Math.round(ass[fuori][1])}) is outside the ${pw}×${pd} stage`); return; }
           const hull = involucro(ass);
           if (hull.length < 3) { dettagli.push(`${dove}: the points are collinear: they do not form an area`); return; }
+          // C6 (23): la zona è sempre il contorno CONVESSO dei punti (come nell'app): i punti rientranti non fanno una forma concava, e lo si dice
+          // solo i punti STRETTAMENTE dentro il contorno (un punto sul lato non cambia la forma e non si segnala)
+          const crossP = (o: Pt, a: Pt, b: Pt) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+          const dentroStretto = (p: Pt) => hull.every((a, k) => crossP(a, hull[(k + 1) % hull.length], p) > 0);
+          const assorbiti = new Set(ass.filter(dentroStretto).map((p) => p[0] + "," + p[1])).size;
+          if (assorbiti > 0) avvisi.push(`${dove}: a zone is always the convex outline of its points: ${assorbiti} point(s) inside that outline do not change the shape`);
           x = Math.round(hull.reduce((a, p) => a + p[0], 0) / hull.length); y = Math.round(hull.reduce((a, p) => a + p[1], 0) / hull.length);
           pts = hull.map((p): Pt => [Math.round(p[0] - x), Math.round(p[1] - y)]);
         } else { dettagli.push(`${dove}: a zone needs \`intorno\` (element references) or \`punti\``); return; }
+        // C6 (23): la posizione e la misura di una zona vengono dai suoi punti: x, y, rot, w e d non si usano e prima sparivano in silenzio
+        const ignorati = (["x", "y", "rot", "w", "d"] as const).filter((k) => e[k] != null);
+        if (ignorati.length) avvisi.push(`${dove}: a zone takes its position and size from its points: ${ignorati.join(", ")} ignored`);
         const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
         const w = Math.max(1, Math.round(Math.max(...xs) - Math.min(...xs))), d = Math.max(1, Math.round(Math.max(...ys) - Math.min(...ys)));
         const usati = new Set(items.filter((q) => q.type === tipo).map((q) => q.zcol));
         const colori = t.colori ?? [];
         const zcol = colori.find((c) => !usati.has(c)) ?? colori[usati.size % Math.max(1, colori.length)] ?? "#7c3aed";
-        items.push({ id: nuovoId(), type: tipo, x, y, rot: 0, w, d, label: e.etichetta != null ? pulisciTesto(e.etichetta, LIMITI.etichetta) : (t.etichetta ?? ""), zcol, pts });
+        items.push({ id: nuovoId(), type: tipo, x, y, rot: 0, w, d, label: e.etichetta != null ? etichettaPulita(e.etichetta, dove, avvisi) : (t.etichetta ?? ""), zcol, pts });
         return;
       }
       const x = num(e.x), y = num(e.y);
@@ -440,7 +464,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       if (parts) it.parts = parts;
       if (shape) it.shape = shape;
       if (e.d != null && t.ridimensionabile && "dAuto" in it) delete it.dAuto;   // scala: la lunghezza data a mano non segue più i gradini
-      if (e.etichetta != null) it.label = pulisciTesto(e.etichetta, LIMITI.etichetta);
+      if (e.etichetta != null) it.label = etichettaPulita(e.etichetta, dove, avvisi);
       else if (t.numerato) { const n = (numeri.get(t.numerato) ?? 0) + 1; numeri.set(t.numerato, n); it.label = `${t.numerato} ${n}`; }
       else it.label = t.etichetta ?? "";
       if (e.etichetta != null && t.numerato) numeri.set(t.numerato, (numeri.get(t.numerato) ?? 0) + 1);
