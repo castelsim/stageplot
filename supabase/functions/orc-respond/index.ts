@@ -67,6 +67,9 @@ Deno.serve(async (req) => {
   const parsed = parseAnswer(body);
   if (!parsed.ok) return json({ error: parsed.error, message: "Risposta non capita: riprova dalla pagina." }, 422);
 
+  /* Limite del link: vale PER INVITO (non per persona) e conta gli eventi scritti, non le richieste. Il «sì, ma solo se manca qualcuno»
+     ne scrive 2 (responded + reserve_offered), quindi con le riserve il tetto pratico è ~10 richieste al minuto. Resta fuori il limite
+     di orc_respond_mine (risposta dall'area personale, senza token): è per un lotto futuro. */
   /* anti-abuso senza tabelle nuove: quante scritture di risposta (sì/no, riconferme, rinunce, riserva) ha fatto questo link nell'ultimo minuto */
   const { data: inv } = await supabase.from("orc_invitations").select("id").eq("token_hash", tokenHash).maybeSingle();
   if (!inv) return denied("not_found");

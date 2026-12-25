@@ -147,6 +147,7 @@ Deno.test("buildReconfirmEmail: senza il dettaglio (RPC non risposta) l'email pa
 });
 
 Deno.test("il limite di orc-respond conta ogni scrittura del musicista, tranne l'apertura del link", async () => {
+  /* NB: la scansione riconosce solo la forma `values (x, 'evento', 'musician'` (evento e attore letterali, in questo ordine): una migrazione che scrive l'evento in altro modo non verrebbe vista */
   /* ogni evento con actor 'musician' scritto dalle migrazioni (tranne «viewed») deve stare nell'elenco; e viceversa */
   const dir = new URL("../../migrations/", import.meta.url);
   const trovati = new Set<string>();
