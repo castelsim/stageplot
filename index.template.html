@@ -3699,7 +3699,6 @@ function siglaEm(t){ t=String(t||""); var w=0; for(var i=0;i<t.length;i++){ var 
    (lo dice leggiiDiItem, la stessa conta di Stato e cartiglio), anche quando il campo `leggio` non è scritto (orchestra del generatore). Chi ha
    `leggio:true` portava già la sigla. Chi la riceve ora la prende solo se il nome è quello automatico e non è stato spostato; con «Persona» o
    «Entrambi» resta com'è. Il leggio a sé non è un musicista. */
-var SIGLA_EN={"Cor":"Hn", "Fg":"Bsn", "Tr":"Tpt", "Ott":"Picc", "C. ingl.":"C.A.", "Arp":"Hp", "Cemb":"Hpd", "Fis":"Acc"};   /* le sigle che in inglese cambiano (documento in inglese) */
 function leggioDisegnato(it){ return it.type!=="leggio" && it.type!=="sedialeggio" && leggiiDiItem(it)>0; }
 /* il testo della sigla di un elemento, o null se l'elemento non ne porta una sul leggio */
 function leggioSiglaTesto(it){
@@ -3719,7 +3718,6 @@ function leggioSiglaTesto(it){
   /* la doppia ha UN leggio per i due esecutori: ci va la sigla della coppia («Vln I 1-2»); senza intervallo nel nome, il nome resta accanto alle figure */
   var x=isDbl ? (nomiDoppia(it.label) ? (it.abbr || abbrOf({type:it.type, label:it.label})) : "") : tt[0];   /* una sola forma: «Vln I.1», in coppia «Vln I 1-2» (Simone, 13/12/2026) */
   if(gia) x=l;
-  else if(x && auto && !it.abbr && docEn()) x=String(x).replace(/^(Cor|Fg|Tr|Ott|C\. ingl\.|Arp|Cemb|Fis)(?= |$)/, function(m){ return SIGLA_EN[m]; });
   return x ? String(x) : null;
 }
 /* corpo più grande (cm di scena) a cui la sigla sta sulla mensola, mai sopra il riferimento */
@@ -28461,7 +28459,7 @@ function lblTesti(it){
   if(due) return [abbrOf({type:it.type, label:due[0]}), abbrOf({type:it.type, label:due[1]})];
   return [lblText(it.label, it, true), lblText(it.label2, it, false)];
 }
-var SIGLE_FIATI_EN={"Cor":"Hn", "Fg":"Bsn", "Tr":"Tpt", "Ott":"Picc", "C. ingl.":"E.Hn"};
+var SIGLE_FIATI_EN={"Cor":"Hn", "Fg":"Bsn", "Tr":"Tpt", "Ott":"Picc", "C. ingl.":"E.Hn", "Arp":"Hp", "Cemb":"Hpd", "Fis":"Acc"};   /* l'unica tabella delle sigle in inglese (abbrOf): vale anche per quelle sul leggio */
 function abbrOf(it){
   if(it.abbr) return it.abbr;
   /* «1-2» è un intervallo di due musicisti, non «sezione 1, posto 2» (prima: «Cb I.2», «Vln I.3.4») */

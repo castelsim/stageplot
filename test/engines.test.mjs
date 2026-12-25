@@ -56692,6 +56692,7 @@ t("SIGLE DI SERIE (25/12): chi ha il leggio disegnato porta la sigla, in tutte l
   soloSigla(el("corno", "Corno 2"), "Hn 2", "inglese");
   soloSigla(el("fagotto", "Fagotto 1", { leggio: true }), "Bsn 1", "inglese");
   soloSigla(el("tromba", "Tromba 1"), "Tpt 1", "inglese");
+  soloSigla(el("arpa", "Arpa 1", { leggio: true }), "Hp 1", "inglese: la stessa tabella di abbrOf");
   soloSigla(el("corno", "Corno 2", { leggio: true, abbr: "Cor A" }), "Cor A", "la sigla scritta dall'utente non si traduce");
   delete A.state.docLang;
   A.state.items = prima; A.__scenePrint = stampa;
