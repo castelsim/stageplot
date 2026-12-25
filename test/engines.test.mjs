@@ -55864,5 +55864,35 @@ t("Tavola L2 · nel tema scuro i colori dell'interfaccia passano dai token", () 
   eq(fuori, [], "colore scritto a mano nel tema scuro: usare un token (--surface, --border, --dk-*…)");
 });
 
+/* TAVOLA L3a (25/12/2026): anche nel tema chiaro i neutri di fondo e testo passano dai token, così la veste li cambia in un posto.
+   Restano scritti a mano i colori con un significato (ambra, rosso, blu, viola, reparti, stati), i veli bianchi sulle barre scure,
+   le anteprime di carta (.pdf-list / .pdf-rider: devono restare come il PDF) e il telaio del rack. */
+t("Tavola L3a · nel tema chiaro i neutri di fondo e testo passano dai token", () => {
+  const css = stylesCss.replace(/\/\*[\s\S]*?\*\//g, "");
+  const SIGNIFICATO = new Set(("#b45309 #92400e #d97706 #dc2626 #b91c1c #fef3c7 #fde68a #fcd34d #fffbeb #78350f #7c4a12 #2563eb #eff6ff #e0f2fe #e0e7ff " +
+    "#0891b2 #c026d3 #db2777 #fdf4ff #4f46e5 #6d28d9 #ede9fe #4338ca #0d9488 #0f766e #94a3b8 #6b7280 #166534 #dcfce7 #fca5a5 " +
+    "rgba(220,38,38,.1) rgba(217,119,6,.08) rgba(0,0,0,0) rgba(0,0,0,.22) rgba(255,255,255,0) rgba(255,255,255,.13) rgba(255,255,255,.14) " +
+    "rgba(255,255,255,.22) rgba(255,255,255,.24) rgba(255,255,255,.72) rgba(255,255,255,.75) rgba(255,255,255,.8) rgba(255,255,255,.94)").split(" "));
+  const CARTA = /\.pdf-list|\.pdf-rider|\.rack-frame|\.rack-unum/;
+  const fuori = [];
+  for (const [, sel, corpo] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (sel.includes("body.dark") || sel.includes("@media print") || CARTA.test(sel) || sel.trim().startsWith(":root")) continue;
+    for (const d of corpo.split(";")) {
+      const i = d.indexOf(":"), prop = d.slice(0, i).trim();
+      if (!/^(color|background(-color|-image)?)$/.test(prop)) continue;
+      const senzaVar = d.slice(i + 1).replace(/var\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/g, "").replace(/rgba?\(\s*,[^)]*\)/g, "");
+      for (const c of senzaVar.match(/#[0-9a-fA-F]{3,8}\b|rgba?\((?:[^()]|\([^()]*\))*\)/g) || [])
+        if (!SIGNIFICATO.has(c.toLowerCase())) fuori.push(sel.trim().slice(0, 60) + " → " + c);
+    }
+  }
+  eq(fuori, [], "neutro scritto a mano nel tema chiaro: usare un token (--lt-*, --surface, --text…)");
+  const usati = new Set([...css.matchAll(/var\((--lt-[\w-]+)\)/g)].map((m) => m[1]));
+  const definiti = new Set([...css.matchAll(/(--lt-[\w-]+)\s*:/g)].map((m) => m[1]));
+  eq([...usati].filter((x) => !definiti.has(x)), [], "token usati e mai definiti");
+  eq([...definiti].filter((x) => !usati.has(x)), [], "token definiti e mai usati");
+  const dark = css.slice(css.indexOf("body.dark{"), css.indexOf("}", css.indexOf("body.dark{")));
+  eq(/--lt-/.test(dark), false, "i --lt-* valgono uguale in chiaro e in scuro: body.dark non li ridefinisce");
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

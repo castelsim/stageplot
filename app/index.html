@@ -216,6 +216,18 @@
     --s-05:2px;--s-1:4px;--s-2:8px;--s-3:12px;--s-4:16px;--s-5:20px;--s-6:24px;--s-8:32px;
     --r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--r-pill:999px;
     --bd-menu:#e7e2da;--bd-menu-sottile:#ece7de;   /* filetti dei menu e della ricerca rapida (in scuro: --dk-menu-bordo) */
+    /* TEMA CHIARO, colori di fondo e testo per ruolo (TAVOLA L3a, 25/12): valori di oggi, identici in chiaro e in scuro
+       (nessun body.dark li ridefinisce); la veste nuova li cambia qui. Le anteprime di carta e i colori con un significato restano scritti. */
+    --lt-su-colore:#fff;--lt-tinta-marchio:#d7edf1;--lt-su-scuro-2:#f3f4f6;--lt-su-scuro-muto:#9aa3b0;
+    --lt-su-scuro-muto-2:#cbd2dc;--lt-scuro:#111827;--lt-spento:#c9c5bb;--lt-su-scuro-3:#f9fafb;--lt-su-scuro:#fff;
+    --lt-caldo-2:#a8a196;--lt-caldo-3:#c4beb4;--lt-caldo:#8d867b;--lt-tinta-calda:rgba(141,134,123,.10);
+    --lt-pillola:#f3efe9;--lt-velo-45:rgba(17,24,39,.45);--lt-velo-caldo-22:rgba(38,33,24,.22);--lt-velo-caldo-42:rgba(38,33,24,.42);
+    --lt-bianco:#fff;--lt-velo-42:rgba(17,24,39,.42);--lt-velo-55:rgba(17,24,39,.55);--lt-scuro-2:#1f2937;
+    --lt-muto:#6b7280;--lt-su-scuro-muto-3:#cbd5e1;--lt-scuro-3:#374151;--lt-su-scuro-muto-4:#e5e7eb;
+    --lt-scuro-4:#4b5563;--lt-testo-2:#374151;--lt-fioco:#9ca3af;--lt-presa-hover:#eef0f2;--lt-trascina:#eef2ff;
+    --lt-spento-testo:#cbd0d6;--lt-spento-testo-2:#b6bbc2;--lt-inchiostro:#111827;--lt-inchiostro-pieno:#111;
+    --lt-velo-blu-55:rgba(15,23,42,.55);--lt-scuro-foto:#0f172a;--lt-velo-blu-75:rgba(15,23,42,.75);
+    --lt-scuro-caldo:#292620;--lt-inchiostro-2:#0f172a;--lt-velo-blu-22:rgba(15,23,42,.22);
     /* RAGGI PER SIGNIFICATO (TAVOLA L2, 25/12): il numero nel nome è solo il valore di oggi; la veste nuova li cambia qui.
        ctl controllo · riga voce cliccabile · box scheda · fin finestra/menu/foglio · avv barra che galleggia · chip etichetta
        · segno segno piccolo · tondo cerchio vero o interruttore (resta tondo) */
@@ -380,10 +392,10 @@
      WCAG AA per il testo normale — e lo dava sull'azione principale di OGNI schermata. --accent-strong
      è 5,21:1. (Il design system dichiarava ~4,8:1: è il contrasto del vecchio accent blu #0e7490, mai
      ricalcolato dopo il passaggio al teal in v2.2 — audit 27/07.) */
-  .btn.primary{background:var(--accent-strong);color:#fff}
+  .btn.primary{background:var(--accent-strong);color:var(--text-on-accent)}
   .btn.primary:hover{background:var(--accent-deep)}
   .btn.danger{background:var(--danger-bg);color:var(--danger)}
-  .btn.danger-solid{background:var(--danger);color:#fff}
+  .btn.danger-solid{background:var(--danger);color:var(--lt-su-colore)}
   /* Stati mancanti (audit 27/07): senza :disabled il JS iniettava style.opacity a mano, con valori
      diversi da punto a punto — e dove non lo faceva il bottone sembrava attivo ma non rispondeva.
      Senza :active nessun bottone dava il ritorno tattile della pressione. */
@@ -393,7 +405,7 @@
   /* Pannello elemento (Opzione 2): bottoni con CONTORNO + fondo chiaro, come il mockup (toggle attivo=teal, Elimina=rosso con contorno) */
   #selProps .btn{background:var(--surface);border:1px solid var(--border);color:var(--text)}
   #selProps .btn:hover{background:var(--n-100)}
-  #selProps .btn.primary{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff}
+  #selProps .btn.primary{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--text-on-accent)}
   #selProps .btn.primary:hover{background:var(--accent-deep);border-color:var(--accent-deep)}
   /* «ELIMINA» AVEVA SEI ASPETTI (02/09). Contati sul markup: «Elimina cavo» e «Elimina linea»
      erano `.btn` SENZA `.danger` — grigi identici al «Reset percorso» che sta loro accanto, cioe'
@@ -429,7 +441,7 @@
   body.dark .btn.ghost:hover{background:var(--dk-tasto)}
   .btn .chev{color:var(--text-3);font-size:10px}
   .btn.tint{background:var(--accent-tint);color:var(--accent-strong)}
-  .btn.tint:hover{background:#d7edf1}
+  .btn.tint:hover{background:var(--lt-tinta-marchio)}
   body.dark .btn.tint{background:var(--dk-tinta);color:var(--dk-tinta-testo)}
   body.dark .btn.tint:hover{background:var(--dk-tinta-hover)}
   header input.hdr-name{flex:0 0 auto;border:1px solid transparent;border-radius:var(--rad-ctl-8);padding:6px 9px;font-size:14px;font-weight:600;
@@ -456,7 +468,7 @@
   body.dark header input.hdr-name:focus{border-color:var(--accent)}
   .avatar-btn{width:auto;min-width:32px;height:30px;border:1px solid var(--border);border-radius:var(--rad-ctl-pill);
     background:var(--n-100);color:var(--text);font:600 12px var(--font-ui);padding:0 10px;cursor:pointer;flex:0 0 auto}
-  .avatar-btn.logged{width:30px;min-width:30px;padding:0;background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+  .avatar-btn.logged{width:30px;min-width:30px;padding:0;background:var(--accent);border-color:var(--accent);color:var(--text-on-accent);font-weight:700}
   body.dark .avatar-btn{background:var(--dk-tasto);border-color:var(--border-strong);color:var(--text)}
   body.dark .avatar-btn.logged{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent)}
   .doc-chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;border-radius:var(--rad-ctl-pill);
@@ -502,7 +514,7 @@
   .dsg-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--border-strong);border-radius:var(--rad-ctl-6);overflow:hidden}
   .dsg-seg button{margin:0;padding:5px 4px;border:0;border-left:1px solid var(--border-strong);border-radius:0;background:var(--surface);font:500 12px var(--font-ui);color:var(--text);cursor:pointer}
   .dsg-seg button:first-child{border-left:0}
-  .dsg-seg button.on{background:var(--accent);color:#fff}
+  .dsg-seg button.on{background:var(--accent);color:var(--text-on-accent)}
   .dsg-seg button:disabled{opacity:.4;cursor:default}
   .hdrmenu hr{border:0;border-top:1px solid var(--border);margin:5px 4px}
   /* A′: il feedback vive nel menu "?" — il fab in basso a destra sparisce (elemento resta come proxy) */
@@ -514,13 +526,13 @@
     font-size:12px;color:var(--n-700);font-weight:600}   /* compatto: tutte le categorie visibili senza scroll */
   #catalog .cat-head:first-child{margin-top:0}
   #catalog .cat-head:hover{background:var(--n-200)}
-  #catalog .cat-head.open{background:var(--accent);border-color:var(--accent);color:#fff}
+  #catalog .cat-head.open{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent)}
   #catalog .cat-head .caret{font-size:11px;color:var(--text-3);transition:transform .15s ease;display:inline-block;width:10px;flex:0 0 auto}
   #catalog .cat-head.open .caret{transform:rotate(90deg);color:rgba(255,255,255,.75)}
   #catalog .cat-head .cat-name{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #catalog .cat-head .count{margin-left:auto;font-size:10px;font-weight:700;color:var(--text-3);letter-spacing:0;
     background:var(--surface);border-radius:var(--rad-chip);padding:1px 7px;min-width:19px;text-align:center;flex:0 0 auto}
-  #catalog .cat-head.open .count{background:rgba(255,255,255,.22);color:#fff}
+  #catalog .cat-head.open .count{background:rgba(255,255,255,.22);color:var(--lt-su-colore)}
   #catalog .cat-body{display:none;padding:7px 3px 10px}
   #catalog .cat-body.open{display:block}
   #catSearch{width:100%;border:1px solid var(--border);border-radius:var(--rad-ctl-8);padding:7px 10px;font-size:13px;margin-bottom:8px}
@@ -544,7 +556,7 @@
     border:1px solid var(--accent-soft);border-radius:var(--rad-riga-8);margin:10px 0 6px;padding:8px 10px;
     font-size:11px;text-transform:uppercase;letter-spacing:.65px;color:var(--accent);font-weight:700;background:var(--accent-tint)}
   #catalog .sub-head:hover{background:var(--accent-tint)}
-  #catalog .sub-head.open{background:var(--accent);border-color:var(--accent);color:#fff}
+  #catalog .sub-head.open{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent)}
   #catalog .sub-head.open .caret,#catalog .sub-head.open .count{color:var(--accent-soft)}
   #catalog .sub-head .caret{font-size:10px;color:var(--text-3);transition:transform .15s ease;display:inline-block;width:10px}
   #catalog .sub-head.open .caret{transform:rotate(90deg)}
@@ -591,7 +603,7 @@
   /* L'azione dentro il messaggio («Eliminato · Annulla»): un bottone vero, chiaro sul fondo scuro
      del toast e con un bersaglio da dito. È l'unica via d'uscita offerta dopo un'eliminazione, e
      deve essere raggiungibile anche da tastiera. */
-  .toast-act{background:none;border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:var(--rad-ctl-8);
+  .toast-act{background:none;border:1px solid rgba(255,255,255,.45);color:var(--lt-su-colore);border-radius:var(--rad-ctl-8);
     padding:5px 12px;font:600 13px/1 inherit;cursor:pointer;flex:0 0 auto;min-height:32px;white-space:nowrap}
   .toast-act:hover{background:rgba(255,255,255,.14);border-color:#fff}
   .toast-act:focus-visible{outline:2px solid #fff;outline-offset:2px}
@@ -599,8 +611,8 @@
      è quello che riporta indietro — e «OK» chiude e basta. Il toast ha lo sfondo scuro, quindi il
      rosso è quello chiaro, o non si legge. */
   .toast-act.toast-undo{border-color:rgba(248,113,113,.75);color:#fca5a5}
-  .toast-act.toast-ok{border-color:rgba(255,255,255,.45);color:#fff}
-  .toast-act.toast-go{background:var(--accent-fill);border-color:var(--accent-fill);color:#fff;font-weight:700}
+  .toast-act.toast-ok{border-color:rgba(255,255,255,.45);color:var(--lt-su-colore)}
+  .toast-act.toast-go{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--text-on-accent);font-weight:700}
   @media (pointer:coarse){ .toast-act{min-height:44px;padding:8px 16px} }
   /* Dove sta il messaggio. Il «bottom» era scritto inline nell'HTML, dove nessuna media query
      poteva toccarlo: su telefono l'avviso finiva SOPRA il dock, coprendo per 27 px i quattro
@@ -610,12 +622,12 @@
   @media (max-width:880px){ #cloudToast{bottom:calc(var(--dock-h,64px) + 12px)} }
   /* proposta «alleggerisco?» all'apertura di un progetto con planimetria pesante (25/12/2026): scheda piccola in basso, mai sopra il dock */
   #venuePropCard{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:89;
-    width:max-content;max-width:min(340px,calc(100vw - 24px));background:var(--n-900);color:#f3f4f6;border-radius:var(--rad-box-12);box-shadow:var(--elev-3);
+    width:max-content;max-width:min(340px,calc(100vw - 24px));background:var(--n-900);color:var(--lt-su-scuro-2);border-radius:var(--rad-box-12);box-shadow:var(--elev-3);
     padding:10px 12px;font-size:13px;line-height:1.4}
-  #venuePropCard .vp-s{margin-top:2px;font-size:12px;color:#9aa3b0}
+  #venuePropCard .vp-s{margin-top:2px;font-size:12px;color:var(--lt-su-scuro-muto)}
   #venuePropCard .vp-b{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
   #venuePropCard button{appearance:none;border:0;font:inherit;font-size:13px;cursor:pointer;border-radius:var(--rad-ctl-8);padding:5px 12px;min-height:30px}
-  #venuePropCard .vp-no{background:none;color:#cbd2dc;border:1px solid rgba(255,255,255,.35)}
+  #venuePropCard .vp-no{background:none;color:var(--lt-su-scuro-muto-2);border:1px solid rgba(255,255,255,.35)}
   #venuePropCard .vp-si{background:var(--accent);color:var(--text-on-accent);font-weight:700}
   #venuePropCard button:focus-visible{outline:2px solid #fff;outline-offset:2px}
   @media (pointer:coarse){ #venuePropCard button{min-height:38px} }
@@ -626,14 +638,14 @@
   @media (max-width:880px){ #venuePropCard{bottom:calc(70px + env(safe-area-inset-bottom,0px));left:12px;right:auto;transform:none;max-width:calc(100vw - 12px - 64px)} }
   /* toast "nuova versione" (SW): barra fissa in basso, sopra tutto, entrambi i temi */
   #updToast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);
-    z-index:90;display:flex;align-items:center;gap:12px;background:var(--n-900);color:#f3f4f6;
+    z-index:90;display:flex;align-items:center;gap:12px;background:var(--n-900);color:var(--lt-su-scuro-2);
     font-size:14px;padding:10px 12px 10px 16px;border-radius:var(--rad-avv-12);box-shadow:var(--elev-3);
     max-width:calc(100vw - 24px);white-space:nowrap}
   #updToast span{overflow:hidden;text-overflow:ellipsis}
   #updToast button{appearance:none;border:0;font:inherit;cursor:pointer}
   #updToast #updGo{background:var(--accent);color:var(--text-on-accent);font-weight:700;padding:7px 14px;border-radius:var(--rad-ctl-8);flex:none}
   #updToast #updGo:hover{background:var(--accent-strong)}
-  #updToast #updX{background:none;color:#9aa3b0;font-size:14px;padding:4px 6px;line-height:1;flex:none}
+  #updToast #updX{background:none;color:var(--lt-su-scuro-muto);font-size:14px;padding:4px 6px;line-height:1;flex:none}
   /* mobile: le barre bottom stanno SOPRA il dock (53px) e non si sovrappongono mai fra loro.
      NB: questo blocco deve stare DOPO le regole base di #updToast/#conflictBar (stessa specificità). */
   @media (max-width:880px){
@@ -643,8 +655,8 @@
       flex-direction:column;align-items:stretch;text-align:center}
     #conflictBar button{width:100%}
   }
-  #dragHint{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:#111827;color:#f3f4f6;font-size:13px;line-height:1.35;padding:9px 12px;border-radius:var(--rad-avv-9);box-shadow:0 6px 18px rgba(0,0,0,.22);z-index:30;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(92%,440px)}   /* width:max-content: con left:50% il testo aveva solo metà schermo, 4 righe sul telefono (25/12) */
-  #dragHint button{background:none;border:0;color:#9aa3b0;cursor:pointer;font-size:14px;line-height:1;padding:4px 6px;margin:-4px -6px -4px 0;flex:none}
+  #dragHint{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:var(--lt-scuro);color:var(--lt-su-scuro-2);font-size:13px;line-height:1.35;padding:9px 12px;border-radius:var(--rad-avv-9);box-shadow:0 6px 18px rgba(0,0,0,.22);z-index:30;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(92%,440px)}   /* width:max-content: con left:50% il testo aveva solo metà schermo, 4 righe sul telefono (25/12) */
+  #dragHint button{background:none;border:0;color:var(--lt-su-scuro-muto);cursor:pointer;font-size:14px;line-height:1;padding:4px 6px;margin:-4px -6px -4px 0;flex:none}
   @media (max-width:880px){ #dragHint{max-width:calc(100% - 120px)} }   /* sul telefono resta libero il pulsante «adatta» a destra */
   /* «Abbiamo ipotizzato questo»: sta sul palco senza bloccarlo — chi ha già capito lo chiude e va
      avanti, chi no lo legge riga per riga. Non è un modale: bloccare qui vorrebbe dire fermare
@@ -713,7 +725,7 @@
   #anelloSetup .an-seg .btn{border-radius:0;margin-left:-1px;min-width:44px}
   #anelloSetup .an-seg .btn:first-child{border-radius:var(--r-sm) 0 0 var(--r-sm);margin-left:0}
   #anelloSetup .an-seg .btn:last-child{border-radius:0 var(--r-sm) var(--r-sm) 0}
-  #anelloSetup .an-seg .btn.on{background:var(--accent);border-color:var(--accent);color:#fff;position:relative;z-index:1}
+  #anelloSetup .an-seg .btn.on{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent);position:relative;z-index:1}
   #anelloSetup .bs-foot{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:18px}
   @media (max-width:880px), (pointer:coarse){
     #anelloSetup .an-seg .btn,#anelloSetup .bs-foot .btn,#anelloSetup #anPre{min-height:44px}   /* anche il campo del nome: era alto 22 px, sotto il dito (revisione 06/10/2026) */
@@ -831,7 +843,7 @@
   #props .row-modello>*:first-child{flex:1 1 84px}
   #props .row-modello>*:last-child{flex:1.7 1 140px}
   #props .chk{display:block;font-size:13px;color:var(--n-700);margin:6px 0;cursor:pointer;line-height:1.3}
-  #props .chk input{flex:0 0 auto;width:36px;height:20px;border:none;padding:0;background:#c9c5bb;border-radius:var(--rad-tondo)}   /* v2.2: pillola piena come il prototipo — senza radius esplicito vinceva #props input{border-radius:8px} (id>attr) */
+  #props .chk input{flex:0 0 auto;width:36px;height:20px;border:none;padding:0;background:var(--lt-spento);border-radius:var(--rad-tondo)}   /* v2.2: pillola piena come il prototipo — senza radius esplicito vinceva #props input{border-radius:8px} (id>attr) */
   #props .chk input:checked{background:var(--accent)}
   body.dark #props .chk input{background:var(--border-strong)}
   #props input[type=range],body.dark #props input[type=range]{border:none;padding:0;background:transparent;box-shadow:none}
@@ -865,7 +877,7 @@
   .blk-corner{fill:#fff;stroke:var(--accent);stroke-width:2.5;cursor:grab}
   .blk-corner:hover{fill:var(--accent-tint)}
   .blkchip{border:1px solid var(--accent-soft);background:var(--surface);color:var(--text);border-radius:var(--rad-ctl-8);padding:5px 10px;font-size:12px;cursor:pointer}
-  .blkchip.sel{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .blkchip.sel{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent);font-weight:600}
   body.dark .blkchip{background:#0f141c;border-color:var(--border);color:var(--dk-testo-chiaro)}
   /* In modalità palco TUTTO quello che sta sopra passa in secondo piano e non risponde al clic:
      lì si lavora la forma del palco, non chi ci sta sopra. Le pedane comprese — la riga sotto le
@@ -916,9 +928,9 @@
   body.stage-edit #eventoSec,body.stage-edit #groupProps,body.stage-edit #noSel{display:none!important}
   body.stage-edit #selProps{display:none!important}
   body.stage-edit.riser-sel #selProps{display:block!important}   /* pedana selezionata in modalità palco: le sue proprietà servono (altezza, misure) */
-  body.stage-edit #bStageShape{background:var(--accent);color:#fff;border-color:var(--accent)}
+  body.stage-edit #bStageShape{background:var(--accent);color:var(--text-on-accent);border-color:var(--accent)}
   body.evento-edit #selProps,body.evento-edit #groupProps,body.evento-edit #noSel,body.evento-edit #stageEditPanel{display:none!important}
-  body.evento-edit #bEvento{background:var(--accent);color:#fff;border-color:var(--accent)}
+  body.evento-edit #bEvento{background:var(--accent);color:var(--text-on-accent);border-color:var(--accent)}
   .grid line{stroke:var(--grid-line);stroke-width:1}
   .grid line.m{stroke:var(--grid-major)}
   .cl{stroke:var(--axis);stroke-width:1.5;stroke-dasharray:22 16}
@@ -990,7 +1002,7 @@
   .insp-row.link:hover b{color:var(--accent)}
   #inspMixer{max-width:150px;border:1px solid var(--border);border-radius:var(--rad-box-7);padding:4px 6px;font-size:12px;background:var(--surface);color:var(--text)}
   /* Bolla assist stile Max sul cavo in hover (probing) */
-  .cab-tip{position:fixed;z-index:70;background:#111827;color:#f9fafb;font-size:12px;font-weight:600;letter-spacing:.2px;padding:5px 10px;border-radius:var(--rad-avv-7);box-shadow:0 6px 20px rgba(0,0,0,.28);pointer-events:none;white-space:nowrap}
+  .cab-tip{position:fixed;z-index:70;background:var(--lt-scuro);color:var(--lt-su-scuro-3);font-size:12px;font-weight:600;letter-spacing:.2px;padding:5px 10px;border-radius:var(--rad-avv-7);box-shadow:0 6px 20px rgba(0,0,0,.28);pointer-events:none;white-space:nowrap}
   body.dark .cab-tip{background:var(--dk-tip);color:var(--dk-tip-testo)}
   /* C3 · declutter stile Max: i cavi non collegati all'elemento in hover sfumano */
   .cabgrp{transition:opacity .16s ease}
@@ -1009,7 +1021,7 @@
   .bus-tag{flex:0 0 auto;font-size:9px;font-weight:700;border-radius:var(--rad-chip);padding:1px 7px;background:var(--n-100);color:var(--text-2)}
   .bus-nm{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .bus-out{flex:0 0 auto;font-family:ui-monospace,monospace;font-size:11px;background:var(--n-100);border-radius:var(--rad-chip-5);padding:1px 6px;cursor:pointer;white-space:nowrap}
-  .bus-out.pin{background:var(--n-800);color:#fff}
+  .bus-out.pin{background:var(--n-800);color:var(--lt-su-scuro)}
   .bus-out.miss{background:var(--danger-bg,#fee2e2);color:var(--danger,#b91c1c);font-weight:700}
   .bus-dst{flex:0 1 auto;max-width:110px;font-size:11px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .bus-x{flex:0 0 auto;color:var(--text-3);cursor:pointer;padding:0 3px;font-size:14px}
@@ -1023,13 +1035,13 @@
   .bus-chip::before{content:"+ ";color:var(--text-3);font-weight:700}   /* affordance: la pillola AGGIUNGE quel bus */
   .bus-chip:hover{border-color:var(--accent);color:var(--accent-strong);background:var(--accent-tint)}
   .bus-chip:hover::before{color:var(--accent-strong)}
-  .sbp.mon{background:#0891b2;border-color:#0891b2;color:#fff;cursor:default}
-  .sbp.snk{background:var(--dept-audio-fill,#0b7a70);border-color:var(--dept-audio-fill,#0b7a70);color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.25);cursor:default}
+  .sbp.mon{background:#0891b2;border-color:#0891b2;color:var(--lt-su-colore);cursor:default}
+  .sbp.snk{background:var(--dept-audio-fill,#0b7a70);border-color:var(--dept-audio-fill,#0b7a70);color:var(--lt-su-colore);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.25);cursor:default}
   /* .loadrow rimossa (29/07): la lista Power non è più una tabella a colonne — vedi .patch-lite.load-lite */
   .feed-seg{display:flex;align-items:center;border:1px solid var(--border);border-radius:var(--rad-ctl-8);overflow:hidden}
   .feed-seg>div{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;padding:6px 4px;font-size:12px;cursor:pointer;background:var(--surface);color:var(--text-2);transition:background var(--dur-fast) var(--ease),color var(--dur-fast) var(--ease)}
   .feed-seg>div:hover:not(.on){background:var(--n-100)}
-  .feed-seg>div.on{background:#c026d3;color:#fff;font-weight:600}
+  .feed-seg>div.on{background:#c026d3;color:var(--lt-su-colore);font-weight:600}
   /* Hub produzione: reparti */
   .prod-dept{display:flex;align-items:center;gap:9px;padding:7px 4px;border-bottom:1px solid var(--n-100);font-size:13px}
   .prod-dept:last-child{border-bottom:none}
@@ -1079,8 +1091,8 @@
   .di-seg button{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:none;border-left:1px solid var(--border);background:var(--surface);color:var(--text-2);font-size:12px;font-weight:600;padding:6px 4px;cursor:pointer;transition:.12s}
   .di-seg button:first-child{border-left:none}
   .di-seg button:hover{background:var(--accent-tint)}
-  .di-seg button.on{background:var(--accent);color:#fff}
-  .sbp.busout{background:#4f46e5;border-color:#4f46e5;color:#fff;cursor:default}
+  .di-seg button.on{background:var(--accent);color:var(--text-on-accent)}
+  .sbp.busout{background:#4f46e5;border-color:#4f46e5;color:var(--lt-su-colore);cursor:default}
   .cab-legend{pointer-events:none}
   .cab-legend-bg{fill:#ffffff;opacity:.82;stroke:#e5e7eb;stroke-width:1}
   .cab-legend-t{fill:#374151;font-size:9px;font-weight:600}
@@ -1095,9 +1107,9 @@
   .quick-add{position:fixed;z-index:60;width:288px;background:var(--panel,#fff);border:1px solid var(--bd-menu);border-radius:var(--rad-fin-13);
     box-shadow:0 14px 40px rgba(31,41,55,.16);overflow:hidden;display:flex;flex-direction:column;max-height:min(384px,70vh)}
   .qa-top{display:flex;align-items:center;gap:9px;padding:0 13px;flex:none}
-  .qa-mag{flex:none;width:15px;height:15px;color:#a8a196}   /* la regola globale svg{width:100%} la gonfiava a tutta la finestrella */
+  .qa-mag{flex:none;width:15px;height:15px;color:var(--lt-caldo-2)}   /* la regola globale svg{width:100%} la gonfiava a tutta la finestrella */
   .qa-inpwrap{position:relative;flex:1;min-width:0}
-  .qa-ghost{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;padding:11px 0;font-size:15px;line-height:normal;color:#c4beb4;white-space:nowrap;overflow:hidden;pointer-events:none}
+  .qa-ghost{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;padding:11px 0;font-size:15px;line-height:normal;color:var(--lt-caldo-3);white-space:nowrap;overflow:hidden;pointer-events:none}
   .qa-input{position:relative;width:100%;box-sizing:border-box;border:0;padding:11px 0;font-size:15px;background:transparent;color:var(--text,#111827);outline:none}
   .quick-add input{border:0!important;outline:0!important;box-shadow:none!important;background-image:none!important}   /* nessun bordo iniettato da estensioni o temi */
   /* …ma i tre !important vietavano anche l'anello del fuoco, che qui serve: chi arriva col Tab non
@@ -1107,12 +1119,12 @@
   .qa-body{overflow-y:auto;flex:1;min-height:0;border-top:1px solid var(--bd-menu-sottile)}
   .quick-add.qa-collapsed .qa-body,.quick-add.qa-collapsed .qa-foot{display:none}   /* campo vuoto: solo la barra di ricerca */
   .qa-list{list-style:none;margin:0;padding:5px 6px;display:flex;flex-direction:column;gap:1px}
-  .qa-sect{list-style:none;font-size:11px;color:#8d867b;padding:9px 12px 10px}
+  .qa-sect{list-style:none;font-size:11px;color:var(--lt-caldo);padding:9px 12px 10px}
   .qa-item{position:relative;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 12px;border-radius:var(--rad-riga-9);cursor:pointer}
-  .qa-ico{flex:none;width:28px;height:28px;border-radius:var(--rad-box-7);display:grid;place-items:center;background:rgba(141,134,123,.10);overflow:hidden}
+  .qa-ico{flex:none;width:28px;height:28px;border-radius:var(--rad-box-7);display:grid;place-items:center;background:var(--lt-tinta-calda);overflow:hidden}
   .qa-ico svg{display:block;width:24px!important;height:24px!important}   /* idem: batte svg{width:100%;height:100%} del canvas */
   .qa-name{font-size:14px;font-weight:500;color:var(--text,#111827);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
-  .qa-pill{flex:none;font-size:10px;font-weight:700;letter-spacing:.03em;color:#8d867b;background:#f3efe9;padding:3px 8px;border-radius:var(--rad-chip-99);
+  .qa-pill{flex:none;font-size:10px;font-weight:700;letter-spacing:.03em;color:var(--lt-caldo);background:var(--lt-pillola);padding:3px 8px;border-radius:var(--rad-chip-99);
     max-width:104px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .qa-namewrap{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.25}
   .qa-sub{font-size:12px;color:var(--text-2,#6b7280);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1122,10 +1134,10 @@
   .qa-item.sel .qa-name{color:var(--accent-ink);font-weight:640}
   .qa-item.sel .qa-pill{background:rgba(var(--accent-rgb),.13);color:var(--accent-ink)}
   .qa-item.sel .qa-ico{background:rgba(var(--accent-rgb),.14)}
-  .qa-foot{display:flex;align-items:center;gap:10px;padding:7px 12px;border-top:1px solid var(--bd-menu-sottile);font-size:11px;color:#8d867b;flex:none}
+  .qa-foot{display:flex;align-items:center;gap:10px;padding:7px 12px;border-top:1px solid var(--bd-menu-sottile);font-size:11px;color:var(--lt-caldo);flex:none}
   .qa-foot .qa-sp{margin-left:auto}
   .qa-kbd{font-size:10px;font-weight:700;border:1px solid var(--bd-menu);border-radius:var(--rad-chip-5);padding:1px 5px;
-    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#8d867b}
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--lt-caldo)}
   body.dark .quick-add{background:var(--dk-menu);border-color:var(--dk-menu-bordo)}
   /* menu contestuale sul cavo (tasto destro) */
   .cab-ctx{position:fixed;z-index:200;background:var(--panel,#fff);border:1px solid var(--bd-menu);border-radius:var(--rad-fin-10);box-shadow:0 12px 34px rgba(31,41,55,.18);padding:4px;min-width:158px;display:flex;flex-direction:column;gap:1px}
@@ -1345,14 +1357,14 @@
   .layer-slot{display:flex;align-items:center;justify-content:center;width:22px;height:22px}
   .layer-solo{font-size:10px;font-weight:800;width:17px;height:17px;line-height:1;display:flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:var(--rad-ctl-5);background:none;color:var(--text-3);cursor:pointer;padding:0}
   .layer-solo:hover{border-color:var(--accent);color:var(--accent)}
-  .layer-solo.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .layer-solo.on{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent)}
   .layer-trash:hover{color:var(--danger,#dc2626)}
   /* selettore stile cavi = segmented control (UI cablaggio, passata 21/07) */
   .layer-cabstyle{gap:0;padding:4px 8px 8px 24px}
   .layer-cabstyle .adv-btn{border-radius:0;margin-left:-1px;flex:1;justify-content:center;white-space:nowrap}
   .layer-cabstyle .adv-btn:first-child{border-radius:var(--rad-ctl-7) 0 0 var(--rad-ctl-7);margin-left:0}
   .layer-cabstyle .adv-btn:last-child{border-radius:0 var(--rad-ctl-7) var(--rad-ctl-7) 0}
-  .layer-cabstyle .adv-btn.on{background:var(--accent);border-color:var(--accent);color:#fff;position:relative;z-index:1}
+  .layer-cabstyle .adv-btn.on{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent);position:relative;z-index:1}
   /* punti sezione (layer tecnici) + legenda */
   .secdot-c{stroke:#fff;stroke-width:2.5}
   .secdot-lbl{font-size:9.5px;fill:#334155;paint-order:stroke;stroke:#fff;stroke-width:2.4px;font-weight:600}
@@ -1365,8 +1377,8 @@
     transition:background var(--dur-fast) var(--ease),border-color var(--dur-fast) var(--ease),color var(--dur-fast) var(--ease),box-shadow var(--dur-fast) var(--ease)}
   .adv-btn svg{width:14px;height:14px}
   .adv-btn:hover{border-color:var(--accent);background:var(--accent-tint);color:var(--accent-strong)}
-  .adv-btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
-  .adv-btn.on:hover{background:var(--accent-strong);color:#fff}
+  .adv-btn.on{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent)}
+  .adv-btn.on:hover{background:var(--accent-strong);color:var(--text-on-accent)}
   .adv-btn:focus-visible{outline:none;box-shadow:0 0 0 3px var(--focus-ring)}
   .adv-reset:hover{color:var(--danger,#dc2626)}
   /* D-L1A: riga layer col motore spento = invito ad attivare */
@@ -1395,7 +1407,7 @@
   .audit-hint{color:var(--text-3);margin-left:14px}
   .audit-fix{flex:0 0 auto;align-self:center;border:1px solid var(--accent);background:var(--surface);color:var(--accent);
     font-size:11px;font-weight:600;padding:3px 9px;border-radius:var(--rad-ctl-pill);cursor:pointer;white-space:nowrap;line-height:1.3}
-  .audit-fix:hover{background:var(--accent);color:#fff}
+  .audit-fix:hover{background:var(--accent);color:var(--text-on-accent)}
   .audit-acts{flex:0 0 auto;align-self:center;display:flex;flex-direction:column;gap:4px;align-items:stretch}   /* due rimedi sulla stessa voce (19/10/2026) */
   .audit-acts .audit-fix{align-self:stretch}   /* revisione 19/10/2026: l'align-self:center di .audit-fix vinceva sullo stretch e «Mostra» restava più stretto di «Togli il doppione» */
   body.dark .audit-fix{background:var(--dk-campo)}
@@ -1531,7 +1543,7 @@
   .lite-trash:hover{color:var(--danger);background:var(--danger-bg)}
   /* il fulmine è SEMPRE visibile (28/07): con opacity:0 il comando principale non si vedeva */
   .cab-one{color:var(--accent-strong);font-size:11px;border-color:var(--accent-soft);background:var(--accent-tint)}
-  .cab-one:hover{background:var(--accent);border-color:var(--accent);color:#fff}
+  .cab-one:hover{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent)}
   .lite-btn:focus-visible{outline:none;box-shadow:0 0 0 3px var(--focus-ring)}
   .patch-empty{color:var(--text-3);font-size:12px;padding:8px 2px;line-height:var(--lh-snug)}
   /* la barra dice a che punto sei, e a destra quanto è piena la stage box (o, sul Power, la fase più carica) */
@@ -1780,7 +1792,7 @@ svg.names-hidden .orc-name{display:none}
   .item:hover:not(.selected) .selbox{stroke:#9aa3af;stroke-width:1.2;stroke-dasharray:6 4;fill:var(--select-fill)}
   .item.selected .selbox{stroke:var(--accent);stroke-width:1.6;stroke-dasharray:7 5;fill:var(--select-fill)}
   /* modale organico orchestra */
-  .modal{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;background:rgba(17,24,39,.45);display:flex;align-items:center;justify-content:center;z-index:50}
+  .modal{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;background:var(--lt-velo-45);display:flex;align-items:center;justify-content:center;z-index:50}
   .modal[hidden]{display:none}
   .mcard{background:var(--surface);border-radius:var(--r-xl);padding:18px 20px;width:600px;max-height:88vh;overflow:auto;box-shadow:var(--elev-4)}
   .mcard h2{font-size:16px;margin-bottom:4px}
@@ -1932,7 +1944,7 @@ svg.names-hidden .orc-name{display:none}
   /* N11_usa_3 (A3): la pastiglia resta 18 px, l'area di tocco arriva a 44 con un ::before invisibile, simmetrica (±12 px) e dentro il contenitore, che non ritaglia più; non copre il titolo né la riga del palco */
   .sc-pill-m::before{content:"";position:absolute;left:-8px;right:-8px;top:-13px;bottom:-13px}
   .sc-pill-m{position:relative;flex:0 0 auto;margin:1px 0 1px 6px;border:1px solid var(--accent-soft);background:var(--surface);color:var(--accent-strong);z-index:2;border-radius:var(--rad-chip);font:600 11px/14px var(--font-ui);padding:0 8px;cursor:pointer}
-  .sc-ov{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:330;background:rgba(38,33,24,.22);display:flex;justify-content:flex-end;align-items:stretch}
+  .sc-ov{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:330;background:var(--lt-velo-caldo-22);display:flex;justify-content:flex-end;align-items:stretch}
   .sc-ov[hidden]{display:none}
   .sc-pan{width:min(440px,100vw);height:100%;box-sizing:border-box;background:var(--surface);color:var(--text);border-left:1px solid var(--border);box-shadow:var(--elev-4);display:flex;flex-direction:column;font-family:var(--font-ui);min-height:0}
   .sc-grip{display:none}
@@ -2106,13 +2118,13 @@ svg.names-hidden .orc-name{display:none}
   .rack-uslot{height:26px;border-bottom:1px dashed #3a3a40;position:relative;display:flex;align-items:center}
   .rack-uslot:last-child{border-bottom:none}
   .rack-unum{position:absolute;left:-13px;font-size:8px;color:#8b8b93}
-  .rack-dev{position:absolute;left:0;right:0;top:2px;border-radius:var(--rad-box-4);background:#0d9488;color:#fff;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:space-between;padding:0 8px;box-shadow:inset 0 -2px 0 rgba(0,0,0,.28);overflow:hidden;white-space:nowrap}
+  .rack-dev{position:absolute;left:0;right:0;top:2px;border-radius:var(--rad-box-4);background:#0d9488;color:var(--lt-su-colore);font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:space-between;padding:0 8px;box-shadow:inset 0 -2px 0 rgba(0,0,0,.28);overflow:hidden;white-space:nowrap}
   .rack-dev small{font-weight:400;opacity:.75;font-size:9px;margin-left:8px}
   /* F2: griglia porte stagebox + popover porta/nome breve */
   .sbports{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin-top:3px}
   .sbp{aspect-ratio:1;border-radius:var(--rad-ctl-5);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;cursor:pointer;border:1px solid var(--border);color:var(--text-3);background:var(--surface)}
-  .sbp.uso{background:var(--dept-audio,#0d9488);border-color:var(--dept-audio,#0d9488);color:#fff;cursor:default}
-  .sbp.pin{background:var(--n-800);border-color:var(--n-800);color:#fff;cursor:default}
+  .sbp.uso{background:var(--dept-audio,#0d9488);border-color:var(--dept-audio,#0d9488);color:var(--lt-su-colore);cursor:default}
+  .sbp.pin{background:var(--n-800);border-color:var(--n-800);color:var(--lt-su-scuro);cursor:default}
   .sbp.ris{background:var(--warning-bg);border-color:var(--warning-border);color:var(--warning)}
   /* ═══ CHANNEL LIST a schermo intero (28/07, variante C) ═══
      La lista completa accanto a una miniatura del palco: si compila guardando dove sono gli strumenti. */
@@ -2124,7 +2136,7 @@ svg.names-hidden .orc-name{display:none}
   body.cl-open .modal{z-index:320}
   body.cl-open #confirmModal{z-index:340}   /* la conferma resta sopra ogni dialogo, come fuori di qui */
   body.cl-open #cloudToast{z-index:360}     /* e il messaggio si legge sopra tutto */
-  .cl-ov{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:300;background:rgba(38,33,24,.42);backdrop-filter:blur(2px);
+  .cl-ov{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:300;background:var(--lt-velo-caldo-42);backdrop-filter:blur(2px);
     display:flex;align-items:center;justify-content:center;padding:24px}
   .cl-ov[hidden]{display:none}
   .cl-win{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--elev-4);
@@ -2139,7 +2151,7 @@ svg.names-hidden .orc-name{display:none}
   .cl-stage{width:236px;flex:0 0 auto;border-right:1px solid var(--border);background:var(--n-50);
     padding:12px;display:flex;flex-direction:column;gap:6px}
   .cl-lbl{font-size:10px;letter-spacing:.6px;text-transform:uppercase;color:var(--text-3);text-align:center}
-  .cl-mini{background:#fff;border:1px solid var(--border-strong);border-radius:var(--rad-segno-5);flex:0 0 auto;
+  .cl-mini{background:var(--lt-bianco);border:1px solid var(--border-strong);border-radius:var(--rad-segno-5);flex:0 0 auto;
     width:100%;aspect-ratio:3/2;max-height:min(46vh,340px)}
   .cl-mini svg{width:100%;height:100%;display:block}
   .cl-mini-stage{fill:#fff;stroke:var(--border-strong)}
@@ -2211,7 +2223,7 @@ svg.names-hidden .orc-name{display:none}
   .cl-sw{position:relative;display:inline-block;width:34px;height:19px;vertical-align:middle}
   .cl-sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
   .cl-sw span{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;background:var(--n-300);border-radius:var(--r-pill);transition:background .15s}
-  .cl-sw span:before{content:"";position:absolute;width:15px;height:15px;left:2px;top:2px;background:#fff;
+  .cl-sw span:before{content:"";position:absolute;width:15px;height:15px;left:2px;top:2px;background:var(--lt-bianco);
     border-radius:50%;transition:transform .15s}
   .cl-sw input:checked+span{background:var(--accent)}
   .cl-sw input:checked+span:before{transform:translateX(15px)}
@@ -2222,7 +2234,7 @@ svg.names-hidden .orc-name{display:none}
   .cl-act{width:46px;text-align:center}
   .cl-zap{appearance:none;border:1px solid var(--accent-soft);background:var(--accent-tint);color:var(--accent-strong);
     width:27px;height:24px;border-radius:var(--r-sm);cursor:pointer;font-size:13px;line-height:1}
-  .cl-zap:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .cl-zap:hover{background:var(--accent);color:var(--text-on-accent);border-color:var(--accent)}
   .cl-free,.cl-unlink{appearance:none;border:0;background:none;color:var(--text-3);font-size:15px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:var(--rad-ctl-5)}
   .cl-free:hover,.cl-unlink:hover{color:var(--danger);background:var(--danger-bg)}
   .cl-free:focus-visible,.cl-unlink:focus-visible{outline:none;box-shadow:0 0 0 3px var(--focus-ring)}
@@ -2424,7 +2436,7 @@ svg.names-hidden .orc-name{display:none}
   body.dark #frameBox h3{color:#60a5fa}
   body.dark #frameBox label{color:#cdd9ee}
   /* ===== drawer mobile ===== */
-  #mobBackdrop{display:none;position:fixed;top:0;right:0;bottom:0;left:0;inset:0;background:rgba(17,24,39,.42);z-index:55}
+  #mobBackdrop{display:none;position:fixed;top:0;right:0;bottom:0;left:0;inset:0;background:var(--lt-velo-42);z-index:55}
   /* ===== CHROME MOBILE (visibile solo < 880px) ===== */
   /* Una riga da 56 px (13/09): nome del progetto, sotto le misure e lo stato del salvataggio, poi
      annulla e ripeti. Il nome è un campo che non sembra un campo finché non lo tocchi. */
@@ -2454,7 +2466,7 @@ svg.names-hidden .orc-name{display:none}
   .mact-consul:hover{text-decoration:underline}
   /* Export come modale centrato (#framePanel diventa overlay) */
   body.export-menu #framePanel:not([hidden]){position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:50;display:flex;align-items:flex-start;justify-content:center;
-    background:rgba(17,24,39,.45);padding:48px 16px;overflow-y:auto}
+    background:var(--lt-velo-45);padding:48px 16px;overflow-y:auto}
   .exp-card{background:var(--surface);border-radius:var(--r-xl);box-shadow:var(--elev-4);width:340px;max-width:100%;padding:16px 18px 18px}
   .exp-head{display:flex;align-items:center;margin-bottom:10px}
   .exp-head h4{font-size:16px;font-weight:700;color:var(--text)}
@@ -2828,7 +2840,7 @@ svg.names-hidden .orc-name{display:none}
     .layer-slot .layer-ico svg{width:18px;height:18px;flex:0 0 auto}
     .layer-slot .layer-ico.layer-solo,.layer-slot .layer-solo{width:19px;height:19px;min-width:0;min-height:0}
   }  /* ===== Pannello informativo SEO "Cos'è uno stage plot" (overlay, non tocca il grid) ===== */
-  #learn{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:70;background:rgba(17,24,39,.55);display:none;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:24px 16px}
+  #learn{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:70;background:var(--lt-velo-55);display:none;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:24px 16px}
   #learn.open{display:block}
   .learn-card{max-width:760px;margin:0 auto;background:var(--surface);color:var(--text);border-radius:var(--rad-fin-16);padding:30px clamp(20px,4vw,44px) 40px;box-shadow:var(--elev-4);line-height:1.6}
   .learn-card .learn-close{float:right;border:none;background:var(--n-100);border-radius:var(--rad-ctl-tondo);width:34px;height:34px;font-size:17px;cursor:pointer;color:var(--n-700)}
@@ -2850,7 +2862,7 @@ svg.names-hidden .orc-name{display:none}
   .learn-card p a,.learn-card li a,.learn-card .learn-faq a{color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:2px}
   body.dark .learn-card p a,body.dark .learn-card li a,body.dark .learn-card .learn-faq a{color:var(--accent-bright)}
   .learn-card .learn-cta{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:24px}
-  .learn-card .learn-cta .primary{display:inline-flex;align-items:center;gap:6px;border-radius:var(--r-md);padding:11px 20px;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;border:1px solid var(--accent);background:var(--accent);color:#fff}
+  .learn-card .learn-cta .primary{display:inline-flex;align-items:center;gap:6px;border-radius:var(--r-md);padding:11px 20px;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;border:1px solid var(--accent);background:var(--accent);color:var(--text-on-accent)}
   .learn-card .learn-cta .primary:hover{background:var(--accent-strong);border-color:var(--accent-strong)}
   body.dark .learn-card{background:var(--surface);color:var(--text)}
   body.dark .learn-card p,body.dark .learn-card ul,body.dark .learn-card ol{color:var(--dk-testo-chiaro)}
@@ -2866,7 +2878,7 @@ body.viewmode #svg { pointer-events: none; }
 body.viewmode #viewBar {
   position: fixed; top: 0; left: 0; right: 0; z-index: 50;
   display: flex; align-items: center; gap: 12px;
-  padding: 8px 14px; background: #111827; color: #fff; font-size: 14px;
+  padding: 8px 14px; background: var(--lt-scuro); color: var(--lt-su-scuro); font-size: 14px;
 }
 body.viewmode main { position: fixed; top:44px;right:0;bottom:0;left:0;inset: 44px 0 0 0; }
 /* Link fisso (25/11/2026): fascia sotto la barra del lettore quando esiste una versione più recente. Solo l'avviso, mai il contenuto. */
@@ -2938,7 +2950,7 @@ body.miczone-lock #layMicZones{ pointer-events:none; }
    non con un pointer-events:auto, che scavalcherebbe il lucchetto del Palco (#layItems) ereditato. */
 .solo-bg:not(.solo-prende){ pointer-events:none; }
 #lockBar { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 45;
-  display: flex; align-items: center; gap: 14px; background: #7c4a12; color: #fff; padding: 9px 15px;
+  display: flex; align-items: center; gap: 14px; background: #7c4a12; color: var(--lt-su-scuro); padding: 9px 15px;
   border-radius: var(--rad-avv-pill); font: 13px/1.3 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
   box-shadow: 0 8px 26px rgba(0,0,0,.3); max-width: 92vw; }
 #lockBar[hidden] { display: none; }
@@ -2951,7 +2963,7 @@ body.cl-open #lockBar, body.cloud-aperto #lockBar { display: none; }
 #lockBar svg { width: 15px; height: 15px; flex: 0 0 auto; }
 #lockBar .lb-msg { display: inline-flex; align-items: center; white-space: nowrap; }
 #lockBar b { font-weight: 700; margin-right: .3em; }   /* 17/12: nel flex lo spazio fra «bloccato» e «—» spariva */
-#lockBar button { border: 1px solid rgba(255,255,255,.55); background: rgba(255,255,255,.14); color: #fff;
+#lockBar button { border: 1px solid rgba(255,255,255,.55); background: rgba(255,255,255,.14); color: var(--lt-su-scuro);
   border-radius: var(--rad-ctl-7); padding: 5px 13px; font-weight: 600; cursor: pointer; flex: 0 0 auto; }
 #lockBar button:hover { background: rgba(255,255,255,.24); }
 /* Telefono (17/12/2026, segnalazione di Simone): la pillola usciva a destra (Sblocca tagliato) e copriva la barra in basso.
@@ -2971,9 +2983,9 @@ body.cl-open #lockBar, body.cloud-aperto #lockBar { display: none; }
 body.livesession:not(.viewmode) #viewBar {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
   display: flex; align-items: center; gap: 12px;
-  padding: 8px 14px; background: var(--accent); color: #fff; font-size: 14px;
+  padding: 8px 14px; background: var(--accent); color: var(--text-on-accent); font-size: 14px;
 }
-#viewBar #viewSave { margin-left:8px; border:1px solid #fff; background:transparent; color:#fff; border-radius:var(--rad-ctl-6); padding:4px 10px; cursor:pointer; }
+#viewBar #viewSave { margin-left:8px; border:1px solid #fff; background:transparent; color:var(--lt-su-scuro); border-radius:var(--rad-ctl-6); padding:4px 10px; cursor:pointer; }
 #viewBar { display: none; }
 /* ===== Editor consulenza (audit/roadmap 1B) ===== */
 /* Il pulsante Channel list è riservato al consulente (modalità editor ?view=) */
@@ -2996,39 +3008,39 @@ body.chan-edit #noSel,
 body.chan-edit #mActions { display: none !important; }
 .clsec-head{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none;-webkit-user-select:none;border:1px solid var(--border,#e5e7eb);border-radius:var(--rad-riga-8);padding:7px 10px;margin:8px 0 0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-2,#374151);background:var(--surface-2,#f8fafc)}
 .clsec-head:hover{background:var(--surface-3,#eceef1)}
-.clsec-head.open{background:#1f2937;border-color:#1f2937;color:#fff}
+.clsec-head.open{background:var(--lt-scuro-2);border-color:#1f2937;color:var(--lt-su-scuro)}
 /* contatore e freccetta erano grigio-chiaro su bianco: 2,2:1 e 2,4:1, sotto la soglia in TUTTI E DUE
    i temi — il numero di canali della sezione non si leggeva (sonda contrasti 04/08) */
-.clsec-head .cl-caret{font-size:10px;color:#6b7280;transition:transform .15s ease;display:inline-block;width:10px;flex:0 0 10px}
-.clsec-head.open .cl-caret{transform:rotate(90deg);color:#cbd5e1}
+.clsec-head .cl-caret{font-size:10px;color:var(--lt-muto);transition:transform .15s ease;display:inline-block;width:10px;flex:0 0 10px}
+.clsec-head.open .cl-caret{transform:rotate(90deg);color:var(--lt-su-scuro-muto-3)}
 .clsec-head .cl-lbl{flex:1}
-.clsec-head .cl-count{font-size:10px;font-weight:700;color:#6b7280;background:var(--surface);border-radius:var(--rad-chip);padding:1px 8px;min-width:20px;text-align:center}
-.clsec-head.open .cl-count{background:#374151;color:#cbd5e1}
+.clsec-head .cl-count{font-size:10px;font-weight:700;color:var(--lt-muto);background:var(--surface);border-radius:var(--rad-chip);padding:1px 8px;min-width:20px;text-align:center}
+.clsec-head.open .cl-count{background:var(--lt-scuro-3);color:var(--lt-su-scuro-muto-3)}
 .clsec-head .btn{padding:3px 8px;font-size:11px;margin-left:2px}
-.clsec-head.open .btn{background:#374151;border-color:#4b5563;color:#e5e7eb}
-.clsec-head.open .btn:hover{background:#4b5563}
+.clsec-head.open .btn{background:var(--lt-scuro-3);border-color:#4b5563;color:var(--lt-su-scuro-muto-4)}
+.clsec-head.open .btn:hover{background:var(--lt-scuro-4)}
 .clsec-body{display:none;padding:8px 0 4px}
 .clsec-body.open{display:block}
 .clrow{display:grid;gap:4px;align-items:center;margin-bottom:6px}
 .clrow-in{grid-template-columns:20px 1fr 64px 50px 26px 58px 16px}   /* grip src mic stand 48v forn. del */
 .clrow-out{grid-template-columns:20px 1fr 92px 1fr 58px 16px}        /* grip dest tipo chi forn. del */
-.clrow .cltype,.clrow .clby{padding:3px 4px;font-size:11px;border:1px solid var(--border,#e5e7eb);border-radius:var(--rad-ctl-6);background:#fff;min-width:0;color:#374151}
+.clrow .cltype,.clrow .clby{padding:3px 4px;font-size:11px;border:1px solid var(--border,#e5e7eb);border-radius:var(--rad-ctl-6);background:var(--lt-bianco);min-width:0;color:var(--lt-testo-2)}
 .clrow .who{min-width:0}
-.clrow .n{font-size:11px;color:#9ca3af;text-align:center;border-radius:var(--rad-chip-4)}
+.clrow .n{font-size:11px;color:var(--lt-fioco);text-align:center;border-radius:var(--rad-chip-4)}
 .clrow .n.grip{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
-.clrow .n.grip:hover{background:#eef0f2;color:#6b7280}
+.clrow .n.grip:hover{background:var(--lt-presa-hover);color:var(--lt-muto)}
 .clrow .n.grip:active{cursor:grabbing}
-.clrow.dragging{opacity:.55;background:#eef2ff;border-radius:var(--rad-riga-6)}
+.clrow.dragging{opacity:.55;background:var(--lt-trascina);border-radius:var(--rad-riga-6)}
 #props .clrow input{padding:4px 6px;font-size:12px}
 .clrow .src,.clrow .mic,.clrow .stand,.clrow .notes{min-width:0}
 .clrow .notes{grid-column:2 / -1}
-.clrow .p48{display:flex;align-items:center;justify-content:center;font-size:10px;color:#6b7280;border:1px solid var(--border,#e5e7eb);border-radius:var(--rad-ctl-7);height:26px}
+.clrow .p48{display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--lt-muto);border:1px solid var(--border,#e5e7eb);border-radius:var(--rad-ctl-7);height:26px}
 .clrow .p48 input{width:auto;margin:0}
-.clrow .del{border:none;background:none;color:#cbd0d6;cursor:pointer;font-size:15px;line-height:1;padding:0}
+.clrow .del{border:none;background:none;color:var(--lt-spento-testo);cursor:pointer;font-size:15px;line-height:1;padding:0}
 .clrow .del:hover{color:#b91c1c}
 .clactions{display:flex;gap:6px;margin:5px 0 4px}
 .clactions .btn{padding:5px 9px;font-size:12px}
-.clempty{font-size:12px;color:#b6bbc2;margin:2px 0 4px;line-height:var(--lh-snug)}
+.clempty{font-size:12px;color:var(--lt-spento-testo-2);margin:2px 0 4px;line-height:var(--lh-snug)}
 /* PANNELLO DELLA CONSULENZA IN TEMA SCURO (05/08, scelta A2 di Simone sul mockup). Era un'isola
    chiara dentro l'app scura: i campi del rider avevano il bianco scritto NEL MARKUP (nessun CSS
    poteva toglierlo, per questo sono passati a .rd-i), le intestazioni usavano --surface-2, che non
@@ -3055,8 +3067,8 @@ body.dark .clempty{color:var(--text-3)}
 /* ===== 1C — il cliente vede la channel list live (toggle, sola lettura) ===== */
 #viewToggle{ display:none; }
 body.consult-viewer #viewToggle{ display:inline-flex; gap:4px; margin-left:12px; }
-#viewToggle button{ border:1px solid rgba(255,255,255,.45); background:transparent; color:#fff; border-radius:var(--rad-ctl-6); padding:3px 10px; cursor:pointer; font:inherit; font-size:13px; }
-#viewToggle button.vt-on{ background:#fff; color:#111827; border-color:#fff; }
+#viewToggle button{ border:1px solid rgba(255,255,255,.45); background:transparent; color:var(--lt-su-colore); border-radius:var(--rad-ctl-6); padding:3px 10px; cursor:pointer; font:inherit; font-size:13px; }
+#viewToggle button.vt-on{ background:var(--lt-bianco); color:var(--lt-inchiostro); border-color:#fff; }
 /* toggle su "Channel list": nascondi il canvas, mostra la channel list a piena pagina */
 body.viewmode.consult-viewer.cl-view main{ display:none; }
 body.viewmode.consult-viewer.cl-view #props{ display:block !important; position:fixed; top:44px;right:0;bottom:0;left:0;inset:44px 0 0 0; overflow-y:auto; padding:16px 16px 40px; z-index:20; background:var(--surface); }
@@ -3071,8 +3083,8 @@ body.viewmode.consult-viewer.cl-view #props #chanlist{ display:block; max-width:
 .pdf-rider-sheet .pdf-rider-crow b{ color:#111827; }
 .pdf-rider-sheet .pdf-rider-status{ display:inline-block; margin:0 14px 8px; padding:3px 11px; border-radius:var(--rad-chip-12); color:#fff; font-size:11px; font-weight:800; letter-spacing:.4px; }
 /* T5 — controllo stato nell'header dell'editor + badge nel link condiviso */
-.hdr-status{ font-size:12px; font-weight:700; padding:3px 9px 3px 8px; border:1.5px solid #6b7280; border-radius:var(--rad-ctl-pill-14); background:transparent; color:#6b7280; cursor:pointer; -webkit-appearance:none; appearance:none; }
-.hdr-approver{ width:130px; font-size:12px; padding:4px 8px; border:1px solid var(--border,#e5e7eb); border-radius:var(--rad-ctl-8); background:#fff; color:#111; }
+.hdr-status{ font-size:12px; font-weight:700; padding:3px 9px 3px 8px; border:1.5px solid #6b7280; border-radius:var(--rad-ctl-pill-14); background:transparent; color:var(--lt-muto); cursor:pointer; -webkit-appearance:none; appearance:none; }
+.hdr-approver{ width:130px; font-size:12px; padding:4px 8px; border:1px solid var(--border,#e5e7eb); border-radius:var(--rad-ctl-8); background:var(--lt-bianco); color:var(--lt-inchiostro-pieno); }
 /* T6 — varianti/scene: SCHEDE sempre in vista accanto al titolo (14/09; prima una barra con select,
    visibile solo con ≥2 varianti). La scheda attiva è in rilievo; «+» ne crea una copia. */
 /* variante con contenuto uguale a un'altra (06/10): una nota piccola, non un allarme */
@@ -3094,7 +3106,7 @@ body.viewmode.consult-viewer.cl-view #props #chanlist{ display:block; max-width:
 #verBanner .vb-testo span{font-size:12px;color:var(--text-2)}
 #verBanner .vb-az{display:flex;gap:6px;flex:0 0 auto}
 #verBanner button{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:var(--rad-ctl-7);padding:5px 11px;font-weight:600;font-size:12px;cursor:pointer}
-#verBanner button:first-child{background:var(--accent);border-color:var(--accent);color:#fff}
+#verBanner button:first-child{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent)}
 @media (max-width:600px){ #verBanner{top:62px;padding:6px 9px;gap:6px} #verBanner .vb-testo span{display:none} #verBanner button{padding:5px 8px} }
 body.ver-chiusa #catalog{pointer-events:none;opacity:.55}
 body.ver-chiusa #props input,body.ver-chiusa #props select,body.ver-chiusa #props textarea,body.ver-chiusa #props button,
@@ -3114,7 +3126,7 @@ body.ver-chiusa .rot-handle,body.ver-chiusa .rs-handle,body.ver-chiusa .mz-vtx,b
 .var-menu .mi-danger{color:var(--danger)}
 .var-menu .mi[hidden]{display:none}
 /* «Cosa cambia rispetto a…» (19/10/2026): finestra con l'elenco delle differenze fra due varianti; a tutta larghezza sul telefono */
-#varDiffModal{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:320;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:18px}
+#varDiffModal{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:320;background:var(--lt-velo-blu-55);display:none;align-items:center;justify-content:center;padding:18px}
 #varDiffModal .cfr-box{background:var(--surface);color:var(--text);border-radius:var(--r-xl);width:100%;max-width:560px;max-height:min(86vh,720px);display:flex;flex-direction:column;box-shadow:var(--elev-4);font-family:var(--font-ui);overflow:hidden}
 #varDiffModal .cfr-testa{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 18px 6px}
 #varDiffModal h3{margin:0;font-size:18px}
@@ -3137,7 +3149,7 @@ body.ver-chiusa .rot-handle,body.ver-chiusa .rs-handle,body.ver-chiusa .mz-vtx,b
 #varDiffModal .cfr-piu{min-height:44px;padding:0 14px;border:1px solid var(--border);border-radius:var(--r-md);background:transparent;color:var(--accent-strong);font:600 14px var(--font-ui);cursor:pointer}
 #varDiffModal button:focus-visible,#varDiffModal select:focus-visible{outline:none;box-shadow:0 0 0 3px var(--focus-ring)}
 @media (max-width:600px){ #varDiffModal{padding:0;align-items:stretch} #varDiffModal .cfr-box{max-width:none;max-height:none;border-radius:0} }
-.vb-status{ font-size:11px; font-weight:700; padding:2px 9px; border-radius:var(--rad-chip-11); color:#fff; background:#6b7280; }
+.vb-status{ font-size:11px; font-weight:700; padding:2px 9px; border-radius:var(--rad-chip-11); color:var(--lt-su-colore); background:#6b7280; }
 /* T3 — liste tecniche nel link condiviso normale: tab su una lista → nascondi il canvas, mostra le tabelle a piena pagina */
 #viewLists{ display:none; }
 body.viewmode.lists-view main{ display:none; }
@@ -3188,7 +3200,7 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
 #fbBox .fb-chips{display:flex;gap:7px;margin:8px 0 12px}
 #fbBox .fb-chip{flex:1;text-align:center;font-size:12px;font-weight:600;padding:6px 0;border-radius:var(--rad-ctl-8);
   background:var(--bg);border:1px solid var(--border);color:var(--text-2);cursor:pointer}
-#fbBox .fb-chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#fbBox .fb-chip.on{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent)}
 /* Etichetta a sinistra, interruttore a destra: la forma che hanno tutte le opzioni del pannello
    (`#props .chk`, row-reverse). La ripeto qui perché su telefono il box esce dalla colonna, e fuori
    da #props quella regola non lo raggiunge: senza, la stessa riga avrebbe l'interruttore a sinistra
@@ -3219,7 +3231,7 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
   font-size:11px;padding:4px 9px;cursor:pointer;min-height:28px}
 #fbBox .fb-shot .via:hover{border-color:#dc2626;color:#dc2626}
 /* il ritaglio sta sopra tutto, anche sopra il box del feedback (z-index 900) */
-#fbCrop{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:1400;background:#0f172a}
+#fbCrop{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:1400;background:var(--lt-scuro-foto)}
 #fbCrop[hidden]{display:none}
 #fbCrop canvas{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;width:100%;height:100%;object-fit:contain;cursor:crosshair;touch-action:none}
 /* Il rettangolo è un buco: NON si dipinge sopra, e a oscurare tutto il resto è la sua ombra
@@ -3227,7 +3239,7 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
    la parte che si sta guardando. */
 #fbCrop .sel{position:absolute;outline:2px solid var(--accent-bright);outline-offset:-1px;
   box-shadow:0 0 0 9999px rgba(15,23,42,.55);cursor:move;touch-action:none}
-#fbCrop .sel .m{position:absolute;background:#fff;border:1.5px solid var(--accent-bright);
+#fbCrop .sel .m{position:absolute;background:var(--lt-bianco);border:1.5px solid var(--accent-bright);
   border-radius:var(--rad-segno-2);box-shadow:0 0 0 1px rgba(15,23,42,.25)}
 #fbCrop .sel .m[data-p=nw]{left:-7px;top:-7px;width:13px;height:13px;cursor:nwse-resize}
 #fbCrop .sel .m[data-p=ne]{right:-7px;top:-7px;width:13px;height:13px;cursor:nesw-resize}
@@ -3237,14 +3249,14 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
 #fbCrop .sel .m[data-p=s]{left:50%;bottom:-5px;margin-left:-12px;width:24px;height:9px;cursor:ns-resize}
 #fbCrop .sel .m[data-p=w]{top:50%;left:-5px;margin-top:-12px;width:9px;height:24px;cursor:ew-resize}
 #fbCrop .sel .m[data-p=e]{top:50%;right:-5px;margin-top:-12px;width:9px;height:24px;cursor:ew-resize}
-#fbCrop .sel .misura{position:absolute;left:0;top:-25px;background:var(--accent);color:#fff;
+#fbCrop .sel .misura{position:absolute;left:0;top:-25px;background:var(--accent);color:var(--text-on-accent);
   font-size:12px;font-weight:700;padding:2px 8px;border-radius:var(--rad-chip-5);white-space:nowrap;pointer-events:none}
-#fbCrop .sel.alto .misura{top:4px;left:4px;background:rgba(15,23,42,.75)}   /* attaccato al bordo alto: la targhetta rientra, o finisce fuori dallo schermo */
+#fbCrop .sel.alto .misura{top:4px;left:4px;background:var(--lt-velo-blu-75)}   /* attaccato al bordo alto: la targhetta rientra, o finisce fuori dallo schermo */
 #fbCrop .barra{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);display:flex;gap:10px;
   align-items:center;background:var(--surface);border-radius:var(--rad-avv-pill);padding:9px 14px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 #fbCrop .barra span{font-size:13px;color:var(--text-2);min-width:150px;text-align:center}
 #fbCrop .barra button{border:none;border-radius:var(--rad-ctl-pill);padding:9px 17px;font-size:13px;font-weight:700;cursor:pointer;min-height:38px}
-#fbCrop .ok{background:var(--accent);color:#fff}
+#fbCrop .ok{background:var(--accent);color:var(--text-on-accent)}
 #fbCrop .ann{background:var(--surface-raised);color:var(--text-2)}
 @media (max-width:880px), (pointer:coarse){
   #fbBox .fb-shotbtn{min-height:44px}
@@ -3258,7 +3270,7 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
      vincerebbero, lasciando il bersaglio a 13 px. Misurato nel browser — sul testo del CSS non si vede. */
   #fbCrop .sel .m[data-p]{background:transparent;border:0;box-shadow:none;width:44px;height:44px}
   #fbCrop .sel .m::before{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
-    width:13px;height:13px;background:#fff;border:1.5px solid var(--accent-bright);border-radius:var(--rad-segno-2)}
+    width:13px;height:13px;background:var(--lt-bianco);border:1.5px solid var(--accent-bright);border-radius:var(--rad-segno-2)}
   #fbCrop .sel .m[data-p=nw]{left:-22px;top:-22px}
   #fbCrop .sel .m[data-p=ne]{right:-22px;top:-22px}
   #fbCrop .sel .m[data-p=sw]{left:-22px;bottom:-22px}
@@ -3266,7 +3278,7 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
   #fbCrop .sel .m[data-p=n],#fbCrop .sel .m[data-p=s],
   #fbCrop .sel .m[data-p=w],#fbCrop .sel .m[data-p=e]{display:none}
 }
-#fbBox .fb-send{width:100%;background:var(--accent);color:#fff;border:none;border-radius:var(--rad-ctl-9);padding:10px 0;
+#fbBox .fb-send{width:100%;background:var(--accent);color:var(--text-on-accent);border:none;border-radius:var(--rad-ctl-9);padding:10px 0;
   font-size:14px;font-weight:700;cursor:pointer}
 #fbBox .fb-send:disabled{opacity:.5;cursor:default}
 #fbBox .fb-note{margin:11px 2px 0;font-size:11px;line-height:1.4;color:var(--text-2)}
@@ -3302,14 +3314,14 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
 
 /* Barra "sola lettura" del destinatario: brand + badge + CTA teal */
 /* Barra viewer scura (#111827): il brand è la vetrina virale → deve essere LEGGIBILE (bianco, non var(--text) scuro). Ciclo 10. */
-#viewBar .vb-brand{font-weight:800;color:#fff;letter-spacing:.01em;text-decoration:none;display:inline-flex;align-items:baseline;gap:9px}
+#viewBar .vb-brand{font-weight:800;color:var(--lt-su-scuro);letter-spacing:.01em;text-decoration:none;display:inline-flex;align-items:baseline;gap:9px}
 #viewBar .vb-brand .vb-cta{font-weight:600;font-size:12px;color:var(--accent-bright);transition:color .12s;white-space:nowrap}   /* CTA virale: il viewer condiviso invita a creare il proprio — teal chiaro, visibile su scuro */
-#viewBar .vb-brand:hover .vb-cta{color:#fff}
+#viewBar .vb-brand:hover .vb-cta{color:var(--lt-su-scuro)}
 @media(max-width:560px){ #viewBar .vb-brand .vb-cta::after{content:none} #viewBar .vb-brand .vb-cta{font-size:11px} #viewBar #viewMeta{display:none} }   /* mobile: il CTA RESTA (è la leva di trazione); a lasciar spazio si nasconde il titolo, non il CTA */
 #viewBar .vb-badge{font-size:11px;color:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.28);border-radius:var(--rad-chip);padding:2px 9px;white-space:nowrap}
-#viewBar #viewCopy{background:var(--accent);color:#fff;border:none;border-radius:var(--r-md);padding:8px 15px;font-weight:700;font-size:13px;cursor:pointer}
+#viewBar #viewCopy{background:var(--accent);color:var(--text-on-accent);border:none;border-radius:var(--r-md);padding:8px 15px;font-weight:700;font-size:13px;cursor:pointer}
 #viewBar #viewCopy:hover{background:var(--accent-strong)}
-#viewBar #viewPdf{background:#fff;color:var(--accent-strong,#1d4ed8);border:1px solid #fff;border-radius:var(--r-md);padding:8px 15px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
+#viewBar #viewPdf{background:var(--lt-bianco);color:var(--accent-strong,#1d4ed8);border:1px solid #fff;border-radius:var(--r-md);padding:8px 15px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
 #viewBar #viewPdf:hover{background:#e0e7ff}
 #viewBar #viewPdf:disabled{opacity:.7;cursor:progress}
 /* VISTA SOLA LETTURA su telefono (24/11): la barra del viewer era coperta dall'intestazione mobile (#mTop, z-index pari e dopo
@@ -3331,10 +3343,10 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
   /* ═══════ DS v2.1 — componenti stile configuratore (03/07/2026) ═══════ */
   /* Switch: tutti i checkbox diventano interruttori (CSS-only, il JS legge sempre .checked) */
   input[type="checkbox"]{appearance:none;-webkit-appearance:none;width:36px;height:20px;flex:0 0 auto;
-    border-radius:var(--rad-tondo);background:#c9c5bb;position:relative;cursor:pointer;outline:none;
+    border-radius:var(--rad-tondo);background:var(--lt-spento);position:relative;cursor:pointer;outline:none;
     transition:background .15s var(--ease);vertical-align:middle}
   input[type="checkbox"]::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;
-    border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(38,33,24,.25);
+    border-radius:50%;background:var(--lt-bianco);box-shadow:0 1px 2px rgba(38,33,24,.25);
     transition:left .15s var(--ease)}
   input[type="checkbox"]:checked{background:var(--accent)}
   input[type="checkbox"]:checked::after{left:18px}
@@ -3359,7 +3371,7 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
   .chips{display:flex;gap:7px;flex-wrap:wrap}
   .chips button{border:1px solid var(--border);background:var(--surface);color:var(--text);
     border-radius:var(--r-md);padding:6px 12px;font-size:13px;cursor:pointer;flex:1;white-space:nowrap}
-  .chips button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .chips button.on{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent);font-weight:600}
   .chips button:hover:not(.on){background:var(--surface-raised)}
   /* Azioni di pannello: full-width; "Dividi" & co. = primario pieno */
   #props .btn,#grpProps .btn{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px}
@@ -3394,7 +3406,7 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
   #props .btns#pOrderRow .btn{white-space:normal;overflow:visible;text-overflow:clip}
   #props .btns#pActRow .btn{flex:1 1 auto;padding:6px 8px}
   #pDivide,#pGtrSplit,#pCompSplit,#pSplit,#grpUngroup{background:var(--accent);border:1px solid var(--accent);
-    color:#fff;font-weight:600}
+    color:var(--text-on-accent);font-weight:600}
   #pDivide:hover,#pGtrSplit:hover,#pCompSplit:hover,#pSplit:hover,#grpUngroup:hover{background:var(--accent-strong)}
   /* Selezione canvas: outline piena, staccata (il rect è espanso via JS) */
   .item.selected .selbox{stroke:var(--accent);stroke-width:1.75;stroke-dasharray:none;fill:none}
@@ -3427,7 +3439,7 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
 
   /* ═══ Planimetria: checklist a passi + calibrazione col righello (UX A+B, 04/07/2026) ═══ */
   .vstep{display:flex;gap:9px;align-items:flex-start;padding:9px;border:1.5px solid transparent;border-radius:var(--rad-riga-10);margin-bottom:7px}
-  .vstep .vdot{flex:0 0 auto;width:20px;height:20px;border-radius:var(--rad-tondo);background:var(--n-300);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
+  .vstep .vdot{flex:0 0 auto;width:20px;height:20px;border-radius:var(--rad-tondo);background:var(--n-300);color:var(--lt-su-colore);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
   .vstep .vbody{flex:1;min-width:0}
   .vstep .vbody>b{display:block;font-size:13px;color:var(--text)}
   .vstep .vbody>small{display:block;color:var(--text-2);font-size:12px;margin-top:1px}
@@ -3445,7 +3457,7 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
   /* NB: niente "main{position:relative}" qui — main è già relative nella regola base, e ridichiararlo DOPO
      la media query mobile sovrascriveva "main{position:fixed}" collassando il palco su mobile (bug 04→07/07).
      Il banner qui sotto resta ancorato: anche position:fixed è containing block per gli absolute. */
-  #venueCalibBanner{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--n-800);color:#fff;border-radius:var(--rad-avv-pill);padding:8px 16px;font-size:13px;box-shadow:0 8px 24px rgba(38,33,24,.28);z-index:30;white-space:nowrap;pointer-events:none}
+  #venueCalibBanner{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--n-800);color:var(--lt-su-scuro);border-radius:var(--rad-avv-pill);padding:8px 16px;font-size:13px;box-shadow:0 8px 24px rgba(38,33,24,.28);z-index:30;white-space:nowrap;pointer-events:none}
   #venueCalibBanner b{color:var(--accent-night-soft)}
   /* SP-06 — LA VISTA ATTIVA SI DICHIARA (06/09). Aprire una lista tecnica cambia il disegno:
      i musicisti diventano punti di sezione e il resto va in secondo piano. Senza una riga che lo
@@ -3475,7 +3487,7 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
   #funzBanner .vb-esci{flex:none;border:1px solid var(--border-strong);background:var(--surface);
     color:var(--text);border-radius:var(--rad-ctl-pill);padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;min-height:32px;white-space:nowrap}
   #funzBanner .vb-esci:hover{background:var(--accent-tint);border-color:var(--accent)}
-  #funzBanner .vb-si{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff}
+  #funzBanner .vb-si{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--text-on-accent)}
   #funzBanner .vb-si:hover{background:var(--accent-deep);border-color:var(--accent-deep)}
   #funzBanner .vb-esci:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   body.dark #funzBanner{box-shadow:0 6px 20px var(--dk-ombra)}
@@ -3511,7 +3523,7 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
   #riapriBanner .vb-esci{flex:none;border:1px solid var(--border-strong);background:var(--surface);
     color:var(--text);border-radius:var(--rad-ctl-pill);padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;min-height:32px;white-space:nowrap}
   #riapriBanner .vb-esci:hover{background:var(--accent-tint);border-color:var(--accent)}
-  #riapriBanner .vb-si{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff}
+  #riapriBanner .vb-si{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--text-on-accent)}
   #riapriBanner .vb-si:hover{background:var(--accent-deep);border-color:var(--accent-deep)}
   #riapriBanner .vb-esci:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   body.dark #riapriBanner{box-shadow:0 6px 20px var(--dk-ombra)}
@@ -3543,7 +3555,7 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
    Quando un'azione non può riuscire perché sul palco manca un elemento, l'app non risponde con un
    toast muto ("Tutto già collegato") ma con questa finestra: dice cosa serve e lo aggiunge.
    Design system: superficie/bordi/ombre dai token, bottoni .btn/.btn.primary condivisi. */
-.guide-ov{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:330;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px}
+.guide-ov{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:330;background:var(--lt-velo-blu-55);display:flex;align-items:center;justify-content:center;padding:18px}
 /* max-height + scroll: finche' queste finestre dicevano due righe («manca la stage box») non
    serviva. Dal 02/09 ci passa anche la RISPOSTA a una segnalazione, che e' un testo vero: misurata
    a 529 px, su un telefono piccolo (~550 px utili) i due bottoni finivano FUORI dallo schermo — e
@@ -3603,7 +3615,7 @@ body.consult-viewer .clrow-out{ grid-template-columns:22px 1fr 116px 1fr 84px; }
   border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);cursor:pointer;
   transition:border-color var(--dur-fast) var(--ease),background var(--dur-fast) var(--ease)}
 #props .shape-grid button:hover{border-color:var(--accent);background:var(--accent-tint)}
-#props .shape-grid button.on{border-color:var(--accent);background:var(--accent);color:#fff}
+#props .shape-grid button.on{border-color:var(--accent);background:var(--accent);color:var(--text-on-accent)}
 #props .shape-grid svg{width:20px;height:20px;display:block}
 #props .swatches{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin-bottom:6px}
 #props .swatches button{aspect-ratio:1;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0;
@@ -3730,8 +3742,8 @@ body.dark .lights-lab text{fill:#96a5a1;stroke:#fff}
   font-size:12px;color:var(--text-2);line-height:1.35}
 .ask-all[hidden]{display:none}
 .ask-all span{flex:1 1 120px;min-width:0}
-.ask-all .btn{flex:0 0 auto;font-size:12px;padding:4px 9px;border-color:var(--accent);color:var(--accent);background:#fff;font-weight:600}
-.ask-all .btn:hover{background:var(--accent);color:#fff}
+.ask-all .btn{flex:0 0 auto;font-size:12px;padding:4px 9px;border-color:var(--accent);color:var(--accent);background:var(--lt-bianco);font-weight:600}
+.ask-all .btn:hover{background:var(--accent);color:var(--text-on-accent)}
 body.dark .ask-all .btn{background:transparent}
 
 /* Riassunto nel titolo di una tendina del pannello: dice cosa c'e' dentro senza doverla aprire
@@ -3927,13 +3939,13 @@ body.venue-calib #vistaBanner{display:none}
   #mActions .dsg-seg{grid-template-columns:repeat(3,minmax(0,1fr))}
   #mActions .mrow-dsg{padding-top:8px;padding-bottom:8px;gap:5px}
   #mActions .dsg-seg button{min-height:36px;font:600 13px var(--font-ui)}
-  #mActions .mseg button.on{background:var(--accent);color:#fff}
+  #mActions .mseg button.on{background:var(--accent);color:var(--text-on-accent)}
   /* aggancio con 8 voci (22/11/2026: 1, 5, 10 cm davanti): due file da 4 invece di 5+3, stessa altezza dei bottoni, niente scroll */
   #mActions #mSnap{grid-template-columns:repeat(4,minmax(0,1fr))}
   #mActions #mSnap button:nth-child(4n+1){border-left:0}
   #mActions #mSnap button:nth-child(n+5){border-top:1px solid var(--border-strong)}
   #mActions .mswitch{flex:0 0 auto;position:relative;width:48px;height:28px;border-radius:var(--rad-tondo);background:var(--border-strong);transition:background .15s var(--ease)}
-  #mActions .mswitch::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:var(--rad-tondo);background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s var(--ease)}
+  #mActions .mswitch::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:var(--rad-tondo);background:var(--lt-bianco);box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s var(--ease)}
   #mActions .mrow[aria-checked="true"] .mswitch{background:var(--accent)}
   #mActions .mrow[aria-checked="true"] .mswitch::after{transform:translateX(20px)}
   #mActions .mact-consul{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:10px;font-size:15px}
@@ -3975,11 +3987,11 @@ body.venue-calib #vistaBanner{display:none}
   #mList .ml-nome{font-size:16px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #mList .ml-sub{font-size:13px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #mList .ml-vuoto{margin:0;padding:24px 16px;font-size:15px;color:var(--text-2)}
-  #mList .ml-bar{display:flex;flex-direction:column;gap:8px;padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));background:#292620;color:#fff}
+  #mList .ml-bar{display:flex;flex-direction:column;gap:8px;padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));background:var(--lt-scuro-caldo);color:var(--lt-su-scuro)}
   #mList .ml-bar[hidden]{display:none}
   #mList #mListSelN{padding:0 4px;font-size:14px;font-weight:650}
   #mList .ml-bar-acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-  #mList .ml-bar-acts button{min-height:44px;margin:0;padding:0 4px;border:0;border-radius:var(--rad-ctl-10);background:rgba(255,255,255,.13);color:#fff;font:600 14px var(--font-ui);cursor:pointer}
+  #mList .ml-bar-acts button{min-height:44px;margin:0;padding:0 4px;border:0;border-radius:var(--rad-ctl-10);background:rgba(255,255,255,.13);color:var(--lt-su-scuro);font:600 14px var(--font-ui);cursor:pointer}
   #mList .ml-bar-acts button.danger{color:#fca5a5}
   #mList .ml-bar-acts button:disabled{opacity:.4;cursor:default}
   body.viewmode #mList{display:none!important}
@@ -4000,7 +4012,7 @@ body.venue-calib #vistaBanner{display:none}
   #catalog .cat-rec-h,#catalog .cat-grid-h{margin:0 2px 8px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
   #catalog .cat-rec{display:flex;flex-wrap:wrap;gap:8px}
   #catalog .cat-rec button{width:auto;min-height:40px;margin:0;padding:0 14px;border:0;border-radius:var(--rad-ctl-pill);background:var(--accent-tint);color:var(--accent-strong);font:600 14px var(--font-ui)}
-  #catalog .cat-rec button.cat-rec-paste{background:var(--accent);color:#fff}
+  #catalog .cat-rec button.cat-rec-paste{background:var(--accent);color:var(--text-on-accent)}
   #catWrap:not(.drill){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   #catalog #catWrap .cat-head{min-height:60px;margin:0;padding:0 14px;border-radius:var(--rad-riga-12);background:var(--n-50);font-size:15px;font-weight:650;color:var(--text)}
   #catalog #catWrap .cat-head .caret{display:none}
@@ -4008,7 +4020,7 @@ body.venue-calib #vistaBanner{display:none}
   #catWrap:not(.drill) .cat-head:nth-last-child(2):nth-child(4n+1){grid-column:1 / -1}
   /* aperta una categoria: resta solo la sua intestazione, che fa da «indietro» */
   #catWrap.drill .cat-head:not(.open){display:none}
-  #catalog #catWrap.drill .cat-head.open{min-height:48px;margin-bottom:4px;background:var(--accent);color:#fff}
+  #catalog #catWrap.drill .cat-head.open{min-height:48px;margin-bottom:4px;background:var(--accent);color:var(--text-on-accent)}
   #catalog #catWrap.drill .cat-head.open::before{content:"‹";font-size:24px;line-height:1;margin-right:4px}
   #catalog #catWrap.drill .cat-head.open .count{color:rgba(255,255,255,.8)}
   #catalog .cat-body button,#catalog #catPinned button,#catalog #catResults button{min-height:56px;padding:6px 12px;font-size:15px}
@@ -4074,7 +4086,7 @@ body.venue-calib #vistaBanner{display:none}
   #welcome .wl-steps,#welcome .wl-mods-lbl,#welcome .wl-skip{display:none}
   #welcome .wl-mods{justify-content:flex-start;gap:8px;margin:6px 0 16px}
   #welcome .wl-mods button{min-height:44px;padding:0 16px;font-size:15px;border-radius:var(--rad-ctl-pill)}
-  #welcome .wl-mods button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  #welcome .wl-mods button.on{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent)}
   #welcome .wl-mob-setup{display:flex;flex-direction:column;gap:12px}
   #welcome .wl-ruoli{background:var(--surface);border:1px solid var(--border);border-radius:var(--rad-box-12);padding:0 8px 0 16px}
   #welcome .wl-ruoli .bs-riga{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:8px;min-height:56px;border-top:1px solid var(--border)}
@@ -4249,20 +4261,20 @@ body:not(.f-esporta) #pdfTeatroBox{display:none !important}
 
 /* Anteprima dei progetti nell'elenco «I tuoi progetti» (26/09, variante A) */
 .cloudTitolo{font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:break-word;line-height:1.3}   /* due righe al massimo (17/11, 2° passo), poi troncamento al centro con la versione visibile (titoloListaTronca); il titolo intero sta nel title */
-.cloudThumb{flex:0 0 auto;width:64px;height:46px;padding:0;border:1px solid var(--border);border-radius:var(--rad-box-6);background:#fff;cursor:zoom-in;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.cloudThumb{flex:0 0 auto;width:64px;height:46px;padding:0;border:1px solid var(--border);border-radius:var(--rad-box-6);background:var(--lt-bianco);cursor:zoom-in;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .cloudThumb img{width:100%;height:100%;object-fit:contain;display:block}
 .cloudThumb img:not([src]){display:none}
 .cloudThumb.attesa{background:var(--surface-raised);cursor:default}
 .cloudThumb.vuota{background:var(--surface-raised);cursor:default;border-style:dashed}
 .cloudThumb.vuota span{font-size:9px;line-height:1.15;color:var(--text-3);text-align:center;padding:2px}
 .cloudThumb:focus-visible{outline:2px solid var(--focus-ring,var(--accent));outline-offset:2px}
-#cloudPrev{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:210;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px}
+#cloudPrev{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:210;background:var(--lt-velo-blu-55);display:flex;align-items:center;justify-content:center;padding:18px}
 #cloudPrev[hidden]{display:none}
 #cloudPrev .cp-box{background:var(--surface);color:var(--text);width:100%;max-width:920px;height:min(720px,90vh);   /* dimensione FISSA (26/09, Simone): passando da un progetto all'altro i pulsanti restano allo stesso posto */
   display:flex;flex-direction:column;border-radius:var(--r-xl);box-shadow:var(--elev-4);padding:16px;font-family:var(--font-ui)}
-#cloudPrev .cp-img{flex:1 1 auto;min-height:0;border:1px solid var(--border);border-radius:var(--rad-box-8);background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#cloudPrev .cp-img{flex:1 1 auto;min-height:0;border:1px solid var(--border);border-radius:var(--rad-box-8);background:var(--lt-bianco);display:flex;align-items:center;justify-content:center;overflow:hidden}
 #cloudPrev .cp-img img{width:100%;height:100%;object-fit:contain;display:block}
-#cloudPrev .cp-vuota{display:none;color:#6b7280;padding:40px 16px;text-align:center;font-size:14px}
+#cloudPrev .cp-vuota{display:none;color:var(--lt-muto);padding:40px 16px;text-align:center;font-size:14px}
 #cloudPrev.senza .cp-img img{display:none}
 #cloudPrev.senza .cp-vuota{display:block}
 #cloudPrev .cp-info{flex:0 0 auto;margin-top:10px;min-width:0}
@@ -4271,8 +4283,8 @@ body:not(.f-esporta) #pdfTeatroBox{display:none !important}
 #cloudPrev .cp-az{flex:0 0 auto;display:flex;gap:8px;align-items:center;margin-top:12px}
 /* frecce grandi AI LATI dell'immagine (11/11/2026, Simone: «grosse difficoltà ad andare avanti e indietro») */
 #cloudPrev .cp-img{position:relative}
-#cloudPrev .cp-lato{position:absolute;top:50%;transform:translateY(-50%);z-index:1;width:52px;height:52px;border-radius:50%;border:1px solid var(--border-strong);background:rgba(255,255,255,.94);color:#0f172a;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 10px rgba(15,23,42,.22);padding:0}
-#cloudPrev .cp-lato:hover{background:#fff;border-color:var(--accent);color:var(--accent)}
+#cloudPrev .cp-lato{position:absolute;top:50%;transform:translateY(-50%);z-index:1;width:52px;height:52px;border-radius:50%;border:1px solid var(--border-strong);background:rgba(255,255,255,.94);color:var(--lt-inchiostro-2);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 10px rgba(15,23,42,.22);padding:0}
+#cloudPrev .cp-lato:hover{background:var(--lt-bianco);border-color:var(--accent);color:var(--accent)}
 #cloudPrev .cp-lato:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #cloudPrev .cp-lato[hidden]{display:none}
 #cloudPrev .cp-prec{left:10px}
@@ -4437,7 +4449,7 @@ body.spz-on #props #scalettaSec .sc-add:not(.spz-add),body.spz-on #props #scalet
 #props #scalettaSec .spz-az{display:flex;gap:6px;justify-content:flex-end}
 #props #scalettaSec .spz-ab{min-width:40px;min-height:36px;padding:0 12px;border:1px solid var(--border-strong);border-radius:var(--rad-ctl-8);background:var(--surface);color:var(--text);font:700 14px var(--font-ui);cursor:pointer}
 #props #scalettaSec .spz-ab.spz-via{color:var(--danger);font-size:12px;margin-right:auto}
-#props #scalettaSec .spz-ab.spz-conf{background:var(--danger-solid);border-color:var(--danger-solid);color:#fff}
+#props #scalettaSec .spz-ab.spz-conf{background:var(--danger-solid);border-color:var(--danger-solid);color:var(--lt-su-colore)}
 body.spz-trascina{user-select:none;-webkit-user-select:none}
 body.sc-ro #props #scalettaSec .spz-add{display:none}
 body.dark #props #scalettaSec .spz-row.spz-fascia{background:var(--dk-fascia)}
@@ -4510,7 +4522,7 @@ body.dark #custBar{box-shadow:0 6px 20px var(--dk-ombra)}
 #custBar .cb-tool{display:inline-flex;align-items:center;justify-content:center;width:32px;height:30px;border:0;border-radius:var(--r-sm);
   background:transparent;color:var(--text-2);cursor:pointer}
 #custBar .cb-tool:hover{background:var(--surface);color:var(--text)}
-#custBar .cb-tool.on{background:var(--accent);color:#fff}
+#custBar .cb-tool.on{background:var(--accent);color:var(--text-on-accent)}
 #custBar .cb-tool:focus-visible,#custBar input:focus-visible,#custBar select:focus-visible{outline:none;box-shadow:0 0 0 3px var(--focus-ring)}
 #custBar .cb-grp{display:flex;align-items:center;gap:6px;white-space:nowrap}
 #custBar .cb-lbl{color:var(--text-2)}
@@ -4528,7 +4540,7 @@ body.dark #custBar{box-shadow:0 6px 20px var(--dk-ombra)}
 #custBar .cb-ico-v{display:inline-flex;align-items:center;justify-content:center;width:32px;height:30px;border-radius:var(--r-sm);
   background:var(--surface-raised);color:var(--text-2)}
 #custBar .cb-ico:hover .cb-ico-v{color:var(--text)}
-#custBar .cb-ico input:checked+.cb-ico-v{background:var(--accent);color:#fff}
+#custBar .cb-ico input:checked+.cb-ico-v{background:var(--accent);color:var(--text-on-accent)}
 #custBar .cb-ico input:focus-visible+.cb-ico-v{box-shadow:0 0 0 3px var(--focus-ring)}
 /* la riga di aiuto del gesto in corso: sotto la barra nell'editor, in cima al palco mentre si traccia il rettangolo */
 #custGuida{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:10px;
@@ -4617,7 +4629,7 @@ body.dark .cust-quota text{fill:#1a1814}
 .cust-mis-nota.err{color:var(--danger)}
 /* «Includere gli N elementi nell'area?» (14/10): una riga con la spunta per elemento; sul palco verde chi entra, grigio chi resta fuori */
 .cust-incl{margin-top:12px}
-.guide-ov.cust-ov-lato{background:rgba(15,23,42,.22)}
+.guide-ov.cust-ov-lato{background:var(--lt-velo-blu-22)}
 .guide-ov.cust-ov-destra{justify-content:flex-end;padding-right:32px}
 .guide-ov.cust-ov-sinistra{justify-content:flex-start;padding-left:32px}
 .cust-incl-righe{max-height:40vh;overflow:auto;display:flex;flex-direction:column;gap:2px;border:1px solid var(--border);border-radius:var(--rad-box-8);padding:6px 8px}
@@ -4831,7 +4843,7 @@ body.dark .cfm-ico.neutro{background:var(--dk-ico-neutra);color:var(--accent-nig
 .vl-sel{position:absolute;bottom:12px;right:12px;z-index:5;display:inline-flex;gap:2px;padding:3px;margin:0;border:1px solid var(--border);border-radius:var(--rad-avv-pill);background:var(--surface);box-shadow:0 2px 8px rgba(0,0,0,.08)}
 .vl-sel[hidden]{display:none}
 .vl-sel button{border:0;background:transparent;color:var(--text);font:600 13px var(--font-ui);padding:0 12px;min-height:30px;border-radius:var(--rad-ctl-pill);cursor:pointer;white-space:nowrap}
-.vl-sel button.on{background:var(--accent);color:#fff}
+.vl-sel button.on{background:var(--accent);color:var(--text-on-accent)}
 .vl-sel .vl-sm{display:none}
 /* Nella colonna di destra (desktop, dal 04/12): in fondo, a destra, subito sopra «Scrivici: bug, idee». Il margin-top:auto del selettore
    prende il posto di quello del box, che resta attaccato sotto. */
@@ -4887,7 +4899,7 @@ body.dark .cfm-ico.neutro{background:var(--dk-ico-neutra);color:var(--accent-nig
 .px-altre>summary::after{content:"▸";margin-left:auto;color:var(--text-3);font-size:12px}
 .px-altre[open]>summary::after{content:"▾"}
 #pdfAltre>summary:focus-visible,.px-altre>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.px-altre .px-n{background:var(--accent-strong);color:#fff;border-radius:var(--r-pill);font-size:13px;font-weight:700;padding:1px 8px}
+.px-altre .px-n{background:var(--accent-strong);color:var(--text-on-accent);border-radius:var(--r-pill);font-size:13px;font-weight:700;padding:1px 8px}
 .px-altre .px-altre-in{padding:2px 12px 12px;display:flex;flex-direction:column;gap:8px;min-width:0}
 #pdfAltre .px-g{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-3);margin-top:6px}
 #pdfAltre .px-g:first-child{margin-top:0}
@@ -5055,7 +5067,7 @@ body.cb-ro .cb-row input{opacity:.8}
 #cambioBanner .vb-testo span{font-size:12px;color:var(--text-2)}
 #cambioBanner .vb-az{display:flex;gap:6px;flex:0 0 auto}
 #cambioBanner button{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:var(--rad-ctl-7);padding:5px 11px;font-weight:600;font-size:12px;cursor:pointer}
-#cambioBanner button[data-cb-b="fatto"],#cambioBanner[data-vista="1"] button[data-cb-b="annulla"]{background:var(--accent);border-color:var(--accent);color:#fff}
+#cambioBanner button[data-cb-b="fatto"],#cambioBanner[data-vista="1"] button[data-cb-b="annulla"]{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent)}
 #cambioBanner button[hidden]{display:none}
 @media (max-width:600px){ #cambioBanner{top:62px;padding:6px 9px;gap:6px}   /* sotto la barra del titolo, senza coprire il chip «Vista girata» */
   #cambioBanner .vb-testo span{display:none} #cambioBanner button{padding:5px 8px} }
@@ -5156,7 +5168,7 @@ body.dark #caviLegenda{box-shadow:0 6px 20px var(--dk-ombra)}
 #pdfPronto[hidden]{display:none}
 #pdfPronto .pp-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #pdfPronto .pp-n{color:var(--text-2)}
-#pdfPronto .pp-go{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--accent-strong);background:var(--accent-strong);color:#fff;font:inherit;font-weight:600;padding:7px 14px;border-radius:var(--rad-ctl-pill);cursor:pointer}
+#pdfPronto .pp-go{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--accent-strong);background:var(--accent-strong);color:var(--text-on-accent);font:inherit;font-weight:600;padding:7px 14px;border-radius:var(--rad-ctl-pill);cursor:pointer}
 #pdfPronto .pp-go:hover{background:var(--accent-deep);border-color:var(--accent-deep)}
 body.dark #pdfPronto .pp-go{background:var(--accent-fill);border-color:var(--accent-fill)}   /* in scuro --accent-strong è chiaro: col testo bianco 1,48:1. Teal scuro come .btn.primary: 5,21:1 */
 body.dark #pdfPronto .pp-go:hover{background:var(--accent-deep);border-color:var(--accent-deep)}
@@ -5330,7 +5342,7 @@ body.dark #primoPasso{box-shadow:0 6px 20px var(--dk-ombra)}
 .pdf-export.m1 .px-tabs,.pdf-export.m1 #pdfAltre .px-altre-sub{display:none}
 .px-tabs,.px-bar{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:0 0 4px;padding-bottom:6px;border-bottom:1px solid var(--border)}
 .px-tabs [role=tab]{font:inherit;font-size:13px;font-weight:600;min-height:34px;padding:0 12px;border-radius:var(--r-pill);border:1px solid var(--border);background:var(--surface);color:var(--text-2);cursor:pointer}
-.px-tabs [role=tab][aria-selected=true]{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff}
+.px-tabs [role=tab][aria-selected=true]{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--text-on-accent)}
 .px-tabs [role=tab]:focus-visible,.px-tabs-fatto:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .px-bar-t{font-size:14px;font-weight:700;color:var(--text)}
 .px-tabs-fatto{margin-left:auto;font:inherit;font-size:13px;font-weight:600;min-height:34px;padding:0 12px;border-radius:var(--r-md);border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer}
@@ -5550,7 +5562,7 @@ header.bar-compatta .alt-btn{padding:0 8px;gap:5px}
 .alt-arr{color:var(--n-400);flex:0 0 auto}
 .mi-act{color:var(--accent-strong);font-weight:600}
 /* finestra */
-#altWin{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:320;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px}
+#altWin{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:320;background:var(--lt-velo-blu-55);display:flex;align-items:center;justify-content:center;padding:18px}
 .alt-box{background:var(--surface);color:var(--text);border-radius:var(--r-xl);width:100%;max-width:820px;height:min(620px,92vh);display:flex;flex-direction:column;box-shadow:var(--elev-4);font-family:var(--font-ui);overflow:hidden}
 .alt-tit{display:flex;align-items:center;gap:8px;padding:14px 16px 10px;font-weight:700;font-size:15px;min-width:0}
 .alt-tit>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -5583,7 +5595,7 @@ header.bar-compatta .alt-btn{padding:0 8px;gap:5px}
 .alt-nota::placeholder{color:var(--text-3)}
 .alt-m{font-size:12px;color:var(--text-2);margin-top:3px}
 .alt-link{color:var(--accent-strong)}
-.alt-tag{font-size:11px;border-radius:var(--rad-chip);padding:1px 7px;background:var(--accent);color:#fff;margin-left:4px;font-weight:600}
+.alt-tag{font-size:11px;border-radius:var(--rad-chip);padding:1px 7px;background:var(--accent);color:var(--text-on-accent);margin-left:4px;font-weight:600}
 .alt-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .alt-acts .btn{height:28px;font-size:12px;padding:0 10px}
 .alt-danger{color:var(--danger)}
@@ -5686,7 +5698,7 @@ html[data-render] .modal, html[data-render] .wl-card, html[data-render] #fbBox, 
 .agsw-t small{display:block;font-size:11px;line-height:1.3;color:var(--text-3)}
 .agsw:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--rad-segno-6)}
 .agsw-i{flex:0 0 auto;position:relative;width:30px;height:18px;border-radius:var(--rad-tondo);background:var(--border-strong);transition:background .15s var(--ease)}
-.agsw-i::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:var(--rad-tondo);background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s var(--ease)}
+.agsw-i::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:var(--rad-tondo);background:var(--lt-bianco);box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s var(--ease)}
 .agsw[aria-checked="true"] .agsw-i{background:var(--accent)}
 .agsw[aria-checked="true"] .agsw-i::after{transform:translateX(12px)}
 .agperm-err{font-size:12px;color:var(--danger)}
