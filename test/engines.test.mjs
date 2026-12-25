@@ -56752,6 +56752,21 @@ t("margine su misura, velocità: scrivere titolo, luogo, data o «firmato da» n
   ok(/function riquadroSuMisura[\s\S]{0,600}venueInStampa\(\) \|\| esceRicordato\(T, k\)/.test(appjs), "con la planimetria non si converte il progetto in testo");
 });
 
+t("piedi, finestre «Crea palco» e «Adatta»: confermare le misure proposte non sposta i 12 m (39' 4\" tondi sarebbero 11,99)", () => {
+  reset();
+  const campo = () => { const h = {}; return { value: "", setAttribute: (k, v) => { h[k] = String(v); }, getAttribute: (k) => (k in h ? h[k] : null) }; };
+  const el = campo();
+  A.state.docUnits = "ft";
+  A.misuraPalcoScrivi(el, 1200);
+  eq([el.value, A.misuraPalcoLeggi(el)], ["39' 4\"", 12], "proposta non toccata: la misura di partenza");
+  el.value = "40'"; eq(Math.round(A.misuraPalcoLeggi(el) * 1000), 12192, "scritta a mano: piedi");
+  delete A.state.docUnits;
+  A.misuraPalcoScrivi(el, 1250); eq([el.value, A.misuraPalcoLeggi(el)], ["12,5", 12.5]);
+  el.value = "10"; eq(A.misuraPalcoLeggi(el), 10);
+  ok(/function showAdattaPalco\(\)\{[\s\S]{0,500}misuraPalcoScrivi\(document\.getElementById\("apW"\), st\.w\)/.test(appjs), "«Adatta» propone nell'unità del documento (in piedi «12» era letto 12 piedi)");
+  ok(/function docEsteroSincronizza\(\)\{[\s\S]{0,2500}renderStagePanel\(\)/.test(appjs), "il riquadro «Palco» si ridisegna quando cambia l'unità");
+});
+
 t("zona sotto una pedana: la copia del contorno segue la zona mentre la si trascina, la si ruota o se ne sposta un vertice", () => {
   ok(/function syncItemLbl\(it\)\{\s*miczoneSopraSync\(it\);/.test(appjs), "trascina e ruota");
   ok(/function redrawItemNode\(it\)\{[\s\S]{0,200}miczoneSopraSync\(it\);/.test(appjs), "vertici e microfono");
