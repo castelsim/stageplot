@@ -101,7 +101,8 @@
       '<div class="gst-azioni gst-azioni-scheda"><button type="button" class="btn primario" data-az="pdf">Lista per l\'ingresso (PDF)</button>' +
         '<select id="gst-ordine" aria-label="Come ordinare la lista"><option value="entrambe">per cognome e per fila</option><option value="cognome">solo per cognome</option><option value="fila">solo per fila</option></select>' +
         '<button type="button" class="btn" data-az="csv">Elenco (CSV)</button><button type="button" class="btn" data-az="aggiorna">Aggiorna</button>' +
-        '<button type="button" class="btn" data-az="modifica">Modifica</button></div>' +
+        '<button type="button" class="btn" data-az="modifica">Modifica</button>' +
+        '<button type="button" class="btn" data-az="ingresso" data-id="' + esc(ev.id) + '" title="Spunta chi arriva, dal telefono">Ingresso</button></div>' +
       '<div class="mappa gst-mappa" id="gst-pianta">' + BGL.svgPianta(ev.pianta, { occupati: Object.keys(occ), riservati: ev.riservati || [], scelti: [], attiva: false }) + "</div>" +
       legenda() + '<p class="gst-aiuto gst-tocca">Tocca un posto prenotato o tenuto da parte per vedere di chi è.</p>' +
       '<h2 class="gst-sez">Prenotazioni <span class="gst-aiuto">(' + (c.prenotazioni_attive || 0) + " attive)</span></h2>" +
