@@ -26,6 +26,13 @@ P < .0127.sql
 P < .0127.sql      # idempotente: la seconda volta non cambia nulla
 P < "${1:-tests.sql}"
 if [ -z "$1" ]; then
+  # C10 (0140, D1): mcp_leggi_per esporta micMode / mano / nomic. Si applica SOLO la sezione 3 della migrazione (le altre funzioni hanno i loro banchi), poi le prove di c10.sql
+  awk '/^-- ═+ 3\. mcp_leggi_per/{f=1} f{print}' "$(ls "$M"/[0-9]*_mcp_c10_collaudo.sql | head -1)" > "$(pwd)/.0140.sql"
+  P < .0140.sql
+  rm -f "$(pwd)/.0140.sql"
+  P < c10.sql
+fi
+if [ -z "$1" ]; then
   # prova del lock: A tiene bloccate le righe dello storico di un progetto per 8 secondi (come farebbe la pulizia notturna), B salva
   P <<'SQL'
 insert into auth.users (id) values ('00000000-0000-0000-0000-00000000000c') on conflict do nothing;
