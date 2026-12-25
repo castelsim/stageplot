@@ -46,6 +46,8 @@ begin
   assert (select count(*) from public.feedback where message = 'vecchia') = 1, '3h la riga deve restare';
   update public.mcp_impostazioni set valore = 0 where chiave = 'feedback_snapshot_giorni';
 
+  -- il tetto vero è 30 MB (0147): qui servono 40 MB di cronologia per un account, quindi si alza a 300 MB SOLO in questa sessione di prova (la prova è sul contatore, non sul tetto)
+  create or replace function public.stageplot_spazio_tetto() returns bigint language sql immutable set search_path = '' as $f$ select (300::bigint * 1024 * 1024) $f$;
   -- 2. cronologia del palco: 8 progetti da ~5 MB ridotti a {} → la cronologia pesa 38 MB (oggi contatore 0), ora è nel contatore
   for i in 1..8 loop
     insert into public.stageplot_projects (user_id, title, data) values (b, 'p' || i, '{}') returning id into p;
