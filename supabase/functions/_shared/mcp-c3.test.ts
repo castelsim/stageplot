@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { type Deps, type EsitoEventi, type EsitoLeggi, type EsitoRender, type EsitoScheda, gestisciMcp, sezioneCanonica } from "./mcp-server.ts";
+import { type Deps, type EsitoEventi, type EsitoLeggi, type EsitoRender, gestisciMcp, sezioneCanonica } from "./mcp-server.ts";
 import { cercaTipi } from "./mcp-documento.ts";
 import PRE from "./fixtures/mcp-tools-list-pre-c3.json" with { type: "json" };
 
@@ -152,4 +152,3 @@ Deno.test("C3: le risposte nuove convalidano contro lo schema di prima (client c
   const pdf = await chiama(base({ render: () => Promise.resolve({ ok: true, link: "https://mcp.stageplot.it/f/chiave123?e=1&s=abc", formato: "pdf", larghezza_px: 210, altezza_px: 297 } as EsitoRender) }), "esporta_stageplot", { id: ID, formato: "pdf" });
   assert(vecchio("esporta_stageplot").safeParse(pdf.sc).success);
 });
-void ({} as EsitoScheda);
