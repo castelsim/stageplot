@@ -31,7 +31,7 @@ import { type Conteggi, controlla, personeDi, type Controllo, type ElDoc, type I
 export const MAX_CORPO = 256 * 1024;
 export const ORIGINI_AMMESSE = ["https://claude.ai", "https://claude.com", "https://stageplot.it"];
 const FORMA_CHIAVE = /^spk_[0-9a-f]{64}$/;
-export const VERSIONE_SERVER = "1.4.0";
+export const VERSIONE_SERVER = "1.5.0";
 /** Q1: l'identità del server (`initialize` → `serverInfo`), che le directory e i client mostrano. `websiteUrl` e le icone sono pagine e file pubblici di stageplot.it. */
 // TODO: quando la PR #410 è unita (guida del connettore, testi legali approvati da Simone) l'indirizzo diventa "https://stageplot.it/guida/connettore/"; fino ad allora la guida generale, che risponde
 export const SITO_CONNETTORE = "https://stageplot.it/guida/";
@@ -66,8 +66,12 @@ export type EsitoElenco = {
 export type OpzioniElenco = { dal?: string; al?: string; cursore?: string };
 export type EsitoLeggi = {
   ok?: boolean; errore?: string; id?: unknown; titolo?: unknown; aggiornato_il?: unknown; bloccato?: unknown; attiva?: unknown;
+  /** E1 (0127): `updated_at` in microsecondi, testo opaco */
+  versione_palco?: unknown;
   scene?: {
     id?: unknown; nome?: unknown; alternativa?: unknown; palco?: { w?: unknown; d?: unknown }; elementi_totali?: unknown;
+    /** E1 (0127): 12 cifre esadecimali, il numero vN, bozza|chiusa, esportata sì/no */
+    versione_scena?: unknown; versione?: unknown; stato?: unknown; esportata?: unknown;
     elementi?: Record<string, unknown>[];
   }[];
 };
@@ -78,6 +82,8 @@ export type EsitoEventi = { ok?: boolean; errore?: string; elenco?: unknown; eve
 /** gli argomenti della RPC: la finestra è già in ora di Roma (la calcola il server, il database non legge l'orologio) */
 export type ArgomentiEventi = { p_dal: string; p_al: string; p_sezione: string | null; p_cerca: string | null; p_telefoni: boolean };
 export type FunzioneScheda = "leggi" | "aggiorna" | "nota" | "cronologia" | "ripristina" | "cerca";
+/** E1 (0127): la cronologia del palco sul server (`mcp_palco_cronologia` / `mcp_utente_palco_cronologia`; E2 ne aggiungerà altre) */
+export type FunzionePalco = "cronologia";
 /** L2b: ciò che risponde il Worker `/_render` (la funzione non ne fida: forma, tetti e indirizzo si ricontrollano qui sotto) */
 export type EsitoRender = {
   ok?: boolean; errore?: string; link?: unknown; scade_il?: unknown; nome_file?: unknown; formato?: unknown; larghezza_px?: unknown; altezza_px?: unknown;
@@ -135,6 +141,8 @@ export type DepsUtente = {
   linkVivo?: (token: string, id: string, azione: AzioneLinkVivo, scena: string | null) => Promise<EsitoLinkVivo>;
   /** scheda evento (0116): le sei RPC `mcp_utente_scheda_*` (`args` = i parametri della RPC, mai l'account: lo dà il token) */
   scheda?: (token: string, fn: FunzioneScheda, args: Record<string, unknown>) => Promise<EsitoScheda>;
+  /** E1 (0127): RPC `mcp_utente_palco_*` */
+  palco?: (token: string, fn: FunzionePalco, args: Record<string, unknown>) => Promise<EsitoScheda>;
   /** Q3: RPC `mcp_utente_prossimi_eventi` */
   eventi?: (token: string, args: ArgomentiEventi) => Promise<EsitoEventi>;
 };
@@ -149,6 +157,8 @@ export type Deps = {
   leggi: (chiave: string, id: string) => Promise<EsitoLeggi>;
   /** scheda evento (0116): le sei RPC `mcp_scheda_*` con la chiave */
   scheda?: (chiave: string, fn: FunzioneScheda, args: Record<string, unknown>) => Promise<EsitoScheda>;
+  /** E1 (0127): le RPC `mcp_palco_*` con la chiave */
+  palco?: (chiave: string, fn: FunzionePalco, args: Record<string, unknown>) => Promise<EsitoScheda>;
   /** Q3: RPC `mcp_prossimi_eventi` con la chiave */
   eventi?: (chiave: string, args: ArgomentiEventi) => Promise<EsitoEventi>;
   /** Q3: l'orologio (solo per le prove: di serie `new Date()`) */
@@ -225,6 +235,7 @@ function erroreRpc(r: { ok?: boolean; errore?: string } | null | undefined, segn
   // L2d (0114): tetto giornaliero dei disegni del servizio (i minuti di browser sono in comune): niente 429, il segnale «troppe» è solo del singolo account
   if (r?.errore === "limite_servizio") return errore("Daily export limit of the service reached; try again tomorrow. In the stageplot.it editor the export always works.");
   if (r?.errore === "bloccato") return errore(MESSAGGI_RPC.bloccato);
+  if (r?.errore === "cronologia_spenta") return errore("The stage plot history is not active yet.");
   if (r?.errore === "non_trovato") return errore("Project not found (it does not exist, it is in the Trash or it does not belong to your account).");
   return errore(predefinito);
 }
@@ -550,7 +561,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     description: `Reads a project ${dellAccount}: stage (\`palco\`), the scenes and the elements of ONE scene (\`tipo\` = type, \`dati_utente.etichetta\` = label, position x/y, rotation rot and sizes w/d in cm, rounded to the cm; ids "i1"…"iN" are the same ids used by controlla_disposizione; \`doppia: true\` = a double stand, two players at one music stand; \`persone: 2\` marks an element that holds two people (a double stand); no \`persone\` = one person, or none), ` +
       "plus `aggiornato_il_roma` (last change, Rome time) and `scena_attiva` (the scene that was open in the editor at the last save: `indice` = its position counted from 0, `dati_utente.nome` = its name; if unknown, the first scene with a `nota`). " +
       "By default only the ACTIVE scene comes in full (`scene`); the others are listed in `altre_scene` (`indice`, `id`, `dati_utente.nome` / `alternativa`, `elementi_totali`): pass `scena` (number counted from 0, or the scene id) to read another one in full, or `tutte: true` for every scene (large). " +
-      "A scene may carry `dati_utente.alternativa` (the user's name for that alternative). Never contacts, notes, floor plan, channels or sharing links. At most 20 scenes and " +
+      "A scene may carry `dati_utente.alternativa` (the user's name for that alternative), `versione` (its version number), `stato` (bozza = draft, chiusa = closed: the editor does not change it), `esportata` (a PDF was exported) and `versione_scena`; the project carries `versione_palco`. Never contacts, notes, floor plan, channels or sharing links. At most 20 scenes and " +
       "300 elements per scene (`elementi_totali` says how many there are). Read-only. " + AVVISO_DATI,
     inputSchema: z.object({
       id: z.string().describe("project id, from elenco_progetti (uuid format)"),
@@ -575,6 +586,13 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       const sidAltro = typeof sc?.id === "string" && !sidOk ? pulito(sc.id, 60) : "";
       return { sidOk, sidAltro, id: sidOk ? sc.id : undefined, indice: si };
     };
+    /** E1: i quattro campi della versione di una scena (forme note, mai testo libero) */
+    const statoScena = (sc: (typeof grezze)[number]) => compatta({
+      versione_scena: typeof sc?.versione_scena === "string" && /^[0-9a-f]{12}$/.test(sc.versione_scena) ? sc.versione_scena : undefined,
+      versione: numero(sc?.versione) !== undefined && Number.isInteger(sc?.versione) && (sc?.versione as number) >= 1 && (sc?.versione as number) <= 999 ? sc?.versione : undefined,
+      stato: sc?.stato === "bozza" || sc?.stato === "chiusa" ? sc.stato : undefined,
+      esportata: booleano(sc?.esportata),
+    });
     const completa = (sc: (typeof grezze)[number], si: number) => {
       const elementi = (Array.isArray(sc?.elementi) ? sc.elementi : []).slice(0, 300).map((e, i) => {
         const tipo = typeof e?.tipo === "string" ? e.tipo : "";
@@ -597,6 +615,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
         indice: si,
         palco: sc?.palco ? compatta({ w: cm(sc.palco.w), d: cm(sc.palco.d) }) : undefined,
         elementi_totali: numero(sc?.elementi_totali) ?? elementi.length,
+        ...statoScena(sc),
         elementi,
         dati_utente: compatta({ nome: pulito(sc?.nome, 80), alternativa: pulito(sc?.alternativa, 80) || undefined, id_originale: h.sidAltro || undefined }),
       });
@@ -606,7 +625,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       const h = intestazione(sc, si);
       const totali = numero(sc?.elementi_totali) ?? (Array.isArray(sc?.elementi) ? sc.elementi.length : 0);
       return compatta({
-        id: h.id, indice: si, elementi_totali: totali,
+        id: h.id, indice: si, elementi_totali: totali, ...statoScena(sc),
         dati_utente: compatta({ nome: pulito(sc?.nome, 80), alternativa: pulito(sc?.alternativa, 80) || undefined, id_originale: h.sidAltro || undefined }),
       });
     };
@@ -630,7 +649,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     });
     return testo(compatta({
       avviso: AVVISO_DATI, id: r.id, link: linkProgetto(r.id), aggiornato_il_roma: romaGMA(r.aggiornato_il),
-      bloccato: booleano(r.bloccato), scena_attiva: scenaAttiva, scene_totali: grezze.length, scene, altre_scene: altre.length ? altre : undefined, dati_utente: { titolo: pulito(r.titolo, LIMITI.titolo) },
+      bloccato: booleano(r.bloccato), versione_palco: typeof r.versione_palco === "string" && /^[0-9]{10,20}$/.test(r.versione_palco) ? r.versione_palco : undefined,
+      scena_attiva: scenaAttiva, scene_totali: grezze.length, scene, altre_scene: altre.length ? altre : undefined, dati_utente: { titolo: pulito(r.titolo, LIMITI.titolo) },
     }));
   });
 
@@ -770,6 +790,44 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       sezioni: (Array.isArray(x.sezioni) ? x.sezioni as Record<string, unknown>[] : []).slice(0, 9).map((z) => compatta({ sezione: pulito(z.sezione, 20), versione: numero(z.versione), caratteri: numero(z.caratteri) })),
     }));
     return testo({ revisione_attuale: numero(r.revisione_attuale), revisioni });
+  });
+
+  // ── E1 (0127): la cronologia del palco sul server ───────────────────────────────────────────────────────────────
+  server.registerTool("cronologia_palco", {
+    title: "Stage plot history",
+    outputSchema: SCHEMI_USCITA.cronologia_palco,
+    description: `Lists the earlier versions of the stage plot of a project ${dellAccount} (all scenes), newest first; the server keeps them 30 days (always the last three). ` +
+      "Per point: `punto`, `quando_roma`, `fonte` (app = editor; mcp or chiave = an agent), `tipo`, `scene`, `elementi_per_scena` and, for agent changes, `dati_utente.riassunto`. " +
+      "Never returns the stage plot itself. `quante`: default 20, max 50. Read-only. " + AVVISO_DATI,
+    inputSchema: z.object({ id: z.string().describe("project id, from elenco_progetti (uuid format)"), quante: z.number().int().min(1).max(50).optional() }),
+    annotations: { title: "Stage plot history", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async ({ id, quante }) => {
+    if (!UUID.test(id)) return errore("Invalid id: use an id from elenco_progetti (uuid format).");
+    const f = accesso.tipo === "chiave" ? deps.palco : deps.utente?.palco;
+    if (!f) return errore("The stage plot history is not available right now: try again later.");
+    let r: EsitoScheda;
+    try {
+      const args = { p_id: id.toLowerCase(), p_quante: quante ?? 20 };
+      r = accesso.tipo === "chiave" ? await deps.palco!(accesso.chiave, "cronologia", args) : await deps.utente!.palco!(accesso.token, "cronologia", args);
+    } catch (e) {
+      deps.log?.("mcp: errore database: " + (e instanceof Error ? e.name : "?"));
+      return errore("The service is not responding right now: try again shortly.");
+    }
+    if (r?.ok !== true || !Array.isArray(r.punti)) return erroreRpc(r, segnali, "The stage plot history was not available.", accesso);
+    const punti = (r.punti as Record<string, unknown>[]).slice(0, 50).map((x) => {
+      const ris = x.riassunto && typeof x.riassunto === "object" ? x.riassunto as Record<string, unknown> : {};
+      const ops = (Array.isArray(ris.operazioni) ? ris.operazioni : []).slice(0, 12).map((o) => pulito(o, 100)).filter(Boolean);
+      const riassunto = compatta({ scena: pulito(ris.scena, 40) || undefined, operazioni: ops.length ? ops : undefined });
+      return compatta({
+        punto: numero(x.punto), quando_roma: pulito(x.quando_roma, 20), fonte: pulito(x.fonte, 10), tipo: pulito(x.tipo, 12), scene: numero(x.scene),
+        elementi_per_scena: (Array.isArray(x.elementi_per_scena) ? x.elementi_per_scena : []).slice(0, 30).map((n) => numero(n) ?? 0),
+        dati_utente: Object.keys(riassunto).length ? { riassunto } : undefined,
+      });
+    });
+    return testo(compatta({
+      avviso: AVVISO_DATI, id: pulito(r.id, 40), versione_palco: typeof r.versione_palco === "string" && /^[0-9]{10,20}$/.test(r.versione_palco) ? r.versione_palco : undefined,
+      totale: numero(r.totale), punti,
+    }));
   });
 
   server.registerTool("ripristina_scheda", {
