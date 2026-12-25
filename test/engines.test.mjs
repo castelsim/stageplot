@@ -22681,7 +22681,7 @@ t("la finestra Esporta rilegge il nome del progetto quando si apre", () => {
      campo «Nome del progetto» dell'export restava vuoto e la riga sotto prometteva «stage-plot.pdf».
      Due verità nella stessa schermata. La sincronia si fa all'APERTURA, così vale per ogni strada
      che imposta un titolo — modello, cloud, copia, import — senza che ognuna debba ricordarsene. */
-  const core = appjs.slice(appjs.indexOf("function _pdfExportModalCore"), appjs.indexOf("function _pdfExportModalCore") + 3000);   /* 22/10: il commento delle due scelte allunga l'inizio */
+  const core = appjs.slice(appjs.indexOf("function _pdfExportModalCore"), appjs.indexOf("function _pdfExportModalCore") + 3200);   /* 22/10: il commento delle due scelte allunga l'inizio; 25/12: anche luogo e data */
   ok(/setEventInputs\(\)/.test(core), "l'apertura dell'export chiama setEventInputs()");
   ok(core.indexOf("setEventInputs()") < core.indexOf("pdfRenderPills"), "prima di disegnare il resto della finestra");
   /* e setEventInputs deve davvero riempire pdfTitolo e la riga del nome file */
@@ -27668,7 +27668,7 @@ t("da telefono si possono scrivere data, ora e aggancio", () => {
   ok(/syncSnapSelects\(\);/.test(appjs.slice(iRs, iRs + 900)),
      "e si riallinea ogni volta che il pannello palco si apre");
   /* E all'apertura mostrano quello che c'e' gia' salvato. */
-  ok(/\["evDate","evDateM"\]\.forEach/.test(appjs), "all'apertura mostrano il valore salvato");
+  ok(/\["evDate","evDateM","pdfData"\]\.forEach/.test(appjs), "all'apertura mostrano il valore salvato");
   /* Il campo dell'aggancio si vede solo col dito: col mouse c'e' gia' nell'header. */
   ok(/id="mSnap"/.test(html.slice(html.indexOf('<div id="mActions">'))), "e col mouse non si duplica: sta nel menu del telefono");
 });
