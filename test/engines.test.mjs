@@ -33,6 +33,11 @@ const stylesCss = readFileSync(join(root, "src/styles.css"), "utf8");   /* il CS
 function verdiRisolti(css) {
   return css.replace(/var\((--(?:accent-fill|accent-deep|dept-audio[\w-]*))(?:,[^)]*)?\)/g, (v, nome) => (new RegExp(nome + ":(#[0-9a-f]{6})", "i").exec(stylesCss) || [])[1] || v);
 }
+/* TAVOLA L2: nelle regole del tema scuro i colori passano dai token; per misurarli si rimettono i valori di body.dark. */
+function scuroRisolto(css) {
+  const i = stylesCss.indexOf("body.dark{"), dark = stylesCss.slice(i, stylesCss.indexOf("}", i));
+  return verdiRisolti(css).replace(/var\(--(text-2|text-on-accent)\)/g, (v, n) => n === "text-on-accent" ? "#fff" : (/--text-2:(#[0-9a-f]{6})/i.exec(dark) || [])[1] || v);
+}
 
 /* Un percorso e' PUBBLICATO se nessun pezzo del suo cammino e' una cartella di lavoro. Il criterio e'
    "segmento che inizia con un punto", non una lista di nomi: le cartelle di servizio nascono in
@@ -17775,10 +17780,10 @@ t("contrasti misurati sui valori del CSS: tema scuro e pulsante del benvenuto", 
   ok(contrasto(t3, "#20292e") >= 4.5 && contrasto(t3, "#1b2327") >= 4.5, "--text-3 scuro sotto 4,5:1 su pannello/superficie: " + t3);
   const fr = /--focus-ring:rgba\(20,184,166,\.(\d+)\)/.exec(dark);
   ok(fr && +("0." + fr[1]) >= 0.8, "l'anello di focus scuro è troppo trasparente (era .32 = 1,8:1)");
-  const prim = /body\.dark \.btn\.primary\{background:(#[0-9a-f]{6});color:#fff\}/i.exec(verdiRisolti(stylesCss));
+  const prim = /body\.dark \.btn\.primary\{background:(#[0-9a-f]{6});color:#fff\}/i.exec(scuroRisolto(stylesCss));
   ok(prim && contrasto(prim[1], "#ffffff") >= 4.5, "pulsante primario scuro: testo bianco sotto 4,5:1");
   ok(/\.wl-cta\{[^}]*background:var\(--accent-strong\)/.test(stylesCss), "«Progetta il tuo palco» su --accent (3,74:1) invece di --accent-strong");
-  ok(/body\.dark input::placeholder,body\.dark textarea::placeholder\{color:#96a5a1\}/.test(stylesCss), "segnaposto scuri col grigio del browser (3,81:1)");
+  ok(/body\.dark input::placeholder,body\.dark textarea::placeholder\{color:#96a5a1\}/.test(scuroRisolto(stylesCss)), "segnaposto scuri col grigio del browser (3,81:1)");
   ok(/#props input\[type=range\]:focus-visible\{[^}]*box-shadow:0 0 0 3px var\(--focus-ring\)/.test(stylesCss), "i cursori del pannello non mostrano il focus");
 });
 t("l'audit dice la gravità a parole, e non dice «pronto» a un palco vuoto", () => {
@@ -28997,7 +29002,7 @@ t("«fonico» non definisce più Simone nelle pagine pubbliche", () => {
 
 t("«Crea il palco» si legge anche in tema scuro", () => {
   /* revisione 28/09: in scuro --accent-strong diventa chiaro e il bottone era bianco su #5eead4 = 1,48:1 */
-  ok(/body\.dark \.wl-cta\{background:#0b7a70;color:#fff\}/.test(verdiRisolti(stylesCss)), "in scuro il bottone ha lo sfondo scuro");
+  ok(/body\.dark \.wl-cta\{background:#0b7a70;color:#fff\}/.test(scuroRisolto(stylesCss)), "in scuro il bottone ha lo sfondo scuro");
 });
 
 /* un finto jsPDF che registra i testi: basta per le funzioni che scrivono intestazioni e piè di pagina */
