@@ -32,7 +32,7 @@ async function progetto(uid, scene) {
   assert.equal(r.code, 0, r.err);
   return id;
 }
-const dati = (id) => sql(`select data from public.stageplot_projects where id = '${id}';`).then((r) => r.data ?? r);
+const dati = (id) => sql(`select data from public.stageplot_projects where id = '${id}';`);
 async function conTutto(nome, { palco = true } = {}) {
   const a = await account(nome, s);
   const k = await chiave(a, { p_palco: palco });
@@ -44,7 +44,7 @@ async function conTutto(nome, { palco = true } = {}) {
     token: (fn, args) => rpc(env, t, "mcp_utente_palco_" + fn, { ...(fn === "scrivi" ? { p_scena: null } : {}), ...args }) };
 }
 async function acceso(si) {
-  await psql(`insert into public.mcp_impostazioni (chiave, valore) values ('palco_scrittura', ${si ? 1 : 0}), ('palco_storico', ${si ? 1 : 0}), ('palco_scritture_minuto', ${si ? 1000 : 30}) on conflict (chiave) do update set valore = excluded.valore;`);
+  await psql(`insert into public.mcp_impostazioni (chiave, valore) values ('palco_scrittura', ${si ? 1 : 0}), ('palco_storico', 1), ('palco_scritture_minuto', ${si ? 1000 : 30}) on conflict (chiave) do update set valore = excluded.valore;`);
 }
 
 run("0144: porta chiusa di serie e dopo l'accensione le due vie leggono e scrivono; la lettura non porta i campi del documento", async () => {
@@ -64,20 +64,20 @@ run("0144: porta chiusa di serie e dopo l'accensione le due vie leggono e scrivo
     const w = await A.chiave("scrivi", { p_id: id, p_versione_scena: l.d.scena.versione_scena, p_stato: st });
     assert.equal(w.d.ok, true, JSON.stringify(w.d));
     assert.equal((await dati(id)).variants[0].state.items[0].x, 150);
-    assert.equal((await sql(`select count(*)::int as n from public.stageplot_palco_storico where project_id = '${id}' and fonte = 'chiave' and tipo = 'agente';`)).n, 1, "un punto di sicurezza");
+    assert.equal((await sql(`select json_build_object('n', count(*)) from public.stageplot_palco_storico where project_id = '${id}' and fonte = 'chiave' and tipo = 'agente';`)).n, 1, "un punto di sicurezza");
     // la via OAuth con il permesso della sua app
     const lt = await A.token("leggi", { p_id: id });
     assert.equal(lt.d.ok, true, JSON.stringify(lt.d));
     const wt = await A.token("scrivi", { p_id: id, p_versione_scena: lt.d.scena.versione_scena, p_stato: { ...lt.d.scena.stato, items: lt.d.scena.stato.items.map((x) => (x.id === "i2" ? { ...x, y: 260 } : x)) } });
     assert.equal(wt.d.ok, true, JSON.stringify(wt.d));
-    assert.equal((await sql(`select count(*)::int as n from public.stageplot_palco_storico where project_id = '${id}' and fonte = 'mcp';`)).n, 1);
+    assert.equal((await sql(`select json_build_object('n', count(*)) from public.stageplot_palco_storico where project_id = '${id}' and fonte = 'mcp';`)).n, 1);
     // ripristino: torna com'era (il punto più vecchio), e il punto del ripristino nasce prima
-    const punto = (await sql(`select min(id)::int as id from public.stageplot_palco_storico where project_id = '${id}';`)).id;
+    const punto = (await sql(`select json_build_object('id', min(id)) from public.stageplot_palco_storico where project_id = '${id}';`)).id;
     const lr = await A.chiave("leggi", { p_id: id });
     const rp = await A.chiave("ripristina", { p_id: id, p_punto: punto, p_versione: lr.d.scena.versione_scena });
     assert.equal(rp.d.ok, true, JSON.stringify(rp.d));
     assert.equal((await dati(id)).variants[0].state.items[0].x, 100);
-    assert.equal((await sql(`select count(*)::int as n from public.stageplot_palco_storico where project_id = '${id}' and tipo = 'ripristino';`)).n, 1);
+    assert.equal((await sql(`select json_build_object('n', count(*)) from public.stageplot_palco_storico where project_id = '${id}' and tipo = 'ripristino';`)).n, 1);
   } finally { await acceso(false); }
 });
 
