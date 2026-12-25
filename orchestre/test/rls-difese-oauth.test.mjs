@@ -525,7 +525,7 @@ test("O3 (10): la funzione `mcp` parla con il database, per il token utente, SOL
   const oauthTs = lib("supabase/functions/_shared/mcp-oauth.ts"), indexTs = lib("supabase/functions/mcp/index.ts"), serverTs = lib("supabase/functions/_shared/mcp-server.ts");
   const nomi = (t) => [...t.matchAll(/\.rpc\(\s*["'`]([A-Za-z0-9_]+)["'`]/g)].map((m) => m[1]);
   // `mcp_utente_dati_render` (L2b) e `mcp_utente_render_conta` (L2d) e `mcp_utente_render_rendi` (C2) le chiama il Worker mcp.stageplot.it (Browser Rendering), non la funzione `mcp`: non stanno in mcp-oauth.ts
-  const ammessiNomi = AMMESSI.map((v) => v.split("/rpc/")[1]).filter((n) => n !== "mcp_utente_dati_render" && n !== "mcp_utente_render_conta" && n !== "mcp_utente_render_rendi");   // N8-2: le due RPC degli spazi (0125) ora le chiama mcp-oauth.ts, quindi sono nell'elenco
+  const ammessiNomi = AMMESSI.map((v) => v.split("/rpc/")[1]).filter((n) => n !== "mcp_utente_dati_render" && n !== "mcp_utente_render_conta" && n !== "mcp_utente_render_rendi" && !/^mcp_utente_palco_(leggi|scrivi|ripristina)$/.test(n));   // E2a (0144): le tre porte del palco le chiamerà mcp-oauth.ts con E2b (strumenti); finché non ci sono, sono nel cancello ma non nel TS   // N8-2: le due RPC degli spazi (0125) ora le chiama mcp-oauth.ts, quindi sono nell'elenco
   const inOauth = nomi(oauthTs);
   assert.deepEqual([...new Set(inOauth)].sort(), ammessiNomi.slice().sort(), "mcp-oauth.ts chiama esattamente le 4 RPC ammesse: " + inOauth.join(","));
   // le RPC con la chiave (anon) stanno in index.ts e passano dal client `db`, mai dal client dell'utente
