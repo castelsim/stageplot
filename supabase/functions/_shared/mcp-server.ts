@@ -1339,7 +1339,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       "Do not use it to read data (leggi_progetto, leggi_scheda) or for a link that follows the latest version (link_vivo). " +
       "`documento` = stage_plot (default) | scaletta_fonico (A4 setlist for the sound engineer) | convocazioni_orari (call times \"a leggio\" + the orchestra's food) | logistica (A4) | cartellina_a3 (A3: stage plot front; call times, food, contacts | setlist back). " +
       "Stage plot only: `formato` png (default) or pdf, `etichette`. Sheets: PDF only; `con_telefoni` adds phone numbers (Sharing permission); `scena` (stage_plot and cartellina_a3) = scene number from 0 or id, default the active one; a section with no data gives an error: fill it first with aggiorna_sezione. " +
-      "Returns a preview and a private `link` valid for 60 minutes (give it to the user: on a phone they open it and share the file), `nome_file`, `formato`, `documento`, size, `avvisi`. Creates only a temporary file. Limits: 20 an hour, 100 a day; one at a time: if busy, wait the seconds given and retry.",
+      "Returns a preview and a private `link` valid for 60 minutes (give it to the user: on a phone they open it and share the file), `nome_file`, `formato`, `documento`, size, `avvisi`. Creates only a temporary file. Limits: 20 exports an hour, 100 a day; one at a time: if busy, wait the seconds given and retry.",
     inputSchema: z.object({
       id: idScheda,
       documento: z.enum(["stage_plot", ...DOCUMENTI_SCHEDA]).optional().describe("stage_plot (default) | scaletta_fonico | convocazioni_orari | logistica | cartellina_a3"),

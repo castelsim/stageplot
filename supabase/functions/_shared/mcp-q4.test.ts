@@ -26,7 +26,6 @@ async function elenco(spazi: boolean): Promise<Str[]> {
   const riga = t.split("\n").find((l) => l.startsWith("data:"));
   return JSON.parse(riga ? riga.slice(5) : t).result.tools;
 }
-const senzaDescrizioni = (k: string, x: unknown) => (k === "description" && typeof x === "string" ? undefined : x);
 const byte = (x: unknown) => new TextEncoder().encode(JSON.stringify(x)).length;
 const PRIMA = PRE.tools as unknown as Str[];
 
@@ -34,7 +33,7 @@ Deno.test("Q4: il tetto di dimensione di tools/list (interruttori spenti e acces
   const spenti = await elenco(false), accesi = await elenco(true);
   assertEquals(spenti.length, 16);
   assertEquals(accesi.length, 17);
-  // N12_sem_3 (25/12/2026): meno strumenti (−3.102 byte spenti, −3.164 accesi): misurato 55.869 / 59.063, tetto = misura + 1.500. Prima di N12_sem_3: 58.971 / 62.227; prima di Q4: 67.645 / 70.899
+  // N12_sem_3 (25/12/2026): meno strumenti (−3.094 byte spenti, −3.156 accesi): misurato 55.877 / 59.071, tetto = misura + 1.500. Prima di N12_sem_3: 58.971 / 62.227; prima di Q4: 67.645 / 70.899
   assert(byte(spenti) <= 57_400, "spenti: " + byte(spenti));
   assert(byte(accesi) <= 60_600, "accesi: " + byte(accesi));
   assert(byte(spenti) <= byte(PRIMA) * 0.9, "almeno −10 % rispetto a prima");

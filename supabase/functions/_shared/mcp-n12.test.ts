@@ -150,7 +150,7 @@ Deno.test("N12 esporta: annotazioni oneste e descrizione nella forma «Use this 
   assertEquals(t.inputSchema.properties.formato.enum, ["png", "pdf"]);
   assertStringIncludes(t.description, "Use this when");
   assertStringIncludes(t.description, "Do not use it");
-  for (const d of ["stage_plot", "scaletta_fonico", "convocazioni_orari", "logistica", "cartellina_a3", "60 minutes", "20 an hour", "100 a day", "Sharing permission"]) assertStringIncludes(t.description, d);
+  for (const d of ["stage_plot", "scaletta_fonico", "convocazioni_orari", "logistica", "cartellina_a3", "60 minutes", "20 exports an hour", "100 a day", "Sharing permission"]) assertStringIncludes(t.description, d);
   assert(t.description.length <= 1300, "descrizione di " + t.description.length);
   assertEquals(t.outputSchema.type, "object");
 });
