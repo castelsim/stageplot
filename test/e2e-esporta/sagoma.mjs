@@ -2,7 +2,7 @@
    come gli altri e2e-esporta: Chromium pulito, progetto di prova NON salvato (nessun progetto vero), clic veri col mouse.
    Cosa prova, a tre zoom (≈ 50 / 100 / 200 %): dentro la sagoma si prende il musicista · nel vuoto fra sedia e leggio si prende la pedana ·
    a 3 px dal disegno si prende il musicista, a 8 px no · una DI minuscola si prende da 24 px · la pedana si prende a 3 px dal bordo, non a 8 ·
-   le maniglie stanno sugli angoli veri e il riquadro verde a 2 px dal disegno.
+   le maniglie stanno sugli angoli veri e il riquadro verde a 3 px dal disegno.
    Uso: node test/e2e-esporta/sagoma.mjs [cartella-foto] */
 import { chromium, VISTE, pagina } from "./comune.mjs";
 import { mkdirSync } from "node:fs";
@@ -105,7 +105,7 @@ for (const [nome, larg] of [["50%", 1700], ["100%", 850], ["200%", 420]]) {
     return { art: [ab.left, ab.top, ab.right, ab.bottom], box: rb && [rb.left, rb.top, rb.right, rb.bottom], br: hb && [(hb.left + hb.right) / 2, (hb.top + hb.bottom) / 2] };
   }, ids.ped);
   ok(g.br && Math.hypot(g.br[0] - g.art[2], g.br[1] - g.art[3]) <= 2, "maniglia dell'angolo in basso a destra sull'angolo vero della pedana (scarto " + (g.br ? Math.hypot(g.br[0] - g.art[2], g.br[1] - g.art[3]).toFixed(1) : "?") + " px)");
-  ok(g.box && Math.abs(g.art[0] - g.box[0]) <= 4 && Math.abs(g.box[2] - g.art[2]) <= 4, "riquadro verde a ~2 px dal disegno (scarti " + (g.box ? (g.art[0] - g.box[0]).toFixed(1) + " / " + (g.box[2] - g.art[2]).toFixed(1) : "?") + " px, tratto compreso)");
+  ok(g.box && Math.abs(g.art[0] - g.box[0]) <= 4 && Math.abs(g.box[2] - g.art[2]) <= 4, "riquadro verde a ~3 px dal disegno (scarti " + (g.box ? (g.art[0] - g.box[0]).toFixed(1) + " / " + (g.box[2] - g.art[2]).toFixed(1) : "?") + " px, tratto compreso)");
   if (OUT) await p.screenshot({ path: join(OUT, "sagoma_" + nome.replace("%", "") + ".png") });
 }
 
@@ -138,7 +138,7 @@ for (const [nome, larg] of [["50%", 1700], ["100%", 850], ["200%", 420]]) {
   ok(px.out.length >= 40, nome + ": pixel del contorno trovati (" + px.out.length + ")");
   const dd = px.out.map((q) => dist(pts, q[0], q[1])).sort((a, c) => a - c);
   const q5 = dd[Math.floor(dd.length * 0.05)], q95 = dd[Math.floor(dd.length * 0.95)];
-  ok(q5 >= 1.0 && q95 <= 7, nome + ": il contorno sta a " + q5.toFixed(1) + "–" + q95.toFixed(1) + " px dal disegno (5°–95° percentile; ammesso 1–7, bordino di 4 px)");
+  ok(q5 >= 1.0 && q95 <= 8, nome + ": il contorno sta a " + q5.toFixed(1) + "–" + q95.toFixed(1) + " px dal disegno (5°–95° percentile; ammesso 1–8: nei vuoti chiusi passa di fuori)");
   /* e non è un rettangolo: la maggior parte dei pixel NON sta sul perimetro del riquadro del disegno */
   const rw = m2.r[2] - m2.r[0], rh = m2.r[3] - m2.r[1], sulPer = px.out.filter((q) => { const X = q[0] - (m2.r[0] - x0), Y = q[1] - (m2.r[1] - y0); return Math.min(Math.abs(X), Math.abs(X - rw), Math.abs(Y), Math.abs(Y - rh)) < 6 && X > -8 && X < rw + 8 && Y > -8 && Y < rh + 8; }).length;
   ok(sulPer < px.out.length * 0.7, nome + ": non è un rettangolo (" + Math.round(100 * sulPer / px.out.length) + " % dei pixel vicino al perimetro del riquadro)");
