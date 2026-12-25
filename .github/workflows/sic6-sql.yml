@@ -1,0 +1,28 @@
+# Permesso «Condivisione» (sic_6, 25/12/2026): link permanenti e telefoni in chiaro solo con il permesso, di serie spento
+# (migrazione sic6, numero dato dall'ordine di merge). Banco: Postgres 16 usa-e-getta + supabase/tests/sic6/tests.sql.
+
+name: Permesso Condivisione (SQL)
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**", "supabase/tests/sic6/**", ".github/workflows/sic6-sql.yml"]
+  pull_request:
+    paths: ["supabase/migrations/**", "supabase/tests/sic6/**", ".github/workflows/sic6-sql.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sic6-sql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sic6-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: "Prove SQL sic_6, permesso Condivisione"
+        run: sh supabase/tests/sic6/banco.sh

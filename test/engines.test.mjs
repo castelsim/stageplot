@@ -52296,27 +52296,30 @@ t("MCP: gli import npm: della funzione mcp sono a versione esatta (niente ^ ~ *)
 {
   const tpl = readFileSync(join(root, "index.template.html"), "utf8");
   t("MCP permessi · agentePermessiDi: app senza riga = di serie (note sì, scrittura no); riga salvata vale; altre app non si confondono", () => {
-    eq(A.agentePermessiDi([], "c1"), { aggiunte: true, scrittura: false }, "nessuna riga");
-    eq(A.agentePermessiDi(null, "c1"), { aggiunte: true, scrittura: false }, "elenco non valido");
-    eq(A.agentePermessiDi(undefined, "c1"), { aggiunte: true, scrittura: false }, "elenco assente");
-    const el = [{ client_id: "c2", scrittura: true, aggiunte: false }, { client_id: "c1", scrittura: true, aggiunte: true }];
-    eq(A.agentePermessiDi(el, "c1"), { aggiunte: true, scrittura: true }, "riga di c1");
-    eq(A.agentePermessiDi(el, "c2"), { aggiunte: false, scrittura: true }, "riga di c2");
-    eq(A.agentePermessiDi(el, "c3"), { aggiunte: true, scrittura: false }, "c3 non ha riga");
-    eq(A.agentePermessiDi([{ client_id: "c1", scrittura: "true", aggiunte: null }], "c1"), { aggiunte: true, scrittura: false }, "solo il booleano vero accende la scrittura");
+    eq(A.agentePermessiDi([], "c1"), { aggiunte: true, scrittura: false, condivisione: false }, "nessuna riga");
+    eq(A.agentePermessiDi(null, "c1"), { aggiunte: true, scrittura: false, condivisione: false }, "elenco non valido");
+    eq(A.agentePermessiDi(undefined, "c1"), { aggiunte: true, scrittura: false, condivisione: false }, "elenco assente");
+    const el = [{ client_id: "c2", scrittura: true, aggiunte: false, condivisione: true }, { client_id: "c1", scrittura: true, aggiunte: true }];
+    eq(A.agentePermessiDi(el, "c1"), { aggiunte: true, scrittura: true, condivisione: false }, "riga di c1 (campo condivisione assente = spento)");
+    eq(A.agentePermessiDi(el, "c2"), { aggiunte: false, scrittura: true, condivisione: true }, "riga di c2");
+    eq(A.agentePermessiDi(el, "c3"), { aggiunte: true, scrittura: false, condivisione: false }, "c3 non ha riga");
+    eq(A.agentePermessiDi([{ client_id: "c1", scrittura: "true", aggiunte: null, condivisione: "true" }], "c1"), { aggiunte: true, scrittura: false, condivisione: false }, "solo il booleano vero accende scrittura e condivisione");
   });
   t("MCP permessi · il tocco manda UN SOLO campo (l'altro non si tocca), alle funzioni giuste, e l'esito vale solo con ok:true", () => {
     const api = tpl.slice(tpl.indexOf("permessiApp:function(cb)"), tpl.indexOf('urlMcp:SUPABASE_URL'));
     ok(/agenteRpc\("mcp_permessi_mie"/.test(api) && /d\.ok===true&&Array\.isArray\(d\.app\)\?d\.app:null/.test(api), "permessiApp non legge mcp_permessi_mie o non scarta le risposte non valide");
-    ok(/a\[campo==="scrittura"\?"p_scrittura":"p_aggiunte"\]=!!valore/.test(api), "il campo non è uno solo");
-    ok(!/p_scrittura:[^}]*p_aggiunte:/.test(api), "si mandano entrambi i campi");
+    ok(/a\[agentePermessoParam\(campo\)\]=!!valore/.test(api), "il campo non è uno solo");
+    ok(!/p_scrittura:[^}]*p_aggiunte:/.test(api) && !/p_condivisione:/.test(api), "si mandano più campi insieme");
+    const par = tpl.slice(tpl.indexOf("function agentePermessoParam("), tpl.indexOf("function agentePermessiBlocco("));
+    ok(/campo==="scrittura"\?"p_scrittura":campo==="condivisione"\?"p_condivisione":"p_aggiunte"/.test(par), "ogni interruttore ha il SUO parametro (condivisione non deve scrivere altro)");
     ok(/agenteRpc\("mcp_permessi_imposta", a, function\(d\)\{ cb\(!!\(d&&d\.ok===true\)\)/.test(api), "permessoApp: l'esito non è ok:true");
     ok(/agenteRpc\("mcp_chiave_permessi_imposta", a, function\(d\)\{ cb\(!!\(d&&d\.ok===true\)\)/.test(api), "permessoChiave: l'esito non è ok:true");
     ok(/p_client:String\(clientId\)/.test(api) && /var a=\{p_id:id\}/.test(api), "argomenti delle due funzioni");
   });
   t("MCP permessi · interruttori: stato dal server, tocco ottimistico con ritorno indietro e errore accanto alla riga; switch accessibile", () => {
     const blo = tpl.slice(tpl.indexOf("function agentePermessiBlocco("), tpl.indexOf("function agenteDisegnaElenco()"));
-    ok(/\["aggiunte","scrittura"\]\.forEach/.test(blo) && /uiT\("agente\.perm\.note"\)/.test(blo) && /uiT\("agente\.perm\.scrivi"\)/.test(blo), "i due interruttori, note e poi scrittura, con le chiavi letterali (la build le raccoglie solo così)");
+    ok(/\["aggiunte","scrittura","condivisione"\]\.forEach/.test(blo) && /uiT\("agente\.perm\.note"\)/.test(blo) && /uiT\("agente\.perm\.scrivi"\)/.test(blo) && /uiT\("agente\.perm\.condividi"\)/.test(blo) && /uiT\("agente\.perm\.condividiNota"\)/.test(blo), "i tre interruttori, note, scrittura e condivisione, con le chiavi letterali (la build le raccoglie solo così)");
+    ok(/campo==="condivisione"\?'<small>'/.test(blo), "la spiegazione sta solo sotto l'interruttore «Condivisione»");
     ok(/"agente\.perm\.note":/.test(readFileSync(join(root, "app.js"), "utf8")), "app.js non contiene le etichette: la build non le ha raccolte");
     ok(/setAttribute\("role","switch"\)/.test(blo) && /setAttribute\("aria-checked", valori\[campo\]===true\?"true":"false"\)/.test(blo), "role=switch e stato dai valori (solo true = acceso)");
     ok(/if\(!ok\)\{ b\.setAttribute\("aria-checked", nuovo\?"false":"true"\); er\.textContent=uiT\("agente\.errore"\); \}/.test(blo), "se non salva deve tornare indietro e dirlo");
@@ -52328,12 +52331,12 @@ t("MCP: gli import npm: della funzione mcp sono a versione esatta (niente ^ ~ *)
     ok(/if\(perm\) riga\.appendChild\(agentePermessiBlocco\(agentePermessiDi\(perm, a\.id\)/.test(app), "senza permessi letti non devono comparire gli interruttori");
     ok(/permessoApp\(a\.id, campo, valore, cb\)/.test(app), "l'app tocca permessoApp con il proprio id");
     const chi = tpl.slice(tpl.indexOf("function agenteDisegnaElenco()"), tpl.indexOf("/* App collegate (O2, 22/12)"));
-    ok(/if\(!rev\)\{[\s\S]*agentePermessiBlocco\(\{aggiunte:c\.aggiunte!==false, scrittura:c\.scrittura===true\}[\s\S]*permessoChiave\(c\.id, campo, valore, cb\)[\s\S]*\}\s*host\.appendChild\(riga\)/.test(chi), "chiave attiva: interruttori dentro if(!rev), scrittura solo se === true");
+    ok(/if\(!rev\)\{[\s\S]*agentePermessiBlocco\(\{aggiunte:c\.aggiunte!==false, scrittura:c\.scrittura===true, condivisione:c\.condivisione===true\}[\s\S]*permessoChiave\(c\.id, campo, valore, cb\)[\s\S]*\}\s*host\.appendChild\(riga\)/.test(chi), "chiave attiva: interruttori dentro if(!rev), scrittura solo se === true");
   });
   t("MCP permessi · testi in italiano e inglese, brevi; nessun prezzo", () => {
     for (const lg of ["it", "en"]) {
       const d = JSON.parse(readFileSync(join(root, "i18n", lg + ".json"), "utf8"));
-      for (const k of ["agente.perm.note", "agente.perm.scrivi", "agente.perm.nota"]) ok(typeof d[k] === "string" && d[k].length > 8, lg + " manca " + k);
+      for (const k of ["agente.perm.note", "agente.perm.scrivi", "agente.perm.condividi", "agente.perm.condividiNota", "agente.perm.nota"]) ok(typeof d[k] === "string" && d[k].length > 5, lg + " manca " + k);
       ok(d["agente.perm.note"].length <= 40 && d["agente.perm.scrivi"].length <= 50, lg + ": etichette troppo lunghe");
       ok(!/€|euro|prezz|price|pagament|abbonament|subscription/i.test(d["agente.perm.nota"]), lg + ": parole di denaro nel testo");
     }

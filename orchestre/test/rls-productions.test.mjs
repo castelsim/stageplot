@@ -52,7 +52,8 @@ run("i posti seguono i seats del ruolo; non si tolgono i posti occupati", async 
   const shrink2 = await rest(env, T.ownerA, "orc_staffing_roles?id=eq." + ROLE, { method: "PATCH", body: { seats: 2 } });
   assert.ok(shrink2.ok, JSON.stringify(shrink2.d));
   slots = (await rest(env, T.ownerA, "orc_staffing_slots?select=id,seat_no,status&role_id=eq." + ROLE + "&order=seat_no")).d;
-  assert.deepEqual(slots.map((s) => s.status), ["confirmed", "confirmed"]);
+  /* 0144: il posto 3 non si cancella (la sua storia è append-only), passa a «cancelled»; i posti vivi sono 1 e 2 */
+  assert.deepEqual(slots.map((s) => s.seat_no + ":" + s.status), ["1:confirmed", "2:confirmed", "3:cancelled"]);
   const grow = await rest(env, T.ownerA, "orc_staffing_roles?id=eq." + ROLE, { method: "PATCH", body: { seats: 4 } });
   assert.ok(grow.ok);
   slots = (await rest(env, T.ownerA, "orc_staffing_slots?select=id,seat_no,status&role_id=eq." + ROLE + "&order=seat_no")).d;

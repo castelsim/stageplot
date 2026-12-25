@@ -5454,6 +5454,7 @@ html[data-render] .modal, html[data-render] .wl-card, html[data-render] #fbBox, 
 .agperm{flex-basis:100%;display:flex;flex-direction:column;gap:0;margin-top:2px}
 .agsw{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;max-width:340px;min-height:32px;padding:2px 0;background:none;border:0;color:var(--text-2);font:inherit;font-size:13px;text-align:left;cursor:pointer}
 .agsw:disabled{opacity:.6;cursor:default}
+.agsw-t small{display:block;font-size:11px;line-height:1.3;color:var(--text-3)}
 .agsw:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 .agsw-i{flex:0 0 auto;position:relative;width:30px;height:18px;border-radius:999px;background:var(--border-strong);transition:background .15s var(--ease)}
 .agsw-i::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:999px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s var(--ease)}

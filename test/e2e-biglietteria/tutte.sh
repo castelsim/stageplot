@@ -18,7 +18,7 @@ passo "build --check"            node build.mjs --check
 passo "engines"                  node test/engines.test.mjs
 passo "collaudo 30"              node test/collaudo.test.mjs
 passo "pagine (node --test)"     node --test test/biglietteria.test.mjs test/bgl-*.test.mjs
-passo "Deno"                     deno test --lock=deno.lock --frozen supabase/functions/_shared/*.test.ts
+passo "Deno"                     deno test --lock=deno.lock --frozen --allow-read=supabase supabase/functions/_shared/*.test.ts
 passo "deno check"               deno check --lock=deno.lock --frozen supabase/functions/bgl-prenota/index.ts supabase/functions/bgl-avvisa/index.ts supabase/functions/bgl-account/index.ts supabase/functions/retention-purge/index.ts
 passo "deno lint"                deno lint supabase/functions
 passo "RLS tutte"                env ORC_RLS=1 node --test orchestre/test/*.test.mjs

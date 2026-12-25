@@ -516,7 +516,7 @@ Deno.test("le descrizioni dicono origine, verso di rot e unità; controlla_dispo
     assertStringIncludes(t.description, "BACK-LEFT");
     assertStringIncludes(t.description, "clockwise");
     assertStringIncludes(t.description, "cm");
-    assertStringIncludes(t.description, "y grows toward the AUDIENCE");
+    assertStringIncludes(t.description, "y toward the AUDIENCE");   // Q4: il testo intero delle coordinate sta nelle istruzioni e nei campi
     const el = t.inputSchema.properties.elementi.items!.properties!;
     assertStringIncludes(el.rot.description!, "CLOCKWISE");
     assertStringIncludes(el.rot.description!, "degrees");
@@ -525,10 +525,8 @@ Deno.test("le descrizioni dicono origine, verso di rot e unità; controlla_dispo
     assertStringIncludes(el.x.description!, "cm");
     // rilettura PR #393: rot 90 guarda verso x = 0 (sinistra VISTA DALLA PLATEA). In inglese teatrale «stage left» è la sinistra dell'artista
     // (= destra del pubblico): mai usarlo come verso di rot 90, si scrive la direzione in coordinate.
-    for (const d of [t.description, el.rot.description!]) {
-      assertStringIncludes(d, "90 = faces toward x = 0");
-      assert(!/faces stage left/i.test(d), "«stage left» ambiguo: " + d.slice(0, 80));
-    }
+    for (const d of [t.description, el.rot.description!]) assert(!/faces stage left/i.test(d), "«stage left» ambiguo: " + d.slice(0, 80));
+    assertStringIncludes(el.rot.description!, "90 = faces toward x = 0");
     // gli id «iN» di `intorno` sono quelli di QUESTA lista, non quelli letti da un progetto esistente (che possono avere buchi)
     assertStringIncludes(el.intorno.description!, "Ids read from an existing project with leggi_progetto do not apply here");
     assert(!/ids shown by controlla_disposizione and leggi_progetto/.test(el.intorno.description!));

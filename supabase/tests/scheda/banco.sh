@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 M="${M:-$(cd ../../migrations && pwd)}"
 N="scheda-pg-$$"
 docker run -d --rm --name "$N" -e POSTGRES_PASSWORD=x postgres:16 >/dev/null
-trap 'docker rm -f "$N" >/dev/null 2>&1' EXIT
+trap 'docker rm -f -v "$N" >/dev/null 2>&1' EXIT
 i=0; until docker exec "$N" pg_isready -U postgres >/dev/null 2>&1; do i=$((i+1)); [ $i -gt 60 ] && { echo "Postgres non parte"; exit 1; }; sleep 1; done; sleep 2
 P() { docker exec -i "$N" psql -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
 P < setup.sql

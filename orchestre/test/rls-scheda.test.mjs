@@ -45,11 +45,11 @@ const via = {
   chiave: (k) => (fn, args) => rpc(env, env.ANON_KEY, "mcp_scheda_" + fn, { p_chiave: k, ...args }),
   token: (t) => (fn, args) => rpc(env, t, "mcp_utente_scheda_" + fn, args),
 };
-async function conTutto(nome, { scrittura = true, aggiunte = true } = {}) {
+async function conTutto(nome, { scrittura = true, aggiunte = true, condivisione = true } = {}) {
   const a = await account(nome, s);
-  const k = await chiave(a, { p_scrittura: scrittura, p_aggiunte: aggiunte });
+  const k = await chiave(a, { p_scrittura: scrittura, p_aggiunte: aggiunte, p_condivisione: condivisione });
   const client = "client-" + nome;
-  await psql(`insert into public.mcp_permessi (user_id, client_id, scrittura, aggiunte) values ('${a.uid}', '${client}', ${scrittura}, ${aggiunte}) on conflict do nothing;`);
+  await psql(`insert into public.mcp_permessi (user_id, client_id, scrittura, aggiunte, condivisione) values ('${a.uid}', '${client}', ${scrittura}, ${aggiunte}, ${condivisione}) on conflict do nothing;`);
   const t = await tokenViva(a.uid, client);
   return { a, k, t, app: via.app(a), key: via.chiave(k), tok: via.token(t) };
 }
