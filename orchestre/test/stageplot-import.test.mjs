@@ -105,3 +105,34 @@ test("uuid", () => {
   assert.equal(isUuid("0f0e0d0c-1b1a-4c3d-8e2f-a1b2c3d4e5f"), false);
   assert.equal(isUuid("' or 1=1"), false); assert.equal(isUuid(null), false);
 });
+
+test("#3 una parte dedotta riusa l'unico ruolo generico dello strumento: niente posti doppi", () => {
+  const generico = { id: "g1", name: "Violini", instrument_code: "violino", seats: 4, slots: Array.from({ length: 4 }, () => ({ item_id: null })) };
+  const palco = [{ item_id: "a", instrument_code: "violino", label: "Vl I 1", seats: 1 }, { item_id: "b", instrument_code: "violino", label: "Vl I 2", seats: 1 }];
+  const d = diffProposal(proposeRoles(palco, INSTR), [generico]);
+  assert.equal(d.length, 1); assert.equal(d[0].part, "Violini primi");
+  assert.equal(d[0].role_id, "g1"); assert.equal(d[0].action, "ok"); assert.equal(d[0].add, 0);
+  assert.equal(importSummary(d, []), "l'organico copre già il palco.");
+  /* primi E secondi con un solo ruolo generico: chiede, non crea due ruoli di nascosto */
+  const due = diffProposal(proposeRoles([...palco, { item_id: "c", instrument_code: "violino", label: "Vl II 1", seats: 1 }], INSTR), [generico]);
+  assert.ok(due.every((x) => x.ambiguous && x.role_id === null));
+  /* l'unico ruolo è già un'altra parte: non si riusa */
+  const altra = { id: "g2", name: "Violini secondi", instrument_code: "violino", seats: 2, slots: [{ item_id: null }, { item_id: null }] };
+  const nuovo = diffProposal(proposeRoles(palco, INSTR), [altra]);
+  assert.equal(nuovo[0].action, "new"); assert.equal(nuovo[0].role_id, null); assert.equal(nuovo[0].ambiguous, false);
+});
+
+test("#12 la migrazione 0141 mappa timpani, batteria e percussioni sui tipi persona", async () => {
+  const { readFileSync } = await import("node:fs");
+  const sql = readFileSync(new URL("../../supabase/migrations/0141_orc_catalogo_tipi_percussioni.sql", import.meta.url), "utf8");
+  const attesi = { timpani: ["timpani2", "timpani3", "timpsingolo"], batteria: ["batteristaR"], percussioni: ["percussionistaR"] };
+  for (const [code, tipi] of Object.entries(attesi)) {
+    for (const t of tipi) assert.match(sql, new RegExp(t), t + " nella migrazione");
+    assert.match(sql, new RegExp("where code = '" + code + "'"), code);
+  }
+  assert.match(sql, /RITORNO INDIETRO/);
+  assert.doesNotMatch(sql, /\b(delete\s+from|drop\s+table|truncate|insert\s+into)\b/i, "solo UPDATE del catalogo");
+  const instr = [{ code: "timpani", stageplot_types: ["timpani"] }, { code: "batteria", stageplot_types: ["batteria"] }, { code: "percussioni", stageplot_types: ["percussioni"] }];
+  const m = typeMapFrom(instr.map((i) => ({ ...i, stageplot_types: [...i.stageplot_types, ...(attesi[i.code] || [])] })));
+  assert.equal(m.timpani2, "timpani"); assert.equal(m.timpsingolo, "timpani"); assert.equal(m.batteristaR, "batteria"); assert.equal(m.percussionistaR, "percussioni");
+});

@@ -1,5 +1,6 @@
 /* Helper di interfaccia. Nessun accesso al DOM a livello di modulo: le funzioni pure sono importabili
    da Node (test), quelle che toccano il documento lo fanno solo quando vengono chiamate. */
+import { dataIt, dataOraIt } from "./domain/fuso.js";
 import { ROLES, STAFF } from "./config.js";
 
 export function esc(s) {
@@ -29,18 +30,8 @@ export function el(html) {
 }
 export function roleLabel(role) { return ROLES[role] || String(role || ""); }
 export function isStaff(role) { return STAFF.includes(role); }
-export function fmtDate(iso) {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (isNaN(d)) return "";
-  return d.toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric" });
-}
-export function fmtDateTime(iso) {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (isNaN(d)) return "";
-  return d.toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-}
+export function fmtDate(iso) { return dataIt(iso); }
+export function fmtDateTime(iso) { return dataOraIt(iso); }
 /* Il messaggio di un errore, in una riga leggibile.
 
    Le nostre funzioni sollevano eccezioni già in italiano («non autorizzato», «posto già occupato: prima
