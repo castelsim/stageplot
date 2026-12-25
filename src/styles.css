@@ -199,7 +199,8 @@
   }
   @media (min-width:881px) and (max-width:1100px){ header select.hdr-status{min-width:44px} header input#titolo{min-width:56px}
     header #variantBar{min-width:0;flex:0 1 220px}
-    header .doc-chip:not(.warn) .dc-t{display:none} }   /* 23/12: sotto 1100 px la pastiglia «Solo su questo dispositivo» (già troncata in «Solo su quest…») lascia l'icona, come tra 1401 e 1520 (UI-08), e la scheda parte da 220 px e cede solo se serve: il nome dell'alternativa si legge (con 54 px restava «· v7»). 20/12: con alternativa «Scena 1 · v1» + pastiglia a 1024 px la riga scorreva di 19 px e «Griglia» finiva sotto «Esporta»; la scheda cede e scorre nella sua pastiglia */
+    header .doc-chip:not(.warn) .dc-t{display:none}
+    header input.hdr-approver{width:80px;min-width:80px;flex:0 0 80px} }   /* 25/12: a 130 px «firmato da» spingeva i pulsanti uno sull'altro */   /* 23/12: sotto 1100 px la pastiglia «Solo su questo dispositivo» (già troncata in «Solo su quest…») lascia l'icona, come tra 1401 e 1520 (UI-08), e la scheda parte da 220 px e cede solo se serve: il nome dell'alternativa si legge (con 54 px restava «· v7»). 20/12: con alternativa «Scena 1 · v1» + pastiglia a 1024 px la riga scorreva di 19 px e «Griglia» finiva sotto «Esporta»; la scheda cede e scorre nella sua pastiglia */
   /* BARRA COMPATTA (18/11): la mette barraCompattaAggiorna SOLO quando il titolo non ci sta nel campo; con un titolo che ci sta la barra è quella di sempre.
      Scritta dopo i gradini @media di sopra: a parità di specificità vince l'ultima. */
   /* UI-08 (20/12/2026): tra 1401 e 1520 px la pastiglia «Solo su questo dispositivo» scendeva a 33-62 px e si leggeva «So…». Qui resta l'icona (e l'ora, se c'è: «☁ 14:32»),

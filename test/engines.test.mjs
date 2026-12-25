@@ -56356,5 +56356,11 @@ t("primi elementi: chitarra e basso dal tasto rapido hanno gli stessi campi dell
   ok(/var pov=povPostazione\(k\);/.test(appjs), "il catalogo costruisce la voce con la stessa funzione");
 });
 
+t("intestazione 881-1100 con versione Approvata: «firmato da» stretto, e la barra si misura dopo che compare", () => {
+  const i = appjs.indexOf('var by=document.getElementById("projApprovedBy");\n  if(by){ by.hidden');
+  ok(i > 0 && appjs.indexOf("barraCompattaAggiorna();   /* dopo «firmato da»") > i, "prima il campo, poi la misura della barra");
+  ok(/min-width:881px\) and \(max-width:1100px\)\{[\s\S]{0,900}input\.hdr-approver\{width:80px/.test(stylesCss), "80 px tra 881 e 1100");
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

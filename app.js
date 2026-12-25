@@ -52396,9 +52396,10 @@ function renderStatusUI(){
   if(sel.__opz!==chiaveOpz){ sel.__opz=chiaveOpz; sel.innerHTML=statoVersioneOptions(st); }
   if(sel.value!==st) sel.value=st;
   sel.setAttribute("data-status", st); sel.style.color=info.color; sel.style.borderColor=info.color;
-  if(typeof barraCompattaAggiorna==="function") barraCompattaAggiorna();
   var by=document.getElementById("projApprovedBy");
   if(by){ by.hidden = (st!=="approvato"); if(!by.hidden && by.value!==(state.approval&&state.approval.by||"")) by.value=(state.approval&&state.approval.by)||""; }
+  if(typeof barraCompattaAggiorna==="function") barraCompattaAggiorna();   /* dopo «firmato da»: compare o sparisce e cambia il posto del titolo (25/12) */
+  if(typeof titoloVisAggiorna==="function") titoloVisAggiorna();
   if(typeof applicaVersioneChiusa==="function") applicaVersioneChiusa();
 }
 /* ═══ VERSIONE CHIUSA = SCENA IN SOLA LETTURA (24/11/2026) ═══
