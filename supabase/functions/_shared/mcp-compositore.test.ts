@@ -282,3 +282,10 @@ Deno.test("Fiati compatti: una misura qualsiasi su un musicista resta ignorata c
   const it = (r.ok ? (r.documento.variants[0].state as { items: Record<string, unknown>[] }).items : [])[0];
   assertEquals([it.w, it.d, it.compatto], [95, 105, undefined]);
 });
+
+Deno.test("Fiati a gradoni: l'assunzione del «riser basso per le percussioni» c'è solo senza fiati (con i fiati le percussioni stanno sull'ala destra)", () => {
+  const con = componiFormazione({ tipo: "orchestra", organico: { archi: { v1: 6 }, legni: { fl: 2 }, percussioni: { timpani: 1 } } });
+  const senza = componiFormazione({ tipo: "orchestra", organico: { archi: { v1: 6 }, percussioni: { timpani: 1 } } });
+  assert(con.ok && senza.ok);
+  assert(!con.assunzioni.some((a) => a.id === "pedane") && senza.assunzioni.some((a) => a.id === "pedane"), JSON.stringify([con.assunzioni, senza.assunzioni].map((l) => l.map((a) => a.id))));
+});

@@ -12953,6 +12953,30 @@ function adattaTaglio(poly, lungo, v){
   return mn<=mx ? [mn,mx] : null;
 }
 /* items, palco di prima (W0×D0), palco nuovo (W×D) in cm → { pos:{id:{x,y[,w,d]}}, fuori, sovrapposti, primaSovrapposti, serveW, serveD, ciSta } */
+/* I GRADONI DEI FIATI (25/12/2026): le pedane con sopra i fiati generati non si possono accorciare né far scivolare sotto i musicisti. Ogni pila di
+   pedane parallele diventa UN blocco rigido con chi ci sta sopra (centro, ala dei corni, ala delle percussioni). Vale solo dove c'è almeno un fiato
+   `compatto` nel progetto: senza, le pedane si comportano come sempre. */
+function adattaDentro(it, q){ var b=(q.rot||0)*Math.PI/180, dx=it.x-q.x, dy=it.y-q.y, t=TYPES.pedana;
+  return Math.abs(dx*Math.cos(b)+dy*Math.sin(b))<=(q.w||t.w)/2 && Math.abs(-dx*Math.sin(b)+dy*Math.cos(b))<=(q.d||t.d)/2; }
+function adattaGradoni(solidi, fondi){
+  var ped=fondi.filter(function(f){ return f.type==="pedana"; });
+  if(!ped.length || !solidi.some(function(i){ return i.compatto; })) return [];
+  var gruppo=ped.map(function(_,i){ return i; });
+  function capo(i){ while(gruppo[i]!==i) i=gruppo[i]; return i; }
+  for(var i=0;i<ped.length;i++) for(var j=i+1;j<ped.length;j++)
+    if(Math.round(ped[i].rot||0)===Math.round(ped[j].rot||0) && strContaClash([ped[i],ped[j]],-5,true)>0) gruppo[capo(j)]=capo(i);   /* parallele e a contatto = una pila */
+  var con={}; ped.forEach(function(q,i){ if(solidi.some(function(it){ return adattaDentro(it,q); })) con[capo(i)]=true; });
+  var pile={}; ped.forEach(function(q,i){ var k=capo(i); if(con[k]) (pile[k]=pile[k]||[]).push(q); });
+  var presi={};
+  return Object.keys(pile).map(function(k,n){
+    var q=pile[k], rot=q[0].rot||0, a=rot*Math.PI/180, c=Math.cos(a), si=Math.sin(a), u0=1e9, u1=-1e9, v0=1e9, v1=-1e9;
+    q.forEach(function(p){ var u=p.x*c+p.y*si, v=-p.x*si+p.y*c, w=(p.w||TYPES.pedana.w)/2, d=(p.d||TYPES.pedana.d)/2;
+      u0=Math.min(u0,u-w); u1=Math.max(u1,u+w); v0=Math.min(v0,v-d); v1=Math.max(v1,v+d); });
+    var u=(u0+u1)/2, v=(v0+v1)/2;
+    var sopra=solidi.filter(function(it){ if(presi[it.id] || !q.some(function(p){ return adattaDentro(it,p); })) return false; presi[it.id]=true; return true; });
+    return { id:"__gradoni"+n, type:"pedana", blocco:true, x:u*c-v*si, y:u*si+v*c, w:u1-u0, d:v1-v0, rot:rot, pedane:q, sopra:sopra };
+  });
+}
 function adattaPalcoCalcola(items, W0, D0, W, D){
   var solidi=[], fondi=[], segni=[], esterni=[], pos={};
   (items||[]).forEach(function(it){
@@ -12963,6 +12987,12 @@ function adattaPalcoCalcola(items, W0, D0, W, D){
     else if(isRiser(it) || ADATTA_FONDI[it.type]) fondi.push(it);
     else solidi.push(it);
   });
+  var blocchi=adattaGradoni(solidi, fondi), inBlocco={};
+  blocchi.forEach(function(b){ b.pedane.concat(b.sopra).forEach(function(m){ inBlocco[m.id]=true; }); });
+  if(blocchi.length){
+    solidi=solidi.filter(function(it){ return !inBlocco[it.id]; }).concat(blocchi);
+    fondi=fondi.filter(function(it){ return !inBlocco[it.id]; });
+  }
   var ing=solidi.map(adattaIngombro), ang=solidi.map(adattaAngoli), n=solidi.length, M={};
   /* M[i,j] = differenza di Minkowski di i e j: j tocca i quando (xj-xi, yj-yi) ci entra */
   function mk(i,j){ var k=i+","+j; return M[k] || (M[k]=adattaMinkowski(ang[j], ang[i].map(function(p){ return [-p[0],-p[1]]; }))); }
@@ -12982,7 +13012,9 @@ function adattaPalcoCalcola(items, W0, D0, W, D){
     var s=adattaTaglio(mk(a,b),lungo,t); if(!s || s[1]<=0) return null;
     /* stretta: ognuno può avvicinarsi di questa parte del più piccolo dei due rispetto al più vicino
        fra «si toccano» e «com'erano prima» (chi già si sovrapponeva stringe come gli altri) */
-    var e=lungo?Math.min(ing[a].hd,ing[b].hd):Math.min(ing[a].hw,ing[b].hw), p=liv.stretta*2*e;
+    var e=lungo?Math.min(ing[a].hd,ing[b].hd):Math.min(ing[a].hw,ing[b].hw), p=(solidi[a].blocco||solidi[b].blocco) ? 0 : liv.stretta*2*e;   /* su una pedana non ci si stringe dentro */
+    /* con un blocco di gradoni di mezzo: chi prima NON lo toccava non ci finisce dentro nemmeno quando i due si spostano di lato */
+    if(lungo && (solidi[a].blocco||solidi[b].blocco) && !dentroDi(a,b, solidi[b].x-solidi[a].x, solidi[b].y-solidi[a].y)) return s[1]+Math.min(liv.aria, Math.max(0, d0-s[1]));
     return d0<s[1] ? Math.max(0, d0-p) : s[1]-p+Math.min(liv.aria, d0-s[1]);
   }
   function prova(liv){
@@ -13037,6 +13069,8 @@ function adattaPalcoCalcola(items, W0, D0, W, D){
     var x = it.x<0 ? it.x : (it.x>W0 ? it.x-W0+W : AX.map(it.x)), y = it.y<0 ? it.y : (it.y>D0 ? it.y-D0+D : AY.map(it.y));
     pos[it.id]={ x:Math.round(x), y:Math.round(y) };
   });
+  blocchi.forEach(function(b){ var dx=pos[b.id].x-b.x, dy=pos[b.id].y-b.y;
+    b.pedane.concat(b.sopra).forEach(function(m){ pos[m.id]={ x:Math.round(m.x+dx), y:Math.round(m.y+dy) }; }); });
   /* rapporto */
   var dopo=0, fuori=0, sbordano=0;
   for(i=0;i<n;i++){
@@ -13046,11 +13080,17 @@ function adattaPalcoCalcola(items, W0, D0, W, D){
       if(ora>2 && ora>dentroDi(i,j,solidi[j].x-solidi[i].x,solidi[j].y-solidi[i].y)+2) dopo++; }   /* nuova, o peggiore di prima */
   }
   fondi.forEach(function(f){ var p=pos[f.id]; if(p.x<0 || p.x>W || p.y<0 || p.y>D) fuori++; });
+  /* rete di sicurezza dei gradoni: niente deve finire dentro un blocco che prima non toccava */
+  var dentroGradone=false;
+  if(blocchi.length) for(i=0;i<n;i++) for(j=i+1;j<n;j++){ if(!(solidi[i].blocco||solidi[j].blocco)) continue;
+    var qi=pos[solidi[i].id], qj=pos[solidi[j].id];
+    if(dentroDi(i,j,qj.x-qi.x,qj.y-qi.y)>5 && !dentroDi(i,j,solidi[j].x-solidi[i].x,solidi[j].y-solidi[i].y)) dentroGradone=true; }
   /* quanto servirebbe per starci SENZA stringere (primo livello) */
   var serveW=Math.max(W, Math.ceil(primoLiv.AX.serve/50)*50), serveD=Math.max(D, Math.ceil(primoLiv.AY.serve/50)*50);
   var serveMinW=Math.max(W, Math.ceil(ultimo.AX.serve/50)*50), serveMinD=Math.max(D, Math.ceil(ultimo.AY.serve/50)*50);
   return { pos:pos, fuori:fuori, sovrapposti:dopo, primaSovrapposti:prima, serveW:serveW, serveD:serveD, serveMinW:serveMinW, serveMinD:serveMinD,
-    ciSta: P.ok && fuori===0, comodo: P.ok && fuori===0 && dopo===0 && P===primoLiv, sbordano:sbordano, stretta:P.liv.stretta, aria:P.liv.aria, elementi:solidi.length+fondi.length+segni.length+esterni.length };
+    ciSta: P.ok && fuori===0, comodo: P.ok && fuori===0 && dopo===0 && P===primoLiv, sbordano:sbordano, stretta:P.liv.stretta, aria:P.liv.aria, elementi:solidi.length+fondi.length+segni.length+esterni.length+blocchi.reduce(function(t,b){ return t+b.pedane.length+b.sopra.length-1; },0),
+    nelBlocco:inBlocco, rifiutato: blocchi.length>0 && (!(P.ok && fuori===0) || dentroGradone) };
 }
 /* Applica al progetto aperto. nuovaScena (default consigliato): l'originale resta com'era in un'altra scena.
    Un solo save() = un solo passo di Annulla. */
@@ -13082,6 +13122,14 @@ function adattaRimiraAlPodio(m){
 }
 function adattaPalcoApplica(W, D, nuovaScena){
   W=Math.max(100,Math.round(W)); D=Math.max(100,Math.round(D));
+  /* gradoni che non ci stanno: non si tocca niente (né scena nuova né Annulla), si dice quanto serve */
+  var prova=adattaPalcoCalcola(state.items, state.stage.w, state.stage.d, W, D);
+  if(prova.rifiutato){
+    /* la misura da proporre si prova davvero: la più piccola, a passi di 50 cm, che il motore accetta */
+    for(var k=0;k<60;k++){ var w2=Math.max(prova.serveMinW,W)+k*50, d2=Math.max(prova.serveMinD,D)+k*50;
+      if(!adattaPalcoCalcola(state.items, state.stage.w, state.stage.d, w2, d2).rifiutato){ prova.serveMinW=w2; prova.serveMinD=d2; break; } }
+    prova.W0=state.stage.w; prova.D0=state.stage.d; return prova;
+  }
   var daScena=activeVar;
   if(nuovaScena && typeof createVariant==="function") createVariant("Palco "+adattaM(W)+" × "+adattaM(D)+" m");
   var W0=state.stage.w, D0=state.stage.d;
@@ -13089,7 +13137,12 @@ function adattaPalcoApplica(W, D, nuovaScena){
   var _mirati=adattaMiratiAlPodio(state.items);   /* chi guardava il podio PRIMA di spostarsi (20/12: archi in fondo a 63° dal podio) */
   (state.items||[]).forEach(function(it){ var p=R.pos[it.id]; if(!p) return;
     it.x=p.x; it.y=p.y; if(p.w!=null) it.w=p.w; if(p.d!=null) it.d=p.d; });
+  if(_mirati) _mirati.lista=_mirati.lista.filter(function(e){ return !R.nelBlocco[e.it.id]; });   /* chi sta sui gradoni resta girato com'era: ruotandolo uscirebbe dalla pedana */
+  var _rotPrima={}; if(_mirati) _mirati.lista.forEach(function(e){ _rotPrima[e.it.id]=e.it.rot; });
   adattaRimiraAlPodio(_mirati);
+  /* sui gradoni rigidi: se il riorientamento porta qualcuno a toccare una pedana dei fiati, resta girato com'era */
+  if(_mirati && Object.keys(R.nelBlocco).length){ var _gr=state.items.filter(function(i){ return i.type==="pedana" && R.nelBlocco[i.id]; });
+    _mirati.lista.forEach(function(e){ if(_gr.some(function(q){ return strContaClash([e.it,q],0,true)>0; })) e.it.rot=_rotPrima[e.it.id]; }); }
   var h=(stageBlocks()[0]||{}).h;
   state.stage={ w:W, d:D, blocks:[h?{x:0,y:0,w:W,d:D,h:h}:{x:0,y:0,w:W,d:D}] };
   if(state.printFrame) state.printFrame=null;   /* l'area di stampa era misurata sul palco di prima */
@@ -13110,6 +13163,9 @@ function adattaPalcoApplica(W, D, nuovaScena){
 function adattaM(cm){ return String(Math.round(cm)/100).replace(".",","); }
 function adattaPalcoMessaggio(R, W, D){
   var mis=function(w,d){ return adattaM(w)+" × "+adattaM(d)+" m"; };
+  if(R.rifiutato) return { titolo:"I gradoni non ci stanno",
+    testo:"Le pedane dei gradoni, con i fiati sopra, non si possono stringere: su "+mis(W,D)+" non ci stanno, quindi non ho spostato niente. Serve un palco di almeno "+mis(R.serveMinW,R.serveMinD)+".",
+    allargaW:R.serveMinW, allargaD:R.serveMinD };
   if(!R.ciSta) return { titolo:"Non ci sta tutto",
     testo:R.sbordano+" element"+(R.sbordano===1?"o esce":"i escono")+" dal bordo del palco "+mis(W,D)+(R.fuori?" ("+R.fuori+" del tutto fuori)":"")+": li ho accostati senza metterne nessuno sopra un altro. Stringendo sedie e leggii al massimo servirebbe almeno "+mis(R.serveMinW,R.serveMinD)+"; con le distanze di prima "+mis(R.serveW,R.serveD)+".",
     allargaW:R.serveMinW, allargaD:R.serveMinD };
@@ -13124,11 +13180,11 @@ function adattaPalcoFinestra(R, W, D, nuova){
   var msg=adattaPalcoMessaggio(R, W, D);
   if(!msg.allargaW){ showToast(msg.testo); return null; }
   var stretti=!!(R.ciSta && R.stretta>0);
-  return guideDialog({ title:msg.titolo, msg:msg.testo+" Si annulla con un solo Annulla.", okLabel:"Tengo così",
+  return guideDialog({ title:msg.titolo, msg:msg.testo+(R.rifiutato?"":" Si annulla con un solo Annulla."), okLabel:(R.rifiutato?"Va bene":"Tengo così"),
     scelta: stretti ? { label:"Aggiungi un'avvertenza nello stage plot, per chi lo riceve", checked:false } : null,
     chiusa: stretti ? function(si){ if(si) adattaAvvertenza(R.W0, R.D0, W, D, R.stretta); } : null,
     action:{ label:"Usa un palco "+adattaM(msg.allargaW)+" × "+adattaM(msg.allargaD)+" m",
-      run:function(){ undo(); adattaPalcoApplica(msg.allargaW, msg.allargaD, nuova); } } });   /* in scena nuova: Annulla la toglie, e se ne fa una col nome della misura giusta */
+      run:function(){ if(!R.rifiutato) undo(); adattaPalcoApplica(msg.allargaW, msg.allargaD, nuova); } } });   /* in scena nuova: Annulla la toglie, e se ne fa una col nome della misura giusta */
 }
 /* ===== AVVERTENZA «PALCO ADATTATO» (29/09) =====
    Un elemento «Testo libero» come gli altri (si sposta, si modifica, si cancella), in rosso, con le misure e la
@@ -35317,7 +35373,7 @@ function fiatiGradoni(counts, windBase, aTerra, out){
       if(o.x+ex>=mn-40 && o.x-ex<=mx+40) m=Math.min(m,o.y-ey); });
     return m;
   }
-  function calcola(sp, extra){
+  function calcola(sp, extra, indietro){
     var righe=L.map(function(l){ var list=[], nSec=[]; l.secs.forEach(function(s,si){ s.forEach(function(p){ var m=misure(p); list.push({p:p, w:m.w, d:m.d, l:m.l}); nSec.push(si); }); }); return {list:list, nSec:nSec}; });
     /* la tuba resta in fila con gli ottoni se la fila non supera FIATI_CENTRO_TUBA (o se non c'è un'ala destra da fare) */
     var tbaC=false;
@@ -35328,7 +35384,7 @@ function fiatiGradoni(counts, windBase, aTerra, out){
     }
     var maxLen=0; righe.forEach(function(r){ maxLen=Math.max(maxLen, riga(r.list,sp,null,0).len); });
     var lc=Math.max(200, Math.ceil((maxLen+2*FIATI_MARG+extra)/200)*200), half=lc/2;
-    var r1 = archi.length ? -fondoArchi(-half,half)+FIATI_ARIA : windBase;
+    var r1 = (archi.length ? -fondoArchi(-half,half)+FIATI_ARIA : windBase) + (indietro||0);
     var seats=[], ped=[];
     L.forEach(function(l,k){
       var list=righe[k].list; if(!list.length) return;
@@ -35397,10 +35453,22 @@ function fiatiGradoni(counts, windBase, aTerra, out){
   var D, ok=false;
   for(var sp=FIATI_SP; sp<=FIATI_SP_MAX && !ok; sp+=5){
     for(var ex=0; ex<=200; ex+=50){
-      D=calcola(sp,ex);
+      D=calcola(sp,ex); D.sp=sp; D.ex=ex;
       if(strContaClash(D.seats.map(function(s){ return {type:s.type,x:s.x,y:s.y,rot:s.rot,w:s.w,d:s.d}; }),0)===0 && D.seats.every(dentroPed)){ ok=true; break; }
     }
   }
+  /* le ali e le percussioni si allargano ai lati, dove gli archi arrivano più in fondo che davanti al centro: se un arco finisce su una pedana, tutto il blocco arretra a passi di 10 cm */
+  function liberaDagliArchi(Q){ return Q.ped.every(function(q){ var r={type:"pedana", x:q.x, y:q.y, rot:q.rot, w:q.w, d:q.d}; return archi.every(function(a){ return !strContaClash([a,r],-3,true); }); }); }
+  if(ok && !liberaDagliArchi(D)){
+    var spOk=D.sp, exOk=D.ex;
+    for(var ind=10; ind<=900; ind+=10){
+      var D2=calcola(spOk,exOk,ind);
+      if(liberaDagliArchi(D2) && D2.seats.every(dentroPed) && strContaClash(D2.seats.map(function(s){ return {type:s.type,x:s.x,y:s.y,rot:s.rot,w:s.w,d:s.d}; }),0)===0){ D=D2; break; }
+    }
+  }
+  /* in uscita (e quindi nella channel list) per sezione e numero, non da sinistra a destra: prima parte prima della seconda */
+  var ordSez=function(s){ return s.p ? ORCH_DEF.indexOf(s.p.g) : ORCH_DEF.length+ORCH_DEF.indexOf(s.b); };
+  D.seats.sort(function(a,b){ return (ordSez(a)-ordSez(b)) || ((a.p?a.p.num:0)-(b.p?b.p.num:0)); });
   var fondo=0;
   D.ped.forEach(function(q){ var a=q.rot*Math.PI/180; fondo=Math.min(fondo, q.y-(q.w*Math.abs(Math.sin(a))+q.d*Math.abs(Math.cos(a)))/2); if(!aTerra) out.push({type:"pedana", x:q.x, y:q.y, w:q.w, d:q.d, h:q.h, rot:q.rot, label:""}); });
   D.seats.forEach(function(s){

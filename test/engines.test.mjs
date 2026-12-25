@@ -30106,7 +30106,7 @@ t("adatta palco: il comando sta nella «Forma del palco» e la nuova scena è la
   ok(/id="bAdattaPalco"/.test(pan), "bottone nel pannello Forma del palco");
   ok(/<input type="checkbox" id="apScena" checked>/.test(tpl), "«In una nuova scena» spuntato di partenza");
   ok(/R=adattaPalcoApplica\(W, D, nuova\)/.test(appjs), "la finestra applica con la scelta della scena");
-  ok(/run:function\(\)\{ undo\(\); adattaPalcoApplica\(msg\.allargaW, msg\.allargaD, nuova\); \}/.test(appjs), "«Usa un palco…» annulla e rifà sul palco proposto, con la stessa scelta della scena");
+  ok(/run:function\(\)\{ if\(!R\.rifiutato\) undo\(\); adattaPalcoApplica\(msg\.allargaW, msg\.allargaD, nuova\); \}/.test(appjs), "«Usa un palco…» annulla (se qualcosa era stato applicato) e rifà sul palco proposto, con la stessa scelta della scena");
 });
 
 /* ===== Avvertenza «palco adattato» (29/09, Simone: «l'avvertenza è un'opzione e decide l'utente che crea lo
@@ -51800,6 +51800,25 @@ t("UI-3 · Adatta palco: gli archi alle estremità continuano a guardare il podi
     ok(Math.max(...liberi) <= 15 && Math.max(0, ...fiati) <= 20, preset + " su " + W + "×" + D + ": scarto dal podio " + Math.round(Math.max(...liberi)) + "° (attesa ≤ 15°), fiati compatti " + Math.round(Math.max(0, ...fiati)) + "° (≤ 20°)");
   });
 });
+t("Adatta palco: i gradoni dei fiati si muovono in blocco con chi ci sta sopra; se non ci stanno non si sposta niente e lo dice", () => {
+  const dentro = (it, q) => { const a = (it.rot || 0) * Math.PI / 180, b = (q.rot || 0) * Math.PI / 180;
+    return [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([sx, sy]) => { const lx = sx * it.w / 2, ly = sy * it.d / 2, px = it.x + lx * Math.cos(a) - ly * Math.sin(a), py = it.y + lx * Math.sin(a) + ly * Math.cos(a), dx = px - q.x, dy = py - q.y;
+      return Math.abs(dx * Math.cos(b) + dy * Math.sin(b)) <= q.w / 2 + 2 && Math.abs(-dx * Math.sin(b) + dy * Math.cos(b)) <= q.d / 2 + 2; }); };
+  const ARCHI = new Set(["vlnpost", "violapost", "violoncello", "contrabbasso"]);
+  let rifiutati = 0, applicati = 0;
+  [[900, 700], [1400, 900], [1700, 1100], [2000, 1200], [2400, 1400], [3000, 2000]].forEach(([W, D]) => {
+    const its = orchPiazzata("sinfonica"); const prima = JSON.stringify(its.map((i) => [i.id, i.x, i.y, i.rot]));
+    const R = A.adattaPalcoApplica(W, D, false), ora = A.state.items, mis = W + "×" + D;
+    if (R.rifiutato) { rifiutati++; eq(JSON.stringify(ora.map((i) => [i.id, i.x, i.y, i.rot])), prima, mis + ": non si è spostato niente");
+      const msg = A.adattaPalcoMessaggio(R, W, D); ok(msg.allargaW >= W && msg.allargaD >= D && /gradon/i.test(msg.testo), mis + ": avviso con la misura che serve: " + msg.testo); return; }
+    applicati++;
+    const ped = ora.filter((i) => i.type === "pedana");
+    eq(ora.filter((i) => i.compatto && !ped.some((q) => dentro(i, q))).map((i) => i.label), [], mis + ": ogni fiato sta dentro la sua pedana");
+    eq(ora.filter((i) => ARCHI.has(i.type) && ped.some((q) => A.strContaClash([i, q], 3, true) > 0)).map((i) => i.label), [], mis + ": nessun arco sulle pedane");
+    eq(ora.filter((i) => i.compatto && (i.x < 0 || i.y < 0 || i.x > W || i.y > D)).map((i) => i.label), [], mis + ": nessun fiato fuori dal palco");
+  });
+  ok(rifiutati > 0 && applicati > 1, "casi di tutti e due i tipi (" + rifiutati + " rifiutati, " + applicati + " applicati)");
+});
 t("UI-3 · Adatta palco: chi NON guardava il podio non si tocca (voce al pubblico, rotazione scelta a mano)", () => {
   const its = orchPiazzata("camera"), pod = its.find(i => i.type === "podio");
   const v = A.addItem("cantante", { x: pod.x + 600, y: pod.y + 300 }) || A.state.items[A.state.items.length - 1]; v.rot = 0;
@@ -54861,6 +54880,28 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
     }
     const lato = NP(o).filter((i) => ["flauto", "oboe"].includes(i.type)).sort((a, b) => a.x - b.x);
     ok(lato[0].rot < 0 && lato[lato.length - 1].rot > 0, "chi sta di lato guarda il podio (" + lato[0].rot + " / " + lato[lato.length - 1].rot + ")");
+  });
+  const casiCasuali = (n) => { let seed = 7; const rnd = (m) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % m; };
+    const F = [[0,0,0,0,0],[2,2,1,1,0],[2,2,1,1,1],[4,4,2,2,1],[4,4,3,2,1],[6,5,4,3,2],[8,6,4,4,2],[10,8,6,5,3],[12,10,8,6,4],[12,12,6,6,4],[14,12,10,8,6],[16,14,12,10,8]];
+    const out = [{ v1: 12, v2: 12, vle: 6, vc: 6, cb: 4, fl: 2, ob: 2, cl: 2, fg: 2, tim: 1, gc: 1 }, { fl: 2, ob: 4, cl: 2, gc: 1 }, { v1: 4, v2: 4, vle: 2, vc: 2, cb: 1, cor: 2, tim: 1 }];
+    while (out.length < n) { const f = F[rnd(F.length)], c = { v1: f[0], v2: f[1], vle: f[2], vc: f[3], cb: f[4] };
+      for (const k of ["fl", "ob", "cl", "fg"]) c[k] = rnd(5); c.cor = rnd(9); c.tr = rnd(6); c.tbn = rnd(5); c.tba = rnd(3);
+      for (const k of ["tim", "gc", "pia", "rul", "cmp", "tam"]) c[k] = rnd(3) ? 0 : 1; if (rnd(2)) c.tim = 1; if (!Object.values(c).some((x) => x)) c.fl = 1; out.push(c); }
+    return out; };
+  t("Fiati a gradoni, archi e ali: in nessun organico un arco sta su una pedana dei fiati o dentro una percussione (casi del revisore + organici casuali)", () => {
+    const ARCHI = new Set(["vlnpost", "violapost", "violoncello", "contrabbasso"]), PERC = new Set(["timpani", "grancassa", "piatticoppia", "rullante", "campane", "tamtam"]);
+    const rotti = [];
+    casiCasuali(+process.env.CASI_CASUALI || 160).forEach((c, n) => {
+      for (const dv of [0, 1]) { if (dv) A.state.dv = 1; const o = A.nuovoDoc(() => A.buildOrchestraOut(c)); delete A.state.dv;
+        const archi = o.filter((i) => ARCHI.has(i.type)), sopra = o.filter((i) => i.type === "pedana" || PERC.has(i.type));
+        for (const a of archi) { const b = sopra.find((p) => A.strContaClash([a, p], 1, true) > 0); if (b) { rotti.push(n + " dv" + dv + " " + a.label + " × " + b.type + " " + JSON.stringify(c)); break; } } }
+    });
+    eq(rotti.slice(0, 4), [], rotti.length + " organici con archi sopra pedane o percussioni");
+  });
+  t("Fiati a gradoni: le voci escono per sezione e numero (la prima parte prima della seconda nella channel list), le posizioni non cambiano", () => {
+    const o = A.buildOrchestraOut({ fl: 3, ob: 2, cl: 3, fg: 2, cor: 4, tr: 3, tbn: 3, tba: 1, v1: 4, v2: 4, vle: 2, vc: 2, cb: 1 });
+    const fiati = o.filter((i) => i.compatto).map((i) => i.label);
+    eq(fiati, ["Flauto 1", "Flauto 2", "Flauto 3", "Oboe 1", "Oboe 2", "Clarinetto 1", "Clarinetto 2", "Clarinetto 3", "Fagotto 1", "Fagotto 2", "Corno 1", "Corno 2", "Corno 3", "Corno 4", "Tromba 1", "Tromba 2", "Tromba 3", "Trombone 1", "Trombone 2", "Trombone 3", "Tuba"], "ordine");
   });
   t("Fiati compatti: il riquadro vale solo per chi ha il marcatore; i progetti esistenti restano a 95×105; sopravvive al salvataggio; in doppia o in piedi torna la misura di sempre", () => {
     const rec = (x) => { const it = { type: "corno", x: 0, y: 0, rot: 0, w: 95, d: 105, ...x }; A.recalcItemDims(it); return [it.w, it.d]; };

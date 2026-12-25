@@ -247,7 +247,7 @@ function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: 
     }
     return m;
   };
-  const calcola = (sp: number, extra: number) => {
+  const calcola = (sp: number, extra: number, indietro = 0) => {
     const righe = L.map((l) => { const list: It[] = [], nSec: number[] = []; l.secs.forEach((s, si) => s.forEach((p) => { list.push({ p, ...misure(p) }); nSec.push(si); })); return { list, nSec }; });
     let tbaC = false; // la tuba resta in fila con gli ottoni se la fila non supera FIATI_CENTRO_TUBA (o se non c'è un'ala destra da fare)
     if (S.tba.length && iBr >= 0) {
@@ -257,7 +257,7 @@ function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: 
     }
     let maxLen = 0; righe.forEach((r) => { maxLen = Math.max(maxLen, riga(r.list, sp, null, 0).len); });
     const lc = Math.max(200, Math.ceil((maxLen + 2 * FIATI_MARG + extra) / 200) * 200), half = lc / 2;
-    const r1 = archi.length ? -fondoArchi(-half, half) + FIATI_ARIA : windBase;
+    const r1 = (archi.length ? -fondoArchi(-half, half) + FIATI_ARIA : windBase) + indietro;
     const seats: Seduta[] = [], ped: Ped[] = [];
     L.forEach((l, k) => {
       const list = righe[k].list; if (!list.length) return;
@@ -328,13 +328,24 @@ function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: 
     }
     return true;
   };
-  let D = calcola(FIATI_SP, 0), ok = false; // si parte da 85 cm e dalle lunghezze minime; se si toccano si allarga il passo, se sporgono di lato si allunga la pedana (mai la profondità)
+  let D = calcola(FIATI_SP, 0), ok = false, spOk = FIATI_SP, exOk = 0; // si parte da 85 cm e dalle lunghezze minime; se si toccano si allarga il passo, se sporgono di lato si allunga la pedana (mai la profondità)
   for (let sp = FIATI_SP; sp <= FIATI_SP_MAX && !ok; sp += 5) {
     for (let ex = 0; ex <= 200; ex += 50) {
-      D = calcola(sp, ex);
+      D = calcola(sp, ex); spOk = sp; exOk = ex;
       if (strContaClash(D.seats.map((s) => ({ type: s.type, x: s.x, y: s.y, rot: s.rot, w: s.w, d: s.d })), 0) === 0 && D.seats.every(dentroPed)) { ok = true; break; }
     }
   }
+  // le ali e le percussioni si allargano ai lati, dove gli archi arrivano più in fondo che davanti al centro: se un arco finisce su una pedana, tutto il blocco arretra a passi di 10 cm
+  const liberaDagliArchi = (Q: typeof D) => Q.ped.every((q) => archi.every((a) => strContaClash([a, { type: "pedana", x: q.x, y: q.y, rot: q.rot, w: q.w, d: q.d }], -3, true) === 0));
+  if (ok && !liberaDagliArchi(D)) {
+    for (let ind = 10; ind <= 900; ind += 10) {
+      const D2 = calcola(spOk, exOk, ind);
+      if (liberaDagliArchi(D2) && D2.seats.every(dentroPed) && strContaClash(D2.seats.map((s) => ({ type: s.type, x: s.x, y: s.y, rot: s.rot, w: s.w, d: s.d })), 0) === 0) { D = D2; break; }
+    }
+  }
+  // in uscita (e quindi nella channel list) per sezione e numero, non da sinistra a destra: prima parte prima della seconda
+  const ordSez = (s: Seduta) => s.p ? ORCH_DEF.indexOf(s.p.g) : ORCH_DEF.length + ORCH_DEF.indexOf(s.b!);
+  D.seats.sort((a, b) => (ordSez(a) - ordSez(b)) || ((a.p?.num ?? 0) - (b.p?.num ?? 0)));
   let fondo = 0;
   for (const q of D.ped) {
     const a = q.rot * Math.PI / 180; fondo = Math.min(fondo, q.y - (q.w * Math.abs(Math.sin(a)) + q.d * Math.abs(Math.cos(a))) / 2);
@@ -587,7 +598,8 @@ export function componiFormazione(rich: RichiestaCompositore): EsitoCompositore 
     });
   }
   const conPedane = pedane !== "nessuna";
-  if (pedane === null && tipo === "orchestra" && (counts.tim || counts.gc || counts.pia || counts.rul || counts.cmp || counts.tam)) assunzioni.push({ id: "pedane", testo: "One low riser (20 cm) under the percussion line, as in the app's orchestra layout." });
+  const haFiati = ["fl", "ob", "cl", "fg", "cor", "tr", "tbn", "tba"].some((k) => counts[k]);
+  if (pedane === null && tipo === "orchestra" && !haFiati && (counts.tim || counts.gc || counts.pia || counts.rul || counts.cmp || counts.tam)) assunzioni.push({ id: "pedane", testo: "One low riser (20 cm) under the percussion line, as in the app's orchestra layout." });
 
   // ── composizione nel riferimento del direttore ──
   let out: Out[];
