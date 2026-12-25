@@ -285,7 +285,7 @@ test("pro-ui 18: due anni di fila nella descrizione sono rifiutati con il consig
 });
 
 test("pro-ui 19: la funzione delle fusioni di comuni è solo del lato server (revoke a tutti, grant a service_role) e fa tutto o niente", () => {
-  const sql = leggi("supabase/migrations/0150_pro_fusioni_comuni.sql").replace(/--.*$/gm, "");
+  const sql = leggi("supabase/migrations/0130_pro_fusioni_comuni.sql").replace(/--.*$/gm, "");
   assert.match(sql, /security definer set search_path = public, pg_temp/);
   assert.match(sql, /revoke all on function public\.pro_comuni_fusione\(text\[\], text\) from public, anon, authenticated;/);
   assert.match(sql, /grant execute on function public\.pro_comuni_fusione\(text\[\], text\) to service_role;/);
