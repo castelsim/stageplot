@@ -7647,7 +7647,7 @@ t("nel PDF e nel PNG i nomi stanno sopra gli elementi", () => {
   const svg = A.stageSceneSvg ? null : null;
   const f = appjs.slice(appjs.indexOf("var fgLbls='', bgLbls=''"), appjs.indexOf("window.__scenePrint=_keepPrint;"));
   ok(/try\{ m=itemMarkup\(it\); lb=_lblSink\.join\(''\); \} finally \{ _lblSink=null; \}/.test(f), "i nomi vengono raccolti a parte");
-  ok(/fgItems\+fgLbls\+audioCab/.test(f), "e disegnati dopo tutti gli elementi a fuoco");
+  ok(/fgItems\+(\(zoneGroup \? miczoneSopraMarkup\(\) : ''\)\+)?fgLbls\+audioCab/.test(f), "e disegnati dopo tutti gli elementi a fuoco");
   ok(/bgItems\+bgLbls\+'<\/g>'/.test(f), "i nomi del contesto sfumano col contesto");
   ok(/_lblSchermo=false;/.test(f), "nel PDF nessuna scala dello schermo");
 });
@@ -56399,6 +56399,36 @@ t("Tavola L2 · nel tema scuro i colori dell'interfaccia passano dai token", () 
   eq(fuori, [], "colore scritto a mano nel tema scuro: usare un token (--surface, --border, --dk-*…)");
 });
 
+/* TAVOLA L3a (25/12/2026): anche nel tema chiaro i neutri di fondo e testo passano dai token, così la veste li cambia in un posto.
+   Restano scritti a mano i colori con un significato (ambra, rosso, blu, viola, reparti, stati), i veli bianchi sulle barre scure,
+   le anteprime di carta (.pdf-list / .pdf-rider: devono restare come il PDF) e il telaio del rack. */
+t("Tavola L3a · nel tema chiaro i neutri di fondo e testo passano dai token", () => {
+  const css = stylesCss.replace(/\/\*[\s\S]*?\*\//g, "");
+  const SIGNIFICATO = new Set(("#b45309 #92400e #d97706 #dc2626 #b91c1c #fef3c7 #fde68a #fcd34d #fffbeb #78350f #7c4a12 #2563eb #eff6ff #e0f2fe #e0e7ff " +
+    "#0891b2 #c026d3 #db2777 #fdf4ff #4f46e5 #6d28d9 #ede9fe #4338ca #0d9488 #0f766e #94a3b8 #6b7280 #166534 #dcfce7 #fca5a5 " +
+    "rgba(220,38,38,.1) rgba(217,119,6,.08) rgba(0,0,0,0) rgba(0,0,0,.22) rgba(255,255,255,0) rgba(255,255,255,.13) rgba(255,255,255,.14) " +
+    "rgba(255,255,255,.22) rgba(255,255,255,.24) rgba(255,255,255,.72) rgba(255,255,255,.75) rgba(255,255,255,.8) rgba(255,255,255,.94)").split(" "));
+  const CARTA = /\.pdf-list|\.pdf-rider|\.rack-frame|\.rack-unum/;
+  const fuori = [];
+  for (const [, sel, corpo] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (sel.includes("body.dark") || sel.includes("@media print") || CARTA.test(sel) || sel.trim().startsWith(":root")) continue;
+    for (const d of corpo.split(";")) {
+      const i = d.indexOf(":"), prop = d.slice(0, i).trim();
+      if (!/^(color|background(-color|-image)?)$/.test(prop)) continue;
+      const senzaVar = d.slice(i + 1).replace(/var\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/g, "").replace(/rgba?\(\s*,[^)]*\)/g, "");
+      for (const c of senzaVar.match(/#[0-9a-fA-F]{3,8}\b|rgba?\((?:[^()]|\([^()]*\))*\)/g) || [])
+        if (!SIGNIFICATO.has(c.toLowerCase())) fuori.push(sel.trim().slice(0, 60) + " → " + c);
+    }
+  }
+  eq(fuori, [], "neutro scritto a mano nel tema chiaro: usare un token (--lt-*, --surface, --text…)");
+  const usati = new Set([...css.matchAll(/var\((--lt-[\w-]+)\)/g)].map((m) => m[1]));
+  const definiti = new Set([...css.matchAll(/(--lt-[\w-]+)\s*:/g)].map((m) => m[1]));
+  eq([...usati].filter((x) => !definiti.has(x)), [], "token usati e mai definiti");
+  eq([...definiti].filter((x) => !usati.has(x)), [], "token definiti e mai usati");
+  const dark = css.slice(css.indexOf("body.dark{"), css.indexOf("}", css.indexOf("body.dark{")));
+  eq(/--lt-/.test(dark), false, "i --lt-* valgono uguale in chiaro e in scuro: body.dark non li ridefinisce");
+});
+
 /* ===== MARGINE SU MISURA (25/12/2026, «UI NOTTE»): un 8 × 6 in A4 orizzontale a 1:50 chiedeva 760 cm di riquadro e il foglio ne ha 727,5
    (80 cm fissi sopra e sotto): passava a 1:100, coi nomi a 5 pt, per 6,5 mm. Solo in quel caso il margine diventa quello delle scritte. ===== */
 const _misura = (paper = "a4", orient = "landscape") => {
@@ -56473,6 +56503,32 @@ t("primi elementi: chitarra e basso dal tasto rapido hanno gli stessi campi dell
     ok(tasto.sedia === true && tasto.leggio === true && tasto.ampli === true && tasto.pedaliera === true, k + ": sedia, leggio, ampli e pedaliera");
   }
   ok(/var pov=povPostazione\(k\);/.test(appjs), "il catalogo costruisce la voce con la stessa funzione");
+});
+
+/* ===== ZONA MICROFONICA SOPRA LA PEDANA (R6, 25/12/2026): la pedana disegnata dopo la coprirebbe; contorno e nome si ripetono sopra, senza cambiare l'ordine degli elementi ===== */
+const _zonaPedana = (xZona) => {
+  reset(); A.applyStageSize(10, 8, false);
+  const z = A.addItem("miczone", { x: xZona, y: 300 }, true); Object.assign(z, { x: xZona, y: 300, w: 220, d: 150, label: "Archi" });
+  const p = A.addItem("pedana", { x: 300, y: 300 }, true); Object.assign(p, { x: 300, y: 300, w: 300, d: 200 });
+  return A.stageSceneSvg(null, {});
+};
+const _mzSopraG = (svg) => (svg.match(/<g id="layMzSopra"[\s\S]*?<\/g><\/g>/) || [""])[0];
+t("zona sopra la pedana: nel file contorno e nome si ripetono una volta, dopo gli elementi, senza ricevere clic", () => {
+  const svg = _zonaPedana(300), su = _mzSopraG(svg);
+  eq((svg.match(/id="layMzSopra"/g) || []).length, 1);
+  ok(/pointer-events:none/.test(su) && /fill="none"/.test(su) && /Archi/.test(su) && !/<circle/.test(su), su.slice(0, 200));
+  const elementi = [...svg.matchAll(/class="item[ "]/g)].map((m) => m.index);
+  ok(elementi.length > 0 && svg.indexOf('id="layMzSopra"') > elementi[elementi.length - 1], "dopo gli elementi");
+  ok(svg.indexOf('id="layMicZones"') < svg.indexOf('class="item', svg.indexOf('id="layMicZones"') + 200), "la zona piena resta sotto");
+});
+t("zona sopra la pedana: una zona libera non ha doppioni; lo stesso sul palco a schermo, e col livello spento niente", () => {
+  ok(!/layMzSopra/.test(_zonaPedana(800)), "libera: nessun doppione nel file");
+  _zonaPedana(300);
+  eq((A.miczoneSopraMarkup().match(/Archi/g) || []).length, 1, "a schermo: una volta");
+  _zonaPedana(800);
+  eq(A.miczoneSopraMarkup(), "", "libera: niente");
+  ok(/var mzSopra=mzShown \? miczoneSopraMarkup\(\) : ''/.test(appjs), "col livello spento il gruppo non nasce");
+  ok(/layItems">'\+items\+'<\/g>'\+\s*mzSopra/.test(appjs), "a schermo sta subito dopo gli elementi");
 });
 
 t("SIGLE DI SERIE (25/12): chi ha il leggio disegnato porta la sigla, in tutte le sezioni, anche senza il campo leggio scritto", () => {
