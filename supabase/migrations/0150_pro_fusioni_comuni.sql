@@ -1,4 +1,5 @@
 -- 0150 — «Professionisti in zona», lotto 2 (rifiniture): fusioni di comuni.
+-- RITORNO INDIETRO: `drop function if exists public.pro_comuni_fusione(text[], text);` (la funzione non tocca altro; le schede già spostate restano sul comune nuovo).
 -- NUMERO PROVVISORIO (25/12/2026): main è a 0128, la 0129 è di L9a e altre sessioni usano 0130-0133 in prova; 0150 è volutamente lontano. Il definitivo lo dà la regia al momento del merge.
 --
 -- Perché: ogni anno l'ISTAT fonde alcuni comuni (i vecchi codici spariscono, ne nasce uno nuovo). `pro_profili.comune_istat` ha una
