@@ -31315,6 +31315,46 @@ function addItemGesto(type, over){
   var e=__posaEsito; __posaEsito=null; monNomeAutoToast(e);
   return it;
 }
+/* POSTO DI PARTENZA PER RUOLO (KB musicisti.band.front-line; approvato da Simone 25/12/2026): voce davanti al centro, batteria e tastiere
+   in fondo, chitarra e basso ai lati opposti (destra e sinistra viste dalla platea). Ogni voce: [frazione della larghezza, cm dal fondo (+) o dal
+   bordo del pubblico (−)]. Vale solo per la posa automatica di UN elemento, con un solo blocco di palco tutto in vista: altrimenti (vista
+   ingrandita, più blocchi, altri ruoli) si parte dal centro della vista come sempre. */
+var POSTO_RUOLO={ cantante:[.5,-150], batteria:[.5,130], gtstand:[.21,-190], gtacustica:[.21,-190], bassstand:[.82,-190], tastiera:[.2,130], stagepiano:[.2,130], doppiatastiera:[.2,130] };
+/* Il rettangolo che si VEDE, in cm del palco. Chitarra e basso seduti con l'ampli lo disegnano dietro di lato: occupano più di w×d
+   (misurato sul disegno: x da −77 a +55, y da −115 a +112). w e d salvati non cambiano: questa misura serve solo a cercare il posto. */
+function ingombroDisegnato(o){
+  var t=TYPES[o.type]||{};
+  if(!(t.gtr && o.ampli && o.sedia && !inPiedi(o))) return {x:o.x, y:o.y, w:o.w, d:o.d};
+  var a=(o.rot||0)*Math.PI/180, c=Math.cos(a), s=Math.sin(a), dx=-11, dy=-1.5;
+  return {x:o.x+dx*c-dy*s, y:o.y+dx*s+dy*c, w:Math.abs(132*c)+Math.abs(227*s), d:Math.abs(132*s)+Math.abs(227*c)};
+}
+/* Il posto libero DENTRO il palco più vicino a quello del ruolo (griglia di 15 cm; lo scarto in profondità pesa di più, così il
+   secondo dello stesso ruolo va di fianco al primo). Palco troppo pieno: il punto del palco dove si copre meno. Mai fuori. */
+function postoDiRuolo(it){
+  var p=POSTO_RUOLO[it.type], W=state.stage.w||0, D=state.stage.d||0, bl=stageBlocks();
+  if(!p || !W || !D || bl.length!==1) return null;
+  var v0=v2w({x:vb.x, y:vb.y}), v1=v2w({x:vb.x+vb.w, y:vb.y+vb.h}), r=bl[0];
+  if(Math.min(v0.x,v1.x)>r.x || Math.min(v0.y,v1.y)>r.y || Math.max(v0.x,v1.x)<r.x+W || Math.max(v0.y,v1.y)<r.y+D) return null;   /* vista ingrandita: si posa dove si sta guardando */
+  var poli=r.shape==="semi" ? bglSemiPoligono(r) : blockCorners(r);
+  var tx=r.x+W*p[0], ty=r.y+(p[1]>0 ? Math.min(p[1], D/2) : Math.max(D+p[1], D/2));
+  var mio=lblBandOf(it), me=ingombroDisegnato({type:it.type, x:0, y:0, w:it.w, d:it.d, rot:it.rot, ampli:it.ampli, sedia:it.sedia, posa:it.posa});
+  var altri=state.items.filter(function(o){ return isSegnoSotto(o)===isSegnoSotto(it) && !(TYPES[o.type]||{}).riser && o.type!=="tappeto"; })   /* pedane e tappeto si usano da sopra */.map(function(o){
+    var g=ingombroDisegnato(o), n=lblBandOf(o); return {x0:g.x-g.w/2, x1:g.x+g.w/2, y0:g.y-g.d/2-n.sopra, y1:g.y+g.d/2+n.sotto}; });
+  var libero=null, meglio=null, pieno=null;
+  for(var y=r.y; y<=r.y+D; y+=15) for(var x=r.x; x<=r.x+W; x+=15){
+    var x0=x+me.x-me.w/2, x1=x+me.x+me.w/2, y0=y+me.y-me.d/2-mio.sopra, y1=y+me.y+me.d/2+mio.sotto;
+    var dist=(x-tx)*(x-tx)+2.5*(y-ty)*(y-ty), coperto=0;
+    if(!pointInPoly(x,y,poli)) continue;
+    if(TYPES[it.type].gtr && (x-(r.x+W/2))*(p[0]-.5)<0) continue;   /* chitarra e basso non passano mai nella metà dell'altro */
+    var sta=[[x0-10,y0-10],[x1+10,y0-10],[x0-10,y1+10],[x1+10,y1+10]].every(function(q){ return pointInPoly(q[0],q[1],poli); });
+    altri.forEach(function(o){ var lx=Math.min(x1+15,o.x1)-Math.max(x0-15,o.x0), ly=Math.min(y1+15,o.y1)-Math.max(y0-15,o.y0); if(lx>0 && ly>0) coperto+=lx*ly; });
+    if(sta && !coperto){ if(!libero || dist<libero.d) libero={x:x, y:y, d:dist}; }
+    var voto=(sta?0:1e9)+coperto+dist/100;
+    if(!pieno || voto<pieno.d) pieno={x:x, y:y, d:voto};
+  }
+  meglio=libero||pieno;
+  return meglio ? {x:Math.round(meglio.x), y:Math.round(meglio.y)} : null;
+}
 function addItem(type, over, silenzioso){   /* silenzioso (06/10/2026): crea e mette nello stato, ma non disegna, non salva e non seleziona — lo usa chi ne posa molti in un colpo (anello di altoparlanti) e salva UNA volta */
   if(window.__projLocked || window.__verChiusa) return null;   /* anche una versione chiusa (24/11): la scena non cresce */   /* BLOCCO progetti: nessuna aggiunta di elementi (backstop di TUTTI i path: catalogo, quick-add, drag-drop, fix audit, auto-add cablaggio) */
   var t=TYPES[type];
@@ -31369,7 +31409,7 @@ function addItem(type, over, silenzioso){   /* silenzioso (06/10/2026): crea e m
   if(it.type==="cantante") it.d=cantanteDepth(it);   /* footprint coerente col mic scelto (over può impostare micMode) */
   if(VOCE[it.type] && it.poltrona===true) voceInPoltrona(it, true);   /* «Ospite in poltrona» dal catalogo: niente sedia, ingombro della poltrona */
   if(!(over && over.x!=null)){   /* posizione non esplicita (no drag-drop) → cerca uno spazio libero, nome compreso */
-    var fs=findFreeSpotFor(it, it.x, it.y); it.x=fs.x; it.y=fs.y;
+    var fs=(!silenzioso && postoDiRuolo(it)) || findFreeSpotFor(it, it.x, it.y); it.x=fs.x; it.y=fs.y;
   }
   if(MON_DIG_NODE[type] && state.mond && !state.mond.on){ state.mond.on=true; state.mond.visible=true; __mondRes=null; }   /* personal mixer/hub digitale → attiva in automatico il layer P.M. (monitoraggio) */
   addCascade=(addCascade+25)%150;
