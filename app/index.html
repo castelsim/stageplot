@@ -352,6 +352,7 @@
   @media (min-width:881px) and (max-width:1100px){ header select.hdr-status{min-width:44px} header input#titolo{min-width:56px}
     header #variantBar{min-width:0;flex:0 1 220px}
     header .doc-chip:not(.warn) .dc-t{display:none} }   /* 23/12: sotto 1100 px la pastiglia «Solo su questo dispositivo» (già troncata in «Solo su quest…») lascia l'icona, come tra 1401 e 1520 (UI-08), e la scheda parte da 220 px e cede solo se serve: il nome dell'alternativa si legge (con 54 px restava «· v7»). 20/12: con alternativa «Scena 1 · v1» + pastiglia a 1024 px la riga scorreva di 19 px e «Griglia» finiva sotto «Esporta»; la scheda cede e scorre nella sua pastiglia */
+  @media (min-width:881px) and (max-width:1100px){ header input.hdr-approver{width:80px;min-width:80px;flex:0 0 80px} }   /* 25/12: a 130 px «firmato da» spingeva i pulsanti uno sull'altro */
   /* BARRA COMPATTA (18/11): la mette barraCompattaAggiorna SOLO quando il titolo non ci sta nel campo; con un titolo che ci sta la barra è quella di sempre.
      Scritta dopo i gradini @media di sopra: a parità di specificità vince l'ultima. */
   /* UI-08 (20/12/2026): tra 1401 e 1520 px la pastiglia «Solo su questo dispositivo» scendeva a 33-62 px e si leggeva «So…». Qui resta l'icona (e l'ora, se c'è: «☁ 14:32»),
@@ -2070,8 +2071,13 @@ svg.names-hidden .orc-name{display:none}
   .pp-fuori{margin-top:14px;font:13px/1.35 var(--font-ui);color:var(--text)}
   .pp-fuori summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
   .pp-fm{font-weight:700;font-size:12px;color:var(--text-2);padding:8px 0 4px}
+  .pp-fgb.pp-uno{grid-template-columns:1fr}
+  .pp-ril{margin-top:14px}
+  .pp-chk{display:flex;align-items:flex-start;gap:8px;min-height:44px;padding:6px 0;cursor:pointer;font:13px/1.35 var(--font-ui);color:var(--text)}
+  .pp-chk input{flex:0 0 auto;width:18px;height:18px;margin:0;accent-color:var(--accent)}
+  .pp-chk span{min-width:0;overflow-wrap:anywhere}
   .pp-tel{display:block;padding-top:14px;font:600 13px/1.35 var(--font-ui);color:var(--text)}
-  .pp-tel select{display:block;width:100%;box-sizing:border-box;margin-top:6px;min-height:44px;font:14px var(--font-ui);color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:0 10px}
+  .pp-tel select{display:block;width:100%;box-sizing:border-box;margin-top:6px;min-height:44px;height:44px;-webkit-appearance:menulist-button;font:14px var(--font-ui);color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:0 10px}
   .pp-fa{padding-top:14px}
   .pp-fa .sc-b{width:100%}
   .pp-chips{display:flex;flex-wrap:wrap;gap:10px 6px;padding-top:14px}
@@ -5351,7 +5357,7 @@ body.dark #primoPasso{box-shadow:0 6px 20px var(--dk-ombra)}
   .pdf-export.m1 .pdf-exp-actions>span{display:none}
   /* N11_usa_3 (A2, 25/12/2026): misure compatte del design system, ~40 px visibili e area di tocco 44 px con un ::before invisibile; «PNG» su UNA riga (testo corto nel markup: .tx-corto) */
   .pdf-export.m1 #pdfGo,.pdf-export.m1 #pdfPngBtn{grid-row:1;min-height:40px;font-size:15px;line-height:1.2;padding:0 8px;white-space:nowrap;text-align:center}
-  .pdf-export.m1 .pdf-exp-actions .btn{position:relative}
+  .pdf-export.m1 .pdf-exp-actions .btn{position:relative;justify-content:center;gap:4px}   /* i .btn sono flex: text-align non centrava (26/12) */
   .pdf-export.m1 .pdf-exp-actions .btn::before{content:"";position:absolute;left:0;right:0;top:-2px;bottom:-2px}
   .pdf-export.m1 #pdfPngBtn .tx-lungo{display:none}
   .pdf-export.m1 #pdfPngBtn .tx-corto{display:inline}
