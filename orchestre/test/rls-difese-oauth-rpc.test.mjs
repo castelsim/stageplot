@@ -1,5 +1,5 @@
-/* sic_5 (M8, migrazione 0127): oltre al CANCELLO (`pgrst.db_pre_request`, 0104) le RPC che mandano mail a terzi, cancellano o esportano rifiutano
-   il token OAuth (claim `client_id`) DENTRO il corpo, con `sicurezza.rifiuta_token_oauth()` (o `mcp_uid_app()` per le funzioni mcp_*, `mcp_chiavi_mie` compresa dalla 0127).
+/* sic_5 (M8, migrazione 0126): oltre al CANCELLO (`pgrst.db_pre_request`, 0104) le RPC che mandano mail a terzi, cancellano o esportano rifiutano
+   il token OAuth (claim `client_id`) DENTRO il corpo, con `sicurezza.rifiuta_token_oauth()` (o `mcp_uid_app()` per le funzioni mcp_*, `mcp_chiavi_mie` compresa dalla 0126).
    Si prova chiamando le funzioni DIRETTAMENTE nel database come `authenticated` (il cancello, che sta davanti all'API, qui non c'entra: è proprio
    il caso «il cancello è sparito»). Con il token → 403 `token_oauth_non_ammesso` prima di qualunque altra cosa; con la sessione dell'app → un altro
    esito (di solito «non autorizzato»: i dati sono finti), mai quel rifiuto. Utenti finti, nessun dato vero. */
@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { run, dbContainer } from "./_bgl.mjs";
 
-/* L'ELENCO, scritto a mano di proposito: una funzione nuova che manda mail, cancella o esporta si aggiunge qui (e alla 0127). */
+/* L'ELENCO, scritto a mano di proposito: una funzione nuova che manda mail, cancella o esporta si aggiunge qui (e alla 0126). */
 const FUNZIONI = ["orc_invite", "orc_quote_send", "orc_invitation_action", "orc_invitation_relink", "orc_reconfirm_request", "orc_musician_purge",
   "orc_team_delete", "bgl_elimina", "orc_export_my_data", "orc_request_deletion",
   "orc_add_member_by_email", "inv_membro_aggiungi", "orc_set_member_role", "bgl_annulla", "bgl_sposta", "orc_import_musicians",
