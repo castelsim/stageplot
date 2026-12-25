@@ -51013,6 +51013,26 @@ const provaQuarta = (App) => conSchede(App, null, (c, store) => {
   App.documentoMaiScritto = true; App.__cloud = cloudDi(null); eq(App.esitoSlot(slot({ cloudId: "a", cloudPending: true })), "conflitto", "senza account lo spazio locale è l'unica casa");
   eq(App.esitoSlot("{rotto"), "conflitto", "spazio illeggibile: conflitto");
 });
+/* quinta rilettura (25/12, punto 3): le due protezioni che nessun test teneva */
+const provaGiaOnline = (App) => conSchede(App, null, () => {
+  App.__cloud = { currentId: () => "a", user: () => ({ id: "u" }) }; App.documentoMaiScritto = true;
+  eq(App.esitoSlot(JSON.stringify({ _local: { cloudId: "a", cloudPending: true } })), "conflitto", "nato qui e ormai online: lo stesso progetto modificato altrove resta un conflitto");
+});
+const provaScrittoUnaVolta = (App) => conSchede(App, null, (c, store) => {
+  App.__cloud = { currentId: () => null, currentRev: () => null, user: () => ({ id: "u" }) }; App.__localConflict = false;
+  App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Nuovo senza rete", items: [], inputs: [], outputs: [] });
+  App.documentoMaiScritto = true; App.persistLocalState();
+  ok(!!store.get(App.LS_KEY), "scritto nello spazio locale");
+  const altra = JSON.parse(store.get(App.LS_KEY)); altra._local.localRevision = "altra-scheda:1"; store.set(App.LS_KEY, JSON.stringify(altra));
+  eq([App.persistLocalState(), App.__localConflict === true], [false, true], "un'altra scheda l'ha riscritto: conflitto vero, anche senza id");
+});
+t("Quinta rilettura: documento nato qui, le due protezioni del conflitto vero; mutazioni rosse", () => {
+  const prima = A.documentoMaiScritto; try {
+    provaGiaOnline(A); provaScrittoUnaVolta(A);
+    rossa("!documentoMaiScritto || mio || !(C", "!documentoMaiScritto || !(C", provaGiaOnline);
+    rossa("localExpectedRevision=localRevision; documentoMaiScritto=false;", "localExpectedRevision=localRevision;", provaScrittoUnaVolta);
+  } finally { A.documentoMaiScritto = prima; }
+});
 t("Quarta rilettura: punto del conflitto intoccato e fuori dal tetto, documento nuovo senza falso conflitto; mutazioni rosse", () => {
   const prima = A.documentoMaiScritto; try {
     provaQuarta(A);
