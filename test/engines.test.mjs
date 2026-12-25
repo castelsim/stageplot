@@ -29,6 +29,10 @@ const leggiShell = () => (_shellIt ??= senzaDataT(readFileSync(join(root, "app/i
 const leggiTemplate = () => (_templateIt ??= senzaDataT(applicaMarcatori(readFileSync(join(root, "index.template.html"), "utf8"), JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8"))).html));
 const appjs = readFileSync(join(root, "app.js"), "utf8");   /* l'app e' nel bundle defer app.js (build.mjs) */
 const stylesCss = readFileSync(join(root, "src/styles.css"), "utf8");   /* il CSS e' sorgente: alcuni comportamenti (lock delle pedane) vivono li' */
+/* TAVOLA L1: i verdi passano da un token; le guardie che controllano il COLORE lo leggono risolto (valori chiari di :root) */
+function verdiRisolti(css) {
+  return css.replace(/var\((--(?:accent-fill|accent-deep|dept-audio[\w-]*))(?:,[^)]*)?\)/g, (v, nome) => (new RegExp(nome + ":(#[0-9a-f]{6})", "i").exec(stylesCss) || [])[1] || v);
+}
 
 /* Un percorso e' PUBBLICATO se nessun pezzo del suo cammino e' una cartella di lavoro. Il criterio e'
    "segmento che inizia con un punto", non una lista di nomi: le cartelle di servizio nascono in
@@ -7571,6 +7575,36 @@ t("tema scuro: ogni testo colorato con --n-600…900 ha la sua regola body.dark"
   const nude = regole.filter((r) => !r.sel.startsWith("body.dark") && /(^|;)\s*(color|fill)\s*:\s*var\(--n-[6789]00/.test(r.corpo)
     && !FORME.includes(r.sel) && !scure.has(r.sel) && !scure.has(EREDITA[r.sel])).map((r) => r.sel);
   eq(nude.join(" | "), "", "testi che in scuro restano scuri");
+});
+/* TAVOLA L1 (25/12): lo stesso verde #0d9488 voleva dire due cose, marchio e reparto Audio. Divisi: chi è audio usa
+   --dept-audio* / DEPT_AUDIO*, chi è marchio --accent* / MARCHIO*. Restano scritti a mano solo gli «altro» e i dubbi qui sotto. */
+const VERDI_L1 = /#(0d9488|0b7a70|14b8a6|096a61|0f766e|5eead4|2dd4bf|0a5952|e4f2f0|e6fffb|f2faf8|0d3b38|16302d|6fd3c6|7dd3c8|e6f4f1|f0fdfa)\b|\b(13, ?148, ?136|20, ?184, ?166|45, ?212, ?191)\b/i;
+const senzaRipieghi = (s) => s.replace(/var\(--[\w-]+, ?(?:#[0-9a-f]{3,6}|rgba\([^)]*\)|\d+,\d+,\d+)\)/gi, "var()").replace(/css\("--[\w-]+"\)\|\|"#[0-9a-f]{6}"/gi, "");
+t("verdi: nel CSS ogni verde scritto a mano è un token o un caso dichiarato", () => {
+  const DA_DECIDERE = [".cov-ok", ".orc-name.ok", ".orc-row .orc-line.ok", ".posto-fila", ".rack-dev", "body.dark .frame-lbl", ".alt-dot-approvato"];
+  const nude = [...stylesCss.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(([, sel, corpo]) => VERDI_L1.test(senzaRipieghi(corpo.replace(/--[\w-]+:[^;}]*/g, ""))))
+    .map(([, sel]) => sel.trim().replace(/\s+/g, " ")).filter((sel) => !DA_DECIDERE.includes(sel));
+  eq(nude.join(" | "), "", "verdi senza token");
+  eq((stylesCss.match(/--dept-audio:[^;]*/g) || []).join(), "--dept-audio:#0d9488", "il verde Audio si definisce una volta sola e non cambia col tema");
+});
+t("verdi: cavi e stage box usano il verde Audio, mai quello del marchio", () => {
+  const sbagliate = [...stylesCss.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(([, sel, corpo]) => /\.cab-(line|snake|loom|seg|lbl|ghost|badge|home|srcdot|boxdot|iobar|endpt)|\.cu-audio|\.cavi-uniti|\.pa-(line|lbl)|\.sbp\.(uso|snk)/.test(sel) && /var\(--accent|var\(--select/.test(corpo))
+    .map(([, sel]) => sel.trim());
+  eq(sbagliate.join(" | "), "", "cavi col colore del marchio");
+});
+t("verdi: nel codice ogni verde scritto a mano è una costante o un caso dichiarato", () => {
+  /* un pezzo di riga riconosce il caso: campione di colore, tavolozze, forma libera, icone, logo, stato, rack e backline */
+  const DICHIARATI = ['aria-label="Colore libero"', 'fill="#0d9488" d="M859', '["#0d9488","Teal"]', "var AREA_ORDINE=", "function shapeFillOf", "var MICZONE_COLORS=", "var SECTION_PALETTE=",
+    'stroke="#14b8a6" stroke-width="0.14"', 'li===0?"#14b8a6"', '"#0b1f1d"', '"#eaf7f4"', '"Tutte le linee entro il 3 %."', 'else line("Nessuna criticità rilevata."', 'var col = A.grade==="Pronto"',
+    '"cosaManca.nessunaCriticitaDisegno"', '"STAGE PLOT — Lista rack"', "doc.setFontSize(11); doc.setTextColor(\"#0b7a70\")", "doc.line(M, y-3.5, 194, y-3.5)", '"STAGE PLOT — Backline"',
+    'trow("Q.tà","ATTREZZATURA"', 'r.by==="Service"', 'backline:{ title:"Backline"', '{k:"approvato"', '<span class="pd-nm">Musicisti</span>'];
+  const righe = [readFileSync(join(root, "index.template.html"), "utf8"), readFileSync(join(root, "src/catalogo-pro.js"), "utf8")].join("\n").split("\n")
+    .filter((r) => !/^const (MARCHIO|DEPT_AUDIO)|^var (MARCHIO|DEPT_AUDIO)/.test(r) && VERDI_L1.test(senzaRipieghi(r.replace(/\/\*[\s\S]*?\*\//g, ""))))
+    .filter((r) => !DICHIARATI.some((d) => r.includes(d)));
+  eq(righe.map((r) => r.trim().slice(0, 80)).join(" | "), "", "verdi senza costante");
+  eq(A.DEPT_COLORS.audio + " " + A.LAYER_COLORS.audioIn + " " + A.CAVI_TRATTO.audio.c.join(","), "#0d9488 #0d9488 13,148,136", "il verde Audio resta quello");
 });
 t("intestazione 881-1700 px: titolo, versioni e stato cedono prima del gruppo Esporta", () => {
   const css = readFileSync(join(root, "src/styles.css"), "utf8");
@@ -17741,7 +17775,7 @@ t("contrasti misurati sui valori del CSS: tema scuro e pulsante del benvenuto", 
   ok(contrasto(t3, "#20292e") >= 4.5 && contrasto(t3, "#1b2327") >= 4.5, "--text-3 scuro sotto 4,5:1 su pannello/superficie: " + t3);
   const fr = /--focus-ring:rgba\(20,184,166,\.(\d+)\)/.exec(dark);
   ok(fr && +("0." + fr[1]) >= 0.8, "l'anello di focus scuro è troppo trasparente (era .32 = 1,8:1)");
-  const prim = /body\.dark \.btn\.primary\{background:(#[0-9a-f]{6});color:#fff\}/i.exec(stylesCss);
+  const prim = /body\.dark \.btn\.primary\{background:(#[0-9a-f]{6});color:#fff\}/i.exec(verdiRisolti(stylesCss));
   ok(prim && contrasto(prim[1], "#ffffff") >= 4.5, "pulsante primario scuro: testo bianco sotto 4,5:1");
   ok(/\.wl-cta\{[^}]*background:var\(--accent-strong\)/.test(stylesCss), "«Progetta il tuo palco» su --accent (3,74:1) invece di --accent-strong");
   ok(/body\.dark input::placeholder,body\.dark textarea::placeholder\{color:#96a5a1\}/.test(stylesCss), "segnaposto scuri col grigio del browser (3,81:1)");
@@ -28963,7 +28997,7 @@ t("«fonico» non definisce più Simone nelle pagine pubbliche", () => {
 
 t("«Crea il palco» si legge anche in tema scuro", () => {
   /* revisione 28/09: in scuro --accent-strong diventa chiaro e il bottone era bianco su #5eead4 = 1,48:1 */
-  ok(/body\.dark \.wl-cta\{background:#0b7a70;color:#fff\}/.test(stylesCss), "in scuro il bottone ha lo sfondo scuro");
+  ok(/body\.dark \.wl-cta\{background:#0b7a70;color:#fff\}/.test(verdiRisolti(stylesCss)), "in scuro il bottone ha lo sfondo scuro");
 });
 
 /* un finto jsPDF che registra i testi: basta per le funzioni che scrivono intestazioni e piè di pagina */
@@ -29040,7 +29074,7 @@ t("PDF: le tabelle ripetono l'intestazione delle colonne sulle pagine di seguito
   ok(backline === 1, "backline list: la riga a capo si misura intera prima del cambio pagina");
   ok(conRipresa.length + backline >= 8, "tabelle che ridisegnano l'intestazione dopo addPage: " + (conRipresa.length + backline) + " su " + (defs.length + backline));
   eq((appjs.match(/_testa\(\); _testaTab=_testa;/g) || []).length, conRipresa.length + backline, "e ognuna l'ha registrata");
-  ok(/function _testa\(\)\{ trow\("#","SORGENTE","FOH","MIC \/ DI","ASTA","PATCH", true, "#0d9488"\);/.test(appjs), "la channel list compresa");
+  ok(/function _testa\(\)\{ trow\("#","SORGENTE","FOH","MIC \/ DI","ASTA","PATCH", true, DEPT_AUDIO\);/.test(appjs), "la channel list compresa");
 });
 
 t("PDF: se i nomi escono illeggibili e l'A3 li rende leggibili, l'Esporta lo dice", () => {
@@ -29485,8 +29519,8 @@ t("A1-01 privacy: il pannello «Punti di ripristino» mostra solo i punti visibi
     utente(null); A.renderVersionPanel();
     ok(/Mio-anonimo/.test(lista.innerHTML) && /Altro-mio/.test(lista.innerHTML), "anonimo: vede i suoi punti");
     ok(!/Segreto-di-u1/.test(lista.innerHTML), "anonimo: NON vede quello di u1");
-    ok(/restoreVersion\(2\)/.test(lista.innerHTML) && /deleteVersion\(2\)/.test(lista.innerHTML), "«Altro-mio» agisce sull'indice 2 dell'elenco intero (non 1 di quello filtrato)");
-    ok(!/restoreVersion\(1\)/.test(lista.innerHTML), "nessun pulsante sull'indice del punto nascosto");
+    ok(/rigaRipristina\(2\)/.test(lista.innerHTML) && /rigaElimina\(2\)/.test(lista.innerHTML), "«Altro-mio» agisce sull'indice 2 dell'elenco intero (non 1 di quello filtrato)");
+    ok(!/rigaRipristina\(1\)/.test(lista.innerHTML), "nessun pulsante sull'indice del punto nascosto");
     utente("u2"); A.renderVersionPanel();
     ok(!/Segreto-di-u1/.test(lista.innerHTML), "altro account: non lo vede");
     eq(JSON.parse(ls.getItem("stageplot_versions")).some((v) => v.uid === "u1"), false, "e aprendo il pannello con l'altro account il punto di u1 è cancellato");
@@ -30799,7 +30833,7 @@ t("barra «palco pronto»: correzioni D1-D7 e mutazioni M4/M6/M7/M8/M9 (testo de
   const bar = appjs.slice(appjs.indexOf("function pdfProntoAggiorna"), appjs.indexOf("window.pdfProntoAggiorna=pdfProntoAggiorna"));
   const core = appjs.slice(appjs.indexOf("function _pdfExportModalCore"), appjs.indexOf("function _pdfExportModalCore") + 3500);
   /* D1: «Scarica il PDF» leggibile anche in scuro (bianco su #0b7a70 = 5,21:1; su --accent-strong chiaro era 1,48:1) */
-  ok(/body\.dark #pdfPronto \.pp-go\{background:#0b7a70;border-color:#0b7a70\}/.test(stylesCss) && /body\.dark #pdfPronto \.pp-go:hover\{background:#096a61;border-color:#096a61\}/.test(stylesCss), "D1: in scuro il pulsante è teal scuro, come .btn.primary");
+  ok(/body\.dark #pdfPronto \.pp-go\{background:#0b7a70;border-color:#0b7a70\}/.test(verdiRisolti(stylesCss)) && /body\.dark #pdfPronto \.pp-go:hover\{background:#096a61;border-color:#096a61\}/.test(verdiRisolti(stylesCss)), "D1: in scuro il pulsante è teal scuro, come .btn.primary");
   /* M4 / D2: l'etichetta «barra» non sopravvive all'apertura della finestra né al gate */
   ok(/window\.__pdfDaBarra=false;/.test(core), "M4/D2: ogni apertura di Esporta azzera __pdfDaBarra");
   ok(/cancelText:"Apri «Cosa manca\?»"[\s\S]{0,600}window\.__pdfDaBarra=false/.test(appjs), "D2: «Apri Cosa manca?» azzera __pdfDaBarra");
@@ -39513,7 +39547,7 @@ t("L4 (R6): il distro davanti e quello di fondo possono stare alla stessa x (la 
   eq(fr[0].x, fo[0].x, "stessa x: i carichi del fronte stanno sotto quelli di fondo");
 });
 t("L5: il badge dell'uscita multicore si legge: il rettangolo di aggancio non è colorato (copriva il testo) e il badge è largo quanto il nome", () => {
-  const css = readFileSync(join(root, "src/styles.css"), "utf8");
+  const css = verdiRisolti(stylesCss);
   ok(/\.cab-home rect:not\(\.cab-homehit\)\{fill:#0f766e/.test(css), "il verde vale per il badge, non per .cab-homehit");
   ok(/body\.dark \.cab-home rect:not\(\.cab-homehit\)/.test(css), "anche nel tema scuro");
   ok(!/\.cab-home rect\{fill/.test(css), "nessuna regola generica che colora anche il rettangolo di aggancio");
@@ -47420,7 +47454,7 @@ t("Cavi uniti · PDF: la testata «TUTTI I CAVI» porta la legenda a misura fiss
   d = finto("a4", "landscape"); A.caviTestataPdf(d, L, 50);
   eq(d.pagine[0].linee.map((l) => Math.round(l.lw * 1000) / 1000), [0.48, 0.72, 0.48], "a 1:50 i cavi sul foglio sono il doppio, e i campioni con loro");
   /* la tabella dei tratti del PDF è quella del foglio di stile */
-  const blocco = stylesCss.slice(stylesCss.indexOf("VISTA «TUTTI I CAVI»"));
+  const blocco = verdiRisolti(stylesCss.slice(stylesCss.indexOf("VISTA «TUTTI I CAVI»")));
   const hex = (c) => "#" + c.map((x) => ("0" + x.toString(16)).slice(-2)).join("");
   for (const k of ["audio", "rete", "corrente", "dmx"]) {
     const r = new RegExp("\\n\\.cu-" + k + ",[^{]*\\{([^}]*)\\}").exec(blocco); ok(r, "regola .cu-" + k);
@@ -47463,8 +47497,8 @@ t("Cavi uniti · pillola «Vista: Tutti i cavi»: dopo «Vista: Elettrico», mai
   cuReset();
 });
 t("Cavi uniti · bianco e nero: quattro tratti diversi (pieno, tratteggio corto, spesso a tratti lunghi, puntini) e la legenda usa gli stessi dei cavi", () => {
-  const blocco = stylesCss.slice(stylesCss.indexOf("VISTA «TUTTI I CAVI»"));
-  ok(blocco.length > 500 && !/var\(--cu|stroke:var\(/.test(blocco.slice(0, blocco.indexOf("#caviLegenda{"))), "colori dei cavi scritti per esteso: queste regole finiscono nell'SVG dei fogli");
+  const scritto = stylesCss.slice(stylesCss.indexOf("VISTA «TUTTI I CAVI»")), blocco = verdiRisolti(scritto);
+  ok(blocco.length > 500 && !/var\(--cu|stroke:var\(--[\w-]+\)/.test(scritto.slice(0, scritto.indexOf("#caviLegenda{"))), "colori dei cavi scritti per esteso (o ripiego scritto nel var): queste regole finiscono nell'SVG dei fogli");
   const regola = (sel) => { const m = new RegExp("(?:^|\\n)" + sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\{([^}]*)\\}").exec(blocco); ok(m, "manca la regola " + sel); return m[1]; };
   const prop = (r, p) => { const m = new RegExp("(?:^|;)" + p + ":([^;]+)").exec(r); return m ? m[1].trim() : null; };
   const R = {
@@ -47528,8 +47562,8 @@ t("Cavi uniti · rifiniture 27/11: fuoco sulla pastiglia, legenda ridisegnata da
   ok(!/doc\.text\((titoloVistaPdf\()?[^;\n]*L\.M, 11\)/.test(appjs) && /pdfTitoloVista\(doc, L, titoloVistaPdf\(v\[1\]\)\)/.test(appjs) && /doc\.text\(t, L\.M, PDF_TITOLO_Y, \{renderingMode:"fill"\}\)/.test(appjs), "nessun titolo di pagina-vista resta a 11 mm");
   /* D4: tema scuro, palco bianco → i cavi sul palco col colore del tema chiaro; le pastiglie sul pannello scuro quello chiaro */
   for (const [sel, col, prop = "stroke"] of [["cab-line", "#0d9488"], ["net-line", "#4f46e5"], ["elec-line", "#d97706"], ["elec-feed", "#d97706"], ["dmx-line", "#db2777"], ["cab-mondot", "#0d9488", "fill"], ["mond-line", "#4f46e5"], ["cab-snake", "#0d9488"], ["dmx-lbl", "#be185d", "fill"]])
-    ok(new RegExp("body\\.dark \\.cavi-uniti \\.(?:[\\w-]+,body\\.dark \\.cavi-uniti \\.)*" + sel + "[^{]*\\{" + prop + ":" + col + "[;}]").test(stylesCss), "tema scuro: " + sel + " sul palco bianco = " + col);
-  ok(/body\.dark \.cu-audio\{stroke:#2dd4bf\}/.test(stylesCss) && /body\.dark \.cu-corrente\{stroke:#fbbf24\}/.test(stylesCss), "tema scuro: le pastiglie restano chiare");
+    ok(new RegExp("body\\.dark \\.cavi-uniti \\.(?:[\\w-]+,body\\.dark \\.cavi-uniti \\.)*" + sel + "[^{]*\\{" + prop + ":" + col + "[;}]").test(verdiRisolti(stylesCss)), "tema scuro: " + sel + " sul palco bianco = " + col);
+  ok(/body\.dark \.cu-audio\{stroke:#2dd4bf\}/.test(verdiRisolti(stylesCss)) && /body\.dark \.cu-corrente\{stroke:#fbbf24\}/.test(stylesCss), "tema scuro: le pastiglie restano chiare");
   A.state.docLang = "en";
   eq(["INGRESSI", "MONITOR", "PERSONAL MONITOR", "CABLAGGIO AUDIO", "ELETTRICO", "MICROFONAZIONE", "LUCI", "PIANTA PALCO", "PIANTA LUCI E TRUSS", "ELENCO FARI", "TUTTI I CAVI"].map(A.titoloVistaPdf),
     ["INPUTS", "MONITORS", "PERSONAL MONITORS", "AUDIO CABLING", "POWER", "MIC PLACEMENT", "LIGHTING", "STAGE PLAN", "LIGHTING AND TRUSS PLAN", "FIXTURE LIST", "TUTTI I CAVI"], "titoli in inglese (la testata «Tutti i cavi» ha la sua)");
@@ -50218,6 +50252,8 @@ const docVarX = (App, spec, active, extra) => App.loadDoc(Object.assign({ _doc: 
 const conStub = (App, fn, condiviso) => { const f = App.foreignDoc, sv = App.saveVersion, ac = App.allineaCloudPoi; App.foreignDoc = () => false; App.saveVersion = () => true; App.allineaCloudPoi = (cb) => cb({ esito: "ok", condiviso: !!condiviso });
   try { return fn(); } finally { App.foreignDoc = f; App.saveVersion = sv; App.allineaCloudPoi = ac; App.__verChiusa = false; } };
 const mutata = (da, a) => { ok(appjs.split(da).length === 2, "la riga da rompere c'è una volta sola: " + da.slice(0, 70)); return loadApp(null, appjs.replace(da, a)); };
+/* la mutazione si costruisce FUORI da throws: dentro, una riga che non esiste faceva fallire `mutata` e il test passava senza provare niente */
+const rossa = (da, a, prova) => { const M = mutata(da, a); let viva = true; try { prova(M); } catch (_e) { viva = false; } ok(!viva, "la mutazione sopravvive: " + da.slice(0, 90)); };
 const provaRiparti = (App) => conStub(App, () => {
   docVarX(App, [{ id: "a1", versione: 1, variante: "Orchestra" }, { id: "a2", versione: 2, variante: "Orchestra", status: "revisione", statusAt: "2026-12-11" }, { id: "a3", versione: 3, variante: "Orchestra" }], "a3");
   eq(App.versioneNotaScrivi("a2", "Spostati i corni"), true);
@@ -50510,7 +50546,8 @@ const provaVersione5 = (App) => conStub(App, () => {
 });
 /* Lavoro solo in RAM dopo un conflitto tra schede: all'uscita un punto «conflitto», al ritorno la proposta di riprenderlo (22/12/2026) */
 const provaRecuperoConflitto = (App) => {
-  const old = { st: App.localStorage, cl: App.__cloud, doc: App.document, conf: App.__localConflict, un: App.__localStorageUnavailable, sc: App.recuperoScheda };
+  const old = { st: App.localStorage, cl: App.__cloud, doc: App.document, conf: App.__localConflict, un: App.__localStorageUnavailable, sc: App.recuperoScheda, noto: App.uidAccountNoto };
+  App.uidAccountNoto = null;   /* un account lasciato da un test precedente rendeva invisibili i punti (falliva lanciando solo un gruppo) */
   const before = App.docToJSON(), store = new Map();
   try {
     App.localStorage = { getItem: (k) => store.has(k) ? store.get(k) : null, setItem: (k, v) => { store.set(k, v); }, removeItem: (k) => store.delete(k) };
@@ -50550,21 +50587,21 @@ const provaRecuperoConflitto = (App) => {
     eq(App.loadVersions().filter((v) => v.uscita === true).length, 1, "i due punti già proposti si tolgono (nessun lavoro da perdere), resta il nuovo");
     App.__localConflict = false;
   } finally {
-    App.localStorage = old.st; App.__cloud = old.cl; App.document = old.doc; App.__localConflict = old.conf; App.__localStorageUnavailable = old.un; App.recuperoScheda = old.sc;
+    App.localStorage = old.st; App.__cloud = old.cl; App.document = old.doc; App.__localConflict = old.conf; App.__localStorageUnavailable = old.un; App.recuperoScheda = old.sc; App.uidAccountNoto = old.noto;
     App.loadDoc(JSON.parse(before));
   }
 };
 t("Ricaricamento dopo conflitto tra schede: il lavoro solo in RAM si salva come punto e si propone di riprenderlo; mutazioni rosse", () => {
   provaRecuperoConflitto(A);
-  throws(() => provaRecuperoConflitto(mutata("if(!window.__localConflict || paloTemporaneoAttivo()) return false;", "if(paloTemporaneoAttivo()) return false;")), undefined);
-  throws(() => provaRecuperoConflitto(mutata("return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda);", "return true;")), undefined);
-  throws(() => provaRecuperoConflitto(mutata("return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda);", "return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME);")), undefined);   /* come prima di #380: la seconda uscita cancella la prima */
-  throws(() => provaRecuperoConflitto(mutata("(v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda)", "(v.uscita===true && v.offerto!==true && v.scheda!==recuperoScheda)")), undefined);   /* lo stesso contenuto si accumula */
-  throws(() => provaRecuperoConflitto(mutata("(v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda)", "(v.uscita===true && v.data!==nuovoDati && v.scheda!==recuperoScheda)")), undefined);   /* i punti già proposti restano per sempre */
-  throws(() => provaRecuperoConflitto(mutata("v.offerto===true || ", "")), undefined);
+  rossa("if(!window.__localConflict || paloTemporaneoAttivo()) return false;", "if(paloTemporaneoAttivo()) return false;", provaRecuperoConflitto);
+  rossa("return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda);", "return true;", provaRecuperoConflitto);
+  rossa("return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME) || (v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda);", "return i===0 || !(v && v.tipo===\"conflitto\" && v.name===RECUPERO_NOME);", provaRecuperoConflitto);   /* come prima di #380: la seconda uscita cancella la prima */
+  rossa("(v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda)", "(v.uscita===true && v.offerto!==true && v.scheda!==recuperoScheda)", provaRecuperoConflitto);   /* lo stesso contenuto si accumula */
+  rossa("(v.uscita===true && v.offerto!==true && v.data!==nuovoDati && v.scheda!==recuperoScheda)", "(v.uscita===true && v.data!==nuovoDati && v.scheda!==recuperoScheda)", provaRecuperoConflitto);   /* i punti già proposti restano per sempre */
+  rossa("v.offerto===true || ", "", provaRecuperoConflitto);
   /* (la mutazione su `v.tipo!=="conflitto"` non è più distinguibile: il marcatore `uscita` nasce solo sui punti «conflitto»; il controllo resta come difesa) */
-  throws(() => provaRecuperoConflitto(mutata("v.uscita!==true || ", "")), undefined);
-  throws(() => provaRecuperoConflitto(mutata("if(vs[0]) vs[0].uscita=true;", "")), undefined);
+  rossa("v.uscita!==true || ", "", provaRecuperoConflitto);
+  rossa("if(vs[0]){ vs[0].uscita=true; vs[0].scheda=recuperoScheda; }", "", provaRecuperoConflitto);
   reset();
 });
 /* La STESSA scheda in conflitto esce due volte («Lasciare il sito?» → Resta → altro lavoro → esce): il punto nuovo sostituisce il suo vecchio, che è lavoro
@@ -50609,17 +50646,260 @@ t("Punti di ripristino · la potatura salta i punti d'uscita non ancora proposti
   throws(() => provaPotaturaProtetta(mutata("function puntoDaTenere(v){ return !!(v && v.uscita===true && v.offerto!==true); }", "function puntoDaTenere(v){ return !!(v && v.uscita===true); }")), undefined);
   throws(() => provaPotaturaProtetta(mutata("while(da>0 && vs.length>1){ vs.pop(); da--; }", "")), undefined);
 });
+/* SR-01 (25/12/2026) — due schede, due progetti, rete giù: nel ramo «aspetta» le modifiche di questa scheda non vanno da nessuna parte.
+   Devono: accendere il segnale «solo in RAM», far chiedere all'uscita, lasciare un punto di ripristino; e spegnersi (togliendo il punto) solo quando il
+   cloud ha proprio quelle modifiche o lo spazio locale si riprende. */
+const provaSoloRam = (App) => {
+  const old = { st: App.localStorage, cl: App.__cloud, doc: App.document, conf: App.__localConflict, un: App.__localStorageUnavailable, dirty: App._cloudDirty, sav: App._cloudSaving,
+    sig: App.__bootCloudSig, known: App.__bootCloudSigKnown, ci: App.__bootContentSig, set: App.setTimeout, sc: App.recuperoScheda };
+  const before = App.docToJSON(), store = new Map(), timer = [];
+  try {
+    App.setTimeout = (f, ms) => { timer.push({ f, ms }); return timer.length; };
+    App.localStorage = { getItem: (k) => store.has(k) ? store.get(k) : null, setItem: (k, v) => { store.set(k, v); }, removeItem: (k) => store.delete(k) };
+    App.__cloud = { currentId: () => "progetto-B", currentRev: () => "rev-B", user: () => ({ id: "u" }) };
+    App.document = { body: { classList: { contains: () => false } }, getElementById: () => null };
+    App.__localConflict = false; App.__localStorageUnavailable = false; App._cloudDirty = false; App._cloudSaving = false;
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Progetto B", items: [], inputs: [], outputs: [] });
+    eq(App.persistLocalState(), true, "prima scrittura");
+    const altro = (o) => { const d = JSON.parse(store.get(App.LS_KEY)); d.titolo = "Progetto A"; d._local = Object.assign({}, d._local, { localRevision: "altra:" + Math.random() }, o); store.set(App.LS_KEY, JSON.stringify(d)); return store.get(App.LS_KEY); };
+    const conA = altro({ cloudId: "progetto-A", cloudPending: true });
+    App.state.titolo = "B modificato senza rete";
+    eq(App.persistLocalState(), true);
+    eq(store.get(App.LS_KEY) === conA, true, "lo spazio dell'altra scheda non si tocca");
+    eq([App.__soloRam === true, App.uscitaDaChiedere(), App.__localConflict], [true, true, false], "segnale acceso: l'uscita chiede, niente conflitto");
+    ok(timer.some((x) => x.ms === App.SOLO_RAM_PUNTO_MS), "il punto periodico è programmato (la pagina può morire senza evento d'uscita)");
+    timer.find((x) => x.ms === App.SOLO_RAM_PUNTO_MS).f();
+    let vs = App.loadVersions();
+    eq([vs.length, vs[0].tipo, vs[0].name, vs[0].cloudId, vs[0].uscita === true, vs[0].ram === true], [1, "conflitto", App.uiT("recupero.nomePunto", { titolo: "B modificato senza rete" }), "progetto-B", true, true], "un punto di ripristino del progetto giusto");
+    ok(vs[0].data.includes("B modificato senza rete"), "col lavoro della scheda");
+    App.state.titolo = "B modificato ancora";
+    App.persistLocalState(); eq(App.soloRamPunto(), true);
+    vs = App.loadVersions(); eq(vs.length, 1, "uno solo per scheda, sostituito"); ok(vs[0].data.includes("ancora"));
+    /* un punto a mano con lo stesso contenuto resta, e il punto automatico non lo ingloba */
+    eq(App.saveVersion("Prova suono", true), true); App.soloRamPunto();
+    eq(App.loadVersions().map((v) => v.name).sort(), [App.uiT("recupero.nomePunto", { titolo: "B modificato ancora" }), "Prova suono"].sort(), "il punto a mano non viene assorbito");
+    /* terza scheda: il suo punto non si mangia quello di questa */
+    const mio = App.recuperoScheda; App.recuperoScheda = "scheda-C"; App.state.titolo = "Lavoro di C"; App.soloRamPunto(); App.recuperoScheda = mio;
+    eq(App.loadVersions().filter((v) => v.ram === true).length, 2, "due schede, due punti");
+    App.state.titolo = "B modificato ancora";
+    /* il cloud conferma PROPRIO queste modifiche: segnale spento, punto automatico di questa scheda tolto, gli altri restano */
+    App.__bootCloudSigKnown = true; App.__bootCloudSig = App.projectContentSig(JSON.parse(App.docToJSON()), App.venueImageBundleSig());
+    eq(App.uscitaDaChiedere(), false, "cloud allineato: non si chiede più");
+    App.persistLocalState();
+    eq(App.__soloRam === true, false, "segnale spento");
+    eq(App.loadVersions().map((v) => v.ram === true ? v.scheda : v.name).sort(), ["Prova suono", "scheda-C"].sort(), "tolto solo il punto di questa scheda");
+    /* un'altra modifica non confermata riaccende; lo spazio locale che torna libero spegne */
+    App.state.titolo = "B, terza tornata"; App.persistLocalState();
+    eq([App.__soloRam === true, App.uscitaDaChiedere()], [true, true], "riacceso");
+    altro({ cloudId: "progetto-A", cloudPending: false }); App.persistLocalState();
+    eq([App.__soloRam === true, App.uscitaDaChiedere(), JSON.parse(store.get(App.LS_KEY))._local.cloudId], [false, false, "progetto-B"], "spazio ripreso: il lavoro è in locale");
+    /* cambio di documento (o di account): il segnale si spegne ma il punto del vecchio lavoro resta, e il nuovo non lo sostituisce */
+    altro({ cloudId: "progetto-A", cloudPending: true }); App.state.titolo = "Lavoro da conservare"; App.persistLocalState(); App.soloRamPunto();
+    App.azzeraMemoriaDocumento();
+    eq(App.__soloRam === true, false, "documento sostituito: segnale spento");
+    ok(App.loadVersions().some((v) => v.data.includes("Lavoro da conservare")), "il punto resta");
+    ok(App.recuperoScheda !== mio, "il documento nuovo ha un suo punto, non sostituisce il vecchio");
+  } finally {
+    App.localStorage = old.st; App.__cloud = old.cl; App.document = old.doc; App.__localConflict = old.conf; App.__localStorageUnavailable = old.un; App._cloudDirty = old.dirty; App._cloudSaving = old.sav;
+    App.__bootCloudSig = old.sig; App.__bootCloudSigKnown = old.known; App.__bootContentSig = old.ci; App.setTimeout = old.set; App.__soloRam = false; App.recuperoScheda = old.sc;
+    App.loadDoc(JSON.parse(before)); reset();
+  }
+};
+t("SR-01: nel ramo «aspetta» il lavoro solo in RAM fa chiedere all'uscita e lascia un punto di ripristino; mutazioni rosse", () => {
+  provaSoloRam(A);
+  rossa('if(_altra==="aspetta"){ soloRamSegna(); return true; }', 'if(_altra==="aspetta"){ return true; }', provaSoloRam);
+  rossa("if(soloRamARischio()) return true;", "", provaSoloRam);
+  rossa("if(soloRamT==null) soloRamT=setTimeout(soloRamTimer, SOLO_RAM_PUNTO_MS);", "", provaSoloRam);
+  rossa("return window.__soloRam===true && !cloudGiaAllineato();", "return window.__soloRam===true;", provaSoloRam);
+  rossa("soloRamSpegni();   /* lo spazio locale è di nuovo di questa scheda */", "", provaSoloRam);
+  rossa("togli:soloRamMio, ", "", provaSoloRam);
+  rossa("senzaUnire:true, ", "", provaSoloRam);
+  rossa("soloRamDimentica();   /* altro documento */", "", provaSoloRam);
+  reset();
+});
+
+/* Rilettura di #494 (25/12/2026): il punto si ritrova per identità (SR-06), non si ripropone se online è andato avanti, il periodico lascia il margine. */
+const conSchede = (App, extra, fn) => {
+  const nomi = ["localStorage", "__cloud", "document", "__localConflict", "__localStorageUnavailable", "__docLoadBlocked", "__bootVenueUnavailable", "setTimeout", "recuperoSuperati", "recuperoScheda", "versRighe", "guardDocumentReplacement", "__toast", "__soloRam", "__schedeVive", "recuperoAvvisi"];
+  const old = {}; nomi.forEach((k) => { old[k] = App[k]; });
+  const before = App.docToJSON(), store = new Map(), c = { avvisi: [], tetto: Infinity, timer: [], box: null, conferme: [] };
+  const usati = (k, v) => [...store].reduce((n, [a, b]) => n + (a === k ? 0 : a.length + b.length), k.length + String(v).length);
+  try {
+    App.localStorage = { getItem: (k) => store.has(k) ? store.get(k) : null, removeItem: (k) => store.delete(k),
+      setItem: (k, v) => { if (usati(k, v) > c.tetto) throw new Error("QuotaExceededError"); store.set(k, String(v)); } };
+    const nodo = () => { const figli = {}; return { id: "", innerHTML: "", style: {}, setAttribute() {}, remove() { c.box = null; }, querySelector: (q) => figli[q] || (figli[q] = {}) }; };
+    App.document = { body: { classList: { contains: () => false, add() {}, remove() {} }, appendChild: (n) => { c.box = n; } }, getElementById: () => null, createElement: nodo };
+    App.__toast = (m) => c.avvisi.push(m); App.setTimeout = (f, ms) => { c.timer.push({ f, ms }); return c.timer.length; };
+    App.__cloud = { currentId: () => "prj-1", currentRev: () => "2026-12-25T10:00:00Z", user: () => ({ id: "u" }) };
+    App.__localConflict = false; App.__localStorageUnavailable = false; App.__docLoadBlocked = null; App.__bootVenueUnavailable = false; App.__soloRam = false; App.__schedeVive = [];
+    App.recuperoSuperati = {}; App.versRighe = {}; App.recuperoAvvisi = 0;
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Serata di prova", items: [], inputs: [], outputs: [] });
+    Object.assign(c, extra || {});
+    fn(c, store);
+  } finally { nomi.forEach((k) => { App[k] = old[k]; }); App.loadDoc(JSON.parse(before)); reset(); }
+};
+const punto = (o) => Object.assign({ name: "Lavoro", date: Date.parse("2026-12-25T10:05:00Z"), cloudId: "prj-1", tipo: "conflitto", uscita: true, uid: "u", rev: "2026-12-25T10:00:00Z",
+  data: JSON.stringify({ _v: 1, titolo: "Serata <di> prova", items: [], inputs: [], outputs: [] }) }, o);
+const elenco = (App, l) => App.localStorage.setItem("stageplot_versions", JSON.stringify(l));
+
+const provaIdentita = (App) => conSchede(App, null, (c) => {
+  elenco(App, [punto({ name: "Mio", scheda: "morta" })]);
+  eq(App.recuperoOfferta(), true, "proposta");
+  ok(c.box.innerHTML.includes("Serata &lt;di&gt; prova"), "col titolo del progetto, protetto");
+  const box = c.box;
+  const conIntruso = () => elenco(App, [punto({ name: "Di un'altra scheda", scheda: "viva", date: 2 }), punto({ name: "Mio", scheda: "morta" })]);
+  conIntruso();   /* un'altra scheda scrive il suo punto in testa mentre il riquadro è aperto */
+  box.querySelector("#recuperoNo").onclick();
+  eq(App.loadVersions().map((v) => v.offerto === true), [false, true], "«Non ora» segna il punto mostrato, non quello in testa");
+  elenco(App, [punto({ name: "Mio", scheda: "morta" })]); App.recuperoOfferta(); const box2 = c.box; conIntruso();
+  const chiamati = []; const vera = App.restoreVersion; App.restoreVersion = (i) => chiamati.push(App.loadVersions()[i].name);
+  try { box2.querySelector("#recuperoSi").onclick(); } finally { App.restoreVersion = vera; }
+  eq(chiamati, ["Mio"], "«Riprendi» riprende il punto mostrato");
+  /* il pannello: ✕ e Ripristina per identità, anche con due punti dallo stesso nome */
+  const a = punto({ name: "Uguale", date: 1, tipo: undefined }), b = punto({ name: "Uguale", date: 2, tipo: undefined });
+  elenco(App, [a, b]); App.versRighe = { 0: App.chiavePunto(a), 1: App.chiavePunto(b) };
+  elenco(App, [punto({ name: "Nuovo di B", date: 3 }), a, b]);
+  App.rigaElimina(1);
+  eq(App.loadVersions().map((v) => v.date), [3, 1], "✕ toglie il punto della riga, non quello nella sua posizione");
+  const rip = []; App.restoreVersion = (i) => rip.push(App.loadVersions()[i].date);
+  try { App.rigaRipristina(0); } finally { App.restoreVersion = vera; }
+  eq(rip, [1], "Ripristina apre il punto della riga");
+  c.avvisi.length = 0; App.rigaElimina(1);
+  eq([App.loadVersions().length, c.avvisi.length], [2, 1], "punto già sparito: non si tocca niente, lo si dice");
+});
+
+const provaRevisione = (App) => conSchede(App, null, (c) => {
+  let online = "2026-12-25T10:00:00Z";
+  App.__cloud.revOnline = (id, cb) => cb(online);
+  const giro = (p) => { c.box = null; c.timer.length = 0; App.recuperoSuperati = {}; elenco(App, [p]); App.recuperoMostra(0); return !!c.box; };
+  eq(giro(punto({ scheda: "x" })), true, "online com'era: si propone");
+  online = "2026-12-25T11:00:00Z"; eq(giro(punto({ scheda: "x" })), false, "online è andato avanti: non si propone da solo");
+  eq(App.loadVersions().length, 1, "resta nei Punti di ripristino");
+  eq(c.avvisi, [App.uiT("recupero.daParte", { titolo: "Serata <di> prova" })], "e si dice dov'è");
+  c.avvisi.length = 0; App.recuperoSuperati = {}; App.recuperoAvvisi = 0; App.recuperoMostra(0); eq(c.avvisi, [], "una volta sola");
+  online = "2026-12-25T10:00:00Z"; eq(giro(punto({ scheda: "x", rev: undefined })), false, "punto senza revisione: prudenza");
+  online = null; eq([giro(punto({ scheda: "x" })), c.timer.some((t) => t.ms === 4000)], [false, true], "senza rete: si aspetta e si riprova");
+  eq([giro(punto({ scheda: "x", rev: undefined })), c.timer.some((t) => t.ms === 4000)], [false, false], "senza revisione e senza rete: si scarta subito, niente attese");
+  eq(giro(punto({ scheda: "x", cloudId: null, rev: undefined })), true, "documento solo di questo browser: come prima");
+  /* la conferma del ripristino */
+  App.guardDocumentReplacement = (o) => { c.conferme.push(o); };
+  const conferma = (rev, p) => { online = rev; c.conferme.length = 0; elenco(App, [p || punto({})]); App.restoreVersion(0); return String((c.conferme[0] || {}).message || ""); };
+  const recente = App.uiT("ripristino.piuRecente", { quando: "x" }).slice(0, 30), inEvidenza = () => (c.conferme[0] || {}).annullaInEvidenza === true;
+  eq([conferma("2026-12-25T11:00:00Z").includes(recente), inEvidenza()], [true, true], "online più nuovo: la conferma lo dice, con «Annulla» in evidenza");
+  eq([conferma("2026-12-25T10:00:00Z").includes(recente), inEvidenza()], [false, false], "online uguale: la conferma di sempre");
+  ok(conferma("2026-12-25T10:00:00Z").includes("Serata <di> prova"), "la conferma nomina il progetto");
+  ok(conferma(null).includes(App.uiT("ripristino.nonVerificabile")), "non si può controllare: lo dice");
+  ok(conferma("2026-12-25T11:00:00Z", punto({ rev: undefined })).includes(recente), "senza revisione, online dopo il punto: lo dice");
+  ok(!conferma("2026-12-25T10:01:00Z", punto({ rev: undefined })).includes(recente), "senza revisione, online prima del punto: niente");
+});
+
+const provaMargine = (App) => conSchede(App, null, (c, store) => {
+  eq(App.saveVersion("A mano", true), true); eq(App.loadVersions()[0].rev, "2026-12-25T10:00:00Z", "ogni punto di un progetto online porta la revisione");
+  const mano = []; for (let i = 0; i < 30; i++) mano.push({ name: "Mano " + i, date: i, data: "{\"n\":" + i + "}" });
+  elenco(App, mano); App.__soloRam = true; App.recuperoScheda = "questa";
+  App.state.titolo = "Lavoro " + "x".repeat(400); store.set(App.LS_KEY, "s".repeat(3000));
+  eq(App.soloRamPunto(), true, "c'è posto");
+  eq(App.loadVersions().length, 31, "il punto automatico non sfratta un punto fatto a mano per il tetto dei 30");
+  eq(store.has(App.LS_KEY + "_margine"), false, "la prova del margine non resta");
+  elenco(App, mano.slice(0, 3)); const prima = store.get("stageplot_versions");
+  const occupati = [...store].reduce((n, [a, b]) => n + a.length + b.length, 0);
+  c.tetto = occupati + 2500;   /* il punto ci starebbe, ma dopo non resterebbe posto per riscrivere lo spazio di lavoro (3000) */
+  eq(App.soloRamPunto(), false, "periodico: senza margine rinuncia"); eq(store.get("stageplot_versions"), prima, "e l'elenco resta com'era");
+  eq(App.soloRamPunto("nascosta"), false, "secondo piano: senza margine rinuncia anche lì (l'altra scheda deve poter salvare)"); eq(store.get("stageplot_versions"), prima);
+  eq(App.soloRamPunto("chiede"), true, "beforeunload: è l'ultima occasione, scrive");
+  eq(App.loadVersions().filter((v) => v.ram !== true).length, 3, "senza potare: si può ancora scegliere «Resta»");
+  App.soloRamLibera();
+  eq(App.loadVersions().filter((v) => v.ram === true).length, 0, "rimasti: il punto che toglieva margine si leva");
+  c.tetto = Infinity; App.soloRamPunto("chiede"); App.soloRamLibera();
+  eq(App.loadVersions().filter((v) => v.ram === true).length, 1, "con spazio resta");
+  c.tetto = Infinity; elenco(App, [0, 1, 2, 3].map((i) => ({ name: "Grosso " + i, date: i, data: "z".repeat(900) + i })));
+  c.tetto = [...store].reduce((n, [a, b]) => n + a.length + b.length, 0) + 50;
+  eq(App.soloRamPunto("chiede"), false, "spazio finito e «forse resta»: non si pota"); eq(App.loadVersions().length, 4);
+  eq(App.soloRamPunto("uscita"), true, "uscita vera: il punto vale lo storico");
+});
+/* Seconda rilettura (25/12): mai un doppione, «progetto sparito» ≠ «senza rete», i fili che restavano senza prova. */
+const provaAltroProgetto = (App) => conSchede(App, null, (c) => {
+  let aperto = "prj-1", online = "2026-12-25T10:00:00Z"; const fatti = [];
+  App.__cloud = { currentId: () => aperto, currentRev: () => online, user: () => ({ id: "u" }), revOnline: (id, cb) => cb(online), open: (id, cb) => { fatti.push("apri " + id); aperto = id; cb(); } };
+  App.guardDocumentReplacement = (o) => { fatti.push("conferma"); c.conferme.push(o); };
+  const altro = punto({ cloudId: "prj-2" }); elenco(App, [altro]); App.versRighe = { 0: App.chiavePunto(altro) };
+  App.rigaRipristina(0);
+  eq(fatti, ["apri prj-2", "conferma"], "punto di un altro progetto: prima si apre il suo (mai un doppione sopra quello aperto)");
+  fatti.length = 0; c.conferme.length = 0; aperto = "prj-1"; online = "sparito"; c.avvisi.length = 0;
+  App.rigaRipristina(0);
+  eq(fatti, ["conferma"], "progetto che non c'è più: non si tenta di aprirlo");
+  ok(String(c.conferme[0].message).includes(App.uiT("ripristino.sparito")), "e la conferma dice che tornerà come progetto nuovo");
+  /* rete lenta: fra il clic e la risposta si apre un altro progetto */
+  fatti.length = 0; aperto = "prj-2"; online = "2026-12-25T10:00:00Z"; let risposta;
+  App.__cloud.revOnline = (id, cb) => { if (!risposta) risposta = cb; else cb(online); };
+  App.restoreVersion(0); aperto = "prj-1"; risposta(online);
+  eq(fatti, ["apri prj-2", "conferma"], "la conferma non compare sopra un altro progetto: si riapre quello del punto");
+  /* progetto sparito: avviso proprio, non «attendo la rete» */
+  App.__cloud.revOnline = (id, cb) => cb("sparito"); App.recuperoSuperati = {}; c.avvisi.length = 0; c.timer.length = 0; App.recuperoAvvisi = 0;
+  elenco(App, [punto({ cloudId: "prj-9", scheda: "x" })]); App.recuperoMostra(0);
+  eq([c.avvisi, c.timer.some((t) => t.ms === 4000)], [[App.uiT("recupero.daParteSparito", { titolo: "Serata <di> prova" })], false], "lo dice subito");
+  App.recuperoSuperati = {}; c.avvisi.length = 0; elenco(App, [punto({ cloudId: "prj-8", scheda: "y" })]); App.recuperoMostra(0);
+  eq(c.avvisi, [App.uiT("recupero.daParteTanti")], "il secondo avviso coprirebbe il primo: dice che sono più d'uno");
+});
+const provaFili = (src) => {
+  ok(/addEventListener\("visibilitychange", function\(\)\{ if\(document\.hidden\) soloRamPunto\("nascosta"\); else soloRamLibera\(\); \}\);/.test(src), "in secondo piano scrive, al ritorno libera");
+  ok(/addEventListener\("pagehide", function\(\)\{ soloRamPunto\("uscita"\); recuperoConflittoSalva\("uscita"\); \}\);/.test(src), "pagehide");
+  ok(/try\{ recuperoConflittoSalva\("chiede"\); \}catch\(_rc\)\{\}[^\n]*\n\s*try\{ if\(soloRamPunto\("chiede"\)\) setTimeout\(soloRamLibera, 1000\); \}/.test(src), "beforeunload: non pota, e se si resta libera");
+  ok(/else if\(esito==="prendi" && window\.__soloRam===true\) persistLocalState\(\);/.test(src), "quando l'altra scheda è al sicuro il lavoro in RAM va subito in locale");
+};
+const provaSchedaViva = (App) => conSchede(App, null, () => {
+  elenco(App, [punto({ ram: true, scheda: "z" })]); App.__schedeVive = ["sp-scheda-z"];
+  eq(App.recuperoDaOffrire(), -1, "la scheda è ancora aperta: il suo punto non si propone");
+  App.__schedeVive = []; eq(App.recuperoDaOffrire(), 0, "chiusa: si propone");
+});
+t("Seconda rilettura #494: niente doppioni, progetto sparito, due avvisi, fili di uscita e scheda viva; mutazioni rosse", () => {
+  provaAltroProgetto(A); provaFili(appjs); provaSchedaViva(A);
+  rossa("C.currentId()!==v.cloudId) recuperoRiprendi(i); else", "false) recuperoRiprendi(i); else", provaAltroProgetto);
+  rossa('if(rev!=="sparito"){ apri(); return; }', "apri(); return;", provaAltroProgetto);
+  rossa("if(Cr.currentId()!==punto.cloudId){ recuperoRiprendi(j); return; }", "", provaAltroProgetto);
+  rossa('++recuperoAvvisi>1 ? uiT("recupero.daParteTanti") : ', "", provaAltroProgetto);
+  rossa('if(v.ram===true && window.__schedeVive && window.__schedeVive.indexOf("sp-scheda-"+v.scheda)>=0) return;', "", provaSchedaViva);
+  const senza = (da, a) => { ok(appjs.split(da).length === 2, "c'è una volta: " + da); throws(() => provaFili(appjs.replace(da, a)), undefined); };
+  senza('if(document.hidden) soloRamPunto("nascosta"); else soloRamLibera();', "");
+  senza('soloRamPunto("uscita"); recuperoConflittoSalva("uscita");', "");
+  senza('if(soloRamPunto("chiede")) setTimeout(soloRamLibera, 1000);', "");
+  senza('else if(esito==="prendi" && window.__soloRam===true) persistLocalState();', "");
+});
+t("Rilettura #494: proposta, ✕ e Ripristina agiscono sul punto scelto anche se l'elenco cambia (SR-06); mutazioni rosse", () => {
+  provaIdentita(A);
+  rossa("recuperoSegna(questo); box.remove();", "recuperoSegnaOfferto(i); box.remove();", provaIdentita);
+  rossa("recuperoRiprendiPunto(questo); };", "recuperoRiprendi(i); };", provaIdentita);
+  rossa("if(i<0){ puntoSparito(); return; } deleteVersion(i); }", "deleteVersion(n); }", provaIdentita);
+  rossa("else restoreVersion(i); }", "else restoreVersion(n); }", provaIdentita);
+});
+t("Rilettura #494: un punto superato da una versione online più nuova non si propone da solo, e il ripristino lo dice; mutazioni rosse", () => {
+  provaRevisione(A);
+  rossa('if(rev!==v.rev){ scarta(rev==="sparito"); return; }', "", provaRevisione);
+  rossa("if(!v.rev){ scarta(); return; }", "", provaRevisione);
+  rossa("recuperoAvvisaDaParte(chiave,sparito); recuperoMostra(n); };", "recuperoMostra(n); };", provaRevisione);
+  rossa("if(!rev){ riprova(); return; }", "if(!rev){ mostra(); return; }", provaRevisione);
+  rossa('if(v.rev ? rev===v.rev : !(Date.parse(iso)>v.date)) return "";', 'return "";', provaRevisione);
+});
+t("Rilettura #494: il punto periodico lascia il margine, non sfratta i punti a mano e in secondo piano non pota; mutazioni rosse", () => {
+  provaMargine(A);
+  rossa("if(_rev) row.rev=_rev;", "", provaMargine);
+  rossa('if(occasione!=="uscita" && occasione!=="chiede" && !soloRamMargine()){', "if(false){", provaMargine);
+  rossa("if(r.length===vs.length || soloRamMargine()) return;", "return;", provaMargine);
+  rossa("v.ram===true && v.offerto!==true); }).length-30;", "false); }).length-30;", provaMargine);
+  rossa('senzaPotare:occasione!=="uscita", togli', "senzaPotare:false, togli", provaMargine);
+});
+
 /* «Riprendi» (seguiti #380): la proposta si consuma SOLO a ripristino riuscito, non compare con la planimetria non arrivata, e il messaggio dice la verità. Forma + mutazioni;
    il comportamento vero sta nei banchi e2e-salvataggio (riprendioffline, riprenditolta). */
 t("«Riprendi» · non consuma prima del ripristino, non propone senza planimetria, messaggio giusto; mutazioni rosse", () => {
   const prova = (src) => {
-    const i = src.indexOf("function recuperoOfferta(){"), f = src.slice(i, src.indexOf("function recuperoSegnaOffertoPunto", i));
+    const i = src.indexOf("function recuperoOfferta(chiave){"), f = src.slice(i, src.indexOf("function recuperoSegnaOffertoPunto", i));
     ok(/if\(window\.__bootVenueUnavailable===true\) return false;/.test(f), "la proposta aspetta la planimetria");
-    ok(/#recuperoSi"\)\.onclick=function\(\)\{ box\.remove\(\); recuperoRiprendi\(i\); \};/.test(f), "«Riprendi» non consuma la proposta da solo");
-    ok(/#recuperoNo"\)\.onclick=function\(\)\{ recuperoSegnaOfferto\(i\);/.test(f), "«Non ora» la consuma");
+    ok(/#recuperoSi"\)\.onclick=function\(\)\{ box\.remove\(\); recuperoRiprendiPunto\(questo\); \};/.test(f), "«Riprendi» non consuma la proposta da solo");
+    ok(/#recuperoNo"\)\.onclick=function\(\)\{ recuperoSegna\(questo\);/.test(f), "«Non ora» la consuma");
     const j = src.indexOf("function recuperoRiprendi(i){"), g = src.slice(j, src.indexOf("function recuperoProva", j));
     ok(/restoreVersion\(j,fatto\)/.test(g) && /restoreVersion\(i,fatto\)/.test(g), "il segno passa dal ripristino riuscito, in tutte e due le strade");
-    const k = src.indexOf("function restoreVersion(idx,onFatto){"), h = src.slice(k, src.indexOf("function renderVersionPanel", k));
+    const k = src.indexOf("function restoreVersion(idx,onFatto,avviso){"), h = src.slice(k, src.indexOf("function renderVersionPanel", k));
     ok(/render\(\);\s*if\(typeof onFatto==="function"\)/.test(h), "onFatto parte dopo il ripristino");
     ok(/if\(window\.__bootVenueUnavailable===true\)\{\s*if\(window\.__toast\) window\.__toast\("La planimetria di questo progetto non è ancora arrivata/.test(h), "con la planimetria non arrivata non si ripristina e il messaggio lo dice");
     ok(/planimetriaCambiata=true;/.test(h) && /con la planimetria di adesso\?/.test(h), "planimetria cambiata o tolta: si chiede conferma «con la planimetria di adesso»");
@@ -50629,7 +50909,7 @@ t("«Riprendi» · non consuma prima del ripristino, non propone senza planimetr
   prova(appjs);
   const m = (da, a) => { ok(appjs.split(da).length === 2, "da rompere: " + da.slice(0, 60)); return appjs.replace(da, a); };
   throws(() => prova(m("  if(window.__bootVenueUnavailable===true) return false;   /* la planimetria del progetto", "  /* la planimetria del progetto")), undefined);
-  throws(() => prova(m('#recuperoSi").onclick=function(){ box.remove(); recuperoRiprendi(i); };', '#recuperoSi").onclick=function(){ recuperoSegnaOfferto(i); box.remove(); recuperoRiprendi(i); };')), undefined);
+  throws(() => prova(m('#recuperoSi").onclick=function(){ box.remove(); recuperoRiprendiPunto(questo); };', '#recuperoSi").onclick=function(){ recuperoSegna(questo); box.remove(); recuperoRiprendiPunto(questo); };')), undefined);
   throws(() => prova(m("restoreVersion(j,fatto)", "restoreVersion(j)")), undefined);
   throws(() => prova(m("restoreVersion(i,fatto)", "restoreVersion(i)")), undefined);
   throws(() => prova(m("if(typeof onFatto===\"function\")", "if(false)")), undefined);
