@@ -19,6 +19,10 @@ P < "$M/0011_projects_touch_updated_at.sql"
 P < "$M/0032_projects_lock_content_guard.sql"
 sed '/^-- la pulizia degli account «solo biglietteria»/,$d' "$M/0116_scheda_evento.sql" | P
 P < "$M/0120_mcp_leggi_doppia.sql"
+# sic_6 (terzo permesso «condivisione»): solo la parte dei permessi e delle chiavi, fino alle funzioni che qui non ci sono (link vivo, scheda, prossimi eventi)
+SIC6="$(ls "$M"/[0-9]*_mcp_sic6_condivisione.sql | head -1)"
+awk '/^create or replace function public\.mcp_utente_link_vivo/{exit} {print}' "$SIC6" > "$W/sic6.sql"
+P < "$W/sic6.sql"
 MIG="$(ls "$M"/[0-9]*_palco_storico.sql | head -1)"
 awk '/^-- ═+ 7\. /{skip=1} /^-- ═+ 8\. /{skip=0} !skip{print}' "$MIG" > "$W/0127.sql"
 P < "$W/0127.sql"

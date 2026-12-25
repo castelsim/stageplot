@@ -350,11 +350,11 @@ begin
   assert r ->> 'errore' = 'scrittura_palco_non_permessa', 'OAuth senza `palco` = rifiuto: ' || r::text;
   assert public.mcp_utente_palco_ripristina(P1::uuid, 1, null, false, null) ->> 'errore' = 'scrittura_palco_non_permessa', 'ripristino OAuth senza `palco`';
   -- il token NON può darsi il permesso
-  begin perform public.mcp_permessi_imposta('app-finta', null, null, true); assert false, 'il token ha cambiato i permessi';
+  begin perform public.mcp_permessi_imposta('app-finta', p_palco => true); assert false, 'il token ha cambiato i permessi';
   exception when sqlstate 'PT403' then null; end;
   -- l'app (sessione normale) lo accende; `scrittura` resta spenta e `aggiunte` accesa
   perform pg_temp.come(A::text);
-  r := public.mcp_permessi_imposta('app-finta', null, null, true);
+  r := public.mcp_permessi_imposta('app-finta', p_palco => true);
   assert r ->> 'ok' = 'true' and (r ->> 'palco')::boolean and not (r ->> 'scrittura')::boolean and (r ->> 'aggiunte')::boolean, 'permessi: ' || r::text;
   assert public.mcp_permessi_mie() #>> '{app,0,palco}' = 'true', 'permessi_mie porta palco';
   r := public.mcp_permessi_imposta('altra-app', true, null);   -- la chiamata con due soli argomenti resta valida (una sola firma)
@@ -381,7 +381,7 @@ declare A uuid := '00000000-0000-0000-0000-00000000000a'; P1 text := '30000000-0
 begin
   perform pg_temp.come(A::text);
   select id into kid from public.mcp_chiavi where prefisso = 'spk_bbbb';
-  r := public.mcp_chiave_permessi_imposta(kid, null, null, true);
+  r := public.mcp_chiave_permessi_imposta(kid, p_palco => true);
   assert r ->> 'ok' = 'true' and (r ->> 'palco')::boolean, 'chiave: ' || r::text;
   r := public.mcp_palco_scrivi(KS, P1::uuid, null, pg_temp.ver(P1), jsonb_set(pg_temp.stato(P1), '{items,1,x}', '6'));
   assert r ->> 'ok' = 'true', 'con il permesso acceso scrive: ' || r::text;
@@ -431,8 +431,8 @@ begin
   assert has_function_privilege('anon', 'public.mcp_palco_scrivi(text, uuid, text, text, jsonb, jsonb, jsonb)', 'execute'), 'con la chiave spk_ la porta c''è';
   assert has_function_privilege('authenticated', 'public.mcp_utente_palco_scrivi(uuid, text, text, jsonb, jsonb, jsonb)', 'execute')
      and not has_function_privilege('anon', 'public.mcp_utente_palco_scrivi(uuid, text, text, jsonb, jsonb, jsonb)', 'execute'), 'OAuth: solo authenticated';
-  assert has_function_privilege('authenticated', 'public.mcp_permessi_imposta(text, boolean, boolean, boolean)', 'execute')
-     and not has_function_privilege('anon', 'public.mcp_permessi_imposta(text, boolean, boolean, boolean)', 'execute'), 'permessi: solo l''app';
+  assert has_function_privilege('authenticated', 'public.mcp_permessi_imposta(text, boolean, boolean, boolean, boolean)', 'execute')
+     and not has_function_privilege('anon', 'public.mcp_permessi_imposta(text, boolean, boolean, boolean, boolean)', 'execute'), 'permessi: solo l''app';
   v := sicurezza.oauth_ammessi();
   assert v @> array['POST /rpc/mcp_utente_palco_leggi', 'POST /rpc/mcp_utente_palco_scrivi', 'POST /rpc/mcp_utente_palco_ripristina']::text[], 'le tre voci del cancello: ' || v::text;
   assert not v @> array['POST /rpc/mcp_palco_scrivi']::text[] and not v @> array['POST /rpc/mcp_permessi_imposta']::text[], 'né la chiave né i permessi nel cancello OAuth';

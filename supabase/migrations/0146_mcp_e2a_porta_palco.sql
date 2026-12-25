@@ -46,22 +46,23 @@ create or replace function public.mcp_permesso(p_uid uuid, p_client text, p_chia
 returns boolean language plpgsql stable security definer set search_path = '' as $$
 declare v boolean;
 begin
-  if p_tipo not in ('scrittura', 'aggiunte', 'palco') or p_uid is null then return false; end if;
+  if p_tipo not in ('scrittura', 'aggiunte', 'condivisione', 'palco') or p_uid is null then return false; end if;
   if p_chiave is not null then
-    select case p_tipo when 'scrittura' then c.scrittura when 'palco' then c.palco else c.aggiunte end into v
+    select case p_tipo when 'scrittura' then c.scrittura when 'palco' then c.palco when 'condivisione' then c.condivisione else c.aggiunte end into v
       from public.mcp_chiavi c
      where c.impronta = encode(sha256(convert_to(p_chiave, 'utf8')), 'hex') and c.user_id = p_uid and c.revocata_il is null;
     return coalesce(v, false);
   end if;
   if p_client is null then return false; end if;
-  select case p_tipo when 'scrittura' then m.scrittura when 'palco' then m.palco else m.aggiunte end into v from public.mcp_permessi m where m.user_id = p_uid and m.client_id = p_client;
+  select case p_tipo when 'scrittura' then m.scrittura when 'palco' then m.palco when 'condivisione' then m.condivisione else m.aggiunte end into v from public.mcp_permessi m where m.user_id = p_uid and m.client_id = p_client;
   if not found then return p_tipo = 'aggiunte'; end if;
   return coalesce(v, false);
 end $$;
 
 -- una sola firma per funzione: le vecchie (senza `p_palco`) si tolgono, altrimenti una chiamata con parametri nominati sarebbe ambigua
 drop function if exists public.mcp_permessi_imposta(text, boolean, boolean);
-create or replace function public.mcp_permessi_imposta(p_client text, p_scrittura boolean default null, p_aggiunte boolean default null, p_palco boolean default null)
+drop function if exists public.mcp_permessi_imposta(text, boolean, boolean, boolean);
+create or replace function public.mcp_permessi_imposta(p_client text, p_scrittura boolean default null, p_aggiunte boolean default null, p_condivisione boolean default null, p_palco boolean default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_uid uuid := public.mcp_uid_app(); v_r public.mcp_permessi%rowtype; v_c text := btrim(coalesce(p_client, ''));
 begin
@@ -72,12 +73,12 @@ begin
      and (select count(*) from public.mcp_permessi m where m.user_id = v_uid) >= 20 then
     return jsonb_build_object('ok', false, 'errore', 'troppe_app');
   end if;
-  insert into public.mcp_permessi as m (user_id, client_id, scrittura, aggiunte, palco)
-    values (v_uid, v_c, coalesce(p_scrittura, false), coalesce(p_aggiunte, true), coalesce(p_palco, false))
+  insert into public.mcp_permessi as m (user_id, client_id, scrittura, aggiunte, condivisione, palco)
+    values (v_uid, v_c, coalesce(p_scrittura, false), coalesce(p_aggiunte, true), coalesce(p_condivisione, false), coalesce(p_palco, false))
     on conflict (user_id, client_id) do update set scrittura = coalesce(p_scrittura, m.scrittura), aggiunte = coalesce(p_aggiunte, m.aggiunte),
-                                                    palco = coalesce(p_palco, m.palco), aggiornato_il = now()
+      condivisione = coalesce(p_condivisione, m.condivisione), palco = coalesce(p_palco, m.palco), aggiornato_il = now()
     returning * into v_r;
-  return jsonb_build_object('ok', true, 'client_id', v_r.client_id, 'scrittura', v_r.scrittura, 'aggiunte', v_r.aggiunte, 'palco', v_r.palco);
+  return jsonb_build_object('ok', true, 'client_id', v_r.client_id, 'scrittura', v_r.scrittura, 'aggiunte', v_r.aggiunte, 'condivisione', v_r.condivisione, 'palco', v_r.palco);
 end $$;
 
 create or replace function public.mcp_permessi_mie()
@@ -86,23 +87,26 @@ declare v_uid uuid := public.mcp_uid_app();
 begin
   if v_uid is null then return jsonb_build_object('ok', false, 'errore', 'non_autenticato'); end if;
   return jsonb_build_object('ok', true, 'app', coalesce((select jsonb_agg(jsonb_build_object('client_id', m.client_id, 'scrittura', m.scrittura,
-    'aggiunte', m.aggiunte, 'palco', m.palco, 'aggiornato_il', m.aggiornato_il) order by m.aggiornato_il desc) from public.mcp_permessi m where m.user_id = v_uid), '[]'::jsonb));
+    'aggiunte', m.aggiunte, 'condivisione', m.condivisione, 'palco', m.palco, 'aggiornato_il', m.aggiornato_il) order by m.aggiornato_il desc) from public.mcp_permessi m where m.user_id = v_uid), '[]'::jsonb));
 end $$;
 
 drop function if exists public.mcp_chiave_permessi_imposta(uuid, boolean, boolean);
-create or replace function public.mcp_chiave_permessi_imposta(p_id uuid, p_scrittura boolean default null, p_aggiunte boolean default null, p_palco boolean default null)
+drop function if exists public.mcp_chiave_permessi_imposta(uuid, boolean, boolean, boolean);
+create or replace function public.mcp_chiave_permessi_imposta(p_id uuid, p_scrittura boolean default null, p_aggiunte boolean default null, p_condivisione boolean default null, p_palco boolean default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_uid uuid := public.mcp_uid_app(); v_r public.mcp_chiavi%rowtype;
 begin
   if v_uid is null then return jsonb_build_object('ok', false, 'errore', 'non_autenticato'); end if;
-  update public.mcp_chiavi c set scrittura = coalesce(p_scrittura, c.scrittura), aggiunte = coalesce(p_aggiunte, c.aggiunte), palco = coalesce(p_palco, c.palco)
+  update public.mcp_chiavi c set scrittura = coalesce(p_scrittura, c.scrittura), aggiunte = coalesce(p_aggiunte, c.aggiunte),
+         condivisione = coalesce(p_condivisione, c.condivisione), palco = coalesce(p_palco, c.palco)
    where c.id = p_id and c.user_id = v_uid and c.revocata_il is null returning * into v_r;
   if not found then return jsonb_build_object('ok', false, 'errore', 'non_trovata'); end if;
-  return jsonb_build_object('ok', true, 'id', v_r.id, 'scrittura', v_r.scrittura, 'aggiunte', v_r.aggiunte, 'palco', v_r.palco);
+  return jsonb_build_object('ok', true, 'id', v_r.id, 'scrittura', v_r.scrittura, 'aggiunte', v_r.aggiunte, 'condivisione', v_r.condivisione, 'palco', v_r.palco);
 end $$;
 
 drop function if exists public.mcp_chiave_crea(text, boolean, boolean);
-create or replace function public.mcp_chiave_crea(p_nome text, p_scrittura boolean default false, p_aggiunte boolean default true, p_palco boolean default false)
+drop function if exists public.mcp_chiave_crea(text, boolean, boolean, boolean);
+create or replace function public.mcp_chiave_crea(p_nome text, p_scrittura boolean default false, p_aggiunte boolean default true, p_condivisione boolean default false, p_palco boolean default false)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_uid uuid := public.mcp_uid_app(); v_nome text := btrim(coalesce(p_nome, '')); v_chiave text; v_id uuid;
 begin
@@ -113,10 +117,10 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('mcp_chiave_crea:' || v_uid::text, 0));
   if (select count(*) from public.mcp_chiavi c where c.user_id = v_uid and c.revocata_il is null) >= 5 then return jsonb_build_object('ok', false, 'errore', 'troppe_chiavi'); end if;
   v_chiave := 'spk_' || encode(extensions.gen_random_bytes(32), 'hex');
-  insert into public.mcp_chiavi (user_id, impronta, prefisso, nome, scrittura, aggiunte, palco)
-    values (v_uid, encode(sha256(convert_to(v_chiave, 'utf8')), 'hex'), left(v_chiave, 8), v_nome, coalesce(p_scrittura, false), coalesce(p_aggiunte, true), coalesce(p_palco, false)) returning id into v_id;
+  insert into public.mcp_chiavi (user_id, impronta, prefisso, nome, scrittura, aggiunte, condivisione, palco)
+    values (v_uid, encode(sha256(convert_to(v_chiave, 'utf8')), 'hex'), left(v_chiave, 8), v_nome, coalesce(p_scrittura, false), coalesce(p_aggiunte, true), coalesce(p_condivisione, false), coalesce(p_palco, false)) returning id into v_id;
   return jsonb_build_object('ok', true, 'id', v_id, 'chiave', v_chiave, 'prefisso', left(v_chiave, 8), 'nome', v_nome,
-    'scrittura', coalesce(p_scrittura, false), 'aggiunte', coalesce(p_aggiunte, true), 'palco', coalesce(p_palco, false));
+    'scrittura', coalesce(p_scrittura, false), 'aggiunte', coalesce(p_aggiunte, true), 'condivisione', coalesce(p_condivisione, false), 'palco', coalesce(p_palco, false));
 end $$;
 
 create or replace function public.mcp_chiavi_mie()
@@ -126,7 +130,7 @@ begin
   if v_uid is null or not exists (select 1 from public.mcp_abilitati a where a.user_id = v_uid) then return jsonb_build_object('abilitato', false, 'chiavi', '[]'::jsonb); end if;
   return jsonb_build_object('abilitato', true, 'chiavi', coalesce((
     select jsonb_agg(jsonb_build_object('id', c.id, 'nome', c.nome, 'prefisso', c.prefisso, 'creata_il', c.creata_il, 'usata_il', c.usata_il, 'revocata_il', c.revocata_il,
-                                        'scrittura', c.scrittura, 'aggiunte', c.aggiunte, 'palco', c.palco) order by c.creata_il desc)
+                                        'scrittura', c.scrittura, 'aggiunte', c.aggiunte, 'condivisione', c.condivisione, 'palco', c.palco) order by c.creata_il desc)
     from public.mcp_chiavi c where c.user_id = v_uid), '[]'::jsonb));
 end $$;
 
@@ -732,14 +736,14 @@ grant execute on function public.mcp_palco_ripristina(text, uuid, bigint, text, 
 revoke all on function public.mcp_utente_palco_ripristina(uuid, bigint, text, boolean, text) from public, anon, authenticated;
 grant execute on function public.mcp_utente_palco_ripristina(uuid, bigint, text, boolean, text) to authenticated, service_role;
 -- le funzioni dei permessi riscritte (firme nuove): come nella 0116, solo la sessione normale dell'app (i token OAuth sono respinti nel corpo da `mcp_uid_app()`)
-revoke all on function public.mcp_permessi_imposta(text, boolean, boolean, boolean) from public, anon, authenticated;
-grant execute on function public.mcp_permessi_imposta(text, boolean, boolean, boolean) to authenticated, service_role;
+revoke all on function public.mcp_permessi_imposta(text, boolean, boolean, boolean, boolean) from public, anon, authenticated;
+grant execute on function public.mcp_permessi_imposta(text, boolean, boolean, boolean, boolean) to authenticated, service_role;
 revoke all on function public.mcp_permessi_mie() from public, anon, authenticated;
 grant execute on function public.mcp_permessi_mie() to authenticated, service_role;
-revoke all on function public.mcp_chiave_permessi_imposta(uuid, boolean, boolean, boolean) from public, anon, authenticated;
-grant execute on function public.mcp_chiave_permessi_imposta(uuid, boolean, boolean, boolean) to authenticated, service_role;
-revoke all on function public.mcp_chiave_crea(text, boolean, boolean, boolean) from public, anon, authenticated;
-grant execute on function public.mcp_chiave_crea(text, boolean, boolean, boolean) to authenticated, service_role;
+revoke all on function public.mcp_chiave_permessi_imposta(uuid, boolean, boolean, boolean, boolean) from public, anon, authenticated;
+grant execute on function public.mcp_chiave_permessi_imposta(uuid, boolean, boolean, boolean, boolean) to authenticated, service_role;
+revoke all on function public.mcp_chiave_crea(text, boolean, boolean, boolean, boolean) from public, anon, authenticated;
+grant execute on function public.mcp_chiave_crea(text, boolean, boolean, boolean, boolean) to authenticated, service_role;
 revoke all on function public.mcp_chiavi_mie() from public, anon, authenticated;
 grant execute on function public.mcp_chiavi_mie() to authenticated, service_role;
 

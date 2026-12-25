@@ -32,7 +32,7 @@ muta permesso_ignorato_in_scrittura "  if not coalesce(p_puo, false) then
   end if;
   if not public.palco_storico_attivo() then
     return jsonb_build_object('ok', false, 'errore', 'cronologia_spenta', 'messaggio', 'senza la cronologia del palco non si può annullare: la modifica non è consentita');"
-muta permesso_palco_come_scrittura "when 'palco' then c.palco else c.aggiunte end into v" "when 'palco' then c.scrittura else c.aggiunte end into v"
+muta permesso_palco_come_scrittura "when 'palco' then c.palco when 'condivisione'" "when 'palco' then c.scrittura when 'condivisione'"
 muta permesso_palco_di_serie_acceso "@all:add column if not exists palco boolean not null default false" "add column if not exists palco boolean not null default true"
 muta account_altrui_in_scrittura_e_ripristino "@all:    where p.id = p_id and p.user_id = p_uid and p.deleted_at is null for update;" "    where p.id = p_id and p.deleted_at is null for update;"
 muta punto_di_altri_nel_ripristino "from public.stageplot_palco_storico h where h.id = p_punto and h.project_id = p_id and h.user_id = p_uid;" "from public.stageplot_palco_storico h where h.id = p_punto;"
