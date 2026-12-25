@@ -5,8 +5,8 @@
 --      (il solo nome della sezione, es. «mixerini», elenca ancora le sezioni, come prova C4); l'avviso sulle parole di una lettera ignorate («scaletta 7») lo dà la funzione `mcp`, non il SQL.
 --  D3. `sch_maschera`: «ordinanza 456/2008» (numero e anno di un atto, 7 cifre in tutto) veniva oscurato come un telefono («ordinanza ••• 2008»). Ora numero e anno si coprono come le date
 --      SOLO se una parola d'atto (ordinanza, ord., delibera, decreto, determina, verbale, protocollo, prot., n., n°, nr., numero, autorizzazione, pratica, permesso, licenza) li precede subito,
---      il numero ha 2-5 cifre e il secondo gruppo è un anno 19xx/20xx isolato. Telefoni veri, con o senza parola davanti («Tel. 0422 123456», «n. 0422/123456»): oscurati come prima.
---      Cambia anche l'uscita di `sp_ha_contatti`, `sp_senza_contatti`, `pe_filtra` e `sch_cerca_corpo`, che chiamano `sch_maschera`: solo per quei numeri-d'atto, mai verso più cifre visibili.
+--      il numero ha 2-5 cifre e il secondo gruppo è un anno 19xx/20xx isolato (nessuna cifra lo segue, nemmeno dopo uno spazio o un separatore: «n. 049/2019 345» è un telefono). Telefoni veri, con o senza parola davanti («Tel. 0422 123456», «n. 0422/123456»): oscurati come prima.
+--      Cambia anche l'uscita di `sp_ha_contatti`, `sp_senza_contatti`, `pe_filtra` e `sch_cerca_corpo`, che chiamano `sch_maschera`: solo per quei numeri-d'atto (più cifre visibili SOLO lì: numero e anno di un atto con la parola d'atto davanti).
 --  D1. `mcp_leggi_per`: esporta anche `micMode`, `mano`, `nomic` di ogni elemento (solo valori di forma nota). Il conto dei microfoni conta una VOCE (cantante, corista, relatore, moderatore, attore)
 --      come l'app: 1 canale, 0 se è in panoramica. Senza questi campi la lettura di un progetto non distingue un coro panoramico da una voce con il suo microfono.
 --
@@ -25,7 +25,7 @@ declare
     '\+?[0-9][0-9 /()‐‑-]{5,}[0-9]',
     '(?:\+[0-9]{1,3} )?[0-9]{2,6}([.‐‑–−-])[0-9]{2,10}(?:\1[0-9]{2,10}){0,4}'];
   v_dat text := '[0-9]{1,4}[/.][0-9]{1,2}[/.][0-9]{2,4}|[0-9]{4}-[0-9]{2}-[0-9]{2}';
-  v_atto text := '(?<=\m(?:ordinanza|ord\.|delibera|decreto|determina|verbale|protocollo|prot\.|n\.|n°|nr\.|numero|autorizzazione|pratica|permesso|licenza)[ ]{0,2})[0-9]{2,5} ?[/-] ?(?:19|20)[0-9]{2}(?![0-9])';
+  v_atto text := '(?<=\m(?:ordinanza|ord\.|delibera|decreto|determina|verbale|protocollo|prot\.|n\.|n°|nr\.|numero|autorizzazione|pratica|permesso|licenza)[ ]{0,2})[0-9]{2,5} ?[/-] ?(?:19|20)[0-9]{2}(?![ ]{0,2}[/.‐‑–−-]?[ ]{0,2}[0-9])';
   a integer[] := '{}'; b integer[] := '{}'; ms integer[] := '{}'; me integer[] := '{}';
   x text; s integer; e integer; pos integer; k integer; cs integer; ce integer; v_out text := ''; cur integer := 1; d text;
 begin
@@ -93,7 +93,7 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     select c.*, false as parz from c where c.nx = cardinality(p_tok) and (c.nt > 0 or c.nn > 0)
      order by c.chiave desc nulls last, c.aggiornato_il desc limit p_q
   ), ripiego as (
-    select c.*, true as parz from c where not exists (select 1 from tutte) and cardinality(p_forti) > 0 and c.nf > 0 and btrim(c.testo) <> ''
+    select c.*, true as parz from c where not exists (select 1 from tutte) and cardinality(p_forti) > 0 and c.nf > 0 and btrim(c.testo, E' \t\r\n') <> ''
      order by c.nf desc, c.chiave desc nulls last, c.aggiornato_il desc limit p_q
   ), z as (
     select *, nx as ord from tutte union all select *, nf from ripiego

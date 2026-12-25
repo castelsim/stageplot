@@ -63,6 +63,15 @@ begin
   assert public.sch_maschera('n. 0422/123456') = 'n. ••• 3456', 'telefono dopo n.';
   assert public.sch_maschera('ordinanza 345 1234567') = 'ordinanza ••• 4567', 'telefono dopo ordinanza';
   assert public.sch_maschera('ordinanza 456/2008, tel 3331234567') = 'ordinanza 456/2008, tel ••• 4567', 'atto e telefono nella stessa riga';
+  -- telefoni con la forma «numero/anno + cifre»: restano oscurati (rilettura Opus)
+  assert public.sch_maschera('Tel. n. 049/2019 345') !~ '049', 'tel con anno: 049/2019 345';
+  assert public.sch_maschera('cell. n. 340-2012-345') !~ '340', 'tel con anno: 340-2012-345';
+  assert public.sch_maschera('n° 347/2020 4455') !~ '347', 'tel con anno: 347/2020 4455';
+  assert public.sch_maschera('chiamare il n. 0423-2015-789') !~ '0423', 'tel con anno: 0423-2015-789';
+  assert public.sch_maschera('Numero 0422/2019 56') !~ '0422', 'tel con anno: 0422/2019 56';
+  assert public.sch_maschera('rif. n. 0438/2001.234') !~ '0438', 'tel con anno: 0438/2001.234';
+  assert public.sch_maschera('n. 335/2012 3456') !~ '335', 'tel con anno: 335/2012 3456';
+  assert public.sch_maschera('prot. 4567/2025') = 'prot. 4567/2025', 'protocollo';
   -- senza la parola d'atto davanti, la stessa forma resta oscurata (prudenza: è la regola di prima)
   assert public.sch_maschera('456/2008') = '••• 2008', 'senza parola d''atto: oscurato come prima';
   assert public.sch_maschera('ord 456/2008') = 'ord ••• 2008', '«ord» senza punto non è una parola d''atto';

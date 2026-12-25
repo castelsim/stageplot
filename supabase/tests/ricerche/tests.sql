@@ -60,6 +60,9 @@ begin
   -- C10/D2 (0140): il ripiego non restituisce sezioni vuote (il progetto Beta ha la sezione mixerini vuota: trovata dal solo nome); ogni risultato ha un estratto vero
   r := public.sch_cerca_per(a, 'mixerini qqqqzz', 10);
   assert (r ->> 'parziale')::boolean and jsonb_array_length(r -> 'risultati') = 1 and r #>> '{risultati,0,id}' = P1::text and length(r #>> '{risultati,0,estratto}') > 0, 'ripiego: niente sezioni vuote, estratto vero: ' || r::text;
+  update public.stageplot_scheda_sezioni set testo = E' \n\t \r\n' where project_id = P2 and sezione = 'mixerini';
+  r := public.sch_cerca_per(a, 'mixerini qqqqzz', 10);
+  assert jsonb_array_length(r -> 'risultati') = 1 and r #>> '{risultati,0,id}' = P1::text, 'ripiego: una sezione di soli spazi/a capo/tab non conta: ' || r::text;
   assert not exists (select 1 from jsonb_array_elements(public.sch_cerca_per(a, 'mixerini qqqqzz', 10) -> 'risultati') x where btrim(coalesce(x ->> 'estratto', '')) = ''), 'ripiego: nessun estratto vuoto';
   r := public.sch_cerca_per(a, 'qqqqzz wwwwyy', 10);
   assert jsonb_array_length(r -> 'risultati') = 0 and coalesce((r ->> 'parziale')::boolean, false) = false, 'zero e zero: nessun parziale: ' || r::text;

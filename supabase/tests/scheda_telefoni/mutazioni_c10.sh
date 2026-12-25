@@ -18,10 +18,12 @@ PY
   if M="$T/m" sh "../$2/banco.sh" >/dev/null 2>&1; then echo "$1: VERDE (la mutazione NON è stata vista)"; RESULT=1; else echo "$1: rosso, come deve"; fi
 }
 muta D3_senza_regola_atto scheda_telefoni "v_atto text := '(?<=" "v_atto text := 'zzzz(?<="
-muta D3_forma_larga scheda_telefoni "[0-9]{2,5} ?[/-] ?(?:19|20)[0-9]{2}(?![0-9])" "[0-9]{2,6} ?[/-] ?[0-9]{2,6}(?![0-9])"
-muta D3_anno_non_isolato scheda_telefoni "(?:19|20)[0-9]{2}(?![0-9])'" "(?:19|20)[0-9]{2}'"
+muta D3_forma_larga scheda_telefoni "[0-9]{2,5} ?[/-] ?(?:19|20)[0-9]{2}(?![ ]{0,2}" "[0-9]{2,6} ?[/-] ?[0-9]{2,6}(?![ ]{0,2}"
+muta D3_anno_non_isolato scheda_telefoni "(?:19|20)[0-9]{2}(?![ ]{0,2}[/.‐‑–−-]?[ ]{0,2}[0-9])'" "(?:19|20)[0-9]{2}'"
 muta D3_senza_parola_atto scheda_telefoni "(?<=\\m(?:ordinanza|" "(?<=\\m(?:ordinanza|[0-9]|"
-muta D2_ripiego_con_sezioni_vuote ricerche "c.nf > 0 and btrim(c.testo) <> ''" "c.nf > 0"
+muta D3_anno_con_cifre_dopo scheda_telefoni "(?:19|20)[0-9]{2}(?![ ]{0,2}[/.‐‑–−-]?[ ]{0,2}[0-9])'" "(?:19|20)[0-9]{2}(?![0-9])'"
+muta D2_ripiego_solo_spazi ricerche "btrim(c.testo, E' \\t\\r\\n') <> ''" "btrim(c.testo) <> ''"
+muta D2_ripiego_con_sezioni_vuote ricerche "c.nf > 0 and btrim(c.testo, E' \\t\\r\\n') <> ''" "c.nf > 0"
 muta D1_rpc_senza_pano palco "in ('tonda', 'giraffa', 'mano', 'pano', 'archetto', 'lavalier')" "in ('tonda', 'giraffa', 'mano', 'archetto', 'lavalier')"
 muta D1_rpc_senza_nomic palco "'nomic', case when jsonb_typeof(i.val -> 'nomic') = 'boolean' then i.val -> 'nomic' end" "'nomic', null::jsonb"
 exit $RESULT
