@@ -56485,6 +56485,7 @@ t("Tavola L3b · SVG, PDF, PNG e anteprima del foglio riprendono i colori e il c
   const righe = tpl.split("\n"), appoggi = righe.flatMap((r, i) => (/host\.attachShadow\(/.test(r) ? [i] : []));
   eq(appoggi.length, 3, "appoggi fuori schermo dove si leggono gli stili calcolati: uno nuovo va segnato data-foglio");
   for (const i of appoggi) ok(righe.slice(i - 4, i).join("\n").includes('setAttribute("data-foglio"'), "appoggio segnato data-foglio, riga " + (i + 1));
+  ok(/_arteSvg\.setAttribute\("data-foglio",""\)/.test(tpl), "l'SVG nascosto che misura i disegni per posare i nomi sta nell'isolamento (collaudo 09)");
   const app = readFileSync(join(root, "app/index.html"), "utf8");
   const a = app.indexOf('<style id="vesteTavola">'), veste = app.slice(a, app.indexOf("</style>", a));
   const isola = (veste.match(/html\.veste-tavola body :is\(\[data-foglio\],\.pdf-sheet-svg,\.pdf-list-sheet\)\{([^}]*)\}/) || [])[1] || "";

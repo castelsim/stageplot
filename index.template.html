@@ -19270,7 +19270,7 @@ function misuraArte(markup){
   try{
     if(!_arteSvg || !_arteSvg.isConnected){
       _arteSvg=document.createElementNS("http://www.w3.org/2000/svg","svg");
-      _arteSvg.setAttribute("aria-hidden","true");
+      _arteSvg.setAttribute("aria-hidden","true"); _arteSvg.setAttribute("data-foglio","");   /* le misure dei nomi non dipendono dalla veste */
       _arteSvg.setAttribute("style","position:absolute;left:-9999px;top:0;width:10px;height:10px;visibility:hidden;pointer-events:none");
       document.body.appendChild(_arteSvg);
     }
