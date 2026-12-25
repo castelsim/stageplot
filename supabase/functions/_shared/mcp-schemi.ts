@@ -60,17 +60,18 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
     altre_scene: lista({ id: testoOpz, indice: numOpz, elementi_totali: numOpz, ...versioneScena, dati_utente: datiUtente }).optional(),
     scene: lista({ id: testoOpz, indice: numOpz, palco: z.looseObject({}).optional(), elementi_totali: numOpz, ...versioneScena, elementi: z.array(z.looseObject({})), dati_utente: datiUtente }),
     dati_utente: datiUtente,
+    // N12_sem_3: i link vivi del progetto (prima `link_vivo` con `leggi`), facoltativo
+    link_vivi: lista({}).optional(),
   }),
   leggi_scheda: oggetto({
     avviso: z.string(), id: testoOpz, link: testoOpz, revisione: numOpz, telefoni_oscurati: z.boolean(), dati_utente_progetto: datiUtente,
     sezioni: lista({ sezione: z.string(), nome: testoOpz, versione: numOpz, aggiornato_il_roma: testoOpz, formato: testoOpz, dati_utente: datiUtente }),
+    // N12_sem_3: con `cronologia: true` (prima lo strumento cronologia_scheda); solo campi facoltativi
+    revisione_attuale: numOpz,
+    revisioni: lista({}).optional(),
   }),
   aggiorna_sezione: oggetto({ ok: z.boolean(), sezione: testoOpz, versione: numOpz, revisione: numOpz, nessun_cambiamento: z.boolean().optional() }),
   aggiungi_nota: oggetto({ ok: z.boolean(), sezione: testoOpz, versione: numOpz, revisione: numOpz, aggiunta_il: testoOpz }),
-  cronologia_scheda: oggetto({
-    revisione_attuale: numOpz,
-    revisioni: lista({ revisione: numOpz, quando_roma: testoOpz, fonte: testoOpz, tipo: testoOpz, riassunto: testoOpz, sezioni: lista({ sezione: testoOpz, versione: numOpz, caratteri: numOpz }) }),
-  }),
   ripristina_scheda: oggetto({
     ok: z.boolean(), revisione: numOpz, ripristinate_a: numOpz, nessun_cambiamento: z.boolean().optional(), sezioni: lista({ sezione: testoOpz, versione: numOpz }).optional(),
   }),
@@ -100,14 +101,12 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
       non_controllabili: z.array(z.string()).optional(), dal_luogo: z.array(z.looseObject({})).optional(), regole_mie: z.array(z.unknown()).optional(),
     }),
   }),
-  esporta_stageplot: oggetto({
-    link: z.string(), scade_il_roma: testoOpz, nome_file: testoOpz, formato: z.string(), larghezza_px: numOpz, altezza_px: numOpz, pagina_mm: z.looseObject({ larghezza: numOpz, altezza: numOpz }).optional(), generato_il_roma: testoOpz, avvisi: z.array(z.string()).optional(),
-  }),
-  esporta_scheda: oggetto({
+  // N12_sem_3: un solo strumento per i due di prima (stessa uscita: `documento` c'è sempre, `larghezza_px`/`altezza_px` solo per il PNG, `pagina_mm` solo per il PDF)
+  esporta: oggetto({
     link: z.string(), scade_il_roma: testoOpz, nome_file: testoOpz, formato: z.string(), documento: testoOpz, larghezza_px: numOpz, altezza_px: numOpz, pagina_mm: z.looseObject({ larghezza: numOpz, altezza: numOpz }).optional(), generato_il_roma: testoOpz, avvisi: z.array(z.string()).optional(),
   }),
   cestina_progetto: oggetto({ id: z.string(), titolo: testoOpz, cestinato_il_roma: testoOpz, gia_nel_cestino: z.boolean(), nota: testoOpz }),
-  // link_vivo: l'uscita cambia con l'azione (crea/rigenera = un link; leggi = elenco; revoca = quanti)
+  // link_vivo: l'uscita cambia con l'azione (crea/rigenera = un link; revoca = quanti). La variante «elenco» di `link` resta nello schema: solo additivo (i client tengono lo schema in memoria)
   link_vivo: oggetto({
     link: z.union([z.string(), lista({ link: z.string(), scena: z.string().nullable().optional(), creato_il_roma: testoOpz })]).optional(),
     scena: z.string().nullable().optional(), creato_il_roma: testoOpz, nuovo: z.boolean().optional(), avviso: testoOpz, revocati: numOpz, rimasti: numOpz, nota: testoOpz,

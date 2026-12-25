@@ -52,11 +52,11 @@ const SEZIONI_FINTE = [
   { sezione: "scaletta", nome: "Scaletta", versione: 1, testo: "", formato: "| N° | Titolo | Chi canta | Note |\n|---|---|---|---|" },
 ];
 
-Deno.test("scheda: sei strumenti in elenco, con titoli e annotazioni coerenti (leggere = sola lettura; distruttivi solo quelli che sostituiscono testo)", async () => {
+Deno.test("scheda: cinque strumenti in elenco, con titoli e annotazioni coerenti (leggere = sola lettura; distruttivi solo quelli che sostituiscono testo)", async () => {
   const { deps } = ambiente({ ok: true });
   const r = await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps);
   const tools = (await leggi(r)).result.tools as { name: string; description: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }[];
-  const nomi = ["leggi_scheda", "aggiorna_sezione", "aggiungi_nota", "cronologia_scheda", "ripristina_scheda", "cerca_schede"];
+  const nomi = ["leggi_scheda", "aggiorna_sezione", "aggiungi_nota", "ripristina_scheda", "cerca_schede"];
   for (const n of nomi) assert(tools.some((t) => t.name === n), n);
   const scrivono = ["aggiorna_sezione", "aggiungi_nota", "ripristina_scheda"];
   for (const t of tools.filter((x) => nomi.includes(x.name))) {
@@ -148,18 +148,18 @@ Deno.test("chiave rifiutata o troppe richieste dalla RPC: 401 / 429 come per gli
   assert(!c.log.join("\n").includes(CHIAVE) && !JSON.stringify(k).includes(CHIAVE));
 });
 
-Deno.test("aggiungi_nota, cronologia_scheda, ripristina_scheda, cerca_schede: argomenti e forma dell'uscita (niente testi nella cronologia; estratti dentro dati_utente; id non uuid scartati)", async () => {
+Deno.test("aggiungi_nota, leggi_scheda con `cronologia`, ripristina_scheda, cerca_schede: argomenti e forma dell'uscita (niente testi nella cronologia; estratti dentro dati_utente; id non uuid scartati)", async () => {
   const n = ambiente({ ok: true, sezione: "note", versione: 8, revisione: 10, aggiunta_il: "24/12/2026 12:30" });
   assertEquals(esito((await usa(n.deps, "aggiungi_nota", { id: ID, testo: "portare le prolunghe" })).j).d, { ok: true, sezione: "note", versione: 8, revisione: 10, aggiunta_il: "24/12/2026 12:30" });
   assertEquals(n.viste[0].args, { p_id: ID, p_testo: "portare le prolunghe", p_sezione: null });
   assertEquals(n.viste[0].fn, "nota");
 
   const cr = ambiente({ ok: true, revisione_attuale: 6, revisioni: [{ revisione: 6, quando_roma: "24/12/2026 12:30", fonte: "mcp", client: "client-segreto", tipo: "nota", riassunto: "Nota: Note", sezioni: [{ sezione: "note", versione: 8, caratteri: 120, testo: "NON DEVE USCIRE" }] }] });
-  const rc = esito((await usa(cr.deps, "cronologia_scheda", { id: ID, quante: 5 })).j).d;
+  const rc = esito((await usa(cr.deps, "leggi_scheda", { id: ID, cronologia: true, quante: 5 })).j).d;
   assertEquals(cr.viste[0].args, { p_id: ID, p_sezione: null, p_quante: 5 });
   assertEquals(rc.revisioni[0], { revisione: 6, quando_roma: "24/12/2026 12:30", fonte: "mcp", tipo: "nota", riassunto: "Nota: Note", sezioni: [{ sezione: "note", versione: 8, caratteri: 120 }] });
   assert(!JSON.stringify(rc).includes("client-segreto") && !JSON.stringify(rc).includes("NON DEVE USCIRE"));
-  assertEquals(esito((await usa(cr.deps, "cronologia_scheda", { id: ID, quante: 101 })).j).errore, true);
+  assertEquals(esito((await usa(cr.deps, "leggi_scheda", { id: ID, cronologia: true, quante: 101 })).j).errore, true);
 
   const rp = ambiente({ ok: true, revisione: 7, ripristinate_a: 2, sezioni: [{ sezione: "scaletta", nome: "Scaletta", versione: 3 }] });
   assertEquals(esito((await usa(rp.deps, "ripristina_scheda", { id: ID, revisione: 2, sezione: "scaletta" })).j).d, { ok: true, revisione: 7, ripristinate_a: 2, sezioni: [{ sezione: "scaletta", versione: 3 }] });

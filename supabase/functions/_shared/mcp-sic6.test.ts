@@ -54,17 +54,22 @@ for (const cred of [CHIAVE, TOKEN]) {
       assert(!testoDi(r).includes("not available right now"), "non deve sembrare un guasto");
     }
   });
-  Deno.test(`sic_6 (${via}): link_vivo leggi e revoca restano libere (revocare deve sempre funzionare)`, async () => {
-    const { deps, viste } = ambiente({ link: (a) => (a === "leggi" ? { ok: true, link: [] } : { ok: true, revocati: 1, rimasti: 0 }) });
-    const l = await usa(deps, "link_vivo", { id: ID, azione: "leggi" }, cred);
-    assert(!l.isError, "leggi");
+  // N12_sem_3: l'elenco dei link già creati non è più `link_vivo` con `leggi`: sta in `link_vivi` di leggi_progetto, e resta libero da permessi come prima
+  Deno.test(`sic_6 (${via}): i link già creati (link_vivi di leggi_progetto) e revoca restano liberi (revocare deve sempre funzionare)`, async () => {
+    const { deps, viste } = ambiente({ link: (a) => (a === "leggi" ? { ok: true, link: [{ codice: "aB3dE5gH7jK9", scena: null, creato_il: "2026-12-24T10:00:00Z" }] } : { ok: true, revocati: 1, rimasti: 0 }) });
+    const progetto = () => Promise.resolve({ ok: true, id: ID, titolo: "Prova", aggiornato_il: "2026-12-24T10:00:00Z", bloccato: false, attiva: "Vabc", scene: [] });
+    deps.leggi = progetto as Deps["leggi"];
+    (deps.utente as unknown as { leggi: unknown }).leggi = progetto;
+    const l = await usa(deps, "leggi_progetto", { id: ID }, cred);
+    assert(!l.isError, "leggi_progetto");
+    assertEquals(l.structuredContent.link_vivi, [{ link: "https://mcp.stageplot.it/s/aB3dE5gH7jK9", scena: null, creato_il_roma: "24/12/2026 11:00" }]);
     const v = await usa(deps, "link_vivo", { id: ID, azione: "revoca" }, cred);
     assert(!v.isError, "revoca");
     assertEquals(viste.map((x) => x.fn), ["link:leggi", "link:revoca"]);
   });
-  Deno.test(`sic_6 (${via}): con_telefoni true senza permesso = errore chiaro in leggi_scheda, esporta_scheda e prossimi_eventi (mai mascheramento silenzioso)`, async () => {
+  Deno.test(`sic_6 (${via}): con_telefoni true senza permesso = errore chiaro in leggi_scheda, esporta (fogli) e prossimi_eventi (mai mascheramento silenzioso)`, async () => {
     const { deps, viste } = ambiente({});
-    for (const [nome, args] of [["leggi_scheda", { id: ID, con_telefoni: true }], ["esporta_scheda", { id: ID, documento: "logistica", con_telefoni: true }], ["prossimi_eventi", { con_telefoni: true }]] as [string, Record<string, unknown>][]) {
+    for (const [nome, args] of [["leggi_scheda", { id: ID, con_telefoni: true }], ["esporta", { id: ID, documento: "logistica", con_telefoni: true }], ["prossimi_eventi", { con_telefoni: true }]] as [string, Record<string, unknown>][]) {
       const r = await usa(deps, nome, args, cred);
       assertEquals(r.isError, true, nome);
       assertStringIncludes(testoDi(r), MSG);
@@ -86,9 +91,9 @@ Deno.test("sic_6: le descrizioni dicono che serve il permesso (link_vivo e i tre
   const t = await (await gestisciMcp(new Request(URL_MCP, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", Authorization: "Bearer " + CHIAVE }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) }), deps)).text();
   const riga = t.split("\n").find((l) => l.startsWith("data:"));
   const tools = JSON.parse(riga ? riga.slice(5) : t).result.tools as { name: string; description: string; inputSchema: { properties: Record<string, { description?: string }> } }[];
-  assertEquals(tools.length, 19, "nessuno strumento in più o in meno");
+  assertEquals(tools.length, 17, "nessuno strumento in più o in meno");
   assertStringIncludes(tools.find((x) => x.name === "link_vivo")!.description, "Sharing permission");
-  for (const n of ["leggi_scheda", "prossimi_eventi", "esporta_scheda"]) {
+  for (const n of ["leggi_scheda", "prossimi_eventi", "esporta"]) {
     assertStringIncludes(tools.find((x) => x.name === n)!.inputSchema.properties.con_telefoni.description ?? "", "Sharing permission");
   }
 });
