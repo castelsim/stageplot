@@ -97,7 +97,7 @@ const S = <K extends keyof typeof SOGLIE>(k: K): (typeof SOGLIE)[K]["v"] => SOGL
 // ── tabelle generate dall'app ────────────────────────────────────────────────────────────────────────────────────────
 type Vec = [number, number];
 type Tab = {
-  cat: string; nome?: string; nome_en?: string; w?: number; d?: number; z?: number; mus?: 1; kit?: 1; persona?: 1; dav?: Vec; prof?: 1; sch?: (Vec | null)[];
+  cat: string; nome?: string; nome_en?: string; w?: number; d?: number; z?: number; mus?: 1; muto?: 1; kit?: 1; persona?: 1; dav?: Vec; prof?: 1; sch?: (Vec | null)[];
   /** conti e ingombri come l'app (Q5a): vedi `scripts/mcp-controlli.mjs` */
   post?: { s: Vec; dbl: Vec; sep: number; min: number }; art?: 1; piedi?: { s: Vec; dbl: Vec | null; sep: number | null };
   dt?: { dbl: Vec; sep: number; min: number }; sgab?: number; voce?: 1; gtr?: 1; tast?: 1; lx?: 1; legp?: 1; bench?: 1; benchOpt?: 1; tfig?: 1; salto?: 1;
@@ -408,6 +408,12 @@ function chitClSeduta(e: E): "" | "sedia" | "sgabello" {
   if (e.look !== "schematico") return e.sgabSi ? "sgabello" : "sedia";
   return e.sediaRaw === true ? (e.sgabSi ? "sgabello" : "sedia") : "";
 }
+/** una pedana così piccola è un gradino (soglia `c17_gradino_cm`): non conta tra le pedane */
+export function eGradino(w: number, d: number): boolean {
+  const [a, b] = S("c17_gradino_cm");
+  return Math.max(w, d) <= a && Math.min(w, d) <= b;
+}
+
 /** APP sedieDi: una postazione doppia vale 2; il contrabbasso sta su uno sgabello; in piedi 0; la poltrona è a parte */
 export function sedieDi(e: E): number {
   const ty = e.tipo;
@@ -488,7 +494,7 @@ export function controlla(ing: InputControllo): Controllo {
     // C6: UNA definizione di «microfoni» (`canaliMicrofono`) per controllo e compositore, uguale alla creazione e alla rilettura del progetto
     microfoni: sum(els, canaliMicrofono),
     ascolti: els.filter((e) => G.spie.has(e.tipo) || G.inEar.has(e.tipo)).length,
-    pedane: pedane.filter((p) => !(Math.max(p.w, p.d) <= S("c17_gradino_cm")[0] && Math.min(p.w, p.d) <= S("c17_gradino_cm")[1])).length,
+    pedane: pedane.filter((p) => !eGradino(p.w, p.d)).length,
     // C6 (27): anche gli elementi di un tipo che il controllo non conosce (saltati, già detti in una nota) sono elementi del progetto
     elementi: elementiLetti.length,
   };
@@ -850,7 +856,7 @@ export function controlla(ing: InputControllo): Controllo {
 
   // C17 · pedane (nota): UNA sola per progetto (D4 della rilettura #367), con gli id delle pedane interessate
   {
-    const veri = pedane.filter((p) => !(Math.max(p.w, p.d) <= S("c17_gradino_cm")[0] && Math.min(p.w, p.d) <= S("c17_gradino_cm")[1]));
+    const veri = pedane.filter((p) => !eGradino(p.w, p.d));
     const scale = els.filter((e) => G.scale.has(e.tipo));
     const senzaH: string[] = [], senzaScale: string[] = [];
     for (const p of veri) {

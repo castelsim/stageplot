@@ -14,7 +14,7 @@ const post = (corpo: unknown, h: Record<string, string> = {}, chiave: string | n
 // deno-lint-ignore no-explicit-any -- messaggio JSON-RPC
 async function leggi(r: Response): Promise<any> { const t = await r.text(); const l = t.split("\n").find((x) => x.startsWith("data:")); return JSON.parse(l ? l.slice(5) : t); }
 const rpc = async (method: string, params?: unknown, h: Record<string, string> = {}) => await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 5, method, ...(params ? { params } : {}) }, h), deps));
-const NOMI_STRUMENTI = ["tipi_elemento", "crea_progetto", "controlla_disposizione", "componi_formazione", "elenco_progetti", "leggi_progetto", "leggi_scheda", "aggiorna_sezione", "aggiungi_nota", "cronologia_scheda", "ripristina_scheda", "cerca_schede", "prossimi_eventi", "controlla_evento", "esporta_stageplot", "esporta_scheda", "link_vivo", "cestina_progetto"];
+const NOMI_STRUMENTI = ["tipi_elemento", "crea_progetto", "controlla_disposizione", "componi_formazione", "elenco_progetti", "leggi_progetto", "leggi_scheda", "aggiorna_sezione", "aggiungi_nota", "ripristina_scheda", "cerca_schede", "prossimi_eventi", "controlla_evento", "esporta", "link_vivo", "cestina_progetto"];
 const ARGOMENTI: Record<string, Record<string, string>> = {
   stage_plot_from_lineup: { lineup: "VIOLINO e CANTANTE", stage: "6 x 4 m" },
   event_today: { event: "FESTA INVENTATA" },
@@ -57,7 +57,7 @@ Deno.test("Q6: prompts/get: messaggio utente in inglese, cita solo strumenti che
   const nota = (await rpc("prompts/get", { name: "concert_note", arguments: ARGOMENTI.concert_note })).result.messages[0].content.text as string;
   assertStringIncludes(nota, "aggiungi_nota");
   const cart = (await rpc("prompts/get", { name: "prepare_concert_folder", arguments: ARGOMENTI.prepare_concert_folder })).result.messages[0].content.text as string;
-  for (const d of ["esporta_scheda", "scaletta_fonico", "convocazioni_orari", "logistica", "cartellina_a3", "controlla_evento"]) assertStringIncludes(cart, d);
+  for (const d of ["esporta", "scaletta_fonico", "convocazioni_orari", "logistica", "cartellina_a3", "controlla_evento"]) assertStringIncludes(cart, d);
   assertStringIncludes(cart, "Never print or send");
   const ctrl = (await rpc("prompts/get", { name: "check_my_stage_plot", arguments: ARGOMENTI.check_my_stage_plot })).result.messages[0].content.text as string;
   assertStringIncludes(ctrl, "controlla_disposizione"); assertStringIncludes(ctrl, "cannot edit");

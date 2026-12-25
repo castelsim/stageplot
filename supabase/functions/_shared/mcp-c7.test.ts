@@ -45,6 +45,7 @@ Deno.test("C7: controlla_disposizione non cambia (un tipo solo-lettura resta rif
 
 // ── additività: tools/list di C7 contro quello di prima (fixture pre-C7): ingressi identici, uscite con le stesse proprietà e gli stessi `required`, in più solo il facoltativo
 import PRE from "./fixtures/mcp-tools-list-pre-c7.json" with { type: "json" };
+import { ingressoSoloAggiunte, nomiOggi, oggi, senzaAggiunti, USCITA_NON_CONFRONTABILE } from "./mcp-n12-compat.ts";
 // deno-lint-ignore no-explicit-any
 const aggiunta = (v: any, n: any, p: string): void => {
   if (v?.properties || n?.properties) {
@@ -54,17 +55,16 @@ const aggiunta = (v: any, n: any, p: string): void => {
   } else if (v?.items) aggiunta(v.items, n.items, p + "[]");
   else assertEquals(JSON.stringify(n), JSON.stringify(v), `${p}: il tipo è cambiato`);
 };
-const senzaDescrizioni = (k: string, x: unknown) => (k === "description" && typeof x === "string" ? undefined : x);
 Deno.test("C7: tools/list è un'aggiunta pura a prima (ingressi uguali, uscite solo con campi facoltativi in più), e cresce meno di 2 KB", async () => {
   const j = await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 1, method: "tools/list" }), base()));
   const nuovo = j.result.tools as { name: string; inputSchema: unknown; outputSchema: unknown }[];
   const vecchio = PRE.tools as typeof nuovo;
-  assertEquals(nuovo.map((t) => t.name), vecchio.map((t) => t.name));
+  assertEquals(senzaAggiunti(nuovo).map((t) => t.name).sort(), nomiOggi(vecchio));   // N12_sem_3: tre strumenti tolti, i loro schemi si confrontano con quelli del sostituto
   for (const v of vecchio) {
-    const n = nuovo.find((t) => t.name === v.name)!;
+    const n = nuovo.find((t) => t.name === oggi(v.name))!;
     // C6 (25/12/2026): le DESCRIZIONI dei campi possono cambiare (il testo verso il modello); tipi, campi e obbligatori dell'ingresso no
-    assertEquals(JSON.stringify(n.inputSchema, senzaDescrizioni), JSON.stringify(v.inputSchema, senzaDescrizioni), `${v.name}: ingresso cambiato`);
-    aggiunta(v.outputSchema, n.outputSchema, v.name);
+    assertEquals(ingressoSoloAggiunte(v.inputSchema, n.inputSchema, v.name + ":ingresso"), [], `${v.name}: ingresso cambiato`);
+    if (!USCITA_NON_CONFRONTABILE.includes(v.name)) aggiunta(v.outputSchema, n.outputSchema, v.name);
   }
   assert(JSON.stringify(nuovo).length - JSON.stringify(vecchio).length < 2048, "tools/list cresce meno di 2 KB");
   assert(Object.keys(nuovo.find((t) => t.name === "tipi_elemento")!.outputSchema as { properties: object }).length > 0);

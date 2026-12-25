@@ -1,3 +1,4 @@
+import { senzaAggiunti } from "./mcp-n12-compat.ts";
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import GOLD from "./fixtures/mcp-tools-list-sezioni.json" with { type: "json" };
 import SEZIONI_JSON from "./scheda-sezioni.json" with { type: "json" };
@@ -45,7 +46,7 @@ async function sha(s: string) {
 Deno.test("tools/list è IDENTICO a prima del lotto, byte per byte (chiave e token, spazi spenti e accesi)", async () => {
   const visto: Record<string, { sha256: string; byte: number }> = {};
   for (const [nome, spazi, cred] of [["chiave_spenti", false, CHIAVE], ["token_spenti", false, TOKEN], ["chiave_accesi", true, CHIAVE], ["token_accesi", true, TOKEN]] as const) {
-    const t = JSON.stringify(await elenco(spazi, cred));
+    const t = JSON.stringify(senzaAggiunti(await elenco(spazi, cred)));
     visto[nome] = { sha256: await sha(t), byte: new TextEncoder().encode(t).length };
   }
   assertEquals(visto, GOLD);

@@ -1,3 +1,4 @@
+import { senzaAggiunti } from "./mcp-n12-compat.ts";
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { z } from "npm:zod@4.6.7";
 import { azzeraCacheSpazi, type Deps, type EsitoScheda, type FunzioneScheda, gestisciMcp } from "./mcp-server.ts";
@@ -43,7 +44,7 @@ const chiama = async (deps: Deps, nome: string, args: Record<string, unknown>) =
 
 Deno.test("C1: con spazi e palco_storico spenti `tools/list` è IDENTICO a main, byte per byte (fixture, tutti gli strumenti)", async () => {
   const t = await elenco(ambiente(false));
-  assertEquals(JSON.stringify(t), JSON.stringify(GOLD_ELENCO.tools));
+  assertEquals(JSON.stringify(senzaAggiunti(t)), JSON.stringify(GOLD_ELENCO.tools));
 });
 
 Deno.test("C1: per OGNI strumento lo schema a interruttori accesi è un'aggiunta pura: ogni proprietà e ogni `required` di main restano uguali", async () => {

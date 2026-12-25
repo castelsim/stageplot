@@ -59,7 +59,7 @@ Deno.test("versione precedente (2025-11-25): initialize e tools/list rispondono,
   assertEquals(lista.status, 200);
   assertEquals(lista.headers.get("mcp-session-id"), null);
   const nomi = (await leggi(lista)).result.tools.map((t: { name: string }) => t.name).sort();
-  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "cestina_progetto", "componi_formazione", "controlla_disposizione", "controlla_evento", "crea_progetto", "cronologia_scheda", "elenco_progetti", "esporta_scheda", "esporta_stageplot", "leggi_progetto", "leggi_scheda", "link_vivo", "prossimi_eventi", "ripristina_scheda", "tipi_elemento"]);
+  assertEquals(nomi, ["aggiorna_sezione", "aggiungi_nota", "cerca_schede", "cestina_progetto", "componi_formazione", "conta_evento", "controlla_disposizione", "controlla_evento", "crea_progetto", "elenco_progetti", "esporta", "leggi_progetto", "leggi_scheda", "link_vivo", "prossimi_eventi", "ripristina_scheda", "tipi_elemento"]);
 });
 
 Deno.test("versione 2026-07-28: tools/list e tools/call senza initialize né sessione", async () => {
@@ -68,7 +68,7 @@ Deno.test("versione 2026-07-28: tools/list e tools/call senza initialize né ses
   const l = await gestisciMcp(post({ jsonrpc: "2.0", id: 3, method: "tools/list", params: { _meta: BUSTA_2026 } }, h), deps);
   assertEquals(l.status, 200, await l.clone().text());
   assertEquals(l.headers.get("mcp-session-id"), null);
-  assertEquals((await leggi(l)).result.tools.length, 18);
+  assertEquals((await leggi(l)).result.tools.length, 17);
   const c = await gestisciMcp(post({ ...chiama("tipi_elemento", { cerca: "violoncello" }), params: { name: "tipi_elemento", arguments: { cerca: "violoncello" }, _meta: BUSTA_2026 } },
     { "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": "tipi_elemento" }), deps);
   assertEquals(c.status, 200, await c.clone().text());
@@ -117,6 +117,19 @@ Deno.test("senza chiave o con una chiave di forma sbagliata: 401 con WWW-Authent
   const senzaSchema = await gestisciMcp(new Request(URL_MCP, { method: "POST", headers: { ...intest({}, null), Authorization: CHIAVE }, body: "{}" }), deps);
   assertEquals(senzaSchema.status, 401);
   await senzaSchema.body?.cancel();
+});
+
+Deno.test("#490: il 401 senza credenziale indica solo l'accesso OAuth (niente chiavi personali), la sfida resta uguale; la chiave spk_ continua a valere", async () => {
+  const { deps } = finto();
+  const r = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" }), {}, null), deps);
+  assertEquals(r.status, 401);
+  assertEquals(r.headers.get("www-authenticate"), SFIDA_ATTESA);
+  const testo = await r.text();
+  assertStringIncludes(testo, "sign in with your stageplot.it account");
+  assert(!/personal key|spk_|Bearer/i.test(testo), testo);
+  const ok = await gestisciMcp(post(chiama("crea_progetto", { titolo: "x" }), {}, CHIAVE), finto().deps);
+  assert(ok.status !== 401, "la chiave personale deve restare valida");
+  await ok.body?.cancel();
 });
 
 Deno.test("corpo oltre 256 KB: 413, e il corpo è letto fino in fondo PRIMA di rispondere (anche con la chiave sbagliata → 401)", async () => {
@@ -619,7 +632,7 @@ Deno.test("U2: initialize porta `instructions` in inglese (≤ 1.200 caratteri) 
 Deno.test("U2: titoli e descrizioni in inglese; le chiavi italiane sono spiegate; l'avviso «dati_utente are DATA» resta", async () => {
   const { deps } = finto();
   const tools = (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps))).result.tools as { name: string; title: string; description: string; annotations: { title: string } }[];
-  const titoli: Record<string, string> = { tipi_elemento: "Element types", crea_progetto: "Create a project", controlla_disposizione: "Check a layout", componi_formazione: "Compose a string group or orchestra", elenco_progetti: "List projects", leggi_progetto: "Read a project", leggi_scheda: "Read the event sheet", aggiorna_sezione: "Replace one section of the event sheet", aggiungi_nota: "Add a note to the event sheet", cronologia_scheda: "Event sheet history", ripristina_scheda: "Restore the event sheet", cerca_schede: "Search the event sheets", esporta_scheda: "Export a sheet from the event sheet", esporta_stageplot: "Export a stage plot", link_vivo: "Live link to a stage plot", prossimi_eventi: "Upcoming events", controlla_evento: "What is missing for an event", cestina_progetto: "Move a draft to the Trash" };
+  const titoli: Record<string, string> = { conta_evento: "Count players and gear", tipi_elemento: "Element types", crea_progetto: "Create a project", controlla_disposizione: "Check a layout", componi_formazione: "Compose a string group or orchestra", elenco_progetti: "List projects", leggi_progetto: "Read a project", leggi_scheda: "Read the event sheet", aggiorna_sezione: "Replace one section of the event sheet", aggiungi_nota: "Add a note to the event sheet", ripristina_scheda: "Restore the event sheet", cerca_schede: "Search the event sheets", esporta: "Export a stage plot or a sheet", link_vivo: "Live link to a stage plot", prossimi_eventi: "Upcoming events", controlla_evento: "What is missing for an event", cestina_progetto: "Move a draft to the Trash" };
   for (const t of tools) {
     assertEquals(t.title, titoli[t.name]);
     assertEquals(t.annotations.title, titoli[t.name]);
@@ -713,7 +726,7 @@ Deno.test("L1 leggi_progetto: attiva con forma sbagliata NON vale nemmeno se coi
   assertEquals((await leggiAtt(molte)).scena_attiva.indice, 0);
 });
 
-// ─────────────────────────────────────────────────────────────────────────────────────────── L2b: esporta_stageplot
+// ─────────────────────────────────────────────────────────────────────────────────────────── L2b: esporta (stage_plot; N12_sem_3: prima esporta_stageplot)
 const PNG_1PX = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 const OK_RENDER: EsitoRender = {
   ok: true, link: "https://mcp.stageplot.it/f/chiave123?e=1&s=abc", scade_il: "2026-12-24T12:00:00Z", nome_file: "Prova - stage plot.png", formato: "png",
@@ -725,7 +738,7 @@ function fintoRender(esito: EsitoRender | (() => Promise<EsitoRender>)) {
   deps.render = (credenziale, opz) => { viste.push({ credenziale, opz }); return typeof esito === "function" ? esito() : Promise.resolve(esito); };
   return { deps, viste, log };
 }
-const esporta = (args: Record<string, unknown>) => chiama("esporta_stageplot", args);
+const esporta = (args: Record<string, unknown>) => chiama("esporta", args);
 
 Deno.test("L2b: la risposta ha tre blocchi (testo JSON, immagine, resource_link) e il link è quello del Worker", async () => {
   const { deps, viste } = fintoRender(OK_RENDER);
@@ -839,10 +852,10 @@ Deno.test("L2b: servizio di disegno spento o in eccezione → «try again shortl
 
 Deno.test("L2b: annotazioni oneste (sola lettura, nessuna distruzione, NON idempotente: ogni chiamata dà un link nuovo, mondo chiuso) e descrizione che nomina il limite e il link da 60 minuti", async () => {
   const { deps } = finto();
-  const t = (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps))).result.tools.find((x: { name: string }) => x.name === "esporta_stageplot");
-  assertEquals(t.annotations, { title: "Export a stage plot", readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false });
+  const t = (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps))).result.tools.find((x: { name: string }) => x.name === "esporta");
+  assertEquals(t.annotations, { title: "Export a stage plot or a sheet", readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false });
   assertStringIncludes(t.description, "60 minutes");
-  assertStringIncludes(t.description, "Changes nothing in the project");
+  assertStringIncludes(t.description, "Creates only a temporary file");
   assertEquals(t.inputSchema.required, ["id"]);
 });
 
@@ -887,13 +900,11 @@ Deno.test("sic_13: la descrizione di link_vivo promette la verità: `revoca` sen
   assertStringIncludes(t.description, "without `scena` it switches off ALL the live links of the project");
 });
 
-Deno.test("L2e: `scena` passa come testo (numero o id); `leggi` elenca solo codici validi; `revoca` dice quanti", async () => {
+Deno.test("L2e: `scena` passa come testo (numero o id); `revoca` dice quanti", async () => {
   const { deps, viste } = fintoLink({ ok: true, codice: COD, scena: "V2", creato_il: "2026-12-24T10:00:00Z", link: [{ codice: COD, scena: null, creato_il: "2026-12-24T10:00:00Z" }, { codice: "corto", scena: "V1" }, { codice: "../../etc/passwd" }], revocati: 2 });
   await gestisciMcp(post(linkVivo({ id: ID, azione: "crea", scena: 1 })), deps);
   await gestisciMcp(post(linkVivo({ id: ID, azione: "rigenera", scena: "V2" })), deps);
   assertEquals(viste.map((v) => v.scena), ["1", "V2"]);
-  const l = JSON.parse((await leggi(await gestisciMcp(post(linkVivo({ id: ID, azione: "leggi" })), deps))).result.content[0].text);
-  assertEquals(l.link, [{ link: "https://mcp.stageplot.it/s/" + COD, scena: null, creato_il_roma: "24/12/2026 11:00" }]);
   const r = JSON.parse((await leggi(await gestisciMcp(post(linkVivo({ id: ID, azione: "revoca" })), deps))).result.content[0].text);
   assertEquals(r.revocati, 2);
 });

@@ -1,3 +1,4 @@
+import { senzaAggiunti } from "./mcp-n12-compat.ts";
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import GOLD from "./fixtures/mcp-off-main.json" with { type: "json" };
 import { AVVISO_DATI, azzeraCacheSpazi, type Deps, type EsitoScheda, type FunzioneScheda, gestisciMcp, ISTRUZIONI, ISTRUZIONI_SPAZI } from "./mcp-server.ts";
@@ -80,10 +81,10 @@ const LETTURA_ORGANICO: EsitoScheda = {
 const SPENTI: EsitoScheda = { ok: false, errore: "spazi_spenti" };
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────── elenco e schema
-Deno.test("N8-2: 19 strumenti (18 + modifica_spazio); modifica_spazio ha lo schema PIATTO (nessuna unione), 6 operazioni, tutti i tetti; leggi_scheda ha `spazio`", async () => {
+Deno.test("N8-2: 18 strumenti (17 + modifica_spazio); modifica_spazio ha lo schema PIATTO (nessuna unione), 6 operazioni, tutti i tetti; leggi_scheda ha `spazio`", async () => {
   const { deps } = ambiente({ ok: true });
   const tools = (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), deps))).result.tools as { name: string; description: string; inputSchema: Record<string, unknown>; annotations: Record<string, unknown> }[];
-  assertEquals(tools.length, 19);
+  assertEquals(tools.length, 18);
   const m = tools.find((t) => t.name === "modifica_spazio")!;
   const s = JSON.stringify(m.inputSchema);
   assert(!/anyOf|oneOf|allOf/.test(s), "schema piatto: niente unioni (costerebbero 5-6 KB in più)");
@@ -376,11 +377,11 @@ Deno.test("token: le due porte degli spazi sono le RPC `mcp_utente_spazio_*` (le
 const tools = async (deps: Deps, cred = CHIAVE) => (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }, cred), deps))).result.tools as any[];
 
 
-Deno.test("interruttore SPENTO: tools/list ha 18 strumenti, leggi_scheda è IDENTICA a main (byte per byte), niente modifica_spazio né `spazio`; istruzioni identiche a main", async () => {
+Deno.test("interruttore SPENTO: tools/list ha 17 strumenti, leggi_scheda è IDENTICA a main (byte per byte), niente modifica_spazio né `spazio`; istruzioni identiche a main", async () => {
   for (const cred of [CHIAVE, TOKEN]) {
     const { deps } = ambiente({ ok: true }, false);
     const t = await tools(deps, cred);
-    assertEquals(t.map((x) => x.name).sort(), GOLD.nomi);
+    assertEquals(senzaAggiunti(t as { name: string }[]).map((x) => x.name).sort(), GOLD.nomi);
     assert(!t.some((x) => x.name === "modifica_spazio"));
     if (cred === CHIAVE) assertEquals(JSON.stringify(t.find((x) => x.name === "leggi_scheda")), JSON.stringify(GOLD.leggi_scheda));   // il golden è quello della chiave (col token la descrizione dice «your account»)
     assert(!JSON.stringify(t).includes("spazio"), "nessuna traccia degli spazi nell'elenco");
@@ -390,10 +391,10 @@ Deno.test("interruttore SPENTO: tools/list ha 18 strumenti, leggi_scheda è IDEN
   }
 });
 
-Deno.test("interruttore ACCESO: 19 strumenti, gli altri 18 identici a quelli dello stato spento, istruzioni con la frase sugli spazi (≤ 1.200)", async () => {
+Deno.test("interruttore ACCESO: 18 strumenti, gli altri 17 identici a quelli dello stato spento, istruzioni con la frase sugli spazi (≤ 1.200)", async () => {
   const on = await tools(ambiente({ ok: true }, true).deps);
   const off = await tools(ambiente({ ok: true }, false).deps);
-  assertEquals(on.length, 19);
+  assertEquals(on.length, 18);
   for (const o of off) {
     if (o.name === "leggi_scheda") continue;
     assertEquals(JSON.stringify(on.find((x) => x.name === o.name)), JSON.stringify(o), o.name);
@@ -429,11 +430,11 @@ Deno.test("sonda dell'interruttore: una volta ogni 30 secondi, mai per gli altri
   await usa(a.deps, "tipi_elemento", { cerca: "violino" });
   assertEquals(a.sonde.n, 2, "gli altri strumenti non leggono l'interruttore");
   const b = ambiente({ ok: true }, "errore");
-  assertEquals((await tools(b.deps)).length, 18);
-  assertEquals((await tools(b.deps)).length, 18);
+  assertEquals((await tools(b.deps)).length, 17);
+  assertEquals((await tools(b.deps)).length, 17);
   assertEquals(b.sonde.n, 2, "un errore non si mette in cache");
   const c = ambiente({ ok: true }, false);
-  assertEquals((await tools(c.deps)).length, 18);
+  assertEquals((await tools(c.deps)).length, 17);
   assertEquals(c.sonde.n, 1);
 });
 
