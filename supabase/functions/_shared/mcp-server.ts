@@ -248,6 +248,8 @@ const booleano = (v: unknown) => (typeof v === "boolean" ? v : undefined);
 const pulito = (v: unknown, max: number) => (typeof v === "string" ? pulisciTesto(v, max) : "");
 /** togli le chiavi senza valore */
 const compatta = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+/** B9: un oggetto senza campi non esce (`dati_utente: {}` su ogni pedana senza etichetta) */
+const nonVuoto = (o: Record<string, unknown>) => (Object.keys(o).length ? o : undefined);
 /** Q2: UN SOLO fuso nelle uscite rivolte all'utente: ora di Roma «GG/MM/AAAA HH:MM» (N12: la funzione sta in `roma.ts`; qui resta l'export per i test e per chi la importava da qui) */
 export { romaGMA };
 /** «AAAA-MM-GG» (la forma del database) → «GG/MM/AAAA» (la forma dell'utente); altro = niente */
@@ -476,7 +478,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       "orientation (nobody facing the backdrop), conductor, concentric string rows, expected counts, seats and music stands, microphones, stereo pair, DI boxes, wedges and in-ears, band front line, risers, labels. " +
       `Pass \`elementi\` (with \`palco\`, as in crea_progetto) to try a layout before creating it, or \`id\` for a project ${dellAccount} (from elenco_progetti, with \`scena\` = scene number counted from 0). ` +
       "Result keys: `voto` (grade: \"ok\", \"da_rivedere\" = to be reviewed, \"problemi\" = problems), `errori` (errors), `avvisi` (warnings), `note` (notes); each entry has `id` (rule code), `elementi` (ids of the elements involved, \"i1\" = first element), " +
-      "`cosa` (what is wrong), `misura` (what was measured), `atteso` (what was expected), `rimedio` (the fix, in cm with the new position) and `proposta` (the same fix as data: id, x, y, rot); `conti` = counts. " +
+      "`cosa` (what is wrong), `misura` (what was measured), `atteso` (what was expected), `rimedio` (the fix, in cm with the new position) and `proposta` (the same fix as data: id, x, y, rot); `conti` = counts. On a project (`id`), `dati_utente.etichette` maps the ids named above to the user's labels. Notes of the same rule and wording (e.g. C15) come as ONE entry with all the `elementi`. " +
       "Fixes are local: apply them and call the check again (a move can create a problem next door). " +
       "On an existing project the geometric rules are warnings, not errors. " + NON_CONTROLLATO + COORDINATE + " Read-only.",
     inputSchema: z.object({
@@ -510,7 +512,15 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     if (!sc) return errore(`Scene not found: the project has ${r.scene.length} scenes (numbered from 0).`);
     let esito: Controllo;
     try { esito = (deps.controlla ?? controlla)({ ...ingressoDaLettura(sc), atteso: conti }); } catch (e) { return erroreControllo(deps, e); }
-    return testo({ id: r.id, link: linkProgetto(r.id), scena: usata, scene_totali: r.scene.length, ...esito });
+    // B6: le etichette dei soli elementi citati dal controllo (testo dell'utente: dentro `dati_utente`, pulito e tagliato); su `elementi` passati dal modello non servono
+    const citati = new Set([...esito.errori, ...esito.avvisi, ...esito.note].flatMap((t) => t.elementi));
+    const etichette: Record<string, string> = {};
+    for (const e of (Array.isArray(sc.elementi) ? sc.elementi : []).slice(0, LIMITI.elementi)) {
+      if (typeof e?.id !== "string" || !ID_ELEMENTO.test(e.id) || !citati.has(e.id)) continue;
+      const t = pulito(e.etichetta, 60);
+      if (t) etichette[e.id] = t;
+    }
+    return testo({ id: r.id, link: linkProgetto(r.id), scena: usata, scene_totali: r.scene.length, ...esito, ...(Object.keys(etichette).length ? { dati_utente: { etichette } } : {}) });
   });
 
   server.registerTool("componi_formazione", {
@@ -670,7 +680,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
           x: cm(e?.x), y: cm(e?.y), rot: grado(e?.rot), w: cm(e?.w), d: cm(e?.d),
           sedia: booleano(e?.sedia), leggio: booleano(e?.leggio), ampli: booleano(e?.ampli),
           doppia: e?.doppia === true ? true : undefined, persone: personeDi(tipoNoto ? tipo : "", e?.doppia) > 1 ? 2 : undefined,
-          dati_utente: compatta({ etichetta: pulito(e?.etichetta, LIMITI.etichetta) || undefined, id_originale: idAltro || undefined, tipo_originale: tipo && !tipoNoto ? pulito(tipo, 60) : undefined }),
+          dati_utente: nonVuoto(compatta({ etichetta: pulito(e?.etichetta, LIMITI.etichetta) || undefined, id_originale: idAltro || undefined, tipo_originale: tipo && !tipoNoto ? pulito(tipo, 60) : undefined })),
         });
       });
       const h = intestazione(sc, si);
@@ -1035,8 +1045,8 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     outputSchema: SCHEMI_USCITA.prossimi_eventi,
     description: `Use this when the user asks about their upcoming or today's events by day ("on Sunday", "tonight", "this week") ${dellAccount}: who plays an instrument, call times, meals, setlist, logistics. ` +
       "ONE call: `giorni` = days including today (default 7), `sezione` = one sheet section (organico = line-up, convocazioni = call times, pasti = meals, scaletta, logistica, info, mixerini, note, post_concerto), " +
-      "`cerca` = words (any of them) to keep matching rows. With `sezione`, `versione` goes to aggiorna_sezione. Europe/Rome; \"today\" lasts until 06:00. `date_discordi` = sources disagree: ask the user, never pick. " +
-      "Not for past events (cerca_schede) or changes. Read-only. " + AVVISO_DATI,
+      "`cerca` = words to keep matching rows. With `sezione`, `versione` goes to aggiorna_sezione. `data` = DD/MM/YYYY. Europe/Rome; \"today\" lasts until 06:00. `date_discordi` = sources disagree: ask, never pick. " +
+      "Not for past events (cerca_schede) or changes. " + AVVISO_DATI,
     inputSchema: z.object({
       giorni: z.number().int().min(1).max(31).optional().describe("how many days, including today: 1 = today only; an event whose `tra_giorni` = N needs giorni ≥ N+1 (default 7)"),
       sezione: z.string().max(40).optional().describe("one section of the event sheet, by key or Italian name (default: none, only the list of events)"),
@@ -1071,13 +1081,14 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     if (r?.errore === "non_disponibile") return errore("The event list is not available right now: try again later.");
     if (r?.ok !== true || !Array.isArray(r.eventi)) return erroreRpc(r, segnali, "The event list is not available.", accesso);
     const dataValida = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? dataChiesta(v) ?? undefined : undefined);   // anche una data che non esiste (30 febbraio) cade
+    const uscitaIt = (v: string | undefined) => (v ? dataIt(v) : undefined);   // B8: ai campi rivolti all'utente la data esce come negli altri strumenti (GG/MM/AAAA)
     const oraValida = (v: unknown) => (typeof v === "string" && /^[0-2]\d:[0-5]\d$/.test(v) ? v : undefined);
     const chiave = (r.eventi.find((x) => x?.sezione && typeof x.sezione === "object")?.sezione as Record<string, unknown> | undefined)?.sezione;
     const sezioneChiesta = typeof chiave === "string" && /^[a-z_]{2,20}$/.test(chiave) ? chiave : null;
     let usati = 0;
     const eventi = r.eventi.slice(0, 10).filter((x) => typeof x?.id === "string" && UUID.test(x.id as string)).map((x) => {
       const d = dataValida(x.data);
-      const dd = x.date_discordi && typeof x.date_discordi === "object" ? compatta({ documento: dataValida((x.date_discordi as Record<string, unknown>).documento), scheda: dataValida((x.date_discordi as Record<string, unknown>).scheda) }) : undefined;
+      const dd = x.date_discordi && typeof x.date_discordi === "object" ? compatta({ documento: uscitaIt(dataValida((x.date_discordi as Record<string, unknown>).documento)), scheda: uscitaIt(dataValida((x.date_discordi as Record<string, unknown>).scheda)) }) : undefined;
       const od = x.ore_discordi && typeof x.ore_discordi === "object" ? compatta({ documento: oraValida((x.ore_discordi as Record<string, unknown>).documento), scheda: oraValida((x.ore_discordi as Record<string, unknown>).scheda) }) : undefined;
       let sez: Record<string, unknown> | undefined;
       let voce: Record<string, unknown> = {};
@@ -1103,7 +1114,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       }
       return compatta({
         id: x.id, link: linkProgetto(x.id as string),
-        data: d, giorno: d ? giornoSettimana(d) : undefined, tra_giorni: d ? traGiorni(oggi, d) : undefined,
+        data: uscitaIt(d), giorno: d ? giornoSettimana(d) : undefined, tra_giorni: d ? traGiorni(oggi, d) : undefined,
         date_discordi: dd && Object.keys(dd).length ? dd : undefined,
         // la fonte si dice solo quando è una sola (le due che coincidono sono il caso normale: il campo non c'è)
         ora: oraValida(x.ora), fonte_data: d && (x.fonte_data === "documento" || x.fonte_data === "scheda") ? x.fonte_data : undefined,
@@ -1113,13 +1124,17 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       });
     });
     const sd = r.senza_data ?? {};
-    const recenti = (Array.isArray(sd.recenti) ? sd.recenti : []).slice(0, 5).filter((x) => typeof x?.id === "string" && UUID.test(x.id as string)).map((x) => compatta({
+    const senzaTotale = numero(sd.totale) ?? 0;
+    // B5: l'elenco dei progetti recenti senza data serve solo quando non ci sono eventi (altrimenti basta il numero)
+    const recenti = eventi.length === 0 ? (Array.isArray(sd.recenti) ? sd.recenti : []).slice(0, 5).filter((x) => typeof x?.id === "string" && UUID.test(x.id as string)).map((x) => compatta({
       id: x.id, dati_utente: { titolo: pulito(x.titolo, LIMITI.titolo) }, aggiornato_il_roma: romaGMA(x.aggiornato_il),
-    }));
+    })) : undefined;
     return testo(compatta({
       avviso: AVVISO_DATI, ora_roma: oraRoma(adesso), oggi, fino_al: al,
       sezione: sezione ? (sezioneChiesta ?? undefined) : undefined,
-      eventi, altri: numero(r.altri) ?? 0, senza_data: { totale: numero(sd.totale) ?? 0, recenti },
+      eventi, altri: numero(r.altri) ?? 0,
+      senza_data_totale: recenti ? undefined : senzaTotale,
+      senza_data: recenti ? { totale: senzaTotale, recenti } : undefined,
     }));
   });
   /** risposta comune di esporta_stageplot ed esporta_scheda: il Worker ha disegnato, qui si ricontrolla tutto (link, anteprima, tetti) */

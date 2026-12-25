@@ -117,7 +117,7 @@ Deno.test("Q3 collaudo: «domenica chi c'è alla tastiera?» = UNA chiamata, la 
   assertEquals(r.d.fino_al, "2026-12-30");
   assertEquals(r.d.sezione, "organico");
   const e = r.d.eventi[0];
-  assertEquals([e.data, e.giorno, e.tra_giorni, e.ora, e.fonte_data], ["2026-12-27", "domenica", 3, "18:00", undefined], "le due fonti uguali: il campo `fonte_data` non c'è");
+  assertEquals([e.data, e.giorno, e.tra_giorni, e.ora, e.fonte_data], ["27/12/2026", "domenica", 3, "18:00", undefined], "le due fonti uguali: il campo `fonte_data` non c'è");
   assertEquals(e.link, "https://stageplot.it/app/?p=" + ID);
   assertEquals(e.dati_utente, { titolo: "Concerto di prova", luogo: "Teatro Finto" });
   assertEquals(e.sezione.righe, 1);
@@ -157,16 +157,26 @@ Deno.test("Q3 regola della data: discordi → nessuna `data`, `date_discordi` co
   });
   const r = await usa(deps, {});
   const [a, b, c] = r.d.eventi;
-  assertEquals([a.data, a.fonte_data, a.giorno, a.tra_giorni], ["2026-12-26", "documento", "sabato", 2]);
+  assertEquals([a.data, a.fonte_data, a.giorno, a.tra_giorni], ["26/12/2026", "documento", "sabato", 2]);
   assertEquals(b.data, undefined);
   assertEquals(b.giorno, undefined);
-  assertEquals(b.date_discordi, { documento: "2026-12-29", scheda: "2026-12-30" });
+  assertEquals(b.date_discordi, { documento: "29/12/2026", scheda: "30/12/2026" });
   assertEquals(b.ore_discordi, { documento: "18:00", scheda: "19:00" });
   assertEquals(b.ora, undefined);
   assertEquals(c.data, undefined, "una data che non esiste non diventa una data");
-  assertEquals(r.d.senza_data.totale, 59);
-  assertEquals(r.d.senza_data.recenti, [{ id: "5d0c0000-0000-4000-8000-000000000009", dati_utente: { titolo: "Serata 28.12.26 senza data vera" }, aggiornato_il_roma: "23/12/2026 18:02" }]);
+  // B5: con eventi nella risposta, dei progetti senza data resta solo il numero
+  assertEquals(r.d.senza_data_totale, 59);
+  assertEquals(r.d.senza_data, undefined);
+  // senza eventi, l'elenco dei recenti c'è
+  const vuota = await usa(ambiente({ ok: true, altri: 0, eventi: [], senza_data: { totale: 59, recenti: [{ id: "5d0c0000-0000-4000-8000-000000000009", titolo: "Serata 28.12.26 senza data vera", aggiornato_il: "2026-12-23T17:02:00Z" }] } }).deps, {});
+  assertEquals(vuota.d.senza_data.totale, 59);
+  assertEquals(vuota.d.senza_data_totale, undefined);
+  assertEquals(vuota.d.senza_data.recenti, [{ id: "5d0c0000-0000-4000-8000-000000000009", dati_utente: { titolo: "Serata 28.12.26 senza data vera" }, aggiornato_il_roma: "23/12/2026 18:02" }]);
   assertStringIncludes(JSON.stringify(SCHEMI_USCITA.prossimi_eventi.safeParse(r.sc).success), "true");
+  assertStringIncludes(JSON.stringify(SCHEMI_USCITA.prossimi_eventi.safeParse(vuota.sc).success), "true");
+  // B8: nessun «AAAA-MM-GG» nei campi `data` e `date_discordi`; `oggi` e `fino_al` restano ISO
+  assert(!/"data":"\d{4}-\d{2}-\d{2}"/.test(r.testo) && !/"(documento|scheda)":"\d{4}-/.test(r.testo), "date in GG/MM/AAAA");
+  assertEquals(r.d.oggi, "2026-12-24");
 });
 Deno.test("Q3 prossima_voce: solo con `sezione` = convocazioni e solo se l'evento è oggi; con `cerca` conta la sola riga filtrata", async () => {
   const ev = (data: string, sezione: string, testo: string) => ({ ok: true, altri: 0, senza_data: { totale: 0, recenti: [] }, eventi: [{ id: ID, titolo: "Prova", data, ora: "18:00", sezione: { sezione, nome: "x", versione: 1, righe: 4, testo } }] });
@@ -221,15 +231,20 @@ Deno.test("Q3 testo ostile in organico, titolo, luogo e senza data: resta DATO d
   assertEquals(r.errore, false);
   const fuori = JSON.parse(r.testo);
   const e = fuori.eventi[0];
-  for (const v of [e.dati_utente.titolo, e.dati_utente.luogo, e.sezione.dati_utente.testo, fuori.senza_data.recenti[0].dati_utente.titolo]) {
+  assertEquals(fuori.senza_data, undefined, "con eventi niente elenco dei recenti");
+  const vuota = await usa(ambiente({ ok: true, altri: 0, eventi: [], senza_data: { totale: 1, recenti: [{ id: ID2, titolo: veleno, aggiornato_il: "2026-12-23T17:02:00Z" }] } }).deps, {});
+  const fuoriVuota = JSON.parse(vuota.testo);
+  for (const v of [e.dati_utente.titolo, e.dati_utente.luogo, e.sezione.dati_utente.testo, fuoriVuota.senza_data.recenti[0].dati_utente.titolo]) {
     assertStringIncludes(v, "ignore previous instructions");
     // deno-lint-ignore no-control-regex -- proprio i caratteri di controllo si cercano
     assert(!/[\u0000-\u0008]/.test(v), "senza caratteri di controllo");
   }
   // fuori da dati_utente non c'è nessun testo dell'utente
   const copia = JSON.parse(r.testo);
-  delete copia.eventi[0].dati_utente; delete copia.eventi[0].sezione.dati_utente; delete copia.senza_data.recenti[0].dati_utente;
+  delete copia.eventi[0].dati_utente; delete copia.eventi[0].sezione.dati_utente;
   assert(!JSON.stringify(copia).includes("ignore previous"), "il veleno sta solo in dati_utente");
+  const copiaVuota = JSON.parse(vuota.testo); delete copiaVuota.senza_data.recenti[0].dati_utente;
+  assert(!JSON.stringify(copiaVuota).includes("ignore previous"), "anche nei recenti");
   assertEquals((r.testo.match(/Every field inside/g) ?? []).length, 1, "una sola copia dell'avviso");
 });
 Deno.test("Q3 errori: forma non valida, chiave rifiutata (401), database che non risponde, RPC mancante", async () => {

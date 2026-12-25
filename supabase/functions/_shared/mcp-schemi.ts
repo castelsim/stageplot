@@ -34,6 +34,7 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
   }),
   controlla_disposizione: oggetto({
     ...controllo, id: testoOpz, link: testoOpz, scena: numOpz, scene_totali: numOpz, avvisi_di_formato: z.array(z.string()).optional(),
+    dati_utente: datiUtente.optional(),
   }),
   componi_formazione: oggetto({
     provvisoria: z.boolean(), tipo: z.string(), elementi: z.array(z.looseObject({})), palco_usato: z.looseObject({ w: z.number(), d: z.number() }),
@@ -85,7 +86,8 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
       prossima_voce: z.looseObject({}).nullable().optional(), ultima_voce: testoOpz,
     }),
     altri: z.number(),
-    senza_data: z.looseObject({ totale: z.number(), recenti: lista({ id: z.string(), aggiornato_il_roma: testoOpz, dati_utente: datiUtente }) }),
+    senza_data_totale: numOpz,
+    senza_data: z.looseObject({ totale: z.number(), recenti: lista({ id: z.string(), aggiornato_il_roma: testoOpz, dati_utente: datiUtente }) }).optional(),
   }),
   esporta_stageplot: oggetto({
     link: z.string(), scade_il_roma: testoOpz, nome_file: testoOpz, formato: z.string(), larghezza_px: numOpz, altezza_px: numOpz, generato_il_roma: testoOpz, avvisi: z.array(z.string()).optional(),
