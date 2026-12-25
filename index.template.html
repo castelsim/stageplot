@@ -48193,15 +48193,62 @@ function cartHForHeader(header, titleW){
    R resta il palco col suo margine: non si sacrifica mai. __printSoloPalco: il conto senza chi sta fuori.
    → {A, F, R, dentro, esclusi}: chi sta fuori ed entra nel riquadro, e chi ne resta fuori. */
 var __printSoloPalco=false;
+/* Il palco non entra sul foglio solo per il margine fisso sopra e sotto? Allora il margine diventa quello che le scritte chiedono
+   davvero (printNeeds), ma solo se nella striscia tolta non è dipinto niente: nomi, testi, avvertenza, sedie, punto cavi. Altrimenti resta il riquadro di sempre. */
+function riquadroSuMisura(F0, A, k, foglio){
+  if(F0.h<=foglio.h+1e-6 || F0.w>foglio.w+1e-6) return F0;
+  var nd=printNeeds({F:F0, R:{x:A.x, y:A.y, w:A.w, h:A.h}}, k);
+  var T={x:F0.x, y:A.y-nd.t-0.1, w:F0.w, h:A.h+nd.t+nd.b+0.2};   /* 1 mm per parte: zoneLblY arrotonda al decimo */
+  if(T.h>foglio.h+1e-6 || fuoriNelRiquadro(T, k, null).dentro.length || esceRicordato(T, k)) return F0;
+  return T;
+}
+/* La misura costa (un'orchestra: decine di ms) e l'anteprima la richiede più volte a ogni modifica: si ricorda finché il progetto non cambia. */
+var _esceStato="", _esceNoti={};
+function esceRicordato(T, k){
+  var s=JSON.stringify(state); if(s!==_esceStato){ _esceStato=s; _esceNoti={}; }
+  var q=[T.x,T.y,T.w,T.h,k].join();
+  if(!(q in _esceNoti)) _esceNoti[q]=qualcosaEsceDa(T, k);
+  return _esceNoti[q];
+}
+/* La scena disegnata sul riquadro T, come nel file, e misurata segno per segno: un elenco a mano di ciò che sta fuori dal palco ne dimentica sempre uno
+   (rilettura della #515: nomi, avvertenza, «Stage rack», sedie). Senza un disegno vero (planimetria, errore) non si stringe. */
+function qualcosaEsceDa(T, k){
+  if(venueInStampa()) return true;   /* la planimetria continua oltre il palco: non si sa cosa si toglie */
+  var zn=window.__zonaNascoste, cab=state.cab||{}, esce=false, h=null;
+  try{
+    h=document.createElement("div"); h.style.cssText="position:fixed;left:0;top:0;width:2000px;height:2000px;opacity:0;pointer-events:none;z-index:-1";
+    var sh=h.attachShadow({mode:"open"}); document.body.appendChild(h);
+    (cab.on ? [null, "cavi"] : [null]).forEach(function(focus){
+      if(esce) return;
+      sh.innerHTML=stageSceneSvg(T, {focus:focus, textK:k}).replace(/^<svg /, '<svg width="'+T.w+'" height="'+T.h+'" ');
+      var z=window.__zonaNascoste||{}; if(z.f || z.p){ esce=true; return; }
+      var svgT=sh.querySelector("svg"), M=svgT.getScreenCTM().inverse();
+      svgT.querySelectorAll("text,path,rect,circle,ellipse,line,polygon,polyline,use,image").forEach(function(e){
+        if(esce || e.closest("defs,clipPath,mask,pattern,symbol")) return;
+        var r=e.getBoundingClientRect(); if(!r.width && !r.height) return;
+        var x0=r.left*M.a+M.e, x1=r.right*M.a+M.e, y0=r.top*M.d+M.f, y1=r.bottom*M.d+M.f;
+        if(x0>=T.x-1 && y0>=T.y-1 && x1<=T.x+T.w+1 && y1<=T.y+T.h+1) return;
+        var cs=getComputedStyle(e);   /* le aree di clic trasparenti non sono inchiostro */
+        if(cs.display==="none" || +cs.opacity===0 || e.tagName!=="text" && (cs.fill==="none" || cs.fillOpacity==="0") && cs.stroke==="none") return;
+        esce=true;
+      });
+    });
+  }catch(_e){ esce=true; }
+  finally{ window.__zonaNascoste=zn; if(h && h.remove) h.remove(); }
+  return esce;
+}
 function printScene(k, opz){
   var A=printArea(), DM=printDM(k), DMy=DM+zonaGapCm(), ue=zonaUrtoExtra(k), DMt=DMy+ue.f, DMb=DMy+ue.p;   /* sopra FONDO PALCO e sotto PUBBLICO la distanza scelta si aggiunge (e quanto serve a non coprire un nome); ai lati no */
   if(!A.custom){
     var F0={x:A.x-DM, y:A.y-DMt, w:A.w+2*DM, h:A.h+DMt+DMb};
-    if(__printSoloPalco) return {A:A, F:F0, R:F0, dentro:[], esclusi:[]};
+    var largo=F0, suMisura;
+    if(opz && opz.foglio) F0=riquadroSuMisura(F0, A, k, opz.foglio);
+    suMisura=F0!==largo;
+    if(__printSoloPalco) return {A:A, F:F0, R:F0, dentro:[], esclusi:[], suMisura:suMisura};
     opz=opz||{};
     var lim=opz.lim, entra = opz.tutti ? null : lim ? function(G){ return G.w<=lim.w+1e-6 && G.h<=lim.h+1e-6; } : entraSenzaScala(F0);
     var Q=fuoriNelRiquadro(F0, k, entra);
-    return {A:A, F:Q.F, R:F0, dentro:Q.dentro, esclusi:Q.esclusi};
+    return {A:A, F:Q.F, R:F0, dentro:Q.dentro, esclusi:Q.esclusi, suMisura:suMisura};
   }
   var W=state.stage.w||0, D=state.stage.d||0, e=1, x0=A.x, y0=A.y, x1=A.x+A.w, y1=A.y+A.h;
   var traX=x0<W && x1>0, traY=y0<D && y1>0;   /* l'area incrocia il palco in orizzontale / in verticale */
@@ -48235,13 +48282,13 @@ function scaleFits(N, paperKey, orient, cartH, soloPalco){
   /* «adatta al foglio» vuole tutto il riquadro, scritte del palco comprese; chi sta fuori dal palco tutto, o nessuno */
   var L=pdfLayout(paperKey, orient, cartH), F, sp=__printSoloPalco;
   if(soloPalco) __printSoloPalco=true;
-  try{ F=printScene(pdfTextK(N), {tutti:true}).F; } finally{ __printSoloPalco=sp; }
+  try{ F=printScene(pdfTextK(N), {tutti:true, foglio:{w:L.drawW*N/10, h:L.drawH*N/10}}).F; } finally{ __printSoloPalco=sp; }
   return F.w*10/N<=L.drawW+1e-6 && F.h*10/N<=L.drawH+1e-6;
 }
 /* Geometria del disegno sul foglio a scala 1:N (mm). Se il contenuto sfora l'area utile, NON lo rimpicciolisce:
    tiene la scala esatta (10/N mm per cm) e RITAGLIA la parte centrale che ci sta (cropVb). */
 function pdfStageBox(N, paperKey, orient, cartH){
-  var L=pdfLayout(paperKey, orient, cartH), S=printScene(pdfTextK(N), {lim:{w:L.drawW*N/10, h:L.drawH*N/10}}), A=S.A, F=S.F, R=S.R;
+  var L=pdfLayout(paperKey, orient, cartH), S=printScene(pdfTextK(N), {lim:{w:L.drawW*N/10, h:L.drawH*N/10}, foglio:{w:L.drawW*N/10, h:L.drawH*N/10}}), A=S.A, F=S.F, R=S.R;
   var mmPerCm=10/N;
   var fullMmW=F.w*mmPerCm, fullMmH=F.h*mmPerCm;
   var visMmW=Math.min(fullMmW, L.drawW), visMmH=Math.min(fullMmH, L.drawH);
@@ -48277,7 +48324,7 @@ function pdfStageBox(N, paperKey, orient, cartH){
       var m={x0:ix+(r.x0-vb.x)*mmPerCm, y0:iy+(r.y0-vb.y)*mmPerCm, x1:ix+(r.x1-vb.x)*mmPerCm, y1:iy+(r.y1-vb.y)*mmPerCm};
       zone.forEach(function(z){ if(m.x0<z.x1 && z.x0<m.x1 && m.y0<z.y1 && z.y0<m.y1) quoteLibere=false; }); });
   }
-  return {L:L, A:A, ix:ix, iy:iy, mmW:visMmW, mmH:visMmH, vb:vb, cropped:cropped, tutto:tutto, conFuori:S.dentro.length>0, quoteLibere:quoteLibere, rMm:rMm, mmPerCm:mmPerCm};
+  return {L:L, A:A, ix:ix, iy:iy, mmW:visMmW, mmH:visMmH, vb:vb, cropped:cropped, tutto:tutto, conFuori:S.dentro.length>0, suMisura:S.suMisura, quoteLibere:quoteLibere, rMm:rMm, mmPerCm:mmPerCm};
 }
 /* cartH: altezza REALE del cartiglio (cresce se il riferimento va a capo). Passarla è indispensabile:
    col default 22 "Automatica" sceglieva una scala che nel PDF non entrava più, e il disegno veniva
@@ -48526,7 +48573,7 @@ function pdfBestOrient(paperKey, scaleSel, header){
     var box=pdfStageBox(N, paperKey, o, ch);
     /* quando NESSUNO dei due versi ce la fa, vince chi lascia vedere più palco */
     var visto=box.mmW*box.mmH;
-    cand.push({o:o, N:N, cropped:!!box.cropped, tutto:box.tutto!==false, visto:visto});
+    cand.push({o:o, N:N, cropped:!!box.cropped, tutto:box.tutto!==false, stretto:!!box.suMisura, visto:visto});
   });
   /* «tiene anche chi sta fuori» vale solo se costa al massimo UNO scatto rispetto al verso migliore per il solo palco
      (revisione 14/10: un elemento a 10 m per lato mandava il foglio in verticale a 1:200 invece che a 1:50 orizzontale) */
@@ -48537,6 +48584,7 @@ function pdfBestOrient(paperKey, scaleSel, header){
     if(c.cropped!==best.cropped){ if(!c.cropped) best=c; return; }   /* chi entra intero batte chi ritaglia */
     if(c.tutto!==best.tutto){ if(c.tutto) best=c; return; }           /* … e chi tiene sul foglio anche gli elementi fuori dal palco (14/10) */
     if(c.N!==best.N){ if(c.N<best.N) best=c; return; }               /* scala più grande = N minore */
+    if(c.stretto!==best.stretto){ if(!c.stretto) best=c; return; }     /* a pari scala non si gira il foglio per il margine stretto (25/12) */
     if(best.cropped && c.visto>best.visto+0.5) best=c;               /* pari e tutti e due ritagliati: più palco visibile */
   });
   return best ? best.o : "landscape";
