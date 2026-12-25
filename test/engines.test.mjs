@@ -22681,7 +22681,7 @@ t("la finestra Esporta rilegge il nome del progetto quando si apre", () => {
      campo «Nome del progetto» dell'export restava vuoto e la riga sotto prometteva «stage-plot.pdf».
      Due verità nella stessa schermata. La sincronia si fa all'APERTURA, così vale per ogni strada
      che imposta un titolo — modello, cloud, copia, import — senza che ognuna debba ricordarsene. */
-  const core = appjs.slice(appjs.indexOf("function _pdfExportModalCore"), appjs.indexOf("function _pdfExportModalCore") + 3000);   /* 22/10: il commento delle due scelte allunga l'inizio */
+  const core = appjs.slice(appjs.indexOf("function _pdfExportModalCore"), appjs.indexOf("function _pdfExportModalCore") + 3200);   /* 22/10: il commento delle due scelte allunga l'inizio; 25/12: anche luogo e data */
   ok(/setEventInputs\(\)/.test(core), "l'apertura dell'export chiama setEventInputs()");
   ok(core.indexOf("setEventInputs()") < core.indexOf("pdfRenderPills"), "prima di disegnare il resto della finestra");
   /* e setEventInputs deve davvero riempire pdfTitolo e la riga del nome file */
@@ -27668,7 +27668,7 @@ t("da telefono si possono scrivere data, ora e aggancio", () => {
   ok(/syncSnapSelects\(\);/.test(appjs.slice(iRs, iRs + 900)),
      "e si riallinea ogni volta che il pannello palco si apre");
   /* E all'apertura mostrano quello che c'e' gia' salvato. */
-  ok(/\["evDate","evDateM"\]\.forEach/.test(appjs), "all'apertura mostrano il valore salvato");
+  ok(/\["evDate","evDateM","pdfData"\]\.forEach/.test(appjs), "all'apertura mostrano il valore salvato");
   /* Il campo dell'aggancio si vede solo col dito: col mouse c'e' gia' nell'header. */
   ok(/id="mSnap"/.test(html.slice(html.indexOf('<div id="mActions">'))), "e col mouse non si duplica: sta nel menu del telefono");
 });
@@ -56412,6 +56412,37 @@ t("Tavola L2 · nel tema scuro i colori dell'interfaccia passano dai token", () 
     }
   }
   eq(fuori, [], "colore scritto a mano nel tema scuro: usare un token (--surface, --border, --dk-*…)");
+});
+
+/* ===== LUOGO E DATA NELL'ESPORTA (R5, 25/12/2026): in «Nome e versione», due campi facoltativi solo se vuoti all'apertura; scrivono negli stessi dati del menu ===== */
+function _appEsporta() {
+  const el = () => { const h = {}; return { value: "", hidden: false, style: {}, addEventListener: (t, f) => { (h[t] = h[t] || []).push(f); }, fire: (t) => (h[t] || []).forEach((f) => f.call(el2)) }; };
+  let el2; const mk = () => { const e = el(); const f = e.fire; e.fire = (t) => { el2 = e; f(t); }; return e; };
+  const ids = { pdfEvento: mk(), pdfLuogoCol: mk(), pdfDataCol: mk(), pdfLuogo: mk(), pdfData: mk(), evDate: mk(), evLuogo: mk() };
+  return { B: loadApp(undefined, undefined, ids), ids };
+}
+t("Esporta, luogo e data: compaiono solo se vuoti all'apertura", () => {
+  const { B, ids } = _appEsporta();
+  B.state.luogo = ""; B.state.evDate = ""; B.esportaEventoApri();
+  eq([ids.pdfEvento.hidden, ids.pdfLuogoCol.hidden, ids.pdfDataCol.hidden], [false, false, false], "vuoti: tutti e due");
+  B.state.luogo = "Teatro di prova"; B.state.evDate = ""; B.esportaEventoApri();
+  eq([ids.pdfEvento.hidden, ids.pdfLuogoCol.hidden, ids.pdfDataCol.hidden], [false, true, false], "luogo pieno: resta la data");
+  B.state.evDate = "2026-12-24"; B.esportaEventoApri();
+  ok(ids.pdfEvento.hidden, "tutti e due pieni: la riga non compare");
+});
+t("Esporta, luogo e data: ciò che si scrive va negli stessi dati del menu e nel cartiglio; vuoto = come oggi; un solo passo di Annulla", () => {
+  const { B, ids } = _appEsporta();
+  B.state.luogo = ""; B.state.evDate = ""; B.resetHistory(); B.esportaEventoApri();
+  const prima = B.docToJSON();
+  ids.pdfLuogo.value = ""; ids.pdfData.value = "";
+  eq(B.docToJSON(), prima, "aprire e non scrivere non cambia il documento");
+  for (const v of ["T", "Te", "Teatro di prova"]) { ids.pdfLuogo.value = v; ids.pdfLuogo.fire("input"); }
+  ids.pdfData.value = "2026-12-24"; ids.pdfData.fire("change");
+  eq([B.state.luogo, B.state.evDate], ["Teatro di prova", "2026-12-24"], "nei dati del progetto");
+  eq([ids.evLuogo.value, ids.evDate.value], ["Teatro di prova", "2026-12-24"], "nel menu");
+  ok(B.pdfCartSub().join(" ").includes("Teatro di prova") && B.pdfCartSub().join(" ").includes("24/12/2026"), "nel cartiglio: " + B.pdfCartSub().join(" · "));
+  B.recordHistory(); B.undo();
+  eq([B.state.luogo, B.state.evDate], ["", ""], "un Annulla toglie quello che si è scritto");
 });
 
 /* TAVOLA L3a (25/12/2026): anche nel tema chiaro i neutri di fondo e testo passano dai token, così la veste li cambia in un posto.

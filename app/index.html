@@ -4923,6 +4923,9 @@ body.dark .cfm-ico.neutro{background:var(--dk-ico-neutra);color:var(--accent-nig
 .px-grow{flex:1 1 0}
 .px-vers{flex:0 0 76px}
 .px-vers input{width:100% !important}
+.px-riga[hidden],.px-col[hidden]{display:none}
+.px-data{flex:0 0 152px}
+.pdf-export .pdf-exp-side input[type=date]{width:100%;min-height:36px;box-sizing:border-box;border:1px solid var(--border);border-radius:var(--rad-ctl-8);padding:4px 8px;font-size:14px;background:var(--surface);color:var(--text)}
 .px-dove{display:inline-block;margin-left:4px;font-size:11px;font-weight:600;line-height:1.5;color:var(--accent-strong);background:var(--accent-tint);border-radius:var(--r-pill);padding:0 7px;vertical-align:1px;white-space:nowrap}
 .px-sez .pdf-optrow{margin-top:0}
 .px-sez select{width:100%;min-height:36px;font-size:13px}
@@ -5312,7 +5315,7 @@ body.dark #primoPasso{box-shadow:0 6px 20px var(--dk-ombra)}
   .pdf-export.m1 .px-sez .chips button{min-height:44px}
   .pdf-export.m1 .btn,.pdf-export.m1 .rub-btn,.pdf-export.m1 .pdf-navbtn{min-height:44px}
   .pdf-export.m1 .pdf-navbtn{width:44px;height:44px}
-  .pdf-export.m1 select,.pdf-export.m1 input[type=text],.pdf-export.m1 input[type=number]{min-height:44px !important;box-sizing:border-box}
+  .pdf-export.m1 select,.pdf-export.m1 input[type=text],.pdf-export.m1 input[type=number],.pdf-export.m1 input[type=date]{min-height:44px !important;box-sizing:border-box}
   .pdf-export.m1 .pdf-sc{min-height:56px}
   .pdf-export.m1 .pdf-sc small{display:block}
   .pdf-export.m1 .pdf-sc-riep{display:block}
@@ -8421,6 +8424,17 @@ body.stage-edit #dragHint,body.props-expanded #dragHint{display:none}
               <!-- VERSIONE (12/11/2026): numero del documento, nel piè di ogni pagina e nel nome del file. Vuota = come prima; se il titolo finisce con «vN» si legge da lì. -->
               <label for="pdfVersione" data-t="esporta.versione">Versione <span class="px-dove" data-t="esporta.nelPie">nel piè</span></label>
               <input type="text" id="pdfVersione" inputmode="numeric" maxlength="3" placeholder="es. 1" data-t-placeholder="esporta.esempioVersione" autocomplete="off">
+            </div>
+          </div>
+          <!-- LUOGO E DATA (25/12/2026): facoltativi, solo se vuoti all'apertura (esportaEventoApri). Stessi state.luogo / state.evDate del menu: nessun dato nuovo, nessun avviso. -->
+          <div class="px-riga" id="pdfEvento" hidden>
+            <div class="px-col px-grow" id="pdfLuogoCol">
+              <label for="pdfLuogo" data-t="barra.luogo">Luogo</label>
+              <input type="text" id="pdfLuogo" placeholder="Es. Teatro Comunale, Vicenza" data-t-placeholder="barra.esempioLuogo" maxlength="80">
+            </div>
+            <div class="px-col px-data" id="pdfDataCol">
+              <label for="pdfData" data-t="barra.data">Data</label>
+              <input type="date" id="pdfData">
             </div>
           </div>
           <div class="hdr-saved" id="pdfVersioneHint"></div>
