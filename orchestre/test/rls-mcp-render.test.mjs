@@ -76,19 +76,19 @@ run("0113: B non disegna il progetto di A, né con la chiave né con il token, a
   assert.equal(await sql(`select count(*) from public.mcp_render_uso where user_id = '${b.uid}';`), 0, "chi non trova il progetto non consuma disegni");
 });
 
-run("0113: 20 disegni all'ora, 100 al giorno per account (chiave e token sommati): il 21° e il 101° sono troppe_richieste", async () => {
+run("0113: 20 disegni all'ora, 100 al giorno per account (chiave e token sommati): il 21° e il 101° sono limite_disegni", async () => {
   const a = await account("rnd-lim", s); await abilita(a.uid); const k = await chiave(a), tok = await tokenViva(a.uid);
   const id = await progetto(a.uid);
   await psql(`insert into public.mcp_render_uso (user_id, quando) select '${a.uid}', now() - (g || ' minutes')::interval from generate_series(1, 19) g;`);
   const venti = await render(k, id);
   assert.equal(venti.d.ok, true, "il 20° passa: " + JSON.stringify(venti.d));
-  assert.equal((await renderToken(tok, id)).d.errore, "troppe_richieste", "il 21° (con l'altra via) no");
+  assert.equal((await renderToken(tok, id)).d.errore, "limite_disegni", "il 21° (con l'altra via) no");
   assert.equal(await sql(`select count(*) from public.mcp_render_uso where user_id = '${a.uid}';`), 20, "il rifiutato non si conta");
   // giornaliero: 99 nelle ore precedenti + 0 nell'ultima ora → il 100° passa, il 101° no
   await psql(`delete from public.mcp_render_uso where user_id = '${a.uid}'; delete from public.mcp_uso_utente where user_id = '${a.uid}'; delete from public.mcp_uso where chiave_id in (select id from public.mcp_chiavi where user_id = '${a.uid}');`);
   await psql(`insert into public.mcp_render_uso (user_id, quando) select '${a.uid}', now() - ((100 + g * 10) || ' minutes')::interval from generate_series(1, 99) g;`);
   assert.equal((await render(k, id)).d.ok, true, "il 100°");
-  assert.equal((await renderToken(tok, id)).d.errore, "troppe_richieste", "il 101°");
+  assert.equal((await renderToken(tok, id)).d.errore, "limite_disegni", "il 101°");
 });
 
 run("0113: il peso del disegno è 10 al minuto (6 disegni e il minuto è pieno) e solo i disegni riusciti lo pagano", async () => {
