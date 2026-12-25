@@ -409,7 +409,12 @@ run("ricerca: per parole (tutte nella stessa sezione), solo i propri progetti no
   assert.equal((await A.key("cerca", { p_parole: "pubblico_vero" })).d.risultati.length, 1);
   assert.equal((await A.key("cerca", { p_parole: "pubblico_xxxx" })).d.risultati.length, 0, "il _ non è un jolly");
   assert.equal((await A.key("cerca", { p_parole: "applaudito pubblico" })).d.risultati.length, 1, "più parole = tutte");
-  assert.equal((await A.key("cerca", { p_parole: "applaudito Falze" })).d.risultati.length, 0, "ma nella stessa sezione");
+  // C4 (difetto 8): se nessuna sezione ha tutte le parole il ripiego «almeno una» c'è, ma è DICHIARATO `parziale` (prima: 0 risultati e nessun aiuto)
+  const parz = (await A.key("cerca", { p_parole: "applaudito Falze" })).d;
+  assert.equal(parz.parziale, true, "tutte le parole nella stessa sezione: qui non c'è, il ripiego è dichiarato");
+  assert.ok(parz.risultati.length > 0 && parz.risultati.every((x) => x.id !== undefined));
+  assert.equal((await A.key("cerca", { p_parole: "applaudito pubblico" })).d.parziale, undefined, "con tutte le parole nella stessa sezione niente `parziale`");
+  assert.equal((await A.key("cerca", { p_parole: "uno due tre quattro cinque sei sette" })).d.errore, "forma_non_valida", "oltre 6 parole: errore, non zero risultati");
   assert.equal((await A.key("cerca", { p_parole: "a" })).d.errore, "forma_non_valida");
   assert.equal((await A.key("cerca", { p_parole: "x".repeat(101) })).d.errore, "forma_non_valida");
   assert.ok(!JSON.stringify((await A.key("cerca", { p_parole: "Falze" })).d).includes("di B"), "mai i progetti di un altro account");
