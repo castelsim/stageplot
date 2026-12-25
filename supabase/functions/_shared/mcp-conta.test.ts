@@ -126,6 +126,12 @@ Deno.test("conta_evento: pedane uguali ma di altezza diversa restano separate; c
   assertEquals((await chiama({ id: ID, cosa: "organico" })).s.logistica_chi_porta, undefined);
 });
 
+Deno.test("conta_evento: gli strumenti senza esecutore (tam-tam, tom, gran cassa) non sono percussionisti, come nell'app", () => {
+  const items = ["timpani", "tamtam", "tomR", "grancassa", "vibrafono"].map((type, i) => ({ id: "i" + i, type, x: 100 + i * 150, y: 300 }));
+  const p = contaPalco(items.map((e) => ({ tipo: e.type })), { palco: { w: 900, d: 600 }, items, modo: "esistente" }, null);
+  assertEquals(p.sezioni.get("percussioni")?.persone, 1, "il solo timpanista");
+});
+
 Deno.test("conta: ruoli e filtri", () => {
   const casi: [string, string][] = [["Violino I", "violino_1"], ["Violini primi", "violino_1"], ["Violin 2", "violino_2"], ["Secondo violino", "violino_2"], ["Violino", "violino"], ["Viola", "viola"], ["Cello", "violoncello"],
     ["Contrabbasso", "contrabbasso"], ["Basso elettrico", "basso"], ["Trombone basso", "trombone"], ["Sax baritono", "sax"], ["Corno", "corno"], ["Corno inglese", "oboe"], ["Flicorno", "tromba"], ["Tromba", "tromba"],

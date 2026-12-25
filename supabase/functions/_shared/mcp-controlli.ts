@@ -97,7 +97,7 @@ const S = <K extends keyof typeof SOGLIE>(k: K): (typeof SOGLIE)[K]["v"] => SOGL
 // ── tabelle generate dall'app ────────────────────────────────────────────────────────────────────────────────────────
 type Vec = [number, number];
 type Tab = {
-  cat: string; nome?: string; nome_en?: string; w?: number; d?: number; z?: number; mus?: 1; kit?: 1; persona?: 1; dav?: Vec; prof?: 1; sch?: (Vec | null)[];
+  cat: string; nome?: string; nome_en?: string; w?: number; d?: number; z?: number; mus?: 1; muto?: 1; kit?: 1; persona?: 1; dav?: Vec; prof?: 1; sch?: (Vec | null)[];
   /** conti e ingombri come l'app (Q5a): vedi `scripts/mcp-controlli.mjs` */
   post?: { s: Vec; dbl: Vec; sep: number; min: number }; art?: 1; piedi?: { s: Vec; dbl: Vec | null; sep: number | null };
   dt?: { dbl: Vec; sep: number; min: number }; sgab?: number; voce?: 1; gtr?: 1; tast?: 1; lx?: 1; legp?: 1; bench?: 1; benchOpt?: 1; tfig?: 1; salto?: 1;

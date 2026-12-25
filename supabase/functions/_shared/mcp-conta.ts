@@ -148,7 +148,8 @@ export function contaPalco(elementi: Elemento[], ingresso: InputControllo, scelt
     const k = fc({ ...ingresso, items: indici.map((i) => ingresso.items![i]), omessi: 0 }).conti;
     const quanti = (ok: (t: string) => boolean) => loro.filter((e) => ok(String(e.tipo))).length;
     sezioni.set(s, {
-      persone: k.persone ?? 0, direttore: k.direttore ?? 0,
+      // le persone come il livello «Musicisti» dell'app: uno strumento senza esecutore (`muto`: tam-tam, tom, gran cassa…) non è un percussionista
+      persone: (k.persone ?? 0) - quanti((t) => TABELLE[t]?.muto === 1), direttore: k.direttore ?? 0,
       voci: {
         leggii: (k.leggii ?? 0) + (k.leggio_direttore ?? 0), leggii_direttore: k.leggio_direttore ?? 0, sedie: k.sedie ?? 0, sgabelli: k.sgabelli ?? 0,
         pedane: k.pedane ?? 0, gradini: quanti((t) => PEDANE.has(t)) - (k.pedane ?? 0), microfoni_disegnati: k.microfoni ?? 0,

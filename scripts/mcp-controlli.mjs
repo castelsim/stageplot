@@ -5,6 +5,7 @@
      cat  categoria · w, d  misure di serie (cm) · z  ordine di sovrapposizione (< 1,5 = a terra) · mus  1 = musicista (layer «Musicisti» dell'app)
      dav  [dx, dy] = dove guarda a rot 0 (y cresce verso il pubblico): ORIENTA_FRONTE (direttore, podio, coppia stereo, giraffa, asta gigante),
           monFronte (spie), altrimenti `orientBase` dell'app (0 = verso il pubblico, 180 = verso il fondale)
+     muto 1 = sta nel layer «Musicisti» ma non ha un esecutore proprio: non è una persona (`musicistiFamiglie`)
      prof 1 = pianoforte a coda, di profilo al pubblico è una posa normale (OR_PROFILO)
      kit  1 = pezzo di un kit di batteria o percussioni (piatti, tom, cassa, sgabello del batterista…): non conta per le sovrapposizioni e non è una persona (C02, C20)
      persona 1 = una persona (voce, strumentista, percussionista), non un pezzo di kit né un accessorio: solo a lei serve un nome (C20)
@@ -41,6 +42,8 @@ export function generaTabelleControlli(codiceApp) {
     if (t.z != null) e.z = t.z;
     const mus = k !== "direttore" && k !== "podio" && (c.musLayerItem(k) || (c.VOCE[k] && !["relatore", "moderatore", "attore"].includes(k)));
     if (mus) e.mus = 1;
+    /* strumento senza esecutore proprio (gran cassa, tam-tam, pezzi del kit…): per il contatore «Musicisti» dell'app non è una persona. Le illustrazioni `mus*` sono persone */
+    if (mus && !k.startsWith("mus") && c.musicistiFamiglie([{ type: k }]).tot === 0) e.muto = 1;
     if (KIT.includes(k)) e.kit = 1;
     if (mus && !KIT.includes(k) && !ACCESSORI.includes(k) && (t.cat !== "Batteria e percussioni" || ["batteristaR", "percussionistaR", "percussioni"].includes(k)) && !k.startsWith("mus")) e.persona = 1;
     const base = (extra) => { try { return c.orientBase({ type: k, ...extra }); } catch { return null; } };
