@@ -2,7 +2,7 @@
 
 > stageplot.it è una web app gratuita, in italiano, per creare online lo stage plot in scala e la scheda tecnica di concerti, spettacoli ed eventi dal vivo. Dal disegno l'app genera da sola input list, monitor, carichi elettrici, channel list (esportabile in CSV) e il rider tecnico in PDF multipagina, tutto gratis; la consulenza è un servizio a parte in cui un sound engineer revisiona il progetto, e il rider tecnico completo di una band si può anche far preparare da noi (59 €). Funziona nel browser, è local-first (i dati restano sul dispositivo) e non richiede registrazione. Creata da Simone Castellan, sound engineer per spettacoli dal vivo.
 
-Ultimo aggiornamento di questo file: 24/12/2026.
+Ultimo aggiornamento di questo file: 25/12/2026.
 
 ## Cos'è uno stage plot
 Uno stage plot (o stage plan) è lo schema in scala del palco che mostra la disposizione di musicisti, strumenti, amplificatori, monitor, microfoni e prese di corrente. Serve a service audio, fonici, teatri e festival per preparare un evento dal vivo. Spesso è accompagnato da una channel list (o input list), che elenca i canali audio in ingresso al mixer, e da un rider tecnico.
@@ -102,6 +102,9 @@ Musicisti, band, orchestre, cori, direttori di palco, fonici, service audio, tea
 - Qual è la differenza fra stage plot, scheda tecnica e rider tecnico? Lo stage plot è la pianta del palco in scala; la scheda tecnica (che i service chiamano rider tecnico) è il documento che lo accompagna, con channel list, monitor, alimentazione e richieste. stageplot.it li produce entrambi dallo stesso disegno.
 - Come si fa uno stage plot online gratis? Si apre https://stageplot.it/app/, si parte da un palco vuoto, si trascinano strumenti e musicisti sulle pedane in scala e si esporta il PDF: channel list, monitor e carichi elettrici sono già compilati.
 - Serve un account? No. Il progetto resta nel browser; l'account Google serve solo per ritrovarlo su un altro computer o condividerlo con un link.
+- Si può usare stageplot.it da Claude, ChatGPT o Codex? Sì: c'è un connettore (indirizzo https://mcp.stageplot.it/, accesso con l'account stageplot.it) con cui l'assistente può cercare i tipi di elemento, controllare una disposizione con le regole di mestiere, creare un progetto nuovo nel tuo account e leggere i tuoi progetti e le schede evento; il disegno di un progetto già creato si cambia solo nell'editor e la scrittura sulle schede è spenta finché non la attivi tu. Guida: https://stageplot.it/guida/connettore/ (in inglese https://stageplot.it/en/guide/connector/).
+- Dove sono salvati i miei dati? Nel browser, sul tuo dispositivo (local-first); il salvataggio nel cloud è facoltativo e richiede l'accesso con Google. Dettagli: https://stageplot.it/privacy/.
+- Come si disegna lo stage plot di un coro o di un'orchestra? Esistono guide dedicate: https://stageplot.it/guida/disposizione-coro/ e https://stageplot.it/stage-plot/orchestra/.
 
 ## Contatti
 Simone Castellan — castellansimone@gmail.com — https://simonecastellan.com

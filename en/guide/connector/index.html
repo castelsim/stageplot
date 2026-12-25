@@ -10,6 +10,7 @@
   <link rel="canonical" href="https://stageplot.it/en/guide/connector/">
   <link rel="alternate" hreflang="it" href="https://stageplot.it/guida/connettore/">
   <link rel="alternate" hreflang="en" href="https://stageplot.it/en/guide/connector/">
+  <link rel="alternate" hreflang="x-default" href="https://stageplot.it/guida/connettore/">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <meta name="robots" content="index,follow">
   <meta property="og:type" content="article">
@@ -51,6 +52,121 @@
     footer{ margin-top:46px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:14px; display:flex; gap:18px; flex-wrap:wrap; }
     footer a{ color:var(--muted); }
   </style>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://stageplot.it/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Guide",
+          "item": "https://stageplot.it/guida/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "AI assistant connector",
+          "item": "https://stageplot.it/en/guide/connector/"
+        }
+      ]
+    },
+    {
+      "@type": "Article",
+      "headline": "Connect stageplot.it to Claude, ChatGPT or Codex",
+      "inLanguage": "en",
+      "datePublished": "2026-12-24",
+      "dateModified": "2026-12-25",
+      "image": "https://stageplot.it/preview.png",
+      "mainEntityOfPage": "https://stageplot.it/en/guide/connector/",
+      "about": {
+        "@type": "SoftwareApplication",
+        "@id": "https://stageplot.it/#app"
+      },
+      "author": {
+        "@type": "Person",
+        "@id": "https://simonecastellan.com/#person",
+        "name": "Simone Castellan",
+        "jobTitle": "Sound engineer",
+        "url": "https://simonecastellan.com"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "@id": "https://stageplot.it/#org",
+        "url": "https://stageplot.it/",
+        "name": "stageplot.it",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://stageplot.it/logo-512.png",
+          "width": 512,
+          "height": 512
+        }
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "I can't see the connector",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "it depends on your plan and region in the assistant; check its settings or use manual setup with the address above."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Sign-in fails or has expired",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "disconnect and reconnect, signing in with the same account you use to save projects."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "My projects are not found",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "the assistant only sees projects saved online in your account; projects stored only in the browser are not visible."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Writing is not enabled",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "the assistant tried to rewrite a sheet section but you have not allowed it; see \"What assistants are allowed to do\"."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "The section changed",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "somebody edited the section after the assistant read it; nothing was written and the assistant can re-read it and try again."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Too many requests\" or a daily limit",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "try again in a few minutes, or tomorrow for daily limits. The editor always works."
+          }
+        }
+      ]
+    }
+  ]
+}
+  </script>
 </head>
 <body>
   <div class="wrap">
@@ -61,7 +177,7 @@
     </header>
 
     <h1>Connect stageplot.it to Claude, ChatGPT or Codex</h1>
-    <p class="updated">Last updated: 24 December 2026</p>
+    <p class="updated">Last updated: 25 December 2026</p>
 
     <p>The stageplot.it connector lets an AI assistant work on your stage plots: look up element types, check a layout against professional rules, create a project in your account, read your projects, export a PNG or PDF, and read or update the event sheet (times, line-up, logistics, meals, setlist). You then open the result in the editor, check it, adjust it and export the PDF as usual.</p>
 

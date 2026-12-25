@@ -104,7 +104,7 @@ test("pagine sane: lingua, canonical, hreflang reciproco, CSP senza script, view
   for (const [h, url] of [[it, "https://stageplot.it/guida/connettore/"], [en, "https://stageplot.it/en/guide/connector/"]]) {
     assert.ok(h.includes('<link rel="canonical" href="' + url + '">'));
     assert.ok(h.includes('hreflang="it" href="https://stageplot.it/guida/connettore/"') && h.includes('hreflang="en" href="https://stageplot.it/en/guide/connector/"'));
-    assert.match(h, /script-src 'none'/); assert.doesNotMatch(h, /<script/i);
+    assert.match(h, /script-src 'none'/); assert.doesNotMatch(h, /<script(?![^>]*type="application\/ld\+json")/i, "solo blocchi JSON-LD (dati, non eseguibili)");
     assert.match(h, /<meta name="viewport"/); assert.match(h, /mailto:info@stageplot\.it/);
     assert.match(h, /https:\/\/mcp\.stageplot\.it\//);
   }
@@ -125,4 +125,24 @@ test("privacy: la sezione agenti dichiara ogni dato restituito dal server e non 
     assert.ok(priv.includes(parola), "privacy § 10 non cita: " + parola);
   assert.ok(priv.includes("data di ultimo aggiornamento, data e ora dell'evento (le ricaviamo dallo stage plot e dalla scheda evento), se il progetto ha la scheda, stato «bloccato»"), "privacy § 10: manca la frase approvata su data e ora dell'evento e su «se il progetto ha la scheda»");
   assert.match(leggi("privacy/index.html"), /<tr><td>Cloudflare<\/td>/);
+});
+
+test("dati strutturati (25/12/2026): Article + BreadcrumbList + FAQPage validi, FAQ = «Problemi comuni» visibili, hreflang x-default e sitemap con alternate", () => {
+  const sm = leggi("sitemap.xml");
+  for (const [p, rel] of [[IT, "guida/connettore/"], [EN, "en/guide/connector/"]]) {
+    const h = leggi(p);
+    const blocchi = [...h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+    assert.equal(blocchi.length, 1, p);
+    const g = blocchi[0]["@graph"];
+    const tipo = (t) => g.find((n) => n["@type"] === t);
+    assert.equal(tipo("Article").mainEntityOfPage, "https://stageplot.it/" + rel);
+    assert.equal(tipo("BreadcrumbList").itemListElement.length, 3);
+    const faq = tipo("FAQPage").mainEntity;
+    assert.equal(faq.length, 6, p + ": 6 problemi comuni");
+    const visibile = testoVisibile(h).replace(/\s+/g, " ");
+    for (const q of faq) assert.ok(visibile.includes(q.acceptedAnswer.text.slice(0, 40)), p + ": risposta non visibile in pagina: " + q.name);
+    assert.match(h, /hreflang="x-default" href="https:\/\/stageplot\.it\/guida\/connettore\/"/);
+    const blocco = sm.slice(sm.indexOf("<loc>https://stageplot.it/" + rel + "</loc>"));
+    assert.match(blocco.slice(0, blocco.indexOf("</url>")), /hreflang="it"[\s\S]*hreflang="en"[\s\S]*hreflang="x-default"/);
+  }
 });
