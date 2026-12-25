@@ -49,3 +49,17 @@ test("404.html carica indirizzi.js e rimanda PRIMA di disegnare la pagina", () =
   assert.match(h, /location\.replace\(d\+location\.hash\)/);
   assert.match(h, /<meta name="robots" content="noindex">/);
 });
+
+test("anteprima nelle chat: og:title, og:description, og:image (assoluta, 1200x630) e twitter:card sulle pagine canoniche", () => {
+  const png = readFileSync(join(root, "biglietteria/anteprima.png"));
+  assert.equal(png.subarray(1, 4).toString(), "PNG");
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630], "misura da anteprima (1200x630)");
+  assert.ok(png.length < 300 * 1024, "le chat scartano le immagini troppo pesanti");
+  for (const f of ["biglietteria/index.html", "biglietteria/mie/index.html"]) {
+    const h = readFileSync(join(root, f), "utf8");
+    for (const m of [/property="og:title" content="[^"]+"/, /property="og:description" content="[^"]+"/, /property="og:type"/,
+      /property="og:image" content="https:\/\/stageplot\.it\/biglietteria\/anteprima\.png"/, /property="og:image:width" content="1200"/,
+      /property="og:image:height" content="630"/, /name="twitter:card" content="summary_large_image"/]) assert.match(h, m, f + " " + m);
+    assert.match(h, /name="robots" content="noindex,nofollow"/, f + ": resta fuori da Google");
+  }
+});
