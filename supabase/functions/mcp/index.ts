@@ -15,7 +15,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2.108.2";
 import { type EsitoElenco, type EsitoEventi, type EsitoLeggi, type EsitoLinkVivo, type EsitoRender, type EsitoRpc, type EsitoScheda, gestisciMcp } from "../_shared/mcp-server.ts";
 import { argomentiElenco, type ChiaveJwk, type ClienteRpc, creaProgettoUtente, elencoUtente, fornitoreJwks, leggiClientAmmessi, leggiUtente, linkVivoUtente,
-  schedaAggiornaUtente, schedaCercaUtente, spazioLeggiUtente, spazioModificaUtente, schedaCronologiaUtente, schedaLeggiUtente, schedaNotaUtente, schedaRipristinaUtente, prossimiEventiUtente, sessioneViva, utenteAbilitato, verificaTokenUtente } from "../_shared/mcp-oauth.ts";
+  schedaAggiornaUtente, schedaCercaUtente, palcoCronologiaUtente, spazioLeggiUtente, spazioModificaUtente, schedaCronologiaUtente, schedaLeggiUtente, schedaNotaUtente, schedaRipristinaUtente, prossimiEventiUtente, sessioneViva, utenteAbilitato, verificaTokenUtente } from "../_shared/mcp-oauth.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -57,6 +57,8 @@ Deno.serve((req) =>
         const f = { leggi: schedaLeggiUtente, aggiorna: schedaAggiornaUtente, nota: schedaNotaUtente, cronologia: schedaCronologiaUtente, ripristina: schedaRipristinaUtente, cerca: schedaCercaUtente, spazio_leggi: spazioLeggiUtente, spazio_modifica: spazioModificaUtente }[fn];
         return await f(c, a) as EsitoScheda;
       },
+      // E1 (0127): cronologia del palco, come l'utente (mai la service role)
+      palco: async (token, _fn, a) => await palcoCronologiaUtente(comeUtente(token), a) as EsitoScheda,
       // Q3 (0121): prossimi eventi, come l'utente (mai la service role); la finestra di date la calcola il server
       eventi: async (token, a) => await prossimiEventiUtente(comeUtente(token), a) as EsitoEventi,
     },
@@ -86,6 +88,12 @@ Deno.serve((req) =>
     scheda: async (chiave, fn, a) => {
       // N8-2 (0125): gli spazi dedicati hanno le loro porte `mcp_spazio_*`; la scheda `mcp_scheda_*`
       const { data, error } = await db.rpc(fn === "spazio_leggi" || fn === "spazio_modifica" ? "mcp_" + fn : "mcp_scheda_" + fn, { p_chiave: chiave, ...a });
+      if (error) throw new Error("rpc");
+      return data as EsitoScheda;
+    },
+    // E1 (0127): cronologia del palco con la chiave `spk_…` (`mcp_palco_*`)
+    palco: async (chiave, fn, a) => {
+      const { data, error } = await db.rpc("mcp_palco_" + fn, { p_chiave: chiave, ...a });
       if (error) throw new Error("rpc");
       return data as EsitoScheda;
     },

@@ -252,6 +252,10 @@ export async function spazioLeggiUtente(cliente: ClienteRpc, a: Record<string, u
 export async function spazioModificaUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
   return esitoRpc(await cliente.rpc("mcp_utente_spazio_modifica", a));
 }
+/** E1 (0127): la cronologia del palco con il token. Stesse regole della chiave; l'account è quello del token. */
+export async function palcoCronologiaUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
+  return esitoRpc(await cliente.rpc("mcp_utente_palco_cronologia", a));
+}
 /** Q3 (0121): prossimi eventi con il token. Stesse regole della chiave; l'account è quello del token; le date della finestra le dà il server TS (il database non legge l'orologio). */
 export async function prossimiEventiUtente(cliente: ClienteRpc, a: Record<string, unknown>): Promise<EsitoGenerico> {
   return esitoRpc(await cliente.rpc("mcp_utente_prossimi_eventi", a));

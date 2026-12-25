@@ -202,7 +202,7 @@
        elegante»); scelta la B fra tre proposte provate nell'intestazione vera. Una scheda per
        variante: toccare un'altra la apre, toccare quella attiva apre Rinomina/Duplica/Elimina, doppio
        clic rinomina, «+» ne crea una copia. Le schede le scrive `variantTabsHtml`. -->
-  <span class="hdr-variants" id="variantBar" role="tablist" aria-label="⟦barra.versioniDelProgetto⟧" hidden></span>
+  <span class="hdr-variants" id="variantBar" role="group" aria-label="⟦barra.versioniDelProgetto⟧" hidden></span>
   <div class="hdrmenu var-menu" id="variantMenu" role="menu" aria-label="⟦alt.menuAria⟧" hidden>
     <div id="altMenuList" class="alt-menu-list" role="group"></div>
     <hr>
@@ -2970,7 +2970,7 @@
              chiude senza fare niente, e va distinto a colpo d'occhio. (Simone, 02/09) -->
         <button class="btn danger" id="pdfCancel">⟦esporta.annulla⟧</button>
         <!-- Immagine semplice del palco (09/12/2026): stessa esportazione di «Altri file → Immagine PNG» (exportPng), ma in vista accanto al PDF. Secondario: il primario resta uno solo. -->
-        <button class="btn" id="pdfPngBtn" type="button" title="⟦esporta.immagineDelPalcoPer⟧">⟦esporta.scaricaImmaginePng⟧</button>
+        <button class="btn" id="pdfPngBtn" type="button" title="⟦esporta.immagineDelPalcoPer⟧"><span class="tx-lungo">⟦esporta.scaricaImmaginePng⟧</span><span class="tx-corto">⟦esporta.immaginePngCorto⟧</span></button>
         <button class="btn primary" id="pdfGo">⟦esporta.scaricaPdf⟧</button>
       </div>
     </div>
@@ -18517,9 +18517,11 @@ function stageDimsMarkup(){
     /* profondità (+ altezza) sul lato verticale libero (sinistra preferita, poi destra) */
     var leftOpen=open(r,"left"), rightOpen=open(r,"right");
     if(leftOpen||rightOpen){ var lft=leftOpen, dx=lft?r.x-o1:r.x+r.w+o1;
-      s += '<text class="dim-edge" x="'+dx+'" y="'+cy+'" text-anchor="middle" transform="rotate(-90 '+dx+' '+cy+')">'+fmtM(r.d)+'</text>';
+      /* N11_usa_3 (A1): con la vista girata (telefono/iPad in verticale) la scena è già dentro rotate(-90): il -90 della quota sommato dava 180° (scritta capovolta). Sullo schermo si controruota di +90; esport (PDF/PNG) restano a -90 */
+      var qrot=_sceneRuota ? 90 : -90;
+      s += '<text class="dim-edge" x="'+dx+'" y="'+cy+'" text-anchor="middle" transform="rotate('+qrot+' '+dx+' '+cy+')">'+fmtM(r.d)+'</text>';
       if(r.h){ var hx=lft?r.x-o2:r.x+r.w+o2;
-        s += '<text class="dim-h" x="'+hx+'" y="'+cy+'" text-anchor="middle" transform="rotate(-90 '+hx+' '+cy+')">h '+r.h+' cm</text>'; }
+        s += '<text class="dim-h" x="'+hx+'" y="'+cy+'" text-anchor="middle" transform="rotate('+qrot+' '+hx+' '+cy+')">h '+r.h+' cm</text>'; }
     } else if(r.h && (topOpen||botOpen)){ var hu=topOpen;   /* nessun lato verticale libero: altezza sul lato orizzontale */
       s += '<text class="dim-h" x="'+cx+'" y="'+(hu?r.y-o2:r.y+r.d+o2+6)+'" text-anchor="middle">h '+r.h+' cm</text>';
     }

@@ -143,7 +143,7 @@ run("ogni funzione dell'app, chiamata con un token OAuth, risponde 403 (dal canc
   const chiaveId = (await rpc(env, A.a.tok, "mcp_chiavi_mie", {})).d.chiavi[0].id;
   const rpcApp = [
     ["scheda_apri", { p_id: id }], ["scheda_leggi", { p_id: id }], ["scheda_aggiorna", { p_id: id, p_sezione: "note", p_testo: "x", p_versione: 1 }], ["scheda_nota", { p_id: id, p_testo: "x" }],
-    ["scheda_cronologia", { p_id: id }], ["scheda_ripristina", { p_id: id, p_revisione: 1 }], ["scheda_cerca", { p_parole: "prova" }],
+    ["scheda_cronologia", { p_id: id }], ["palco_cronologia", { p_id: id }], ["scheda_ripristina", { p_id: id, p_revisione: 1 }], ["scheda_cerca", { p_parole: "prova" }],
     ["mcp_permessi_imposta", { p_client: "client-app403", p_scrittura: true }], ["mcp_permessi_mie", {}], ["mcp_chiave_permessi_imposta", { p_id: chiaveId, p_scrittura: true }], ["mcp_chiave_crea", { p_nome: "x" }],
   ];
   const argsSql = (a) => Object.entries(a).map(([k, v]) => `${k} => ${typeof v === "object" ? `$j$${JSON.stringify(v)}$j$::jsonb` : typeof v === "number" || typeof v === "boolean" ? v : `'${v}'`}`).join(", ");

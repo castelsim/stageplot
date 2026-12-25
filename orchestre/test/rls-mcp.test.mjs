@@ -201,9 +201,9 @@ run("0101/0102/0104: le funzioni hanno search_path fisso e sono security definer
   const SPAZIO = ["leggi", "modifica"];   // spazi dedicati (scaletta e organico), stesse due vie
   assert.deepEqual(r.map((x) => x.f), ["mcp_chiave_apri", "mcp_chiave_crea", "mcp_chiave_permessi_imposta", "mcp_chiave_revoca", "mcp_chiavi_mie", "mcp_crea_per", "mcp_crea_progetto", "mcp_dati_render", "mcp_dati_render_per", "mcp_elenco", "mcp_elenco_per", "mcp_elenco_voce", "mcp_imposta_segreto", "mcp_leggi", "mcp_leggi_per", "mcp_link_vivo", "mcp_link_vivo_codice", "mcp_link_vivo_conta", "mcp_link_vivo_dati", "mcp_link_vivo_per", "mcp_link_vivo_pulisci", "mcp_link_vivo_risolvi", "mcp_link_vivo_scena", "mcp_link_vivo_stato", "mcp_render_conta", "mcp_render_conta_per", "mcp_render_conta_vivo",
     "mcp_utente_abilitato", "mcp_utente_apri", "mcp_utente_crea", "mcp_utente_dati_render", "mcp_utente_elenco", "mcp_utente_leggi", "mcp_utente_link_vivo", "mcp_utente_render_conta", "mcp_vivo_segreto_ok",
-    "mcp_permesso", "mcp_permessi_imposta", "mcp_permessi_mie", "mcp_peso_chiave", "mcp_peso_utente", "mcp_prossimi_eventi", "mcp_uid_app", "mcp_utente_prossimi_eventi",
+    "mcp_permesso", "mcp_permessi_imposta", "mcp_permessi_mie", "mcp_peso_chiave", "mcp_peso_utente", "mcp_prossimi_eventi", "mcp_uid_app", "mcp_utente_prossimi_eventi", "mcp_palco_cronologia", "mcp_utente_palco_cronologia",
     ...SCHEDA.map((n) => "mcp_scheda_" + n), ...SCHEDA.map((n) => "mcp_utente_scheda_" + n), ...SPAZIO.map((n) => "mcp_spazio_" + n), ...SPAZIO.map((n) => "mcp_utente_spazio_" + n)].sort());
-  const agente = ["mcp_crea_progetto", "mcp_elenco", "mcp_prossimi_eventi", "mcp_leggi", "mcp_dati_render", "mcp_render_conta", "mcp_link_vivo", "mcp_link_vivo_stato", "mcp_link_vivo_dati", "mcp_link_vivo_conta", ...SCHEDA.map((n) => "mcp_scheda_" + n), ...SPAZIO.map((n) => "mcp_spazio_" + n)];   // 0113: + mcp_dati_render (disegno); 0114: + mcp_render_conta (quote); 0115: + mcp_link_vivo (chiave) e le tre del Worker (anon + segreto); 0121: + mcp_prossimi_eventi (chiave); la via del token `mcp_utente_prossimi_eventi` sta con le altre `utente`; i corpi `pe_*` non iniziano per `mcp_` e restano solo a service_role
+  const agente = ["mcp_crea_progetto", "mcp_elenco", "mcp_prossimi_eventi", "mcp_palco_cronologia", "mcp_leggi", "mcp_dati_render", "mcp_render_conta", "mcp_link_vivo", "mcp_link_vivo_stato", "mcp_link_vivo_dati", "mcp_link_vivo_conta", ...SCHEDA.map((n) => "mcp_scheda_" + n), ...SPAZIO.map((n) => "mcp_spazio_" + n)];   // 0113: + mcp_dati_render (disegno); 0114: + mcp_render_conta (quote); 0115: + mcp_link_vivo (chiave) e le tre del Worker (anon + segreto); 0121: + mcp_prossimi_eventi (chiave); la via del token `mcp_utente_prossimi_eventi` sta con le altre `utente`; i corpi `pe_*` non iniziano per `mcp_` e restano solo a service_role
   const soloAnon = ["mcp_link_vivo_stato", "mcp_link_vivo_dati", "mcp_link_vivo_conta"];   // 0115: il Worker le chiama con la chiave anon; mai authenticated
   // nessuno li esegue: i punti d'ingresso e i corpi che ricevono l'account già verificato (un `p_uid` dall'API sarebbe una porta aperta)
   const interne = ["mcp_chiave_apri", "mcp_utente_apri", "mcp_crea_per", "mcp_elenco_per", "mcp_elenco_voce", "mcp_leggi_per", "mcp_dati_render_per", "mcp_render_conta_per", "mcp_imposta_segreto", "mcp_link_vivo_codice", "mcp_link_vivo_per", "mcp_link_vivo_pulisci", "mcp_link_vivo_risolvi", "mcp_link_vivo_scena", "mcp_render_conta_vivo", "mcp_vivo_segreto_ok", "mcp_permesso", "mcp_uid_app", "mcp_peso_chiave", "mcp_peso_utente"];   // 0113, 0114, 0115
@@ -312,7 +312,7 @@ run("0102: leggi: campi del progetto e degli elementi; mai share_token, contatti
   for (const veleno of ["SEGRET", "TOKEN", "share_token", "pdfHeader", "planimetria", "contatt", "thumbnail", "MINIATURA", "TITOLO-STATO"]) {
     assert.ok(!tutto.toLowerCase().includes(veleno.toLowerCase()), "non deve uscire: " + veleno);
   }
-  assert.deepEqual(Object.keys(r.d).sort(), ["aggiornato_il", "attiva", "bloccato", "id", "ok", "scene", "titolo"]);
+  assert.deepEqual(Object.keys(r.d).sort(), ["aggiornato_il", "attiva", "bloccato", "id", "ok", "scene", "titolo", "versione_palco"]);
   assert.equal(r.d.id, pid); assert.equal(r.d.titolo, "Progetto da leggere"); assert.equal(r.d.bloccato, false);
   assert.equal(r.d.scene.length, 1);
   const sc = r.d.scene[0];
@@ -345,7 +345,8 @@ run("0102: leggi: documento vecchio (stato nudo), campi di tipo sbagliato e test
   const strano = await progettoDi(a.uid, "Strano", { _doc: 1, variants: [{ id: 7, name: 5, state: { stage: "x", items: [1, "a", null, { id: {}, type: 5, label: 7, x: "1", y: [2], rot: null, w: true, sedia: "si" }] } }, "x", 5] });
   const rs = await leggi(ka.chiave, strano);
   assert.equal(rs.d.ok, true, JSON.stringify(rs.d));
-  assert.deepEqual(rs.d.scene, [{ id: "7", elementi_totali: 1, elementi: [{}] }], "i campi di tipo sbagliato spariscono, nessun errore");
+  assert.match(rs.d.scene[0].versione_scena, /^[0-9a-f]{12}$/, "E1: la versione della scena c'è anche sui documenti strani");
+  assert.deepEqual(rs.d.scene.map(({ versione_scena, ...resto }) => resto), [{ id: "7", stato: "bozza", esportata: false, elementi_totali: 1, elementi: [{}] }], "i campi di tipo sbagliato spariscono, nessun errore");
   const lunghi = await progettoDi(a.uid, "T".repeat(100), { _doc: 1, variants: [{ id: "x".repeat(200), name: "n".repeat(300), state: { items: [item("e", { label: "L".repeat(500), type: "t".repeat(500) })] } }] });
   const rl = await leggi(ka.chiave, lunghi);
   const sl = rl.d.scene[0];
