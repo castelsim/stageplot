@@ -562,7 +562,10 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       const t = pulito(e.etichetta, 60);
       if (t) etichette[e.id] = t;
     }
-    return testo({ id: r.id, link: linkProgetto(r.id), scena: usata, scene_totali: r.scene.length, ...esito, ...(Object.keys(etichette).length ? { dati_utente: { etichette } } : {}) });
+    // C11-D7: il nome della scena controllata (testo dell'utente: dentro `dati_utente`), così non serve un secondo giro con leggi_progetto
+    const nomeScena = pulito(sc.nome, 80);
+    const datiU = { ...(nomeScena ? { scena_nome: nomeScena } : {}), ...(Object.keys(etichette).length ? { etichette } : {}) };
+    return testo({ id: r.id, link: linkProgetto(r.id), scena: usata, scene_totali: r.scene.length, ...esito, ...(Object.keys(datiU).length ? { dati_utente: datiU } : {}) });
   });
 
   server.registerTool("componi_formazione", {
