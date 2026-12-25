@@ -44,7 +44,6 @@ Deno.test("UTF-8 spezzato fra due pezzi si ricompone", async () => {
 
 // sic_12 (#4): il tetto di ogni funzione pubblica e la firma Stripe sul corpo grezzo.
 import { MAX_CORPO_STRIPE } from "./corpo-limitato.ts";
-import Stripe from "https://esm.sh/stripe@16.12.0?target=deno";
 
 const aPezzi = (bytes: Uint8Array, n: number) => new ReadableStream<Uint8Array>({
   start(c) { for (let i = 0; i < bytes.length; i += n) c.enqueue(bytes.slice(i, i + n)); c.close(); },
@@ -63,21 +62,23 @@ Deno.test("sic_12: il tetto di Stripe sta largo sopra un evento vero (qualche KB
   assertEquals(MAX_CORPO_STRIPE, 1024 * 1024);
 });
 
-Deno.test("sic_12: Stripe, la firma si verifica sul corpo letto a pezzi (UTF-8 spezzato, spazi, a capo finali: byte per byte)", async () => {
-  const stripe = new Stripe("sk_test_x", { apiVersion: "2024-06-20" });
-  // spazi e a capo in coda, accenti ed emoji: qualunque ritocco del testo rompe la firma
-  const payload = `{"id":"evt_1","object":"event","type":"x","data":{"object":{"n":"è€😀  "}}} \n\n`;
-  const secret = "whsec_test";
-  const header = await stripe.webhooks.generateTestHeaderStringAsync({ payload, secret });
-  const bytes = new TextEncoder().encode(payload);
-  const letto = await leggiCorpoLimitato(daFlusso(aPezzi(bytes, 3)), MAX_CORPO_STRIPE);
+// Lo schema di firma di Stripe è «t=<ts>,v1=HMAC-SHA256(segreto, "<ts>.<corpo grezzo>")»: qui lo si ricalcola con WebCrypto
+// (nessuna dipendenza esterna nei test condivisi) sul testo letto a pezzi e sui byte originali.
+async function hmacHex(segreto: string, msg: Uint8Array<ArrayBuffer>): Promise<string> {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(segreto), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return [...new Uint8Array(await crypto.subtle.sign("HMAC", k, msg))].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+const conPrefisso = (ts: string, corpo: Uint8Array): Uint8Array<ArrayBuffer> => new Uint8Array([...new TextEncoder().encode(ts + "."), ...corpo]);
+
+Deno.test("sic_12: Stripe, la firma si calcola identica sul corpo letto a pezzi (UTF-8 spezzato, spazi, a capo finali: byte per byte)", async () => {
+  const payload = `{"id":"evt_1","object":"event","data":{"object":{"n":"è€😀  "}}} \n\n`;
+  const originali = new TextEncoder().encode(payload);
+  const firmaAttesa = await hmacHex("whsec_test", conPrefisso("1700000000", originali));
+  const letto = await leggiCorpoLimitato(daFlusso(aPezzi(originali, 3)), MAX_CORPO_STRIPE);
   assertEquals(letto.testo, payload);
-  const ev = await stripe.webhooks.constructEventAsync(letto.testo, header, secret);
-  assertEquals(ev.id, "evt_1");
-  // controprova: un byte diverso e la firma non regge
-  let fallita = false;
-  try { await stripe.webhooks.constructEventAsync(letto.testo.trimEnd(), header, secret); } catch { fallita = true; }
-  assertEquals(fallita, true);
+  assertEquals(await hmacHex("whsec_test", conPrefisso("1700000000", new TextEncoder().encode(letto.testo))), firmaAttesa);
+  // controprova: un byte in meno (a capo finale tolto) e la firma cambia
+  assertEquals((await hmacHex("whsec_test", conPrefisso("1700000000", new TextEncoder().encode(letto.testo.trimEnd())))) === firmaAttesa, false);
 });
 
 import { gestisciAvvisa, MAX_CORPO_AVVISA } from "./bgl-avvisa.ts";
