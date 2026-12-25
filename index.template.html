@@ -45781,7 +45781,7 @@ function schedaDisegna(){
   if(s.carico && !s.sezioni.length){ corpo+='<p class="sc-vuota">'+esc(uiT("scheda.carico"))+'</p>'; }
   else if(s.vista==="lista"){
     if(!s.tutte) schedaVoceRitrova();
-    if(s.foglio) corpo+=fogliAnteprimaHtml(foglioAttuale(s.foglio.tipo, fogliSchedaMappa(s), s.foglio.tel), s.foglio);   /* PDP L3b: cosa entra nel foglio e cosa resta fuori */
+    if(s.foglio) corpo+=fogliAnteprimaHtml(foglioAttuale(s.foglio.tipo, fogliSchedaMappa(s), s.foglio.tel, null, s.foglio.rimessi), s.foglio);   /* PDP L3b: cosa entra nel foglio e cosa resta fuori */
     else if(!s.tutte) corpo+=pianoHtml(s, sola, {oggi:schedaOggi(), evDate:(typeof state!=="undefined"&&state)?state.evDate:"", ora:schedaAdesso(), scena:schedaScena(s)})+fogliBloccoHtml();   /* PDP L1: il piano al posto dell'elenco · L3a: i materiali dal palco */
     else corpo+='<button type="button" class="pp-lnk-b" data-sc="pp-piano">'+esc(uiT("scheda.piano.torna"))+'</button>'+s.sezioni.map(function(z){
       var aperta=!!s.aperte[z.sezione], vuota=schedaVuota(z.testo), nz=vuota?0:schedaConta(z.testo), nm=nome(z.sezione);
@@ -45914,8 +45914,13 @@ function schedaGuscio(){
   ov.innerHTML='<div class="sc-pan" role="dialog" aria-modal="true" aria-labelledby="scTit"><div class="sc-grip" aria-hidden="true"></div><div class="sc-head"></div><div class="sc-body"></div>'+SCHEDA_PIEDE_HTML+'</div>';
   document.body.appendChild(ov);
   ov.addEventListener("change", function(e){
-    var x=e.target; if(!SC||!SC.foglio||!x||x.getAttribute("data-fg")!=="tel") return;
-    SC.foglio.tel=x.value===""?null:+x.value; SC.foglio.msg=null; schedaDisegna();
+    var x=e.target; if(!SC||!SC.foglio||!x) return;
+    var che=x.getAttribute("data-fg");
+    if(che==="tel") SC.foglio.tel=x.value||null;
+    else if(che==="rimetti") SC.foglio.rimessi[x.getAttribute("data-k")]=!!x.checked;   /* vale solo per questa volta */
+    else return;
+    SC.foglio.msg=null; schedaDisegna();
+    if(che==="rimetti"){ var l=ov.querySelectorAll('[data-fg="rimetti"]'); for(var i=0;i<l.length;i++) if(l[i].getAttribute("data-k")===x.getAttribute("data-k")) l[i].focus(); }
   });
   ov.addEventListener("click", function(e){
     if(e.target===ov){ schedaChiudi(false); return; }
@@ -45929,7 +45934,7 @@ function schedaGuscio(){
     else if(a==="pp-tutte"){ SC.tutte=true; if(sez) SC.aperte[sez]=true; schedaDisegna(); }
     else if(a==="pp-piano"){ SC.tutte=false; schedaDisegna(); }
     else if(a==="apri-spazio") schedaApriSpazio(sez);
-    else if(a==="fg-apri"){ SC.foglio={tipo:sez, tel:null}; schedaDisegna(); }   /* il numero di telefono si sceglie ogni volta: non si ricorda */
+    else if(a==="fg-apri"){ SC.foglio={tipo:sez, tel:null, rimessi:{}}; schedaDisegna(); }   /* il numero di telefono si sceglie ogni volta: non si ricorda */
     else if(a==="fg-chiudi"){ SC.foglio=null; schedaDisegna(); }
     else if(a==="fg-scarica") fogliScarica();
     else if(a==="cron") schedaCronologia(sez);
@@ -51308,10 +51313,10 @@ function pdfCredit(doc, opz){
     doc.setFont("helvetica","normal"); doc.setFontSize(6.5); doc.setTextColor(156,163,175);
     /* Il credito è un link tracciato (03/11): i PDF vanno a service e locali, e senza link non si sapeva
        se qualcuno arrivava da lì. `utm_source=pdf` lo legge il contatore della home (ref «pdf»). */
-    var credito="Creato con stageplot.it";
+    var credito="Creato con stageplot.it", destra=(opz && opz.destra) || pw-15.5;   /* i fogli allineano il credito alle loro righe */
     if(typeof doc.textWithLink==="function" && typeof doc.getTextWidth==="function")
-      doc.textWithLink(credito, pw-15.5-doc.getTextWidth(credito), ph-16.2, {url:"https://stageplot.it/?utm_source=pdf&utm_medium=export"});
-    else doc.text(credito, pw-15.5, ph-16.2, {align:"right"});   /* a 16 mm dal bordo: la Ricoh taglia sotto i 15 (era a 3,7) */
+      doc.textWithLink(credito, destra-doc.getTextWidth(credito), ph-16.2, {url:"https://stageplot.it/?utm_source=pdf&utm_medium=export"});
+    else doc.text(credito, destra, ph-16.2, {align:"right"});   /* a 16 mm dal bordo: la Ricoh taglia sotto i 15 (era a 3,7) */
     /* il numero di pagina (revisione 28/09: su 30 pagine controllate, nessuna numerata — fogli separati fra
        regia e palco non si rimettevano in ordine). Più scuro del credito: questo si deve leggere.
        «1 di N» su ogni foglio, anche quando è uno solo (regola del 06/10 per ogni PDF che esce da qui). */
@@ -54405,58 +54410,66 @@ function foglioTeatroDati(d){
 /* ── FOGLI (PDP 3b): un solo costruttore per teatro, service, musicisti e «per me»; il «Foglio per il teatro» è il primo dei quattro. ── */
 function fogliDisegnoDati(d){
   var persone=0; try{ persone=conteggiEsatti().musicisti; }catch(e){}
-  return {sezioni:foglioTeatroDati(d).sezioni, persone:persone, ascolti:ascoltiTesto()};
+  var F=foglioTeatroDati(d); return {sezioni:F.sezioni, conti:F.conti, persone:persone, ascolti:ascoltiTesto()};
 }
-function foglioAttuale(tipo, scheda, tel, d){
-  return foglioModello(tipo, scheda, {ev:{titolo:state.titolo, luogo:state.luogo, evDate:state.evDate}, disegno:fogliDisegnoDati(d||new Date()), tel:tel});
+function foglioAttuale(tipo, scheda, tel, d, rimessi){
+  return foglioModello(tipo, scheda, {ev:{titolo:state.titolo, luogo:state.luogo, evDate:state.evDate, evTime:state.evTime}, disegno:fogliDisegnoDati(d||new Date()), tel:tel, rimessi:rimessi});
 }
-function fogliNomeFile(tipo, titolo, d){
+function fogliNomeFile(tipo, titolo, d, giudicato){
   var nomi={teatro:docT("foglio.nome.teatro"), service:docT("foglio.nome.service"), musicisti:docT("foglio.nome.musicisti"), me:docT("foglio.nome.me")};
-  var t=titoloSenzaVersione(titolo).replace(/[\\\/:*?"<>|\u0000-\u001f]+/g," ").replace(/\s+/g," ").trim().slice(0,100).trim().replace(/[. ]+$/,"");
+  var pulito=titoloSenzaVersione(titolo); if(!giudicato && fogliGiudica(pulito, pulito, {titolo:true})) pulito="";
+  var t=String(pulito).replace(/[\\\/:*?"<>|\u0000-\u001f]+/g," ").replace(/\s+/g," ").trim().slice(0,100).trim().replace(/[. ]+$/,"");
   /* stessa forma dei nomi dell'app, con giorno e ora al posto della versione; lo stato («-definitivo») lo aggiunge nomeConStato */
   var vr=varianteNomeFile(); if(vr && fogliGiudica(vr)) vr="";   /* il nome del file viaggia col foglio */
   return nomeConStato((t||"Stage plot")+vr+" - "+schOraRoma(d||new Date()).file+" - "+nomi[tipo]+".pdf");
 }
 function foglioTeatroNomeFile(d){ return fogliNomeFile("teatro", state.titolo, d); }
-function buildPdfFoglio(tipo, scheda, tel, d){
+function buildPdfFoglio(tipo, scheda, tel, d, rimessi){
   d=d||new Date();
   return loadJsPDF().then(function(){
     var jsPDF=window.jspdf.jsPDF, doc=new jsPDF({orientation:"portrait", unit:"mm", format:"a4", compress:true});
-    var M=foglioAttuale(tipo, scheda, tel, d);
+    var M=foglioAttuale(tipo, scheda, tel, d, rimessi);
     docUtenteRaccogli();
     foglioDisegna(doc, M, {L:fogliTitoliDoc(), lingua:docLingua(), stato:statoDocEtichetta(), utente:function(x){ if(__docUtente) _docUtenteAdd(__docUtente, x); }});
-    pdfCredit(doc,{ora:pdfPieOra()});   /* «GG/MM/AAAA HH:MM · 1 di N» e il credito: niente versione, i fogli si distinguono da giorno e ora */
-    try{ doc.setProperties({title:fogliNomeFile(tipo, M.titolo, d).replace(/\.pdf$/,"")}); }catch(e){}
+    pdfCredit(doc,{ora:pdfPieOra(), destra:192});   /* «GG/MM/AAAA HH:MM · 1 di N» e il credito: niente versione, i fogli si distinguono da giorno e ora */
+    try{ doc.setProperties({title:fogliNomeFile(tipo, M.titolo, d, true).replace(/\.pdf$/,"")}); }catch(e){}
     doc.__foglio=M;
     return doc;
   });
 }
 /* il tasto «Foglio per il teatro» di Esporta: stesso foglio, dal palco. Con voci nella scheda si passa dall'anteprima (cosa esce, cosa resta fuori). */
 function buildPdfFoglioTeatro(d){ return buildPdfFoglio("teatro", {}, null, d); }
+/* cb(true) = la scheda ha voci · cb(false) = non ne ha, o non c'è un account · cb(false, true) = c'era da leggerla e non si è riusciti */
 function fogliSchedaConVoci(cb){
   var C=window.__cloud, id=null; try{ if(C&&C.user&&C.user()&&C.currentId) id=C.currentId(); }catch(e){}
   if(!id || !C.scheda){ cb(false); return; }
-  var fatto=false, rispondi=function(x){ if(!fatto){ fatto=true; cb(x); } };
-  setTimeout(function(){ rispondi(false); }, 4000);   /* rete lenta: il foglio dal palco esce lo stesso */
+  var fatto=false, rispondi=function(x, mancata){ if(!fatto){ fatto=true; cb(x, mancata); } };
+  setTimeout(function(){ rispondi(false, true); }, 4000);   /* rete lenta: il foglio dal palco esce lo stesso, e si dice */
   schedaRpc("scheda_leggi", {p_id:id}, function(r, err){
-    rispondi(!err && r && r.ok===true && (r.sezioni||[]).some(function(z){ return !schedaVuota(z.testo); }));
+    if(err || !r || r.ok!==true){ rispondi(false, true); return; }
+    rispondi((r.sezioni||[]).some(function(z){ return !schedaVuota(z.testo); }));
   });
 }
 function exportFoglioTeatro(){
   if(paloTemporaneoAttivo()){ custEditorAvvisa(); return Promise.resolve(false); }
   var info=document.getElementById("pdfInfo");
   info.className="mstatus"; info.textContent=uiT("esporta.generoFoglioTeatro");
-  return new Promise(fogliSchedaConVoci).then(function(conScheda){
+  var mancata=false;
+  return new Promise(function(ok){ fogliSchedaConVoci(function(c, m){ mancata=!!m; ok(c); }); }).then(function(conScheda){
     if(conScheda){
       var pm=document.getElementById("pdfModal"); if(pm) pm.hidden=true;
       info.textContent="";
-      schedaApri(); if(SC){ SC.tutte=false; SC.foglio={tipo:"teatro", tel:null}; schedaDisegna(); }
+      schedaApri(); if(SC){ SC.tutte=false; SC.foglio={tipo:"teatro", tel:null, rimessi:{}}; schedaDisegna(); }
       return true;
     }
     return buildPdfFoglioTeatro(new Date()).then(function(doc){
-      pdfSave(doc, foglioTeatroNomeFile());
+      var M=doc.__foglio, tolte=M.fuori.concat(M.rileggere);
+      pdfSave(doc, fogliNomeFile("teatro", M.titolo, new Date(), true));
       if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
-      info.className="mstatus ok"; info.textContent=uiT("esporta.foglioTeatroScaricato",{n:doc.getNumberOfPages()});
+      var nota=[uiT("esporta.foglioTeatroScaricato",{n:doc.getNumberOfPages()})];
+      if(tolte.length) nota.push(uiT("foglio.scaricatoSenza",{n:tolte.length})+" "+tolte.map(function(x){ return "«"+x.testo+"»"; }).join(", "));
+      if(mancata) nota.push(uiT("foglio.soloPalco"));
+      info.className="mstatus "+((tolte.length||mancata) ? "" : "ok"); info.textContent=nota.join(" · ");
       try{ track("export",{format:"pdf-foglio-teatro"}); }catch(_e){}
       return true;
     });
@@ -54468,8 +54481,8 @@ function fogliScarica(){
   var s=SC; if(!s||!s.foglio||s.foglio.inCorso) return;
   var f=s.foglio, d=new Date(); f.inCorso=true; f.msg=null; schedaDisegna();
   var fine=function(msg){ if(SC===s && s.foglio===f){ f.inCorso=false; f.msg=msg; schedaDisegna(); } };
-  buildPdfFoglio(f.tipo, fogliSchedaMappa(s), f.tel, d).then(function(doc){
-    pdfSave(doc, fogliNomeFile(f.tipo, doc.__foglio.titolo, d));
+  buildPdfFoglio(f.tipo, fogliSchedaMappa(s), f.tel, d, f.rimessi).then(function(doc){
+    pdfSave(doc, fogliNomeFile(f.tipo, doc.__foglio.titolo, d, true));
     if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
     try{ track("export",{format:"pdf-foglio-"+f.tipo}); }catch(_e){}
     fine({testo:uiT("foglio.scaricato",{n:doc.getNumberOfPages()})});

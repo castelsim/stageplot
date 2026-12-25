@@ -6,64 +6,151 @@
 var FOGLI_TIPI=["teatro","service","musicisti","me"];
 /* le etichette di Logistica ammesse, foglio per foglio (senza accenti, minuscole, dall'inizio). Ciò che non è qui resta fuori. */
 var FOGLI_LOGISTICA={
-  teatro:/^(scarico|carico|unloading|load[ -]?(in|out)|camerin[oi]|dressing rooms?|sedie?|chairs?|leggii?|music stands?|pedan[ae]|risers?|prese|corrente|alimentazione|power)\b/,
-  service:/^(scarico|carico|unloading|load[ -]?(in|out)|corrente|prese|alimentazione|power|ascolti|spie|monitors?|in-?ears?|wedges?|squadra|tecnici|facchini|crew|sedie?|chairs?|leggii?|music stands?|pedan[ae]|risers?|backline|microfoni|microphones?|strumenti|instruments|luci|lights|audio|impianto|pa)\b/,
-  musicisti:/^(parcheggio|parking|ztl|ingresso|entrata|entrance|artists?'? entrance|stage door|abito|abbigliamento|dress)\b/
+  teatro:"scarico|carico|unloading|load[ -]?(?:in|out)|camerin[oi]|dressing rooms?|sedie?|chairs?|leggii?|music stands?|pedan[ae]|risers?|prese|corrente|alimentazione|power",
+  service:"scarico|carico|unloading|load[ -]?(?:in|out)|corrente|prese|alimentazione|power|ascolti|spie|monitors?|in-?ears?|wedges?|squadra|tecnici|facchini|crew|sedie?|chairs?|leggii?|music stands?|pedan[ae]|risers?|backline|microfoni|microphones?|strumenti|instruments|luci|lights|audio|impianto|pa",
+  musicisti:"parcheggio|parking|ztl|ingresso|entrata|entrance|artists?'? entrance|stage door|abito|abbigliamento|dress(?: code)?"
 };
 /* della Logistica del service, ciò che va sotto «Chi porta cosa» */
 var FOGLI_MATERIALE=/^(sedie?|chairs?|leggii?|music stands?|pedan[ae]|risers?|ascolti|spie|monitors?|in-?ears?|wedges?|backline|microfoni|microphones?|strumenti|instruments|luci|lights|audio|impianto|pa)\b/;
 
-/* ---------- il filtro ---------- */
-/* Telefono: 7 o più cifre di fila (anche con spazi, punti, barre, parentesi). Date, orari e stagioni si tolgono prima, parola per parola. */
+/* ---------- il filtro (rovesciato il 26/12 dopo la rilettura della PR #531) ----------
+   Un elenco di parole vietate non basta mai. Ora esce da sola SOLO la voce riconosciuta sicura per intero (orari, date, misure, corrente,
+   quantità col loro oggetto, indirizzi, parole senza cifre); le forme riservate restano fuori e non si rimettono; tutto il resto è
+   «da rileggere»: fuori di serie, rimesso a mano voce per voce. */
+/* cifre e lettere a larghezza piena diventano normali; i caratteri invisibili e le faccine (nel PDF diventerebbero «?») spariscono */
+function fogliNorm(t){
+  return String(t==null?"":t).replace(/[\uff01-\uff5e]/g,function(c){ return String.fromCharCode(c.charCodeAt(0)-65248); }).replace(/[\u00a0\u2007\u202f\u3000]/g," ")
+    .replace(/[\u00ad\u200b-\u200f\u2060-\u2064\ufeff]/g,"").replace(/[\ud800-\udbff][\udc00-\udfff]|[\u2600-\u27bf\ufe0f]/g,"");
+}
+/* trattini lunghi e punto medio fra due cifre contano come trattino */
+function fogliTratti(t){ return String(t).replace(/[\u2010-\u2015\u2212]/g,"-").replace(/(\d)\s?\u00b7\s?(?=\d)/g,"$1-"); }
+/* via, piazza, corso… col nome e il civico staccato: un indirizzo, non un codice. «Porta Venezia 100» no: somiglia a «Porta Artisti 482», si rilegge. */
+var FOGLI_VIE=[
+  /\b(?:[Vv]ia|[Vv]iale|[Pp]iazza|[Pp]iazzale|[Cc]orso|[Ll]argo|[Vv]icolo|[Ss]trada|[Cc]ontr(?:à|ada)|[Bb]orgo|[Cc]alle|[Rr]iva)\s+(?:(?:del|della|dei|degli|delle|dello|di|de|d['’]|San|Santa|S\.)\s*)*(?:[A-ZÀ-Ý][A-Za-zÀ-ÿ'’.]*|\d{1,2}°?(?=\s+[A-ZÀ-Ý]))(?:\s+(?:(?:del|della|dei|degli|delle|di|e|d['’])\s*)?[A-ZÀ-Ý][A-Za-zÀ-ÿ'’.]*){0,4}(?:\s*,\s*|\s+)(?:n\.?\s*)?\d{1,4}(?:\/[A-Za-z0-9]{1,3}|[A-Za-z])?(?![A-Za-z0-9])/g,
+  /\b\d{1,4}\s+(?:[A-Z][a-z]+\s+){1,4}(?:Street|Road|Avenue|Square|Lane|St\.|Rd\.)/g
+];
+function fogliSenzaVie(t){ return FOGLI_VIE.reduce(function(s,re){ return s.replace(re," § "); }, String(t)); }
+/* via orari, date e stagioni scritti come parole intere (e le file di misure o canali): quello che resta si conta come cifre di un telefono */
+function fogliSenzaOrari(t){
+  var tempo="(?:h)?(?:[01]?\\d|2[0-4])[:.h][0-5]\\d", data="(?:(?:0?[1-9]|[12]\\d|3[01])[\\/.\\-](?:0?[1-9]|1[0-2])(?:[\\/.\\-](?:20)?\\d\\d)?|\\d{4}-\\d{2}-\\d{2}|(?:19|20)\\d\\d[\\/\\-](?:19|20)?\\d\\d)";
+  var uno="(?:"+tempo+"|"+data+")", intero=new RegExp("^\\(?"+uno+"(?:[-\\/]"+uno+")*[)\\],.;:]?$","i");
+  return String(t).replace(/\b(altezz[ae]|alzat[ae]|heights?|canali|channels?)\b(\s*[:=]?\s*\d{1,3}(?!\d)\s*[,;\/\-]?){2,}/gi," | ")
+    .replace(/\b\d{4}\s?-\s?\d{4}\s?K\b/g," | ").replace(/\b\d{1,2}[.,]\d{4,}\s*,\s*\d{1,3}[.,]\d{4,}\b/g," | ")   /* kelvin e coordinate */
+    .split(/\s+/).map(function(p){ return intero.test(p) ? "|" : p; }).join(" ");
+}
 function fogliHaTelefono(t){
-  var tempo="(?:\\d{1,2}[:.]\\d{2}|\\d{1,2}[\\/.\\-]\\d{1,2}(?:[\\/.\\-]\\d{2,4})?|\\d{4}-\\d{2}-\\d{2}|(?:19|20)\\d\\d(?:[\\/\\-](?:19|20)?\\d\\d)?)";
-  var intero=new RegExp("^\\(?"+tempo+"(?:[-–—]"+tempo+")?[)\\],.;:]?$");
-  var resto=String(t).split(/\s+/).map(function(p){ return intero.test(p) ? "|" : p; }).join(" ");
-  return (resto.match(/\+?\(?\d(?:[\d .\-\/()]*\d)?/g)||[]).some(function(x){ return x.replace(/\D/g,"").length>=7; });
+  return (fogliSenzaOrari(fogliTratti(t)).match(/\+?\(?\d(?:[\d .,\-\/()]*\d)?/g)||[]).some(function(x){ return x.replace(/\D/g,"").length>=7; });
 }
 /* codici di accesso (porta, cancello, allarme, Wi-Fi, password) e codice fiscale: chi ha il foglio non deve poter entrare né identificare qualcuno */
 function fogliCodice(t){
-  t=String(t==null?"":t);
-  return /\b(codic[ei]|password|passwd|pwd|passcode|passphrase|wi-?fi|tastierino|keypad|combinazione|chiave (di )?rete|network key)\b/i.test(t)
+  t=fogliNorm(t);
+  return /\b(codic[ei](?! abbigliamento)|password|passwd|pwd|psw|pw|passcode|passphrase|tastierino|keypad|combinazione|chiave (di )?rete|network key|key ?box|cassetta (delle )?chiavi)\b/i.test(t)
+    || /\bwi[\s\-]?fi\b(?=.*(\d|[:=]|pass|chiave|rete|network))/i.test(t)
     || /\bcodes?\b/i.test(t.replace(/\b(dress|zip|post) codes?\b/gi," "))   /* niente lookbehind: app.js resta ES2017 */
-    || /\bpin\b[^.;|]{0,10}\d{3,}/i.test(t)
-    || /\b(porta|portone|cancell(o|etto)|allarme|antifurto|serratura|lucchetto|sbarra|gate|alarm|door|lock)\b[^.;|,\d]{0,14}\d{3,8}(?![\d.,:x×]| ?(cm|mm|m|metri|kg|a|w|v|x|×)\b)/i.test(t)   /* non le misure né gli orari */
-    || /\d{3,}\s?#|#\s?\d{3,}/.test(t)
+    || /\bcod\b\.?\s*\d|\bpass\s*:\s*\S*\d|\b(citofono|badge)\b\s*[:=]?\s*\d{2,}/i.test(t)
+    || /\bpin\b\s*[:=]\s*\d|\bpin\s+\d{3,}(?!\d|\s?(m|cm|mm)\b)/i.test(t)
+    || /\b(porta|portone|cancell[oi]|cancelletto|allarme|antifurto|serratura|lucchetto|sbarra|gate|alarm|door|lock)\b\s*[:=\-]?\s*\d{3,8}(?!\d|[.,:]\d|\s?(cm|mm|m|metri|kg|x|×)\b)/i.test(t)
+    || /\d{2,}\s?#|#\s?\d{2,}/.test(t)
     || /\b[A-Z]{3} ?[A-Z]{3} ?[\dLMNPQRSTUV]{2}[A-EHLMPRST][\dLMNPQRSTUV]{2} ?[A-Z][\dLMNPQRSTUV]{3}[A-Z]\b/i.test(t) || /\bc\.f\.|\bcf\s*:|\b(tax|fiscal) code\b/i.test(t);
 }
+function fogliTarga(t){
+  var re=/\b([A-Za-z]{2})[\s.\-\/]?\d{3}[\s.\-\/]?([A-Za-z]{2})\b/g, m, parola=/^(da|di|al|in|le|il|la|lo|un|ed|se|si|no|ha|ho|su|tra|cm|mm|kg|mq|kw|km|pm|am|th|st|nd|rd|da|ai|ad|of|to|at|on)$/;
+  while((m=re.exec(t))){ if(!parola.test(m[1]) && !parola.test(m[2])) return true; }
+  return /\b(targa|targhe|targat[aoie]|number plate|licen[cs]e plate)\b/i.test(t);
+}
+function fogliSoldi(t){
+  var s=fogliSenzaOrari(fogliSenzaVie(t).replace(/\ba pagamento\b/gi," "));
+  return /[€$£]|\d\s*euro?\b|\beur\s?\d/i.test(s)
+    || /\b(euro|eur|chf|usd|gbp|pounds?|compens\w*|cachet|fattur\w*|rimbors\w*|bonific\w*|iban|preventiv\w*|prezz\w*|fees?|invoice|price|budget|acconto|caparra|deposit|salary|salari\w*|contanti|cash|paypal|gettone|ingaggio|onorario|paga|pagano|pagat[oaie]|pagher\w*|pagament\w*|paid|payment)\b/i.test(s)
+    || /\b(il costo|costi|costano)\b|\b(costo|costa)\b\s*:?\s*\d/i.test(s)
+    || /\b(in|a)\s+nero\b\s*,?\s*\d|\d\s*,?\s*\b(in|a)\s+nero\b|\d\s*(netti|lordi)\b|\bnoleggio\s+a\s+\d|\banticipo\s*:?\s*\d/i.test(s)
+    || /\d{1,3}(\.\d{3})+,\d{2}\b|\b\d{2,},00\b/.test(s);
+}
 function fogliRiservato(t){
-  t=String(t==null?"":t);
+  t=fogliNorm(t);
+  var secondo=/\b[Ss]econdo\s+([A-ZÀ-Ý][a-zà-ÿ]+)/.exec(t);
   return fogliHaTelefono(t)
     || fogliCodice(t)
-    || /\S@\S+\.\w{2,}/.test(t)                                                            /* indirizzi di posta */
+    || /\S@\S+\.\w{2,}|\S\s?(@|\(at\)|\[at\])\s?\S+\.[a-z]{2,}/i.test(t)                    /* indirizzi di posta */
     || /•|\*{2,}\d|\d\*{2,}|\bxxx+\d*/i.test(t)                                           /* numeri oscurati */
-    || /\b[A-Z]{2}\d{3}[A-Z]{2}\b/i.test(t) || /\b[A-Z]{2}[ -]\d{3}[ -]?[A-Z]{2}\b/.test(t) || /\b(targa|targhe|targat[aoie]|number plate|licen[cs]e plate)\b/i.test(t)
-    || /[€$£]|\b(euro|eur|chf|usd|gbp|compens\w*|cachet|fattur\w*|rimbors\w*|pagament\w*|pagat\w*|pagher\w*|paga|pagano|bonific\w*|iban|preventiv\w*|prezz\w*|costo|costi|costa|costano|fees?|paid|payment|invoice|price|costs?|budget|acconto|saldo|contanti|cash)\b|\d\s*a testa\b/i.test(t)
-    || /\b(nota privata|private note|solo per (me|te|noi)|non dir(e|lo|gli|le)|tra di noi|confidenziale|confidential|uso interno|non mandare|do not share)\b/i.test(t)
-    || /\b(allergi\w*|celiac\w*|intolleran\w*|diabet\w*|coeliac)\b/i.test(t)                /* dati di salute */
-    || /\b(whats?app|telefonata|al telefono|per telefono|nota vocale|messaggio vocale|sms|dice|dicono|ha detto|hanno detto|detto da|ha scritto|riferisce|mi ha|confermat[oaie] da|confirmed by|said|told me|according to|via mail|per mail|via e-?mail)\b|\bfont[ei]\s*:/i.test(t)
-    || /\bWA\b/.test(t) || /\b[Ss]econdo [A-ZÀ-Ý]/.test(t);
+    || fogliTarga(t)
+    || fogliSoldi(t)
+    || /\b(nota privata|private note|solo per (me|te|noi)|solo interno|non dir(e|lo|gli|le)|non lo dit\w*|resti (fra|tra) noi|tra di noi|non divulgare|confidenziale|confidential|uso interno|non mandare|do not share|off the record)\b/i.test(t)
+    || /\b(allergi\w*|allergy|celiac\w*|intolleran\w*|diabet\w*|coeliac|vegan\w*|vegetari\w*|glutin\w*|gluten|lattosio|lactose)\b/i.test(t)   /* diete e salute */
+    || /\b(whats\s?app|telefonata|al telefono|per telefono|nota vocale|messaggio vocale|sms|dice|dicono|ha (detto|scritto|confermato)|hanno (detto|confermato)|detto da|riferisce|mi ha|confermat[oaie] da|confirmed by|said|told (me|us)|says|according to|via mail|per mail|via e-?mail|mail di)\b|\bfont[ei]\s*:/i.test(t)
+    || /\bWA\b/.test(t) || /\b[A-ZÀ-Ý][a-zà-ÿ]+\s+(conferma|scrive)\b/.test(t)
+    || !!(secondo && !/^(piano|ingresso|palco|tempo|camerino|turno|atto|livello|spettacolo|blocco|gruppo)$/i.test(secondo[1]));
+}
+/* parole che da sole non bastano a dire «riservato», ma fanno rileggere */
+function fogliSpia(t){
+  var cifra="(zero|uno|due|tre|quattro|cinque|sei|sette|otto|nove)";   /* un codice scritto a parole */
+  return new RegExp("\\b"+cifra+"(\\W+"+cifra+"){2,}\\b","i").test(t) || /\b(porta|portone|cancello|allarme|sbarra|gate|door)\s+ore\s+\d{4}\b/i.test(t)
+    || /\b(riservat\w*|conferm\w*|chiav[ei]|annullat\w*|spostat\w*|rinviat\w*|sospes\w*|cancellat\w*|wi[\s\-]?fi|chiam\w*|telefon\w*|e?-?mail|litig\w*)\b/i.test(t)
+    || /\bsecondo\s+(?!piano\b|ingresso\b|palco\b|tempo\b|camerino\b|turno\b|atto\b|livello\b|spettacolo\b|blocco\b|gruppo\b|il\b|la\b|le\b|lo\b)[a-zà-ÿ]{3,}/i.test(t);
+}
+var FOGLI_OGGETTI="tecnic[io]|facchin[io]|person[ae]|camerin[oi]|sedi[ae]|poltron[ae]|sgabell[oi]|leggi[oi]|pedan[ae]|gradin[oi]|scalett[ae]|alzat[ae]|ramp[ae]|minut[oi]|ore|giorn[oi]|posti auto|posti|past[oi]|musicist[ie]|corist[ie]|cantant[ie]|artist[ie]|vocalist|microfon[oi]|mic|spie|spia|monitor|wedge|cuffie|tavol[oi]|tavolin[oi]|auto|furgon[ei]|camion|parcheggi|pres[ae]|ciabatt[ae]|cav[oi]|ast[ae]|luci|luce|far[oi]|proiettor[ei]|bagn[oi]|specchi[o]?|appendiabiti|bottigli[ae]|modul[oi]|livell[oi]|element[oi]|technicians?|stagehands?|crew|people|persons?|dressing rooms?|chairs?|stools?|music stands?|stands?|risers?|steps?|minutes?|hours?|days?|seats?|meals?|musicians?|singers?|players?|microphones?|mics?|monitors?|wedges?|tables?|rooms?|vans?|trucks?|cars?|outlets?|sockets?|lights?";
+var _fogliRe=null;
+function fogliSicureRe(){
+  var h="(?:[01]?\\d|2[0-4])", mesi="gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|january|february|march|april|may|june|july|august|september|october|november|december";
+  var nb="(?![A-Za-zÀ-ÿ0-9²])";   /* l'unità finisce lì */
+  return _fogliRe || (_fogliRe=[
+    /* orari */
+    new RegExp("(?:\\b(?:h|ore|alle|dalle|entro le|fino alle|from|until|at)\\s*|\\b)"+h+"[:.h][0-5]\\d(?!\\d|[.:]\\d)","gi"),
+    new RegExp("\\b(?:h|ore|alle|dalle|fino alle|entro le)\\s*"+h+"(?:\\s?-\\s?"+h+")?(?![\\d.,:])","gi"),
+    /\b(?:ore|alle|dalle)\s+(?:[01]\d|2[0-3])[0-5]\d(?!\d)/gi, /\b\d{1,2}(?:[.:]\d\d)?\s?(?:am|pm)\b/gi,
+    /* date e stagioni */
+    /\b(?:0?[1-9]|[12]\d|3[01])[\/.\-](?:0?[1-9]|1[0-2])(?:[\/.\-](?:20)?\d\d)?(?![\d\/])/g, /\b\d{4}-\d{2}-\d{2}\b/g, /\b(?:19|20)\d\d\s?[\/\-]\s?(?:19|20)?\d\d\b/g,
+    new RegExp("\\b\\d{1,2}°?\\s+(?:"+mesi+")(?:\\s+20\\d\\d)?","gi"), new RegExp("\\b(?:"+mesi+")\\s+\\d{1,2}(?:,?\\s+20\\d\\d)?(?![\\d])","gi"),
+    /* file di altezze o canali, coordinate */
+    /\b(?:altezz[ae]|alzat[ae]|heights?|canali|channels?)\b\s*[:=]?\s*\d{1,3}(?!\d)(?:\s*[,;\/\-]?\s*\d{1,3}(?!\d))*(?:\s?(?:cm|mm|m)\b)?/gi,
+    /\b\d{1,2}[.,]\d{4,}\s*,\s*\d{1,3}[.,]\d{4,}\b/g,
+    /* misure */
+    /\b\d{1,4}(?:[.,]\d{1,2})?\s?[×x]\s?\d{1,4}(?:[.,]\d{1,2})?(?:\s?[×x]\s?\d{1,4}(?:[.,]\d{1,2})?)?(?:\s?(?:cm|mm|m)\b)?/gi,
+    new RegExp("\\b\\d{1,3}(?:[.,]\\d{1,2})?\\s?(?:m|metri|meters?|km|mq|m²)"+nb,"g"), /\b\d{1,4}(?:[.,]\d)?\s?cm\b/gi, /\b\d{1,5}\s?mm\b/gi, /\b\d{1,4}\s?(?:kg|t)\b/gi, /\b\d{1,3}\s?(?:°c|%)/gi, /\bh\s?\d{1,3}(?!\d)/gi,
+    /\b(?:largh?[a-zà]*|lungh?[a-zà]*|altezza|alt[oaie]|profond[a-zà]*|width|height|wide|high|long)\s*:?\s*\d{1,4}(?![\d.,#])/gi,
+    /* corrente */
+    new RegExp("\\b(?:\\d{1,2}\\s?[×x]\\s?)?(?:12|24|48|110|115|120|220|230|240|380|400)\\s?V"+nb,"g"), new RegExp("\\b(?:6|10|16|20|25|32|40|50|63|80|100|125|160|200|250|400)\\s?A"+nb,"g"),
+    /\b\d{1,3}(?:[.,]\d)?\s?(?:kW|kVA|KW|kw)\b/g, /\b\d{1,5}\s?W\b/g, /\b(?:50|60)\s?Hz\b/gi, /\b\d{4}(?:\s?-\s?\d{4})?\s?K\b/g,
+    /* quantità col loro oggetto, piani, ingressi */
+    /\b\d{1,2}\s?pin\b/gi, /\b\d{1,2}\s?×(?=\s)/g,
+    new RegExp("\\b\\d{1,3}\\s?(?:x\\s)?\\s*(?:"+FOGLI_OGGETTI+")(?![A-Za-zÀ-ÿ])","gi"),
+    /\b\d{1,2}(?=\s+al\s+(?:primo|secondo|terzo|quarto|piano)\b)/gi, /\b(?:piano|floor|livello)\s+\d{1,2}(?![\d.,:])/gi, /\b\d{1,2}(?:st|nd|rd|th|°|º)\s?(?:floor|piano)\b/gi,
+    /\b(?:porta|ingresso|sala|varco|gate|door|entrance|camerino|room|binario|uscita)\s+(?:n\.?\s*)?[1-9](?![\d.,:#\s]*\d|#)/gi,
+    /,\s*\d{5}(?=\s+[A-ZÀ-Ý])/g
+  ]);
+}
+/* opz.titolo: l'anno è normale nel nome di un evento · opz.conta: «Leggii: 24, …», il numero è quello dell'oggetto nell'etichetta */
+function fogliSenzaSicure(t, opz){
+  opz=opz||{};
+  var s=fogliTratti(fogliSenzaVie(t));
+  if(opz.conta) s=s.replace(/^([^:]{1,60}:)\s*\d{1,3}(?![\d.:\/\-]|,\d)/, "$1 § ");
+  if(opz.titolo) s=s.replace(/\b20[2-4]\d\b/g," § ");
+  return fogliSicureRe().reduce(function(x,re){ return x.replace(re," § "); }, s);
 }
 function fogliIncerto(t){
-  t=String(t==null?"":t);
-  return pianoStato(t)==="da_chiarire" || /\b(dedotto|forse|boh|non so|non si sa|in forse|da vedere|da capire|maybe|unconfirmed|not confirmed|tbd)\b/i.test(t) || /\?(?=\s|$|[)\]»"'|])/.test(t);
+  t=fogliNorm(t);
+  return pianoStato(t)==="da_chiarire" || /\b(dedotto|forse|boh|non so|non si sa|in forse|da vedere|da capire|maybe|unconfirmed|not confirmed|tbd|tbc)\b/i.test(t) || /\?(?=\s|$|[)\]»"'|])/.test(t);
 }
-/* "" = può uscire · "riservato" · "chiarire". L'incertezza si guarda sul testo com'è (una nota «(da chiarire)» vale), il resto su quello pulito dalle fonti. */
-function fogliGiudica(grezzo, pulito){
-  if(fogliRiservato(pulito===undefined ? schPulisci(grezzo) : pulito)) return "riservato";
-  return fogliIncerto(grezzo) ? "chiarire" : "";
+/* "" = esce da sola · "riservato" · "chiarire" · "rileggere". L'incertezza si guarda sul testo com'è (una nota «(da chiarire)» vale), il resto su quello pulito dalle fonti. */
+function fogliGiudica(grezzo, pulito, opz){
+  var t=fogliNorm(pulito===undefined ? schPulisci(grezzo) : pulito);
+  if(fogliRiservato(t)) return "riservato";
+  if(fogliIncerto(grezzo)) return "chiarire";
+  return (fogliSpia(t) || /\d/.test(fogliSenzaSicure(t, opz))) ? "rileggere" : "";
 }
+/* il testo pulito ha perso parole o cifre rispetto a quello scritto: si conta */
+function fogliAccorciata(prima, dopo){ var f=function(x){ return String(x||"").replace(/[^0-9A-Za-zÀ-ÿ]/g,""); }; return f(prima)!==f(dopo); }
 
 /* ---------- la scheda a righe ---------- */
+function fogliSeparatore(c){ return !!c && c.length>0 && c.every(function(x){ return x===""||/^:?-{2,}:?$/.test(x); }) && c.some(Boolean); }
+/* tutte le righe scritte; di una tabella si salta solo l'intestazione vera (quella seguita dal separatore) */
 function fogliRighe(testo){
-  var out=[], testa=false;
-  String(testo==null?"":testo).split("\n").forEach(function(r){
-    var t=r.trim(); if(!t) return;
+  var out=[], l=fogliNorm(testo).split("\n").map(function(r){ return r.trim(); }).filter(Boolean);
+  l.forEach(function(t,i){
     var c=schedaCelle(t);
     if(!c){ out.push(t.replace(/^[-*•]\s+/,"")); return; }
-    if(c.every(function(x){ return x===""||/^:?-{2,}:?$/.test(x); })) return;
-    if(!testa){ testa=true; return; }   /* l'intestazione delle colonne */
-    out.push(c.filter(Boolean).join(" · "));
+    if(fogliSeparatore(c) || (l[i+1] && fogliSeparatore(schedaCelle(l[i+1])))) return;
+    var r=c.filter(Boolean).join(" · "); if(r) out.push(r);
   });
   return out;
 }
@@ -78,70 +165,145 @@ function fogliNumeri(sc){
         var n=m[0];
         if(/^\d{1,2}[.\-\/]\d{1,2}[.\-\/]\d{2,4}$/.test(n) || !/^[+03]/.test(n)) continue;
         if(fogliCodice(v.etichetta+": "+v.testo.slice(prima, m.index+n.length))) continue;   /* un codice lungo non è un telefono da offrire */
-        var nome=schPulisci(v.testo.slice(prima, m.index)).replace(/^[\s,;:()\/+\-–]+|[\s,;:()\/+\-–]+$/g,"").replace(/^(oppure|o|e|or|and)\s+/i,"").replace(/\s+(cell?|tel|telefono|phone|al|n)\.?$/i,"").trim();
+        var nome=schPulisci(v.testo.slice(prima, m.index)).replace(/\([^)]*\)?/g," ").replace(/[ \t]{2,}/g," ").replace(/^[\s,;:()\/+\-–]+|[\s,;:()\/+\-–]+$/g,"").replace(/^(oppure|o|e|or|and)\s+/i,"").replace(/\s+(cell?|tel|telefono|phone|al|n)\.?$/i,"").trim();
         prima=m.index+n.length;
-        var et=fogliRiservato(v.etichetta) ? "" : v.etichetta;
-        out.push({id:out.length, sez:k, riga:riga, etichetta:et, nome:(nome.length<=60 && !fogliRiservato(nome)) ? nome : "", numero:n});
+        var et=fogliGiudica(v.etichetta) ? "" : v.etichetta;
+        out.push({id:k+"|"+riga+"|"+n, sez:k, riga:riga, etichetta:et, nome:(nome.length<=60 && !fogliGiudica(nome)) ? nome : "", numero:n});
       }
     });
   });
   return out;
 }
+/* l'etichetta intera (con poche code ammesse) e non solo il suo inizio: «Camerini Anna Bianchi» non è «Camerini» */
+function fogliEtichetta(tipo, etichetta){
+  var e=pianoPiega(etichetta).replace(/\((artisti|coro|orchestra|band|teatro|service|tecnici|musicisti|palco|sala)\)/g," ").replace(/\s+/g," ").trim();
+  if(!e) return false;
+  var code="(\\s+(artisti|artists|coro|choir|orchestra|band|teatro|venue|service|tecnici|musicisti|musicians|palco|stage|sala|\\d{1,2}))*$";
+  return new RegExp("^(?:"+FOGLI_LOGISTICA[tipo]+")"+code).test(e);
+}
+/* il numero scelto toglie la riga dal conto solo se sulla riga non c'era altro */
+function fogliSoloNumero(x){
+  var v=pianoVoci(x.riga)[0]; if(!v) return false;
+  var resto=v.testo.replace(x.numero," "); if(x.nome) resto=resto.replace(x.nome," ");
+  return !/[0-9A-Za-zÀ-ÿ]{2,}/.test(resto);
+}
 
-/* ---------- il modello di un foglio ----------
-   ctx = {ev:{titolo,luogo,evDate}, disegno:{sezioni (foglioTeatroDati), persone, ascolti}, tel: id del numero scelto} */
+/* ---------- il modello: cosa entra, cosa resta fuori (puro) ----------
+   ctx = {ev:{titolo, luogo, evDate, evTime}, disegno:{sezioni, persone, ascolti, conti}, tel: id di fogliNumeri o null, rimessi: {chiave: true}} */
 function foglioModello(tipo, scheda, ctx){
   if(FOGLI_TIPI.indexOf(tipo)<0) throw new Error("foglio non previsto: "+tipo);
-  ctx=ctx||{}; var sc=scheda||{}, ev=ctx.ev||{}, dis=ctx.disegno||{}, perMe=(tipo==="me");
-  var M={tipo:tipo, titolo:"", data:"", dataIso:"", ora:"", luogo:"", orari:[], logistica:[], chiporta:[], pasti:[], materiali:[], contatto:"", sezioni:[], fuori:[], numeri:fogliNumeri(sc), scheda:0};
+  ctx=ctx||{}; var sc=scheda||{}, ev=ctx.ev||{}, dis=ctx.disegno||{}, perMe=(tipo==="me"), rimessi=ctx.rimessi||{};
+  var M={tipo:tipo, titolo:"", data:"", dataIso:"", ora:"", luogo:"", orari:[], logistica:[], chiporta:[], pasti:[], materiali:[], contatto:"", contattoRiga:null,
+         sezioni:[], fuori:[], rileggere:[], diversi:[], numeri:fogliNumeri(sc), scheda:0};
   var scelto=M.numeri.filter(function(x){ return x.id===ctx.tel; })[0]||null;
-  var fuori=function(sez, riga, motivo){ if(scelto && scelto.sez===sez && scelto.riga===riga) return; if(!perMe) M.fuori.push({sez:sez, testo:riga, motivo:motivo}); };
+  var fuori=function(sez, testo, motivo){
+    if(perMe) return;
+    if(scelto && motivo==="riservato" && scelto.sez===sez && scelto.riga===testo && fogliSoloNumero(scelto)) return;
+    M.fuori.push({sez:sez, testo:testo, motivo:motivo});
+  };
+  /* una voce secondo il giudizio: entra, aspetta la casella, o resta fuori */
+  var decidi=function(sez, testo, j, entra){
+    if(!j){ entra(); return; }
+    if(j!=="rileggere"){ fuori(sez, testo, j); return; }
+    var key=sez+"|"+testo, dentro=!!rimessi[key];
+    M.rileggere.push({key:key, sez:sez, testo:testo, dentro:dentro});
+    if(dentro) entra();
+  };
 
-  /* testata: Evento, Data, Ora, Luogo dalla sezione Info; altrimenti dal documento. Un campo incerto o riservato si lascia vuoto. */
+  /* testata: Evento, Data, Ora, Luogo dalla sezione Info; altrimenti dal documento */
   var campi={}, altreInfo=[];
   fogliRighe(sc.info).forEach(function(riga){
     var m=/^([^:]{2,20}):\s*(.+)$/.exec(riga), k=m ? pianoPiega(m[1]).trim() : "";
     k=({evento:"titolo",titolo:"titolo",data:"data",ora:"ora",luogo:"luogo"})[k];
     if(!k || campi[k]!==undefined){ altreInfo.push(riga); return; }
-    var j=perMe ? "" : fogliGiudica(riga);
-    if(j){ campi[k]=""; fuori("info", riga, j); return; }
-    campi[k]=perMe ? m[2].trim() : schPulisci(m[2]); M.scheda++;
+    var valore=perMe ? m[2].trim() : schPulisci(m[2]);
+    campi[k]="";
+    decidi("info", riga, perMe ? "" : fogliGiudica(riga, valore, {titolo:k==="titolo"}), function(){
+      campi[k]=valore; M.scheda++; if(!perMe && fogliAccorciata(m[2], valore)) fuori("info", riga, "accorciata");
+    });
   });
-  var buono=function(x){ x=String(x||"").trim(); return (perMe || !fogliGiudica(x)) ? x : ""; };
-  M.titolo=campi.titolo!==undefined ? campi.titolo : buono(titoloSenzaVersione(ev.titolo||""));
-  M.luogo=campi.luogo!==undefined ? campi.luogo : buono(ev.luogo);
-  M.ora=campi.ora||"";
-  if(campi.data!=="") M.dataIso=pianoData(sc.info, ev.evDate)||"";
+  var daDoc=function(campo, valore, opz){
+    valore=fogliNorm(valore).trim(); if(!valore) return;
+    decidi("info", valore, perMe ? "" : fogliGiudica(valore, valore, opz), function(){ M[campo]=valore; });
+  };
+  if(campi.titolo!==undefined) M.titolo=campi.titolo; else daDoc("titolo", titoloSenzaVersione(ev.titolo||""), {titolo:true});
+  if(campi.luogo!==undefined) M.luogo=campi.luogo; else daDoc("luogo", ev.luogo||"");
+  if(campi.ora!==undefined) M.ora=campi.ora; else daDoc("ora", ev.evTime||"");
+  if(campi.data!==""){
+    M.dataIso=pianoData(sc.info, ev.evDate)||"";
+    if(!M.dataIso && (campi.data || ev.evDate)) fuori("info", [campi.data, ev.evDate].filter(Boolean).join(" / "), "chiarire");   /* due date diverse, o una che non si legge */
+  }
   M.data=M.dataIso ? M.dataIso.split("-").reverse().join("/") : "";
 
-  /* convocazioni e orari: Ora, Cosa, Chi, Dove; la colonna Nota non esce mai */
-  if(!perMe) pianoGiornata(sc.convocazioni).forEach(function(r){
-    if(!r.cosa && !r.ora && !r.quando && !r.chi && !r.dove) return;
-    var c={giorno:r.giorno, ora:r.ora ? r.ora+(r.fine?"–"+r.fine:"") : schPulisci(r.quando), cosa:schPulisci(r.cosa), chi:schPulisci(r.chi), dove:schPulisci(r.dove)};
-    var riga=[c.giorno, c.ora, r.cosa, r.chi, r.dove].filter(Boolean).join(" · ");
-    var j=fogliRiservato([c.cosa,c.chi,c.dove,schPulisci(r.quando)].join(" | ")) ? "riservato"
-        : (r.stato!=="chiaro" || !c.ora || !c.cosa || fogliIncerto([r.quando,r.cosa,r.chi,r.dove].join(" | "))) ? "chiarire" : "";
-    if(!j && tipo==="musicisti" && /^(service|tecnic|facchin|crew|sala)/.test(pianoPiega(c.chi))) j="altro";   /* lo scarico non è una convocazione dei musicisti */
-    if(j) fuori("convocazioni", riga, j); else { M.orari.push(c); M.scheda++; }
-  });
+  /* convocazioni e orari: Ora, Cosa, Chi, Dove. La colonna Nota non esce mai; una tabella con colonne diverse non si indovina. */
+  if(!perMe) (function(){
+    var linee=fogliNorm(sc.convocazioni).split("\n").filter(function(r){ return r.trim(); }), buone=[], altre=[], notaDi=[];
+    for(var i=0;i<linee.length;i++){
+      var c=schedaCelle(linee[i]);
+      if(!c){ buone.push(linee[i]); notaDi.push(""); continue; }
+      var j=i; while(j<linee.length && schedaCelle(linee[j])) j++;
+      var blocco=linee.slice(i,j), testa=(blocco[1] && fogliSeparatore(schedaCelle(blocco[1]))) ? c.map(function(x){ return pianoPiega(x).trim(); }) : null;
+      var standard=!!testa && testa.every(function(x){ return /^(ora|orario|cosa|chi|dove|nota|note)$/.test(x); }) && /^(ora|orario)$/.test(testa[0]) && testa.indexOf("cosa")>0;
+      var iNota=standard ? Math.max(testa.indexOf("nota"), testa.indexOf("note")) : -1;
+      blocco.forEach(function(r,n){
+        var celle=schedaCelle(r);
+        if(fogliSeparatore(celle) || (testa && n===0)){ if(standard){ buone.push(r); notaDi.push(""); } return; }
+        if(standard){ buone.push(r); notaDi.push(iNota>=0 ? (celle[iNota]||"") : ""); }
+        else { var t=celle.filter(Boolean).join(" · "); if(t) altre.push(t); }
+      });
+      i=j-1;
+    }
+    pianoGiornata(buone.join("\n")).forEach(function(r){
+      var nota=String(notaDi[r.n]||"").trim();
+      if(!r.cosa && !r.ora && !r.quando && !r.chi && !r.dove && !nota) return;
+      var c={giorno:r.giorno, ora:r.ora ? r.ora+(r.fine?"–"+r.fine:"") : schPulisci(r.quando), cosa:schPulisci(r.cosa), chi:schPulisci(r.chi), dove:schPulisci(r.dove)};
+      var riga=[c.giorno, c.ora, r.cosa, r.chi, r.dove].filter(Boolean).join(" · ");
+      var cambiata=/\b(annull\w*|spostat\w*|rinvi\w*|sospes\w*|salt(a|ata|ato)|da confermare|non confermat\w*|cambiat\w*|cancel\w*|moved|postpon\w*|tbc)\b/i.test(nota);
+      var tutto=[c.cosa,c.chi,c.dove,schPulisci(r.quando)].join(" | ");
+      var j=fogliRiservato(tutto) || (cambiata && fogliRiservato(nota)) ? "riservato" : "";
+      if(!j && tipo==="musicisti"){
+        var chi=pianoPiega(c.chi);   /* lo scarico non è una convocazione dei musicisti */
+        if(/(service|fonic|tecnic|facchin|crew|stagehand|engineer|^sala\b)/.test(chi) && !/(band|orchestr|music|coro|cantant|tutti|all\b|choir)/.test(chi)) j="altro";
+      }
+      var mostrata=riga+(nota ? " · Nota: "+nota : "");
+      if(!j){
+        if(cambiata) j="rileggere";   /* la nota dice che l'orario non è più quello */
+        else if(r.stato!=="chiaro" || !c.ora || !c.cosa || fogliIncerto([r.quando,r.cosa,r.chi,r.dove].join(" | "))) j="chiarire";
+        else if(fogliSpia(tutto) || /\d/.test(fogliSenzaSicure(tutto))) j="rileggere";
+      }
+      decidi("convocazioni", j==="rileggere" ? mostrata : riga, j, function(){
+        M.orari.push(c); M.scheda++;
+        if(fogliAccorciata([r.cosa,r.chi,r.dove].join(" "), [c.cosa,c.chi,c.dove].join(" "))) fuori("convocazioni", riga, "accorciata");
+      });
+      if(nota && !cambiata) fuori("convocazioni", "Nota: "+nota, fogliRiservato(nota) ? "riservato" : "altro");
+    });
+    altre.forEach(function(t){
+      var j=fogliGiudica(t);
+      decidi("convocazioni", t, j==="" ? "rileggere" : j, function(){ M.orari.push({giorno:"", ora:"", cosa:schPulisci(t), chi:"", dove:""}); M.scheda++; });
+    });
+  })();
 
   /* logistica: solo le etichette ammesse per quel foglio */
   if(!perMe) fogliRighe(sc.logistica).forEach(function(riga){
     var v=pianoVoci(riga)[0]; if(!v) return;
-    var e=pianoPiega(v.etichetta), pulito=schPulisci(v.testo), j=fogliGiudica(riga, schPulisci(v.etichetta+": "+v.testo));
-    if(!j && (!e || !FOGLI_LOGISTICA[tipo].test(e) || !pulito)) j="altro";
-    if(j){ fuori("logistica", riga, j); return; }
-    (tipo==="service" && FOGLI_MATERIALE.test(e) ? M.chiporta : M.logistica).push({k:v.etichetta, v:pulito}); M.scheda++;
+    var pulito=schPulisci(v.testo), et=schPulisci(v.etichetta);
+    var j=fogliGiudica(riga, et+": "+pulito, {conta:/^(leggi|sedi|sgabell|monitor|spie|wedge|pedan|camerin|squadra|tecnic|facchin|chairs?|stools?|music stands?|risers?|dressing|crew)/.test(pianoPiega(et))});
+    if(j!=="riservato" && j!=="chiarire" && (!fogliEtichetta(tipo, v.etichetta) || !pulito)) j="altro";
+    decidi("logistica", riga, j, function(){
+      var e=pianoPiega(v.etichetta);
+      (tipo==="service" && FOGLI_MATERIALE.test(e) ? M.chiporta : M.logistica).push({k:v.etichetta, v:pulito}); M.scheda++;
+      if(fogliAccorciata(v.testo, pulito)) fuori("logistica", riga, "accorciata");
+    });
   });
   if(!perMe) fogliRighe(sc.pasti).forEach(function(riga){
     var pulito=schPulisci(riga), j=fogliGiudica(riga, pulito);
-    if(!j && (tipo!=="musicisti" || !pulito)) j="altro";
-    if(j) fuori("pasti", riga, j); else { M.pasti.push(pulito); M.scheda++; }
+    if(j!=="riservato" && j!=="chiarire" && (tipo!=="musicisti" || !pulito)) j="altro";
+    decidi("pasti", riga, j, function(){ M.pasti.push(pulito); M.scheda++; if(fogliAccorciata(riga, pulito)) fuori("pasti", riga, "accorciata"); });
   });
   /* le altre sezioni non entrano in nessun foglio per altri */
   if(!perMe){
-    altreInfo.forEach(function(riga){ fuori("info", riga, fogliGiudica(riga)||"altro"); });
-    ["organico","scaletta","mixerini","note","post_concerto"].forEach(function(k){ fogliRighe(sc[k]).forEach(function(riga){ fuori(k, riga, "altro"); }); });
+    altreInfo.forEach(function(riga){ fuori("info", riga, fogliRiservato(riga) ? "riservato" : "altro"); });
+    ["organico","scaletta","mixerini","note","post_concerto"].forEach(function(k){ fogliRighe(sc[k]).forEach(function(riga){ fuori(k, riga, fogliRiservato(riga) ? "riservato" : "altro"); }); });
   } else {
     ["info","convocazioni","organico","logistica","pasti","scaletta","mixerini","note","post_concerto"].forEach(function(k){
       var righe=fogliRighe(sc[k]); if(righe.length){ M.sezioni.push({sez:k, righe:righe}); M.scheda+=righe.length; }
@@ -154,25 +316,48 @@ function foglioModello(tipo, scheda, ctx){
     if(persone) M.materiali.push({t:"Persone", righe:[["Persone sul palco", String(persone)]]});
     (dis.sezioni||[]).forEach(function(z){
       if(tipo==="service" && z.t==="Dal teatro") return;
-      var righe=z.righe.filter(function(r){
-        if(perMe) return true;
-        var testoUtente=/^(Alimentazione|Dal teatro|Sedie senza braccioli)$/.test(r[0]);
-        var j=fogliRiservato(r[1]) ? "riservato" : (testoUtente && fogliIncerto(r[1])) ? "chiarire" : "";
-        if(j) M.fuori.push({sez:"palco", testo:r[0]+": "+r[1], motivo:j});
-        return !j;
+      var blocco={t:z.t, righe:[]};
+      z.righe.forEach(function(r){
+        var valore=fogliNorm(r[1]), riga=[r[0], valore];
+        if(perMe){ blocco.righe.push(riga); return; }
+        if(/^(nessun[aoe]?|—|-|0)$/i.test(valore.trim())) return;   /* «Sedie con braccioli: nessuna» non serve a chi lo riceve */
+        /* scritto dall'utente: alimentazione e materiali chiesti al teatro. Il resto lo conta l'app. */
+        var libero=/^(Alimentazione|Dal teatro)$/.test(r[0]);
+        var j=fogliRiservato(valore) ? "riservato" : libero ? fogliGiudica(valore, valore.replace(/\(indicata dal teatro\)/,"")) : (r[0]==="Sedie senza braccioli" && fogliIncerto(valore)) ? "chiarire" : "";
+        decidi("palco", r[0]+": "+valore, j, function(){ blocco.righe.push(riga); });
       });
-      if(righe.length) M.materiali.push({t:z.t, righe:righe});
+      if(blocco.righe.length) M.materiali.push(blocco);
     });
     if((tipo==="service" || perMe) && dis.ascolti){   /* al service gli ascolti servono per primi */
       var asc={t:"Ascolti", righe:[["Ascolti", String(dis.ascolti).replace(/^Ascolti:\s*/,"")]]};
       if(tipo==="service") M.materiali.splice(persone?1:0, 0, asc); else M.materiali.push(asc);
     }
+    /* la corrente scritta nella logistica sta nello stesso blocco delle prese del palco */
+    var corr=perMe ? null : M.materiali.filter(function(z){ return z.t==="Corrente"; })[0];
+    if(corr){
+      var sua=function(c){ return /^(corrente|prese|alimentazione|power)/.test(pianoPiega(c.k)); };
+      var mie=M.logistica.filter(sua).map(function(c){ return [c.k, c.v]; });
+      if(mie.length){ corr.mie=mie; M.logistica=M.logistica.filter(function(c){ return !sua(c); }); }
+    }
   }
-  if(scelto && !perMe) M.contatto=(scelto.etichetta ? scelto.etichetta+": " : "")+(scelto.nome ? scelto.nome+" " : "")+scelto.numero;
+  /* un numero scritto diverso da quello del disegno: si dice a chi prepara il foglio, il foglio non cambia */
+  var conti=dis.conti;
+  if(conti && tipo!=="musicisti"){
+    var sedie=(conti.sedie && conti.sedie.n)|0, attesi=[[/^(leggi|music stands?)/, [conti.leggii|0, (conti.leggii|0)+(conti.leggiiDirettore|0)]],
+      [/^(sedi|chairs?)/, [sedie, sedie+(conti.poltrone|0)]], [/^(sgabell|stools?)/, [conti.sgabelli|0]]];
+    var scritte=perMe ? fogliRighe(sc.logistica).map(function(r){ var v=pianoVoci(r)[0]||{}; return {k:v.etichetta||"", v:v.testo||""}; }) : M.logistica.concat(M.chiporta);
+    scritte.forEach(function(c){
+      var n=/^\s*(\d{1,3})(?![\d.,:\/\-]\d|\d)/.exec(c.v); if(!n) return;
+      attesi.forEach(function(a){ if(a[0].test(pianoPiega(c.k)) && a[1].indexOf(+n[1])<0) M.diversi.push({voce:c.k, scritto:+n[1], disegno:a[1][0]}); });
+    });
+  }
+  if(scelto && !perMe){
+    M.contatto=(scelto.etichetta ? scelto.etichetta+": " : "")+(scelto.nome ? scelto.nome+" " : "")+scelto.numero;
+    M.contattoRiga={k:scelto.etichetta, v:(scelto.nome ? scelto.nome+" " : "")+scelto.numero};
+  }
   return M;
 }
 
-/* ---------- i titoli, nella lingua del documento (PDF) e in quella dell'app (pannello) ---------- */
 function fogliTitoliDoc(){
   return {teatro:docT("foglio.teatro"), service:docT("foglio.service"), musicisti:docT("foglio.musicisti"), me:docT("foglio.me"), evento:docT("foglio.evento"),
     orari:docT("foglio.orari"), convocazioni:docT("foglio.convocazioni"), ora:docT("foglio.ora"), cosa:docT("foglio.cosa"), chi:docT("foglio.chi"), dove:docT("foglio.dove"),
@@ -196,100 +381,166 @@ function fogliGiorno(iso, lingua){
   try{ return new Date(iso+"T12:00:00Z").toLocaleDateString(lingua==="en"?"en-GB":"it-IT",{weekday:"long", timeZone:"UTC"}); }catch(e){ return ""; }
 }
 
-/* ---------- il PDF (A4 verticale, solo testo vettoriale). opz = {L: fogliTitoliDoc(), lingua, utente(testo): lo protegge dalla traduzione} ----------
-   Il piè di pagina («GG/MM/AAAA HH:MM · 1 di N», credito, a 16 mm dal bordo) lo mette chi chiama. */
+/* «Etichetta: testo» → due colonne; un orario o una frase restano a riga intera */
+function fogliCoppia(riga){
+  var m=/^([^:·|]{2,34}):\s+(\S.*)$/.exec(String(riga||""));
+  return m && /[A-Za-zÀ-ÿ]/.test(m[1]) ? {k:m[1].trim(), v:m[2].trim()} : {k:"", v:String(riga||"")};
+}
+/* dove andare a capo pagina: davanti a quali blocchi (h = altezze in mm; cap = altezza utile; minimo = quanto deve restare sull'ultima
+   pagina perché non sembri un avanzo). Il primo blocco è l'intestazione e non resta mai solo. Un blocco più alto di una pagina si spezza da sé. */
+function foglioSalti(h, cap, minimo){
+  var tot=h.reduce(function(a,x){ return a+x; }, 0), n=h.length, i, k;
+  if(tot<=cap) return [];
+  if(tot<=2*cap){
+    var buono=0, primo=0, testa=0;
+    for(k=1;k<n;k++){
+      testa+=h[k-1];
+      if(k<2 || testa>cap || tot-testa>cap) continue;
+      primo=k; if(tot-testa>=minimo) buono=k;
+    }
+    if(buono||primo) return [buono||primo];
+  }
+  var salti=[], acc=h[0]||0;
+  for(i=1;i<n;i++){
+    if(i>1 && acc+h[i]>cap && h[i]<=cap){ salti.push(i); acc=h[i]; }
+    else { acc+=h[i]; if(acc>cap) acc=acc%cap; }
+  }
+  return salti;
+}
+
+/* ---------- il PDF (A4 verticale, solo testo vettoriale). opz = {L: fogliTitoliDoc(), lingua, stato, utente(testo): lo protegge dalla traduzione} ----------
+   Il piè di pagina («GG/MM/AAAA HH:MM · 1 di N», credito, a 16 mm dal fondo) lo mette chi chiama. */
 function foglioDisegna(doc, M, opz){
-  var L=opz.L, utente=opz.utente||function(){}, X=18, W=174, YMAX=270, y=18;
-  var nuova=function(h){ if(y+h>YMAX){ doc.addPage("a4","portrait"); y=18; } };
+  var L=opz.L, utente=opz.utente||function(){}, X=18, W=174, YMAX=270, Y0=18, y=Y0, misura=false, d=doc;
+  var nuova=function(h){ if(!misura && y+h>YMAX){ d.addPage("a4","portrait"); y=Y0; } };
   /* testo a capo in w mm: mio = scritto dall'utente (non si traduce). Torna le righe già spezzate. */
   var spezza=function(t, w, pt, bold, mio){
-    schFont(doc, pt, bold); t=String(t);
+    schFont(d, pt, bold); t=String(t);
     if(mio) utente(t);
-    var r=doc.splitTextToSize(t, w); if(mio) r.forEach(utente);
+    var r=d.splitTextToSize(t, w); if(mio) r.forEach(utente);
     return r;
   };
+  var alt=function(n, pt){ return n*pt*SCH_MM_PT*1.22; };
   var scrivi=function(righe, x, yy, pt, bold, grigio){
-    schFont(doc, pt, bold); if(grigio) doc.setTextColor(85,85,85);
-    righe.forEach(function(r,i){ doc.text(r, x, yy+pt*SCH_MM_PT*0.82+i*pt*SCH_MM_PT*1.22); });
-    return righe.length*pt*SCH_MM_PT*1.22;
+    schFont(d, pt, bold); if(grigio) d.setTextColor(85,85,85);
+    righe.forEach(function(r,i){ d.text(r, x, yy+pt*SCH_MM_PT*0.82+i*pt*SCH_MM_PT*1.22); });
+    return alt(righe.length, pt);
   };
-  var pezzo=function(t, pt, bold, mio, grigio){ var r=spezza(t, W, pt, bold, mio), h=r.length*pt*SCH_MM_PT*1.22; nuova(h); scrivi(r, X, y, pt, bold, grigio); y+=h; };
+  /* più colonne affiancate; se non stanno in una pagina si va avanti riga per riga, senza perdere niente */
+  var colonne=function(col, pt){
+    var n=Math.max.apply(null, col.map(function(c){ return c.righe.length; }));
+    if(alt(n,pt)<=YMAX-Y0){ nuova(alt(n,pt)); col.forEach(function(c){ scrivi(c.righe, c.x, y, pt, c.bold, c.grigio); }); y+=alt(n,pt); return; }
+    for(var i=0;i<n;i++){ nuova(alt(1,pt)); col.forEach(function(c){ if(c.righe[i]!==undefined) scrivi([c.righe[i]], c.x, y, pt, c.bold, c.grigio); }); y+=alt(1,pt); }
+  };
+  var pezzo=function(t, pt, bold, mio, grigio){ colonne([{x:X, righe:spezza(t, W, pt, bold, mio), bold:bold, grigio:grigio}], pt); };
   var sezione=function(t, mio){
-    y+=4; nuova(18);   /* il titolo non resta solo in fondo alla pagina */
-    var r=spezza(t, W, 11, true, mio); y+=scrivi(r, X, y, 11, true)+1;
-    doc.setDrawColor(209,213,219); doc.setLineWidth(0.25); doc.line(X, y, X+W, y); y+=2.6;
+    y+=2.6; nuova(14);   /* il titolo non resta solo in fondo alla pagina */
+    var r=spezza(t, W, 11, true, mio); y+=scrivi(r, X, y, 11, true)+0.6;
+    d.setDrawColor(209,213,219); d.setLineWidth(0.25); d.line(X, y, X+W, y); y+=1.8;
   };
   /* coppie etichetta · valore; una voce senza etichetta occupa la riga intera */
   var coppie=function(lista, mioK, mioV){
     lista.forEach(function(c){
-      if(!c.k){ pezzo(c.v, 10, false, mioV); y+=1.6; return; }
-      var k=spezza(c.k, 46, 10, true, mioK), v=spezza(c.v, W-50, 10, false, mioV), h=Math.max(k.length, v.length)*10*SCH_MM_PT*1.22+1.6;
-      nuova(h); scrivi(k, X, y, 10, true); scrivi(v, X+50, y, 10, false); y+=h;
+      if(!c.k){ pezzo(c.v, 10, false, mioV); y+=1.1; return; }
+      var k=spezza(c.k, 46, 10, true, mioK), v=spezza(c.v, W-50, 10, false, mioV);
+      colonne([{x:X, righe:k, bold:true}, {x:X+50, righe:v}], 10); y+=1.1;
     });
   };
+  var me=M.tipo==="me", bandiera=me ? (String(L[M.tipo])+" · "+String(L.nonDaMandare)).toUpperCase()+(opz.stato ? " · "+String(opz.stato).toUpperCase() : "") : "";
 
-  pezzo(String(L[M.tipo]).toUpperCase()+(M.tipo==="me" ? " · "+L.nonDaMandare.toUpperCase() : "")+(opz.stato ? " · "+String(opz.stato).toUpperCase() : ""), 9, true, false, true); y+=1.2;
-  pezzo(M.titolo||L.evento, 17, true, !!M.titolo); y+=0.8;
-  var quando=[M.data, fogliGiorno(M.dataIso, opz.lingua), M.ora ? L.inizio+" "+M.ora : ""].filter(Boolean).join(" · ");
-  if(quando) pezzo(quando, 10.5, false);
-  if(M.luogo) pezzo(M.luogo, 10.5, false, true);
-  y+=2; doc.setDrawColor(31,41,55); doc.setLineWidth(0.5); doc.line(X, y, X+W, y); y+=1;
-
-  if(M.orari.length){
+  var blocchi=[];
+  blocchi.push(function(){
+    if(!me){ pezzo(String(L[M.tipo]).toUpperCase()+(opz.stato ? " · "+String(opz.stato).toUpperCase() : ""), 9, true, false, true); y+=1.2; }
+    pezzo(M.titolo||L.evento, 17, true, !!M.titolo); y+=0.8;
+    var quando=[M.data, fogliGiorno(M.dataIso, opz.lingua), M.ora ? L.inizio+" "+M.ora : ""].filter(Boolean).join(" · ");
+    if(quando) pezzo(quando, 10.5, false);
+    if(M.luogo) pezzo(M.luogo, 10.5, false, true);
+    y+=1.6; d.setDrawColor(31,41,55); d.setLineWidth(0.5); d.line(X, y, X+W, y); y+=0.6;
+  });
+  if(M.orari.length) blocchi.push(function(){
     sezione(M.tipo==="musicisti" ? L.convocazioni : L.orari);
     var col=[24,74,44,32], piuGiorni=M.orari.some(function(r){ return r.giorno && r.giorno!==(M.data||"").slice(0,5); });
     var righe=M.orari.map(function(r){ return {c:[(piuGiorni && r.giorno ? r.giorno+" " : "")+r.ora, r.cosa, r.chi, r.dove]}; });
     righe.forEach(function(r){ r.c.forEach(function(t,k){ spezza(t, col[k]-3.2, 10, false, true); }); });   /* le celle le spezza schTab: qui si proteggono i pezzi */
-    var t=schTab(doc, {x:X, y:y, col:col, testa:[L.ora, L.cosa, L.chi, L.dove], righe:righe, pt:10, yMax:YMAX, nuovaPagina:function(){ doc.addPage("a4","portrait"); return 18; }});
-    y=t.y+1;
-  }
-  if(M.logistica.length){ sezione(fogliTitoloLogistica(M, L)); coppie(M.logistica, true, true); }
-  if(M.chiporta.length){ sezione(L.chiporta); coppie(M.chiporta, true, true); }
-  if(M.pasti.length){ sezione(L.pasti); coppie(M.pasti.map(function(p){ return {k:"", v:p}; }), false, true); }
-  M.sezioni.forEach(function(z){ sezione(L.sez[z.sez]||z.sez); coppie(z.righe.map(function(r){ return {k:"", v:r}; }), false, true); });
-  M.materiali.forEach(function(z){
+    var t=schTab(d, {x:X, y:y, col:col, testa:[L.ora, L.cosa, L.chi, L.dove], righe:righe, pt:10, yMax:misura ? 1e6 : YMAX, nuovaPagina:function(){ d.addPage("a4","portrait"); return Y0; }});
+    y=t.y+0.6;
+  });
+  if(M.logistica.length) blocchi.push(function(){ sezione(fogliTitoloLogistica(M, L)); coppie(M.logistica, true, true); });
+  if(M.chiporta.length) blocchi.push(function(){ sezione(L.chiporta); coppie(M.chiporta, true, true); });
+  if(M.pasti.length) blocchi.push(function(){ sezione(L.pasti); coppie(M.pasti.map(fogliCoppia), true, true); });
+  /* «Per me»: prima le sezioni della scheda, poi i conti del palco */
+  M.sezioni.forEach(function(z){ blocchi.push(function(){ sezione(L.sez[z.sez]||z.sez); coppie(z.righe.map(fogliCoppia), true, true); }); });
+  M.materiali.forEach(function(z){ blocchi.push(function(){
     sezione(z.t==="Persone" ? L.persone : z.t==="Ascolti" ? L.ascolti : z.t);
     coppie(z.righe.map(function(r){ return {k:r[0]==="Persone sul palco" ? L.personeSulPalco : r[0]==="Ascolti" ? L.ascolti : r[0], v:r[1]}; }), false, false);
-  });
-  if(M.contatto){ sezione(L.contatto); pezzo(M.contatto, 11, true, true); }
-  if(fogliVuoto(M)){ y+=5; pezzo(L.vuoto, 10, false); }
-  if(M.materiali.length){ y+=3; pezzo(L.nota, 8.5, false, false, true); }
+    if(z.mie) coppie(z.mie.map(function(r){ return {k:r[0], v:r[1]}; }), true, true);   /* scritte dall'utente: non si traducono */
+  }); });
+  if(M.contattoRiga) blocchi.push(function(){ sezione(L.contatto); coppie([{k:M.contattoRiga.k||L.contatto, v:M.contattoRiga.v}], !!M.contattoRiga.k, true); });
+  var coda=function(){
+    if(fogliVuoto(M)){ y+=5; pezzo(L.vuoto, 10, false); }
+    if(M.materiali.length){ y+=2; pezzo(L.nota, 8.5, false, false, true); }
+  };
+  var ultimo=blocchi[blocchi.length-1]; blocchi[blocchi.length-1]=function(){ ultimo(); coda(); };
+
+  /* prima si misura ogni blocco senza disegnare, poi si decide dove andare a capo pagina */
+  var muto=function(){};
+  misura=true;
+  d=new Proxy(doc, {get:function(o,p){ if(p==="text"||p==="line"||p==="rect"||p==="roundedRect"||p==="addPage") return muto; var v=o[p]; return typeof v==="function" ? v.bind(o) : v; }});
+  var h=blocchi.map(function(b){ y=0; b(); return y; });
+  misura=false; d=doc; y=Y0;
+  var salti=foglioSalti(h, YMAX-Y0, 74);   /* 74 mm = un quarto di A4 */
+  blocchi.forEach(function(b,i){ if(salti.indexOf(i)>=0){ d.addPage("a4","portrait"); y=Y0; } b(); });
+  if(me){   /* su OGNI pagina: questo foglio non si manda */
+    var n=doc.getNumberOfPages();
+    for(var p=1;p<=n;p++){ doc.setPage(p); schFont(doc, 13, true); utente(bandiera); doc.text(bandiera, X, 12.5); }
+    doc.setPage(n);
+  }
 }
 
 /* ---------- l'anteprima nel pannello: cosa entrerà, cosa resta fuori, il numero ---------- */
 function fogliBloccoHtml(){
   var L=fogliTitoliUi();
+  var tasto=function(t, scritta){ return '<button type="button" class="sc-b sc-ghost" data-sc="fg-apri" data-s="'+t+'">'+schedaEsc(scritta)+'</button>'; };
   return '<div class="pp-bl pp-fg"><div class="pp-h">'+schedaEsc(uiT("foglio.daMandare"))+'<i>PDF</i></div><div class="pp-fgb">'+
-    FOGLI_TIPI.map(function(t){ return '<button type="button" class="sc-b sc-ghost" data-sc="fg-apri" data-s="'+t+'">'+schedaEsc(L[t])+'</button>'; }).join("")+'</div></div>';
+    FOGLI_TIPI.filter(function(t){ return t!=="me"; }).map(function(t){ return tasto(t, L[t]); }).join("")+'</div></div>'+
+    '<div class="pp-bl pp-fg"><div class="pp-h">'+schedaEsc(uiT("foglio.solotuo"))+'</div><div class="pp-fgb pp-uno">'+tasto("me", uiT("foglio.perMeTasto"))+'</div></div>';
 }
 function fogliAnteprimaHtml(M, stato){
   var L=fogliTitoliUi(), en=(typeof I18N!=="undefined" && I18N.lang==="en"), h="";
   var app=function(t){ return uTxt(en ? (_docEnTrad(String(t))||String(t)) : String(t)); };   /* le righe fatte dall'app, nella lingua dell'app */
   var bl=function(t, righe){ if(righe.length) h+='<div class="pp-bl"><div class="pp-h">'+schedaEsc(t)+'</div>'+righe.join("")+'</div>'; };
   var rg=function(k, v){ return '<div class="pp-fr">'+(k?'<b>'+schedaEsc(k)+'</b> ':'')+schedaEsc(v)+'</div>'; };
+  var coppia=function(t){ var c=fogliCoppia(t); return rg(c.k, c.v); };
   h+='<div class="pp-fn">'+schedaEsc(M.tipo==="me" ? uiT("foglio.avvisoMe") : uiT("foglio.avvisoAltri"))+'</div>';
   if(M.titolo||M.data||M.luogo||M.ora) h+='<div class="pp-ft"><b>'+schedaEsc(M.titolo||L.evento)+'</b><span>'+schedaEsc([M.data, M.ora ? L.inizio+" "+M.ora : "", M.luogo].filter(Boolean).join(" · "))+'</span></div>';
   bl(M.tipo==="musicisti" ? L.convocazioni : L.orari, M.orari.map(function(r){ return rg([r.giorno, r.ora].filter(Boolean).join(" "), [r.cosa, r.chi, r.dove].filter(Boolean).join(" · ")); }));
   bl(fogliTitoloLogistica(M, L), M.logistica.map(function(c){ return rg(c.k, c.v); }));
   bl(L.chiporta, M.chiporta.map(function(c){ return rg(c.k, c.v); }));
-  bl(L.pasti, M.pasti.map(function(p){ return rg("", p); }));
-  M.sezioni.forEach(function(z){ bl(L.sez[z.sez]||z.sez, z.righe.map(function(r){ return rg("", r); })); });
+  bl(L.pasti, M.pasti.map(coppia));
+  M.sezioni.forEach(function(z){ bl(L.sez[z.sez]||z.sez, z.righe.map(coppia)); });
   M.materiali.forEach(function(z){
     bl(z.t==="Persone" ? L.persone : z.t==="Ascolti" ? L.ascolti : app(z.t), z.righe.map(function(r){
-      return rg(r[0]==="Persone sul palco" ? L.personeSulPalco : r[0]==="Ascolti" ? L.ascolti : app(r[0]), app(r[1])); }));
+      return rg(r[0]==="Persone sul palco" ? L.personeSulPalco : r[0]==="Ascolti" ? L.ascolti : app(r[0]), app(r[1])); })
+      .concat((z.mie||[]).map(function(r){ return rg(r[0], r[1]); })));
   });
-  if(M.contatto) bl(L.contatto, [rg("", M.contatto)]);
+  if(M.contattoRiga) bl(L.contatto, [rg(M.contattoRiga.k, M.contattoRiga.v)]);
+  if(M.rileggere.length){
+    var attesa=M.rileggere.filter(function(f){ return !f.dentro; }).length;
+    h+='<div class="pp-bl pp-ril"><div class="pp-h">'+schedaEsc(uiT("foglio.rileggere"))+'<i>'+attesa+'</i></div><div class="pp-fn">'+schedaEsc(uiT("foglio.rileggereAiuto"))+'</div>'+
+      M.rileggere.map(function(f){ return '<label class="pp-chk"><input type="checkbox" data-fg="rimetti" data-k="'+schedaEsc(f.key)+'"'+(f.dentro?" checked":"")+'><span>'+schedaEsc(f.testo)+'</span></label>'; }).join("")+'</div>';
+  }
   if(M.fuori.length){
-    var motivi=[["chiarire", uiT("foglio.fuoriChiarire")], ["riservato", uiT("foglio.fuoriRiservato")], ["altro", uiT("foglio.fuoriAltro")]];
+    var motivi=[["chiarire", uiT("foglio.fuoriChiarire")], ["riservato", uiT("foglio.fuoriRiservato")], ["accorciata", uiT("foglio.fuoriAccorciata")], ["altro", uiT("foglio.fuoriAltro")]];
     h+='<details class="pp-fuori"'+(stato.apertoFuori?" open":"")+'><summary>'+schedaEsc(uiT("foglio.fuori",{n:M.fuori.length}))+'</summary>'+motivi.map(function(m){
       var l=M.fuori.filter(function(f){ return f.motivo===m[0]; });
       return l.length ? '<div class="pp-fm">'+schedaEsc(m[1])+' ('+l.length+')</div>'+l.map(function(f){ return rg("", f.testo); }).join("") : "";
     }).join("")+'</details>';
-  } else if(M.tipo!=="me") h+='<div class="pp-fn">'+schedaEsc(uiT("foglio.fuoriNiente"))+'</div>';
+  } else if(M.tipo!=="me" && !M.rileggere.some(function(f){ return !f.dentro; })) h+='<div class="pp-fn">'+schedaEsc(uiT("foglio.fuoriNiente"))+'</div>';
   if(M.tipo!=="me" && M.numeri.length){
     h+='<label class="pp-tel"><span>'+schedaEsc(uiT("foglio.telefono"))+'</span><select data-fg="tel"><option value="">'+schedaEsc(uiT("foglio.nessunNumero"))+'</option>'+
-      M.numeri.map(function(x){ return '<option value="'+x.id+'"'+(stato.tel===x.id?" selected":"")+'>'+schedaEsc([x.nome||x.etichetta, x.numero].filter(Boolean).join(" · "))+'</option>'; }).join("")+'</select></label>';
+      M.numeri.map(function(x){ return '<option value="'+schedaEsc(x.id)+'"'+(stato.tel===x.id?" selected":"")+'>'+schedaEsc([x.etichetta, x.nome, x.numero].filter(Boolean).join(" · "))+'</option>'; }).join("")+'</select></label>';
   }
+  M.diversi.forEach(function(x){ h+='<div class="sc-av" role="status">'+schedaEsc(uiT("foglio.diverso",{voce:x.voce, scritto:x.scritto, disegno:x.disegno}))+'</div>'; });
   h+='<div class="pp-fa"><button type="button" class="sc-b sc-pri" data-sc="fg-scarica"'+(stato.inCorso||fogliVuoto(M)?" disabled":"")+'>'+schedaEsc(uiT("foglio.scarica"))+'</button></div>'+
     (stato.msg?'<div class="sc-av'+(stato.msg.ko?" sc-err":"")+'" role="status">'+schedaEsc(stato.msg.testo)+'</div>':'');
   return h;

@@ -9689,7 +9689,7 @@ t("stampando al 100% il cartiglio non finisce dove la stampante non arriva", () 
   eq(L.drawH, L.ph - L.fondo - 27 - 8 - 17, "il disegno perde solo i 5,5 mm del piè, in basso");
   eq([L.drawX, L.drawY, L.drawW], [20, 17, L.pw - 40], "in alto e ai lati il disegno è dov'era");
   ok(L.M >= 15 && L.fondo >= 12 && (L.ph - L.fondo - 27) - (L.drawY + L.drawH) >= 8, "fra disegno e cartiglio restano 8 mm per «PUBBLICO» e la barra");
-  ok(/ph-16\.2, \{url:"https:\/\/stageplot\.it\/\?utm_source=pdf/.test(appjs) && /doc\.text\(credito, pw-15\.5, ph-16\.2,/.test(appjs), "il credito sta a 16 mm dal bordo");
+  ok(/ph-16\.2, \{url:"https:\/\/stageplot\.it\/\?utm_source=pdf/.test(appjs) && /doc\.text\(credito, destra, ph-16\.2,/.test(appjs) && /destra=\(opz && opz\.destra\) \|\| pw-15\.5/.test(appjs), "il credito sta a 16 mm dal bordo");
   ok(/doc\.text\(_n, _x0\+_wPre, ph-16\.2\)/.test(appjs) && /nTot=PDF_TOT_FORZATO>=n/.test(appjs), "e anche «GG/MM/AAAA HH:MM · N di M · vN» (nTot = totale forzato della cartellina A3, altrimenti le pagine del documento)");
   ok(!/ph-4\.5/.test(appjs.slice(appjs.indexOf("function pdfCredit"), appjs.indexOf("function pdfCredit") + 1500)), "niente più piè a 4,5 mm");
 });
@@ -39905,7 +39905,7 @@ t("Foglio per il teatro: stessa fonte del rider (dal teatro e alimentazione cond
 t("Foglio per il teatro: PDF A4 vettoriale «N di M» (pdfCredit), margini ≥ 15 mm, solo testo; il pulsante è dentro «Esporta avanzato» e passa dal gate", () => {
   const b = _ft(), html = leggiShell();
   ok(/format:"a4"/.test(b) && /orientation:"portrait"/.test(b), "A4 verticale");
-  ok(/pdfCredit\(doc,\{ora:pdfPieOra\(\)\}\)/.test(b), "«giorno ora · N di M» e il credito dallo stesso pdfCredit, senza versione");
+  ok(/pdfCredit\(doc,\{ora:pdfPieOra\(\), destra:192\}\)/.test(b), "«giorno ora · N di M» e il credito dallo stesso pdfCredit, senza versione");
   ok(/X=18, W=174, YMAX=270/.test(appjs), "contenuto a ≥ 18 mm dai bordi laterali e a 27 mm dal fondo");
   ok(!/addImage|svg2pdf|drawStageVector|canvas/.test(b), "solo testo vettoriale: niente immagini");
   ok(/id="pdfTeatro"[^>]*><span><b>Foglio per il teatro<\/b>/.test(html), "la voce nell'Esporta");
@@ -56673,7 +56673,7 @@ const _FG_SCHEDA = () => ({
   post_concerto: "SEGRETO-DOPO fattura" });
 const _fgMod = (tipo, sc, opz) => A.foglioModello(tipo, sc || _FG_SCHEDA(), Object.assign({ ev: { titolo: "Doc v3", luogo: "", evDate: "" }, disegno: { sezioni: [], persone: 0, ascolti: "" } }, opz || {}));
 /* tutto il testo che finirebbe nel foglio: ogni campo del modello tranne l'elenco di ciò che è rimasto fuori e i numeri offerti */
-const _fgTesto = (M) => JSON.stringify(Object.assign({}, M, { fuori: null, numeri: null }));
+const _fgTesto = (M) => JSON.stringify(Object.assign({}, M, { fuori: null, numeri: null, rileggere: null, diversi: null }));
 t("PDP 3b · fogli per altri: nessun dato riservato o incerto esce, da nessun campo della scheda", () => {
   for (const tipo of ["teatro", "service", "musicisti"]) {
     const x = _fgTesto(_fgMod(tipo));
@@ -56703,7 +56703,9 @@ t("PDP 3b · fogli: si conta ciò che resta fuori, col motivo; un telefono solo,
   ok(/Gino 3470000001/.test(uno.contatto), "il numero scelto, col suo nome: " + uno.contatto);
   eq(_fgTesto(uno).match(/345 000|0423|347 111|3331234567|333 444/g), null, "gli altri numeri restano fuori");
   eq(_fgMod("teatro", null, { tel: 99 }).contatto, "", "un id che non c'è non sceglie niente");
-  ok(uno.fuori.length === M.fuori.length - 1, "la riga del numero scelto non si conta più fra le escluse");
+  eq(uno.fuori.length, M.fuori.length, "sulla riga del numero scelto c'è un altro numero: resta contata");
+  const solo = { logistica: "Referente (Teatro): Marta E., +39 345 000 0000" };
+  eq(_fgMod("teatro", solo, { tel: _fgMod("teatro", solo).numeri[0].id }).fuori, [], "se sulla riga c'era solo lui, non si conta più");
 });
 t("PDP 3b · fogli: testata incerta o riservata non esce; date e orari non sono telefoni", () => {
   const sc = { info: "Evento: Festa 333 1234567\nData: 27/12/2026 da verificare\nOra: 21:00 da chiarire\nLuogo: da definire" };
@@ -56728,7 +56730,7 @@ t("PDP 3b · foglio per il teatro: dal disegno le stesse righe di prima; il test
   ok(/SEGRETO 340 123/.test(JSON.stringify(D.sezioni)) && /SEGRETO-AL/.test(JSON.stringify(D.sezioni)), "la prova ha davvero le due righe dell'utente");
   eq(_fgTesto(M).match(/SEGRETO|340 123/g), null);
   eq(M.fuori.filter((f) => f.sez === "palco").map((f) => f.motivo).sort(), ["chiarire", "riservato"], "escluse e contate");
-  const righe = (z) => z.flatMap((s) => s.righe.map((r) => r[0])).filter((k) => !/^(Persone|Alimentazione|Dal teatro|Attenzione)/.test(k));
+  const righe = (z) => z.flatMap((s) => s.righe.filter((r) => !/^(nessun[aoe]?|0)$/.test(r[1])).map((r) => r[0])).filter((k) => !/^(Persone|Alimentazione|Dal teatro|Attenzione)/.test(k));
   eq(righe(M.materiali), righe(D.sezioni));
   eq(M.titolo, "Concerto di prova", "niente «vN» nel titolo del foglio");
   reset();
@@ -56740,7 +56742,7 @@ t("PDP 3b · fogli: ordine (service: ascolti subito dopo le persone; per me: pri
   eq(_fgMod("me", null, { disegno: dis }).materiali.map((z) => z.t), ["Persone", "Sedute e leggii", "Ascolti"]);
   const dove = (marca) => appjs.indexOf(marca, appjs.indexOf("function foglioDisegna("));
   ok(dove("M.sezioni.forEach(") < dove("M.materiali.forEach("), "nel PDF le sezioni della scheda vengono prima dei conti del palco");
-  ok(/M\.tipo==="me" \? " · "\+L\.nonDaMandare/.test(appjs), "il foglio «Per me» dice che non è da mandare");
+  ok(/bandiera=me \? \(String\(L\[M\.tipo\]\)\+" · "\+String\(L\.nonDaMandare\)\)/.test(appjs), "il foglio «Per me» dice che non è da mandare");
   _ftProgetto(); _varianteNomeFileVera = A.varianteNomeFile;
   A.varianteNomeFile = () => " - Piano B"; ok(/ - Piano B - /.test(A.foglioTeatroNomeFile(new Date(2026, 11, 26))), "variante pulita: nel nome");
   A.varianteNomeFile = () => " - cachet 900 euro"; ok(!/900|euro/.test(A.foglioTeatroNomeFile(new Date(2026, 11, 26))), "variante con cifre: fuori dal nome");
@@ -56767,6 +56769,193 @@ t("PDP 3b · fogli per altri: codici di accesso e codice fiscale restano fuori, 
     ok(M.fuori.filter((f) => f.motivo === "riservato").length >= 4, tipo + ": contate fra le voci tenute fuori");
   }
   eq(_fgMod("teatro", sc).numeri.map((x) => x.numero), ["345 000 0000"], "nella tendina solo il telefono, non i codici");
+});
+
+/* un «documento» finto per far girare il disegno dei fogli senza jsPDF: tiene a mente pagine e scritte */
+const _fgDoc = () => {
+  const d = { pagine: 1, cur: 1, scritte: [] };
+  const doc = new Proxy(d, { get(o, k) {
+    if (k === "splitTextToSize") return (t, w) => { const n = Math.max(1, Math.floor(w / 1.8)), r = []; let x = String(t); while (x.length > n) { r.push(x.slice(0, n)); x = x.slice(n); } r.push(x); return r; };
+    if (k === "text") return (t, x, y) => o.scritte.push({ p: o.cur, t: [].concat(t).join(" "), x, y });
+    if (k === "addPage") return () => { o.pagine++; o.cur = o.pagine; };
+    if (k === "setPage") return (n) => { o.cur = n; };
+    if (k === "getNumberOfPages") return () => o.pagine;
+    if (k === "getTextWidth") return (t) => String(t).length * 1.8;
+    return k in o ? o[k] : () => {};
+  } });
+  return { d, doc };
+};
+const _fgDis = () => ({ sezioni: [
+  { t: "Sedute e leggii", righe: [["Sedie senza braccioli", "16"], ["Sedie con braccioli", "nessuna"], ["Sgabelli", "1 sgabello batteria"], ["Leggii", "13 leggii · più 1 leggio grande del direttore"], ["Podio del direttore", "1"]] },
+  { t: "Pedane e scalette", righe: [["1 pedana", "8×2 m · altezza 60 cm"], ["1 pedana", "2,5×1,25 m · altezza 40 cm"], ["Moduli 2×1 m", "10 in tutto"]] },
+  { t: "Corrente", righe: [["Prese", "230 V vicino a: wedge, tastiere"]] }], persone: 19, ascolti: "Ascolti: 3 wedge · 1 in-ear",
+  conti: { sedie: { n: 16 }, poltrone: 0, sgabelli: 1, leggii: 13, leggiiDirettore: 1 } });
+const _fgSchedaTipo = () => ({ info: "Evento: Concerto di prova\nData: 27/12/2026\nOra: 21:00\nLuogo: Teatro Esempio",
+  convocazioni: _FG_H + "| 09:00 | Scarico e montaggio | Service | Porta del palco | |\n| 15:30 | Prova microfoni | Band | Palco | |\n| 16:00 | Orchestra a leggio | Orchestra | Palco | |\n| 20:30 | Apertura porte | Sala | Ingresso | |\n| 21:00 | Concerto | Tutti | Palco | |",
+  logistica: "Scarico: Via dei Mulini, porta 2,5 m, tre gradini\nSquadra: 2 tecnici e 2 facchini\nCorrente: quadro 32 A dietro il palco\nLeggii: 24, li porta il teatro\nMonitor: li porta il service\nReferente (Teatro): Marta E., +39 345 000 0000" });
+const _fgStampa = (M) => { const { d, doc } = _fgDoc(); A.foglioDisegna(doc, M, { L: A.fogliTitoliDoc(), lingua: "it" }); return d; };
+t("PDP 3b · impaginazione: le righe vuote non vanno nei fogli per altri; la corrente scritta e le prese del palco stanno in un blocco solo", () => {
+  const M = _fgMod("service", _fgSchedaTipo(), { disegno: _fgDis() });
+  ok(!/nessuna/.test(_fgTesto(M)), "niente «nessuna»"); ok(/nessuna/.test(_fgTesto(_fgMod("me", _fgSchedaTipo(), { disegno: _fgDis() }))), "«Per me» le tiene");
+  const C = M.materiali.filter((z) => z.t === "Corrente");
+  eq(C.length, 1); eq(C[0].righe.map((r) => r[0]), ["Prese"]); eq(C[0].mie, [["Corrente", "quadro 32 A dietro il palco"]], "riga dell'utente, a parte: non si traduce");
+  ok(!M.logistica.some((c) => c.k === "Corrente"), "non due volte");
+  const senza = _fgMod("teatro", _fgSchedaTipo()); ok(senza.logistica.some((c) => c.k === "Corrente"), "senza blocco del palco resta nella logistica");
+});
+t("PDP 3b · impaginazione: dove si va a capo pagina (fra blocchi, e mai una seconda pagina quasi vuota se si può evitare)", () => {
+  eq(A.foglioSalti([30, 100, 100], 252, 74), [], "ci sta");
+  eq(A.foglioSalti([30, 100, 90, 45], 252, 74), [2], "spezzando in fondo la seconda avrebbe 45 mm: scende anche il blocco da 90");
+  eq(A.foglioSalti([30, 100, 100, 80], 252, 74), [3], "qui l'ultimo blocco basta da solo");
+  eq(A.foglioSalti([30, 200, 40], 252, 74), [2], "non si può evitare: la seconda resta corta");
+  eq(A.foglioSalti([30, 200, 200, 200], 252, 74), [2, 3], "tre pagine: si riempie in ordine");
+  eq(A.foglioSalti([30, 400, 20], 252, 74).includes(1), false, "l'intestazione non resta mai sola");
+});
+t("PDP 3b · impaginazione: il foglio service con dati normali sta su una pagina", () => {
+  eq(_fgStampa(_fgMod("service", _fgSchedaTipo(), { disegno: _fgDis() })).pagine, 1);
+});
+t("PDP 3b · impaginazione: il contatto è una riga come le altre (etichetta a sinistra, nome e numero a destra, stesso corpo)", () => {
+  const sc = _fgSchedaTipo(), id = _fgMod("teatro", sc).numeri[0].id, M = _fgMod("teatro", sc, { tel: id });
+  eq(M.contattoRiga, { k: "Referente (Teatro)", v: "Marta E. +39 345 000 0000" });
+  const s = _fgStampa(M).scritte, n = s.find((x) => /345 000/.test(x.t)), l = s.find((x) => /Referente \(Teatro\)/.test(x.t));
+  ok(n && l && n.x === 68 && l.x === 18 && n.y === l.y, "due colonne sulla stessa riga: " + JSON.stringify([l, n]));
+  ok(!/schFont\(doc, *11[^\n]*M\.contatto|pezzo\(M\.contatto/.test(appjs), "nessun corpo più grande");
+});
+t("PDP 3b · per me: «NON DA MANDARE» su ogni pagina e nel nome del file; «Etichetta: testo» in due colonne", () => {
+  const sc = _fgSchedaTipo(); sc.note = Array.from({ length: 70 }, (_, i) => "nota numero " + i).join("\n");
+  const d = _fgStampa(_fgMod("me", sc, { disegno: _fgDis() }));
+  ok(d.pagine >= 2, "più pagine: " + d.pagine);
+  for (let p = 1; p <= d.pagine; p++) ok(d.scritte.some((x) => x.p === p && /PER ME · NON DA MANDARE/.test(x.t)), "pagina " + p);
+  const sq = d.scritte.find((x) => x.t === "Squadra"); ok(sq && sq.x === 18 && d.scritte.some((x) => x.x === 68 && x.y === sq.y && /2 tecnici/.test(x.t)), "Squadra in due colonne");
+  ok(d.scritte.some((x) => x.x === 18 && /^09:00 · Scarico/.test(x.t)), "un orario non è un'etichetta");
+  _ftProgetto(); ok(/non da mandare\.pdf$/i.test(A.fogliNomeFile("me", "Concerto", new Date(2026, 11, 26))), A.fogliNomeFile("me", "Concerto", new Date(2026, 11, 26))); reset();
+});
+t("PDP 3b · numero scritto diverso dal disegno: lo dice l'anteprima sopra «Scarica», il foglio non cambia", () => {
+  const sc = _fgSchedaTipo(), M = _fgMod("teatro", sc, { disegno: _fgDis() });
+  eq(M.diversi, [{ voce: "Leggii", scritto: 24, disegno: 13 }]);
+  ok(M.logistica.some((c) => /^24/.test(c.v)), "nel foglio resta ciò che è scritto");
+  const h = A.fogliAnteprimaHtml(M, { tel: null }), i = h.indexOf("Leggii: scritto 24, nel disegno 13");
+  ok(i > 0 && i < h.indexOf('data-sc="fg-scarica"'), "sopra il tasto");
+  for (const riga of ["Leggii: 13, li porta il teatro", "Leggii: 14 col direttore", "Leggii: li porta il teatro", "Sedie: 16", "Sgabelli: 1"]) eq(_fgMod("teatro", { logistica: riga }, { disegno: _fgDis() }).diversi, [], riga);
+  eq(_fgMod("service", { logistica: "Sedie: 40, li porta il service" }, { disegno: _fgDis() }).diversi, [{ voce: "Sedie", scritto: 40, disegno: 16 }]);
+  eq(_fgMod("musicisti", sc, { disegno: _fgDis() }).diversi, [], "ai musicisti quei conti non vanno");
+});
+
+/* PDP 3b, filtro rovesciato (rilettura della PR #531): un campione di righe inventate, ciascuna con l'esito atteso */
+const _FG_RISERVATE = [
+  "porta 1234.", "porta 1234, poi a destra", "cancello 4821: spingere", "porta 4821 a destra", "gate 4821, then left", "cancello 4821#", "wi fi ospiti2024", "pass: ospiti2024", "psw rosso", "pw rosso",
+  "cod. 4821", "cassetta delle chiavi 4821", "key box 4821", "citofono 4821", "badge 4821", "PIN: 1234", "digitare 45#", "#45 sul tastierino",
+  "347 12.34.567", "0423 12.34.56", "0423 12-34-56", "340 2024 567", "347–111–2233", "347·111·2233", "3\u200b450000000", "３４５００００００００",
+  "ab 123 cd", "AB123 CD", "Ab 123 Cd", "AB.123.CD", "targa del furgone in portineria",
+  "500euro", "EUR500", "1.500,00 al service", "a nero, 200", "200 in nero", "300 netti", "gettone 80", "caparra 200", "anticipo 200", "ingaggio da definire", "onorario", "noleggio a 300", "PayPal a Marta",
+  "500 pounds", "deposit 200", "salary 300", "cac\u00adhet 900", "costa 40", "il costo è alto",
+  "2 vegetariani", "un vegano", "senza glutine per Anna", "lattosio", "nut allergy", "gluten free",
+  "Marco ha confermato", "Marco conferma", "Whats App", "mail di Marco del 12/12", "Mary says", "Mary told us", "secondo Franco sono tre",
+  "non lo dite al teatro", "resti tra noi", "NON DIVULGARE", "solo interno", "off the record", "marta @ example.invalid", "marta(at)example.invalid", "RSSMRA80A01H501U", "cod 1987/45", "cod 4821"
+];
+const _FG_RILEGGERE = [
+  "porta 12 34", "porta sul retro del teatro 4821", "l'allarme si toglie con 3344", "4821 apre la porta", "tastiera 4821", "cancello 48 21", "PIN: 1 2 3 4", "allarme: 33-44", "porta 45",
+  "secondo marco sono tre", "materiale riservato", "Marta chiama", "Marta telefona dopo", "spostata alle 19", "annullato", "da confermare col teatro",
+  "codice 12", "numero 4821", "4821", "la sbarra si alza con 0000 e poi 1", "matricola 0123456", "interno 214", "n. 38 in segreteria", "300 al service", "Marta 200", "civico 12 poi 4821",
+  "due quote da 150", "ritiro con 4821 alla cassa", "Wi-Fi disponibile", "Porta Venezia 100", "Porta Artisti 482", "Porta Laterale 482", "via 4821", "si entra via 4821, 2 piano", "Strada 4821", "porta quattro otto due uno", "porta ore 1234", "sala 482", "porta 3, poi 482", "3 kW a 4821", "Via Roma 12/4821", "lucchetto rosso 482"
+];
+const _FG_UTILI = [
+  "21.00", "21.00-23.00", "21.00/23.00", "h21.00-23.00", "9.00-13.00/14.00-18.00", "alle 1430", "cancello alle 1430", "Ore 19.00-20.30 in sala", "il 23/12/2026 alle 18.00", "ZTL dalle 10", "stagione 2026/2027", "6.30 pm",
+  "Via Roma 12", "Via Costa 12", "Via Porta Nuova 120", "ingresso artisti via Roma 12", "Via Roma 1, 31033 Comune", "piazza della Vittoria 3", "1 Example Street",
+  "Camerini: Secondo Piano", "Camerini: 2 al primo piano", "piano 2", "Porta 3", "porta 2,5 m", "porta 250 cm", "porta 2500 mm", "porta larga 250", "porta 90x210", "10x8", "8×2 m", "h 60", "palco 12 m",
+  "altezze 15, 30, 45 cm", "altezze 20 40 60 80", "3 alzate da 20 cm", "canali 1 2 3 4 5 6 7 8", "LED 2700-6500 K", "XLR 3 pin 100 m",
+  "230 V", "32 A", "400 V 63 A", "quadro 32 A dietro il palco", "2 x 16 A", "3 kW", "50 Hz",
+  "6 pasti", "3 tecnici e 2 facchini", "24 leggii", "40 sedie", "4 minuti a piedi", "2 camerini", "dalle 9 alle 18", "3 pedane 2×1 m",
+  "parcheggio a pagamento", "codice abbigliamento", "dress code: nero", "allarme antincendio provato alle 15:00", "pass parcheggio in portineria", "porta del palco", "ingresso dal portone di Via Roma 12",
+  "Abito nero", "scarico dal retro", "45.4642, 9.1900"
+];
+t("PDP 3b · filtro: le forme riservate restano fuori e non si possono rimettere", () => {
+  eq(_FG_RISERVATE.filter((x) => A.fogliGiudica(x) !== "riservato").map((x) => x + " → " + (A.fogliGiudica(x) || "ESCE")), []);
+  const M = _fgMod("teatro", { logistica: "Scarico: cancello 4821#" }, { rimessi: { "logistica|Scarico: cancello 4821#": true } });
+  eq([M.logistica, M.rileggere.length, M.fuori.map((f) => f.motivo)], [[], 0, ["riservato"]], "neanche con la chiave in mano");
+});
+t("PDP 3b · filtro: ciò che non è riconosciuto sicuro non esce da solo", () => {
+  eq(_FG_RILEGGERE.filter((x) => A.fogliGiudica(x) === ""), []);
+});
+t("PDP 3b · filtro: orari, date, indirizzi, misure, corrente e quantità escono da soli", () => {
+  eq(_FG_UTILI.filter((x) => A.fogliGiudica(x) !== "").map((x) => x + " → " + A.fogliGiudica(x)), []);
+});
+t("PDP 3b · da rileggere: fuori di serie, col testo intero, e si rimette voce per voce senza ricordarlo", () => {
+  const sc = { logistica: "Scarico: ritiro con 4821 alla cassa\nCamerini: stanza 214" };
+  const M = _fgMod("teatro", sc);
+  eq([M.logistica, M.rileggere.map((f) => [f.testo, f.dentro])], [[], [["Scarico: ritiro con 4821 alla cassa", false], ["Camerini: stanza 214", false]]]);
+  eq(M.fuori, []);
+  const U = _fgMod("teatro", sc, { rimessi: { [M.rileggere[1].key]: true } });
+  eq(U.logistica, [{ k: "Camerini", v: "stanza 214" }], "solo quella spuntata");
+  eq(U.rileggere.map((f) => f.dentro), [false, true]);
+  eq(_fgMod("teatro", sc).logistica, [], "la volta dopo si ricomincia");
+  const h = A.fogliAnteprimaHtml(U, { tel: null });
+  ok(h.includes('data-fg="rimetti"') && h.includes("ritiro con 4821 alla cassa"), "il testo si vede per intero, con la casella");
+  eq((h.match(/data-fg="rimetti"[^>]* checked/g) || []).length, 1);
+  ok(!h.includes(A.uiT("foglio.fuoriNiente")), "non si dice «nessuna voce lasciata fuori»");
+  ok(/rimessi:\{\}/.test(appjs) && !/localStorage[^;\n]*rimessi|rimessi[^;\n]*localStorage/.test(appjs), "la scelta non resta memorizzata");
+});
+t("PDP 3b · da rileggere: vale anche per titolo, luogo, orari, pasti e testi scritti nel palco", () => {
+  const sc = { info: "Evento: Festa 4821\nLuogo: Sala 38", convocazioni: _FG_H + "| 18:00 | Prova 4821 | Orchestra | Palco | |", pasti: "Cena: ritiro con 4821" };
+  const M = _fgMod("musicisti", sc);
+  eq([M.titolo, M.luogo, M.orari, M.pasti], ["", "", [], []]);
+  eq(M.rileggere.map((f) => f.sez), ["info", "info", "convocazioni", "pasti"]);
+  const D = _fgMod("teatro", {}, { ev: { titolo: "Festa 4821", luogo: "Sala 38", evDate: "" }, disegno: { sezioni: [{ t: "Dal teatro", righe: [["Dal teatro", "tavolo, ritiro 4821"]] }], persone: 0, ascolti: "" } });
+  eq([D.titolo, D.luogo, D.materiali], ["", "", []]);
+  eq(D.rileggere.map((f) => f.sez), ["info", "info", "palco"]);
+  eq(_fgMod("teatro", {}, { ev: { titolo: "Festa della musica 2026", luogo: "", evDate: "" } }).titolo, "Festa della musica 2026", "l'anno nel titolo è normale");
+});
+t("PDP 3b · niente si perde in silenzio: titolo, data, nota dell'orario, tabelle, testo accorciato", () => {
+  const T = _fgMod("teatro", {}, { ev: { titolo: "Festa cachet 900", luogo: "Sala, chiave ••• 4567", evDate: "" } });
+  eq(T.fuori.map((f) => f.motivo), ["riservato", "riservato"], "titolo e luogo del documento contati");
+  const D = _fgMod("teatro", { info: "Data: 03/01/2027" }, { ev: { titolo: "Doc", luogo: "", evDate: "2027-01-02" } });
+  eq([D.data, D.fuori.map((f) => f.motivo)], ["", ["chiarire"]], "data discorde");
+  const N = _fgMod("musicisti", { convocazioni: _FG_H + "| 18:00 | Prova | Tutti | Palco | annullata, spostata alle 19 |\n| 20:00 | Cena | Tutti | Bar | portare il leggio |" });
+  eq(N.orari.map((r) => r.cosa), ["Cena"], "l'orario annullato non esce come buono");
+  eq(N.rileggere.map((f) => f.testo), ["18:00 · Prova · Tutti · Palco · Nota: annullata, spostata alle 19"], "la nota si vede");
+  eq(N.fuori.map((f) => [f.testo, f.motivo]), [["Nota: portare il leggio", "altro"]], "ogni nota lasciata indietro si conta");
+  const S = _fgMod("teatro", { logistica: "| Scarico: porta nord |\n| Camerini: piano terra |" });
+  eq(S.logistica.map((c) => c.v), ["porta nord", "piano terra"], "senza separatore la prima riga non è un'intestazione");
+  const C = _fgMod("musicisti", { convocazioni: "| Orario | Attività | Chi | Compenso |\n|---|---|---|---|\n| 18:00 | Prova | Tutti | 900 |" });
+  eq([C.orari, C.rileggere.length + C.fuori.length], [[], 1], "una colonna sconosciuta non diventa «Dove»");
+  ok(!JSON.stringify(C.orari).includes("900"));
+  const A1 = _fgMod("teatro", { logistica: "Scarico: porta nord. Marco il 12/12: la rampa è rotta" });
+  eq(A1.fuori.map((f) => f.motivo), ["accorciata"], "il testo tolto si dice");
+  const R = _fgMod("teatro", { logistica: "Referente (Teatro): chiedere di Marta 345 000 0000, cancello codice 4821" });
+  eq(R.fuori.length, 1); eq(_fgMod("teatro", { logistica: "Referente (Teatro): chiedere di Marta 345 000 0000, cancello codice 4821" }, { tel: R.numeri.length ? R.numeri[0].id : null }).fuori.length, 1, "la riga del numero scelto ha altro: resta contata");
+});
+t("PDP 3b · importanti: etichette intere, nome del numero, numero ricordato per sé, musicisti senza righe del service", () => {
+  eq(_fgMod("teatro", { logistica: "Camerini Anna Bianchi: due" }).logistica, []);
+  eq(_fgMod("teatro", { logistica: "Camerini (artisti): 2\nSedie coro: 20" }).logistica.map((c) => c.k), ["Camerini (artisti)", "Sedie coro"]);
+  const sc = { logistica: "Referente: Marta (antipatica, forse) 345 000 0000" };
+  const M = _fgMod("teatro", sc), x = M.numeri[0];
+  eq(_fgMod("teatro", sc, { tel: x.id }).contattoRiga, { k: "Referente", v: "Marta 345 000 0000" });
+  const nomeDubbio = { logistica: "Referente: Marta forse 345 000 0000" };
+  eq(_fgMod("teatro", nomeDubbio, { tel: _fgMod("teatro", nomeDubbio).numeri[0].id }).contattoRiga, { k: "Referente", v: "345 000 0000" }, "un nome con un dubbio non si stampa");
+  const dopo = { logistica: "Referente: Anna 347 000 0001\nReferente: Marta (antipatica, forse) 345 000 0000" };
+  ok(/Marta 345 000 0000/.test(_fgMod("teatro", dopo, { tel: x.id }).contatto), "un referente aggiunto prima non sposta la scelta");
+  const mu = _fgMod("musicisti", { convocazioni: _FG_H + "| 09:00 | Montaggio | Il service | Palco | |\n| 09:30 | Linee | Fonico | Palco | |\n| 10:00 | Luci | Marco (service) | Palco | |\n| 16:00 | Prova | Orchestra e service | Palco | |" });
+  eq(mu.orari.map((r) => r.cosa), ["Prova"]);
+  eq(_fgMod("musicisti", {}, { ev: { titolo: "Doc", luogo: "", evDate: "", evTime: "21:00" } }).ora, "21:00", "l'ora del documento arriva sul foglio");
+  eq(_fgMod("musicisti", {}, { ev: { titolo: "Festa \ud83c\udf89 grande", luogo: "", evDate: "" } }).titolo, "Festa  grande", "le faccine non diventano «?»");
+});
+t("PDP 3b · «Per me»: tasto separato dai fogli da mandare, nessuna riga persa, paragrafi lunghi spezzati", () => {
+  const h = A.fogliBloccoHtml(), da = h.indexOf(A.uiT("foglio.daMandare")), solo = h.indexOf(A.uiT("foglio.solotuo"));
+  ok(da >= 0 && solo > da && h.indexOf('data-s="me"') > solo && (h.match(/data-s="me"/g) || []).length === 1, h);
+  eq(_fgMod("me", { logistica: "| prima riga |\n| seconda riga |" }).sezioni[0].righe, ["prima riga", "seconda riga"]);
+  const lungo = Array.from({ length: 1600 }, (_, i) => "parola" + i).join(" ");
+  const d = _fgStampa(_fgMod("me", { note: lungo }));
+  ok(d.pagine > 1, "più pagine");
+  eq(d.scritte.filter((s) => s.y > 280), [], "niente fuori dal foglio");
+  ok(d.scritte.map((s) => s.t).join("").includes("parola1599"), "c'è fino all'ultima parola");
+});
+t("PDP 3b · Esporta: nome del file passato dal filtro, voci lasciate fuori e scheda non letta dette a parole", () => {
+  reset();
+  const nome = (t) => A.fogliNomeFile("teatro", t, new Date(2026, 11, 26));
+  ok(!/900|cachet/.test(nome("Festa cachet 900 euro")), nome("Festa cachet 900 euro"));
+  ok(/^Concerto di prova( - [A-Za-z ]+)? - 2026-12-26 /.test(nome("Concerto di prova")), nome("Concerto di prova"));   /* può esserci la variante aperta */
+  const f = appjs.slice(appjs.indexOf("function exportFoglioTeatro("), appjs.indexOf("function exportFoglioTeatro(") + 2600);
+  ok(/fogliNomeFile\("teatro", M\.titolo, new Date\(\), true\)/.test(f), "il nome viene dal titolo già giudicato");
+  ok(/M\.fuori\.concat\(M\.rileggere\)/.test(f) && /foglio\.scaricatoSenza/.test(f) && /foglio\.soloPalco/.test(f), "si dice cosa manca");
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
