@@ -14,4 +14,5 @@ P < "$(ls "$M"/*_tetto_spazio_per_account.sql | head -1)"   # la transazione è 
 P < "$(ls "$M"/*_tetto_spazio_30mb.sql | head -1)"   # 0147: il tetto vero (30 MB)
 P < tetto30.sql
 P < "${1:-tests.sql}"
+P < storico.sql
 echo "SPAZIO_SQL_OK"

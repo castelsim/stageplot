@@ -46,8 +46,6 @@ begin
   assert (select count(*) from public.feedback where message = 'vecchia') = 1, '3h la riga deve restare';
   update public.mcp_impostazioni set valore = 0 where chiave = 'feedback_snapshot_giorni';
 
-  -- il tetto vero è 30 MB (0147): qui servono 40 MB di cronologia per un account, quindi si alza a 300 MB SOLO in questa sessione di prova (la prova è sul contatore, non sul tetto)
-  create or replace function public.stageplot_spazio_tetto() returns bigint language sql immutable set search_path = '' as $f$ select (300::bigint * 1024 * 1024) $f$;
   -- 2. cronologia del palco: 8 progetti da ~5 MB ridotti a {} → la cronologia pesa 38 MB (oggi contatore 0), ora è nel contatore
   for i in 1..8 loop
     insert into public.stageplot_projects (user_id, title, data) values (b, 'p' || i, '{}') returning id into p;
@@ -76,13 +74,16 @@ begin
   assert (select bytes from public.stageplot_spazio where user_id = '00000000-0000-0000-0000-0000000000a3') = (select octet_length(data::text) from public.stageplot_projects where id = q) + (select sum(byte) from public.stageplot_palco_storico where project_id = q), '2e2 contatore = progetto + cronologia';
   update public.stageplot_projects set data = jsonb_build_object('k', repeat('3', 100)) where id = q;           -- il punto di prima (~110) entra ancora: progetto 110 + punti 510 + 110 = 730
   assert (select count(*) from public.stageplot_palco_storico where project_id = q) = 2, '2f due punti';
-  update public.stageplot_projects set data = jsonb_build_object('k', repeat('4', 300)) where id = q;           -- il progetto cresce a ~310 (930 in tutto) e il punto di prima (~110) farebbe 1040 > 1000
-  assert (select bytes from public.stageplot_spazio where user_id = '00000000-0000-0000-0000-0000000000a3') <= 1000, '2g il contatore non supera mai il tetto: ' || (select bytes from public.stageplot_spazio where user_id = '00000000-0000-0000-0000-0000000000a3');
-  assert (select count(*) from public.stageplot_palco_storico where project_id = q) = 2, '2h il punto che sfora cede il passo (restano 2)';
-  --     il progetto cresce: con la cronologia che resta sforerebbe → la cronologia si libera e il salvataggio passa
+  update public.stageplot_projects set data = jsonb_build_object('k', repeat('4', 300)) where id = q;           -- 310 di progetto + 730 di cronologia = 1040 > 1000: passa, la cronologia non conta (0147)
+  assert (select count(*) from public.stageplot_palco_storico where project_id = q) = 3, '2g tre punti';
   update public.stageplot_projects set thumbnail = repeat('t', 580) where id = q;
-  assert (select count(*) from public.stageplot_palco_storico where project_id = q) = 0, '2i la cronologia doveva cedere il passo (liberata per far entrare il progetto)';
-  assert (select bytes from public.stageplot_spazio where user_id = '00000000-0000-0000-0000-0000000000a3') = (select public.stageplot_peso(data, thumbnail, venue_image::text) from public.stageplot_projects where id = q), '2j contatore = solo il progetto';
+  assert (select count(*) from public.stageplot_palco_storico where project_id = q) = 4, '2h la cronologia non si cancella per far entrare il progetto';
+  assert (select bytes from public.stageplot_spazio where user_id = '00000000-0000-0000-0000-0000000000a3') = (select public.stageplot_peso(data, thumbnail, venue_image::text) from public.stageplot_projects where id = q) + (select sum(byte) from public.stageplot_palco_storico where project_id = q), '2i contatore = progetto + cronologia';
+  --     limite duro della cronologia: 2 volte il tetto
+  for i in 1..8 loop
+    update public.stageplot_projects set data = jsonb_build_object('k', repeat(i::text, 300)) where id = q;
+  end loop;
+  assert (select sum(byte) from public.stageplot_palco_storico where project_id = q) <= 2000, '2k cronologia oltre il limite duro';
   --     ma un progetto che da solo sfora resta rifiutato
   r := pg_temp.rifiuta(format($q$update public.stageplot_projects set thumbnail = repeat('t', 1500) where id = %L$q$, q));
   assert r = 'RIFIUTATO', '2j progetto oltre il tetto: ' || r;

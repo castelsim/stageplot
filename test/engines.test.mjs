@@ -52889,10 +52889,31 @@ t("Tetto di spazio (D2) · il popup «Spazio esaurito» non compare con #venuePr
   eq(A2.venuePropVisibile(doc({ hidden: false, getClientRects: () => [] })), false, "scheda nascosta da CSS (nessuna finestra)");
   eq(A2.venuePropVisibile(doc({ hidden: false, getClientRects: () => [1] })), true, "scheda visibile: il popup aspetta");
   eq(A2.venuePropVisibile(doc({ hidden: false })), true, "scheda senza getClientRects e non nascosta");
-  const f = appjs.slice(appjs.indexOf("function avvisoSpazioPieno"), appjs.indexOf("function avvisoSpazioPieno") + 900);
-  ok(/venuePropVisibile\(document\)[\s\S]*return;[\s\S]*confirmDialog\(/.test(f), "il controllo precede il dialogo");
   throws(() => { const M = mutata('c.getClientRects ? c.getClientRects().length>0 : true', 'true'); eq(M.venuePropVisibile(doc({ hidden: false, getClientRects: () => [] })), false, "m"); }, undefined);
   throws(() => { const M = mutata('if(!c || c.hidden) return false;', 'if(!c) return false;'); eq(M.venuePropVisibile(doc({ hidden: true, getClientRects: () => [1] })), false, "m"); }, undefined);
+  reset();
+});
+
+t("Tetto di spazio (D2) · quando mostrare «Spazio esaurito»: finestre aperte, cambio di documento o account, scheda chiusa dopo l'alleggerimento; mutazioni rosse", () => {
+  const base = { diretto: false, tentativo: 0, epoch: 3, epochAllora: 3, uid: "u1", uidAllora: "u1", rifiuto: "spazio", aperte: false, assestato: true };
+  const prova = (App) => {
+    const d = (x) => App.spazioPopupDecidi(Object.assign({}, base, x));
+    eq(d({}), "mostra", "rifiuto valido, niente di aperto");
+    eq(d({ aperte: true }), "aspetta", "un'altra conferma o la proposta di alleggerimento è aperta");
+    eq(d({ assestato: false }), "aspetta", "la scheda si è appena chiusa: si aspetta l'esito del salvataggio");
+    eq(d({ rifiuto: undefined }), "annulla", "chi ha alleggerito: il salvataggio è passato, niente popup");
+    eq(d({ rifiuto: "quota" }), "annulla", "ora il rifiuto è per altro");
+    eq(d({ epoch: 4 }), "annulla", "documento cambiato");
+    eq(d({ uid: "u2" }), "annulla", "account cambiato");
+    eq(d({ uid: null }), "annulla", "uscito dall'account (Esci)");
+    eq(d({ diretto: true, rifiuto: undefined }), "mostra", "duplica/copia: non c'è rifiuto di salvataggio da confermare");
+    eq(d({ tentativo: 901 }), "annulla", "dopo dieci minuti si rinuncia");
+    eq(App.mbTettoDaErrore({ message: "stageplot: spazio dell'account esaurito (100 MB): svuota" }), 100, "il numero viene dal server");
+    eq(App.mbTettoDaErrore({ message: "altro" }), 30, "senza numero: 30");
+  };
+  prova(loadApp());
+  [["if(p.uid!==p.uidAllora || p.epoch!==p.epochAllora)", "if(false)"], ["if(p.aperte || !p.assestato)", "if(p.aperte)"], ["if(p.aperte || !p.assestato)", "if(!p.assestato)"],
+   ['if(!p.diretto && p.rifiuto!=="spazio")', "if(false)"], ["return m ? +m[1] : 30;", "return 30;"]].forEach(([a, b]) => throws(() => prova(mutata(a, b)), undefined));
   reset();
 });
 
