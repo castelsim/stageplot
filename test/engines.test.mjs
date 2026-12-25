@@ -56715,5 +56715,20 @@ t("PDP 3b · anteprima: il testo dell'utente è dato, mai HTML (voci entrate, vo
   eq(h.match(/<img|<b>Lia/g), null);
 });
 
+t("PDP 3b · fogli per altri: codici di accesso e codice fiscale restano fuori, si contano e non diventano «telefoni»", () => {
+  const segreti = ["cancello 4821#", "codice porta 4821", "portone: 55821", "allarme 3344 da disinserire", "Wi-Fi TeatroOspiti / chiave abc", "wifi: ospiti2026", "password del mixer: rosso",
+    "PIN 9911", "gate code 4321", "alarm code: 12", "tastierino a destra", "combinazione del lucchetto 321", "digitare 1234#", "RSSMRA80A01H501U", "rss mra 80a01 h501u", "C.F. da allegare", "codice fiscale in segreteria"];
+  for (const x of segreti) eq(A.fogliGiudica(x), "riservato", x);
+  for (const x of ["porta 2,5 m", "porta del palco", "porta 250 cm", "porta 2500 mm", "porta 90x210", "Porta 3, Via Roma 1", "cancello aperto dalle 17:00", "ingresso dal portone di Via Roma 12",
+    "allarme antincendio provato alle 15:00", "dress code: nero", "quadro 32 A dietro il palco", "pass parcheggio in portineria"]) eq(A.fogliGiudica(x), "", x);
+  const sc = { logistica: "Scarico: cancello SEGRETO-COD 4821#\nCamerini: Wi-Fi SEGRETO-WIFI ospiti\nAbito: SEGRETO-CF RSSMRA80A01H501U\nCorrente: codice quadro SEGRETO-Q 30123456\nReferente (Teatro): Marta 345 000 0000, codice cancello 33012345" };
+  for (const tipo of ["teatro", "service", "musicisti"]) {
+    const M = _fgMod(tipo, sc);
+    eq(_fgTesto(M).match(/SEGRETO[-\w]*|4821|RSSMRA|30123456|33012345/g), null, tipo);
+    ok(M.fuori.filter((f) => f.motivo === "riservato").length >= 4, tipo + ": contate fra le voci tenute fuori");
+  }
+  eq(_fgMod("teatro", sc).numeri.map((x) => x.numero), ["345 000 0000"], "nella tendina solo il telefono, non i codici");
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);

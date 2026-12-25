@@ -21,9 +21,20 @@ function fogliHaTelefono(t){
   var resto=String(t).split(/\s+/).map(function(p){ return intero.test(p) ? "|" : p; }).join(" ");
   return (resto.match(/\+?\(?\d(?:[\d .\-\/()]*\d)?/g)||[]).some(function(x){ return x.replace(/\D/g,"").length>=7; });
 }
+/* codici di accesso (porta, cancello, allarme, Wi-Fi, password) e codice fiscale: chi ha il foglio non deve poter entrare né identificare qualcuno */
+function fogliCodice(t){
+  t=String(t==null?"":t);
+  return /\b(codic[ei]|password|passwd|pwd|passcode|passphrase|wi-?fi|tastierino|keypad|combinazione|chiave (di )?rete|network key)\b/i.test(t)
+    || /\bcodes?\b/i.test(t.replace(/\b(dress|zip|post) codes?\b/gi," "))   /* niente lookbehind: app.js resta ES2017 */
+    || /\bpin\b[^.;|]{0,10}\d{3,}/i.test(t)
+    || /\b(porta|portone|cancell(o|etto)|allarme|antifurto|serratura|lucchetto|sbarra|gate|alarm|door|lock)\b[^.;|,\d]{0,14}\d{3,8}(?![\d.,:x×]| ?(cm|mm|m|metri|kg|a|w|v|x|×)\b)/i.test(t)   /* non le misure né gli orari */
+    || /\d{3,}\s?#|#\s?\d{3,}/.test(t)
+    || /\b[A-Z]{3} ?[A-Z]{3} ?[\dLMNPQRSTUV]{2}[A-EHLMPRST][\dLMNPQRSTUV]{2} ?[A-Z][\dLMNPQRSTUV]{3}[A-Z]\b/i.test(t) || /\bc\.f\.|\bcf\s*:|\b(tax|fiscal) code\b/i.test(t);
+}
 function fogliRiservato(t){
   t=String(t==null?"":t);
   return fogliHaTelefono(t)
+    || fogliCodice(t)
     || /\S@\S+\.\w{2,}/.test(t)                                                            /* indirizzi di posta */
     || /•|\*{2,}\d|\d\*{2,}|\bxxx+\d*/i.test(t)                                           /* numeri oscurati */
     || /\b[A-Z]{2}\d{3}[A-Z]{2}\b/i.test(t) || /\b[A-Z]{2}[ -]\d{3}[ -]?[A-Z]{2}\b/.test(t) || /\b(targa|targhe|targat[aoie]|number plate|licen[cs]e plate)\b/i.test(t)
@@ -66,6 +77,7 @@ function fogliNumeri(sc){
       while((m=re.exec(v.testo))){
         var n=m[0];
         if(/^\d{1,2}[.\-\/]\d{1,2}[.\-\/]\d{2,4}$/.test(n) || !/^[+03]/.test(n)) continue;
+        if(fogliCodice(v.etichetta+": "+v.testo.slice(prima, m.index+n.length))) continue;   /* un codice lungo non è un telefono da offrire */
         var nome=schPulisci(v.testo.slice(prima, m.index)).replace(/^[\s,;:()\/+\-–]+|[\s,;:()\/+\-–]+$/g,"").replace(/^(oppure|o|e|or|and)\s+/i,"").replace(/\s+(cell?|tel|telefono|phone|al|n)\.?$/i,"").trim();
         prima=m.index+n.length;
         var et=fogliRiservato(v.etichetta) ? "" : v.etichetta;
