@@ -48383,13 +48383,48 @@ function cartHForHeader(header, titleW){
    → {A, F, R, dentro, esclusi}: chi sta fuori ed entra nel riquadro, e chi ne resta fuori. */
 var __printSoloPalco=false;
 /* Il palco non entra sul foglio solo per il margine fisso sopra e sotto? Allora il margine diventa quello che le scritte chiedono
-   davvero (printNeeds). Solo in quel caso, e solo se nessun elemento sporge oltre: ogni altro PDF resta identico. */
+   davvero (printNeeds), ma solo se nella striscia tolta non è dipinto niente: nomi, testi, avvertenza, sedie, punto cavi. Altrimenti resta il riquadro di sempre. */
 function riquadroSuMisura(F0, A, k, foglio){
   if(F0.h<=foglio.h+1e-6 || F0.w>foglio.w+1e-6) return F0;
   var nd=printNeeds({F:F0, R:{x:A.x, y:A.y, w:A.w, h:A.h}}, k);
-  var T={x:F0.x, y:A.y-nd.t, w:F0.w, h:A.h+nd.t+nd.b};
-  if(T.h>foglio.h+1e-6 || fuoriNelRiquadro(T, k, null).dentro.length) return F0;
+  var T={x:F0.x, y:A.y-nd.t-0.1, w:F0.w, h:A.h+nd.t+nd.b+0.2};   /* 1 mm per parte: zoneLblY arrotonda al decimo */
+  if(T.h>foglio.h+1e-6 || fuoriNelRiquadro(T, k, null).dentro.length || esceRicordato(T, k)) return F0;
   return T;
+}
+/* La misura costa (un'orchestra: decine di ms) e l'anteprima la richiede più volte a ogni modifica: si ricorda finché il progetto non cambia. */
+var _esceStato="", _esceNoti={};
+function esceRicordato(T, k){
+  var s=JSON.stringify(state); if(s!==_esceStato){ _esceStato=s; _esceNoti={}; }
+  var q=[T.x,T.y,T.w,T.h,k].join();
+  if(!(q in _esceNoti)) _esceNoti[q]=qualcosaEsceDa(T, k);
+  return _esceNoti[q];
+}
+/* La scena disegnata sul riquadro T, come nel file, e misurata segno per segno: un elenco a mano di ciò che sta fuori dal palco ne dimentica sempre uno
+   (rilettura della #515: nomi, avvertenza, «Stage rack», sedie). Senza un disegno vero (planimetria, errore) non si stringe. */
+function qualcosaEsceDa(T, k){
+  if(venueInStampa()) return true;   /* la planimetria continua oltre il palco: non si sa cosa si toglie */
+  var zn=window.__zonaNascoste, cab=state.cab||{}, esce=false, h=null;
+  try{
+    h=document.createElement("div"); h.style.cssText="position:fixed;left:0;top:0;width:2000px;height:2000px;opacity:0;pointer-events:none;z-index:-1";
+    var sh=h.attachShadow({mode:"open"}); document.body.appendChild(h);
+    (cab.on ? [null, "cavi"] : [null]).forEach(function(focus){
+      if(esce) return;
+      sh.innerHTML=stageSceneSvg(T, {focus:focus, textK:k}).replace(/^<svg /, '<svg width="'+T.w+'" height="'+T.h+'" ');
+      var z=window.__zonaNascoste||{}; if(z.f || z.p){ esce=true; return; }
+      var svgT=sh.querySelector("svg"), M=svgT.getScreenCTM().inverse();
+      svgT.querySelectorAll("text,path,rect,circle,ellipse,line,polygon,polyline,use,image").forEach(function(e){
+        if(esce || e.closest("defs,clipPath,mask,pattern,symbol")) return;
+        var r=e.getBoundingClientRect(); if(!r.width && !r.height) return;
+        var x0=r.left*M.a+M.e, x1=r.right*M.a+M.e, y0=r.top*M.d+M.f, y1=r.bottom*M.d+M.f;
+        if(x0>=T.x-1 && y0>=T.y-1 && x1<=T.x+T.w+1 && y1<=T.y+T.h+1) return;
+        var cs=getComputedStyle(e);   /* le aree di clic trasparenti non sono inchiostro */
+        if(cs.display==="none" || +cs.opacity===0 || e.tagName!=="text" && (cs.fill==="none" || cs.fillOpacity==="0") && cs.stroke==="none") return;
+        esce=true;
+      });
+    });
+  }catch(_e){ esce=true; }
+  finally{ window.__zonaNascoste=zn; if(h && h.remove) h.remove(); }
+  return esce;
 }
 function printScene(k, opz){
   var A=printArea(), DM=printDM(k), DMy=DM+zonaGapCm(), ue=zonaUrtoExtra(k), DMt=DMy+ue.f, DMb=DMy+ue.p;   /* sopra FONDO PALCO e sotto PUBBLICO la distanza scelta si aggiunge (e quanto serve a non coprire un nome); ai lati no */
