@@ -54094,8 +54094,14 @@ t("sic_8/B6 · sw.js: /oauth/, /richiesta/, /consulenza/ escono dal service work
     const senza = nuova.replace(/,\n\s*-- C6:[^\n]*\n\s*'ownMic'[^\n]*\n/, "\n");
     eq(senza.replace(/,\n\s*'vsec'/, "\n'vsec'").replace(/\s+/g, " "), vecchia.replace(/,\n\s*'vsec'/, "\n'vsec'").replace(/\s+/g, " "), "tolto ownMic, la funzione è identica a quella della 0127");
     ok(!/grant|revoke/i.test(sqlC6.replace(/--[^\n]*/g, "")), "firma e permessi invariati (nessun grant/revoke)");
-    const dopo = readdirSync(cartella).filter((n) => n > f0139).map((n) => readFileSync(join(cartella, n), "utf8")).join("\n");
-    ok(!/function public\.mcp_leggi_per\b/.test(dopo), "nessuna migrazione successiva la ridefinisce");
+    /* C10 (0140): la ridefinisce UNA volta, con gli stessi campi della 0139 più micMode / mano / nomic (solo valori di forma nota) */
+    const fC10 = readdirSync(cartella).find((n) => /^\d+_mcp_c10_collaudo\.sql$/.test(n));
+    ok(fC10 && fC10 > f0139, "migrazione C10 trovata, dopo la C6");
+    const sqlC10 = readFileSync(join(cartella, fC10), "utf8"), nuovaC10 = fn(sqlC10);
+    const senzaC10 = nuovaC10.replace(/,\n\s*-- C10\/D1[^\n]*\n\s*-- Solo valori[^\n]*\n\s*'micMode'[^\n]*\n\s*'mano'[^\n]*\n\s*'nomic'[^\n]*\n/, "\n");
+    eq(senzaC10.replace(/\s+/g, " "), nuova.replace(/\s+/g, " "), "tolti i tre campi C10, la funzione è identica a quella della 0139");
+    const dopo = readdirSync(cartella).filter((n) => n > f0139 && n !== fC10).map((n) => readFileSync(join(cartella, n), "utf8")).join("\n");
+    ok(!/function public\.mcp_leggi_per\b/.test(dopo), "nessun'altra migrazione successiva la ridefinisce");
   });
 }
 

@@ -146,6 +146,8 @@ export type ElDoc = {
   doppia?: unknown; sep?: unknown; posa?: unknown; vsec?: unknown; panca?: unknown; sgab?: unknown; leggio2?: unknown; poltrona?: unknown;
   /** C6: microfono proprio dichiarato (true) di una postazione: conta come un microfono, due se la postazione è doppia */
   ownMic?: unknown;
+  /** C10/D1: la modalità del microfono di una voce, come la salva l'app (`micMode`, o i vecchi `mano` / `nomic`): una voce in panoramica non ha un canale suo */
+  micMode?: unknown; mano?: unknown; nomic?: unknown;
 };
 export type Conteggi = Partial<Record<"musicisti" | "persone" | "sedie" | "sgabelli" | "leggii" | "microfoni" | "ascolti" | "pedane", number>>;
 export type Blocco = { x: number; y: number; w: number; d: number };
@@ -195,6 +197,8 @@ type E = {
   doppia: boolean; leggioNo: boolean; piedi: boolean; persone: number; sediaRaw: boolean | null; leggio2: boolean; poltrona: boolean; panca: boolean | null; sgabSi: boolean; posaPiedi: boolean; parts: Record<string, unknown>;
   /** C6: `ownMic === true` dichiarato nel documento */
   micProprio: boolean;
+  /** D1 (25/12): una voce (cantante, corista, relatore, moderatore, attore) in modalità PANORAMICA non ha un microfono suo (APP `micModeOf` = "pano"): 0 canali. Le altre ne hanno 1 */
+  voceSenzaMic: boolean;
 };
 const ID_EDITOR = /^i[0-9]{1,6}$/;
 const fin = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -229,6 +233,13 @@ export function personeDi(tipo: string, doppia: unknown): number {
   return !t || !t.mus ? 0 : (t.dt || (t.post && doppia === true) ? 2 : 1);
 }
 
+/** D1 · APP `micModeOf(it) === "pano"`: `micMode` valido vince; altrimenti il predefinito del tipo (relatore, attore, moderatore: mai panoramico) salvo `mano`/`nomic` vecchi; `nomic` senza `mano` = panoramico */
+const MIC_MODI = new Set(["tonda", "giraffa", "mano", "pano", "archetto", "lavalier"]);
+function voceSenzaMic(raw: ElDoc): boolean {
+  const m = raw.micMode;
+  if (typeof m === "string" && MIC_MODI.has(m)) return m === "pano";
+  return raw.mano !== true && raw.nomic === true;
+}
 function normalizza(items: ElDoc[]): { els: E[]; sconosciuti: number; formato: Trovato[] } {
   const els: E[] = [];
   const formato: Trovato[] = [];
@@ -258,7 +269,7 @@ function normalizza(items: ElDoc[]): { els: E[]; sconosciuti: number; formato: T
       id, tipo, x, y, rot: norm360(fin(raw.rot) ? raw.rot : 0), w, d, sedia: raw.sedia === true || (raw.sedia == null && CATALOGO[tipo]?.serie?.sedia === true), inPiedi: raw.sedia === false, sgabelloDichiarato: raw.parts && typeof raw.parts === "object" ? (raw.parts as Record<string, unknown>).stool === true : null, leggio: raw.leggio === true,
       look, h: fin(raw.h) ? raw.h : null,
       etichetta: typeof raw.label === "string" ? raw.label.trim() : "", t, mus, perf: CAT_PERF.has(t.cat) || G.sedie.has(tipo) || G.sgabelli.has(tipo) || G.leggii.has(tipo),
-      micProprio: raw.ownMic === true, doppia, leggioNo: raw.leggio === false, piedi, posaPiedi, persone: mus ? (t.dt || doppia ? 2 : 1) : 0,   // APP organicoPosti
+      micProprio: raw.ownMic === true, voceSenzaMic: voceSenzaMic(raw), doppia, leggioNo: raw.leggio === false, piedi, posaPiedi, persone: mus ? (t.dt || doppia ? 2 : 1) : 0,   // APP organicoPosti
       sediaRaw: typeof raw.sedia === "boolean" ? raw.sedia : null, leggio2: raw.leggio2 === true, poltrona: raw.poltrona === true,
       panca: typeof raw.panca === "boolean" ? raw.panca : null, sgabSi: raw.sgab === true,
       parts: raw.parts && typeof raw.parts === "object" && !Array.isArray(raw.parts) ? raw.parts as Record<string, unknown> : {},
@@ -371,11 +382,12 @@ function distanzaSorgente(m: { x: number; y: number }, s: E): number {
   return Math.max(0, dist(m, s) - grande);
 }
 const sum = (L: E[], f: (e: E) => number) => L.reduce((a, e) => a + f(e), 0);
-/** C6: i canali microfonici di un elemento, come li conta l'app: un microfono vero (asta, giraffa, radio…) 1, una zona panoramica 1, la coppia stereo 2 (L e R),
+/** C6 + D1: i canali microfonici di un elemento, come li conta l'app: un microfono vero (asta, giraffa, radio…) 1, una zona panoramica 1, la coppia stereo 2 (L e R),
+ *  una VOCE (cantante, corista, relatore, moderatore, attore) 1 se ha il suo microfono (in mano, base tonda, giraffa, archetto, lavalier) e 0 se è in panoramica (app `isAudioSource`/input list: «il canale lo decide la modalità mic»),
  *  il microfono PROPRIO (`ownMic: true`) di una postazione d'archi 1, o 2 se la postazione è doppia o una «×2» dedicata (IN_MULTI). `ownMic` su altro (voce, batteria…) non conta:
  *  vale solo per gli archi, come dice la descrizione dello strumento. */
 const canaliMicrofono = (e: E): number =>
-  G.mic.has(e.tipo) || e.tipo === "miczone" ? 1 : e.tipo === "coppiast" ? 2 : e.micProprio && G.archi.has(e.tipo) ? (e.doppia || e.t.dt ? 2 : 1) : 0;
+  G.mic.has(e.tipo) || e.tipo === "miczone" ? 1 : e.tipo === "coppiast" ? 2 : e.t.voce ? (e.voceSenzaMic ? 0 : 1) : e.micProprio && G.archi.has(e.tipo) ? (e.doppia || e.t.dt ? 2 : 1) : 0;
 const piuVicino = (da: { x: number; y: number }, L: E[]): E | null => L.reduce<E | null>((b, s) => (!b || dist(da, s) < dist(da, b) ? s : b), null);
 const cm = (v: number) => `${r1(v)} cm`;
 

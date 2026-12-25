@@ -168,7 +168,8 @@ const SINONIMI_QUERY: Record<string, string> = { saxophone: "sax", saxophones: "
 const singolare = (w: string) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
 const radice = (w: string) => w.slice(0, Math.max(4, w.length - 2));
 /** C3-17: esito di una ricerca con più termini: i tipi, i termini senza esito e se qualche termine è stato tagliato */
-export type EsitoTipi = { tipi: VoceTipo[]; senza_esito: string[]; troncato: boolean };
+/** `troncati` (C10/D4): i termini che avevano più risultati di quelli mostrati (con un solo termine: lui; oltre il tetto complessivo: tutti i termini) */
+export type EsitoTipi = { tipi: VoceTipo[]; senza_esito: string[]; troncato: boolean; troncati?: string[] };
 const PAROLE_TIPO = (t: string) => t.split(/[^a-z0-9àèéìòù]+/).filter(Boolean);
 /** una ricerca (UN termine): tutte le corrispondenze in ordine, senza tetto */
 function trovaTipi(q: string, catalogo: Catalogo): VoceTipo[] {
@@ -225,19 +226,20 @@ export function cercaTipiEsito(cerca?: unknown, catalogo: Catalogo = CATALOGO, m
   if (termini.length > 1) {
     const visti = new Set<string>(), tutti: VoceTipo[] = [], senza: string[] = [];
     let troncato = false;
+    const troncati: string[] = [];
     for (const t of termini) {
       const r = trovaTipi(t, catalogo);
       if (r.length === 0) senza.push(t);
-      if (r.length > 12) troncato = true;
+      if (r.length > 12) { troncato = true; troncati.push(t); }
       for (const v of r.slice(0, 12)) if (!visti.has(v.tipo)) { visti.add(v.tipo); tutti.push(v); }
     }
-    if (tutti.length > max) troncato = true;
-    return { tipi: tutti.slice(0, max), senza_esito: senza, troncato };
+    if (tutti.length > max) { troncato = true; if (troncati.length === 0) troncati.push(...termini); }   // oltre il tetto complessivo nessun termine è «il» colpevole: si cercano uno alla volta
+    return { tipi: tutti.slice(0, max), senza_esito: senza, troncato, ...(troncati.length ? { troncati } : {}) };
   }
   const q = termini[0] ?? "";
   const r = trovaTipi(q, catalogo);
   if (!q) return { tipi: r, senza_esito: [], troncato: false };   // senza ricerca: l'elenco compatto intero, com'è sempre stato
-  return { tipi: r.slice(0, max), senza_esito: q && r.length === 0 ? [q] : [], troncato: r.length > max };
+  return { tipi: r.slice(0, max), senza_esito: q && r.length === 0 ? [q] : [], troncato: r.length > max, ...(r.length > max ? { troncati: [q] } : {}) };
 }
 export function cercaTipi(cerca?: unknown, catalogo: Catalogo = CATALOGO, max = 60): VoceTipo[] {
   return cercaTipiEsito(cerca, catalogo, max).tipi;

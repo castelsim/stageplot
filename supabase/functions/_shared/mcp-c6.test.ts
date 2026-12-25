@@ -20,7 +20,9 @@ Deno.test("C6-9: il controllo conta microfoni veri, zone e microfoni propri (2 s
 });
 
 Deno.test("C6-9: `ownMic` conta solo sulle postazioni d'archi (1; 2 se doppia o «×2» dedicata); la coppia stereo vale 2; un cantante o una batteria con `ownMic` non aggiungono canali", () => {
-  assertEquals(mic([{ id: "i1", type: "cantante", x: 100, y: 100, rot: 0, ownMic: true }, { id: "i2", type: "astamic", x: 120, y: 100, rot: 0 }]), 1, "cantante con ownMic + asta = 1, non 2");
+  // C10/D1: il cantante ha il SUO microfono (1 canale, come nell'app); `ownMic` non lo raddoppia: cantante con ownMic = 1, più un'asta vera = 2
+  assertEquals(mic([{ id: "i1", type: "cantante", x: 100, y: 100, rot: 0, ownMic: true }]), 1, "cantante con ownMic = 1 (il suo), non 2");
+  assertEquals(mic([{ id: "i1", type: "cantante", x: 100, y: 100, rot: 0, ownMic: true }, { id: "i2", type: "astamic", x: 120, y: 100, rot: 0 }]), 2, "cantante + asta = 2");
   assertEquals(mic([{ id: "i1", type: "batteria", x: 300, y: 300, rot: 0, ownMic: true }]), 0, "batteria con ownMic = 0");
   assertEquals(mic([{ id: "i1", type: "coppiast", x: 300, y: 300, rot: 0 }]), 2, "coppia stereo = L + R");
   assertEquals(mic([{ id: "i1", type: "vln1x2", x: 300, y: 300, rot: 0, ownMic: true }]), 2, "postazione «×2» dedicata = 2");
