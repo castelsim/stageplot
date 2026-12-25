@@ -75,6 +75,7 @@ begin
   return jsonb_build_object('ok', true, 'user_id', v_ch.user_id);
 end $$;
 revoke all on function public.mcp_chiave_apri(text) from public, anon, authenticated;
+grant execute on function public.mcp_chiave_apri(text) to service_role;   -- come ogni funzione chiusa ad anon/authenticated (il test «execute ridato a service_role» lo pretende)
 
 -- ═══════════════════════════════════════════════════════════════ B14 — appartenenza nelle policy di scrittura
 drop policy if exists item_contacts_own on public.stageplot_item_contacts;
