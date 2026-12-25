@@ -819,14 +819,15 @@ function leggioSiglaTesto(it){
   if(!(it.lblSize==null || it.lblSize>0)) return null;   /* corpo 0 = nome spento dall'utente */
   var isDbl = it.doppia===true || !!DOUBLE_TYPES[it.type];
   var l=String(it.label||"").trim(), rg=isDbl ? nomiDoppia(l) : null;
-  var coro = it.type==="corista" && !it.abbr && /^[A-Z][a-z]? ?\d{1,2}$/.test(l);   /* «S 1», «C 1»: il nome del coro è già la sigla («Vox 1» li confondeva) */
-  var auto = coro || docEtichettaAuto(it, rg ? rg[0] : l);
+  /* il nome è GIÀ la sigla: coro («S 1», «C 1»: «Vox 1» li confondeva) e sax della big band («A1», «T2», «Bari», scritti dal generatore) */
+  var gia = !it.abbr && ((it.type==="corista" && /^[A-Z][a-z]? ?\d{1,2}$/.test(l)) || (/^sax/.test(it.type) && /^(?:[ATSB]|Bari) ?\d?$/.test(l)));
+  var auto = gia || docEtichettaAuto(it, rg ? rg[0] : l) || (it.type==="vlnpost" && /^Vl I{1,2} \d+$/.test(rg ? rg[0] : l));   /* «Vl I 1»: nomi brevi scritti dal modello da camera */
   if(it.leggio!==true && (!auto || lblOffOf(it) || it.lblAbove!=null || personaDi(it))) return null;
-  if(!coro && !it.abbr && !proAbbrName(((t.nome)||"")+" "+l)) return null;   /* nessuna sigla inventata («R2» per il relatore): resta il nome */
+  if(!gia && !it.abbr && !proAbbrName(((t.nome)||"")+" "+l)) return null;   /* nessuna sigla inventata («R2» per il relatore): resta il nome */
   var tt=lblTesti(Object.assign({}, it, {labelMode:"abbr"}));
   /* la doppia ha UN leggio per i due esecutori: ci va la sigla della coppia («Vln I 1-2»); senza intervallo nel nome, il nome resta accanto alle figure */
   var x=isDbl ? (nomiDoppia(it.label) ? (it.abbr || abbrOf({type:it.type, label:it.label})) : "") : tt[0];   /* una sola forma: «Vln I.1», in coppia «Vln I 1-2» (Simone, 13/12/2026) */
-  if(coro) x=l;
+  if(gia) x=l;
   else if(x && auto && !it.abbr && docEn()) x=String(x).replace(/^(Cor|Fg|Tr|Ott|C\. ingl\.|Arp|Cemb|Fis)(?= |$)/, function(m){ return SIGLA_EN[m]; });
   return x ? String(x) : null;
 }

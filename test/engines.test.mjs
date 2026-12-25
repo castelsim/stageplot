@@ -56490,7 +56490,10 @@ t("SIGLE DI SERIE (25/12): chi ha il leggio disegnato porta la sigla, in tutte l
     soloSigla(el("corista", "Voce 3", { leggio: lg }), "Vox 3", "corista col nome del catalogo");
   }
   soloSigla(el("batteria", "Batteria", { parts: { leggio: true } }), "Dr", "batteria col leggio di fianco");
+  soloSigla(el("vlnpost", "Vl II 3"), "Vln II.3", "violino del modello da camera");
+  for (const [ty, nome] of [["saxalto", "A1"], ["saxtenore", "T2"], ["saxbaritono", "Bari"]]) soloSigla(el(ty, nome), nome, "big band: il nome del sax è già la sigla");
   soloNome(el("flauto", "Mario"), "nome scritto a mano");
+  soloNome(el("saxalto", "Gianni"), "sax col nome scritto a mano");
   soloNome(el("flauto", "Flauto 1", { lblOff: 20 }), "nome spostato a mano");
   soloNome(el("flauto", "Flauto 1", { lblAbove: true }), "nome messo sopra a mano");
   A.state.etichette = "entrambi"; soloNome(el("flauto", "Flauto 1", { persona: "Anna" }), "etichetta Entrambi");
