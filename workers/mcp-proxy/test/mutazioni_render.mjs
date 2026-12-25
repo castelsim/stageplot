@@ -46,9 +46,16 @@ const mut = {
   "S4: telefoni non passati": [`...(o.con_telefoni ? { con_telefoni: true } : {})`, ``],
   "S4: scheda_vuota diventa guasto": [`if (esito && esito.ok === false && /^scheda_vuota/.test(String(esito.errore)))`, `if (false)`],
   "S4: miniatura anche per i fogli": [`if (opz.documento && opz.documento !== "stageplot") return`, `if (false) return`],
-  "S4 fix: nessuna riprova dell'avvio": [`if (tentativo >= 3) throw e;`, `throw e;`],
-  "S4 fix: riprova senza attesa": [`await attendi(RIPROVA_AVVIO_MS);`, ``],
-  "S4 fix: riprove infinite": [`if (tentativo >= 3) throw e;`, ``],
+  "C2: nessuna riprova dell'avvio": [`if (!erroreDiLimite(e)) throw e;`, `throw e;`],
+  "C2: riprova senza scarto né attesa": [`const attesa = Math.round(base * (0.75 + casuale() * 0.5));`, `const attesa = 1;`],
+  "C2: tentativi senza tetto di tempo": [`export const BUDGET_AVVIO_MS = 26000;`, `export const BUDGET_AVVIO_MS = 260000000;`],
+  "C2: guasto vero ritentato a vuoto": [`if (!erroreDiLimite(e)) throw e;`, ``],
+  "C2: minuti del giorno scambiati per «occupato»": [`if (erroreDiMinuti(e)) throw new BrowserLimiteGiornaliero();`, ``],
+  "C2: nessuna fila (due browser insieme)": [`const rilascia = await prendiTurno(ora, scadenza);`, `const rilascia = () => {};`],
+  "C2: turno senza scadenza": [`const scade = setTimeout(rilascia, TURNO_MAX_MS);`, `const scade = 0;`],
+  "C2: conto restituito anche dopo timeout o 502": [`if (restituibile(e)) await rendiConto`, `await rendiConto`],
+  "C2: conto non restituito se il browser non parte": [`if (restituibile(e)) await rendiConto(deps, cr, conto.ricevuta);`, ``],
+  "C2: restituzione OAuth con la RPC della chiave": [`(cr.tipo === "chiave" ? "mcp_render_rendi" : "mcp_utente_render_rendi")`, `"mcp_render_rendi"`],
   "scena non validata": [`else if (typeof c.scena === "string" && RE_SCENA_ID.test(c.scena)) scena = c.scena;`, `else if (typeof c.scena === "string") scena = c.scena;`],
 };
 let ko = 0;
@@ -56,7 +63,7 @@ for (const [n, [a, b]] of Object.entries(mut)) {
   if (!orig.includes(a)) { console.log("NON APPLICABILE", n); ko++; continue; }
   writeFileSync(f, orig.replace(a, b));
   let uccisa;
-  try { execSync("npx vitest run", { stdio: "pipe" }); uccisa = false; } catch { uccisa = true; }
+  try { execSync("npx vitest run", { stdio: "pipe", timeout: 60000, killSignal: "SIGKILL" }); uccisa = false; } catch { uccisa = true; }
   console.log(uccisa ? "UCCISA " : "SOPRAVVISSUTA ", n);
   if (!uccisa) ko++;
 }

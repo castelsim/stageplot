@@ -36,6 +36,9 @@ const mut = {
   "consumi non registrati": [`await registraUso(env, deps, deps.ora() - tB, !!(esito && esito.ok === true));`, ``],
   "consumi non registrati se il browser lancia": [`await registraUso(env, deps, deps.ora() - tB, false);`, ``],
   "marca riscritta a ogni salvataggio": [`if (deps.ora() - scr >= INTERVALLO_MARCA_MS) {`, `if (true) {`],
+  "C2: link vivo senza fila (due browser insieme)": [`const rilascia = await prendiTurno(ora, scadenza);`, `const rilascia = () => {};`],
+  "C2: presa e conto rilasciati dopo qualunque errore": [`if (restituibile(e)) {`, `if (true) {`],
+  "C2: presa mai rilasciata se il browser non parte": [`await rpc(deps, "mcp_link_vivo_rilascia"`, `await (async () => {})(deps, "mcp_link_vivo_rilascia"`],
   "marca non ricordata in memoria": [`ricorda(codice, { marca, scena, h });\n    const scr`, `const scr`],
   "revoca: anteprima /p senza stato": [`if (soloAnteprima) {\n    if (!blob.anteprima)`, `if (soloAnteprima) {\n    if (!blob.anteprima)`],
 };
@@ -46,7 +49,7 @@ try {
     if (!orig.includes(a)) { console.log("NON APPLICABILE", n); ko++; continue; }
     writeFileSync(f, orig.replace(a, b));
     let uccisa;
-    try { execSync("npx vitest run test/vivo.test.js", { stdio: "pipe" }); uccisa = false; } catch { uccisa = true; }
+    try { execSync("npx vitest run test/vivo.test.js", { stdio: "pipe", timeout: 60000, killSignal: "SIGKILL" }); uccisa = false; } catch { uccisa = true; }
     console.log(uccisa ? "UCCISA " : "SOPRAVVISSUTA ", n);
     if (!uccisa) ko++;
   }

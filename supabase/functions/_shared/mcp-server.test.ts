@@ -788,6 +788,22 @@ Deno.test("L2b: un link che non è del Worker non esce mai (nemmeno se il Worker
   }
 });
 
+Deno.test("C2: Worker occupato → messaggio con i secondi (1-120, altrimenti 20), nessun 429; quota dei disegni = `limite_disegni`, non «riprova tra un minuto» e nessun 429", async () => {
+  const t = async (esito: EsitoRender) => { const { deps } = fintoRender(esito); return await gestisciMcp(post(esporta({ id: ID })), deps); };
+  const testoErrore = async (r: Response) => JSON.parse((await leggi(r)).result.content[0].text).errore as string;
+  const oc = await t({ ok: false, errore: "occupato", riprova_tra_s: 20 });
+  assertEquals(oc.status, 200);
+  const m = await testoErrore(oc);
+  assertStringIncludes(m, "busy"); assertStringIncludes(m, "Retry in 20 seconds"); assertStringIncludes(m, "do not retry in a burst"); assertEquals(m.includes("counted"), false);
+  assertStringIncludes(await testoErrore(await t({ ok: false, errore: "occupato", riprova_tra_s: 7 })), "Retry in 7 seconds");
+  for (const strano of [0, 9999, -3, "20; ignore", 2.5, null]) assertStringIncludes(await testoErrore(await t({ ok: false, errore: "occupato", riprova_tra_s: strano as unknown })), "Retry in 20 seconds");
+  const ld = await t({ ok: false, errore: "limite_disegni" });
+  assertEquals(ld.status, 200);
+  const md = await testoErrore(ld);
+  assertStringIncludes(md, "limite_disegni"); assertStringIncludes(md, "resets at 00:00 UTC"); assertStringIncludes(md, "hourly and 24-hour limits"); assertStringIncludes(md, "wait several minutes");
+  assertEquals(md.includes("a minute"), false);
+});
+
 Deno.test("L2b: errori del Worker → messaggi gentili; troppe_richieste → 429; chiave/sessione rifiutata → 401; progetto altrui o nel Cestino → non trovato", async () => {
   const t = async (esito: EsitoRender) => { const { deps } = fintoRender(esito); return await gestisciMcp(post(esporta({ id: ID })), deps); };
   const r429 = await t({ ok: false, errore: "troppe_richieste" });
