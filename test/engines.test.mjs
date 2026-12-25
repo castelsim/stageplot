@@ -55721,6 +55721,40 @@ t("R1 · Condividi: con l'account e senza chiave del link compare l'errore e nes
   const senza = appConCondividi(false);
   eq(senza.shareUrl.value, "https://stageplot.it/app/#p=istantanea", "senza account come prima");
 });
+/* R1 seguiti (26/12/2026) · senza link non si copia, non si manda, non si fa il QR */
+t("R1 seguiti · Condividi: finché il link non c'è Copia, Email, WhatsApp, Condividi… e Mostra QR sono spenti", () => {
+  const canali = ["shareCopy", "shareEmail", "shareWa", "shareNative", "shareShowQr"];
+  const finto = () => { const a = {}; return { value: "", textContent: "", hidden: false, disabled: false, style: {}, focus() {}, select() {},
+    addEventListener(t, f) { (a[t] = a[t] || []).push(f); }, click() { (a.click || []).forEach((f) => f({})); } }; };
+  const el = { shareModal: finto(), shareUrl: finto(), shareStatus: finto(), bShareHdr: finto() };
+  canali.forEach((id) => { el[id] = finto(); });
+  el.shareModal.hidden = true;
+  const B = loadApp(null, null, el);
+  let tok = null;
+  B.buildShareUrl = () => "https://stageplot.it/app/#p=istantanea";
+  B.flushCloudAutosave = (cb) => cb(true);
+  B.__cloud = { user: () => B.__conto, currentId: () => "p1", save: (cb) => cb("p1"), ensureShareTokenFor: (id, cb) => cb(tok) };
+  const stato = () => canali.map((id) => el[id].disabled);
+  B.__conto = null; el.bShareHdr.click(); eq(stato(), [false, false, false, false, false], "istantanea senza account: accesi");
+  B.__conto = { id: "u1" }; el.bShareHdr.click();
+  eq([el.shareStatus.textContent, el.shareUrl.value, stato()], ["Impossibile preparare il link. Riprova.", "", [true, true, true, true, true]], "errore: tutti spenti");
+  B.__conto = null; el.bShareHdr.click(); eq(stato(), [false, false, false, false, false], "di nuovo col link: riaccesi");
+});
+/* R1 seguiti (26/12/2026) · col lucchetto chiuso lo slider «Rotazione» non gira (LOCK 2, come «Ruota» del telefono) */
+t("R1 seguiti · lo slider di rotazione non gira un elemento bloccato", () => {
+  const finto = () => { const a = {}; return { value: "0", textContent: "", disabled: false, style: {},
+    addEventListener(t, f) { (a[t] = a[t] || []).push(f); }, fire(t) { (a[t] || []).forEach((f) => f({ target: this })); } }; };
+  const el = { pRot: finto(), pRotVal: finto() };
+  const B = loadApp(null, null, el);
+  const it = B.addItem("podio", { x: 300, y: 300 });
+  const prova = (bloccato) => {
+    it.locked = bloccato; it.rot = 0; B.renderProps(); const spento = el.pRot.disabled;
+    el.pRot.value = "90"; el.pRot.fire("input"); el.pRot.fire("change");
+    return [spento, it.rot, el.pRot.value];
+  };
+  eq(prova(true), [true, 0, 0], "bloccato: slider spento, niente rotazione, il cursore torna dov'era");
+  eq(prova(false), [false, 90, 90], "sbloccato come prima");
+});
 t("R1 · la richiesta del nome non parla di Consulenza a chi sta condividendo", () => {
   const f = appjs.slice(appjs.indexOf("function askProjectName(then){"), appjs.indexOf("function saveProject(onSaved"));
   ok(/Serve per ritrovarlo e per riconoscerlo quando lo mandi\. Es\. /.test(f) && !/Consulenza Tecnica/.test(f));
