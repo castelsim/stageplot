@@ -794,7 +794,7 @@ function leggioLamp(y){
    Non è ancora un'opzione del progetto né del pannello: si cambia da qui (o dal banco di prova) finché Simone non sceglie. */
 var LEGGIO_SIGLA_MODO="lungo";
 var LEGGIO_SIGLA_PT_MIN=5.5;   /* sulla carta: sotto, il nome torna accanto alla figura (il resto dell'app avvisa sotto i 6 pt: qui la mensola è piccola e il testo in grassetto) */
-var _leggioSigla=null, _leggioSiglaF=null, _leggioSiglaUsate=0, _leggioSiglaFlip=false, _leggioSiglaOff=false;
+var _leggioSigla=null, _leggioSiglaF=null, _leggioSiglaUsate=0, _leggioSiglaOff=false;
 /* CORPO FISSO (Simone, 13/12/2026: «tutte le etichette sui leggii devono avere la stessa dimensione, indipendentemente dal numero di lettere»):
    il corpo della sigla non dipende più dalla sigla. È quello che «Vln I 3-4» aveva già nel riferimento (9,75 cm di scena, mensola 50×16 cm),
    uguale per tutte, stesso peso, a schermo, in PNG e in PDF. Se nel progetto c'è una sigla più lunga che a quel corpo non sta sulla mensola,
@@ -804,31 +804,30 @@ var LEGGIO_SIGLA_CORPO=9.75;
 var LEGGIO_SIGLA_MENS_MEZZA=24.6, LEGGIO_SIGLA_MENS_ALT=7.5;
 var _SIGLA_EM={" ":.278,"-":.333,".":.278,"'":.238,"I":.278,"i":.278,"l":.278,"j":.278,"t":.333,"f":.333,"r":.389,"m":.889,"w":.778,"W":.944,"M":.833,"V":.667,"C":.722,"B":.722,"D":.722,"F":.611,"J":.556,"L":.611,"P":.667,"S":.667,"T":.611,"E":.667,"A":.722,"K":.722,"N":.722,"R":.722,"U":.722,"H":.722,"G":.778,"O":.778,"Q":.778,"X":.667,"Y":.667,"Z":.611,"a":.556,"b":.611,"c":.556,"d":.611,"e":.556,"g":.611,"h":.611,"k":.556,"n":.611,"o":.611,"p":.611,"q":.611,"s":.556,"u":.611,"v":.556,"x":.556,"y":.556,"z":.5};
 function siglaEm(t){ t=String(t||""); var w=0; for(var i=0;i<t.length;i++){ var c=t.charAt(i); w+=(_SIGLA_EM[c]!=null ? _SIGLA_EM[c] : (/\d/.test(c) ? .556 : .72)); } return w*1.04; }   /* +4 %: margine per i caratteri accentati e per i font di ripiego */
-/* SIGLA AL POSTO DEL NOME sui gradoni stretti (25/12): fiati e coro, leggio disegnato di serie (senza it.leggio). Solo nomi AUTOMATICI, mai
-   quelli scritti a mano, mai se si mostra chi suona. Torna il testo, o "" se l'elemento non la può prendere. */
-var _siglaPedana=false;
-function siglaPedanaPer(it){
-  if(!it || it.leggio===false || !(POSTAZ[it.type] || VOCE[it.type]) || it.doppia===true || DOUBLE_TYPES[it.type] || personaDi(it)) return "";
-  if(it.labelMode && it.labelMode!=="full") return "";
-  var l=String(it.label||"").trim(), x="";
-  if(VOCE[it.type] && /^[A-Z][a-z]? ?\d{1,2}$/.test(l)) x=l;                       /* «S 1», «T 4»: il nome del coro è già una sigla */
-  else if(docEtichettaAuto(it, l)) x=lblTesti(Object.assign({}, it, {labelMode:"abbr"}))[0];
-  if(x && docEn()) x=String(x).replace(/^Cor(?=[ .])/,"Hn").replace(/^Fg(?=[ .])/,"Bsn").replace(/^Tr(?=[ .])/,"Tpt");   /* le sole sigle di fiato che in inglese cambiano */
-  return x ? String(x) : "";
-}
+/* SIGLE DI SERIE (Simone, 25/12: «i nomi devono essere di default sigle sul leggio, se c'è il leggio»): vale per chiunque abbia il leggio DISEGNATO
+   (lo dice leggiiDiItem, la stessa conta di Stato e cartiglio), anche quando il campo `leggio` non è scritto (orchestra del generatore). Chi ha
+   `leggio:true` portava già la sigla. Chi la riceve ora la prende solo se il nome è quello automatico e non è stato spostato; con «Persona» o
+   «Entrambi» resta com'è. Il leggio a sé non è un musicista. */
+var SIGLA_EN={"Cor":"Hn", "Fg":"Bsn", "Tr":"Tpt", "Ott":"Picc", "C. ingl.":"C.A.", "Arp":"Hp", "Cemb":"Hpd", "Fis":"Acc"};   /* le sigle che in inglese cambiano (documento in inglese) */
+function leggioDisegnato(it){ return it.type!=="leggio" && it.type!=="sedialeggio" && leggiiDiItem(it)>0; }
 /* il testo della sigla di un elemento, o null se l'elemento non ne porta una sul leggio */
 function leggioSiglaTesto(it){
-  var pedana=_siglaPedana ? siglaPedanaPer(it) : "";
-  if(_leggioSiglaOff || !it || (it.leggio!==true && !pedana) || it.mir || it.labelMode==="hidden" || (_luciCodici && _luciCodici[it.id])) return null;
+  if(_leggioSiglaOff || !it || (it.leggio!==true && !leggioDisegnato(it)) || it.mir || it.labelMode==="hidden" || (_luciCodici && _luciCodici[it.id])) return null;
   var t=TYPES[it.type]||{};
   if(t.innerLabel || GAZ_TYPES[it.type] || it.diFor || it.type==="custom" || it.type==="testo" || it.type==="forma" || it.type==="metro") return null;
   if(mountNote(it) || noteOf(it)) return null;
   if(!(it.lblSize==null || it.lblSize>0)) return null;   /* corpo 0 = nome spento dall'utente */
   var isDbl = it.doppia===true || !!DOUBLE_TYPES[it.type];
+  var l=String(it.label||"").trim(), rg=isDbl ? nomiDoppia(l) : null;
+  var coro = it.type==="corista" && !it.abbr && /^[A-Z][a-z]? ?\d{1,2}$/.test(l);   /* «S 1», «C 1»: il nome del coro è già la sigla («Vox 1» li confondeva) */
+  var auto = coro || docEtichettaAuto(it, rg ? rg[0] : l);
+  if(it.leggio!==true && (!auto || lblOffOf(it) || it.lblAbove!=null || personaDi(it))) return null;
+  if(!coro && !it.abbr && !proAbbrName(((t.nome)||"")+" "+l)) return null;   /* nessuna sigla inventata («R2» per il relatore): resta il nome */
   var tt=lblTesti(Object.assign({}, it, {labelMode:"abbr"}));
   /* la doppia ha UN leggio per i due esecutori: ci va la sigla della coppia («Vln I 1-2»); senza intervallo nel nome, il nome resta accanto alle figure */
   var x=isDbl ? (nomiDoppia(it.label) ? (it.abbr || abbrOf({type:it.type, label:it.label})) : "") : tt[0];   /* una sola forma: «Vln I.1», in coppia «Vln I 1-2» (Simone, 13/12/2026) */
-  if(pedana) x=pedana;
+  if(coro) x=l;
+  else if(x && auto && !it.abbr && docEn()) x=String(x).replace(/^(Cor|Fg|Tr|Ott|C\. ingl\.|Arp|Cemb|Fis)(?= |$)/, function(m){ return SIGLA_EN[m]; });
   return x ? String(x) : null;
 }
 /* corpo più grande (cm di scena) a cui la sigla sta sulla mensola, mai sopra il riferimento */
@@ -852,27 +851,25 @@ function leggioSiglaPer(it){
   if(w<minimo-1e-6 || leggioSiglaFit(cand)<w-1e-6) return null;   /* sotto il minimo (1:100) o troppo lunga per il corpo unico: il nome resta accanto alla figura */
   /* il testo sta SEMPRE dritto sul foglio: «lungo» = segue la mensola (ruotata con l'elemento, mai capovolta); «dritta» = si controlla che il rettangolo
      del testo, dritto, stia dentro la mensola girata; a 90° la mensola è larga 16 cm e la sigla non ci sta: resta accanto alla figura */
-  var lungo=(LEGGIO_SIGLA_MODO==="lungo"), rotN=(((+it.rot||0)%360)+360)%360;
+  var lungo=(LEGGIO_SIGLA_MODO==="lungo"), rotN=((((+it.rot||0)-_sceneRuota)%360)+360)%360;
   if(!lungo){
     var th=(+it.rot||0)*Math.PI/180, co=Math.cos(th), si=Math.sin(th), hw=em*w/2, hh=0.36*w, ok=true;
     [[hw,hh],[hw,-hh],[-hw,hh],[-hw,-hh]].forEach(function(c){ if(Math.abs(c[0]*co+c[1]*si)>LEGGIO_SIGLA_MENS_MEZZA || Math.abs(-c[0]*si+c[1]*co)>LEGGIO_SIGLA_MENS_ALT) ok=false; });
     if(!ok) return null;
   }
-  return {testi:[cand], w:w, px:w/K, giro:lungo ? ((rotN>90.5 && rotN<269.5) ? 180 : 0) : rotN};   /* giro = gradi di contro-rotazione: dritta = tutto l'angolo; lungo = 0, o 180 se la mensola sarebbe capovolta */
+  return {testi:[cand], w:w, px:w/K, ang:rotN, lungo:lungo};   /* ang = angolo a schermo dell'elemento; il verso lo decide leggioGlyph, che sa anche come è montato quel leggio */
 }
-var _leggioSegna=false;
-function siglaSvg(F, testo, y, giro){
-  return '<text class="lbl-leg" x="0" y="'+(+(y+0.36*F.w).toFixed(2))+'"'+(giro?' transform="rotate('+(-giro)+' 0 '+y+')"':'')+' style="font-size:'+F.px.toFixed(2)+'px;fill:#fff;stroke:none;font-weight:700;text-anchor:middle;pointer-events:none">'+esc(testo)+'</text>';
-}
-function leggioGlyph(y){
+function leggioGlyph(y, mont){   /* mont = gradi di cui chi lo disegna ha girato QUESTO leggio (tastiera, batteria, leggio dall'altra parte) */
   y=(y||2)+_leggioDistOn;   /* distanza regolata dall'utente (0 = standard), vedi leggioDist */
   /* tripode a 3 gambe (base ~32 cm) + colonna + mensola 50×16 (Manhasset Symphony) */
   var s=lin(0,y-8,-16,y+13,'ic thin')+lin(0,y-8,0,y+14,'ic thin')+lin(0,y-8,16,y+13,'ic thin')+
     circ(0,y-8,2.6,'ic fill')+
     bar(0,y,50,16,'ic fBlack',2);
   if(_leggioSigla && _leggioSiglaUsate<_leggioSigla.length){   /* SIGLA BIANCA SUL LEGGIO (13/12/2026): vedi leggioSiglaPer */
-    s+=siglaSvg(_leggioSiglaF, _leggioSigla[_leggioSiglaUsate++], y, _leggioSiglaFlip);
-  } else if(_leggioSegna) s+='<!--sg '+y+'-->';   /* segnaposto: la sigla si mette dopo, se il nome non ci sta (gradoni stretti, 25/12) */
+    var _sw=_leggioSiglaF.w, _st=_leggioSigla[_leggioSiglaUsate++];
+    var _ang=(_leggioSiglaF.ang+(mont||0)+360)%360, _giro=_leggioSiglaF.lungo ? ((_ang>90.5 && _ang<269.5) ? 180 : 0) : _ang;   /* lungo la mensola, mai capovolta; «dritta»: tutto l'angolo */
+    s+='<text class="lbl-leg" x="0" y="'+(+(y+0.36*_sw).toFixed(2))+'"'+(_giro?' transform="rotate('+(-_giro)+' 0 '+y+')"':'')+' style="font-size:'+_leggioSiglaF.px.toFixed(2)+'px;fill:#fff;stroke:none;font-weight:700;text-anchor:middle;pointer-events:none">'+esc(_st)+'</text>';
+  }
   if(_lucettaOn) s+=leggioLamp(y);
   return s;
 }
@@ -4428,7 +4425,7 @@ function drawBatteria(it){
       var g='';
       if(pp.stool!==false) g += '<g transform="translate(0,18)">'+libIcon("sgabellobatt")+'</g>';   /* sgabello sotto */
       if(pp.mus!==false)   g += '<g transform="translate(0,36)">'+libIcon("batteristaPersona")+'</g>';   /* batterista sopra lo sgabello (0°: testa a nord, braccia verso il kit) */
-      if(pp.leggio===true) g += '<g transform="translate('+(pp.lefty?56:-56)+',36) rotate('+(pp.lefty?-90:90)+')">'+leggioGlyph(0)+'</g>';   /* leggio di fianco, mensola RIVOLTA al batterista (18/07 v2) */
+      if(pp.leggio===true) g += '<g transform="translate('+(pp.lefty?56:-56)+',36) rotate('+(pp.lefty?-90:90)+')">'+leggioGlyph(0, pp.lefty?-90:90)+'</g>';   /* leggio di fianco, mensola RIVOLTA al batterista (18/07 v2) */
       return pre+g+'</g>';
     }
     return pre+libIcon(DRUM_PARTS[sl.k].icon)+'</g>';
@@ -18066,7 +18063,7 @@ function nomeScostoDaPedane(it, ly, w, h, sopra){
   }
   var verso=sopra ? 1 : -1, max=Math.round(h*1.2+w*Math.abs(Math.sin(a))), t;   /* un nome inclinato è più alto */
   for(t=1;t<=max;t++) if(!taglia(-t*verso) && !suPedana(-t*verso)) return -t*verso;
-  return null;   /* taglia e non può uscire: niente spostamento DENTRO la fila (coprirebbe testa e strumento), si prova la sigla sul leggio */
+  return 0;   /* niente spostamento DENTRO la fila: il nome coprirebbe testa e strumento (peggio della linea tagliata) */
 }
 function riserDimSide(it){
   if(it.dimSide && it.dimSide!=="auto") return it.dimSide;
@@ -18777,8 +18774,7 @@ function itemMarkup(it){
   _lucettaOn = (it.lucetta===true);   /* lucetta leggio: valida per tutti i leggioGlyph disegnati da questo elemento (draw + accessori) */
   _leggioDistOn = leggioDistSupported(it) ? leggioDist(it) : 0;   /* distanza del leggio regolata (05/11/2026): torna a 0 dopo gli accessori */
   var _sgl=leggioSiglaPer(it);
-  _leggioSigla=_sgl ? _sgl.testi.slice() : null; _leggioSiglaF=_sgl; _leggioSiglaUsate=0; _leggioSiglaFlip=_sgl ? _sgl.giro : 0;   /* gradi: il testo si contro-ruota (dritta) o si rigira se la mensola sarebbe capovolta (lungo) */
-  var _sgPed=!_sgl && !_leggioSiglaOff && !!siglaPedanaPer(it), _viaSigla=false; _leggioSegna=_sgPed;
+  _leggioSigla=_sgl ? _sgl.testi.slice() : null; _leggioSiglaF=_sgl; _leggioSiglaUsate=0;
   var _cs = it.type==="custshape";   /* forme dell'editor: margini in PIXEL — su una superficie di 20 cm, 8 cm d'aria coprivano le forme vicine */
   var _pv = (!_cs && typeof proVista==="function") ? proVista(it) : it;   /* 18/11: modello certo con misura di scheda → area di clic e riquadro sulla misura DISEGNATA */
   var hw = _cs ? it.w/2 + hSize(6) : Math.max(_pv.w,70)/2 + 8, hd = _cs ? it.d/2 + hSize(6) : Math.max(_pv.d,30)/2 + 8;   /* area di click generosa */
@@ -18846,10 +18842,10 @@ function itemMarkup(it){
   }
   if(TASTIERE[it.type] && (it.leggio || it.leggio2)){   /* leggio/tablet della tastiera: oltre la tastiera, dal lato opposto a chi suona */
     var _kv=tastieraLatoLeggio(it, !!_la), _ky=_kv*tastieraLeggioY(it, !!_la), _kdx=it.leggio2?34:0, _kr=_kv<0?' rotate(180)':'';
-    if(it.leggio)  s += '<g transform="translate('+(-_kdx)+','+_ky+')'+_kr+'">'+leggioGlyph(0)+'</g>';
-    if(it.leggio2) s += '<g transform="translate('+_kdx+','+_ky+')'+_kr+'">'+leggioGlyph(0)+'</g>';
+    if(it.leggio)  s += '<g transform="translate('+(-_kdx)+','+_ky+')'+_kr+'">'+leggioGlyph(0, _kv<0?180:0)+'</g>';
+    if(it.leggio2) s += '<g transform="translate('+_kdx+','+_ky+')'+_kr+'">'+leggioGlyph(0, _kv<0?180:0)+'</g>';
   }
-  if(it.leggio===true && leggioExtra(it)) s += '<g transform="translate(0,'+leggioExtraY(it)+')'+(leggioExtraY(it)<0?' rotate(180)':'')+'">'+leggioGlyph(0)+'</g>';   /* leggio generico: arpa, piani, organi, percussioni, mallet… (off di default, davanti allo strumento) */
+  if(it.leggio===true && leggioExtra(it)) s += '<g transform="translate(0,'+leggioExtraY(it)+')'+(leggioExtraY(it)<0?' rotate(180)':'')+'">'+leggioGlyph(0, leggioExtraY(it)<0?180:0)+'</g>';   /* leggio generico: arpa, piani, organi, percussioni, mallet… (off di default, davanti allo strumento) */
   _leggioDistOn = 0;   /* finiti gli accessori: nessun altro leggioGlyph (anteprime, catalogo, leggio a sé) eredita la distanza */
   var _sigSuLeggio = !!(_sgl && _leggioSiglaUsate===_sgl.testi.length);   /* tutte le sigle sono sulle mensole: il nome accanto alla figura non serve */
   _leggioSigla=null; _leggioSiglaF=null;
@@ -18919,11 +18915,7 @@ function itemMarkup(it){
     ly += _nudge;
     /* a cavallo di una linea fra pedane accostate (25/12): solo i nomi automatici — chi ha scelto la distanza o sopra/sotto resta dov'è */
     if(!_sceneRuota && !t.riser && !it.diFor && it.doppia!==true && !DOUBLE_TYPES[it.type] && !lblOffOf(it) && it.lblAbove==null)
-    { var _scosto=nomeScostoDaPedane(it, ly, lblTextW(lblTesti(it)[0], fszK), fszK, lblAbove);
-      if(_scosto!==null) ly += _scosto;
-      else if(_sgPed && s.split('<!--sg ').length===2){   /* un solo leggio disegnato: la sigla bianca ci va sopra, come negli archi */
-        var _F=null; _siglaPedana=true; try{ _F=leggioSiglaPer(it); }finally{ _siglaPedana=false; }
-        if(_F){ _viaSigla=true; s=s.replace(/<!--sg (\S+)-->/, function(_, y){ return siglaSvg(_F, _F.testi[0], +y, _F.giro); }); if(_lblCima) delete _lblCima[it.id]; } } }
+      ly += nomeScostoDaPedane(it, ly, lblTextW(lblTesti(it)[0], fszK), fszK, lblAbove);
     /* raddrizzato, il nome parte dal suo lato dell'elemento e va verso l'esterno: centrato, metà
        parola ci tornerebbe sopra. Il perno è lo stesso per il nome e per la riga del montaggio sotto,
        così restano uno sotto l'altro anche girati. */
@@ -18973,7 +18965,7 @@ function itemMarkup(it){
       /* 18 e non 7: a 7 la prima lettera nasceva addosso al bordo della DI e il contorno del disegno
          si leggeva come parte del nome («⊏DI 1»). */
       if(it.diFor) lb += '<text class="lbl" x="'+(it.w/2+18)+'" y="'+(fszK*0.36+_nudge)+'" text-anchor="start"'+(_sceneRuota ? ' transform="rotate('+_rc+' '+(it.w/2+18)+' '+(fszK*0.36+_nudge)+')"' : lblCapTr(_cap, 0, it.w/2+18, fszK*0.36+_nudge, fszK))+fst+'>'+esc(_t1)+noteDot(it)+'</text>';
-      else if(!_viaSigla && !nomeGiaSullaSpia(it)) lb += '<text class="lbl"'+_xy+_rot+_fstR+'>'+esc(_t1)+noteDot(it)+'</text>';
+      else if(!nomeGiaSullaSpia(it)) lb += '<text class="lbl"'+_xy+_rot+_fstR+'>'+esc(_t1)+noteDot(it)+'</text>';
     } else if(noteOf(it)){
       /* elementi che nascono anonimi (pedane, zone): senza questo ramo la loro nota non avrebbe
          alcun segno sul disegno, e resterebbe scritta solo in una lista che nessuno sa di aprire. */
@@ -18983,7 +18975,6 @@ function itemMarkup(it){
        terra non si scrive niente — l'assenza vuol dire «poggiato», che è il caso normale. */
     if(_mn) lb += '<text class="lbl sub"'+(_sceneRuota ? _xy+' dy="'+(fszK*1.1)+'"' : ' y="'+(ly+fszK*0.95)+'"')+(_sceneRuota ? _rot : lblCapTr(_cap, 0, 0, ly+fszK*0.95, fszK*0.8))+' style="font-size:'+(fsz*0.8)+'px'+(_sceneRuota ? ';text-anchor:middle;dominant-baseline:hanging' : '')+'">'+esc(_mn)+'</text>';
   }
-  if(_sgPed) s=s.replace(/<!--sg \S+-->/g,"");
   /* coperture (gazebo/tende): UNA etichetta = nome + dimensione automatica, sul lato scelto (Sopra/Sotto/Sx/Dx) */
   if(GAZ_TYPES[it.type] && it.labelMode!=='hidden'){
     var gzsz=(it.lblSize==null)?14:it.lblSize;

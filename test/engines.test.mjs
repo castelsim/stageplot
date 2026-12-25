@@ -55867,30 +55867,11 @@ t("UI 25/12: un nome automatico non sta a cavallo della linea fra due pedane; qu
   const dy = A.nomeScostoDaPedane(fondo, -50, 50, 14, true);
   ok(dy < 0, "nella fila di fondo il nome esce sopra la pedana: " + dy);
   ok(200 - 50 + dy + 0.2 * 14 < 150, "le lettere stanno fuori, sopra la linea");
-  eq(A.nomeScostoDaPedane({ id: "n", type: "flauto", x: 600, y: 300, rot: 0 }, -50, 50, 14, true), null, "fra due file resta dov'è: non si copre il musicista");
+  eq(A.nomeScostoDaPedane({ id: "n", type: "flauto", x: 600, y: 300, rot: 0 }, -50, 50, 14, true), 0, "fra due file resta dov'è: non si copre il musicista");
   eq(A.nomeScostoDaPedane(fondo, 0, 50, 14, true), 0, "in mezzo alla pedana non si muove");
   const js = readFileSync(join(root, "app.js"), "utf8");
   ok(/!lblOffOf\([a-z]\) ?&& ?[a-z]\.lblAbove ?== ?null|!lblOffOf\(it\) && it\.lblAbove==null/.test(js), "chi ha scelto distanza o sopra/sotto resta dov'è");
   A.state.items = prima;
-});
-t("UI 25/12: sui gradoni stretti fiati e coro portano la sigla sul leggio, mai i nomi scritti a mano", () => {
-  const P = (id, y) => ({ id, type: "pedana", x: 600, y, w: 400, d: 100, h: 40, rot: 0 }), prima = A.state.items, stampa = A.__scenePrint;
-  A.__scenePrint = undefined;   /* sullo schermo: nel sandbox una window.X mai scritta vale lo stub (vero) */
-  const fl = (extra) => Object.assign({ id: "f", type: "flauto", x: 600, y: 300, w: 60, d: 75, rot: 0, label: "Flauto 1" }, extra);
-  const sigla = (it) => { A.state.items = [P("a", 200), P("b", 300), P("c", 400), it]; return A.itemMarkup(it).includes('class="lbl-leg"'); };
-  eq(A.siglaPedanaPer(fl()), "Fl 1", "nome automatico");
-  A.state.docLang = "en";
-  eq(A.siglaPedanaPer({ type: "corno", label: "Corno 2" }), "Hn 2", "documento in inglese");
-  delete A.state.docLang;
-  eq(A.siglaPedanaPer({ type: "corista", label: "T 4" }), "T 4", "coro");
-  eq(A.siglaPedanaPer(fl({ label: "Mario" })), "", "scritto a mano: resta il nome");
-  eq(A.siglaPedanaPer(fl({ leggio: false })), "", "senza leggio resta com'è");
-  ok(sigla(fl()), "stretto fra due file: sigla sul leggio");
-  ok(!sigla(fl({ label: "Mario" })), "nome personalizzato intatto");
-  ok(!sigla(fl({ lblOff: 20 })), "nome spostato a mano intatto");
-  A.state.items = [fl()];
-  ok(!A.itemMarkup(A.state.items[0]).includes('class="lbl-leg"'), "senza pedane: nome intero");
-  A.state.items = prima; A.__scenePrint = stampa;
 });
 if (SHARD) console.log("\nshard " + SHARD.k + "/" + SHARD.n + ": " + (pass + fail) + " test eseguiti (di cui " + __pesantiEseguiti + " pesanti su " + Object.keys(PESANTI).length + " elencati), " + __verifiche + " verifiche");
 /* POGGIAPUNTALE (25/12/2026): accessorio di violoncello e contrabbasso, spento di serie, chiesto da un conservatorio */
@@ -56430,5 +56411,55 @@ t("primi elementi: chitarra e basso dal tasto rapido hanno gli stessi campi dell
   ok(/var pov=povPostazione\(k\);/.test(appjs), "il catalogo costruisce la voce con la stessa funzione");
 });
 
+t("SIGLE DI SERIE (25/12): chi ha il leggio disegnato porta la sigla, in tutte le sezioni, anche senza il campo leggio scritto", () => {
+  const prima = A.state.items, stampa = A.__scenePrint;
+  A.__scenePrint = undefined;
+  const el = (type, label, extra) => Object.assign({ id: "x", type, label, x: 600, y: 300, rot: 0 }, A.TYPES[type] ? { w: A.TYPES[type].w, d: A.TYPES[type].d } : {}, extra);
+  const resa = (it) => { A.state.items = [it]; const m = A.itemMarkup(it); const x = m.match(/<text class="lbl-leg"[^>]*>([^<]*)</); return { sigla: x ? x[1] : null, nome: /<text class="lbl"/.test(m), m }; };
+  const soloSigla = (it, sigla, msg) => { const r = resa(it); eq(r.sigla, sigla, msg + ": sigla"); ok(!r.nome, msg + ": nessun nome accanto"); };
+  const soloNome = (it, msg) => { const r = resa(it); eq(r.sigla, null, msg + ": niente sigla"); ok(r.nome, msg + ": il nome resta"); };
+  for (const [ty, nome, sg] of [["flauto", "Flauto 1", "Fl 1"], ["oboe", "Oboe 2", "Ob 2"], ["clarinetto", "Clarinetto 1", "Cl 1"], ["fagotto", "Fagotto 1", "Fg 1"], ["corno", "Corno 3", "Cor 3"],
+    ["tromba", "Tromba 2", "Tr 2"], ["trombone", "Trombone 1", "Tbn 1"], ["tuba", "Tuba", "Tuba"], ["violoncello", "Violoncello 2", "Vc 2"], ["contrabbasso", "Contrabbasso 1", "Cb 1"]]) soloSigla(el(ty, nome), sg, ty);
+  for (const lg of [undefined, true]) {
+    soloSigla(el("corista", "S 1", { leggio: lg }), "S 1", "soprano (leggio " + lg + "): il nome del coro è già la sigla, mai «Vox 1»");
+    soloSigla(el("corista", "C 1", { leggio: lg }), "C 1", "contralto");
+    soloSigla(el("corista", "Voce 3", { leggio: lg }), "Vox 3", "corista col nome del catalogo");
+  }
+  soloSigla(el("batteria", "Batteria", { parts: { leggio: true } }), "Dr", "batteria col leggio di fianco");
+  soloNome(el("flauto", "Mario"), "nome scritto a mano");
+  soloNome(el("flauto", "Flauto 1", { lblOff: 20 }), "nome spostato a mano");
+  soloNome(el("flauto", "Flauto 1", { lblAbove: true }), "nome messo sopra a mano");
+  A.state.etichette = "entrambi"; soloNome(el("flauto", "Flauto 1", { persona: "Anna" }), "etichetta Entrambi");
+  A.state.etichette = "persona"; soloNome(el("flauto", "Flauto 1", { persona: "Anna" }), "etichetta Persona"); delete A.state.etichette;
+  eq(resa(el("flauto", "Flauto 1", { leggio: false })).sigla, null, "senza leggio: nessuna sigla");
+  eq(resa(el("cantante", "Cantante 1")).sigla, null, "cantante senza leggio");
+  for (const ty of ["relatore", "moderatore", "attore"]) soloNome(el(ty, A.TYPES[ty].nome + " 2", { leggio: true }), ty + ": nessuna sigla inventata");
+  A.state.docLang = "en";
+  soloSigla(el("corno", "Corno 2"), "Hn 2", "inglese");
+  soloSigla(el("fagotto", "Fagotto 1", { leggio: true }), "Bsn 1", "inglese");
+  soloSigla(el("tromba", "Tromba 1"), "Tpt 1", "inglese");
+  soloSigla(el("corno", "Corno 2", { leggio: true, abbr: "Cor A" }), "Cor A", "la sigla scritta dall'utente non si traduce");
+  delete A.state.docLang;
+  A.state.items = prima; A.__scenePrint = stampa;
+});
+t("SIGLE DI SERIE (25/12): nella stessa pagina o tutte sigle o tutti nomi; la sigla non è mai capovolta, neanche sui leggii girati e con la vista girata", () => {
+  const prima = A.state.items, stampa = A.__scenePrint, k = A.__sceneTextK, n = A._pdfNUltimo, ruota = A._sceneRuota;
+  const fiati = [["flauto", "Flauto 1"], ["corno", "Corno 1"], ["trombone", "Trombone 1"], ["corista", "S 1"], ["saxalto", "Sax alto 1"]].map(([type, label], i) => ({ id: "m" + i, type, label, x: 100 + i * 120, y: 300, w: 95, d: 105, rot: 0 }));
+  A.state.items = fiati; A.__scenePrint = true; A._pdfNUltimo = 0;
+  const conta = () => fiati.filter((it) => A.itemMarkup(it).includes('class="lbl-leg"')).length;
+  A.__sceneTextK = 50 / A.CORPO_RIF; eq(conta(), fiati.length, "1:50: tutte sigle");
+  A.__sceneTextK = 100 / A.CORPO_RIF; eq(conta(), 0, "1:100: tutti nomi");
+  A.__scenePrint = undefined; A.__sceneTextK = k; A._pdfNUltimo = n;
+  const capo = (it) => { A.state.items = [it]; const m = A.itemMarkup(it); const x = m.match(/<text class="lbl-leg"[^>]*>/); ok(x, "c'è la sigla (" + it.type + " " + it.rot + "°)"); return /rotate\(-180 /.test(x ? x[0] : ""); };
+  const fl = (rot) => ({ id: "r", type: "flauto", label: "Flauto 1", x: 600, y: 300, w: 95, d: 105, rot });
+  eq(capo(fl(200)), true, "a 200° si rigira");
+  A._sceneRuota = 90;
+  eq(capo(fl(100)), false, "vista girata: 100° sul foglio sono 10° a schermo, non si rigira");
+  eq(capo(fl(300)), true, "vista girata: 300° sono 210° a schermo, si rigira");
+  A._sceneRuota = 0;
+  const tast = { id: "t", type: "tastiera", label: "Tastiera", x: 600, y: 300, w: 130, d: 40, rot: 0, leggio: true };
+  eq(A.tastieraLatoLeggio(tast, false) < 0, capo(tast), "il leggio della tastiera montato a 180° non capovolge la sigla");
+  A.state.items = prima; A.__scenePrint = stampa; A._sceneRuota = ruota;
+});
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
