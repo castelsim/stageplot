@@ -55263,6 +55263,38 @@ t("UI 25/12: nei dialoghi il Tab salta i comandi chiusi in un riquadro (Esporta 
 t("UI 25/12: il bottone della planimetria va a capo invece di tagliarsi", () => {
   ok(/#venueBtnImport\{white-space:normal/.test(stylesCss), "manca la regola");
 });
+t("UI 25/12: il segnaposto della ricerca segue la larghezza della finestra", () => {
+  const js = readFileSync(join(root, "app.js"), "utf8");
+  ok(/window\.addEventListener\("resize", ?catCercaAggiorna\)/.test(js), "manca l'ascolto del ridimensionamento");
+  ok(/function catCercaAggiorna\(\)\{[^}]*catCercaTesto\(isMobile\(\)\)/.test(js), "non ricalcola il testo");
+});
+t("UI 25/12: i banner di versione e di cambio palco usano la larghezza che c'è (sul telefono i bottoni uscivano)", () => {
+  ["verBanner", "cambioBanner"].forEach((id) => ok(new RegExp("#" + id + "\\{[^}]*width:max-content;max-width:min\\(94%,760px\\)").test(stylesCss), id + " senza width:max-content"));
+  ok(/max-width:600px\)\{ #verBanner\{top:62px;/.test(stylesCss), "sul telefono il banner sta sotto il chip «Vista girata»");
+});
+t("UI 25/12: fra pedane accostate la misura va sul lato libero, anche con una scala appoggiata", () => {
+  const P = (id, y, extra) => Object.assign({ id, type: "pedana", x: 600, y, w: 400, d: 100, h: 40, rot: 0 }, extra);
+  const prima = A.state.items;
+  A.state.items = [P("a", 200), P("b", 300), P("c", 400)];
+  const lato = A.riserDimSide(A.state.items[1]);
+  ok(lato === "left" || lato === "right", "la fila di mezzo scrive di fianco, non sotto la fila accanto: " + lato);
+  A.state.items.push({ id: "s", type: "scala", x: 830, y: 300, w: 60, d: 90, rot: 0 });
+  eq(A.riserDimSide(A.state.items[1]), "left", "a destra c'è la scala");
+  eq(A.riserDimSide(P("z", 300, { id: "b", dimSide: "top" })), "top", "il lato scelto a mano resta");
+  A.state.items = prima;
+});
+t("UI 25/12: un nome automatico non sta a cavallo della linea fra due pedane; quello spostato a mano non si tocca", () => {
+  const P = (id, y) => ({ id, type: "pedana", x: 600, y, w: 400, d: 100, h: 40, rot: 0 }), prima = A.state.items;
+  A.state.items = [P("a", 200), P("b", 300)];
+  const chi = { id: "m", type: "flauto", x: 600, y: 300, rot: 0 };
+  const dy = A.nomeScostoDaPedane(chi, -50, 50, 14, true);
+  ok(dy > 0, "scende verso il suo musicista: " + dy);
+  ok(300 - 50 + dy - 0.75 * 14 > 250, "le lettere stanno sotto la linea fra le due pedane");
+  eq(A.nomeScostoDaPedane(chi, 0, 50, 14, true), 0, "in mezzo alla pedana non si muove");
+  const js = readFileSync(join(root, "app.js"), "utf8");
+  ok(/!lblOffOf\([a-z]\) ?&& ?[a-z]\.lblAbove ?== ?null|!lblOffOf\(it\) && it\.lblAbove==null/.test(js), "chi ha scelto distanza o sopra/sotto resta dov'è");
+  A.state.items = prima;
+});
 if (SHARD) console.log("\nshard " + SHARD.k + "/" + SHARD.n + ": " + (pass + fail) + " test eseguiti (di cui " + __pesantiEseguiti + " pesanti su " + Object.keys(PESANTI).length + " elencati), " + __verifiche + " verifiche");
 /* POGGIAPUNTALE (25/12/2026): accessorio di violoncello e contrabbasso, spento di serie, chiesto da un conservatorio */
 const PUNT_TIPI = { violoncello: 1, cellix2: 2, contrabbasso: 1, cbx2: 2 };

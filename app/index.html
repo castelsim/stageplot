@@ -734,8 +734,8 @@
   input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}   /* v2.2: mai frecce native */
   input[type=number]{-moz-appearance:textfield}
   .stpr-f select{width:100%}
-  #props .stpr input{padding:4px 2px}
-#venueBtnImport{white-space:normal;padding-left:6px;padding-right:6px}   /* 25/12: a 1024 px si leggeva «Immagine o PD» */   /* «#props input» (8 px per lato) vinceva su «.stpr input»: a 1024 px «12» si leggeva «1» (25/12) */
+  #props .stpr input{padding:4px 2px}   /* «#props input» (8 px per lato) vinceva su «.stpr input»: a 1024 px «12» si leggeva «1» (25/12) */
+#venueBtnImport{white-space:normal;padding-left:6px;padding-right:6px}   /* 25/12: a 1024 px si leggeva «Immagine o PD» */
   body.dark .stpr input{border-color:#314046;background:#141a1d}
   body.dark .stpr input{color:#e5e7eb}
   body.dark .stpr-b{background:#222b38;color:#e5e7eb}
@@ -3052,7 +3052,7 @@ body.viewmode.consult-viewer.cl-view #props #chanlist{ display:block; max-width:
 /* VERSIONI (24/11/2026, lotto 1): pallino e scritta dello stato nella scheda, ⚠ per i numeri doppi. Colori = quelli degli stati (PROJECT_STATUSES). */
 #variantMenu .mi:disabled,#variantMenu .mi[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
 /* Versione chiusa (Inviata / Approvata / Superata): la scena si guarda e si ristampa, non si tocca. Il banner sta sopra il palco, senza spostare niente. */
-#verBanner{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:30;box-sizing:border-box;max-width:min(94%,760px);display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+#verBanner{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:30;box-sizing:border-box;width:max-content;max-width:min(94%,760px);display:flex;align-items:center;gap:10px;flex-wrap:wrap;
   padding:7px 12px;border:1px solid #d97706;border-radius:10px;background:var(--surface);color:var(--text);font-size:13px;line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 #verBanner[hidden]{display:none}
 #verBanner[data-stato="superato"]{border-color:#94a3b8}
@@ -3068,7 +3068,7 @@ body.viewmode.consult-viewer.cl-view #props #chanlist{ display:block; max-width:
 #verBanner .vb-az{display:flex;gap:6px;flex:0 0 auto}
 #verBanner button{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:7px;padding:5px 11px;font-weight:600;font-size:12px;cursor:pointer}
 #verBanner button:first-child{background:var(--accent);border-color:var(--accent);color:#fff}
-@media (max-width:600px){ #verBanner{top:6px;padding:6px 9px;gap:6px} #verBanner .vb-testo span{display:none} #verBanner button{padding:5px 8px} }
+@media (max-width:600px){ #verBanner{top:62px;padding:6px 9px;gap:6px} #verBanner .vb-testo span{display:none} #verBanner button{padding:5px 8px} }
 body.ver-chiusa #catalog{pointer-events:none;opacity:.55}
 body.ver-chiusa #props input,body.ver-chiusa #props select,body.ver-chiusa #props textarea,body.ver-chiusa #props button,
 body.ver-chiusa #inRows input,body.ver-chiusa #inRows select,body.ver-chiusa #inRows textarea,body.ver-chiusa #inRows button,
@@ -5018,7 +5018,7 @@ body.cb-ro #props #cambiSec .sc-add{display:none}
 .cb-via{color:var(--danger)}
 body.cb-ro .cb-row input{opacity:.8}
 /* Il palco «dopo il cambio N»: lo stesso palco temporaneo di «Crea elemento», ma col palco vero. Banner in alto, sul palco, come quello delle versioni chiuse. */
-#cambioBanner{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:32;box-sizing:border-box;max-width:min(94%,760px);display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+#cambioBanner{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:32;box-sizing:border-box;width:max-content;max-width:min(94%,760px);display:flex;align-items:center;gap:10px;flex-wrap:wrap;
   padding:7px 12px;border:1px solid var(--accent);border-radius:10px;background:var(--surface);color:var(--text);font-size:13px;line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.14)}
 @supports (background:color-mix(in srgb,#000 50%,#fff)){ #cambioBanner{background:color-mix(in srgb,var(--accent) 12%,var(--surface))} }   /* A6-04: vedi #verBanner */
 #cambioBanner[hidden]{display:none}
