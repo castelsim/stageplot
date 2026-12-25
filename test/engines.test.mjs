@@ -26632,6 +26632,32 @@ t("sul telefono il palco largo si gira, e il documento resta dritto", () => {
   reset();
 });
 
+t("N11_usa_3 · telefono: quota della profondità dritta in vista girata, Esporta compatto, tocco della Scheda, contrasto", () => {
+  /* A1: con _sceneRuota (vista girata) la scena è già dentro rotate(-90): la quota ruotata di -90 usciva a 180°. Sullo schermo +90, nel documento -90 come sempre. */
+  const rot = (m) => { const q = m.match(/class="dim-edge"[^>]*transform="rotate\((-?\d+) /g) || []; return q.map((x) => +x.match(/rotate\((-?\d+)/)[1]); };
+  const r0 = A._sceneRuota;
+  try {
+    A.state.stage.w = 1200; A.state.stage.d = 800; if (A.recalcStageBBox) A.recalcStageBBox();
+    A._sceneRuota = 0; const doc = A.stageDimsMarkup();
+    A._sceneRuota = 90; const tel = A.stageDimsMarkup();
+    ok(rot(doc).length >= 1 && rot(doc).every((g) => g === -90), "export/PDF/PNG: la quota della profondità resta a -90 (" + rot(doc) + ")");
+    ok(rot(tel).length >= 1 && rot(tel).every((g) => g === 90), "vista girata a schermo: +90, cioè 0° sullo schermo (" + rot(tel) + ")");
+  } finally { A._sceneRuota = r0; }
+  /* A2: Esporta compatto sul telefono, PNG su una riga, «Passa ad A3» su una riga sua */
+  ok(/\.pdf-export\.m1 #pdfGo,\.pdf-export\.m1 #pdfPngBtn\{grid-row:1;min-height:40px;font-size:15px;[^}]*white-space:nowrap/.test(stylesCss), "A2: «Scarica PDF» e «PNG» 40 px, 15 px, su una riga");
+  ok(/\.pdf-export\.m1 #pdfPngBtn \.tx-lungo\{display:none\}/.test(stylesCss) && /\.tx-corto\{display:none\}/.test(stylesCss) && /tx-corto">⟦esporta\.immaginePngCorto⟧/.test(readFileSync(join(root, "index.template.html"), "utf8")), "A2: testo corto del PNG solo sul telefono");
+  ok(/\.pdf-export\.m1 \.pdf-exp-foot \.mstatus \.btn\{[^}]*display:flex;width:fit-content/.test(stylesCss), "A2: «Passa ad A3» su una riga sua");
+  ok(/\.pdf-export\.m1 #pdfCancel\{[^}]*min-height:40px/.test(stylesCss) && /#pdfCancel[^}]*\}/.test(stylesCss), "A2: Annulla compatto (resta rosso: .btn.danger non si tocca)");
+  /* A3: area di tocco della pastiglia Scheda */
+  ok(/\.sc-pill-m::before\{content:"";position:absolute;[^}]*top:-12px;bottom:-12px\}/.test(stylesCss) && /\.sc-pill-m\{position:relative;/.test(stylesCss), "A3: area di tocco ≥ 44 px con ::before invisibile");
+  ok(!/\.mtop-sub\{[^}]*overflow:hidden/.test(stylesCss) && /\.pdf-export\.m1 \.pdf-exp-foot \.mstatus \.btn::before\{content:"";position:absolute;[^}]*top:-2px;bottom:-2px/.test(stylesCss), "A3: .mtop-sub non ritaglia l'area di tocco (prova con clic veri: test/e2e-esporta/scheda-tocco.mjs); A2: «Passa ad A3» tocco 44 px");
+  ok(/\.mtop-sub #mStageSum\{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis\}/.test(stylesCss), "A3: la riga del palco si stringe con i puntini (la pastiglia non esce dalla barra)");
+  /* A4: contrasto e ARIA */
+  ok(/#mDock button:first-child\{color:var\(--accent-strong\)\}/.test(stylesCss), "A4: tab attivo del telefono col verde scuro");
+  ok(/\.alt-v\{[^}]*color:var\(--n-600\)/.test(stylesCss) && /\.sc-pill-m\{[^}]*color:var\(--accent-strong\)/.test(stylesCss), "A4: «· v1» e pastiglia con colori ≥ 4,5:1");
+  ok(/id="variantBar" role="group"/.test(readFileSync(join(root, "index.template.html"), "utf8")), "A4: #variantBar ammette un button[aria-haspopup]");
+});
+
 t("col pizzico la vista resta dove la si lascia, e una mappa dice dove si e'", () => {
   /* 13/09 — «B col pizzico». Il pizzico c'era, ma dopo ogni ritocco — e dopo ogni trascinamento del
      palco — ensureVisible rifaceva tutto il palco: ingrandire serviva per un gesto solo. */
@@ -44683,7 +44709,7 @@ t("Versioni L1 · eliminare: una versione chiusa non si elimina finché non torn
 }));
 t("Versioni L1 · le scritte: Variante→Versione in barra, menu, telefono, ricerca, Esporta, pacchetto, finestre, aria-label", () => {
   const html = leggiShell();
-  ok(/id="variantBar" role="tablist" aria-label="Versioni del progetto"/.test(html), "aria-label della barra");
+  ok(/id="variantBar" role="group" aria-label="Versioni del progetto"/.test(html), "aria-label della barra");
   ok(/data-vm="all">Tutte le versioni…<\/button>/.test(html) && /data-vm="nuova">\+ Nuova alternativa…<\/button>/.test(html), "tendina delle alternative");
   ok(/id="projStatus"[^>]*aria-label="Stato della versione"/.test(html), "stato nella barra");
   ok(/id="mAltOpen"[^>]*><span class="mrow-t">Alternative e versioni…<\/span>/.test(html) && /id="mVarStato"/.test(html), "telefono");
@@ -53868,6 +53894,5 @@ t("sic_8/B6 · sw.js: /oauth/, /richiesta/, /consulenza/ escono dal service work
   for (const p of ['"/oauth/"', '"/richiesta/"', '"/consulenza/"']) { const i = fetchH.indexOf(p); ok(i > -1 && i < resp, p + " esce prima di respondWith"); }
   ok(/CACHE_PREFIX \+ "v([5-9]|\d\d)"/.test(sw), "la versione della cache è almeno v5");
 });
-
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
