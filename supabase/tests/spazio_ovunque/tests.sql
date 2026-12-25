@@ -1,0 +1,131 @@
+-- Prove di sic_11 «spazio contato ovunque» (migrazione 0130). Una transazione, poi rollback: non lascia nulla. Dati INVENTATI.
+-- Ogni caso «rifiutato» è uno che PRIMA della migrazione passava.
+begin;
+create function pg_temp.rifiuta(q text, atteso text default '54000') returns text language plpgsql as $$
+begin execute q; return 'PASSATO';
+exception when others then if sqlstate = atteso then return 'RIFIUTATO'; else return 'ALTRO ' || sqlstate || ' ' || sqlerrm; end if; end $$;
+
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000a1'), ('00000000-0000-0000-0000-0000000000a2');
+
+do $t$
+declare a uuid := '00000000-0000-0000-0000-0000000000a1'; b uuid := '00000000-0000-0000-0000-0000000000a2'; r text; n bigint; p uuid; q uuid;
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+
+  -- 1. rubrica: 80 MB di note in tre contatti (oggi: accettato, contatore a 0) → rifiutato; una nota normale passa
+  set local role authenticated;
+  r := pg_temp.rifiuta(format($q$insert into public.stageplot_contacts (user_id, name, note) values (%L, 'x', repeat('n', 80*1024*1024))$q$, a));
+  assert r = 'RIFIUTATO', '1a rubrica 80 MB: ' || r;
+  r := pg_temp.rifiuta(format($q$insert into public.stageplot_contacts (user_id, name, note) values (%L, 'x', repeat('n', 6000))$q$, a));
+  assert r = 'PASSATO', '1b nota normale: ' || r;
+  -- 1c. e non si aggira con UPDATE
+  r := pg_temp.rifiuta(format($q$update public.stageplot_contacts set note = repeat('n', 5*1024*1024) where user_id = %L$q$, a));
+  assert r = 'RIFIUTATO', '1c update: ' || r;
+  -- 1d. 5000 contatti al massimo
+  reset role;
+  insert into public.stageplot_contacts (user_id, name) select a, 'c' || g from generate_series(1, 4999) g;   -- con quello di 1b sono 5000
+  set local role authenticated;
+  r := pg_temp.rifiuta(format($q$insert into public.stageplot_contacts (user_id, name) values (%L, 'uno di troppo')$q$, a));
+  assert r = 'RIFIUTATO', '1d 5001° contatto: ' || r;
+  reset role;
+
+  -- 3. segnalazioni: istantanea da 1 MB (oggi accettata dal DB) → rifiutata; 200 KB passa
+  r := pg_temp.rifiuta($q$insert into public.feedback (message, project_snapshot) values ('prova', jsonb_build_object('x', repeat('a', 1024*1024)))$q$);
+  assert r = 'RIFIUTATO', '3a istantanea 1 MB: ' || r;
+  r := pg_temp.rifiuta($q$insert into public.feedback (message, project_snapshot) values ('prova', jsonb_build_object('x', repeat('a', 200*1024)))$q$);
+  assert r = 'PASSATO', '3b istantanea 200 KB: ' || r;
+  --     retention: dopo il parametro l'istantanea sparisce, la riga resta; una recente resta intera
+  insert into public.feedback (message, project_snapshot, tech_context, created_at) values ('vecchia', '{"x":1}', '{"y":2}', now() - interval '120 days');
+  insert into public.feedback (message, project_snapshot, tech_context, created_at) values ('recente', '{"x":1}', '{"y":2}', now() - interval '3 days');
+  perform public.stageplot_purge_expired();
+  assert (select project_snapshot is null and tech_context = '{}'::jsonb from public.feedback where message = 'vecchia'), '3c vecchia non azzerata';
+  assert (select project_snapshot is not null from public.feedback where message = 'recente'), '3d recente azzerata';
+  assert (select count(*) from public.feedback where message = 'vecchia') = 1, '3e la riga deve restare';
+  update public.mcp_impostazioni set valore = 5 where chiave = 'feedback_snapshot_giorni';   -- il minimo è 7: 5 vale 7
+  perform public.stageplot_purge_expired();
+  assert (select project_snapshot is not null from public.feedback where message = 'recente'), '3f minimo 7 giorni violato';
+
+  -- 2. cronologia del palco: 8 progetti da ~5 MB ridotti a {} → la cronologia pesa 38 MB (oggi contatore 0), ora è nel contatore
+  for i in 1..8 loop
+    insert into public.stageplot_projects (user_id, title, data) values (b, 'p' || i, '{}') returning id into p;
+    insert into public.stageplot_palco_storico (project_id, user_id, fonte, tipo, data, impronta, byte)
+      select p, b, 'app', 'salvataggio', d, md5(d::text), octet_length(d::text) from (select jsonb_build_object('k', repeat('z', 5*1024*1024 - 10)) as d) s;
+  end loop;
+  select bytes into n from public.stageplot_spazio where user_id = b;
+  assert n = (select sum(byte) from public.stageplot_palco_storico where user_id = b) + 8 * 2, '2a contatore ≠ cronologia: ' || n;
+  assert n > 40 * 1024 * 1024 - 1, '2b contatore troppo basso: ' || n;
+  --     il ricalcolo (manutenzione) dà lo stesso numero
+  perform public.stageplot_spazio_ricalcola();
+  assert (select bytes from public.stageplot_spazio where user_id = b) = n, '2c ricalcolo diverso';
+  --     cancellare i punti libera i byte; cancellare il progetto libera progetto E cronologia (cascata)
+  delete from public.stageplot_palco_storico where project_id = p;
+  delete from public.stageplot_projects where user_id = b;
+  assert (select bytes from public.stageplot_spazio where user_id = b) = 0, '2d dopo la cancellazione: ' || (select bytes from public.stageplot_spazio where user_id = b);
+
+  -- 2e. col tetto abbassato (1000 byte, solo in questa sessione): un punto che non entra si scarta; un progetto che non entra libera prima la cronologia
+  create or replace function public.stageplot_spazio_tetto() returns bigint language sql immutable set search_path = '' as $f$ select 1000::bigint $f$;
+  insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000a3');
+  insert into public.stageplot_projects (user_id, title, data) values ('00000000-0000-0000-0000-0000000000a3', 'q', '{}') returning id into q;   -- 2 byte
+  insert into public.stageplot_palco_storico (project_id, user_id, fonte, tipo, data, impronta, byte) values (q, '00000000-0000-0000-0000-0000000000a3', 'app', 'salvataggio', '{"k":"1"}', 'i1', 600);
+  assert (select bytes from public.stageplot_spazio where user_id = '00000000-0000-0000-0000-0000000000a3') = 602, '2e punto che entra';
+  insert into public.stageplot_palco_storico (project_id, user_id, fonte, tipo, data, impronta, byte) values (q, '00000000-0000-0000-0000-0000000000a3', 'app', 'salvataggio', '{"k":"2"}', 'i2', 600);
+  assert (select count(*) from public.stageplot_palco_storico where project_id = q) = 1, '2f il punto che sfora va scartato';
+  assert (select bytes from public.stageplot_spazio where user_id = '00000000-0000-0000-0000-0000000000a3') = 602, '2g contatore dopo lo scarto';
+  --     il progetto cresce a 900 byte: con la cronologia (600) sarebbe 1500 > 1000 → la cronologia si libera e il salvataggio passa
+  update public.stageplot_projects set thumbnail = repeat('t', 898) where id = q;
+  assert (select count(*) from public.stageplot_palco_storico where project_id = q) = 0, '2h la cronologia doveva cedere il passo';
+  assert (select bytes from public.stageplot_spazio where user_id = '00000000-0000-0000-0000-0000000000a3') = 900, '2i contatore';
+  --     ma un progetto che da solo sfora resta rifiutato
+  r := pg_temp.rifiuta(format($q$update public.stageplot_projects set thumbnail = repeat('t', 1200) where id = %L$q$, q));
+  assert r = 'RIFIUTATO', '2j progetto oltre il tetto: ' || r;
+  create or replace function public.stageplot_spazio_tetto() returns bigint language sql immutable set search_path = '' as $f$ select (300::bigint * 1024 * 1024) $f$;
+
+  -- 13. Cestino: 500 vivi + 1 nel Cestino, il ripristino sarebbe il 501° → rifiutato (oggi: passava)
+  insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000a4');
+  perform set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000000a4', 'role', 'authenticated')::text, true);
+  insert into public.stageplot_projects (user_id, title, data, deleted_at) values ('00000000-0000-0000-0000-0000000000a4', 'nel cestino', '{}', now()) returning id into p;
+  set local role authenticated;
+  insert into public.stageplot_projects (user_id, title, data) select '00000000-0000-0000-0000-0000000000a4', 'v' || g, '{}' from generate_series(1, 500) g;
+  r := pg_temp.rifiuta(format($q$update public.stageplot_projects set deleted_at = null where id = %L$q$, p));
+  assert r = 'RIFIUTATO', '13a ripristino oltre 500: ' || r;
+  r := pg_temp.rifiuta(format($q$update public.stageplot_projects set title = 'rinominato' where id = %L$q$, p));
+  assert r = 'PASSATO', '13b rinominare un progetto nel Cestino deve restare possibile: ' || r;
+  --     con un posto libero il ripristino passa
+  delete from public.stageplot_projects where user_id = '00000000-0000-0000-0000-0000000000a4' and title = 'v1';
+  r := pg_temp.rifiuta(format($q$update public.stageplot_projects set deleted_at = null where id = %L$q$, p));
+  assert r = 'PASSATO', '13c ripristino con posto libero: ' || r;
+  reset role;
+
+  -- 16. storico della scheda: 205 revisioni di una sezione → ne restano 200 (le più recenti)
+  insert into public.stageplot_scheda_storico (project_id, user_id, revisione, sezione, versione, testo, fonte, tipo)
+    select q, '00000000-0000-0000-0000-0000000000a3', g, 'note', g, 't', 'app', 'scrittura' from generate_series(1, 205) g;
+  perform public.stageplot_purge_expired();
+  assert (select count(*) from public.stageplot_scheda_storico where project_id = q) = 200, '16a ne restano 200';
+  assert (select min(revisione) from public.stageplot_scheda_storico where project_id = q) = 6, '16b devono restare le più recenti';
+end $t$;
+
+-- 5. storage orc-files: senza profilo musicista l'upload è negato; col profilo passa fino a 20 oggetti, poi no
+do $t$
+declare u uuid := '00000000-0000-0000-0000-0000000000a5'; r text;
+begin
+  insert into auth.users (id) values (u);
+  perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
+  insert into storage.buckets (id, name, public) values ('orc-files', 'orc-files', false) on conflict (id) do nothing;
+  set local role authenticated;
+  r := pg_temp.rifiuta(format($q$insert into storage.objects (bucket_id, name, owner) values ('orc-files', 'profiles/%s/a.pdf', %L)$q$, u, u), '42501');
+  assert r = 'RIFIUTATO', '5a senza profilo: ' || r;
+  reset role;
+  insert into public.orc_musician_profiles (user_id) values (u);
+  set local role authenticated;
+  for i in 1..20 loop
+    insert into storage.objects (bucket_id, name, owner) values ('orc-files', format('profiles/%s/f%s.pdf', u, i), u);
+  end loop;
+  r := pg_temp.rifiuta(format($q$insert into storage.objects (bucket_id, name, owner) values ('orc-files', 'profiles/%s/f21.pdf', %L)$q$, u, u), '42501');
+  assert r = 'RIFIUTATO', '5b ventunesimo oggetto: ' || r;
+  r := pg_temp.rifiuta(format($q$insert into storage.objects (bucket_id, name, owner) values ('orc-files', 'profiles/%s/x.pdf', %L)$q$, '00000000-0000-0000-0000-0000000000ff', u), '42501');
+  assert r = 'RIFIUTATO', '5c cartella altrui: ' || r;
+  reset role;
+end $t$;
+
+rollback;
+select 'SPAZIO_OVUNQUE_OK';
