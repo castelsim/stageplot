@@ -35355,7 +35355,9 @@ taPdf("Estero: PDF di serie identico a prima (il traduttore non tocca niente in 
   const con = await pdfEstero(null, null);
   const L0 = A.pdfLinguaDoc; A.pdfLinguaDoc = (d) => d;
   let senza; try { senza = await pdfEstero(null, null); } finally { A.pdfLinguaDoc = L0; }
-  eq(con, senza, "stesse scritte con e senza il traduttore");
+  /* il piè porta giorno e ora: fra i due giri può scattare il minuto (CI del 25/12/2026, 16:45). Si confronta il formato, non le cifre. */
+  const fermo = (testi) => testi.map((t) => t.replace(/\d\d\/\d\d\/\d{4} \d\d:\d\d/g, (m) => m.replace(/\d/g, "0")));
+  eq(fermo(con), fermo(senza), "stesse scritte con e senza il traduttore");
   ok(con.some((t) => /\d+ di \d+/.test(t)), "c'è «1 di N»");
   reset();
 });
