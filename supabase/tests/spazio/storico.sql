@@ -17,12 +17,12 @@ begin
     update public.stageplot_projects set thumbnail = repeat('x', 999) where id = p;
     assert false, 'S2 un byte oltre doveva rifiutare';
   exception when sqlstate '54000' then null; end;
-  -- limite duro: 2 volte il tetto (2000). 900 + 1100 = 2000 passa, il byte dopo si scarta
-  insert into public.stageplot_palco_storico (user_id, byte) values (u, 1100);
-  assert (select count(*) from public.stageplot_palco_storico where user_id = u) = 4, 'S3 al limite duro esatto deve restare';
+  -- limite duro della cronologia: 40 MB FISSI, anche con un tetto piccolo (qui 1000 byte). 900 già scritti
+  insert into public.stageplot_palco_storico (user_id, byte) values (u, 41943040 - 900);
+  assert (select count(*) from public.stageplot_palco_storico where user_id = u) = 4, 'S3 ai 40 MB esatti deve restare';
   insert into public.stageplot_palco_storico (user_id, byte) values (u, 1);
-  assert (select count(*) from public.stageplot_palco_storico where user_id = u) = 4, 'S4 oltre il limite duro doveva scartare';
-  assert (select bytes from public.stageplot_spazio where user_id = u) = 1000 + 2000, 'S5 contatore';
+  assert (select count(*) from public.stageplot_palco_storico where user_id = u) = 4, 'S4 oltre i 40 MB doveva scartare';
+  assert (select bytes from public.stageplot_spazio where user_id = u) = 1000 + 41943040, 'S5 contatore';
   -- eccezione per account: solo dal servizio
   set local role authenticated;
   begin
@@ -34,4 +34,26 @@ begin
   reset role;
   update public.stageplot_projects set thumbnail = repeat('x', 2998) where id = p;                               -- 3000 ≤ 5000
   assert (select octet_length(thumbnail) from public.stageplot_projects where id = p) = 2998, 'S7 eccezione non applicata';
+end $t$;
+
+-- palco_spazio_ok (il controllo dell'agente) ed eccezione: tetto vero di 30 MB
+create or replace function public.stageplot_spazio_tetto() returns bigint language sql immutable set search_path = '' as $$ select (30::bigint * 1024 * 1024) $$;
+do $t$
+declare u uuid := '00000000-0000-0000-0000-00000000ce12';
+begin
+  insert into auth.users (id) values (u);
+  insert into public.stageplot_projects (user_id, thumbnail) values (u, repeat('x', 10 * 1024 * 1024));
+  for i in 1..11 loop insert into public.stageplot_palco_storico (user_id, byte) values (u, 2 * 1024 * 1024); end loop;   -- 22 MB di cronologia
+  assert public.palco_spazio_ok(u, 5 * 1024 * 1024), 'O1 10 MB di progetti e 22 di cronologia devono passare';
+  assert not public.palco_spazio_ok(u, 21 * 1024 * 1024), 'O2 oltre i 30 MB di progetti deve rifiutare';
+  insert into public.stageplot_spazio (user_id, tetto) values (u, 100::bigint * 1024 * 1024) on conflict (user_id) do update set tetto = excluded.tetto;
+  assert public.palco_spazio_ok(u, 80 * 1024 * 1024), 'O3 eccezione a 100 MB non rispettata';
+  -- eccezione a 100 MB, ma la cronologia resta a 40 MB: 22 + 18 passa, 1 byte in più no
+  insert into public.stageplot_palco_storico (user_id, byte) values (u, 18 * 1024 * 1024);
+  insert into public.stageplot_palco_storico (user_id, byte) values (u, 1);
+  assert (select sum(byte) from public.stageplot_palco_storico where user_id = u) = 40 * 1024 * 1024, 'O4 la cronologia segue l''eccezione invece dei 40 MB';
+  -- comando per un account senza riga
+  insert into auth.users (id) values ('00000000-0000-0000-0000-00000000ce13');
+  insert into public.stageplot_spazio (user_id, tetto) values ('00000000-0000-0000-0000-00000000ce13', 5) on conflict (user_id) do update set tetto = excluded.tetto;
+  assert (select tetto from public.stageplot_spazio where user_id = '00000000-0000-0000-0000-00000000ce13') = 5, 'O5';
 end $t$;

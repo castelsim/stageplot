@@ -8,15 +8,15 @@
 -- COSA:
 --  1. il tetto è 30 MB (`stageplot_spazio_tetto()`); il messaggio d'errore calcola i MB da lì;
 --  2. eccezione per account: `stageplot_spazio.tetto` (byte, null = tetto di tutti), scrivibile solo dal servizio. Per dare più spazio:
---       update public.stageplot_spazio set tetto = 100::bigint * 1024 * 1024 where user_id = '<uuid>';
+--       insert into public.stageplot_spazio (user_id, tetto) values ('<uuid>', 100::bigint * 1024 * 1024)
+--         on conflict (user_id) do update set tetto = excluded.tetto;     -- (un update a vuoto, per un account senza riga, tacerebbe)
 --  3. la cronologia del palco (0127/0133) non si cancella più quando un salvataggio sfora e non conta contro il tetto dei progetti: con 30 MB la regola della 0133 avrebbe tolto
---     tutta la cronologia a chi sta vicino al limite (la privacy promette 30 giorni e almeno tre versioni). Ha un limite duro suo: 2 volte il tetto. Il contatore continua a sommare tutto.
---     Caso peggiore per account: 30 MB di progetti + 60 MB di cronologia.
+--     tutta la cronologia a chi sta vicino al limite (la privacy promette 30 giorni e almeno tre versioni). Ha un limite duro suo: 40 MB fissi. Il contatore continua a sommare tutto.
+--     Caso peggiore per account: 30 MB di progetti + 40 MB di cronologia.
 -- Nessun dato toccato, nessun ricalcolo.
 --
--- RITORNO INDIETRO (in testa, come da regola):
+-- RITORNO INDIETRO: eseguibile in `STAGEPLOT/ops/0147_ritorno_indietro.sql` (fuori dal repo). Emergenza, una riga:
 --   create or replace function public.stageplot_spazio_tetto() returns bigint language sql immutable set search_path = '' as $$ select (300::bigint * 1024 * 1024) $$;
---   rimettere `stageplot_spazio_trg()` e `palco_spazio_ins()` come nella 0133;  alter table public.stageplot_spazio drop column if exists tetto;
 
 begin;
 set local lock_timeout = '5s';
@@ -72,18 +72,34 @@ revoke all on function public.stageplot_spazio_trg() from public, anon, authenti
 
 create or replace function public.palco_spazio_ins()
 returns trigger language plpgsql security definer set search_path = '' as $$
-declare v_tot bigint; v_tetto bigint;
+declare v_tot bigint;
 begin
   insert into public.stageplot_spazio as s (user_id, bytes) values (new.user_id, new.byte)
     on conflict (user_id) do update set bytes = s.bytes + new.byte
-    returning s.bytes, coalesce(s.tetto, public.stageplot_spazio_tetto()) into v_tot, v_tetto;
-  -- limite duro della sola cronologia: due volte il tetto. Sotto, la potatura (0127/0146) tiene le versioni promesse.
-  if v_tot > 2 * v_tetto
-     and coalesce((select sum(h.byte) from public.stageplot_palco_storico h where h.user_id = new.user_id), 0) > 2 * v_tetto then
+    returning s.bytes into v_tot;
+  -- limite duro della sola cronologia: 40 MB FISSI (slegato dal tetto e dall'eccezione). Sotto, la potatura (0127/0146) tiene le versioni promesse.
+  if v_tot > 40::bigint * 1024 * 1024
+     and coalesce((select sum(h.byte) from public.stageplot_palco_storico h where h.user_id = new.user_id), 0) > 40::bigint * 1024 * 1024 then
     delete from public.stageplot_palco_storico where id = new.id;     -- il delete scala i byte (trigger della 0133)
   end if;
   return null;
 end $$;
 revoke all on function public.palco_spazio_ins() from public, anon, authenticated;
+
+-- il controllo PRIMA di scrivere dall'agente (0146): stessa regola del trigger (eccezione per account, cronologia fuori dal conto)
+create or replace function public.palco_spazio_ok(p_uid uuid, p_extra bigint)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare v_b bigint; v_t bigint; v_h bigint := 0;
+begin
+  if to_regclass('public.stageplot_spazio') is null or to_regprocedure('public.stageplot_spazio_tetto()') is null then return true; end if;
+  execute 'select coalesce((select s.bytes from public.stageplot_spazio s where s.user_id = $1), 0), coalesce((select s.tetto from public.stageplot_spazio s where s.user_id = $1), public.stageplot_spazio_tetto())'
+    into v_b, v_t using p_uid;
+  if to_regclass('public.stageplot_palco_storico') is not null then
+    execute 'select coalesce(sum(h.byte), 0) from public.stageplot_palco_storico h where h.user_id = $1' into v_h using p_uid;
+  end if;
+  return v_b - v_h + greatest(0, p_extra) <= v_t;
+end $$;
+revoke all on function public.palco_spazio_ok(uuid, bigint) from public, anon, authenticated;
+grant execute on function public.palco_spazio_ok(uuid, bigint) to service_role;
 
 commit;

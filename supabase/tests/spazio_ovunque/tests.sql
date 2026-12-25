@@ -79,11 +79,6 @@ begin
   update public.stageplot_projects set thumbnail = repeat('t', 580) where id = q;
   assert (select count(*) from public.stageplot_palco_storico where project_id = q) = 3, '2h la cronologia non si cancella per far entrare il progetto';   -- restano i 3: la miniatura non fa un punto
   assert (select bytes from public.stageplot_spazio where user_id = '00000000-0000-0000-0000-0000000000a3') = (select public.stageplot_peso(data, thumbnail, venue_image::text) from public.stageplot_projects where id = q) + (select sum(byte) from public.stageplot_palco_storico where project_id = q), '2i contatore = progetto + cronologia';
-  --     limite duro della cronologia: 2 volte il tetto
-  for i in 1..8 loop
-    update public.stageplot_projects set data = jsonb_build_object('k', repeat(i::text, 300)) where id = q;
-  end loop;
-  assert (select sum(byte) from public.stageplot_palco_storico where project_id = q) <= 2000, '2k cronologia oltre il limite duro';
   --     ma un progetto che da solo sfora resta rifiutato
   r := pg_temp.rifiuta(format($q$update public.stageplot_projects set thumbnail = repeat('t', 1500) where id = %L$q$, q));
   assert r = 'RIFIUTATO', '2j progetto oltre il tetto: ' || r;

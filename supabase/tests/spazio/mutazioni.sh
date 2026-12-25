@@ -38,10 +38,12 @@ muta cambio_proprietario "      update public.stageplot_spazio set bytes = great
 muta tetto_non_30 "30::bigint * 1024" "31::bigint * 1024" _x _tetto_spazio_30mb
 muta niente_rifiuto "    raise exception using errcode = '54000'," "    raise notice using errcode = '54000',"  _x _tetto_spazio_30mb
 muta storico_blocca "    v_tot := v_tot - coalesce(" "    v_tot := v_tot - 0 * coalesce(" _x _tetto_spazio_30mb
-muta storico_senza_limite "if v_tot > 2 * v_tetto" "if v_tot > 200 * v_tetto" _x _tetto_spazio_30mb
+muta storico_senza_limite "if v_tot > 40::bigint * 1024 * 1024" "if v_tot > 4000::bigint * 1024 * 1024" _x _tetto_spazio_30mb
 muta eccezione_ignorata "returning s.bytes, coalesce(s.tetto, public.stageplot_spazio_tetto()) into v_tot, v_tetto;
 
   -- il tetto" "returning s.bytes, public.stageplot_spazio_tetto() into v_tot, v_tetto;
 
   -- il tetto" _x _tetto_spazio_30mb
+muta agente_conta_la_cronologia "return v_b - v_h + greatest" "return v_b + greatest" _x _tetto_spazio_30mb
+muta agente_ignora_eccezione "coalesce((select s.tetto from public.stageplot_spazio s where s.user_id = \$1), public.stageplot_spazio_tetto())'" "public.stageplot_spazio_tetto()'" _x _tetto_spazio_30mb
 exit $RESULT

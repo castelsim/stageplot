@@ -16,6 +16,7 @@ const MUTAZIONI = {
   "confirmDialog non chiude la precedente": ['if(typeof confirmDialog.__chiudi==="function") confirmDialog.__chiudi(false);', ""],
   "il popup non aspetta le altre finestre": ["aperte:card||venueProponiAperti()>0", "aperte:card"],
   "nessuna attesa dopo la scheda": ["assestato:!spz.vista ||", "assestato:true ||"],
+  "Invio conferma comunque": ["opts.invioSulFuoco ? invioSulFuoco(document.activeElement) : true", "true"],
   "cambio di documento ignorato": ["epoch:window.__docEpoch||0, uidAllora", "epoch:spz.epoch, uidAllora"],
 };
 
@@ -99,6 +100,24 @@ async function gira(mutazione) {
   await dorme(pg, 150);
   await clicca(pg, "#cfmCancel"); await dorme(pg, 400);
   chiede(await titolo(pg) === "", "E: popup su un altro documento");
+  await pg.close();
+
+  /* Invio: fa il tasto col fuoco; il fuoco iniziale è su «Chiudi»; le altre conferme restano «Invio = sì» */
+  for (const [dove, atteso, lettera] of [[null, "niente", "F (Invio appena compare)"], ["#cfmExtra", "scrivici", "G (Invio su Scrivici)"], ["#cfmOk", "progetti", "H (Invio su I miei progetti)"]]) {
+    pg = await pagina();
+    await pg.evaluate(() => { window.__r = []; window.openFeedbackBox = () => window.__r.push("scrivici"); window.avvisoSpazioPieno({ mb: 30 }); });
+    await dorme(pg, 250);
+    if (dove) await pg.focus(dove);
+    await pg.keyboard.press("Enter"); await dorme(pg, 300);
+    const progetti = await pg.evaluate(() => { const c = document.getElementById("cloudModal"); return !!c && !c.hidden && c.style.display !== "none" && c.getClientRects().length > 0; });
+    const fatto = (await pg.evaluate(() => window.__r))[0] || (progetti ? "progetti" : "niente");
+    chiede(fatto === atteso && await titolo(pg) === "", lettera + ": ha fatto «" + fatto + "»");
+    await pg.close();
+  }
+  pg = await pagina();
+  await pg.evaluate(() => { window.__r = []; window.confirmDialog({ title: "Conferma solita" }).then((v) => window.__r.push(v)); });
+  await pg.keyboard.press("Enter"); await dorme(pg, 200);
+  chiede(JSON.stringify(await pg.evaluate(() => window.__r)) === "[true]", "I: nelle altre conferme Invio deve restare «sì»");
   await pg.close();
 
   await browser.close(); srv.close();

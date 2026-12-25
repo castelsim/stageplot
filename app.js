@@ -45340,12 +45340,13 @@ function confirmDialog(opts){
          dopo aver tolto inert — un solo sistema, non due in competizione (PERF-A11Y-02). */
       resolve(val);
     }
+    function invioSulFuoco(el){ return el===okb ? true : (el && el===document.getElementById("cfmExtra") ? "extra" : false); }
     function onOk(){ done(true); }
     function onCancel(){ done(false); }
     function onBack(e){ if(e.target===m) done(false); }
     function onKey(e){
       if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); done(false); }
-      else if(e.key==="Enter"){ e.preventDefault(); e.stopPropagation(); done(true); }   /* Invio = conferma (richiesta Simone 08/07): semantica standard dei dialoghi */
+      else if(e.key==="Enter"){ e.preventDefault(); e.stopPropagation(); done(opts.invioSulFuoco ? invioSulFuoco(document.activeElement) : true); }   /* Invio = conferma (richiesta Simone 08/07): semantica standard dei dialoghi; con `invioSulFuoco` fa il tasto col fuoco (fuori dai tasti = chiude) */
     }
     /* terzo tasto OPZIONALE (`extraText`): risolve "extra"; senza, il dialogo è identico a prima */
     var exb=document.getElementById("cfmExtra");
@@ -56788,7 +56789,7 @@ function maybeAskStageSize(explicit){
     spzAperto=true;
     var nCest=cloudCestino ? cloudCestino.length : 0;
     confirmDialog({icon:"info", title:uiT("salva.spazio.titolo"), message:uiT("salva.spazio.testo",{mb:mb}),
-      confirmText:nCest?uiT("salva.spazio.cestino"):uiT("salva.spazio.apri"), extraText:uiT("salva.spazio.scrivici"), cancelText:uiT("salva.spazio.chiudi")
+      confirmText:nCest?uiT("salva.spazio.cestino"):uiT("salva.spazio.apri"), extraText:uiT("salva.spazio.scrivici"), cancelText:uiT("salva.spazio.chiudi"), invioSulFuoco:true   /* chi sta scrivendo e preme Invio non deve confermare nulla: fuoco su «Chiudi» */
     }).then(function(r){
       spzAperto=false;
       if(r===true){ cloudFiltro=nCest?"cestino":""; openModal(); }
