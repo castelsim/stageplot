@@ -36683,6 +36683,78 @@ t("più schede: la scrittura locale va avanti se l'altra scheda ha un altro prog
   }
 });
 
+/* SR-01 (25/12/2026) — due schede, due progetti, rete giù: nel ramo «aspetta» le modifiche di questa scheda non vanno da nessuna parte.
+   Devono: accendere il segnale «solo in RAM», far chiedere all'uscita, lasciare un punto di ripristino; e spegnersi (togliendo il punto) solo quando il
+   cloud ha proprio quelle modifiche o lo spazio locale si riprende. */
+const provaSoloRam = (App) => {
+  const old = { st: App.localStorage, cl: App.__cloud, doc: App.document, conf: App.__localConflict, un: App.__localStorageUnavailable, dirty: App._cloudDirty, sav: App._cloudSaving,
+    sig: App.__bootCloudSig, known: App.__bootCloudSigKnown, ci: App.__bootContentSig, set: App.setTimeout, sc: App.recuperoScheda };
+  const before = App.docToJSON(), store = new Map(), timer = [];
+  try {
+    App.setTimeout = (f, ms) => { timer.push({ f, ms }); return timer.length; };
+    App.localStorage = { getItem: (k) => store.has(k) ? store.get(k) : null, setItem: (k, v) => { store.set(k, v); }, removeItem: (k) => store.delete(k) };
+    App.__cloud = { currentId: () => "progetto-B", currentRev: () => "rev-B", user: () => ({ id: "u" }) };
+    App.document = { body: { classList: { contains: () => false } }, getElementById: () => null };
+    App.__localConflict = false; App.__localStorageUnavailable = false; App._cloudDirty = false; App._cloudSaving = false;
+    App.loadDoc({ _v: App.SCHEMA_VERSION, titolo: "Progetto B", items: [], inputs: [], outputs: [] });
+    eq(App.persistLocalState(), true, "prima scrittura");
+    const altro = (o) => { const d = JSON.parse(store.get(App.LS_KEY)); d.titolo = "Progetto A"; d._local = Object.assign({}, d._local, { localRevision: "altra:" + Math.random() }, o); store.set(App.LS_KEY, JSON.stringify(d)); return store.get(App.LS_KEY); };
+    const conA = altro({ cloudId: "progetto-A", cloudPending: true });
+    App.state.titolo = "B modificato senza rete";
+    eq(App.persistLocalState(), true);
+    eq(store.get(App.LS_KEY) === conA, true, "lo spazio dell'altra scheda non si tocca");
+    eq([App.__soloRam === true, App.uscitaDaChiedere(), App.__localConflict], [true, true, false], "segnale acceso: l'uscita chiede, niente conflitto");
+    ok(timer.some((x) => x.ms === App.SOLO_RAM_PUNTO_MS), "il punto periodico è programmato (la pagina può morire senza evento d'uscita)");
+    timer.find((x) => x.ms === App.SOLO_RAM_PUNTO_MS).f();
+    let vs = App.loadVersions();
+    eq([vs.length, vs[0].tipo, vs[0].name, vs[0].cloudId, vs[0].uscita === true, vs[0].ram === true], [1, "conflitto", App.RECUPERO_NOME, "progetto-B", true, true], "un punto di ripristino del progetto giusto");
+    ok(vs[0].data.includes("B modificato senza rete"), "col lavoro della scheda");
+    App.state.titolo = "B modificato ancora";
+    App.persistLocalState(); eq(App.soloRamPunto(), true);
+    vs = App.loadVersions(); eq(vs.length, 1, "uno solo per scheda, sostituito"); ok(vs[0].data.includes("ancora"));
+    /* un punto a mano con lo stesso contenuto resta, e il punto automatico non lo ingloba */
+    eq(App.saveVersion("Prova suono", true), true); App.soloRamPunto();
+    eq(App.loadVersions().map((v) => v.name).sort(), [App.RECUPERO_NOME, "Prova suono"].sort(), "il punto a mano non viene assorbito");
+    /* terza scheda: il suo punto non si mangia quello di questa */
+    const mio = App.recuperoScheda; App.recuperoScheda = "scheda-C"; App.state.titolo = "Lavoro di C"; App.soloRamPunto(); App.recuperoScheda = mio;
+    eq(App.loadVersions().filter((v) => v.ram === true).length, 2, "due schede, due punti");
+    App.state.titolo = "B modificato ancora";
+    /* il cloud conferma PROPRIO queste modifiche: segnale spento, punto automatico di questa scheda tolto, gli altri restano */
+    App.__bootCloudSigKnown = true; App.__bootCloudSig = App.projectContentSig(JSON.parse(App.docToJSON()), App.venueImageBundleSig());
+    eq(App.uscitaDaChiedere(), false, "cloud allineato: non si chiede più");
+    App.persistLocalState();
+    eq(App.__soloRam === true, false, "segnale spento");
+    eq(App.loadVersions().map((v) => v.ram === true ? v.scheda : v.name).sort(), ["Prova suono", "scheda-C"].sort(), "tolto solo il punto di questa scheda");
+    /* un'altra modifica non confermata riaccende; lo spazio locale che torna libero spegne */
+    App.state.titolo = "B, terza tornata"; App.persistLocalState();
+    eq([App.__soloRam === true, App.uscitaDaChiedere()], [true, true], "riacceso");
+    altro({ cloudId: "progetto-A", cloudPending: false }); App.persistLocalState();
+    eq([App.__soloRam === true, App.uscitaDaChiedere(), JSON.parse(store.get(App.LS_KEY))._local.cloudId], [false, false, "progetto-B"], "spazio ripreso: il lavoro è in locale");
+    /* cambio di documento (o di account): il segnale si spegne ma il punto del vecchio lavoro resta, e il nuovo non lo sostituisce */
+    altro({ cloudId: "progetto-A", cloudPending: true }); App.state.titolo = "Lavoro da conservare"; App.persistLocalState(); App.soloRamPunto();
+    App.azzeraMemoriaDocumento();
+    eq(App.__soloRam === true, false, "documento sostituito: segnale spento");
+    ok(App.loadVersions().some((v) => v.data.includes("Lavoro da conservare")), "il punto resta");
+    ok(App.recuperoScheda !== mio, "il documento nuovo ha un suo punto, non sostituisce il vecchio");
+  } finally {
+    App.localStorage = old.st; App.__cloud = old.cl; App.document = old.doc; App.__localConflict = old.conf; App.__localStorageUnavailable = old.un; App._cloudDirty = old.dirty; App._cloudSaving = old.sav;
+    App.__bootCloudSig = old.sig; App.__bootCloudSigKnown = old.known; App.__bootContentSig = old.ci; App.setTimeout = old.set; App.__soloRam = false; App.recuperoScheda = old.sc;
+    App.loadDoc(JSON.parse(before)); reset();
+  }
+};
+t("SR-01: nel ramo «aspetta» il lavoro solo in RAM fa chiedere all'uscita e lascia un punto di ripristino; mutazioni rosse", () => {
+  provaSoloRam(A);
+  throws(() => provaSoloRam(mutata('if(_altra==="aspetta"){ soloRamSegna(); return true; }', 'if(_altra==="aspetta"){ return true; }')), undefined);
+  throws(() => provaSoloRam(mutata("if(soloRamARischio()) return true;", "")), undefined);
+  throws(() => provaSoloRam(mutata("if(soloRamT==null) soloRamT=setTimeout(soloRamTimer, SOLO_RAM_PUNTO_MS);", "")), undefined);
+  throws(() => provaSoloRam(mutata("return window.__soloRam===true && !cloudGiaAllineato();", "return window.__soloRam===true;")), undefined);
+  throws(() => provaSoloRam(mutata("soloRamSpegni();   /* lo spazio locale è di nuovo di questa scheda */", "")), undefined);
+  throws(() => provaSoloRam(mutata("togli:soloRamMio, ", "")), undefined);
+  throws(() => provaSoloRam(mutata("senzaUnire:true, ", "")), undefined);
+  throws(() => provaSoloRam(mutata("soloRamDimentica();   /* altro documento */", "")), undefined);
+  reset();
+});
+
 /* 10/11/2026 — Simone: «vado su File, i miei progetti, premo l'anteprima e poi ho problemi ad andare avanti e indietro».
    Le frecce che scorrono l'anteprima arrivavano anche al palco sotto: l'elemento selezionato si spostava di 5 cm a
    freccia (⌫ lo cancellava, ⌘Z annullava), e la modifica si salvava online. */
