@@ -1045,7 +1045,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     outputSchema: SCHEMI_USCITA.prossimi_eventi,
     description: `Use this when the user asks about their upcoming or today's events by day ("on Sunday", "tonight", "this week") ${dellAccount}: who plays an instrument, call times, meals, setlist, logistics. ` +
       "ONE call: `giorni` = days including today (default 7), `sezione` = one sheet section (organico = line-up, convocazioni = call times, pasti = meals, scaletta, logistica, info, mixerini, note, post_concerto), " +
-      "`cerca` = words to keep matching rows. With `sezione`, `versione` goes to aggiorna_sezione. `data` = DD/MM/YYYY. Europe/Rome; \"today\" lasts until 06:00. `date_discordi` = sources disagree: ask, never pick. " +
+      "`cerca` = words to keep matching rows. With `sezione`, `versione` goes to aggiorna_sezione. All dates DD/MM/YYYY. Europe/Rome; \"today\" lasts until 06:00. `date_discordi` = sources disagree: ask, never pick. " +
       "Not for past events (cerca_schede) or changes. " + AVVISO_DATI,
     inputSchema: z.object({
       giorni: z.number().int().min(1).max(31).optional().describe("how many days, including today: 1 = today only; an event whose `tra_giorni` = N needs giorni ≥ N+1 (default 7)"),
@@ -1130,7 +1130,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
       id: x.id, dati_utente: { titolo: pulito(x.titolo, LIMITI.titolo) }, aggiornato_il_roma: romaGMA(x.aggiornato_il),
     })) : undefined;
     return testo(compatta({
-      avviso: AVVISO_DATI, ora_roma: oraRoma(adesso), oggi, fino_al: al,
+      avviso: AVVISO_DATI, ora_roma: oraRoma(adesso), oggi: dataIt(oggi), fino_al: dataIt(al),
       sezione: sezione ? (sezioneChiesta ?? undefined) : undefined,
       eventi, altri: numero(r.altri) ?? 0,
       senza_data_totale: recenti ? undefined : senzaTotale,

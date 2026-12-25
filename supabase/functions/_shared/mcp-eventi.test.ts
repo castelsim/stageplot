@@ -112,9 +112,9 @@ Deno.test("Q3 collaudo: «domenica chi c'è alla tastiera?» = UNA chiamata, la 
   assertEquals(r.errore, false);
   assertEquals(viste.length, 1, "una sola chiamata al database");
   assertEquals(viste[0], { p_dal: "2026-12-24", p_al: "2026-12-30", p_sezione: "organico", p_cerca: "tastiera", p_telefoni: false });
-  assertEquals(r.d.oggi, "2026-12-24");
+  assertEquals(r.d.oggi, "24/12/2026");
   assertEquals(r.d.ora_roma, "24/12/2026 15:40");
-  assertEquals(r.d.fino_al, "2026-12-30");
+  assertEquals(r.d.fino_al, "30/12/2026");
   assertEquals(r.d.sezione, "organico");
   const e = r.d.eventi[0];
   assertEquals([e.data, e.giorno, e.tra_giorni, e.ora, e.fonte_data], ["27/12/2026", "domenica", 3, "18:00", undefined], "le due fonti uguali: il campo `fonte_data` non c'è");
@@ -129,7 +129,7 @@ Deno.test("Q3 collaudo: «domenica chi c'è alla tastiera?» = UNA chiamata, la 
 });
 Deno.test("Q3 finestra: di serie 7 giorni, `giorni` 1-31; alle 01:30 del 28/12 «oggi» è ancora il 27/12; fuori da 1-31 rifiutato", async () => {
   const a = ambiente({ ok: true, eventi: [], altri: 0, senza_data: { totale: 0, recenti: [] } }, roma("2026-12-28T01:30:00"));
-  assertEquals((await usa(a.deps, {})).d.oggi, "2026-12-27");
+  assertEquals((await usa(a.deps, {})).d.oggi, "27/12/2026");
   assertEquals(a.viste[0], { p_dal: "2026-12-27", p_al: "2027-01-02", p_sezione: null, p_cerca: null, p_telefoni: false });
   await usa(a.deps, { giorni: 1 });
   assertEquals(a.viste[1].p_al, "2026-12-27");
@@ -174,9 +174,9 @@ Deno.test("Q3 regola della data: discordi → nessuna `data`, `date_discordi` co
   assertEquals(vuota.d.senza_data.recenti, [{ id: "5d0c0000-0000-4000-8000-000000000009", dati_utente: { titolo: "Serata 28.12.26 senza data vera" }, aggiornato_il_roma: "23/12/2026 18:02" }]);
   assertStringIncludes(JSON.stringify(SCHEMI_USCITA.prossimi_eventi.safeParse(r.sc).success), "true");
   assertStringIncludes(JSON.stringify(SCHEMI_USCITA.prossimi_eventi.safeParse(vuota.sc).success), "true");
-  // B8: nessun «AAAA-MM-GG» nei campi `data` e `date_discordi`; `oggi` e `fino_al` restano ISO
+  // B8: nessun «AAAA-MM-GG» nei campi `data` e `date_discordi`; anche `oggi` e `fino_al` sono GG/MM/AAAA
   assert(!/"data":"\d{4}-\d{2}-\d{2}"/.test(r.testo) && !/"(documento|scheda)":"\d{4}-/.test(r.testo), "date in GG/MM/AAAA");
-  assertEquals(r.d.oggi, "2026-12-24");
+  assertEquals(r.d.oggi, "24/12/2026");
 });
 Deno.test("Q3 prossima_voce: solo con `sezione` = convocazioni e solo se l'evento è oggi; con `cerca` conta la sola riga filtrata", async () => {
   const ev = (data: string, sezione: string, testo: string) => ({ ok: true, altri: 0, senza_data: { totale: 0, recenti: [] }, eventi: [{ id: ID, titolo: "Prova", data, ora: "18:00", sezione: { sezione, nome: "x", versione: 1, righe: 4, testo } }] });

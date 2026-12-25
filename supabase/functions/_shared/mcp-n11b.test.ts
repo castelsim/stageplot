@@ -41,12 +41,12 @@ Deno.test("N11u2 B5: con eventi `senza_data` è solo il numero (≥ 500 caratter
   assert(risparmio >= 500, "risparmio " + risparmio);
 });
 
-Deno.test("N11u2 B8: `data` e `date_discordi` in GG/MM/AAAA, `oggi` e `fino_al` restano AAAA-MM-GG", async () => {
+Deno.test("N11u2 B8: `data` e `date_discordi` in GG/MM/AAAA, anche `oggi` e `fino_al`", async () => {
   const r: EsitoEventi = { ok: true, altri: 0, senza_data: { totale: 0, recenti: [] }, eventi: [evento(1), { id: ID2, titolo: "Discordi", date_discordi: { documento: "2026-12-29", scheda: "2026-12-30" } }] };
   const x = await usa(deps({ eventi: () => Promise.resolve(r) }), "prossimi_eventi", {});
   assertEquals(x.d.eventi[0].data, "27/12/2026");
   assertEquals(x.d.eventi[1].date_discordi, { documento: "29/12/2026", scheda: "30/12/2026" });
-  assertEquals([x.d.oggi, x.d.fino_al], ["2026-12-24", "2026-12-30"]);
+  assertEquals([x.d.oggi, x.d.fino_al], ["24/12/2026", "30/12/2026"]);
   assert(!/"data":"\d{4}-/.test(x.testo), "nessuna data ISO nei campi `data`");
 });
 

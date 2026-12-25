@@ -929,7 +929,6 @@ export function controlla(ing: InputControllo): Controllo {
 /** I soli errori di FORMATO (C01): quelli per cui `crea_progetto` rifiuta anche con il rigore di serie. */
 export const soloFormato = (c: Controllo) => c.errori.filter((e) => e.id === "C01");
 
-/** La sintesi che `crea_progetto` scrive nel documento (`state._controllo`): non si vede, serve a misurare quanto l'utente corregge. Solo codici e numeri. */
 /** B7: raggruppa le note per cui `id` e frase sono uguali a meno dell'id dell'elemento e dei numeri (solo C03 e C15, una per elemento).
  *  La voce unita ha `elementi` con tutti gli id; con ≥ 2 elementi la frase comincia con «N elements:» e la misura è l'intervallo («21-25 cm past the front edge»). */
 export function raggruppaNote(note: Trovato[]): Trovato[] {
@@ -956,6 +955,7 @@ export function raggruppaNote(note: Trovato[]): Trovato[] {
   });
 }
 
+/** La sintesi che `crea_progetto` scrive nel documento (`state._controllo`): non si vede, serve a misurare quanto l'utente corregge. Solo codici e numeri. */
 export function sintesiPerDocumento(c: Controllo): { versione_regole: string; errori: Record<string, number>; avvisi: Record<string, number> } {
   const conta = (L: Trovato[]) => L.reduce<Record<string, number>>((a, t) => { a[t.id] = (a[t.id] ?? 0) + 1; return a; }, {});
   return { versione_regole: c.versione_regole, errori: conta(c.errori), avvisi: conta(c.avvisi) };
