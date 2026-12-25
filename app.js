@@ -13003,7 +13003,7 @@ function recalcItemDims(it){
 /* normalizza item "grezzi" (es. generati dall'AI): chiavi valide, dimensioni/parts di default, id garantito */
 function sanitizeItems(arr){
   var used=Object.create(null);
-  return (Array.isArray(arr)?arr:[]).map(function(o){ var t=itemTypeDef(o); if(!t) return null;
+  var puliti=(Array.isArray(arr)?arr:[]).map(function(o){ var t=itemTypeDef(o); if(!t) return null;
     var oid=itemIdString(o.id);
     if(!safeItemId(oid) || used[oid]){ do{ oid=uid(); }while(used[oid]); }
     used[oid]=true;
@@ -13034,6 +13034,7 @@ function sanitizeItems(arr){
       var _dif=diFootprint(it); it.w=_dif[0]; it.d=_dif[1];
     }
     if(o.pts && o.pts.length>=3) it.pts=o.pts.map(function(p){ return [Math.round(+p[0]||0),Math.round(+p[1]||0)]; });
+    if(it.type==="miczone" && /^#[0-9a-f]{6}$/i.test(String(o.zcol||""))) it.zcol=String(o.zcol);   /* il colore scelto resta */
     recalcItemDims(it);   /* ingombri coerenti con i flag (doppia/sep, podio/leggio/sgab, gtr, parti, voce) */
     /* ZONA: rettangolo → fonte-verità = w/d (nessun pts, il resize funziona). pts esiste solo per poligoni custom → w/d = bbox */
     if(it.type==="miczone" && it.pts && it.pts.length>=3) miczoneSyncDims(it);
@@ -13045,14 +13046,14 @@ function sanitizeItems(arr){
     }
     return it;
   }).filter(Boolean);
-  /* colori distinti per zona (14/07): i progetti esistenti ricevono un colore libero per ogni zona senza zcol */
-  (function(){ var used={};
-    s.items.forEach(function(it){ if(it.type==="miczone" && it.zcol) used[it.zcol]=1; });
-    s.items.forEach(function(it){ if(it.type!=="miczone" || it.zcol) return;
-      for(var i=0;i<MICZONE_COLORS.length;i++){ if(!used[MICZONE_COLORS[i]]){ it.zcol=MICZONE_COLORS[i]; used[it.zcol]=1; return; } }
-      it.zcol=MICZONE_COLORS[Object.keys(used).length % MICZONE_COLORS.length];
-    });
-  })();
+  /* colori distinti per zona (14/07): ogni zona senza zcol riceve un colore libero */
+  var usati={};
+  puliti.forEach(function(it){ if(it.type==="miczone" && it.zcol) usati[it.zcol]=1; });
+  puliti.forEach(function(it){ if(it.type!=="miczone" || it.zcol) return;
+    var libero=MICZONE_COLORS.filter(function(c){ return !usati[c]; })[0];
+    it.zcol=libero || MICZONE_COLORS[Object.keys(usati).length % MICZONE_COLORS.length]; usati[it.zcol]=1;
+  });
+  return puliti;
 }
 /* TETTI AI DOCUMENTI CHE ARRIVANO DA FUORI (sicurezza 25/12/2026, B7): un link #p=/#d= o un file fatti apposta non devono
    bloccare la scheda prima della domanda «Aprire?». Il progetto vero più grande (30 di collaudo) pesa 141 KB e ha 477
@@ -13126,16 +13127,25 @@ var FUORI_OK = { foh:1, platea:1, sediapubblico:1 };   /* platea e sedia del pub
    contiene tutto»): la regola «basta il centro dentro un blocco» resta quella di prima. Non esiste un tipo «marcatore». */
 var FUORI_PER_NATURA = { scala:1, rampa:1, metro:1 };
 function fuoriAttesoDalPalco(it){ return !!(it && (FUORI_OK[it.type] || FUORI_PER_NATURA[it.type])); }
+/* IL CENTRO STA SUL BLOCCO? (25/12/2026) Sul semicerchio conta la mezza ellisse, sul quadrilatero libero il contorno: il
+   riquadro che li contiene dava per buono chi stava negli angoli tagliati. Il bordo vale come dentro. */
+function centroNelBlocco(px,py,b){
+  if(hasPts(b)){ var e=0.01; return [[-e,-e],[e,-e],[-e,e],[e,e]].some(function(q){ return pointInPoly(px+q[0],py+q[1],b.pts); }); }
+  if(!(px>=b.x && px<=b.x+b.w && py>=b.y && py<=b.y+b.d)) return false;
+  if(b.shape!=="semi") return true;
+  var f=b.flat||"top", lato=(f==="left"||f==="right");   /* centro della mezza ellisse: a metà del lato dritto */
+  var cx=f==="left" ? b.x : (f==="right" ? b.x+b.w : b.x+b.w/2), cy=f==="top" ? b.y : (f==="bottom" ? b.y+b.d : b.y+b.d/2);
+  var dx=(px-cx)/(lato ? b.w : b.w/2), dy=(py-cy)/(lato ? b.d/2 : b.d);
+  return dx*dx+dy*dy<=1+1e-9;
+}
 function elementiFuoriDalPalco(){
   var bl=stageBlocks(), out=[];
   (state.items||[]).forEach(function(it){
     if(!it || fuoriAttesoDalPalco(it) || it.avvertenza) return;   /* l'avvertenza di Adatta sta sotto «PUBBLICO» apposta */
     if(it.rackId) return;   /* dentro un rack (14/10): non si disegna, ha le coordinate del rack — sei apparecchi in un rack fuori non sono sette elementi fuori */
-    var t=TYPES[it.type]||{}, hw=(it.w||t.w||60)/2, hd=(it.d||t.d||60)/2;
     /* Basta che il CENTRO sia dentro un blocco: un elemento che sborda di poco dal bordo è una cosa
        che si sposta in due secondi, non un errore da segnalare. */
-    var dentro=bl.some(function(b){
-      return it.x>=b.x && it.x<=b.x+b.w && it.y>=b.y && it.y<=b.y+b.d; });
+    var dentro=bl.some(function(b){ return centroNelBlocco(it.x, it.y, b); });
     if(!dentro) out.push(it);
   });
   return out;
@@ -17307,8 +17317,7 @@ function normalizeStageBBox(){
   b.forEach(function(r){ blockCorners(r).forEach(function(p){ W=Math.max(W,p[0]); D=Math.max(D,p[1]); }); });
   state.stage.w=W; state.stage.d=D;
 }
-function isOutsideStage(it){ var px=it.x, py=it.y, b=stageBlocks();
-  return !b.some(function(r){ return hasPts(r) ? pointInPoly(px,py,r.pts) : (px>=r.x&&px<=r.x+r.w&&py>=r.y&&py<=r.y+r.d); }); }
+function isOutsideStage(it){ return !stageBlocks().some(function(r){ return centroNelBlocco(it.x, it.y, r); }); }
 /* path di un semicerchio (mezza ellisse) iscritto nel bbox del blocco; flat = lato dritto (di solito attaccato al palco) */
 function semiPath(r){
   var x=r.x, y=r.y, w=r.w, d=r.d, flat=r.flat||"top";
@@ -24144,7 +24153,7 @@ function auditEngine(){
     if(L.length===1) msg=(dir ? "Il direttore dà le spalle ai musicisti" : "«"+nome(L[0].it)+"» ha il microfono rivolto lontano da chi canta o suona")+": è giusto?";
     else msg=L.length+" elementi sono rivolti dalla parte sbagliata ("+(dir?"il direttore":"")+(dir&&mic?" e ":"")+(mic?mic+(mic===1?" microfono":" microfoni"):"")+"): è giusto?";
     add("nota", msg, "Palco", "Il direttore guarda i musicisti; il microfono d'insieme ha la capsula verso chi riprende. Se è voluto, «È giusto così» lo ricorda.",
-        {label:(L.length===1?"Giralo verso i musicisti":"Giralli"), run:function(){ orientGira(L); }}, "orientamento",
+        {label:(L.length===1?"Giralo verso i musicisti":"Giralli"), run:function(){ orientGira(L); }}, "orientamento-direttore",
         {label:"È giusto così", run:function(){ orientGiustoCosi(L); }},
         {label:"Mostra", run:function(){ auditFixMostraDoppioni(its); }});
   })();
@@ -24904,7 +24913,7 @@ function cosaMancaPubblico(){
 }
 /* la frase breve della riga di stato e del menu del telefono: tre stati, tre testi (si capisce anche senza il colore del pallino) */
 function cosaMancaFrase(M){
-  var quante=M.gialli+M.voci.filter(function(x){ return x.rule==="orientamento"; }).length;
+  var quante=M.gialli+M.voci.filter(function(x){ return x.rule==="orientamento-direttore" || x.rule==="orientamento"; }).length;
   return M.rossi>0 ? (M.rossi===1 ? "1 cosa da sistemare" : M.rossi+" cose da sistemare")
     : (quante>0 ? (quante===1 ? "1 cosa da guardare" : quante+" cose da guardare")
     : (M.firma ? uiT("cosaManca.nessunAvviso")
@@ -24913,7 +24922,7 @@ function cosaMancaFrase(M){
 /* la stessa cosa in due parole, per la riga del menu del telefono (che è stretta) */
 function cosaMancaBreve(){
   if(!(state.items||[]).length) return "";
-  try{ var M=cosaManca(), quante=M.gialli+M.voci.filter(function(x){ return x.rule==="orientamento"; }).length;
+  try{ var M=cosaManca(), quante=M.gialli+M.voci.filter(function(x){ return x.rule==="orientamento-direttore" || x.rule==="orientamento"; }).length;
     return M.rossi>0 ? uiT("tel.menu.daSistemare",{n:M.rossi}) : (quante>0 ? uiT("tel.menu.daGuardare",{n:quante}) : (M.firma ? uiT("cosaManca.nessunAvvisoBreve") : uiT("tel.menu.aPosto"))); }catch(_e){ return ""; }
 }
 function cosaMancaFamiglia(fam){ return (fam==="Rider" && eventoConferenza()) ? "Scheda" : (fam||"Generale"); }
@@ -40465,7 +40474,7 @@ function renderStatoRider(rows){
   var A=M && M.audit; if(!A) return;
   var b=document.createElement("button");
   b.type="button"; b.className="stato-rider";
-  var quante=M.gialli+M.voci.filter(function(x){ return x.rule==="orientamento"; }).length;   /* la domanda sull'orientamento (15/11) si vede anche qui, senza aprire niente */
+  var quante=M.gialli+M.voci.filter(function(x){ return x.rule==="orientamento-direttore" || x.rule==="orientamento"; }).length;   /* la domanda sull'orientamento (15/11) si vede anche qui, senza aprire niente */
   var stato = M.rossi>0 ? "err" : (quante>0 ? "warn" : (M.firma ? "neutro" : "ok"));
   b.classList.add("sr-"+stato);
   var testo = cosaMancaFrase(M);
