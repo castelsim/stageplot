@@ -43803,9 +43803,8 @@ function schedaRigaSeparatore(blocco){
 }
 function schedaTabellaHtml(blocco){
   var sep=schedaRigaSeparatore(blocco);
-  var _et=sep?blocco[0]:[];
   var n=blocco.reduce(function(m,r){ return Math.max(m,r.length); },0);
-  function riga(r,tag){ var h="<tr>"; for(var i=0;i<n;i++) h+="<"+tag+(tag==="td"&&_et[i]?' data-l="'+schedaEsc(_et[i])+'"':"")+">"+schedaInline(r[i]||"")+"</"+tag+">"; return h+"</tr>"; }
+  function riga(r,tag){ var h="<tr>"; for(var i=0;i<n;i++) h+="<"+tag+">"+schedaInline(r[i]||"")+"</"+tag+">"; return h+"</tr>"; }
   var testa=sep?riga(blocco[0],"th"):"", corpo=blocco.slice(sep?2:0).map(function(r){ return riga(r,"td"); }).join("");
   return '<div class="sc-tab"><table>'+(testa?"<thead>"+testa+"</thead>":"")+"<tbody>"+corpo+"</tbody></table></div>";
 }

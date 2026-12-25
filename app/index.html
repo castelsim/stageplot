@@ -1984,7 +1984,6 @@ svg.names-hidden .orc-name{display:none}
     .sc-tab tr{display:flex;flex-wrap:wrap;gap:2px 10px;border:1px solid var(--border);border-radius:8px;padding:5px 8px;margin:0 0 6px}
     .sc-tab td{border:0;padding:0;flex:0 1 auto}
     .sc-tab td:last-child:not(:first-child){flex:1 1 100%;color:var(--text-2);font-size:11px}
-    .sc-tab td[data-l]:last-child:not(:first-child)::before{content:attr(data-l) ": ";font-weight:700}
   }
   @media (max-width:700px){
     .sc-ov{justify-content:stretch;align-items:flex-end}
@@ -4274,7 +4273,7 @@ body.scaletta-edit #selProps,body.scaletta-edit #groupProps,body.scaletta-edit #
 #props #scalettaSec .sc-tot small{display:block;color:var(--text-2);font-size:11px;margin-top:2px}
 #props #scalettaSec .sc-tot[hidden]{display:none}
 #props #scalettaSec .sc-fine{display:flex;gap:8px;margin-top:16px}
-#props #scalettaSec .sc-fine #scAddBrano{flex:0 0 auto;width:auto;margin:0;padding-left:14px;padding-right:14px}
+#props #scalettaSec .sc-fine #scAddBrano{order:-1;flex:0 0 auto;width:auto;margin:0;padding-left:14px;padding-right:14px}
 @media (max-width:880px){ #props #scalettaSec .sc-fine{position:sticky;bottom:-22px;margin:10px -14px 0;padding:8px 14px;background:var(--surface);border-top:1px solid var(--border);z-index:2} }
 #props #scalettaSec #bScalettaDone{flex:1 1 auto;width:auto;margin:0}
 #props #scalettaSec #bScalettaPdf{flex:0 0 auto;width:auto;margin:0;padding-left:16px;padding-right:16px}
@@ -5534,6 +5533,7 @@ body.stage-edit #dragHint,body.props-expanded #dragHint{display:none}
   .sc-pan .sc-x{width:40px;height:40px}
   .sc-pan .sc-seg .sc-lnk{min-width:40px}
   #props #scalettaSec .sc-tit,#props #scalettaSec .sc-dur,#props #scalettaSec .sc-note{min-height:40px}
+  .sc-pan .sc-add,.sc-pan .sc-rgc .sc-in{min-height:40px}   /* UI-5: «+ riga» e celle in modifica */
 }
 </style>
 <!-- Libreria icone SVG (~1,7 MB) estratta dal monolite e caricata ASYNC per l'LCP: non blocca il primo render; popola LIB_ICONS e fa re-render quando arriva -->
@@ -6038,9 +6038,9 @@ body.stage-edit #dragHint,body.props-expanded #dragHint{display:none}
     </div>
     <div class="sc-tot" id="scTot" role="status"></div>
     <div class="sc-fine">
-      <button type="button" class="btn" id="scAddBrano">+ Brano</button>
       <button class="btn primary" id="bScalettaDone" type="button">Fatto</button>
       <button class="btn" id="bScalettaPdf" type="button" title="Scarica o condividi la sola scaletta in PDF">PDF</button>
+      <button type="button" class="btn" id="scAddBrano">+ Brano</button>
     </div>
   </div>
   <!-- CAMBI DI PALCO (Versioni L3, 25/11/2026): chi esce, entra o si sposta rispetto al palco base. Pannello come «Scaletta»: dalle Liste, dal menu del telefono, dalla ricerca. Le righe le scrive renderCambi(). -->
