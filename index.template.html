@@ -27892,7 +27892,7 @@ function renderProps(){
   var rr=it.rot||0, rNorm;
   if(rr>=-180 && rr<=180){ rNorm=rr; }   /* già nel range: preserva i due estremi (-180 resta a sinistra, non salta a 180) */
   else { rNorm=((rr%360)+360)%360; if(rNorm>180) rNorm-=360; }
-  document.getElementById("pRot").value = rNorm;
+  document.getElementById("pRot").value = rNorm; document.getElementById("pRot").disabled = !itemEditable(it);
   var _rv=document.getElementById("pRotVal"); if(_rv) _rv.textContent=Math.round(rNorm)+"\u00b0";
   var _mzPoly = it.type==="miczone" && it.pts && it.pts.length>=3;   /* zona poligonale: w/d è il bbox derivato → niente campi L/P (si modella coi vertici) */
   document.getElementById("pDims").style.display = (t.resizable && !_mzPoly && !(typeof proMisuraFissa==="function" && proMisuraFissa(it))) ? "flex" : "none";   /* 18/11: misura fissata dalla scheda → niente L/P (la scheda in una riga la dice) */
@@ -28925,6 +28925,7 @@ var ROT_SNAP=2;   /* snap magnetico leggero: entro ±2° aggancia i cardinali, f
 function applyRot(doSave){
   var it=getSel(); if(!it) return;
   var el=document.getElementById("pRot"), raw=+el.value;
+  if(!itemEditable(it)){ el.value=it.rot||0; return; }   /* col lucchetto chiuso resta dov'è, come «Ruota» del telefono e i tasti (LOCK 2) */
   if(el.value==="" || !isFinite(raw)) return;   /* campo in corso di digitazione: non ruotare a 0 */
   var v=Math.max(-180, Math.min(180, raw));
   if(v!==raw) el.value=v;
@@ -47347,8 +47348,16 @@ function pdfNomeFileTesto(){
   window.__loadQrLib=loadQrLib;   /* lo usa anche l'Esporta per il QR nel PDF (10/10): una libreria, un caricamento */
   function shareText(){ var t=state.titolo||"", l=state.luogo||"";
     return (t||l) ? (t+(t&&l?" · ":"")+l) : "Stage plot"; }   /* oggetto mail = titolo · luogo */
+  var SHARE_CANALI=["shareCopy","shareEmail","shareWa","shareNative","shareShowQr"];
+  function shareCanali(accesi){ SHARE_CANALI.forEach(function(id){ var el=document.getElementById(id); if(el) el.disabled=!accesi; }); }
+  /* finché il link non c'è non si copia, non si manda e non si fa il QR (26/12): nemmeno quello di prima */
+  function shareSenzaLink(){
+    urlEl.value=""; qrSeq++; shareCanali(false);
+    var qr=document.getElementById("shareQrImg"), w=document.getElementById("shareQrWrap");
+    if(qr){ qr.src=""; qr.style.display="none"; } if(w) w.style.display="none";
+  }
   function fillShareModal(url){
-    urlEl.value=url; status("");
+    urlEl.value=url; status(""); shareCanali(!!url);   /* un permesso cambiato senza link richiama questa con url vuoto */
     var _sv=document.getElementById("shareVersione"); if(_sv){ _sv.textContent=""; _sv.hidden=true; }   /* l'etichetta «Link della Versione N» la rimette showForProject */
     invitoInviataAggiorna(_shareIsCurrent);   /* solo quando si condivide il progetto aperto, non un altro dalla lista */
     document.getElementById("shareNative").hidden = !navigator.share;
@@ -47537,7 +47546,7 @@ function pdfNomeFileTesto(){
   window.__shareUi = { showForProject: function(id){
     var request=++shareRequestSeq;
     modal.hidden=false; _shareIsCurrent=false; shareFillExtras(); status("Preparazione link…"); showUnshare(false);
-    urlEl.value="";
+    shareSenzaLink();
     showForProject(id,request);
   } };
   function openShare(){
@@ -47547,7 +47556,7 @@ function pdfNomeFileTesto(){
     _shareIsCurrent=true; shareFillExtras();
     if(C && C.user()){
       status("Preparazione link…"); showUnshare(false);
-      urlEl.value=""; { var _sv0=document.getElementById("shareVersione"); if(_sv0){ _sv0.textContent=""; _sv0.hidden=true; } }   /* link fisso (25/11): il link della volta prima non resta in vista se questo non arriva */
+      shareSenzaLink(); { var _sv0=document.getElementById("shareVersione"); if(_sv0){ _sv0.textContent=""; _sv0.hidden=true; } }   /* link fisso (25/11): il link della volta prima non resta in vista se questo non arriva */
       save();   /* cattura anche l'ultimo input prima della pipeline */
       C.save(function(id){
         if(request!==shareRequestSeq || modal.hidden || sourceEpoch!==(window.__docEpoch||0)) return;
