@@ -86,8 +86,7 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
       prossima_voce: z.looseObject({}).nullable().optional(), ultima_voce: testoOpz,
     }),
     altri: z.number(),
-    senza_data_totale: numOpz,
-    senza_data: z.looseObject({ totale: z.number(), recenti: lista({ id: z.string(), aggiornato_il_roma: testoOpz, dati_utente: datiUtente }) }).optional(),
+    senza_data: z.looseObject({ totale: z.number(), recenti: lista({ id: z.string(), aggiornato_il_roma: testoOpz, dati_utente: datiUtente }) }),
   }),
   esporta_stageplot: oggetto({
     link: z.string(), scade_il_roma: testoOpz, nome_file: testoOpz, formato: z.string(), larghezza_px: numOpz, altezza_px: numOpz, generato_il_roma: testoOpz, avvisi: z.array(z.string()).optional(),

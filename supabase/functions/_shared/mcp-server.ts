@@ -1125,16 +1125,15 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     });
     const sd = r.senza_data ?? {};
     const senzaTotale = numero(sd.totale) ?? 0;
-    // B5: l'elenco dei progetti recenti senza data serve solo quando non ci sono eventi (altrimenti basta il numero)
+    // B5: l'elenco dei progetti recenti senza data serve solo quando non ci sono eventi; la FORMA resta quella di prima (`senza_data.totale` e `senza_data.recenti` ci sono sempre:
+    // i client tengono in memoria lo schema vecchio e un campo richiesto che sparisce rompe la risposta)
     const recenti = eventi.length === 0 ? (Array.isArray(sd.recenti) ? sd.recenti : []).slice(0, 5).filter((x) => typeof x?.id === "string" && UUID.test(x.id as string)).map((x) => compatta({
       id: x.id, dati_utente: { titolo: pulito(x.titolo, LIMITI.titolo) }, aggiornato_il_roma: romaGMA(x.aggiornato_il),
-    })) : undefined;
+    })) : [];
     return testo(compatta({
       avviso: AVVISO_DATI, ora_roma: oraRoma(adesso), oggi: dataIt(oggi), fino_al: dataIt(al),
       sezione: sezione ? (sezioneChiesta ?? undefined) : undefined,
-      eventi, altri: numero(r.altri) ?? 0,
-      senza_data_totale: recenti ? undefined : senzaTotale,
-      senza_data: recenti ? { totale: senzaTotale, recenti } : undefined,
+      eventi, altri: numero(r.altri) ?? 0, senza_data: { totale: senzaTotale, recenti },
     }));
   });
   /** risposta comune di esporta_stageplot ed esporta_scheda: il Worker ha disegnato, qui si ricontrolla tutto (link, anteprima, tetti) */

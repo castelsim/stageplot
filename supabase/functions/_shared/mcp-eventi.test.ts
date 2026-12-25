@@ -165,12 +165,10 @@ Deno.test("Q3 regola della data: discordi → nessuna `data`, `date_discordi` co
   assertEquals(b.ora, undefined);
   assertEquals(c.data, undefined, "una data che non esiste non diventa una data");
   // B5: con eventi nella risposta, dei progetti senza data resta solo il numero
-  assertEquals(r.d.senza_data_totale, 59);
-  assertEquals(r.d.senza_data, undefined);
+  assertEquals(r.d.senza_data, { totale: 59, recenti: [] });
   // senza eventi, l'elenco dei recenti c'è
   const vuota = await usa(ambiente({ ok: true, altri: 0, eventi: [], senza_data: { totale: 59, recenti: [{ id: "5d0c0000-0000-4000-8000-000000000009", titolo: "Serata 28.12.26 senza data vera", aggiornato_il: "2026-12-23T17:02:00Z" }] } }).deps, {});
   assertEquals(vuota.d.senza_data.totale, 59);
-  assertEquals(vuota.d.senza_data_totale, undefined);
   assertEquals(vuota.d.senza_data.recenti, [{ id: "5d0c0000-0000-4000-8000-000000000009", dati_utente: { titolo: "Serata 28.12.26 senza data vera" }, aggiornato_il_roma: "23/12/2026 18:02" }]);
   assertStringIncludes(JSON.stringify(SCHEMI_USCITA.prossimi_eventi.safeParse(r.sc).success), "true");
   assertStringIncludes(JSON.stringify(SCHEMI_USCITA.prossimi_eventi.safeParse(vuota.sc).success), "true");
@@ -231,7 +229,7 @@ Deno.test("Q3 testo ostile in organico, titolo, luogo e senza data: resta DATO d
   assertEquals(r.errore, false);
   const fuori = JSON.parse(r.testo);
   const e = fuori.eventi[0];
-  assertEquals(fuori.senza_data, undefined, "con eventi niente elenco dei recenti");
+  assertEquals(fuori.senza_data.recenti, [], "con eventi niente elenco dei recenti");
   const vuota = await usa(ambiente({ ok: true, altri: 0, eventi: [], senza_data: { totale: 1, recenti: [{ id: ID2, titolo: veleno, aggiornato_il: "2026-12-23T17:02:00Z" }] } }).deps, {});
   const fuoriVuota = JSON.parse(vuota.testo);
   for (const v of [e.dati_utente.titolo, e.dati_utente.luogo, e.sezione.dati_utente.testo, fuoriVuota.senza_data.recenti[0].dati_utente.titolo]) {
