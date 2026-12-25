@@ -39,7 +39,7 @@ const stylesCss = readFileSync(join(root, "src/styles.css"), "utf8");   /* il CS
 const pubblicata = (rel) => !/(^|[\\/])\.[^\\/]+[\\/]|[\\/]node_modules[\\/]/.test(rel);
 
 /* ---- sandbox: carica gli <script> inline reali con uno stub DOM che ingoia tutto ---- */
-function loadApp(memoria, sorgente) {   /* `sorgente` = un app.js diverso (prove «app vecchia» e «interruttore acceso» del passaggio) */   /* `memoria` = localStorage finto per provare l'avvio con un progetto salvato (Luci P4) */
+function loadApp(memoria, sorgente, elementi) {   /* `elementi` = id → elemento finto con ascoltatori veri, per premere un tasto dell'app */   /* `sorgente` = un app.js diverso (prove «app vecchia» e «interruttore acceso» del passaggio) */   /* `memoria` = localStorage finto per provare l'avvio con un progetto salvato (Luci P4) */
   const mkU = () => { const f = function () { return U; }; const U = new Proxy(f, {
     get: (t, k) => { if (k === Symbol.toPrimitive) return () => 0; if (k === "length") return 0; return U; },
     apply: () => U, construct: () => U, set: () => true, has: () => true }); return U; };
@@ -57,7 +57,8 @@ function loadApp(memoria, sorgente) {   /* `sorgente` = un app.js diverso (prove
     performance: { now: () => 0 }, atob: (s) => s, btoa: (s) => s,
     URL, URLSearchParams, XMLSerializer: function () { this.serializeToString = () => ""; },
   };
-  ctx.document = new Proxy({}, { get: () => U });
+  ctx.document = new Proxy({}, { get: (t, k) => (elementi && k === "getElementById" ? (id) => elementi[id] || U : U) });
+  if (elementi) ctx.Event = function (tipo) { this.type = tipo; };
   ctx.window = new Proxy(ctx, { get: (t, k) => (k in t ? t[k] : U), set: (t, k, v) => { t[k] = v; return true; } });
   ctx.self = ctx.window; ctx.globalThis = ctx;
   vm.createContext(ctx);
@@ -857,7 +858,7 @@ t("etichette strumento / persona / entrambi: di serie solo strumento, una sola r
   ok(/<button class="mrow" data-act="etichette" id="mEtichRow" hidden>/.test(html), "Menu del telefono: la riga «Etichette» c'è, nascosta di serie");
   ok(/id="mMenuEtich"/.test(html), "e mostra il valore in corso");
   ok(/a==="etichette"\)\{[^}]*\["strumento","persona","entrambi"\][^}]*etichetteImpostaModo\(/.test(appjs), "un tocco passa al modo dopo (strumento → persona → entrambi → strumento) con la stessa funzione del pannello");
-  ok(/er\.hidden=!\(state\.items\|\|\[\]\)\.some\(function\(it\)\{ return it && contactEligible\(it\.type\)/.test(appjs), "la riga compare solo se c'è una postazione di persona, come nel pannello");
+  ok(/er\.hidden=!\(state\.items\|\|\[\]\)\.some\(function\(it\)\{ return it && nomeEligible\(it\)/.test(appjs), "la riga compare solo se c'è una postazione di persona, come nel pannello");
 });
 t("nomi di persona nel link: il client segue la stessa tabella di casi del server (project-sharing.ts)", () => {
   reset();
@@ -54563,6 +54564,136 @@ t("UI-1 mobile: Esc chiude i fogli, il suggerimento sparisce aprendo un foglio, 
   ok(/body\.stage-edit #dragHint,body\.props-expanded #dragHint\{display:none\}/.test(css), "niente suggerimento sopra Misure e forma (D1)");
   ok(/#catWrap:not\(\.drill\) \.cat-head \.cat-name\{white-space:normal[^}]*-webkit-line-clamp:2/.test(css), "categorie su due righe (D2)");
   ok(/#primoPasso2 \.pp2-chip\{height:40px\}/.test(css), "chip di «E poi?» da 40 px (D3)");
+});
+/* «Ruota» del telefono (25/12/2026): mandava solo «input», che ridisegna e non salva. Si preme il tasto VERO. */
+function appConRuota() {
+  const finto = () => { const a = {}; return { value: "0", textContent: "", style: {},
+    addEventListener(t, f) { (a[t] = a[t] || []).push(f); }, dispatchEvent(e) { (a[e.type] || []).forEach((f) => f(e)); return true; },
+    click() { this.dispatchEvent({ type: "click" }); } }; };
+  const el = { mPeekRot: finto(), pRot: finto() };
+  const mem = {};
+  const B = loadApp({ getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } }, null, el);
+  B.foreignDoc = () => false;   /* nel DOM finto «body.classList.contains» è sempre vero: l'app si crederebbe in sola visualizzazione e non scriverebbe */
+  /* l'elemento com'è scritto nel localStorage, dovunque stia */
+  const salvato = (id) => { const cerca = (o) => { if (typeof o === "string" && o[0] === "{") { try { o = JSON.parse(o); } catch (e) { return null; } }
+      if (!o || typeof o !== "object") return null; if (o.id === id && o.type) return o;
+      for (const v of Object.values(o)) { const r = cerca(v); if (r) return r; } return null; };
+    for (const v of Object.values(mem)) { const r = cerca(v); if (r) return r; } return null; };
+  const online = { armato: false };   /* il salvataggio online: nel sandbox si guarda che save() lo armi (spia) */
+  B.scheduleCloudAutosave = () => { online.armato = true; };
+  return { B, el, salvato, online };
+}
+t("telefono · «Ruota» salva la rotazione: un solo passo di Annulla, che toglie la rotazione e non l'elemento; salvataggio locale e cloud", () => {
+  const { B, el, salvato, online } = appConRuota();
+  const it = B.addItem("cantante", { x: 300, y: 300 }); B.selectOne(it.id);
+  const prima = it.rot || 0, passi = B.undoStack.length, n = B.state.items.length;
+  el.pRot.value = String(prima); online.armato = false;
+  el.mPeekRot.click();
+  eq(B.getSel().rot, prima + 45, "premessa: ruotato");
+  eq(B.undoStack.length, passi + 1, "un solo passo di cronologia");
+  eq(salvato(it.id).rot, prima + 45, "la rotazione è nel salvataggio locale");
+  eq(online.armato, true, "il salvataggio online è armato");
+  B.undo();
+  eq(B.state.items.length, n, "Annulla non toglie l'elemento");
+  eq(B.state.items.find((x) => x.id === it.id).rot || 0, prima, "Annulla rimette la rotazione di prima");
+  eq(salvato(it.id).rot || 0, prima, "anche il salvato torna indietro");
+});
+t("telefono · «Ruota» dopo un nome appena scritto: Annulla toglie la rotazione, il nome resta", () => {
+  const { B, el } = appConRuota();
+  const it = B.addItem("cantante", { x: 300, y: 300 }); B.selectOne(it.id); el.pRot.value = String(it.rot || 0);
+  const prima = it.rot || 0;
+  B.getSel().label = "Anna"; B.saveSoon();   /* lo scatto di cronologia è ancora in attesa */
+  el.mPeekRot.click(); B.undo();
+  const dopo = B.state.items.find((x) => x.id === it.id);
+  eq([dopo.label, dopo.rot || 0], ["Anna", prima], "un Annulla non si porta via anche il nome");
+});
+t("telefono · «Ruota» con più elementi salva in un passo solo", () => {
+  const { B, el, salvato, online } = appConRuota();
+  const a = B.addItem("cantante", { x: 200, y: 300 }), b = B.addItem("cantante", { x: 500, y: 300 });
+  B.selectOne(a.id); B.selSet[b.id] = true;
+  const passi = B.undoStack.length, r0 = a.rot || 0;
+  online.armato = false;
+  el.mPeekRot.click();
+  eq(B.undoStack.length, passi + 1, "un solo passo per il blocco");
+  eq([salvato(a.id).rot, online.armato], [r0 + 45, true], "rotazione del blocco salvata, in locale e online");
+});
+t("telefono · «Ruota» col lucchetto chiuso non ruota anche con un elemento solo", () => {
+  const { B, el } = appConRuota();
+  const c = B.addItem("tappeto", { x: 400, y: 500 }); c.locked = true; B.selectOne(c.id);
+  const r0 = c.rot || 0, p0 = B.undoStack.length; el.pRot.value = String(r0);
+  ok(B.itemEditable(c) === false, "premessa: bloccato");
+  el.mPeekRot.click();
+  eq([c.rot || 0, B.undoStack.length], [r0, p0], "bloccato: resta dov'è");
+});
+/* R1 (25/12/2026) · il NOME di chi suona vale per ogni musicista del disegno, non solo per chi ha il bottone Contatto. */
+const R1_SENZA_CONTATTO = ["gtstand", "gtacustica", "bassstand", "musChitClassica", "batteristaR", "percussionistaR", "cajonpost", "grancoda", "mezzacoda", "musFisarmonica"];
+t("R1 · nome di chi suona: i dieci tipi senza Contatto sì; spia, marimba e cajon senza musicista no; il Contatto non si allarga", () => {
+  reset(); const prima = A.state.etichette;
+  try {
+    A.state.etichette = "persona";
+    R1_SENZA_CONTATTO.forEach((k) => { const it = add(k, 300, 300); it.persona = "Marco"; eq(A.personaDi(it), "Marco", k); ok(!A.contactEligible(k), k + ": premessa, niente Contatto"); });
+    ["wedge", "marimba"].forEach((k) => { const it = add(k, 500, 300); it.persona = "Marco"; eq(A.personaDi(it), "", k); });
+    const c = add("cajonpost", 600, 300); c.parts.mus = false; c.persona = "Marco"; eq(A.personaDi(c), "", "cajon senza musicista");
+  } finally { A.state.etichette = prima; }
+});
+t("R1 · nome di chi suona: sul leggio della chitarra «sigla · Marco» in Entrambi, «Marco» in Persona, la sola sigla in Strumento", () => {
+  reset(); const prima = A.state.etichette;
+  try {
+    const g = add("gtstand", 300, 300); g.persona = "Marco"; g.labelMode = "abbr";
+    delete A.state.etichette; const sigla = A.lblTesti(g)[0]; ok(sigla && sigla.indexOf("Marco") < 0, "Strumento: " + sigla);
+    A.state.etichette = "entrambi"; eq(A.lblTesti(g)[0], sigla + " \u00b7 Marco");
+    A.state.etichette = "persona"; eq(A.lblTesti(g)[0], "Marco");
+  } finally { A.state.etichette = prima; }
+});
+t("R1 · nome di chi suona: l'interruttore Etichette compare anche con la sola chitarra e «Prendi i nomi da Orchestre» li copia", () => {
+  reset(); const g = add("gtstand", 300, 300);
+  const doc0 = A.document, orc0 = A.orcSeats, sec = { style: { display: "none" } };
+  try {
+    A.document = { getElementById: (id) => (id === "etichSec" ? sec : null), querySelectorAll: () => [] };
+    A.renderEtichette(); eq(sec.style.display, "block", "l'interruttore c'è");
+    A.document = doc0;
+    A.orcSeats = { pid: "p", byItem: { [g.id]: [{ musician_name: "Marco  Prova" }] }, productions: [] };
+    A.etichettePrendiDaOrchestre(); eq(g.persona, "Marco Prova");
+  } finally { A.document = doc0; A.orcSeats = orc0; }
+  const t0 = leggiTemplate();
+  ok(/var _pv=\(etichetteModo\(\)!=="strumento" && nomeEligible\(it\)\)/.test(t0), "casella del nome nel pannello");
+  ok(/er\.hidden=!\(state\.items\|\|\[\]\)\.some\(function\(it\)\{ return it && nomeEligible\(it\); \}\)/.test(t0), "riga Etichette del menu sul telefono");
+});
+/* R1 (25/12/2026) · il tastierista nasce seduto (20/11): il suo sgabello si conta. Solo sulle tastiere NUOVE. */
+t("R1 · sgabello del tastierista: catalogo e tasto rapido ne contano 1; in piedi 0; chi ha scritto panca:false resta a 0; il salvato senza panca non cambia", () => {
+  const conta = () => A.countAccessori(A.state.items).sgabelli;
+  reset(); A.addItemGesto("tastiera", A.rotPosaCatalogo("tastiera")); eq(conta(), 1, "catalogo");
+  eq(A.sgabelliDi(A.state.items[0]), [["tastiere", 1]], "è uno sgabello da tastiere");
+  reset(); A.primoPassoPosa("tastiera"); eq(conta(), 1, "tasto rapido");
+  reset(); add("tastiera", 300, 300, { fig: true, posa: "piedi" }); eq(conta(), 0, "in piedi");
+  reset(); add("tastiera", 300, 300, { fig: true, panca: false }); eq(conta(), 0, "scelta esplicita");
+  reset(); add("tastiera", 300, 300); eq(conta(), 0, "senza tastierista lo sgabello resta a scelta (13/10)");
+  reset(); const it = add("tastiera", 300, 300, { fig: true }); delete it.panca;
+  const salvato = JSON.parse(A.docToJSON()); reset(); A.loadDoc(salvato);
+  eq([A.state.items[0].panca, conta()], [undefined, 0], "progetto già salvato: com'era");
+});
+/* R1 (25/12/2026) · Condividi con l'account e senza chiave del link: si dice, non si ripiega sull'istantanea. Si preme il tasto VERO. */
+function appConCondividi(conAccount) {
+  const finto = () => { const a = {}; return { value: "", textContent: "", hidden: false, style: {}, focus() {}, select() {},
+    addEventListener(t, f) { (a[t] = a[t] || []).push(f); }, click() { (a.click || []).forEach((f) => f({})); } }; };
+  const el = { shareModal: finto(), shareUrl: finto(), shareStatus: finto(), bShareHdr: finto() };
+  el.shareModal.hidden = true;
+  const B = loadApp(null, null, el);
+  B.buildShareUrl = () => "https://stageplot.it/app/#p=istantanea";
+  B.flushCloudAutosave = (cb) => cb(true);
+  B.__cloud = { user: () => (conAccount ? { id: "u1" } : null), currentId: () => "p1", save: (cb) => cb("p1"), ensureShareTokenFor: (id, cb) => cb(null) };
+  el.bShareHdr.click();
+  return el;
+}
+t("R1 · Condividi: con l'account e senza chiave del link compare l'errore e nessun link; senza account l'istantanea resta", () => {
+  const con = appConCondividi(true);
+  eq([con.shareUrl.value, con.shareStatus.textContent], ["", "Impossibile preparare il link. Riprova."]);
+  const senza = appConCondividi(false);
+  eq(senza.shareUrl.value, "https://stageplot.it/app/#p=istantanea", "senza account come prima");
+});
+t("R1 · la richiesta del nome non parla di Consulenza a chi sta condividendo", () => {
+  const f = appjs.slice(appjs.indexOf("function askProjectName(then){"), appjs.indexOf("function saveProject(onSaved"));
+  ok(/Serve per ritrovarlo e per riconoscerlo quando lo mandi\. Es\. /.test(f) && !/Consulenza Tecnica/.test(f));
 });
 if (SHARD) console.log("\nshard " + SHARD.k + "/" + SHARD.n + ": " + (pass + fail) + " test eseguiti (di cui " + __pesantiEseguiti + " pesanti su " + Object.keys(PESANTI).length + " elencati), " + __verifiche + " verifiche");
 t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne rinomini uno, aggiorna l'elenco o perde il parallelismo in CI", () => {

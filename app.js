@@ -4008,6 +4008,15 @@ function rackUsedU(rackId){
 function contactEligible(type){
   return !!(POSTAZ[type] || DOUBLE_TYPES[type] || VOCE[type] || TASTIERE[type] || type==="direttore" || type==="batteria");
 }
+/* Chi può avere il NOME nell'etichetta (25/12/2026): ogni elemento disegnato con chi suona, non solo chi ha il bottone Contatto.
+   È a parte di proposito: allargare contactEligible cambia i conteggi (il cajon senza musicista). Le due tabelle stanno più in
+   basso nel file, e il disegno può arrivare qui all'avvio. */
+function nomeEligible(it){
+  if(!it) return false;
+  if(contactEligible(it.type)) return true;
+  if(it.parts && it.parts.mus===false) return false;
+  return !!((MUS_PERSONA_PROPRIA && MUS_PERSONA_PROPRIA[it.type]) || (ANTEPRIMA_PERSONA && ANTEPRIMA_PERSONA[it.type]) || (TYPES[it.type] && TYPES[it.type].gtr));
+}
 var MUS_EQUIP = {comboamp:1, stack:1, bassamp:1, keysamp:1, panchetta:1, drumshield:1, tavolopercussioni:1};   /* backline/arredo: sul palco ma NON musicisti (ampli fuori). La pedaliera invece È strumento del musicista → dentro (Simone 20/07) */
 /* layer Musicisti (largo): tutti i musicisti + gli strumenti suonati (Orchestra/Band/Batteria),
    escluso il backline e l'arredo. contactEligible (stretto = persone) resta per il Contatto. */
@@ -9121,9 +9130,12 @@ window.setPeekName=setPeekName;
   });
   var rot=document.getElementById("mPeekRot"); if(rot) rot.addEventListener("click", function(){
     if(multi()){ rotateSel(45); return; }
+    var it=getSel(); if(!it || !itemEditable(it)) return;   /* col lucchetto chiuso resta dov'è, come nella strada con più elementi (LOCK 2) */
     var r=document.getElementById("pRot"); if(!r) return;
     var v=(parseFloat(r.value)||0)+45; if(v>180) v-=360;
-    r.value=v; r.dispatchEvent(new Event("input",{bubbles:true}));
+    primaDiAgire();
+    /* «input» ridisegna il nodo, «change» salva e fa il passo di Annulla: con il solo «input» (dal 03/07) la rotazione non si salvava */
+    r.value=v; r.dispatchEvent(new Event("input",{bubbles:true})); r.dispatchEvent(new Event("change",{bubbles:true}));
   });
   var grab=document.getElementById("propsGrab"); if(grab) grab.addEventListener("click", function(){
     document.body.classList.remove("props-expanded");
@@ -26775,7 +26787,7 @@ function renderProps(){
   document.getElementById("pAbbrWrap").style.display = _pn.sigla ? "block" : "none";
   document.getElementById("pLabelWrap").style.display = _pn.nome ? "block" : "none";
   document.getElementById("pLblModeWrap").style.display=_pn.modo ? "block" : "none";
-  var _pw=document.getElementById("pPersonaWrap"); if(_pw){ var _pv=(etichetteModo()!=="strumento" && contactEligible(it.type)); _pw.style.display=_pv ? "block" : "none"; if(_pv){ var _pi=document.getElementById("pPersona"); if(_pi && document.activeElement!==_pi) _pi.value=it.persona||""; } }   /* nome di chi suona: solo se l'etichetta mostra le persone (23/12/2026) */   /* Opzione 2: una sola casella — nome pieno in Intero, sigla in Sigla */
+  var _pw=document.getElementById("pPersonaWrap"); if(_pw){ var _pv=(etichetteModo()!=="strumento" && nomeEligible(it)); _pw.style.display=_pv ? "block" : "none"; if(_pv){ var _pi=document.getElementById("pPersona"); if(_pi && document.activeElement!==_pi) _pi.value=it.persona||""; } }   /* nome di chi suona: solo se l'etichetta mostra le persone (23/12/2026) */   /* Opzione 2: una sola casella — nome pieno in Intero, sigla in Sigla */
   var _ab=document.getElementById("pAbbr"); _ab.value=it.abbr||""; _ab.placeholder=abbrOf({type:it.type,label:it.label})||"sigla";
   var lookw=document.getElementById("pLookWrap");   /* Unifica icone: toggle Aspetto per le postazioni con illustrazione */
   if(lookw){ var isArt=hasLookToggle(it); lookw.style.display=isArt?"block":"none";
@@ -27412,7 +27424,7 @@ function lblText(raw, it, isPrimary){
    Senza nome scritto resta lo strumento. Solo l'etichetta principale (la seconda di una postazione a due non ha il suo nome). */
 function etichetteModo(){ var m=state && state.etichette; return (m==="persona"||m==="entrambi") ? m : "strumento"; }
 function personaDi(it){
-  if(!it || etichetteModo()==="strumento" || !contactEligible(it.type)) return "";
+  if(!it || etichetteModo()==="strumento" || !nomeEligible(it)) return "";
   return typeof it.persona==="string" ? it.persona.trim().slice(0,40) : "";
 }
 function etichettaConPersona(txt, it, isPrimary){
@@ -31323,7 +31335,7 @@ function addItem(type, over, silenzioso){   /* silenzioso (06/10/2026): crea e m
   if(DOUBLE_TYPES[type]){ it.sep=defSepOf({type:type}); it.w=sepToW(DOUBLE_TYPES[type], it.sep); it.d=DOUBLE_TYPES[type].dbl[1]; }
   if(t.dir){ it.podio=false; it.leggio=true; }
   if(LEGGIO_DI_SERIE[type]) it.leggio=true;   /* l'arpa nasce col suo leggio (Simone 20/10/2026) */
-  if(type==="tastiera" && over && over.fig) it.fig=true;
+  if(type==="tastiera" && over && over.fig){ it.fig=true; it.panca=true; }   /* il tastierista è seduto (20/11): il suo sgabello si conta. Solo sulle tastiere nuove; i salvati restano com'erano (13/10), e `over.panca` scritto vince qui sotto */
   if(state.lookDefault==="schematico" && lookScrive(it)) it.look="schematico";   /* B4: eredita l'aspetto predefinito del progetto */
   var _ld0=look2Dims(it); if(_ld0){ it.w=_ld0[0]; it.d=_ld0[1]; }   /* Fase 2 illustrato (default): footprint = illustrazione */
   if(autoNumbered(type)){   /* nome progressivo: Flauto 1, Flauto 2, … (doppie = 2 nomi) */
@@ -32138,7 +32150,7 @@ function renderMobileList(){
     var cr=document.getElementById("mCaviRow");   /* C4: la voce c'è solo se il progetto ha almeno due famiglie di cavi */
     if(cr){ cr.hidden=!caviUnitiDisponibile(); cr.setAttribute("aria-checked", caviUnitiStato().on===true ? "true" : "false"); }
     var er=document.getElementById("mEtichRow");   /* etichette (23/12): la voce c'è solo se sul palco c'è almeno una postazione di persona, come nel pannello */
-    if(er){ er.hidden=!(state.items||[]).some(function(it){ return it && contactEligible(it.type); }); txt("mMenuEtich", (function(m){ return m==="persona" ? uiT("tel.menu.etichettePersona") : m==="entrambi" ? uiT("tel.menu.etichetteEntrambi") : uiT("tel.menu.etichetteStrumento"); })(etichetteModo())); }
+    if(er){ er.hidden=!(state.items||[]).some(function(it){ return it && nomeEligible(it); }); txt("mMenuEtich", (function(m){ return m==="persona" ? uiT("tel.menu.etichettePersona") : m==="entrambi" ? uiT("tel.menu.etichetteEntrambi") : uiT("tel.menu.etichetteStrumento"); })(etichetteModo())); }
     syncSnapSelects();
     if(window.syncDisegnoMenu) window.syncDisegnoMenu();
     m3Applica();   /* M3: cosa si vede nel menu del telefono */
@@ -43647,7 +43659,7 @@ function renderRiepilogoRapido(){
 /* L'interruttore delle etichette (23/12/2026): compare a nulla selezionato, solo se sul palco c'è una postazione di persona */
 function renderEtichette(){
   var el=document.getElementById("etichSec"); if(!el) return;
-  var ha=(state.items||[]).some(function(it){ return it && contactEligible(it.type); });
+  var ha=(state.items||[]).some(function(it){ return it && nomeEligible(it); });
   if(!ha){ el.style.display="none"; return; }
   el.style.display="block";
   var m=etichetteModo();
@@ -43667,7 +43679,7 @@ function etichetteImpostaModo(v){
 function etichettePrendiDaOrchestre(){
   primaDiAgire(); var n=0;
   (state.items||[]).forEach(function(it){
-    if(!it || !contactEligible(it.type)) return;
+    if(!nomeEligible(it)) return;
     var r=orcSeatsFor(it); if(!r) return;
     var w=""; r.forEach(function(x){ if(!w && String(x.musician_name||"").trim()) w=String(x.musician_name).replace(/\s+/g," ").trim().slice(0,40); });
     if(w && it.persona!==w){ it.persona=w; n++; }
@@ -46897,13 +46909,8 @@ function pdfNomeFileTesto(){
     shareTargetId = id;
     window.__cloud.ensureShareTokenFor(id, function(tok, tokenNuovo){
       if(!shareRequestCurrent(seq,id)) return;
-      if(!tok){
-        var C=window.__cloud;
-        if(_shareIsCurrent && C && C.currentId && C.currentId()===id){
-          fillShareModal(buildShareUrl()); shareBadge("istantanea");
-        } else status("Impossibile preparare il link. Riprova.");
-        return;
-      }
+      /* senza chiave si dice (25/12/2026): prima, sul progetto aperto, chi aveva l'account riceveva in silenzio l'istantanea «copia modificabile» con l'invito ad accedere */
+      if(!tok){ status("Impossibile preparare il link. Riprova."); return; }
       /* Link fisso (25/11): il link porta la chiave della VERSIONE, e la chiave deve essere già nel cloud prima che il link compaia. */
       /* Rilettura 25/11 (C1): «aperto» = è il progetto aperto in questa scheda, ANCHE quando Condividi parte dalla lista. Se passasse da
          chiaveLinkProgettoChiuso la chiave starebbe solo nel cloud, non in DOC_EXTRA, e il primo autosave la cancellerebbe (link → 404). */
@@ -57424,7 +57431,7 @@ function maybeAskStageSize(explicit){
       ov.style.cssText="position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:300;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px";
       ov.innerHTML='<div style="background:var(--surface);color:var(--text);border-radius:var(--r-xl);max-width:380px;width:100%;padding:22px;box-shadow:var(--elev-4);font-family:var(--font-ui)">'+
         '<h3 style="margin:0 0 6px;font-size:18px">Dai un nome al progetto</h3>'+
-        '<p style="margin:0 0 12px;color:var(--text-2);font-size:14px;line-height:1.5">Serve per ritrovarlo e per inviarlo alla Consulenza Tecnica. Es. Concerto Verona, Matrimonio Rossi, Orchestra Estate, Teatro Comunale.</p>'+
+        '<p style="margin:0 0 12px;color:var(--text-2);font-size:14px;line-height:1.5">Serve per ritrovarlo e per riconoscerlo quando lo mandi. Es. Concerto Verona, Matrimonio Rossi, Orchestra Estate, Teatro Comunale.</p>'+
         '<input id="nameInput" type="text" placeholder="Titolo del progetto" style="width:100%;border:1px solid var(--border);border-radius:var(--r-md);padding:11px 12px;font-size:15px;box-sizing:border-box;background:var(--surface);color:var(--text)">'+
         '<div style="display:flex;gap:10px;margin-top:14px;justify-content:flex-end">'+
           '<button id="nameCancel" type="button" class="btn">Annulla</button>'+
