@@ -3495,6 +3495,9 @@ var METRO_MINI='<svg class="mini" viewBox="0 0 32 32" width="32" height="32" ari
   '<text x="16" y="19.4" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">m</text></svg>';
 /* ICONA DELLA SCALA (22/12/2026, Simone: «un'icona per le scale»): vista di LATO con tre gradini che salgono alla pedana, scura su chiaro come le altre
    (currentColor, riempimento tenue). Sta nel catalogo, nella ricerca e nel pannello; sul palco la scala resta dall'alto, in pianta. */
+/* segnaposto della ricerca: sul telefono il foglio è largo, sul computer la colonna no */
+function catCercaTesto(tel){ return tel ? uiT("tel.cat.cerca") : uiT("cat.cercaBreve"); }   /* le chiavi vanno scritte per intero: il build raccoglie solo uiT("…") */
+var TESTO_MINI='<svg class="mini" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect x="5.5" y="8" width="21" height="16" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M11 12.5h10M16 12.5v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 var SCALA_MINI='<svg class="mini" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">'+
   '<path d="M4 26.5V20.5H10.5V14.5H17V8.5H28V26.5Z" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>'+
   '<path d="M10.5 26.5V20.5M17 26.5V14.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-opacity=".55"/>'+
@@ -9886,6 +9889,12 @@ function exportNudgeSegna(azione){
 function bannerCanvasVisibile(){
   return ["funzBanner","vistaBanner","riapriBanner","pdfPronto"].some(function(id){ var e=document.getElementById(id); return !!e && e.hidden===false; });
 }
+/* bordo sinistro dell'invito: allineato a destra con «Esporta», ma mai sopra il pannello di destra */
+function expNudgeSinistra(destraBtn, larg, finestra, sinistraPannello){
+  var destra=destraBtn;
+  if(sinistraPannello!=null && sinistraPannello>larg+16) destra=Math.min(destra, sinistraPannello-8);
+  return Math.round(Math.max(8, Math.min(finestra-larg-8, destra-larg)));
+}
 function exportNudgeNascondi(){
   var el=document.getElementById("expNudge"); if(el) el.hidden=true;
   var b=document.getElementById("bExportHdr"); if(b) b.classList.remove("exp-nudge");
@@ -9905,10 +9914,12 @@ function exportNudgeAggiorna(){
       document.body.appendChild(el);
     }
     if(!exportNudgeInSessione){ exportNudgeInSessione=true; exportNudgeSegna("mostrato"); }
+    el.hidden=false;   /* prima di misurarlo: da nascosto la larghezza è 0 e l'invito finiva sul pannello */
     var r=b.getBoundingClientRect();
     el.style.top=Math.round(r.bottom+8)+"px";
-    el.style.left=Math.max(8, Math.min(window.innerWidth-el.offsetWidth-8, Math.round(r.right-(el.offsetWidth||200))))+"px";
-    el.hidden=false; b.classList.add("exp-nudge");
+    var pr=document.getElementById("props"), pb=pr ? pr.getBoundingClientRect() : null;
+    el.style.left=expNudgeSinistra(r.right, el.offsetWidth||200, window.innerWidth, (pb && pb.width>0) ? pb.left : null)+"px";
+    b.classList.add("exp-nudge");
   }catch(e){}
 }
 /* INVITO «PROFESSIONISTI IN ZONA» (lotto 2b, 25/12/2026; idea di Simone 13/12: «sei qui probabilmente per usare stageplot.it, probabilmente abbiamo
@@ -31140,6 +31151,7 @@ function miniSvg(k, over, pad){
   /* il metro in miniatura (14/10/2026): 2 m dentro 32 px erano un tratto da 0,3 px e due puntini, cioè niente.
      Il suo segno, a misura di icona: trattini, frecce piene e la linea interrotta attorno alla «m». */
   if(k==="metro" && !over) return METRO_MINI;
+  if(k==="testo" && !over) return TESTO_MINI;   /* il tipo «testo» in miniatura era vuoto: «Testo libero» restava l'unica voce senza icona (25/12) */
   if(k==="scala") return SCALA_MINI;   /* vista di lato, con o senza misure (22/12/2026) */
   var t=TYPES[k];
   var it={type:k, w:(over&&over.w)||t.w, d:(over&&over.d)||t.d, h:(over&&over.h)||t.h||40};
@@ -31338,7 +31350,7 @@ function catRilingua(){
   Array.prototype.forEach.call(root.querySelectorAll(".cat-more"), function(m){ m.textContent=uiT("tel.cat.mostraTutti",{n:m.getAttribute("data-n")}); });
   var mh=root.querySelector(".cat-sheet-head .cat-sheet-close"); if(mh) mh.setAttribute("aria-label", uiT("tel.cat.chiudi"));
   var mt=root.querySelector(".cat-sheet-title"); if(mt) mt.textContent=uiT("tel.cat.aggiungi");
-  var se=document.getElementById("catSearch"); if(se){ se.placeholder=uiT("tel.cat.cerca"); se.setAttribute("aria-label", uiT("tel.cat.cercaAria")); }
+  var se=document.getElementById("catSearch"); if(se){ se.placeholder=catCercaTesto(isMobile()); se.setAttribute("aria-label", uiT("tel.cat.cercaAria")); }
   if(window.__renderRecenti) try{ window.__renderRecenti(); }catch(_e){}
 }
 (function buildCatalog(){
@@ -31384,7 +31396,7 @@ function catRilingua(){
 
   // campo di ricerca + contenitori (accordion / risultati)
   var search=document.createElement("input");
-  search.type="search"; search.id="catSearch"; search.placeholder=uiT("tel.cat.cerca");
+  search.type="search"; search.id="catSearch"; search.placeholder=catCercaTesto(isMobile());
   search.setAttribute("aria-label",uiT("tel.cat.cercaAria"));
   el.appendChild(search);
   /* USATI DI RECENTE (13/09, telefono). Chi disegna una band mette quattro wedge e due voci: rifare
@@ -56499,7 +56511,7 @@ else {
   var mods=Array.prototype.slice.call(document.querySelectorAll(MODAL_SEL));
   /* semantica e sorveglianza stanno insieme in sorveglia(), più sotto: un solo posto che decide
      cosa vuol dire «finestra», così una registrata a runtime non nasce con meno attributi. */
-  var FOCUSABLE='a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+  var FOCUSABLE='a[href],details>summary,button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
   var openStack=[], returnFocus=new WeakMap(), bgInert=[];
   /* Ultimo focus FUORI da ogni modale: è il trigger da riprendere alla chiusura. Serve perché il
      MutationObserver è asincrono e onOpen arriva quando il focus è già dentro la modale. */
@@ -56510,7 +56522,7 @@ else {
     lastOutsideFocus=el;
   }, true);
   function isVisible(m){ if(m.hidden) return false; var cs=getComputedStyle(m); if(cs.display==="none"||cs.visibility==="hidden") return false; var r=m.getBoundingClientRect(); return r.width>0 && r.height>0; }
-  function focusables(m){ return Array.prototype.slice.call(m.querySelectorAll(FOCUSABLE)).filter(function(el){ return !el.disabled && el.getClientRects().length>0; }); }
+  function focusables(m){ return Array.prototype.slice.call(m.querySelectorAll(FOCUSABLE)).filter(function(el){ return !el.disabled && el.getClientRects().length>0 && (!el.checkVisibility || el.checkVisibility({visibilityProperty:true})); }); }   /* 25/12: in un <details> chiuso il comando ha un riquadro ma non prende il fuoco, e il Tab restava fermo */
   function setBgInert(on){
     if(on){ if(bgInert.length) return;
       Array.prototype.forEach.call(document.body.children, function(el){

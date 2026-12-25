@@ -55222,6 +55222,47 @@ t("posa per ruolo: palco piccolo e a semicerchio, mai fuori dal palco", () => {
       [[a.x0, a.y0], [a.x1, a.y0], [a.x0, a.y1], [a.x1, a.y1]].forEach((q) => ok(A.pointInPoly(q[0], q[1], poli), k + " esce dalla curva in " + q.map(Math.round))); });
   });
 });
+/* ERRORI UI 25/12 */
+t("UI 25/12: il suggerimento «Trascinalo» usa la sua larghezza, non mezza", () => {
+  const r = stylesCss.match(/#dragHint\{[^}]*\}/)[0];
+  ok(/width:max-content/.test(r) && /max-width:min\(92%,440px\)/.test(r), r);
+});
+t("UI 25/12: nei campi del palco il padding di «#props input» non mangia le cifre", () => {
+  const r = stylesCss.match(/#props \.stpr input\{[^}]*\}/);
+  ok(r && /padding:4px 2px/.test(r[0]), "manca la regola");
+});
+t("UI 25/12: «Testo libero» ha un'icona disegnata", () => {
+  const h = A.miniSvg("testo");
+  ok(/<path /.test(h) && /currentColor/.test(h), h.slice(0, 120));
+});
+t("UI 25/12: segnaposto della ricerca corto sul computer, intero sul telefono, nelle due lingue", () => {
+  const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
+  eq(A.catCercaTesto(true), it["tel.cat.cerca"]); eq(A.catCercaTesto(false), it["cat.cercaBreve"]);
+  for (const d of [it, en]) ok(d["cat.cercaBreve"] && d["cat.cercaBreve"].length <= 18, d["cat.cercaBreve"]);
+});
+t("UI 25/12: l'invito «PDF in scala» non sale sul pannello di destra", () => {
+  eq(A.expNudgeSinistra(1238, 250, 1440, 1172), 914);
+  eq(A.expNudgeSinistra(1000, 250, 1440, 1172), 750);
+  eq(A.expNudgeSinistra(1238, 250, 1440, null), 988);
+  const tpl = readFileSync(join(root, "app.js"), "utf8"), f = tpl.slice(tpl.indexOf("function exportNudgeAggiorna"), tpl.indexOf("var PROINV_ATTIVO"));
+  ok(f.indexOf("el.hidden=false") > 0 && f.indexOf("el.hidden=false") < f.indexOf("el.offsetWidth"), "l'invito va mostrato prima di misurarne la larghezza");
+});
+t("UI 25/12: sul telefono il suggerimento lascia libero «adatta»", () => {
+  ok(/@media \(max-width:880px\)\{ #dragHint\{max-width:calc\(100% - 120px\)\}/.test(stylesCss), "manca il limite");
+});
+t("UI 25/12: «Distanza leggio» ha il passo delle righe accanto", () => {
+  ok(/#pLegDistWrap \.sldrow\{padding:0;min-height:28px\}/.test(stylesCss) && /#pLegDistWrap \.sldrow>label\{margin:0\}/.test(stylesCss), "manca la regola");
+});
+t("UI 25/12: consulenza, a 375 px il marchio non finisce sotto «Tool gratuito»", () => {
+  const h = readFileSync(join(root, "consulenza/index.html"), "utf8");
+  ok(/\.brand \{ flex: none; white-space: nowrap; \}/.test(h) && /\.authArea a \{ white-space: nowrap; \}/.test(h), "manca la regola");
+});
+t("UI 25/12: nei dialoghi il Tab salta i comandi chiusi in un riquadro (Esporta era bloccato)", () => {
+  ok(/checkVisibility\(\{visibilityProperty/.test(readFileSync(join(root, "app.js"), "utf8")), "manca il filtro");
+});
+t("UI 25/12: il bottone della planimetria va a capo invece di tagliarsi", () => {
+  ok(/#venueBtnImport\{white-space:normal/.test(stylesCss), "manca la regola");
+});
 if (SHARD) console.log("\nshard " + SHARD.k + "/" + SHARD.n + ": " + (pass + fail) + " test eseguiti (di cui " + __pesantiEseguiti + " pesanti su " + Object.keys(PESANTI).length + " elencati), " + __verifiche + " verifiche");
 /* POGGIAPUNTALE (25/12/2026): accessorio di violoncello e contrabbasso, spento di serie, chiesto da un conservatorio */
 const PUNT_TIPI = { violoncello: 1, cellix2: 2, contrabbasso: 1, cbx2: 2 };
