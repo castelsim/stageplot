@@ -36756,6 +36756,12 @@ t("Import organico: i posti creati ridanno gli stessi numeri nella pagina «Orga
   A.orgImportApplica(impC("12-12-6-6-4"), { clear: true, fit: true }); if (A.pendingOut) A.orchWarnContinua();
   eq(A.orgImportDifferenze(impC("12-12-6-6-4")), [], "svuotando il palco il disegno coincide");
 });
+t("Import organico: il podio nasce con l'etichetta «Direttore» come negli altri generatori", () => {
+  A.loadDoc({ titolo: "Prova", stage: { w: 1600, d: 1000, blocks: [{ x: 0, y: 0, w: 1600, d: 1000 }] }, inputs: [], outputs: [], items: [] });
+  A.orgImportApplica(impC("8-6-4-4-2; fl2"), { clear: true, fit: true }); if (A.pendingOut) A.orchWarnContinua();
+  const po = A.state.items.filter((i) => i.type === "podio");
+  eq([po.length, po[0] && po[0].label], [1, "Direttore"], "un podio, chiamato «Direttore»");
+});
 t("B2-B formule degli archi: tre tasti che SOSTITUISCONO il testo; l'anteprima dà 24", () => {
   const src = appjs.slice(appjs.indexOf("function orgImportApri"), appjs.indexOf("FORMAZIONI TIPO"));
   for (const f of ["8-6-4-4-2", "6-5-4-3-2", "4-4-2-2-1"]) ok(src.includes('["' + f + '",uiT("orgImp.formula'), "formula " + f);
