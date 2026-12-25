@@ -129,3 +129,16 @@ test("le miniature del PDF d'esempio in home hanno la versione WebP leggera, col
   }
   assert.match(h, /\.pagine picture\{display:block\}/, "il <picture> non cambia l'impaginazione delle miniature");
 });
+
+test("home (25/12/2026): il parere in prima schermata è parola per parola quello di «Dicono di noi», e le tre pagine sotto il foglio puntano a file veri", () => {
+  const h = readFileSync(join(root, "index.html"), "utf8");
+  const hero = h.match(/<blockquote class="parere-hero"><p>(«[^<]+»)<\/p>/);
+  assert.ok(hero, "parere in testata");
+  const dicono = h.slice(h.indexOf('id="dicono"'));
+  assert.ok(dicono.includes(hero[1].slice(1, -1)), "stesse parole del parere già pubblicato con permesso");
+  const tre = h.match(/<div class="tre"[\s\S]*?<\/div>/)[0];
+  const srcs = [...tre.matchAll(/(?:srcset|src)="(\/img\/[^" ]+)/g)].map((x) => x[1]);
+  assert.ok(srcs.length >= 6);
+  for (const s of srcs) assert.ok(existsSync(join(root, s.slice(1))), s + " esiste");
+  assert.equal([...tre.matchAll(/<a href="\/img\/esemplare-tributo-pop-band-orchestra\.pdf#page=\d"/g)].length, 3);
+});

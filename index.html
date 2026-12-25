@@ -239,6 +239,13 @@ addEventListener("hashchange", go);})();</script>
   .foglio img{display:block;width:100%;height:auto;border-radius:4px}
   .foglio figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;color:var(--paper-mut);font:11.5px/1.4 var(--mono);padding:8px 2px 0;border-top:1px solid #e7e4dc;margin-top:8px}
   .foglio figcaption b{color:var(--paper-ink);font-weight:600}
+  /* 25/12/2026: il risultato accanto al disegno: tre pagine vere del PDF sotto il foglio, e un parere con permesso vicino al pulsante */
+  .foglio .tre{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .foglio .tre a{display:block;text-decoration:none;color:var(--paper-ink);font:600 11.5px/1.3 var(--mono);min-height:44px}
+  .foglio .tre img{display:block;width:100%;height:auto;border:1px solid #e7e4dc;border-radius:4px;margin-bottom:4px}
+  .parere-hero{margin:18px 0 0;padding:2px 0 2px 14px;border-left:3px solid var(--teal);max-width:46ch}
+  .parere-hero p{margin:0;color:var(--text);font-size:15px;line-height:1.5}
+  .parere-hero footer{margin-top:4px;color:var(--mut);font:12px/1.4 var(--mono)}
   .sub{color:var(--mut);max-width:60ch;margin:0}
   .passi{list-style:none;padding:0;margin:28px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;counter-reset:p}
   .passi li{border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--panel);counter-increment:p}
@@ -342,6 +349,7 @@ addEventListener("hashchange", go);})();</script>
     .hero .wrap{display:flex;flex-direction:column}
     .hero .wrap>.foglio{order:2;width:100%}
     .hero .wrap>.fresca{order:3;margin-top:18px}
+    .hero .wrap>.parere-hero{order:4}
     .cose{grid-template-columns:1fr;margin-top:24px;gap:10px}
     .formazioni{margin-top:24px}
   }
@@ -383,6 +391,7 @@ addEventListener("hashchange", go);})();</script>
         <a class="sec" href="#rider">Guarda un rider finito ↓</a>
       </div>
       <div class="fatti"><span>Gratis</span><span>In italiano</span><span>Senza account</span><span>Nessuna filigrana</span></div>
+      <blockquote class="parere-hero"><p>«Grazie alla mappa fatta su stageplot.it ho potuto collaborare con efficienza in anticipo con i colleghi in Lazio ed in Toscana.»</p><footer>Andrea Monopoli, tecnico audio-luci di teatro</footer></blockquote>
       <!--FRESCA-INIZIO (generata da build.mjs con scripts/landing-fascia.mjs: non modificare a mano)-->
       <p class="fresca"><span>Aggiornato il <time datetime="2026-12-25">25/12/2026</time></span><span>Catalogo: <b>121</b> modelli verificati sulle schede dei costruttori</span><span>Di Simone Castellan, sound engineer</span></p>
       <!--FRESCA-FINE-->
@@ -390,6 +399,7 @@ addEventListener("hashchange", go);})();</script>
         <div class="ritaglio"><picture><source type="image/webp" srcset="/img/esemplare-tributo-apertura-480.webp 480w, /img/esemplare-tributo-apertura-800.webp 800w, /img/esemplare-tributo-apertura-1000.webp 1000w, /img/esemplare-tributo-apertura.webp 1600w" sizes="(max-width:760px) calc(100vw - 52px), (max-width:999px) 720px, 463px"><img src="/img/esemplare-tributo-apertura.jpg" width="1600" height="1734" fetchpriority="high" decoding="async"
           alt="Prima pagina della scheda tecnica d'esempio «Tributo pop · band e orchestra»: lo stage plot visto dall'alto, su un palco di 12 per 13 metri: coro di 50 persone in piedi su quattro gradoni con scalette e parapetti, fiati, tastiere e timpani su due pedane, archi su archi concentrici attorno al podio del direttore, batteria con schermo e arpa ai lati, con side fill, wedge e in-ear, scala 1:50."></picture></div>
         <figcaption><span><b>Tributo pop · band e orchestra</b> · scheda tecnica fatta con stageplot.it</span><span>palco 12 × 13 m · scala 1:50</span></figcaption>
+        <div class="tre" aria-label="Dallo stesso disegno: tre altre pagine del PDF"><a href="/img/esemplare-tributo-pop-band-orchestra.pdf#page=5"><picture><source type="image/webp" srcset="/img/esemplare-tributo-channel-list-360.webp 360w, /img/esemplare-tributo-channel-list-480.webp 480w, /img/esemplare-tributo-channel-list-640.webp 640w" sizes="(max-width:760px) 28vw, 150px"><img src="/img/esemplare-tributo-channel-list.jpg" width="910" height="1287" loading="lazy" decoding="async" alt=""></picture>Channel list</a><a href="/img/esemplare-tributo-pop-band-orchestra.pdf#page=4"><picture><source type="image/webp" srcset="/img/esemplare-tributo-rider-360.webp 360w, /img/esemplare-tributo-rider-480.webp 480w, /img/esemplare-tributo-rider-640.webp 640w" sizes="(max-width:760px) 28vw, 150px"><img src="/img/esemplare-tributo-rider.jpg" width="910" height="1287" loading="lazy" decoding="async" alt=""></picture>Rider tecnico</a><a href="/img/esemplare-tributo-pop-band-orchestra.pdf#page=3"><picture><source type="image/webp" srcset="/img/esemplare-tributo-elettrico-360.webp 360w, /img/esemplare-tributo-elettrico-480.webp 480w, /img/esemplare-tributo-elettrico-640.webp 640w" sizes="(max-width:760px) 28vw, 150px"><img src="/img/esemplare-tributo-elettrico.jpg" width="910" height="1287" loading="lazy" decoding="async" alt=""></picture>Elettrico</a></div>
       </figure>
     </div>
   </section>
