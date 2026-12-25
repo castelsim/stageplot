@@ -54760,11 +54760,91 @@ t("posa per ruolo: palco piccolo e a semicerchio, mai fuori dal palco", () => {
   });
 });
 if (SHARD) console.log("\nshard " + SHARD.k + "/" + SHARD.n + ": " + (pass + fail) + " test eseguiti (di cui " + __pesantiEseguiti + " pesanti su " + Object.keys(PESANTI).length + " elencati), " + __verifiche + " verifiche");
+/* POGGIAPUNTALE (25/12/2026): accessorio di violoncello e contrabbasso, spento di serie, chiesto da un conservatorio */
+const PUNT_TIPI = { violoncello: 1, cellix2: 2, contrabbasso: 1, cbx2: 2 };
+const puntaliDisegnati = (it) => (A.TYPES[it.type].draw(it).match(/data-puntale=/g) || []).length;
+t("poggiapuntale: spento di serie, conta 1 o 2 solo per violoncello e contrabbasso, per ogni tipo del catalogo", () => {
+  const sbagliati = [];
+  Object.keys(A.TYPES).forEach((tp) => {
+    reset(); let it; try { it = add(tp, 500, 400); } catch (e) { return; } if (!it) return;
+    A.state.items = [it];
+    if (A.countAccessori().puntali !== 0) sbagliati.push(tp + " di serie conta " + A.countAccessori().puntali);
+    it.puntale = true;
+    const atteso = PUNT_TIPI[tp] || 0, got = A.countAccessori().puntali;
+    if (got !== atteso) sbagliati.push(tp + " acceso: atteso " + atteso + ", ottenuto " + got);
+  });
+  eq(sbagliati, [], "conteggi dei poggiapuntale");
+  reset(); add("violoncello", 300, 300, { doppia: true, puntale: true }); add("contrabbasso", 500, 300, { doppia: true, puntale: true });
+  eq(A.countAccessori().puntali, 4, "postazioni doppie: 2 + 2");
+  reset(); add("violoncello", 300, 300, { puntale: true }); add("violoncello", 400, 300); add("violapost", 500, 300, { puntale: true });
+  eq(A.countAccessori().puntali, 1, "solo il violoncello spuntato");
+});
+t("poggiapuntale: una fonte sola per Stato, cartiglio, rider e foglio per il teatro", () => {
+  reset(); add("cellix2", 300, 300, { puntale: true }); add("violoncello", 500, 300, { puntale: true });
+  eq(A.pdfTotals({ tecnici: false, canali: false }).filter((x) => /poggiapuntal/.test(x)), ["3 poggiapuntali"], "cartiglio");
+  const f = A.foglioTeatroDati(new Date()).sezioni.reduce((a, z) => a.concat(z.righe), []).filter((r) => r[0] === "Poggiapuntali");
+  eq(f, [["Poggiapuntali", "3"]], "foglio per il teatro");
+  A.state.rider = Object.assign({}, A.state.rider, { materiali: true });
+  ok(/Poggiapuntali: 3/.test(A.materialiRichiesti().testo), "materiali richiesti del rider");
+  ok(/ir\("Poggiapuntali", c\.puntali\)/.test(appjs), "Stato: stessa fonte (countAccessori)");
+  reset(); add("violoncello", 300, 300, { puntale: true });
+  eq(A.pdfTotals({ tecnici: false, canali: false }).filter((x) => /poggiapuntal/.test(x)), ["1 poggiapuntale"], "singolare");
+  reset(); add("violoncello", 300, 300);
+  eq(A.pdfTotals({ tecnici: false, canali: false }).filter((x) => /poggiapuntal/.test(x)), [], "spento: la voce non c'è (i progetti di prima restano identici)");
+  ok(A.foglioTeatroDati(new Date()).sezioni.every((z) => z.righe.every((r) => r[0] !== "Poggiapuntali")), "e nemmeno nel foglio");
+});
+t("poggiapuntale: si disegna in ogni vista di violoncello e contrabbasso; spento il disegno è quello di prima", () => {
+  ["violoncello", "contrabbasso", "cellix2", "cbx2"].forEach((tp) => {
+    const n = PUNT_TIPI[tp];
+    [{}, { look: "schematico" }, { posa: "piedi" }].forEach((mod) => {
+      reset(); const it = add(tp, 300, 300, Object.assign({}, mod));
+      const prima = A.TYPES[tp].draw(it).replace(/L\d+_/g, "L_");
+      it.puntale = false; eq(A.TYPES[tp].draw(it).replace(/L\d+_/g, "L_"), prima, tp + " spento: disegno invariato");
+      it.puntale = true; eq(puntaliDisegnati(it), n, tp + " " + JSON.stringify(mod) + ": " + n + " poggiapuntali");
+    });
+  });
+  reset(); const d = add("violoncello", 300, 300, { doppia: true, puntale: true });
+  eq(puntaliDisegnati(d), 2, "postazione doppia illustrata: 2");
+  d.look = "schematico"; eq(puntaliDisegnati(d), 2, "postazione doppia schematica: 2");
+  reset(); const altro = add("violapost", 300, 300, { puntale: true }); eq(puntaliDisegnati(altro), 0, "la viola non ha puntale");
+});
+t("poggiapuntale: non cambia l'ingombro, si salva, si riapre e segue la postazione divisa", () => {
+  reset(); const it = add("violoncello", 300, 300); const w = it.w, d = it.d;
+  it.puntale = true; A.recalcItemDims(it); eq([it.w, it.d], [w, d], "ingombro invariato");
+  const giro = A.sanitizeItems([it, { id: "x1", type: "violapost", x: 1, y: 1, puntale: true }, { id: "x2", type: "cbx2", x: 1, y: 1, puntale: "si" }, { id: "x3", type: "cellix2", x: 1, y: 1, puntale: true }]);
+  eq(giro.map((x) => x.puntale), [true, undefined, undefined, true], "resta solo dove ha senso e solo se true");
+  reset(); const dd = add("cellix2", 400, 300, { puntale: true });
+  A.selectOne(dd.id); A.splitDouble();
+  eq(A.state.items.map((x) => [x.type, x.puntale === true]), [["violoncello", true], ["violoncello", true]], "divisa: ciascuno il suo");
+  eq(A.countAccessori().puntali, 2, "il totale non cambia");
+});
+t("poggiapuntale: casella nel pannello (singola e per più violoncelli insieme), in italiano e in inglese", () => {
+  const html = leggiShell();
+  ok(/id="pPuntaleLbl"[^>]*><input type="checkbox" id="pPuntale"> Poggiapuntale<\/label>/.test(html), "casella nelle proprietà");
+  ok(/id="grpPuntaleWrap"[^>]*><input type="checkbox" id="grpPuntale"> Poggiapuntale<\/label>/.test(html), "casella sulla selezione multipla");
+  eq(["it", "en"].map((l) => JSON.parse(readFileSync(new URL("../i18n/" + l + ".json", import.meta.url), "utf8"))["pan.puntale"]), ["Poggiapuntale", "Endpin stop"]);
+  reset(); const a = add("violoncello", 300, 300), b = add("cellix2", 600, 300), c = add("violapost", 900, 300);
+  A.selectOne(a.id); A.toggleSelId(b.id); A.toggleSelId(c.id);
+  A.applyOptAll("puntale", true);
+  eq([a.puntale, b.puntale, c.puntale], [true, true, undefined], "solo a chi ha il puntale");
+  eq(A.countAccessori().puntali, 3, "1 + 2");
+  A.applyOptAll("puntale", false);
+  eq([a.puntale, b.puntale], [undefined, undefined], "spenta: la chiave sparisce");
+});
 t("«Dividi in 2» funziona sulle doppie del generatore (violini, viole, celli, contrabbassi): due postazioni singole (25/12)", () => {
   [["vln1x2", "vlnpost"], ["vln2x2", "vlnpost"], ["violax2", "violapost"], ["cellix2", "violoncello"], ["cbx2", "contrabbasso"], ["archi2leggio", "vlnpost"]].forEach(([doppia, singola]) => {
     reset(); const it = add(doppia, 400, 300); A.selectOne(it.id); A.splitDouble();
     eq(A.state.items.map((x) => [x.type, x.w, x.d]), [[singola, A.TYPES[singola].w, A.TYPES[singola].d], [singola, A.TYPES[singola].w, A.TYPES[singola].d]], doppia);
   });
+});
+t("poggiapuntale: il leggio non copre la piastra (sta oltre il puntale); spento, il leggio resta dov'era", () => {
+  const ys = (it) => { const d = A.TYPES[it.type].draw(it); const p = /data-puntale="1" transform="translate\(([-\d.]+),([-\d.]+)\)/.exec(d), l = [...d.matchAll(/<g transform="translate\(0,([-\d.]+)\)">/g)].pop(); return { p: p && +p[2], leg: l && +l[1] }; };
+  ["violoncello", "contrabbasso"].forEach((tp) => [{}, { look: "schematico" }, { posa: "piedi" }].forEach((mod) => {
+    reset(); const it = add(tp, 300, 300, Object.assign({}, mod)); const prima = ys(it).leg;
+    it.puntale = true; const g = ys(it);
+    ok(g.leg - 8 >= g.p + 6, tp + " " + JSON.stringify(mod) + ": leggio a " + g.leg + " (mensola da " + (g.leg - 8) + ") e piastra fino a " + (g.p + 6));
+    ok(g.leg === prima || (g.leg > prima && g.leg + 14 <= it.d / 2 + 4), tp + ": il leggio va solo in avanti e resta nell'ingombro (" + prima + " → " + g.leg + ")");
+  }));
 });
 t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne rinomini uno, aggiorna l'elenco o perde il parallelismo in CI", () => {
   const mancanti = Object.keys(PESANTI).filter((n) => !__nomiTest.has(n));
