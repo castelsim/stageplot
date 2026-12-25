@@ -26,6 +26,7 @@ import { campiDi, MAX_OPERAZIONI, medicinaSql, type OperazionePiatta, personaLet
 import { romaGMA, romaParti } from "./roma.ts";
 import { altreSezioniNote, CHIAVI_SEZIONI, colonneTabelle, elencoTabelle, testoSezioni } from "./mcp-sezioni.ts";import { giornoCalendario, giornoOperativo, giornoSettimana, oraRoma, prossimaVoce, sommaGiorni, traGiorni } from "./mcp-eventi.ts";
 import { componiFormazione, PRESET_ID } from "./mcp-compositore.ts";
+import { registraPromptERisorse } from "./mcp-prompt.ts";
 import { cercaSoloLettura, cercaTipiEsito, tipoLeggibile, TIPI_SOLO_LETTURA, costruisciDocumento, type Documento, LIMITI, linkProgetto, pulisciTesto, senzaInvisibili } from "./mcp-documento.ts";
 import { controllaEvento, eventoInUscita, riassuntoPalco, taglia, type DatiEvento } from "./mcp-punti.ts";
 import { type Conteggi, controlla, personeDi, type Controllo, type ElDoc, type InputControllo, NON_ANCORA_CONTROLLATO, sintesiPerDocumento, soloFormato } from "./mcp-controlli.ts";
@@ -431,7 +432,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
   // le descrizioni non parlano di «chiave» a chi è entrato con l'accesso a stageplot.it (rilettura PR #353, D2)
   const dove = accesso.tipo === "chiave" ? "in the account of the person who connected you with the personal key" : "in your stageplot.it account";
   const dellAccount = accesso.tipo === "chiave" ? "of the account connected with the personal key" : "of your stageplot.it account";
-  const server = new McpServer(INFO_SERVER, { instructions: spazi ? ISTRUZIONI_SPAZI : ISTRUZIONI, capabilities: { tools: { listChanged: false } } });
+  const server = new McpServer(INFO_SERVER, { instructions: spazi ? ISTRUZIONI_SPAZI : ISTRUZIONI, capabilities: { tools: { listChanged: false }, prompts: { listChanged: false }, resources: { listChanged: false, subscribe: false } } });
 
   server.registerTool("tipi_elemento", {
     title: "Element types",
@@ -1470,6 +1471,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: { rifiutata: bo
     }));
   });
 
+  registraPromptERisorse(server);
   return server;
 }
 
