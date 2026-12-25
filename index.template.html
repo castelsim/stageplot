@@ -35042,7 +35042,7 @@ function layoutStringsKB(counts, out){
       var ta=aa.length ? aa[aa.length-1] : 0, tc=ac.length ? ac[ac.length-1] : 0;
       offA=-ta/2;
       if(coda && ta/2<STR_KB.codaSx) offA=-STR_KB.codaSx;   /* coda dei violini: a sinistra */
-      offC=STR_KB.cbUltimo-tc;
+      offC=(cbs.length>1 ? STR_KB.arcoMax : STR_KB.cbUltimo)-tc;   /* più di un paio: chiudono l'arco fino al limite (25/12/2026), così non salgono dietro le viole */
       if(alt.length && cbs.length){
         var gap=passoMin(alt[alt.length-1], cbs[0], R, offA+ta);
         if(offA+ta+gap>offC) offA=offC-gap-ta;   /* gli altri arretrano a sinistra per far posto ai bassi */
@@ -35067,7 +35067,7 @@ function layoutStringsKB(counts, out){
   rows.forEach(function(row,ri){
     var R=strKbRaggio(ri);
     posiziona(row,R).pos.forEach(function(p){
-      var e=elem(p.d,R,p.g), it={type:p.d.type, x:Math.round(e.x), y:Math.round(e.y), rot:Math.round(p.g), label:p.d.lbl, w:p.d.w, d:p.d.d, leggio:true, _R:R, _g:p.g, _r:ri};   /* leggio acceso: la sigla («Vln I 1-2») va SUL leggio, come negli stage plot di Simone */
+      var e=elem(p.d,R,p.g), it={type:p.d.type, x:Math.round(e.x), y:Math.round(e.y), rot:Math.round(p.g), label:p.d.lbl, w:p.d.w, d:p.d.d, leggio:true, _R:R, _g:p.g, _r:ri, _d:p.d};   /* leggio acceso: la sigla («Vln I 1-2») va SUL leggio, come negli stage plot di Simone */
       if(p.d.dbl){ it.doppia=true; it.sep=p.d.sep; }
       if(p.d.vsec) it.vsec=p.d.vsec;
       res.push(it);
@@ -35077,18 +35077,30 @@ function layoutStringsKB(counts, out){
      delle file DAVANTI, scivola in fuori lungo il suo raggio a scatti di 5 cm (al massimo spingiMax): l'import non deve creare sovrapposizioni */
   if(STR_KB.evitaUrti){
     res.sort(function(a,b){ return a._r-b._r; }).forEach(function(o,i){
+      if(o.type==="contrabbasso"||o.type==="cbx2") return;   /* i contrabbassi si posano dopo, tutti insieme */
       var k=0;
       function tocca(){ for(var j=0;j<i;j++){ if(res[j]._r<o._r && strContaClash([o,res[j]],STR_KB.margine,true)>0) return true; } return false; }
       while(tocca() && k<STR_KB.spingiMax){ k+=5; var ar=o._g*Math.PI/180; o._R+=5; o.x=Math.round(o._R*Math.sin(ar)); o.y=Math.round(-o._R*Math.cos(ar)); }
     });
   }
-  /* i contrabbassi sono UNA fila (a destra, nella più esterna): la spinta anti-urto li porta tutti allo stesso raggio, il più grande (25/12/2026: finivano
-     a raggi diversi, il primo paio tra i violini della fila davanti) */
-  var rCb={};
-  res.forEach(function(o){ if(o.type==="contrabbasso"||o.type==="cbx2") rCb[o._r]=Math.max(rCb[o._r]||0, o._R); });
-  res.forEach(function(o){ if(rCb[o._r] && (o.type==="contrabbasso"||o.type==="cbx2") && o._R<rCb[o._r]){ var ar=o._g*Math.PI/180; o._R=rCb[o._r]; o.x=Math.round(o._R*Math.sin(ar)); o.y=Math.round(-o._R*Math.cos(ar)); } });
+  /* i contrabbassi sono UNA fila (a destra, nella più esterna, dietro i violoncelli): si posano tutti insieme al raggio finale (partendo da quello della fila e
+     spingendo a scatti di 5 cm finché non toccano le file davanti), con il passo calcolato su QUEL raggio, l'ultimo a fine arco (con più di un paio: arcoMax).
+     25/12/2026: prima ogni paio veniva spinto per conto suo e il primo finiva in alto, dietro le viole */
+  if(STR_KB.evitaUrti){
+    var cbPerFila={};
+    res.forEach(function(o){ if(o.type==="contrabbasso"||o.type==="cbx2"){ (cbPerFila[o._r]=cbPerFila[o._r]||[]).push(o); } });
+    Object.keys(cbPerFila).forEach(function(ri){
+      var G=cbPerFila[ri].sort(function(a,b){ return a._g-b._g; }), base=strKbRaggio(+ri), fin=(G.length>1?STR_KB.arcoMax:STR_KB.cbUltimo);
+      for(var k=0; k<=STR_KB.spingiMax; k+=5){
+        var Rk=base+k, ang=angoli(G.map(function(o){ return o._d; }), Rk, 0), tot=ang[ang.length-1];
+        G.forEach(function(o,i){ o._R=Rk; o._g=fin-(tot-ang[i]); var ar=o._g*Math.PI/180; o.x=Math.round(Rk*Math.sin(ar)); o.y=Math.round(-Rk*Math.cos(ar)); o.rot=Math.round(o._g); });
+        var tocca=G.some(function(o){ return res.some(function(q){ return q._r<o._r && q!==o && strContaClash([o,q],STR_KB.margine,true)>0; }); });
+        if(!tocca) break;
+      }
+    });
+  }
   var esterno=0;
-  res.forEach(function(o){ esterno=Math.max(esterno,o._R); delete o._R; delete o._g; delete o._r; out.push(o); });
+  res.forEach(function(o){ esterno=Math.max(esterno,o._R); delete o._R; delete o._g; delete o._r; delete o._d; out.push(o); });
   return esterno+150;
 }
 /* le formazioni di modello (sinfonica, ridotta, orchband, orchcoro) si calcolano PRIMA di beginNewDocument, quando lo stato è ancora quello del progetto
@@ -35227,10 +35239,17 @@ function fiatiGradoni(counts, windBase, aTerra, out){
       hd=Math.max(hd,ey+FIATI_PAD); mn=Math.min(mn,x-ex-FIATI_PAD); mx=Math.max(mx,x+ex+FIATI_PAD); res.push({p:s.p,x:x,rot:rot,type:s.p.g.type}); });
     return {res:res,hd:hd,mn:mn,mx:mx};
   }
-  function disegna(sp){
+  function disegna(sp){   /* le file legate dai corni (davanti e dietro, allineate fra loro) si traslano INSIEME perché i loro centri stiano ai due lati dell'asse del direttore: i corni pesano a sinistra */
+    var D0=disegna0(sp,0), cs=[];
+    D0.ris.forEach(function(rr){ if(rr.res.some(function(s){ return s.p.g.id==="cor"; })) cs.push((rr.mn+rr.mx)/2); });
+    if(!cs.length) return D0;
+    var S=Math.round(-cs.reduce(function(a,b){ return a+b; },0)/cs.length);
+    return S?disegna0(sp,S):D0;
+  }
+  function disegna0(sp,S){
     var bordo=0, ris=[], urto=false;
     file.forEach(function(row,k){
-      var yy=(k===0)?-windBase:bordo-60, dx=0, rr=posRiga(row,yy,sp,0), f0=row.secs[0][0];
+      var yy=(k===0)?-windBase:bordo-60, f0=row.secs[0][0], dx=(f0 && f0.g.id==="cor" && f0.f)?S:0, rr=posRiga(row,yy,sp,dx);
       if(f0 && f0.g.id==="cor" && !f0.f){   /* corni dietro: il Corno h+1 sta dietro al Corno 1 (stessa x), come in macchina */
         var xF=null, xB=null; ris.forEach(function(q){ q.res.forEach(function(s){ if(s.p.g.id==="cor" && s.p.f && s.p.num===1) xF=s.x; }); });
         rr.res.forEach(function(s){ if(s.p.g.id==="cor" && !s.p.f && s.p.num===Math.ceil(s.p.n/2)+1) xB=s.x; });

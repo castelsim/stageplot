@@ -51262,7 +51262,7 @@ t("Archi KB: contrabbassi a DESTRA, fra +47° e +74°, nella fila più esterna (
   for (const f of ["8-6-4-4-2", "10-8-6-5-3", "12-12-6-6-4", "7-6-4-4-2"]) {
     const a = soloArchi(archiKb(f)), cb = a.filter((i) => i.type === "contrabbasso"), ultima = Math.max(...a.map(filaKb));
     ok(cb.length > 0, f + ": ci sono bassi");
-    ok(cb.every((i) => aa(i) >= 47 - 12 && aa(i) <= 74 + 1), f + ": bassi a destra, tra +35° e +75° (" + cb.map((i) => aa(i).toFixed(0)).join(",") + ")");
+    ok(cb.every((i) => aa(i) >= 47 - 12 && aa(i) <= (cb.length > 1 ? 85 : 74) + 1), f + ": bassi a destra, tra +35° e +75° (con più di un paio chiudono l'arco fino a +85°, 25/12/2026) (" + cb.map((i) => aa(i).toFixed(0)).join(",") + ")");
     ok(cb.every((i) => filaKb(i) === ultima), f + ": nella fila più esterna");
     ok(a.filter((i) => i.type !== "contrabbasso").every((i) => !(filaKb(i) === ultima && aa(i) > 0) || aa(i) < Math.min(...cb.map(aa)) - 1), f + ": nessun altro arco a destra dei bassi nella loro fila");
   }
@@ -54560,7 +54560,7 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
       ok(Math.abs(f("Clarinetto 1") - f("Fagotto 1")) < Math.abs(f("Clarinetto 1") - f("Fagotto 2")), k + ": Clarinetto 1 accanto a Fagotto 1");
       const yy = (l) => o.find((i) => i.label === l).y;
       if (yy("Tromba 1") === yy("Trombone 1")) ok(Math.abs(f("Tromba 1") - f("Trombone 1")) < Math.abs(f("Tromba 1") - f("Trombone 2")), k + ": Tromba 1 accanto a Trombone 1");
-      ok(f("Flauto 1") < 0 && f("Oboe 1") > 0, k + ": flauti a sinistra, oboi a destra"); if (yy("Tromba 1") === yy("Trombone 1")) ok(f("Tromba 1") < f("Trombone 1") && f("Trombone 1") < f("Tuba"), k + ": trombe, tromboni, tuba verso destra");
+      ok(f("Flauto 1") < 0 && f("Oboe 1") > 0, k + ": flauti a sinistra, oboi a destra"); if (yy("Tromba 1") === yy("Trombone 1")) ok(f("Tromba 1") < f("Trombone 1") && (yy("Tuba") !== yy("Trombone 1") || f("Trombone 1") < f("Tuba")), k + ": trombe, tromboni, tuba verso destra");
     }
   });
   t("Fiati a gradoni: CORNI come da KB (schema-con-pedane): 1-2 davanti con i legni, 3-4 dietro con gli ottoni, Corno 1 davanti al 3 e 2 davanti al 4 (con 8: 1-4 davanti, 5-8 dietro)", () => {
@@ -54598,6 +54598,27 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
       const cb = archi.filter((x) => x.type === "contrabbasso" || x.type === "cbx2"), r = cb.map((x) => Math.hypot(x.x, x.y));
       ok(cb.length === 0 || Math.max(...r) - Math.min(...r) <= 3, k + ": contrabbassi allo stesso raggio " + r.map(Math.round));
       if (cb.length) ok(cb.every((x) => x.x > 0), k + ": contrabbassi a destra");
+    }
+  });
+  t("Archi: TUTTI i contrabbassi in un gruppo contiguo a destra, dietro i violoncelli, a chiudere l'arco (nessuno sale dietro le viole)", () => {
+    for (const k of ["media", "grande"]) {
+      const B = loadApp(), o = B.nuovoDoc(() => B.buildOrchestraOut(conti(k))), cb = o.filter((x) => x.type === "contrabbasso" || x.type === "cbx2"), vc = o.filter((x) => x.type === "violoncello");
+      const g = (x) => Math.atan2(x.x, -x.y) * 180 / Math.PI, R = (x) => Math.hypot(x.x, x.y);
+      ok(cb.length >= 1 && vc.length >= 1, k + ": ci sono contrabbassi e violoncelli");
+      const gs = cb.map(g).sort((a, b) => a - b);
+      for (let i = 1; i < gs.length; i++) ok(gs[i] - gs[i - 1] <= 30, k + ": contrabbassi contigui (≤30° fra un paio e l'altro) " + gs.map(Math.round));
+      ok(gs[0] >= (cb.length > 1 ? 55 : 60), k + ": tutti sul lato destro, a chiudere l'arco " + gs.map(Math.round));
+      ok(Math.min(...cb.map(R)) >= Math.max(...vc.map(R)), k + ": dietro i violoncelli (raggio maggiore)");
+      ok(Math.min(...cb.map((x) => x.y)) >= -430, k + ": nessuno più in alto di " + Math.min(...cb.map((x) => x.y)));
+    }
+  });
+  t("Fiati a gradoni: il blocco dei fiati è centrato sull'asse del direttore (pedane e timpani), anche con i corni a sinistra", () => {
+    for (const k of ["media", "grande"]) {
+      const o = A.buildOrchestraOut({ ...conti(k), tim: 1 }), ped = P(o).filter((p) => p.h >= 40 && p.d < 400 && p.w < 2500 && !(p.h === 20)), tim = o.find((i) => i.type === "timpani"), dir = o.find((i) => i.type === "podio");
+      ok(Math.abs(tim.x - dir.x) <= 5, k + ": timpani sull'asse del direttore " + tim.x);
+      ped.forEach((p) => ok(Math.abs(p.x - dir.x) <= 120, k + ": centro pedana h" + p.h + " a " + p.x + " cm dall'asse (≤120)"));
+      const xs = o.filter((i) => WIND.has(i.type)).map((i) => i.x), ctr = (Math.min(...xs) + Math.max(...xs)) / 2;
+      ok(Math.abs(ctr - dir.x) <= 120, k + ": centro dei fiati " + Math.round(ctr));
     }
   });
   t("Fiati a gradoni: ogni fiato ha il suo nome, uguale al numero di sezione, senza etichette doppie né musicisti sovrapposti", () => {

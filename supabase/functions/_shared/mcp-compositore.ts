@@ -121,7 +121,7 @@ export function layoutStringsKB(counts: Record<string, number>, out: Out[]): num
       const ta = aa.length ? aa[aa.length - 1] : 0, tc = ac.length ? ac[ac.length - 1] : 0;
       offA = -ta / 2;
       if (coda && ta / 2 < STR_KB.codaSx) offA = -STR_KB.codaSx; // coda dei violini: a sinistra
-      offC = STR_KB.cbUltimo - tc;
+      offC = (cbs.length > 1 ? STR_KB.arcoMax : STR_KB.cbUltimo) - tc; // più di un paio: chiudono l'arco fino al limite (25/12/2026)
       if (alt.length && cbs.length) {
         const gap = passoMin(alt[alt.length - 1], cbs[0], R, offA + ta);
         if (offA + ta + gap > offC) offA = offC - gap - ta; // gli altri arretrano a sinistra per far posto ai bassi
@@ -144,13 +144,13 @@ export function layoutStringsKB(counts: Record<string, number>, out: Out[]): num
     }
     rows.push(row); q = resto; r++;
   }
-  type Res = Out & { _R: number; _g: number; _r: number };
+  type Res = Out & { _R: number; _g: number; _r: number; _d?: Desk };
   const res: Res[] = [];
   rows.forEach((row, ri) => {
     const R = strKbRaggio(ri);
     posiziona(row, R).pos.forEach((p) => {
       const e = elem(p.d, R, p.g);
-      const it: Res = { type: p.d.type, x: Math.round(e.x), y: Math.round(e.y), rot: Math.round(p.g), label: p.d.lbl, w: p.d.w, d: p.d.d, leggio: true, _R: R, _g: p.g, _r: ri };
+      const it: Res = { type: p.d.type, x: Math.round(e.x), y: Math.round(e.y), rot: Math.round(p.g), label: p.d.lbl, w: p.d.w, d: p.d.d, leggio: true, _R: R, _g: p.g, _r: ri, _d: p.d };
       if (p.d.dbl) { it.doppia = true; it.sep = p.d.sep; }
       if (p.d.vsec) it.vsec = p.d.vsec;
       res.push(it);
@@ -159,20 +159,31 @@ export function layoutStringsKB(counts: Record<string, number>, out: Out[]): num
   // file vicine: violoncelli e bassi sono più profondi dei 140-160 cm fra due file: se toccano una delle file DAVANTI scivolano in fuori a scatti di 5 cm
   if (STR_KB.evitaUrti) {
     res.sort((a, b) => a._r - b._r).forEach((o, i) => {
+      if (o.type === "contrabbasso" || o.type === "cbx2") return; // i contrabbassi si posano dopo, tutti insieme
       let k = 0;
       const tocca = () => { for (let j = 0; j < i; j++) { if (res[j]._r < o._r && strContaClash([o, res[j]], STR_KB.margine, true) > 0) return true; } return false; };
       while (tocca() && k < STR_KB.spingiMax) { k += 5; const ar = o._g * Math.PI / 180; o._R += 5; o.x = Math.round(o._R * Math.sin(ar)); o.y = Math.round(-o._R * Math.cos(ar)); }
     });
   }
-  // i contrabbassi sono UNA fila: la spinta anti-urto li porta tutti allo stesso raggio, il più grande (come l'app, 25/12/2026)
-  const rCb: Record<number, number> = {};
-  const eCb = (o: Res) => o.type === "contrabbasso" || o.type === "cbx2";
-  for (const o of res) if (eCb(o)) rCb[o._r] = Math.max(rCb[o._r] || 0, o._R);
-  for (const o of res) if (eCb(o) && rCb[o._r] && o._R < rCb[o._r]) { const ar = o._g * Math.PI / 180; o._R = rCb[o._r]; o.x = Math.round(o._R * Math.sin(ar)); o.y = Math.round(-o._R * Math.cos(ar)); }
+  // i contrabbassi sono UNA fila (a destra, la più esterna, dietro i violoncelli): si posano tutti insieme al raggio finale (da quello della fila, spingendo a scatti di 5 cm finché
+  // non toccano le file davanti), con il passo calcolato su QUEL raggio, l'ultimo a fine arco (come l'app, 25/12/2026)
+  if (STR_KB.evitaUrti) {
+    const cbPerFila: Record<number, Res[]> = {};
+    for (const o of res) if (o.type === "contrabbasso" || o.type === "cbx2") (cbPerFila[o._r] ??= []).push(o);
+    for (const ri of Object.keys(cbPerFila)) {
+      const G = cbPerFila[+ri].sort((a, b) => a._g - b._g), base = strKbRaggio(+ri), fin = G.length > 1 ? STR_KB.arcoMax : STR_KB.cbUltimo;
+      for (let k = 0; k <= STR_KB.spingiMax; k += 5) {
+        const Rk = base + k, ang = angoli(G.map((o) => o._d!), Rk, 0), tot = ang[ang.length - 1];
+        G.forEach((o, i) => { o._R = Rk; o._g = fin - (tot - ang[i]); const ar = o._g * Math.PI / 180; o.x = Math.round(Rk * Math.sin(ar)); o.y = Math.round(-Rk * Math.cos(ar)); o.rot = Math.round(o._g); });
+        const tocca = G.some((o) => res.some((q) => q._r < o._r && q !== o && strContaClash([o, q], STR_KB.margine, true) > 0));
+        if (!tocca) break;
+      }
+    }
+  }
   let esterno = 0;
   for (const o of res) {
     esterno = Math.max(esterno, o._R);
-    const { _R: _a, _g: _b, _r: _c, ...pulito } = o;
+    const { _R: _a, _g: _b, _r: _c, _d: _e, ...pulito } = o;
     out.push(pulito);
   }
   return esterno + 150;
@@ -230,11 +241,11 @@ function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: 
     }
     return { res, hd, mn, mx };
   };
-  const disegna = (sp: number) => {
+  const disegna0 = (sp: number, S: number) => {
     let bordo = 0, urto = false; const ris: Pos[] = [];
     file.forEach((row, k) => {
-      let yy = k === 0 ? -windBase : bordo - 60, dx = 0, rr = posRiga(row, yy, sp, 0);
       const f0 = row.secs[0][0];
+      let yy = k === 0 ? -windBase : bordo - 60, dx = f0 && f0.g.id === "cor" && f0.f ? S : 0, rr = posRiga(row, yy, sp, dx);
       if (f0 && f0.g.id === "cor" && !f0.f) { // corni dietro: il Corno h+1 sta dietro al Corno 1 (stessa x), come in macchina
         let xF: number | null = null, xB: number | null = null;
         for (const q of ris) for (const s of q.res) if (s.p.g.id === "cor" && s.p.f && s.p.num === 1) xF = s.x;
@@ -249,6 +260,14 @@ function fiatiGradoni(counts: Record<string, number>, windBase: number, aTerra: 
       ris.push(rr);
     });
     return { ris, bordo, urto };
+  };
+  // le file legate dai corni (davanti e dietro, allineate fra loro) si traslano INSIEME perché i loro centri stiano ai due lati dell'asse del direttore: i corni pesano a sinistra
+  const disegna = (sp: number) => {
+    const D0 = disegna0(sp, 0), cs: number[] = [];
+    for (const rr of D0.ris) if (rr.res.some((x) => x.p.g.id === "cor")) cs.push((rr.mn + rr.mx) / 2);
+    if (!cs.length) return D0;
+    const S = Math.round(-cs.reduce((a, b) => a + b, 0) / cs.length);
+    return S ? disegna0(sp, S) : D0;
   };
   let D = disegna(FIATI_SP_MIN);
   const provaPassi = () => { for (let sp = FIATI_SP_MIN; sp <= FIATI_SP_MAX; sp += 5) { D = disegna(sp); if (!D.urto) break; } };
