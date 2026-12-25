@@ -36,6 +36,8 @@ export type TipoCatalogo = {
   /** base del nome progressivo («Violino» → «Violino 1», «Violino 2»…), come fa l'app quando si trascina lo strumento sul palco */
   numerato?: string;
   opzioni?: string[];
+  /** (MCP P3) figura in piedi: misure per combinazione delle opzioni che le cambiano; `gira` = l'editor ruota l'elemento di 180° */
+  piedi?: { chiavi: string[]; tab: Record<string, [number, number]>; gira?: 1 };
   /** ciò che l'app mette sull'elemento appena creato: misure, sedia, leggio, altezza… */
   serie: { w: number; d: number; [k: string]: unknown };
   alias?: string;
@@ -73,6 +75,8 @@ export type ElementoIn = {
   pedaliera?: unknown; panca?: unknown; doppia?: unknown; sep?: unknown; forma?: unknown; di?: unknown; parti?: unknown; punti?: unknown; intorno?: unknown;
   /** L4d2: microfono proprio (true) o assorbito da una zona panoramica (false); sezione dei violini (1 = I, 2 = II); altezza di una pedana */
   ownMic?: unknown; vsec?: unknown; h?: unknown;
+  /** MCP P3: la persona in piedi (posa: "piedi" dell'app); di serie si è seduti */
+  in_piedi?: unknown;
 };
 export type ProgettoIn = { titolo?: unknown; palco?: { w?: unknown; d?: unknown } | null; elementi?: unknown };
 
@@ -146,7 +150,7 @@ export function postazioneDoppiabile(tipo: string): boolean {
 }
 const voce = (k: string, t: TipoCatalogo): VoceTipo => {
   const o: VoceTipo = { tipo: k, nome: t.nome, ...(t.nome_en ? { nome_en: t.nome_en } : {}), categoria: t.cat, w: t.serie.w, d: t.serie.d, a_rot_0: versoARot0(k) };
-  const op = [...(t.opzioni ?? []), ...(postazioneDoppiabile(k) ? ["doppia"] : [])];
+  const op = [...(t.opzioni ?? []), ...(postazioneDoppiabile(k) ? ["doppia"] : []), ...(t.piedi ? ["in_piedi"] : [])];
   if (op.length) o.opzioni = op;
   if (t.ridimensionabile) o.ridimensionabile = true;
   if (t.avvertenza) o.avvertenza = t.avvertenza;
@@ -400,6 +404,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
         const v = e[o];
         if (v == null) continue;
         if (typeof v !== "boolean") { dettagli.push(`${dove}: ${o} must be true or false`); return; }
+        if (o === "sedia" && v === false && t.piedi && e.in_piedi !== false && !t.opzioni?.includes(o)) continue;   // P3: vale «in piedi», più sotto
         if (!t.opzioni?.includes(o)) avvisi.push(`${dove}: "${tipo}" has no option ${o}, ignored`);
         else opz[o] = v;
       }
@@ -462,6 +467,19 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
         if (!m) { dettagli.push(`${dove}: combination of options with no known size (${chiave})`); return; }
         [w, d] = m;
       }
+      /* MCP P3: in piedi = `in_piedi: true`, oppure `sedia: false` chiesto a chi ha la figura in piedi (la sola `sedia: false` lasciava disegnata la figura seduta) */
+      if (e.in_piedi != null && typeof e.in_piedi !== "boolean") { dettagli.push(`${dove}: in_piedi must be true or false`); return; }
+      const inPiedi = !!t.piedi && (e.in_piedi === true || (e.in_piedi == null && e.sedia === false));
+      if (inPiedi) {
+        if (e.sedia === true) avvisi.push(`${dove}: a standing player has no chair: in_piedi wins over sedia`);
+        const chiave = t.piedi!.chiavi.map((k) => ((k in opz ? opz[k] : t.serie[k] === true) ? "1" : "0")).join("");
+        const m = t.piedi!.tab[chiave];
+        if (!m) { dettagli.push(`${dove}: combination of options with no known size (${chiave})`); return; }
+        [w, d] = m;
+        if (t.piedi!.gira) { rot = (rot + 180) % 360; avvisi.push(`${dove}: standing adds the player behind the "${tipo}": the element is turned by 180° as the editor does (saved rot ${rot}), so the player stays on the same side`); }
+      } else if (e.in_piedi === true && (t.opzioni?.includes("sedia") || t.serie.sedia === true)) {
+        avvisi.push(`${dove}: "${tipo}" has no standing figure: drawn seated, as usual`);
+      }
       if (shape && t.forme?.[shape]) [w, d] = t.forme[shape]!;   // il testo libero nasce 200×70, come nell'app
       if (e.w != null || e.d != null) {
         const ew = e.w == null ? w : num(e.w), ed = e.d == null ? d : num(e.d);
@@ -479,6 +497,7 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       else it.label = t.etichetta ?? "";
       if (e.etichetta != null && t.numerato) numeri.set(t.numerato, (numeri.get(t.numerato) ?? 0) + 1);
       Object.assign(it, opz);
+      if (inPiedi) { it.posa = "piedi"; if ("sedia" in it) it.sedia = false; }
       if (ownMic !== null) it.ownMic = ownMic;
       if (vsec !== null) it.vsec = vsec;
       if (altezza !== null) it.h = altezza;
@@ -488,7 +507,9 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
       perId.set(it.id as string, { x: it.x as number, y: it.y as number, w, d, rot });
       /* la DI box dello strumento: un elemento a parte, legato allo strumento (come fa l'app) */
       if (conDi && t.di) {
-        const a = rot * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a), [ox, oy] = t.di.off;
+        const a = rot * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a);
+        // P3: la tastiera girata di 180° per la posa in piedi tiene la DI dove stava (diOff è nel sistema dell'elemento)
+        const [ox, oy]: [number, number] = inPiedi && t.piedi!.gira ? [-t.di.off[0], -t.di.off[1]] : t.di.off;
         const n = (numeri.get("DI") ?? 0) + 1; numeri.set("DI", n);
         const idDi = "i" + (items.length + 1);
         items.push({

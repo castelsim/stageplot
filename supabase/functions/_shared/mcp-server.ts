@@ -329,6 +329,7 @@ const elemento = z.object({
   w: z.number().optional().describe("width in cm (resizable types only)"),
   d: z.number().optional().describe("depth in cm (resizable types only)"),
   sedia: z.boolean().optional().describe("chair (only where tipi_elemento lists it)"),
+  in_piedi: z.boolean().optional().describe("standing player, drawn standing and without chair (only where `in_piedi` is in opzioni); default: seated"),
   leggio: z.boolean().optional().describe("music stand (only where listed)"),
   // L4d1: opzioni e parti dei tipi composti (vedi `avvertenza` di tipi_elemento)
   ampli: z.boolean().optional().describe("amp behind the guitarist (only where listed)"),
@@ -776,7 +777,7 @@ function costruisciServer(deps: Deps, accesso: Accesso, segnali: Segnali, spazi 
           tipo: tipoNoto ? tipo : (tipo ? "altro" : undefined),
           x: cm(e?.x), y: cm(e?.y), rot: grado(e?.rot), w: cm(e?.w), d: cm(e?.d),
           sedia: booleano(e?.sedia), leggio: booleano(e?.leggio), ampli: booleano(e?.ampli),
-          doppia: e?.doppia === true ? true : undefined, persone: personeDi(tipoNoto ? tipo : "", e?.doppia) > 1 ? 2 : undefined,
+          doppia: e?.doppia === true ? true : undefined, in_piedi: e?.posa === "piedi" ? true : undefined, persone: personeDi(tipoNoto ? tipo : "", e?.doppia) > 1 ? 2 : undefined,
           dati_utente: nonVuoto(compatta({ etichetta: pulito(e?.etichetta, LIMITI.etichetta) || undefined, id_originale: idAltro || undefined, tipo_originale: tipo && !tipoNoto ? pulito(tipo, 60) : undefined })),
         });
       });

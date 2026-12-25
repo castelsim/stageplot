@@ -176,6 +176,10 @@
          "description": "chair (only where tipi_elemento lists it)",
          "type": "boolean"
         },
+        "in_piedi": {
+         "description": "standing player, drawn standing and without chair (only where `in_piedi` is in opzioni); default: seated",
+         "type": "boolean"
+        },
         "leggio": {
          "description": "music stand (only where listed)",
          "type": "boolean"
@@ -443,6 +447,10 @@
         },
         "sedia": {
          "description": "chair (only where tipi_elemento lists it)",
+         "type": "boolean"
+        },
+        "in_piedi": {
+         "description": "standing player, drawn standing and without chair (only where `in_piedi` is in opzioni); default: seated",
          "type": "boolean"
         },
         "leggio": {
