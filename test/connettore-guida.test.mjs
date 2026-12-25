@@ -140,7 +140,14 @@ test("dati strutturati (25/12/2026): Article + BreadcrumbList + FAQPage validi, 
     const faq = tipo("FAQPage").mainEntity;
     assert.equal(faq.length, 6, p + ": 6 problemi comuni");
     const visibile = testoVisibile(h).replace(/\s+/g, " ");
-    for (const q of faq) assert.ok(visibile.includes(q.acceptedAnswer.text.slice(0, 40)), p + ": risposta non visibile in pagina: " + q.name);
+    for (const q of faq) {
+      assert.ok(visibile.toLowerCase().includes(q.acceptedAnswer.text.slice(0, 40).toLowerCase()), p + ": risposta non visibile in pagina: " + q.name);
+      assert.match(q.acceptedAnswer.text, /^\p{Lu}/u, p + ": «text» deve iniziare con la maiuscola: " + q.acceptedAnswer.text.slice(0, 30));
+      for (const s of [q.name, q.acceptedAnswer.text]) {
+        assert.equal((s.match(/«/g) || []).length, (s.match(/»/g) || []).length, p + ": caporali spaiate: " + s.slice(0, 40));
+        assert.equal((s.match(/"/g) || []).length % 2, 0, p + ": virgolette spaiate: " + s.slice(0, 40));
+      }
+    }
     assert.match(h, /hreflang="x-default" href="https:\/\/stageplot\.it\/guida\/connettore\/"/);
     const blocco = sm.slice(sm.indexOf("<loc>https://stageplot.it/" + rel + "</loc>"));
     assert.match(blocco.slice(0, blocco.indexOf("</url>")), /hreflang="it"[\s\S]*hreflang="en"[\s\S]*hreflang="x-default"/);
