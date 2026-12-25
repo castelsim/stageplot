@@ -105,8 +105,10 @@ export function senzaInvisibili(s: string): string {
   });
 }
 /** C6 (22): le lunghezze si contano in CARATTERI (punti di codice), non in unità UTF-16: un'emoji vale 1 e non resta mai a metà al taglio */
-export const lunghezzaTesto = (s: string): number => { let n = 0; for (const _ of s) n++; return n; };
-export const tagliaTesto = (s: string, max: number): string => (s.length <= max ? s : Array.from(s).slice(0, Math.max(0, max)).join(""));
+const SEGMENTI = new Intl.Segmenter(undefined, { granularity: "grapheme" });   // bandiere, emoji composte (ZWJ), lettere con accento combinato: un carattere visibile = un segmento
+const grafemi = (s: string): string[] => Array.from(SEGMENTI.segment(s), (x) => x.segment);
+export const lunghezzaTesto = (s: string): number => grafemi(s).length;
+export const tagliaTesto = (s: string, max: number): string => (s.length <= max ? s : grafemi(s).slice(0, Math.max(0, max)).join(""));
 /** il testo pulito intero, senza taglio: serve a sapere se un taglio c'è stato */
 const pulitoIntero = (v: unknown): string => senzaInvisibili(String(v ?? "")).replace(CONTROLLO, " ").replace(/\s+/g, " ").trim();
 export function pulisciTesto(v: unknown, max: number): string {
@@ -352,8 +354,10 @@ export function costruisciDocumento(input: ProgettoIn, catalogo: Catalogo = CATA
           const hull = involucro(ass);
           if (hull.length < 3) { dettagli.push(`${dove}: the points are collinear: they do not form an area`); return; }
           // C6 (23): la zona è sempre il contorno CONVESSO dei punti (come nell'app): i punti rientranti non fanno una forma concava, e lo si dice
-          const negliAngoli = new Set(hull.map((p) => p[0] + "," + p[1]));
-          const assorbiti = new Set(ass.map((p) => p[0] + "," + p[1]).filter((k) => !negliAngoli.has(k))).size;
+          // solo i punti STRETTAMENTE dentro il contorno (un punto sul lato non cambia la forma e non si segnala)
+          const crossP = (o: Pt, a: Pt, b: Pt) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+          const dentroStretto = (p: Pt) => hull.every((a, k) => crossP(a, hull[(k + 1) % hull.length], p) > 0);
+          const assorbiti = new Set(ass.filter(dentroStretto).map((p) => p[0] + "," + p[1])).size;
           if (assorbiti > 0) avvisi.push(`${dove}: a zone is always the convex outline of its points: ${assorbiti} point(s) inside that outline do not change the shape`);
           x = Math.round(hull.reduce((a, p) => a + p[0], 0) / hull.length); y = Math.round(hull.reduce((a, p) => a + p[1], 0) / hull.length);
           pts = hull.map((p): Pt => [Math.round(p[0] - x), Math.round(p[1] - y)]);

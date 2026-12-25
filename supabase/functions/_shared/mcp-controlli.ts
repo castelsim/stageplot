@@ -371,6 +371,11 @@ function distanzaSorgente(m: { x: number; y: number }, s: E): number {
   return Math.max(0, dist(m, s) - grande);
 }
 const sum = (L: E[], f: (e: E) => number) => L.reduce((a, e) => a + f(e), 0);
+/** C6: i canali microfonici di un elemento, come li conta l'app: un microfono vero (asta, giraffa, radio…) 1, una zona panoramica 1, la coppia stereo 2 (L e R),
+ *  il microfono PROPRIO (`ownMic: true`) di una postazione d'archi 1, o 2 se la postazione è doppia o una «×2» dedicata (IN_MULTI). `ownMic` su altro (voce, batteria…) non conta:
+ *  vale solo per gli archi, come dice la descrizione dello strumento. */
+const canaliMicrofono = (e: E): number =>
+  G.mic.has(e.tipo) || e.tipo === "miczone" ? 1 : e.tipo === "coppiast" ? 2 : e.micProprio && G.archi.has(e.tipo) ? (e.doppia || e.t.dt ? 2 : 1) : 0;
 const piuVicino = (da: { x: number; y: number }, L: E[]): E | null => L.reduce<E | null>((b, s) => (!b || dist(da, s) < dist(da, b) ? s : b), null);
 const cm = (v: number) => `${r1(v)} cm`;
 
@@ -435,7 +440,9 @@ const postArte = (e: E) => e.look === "schematico" ? false : e.piedi ? true : !!
 export function controlla(ing: InputControllo): Controllo {
   const out = vuoto();
   // C6 (27): tetto proprio del controllo (prima lo davano solo i chiamanti): oltre `elementi_max` si leggono i primi e si dice quanti non sono stati letti
-  const tuttiGliItems = Array.isArray(ing.items) ? ing.items : [];
+  const grezziItems = Array.isArray(ing.items) ? ing.items : [];
+  const tuttiGliItems = grezziItems.filter((x) => x !== null && typeof x === "object" && !Array.isArray(x));   // C6: un `null` o un numero non è un elemento: si scarta e si dice, non entra nei conti
+  const scartati = grezziItems.length - tuttiGliItems.length;
   const elementiLetti = tuttiGliItems.length > S("elementi_max") ? tuttiGliItems.slice(0, S("elementi_max")) : tuttiGliItems;
   const nonLetti = (ing.omessi && ing.omessi > 0 ? ing.omessi : 0) + (tuttiGliItems.length - elementiLetti.length);
   const { els, sconosciuti, formato } = normalizza(elementiLetti);
@@ -446,6 +453,7 @@ export function controlla(ing: InputControllo): Controllo {
   if (!(W > 0) || !(D > 0)) out.errori.push({ id: "C01", elementi: [], cosa: "the stage has no valid dimensions", atteso: "w and d in centimetres, greater than zero" });
   if (tuttiGliItems.length > S("elementi_max")) out.errori.push({ id: "C01", elementi: [], cosa: `there are more than ${S("elementi_max")} elements`, atteso: `at most ${S("elementi_max")}` });
   if (sconosciuti) out.note.push({ id: "C01", elementi: [], cosa: `${sconosciuti} elements of a type the check does not know were skipped` });
+  if (scartati > 0) out.note.push({ id: "C01", elementi: [], cosa: `${scartati} entries that are not elements (null or not an object) were discarded` });
   if (nonLetti > 0) out.note.push({ id: "C01", elementi: [], cosa: `checked the first ${elementiLetti.length} elements: another ${nonLetti} were not read` });
 
   const palcoDefinito = W >= S("palco_min_cm") && D >= S("palco_min_cm");
@@ -464,9 +472,8 @@ export function controlla(ing: InputControllo): Controllo {
     sedie: sum(els, sedieDi),
     sgabelli: sum(els, sgabelliDi),
     leggii: sum(els, leggiiDiItem), leggio_direttore: els.filter((e) => e.tipo === "direttore" && e.leggio).length,
-    // C6: UNA definizione di «microfoni» per controllo e compositore: i microfoni veri (aste, giraffe, radio…), le zone panoramiche (1 canale ciascuna) e i microfoni propri
-    // dichiarati (`ownMic`: 1 per postazione, 2 se doppia). Prima il controllo contava solo i primi e il compositore (che dichiara i DPA e le zone) non tornava mai col controllo.
-    microfoni: els.filter((e) => G.mic.has(e.tipo) || e.tipo === "miczone").length + sum(els.filter((e) => e.micProprio && !G.mic.has(e.tipo) && e.tipo !== "miczone"), (e) => (e.doppia ? 2 : 1)),
+    // C6: UNA definizione di «microfoni» (`canaliMicrofono`) per controllo e compositore, uguale alla creazione e alla rilettura del progetto
+    microfoni: sum(els, canaliMicrofono),
     ascolti: els.filter((e) => G.spie.has(e.tipo) || G.inEar.has(e.tipo)).length,
     pedane: pedane.filter((p) => !(Math.max(p.w, p.d) <= S("c17_gradino_cm")[0] && Math.min(p.w, p.d) <= S("c17_gradino_cm")[1])).length,
     // C6 (27): anche gli elementi di un tipo che il controllo non conosce (saltati, già detti in una nota) sono elementi del progetto
