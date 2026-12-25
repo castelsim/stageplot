@@ -53,6 +53,8 @@ const INJECTIONS = [
   /* le sezioni della scheda (elenco, nomi, colonne, maschera dei telefoni): UNA fonte, anche per il server MCP (scheda-sezioni.json) e i test SQL (25/12/2026, N12_sem_5) */
   { marker: "/*__SCHEDA_SEZIONI__*/", file: "src/scheda-sezioni.js" },
   { marker: "/*__SCHEDA_PDF__*/", file: "src/scheda-pdf.js" },
+  /* scaletta V2 (25/12/2026, N8-3): lo spazio dedicato «scaletta» — funzioni pure e pannello sui momenti del server */
+  { marker: "/*__SCALETTA_SPAZIO__*/", file: "src/scaletta-spazio.js" },
   /* icone «in piedi» (19/11/2026): secondo file pigro icons-piedi.js, attesa e stop dell'export (lotto L1 dello split di icons.js) */
   { marker: "/*__ICONE_PIEDI__*/", file: "src/icone-piedi.js" },
   /* testi dell'interfaccia in più lingue (30/11/2026, lotto I18N L2): uiT(), docT(), applicazione ai testi dell'HTML, pseudo-lingua */
