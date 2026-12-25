@@ -30651,7 +30651,7 @@ t("primo elemento in un tocco: sorgenti (5 tipi veri del catalogo, stesso gesto 
   const tipi = JSON.parse(blocco.match(/var PRIMOPASSO_TIPI=(\[[^\]]*\])/)[1]);
   ok(tipi.length === 5 && tipi.every((k) => A.TYPES[k]), "cinque tipi che esistono nel catalogo: " + tipi.join(","));
   ok(["Cantante", "Batteria", "Chitarra elettrica", "Basso elettrico", "Tastiera"].every((n, i) => A.TYPES[tipi[i]].nome === n), "voce, batteria, chitarra elettrica, basso elettrico, tastiera");
-  ok(/addItem\(tipo, rotPosaCatalogo\(tipo\)\)/.test(blocco), "stesso gesto del clic sul catalogo");
+  ok(/addItemGesto\(tipo, rotPosaCatalogo\(tipo, povPostazione\(tipo\)\)\)/.test(blocco), "stesso gesto e stessa voce del clic sul catalogo");
   ok(/localStorage\.getItem\("sp_onboarded"\)/.test(blocco) && !/localStorage\.setItem/.test(blocco), "legge sp_onboarded, non scrive niente");
   ok(!/\.focus\(\)/.test(blocco.replace(/var q=document\.getElementById\("catSearch"\); if\(q\) try\{ q\.focus\(\); \}catch\(_e\)\{\}/, "")), "non prende mai il fuoco da sola (solo «Cerca altro» lo porta sulla ricerca)");
   ok(/\.modal:not\(\[hidden\]\)/.test(blocco) && /#catalog\.open, #mList\.open, #mSheet\.open/.test(blocco), "finestre e cassetti del telefono la nascondono");
@@ -30819,7 +30819,7 @@ t("«E poi?»: sorgenti (stessi tasti e stesso gesto, una chiave di interfaccia,
   const it = JSON.parse(readFileSync(join(root, "i18n/it.json"), "utf8")), en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"));
   for (const k of ["gruppo", "titolo", "altro", "chiudi"]) ok(it["primoPasso2." + k] && en["primoPasso2." + k], "testo " + k + " in italiano e inglese");
   const fn = appjs.slice(appjs.indexOf("var PRIMOPASSO_TIPI"), appjs.indexOf("window.primoPassoAggiorna=primoPassoAggiorna"));
-  ok(/function primoPassoPosa\(tipo\)\{ if\(TYPES\[tipo\]\) addItem\(tipo, rotPosaCatalogo\(tipo\)\); \}/.test(fn) && !/localStorage\.setItem/.test(fn), "la scheda del primo elemento resta com'era: legge, non scrive; posa col helper condiviso");
+  ok(/function primoPassoPosa\(tipo\)\{ if\(TYPES\[tipo\]\) addItemGesto\(tipo, rotPosaCatalogo\(tipo, povPostazione\(tipo\)\)\); \}/.test(fn) && !/localStorage\.setItem/.test(fn), "la scheda del primo elemento resta com'era: legge, non scrive; posa col helper condiviso");
 });
 t("pdfProntoTesto: senza nome lo dice, con nome tace", () => {
   ok(A.pdfProntoTesto({ titolo: "" }).daNome && /manca il nome/.test(A.pdfProntoTesto({ titolo: "  " }).nota), "titolo vuoto: nota sul nome");
@@ -35355,7 +35355,9 @@ taPdf("Estero: PDF di serie identico a prima (il traduttore non tocca niente in 
   const con = await pdfEstero(null, null);
   const L0 = A.pdfLinguaDoc; A.pdfLinguaDoc = (d) => d;
   let senza; try { senza = await pdfEstero(null, null); } finally { A.pdfLinguaDoc = L0; }
-  eq(con, senza, "stesse scritte con e senza il traduttore");
+  /* il piè porta giorno e ora: fra i due giri può scattare il minuto (CI del 25/12/2026, 16:45). Si confronta il formato, non le cifre. */
+  const fermo = (testi) => testi.map((t) => t.replace(/\d\d\/\d\d\/\d{4} \d\d:\d\d/g, (m) => m.replace(/\d/g, "0")));
+  eq(fermo(con), fermo(senza), "stesse scritte con e senza il traduttore");
   ok(con.some((t) => /\d+ di \d+/.test(t)), "c'è «1 di N»");
   reset();
 });
@@ -37337,6 +37339,20 @@ t("orientamento: il pannello Audit e la pillola «cose da guardare» lo mostrano
   ok(/x\.rule==="orientamento"; \}\)\.length;/.test(js.slice(js.indexOf("function cosaMancaFrase"), js.indexOf("function cosaMancaBreve"))), "la pillola conta la domanda");
 });
 
+/* ---- SR-07 (25/12/2026): la colonna `title` entra nel documento solo se il progetto è stato rinominato dalla lista ---- */
+t("SR-07: il ripiego scritto dal salvataggio non diventa il titolo del progetto", () => {
+  eq(A.titoloDiRipiego({ titolo: "", luogo: "" }), "Senza titolo", "senza niente");
+  eq(A.titoloDiRipiego({ titolo: "", luogo: " Teatro Prova " }), "Teatro Prova", "col luogo");
+  eq(A.titoloDiRipiego({ titolo: "Concerto", luogo: "Teatro Prova" }), "Concerto", "il titolo vince sul luogo");
+  eq(A.titoloDaColonna("Senza titolo", { titolo: "", luogo: "" }), null, "ripiego: il titolo resta vuoto");
+  eq(A.titoloDaColonna("Teatro Prova", { titolo: "", luogo: "Teatro Prova" }), null, "ripiego col luogo");
+  eq(A.titoloDaColonna("Concerto", { titolo: "Concerto" }), null, "titolo normale: niente da cambiare");
+  eq(A.titoloDaColonna("Nome scelto", { titolo: "", luogo: "" }), "Nome scelto", "rinominato dalla lista");
+  eq(A.titoloDaColonna("Nome nuovo", { titolo: "Vecchio" }), "Nome nuovo", "rinominato con un titolo già scritto");
+  eq(A.titoloDaColonna("Senza titolo", { titolo: "Vecchio" }), "Senza titolo", "rinominato proprio «Senza titolo»");
+  eq(A.titoloDaColonna(null, { titolo: "Vecchio" }), null, "senza colonna");
+  eq(A.titoloDaColonna("a".repeat(200), { titolo: "" }).length, 120, "tetto di 120 caratteri");
+});
 /* ---- LOTTO 4 (25/12/2026): controlli e zone — SR-08, SR-09, SR-10 ---- */
 t("SR-08: il direttore di spalle si segnala anche quando un musicista è girato (due avvisi, due chiavi)", () => {
   const chiavi = () => A.auditEngine().findings.filter((x) => /^orientamento/.test(x.rule));
@@ -50690,7 +50706,7 @@ t("Ricaricamento dopo conflitto tra schede: il lavoro solo in RAM si salva come 
   rossa("v.offerto===true || ", "", provaRecuperoConflitto);
   /* (la mutazione su `v.tipo!=="conflitto"` non è più distinguibile: il marcatore `uscita` nasce solo sui punti «conflitto»; il controllo resta come difesa) */
   rossa("v.uscita!==true || ", "", provaRecuperoConflitto);
-  rossa("if(vs[0]){ vs[0].uscita=true; vs[0].scheda=recuperoScheda; }", "", provaRecuperoConflitto);
+  rossa("marca:{uscita:true, vivo:true, scheda:recuperoScheda}", "marca:{vivo:true, scheda:recuperoScheda}", provaRecuperoConflitto);
   reset();
 });
 /* La STESSA scheda in conflitto esce due volte («Lasciare il sito?» → Resta → altro lavoro → esce): il punto nuovo sostituisce il suo vecchio, che è lavoro
@@ -50718,7 +50734,7 @@ const provaStessaScheda = (App) => {
 t("Conflitto tra schede · la stessa scheda che esce due volte lascia un punto solo, le schede diverse uno ciascuna; mutazioni rosse", () => {
   provaStessaScheda(A);
   throws(() => provaStessaScheda(mutata(" && v.scheda!==recuperoScheda); });", "); });")), undefined);
-  throws(() => provaStessaScheda(mutata("vs[0].scheda=recuperoScheda;", "")), undefined);
+  throws(() => provaStessaScheda(mutata("marca:{uscita:true, vivo:true, scheda:recuperoScheda}", "marca:{uscita:true, vivo:true}")), undefined);
   ok(typeof A.recuperoScheda === "string" && A.recuperoScheda.length > 6 && A.recuperoScheda !== loadApp().recuperoScheda, "un identificativo diverso a ogni caricamento");
 });
 /* Potatura dei punti di ripristino: i punti d'uscita non ancora proposti (lavoro che esiste solo lì) si tolgono per ultimi (rilettura #380, seguito 3) */
@@ -50984,6 +51000,34 @@ t("Terza lettura di #494: avviso a spazio pieno, «più progetti», titolo della
   rossa("recuperoAvvisati[vs[i].cloudId||t.titolo]=true;", "recuperoAvvisati[chiave]=true;", provaBassi);
   rossa('? uiT("ripristino.chiediCitato",{nome:nomePuntoRip})', '? uiT("ripristino.chiedi",{nome:nomePuntoRip})', provaBassi);
 });
+/* quarta rilettura (25/12): il punto del conflitto non si tocca, non conta nel tetto dei 30; un documento mai scritto non è in conflitto */
+const provaQuarta = (App) => conSchede(App, null, (c, store) => {
+  App.__localConflict = true; App.__soloRam = false; App.state.titolo = "Conflitto";
+  elenco(App, Array.from({ length: 30 }, (_, i) => ({ name: "mano" + i, date: i + 1, data: "d" + i })));
+  App.persistLocalState(); App.ramPunto("nascosta"); App.ramPunto("nascosta");
+  eq(App.loadVersions().filter((v) => v.name.startsWith("mano")).length, 30, "il punto automatico non fa sfrattare quelli a mano");
+  const io = App.loadVersions().filter((v) => v.vivo === true).length; eq(io, 1, "un punto vivo");
+  c.tetto = [...store].reduce((n, [a, b]) => n + a.length + b.length, 0); App.soloRamLibera();
+  eq(App.loadVersions().filter((v) => v.vivo === true).length, 1, "spazio pieno e si torna sulla scheda: il punto del conflitto resta");
+  const slot = (l) => JSON.stringify({ _local: l });
+  const cloudDi = (u) => ({ currentId: () => null, user: () => u });
+  App.__localConflict = false; App.__cloud = cloudDi({ id: "u" }); App.documentoMaiScritto = true;
+  eq([App.esitoSlot(slot({ cloudId: "a", cloudPending: true })), App.esitoSlot(slot({ cloudId: null })), App.esitoSlot(slot({ cloudId: "a", cloudPending: false }))], ["aspetta", "aspetta", "prendi"], "documento nuovo: non tocca il lavoro altrui");
+  App.documentoMaiScritto = false; eq(App.esitoSlot(slot({ cloudId: null })), "conflitto", "già scritto: un conflitto vero resta");
+  App.documentoMaiScritto = true; App.__cloud = cloudDi(null); eq(App.esitoSlot(slot({ cloudId: "a", cloudPending: true })), "conflitto", "senza account lo spazio locale è l'unica casa");
+  eq(App.esitoSlot("{rotto"), "conflitto", "spazio illeggibile: conflitto");
+});
+t("Quarta rilettura: punto del conflitto intoccato e fuori dal tetto, documento nuovo senza falso conflitto; mutazioni rosse", () => {
+  const prima = A.documentoMaiScritto; try {
+    provaQuarta(A);
+    rossa("r=vs.filter(function(v){ return !soloRamMio(v); });   /* solo il punto", "r=vs.filter(function(v){ return !(v.vivo||soloRamMio(v)); });   /* solo il punto", provaQuarta);
+    rossa("marca:{uscita:true, vivo:true, scheda:recuperoScheda}", "marca:{uscita:true, scheda:recuperoScheda}", provaQuarta);
+    rossa('if(e!=="conflitto" || !documentoMaiScritto || mio || !(C && C.user && C.user())) return e;', "return e;", provaQuarta);
+    rossa('|| mio || !(C && C.user && C.user())) return e;', "|| mio) return e;", provaQuarta);
+  } finally { A.documentoMaiScritto = prima; }
+  ok(appjs.split("documentoMaiScritto=true;").length === 3, "i due percorsi dei documenti nuovi");
+  ok(/localExpectedRevision=localRevision; documentoMaiScritto=false;/.test(appjs) && /var esito=esitoSlot\(e\.newValue\);/.test(appjs), "scritto una volta non è più nuovo; anche l'evento storage passa di lì");
+});
 const provaConflittoVivo = (App) => conSchede(App, null, (c, store) => {
   App.__localConflict = true;
   App.state.titolo = "Lavoro dopo il conflitto";
@@ -51008,13 +51052,13 @@ const provaConflittoVivo = (App) => conSchede(App, null, (c, store) => {
   eq([App.ramPunto(), App.loadVersions().length], [false, 0], "periodico senza margine: rinuncia");
   eq([App.ramPunto("nascosta"), App.loadVersions().length], [false, 0], "secondo piano senza margine: rinuncia (l'altra scheda deve poter salvare)");
   eq([App.recuperoConflittoSalva("chiede"), App.loadVersions().length], [true, 1], "beforeunload: scrive");
-  App.soloRamLibera(); eq(App.loadVersions().length, 0, "«Resta»: il punto del conflitto che toglie margine si leva");
+  App.soloRamLibera(); eq(App.loadVersions().length, 1, "«Resta»: il punto del conflitto resta, è l'unica copia su disco");
 });
 t("Conflitto sullo stesso progetto: il punto si scrive dopo la modifica e in secondo piano, non solo su beforeunload; mutazioni rosse", () => {
   provaConflittoVivo(A);
   rossa("if(window.__localConflict){ conflittoSegna(); return false; }", "if(window.__localConflict) return false;", provaConflittoVivo);
   rossa("if(window.__localConflict) return conflittoSporco ? recuperoConflittoSalva(occasione||\"periodico\") : false;", "if(window.__localConflict) return false;", provaConflittoVivo);
-  rossa("if(vs[0]) vs[0].vivo=true;", "", provaConflittoVivo);
+  rossa("marca:{uscita:true, vivo:true, scheda:recuperoScheda}", "marca:{uscita:true, scheda:recuperoScheda}", provaConflittoVivo);
   rossa("if((occasione===\"periodico\"||occasione===\"nascosta\") && !soloRamMargine()){", "if(false){", provaConflittoVivo);
   rossa("(v.ram===true||v.vivo===true) && Array.isArray", "v.ram===true && Array.isArray", provaConflittoVivo);
   ok(/addEventListener\("visibilitychange", function\(\)\{ if\(document\.hidden\) ramPunto\("nascosta"\)/.test(appjs) && /addEventListener\("pagehide", function\(\)\{ soloRamPunto\("uscita"\); recuperoConflittoSalva\("uscita"\)/.test(appjs), "secondo piano e pagehide collegati");
@@ -56391,6 +56435,82 @@ t("PDP 3a · materiali in inglese: nessuna parola italiana, stessi numeri, destr
     eq(frasi.match(/\b(sgabell\w*|scalett\w*|gradin\w*|altezz\w*|largh\w*|vicino|ciabatte|sinistra|destra|alzat\w*|panch\w*)\b/gi), null, frasi);
     ok(/Power strips|stage (left|right|centre|center)/.test(testo) || !/Ciabatte/.test(testo), testo);
   } finally { A.I18N.lang = lingua; A.I18N.dict.en = dizio; reset(); }
+});
+
+/* ===== MARGINE SU MISURA (25/12/2026, «UI NOTTE»): un 8 × 6 in A4 orizzontale a 1:50 chiedeva 760 cm di riquadro e il foglio ne ha 727,5
+   (80 cm fissi sopra e sotto): passava a 1:100, coi nomi a 5 pt, per 6,5 mm. Solo in quel caso il margine diventa quello delle scritte. ===== */
+const _misura = (paper = "a4", orient = "landscape") => {
+  const ch = A.cartHFor("", paper, orient), L = A.pdfLayout(paper, orient, ch);
+  return { ch, L, box: (N) => A.pdfStageBox(N, paper, orient, ch), entra: (N) => A.scaleFits(N, paper, orient, ch) };
+};
+const _riquadroDiSempre = (N) => { const DM = A.printDM(A.pdfTextK(N)); return { x: -DM, y: -DM, w: A.state.stage.w + 2 * DM, h: A.state.stage.d + 2 * DM }; };
+t("margine su misura: un 8 × 6 in A4 orizzontale esce a 1:50, palco intero, scritte e quote dentro il disegno", () => {
+  reset(); A.applyStageSize(8, 6, false);
+  const { ch, L, box, entra } = _misura(); const b = box(50), k = A.pdfTextK(50), F = b.vb;
+  ok(entra(50), "il foglio lo tiene a 1:50");
+  eq(A.resolveScale("a4", "auto", "landscape", ch), 50, "scala automatica");
+  ok(!b.cropped, "niente ritaglio");
+  ok(F.h <= L.drawH * 5 + 1e-6 && F.w <= L.drawW * 5 + 1e-6, "il riquadro sta nell'area di disegno");
+  ok(F.y <= -(42 + 0.8 * 16 * k), "FONDO PALCO dentro: " + F.y);
+  ok(F.y + F.h >= 600 + 38 + 0.25 * 16 * k, "PUBBLICO dentro: " + (F.y + F.h));
+  ok(F.x <= -(16 + 0.8 * 14 * k) && F.x + F.w >= 800, "quota di profondità dentro: " + F.x);
+});
+t("margine su misura: 8 × 5 e 12 × 8 hanno il riquadro di sempre", () => {
+  [[8, 5, 50], [12, 8, 100]].forEach(([w, d, N]) => {
+    reset(); A.applyStageSize(w, d, false);
+    const F = _misura().box(N).vb;
+    eq([F.x, F.y, F.w, F.h].map((v) => Math.round(v * 10)), Object.values(_riquadroDiSempre(N)).map((v) => Math.round(v * 10)), w + " × " + d);
+  });
+});
+t("margine su misura: chi sporge oltre il margine stretto (verso il pubblico) tiene il riquadro di prima", () => {
+  reset(); A.applyStageSize(8, 6, false);
+  const w = A.addItem("wedge", { x: 400, y: 660 });
+  ok(!!w, "spia posata davanti al palco");
+  const { L, entra } = _misura(), F = A.printScene(A.pdfTextK(50), { foglio: { w: L.drawW * 5, h: L.drawH * 5 } }).R;   /* R = il riquadro del palco, prima di chi sta fuori */
+  ok(!entra(50), "a 1:50 non ci sta: resta il riquadro largo");
+  eq([F.y, F.h], [_riquadroDiSempre(50).y, _riquadroDiSempre(50).h], "margine di sempre");
+});
+t("margine su misura: scritte di zona allontanate dall'utente, se non entrano più si torna a 1:100", () => {
+  reset(); A.applyStageSize(8, 6, false); A.zonaGapImposta("1");
+  const { ch, entra } = _misura();
+  ok(!entra(50), "con 1 m in più per scritta a 1:50 non ci sta");
+  eq(A.resolveScale("a4", "auto", "landscape", ch), 100, "scala automatica");
+  A.zonaGapImposta("0");
+});
+t("margine su misura: a pari scala il foglio non si gira (un 12 × 13,5 resta verticale a 1:100)", () => {
+  reset(); A.applyStageSize(12, 13.5, false);
+  eq(A.pdfBestOrient("a4", "auto", ""), "portrait", "verso di sempre");
+  eq(A.resolveScale("a4", "auto", "portrait", A.cartHFor("", "a4", "portrait")), 100, "stessa scala");
+  reset(); A.applyStageSize(8, 6, false);
+  eq(A.pdfBestOrient("a4", "auto", ""), "landscape", "8 × 6: orizzontale, a 1:50");
+});
+
+t("margine su misura: un'area di stampa scelta a mano resta com'è", () => {
+  reset(); A.applyStageSize(8, 6, false); A.state.printFrame = { x: 0, y: 0, w: 800, h: 600 };
+  const k = A.pdfTextK(50), L = _misura().L;
+  eq(A.printScene(k, { foglio: { w: L.drawW * 5, h: L.drawH * 5 } }).F, A.printScene(k).F, "stesso riquadro");
+  delete A.state.printFrame;
+});
+
+/* ===== PRIMI ELEMENTI SUL TELEFONO (R3, 25/12/2026): la DI nata col basso non conta come terzo elemento e i tasti posano la stessa voce del catalogo ===== */
+const _riga = () => A.primoPasso2Decidi(Object.assign(A.primoPasso2Dati(), { mobile: true, stato: "1", altrui: false, deep: false, bloccato: false, editorElemento: false }));
+t("primi elementi: Batteria + Basso lascia la riga «E poi?» con Voce, Chitarra e Tastiera; al terzo posato si spegne", () => {
+  reset(); A.applyStageSize(8, 6, false);
+  A.primoPassoPosa("batteria"); A.primoPassoPosa("bassstand");
+  ok(A.state.items.some((i) => i.diFor), "il basso si porta la sua DI");
+  eq(A.primoPasso2Dati().elementi, 2, "contati solo i posati dall'utente");
+  eq(_riga(), ["cantante", "gtstand", "tastiera"], "la riga resta");
+  A.primoPassoPosa("cantante");
+  eq(_riga(), null, "al terzo si spegne");
+});
+t("primi elementi: chitarra e basso dal tasto rapido hanno gli stessi campi della voce del catalogo", () => {
+  for (const k of ["gtstand", "bassstand"]) {
+    const uno = (posa) => { reset(); A.applyStageSize(8, 6, false); posa(); const it = Object.assign({}, A.state.items.find((i) => i.type === k)); delete it.id; delete it.diId; return it; };
+    const tasto = uno(() => A.primoPassoPosa(k)), catalogo = uno(() => A.addItemGesto(k, A.rotPosaCatalogo(k, A.povPostazione(k))));
+    eq(tasto, catalogo, k);
+    ok(tasto.sedia === true && tasto.leggio === true && tasto.ampli === true && tasto.pedaliera === true, k + ": sedia, leggio, ampli e pedaliera");
+  }
+  ok(/var pov=povPostazione\(k\);/.test(appjs), "il catalogo costruisce la voce con la stessa funzione");
 });
 
 /* ───────── PDP 3b · fogli per teatro, service, musicisti, per me: elenco CHIUSO di ciò che entra (dati tutti INVENTATI) ───────── */
