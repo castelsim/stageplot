@@ -1,5 +1,5 @@
 {
- "nota": "Copia di ciò che main (8dd7a02b, 25/12/2026) pubblica per leggi_progetto con la chiave personale: descrizione, schema di input e di uscita. Con l'interruttore palco_storico spento il server deve restare così, byte per byte; lo schema di uscita con l'interruttore acceso può solo AGGIUNGERE campi facoltativi. Rigenerare solo se cambiano di proposito. · Q4 (25/12/2026): descrizione accorciata, rigenerata. · Q4 (25/12/2026): descrizione accorciata, rigenerata. · Q4 (25/12/2026): descrizione accorciata, rigenerata. · Q4 (25/12/2026): descrizione accorciata, rigenerata. · Q4 (25/12/2026): descrizione accorciata, rigenerata. · Q4 (25/12/2026): descrizione accorciata, rigenerata. · Q4 (25/12/2026): descrizione accorciata, rigenerata.",
+ "nota": "Copia di ciò che main (8dd7a02b, 25/12/2026) pubblica per leggi_progetto con la chiave personale: descrizione, schema di input e di uscita. Con l'interruttore palco_storico spento il server deve restare così, byte per byte; lo schema di uscita con l'interruttore acceso può solo AGGIUNGERE campi facoltativi. Rigenerare solo se cambiano di proposito. · Q4 (25/12/2026): descrizione accorciata, rigenerata.",
  "leggi_progetto": {
   "name": "leggi_progetto",
   "title": "Read a project",
