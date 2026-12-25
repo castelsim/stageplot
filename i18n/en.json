@@ -857,6 +857,8 @@
   "scheda.piano.vuoto": "The plan is empty: start with times and call times.",
   "scheda.piano.apriOrari": "Add the times",
   "scheda.piano.chiaro": "settled",
+  "scheda.piano.dove": "Goes to",
+  "scheda.piano.statoVoce": "Item status",
   "scheda.piano.marca": "to be confirmed",
   "scheda.piano.adesso": "now",
   "scheda.piano.elimina": "Delete",

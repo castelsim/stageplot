@@ -40,15 +40,17 @@ function pianoOra(cella){
 function pianoInizio(riga){
   var t=String(riga).trim().replace(/^[-*•–—]\s+/,"");
   var ORA="(\\d{1,2})(?:([:.])(\\d{2}))?";
-  var m=new RegExp("^((?:alle\\s+)?ore\\s+)?"+ORA+"(?:\\s*[-–—]\\s*"+ORA+")?(?![\\d/]|[.:]\\d)","i").exec(t);
+  var AP="(?:\\s*([ap])\\.?m(?![a-zà-ÿ])\\.?)?";   /* «4:30 pm», «9 a.m.» */
+  var m=new RegExp("^((?:alle\\s+)?ore\\s+)?"+ORA+AP+"(?:\\s*[-–—]\\s*"+ORA+AP+")?(?![\\d/]|[.:]\\d)","i").exec(t);
   if(!m) return null;
-  var buona=function(h,sep,min){
+  var buona=function(h,sep,min,ap){
     if(+h>23 || +(min||0)>59) return "";
+    if(ap){ if(+h<1 || +h>12) return ""; return pianoDue(+h%12+(ap.toLowerCase()==="p"?12:0))+":"+(min||"00"); }
     if(!m[1] && (!sep || (sep==="." && +min%15))) return "";
     return pianoDue(+h)+":"+(min||"00");
   };
-  var ora=buona(m[2],m[3],m[4]), fine=m[5]?buona(m[5],m[6],m[7]):"";
-  if(!ora || (m[5] && !fine)) return null;
+  var ora=buona(m[2],m[3],m[4],m[5]||m[9]), fine=m[6]?buona(m[6],m[7],m[8],m[9]):"";   /* «4-6 pm»: vale per tutte e due */
+  if(!ora || (m[6] && !fine) || (m[9] && !m[5] && ora>fine)) return null;
   var resto=t.slice(m[0].length);
   if(resto && !/^[\s,;:–—·.)-]/.test(resto)) return null;
   resto=resto.replace(/^[\s,;:–—·.)-]+/,"");
@@ -235,9 +237,33 @@ function pianoRigaSostituisci(testo, idx, vecchia, nuova){
   if(nuova===null) righe.splice(i,1); else righe[i]=nuova;
   return {testo:righe.join("\n")};
 }
-function pianoRigaInserisci(testo, idx, riga){
+/* Toglie una riga. Se portava il giorno, lo passa alla riga di tabella che segue e non ne ha uno: senza, le righe sotto cambierebbero giorno. */
+var PIANO_RE_GIORNO=/^\s*\d{1,2}\/\d{1,2}(?:\/\d{2,4})?/;
+function pianoRigaElimina(sez, testo, idx, riga){
+  var r=pianoRigaSostituisci(testo, idx, riga, null); if(!r || sez!=="convocazioni") return r;
+  var col=pianoColonne(testo), via=schedaCelle(riga), giorno=via && PIANO_RE_GIORNO.exec(via[col.ora]||""); if(!giorno) return r;
+  var righe=r.testo.split("\n"), i=String(testo).split("\n")[idx]===riga ? idx : String(testo).split("\n").indexOf(riga);
+  while(i<righe.length && !righe[i].trim()) i++;
+  var sotto=i<righe.length && schedaCelle(righe[i]);
+  if(!sotto || PIANO_RE_GIORNO.test(sotto[col.ora]||"")) return r;
+  var c=pianoCampi(sez, righe[i], col), nuovi=Object.assign({}, c.campi); nuovi.ora=(giorno[0].trim()+" "+nuovi.ora).trim();
+  var con=pianoRigaModifica(righe[i], c, nuovi);
+  r.passata={prima:righe[i], dopo:con}; righe[i]=con; r.testo=righe.join("\n");
+  return r;
+}
+/* Rimette una riga tolta. Se il testo è ancora quello di dopo l'eliminazione torna al suo numero; se è cambiato si àncora alla vicina (prima o dopo), se no va in fondo. */
+function pianoRigaInserisci(testo, idx, riga, anc, passata){
   if(!testo) return riga;
-  var righe=String(testo).split("\n"); righe.splice(Math.min(idx, righe.length), 0, riga);
+  var righe=String(testo).split("\n"), i=Math.min(idx, righe.length);
+  /* il server toglie le righe vuote ai bordi: il confronto non le conta */
+  var netto=function(t){ return String(t).replace(/^\s*\n/,"").replace(/\s+$/,""); };
+  if(anc && netto(testo)!==netto(anc.senza)){
+    var una=function(x){ if(x===null) return -1; var k=righe.indexOf(x); return k>=0 && righe.indexOf(x,k+1)<0 ? k : -1; };
+    var p=una(anc.prima), d=una(anc.dopo);
+    i=p>=0 ? p+1 : d>=0 ? d : righe.length;
+  }
+  if(passata){ var k=righe.indexOf(passata.dopo); if(k>=0) righe[k]=passata.prima; }
+  righe.splice(i,0,riga);
   return righe.join("\n");
 }
 /* ciò che il server rifiuterebbe, detto prima: "" se va bene */
@@ -309,13 +335,13 @@ function pianoBlocco(titolo, righe, destra){
 }
 /* la voce aperta: si corregge lì dove sta */
 function pianoModulo(ed, salva){
-  var campo=function(k, nome){ return '<label class="pp-f-'+k+'"><span>'+schedaEsc(nome)+'</span><input type="text" class="pp-in" data-k="'+k+'" value="'+schedaEsc(ed.campi[k])+'" autocomplete="off" spellcheck="false"'+(salva?" readonly":"")+'></label>'; };
+  var campo=function(k, nome){ return '<label class="pp-f-'+k+'"><span>'+schedaEsc(nome)+'</span><input type="text" class="pp-in" data-k="'+k+'" value="'+schedaEsc(ed.campi[k])+'"'+(k==="etichetta"?' maxlength="60"':"")+' autocomplete="off" spellcheck="false"'+(salva?" readonly":"")+'></label>'; };
   var f = ed.tipo==="tab" ? campo("ora",uiT("scheda.piano.campo.ora"))+campo("cosa",uiT("scheda.piano.campo.cosa"))+campo("chi",uiT("scheda.piano.campo.chi"))+campo("dove",uiT("scheda.piano.campo.dove"))+((ed.campi0.nota||ed.campi.nota)?campo("nota",uiT("scheda.piano.campo.nota")):"")
     : ed.tipo==="libera" ? campo("riga",uiT("scheda.piano.campo.riga")) : campo("etichetta",uiT("scheda.piano.campo.voce"))+campo("testo",uiT("scheda.piano.campo.testo"));
   var st=pianoStatoCampi(ed, ed.campi);
   var tasto=function(v, nome){ return '<button type="button" data-sc="pp-stato" data-v="'+v+'" aria-pressed="'+(st===v)+'"'+(st===v?' class="on"':'')+'>'+schedaEsc(nome)+'</button>'; };
-  return '<div class="pp-ed pp-ed-'+ed.tipo+'"><div class="pp-campi">'+f+'</div>'+
-    '<div class="pp-stati" role="group">'+tasto("da_chiarire",uiT("scheda.piano.daChiarireTag"))+tasto("chiaro",uiT("scheda.piano.chiaro"))+'</div>'+
+  return '<div class="pp-ed pp-ed-'+ed.tipo+'" tabindex="-1"><div class="pp-campi">'+f+'</div>'+
+    '<div class="pp-stati" role="group" aria-label="'+schedaEsc(uiT("scheda.piano.statoVoce"))+'">'+tasto("da_chiarire",uiT("scheda.piano.daChiarireTag"))+tasto("chiaro",uiT("scheda.piano.chiaro"))+'</div>'+
     '<div class="pp-msg" role="alert">'+schedaEsc(ed.msg||"")+'</div>'+
     '<div class="pp-az"><button type="button" class="pp-el" data-sc="pp-elimina">'+schedaEsc(uiT("scheda.piano.elimina"))+'</button>'+
     '<button type="button" class="sc-b sc-ghost" data-sc="pp-annulla">'+schedaEsc(uiT("scheda.annulla"))+'</button>'+

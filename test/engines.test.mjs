@@ -54480,6 +54480,36 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
   t("PDP2 rilettura 3 · «scartare?» resta in vista anche col pannello scorso in basso", () => {
     ok(/\.sc-pan \.sc-chiedi\{position:sticky;top:0;z-index:\d/.test(readFileSync(join(root, "src/styles.css"), "utf8")), "la domanda è fissa in cima al corpo");
   });
+  const OGGI3 = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 30/12 15:00 | Arrivo | | | |\n| 31/12 09:00 | Scarico | | | |\n| 16:00 | Prove | | | |\n| 21:00 | Concerto | | | |";
+  t("PDP2 rilettura 4 · eliminare la riga che porta il giorno non cambia giorno a quelle sotto; «Annulla» rimette tutto", () => {
+    const b = conPiano(); try {
+      b.sez("convocazioni").testo = OGGI3; A.schedaApri(); A.schedaVoceApri("giornata", "convocazioni", 3); eq(A.SC.ed.campi.cosa, "Scarico"); A.schedaVoceElimina();
+      eq(A.pianoGiornata(b.sez("convocazioni").testo).map((r) => r.giorno + " " + r.cosa), ["30/12 Arrivo", "31/12 Prove", "31/12 Concerto"]);
+      ok(/\| 31\/12 16:00 \| Prove \|/.test(b.sez("convocazioni").testo));
+      A.schedaVoceRipristina(); eq(b.sez("convocazioni").testo, OGGI3);
+    } finally { b.fine(); }
+  });
+  t("PDP2 rilettura 5 · «Annulla» a scheda cambiata: la riga torna accanto alla sua vicina, non al vecchio numero", () => {
+    const b = conPiano(); try {
+      A.schedaApri(); A.schedaVoceApri("luogo", "logistica", 1); A.schedaVoceElimina();
+      b.sez("logistica").testo = "Permesso: ZTL\nGru: no\n" + b.sez("logistica").testo + "\nAltro: x"; b.sez("logistica").versione = 9;
+      A.schedaVoceRipristina(); A.schedaVoceRipristina();
+      eq(b.sez("logistica").testo, "Permesso: ZTL\nGru: no\nScarico: 15:00\n- Parcheggio:  piazza Vecchia\nAltro: x");
+    } finally { b.fine(); }
+    eq(A.pianoRigaInserisci("Nuova\nC", 0, "A", { prima: null, dopo: "C", senza: "C" }), "Nuova\nA\nC", "era la prima: davanti alla sua successiva");
+    eq(A.pianoRigaInserisci("X\nY", 1, "B", { prima: "A", dopo: "C", senza: "A\nC" }), "X\nY\nB", "vicine sparite: in fondo");
+  });
+  t("PDP2 rilettura 5 · «Annulla» con righe vuote intorno: il server le toglie ai bordi, la riga torna comunque al suo posto", () => {
+    const pul = (x) => x.replace(/^\s*\n/, "").replace(/\s+$/, "");
+    for (const [testo, n, altro] of [["A: 1\n\nB: 2\nC: 3", 0], ["A: 1\nB: 2\n\nC: 3", 2], ["A: 1\n\nB: 2\n\nC: 3", 1], ["A: 1\n\nB: 2\nC: 3", 0, true], ["A: 1\nB: 2\n\nC: 3", 2, true]]) {
+      const b = conPiano(); try {
+        b.sez("logistica").testo = testo; A.schedaApri(); A.schedaVoceApri("luogo", "logistica", n); A.schedaVoceElimina();
+        b.sez("logistica").testo = pul(b.sez("logistica").testo) + (altro ? "\nZ: 9" : ""); b.sez("logistica").versione = 8; A.schedaLeggi(); A.schedaVoceRipristina();
+        eq(b.sez("logistica").testo.split("\n").filter(Boolean), testo.split("\n").filter(Boolean).concat(altro ? ["Z: 9"] : []), JSON.stringify(testo) + " riga " + n);
+      } finally { b.fine(); }
+    }
+    eq(A.pianoRigaInserisci("D\nD", 1, "X", { prima: "D", dopo: "D", senza: "\nD\nD\n" }), "D\nX\nD", "cambiate solo le righe vuote ai bordi: torna al suo numero");
+  });
   t("PDP2 rilettura 2 · voce persa: lo dice come tale, e resta persa anche se dopo ne rimane una sola", () => {
     const b = conPiano(); try {
       A.schedaApri(); A.schedaVoceApri("luogo", "logistica", 0); A.schedaVoceCampo("testo", "16:00");
@@ -54488,6 +54518,30 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       b.sez("logistica").testo = "Scarico: 15:00"; b.sez("logistica").versione = 6; A.schedaLeggi();
       A.schedaVoceSalva(); eq(b.sez("logistica").testo, "Scarico: 15:00"); eq(salvaCalls(b).length, 1);
     } finally { b.fine(); }
+  });
+  t("PDP2 rilettura 6 · am e pm si convertono; l'ora letta si vede nell'anteprima", () => {
+    const o = (x) => { const r = A.pianoSmista(x); return [r.sez, r.ora || "", r.cosa || ""].join("/"); };
+    eq(o("4:30 pm rehearsal"), "convocazioni/16:30/rehearsal"); eq(o("4pm rehearsal"), "convocazioni/16:00/rehearsal"); eq(o("9.30 a.m. call"), "convocazioni/09:30/call");
+    eq(o("12 am load-out"), "convocazioni/00:00/load-out"); eq(o("12 pm lunch"), "convocazioni/12:00/lunch"); eq(o("4-6 pm rehearsal"), "convocazioni/16:00-18:00/rehearsal");
+    eq(o("16 pm x"), "note//"); eq(o("11-1 pm x"), "note//"); eq(o("21:00 amici sul palco"), "convocazioni/21:00/amici sul palco"); eq(o("21-23 concerto"), "note//");
+    const scrivi = readFileSync(join(root, "src/scheda-scrivi.js"), "utf8"); ok(/<small>'\+schedaEsc\(ora\)\+'<\/small>/.test(scrivi), "l'ora sotto «Giornata»");
+  });
+  t("PDP2 rilettura 7 · salvato ma la rilettura fallisce: resta il testo nuovo, non la copia vecchia", () => {
+    const b = conPiano(); try {
+      A.schedaApri(); const rpc = A.__cloud.scheda.rpc;
+      A.__cloud.scheda.rpc = (fn, a, cb) => { if (fn === "scheda_leggi") { cb(null, "rete"); return; } rpc(fn, a, cb); };
+      A.schedaRigaInput("Cena: ore 20"); A.schedaRigaSalva(); eq(A.schedaTestoSez("pasti"), "Cena: ore 20");
+    } finally { b.fine(); }
+  });
+  t("PDP2 rilettura 9 · etichetta: il limite si vede; i gruppi di tasti hanno un nome; uscito dall'account la bozza non torna nel browser", () => {
+    const c = A.pianoCampi("logistica", "Scarico: x");
+    ok(/data-k="etichetta"[^>]* maxlength="60"/.test(A.pianoModulo({ tipo: c.tipo, col: c.col, campi0: c.campi, campi: c.campi })), "maxlength sull'etichetta");
+    ok(/class="pp-stati" role="group" aria-label="/.test(A.pianoModulo({ tipo: c.tipo, campi0: c.campi, campi: c.campi })));
+    ok(/d\.setAttribute\("aria-label", uiT\("scheda\.piano\.dove"\)\)/.test(readFileSync(join(root, "src/scheda-scrivi.js"), "utf8")));
+    const b = conPiano(); try {
+      A.schedaApri(); A.__cloud.user = () => null; A.schedaRigaInput("x: y"); ok(!b.mem["stageplot_v1_pianoriga_" + ID]);
+    } finally { b.fine(); }
+    ok(/schedaChiudi\(true\)[^\n]*uscita/.test(leggiTemplate()), "all'uscita il pannello si chiude");
   });
   t("PDP2 · il giorno del concerto: prima la giornata con «adesso», subito sotto i contatti", () => {
     const sez = [{ sezione: "convocazioni", testo: TESTA + "\n| 14:00 | Arrivo | | | |\n| 18:00 | Prova | | | da chiarire |\n| 21:00 | Concerto | | | |" }, { sezione: "logistica", testo: "Referente: Ada\nScarico: retro" }];

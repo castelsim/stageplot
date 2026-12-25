@@ -45620,6 +45620,7 @@ function schedaDisegna(){
   var s=SC, sola=schedaSola(), h="", testa="", corpo="", piede="";
   var bodyEl=ov.querySelector(".sc-body"), scroll0=bodyEl?bodyEl.scrollTop:0, chiave=s.vista+"|"+s.sel+"|"+(s.tutte?1:0);
   var focusTxt=(document.activeElement && document.activeElement.id==="scTa");
+  var dentro=false; try{ dentro=!!ov.contains(document.activeElement); }catch(e){}
   var nome=function(k){ var z=s.sezioni.filter(function(x){ return x.sezione===k; })[0]; return SCHEDA_NOMI[k]||(z&&z.nome)||k; };
   if(s.vista==="lista"){
     testa='<div class="sc-t"><b id="scTit" tabindex="-1">'+esc(uiT("scheda.titolo"))+'</b><span class="sc-sub">'+esc(s.titolo||"")+'</span></div><button type="button" class="sc-x" id="scX" data-sc="chiudi" aria-label="'+esc(uiT("scheda.chiudi"))+'"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
@@ -45671,6 +45672,8 @@ function schedaDisegna(){
   ov.querySelector(".sc-body").innerHTML=corpo;
   ov.querySelector(".sc-body").scrollTop=(s._chiave===chiave)?scroll0:0; s._chiave=chiave;
   if(focusTxt){ var ta=document.getElementById("scTa"); if(ta){ try{ ta.focus(); }catch(e){} } }
+  /* il ridisegno non lascia il fuoco sul body (Esc continuerebbe a non chiudere): va alla voce aperta o al titolo, mai a una casella */
+  try{ if(s.vista==="lista" && (dentro||s.ed) && !ov.contains(document.activeElement)){ var f=ov.querySelector(".pp-ed")||document.getElementById("scTit"); if(f) f.focus({preventScroll:true}); } }catch(e){}
   schedaPiede();
 }
 function schedaOggi(){ var d=new Date(); return d.getFullYear()+"-"+pianoDue(d.getMonth()+1)+"-"+pianoDue(d.getDate()); }
@@ -57952,6 +57955,7 @@ function maybeAskStageSize(explicit){
       function fine(){
         if(fatto) return; fatto=true;
         closeModal();
+        try{ schedaChiudi(true); }catch(e){}   /* uscita: il pannello non resta aperto */
         try{ var ct=document.getElementById("cloudToast"); if(ct) ct.hidden=true; }catch(e){}   /* «Salvo le ultime modifiche online…» non vale più */
         pulisciDatiAccount();
         mostraInvitoAccesso("uscita");

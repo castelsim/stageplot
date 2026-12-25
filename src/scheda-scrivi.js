@@ -4,6 +4,7 @@
 function schedaBozzaChiave(id){ return "stageplot_v1_pianoriga_"+id; }   /* prefisso stageplot_v1_: si cancella all'uscita dall'account */
 function schedaBozzaSalva(s){
   try{
+    var u=window.__cloud&&window.__cloud.user&&window.__cloud.user(); if(!u||u.id!==s.uid) return;   /* usciti dall'account: niente torna nel browser */
     if(s.riga.testo) localStorage.setItem(schedaBozzaChiave(s.id), JSON.stringify({uid:s.uid, testo:s.riga.testo, dest:s.riga.dest, tentato:s.riga.tentato, tentatoDi:s.riga.tentatoDi}));
     else localStorage.removeItem(schedaBozzaChiave(s.id));
   }catch(e){}
@@ -51,6 +52,7 @@ function schedaScrivi(sez, testo, fatto){
     var e=schedaEsito(d);
     if(e.tipo==="ok"){
       s.sezioni.forEach(function(z){ if(z.sezione===sez){ z.testo=testo; z.versione=e.versione||z.versione; } });
+      schedaCopiaSalva(s);   /* se la rilettura fallisce si ripiega sulla copia: deve avere il testo nuovo */
       fatto(""); schedaLeggi(); return;
     }
     if(e.tipo==="conflitto"){
@@ -115,7 +117,7 @@ function schedaVoceStato(v){
 /* la sezione senza (o con) quella riga, pronta da salvare; altrimenti il perché sulla voce aperta */
 function schedaVoceTesto(nuova){
   var s=SC, e=s.ed; schedaVoceRitrova();
-  var r=e.persa ? null : pianoRigaSostituisci(schedaTestoSez(e.sez), e.idx, e.riga, nuova);
+  var r=e.persa ? null : nuova===null ? pianoRigaElimina(e.sez, schedaTestoSez(e.sez), e.idx, e.riga) : pianoRigaSostituisci(schedaTestoSez(e.sez), e.idx, e.riga, nuova);
   var no=!r ? "sparita" : pianoControlla(e.sez, r.testo);
   if(s.offline) e.msg=uiT("scheda.serveRete");
   else if(no) e.msg=schedaNo(no);
@@ -133,14 +135,18 @@ function schedaVoceSalva(){
 }
 function schedaVoceElimina(){
   var s=SC, e=s&&s.ed; if(!e||s.salvando||(schedaSola()&&!s.offline)) return;
-  var r=schedaVoceTesto(null); if(!r) return;
+  var prima=schedaTestoSez(e.sez).split("\n"), r=schedaVoceTesto(null); if(!r) return;
+  /* le vicine sono le righe non vuote più vicine */
+  var vicina=function(da, passo){ for(var i=da;i>=0 && i<prima.length;i+=passo) if(prima[i].trim()) return prima[i]; return null; };
+  var x={sez:e.sez, idx:e.idx, riga:e.riga, passata:r.passata||null, msg:"",
+    anc:{prima:vicina(e.idx-1,-1), dopo:r.passata?r.passata.dopo:vicina(e.idx+1,1), senza:r.testo}};
   e.msg="";
-  schedaScrivi(e.sez, r.testo, function(no){ if(no){ e.msg=e.persa?schedaNo("sparita"):no; return; } s.ed=null; s.elim={sez:e.sez, idx:e.idx, riga:e.riga, msg:""}; });
+  schedaScrivi(e.sez, r.testo, function(no){ if(no){ e.msg=e.persa?schedaNo("sparita"):no; return; } s.ed=null; s.elim=x; });
 }
 /* «Annulla» dopo «Elimina»: la riga torna dov'era, dentro il testo di ADESSO */
 function schedaVoceRipristina(){
   var s=SC, x=s&&s.elim; if(!x||s.salvando||schedaSola()) return;
-  var testo=pianoRigaInserisci(schedaTestoSez(x.sez), x.idx, x.riga), no=pianoControlla(x.sez, testo);
+  var testo=pianoRigaInserisci(schedaTestoSez(x.sez), x.idx, x.riga, x.anc, x.passata), no=pianoControlla(x.sez, testo);
   if(no){ x.msg=schedaNo(no); schedaPiede(); return; }
   schedaScrivi(x.sez, testo, function(err){ if(err){ x.msg=err; return; } s.elim=null; });
 }
@@ -154,9 +160,10 @@ function schedaPiede(){
   inp.placeholder=uiT("scheda.piano.scrivi"); inp.setAttribute("aria-label", uiT("scheda.piano.scriviNome"));
   var el=f.querySelector(".pp-elim"); el.hidden=!x;
   el.innerHTML=x?'<span>'+schedaEsc(x.msg||uiT("scheda.piano.eliminata"))+'</span><button type="button" data-sc="pp-ripristina">'+schedaEsc(uiT("scheda.annulla"))+'</button>':"";
-  var d=f.querySelector(".pp-dest"); d.hidden=!dove;
+  var d=f.querySelector(".pp-dest"); d.hidden=!dove; d.setAttribute("aria-label", uiT("scheda.piano.dove"));
+  var ora=dove==="convocazioni" ? (pianoSmista(s.riga.testo).ora||"") : "";
   d.innerHTML=dove?["convocazioni","pasti","logistica","note"].map(function(k){
-    return '<button type="button" role="radio" data-sc="pp-dest" data-v="'+k+'" aria-checked="'+(k===dove)+'"'+(k===dove?' class="on"':'')+'>'+schedaEsc(schedaDoveNome(k))+'</button>';
+    return '<button type="button" role="radio" data-sc="pp-dest" data-v="'+k+'" aria-checked="'+(k===dove)+'"'+(k===dove?' class="on"':'')+'>'+schedaEsc(schedaDoveNome(k))+(k==="convocazioni"&&ora?'<small>'+schedaEsc(ora)+'</small>':'')+'</button>';
   }).join(""):"";
   var msg=f.querySelector(".pp-msg"), testo=errore||s.riga.msg||(s.offline&&dove?uiT("scheda.serveRete"):"");
   if(msg.textContent!==testo) msg.textContent=testo;
