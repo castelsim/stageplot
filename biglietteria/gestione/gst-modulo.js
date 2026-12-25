@@ -43,15 +43,32 @@
     posti.forEach(function (q) { x0 = Math.min(x0, +q.x); x1 = Math.max(x1, +q.x); y0 = Math.min(y0, +q.y); });
     return { l: Math.max(0, Math.round((x0 + x1) / 2 * k - w / 2)), t: Math.max(0, Math.round(y0 * k - Math.min(40, h / 4))) };
   }
+  /* «Duplica»: repliche e serate in serie (25/12/2026). Dallo spettacolo di partenza si tengono sala e variante, testi,
+     luogo, ora, locandina (lo stesso file: il database sa che è citato da due spettacoli e non lo toglie finché uno lo
+     usa, bgl_file_citato) e i posti tenuti da parte con il loro «per chi». Restano da scegliere il GIORNO (vuoto: due
+     spettacoli uguali nello stesso giorno sarebbero un errore facile) e l'indirizzo, che il server propone dal nuovo
+     giorno. La chiusura torna «all'inizio»: un anticipo copiato senza la sua data non si capirebbe. Mai le prenotazioni. */
+  function copiaSpettacolo(ev, ora) {
+    if (!ev) return null;
+    return {
+      progetto: ev.project_id || null, variante: ev.variante == null ? null : ev.variante,
+      locandina: ev.locandina_path || null,
+      riservati: (ev.riservati || []).slice(),
+      per: Object.assign({}, ev.riservati_per || {}),
+      c: { titolo: ev.titolo || "", data: "", ora: ora || "21:00", luogo: ev.luogo || "",
+        descrizione: ev.descrizione || "", note: ev.note || "", chiusuraAllInizio: true,
+        chiusuraData: "", chiusuraOra: "", slug_breve: "" }
+    };
+  }
   var PURO = { varianteScelta: varianteScelta, toggleTenuto: toggleTenuto, conChiavi: conChiavi, chiaviPianta: chiaviPianta,
-    scalaMappa: scalaMappa, inizioMappa: inizioMappa };
+    scalaMappa: scalaMappa, inizioMappa: inizioMappa, copiaSpettacolo: copiaSpettacolo };
   if (typeof module === "object" && module && module.exports) { module.exports = PURO; return; }
   var GST = root.GST, A = GST && GST.app;
   if (!A) return;
   GST.modulo = PURO;
   var BGL = root.BGL, PP = root.piantaPostiModulo(), esc = BGL.esc, M = null;
 
-  A.registra("nuovo", { disegna: function (q) { apri(null, q.get("p")); } });
+  A.registra("nuovo", { disegna: function (q) { apri(null, q.get("p"), q.get("da")); } });
   A.registra("modifica", { disegna: function (q) { apri(q.get("id"), null); } });
   /* nuovo spettacolo, di ritorno dall'editor: la sala scelta si rilegge (quello che si è scritto resta). In «Modifica»
      no: lì la pianta è quella pubblicata, e si cambia solo scegliendo la sala, mai da sola */
@@ -60,9 +77,11 @@
   });
 
   function torna() { return '<p class="ev-marchio"><a href="?" data-az="tutti">← I miei spettacoli</a></p>'; }
-  function apri(id, progetto) {
+  function apri(id, progetto, da) {
     var ev = id ? A.dati.spettacoli.filter(function (e) { return e.id === id; })[0] : null;
     if (id && !ev) return A.vai("elenco", {}, true);
+    var fonte = !id && da ? A.dati.spettacoli.filter(function (e) { return e.id === da; })[0] : null;
+    if (fonte) progetto = fonte.project_id || progetto;
     var o = ev ? GST.bglDataOra(ev.inizio) : null, ch = ev ? GST.bglDataOra(ev.chiusura) : null;
     M = { id: id, ev: ev, progetti: [], progetto: ev ? ev.project_id : progetto, variante: ev ? ev.variante : null, pianta: null,
       salaCambiata: false, occupati: [], riservati: [], per: {}, locandina: ev ? ev.locandina_path : null, nuova: null, nuovaUrl: "",
@@ -70,10 +89,21 @@
       c: { titolo: ev ? ev.titolo : "", data: o ? o.data : "", ora: o ? o.ora : "21:00", luogo: ev ? ev.luogo : GST.luogoPredefinito(A.dati.spettacoli),
         descrizione: (ev && ev.descrizione) || "", note: (ev && ev.note) || "", chiusuraAllInizio: !ev || ev.chiusura === ev.inizio,
         chiusuraData: ch ? ch.data : "", chiusuraOra: ch ? ch.ora : "", slug_breve: ev ? ev.slug_breve : "" } };
+    if (fonte) M.fonte = fonte;
     var mio = M;
     A.corpo('<p class="carico" role="status">Carico le sale…</p>');
-    Promise.all([GST.api.progettiSala(), ev ? GST.api.prenotati(ev.id) : Promise.resolve(null)]).then(function (r) {
+    Promise.all([GST.api.progettiSala(), ev || fonte ? GST.api.prenotati((ev || fonte).id) : Promise.resolve(null)]).then(function (r) {
       if (M !== mio) return;   /* nel frattempo si è andati altrove */
+      if (fonte && r[0].ok) {
+        /* la copia parte dai dati completi dello spettacolo (tenuti da parte e «per chi» stanno lì); se non si leggono,
+           si duplica con quello che c'è nell'elenco */
+        var cp = copiaSpettacolo(r[1] && r[1].ok ? Object.assign({}, fonte, r[1].evento) : fonte, GST.bglDataOra(fonte.inizio).ora);
+        M.progetto = cp.progetto; M.variante = cp.variante; M.locandina = cp.locandina;
+        M.riservati = cp.riservati; M.per = cp.per; M.c = cp.c;
+        M.progetti = r[0].progetti || [];
+        if (M.progetto && M.progetti.some(function (p) { return p.id === M.progetto; })) return scegliSala(M.progetto, M.variante);
+        M.progetto = null; M.riservati = []; return disegna();
+      }
       if (!r[0].ok) return A.corpo('<section class="gst-modulo">' + torna() + '<h1>' + (id ? "Modifica lo spettacolo" : "Nuovo spettacolo") +
         '</h1><p class="gst-errore" role="alert">' + esc(GST.messaggio(r[0])) + '</p><button type="button" class="btn primario" data-az="riprova-modulo">Riprova</button></section>');
       M.progetti = r[0].progetti || [];
@@ -148,7 +178,7 @@
     var primo = !M.disegnato, y = window.scrollY, fuoco = document.activeElement && document.activeElement.id;
     M.disegnato = true;
     var org = A.dati.org, pr = M.progetti.filter(function (x) { return x.id === M.progetto; })[0];
-    var titolo = M.id ? "Modifica lo spettacolo" : "Nuovo spettacolo";
+    var titolo = M.id ? "Modifica lo spettacolo" : (M.fonte ? "Duplica lo spettacolo" : "Nuovo spettacolo");
     if (!M.progetti.length && !M.id) {
       /* niente da scegliere: una cosa sola da fare (specifica §2.3) */
       A.corpo('<section class="gst-modulo">' + torna() + "<h1>" + titolo + '</h1><p class="nota">Nessun tuo progetto ha posti numerati. ' +
@@ -164,6 +194,8 @@
         '<div id="gst-sala">' + mappa() + "</div>";
     var bozza = !M.ev || M.ev.pubblicato === false;
     A.corpo('<section class="gst-modulo">' + torna() + "<h1>" + titolo + "</h1>" +
+      (M.fonte ? '<p class="nota gst-copia">Copia di «' + esc(M.fonte.titolo) + "» del " + esc(GST.bglQuandoBreve(M.fonte.inizio)) +
+        ": stessa sala, stessi testi e posti tenuti da parte. Scegli il <b>giorno</b>; le prenotazioni non si copiano.</p>" : "") +
       '<form id="gst-form" novalidate>' +
       '<h2 class="gst-sez">1. Sala</h2>' + sala +
       '<h2 class="gst-sez">2. Spettacolo</h2>' +
@@ -314,6 +346,8 @@
     if (pubblica === "si") { R.dati.pubblicato = true; R.dati.stato = "aperta"; }
     else if (pubblica === "no" && !M.id) R.dati.pubblicato = false;
     if (M.tolta && !M.nuova) R.dati.locandina_path = null;
+    /* duplicato: la locandina dello spettacolo di partenza (stesso file) va mandata, se non è stata tolta o cambiata */
+    if (!M.id && M.locandina && !M.tolta && !M.nuova) R.dati.locandina_path = M.locandina;
     var err = document.getElementById("gst-form-err");
     M.inviando = true; Array.prototype.forEach.call(document.querySelectorAll("#gst-form [type=submit]"), function (b) { b.disabled = true; });
     var car = M.nuova ? GST.immagine.carica(A.cfg, A.dati.utente.id, M.nuova) : Promise.resolve(null);
