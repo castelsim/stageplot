@@ -1,4 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+import GOLD from "./fixtures/mcp-off-main.json" with { type: "json" };
 import { AVVISO_DATI, azzeraCacheSpazi, type Deps, type EsitoScheda, type FunzioneScheda, gestisciMcp, ISTRUZIONI, ISTRUZIONI_SPAZI } from "./mcp-server.ts";
 import { campiDi, CAMPI, daLettura, preparaOperazioni } from "./mcp-spazi.ts";
 import { spazioLeggiUtente, spazioModificaUtente } from "./mcp-oauth.ts";
@@ -372,7 +373,7 @@ Deno.test("token: le due porte degli spazi sono le RPC `mcp_utente_spazio_*` (le
 // ─────────────────────────────────────────────────────────────────────────────────────────────────── interruttore spento = tutto come su main
 // deno-lint-ignore no-explicit-any
 const tools = async (deps: Deps, cred = CHIAVE) => (await leggi(await gestisciMcp(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }, cred), deps))).result.tools as any[];
-const GOLD = JSON.parse(await Deno.readTextFile(new URL("./fixtures/mcp-off-main.json", import.meta.url)));
+
 
 Deno.test("interruttore SPENTO: tools/list ha 16 strumenti, leggi_scheda è IDENTICA a main (byte per byte), niente modifica_spazio né `spazio`; istruzioni identiche a main", async () => {
   for (const cred of [CHIAVE, TOKEN]) {
