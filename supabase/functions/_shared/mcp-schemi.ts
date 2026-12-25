@@ -29,6 +29,9 @@ export const SCHEMI_USCITA: Record<string, z.ZodType> = {
     tipi: lista({ tipo: z.string(), nome: testoOpz, nome_en: testoOpz, categoria: testoOpz, w: numOpz, d: numOpz, a_rot_0: testoOpz }),
     // C3-17: facoltativi (solo aggiunte)
     senza_esito: z.array(z.string()).optional(), troncato: z.boolean().optional(),
+    // C7: quanti tipi esistono in più, leggibili ma non creabili (facoltativo)
+    tipi_solo_lettura: z.number().optional(),
+    solo_lettura: lista({ tipo: z.string(), nome: testoOpz, nome_en: testoOpz, categoria: testoOpz }).optional(),
   }),
   crea_progetto: oggetto({
     id: z.string(), titolo: testoOpz, link: z.string(), elementi_creati: numOpz, stato: z.string(), avvisi: z.array(z.string()).optional(),
