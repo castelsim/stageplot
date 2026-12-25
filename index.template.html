@@ -32033,13 +32033,14 @@ function postoDiRuolo(it){
   var poli=r.shape==="semi" ? bglSemiPoligono(r) : blockCorners(r);
   var tx=r.x+W*p[0], ty=r.y+(p[1]>0 ? Math.min(p[1], D/2) : Math.max(D+p[1], D/2));
   var mio=lblBandOf(it), me=ingombroDisegnato({type:it.type, x:0, y:0, w:it.w, d:it.d, rot:it.rot, ampli:it.ampli, sedia:it.sedia, posa:it.posa});
-  var altri=state.items.filter(function(o){ return isSegnoSotto(o)===isSegnoSotto(it); }).map(function(o){
+  var altri=state.items.filter(function(o){ return isSegnoSotto(o)===isSegnoSotto(it) && !(TYPES[o.type]||{}).riser && o.type!=="tappeto"; })   /* pedane e tappeto si usano da sopra */.map(function(o){
     var g=ingombroDisegnato(o), n=lblBandOf(o); return {x0:g.x-g.w/2, x1:g.x+g.w/2, y0:g.y-g.d/2-n.sopra, y1:g.y+g.d/2+n.sotto}; });
   var libero=null, meglio=null, pieno=null;
   for(var y=r.y; y<=r.y+D; y+=15) for(var x=r.x; x<=r.x+W; x+=15){
     var x0=x+me.x-me.w/2, x1=x+me.x+me.w/2, y0=y+me.y-me.d/2-mio.sopra, y1=y+me.y+me.d/2+mio.sotto;
     var dist=(x-tx)*(x-tx)+2.5*(y-ty)*(y-ty), coperto=0;
     if(!pointInPoly(x,y,poli)) continue;
+    if(TYPES[it.type].gtr && (x-(r.x+W/2))*(p[0]-.5)<0) continue;   /* chitarra e basso non passano mai nella metà dell'altro */
     var sta=[[x0-10,y0-10],[x1+10,y0-10],[x0-10,y1+10],[x1+10,y1+10]].every(function(q){ return pointInPoly(q[0],q[1],poli); });
     altri.forEach(function(o){ var lx=Math.min(x1+15,o.x1)-Math.max(x0-15,o.x0), ly=Math.min(y1+15,o.y1)-Math.max(y0-15,o.y0); if(lx>0 && ly>0) coperto+=lx*ly; });
     if(sta && !coperto){ if(!libero || dist<libero.d) libero={x:x, y:y, d:dist}; }
