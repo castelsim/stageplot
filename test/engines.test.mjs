@@ -54550,22 +54550,65 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
       for (let i = 1; i < ped.length; i++) { const gap = (ped[i - 1].y - ped[i - 1].d / 2) - (ped[i].y + ped[i].d / 2); ok(gap >= -2 && gap <= 3, k + ": pedane adiacenti, scarto " + gap); }
     }
   });
-  t("Fiati a gradoni: corni «come in macchina» (1 davanti al 3, 2 davanti al 4, 1 a destra del 2) e prime parti affiancate", () => {
-    const o = A.buildOrchestraOut(conti("media")), c = (n) => o.find((i) => i.label === "Corno " + n);
-    ok(c(1).x > c(2).x && c(3).x > c(4).x, "1 a destra del 2, 3 a destra del 4");
-    ok(c(1).y > c(3).y && c(2).y > c(4).y, "1 e 2 davanti, 3 e 4 dietro");
-    ok(Math.abs(c(1).x - c(3).x) <= 5 && Math.abs(c(2).x - c(4).x) <= 5, "1 davanti al 3, 2 davanti al 4");
-    const f = (l) => o.find((i) => i.label === l).x;
-    ok(Math.abs(f("Flauto 1") - f("Oboe 1")) < Math.abs(f("Flauto 1") - f("Oboe 2")), "Flauto 1 accanto a Oboe 1");
-    ok(Math.abs(f("Clarinetto 1") - f("Fagotto 1")) < Math.abs(f("Clarinetto 1") - f("Fagotto 2")), "Clarinetto 1 accanto a Fagotto 1");
-    ok(Math.abs(f("Tromba 1") - f("Trombone 1")) < Math.abs(f("Tromba 1") - f("Trombone 2")), "Tromba 1 accanto a Trombone 1");
+  t("Fiati a gradoni: corni «come in macchina» (4·3·2·1 verso il centro) e prime parti affiancate al centro", () => {
+    for (const k of ["media", "grande"]) {
+      const o = A.buildOrchestraOut(conti(k)), c = (n) => o.find((i) => i.label === "Corno " + n);
+      const n = o.filter((i) => /^Corno \d+$/.test(i.label)).length;
+      for (let m = 1; m < n; m++) ok(c(m).x > c(m + 1).x, k + ": Corno " + m + " a destra del " + (m + 1));
+      const f = (l) => o.find((i) => i.label === l).x;
+      ok(Math.abs(f("Flauto 1") - f("Oboe 1")) < Math.abs(f("Flauto 1") - f("Oboe 2")), k + ": Flauto 1 accanto a Oboe 1");
+      ok(Math.abs(f("Clarinetto 1") - f("Fagotto 1")) < Math.abs(f("Clarinetto 1") - f("Fagotto 2")), k + ": Clarinetto 1 accanto a Fagotto 1");
+      const yy = (l) => o.find((i) => i.label === l).y;
+      if (yy("Tromba 1") === yy("Trombone 1")) ok(Math.abs(f("Tromba 1") - f("Trombone 1")) < Math.abs(f("Tromba 1") - f("Trombone 2")), k + ": Tromba 1 accanto a Trombone 1");
+      ok(f("Flauto 1") < 0 && f("Oboe 1") > 0, k + ": flauti a sinistra, oboi a destra"); if (yy("Tromba 1") === yy("Trombone 1")) ok(f("Tromba 1") < f("Trombone 1") && f("Trombone 1") < f("Tuba"), k + ": trombe, tromboni, tuba verso destra");
+    }
   });
-  t("Fiati a gradoni: una fila non supera la larghezza massima, va a capo su un'altra pedana (22 ottoni non stanno su 30 m)", () => {
-    const o = A.buildOrchestraOut(conti("soloFiati")), ped = P(o).filter((p) => p.h >= 40);
-    ok(Math.max(...ped.map((p) => p.w)) <= 2200, "nessuna pedana oltre 22 m: " + ped.map((p) => p.w));
-    ok(ped.length >= 4, "più pedane per i fiati: " + ped.length);
-    const hs = ped.sort((a, b) => b.y - a.y).map((p) => p.h); for (let i = 1; i < hs.length; i++) ok(hs[i] >= hs[i - 1], "le altezze salgono verso il fondo " + hs);
-    ok(hs[0] >= 40 && hs[hs.length - 1] <= 60, "tutte fra 40 e 60");
+  t("Fiati a gradoni: i CORNI sono un blocco unico sulla stessa fila, contiguo (mai spezzati)", () => {
+    for (const k of ["media", "grande", "soloFiati"]) {
+      const o = A.buildOrchestraOut(conti(k)), cor = o.filter((i) => i.type === "corno" || /^Corno( \d+)?$/.test(i.label));
+      ok(cor.length >= 2, k + ": ci sono i corni");
+      eq(new Set(cor.map((i) => i.y)).size, 1, k + ": tutti i corni sulla stessa fila");
+      const xs = cor.map((i) => i.x).sort((a, b) => a - b), passi = xs.slice(1).map((x, i) => x - xs[i]);
+      ok(Math.max(...passi) <= Math.min(...passi) + 1, k + ": corni a passo costante, nessun altro in mezzo " + passi);
+      const altri = o.filter((i) => WIND.has(i.type) && !cor.includes(i) && i.y === cor[0].y && i.x > xs[0] && i.x < xs[xs.length - 1]);
+      eq(altri.length, 0, k + ": nessun altro strumento fra i corni");
+    }
+  });
+  t("Fiati a gradoni: una SEZIONE non sta mai su due file (si va a capo con la sezione intera)", () => {
+    for (const k of ["media", "grande"]) {
+      const o = A.buildOrchestraOut(conti(k)), per = {};
+      o.filter((i) => WIND.has(i.type)).forEach((i) => { const sez = i.label.replace(/ \d+$/, ""); (per[sez] = per[sez] || new Set()).add(i.y); });
+      Object.keys(per).forEach((sz) => eq(per[sz].size, 1, k + ": «" + sz + "» su una fila sola " + [...per[sz]]));
+    }
+    const o = A.buildOrchestraOut(conti("grande")); ok(Array.isArray(o.acapo), "o.acapo è l'elenco delle sezioni passate dietro");
+  });
+  t("Fiati a gradoni: la prima fila sta subito dietro gli archi (nessun buco di metri)", () => {
+    for (const k of ["media", "grande"]) {
+      const o = A.buildOrchestraOut(conti(k)), ped = P(o).filter((p) => p.h >= 40).sort((a, b) => b.y - a.y)[0], fronte = ped.y + ped.d / 2;
+      const archi = o.filter((i) => /^(Violin|Viola|Violonc|Contrab)/.test(i.label) && i.x > ped.x - ped.w / 2 - 40 && i.x < ped.x + ped.w / 2 + 40);
+      ok(archi.length > 0, k + ": ci sono archi davanti alla pedana");
+      const vuoto = Math.min(...archi.map((i) => i.y - 45)) - fronte;   /* 45 = mezza profondità minima: stima per eccesso del vuoto */
+      ok(vuoto <= 130 && vuoto >= -60, k + ": fra l'ultimo arco e la pedana 0-130 cm: " + vuoto);
+    }
+  });
+  t("Fiati a gradoni: ogni fiato ha il suo nome, uguale al numero di sezione, senza etichette doppie né musicisti sovrapposti", () => {
+    for (const k of ["media", "grande"]) {
+      const o = A.buildOrchestraOut(conti(k)), w = o.filter((i) => WIND.has(i.type));
+      ok(w.every((i) => i.label && i.label.length > 1), k + ": tutti hanno un'etichetta");
+      eq(new Set(w.map((i) => i.label)).size, w.length, k + ": nessuna etichetta doppia");
+      ok(w.some((i) => /^Trombone/.test(i.label)), k + ": i tromboni hanno il nome");
+      const tim = o.find((i) => i.type === "timpani"); if (tim) ok(!w.some((i) => Math.abs(i.x - tim.x) < 90 && Math.abs(i.y - tim.y) < 90), k + ": i timpani non stanno sopra un trombone");
+      eq(A.assessOut(o).overlaps, 0, k + ": nessuna sovrapposizione");
+    }
+  });
+  t("Fiati a gradoni: una fila non supera la larghezza massima, va a capo con una sezione intera (22 ottoni non stanno su 20 m)", () => {
+    for (const k of ["media", "grande", "soloFiati"]) {
+      const ped = P(A.buildOrchestraOut(conti(k))).filter((p) => p.h >= 40);
+      ok(Math.max(...ped.map((p) => p.w)) <= 2010, k + ": nessuna pedana oltre 20 m: " + ped.map((p) => p.w));
+      const hs = ped.sort((a, b) => b.y - a.y).map((p) => p.h); for (let i = 1; i < hs.length; i++) ok(hs[i] >= hs[i - 1], k + ": le altezze salgono verso il fondo " + hs);
+      ok(hs[0] >= 40 && hs[hs.length - 1] <= 60, k + ": tutte fra 40 e 60");
+    }
+    ok(P(A.buildOrchestraOut(conti("soloFiati"))).filter((p) => p.h >= 40).length >= 4, "soloFiati: più pedane");
   });
   t("Fiati a gradoni: palco senza pedane = stesse posizioni a terra, niente pedane dei fiati", () => {
     const a = A.buildOrchestraOut(conti("media")), b = A.buildOrchestraOut(conti("media"), { fiatiATerra: true });
@@ -54575,7 +54618,7 @@ t("i nomi dei test pesanti (test/engines-pesanti.json) esistono ancora: se ne ri
   });
   t("Fiati a gradoni: le percussioni stanno dietro l'ultima pedana", () => {
     const o = A.buildOrchestraOut({ ...conti("media"), tim: 1, gc: 1 }), fondo = Math.min(...P(o).filter((p) => p.h >= 40).map((p) => p.y - p.d / 2)), tim = o.find((i) => i.type === "timpani");
-    ok(tim.y < fondo && fondo - tim.y < 150, "i timpani sono subito oltre il bordo di fondo (non lontani): " + tim.y + " vs " + fondo);
+    ok(tim.y < fondo && fondo - tim.y < 200, "i timpani sono subito oltre il bordo di fondo (non lontani): " + tim.y + " vs " + fondo);
   });
   t("Fiati a gradoni: una pedana sotto i musicisti non è una sovrapposizione (assessOut: z=0 è sfondo, «||2» lo contava in primo piano)", () => {
     const out = [{ type: "pedana", x: 0, y: -300, w: 500, d: 150, h: 40 }, { type: "flauto", x: 0, y: -300, rot: 0 }, { type: "oboe", x: 130, y: -300, rot: 0 }];

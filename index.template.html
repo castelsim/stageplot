@@ -35170,76 +35170,89 @@ function strContaClash(seats, shrink, stopAt1){
 }
 function strHaClash(seats){ return strContaClash(seats, 0, true)>0; }
 
-/* FIATI A GRADONI (25/12/2026). Ottoni in UNA fila sulla pedana più alta e più indietro (corni 3-4 a sinistra, trombe, tromboni, tuba); legni in una fila sulla
-   pedana davanti con i corni 1-2 a sinistra (davanti ai 3-4). Numerazione KB: prime parti affiancate (Fl2·Fl1 | Ob1·Ob2 | Cl2·Cl1 | Fg1·Fg2 · Tr2·Tr1 | Tbn1·Tbn2),
-   corni «come in macchina» (davanti 2·1, dietro 4·3). Una pedana per fila, profondità = ingombro VERO dei musicisti ruotati verso il podio (nessuno a cavallo
-   di un bordo), pedane adiacenti; altezze 40-60 cm (un solo livello 40; due 40·60; tre o più a salire di 5 in 5). Una fila non supera FIATI_FILA_MAX cm di
-   larghezza: oltre va a capo su un'altra pedana. Con aTerra=true (palco senza pedane) stesse posizioni, niente pedane.
-   Aggiunge a `out`; restituisce {righe, bordoFondo (y del bordo di fondo dell'ultima pedana)}. Copia in TS: supabase/functions/_shared/mcp-compositore.ts (`fiatiGradoni`). */
-var FIATI_SP=130, FIATI_SP_MAX=220, FIATI_GAP=95, FIATI_FILA_MAX=1700, FIATI_PAD=4;
+/* FIATI A GRADONI, disposizione classica vista dalla platea (25/12/2026; rifatta dopo le schermate, decisione di Simone «sì, falli correggere»).
+   Fila 1 (pedana bassa, subito dietro gli archi): flauti a sinistra, oboi a destra, Flauto 1 e Oboe 1 al centro. Fila 2: clarinetti dietro i flauti, fagotti dietro
+   gli oboi, Clarinetto 1 e Fagotto 1 al centro. Corni TUTTI INSIEME in un blocco, a sinistra, nella fila delle trombe (fila 3) o, se lì non ci stanno, della fila 2;
+   mai spezzati. Fila 3: trombe, tromboni, tuba verso destra, tuba all'esterno. Timpani e percussioni in fondo, al centro, dietro l'ultima pedana. Le prime parti
+   stanno vicine al centro (Fl2·Fl1 | Ob1·Ob2, Cl2·Cl1 | Fg1·Fg2, Tr2·Tr1 | Tbn1·Tbn2, Cor4·Cor3·Cor2·Cor1: musicisti.fiati.numerazione-prime-parti).
+   Una pedana per fila, profondità = ingombro VERO dei musicisti ruotati verso il podio (nessuno a cavallo di un bordo), pedane adiacenti, altezze 40-60 cm (una 40;
+   due 40·60; tre o più a salire di 5 in 5). La fila 1 parte a FIATI_ARIA cm dagli archi (non da un raggio fisso). Il passo fra due musicisti è il più stretto che non li fa
+   toccare, uguale per tutte le file (da 100 cm). Una SEZIONE non si spezza mai fra due file: se una fila supera FIATI_FILA_MAX si va a capo con una sezione intera
+   (l'ultima della fila, che passa in una fila dietro; la larghezza si misura a disegno finito, col passo vero) e `acapo` lo dice; solo una sezione da sola più larga della fila si divide, ed è nell'elenco.
+   Con aTerra=true (palco senza pedane) stesse posizioni, niente pedane. Aggiunge a `out`; restituisce {righe, bordoFondo, acapo}.
+   Copia in TS: supabase/functions/_shared/mcp-compositore.ts (`fiatiGradoni`): stessa matematica, il test gold le confronta. */
+var FIATI_SP_MIN=100, FIATI_SP_MAX=220, FIATI_GAP=60, FIATI_FILA_MAX=2000, FIATI_PAD=4, FIATI_ARIA=40;
 function fiatiGradoni(counts, windBase, aTerra, out){
-  var LEG=["fl","ob","cl","fg"], OTT=["cor","tr","tbn","tba"], MIR={fl:1,cl:1,tr:1,cor:1};
+  var MIR={fl:1,cl:1,tr:1,cor:1};
   function sec(id){ return ORCH_DEF.filter(function(s){ return s.id===id; })[0]; }
-  function posti(id,da,a){ var n=counts[id]||0, s=sec(id), r=[]; for(var k=da;k<=Math.min(a,n);k++) r.push({g:s,num:k,n:n}); if(MIR[id]) r.reverse(); return r; }
-  var nCor=counts.cor||0, nLeg=0; LEG.forEach(function(id){ nLeg+=counts[id]||0; });
-  var davanti=[], dietro=[];
-  if(nLeg>0) davanti=davanti.concat(posti("cor",1,2)); else dietro=dietro.concat(posti("cor",1,nCor));
-  LEG.forEach(function(id){ davanti=davanti.concat(posti(id,1,counts[id]||0)); });
-  if(nLeg>0 && nCor>2) dietro=dietro.concat(posti("cor",3,nCor));
-  ["tr","tbn","tba"].forEach(function(id){ dietro=dietro.concat(posti(id,1,counts[id]||0)); });
-  function span(list,sp){ var cur=0; list.forEach(function(p,i){ if(i) cur+=(sp||FIATI_SP)+(p.g.id!==list[i-1].g.id?FIATI_GAP:0); }); return cur; }
-  function dividi(list){
-    if(!list.length) return [];
-    var R=1; while(R<list.length){ var per=Math.ceil(list.length/R), ok=true;
-      for(var i=0;i<list.length;i+=per){ if(span(list.slice(i,i+per))>FIATI_FILA_MAX){ ok=false; break; } }
-      if(ok) break; R++; }
-    var per2=Math.ceil(list.length/R), r=[]; for(var j=0;j<list.length;j+=per2) r.push(list.slice(j,j+per2)); return r;
+  function sez(id){ var n=counts[id]||0, s=sec(id), r=[]; for(var k=1;k<=n;k++) r.push({g:s,num:k,n:n}); if(MIR[id]) r.reverse(); return r; }   /* da sinistra: le specchiate in ordine decrescente (prima parte al centro) */
+  var S={fl:sez("fl"),ob:sez("ob"),cl:sez("cl"),fg:sez("fg"),cor:sez("cor"),tr:sez("tr"),tbn:sez("tbn"),tba:sez("tba")};
+  function righeDi(ids){ return ids.map(function(i){ return S[i]; }).filter(function(x){ return x.length; }); }
+  var acapo=[];
+  function larg(secs,sp){ var cur=0, prev=null; secs.forEach(function(s){ s.forEach(function(p,i){ if(prev) cur+=sp+(i===0?FIATI_GAP:0); prev=p; }); }); return cur; }
+  var r1=righeDi(["fl","ob"]), r2=righeDi(["cl","fg"]), r3=righeDi(["tr","tbn","tba"]), cor=S.cor.length?[S.cor]:[];
+  var b1=(S.fl.length&&S.ob.length)?0:-1, b2=(S.cl.length&&S.fg.length)?0:-1;   /* indice della sezione dopo cui sta il centro; con i corni davanti ai clarinetti diventa 1 */
+  if(cor.length){   /* il blocco dei corni sta nella fila delle trombe; se lì (a passo 130) non ci sta, in quella dei clarinetti; mai spezzato */
+    if(r3.length && larg(cor.concat(r3),130)<=FIATI_FILA_MAX) r3=cor.concat(r3);
+    else if(r2.length && larg(cor.concat(r2),130)<=FIATI_FILA_MAX){ r2=cor.concat(r2); if(b2===0) b2=1; }
+    else if(r3.length) r3=cor.concat(r3);
+    else r3=cor;
   }
-  var file=dividi(davanti).concat(dividi(dietro)), T=file.length;
-  if(!T) return {righe:0, bordoFondo:-windBase};
+  var file=[];   /* {secs, bnd}: dalla fila più bassa (davanti) a quella più alta (in fondo) */
+  [[r1,b1],[r2,b2],[r3,-1]].forEach(function(x){ if(x[0].length) file.push({secs:x[0],bnd:x[1]}); });
+  var T=file.length;
+  if(!T) return {righe:0, bordoFondo:-windBase, acapo:[]};
   function rotTo(x,y){ return Math.atan2(x,-y)*180/Math.PI; }
   function r5(g){ return Math.round(g/5)*5; }
   function hRiga(k){ return T===1?40:Math.round((40+20*k/(T-1))/5)*5; }
-  function posRiga(list,y,sp,x0){   /* posizioni, rotazioni (a 5°) e semialtezza dell'ingombro ruotato; x0 = bordo sinistro (senza: fila centrata) */
-    var tot=span(list,sp), cur=0, res=[], hd=60, mn=1e9, mx=-1e9, sx=(x0==null)?-tot/2:x0;
-    list.forEach(function(p,i){ if(i) cur+=sp+(p.g.id!==list[i-1].g.id?FIATI_GAP:0);
-      var x=Math.round(sx+cur), yy=Math.round(y), rot=r5(rotTo(x,yy)), t=TYPES[p.g.type], a=rot*Math.PI/180,
+  var archi=out.slice();   /* a questo punto in `out` ci sono solo gli archi */
+  function fondoArchi(mn,mx){   /* il punto più in fondo degli archi che stanno davanti alla pedana (a ±40 cm dai suoi lati) */
+    var m=0; archi.forEach(function(o){ var z=odim(o), a=(o.rot||0)*Math.PI/180, ex=(z.w*Math.abs(Math.cos(a))+z.d*Math.abs(Math.sin(a)))/2, ey=(z.w*Math.abs(Math.sin(a))+z.d*Math.abs(Math.cos(a)))/2;
+      if(o.x+ex>=mn-40 && o.x-ex<=mx+40) m=Math.min(m,o.y-ey); });
+    return m;
+  }
+  function posRiga(row,y,sp){   /* posizioni, rotazioni (a 5°), semialtezza dell'ingombro ruotato, estremi in x; il centro (bnd) sta a x = 0, altrimenti la fila è centrata */
+    var seats=[], cur=0, prev=null, bx=null;
+    row.secs.forEach(function(s,si){ s.forEach(function(p,i){ if(prev){ cur+=sp+(i===0?FIATI_GAP:0); if(i===0 && row.bnd===si-1) bx=(seats[seats.length-1].x+cur)/2; } seats.push({p:p,x:cur}); prev=p; }); });
+    var sx=(bx!=null)?-bx:-cur/2, res=[], hd=60, mn=1e9, mx=-1e9;
+    seats.forEach(function(s){
+      var x=Math.round(s.x+sx), yy=Math.round(y), rot=r5(rotTo(x,yy)), t=TYPES[s.p.g.type], a=rot*Math.PI/180,
           ey=(t.w*Math.abs(Math.sin(a))+t.d*Math.abs(Math.cos(a)))/2, ex=(t.w*Math.abs(Math.cos(a))+t.d*Math.abs(Math.sin(a)))/2;
-      hd=Math.max(hd,ey+FIATI_PAD); mn=Math.min(mn,x-ex-FIATI_PAD); mx=Math.max(mx,x+ex+FIATI_PAD); res.push({p:p,x:x,rot:rot,type:p.g.type}); });
+      hd=Math.max(hd,ey+FIATI_PAD); mn=Math.min(mn,x-ex-FIATI_PAD); mx=Math.max(mx,x+ex+FIATI_PAD); res.push({p:s.p,x:x,rot:rot,type:s.p.g.type}); });
     return {res:res,hd:hd,mn:mn,mx:mx};
   }
-  function riga(list,k,bordoPrec,x0,spMin){   /* passo minimo (da 130 cm) con cui i musicisti ruotati non si toccano; il centro dipende dalla rotazione e viceversa */
-    var rr, yy, sp;
-    for(sp=spMin||FIATI_SP; sp<=FIATI_SP_MAX; sp+=5){
-      yy=(k===0)?-windBase:bordoPrec-60; rr=posRiga(list,yy,sp,x0);
-      for(var it=0; it<4 && k>0; it++){ yy=bordoPrec-rr.hd; rr=posRiga(list,yy,sp,x0); }
-      var pos=rr.res.map(function(s){ return {type:s.type,x:s.x,y:Math.round(yy),rot:s.rot}; });
-      if(strContaClash(pos,-2)===0) break;
-    }
-    rr.yc=Math.round(yy); rr.sp=sp; return rr;
-  }
-  function disegna(sx0){   /* sx0 = {k:{x0,sp}} per le due file dei corni da allineare */
-    var bordo=-windBase, ris=[];
-    file.forEach(function(list,k){
-      var al=sx0&&sx0[k], rr=riga(list,k,bordo,al&&al.x0,al&&al.sp); rr.list=list; ris.push(rr);
-      bordo=rr.yc-Math.ceil(rr.hd);
+  function disegna(sp){
+    var bordo=0, ris=[], urto=false;
+    file.forEach(function(row,k){
+      var yy=(k===0)?-windBase:bordo-60, rr=posRiga(row,yy,sp);
+      for(var it=0; it<4; it++){ yy=(k===0 && !archi.length) ? -windBase : (((k===0)?(fondoArchi(rr.mn,rr.mx)-FIATI_ARIA):bordo)-rr.hd); rr=posRiga(row,yy,sp); }
+      rr.yc=Math.round(yy); bordo=rr.yc-Math.ceil(rr.hd); rr.row=row;
+      var pos=rr.res.map(function(s){ return {type:s.type,x:s.x,y:rr.yc,rot:s.rot}; });
+      if(strContaClash(pos,-2)>0) urto=true;
+      ris.push(rr);
     });
-    return {ris:ris,bordo:bordo};
+    return {ris:ris,bordo:bordo,urto:urto};
   }
-  var D=disegna(null), kDietro=dividi(davanti).length;
-  if(nLeg>0 && nCor>2 && kDietro>0 && kDietro<T){   /* «Corno 1 davanti al 3, 2 davanti al 4»: le due file dei corni partono dallo stesso bordo sinistro (quella più larga resta centrata) */
-    var f=D.ris[0], b=D.ris[kDietro], x0=Math.min(-span(f.list,f.sp)/2, -span(b.list,b.sp)/2), al={}; al[0]={x0:x0,sp:f.sp}; al[kDietro]={x0:x0,sp:b.sp};
-    D=disegna(al);
+  var D, sp;
+  function provaPassi(){ for(sp=FIATI_SP_MIN; sp<=FIATI_SP_MAX; sp+=5){ D=disegna(sp); if(!D.urto) break; } }
+  for(var giro=0; giro<14; giro++){   /* la fila più larga di FIATI_FILA_MAX manda dietro una sezione intera (l'ultima); una sezione sola si divide a metà */
+    T=file.length; provaPassi();
+    var largo=-1, lw=FIATI_FILA_MAX; D.ris.forEach(function(rr,k){ if(rr.mx-rr.mn>lw){ lw=rr.mx-rr.mn; largo=k; } });
+    if(largo<0) break;
+    var row=file[largo];
+    if(row.secs.length>1){ var u=row.secs.pop(); if(row.bnd>=row.secs.length-1) row.bnd=-1; var nx=file[largo+1]; if(nx && nx.wrap) nx.secs.unshift(u); else file.splice(largo+1,0,{secs:[u],bnd:-1,wrap:true}); acapo.unshift(u[0].g.nome); }
+    else { var q=row.secs[0], mezzo=Math.ceil(q.length/2); row.secs=[q.slice(0,mezzo)]; file.splice(largo+1,0,{secs:[q.slice(mezzo)],bnd:-1,wrap:true}); acapo.push(q[0].g.nome+" (divisa)"); }
   }
+  T=file.length; provaPassi();
   D.ris.forEach(function(rr,k){
     var yc=rr.yc;
     if(!aTerra) out.push({type:"pedana", x:Math.round((rr.mn+rr.mx)/2), y:yc, w:Math.ceil((rr.mx-rr.mn)/10)*10+10, d:Math.ceil(2*rr.hd), h:hRiga(k), label:""});
     rr.res.forEach(function(s){ var p=s.p;
       out.push({type:p.g.type, x:s.x, y:yc, rot:s.rot, label:(autoNumbered(p.g.type)?instrBase(p.g.type):(DEFAULT_LABELS[p.g.type]||p.g.nome))+(p.n>1?" "+p.num:"")}); });
   });
-  var bordo=D.bordo;
-  return {righe:T, bordoFondo:bordo};
+  return {righe:T, bordoFondo:D.bordo, acapo:acapo.filter(function(x,i){ return acapo.indexOf(x)===i; })};
 }
+
 function buildOrchestraOut(counts, opts){
   opts=opts||{};
   var out=[];
@@ -35261,7 +35274,7 @@ function buildOrchestraOut(counts, opts){
     var maxD=0, totW=0;
     backs.forEach(function(b){ maxD=Math.max(maxD,TYPES[b.type].d); totW+=TYPES[b.type].w; });
     totW+=70*(backs.length-1);
-    var backY=(FG.righe? backEdge : -windBase)-25-maxD/2, cx=-totW/2;
+    var backY=(FG.righe? backEdge : -windBase)-32-(maxD+90)/2, cx=-totW/2;
     out.push({type:"pedana", x:0, y:backY, w:Math.max(500,totW+150), d:maxD+90, h:20, label:""});  /* riser percussioni */
     backs.forEach(function(b){
       var w=TYPES[b.type].w;
@@ -35281,6 +35294,7 @@ function buildOrchestraOut(counts, opts){
   });
 
   /* 5. podio + dimensionamento palco */
+  out.acapo=FG.acapo;   /* sezioni dei fiati passate in una fila dietro perché la fila non ci stava (le dice il compositore MCP nelle assunzioni) */
   out.push({type:"podio", x:0, y:0, rot:0, label:"Direttore"});
   return out;
 }
