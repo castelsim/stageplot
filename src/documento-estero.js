@@ -371,7 +371,7 @@ var DOC_CAMPI_ETICHETTE={pW:["L (cm)","L (ft-in)"], pD:["P (cm)","P (ft-in)"], p
 function docCmEsatti(c){ var r=Math.round(c), inch=c/CM_PER_IN; return (Math.abs(c-r)>1e-6 && Math.abs(inch-Math.round(inch))<1e-6) ? Math.round(c*100)/100 : r; }
 function docCampoEtichette(){
   var ft=docUnita()==="ft";
-  Object.keys(DOC_CAMPI_SUFFISSI).forEach(function(id){ var e=document.getElementById(id); if(e) e.textContent=DOC_CAMPI_SUFFISSI[id][ft?1:0]; });
+  Object.keys(DOC_CAMPI_SUFFISSI).forEach(function(id){ var e=document.getElementById(id); if(e) var v=DOC_CAMPI_SUFFISSI[id][ft?1:0]; if(typeof I18N!=="undefined" && I18N.lang!=="it"){ if(id==="pPedMisLbl") v=ft?uiT("ped.misuraPiedi"):uiT("ped.misura"); else if(id==="pPedAltLbl") v=ft?uiT("ped.altezzaPiedi"):uiT("ped.altezza"); else if(id==="pAntHU") v=ft?uiT("ped.piediDaTerra"):uiT("ped.metriDaTerra"); } e.textContent=v; });
   Object.keys(DOC_CAMPI_ETICHETTE).forEach(function(id){
     var el=document.getElementById(id); if(!el || !el.getAttribute) return;
     var lb=document.querySelector ? document.querySelector('label[for="'+id+'"]') : null;
