@@ -691,5 +691,27 @@ addEventListener("hashchange", go);})();</script>
   agg();
 })();
 </script>
+<script data-precarico>
+/* PRECARICAMENTO DELL'EDITOR (UX L1, 26/12/2026). Blocco a sé: se la home si rifà, si ricopia così com'è prima di </body>.
+   A pagina ferma scarica in anticipo app.js e icons.js, con gli STESSI indirizzi dell'editor (/app.js e /icons.js, senza
+   parametri): l'editor li trova nella cache del browser e non li riscarica. Niente con il risparmio dati o su rete 2G/3G.
+   Safari non ha <link rel=prefetch>: lì un fetch a bassa priorità. */
+(function(){
+  try{
+    var c=navigator.connection||{};
+    if(c.saveData===true || /^(slow-2g|2g|3g)$/.test(c.effectiveType||"")) return;
+    var file=["/app.js","/icons.js"];
+    var scarica=function(){
+      file.forEach(function(u){
+        var l=document.createElement("link");
+        if(l.relList && l.relList.supports && l.relList.supports("prefetch")){ l.rel="prefetch"; l.as="script"; l.href=u; document.head.appendChild(l); }
+        else if(window.fetch) fetch(u,{priority:"low",credentials:"same-origin"}).then(function(r){ return r.blob(); }).catch(function(){});
+      });
+    };
+    var fermo=function(){ setTimeout(function(){ if(window.requestIdleCallback) requestIdleCallback(scarica,{timeout:2000}); else scarica(); },1000); };   /* un secondo dopo load: l'immagine in cima è già a schermo */
+    if(document.readyState==="complete") fermo(); else addEventListener("load",fermo);
+  }catch(e){}
+})();
+</script>
 </body>
 </html>

@@ -7641,6 +7641,37 @@ t("intestazione 881-1700 px: titolo, versioni e stato cedono prima del gruppo Es
   ok(/\.hdr-variants\{display:inline-flex;align-items:center;height:32px;min-width:62px;flex:0 1 auto;max-width:180px\}/.test(css) && /\.alt-n\{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis\}/.test(css), "alternative: il pulsante cede col NOME (…), «· v7» e il pallino restano");
   ok(!/@media[^{]*max-width:880px[^{]*\{[^}]*#snapSel/.test(blk), "sotto 881 px non si tocca");
 });
+t("tema scuro: Esporta senza fascia dietro i bottoni, canali di Condividi visibili e centrati (26/12)", () => {
+  const css = readFileSync(join(root, "src/styles.css"), "utf8");
+  ok(/body\.dark \.pdf-export\{--pdf-fondo:var\(--surface-raised\)\}/.test(css), "in scuro il colore della scheda");
+  ok(/\.pdf-export \.pdf-exp-foot\{[^}]*background:var\(--pdf-fondo,var\(--surface\)\)\}/.test(css), "il piede usa il colore della scheda");
+  eq((css.match(/linear-gradient\([^\n]*var\(--pdf-fondo,var\(--surface\)\)/g) || []).length, 2, "le due sfumature di scorrimento anche");
+  ok(/\.share-chan\{flex:1;justify-content:center\}/.test(css) && /body\.dark \.share-chan\{border:1px solid var\(--border-strong\)\}/.test(css), "Email, WhatsApp e QR: centrati e con un bordo in scuro");
+  ok(/\.share-invito \.btn\{background:var\(--surface\);border:1px solid var\(--border\)\}/.test(css) && /body\.dark \.share-invito \.btn\{background:var\(--dk-tasto\);border-color:var\(--border-strong\)\}/.test(css), "«Segna come Inviata» si vede sul suo riquadro");
+});
+t("inglese: punto decimale a video, «Direttore» sul podio e sulla spia, pastiglia e categorie (26/12)", () => {
+  const lingua = A.I18N.lang;
+  try {
+    A.I18N.lang = "it"; eq(A.uiDecimali("palco 10,5 × 7,5 m"), "palco 10,5 × 7,5 m", "in italiano la virgola resta");
+    A.I18N.lang = "en";
+    eq(A.uiDecimali("10,5 × 7,5 m"), "10.5 × 7.5 m", "misura del palco");
+    eq(A.uiDecimali("needs 7,4 kW and 3,5 m of cable"), "needs 7.4 kW and 3.5 m of cable", "unità");
+    eq(A.uiDecimali("20,000 characters, hall 2,5"), "20,000 characters, hall 2,5", "senza unità non si tocca (nomi scritti dall'utente)");
+    eq(A.misurePalco(1050, 750), "10.5 × 7.5 m", "la riga del palco");
+    ok(A.docEtichettaAuto({ type: "podio" }, "Direttore") && A.docEtichettaAuto({ type: "wedge" }, "Direttore"), "nome nostro");
+    ok(!A.docEtichettaAuto({ type: "podio" }, "Il mio nome"), "i nomi scritti restano");
+  } finally { A.I18N.lang = lingua; }
+  const en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8"));
+  eq(en["chip.docInInglese"], "Document in English", "pastiglia in inglese");
+  ok(/<span id="docChipTxt">⟦chip\.docInInglese⟧<\/span>/.test(readFileSync(join(root, "index.template.html"), "utf8")), "la pastiglia è tradotta");
+  for (const k of ["cat.microfoniDi", "cat.luciVideo", "cat.palcoPedane", "cat.allestimento"]) ok(en[k].length <= 13, k + " corto: «" + en[k] + "»");
+});
+t("testata 881-1210 px: la pastiglia delle alternative non scende sotto il suo contenuto (26/12)", () => {
+  const css = readFileSync(join(root, "src/styles.css"), "utf8"), html = readFileSync(join(root, "index.template.html"), "utf8");
+  ok(/@media \(min-width:881px\) and \(max-width:1210px\)\{ header #variantBar,header \.pdp-tabs:not\(\[hidden\]\) ~ #variantBar\{min-width:64px\} \}/.test(css), "minimo 64 px, anche accanto alle due schede");
+  ok(/html:not\(\.veste-tavola\) header #snapSel\{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;opacity:0\}/.test(css) && /html:not\(\.veste-tavola\) header #snapWrap>svg\{display:block\}/.test(css) && /<span class="snapwrap" id="snapWrap"/.test(html), "sotto 1100 la griglia è un'icona e il menu si apre toccandola (a veste spenta: la veste ha il suo selettore)");
+  ok(/header \.hdr-actions\{gap:6px;padding-left:4px\}/.test(css), "il gruppo di destra cede pochi px");
+});
 /* Revisione 25/09: col corpo minimo via CSS (origine al centro del testo) i nomi ruotati con
    rotate(a cx cy) giravano attorno a un punto spostato: nella vista girata del telefono finivano lontani. */
 /* Revisione 26/09: il gruppo delle scritte cresce attorno all'ancora del nome, non ogni testo attorno al
@@ -13431,8 +13462,8 @@ t("Solo pedane: il clic su un elemento sopra una pedana va alla pedana; fuori da
     eq(A.pedanaDelClic(ev(p1.id, 300, 300)), null, "clic sulla pedana stessa: nessun dirottamento serve");
   } finally { A.svg = svg0; A.svgPoint = pt0; }
   /* il gesto vero (mouse e dito, stesso pointerdown) passa di qui sia per il clic sia per il doppio clic */
-  ok(/var _gPed = pedanaDelClic\(e\) \|\| sagomaDelClic\(e\);[^\n]*\n\s*var dcG = _gPed \|\| \(e\.target\.closest/.test(appjs), "pointerdown: il doppio clic usa la pedana");
-  ok(/var g = _gPed \|\| \(e\.target\.closest \? e\.target\.closest\("\.item"\)/.test(appjs), "pointerdown: selezione e trascinamento usano la pedana");
+  ok(/var _gPed = pedanaDelClic\(e\) \|\| sagomaDelClic\(e\);[^\n]*\n\s*var dcG = _gPed \|\| siglaDelClic\(e\) \|\| \(e\.target\.closest/.test(appjs), "pointerdown: il doppio clic usa la pedana");
+  ok(/var g = _gPed \|\| siglaDelClic\(e\) \|\| \(e\.target\.closest \? e\.target\.closest\("\.item"\)/.test(appjs), "pointerdown: selezione e trascinamento usano la pedana");
   ok(/function pedanaDelClic\(e\)\{\s*if\(!soloOn\("pedane"\)/.test(appjs), "solo con «Solo pedane» accesa");
   ok(/pedanaSottoPunto\(sortedItems\(\)\.filter\(function\(x\)\{ return itemPickable\(x\); \}\)/.test(appjs), "ordine di disegno e sole pedane visibili");
 }));
@@ -23792,7 +23823,7 @@ t("modelli spenti: il primo avvio apre «Quanto è grande il tuo palco?», non i
   ok(/\} else if\(!deep && !seen\)\{[\s\S]{0,900}wl\.hidden=false;/.test(blocco), "il vecchio ramo (benvenuto) resta, solo per quando i modelli si riaccendono");
   /* la finestra #stageSize è quella di prima, e chi ha già un lavoro non la rivede */
   ok(/function maybeAskStageSize\(explicit\)\{[\s\S]{0,400}isFreshBlankProject\(explicit\)\) return;(?:\s*try\{ unitaIniziali\(\); \}catch\(_e\)\{\}[^\n]*)?\s*showStageSizeModal\(\);/.test(appjs), "maybeAskStageSize si apre solo su progetto nuovo e vuoto");
-  ok(/localStorage\.setItem\("sp_welcome","1"\)/.test(appjs.slice(appjs.indexOf("function confirm()"), appjs.indexOf("function confirm()") + 900)), "sp_welcome si scrive come prima quando si misura il palco");
+  ok(/localStorage\.setItem\("sp_welcome","1"\)/.test(appjs.slice(appjs.indexOf("function confirm(sicuro)"), appjs.indexOf("function confirm(sicuro)") + 1600)), "sp_welcome si scrive come prima quando si misura il palco");
 });
 
 t("modelli spenti: «Nuovo» non apre #modelPicker ma fa «Palco vuoto»", () => {
@@ -26907,7 +26938,16 @@ t("sul telefono il palco largo si gira, e il documento resta dritto", () => {
   try {
     A.isMobile = () => true; A.innerWidth = 402; A.innerHeight = 874;
     A.state.stage = { w: 1600, d: 650, blocks: [{ x: 0, y: 0, w: 1600, d: 650 }] };
-    ok(A.vistaDaRuotare(), "palco largo, telefono in verticale: si gira");
+    /* 26/12, Simone: «di default il palco deve avere questo orientamento» (dritto). La vista girata è solo una scelta dal Menu. */
+    ok(!A.vistaDaRuotare(), "di serie il palco resta dritto, anche largo e col telefono in verticale");
+    mem.sp_vistaRuotata = "off";
+    ok(!A.vistaDaRuotare(), "chi l'aveva spenta: dritto");
+    A.impostaVistaRuotata(true);
+    eq(mem.sp_vistaRuotata, "on", "la scelta esplicita si ricorda");
+    ok(A.vistaDaRuotare(), "scelta dal Menu: si gira");
+    A.impostaVistaRuotata(false);
+    ok(!("sp_vistaRuotata" in mem) && !A.vistaDaRuotare(), "tolta la scelta, torna dritto");
+    mem.sp_vistaRuotata = "on";
     A.innerWidth = 874; A.innerHeight = 402;
     ok(!A.vistaDaRuotare(), "telefono in orizzontale: resta dritto");
     A.innerWidth = 402; A.innerHeight = 874;
@@ -26916,9 +26956,7 @@ t("sul telefono il palco largo si gira, e il documento resta dritto", () => {
     A.state.stage = { w: 1600, d: 650, blocks: [{ x: 0, y: 0, w: 1600, d: 650 }] };
     A.isMobile = () => false;
     ok(!A.vistaDaRuotare(), "col mouse, mai");
-    A.isMobile = () => true; mem.sp_vistaRuotata = "off";
-    ok(!A.vistaDaRuotare(), "chi l'ha spenta la ritrova spenta");
-    delete mem.sp_vistaRuotata;
+    A.isMobile = () => true;
     /* le conversioni: il pubblico (y grande) va a DESTRA (X grande), il fondo palco a sinistra */
     A.viewRot = 90;
     const w = { x: 1200, y: 600 }, v = { x: w.y, y: -w.x };
@@ -26991,11 +27029,11 @@ t("N11_usa_3 · telefono: quota della profondità dritta in vista girata, Esport
   ok(/id="variantBar" role="group"/.test(readFileSync(join(root, "index.template.html"), "utf8")), "A4: #variantBar ammette un button[aria-haspopup]");
 });
 
-t("col pizzico la vista resta dove la si lascia, e una mappa dice dove si e'", () => {
+t("col pizzico la vista resta dove la si lascia, e la mappina non c'e' piu'", () => {
   /* 13/09 — «B col pizzico». Il pizzico c'era, ma dopo ogni ritocco — e dopo ogni trascinamento del
      palco — ensureVisible rifaceva tutto il palco: ingrandire serviva per un gesto solo. */
-  ok(/vistaUtente=true; syncMinimap\(\);( aderisciSelezionePresto\(\);)?   \/\* B:/.test(appjs), "il pizzico rende la vista dell'utente");   /* 26/09: dopo il pizzico si rimisura anche la selezione */
-  ok(/if\(Math\.hypot\(e\.clientX-drag\.px, e\.clientY-drag\.py\)>4\)\{ vistaUtente=true; syncMinimap\(\); \}/.test(appjs), "anche trascinare il palco, ma non un tocco fermo");
+  ok(/vistaUtente=true;( aderisciSelezionePresto\(\);)?   \/\* B:/.test(appjs), "il pizzico rende la vista dell'utente");   /* 26/09: dopo il pizzico si rimisura anche la selezione */
+  ok(/if\(Math\.hypot\(e\.clientX-drag\.px, e\.clientY-drag\.py\)>4\)\{ vistaUtente=true; \}/.test(appjs), "anche trascinare il palco, ma non un tocco fermo");
   ok(/function fitTo\(x0,y0,x1,y1\)\{ fitVb\(x0,y0,x1,y1\); vistaUtente=false; render\(\); \}/.test(appjs), "«Adatta» la restituisce");
   /* pizzico e rotella muovono vb: devono ragionare nella VISTA, non nel palco, o con la vista girata lo zoom scappa di lato */
   ok(/mid0:svgPointView\(\{clientX:mx, clientY:my\}\)/.test(appjs), "il pizzico tiene fermo il punto nella vista");
@@ -27021,9 +27059,46 @@ t("col pizzico la vista resta dove la si lascia, e una mappa dice dove si e'", (
     eq([A.vb.x + A.vb.w / 2, A.vb.y + A.vb.h / 2], [700, -1500], "con la vista girata, al centro nelle coordinate della vista");
   } finally { A.render = r0; A.viewRot = 0; reset(); }
   const html = leggiShell();
-  ok(/id="mMini"/.test(html) && /id="mRotChip"/.test(html) && /data-act="rot"/.test(html), "mappa, avviso e interruttore nel menu ci sono");
-  ok(/getElementById\("mMini"\); if\(m\) m\.addEventListener\("click", function\(\)\{ fitStage\(\); \}\)/.test(appjs), "la mappa rimette tutto il palco");
+  ok(/id="mRotChip"/.test(html) && /data-act="rot"/.test(html), "avviso e interruttore nel menu ci sono");
+  /* 26/12, Simone: «su mobile togli questa visualizzazione di zoom» — la mappina non c'è più, né il CSS che le faceva posto */
+  ok(!/mMini|m-mini/.test(html) && !/syncMinimap|mMini/.test(appjs) && !/mMini|m-mini/.test(stylesCss), "nessuna traccia della mappina");
+  ok(/getElementById\("mFit"\); if\(f\) f\.addEventListener\("click", function\(\)\{ document\.getElementById\("bFit"\)\.click\(\); \}\)/.test(appjs), "il pulsante in basso a destra rimette tutto");
   ok(/impostaVistaRuotata\(false\);/.test(appjs), "l'avviso raddrizza la vista");
+});
+
+t("telefono, palco dritto (26/12): tutto il palco, largo quanto si può, mai sotto i pulsanti, e ruotando il telefono si rifà l'inquadratura", () => {
+  const m0 = A.isMobile, st0 = A.state.stage, v0 = A.viewRot, c0 = A.fitCoperture;
+  try {
+    A.isMobile = () => true; A.viewRot = 0;
+    /* la vista contiene tutto il palco (con le scritte) e il palco occupa la gran parte della larghezza */
+    const prova = (w, d, cw, ch, coperture) => {
+      A.state.stage = { w, d, blocks: [{ x: 0, y: 0, w, d }] };
+      A.fitCoperture = () => coperture || [];
+      withCanvas(cw, ch, () => A.fitStage());
+      const k = A.vb.w / cw, dec = A.stageDecorBounds();
+      return { k, dec, sx: (0 - A.vb.x) / k, dx: (w - A.vb.x) / k, alto: (dec.y0 - A.vb.y) / k, basso: (dec.y1 - A.vb.y) / k, destra: (dec.x1 - A.vb.x) / k };
+    };
+    for (const [w, d] of [[1700, 700], [1100, 800], [600, 1200]]) {
+      const r = prova(w, d, 390, 735);
+      ok(r.alto >= -0.5 && r.basso <= 735.5 && r.sx >= 0 && r.dx <= 390.5, w + "×" + d + ": tutto dentro");
+      ok(Math.abs(r.alto - (735 - r.basso)) < 1 || r.basso > 700, w + "×" + d + ": centrato in verticale");
+    }
+    const largo = prova(1700, 700, 390, 735);
+    ok((largo.dx - largo.sx) / 390 >= 0.9, "palco 17×7 a 390 px: almeno il 90 % della larghezza (era " + Math.round((largo.dx - largo.sx) / 3.9) + " %)");
+    /* un palco stretto e profondo arriverebbe sotto il pulsante in basso a destra: l'area utile si ferma sopra */
+    const bottone = [{ x0: 390 - 60, y0: 735 - 60, x1: 390, y1: 735 }];
+    const libero = prova(600, 1200, 390, 735), coperto = prova(600, 1200, 390, 735, bottone);
+    ok(libero.basso > 735 - 60 && libero.destra > 390 - 60, "senza pulsante il palco profondo ci arriverebbe sotto");
+    ok(coperto.basso <= 735 - 60 + 0.5, "col pulsante, finisce sopra: " + Math.round(coperto.basso));
+    ok(Math.abs(coperto.alto - (735 - 60 - coperto.basso)) < 1, "ed è centrato nello spazio che resta");
+    /* 6×10,5: ci arriva sotto, ma ci sta anche alla stessa scala nello spazio che resta: va centrato lì, non appoggiato in alto */
+    const l2 = prova(600, 1050, 390, 735), c2 = prova(600, 1050, 390, 735, bottone);
+    ok(l2.basso > 735 - 60 && c2.k === l2.k && c2.basso <= 735 - 60 + 0.5, "6×10,5: sale sopra il pulsante senza rimpicciolire");
+    ok(Math.abs(c2.alto - (735 - 60 - c2.basso)) < 1 && c2.alto > 5, "6×10,5: centrato nello spazio sopra il pulsante");
+    /* se il palco non ci arriva, il pulsante non ruba niente */
+    eq(prova(1700, 700, 390, 735, bottone).k, largo.k, "palco largo: stessa scala col pulsante");
+  } finally { A.isMobile = m0; A.state.stage = st0; A.viewRot = v0; A.fitCoperture = c0; reset(); }
+  ok(/var _w=window\.innerWidth; if\(_w!==_fitLarghezza\)\{ _fitLarghezza=_w; if\(isMobile\(\) && !vistaUtente && !\(zoomSel && zoomSel\.on\)\) fit\(\); \}/.test(appjs), "telefono ruotato: si rifà l'inquadratura, ma non quando cambia solo l'altezza (tastiera)");
 });
 
 t("un palco creato da un modello si chiama col suo nome anche nella barra del telefono", () => {
@@ -28928,7 +29003,7 @@ t("il riquadro di selezione sta sul disegno vero, con il tratto costante a scher
   ok(/for\(var ci=0;ci<nc;ci\+\+\)/.test(f), "scorre i figli con un tetto (nel DOM finto dei test un ciclo aperto non finiva)");
   const r = appjs.slice(appjs.indexOf("function render(){"), appjs.indexOf("function render(){") + 1500);
   ok(/reindexItemNodes\(\);\s*aderisciSelezione\(\);/.test(r), "dopo ogni ridisegno");
-  ok((appjs.match(/syncMinimap\(\); aderisciSelezionePresto\(\);/g) || []).length === 2, "e dopo zoom e pizzico");
+  ok((appjs.match(/vistaUtente=true; aderisciSelezionePresto\(\);/g) || []).length === 2, "e dopo zoom e pizzico");
   /* comportamento (non il testo della funzione): la maniglia di rotazione parte dal bordo alto del riquadro misurato
      sul disegno (_selFit), e senza misura dal bordo del riquadro di calcolo; il pomello sta 22 px sopra */
   reset();
@@ -37299,6 +37374,31 @@ t("Import organico: dopo «Rivedi organico» con «Adatta» la misura di prima �
     A.orgImportApplica(c, { clear: true, fit: true }); A.orchWarnContinua();
     ok(!/10 × 6/.test(toast.join(" ")) && /11 × 7/.test(toast.join(" ")), "misura cambiata a mano: " + toast.join(" "));
   } finally { A.window.__toast = vecchio; A.pendingOut = null; reset(); }
+});
+t("Import organico: dopo «Continua», il secondo import non ripete l'avviso del palco (26/12)", () => {
+  const c = impC("16-14-12-10-8; cr4-tr2-trb3-tu1; fl2-o2-cl2-fg2; arpa; timpani"), toast = [], vecchio = A.window.__toast;
+  A.window.__toast = (m) => toast.push(m);
+  try {
+    A.loadDoc({ titolo: "Prova", stage: { w: 1000, d: 600, blocks: [{ x: 0, y: 0, w: 1000, d: 600 }] }, inputs: [], outputs: [], items: [] });
+    A.orgImportApplica(c, { clear: true, fit: true }); eq(!!A.pendingOut, true, "premessa: c'è la finestra «Organico troppo grande»");
+    A.orchWarnContinua(); ok(/Palco 10 × 6/.test(toast.join(" ")), "al primo import il cambio di palco si dice: " + toast.join(" "));
+    toast.length = 0; A.orgImportApplica(c, { clear: true, fit: false }); if (A.pendingOut) A.orchWarnContinua();
+    ok(toast.length > 0 && !/Palco 10 × 6/.test(toast.join(" ")), "il palco non è cambiato, l'avviso tace: " + toast.join(" "));
+  } finally { A.window.__toast = vecchio; A.pendingOut = null; reset(); }
+});
+t("tocco sul nome: dentro la sigla vince il suo musicista, non chi è disegnato sopra lì accanto (26/12)", () => {
+  const r = (x, y) => ({ left: x, right: x + 8, top: y, bottom: y + 6 }), sigle = [{ g: "tr2", r: r(100, 100) }, { g: "cl1", r: r(100, 110) }];
+  eq(A.siglaSotto(104, 103, sigle), "tr2", "al centro della sigla");
+  eq([A.siglaSotto(104, 107, sigle), A.siglaSotto(104, 109, sigle)], ["tr2", "cl1"], "fra due, il centro più vicino");
+  eq([A.siglaSotto(104, 96, sigle), A.siglaSotto(120, 103, sigle)], [null, null], "oltre il margine non ruba il tocco");
+  ok(/var g = _gPed \|\| siglaDelClic\(e\) \|\| \(e\.target\.closest/.test(appjs) && /var dcG = _gPed \|\| siglaDelClic\(e\)/.test(appjs), "clic e doppio clic la usano");
+});
+t("a schermo la quota sul fianco non sale sul gradone accanto: cresce dal capo libero; in stampa resta centrata (26/12)", () => {
+  const alto = { id: 1, type: "pedanacoro", x: 600, y: 100, w: 854, d: 120, rot: 0, h: 100 }, basso = { id: 2, type: "pedanacoro", x: 600, y: 222, w: 1110, d: 120, rot: 0, h: 80 };
+  const lato = alto.w / 2 + 12;
+  eq([A.pedanaCapoBloccato(alto, lato, [alto, basso]), A.pedanaCapoBloccato(basso, basso.w / 2 + 12, [alto, basso]), A.pedanaCapoBloccato(alto, lato, [alto])], [1, 0, 0], "solo il capo occupato");
+  const giro = { ...alto, rot: 180 }; eq(A.pedanaCapoBloccato(giro, -lato, [giro, basso]), -1, "pedana girata: il capo si misura nelle sue coordinate");
+  ok(/if\(_lblSchermo && !lb && t\.riser && \(rside==="left" \|\| rside==="right"\)\)\{\s*var _capo=pedanaCapoBloccato/.test(appjs), "solo a video");
 });
 t("in inglese: «Timpani (single)» e «1 channel» al singolare; in italiano come prima", () => {
   const conta = (n) => A.uiT("cl.canali", { n });
@@ -58793,6 +58893,120 @@ t("Testata telefono · il «·» sta a metà fra la misura e lo stato (margine c
   ok(/\.mtop-sub \.doc-chip-m::before\{content:"·";margin-right:1px\}/.test(stylesCss), "da 400 px");
   ok(/\.doc-chip-m svg\{[^}]*transform:translateX\(-\.25px\)\}/.test(stylesCss) && /\.doc-chip-m\.warn svg\{transform:translateX\(\.5px\)\}/.test(stylesCss) && /\.doc-chip-m:not\(:has\(svg\)\) \.dc-t\{margin-left:\.5px\}/.test(stylesCss), "ogni forma compensa il suo vuoto");
   ok(/@media \(max-width:399px\)\{[\s\S]{0,200}?\.mtop-sub \.doc-chip-m::before\{margin-right:-1px\}/.test(stylesCss), "sotto i 400 px");
+});
+
+/* ───────── UX L1 (26/12/2026): partenza veloce e misure giuste ───────── */
+const landingHtml = () => readFileSync(join(root, "index.html"), "utf8");
+function provaPrecarico(o) {
+  const m = /<script data-precarico>([\s\S]*?)<\/script>/.exec(landingHtml()); ok(m, "la home ha lo script del precaricamento (data-precarico)");
+  const link = [], scaricati = [], ascolti = {}, attese = [];
+  const ctx = {
+    navigator: o.conn === undefined ? {} : { connection: o.conn },
+    document: { readyState: o.stato || "complete", head: { appendChild: (e) => link.push(e) },
+      createElement: () => ({ relList: o.prefetch === false ? { supports: () => false } : { supports: (r) => r === "prefetch" } }) },
+    addEventListener: (k, f) => { ascolti[k] = f; }, setTimeout: (f, ms) => { attese.push(ms); if (o.fermaAttesa !== true) f(); return 0; },
+    fetch: (u, opt) => { scaricati.push([u, opt && opt.priority]); return { then: () => ({ catch: () => {} }) }; },
+  };
+  ctx.window = ctx;
+  if (o.idle) ctx.requestIdleCallback = (f) => f();
+  vm.createContext(ctx); vm.runInContext(m[1], ctx);
+  return { link: link.map((l) => [l.rel, l.as, l.href]), scaricati, ascolti, attese };
+}
+const I_DUE = [["prefetch", "script", "/app.js"], ["prefetch", "script", "/icons.js"]];
+t("UX L1 · la home precarica app.js e icons.js con gli stessi indirizzi dell'editor", () => {
+  eq(provaPrecarico({}).link, I_DUE);
+  eq(provaPrecarico({ conn: { effectiveType: "4g", saveData: false } }).link, I_DUE);
+  const shell = leggiShell(), sw = readFileSync(join(root, "sw.js"), "utf8");
+  ["/app.js", "/icons.js"].forEach((u) => { ok(shell.includes('src="' + u + '"'), "l'editor chiede " + u); ok(sw.includes('"' + u + '": 1'), "il service worker lo tratta da shell: " + u); });
+});
+t("UX L1 · risparmio dati o rete 2G/3G: la home non scarica nessun file dell'editor", () => {
+  [{ saveData: true, effectiveType: "4g" }, { effectiveType: "3g" }, { effectiveType: "2g" }, { effectiveType: "slow-2g" }].forEach((conn) => {
+    const r = provaPrecarico({ conn }); eq([r.link, r.scaricati], [[], []], JSON.stringify(conn));
+    const s = provaPrecarico({ conn, prefetch: false }); eq([s.link, s.scaricati], [[], []], "Safari " + JSON.stringify(conn));
+  });
+});
+t("UX L1 · dove prefetch non c'è (Safari) la home usa fetch a bassa priorità sugli stessi indirizzi; e sempre dopo load", () => {
+  const r = provaPrecarico({ prefetch: false });
+  eq([r.link, r.scaricati], [[], [["/app.js", "low"], ["/icons.js", "low"]]]);
+  const a = provaPrecarico({ stato: "loading" });
+  eq([a.link, typeof a.ascolti.load], [[], "function"], "prima di load non parte niente");
+  const f = provaPrecarico({ fermaAttesa: true, idle: true });
+  eq([f.link, f.attese.length === 1 && f.attese[0] >= 1000], [[], true], "a pagina ferma: almeno un secondo dopo load, per non toccare l'immagine principale");
+});
+
+t("UX L1 · «Apro il palco…» c'è nella shell, HTML e CSS puri, e app.js la toglie appena pronta", () => {
+  const shell = leggiShell();
+  ok(/<body>\s*(?:<!--[\s\S]*?-->\s*)?<div id="apriPalco" role="status"><span[^>]*>Apro il palco…<\/span><\/div>/.test(shell), "prima cosa del body");
+  ok(/#apriPalco\{[^}]*position:fixed[^}]*pointer-events:none/.test(stylesCss), "al centro e senza fermare i tocchi");
+  const fine = appjs.slice(appjs.lastIndexOf("__appPronta") - 300);
+  ok(/getElementById\("apriPalco"\)[\s\S]*removeChild[\s\S]*window\.__appPronta=true/.test(fine), "tolta alla fine di app.js");
+  const g = /<script data-browser-vecchi>([\s\S]*?)<\/script>/.exec(readFileSync(join(root, "index.template.html"), "utf8"))[1];
+  ok(/function mostra\(\)\{[\s\S]{0,400}getElementById\("apriPalco"\)[^\n]*ap\.parentNode\.removeChild\(ap\)/.test(g), "se l'app non parte, «Apro il palco…» non resta a mentire");
+});
+t("UX L1 · «Apro il palco…» in inglese con ?lang=en o con la lingua ricordata", () => {
+  const m = /<script data-apri-lingua>([\s\S]*?)<\/script>/.exec(readFileSync(join(root, "index.template.html"), "utf8")); ok(m, "script della lingua");
+  const en = JSON.parse(readFileSync(join(root, "i18n/en.json"), "utf8"))["avvio.apro"];
+  const prova = (search, salvata) => {
+    const span = { textContent: "Apro il palco…" };
+    const ctx = { location: { search }, localStorage: { getItem: () => salvata }, document: { getElementById: () => ({ firstChild: span }) } };
+    vm.createContext(ctx); vm.runInContext(m[1], ctx); return span.textContent;
+  };
+  eq([prova("?lang=en", null), prova("", "en"), prova("?veste=tavola&lang=en", null)], [en, en, en]);
+  eq([prova("", null), prova("?lang=it", "en"), prova("?lang=fr", null)], ["Apro il palco…", "Apro il palco…", "Apro il palco…"]);
+});
+
+function finestraMisure() {
+  const el = (extra) => { const asc = {}, att = {}; const e = Object.assign({ value: "", hidden: false, textContent: "", sel: null, fuoco: 0,
+    addEventListener: (k, f) => { (asc[k] ||= []).push(f); },
+    manda: (k, ev) => { const v = Object.assign({ type: k, target: e, prevenuto: false, preventDefault() { this.prevenuto = true; } }, ev || {}); (asc[k] || []).forEach((f) => f(v)); return v; },
+    getAttribute: (k) => (k in att ? att[k] : null), setAttribute: (k, v) => { att[k] = String(v); },
+    focus: () => { e.fuoco++; e.manda("focus"); }, select: () => { e.sel = e.value; }, setSelectionRange: (a, b) => { e.sel = e.value.slice(a, b); },
+  }, extra || {}); return e; };
+  const unita = () => ({ textContent: "m" });
+  const u1 = unita(), u2 = unita();
+  const els = { stageSize: el({ hidden: true }), ssW: el({ parentNode: { querySelector: () => u1 } }), ssD: el({ parentNode: { querySelector: () => u2 } }),
+    ssErr: el({ hidden: true }), ssGo: el(), ssUnknown: el(), ssConf: el({ hidden: true }), ssConfTxt: el(), ssConfNo: el(), ssConfSi: el(), ssPiede: el() };
+  const B = loadApp(null, null, els); B.orcSeatsRedraw = () => {}; B.setTimeout = (f) => { f(); return 0; };
+  const apri = () => { B.__stageSizeOpen = false; B.showStageSizeModal(); };
+  const scrivi = (id, v) => { els[id].value = v; els[id].manda("input"); };
+  return { B, els, apri, scrivi };
+}
+t("UX L1 · misure: toccando larghezza o profondità il numero è selezionato, finché non lo si riscrive", () => {
+  const { els, apri, scrivi } = finestraMisure(); apri();
+  ["ssW", "ssD"].forEach((id) => {
+    const c = els[id]; c.sel = null; c.manda("focus"); eq(c.sel, c.value, id + " al fuoco");
+    ok(c.manda("mouseup").prevenuto, id + ": il rilascio del dito non toglie la selezione");
+    ok(!c.manda("mouseup").prevenuto, id + ": il tocco dopo mette il cursore come sempre");
+    c.sel = null; c.manda("click"); eq(c.sel, c.value, id + ": già a fuoco (Safari) e mai toccato: il tocco seleziona");
+    scrivi(id, "4"); c.sel = null; c.manda("click"); eq(c.sel, null, id + ": dopo aver scritto il tocco non riseleziona");
+  });
+  apri(); els.ssD.sel = null; els.ssD.manda("click"); eq(els.ssD.sel, els.ssD.value, "riaperta la finestra si riparte");
+});
+t("UX L1 · sopra 40 m si chiede «è giusto?»: Sì crea il palco, Correggi torna al campo", () => {
+  const { B, els, apri, scrivi } = finestraMisure();
+  const palco = () => [B.state.stage.w, B.state.stage.d];
+  apri(); const prima = palco(); scrivi("ssW", "6"); scrivi("ssD", "84"); els.ssGo.manda("click");
+  eq([palco(), els.ssConf.hidden, els.ssConfTxt.textContent], [prima, false, "Palco di 84 m: è giusto?"]);
+  eq(els.ssPiede.hidden, true, "resta una sola domanda con i suoi due bottoni");
+  const f = els.ssD.fuoco; els.ssConfNo.manda("click");
+  eq([palco(), els.ssConf.hidden, els.ssPiede.hidden, els.ssD.fuoco > f, els.ssD.sel], [prima, true, false, true, "84"]);
+  els.ssGo.manda("click"); els.ssConfSi.manda("click");
+  eq([palco(), els.stageSize.hidden], [[600, 8400], true]);
+});
+t("UX L1 · 40 m giusti non chiedono; la domanda sparisce se si ritocca il numero o si riapre", () => {
+  const { B, els, apri, scrivi } = finestraMisure();
+  apri(); scrivi("ssW", "40"); scrivi("ssD", "40"); els.ssGo.manda("click");
+  eq([B.state.stage.w, B.state.stage.d, els.stageSize.hidden], [4000, 4000, true]);
+  apri(); scrivi("ssW", "41"); scrivi("ssD", "50"); els.ssGo.manda("click");
+  eq(els.ssConfTxt.textContent, "Palco di 41 × 50 m: è giusto?");
+  scrivi("ssW", "12"); eq([els.ssConf.hidden, els.ssPiede.hidden], [true, false], "ritoccato");
+  els.ssGo.manda("click"); eq(els.ssConf.hidden, false); apri(); eq([els.ssConf.hidden, els.ssPiede.hidden], [true, false], "riaperta");
+});
+t("UX L1 · con la domanda aperta, Invio sui suoi bottoni non richiede da capo e Invio nel campo non crea il palco", () => {
+  const { B, els, apri, scrivi } = finestraMisure(); apri(); const prima = [B.state.stage.w, B.state.stage.d]; scrivi("ssD", "84"); els.ssGo.manda("click");
+  const sul = els.stageSize.manda("keydown", { key: "Enter", target: els.ssConfSi }); ok(!sul.prevenuto, "il bottone riceve il suo Invio");
+  els.stageSize.manda("keydown", { key: "Enter", target: els.ssD }); eq([B.state.stage.w, B.state.stage.d], prima);
+  eq(els.ssConf.hidden, false);
 });
 
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
