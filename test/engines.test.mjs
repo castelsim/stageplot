@@ -29201,7 +29201,8 @@ t("PDF: se i nomi escono illeggibili e l'A3 li rende leggibili, l'Esporta lo dic
   /* revisione 28/09: nei PDF veri 35 nomi su 35 sotto 7 pt in A4. Da 1:80 in su escono a 1,75 mm ≈ 5 pt. */
   ok(Math.abs(A.pdfNomiPt(100) - 4.96) < 0.05, "1:100 → 5 pt: " + A.pdfNomiPt(100));
   ok(Math.abs(A.pdfNomiPt(50) - 7.94) < 0.05, "1:50 → 7,9 pt");
-  const s0 = JSON.stringify(A.state.stage);
+  const s0 = JSON.stringify(A.state.stage), it0 = A.state.items;
+  A.state.items = [];   /* gli elementi lasciati da un altro test entrano nel disegno e cambiano la scala */
   try {
     A.state.stage = { w: 1000, d: 700, blocks: [{ x: 0, y: 0, w: 1000, d: 700 }] };   /* 10×7 m: A4 a 1:100, A3 a 1:50 */
     const c = A.pdfConsiglioA3("a4", "auto", "");
@@ -29214,7 +29215,7 @@ t("PDF: se i nomi escono illeggibili e l'A3 li rende leggibili, l'Esporta lo dic
     A.state.stage = { w: 4200, d: 2500, blocks: [{ x: 0, y: 0, w: 4200, d: 2500 }] };
     eq(A.resolveScale("a4", "auto", A.pdfOrientValue("a4", "auto", ""), A.cartHFor("", "a4", "landscape")), A.resolveScale("a3", "auto", A.pdfOrientValue("a3", "auto", ""), A.cartHFor("", "a3", "landscape")), "premessa: l'A3 ha la stessa scala");
     eq(A.pdfConsiglioA3("a4", "auto", ""), null, "se l'A3 non aiuta, il consiglio non si dà");
-  } finally { A.state.stage = JSON.parse(s0); }
+  } finally { A.state.stage = JSON.parse(s0); A.state.items = it0; }
   ok(/id=\\"pdfToA3\\">"\+uiT\("esporta\.passaA3"\)/.test(appjs), "e il pulsante porta all'A3");
 });
 t("UX L3: l'avviso di scala e quello del palco sbagliato sono in italiano e in inglese", () => {
