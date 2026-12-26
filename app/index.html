@@ -2523,6 +2523,18 @@ svg.names-hidden .orc-name{display:none}
   .mtop-sub .doc-chip-m::before{content:"·";margin-right:2px}
   .mtop-sub .doc-chip-m svg{width:12px;height:12px;flex:0 0 auto}
   .mtop-sub .doc-chip-m.warn{color:var(--danger);font-weight:600}
+  /* 26/12: con la pillola «Produzione» la misura resta intera (prima «Palco 1…», o spariva lasciando un «·»): cede lo stato, poi la pillola diventa icona */
+  .mtop-sub:has(.sc-pill-m:not([hidden])) #mStageSum{flex:0 0 auto}
+  .mtop-sub:has(.sc-pill-m:not([hidden])) .doc-chip-m:not([hidden]){flex:0 1 auto;max-width:none}
+  #mStageSum:empty ~ .doc-chip-m::before{content:none}
+  .mtop-sub:has(.sc-pill-m:not([hidden])) .doc-chip-m.solo-segno:not([hidden]){flex:0 0 auto;overflow:visible;position:relative}
+  .mtop-sub .doc-chip-m.solo-segno .dc-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .mtop-sub .doc-chip-m.solo-segno:not(:has(svg))::after{content:"…"}   /* mentre salva non c'è icona */
+  .mtop-sub .doc-chip-m.solo-segno.invito::after{content:"";position:absolute;top:-12px;right:-4px;bottom:-12px;left:-4px}   /* «Accedi» col dito anche quando è solo il segno */
+  .sc-pill-m svg{display:none;width:12px;height:12px;vertical-align:-2px}
+  .sc-pill-m.solo-icona{padding:0 7px}
+  .sc-pill-m.solo-icona svg{display:block;margin:1px 0}
+  .sc-pill-m.solo-icona .sc-pill-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .mtbtn{flex:0 0 auto;width:44px;height:44px;border:none;border-radius:var(--rad-ctl-9);background:none;font-size:16px;cursor:pointer;color:var(--text-2);display:inline-flex;align-items:center;justify-content:center;transition:background .12s var(--ease)}
   .mtbtn svg{width:22px;height:22px}
   .mtbtn:active{background:var(--n-100)}
@@ -5860,7 +5872,7 @@ body.stage-edit #dragHint,body.props-expanded #dragHint{display:none}
     <a class="mtop-logo" href="/" aria-label="stageplot.it, vai alla home" data-t-aria-label="barra.vaiAllaHome"><svg viewBox="0 0 460 460" aria-hidden="true" focusable="false"><g transform="translate(0.00 0.00) scale(1.00000)"><rect x="0" y="0" width="460" height="460" rx="100" fill="#0f172a"/><circle cx="308.4" cy="320.0" r="16" fill="#aeb8c9"/><circle cx="275.5" cy="287.1" r="16" fill="#aeb8c9"/><circle cx="230.5" cy="275.0" r="16" fill="#aeb8c9"/><circle cx="185.5" cy="287.1" r="16" fill="#aeb8c9"/><circle cx="152.6" cy="320.0" r="16" fill="#aeb8c9"/><circle cx="369.1" cy="285.0" r="16" fill="#d5dae3"/><circle cx="333.3" cy="242.4" r="16" fill="#d5dae3"/><circle cx="285.2" cy="214.6" r="16" fill="#d5dae3"/><circle cx="230.5" cy="205.0" r="16" fill="#d5dae3"/><circle cx="175.8" cy="214.6" r="16" fill="#d5dae3"/><circle cx="127.7" cy="242.4" r="16" fill="#d5dae3"/><circle cx="91.9" cy="285.0" r="16" fill="#d5dae3"/><circle cx="429.7" cy="250.0" r="16" fill="#ffffff"/><circle cx="393.1" cy="202.4" r="16" fill="#ffffff"/><circle cx="345.5" cy="165.8" r="16" fill="#ffffff"/><circle cx="290.0" cy="142.8" r="16" fill="#ffffff"/><circle cx="230.5" cy="135.0" r="16" fill="#ffffff"/><circle cx="171.0" cy="142.8" r="16" fill="#ffffff"/><circle cx="115.5" cy="165.8" r="16" fill="#ffffff"/><circle cx="67.9" cy="202.4" r="16" fill="#ffffff"/><circle cx="31.3" cy="250.0" r="16" fill="#ffffff"/><rect x="195.5" y="339.0" width="70" height="52" rx="14" fill="#366fed"/><circle cx="230.5" cy="365" r="12" fill="none" stroke="#ffffff" stroke-width="6"/></g></svg></a>
     <div class="mtop-id">
       <input aria-label="Titolo del progetto" data-t-aria-label="tel.top.titolo" type="text" id="mTitle" placeholder="Dai un nome al palco" data-t-placeholder="tel.top.nomeDelPalco">
-      <div class="mtop-sub"><span id="mStageSum" data-t="tel.palco.sommario">Palco</span><span class="doc-chip doc-chip-m" id="docStateM" role="status" hidden></span><button type="button" id="mScheda" class="sc-pill sc-pill-m" aria-haspopup="dialog" hidden data-t="scheda.pastiglia">Produzione</button></div>
+      <div class="mtop-sub"><span id="mStageSum" data-t="tel.palco.sommario">Palco</span><span class="doc-chip doc-chip-m" id="docStateM" role="status" hidden></span><button type="button" id="mScheda" class="sc-pill sc-pill-m" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/></svg><span class="sc-pill-t" data-t="scheda.pastiglia">Produzione</span></button></div>
     </div>
     <button class="mtbtn" id="mUndo" aria-label="Annulla" data-t-aria-label="tel.top.annulla"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-1"/></svg></button>
     <button class="mtbtn" id="mRedo" aria-label="Ripeti" data-t-aria-label="tel.top.ripeti"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h1"/></svg></button>

@@ -2383,6 +2383,18 @@ svg.names-hidden .orc-name{display:none}
   .mtop-sub .doc-chip-m::before{content:"·";margin-right:2px}
   .mtop-sub .doc-chip-m svg{width:12px;height:12px;flex:0 0 auto}
   .mtop-sub .doc-chip-m.warn{color:var(--danger);font-weight:600}
+  /* 26/12: con la pillola «Produzione» la misura resta intera (prima «Palco 1…», o spariva lasciando un «·»): cede lo stato, poi la pillola diventa icona */
+  .mtop-sub:has(.sc-pill-m:not([hidden])) #mStageSum{flex:0 0 auto}
+  .mtop-sub:has(.sc-pill-m:not([hidden])) .doc-chip-m:not([hidden]){flex:0 1 auto;max-width:none}
+  #mStageSum:empty ~ .doc-chip-m::before{content:none}
+  .mtop-sub:has(.sc-pill-m:not([hidden])) .doc-chip-m.solo-segno:not([hidden]){flex:0 0 auto;overflow:visible;position:relative}
+  .mtop-sub .doc-chip-m.solo-segno .dc-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .mtop-sub .doc-chip-m.solo-segno:not(:has(svg))::after{content:"…"}   /* mentre salva non c'è icona */
+  .mtop-sub .doc-chip-m.solo-segno.invito::after{content:"";position:absolute;top:-12px;right:-4px;bottom:-12px;left:-4px}   /* «Accedi» col dito anche quando è solo il segno */
+  .sc-pill-m svg{display:none;width:12px;height:12px;vertical-align:-2px}
+  .sc-pill-m.solo-icona{padding:0 7px}
+  .sc-pill-m.solo-icona svg{display:block;margin:1px 0}
+  .sc-pill-m.solo-icona .sc-pill-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .mtbtn{flex:0 0 auto;width:44px;height:44px;border:none;border-radius:var(--rad-ctl-9);background:none;font-size:16px;cursor:pointer;color:var(--text-2);display:inline-flex;align-items:center;justify-content:center;transition:background .12s var(--ease)}
   .mtbtn svg{width:22px;height:22px}
   .mtbtn:active{background:var(--n-100)}

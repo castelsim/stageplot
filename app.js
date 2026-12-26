@@ -10317,9 +10317,10 @@ function setDocState(mode){
   var el=document.getElementById("docState"), elM=document.getElementById("docStateM");
   window.__docStateUltimo=mode;   /* L3.1: per riscriverla al cambio di lingua */
   var cls="doc-chip", html="", htmlM="", tip="";   /* mobile: testi più corti (spazio ridotto, evita troncamenti) */
-  if(mode==="online"){ cls+=" on"; var d=new Date(), hh=String(d.getHours()).padStart(2,"0"), mm=String(d.getMinutes()).padStart(2,"0"); html=CHIP_SVG.cloud+uiT("tel.salva.sOnline")+"\u0001"+hh+":"+mm; htmlM=CHIP_SVG.cloud+uiT("tel.salva.sOnlineM")+hh+":"+mm; }
+  var pillola=testataConPillola();   /* sul telefono con «Produzione» in riga lo stato si dice corto: la misura del palco non cede (26/12) */
+  if(mode==="online"){ cls+=" on"; var d=new Date(), hh=String(d.getHours()).padStart(2,"0"), mm=String(d.getMinutes()).padStart(2,"0"); html=CHIP_SVG.cloud+uiT("tel.salva.sOnline")+"\u0001"+hh+":"+mm; htmlM=CHIP_SVG.cloud+(pillola ? uiT("tel.salva.dispositivoM") : uiT("tel.salva.sOnlineM")+hh+":"+mm); }
   else if(mode==="saving"){ html=uiT("tel.salva.salvo"); htmlM=uiT("tel.salva.salvo"); }
-  else if(mode==="offline-warn"){ cls+=" invito"; html=CHIP_SVG.ok+uiT("tel.salva.soloQui"); htmlM=CHIP_SVG.ok+(window.matchMedia && window.matchMedia("(max-width:399px)").matches ? uiT("tel.salva.quiS") : uiT("tel.salva.quiM")); tip=uiT("docState.tipLocale"); }   /* non loggato: dire la verità (è salvato in locale), non allarmare — nudge soft (ciclo #3, A) */
+  else if(mode==="offline-warn"){ cls+=" invito"; html=CHIP_SVG.ok+uiT("tel.salva.soloQui"); htmlM=CHIP_SVG.ok+(pillola ? uiT("tel.salva.quiS") : window.matchMedia && window.matchMedia("(max-width:399px)").matches ? uiT("tel.salva.quiS") : uiT("tel.salva.quiM")); tip=uiT("docState.tipLocale"); }   /* non loggato: dire la verità (è salvato in locale), non allarmare — nudge soft (ciclo #3, A) */
   else if(mode==="blocked"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.blocco"); htmlM=CHIP_SVG.warn+uiT("tel.salva.bloccoM"); }
   else if(mode==="local-error"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.memoria"); htmlM=CHIP_SVG.warn+uiT("tel.salva.memoriaM"); }
   else if(mode==="error"){ cls+=" warn"; html=CHIP_SVG.warn+uiT("tel.salva.errore"); htmlM=CHIP_SVG.warn+uiT("tel.salva.erroreM"); }   /* ciclo 12: ora il retry avviene davvero */
@@ -10351,6 +10352,32 @@ function setDocState(mode){
   if(elM){ elM.className=cls+" doc-chip-m"; elM.innerHTML=htmlM.replace(/^(<svg[\s\S]*?<\/svg>)?([\s\S]*)$/, function(_,s,tx){ return (s||"")+(tx?'<span class="dc-t">'+tx+'</span>':""); });   /* UI-03 (20/12): il testo in uno <span> suo, come in desktop: dentro un contenitore flex un testo nudo non prende mai i puntini e si tagliava a metà lettera */ elM.hidden=false; elM.title=(mode==="offline-warn") ? uiT("docState.tipLocaleTel") : ""; }
 }
 window.setDocState=setDocState;
+function testataConPillola(){ var p=document.getElementById("mScheda"); return !!(p && p.hidden===false); }
+/* se la riga della testata non ci sta (stato tagliato o riga che trabocca) la pillola «Produzione» resta sola icona; il testo c'è ancora per lo screen reader */
+function testataTelAdatta(){
+  try{
+    var mis=document.getElementById("mStageSum"), p=document.getElementById("mScheda"), chip=document.getElementById("docStateM");
+    if(!mis || !p || !p.classList) return;
+    p.classList.remove("solo-icona");
+    if(chip && chip.classList) chip.classList.remove("solo-segno");
+    if(p.hidden) return;
+    var riga=mis.parentNode, t=chip && chip.querySelector ? chip.querySelector(".dc-t") : null;
+    var tagliato=function(e){ return !!e && e.scrollWidth>e.clientWidth+0.5; };
+    if(!(tagliato(riga) || tagliato(chip) || tagliato(t))) return;
+    p.classList.add("solo-icona");
+    /* ultimo gradino (piedi su 360-390 px): dello stato resta il segno, non «Sul t…»; gli errori restano scritti */
+    if((tagliato(riga) || tagliato(chip) || tagliato(t)) && chip && chip.classList && !chip.classList.contains("warn")) chip.classList.add("solo-segno");
+  }catch(e){}
+}
+try{
+  var rigaTel=document.getElementById("mStageSum");
+  if(rigaTel && rigaTel.parentNode && typeof MutationObserver==="function"){
+    /* solo testo, figli e «hidden»/«style»: la classe che mettiamo alla pillola non richiama l'osservatore */
+    new MutationObserver(testataTelAdatta).observe(rigaTel.parentNode, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:["hidden","style"]});
+    window.addEventListener("resize", function(){ setTimeout(testataTelAdatta, 0); });
+    if(document.fonts && document.fonts.ready) document.fonts.ready.then(testataTelAdatta);
+  }
+}catch(e){}
 /* Che cosa dice la pastiglia quando il progetto è bloccato (lucchetto messo qui o da un altro
    dispositivo): se c'era qualcosa in volo o in attesa, quel qualcosa online non ci va più e va detto;
    se non c'era niente in sospeso, il documento è quello del cloud e la pastiglia lo racconta. */
@@ -47075,7 +47102,9 @@ function schedaRpc(fn, args, cb){
 }
 function schedaPastigliaAggiorna(){
   var C=window.__cloud, on=false; try{ on=!!(C&&C.user&&C.user()&&C.currentId&&C.currentId()); }catch(e){}
+  var prima=testataConPillola();
   ["bScheda","mScheda"].forEach(function(id){ var b=document.getElementById(id); if(b) b.hidden=!on; });
+  if(prima!==testataConPillola() && window.__docStateUltimo) setTimeout(function(){ setDocState(window.__docStateUltimo); }, 0);
   var r=document.getElementById("mSchedaRow"); if(r) r.hidden=!on;
 }
 function schedaApri(){

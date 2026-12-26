@@ -58207,5 +58207,48 @@ t("PDP 3b · «Chiama» del piano e il menu del numero nei fogli hanno classi di
   ok(/\.pp-num\{display:block/.test(stylesCss) && /\.pp-num select\{/.test(stylesCss), "il menu tiene il suo stile");
 });
 
+/* ── testata del telefono con la pillola «Produzione» (26/12): la misura resta intera, lo stato si accorcia, la pillola diventa icona ── */
+const conIdFinti = (mappa, fn) => {
+  const d = A.document;
+  A.document = new Proxy({}, { get: (t, k) => k === "getElementById" ? (id) => (id in mappa ? mappa[id] : d.getElementById(id)) : d[k] });
+  try { return fn(); } finally { A.document = d; }
+};
+const conPillolaTel = (vede, fn) => {
+  const agg = A.schedaPastigliaAggiorna;
+  const chip = { innerHTML: "", className: "", hidden: true, title: "", style: {} };
+  const mem = A.__localStorageUnavailable; A.__localStorageUnavailable = false;   /* il banco non ha archivio: senza, ogni stato diventa «Memoria non disponibile» */
+  A.schedaPastigliaAggiorna = () => {};
+  try { conIdFinti({ docStateM: chip, mScheda: { hidden: !vede }, docState: null }, () => fn(chip)); } finally { A.schedaPastigliaAggiorna = agg; A.__localStorageUnavailable = mem; A.setDocState("local"); }
+};
+t("Testata telefono · con la pillola lo stato usa la forma corta: «Sul telefono» e «Salvato»", () => {
+  conPillolaTel(true, (chip) => {
+    A.setDocState("offline-warn"); ok(/>Sul telefono</.test(chip.innerHTML), "non collegato: " + chip.innerHTML.slice(-40));
+    A.setDocState("online"); ok(/>Salvato</.test(chip.innerHTML) && !/Online ·/.test(chip.innerHTML), "online: " + chip.innerHTML.slice(-40));
+  });
+  conPillolaTel(false, (chip) => { A.setDocState("online"); ok(/Online · \d\d:\d\d/.test(chip.innerHTML), "senza pillola come prima: " + chip.innerHTML.slice(-40)); });
+});
+t("Testata telefono · se la riga non ci sta la pillola diventa icona; il nome resta per chi ascolta", () => {
+  ok(/<button type="button" id="mScheda"[^>]*><svg[^>]*aria-hidden="true"[^\n]*?<\/svg><span class="sc-pill-t">/.test(readFileSync(join(root, "index.template.html"), "utf8")), "icona decorativa + testo vero nel bottone");
+  const riga = { clientWidth: 200, scrollWidth: 200 }, mis = { parentNode: riga }, classi = new Set();
+  const pill = { hidden: false, classList: { add: (c) => classi.add(c), remove: (c) => classi.delete(c) } };
+  const segni = new Set(), chip = { clientWidth: 80, scrollWidth: 80, querySelector: () => null, classList: { add: (c) => segni.add(c), remove: (c) => segni.delete(c), contains: (c) => segni.has(c) } };
+  conIdFinti({ mStageSum: mis, mScheda: pill, docStateM: chip }, () => {
+    A.testataTelAdatta(); eq(classi.has("solo-icona"), false, "ci sta: scritta intera");
+    chip.scrollWidth = 120; A.testataTelAdatta(); eq(classi.has("solo-icona"), true, "stato tagliato: solo icona");
+    eq(segni.has("solo-segno"), true, "ancora tagliato: dello stato resta il segno, mai «Sul t…»");
+    segni.add("warn"); A.testataTelAdatta(); eq(segni.has("solo-segno"), false, "un errore resta scritto"); segni.delete("warn");
+    chip.scrollWidth = 80; riga.scrollWidth = 230; A.testataTelAdatta(); eq(classi.has("solo-icona"), true, "riga che trabocca: solo icona");
+    riga.scrollWidth = 200; A.testataTelAdatta(); eq(classi.has("solo-icona"), false, "torna la scritta");
+    pill.hidden = true; riga.scrollWidth = 230; A.testataTelAdatta(); eq(classi.has("solo-icona"), false, "senza pillola niente");
+  });
+});
+t("Testata telefono · con la pillola la misura non si stringe e il «·» non resta orfano", () => {
+  ok(/\.mtop-sub:has\(\.sc-pill-m:not\(\[hidden\]\)\) #mStageSum\{flex:0 0 auto\}/.test(stylesCss), "la misura è intera");
+  ok(/\.mtop-sub:has\(\.sc-pill-m:not\(\[hidden\]\)\) \.doc-chip-m:not\(\[hidden\]\)\{flex:0 1 auto;max-width:none\}/.test(stylesCss), "cede lo stato");
+  ok(/\.doc-chip-m\.solo-segno \.dc-t\{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset\(50%\)/.test(stylesCss), "lo stato nascosto resta per lo screen reader");
+  ok(/#mStageSum:empty ~ \.doc-chip-m::before\{content:none\}/.test(stylesCss), "senza misura niente «·»");
+  ok(/\.sc-pill-m\.solo-icona \.sc-pill-t\{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset\(50%\)/.test(stylesCss), "il testo resta per lo screen reader");
+});
+
 console.log("\n" + (fail === 0 ? "✓ TUTTI VERDI" : "✗ " + fail + " FALLITI") + " — " + pass + " passati, " + fail + " falliti.");
 process.exit(fail === 0 ? 0 : 1);
