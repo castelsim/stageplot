@@ -872,6 +872,191 @@ function leggioSiglaPer(it){
   }
   return {testi:[cand], w:w, px:w/K, ang:rotN, lungo:lungo};   /* ang = angolo a schermo dell'elemento; il verso lo decide leggioGlyph, che sa anche come è montato quel leggio */
 }
+/* SIGLA COPERTA (26/12/2026): la sigla sta sul leggio solo se lì si legge. I mixer personali appoggiati sulla mensola, con la loro scritta
+   «PM 8», la coprivano (e così un tablet, un'asta, una spia): quel leggio non la porta e il nome torna accanto alla figura; gli altri restano a sigle.
+   Mentre la scena si compone, `_sigleReg` raccoglie per ogni elemento il disegno, i nomi e dove cade davvero il testo della sigla (montaggio, distanza
+   del leggio e rotazione compresi: si leggono dal markup, non si ricalcolano). Poi si guarda quanto di quel testo sta sotto ciò che è disegnato dopo:
+   sagome DIPINTE (non riquadri: il vuoto attorno a un musicista non copre) e nomi. Si parte sempre da «nessuna coperta» e si aggiunge: un nome che
+   torna accanto può coprirne un'altra, e il risultato non dipende da come ci si è arrivati. Niente nel documento salvato. I cavi non contano. */
+var SIGLA_COPERTA_MAX=0.04;   /* parte del testo che può finire sotto: un filo di alone, non una lettera */
+var _sigleReg=null, _sigleSchermo=null, _sigleAgg=false, _sigleCoppie=new Map();
+/* RETE DI SICUREZZA: questo controllo sta nel cuore del disegno, quindi non può fermarlo. Se qualcosa va storto (disegno strano, numeri mancanti,
+   tracciato illeggibile) il palco e il PDF escono come se nessuna sigla fosse coperta, e l'errore si scrive UNA volta in console. I tetti: un
+   disegno fuori misura si legge fin dove si può; oltre SIGLE_LAVORO_MAX confronti (contati, non cronometrati: stesso palco, stesso risultato)
+   le coppie restanti non si guardano. Le icone più pesanti stanno a 150.000 caratteri e 400 pezzi. */
+var FORME_TESTO_MAX=1500000, FORME_PEZZI_MAX=20000, FORME_PUNTI_MAX=60000, FORME_ANELLO_MAX=400, TRACCIATO_MAX=400000, SIGLE_LAVORO_MAX=6000000;
+var _sigleErrore=false;
+function sigleGuasto(e){ if(_sigleErrore) return; _sigleErrore=true; try{ console.error("sigle coperte: controllo saltato", e); }catch(_e){} }
+function sigleRegNuovo(coperte){ var o=function(){ return Object.create(null); }; return {coperte:coperte||o(), posa:o(), el:o(), rango:o(), nomi2:o()}; }   /* per id: senza i nomi ereditati («constructor») */
+function _matPer(a,b){ return [a[0]*b[0]+a[2]*b[1], a[1]*b[0]+a[3]*b[1], a[0]*b[2]+a[2]*b[3], a[1]*b[2]+a[3]*b[3], a[0]*b[4]+a[2]*b[5]+a[4], a[1]*b[4]+a[3]*b[5]+a[5]]; }
+function _matPt(m,x,y){ return [m[0]*x+m[2]*y+m[4], m[1]*x+m[3]*y+m[5]]; }
+function _matDi(tr, m){
+  if(!tr) return m;
+  var re=/(translate|rotate|scale|matrix)\(([^)]*)\)/g, k;
+  while((k=re.exec(tr))){ var n=(k[2].match(/-?[\d.]+(?:e[-+]?\d+)?/gi)||[]).map(Number), a;
+    if(k[1]==="translate") m=_matPer(m,[1,0,0,1,n[0]||0,n[1]||0]);
+    else if(k[1]==="scale") m=_matPer(m,[n[0],0,0,n.length>1?n[1]:n[0],0,0]);
+    else if(k[1]==="matrix") m=_matPer(m,n);
+    else { a=(n[0]||0)*Math.PI/180; var c=Math.cos(a), s=Math.sin(a), x=n[1]||0, y=n[2]||0; m=_matPer(m,[c,s,-s,c,x-c*x+s*y,y-s*x-c*y]); } }
+  return m;
+}
+/* il tracciato di un <path> come anelli di punti (curve in 6 tratti, archi in 10): serve sapere dove copre, non disegnarlo */
+function tracciatoPunti(d){
+  d=String(d||""); if(d.length>TRACCIATO_MAX) return [];
+  var tk=d.match(/[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi)||[], i=0, out=[], P=null, x=0, y=0, sx=0, sy=0, c="", px=0, py=0, prev="";
+  function n(){ return +tk[i++]; }
+  function va(a,b){ x=a; y=b; if(!P){ P=[[sx,sy]]; out.push(P); } P.push([x,y]); }
+  function cub(x1,y1,x2,y2,x3,y3){ var x0=x, y0=y; for(var k=1;k<=6;k++){ var t=k/6, u=1-t; va(u*u*u*x0+3*u*u*t*x1+3*u*t*t*x2+t*t*t*x3, u*u*u*y0+3*u*u*t*y1+3*u*t*t*y2+t*t*t*y3); } px=x2; py=y2; }
+  var tetto=tk.length+5;
+  while(i<tk.length && tetto-->0){
+    if(/[a-zA-Z]/.test(tk[i])) c=tk[i++]; else if(c==="M") c="L"; else if(c==="m") c="l"; else if(c==="z"||c==="Z"){ i++; continue; }
+    var C=c.toUpperCase(), r=(c!==C), ox=r?x:0, oy=r?y:0, a, b, e, f, g, h;
+    if(C==="M"){ a=n()+ox; b=n()+oy; x=sx=a; y=sy=b; P=[[a,b]]; out.push(P); }
+    else if(C==="L"){ a=n()+ox; b=n()+oy; va(a,b); }
+    else if(C==="H"){ va(n()+ox, y); } else if(C==="V"){ va(x, n()+oy); }
+    else if(C==="C"){ a=n()+ox; b=n()+oy; e=n()+ox; f=n()+oy; g=n()+ox; h=n()+oy; cub(a,b,e,f,g,h); }
+    else if(C==="S"){ a=/[CS]/.test(prev)?2*x-px:x; b=/[CS]/.test(prev)?2*y-py:y; e=n()+ox; f=n()+oy; g=n()+ox; h=n()+oy; cub(a,b,e,f,g,h); }
+    else if(C==="Q"||C==="T"){ if(C==="Q"){ a=n()+ox; b=n()+oy; } else { a=/[QT]/.test(prev)?2*x-px:x; b=/[QT]/.test(prev)?2*y-py:y; } g=n()+ox; h=n()+oy;
+      cub(x+(a-x)*2/3, y+(b-y)*2/3, g+(a-g)*2/3, h+(b-h)*2/3, g, h); px=a; py=b; }
+    else if(C==="A"){ var rx=Math.abs(n()), ry=Math.abs(n()), fi=n()*Math.PI/180, lg=n(), sw=n(); g=n()+ox; h=n()+oy; var x0=x, y0=y;
+      if(!(rx>0) || !(ry>0) || (x0===g && y0===h)){ va(g,h); }
+      else { var co=Math.cos(fi), si=Math.sin(fi), dx=(x0-g)/2, dy=(y0-h)/2, u=co*dx+si*dy, v=-si*dx+co*dy, L=u*u/(rx*rx)+v*v/(ry*ry); if(L>1){ rx*=Math.sqrt(L); ry*=Math.sqrt(L); }
+        var q=Math.sqrt(Math.max(0,(rx*rx*ry*ry-rx*rx*v*v-ry*ry*u*u)/(rx*rx*v*v+ry*ry*u*u)))*(lg===sw?-1:1), cu=q*rx*v/ry, cv=-q*ry*u/rx, cx=co*cu-si*cv+(x0+g)/2, cy=si*cu+co*cv+(y0+h)/2,
+          t0=Math.atan2((v-cv)/ry,(u-cu)/rx), dt=Math.atan2((-v-cv)/ry,(-u-cu)/rx)-t0; if(sw && dt<0) dt+=2*Math.PI; if(!sw && dt>0) dt-=2*Math.PI;
+        for(var k=1;k<=10;k++){ var t=t0+dt*k/10, eu=rx*Math.cos(t), ev=ry*Math.sin(t); va(co*eu-si*ev+cx, si*eu+co*ev+cy); } } }
+    else if(C==="Z"){ x=sx; y=sy; P=null; }
+    else i++;
+    prev=C;
+  }
+  return out;
+}
+/* Le sagome dipinte e i testi di un pezzo di disegno, nel suo sistema: {forme:[{A:anelli, b:riquadro}], nomi:[quadrilatero], posa:il testo della
+   sigla, dopo:indice della prima sagoma disegnata sopra di lei}. Contano i riempimenti che si vedono e i tratti pieni; non le velature, i contorni
+   tratteggiati e le aree di clic. K = quanto la stampa ingrandisce i testi. */
+var _formeCache=new Map();
+function disegnoForme(markup, K){
+  markup=String(markup||""); if(markup.indexOf("data:")>=0) markup=markup.replace(/="data:[^"]*"/g,'=""');   /* le immagini incorporate: conta il loro rettangolo, non i dati */
+  if(markup.length>FORME_TESTO_MAX) return {forme:[], nomi:[], posa:null, dopo:0};
+  var pezzi=0, punti=0, chiave=K+"|"+markup.replace(/\bL\d+_/g,"L_"), gia=_formeCache.get(chiave); if(gia) return gia;
+  var out={forme:[], nomi:[], posa:null, dopo:0}, stili={}, pila=[{m:[1,0,0,1,0,0], f:null, s:null, w:null, o:1}], salta=null, k;
+  var ms=/<style[^>]*>([\s\S]*?)<\/style>/g; while((k=ms.exec(markup))){ var rr=/([^{}]+)\{([^}]*)\}/g, q; while((q=rr.exec(k[1]))) q[1].split(",").forEach(function(c){ c=c.trim().replace(/^\./,""); stili[c]=(stili[c]||"")+";"+q[2]; }); }
+  function prop(css, nome){ var z=css.match(new RegExp("(?:^|;)\\s*"+nome+"\\s*:\\s*([^;]+)")); return z ? z[1].trim() : null; }
+  function att(a, nome){ var z=a.match(new RegExp("(?:^|\\s)"+nome+"=\"([^\"]*)\"")); return z ? z[1] : null; }
+  function agg(anelli, m){ if(punti>FORME_PUNTI_MAX) return;
+    anelli=anelli.map(function(R){ if(R.length<=FORME_ANELLO_MAX) return R; var o=[], q=R.length/FORME_ANELLO_MAX; for(var i=0;i<FORME_ANELLO_MAX;i++) o.push(R[Math.floor(i*q)]); return o; });   /* migliaia di punti: per sapere cosa copre ne bastano 400 */
+    anelli.forEach(function(R){ punti+=R.length; });
+    var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9, A=anelli.map(function(R){ return R.map(function(p){ var t=_matPt(m,p[0],p[1]); if(t[0]<x0)x0=t[0]; if(t[0]>x1)x1=t[0]; if(t[1]<y0)y0=t[1]; if(t[1]>y1)y1=t[1]; return t; }); });
+    if(x1>x0 || y1>y0) out.forme.push({A:A, b:[x0,y0,x1,y1]}); }
+  function tratto(R, w, m){ if(R.length>FORME_ANELLO_MAX) return; for(var i=1;i<R.length;i++){ var a=R[i-1], b=R[i], dx=b[0]-a[0], dy=b[1]-a[1], l=Math.hypot(dx,dy); if(!(l>0)) continue; var nx=-dy/l*w/2, ny=dx/l*w/2;
+    agg([[[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],[b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny]]], m); } }
+  var re=/<(\/?)([a-zA-Z]+)((?:"[^"]*"|[^>"])*?)(\/?)>/g;
+  while((k=re.exec(markup)) && pezzi++<FORME_PEZZI_MAX){
+    var tag=k[2], a=k[3], chiusa=!!k[4];
+    if(salta){ if(k[1] && tag===salta) salta=null; continue; }
+    if(k[1]){ if(tag==="g" && pila.length>1) pila.pop(); continue; }
+    if(/^(?:defs|style|clipPath|mask|symbol|linearGradient|radialGradient|pattern|filter)$/.test(tag)){ if(!chiusa) salta=tag; continue; }
+    var su=pila[pila.length-1], cl=(att(a,"class")||"").split(/\s+/), css=cl.map(function(c){ return stili[c]||""; }).join(";")+";"+(att(a,"style")||"");
+    var ic=cl.indexOf("ic")>=0, vuoto=cl.indexOf("vuoto")>=0 || cl.indexOf("lathe")>=0 || (cl.indexOf("dash")>=0 && cl.indexOf("tt-corpo")<0);
+    var f=vuoto ? "none" : (prop(css,"fill") || ((ic || /\b(?:f[A-Z]|dotS)/.test(cl.join(" "))) ? "#fff" : att(a,"fill")) || su.f), s=prop(css,"stroke") || (ic && cl.indexOf("fill")<0 ? "#1f2937" : att(a,"stroke")) || su.s;
+    var w=+(parseFloat(prop(css,"stroke-width")) || (ic ? (cl.indexOf("thin")>=0 ? 1.2 : 2) : parseFloat(att(a,"stroke-width"))) || su.w || 1), op=su.o*(+(prop(css,"opacity") || att(a,"opacity") || 1));
+    var m=_matDi(att(a,"transform"), su.m);
+    if(tag==="g"){ if(!chiusa) pila.push({m:m, f:f, s:s, w:w, o:(att(a,"display")==="none" ? 0 : op)}); continue; }
+    if(tag==="text"){
+      var fine=markup.indexOf("</text>", re.lastIndex), t=markup.slice(re.lastIndex, fine<0 ? re.lastIndex : fine).replace(/<[^>]*>/g,"").replace(/&[a-z#0-9]+;/g,"&");
+      var leg=cl.indexOf("lbl-leg")>=0, fs=(parseFloat(prop(css,"font-size")) || parseFloat(att(a,"font-size")) || (cl.indexOf("sub")>=0 ? 12 : 14))*K, lar=siglaEm(t)/1.04*fs, x=+(att(a,"x")||0), y=+(att(a,"y")||0)+(+(att(a,"dy")||0));
+      if(!t.trim() || op<0.5) continue;
+      if(/hanging/.test(css)) y+=0.74*fs;
+      var an=prop(css,"text-anchor") || att(a,"text-anchor") || "middle", xa=an==="start" ? x : an==="end" ? x-lar : x-lar/2, bo=leg ? 0 : 1.5;   /* l'alone bianco dei nomi */
+      var Q=[[xa-bo,y-0.72*fs-bo],[xa+lar+bo,y-0.72*fs-bo],[xa+lar+bo,y+bo],[xa-bo,y+bo]].map(function(p){ return _matPt(m,p[0],p[1]); });
+      if(leg){ out.posa=Q; out.dopo=out.forme.length; } else out.nomi.push(Q);
+      continue; }
+    if(op<0.5 || cl.indexOf("hit")>=0 || cl.indexOf("selbox")>=0 || att(a,"display")==="none") continue;
+    if(tag==="use"){ var h=(att(a,"href")||"").match(/^#sa_(.+)$/), src=h && _sceneArt && _sceneArt[h[1]]; if(h && !src) src=(typeof LIB_ICONS==="object" && LIB_ICONS && LIB_ICONS[h[1]]) ? libIconCon(h[1],"SA_"+h[1]+"_").replace(/>\s+</g,"><") : null;
+      if(src) disegnoForme(src, 1).forme.forEach(function(o){ agg(o.A, m); }); continue; }
+    var A=null, nn=function(z){ return +(att(a,z)||0); };
+    if(tag==="rect" || tag==="image"){ var X=nn("x"), Y=nn("y"), W=nn("width"), H=nn("height"); A=[[[X,Y],[X+W,Y],[X+W,Y+H],[X,Y+H],[X,Y]]]; }
+    else if(tag==="circle" || tag==="ellipse"){ var R1=nn(tag==="circle"?"r":"rx"), R2=nn(tag==="circle"?"r":"ry"), cc=[]; for(var j=0;j<=16;j++) cc.push([nn("cx")+R1*Math.cos(j*Math.PI/8), nn("cy")+R2*Math.sin(j*Math.PI/8)]); A=[cc]; }
+    else if(tag==="line") A=[[[nn("x1"),nn("y1")],[nn("x2"),nn("y2")]]];
+    else if(tag==="polygon" || tag==="polyline"){ var np=(att(a,"points")||"").match(/-?[\d.]+(?:e[-+]?\d+)?/gi)||[], pp=[]; for(var z=0;z+1<np.length;z+=2) pp.push([+np[z],+np[z+1]]); A=[pp]; }
+    else if(tag==="path") A=tracciatoPunti(att(a,"d"));
+    if(!A || !A.length) continue;
+    var fo=+(prop(css,"fill-opacity") || att(a,"fill-opacity") || 1);
+    if(tag!=="line" && f!=="none" && f!=="transparent" && !/rgba\([^)]*,\s*0?\.[0-4]\d*\)/.test(f||"") && fo*op>=0.5) agg(A, m);
+    else if(s && s!=="none" && !/dasharray/.test(css+a) && cl.indexOf("dash")<0 && cl.indexOf("lathe")<0 && +(prop(css,"stroke-opacity") || att(a,"stroke-opacity") || 1)>=0.5) A.forEach(function(R){ tratto(R, w, m); });
+  }
+  if(_formeCache.size>800) _formeCache.clear();
+  _formeCache.set(chiave, out); return out;
+}
+function puntoInAnelli(x, y, A){   /* regola «nonzero», come il disegno */
+  var w=0; for(var r=0;r<A.length;r++){ var P=A[r]; for(var i=0,j=P.length-1;i<P.length;j=i++){ var a=P[j], b=P[i];
+    if((a[1]>y)!==(b[1]>y) && x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0]) w+=(b[1]>a[1]) ? 1 : -1; } }
+  return w!==0; }
+/* le sigle coperte della scena raccolta in `reg`, con le posizioni di ADESSO: {id:true} */
+function sigleCoperteCalcola(reg){
+  var S=[], el=[], C=Object.create(null), K=(window.__sceneTextK>0 ? window.__sceneTextK : 1), byId=Object.create(null), lavoro=0;
+  (state.items||[]).forEach(function(it){ byId[it.id]=it; });
+  Object.keys(reg.rango).forEach(function(id){ var it=byId[id], e=reg.el[id]; if(!it || !e) return; var a=(+it.rot||0)*Math.PI/180;
+    var v={id:id, it:it, e:e, r:reg.rango[id], m:[Math.cos(a),Math.sin(a),-Math.sin(a),Math.cos(a),+it.x||0,+it.y||0], R:Math.max(+it.w||0,+it.d||0)+160}; if(!v.m.every(isFinite)) return; el.push(v);
+    var p=reg.posa[id]; if(!p || !p.Q.every(function(c){ return isFinite(c[0]) && isFinite(c[1]); })) return;
+    var Q=p.Q.map(function(c){ return _matPt(v.m,c[0],c[1]); }), nx=Math.min(60,Math.max(6,Math.round(Math.hypot(Q[1][0]-Q[0][0],Q[1][1]-Q[0][1])/1.5))), pt=[];
+    for(var i=0;i<nx;i++) for(var j=0;j<5;j++){ var u=(i+0.5)/nx, w=(j+0.5)/5; pt.push([Q[0][0]+(Q[1][0]-Q[0][0])*u+(Q[3][0]-Q[0][0])*w, Q[0][1]+(Q[1][1]-Q[0][1])*u+(Q[3][1]-Q[0][1])*w]); }
+    var mc=(Q[0][0]+Q[2][0])/2, md=(Q[0][1]+Q[2][1])/2, giu=new Array(pt.length); S.push({id:id, r:v.r[0], pt:pt, giu:giu, n:0, x:mc, y:md, h:Math.hypot(Q[2][0]-Q[0][0],Q[2][1]-Q[0][1])/2});
+    if(p.sopra.length) segna(S[S.length-1], v, p.sopra, "s"); });
+  if(!S.length) return C;
+  function segna(s, v, forme, che){   /* i punti del testo riportati nel sistema di chi copre: le sue sagome non si toccano */
+    if(s.n>SIGLA_COPERTA_MAX*s.pt.length || lavoro>SIGLE_LAVORO_MAX) return;   /* già coperta, o palco fuori misura: basta */
+    var m=v.m, loc=function(p){ var dx=p[0]-m[4], dy=p[1]-m[5]; return [m[0]*dx+m[1]*dy, m[2]*dx+m[3]*dy]; };
+    /* chi non si è mosso rispetto alla sigla dà lo stesso risultato: trascinando si rifà solo la coppia che cambia */
+    var a=loc(s.pt[0]), b=loc(s.pt[s.pt.length-1]), ck=s.id+"|"+v.id+"|"+che, pk=a[0].toFixed(2)+","+a[1].toFixed(2)+","+b[0].toFixed(2)+","+b[1].toFixed(2)+","+s.pt.length, gia=_sigleCoppie.get(ck);
+    if(!gia || gia.f!==forme || gia.k!==pk){ gia={f:forme, k:pk, i:[], l:0};
+      var L=s.pt.map(loc), x0=1e9,y0=1e9,x1=-1e9,y1=-1e9, fatto=[];
+      L.forEach(function(p){ if(p[0]<x0)x0=p[0]; if(p[0]>x1)x1=p[0]; if(p[1]<y0)y0=p[1]; if(p[1]>y1)y1=p[1]; });
+      forme.forEach(function(f){ var b=f.b, lati=0; if(gia.l>SIGLE_LAVORO_MAX || b[2]<x0 || b[0]>x1 || b[3]<y0 || b[1]>y1) return; f.A.forEach(function(R){ lati+=R.length; });
+        for(var i=0;i<L.length;i++){ if(fatto[i]) continue; var p=L[i]; if(p[0]<b[0] || p[0]>b[2] || p[1]<b[1] || p[1]>b[3]) continue; gia.l+=lati; if(puntoInAnelli(p[0],p[1],f.A)){ fatto[i]=1; gia.i.push(i); } } });
+      if(_sigleCoppie.size>6000) _sigleCoppie.clear();
+      _sigleCoppie.set(ck, gia); }
+    lavoro+=gia.l;
+    gia.i.forEach(function(i){ if(!s.giu[i]){ s.giu[i]=1; s.n++; } }); }
+  function formeNomi(nomi){ var d=disegnoForme(nomi, K); return d.nq || (d.nq=d.nomi.map(function(Q){ var xs=Q.map(function(p){return p[0];}), ys=Q.map(function(p){return p[1];}); return {A:[Q], b:[Math.min.apply(0,xs),Math.min.apply(0,ys),Math.max.apply(0,xs),Math.max.apply(0,ys)]}; })); }
+  function formeArte(e){ if(!e.F || e.K!==K){ e.F=disegnoForme(e.arte, K).forme; e.K=K; } return e.F; }
+  function nomiSu(v, nomi){ if(!nomi || reg.senzaNomi) return; var F=null; S.forEach(function(s){ if(s.id===v.id || v.r[1]<s.r || Math.hypot(s.x-v.m[4],s.y-v.m[5])>v.R+s.h+60*K) return; if(!F) F=formeNomi(nomi); segna(s, v, F, "n"); }); }
+  el.forEach(function(v){
+    if(TYPES[v.it.type] && !isCover(v.it)) S.forEach(function(s){ if(s.id===v.id || v.r[0]<s.r || Math.hypot(s.x-v.m[4],s.y-v.m[5])>v.R+s.h) return; segna(s, v, formeArte(v.e), "a"); });
+    if(!reg.posa[v.id]) nomiSu(v, v.e.nomi);
+  });
+  for(var nuova=true; nuova; ){ nuova=false;
+    S.forEach(function(s){ if(C[s.id] || !(s.n>SIGLA_COPERTA_MAX*s.pt.length)) return; C[s.id]=true; nuova=true;
+      nomiSu(el.filter(function(v){ return v.id===s.id; })[0], reg.coperte[s.id] ? reg.el[s.id].nomi : (reg.nomi2[s.id]!=null ? reg.nomi2[s.id] : (reg.nomi2[s.id]=nomiSenzaSigla(byId[s.id])))); }); }
+  return C;
+}
+function nomiSenzaSigla(it){   /* i nomi che l'elemento avrebbe accanto alla figura, senza disegnarlo */
+  var r=_sigleReg, k=_lblSink, o=_leggioSiglaOff, R=_sigleReg=sigleRegNuovo(); _lblSink=[]; _leggioSiglaOff=true;
+  try{ itemMarkup(it); } finally { _sigleReg=r; _lblSink=k; _leggioSiglaOff=o; }
+  return (R.el[it.id]||{}).nomi||""; }
+/* compone la scena; se le sigle coperte non sono quelle con cui è stata disegnata, la ricompone una volta con quelle giuste */
+function sigleScena(disegna, schermo){
+  var prima=_sigleReg, C=(schermo && _sigleSchermo) ? _sigleSchermo.coperte : Object.create(null), reg, guasto=false;
+  try{ for(var giro=0; giro<3; giro++){ reg=_sigleReg=sigleRegNuovo(C); reg.senzaNomi=!!(schermo && state.namesMode==="off"); disegna();
+    var N=Object.create(null); if(!guasto) try{ N=sigleCoperteCalcola(reg); if(!N || typeof N!=="object") N=Object.create(null); }catch(e){ guasto=true; N=Object.create(null); sigleGuasto(e); }   /* un errore del DISEGNO passa come sempre: qui si para solo il controllo */
+    if(Object.keys(N).sort().join("|")===Object.keys(C).sort().join("|")) break; C=N; } }
+  finally{ _sigleReg=prima; }
+  if(schermo) _sigleSchermo=reg;
+}
+/* mentre si trascina o si gira, senza ridisegnare la scena: la sigla sparisce o torna subito */
+function sigleCoperteAggiorna(){
+  var R=_sigleSchermo; if(!R || _sigleAgg) return;
+  var ks=_lblSchermo, N; _sigleAgg=true; _lblSchermo=true; _sceneRuota=viewRot;
+  try{ N=sigleCoperteCalcola(R); } finally { _sceneRuota=0; _lblSchermo=ks; _sigleAgg=false; }
+  sigleApplica(R, N);
+}
+function sigleApplica(R, N){   /* ridisegna solo i leggii che cambiano */
+  var V=R.coperte; R.coperte=N; R.nomi2={}; _sigleAgg=true;
+  try{ (state.items||[]).forEach(function(it){ if(!!V[it.id]!==!!N[it.id]) redrawItemNode(it); }); } finally { _sigleAgg=false; }
+}
+function sigleAggiorna(){   /* la chiamano i gesti: un errore non interrompe il trascinamento */
+  if(_sigleAgg) return;
+  try{ sigleCoperteAggiorna(); }catch(e){ sigleGuasto(e); if(_sigleSchermo) try{ sigleApplica(_sigleSchermo, Object.create(null)); }catch(_e){} }
+}
 function leggioGlyph(y, mont){   /* mont = gradi di cui chi lo disegna ha girato QUESTO leggio (tastiera, batteria, leggio dall'altra parte) */
   y=(y||2)+_leggioDistOn;   /* distanza regolata dall'utente (0 = standard), vedi leggioDist */
   /* tripode a 3 gambe (base ~32 cm) + colonna + mensola 50×16 (Manhasset Symphony) */
@@ -19072,6 +19257,10 @@ function itemMarkup(it){
   _leggioSigla=null; _leggioSiglaF=null;
   if(_sgl && !_sigSuLeggio && !_leggioSiglaOff){   /* i leggii disegnati non sono quanti le sigle (tipo con più/meno mensole): niente sigle a metà, si ridisegna col nome accanto alla figura */
     _leggioSiglaOff=true; try{ return itemMarkup(it); } finally{ _leggioSiglaOff=false; } }
+  if(_sigSuLeggio && _sigleReg){   /* sigla coperta da chi sta sopra (26/12): ridisegnato col nome accanto alla figura */
+    try{ var _df=disegnoForme(s.slice(_arteDa), window.__sceneTextK>0 ? window.__sceneTextK : 1);
+    if(_df.posa) _sigleReg.posa[it.id]={Q:_df.posa, sopra:_df.sopra || (_df.sopra=_df.forme.slice(_df.dopo))}; }catch(e){ sigleGuasto(e); }
+    if(_sigleReg.coperte[it.id]){ _leggioSiglaOff=true; try{ return itemMarkup(it); } finally{ _leggioSiglaOff=false; } } }
   if(t.riser || it.type==="scala" || ostacoloConH(it)){                  /* quota pedana sul lato scelto/auto (più visibile); la scala dice altezza e gradini (11/11), di serie sopra */
     var dimT=t.riser ? pedQuotaTesto(it, misPedana(it.w, it.d, it.h, misN(it.w)+'×'+misN(it.d)+' m · h'+(+(+it.h).toFixed(1)))+quotaDaTerraTesto(it)+misuraDaConfTesto(it)) : (it.type==="ostacolo" ? pedQuotaTesto(it, misPedana(it.w, it.d, it.h, misN(it.w)+'×'+misN(it.d)+' m · h'+Math.round(it.h)+' cm')) : scalaQuota(it)), rside=(t.riser||it.type==="ostacolo") ? riserDimSide(it) : scalaDimSide(it), roff=(it.type==="scala" && scalaV2(it) ? 16 : 12), rdx=0, rdy=0, ranc='middle', rtr='', rang=0;
     if(it.type==='pedanaarco') dimT=pedQuotaTesto(it, arcoQuotaTesto(it)+quotaDaTerraTesto(it)+misuraDaConfTesto(it));   /* pedana ad arco (20/11/2026): «arco corda × freccia · h» */
@@ -19217,6 +19406,7 @@ function itemMarkup(it){
      eroso di 2 px) ne disegna il bordo; appare da selezionato o in hover (CSS). Solo nella scena (_lblSink), mai in stampa né in miniatura.
      23/12/2026 (L7.3): il <use> clona tutta l'icona (con 158 elementi ~37.000 nodi nell'ombra, anche con display:none): qui nasce SOLO per i
      selezionati; per l'elemento sotto il puntatore lo crea sagomaHoverSu (pointerover) e lo toglie all'uscita. */
+  if(_sigleReg) _sigleReg.el[it.id]={arte:s.slice(_arteDa), nomi:lb};
   if(_sag && _lblSink && !SAGOMA_SEGNO_RETT[it.type]){
     s = s.slice(0,_arteDa)+'<g id="sa-'+attrId+'" class="sag-art">'+s.slice(_arteDa)+'</g>'+(selSet[it.id] ? '<use class="sag-cont" href="#sa-'+attrId+'"/>' : '');
   }
@@ -26507,7 +26697,9 @@ function sceneMarkup(opts){
   function _pedCtxG(m){ return '<g class="solo-bg solo-prende" style="opacity:'+_bgOp+'">'+m+'</g>'; }
   var _racks={}; (state.items||[]).forEach(function(x){ if(x.type==="rack") _racks[x.id]=x; });
   if(!coverLayerUI.vis && !(state.items||[]).some(isCover)) coverLayerUI.vis=true;   /* niente coperture → riporta la vista a visibile (evita che una nuova copertura nasca nascosta) */
-  sortedItems().forEach(function(it){
+  sigleScena(function(){
+  items=zones=bgItems=lbls=bgLbls=vistaBg=vistaBgL=vistaBgS=vistaBgP=vistaSup=vistaPed=pedCtx='';
+  sortedItems().forEach(function(it, _ord){
     if(it.rackId){ var _rk=_racks[it.rackId]; if(_rk){ it.x=_rk.x; it.y=_rk.y; } return; }   /* nel rack: vive col rack, i cavi partono da lì; non disegnato né cliccabile */
     if(isCover(it) && !coverLayerUI.vis && !soloOn("cover")) return;   /* layer Coperture, occhio OFF: nascoste sul canvas (niente disegno né area-click) — restano in PDF/salvataggio */
     if(it.type==="miczone"){ zones += itemMarkup(it); return; }
@@ -26518,6 +26710,7 @@ function sceneMarkup(opts){
     try{ m=(_dotId && itemInSoloLayer(it) && techDotItem(it, _dotId)) ? sectionDotMarkup(it) : itemMarkup(it);   /* layer tecnici: musicisti (audio) / carichi (power) → punti sezione */
          _lbm=_lblSink.join(''); } finally { _lblSink=null; }   /* mai un raccoglitore rimasto aperto: l'export ci perderebbe i nomi */
     var showAttr=(soloMostra(it) || itemEyeShown(it)) ? '' : ' display="none"';   /* sotto solo: tutto visibile, il fade lo fa lo split */
+    if(!showAttr){ var _sotto=_vr==="bg" || (soloSplit && !itemInSoloLayer(it)); if(!(_sotto && _vr!=="bg" && layerSoloMode==="iso")) _sigleReg.rango[it.id]=[(_sotto && !_soloPed ? 0 : 1e6)+_ord, _sotto ? 2e6 : 3e6];   /* «Solo pedane» conserva l'ordine: le pedane non salgono sopra i leggii */ }
     if(_lbm && !isCover(it)) _lbm=_lbm.replace('<g class="item-lbls','<g'+showAttr+' class="item-lbls');
     if(musLayerItem(it.type)) m='<g class="mus-item"'+showAttr+'>'+m+'</g>';   /* classi per i lock (body.mus-lock ecc.) */
     else if(isCover(it)) m='<g class="cover-item">'+m+'</g>';
@@ -26530,6 +26723,7 @@ function sceneMarkup(opts){
       bgLbls += _lbm; }
     else { if(pedCtx){ items += _pedCtxG(pedCtx); pedCtx=''; } items += m; lbls += _lbm; }
   });
+  }, _vistaSch);
   if(pedCtx) items += _pedCtxG(pedCtx);
   if(vistaSup || vistaPed) items = vistaPed+vistaSup+items;
   if(vistaBg || vistaBgS || vistaBgP){ items = '<g class="vista-bg">'+vistaBgP+vistaBgS+vistaBg+'</g>'+items; lbls = '<g class="vista-bg">'+vistaBgL+'</g>'+lbls; }
@@ -26881,11 +27075,11 @@ function itemNode(id){
   reindexItemNodes();
   return itemNodeIndex.get(wanted)||null;
 }
-function rotateItemNode(it){ var n=itemNode(it.id), inner=n&&n.firstElementChild; if(inner && n.querySelector && n.querySelector(".lbl-leg")) redrawItemNode(it); /* la sigla non resta capovolta mentre si gira */ else if(inner){ inner.setAttribute("transform","rotate("+(it.rot||0)+")"); syncItemLbl(it); redrawSelHandles(); renderProps(); } else render(); }
+function rotateItemNode(it){ var n=itemNode(it.id), inner=n&&n.firstElementChild; if(inner && n.querySelector && n.querySelector(".lbl-leg")) redrawItemNode(it); /* la sigla non resta capovolta mentre si gira */ else if(inner){ inner.setAttribute("transform","rotate("+(it.rot||0)+")"); syncItemLbl(it); sigleAggiorna(); redrawSelHandles(); renderProps(); } else render(); }
 function redrawItemNode(it){
   var n=itemNode(it.id); if(!n || !n.parentNode){ render(); return; }
   miczoneSopraSync(it);
-  _lblSchermo=true; _lblSink=[]; _sceneRuota=viewRot; var _mk, _lb; try{ _mk=itemMarkup(it); _lb=_lblSink; } finally { _lblSink=null; _sceneRuota=0; }   /* il nome va nel suo livello, non nel gruppo */
+  _lblSchermo=true; _lblSink=[]; _sceneRuota=viewRot; var _mk, _lb, _sr=_sigleReg; _sigleReg=_sigleSchermo; if(_sigleReg) delete _sigleReg.posa[it.id]; try{ _mk=itemMarkup(it); _lb=_lblSink; } finally { _lblSink=null; _sceneRuota=0; _sigleReg=_sr; }   /* il nome va nel suo livello, non nel gruppo */
   var tmp=document.createElementNS("http://www.w3.org/2000/svg","svg"); tmp.innerHTML=_mk;   /* parsing in namespace SVG (come svg.innerHTML) */
   var nw=tmp.firstElementChild;
   if(nw){ n.parentNode.replaceChild(nw, n); itemNodeIndex.set(String(it.id),nw); if(_sagHoverId===String(it.id)) sagomaHoverRiapplica();
@@ -26896,6 +27090,7 @@ function redrawItemNode(it){
     else if(nwL && lay) lay.appendChild(nwL);
     if(nwL) itemLblIndex.set(String(it.id), nwL); else itemLblIndex.delete(String(it.id));
     redrawSelHandles(); renderProps(); } else render();
+  sigleAggiorna();
 }
 
 /* ============ PANNELLO PROPRIETÀ ============ */
@@ -34232,6 +34427,7 @@ svg.addEventListener("pointermove", function(e){
       if(g) g.setAttribute("transform","translate("+it.x+" "+it.y+")");
       syncItemLbl(it);   /* il nome sta in #layLbl: segue a mano */
     });
+    sigleAggiorna();   /* un mixerino portato sul leggio nasconde la sigla, tolto la ridà (26/12) */
     redrawSelHandles();   /* le maniglie stanno in un layer a parte: seguono l'elemento solo se le ridisegni */
   } else if(drag.mode==="rotate"){
     sp=svgPoint(e); var rit=state.items.find(function(i){ return i.id===drag.id; });
@@ -34250,6 +34446,7 @@ svg.addEventListener("pointermove", function(e){
       var g=itemNode(it.id);
       if(g){ g.setAttribute("transform","translate("+it.x+" "+it.y+")"); var gi=g.firstElementChild; if(gi) gi.setAttribute("transform","rotate("+it.rot+")"); }
       syncItemLbl(it); });
+    sigleAggiorna();
     drag.moved=true;
   } else if(drag.mode==="mzmic"){           /* ZONA: trascina il pallino del microfono (frame locale, considera la rotazione) */
     sp=svgPoint(e); var zmit=state.items.find(function(i){ return i.id===drag.id; });
@@ -49778,8 +49975,9 @@ function stageSceneSvgDisegna(cropVb, opts){
      suo livello dopo tutti gli elementi, o il leggio o la spia disegnati dopo lo coprono sul foglio.
      Nomi del contesto sfumato con il contesto, nomi a fuoco sopra tutto. Niente scala dello schermo. */
   var fgLbls='', bgLbls='', _keepSchermo=_lblSchermo; _lblSchermo=false;
-  try{
-  sortedItems().forEach(function(it){
+  try{ sigleScena(function(){
+  fgItems=bgItems=zoneItems=fgLbls=bgLbls='';
+  sortedItems().forEach(function(it, _ord){
     if(foglio==="palco" && luciReparto(it)) return;   /* il foglio del palco non ha né fari né strutture */
     if(it.type==="miczone"){ if(foglio!=="luci") zoneItems+=itemMarkup(it); return; }
     _lblSink=[]; var m, lb;
@@ -49792,8 +49990,10 @@ function stageSceneSvgDisegna(cropVb, opts){
       (focus==="mond" && layerFgItem("mond",it)) ||
       (focus==="elec" && layerFgItem("elec",it)) ||
       (focus==="cavi" && caviFgItem(it)));   /* C4: pagina «Tutti i cavi» */
+    _sigleReg.rango[it.id]=[(fg ? 1e6 : 0)+_ord, fg ? 3e6 : 5e5];   /* il contesto sfumato, nomi compresi, sta sotto gli elementi a fuoco */
     if(fg){ fgItems+=m; fgLbls+=lb; } else { bgItems+=m; bgLbls+=lb; }
   });
+  }, false);
   } finally { _lblSchermo=_keepSchermo; }
   sel=keep; selSet=keepSet;
   var css=document.querySelector("style").textContent.replace(/\/\*[\s\S]*?\*\//g,"");   /* via i commenti: un '<' in un commento romperebbe l'SVG */
