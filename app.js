@@ -9052,15 +9052,15 @@ function pdfProntoAggiorna(){
     }
     var tt=el.querySelector(".pp-t"), nn=el.querySelector(".pp-n");
     if(tt.textContent!==t.testo) tt.textContent=t.testo;
-    if(nn.textContent!==t.nota) nn.textContent=t.nota ? " · "+t.nota : "";
+    var _nota=t.nota ? "\u00a0· "+t.nota : ""; if(nn.textContent!==_nota) nn.textContent=_nota;
     /* centrata sull'area del palco, non sulla finestra: tra ~880 e ~1150 px i pannelli laterali stanno sotto la barra («Specchia», «In fondo», scheda «Pedana») */
     var mq=document.querySelector("main"); if(mq){ var q=mq.getBoundingClientRect(); if(q.width>0){ el.style.left=Math.round(q.left+q.width/2)+"px"; el.style.maxWidth=Math.max(0,Math.round(q.width-24))+"px"; } }
     exportNudgeNascondi();
     el.hidden=false;
-    /* area del palco stretta (~880–1000 px): se il titolo non ci sta si toglie il link secondario, «Scarica il PDF» e «✕» restano */
+    /* area del palco stretta (~880–1100 px): se la frase non ci sta si toglie il link secondario, «Scarica il PDF» e «✕» restano */
     el.classList.remove("pp-stretta");
-    var _tc=el.querySelector(".pp-t"), _tx=el.querySelector(".pp-txt");
-    if(_tc && _tx && _tc.getBoundingClientRect().right>_tx.getBoundingClientRect().right+1) el.classList.add("pp-stretta");
+    var _tx=el.querySelector(".pp-txt");
+    if(_tx && _tx.scrollWidth>_tx.clientWidth+1) el.classList.add("pp-stretta");   /* 26/12: conta tutta la frase, non solo il titolo: la nota non si tronca */
   }catch(e){}
 }
 window.pdfProntoAggiorna=pdfProntoAggiorna;
@@ -35977,10 +35977,19 @@ function escCloseTopModal(target){
   }
   return false;
 }
+/* i tasti che cambiano il palco: cancellare, spostare, ruotare, duplicare, ordine, ⌘A/C/V/X/D/Z/Y */
+function tastoCheModifica(e){
+  var k=e.key||"", m=e.metaKey||e.ctrlKey;
+  if(k==="Delete" || k==="Backspace" || /^Arrow/.test(k)) return true;
+  if(m) return /^[avxdzy]$/i.test(k);
+  return !e.altKey && /^[rd\[\]{}]$/i.test(k);
+}
 document.addEventListener("keydown", function(e){
   if(clOpen && e.key==="Escape"){ clShow(false); return; }   /* channel list a schermo intero */
   if(e.key==="Escape" && escCloseTopModal(e.target)) return;
   if(finestraProgettiAperta()) return;   /* «I miei progetti» o la sua anteprima: frecce, ⌫, ⌘Z sono della finestra (10/11) */
+  /* 26/12: con una finestra aperta il palco dietro non si tocca (col fuoco su un suo pulsante Canc cancellava l'elemento selezionato) */
+  if(tastoCheModifica(e) && Array.prototype.some.call(document.querySelectorAll(".modal:not([hidden])"), function(x){ return x.getClientRects().length; })) return;
   /* «Crea elemento», disegno in corso (fuori dai campi): Esc lo chiude un livello per volta — il poligono a metà si butta,
      lo strumento torna a Seleziona, il rettangolo sul palco si annulla. Invio chiude il poligono, ⌫ e ⌘Z tolgono
      l'ultimo punto. Prima di tutto il resto: la stessa Esc altrimenti deselezionerebbe o chiederebbe di uscire. */
@@ -36821,10 +36830,10 @@ function genOrchestra(counts, fitStage, clearFirst, force, opts){
    «sostituto», «nominativo» si saltano e si contano; il contenuto di righe non riconosciute non si mostra. Niente nasce nel documento: nessun campo nuovo. */
 var ORG_IMP_ALIAS=(function(){
   var A={}, add=function(id,l){ l.split("|").forEach(function(k){ A[k]=id; }); };
-  add("v1","v1|vl1|vln1|vn1|vni|violini 1|violino 1|violini primi|primi violini|violino primo");
-  add("v2","v2|vl2|vln2|vn2|vnii|violini 2|violino 2|violini secondi|secondi violini");
-  add("v12","violini|violino|violin|violins");   /* «16 violini» senza I e II: si dividono a metà fra primi e secondi (vedi agg) */
-  add("vle","vle|vla|viola|viole|vle"); add("vc","vc|vcl|vcello|celli|cello|violoncello|violoncelli");
+  add("v1","v1|vl1|vln1|vn1|vl 1|vln 1|vni|violini 1|violino 1|violini primi|primi violini|violino primo");
+  add("v2","v2|vl2|vln2|vn2|vl 2|vln 2|vnii|violini 2|violino 2|violini secondi|secondi violini");
+  add("v12","violini|violino|violin|violins|vl|vln|vn");   /* «16 violini» senza I e II: si dividono a metà fra primi e secondi (vedi agg) */
+  add("vle","vle|vla|va|viola|viole"); add("vc","vc|vcl|vcello|celli|cello|violoncello|violoncelli");
   add("cb","cb|cbs|contrabbasso|contrabbassi");
   add("fl","fl|flauto|flauti"); add("ob","o|ob|oboe|oboi"); add("cl","cl|clar|clarinetto|clarinetti"); add("fg","fg|fag|fagotto|fagotti");
   add("cor","cr|cor|corno|corni|hn"); add("tr","tr|tromba|trombe|tp"); add("tbn","trb|tbn|trbn|trombone|tromboni"); add("tba","tu|tba|tuba|tube");

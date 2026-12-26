@@ -9193,6 +9193,12 @@ t("distanza leggio: il cursore nel pannello c'è, con «Standard» e per tutta l
   ok(/leggioDistRender\(it\);/.test(appjs.slice(appjs.indexOf('getElementById("pLucettaWrap").style.display'))), "renderProps lo chiama dopo la lucetta");
   reset();
 });
+t("pannello di più elementi: il valore del leggio ha il corpo degli altri e il segnaposto del microfono ci sta", () => {
+  const htmlApp = leggiShell();
+  ok(/id="grpLegDistVal"[^>]*font-size:12px/.test(htmlApp), "«standard» come 14 e 0 degli altri cursori (12 px), non 16");
+  const m = htmlApp.match(/id="grpZoneMic" placeholder="([^"]*)"/);
+  ok(m && m[1].length <= 24, "segnaposto corto: nel pannello da 208 px «Microfono (vuoto = inferito, es. KM184)» si tagliava");
+});
 t("senza «Esporta avanzato» il cartiglio non scrive peso, rack e canali", () => {
   /* 16/09 — Simone: «ho appena fatto un export pdf ed escono in basso a destra i kg e i canali, sto
      usando la versione base e non dovrebbero esserci». */
@@ -27245,6 +27251,11 @@ t("link: il codice usa il criterio dell'autore (sorgenti): timbro nel salvataggi
   ok(/if\(funzExportTecnico\(\) && sc\.preselezione==="scheda"\) sc\.sugg\.forEach/.test(viewer), "il PDF dal link: pagine tecniche solo se l'autore ha aperto le funzioni");
 });
 
+t("Esporta sul telefono: la larghezza del foglio non dipende dal testo che contiene (avviso «Passa ad A3» che sparisce)", () => {
+  const i = stylesCss.indexOf(".mcard{width:auto !important;max-width:94vw;max-height:88vh}");
+  ok(i > 0, "la regola del telefono per le finestre c'è");
+  ok(/^[^}]*\}\s*\.mcard\.pdf-export\{width:94vw !important\}/.test(stylesCss.slice(i)), "l'Esporta ha larghezza fissa nello stesso blocco, dopo la regola generale");
+});
 t("in Base, col mouse, Esporta chiede poco e le liste non ci sono", () => {
   /* 14/09 — Simone: «aggiungi anche esporta e liste tecniche semplificate», poi «la versione
      semplificata non ha liste». Dalla sera del 14/09 sono due funzioni a se': Esporta avanzato e Liste tecniche. */
@@ -30917,6 +30928,20 @@ t("barra «palco pronto»: correzioni D1-D7 e mutazioni M4/M6/M7/M8/M9 (testo de
   ok(/exportNudgeNascondi\(\);[^\n]*\n\s*el\.hidden=false;/.test(bar), "R1: barra che compare → invito nascosto subito prima di el.hidden=false");
   /* D7: il fuoco non resta sul body */
   ok(/pdfProntoNascondi\(\);\s*try\{ var pc=document\.getElementById\("pdfCancel"\); if\(pc\) pc\.focus\(\); \}/.test(bar), "D7: dopo «Scarica» il fuoco passa alla finestra");
+});
+t("barra «palco pronto»: titolo e nota restano sulla stessa riga anche se un altro pezzo del sito usa gli stessi nomi di classe", () => {
+  const html = appjs.slice(appjs.indexOf("el.innerHTML='<span class=\"pp-txt\">"), appjs.indexOf("el.querySelector(\".pp-go\")"));
+  const usate = [...html.matchAll(/class="(pp-[a-z]+)"/g)].map((m) => m[1]);
+  ok(usate.indexOf("pp-t") >= 0 && usate.indexOf("pp-n") >= 0, "le classi della barra si leggono dal codice");
+  const regole = stylesCss.replace(/\/\*[\s\S]*?\*\//g, "").split("}");
+  usate.forEach((c) => {
+    const nuda = regole.some((r) => r.split("{")[0].split(",").some((sel) => sel.trim().split("\n").pop().trim() === "." + c) && /display\s*:/.test(r));
+    if (nuda) ok(new RegExp("#pdfPronto \\." + c + "\\{[^}]*display:inline").test(stylesCss), "." + c + " ha una regola generale con display: la barra deve rimettere il suo");
+  });
+  const bar = appjs.slice(appjs.indexOf("function pdfProntoAggiorna"), appjs.indexOf("window.pdfProntoAggiorna=pdfProntoAggiorna"));
+  ok(/_tx\.scrollWidth>_tx\.clientWidth\+1\) el\.classList\.add\("pp-stretta"\)/.test(bar), "se la NOTA non ci sta il link secondario cede");
+  ok(/#pdfPronto\.pp-stretta \.pp-txt\{white-space:normal\}/.test(stylesCss), "senza il link, se ancora non ci sta va a capo invece di troncare");
+  ok(/"\\u00a0· "\+t\.nota/.test(bar), "il punto medio resta attaccato al titolo");
 });
 t("exportNudgeStatoDopo: conta, «fatto» e «no» restano", () => {
   const f = A.exportNudgeStatoDopo;
@@ -37010,6 +37035,17 @@ t("Distinta palco: opzione del rider spenta di serie (documenti esistenti identi
 
 /* ═══ IMPORT DELL'ORGANICO (13/11/2026, G1 fase 2): una riga o una tabella diventa il conto per sezione, anteprima, poi i posti; dati personali mai letti ═══ */
 const impC = (t, k) => { const P = A.orgImportParse(t); return (P.varianti.find((v) => v.id === (k || "")) || { counts: {} }).counts; };
+t("tastiera: con una finestra aperta Canc, frecce, R e ⌘D non toccano il palco dietro (26/12)", () => {
+  const f = A.tastoCheModifica;
+  [["Delete"], ["Backspace"], ["ArrowLeft"], ["r"], ["R"], ["d"], ["["], ["}"]].forEach(([key]) => ok(f({ key }), key + " cambia il palco"));
+  ["d", "v", "x", "z", "a", "y"].forEach((key) => ok(f({ key, metaKey: true }), "⌘" + key));
+  ["Escape", "Tab", "Enter", " ", "e", "?"].forEach((key) => ok(!f({ key }), key + " resta libero (Esc chiude, Tab gira fra i pulsanti)"));
+  ok(!f({ key: "s", metaKey: true }) && !f({ key: "p", ctrlKey: true }), "⌘S e ⌘P non sono modifiche");
+  ok(/if\(tastoCheModifica\(e\) && [^\n]*\.modal:not\(\[hidden\]\)[^\n]*\) return;/.test(appjs), "il gestore generale si ferma se una finestra è a schermo");
+});
+t("«Etichette»: i tre pulsanti sono larghi quanto la loro parola, «Strumento» non si tronca a 1024", () => {
+  ok(/\.etich-sec \.di-seg button\{flex:1 1 auto;/.test(stylesCss), "con tre parti uguali la più lunga finiva in «Strume…»");
+});
 t("Import organico: la riga d'esempio del piano crea esattamente quei posti", () => {
   eq(impC("cr4-tr2-trb3-tu1; fl2-o2-cl2-fg2"), { cor: 4, tr: 2, tbn: 3, tba: 1, fl: 2, ob: 2, cl: 2, fg: 2 }, "sigle col numero attaccato, separate da trattini e punto e virgola");
   eq(impC("12-12-6-6-4"), { v1: 12, v2: 12, vle: 6, vc: 6, cb: 4 }, "formula degli archi coi trattini");
@@ -37018,6 +37054,11 @@ t("Import organico: la riga d'esempio del piano crea esattamente quei posti", ()
   eq(impC("2 flauti, 2 oboi, 4 corni, gran cassa 1, tam-tam"), { fl: 2, ob: 2, cor: 4, gc: 1, tam: 1 }, "numero davanti, nomi estesi, nome di due parole, strumento senza numero = 1");
   eq(impC("cr4-tr2; 12-10-8-6-4; arpa; timpani 1"), { v1: 12, v2: 10, vle: 8, vc: 6, cb: 4, cor: 4, tr: 2, arp: 1, tim: 1 }, "righe miste (la formula degli archi si legge per prima)");
   eq(impC("1-2-3"), {}, "tre numeri non sono una formula degli archi");
+});
+t("Import organico: le sigle degli archi scritte come sulle partiture (vl, va, vl I, vl II)", () => {
+  eq(impC("vl8-va4-vc3-cb2"), { v1: 4, v2: 4, vle: 4, vc: 3, cb: 2 }, "«vl» senza numero di sezione = violini da dividere fra primi e secondi; «va» = viole");
+  eq(impC("vl I 8; vl II 6; va 4"), { v1: 8, v2: 6, vle: 4 }, "primi e secondi col numero romano");
+  eq(impC("vln I 5; vln II 4"), { v1: 5, v2: 4 }, "anche «vln»");
 });
 t("Import organico: tabella «sezione, strumento, n.» (CSV, TSV, ;) e colonne Completo · Medio · Ridotto", () => {
   eq(impC("Sezione,Strumento,N.\nARCHI,Violini I,12\nARCHI,Violini II,10\nFIATI,Corni,4\nLEGNI,Flauto/Ottavino,2"), { v1: 12, v2: 10, cor: 4, fl: 2 }, "CSV con intestazione; «Flauto/Ottavino» è un flauto");
