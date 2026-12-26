@@ -38270,6 +38270,7 @@ function orgImportApplica(counts, opz){
   if(orgImpRivedi && orgImpRivedi.w===prima.w && orgImpRivedi.d===prima.d) prima=orgImpRivedi.prima;
   orgImpRivedi=null;
   pendingDopo=function(){
+    orgImpRivedi=null;   /* posato (anche con «Continua»): il ricordo di «Rivedi» non vale più, o il prossimo import ripeteva «Palco 8 × 6 → 24 × 12» (26/12) */
     try{ fit(); }catch(e){}
     var diff=orgImportDifferenze(counts);
     var cambiato=state.stage.w!==prima.w || state.stage.d!==prima.d;

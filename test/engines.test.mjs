@@ -37331,6 +37331,17 @@ t("Import organico: dopo «Rivedi organico» con «Adatta» la misura di prima �
     ok(!/10 × 6/.test(toast.join(" ")) && /11 × 7/.test(toast.join(" ")), "misura cambiata a mano: " + toast.join(" "));
   } finally { A.window.__toast = vecchio; A.pendingOut = null; reset(); }
 });
+t("Import organico: dopo «Continua», il secondo import non ripete l'avviso del palco (26/12)", () => {
+  const c = impC("16-14-12-10-8; cr4-tr2-trb3-tu1; fl2-o2-cl2-fg2; arpa; timpani"), toast = [], vecchio = A.window.__toast;
+  A.window.__toast = (m) => toast.push(m);
+  try {
+    A.loadDoc({ titolo: "Prova", stage: { w: 1000, d: 600, blocks: [{ x: 0, y: 0, w: 1000, d: 600 }] }, inputs: [], outputs: [], items: [] });
+    A.orgImportApplica(c, { clear: true, fit: true }); eq(!!A.pendingOut, true, "premessa: c'è la finestra «Organico troppo grande»");
+    A.orchWarnContinua(); ok(/Palco 10 × 6/.test(toast.join(" ")), "al primo import il cambio di palco si dice: " + toast.join(" "));
+    toast.length = 0; A.orgImportApplica(c, { clear: true, fit: false }); if (A.pendingOut) A.orchWarnContinua();
+    ok(toast.length > 0 && !/Palco 10 × 6/.test(toast.join(" ")), "il palco non è cambiato, l'avviso tace: " + toast.join(" "));
+  } finally { A.window.__toast = vecchio; A.pendingOut = null; reset(); }
+});
 t("in inglese: «Timpani (single)» e «1 channel» al singolare; in italiano come prima", () => {
   const conta = (n) => A.uiT("cl.canali", { n });
   eq([conta(1), conta(2)], ["1 canali", "2 canali"], "italiano identico a main");
