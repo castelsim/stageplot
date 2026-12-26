@@ -1,0 +1,67 @@
+/* Banco di prova nel browser: LA TESTATA NELLA VESTE «TAVOLA» (26/12), in Palco e in Produzione, italiano e inglese, chiaro e scuro.
+   I comandi senza dicitura sono al centro della barra, i valori con la dicitura sopra stanno tutti sulla stessa riga, niente
+   si sovrappone, il nome del progetto si legge, lo stato non tocca il filetto in fondo.
+   Uso: node test/e2e-esporta/tavola-testata.mjs   ·   TAVOLA_TUTTE=1 per tutte le larghezze */
+import { chromium, pagina, monta } from "./comune.mjs";
+let ko = 0, n = 0; const ok = (c, m) => { n++; if (!c) { ko++; console.log("  ✗", m); } };
+const LARGHE = process.env.TAVOLA_TUTTE ? [881, 960, 984, 1009, 1010, 1024, 1210, 1280, 1440] : [881, 1009, 1024, 1440];
+const SCHEDA = () => {
+  /* le intestazioni sono quelle che l'app salva sempre, anche in inglese */
+  const H = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n";
+  const sez = { info: "Event: Test show", convocazioni: H + "| 09:00 | Load in | Crew | Door | |\n| 10:00 | Set up | Band | Stage | carry the ladders |", logistica: "Parking: Main Square", pasti: "Dinner: 19:00", note: "Test note" };
+  const db = {}; for (const k of ["info", "convocazioni", "organico", "logistica", "pasti", "scaletta", "mixerini", "note", "post_concerto"]) db[k] = { sezione: k, nome: k, versione: 1, testo: sez[k] || "" };
+  window.__cloud = Object.assign({}, window.__cloud, { currentId: () => "11111111-1111-1111-1111-111111111111", user: () => ({ id: "u1", email: "x@example.invalid" }),
+    scheda: { rpc: (fn, a, cb) => setTimeout(() => cb(fn === "scheda_leggi" ? { ok: true, progetto: "Test show", revisione: 1, sezioni: JSON.parse(JSON.stringify(a.p_sezione ? [db[a.p_sezione]] : Object.values(db))) } : null, fn === "scheda_leggi" ? null : "rete"), 30) } });
+  for (const id of ["bScheda", "mScheda"]) { const e = document.getElementById(id); if (e) e.hidden = false; }
+};
+
+const misura = () => {
+  const h = document.querySelector("header"), H = h.getBoundingClientRect(), filo = H.bottom - parseFloat(getComputedStyle(h).borderBottomWidth), c = (H.top + filo) / 2;
+  const vedi = (q) => [...h.querySelectorAll(q)].filter((e) => e.getBoundingClientRect().width > 1 && getComputedStyle(e).visibility !== "hidden");
+  const scarto = (e) => { const x = e.getBoundingClientRect(); return (x.top + x.bottom) / 2 - c; };
+  const nome = (e) => e.id || String(e.getAttribute("class") || e.textContent.trim() || e.tagName);
+  const pezzi = vedi(":scope>.brand a, #fileBtn, #titolo, #evChip, #variantBar, #projStatus, #docState>*, #helpBtn, #bTheme, #bUndo, #bRedo, #bFit, #pdpTabs button, .snapwrap select, .hdr-actions button");
+  const sopra = [];
+  for (let i = 0; i < pezzi.length; i++) for (let j = i + 1; j < pezzi.length; j++) { const a = pezzi[i], b = pezzi[j]; if (a.contains(b) || b.contains(a)) continue; const A = a.getBoundingClientRect(), B = b.getBoundingClientRect(), x = Math.min(A.right, B.right) - Math.max(A.left, B.left), y = Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top); if (x > 1 && y > 1) sopra.push(nome(a) + " / " + nome(b) + " " + x.toFixed(0) + " px"); }
+  const et = vedi(".veste-cella b").map((e) => [e.textContent, e.getBoundingClientRect()]);
+  for (let i = 0; i < et.length; i++) for (let j = i + 1; j < et.length; j++) if (Math.min(et[i][1].right, et[j][1].right) - Math.max(et[i][1].left, et[j][1].left) > 1) sopra.push("diciture " + et[i][0] + " / " + et[j][0]);
+  const V = document.getElementById("variantBar"), av = vedi("#variantBar .alt-btn")[0];
+  if (av && av.getBoundingClientRect().right > V.getBoundingClientRect().right + 1) sopra.push("versione tagliata di " + Math.round(av.getBoundingClientRect().right - V.getBoundingClientRect().right) + " px");
+  const T = document.getElementById("titolo");
+  return {
+    veste: document.documentElement.classList.contains("veste-tavola"), sopra, trabocca: h.scrollWidth - h.clientWidth,
+    titolo: vedi("#titolo").length ? T.clientWidth : 0,
+    senza: vedi(".brand a, #fileBtn, #helpBtn, #bTheme, #bUndo, #bRedo, #bFit, .hdr-actions button, #pdpTabs button").map((e) => [nome(e), scarto(e)]),
+    valori: vedi("#titolo, #evChip, #variantBar .alt-btn, #projStatus, .snapwrap select").map((e) => [nome(e), scarto(e)]),
+    stato: vedi("#projStatus, #docState > *").map((e) => [nome(e), filo - e.getBoundingClientRect().bottom]),
+    linguette: vedi("#pdpTabs button").length,
+  };
+};
+const b = await chromium.launch();
+for (const w of LARGHE) for (const dark of [false, true]) for (const lingua of ["it", "en"]) {
+  const { ctx, p } = await pagina(b, [w, 800, false], { dark });
+  await p.goto("https://stageplot.it/app/?veste=tavola&lang=" + lingua, { waitUntil: "load" }); await p.waitForTimeout(1500);
+  await p.evaluate(() => document.querySelectorAll(".modal").forEach((m) => (m.hidden = true)));
+  await monta(p, "base", "Concerto"); await p.evaluate(SCHEDA); await p.evaluate(() => schedaPastigliaAggiorna()); await p.waitForTimeout(600);
+  for (const vista of ["palco", "produzione"]) {
+    if (vista === "produzione") await p.evaluate(() => schedaApri());
+    await p.waitForTimeout(700);
+    const r = await p.evaluate(misura), dove = `${w} ${lingua} ${dark ? "scuro" : "chiaro"} ${vista}`;
+    if (process.env.TAVOLA_FOTO && !dark && lingua === "it") await p.screenshot({ path: `${process.env.TAVOLA_FOTO}/t_${w}_${vista}.png`, clip: { x: 0, y: 0, width: w, height: 60 } });
+    ok(r.veste, dove + ": veste accesa");
+    ok(r.senza.length >= 5, dove + ": i comandi senza dicitura ci sono (" + r.senza.length + ")");
+    ok(!r.sopra.length, dove + ": sovrapposizioni " + r.sopra.join(" · "));
+    ok(r.trabocca <= 1, dove + ": la barra trabocca di " + r.trabocca);
+    ok(r.titolo >= 56, dove + ": nome del progetto largo " + r.titolo);
+    for (const [e, d] of r.senza) ok(Math.abs(d) <= 1, `${dove}: ${e} fuori centro di ${d.toFixed(1)} px`);
+    const righe = r.valori.map((v) => v[1]);
+    ok(Math.max(...righe) - Math.min(...righe) <= 1, dove + ": valori non in riga " + JSON.stringify(r.valori));
+    for (const [e, d] of r.stato) ok(d >= 4, `${dove}: ${e} a ${d.toFixed(1)} px dal filetto`);
+    if (vista === "produzione") ok(r.linguette >= 1, dove + ": c'è il ritorno al palco");
+  }
+  ok(!p.__err.filter((e) => !/Failed to load|net::|ERR_/.test(e)).length, `${w} ${lingua}: errori ${p.__err.join(" · ")}`);
+  await ctx.close();
+}
+await b.close();
+console.log(ko ? `✗ ${ko} su ${n}` : `✓ ${n} controlli`);
+process.exit(ko ? 1 : 0);

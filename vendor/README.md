@@ -143,3 +143,16 @@ shasum -a 256 vendor/pdfjs/*.mjs   # aggiorna gli hash qui sopra
 Libreria e worker devono essere **la stessa versione**; i nomi dei file sono gli stessi fra una versione e l'altra,
 quindi va alzata la cache in `sw.js` (se no può uscire libreria nuova con worker vecchio). Dopo: provare nel browser
 un PDF a una pagina, uno a più pagine, uno con password.
+
+## barlow/ (carattere della veste «Tavola», lotto 3)
+
+- **Famiglia:** Barlow 1.208, pesi 400 · 500 · 600 · 700 (woff2)
+- **Licenza:** SIL Open Font License 1.1 (`barlow/OFL.txt`), senza Reserved Font Name
+- **Fonte:** repository ufficiale https://github.com/jpt/barlow (`fonts/woff2/`), scaricato il 2026-12-25
+- **SHA-256:**
+  - `Barlow-Bold.woff2`: `5c5c34f0624bf0b164412db94dac2aee11defccc6f374d426501218ab097a01c`
+  - `Barlow-Medium.woff2`: `026d66f2f95c28f8da01f432139c3d68c2f0b96961a3e3a7ccb884e7f640aaba`
+  - `Barlow-Regular.woff2`: `2904d763039d78176366e8e32c2c8cebecf2da19e249a7c077cd8c8a736c5cd4`
+  - `Barlow-SemiBold.woff2`: `444b951177325b7a2f1ee61412a0d66c04d0e1ee438ef14430025f1b128d557f`
+  - `OFL.txt`: `186d750eb496a4c17a76385f82be6aea2ac1cf2de074a811d63786cf374ea73f`
+- Il browser scarica solo i pesi usati, e solo con la veste accesa (`@font-face` in `src/veste-tavola.css`); il service worker li tiene in cache come il resto di `vendor/`.
