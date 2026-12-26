@@ -57527,25 +57527,24 @@ t("Tavola L3a · nel tema chiaro i neutri di fondo e testo passano dai token", (
   eq(/--lt-/.test(dark), false, "i --lt-* valgono uguale in chiaro e in scuro: body.dark non li ridefinisce");
 });
 
-/* TAVOLA L3b (25/12/2026): la veste è pronta ma SPENTA. La accende Simone (VESTE_TAVOLA=true in index.template.html), dopo averla
-   provata con ?veste=tavola. Spenta non deve cambiare niente; accesa non deve mai arrivare in SVG, PDF e PNG. */
-t("Tavola L3b · la veste è spenta di serie e ?veste= vale solo per la scheda", () => {
+/* TAVOLA L3b (25/12/2026): la veste è di serie (VESTE_TAVOLA=true in index.template.html); ?veste=no rimette quella di prima. Spenta non deve cambiare niente; accesa non deve mai arrivare in SVG, PDF e PNG. */
+t("Tavola L3b · la veste è accesa di serie, ?veste=no la spegne nella scheda, e si torna indietro con una parola", () => {
   const tpl = readFileSync(join(root, "index.template.html"), "utf8");
-  eq((tpl.match(/var VESTE_TAVOLA=(\w+);/) || [])[1], "false", "l'interruttore della veste è SPENTO: lo accende Simone");
+  eq((tpl.match(/var VESTE_TAVOLA=(\w+);/) || [])[1], "true", "l'interruttore della veste è ACCESO (per tornare indietro: false, e questo test con lui)");
   const script = (tpl.match(/<script>([^<]*var VESTE_TAVOLA[\s\S]*?)<\/script>/) || [])[1];
   ok(!!script, "lo script dell'interruttore sta in testa");
   ok(tpl.indexOf("var VESTE_TAVOLA") < tpl.indexOf("<style>"), "prima del foglio di stile: nessun lampo di veste vecchia");
   const memoria = new Map();
   const prova = (search, { acceso = false, render = false } = {}) => {
     const classi = new Set();
-    vm.runInNewContext(acceso ? script.replace("VESTE_TAVOLA=false", "VESTE_TAVOLA=true") : script, {
+    vm.runInNewContext(acceso ? script : script.replace("VESTE_TAVOLA=true", "VESTE_TAVOLA=false"), {
       window: { __RENDER: render }, location: { search },
       sessionStorage: { getItem: (k) => (memoria.has(k) ? memoria.get(k) : null), setItem: (k, v) => memoria.set(k, String(v)) },
       document: { documentElement: { classList: { add: (c) => classi.add(c) } } },
     });
     return classi.has("veste-tavola");
   };
-  eq(prova(""), false, "di serie spenta");
+  eq(prova(""), false, "con l'interruttore a false torna quella di prima per tutti");
   eq(prova("?lang=en&veste=tavola"), true, "?veste=tavola la accende");
   eq(prova(""), true, "nella stessa scheda resta, anche senza parametro");
   eq(prova("?veste=0"), false, "?veste=0 la spegne");
@@ -57555,6 +57554,8 @@ t("Tavola L3b · la veste è spenta di serie e ?veste= vale solo per la scheda",
   eq(prova("", { acceso: true }), false, "chi l'ha spenta nella scheda la tiene spenta anche con l'interruttore acceso");
   memoria.clear();
   eq(prova("", { acceso: true }), true, "con l'interruttore acceso è per tutti");
+  memoria.clear(); memoria.set("sp_veste", "0");
+  eq(prova("", { acceso: true }), true, "chi l'aveva spenta durante le prove (sp_veste) riceve la nuova: nessuno resta indietro");
   eq(prova("?veste=tavola", { render: true }), false, "nel modo rendering (immagini dal server) mai");
 });
 

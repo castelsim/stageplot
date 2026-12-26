@@ -138,13 +138,14 @@
 <meta name="twitter:image:alt" content="Esempio di stage plot in scala creato con stageplot.it">
 <!-- Dati strutturati (WebSite/Organization/SoftwareApplication/FAQ): stanno sulla landing in radice,
      che è la pagina indicizzata. Qui sarebbero un doppione su una pagina noindex. -->
-<script>/* VESTE «TAVOLA» (lotto 3, 25/12/2026): interruttore SPENTO di serie, lo accende Simone. ?veste=tavola la prova in QUESTA scheda, ?veste=no (o =0) la spegne. */
-var VESTE_TAVOLA=false;
+<script>/* VESTE «TAVOLA» (lotto 3, 25/12/2026): ACCESA di serie. ?veste=no (o =0) rimette la grafica di prima in QUESTA scheda, ?veste=tavola la riaccende. Per tornare indietro per tutti: false qui sotto e node build.mjs.
+   La scelta sta in sp_veste2: quella delle prove (sp_veste) non si legge più, così chi aveva spento la veste durante le prove non resta con la grafica di prima. */
+var VESTE_TAVOLA=true;
 (function(){
   try{
     if(window.__RENDER===true) return;
-    var m=/[?&]veste=([a-z0-9]+)/.exec(location.search), v=m ? (m[1]==="tavola" ? "1" : "0") : sessionStorage.getItem("sp_veste");
-    if(m) sessionStorage.setItem("sp_veste", v);
+    var m=/[?&]veste=([a-z0-9]+)/.exec(location.search), v=m ? (m[1]==="tavola" ? "1" : "0") : sessionStorage.getItem("sp_veste2");
+    if(m) sessionStorage.setItem("sp_veste2", v);
     if(v==="1" || (v!=="0" && VESTE_TAVOLA)) document.documentElement.classList.add("veste-tavola");
   }catch(e){}
 })();</script>
