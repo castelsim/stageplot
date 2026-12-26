@@ -4889,9 +4889,9 @@ body.dark .cfm-ico.neutro{background:var(--dk-ico-neutra);color:var(--accent-nig
   .mtop-sub{gap:2px}
   .mtop-sub .doc-chip-m::before{margin-right:0}
 }
-/* 26/12: col foglio «Aggiungi» aperto l'avviso copriva i risultati della ricerca: aspetta che il foglio si chiuda */
+/* 26/12: col foglio «Aggiungi» aperto restano visibili solo gli errori (gli altri aspettano, codaAvvisi): in alto, sopra la testata, fuori dalla ricerca */
 @media (max-width:880px){
-  body:has(#catalog.open) #cloudToast{visibility:hidden}
+  body:has(#catalog.open) #cloudToast{bottom:auto;top:calc(8px + env(safe-area-inset-top,0px))}
 }
 
 /* L0.2 · Produzione di questo progetto (16/11/2026): sezione chiusa di serie nella finestra Produzione */

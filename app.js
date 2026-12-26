@@ -48746,7 +48746,36 @@ aiTemplatesBlock()
 function dl(href,name){ var a=document.createElement("a"); a.href=href; a.download=name; document.body.appendChild(a); a.click(); a.remove(); }
 /* conferma download coerente per tutti gli export (CSV/PDF/PNG) — il file parte davvero ma senza
    feedback l'utente non lo sa (il browser mostra il download in un angolo, spesso ignorato). */
-function toastDownloaded(name){ try{ if(window.__toast) window.__toast("Download completato: "+name); }catch(_e){} }
+function toastDownloaded(name){ try{ if(window.__toast){ window.__toast("Download completato: "+name); var t=document.getElementById("cloudToast"); if(t) t.setAttribute("data-scaricato","1"); } }catch(_e){} }
+/* sul telefono si toglie SOLO l'avviso del file appena scaricato, mai un altro (26/12) */
+function toastTogliScaricato(t){ if(t && t.getAttribute("data-scaricato")){ t.hidden=true; return true; } return false; }
+/* AVVISI E FOGLIO «AGGIUNGI» (26/12). Col foglio aperto l'avviso coprirebbe la ricerca: aspetta la chiusura, e il suo tempo parte allora.
+   Gli errori passano sempre. «Annulla» ricompare solo se il disegno è quello di quando l'avviso è nato: altrimenti disferebbe altro. */
+function codaAvvisi(o){
+  var attesa=null, mostrato=null;
+  function tieni(a){ if(attesa && attesa.azione && !a.azione) return; attesa=a; }
+  function chiudi(){
+    if(!attesa || o.aperto()) return;
+    if(o.visibile() && mostrato && mostrato.errore){ o.piuTardi(chiudi); return; }   /* non si scrive sopra un errore */
+    var a=attesa, az=a.azione; attesa=null;
+    if(az && !az.neutra){
+      if(o.firma()!==a.firma) az=null;
+      else az={label:a.azione.label, run:function(){ if(o.firma()===a.firma) a.azione.run(); }};
+    }
+    o.mostra(a.msg, false, az);
+  }
+  return {
+    /* true = tenuto da parte: chi chiama non lo scrive adesso */
+    passa:function(msg, errore, azione){
+      var a={msg:msg, errore:!!errore, azione:azione||null, firma:azione?o.firma():""};
+      if(!errore && o.aperto()){ tieni(a); return true; }
+      if(!errore) attesa=null;   /* un avviso più nuovo prende il posto di quello in attesa, come sempre */
+      mostrato=a; return false;
+    },
+    apri:function(){ if(o.visibile() && mostrato && !mostrato.errore){ tieni(mostrato); o.nascondi(); } },
+    chiudi:chiudi
+  };
+}
 function pdfSave(doc, name){ name=nomeConStato(name); doc.save(name); toastDownloaded(name); }
 
 /* ===== Export CSV della channel list (discovery pro #1 + preset #4) — il service importa in
@@ -53968,7 +53997,7 @@ function openItemContactModal(it){
     if(!name){ if(window.__toast) window.__toast("Serve almeno il nome."); return; }
     var contact=[document.getElementById("icT").value.trim(), document.getElementById("icE").value.trim()].filter(function(x){ return x; }).join(" · ");
     C.rubrica.upsert({ role:document.getElementById("icR").value.trim(), name:name, contact:contact, note:"" }, function(row){
-      if(!row){ if(window.__toast) window.__toast("Salvataggio non riuscito — riprova."); return; }
+      if(!row){ if(window.__toast) window.__toast("Salvataggio non riuscito — riprova.", true); return; }
       C.itemContacts.invalidate(pid);
       C.itemContacts.list(pid, function(map2){
         var takenIid=null; Object.keys(map2||{}).forEach(function(iid){ if(iid!==it.id && map2[iid]===row.id) takenIid=iid; });
@@ -55495,7 +55524,7 @@ function exportPdf(paperKey, scaleSel, orient, header){
     pdfSave(doc, r.nome);
     if(typeof segnaPdfEsportato==="function") segnaPdfEsportato();
     var _foglio=document.getElementById("pdfModal"), _avv=document.getElementById("cloudToast");
-    if(_avv && _foglio && !_foglio.hidden && window.matchMedia && window.matchMedia("(max-width:880px)").matches) _avv.hidden=true;
+    if(_foglio && !_foglio.hidden && window.matchMedia && window.matchMedia("(max-width:880px)").matches) toastTogliScaricato(_avv);
     /* dire la verità a valle: il ritaglio e le pagine non disegnate non devono sparire dietro un "✓" */
     var _avvisi=[];
     if(_boxChk.cropped) _avvisi.push("stampata solo la parte centrale che ci sta nel foglio");
@@ -58370,8 +58399,26 @@ function maybeAskStageSize(explicit){
      l'iconcina da 19 px in alto fosse l'annulla. In qualunque programma di oggi, dopo un'azione che
      toglie qualcosa, compare la scritta con «Annulla» accanto: e' li' che uno la cerca.
      Terzo parametro facoltativo: le decine di chiamate esistenti non cambiano. */
+  function foglioAggiungiAperto(){ var c=document.getElementById("catalog"); return !!(c && c.classList.contains("open") && window.matchMedia && window.matchMedia("(max-width:880px)").matches); }
+  var coda=codaAvvisi({
+    aperto:foglioAggiungiAperto,
+    firma:function(){ try{ return docToJSON(); }catch(_e){ return ""; } },
+    visibile:function(){ return !!(toastEl && !toastEl.hidden); },
+    nascondi:function(){ toastEl.hidden=true; if(toastT) clearTimeout(toastT); },
+    piuTardi:function(f){ setTimeout(f, 800); },
+    mostra:function(m, e, a){ toast(m, e, a); }
+  });
+  try{
+    var _cat=document.getElementById("catalog"), _era=false;
+    if(_cat && window.MutationObserver) new MutationObserver(function(){
+      var ora=foglioAggiungiAperto(); if(ora===_era) return; _era=ora;
+      if(ora) coda.apri(); else coda.chiudi();
+    }).observe(_cat, {attributes:true, attributeFilter:["class"]});
+  }catch(_e){}
   function toast(msg, isErr, azione){
     if(!toastEl) return;
+    if(coda.passa(msg, isErr, azione)) return;
+    toastEl.removeAttribute("data-scaricato");
     toastEl.textContent=msg;
     if(azione && typeof azione.run==="function"){
       /* Due bottoni (Simone, 02/09): «Annulla» torna indietro — ed è rosso perché disfa quello che
