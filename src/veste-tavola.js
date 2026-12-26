@@ -58,13 +58,20 @@ function vesteCelleElenco(){
 }
 /* Dove comincia il contenuto di un comando (icona, o testo dentro il suo margine interno), contato dal suo bordo sinistro.
    Il menu dello stato ridotto a pallino non ha margine: il pallino è il comando stesso. */
+/* Un campo col riquadro disegnato (bordo o fondo): la sua cella si misura dal bordo, non dal testo, sennò la riga gli finisce sopra (26/12). */
+function vesteRiquadro(el){
+  var s=getComputedStyle(el), trasparente=function(c){ return c==="transparent" || /, 0\)$/.test(c); };
+  return (parseFloat(s.borderLeftWidth)>0 && !trasparente(s.borderLeftColor)) || !trasparente(s.backgroundColor);
+}
 function vesteInizio(el){
+  if(vesteRiquadro(el)) return 0;
   var tutti=[el].concat(Array.prototype.slice.call(el.querySelectorAll("*"))), da=el.getBoundingClientRect().left;
   var ico=String(el.nodeName).toUpperCase()==="BUTTON" ? el.querySelector("svg") : null;   /* un pulsante con l'icona: conta l'icona */
   if(ico && ico.getBoundingClientRect().width) return ico.getBoundingClientRect().left-da;
   for(var i=0;i<tutti.length;i++){
     var t=tutti[i], nome=String(t.nodeName).toUpperCase(), r=t.getBoundingClientRect();
     if(!r.width) continue;
+    if(nome==="BUTTON" && vesteRiquadro(t)) return r.left-da;
     if(nome==="SVG") return r.left-da;
     if(nome==="SELECT" && r.width<=20) return r.left-da;
     if(nome==="INPUT" || nome==="SELECT" || nome==="BUTTON"){
@@ -99,7 +106,7 @@ function vesteCelle(){
     b.style.left=(passo-1)+"px";   /* 1 px è il filetto */
     /* comando più stretto della sua etichetta (versione sugli schermi piccoli): si allarga la cella, a destra */
     var larga=el2.offsetWidth+spazio+passo-vive[i][2], serve=b.offsetWidth ? b.offsetWidth+passo+(spazio<8?2:6) : 0;
-    var md=Math.max(0, serve-larga), mdx=md ? md+"px" : "";
+    var md=Math.max(0, serve-larga, vesteRiquadro(el2) ? 8-spazio : 0), mdx=md ? md+"px" : "";   /* dal bordo del riquadro alla riga seguente almeno 8 px */
     if(el2.style.marginRight!==mdx) el2.style.marginRight=mdx;
     var sx=el2.offsetLeft+vive[i][2]-passo, x=sx+"px", w=(el2.offsetLeft+el2.offsetWidth+spazio+md-sx)+"px";
     if(c.style.left!==x) c.style.left=x;
@@ -120,7 +127,7 @@ function vesteFavicon(){
 function vesteAvvia(){
   if(!vesteAccesa()) return;
   var h=document.querySelector("header"); if(!h) return;
-  var attesa=0, rifai=function(){ if(attesa) return; attesa=requestAnimationFrame(function(){ attesa=0; vesteCelle(); }); };
+  var attesa=0, rifai=function(){ if(attesa) return; attesa=requestAnimationFrame(function(){ attesa=0; if(typeof barraCompattaAggiorna==="function") barraCompattaAggiorna(); else vesteCelle(); }); };   /* le celle occupano posto: la barra ridecide la forma, e rimette le celle */
   if(typeof ResizeObserver==="function"){
     var ro=new ResizeObserver(rifai); ro.observe(h);
     for(var i=0;i<h.children.length;i++) ro.observe(h.children[i]);
