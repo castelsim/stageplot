@@ -57533,6 +57533,20 @@ t("Tavola L3b · la veste non entra nel foglio di stile degli export e ha i suoi
   eq((veste.match(/font-display:swap/g) || []).length, 4, "il testo si legge anche mentre il carattere arriva");
 });
 
+t("Tavola · finestre: le voci di «I tuoi progetti» a veste spenta restano com'erano, e la barra del link non segue il tema", () => {
+  const tpl = readFileSync(join(root, "index.template.html"), "utf8"), css = stylesCss.replace(/\/\*[\s\S]*?\*\//g, "");
+  const voci = [...tpl.matchAll(/id="(cloud(?:Rubrica|Versioni|Agente|Professionisti|Inventario))"[^>]*/g)].map((m) => m[0]);
+  eq(voci.length, 6, "le cinque voci in fondo alla finestra, più quella di chi non è entrato");
+  for (const v of voci) ok(/class="cloudVoce"/.test(v) && !/style="[^"]*text-align/.test(v), "la forma sta nella classe, così la veste la può cambiare: " + v.slice(0, 60));
+  ok(/\.cloudVoce\{display:block;margin-top:6px;text-align:center;color:var\(--text-2\);text-decoration:none;font-size:13px;padding:2px\}/.test(css), "a veste spenta: centrate, 13 px, come prima");
+  ok(/#cloudRubrica\{margin-top:12px\}/.test(css), "la prima sta a 12 px dal testo, come prima");
+  /* in scuro --accent-strong è quasi bianco e il pulsante è bianco: il testo spariva. Colore fisso, la barra è scura sempre */
+  const veste = readFileSync(join(root, "src/veste-tavola.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const barra = [...veste.matchAll(/([^{}]*#viewBar[^{}]*)\{([^{}]*)\}/g)];
+  ok(barra.length >= 6, "la barra del link ha le sue regole");
+  for (const [, sel, corpo] of barra) eq(/(?:^|;)(?:color|background):var\(/.test(corpo), false, "colori fissi, non del tema: " + sel.trim());
+});
+
 t("Tavola L3b · SVG, PDF, PNG e anteprima del foglio riprendono i colori e il carattere di oggi", () => {
   const tpl = readFileSync(join(root, "index.template.html"), "utf8");
   const righe = tpl.split("\n"), appoggi = righe.flatMap((r, i) => (/host\.attachShadow\(/.test(r) ? [i] : []));

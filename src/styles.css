@@ -4800,6 +4800,8 @@ body.cust-editor #proInvito{display:none !important}
 .cloudCerca:focus-visible{outline:none;box-shadow:0 0 0 3px var(--focus-ring)}
 .cloudCopie{margin-top:12px;font-size:12px;color:var(--text-2)}
 .cloudCopie summary{cursor:pointer;padding:6px 0}
+.cloudVoce{display:block;margin-top:6px;text-align:center;color:var(--text-2);text-decoration:none;font-size:13px;padding:2px}
+#cloudRubrica{margin-top:12px}
 .cloudCopie p{margin:4px 0 0;line-height:1.5}
 @media (max-width:560px){
   .cloudRiga .cloudAzioni{flex:1 0 100%;justify-content:flex-end;padding-bottom:2px}
